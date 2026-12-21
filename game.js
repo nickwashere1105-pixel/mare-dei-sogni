@@ -357,65 +357,62 @@ function saveProg(){ try { localStorage.setItem(saveKey(), JSON.stringify(S.prog
 const piecesOf = p => p.q.filter(v => v === 3).length;
 
 // ---------------------------------------------------------------- networking
-// One interface: Net.send(myState) ~10/s, Net.peers -> Map(id->state).
-// Transport A: PeerJS, the room creator is the hub that relays everyone's state.
-// Transport B: BroadcastChannel (?local) for testing several tabs on one machine.
-const PREFIX = 'mare-sogni-26-';
+// Everyone publishes their own state to a public MQTT broker (over secure WebSocket),
+// under a topic named after the room code, and listens to everyone else's.
+// Three brokers are used at the same time, so the game keeps going if one is down.
+// ?local uses BroadcastChannel instead, to test several tabs on one machine.
+const PREFIX = 'maresogni26';
+const BROKERS = [{url:'wss://public.cloud.shiftr.io', username:'public', password:'public'}, {url:'wss://broker.hivemq.com:8884/mqtt'}, {url:'wss://broker.emqx.io:8084/mqtt'}];
 const Net = {
-  hub:false, peer:null, conns:new Map(), hubConn:null, last:new Map(), onStatus:()=>{}, bc:null,
-  start(mode, code){ return new URLSearchParams(location.search).has('local') ? this.startLocal(code) : this.startPeer(mode, code); },
+  clients:[], last:new Map(), bc:null, base:'', lastSent:'', lastSentT:0,
+  start(mode, code){ return new URLSearchParams(location.search).has('local') ? this.startLocal(code) : this.startMqtt(mode, code); },
+  hear(id, s){ if (id === this.myId) return; if (!s) { S.peers.delete(id); this.last.delete(id); return; } S.peers.set(id, sanitize(s)); this.last.set(id, performance.now()); },
   startLocal(code){
-    return new Promise(res => {
-      this.bc = new BroadcastChannel(PREFIX + code); this.myId = 'L' + Math.random().toString(36).slice(2, 8);
-      this.bc.onmessage = e => { const m = e.data; if (m && m.id && m.s) { S.peers.set(m.id, m.s); this.last.set(m.id, performance.now()); } };
-      res(this.myId);
-    });
+    this.bc = new BroadcastChannel(PREFIX + code); this.myId = 'L' + Math.random().toString(36).slice(2, 8);
+    this.bc.onmessage = e => { const m = e.data; if (m && m.id && m.s) this.hear(m.id, m.s); };
+    return Promise.resolve(this.myId);
   },
-  startPeer(mode, code){
+  startMqtt(mode, code){
     return new Promise((res, rej) => {
-      if (typeof Peer === 'undefined') return rej(new Error('Libreria di rete non caricata.'));
-      const fail = e => rej(new Error(e));
-      if (mode === 'create') {
-        const p = this.peer = new Peer(PREFIX + code, {debug:0});
-        this.hub = true;
-        p.on('open', id => { this.myId = id; res(id); });
-        p.on('connection', conn => {
-          conn.on('open', () => this.conns.set(conn.peer, conn));
-          conn.on('data', m => { if (m && m.t === 's' && m.s && typeof m.s === 'object') { S.peers.set(conn.peer, sanitize(m.s)); this.last.set(conn.peer, performance.now()); } });
-          conn.on('close', () => { this.conns.delete(conn.peer); S.peers.delete(conn.peer); });
+      if (typeof mqtt === 'undefined') return rej(new Error('Libreria di rete non caricata. Ricarica la pagina.'));
+      this.myId = Math.random().toString(36).slice(2, 10);
+      this.base = PREFIX + '/' + code + '/';
+      let ok = false;
+      for (const {url, ...auth} of BROKERS) {
+        let c;
+        try {
+          c = mqtt.connect(url, {...auth, clientId:'mds_' + this.myId + '_' + this.clients.length, clean:true, connectTimeout:8000, reconnectPeriod:3000, keepalive:30,
+            will:{topic:this.base + this.myId, payload:'', qos:0, retain:false}});
+        } catch (e) { continue; }
+        this.clients.push(c);
+        c.on('connect', () => { c.subscribe(this.base + '+'); if (!ok) { ok = true; res(this.myId); } });
+        c.on('message', (topic, buf) => {
+          const id = topic.slice(this.base.length); if (!id || id.length > 20) return;
+          if (!buf.length) { this.hear(id, null); return; }
+          let s; try { s = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; }
+          if (s && typeof s === 'object') this.hear(id, s);
         });
-        p.on('error', e => { if (e.type === 'unavailable-id') fail('taken'); else if (!this.myId) fail('Impossibile creare la stanza: ' + e.type); else toast('Problema di rete: ' + e.type); });
-        p.on('disconnected', () => { try { p.reconnect(); } catch (e) {} });
-      } else {
-        const p = this.peer = new Peer({debug:0});
-        let ok = false;
-        p.on('open', id => {
-          this.myId = id;
-          const conn = this.hubConn = p.connect(PREFIX + code, {reliable:true});
-          conn.on('open', () => { ok = true; res(id); });
-          conn.on('data', m => { if (m && m.t === 'all' && m.p && typeof m.p === 'object') {
-            const seen = new Set();
-            for (const k in m.p) { if (k === id) continue; S.peers.set(k, sanitize(m.p[k])); this.last.set(k, performance.now()); seen.add(k); }
-            for (const k of [...S.peers.keys()]) if (!seen.has(k)) S.peers.delete(k);
-          } });
-          conn.on('close', () => { toast('La stanza è stata chiusa (il capitano della stanza è uscito).'); S.peers.clear(); });
-          setTimeout(() => { if (!ok) fail('Stanza non trovata. Controlla il codice.'); }, 12000);
-        });
-        p.on('error', e => { if (!ok) fail(e.type === 'peer-unavailable' ? 'Stanza non trovata. Controlla il codice.' : 'Errore di rete: ' + e.type); else toast('Problema di rete: ' + e.type); });
+        c.on('error', () => {});
       }
+      setTimeout(() => { if (!ok) { this.stop(); rej(new Error('Non riesco a raggiungere il server del gioco. Controlla la connessione e riprova.')); } }, 12000);
     });
   },
+  stop(){ for (const c of this.clients) try { c.end(true); } catch (e) {} this.clients = []; },
   send(st){
-    if (this.bc) { this.bc.postMessage({id:this.myId, s:st}); }
-    else if (this.hub) {
-      const all = {[this.myId]: st}; for (const [k, v] of S.peers) all[k] = v;
-      for (const c of this.conns.values()) if (c.open) c.send({t:'all', p:all});
-    } else if (this.hubConn && this.hubConn.open) this.hubConn.send({t:'s', s:st});
-    // expire silent peers
+    if (this.bc) this.bc.postMessage({id:this.myId, s:st});
+    else {
+      // send when something changed, and at least once a second as a heartbeat
+      const j = JSON.stringify(st), now = performance.now();
+      if (j !== this.lastSent || now - this.lastSentT > 1000) {
+        this.lastSent = j; this.lastSentT = now;
+        for (const c of this.clients) if (c.connected) c.publish(this.base + this.myId, j, {qos:0});
+      }
+    }
     const now = performance.now();
     for (const [k, t] of this.last) if (now - t > 6000) { this.last.delete(k); S.peers.delete(k); }
   },
 };
+addEventListener('pagehide', () => { for (const c of Net.clients) try { c.publish(Net.base + Net.myId, '', {qos:0}); } catch (e) {} });
 function sanitize(s){
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
   const num = v => Number.isFinite(v) ? v : 0;
@@ -481,12 +478,9 @@ async function begin(mode){
   $('err').textContent = mode === 'create' ? 'Creo la stanza…' : 'Mi collego alla stanza…';
   $('create').disabled = $('join').disabled = true;
   try {
-    for (let tries = 0; ; tries++) {
-      try { await Net.start(mode, code); break; }
-      catch (e) { if (e.message === 'taken' && tries < 4) { Net.peer && Net.peer.destroy(); code = newCode(); continue; } throw e; }
-    }
+    await Net.start(mode, code);
   } catch (e) {
-    $('err').textContent = e.message; $('create').disabled = $('join').disabled = false; Net.peer && Net.peer.destroy(); return;
+    $('err').textContent = e.message; $('create').disabled = $('join').disabled = false; Net.stop(); return;
   }
   S.me.cust = {bg:$('bg').value, st:$('st').value, pw:$('pw').value, rl:$('rl').value, dr:$('dr').value.trim().slice(0,70), sh:$('sh').value};
   try { localStorage.setItem('mds:cust', JSON.stringify(S.me.cust)); } catch (e) {}
@@ -495,7 +489,8 @@ async function begin(mode){
   ISLANDS.forEach((I, i) => renderIsland(i));
   // joining: wait a moment for peers, then land where the crew is
   $('err').textContent = 'Si sbarca…';
-  await new Promise(r => setTimeout(r, mode === 'join' ? 1500 : 50));
+  if (mode === 'join') { for (let i = 0; i < 40 && !S.peers.size; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 400)); }
+  if (mode === 'join' && !S.peers.size) { $('err').textContent = 'Nessuno nella stanza ' + code + '. Controlla il codice e che chi l\'ha creata abbia la pagina aperta.'; $('create').disabled = $('join').disabled = false; Net.stop(); S.peers.clear(); return; }
   const crewIsl = [...S.peers.values()].map(p => p.isl).filter(v => v >= 0);
   const isl = crewIsl.length ? mode0(crewIsl) : 0;
   land(isl, true);
