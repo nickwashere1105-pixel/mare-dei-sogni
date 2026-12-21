@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Il Mare dei Sogni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--sea:#0e5a8a;--deep:#08324f;--sand:#f3d892;--wood:#6b3f1f;--wood2:#8a5a2b;--paper:#f6e7c1;--ink:#2a1a0c;--red:#d6402b;--gold:#f2b632}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
-h1,h2,h3{font-family:"Pixelify Sans",monospace;font-weight:400;margin:0;line-height:1.05}
+h1,h2,h3{font-family:"Press Start 2P",monospace;font-weight:400;margin:0;line-height:1.05}
 button{font:800 16px Nunito,sans-serif;border:0;border-radius:10px;padding:12px 18px;min-height:44px;cursor:pointer;background:var(--red);color:#fff;box-shadow:0 3px 0 #8e2516}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2516}
 button.alt{background:var(--wood2);box-shadow:0 3px 0 #4a2b12}
@@ -39,10 +39,10 @@ label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
 @media(max-width:720px){.maker{grid-template-columns:minmax(0,1fr)}.prev{position:static!important}}
 .prev{background:linear-gradient(#bfe6f5,#f3d892 78%);border-radius:14px;padding:10px;text-align:center;align-self:start;position:sticky;top:0}
 .prev canvas{width:200px;max-width:100%;height:auto}
-.pname{font:400 28px "Pixelify Sans",monospace;color:var(--red)}
+.pname{font:400 28px "Press Start 2P",monospace;color:var(--red)}
 .pinfo{font-size:13px;line-height:1.35;margin:4px 0 10px;min-height:3em}
 fieldset{border:2px solid var(--wood2);border-radius:12px;padding:8px 12px 12px;margin:0 0 10px}
-legend{font:400 22px "Pixelify Sans",monospace;color:var(--wood);padding:0 6px}
+legend{font:400 22px "Press Start 2P",monospace;color:var(--wood);padding:0 6px}
 .opt{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:8px;margin:5px 0}
 .opt span{font-weight:800;font-size:14px}
 .sw{display:flex;flex-wrap:wrap;gap:6px}
@@ -111,6 +111,17 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 /* action */
 #act{position:fixed;right:16px;bottom:16px}
 #chatbtn{position:fixed;left:16px;bottom:112px}
+#facbtn{position:fixed;left:96px;bottom:112px}
+#fac{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,20,30,.6);padding:12px;z-index:25}
+#fac .sheet{width:min(760px,100%);max-height:92vh;overflow:auto;background:var(--paper);border:4px solid var(--wood);padding:18px}
+#fac h2{font-size:34px;color:var(--wood)}#fac h3{margin:12px 0 6px;color:var(--wood)}
+#facwanted{display:flex;flex-wrap:wrap;gap:10px}
+.poster{width:120px;background:#f3e2b8;border:3px solid #6b3f1f;padding:6px;display:flex;flex-direction:column;align-items:center;text-align:center;font-family:VT323,monospace;font-size:17px;box-shadow:2px 3px 0 rgba(0,0,0,.3)}
+.poster b{font-family:"Press Start 2P",monospace;font-size:16px;color:#2a1a0c;letter-spacing:1px}.poster canvas{background:#e2cc98;border:2px solid #6b3f1f;margin:4px 0;image-rendering:pixelated}
+.poster span{font-size:19px}.poster em{font-style:normal;color:#a8324a;font-weight:700}.poster small{font-size:15px;color:#5a3a1a}
+.frow{display:flex;gap:10px;align-items:flex-start;margin:8px 0}.frow>i{flex:0 0 14px;height:40px;border:2px solid #2a1a0c}.frow p{margin:2px 0 4px;font-size:13px}
+.rbar{position:relative;height:8px;background:rgba(0,0,0,.15);border:1px solid #6b3f1f}.rbar u{position:absolute;top:0;bottom:0}
+.rbar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#2a1a0c}
 #chat{position:fixed;left:16px;bottom:112px;width:min(420px,calc(100% - 32px));display:flex;gap:8px}
 #chat input{flex:1}
 /* map */
@@ -128,6 +139,8 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 #end h2{font-size:48px;color:var(--red)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 .panel,button,#mini,#lvl .sheet,#dlg,#card{border-radius:4px!important}
+h1,h2,h3,.pname,legend{line-height:1.35!important}h1{font-size:26px!important}h2{font-size:17px!important}h3{font-size:12px!important}.pname{font-size:15px!important}legend{font-size:12px!important}.poster b{font-size:10px!important}
+button{font-family:VT323,monospace!important;font-size:20px!important;letter-spacing:.5px}
 </style>
 </head>
 <body>
@@ -242,7 +255,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
   <div class="panel" id="log"><h3>Diario <button id="logbtn" class="alt">apri</button></h3><div class="body"><div class="goal" id="goal"></div><ul id="steps"></ul></div></div>
 </div>
 <button id="act" class="hide" style="bottom:170px">Parla (E)</button>
-<button id="chatbtn" class="alt hide">Chat</button>
+<button id="chatbtn" class="alt hide">Chat</button><button id="facbtn" class="alt hide">Fazioni (R)</button>
 <button id="dashbtn" class="hide" style="position:fixed;right:16px;bottom:76px">Scatto (Maiusc)</button>
 <form id="chat" class="hide"><input id="chatin" maxlength="80" placeholder="Scrivi alla ciurma…" autocomplete="off"><button>Invia</button></form>
 
@@ -252,6 +265,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 <div id="sail" class="hide"><h2 id="sailt">Si salpa!</h2></div>
 <div id="end" class="hide"><div class="sheet"><h2>Ciurma leggendaria!</h2><p id="endt"></p><button id="endok">Continua a esplorare</button></div></div>
 <div id="card" class="hide" role="dialog"><canvas id="cardc" width="110" height="130"></canvas><div style="flex:1"><h3 id="cardn"></h3><div id="cardt"></div><button id="cardok" class="alt" style="margin-top:8px">Chiudi</button></div></div>
+<div id="fac" class="hide" role="dialog"><div class="sheet"><h2>Taglie e fazioni</h2><h3>Taglie della ciurma</h3><div id="facwanted"></div><p id="facct" style="font-weight:700"></p><h3>Fazioni dei Mari Infranti</h3><div id="faclist"></div><button id="facok" style="margin-top:10px">Chiudi</button></div></div>
 <div id="lvl" class="hide" role="dialog"><div class="sheet"><h2>Il faro</h2><p>Hai riposato: vita e rum ricaricati, e tornerai qui se affondi. Spendi i dobloni per diventare più forte.</p><p id="lvlgold" style="font-weight:800"></p><div id="lvlrows"></div><div id="lvltravel"></div><button id="lvlok" style="margin-top:10px">Riprendi il viaggio</button></div></div>
 <div id="pad" class="hide"><button data-a="light">Colpo</button><button data-a="heavy">Pesante</button><button data-a="roll" class="alt">Schiva</button><button data-a="heal" class="alt">Rum</button><button data-a="skill" class="alt">Frutto</button></div>
 <div id="toast"></div>

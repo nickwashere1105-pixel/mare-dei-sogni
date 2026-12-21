@@ -183,6 +183,22 @@ const THEMES = {
   gold:{grass:'#d9b85a', grass2:'#cdab4c', sand:'#f6e2a0', path:'#b8904a', tree:'goldpalm'},
 };
 // tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
+// ---------------------------------------------------------------- factions of the Shattered Seas
+const FACTIONS = {
+  corona:{n:'Corona di Ferro', del:'della Corona di Ferro', c:'#8a9aae', rival:'flotte', d:'Un impero navale che vuole il controllo di tutti i mari. È lei a mettere le taglie sui pirati.'},
+  flotte:{n:'Flotte Libere', del:'delle Flotte Libere', c:'#d6402b', rival:'corona', d:'Ciurme indipendenti e vagabondi del mare. Odiano chiunque serva la Corona.'},
+  archivio:{n:'Archivio Velato', del:'dell\'Archivio Velato', c:'#8a52c9', rival:'chiesa', d:'Una società segreta che custodisce la storia proibita del mondo, e la verità sull\'antica catastrofe.'},
+  chiesa:{n:'Chiesa Sommersa', del:'della Chiesa Sommersa', c:'#2f8f8a', rival:'archivio', d:'Un ordine misterioso che venera qualcosa che dorme sotto l\'oceano. Protegge i morti che camminano.'},
+  borsa:{n:'Borsa Dorata', del:'della Borsa Dorata', c:'#f2b632', rival:'legione', d:'Mercanti ricchissimi che controllano le rotte commerciali. Tutto ha un prezzo.'},
+  legione:{n:'Legione Cinerea', del:'della Legione Cinerea', c:'#6a6a6a', rival:'borsa', d:'Un esercito che dà la caccia alle armi antiche, costi quel che costi.'},
+};
+const ISL_FAC = [['borsa', 'flotte', 'corona'], ['archivio', 'chiesa', 'flotte'], ['corona', 'borsa', 'legione'], ['legione', 'flotte', 'archivio'], ['chiesa', 'archivio', 'flotte']];
+// what each kill does to reputation (r) and to your bounty (b)
+const KILL_FX = {bandito:{r:{corona:1, borsa:1, flotte:-1}}, mozzo:{r:{corona:-2, flotte:1}, b:300}, fuciliere:{r:{corona:-2, flotte:1}, b:400}, spora:{r:{archivio:1}}, lupo:{r:{legione:1}}, scheletro:{r:{chiesa:-2, archivio:1}, b:100},
+  ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000}};
+const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora'], flotte:['mozzo', 'fuciliere'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora'], legione:['mozzo', 'scheletro', 'spora']};
+const PLUR = {cache:'bauli recuperati', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti'};
+
 const VNAMES = {
   village:['Borgo Salmastro', 'Pescara Vecchia', 'Villa dei Gabbiani', 'Riva Lunga', 'Cala dei Remi', 'Borgo del Vento'],
   mushroom:['Muschiobasso', 'Borgo Spugnola', 'Radura dei Lumi', 'Villa Funghetta', 'Tana del Ghiro', 'Ombrafonda'],
@@ -229,7 +245,7 @@ function scaleIsland(I, i){
   if (I.chest) I.chest = anchor(...I.chest);
   if (I.cave) { const b = I.bld.find(b => b.k === 'cave'); I.cave.x = b.x + b.w / 2; I.cave.y = b.y + b.h + 1.5; I.spots[I.cave.spot] = [I.cave.x, b.y + b.h + .5]; }
   I.dock.x = Math.round(I.dock.x * K);
-  I.bossAt = BOSS_AT[i].map(v => v * K);
+  I.bossAt = BOSS_AT[i].map(v => v * K); I.idx = i;
 }
 // tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
 function buildIsland(I){
@@ -262,7 +278,7 @@ function buildIsland(I){
   for (let k = 0; k < 900 && I.villages.length < 6; k++) {
     const x = 20 + Math.floor(r() * (MW - 40)), yy = 20 + Math.floor(r() * (MH - 40));
     if (!solid(x, yy, 14) || dist(x, yy, dx0, y) < 70 || story.some(([sx, sy]) => dist(x, yy, sx, sy) < 45) || I.villages.some(v => dist(x, yy, v.x, v.y) < 85)) continue;
-    I.villages.push({x, y:yy, name:names.splice(Math.floor(r() * names.length), 1)[0]});
+    I.villages.push({x, y:yy, name:names.splice(Math.floor(r() * names.length), 1)[0], fac:ISL_FAC[I.idx][I.villages.length % 3]});
   }
   const kinds = VBLD[I.theme], SLOTS = [[-11, -8], [4, -9], [-12, 3], [6, 4], [-3, -15]];
   I.villages.forEach((v, vi) => {
@@ -276,9 +292,11 @@ function buildIsland(I){
       const pick = a => a[Math.floor(r() * a.length)], sex = r() < .5 ? 'f' : 'm';
       const n = {id:'v' + vi + '_' + k, name:pick(VFIRST) + ' ' + pick(VROLE), x:v.x - 4 + k * 5 + .5, y:v.y + 2.5 + (k % 2) * 3,
         look:{skin:pick(['#f1c9a5', '#d9a982', '#c98a5a', '#8a5a3a', '#e8b890']), hair:pick(['#2a1a0c', '#5a3a1a', '#c0a060', '#ddd', '#7a3a1a']), shirt:pick(['#a8324a', '#476a6f', '#5d7a3a', '#3a6ea5', '#c47a2a', '#6b3fa0']), pants:pick(['#2b2b2b', '#4a3a20', '#33404d', '#5b2a3a']), hat:pick(['', 'bandana', 'cap', 'beanie', 'band', '']), hatc:pick(['#9a2a2a', '#2a4a8a', '#3a6a2a']), sex}};
-      n.lines = villagerLines(v, I, I.theme); I.npcs.push(n);
+      n.lines = villagerLines(v, I, I.theme); n.fac = v.fac;
+      if (k === 0) { n.agent = v.fac; n.name = n.name.split(' ')[0] + ', agente ' + FACTIONS[v.fac].del; n.look.shirt = FACTIONS[v.fac].c; }
+      I.npcs.push(n);
     }
-    v.faro = [v.x + 2.5, v.y - 1];
+    v.faro = [v.x + 2.5, v.y - 1]; v.board = [v.x - 2.5, v.y - .5];
   });
   // roads: connect everything to the harbour, each new point to the nearest connected one
   const pts = [[dx0, y - 1], ...I.bld.map(b => [Math.floor(b.x + b.w / 2), b.y + b.h]), ...I.npcs.map(n => [Math.floor(n.x), Math.floor(n.y) + 1]), ...Object.values(I.spots).map(([sx, sy]) => [Math.floor(sx), Math.floor(sy)]), ...I.villages.map(v => [v.x, v.y])];
@@ -315,6 +333,7 @@ function buildIsland(I){
   for (const v of I.villages) res(v.x, v.y, 16);
   if (I.cave) res(I.cave.x, I.cave.y, 1);
   if (I.chest) res(I.chest[0], I.chest[1], 2);
+  for (const v of I.villages) { res(v.board[0], v.board[1], 1); res(v.faro[0], v.faro[1], 1); }
   res(dx0, I.dock.y0, 6); res(I.bossAt[0], I.bossAt[1], 6);
   // forests and clearings
   const q1 = r() * 7, q2 = r() * 7, q3 = r() * 7;
@@ -643,7 +662,7 @@ function drawBuilding(c, b, th){
       break; }
   }
   if (b.label) {
-    c.font = '800 13px "Pixelify Sans", sans-serif'; c.textAlign = 'center'; const tw = c.measureText(b.label).width + 16;
+    c.font = '17px VT323, monospace'; c.textAlign = 'center'; const tw = c.measureText(b.label).width + 16;
     c.beginPath(); c.roundRect(x + w / 2 - tw / 2, y + h + 4, tw, 21, 4); c.fillStyle = '#6b3f1f'; c.fill(); oline(c, 1.5); c.stroke();
     c.fillStyle = '#f6e7c1'; c.fillText(b.label, x + w / 2, y + h + 19);
   }
@@ -850,7 +869,7 @@ function sanitize(s){
     moving:!!s.moving, vote:(s.vote === null || s.vote === undefined) ? null : clamp(num(s.vote) | 0, 0, 4), msg:str(s.msg, 80), msgT:num(s.msgT), n:clamp(num(s.n) | 0, 0, 3), done:!!s.done,
     pw:PW[s.pw] ? s.pw : '', fruit:FRUIT[s.fruit] || s.fruit === 'custom' ? s.fruit : '', fc:HEX.test(s.fc) ? s.fc : '', rl:str(s.rl, 20), rl2:str(s.rl2, 20),
     pc:{fn:str(pcs.fn, 60), ep:str(pcs.ep, 45), age:clamp(num(pcs.age) | 0, 0, 120), clan:str(pcs.clan, 90), race:str(pcs.race, 80), move:str(pcs.move, 40), roles:str(pcs.roles, 50), style:str(pcs.style, 50), wp:str(pcs.wp, 200), fruit:str(pcs.fruit, 220), type:str(pcs.type, 20), hp:num(pcs.hp) | 0, st:stt},
-    hp:clamp(num(s.hp), 0, 9999), mhp:clamp(num(s.mhp), 0, 9999), dead:!!s.dead,
+    bt:clamp(num(s.bt), 0, 1e9), hp:clamp(num(s.hp), 0, 9999), mhp:clamp(num(s.mhp), 0, 9999), dead:!!s.dead,
     ac:Array.isArray(s.ac) && s.ac.length === 3 ? s.ac.map(v => num(v) | 0) : null,
     hits:Array.isArray(s.hits) ? s.hits.slice(-16).filter(h => Array.isArray(h) && h.length === 4).map(h => [num(h[0]) | 0, num(h[1]) | 0, clamp(num(h[2]), 0, 400), h[3] ? 1 : 0]) : [],
     en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, 4), d:Array.isArray(s.en.d) ? s.en.d.slice(0, 600).map(v => num(v)) : [], e:s.en.e.slice(0, 100).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
@@ -859,7 +878,7 @@ function sanitize(s){
 function myState(){
   const m = S.me;
   return {name:m.name, char:m.char, isl:S.sailing ? -1 : m.isl, x:Math.round(m.x), y:Math.round(m.y), dir:m.dir, moving:m.moving, vote:m.vote,
-    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, fruit:m.cust.fruit, fc:m.cust.fc, rl:m.cust.rl, rl2:m.cust.rl2, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk, pc:m.pc, comps:m.comps, hp:Math.max(0, Math.round(CB.hp)), mhp:cstats().mhp, dead:CB.dead > 0, ac:CB.ac, hits:CB.hitsOut, en:simPacket()};
+    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, fruit:m.cust.fruit, fc:m.cust.fc, rl:m.cust.rl, rl2:m.cust.rl2, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk, pc:m.pc, comps:m.comps, hp:Math.max(0, Math.round(CB.hp)), mhp:cstats().mhp, dead:CB.dead > 0, ac:CB.ac, hits:CB.hitsOut, en:simPacket(), bt:S.prog.bounty || 0};
 }
 // msgT is sent as "age-adjusted": we send msg with a counter so receivers time it locally
 const bubbleSeen = new Map(); // id -> {msg, t}
@@ -1066,7 +1085,7 @@ function drawHex(st){
   for (const f of [.25, .5, .75, 1]) { c.beginPath(); keys.forEach((_, i) => c.lineTo(...pt(i, R * f))); c.closePath(); c.stroke(); }
   const max = Math.max(40, ...Object.values(st));
   c.fillStyle = 'rgba(214,64,43,.45)'; c.strokeStyle = '#d6402b'; c.lineWidth = 2; c.beginPath(); keys.forEach(([k], i) => c.lineTo(...pt(i, R * st[k] / max))); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = '#2a1a0c'; c.font = '700 12px "Pixelify Sans", sans-serif'; c.textAlign = 'center';
+  c.fillStyle = '#2a1a0c'; c.font = '16px VT323, monospace'; c.textAlign = 'center';
   keys.forEach(([k, n], i) => { const [x, y] = pt(i, R + 16); c.fillText(n + ' ' + st[k], x, y + 4); });
 }
 function drawPreview(t){
@@ -1125,7 +1144,7 @@ async function begin(mode){
   land(isl, true);
   resetCombat(); CB.eproj = [];
   history.replaceState(null, '', '#' + code);
-  $('title').classList.add('hide'); $('hud').classList.remove('hide'); $('chatbtn').classList.remove('hide'); if (TOUCH) $('pad').classList.remove('hide');
+  $('title').classList.add('hide'); $('hud').classList.remove('hide'); $('chatbtn').classList.remove('hide'); $('facbtn').classList.remove('hide'); if (TOUCH) $('pad').classList.remove('hide');
   $('codev').textContent = code;
   S.started = true;
   if (!S.prog.intro) setTimeout(() => toast('Parla con Nonna Perla nella taverna per iniziare!'), 600);
@@ -1157,9 +1176,50 @@ function questHere(){ return QUESTS[S.me.char].map((q, k) => ({...q, k})).filter
 function npcLook(I, id){ return I.npcs.find(n => n.id === id).look; }
 const meLook = () => toLook(S.me.lk);
 
+// ---------------------------------------------------------------- reputation and bounties
+const repOf = f => ((S.prog && S.prog.rep) || {})[f] || 0;
+const standing = v => v <= -40 ? ['Nemico', '#e8452c'] : v <= -10 ? ['Ostile', '#e8842c'] : v < 15 ? ['Neutrale', '#8a7a5a'] : v < 40 ? ['Amico', '#2f9e57'] : ['Alleato', '#2f7fd1'];
+const fmtB = n => Math.round(n || 0).toLocaleString('it-IT');
+const bountyTitle = b => b >= 50000 ? 'Flagello dei mari' : b >= 20000 ? 'Ricercato speciale' : b >= 5000 ? 'Pirata famigerato' : b >= 1000 ? 'Canaglia' : b > 0 ? 'Teppista di porto' : 'Sconosciuto';
+function addRep(f, d){
+  if (!d || !FACTIONS[f]) return; S.prog.rep = S.prog.rep || {};
+  const o = repOf(f); S.prog.rep[f] = clamp(o + d, -100, 100);
+  const a = standing(o)[0], b = standing(S.prog.rep[f])[0]; if (a !== b) toast(FACTIONS[f].n + ': ora ti considera ' + b.toLowerCase() + '.');
+}
+function addBounty(b){
+  if (!b) return; const o = S.prog.bounty || 0; S.prog.bounty = o + b;
+  if (bountyTitle(o) !== bountyTitle(S.prog.bounty) || Math.floor(o / 10000) !== Math.floor(S.prog.bounty / 10000)) toast('La Corona di Ferro alza la tua taglia: ' + fmtB(S.prog.bounty) + ' dobloni!');
+}
+function killEffects(e){
+  const fx = KILL_FX[e.type]; if (fx) { for (const f in fx.r) addRep(f, fx.r[f]); addBounty(fx.b); }
+  const ct = S.prog.ct;
+  if (ct && ct.type === e.type && ct.isl === S.me.isl && ct.got < ct.need) {
+    ct.got++; toast(ct.got >= ct.need ? 'Incarico completato! Torna da ' + ct.who + '.' : 'Incarico: ' + ct.got + '/' + ct.need + ' ' + PLUR[ct.type]); updateLog();
+  }
+}
+function agentTalk(npc, L){
+  const f = npc.agent, F = FACTIONS[f], P = S.prog, r = repOf(f), ct = P.ct, here = npc.id + ':' + S.me.isl;
+  if (r <= -40) { say([L('Tu? Dopo quello che hai fatto ' + F.del + '? Sparisci, prima che chiami i nostri.')]); return; }
+  if (ct && ct.npc === here) {
+    if (ct.got >= ct.need) {
+      say([L('Lavoro pulito. Ecco ' + ct.rew + ' dobloni. ' + F.n + ' non dimentica chi la aiuta.')], () => { P.gold = (P.gold || 0) + ct.rew; addRep(f, 10); addRep(F.rival, -4); P.ct = null; P.cdone = (P.cdone || 0) + 1; saveProg(); updateLog(); num('+' + ct.rew + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); });
+    } else say([L('Mancano ancora ' + (ct.need - ct.got) + ' ' + PLUR[ct.type] + '. Torna quando hai finito.')]);
+    return;
+  }
+  if (ct) { say([L('Hai già un incarico ' + FACTIONS[ct.f].del + ' (' + ct.who + '). Finisci quello, poi parliamo.')]); return; }
+  const types = [...new Set(ISLANDS[S.me.isl].spawns.filter(sp => !ETYPES[sp.type].boss).map(sp => sp.type))], opts = WANTS[f].filter(t => types.includes(t)), pool = opts.length ? opts : ['cache'];
+  const type = pool[Math.floor(Math.random() * pool.length)], need = type === 'cache' ? 2 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 4), rew = need * (type === 'cache' ? 40 : ETYPES[type].gold * 3) + 20 * S.me.isl + (r >= 15 ? 30 : 0);
+  const fx = (KILL_FX[type] || {}).r || {}, hurtF = Object.keys(fx).filter(k => fx[k] < 0 && k !== f);
+  say([L('Sono ' + npc.name + '. ' + F.d),
+       L((r >= 15 ? 'Per un amico ho sempre lavoro. ' : r <= -10 ? 'Non mi fido di te, ma il lavoro è lavoro. ' : 'Vediamo se sei affidabile. ') + (type === 'cache' ? 'Recupera ' + need + ' bauli dimenticati su quest\'isola' : 'Elimina ' + need + ' ' + PLUR[type] + ' su quest\'isola') + ' e ti pagherò ' + rew + ' dobloni.' + (hurtF.length ? ' Certo, ' + hurtF.map(k => FACTIONS[k].n).join(' e ') + ' non ne sarà contenta...' : ''))],
+    () => { P.ct = {f, npc:here, who:npc.name, type, need, got:0, rew, isl:S.me.isl}; saveProg(); updateLog(); toast('Nuovo incarico: ' + need + ' ' + PLUR[type]); });
+}
 function talkTo(npc){
   const I = ISLANDS[S.me.isl], c = CH[S.me.char], L = (text, who = npc.name, look = npc.look) => ({who, text, look});
   const P = S.prog;
+  if (npc.agent) { agentTalk(npc, L); return; }
+  if (npc.fac && repOf(npc.fac) <= -40) { say([L('Non parlo con i nemici ' + FACTIONS[npc.fac].del + '. Vattene.')]); return; }
+  if (npc.fac && Math.random() < .3 && (S.prog.bounty || 0) >= 5000) { say([L('Aspetta... tu sei quello del manifesto! ' + fmtB(S.prog.bounty) + ' dobloni di taglia... ' + (repOf('corona') < 0 ? 'Io non ti ho visto, chiaro?' : 'Meglio che la Corona non ti trovi qui.'))]); return; }
   if (npc.lines) { const k = (npc.said = ((npc.said == null ? Math.floor(Math.random() * npc.lines.length) : npc.said) + 1) % npc.lines.length); say([L(npc.lines[k])]); return; }
   if (npc.id === 'perla') {
     if (!P.intro) {
@@ -1231,6 +1291,7 @@ function updateLog(){
       goal = P.q[k] === 1 ? `Trova ${q.item} (${ISLANDS[q.isl].name}).` : `Riporta ${q.item} a ${npc}.`; }
     else goal = 'Salpa verso un\'isola e cerca chi ha un compito per te (punto esclamativo).';
   }
+  if (P.ct) goal += ` Incarico ${FACTIONS[P.ct.f].del}: ${Math.min(P.ct.got, P.ct.need)}/${P.ct.need} ${PLUR[P.ct.type]} (${ISLANDS[P.ct.isl].name})${P.ct.got >= P.ct.need ? ', torna da ' + P.ct.who : ''}.`;
   $('goal').textContent = goal;
   $('steps').innerHTML = `<li class="${P.intro ? 'ok' : ''}">Ascolta la leggenda</li>` +
     qs.map((q, k) => `<li class="${P.q[k] === 3 ? 'ok' : ''}">${esc(c.pieces[k])} · ${esc(ISLANDS[q.isl].name)}</li>`).join('') +
@@ -1255,6 +1316,7 @@ function interactables(){
   for (const n of I.npcs) out.push({kind:'npc', x:n.x * T, y:n.y * T, label:'Parla con ' + n.name, go:() => talkTo(n), n});
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; out.push({kind:'spot', x:sx * T, y:sy * T, label:'Raccogli', go:() => interactSpot(q)}); }
   I.faros.forEach((f, i) => out.push({kind:'faro', x:f[0], y:f[1], label:'Riposa al faro', go:() => restAt(i)}));
+  for (const v of I.villages) out.push({kind:'board', x:v.board[0] * T, y:v.board[1] * T + 10, label:'Guarda i manifesti', go:openFactions});
   I.caches.forEach(([x, y], k) => { if (!(S.prog.caches || {})[S.me.isl + ':' + k]) out.push({kind:'cache', x:x * T, y:y * T + 8, label:'Apri il baule', go:() => openCache(k)}); });
   out.push({kind:'ship', x:(I.dock.x + 1) * T, y:(I.dock.y1 - .5) * T, label:'Sali sulla nave', go:openMap});
   if (I.chest) out.push({kind:'chest', x:I.chest[0] * T, y:(I.chest[1] + 1) * T, label:'Apri il forziere', go:openChest});
@@ -1263,7 +1325,7 @@ function interactables(){
 function openCache(k){
   const isl = S.me.isl, g = 25 + isl * 20 + Math.floor(hsh(isl, k, 7) * 50);
   S.prog.caches = S.prog.caches || {}; S.prog.caches[isl + ':' + k] = 1;
-  S.prog.gold = (S.prog.gold || 0) + g; saveProg();
+  S.prog.gold = (S.prog.gold || 0) + g; addRep('borsa', -1); addBounty(50); killEffects({type:'cache'}); saveProg();
   num('+' + g + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); toast('Un baule dimenticato: ' + g + ' dobloni! (' + Object.keys(S.prog.caches).filter(c => c.startsWith(isl + ':')).length + '/' + ISLANDS[isl].caches.length + ' su quest\'isola)');
 }
 function nearest(){
@@ -1301,7 +1363,7 @@ function drawMap(){
     c.fillStyle = th.sand; c.beginPath(); c.ellipse(x, y, 62, 40, 0, 0, 7); c.fill();
     c.fillStyle = th.grass; c.beginPath(); c.ellipse(x, y - 4, 48, 28, 0, 0, 7); c.fill();
     if (i === FINAL && !fo) { c.fillStyle = 'rgba(230,240,250,.85)'; c.beginPath(); c.ellipse(x, y, 80, 52, 0, 0, 7); c.fill(); }
-    c.font = '26px "Pixelify Sans", monospace'; c.textAlign = 'center'; c.fillStyle = '#08324f'; c.fillText(I.name + (i === FINAL && !fo ? ' (nebbia)' : ''), x, y + 66);
+    c.font = '15px "Press Start 2P", monospace'; c.textAlign = 'center'; c.fillStyle = '#08324f'; c.fillText(I.name + (i === FINAL && !fo ? ' (nebbia)' : ''), x, y + 66);
     if (i === S.me.isl) drawShip(c, x + 64, y + 14, .35);
     const voters = cr.filter(p => p.vote === i);
     voters.forEach((p, k) => { c.fillStyle = p.lk.sh; c.beginPath(); c.arc(x - (voters.length - 1) * 11 + k * 22, y - 52, 9, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); });
@@ -1344,6 +1406,7 @@ addEventListener('keydown', e => {
   if (k === 'escape') { $('map').classList.add('hide'); S.me.vote = null; return; }
   if (k === 'shift') { dash(); return; }
   if (k === 'm') { $('mini').classList.toggle('big'); return; }
+  if (k === 'r') { if ($('fac').classList.contains('hide')) openFactions(); else $('fac').classList.add('hide'); return; }
   S.keys[k] = true; S.target = null;
 });
 addEventListener('keyup', e => { S.keys[e.key.toLowerCase()] = false; });
@@ -1386,7 +1449,7 @@ function showCard(p){
   $('cardn').textContent = pc.fn || p.name;
   const rows = [['Soprannome', pc.ep && '"' + pc.ep + '"'], ['Età', pc.age && pc.age + ' anni'], ['Clan', pc.clan], ['Razza', pc.race], ['Mossa speciale', pc.move], ['Ruoli', pc.roles], ['Stile', pc.style],
     ['Armi', pc.wp || 'Disarmato'], ['Frutto', pc.fruit || 'Nessuno'], ['Tipo', pc.type && pc.type + ' · ' + pc.hp + ' PV'],
-    ['Statistiche', pc.st && CR.STATS.map(([k, n]) => n + ' ' + pc.st[k]).join(' · ')], ['Passato', p.bg], ['Sogno', p.dr || (CH[p.char] && CH[p.char].dream)], ['Tesori', p.done ? 'Sogno avverato!' : p.n + ' su 3']];
+    ['Statistiche', pc.st && CR.STATS.map(([k, n]) => n + ' ' + pc.st[k]).join(' · ')], ['Passato', p.bg], ['Sogno', p.dr || (CH[p.char] && CH[p.char].dream)], ['Tesori', p.done ? 'Sogno avverato!' : p.n + ' su 3'], ['Taglia', fmtB(p.bt) + ' dobloni · ' + bountyTitle(p.bt)]];
   $('cardt').innerHTML = rows.filter(r => r[1]).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('');
   const c = $('cardc').getContext('2d'); c.clearRect(0, 0, 110, 130); drawPirate(c, 55, 124, toLook(p.lk), 0, 0, p.lk.race === 'gigante' ? 1.7 : 2.2);
   $('card').classList.remove('hide');
@@ -1674,7 +1737,7 @@ function enemyStrike(v, e){
 function enemyDied(e){
   const t = CB.dmgd.get(e.id), ty = ETYPES[e.type];
   if (t && performance.now() - t < 20000) {
-    S.prog.gold = (S.prog.gold || 0) + ty.gold; num('+' + ty.gold + ' dobloni', S.me.x, S.me.y - 60, '#f2b632');
+    S.prog.gold = (S.prog.gold || 0) + ty.gold; num('+' + ty.gold + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); killEffects(e);
     if (ty.boss) { S.prog.bosses = S.prog.bosses || {}; S.prog.bosses[S.me.isl] = true; CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()}; }
     saveProg();
   } else if (ty.boss) CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()};
@@ -1937,6 +2000,21 @@ function drawCombatWorld(t){
     } else { ctx.fillStyle = 'rgba(255,140,60,.8)'; ctx.beginPath(); ctx.arc(fx, fy - 44, 1.6 + Math.sin(t / 200) * .4, 0, 7); ctx.fill(); }
     ctx.restore();
   });
+  // wanted boards and faction banners in villages
+  for (const v of I.villages) {
+    const X = v.board[0] * T, Y = v.board[1] * T + 10; if (!inView(X, Y, 80)) continue;
+    ctx.save(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(X, Y, 18, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6b3f1f'; ctx.fillRect(X - 15, Y - 30, 4, 30); ctx.strokeRect(X - 15, Y - 30, 4, 30); ctx.fillRect(X + 11, Y - 30, 4, 30); ctx.strokeRect(X + 11, Y - 30, 4, 30);
+    ctx.fillStyle = '#9a6a3a'; ctx.fillRect(X - 18, Y - 40, 36, 22); ctx.strokeRect(X - 18, Y - 40, 36, 22);
+    ctx.fillStyle = '#f3e2b8'; ctx.fillRect(X - 15, Y - 37, 13, 16); ctx.fillRect(X + 2, Y - 36, 13, 15); ctx.strokeRect(X - 15, Y - 37, 13, 16); ctx.strokeRect(X + 2, Y - 36, 13, 15);
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(X - 12, Y - 34, 7, 6); ctx.fillRect(X + 5, Y - 33, 7, 6); ctx.fillStyle = '#d6402b'; ctx.fillRect(X - 13, Y - 26, 9, 2); ctx.fillRect(X + 4, Y - 25, 9, 2);
+    const fx = X + 34, wv = Math.sin(t / 300 + v.x) * 2, F = FACTIONS[v.fac];
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(fx - 1.5, Y - 56, 3, 56); ctx.strokeRect(fx - 1.5, Y - 56, 3, 56);
+    ctx.fillStyle = F.c; ctx.beginPath(); ctx.moveTo(fx + 1.5, Y - 55); ctx.lineTo(fx + 24, Y - 51 + wv); ctx.lineTo(fx + 22, Y - 41 + wv); ctx.lineTo(fx + 1.5, Y - 39); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(fx + 11, Y - 47 + wv / 2, 3, 0, 7); ctx.fill();
+    ctx.restore();
+  }
   // forgotten chests
   I.caches.forEach(([x, y], k) => {
     if ((S.prog.caches || {})[m.isl + ':' + k] || !inView(x * T, y * T)) return;
@@ -1967,7 +2045,7 @@ function drawProjectiles(){
   if (CB.wave) { const k = (performance.now() - CB.wave.at) / 400; if (k < 1) { ctx.strokeStyle = CB.wave.c; ctx.globalAlpha = 1 - k; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(S.me.x, S.me.y - 10, 20 + k * 80, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
   const now = performance.now();
   CB.nums = CB.nums.filter(n => now - n.at < 1100);
-  crisp(() => { for (const n of CB.nums) { const k = (now - n.at) / 1100; ctx.globalAlpha = 1 - k; ctx.font = '800 15px "Pixelify Sans", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(n.t, n.x, n.y - k * 26); ctx.fillStyle = n.c; ctx.fillText(n.t, n.x, n.y - k * 26); ctx.globalAlpha = 1; } });
+  crisp(() => { for (const n of CB.nums) { const k = (now - n.at) / 1100; ctx.globalAlpha = 1 - k; ctx.font = '21px VT323, monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(n.t, n.x, n.y - k * 26); ctx.fillStyle = n.c; ctx.fillText(n.t, n.x, n.y - k * 26); ctx.globalAlpha = 1; } });
 }
 // swing arcs for actions (mine and other players')
 const peerShots = [], peerAc = new Map();
@@ -1993,20 +2071,20 @@ function peerActions(dt){
 function drawHUD(t){
   const c = cstats(), x = 16, y = H - 92, w = Math.min(300, W * .45);
   ctx.fillStyle = 'rgba(42,26,12,.75)'; ctx.beginPath(); ctx.roundRect(x - 6, y - 8, w + 12, 80, 10); ctx.fill();
-  const bar = (yy, f, col, label) => { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x, yy, w, 12); ctx.fillStyle = col; ctx.fillRect(x, yy, w * clamp(f, 0, 1), 12); ctx.fillStyle = '#fff'; ctx.font = '800 11px Nunito'; ctx.textAlign = 'left'; ctx.fillText(label, x + 4, yy + 10); };
+  const bar = (yy, f, col, label) => { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x, yy, w, 12); ctx.fillStyle = col; ctx.fillRect(x, yy, w * clamp(f, 0, 1), 12); ctx.fillStyle = '#fff'; ctx.font = '15px VT323, monospace'; ctx.textAlign = 'left'; ctx.fillText(label, x + 4, yy + 10); };
   bar(y, CB.hp / c.mhp, '#d6402b', 'PV ' + Math.max(0, Math.ceil(CB.hp)) + '/' + c.mhp);
   bar(y + 18, CB.sta / c.msta, '#5adf7a', 'Stamina');
-  ctx.fillStyle = '#f6e7c1'; ctx.font = '800 13px Nunito'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#f6e7c1'; ctx.font = '18px VT323, monospace'; ctx.textAlign = 'left';
   const sk = S.me.cust.fruit ? (CB.skillT > performance.now() ? ' · Frutto tra ' + Math.ceil((CB.skillT - performance.now()) / 1000) + 's' : ' · Frutto pronto (F)') : '';
-  ctx.fillText('Rum ' + CB.flasks + ' (Q) · ' + (S.prog.gold || 0) + ' dobloni' + sk, x, y + 50);
-  ctx.font = '700 11px Nunito'; ctx.fillStyle = 'rgba(246,231,193,.8)';
+  ctx.fillText('Rum ' + CB.flasks + ' (Q) · ' + (S.prog.gold || 0) + ' dobloni · Taglia ' + fmtB(S.prog.bounty) + sk, x, y + 50);
+  ctx.font = '15px VT323, monospace'; ctx.fillStyle = 'rgba(246,231,193,.8)';
   ctx.fillText(TOUCH ? 'Tocca per camminare · pulsanti a destra' : 'Clic sinistro: colpo · destro: colpo pesante · Spazio: schivata · E: parla', x, y + 66);
   // boss bar
   for (const v of EV.values()) {
     const ty = ETYPES[v.type];
     if (ty.boss && v.st !== 6 && dist(v.rx, v.ry, S.me.x, S.me.y) < 420) {
       const bw = Math.min(560, W - 40), bx = (W - bw) / 2, by = H - 130;
-      ctx.fillStyle = '#fff'; ctx.font = '400 24px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(ty.n, W / 2, by - 8); ctx.fillText(ty.n, W / 2, by - 8);
+      ctx.fillStyle = '#fff'; ctx.font = '400 14px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(ty.n, W / 2, by - 8); ctx.fillText(ty.n, W / 2, by - 8);
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, by, bw, 12); ctx.fillStyle = '#b8231a'; ctx.fillRect(bx, by, bw * v.hp / ty.hp, 12);
       break;
     }
@@ -2014,19 +2092,32 @@ function drawHUD(t){
   // death / banner
   if (CB.dead > 0) {
     ctx.fillStyle = `rgba(20,0,0,${Math.min(.7, (3 - CB.dead) * .6)})`; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#d6402b'; ctx.font = `400 ${Math.min(72, W / 9)}px "Pixelify Sans", monospace`; ctx.textAlign = 'center'; ctx.fillText('SEI AFFONDATO', W / 2, H / 2);
-    ctx.fillStyle = '#f6e7c1'; ctx.font = '600 16px "Pixelify Sans"'; ctx.fillText(CB.why === 'Sei affondato' ? 'I tuoi dobloni sono rimasti dove sei caduto.' : CB.why, W / 2, H / 2 + 34);
+    ctx.fillStyle = '#d6402b'; ctx.font = `400 ${Math.min(40, W / 16)}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.fillText('SEI AFFONDATO', W / 2, H / 2);
+    ctx.fillStyle = '#f6e7c1'; ctx.font = '20px VT323'; ctx.fillText(CB.why === 'Sei affondato' ? 'I tuoi dobloni sono rimasti dove sei caduto.' : CB.why, W / 2, H / 2 + 34);
   }
   if (CB.banner) {
     const k = (performance.now() - CB.banner.at) / 3500;
     if (k > 1) CB.banner = null;
-    else { ctx.globalAlpha = Math.min(1, (1 - k) * 3); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, H / 2 - 60, W, 100); ctx.fillStyle = '#f2b632'; ctx.font = `400 ${Math.min(56, W / 12)}px "Pixelify Sans", monospace`; ctx.textAlign = 'center'; ctx.fillText(CB.banner.t, W / 2, H / 2); ctx.fillStyle = '#fff'; ctx.font = '600 16px "Pixelify Sans"'; ctx.fillText(CB.banner.sub, W / 2, H / 2 + 26); ctx.globalAlpha = 1; }
+    else { ctx.globalAlpha = Math.min(1, (1 - k) * 3); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, H / 2 - 60, W, 100); ctx.fillStyle = '#f2b632'; ctx.font = `400 ${Math.min(30, W / 22)}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.fillText(CB.banner.t, W / 2, H / 2); ctx.fillStyle = '#fff'; ctx.font = '20px VT323'; ctx.fillText(CB.banner.sub, W / 2, H / 2 + 26); ctx.globalAlpha = 1; }
   }
   if (CB.shake > 0 || CB.hp < c.mhp * .25) { ctx.fillStyle = `rgba(200,20,10,${CB.shake > 0 ? .25 : .08 + Math.sin(t / 300) * .04})`; ctx.fillRect(0, 0, W, H); }
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 const sailTime = () => crew().some(p => ['Navigatore', 'Timoniere'].includes(p.rl) || ['Navigatore', 'Timoniere'].includes(p.rl2)) ? 1.6 : 2.8;
+// ---------------------------------------------------------------- factions and wanted posters panel
+function openFactions(){
+  const crewList = [[S.me.id, {...myState(), name:S.me.name}], ...[...S.peers]];
+  $('facwanted').innerHTML = crewList.map(([id, p], i) => `<div class="poster"><b>RICERCATO</b><canvas width="64" height="72" data-i="${i}"></canvas><span>${esc(p.name)}</span><em>${fmtB(p.bt)} dobloni</em><small>${esc(bountyTitle(p.bt))}</small></div>`).join('');
+  $('facwanted').querySelectorAll('canvas').forEach(cv => { const p = crewList[+cv.dataset.i][1], c = cv.getContext('2d'); if (p.lk) drawPirate(c, 32, 68, toLook(p.lk), 0, 0, 1.35); });
+  $('faclist').innerHTML = Object.entries(FACTIONS).map(([k, F]) => { const v = repOf(k), [st, col] = standing(v);
+    return `<div class="frow"><i style="background:${F.c}"></i><div style="flex:1"><b>${esc(F.n)}</b> <span style="color:${col};font-weight:800">${st} (${v > 0 ? '+' : ''}${v})</span><p>${esc(F.d)}</p><div class="rbar"><u style="left:${50 + Math.min(0, v) / 2}%;width:${Math.abs(v) / 2}%;background:${v < 0 ? '#e8452c' : '#2f9e57'}"></u></div></div></div>`; }).join('');
+  const ct = S.prog.ct;
+  $('facct').textContent = ct ? `Incarico attivo ${FACTIONS[ct.f].del}: ${Math.min(ct.got, ct.need)}/${ct.need} ${PLUR[ct.type]} a ${ISLANDS[ct.isl].name}, ricompensa ${ct.rew} dobloni (da ${ct.who}).` : 'Nessun incarico. Gli agenti delle fazioni nei villaggi (maglia del colore della bandiera) offrono lavoro.';
+  $('fac').classList.remove('hide');
+}
+$('facbtn').addEventListener('click', openFactions);
+$('facok').addEventListener('click', () => $('fac').classList.add('hide'));
 // ---------------------------------------------------------------- island minimap
 $('mini').addEventListener('click', () => $('mini').classList.toggle('big'));
 let miniAt = 0;
@@ -2035,8 +2126,8 @@ function drawMini(t){
   const cv = $('mini'), c = cv.getContext('2d'), I = ISLANDS[S.me.isl], sc = cv.width / (MW * T);
   c.imageSmoothingEnabled = false; c.drawImage(islandMini(I), 0, 0, cv.width, cv.height);
   const P = (x, y, r, col, ring) => { c.beginPath(); c.arc(x * sc, y * sc, r, 0, 7); c.fillStyle = col; c.fill(); if (ring) { c.strokeStyle = ring; c.lineWidth = 1.5; c.stroke(); } };
-  c.font = 'bold 8px "Pixelify Sans", sans-serif'; c.textAlign = 'center';
-  for (const v of I.villages) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(v.name, v.x * T * sc + .5, (v.y - 12) * T * sc + .5); c.fillStyle = '#fff'; c.fillText(v.name, v.x * T * sc, (v.y - 12) * T * sc); }
+  c.font = '11px VT323, monospace'; c.textAlign = 'center';
+  for (const v of I.villages) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(v.name, v.x * T * sc + .5, (v.y - 12) * T * sc + .5); c.fillStyle = FACTIONS[v.fac].c; c.fillText(v.name, v.x * T * sc, (v.y - 12) * T * sc); }
   I.faros.forEach(([x, y], i) => P(x, y, 2.5, (S.prog.faros || {})[S.me.isl + ':' + i] ? '#ffe36a' : '#8a8a8a', '#1d120a'));
   if (!(S.prog.bosses || {})[S.me.isl]) { const b = I.spawns[I.spawns.length - 1]; c.fillStyle = '#e8452c'; c.font = 'bold 11px sans-serif'; c.fillText('☠', b.x * sc, b.y * sc + 4); }
   const o = objective(); if (o) P(o.x, o.y, 3 + Math.sin(t / 200) * 1.2, '#ff4fa0', '#fff');
@@ -2087,7 +2178,7 @@ function render(t){
     if (S.prog.intro || n.id === 'perla') {
       const q = QUESTS[m.char].map((q, k) => ({...q, k})).find(q => q.isl === m.isl && q.npc === n.id);
       const mark = (n.id === 'perla' && !S.prog.intro) || (q && S.prog.q[q.k] === 0) ? '!' : (q && S.prog.q[q.k] === 2) ? '?' : '';
-      if (mark) crisp(() => { const yy = n.y * T - 58 + Math.sin(t / 250) * 3; ctx.fillStyle = '#f2b632'; ctx.beginPath(); ctx.arc(n.x * T, yy, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a0c'; ctx.font = '700 16px "Pixelify Sans"'; ctx.textAlign = 'center'; ctx.fillText(mark, n.x * T, yy + 6); });
+      if (mark) crisp(() => { const yy = n.y * T - 58 + Math.sin(t / 250) * 3; ctx.fillStyle = '#f2b632'; ctx.beginPath(); ctx.arc(n.x * T, yy, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a0c'; ctx.font = '21px VT323'; ctx.textAlign = 'center'; ctx.fillText(mark, n.x * T, yy + 6); });
     }
   }});
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) {
@@ -2142,12 +2233,12 @@ function drawPlayer(x, y, p, ph, me, id){
 }
 function label(t, x, y, fg, bg){
   if (ctx === pctx) { LBL.push(() => label(t, x, y, fg, bg)); return; }
-  ctx.font = '800 12px "Pixelify Sans", sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText(t).width + 10;
+  ctx.font = '17px VT323, monospace'; ctx.textAlign = 'center'; const w = ctx.measureText(t).width + 10;
   ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 2, w, 16, 6); ctx.fill(); ctx.fillStyle = fg; ctx.fillText(t, x, y + 10);
 }
 function bubble(t, x, y){
   if (ctx === pctx) { LBL.push(() => bubble(t, x, y)); return; }
-  ctx.font = '700 14px "Pixelify Sans", sans-serif'; ctx.textAlign = 'center';
+  ctx.font = '19px VT323, monospace'; ctx.textAlign = 'center';
   const words = t.split(' '), lines = [''];
   for (const w of words) { const tl = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(tl).width > 180 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tl; }
   const bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, bh = lines.length * 18 + 10;
