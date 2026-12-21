@@ -33,9 +33,9 @@
   const DB = ITEMS.DB;
   // weapon stats come from the item (damage, scaling, upgrade) + the combat profile of its kind + your attributes
   function styleCompat(item) { return !item || item.kind === 'unarmed' || styleDef.weapons.includes(item.base); }
-  function weaponBuild(item) {
+  function weaponBuild(item, A = PC.attributes) {
     const w = item || DB.unarmed, prof = COMBAT.WEAPONS[w.kind] || COMBAT.WEAPONS.unarmed;
-    let sc = 0; for (const [k, g] of Object.entries(w.scale)) sc += GRADE[g] * (PC.attributes[k] || 8) * 1.6;
+    let sc = 0; for (const [k, g] of Object.entries(w.scale)) sc += GRADE[g] * PROG.effective(A[k] || 8) * 1.6;
     let [la, ha] = COMBAT.ANIM[w.kind] || COMBAT.ANIM.unarmed;
     if (w.kind === 'unarmed' && styleGroup.id === 'kick') { la = 'kick'; ha = 'aerial'; }
     if ((w.kind === 'unarmed' || w.kind === 'knuckles') && styleGroup.id === 'martial') { la = 'jab'; ha = 'palm'; }
@@ -85,6 +85,7 @@
   props.push({ kind: 'rack', x: 33 * TS, y: 26 * TS, r: 9, label: 'Take weapons from the rack' });
   props.push({ kind: 'dummy', x: 38 * TS, y: 33 * TS, r: 6, label: null });
   props.push({ kind: 'bell', x: 52 * TS, y: 24 * TS, r: 6, label: 'Ring the bell (call the Brute)' });
+  props.push({ kind: 'trainer', x: 25 * TS, y: 33 * TS, r: 8, label: 'Train at the post (level up)' });
   props.push({ kind: 'sign', x: 31 * TS, y: 34 * TS, r: 5, label: 'Read the sign' });
   for (const p of props) obstacles.push({ x: p.x, y: p.y, r: p.r, kind: p.kind });
   // chests and loose items (world ids persist once taken)
@@ -144,30 +145,39 @@
   }
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
   const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
-  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0 })); } catch (e) {} };
+  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, prog, done: [...done] })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 
   // =============== STATS (attributes + equipment) ===============
-  const A0 = PC.attributes;
-  function computeStats(eq = inv.equip) {
+  // progression: creation attributes (race/origin/background/style already inside, applied once at creation) + attributes bought with Doubloons
+  const CREATION = PROG.creationBreakdown(PC);
+  let prog = PROG.sanitize(saved && saved.owner === OWNER ? saved.prog : null, CREATION);
+  const A0 = PROG.attrsOf(CREATION, prog);
+  PC.attributes = A0; // live object: weaponBuild and the menus read it
+  const raceMul = (k) => ((PROG.CONFIG.raceMul[PC.race] || {})[k] || 1), styleAdd = (k) => ((PROG.CONFIG.styleAdd[PC.style] || {})[k] || 0);
+  function computeStats(eq = inv.equip, A = A0) {
     const get = (s) => inv.def(inv.get(eq[s]));
     const main = get('main') || DB.unarmed, off = get('off');
     const gear = ['head', 'body', 'legs', 'acc1', 'acc2'].map(get).filter(Boolean);
     const sum = (k) => gear.reduce((a, g) => a + (g[k] || 0), 0);
     const mul = (k) => gear.reduce((a, g) => a * (g[k] || 1), 1);
-    const maxLoad = +(20 + A0.end * 1.5 + A0.str * 0.6).toFixed(1);
+    const P = (n) => PROG.perk(n, A);
+    const maxLoad = +PROG.calc('maxLoad', A).toFixed(1);
     let load = 0; const seen = new Set();
     for (const s of ['main', 'off', 'head', 'body', 'legs', 'acc1', 'acc2']) { const u = eq[s]; if (u && !seen.has(u)) { seen.add(u); const d = get(s); if (d) load += d.weight || 0; } }
     load = +load.toFixed(1);
     const ratio = load / maxLoad, band = ITEMS.LOAD.find((b) => ratio <= b.max);
-    const mb = weaponBuild(main), ob = off ? weaponBuild(off) : null;
+    const mb = weaponBuild(main, A), ob = off ? weaponBuild(off, A) : null;
     return {
-      maxHp: Math.round((300 + A0.vit * 24) * (PC.race === 'seer' ? 0.95 : 1)) + sum('hpAdd'), maxSt: 70 + A0.end * 4, regen: Math.round(30 + A0.end * 1.2),
-      def: Math.round(30 + A0.vit * 1.5 + A0.str + A0.end * 0.5 + sum('def') + sum('defAdd')),
-      poise: Math.round((5 + A0.str * 0.6 + A0.end * 0.4 + sum('poise') + sum('poiseAdd') + (PC.style === 'heavy' ? 6 : 0) + (PC.style === 'guardd' ? 4 : 0)) * (PC.race === 'cloud' ? 0.9 : 1)),
+      level: PROG.levelOf(prog), attrs: { ...A },
+      maxHp: Math.round(PROG.calc('hp', A) * raceMul('hp')) + sum('hpAdd'), maxSt: Math.round(PROG.calc('stamina', A)), regen: Math.round(PROG.calc('regen', A) * (1 + P('regenTec'))),
+      def: Math.round(PROG.calc('defense', A) + sum('def') + sum('defAdd')),
+      poise: Math.round((PROG.calc('poise', A) + sum('poise') + sum('poiseAdd') + styleAdd('poise')) * raceMul('poise')),
       maxLoad, load, ratio, band, main, off, mb, ob,
-      speedMul: band.speed * mul('speedMul'), sprintMul: mul('sprintMul'), dodgeMul: band.dodge, dodgeCostMul: band.dodgeCost * mul('dodgeCostMul'),
-      healMul: (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul'), coinMul: mul('coinMul'), lockMul: mul('lockMul'),
+      heavyMul: 1 + P('heavyDmg'), skillMul: 1 + P('skillDmg'), critMul: PROG.CONFIG.critBase + P('critDmg'), lightStamMul: 1 - P('lightStam'),
+      poisonRes: P('poisonRes'), staggerTh: PROG.CONFIG.staggerBase + P('staggerRes'),
+      speedMul: band.speed * mul('speedMul'), sprintMul: mul('sprintMul'), dodgeMul: band.dodge, dodgeCostMul: band.dodgeCost * mul('dodgeCostMul') * (1 - P('dodgeStam')),
+      healMul: (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul') * (1 - P('composure')), coinMul: mul('coinMul'), lockMul: mul('lockMul'),
       passives: [...gear, main, off].filter((g) => g && g.passive).map((g) => `${g.name}: ${g.passive}`),
     };
   }
@@ -209,9 +219,10 @@
     { id: 'heal', text: 'Drink a tonic' }, { id: 'rack', text: 'Try a weapon from the rack' }, { id: 'brute', text: 'Defeat the Driftwood Brute' }, { id: 'rest', text: 'Rest at the beacon' },
     { id: 'loot', text: 'Pick up loot from a defeated enemy' }, { id: 'chest', text: 'Open a chest' }, { id: 'armor', text: 'Equip a piece of armor' }, { id: 'quickset', text: 'Put an item in a quick slot' },
     { id: 'useitem', text: 'Use a consumable from a quick slot' }, { id: 'heavyload', text: 'Get to a Heavy equip load and feel the difference' }, { id: 'antidote', text: 'Cure poison with an Antidote' },
+    { id: 'levelup', text: 'Spend Doubloons to level up at the Training Post' },
   ];
-  const done = new Set(); let rolled = false, sprinted = false;
-  const complete = (id) => { if (!done.has(id)) { done.add(id); renderQuest(); toast('Quest: ' + QUESTS.find((q) => q.id === id).text + ' ✓'); } };
+  const done = new Set(saved && saved.owner === OWNER && Array.isArray(saved.done) ? saved.done.filter((id) => QUESTS.some((q) => q.id === id)) : []); let rolled = false, sprinted = false;
+  const complete = (id) => { if (!done.has(id)) { done.add(id); renderQuest(); toast('Quest: ' + QUESTS.find((q) => q.id === id).text + ' ✓'); const r = inv.earn(PROG.CONFIG.questReward, 'quest:' + id); if (r) notify(`Quest reward: ${r} ${ITEMS.CURRENCY.name}`, '#d2a94e'); save(); } };
 
   // =============== FEEDBACK ===============
   let hitStop = 0, shake = 0;
@@ -262,7 +273,7 @@
     const ranged = prof.ranged && kind === 'light';
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
-    spend(mvd.stam * p.wb.stamMul);
+    spend(mvd.stam * p.wb.stamMul * (kind === 'light' ? ST.lightStamMul : 1));
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, anim, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.buffer = null;
     if (kind === 'light') { p.combo++; p.comboT = 0; }
@@ -283,7 +294,8 @@
   }
   function damageTarget(t, m, ang, fromProjectile) {
     const p = player; let mul = m.m; let riposte = false;
-    if (t.state === 'parried') { mul *= CFG.riposteMul; riposte = true; }
+    if (t.state === 'parried') { mul *= ST.critMul; riposte = true; }
+    if (m.type === 'heavy') mul *= ST.heavyMul; if (m.type === 'skill') mul *= ST.skillMul;
     let dmg = Math.round(p.wb.atk * mul * (p.hone > 0 ? 1.1 : 1));
     if (p.wb.w.lifeOnHit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
     if (t.def) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense))));
@@ -323,7 +335,7 @@
   function hitPlayer(e, dmg, poiseDmg) {
     const p = player;
     const res = hitPlayerInner(e, dmg, poiseDmg);
-    if (res === 'hit' && e.def && e.def.poison && p.poisonImm <= 0 && p.state !== 'dead') { if (p.poison <= 0) floater(p.x, p.y - 66, 'POISONED', '#8ae07a', true); p.poison = e.def.poison; }
+    if (res === 'hit' && e.def && e.def.poison && p.poisonImm <= 0 && p.state !== 'dead') { if (p.poison <= 0) floater(p.x, p.y - 66, 'POISONED', '#8ae07a', true); p.poison = e.def.poison * (1 - ST.poisonRes); }
     return res;
   }
   function hitPlayerInner(e, dmg, poiseDmg) {
@@ -352,7 +364,7 @@
     const armored = p.state === 'attack' && p.move && p.move.armor && poiseDmg < p.poise * 3;
     if (!armored) {
       if (p.state === 'useItem' && !p.use.applied) floater(p.x, p.y - 66, 'interrupted', '#d8a060');
-      p.state = poiseDmg > p.poise * 2.5 ? 'stagger' : 'hurt'; p.t = 0; p.stunFor = p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime; p.move = null; p.blocking = false;
+      p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; p.stunFor = p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime; p.move = null; p.blocking = false;
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx = Math.cos(a) * 110; p.vy = Math.sin(a) * 110;
     }
     return 'hit';
@@ -379,7 +391,7 @@
     // statuses
     p.poisonImm = Math.max(0, p.poisonImm - dt); p.stamBuff = Math.max(0, p.stamBuff - dt); p.hone = Math.max(0, p.hone - dt);
     for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
-    if (p.poison > 0 && p.state !== 'dead') { p.poison -= dt; p.hp -= 4 * dt; if (p.hp <= 0) die(); }
+    if (p.poison > 0 && p.state !== 'dead') { p.poison -= dt; p.hp -= 4 * (1 - ST.poisonRes) * dt; if (p.hp <= 0) die(); }
     if (IN.pressed('quickNext')) { p.quick = (p.quick + 1) % 4; renderEquip(); save(); }
     for (let i = 0; i < 4; i++) if (IN.pressed('quick' + (i + 1))) { p.quick = i; renderEquip(); p.buffer = { a: 'heal', t: performance.now() }; }
     // block / parry input
@@ -521,7 +533,7 @@
   function notify(text, color) { const f = $('#feed'); const d = el('div', 'pr', text); if (color) d.style.borderColor = color; f.appendChild(d); setTimeout(() => d.remove(), 3200); while (f.children.length > 6) f.firstChild.remove(); }
   function takePickup(pk) {
     for (const it of pk.items) { const d = DB[it.id]; if (!d) continue; inv.add(it.id, it.qty); notify(`Obtained: ${esc(d.name)}${it.qty > 1 ? ' ×' + it.qty : ''}`, ITEMS.RARITY[d.rarity].color); }
-    if (pk.coins) { inv.coins += pk.coins; notify(`Obtained: ${pk.coins} ${ITEMS.CURRENCY.name}`, '#d2a94e'); inv.changed(); }
+    if (pk.coins) { inv.earn(pk.coins, pk.fromEnemy ? 'enemy' : 'treasure'); notify(`Obtained: ${pk.coins} ${ITEMS.CURRENCY.name}`, '#d2a94e'); }
     if (pk.wid) inv.picked.push(pk.wid);
     if (pk.fromEnemy) complete('loot');
     if (pickups.includes(pk)) pickups.splice(pickups.indexOf(pk), 1); tone(880, 0.08, 'triangle', 0.05); tone(1320, 0.12, 'triangle', 0.04, 0, 0.06); save();
@@ -541,6 +553,7 @@
     if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
     if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { spawnAll(); toast('The bell tolls. The Brute and the scamps return.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'sign') openMenu('quests');
+    if (pr.kind === 'trainer') { LV().open('level', true); }
   }
 
   // =============== ENEMY AI ===============
@@ -667,6 +680,13 @@
     if (pr.kind === 'chest') { const open = inv.picked.includes(pr.wid); ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 8, y - 9, 16, 9); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 7, y - 8, 14, 7); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 8, y - 6, 16, 1); ctx.fillRect(x - 1, y - 7, 2, 3);
       if (open) { ctx.fillStyle = '#3a2414'; ctx.fillRect(x - 8, y - 14, 16, 5); } else { ctx.fillStyle = '#6a4422'; ctx.fillRect(x - 8, y - 13, 16, 5); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 8, y - 11, 16, 1); if (Math.sin(now / 300 + x) > 0.7) { ctx.fillStyle = '#fff4c8'; ctx.fillRect(x + 5, y - 15, 1, 1); } } }
     if (pr.kind === 'bell') { ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 8, y - 30, 2, 31); ctx.fillRect(x + 6, y - 30, 2, 31); ctx.fillRect(x - 8, y - 30, 16, 2); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 4, y - 27, 8, 8); ctx.fillRect(x - 5, y - 21, 10, 2); }
+    if (pr.kind === 'trainer') {
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 10, y - 1, 20, 3);
+      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 2, y - 30, 5, 31); ctx.fillStyle = '#7a5230'; ctx.fillRect(x - 1, y - 30, 2, 31);
+      ctx.fillStyle = '#6a4424'; ctx.fillRect(x - 11, y - 22, 23, 3); ctx.fillRect(x - 9, y - 12, 19, 3);
+      ctx.fillStyle = '#c8b07a'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 2, y - 28 + i * 6, 5, 1);
+      ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 34, 7, 4); ctx.fillStyle = '#f0d070'; ctx.fillRect(x - 1, y - 35 + Math.round(Math.sin(now / 260)), 3, 2);
+    }
     if (pr.kind === 'sign') { ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 1, y - 14, 2, 15); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 9, y - 20, 18, 9); ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 6, y - 17, 12, 1); ctx.fillRect(x - 6, y - 14, 9, 1); }
     if (pr.kind === 'dummy') {
       const sh = dummy.shake > 0 ? Math.sin(now / 20) * 2 : 0;
@@ -746,7 +766,7 @@
     stEl.classList.toggle('ex', p.exhausted);
     $('#stlbl').textContent = p.exhausted ? 'EXHAUSTED — let your stamina recover' : `${Math.ceil(Math.max(0, p.hp))} / ${p.maxHp} HP`;
     const qe = inv.get(inv.equip['q' + (p.quick + 1)]); $('#fcount').textContent = qe ? '×' + qe.qty : '';
-    $('#coins').textContent = inv.coins + ' ' + ITEMS.CURRENCY.name;
+    $('#coins').innerHTML = `<span class="lv">Lv ${PROG.levelOf(prog)}</span> ${inv.coins} ${ITEMS.CURRENCY.name}`;
     const sts = []; if (p.poison > 0) sts.push(`<span class="stat" style="color:#8ae07a">☠ Poison ${Math.ceil(p.poison)}s</span>`); if (p.stamBuff > 0) sts.push(`<span class="stat" style="color:#8ac86a">⚡ ${Math.ceil(p.stamBuff)}s</span>`); if (p.hone > 0) sts.push(`<span class="stat" style="color:#e2cf9f">⚔ +10% ${Math.ceil(p.hone)}s</span>`); if (p.poisonImm > 0) sts.push(`<span class="stat" style="color:#8ad0ff">✚ ${Math.ceil(p.poisonImm)}s</span>`);
     const sh = sts.join(''); if (sh !== lastSts) { $('#status').innerHTML = sh; lastSts = sh; }
     hpEl.classList.toggle('poison', p.poison > 0);
@@ -783,7 +803,7 @@
     const p = player;
     switch (menu.open) {
       case 'pause': return { title: 'Paused', items: [
-        MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => openMenu('character', true)),
+        MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => { closeMenu(); LV().open('sheet'); }),
         MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
         MI('Settings', () => openMenu('settings', true)), MI('Reset test island (items, chests, inventory)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: your inventory goes back to your starting gear.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
@@ -862,9 +882,11 @@
       if (IN.pressed('pause')) openMenu('pause');
       else if (IN.pressed('inventory')) ui.open('inventory');
       else if (IN.pressed('equipment')) ui.open('equipment');
-      else for (const k of ['character', 'map', 'quests']) if (IN.pressed(k)) { openMenu(k); break; }
+      else if (IN.pressed('character')) LV().open('sheet');
+      else for (const k of ['map', 'quests']) if (IN.pressed(k)) { openMenu(k); break; }
     }
-    if (!busy && !menu.open && !ui.isOpen) {
+    if (!busy && (menu.open || UI().isOpen)) IN.endFrame(); // the key that opened a screen must not also act inside it
+    if (!busy && !menu.open && !UI().isOpen) {
       acc += dt;
       while (acc >= STEP) {
         acc -= STEP;
@@ -883,9 +905,25 @@
     render(now); renderHUD();
     requestAnimationFrame(frame);
   }
-  const UI = () => window.INVUI || { isOpen: false, tick() {}, open() {} };
+  const STUB = { isOpen: false, tick() {}, open() {} };
+  const INVUI_ = () => window.INVUI || STUB, LV = () => window.LVUI || STUB;
+  const UI = () => (LV().isOpen ? LV() : INVUI_().isOpen ? INVUI_() : { isOpen: false, tick() {}, open: (m) => INVUI_().open(m) });
+  // ---- leveling: buy attribute points with Doubloons. Only this function changes attributes. ----
+  function levelUp(alloc) {
+    const add = {}; let n = 0;
+    for (const a of PROG.ATTRS) { const k = Math.floor(+(alloc && alloc[a.id]) || 0); if (k < 0) return { ok: false, why: 'Invalid selection' }; if (A0[a.id] + k > PROG.CONFIG.attrMax) return { ok: false, why: `${a.name} can't go above ${PROG.CONFIG.attrMax}` }; add[a.id] = k; n += k; }
+    if (!n) return { ok: false, why: 'Nothing selected' };
+    const level = PROG.levelOf(prog), cost = PROG.costRange(level, n);
+    if (!inv.spend(cost, `level ${level}→${level + n}`)) return { ok: false, why: `Not enough ${ITEMS.CURRENCY.name}` };
+    for (const a of PROG.ATTRS) prog.bought[a.id] += add[a.id];
+    Object.assign(A0, PROG.attrsOf(CREATION, prog));
+    applyStats(); player.st = Math.min(player.maxSt, player.st + 999); complete('levelup'); saveNow();
+    return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
+  }
   window.GAME = { inv, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
-    canUseNow, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
+    canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
+    live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
+    quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
   updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
   if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
   else toast(`Welcome to the test island, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
