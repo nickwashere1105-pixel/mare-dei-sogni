@@ -38,6 +38,52 @@ const CHARS = [
 ];
 const CH = Object.fromEntries(CHARS.map(c => [c.id, c]));
 
+// ---------------------------------------------------------------- pirate creator data
+const OPT = {
+  sk:['#f6d2b0','#f1c08e','#e0a878','#c98a5a','#8d5a3b','#5e3a22'],
+  hc:['#1a1410','#4a2b12','#a0522d','#e0702a','#f2d06b','#e8e8e8','#2f7fd1','#2f9e57','#d6408a','#8a52c9'],
+  hs:[['short','Corti'],['long','Lunghi'],['spiky','A punta'],['tail','Coda'],['curly','Ricci'],['bald','Rasati']],
+  ht:[['none','Niente'],['tricorn','Tricorno'],['bandana','Bandana'],['band','Fascia'],['cap','Berretto'],['beanie','Cuffia'],['toque','Cappello da cuoco'],['goggles','Occhialoni']],
+  hk:['#222222','#d6402b','#2f7fd1','#2f9e57','#f2b632','#ffffff','#8a52c9','#6b3f1f'],
+  sh:['#d6402b','#2f7fd1','#2f9e57','#f2b632','#8a52c9','#ffffff','#222222','#e0702a','#3fb8b0','#d6408a'],
+  pa:['#2d4b7a','#1e1e1e','#6b3f1f','#f3e3b5','#3a3a55','#2f6a4a','#9a2a2a'],
+  race:[['umano','Umano','Nessun dono, tanta testardaggine.'],['mare','Popolo del Mare','Pinne alle orecchie: cammini sull\'acqua bassa vicino alla riva.'],['gigante','Mezzo-gigante','Grande e forte: sposti i massi delle grotte da solo.'],['piumato','Popolo Piumato','Piccole ali: sei un po\' più veloce.'],['bestiale','Popolo Bestia','Orecchie e coda: senti gli oggetti da più lontano.']],
+  sex:[['m','Maschio'],['f','Femmina']],
+  size:[['medio','Media'],['alto','Alta'],['basso','Bassa'],['robusto','Robusta']],
+  wp:[['none','Nessuna'],['sciabola','Sciabola'],['spadone','Spada lunga'],['pistola','Pistola a pietra'],['fionda','Fionda'],['bastone','Bastone'],['mestolo','Mestolo'],['ancora','Ancora'],['ventaglio','Ventaglio']],
+  ex:[['none','Niente'],['scar','Cicatrice'],['patch','Benda sull\'occhio'],['beard','Barba'],['earring','Orecchino']],
+  bg:['Orfano cresciuto tra le casse del porto','Ex mozzo fuggito dalla Marina Grigia','Figlio di pescatori di un villaggio lontano','Studioso scappato dalla grande biblioteca','Ladro gentiluomo che ruba solo ai prepotenti','Unico superstite di un naufragio'],
+  st:['Spada e acrobazie','Pugni e coraggio','Calci volanti','Trappole e ingegno','Fionda e mira perfetta','Mestoli e padelle','Musica che stordisce'],
+  rl:[['Capitano','Il capitano tiene unita la ciurma: nessun effetto speciale, solo onore.'],['Spadaccino','Il primo a difendere la nave.'],['Cuoco','Nessuno resta a stomaco vuoto.'],['Navigatore','Con un navigatore a bordo la nave arriva in metà tempo.'],['Inventore','Ripara la nave con un cacciavite e tanta fantasia.'],['Medico','Cura i graffi e i cuori spezzati.'],['Musicista','Suona durante le traversate.'],['Vedetta','Avvista le isole da lontano.']],
+  pw:[['tuono','Frutto Tuono','Corri veloce come un fulmine e lasci scintille.','#f2d23a'],
+      ['radice','Frutto Radice','Le radici spostano i massi delle grotte anche da solo.','#3aa64a'],
+      ['lume','Frutto Lume','Brilli al buio: raggiungi persone e oggetti da più lontano.','#fff2a0'],
+      ['bolla','Frutto Bolla','Una bolla ti fa camminare sull\'acqua bassa vicino alla riva.','#8ad4ff'],
+      ['eco','Frutto Eco','Senti l\'eco dei tesori: una freccia ti indica dove andare.','#d08aff'],
+      ['fiamma','Frutto Fiamma','Diventi una torcia vivente: raggiungi le cose da più lontano.','#ff7a2a'],
+      ['gelo','Frutto Gelo','Congeli l\'acqua bassa e ci cammini sopra.','#d8f4ff'],
+      ['vento','Frutto Vento','Premi Maiusc (o il pulsante Scatto) per uno scatto di vento.','#ffffff']],
+};
+const PW = Object.fromEntries(OPT.pw.map(p => [p[0], p]));
+const DREAMS = CHARS.map(c => [c.id, c.dream.split(',')[0].replace(/\.$/, ''), c.pieces.join(', ')]);
+const HEX = /^#[0-9a-f]{6}$/i;
+const ids = a => a.map(x => Array.isArray(x) ? x[0] : x);
+function cleanLook(l){
+  l = l || {};
+  const pickv = (v, arr, d) => ids(arr).includes(v) ? v : d;
+  return {sk:pickv(l.sk, OPT.sk, OPT.sk[1]), hc:HEX.test(l.hc) ? l.hc : '#1a1410', hs:pickv(l.hs, OPT.hs, 'short'), ht:pickv(l.ht, OPT.ht, 'none'),
+    hk:HEX.test(l.hk) ? l.hk : '#222222', sh:HEX.test(l.sh) ? l.sh : '#d6402b', pa:HEX.test(l.pa) ? l.pa : '#2d4b7a', ex:pickv(l.ex, OPT.ex, 'none'),
+    race:pickv(l.race, OPT.race, 'umano'), sex:pickv(l.sex, OPT.sex, 'm'), size:pickv(l.size, OPT.size, 'medio'), wp:pickv(l.wp, OPT.wp, 'none')};
+}
+const perk = {
+  speed: m => (m.cust.pw === 'tuono' ? 1.3 : 1) * (m.lk.race === 'piumato' ? 1.12 : 1),
+  solo: m => m.cust.pw === 'radice' || m.lk.race === 'gigante',
+  reach: m => (m.cust.pw === 'lume' || m.cust.pw === 'fiamma') ? 82 : m.lk.race === 'bestiale' ? 70 : 54,
+  water: m => m.cust.pw === 'bolla' || m.cust.pw === 'gelo' || m.lk.race === 'mare',
+};
+const toLook = l => ({skin:l.sk, hair:l.hc, shirt:l.sh, pants:l.pa, hat:l.ht === 'none' ? '' : l.ht, style:l.hs, hatc:l.hk, ex:l.ex, race:l.race, sex:l.sex, size:l.size, wp:l.wp === 'none' ? '' : l.wp});
+
+
 // ---------------------------------------------------------------- islands
 // blobs: [cx, cy, rx, ry] in tiles. pier at (dock.x, dock.y0..dock.y1), ship below.
 const ISLANDS = [
@@ -175,7 +221,8 @@ function buildIsland(I){
 
 // ---------------------------------------------------------------- drawing: sprites
 function drawPirate(c, x, y, look, dir, phase, s = 1, color){
-  c.save(); c.translate(x, y); c.scale(s, s);
+  const big = (look.race === 'gigante' ? 1.22 : 1) * (look.size === 'alto' ? 1.1 : look.size === 'basso' ? .88 : 1);
+  c.save(); c.translate(x, y); c.scale(s * big * (look.size === 'robusto' ? 1.12 : 1), s * big);
   const bob = Math.sin(phase) * 1.5, leg = Math.sin(phase) * 3;
   c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(0, 0, 11, 4, 0, 0, 7); c.fill();
   if (look.hat === 'ghost') {
@@ -183,28 +230,52 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
     for (let i = 0; i < 4; i++) c.lineTo(11 - i * 7.3 - 3.6, -8 + (i % 2) * 4), c.lineTo(11 - (i + 1) * 7.3, -4);
     c.fill(); c.fillStyle = '#1b3b4a'; c.fillRect(-5, -25, 3, 4); c.fillRect(3, -25, 3, 4); c.restore(); return;
   }
+  const bob0 = Math.sin(phase) * 1.5;
+  // behind the body: wings, tail, weapon on the back when facing away
+  if (look.race === 'piumato') { c.fillStyle = '#f4f1ea'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 6, -22 + bob0); c.quadraticCurveTo(sx * 24, -34 + bob0 + Math.sin(phase * 1.3) * 3, sx * 20, -12 + bob0); c.quadraticCurveTo(sx * 12, -14 + bob0, sx * 6, -14 + bob0); c.fill(); } }
+  if (look.race === 'bestiale') { c.strokeStyle = look.hair; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -12 + bob0); c.quadraticCurveTo(dir === 1 ? -16 : 16, -10, dir === 1 ? -14 : 14, -24 + Math.sin(phase) * 2); c.stroke(); c.lineCap = 'butt'; }
+  if (look.wp && dir === 2) drawWeapon(c, look.wp, 0, -16 + bob0, true);
   // legs
   c.fillStyle = look.pants; c.fillRect(-6, -10 + bob, 5, 9 + (dir ? leg : 0) * .3); c.fillRect(1, -10 + bob, 5, 9 - (dir ? leg : 0) * .3);
   c.fillStyle = '#2a1a0c'; c.fillRect(-7, -2, 6, 2.5); c.fillRect(1, -2, 6, 2.5);
   // body
-  c.fillStyle = look.shirt; c.beginPath(); c.roundRect(-9, -24 + bob, 18, 15, 5); c.fill();
+  c.fillStyle = look.shirt;
+  if (look.sex === 'f') { c.beginPath(); c.moveTo(-7, -24 + bob); c.lineTo(7, -24 + bob); c.lineTo(10, -8 + bob); c.lineTo(-10, -8 + bob); c.closePath(); c.fill(); c.beginPath(); c.roundRect(-8, -25 + bob, 16, 8, 4); c.fill(); }
+  else { c.beginPath(); c.roundRect(-9, -24 + bob, 18, 15, 5); c.fill(); }
   if (color) { c.fillStyle = color; c.fillRect(-9, -13 + bob, 18, 3); }
   c.fillStyle = look.skin; c.fillRect(-12, -22 + bob, 3, 9); c.fillRect(9, -22 + bob, 3, 9);
   // head
   const hy = -32 + bob;
+  const st = look.style || 'short';
+  if (st === 'long') { c.fillStyle = look.hair; c.fillRect(-10, hy - 4, 20, 18); }
+  if (st === 'tail') { c.fillStyle = look.hair; c.beginPath(); c.ellipse(dir === 1 ? -9 : 9, hy + 4, 4, 9, 0, 0, 7); c.fill(); }
   c.fillStyle = look.skin; c.beginPath(); c.arc(0, hy, 9, 0, 7); c.fill();
-  c.fillStyle = look.hair; c.beginPath(); c.arc(0, hy - 2, 9, Math.PI, 0); c.fill();
+  c.fillStyle = look.hair;
+  if (st === 'spiky') { c.beginPath(); c.moveTo(-10, hy - 1); for (let i = 0; i < 5; i++) { c.lineTo(-10 + i * 5 + 2.5, hy - 15 - (i % 2) * 3); c.lineTo(-10 + (i + 1) * 5, hy - 5); } c.lineTo(10, hy - 1); c.fill(); }
+  else if (st === 'curly') { for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(-8 + i * 4, hy - 7 - (i % 2) * 2, 4.5, 0, 7); c.fill(); } }
+  else if (st !== 'bald') { c.beginPath(); c.arc(0, hy - 2, 9, Math.PI, 0); c.fill(); }
   if (look.hat === 'mushroom') { c.fillStyle = '#d63b3b'; c.beginPath(); c.ellipse(0, hy - 6, 15, 9, 0, Math.PI, 0); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-6, hy - 10, 2.5, 0, 7); c.arc(5, hy - 9, 2, 0, 7); c.fill(); }
   // face
   const fx = dir === 1 ? 2 : dir === -1 ? -2 : 0;
   if (dir !== 2) { c.fillStyle = '#1a1a1a'; c.fillRect(-4 + fx, hy - 1, 2.5, 3); c.fillRect(2 + fx, hy - 1, 2.5, 3); }
+  if (dir !== 2 && look.ex) switch (look.ex) {
+    case 'scar': c.strokeStyle = '#9a3a2a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-6 + fx, hy - 4); c.lineTo(-2 + fx, hy + 4); c.stroke(); break;
+    case 'patch': c.fillStyle = '#111'; c.beginPath(); c.arc(-2.7 + fx, hy + .5, 3.3, 0, 7); c.fill(); c.fillRect(-9, hy - 4, 18, 1.5); break;
+    case 'beard': c.fillStyle = look.hair; c.beginPath(); c.moveTo(-8, hy + 2); c.quadraticCurveTo(0, hy + 14, 8, hy + 2); c.fill(); break;
+    case 'earring': c.strokeStyle = '#f2b632'; c.lineWidth = 1.5; c.beginPath(); c.arc(dir === -1 ? 8 : -8, hy + 5, 2.2, 0, 7); c.stroke(); break;
+  }
+  if (look.sex === 'f' && dir !== 2) { c.fillStyle = '#1a1a1a'; c.fillRect(-5 + fx, hy - 2, 1.5, 1.5); c.fillRect(4.5 + fx, hy - 2, 1.5, 1.5); }
+  if (look.race === 'mare') { c.fillStyle = '#3fb8b0'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 8, hy - 2); c.lineTo(sx * 15, hy - 6); c.lineTo(sx * 13, hy + 2); c.lineTo(sx * 8, hy + 3); c.fill(); } c.fillStyle = 'rgba(63,184,176,.5)'; c.fillRect(-5, hy + 3, 2, 2); c.fillRect(4, hy + 4, 2, 2); }
+  if (look.race === 'bestiale') { c.fillStyle = look.hair; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 3, hy - 7); c.lineTo(sx * 9, hy - 17); c.lineTo(sx * 10, hy - 4); c.fill(); } }
   // hats
   switch (look.hat) {
-    case 'tricorn': c.fillStyle = '#222'; c.beginPath(); c.moveTo(-14, hy - 5); c.quadraticCurveTo(0, hy - 22, 14, hy - 5); c.quadraticCurveTo(0, hy - 9, -14, hy - 5); c.fill(); c.fillStyle = '#f2b632'; c.fillRect(-2, hy - 14, 4, 4); break;
-    case 'band': c.fillStyle = '#e8e8e8'; c.fillRect(-9, hy - 6, 18, 4); c.fillRect(7, hy - 5, 7, 2.5); break;
+    case 'tricorn': c.fillStyle = look.hatc || '#222'; c.beginPath(); c.moveTo(-14, hy - 5); c.quadraticCurveTo(0, hy - 22, 14, hy - 5); c.quadraticCurveTo(0, hy - 9, -14, hy - 5); c.fill(); c.fillStyle = '#f2b632'; c.fillRect(-2, hy - 14, 4, 4); break;
+    case 'band': c.fillStyle = look.hatc || '#e8e8e8'; c.fillRect(-9, hy - 6, 18, 4); c.fillRect(7, hy - 5, 7, 2.5); break;
     case 'toque': c.fillStyle = '#fff'; c.fillRect(-7, hy - 12, 14, 6); c.beginPath(); c.arc(-4, hy - 15, 5, 0, 7); c.arc(4, hy - 15, 5, 0, 7); c.arc(0, hy - 18, 5, 0, 7); c.fill(); break;
-    case 'cap': c.fillStyle = '#1f5aa0'; c.beginPath(); c.arc(0, hy - 4, 9, Math.PI, 0); c.fill(); c.fillRect(dir === -1 ? -14 : 0, hy - 5, 14, 3); c.fillStyle = look.hair; c.fillRect(-11, hy - 3, 4, 10); c.fillRect(7, hy - 3, 4, 10); break;
-    case 'goggles': c.fillStyle = '#5a3a1a'; c.fillRect(-9, hy - 7, 18, 3); c.fillStyle = '#7fd4ff'; c.beginPath(); c.arc(-4, hy - 6, 3, 0, 7); c.arc(4, hy - 6, 3, 0, 7); c.fill(); break;
+    case 'cap': c.fillStyle = look.hatc || '#1f5aa0'; c.beginPath(); c.arc(0, hy - 4, 9, Math.PI, 0); c.fill(); c.fillRect(dir === -1 ? -14 : 0, hy - 5, 14, 3); if (!look.style) { c.fillStyle = look.hair; c.fillRect(-11, hy - 3, 4, 10); c.fillRect(7, hy - 3, 4, 10); } break;
+    case 'bandana': c.fillStyle = look.hatc || '#d6402b'; c.beginPath(); c.arc(0, hy - 3, 9.5, Math.PI, 0); c.fill(); c.beginPath(); c.moveTo(dir === 1 ? -8 : 8, hy - 4); c.lineTo(dir === 1 ? -15 : 15, hy); c.lineTo(dir === 1 ? -12 : 12, hy - 6); c.fill(); break;
+    case 'beanie': c.fillStyle = look.hatc || '#2f7fd1'; c.beginPath(); c.arc(0, hy - 4, 10, Math.PI, 0); c.fill(); c.fillRect(-10, hy - 6, 20, 4); c.beginPath(); c.arc(0, hy - 15, 3, 0, 7); c.fill(); break;
+    case 'goggles': c.fillStyle = look.hatc && look.style ? look.hatc : '#5a3a1a'; c.fillRect(-9, hy - 7, 18, 3); c.fillStyle = '#7fd4ff'; c.beginPath(); c.arc(-4, hy - 6, 3, 0, 7); c.arc(4, hy - 6, 3, 0, 7); c.fill(); break;
     case 'bun': c.fillStyle = look.hair; c.beginPath(); c.arc(0, hy - 10, 5, 0, 7); c.fill(); break;
     case 'beard': c.fillStyle = look.hair; c.beginPath(); c.moveTo(-8, hy + 2); c.quadraticCurveTo(0, hy + 16, 8, hy + 2); c.fill(); break;
     case 'witch': c.fillStyle = '#2a1840'; c.beginPath(); c.moveTo(-14, hy - 5); c.lineTo(14, hy - 5); c.lineTo(3, hy - 28); c.fill(); break;
@@ -212,6 +283,40 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
     case 'navy': c.fillStyle = '#fff'; c.fillRect(-9, hy - 10, 18, 5); c.fillStyle = '#33404d'; c.fillRect(-10, hy - 6, 20, 2.5); break;
     case 'yeti': c.fillStyle = '#fff'; c.beginPath(); c.arc(0, hy - 2, 11, 0, 7); c.fill(); c.fillStyle = '#7aa0b8'; c.fillRect(-4, hy - 1, 2.5, 3); c.fillRect(2, hy - 1, 2.5, 3); break;
     case 'hood': c.fillStyle = '#c44a3a'; c.beginPath(); c.arc(0, hy - 1, 11, Math.PI * 1.05, Math.PI * 1.95); c.lineTo(9, hy + 4); c.lineTo(-9, hy + 4); c.fill(); c.fillStyle = look.skin; c.beginPath(); c.arc(0, hy + 1, 6.5, 0, 7); c.fill(); c.fillStyle = '#1a1a1a'; c.fillRect(-3, hy, 2, 2.5); c.fillRect(2, hy, 2, 2.5); break;
+  }
+  if (look.wp && dir !== 2) drawWeapon(c, look.wp, dir === -1 ? -12 : 12, -15 + bob, false, dir);
+  c.restore();
+}
+
+function drawWeapon(c, w, x, y, back, dir){
+  c.save(); c.translate(x, y); if (back) c.rotate(.7); else c.rotate(dir === -1 ? -.35 : .35); if (dir === -1) c.scale(-1, 1);
+  switch (w) {
+    case 'sciabola': c.fillStyle = '#d9dde2'; c.beginPath(); c.moveTo(-1, -2); c.quadraticCurveTo(8, -14, 2, -28); c.lineTo(1, -27); c.quadraticCurveTo(5, -14, -3, -2); c.fill(); c.fillStyle = '#f2b632'; c.fillRect(-4, -2, 8, 2.5); c.fillStyle = '#4a2b12'; c.fillRect(-1.5, 0, 3, 6); break;
+    case 'spadone': c.fillStyle = '#e6eaee'; c.fillRect(-1.5, -32, 3, 30); c.fillStyle = '#333'; c.fillRect(-5, -3, 10, 2.5); c.fillStyle = '#7a1a1a'; c.fillRect(-1.5, -1, 3, 8); break;
+    case 'pistola': c.fillStyle = '#4a2b12'; c.fillRect(-2, -2, 4, 7); c.fillStyle = '#555'; c.fillRect(-1.5, -14, 3, 13); c.fillStyle = '#f2b632'; c.fillRect(-2.5, -3, 5, 2); break;
+    case 'fionda': c.strokeStyle = '#7a4a22'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -4); c.lineTo(-5, -12); c.moveTo(0, -4); c.lineTo(5, -12); c.stroke(); c.strokeStyle = '#c44'; c.lineWidth = 1; c.beginPath(); c.moveTo(-5, -12); c.lineTo(5, -12); c.stroke(); break;
+    case 'bastone': c.fillStyle = '#8a5a2b'; c.fillRect(-1.5, -30, 3, 38); c.fillStyle = '#6b3f1f'; c.fillRect(-2.5, -30, 5, 4); break;
+    case 'mestolo': c.fillStyle = '#c0c4c8'; c.fillRect(-1, -18, 2, 22); c.beginPath(); c.ellipse(0, -21, 5, 4, 0, 0, 7); c.fill(); break;
+    case 'ancora': c.fillStyle = '#5b6068'; c.fillRect(-1.5, -22, 3, 24); c.beginPath(); c.arc(0, -24, 3, 0, 7); c.fill(); c.strokeStyle = '#5b6068'; c.lineWidth = 3; c.beginPath(); c.arc(0, -2, 7, .2, Math.PI - .2); c.stroke(); break;
+    case 'ventaglio': c.fillStyle = '#d6408a'; c.beginPath(); c.moveTo(0, 2); c.arc(0, 2, 14, -Math.PI * .85, -Math.PI * .15); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = .8; for (let i = 0; i < 5; i++) { const a = -Math.PI * .85 + i * Math.PI * .175; c.beginPath(); c.moveTo(0, 2); c.lineTo(Math.cos(a) * 14, 2 + Math.sin(a) * 14); c.stroke(); } break;
+  }
+  c.restore();
+}
+
+// power auras, drawn under the pirate
+function drawAura(c, x, y, pw, t, s = 1, moving = true){
+  if (!PW[pw]) return;
+  const col = PW[pw][3];
+  c.save(); c.translate(x, y); c.scale(s, s);
+  switch (pw) {
+    case 'tuono': for (let i = 0; i < 3; i++) { const a = t / 90 + i * 2.1, r = 14 + (i * 5 + t / 40) % 10; c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.moveTo(Math.cos(a) * r, -18 + Math.sin(a) * r); c.lineTo(Math.cos(a) * r + 4, -18 + Math.sin(a) * r - 5); c.lineTo(Math.cos(a) * r + 1, -18 + Math.sin(a) * r - 7); c.stroke(); } break;
+    case 'radice': c.fillStyle = col; for (let i = 0; i < 3; i++) { const a = t / 700 + i * 2.1; c.beginPath(); c.ellipse(Math.cos(a) * 15, -6 + Math.sin(a) * 4, 4, 2, a, 0, 7); c.fill(); } break;
+    case 'lume': { const g = c.createRadialGradient(0, -20, 2, 0, -20, 34); g.addColorStop(0, 'rgba(255,242,160,.55)'); g.addColorStop(1, 'rgba(255,242,160,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -20, 34, 0, 7); c.fill(); break; }
+    case 'bolla': c.strokeStyle = 'rgba(138,212,255,.9)'; c.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const k = (t / 1400 + i / 4) % 1; c.beginPath(); c.arc(Math.sin(i * 2 + t / 500) * 12, -4 - k * 40, 2 + k * 3, 0, 7); c.stroke(); } break;
+    case 'eco': c.strokeStyle = col; for (let i = 0; i < 2; i++) { const k = (t / 1200 + i / 2) % 1; c.globalAlpha = 1 - k; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, 0, 10 + k * 22, 4 + k * 8, 0, 0, 7); c.stroke(); } break;
+    case 'fiamma': for (let i = 0; i < 5; i++) { const k = (t / 600 + i / 5) % 1; c.globalAlpha = 1 - k; c.fillStyle = k < .5 ? '#ffb020' : '#ff5a1f'; c.beginPath(); c.arc(Math.sin(i * 3.1) * 11, -4 - k * 30, 3.5 * (1 - k) + 1, 0, 7); c.fill(); } break;
+    case 'gelo': c.fillStyle = '#d8f4ff'; for (let i = 0; i < 4; i++) { const a = t / 1500 + i * 1.57, r = 16; c.save(); c.translate(Math.cos(a) * r, -18 + Math.sin(a) * r * .6); c.rotate(a); c.fillRect(-3, -.6, 6, 1.2); c.fillRect(-.6, -3, 1.2, 6); c.restore(); } break;
+    case 'vento': c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const k = (t / 700 + i / 3) % 1; c.beginPath(); c.arc(0, -16, 12 + i * 4, k * 6.28, k * 6.28 + 1.4); c.stroke(); } break;
   }
   c.restore();
 }
@@ -341,7 +446,7 @@ ISLANDS.forEach((I, i) => { I.map = buildIsland(I); });
 
 // ---------------------------------------------------------------- state
 const S = {
-  me:{id:'', name:'', char:'rio', isl:0, x:0, y:0, dir:0, moving:false, vote:null, msg:'', msgT:0, n:0, done:false, boulders:[], cust:{bg:'',st:'',pw:'tuono',rl:'',dr:'',sh:'#d6402b'}},
+  me:{id:'', name:'', char:'rio', isl:0, x:0, y:0, dir:0, moving:false, vote:null, msg:'', msgT:0, n:0, done:false, boulders:[], cust:{bg:'',st:'',pw:'tuono',rl:'Capitano',dr:''}, lk:cleanLook({})},
   prog:null,           // personal progress
   peers:new Map(),     // id -> state
   started:false, code:'', dialog:null, sailing:null, target:null, keys:{}, near:null,
@@ -418,12 +523,12 @@ function sanitize(s){
   const num = v => Number.isFinite(v) ? v : 0;
   return {name:str(s.name, 14) || 'Pirata', char:CH[s.char] ? s.char : 'rio', isl:clamp(num(s.isl) | 0, 0, 4), x:num(s.x), y:num(s.y), dir:num(s.dir) | 0,
     moving:!!s.moving, vote:(s.vote === null || s.vote === undefined) ? null : clamp(num(s.vote) | 0, 0, 4), msg:str(s.msg, 80), msgT:num(s.msgT), n:clamp(num(s.n) | 0, 0, 3), done:!!s.done,
-    pw:['tuono','radice','lume'].includes(s.pw) ? s.pw : 'tuono', rl:str(s.rl, 16), sh:/^#[0-9a-f]{6}$/i.test(s.sh) ? s.sh : '#d6402b', boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
+    pw:PW[s.pw] ? s.pw : 'tuono', rl:str(s.rl, 16), bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
 }
 function myState(){
   const m = S.me;
   return {name:m.name, char:m.char, isl:S.sailing ? -1 : m.isl, x:Math.round(m.x), y:Math.round(m.y), dir:m.dir, moving:m.moving, vote:m.vote,
-    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, rl:m.cust.rl, sh:m.cust.sh};
+    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, rl:m.cust.rl, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk};
 }
 // msgT is sent as "age-adjusted": we send msg with a counter so receivers time it locally
 const bubbleSeen = new Map(); // id -> {msg, t}
@@ -454,15 +559,71 @@ function nextLine(){
 }
 $('dlg').addEventListener('click', nextLine);
 
-// ---------------------------------------------------------------- title screen
+// ---------------------------------------------------------------- title screen (pirate creator)
 let pick = 'rio';
-$('chars').innerHTML = CHARS.map(c => `<button class="ch" data-c="${c.id}" aria-pressed="${c.id === pick}"><canvas width="96" height="96"></canvas><b>${esc(c.name)}</b><small>${esc(c.role)}</small></button>`).join('');
-$('chars').querySelectorAll('.ch').forEach(b => {
-  portrait(b.querySelector('canvas'), CH[b.dataset.c].look);
-  b.addEventListener('click', () => { pick = b.dataset.c; $('sh').value = CH[pick].look.shirt.length === 7 ? CH[pick].look.shirt : '#d6402b'; $('rl').value = ['Capitano','Spadaccino','Cuoco','Navigatore','Inventore'][CHARS.findIndex(c => c.id === pick)]; $('chars').querySelectorAll('.ch').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-});
-try { $('nm').value = localStorage.getItem('mds:name') || ''; const lc = localStorage.getItem('mds:char'); if (CH[lc]) { pick = lc; $('chars').querySelectorAll('.ch').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === lc)); } } catch (e) {}
-try { const sc = JSON.parse(localStorage.getItem('mds:cust')); if (sc) for (const k of ['bg','st','pw','rl']) if (sc[k]) $(k).value = sc[k]; if (sc && sc.dr) $('dr').value = sc.dr; if (sc && /^#[0-9a-f]{6}$/i.test(sc.sh)) $('sh').value = sc.sh; } catch (e) {}
+const C = S.me.cust;
+function swatches(key){
+  const el = $('o-' + key);
+  el.innerHTML = OPT[key].map(v => `<button type="button" style="background:${v}" data-v="${v}" aria-label="${v}"></button>`).join('');
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.me.lk[key] = b.dataset.v; syncMaker(); } });
+}
+function chips(key){
+  const el = $('o-' + key);
+  el.innerHTML = OPT[key].map(([v, t]) => `<button type="button" data-v="${v}">${esc(t)}</button>`).join('');
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.me.lk[key] = b.dataset.v; syncMaker(); } });
+}
+['sk','hc','hk','sh','pa'].forEach(swatches); ['hs','ht','ex','sex','size','wp'].forEach(chips);
+$('o-race').innerHTML = OPT.race.map(([id, t, d]) => `<button type="button" data-v="${id}">${esc(t)}<small>${esc(d)}</small></button>`).join('');
+$('o-race').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.me.lk.race = b.dataset.v; syncMaker(); } });
+$('o-dream').innerHTML = DREAMS.map(([id, t, p]) => `<button type="button" data-v="${id}">${esc(t)}<small>Cerchi: ${esc(p)}</small></button>`).join('');
+$('o-dream').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pick = b.dataset.v; syncMaker(); } });
+$('o-pw').innerHTML = OPT.pw.map(([id, t, d]) => `<button type="button" data-v="${id}">${esc(t)}<small>${esc(d)}</small></button>`).join('');
+$('o-pw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { C.pw = b.dataset.v; syncMaker(); } });
+$('bg').innerHTML = OPT.bg.map(v => `<option>${esc(v)}</option>`).join('');
+$('st').innerHTML = OPT.st.map(v => `<option>${esc(v)}</option>`).join('');
+$('rl').innerHTML = OPT.rl.map(([v]) => `<option>${esc(v)}</option>`).join('');
+for (const id of ['nm','bg','bgx','dr','st','rl']) $(id).addEventListener('input', syncMaker);
+function readMaker(){
+  C.bg = $('bgx').value.trim().slice(0, 90) || $('bg').value; C.bgSel = $('bg').value; C.bgx = $('bgx').value.trim().slice(0, 90);
+  C.dr = $('dr').value.trim().slice(0, 70); C.st = $('st').value; C.rl = $('rl').value;
+}
+function syncMaker(){
+  readMaker();
+  const L = S.me.lk;
+  for (const k of ['sk','hc','hk','sh','pa','hs','ht','ex','sex','size','wp','race']) $('o-' + k).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === L[k]));
+  $('o-dream').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === pick));
+  $('o-pw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.pw));
+  $('prevname').textContent = $('nm').value.trim() || 'Il tuo pirata';
+  $('previnfo').textContent = (OPT.race.find(r => r[0] === S.me.lk.race) || [0, ''])[1] + ' · ' + C.rl + ' · ' + PW[C.pw][1] + ' · ' + C.st + (S.me.lk.wp !== 'none' ? ' · ' + OPT.wp.find(w => w[0] === S.me.lk.wp)[1] : '');
+  $('rlhint').textContent = (OPT.rl.find(r => r[0] === C.rl) || ['', ''])[1];
+  try { localStorage.setItem('mds:maker', JSON.stringify({lk:L, c:C, pick})); } catch (e) {}
+}
+let prevT = 0;
+function drawPreview(t){
+  if ($('title').classList.contains('hide')) return;
+  const cv = $('prevc'), c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
+  const dir = [0, 1, 2, -1][Math.floor(t / 1600) % 4];
+  drawAura(c, cv.width / 2, cv.height - 30, C.pw, t, 3.6);
+  drawPirate(c, cv.width / 2, cv.height - 30, toLook(S.me.lk), dir, t / 120, 4.2);
+  requestAnimationFrame(drawPreview);
+}
+function randomPirate(){
+  const r = a => a[Math.floor(Math.random() * a.length)];
+  S.me.lk = cleanLook({sk:r(OPT.sk), hc:r(OPT.hc), hs:r(ids(OPT.hs)), ht:r(ids(OPT.ht)), hk:r(OPT.hk), sh:r(OPT.sh), pa:r(OPT.pa), ex:Math.random() < .5 ? 'none' : r(ids(OPT.ex)), race:Math.random() < .5 ? 'umano' : r(ids(OPT.race)), sex:r(ids(OPT.sex)), size:r(ids(OPT.size)), wp:r(ids(OPT.wp))});
+  pick = r(ids(DREAMS)); C.pw = r(ids(OPT.pw)); $('bg').value = r(OPT.bg); $('st').value = r(OPT.st); $('rl').value = r(ids(OPT.rl));
+  syncMaker();
+}
+$('rand').addEventListener('click', randomPirate);
+try {
+  $('nm').value = localStorage.getItem('mds:name') || '';
+  const m = JSON.parse(localStorage.getItem('mds:maker'));
+  if (m) {
+    S.me.lk = cleanLook(m.lk); if (CH[m.pick]) pick = m.pick;
+    if (m.c) { if (PW[m.c.pw]) C.pw = m.c.pw; if (OPT.bg.includes(m.c.bgSel)) $('bg').value = m.c.bgSel; $('bgx').value = m.c.bgx || ''; $('dr').value = m.c.dr || '';
+      if (OPT.st.includes(m.c.st)) $('st').value = m.c.st; if (ids(OPT.rl).includes(m.c.rl)) $('rl').value = m.c.rl; }
+  } else randomPirate();
+} catch (e) { randomPirate(); }
+syncMaker(); requestAnimationFrame(drawPreview);
 const urlRoom = (location.hash.match(/^#([A-Z]{5})$/i) || [])[1];
 if (urlRoom) { $('rc').value = urlRoom.toUpperCase(); $('join').focus(); }
 
@@ -482,8 +643,7 @@ async function begin(mode){
   } catch (e) {
     $('err').textContent = e.message; $('create').disabled = $('join').disabled = false; Net.stop(); return;
   }
-  S.me.cust = {bg:$('bg').value, st:$('st').value, pw:$('pw').value, rl:$('rl').value, dr:$('dr').value.trim().slice(0,70), sh:$('sh').value};
-  try { localStorage.setItem('mds:cust', JSON.stringify(S.me.cust)); } catch (e) {}
+  readMaker();
   S.me.name = name; S.me.char = pick; S.code = code; S.me.id = Net.myId;
   loadProg();
   ISLANDS.forEach((I, i) => renderIsland(i));
@@ -524,17 +684,17 @@ function land(isl, first){
 // ---------------------------------------------------------------- quest logic
 function questHere(){ return QUESTS[S.me.char].map((q, k) => ({...q, k})).filter(q => q.isl === S.me.isl); }
 function npcLook(I, id){ return I.npcs.find(n => n.id === id).look; }
-const meLook = () => CH[S.me.char].look;
+const meLook = () => toLook(S.me.lk);
 
 function talkTo(npc){
   const I = ISLANDS[S.me.isl], c = CH[S.me.char], L = (text, who = npc.name, look = npc.look) => ({who, text, look});
   const P = S.prog;
   if (npc.id === 'perla') {
     if (!P.intro) {
-      say([L('Ahoy, giovane ' + c.role.toLowerCase() + '! Siediti, ti racconto una leggenda.'),
+      say([L('Ahoy, giovane ' + S.me.cust.rl.toLowerCase() + '! Hai l\'aria di chi ha mangiato un ' + PW[S.me.cust.pw][1] + '... Siediti, ti racconto una leggenda.'),
            L('Oltre le tre isole, nella nebbia, c\'è l\'Isola del Teschio Dorato. Si dice che lì ogni sogno si possa avverare.'),
            L('Ma il suo forziere si apre solo per una ciurma in cui ognuno ha già fatto la sua parte.'),
-           L('Il mio sogno: ' + (S.me.cust.dr || c.dream) + ' (Passato: ' + S.me.cust.bg + '. Stile: ' + S.me.cust.st + '.)', S.me.name, c.look),
+           L('Io sono ' + S.me.name + ', ' + S.me.cust.rl.toLowerCase() + '. ' + S.me.cust.bg + '. Il mio sogno: ' + (S.me.cust.dr || c.dream), S.me.name, meLook()),
            L('Allora ti servono tre cose: ' + c.pieces.join(', ') + '. Le troverai a Bosco Fungoso, Rocca Grigia e Punta Gelo.'),
            L('Vai al molo a sud, sali sulla nave e scegli la rotta con la tua ciurma. Buon vento!')],
         () => { P.intro = true; saveProg(); updateLog(); });
@@ -556,7 +716,7 @@ function talkTo(npc){
     say([L(others[(npc.id.length + S.me.char.length) % others.length])]); return;
   }
   const q = qs[0], st = P.q[q.k];
-  if (st === 0) say([L(q.ask), L('Va bene, ci penso io!', c.name, c.look)], () => { P.q[q.k] = 1; saveProg(); updateLog(); toast('Nuovo compito: trova ' + q.item); });
+  if (st === 0) say([L(q.ask), L('Va bene, ci penso io!', S.me.name, meLook())], () => { P.q[q.k] = 1; saveProg(); updateLog(); toast('Nuovo compito: trova ' + q.item); });
   else if (st === 1) say([L('Hai trovato ' + q.item + '? Cerca bene!')]);
   else if (st === 2) say([L(q.thanks)], () => { P.q[q.k] = 3; saveProg(); updateLog(); toast('Hai ottenuto: ' + c.pieces[q.k] + '!'); });
   else say([L('Grazie ancora, ' + S.me.name + '!')]);
@@ -566,14 +726,14 @@ function interactSpot(q){
   const I = ISLANDS[S.me.isl];
   if (I.cave && I.cave.spot === q.spot && !S.boulders[S.me.isl]) { toast('Un masso blocca la grotta: spingetelo in due (stai vicino al masso).'); return; }
   S.prog.q[q.k] = 2; saveProg(); updateLog();
-  say([{who:CH[S.me.char].name, text:'Trovato: ' + q.item + '! Lo riporto subito.', look:meLook()}]);
+  say([{who:S.me.name, text:'Trovato: ' + q.item + '! Lo riporto subito.', look:meLook()}]);
 }
 
 function openChest(){
   const P = S.prog, c = CH[S.me.char];
   if (P.done) { checkEnd(true); return; }
   if (piecesOf(P) < 3) { toast('Ti mancano dei pezzi.'); return; }
-  say([{who:c.name, text:c.end, look:c.look}], () => { P.done = true; saveProg(); updateLog(); checkEnd(true); });
+  say([{who:S.me.name, text:(S.me.cust.dr ? '"' + S.me.cust.dr + '" ' : '') + c.end, look:meLook()}], () => { P.done = true; saveProg(); updateLog(); checkEnd(true); });
 }
 function checkEnd(force){
   const all = [S.prog.done, ...[...S.peers.values()].map(p => p.done)];
@@ -606,6 +766,17 @@ function updateLog(){
 }
 $('logbtn').addEventListener('click', () => { $('log').classList.toggle('open'); $('logbtn').textContent = $('log').classList.contains('open') ? 'chiudi' : 'apri'; });
 
+// where the current objective is on this island (for the Eco fruit)
+function objective(){
+  const I = ISLANDS[S.me.isl], P = S.prog, at = id => { const n = I.npcs.find(n => n.id === id); return n && {x:n.x * T, y:n.y * T}; };
+  if (!P.intro) return S.me.isl === 0 ? at('perla') : null;
+  if (S.me.isl === FINAL) return piecesOf(P) === 3 && !P.done ? {x:I.chest[0] * T, y:(I.chest[1] + 1) * T} : null;
+  for (const q of questHere()) {
+    if (P.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; return {x:sx * T, y:sy * T}; }
+    if (P.q[q.k] === 0 || P.q[q.k] === 2) return at(q.npc);
+  }
+  return {x:(I.dock.x + 1) * T, y:(I.dock.y1 - .5) * T};
+}
 // ---------------------------------------------------------------- interactables near me
 function interactables(){
   const I = ISLANDS[S.me.isl], out = [];
@@ -616,7 +787,7 @@ function interactables(){
   return out;
 }
 function nearest(){
-  let best = null, bd = S.me.cust.pw === 'lume' ? 80 : 54;
+  let best = null, bd = perk.reach(S.me);
   for (const it of interactables()) { const d = dist(it.x, it.y, S.me.x, S.me.y); if (d < bd) { bd = d; best = it; } }
   return best;
 }
@@ -653,7 +824,7 @@ function drawMap(){
     c.font = '26px "Pirata One", serif'; c.textAlign = 'center'; c.fillStyle = '#08324f'; c.fillText(I.name + (i === FINAL && !fo ? ' (nebbia)' : ''), x, y + 66);
     if (i === S.me.isl) drawShip(c, x + 64, y + 14, .35);
     const voters = cr.filter(p => p.vote === i);
-    voters.forEach((p, k) => { c.fillStyle = CH[p.char].color; c.beginPath(); c.arc(x - (voters.length - 1) * 11 + k * 22, y - 52, 9, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); });
+    voters.forEach((p, k) => { c.fillStyle = p.lk.sh; c.beginPath(); c.arc(x - (voters.length - 1) * 11 + k * 22, y - 52, 9, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); });
   });
   const missing = cr.filter(p => p.vote === null || p.vote !== S.me.vote);
   $('mapinfo').textContent = S.me.vote === null ? 'Tocca un\'isola per votarla come meta.' :
@@ -672,7 +843,7 @@ function checkSail(){
 // ---------------------------------------------------------------- input
 const cv = $('c'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1, zoom = 1;
-function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; zoom = W < 700 ? 0.85 : 1; }
+function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; zoom = W < 700 ? 1 : 1.3; }
 addEventListener('resize', resize); resize();
 const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
 addEventListener('keydown', e => {
@@ -681,6 +852,7 @@ addEventListener('keydown', e => {
   if (k === 'enter' || k === 't') { e.preventDefault(); openChat(); return; }
   if (k === 'e' || k === ' ') { e.preventDefault(); interact(); return; }
   if (k === 'escape') { $('map').classList.add('hide'); S.me.vote = null; return; }
+  if (k === 'shift') { dash(); return; }
   S.keys[k] = true; S.target = null;
 });
 addEventListener('keyup', e => { S.keys[e.key.toLowerCase()] = false; });
@@ -689,6 +861,9 @@ cv.addEventListener('pointerdown', e => {
   if (!S.started || S.sailing) return;
   if (S.dialog) { nextLine(); return; }
   const wx = (e.clientX - W / 2) / zoom + cam.x, wy = (e.clientY - H / 2) / zoom + cam.y;
+  // tap on a crewmate: show their pirate card
+  for (const [id, p] of S.peers) if (p.isl === S.me.isl) { const sm = smooth.get(id); if (sm && dist(sm.x, sm.y - 22, wx, wy) < 22) { showCard(p); return; } }
+  if (dist(S.me.x, S.me.y - 22, wx, wy) < 18) { showCard(myState()); return; }
   // tap on interactable?
   for (const it of interactables()) if (dist(it.x, it.y - 16, wx, wy) < 26) {
     if (dist(it.x, it.y, S.me.x, S.me.y) < 54) { it.go(); return; }
@@ -696,6 +871,11 @@ cv.addEventListener('pointerdown', e => {
   }
   S.target = {x:wx, y:wy};
 });
+function dash(){
+  if (S.me.cust.pw !== 'vento' || S.dashCd > performance.now()) return;
+  S.dash = .22; S.dashCd = performance.now() + 1200;
+}
+$('dashbtn').addEventListener('click', dash);
 function openChat(){ $('chat').classList.remove('hide'); $('chatbtn').classList.add('hide'); $('chatin').focus(); }
 $('chatbtn').addEventListener('click', openChat);
 $('chat').addEventListener('submit', e => {
@@ -705,10 +885,25 @@ $('chat').addEventListener('submit', e => {
 });
 $('chatin').addEventListener('keydown', e => { if (e.key === 'Escape') { $('chatin').blur(); $('chat').classList.add('hide'); $('chatbtn').classList.remove('hide'); } });
 
+function showCard(p){
+  const race = OPT.race.find(r => r[0] === p.lk.race), wp = OPT.wp.find(w => w[0] === p.lk.wp), pw = PW[p.pw];
+  $('cardn').textContent = p.name;
+  const rows = [['Ruolo', p.rl], ['Razza', race && race[1]], ['Frutto', pw && pw[1] + ': ' + pw[2]], ['Stile', p.st], ['Arma', wp && wp[0] !== 'none' ? wp[1] : 'Nessuna'],
+    ['Passato', p.bg], ['Sogno', p.dr || (CH[p.char] && CH[p.char].dream)], ['Tesori', p.done ? 'Sogno avverato!' : p.n + ' su 3']];
+  $('cardt').innerHTML = rows.filter(r => r[1]).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('');
+  const c = $('cardc').getContext('2d'); c.clearRect(0, 0, 110, 130); drawPirate(c, 55, 122, toLook(p.lk), 0, 0, 2.2);
+  $('card').classList.remove('hide');
+}
+$('cardok').addEventListener('click', () => $('card').classList.add('hide'));
 // ---------------------------------------------------------------- movement
 function walkable(px, py){
   const I = ISLANDS[S.me.isl], tx = Math.floor(px / T), ty = Math.floor(py / T), t = I.map.at(tx, ty);
-  if (t === 0 || t === 9) return false;
+  if (t === 9) return false;
+  if (t === 0) { // shallow water next to land, for water-walking powers
+    if (!perk.water(S.me)) return false;
+    let near = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = I.map.at(tx + dx, ty + dy); if (n && n !== 4) near = true; }
+    if (!near) return false;
+  }
   if (I.cave && !S.boulders[S.me.isl] && Math.floor(I.cave.x) === tx && Math.floor(I.cave.y) === ty) return false;
   for (const n of I.npcs) if (dist(n.x * T, n.y * T, px, py) < 12) return false;
   return true;
@@ -731,7 +926,8 @@ function update(dt){
   m.moving = len > 0;
   if (len) {
     dx /= len; dy /= len;
-    const sp = SPEED * (m.cust.pw === 'tuono' ? 1.3 : 1), nx = m.x + dx * sp * dt, ny = m.y + dy * sp * dt;
+    if (S.dash > 0) S.dash -= dt;
+    const sp = SPEED * perk.speed(m) * (S.dash > 0 ? 3 : 1), nx = m.x + dx * sp * dt, ny = m.y + dy * sp * dt;
     let moved = false;
     if (canStand(nx, m.y)) { m.x = nx; moved = true; }
     if (canStand(m.x, ny)) { m.y = ny; moved = true; }
@@ -745,7 +941,7 @@ function update(dt){
     const bx = I.cave.x * T, by = (I.cave.y + .5) * T;
     const here = crew().filter(p => p.isl === m.isl);
     const nearB = here.filter(p => dist(p.x, p.y, bx, by) < 60).length;
-    const need = (m.cust.pw === 'radice') ? 1 : Math.min(2, here.length);
+    const need = perk.solo(m) ? 1 : Math.min(2, here.length);
     if (nearB >= need && dist(m.x, m.y, bx, by) < 60) { S.push += dt; if (S.push > (need === 1 ? 1.5 : 0.6)) { S.boulders[m.isl] = true; toast('Il masso rotola via! La grotta è aperta.'); } }
     else S.push = Math.max(0, S.push - dt);
     // others opened it
@@ -754,16 +950,18 @@ function update(dt){
   // sailing
   if (S.sailing) {
     S.sailing.t += dt;
-    if (S.sailing.t > 2.8) { const d = S.sailing.dest; S.sailing = null; $('sail').classList.add('hide'); land(d); }
+    if (S.sailing.t > sailTime()) { const d = S.sailing.dest; S.sailing = null; $('sail').classList.add('hide'); land(d); }
   }
   checkSail();
   if (!$('map').classList.contains('hide')) drawMap();
+  $('dashbtn').classList.toggle('hide', m.cust.pw !== 'vento');
   S.near = (S.dialog || S.sailing) ? null : nearest();
   const act = $('act');
   if (S.near) { act.classList.remove('hide'); act.textContent = S.near.label + ' (E)'; } else act.classList.add('hide');
   // crew panel
 }
 
+const sailTime = () => crew().some(p => p.rl === 'Navigatore') ? 1.6 : 2.8;
 // ---------------------------------------------------------------- render
 let confetti = 0; const conf = [];
 function render(t){
@@ -806,15 +1004,18 @@ function render(t){
   }
   ents.push({y:m.y, draw:() => drawPlayer(m.x, m.y, myState(), m.phase || 0, true, S.me.id)});
   ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
+  if (m.cust.pw === 'eco') { const o = objective(); if (o) { const a = Math.atan2(o.y - m.y, o.x - m.x), d = dist(o.x, o.y, m.x, m.y);
+    if (d > 70) { ctx.save(); ctx.translate(m.x + Math.cos(a) * 34, m.y - 16 + Math.sin(a) * 34); ctx.rotate(a); ctx.fillStyle = 'rgba(208,138,255,.9)'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore(); } } }
   if (S.target && !S.target.then) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(S.target.x, S.target.y, 10, 5, 0, 0, 7); ctx.stroke(); }
   ctx.restore();
   drawConfetti();
 }
 const smooth = new Map();
 function drawPlayer(x, y, p, ph, me, id){
-  const c = CH[p.char];
-  drawPirate(ctx, x, y, {...c.look, shirt:p.sh || c.look.shirt}, p.dir, p.moving ? ph : 0, 1, c.color);
-  label(p.name + (me ? ' (tu)' : '') + (p.rl ? ' · ' + p.rl : ''), x, y + 14, '#fff', c.color);
+  const col = p.lk.sh === '#ffffff' || p.lk.sh === '#f2b632' ? '#6b3f1f' : p.lk.sh;
+  drawAura(ctx, x, y, p.pw, performance.now(), 1, p.moving);
+  drawPirate(ctx, x, y, toLook(p.lk), p.dir, p.moving ? ph : 0, 1);
+  label(p.name + (me ? ' (tu)' : '') + (p.rl ? ' · ' + p.rl : ''), x, y + 14, '#fff', col);
   const msg = me ? (performance.now() - (S.myMsgAt || 0) < 6000 && S.me.msg) : bubbleFor(id, p);
   if (msg) bubble(msg, x, y - 56);
 }
@@ -838,13 +1039,13 @@ function sparkle(x, y, t){
   ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 4 : 12, a = i * Math.PI / 4 + t / 900; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore();
 }
 function renderSailing(t){
-  const p = S.sailing.t / 2.8;
+  const p = S.sailing.t / sailTime();
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f6c27a'); g.addColorStop(.45, '#7ec0e0'); g.addColorStop(.46, '#1a6fa3'); g.addColorStop(1, '#08324f');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 3;
   for (let i = 0; i < 30; i++) { const x = (i * 137 - t / 4) % (W + 100); const y = H * .5 + (i * 53) % (H * .5); ctx.beginPath(); ctx.arc(x < 0 ? x + W + 100 : x, y, 12, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
   drawShip(ctx, W * (.15 + p * .7), H * .55 + Math.sin(t / 300) * 6, Math.min(1.8, W / 500));
-  const cr = crew(); cr.forEach((c, i) => drawPirate(ctx, W * (.15 + p * .7) - 50 + i * 24, H * .55 - 16 + Math.sin(t / 300) * 6, CH[c.char].look, 1, 0, .8, CH[c.char].color));
+  const cr = crew(); cr.forEach((c, i) => drawPirate(ctx, W * (.15 + p * .7) - 50 + i * 24, H * .55 - 16 + Math.sin(t / 300) * 6, toLook(c.lk), 1, 0, .8));
 }
 function drawConfetti(){
   if (confetti > 0) { for (let i = 0; i < 4; i++) conf.push({x:Math.random() * W, y:-10, vy:2 + Math.random() * 3, vx:(Math.random() - .5) * 2, c:['#d6402b', '#f2b632', '#2f9e57', '#2f7fd1', '#8a52c9'][i % 5]}); confetti--; }
@@ -854,7 +1055,7 @@ function drawConfetti(){
 // ---------------------------------------------------------------- crew panel
 function updateCrew(){
   const cr = crew();
-  $('crew').innerHTML = cr.map(p => `<span><i style="background:${CH[p.char].color}"></i>${esc(p.name)}${p.me ? ' (tu)' : ''} · ${p.isl < 0 ? 'in mare' : esc(ISLANDS[p.isl].name)} · ${p.done ? 'sogno avverato' : p.n + '/3'}</span>`).join('');
+  $('crew').innerHTML = cr.map(p => `<span><i style="background:${p.lk.sh}"></i>${esc(p.name)}${p.me ? ' (tu)' : ''} · ${p.isl < 0 ? 'in mare' : esc(ISLANDS[p.isl].name)} · ${p.done ? 'sogno avverato' : p.n + '/3'}</span>`).join('');
 }
 
 // ---------------------------------------------------------------- loop

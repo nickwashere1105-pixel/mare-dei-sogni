@@ -35,6 +35,30 @@ select,input{font:700 16px Nunito,sans-serif;padding:11px 12px;border-radius:10p
 label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
 #err{color:var(--red);font-weight:800;min-height:1.4em;margin-top:8px}
 .how{margin-top:12px;font-size:14px;background:#fff3d0;border-radius:10px;padding:10px 12px}
+.maker{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px}
+@media(max-width:720px){.maker{grid-template-columns:minmax(0,1fr)}.prev{position:static!important}}
+.prev{background:linear-gradient(#bfe6f5,#f3d892 78%);border-radius:14px;padding:10px;text-align:center;align-self:start;position:sticky;top:0}
+.prev canvas{width:200px;max-width:100%;height:auto}
+.pname{font:400 28px "Pirata One",serif;color:var(--red)}
+.pinfo{font-size:13px;line-height:1.35;margin:4px 0 10px;min-height:3em}
+fieldset{border:2px solid var(--wood2);border-radius:12px;padding:8px 12px 12px;margin:0 0 10px}
+legend{font:400 22px "Pirata One",serif;color:var(--wood);padding:0 6px}
+.opt{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:8px;margin:5px 0}
+.opt span{font-weight:800;font-size:14px}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw button{width:32px;height:32px;min-height:32px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--wood2)}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--red);transform:scale(1.12)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.dreams button{background:#fff6dd;color:var(--ink);box-shadow:none;border:2px solid var(--wood2);padding:6px 10px;min-height:36px;font-size:14px;font-weight:700}
+.chips button[aria-pressed=true],.dreams button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.dreams{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:8px}
+.dreams button{text-align:left;line-height:1.25}.dreams button small{display:block;font-weight:500;font-size:12.5px;margin-top:2px}
+fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.hint{font-size:13px;margin-top:6px;opacity:.85}
+#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 24px));background:var(--paper);border:4px solid var(--wood);border-radius:16px;padding:16px;box-shadow:0 8px 0 rgba(0,0,0,.3);display:flex;gap:12px}
+#card canvas{width:110px;height:130px;flex:none;background:linear-gradient(#bfe6f5,#f3d892);border-radius:10px}
+#card h3{font-size:30px;color:var(--red)}#card p{margin:3px 0;font-size:14px}
 /* hud */
 #hud{position:fixed;left:10px;top:10px;right:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;align-items:flex-start}
 .panel{background:rgba(246,231,193,.94);border:3px solid var(--wood);border-radius:12px;padding:8px 12px;pointer-events:auto;box-shadow:0 4px 0 rgba(0,0,0,.25)}
@@ -83,31 +107,57 @@ label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
 <div id="title">
   <div class="card">
     <h1>Il Mare dei Sogni</h1>
-    <p class="sub">Un'avventura pirata per 1–5 amici. Ognuno insegue il proprio sogno, ma la nave è una sola.</p>
-    <label>Scegli il tuo pirata</label>
-    <div class="chars" id="chars"></div>
-    <div class="row">
-      <div><label for="bg">Il tuo passato</label><select id="bg"><option>Orfano del porto</option><option>Ex mozzo di marina</option><option>Figlio di pescatori</option><option>Studioso fuggito dalla biblioteca</option><option>Ladro gentiluomo</option></select></div>
-      <div><label for="st">Stile di combattimento</label><select id="st"><option>Spada e acrobazie</option><option>Pugni e coraggio</option><option>Trappole e ingegno</option><option>Cucchiai e pentole</option><option>Musica e fischi</option></select></div>
+    <p class="sub">Crea il tuo pirata, poi salpa con la tua ciurma (1–5 amici).</p>
+    <div class="maker">
+      <div class="prev">
+        <canvas id="prevc" width="220" height="260"></canvas>
+        <div id="prevname" class="pname">Il tuo pirata</div>
+        <div id="previnfo" class="pinfo"></div>
+        <button id="rand" class="alt" type="button">Pirata a caso</button>
+      </div>
+      <div class="opts">
+        <fieldset><legend>Razza</legend>
+          <div class="dreams" id="o-race"></div>
+        </fieldset>
+        <fieldset><legend>Aspetto</legend>
+          <div class="opt"><span>Sesso</span><div class="chips" id="o-sex"></div></div>
+          <div class="opt"><span>Corporatura</span><div class="chips" id="o-size"></div></div>
+          <div class="opt"><span>Pelle</span><div class="sw" id="o-sk"></div></div>
+          <div class="opt"><span>Capelli</span><div class="chips" id="o-hs"></div></div>
+          <div class="opt"><span>Colore capelli</span><div class="sw" id="o-hc"></div></div>
+          <div class="opt"><span>Cappello</span><div class="chips" id="o-ht"></div></div>
+          <div class="opt"><span>Colore cappello</span><div class="sw" id="o-hk"></div></div>
+          <div class="opt"><span>Maglia</span><div class="sw" id="o-sh"></div></div>
+          <div class="opt"><span>Pantaloni</span><div class="sw" id="o-pa"></div></div>
+          <div class="opt"><span>Dettaglio</span><div class="chips" id="o-ex"></div></div>
+        </fieldset>
+        <fieldset><legend>Arma</legend>
+          <div class="chips" id="o-wp"></div>
+        </fieldset>
+        <fieldset><legend>Storia</legend>
+          <label for="nm">Nome da pirata</label><input id="nm" maxlength="14" placeholder="Es. Nick" autocomplete="off">
+          <label for="bg">Passato</label><select id="bg"></select>
+          <input id="bgx" maxlength="90" placeholder="…oppure scrivi il tuo passato (facoltativo)" autocomplete="off">
+          <label>Sogno <small>(decide la tua missione personale)</small></label><div class="dreams" id="o-dream"></div>
+          <input id="dr" maxlength="70" placeholder="Il sogno con parole tue (facoltativo)" autocomplete="off">
+          <div class="two">
+            <div><label for="st">Stile di combattimento</label><select id="st"></select></div>
+            <div><label for="rl">Ruolo sulla nave</label><select id="rl"></select></div>
+          </div>
+          <div class="hint" id="rlhint"></div>
+        </fieldset>
+        <fieldset><legend>Frutto del Mare (potere)</legend>
+          <div class="dreams" id="o-pw"></div>
+        </fieldset>
+      </div>
     </div>
-    <div class="row" style="margin-top:10px">
-      <div><label for="pw">Potere del Frutto del Mare</label><select id="pw"><option value="tuono">Frutto Tuono: corri più veloce</option><option value="radice">Frutto Radice: sposti i massi da solo</option><option value="lume">Frutto Lume: vedi e raggiungi le cose da più lontano</option></select></div>
-      <div><label for="rl">Ruolo sulla nave</label><select id="rl"><option>Capitano</option><option>Spadaccino</option><option>Cuoco</option><option>Navigatore</option><option>Inventore</option><option>Medico</option><option>Musicista</option></select></div>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <div><label for="dr">Il tuo sogno</label><input id="dr" maxlength="70" placeholder="Lascia vuoto per il sogno del tuo pirata" autocomplete="off"></div>
-      <div><label for="sh">Colore dei vestiti</label><input id="sh" type="color" value="#d6402b" style="padding:2px;height:44px"></div>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <div><label for="nm">Il tuo nome</label><input id="nm" maxlength="14" placeholder="Es. Nick" autocomplete="off"></div>
+    <div class="row" style="margin-top:14px">
       <div><button id="create">Crea una stanza</button></div>
-    </div>
-    <div class="row" style="margin-top:10px">
       <div><label for="rc">Codice stanza di un amico</label><input id="rc" maxlength="5" placeholder="Es. KRAKO" autocomplete="off" style="text-transform:uppercase"></div>
       <div><button id="join" class="alt">Entra nella stanza</button></div>
     </div>
     <div id="err" role="alert"></div>
-    <div class="how"><b>Come si gioca:</b> clicca o tocca per camminare (oppure WASD/frecce). Avvicinati alle persone e premi <b>E</b> o il pulsante per parlare. <b>Invio</b> per scrivere in chat. Al molo, sali sulla nave e votate tutti la stessa isola per salpare insieme.</div>
+    <div class="how"><b>Come si gioca:</b> clicca o tocca per camminare (oppure WASD/frecce). Avvicinati alle persone e premi <b>E</b> per parlare. Clicca su un compagno per vedere la sua scheda. <b>Invio</b> per la chat. Al molo, salite sulla nave e votate tutti la stessa isola per salpare.</div>
   </div>
 </div>
 
@@ -117,6 +167,7 @@ label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
 </div>
 <button id="act" class="hide">Parla (E)</button>
 <button id="chatbtn" class="alt hide">Chat</button>
+<button id="dashbtn" class="hide" style="position:fixed;right:16px;bottom:76px">Scatto (Maiusc)</button>
 <form id="chat" class="hide"><input id="chatin" maxlength="80" placeholder="Scrivi alla ciurma…" autocomplete="off"><button>Invia</button></form>
 
 <div id="dlg" class="hide" role="dialog" aria-live="polite"><canvas id="dlgc" width="84" height="84"></canvas><div style="flex:1"><h3 id="dlgn"></h3><p id="dlgt"></p><div class="more">clicca / E per continuare ▸</div></div></div>
@@ -124,6 +175,7 @@ label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
 <div id="map" class="hide"><div class="sheet"><h2>Carta nautica</h2><div>Scegli la prossima isola. Si salpa quando <b>tutta la ciurma</b> ha votato la stessa meta.</div><canvas id="mapc" width="960" height="540"></canvas><div id="mapinfo"></div><div class="row" style="margin-top:8px"><button id="mapclose" class="alt">Scendi dalla nave</button></div></div></div>
 <div id="sail" class="hide"><h2 id="sailt">Si salpa!</h2></div>
 <div id="end" class="hide"><div class="sheet"><h2>Ciurma leggendaria!</h2><p id="endt"></p><button id="endok">Continua a esplorare</button></div></div>
+<div id="card" class="hide" role="dialog"><canvas id="cardc" width="110" height="130"></canvas><div style="flex:1"><h3 id="cardn"></h3><div id="cardt"></div><button id="cardok" class="alt" style="margin-top:8px">Chiudi</button></div></div>
 <div id="toast"></div>
 
 <script src="mqtt.min.js"></script>
