@@ -199,6 +199,16 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 .panel,button,#mini,#lvl .sheet,#dlg,#card{border-radius:4px!important}
 h1,h2,h3,.pname,legend{line-height:1.35!important}h1{font-size:26px!important}h2{font-size:17px!important}h3{font-size:12px!important}.pname{font-size:15px!important}legend{font-size:12px!important}.poster b{font-size:10px!important}
 button{font-family:VT323,monospace!important;font-size:20px!important;letter-spacing:.5px}
+
+/* remake: pixel frames like the new HUD */
+#title .card{border:4px solid #2a1a0c;border-radius:0;box-shadow:inset 0 0 0 4px #b8864a,0 8px 0 rgba(0,0,0,.35);background:#f3e2b8}
+#prevc{image-rendering:pixelated;background:#e2cc98;border:3px solid #2a1a0c;border-radius:0}
+#sheet{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,20,30,.6);padding:12px;z-index:30}
+#sheet .box{width:min(640px,100%);max-height:94vh;overflow:auto;background:#f3e2b8;border:4px solid #2a1a0c;box-shadow:inset 0 0 0 4px #b8864a,0 8px 0 rgba(0,0,0,.35);padding:18px;display:flex;gap:16px;flex-wrap:wrap}
+#sheet h2{width:100%;font-size:22px;color:#5a3a1a}
+#sheetc{width:150px;height:180px;image-rendering:pixelated;background:#e2cc98;border:3px solid #2a1a0c;flex:none}
+#sheetrows{flex:1;min-width:240px;font:18px VT323,monospace}#sheetrows div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #b8864a}
+#sheetok{align-self:flex-end;height:auto;margin-left:auto}#sheetrows b{text-align:right}#sheetrows .stl{display:flex;flex-wrap:wrap;gap:4px 12px;border:0;margin-top:6px}
 </style>
 </head>
 <body>
@@ -207,7 +217,7 @@ button{font-family:VT323,monospace!important;font-size:20px!important;letter-spa
 <div id="title">
   <div class="card">
     <h1>Il Mare dei Sogni</h1>
-    <p class="sub">Crea il tuo pirata, poi salpa con la tua ciurma (1–5 amici).</p>
+    <p class="sub">Si riparte da zero: per ora c'è solo la creazione del pirata. Il mondo arriverà dopo.</p>
     <div class="roster"><span>I tuoi personaggi:</span><div id="roster" class="chips"></div><button id="newch" class="alt" type="button">+ Nuovo</button><button id="delch" class="alt" type="button">Elimina</button></div>
     <div class="maker">
       <div class="prev">
@@ -298,46 +308,13 @@ button{font-family:VT323,monospace!important;font-size:20px!important;letter-spa
         </fieldset>
       </div>
     </div>
-    <div class="row" style="margin-top:14px">
-      <div><button id="create">Crea una stanza</button></div>
-      <div><label for="rc">Codice stanza di un amico</label><input id="rc" maxlength="5" placeholder="Es. KRAKO" autocomplete="off" style="text-transform:uppercase"></div>
-      <div><button id="join" class="alt">Entra nella stanza</button></div>
-    </div>
+        <div class="row" style="margin-top:14px"><div><button id="save" type="button">Salva il pirata</button></div></div>
     <div id="err" role="alert"></div>
-    <div class="how"><b>Come si gioca:</b> clicca o tocca per camminare (oppure WASD/frecce). Avvicinati alle persone e premi <b>E</b> per parlare. Clicca su un compagno per vedere la sua scheda. <b>Invio</b> per la chat. Al molo, salite sulla nave e votate tutti la stessa isola per salpare. I compagni PNG che crei ti seguono durante l'avventura.</div>
   </div>
 </div>
-
-<div id="hud" class="hide">
-  <div class="hcol"><div id="vit" class="hide"><div class="vrow"><img data-ic="heart" alt=""><div class="vbar"><i id="hpb"></i><span id="hpt"></span></div></div><div class="vrow"><img data-ic="boot" alt=""><div class="vbar sta"><i id="stab"></i></div></div><div id="rums"></div></div>
-  <div class="panel" id="where"><h2 id="isl">Porto Ancora</h2><div id="code" title="Clicca per copiare il link">Stanza <b id="codev"></b> · copia link</div><div id="crew"></div><canvas id="mini" width="250" height="190" title="Mappa dell'isola (M)"></canvas></div></div>
-  <div class="hcol r"><button id="portrait" class="hide" type="button" title="Zaino e personaggio (R)"><canvas id="portraitc" width="56" height="64"></canvas><kbd>R</kbd></button>
-  <div class="panel" id="log"><h3>Diario <button id="logbtn" class="alt">apri</button></h3><div class="body"><div class="goal" id="goal"></div><ul id="steps"></ul></div></div></div>
-</div>
-<div id="lvtop" class="hide"><b id="lvn">Livello 1</b><div class="lvbar"><i id="lvf"></i></div></div>
-<div id="purse" class="hide"><div><img data-ic="coin" alt=""><b id="gold">0</b></div><span id="bty"></span></div>
-<div id="hotbar" class="hide"></div><div id="hint"></div>
-<button id="act" class="hide" style="bottom:170px">Parla (E)</button>
-<div id="menu" class="hide"><button id="facbtn" class="slot hide" type="button" title="Taglie e fazioni (F)"><img data-ic="flag" alt="Fazioni"><kbd>F</kbd></button><button id="chatbtn" class="slot hide" type="button" title="Chat (T)"><img data-ic="chat" alt="Chat"><kbd>T</kbd></button><button id="invbtn" class="slot" type="button" title="Zaino (R)"><img data-ic="bag" alt="Zaino"><kbd>R</kbd></button></div>
-<button id="dashbtn" class="hide" style="position:fixed;right:16px;bottom:76px">Scatto (Maiusc)</button>
-<form id="chat" class="hide"><input id="chatin" maxlength="80" placeholder="Scrivi alla ciurma…" autocomplete="off"><button>Invia</button></form>
-
-<div id="dlg" class="hide" role="dialog" aria-live="polite"><canvas id="dlgc" width="84" height="84"></canvas><div style="flex:1"><h3 id="dlgn"></h3><p id="dlgt"></p><div class="more">clicca / E per continuare ▸</div></div></div>
-
-<div id="map" class="hide"><div class="sheet"><h2>Carta nautica</h2><div>Scegli la prossima isola. Si salpa quando <b>tutta la ciurma</b> ha votato la stessa meta.</div><canvas id="mapc" width="960" height="540"></canvas><div id="mapinfo"></div><div class="row" style="margin-top:8px"><button id="mapclose" class="alt">Scendi dalla nave</button></div></div></div>
-<div id="sail" class="hide"><h2 id="sailt">Si salpa!</h2></div>
-<div id="end" class="hide"><div class="sheet"><h2>Ciurma leggendaria!</h2><p id="endt"></p><button id="endok">Continua a esplorare</button></div></div>
-<div id="card" class="hide" role="dialog"><canvas id="cardc" width="110" height="130"></canvas><div style="flex:1"><h3 id="cardn"></h3><div id="cardt"></div><button id="cardok" class="alt" style="margin-top:8px">Chiudi</button></div></div>
-<div id="fac" class="hide" role="dialog"><div class="sheet"><h2>Taglie e fazioni</h2><h3>Taglie della ciurma</h3><div id="facwanted"></div><p id="facct" style="font-weight:700"></p><h3>Fazioni dei Mari Infranti</h3><div id="faclist"></div><button id="facok" style="margin-top:10px">Chiudi</button></div></div>
-<div id="lvl" class="hide" role="dialog"><div class="sheet"><h2>Il faro</h2><p>Hai riposato: vita e rum ricaricati, e tornerai qui se affondi. Spendi i dobloni per diventare più forte.</p><p id="lvlgold" style="font-weight:800"></p><div id="lvlrows"></div><div id="lvltravel"></div><button id="lvlok" style="margin-top:10px">Riprendi il viaggio</button></div></div>
-<div id="inv" class="hide" role="dialog" aria-label="Zaino"><div class="sheet"><div class="invhead"><h2>Zaino</h2><button id="invx" class="alt" type="button">Chiudi (R)</button></div>
-<div class="invbody"><div class="invleft"><canvas id="invpc" width="96" height="112"></canvas><div id="inveq"></div><div id="invst"></div></div>
-<div class="invright"><div class="tabs" id="invtabs"></div><div id="invgrid"></div><div id="invinfo"></div></div></div></div></div>
-<div id="pad" class="hide"><button data-a="light">Colpo</button><button data-a="heavy">Pesante</button><button data-a="roll" class="alt">Schiva</button><button data-a="heal" class="alt">Rum</button></div>
+<div id="sheet" class="hide" role="dialog" aria-label="Scheda del pirata"><div class="box"><h2>Scheda del pirata</h2><canvas id="sheetc" width="150" height="180"></canvas><div id="sheetrows"></div><button id="sheetok" type="button">Chiudi</button></div></div>
 <div id="toast"></div>
-
-<script src="mqtt.min.js"></script>
 <script src="data.js"></script>
-<script src="game.js"></script>
+<script src="creator.js"></script>
 </body>
 </html>
