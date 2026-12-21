@@ -61,5 +61,7 @@ window.COMBAT = (() => {
         look: { skin: 2, hair: 'wild', hairColor: 7, eye: 5, face: 'sharp', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'rags', clothColor: 2, acc: 'none' } },
     },
   };
-  return { CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
+  const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
+  return { ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();

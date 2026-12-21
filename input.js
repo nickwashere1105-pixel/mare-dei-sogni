@@ -94,14 +94,15 @@ window.INPUT = (() => {
 
   const codesOf = (id) => { const b = binds[id]; const out = []; if (b.kb) out.push(b.kb); if (b.pad) out.push(b.pad); if (id === 'targetNext') out.push('RSRight'); if (id === 'targetPrev') out.push('RSLeft'); return out; };
   const api = {
+    muted: false, // online with a menu open: the pirate gets no input, menus still do
     ACTIONS, FIXED_PAD,
     get device() { return device; }, onDevice(f) { listeners.push(f); },
     get binds() { return binds; },
     poll: pollPad,
     endFrame() { pressed = new Set(); released = new Set(); pcount = {}; },
-    down: (id) => codesOf(id).some((c) => held.has(c)),
-    pressed: (id) => codesOf(id).some((c) => pressed.has(c)),
-    released: (id) => codesOf(id).some((c) => released.has(c)),
+    down: (id) => !api.muted && codesOf(id).some((c) => held.has(c)),
+    pressed: (id) => !api.muted && codesOf(id).some((c) => pressed.has(c)),
+    released: (id) => !api.muted && codesOf(id).some((c) => released.has(c)),
     heldFor: (id) => { let t = 0; for (const c of codesOf(id)) if (held.has(c)) t = Math.max(t, performance.now() - pressT[c]); return t / 1000; },
     rawPressed: (c) => pressed.has(c),
     // menu navigation (fixed keys so a bad binding can never lock you out of menus)
@@ -115,6 +116,7 @@ window.INPUT = (() => {
     },
 
     move() {
+      if (api.muted) return { x: 0, y: 0, mag: 0 };
       let x = 0, y = 0;
       if (api.down('left')) x -= 1; if (api.down('right')) x += 1; if (api.down('up')) y -= 1; if (api.down('down')) y += 1;
       let mag = Math.hypot(x, y);

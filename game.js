@@ -198,15 +198,19 @@
     updateLook(); renderEquip && renderEquip(); save();
   }
   inv.listeners.push(() => { if (typeof renderEquip === 'function') applyStats(); });
+  const ON = COMBAT.ONLINE, mates = new Map(); // id -> friend's pirate, shaped like `player` so the same renderer draws it
+  const enemyScale = () => 1 + ON.hpPerPirate * mates.size;
+  let eid = 0;
   const enemies = [], projectiles = [], particles = [], floaters = [];
   const dummy = { kind: 'dummy', x: props[2].x, y: props[2].y, r: 7, hp: Infinity, maxHp: Infinity, alive: true, name: 'Training Dummy', flash: 0, shake: 0, dps: [], state: 'idle', poise: 1e9 };
   function spawnEnemy(type, x, y) {
     const E = COMBAT.ENEMIES[type];
-    const e = { kind: type, def: E, name: E.name, x, y, homeX: x, homeY: y, vx: 0, vy: 0, r: E.r || 8, hp: E.hp, maxHp: E.hp, poise: E.poise, poiseT: 0, face: Math.PI,
+    const top = Math.round(E.hp * enemyScale());
+    const e = { id: ++eid, n: 0, tg: 0, tgT: 0, kind: type, def: E, name: E.name, x, y, homeX: x, homeY: y, vx: 0, vy: 0, r: E.r || 8, hp: top, maxHp: top, poise: E.poise, poiseT: 0, face: Math.PI,
       state: 'idle', t: 0, cd: 0.6, alive: true, flash: 0, atk: null, hitDone: false, deadT: 0, wander: 0, blind: 0 };
     enemies.push(e); return e;
   }
-  function spawnAll() { enemies.length = 0; spawnEnemy('brute', 62 * TS, 30 * TS); spawnEnemy('scamp', 44 * TS, 46 * TS); spawnEnemy('scamp', 52 * TS, 45 * TS); }
+  function spawnAll() { for (const e of enemies) e.alive = false; enemies.length = 0; spawnEnemy('brute', 62 * TS, 30 * TS); spawnEnemy('scamp', 44 * TS, 46 * TS); spawnEnemy('scamp', 52 * TS, 45 * TS); }
   const spawnBrute = () => spawnEnemy('brute', 62 * TS, 30 * TS);
   spawnAll();
   const pickups = SPOTS.filter((s) => !inv.picked.includes(s.wid)).map((s) => ({ x: s.x, y: s.y, items: [{ id: s.id, qty: s.qty }], coins: 0, wid: s.wid }));
@@ -241,7 +245,7 @@
       if (d < min && d > 0.001) { e.x = o.x + (dx / d) * min; e.y = o.y + ((dy / d) * min) / 1.4; }
     }
     // keep bodies apart
-    const bodies = [player, ...enemies.filter((q) => q.alive)];
+    const bodies = [player, ...(e === player ? [] : mates.values()), ...enemies.filter((q) => q.alive)];
     for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { e.x = b.x + (dx / d) * min; e.y = b.y + (dy / d) * min; } }
   }
   const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1)); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
@@ -309,15 +313,23 @@
     if (m.type === 'heavy') complete('heavy');
     if (m.type === 'skill') complete('skill');
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
-    t.hp -= dmg;
     const kb = (p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
+    if (NET.isGuest) { NET.send(0, { k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0 }); t.hp = Math.max(1, t.hp - dmg); return; }
+    if (NET.isHost) NET.all({ k: 'hurt', i: t.id, d: dmg, by: 0 });
+    applyHit(t, dmg, stag, kb, ang, 0);
+  }
+  // the enemy's side of a hit: only the machine that runs the enemies (you alone, or the host) does this
+  function applyHit(t, dmg, stag, kb, ang, by) {
+    t.hp -= dmg;
+    if (by !== t.tg && Math.random() < COMBAT.ONLINE.aggroOnHit) { t.tg = by; t.tgT = 0; }
     t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
     if (t.state !== 'parried') { t.poise -= stag; t.poiseT = 0; }
     if (t.hp <= 0) return killEnemy(t);
-    if (t.poise <= 0 && t.state !== 'parried') { t.state = 'stagger'; t.t = 0; t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); }
+    if (t.poise <= 0 && t.state !== 'parried') { t.state = 'stagger'; t.t = 0; t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); if (NET.isHost) NET.all({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
     else if (t.state === 'idle' || t.state === 'chase') { t.state = 'chase'; }
   }
   function killEnemy(t) {
+    if (NET.isHost) NET.all({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y) });
     t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
     if (t.kind === 'brute') { banner('ENEMY FELLED', 'gold'); complete('brute'); }
     const loot = ITEMS.roll(t.def.loot); if (loot.coins || loot.items.length) pickups.push({ x: t.x, y: t.y + 2, items: loot.items, coins: Math.round(loot.coins * ST.coinMul), drop: true, fromEnemy: true });
@@ -329,6 +341,7 @@
     const a = p.face, sx = p.x + Math.cos(a) * 12, sy = p.y - 22 + Math.sin(a) * 6;
     projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: r.dist, m, from: 'player', pierce: m.kind === 'shot', hit: new Set(), kind: p.wb.w.kind });
     p.reload = r.reload; SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5;
+    tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: r.dist, w: p.wb.w.kind });
   }
 
   // player takes a hit from an enemy attack
@@ -345,7 +358,7 @@
     if (p.invuln > 0) return 'none';
     const facing = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < (CFG.blockArc / 2) * Math.PI / 180;
     if (p.parryT > 0 && facing && p.state !== 'attack') {
-      p.parried = true; p.parryDone = true; e.state = 'parried'; e.t = 0; e.atk = null; SFX.parry(); hitStop = 0.12; shake = 2;
+      p.parried = true; p.parryDone = true; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (NET.isGuest) NET.send(0, { k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2;
       spark((p.x + e.x) / 2, p.y - 24, '#ffffff', 18, 120); floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); return 'parry';
     }
     if (p.blocking && facing && p.st > 0) {
@@ -374,9 +387,11 @@
     // equipment and items are always kept; currency loss is configurable for the future death penalty
     if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('YOU HAVE FALLEN', 'red', CFG.respawnTime * 1000);
   }
+  function toSpawn() { const k = NET.online ? NET.id % 4 : 0; player.x = spawnPoint.x + [0, 22, -4, 26][k]; player.y = spawnPoint.y + [0, 6, 24, 28][k]; } // friends do not land on top of each other
   function respawn(rest) {
     const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1;
-    if (!rest) { p.x = spawnPoint.x; p.y = spawnPoint.y; }
+    if (!rest) toSpawn();
+    if (NET.online) { if (rest) askHost('rest'); return; } // friends may still be fighting: the host decides when enemies return
     spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
   }
 
@@ -514,11 +529,12 @@
     if (u.kind === 'stamina') { p.st = p.maxSt; p.exhausted = false; p.stamBuff = u.dur; floater(p.x, p.y - 56, 'STAMINA', '#8ac86a', true); SFX.heal(); }
     if (u.kind === 'antidote') { if (p.poison > 0) complete('antidote'); p.poison = 0; p.poisonImm = u.dur; floater(p.x, p.y - 56, 'CURED', '#8ad0ff', true); SFX.heal(); }
     if (u.kind === 'hone') { p.hone = u.dur; floater(p.x, p.y - 56, 'HONED +10%', '#e2cf9f', true); tone(1200, 0.2, 'triangle', 0.05); }
-    if (u.kind === 'smoke') { for (const en of enemies) if (en.alive && Math.hypot(en.x - p.x, en.y - p.y) < u.radius) { en.blind = u.dur; en.state = 'idle'; en.atk = null; } if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
+    if (u.kind === 'smoke') { if (NET.isGuest) NET.send(0, { k: 'smoke', x: p.x, y: p.y, r: u.radius, u: u.dur }); else blindAround(p.x, p.y, u.radius, u.dur); if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
     if (u.cooldown) p.cds[d.id] = u.cooldown;
     complete('useitem');
     inv.remove(uid, 1);
   }
+  function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } }
   function useFromMenu(uid) { const ok = startUse(uid); return ok; }
   function dropItem(uid, qty = 1) {
     const e = inv.get(uid), d = inv.def(e); if (!d) return false;
@@ -547,18 +563,18 @@
   }
   function interact() {
     const pr = nearestProp(); if (!pr) return;
-    if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast('HP and tonics restored. The Brute is back on its feet.'); SFX.heal(); complete('rest'); }
+    if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Brute is back on its feet.'); SFX.heal(); complete('rest'); }
     if (pr.kind === 'pickup') return takePickup(pr.pk);
     if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
     if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
-    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { spawnAll(); toast('The bell tolls. The Brute and the scamps return.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
+    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askHost('bell'); else spawnAll(); toast('The bell tolls. The Brute and the scamps return.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'sign') openMenu('quests');
     if (pr.kind === 'trainer') { LV().open('level', true); }
   }
 
   // =============== ENEMY AI ===============
   function updateEnemy(e, dt) {
-    const E = e.def, p = player;
+    const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt;
     if (e.poiseT > E.poiseRegen) e.poise = Math.min(E.poise, e.poise + 30 * dt);
     if (!e.alive) { e.deadT += dt; return; }
@@ -575,13 +591,13 @@
         if (p.state === 'dead' || d > E.detect * 1.8) { e.state = 'idle'; break; }
         e.face = toP;
         if (d > E.attackRange) { mvx = dx / d; mvy = dy / d; }
-        else if (e.cd <= 0) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55, act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup, act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; SFX.telegraph(); }
+        else if (e.cd <= 0) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55, act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup, act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; SFX.telegraph(); }
         else { mvx = -dy / d * 0.5; mvy = dx / d * 0.5; sp *= 0.5; } // circle while waiting
         break;
       case 'windup': if (e.t < e.atk.wu * 0.6) e.face = toP; if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; } break;
       case 'attack': {
         const a = e.atk; collide(e, e.x + Math.cos(e.face) * (a.lunge / a.act) * dt, e.y + Math.sin(e.face) * (a.lunge / a.act) * dt);
-        if (!e.hitDone && d < a.reach + p.r && angDiff(toP, e.face) < (E.arc / 2) * Math.PI / 180) { e.hitDone = true; const r = hitPlayer(e, a.dmg, a.stag); if (r === 'parry') break; }
+        if (swingAtMe(e)) break; // parried
         if (e.state === 'attack' && e.t >= a.act) { e.state = 'recover'; e.t = 0; }
         break;
       }
@@ -593,13 +609,199 @@
     collide(e, e.x + (mvx * sp + e.vx) * dt, e.y + (mvy * sp + e.vy) * dt);
   }
 
+  // does this enemy's swing reach the pirate on this machine? Everyone checks their own, so dodges and parries never lag.
+  function swingAtMe(e) {
+    const a = e.atk, p = player; if (e.hitDone || !a) return false;
+    const dx = p.x - e.x, dy = p.y - e.y;
+    if (Math.hypot(dx, dy) < a.reach + p.r && angDiff(Math.atan2(dy, dx), e.face) < (e.def.arc / 2) * Math.PI / 180) { e.hitDone = true; return hitPlayer(e, a.dmg, a.stag) === 'parry'; }
+    return false;
+  }
+
   function updateProjectiles(dt) {
     for (const pr of projectiles) {
       const st = Math.hypot(pr.vx, pr.vy) * dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.left -= st;
-      for (const t of targets()) { if (pr.hit.has(t)) continue; if (Math.hypot(t.x - pr.x, t.y - 22 - pr.y) < t.r + 6) { pr.hit.add(t); damageTarget(t, pr.m, Math.atan2(pr.vy, pr.vx), true); if (!pr.pierce) pr.left = 0; } }
+      for (const t of targets()) { if (pr.hit.has(t)) continue; if (pr.ghost && t.kind === 'dummy') continue; if (Math.hypot(t.x - pr.x, t.y - 22 - pr.y) < t.r + 6) { pr.hit.add(t); if (!pr.ghost) damageTarget(t, pr.m, Math.atan2(pr.vy, pr.vx), true); if (!pr.pierce) pr.left = 0; } }
       for (const o of obstacles) if (o.kind === 'rock' && Math.hypot(o.x - pr.x, o.y - 6 - pr.y) < o.r) { pr.left = 0; spark(pr.x, pr.y, '#bbb', 4, 30); }
     }
     for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].left <= 0) projectiles.splice(i, 1);
+  }
+
+  // =============== CO-OP (online rooms) ===============
+  // Every machine runs its own pirate. The host also runs the enemies and passes messages along; guests show what the host sends.
+  const num = (v, a, b, d = 0) => (Number.isFinite(+v) ? clamp(+v, a, b) : d), r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+  const actor = (id) => (id === 0 || !mates.has(id) ? player : mates.get(id));
+  const tell = (m) => { if (NET.online) NET.all(m); };
+  const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const BASE = COMBAT.ENEMIES.scamp.sprite;
+  const cleanSprite = (q) => { q = q && typeof q === 'object' ? q : {}; return { gender: cut(q.gender, 12), body: cut(q.body, 12), age: cut(q.age, 12), race: cut(q.race, 16), look: q.look && typeof q.look === 'object' ? q.look : BASE.look }; };
+  const me = () => ({ name: PC.name, sprite: { ...playerSprite } });
+
+  function addMate(id, d) {
+    if (mates.has(id)) return; const n = cut(d && d.name, 24) || 'Pirate';
+    mates.set(id, { id, name: n, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { w: { kind: 'unarmed' }, la: 'punch' }, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, lv: 1, seen: false });
+    rescale(); toast(`${n} is on the island.`); tone(660, 0.12, 'triangle', 0.05); tone(990, 0.16, 'triangle', 0.05, 0, 0.09); if (menu.open === 'online') renderMenu();
+  }
+  function dropMate(id) { const q = mates.get(id); if (!q) return; mates.delete(id); rescale(); toast(`${q.name} left the island.`); if (menu.open === 'online') renderMenu(); }
+  // enemies are tougher with more pirates; the ones already wounded keep the same share of health
+  function rescale() { if (NET.isGuest) return; for (const e of enemies) { const m = Math.round(e.def.hp * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
+
+  // ---- who does an enemy fight? The nearest pirate, with some patience before changing its mind ----
+  function pickTarget(e, dt) {
+    if (!mates.size) { e.tg = 0; return; }
+    const cur = e.tg === 0 || mates.has(e.tg) ? actor(e.tg) : null, dist = (q) => Math.hypot(q.x - e.x, q.y - e.y); e.tgT += dt;
+    if (cur && cur.state !== 'dead' && e.tgT < ON.retarget) return; e.tgT = 0;
+    let best = null, bd = 1e9; for (const [id, q] of [[0, player], ...mates]) { if (q.state === 'dead' || (id && !q.seen)) continue; const d = dist(q) * (id === e.tg ? 0.7 : 1); if (d < bd) { bd = d; best = id; } }
+    if (best != null) e.tg = best;
+  }
+  function reviveIsland() { spawnAll(); NET.all({ k: 'back' }); toast('The island’s enemies are back.'); }
+  function askHost(what) { if (NET.isGuest) NET.send(0, { k: what }); else onAsk(what); }
+  function onAsk(what) { // resting never resets a fight a friend is in the middle of
+    if (what === 'bell' ? !enemies.some((e) => e.alive) : !enemies.some((e) => e.alive && e.state !== 'idle')) reviveIsland();
+  }
+  let wiped = false;
+  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; NET.all({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
+
+  // ---- sending ----
+  let sentAt = 0, lastPos = null;
+  function packMe(now) {
+    const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
+    const m = p.state === 'attack' && p.move ? [p.move.anim, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo] : 0;
+    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.w.kind, an: p.wb.la, b: p.blocking ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), lv: PROG.levelOf(prog) };
+  }
+  const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
+  function netFrame() {
+    if (!NET.online) return; const now = performance.now(); if (now - sentAt < 1000 / ON.sendRate) return; sentAt = now;
+    if (NET.isGuest) { NET.send(0, { k: 'p', ...packMe(now) }, true); return; }
+    NET.all({ k: 's', p: [[0, packMe(now)], ...[...mates].filter(([, q]) => q.raw).map(([id, q]) => [id, q.raw])], e: enemies.map(packEnemy) }, null, true);
+  }
+
+  // ---- receiving: friends ----
+  function readMate(q, d) {
+    if (!d || typeof d !== 'object') return; q.raw = d;
+    q.tx = num(d.x, 0, WW, q.tx); q.ty = num(d.y, 0, WH, q.ty); q.vx = num(d.vx, -400, 400); q.vy = num(d.vy, -400, 400); q.face = num(d.f, -7, 7);
+    if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; q.seen = true; }
+    const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
+    const mv = Array.isArray(d.m) ? { anim: cut(d.m[0], 12), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4] } : null;
+    const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || Math.abs(t - q.t) > 0.2;
+    if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { anim: 'punch', wu: 0.1, act: 0.1, rec: 0.2 } : null;
+    q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
+    q.wb = { w: { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed' }, la: cut(d.an, 12) }; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
+    q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1);
+  }
+  function followMate(q, dt) {
+    q.t += dt; q.flash = Math.max(0, q.flash - dt); q.parryT = Math.max(0, q.parryT - dt); q.invuln = Math.max(0, q.invuln - dt); q.walkT += dt * Math.hypot(q.vx, q.vy);
+    q.tx += q.vx * dt; q.ty += q.vy * dt; q.vx *= 0.985; q.vy *= 0.985; const k = Math.min(1, dt * 14); q.x += (q.tx - q.x) * k; q.y += (q.ty - q.y) * k;
+  }
+  // ---- receiving: enemies (guests only) ----
+  const CHAIN = ['windup', 'attack', 'recover'];
+  function readEnemies(list) {
+    if (!Array.isArray(list)) return; const ids = new Set();
+    for (const d of list.slice(0, 60)) {
+      if (!d || !COMBAT.ENEMIES[d.k]) continue; ids.add(d.i); let e = enemies.find((q) => q.id === d.i);
+      const x = num(d.x, 0, WW), y = num(d.y, 0, WH);
+      if (!e) { e = spawnEnemy(d.k, x, y); e.id = d.i; e.n = -1; e.mine = 0; if (!d.v) { e.alive = false; e.state = 'dead'; e.deadT = 9; } }
+      e.tx = x; e.ty = y; if (Math.hypot(e.x - x, e.y - y) > 70) { e.x = x; e.y = y; }
+      e.maxHp = num(d.H, 1, 1e6, 1); e.hp = num(d.h, 0, 1e6); e.poise = num(d.p, 0, 1e6); e.wm = !!d.w;
+      if (!d.v) { if (e.alive) { e.alive = false; e.state = 'dead'; e.deadT = 0; } continue; }
+      if (!e.alive || (e.mine > 0 && !['parried', 'stagger'].includes(d.s))) continue; // my parry is on its way to the host
+      if (CHAIN.includes(d.s) && Array.isArray(d.a)) {
+        // a new swing: from here it plays by itself, so its timing is steady even when the line is not
+        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: a[0] === 'slam' ? 'slam' : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 200) }; e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') SFX.telegraph(); }
+        else if (e.state === 'windup') e.face = num(d.f, -7, 7);
+      } else if (d.s === 'idle' || !['windup', 'attack'].includes(e.state) || ['parried', 'stagger'].includes(d.s)) { if (e.state !== d.s) { e.state = cut(d.s, 10); e.t = num(d.t, 0, 99); } e.atk = null; e.face = num(d.f, -7, 7); }
+    }
+    for (let i = enemies.length - 1; i >= 0; i--) if (!ids.has(enemies[i].id)) { enemies[i].alive = false; if (player.lock === enemies[i]) player.lock = null; enemies.splice(i, 1); }
+  }
+  function followEnemy(e, dt) {
+    e.t += dt; e.flash = Math.max(0, e.flash - dt); e.mine = Math.max(0, (e.mine || 0) - dt); if (!e.alive) { e.deadT += dt; return; }
+    const k = Math.min(1, dt * 16); if (e.tx != null) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
+    if (!e.atk) return;
+    if (e.state === 'windup' && e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; }
+    else if (e.state === 'attack') { if (swingAtMe(e)) return; if (e.t >= e.atk.act) { e.state = 'recover'; e.t = 0; } }
+    else if (e.state === 'recover' && e.t >= e.atk.rec) { e.state = 'chase'; e.t = 0; e.atk = null; }
+  }
+
+  // ---- messages ----
+  const enemyBy = (i) => enemies.find((e) => e.id === i && e.alive);
+  function ghostShot(m) { const a = num(m.a, -7, 7), v = num(m.v, 50, 900, 400), x = num(m.x, 0, WW), y = num(m.y, 0, WH); projectiles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: num(m.d, 0, 600, 240), hit: new Set(), kind: cut(m.w, 12), ghost: true }); if (Math.hypot(x - player.x, y - player.y) < 300) SFX.shot(); spark(x, y, '#ffd060', 5, 40); }
+  function showHurt(i, d) { const e = enemies.find((q) => q.id === i); if (!e) return; e.flash = 0.12; spark(e.x, e.y - 22, '#bcd8ff', 5); floater(e.x + (Math.random() * 14 - 7), e.y - 46, d, '#a8cbe8'); }
+  NET.on.peer = () => {}; // a guest counts as here once it says hello
+  NET.on.leave = (id) => { dropMate(id); NET.all({ k: 'gone', id }); };
+  NET.on.msg = (from, m) => {
+    if (NET.isHost) {
+      const q = mates.get(from);
+      if (m.k === 'hello' && !q) {
+        addMate(from, m); const n = mates.get(from);
+        NET.send(from, { k: 'crew', list: [[0, me()], ...[...mates].filter(([id]) => id !== from).map(([id, w]) => [id, { name: w.name, sprite: w.sprite }])] });
+        NET.all({ k: 'new', id: from, name: n.name, sprite: n.sprite }, from); return;
+      }
+      if (!q) return;
+      if (m.k === 'p') readMate(q, m);
+      if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
+      if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
+      if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); showHurt(e.id, d); NET.all({ k: 'hurt', i: e.id, d, by: from }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from); }
+      if (m.k === 'parry') { const e = enemyBy(m.i); if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
+      if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20));
+      if (m.k === 'rest' || m.k === 'bell') onAsk(m.k);
+      return;
+    }
+    if (m.k === 's') { if (Array.isArray(m.p)) for (const [id, d] of m.p) if (id !== NET.id && mates.has(id)) readMate(mates.get(id), d); readEnemies(m.e); }
+    if (m.k === 'crew' && Array.isArray(m.list)) for (const [id, d] of m.list) addMate(id, d);
+    if (m.k === 'new') addMate(m.id, m);
+    if (m.k === 'gone') dropMate(m.id);
+    if (m.k === 'look') { const q = mates.get(m.id == null ? 0 : m.id); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
+    if (m.k === 'shot') ghostShot(m);
+    if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit));
+    if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
+    if (m.k === 'say2') toast(cut(m.t, 80));
+    if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); killEnemy(e); } } // everyone gets their own loot
+    if (m.k === 'back') toast('The island’s enemies are back.');
+  };
+  NET.on.end = (why) => { mates.clear(); lastPos = null; wiped = false; for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+
+  // ---- drawing friends ----
+  function renderMate(q, now) {
+    if (!q.seen) return;
+    try { renderPirate(q, q.sprite, now); } catch (e) { ctx.restore(); q.sprite = { ...BASE }; }
+    if (q.state === 'dead') return; const x = Math.round(q.x), y = Math.round(q.y - 58), w = 30;
+    ctx.font = '10px "Pixelify Sans"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(q.name, x + 1, y - 3); ctx.fillStyle = '#9ad8ff'; ctx.fillText(q.name, x, y - 4);
+    ctx.fillStyle = '#120c06'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4); ctx.fillStyle = '#4a9a5a'; ctx.fillRect(x - w / 2, y, Math.round(w * clamp(q.hp / q.maxHp, 0, 1)), 2);
+  }
+  function mateArrow(q, cx, cy) { // points to friends outside the screen
+    const x = q.x - cx, y = q.y - 20 - cy; if (!q.seen || (x > 0 && x < VW && y > 0 && y < VH)) return;
+    const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 16) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - 16) / Math.abs(Math.sin(a) || 1e-6)), px = VW / 2 + Math.cos(a) * k, py = VH / 2 + Math.sin(a) * k;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.fillStyle = '#120c06'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -7); ctx.lineTo(-6, 7); ctx.fill(); ctx.fillStyle = q.state === 'dead' ? '#b04a3a' : '#6ac8ff'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-4, 4); ctx.fill(); ctx.restore();
+  }
+  let partyHTML = '';
+  function renderParty() {
+    const h = !NET.online ? '' : `<div class="rm">Room <b>${NET.code}</b></div>` + [...mates.values()].map((q) => `<div class="pm"><span>${esc(q.name)} <small>Lv ${q.lv}</small></span><div><i style="width:${q.state === 'dead' ? 0 : Math.round(100 * clamp(q.hp / q.maxHp, 0, 1))}%"></i></div></div>`).join('');
+    if (h !== partyHTML) { partyHTML = h; $('#party').innerHTML = h; }
+  }
+
+  // ---- the online menu ----
+  let netNote = '', netCode = '';
+  async function goHost() { netNote = 'Opening a room…'; renderMenu(); try { await NET.host(ON.maxPirates); netNote = ''; rescale(); toast(`Room ${NET.code} is open. Send the code or the link to your friends.`); } catch (e) { netNote = e.message; } if (menu.open === 'online') renderMenu(); }
+  async function goJoin(code) {
+    const c = NET.cleanCode(code); netCode = c; netNote = 'Looking for the room…'; if (menu.open === 'online') renderMenu();
+    try {
+      await NET.join(c); netNote = ''; for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; projectiles.length = 0; if (Math.hypot(player.x - spawnPoint.x, player.y - spawnPoint.y) < 20) toSpawn();
+      NET.send(0, { k: 'hello', ...me() }); history.replaceState(null, '', '?room=' + NET.code); menu.stack = []; if (menu.open) closeMenu(); return true;
+    } catch (e) { netNote = e.message; if (menu.open === 'online') renderMenu(); else toast(e.message); return false; }
+  }
+  async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { netNote = text; renderMenu(); toast('Copy the text shown in the menu.'); } }
+  function onlineMenu() {
+    const note = netNote ? `<p class="netnote">${esc(netNote)}</p>` : '';
+    if (NET.online) return { title: 'Online room', html: `<div class="roomcode">${NET.code}</div><p class="hint">${NET.isHost ? 'You are the host: keep this page open, the island runs on your machine.' : 'You are a guest. If the host leaves, you go on alone.'} Up to ${ON.maxPirates} pirates.</p>${note}<div class="crew"><div>${esc(PC.name)} <small>you${NET.isHost ? ' · host' : ''}</small></div>${[...mates.values()].map((q) => `<div>${esc(q.name)} <small>Lv ${q.lv}${q.id === 0 ? ' · host' : ''}</small></div>`).join('')}</div>`,
+      items: [MI('Copy the invite link', () => copy(NET.link(), 'Link copied. Send it to your friends.')), MI('Copy the code', () => copy(NET.code, 'Code copied.')), MI('Leave the room', () => NET.leave()), MI('Back', () => closeMenu())] };
+    if (NET.busy) return { title: 'Play online', html: note, items: [MI('Cancel', () => { NET.leave(); netNote = ''; renderMenu(); })] };
+    return { title: 'Play online', html: `<p class="hint" style="margin-top:0">Explore and fight on the same island, each with your own pirate. Items and Doubloons you find stay yours. Up to ${ON.maxPirates} pirates.</p>${PC.missing ? '<p class="netnote">You have no saved pirate yet: you would play with a test character.</p>' : ''}${note}<label class="joinrow">Room code <input id="roomin" maxlength="${NET.CODE_LEN}" value="${esc(netCode)}" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label>`,
+      items: [MI('Join this room', () => goJoin($('#roomin').value)), MI('Open a new room (you host)', goHost), ...(PC.missing ? [MI('Create your pirate first', () => { try { if (netCode) sessionStorage.setItem('mds.room', netCode); } catch (e) {} location.href = 'index.html'; })] : []), MI('Back', () => { netNote = ''; closeMenu(); })],
+      after: () => { const i = $('#roomin'); i.oninput = () => { i.value = NET.cleanCode(i.value); netCode = i.value; }; i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); goJoin(i.value); } if (e.key === 'Escape') i.blur(); }; } };
+  }
+  // an invite link (?room=CODE) joins by itself; without a pirate it first offers to create one, then comes back here
+  function invited() {
+    let c = NET.cleanCode(new URLSearchParams(location.search).get('room')); try { c = c || NET.cleanCode(sessionStorage.getItem('mds.room')); if (!PC.missing) sessionStorage.removeItem('mds.room'); } catch (e) {}
+    if (!c) return; netCode = c; openMenu('online'); if (!PC.missing) goJoin(c);
   }
 
   // =============== RENDER ===============
@@ -614,7 +816,7 @@
     if (head && head.sprite) Object.assign(lk, head.sprite); else if (!head && ['bandana', 'tricorn', 'wide', 'headband', 'goggles'].includes(PC.look.acc)) lk.acc = 'none';
     if (body && body.sprite) { Object.assign(lk, { clothHex: undefined, trimHex: undefined }, body.sprite); if (!body.sprite.clothHex) lk.clothHex = undefined; } else lk.clothes = 'wrap', lk.clothHex = '#3a2a1a';
     if (legs && legs.sprite) Object.assign(lk, legs.sprite);
-    playerSprite.look = lk;
+    playerSprite.look = lk; tell({ k: 'look', look: lk });
   }
   const dirOf = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 1 : 3) : (s > 0 ? 0 : 2); };
   function drawChar(s, x, y, o, fx = {}) {
@@ -630,8 +832,8 @@
     const s = t < m.wu ? (t / m.wu) * 2.5 : t < m.wu + m.act ? 2.5 + ((t - m.wu) / m.act) * 2 : 4.5 + ((t - m.wu - m.act) / m.rec) * 4.4;
     return s * 110;
   };
-  function renderPlayer(now) {
-    const p = player, s = { ...playerSprite, weapon: p.wb.w.kind, anim: p.move ? p.move.anim : p.wb.la };
+  function renderPirate(p, look, now) {
+    const s = { ...look, weapon: p.wb.w.kind, anim: p.move ? p.move.anim : p.wb.la };
     const dir = dirOf(p.face); let pose = 'idle', t = now, fx = {};
     const spd = Math.hypot(p.vx, p.vy);
     if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = p.blocking ? 'guard' : spd > 8 ? 'walk' : 'idle'; t = pose === 'walk' ? p.walkT * (p.sprinting ? 7 : 6) : now; }
@@ -727,8 +929,8 @@
     for (let i = 0; i < 60; i++) { const wx = cx + ((i * 97 + Math.floor(now / 50)) % VW), wy = cy + ((i * 53) % VH); if (tileAt(wx, wy) <= 1 && Math.sin(now / 400 + i) > 0.6) { ctx.fillStyle = 'rgba(200,225,255,.5)'; ctx.fillRect(wx, wy, 2, 1); } }
     // shadows
     const ents = [...pickups.map((pk) => ({ y: pk.y - 1, f: () => renderPickup(pk, now) })), ...obstacles.filter((o) => o.kind === 'rock' || o.kind === 'palm').map((o) => ({ y: o.y, f: () => renderObstacle(o, now) })), ...props.map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
-      { y: p.y, f: () => renderPlayer(now) }, ...enemies.map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))];
-    for (const c of [p, ...enemies.filter((e) => e.alive)]) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), 8, 3, 0, 0, 7); ctx.fill(); }
+      { y: p.y, f: () => renderPirate(p, playerSprite, now) }, ...[...mates.values()].map((q) => ({ y: q.y, f: () => renderMate(q, now) })), ...enemies.map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))];
+    for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive)]) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), 8, 3, 0, 0, 7); ctx.fill(); }
     ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
     // projectiles
     for (const pr of projectiles) { ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
@@ -748,6 +950,7 @@
     const recent = dummy.dps.filter((d) => now - d[0] < 3000); dummy.dps = recent;
     if (recent.length && Math.hypot(p.x - dummy.x, p.y - dummy.y) < 160) { const tot = recent.reduce((a, b) => a + b[1], 0); ctx.font = '10px "Pixelify Sans"'; ctx.fillStyle = '#e2cf9f'; ctx.fillText(`${tot} dmg / 3s`, Math.round(dummy.x), Math.round(dummy.y - 46)); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const q of mates.values()) mateArrow(q, cx, cy);
     // vignette
     const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,10,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
@@ -772,6 +975,7 @@
     hpEl.classList.toggle('poison', p.poison > 0);
     const pr = player.state === 'move' ? nearestProp() : null; const ie = $('#interact');
     if (pr) { ie.innerHTML = IN.prompt('interact', pr.label); ie.style.display = 'block'; } else ie.style.display = 'none';
+    renderParty();
   }
   let lastSts = '';
   function renderEquip() {
@@ -802,13 +1006,15 @@
   function menuItems() {
     const p = player;
     switch (menu.open) {
-      case 'pause': return { title: 'Paused', items: [
+      case 'pause': return { title: NET.online ? 'Menu <small style="font-size:18px;color:var(--dim)">online: the island does not pause</small>' : 'Paused', items: [
         MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => { closeMenu(); LV().open('sheet'); }),
         MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
+        MI(NET.online ? `Online room <small>${NET.code} · ${mates.size + 1} pirate${mates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
         MI('Settings', () => openMenu('settings', true)), MI('Reset test island (items, chests, inventory)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: your inventory goes back to your starting gear.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
+      case 'online': return onlineMenu();
       case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Sea Fruit</span><b>NONE</b></div><div><span>Will Aura</span><b>NOT AWAKENED</b></div></div>`, items: [MI('Back', () => closeMenu())] }; }
-      case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · red: enemy · gold: beacon, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
+      case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: beacon, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
       case 'quests': return { title: 'Quest Log', html: `<p style="font-size:18px">This blank island is for testing. Try everything here:</p>${QUESTS.map((q) => `<div style="font-size:18px;padding:3px 0;color:${done.has(q.id) ? 'var(--good)' : 'var(--txt)'}">${done.has(q.id) ? '◆' : '◇'} ${esc(q.text)}</div>`).join('')}`, items: [MI('Back', () => closeMenu())] };
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
@@ -838,7 +1044,7 @@
   function drawMap() {
     const c = $('#mapc'); if (!c) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ground, 0, 0, WW, WH, 0, 0, 180, 120);
     const S = 180 / WW; const dot = (px, py, col, s = 3) => { x.fillStyle = col; x.fillRect(Math.round(px * S - s / 2), Math.round(py * S - s / 2), s, s); };
-    props.forEach((pr) => dot(pr.x, pr.y, '#d2a94e')); enemies.filter((e) => e.alive).forEach((e) => dot(e.x, e.y, '#e03a2a')); dot(player.x, player.y, '#ffffff', 4);
+    props.forEach((pr) => dot(pr.x, pr.y, '#d2a94e')); enemies.filter((e) => e.alive).forEach((e) => dot(e.x, e.y, '#e03a2a')); for (const q of mates.values()) dot(q.x, q.y, '#6ac8ff', 4); dot(player.x, player.y, '#ffffff', 4);
   }
   function beginCapture(id, slot) {
     menu.captureFor = { id, slot }; menu.pending = null;
@@ -872,9 +1078,9 @@
   // =============== LOOP ===============
   let last = performance.now(), acc = 0;
   const STEP = 1 / 60;
-  function frame(now) {
+  function tick(now) {
     IN.poll();
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
     const ui = UI(), busy = ui.isOpen || menu.open;
     if (ui.isOpen) ui.tick();
     else if (menu.open) menuInput();
@@ -886,25 +1092,32 @@
       else for (const k of ['map', 'quests']) if (IN.pressed(k)) { openMenu(k); break; }
     }
     if (!busy && (menu.open || UI().isOpen)) IN.endFrame(); // the key that opened a screen must not also act inside it
-    if (!busy && !menu.open && !UI().isOpen) {
-      acc += dt;
+    const paused = busy || menu.open || UI().isOpen;
+    if (!paused || NET.online) { // online the island never pauses: with a menu open your pirate just stands there
+      acc += dt; IN.muted = !!paused;
       while (acc >= STEP) {
         acc -= STEP;
-        if (hitStop > 0) { hitStop -= STEP; continue; }
-        updatePlayer(STEP);
-        for (const e of enemies) updateEnemy(e, STEP);
-        dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-        updateProjectiles(STEP);
-        for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
-        for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
-        for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
-        shake = Math.max(0, shake - STEP * 12);
+        if (hitStop > 0) { hitStop -= STEP; if (NET.online) worldStep(); continue; }
+        updatePlayer(STEP); worldStep();
         IN.endFrame(); // edges are consumed by the first fixed step
       }
+      IN.muted = false; if (paused) IN.endFrame();
     } else { acc = 0; IN.endFrame(); }
-    render(now); renderHUD();
-    requestAnimationFrame(frame);
+    netFrame();
   }
+  function worldStep() {
+    for (const e of [...enemies]) if (NET.isGuest) followEnemy(e, STEP); else updateEnemy(e, STEP);
+    for (const q of mates.values()) followMate(q, STEP);
+    if (NET.isHost) checkWipe(STEP);
+    dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
+    updateProjectiles(STEP);
+    for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
+    for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
+    for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
+    shake = Math.max(0, shake - STEP * 12);
+  }
+  function frame(now) { tick(now); render(now); renderHUD(); requestAnimationFrame(frame); }
+  NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };
   const INVUI_ = () => window.INVUI || STUB, LV = () => window.LVUI || STUB;
   const UI = () => (LV().isOpen ? LV() : INVUI_().isOpen ? INVUI_() : { isOpen: false, tick() {}, open: (m) => INVUI_().open(m) });
@@ -927,6 +1140,7 @@
   updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
   if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
   else toast(`Welcome to the test island, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
+  invited();
   requestAnimationFrame(frame);
-  window.__game = { player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
+  window.__game = { mates, spawnPoint, killEnemy, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
 }

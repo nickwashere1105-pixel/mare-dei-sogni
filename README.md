@@ -19,3 +19,11 @@ The old version with islands is in branch `v1-isole`.
 - `levelup-ui.js`: Level Up and Character (C) screens; the Training Post on the island opens Level Up
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied.
+
+## Online co-op (up to 4 pirates)
+Menu (Esc) → Play online → open a room and send the code or the link (`game.html?room=CODE`).
+- `net.js`: connection only (room codes, joining, leaving, timeouts). Browsers connect directly (WebRTC) through `vendor/peerjs.min.js`; the free PeerJS server only finds the host from the code. Raise `VERSION` when a message changes.
+- `game.js`, section CO-OP: what the messages mean, friends' pirates, enemies for guests, the online menu
+- `combat-data.js` → `ONLINE`: pirates per room, extra enemy health per pirate, update rate
+
+Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. The host also runs the enemies: if the host leaves, the others go on alone. Chests, loot, Doubloons and quests are separate for each pirate. Guests are trusted (it is made for friends, there is no anti-cheat).

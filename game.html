@@ -88,13 +88,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 #mapc{image-rendering:pixelated;width:100%;border:3px solid #120c06}
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
+#party{margin-top:10px;font-size:15px;width:206px}#party:not(:empty){padding:6px 8px;background:rgba(5,7,11,.62);border:1px solid #2a2418}#party .rm{color:var(--dim);margin-bottom:4px}#party .rm b{color:var(--gold);letter-spacing:2px}
+#party .pm{margin-bottom:5px}#party .pm span{color:#9ad8ff;text-shadow:0 1px 0 #000}#party .pm small{color:var(--dim)}#party .pm div{height:7px;background:#0b0e15;border:1px solid #120c06;box-shadow:0 0 0 1px var(--brown2)}#party .pm i{display:block;height:100%;background:#4a9a5a;transition:width .15s}
+.roomcode{font-size:64px;letter-spacing:14px;color:var(--gold);text-align:center;font-weight:700;user-select:text}.netnote{font-size:18px;color:#e8b060;user-select:text}
+.crew{margin:10px 0;font-size:18px}.crew div{padding:4px 6px;border-bottom:1px solid #2a2418}.crew small{color:var(--dim)}
+.joinrow{display:flex;align-items:center;gap:14px;font-size:20px;margin:12px 0}.joinrow input{font:inherit;font-size:30px;font-weight:700;letter-spacing:8px;width:220px;padding:4px 12px;text-transform:uppercase;color:var(--gold);background:#0b0e15;border:3px solid var(--brown2);outline:none}.joinrow input:focus{border-color:var(--gold)}
 #coins .lv{color:var(--parch);border:1px solid var(--gold2);padding:0 5px;margin-right:6px}
 </style>
 </head>
 <body>
 <canvas id="game" width="640" height="360"></canvas>
 <div id="hud">
-  <div id="bars"><div class="nm" id="pname"></div><div class="bar" id="hp"><b></b><i></i></div><div class="bar" id="st"><b></b><i></i></div><div class="lbl" id="stlbl"></div><div id="coins"></div><div id="status"></div></div>
+  <div id="bars"><div class="nm" id="pname"></div><div class="bar" id="hp"><b></b><i></i></div><div class="bar" id="st"><b></b><i></i></div><div class="lbl" id="stlbl"></div><div id="coins"></div><div id="status"></div><div id="party"></div></div>
   <div id="quest" class="box"></div>
   <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small><div id="qdots"></div></div><div class="info box" id="winfo"></div></div>
   <div id="prompts"></div>
@@ -112,6 +117,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="items.js"></script>
 <script src="combat-data.js"></script>
 <script src="progression.js"></script>
+<script src="net.js"></script>
 <script src="game.js"></script>
 <script src="inventory-ui.js"></script>
 <script src="levelup-ui.js"></script>
