@@ -1,527 +1,619 @@
-// Il Mare dei Sogni: creatore di pirati (remake: si riparte da qui)
-{
+// Mare dei Sogni — character creation menu.
 'use strict';
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const byId = (list, id) => list.find((x) => x.id === id);
+  const STYLES = CC.STYLE_GROUPS.flatMap((g) => g.styles.map((s) => ({ ...s, group: g.name })));
+  const styleOf = (id) => STYLES.find((s) => s.id === id);
+  const weaponOf = (id) => byId(CC.WEAPONS, id);
+  const lookOpt = (cat, id) => CC.LOOK[cat].find((o) => o[0] === id);
+  const DRAFT = 'mds.draft.v2', ROSTER = 'mds.pirates.v2';
 
-// ---------------------------------------------------------------- characters
-const CHARS = [
-  {id:'rio', name:'Rio Brace', role:'Capitano', color:'#d6402b',
-    look:{skin:'#f1c08e', hair:'#2a1a0c', shirt:'#d6402b', pants:'#2d4b7a', hat:'tricorn'},
-    dream:'Trovare la Bussola dell\'Alba, che indica la strada verso qualsiasi cosa tu desideri.',
-    pieces:['Ago della Bussola','Quadrante d\'ottone','Rosa dei Venti'],
-    end:'La Bussola dell\'Alba si ricompone tra le tue mani e la lancetta gira... verso la tua ciurma. "Allora è questo che desideravo davvero!"'},
-  {id:'kaede', name:'Kaede', role:'Spadaccina', color:'#2f9e57',
-    look:{skin:'#f6d2b0', hair:'#1d3b2a', shirt:'#2f9e57', pants:'#1e1e1e', hat:'band'},
-    dream:'Riforgiare la Lama del Vento, la spada che taglia le tempeste.',
-    pieces:['Frammento di lama','Elsa di corallo','Pietra del Vento'],
-    end:'Nella fucina del tesoro i tre pezzi si fondono: la Lama del Vento fischia come una burrasca. Nessuna tempesta ti fermerà più.'},
-  {id:'tullio', name:'Tullio', role:'Cuoco', color:'#f2b632',
-    look:{skin:'#e0a878', hair:'#d9c9a0', shirt:'#ffffff', pants:'#3a3a3a', hat:'toque'},
-    dream:'Cucinare la Zuppa dell\'Oceano, il piatto che fa piangere di gioia anche i mostri marini.',
-    pieces:['Fungo Luminoso','Pepe di Fuoco','Sale di Ghiaccio'],
-    end:'Accendi il fuoco sul tesoro e cucini la Zuppa dell\'Oceano. Il profumo arriva fino all\'orizzonte e perfino le onde si calmano per assaggiarla.'},
-  {id:'mira', name:'Mira', role:'Navigatrice', color:'#2f7fd1',
-    look:{skin:'#f3c9a0', hair:'#e0702a', shirt:'#2f7fd1', pants:'#f3e3b5', hat:'cap'},
-    dream:'Disegnare la Carta di Tutti i Mari, la prima mappa completa del mondo.',
-    pieces:['Mappa: pezzo nord','Mappa: pezzo est','Mappa: pezzo sud'],
-    end:'Unisci i pezzi con l\'ultimo, nascosto nel forziere: la Carta di Tutti i Mari è completa. Adesso nessun mare è più un mistero.'},
-  {id:'bongo', name:'Bongo', role:'Inventore', color:'#8a52c9',
-    look:{skin:'#8d5a3b', hair:'#111', shirt:'#8a52c9', pants:'#6b3f1f', hat:'goggles'},
-    dream:'Costruire il Tuonabomba, il cannone che spara fuochi d\'artificio fino alla luna.',
-    pieces:['Molla d\'oro','Canna di bronzo','Polvere di stelle'],
-    end:'Monti il Tuonabomba sul teschio d\'oro e... BOOM! Un fuoco d\'artificio enorme disegna in cielo la bandiera della vostra ciurma.'},
-];
-const CH = Object.fromEntries(CHARS.map(c => [c.id, c]));
+  // ---------------- state ----------------
+  const DEFAULT = () => ({
+    name: '', gender: 'masc', body: 'avg', age: 'adult', race: 'human', origin: 'dawn', bg: 'wander', prof: 'sword',
+    style: 'oneblade', weapon: 'katana', gift: 'none', alloc: { vit: 0, end: 0, str: 0, dex: 0, tec: 0, wil: 0 },
+    look: { skin: 1, hair: 'short', hairColor: 1, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'shirt', clothColor: 0, acc: 'none' },
+  });
+  let S = DEFAULT();
+  try { const d = JSON.parse(localStorage.getItem(DRAFT)); if (d && d.look && d.alloc) S = Object.assign(DEFAULT(), d, { look: Object.assign(DEFAULT().look, d.look), alloc: Object.assign(DEFAULT().alloc, d.alloc) }); } catch (e) {}
+  const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify(S)); } catch (e) {} };
 
-// ---------------------------------------------------------------- pirate creator data (see data.js)
-const CR = window.CREATOR;
-const OPT = {
-  sk:['#f6d2b0','#f1c08e','#e0a878','#c98a5a','#8d5a3b','#5e3a22','#9ab8c8','#a8a8a8'],
-  hc:['#1a1410','#4a2b12','#a0522d','#e0702a','#f2d06b','#e8e8e8','#2f7fd1','#2f9e57','#d6408a','#8a52c9'],
-  hs:[['short','Corti'],['long','Lunghi'],['spiky','A punta'],['tail','Coda'],['curly','Ricci'],['bald','Rasati']],
-  ht:[['none','Niente'],['tricorn','Tricorno'],['bandana','Bandana'],['band','Fascia'],['cap','Berretto'],['beanie','Cuffia'],['toque','Cappello da cuoco'],['goggles','Occhialoni']],
-  hk:['#222222','#d6402b','#2f7fd1','#2f9e57','#f2b632','#ffffff','#8a52c9','#6b3f1f'],
-  sh:['#d6402b','#2f7fd1','#2f9e57','#f2b632','#8a52c9','#ffffff','#222222','#e0702a','#3fb8b0','#d6408a'],
-  pa:['#2d4b7a','#1e1e1e','#6b3f1f','#f3e3b5','#3a3a55','#2f6a4a','#9a2a2a'],
-  sex:[['m','Maschio'],['f','Femmina']],
-  size:[['medio','Media'],['alto','Alta'],['basso','Bassa'],['robusto','Robusta']],
-  ex:[['none','Niente'],['scar','Cicatrice'],['patch','Benda sull\'occhio'],['beard','Barba'],['earring','Orecchino']],
-  bg:['Orfano cresciuto tra le casse del porto','Ex mozzo fuggito dalla Marina Grigia','Figlio di pescatori di un villaggio lontano','Studioso scappato dalla grande biblioteca','Ladro gentiluomo che ruba solo ai prepotenti','Unico superstite di un naufragio'],
-};
-const RACE = Object.fromEntries(CR.RACES.map(r => [r[0], r]));
-const SUB = Object.fromEntries(CR.SUBRACES.map(r => [r[0], r]));
-const STYLE = Object.fromEntries(CR.STYLES.map(r => [r[0], r]));
-const WPN = Object.fromEntries(CR.WEAPONS.map(w => [w.id, w]));
-const FRUIT = Object.fromEntries(CR.FRUITS.map(f => [f[0], f]));
-const FCLS = Object.fromEntries(CR.FRUIT_CLASSES);
-const STAT = Object.fromEntries(CR.STATS);
-// fruits that change gameplay (the others are for show and for the story)
-const PW = {tuono:1, radice:1, lume:1, bolla:1, eco:1, fiamma:1, gelo:1, vento:1};
-const ROLE_HINT = {Navigatore:'Con un navigatore a bordo la nave arriva in metà tempo.', Vedetta:'La vedetta vede gli oggetti da più lontano.', Timoniere:'Con un timoniere a bordo la nave arriva in metà tempo.'};
-const DREAMS = CHARS.map(c => [c.id, c.dream.split(',')[0].replace(/\.$/, ''), c.pieces.join(', ')]);
-const HEX = /^#[0-9a-f]{6}$/i;
-const ids = a => a.map(x => Array.isArray(x) ? x[0] : x);
-function cleanLook(l){
-  l = l || {};
-  const pickv = (v, arr, d) => ids(arr).includes(v) ? v : d;
-  return {sk:HEX.test(l.sk) ? l.sk : OPT.sk[1], hc:HEX.test(l.hc) ? l.hc : '#1a1410', hs:pickv(l.hs, OPT.hs, 'short'), ht:pickv(l.ht, OPT.ht, 'none'),
-    hk:HEX.test(l.hk) ? l.hk : '#222222', sh:HEX.test(l.sh) ? l.sh : '#d6402b', pa:HEX.test(l.pa) ? l.pa : '#2d4b7a', ex:pickv(l.ex, OPT.ex, 'none'),
-    race:RACE[l.race] ? l.race : 'umano', sub:SUB[l.sub] ? l.sub : '', sex:pickv(l.sex, OPT.sex, 'm'), size:pickv(l.size, OPT.size, 'medio'),
-    wk:['blade','gun','other',''].includes(l.wk) ? l.wk : '', ws:clamp(l.ws | 0, 0, 4), bl:clamp(l.bl | 0, 0, 3), fc:HEX.test(l.fc) ? l.fc : ''};
-}
-// final stats: base (5 + spent points) then race and sub-race modifiers, kept within 5..100
-function finalStats(ch){
-  const st = {};
-  for (const [k] of CR.STATS) st[k] = ch.pts[k] || 5;
-  const r = RACE[ch.race]; if (r) { st[r[2]] += 6; st[r[3]] -= 4; }
-  const s = SUB[ch.sub]; if (s) { st[s[2]] += 5; st[s[3]] -= 3; }
-  for (const k in st) st[k] = clamp(st[k], 5, 100);
-  return st;
-}
-const TYPES = {'str,spd':'Assaltatore','str,vit':'Colosso','str,end':'Lottatore','str,tec':'Spaccapietre','str,wil':'Furia','spd,vit':'Corridore','spd,end':'Maratoneta','spd,tec':'Duellante','spd,wil':'Lampo',
-  'vit,end':'Muraglia','vit,tec':'Guaritore','vit,wil':'Inarrestabile','end,tec':'Stratega','end,wil':'Veterano','tec,wil':'Maestro'};
-function derived(st){
-  const order = CR.STATS.map(s => s[0]);
-  const top = Object.entries(st).sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 2).map(e => e[0]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  return {type:TYPES[top.join(',')] || 'Equilibrato', hp:50 + st.vit * 10 + st.end * 4, pow:st.str * 3 + st.tec, res:st.end * 3 + st.vit, ini:st.spd * 2 + st.wil};
-}
-// how the stats and powers change play: m = {cust, lk}
-const perk = {
-  speed: m => (m.cust.pw === 'tuono' ? 1.3 : 1) * (m.lk.race === 'cielo' ? 1.1 : 1) * (0.9 + (m.cust.stats ? m.cust.stats.spd : 10) / 100),
-  solo: m => m.cust.pw === 'radice' || m.lk.race === 'gigante' || m.lk.sub === 'mezzogigante' || (m.cust.stats && m.cust.stats.str >= 25),
-  reach: m => Math.max((m.cust.pw === 'lume' || m.cust.pw === 'fiamma') ? 82 : m.lk.race === 'bestia' ? 70 : 54, 50 + (m.cust.stats ? m.cust.stats.tec : 5) * .8) + (m.cust.rl === 'Vedetta' ? 10 : 0),
-  water: m => m.cust.pw === 'bolla' || m.cust.pw === 'gelo' || m.lk.race === 'sirena' || m.lk.race === 'squalo' || m.lk.sub === 'mezzosqualo',
-};
-const WDRAW = l => !l.wk ? '' : l.wk === 'gun' ? 'pistola' : l.wk === 'other' ? (l.ws >= 4 ? 'ancora' : 'bastone') : (l.ws >= 3 ? 'spadone' : 'sciabola');
-const toLook = l => ({skin:l.sk, hair:l.hc, shirt:l.sh, pants:l.pa, hat:l.ht === 'none' ? '' : l.ht, style:l.hs, hatc:l.hk, ex:l.ex, race:l.race, sub:l.sub, sex:l.sex, size:l.size, wp:WDRAW(l), bl:l.bl, fc:l.fc});
+  let section = 0, lookTab = 'hair', view = { dir: 0, pose: 'idle', attackUntil: 0 };
+  const POSES = ['idle', 'walk', 'attack', 'guard'];
 
-
-// ---------------------------------------------------------------- utils
-function rng(seed){ let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const dist = (a, b, c, d) => Math.hypot(a - c, b - d);
-const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  const m = v => clamp(Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f), 0, 255); return `rgb(${m(r)},${m(g)},${m(b)})`; };
-
-// ---------------------------------------------------------------- drawing: sprites
-const OUT = '#1d120a';
-const hex6 = h => (h && h.length === 4) ? '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3] : (h || '#888888');
-const tone = (h, f) => shade(hex6(h), f);
-function drawPirate(c, x, y, look, dir, phase, s = 1, color){
-  const big = (look.race === 'gigante' ? 1.3 : look.race === 'folletto' ? .7 : look.sub === 'mezzogigante' ? 1.15 : 1) * (look.race === 'gazzella' ? 1.06 : 1) * (look.size === 'alto' ? 1.1 : look.size === 'basso' ? .88 : 1);
-  c.save(); c.translate(x, y); c.scale(s * big * (look.size === 'robusto' ? 1.12 : 1), s * big);
-  c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = OUT; c.lineWidth = 1.3;
-  const fillStroke = (fill) => { c.fillStyle = fill; c.fill(); c.stroke(); };
-  // ground shadow
-  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 0, 12, 4, 0, 0, 7); c.fill();
-  const moving = phase !== 0, walk = moving ? Math.sin(phase) : 0, bob = moving ? -Math.abs(Math.cos(phase)) * 1.6 : Math.sin(performance.now() / 600) * .5;
-  if (look.hat === 'ghost') {
-    const fl = Math.sin(performance.now() / 400) * 2;
-    c.globalAlpha = .85; c.beginPath(); c.moveTo(-12, -6 + fl); c.quadraticCurveTo(-14, -36 + fl, 0, -40 + fl); c.quadraticCurveTo(14, -36 + fl, 12, -6 + fl);
-    for (let i = 0; i < 4; i++) { c.quadraticCurveTo(12 - i * 6 - 3, -1 + fl, 12 - (i + 1) * 6, -6 + fl); }
-    c.closePath(); const g = c.createLinearGradient(0, -40, 0, 0); g.addColorStop(0, '#e8fbff'); g.addColorStop(1, hex6(look.shirt)); fillStroke(g);
-    c.fillStyle = '#1b3b4a'; c.beginPath(); c.ellipse(-4, -28 + fl, 2, 3, 0, 0, 7); c.ellipse(4, -28 + fl, 2, 3, 0, 0, 7); c.fill();
-    c.beginPath(); c.ellipse(0, -21 + fl, 2.5, 1.5, 0, 0, 7); c.fill(); c.restore(); return;
+  // ---------------- rules ----------------
+  const styleAllowed = (st) => !st.req || st.req.races.includes(S.race) || st.req.backgrounds.includes(S.bg);
+  const budget = () => CC.POINT_BUDGET + (byId(CC.RACES, S.race).bonusPoints || 0);
+  const spent = () => Object.values(S.alloc).reduce((a, b) => a + b, 0);
+  function baseAttrs() {
+    const out = {}; const srcs = [byId(CC.RACES, S.race).mods, byId(CC.ORIGINS, S.origin).mods, byId(CC.BACKGROUNDS, S.bg).mods, styleOf(S.style).mods];
+    for (const a of CC.ATTRS) { out[a.id] = CC.BASE_ATTR; for (const m of srcs) out[a.id] += m[a.id] || 0; }
+    return out;
   }
-  const side = dir === 1 || dir === -1, back = dir === 2, fs = dir === -1 ? -1 : 1;
-  const skin = hex6(look.skin), shirt = hex6(look.shirt), pants = hex6(look.pants), hair = hex6(look.hair);
-  const metalArm = look.sub === 'meccanizzato' || look.race === 'automa';
-  const hy = -37 + bob;
-  // ---- behind the body
-  if (look.race === 'cielo') for (const sx of [-1, 1]) {
-    const fl = Math.sin(performance.now() / 300) * 3;
-    c.beginPath(); c.moveTo(sx * 6, -28 + bob); c.quadraticCurveTo(sx * 28, -44 + bob + fl, sx * 24, -16 + bob); c.quadraticCurveTo(sx * 18, -20 + bob, sx * 14, -15 + bob); c.quadraticCurveTo(sx * 10, -20 + bob, sx * 6, -18 + bob); c.closePath(); fillStroke('#f8f6f0');
-    c.strokeStyle = 'rgba(29,18,10,.35)'; c.beginPath(); c.moveTo(sx * 10, -26 + bob); c.lineTo(sx * 20, -32 + bob); c.moveTo(sx * 10, -22 + bob); c.lineTo(sx * 21, -24 + bob); c.stroke(); c.strokeStyle = OUT;
+  const attrs = () => { const b = baseAttrs(), o = {}; for (const a of CC.ATTRS) o[a.id] = b[a.id] + S.alloc[a.id]; return o; };
+  function enforce() {
+    // fighting style requirements
+    if (!styleAllowed(styleOf(S.style))) { toast(`${styleOf(S.style).name} needs Tidefolk blood or dojo training. Switched to Bare Knuckle.`); S.style = 'bare'; }
+    // weapon compatibility
+    const st = styleOf(S.style);
+    if (!st.weapons.includes(S.weapon)) { const w = weaponOf(st.weapons[0]); toast(`${weaponOf(S.weapon).name} doesn't fit ${st.name}. Equipped ${w.name}.`); S.weapon = w.id; }
+    // tide skin tones
+    if (S.race !== 'tide' && S.look.skin >= CC.LOOK.skin.length) S.look.skin = 2;
+    // point budget and caps
+    const b = baseAttrs();
+    for (const a of CC.ATTRS) { S.alloc[a.id] = Math.max(0, Math.min(S.alloc[a.id], CC.ATTR_CAP - b[a.id])); }
+    while (spent() > budget()) { const k = Object.keys(S.alloc).sort((x, y) => S.alloc[y] - S.alloc[x])[0]; S.alloc[k]--; }
   }
-  if (look.race === 'bestia') { c.lineWidth = 6; c.beginPath(); c.moveTo(0, -14 + bob); c.quadraticCurveTo(side ? -fs * 18 : 16, -12, side ? -fs * 16 : 14, -28 + walk * 2); c.stroke(); c.lineWidth = 4; c.strokeStyle = hair; c.stroke(); c.strokeStyle = OUT; c.lineWidth = 1.3; }
-  if (look.race === 'squalo' && !side) { c.beginPath(); c.moveTo(-3, -28 + bob); c.lineTo(0, -44 + bob); c.lineTo(5, -28 + bob); c.closePath(); fillStroke('#5a8aa8'); }
-  if (look.wp && back) drawWeapon(c, look.wp, 0, -20 + bob, true);
-  if ((look.style === 'long' || look.style === 'tail') && !back) {
-    c.beginPath();
-    if (look.style === 'long') c.roundRect(-12, hy - 6, 24, 24, 8); else c.ellipse(side ? -fs * 11 : 0, hy + 6, 4.5, 11, side ? fs * .4 : 0, 0, 7);
-    fillStroke(tone(hair, -.15));
+
+  const GRADE = { S: 1.2, A: 1, B: 0.8, C: 0.6, D: 0.4, E: 0.2 };
+  function derived() {
+    const A = attrs(), w = weaponOf(S.weapon), cl = lookOpt('clothes', S.look.clothes), g = byId(CC.GIFTS, S.gift), st = styleOf(S.style);
+    const hpMul = S.race === 'seer' ? 0.95 : 1;
+    const hp = Math.round((300 + A.vit * 24) * hpMul);
+    const stamina = 70 + A.end * 4;
+    const maxLoad = +(20 + A.end * 1.5 + A.str * 0.6).toFixed(1);
+    const load = +(w.weight + cl[2] + g.weight + 1).toFixed(1);
+    let sc = 0; for (const [k, gr] of Object.entries(w.scale)) sc += GRADE[gr] * A[k] * 1.6;
+    const atk = Math.round(w.dmg + sc);
+    const def = Math.round(30 + A.vit * 1.5 + A.str + A.end * 0.5 + cl[3]);
+    let poise = 5 + A.str * 0.6 + A.end * 0.4 + cl[4] + (S.style === 'heavy' ? 6 : 0) + (S.style === 'guardd' ? 4 : 0);
+    if (S.race === 'cloud') poise *= 0.9;
+    const pct = Math.round((load / maxLoad) * 100);
+    const roll = pct < 30 ? 'Light' : pct < 70 ? 'Medium' : pct <= 100 ? 'Heavy' : 'Overloaded';
+    let pot = A.wil <= 8 ? 1 : A.wil <= 10 ? 2 : A.wil <= 12 ? 3 : A.wil <= 15 ? 4 : 5; if (S.race === 'seer') pot = Math.min(5, pot + 1);
+    return { hp, stamina, maxLoad, load, pct, roll, atk, def, poise: Math.round(poise), regen: Math.round(30 + A.end * 1.2), cost: Math.round((st.stam + w.stam) / 2), pot, scale: w.scale };
   }
-  // ---- legs and boots
-  const legs = side ? [[-walk * 4, tone(pants, -.2)], [walk * 4, pants]] : [[-4.5, pants, Math.max(0, walk) * 2.5], [4.5, pants, Math.max(0, -walk) * 2.5]];
-  for (const [lx, col, lift = 0] of legs) {
-    c.beginPath(); c.roundRect(lx - 3.2, -16 + bob * .5 - lift, 6.4, 12, 2); fillStroke(col);
-    c.beginPath(); c.roundRect(lx - 4 + (side ? fs * 1.2 : 0), -5 - lift, 8.5, 5, [2, 2, 1.5, 1.5]); fillStroke('#3a2414');
-    c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(lx - 2.5 + (side ? fs : 0), -4.3 - lift, 4, 1.2);
-  }
-  // ---- arms behind the torso (side view: far arm)
-  const arm = (sx, sy, hx, hy2, sleeve, metal) => {
-    c.lineWidth = 6.4; c.strokeStyle = OUT; c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy2); c.stroke();
-    c.lineWidth = 4; c.strokeStyle = sleeve; c.stroke();
-    c.lineWidth = 1.3; c.strokeStyle = OUT; c.beginPath(); c.arc(hx, hy2 + 1, 2.8, 0, 7); fillStroke(metal ? '#9aa6b2' : skin);
-  };
-  const by = -29 + bob;
-  if (side) arm(0, by + 3, -walk * 7 * fs * -1, by + 14, tone(shirt, -.2), metalArm);
-  // ---- torso
-  c.beginPath();
-  if (look.sex === 'f') { c.moveTo(-7.5, by); c.quadraticCurveTo(0, by - 2, 7.5, by); c.lineTo(6, by + 9); c.lineTo(10, by + 17); c.lineTo(-10, by + 17); c.lineTo(-6, by + 9); c.closePath(); }
-  else c.roundRect(side ? -8 : -10, by, side ? 16 : 20, 17, [6, 6, 3, 3]);
-  c.fillStyle = shirt; c.fill();
-  c.save(); c.clip(); c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(side ? -fs * 3 - (fs < 0 ? 8 : 0) : 3, by, side ? 10 : 8, 18); c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(-10, by, 20, 3);
-  if (!back && !side) { c.fillStyle = skin; c.beginPath(); c.moveTo(-3.5, by - 1); c.lineTo(0, by + 5); c.lineTo(3.5, by - 1); c.fill(); }
-  c.restore(); c.stroke();
-  // belt or sash
-  c.fillStyle = color || '#3a2414'; c.fillRect(side ? -8 : -10, by + 11, side ? 16 : 20, 3.2); c.strokeRect(side ? -8 : -10, by + 11, side ? 16 : 20, 3.2);
-  if (!back && !color) { c.fillStyle = '#f2b632'; c.fillRect(side ? fs * 3 - 1.5 : -2, by + 11.3, 3.5, 2.6); }
-  // ---- near arms
-  if (side) arm(0, by + 3, walk * 7 * fs * -1 + fs * 2, by + 14, shirt, metalArm && fs > 0);
-  else { const sw = walk * 2; arm(-9, by + 3, -12, by + 15 + sw, shirt, false); arm(9, by + 3, 12, by + 15 - sw, shirt, metalArm); }
-  // ---- head
-  c.fillStyle = skin; c.fillRect(-2.5, hy + 7, 5, 4);
-  if (!back) { c.beginPath(); if (side) c.arc(-fs * 2, hy + 1, 3, 0, 7); else { c.arc(-10, hy + 1, 2.6, 0, 7); c.moveTo(12.6, hy + 1); c.arc(10, hy + 1, 2.6, 0, 7); } fillStroke(skin); }
-  c.beginPath(); c.arc(0, hy, 10.5, 0, 7); fillStroke(skin);
-  c.save(); c.beginPath(); c.arc(0, hy, 10.5, 0, 7); c.clip(); c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.arc(side ? -fs * 5 : 6, hy + 4, 9, 0, 7); c.fill(); c.restore();
-  const fx = side ? fs * 3.5 : 0;
-  // face
-  if (!back) {
-    const eyes = side ? [[fx + fs * 1.5, 1]] : [[-3.8, 1], [3.8, 1]];
-    for (const [ex, es] of eyes) {
-      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, hy + 1, 2.3 * es, 2.9, 0, 0, 7); c.fill();
-      c.fillStyle = look.race === 'cenere' ? '#ff6a1a' : '#1d120a'; c.beginPath(); c.ellipse(ex + (side ? fs * .7 : 0), hy + 1.4, 1.35, 1.9, 0, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.fillRect(ex + (side ? fs * .7 : 0) - .2, hy + .2, .8, .8);
-      c.strokeStyle = tone(hair, -.3); c.lineWidth = 1.2; c.beginPath(); c.moveTo(ex - 2.2, hy - 2.8); c.lineTo(ex + 2.2, hy - 3.2 + (look.ex === 'scar' ? .5 : 0)); c.stroke(); c.strokeStyle = OUT;
-      if (look.sex === 'f') { c.lineWidth = 1; c.beginPath(); c.moveTo(ex + 2, hy - .6); c.lineTo(ex + 3.3, hy - 1.6); c.stroke(); }
+
+  // ---------------- background animation ----------------
+  const bg = $('#bg'), bgx = bg.getContext('2d');
+  const parts = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), v: 0.2 + Math.random() * 0.6, e: Math.random() < 0.35, p: Math.random() * 6 }));
+  function drawBg(t) {
+    const w = bg.width = Math.ceil(innerWidth / 4), h = bg.height = Math.ceil(innerHeight / 4);
+    const gr = bgx.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1220'); gr.addColorStop(0.6, '#0a0d16'); gr.addColorStop(1, '#050608');
+    bgx.fillStyle = gr; bgx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) { bgx.fillStyle = `rgba(90,110,140,${0.035 + i * 0.01})`; const y = h * (0.35 + i * 0.16) + Math.sin(t / 4000 + i) * 6; bgx.fillRect(0, Math.round(y), w, 6 + i * 3); }
+    for (const p of parts) {
+      p.y -= p.v * 0.0006 * (p.e ? 1.6 : 0.7); p.x += Math.sin(t / 1500 + p.p) * 0.0003; if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+      const a = 0.4 + 0.4 * Math.sin(t / 300 + p.p);
+      bgx.fillStyle = p.e ? `rgba(255,${140 + Math.round(a * 60)},60,${a})` : `rgba(200,210,230,${a * 0.35})`;
+      bgx.fillRect(Math.round(p.x * w), Math.round(p.y * h), 1, 1);
     }
-    c.lineWidth = 1.1; c.beginPath();
-    if (side) { c.moveTo(fx + fs * 3, hy + 6); c.lineTo(fx + fs * 1, hy + 6.4); c.stroke(); c.beginPath(); c.moveTo(fx + fs * 4.6, hy + 2.5); c.lineTo(fx + fs * 5.6, hy + 4); c.lineTo(fx + fs * 4.4, hy + 4.4); c.stroke(); }
-    else { c.arc(0, hy + 4.6, 2.4, .3, Math.PI - .3); c.stroke(); }
-    if (look.sex === 'f') { c.fillStyle = 'rgba(255,120,120,.35)'; c.beginPath(); c.arc(side ? fx : -5.5, hy + 4.5, 1.8, 0, 7); if (!side) c.arc(5.5, hy + 4.5, 1.8, 0, 7); c.fill(); }
-    c.lineWidth = 1.3;
   }
-  // hair
-  const st = look.style || 'short';
-  c.fillStyle = hair;
-  if (back && st !== 'bald') { c.beginPath(); c.arc(0, hy - 1, 11, 0, 7); fillStroke(hair); if (st === 'long') { c.beginPath(); c.roundRect(-11, hy, 22, 18, 6); fillStroke(hair); } if (st === 'tail') { c.beginPath(); c.ellipse(0, hy + 10, 4.5, 9, 0, 0, 7); fillStroke(hair); } }
-  else if (st === 'spiky') { c.beginPath(); c.moveTo(-11, hy + 1); for (let i = 0; i < 6; i++) { c.lineTo(-11 + i * 4.4 + 2.2, hy - 15 - (i % 2) * 4); c.lineTo(-11 + (i + 1) * 4.4, hy - 6); } c.lineTo(11, hy + 1); c.quadraticCurveTo(0, hy - 5, -11, hy + 1); fillStroke(hair); }
-  else if (st === 'curly') { for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-10 + i * 4, hy - 6 - (i % 2) * 3, 4.6, 0, 7); fillStroke(hair); } }
-  else if (st !== 'bald') {
-    c.beginPath(); c.moveTo(-11, hy + 2); c.arc(0, hy - .5, 11, Math.PI * 1.02, Math.PI * 1.98);
-    if (side) { c.lineTo(fs * 11, hy - 2); c.quadraticCurveTo(fs * 2, hy - 6, -fs * 11, hy + 4); }
-    else { c.lineTo(10, hy - 1); c.lineTo(6, hy - 5); c.lineTo(3, hy - 2.5); c.lineTo(-1, hy - 5.5); c.lineTo(-5, hy - 2.5); c.lineTo(-8, hy - 4.5); c.lineTo(-11, hy + 2); }
-    c.closePath(); fillStroke(hair);
-  }
-  if (st !== 'bald') { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, hy - 1, 7.5, Math.PI * 1.2, Math.PI * 1.45); c.stroke(); c.strokeStyle = OUT; c.lineWidth = 1.3; }
-  else { c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-3, hy - 7, 3, 1.5, -.4, 0, 7); c.fill(); }
-  if (look.hat === 'mushroom') { c.beginPath(); c.ellipse(0, hy - 5, 17, 11, 0, Math.PI, 0); c.closePath(); fillStroke('#d63b3b'); c.fillStyle = '#fff'; c.beginPath(); c.arc(-7, hy - 10, 2.8, 0, 7); c.arc(6, hy - 11, 2.2, 0, 7); c.arc(0, hy - 14, 1.8, 0, 7); c.fill(); }
-  // extras
-  if (!back && look.ex) switch (look.ex) {
-    case 'scar': c.strokeStyle = '#9a3a2a'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-6 + fx, hy - 5); c.lineTo(-1.5 + fx, hy + 5); c.moveTo(-5 + fx, hy - 1); c.lineTo(-2.5 + fx, hy - 2); c.stroke(); c.strokeStyle = OUT; break;
-    case 'patch': c.fillStyle = '#111'; c.beginPath(); c.ellipse(side ? fx + fs * 1.5 : -3.8, hy + 1, 3.4, 3.2, 0, 0, 7); c.fill(); c.lineWidth = 1.1; c.beginPath(); c.moveTo(-10.5, hy - 4); c.lineTo(10.5, hy - 1); c.stroke(); c.lineWidth = 1.3; break;
-    case 'beard': c.beginPath(); c.moveTo(-9, hy + 2); c.quadraticCurveTo(-8, hy + 15, 0, hy + 16); c.quadraticCurveTo(8, hy + 15, 9, hy + 2); c.quadraticCurveTo(0, hy + 7, -9, hy + 2); fillStroke(hair); break;
-    case 'skull': c.fillStyle = '#1a1010'; for (const [ex, ey] of (side ? [[fx + fs * 1.5, 1]] : [[-3.8, 1], [3.8, 1]])) { c.beginPath(); c.ellipse(ex, hy + ey, 2.9, 3.3, 0, 0, 7); c.fill(); } c.fillStyle = '#ff5a3a'; for (const ex of (side ? [fx + fs * 1.5] : [-3.8, 3.8])) { c.beginPath(); c.arc(ex, hy + 1.5, 1, 0, 7); c.fill(); } c.fillStyle = '#1a1010'; c.beginPath(); c.moveTo(fx - 1, hy + 5); c.lineTo(fx + 1, hy + 5); c.lineTo(fx, hy + 3.5); c.fill(); c.lineWidth = .9; c.beginPath(); c.moveTo(fx - 4, hy + 8); c.lineTo(fx + 4, hy + 8); for (let k = -3; k <= 3; k += 1.5) { c.moveTo(fx + k, hy + 7); c.lineTo(fx + k, hy + 9); } c.stroke(); c.lineWidth = 1.3; break;
-    case 'beak': { const bx = side ? fx + fs * 2 : 0; c.beginPath(); c.moveTo(bx - 7, hy - 3); c.lineTo(bx + 7, hy - 3); c.lineTo(bx + 5, hy + 3); c.lineTo(bx + (side ? fs * 9 : 0), hy + (side ? 4 : 10)); c.lineTo(bx - 5, hy + 3); c.closePath(); fillStroke('#f4f1ea'); c.fillStyle = '#1a1a1a'; c.fillRect(bx - 5, hy - 1.5, 3, 2); if (!side) c.fillRect(bx + 2, hy - 1.5, 3, 2); break; }
-    case 'veil': c.beginPath(); c.moveTo(-8, hy + 1); c.lineTo(8, hy + 1); c.lineTo(7, hy + 9); c.lineTo(0, hy + 12); c.lineTo(-7, hy + 9); c.closePath(); fillStroke('#2a2233'); break;
-    case 'resp': { const bx = side ? fx + fs * 2 : 0; c.beginPath(); c.roundRect(bx - 5, hy + 2, 10, 8, 3); fillStroke('#3a3e44'); c.fillStyle = '#9a9a9a'; c.beginPath(); c.arc(bx - 2.5, hy + 6, 1.5, 0, 7); c.arc(bx + 2.5, hy + 6, 1.5, 0, 7); c.fill(); c.strokeStyle = '#3a3e44'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx + 5, hy + 7); c.quadraticCurveTo(bx + 11, hy + 12, bx + 8, hy + 18); c.stroke(); c.strokeStyle = OUT; c.lineWidth = 1.3; break; }
-    case 'earring': c.strokeStyle = '#f2b632'; c.lineWidth = 1.5; c.beginPath(); c.arc(side ? -fs * 2 : -10, hy + 5, 2.2, 0, 7); c.stroke(); c.strokeStyle = OUT; c.lineWidth = 1.3; break;
-  }
-  // race features on the head
-  if (look.race === 'sirena' || look.sub === 'mezzosqualo') for (const sx of (side ? [-fs] : [-1, 1])) { c.beginPath(); c.moveTo(sx * 9, hy - 2); c.lineTo(sx * 17, hy - 8); c.lineTo(sx * 15, hy + 1); c.lineTo(sx * 17, hy + 6); c.lineTo(sx * 9, hy + 4); c.closePath(); fillStroke('#3fb8b0'); }
-  if (look.race === 'squalo' && !back) { c.fillStyle = '#fff'; for (let i = -3; i < 4; i += 2) { c.beginPath(); c.moveTo(i + fx, hy + 5); c.lineTo(i + 1 + fx, hy + 7.5); c.lineTo(i + 2 + fx, hy + 5); c.fill(); } c.strokeStyle = 'rgba(29,18,10,.5)'; c.beginPath(); for (let i = 0; i < 3; i++) { c.moveTo(-8 + i * 2, hy + 3); c.lineTo(-7 + i * 2, hy + 6); } c.stroke(); c.strokeStyle = OUT; }
-  if (look.race === 'corallo') { c.fillStyle = 'rgba(255,120,140,.6)'; c.beginPath(); c.arc(-6, hy + 4, 2, 0, 7); c.arc(6, hy - 4, 1.6, 0, 7); c.arc(4, hy + 6, 1.2, 0, 7); c.arc(-3, hy - 6, 1.4, 0, 7); c.fill(); }
-  if (look.race === 'veggente' && !back) { c.beginPath(); c.ellipse(fx * .5, hy - 5.5, 1.8, 2.6, 0, 0, 7); fillStroke('#7fd4ff'); }
-  if (look.race === 'roccia') { c.fillStyle = 'rgba(90,90,96,.6)'; c.beginPath(); c.moveTo(-8, hy - 2); c.lineTo(-4, hy - 4); c.lineTo(-5, hy + 1); c.closePath(); c.moveTo(4, hy + 4); c.lineTo(8, hy + 3); c.lineTo(7, hy + 7); c.closePath(); c.fill(); }
-  if (look.race === 'corno') for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 3.5, hy - 8); c.quadraticCurveTo(sx * 6, hy - 18, sx * 9, hy - 21); c.quadraticCurveTo(sx * 9, hy - 12, sx * 8.5, hy - 7); c.closePath(); fillStroke('#f4ead0'); }
-  if (look.race === 'automa') { c.beginPath(); c.roundRect(side ? fx - 3 : 1, hy - 3, 8, 7, 2); fillStroke('#9aa6b2'); c.fillStyle = '#ff3a3a'; c.beginPath(); c.arc(side ? fx + 1 : 5, hy + .5, 1.6, 0, 7); c.fill(); c.beginPath(); c.moveTo(0, hy - 10); c.lineTo(0, hy - 18); c.stroke(); c.beginPath(); c.arc(0, hy - 19, 1.8, 0, 7); fillStroke('#ff3a3a'); }
-  if (look.race === 'bestia') for (const sx of (side ? [-fs * .4, fs * .6] : [-1, 1])) { c.beginPath(); c.moveTo(sx * 4, hy - 8); c.lineTo(sx * 10, hy - 20); c.lineTo(sx * 11, hy - 4); c.closePath(); fillStroke(hair); c.fillStyle = 'rgba(255,170,170,.7)'; c.beginPath(); c.moveTo(sx * 6, hy - 8); c.lineTo(sx * 9.6, hy - 16); c.lineTo(sx * 10, hy - 7); c.fill(); }
-  // hats
-  const hc = hex6(look.hatc);
-  switch (look.hat) {
-    case 'tricorn': { const h = look.hatc ? hc : '#222222'; c.beginPath(); c.moveTo(-16, hy - 4); c.quadraticCurveTo(-8, hy - 12, -6, hy - 20); c.quadraticCurveTo(0, hy - 24, 6, hy - 20); c.quadraticCurveTo(8, hy - 12, 16, hy - 4); c.quadraticCurveTo(0, hy - 9, -16, hy - 4); fillStroke(h);
-      c.fillStyle = tone(h, .25); c.beginPath(); c.moveTo(-14, hy - 5); c.quadraticCurveTo(0, hy - 10, 14, hy - 5); c.lineTo(14, hy - 6.5); c.quadraticCurveTo(0, hy - 11.5, -14, hy - 6.5); c.fill();
-      if (!back) { c.beginPath(); c.arc(0, hy - 15, 3, 0, 7); fillStroke('#f4f1ea'); c.fillStyle = '#1d120a'; c.fillRect(-1.5, hy - 15.5, 1, 1); c.fillRect(.5, hy - 15.5, 1, 1); } break; }
-    case 'band': c.beginPath(); c.roundRect(-11, hy - 7, 22, 4.5, 1); fillStroke(look.hatc ? hc : '#e8e8e8'); c.beginPath(); c.moveTo(side ? -fs * 10 : 9, hy - 5); c.lineTo(side ? -fs * 17 : 16, hy - 1); c.lineTo(side ? -fs * 15 : 15, hy + 2); c.closePath(); fillStroke(look.hatc ? hc : '#e8e8e8'); break;
-    case 'toque': c.beginPath(); c.roundRect(-8, hy - 13, 16, 7, 1); fillStroke('#ffffff'); c.beginPath(); c.arc(-5, hy - 17, 5.5, 0, 7); c.arc(5, hy - 17, 5.5, 0, 7); c.arc(0, hy - 21, 6, 0, 7); fillStroke('#ffffff'); c.fillStyle = '#ffffff'; c.fillRect(-7, hy - 17, 14, 6); break;
-    case 'cap': { const h = look.hatc ? hc : '#1f5aa0'; c.beginPath(); c.arc(0, hy - 3, 11, Math.PI, 0); c.closePath(); fillStroke(h); c.beginPath(); c.ellipse(side ? fs * 9 : 0, hy - 3, side ? 8 : 12, 2.5, 0, 0, 7); fillStroke(tone(h, -.2)); c.beginPath(); c.arc(0, hy - 13.5, 1.6, 0, 7); fillStroke(tone(h, .3)); break; }
-    case 'bandana': { const h = look.hatc ? hc : '#d6402b'; c.beginPath(); c.arc(0, hy - 2, 11.2, Math.PI * 1.02, Math.PI * 1.98); c.closePath(); fillStroke(h);
-      c.fillStyle = 'rgba(255,255,255,.7)'; for (const [dx, dy] of [[-5, -6], [2, -8], [6, -4]]) { c.beginPath(); c.arc(dx, hy + dy, 1, 0, 7); c.fill(); }
-      const kx = side ? -fs * 10 : 10; c.beginPath(); c.moveTo(kx, hy - 4); c.lineTo(kx + (side ? -fs : 1) * 8, hy); c.lineTo(kx + (side ? -fs : 1) * 5, hy + 4); c.closePath(); fillStroke(h); break; }
-    case 'beanie': { const h = look.hatc ? hc : '#2f7fd1'; c.beginPath(); c.arc(0, hy - 3, 11, Math.PI, 0); c.closePath(); fillStroke(h); c.beginPath(); c.roundRect(-11.5, hy - 6, 23, 5, 2); fillStroke(tone(h, -.2)); c.beginPath(); c.arc(0, hy - 15, 3.4, 0, 7); fillStroke(tone(h, .3)); break; }
-    case 'goggles': { const h = look.hatc && look.style ? hc : '#5a3a1a'; c.beginPath(); c.roundRect(-11, hy - 8, 22, 3.5, 1); fillStroke(h); for (const gx of [-4.5, 4.5]) { c.beginPath(); c.arc(gx, hy - 7, 3.6, 0, 7); fillStroke('#b08a3a'); c.beginPath(); c.arc(gx, hy - 7, 2.4, 0, 7); c.fillStyle = '#7fd4ff'; c.fill(); c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(gx - 1.5, hy - 8.5, 1.2, 1.2); } break; }
-    case 'bun': c.beginPath(); c.arc(0, hy - 12, 5.5, 0, 7); fillStroke(hair); break;
-    case 'beard': c.beginPath(); c.moveTo(-9, hy + 2); c.quadraticCurveTo(-9, hy + 17, 0, hy + 18); c.quadraticCurveTo(9, hy + 17, 9, hy + 2); c.quadraticCurveTo(0, hy + 8, -9, hy + 2); fillStroke(hair); c.beginPath(); c.moveTo(-5, hy + 5); c.quadraticCurveTo(0, hy + 3, 5, hy + 5); c.stroke(); break;
-    case 'witch': c.beginPath(); c.ellipse(0, hy - 5, 17, 4, 0, 0, 7); fillStroke('#2a1840'); c.beginPath(); c.moveTo(-9, hy - 6); c.quadraticCurveTo(-2, hy - 20, 6, hy - 32); c.quadraticCurveTo(4, hy - 18, 9, hy - 6); c.closePath(); fillStroke('#2a1840'); c.fillStyle = '#c9a03a'; c.fillRect(-8, hy - 9, 17, 2.5); break;
-    case 'ranger': c.beginPath(); c.ellipse(0, hy - 6, 16, 4.5, 0, 0, 7); fillStroke('#7a5a2a'); c.beginPath(); c.roundRect(-8, hy - 15, 16, 9, [4, 4, 0, 0]); fillStroke('#7a5a2a'); c.fillStyle = '#4a3a1a'; c.fillRect(-8, hy - 9, 16, 2.5); break;
-    case 'navy': c.beginPath(); c.roundRect(-10, hy - 13, 20, 8, [5, 5, 1, 1]); fillStroke('#ffffff'); c.beginPath(); c.ellipse(0, hy - 5, 12, 2.6, 0, 0, 7); fillStroke('#33404d'); if (!back) { c.fillStyle = '#2f7fd1'; c.beginPath(); c.arc(0, hy - 9.5, 2, 0, 7); c.fill(); } break;
-    case 'yeti': c.beginPath(); c.arc(0, hy - 1, 13, 0, 7); fillStroke('#ffffff'); c.fillStyle = '#cfe0ec'; c.beginPath(); c.ellipse(0, hy + 2, 8, 7, 0, 0, 7); c.fill(); c.fillStyle = '#1d3a4a'; c.beginPath(); c.arc(-3.5, hy, 1.8, 0, 7); c.arc(3.5, hy, 1.8, 0, 7); c.fill(); c.beginPath(); c.arc(0, hy + 5, 2.2, 0, Math.PI); c.fill(); break;
-    case 'hood': c.beginPath(); c.arc(0, hy, 12.5, Math.PI * .9, Math.PI * 2.1); c.lineTo(10, hy + 8); c.lineTo(-10, hy + 8); c.closePath(); fillStroke('#c44a3a'); c.beginPath(); c.arc(0, hy + 1.5, 7.5, 0, 7); fillStroke(skin);
-      c.fillStyle = '#1d120a'; c.beginPath(); c.arc(-2.8, hy + 1, 1.3, 0, 7); c.arc(2.8, hy + 1, 1.3, 0, 7); c.fill(); c.beginPath(); c.arc(0, hy + 4, 1.6, .3, Math.PI - .3); c.stroke(); break;
-  }
-  if (look.wp && !back) drawWeapon(c, look.wp, side ? fs * 11 : 12, by + 13, false, dir);
-  if (look.bl >= 2 && !back) drawWeapon(c, 'sciabola', side ? -fs * 6 : -12, by + 13, false, -(dir || 1));
-  if (look.bl >= 3) drawWeapon(c, 'spadone', back ? 6 : -4, by + 6, true);
-  c.restore();
-}
 
-function drawWeapon(c, w, x, y, back, dir){
-  c.save(); c.translate(x, y); if (back) c.rotate(.7); else c.rotate(dir === -1 ? -.35 : .35); if (dir === -1) c.scale(-1, 1);
-  switch (w) {
-    case 'sciabola': c.fillStyle = '#d9dde2'; c.beginPath(); c.moveTo(-1, -2); c.quadraticCurveTo(8, -14, 2, -28); c.lineTo(1, -27); c.quadraticCurveTo(5, -14, -3, -2); c.fill(); c.fillStyle = '#f2b632'; c.fillRect(-4, -2, 8, 2.5); c.fillStyle = '#4a2b12'; c.fillRect(-1.5, 0, 3, 6); break;
-    case 'spadone': c.fillStyle = '#e6eaee'; c.fillRect(-1.5, -32, 3, 30); c.fillStyle = '#333'; c.fillRect(-5, -3, 10, 2.5); c.fillStyle = '#7a1a1a'; c.fillRect(-1.5, -1, 3, 8); break;
-    case 'pistola': c.fillStyle = '#4a2b12'; c.fillRect(-2, -2, 4, 7); c.fillStyle = '#555'; c.fillRect(-1.5, -14, 3, 13); c.fillStyle = '#f2b632'; c.fillRect(-2.5, -3, 5, 2); break;
-    case 'fionda': c.strokeStyle = '#7a4a22'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -4); c.lineTo(-5, -12); c.moveTo(0, -4); c.lineTo(5, -12); c.stroke(); c.strokeStyle = '#c44'; c.lineWidth = 1; c.beginPath(); c.moveTo(-5, -12); c.lineTo(5, -12); c.stroke(); break;
-    case 'bastone': c.fillStyle = '#8a5a2b'; c.fillRect(-1.5, -30, 3, 38); c.fillStyle = '#6b3f1f'; c.fillRect(-2.5, -30, 5, 4); break;
-    case 'mestolo': c.fillStyle = '#c0c4c8'; c.fillRect(-1, -18, 2, 22); c.beginPath(); c.ellipse(0, -21, 5, 4, 0, 0, 7); c.fill(); break;
-    case 'ancora': c.fillStyle = '#5b6068'; c.fillRect(-1.5, -22, 3, 24); c.beginPath(); c.arc(0, -24, 3, 0, 7); c.fill(); c.strokeStyle = '#5b6068'; c.lineWidth = 3; c.beginPath(); c.arc(0, -2, 7, .2, Math.PI - .2); c.stroke(); break;
-    case 'ventaglio': c.fillStyle = '#d6408a'; c.beginPath(); c.moveTo(0, 2); c.arc(0, 2, 14, -Math.PI * .85, -Math.PI * .15); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = .8; for (let i = 0; i < 5; i++) { const a = -Math.PI * .85 + i * Math.PI * .175; c.beginPath(); c.moveTo(0, 2); c.lineTo(Math.cos(a) * 14, 2 + Math.sin(a) * 14); c.stroke(); } break;
+  // ---------------- preview scene ----------------
+  const scene = $('#scene'), sx = scene.getContext('2d');
+  sx.imageSmoothingEnabled = false;
+  const SW = 60, SH = 72;
+  const dust = Array.from({ length: 14 }, () => ({ x: Math.random() * SW, y: Math.random() * 48 + 4, p: Math.random() * 6 }));
+  function drawScene(t) {
+    // wall
+    sx.fillStyle = '#121826'; sx.fillRect(0, 0, SW, SH);
+    for (let y = 0; y < 54; y += 4) for (let x = (y / 4) % 2 ? -3 : 0; x < SW; x += 8) { sx.fillStyle = (x * 7 + y * 3) % 5 ? '#18202f' : '#1b2436'; sx.fillRect(x + 1, y + 1, 6, 2); }
+    // porthole
+    const pcx = 30, pcy = 13, r = 9;
+    sx.fillStyle = '#6b4e2c'; circle(pcx, pcy, r + 2); sx.fillStyle = '#d2a94e'; circle(pcx, pcy, r + 1);
+    sx.save(); sx.beginPath(); sx.arc(pcx, pcy, r, 0, Math.PI * 2); sx.clip();
+    sx.fillStyle = '#1a2a4a'; sx.fillRect(pcx - r, pcy - r, r * 2, r * 2); sx.fillStyle = '#24365c'; sx.fillRect(pcx - r, pcy - r, r * 2, r);
+    sx.fillStyle = '#e8e4c8'; circle(pcx + 4, pcy - 4, 2); sx.fillStyle = '#24365c'; circle(pcx + 5, pcy - 5, 1.5);
+    for (let i = 0; i < 4; i++) { sx.fillStyle = i % 2 ? '#2a5080' : '#1e3c66'; const wy = pcy + 1 + i * 2; for (let x = pcx - r; x < pcx + r; x += 3) sx.fillRect(Math.round(x + ((t / 260 + i * 2) % 3)), Math.round(wy), 1, 1); }
+    sx.restore();
+    sx.fillStyle = '#4a3420'; sx.fillRect(pcx, pcy - r, 1, r * 2); sx.fillRect(pcx - r, pcy, r * 2, 1);
+    // floor
+    sx.fillStyle = '#2a1d12'; sx.fillRect(0, 54, SW, 18);
+    for (let y = 54; y < SH; y += 4) { sx.fillStyle = '#20160d'; sx.fillRect(0, y, SW, 1); for (let x = (y / 4) % 2 ? 5 : 15; x < SW; x += 20) sx.fillRect(x, y, 1, 4); }
+    // pedestal
+    sx.fillStyle = '#3a2a1a'; ellipse(30, 66, 16, 4); sx.fillStyle = '#8f6d2e'; ellipse(30, 64, 16, 4); sx.fillStyle = '#d2a94e'; ellipse(30, 63, 15, 3.4); sx.fillStyle = '#4a3a2a'; ellipse(30, 62.5, 13.5, 2.8);
+    // candles
+    for (const cxp of [5, 55]) {
+      sx.fillStyle = '#3a2a1a'; sx.fillRect(cxp - 2, 60, 5, 2); sx.fillRect(cxp, 44, 1, 17); sx.fillStyle = '#d2a94e'; sx.fillRect(cxp - 2, 43, 5, 1);
+      sx.fillStyle = '#e8dcc0'; sx.fillRect(cxp - 1, 38, 3, 5);
+      const fl = Math.sin(t / 90 + cxp) + Math.sin(t / 37 + cxp * 2) * 0.5;
+      const g = sx.createRadialGradient(cxp, 35, 1, cxp, 35, 14 + fl); g.addColorStop(0, 'rgba(255,190,90,.35)'); g.addColorStop(1, 'rgba(255,150,60,0)');
+      sx.fillStyle = g; sx.fillRect(cxp - 16, 18, 32, 36);
+      sx.fillStyle = '#ffd36a'; sx.fillRect(cxp, 35 - (fl > 0.6 ? 1 : 0), 1, 3); sx.fillStyle = '#fff4c8'; sx.fillRect(cxp, 37, 1, 1);
+    }
+    // shadow + character
+    sx.fillStyle = 'rgba(0,0,0,.45)'; ellipse(30, 63, 9, 2);
+    let pose = view.pose; if (t < view.attackUntil) pose = 'attack';
+    const fs = { ...S, weapon: weaponOf(S.weapon).kind, anim: styleOf(S.style).anim };
+    PX.draw(sx, fs, { dir: view.dir, pose, t, x: 6, y: 63 - 61 });
+    // dust motes
+    for (const d of dust) { d.y -= 0.02; if (d.y < 3) d.y = 52; const a = 0.25 + 0.25 * Math.sin(t / 500 + d.p); sx.fillStyle = `rgba(255,230,180,${a})`; sx.fillRect(Math.round(d.x + Math.sin(t / 2000 + d.p) * 2), Math.round(d.y), 1, 1); }
+    const v = sx.createRadialGradient(30, 38, 18, 30, 38, 48); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); sx.fillStyle = v; sx.fillRect(0, 0, SW, SH);
   }
-  c.restore();
-}
+  function circle(x, y, r) { sx.beginPath(); sx.arc(x, y, r, 0, Math.PI * 2); sx.fill(); }
+  function ellipse(x, y, rx, ry) { sx.beginPath(); sx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); sx.fill(); }
+  const showAttack = () => { view.attackUntil = performance.now() + 2000; };
 
-// power auras, drawn under the pirate
-function drawAura(c, x, y, pw, t, s = 1, moving = true, fc){
-  const col = (FRUIT[pw] && FRUIT[pw][4]) || fc;
-  if (!col) return;
-  if (!PW[pw]) { // show-only fruits: a soft glow in the fruit's colour
-    c.save(); c.translate(x, y); c.scale(s, s); c.globalAlpha = .35 + Math.sin(t / 400) * .1; c.strokeStyle = col; c.lineWidth = 3;
-    c.beginPath(); c.ellipse(0, -2, 15, 6, 0, 0, 7); c.stroke(); c.restore(); return;
+  // ---------------- nav ----------------
+  const nav = $('#nav');
+  function navValue(id) {
+    switch (id) {
+      case 'identity': return S.name || 'Unnamed';
+      case 'race': return byId(CC.RACES, S.race).name;
+      case 'origin': return byId(CC.ORIGINS, S.origin).name + ' · ' + byId(CC.BACKGROUNDS, S.bg).name;
+      case 'profession': return byId(CC.PROFESSIONS, S.prof).name;
+      case 'style': return styleOf(S.style).name;
+      case 'weapon': return weaponOf(S.weapon).name;
+      case 'attributes': { const l = budget() - spent(); return l ? `${l} point${l > 1 ? 's' : ''} left` : 'All points spent'; }
+      case 'appearance': return lookOpt('hair', S.look.hair)[1] + ' · ' + lookOpt('clothes', S.look.clothes)[1];
+      case 'gift': return byId(CC.GIFTS, S.gift).name;
+      case 'finalize': return S.name.trim() ? 'Ready to sail' : 'Name needed';
+    }
   }
-  c.save(); c.translate(x, y); c.scale(s, s);
-  switch (pw) {
-    case 'tuono': for (let i = 0; i < 3; i++) { const a = t / 90 + i * 2.1, r = 14 + (i * 5 + t / 40) % 10; c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.moveTo(Math.cos(a) * r, -18 + Math.sin(a) * r); c.lineTo(Math.cos(a) * r + 4, -18 + Math.sin(a) * r - 5); c.lineTo(Math.cos(a) * r + 1, -18 + Math.sin(a) * r - 7); c.stroke(); } break;
-    case 'radice': c.fillStyle = col; for (let i = 0; i < 3; i++) { const a = t / 700 + i * 2.1; c.beginPath(); c.ellipse(Math.cos(a) * 15, -6 + Math.sin(a) * 4, 4, 2, a, 0, 7); c.fill(); } break;
-    case 'lume': { const g = c.createRadialGradient(0, -20, 2, 0, -20, 34); g.addColorStop(0, 'rgba(255,242,160,.55)'); g.addColorStop(1, 'rgba(255,242,160,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -20, 34, 0, 7); c.fill(); break; }
-    case 'bolla': c.strokeStyle = 'rgba(138,212,255,.9)'; c.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const k = (t / 1400 + i / 4) % 1; c.beginPath(); c.arc(Math.sin(i * 2 + t / 500) * 12, -4 - k * 40, 2 + k * 3, 0, 7); c.stroke(); } break;
-    case 'eco': c.strokeStyle = col; for (let i = 0; i < 2; i++) { const k = (t / 1200 + i / 2) % 1; c.globalAlpha = 1 - k; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, 0, 10 + k * 22, 4 + k * 8, 0, 0, 7); c.stroke(); } break;
-    case 'fiamma': for (let i = 0; i < 5; i++) { const k = (t / 600 + i / 5) % 1; c.globalAlpha = 1 - k; c.fillStyle = k < .5 ? '#ffb020' : '#ff5a1f'; c.beginPath(); c.arc(Math.sin(i * 3.1) * 11, -4 - k * 30, 3.5 * (1 - k) + 1, 0, 7); c.fill(); } break;
-    case 'gelo': c.fillStyle = '#d8f4ff'; for (let i = 0; i < 4; i++) { const a = t / 1500 + i * 1.57, r = 16; c.save(); c.translate(Math.cos(a) * r, -18 + Math.sin(a) * r * .6); c.rotate(a); c.fillRect(-3, -.6, 6, 1.2); c.fillRect(-.6, -3, 1.2, 6); c.restore(); } break;
-    case 'vento': c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const k = (t / 700 + i / 3) % 1; c.beginPath(); c.arc(0, -16, 12 + i * 4, k * 6.28, k * 6.28 + 1.4); c.stroke(); } break;
+  function renderNav() {
+    nav.innerHTML = '';
+    CC.SECTIONS.forEach((sec, i) => {
+      const b = el('button', 'nav' + (i === section ? ' on' : '') + ((sec.id === 'finalize' || sec.id === 'identity') && !S.name.trim() ? ' warn' : '') + (sec.id === 'attributes' && budget() - spent() > 0 ? ' warn' : ''));
+      b.appendChild(el('span', 'num', i + 1)); b.appendChild(PX.icon(sec.icon, 3));
+      const t = el('div'); t.appendChild(el('div', 'lbl', esc(sec.name))); t.appendChild(el('div', 'val', esc(navValue(sec.id)))); b.appendChild(t);
+      b.tabIndex = -1; b.onclick = () => go(i); nav.appendChild(b);
+    });
   }
-  c.restore();
-}
 
-function portrait(canvas, look){
-  const c = canvas.getContext('2d'); c.clearRect(0, 0, canvas.width, canvas.height);
-  drawPirate(c, canvas.width / 2, canvas.height * .98, look, 0, 0, canvas.width / 44);
-}
-
-let toastT = 0;
-function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
-// ---------------------------------------------------------------- title screen (pirate creator)
-// A roster of characters is kept in this browser. One is played by you, the "PNG" ones follow you as crewmates.
-const rnd = a => a[Math.floor(Math.random() * a.length)];
-const uid = () => Math.random().toString(36).slice(2, 9);
-function newChar(){
-  return {id:uid(), name:'', sn:'', ep:'', age:18, ctrl:'player', sex:'m', clan:null, rolls:3, race:'umano', sky:'', sub:'', rl1:'Capitano', rl2:'', style:'spada', blades:1, wp:['', '', ''],
-    pts:{str:5, spd:5, vit:5, end:5, tec:5, wil:5}, fruit:'', cf:{n:'', c:'ignoto', d:''}, dream:'rio', dr:'', bgSel:OPT.bg[0], bgx:'',
-    lk:cleanLook({})};
-}
-let roster = [], cur = null;
-function loadRoster(){
-  try { const r = JSON.parse(localStorage.getItem('mds:roster')); if (Array.isArray(r) && r.length) roster = r.map(c => ({...newChar(), ...c, lk:cleanLook(c.lk), pts:{...newChar().pts, ...(c.pts || {})}})); } catch (e) {}
-  if (!roster.length) { roster = [newChar()]; randomChar(roster[0], true); }
-  let sel = null; try { sel = localStorage.getItem('mds:sel'); } catch (e) {}
-  cur = roster.find(c => c.id === sel) || roster[0];
-}
-function saveRoster(){ try { localStorage.setItem('mds:roster', JSON.stringify(roster)); localStorage.setItem('mds:sel', cur.id); } catch (e) {} }
-const spent = ch => CR.STATS.reduce((s, [k]) => s + (ch.pts[k] - 5), 0);
-const clanTier = ch => ch.clan && CR.CLAN_TIERS.find(t => t[0] === ch.clan.t);
-function fullName(ch){
-  let n = (ch.race === 'automa' ? 'A-' : '') + (ch.name || 'Senza nome');
-  if (ch.clan && ch.clan.i) n = (ch.sn ? ch.sn + ' ' : '') + ch.clan.i + '. ' + n;
-  else if (ch.clan && ch.clan.h) n = n + ' ' + ch.clan.h;
-  return n;
-}
-function fruitInfo(ch){
-  if (ch.fruit === 'custom') return {n:ch.cf.n || 'Frutto misterioso', c:FCLS[ch.cf.c] || 'Non deciso', d:ch.cf.d || '', col:'#d6408a'};
-  const f = FRUIT[ch.fruit]; return f ? {n:f[1], c:FCLS[f[2]], d:f[3], col:f[4]} : null;
-}
-function rollClan(ch){
-  if (ch.rolls <= 0) return;
-  let x = Math.random() * 100, tier = CR.CLAN_TIERS[CR.CLAN_TIERS.length - 1];
-  for (const t of CR.CLAN_TIERS) { if (x < t[2]) { tier = t; break; } x -= t[2]; }
-  const cl = rnd(tier[4]), c = {t:tier[0], n:cl.n};
-  if (cl.initial) c.i = cl.initial;
-  if (cl.houses) c.h = rnd(cl.houses) + ' ' + 'ABCDEFGHILMNOPRSTV'[Math.floor(Math.random() * 18)] + '.';
-  ch.clan = tier[0] === 'com' ? {t:'com', n:'Nessun clan'} : c; ch.rolls--;
-}
-function randomStats(ch){
-  for (const [k] of CR.STATS) ch.pts[k] = 5;
-  const keys = CR.STATS.map(s => s[0]);
-  for (let i = 0; i < 30; i++) ch.pts[rnd(keys)]++;
-}
-function randomChar(ch, keepName){
-  ch.lk = cleanLook({sk:rnd(OPT.sk.slice(0, 6)), hc:rnd(OPT.hc), hs:rnd(ids(OPT.hs)), ht:rnd(ids(OPT.ht)), hk:rnd(OPT.hk), sh:rnd(OPT.sh), pa:rnd(OPT.pa), ex:Math.random() < .5 ? 'none' : rnd(ids(OPT.ex)), size:rnd(ids(OPT.size))});
-  ch.sex = rnd(['m', 'f']); ch.race = Math.random() < .4 ? 'umano' : rnd(CR.RACES).at(0); ch.sky = ch.race === 'cielo' ? rnd(RACE.cielo[5]) : '';
-  ch.sub = Math.random() < .7 ? '' : rnd(subsFor(ch.race).map(s => s[0]).concat(['']));
-  ch.rl1 = rnd(CR.ROLES); ch.rl2 = Math.random() < .5 ? '' : rnd(CR.ROLES.filter(r => r !== ch.rl1));
-  ch.style = rnd(CR.STYLES)[0]; ch.blades = ch.style === 'spada' ? 1 + Math.floor(Math.random() * 3) : 1;
-  const kind = ch.style === 'spada' ? 'blade' : ch.style === 'mira' ? 'gun' : rnd(['', 'other', 'blade']);
-  ch.wp = [0, 1, 2].map(i => i < (ch.style === 'spada' ? ch.blades : 1) && kind ? rnd(CR.WEAPONS.filter(w => w.k === kind)).id : '');
-  randomStats(ch); ch.fruit = Math.random() < .25 ? '' : rnd(CR.FRUITS)[0];
-  ch.dream = rnd(DREAMS)[0]; ch.bgSel = rnd(OPT.bg); ch.age = 16 + Math.floor(Math.random() * 30);
-  if (!keepName) { ch.ep = ''; }
-}
-const subsFor = race => race === 'automa' ? [] : CR.SUBRACES.filter(s => !s[5].includes(race));
-
-// --- build the static controls
-function chipsHTML(list){ return list.map(([v, t]) => `<button type="button" data-v="${esc(v)}">${esc(t)}</button>`).join(''); }
-function cardsHTML(list){ return list.map(([v, t, d]) => `<button type="button" data-v="${esc(v)}">${esc(t)}<small>${esc(d)}</small></button>`).join(''); }
-const pm = (a, b) => `+${STAT[a]} · −${STAT[b]}`;
-for (const k of ['sk','hc','hk','sh','pa']) $('o-' + k).innerHTML = OPT[k].map(v => `<button type="button" style="background:${v}" data-v="${v}" aria-label="${v}"></button>`).join('');
-for (const k of ['hs','ht','ex','size']) $('o-' + k).innerHTML = chipsHTML(OPT[k]);
-$('o-sex').innerHTML = chipsHTML(OPT.sex);
-$('o-race').innerHTML = cardsHTML(CR.RACES.map(r => [r[0], r[1], pm(r[2], r[3]) + '. ' + r[4]]));
-$('o-sky').innerHTML = chipsHTML(RACE.cielo[5].map(x => [x, x]));
-$('o-style').innerHTML = cardsHTML(CR.STYLES);
-$('o-blades').innerHTML = chipsHTML(CR.BLADES);
-$('o-dream').innerHTML = cardsHTML(DREAMS.map(([id, t, p]) => [id, t, 'Cerchi: ' + p]));
-$('o-fcls').innerHTML = chipsHTML([['all', 'Tutti'], ...CR.FRUIT_CLASSES.filter(c => c[0] !== 'ignoto'), ['custom', 'Inventa il tuo'], ['none', 'Nessun frutto']]);
-$('o-cfc').innerHTML = chipsHTML(CR.FRUIT_CLASSES);
-$('bg').innerHTML = OPT.bg.map(v => `<option>${esc(v)}</option>`).join('');
-$('rl').innerHTML = CR.ROLES.map(v => `<option>${esc(v)}</option>`).join('');
-$('rl2').innerHTML = '<option value="">Nessuno</option>' + CR.ROLES.map(v => `<option>${esc(v)}</option>`).join('');
-$('statrows').innerHTML = CR.STATS.map(([k, n]) => `<div class="srow" data-k="${k}"><b>${n}</b><button type="button" class="alt" data-d="-1" aria-label="meno ${n}">−</button><div class="bar"><i></i></div><button type="button" data-d="1" aria-label="più ${n}">+</button><span class="val"></span></div>`).join('');
-const wopt = kind => '<option value="">Disarmato</option>' + ['blade', 'gun', 'other'].map(k => `<optgroup label="${{blade:'Lame', gun:'Armi da fuoco', other:'Altro'}[k]}">` +
-  CR.WEAPONS.filter(w => w.k === k && (!kind || kind === k)).map(w => `<option value="${w.id}">${esc(w.n)} ${'★'.repeat(w.s)}</option>`).join('') + '</optgroup>').join('');
-let fcls = 'all';
-
-// --- events
-const onPick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { fn(b.dataset.v); syncMaker(); } });
-for (const k of ['sk','hc','hk','sh','pa','hs','ht','ex','size']) onPick('o-' + k, v => { cur.lk[k] = v; });
-onPick('o-sex', v => { cur.sex = v; });
-onPick('o-ctrl', v => { cur.ctrl = v; });
-onPick('o-race', v => { cur.race = v; if (v === 'cielo' && !cur.sky) cur.sky = RACE.cielo[5][0]; if (!subsFor(v).some(s => s[0] === cur.sub)) cur.sub = ''; });
-onPick('o-sky', v => { cur.sky = v; });
-onPick('o-sub', v => { cur.sub = v === 'none' ? '' : v; });
-onPick('o-style', v => { cur.style = v; if (v !== 'spada') cur.blades = 1; });
-onPick('o-blades', v => { cur.blades = +v; });
-onPick('o-dream', v => { cur.dream = v; });
-onPick('o-fcls', v => { if (v === 'none') { cur.fruit = ''; fcls = 'all'; } else if (v === 'custom') { cur.fruit = 'custom'; fcls = 'custom'; } else fcls = v; });
-onPick('o-fruit', v => { cur.fruit = v; });
-onPick('o-cfc', v => { cur.cf.c = v; });
-$('roster').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { cur = roster.find(c => c.id === b.dataset.v) || cur; fillInputs(); syncMaker(); } });
-$('newch').addEventListener('click', () => { if (roster.length >= 6) { toast('Massimo 6 personaggi.'); return; } const c = newChar(); randomChar(c); c.ctrl = roster.some(r => r.ctrl === 'player') ? 'npc' : 'player'; roster.push(c); cur = c; fillInputs(); syncMaker(); });
-$('delch').addEventListener('click', () => { if (roster.length < 2) { toast('Ti serve almeno un personaggio.'); return; } roster = roster.filter(c => c !== cur); cur = roster[0]; fillInputs(); syncMaker(); });
-$('roll').addEventListener('click', () => { rollClan(cur); syncMaker(); const t = clanTier(cur); if (t) toast(t[1] + ': ' + cur.clan.n + '!'); });
-$('statrows').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; const k = b.closest('.srow').dataset.k, d = +b.dataset.d;
-  if (d > 0 && spent(cur) >= 30) return; if (d < 0 && cur.pts[k] <= 5) return; cur.pts[k] = clamp(cur.pts[k] + d, 5, 100); syncMaker(); });
-$('randstats').addEventListener('click', () => { randomStats(cur); syncMaker(); });
-$('rand').addEventListener('click', () => { randomChar(cur); fillInputs(); syncMaker(); });
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return;
-  $('tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('.tab').forEach(f => f.classList.toggle('hide', f.id !== b.dataset.t)); });
-$('wslots').addEventListener('change', e => { const s = e.target.closest('select[data-i]'); if (s) { cur.wp[+s.dataset.i] = s.value; syncMaker(); } });
-for (const id of ['nm','sn','ep','age','bg','bgx','dr','rl','rl2','cfn','cfd']) $(id).addEventListener('input', () => { readInputs(); syncMaker(); });
-function fillInputs(){
-  $('nm').value = cur.name; $('sn').value = cur.sn; $('ep').value = cur.ep; $('age').value = cur.age; $('bg').value = cur.bgSel; $('bgx').value = cur.bgx; $('dr').value = cur.dr;
-  $('rl').value = cur.rl1; $('rl2').value = cur.rl2; $('cfn').value = cur.cf.n; $('cfd').value = cur.cf.d;
-  fcls = cur.fruit === 'custom' ? 'custom' : 'all';
-}
-function readInputs(){
-  cur.name = $('nm').value.slice(0, 45); cur.sn = $('sn').value.slice(0, 30); cur.ep = $('ep').value.slice(0, 45);
-  cur.age = clamp(parseInt($('age').value, 10) || 1, 1, 120); cur.bgSel = $('bg').value; cur.bgx = $('bgx').value.slice(0, 90); cur.dr = $('dr').value.slice(0, 70);
-  cur.rl1 = $('rl').value; cur.rl2 = $('rl2').value; cur.cf.n = $('cfn').value.slice(0, 40); cur.cf.d = $('cfd').value.slice(0, 120);
-}
-const press = (id, v) => $(id).querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
-// the look actually drawn for a character (weapons, blades and fruit colour come from the other tabs)
-function charLook(ch){
-  const w0 = WPN[ch.wp[0]], fi = fruitInfo(ch);
-  return cleanLook({...ch.lk, race:ch.race, sub:ch.sub, sex:ch.sex, wk:w0 ? w0.k : '', ws:w0 ? w0.s : 0, bl:ch.style === 'spada' ? ch.wp.filter(w => w && WPN[w].k === 'blade').length : 0, fc:fi ? fi.col : ''});
-}
-function syncMaker(){
-  const ch = cur;
-  $('roster').innerHTML = roster.map(c => `<button type="button" data-v="${c.id}" aria-pressed="${c === cur}">${esc(c.name || 'Senza nome')} · ${c.ctrl === 'player' ? 'tu' : 'PNG'}</button>`).join('');
-  for (const k of ['sk','hc','hk','sh','pa','hs','ht','ex','size']) press('o-' + k, ch.lk[k]);
-  press('o-sex', ch.sex); press('o-ctrl', ch.ctrl); press('o-race', ch.race); press('o-sky', ch.sky); press('o-style', ch.style); press('o-blades', ch.blades); press('o-dream', ch.dream);
-  $('ctrlhint').textContent = ch.ctrl === 'player' ? 'Questo è il pirata che usi tu quando entri in una stanza.' : 'Questo compagno ti seguirà durante l\'avventura (massimo 3 compagni).';
-  // clan
-  const t = clanTier(ch);
-  $('clanbox').style.borderColor = t ? t[3] : '#8a8a8a';
-  $('clanbox').innerHTML = t ? `<b style="color:${t[3]}">${esc(t[1])}</b> · ${esc(ch.clan.n)}${ch.clan.h ? ' (' + esc(ch.clan.h) + ')' : ''}<br>${esc((t[4].find(c => c.n === ch.clan.n) || {d:''}).d)}` : 'Nessun tiro ancora.';
-  $('roll').textContent = '🎲 Tira (' + ch.rolls + ')'; $('roll').disabled = ch.rolls <= 0;
-  $('snwrap').classList.toggle('hide', !(ch.clan && ch.clan.i)); if (ch.clan && ch.clan.i) $('sninit').textContent = ch.clan.i;
-  // race
-  $('skywrap').classList.toggle('hide', ch.race !== 'cielo');
-  const subs = subsFor(ch.race);
-  $('o-sub').innerHTML = cardsHTML([['none', 'Nessuna', ch.race === 'automa' ? 'Gli Automi non possono avere sotto-razze.' : 'Solo la tua razza.'], ...subs.map(s => [s[0], s[1], pm(s[2], s[3]) + ' (+5/−3). Mossa: ' + s[4]])]);
-  press('o-sub', ch.sub || 'none');
-  // role & style
-  $('rlhint').textContent = ROLE_HINT[ch.rl1] || ROLE_HINT[ch.rl2] || '';
-  $('bladewrap').classList.toggle('hide', ch.style !== 'spada');
-  const nslots = ch.style === 'spada' ? ch.blades : 1, kind = ch.style === 'spada' ? 'blade' : '';
-  if ($('wslots').dataset.sig !== nslots + kind) {
-    $('wslots').dataset.sig = nslots + kind;
-    $('wslots').innerHTML = [...Array(nslots)].map((_, i) => `<div class="wslot"><label>${nslots > 1 ? 'Lama ' + (i + 1) : 'Arma'}</label><select data-i="${i}">${wopt(kind)}</select></div>`).join('');
+  // ---------------- options ----------------
+  const body = $('#optbody');
+  let focusKey = null;
+  function opt(key, html, { sel, off, onPick, info, tip, cls = '' } = {}) {
+    const b = el('button', 'opt ' + cls + (sel ? ' sel' : '') + (off ? ' off' : ''));
+    b.dataset.key = key; if (tip) b.dataset.tip = tip;
+    if (typeof html === 'string') b.innerHTML = html; else b.appendChild(html);
+    b.onclick = () => { focusKey = key; onPick && onPick(); };
+    const show = () => info && showInfo(info);
+    b.addEventListener('mouseenter', show); b.addEventListener('focus', () => { focusKey = key; show(); });
+    return b;
   }
-  for (let i = 0; i < 3; i++) { if (i >= nslots || (kind && ch.wp[i] && WPN[ch.wp[i]].k !== kind)) ch.wp[i] = ''; const s = $('wslots').querySelector(`select[data-i="${i}"]`); if (s) s.value = ch.wp[i]; }
-  // stats
-  const st = finalStats(ch), left = 30 - spent(ch);
-  $('ptsleft').textContent = left;
-  $('statrows').querySelectorAll('.srow').forEach(r => { const k = r.dataset.k, mod = st[k] - (5 + ch.pts[k] - 5) - 0;
-    r.querySelector('.bar i').style.width = st[k] + '%'; r.querySelector('.val').textContent = st[k] + (st[k] !== ch.pts[k] ? ' (' + (st[k] > ch.pts[k] ? '+' : '') + (st[k] - ch.pts[k]) + ')' : ''); });
-  // fruit
-  press('o-fcls', ch.fruit === '' && fcls === 'all' ? 'none' : fcls);
-  $('customfruit').classList.toggle('hide', ch.fruit !== 'custom');
-  const flist = CR.FRUITS.filter(f => fcls === 'all' || f[2] === fcls);
-  $('o-fruit').innerHTML = fcls === 'custom' ? '' : cardsHTML(flist.map(f => [f[0], f[1] + (PW[f[0]] ? ' ✦' : ''), FCLS[f[2]] + '. ' + f[3]]));
-  press('o-fruit', ch.fruit); press('o-cfc', ch.cf.c);
-  // preview
-  const d = derived(st), fi = fruitInfo(ch), r = RACE[ch.race];
-  $('prevname').textContent = fullName(ch);
-  $('prevep').textContent = ch.ep ? '"' + ch.ep + '"' : '';
-  $('previnfo').textContent = [r[1] + (ch.sky ? ' (' + ch.sky + ')' : '') + (ch.sub ? ' · ' + SUB[ch.sub][1] : ''), ch.age + ' anni', ch.rl1 + (ch.rl2 ? ' / ' + ch.rl2 : ''), STYLE[ch.style][1] + (ch.style === 'spada' ? ' a ' + ch.blades + (ch.blades > 1 ? ' lame' : ' lama') : ''), fi ? fi.n : 'Nessun frutto'].join(' · ');
-  drawHex(st);
-  $('derived').innerHTML = `<div>Tipo<b>${esc(d.type)}</b></div><div>PV<b>${d.hp}</b></div><div>Potere fisico<b>${d.pow}</b></div><div>Resistenza<b>${d.res}</b></div><div>Iniziativa<b>${d.ini}</b></div>`;
-  saveRoster();
-}
-function drawHex(st){
-  const cv = $('hexc'), c = cv.getContext('2d'), cx = 120, cy = 108, R = 72, keys = CR.STATS;
-  c.clearRect(0, 0, cv.width, cv.height);
-  const pt = (i, r) => [cx + Math.sin(i / 6 * Math.PI * 2) * r, cy - Math.cos(i / 6 * Math.PI * 2) * r];
-  c.strokeStyle = 'rgba(107,63,31,.35)'; c.lineWidth = 1;
-  for (const f of [.25, .5, .75, 1]) { c.beginPath(); keys.forEach((_, i) => c.lineTo(...pt(i, R * f))); c.closePath(); c.stroke(); }
-  const max = Math.max(40, ...Object.values(st));
-  c.fillStyle = 'rgba(214,64,43,.45)'; c.strokeStyle = '#d6402b'; c.lineWidth = 2; c.beginPath(); keys.forEach(([k], i) => c.lineTo(...pt(i, R * st[k] / max))); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = '#2a1a0c'; c.font = '16px VT323, monospace'; c.textAlign = 'center';
-  keys.forEach(([k, n], i) => { const [x, y] = pt(i, R + 16); c.fillText(n + ' ' + st[k], x, y + 4); });
-}
-const pv = document.createElement('canvas');
-function drawPreview(t){
-  if ($('title').classList.contains('hide')) return;
-  // drawn small, then blown up with hard pixels: 8-bit look
-  const cv = $('prevc'), out = cv.getContext('2d'), P = 3, pw = Math.ceil(cv.width / P), ph = Math.ceil(cv.height / P);
-  if (pv.width !== pw) { pv.width = pw; pv.height = ph; }
-  const c = pv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, pw, ph);
-  const dir = [0, 1, 2, -1][Math.floor(t / 1600) % 4], lk = charLook(cur), fi = fruitInfo(cur);
-  const sc = (lk.race === 'gigante' ? 3.2 : 4) / P;
-  drawAura(c, pw / 2, ph - 20 / P, cur.fruit, t, 3.4 / P, true, fi && fi.col);
-  drawPirate(c, pw / 2, ph - 20 / P, toLook(lk), dir, t / 120, sc);
-  out.clearRect(0, 0, cv.width, cv.height); out.imageSmoothingEnabled = false; out.drawImage(pv, 0, 0, pw * P, ph * P);
-  requestAnimationFrame(drawPreview);
-}
-// what other players see on your pirate card (all plain text)
-function pirateCard(ch){
-  const st = finalStats(ch), d = derived(st), fi = fruitInfo(ch), t = clanTier(ch);
-  return {fn:fullName(ch).slice(0, 60), ep:ch.ep, age:ch.age, clan:t && ch.clan.t !== 'com' ? t[1] + ': ' + ch.clan.n + (ch.clan.h ? ' (' + ch.clan.h + ')' : '') : '',
-    race:RACE[ch.race][1] + (ch.sky ? ' (' + ch.sky + ')' : '') + (ch.sub ? ', ' + SUB[ch.sub][1] : ''), move:ch.sub ? SUB[ch.sub][4] : '',
-    roles:ch.rl1 + (ch.rl2 ? ' / ' + ch.rl2 : ''), style:STYLE[ch.style][1] + (ch.style === 'spada' ? ' (' + ch.blades + ')' : ''),
-    wp:ch.wp.filter(Boolean).map(w => WPN[w].n + ' ' + '★'.repeat(WPN[w].s)).join(', '), fruit:fi ? fi.n + ' (' + fi.c + ')' + (fi.d ? ': ' + fi.d : '') : '',
-    st, type:d.type, hp:d.hp};
-}
-loadRoster(); fillInputs(); syncMaker(); requestAnimationFrame(drawPreview);
+  const grp = (t) => el('div', 'grp', esc(t));
+  const modsText = (m) => Object.entries(m || {}).filter(([, v]) => v).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}`).join(' · ');
+  const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
+  const set = (fn, after) => () => { fn(); enforce(); saveDraft(); refresh(); after && after(); };
+  const look = (s = S) => ({ gender: s.gender, body: s.body, age: s.age, race: s.race, look: s.look, weapon: weaponOf(s.weapon).kind, anim: styleOf(s.style).anim });
 
-// ---------------------------------------------------------------- save and pirate sheet
-function pixPortrait(cv, lk, P = 3){
-  const pw = Math.ceil(cv.width / P), ph = Math.ceil(cv.height / P), off = document.createElement('canvas'); off.width = pw; off.height = ph;
-  drawPirate(off.getContext('2d'), pw / 2, ph - 4, toLook(lk), 0, 0, (lk.race === 'gigante' ? 3 : 3.8) / P);
-  const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false; c.drawImage(off, 0, 0, pw * P, ph * P);
-}
-function showSheet(){
-  const p = pirateCard(cur), rows = [['Nome', p.fn], ['Soprannome', p.ep], ['Età', p.age], ['Clan', p.clan || 'Nessuno'], ['Razza', p.race], ['Mossa di razza', p.move], ['Ruoli', p.roles], ['Stile', p.style], ['Armi', p.wp || 'Disarmato'], ['Frutto', p.fruit || 'Nessuno'], ['Tipo', p.type + ' · ' + p.hp + ' PV']].filter(r => r[1]);
-  $('sheetrows').innerHTML = rows.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(String(b))}</b></div>`).join('') + '<div class="stl">' + CR.STATS.map(([k, n]) => `<span>${esc(n)} <b>${p.st[k]}</b></span>`).join('') + '</div>';
-  pixPortrait($('sheetc'), charLook(cur));
-  $('sheet').classList.remove('hide');
-}
-$('save').addEventListener('click', () => {
-  readInputs();
-  if (!$('nm').value.trim()) { $('err').textContent = 'Scrivi un nome per il tuo pirata.'; $('nm').focus(); return; }
-  $('err').textContent = ''; saveRoster(); syncMaker(); showSheet(); toast('Pirata salvato in questo browser!');
-});
-$('sheetok').addEventListener('click', () => $('sheet').classList.add('hide'));
-$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.add('hide'); });
-window.__mc = {get cur(){ return cur; }, roster:() => roster, pirateCard, showSheet};
+  const R = {
+    identity() {
+      const f = el('div');
+      f.appendChild(grp('Name'));
+      const inp = el('input', 'field opt'); inp.id = 'nameIn'; inp.maxLength = 18; inp.placeholder = 'Type your pirate\'s name'; inp.value = S.name; inp.dataset.key = 'name';
+      inp.addEventListener('input', () => { S.name = inp.value.replace(/[<>]/g, ''); saveDraft(); renderNav(); renderCenter(); });
+      inp.addEventListener('focus', () => { focusKey = 'name'; showInfo({ kind: 'Identity', title: 'Name', body: '<p>The name crews, rivals and bounty posters will know you by. You can type up to 18 characters.</p>' }); });
+      f.appendChild(inp);
+      for (const [k, label] of [['gender', 'Gender presentation'], ['body', 'Body type'], ['age', 'Age appearance']]) {
+        f.appendChild(grp(label)); const row = el('div', 'chips');
+        for (const o of CC.IDENTITY[k]) row.appendChild(opt(k + ':' + o.id, `<span class="nm">${esc(o.name)}</span>`, { sel: S[k] === o.id, onPick: set(() => (S[k] = o.id)), info: { kind: 'Identity', title: `${label}: ${o.name}`, body: '<p>This changes how your pirate looks and how some people talk to you. It gives no combat advantage.</p>' } }));
+        f.appendChild(row);
+      }
+      f.appendChild(el('div', 'note', 'Identity is about who you are, not how strong you are. Stats come from race, origin, style and your attribute points.'));
+      return f;
+    },
+    race() {
+      const f = el('div');
+      for (const r of CC.RACES) {
+        const c = el('div'); const ic = el('span', 'ic'); ic.appendChild(r.locked ? PX.icon('lock', 4) : PX.thumb({ ...look(), race: r.id, look: r.id === 'tide' ? { ...S.look, skin: 7 } : S.look }, 'body', 48)); c.style.display = 'contents';
+        c.appendChild(ic); c.appendChild(el('div', null, `<div class="nm">${esc(r.name)}</div><div class="sub">${r.locked ? 'Unlocked during the adventure' : esc(modsText(r.mods) || 'Balanced · +2 free points')}</div>`));
+        f.appendChild(opt('race:' + r.id, c, { sel: S.race === r.id, off: r.locked, info: { type: 'race', id: r.id },
+          onPick: r.locked ? () => toast('Titanborn is locked. Find the bloodline during the adventure.') : set(() => { if (S.race !== r.id && r.id === 'tide' && S.look.skin < 7) S.look.skin = 7; S.race = r.id; }) }));
+      }
+      return f;
+    },
+    origin() {
+      const f = el('div'); f.appendChild(grp('Homeland'));
+      for (const o of CC.ORIGINS) f.appendChild(opt('origin:' + o.id, `<div><div class="nm">${esc(o.name)}</div><div class="sub">${esc(modsText(o.mods))}</div></div>`, { sel: S.origin === o.id, onPick: set(() => (S.origin = o.id)), info: { type: 'origin', id: o.id } }));
+      f.appendChild(grp('Background'));
+      for (const o of CC.BACKGROUNDS) f.appendChild(opt('bg:' + o.id, `<div><div class="nm">${esc(o.name)}</div><div class="sub">${esc(modsText(o.mods))} · ${esc(o.items.join(', '))}</div></div>`, { sel: S.bg === o.id, onPick: set(() => (S.bg = o.id)), info: { type: 'bg', id: o.id } }));
+      return f;
+    },
+    profession() {
+      const f = el('div');
+      for (const o of CC.PROFESSIONS) f.appendChild(opt('prof:' + o.id, `<div><div class="nm">${esc(o.name)}</div><div class="sub">${esc(o.passive.split(':')[0])} · ${esc(o.item)}</div></div>`, { sel: S.prof === o.id, onPick: set(() => (S.prof = o.id)), info: { type: 'prof', id: o.id } }));
+      f.appendChild(el('div', 'note', 'Professions give utility and story options. They never lock your fighting style.'));
+      return f;
+    },
+    style() {
+      const f = el('div');
+      for (const g of CC.STYLE_GROUPS) {
+        f.appendChild(grp(g.name));
+        for (const st of g.styles) {
+          const ok = styleAllowed(st);
+          f.appendChild(opt('style:' + st.id, `<div style="flex:1"><div class="nm">${esc(st.name)}</div><div class="sub">${ok ? esc(st.weapons.map((w) => weaponOf(w).name).join(' / ')) : '🔒 ' + esc(st.req.text)}</div></div><span class="stars" title="Difficulty">${stars(st.diff)}</span>`,
+            { sel: S.style === st.id, off: !ok, info: { type: 'style', id: st.id }, onPick: ok ? set(() => (S.style = st.id), showAttack) : () => toast(st.req.text) }));
+        }
+      }
+      return f;
+    },
+    weapon() {
+      const f = el('div'); const st = styleOf(S.style);
+      f.appendChild(el('div', 'note', `Your style <b style="color:var(--gold)">${esc(st.name)}</b> can start with: ${esc(st.weapons.map((w) => weaponOf(w).name).join(', '))}.`));
+      for (const w of CC.WEAPONS) {
+        const ok = st.weapons.includes(w.id);
+        const c = el('div'); c.style.display = 'contents'; const ic = el('span', 'ic'); ic.appendChild(PX.weaponIcon(w.kind, 2)); c.appendChild(ic);
+        c.appendChild(el('div', null, `<div class="nm">${esc(w.name)}</div><div class="sub">${ok ? `${esc(w.type)} · ${w.dmg} dmg · ${esc(w.speed)}` : '✕ Needs ' + esc(stylesFor(w.id))}</div>`));
+        f.appendChild(opt('weapon:' + w.id, c, { sel: S.weapon === w.id, off: !ok, info: { type: 'weapon', id: w.id }, onPick: ok ? set(() => (S.weapon = w.id), showAttack) : () => toast(`${w.name} needs a different fighting style: ${stylesFor(w.id)}.`) }));
+      }
+      return f;
+    },
+    attributes() {
+      const f = el('div'), b = baseAttrs(), A = attrs(), left = budget() - spent();
+      f.appendChild(el('div', 'pts', `<span>Level <b>1</b></span><span>Points left <b>${left}</b> / ${budget()}</span>`));
+      for (const a of CC.ATTRS) {
+        const row = el('div', 'arow'); row.style.width = '100%';
+        row.appendChild(PX.icon(a.icon, 4));
+        row.appendChild(el('div', null, `<div class="nm">${a.name}</div><div class="sub">base ${b[a.id]}${S.alloc[a.id] ? ` + ${S.alloc[a.id]}` : ''}</div>`));
+        const minus = el('button', 'pm', '−'), plus = el('button', 'pm', '+');
+        minus.tabIndex = -1; plus.tabIndex = -1;
+        minus.disabled = S.alloc[a.id] <= 0; plus.disabled = left <= 0 || A[a.id] >= CC.ATTR_CAP;
+        minus.onclick = (e) => { e.stopPropagation(); adjust(a.id, -1); }; plus.onclick = (e) => { e.stopPropagation(); adjust(a.id, 1); };
+        row.appendChild(minus); row.appendChild(el('div', 'v', A[a.id])); row.appendChild(plus);
+        const o = opt('attr:' + a.id, row, { info: { type: 'attr', id: a.id }, tip: a.tip, onPick: () => adjust(a.id, 1) });
+        o.dataset.attr = a.id; f.appendChild(o);
+      }
+      const row = el('div', 'chips'); row.style.marginTop = '10px';
+      row.appendChild(opt('attr:clear', '<span class="nm">Clear points</span>', { onPick: set(() => { for (const k in S.alloc) S.alloc[k] = 0; }), info: { kind: 'Attributes', title: 'Clear points', body: '<p>Take back every point you placed.</p>' } }));
+      row.appendChild(opt('attr:auto', '<span class="nm">Suggest for my weapon</span>', { onPick: set(autoAssign), info: { kind: 'Attributes', title: 'Suggest', body: '<p>Spends your free points on the attributes your weapon scales with, plus Vitality and Endurance.</p>' } }));
+      f.appendChild(row);
+      f.appendChild(el('div', 'note', '←/→ on a row (or the − / + buttons) moves points. Race, homeland, background and fighting style set your base values.'));
+      return f;
+    },
+    appearance() {
+      const f = el('div');
+      const tabs = [['skin', 'Skin'], ['hair', 'Hairstyle'], ['hairColor', 'Hair Color'], ['eye', 'Eyes'], ['face', 'Face'], ['scar', 'Scars'], ['tattoo', 'Tattoos'], ['beard', 'Facial Hair'], ['clothes', 'Clothing'], ['clothColor', 'Cloth Color'], ['acc', 'Accessory']];
+      const row = el('div', 'chips');
+      for (const [k, n] of tabs) row.appendChild(opt('lt:' + k, `<span class="nm" style="font-size:17px">${n}</span>`, { sel: lookTab === k, onPick: () => { lookTab = k; focusKey = 'lt:' + k; renderOpts(false); }, info: { kind: 'Appearance', title: n, body: '<p>Appearance only: no effect on stats. Pick a category, then a style below.</p>' } }));
+      f.appendChild(row);
+      f.appendChild(grp(tabs.find((x) => x[0] === lookTab)[1]));
+      const colorCats = { skin: S.race === 'tide' ? CC.LOOK.skin.concat(CC.LOOK.skinTide) : CC.LOOK.skin, hairColor: CC.LOOK.hairColor, eye: CC.LOOK.eyeColor, clothColor: CC.LOOK.clothColor };
+      if (colorCats[lookTab]) {
+        const sw = el('div', 'sw');
+        colorCats[lookTab].forEach((c, i) => { const o = opt('lk:' + lookTab + ':' + i, '', { sel: S.look[lookTab] === i, onPick: set(() => (S.look[lookTab] = i)), info: { kind: 'Appearance', title: 'Color ' + (i + 1), body: i >= 7 && lookTab === 'skin' ? '<p>Tidefolk sea tones.</p>' : '<p>Appearance only.</p>' } }); o.style.background = c; sw.appendChild(o); });
+        f.appendChild(sw);
+        // live preview strip
+        const g = el('div', 'grid'); g.style.marginTop = '12px';
+        for (const crop of ['head', 'body']) { const c = el('div', 'opt'); c.style.pointerEvents = 'none'; c.appendChild(PX.thumb(look(), crop, 80)); g.appendChild(c); }
+        f.appendChild(g);
+      } else {
+        const g = el('div', 'grid');
+        const headCats = ['hair', 'face', 'scar', 'beard', 'acc'];
+        for (const o of CC.LOOK[lookTab]) {
+          const lk = { ...S.look, [lookTab]: o[0] };
+          const c = el('div'); c.style.display = 'contents';
+          c.appendChild(PX.thumb({ ...look(), look: lk }, headCats.includes(lookTab) || (lookTab === 'tattoo' && o[0] === 'face') ? 'head' : 'body', 80));
+          c.appendChild(el('div', 'nm', esc(o[1])));
+          g.appendChild(opt('lk:' + lookTab + ':' + o[0], c, { sel: S.look[lookTab] === o[0], onPick: set(() => (S.look[lookTab] = o[0])),
+            info: lookTab === 'clothes' ? { kind: 'Clothing', title: o[1], body: `<p>Your starting clothes. Light protection only.</p><table><tr><td>Weight</td><td>${o[2]}</td></tr><tr><td>Defense</td><td>+${o[3]}</td></tr><tr><td>Poise</td><td>+${o[4]}</td></tr></table>` } : { kind: 'Appearance', title: o[1], body: '<p>Appearance only: no effect on stats.</p>' } }));
+        }
+        f.appendChild(g);
+      }
+      const br = el('div', 'chips'); br.style.marginTop = '14px';
+      br.appendChild(opt('lk:rand', '<span class="nm">🎲 Randomize look</span>', { onPick: set(randomLook), info: { kind: 'Appearance', title: 'Randomize look', body: '<p>Rolls a random appearance. Your stats and choices stay the same.</p>' } }));
+      br.appendChild(opt('lk:reset', '<span class="nm">Reset look</span>', { onPick: set(() => (S.look = DEFAULT().look)), info: { kind: 'Appearance', title: 'Reset look', body: '<p>Back to the default appearance.</p>' } }));
+      f.appendChild(br);
+      return f;
+    },
+    gift() {
+      const f = el('div');
+      for (const g of CC.GIFTS) {
+        const c = el('div'); c.style.display = 'contents'; const ic = el('span', 'ic'); ic.appendChild(PX.icon(g.icon, 4)); c.appendChild(ic);
+        c.appendChild(el('div', null, `<div class="nm">${esc(g.name)}</div><div class="sub">${esc(g.effect)}</div>`));
+        f.appendChild(opt('gift:' + g.id, c, { sel: S.gift === g.id, onPick: set(() => (S.gift = g.id)), info: { type: 'gift', id: g.id } }));
+      }
+      return f;
+    },
+    finalize() {
+      const f = el('div'), A = attrs(), d = derived();
+      const row = (k, v, cls = '') => el('div', 'sumrow ' + cls, `<span>${k}</span><b>${v}</b>`);
+      f.appendChild(row('Name', S.name.trim() ? esc(S.name) : '<span style="color:var(--bad)">Missing</span>'));
+      f.appendChild(row('Look', esc([byId(CC.IDENTITY.gender, S.gender).name, byId(CC.IDENTITY.body, S.body).name, byId(CC.IDENTITY.age, S.age).name].join(' · '))));
+      f.appendChild(row('Species', esc(byId(CC.RACES, S.race).name)));
+      f.appendChild(row('Origin', esc(byId(CC.ORIGINS, S.origin).name)));
+      f.appendChild(row('Background', esc(byId(CC.BACKGROUNDS, S.bg).name)));
+      f.appendChild(row('Profession', esc(byId(CC.PROFESSIONS, S.prof).name)));
+      f.appendChild(row('Fighting style', esc(styleOf(S.style).name)));
+      f.appendChild(row('Starting weapon', esc(weaponOf(S.weapon).name)));
+      f.appendChild(row('Attributes', CC.ATTRS.map((a) => `${a.short} ${A[a.id]}`).join(' · ')));
+      f.appendChild(row('Equipment', esc(startingItems().slice(0, 4).join(', ') + (startingItems().length > 4 ? '…' : ''))));
+      f.appendChild(row('Starting gift', esc(byId(CC.GIFTS, S.gift).name)));
+      f.appendChild(row('Sea Fruit', 'NONE', 'na'));
+      f.appendChild(row('Will Aura', 'NOT AWAKENED', 'na'));
+      if (budget() - spent() > 0) f.appendChild(el('div', 'note', `<span style="color:var(--bad)">You still have ${budget() - spent()} attribute point(s) to spend.</span> You can begin anyway.`));
+      const b = opt('begin', 'BEGIN YOUR JOURNEY', { cls: 'btn gold bigbegin', onPick: beginAsk, info: { kind: 'Finalize', title: 'Begin your journey', body: '<p>Locks in your pirate and sets sail. You can\'t change these choices afterwards.</p>' } });
+      b.style.justifyContent = 'center'; f.appendChild(b);
+      return f;
+    },
+  };
+  function stylesFor(wid) { return STYLES.filter((s) => s.weapons.includes(wid)).map((s) => s.name).join(', '); }
+
+  function renderOpts(anim = true) {
+    const sec = CC.SECTIONS[section];
+    $('#sectitle').textContent = sec.name;
+    const top = body.scrollTop;
+    body.innerHTML = ''; body.appendChild(R[sec.id]());
+    if (anim) { body.classList.remove('enter'); void body.offsetWidth; body.classList.add('enter'); body.scrollTop = 0; } else body.scrollTop = top;
+    // restore focus
+    let f = focusKey && [...body.querySelectorAll('.opt')].find((e) => e.dataset.key === focusKey);
+    if (!f) f = body.querySelector('.opt.sel') || body.querySelector('.opt');
+    if (f) { f.focus({ preventScroll: !anim }); if (anim) f.scrollIntoView({ block: 'nearest' }); }
+    if (!f || !focusKey) defaultInfo();
+  }
+
+  // ---------------- info panel ----------------
+  const info = $('#info');
+  function defaultInfo() {
+    const id = CC.SECTIONS[section].id;
+    const m = { race: { type: 'race', id: S.race }, origin: { type: 'bg', id: S.bg }, profession: { type: 'prof', id: S.prof }, style: { type: 'style', id: S.style }, weapon: { type: 'weapon', id: S.weapon }, gift: { type: 'gift', id: S.gift }, attributes: { type: 'attr', id: 'vit' } }[id];
+    showInfo(m || { kind: CC.SECTIONS[section].name, title: CC.SECTIONS[section].name, body: '<p>Make your choices on the left. Everything updates instantly.</p>' });
+  }
+  function pc(pros = [], cons = []) { return `<div class="pc"><div>${pros.map((p) => `<div class="pro">${esc(p)}</div>`).join('')}</div><div>${cons.map((p) => `<div class="con">${esc(p)}</div>`).join('')}</div></div>`; }
+  function chips(m) { const e = Object.entries(m || {}).filter(([, v]) => v); return e.length ? `<div class="chipz">${e.map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}</span>`).join('')}</div>` : ''; }
+  function showInfo(x) {
+    let kind = x.kind, title = x.title, h = x.body || '', icon = null;
+    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}<p><b>Trait.</b> ${esc(r.trait)}</p>${pc(r.pros, r.cons)}`; }
+    if (x.type === 'origin') { const o = byId(CC.ORIGINS, x.id); kind = 'Homeland'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Perk.</b> ${esc(o.perk)}</p>`; }
+    if (x.type === 'bg') { const o = byId(CC.BACKGROUNDS, x.id); kind = 'Background'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Starts with.</b> ${esc(o.items.join(', '))}</p><p><b>In the world.</b> ${esc(o.note)}</p>`; }
+    if (x.type === 'prof') { const o = byId(CC.PROFESSIONS, x.id); kind = 'Profession'; title = o.name; h = `<p>${esc(o.desc)}</p><p><b>Passive.</b> ${esc(o.passive)}</p><p><b>Starts with.</b> ${esc(o.item)}</p>`; }
+    if (x.type === 'style') {
+      const s = styleOf(x.id); kind = s.group; title = s.name;
+      h = `<p>${esc(s.desc)}</p><table><tr><td>Difficulty</td><td class="stars" style="color:#7a5a1a">${stars(s.diff)}</td></tr><tr><td>Stamina use</td><td>${s.stam < 15 ? 'Low' : s.stam < 21 ? 'Medium' : s.stam < 27 ? 'High' : 'Very high'} (${s.stam})</td></tr><tr><td>Weapons</td><td>${esc(s.weapons.map((w) => weaponOf(w).name).join(', '))}</td></tr><tr><td>Techniques</td><td>${esc(s.skills.join(', '))}</td></tr></table>${chips(s.mods)}${pc(s.pros, s.cons)}${s.req ? `<p style="color:#8a2a1a">${esc(s.req.text)}</p>` : ''}`;
+    }
+    if (x.type === 'weapon') {
+      const w = weaponOf(x.id); kind = 'Starting weapon'; title = w.name; icon = PX.weaponIcon(w.kind, 4); const ok = styleOf(S.style).weapons.includes(w.id);
+      h = `<p>${esc(w.desc)}</p><table><tr><td>Attack type</td><td>${esc(w.type)}</td></tr><tr><td>Damage</td><td>${w.dmg}${w.id === 'daggers' ? ' ×2' : ''}</td></tr><tr><td>Attack speed</td><td>${esc(w.speed)}</td></tr><tr><td>Stamina per attack</td><td>${w.stam}</td></tr><tr><td>Weight</td><td>${w.weight}</td></tr><tr><td>Scaling</td><td>${Object.entries(w.scale).map(([k, g]) => `${k.toUpperCase()} ${g}`).join(' · ')}</td></tr></table>${ok ? '' : `<p style="color:#8a2a1a">Not usable with ${esc(styleOf(S.style).name)}. Fits: ${esc(stylesFor(w.id))}.</p>`}`;
+    }
+    if (x.type === 'attr') { const a = CC.ATTRS.find((q) => q.id === x.id); kind = 'Attribute'; title = a.name; icon = PX.icon(a.icon, 6); h = `<p>${esc(a.tip)}</p><table><tr><td>Base</td><td>${baseAttrs()[a.id]}</td></tr><tr><td>Your points</td><td>+${S.alloc[a.id]}</td></tr><tr><td>Total</td><td>${attrs()[a.id]}</td></tr><tr><td>Cap at creation</td><td>${CC.ATTR_CAP}</td></tr></table>`; }
+    if (x.type === 'gift') { const g = byId(CC.GIFTS, x.id); kind = 'Starting gift'; title = g.name; icon = PX.icon(g.icon, 6); h = `<p>${esc(g.desc)}</p><p><b>Effect.</b> ${esc(g.effect)}</p><p style="font-size:16px;color:#6a4a2a">A small help, nothing more. Weight ${g.weight}.</p>`; }
+    info.innerHTML = `<div class="kind">${esc(kind)}</div><h3>${esc(title)}</h3>${h}`;
+    if (icon) { icon.classList.add('wicon'); info.insertBefore(icon, info.children[1]); }
+  }
+
+  // ---------------- stats panel ----------------
+  const stats = $('#stats'); let prev = null;
+  function renderStats() {
+    const A = attrs(), d = derived();
+    const now = { ...A, hp: d.hp, stamina: d.stamina, atk: d.atk, def: d.def, poise: d.poise, load: d.load };
+    const cell = (k, label, v, tip) => `<div data-s="${k}" data-tip="${esc(tip)}"><span>${label}</span><b>${v}</b></div>`;
+    stats.innerHTML = `<div class="lvl"><span>Level <b>1</b></span><span style="color:var(--dim);font-size:17px">${esc(byId(CC.RACES, S.race).name)} · ${esc(styleOf(S.style).name)}</span></div>
+      <div class="attrs">${CC.ATTRS.map((a) => `<div data-s="${a.id}" data-tip="${esc(a.name + ': ' + a.tip)}"><span class="ic-${a.icon}"></span><b>${A[a.id]}</b><small>${a.short}</small></div>`).join('')}</div>
+      <div class="statgrid">
+        ${cell('hp', 'HP', d.hp, 'Health. Grows with Vitality.')}
+        ${cell('stamina', 'Stamina', d.stamina, 'Spent on attacks, dodges and blocks. Grows with Endurance.')}
+        ${cell('atk', 'Phys. Attack', d.atk + (S.weapon === 'daggers' ? ' ×2' : ''), 'Weapon damage plus attribute scaling.')}
+        ${cell('def', 'Defense', d.def, 'Reduces physical damage. Vitality, Strength, clothing.')}
+        ${cell('poise', 'Poise', d.poise, 'How hard it is to stagger you mid-attack.')}
+        ${cell('cost', 'Stamina / hit', d.cost, 'Average stamina per attack for your style and weapon.')}
+        ${cell('regen', 'Stamina regen', d.regen + '/s', 'Stamina recovered per second. Endurance.')}
+        ${cell('scale', 'Scaling', Object.entries(d.scale).map(([k, g]) => k.toUpperCase() + ' ' + g).join(' '), 'Which attributes boost your weapon. S best, E worst.')}
+        <div data-s="load" style="grid-column:1/3;flex-direction:column" data-tip="Total gear weight. Above 70% you roll slower, above 100% you can barely move."><div style="display:flex;justify-content:space-between"><span>Equip load (${d.roll})</span><b>${d.load} / ${d.maxLoad}</b></div><div class="loadbar"><i style="width:${Math.min(100, d.pct)}%;background:${d.pct < 30 ? 'var(--good)' : d.pct < 70 ? 'var(--gold)' : 'var(--bad)'}"></i></div></div>
+      </div>
+      <div class="locked"><div data-tip="Sea Fruits are found, not chosen. Eat one during the adventure to gain its power — and lose the ability to swim."><b>SEA FRUIT</b>NONE</div><div data-tip="The Will Aura awakens through training and key moments in the story. Willpower raises your hidden potential: ${'★'.repeat(d.pot)}${'☆'.repeat(5 - d.pot)}"><b>WILL AURA</b>NOT AWAKENED</div></div>`;
+    stats.querySelectorAll('.attrs [data-s]').forEach((e, i) => e.prepend(PX.icon(CC.ATTRS[i].icon, 3)));
+    if (prev) for (const k in now) {
+      const a = parseFloat(now[k]), b = parseFloat(prev[k]);
+      if (a !== b) { const e = stats.querySelector(`[data-s="${k}"]`); if (e) { e.classList.add(a > b ? 'flashup' : 'flashdn'); setTimeout(() => e.classList.remove('flashup', 'flashdn'), 700); } }
+    }
+    prev = now;
+  }
+
+  function renderCenter() {
+    const n = $('#pname'); n.textContent = S.name.trim() || 'Unknown Pirate'; n.classList.toggle('empty', !S.name.trim());
+    $('#ptitle').textContent = `${styleOf(S.style).name} · ${weaponOf(S.weapon).name}`;
+    $('#poseB').textContent = 'Pose: ' + view.pose[0].toUpperCase() + view.pose.slice(1);
+  }
+  function refresh() { renderNav(); renderOpts(false); renderStats(); renderCenter(); }
+
+  // ---------------- actions ----------------
+  function go(i) { section = (i + CC.SECTIONS.length) % CC.SECTIONS.length; focusKey = null; renderNav(); renderOpts(true); defaultInfo(); }
+  function adjust(id, d) {
+    const A = attrs(), left = budget() - spent();
+    if (d > 0 && (left <= 0 || A[id] >= CC.ATTR_CAP)) return toast(left <= 0 ? 'No points left.' : 'That attribute is at its creation cap.');
+    if (d < 0 && S.alloc[id] <= 0) return;
+    S.alloc[id] += d; focusKey = 'attr:' + id; saveDraft(); refresh(); showInfo({ type: 'attr', id });
+  }
+  function autoAssign() {
+    for (const k in S.alloc) S.alloc[k] = 0;
+    const w = weaponOf(S.weapon); const order = Object.entries(w.scale).sort((a, b) => GRADE[b[1]] - GRADE[a[1]]).map((x) => x[0]);
+    const plan = [...order, 'vit', ...order, 'end', 'vit', ...order, 'end', 'vit', 'wil'];
+    const b = baseAttrs(); let i = 0;
+    while (spent() < budget() && i < 200) { const k = plan[i % plan.length]; if (b[k] + S.alloc[k] < CC.ATTR_CAP) S.alloc[k]++; i++; }
+  }
+  function randomLook() {
+    const L = CC.LOOK;
+    S.look = { skin: Math.floor(Math.random() * (S.race === 'tide' ? L.skin.length + L.skinTide.length : L.skin.length)), hair: pick(L.hair)[0], hairColor: Math.floor(Math.random() * L.hairColor.length), eye: Math.floor(Math.random() * L.eyeColor.length),
+      face: pick(L.face)[0], scar: Math.random() < 0.5 ? 'none' : pick(L.scar)[0], tattoo: Math.random() < 0.6 ? 'none' : pick(L.tattoo)[0], beard: S.gender === 'fem' || S.age === 'young' ? 'none' : pick(L.beard)[0], clothes: pick(L.clothes)[0], clothColor: Math.floor(Math.random() * L.clothColor.length), acc: pick(L.acc)[0] };
+  }
+  function randomize() {
+    const keepName = S.name.trim();
+    S.name = keepName || pick(CC.NAMES);
+    S.gender = pick(CC.IDENTITY.gender).id; S.body = pick(CC.IDENTITY.body).id; S.age = pick(CC.IDENTITY.age).id;
+    S.race = pick(CC.RACES.filter((r) => !r.locked)).id; S.origin = pick(CC.ORIGINS).id; S.bg = pick(CC.BACKGROUNDS).id; S.prof = pick(CC.PROFESSIONS).id;
+    S.style = pick(STYLES.filter(styleAllowed)).id; S.weapon = pick(styleOf(S.style).weapons); S.gift = pick(CC.GIFTS).id;
+    randomLook(); enforce(); autoAssign(); saveDraft(); refresh(); showAttack(); toast('A new stranger washes ashore.');
+  }
+  function resetAll() { S = DEFAULT(); saveDraft(); section = 0; focusKey = null; prev = null; refresh(); renderOpts(true); defaultInfo(); toast('Everything reset.'); }
+
+  function startingItems() {
+    const it = [weaponOf(S.weapon).name, lookOpt('clothes', S.look.clothes)[1], ...byId(CC.BACKGROUNDS, S.bg).items, byId(CC.PROFESSIONS, S.prof).item];
+    if (S.gift !== 'none') it.push(byId(CC.GIFTS, S.gift).name);
+    return it.filter((x) => x !== 'Unarmed');
+  }
+
+  // ---------------- modal / toast / tooltip ----------------
+  const modal = $('#modal');
+  let modalKeys = null;
+  function ask(title, text, buttons) {
+    $('#mt').textContent = title; $('#mp').innerHTML = text; const r = $('#mr'); r.innerHTML = '';
+    buttons.forEach(([label, fn, gold]) => { const b = el('button', 'btn' + (gold ? ' gold' : ''), esc(label)); b.onclick = () => { closeModal(); fn && fn(); }; r.appendChild(b); });
+    modal.classList.add('on'); modalKeys = buttons; setTimeout(() => r.lastChild.focus(), 30);
+  }
+  function closeModal() { modal.classList.remove('on'); modalKeys = null; }
+  let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+
+  const tip = $('#tip'), stage = $('#stage');
+  let scale = 1;
+  document.addEventListener('mouseover', (e) => {
+    const t = e.target.closest('[data-tip]'); if (!t) { tip.classList.remove('on'); return; }
+    placeTip(t);
+  });
+  document.addEventListener('focusin', (e) => { const t = e.target.closest('[data-tip]'); if (t) placeTip(t); else tip.classList.remove('on'); });
+  function placeTip(t) {
+    tip.textContent = t.dataset.tip;
+    const sr = stage.getBoundingClientRect(), r = t.getBoundingClientRect();
+    let x = (r.left - sr.left) / scale, y = (r.bottom - sr.top) / scale + 8;
+    if (t.closest('#opts')) { x = 690; y = (r.top - sr.top) / scale; }
+    tip.classList.add('on');
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (x + tw > 1900) x = 1900 - tw; if (y + th > 1070) y = (r.top - sr.top) / scale - th - 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+
+  // ---------------- begin ----------------
+  function beginAsk() {
+    if (!S.name.trim()) { toast('Your pirate needs a name first.'); go(0); setTimeout(() => $('#nameIn') && $('#nameIn').focus(), 50); return; }
+    const left = budget() - spent();
+    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}`,
+      [['Not yet', null], ['Begin your journey', begin, true]]);
+  }
+  function buildPlayer() {
+    const A = attrs(), d = derived(), st = styleOf(S.style), r = byId(CC.RACES, S.race), pr = byId(CC.PROFESSIONS, S.prof);
+    return {
+      version: 2, created: new Date().toISOString(), name: S.name.trim(),
+      identity: { gender: S.gender, body: S.body, age: S.age }, race: S.race, origin: S.origin, background: S.bg, profession: S.prof,
+      style: S.style, look: { ...S.look }, level: 1, xp: 0, bounty: 0,
+      coin: CC.START_COIN + (S.bg === 'merch' ? 300 : 0),
+      attributes: A, derived: { hp: d.hp, maxHp: d.hp, stamina: d.stamina, maxStamina: d.stamina, attack: d.atk, defense: d.def, poise: d.poise, maxLoad: d.maxLoad, regen: d.regen },
+      equipment: { weapon: S.weapon, body: S.look.clothes, gift: S.gift === 'none' ? null : S.gift },
+      inventory: startingItems(),
+      abilities: [...st.skills.map((n) => ({ type: 'technique', name: n, style: st.id })), { type: 'trait', name: r.trait.split(':')[0], text: r.trait }, { type: 'passive', name: pr.passive.split(':')[0], text: pr.passive }],
+      animations: st.anim, seaFruit: null, willAura: { awakened: false, potential: d.pot },
+    };
+  }
+  function begin() {
+    const p = buildPlayer();
+    try {
+      localStorage.setItem('mds.player', JSON.stringify(p));
+      const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); ros.push(p); localStorage.setItem(ROSTER, JSON.stringify(ros.slice(-12)));
+      localStorage.removeItem(DRAFT);
+    } catch (e) {}
+    window.__player = p;
+    const j = $('#journey'); j.innerHTML = '';
+    j.appendChild(el('h1', null, esc(p.name)));
+    j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
+    const cv = el('canvas'); cv.width = 140; cv.height = 70; j.appendChild(cv);
+    j.appendChild(el('p', null, 'Bounty: 0 · Sea Fruit: none · Will Aura: sleeping<br><span style="color:var(--dim)">Your pirate is saved in this browser. The seas are still being charted: the world comes next.</span>'));
+    const row = el('div', 'row');
+    const again = el('button', 'btn', 'Create another pirate'); again.onclick = () => { j.classList.remove('on'); journeyAnim = null; resetAll(); };
+    row.appendChild(again); j.appendChild(row);
+    j.classList.add('on'); setTimeout(() => again.focus(), 50);
+    const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
+    const fs = { ...p, gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: weaponOf(p.equipment.weapon).kind, anim: p.animations };
+    journeyAnim = (t) => {
+      jx.fillStyle = '#0b1220'; jx.fillRect(0, 0, 140, 70); jx.fillStyle = '#e8e4c8'; jx.fillRect(90, 8, 4, 4);
+      jx.fillStyle = '#16233c'; jx.fillRect(0, 56, 140, 14);
+      for (let i = 0; i < 30; i++) { jx.fillStyle = i % 2 ? '#2a4a7a' : '#1e3a64'; jx.fillRect(((i * 13 + t / 40) % 148) - 4, 58 + (i % 4) * 3, 3, 1); }
+      const x = ((t / 30) % 180) - 40;
+      jx.fillStyle = '#4a3420'; jx.fillRect(0, 54, 140, 3);
+      PX.draw(jx, fs, { dir: 1, pose: 'walk', t, x: Math.round(x), y: 54 - 61, s: 1 });
+    };
+    renderSaved();
+  }
+  let journeyAnim = null;
+  function renderSaved() {
+    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').textContent = ros.length ? `Saved pirates: ${ros.map((r) => r.name).slice(-4).join(', ')}` : ''; } catch (e) {}
+  }
+
+  // ---------------- input: keyboard + controller ----------------
+  function focusables() { return [...body.querySelectorAll('.opt')].filter((e) => e.offsetParent); }
+  function moveFocus(dx, dy) {
+    const list = focusables(); if (!list.length) return;
+    const cur = document.activeElement && list.includes(document.activeElement) ? document.activeElement : null;
+    if (!cur) { (body.querySelector('.opt.sel') || list[0]).focus(); return; }
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bd = Infinity;
+    for (const e of list) {
+      if (e === cur) continue; const q = e.getBoundingClientRect(), ex = q.left + q.width / 2, ey = q.top + q.height / 2;
+      const px = (ex - cx) * dx + (ey - cy) * dy; if (px <= 2) continue;
+      const perp = Math.abs(dx ? ey - cy : ex - cx); const dd = px + perp * 2.5;
+      if (dd < bd) { bd = dd; best = e; }
+    }
+    if (!best && dy) { best = dy > 0 ? list[0] : list[list.length - 1]; }
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+  }
+  function onAction(a) {
+    if (journeyAnim) { if (a === 'ok') document.activeElement && document.activeElement.click(); return; }
+    if (modalKeys) {
+      if (a === 'back') closeModal();
+      else if (a === 'left' || a === 'right') { const bs = [...$('#mr').children]; const i = bs.indexOf(document.activeElement); bs[(i + (a === 'right' ? 1 : bs.length - 1)) % bs.length].focus(); }
+      else if (a === 'ok') document.activeElement && document.activeElement.click();
+      return;
+    }
+    const act = document.activeElement;
+    switch (a) {
+      case 'up': moveFocus(0, -1); break;
+      case 'down': moveFocus(0, 1); break;
+      case 'left': case 'right': {
+        if (act && act.dataset && act.dataset.attr) { adjust(act.dataset.attr, a === 'right' ? 1 : -1); break; }
+        moveFocus(a === 'right' ? 1 : -1, 0); break;
+      }
+      case 'ok': if (act && act.classList.contains('opt')) act.click(); else moveFocus(0, 1); break;
+      case 'back': if (section > 0) go(section - 1); break;
+      case 'prev': go(section - 1); break;
+      case 'next': go(section + 1); break;
+      case 'rand': randomize(); break;
+      case 'rotate': view.dir = (view.dir + 1) % 4; break;
+      case 'pose': view.pose = POSES[(POSES.indexOf(view.pose) + 1) % POSES.length]; renderCenter(); break;
+      case 'begin': if (CC.SECTIONS[section].id === 'finalize') beginAsk(); else go(CC.SECTIONS.length - 1); break;
+      case 'reset': ask('Reset everything?', 'All choices, points and appearance go back to the start.', [['Cancel', null], ['Reset', resetAll, true]]); break;
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    const typing = e.target && e.target.tagName === 'INPUT';
+    const k = e.key;
+    if (typing) {
+      if (k === 'Enter' || k === 'ArrowDown') { e.preventDefault(); moveFocus(0, 1); }
+      else if (k === 'Escape') e.target.blur();
+      return;
+    }
+    const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back', q: 'prev', Q: 'prev', PageUp: 'prev', e: 'next', E: 'next', PageDown: 'next', Tab: e.shiftKey ? 'prev' : 'next', r: 'rand', R: 'rand', x: 'rotate', X: 'rotate', p: 'pose', P: 'pose', f: 'begin', F: 'begin', Delete: 'reset' };
+    const a = map[k]; if (!a) return;
+    e.preventDefault(); onAction(a);
+  });
+  // gamepad
+  const padPrev = {}; let stickT = 0, stickDir = null;
+  function pollPad(t) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads && [...pads].find(Boolean); if (!p) return;
+    const B = { 0: 'ok', 1: 'back', 2: 'rotate', 3: 'rand', 4: 'prev', 5: 'next', 9: 'begin', 8: 'reset', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+    for (const [i, a] of Object.entries(B)) { const pr = p.buttons[i] && p.buttons[i].pressed; if (pr && !padPrev[i]) onAction(a); padPrev[i] = pr; }
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0; let d = null;
+    if (Math.abs(ay) > 0.6) d = ay > 0 ? 'down' : 'up'; else if (Math.abs(ax) > 0.6) d = ax > 0 ? 'right' : 'left';
+    if (d && (d !== stickDir || t > stickT)) { onAction(d); stickT = t + (d !== stickDir ? 320 : 130); }
+    stickDir = d;
+  }
+
+  // ---------------- wiring ----------------
+  $('#backB').onclick = () => onAction('back');
+  $('#randB').onclick = () => onAction('rand');
+  $('#resetB').onclick = () => onAction('reset');
+  $('#begin').onclick = () => onAction('begin');
+  $('#rotL').onclick = () => { view.dir = (view.dir + 3) % 4; };
+  $('#rotR').onclick = () => { view.dir = (view.dir + 1) % 4; };
+  $('#poseB').onclick = () => onAction('pose');
+  [...document.querySelectorAll('#bottom .btn, #pvctl .btn')].forEach((b) => (b.tabIndex = -1));
+
+  function fit() {
+    scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(-50%,-50%) scale(${scale})`;
+  }
+  addEventListener('resize', fit); fit();
+
+  function loop(t) {
+    drawBg(t); drawScene(t); pollPad(t);
+    if (journeyAnim) journeyAnim(t);
+    requestAnimationFrame(loop);
+  }
+  enforce(); renderNav(); renderOpts(true); renderStats(); renderCenter(); renderSaved();
+  requestAnimationFrame(loop);
+  document.fonts && document.fonts.ready.then(() => renderOpts(false));
+
+  window.__cc = { get state() { return S; }, attrs, derived, go, randomize, buildPlayer, onAction, view };
 }
