@@ -211,9 +211,9 @@ const FACTIONS = {
 const ISL_FAC = [['borsa', 'flotte', 'corona'], ['archivio', 'chiesa', 'flotte'], ['corona', 'borsa', 'legione'], ['legione', 'flotte', 'archivio'], ['chiesa', 'archivio', 'flotte'], ['archivio', 'legione', 'flotte']];
 // what each kill does to reputation (r) and to your bounty (b)
 const KILL_FX = {bandito:{r:{corona:1, borsa:1, flotte:-1}}, mozzo:{r:{corona:-2, flotte:1}, b:300}, fuciliere:{r:{corona:-2, flotte:1}, b:400}, spora:{r:{archivio:1}}, lupo:{r:{legione:1}}, scheletro:{r:{chiesa:-2, archivio:1}, b:100},
-  guardiano:{r:{archivio:-1, legione:1}}, custode:{r:{archivio:3}, b:3000}, ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000}};
-const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora'], flotte:['mozzo', 'fuciliere'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora'], legione:['mozzo', 'scheletro', 'spora', 'guardiano']};
-const PLUR = {cache:'bauli recuperati', guardiano:'sentinelle di pietra', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti'};
+  guardiano:{r:{archivio:-1, legione:1}}, custode:{r:{archivio:3}, b:3000}, mercenario:{r:{borsa:1}}, sicario:{r:{borsa:1}}, cappabianca:{r:{corona:-2, flotte:1}, b:350}, capomaschera:{r:{borsa:4, legione:-3}, b:6000}, colosso:{r:{chiesa:3}, b:1000}, giada:{r:{legione:2}, b:9000}, ambra:{r:{legione:2}, b:9000}, cacciatore:{r:{corona:-15, flotte:8}, b:25000}, duellante:{b:15000}, ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000}};
+const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora', 'serpentello', 'granchio'], flotte:['mozzo', 'fuciliere'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora', 'mercenario', 'sicario'], legione:['mozzo', 'scheletro', 'spora', 'guardiano', 'cappabianca']};
+const PLUR = {cache:'bauli recuperati', serpentello:'serpi delle maree', granchio:'bruti guscio-di-roccia', mercenario:'mercenari mascherati', sicario:'sicari del velo', cappabianca:'soldati cappabianca', guardiano:'sentinelle di pietra', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti'};
 
 const VNAMES = {
   village:['Borgo Salmastro', 'Pescara Vecchia', 'Villa dei Gabbiani', 'Riva Lunga', 'Cala dei Remi', 'Borgo del Vento'],
@@ -264,8 +264,43 @@ function scaleIsland(I, i){
   if (I.cave) { const b = I.bld.find(b => b.k === 'cave'); I.cave.x = b.x + b.w / 2; I.cave.y = b.y + b.h + 1.5; I.spots[I.cave.spot] = [I.cave.x, b.y + b.h + .5]; }
   I.dock.x = Math.round(I.dock.x * K);
   I.bossAt = BOSS_AT[i].map(v => v * K); I.idx = i;
+  if (i === MOUNT) mountainLayout(I);
 }
-// tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
+// The Ascending Divide: six areas laid out by distance from the summit (r) and direction (a)
+function mountainLayout(I){
+  const [cx, cy, rx, ry] = I.blobs[0], P = (r, a) => [Math.round(cx + Math.cos(a) * r * rx) + .5, Math.round(cy + Math.sin(a) * r * ry) + .5], PI = Math.PI;
+  I.villN = 3;
+  I.area = (x, y) => { const r = Math.hypot((x - cx) / rx, (y - cy) / ry), a = Math.atan2((y - cy) / ry, (x - cx) / rx);
+    if (r < .24) return 'crown'; if (r > .78) return 'tides'; if (Math.abs(a - PI * .35) < .5 && r < .62) return 'beacon';
+    if (Math.abs(Math.abs(a) - PI) < .55) return 'hollow'; if (Math.abs(a) < .5 && r < .6) return 'ridge'; return 'cliffs'; };
+  I.areaName = {tides:'Le Maree Ascendenti', cliffs:'Le Scogliere Sfregiate', beacon:'L\'Ultimo Faro', hollow:'La Conca Sommersa', ridge:'La Cresta dei Gemelli', crown:'La Corona delle Correnti'};
+  const bc = P(.47, PI * .35);
+  I.beacon = bc;
+  I.bld.push({k:'beacon', x:Math.floor(bc[0]) - 2, y:Math.floor(bc[1]) - 4, w:4, h:4, label:'L\'Ultimo Faro'});
+  I.bld.push({k:'wreck', ...rect(P(.5, PI * .95), 7, 3)}, {k:'wreck', ...rect(P(.42, PI * 1.12), 6, 3)}, {k:'cave', ...rect(P(.6, PI * 1.05), 5, 3)}, {k:'cave', ...rect(P(.36, PI * .9), 5, 3)});
+  function rect([x, y], w, h){ return {x:Math.floor(x - w / 2), y:Math.floor(y - h / 2), w, h}; }
+  const look = (o) => o, np = (id, name, pos, lk, extra) => I.npcs.push({id, name, x:pos[0], y:pos[1], look:lk, mq:true, ...extra});
+  np('fanale', 'Nonno Fanale, il Guardiano', [bc[0] + 3, bc[1] + 2], {skin:'#e8b890', hair:'#f4f4f4', shirt:'#2f6a5a', pants:'#4a3a20', hat:'beanie', hatc:'#d6402b', ex:'beard', style:'bald', size:'basso'});
+  np('corallina', 'Lady Corallina', [bc[0] - 5, bc[1] + 2.5], {skin:'#f1c9a5', hair:'#d6402b', shirt:'#f4f1ea', pants:'#3a6e8a', sex:'f', hat:'', style:'short', wp:'pistola'});
+  np('barone', 'Il Barone Pennacchio', P(.64, -PI * .62), {skin:'#f1d0b5', hair:'#5a3a1a', shirt:'#6b3fa0', pants:'#2a1a3a', hat:'tricorn', hatc:'#6b3fa0', ex:'earring'});
+  np('grigio', 'Il Viaggiatore Grigio', P(.9, -PI * .86), {skin:'#c98a5a', hair:'#888', shirt:'#4a4a4a', pants:'#2a2a2a', hat:'cap', hatc:'#4a4a4a', ex:'scar'}, {secret:true,
+    lines:['Mi hai trovato. Pochi guardano così lontano dai sentieri.', 'Ho attraversato la Soglia tante volte da perdere il conto. Prendi questo: io non ne ho più bisogno.', 'Il mondo è più vecchio di quanto racconti l\'Archivio. E più giovane di quanto creda la Chiesa.'], gift:'bussola'});
+  np('tempesta', 'La Voce della Tempesta', P(.3, -PI * .5), {skin:'#bcd0dc', hair:'#2a3a4a', shirt:'#2f5a3a', pants:'#1a2a1a', hat:'hood', hatc:'#2f5a3a', ex:'scar'}, {secret:true, rare:true,
+    lines:['Il vento mi porta dove serve. Oggi, qui.', 'I cinque Echi non sono magia. Sono il ricordo del mondo prima che si spezzasse.', 'Quando il Primo Orizzonte si mostrerà, ogni bandiera dovrà scegliere da che parte stare. Anche la tua.']});
+  const S2 = (k, pos) => { I.spots[k] = pos; };
+  [-.82, -.5, -.18].forEach((f, k) => S2('chiusa' + (k + 1), P(.66, PI * f)));
+  [.88, 1.0, 1.15].forEach((f, k) => S2('conch' + (k + 1), P(.48 + k * .05, PI * f)));
+  S2('arpione', P(.62, PI * 1.12)); S2('trofeo', P(.7, -PI * .35)); S2('relitto', P(.5, PI * .95 + .08));
+  [[.84, -.65], [.86, .15], [.72, -.08]].forEach(([r, f], k) => S2('lente' + (k + 1), P(r, PI * f)));
+  [[.87, .7], [.68, -.9], [.83, -.3]].forEach(([r, f], k) => S2('disperso' + (k + 1), P(r, PI * f)));
+  [[.4, .2], [.55, .5], [.33, .7]].forEach(([r, f], k) => S2('rapporto' + (k + 1), P(r, PI * f)));
+  I.pools = [[P(.47, PI), 6], [P(.55, PI * 1.08), 5], [P(.4, PI * .92), 4], [P(.62, PI * .97), 4]];
+  I.ridge = P(.38, 0);
+  I.bossAt = P(.33, PI * .38);
+  I.xboss = [{type:'colosso', at:P(.5, PI * 1.03)}, {type:'giada', at:[I.ridge[0] - 8, I.ridge[1]]}, {type:'ambra', at:[I.ridge[0] + 8, I.ridge[1]]}, {type:'capomaschera', at:P(.6, -PI * .4)}, {type:'duellante', at:P(.4, PI * 1.08)}];
+  I.soglia = null; // set from the arch once built
+}
+// tile codes: 0 water,1 sand,2 grass,3 path,4 pier,5 climbing current,9 blocked-on-land(tree/building)
 function buildIsland(I){
   const r = rng(I.seed), g = new Uint8Array(MW * MH), deco = [], th = THEMES[I.theme];
   const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 0 : g[y * MW + x];
@@ -298,12 +333,19 @@ function buildIsland(I){
       const f = k / 9000, a = a0 + f * turns * Math.PI * 2, rr = .2 + f * .88, sx = cx + Math.cos(a) * rr * rx, sy = cy + Math.sin(a) * rr * ry;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5 && at(Math.round(sx) + dx, Math.round(sy) + dy) === 2) set(Math.round(sx) + dx, Math.round(sy) + dy, 5);
     }
+    for (const [[px, py], pr] of I.pools || []) for (let dy = -pr; dy <= pr; dy++) for (let dx = -pr - 2; dx <= pr + 2; dx++) if ((dx / (pr + 2)) ** 2 + (dy / pr) ** 2 <= 1 && at(Math.floor(px) + dx, Math.floor(py) + dy) === 2) set(Math.floor(px) + dx, Math.floor(py) + dy, 5);
+    const clear = (x, yy, rad) => { for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) if (at(Math.floor(x) + dx, Math.floor(yy) + dy) === 5) set(Math.floor(x) + dx, Math.floor(yy) + dy, 2); };
+    for (const n of I.npcs) clear(n.x, n.y, 2);
+    for (const k in I.spots) clear(I.spots[k][0], I.spots[k][1], 2);
+    for (const b of I.bld) for (let yy = b.y - 1; yy <= b.y + b.h + 1; yy++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (at(x, yy) === 5) set(x, yy, 2);
+    for (const xb of I.xboss || []) clear(xb.at[0], xb.at[1], 4);
+    clear(I.bossAt[0], I.bossAt[1], 4);
   }
   // villages
   const story = [[dx0, y], ...I.bld.map(b => [b.x + b.w / 2, b.y + b.h]), ...I.npcs.map(n => [n.x, n.y]), ...Object.values(I.spots), I.bossAt];
   const solid = (x, y, rad) => { for (let dy = -rad; dy <= rad; dy += 3) for (let dx = -rad; dx <= rad; dx += 3) if (at(x + dx, y + dy) !== 2) return false; return true; };
   const names = VNAMES[I.theme].slice(); I.villages = [];
-  for (let k = 0; k < 900 && I.villages.length < 6; k++) {
+  for (let k = 0; k < 900 && I.villages.length < (I.villN || 6); k++) {
     const x = 20 + Math.floor(r() * (MW - 40)), yy = 20 + Math.floor(r() * (MH - 40));
     if (!solid(x, yy, 14) || dist(x, yy, dx0, y) < 70 || story.some(([sx, sy]) => dist(x, yy, sx, sy) < 45) || I.villages.some(v => dist(x, yy, v.x, v.y) < 85)) continue;
     I.villages.push({x, y:yy, name:names.splice(Math.floor(r() * names.length), 1)[0], fac:ISL_FAC[I.idx][I.villages.length % 3]});
@@ -363,12 +405,15 @@ function buildIsland(I){
   if (I.chest) res(I.chest[0], I.chest[1], 2);
   for (const v of I.villages) { res(v.board[0], v.board[1], 1); res(v.faro[0], v.faro[1], 1); }
   res(dx0, I.dock.y0, 6); res(I.bossAt[0], I.bossAt[1], 6);
+  if (I.ridge) res(I.ridge[0], I.ridge[1], 16);
+  if (I.beacon) res(I.beacon[0], I.beacon[1], 9);
+  for (const xb of I.xboss || []) res(xb.at[0], xb.at[1], 5);
   // forests and clearings
   const q1 = r() * 7, q2 = r() * 7, q3 = r() * 7;
   for (let yy = 0; yy < MH; yy++) for (let x = 0; x < MW; x++) {
     const t = g[yy * MW + x]; if ((t !== 2 && t !== 1) || reserved[yy * MW + x]) continue;
     const f = Math.sin(x * .035 + q1) * Math.sin(yy * .043 + q2) + .5 * Math.sin(x * .09 + yy * .07 + q3);
-    const pr = (f > .45 ? .3 : .022) * (t === 1 ? .25 : 1), v = r();
+    const pr = (f > .45 ? .3 : .022) * (t === 1 ? .25 : 1) * (I.theme === 'mount' ? .3 : 1), v = r();
     if (v < pr) { g[yy * MW + x] = 9; deco.push({k:th.tree, x, y:yy, v:r()}); }
     else if (t === 2 && v < pr + .05) deco.push({k:'flower', x, y:yy, v:r()});
   }
@@ -485,6 +530,9 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
     case 'patch': c.fillStyle = '#111'; c.beginPath(); c.ellipse(side ? fx + fs * 1.5 : -3.8, hy + 1, 3.4, 3.2, 0, 0, 7); c.fill(); c.lineWidth = 1.1; c.beginPath(); c.moveTo(-10.5, hy - 4); c.lineTo(10.5, hy - 1); c.stroke(); c.lineWidth = 1.3; break;
     case 'beard': c.beginPath(); c.moveTo(-9, hy + 2); c.quadraticCurveTo(-8, hy + 15, 0, hy + 16); c.quadraticCurveTo(8, hy + 15, 9, hy + 2); c.quadraticCurveTo(0, hy + 7, -9, hy + 2); fillStroke(hair); break;
     case 'skull': c.fillStyle = '#1a1010'; for (const [ex, ey] of (side ? [[fx + fs * 1.5, 1]] : [[-3.8, 1], [3.8, 1]])) { c.beginPath(); c.ellipse(ex, hy + ey, 2.9, 3.3, 0, 0, 7); c.fill(); } c.fillStyle = '#ff5a3a'; for (const ex of (side ? [fx + fs * 1.5] : [-3.8, 3.8])) { c.beginPath(); c.arc(ex, hy + 1.5, 1, 0, 7); c.fill(); } c.fillStyle = '#1a1010'; c.beginPath(); c.moveTo(fx - 1, hy + 5); c.lineTo(fx + 1, hy + 5); c.lineTo(fx, hy + 3.5); c.fill(); c.lineWidth = .9; c.beginPath(); c.moveTo(fx - 4, hy + 8); c.lineTo(fx + 4, hy + 8); for (let k = -3; k <= 3; k += 1.5) { c.moveTo(fx + k, hy + 7); c.lineTo(fx + k, hy + 9); } c.stroke(); c.lineWidth = 1.3; break;
+    case 'beak': { const bx = side ? fx + fs * 2 : 0; c.beginPath(); c.moveTo(bx - 7, hy - 3); c.lineTo(bx + 7, hy - 3); c.lineTo(bx + 5, hy + 3); c.lineTo(bx + (side ? fs * 9 : 0), hy + (side ? 4 : 10)); c.lineTo(bx - 5, hy + 3); c.closePath(); fillStroke('#f4f1ea'); c.fillStyle = '#1a1a1a'; c.fillRect(bx - 5, hy - 1.5, 3, 2); if (!side) c.fillRect(bx + 2, hy - 1.5, 3, 2); break; }
+    case 'veil': c.beginPath(); c.moveTo(-8, hy + 1); c.lineTo(8, hy + 1); c.lineTo(7, hy + 9); c.lineTo(0, hy + 12); c.lineTo(-7, hy + 9); c.closePath(); fillStroke('#2a2233'); break;
+    case 'resp': { const bx = side ? fx + fs * 2 : 0; c.beginPath(); c.roundRect(bx - 5, hy + 2, 10, 8, 3); fillStroke('#3a3e44'); c.fillStyle = '#9a9a9a'; c.beginPath(); c.arc(bx - 2.5, hy + 6, 1.5, 0, 7); c.arc(bx + 2.5, hy + 6, 1.5, 0, 7); c.fill(); c.strokeStyle = '#3a3e44'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx + 5, hy + 7); c.quadraticCurveTo(bx + 11, hy + 12, bx + 8, hy + 18); c.stroke(); c.strokeStyle = OUT; c.lineWidth = 1.3; break; }
     case 'earring': c.strokeStyle = '#f2b632'; c.lineWidth = 1.5; c.beginPath(); c.arc(side ? -fs * 2 : -10, hy + 5, 2.2, 0, 7); c.stroke(); c.strokeStyle = OUT; c.lineWidth = 1.3; break;
   }
   // race features on the head
@@ -683,6 +731,26 @@ function drawBuilding(c, b, th){
       for (let i = 0; i < 5; i++) { c.fillStyle = '#fff3c0'; c.fillRect(x + w * .28 + i * w * .09, y + h * .84, w * .07, h * .18); c.strokeRect(x + w * .28 + i * w * .09, y + h * .84, w * .07, h * .18); }
       c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(x + w * .3, y + h * .15, 30, 10, -.3, 0, 7); c.fill();
       break; }
+    case 'beacon': {
+      const cx2 = x + w / 2;
+      c.fillStyle = '#8a8478'; c.fillRect(x - 6, y + h - 22, w + 12, 22); c.strokeRect(x - 6, y + h - 22, w + 12, 22);
+      c.beginPath(); c.moveTo(cx2 - 30, y + h - 22); c.lineTo(cx2 - 18, y - 120); c.lineTo(cx2 + 18, y - 120); c.lineTo(cx2 + 30, y + h - 22); c.closePath();
+      const tg = c.createLinearGradient(cx2 - 30, 0, cx2 + 30, 0); tg.addColorStop(0, '#d8d2c6'); tg.addColorStop(.4, '#fbf8f2'); tg.addColorStop(1, '#bdb6a8'); c.fillStyle = tg; c.fill();
+      c.save(); c.clip(); c.fillStyle = '#2f6a5a'; for (let k = 0; k < 4; k++) c.fillRect(cx2 - 40, y - 100 + k * 50, 80, 16); c.restore(); c.stroke();
+      c.fillStyle = '#4a3020'; c.fillRect(cx2 - 26, y - 128, 52, 8); c.strokeRect(cx2 - 26, y - 128, 52, 8);
+      c.fillStyle = '#ffe36a'; c.fillRect(cx2 - 14, y - 156, 28, 28); c.strokeRect(cx2 - 14, y - 156, 28, 28);
+      c.fillStyle = '#2f6a5a'; c.beginPath(); c.moveTo(cx2 - 20, y - 156); c.lineTo(cx2, y - 176); c.lineTo(cx2 + 20, y - 156); c.closePath(); c.fill(); c.stroke();
+      door(cx2 - 8, 16, 22);
+      break; }
+    case 'wreck': {
+      c.save(); c.translate(x + w / 2, y + h * .6); c.rotate(-.18);
+      c.beginPath(); c.moveTo(-w / 2, -10); c.lineTo(w / 2 - 10, -14); c.lineTo(w / 2 + 8, -26); c.lineTo(w / 2, 10); c.quadraticCurveTo(0, 24, -w / 2 + 8, 12); c.closePath();
+      c.fillStyle = '#5a3a1f'; c.fill(); c.stroke();
+      c.strokeStyle = '#3a2410'; c.lineWidth = 1.5; for (let k = -w / 2 + 14; k < w / 2; k += 14) { c.beginPath(); c.moveTo(k, -12); c.lineTo(k - 4, 16); c.stroke(); }
+      c.fillStyle = '#1a1008'; c.beginPath(); c.ellipse(-w / 6, 2, 12, 7, 0, 0, 7); c.fill();
+      oline(c, 1.8); c.fillStyle = '#6b3f1f'; c.fillRect(-4, -70, 7, 60); c.strokeRect(-4, -70, 7, 60);
+      c.fillStyle = 'rgba(230,220,200,.85)'; c.beginPath(); c.moveTo(3, -66); c.lineTo(30, -50); c.lineTo(8, -36); c.closePath(); c.fill(); c.stroke();
+      c.restore(); break; }
     case 'arch': {
       const st = '#9a968a', dk = '#6e6a60';
       for (const px of [x, x + w - 40]) { c.fillStyle = st; c.fillRect(px, y - 70, 40, h + 70); c.strokeRect(px, y - 70, 40, h + 70); c.fillStyle = dk; for (let k = 0; k < h + 70; k += 18) c.fillRect(px, y - 70 + k, 40, 2); }
@@ -925,7 +993,7 @@ function sanitize(s){
     bt:clamp(num(s.bt), 0, 1e9), hp:clamp(num(s.hp), 0, 9999), mhp:clamp(num(s.mhp), 0, 9999), dead:!!s.dead,
     ac:Array.isArray(s.ac) && s.ac.length === 3 ? s.ac.map(v => num(v) | 0) : null,
     hits:Array.isArray(s.hits) ? s.hits.slice(-16).filter(h => Array.isArray(h) && h.length === 4).map(h => [num(h[0]) | 0, num(h[1]) | 0, clamp(num(h[2]), 0, 400), h[3] ? 1 : 0]) : [],
-    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, ISLANDS.length - 1), d:Array.isArray(s.en.d) ? s.en.d.slice(0, 600).map(v => num(v)) : [], e:s.en.e.slice(0, 100).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
+    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, ISLANDS.length - 1), d:Array.isArray(s.en.d) ? s.en.d.slice(0, 600).map(v => num(v)) : [], e:s.en.e.slice(0, 100).filter(Array.isArray).map(a => a.slice(0, 11).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 7).map(v => num(v))) : []} : null,
     comps:Array.isArray(s.comps) ? s.comps.slice(0, 3).map(c => ({n:str(c && c.n, 30), lk:cleanLook(c && c.lk), f:c && FRUIT[c.f] ? c.f : '', fc:c && HEX.test(c.fc) ? c.fc : ''})) : [], bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
 }
 function myState(){
@@ -1229,6 +1297,105 @@ function questHere(){ return QUESTS[S.me.char].map((q, k) => ({...q, k})).filter
 function npcLook(I, id){ return I.npcs.find(n => n.id === id).look; }
 const meLook = () => toLook(S.me.lk);
 
+// ---------------------------------------------------------------- the Ascending Divide: quests and relics of the mountain
+const RELICS = {
+  canto:{n:'Conchiglia del Lamento', d:'+12% vita massima'}, arpione:{n:'Arpione del Gigante', d:'+15% danni'}, armatura:{n:'Corazza d\'Ambra', d:'-10% danni subiti, un po\' più lento'},
+  pugnali:{n:'Pugnali Silenziosi', d:'+8% danni, +10% stamina'}, filtro:{n:'Filtro di Brace', d:'il fumo ti fa 60% di danni in meno'}, cenere:{n:'Mantello di Cenere', d:'+10% danni, +10% vita'},
+  lama:{n:'Lama della Duellante', d:'+20% danni'}, bussola:{n:'Bussola Grigia', d:'una freccia ti indica sempre l\'obiettivo'}, gigante:{n:'Elmo dei Gemelli', d:'+15% vita, +10% danni'},
+  lettera:{n:'L\'Ultimo Messaggio', d:'una lettera di un naufrago: parla del Primo Orizzonte'},
+};
+const hasRelic = k => !!((S.prog && S.prog.relics) || {})[k];
+function giveRelic(k){ S.prog.relics = S.prog.relics || {}; if (S.prog.relics[k]) return; S.prog.relics[k] = 1; CB.banner = {t:'RELIQUIA OTTENUTA', sub:RELICS[k].n + ' · ' + RELICS[k].d, at:performance.now()}; saveProg(); }
+// quest: giver, objectives in order, then back to the giver (unless back:false)
+const MQ = [
+  {id:'salita', n:'La Salita', main:true, giver:'fanale', offer:['Un altro pazzo che vuole scalare il Pilastro! Bene, bene. Io sono il Guardiano dell\'Ultimo Faro.', 'La Corrente è impazzita: le tre chiuse sulle Scogliere Sfregiate sono bloccate e il mio faro è al buio. Riaprile e il faro tornerà a vivere.'],
+    obj:[{k:'spots', ids:['chiusa1', 'chiusa2', 'chiusa3'], d:'Riapri le tre chiuse sulle Scogliere Sfregiate'}], done:'Senti? La Corrente canta di nuovo! L\'Ultimo Faro è acceso: potrai riposarci e tornarci quando vuoi.', reward:{gold:150}},
+  {id:'cacciatore', n:'La Cacciatrice Bianca', main:true, giver:'fanale', need:'salita', offer:['C\'è una cacciatrice della Corona di Ferro che sorveglia la salita verso la vetta. La chiamano la Cacciatrice di Cenere.', 'Respira fumo e combatte dentro le sue nubi. Quando è ferita, la cenere si fa così fitta che non vedi nulla. Fermala, o nessuno passerà.'],
+    obj:[{k:'boss', type:'cacciatore', d:'Sconfiggi la Cacciatrice di Cenere sulla via della vetta'}], done:'Ce l\'hai fatta! Tieni il suo mantello: la cenere ora lavora per te.', reward:{relic:'cenere'}},
+  {id:'balena', n:'Il Dolore del Colosso', main:true, giver:'fanale', need:'salita', offer:['Di notte, dalla Conca Sommersa sale un lamento. È il Colosso: una tartaruga marina grande come un\'isola, ferita da secoli.', 'Trova le tre conchiglie dell\'eco nella Conca: raccontano la sua storia. Poi... se ti attacca, non cercare di ucciderlo. Resisti finché non si calma.'],
+    obj:[{k:'spots', ids:['conch1', 'conch2', 'conch3'], d:'Trova le tre conchiglie dell\'eco nella Conca Sommersa'}, {k:'boss', type:'colosso', d:'Resisti alla furia del Colosso finché non si calma'}], done:'Il canto è cambiato: ora è una ninna nanna. Il Colosso ti ha lasciato questa conchiglia... e laggiù, nella Conca, qualcuno ti aspetta.', reward:{relic:'canto'}},
+  {id:'maschere', n:'L\'Organizzazione Mascherata', main:true, giver:'corallina', offer:['Sono Lady Corallina. Do la caccia alla Società delle Maschere: mercenari pagati dalla Borsa Dorata per controllare la salita.', 'Elimina sei dei loro agenti, mercenari o sicari del Velo, poi trova il loro capo sulle Scogliere: il Maestro delle Maschere.'],
+    obj:[{k:'kill', types:['mercenario', 'sicario'], n:6, d:'Elimina 6 mercenari mascherati o sicari del Velo'}, {k:'boss', type:'capomaschera', d:'Sconfiggi il Maestro delle Maschere sulle Scogliere'}], done:'La Società è decapitata. La salita è più sicura, grazie a te. Prendi questi dobloni, li ho... recuperati dai loro forzieri.', reward:{gold:400, bounty:2000}},
+  {id:'oltre', n:'Oltre le Correnti', main:true, giver:'brezza', offer:['Vuoi lasciare il Pilastro? Allora devi salire a piedi fino alla Soglia, sulla Corona delle Correnti.', 'Lassù il vento spinge, le rocce cadono e la Corrente urla. Raggiungi la Soglia e la Corrente accetterà la tua nave.'],
+    obj:[{k:'reach', d:'Raggiungi la Soglia sulla vetta (Corona delle Correnti)'}], back:false, done:'La Soglia ti riconosce. Ora la tua nave potrà salire la Corrente e passare dall\'altra parte.', reward:{crown:true}},
+  {id:'arpione', n:'L\'Arpione Perduto', giver:'giada', offer:['Piccolo pirata! Ho perso il mio arpione nella Conca Sommersa, durante l\'ultimo duello con mia sorella. Trovalo e sarà tuo il mio rispetto.'],
+    obj:[{k:'spots', ids:['arpione'], d:'Trova l\'arpione del Gigante di Giada nella Conca Sommersa'}], done:'AH-HA! Il mio vecchio arpione! Tienilo tu, a me ne serve uno più grande.', reward:{relic:'arpione'}},
+  {id:'trofeo', n:'Il Trofeo della Guerriera', giver:'ambra', offer:['Mio fratello ha nascosto il mio trofeo di battaglia sulle Scogliere, per vincere a tavolino. Riportamelo!'],
+    obj:[{k:'spots', ids:['trofeo'], d:'Riporta il trofeo alla Gigantessa d\'Ambra (Scogliere)'}], done:'Ecco! Ora il nostro duello può continuare per altri cento anni. Prendi la mia vecchia corazza.', reward:{relic:'armatura'}},
+  {id:'faro', n:'Il Faro Spezzato', giver:'fanale', need:'salita', offer:['Il mio faro funziona, ma la sua lente è rotta in tre pezzi, sparsi lungo la costa e le scogliere. Riportameli e accenderò un faro anche sulla vetta.'],
+    obj:[{k:'spots', ids:['lente1', 'lente2', 'lente3'], d:'Ritrova i tre pezzi della lente'}], done:'Perfetta! Ho acceso il Faro della Corona, accanto alla Soglia: potrai riposare anche lassù.', reward:{gold:100}},
+  {id:'dispersi', n:'Mercenari Dimenticati', giver:'barone', offer:['Io sono il Barone Pennacchio, e non sono affatto un mercenario. Però tre miei... colleghi sono spariti sul Pilastro. Trova cosa resta di loro.'],
+    obj:[{k:'spots', ids:['disperso1', 'disperso2', 'disperso3'], d:'Trova i tre mercenari dispersi'}], done:'Mmh. Peccato per loro. Prendi i loro pugnali, e non dire a nessuno che ci siamo parlati.', reward:{relic:'pugnali'}},
+  {id:'messaggio', n:'L\'Ultimo Messaggio', giver:'fanale', need:'salita', offer:['Nel relitto più grande della Conca c\'era una lettera che non ho mai avuto il coraggio di leggere. Me la porti?'],
+    obj:[{k:'spots', ids:['relitto'], d:'Trova la lettera nel relitto della Conca Sommersa'}], done:'Grazie. Leggila tu: parla di un posto chiamato Primo Orizzonte. Io sono troppo vecchio per andarci.', reward:{relic:'lettera'}},
+  {id:'rapporti', n:'Il Dovere della Cacciatrice', giver:null, offer:[], obj:[{k:'spots', ids:['rapporto1', 'rapporto2', 'rapporto3'], d:'Trova i tre rapporti abbandonati della Cacciatrice'}], back:false, done:'I rapporti parlano di un filtro speciale contro il fumo. Ne hai trovato uno tra le carte!', reward:{relic:'filtro'}},
+];
+const SPOT_TXT = {chiusa:'Riapri la chiusa', conch:'Ascolta la conchiglia', arpione:'Raccogli l\'arpione', trofeo:'Prendi il trofeo', relitto:'Cerca nel relitto', lente:'Raccogli il pezzo di lente', disperso:'Esamina il mercenario disperso', rapporto:'Leggi il rapporto'};
+const mqState = id => ((S.prog && S.prog.mq) || {})[id] || 0;  // 0 not taken, 1..n objective, n+1 return, 99 done
+const mqDone = id => mqState(id) === 99;
+function mqSet(id, v){ S.prog.mq = S.prog.mq || {}; S.prog.mq[id] = v; saveProg(); updateLog(); }
+function mqAdvance(q){
+  const st = mqState(q.id);
+  if (st < q.obj.length) { mqSet(q.id, st + 1); toast(q.n + ': ' + q.obj[st].d); return; }
+  if (q.back === false) mqFinish(q); else { mqSet(q.id, q.obj.length + 1); toast(q.n + ': torna da ' + mqGiverName(q.giver) + '.'); }
+}
+function mqGiverName(g){ const n = ISLANDS[MOUNT].npcs.find(n => n.id === g); return n ? n.name : g === 'giada' ? ETYPES.giada.n : g === 'ambra' ? ETYPES.ambra.n : 'chi ti ha dato l\'incarico'; }
+function mqFinish(q){
+  const r = q.reward || {};
+  mqSet(q.id, 99);
+  if (r.gold) { S.prog.gold = (S.prog.gold || 0) + r.gold; num('+' + r.gold + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); }
+  if (r.bounty) addBounty(r.bounty);
+  if (r.crown) S.prog.crown = true;
+  if (r.relic) giveRelic(r.relic); else CB.banner = {t:'MISSIONE COMPIUTA', sub:q.n, at:performance.now()};
+  if (q.done && q.back === false) toast(q.done);
+  saveProg();
+}
+function mqObj(q){ const st = mqState(q.id); return st >= 1 && st <= q.obj.length ? q.obj[st - 1] : null; }
+// events from the world
+function mqEvent(kind, a){
+  if (!S.prog) return;
+  for (const q of MQ) {
+    const o = mqObj(q); if (!o) continue;
+    if (kind === 'boss' && o.k === 'boss' && o.type === a) mqAdvance(q);
+    if (kind === 'kill' && o.k === 'kill' && o.types.includes(a)) { S.prog.mqk = S.prog.mqk || {}; const c = S.prog.mqk[q.id] = (S.prog.mqk[q.id] || 0) + 1; if (c >= o.n) { S.prog.mqk[q.id] = 0; mqAdvance(q); } else toast(q.n + ': ' + c + '/' + o.n); }
+    if (kind === 'reach' && o.k === 'reach') mqAdvance(q);
+  }
+}
+function mqSpot(id){
+  S.prog.mqs = S.prog.mqs || {}; S.prog.mqs[id] = 1;
+  const q = MQ.find(q => q.obj.some(o => o.k === 'spots' && o.ids.includes(id)));
+  if (q && !mqState(q.id) && !q.giver) mqSet(q.id, 1);
+  const o = q && mqObj(q); toast((SPOT_TXT[id.replace(/\d+$/, '')] || 'Trovato') + ': fatto!');
+  if (o && o.k === 'spots' && o.ids.every(k => S.prog.mqs[k])) mqAdvance(q); else saveProg();
+}
+// which quest spots I can use right now
+function mqSpots(){
+  const out = [], I = ISLANDS[MOUNT], got = S.prog.mqs || {};
+  for (const q of MQ) { const o = mqObj(q); const auto = !q.giver && !mqDone(q.id);
+    if ((o && o.k === 'spots') || auto) for (const id of (o || q.obj[0]).ids) if (!got[id] && I.spots[id]) out.push(id); }
+  return out;
+}
+function mqTalk(npc, L){
+  const qs = MQ.filter(q => q.giver === npc.id);
+  for (const q of qs) { const st = mqState(q.id);
+    if (st === q.obj.length + 1) { say([L(q.done)], () => mqFinish(q)); return true; }
+    if (st >= 1 && st <= q.obj.length) { say([L('Allora? ' + q.obj[st - 1].d + '.')]); return true; } }
+  for (const q of qs) if (!mqState(q.id) && (!q.need || mqDone(q.need))) { say(q.offer.map(t => L(t)), () => { mqSet(q.id, 1); toast('Nuova missione: ' + q.n); }); return true; }
+  return false;
+}
+// the summit: gusts of wind and falling rocks (each player sees their own)
+function crownHazards(dt){
+  const I = ISLANDS[MOUNT], sp = I.spiral, m = S.me; if (CB.dead > 0) return;
+  const r = Math.hypot((m.x / T - sp.cx) / sp.rx, (m.y / T - sp.cy) / sp.ry);
+  CB.rocks = (CB.rocks || []).filter(k => k.t > -0.4);
+  for (const k of CB.rocks) { const was = k.t; k.t -= dt; if (was > 0 && k.t <= 0) { CB.shake = .2; if (dist(k.x, k.y, m.x, m.y) < 36) hurt(26, k.x, k.y - 40); } }
+  if (r > .26) { CB.gust = null; return; }
+  CB.rockT = (CB.rockT || 0) - dt;
+  if (CB.rockT <= 0) { CB.rockT = 1.6 + Math.random() * 1.4; const a = Math.random() * 7, d = Math.random() * 90; CB.rocks.push({x:m.x + Math.cos(a) * d, y:m.y + Math.sin(a) * d, t:1.1}); }
+  CB.gustT = (CB.gustT || 4) - dt;
+  if (CB.gustT <= 0) { CB.gustT = 5 + Math.random() * 3; const a = Math.random() * 7; CB.gust = {vx:Math.cos(a) * 150, vy:Math.sin(a) * 150, t:1.3}; toast('Una raffica di vento!'); }
+  if (CB.gust) { CB.gust.t -= dt; if (!(CB.act && CB.act.k === 'roll')) { const nx = m.x + CB.gust.vx * dt, ny = m.y + CB.gust.vy * dt; if (walkable(nx, m.y)) m.x = nx; if (walkable(m.x, ny)) m.y = ny; } if (CB.gust.t <= 0) CB.gust = null; }
+}
 // ---------------------------------------------------------------- reputation and bounties
 const repOf = f => ((S.prog && S.prog.rep) || {})[f] || 0;
 const standing = v => v <= -40 ? ['Nemico', '#e8452c'] : v <= -10 ? ['Ostile', '#e8842c'] : v < 15 ? ['Neutrale', '#8a7a5a'] : v < 40 ? ['Amico', '#2f9e57'] : ['Alleato', '#2f7fd1'];
@@ -1245,6 +1412,7 @@ function addBounty(b){
 }
 function killEffects(e){
   const fx = KILL_FX[e.type]; if (fx) { for (const f in fx.r) addRep(f, fx.r[f]); addBounty(fx.b); }
+  mqEvent('kill', e.type);
   const ct = S.prog.ct;
   if (ct && ct.type === e.type && ct.isl === S.me.isl && ct.got < ct.need) {
     ct.got++; toast(ct.got >= ct.need ? 'Incarico completato! Torna da ' + ct.who + '.' : 'Incarico: ' + ct.got + '/' + ct.need + ' ' + PLUR[ct.type]); updateLog();
@@ -1271,6 +1439,10 @@ function talkTo(npc){
   const I = ISLANDS[S.me.isl], c = CH[S.me.char], L = (text, who = npc.name, look = npc.look) => ({who, text, look});
   const P = S.prog;
   if (npc.agent) { agentTalk(npc, L); return; }
+  if (npc.mq && mqTalk(npc, L)) return;
+  if (npc.id === 'brezza' && mqTalk(npc, L)) return;
+  if (npc.gift && !hasRelic(npc.gift)) { say(npc.lines.slice(0, 2).map(t => L(t)), () => giveRelic(npc.gift)); return; }
+  if (npc.mq && !npc.lines) { say([L(npc.id === 'fanale' ? 'Riposati al faro quando vuoi, ragazzo. La salita è lunga.' : npc.id === 'corallina' ? 'La Borsa Dorata paga bene chi tiene la bocca chiusa. Io no.' : 'Un barone ha sempre degli affari da sbrigare. Sparisci.')]); return; }
   if (npc.fac && repOf(npc.fac) <= -40) { say([L('Non parlo con i nemici ' + FACTIONS[npc.fac].del + '. Vattene.')]); return; }
   if (npc.fac && Math.random() < .3 && (S.prog.bounty || 0) >= 5000) { say([L('Aspetta... tu sei quello del manifesto! ' + fmtB(S.prog.bounty) + ' dobloni di taglia... ' + (repOf('corona') < 0 ? 'Io non ti ho visto, chiaro?' : 'Meglio che la Corona non ti trovi qui.'))]); return; }
   if (npc.lines) { const k = (npc.said = ((npc.said == null ? Math.floor(Math.random() * npc.lines.length) : npc.said) + 1) % npc.lines.length); say([L(npc.lines[k])]); return; }
@@ -1344,6 +1516,13 @@ function updateLog(){
       goal = P.q[k] === 1 ? `Trova ${q.item} (${ISLANDS[q.isl].name}).` : `Riporta ${q.item} a ${npc}.`; }
     else goal = 'Salpa verso un\'isola e cerca chi ha un compito per te (punto esclamativo).';
   }
+  if (S.me.isl === MOUNT) {
+    const act = MQ.filter(q => mqState(q.id) && !mqDone(q.id)), mainQ = act.find(q => q.main) || act[0];
+    const area = ISLANDS[MOUNT].area ? ISLANDS[MOUNT].areaName[ISLANDS[MOUNT].area(S.me.x / T, S.me.y / T)] : '';
+    $('goal').textContent = (area ? area + '. ' : '') + (mainQ ? mainQ.n + ': ' + (mqObj(mainQ) ? mqObj(mainQ).d : 'torna da ' + mqGiverName(mainQ.giver)) + '.' : P.crown ? 'Hai toccato la Soglia: dalla nave puoi salpare.' : 'Parla con Vecchia Brezza al molo e con chi incontri sulla salita.');
+    $('steps').innerHTML = MQ.filter(q => mqState(q.id)).map(q => `<li class="${mqDone(q.id) ? 'ok' : ''}">${q.main ? '★ ' : ''}${esc(q.n)}</li>`).join('') || '<li>Nessuna missione ancora</li>';
+    return;
+  }
   if (P.ct) goal += ` Incarico ${FACTIONS[P.ct.f].del}: ${Math.min(P.ct.got, P.ct.need)}/${P.ct.need} ${PLUR[P.ct.type]} (${ISLANDS[P.ct.isl].name})${P.ct.got >= P.ct.need ? ', torna da ' + P.ct.who : ''}.`;
   $('goal').textContent = goal;
   $('steps').innerHTML = `<li class="${P.intro ? 'ok' : ''}">Ascolta la leggenda</li>` +
@@ -1369,6 +1548,11 @@ function interactables(){
   for (const n of I.npcs) out.push({kind:'npc', x:n.x * T, y:n.y * T, label:'Parla con ' + n.name, go:() => talkTo(n), n});
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; out.push({kind:'spot', x:sx * T, y:sy * T, label:'Raccogli', go:() => interactSpot(q)}); }
   I.faros.forEach((f, i) => out.push({kind:'faro', x:f[0], y:f[1], label:'Riposa al faro', go:() => restAt(i)}));
+  if (S.me.isl === MOUNT) {
+    for (const id of mqSpots()) { const [x, y] = I.spots[id]; out.push({kind:'spot', x:x * T, y:y * T, label:SPOT_TXT[id.replace(/\d+$/, '')] || 'Esamina', go:() => mqSpot(id)}); }
+    if (I.soglia) out.push({kind:'soglia', x:I.soglia[0], y:I.soglia[1], label:'Tocca la Soglia', go:() => { if (!S.prog.crown && !mqState('oltre')) mqSet('oltre', 1); mqEvent('reach'); if (S.prog.crown) toast('La Soglia brilla: la Corrente accetterà la tua nave.'); }});
+    for (const v of EV.values()) { const ty = ETYPES[v.type]; if (ty.peace && !v.ang && v.st !== 6) out.push({kind:'npc', x:v.rx, y:v.ry, label:'Parla con ' + ty.n, go:() => giantTalk(v)}); }
+  }
   for (const v of I.villages) out.push({kind:'board', x:v.board[0] * T, y:v.board[1] * T + 10, label:'Guarda i manifesti', go:openFactions});
   I.caches.forEach(([x, y], k) => { if (!(S.prog.caches || {})[S.me.isl + ':' + k]) out.push({kind:'cache', x:x * T, y:y * T + 8, label:'Apri il baule', go:() => openCache(k)}); });
   out.push({kind:'ship', x:(I.dock.x + 1) * T, y:(I.dock.y1 - .5) * T, label:'Sali sulla nave', go:openMap});
@@ -1393,7 +1577,16 @@ $('act').addEventListener('click', interact);
 const mapc = $('mapc'), mctx = mapc.getContext('2d');
 function crew(){ return [{id:S.me.id, ...myState(), me:true}, ...[...S.peers.entries()].map(([id, p]) => ({id, ...p}))]; }
 function finalOpen(){ return crew().every(p => p.n === 3 || p.done); }
-function openMap(){ $('map').classList.remove('hide'); drawMap(); }
+function openMap(){
+  if (S.me.isl === MOUNT && !S.prog.crown && !S.prog.intro) { toast('La Corrente non porta su la nave di chi non ha toccato la Soglia. Sali a piedi fino alla vetta!'); return; }
+  $('map').classList.remove('hide'); drawMap();
+}
+function giantTalk(v){
+  const ty = ETYPES[v.type], L = t => ({who:ty.n, text:t, look:ty.look});
+  if (v.type === 'duellante') { say([L('...'), L('Sei arrivato fin qui. Allora mostrami la tua lama. Non tratterrò la mia.')], () => myHit(v.id, 0, false)); return; }
+  if (mqTalk({id:v.type}, L)) return;
+  say([L(v.type === 'giada' ? 'Io e mia sorella duelliamo da cento anni. Non ci siamo mai stancati! Se vuoi provare la mia ascia... colpiscimi. Ma attento: se cade uno di noi, l\'altro perde la testa.' : 'Mio fratello è forte, ma io sono più veloce! Vuoi sfidarci? Colpisci e vedremo.')]);
+}
 $('mapclose').addEventListener('click', () => { S.me.vote = null; $('map').classList.add('hide'); });
 mapc.addEventListener('click', e => {
   const r = mapc.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 960, y = (e.clientY - r.top) / r.height * 540;
@@ -1525,6 +1718,7 @@ function walkable(px, py){
 }
 const canStand = (x, y) => walkable(x - 8, y) && walkable(x + 8, y) && walkable(x - 8, y - 6) && walkable(x + 8, y - 6);
 function update(dt){
+  if (S.me.isl === MOUNT && !S.sailing && ISLANDS[MOUNT].area) { const ar = ISLANDS[MOUNT].area(S.me.x / T, S.me.y / T); if (ar !== S.lastArea) { if (S.lastArea) toast(ISLANDS[MOUNT].areaName[ar]); S.lastArea = ar; updateLog(); } }
   const m = S.me;
   let dx = 0, dy = 0;
   if (!S.dialog && !S.sailing && $('map').classList.contains('hide')) {
@@ -1592,6 +1786,18 @@ const ETYPES = {
   lupo:{n:'Lupo delle Nevi', hp:50, sp:125, dmg:14, r:14, reach:36, aggro:230, gold:14, beast:'wolf'},
   scheletro:{n:'Scheletro Maledetto', hp:64, sp:78, dmg:18, r:13, reach:42, aggro:220, gold:20, look:{skin:'#ece6d6', hair:'#ece6d6', shirt:'#3a3030', pants:'#2a2222', hat:'tricorn', hatc:'#1a1414', wp:'sciabola', style:'bald', ex:'skull'}},
   // bosses
+  serpentello:{n:'Serpe delle Maree', hp:34, sp:135, dmg:10, r:13, reach:34, aggro:220, gold:9, beast:'serpent'},
+  leviatano:{n:'Leviatano Abissale', hp:260, sp:70, dmg:26, r:30, reach:70, aggro:240, gold:70, beast:'serpent', scale:2.3, elite:true},
+  granchio:{n:'Bruto Guscio-di-Roccia', hp:90, sp:50, dmg:20, r:18, reach:40, aggro:170, gold:18, beast:'crab', armor:.45},
+  mercenario:{n:'Mercenario Mascherato', hp:52, sp:88, dmg:14, r:13, reach:40, aggro:230, gold:15, look:{skin:'#e8c8a8', hair:'#2a2a2a', shirt:'#4a4a55', pants:'#2a2a33', hat:'', wp:'sciabola', ex:'beak', style:'short'}},
+  sicario:{n:'Sicario del Velo', hp:40, sp:125, dmg:11, r:12, reach:34, aggro:200, gold:16, poison:true, look:{skin:'#d9a982', hair:'#111', shirt:'#2a2233', pants:'#1a1622', hat:'hood', hatc:'#2a2233', wp:'sciabola', ex:'veil'}},
+  cappabianca:{n:'Soldato Cappabianca', hp:58, sp:80, dmg:15, r:13, reach:40, aggro:240, gold:17, look:{skin:'#f1c9a5', hair:'#5a3a1a', shirt:'#f4f4f4', pants:'#d8dde4', hat:'navy', wp:'sciabola'}},
+  capomaschera:{n:'Il Maestro delle Maschere', boss:true, hp:480, sp:105, dmg:20, r:20, reach:52, aggro:260, gold:250, scale:1.5, moves:['swing', 'charge', 'swing', 'shards'], look:{skin:'#e8c8a8', hair:'#111', shirt:'#3a2a4a', pants:'#1a1622', hat:'tricorn', hatc:'#1a1622', wp:'spadone', ex:'beak'}, fc:'#d8c070'},
+  colosso:{n:'Il Colosso del Lamento', boss:true, survive:true, hp:900, sp:40, dmg:22, r:46, reach:90, aggro:300, gold:200, scale:1, beast:'turtle', moves:['slam', 'ring', 'charge', 'shards']},
+  giada:{n:'Il Gigante di Giada', boss:true, peace:true, twin:'ambra', hp:900, sp:55, dmg:30, r:28, reach:80, aggro:320, gold:400, scale:2.6, moves:['slam', 'swing', 'slam'], look:{skin:'#c9a27a', hair:'#2f8f5a', shirt:'#3a6a4a', pants:'#2a3a2a', race:'gigante', hat:'band', hatc:'#7fd0a0', wp:'ancora', ex:'beard', style:'tail'}},
+  ambra:{n:'La Gigantessa d\'Ambra', boss:true, peace:true, twin:'giada', hp:760, sp:85, dmg:24, r:26, reach:84, aggro:320, gold:400, scale:2.5, moves:['swing', 'charge', 'swing', 'swing'], look:{skin:'#e0b090', hair:'#e8a030', shirt:'#8a4a1a', pants:'#4a2a1a', race:'gigante', sex:'f', hat:'band', hatc:'#f2b632', wp:'spadone', style:'long'}},
+  cacciatore:{n:'La Cacciatrice di Cenere', boss:true, hp:1100, sp:95, dmg:24, r:22, reach:60, aggro:320, gold:600, scale:1.8, moves:['smoke', 'swing', 'charge', 'smoke', 'swing'], look:{skin:'#e8c0a0', hair:'#d8d8d8', shirt:'#7a7f86', pants:'#3a3e44', sex:'f', hat:'', wp:'spadone', ex:'resp', style:'long'}, fc:'#9a9a9a'},
+  duellante:{n:'La Duellante Senza Nome', boss:true, peace:true, hp:1300, sp:140, dmg:30, r:16, reach:56, aggro:340, gold:1000, scale:1.3, moves:['swing', 'charge', 'swing', 'shards', 'swing'], look:{skin:'#f1d0b5', hair:'#f4f1ea', shirt:'#f4f1ea', pants:'#d8c070', sex:'f', hat:'', wp:'sciabola', ex:'beak', style:'tail'}, fc:'#f2d870'},
   guardiano:{n:'Sentinella di Pietra', hp:70, sp:58, dmg:18, r:15, reach:44, aggro:200, gold:16, look:{skin:'#9a9a90', hair:'#6a6a60', shirt:'#5a5a52', pants:'#4a4a44', race:'roccia', wp:'spadone', style:'bald'}},
   custode:{n:'Il Custode della Soglia', boss:true, hp:520, sp:70, dmg:20, r:26, reach:62, aggro:280, gold:300, scale:2.2, moves:['slam', 'swing', 'ring', 'charge'], look:{skin:'#8a8a82', hair:'#7fe0ff', shirt:'#4a5058', pants:'#3a3e44', race:'roccia', wp:'ancora', hat:'band', hatc:'#7fe0ff', style:'bald'}, fc:'#7fe0ff'},
   ruggine:{n:'Capo Ruggine, re dei banditi', boss:true, hp:320, sp:85, dmg:16, r:20, reach:52, aggro:260, gold:150, scale:1.5, moves:['swing', 'swing', 'charge'], look:{skin:'#c98a5a', hair:'#8a3a1a', shirt:'#5a2a1a', pants:'#2a2a2a', hat:'tricorn', hatc:'#5a3a1a', wp:'spadone', ex:'patch'}},
@@ -1606,7 +1812,7 @@ const SPAWNS = [
   {list:[['mozzo', 4], ['fuciliere', 3]], boss:['ferraglia']},
   {list:[['lupo', 5], ['mozzo', 2]], boss:['zanna']},
   {list:[['scheletro', 6]], boss:['barbacenere']},
-  {list:[['guardiano', 3], ['bandito', 2]], boss:['custode']},
+  {list:[['serpentello', 1]], boss:['cacciatore']},
 ];
 const MOVES = {
   swing:{wind:.6, act:.15, rec:.6, range:1},
@@ -1615,6 +1821,7 @@ const MOVES = {
   ring:{wind:.9, act:.1, rec:.9, range:6},
   shards:{wind:.65, act:.1, rec:.7, range:6},
   shot:{wind:.8, act:.1, rec:1.2, range:1},
+  smoke:{wind:.9, act:.1, rec:.8, range:5},
 };
 const MOVE_CODE = Object.keys(MOVES), ST = ['idle', 'chase', 'wind', 'act', 'rec', 'stag', 'dead'];
 // reachable tiles from each dock, for spawns, lighthouses, treasure and bosses
@@ -1629,7 +1836,11 @@ ISLANDS.forEach((I, i) => {
   const boss = snap(...I.bossAt), bt = [boss[0] / T, boss[1] / T];
   I.faros = [[(I.dock.x - 1) * T, (I.dock.y0 - .3) * T], snap(bt[0] + (dock[0] - bt[0]) * .12, bt[1] + (dock[1] - bt[1]) * .12), ...I.villages.map(v => [v.faro[0] * T, v.faro[1] * T])];
   I.faroNames = ['Faro del Molo', 'Faro della Sfida', ...I.villages.map(v => 'Faro di ' + v.name)];
+  I.faroLock = {};
+  if (I.beacon) { I.faroLock[I.faros.length] = 'salita'; I.faros.push([(I.beacon[0] - 3) * T, (I.beacon[1] + 1) * T]); I.faroNames.push('L\'Ultimo Faro'); }
+  if (I.spiral) { const a = I.bld.find(b => b.k === 'arch'); I.soglia = [(a.x + a.w / 2) * T, (a.y + a.h + 1) * T]; I.faroLock[I.faros.length] = 'faro'; I.faros.push(snap(a.x - 3, a.y + a.h + 3)); I.faroNames.push('Faro della Corona'); }
   const safe = [[...dock, 30], ...I.villages.map(v => [v.x, v.y, 22]), ...I.npcs.filter(n => !n.lines).map(n => [n.x, n.y, 8]), [...bt, 14], [I.faros[1][0] / T, I.faros[1][1] / T, 8]];
+  if (I.beacon) safe.push([...I.beacon, 16]); if (I.ridge) safe.push([...I.ridge, 20]); for (const xb of I.xboss || []) safe.push([...xb.at, 10]);
   const cand = tiles.filter(([x, y]) => safe.every(([sx, sy, rad]) => Math.abs(x - sx) > rad || Math.abs(y - sy) > rad));
   // enemies: packs spread over the wild, more of them than in a village-sized island
   const bag = []; for (const [type, cnt] of sp.list) for (let k = 0; k < cnt; k++) bag.push(type);
@@ -1639,8 +1850,17 @@ ISLANDS.forEach((I, i) => {
   for (let k = 0; k < N * 3 && I.spawns.length < N; k++) {
     const [x, y] = cand[Math.floor(r() * cand.length)], key = (x >> 3) + ',' + (y >> 3);
     if (taken.has(key)) continue; taken.add(key);
-    I.spawns.push({id:id++, type:bag[Math.floor(r() * bag.length)], x:(x + .5) * T, y:(y + .5) * T});
+    let type = bag[Math.floor(r() * bag.length)];
+    if (I.area) { // the mountain: each area has its own enemies
+      const ar = I.area(x, y), q = r();
+      type = ar === 'tides' ? (q < .07 && Math.hypot((x - I.spiral.cx) / I.spiral.rx, (y - I.spiral.cy) / I.spiral.ry) > .86 ? 'leviatano' : q < .55 ? 'serpentello' : 'granchio')
+        : ar === 'cliffs' ? (q < .6 ? 'mercenario' : q < .85 ? 'sicario' : 'granchio') : ar === 'hollow' ? (q < .55 ? 'serpentello' : 'sicario')
+        : ar === 'beacon' ? 'cappabianca' : ar === 'ridge' || ar === 'crown' ? null : (q < .5 ? 'mercenario' : 'cappabianca');
+      if (!type) continue;
+    }
+    I.spawns.push({id:id++, type, x:(x + .5) * T, y:(y + .5) * T});
   }
+  (I.xboss || []).forEach((xb, k) => { const at = snap(...xb.at); I.spawns.push({id:i * 1000 + 990 + k, type:xb.type, x:at[0], y:at[1]}); });
   I.spawns.push({id:i * 1000 + 999, type:sp.boss[0], x:boss[0], y:boss[1]});
   // forgotten chests full of doubloons
   I.caches = [];
@@ -1658,8 +1878,9 @@ function cstats(){
   const styleMul = unarmed && ['calci', 'marea', 'artiglio', 'perforante'].includes(S.me.style) ? 1.3 : 1;
   const wMul = w ? 1 + w.s * .12 : 1;
   const buff = S.buff > performance.now() ? 1.35 : 1;
-  return {mhp:Math.round(80 + s.vit * 8 + s.end * 2), msta:Math.round(70 + s.end * 2.5), light:(6 + s.str * .6 + s.tec * .25) * styleMul * wMul * buff,
-    red:Math.min(.4, (s.end * .5 + s.vit * .3) / 100), heal:.3 + s.wil * .008, ranged:S.me.style === 'mira' && (!w || w.k === 'gun'), s};
+  const R = hasRelic, hpM = 1 + (R('canto') ? .12 : 0) + (R('cenere') ? .1 : 0) + (R('gigante') ? .15 : 0), dM = 1 + (R('arpione') ? .15 : 0) + (R('pugnali') ? .08 : 0) + (R('cenere') ? .1 : 0) + (R('lama') ? .2 : 0) + (R('gigante') ? .1 : 0);
+  return {mhp:Math.round((80 + s.vit * 8 + s.end * 2) * hpM), msta:Math.round((70 + s.end * 2.5) * (R('pugnali') ? 1.1 : 1)), light:(6 + s.str * .6 + s.tec * .25) * styleMul * wMul * buff * dM,
+    red:Math.min(.5, (s.end * .5 + s.vit * .3) / 100 + (R('armatura') ? .1 : 0)), heal:.3 + s.wil * .008, ranged:S.me.style === 'mira' && (!w || w.k === 'gun'), s};
 }
 const CB = {hp:100, sta:100, flasks:3, act:null, staT:0, inv:0, dead:0, kb:null, safe:null, seq:0, hitsOut:[], acSeq:0, ac:null, skillT:0, banner:null, nums:[], shake:0, proj:[], gotHit:new Set(), dmgd:new Map(), prevDead:new Map()};
 S.buff = 0;
@@ -1674,7 +1895,7 @@ function wardenId(){
   for (const [id, p] of S.peers) if (p.isl === S.me.isl && id < best) best = id;
   return best;
 }
-function freshEnemy(sp){ const t = ETYPES[sp.type]; return {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hx:sp.x, hy:sp.y, hp:t.hp, st:0, t:0, a:Math.PI / 2, n:0, mv:0, tx:sp.x, ty:sp.y, tgt:null, deadT:0, cd:0}; }
+function freshEnemy(sp){ const t = ETYPES[sp.type]; return {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hx:sp.x, hy:sp.y, hp:t.hp, st:0, t:0, a:Math.PI / 2, n:0, mv:0, tx:sp.x, ty:sp.y, tgt:null, deadT:0, cd:0, ang:0}; }
 function initSim(isl){
   const I = ISLANDS[isl];
   SIM = {isl, en:I.spawns.map(sp => { const e = freshEnemy(sp), v = EV.get(sp.id); if (v && v.isl === isl) { e.x = v.x; e.y = v.y; e.hp = v.hp; e.st = v.st === 6 ? 6 : 0; e.deadT = v.st === 6 ? performance.now() : 0; } return e; }), proj:[], pid:1, seen:new Map()};
@@ -1693,10 +1914,14 @@ function simStep(dt){
   for (const e of SIM.en) {
     const ty = ETYPES[e.type], ph2 = ty.boss && e.hp < ty.hp / 2, spd = ph2 ? 1.25 : 1;
     if (e.st === 6) { if (now - e.deadT > (ty.boss ? 300000 : 120000)) Object.assign(e, freshEnemy(I.spawns.find(s => s.id === e.id))); continue; }
-    e.t -= dt * spd; e.cd -= dt;
+    if (ty.peace && !e.ang) { e.st = 0; continue; }
+    if (ty.twin) { const tw = SIM.en.find(o => o.type === ty.twin); e.enr = tw && tw.st === 6 && ty.twin ? 1 : 0; }
+    const spd2 = spd * (e.enr ? 1.5 : 1);
+    e.t -= dt * spd2; e.cd -= dt;
     let tg = null, td = 1e9;
     for (const p of players) { const d = dist(p.x, p.y, e.x, e.y); if (d < td) { td = d; tg = p; } }
     const leash = dist(e.x, e.y, e.hx, e.hy) > (ty.boss ? 380 : 420);
+    if (ty.survive && e.st !== 0) { e.hp -= dt * ty.hp / 75; if (e.hp <= 0) { e.hp = 0; e.st = 6; e.deadT = now; continue; } }
     if (e.st === 0 || e.st === 1) {
       if (tg && td < ty.aggro && !leash) {
         e.st = 1; e.a = Math.atan2(tg.y - e.y, tg.x - e.x);
@@ -1713,7 +1938,8 @@ function simStep(dt){
       if (mv !== 'charge' && mv !== 'slam' && tg) { e.tx = tg.x; e.ty = tg.y; }
       e.a = Math.atan2(e.ty - e.y, e.tx - e.x);
       e.st = 3; e.t = M.act; e.n++; e.sx = e.x; e.sy = e.y;
-      const dmg = ty.dmg * (ph2 ? 1.2 : 1);
+      const dmg = ty.dmg * (ph2 ? 1.2 : 1) * (e.enr ? 1.4 : 1);
+      if (mv === 'smoke') for (let k = 0; k < (ph2 ? 7 : 3); k++) { const a = e.a + (k - (ph2 ? 3 : 1)) * .5; SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 10, vx:Math.cos(a) * 95, vy:Math.sin(a) * 95, dmg:dmg * .5, life:3.4, c:'#8a8a8a', k:1}); }
       if (mv === 'ring') for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 10, vx:Math.cos(a) * 190, vy:Math.sin(a) * 190, dmg, life:2.2, c:ty.fc || '#c24b7a'}); }
       if (mv === 'shards') for (let k = -1; k <= 1; k++) { const a = e.a + k * .22; SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 10, vx:Math.cos(a) * 280, vy:Math.sin(a) * 280, dmg, life:2, c:ty.fc || '#9fe3ff'}); }
       if (mv === 'shot') SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 14, vx:Math.cos(e.a) * 320, vy:Math.sin(e.a) * 320, dmg, life:1.2, c:'#333'});
@@ -1733,7 +1959,9 @@ function moveE(I, e, dx, dy, d){
 function applyHit(eid, dmg, heavy){
   const e = SIM && SIM.en.find(e => e.id === eid); if (!e || e.st === 6) return;
   const ty = ETYPES[e.type];
-  e.hp -= clamp(dmg, 0, 400);
+  if (ty.peace && !e.ang) { e.ang = 1; if (ty.twin) for (const o of SIM.en) if (o.type === ty.twin) o.ang = 1; }
+  if (ty.survive) { if (e.st === 0) e.st = 1; return; }
+  e.hp -= clamp(dmg, 0, 400) * (1 - (ty.armor && !heavy ? ty.armor : 0));
   if (heavy && !ty.boss && (e.st === 1 || e.st === 0 || e.st === 4)) { e.st = 5; e.t = .45; }
   if (e.st === 0) e.st = 1;
   if (e.hp <= 0) { e.hp = 0; e.st = 6; e.deadT = performance.now(); }
@@ -1741,9 +1969,9 @@ function applyHit(eid, dmg, heavy){
 // compact form sent over the network
 function simPacket(){
   if (!SIM) return null;
-  const I = ISLANDS[SIM.isl], act = SIM.en.filter(e => e.st !== 6 && (e.st !== 0 || e.hp < ETYPES[e.type].hp || Math.abs(e.x - e.hx) + Math.abs(e.y - e.hy) > 4));
-  return {i:SIM.isl, d:SIM.en.filter(e => e.st === 6).map(e => e.id).slice(0, 600), e:act.slice(0, 100).map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty)]),
-    p:SIM.proj.slice(0, 60).map(p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), Math.round(p.dmg)])};
+  const I = ISLANDS[SIM.isl], act = SIM.en.filter(e => e.st !== 6 && (e.st !== 0 || e.ang || e.hp < ETYPES[e.type].hp || Math.abs(e.x - e.hx) + Math.abs(e.y - e.hy) > 4));
+  return {i:SIM.isl, d:SIM.en.filter(e => e.st === 6).map(e => e.id).slice(0, 600), e:act.slice(0, 100).map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty), (e.ang ? 1 : 0) + (e.enr ? 2 : 0)]),
+    p:SIM.proj.slice(0, 60).map(p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), Math.round(p.dmg), p.k || 0])};
 }
 // what everyone sees: refresh EV from the simulation or from the warden's packet
 let lastPkt = null, pktAt = 0;
@@ -1752,18 +1980,18 @@ function refreshView(dt){
   if (wid === S.me.id) { if (!SIM || SIM.isl !== isl) initSim(isl); simStep(dt); }
   else SIM = null;
   let list = null, proj = null;
-  if (SIM) { list = SIM.en.map(e => ({id:e.id, type:e.type, x:e.x, y:e.y, hp:e.hp, st:e.st, a:e.a, n:e.n, mv:e.mv, tx:e.tx, ty:e.ty})); proj = SIM.proj.map(p => ({...p})); }
+  if (SIM) { list = SIM.en.map(e => ({id:e.id, type:e.type, x:e.x, y:e.y, hp:e.hp, st:e.st, a:e.a, n:e.n, mv:e.mv, tx:e.tx, ty:e.ty, ang:e.ang, enr:e.enr})); proj = SIM.proj.map(p => ({...p})); }
   else {
     const w = wid && S.peers.get(wid);
     if (w && w.en && w.en.i === isl) { if (w.en !== lastPkt) { lastPkt = w.en; pktAt = performance.now(); } }
     if (lastPkt && lastPkt.i === isl) {
       const I = ISLANDS[isl], byId = new Map(I.spawns.map(sp => [sp.id, sp])), out = new Map();
-      for (const sp of I.spawns) out.set(sp.id, {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hp:ETYPES[sp.type].hp, st:0});
+      for (const sp of I.spawns) out.set(sp.id, {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hp:ETYPES[sp.type].hp, st:0, ang:0});
       for (const id of lastPkt.d || []) { const e = out.get(id); if (e) { e.st = 6; e.hp = 0; } }
-      for (const a of lastPkt.e) { const sp = byId.get(a[0]); if (sp) out.set(a[0], {id:a[0], type:sp.type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9]}); }
+      for (const a of lastPkt.e) { const sp = byId.get(a[0]); if (sp) out.set(a[0], {id:a[0], type:sp.type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9], ang:(a[10] | 0) & 1, enr:(a[10] | 0) & 2 ? 1 : 0}); }
       list = [...out.values()];
       const age = (performance.now() - pktAt) / 1000;
-      proj = lastPkt.p.map(a => ({id:a[0], x:a[1] + a[3] * age, y:a[2] + a[4] * age, vx:a[3], vy:a[4], dmg:a[5]}));
+      proj = lastPkt.p.map(a => ({id:a[0], x:a[1] + a[3] * age, y:a[2] + a[4] * age, vx:a[3], vy:a[4], dmg:a[5], k:a[6] || 0}));
     }
   }
   if (!list) { list = ISLANDS[isl].spawns.map(sp => ({...freshEnemy(sp)})); proj = []; }
@@ -1781,7 +2009,7 @@ function refreshView(dt){
 // an enemy has just struck: does it hit me?
 function enemyStrike(v, e){
   if (CB.dead || S.sailing) return;
-  const ty = ETYPES[e.type], mv = MOVE_CODE[e.mv], m = S.me, ph2 = ty.boss && e.hp < ty.hp / 2, dmg = ty.dmg * (ph2 ? 1.2 : 1);
+  const ty = ETYPES[e.type], mv = MOVE_CODE[e.mv], m = S.me, ph2 = ty.boss && e.hp < ty.hp / 2, dmg = ty.dmg * (ph2 ? 1.2 : 1) * (e.enr ? 1.4 : 1), hp0 = CB.hp;
   if (mv === 'swing') {
     const d = dist(m.x, m.y, e.x, e.y), a = Math.atan2(m.y - e.y, m.x - e.x), da = Math.abs(((a - e.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (d < ty.reach + 12 && da < 1.2) hurt(dmg, e.x, e.y);
@@ -1791,12 +2019,14 @@ function enemyStrike(v, e){
     const t = clamp(((m.x - ax) * (bx - ax) + (m.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1), 0, 1);
     if (dist(m.x, m.y, ax + (bx - ax) * t, ay + (by - ay) * t) < ty.r + 16) hurt(dmg * 1.2, ax, ay);
   }
+  if (ty.poison && CB.hp < hp0 && !CB.dead) { CB.poison = 4; num('veleno!', m.x, m.y - 64, '#9adf5a'); }
 }
 function enemyDied(e){
   const t = CB.dmgd.get(e.id), ty = ETYPES[e.type];
-  if (t && performance.now() - t < 20000) {
+  if ((t && performance.now() - t < 20000) || (ty.survive && dist(e.x, e.y, S.me.x, S.me.y) < 700 && CB.dead <= 0)) {
     S.prog.gold = (S.prog.gold || 0) + ty.gold; num('+' + ty.gold + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); killEffects(e);
-    if (ty.boss) { S.prog.bosses = S.prog.bosses || {}; S.prog.bosses[S.me.isl] = true; CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()}; }
+    if (ty.boss && e.id % 1000 === 999) { S.prog.bosses = S.prog.bosses || {}; S.prog.bosses[S.me.isl] = true; }
+    if (ty.boss) { mqEvent('boss', e.type); CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()}; }
     saveProg();
   } else if (ty.boss) CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()};
 }
@@ -1873,6 +2103,8 @@ function combatStep(dt){
   if (CB.inv > 0) CB.inv -= dt;
   if (CB.staT > 0) CB.staT -= dt; else CB.sta = Math.min(c.msta, CB.sta + 38 * dt);
   CB.hp = Math.min(CB.hp, c.mhp);
+  if (CB.poison > 0) { CB.poison -= dt; CB.hp -= 3 * dt; if (CB.hp <= 0) die('Il veleno del Velo ti ha finito'); }
+  if (S.me.isl === MOUNT) crownHazards(dt);
   if (CB.kb) { // knockback can push you into the sea
     const nx = m.x + CB.kb.vx * dt, ny = m.y + CB.kb.vy * dt, I = ISLANDS[m.isl];
     { const tt = I.map.at(Math.floor(nx / T), Math.floor(ny / T)); if (tt !== 9 && tt !== 5) { m.x = nx; m.y = ny; } }
@@ -1908,7 +2140,7 @@ function combatStep(dt){
   }
   CB.proj = CB.proj.filter(p => p.life > 0);
   // enemy projectiles hitting me
-  for (const p of CB.eproj) if (!CB.gotHit.has(p.id) && dist(p.x, p.y, m.x, m.y - 14) < 16) { CB.gotHit.add(p.id); hurt(p.dmg, p.x - p.vx, p.y - p.vy); }
+  for (const p of CB.eproj) if (!CB.gotHit.has(p.id) && dist(p.x, p.y, m.x, m.y - 14) < (p.k === 1 ? 34 : 16)) { CB.gotHit.add(p.id); hurt(p.dmg * (p.k === 1 && hasRelic('filtro') ? .4 : 1), p.x - p.vx, p.y - p.vy); }
   if (CB.gotHit.size > 400) CB.gotHit.clear();
   // pick up my wreck
   const D = S.prog.drop;
@@ -1921,6 +2153,7 @@ function actMove(){ const A = CB.act; if (CB.dead > 0) return 0; if (!A) return 
 // --- lighthouses: rest, refill, level up
 function restAt(f){
   const I = ISLANDS[S.me.isl];
+  if (I.faroLock && I.faroLock[f] && !mqDone(I.faroLock[f])) { toast(I.faroLock[f] === 'salita' ? 'Il faro è spento: le chiuse della Corrente sono bloccate. Parla con il Guardiano.' : 'Questo faro non ha ancora una lente. Forse il Guardiano può aiutarti.'); return; }
   S.prog.rest = {isl:S.me.isl, f}; S.prog.faros = S.prog.faros || {};
   if (!S.prog.faros[S.me.isl + ':' + f]) { S.prog.faros[S.me.isl + ':' + f] = 1; toast('Hai acceso il ' + I.faroNames[f] + '!'); }
   saveProg(); resetCombat();
@@ -1993,6 +2226,40 @@ function drawEnemy(v, t){
     if (ty.boss) { // crown of smaller mushrooms
       for (const [mx, mc] of [[-9, '#d63b3b'], [0, '#e8b23a'], [9, '#d63b3b']]) { ctx.fillStyle = '#f4ead4'; ctx.fillRect(mx - 1.2, -45 + b, 2.4, 6); ctx.beginPath(); ctx.ellipse(mx, -45 + b, 4, 3, 0, Math.PI, 0); ctx.closePath(); ctx.fillStyle = mc; ctx.fill(); ctx.stroke(); }
     }
+  } else if (ty.beast === 'serpent') {
+    const sc2 = sc, dirx = Math.cos(v.a) < 0 ? -1 : 1, body = ty.elite ? ['#2a3a6a', '#4a6aa8'] : ['#2f8f8a', '#6fd0c0'];
+    ctx.translate(x, y); ctx.scale(sc2 * dirx, sc2); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 5, 0, 0, 7); ctx.fill();
+    const wv = t / 160 + v.id;
+    for (let k = 5; k >= 0; k--) { const px = -k * 6, py = -8 + Math.sin(wv - k * .9) * 4 - (k === 0 ? 6 : 0), r = 7 - k * .7;
+      ctx.fillStyle = body[0]; ctx.beginPath(); ctx.arc(px, py, r + 1.2, 0, 7); ctx.fill(); ctx.fillStyle = k % 2 ? body[1] : body[0]; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = body[1]; ctx.beginPath(); ctx.moveTo(-2, -18); ctx.lineTo(-8, -26); ctx.lineTo(-10, -16); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(4, -16, 2.6, 0, 7); ctx.fill(); ctx.fillStyle = ty.elite ? '#ff4a2a' : '#1a1a1a'; ctx.beginPath(); ctx.arc(4.8, -16, 1.4, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(6, -11); ctx.lineTo(7, -9); ctx.moveTo(4, -11); ctx.lineTo(5, -9); ctx.stroke();
+  } else if (ty.beast === 'crab') {
+    ctx.translate(x, y); ctx.scale(sc, sc); ctx.lineJoin = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.5;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 6, 0, 0, 7); ctx.fill();
+    const l = Math.sin(ph * 2) * 2;
+    ctx.strokeStyle = '#5a2a1a'; ctx.lineWidth = 3; for (const sx2 of [-1, 1]) for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(sx2 * 10, -8 + k * 3); ctx.lineTo(sx2 * (18 + k), -2 + k * 2 + (k % 2 ? l : -l)); ctx.stroke(); }
+    ctx.strokeStyle = OUT; ctx.lineWidth = 1.5;
+    const sh = ctx.createLinearGradient(0, -24, 0, -4); sh.addColorStop(0, '#9a8a7a'); sh.addColorStop(1, '#5a4a3a'); ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.ellipse(0, -12, 17, 11, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7a6a5a'; for (const [bx, by] of [[-7, -16], [5, -18], [0, -10], [9, -11]]) { ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, 7); ctx.fill(); }
+    for (const sx2 of [-1, 1]) { ctx.fillStyle = '#c8502a'; ctx.beginPath(); ctx.ellipse(sx2 * 22, -18, 8, 6, sx2 * .4, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx2 * 26, -22); ctx.lineTo(sx2 * 32, -27); ctx.lineTo(sx2 * 28, -18); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = '#111'; ctx.fillRect(-5, -24, 2, 5); ctx.fillRect(3, -24, 2, 5); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(-4, -25, 2, 0, 7); ctx.arc(4, -25, 2, 0, 7); ctx.fill();
+  } else if (ty.beast === 'turtle') {
+    ctx.translate(x, y); ctx.scale(Math.cos(v.a) < 0 ? -1 : 1, 1); ctx.lineJoin = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+    const b = Math.sin(t / 500) * 3;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 80, 18, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#4a7a8a'; for (const [fx2, fy2] of [[-52, -8], [48, -6], [-40, 4], [40, 6]]) { ctx.beginPath(); ctx.ellipse(fx2, fy2 + b * .3, 22, 9, fx2 < 0 ? .3 : -.3, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.ellipse(70, -30 + b, 20, 16, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(78, -34 + b, 5, 0, 7); ctx.fill(); ctx.fillStyle = '#0a3a5a'; ctx.beginPath(); ctx.arc(80, -34 + b, 2.6, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(160,230,255,.85)'; ctx.beginPath(); ctx.arc(79, -24 + b, 1.8, 0, 7); ctx.fill(); // a tear
+    const shg = ctx.createRadialGradient(-10, -60 + b, 10, 0, -40 + b, 80); shg.addColorStop(0, '#7a9a8a'); shg.addColorStop(1, '#3a5a5a'); ctx.fillStyle = shg;
+    ctx.beginPath(); ctx.ellipse(0, -38 + b, 66, 42, 0, Math.PI, 0); ctx.lineTo(66, -30 + b); ctx.quadraticCurveTo(0, -18 + b, -66, -30 + b); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#2a4a4a'; ctx.lineWidth = 1.5; for (const [hx, hy2] of [[-30, -52], [0, -64], [30, -52], [-14, -40], [16, -40]]) { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * 7; ctx.lineTo(hx + Math.cos(a) * 12, hy2 + b + Math.sin(a) * 9); } ctx.closePath(); ctx.stroke(); }
+    ctx.strokeStyle = '#c8e8f0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-40, -62 + b); ctx.lineTo(-10, -48 + b); ctx.lineTo(-22, -40 + b); ctx.stroke(); // the old scar
+    ctx.fillStyle = '#9fe3ff'; ctx.shadowColor = '#9fe3ff'; ctx.shadowBlur = 8; for (const [gx, gy] of [[-44, -40], [36, -60], [10, -72], [50, -40]]) { ctx.beginPath(); ctx.arc(gx, gy + b, 3, 0, 7); ctx.fill(); } ctx.shadowBlur = 0;
   } else if (ty.beast === 'wolf') {
     ctx.translate(x, y); ctx.scale((Math.cos(v.a) < 0 ? -1 : 1) * sc, sc); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.4;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 5, 0, 0, 7); ctx.fill();
@@ -2097,7 +2364,8 @@ function drawCombatWorld(t){
   }
 }
 function drawProjectiles(){
-  for (const p of CB.eproj) { ctx.fillStyle = p.c || '#c24b7a'; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  for (const p of CB.eproj) if (p.k === 1) { const k = performance.now() / 300 + p.id; ctx.fillStyle = 'rgba(110,110,115,.55)'; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.arc(p.x + Math.cos(k + j * 1.6) * 12, p.y + Math.sin(k + j * 1.6) * 8, 18 + j * 3, 0, 7); ctx.fill(); } }
+  for (const p of CB.eproj) if (p.k !== 1) { ctx.fillStyle = p.c || '#c24b7a'; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke(); }
   for (const p of CB.proj) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); }
   for (const p of peerShots) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); }
   if (CB.wave) { const k = (performance.now() - CB.wave.at) / 400; if (k < 1) { ctx.strokeStyle = CB.wave.c; ctx.globalAlpha = 1 - k; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(S.me.x, S.me.y - 10, 20 + k * 80, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
@@ -2134,15 +2402,15 @@ function drawHUD(t){
   bar(y + 18, CB.sta / c.msta, '#5adf7a', 'Stamina');
   ctx.fillStyle = '#f6e7c1'; ctx.font = '18px VT323, monospace'; ctx.textAlign = 'left';
   const sk = S.me.cust.fruit ? (CB.skillT > performance.now() ? ' · Frutto tra ' + Math.ceil((CB.skillT - performance.now()) / 1000) + 's' : ' · Frutto pronto (F)') : '';
-  ctx.fillText('Rum ' + CB.flasks + ' (Q) · ' + (S.prog.gold || 0) + ' dobloni · Taglia ' + fmtB(S.prog.bounty) + sk, x, y + 50);
+  ctx.fillText('Rum ' + CB.flasks + ' (Q) · ' + (S.prog.gold || 0) + ' dobloni · Taglia ' + fmtB(S.prog.bounty) + sk + (CB.poison > 0 ? ' · AVVELENATO' : ''), x, y + 50);
   ctx.font = '15px VT323, monospace'; ctx.fillStyle = 'rgba(246,231,193,.8)';
   ctx.fillText(TOUCH ? 'Tocca per camminare · pulsanti a destra' : 'Clic sinistro: colpo · destro: colpo pesante · Spazio: schivata · E: parla', x, y + 66);
   // boss bar
   for (const v of EV.values()) {
     const ty = ETYPES[v.type];
-    if (ty.boss && v.st !== 6 && dist(v.rx, v.ry, S.me.x, S.me.y) < 420) {
+    if (ty.boss && v.st !== 6 && !(ty.peace && !v.ang) && dist(v.rx, v.ry, S.me.x, S.me.y) < 420) {
       const bw = Math.min(560, W - 40), bx = (W - bw) / 2, by = H - 130;
-      ctx.fillStyle = '#fff'; ctx.font = '400 14px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(ty.n, W / 2, by - 8); ctx.fillText(ty.n, W / 2, by - 8);
+      ctx.fillStyle = '#fff'; ctx.font = '400 14px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a0c'; const bn = ty.n + (v.enr ? ' (FURIOSO)' : '') + (ty.survive ? ' · resisti!' : ''); ctx.strokeText(bn, W / 2, by - 8); ctx.fillText(bn, W / 2, by - 8);
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, by, bw, 12); ctx.fillStyle = '#b8231a'; ctx.fillRect(bx, by, bw * v.hp / ty.hp, 12);
       break;
     }
@@ -2231,6 +2499,21 @@ function renderClimb(t, p){
   const txt = p < .8 ? 'La Corrente a Spirale vi solleva verso la Soglia...' : 'Giù dalla Soglia! Tenetevi forte!';
   m.strokeText(txt, W / 2, H * .9); m.fillText(txt, W / 2, H * .9);
 }
+function drawRock(k){
+  ctx.save();
+  if (k.t > 0) { const f = 1 - k.t / 1.1; ctx.fillStyle = `rgba(30,20,10,${.2 + f * .35})`; ctx.beginPath(); ctx.ellipse(k.x, k.y, 36 * (.4 + f * .6), 14 * (.4 + f * .6), 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(230,60,40,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(k.x, k.y, 36, 14, 0, 0, 7); ctx.stroke();
+    const yy = k.y - k.t * 400; ctx.fillStyle = '#7a776e'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(k.x, yy - 14, 16, 13, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+  else { ctx.fillStyle = 'rgba(200,190,170,.6)'; ctx.beginPath(); ctx.arc(k.x, k.y, 30 + (-k.t) * 60, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function drawSpotProp(id, x, y, t){
+  const k = id.replace(/\d+$/, ''); ctx.save(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.4;
+  if (k === 'chiusa') { ctx.fillStyle = '#6b6b6b'; ctx.fillRect(x - 14, y - 26, 28, 26); ctx.strokeRect(x - 14, y - 26, 28, 26); ctx.fillStyle = '#9a6a3a'; ctx.beginPath(); ctx.arc(x, y - 14, 8, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillRect(x - 1, y - 24, 2, 20); }
+  else if (k === 'conch') { ctx.fillStyle = '#f4d0c0'; ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x, y - 22, x + 10, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (k === 'disperso') { ctx.fillStyle = '#4a4a55'; ctx.fillRect(x - 12, y - 6, 24, 6); ctx.strokeRect(x - 12, y - 6, 24, 6); ctx.fillStyle = '#f4f1ea'; ctx.beginPath(); ctx.ellipse(x + 14, y - 4, 5, 4, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+  else { ctx.fillStyle = k === 'lente' ? '#bff3fa' : k === 'rapporto' || k === 'relitto' ? '#f3e2b8' : k === 'trofeo' ? '#f2b632' : '#8a8a8a'; ctx.fillRect(x - 7, y - 12, 14, 12); ctx.strokeRect(x - 7, y - 12, 14, 12); }
+  ctx.restore(); sparkle(x, y - 20, t);
+}
 // ---------------------------------------------------------------- island minimap
 $('mini').addEventListener('click', () => $('mini').classList.toggle('big'));
 let miniAt = 0;
@@ -2242,7 +2525,7 @@ function drawMini(t){
   c.font = '11px VT323, monospace'; c.textAlign = 'center';
   for (const v of I.villages) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(v.name, v.x * T * sc + .5, (v.y - 12) * T * sc + .5); c.fillStyle = FACTIONS[v.fac].c; c.fillText(v.name, v.x * T * sc, (v.y - 12) * T * sc); }
   I.faros.forEach(([x, y], i) => P(x, y, 2.5, (S.prog.faros || {})[S.me.isl + ':' + i] ? '#ffe36a' : '#8a8a8a', '#1d120a'));
-  if (!(S.prog.bosses || {})[S.me.isl]) { const b = I.spawns[I.spawns.length - 1]; c.fillStyle = '#e8452c'; c.font = 'bold 11px sans-serif'; c.fillText('☠', b.x * sc, b.y * sc + 4); }
+  if (!(S.prog.bosses || {})[S.me.isl]) { const b = I.spawns.find(sp => sp.id % 1000 === 999); c.fillStyle = '#e8452c'; c.font = 'bold 11px sans-serif'; c.fillText('☠', b.x * sc, b.y * sc + 4); }
   const o = objective(); if (o) P(o.x, o.y, 3 + Math.sin(t / 200) * 1.2, '#ff4fa0', '#fff');
   for (const p of S.peers.values()) if (p.isl === S.me.isl && !S.sailing) P(p.x, p.y, 3, p.color || '#4fc3f7', '#fff');
   P(S.me.x, S.me.y, 3.5, '#ffffff', '#1d120a');
@@ -2298,6 +2581,11 @@ function render(t){
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) {
     const [sx, sy] = I.spots[q.spot]; ents.push({y:sy * T, draw:() => sparkle(sx * T, sy * T - 10, t)});
   }
+  if (m.isl === MOUNT) {
+    for (const id of mqSpots()) { const [sx, sy] = I.spots[id]; if (inView(sx * T, sy * T)) ents.push({y:sy * T, draw:() => drawSpotProp(id, sx * T, sy * T, t)}); }
+    for (const v of EV.values()) { const ty = ETYPES[v.type]; if (ty.peace && !v.ang && v.st !== 6 && inView(v.rx, v.ry)) ents.push({y:v.ry + 1, draw:() => label(ty.n, v.rx, v.ry + 16, '#fff', '#2f6a5a')}); }
+    for (const k of CB.rocks || []) ents.push({y:k.y, draw:() => drawRock(k)});
+  }
   for (const [id, p] of S.peers) if (p.isl === m.isl) {
     // smooth remote movement
     const sm = smooth.get(id) || {x:p.x, y:p.y, ph:0}; sm.x += (p.x - sm.x) * .2; sm.y += (p.y - sm.y) * .2; if (p.moving) sm.ph += .2; smooth.set(id, sm);
@@ -2309,9 +2597,12 @@ function render(t){
   compEnts(ents, 'me', m.x, m.y, S.me.comps, m.phase || 0, t);
   ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
   drawProjectiles();
-  if (m.cust.pw === 'eco') { const o = objective(); if (o) { const a = Math.atan2(o.y - m.y, o.x - m.x), d = dist(o.x, o.y, m.x, m.y);
+  if (m.cust.pw === 'eco' || hasRelic('bussola')) { const o = objective(); if (o) { const a = Math.atan2(o.y - m.y, o.x - m.x), d = dist(o.x, o.y, m.x, m.y);
     if (d > 70) { ctx.save(); ctx.translate(m.x + Math.cos(a) * 34, m.y - 16 + Math.sin(a) * 34); ctx.rotate(a); ctx.fillStyle = 'rgba(208,138,255,.9)'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore(); } } }
   if (I.theme === 'mount') drawMist(t);
+  if (CB.gust) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; const a = Math.atan2(CB.gust.vy, CB.gust.vx); for (let k = 0; k < 12; k++) { const ox = m.x + ((hsh(k, 3, 5) - .5) * 700), oy = m.y + ((hsh(k, 4, 5) - .5) * 500), f = (t / 300 + k * .3) % 1 * 80; ctx.beginPath(); ctx.moveTo(ox + Math.cos(a) * f, oy + Math.sin(a) * f); ctx.lineTo(ox + Math.cos(a) * (f + 40), oy + Math.sin(a) * (f + 40)); ctx.stroke(); } }
+  { const h = [...EV.values()].find(v => v.type === 'cacciatore' && v.st !== 6 && v.hp < ETYPES.cacciatore.hp / 2 && v.st !== 0 && dist(v.rx, v.ry, m.x, m.y) < 600);
+    if (h) { const g = ctx.createRadialGradient(m.x, m.y - 20, 60, m.x, m.y - 20, 260); g.addColorStop(0, 'rgba(70,70,75,0)'); g.addColorStop(1, 'rgba(70,70,75,.85)'); ctx.fillStyle = g; ctx.fillRect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, VIEW.y1 - VIEW.y0); } }
   if (S.target && !S.target.then) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(S.target.x, S.target.y, 10, 5, 0, 0, 7); ctx.stroke(); }
   ctx.restore();
   ctx = mainCtx;
@@ -2404,5 +2695,5 @@ function loop(t){
 requestAnimationFrame(loop);
 
 // test hook
-window.__mds = {drawPirate, toLook, cleanLook, ETYPES_LOOK: () => ETYPES, S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard, CB, EV, doAct, get SIM(){ return SIM; }, ETYPES};
+window.__mds = {drawPirate, toLook, cleanLook, ETYPES_LOOK: () => ETYPES, S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard, CB, EV, doAct, get SIM(){ return SIM; }, ETYPES, mqSpot, mqEvent, mqDone, mqTalk, restAt, MQ};
 }
