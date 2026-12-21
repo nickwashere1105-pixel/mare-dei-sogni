@@ -77,6 +77,12 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 .srow .val{font-weight:800;font-size:14px;text-align:right}
 .wslot{margin-top:8px}
 .star{color:#c99a1a}
+#lvl{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,20,30,.6);padding:12px}
+#lvl .sheet{width:min(520px,100%);background:var(--paper);border:4px solid var(--gold);border-radius:16px;padding:18px}
+#lvl h2{font-size:40px;color:var(--wood)}
+#lvl .srow{grid-template-columns:100px 0 minmax(0,1fr) 54px 40px}
+#pad{position:fixed;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,64px);gap:8px}
+#pad button{min-height:56px;padding:4px;font-size:13px;border-radius:50%;width:64px;height:64px}
 /* hud */
 #hud{position:fixed;left:10px;top:10px;right:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;align-items:flex-start}
 .panel{background:rgba(246,231,193,.94);border:3px solid var(--wood);border-radius:12px;padding:8px 12px;pointer-events:auto;box-shadow:0 4px 0 rgba(0,0,0,.25)}
@@ -100,8 +106,8 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 #dlg .more{font-size:13px;opacity:.7;text-align:right}
 /* action */
 #act{position:fixed;right:16px;bottom:16px}
-#chatbtn{position:fixed;left:16px;bottom:16px}
-#chat{position:fixed;left:16px;bottom:16px;width:min(420px,calc(100% - 32px));display:flex;gap:8px}
+#chatbtn{position:fixed;left:16px;bottom:112px}
+#chat{position:fixed;left:16px;bottom:112px;width:min(420px,calc(100% - 32px));display:flex;gap:8px}
 #chat input{flex:1}
 /* map */
 #map{position:fixed;inset:0;background:rgba(8,50,79,.75);display:grid;place-items:center;padding:12px}
@@ -230,7 +236,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
   <div class="panel" id="where"><h2 id="isl">Porto Ancora</h2><div id="code" title="Clicca per copiare il link">Stanza <b id="codev"></b> · copia link</div><div id="crew"></div></div>
   <div class="panel" id="log"><h3>Diario <button id="logbtn" class="alt">apri</button></h3><div class="body"><div class="goal" id="goal"></div><ul id="steps"></ul></div></div>
 </div>
-<button id="act" class="hide">Parla (E)</button>
+<button id="act" class="hide" style="bottom:170px">Parla (E)</button>
 <button id="chatbtn" class="alt hide">Chat</button>
 <button id="dashbtn" class="hide" style="position:fixed;right:16px;bottom:76px">Scatto (Maiusc)</button>
 <form id="chat" class="hide"><input id="chatin" maxlength="80" placeholder="Scrivi alla ciurma…" autocomplete="off"><button>Invia</button></form>
@@ -241,6 +247,8 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 <div id="sail" class="hide"><h2 id="sailt">Si salpa!</h2></div>
 <div id="end" class="hide"><div class="sheet"><h2>Ciurma leggendaria!</h2><p id="endt"></p><button id="endok">Continua a esplorare</button></div></div>
 <div id="card" class="hide" role="dialog"><canvas id="cardc" width="110" height="130"></canvas><div style="flex:1"><h3 id="cardn"></h3><div id="cardt"></div><button id="cardok" class="alt" style="margin-top:8px">Chiudi</button></div></div>
+<div id="lvl" class="hide" role="dialog"><div class="sheet"><h2>Il faro</h2><p>Hai riposato: vita e rum ricaricati, e tornerai qui se affondi. Spendi i dobloni per diventare più forte.</p><p id="lvlgold" style="font-weight:800"></p><div id="lvlrows"></div><button id="lvlok" style="margin-top:10px">Riprendi il viaggio</button></div></div>
+<div id="pad" class="hide"><button data-a="light">Colpo</button><button data-a="heavy">Pesante</button><button data-a="roll" class="alt">Schiva</button><button data-a="heal" class="alt">Rum</button><button data-a="skill" class="alt">Frutto</button></div>
 <div id="toast"></div>
 
 <script src="mqtt.min.js"></script>

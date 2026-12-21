@@ -557,12 +557,16 @@ function sanitize(s){
     moving:!!s.moving, vote:(s.vote === null || s.vote === undefined) ? null : clamp(num(s.vote) | 0, 0, 4), msg:str(s.msg, 80), msgT:num(s.msgT), n:clamp(num(s.n) | 0, 0, 3), done:!!s.done,
     pw:PW[s.pw] ? s.pw : '', fruit:FRUIT[s.fruit] || s.fruit === 'custom' ? s.fruit : '', fc:HEX.test(s.fc) ? s.fc : '', rl:str(s.rl, 20), rl2:str(s.rl2, 20),
     pc:{fn:str(pcs.fn, 60), ep:str(pcs.ep, 45), age:clamp(num(pcs.age) | 0, 0, 120), clan:str(pcs.clan, 90), race:str(pcs.race, 80), move:str(pcs.move, 40), roles:str(pcs.roles, 50), style:str(pcs.style, 50), wp:str(pcs.wp, 200), fruit:str(pcs.fruit, 220), type:str(pcs.type, 20), hp:num(pcs.hp) | 0, st:stt},
+    hp:clamp(num(s.hp), 0, 9999), mhp:clamp(num(s.mhp), 0, 9999), dead:!!s.dead,
+    ac:Array.isArray(s.ac) && s.ac.length === 3 ? s.ac.map(v => num(v) | 0) : null,
+    hits:Array.isArray(s.hits) ? s.hits.slice(-16).filter(h => Array.isArray(h) && h.length === 4).map(h => [num(h[0]) | 0, num(h[1]) | 0, clamp(num(h[2]), 0, 400), h[3] ? 1 : 0]) : [],
+    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, 4), e:s.en.e.slice(0, 40).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
     comps:Array.isArray(s.comps) ? s.comps.slice(0, 3).map(c => ({n:str(c && c.n, 30), lk:cleanLook(c && c.lk), f:c && FRUIT[c.f] ? c.f : '', fc:c && HEX.test(c.fc) ? c.fc : ''})) : [], bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
 }
 function myState(){
   const m = S.me;
   return {name:m.name, char:m.char, isl:S.sailing ? -1 : m.isl, x:Math.round(m.x), y:Math.round(m.y), dir:m.dir, moving:m.moving, vote:m.vote,
-    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, fruit:m.cust.fruit, fc:m.cust.fc, rl:m.cust.rl, rl2:m.cust.rl2, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk, pc:m.pc, comps:m.comps};
+    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, fruit:m.cust.fruit, fc:m.cust.fc, rl:m.cust.rl, rl2:m.cust.rl2, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk, pc:m.pc, comps:m.comps, hp:Math.max(0, Math.round(CB.hp)), mhp:cstats().mhp, dead:CB.dead > 0, ac:CB.ac, hits:CB.hitsOut, en:simPacket()};
 }
 // msgT is sent as "age-adjusted": we send msg with a counter so receivers time it locally
 const bubbleSeen = new Map(); // id -> {msg, t}
@@ -815,6 +819,7 @@ async function begin(mode){
   S.me.cid = cur.id; S.me.lk = charLook(cur); S.me.pc = pirateCard(cur);
   S.me.cust = {pw:PW[cur.fruit] ? cur.fruit : '', fruit:cur.fruit, fc:(fruitInfo(cur) || {}).col || '', rl:cur.rl1, rl2:cur.rl2, bg:cur.bgx.trim() || cur.bgSel, st:STYLE[cur.style][1], dr:cur.dr.trim(), stats:st};
   S.me.comps = roster.filter(c => c.ctrl === 'npc').slice(0, 3).map(c => ({n:(c.name || 'Compagno').slice(0, 30), lk:charLook(c), f:c.fruit, fc:(fruitInfo(c) || {}).col || ''}));
+  S.me.wp = cur.wp.slice(); S.me.style = cur.style; S.me.cfc = cur.cf.c;
   S.me.name = name; S.me.char = cur.dream; S.code = code; S.me.id = Net.myId;
   loadProg();
   ISLANDS.forEach((I, i) => renderIsland(i));
@@ -825,8 +830,9 @@ async function begin(mode){
   const crewIsl = [...S.peers.values()].map(p => p.isl).filter(v => v >= 0);
   const isl = crewIsl.length ? mode0(crewIsl) : 0;
   land(isl, true);
+  resetCombat(); CB.eproj = [];
   history.replaceState(null, '', '#' + code);
-  $('title').classList.add('hide'); $('hud').classList.remove('hide'); $('chatbtn').classList.remove('hide');
+  $('title').classList.add('hide'); $('hud').classList.remove('hide'); $('chatbtn').classList.remove('hide'); if (TOUCH) $('pad').classList.remove('hide');
   $('codev').textContent = code;
   S.started = true;
   if (!S.prog.intro) setTimeout(() => toast('Parla con Nonna Perla nella taverna per iniziare!'), 600);
@@ -847,6 +853,7 @@ function land(isl, first){
   const off = (Object.keys(CH).indexOf(S.me.char) - 2) * 14;
   S.me.x = (I.dock.x + 1) * T + off; S.me.y = (I.dock.y0 - 0.5) * T;
   S.me.vote = null; S.target = null;
+  EV.clear(); SIM = null; lastPkt = null; CB.proj = []; CB.eproj = []; CB.act = null; CB.kb = null;
   $('isl').textContent = I.name;
   if (!first) toast('Benvenuti a ' + I.name + '!');
   updateLog();
@@ -953,6 +960,7 @@ function interactables(){
   const I = ISLANDS[S.me.isl], out = [];
   for (const n of I.npcs) out.push({kind:'npc', x:n.x * T, y:n.y * T, label:'Parla con ' + n.name, go:() => talkTo(n), n});
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; out.push({kind:'spot', x:sx * T, y:sy * T, label:'Raccogli', go:() => interactSpot(q)}); }
+  I.faros.forEach((f, i) => out.push({kind:'faro', x:f[0], y:f[1], label:'Riposa al faro', go:() => restAt(i)}));
   out.push({kind:'ship', x:(I.dock.x + 1) * T, y:(I.dock.y1 - .5) * T, label:'Sali sulla nave', go:openMap});
   if (I.chest) out.push({kind:'chest', x:I.chest[0] * T, y:(I.chest[1] + 1) * T, label:'Apri il forziere', go:openChest});
   return out;
@@ -1021,7 +1029,12 @@ addEventListener('keydown', e => {
   if (!S.started || typing()) return;
   const k = e.key.toLowerCase();
   if (k === 'enter' || k === 't') { e.preventDefault(); openChat(); return; }
-  if (k === 'e' || k === ' ') { e.preventDefault(); interact(); return; }
+  if (k === 'e') { e.preventDefault(); interact(); return; }
+  if (k === ' ' || k === 'l') { e.preventDefault(); if (S.dialog) nextLine(); else doAct('roll'); return; }
+  if (k === 'j') { doAct('light'); return; }
+  if (k === 'k') { doAct('heavy'); return; }
+  if (k === 'q') { doAct('heal'); return; }
+  if (k === 'f') { doAct('skill'); return; }
   if (k === 'escape') { $('map').classList.add('hide'); S.me.vote = null; return; }
   if (k === 'shift') { dash(); return; }
   S.keys[k] = true; S.target = null;
@@ -1038,10 +1051,15 @@ cv.addEventListener('pointerdown', e => {
   // tap on interactable?
   for (const it of interactables()) if (dist(it.x, it.y - 16, wx, wy) < 26) {
     if (dist(it.x, it.y, S.me.x, S.me.y) < 54) { it.go(); return; }
-    S.target = {x:it.x, y:it.y + 6, then:it}; return;
+    if (e.pointerType !== 'mouse') { S.target = {x:it.x, y:it.y + 6, then:it}; return; }
   }
+  if (e.pointerType === 'mouse') { S.aim = Math.atan2(wy - (S.me.y - 16), wx - S.me.x); doAct(e.button === 2 ? 'heavy' : 'light'); return; }
+  S.aim = null;
   S.target = {x:wx, y:wy};
 });
+cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !S.started) return; const wx = (e.clientX - W / 2) / zoom + cam.x, wy = (e.clientY - H / 2) / zoom + cam.y; S.aim = Math.atan2(wy - (S.me.y - 16), wx - S.me.x); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+$('pad').addEventListener('pointerdown', e => { const b = e.target.closest('button[data-a]'); if (b) { e.preventDefault(); doAct(b.dataset.a); } });
 function dash(){
   if (S.me.cust.pw !== 'vento' || S.dashCd > performance.now()) return;
   S.dash = .22; S.dashCd = performance.now() + 1200;
@@ -1094,17 +1112,21 @@ function update(dt){
       else { dx = tx / d; dy = ty / d; }
     }
   }
+  combatStep(dt);
+  const amul = actMove();
+  if (!amul) { dx = 0; dy = 0; }
   const len = Math.hypot(dx, dy);
   m.moving = len > 0;
+  if (CB.act && CB.act.k !== 'roll') { const a = CB.act.ang; m.dir = Math.abs(Math.cos(a)) > .6 ? Math.sign(Math.cos(a)) : Math.sin(a) < 0 ? 2 : 0; }
   if (len) {
     dx /= len; dy /= len;
     if (S.dash > 0) S.dash -= dt;
-    const sp = SPEED * perk.speed(m) * (S.dash > 0 ? 3 : 1), nx = m.x + dx * sp * dt, ny = m.y + dy * sp * dt;
+    const sp = SPEED * perk.speed(m) * amul * (S.dash > 0 ? 3 : 1), nx = m.x + dx * sp * dt, ny = m.y + dy * sp * dt;
     let moved = false;
     if (canStand(nx, m.y)) { m.x = nx; moved = true; }
     if (canStand(m.x, ny)) { m.y = ny; moved = true; }
     if (!moved && S.target) S.target = null;
-    m.dir = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : dy < 0 ? 2 : 0;
+    if (!CB.act) m.dir = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : dy < 0 ? 2 : 0;
     m.phase = (m.phase || 0) + dt * 12;
   }
   // boulder pushing: open when enough crew stands near it
@@ -1124,6 +1146,7 @@ function update(dt){
     S.sailing.t += dt;
     if (S.sailing.t > sailTime()) { const d = S.sailing.dest; S.sailing = null; $('sail').classList.add('hide'); land(d); }
   }
+  refreshView(dt); peerActions(dt);
   checkSail();
   if (!$('map').classList.contains('hide')) drawMap();
   $('dashbtn').classList.toggle('hide', m.cust.pw !== 'vento');
@@ -1132,6 +1155,464 @@ function update(dt){
   if (S.near) { act.classList.remove('hide'); act.textContent = S.near.label + ' (E)'; } else act.classList.add('hide');
   // crew panel
 }
+
+// ---------------------------------------------------------------- combat (souls-like)
+// One player per island (the lowest id there) simulates that island's enemies and sends their state.
+// Each player decides on their own if an enemy strike hits them, and sends the hits they land.
+const ETYPES = {
+  bandito:{n:'Bandito', hp:34, sp:105, dmg:11, r:13, reach:36, aggro:200, gold:8, look:{skin:'#d9a982', hair:'#2a1a0c', shirt:'#7a4a2a', pants:'#2a2a2a', hat:'bandana', hatc:'#9a2a2a', wp:'sciabola'}},
+  mozzo:{n:'Mozzo della Marina', hp:48, sp:72, dmg:14, r:13, reach:40, aggro:210, gold:12, look:{skin:'#f1c9a5', hair:'#5a3a1a', shirt:'#9aa6b2', pants:'#33404d', hat:'navy', wp:'sciabola'}},
+  fuciliere:{n:'Fuciliere', hp:36, sp:60, dmg:12, r:13, reach:250, ranged:true, aggro:260, gold:15, look:{skin:'#e8b890', hair:'#2a1a0c', shirt:'#9aa6b2', pants:'#33404d', hat:'navy', wp:'pistola'}},
+  spora:{n:'Fungo Errante', hp:42, sp:55, dmg:12, r:14, reach:36, aggro:180, gold:10, beast:'shroom'},
+  lupo:{n:'Lupo delle Nevi', hp:50, sp:125, dmg:14, r:14, reach:36, aggro:230, gold:14, beast:'wolf'},
+  scheletro:{n:'Scheletro Maledetto', hp:64, sp:78, dmg:18, r:13, reach:42, aggro:220, gold:20, look:{skin:'#ece6d6', hair:'#ece6d6', shirt:'#3a3030', pants:'#2a2222', hat:'tricorn', hatc:'#1a1414', wp:'sciabola', style:'bald'}},
+  // bosses
+  ruggine:{n:'Capo Ruggine, re dei banditi', boss:true, hp:320, sp:85, dmg:16, r:20, reach:52, aggro:260, gold:150, scale:1.5, moves:['swing', 'swing', 'charge'], look:{skin:'#c98a5a', hair:'#8a3a1a', shirt:'#5a2a1a', pants:'#2a2a2a', hat:'tricorn', hatc:'#5a3a1a', wp:'spadone', ex:'patch'}},
+  madre:{n:'Madre Spora', boss:true, hp:750, sp:45, dmg:20, r:30, reach:70, aggro:300, gold:400, scale:2.4, beast:'shroom', moves:['slam', 'ring', 'swing', 'shards']},
+  ferraglia:{n:'Vice-Ammiraglio Ferraglia', boss:true, hp:950, sp:80, dmg:24, r:24, reach:64, aggro:300, gold:600, scale:1.9, moves:['swing', 'charge', 'slam', 'swing'], look:{skin:'#e8b890', hair:'#ddd', shirt:'#f4f4f4', pants:'#33404d', hat:'navy', wp:'spadone', ex:'beard'}},
+  zanna:{n:'Re Zanna di Brina, Signore della Guerra', boss:true, hp:1100, sp:95, dmg:24, r:22, reach:60, aggro:300, gold:800, scale:1.8, moves:['shards', 'charge', 'ring', 'swing'], look:{skin:'#cfe3f0', hair:'#ffffff', shirt:'#2f5a8a', pants:'#1e2a3a', hat:'band', hatc:'#9fe3ff', wp:'spadone', ex:'scar'}, fc:'#d8f4ff'},
+  barbacenere:{n:'Barbacenere, Imperatore dei Mari', boss:true, hp:1600, sp:90, dmg:28, r:26, reach:70, aggro:320, gold:2000, scale:2.1, moves:['slam', 'charge', 'ring', 'shards', 'swing'], look:{skin:'#b07a50', hair:'#3a3a3a', shirt:'#1a1a1a', pants:'#3a1a1a', hat:'tricorn', hatc:'#111', wp:'ancora', ex:'beard'}, fc:'#ff7a2a'},
+};
+const SPAWNS = [
+  {list:[['bandito', 3]], boss:['ruggine', [40, 14]]},
+  {list:[['spora', 5], ['bandito', 2]], boss:['madre', [33, 9]]},
+  {list:[['mozzo', 4], ['fuciliere', 3]], boss:['ferraglia', [40, 17]]},
+  {list:[['lupo', 5], ['mozzo', 2]], boss:['zanna', [34, 13]]},
+  {list:[['scheletro', 6]], boss:['barbacenere', [25, 18]]},
+];
+const MOVES = {
+  swing:{wind:.6, act:.15, rec:.6, range:1},
+  slam:{wind:1.0, act:.15, rec:.9, range:1.6},
+  charge:{wind:.7, act:.45, rec:.8, range:5},
+  ring:{wind:.9, act:.1, rec:.9, range:6},
+  shards:{wind:.65, act:.1, rec:.7, range:6},
+  shot:{wind:.8, act:.1, rec:1.2, range:1},
+};
+const MOVE_CODE = Object.keys(MOVES), ST = ['idle', 'chase', 'wind', 'act', 'rec', 'stag', 'dead'];
+// reachable tiles from each dock, for spawns, lighthouses and bosses
+ISLANDS.forEach((I, i) => {
+  const M = I.map, seen = new Set(), st = [[I.dock.x, I.dock.y0]];
+  const ok = (x, y) => { const t = M.at(x, y); return t !== 0 && t !== 9 && !(I.cave && Math.floor(I.cave.x) === x && Math.floor(I.cave.y) === y); };
+  seen.add(I.dock.y0 * MW + I.dock.x);
+  while (st.length) { const [x, y] = st.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = ny * MW + nx; if (!seen.has(k) && ok(nx, ny)) { seen.add(k); st.push([nx, ny]); } } }
+  const tiles = [...seen].map(k => [k % MW, Math.floor(k / MW)]).filter(([x, y]) => M.at(x, y) !== 4);
+  const snap = (tx, ty) => { let b = tiles[0], bd = 1e9; for (const t of tiles) { const d = dist(t[0], t[1], tx, ty); if (d < bd) { bd = d; b = t; } } return [(b[0] + .5) * T, (b[1] + .5) * T]; };
+  const sp = SPAWNS[i], r = rng(I.seed + 99), dock = [I.dock.x, I.dock.y0];
+  const boss = snap(...sp.boss[1]);
+  I.faros = [[(I.dock.x - 1) * T, (I.dock.y0 - .3) * T], snap(sp.boss[1][0] + (dock[0] - sp.boss[1][0]) * .35, sp.boss[1][1] + (dock[1] - sp.boss[1][1]) * .35)];
+  const far = tiles.filter(([x, y]) => dist(x, y, ...dock) > 9 && I.npcs.every(n => dist(x, y, n.x, n.y) > 5) && dist(x * T, y * T, ...boss) > 6 * T && dist(x * T, y * T, ...I.faros[1]) > 4 * T);
+  I.spawns = [];
+  let id = i * 100;
+  for (const [type, cnt] of sp.list) for (let k = 0; k < cnt && far.length; k++) { const j = Math.floor(r() * far.length), [x, y] = far.splice(j, 1)[0]; I.spawns.push({id:id++, type, x:(x + .5) * T, y:(y + .5) * T}); }
+  I.spawns.push({id:i * 100 + 99, type:sp.boss[0], x:boss[0], y:boss[1]});
+});
+
+// --- my combat stats (character stats + levels bought at lighthouses)
+function myStats(){ const s = {...S.me.cust.stats}; for (const k in (S.prog.lvl || {})) s[k] = clamp((s[k] || 5) + S.prog.lvl[k], 5, 100); return s; }
+function cstats(){
+  const s = myStats(), w = WPN[(S.me.wp || [])[0]], unarmed = !w;
+  const styleMul = unarmed && ['calci', 'marea', 'artiglio', 'perforante'].includes(S.me.style) ? 1.3 : 1;
+  const wMul = w ? 1 + w.s * .12 : 1;
+  const buff = S.buff > performance.now() ? 1.35 : 1;
+  return {mhp:Math.round(80 + s.vit * 8 + s.end * 2), msta:Math.round(70 + s.end * 2.5), light:(6 + s.str * .6 + s.tec * .25) * styleMul * wMul * buff,
+    red:Math.min(.4, (s.end * .5 + s.vit * .3) / 100), heal:.3 + s.wil * .008, ranged:S.me.style === 'mira' && (!w || w.k === 'gun'), s};
+}
+const CB = {hp:100, sta:100, flasks:3, act:null, staT:0, inv:0, dead:0, kb:null, safe:null, seq:0, hitsOut:[], acSeq:0, ac:null, skillT:0, banner:null, nums:[], shake:0, proj:[], gotHit:new Set(), dmgd:new Map(), prevDead:new Map()};
+S.buff = 0;
+function resetCombat(){ const c = cstats(); CB.hp = c.mhp; CB.sta = c.msta; CB.flasks = 3; CB.act = null; CB.dead = 0; }
+
+// --- enemy simulation (only on the island's warden)
+let SIM = null;
+const EV = new Map(); // id -> enemy as everyone sees it
+function wardenId(){
+  if (S.sailing) return null;
+  let best = S.me.id;
+  for (const [id, p] of S.peers) if (p.isl === S.me.isl && id < best) best = id;
+  return best;
+}
+function freshEnemy(sp){ const t = ETYPES[sp.type]; return {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hx:sp.x, hy:sp.y, hp:t.hp, st:0, t:0, a:Math.PI / 2, n:0, mv:0, tx:sp.x, ty:sp.y, tgt:null, deadT:0, cd:0}; }
+function initSim(isl){
+  const I = ISLANDS[isl];
+  SIM = {isl, en:I.spawns.map(sp => { const e = freshEnemy(sp), v = EV.get(sp.id); if (v && v.isl === isl) { e.x = v.x; e.y = v.y; e.hp = v.hp; e.st = v.st === 6 ? 6 : 0; e.deadT = v.st === 6 ? performance.now() : 0; } return e; }), proj:[], pid:1, seen:new Map()};
+  for (const [id, p] of S.peers) SIM.seen.set(id, Math.max(0, ...p.hits.map(h => h[0])));
+}
+function landOk(I, x, y){ const t = I.map.at(Math.floor(x / T), Math.floor(y / T)); return t !== 0 && t !== 9; }
+function simStep(dt){
+  const I = ISLANDS[SIM.isl], now = performance.now();
+  const players = [{id:S.me.id, x:S.me.x, y:S.me.y, dead:CB.dead > 0}, ...[...S.peers].filter(([, p]) => p.isl === SIM.isl).map(([id, p]) => ({id, x:p.x, y:p.y, dead:p.dead}))].filter(p => !p.dead);
+  // hits from other players
+  for (const [id, p] of S.peers) {
+    const last = SIM.seen.get(id) || 0; let mx = last;
+    for (const [seq, eid, dmg, heavy] of p.hits) if (seq > last) { applyHit(eid, dmg, heavy); mx = Math.max(mx, seq); }
+    SIM.seen.set(id, mx);
+  }
+  for (const e of SIM.en) {
+    const ty = ETYPES[e.type], ph2 = ty.boss && e.hp < ty.hp / 2, spd = ph2 ? 1.25 : 1;
+    if (e.st === 6) { if (now - e.deadT > (ty.boss ? 300000 : 120000)) Object.assign(e, freshEnemy(I.spawns.find(s => s.id === e.id))); continue; }
+    e.t -= dt * spd; e.cd -= dt;
+    let tg = null, td = 1e9;
+    for (const p of players) { const d = dist(p.x, p.y, e.x, e.y); if (d < td) { td = d; tg = p; } }
+    const leash = dist(e.x, e.y, e.hx, e.hy) > (ty.boss ? 380 : 420);
+    if (e.st === 0 || e.st === 1) {
+      if (tg && td < ty.aggro && !leash) {
+        e.st = 1; e.a = Math.atan2(tg.y - e.y, tg.x - e.x);
+        const mvName = ty.boss ? ty.moves[Math.floor(Math.random() * ty.moves.length)] : ty.ranged ? 'shot' : 'swing';
+        const M = MOVES[mvName], rng0 = ty.ranged ? ty.reach : ty.reach * M.range;
+        if (td < rng0 && e.cd <= 0) { e.st = 2; e.t = M.wind; e.mv = MOVE_CODE.indexOf(mvName); e.tx = tg.x; e.ty = tg.y; }
+        else if (td > ty.r + 14) moveE(I, e, Math.cos(e.a), Math.sin(e.a), ty.sp * spd * dt);
+      } else {
+        e.st = 0; const dh = dist(e.x, e.y, e.hx, e.hy);
+        if (dh > 6) { const a = Math.atan2(e.hy - e.y, e.hx - e.x); moveE(I, e, Math.cos(a), Math.sin(a), ty.sp * .8 * dt); if (leash) e.hp = Math.min(ty.hp, e.hp + ty.hp * dt * .2); }
+      }
+    } else if (e.st === 2 && e.t <= 0) { // strike
+      const mv = MOVE_CODE[e.mv], M = MOVES[mv];
+      if (mv !== 'charge' && mv !== 'slam' && tg) { e.tx = tg.x; e.ty = tg.y; }
+      e.a = Math.atan2(e.ty - e.y, e.tx - e.x);
+      e.st = 3; e.t = M.act; e.n++; e.sx = e.x; e.sy = e.y;
+      const dmg = ty.dmg * (ph2 ? 1.2 : 1);
+      if (mv === 'ring') for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 10, vx:Math.cos(a) * 190, vy:Math.sin(a) * 190, dmg, life:2.2, c:ty.fc || '#c24b7a'}); }
+      if (mv === 'shards') for (let k = -1; k <= 1; k++) { const a = e.a + k * .22; SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 10, vx:Math.cos(a) * 280, vy:Math.sin(a) * 280, dmg, life:2, c:ty.fc || '#9fe3ff'}); }
+      if (mv === 'shot') SIM.proj.push({id:SIM.pid++, x:e.x, y:e.y - 14, vx:Math.cos(e.a) * 320, vy:Math.sin(e.a) * 320, dmg, life:1.2, c:'#333'});
+    } else if (e.st === 3) {
+      if (MOVE_CODE[e.mv] === 'charge') moveE(I, e, Math.cos(e.a), Math.sin(e.a), 430 * dt);
+      if (e.t <= 0) { e.st = 4; e.t = MOVES[MOVE_CODE[e.mv]].rec; }
+    } else if ((e.st === 4 || e.st === 5) && e.t <= 0) { e.st = 1; e.cd = ty.boss ? .2 : .5; }
+  }
+  for (const p of SIM.proj) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+  SIM.proj = SIM.proj.filter(p => p.life > 0);
+}
+function moveE(I, e, dx, dy, d){
+  const nx = e.x + dx * d, ny = e.y + dy * d;
+  if (landOk(I, nx, e.y)) e.x = nx;
+  if (landOk(I, e.x, ny)) e.y = ny;
+}
+function applyHit(eid, dmg, heavy){
+  const e = SIM && SIM.en.find(e => e.id === eid); if (!e || e.st === 6) return;
+  const ty = ETYPES[e.type];
+  e.hp -= clamp(dmg, 0, 400);
+  if (heavy && !ty.boss && (e.st === 1 || e.st === 0 || e.st === 4)) { e.st = 5; e.t = .45; }
+  if (e.st === 0) e.st = 1;
+  if (e.hp <= 0) { e.hp = 0; e.st = 6; e.deadT = performance.now(); }
+}
+// compact form sent over the network
+function simPacket(){
+  if (!SIM) return null;
+  return {i:SIM.isl, e:SIM.en.map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty)]),
+    p:SIM.proj.slice(0, 60).map(p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), Math.round(p.dmg)])};
+}
+// what everyone sees: refresh EV from the simulation or from the warden's packet
+let lastPkt = null, pktAt = 0;
+function refreshView(dt){
+  const wid = wardenId(), isl = S.me.isl;
+  if (wid === S.me.id) { if (!SIM || SIM.isl !== isl) initSim(isl); simStep(dt); }
+  else SIM = null;
+  let list = null, proj = null;
+  if (SIM) { list = SIM.en.map(e => ({id:e.id, type:e.type, x:e.x, y:e.y, hp:e.hp, st:e.st, a:e.a, n:e.n, mv:e.mv, tx:e.tx, ty:e.ty})); proj = SIM.proj.map(p => ({...p})); }
+  else {
+    const w = wid && S.peers.get(wid);
+    if (w && w.en && w.en.i === isl) { if (w.en !== lastPkt) { lastPkt = w.en; pktAt = performance.now(); } }
+    if (lastPkt && lastPkt.i === isl) {
+      list = lastPkt.e.map(a => ({id:a[0], type:(ISLANDS[isl].spawns.find(s => s.id === a[0]) || {}).type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9]})).filter(e => ETYPES[e.type]);
+      const age = (performance.now() - pktAt) / 1000;
+      proj = lastPkt.p.map(a => ({id:a[0], x:a[1] + a[3] * age, y:a[2] + a[4] * age, vx:a[3], vy:a[4], dmg:a[5]}));
+    }
+  }
+  if (!list) { list = ISLANDS[isl].spawns.map(sp => ({...freshEnemy(sp)})); proj = []; }
+  for (const e of list) {
+    const v = EV.get(e.id);
+    if (!v || v.isl !== isl) { EV.set(e.id, {...e, isl, rx:e.x, ry:e.y, flash:0, seenN:e.n}); continue; }
+    if (e.n !== v.n) enemyStrike(v, e);
+    if (e.st === 6 && v.st !== 6) enemyDied(e);
+    Object.assign(v, e);
+  }
+  for (const [id, v] of EV) if (v.isl !== isl) EV.delete(id);
+  CB.eproj = proj || [];
+  for (const v of EV.values()) { const k = SIM ? 1 : .25; v.rx += (v.x - v.rx) * k; v.ry += (v.y - v.ry) * k; if (v.flash > 0) v.flash -= dt; }
+}
+// an enemy has just struck: does it hit me?
+function enemyStrike(v, e){
+  if (CB.dead || S.sailing) return;
+  const ty = ETYPES[e.type], mv = MOVE_CODE[e.mv], m = S.me, ph2 = ty.boss && e.hp < ty.hp / 2, dmg = ty.dmg * (ph2 ? 1.2 : 1);
+  if (mv === 'swing') {
+    const d = dist(m.x, m.y, e.x, e.y), a = Math.atan2(m.y - e.y, m.x - e.x), da = Math.abs(((a - e.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (d < ty.reach + 12 && da < 1.2) hurt(dmg, e.x, e.y);
+  } else if (mv === 'slam') { if (dist(m.x, m.y, e.x, e.y) < ty.reach * 1.5) hurt(dmg * 1.4, e.x, e.y); }
+  else if (mv === 'charge') {
+    const ax = v.x, ay = v.y, bx = ax + Math.cos(e.a) * 200, by = ay + Math.sin(e.a) * 200;
+    const t = clamp(((m.x - ax) * (bx - ax) + (m.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1), 0, 1);
+    if (dist(m.x, m.y, ax + (bx - ax) * t, ay + (by - ay) * t) < ty.r + 16) hurt(dmg * 1.2, ax, ay);
+  }
+}
+function enemyDied(e){
+  const t = CB.dmgd.get(e.id), ty = ETYPES[e.type];
+  if (t && performance.now() - t < 20000) {
+    S.prog.gold = (S.prog.gold || 0) + ty.gold; num('+' + ty.gold + ' dobloni', S.me.x, S.me.y - 60, '#f2b632');
+    if (ty.boss) { S.prog.bosses = S.prog.bosses || {}; S.prog.bosses[S.me.isl] = true; CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()}; }
+    saveProg();
+  } else if (ty.boss) CB.banner = {t:'GRANDE NEMICO ABBATTUTO', sub:ty.n, at:performance.now()};
+}
+function num(t, x, y, c){ CB.nums.push({t, x, y, c, at:performance.now()}); }
+
+// --- me getting hurt, dying, drowning
+function hurt(dmg, fx, fy){
+  if (CB.dead || CB.inv > 0) { if (CB.inv > 0 && CB.act && CB.act.k === 'roll') num('schivato', S.me.x, S.me.y - 50, '#fff'); return; }
+  const c = cstats(), d = Math.round(dmg * (1 - c.red));
+  CB.hp -= d; CB.shake = .25; num('-' + d, S.me.x, S.me.y - 50, '#ff5a3a');
+  const a = Math.atan2(S.me.y - fy, S.me.x - fx); CB.kb = {vx:Math.cos(a) * 260, vy:Math.sin(a) * 260, t:.14};
+  if (CB.act && CB.act.k !== 'roll') CB.act = null;
+  CB.inv = .35;
+  if (CB.hp <= 0) die('Sei affondato');
+}
+function die(why){
+  if (CB.dead) return;
+  CB.hp = 0; CB.dead = 3; CB.why = why;
+  S.prog.drop = (S.prog.gold || 0) > 0 ? {isl:S.me.isl, x:Math.round(CB.safe ? CB.safe[0] : S.me.x), y:Math.round(CB.safe ? CB.safe[1] : S.me.y), g:S.prog.gold} : null;
+  S.prog.gold = 0; saveProg();
+}
+function respawn(){
+  const I = ISLANDS[S.me.isl], f = (S.prog.rest && S.prog.rest.isl === S.me.isl) ? I.faros[S.prog.rest.f] : I.faros[0];
+  S.me.x = f[0] + 20; S.me.y = f[1] + 20; resetCombat(); CB.inv = 2;
+}
+function deepWater(x, y){
+  const I = ISLANDS[S.me.isl], tx = Math.floor(x / T), ty = Math.floor(y / T);
+  if (I.map.at(tx, ty) !== 0) return false;
+  return !walkable(x, y);
+}
+
+// --- my actions
+const ACT = {light:{dur:.38, hit:.12, sta:14}, heavy:{dur:.75, hit:.38, sta:28}, roll:{dur:.42, sta:20}, heal:{dur:.9, sta:0}, skill:{dur:.5, hit:.2, sta:30}};
+function aimAngle(){
+  if (S.aim != null) return S.aim;
+  const d = S.me.dir; return d === 1 ? 0 : d === -1 ? Math.PI : d === 2 ? -Math.PI / 2 : Math.PI / 2;
+}
+function doAct(k){
+  if (!S.started || CB.dead || S.sailing || S.dialog || !$('map').classList.contains('hide')) return;
+  if (CB.act && !(CB.act.k !== 'roll' && CB.act.t > CB.act.dur * .7 && k === 'roll')) return; // roll can cancel the end of an attack
+  const A = ACT[k];
+  if (k === 'heal' && CB.flasks <= 0) { toast('Niente rum! Riposa a un faro per riempire le borracce.'); return; }
+  if (k === 'skill') { if (!S.me.cust.fruit) { toast('Non hai un Frutto del Mare.'); return; } if (CB.skillT > performance.now()) return; }
+  if (CB.sta < A.sta * .5) return;
+  CB.sta -= A.sta; CB.staT = .7;
+  const K = S.keys, mx = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), my = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+  const ang = k === 'roll' ? (mx || my ? Math.atan2(my, mx) : aimAngle()) : aimAngle();
+  CB.act = {k, t:0, dur:A.dur, ang, done:false};
+  if (k === 'roll') CB.inv = .3;
+  if (k === 'skill') CB.skillT = performance.now() + 6000;
+  CB.acSeq++; CB.ac = [['light', 'heavy', 'roll', 'heal', 'skill'].indexOf(k), CB.acSeq, Math.round(ang * 100)];
+  S.target = null;
+}
+function myHit(eid, dmg, heavy){
+  dmg = Math.round(dmg);
+  CB.seq++; CB.hitsOut.push([CB.seq, eid, dmg, heavy ? 1 : 0]); if (CB.hitsOut.length > 14) CB.hitsOut.shift();
+  CB.dmgd.set(eid, performance.now());
+  if (SIM) applyHit(eid, dmg, heavy);
+  const v = EV.get(eid); if (v) { v.flash = .12; num(String(dmg), v.rx, v.ry - 40, heavy ? '#ffd23f' : '#fff'); }
+}
+function strikeArc(range, arc, dmg, heavy){
+  const m = S.me, a0 = CB.act.ang;
+  for (const v of EV.values()) {
+    if (v.st === 6) continue; const ty = ETYPES[v.type];
+    const d = dist(m.x, m.y, v.rx, v.ry), a = Math.atan2(v.ry - m.y, v.rx - m.x), da = Math.abs(((a - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (d < range + ty.r * (ty.scale || 1) && (da < arc || d < ty.r * (ty.scale || 1) + 8)) myHit(v.id, dmg, heavy);
+  }
+}
+function shoot(dmg, speed, col, size){ CB.proj.push({x:S.me.x, y:S.me.y - 18, vx:Math.cos(CB.act.ang) * speed, vy:Math.sin(CB.act.ang) * speed, dmg, life:1.1, c:col, s:size}); }
+function fruitClass(){ const f = S.me.cust.fruit; if (f === 'custom') return S.me.cfc || 'ignoto'; return FRUIT[f] ? FRUIT[f][2] : ''; }
+function combatStep(dt){
+  const m = S.me, c = cstats();
+  if (CB.dead > 0) { CB.dead -= dt; if (CB.dead <= 0) respawn(); return; }
+  if (CB.inv > 0) CB.inv -= dt;
+  if (CB.staT > 0) CB.staT -= dt; else CB.sta = Math.min(c.msta, CB.sta + 38 * dt);
+  CB.hp = Math.min(CB.hp, c.mhp);
+  if (CB.kb) { // knockback can push you into the sea
+    const nx = m.x + CB.kb.vx * dt, ny = m.y + CB.kb.vy * dt, I = ISLANDS[m.isl];
+    if (I.map.at(Math.floor(nx / T), Math.floor(ny / T)) !== 9) { m.x = nx; m.y = ny; }
+    CB.kb.t -= dt; if (CB.kb.t <= 0) CB.kb = null;
+  }
+  if (deepWater(m.x, m.y)) {
+    CB.wet = (CB.wet || 0) + dt;
+    if (S.me.cust.fruit) { if (CB.wet > .6) die('Il mare ti ha preso: chi mangia un Frutto non sa nuotare'); }
+    else if (CB.wet > .5 && CB.safe) { m.x = CB.safe[0]; m.y = CB.safe[1]; CB.hp -= Math.round(c.mhp * .1); CB.wet = 0; toast('Nuoti fino a riva.'); if (CB.hp <= 0) die('Sei affondato'); }
+  } else { CB.wet = 0; if (canStand(m.x, m.y)) CB.safe = [m.x, m.y]; }
+  const A = CB.act;
+  if (A) {
+    A.t += dt;
+    if (A.k === 'roll') { const sp = 360 * (1 - A.t / A.dur * .6), nx = m.x + Math.cos(A.ang) * sp * dt, ny = m.y + Math.sin(A.ang) * sp * dt; if (canStand(nx, m.y)) m.x = nx; if (canStand(m.x, ny)) m.y = ny; }
+    if (!A.done && ACT[A.k].hit != null && A.t >= ACT[A.k].hit) {
+      A.done = true;
+      if (A.k === 'light') { if (c.ranged) shoot(c.light * 1.1, 520, '#333', 3); else strikeArc(46, 1.1, c.light, false); }
+      if (A.k === 'heavy') { if (c.ranged) shoot(c.light * 2.4, 620, '#d6402b', 5); else strikeArc(56, 1.4, c.light * 2.2, true); }
+      if (A.k === 'skill') {
+        const fc = fruitClass(), col = S.me.cust.fc || '#fff', pow = c.light * (1.6 + c.s.wil / 60);
+        if (fc === 'elemento') shoot(pow * 1.5, 480, col, 9);
+        else if (fc === 'bestia' || fc === 'antica' || fc === 'mitica') { S.buff = performance.now() + 8000; toast('Forma bestia: più forza e velocità per 8 secondi!'); }
+        else { for (const v of EV.values()) if (v.st !== 6 && dist(m.x, m.y, v.rx, v.ry) < 90) myHit(v.id, pow, true); CB.wave = {at:performance.now(), c:col}; }
+      }
+    }
+    if (A.k === 'heal' && !A.done && A.t > .6) { A.done = true; CB.flasks--; const h = Math.round(c.mhp * c.heal); CB.hp = Math.min(c.mhp, CB.hp + h); num('+' + h, m.x, m.y - 50, '#5adf7a'); }
+    if (A.t >= A.dur) CB.act = null;
+  }
+  // my projectiles
+  for (const p of CB.proj) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    for (const v of EV.values()) if (v.st !== 6 && p.life > 0 && dist(p.x, p.y, v.rx, v.ry - 16) < ETYPES[v.type].r * (ETYPES[v.type].scale || 1) + p.s) { myHit(v.id, p.dmg, p.s > 4); p.life = 0; }
+  }
+  CB.proj = CB.proj.filter(p => p.life > 0);
+  // enemy projectiles hitting me
+  for (const p of CB.eproj) if (!CB.gotHit.has(p.id) && dist(p.x, p.y, m.x, m.y - 14) < 16) { CB.gotHit.add(p.id); hurt(p.dmg, p.x - p.vx, p.y - p.vy); }
+  if (CB.gotHit.size > 400) CB.gotHit.clear();
+  // pick up my wreck
+  const D = S.prog.drop;
+  if (D && D.isl === m.isl && dist(D.x, D.y, m.x, m.y) < 30) { S.prog.gold = (S.prog.gold || 0) + D.g; num('+' + D.g + ' dobloni recuperati', m.x, m.y - 60, '#f2b632'); S.prog.drop = null; saveProg(); }
+  if (CB.shake > 0) CB.shake -= dt;
+}
+// speed multiplier while acting (attacks slow you down, rolls move on their own)
+function actMove(){ const A = CB.act; if (CB.dead > 0) return 0; if (!A) return S.buff > performance.now() ? 1.15 : 1; return A.k === 'roll' ? 0 : A.k === 'heal' ? .35 : .15; }
+
+// --- lighthouses: rest, refill, level up
+function restAt(f){
+  const I = ISLANDS[S.me.isl];
+  S.prog.rest = {isl:S.me.isl, f}; saveProg(); resetCombat();
+  openLevel();
+}
+function lvlCost(){ const n = Object.values(S.prog.lvl || {}).reduce((a, b) => a + b, 0) / 2; return Math.round(40 + n * 25); }
+function openLevel(){
+  const box = $('lvl'), s = myStats(), cost = lvlCost();
+  $('lvlgold').textContent = (S.prog.gold || 0) + ' dobloni · un livello costa ' + cost;
+  $('lvlrows').innerHTML = CR.STATS.map(([k, n]) => `<div class="srow" data-k="${k}"><b>${n}</b><span></span><div class="bar"><i style="width:${s[k]}%"></i></div><button type="button" data-k="${k}" ${(S.prog.gold || 0) < cost ? 'disabled' : ''}>+2</button><span class="val">${s[k]}</span></div>`).join('');
+  box.classList.remove('hide');
+}
+$('lvlrows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return; const cost = lvlCost();
+  if ((S.prog.gold || 0) < cost) return;
+  S.prog.gold -= cost; S.prog.lvl = S.prog.lvl || {}; S.prog.lvl[b.dataset.k] = (S.prog.lvl[b.dataset.k] || 0) + 2; saveProg(); resetCombat(); openLevel();
+});
+$('lvlok').addEventListener('click', () => $('lvl').classList.add('hide'));
+
+// --- drawing
+function drawEnemy(v, t){
+  const ty = ETYPES[v.type], sc = ty.scale || 1, x = v.rx, y = v.ry, dead = v.st === 6;
+  if (dead) { if (!ty.boss) { ctx.globalAlpha = .35; ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.ellipse(x, y, 12, 4, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } return; }
+  // telegraph during wind-up
+  if (v.st === 2) {
+    const mv = MOVE_CODE[v.mv], k = .25 + Math.sin(t / 60) * .12;
+    ctx.fillStyle = `rgba(230,40,30,${k})`; ctx.strokeStyle = 'rgba(230,40,30,.8)'; ctx.lineWidth = 2;
+    if (mv === 'slam') { ctx.beginPath(); ctx.arc(x, y, ty.reach * 1.5, 0, 7); ctx.fill(); ctx.stroke(); }
+    else if (mv === 'charge') { const a = Math.atan2(v.ty - y, v.tx - x); ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillRect(0, -ty.r, 200, ty.r * 2); ctx.restore(); }
+    else if (mv === 'swing') { const a = Math.atan2(v.ty - y, v.tx - x); ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, ty.reach + 12, a - 1.2, a + 1.2); ctx.closePath(); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(x, y - 20 * sc, 10 + Math.sin(t / 50) * 3, 0, 7); ctx.fill(); }
+  }
+  const dir = Math.abs(Math.cos(v.a)) > .6 ? Math.sign(Math.cos(v.a)) : Math.sin(v.a) < 0 ? 2 : 0;
+  const ph = v.st === 1 ? t / 90 : 0;
+  ctx.save();
+  if (v.flash > 0) ctx.filter = 'brightness(3)';
+  if (ty.beast === 'shroom') {
+    ctx.translate(x, y); ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 5, 0, 0, 7); ctx.fill();
+    const b = Math.sin(ph) * 2; ctx.fillStyle = '#efe2c8'; ctx.fillRect(-7, -20 + b, 14, 20);
+    ctx.fillStyle = '#2a0a2a'; ctx.beginPath(); ctx.ellipse(0, -20 + b, 20, 15, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = ty.boss ? '#5a0a3a' : '#4a1a5a'; ctx.beginPath(); ctx.ellipse(0, -21 + b, 18, 13, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#b8ff6a'; ctx.beginPath(); ctx.arc(-8, -26 + b, 2.5, 0, 7); ctx.arc(7, -28 + b, 2, 0, 7); ctx.arc(0, -31 + b, 1.8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.shadowColor = '#ff3a3a'; ctx.shadowBlur = 6; ctx.fillRect(-5, -15 + b, 3, 3); ctx.fillRect(2, -15 + b, 3, 3); ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#2a0a2a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-4, -9 + b); ctx.lineTo(-2, -11 + b); ctx.lineTo(0, -9 + b); ctx.lineTo(2, -11 + b); ctx.lineTo(4, -9 + b); ctx.stroke();
+  } else if (ty.beast === 'wolf') {
+    ctx.translate(x, y); ctx.scale(Math.cos(v.a) < 0 ? -1 : 1, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 5, 0, 0, 7); ctx.fill();
+    const l = Math.sin(ph) * 3; ctx.fillStyle = '#e6eef4';
+    ctx.fillRect(-14, -10, 4, 10 + l); ctx.fillRect(8, -10, 4, 10 - l);
+    ctx.beginPath(); ctx.ellipse(0, -14, 17, 8, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(16, -20, 8, 7, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(14, -26); ctx.lineTo(17, -33); ctx.lineTo(20, -25); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-16, -16); ctx.quadraticCurveTo(-28, -24, -24, -12); ctx.fill();
+    ctx.fillStyle = '#3a5a7a'; ctx.fillRect(18, -22, 2.5, 2.5);
+  } else {
+    const L = {...ty.look}; if (ty.boss) L.ex = ty.look.ex;
+    drawAura(ctx, x, y, '', t, sc, true, ty.fc);
+    drawPirate(ctx, x, y, L, dir, ph, sc);
+  }
+  ctx.restore();
+  // strike flash
+  if (v.st === 3) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y - 10, (ty.reach + 6) * (MOVE_CODE[v.mv] === 'slam' ? 1.5 : 1), v.a - 1, v.a + 1); ctx.stroke(); }
+  if (!ty.boss) { const w = 30, f = v.hp / ty.hp; if (f < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - w / 2, y - 44, w, 4); ctx.fillStyle = '#e8452c'; ctx.fillRect(x - w / 2, y - 44, w * f, 4); } }
+}
+function drawCombatWorld(t){
+  const m = S.me, I = ISLANDS[m.isl];
+  // lighthouses
+  I.faros.forEach(([fx, fy], i) => {
+    const lit = S.prog.rest && S.prog.rest.isl === m.isl && S.prog.rest.f === i;
+    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(fx - 6, fy - 34, 12, 34); ctx.fillStyle = '#d6402b'; ctx.fillRect(fx - 6, fy - 26, 12, 5); ctx.fillRect(fx - 6, fy - 14, 12, 5);
+    ctx.fillStyle = '#6b3f1f'; ctx.fillRect(fx - 8, fy - 40, 16, 6);
+    ctx.fillStyle = lit ? '#ffe36a' : '#9a9a9a'; ctx.beginPath(); ctx.arc(fx, fy - 44, 5, 0, 7); ctx.fill();
+    if (lit) { const g = ctx.createRadialGradient(fx, fy - 44, 2, fx, fy - 44, 40); g.addColorStop(0, 'rgba(255,227,106,.6)'); g.addColorStop(1, 'rgba(255,227,106,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy - 44, 40, 0, 7); ctx.fill(); }
+  });
+  // my wreck with the doubloons
+  const D = S.prog.drop;
+  if (D && D.isl === m.isl) { const k = 1 + Math.sin(t / 250) * .15; ctx.fillStyle = '#7a4a22'; ctx.fillRect(D.x - 10, D.y - 8, 20, 12); ctx.fillStyle = `rgba(242,182,50,${.6 * k})`; ctx.beginPath(); ctx.arc(D.x, D.y - 4, 14 * k, 0, 7); ctx.fill(); }
+}
+function drawProjectiles(){
+  for (const p of CB.eproj) { ctx.fillStyle = p.c || '#c24b7a'; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  for (const p of CB.proj) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); }
+  for (const p of peerShots) { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); }
+  if (CB.wave) { const k = (performance.now() - CB.wave.at) / 400; if (k < 1) { ctx.strokeStyle = CB.wave.c; ctx.globalAlpha = 1 - k; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(S.me.x, S.me.y - 10, 20 + k * 80, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
+  const now = performance.now();
+  CB.nums = CB.nums.filter(n => now - n.at < 1100);
+  for (const n of CB.nums) { const k = (now - n.at) / 1100; ctx.globalAlpha = 1 - k; ctx.font = '800 15px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(n.t, n.x, n.y - k * 26); ctx.fillStyle = n.c; ctx.fillText(n.t, n.x, n.y - k * 26); ctx.globalAlpha = 1; }
+}
+// swing arcs for actions (mine and other players')
+const peerShots = [], peerAc = new Map();
+function drawAction(x, y, k, ang, f){
+  if (k === 0 || k === 1) { ctx.strokeStyle = k ? 'rgba(255,210,63,.95)' : 'rgba(255,255,255,.9)'; ctx.lineWidth = k ? 6 : 4; const r = k ? 52 : 42, sp = k ? 1.4 : 1.1;
+    ctx.beginPath(); ctx.arc(x, y - 12, r, ang - sp + f * sp * 2 - .5, ang - sp + f * sp * 2 + .2); ctx.stroke(); }
+  if (k === 3) { ctx.fillStyle = 'rgba(90,223,122,.5)'; ctx.beginPath(); ctx.arc(x, y - 20, 18 + f * 6, 0, 7); ctx.fill(); }
+}
+function peerActions(dt){
+  const now = performance.now();
+  for (const [id, p] of S.peers) {
+    if (!p.ac || p.isl !== S.me.isl) continue;
+    const prev = peerAc.get(id);
+    if (!prev || prev.seq !== p.ac[1]) {
+      peerAc.set(id, {seq:p.ac[1], k:p.ac[0], ang:p.ac[2] / 100, at:now});
+      const sm = smooth.get(id);
+      if (sm && prev && (p.ac[0] === 4 || (p.ac[0] <= 1 && p.st === 'Tiro di precisione'))) peerShots.push({x:sm.x, y:sm.y - 18, vx:Math.cos(p.ac[2] / 100) * 500, vy:Math.sin(p.ac[2] / 100) * 500, life:.9, c:p.fc || '#333', s:p.ac[0] === 4 ? 8 : 3});
+    }
+  }
+  for (const s of peerShots) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
+  for (let i = peerShots.length - 1; i >= 0; i--) if (peerShots[i].life <= 0) peerShots.splice(i, 1);
+}
+function drawHUD(t){
+  const c = cstats(), x = 16, y = H - 92, w = Math.min(300, W * .45);
+  ctx.fillStyle = 'rgba(42,26,12,.75)'; ctx.beginPath(); ctx.roundRect(x - 6, y - 8, w + 12, 80, 10); ctx.fill();
+  const bar = (yy, f, col, label) => { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x, yy, w, 12); ctx.fillStyle = col; ctx.fillRect(x, yy, w * clamp(f, 0, 1), 12); ctx.fillStyle = '#fff'; ctx.font = '800 11px Nunito'; ctx.textAlign = 'left'; ctx.fillText(label, x + 4, yy + 10); };
+  bar(y, CB.hp / c.mhp, '#d6402b', 'PV ' + Math.max(0, Math.ceil(CB.hp)) + '/' + c.mhp);
+  bar(y + 18, CB.sta / c.msta, '#5adf7a', 'Stamina');
+  ctx.fillStyle = '#f6e7c1'; ctx.font = '800 13px Nunito'; ctx.textAlign = 'left';
+  const sk = S.me.cust.fruit ? (CB.skillT > performance.now() ? ' · Frutto tra ' + Math.ceil((CB.skillT - performance.now()) / 1000) + 's' : ' · Frutto pronto (F)') : '';
+  ctx.fillText('Rum ' + CB.flasks + ' (Q) · ' + (S.prog.gold || 0) + ' dobloni' + sk, x, y + 50);
+  ctx.font = '700 11px Nunito'; ctx.fillStyle = 'rgba(246,231,193,.8)';
+  ctx.fillText(TOUCH ? 'Tocca per camminare · pulsanti a destra' : 'Clic sinistro: colpo · destro: colpo pesante · Spazio: schivata · E: parla', x, y + 66);
+  // boss bar
+  for (const v of EV.values()) {
+    const ty = ETYPES[v.type];
+    if (ty.boss && v.st !== 6 && dist(v.rx, v.ry, S.me.x, S.me.y) < 420) {
+      const bw = Math.min(560, W - 40), bx = (W - bw) / 2, by = H - 130;
+      ctx.fillStyle = '#fff'; ctx.font = '400 24px "Pirata One", serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(ty.n, W / 2, by - 8); ctx.fillText(ty.n, W / 2, by - 8);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, by, bw, 12); ctx.fillStyle = '#b8231a'; ctx.fillRect(bx, by, bw * v.hp / ty.hp, 12);
+      break;
+    }
+  }
+  // death / banner
+  if (CB.dead > 0) {
+    ctx.fillStyle = `rgba(20,0,0,${Math.min(.7, (3 - CB.dead) * .6)})`; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#d6402b'; ctx.font = `400 ${Math.min(72, W / 9)}px "Pirata One", serif`; ctx.textAlign = 'center'; ctx.fillText('SEI AFFONDATO', W / 2, H / 2);
+    ctx.fillStyle = '#f6e7c1'; ctx.font = '700 16px Nunito'; ctx.fillText(CB.why === 'Sei affondato' ? 'I tuoi dobloni sono rimasti dove sei caduto.' : CB.why, W / 2, H / 2 + 34);
+  }
+  if (CB.banner) {
+    const k = (performance.now() - CB.banner.at) / 3500;
+    if (k > 1) CB.banner = null;
+    else { ctx.globalAlpha = Math.min(1, (1 - k) * 3); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, H / 2 - 60, W, 100); ctx.fillStyle = '#f2b632'; ctx.font = `400 ${Math.min(56, W / 12)}px "Pirata One", serif`; ctx.textAlign = 'center'; ctx.fillText(CB.banner.t, W / 2, H / 2); ctx.fillStyle = '#fff'; ctx.font = '700 16px Nunito'; ctx.fillText(CB.banner.sub, W / 2, H / 2 + 26); ctx.globalAlpha = 1; }
+  }
+  if (CB.shake > 0 || CB.hp < c.mhp * .25) { ctx.fillStyle = `rgba(200,20,10,${CB.shake > 0 ? .25 : .08 + Math.sin(t / 300) * .04})`; ctx.fillRect(0, 0, W, H); }
+}
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 const sailTime = () => crew().some(p => ['Navigatore', 'Timoniere'].includes(p.rl) || ['Navigatore', 'Timoniere'].includes(p.rl2)) ? 1.6 : 2.8;
 // ---------------------------------------------------------------- render
@@ -1145,7 +1626,9 @@ function render(t){
   if (W / zoom > MW * T) cam.x = MW * T / 2; if (H / zoom > MH * T) cam.y = MH * T / 2;
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   // animated water sparkles behind layer edges
+  if (CB.shake > 0) ctx.translate((Math.random() - .5) * 8, (Math.random() - .5) * 8);
   ctx.drawImage(I.layer, 0, 0);
+  drawCombatWorld(t);
   const wav = t / 1000;
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2;
   for (let i = 0; i < 14; i++) { const x = ((i * 397 + wav * 20) % (MW * T)), y = (i * 211) % (MH * T); if (I.map.at(Math.floor(x / T), Math.floor(y / T)) === 0) { ctx.beginPath(); ctx.arc(x, y + Math.sin(wav + i) * 3, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } }
@@ -1172,16 +1655,19 @@ function render(t){
   for (const [id, p] of S.peers) if (p.isl === m.isl) {
     // smooth remote movement
     const sm = smooth.get(id) || {x:p.x, y:p.y, ph:0}; sm.x += (p.x - sm.x) * .2; sm.y += (p.y - sm.y) * .2; if (p.moving) sm.ph += .2; smooth.set(id, sm);
-    ents.push({y:sm.y, draw:() => drawPlayer(sm.x, sm.y, p, sm.ph, false, id)});
+    if (!p.dead) ents.push({y:sm.y, draw:() => drawPlayer(sm.x, sm.y, p, sm.ph, false, id)});
     compEnts(ents, id, sm.x, sm.y, p.comps, sm.ph, t);
   }
-  ents.push({y:m.y, draw:() => drawPlayer(m.x, m.y, myState(), m.phase || 0, true, S.me.id)});
+  for (const v of EV.values()) ents.push({y:v.ry, draw:() => drawEnemy(v, t)});
+  if (CB.dead <= 0) ents.push({y:m.y, draw:() => { if (CB.inv > 0 && CB.act && CB.act.k === 'roll') ctx.globalAlpha = .6; drawPlayer(m.x, m.y, myState(), m.phase || 0, true, S.me.id); ctx.globalAlpha = 1; if (CB.act) drawAction(m.x, m.y, ['light', 'heavy', 'roll', 'heal', 'skill'].indexOf(CB.act.k), CB.act.ang, CB.act.t / CB.act.dur); }});
   compEnts(ents, 'me', m.x, m.y, S.me.comps, m.phase || 0, t);
   ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
+  drawProjectiles();
   if (m.cust.pw === 'eco') { const o = objective(); if (o) { const a = Math.atan2(o.y - m.y, o.x - m.x), d = dist(o.x, o.y, m.x, m.y);
     if (d > 70) { ctx.save(); ctx.translate(m.x + Math.cos(a) * 34, m.y - 16 + Math.sin(a) * 34); ctx.rotate(a); ctx.fillStyle = 'rgba(208,138,255,.9)'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore(); } } }
   if (S.target && !S.target.then) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(S.target.x, S.target.y, 10, 5, 0, 0, 7); ctx.stroke(); }
   ctx.restore();
+  drawHUD(t);
   drawConfetti();
 }
 const smooth = new Map();
@@ -1203,6 +1689,8 @@ function drawPlayer(x, y, p, ph, me, id){
   drawAura(ctx, x, y, p.fruit || p.pw, performance.now(), 1, p.moving, p.fc);
   drawPirate(ctx, x, y, toLook(p.lk), p.dir, p.moving ? ph : 0, 1);
   label(p.name + (me ? ' (tu)' : '') + (p.rl ? ' · ' + p.rl : ''), x, y + 14, '#fff', col);
+  if (!me && p.mhp) { const f = clamp(p.hp / p.mhp, 0, 1); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - 15, y - 50, 30, 4); ctx.fillStyle = '#5adf7a'; ctx.fillRect(x - 15, y - 50, 30 * f, 4); }
+  if (!me) { const a = peerAc.get(id); if (a) { const f = (performance.now() - a.at) / 400; if (f < 1) drawAction(x, y, a.k, a.ang, f); } }
   const msg = me ? (performance.now() - (S.myMsgAt || 0) < 6000 && S.me.msg) : bubbleFor(id, p);
   if (msg) bubble(msg, x, y - 56);
 }
@@ -1261,5 +1749,5 @@ function loop(t){
 requestAnimationFrame(loop);
 
 // test hook
-window.__mds = {S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard};
+window.__mds = {S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard, CB, EV, doAct, get SIM(){ return SIM; }, ETYPES};
 }
