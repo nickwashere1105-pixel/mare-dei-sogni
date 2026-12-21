@@ -21,6 +21,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bar i{position:absolute;left:0;top:0;bottom:0;transition:width .08s}
 .bar b{position:absolute;left:0;top:0;bottom:0;background:#f0e0b0;transition:width .6s .25s}
 #hp i{background:linear-gradient(180deg,#d84a3a,#8a1e18)}
+#hp.poison i{background:linear-gradient(180deg,#8ac84a,#3a6a1e)}
+#coins{font-size:16px;color:var(--gold);margin-top:2px}
+#status{display:flex;gap:8px;margin-top:4px;font-size:15px}.stat{padding:1px 6px;background:rgba(0,0,0,.5);border:1px solid #2a2418}
+#qdots{position:absolute;top:4px;left:0;right:0;display:flex;justify-content:center;gap:4px}#qdots i{width:7px;height:7px;border:1px solid #6b4e2c;background:#111}#qdots i.full{background:#5a4a2a}#qdots i.on{background:var(--gold);border-color:var(--gold)}
+.offw{position:absolute;right:3px;top:3px;width:26px;height:26px;opacity:.75}
+#feed{position:absolute;left:24px;bottom:130px;display:flex;flex-direction:column;gap:4px;font-size:17px}#feed .pr{border-left:4px solid #b8b0a0;animation:fin .25s}@keyframes fin{from{opacity:0;transform:translateX(-12px)}}
+#quest small{font-family:'Pixelify Sans';font-size:14px;color:var(--dim)}#quest .more{color:#6a6252;font-size:13px}#quest .more::before{content:''}
 #st i{background:linear-gradient(180deg,#8ac86a,#3f7a2a)}
 #st.ex i{background:linear-gradient(180deg,#d88a3a,#8a4a18)}
 #st.ex{animation:blink .35s steps(2) infinite}
@@ -86,10 +93,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 <body>
 <canvas id="game" width="640" height="360"></canvas>
 <div id="hud">
-  <div id="bars"><div class="nm" id="pname"></div><div class="bar" id="hp"><b></b><i></i></div><div class="bar" id="st"><b></b><i></i></div><div class="lbl" id="stlbl"></div></div>
+  <div id="bars"><div class="nm" id="pname"></div><div class="bar" id="hp"><b></b><i></i></div><div class="bar" id="st"><b></b><i></i></div><div class="lbl" id="stlbl"></div><div id="coins"></div><div id="status"></div></div>
   <div id="quest" class="box"></div>
-  <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small></div><div class="info box" id="winfo"></div></div>
+  <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small><div id="qdots"></div></div><div class="info box" id="winfo"></div></div>
   <div id="prompts"></div>
+  <div id="feed"></div>
   <div id="interact"></div>
   <div id="banner"></div>
   <div id="toast" class="box"></div>
@@ -100,7 +108,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="data.js"></script>
 <script src="sprite.js"></script>
 <script src="input.js"></script>
+<script src="items.js"></script>
 <script src="combat-data.js"></script>
 <script src="game.js"></script>
+<script src="inventory-ui.js"></script>
 </body>
 </html>

@@ -1,0 +1,171 @@
+// Mare dei Sogni — item database, rarity, loot tables and the inventory model.
+// Add an entry to ITEMS and it exists everywhere: inventory, equipment, loot, icons.
+'use strict';
+window.ITEMS = (() => {
+  const RARITY = {
+    common:    { name: 'Common',    color: '#b8b0a0', order: 0 },
+    uncommon:  { name: 'Uncommon',  color: '#7fc46a', order: 1 },
+    rare:      { name: 'Rare',      color: '#5a9ae8', order: 2 },
+    epic:      { name: 'Epic',      color: '#b07ae8', order: 3 },
+    legendary: { name: 'Legendary', color: '#e8a83a', order: 4 },
+  };
+  const CATEGORIES = [
+    { id: 'all', name: 'All', icon: 'bag' }, { id: 'weapon', name: 'Weapons', icon: 'sword' }, { id: 'armor', name: 'Armor', icon: 'shirt' },
+    { id: 'accessory', name: 'Accessories', icon: 'ring' }, { id: 'consumable', name: 'Consumables', icon: 'potion' }, { id: 'material', name: 'Materials', icon: 'wood' },
+    { id: 'quest', name: 'Quest Items', icon: 'map' }, { id: 'misc', name: 'Miscellaneous', icon: 'scroll' },
+  ];
+  const CURRENCY = { name: 'Doubloons', short: 'db', icon: 'coins', deathLoss: 0 }; // deathLoss = fraction lost on death (future death penalty)
+  // equip load bands: ratio of current / max load
+  const LOAD = [
+    { id: 'light', name: 'Light', max: 0.3, speed: 1.06, dodge: 1.15, dodgeCost: 0.9, color: '#7fc46a' },
+    { id: 'medium', name: 'Medium', max: 0.7, speed: 1, dodge: 1, dodgeCost: 1, color: '#d2a94e' },
+    { id: 'heavy', name: 'Heavy', max: 1.0, speed: 0.9, dodge: 0.78, dodgeCost: 1.15, color: '#d88a3a' },
+    { id: 'over', name: 'Overloaded', max: Infinity, speed: 0.62, dodge: 0.4, dodgeCost: 1.5, color: '#d8644e' },
+  ];
+  const SLOTS = [
+    { id: 'main', name: 'Main Hand', accepts: ['weapon'] }, { id: 'off', name: 'Off-Hand', accepts: ['weapon'], note: 'Swap with the mouse wheel / D-pad ← →' },
+    { id: 'head', name: 'Head', accepts: ['armor'], part: 'head' }, { id: 'body', name: 'Body', accepts: ['armor'], part: 'body' }, { id: 'legs', name: 'Legs', accepts: ['armor'], part: 'legs' },
+    { id: 'acc1', name: 'Accessory 1', accepts: ['accessory'] }, { id: 'acc2', name: 'Accessory 2', accepts: ['accessory'] },
+    { id: 'q1', name: 'Quick Item 1', accepts: ['consumable'], quick: 0 }, { id: 'q2', name: 'Quick Item 2', accepts: ['consumable'], quick: 1 },
+    { id: 'q3', name: 'Quick Item 3', accepts: ['consumable'], quick: 2 }, { id: 'q4', name: 'Quick Item 4', accepts: ['consumable'], quick: 3 },
+  ];
+
+  // ---------- weapons (base = creator weapon id, used for fighting-style compatibility; kind = combat profile + sprite) ----------
+  const W = (id, name, base, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, extra = {}) => ({ id, name, cat: 'weapon', base, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, upgrade: 0, ...extra });
+  const LIST = [
+    W('cutlass', 'Rusty Cutlass', 'cutlass', 'cutlass', 'Sword', 100, 'Medium', 20, 4, { str: 'C', dex: 'D' }, 'common', 'A curved ship\'s blade, flaked with rust. Heavier than it looks.'),
+    W('katana', 'Basic Katana', 'katana', 'katana', 'Sword', 95, 'Fast', 18, 3.5, { str: 'D', dex: 'C', tec: 'C' }, 'common', 'A plain, well-balanced single-edged blade. Nothing special, but it will not betray you.'),
+    W('ironkatana', 'Iron Katana', 'katana', 'katana', 'Sword', 112, 'Fast', 19, 4, { str: 'D', dex: 'C', tec: 'B' }, 'uncommon', 'Folded iron with a dark temper line. Rewards a practiced hand more than a strong one.', { upgrade: 1 }),
+    W('daggers', 'Dual Daggers', 'daggers', 'daggers', 'Sword', 68, 'Very fast', 12, 2.5, { dex: 'B', tec: 'D' }, 'common', 'A matched pair of short blades. Each hit is small; there are many hits.'),
+    W('saber', 'Heavy Saber', 'greatsword', 'greatsword', 'Heavy Sword', 128, 'Slow', 26, 7, { str: 'B', dex: 'E' }, 'uncommon', 'A wide, back-heavy saber built for cleaving rigging and shields alike.'),
+    W('greatsword', 'Chipped Greatsword', 'greatsword', 'greatsword', 'Heavy Sword', 138, 'Slow', 30, 9, { str: 'B', end: 'E' }, 'common', 'A slab of notched iron taken from a wreck. More club than sword.'),
+    W('tidecaller', 'Tidecaller Blade', 'katana', 'katana', 'Sword', 118, 'Fast', 18, 4.5, { dex: 'C', tec: 'C', wil: 'C' }, 'epic', 'A sea-green blade that is always cold and faintly wet. Waves seem to lean toward it.',
+      { passive: 'Heals 6 HP on every hit.', lifeOnHit: 6, skill: { name: 'Riptide Slash', kind: 'spin', m: 2.4, wu: .28, act: .2, rec: .42, stam: 30, stag: 50, lunge: 0, radius: 40 } }),
+    W('staff', 'Wooden Staff', 'staff', 'staff', 'Polearm', 80, 'Medium', 16, 3, { str: 'D', dex: 'D', tec: 'C' }, 'common', 'A long oak staff, polished by years of hands.'),
+    W('spear', 'Iron Spear', 'spear', 'spear', 'Polearm', 98, 'Medium', 20, 5, { str: 'C', dex: 'C' }, 'common', 'An iron head on an ash shaft. Simple and deadly at range.'),
+    W('brass', 'Brass Knuckles', 'knuckles', 'knuckles', 'Fist', 74, 'Very fast', 11, 1, { str: 'C', dex: 'C' }, 'uncommon', 'Heavy brass rings for each finger. Every punch lands like a hammer.'),
+    W('knuckles', 'Knuckle Wraps', 'knuckles', 'knuckles', 'Fist', 62, 'Very fast', 10, 0.5, { str: 'C', dex: 'C' }, 'common', 'Tight cloth wraps around the fists, stiffened with tar.'),
+    W('pistol', 'Flintlock Pistol', 'pistol', 'pistol', 'Ranged', 110, 'Slow reload', 10, 2, { dex: 'C', tec: 'C' }, 'common', 'One shot, then a long reload. Loud enough to make anyone duck.'),
+    W('rifle', 'Basic Rifle', 'rifle', 'rifle', 'Ranged', 135, 'Very slow reload', 14, 5.5, { dex: 'B', tec: 'D' }, 'common', 'A long musket with a scratched stock. Accurate, if you are patient.'),
+    W('slingshot', 'Slingshot', 'slingshot', 'slingshot', 'Ranged', 55, 'Fast', 8, 0.5, { dex: 'C', tec: 'C' }, 'common', 'A forked branch and a leather band. Takes stones, pepper or anything else.'),
+    W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
+  ];
+  // ---------- armor ----------
+  const A = (id, name, part, def, weight, poise, rarity, desc, sprite, icon, extra = {}) => ({ id, name, cat: 'armor', part, def, weight, poise, rarity, desc, sprite, icon, ...extra });
+  LIST.push(
+    A('bandana', 'Pirate Bandana', 'head', 2, 0.3, 0, 'common', 'A sun-faded red cloth. Keeps sweat and hair out of your eyes.', { acc: 'bandana' }, ['bandana', { c: '#b0302a', d: '#7a2020' }]),
+    A('tricorn', 'Tricorn Hat', 'head', 3, 0.8, 0, 'uncommon', 'A proper captain\'s hat, slightly crushed.', { acc: 'tricorn' }, ['hat', { c: '#2a2028', d: '#2a2028' }], { passive: '+10% Doubloons found.', coinMul: 1.1 }),
+    A('ironhelm', 'Iron Helm', 'head', 8, 3.5, 3, 'uncommon', 'A dented iron cap. Heavy, hot and very reassuring.', { acc: 'helm' }, ['helm']),
+    A('goggles', 'Brass Goggles', 'head', 1, 0.4, 0, 'common', 'Tinted lenses for glare off the water.', { acc: 'goggles' }, ['goggles'], { passive: 'Lock-on range +25%.', lockMul: 1.25 }),
+    A('shirt', 'Striped Shirt', 'body', 4, 1, 1, 'common', 'A sailor\'s striped shirt. Cheap and comfortable.', { clothes: 'shirt' }, ['shirt', { c: '#e8e4d8', d: '#2f4a7a' }]),
+    A('vest', 'Open Vest', 'body', 3, 0.8, 0, 'common', 'Shows off the scars. Protects almost nothing.', { clothes: 'vest' }, ['shirt', { c: '#6a4a2a', d: '#4a2e1a' }]),
+    A('tunic', 'Belted Tunic', 'body', 5, 2, 2, 'common', 'A long tunic cinched with a leather belt.', { clothes: 'tunic' }, ['shirt', { c: '#3a6a3a', d: '#5a3a1e' }]),
+    A('wraps', 'Cloth Wraps', 'body', 3, 0.8, 1, 'common', 'Strips of cloth wound around chest and arms.', { clothes: 'wrap' }, ['shirt', { c: '#d8d0b8', d: '#a89878' }]),
+    A('rags', 'Ragged Clothes', 'body', 2, 0.6, 0, 'common', 'More holes than cloth.', { clothes: 'rags' }, ['shirt', { c: '#8a7552', d: '#5a4632' }]),
+    A('jacket', 'Leather Jacket', 'body', 9, 3, 3, 'uncommon', 'Supple oiled leather. Turns a glancing cut.', { clothes: 'jacket', clothHex: '#6a4422' }, ['shirt', { c: '#6a4422', d: '#3a2414' }]),
+    A('piratecoat', 'Worn Pirate Coat', 'body', 12, 5, 5, 'uncommon', 'A long red coat with brass buttons and a hundred stories in its stains.', { clothes: 'coat', clothHex: '#7a2424' }, ['coat', { c: '#7a2424', d: '#4a1414' }], { passive: '+3 poise.', poiseAdd: 3 }),
+    A('guardcoat', 'Sea Guard Coat', 'body', 14, 5.5, 5, 'rare', 'A white greatcoat with teal cuffs and a silver gull pin, taken from the Sea Guard. Somebody is missing it.', { clothes: 'coat', clothHex: '#e4e8ea', trimHex: '#2a8a8a' }, ['coat', { c: '#e4e8ea', d: '#2a8a8a' }], { passive: 'Blocking costs 15% less stamina.', blockMul: 0.85 }),
+    A('reinforced', 'Reinforced Leather Armor', 'body', 18, 8, 8, 'rare', 'Boiled leather plates riveted over a padded jerkin.', { clothes: 'leather', clothHex: '#5a3a1e' }, ['plate', { s: '#8a5a32', S: '#4a2e1a' }]),
+    A('ironarmor', 'Heavy Iron Armor', 'body', 30, 16, 14, 'rare', 'A full iron cuirass. You will not be staggered easily. You will not be running far either.', { clothes: 'plate' }, ['plate']),
+    A('trousers', 'Sailor Trousers', 'legs', 2, 1, 0, 'common', 'Rolled canvas trousers.', { pantsHex: '#2a3550' }, ['legs', { c: '#2a3550', d: '#1a2238' }]),
+    A('boots', 'Traveler\'s Boots', 'legs', 3, 1.2, 1, 'uncommon', 'Soft, broken-in boots that have walked half the world.', { bootsHex: '#5a3a1e' }, ['boots', { c: '#6a4422', d: '#3a2414' }], { passive: 'Move 5% faster; sprinting costs 10% less.', speedMul: 1.05, sprintMul: 0.9 }),
+    A('greaves', 'Leather Greaves', 'legs', 6, 3, 2, 'common', 'Thick leather leggings with knee guards.', { pantsHex: '#5a3a1e', bootsHex: '#3a2414' }, ['legs', { c: '#5a3a1e', d: '#3a2414' }]),
+    A('irongreaves', 'Iron Greaves', 'legs', 11, 7, 5, 'uncommon', 'Iron shin plates over heavy boots.', { pantsHex: '#6a6e78', bootsHex: '#4a4e58' }, ['boots', { c: '#8a8e98', d: '#5a5e68' }]),
+  );
+  // ---------- accessories ----------
+  const AC = (id, name, rarity, desc, passive, fx, icon) => ({ id, name, cat: 'accessory', rarity, desc, passive, weight: 0.2, ...fx, icon });
+  LIST.push(
+    AC('seaglass', 'Sea-Glass Charm', 'uncommon', 'A green shard of bottle glass worn smooth by the sea.', '+60 max HP.', { hpAdd: 60 }, ['charm', { c: '#4aa88a' }]),
+    AC('ironring', 'Iron Ring', 'common', 'A plain iron band. Heavier than it should be.', '+6 defense.', { defAdd: 6 }, ['ring']),
+    AC('gullfeather', 'Gull Feather', 'uncommon', 'A long white feather. Light on your feet, light in your head.', 'Rolling costs 15% less stamina.', { dodgeCostMul: 0.85 }, ['feather']),
+    AC('medal', 'Surgeon\'s Medal', 'rare', 'An old ship surgeon\'s medal of service.', 'Healing items restore 20% more.', { healMul: 1.2 }, ['charm', { c: '#c0392b' }]),
+    AC('shell', 'Whisper Shell', 'uncommon', 'A spiral conch that carries voices to its paired shell.', 'Talk to and ping crewmates anywhere (used when co-op returns).', {}, ['shell']),
+    AC('compass', 'Worn Compass', 'common', 'Its needle shivers, but it always finds home.', 'Points to the last Rest Beacon you used.', {}, ['compass']),
+  );
+  // ---------- consumables ----------
+  const C = (id, name, rarity, desc, effect, use, icon, extra = {}) => ({ id, name, cat: 'consumable', rarity, desc, effect, stack: 99, weight: 0.2, use, icon, ...extra });
+  LIST.push(
+    C('crimson', 'Crimson Tonic', 'uncommon', 'A refillable flask of bitter red tonic. Every pirate\'s best friend.', 'Restores 40% HP. Refilled at Rest Beacons.', { kind: 'heal', frac: 0.4, time: 0.95 }, ['potion', { c: '#c0392b' }], { refill: true, stack: 9 }),
+    C('medkit', 'Small Medical Kit', 'common', 'Bandages, a needle and a bitter tonic in a tin box.', 'Restores 30% HP.', { kind: 'heal', frac: 0.3, time: 1.1 }, ['medkit']),
+    C('bigmedkit', 'Large Medical Kit', 'rare', 'A surgeon\'s satchel: splints, stitches and strong spirits.', 'Restores 65% HP. Slow to apply.', { kind: 'heal', frac: 0.65, time: 1.6 }, ['medkit']),
+    C('stamtonic', 'Stamina Tonic', 'common', 'Fizzy, sour and very green.', 'Instantly refills stamina and speeds its regeneration by 50% for 15 s.', { kind: 'stamina', time: 0.6, dur: 15, cooldown: 5 }, ['potion', { c: '#4a9a4a' }]),
+    C('antidote', 'Antidote', 'common', 'A chalky blue draught that tastes of seaweed.', 'Cures poison and blocks it for 20 s.', { kind: 'antidote', time: 0.6, dur: 20 }, ['potion', { c: '#3a6ac8' }]),
+    C('repairkit', 'Repair Kit', 'uncommon', 'Oil, rivets, twine and a tiny hammer.', 'Weapons don\'t wear down yet, so for now it hones your blade: +10% weapon damage for 60 s.', { kind: 'hone', time: 1.2, dur: 60 }, ['repair']),
+    C('smoke', 'Smoke Bomb', 'common', 'A clay ball packed with soot and pepper.', 'Enemies nearby lose track of you for 5 s.', { kind: 'smoke', time: 0.3, dur: 5, radius: 130, cooldown: 8 }, ['bomb']),
+  );
+  // ---------- materials / quest / misc ----------
+  const M = (id, name, cat, rarity, desc, icon, extra = {}) => ({ id, name, cat, rarity, desc, icon, stack: cat === 'material' ? 999 : 1, weight: cat === 'material' ? 0.1 : 0.1, ...extra });
+  LIST.push(
+    M('driftwood', 'Driftwood', 'material', 'common', 'Salt-hardened wood. Shipwrights and weaponsmiths both want it.', ['wood']),
+    M('scrap', 'Iron Scrap', 'material', 'common', 'Bent nails, chain links and broken blades. Can be reforged.', ['scrap']),
+    M('salt', 'Sea Salt', 'material', 'common', 'Coarse salt scraped from rocks. Used to cure food and leather.', ['salt']),
+    M('bilgefur', 'Bilge Fur', 'material', 'common', 'Matted fur from a bilge scamp. Smells exactly as bad as you think.', ['bag', { n: '#6a6a5a' }]),
+    M('mapfrag', 'Fragment of an Ancient Map', 'quest', 'rare', 'A torn corner of a very old map. The ink still glows faintly at night.', ['map'], { noDrop: true }),
+    M('brutetooth', 'Brute\'s Tooth', 'quest', 'uncommon', 'A gold-capped tooth knocked loose from the Driftwood Brute. Proof of the fight.', ['tooth'], { noDrop: true, stack: 99 }),
+    M('tideneedle', 'Old Tide Needle', 'quest', 'rare', 'A glass bead with a floating needle that locks onto an island\'s pull.', ['needle'], { noDrop: true }),
+  );
+  const DB = Object.fromEntries(LIST.map((i) => [i.id, i]));
+  // creator item names -> item ids (anything unknown becomes a misc item with that name)
+  const NAME_TO_ID = Object.fromEntries(LIST.map((i) => [i.name, i.id]));
+  Object.assign(NAME_TO_ID, { 'Twin Daggers': 'daggers', 'Leather Slingshot': 'slingshot', 'Short Jacket': 'jacket', 'Long Coat': 'piratecoat', 'Small Medical Kit': 'medkit', 'Repair Kit': 'repairkit', 'Fragment of an Ancient Map': 'mapfrag', 'Old Tide Needle': 'tideneedle', 'Whisper Shell': 'shell', 'Worn Compass': 'compass' });
+  function miscItem(name) {
+    const id = 'misc:' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (!DB[id]) DB[id] = { id, name, cat: 'misc', rarity: 'common', desc: 'Something you brought from home. It may matter to someone, someday.', icon: ['bag'], stack: 99, weight: 0.1 };
+    return id;
+  }
+
+  // ---------- loot tables (simple and configurable: guaranteed coins + independent chances) ----------
+  const LOOT = {
+    brute: { coins: [40, 60], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }] },
+    scamp: { coins: [10, 20], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }] },
+    chest_small: { coins: [25, 40], drops: [{ id: 'stamtonic', chance: 1 }, { id: 'driftwood', chance: 1, qty: [2, 3] }] },
+  };
+  function roll(table) {
+    const t = LOOT[table]; if (!t) return { coins: 0, items: [] };
+    const r = (a) => a[0] + Math.floor(Math.random() * (a[1] - a[0] + 1));
+    const items = [];
+    for (const d of t.drops) if (Math.random() < d.chance) items.push({ id: d.pick ? d.pick[Math.floor(Math.random() * d.pick.length)] : d.id, qty: d.qty ? r(d.qty) : 1 });
+    return { coins: t.coins ? r(t.coins) : 0, items };
+  }
+
+  // ---------- inventory model ----------
+  let uidN = 1;
+  const newUid = () => 'u' + Date.now().toString(36) + (uidN++).toString(36);
+  const isStack = (it) => !!it.stack && it.stack > 1;
+  class Inventory {
+    constructor() { this.items = []; this.equip = Object.fromEntries(SLOTS.map((s) => [s.id, null])); this.coins = 0; this.picked = []; this.listeners = []; }
+    get(uid) { return this.items.find((e) => e.uid === uid); }
+    def(e) { return e && DB[e.id]; }
+    count(id) { return this.items.filter((e) => e.id === id).reduce((a, e) => a + e.qty, 0); }
+    add(id, qty = 1) {
+      const it = DB[id]; if (!it || qty <= 0) return null;
+      if (isStack(it)) { let e = this.items.find((x) => x.id === id); if (!e) { e = { uid: newUid(), id, qty: 0, t: Date.now() }; this.items.push(e); } e.qty = Math.min(it.stack, e.qty + qty); this.changed(); return e; }
+      let last = null; for (let i = 0; i < qty; i++) { last = { uid: newUid(), id, qty: 1, t: Date.now() }; this.items.push(last); }
+      this.changed(); return last;
+    }
+    remove(uid, qty = 1) {
+      const e = this.get(uid); if (!e) return false;
+      e.qty -= qty; if (e.qty <= 0) { this.items = this.items.filter((x) => x !== e); for (const s in this.equip) if (this.equip[s] === uid) this.equip[s] = null; }
+      this.changed(); return true;
+    }
+    slotOf(uid) { return Object.keys(this.equip).find((s) => this.equip[s] === uid) || null; }
+    canEquip(slotId, e) { const s = SLOTS.find((x) => x.id === slotId), it = this.def(e); if (!s || !it) return false; if (!s.accepts.includes(it.cat)) return false; if (s.part && it.part !== s.part) return false; return true; }
+    setSlot(slotId, uid) {
+      if (uid) { const e = this.get(uid); if (!this.canEquip(slotId, e)) return false; for (const s in this.equip) if (this.equip[s] === uid && s !== slotId && !SLOTS.find((x) => x.id === s).quick) this.equip[s] = null; if (SLOTS.find((x) => x.id === slotId).quick) for (const s of ['q1', 'q2', 'q3', 'q4']) if (this.equip[s] === uid) this.equip[s] = null; }
+      this.equip[slotId] = uid || null; this.changed(); return true;
+    }
+    autoSlot(e) { const it = this.def(e); if (!it) return null; if (it.cat === 'weapon') return 'main'; if (it.cat === 'armor') return it.part; if (it.cat === 'accessory') return this.equip.acc1 && this.equip.acc1 !== e.uid ? (this.equip.acc2 ? 'acc1' : 'acc2') : 'acc1'; return null; }
+    changed() { this.listeners.forEach((f) => f()); }
+    weight() { let w = 0; const seen = new Set(); for (const s of SLOTS) { if (s.quick) continue; const e = this.get(this.equip[s.id]); if (e && !seen.has(e.uid)) { seen.add(e.uid); w += this.def(e).weight || 0; } } return +w.toFixed(1); }
+    toJSON() { return { v: 1, items: this.items.map(({ uid, id, qty, t }) => ({ uid, id, qty, t })), equip: this.equip, coins: this.coins, picked: this.picked }; }
+    static from(data) {
+      const inv = new Inventory();
+      if (!data || !Array.isArray(data.items)) return null;
+      for (const e of data.items) { if (!e || typeof e.id !== 'string') continue; if (!DB[e.id] && e.id.startsWith('misc:')) miscItem(e.id.slice(5).replace(/-/g, ' ')); if (!DB[e.id]) continue; inv.items.push({ uid: String(e.uid || newUid()), id: e.id, qty: Math.max(1, Math.min(DB[e.id].stack || 1, e.qty | 0 || 1)), t: e.t || 0 }); }
+      for (const s of SLOTS) { const u = data.equip && data.equip[s.id]; inv.equip[s.id] = u && inv.get(u) && inv.canEquip(s.id, inv.get(u)) ? u : null; }
+      inv.coins = Math.max(0, data.coins | 0); inv.picked = Array.isArray(data.picked) ? data.picked.filter((x) => typeof x === 'string') : [];
+      return inv;
+    }
+  }
+  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack };
+})();

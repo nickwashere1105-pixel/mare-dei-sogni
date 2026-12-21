@@ -30,13 +30,17 @@
   const styleDef = styleGroup.styles.find((s) => s.id === PC.style);
   const SP = COMBAT.STYLES[styleGroup.id] || COMBAT.STYLES.brawl;
   const GRADE = { S: 1.2, A: 1, B: 0.8, C: 0.6, D: 0.4, E: 0.2 };
-  function weaponBuild(wid) {
-    const w = byId(CC.WEAPONS, wid), prof = COMBAT.WEAPONS[w.kind];
+  const DB = ITEMS.DB;
+  // weapon stats come from the item (damage, scaling, upgrade) + the combat profile of its kind + your attributes
+  function styleCompat(item) { return !item || item.kind === 'unarmed' || styleDef.weapons.includes(item.base); }
+  function weaponBuild(item) {
+    const w = item || DB.unarmed, prof = COMBAT.WEAPONS[w.kind] || COMBAT.WEAPONS.unarmed;
     let sc = 0; for (const [k, g] of Object.entries(w.scale)) sc += GRADE[g] * (PC.attributes[k] || 8) * 1.6;
-    let [la, ha] = COMBAT.ANIM[w.kind];
+    let [la, ha] = COMBAT.ANIM[w.kind] || COMBAT.ANIM.unarmed;
     if (w.kind === 'unarmed' && styleGroup.id === 'kick') { la = 'kick'; ha = 'aerial'; }
     if ((w.kind === 'unarmed' || w.kind === 'knuckles') && styleGroup.id === 'martial') { la = 'jab'; ha = 'palm'; }
-    return { id: wid, w, prof, atk: Math.round(w.dmg + sc), la, ha, range: prof.range + (SP.mods.range || 0) };
+    const compat = styleCompat(w), pen = compat ? 1 : 0.85;
+    return { id: w.id, w, prof, atk: Math.round((w.dmg * (1 + 0.08 * (w.upgrade || 0)) + sc) * pen), la, ha, range: prof.range + (SP.mods.range || 0), compat, stamMul: compat ? 1 : 1.2, skill: w.skill || SP.skill, scaleBonus: Math.round(sc) };
   }
 
   // =============== AUDIO (tiny synth, no files) ===============
@@ -83,7 +87,20 @@
   props.push({ kind: 'bell', x: 52 * TS, y: 24 * TS, r: 6, label: 'Ring the bell (call the Brute)' });
   props.push({ kind: 'sign', x: 31 * TS, y: 34 * TS, r: 5, label: 'Read the sign' });
   for (const p of props) obstacles.push({ x: p.x, y: p.y, r: p.r, kind: p.kind });
-  const clearOf = (x, y, d) => props.every((p) => Math.hypot(p.x - x, p.y - y) > d) && Math.hypot(x - 62 * TS, y - 30 * TS) > 70 && Math.hypot(x - spawnPoint.x, y - spawnPoint.y) > 50;
+  // chests and loose items (world ids persist once taken)
+  const CHESTS = [
+    { wid: 'c-rack', x: 35, y: 24, items: [{ id: 'ironkatana', qty: 1 }], coins: 100 },
+    { wid: 'c-north', x: 70, y: 16, items: [{ id: 'tidecaller', qty: 1 }, { id: 'seaglass', qty: 1 }], coins: 150 },
+    { wid: 'c-west', x: 18, y: 40, table: 'chest_small' },
+  ];
+  for (const c of CHESTS) props.push({ kind: 'chest', wid: c.wid, x: c.x * TS, y: c.y * TS, r: 7, chest: c, label: 'Open the chest' });
+  const SPOTS = [
+    ['w-jacket', 'jacket', 1, 40, 22], ['w-boots', 'boots', 1, 24, 25], ['w-helm', 'ironhelm', 1, 57, 37], ['w-iron', 'ironarmor', 1, 50, 19], ['w-stam', 'stamtonic', 2, 36, 37],
+    ['w-smoke', 'smoke', 2, 26, 37], ['w-anti', 'antidote', 1, 44, 41], ['w-wood', 'driftwood', 3, 61, 42], ['w-feather', 'gullfeather', 1, 67, 24], ['w-medal', 'medal', 1, 14, 30],
+    ['w-guard', 'guardcoat', 1, 74, 34], ['w-bigkit', 'bigmedkit', 1, 58, 17], ['w-brass', 'brass', 1, 42, 17], ['w-reinf', 'reinforced', 1, 29, 18], ['w-greaves', 'greaves', 1, 48, 39],
+    ['w-tricorn', 'tricorn', 1, 64, 44], ['w-goggles', 'goggles', 1, 21, 20], ['w-ring', 'ironring', 1, 54, 45], ['w-repair', 'repairkit', 1, 33, 40], ['w-salt', 'salt', 2, 72, 26], ['w-scrap', 'scrap', 2, 46, 15],
+  ].map(([wid, id, qty, x, y]) => { let px = x * TS, py = y * TS; for (let k = 0; k < 20 && !walkable(px, py); k++) { px += (45 * TS - px) * 0.15; py += (30 * TS - py) * 0.15; } return { wid, id, qty, x: px, y: py }; });
+  const clearOf = (x, y, d) => SPOTS.every((p) => Math.hypot(p.x - x, p.y - y) > 24) && props.every((p) => Math.hypot(p.x - x, p.y - y) > d) && Math.hypot(x - 62 * TS, y - 30 * TS) > 70 && Math.hypot(x - spawnPoint.x, y - spawnPoint.y) > 50;
   for (let i = 0, n = 0; i < 400 && n < 16; i++) { const x = (12 + rnd() * 66) * TS, y = (10 + rnd() * 40) * TS; if (tileAt(x, y) >= 3 && clearOf(x, y, 50)) { obstacles.push({ x, y, r: 7 + rnd() * 5, kind: 'rock' }); n++; } }
   for (let i = 0, n = 0; i < 600 && n < 22; i++) { const x = (6 + rnd() * 78) * TS, y = (6 + rnd() * 48) * TS; const t = tileAt(x, y); if ((t === 2 || (t >= 3 && rnd() < 0.3)) && clearOf(x, y, 40)) { obstacles.push({ x, y, r: 4, kind: 'palm', h: 34 + rnd() * 10 }); n++; } }
 
@@ -107,25 +124,82 @@
     g.fillStyle = 'rgba(160,130,80,.5)'; for (let i = 0; i < 400; i++) { const a = rnd() * Math.PI * 2, r = rnd() * 46; g.fillRect(Math.round(31 * TS + Math.cos(a) * r * 1.4), Math.round(30 * TS + Math.sin(a) * r), 2, 2); }
   }
 
+  // =============== INVENTORY (saved per character) ===============
+  const SAVE = 'mds.save.v1', OWNER = PC.created || PC.name;
+  const CRIMSON_MAX = CFG.flasks;
+  function starterInventory() {
+    const inv = new ITEMS.Inventory();
+    const w = PC.equipment.weapon !== 'unarmed' && DB[PC.equipment.weapon] ? inv.add(PC.equipment.weapon) : null;
+    const body = inv.add({ shirt: 'shirt', vest: 'vest', jacket: 'jacket', coat: 'piratecoat', tunic: 'tunic', wrap: 'wraps', rags: 'rags' }[PC.look.clothes] || 'shirt');
+    const legs = inv.add('trousers');
+    const skip = new Set([w && DB[w.id].name, DB[body.id].name, 'Striped Shirt', 'Open Vest', 'Short Jacket', 'Long Coat', 'Belted Tunic', 'Cloth Wraps', 'Ragged Clothes', 'Unarmed', byId(CC.WEAPONS, PC.equipment.weapon)?.name]);
+    for (const n of PC.inventory || []) { if (skip.has(n)) continue; const m = /^(.*) x(\d+)$/.exec(n); const name = m ? m[1] : n, q = m ? +m[2] : 1; if (/Coin Purse/.test(name)) continue; const id = ITEMS.NAME_TO_ID[name] || ITEMS.miscItem(name); inv.add(id, q); }
+    if (PC.equipment.gift) { const gid = { medkit: 'medkit', compass: 'compass', repair: 'repairkit', needle: 'tideneedle', shell: 'shell', map: 'mapfrag' }[PC.equipment.gift]; if (gid) inv.add(gid, PC.equipment.gift === 'medkit' || PC.equipment.gift === 'repair' ? 3 : 1); }
+    const cr = inv.add('crimson', CRIMSON_MAX);
+    if (w) inv.equip.main = w.uid; inv.equip.body = body.uid; inv.equip.legs = legs.uid; inv.equip.q1 = cr.uid;
+    const mk = inv.items.find((e) => e.id === 'medkit'); if (mk) inv.equip.q2 = mk.uid;
+    if (PC.equipment.gift === 'shell' || PC.equipment.gift === 'compass') inv.equip.acc1 = inv.items.find((e) => e.id === (PC.equipment.gift === 'shell' ? 'shell' : 'compass')).uid;
+    inv.coins = PC.coin || 0;
+    return inv;
+  }
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
+  const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
+  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0 })); } catch (e) {} };
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
+
+  // =============== STATS (attributes + equipment) ===============
+  const A0 = PC.attributes;
+  function computeStats(eq = inv.equip) {
+    const get = (s) => inv.def(inv.get(eq[s]));
+    const main = get('main') || DB.unarmed, off = get('off');
+    const gear = ['head', 'body', 'legs', 'acc1', 'acc2'].map(get).filter(Boolean);
+    const sum = (k) => gear.reduce((a, g) => a + (g[k] || 0), 0);
+    const mul = (k) => gear.reduce((a, g) => a * (g[k] || 1), 1);
+    const maxLoad = +(20 + A0.end * 1.5 + A0.str * 0.6).toFixed(1);
+    let load = 0; const seen = new Set();
+    for (const s of ['main', 'off', 'head', 'body', 'legs', 'acc1', 'acc2']) { const u = eq[s]; if (u && !seen.has(u)) { seen.add(u); const d = get(s); if (d) load += d.weight || 0; } }
+    load = +load.toFixed(1);
+    const ratio = load / maxLoad, band = ITEMS.LOAD.find((b) => ratio <= b.max);
+    const mb = weaponBuild(main), ob = off ? weaponBuild(off) : null;
+    return {
+      maxHp: Math.round((300 + A0.vit * 24) * (PC.race === 'seer' ? 0.95 : 1)) + sum('hpAdd'), maxSt: 70 + A0.end * 4, regen: Math.round(30 + A0.end * 1.2),
+      def: Math.round(30 + A0.vit * 1.5 + A0.str + A0.end * 0.5 + sum('def') + sum('defAdd')),
+      poise: Math.round((5 + A0.str * 0.6 + A0.end * 0.4 + sum('poise') + sum('poiseAdd') + (PC.style === 'heavy' ? 6 : 0) + (PC.style === 'guardd' ? 4 : 0)) * (PC.race === 'cloud' ? 0.9 : 1)),
+      maxLoad, load, ratio, band, main, off, mb, ob,
+      speedMul: band.speed * mul('speedMul'), sprintMul: mul('sprintMul'), dodgeMul: band.dodge, dodgeCostMul: band.dodgeCost * mul('dodgeCostMul'),
+      healMul: (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul'), coinMul: mul('coinMul'), lockMul: mul('lockMul'),
+      passives: [...gear, main, off].filter((g) => g && g.passive).map((g) => `${g.name}: ${g.passive}`),
+    };
+  }
+  let ST = computeStats();
+
   // =============== ENTITIES ===============
   const player = {
     x: spawnPoint.x, y: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, anyT: 0,
-    maxHp: PC.derived.hp, hp: PC.derived.hp, maxSt: PC.derived.stamina, st: PC.derived.stamina, regen: PC.derived.regen, def: PC.derived.defense, poise: PC.derived.poise,
+    maxHp: ST.maxHp, hp: ST.maxHp, maxSt: ST.maxSt, st: ST.maxSt, regen: ST.regen, def: ST.def, poise: ST.poise,
     stUsedT: 9, exhausted: false, combo: 0, comboT: 0, move: null, hitSet: null, invuln: 0, parryT: 0, parried: false, blockHeldStart: 0,
-    flasks: CFG.flasks + (PC.equipment.gift === 'medkit' ? 2 : 0), maxFlasks: CFG.flasks + (PC.equipment.gift === 'medkit' ? 2 : 0), healApplied: false,
-    owned: [...new Set([PC.equipment.weapon, 'unarmed'])], wb: null, buffer: null, lock: null, reload: 0, flash: 0, walkT: 0, stepT: 0,
+    wb: ST.mb, buffer: null, lock: null, reload: 0, flash: 0, walkT: 0, stepT: 0,
+    quick: (saved && saved.owner === OWNER && saved.quick) || 0, use: null, poison: 0, poisonImm: 0, stamBuff: 0, hone: 0, cds: {},
   };
-  player.wb = weaponBuild(PC.equipment.weapon);
-  const healMul = PC.profession === 'doc' ? 1.25 : 1;
+  function applyStats() {
+    const p = player, prevMax = p.maxHp; ST = computeStats();
+    p.maxHp = ST.maxHp; p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - prevMax)); p.maxSt = ST.maxSt; p.regen = ST.regen; p.def = ST.def; p.poise = ST.poise;
+    if (!p.wb || p.wb.id !== ST.mb.id) { p.combo = 0; } p.wb = ST.mb;
+    updateLook(); renderEquip && renderEquip(); save();
+  }
+  inv.listeners.push(() => { if (typeof renderEquip === 'function') applyStats(); });
   const enemies = [], projectiles = [], particles = [], floaters = [];
   const dummy = { kind: 'dummy', x: props[2].x, y: props[2].y, r: 7, hp: Infinity, maxHp: Infinity, alive: true, name: 'Training Dummy', flash: 0, shake: 0, dps: [], state: 'idle', poise: 1e9 };
-  function spawnBrute() {
-    const E = COMBAT.ENEMIES.brute;
-    const e = { kind: 'brute', def: E, name: E.name, x: 62 * TS, y: 30 * TS, homeX: 62 * TS, homeY: 30 * TS, vx: 0, vy: 0, r: 8, hp: E.hp, maxHp: E.hp, poise: E.poise, poiseT: 0, face: Math.PI,
-      state: 'idle', t: 0, cd: 0.6, alive: true, flash: 0, atk: null, hitDone: false, deadT: 0, wander: 0 };
+  function spawnEnemy(type, x, y) {
+    const E = COMBAT.ENEMIES[type];
+    const e = { kind: type, def: E, name: E.name, x, y, homeX: x, homeY: y, vx: 0, vy: 0, r: E.r || 8, hp: E.hp, maxHp: E.hp, poise: E.poise, poiseT: 0, face: Math.PI,
+      state: 'idle', t: 0, cd: 0.6, alive: true, flash: 0, atk: null, hitDone: false, deadT: 0, wander: 0, blind: 0 };
     enemies.push(e); return e;
   }
-  spawnBrute();
+  function spawnAll() { enemies.length = 0; spawnEnemy('brute', 62 * TS, 30 * TS); spawnEnemy('scamp', 44 * TS, 46 * TS); spawnEnemy('scamp', 52 * TS, 45 * TS); }
+  const spawnBrute = () => spawnEnemy('brute', 62 * TS, 30 * TS);
+  spawnAll();
+  const pickups = SPOTS.filter((s) => !inv.picked.includes(s.wid)).map((s) => ({ x: s.x, y: s.y, items: [{ id: s.id, qty: s.qty }], coins: 0, wid: s.wid }));
   const targets = () => [dummy, ...enemies.filter((e) => e.alive)];
 
   // quest log = test checklist
@@ -133,6 +207,8 @@
     { id: 'move', text: 'Sprint and roll around the island' }, { id: 'combo', text: 'Land a 3-hit light combo' }, { id: 'heavy', text: 'Land a heavy attack' },
     { id: 'block', text: 'Block an attack' }, { id: 'parry', text: 'Parry an attack, then riposte' }, { id: 'skill', text: 'Hit with your weapon skill' },
     { id: 'heal', text: 'Drink a tonic' }, { id: 'rack', text: 'Try a weapon from the rack' }, { id: 'brute', text: 'Defeat the Driftwood Brute' }, { id: 'rest', text: 'Rest at the beacon' },
+    { id: 'loot', text: 'Pick up loot from a defeated enemy' }, { id: 'chest', text: 'Open a chest' }, { id: 'armor', text: 'Equip a piece of armor' }, { id: 'quickset', text: 'Put an item in a quick slot' },
+    { id: 'useitem', text: 'Use a consumable from a quick slot' }, { id: 'heavyload', text: 'Get to a Heavy equip load and feel the difference' }, { id: 'antidote', text: 'Cure poison with an Antidote' },
   ];
   const done = new Set(); let rolled = false, sprinted = false;
   const complete = (id) => { if (!done.has(id)) { done.add(id); renderQuest(); toast('Quest: ' + QUESTS.find((q) => q.id === id).text + ' ✓'); } };
@@ -165,8 +241,8 @@
     let target = 0, sprinting = false;
     if (m.mag) {
       target = m.mag < 1 ? CFG.walkSpeed : CFG.runSpeed;
-      if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; sprinted = true; }
-      target *= speedMul * (SP.mods.speed || 1);
+      if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * ST.sprintMul * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; sprinted = true; }
+      target *= speedMul * (SP.mods.speed || 1) * ST.speedMul;
       if (!p.lock) p.face = Math.atan2(m.y, m.x);
     }
     const tvx = m.x * target, tvy = m.y * target, rate = (m.mag ? CFG.accel : CFG.decel) * dt;
@@ -181,12 +257,12 @@
     let mvd, anim;
     if (kind === 'light') { mvd = prof.light[p.combo % prof.light.length]; anim = wb.la; }
     else if (kind === 'heavy') { mvd = prof.heavy; anim = wb.ha; }
-    else { mvd = SP.skill; anim = styleGroup.id === 'ranged' ? 'shoot' : styleGroup.id === 'kick' ? 'aerial' : styleGroup.id === 'pole' ? 'sweep' : styleGroup.id === 'martial' ? 'palm' : styleGroup.id === 'brawl' ? 'slam' : 'draw'; }
+    else { mvd = p.wb.skill; anim = styleGroup.id === 'ranged' ? 'shoot' : styleGroup.id === 'kick' ? 'aerial' : styleGroup.id === 'pole' ? 'sweep' : styleGroup.id === 'martial' ? 'palm' : styleGroup.id === 'brawl' ? 'slam' : 'draw'; }
     if (!canAct()) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     const ranged = prof.ranged && kind === 'light';
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
-    spend(mvd.stam);
+    spend(mvd.stam * p.wb.stamMul);
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, anim, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.buffer = null;
     if (kind === 'light') { p.combo++; p.comboT = 0; }
@@ -208,7 +284,8 @@
   function damageTarget(t, m, ang, fromProjectile) {
     const p = player; let mul = m.m; let riposte = false;
     if (t.state === 'parried') { mul *= CFG.riposteMul; riposte = true; }
-    let dmg = Math.round(p.wb.atk * mul);
+    let dmg = Math.round(p.wb.atk * mul * (p.hone > 0 ? 1.1 : 1));
+    if (p.wb.w.lifeOnHit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
     if (t.def) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense))));
     const stag = m.stag * (SP.mods.stagger || 1) * (riposte ? 2 : 1);
     t.flash = 0.12; hitStop = CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1); shake = m.type === 'heavy' || riposte ? 3 : 1.5;
@@ -229,7 +306,9 @@
     else if (t.state === 'idle' || t.state === 'chase') { t.state = 'chase'; }
   }
   function killEnemy(t) {
-    t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled(); banner('ENEMY FELLED', 'gold'); complete('brute');
+    t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
+    if (t.kind === 'brute') { banner('ENEMY FELLED', 'gold'); complete('brute'); }
+    const loot = ITEMS.roll(t.def.loot); if (loot.coins || loot.items.length) pickups.push({ x: t.x, y: t.y + 2, items: loot.items, coins: Math.round(loot.coins * ST.coinMul), drop: true, fromEnemy: true });
     spark(t.x, t.y - 20, '#c8a060', 24, 110);
     if (player.lock === t) player.lock = null;
   }
@@ -243,8 +322,14 @@
   // player takes a hit from an enemy attack
   function hitPlayer(e, dmg, poiseDmg) {
     const p = player;
+    const res = hitPlayerInner(e, dmg, poiseDmg);
+    if (res === 'hit' && e.def && e.def.poison && p.poisonImm <= 0 && p.state !== 'dead') { if (p.poison <= 0) floater(p.x, p.y - 66, 'POISONED', '#8ae07a', true); p.poison = e.def.poison; }
+    return res;
+  }
+  function hitPlayerInner(e, dmg, poiseDmg) {
+    const p = player;
     if (p.state === 'dead') return 'none';
-    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= CFG.iframeEnd) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); return 'dodged'; }
+    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= CFG.iframeEnd * (ST.band.id === 'over' ? 0.5 : 1)) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); return 'dodged'; }
     if (p.invuln > 0) return 'none';
     const facing = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < (CFG.blockArc / 2) * Math.PI / 180;
     if (p.parryT > 0 && facing && p.state !== 'attack') {
@@ -253,7 +338,7 @@
     }
     if (p.blocking && facing && p.st > 0) {
       const taken = Math.round(dmg * (1 - CFG.blockReduce) * (100 / (100 + p.def)));
-      p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg; p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
+      p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul; p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
       floater(p.x, p.y - 54, taken, '#c8c8c8'); complete('block');
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(a) * 60; p.vy += Math.sin(a) * 60;
       if (p.st <= 0) { p.st = 0; p.exhausted = true; p.state = 'stagger'; p.t = 0; p.stunFor = CFG.guardBreakStun; p.blocking = false; floater(p.x, p.y - 66, 'GUARD BROKEN', '#d8644e', true); SFX.hurt(); }
@@ -266,19 +351,21 @@
     if (p.hp <= 0) { die(); return 'hit'; }
     const armored = p.state === 'attack' && p.move && p.move.armor && poiseDmg < p.poise * 3;
     if (!armored) {
-      if (p.state === 'heal' && !p.healApplied) floater(p.x, p.y - 66, 'interrupted', '#d8a060');
+      if (p.state === 'useItem' && !p.use.applied) floater(p.x, p.y - 66, 'interrupted', '#d8a060');
       p.state = poiseDmg > p.poise * 2.5 ? 'stagger' : 'hurt'; p.t = 0; p.stunFor = p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime; p.move = null; p.blocking = false;
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx = Math.cos(a) * 110; p.vy = Math.sin(a) * 110;
     }
     return 'hit';
   }
   function die() {
-    const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; SFX.die(); banner('YOU HAVE FALLEN', 'red', CFG.respawnTime * 1000);
+    const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; SFX.die();
+    // equipment and items are always kept; currency loss is configurable for the future death penalty
+    if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('YOU HAVE FALLEN', 'red', CFG.respawnTime * 1000);
   }
   function respawn(rest) {
-    const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; p.flasks = p.maxFlasks; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1;
+    const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1;
     if (!rest) { p.x = spawnPoint.x; p.y = spawnPoint.y; }
-    enemies.length = 0; spawnBrute(); projectiles.length = 0;
+    spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
   }
 
   // =============== PLAYER UPDATE (state machine) ===============
@@ -289,6 +376,12 @@
     for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal']) if (IN.pressed(a)) p.buffer = { a, t: performance.now() };
     if (p.buffer && performance.now() - p.buffer.t > CFG.inputBuffer * 1000) p.buffer = null;
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
+    // statuses
+    p.poisonImm = Math.max(0, p.poisonImm - dt); p.stamBuff = Math.max(0, p.stamBuff - dt); p.hone = Math.max(0, p.hone - dt);
+    for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
+    if (p.poison > 0 && p.state !== 'dead') { p.poison -= dt; p.hp -= 4 * dt; if (p.hp <= 0) die(); }
+    if (IN.pressed('quickNext')) { p.quick = (p.quick + 1) % 4; renderEquip(); save(); }
+    for (let i = 0; i < 4; i++) if (IN.pressed('quick' + (i + 1))) { p.quick = i; renderEquip(); p.buffer = { a: 'heal', t: performance.now() }; }
     // block / parry input
     if (IN.pressed('block') && ['move', 'attack'].includes(p.state)) { p.parryT = p.state === 'move' ? CFG.parryWindow + (SP.mods.parry || 0) : 0; p.parried = false; p.blockHeldStart = performance.now(); }
     // lock-on
@@ -299,7 +392,7 @@
     if (p.lock && ['move'].includes(p.state)) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
 
     // stamina regen
-    if (p.stUsedT > CFG.regenDelay && !p.sprinting && p.state !== 'dodge' && p.state !== 'attack') { p.st = Math.min(p.maxSt, p.st + p.regen * dt * (p.blocking ? 0.4 : 1)); }
+    if (p.stUsedT > CFG.regenDelay && !p.sprinting && p.state !== 'dodge' && p.state !== 'attack') { p.st = Math.min(p.maxSt, p.st + p.regen * dt * (p.blocking ? 0.4 : 1) * (p.stamBuff > 0 ? 1.5 : 1)); }
     if (p.exhausted && p.st >= p.maxSt * CFG.exhaustedRecover) p.exhausted = false;
 
     switch (p.state) {
@@ -312,7 +405,7 @@
         if (take('light')) { if (startMove('light')) SFX.swing(); break; }
         if (take('heavy')) { if (startMove('heavy')) SFX.heavy(); break; }
         if (take('skill')) { if (startMove('skill')) SFX.heavy(); break; }
-        if (take('heal')) { if (p.flasks > 0) { p.state = 'heal'; p.t = 0; p.healApplied = false; } else floater(p.x, p.y - 54, 'No tonics left', '#d8a060'); break; }
+        if (take('heal')) { const u = inv.equip['q' + (p.quick + 1)]; if (u) startUse(u); else floater(p.x, p.y - 54, 'Quick slot ' + (p.quick + 1) + ' is empty', '#aaa'); break; }
         if (IN.pressed('interact')) interact();
         // footsteps
         const sp = Math.hypot(p.vx, p.vy); p.walkT += dt * sp; p.stepT += dt * sp; if (p.stepT > 22) { p.stepT = 0; SFX.step(); }
@@ -339,18 +432,19 @@
         break;
       }
       case 'dodge': {
-        const k = p.t / CFG.dodgeTime, sp = (CFG.dodgeDist / CFG.dodgeTime) * (1.5 - k);
+        const k = p.t / p.dodgeTime, sp = (p.dodgeDist / p.dodgeTime) * (1.5 - k);
         collide(p, p.x + p.dodgeX * sp * dt, p.y + p.dodgeY * sp * dt);
-        if (p.t >= CFG.dodgeTime) { p.state = 'dodgeRec'; p.t = 0; p.vx = p.dodgeX * 20; p.vy = p.dodgeY * 20; }
+        if (p.t >= p.dodgeTime) { p.state = 'dodgeRec'; p.t = 0; p.vx = p.dodgeX * 20; p.vy = p.dodgeY * 20; }
         break;
       }
       case 'dodgeRec': steer(dt, 0.3, false); if (p.t >= CFG.dodgeRecovery) { p.state = 'move'; p.t = 0; } break;
       case 'parryWhiff': p.vx *= 0.85; p.vy *= 0.85; collide(p, p.x + p.vx * dt, p.y + p.vy * dt); if (p.t >= CFG.parryWhiffLag) { p.state = 'move'; p.t = 0; } break;
       case 'hurt': case 'stagger': p.blocking = false; p.vx *= 0.88; p.vy *= 0.88; collide(p, p.x + p.vx * dt, p.y + p.vy * dt); if (p.t >= p.stunFor) { p.state = 'move'; p.t = 0; } break;
-      case 'heal': {
+      case 'useItem': {
+        const u = p.use, d = DB[u.id];
         steer(dt, CFG.healSpeedMul, false);
-        if (!p.healApplied && p.t >= CFG.healTime * 0.7) { p.healApplied = true; p.flasks--; const h = Math.round(p.maxHp * CFG.healFrac * healMul); p.hp = Math.min(p.maxHp, p.hp + h); floater(p.x, p.y - 56, '+' + h, '#8ae07a', true); SFX.heal(); complete('heal'); for (let i = 0; i < 10; i++) particles.push({ x: p.x + Math.random() * 16 - 8, y: p.y - Math.random() * 30, vx: 0, vy: -30, life: 0.6, t: 0, c: '#8ae07a' }); }
-        if (p.t >= CFG.healTime) { p.state = 'move'; p.t = 0; }
+        if (!u.applied && p.t >= d.use.time * 0.7) { u.applied = true; applyItem(u.uid, d); }
+        if (p.t >= d.use.time) { p.state = 'move'; p.t = 0; p.use = null; }
         break;
       }
       case 'dead': if (p.t >= CFG.respawnTime) respawn(false); break;
@@ -359,14 +453,15 @@
   }
   function startDodge() {
     const p = player; if (!canAct()) { floater(p.x, p.y - 54, 'No stamina', '#d88a3a'); return; }
-    spend(CFG.dodgeCost); const m = IN.move();
+    spend(CFG.dodgeCost * ST.dodgeCostMul); const m = IN.move();
+    p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); if (ST.band.id === 'heavy' || ST.band.id === 'over') complete('heavyload');
     const a = m.mag ? Math.atan2(m.y, m.x) : p.face; p.dodgeX = Math.cos(a); p.dodgeY = Math.sin(a); if (!p.lock) p.face = a;
     p.state = 'dodge'; p.t = 0; p.blocking = false; p.move = null; SFX.roll(); rolled = true;
     for (let i = 0; i < 6; i++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 15, life: 0.35, t: 0, c: 'rgba(220,200,160,.8)' });
   }
   function toggleLock() {
     const p = player; if (p.lock) { p.lock = null; return; }
-    let best = null, bd = CFG.lockRange; for (const t of targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < bd) { bd = d; best = t; } }
+    let best = null, bd = CFG.lockRange * ST.lockMul; for (const t of targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < bd) { bd = d; best = t; } }
     p.lock = best; if (!best) floater(p.x, p.y - 54, 'No target', '#aaa');
   }
   function switchTarget(dir) {
@@ -374,16 +469,77 @@
     if (list.length < 2) return; const i = list.indexOf(p.lock); p.lock = list[(i + dir + list.length) % list.length];
   }
   function cycleWeapon(dir) {
-    const p = player; if (p.owned.length < 2) { floater(p.x, p.y - 54, 'Only one weapon', '#aaa'); return; }
-    const i = p.owned.indexOf(p.wb.id); equip(p.owned[(i + dir + p.owned.length) % p.owned.length]);
+    const p = player; if (!inv.equip.off) { floater(p.x, p.y - 54, 'No off-hand weapon (Equipment ' + IN.name(IN.binds.equipment.kb) + ')', '#aaa'); return; }
+    const m = inv.equip.main; inv.equip.main = inv.equip.off; inv.equip.off = m; inv.changed(); floater(p.x, p.y - 54, player.wb.w.name, '#e2cf9f');
   }
-  function equip(wid) { player.wb = weaponBuild(wid); player.combo = 0; renderEquip(); if (wid !== PC.equipment.weapon) complete('rack'); floater(player.x, player.y - 54, player.wb.w.name, '#e2cf9f'); }
-  function nearestProp() { let best = null, bd = 30; for (const pr of props) { if (!pr.label) continue; const d = Math.hypot(pr.x - player.x, pr.y - player.y); if (d < bd) { bd = d; best = pr; } } return best; }
+  // equip by item id (finds or adds an inventory copy) — used by the rack and tests
+  function equip(id) { let e = inv.items.find((x) => x.id === id); if (!e && id !== 'unarmed') e = inv.add(id); equipSlot('main', e ? e.uid : null); floater(player.x, player.y - 54, player.wb.w.name, '#e2cf9f'); }
+  function equipSlot(slot, uid) {
+    const e = inv.get(uid), d = inv.def(e);
+    if (uid && !inv.setSlot(slot, uid)) return false; if (!uid) inv.setSlot(slot, null);
+    if (d && d.cat === 'weapon' && slot === 'main' && d.id !== PC.equipment.weapon) complete('rack');
+    if (d && d.cat === 'armor') complete('armor');
+    if (slot.startsWith('q') && uid) complete('quickset');
+    if (d && d.cat === 'weapon' && !styleCompat(d)) toast(`${d.name} doesn't suit ${styleDef.name}: −15% damage, +20% stamina per attack.`);
+    return true;
+  }
+  function refillTonics() { const e = inv.items.find((x) => x.id === 'crimson'); if (e) e.qty = Math.max(e.qty, CRIMSON_MAX); else { const n = inv.add('crimson', CRIMSON_MAX); if (!inv.equip.q1) inv.equip.q1 = n.uid; } inv.changed(); }
+  // ---- consumables ----
+  function canUseNow() { return player.state === 'move'; }
+  function startUse(uid) {
+    const p = player, e = inv.get(uid), d = inv.def(e);
+    if (!d || d.cat !== 'consumable') return false;
+    if (!canUseNow()) { floater(p.x, p.y - 54, 'Not now', '#aaa'); return false; }
+    if (p.cds[d.id] > 0) { floater(p.x, p.y - 54, `${d.name}: wait ${p.cds[d.id].toFixed(1)}s`, '#aaa'); return false; }
+    if (d.use.kind === 'heal' && p.hp >= p.maxHp) { floater(p.x, p.y - 54, 'Already at full health', '#aaa'); return false; }
+    if (d.use.kind === 'antidote' && p.poison <= 0 && false) return false;
+    p.state = 'useItem'; p.t = 0; p.use = { uid, id: d.id, applied: false }; p.blocking = false; return true;
+  }
+  function applyItem(uid, d) {
+    const p = player, e = inv.get(uid); if (!e) return;
+    const u = d.use;
+    if (u.kind === 'heal') { const h = Math.round(p.maxHp * u.frac * ST.healMul); p.hp = Math.min(p.maxHp, p.hp + h); floater(p.x, p.y - 56, '+' + h, '#8ae07a', true); SFX.heal(); complete('heal'); for (let i = 0; i < 10; i++) particles.push({ x: p.x + Math.random() * 16 - 8, y: p.y - Math.random() * 30, vx: 0, vy: -30, life: 0.6, t: 0, c: '#8ae07a' }); }
+    if (u.kind === 'stamina') { p.st = p.maxSt; p.exhausted = false; p.stamBuff = u.dur; floater(p.x, p.y - 56, 'STAMINA', '#8ac86a', true); SFX.heal(); }
+    if (u.kind === 'antidote') { if (p.poison > 0) complete('antidote'); p.poison = 0; p.poisonImm = u.dur; floater(p.x, p.y - 56, 'CURED', '#8ad0ff', true); SFX.heal(); }
+    if (u.kind === 'hone') { p.hone = u.dur; floater(p.x, p.y - 56, 'HONED +10%', '#e2cf9f', true); tone(1200, 0.2, 'triangle', 0.05); }
+    if (u.kind === 'smoke') { for (const en of enemies) if (en.alive && Math.hypot(en.x - p.x, en.y - p.y) < u.radius) { en.blind = u.dur; en.state = 'idle'; en.atk = null; } if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
+    if (u.cooldown) p.cds[d.id] = u.cooldown;
+    complete('useitem');
+    inv.remove(uid, 1);
+  }
+  function useFromMenu(uid) { const ok = startUse(uid); return ok; }
+  function dropItem(uid, qty = 1) {
+    const e = inv.get(uid), d = inv.def(e); if (!d) return false;
+    if (d.noDrop) { toast(`${d.name} can't be dropped.`); return false; }
+    if (inv.slotOf(uid) && !(inv.slotOf(uid) || '').startsWith('q')) { toast('Unequip it first.'); return false; }
+    const q = Math.min(qty, e.qty); inv.remove(uid, q);
+    pickups.push({ x: player.x + Math.cos(player.face) * 14, y: player.y + Math.sin(player.face) * 8 + 4, items: [{ id: d.id, qty: q }], coins: 0, drop: true });
+    return true;
+  }
+  // ---- pickups ----
+  const feed = [];
+  function notify(text, color) { const f = $('#feed'); const d = el('div', 'pr', text); if (color) d.style.borderColor = color; f.appendChild(d); setTimeout(() => d.remove(), 3200); while (f.children.length > 6) f.firstChild.remove(); }
+  function takePickup(pk) {
+    for (const it of pk.items) { const d = DB[it.id]; if (!d) continue; inv.add(it.id, it.qty); notify(`Obtained: ${esc(d.name)}${it.qty > 1 ? ' ×' + it.qty : ''}`, ITEMS.RARITY[d.rarity].color); }
+    if (pk.coins) { inv.coins += pk.coins; notify(`Obtained: ${pk.coins} ${ITEMS.CURRENCY.name}`, '#d2a94e'); inv.changed(); }
+    if (pk.wid) inv.picked.push(pk.wid);
+    if (pk.fromEnemy) complete('loot');
+    if (pickups.includes(pk)) pickups.splice(pickups.indexOf(pk), 1); tone(880, 0.08, 'triangle', 0.05); tone(1320, 0.12, 'triangle', 0.04, 0, 0.06); save();
+  }
+  function pickupLabel(pk) { const names = pk.items.map((i) => DB[i.id] ? DB[i.id].name + (i.qty > 1 ? ' ×' + i.qty : '') : '?'); if (pk.coins) names.push(pk.coins + ' ' + ITEMS.CURRENCY.name); return 'Pick up: ' + (names.length > 2 ? names.slice(0, 2).join(', ') + '…' : names.join(', ')); }
+  function nearestProp() {
+    let best = null, bd = 30;
+    for (const pr of props) { if (!pr.label || (pr.kind === 'chest' && inv.picked.includes(pr.wid))) continue; const d = Math.hypot(pr.x - player.x, pr.y - player.y); if (d < bd) { bd = d; best = pr; } }
+    for (const pk of pickups) { const d = Math.hypot(pk.x - player.x, pk.y - player.y); if (d < Math.min(bd, 24)) { bd = d; best = { kind: 'pickup', pk, label: pickupLabel(pk) }; } }
+    return best;
+  }
   function interact() {
     const pr = nearestProp(); if (!pr) return;
     if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast('HP and tonics restored. The Brute is back on its feet.'); SFX.heal(); complete('rest'); }
-    if (pr.kind === 'rack') { const all = CC.WEAPONS.map((w) => w.id); player.owned = [...new Set([...player.owned, ...all])]; toast(`You take every weapon from the rack. ${IN.device === 'pad' ? 'D-pad ← →' : 'Mouse wheel'} or Equipment (${IN.name(IN.binds.equipment.kb)}) to swap.`); renderEquip(); }
-    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { enemies.length = 0; spawnBrute(); toast('The bell tolls. The Brute returns.'); } else toast('The Brute is still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
+    if (pr.kind === 'pickup') return takePickup(pr.pk);
+    if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
+    if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
+    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { spawnAll(); toast('The bell tolls. The Brute and the scamps return.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'sign') openMenu('quests');
   }
 
@@ -399,13 +555,14 @@
       case 'idle':
         e.wander -= dt; if (e.wander < 0) { e.wander = 2 + Math.random() * 2; e.wa = Math.random() * Math.PI * 2; e.wm = Math.random() < 0.5; }
         if (e.wm && Math.hypot(e.x - e.homeX, e.y - e.homeY) < 60) { mvx = Math.cos(e.wa); mvy = Math.sin(e.wa); sp *= 0.4; e.face = e.wa; }
+        if (e.blind > 0) { e.blind -= dt; break; }
         if (d < E.detect && p.state !== 'dead') { e.state = 'chase'; floater(e.x, e.y - 64, '!', '#ff5a4a', true); }
         break;
       case 'chase':
         if (p.state === 'dead' || d > E.detect * 1.8) { e.state = 'idle'; break; }
         e.face = toP;
         if (d > E.attackRange) { mvx = dx / d; mvy = dy / d; }
-        else if (e.cd <= 0) { const heavy = Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55, act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup, act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; SFX.telegraph(); }
+        else if (e.cd <= 0) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55, act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup, act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; SFX.telegraph(); }
         else { mvx = -dy / d * 0.5; mvy = dx / d * 0.5; sp *= 0.5; } // circle while waiting
         break;
       case 'windup': if (e.t < e.atk.wu * 0.6) e.face = toP; if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; } break;
@@ -437,6 +594,15 @@
   const spr = document.createElement('canvas'); spr.width = 48; spr.height = 64; const sc = spr.getContext('2d');
   const cam = { x: player.x, y: player.y };
   const playerSprite = { gender: PC.identity.gender, body: PC.identity.body, age: PC.identity.age, race: PC.race, look: PC.look };
+  function updateLook() {
+    const lk = { ...PC.look, acc: PC.look.acc === 'patch' || PC.look.acc === 'earring' || PC.look.acc === 'scarf' ? PC.look.acc : 'none' };
+    const get = (s) => inv.def(inv.get(inv.equip[s]));
+    const head = get('head'), body = get('body'), legs = get('legs');
+    if (head && head.sprite) Object.assign(lk, head.sprite); else if (!head && ['bandana', 'tricorn', 'wide', 'headband', 'goggles'].includes(PC.look.acc)) lk.acc = 'none';
+    if (body && body.sprite) { Object.assign(lk, { clothHex: undefined, trimHex: undefined }, body.sprite); if (!body.sprite.clothHex) lk.clothHex = undefined; } else lk.clothes = 'wrap', lk.clothHex = '#3a2a1a';
+    if (legs && legs.sprite) Object.assign(lk, legs.sprite);
+    playerSprite.look = lk;
+  }
   const dirOf = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 1 : 3) : (s > 0 ? 0 : 2); };
   function drawChar(s, x, y, o, fx = {}) {
     sc.clearRect(0, 0, 48, 64); PX.draw(sc, s, { ...o, x: 0, y: 0 });
@@ -455,17 +621,18 @@
     const p = player, s = { ...playerSprite, weapon: p.wb.w.kind, anim: p.move ? p.move.anim : p.wb.la };
     const dir = dirOf(p.face); let pose = 'idle', t = now, fx = {};
     const spd = Math.hypot(p.vx, p.vy);
-    if (p.state === 'move' || p.state === 'heal' || p.state === 'dodgeRec') { pose = p.blocking ? 'guard' : spd > 8 ? 'walk' : 'idle'; t = pose === 'walk' ? p.walkT * (p.sprinting ? 7 : 6) : now; }
+    if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = p.blocking ? 'guard' : spd > 8 ? 'walk' : 'idle'; t = pose === 'walk' ? p.walkT * (p.sprinting ? 7 : 6) : now; }
     if (p.state === 'attack') { pose = 'attack'; t = attackT(p.move, p.t); }
     if (p.state === 'parryWhiff') { pose = 'guard'; fx.tint = 'rgba(120,120,160,.25)'; }
-    if (p.state === 'dodge') { pose = 'walk'; t = p.t * 3000; const k = p.t / CFG.dodgeTime; fx.rot = (p.dodgeX >= 0 ? 1 : -1) * k * Math.PI * 2; fx.squash = 0.12; }
+    if (p.state === 'dodge') { pose = 'walk'; t = p.t * 3000; const k = p.t / p.dodgeTime; fx.rot = (p.dodgeX >= 0 ? 1 : -1) * k * Math.PI * 2; fx.squash = 0.12; }
     if (p.state === 'hurt' || p.state === 'stagger') { pose = 'idle'; t = 0; fx.tint = p.flash > 0 ? 'rgba(255,255,255,.8)' : p.state === 'stagger' ? 'rgba(255,160,60,.18)' : null; }
     if (p.state === 'dead') { pose = 'idle'; t = 0; fx.rot = Math.min(1, p.t * 2) * Math.PI / 2; fx.alpha = Math.max(0.2, 1 - p.t / CFG.respawnTime); fx.tint = 'rgba(80,0,0,.3)'; }
     if (p.invuln > 0 && p.state === 'move' && Math.floor(now / 60) % 2) fx.alpha = 0.55;
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)';
     drawChar(s, p.x, p.y, { dir, pose, t }, fx);
-    if (p.state === 'heal') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
+    if (p.state === 'useItem') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
     if (p.state === 'stagger') stars(p.x, p.y - 50, now);
+    if (p.poison > 0 && Math.random() < 0.15) particles.push({ x: p.x + Math.random() * 12 - 6, y: p.y - 20 - Math.random() * 20, vx: 0, vy: -15, life: 0.5, t: 0, c: '#7ac85a' });
     if (p.parryT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(p.x + Math.cos(p.face) * 10, p.y - 22, 9, p.face - 1, p.face + 1); ctx.stroke(); }
   }
   function stars(x, y, now) { for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#ffd060'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3), 2, 2); } }
@@ -497,6 +664,8 @@
       ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 12, y - 22, 2, 23); ctx.fillRect(x + 10, y - 22, 2, 23); ctx.fillRect(x - 12, y - 20, 24, 2); ctx.fillRect(x - 12, y - 6, 24, 2);
       const cols = ['#d8dee8', '#b0a294', '#7a7e88', '#8e5a2a', '#c8ccd4']; cols.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x - 9 + i * 4, y - 26, 2, 22); });
     }
+    if (pr.kind === 'chest') { const open = inv.picked.includes(pr.wid); ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 8, y - 9, 16, 9); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 7, y - 8, 14, 7); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 8, y - 6, 16, 1); ctx.fillRect(x - 1, y - 7, 2, 3);
+      if (open) { ctx.fillStyle = '#3a2414'; ctx.fillRect(x - 8, y - 14, 16, 5); } else { ctx.fillStyle = '#6a4422'; ctx.fillRect(x - 8, y - 13, 16, 5); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 8, y - 11, 16, 1); if (Math.sin(now / 300 + x) > 0.7) { ctx.fillStyle = '#fff4c8'; ctx.fillRect(x + 5, y - 15, 1, 1); } } }
     if (pr.kind === 'bell') { ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 8, y - 30, 2, 31); ctx.fillRect(x + 6, y - 30, 2, 31); ctx.fillRect(x - 8, y - 30, 16, 2); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 4, y - 27, 8, 8); ctx.fillRect(x - 5, y - 21, 10, 2); }
     if (pr.kind === 'sign') { ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 1, y - 14, 2, 15); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 9, y - 20, 18, 9); ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 6, y - 17, 12, 1); ctx.fillRect(x - 6, y - 14, 9, 1); }
     if (pr.kind === 'dummy') {
@@ -505,6 +674,15 @@
       ctx.fillStyle = '#c03a2a'; ctx.fillRect(x - 2 + sh, y - 25, 4, 4);
       if (dummy.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - 6 + sh, y - 40, 12, 24); }
     }
+  }
+  const iconCache = {};
+  function itemIcon(d, size) { const key = d.id + ':' + size; if (iconCache[key]) return iconCache[key]; const c = d.cat === 'weapon' ? PX.weaponIcon(d.kind, Math.max(1, Math.round(size / 20))) : PX.icon(d.icon ? d.icon[0] : 'bag', Math.max(1, Math.round(size / 9)), d.icon && d.icon[1]); iconCache[key] = c; return c; }
+  function renderPickup(pk, now) {
+    const x = Math.round(pk.x), y = Math.round(pk.y - 2 + Math.sin(now / 300 + pk.x) * 1.5);
+    const top = pk.items[0] ? DB[pk.items[0].id] : null, col = top ? ITEMS.RARITY[top.rarity].color : '#d2a94e';
+    const g = ctx.createRadialGradient(x, y - 4, 1, x, y - 4, 10); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); ctx.fillStyle = g; ctx.fillRect(x - 10, y - 14, 20, 20);
+    if (top) { const ic = itemIcon(top, 18); ctx.drawImage(ic, x - 6, y - 12, 12, 12); } else { ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 6, 6, 4); ctx.fillStyle = '#f0d040'; ctx.fillRect(x - 2, y - 7, 4, 2); }
+    if (Math.sin(now / 200 + pk.y) > 0.8) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y - 12, 1, 1); }
   }
   function renderObstacle(o, now) {
     const x = Math.round(o.x), y = Math.round(o.y);
@@ -528,7 +706,7 @@
     // water sparkle
     for (let i = 0; i < 60; i++) { const wx = cx + ((i * 97 + Math.floor(now / 50)) % VW), wy = cy + ((i * 53) % VH); if (tileAt(wx, wy) <= 1 && Math.sin(now / 400 + i) > 0.6) { ctx.fillStyle = 'rgba(200,225,255,.5)'; ctx.fillRect(wx, wy, 2, 1); } }
     // shadows
-    const ents = [...obstacles.filter((o) => o.kind === 'rock' || o.kind === 'palm').map((o) => ({ y: o.y, f: () => renderObstacle(o, now) })), ...props.map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
+    const ents = [...pickups.map((pk) => ({ y: pk.y - 1, f: () => renderPickup(pk, now) })), ...obstacles.filter((o) => o.kind === 'rock' || o.kind === 'palm').map((o) => ({ y: o.y, f: () => renderObstacle(o, now) })), ...props.map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
       { y: p.y, f: () => renderPlayer(now) }, ...enemies.map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))];
     for (const c of [p, ...enemies.filter((e) => e.alive)]) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), 8, 3, 0, 0, 7); ctx.fill(); }
     ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
@@ -542,7 +720,7 @@
     // lock reticle
     if (p.lock) { const t = p.lock, k = 3 + Math.sin(now / 150); ctx.fillStyle = '#fff'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(Math.round(t.x + dx * (10 + k)) - 1, Math.round(t.y - 22 + dy * (10 + k)) - 1, 3, 3); ctx.fillStyle = '#d2a94e'; ctx.fillRect(Math.round(t.x) - 1, Math.round(t.y - 22) - 1, 2, 2); }
     // particles + floaters
-    for (const q of particles) { ctx.fillStyle = q.c; ctx.globalAlpha = Math.max(0, 1 - q.t / q.life); ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2); }
+    for (const q of particles) { ctx.fillStyle = q.c; ctx.globalAlpha = Math.max(0, 1 - q.t / q.life); const sz = q.smoke ? 6 + q.t * 8 : 2; ctx.fillRect(Math.round(q.x - sz / 2), Math.round(q.y - sz / 2), sz, sz); }
     ctx.globalAlpha = 1; ctx.textAlign = 'center';
     for (const f of floaters) { ctx.font = `${f.big ? 'bold 13px' : '10px'} "Pixelify Sans"`; ctx.globalAlpha = Math.max(0, 1 - f.t / 1.1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - f.t * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - f.t * 18)); }
     ctx.globalAlpha = 1;
@@ -567,25 +745,34 @@
     stEl.querySelector('i').style.width = (100 * p.st / p.maxSt) + '%'; stEl.querySelector('b').style.width = (100 * p.st / p.maxSt) + '%';
     stEl.classList.toggle('ex', p.exhausted);
     $('#stlbl').textContent = p.exhausted ? 'EXHAUSTED — let your stamina recover' : `${Math.ceil(Math.max(0, p.hp))} / ${p.maxHp} HP`;
-    $('#fcount').textContent = '×' + p.flasks;
+    const qe = inv.get(inv.equip['q' + (p.quick + 1)]); $('#fcount').textContent = qe ? '×' + qe.qty : '';
+    $('#coins').textContent = inv.coins + ' ' + ITEMS.CURRENCY.name;
+    const sts = []; if (p.poison > 0) sts.push(`<span class="stat" style="color:#8ae07a">☠ Poison ${Math.ceil(p.poison)}s</span>`); if (p.stamBuff > 0) sts.push(`<span class="stat" style="color:#8ac86a">⚡ ${Math.ceil(p.stamBuff)}s</span>`); if (p.hone > 0) sts.push(`<span class="stat" style="color:#e2cf9f">⚔ +10% ${Math.ceil(p.hone)}s</span>`); if (p.poisonImm > 0) sts.push(`<span class="stat" style="color:#8ad0ff">✚ ${Math.ceil(p.poisonImm)}s</span>`);
+    const sh = sts.join(''); if (sh !== lastSts) { $('#status').innerHTML = sh; lastSts = sh; }
+    hpEl.classList.toggle('poison', p.poison > 0);
     const pr = player.state === 'move' ? nearestProp() : null; const ie = $('#interact');
     if (pr) { ie.innerHTML = IN.prompt('interact', pr.label); ie.style.display = 'block'; } else ie.style.display = 'none';
   }
+  let lastSts = '';
   function renderEquip() {
     const w = player.wb.w, ws = $('#wslot'); ws.innerHTML = ''; ws.appendChild(PX.weaponIcon(w.kind, 3));
-    const fs = $('#fslot'); [...fs.querySelectorAll('canvas')].forEach((c) => c.remove()); fs.prepend(tonicIcon());
-    $('#winfo').innerHTML = `<b>${esc(w.name)}</b><span>${esc(styleDef.name)} · ATK ${player.wb.atk}${player.owned.length > 1 ? ` · ${player.owned.indexOf(w.id) + 1}/${player.owned.length}` : ''}</span>`;
+    const off = inv.def(inv.get(inv.equip.off)); if (off) { const oc = PX.weaponIcon(off.kind, 1); oc.className = 'pxi offw'; ws.appendChild(oc); }
+    const fs = $('#fslot'); [...fs.querySelectorAll('canvas')].forEach((c) => c.remove());
+    const qd = inv.def(inv.get(inv.equip['q' + (player.quick + 1)])); if (qd) { const c = itemIcon(qd, 54).cloneNode(); c.getContext('2d').drawImage(itemIcon(qd, 54), 0, 0); c.style.width = c.style.height = '54px'; fs.prepend(c); }
+    $('#qdots').innerHTML = [0, 1, 2, 3].map((i) => `<i class="${i === player.quick ? 'on' : ''} ${inv.equip['q' + (i + 1)] ? 'full' : ''}"></i>`).join('');
+    $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span>${esc(styleDef.name)} · ATK ${player.wb.atk}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
   }
   function tonicIcon() { const c = document.createElement('canvas'); c.width = 54; c.height = 54; c.className = 'pxi'; const x = c.getContext('2d'); const P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a * 6, b * 6, w * 6, h * 6); }; P(3, 0, 3, 1, '#8a6a3a'); P(3, 1, 3, 2, '#c8d8e8'); P(2, 3, 5, 5, '#c8d8e8'); P(2, 4, 5, 4, '#b03a2a'); P(3, 4, 1, 2, '#e87a6a'); c.style.imageRendering = 'pixelated'; return c; }
   function renderPrompts() {
-    const L = [['light', 'Light attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / roll'], ['block', IN.device === 'pad' ? 'Block · tap to parry' : 'Hold: block · tap: parry'], ['lock', 'Lock-on'], ['skill', SP.skill.name], ['heal', 'Tonic'], ['sprint', 'Sprint'], ['pause', 'Menu']];
+    const L = [['light', 'Light attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / roll'], ['block', IN.device === 'pad' ? 'Block · tap to parry' : 'Hold: block · tap: parry'], ['lock', 'Lock-on'], ['skill', player.wb.skill.name], ['heal', 'Use quick item'], ['quickNext', 'Next quick slot'], ['inventory', 'Inventory'], ['equipment', 'Equipment'], ['sprint', 'Sprint'], ['pause', 'Menu']];
     $('#prompts').innerHTML = L.map(([a, t]) => IN.prompt(a, t)).filter(Boolean).join('');
     renderHUD();
   }
-  function renderQuest() { $('#quest').innerHTML = '<h4>Test Island</h4>' + QUESTS.map((q) => `<div class="${done.has(q.id) ? 'ok' : ''}">${esc(q.text)}</div>`).join(''); }
+  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)); $('#quest').innerHTML = `<h4>Test Island <small>${done.size}/${QUESTS.length}</small></h4>` + open.slice(0, 6).map((q) => `<div>${esc(q.text)}</div>`).join('') + (open.length > 6 ? `<div class="more">+${open.length - 6} more in the Quest Log</div>` : '') + (!open.length ? '<div class="ok">All tests done!</div>' : ''); }
   IN.onDevice(() => { renderPrompts(); if (menu.open) renderMenu(); });
 
   // =============== MENUS ===============
+  let confirmReset = false;
   const menu = { open: null, stack: [], cur: 0, tab: 0, draft: null, captureFor: null, pending: null };
   const menuEl = $('#menu'), mbody = $('#mbody');
   function openMenu(id, push) { if (push && menu.open) menu.stack.push([menu.open, menu.cur, menu.tab]); else menu.stack = []; menu.open = id; menu.cur = 0; menu.tab = 0; if (id === 'controls') menu.draft = JSON.parse(JSON.stringify(IN.binds)); menuEl.classList.add('on'); renderMenu(); }
@@ -596,15 +783,11 @@
     const p = player;
     switch (menu.open) {
       case 'pause': return { title: 'Paused', items: [
-        MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => openMenu('inventory', true)), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => openMenu('character', true)),
-        MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => openMenu('equipment', true)), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
-        MI('Settings', () => openMenu('settings', true)), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
+        MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => openMenu('character', true)),
+        MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
+        MI('Settings', () => openMenu('settings', true)), MI('Reset test island (items, chests, inventory)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: your inventory goes back to your starting gear.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
-      case 'inventory': return { title: 'Inventory', html: `<div class="kv"><div><span>Tonics</span><b>${p.flasks} / ${p.maxFlasks}</b></div><div><span>Doubloons</span><b>${PC.coin || 0}</b></div></div><div class="hint">Weapons</div>`,
-        items: [...p.owned.map((id) => { const w = byId(CC.WEAPONS, id); return MI(`${esc(w.name)} <small>${w.id === p.wb.id ? 'equipped' : 'select to equip'}</small>`, () => { equip(id); renderMenu(); }); }), ...PC.inventory.filter((n) => !CC.WEAPONS.some((w) => w.name === n)).map((n) => MI(esc(n), null, 'dis'))] };
-      case 'equipment': return { title: 'Equipment', html: `<div class="kv"><div><span>Body</span><b>${esc((CC.LOOK.clothes.find((c) => c[0] === PC.look.clothes) || ['', '—'])[1])}</b></div><div><span>Gift</span><b>${esc(PC.equipment.gift ? byId(CC.GIFTS, PC.equipment.gift).name : 'None')}</b></div></div><div class="hint">Right hand — pick a weapon (the rack on the island gives you all of them)</div>`,
-        items: p.owned.map((id) => { const w = byId(CC.WEAPONS, id), b = weaponBuild(id); return MI(`<span>${esc(w.name)}<small>${esc(w.type)} · reach ${b.range} · ${b.prof.light.length}-hit combo${b.prof.ranged ? ' · ranged' : ''}</small></span><span class="bind">${id === p.wb.id ? 'EQUIPPED' : 'ATK ' + b.atk}</span>`, () => { equip(id); renderMenu(); }); }) };
-      case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(SP.skill.name)}</b></div><div><span>Sea Fruit</span><b>NONE</b></div><div><span>Will Aura</span><b>NOT AWAKENED</b></div></div>`, items: [MI('Back', () => closeMenu())] }; }
+      case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Sea Fruit</span><b>NONE</b></div><div><span>Will Aura</span><b>NOT AWAKENED</b></div></div>`, items: [MI('Back', () => closeMenu())] }; }
       case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · red: enemy · gold: beacon, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
       case 'quests': return { title: 'Quest Log', html: `<p style="font-size:18px">This blank island is for testing. Try everything here:</p>${QUESTS.map((q) => `<div style="font-size:18px;padding:3px 0;color:${done.has(q.id) ? 'var(--good)' : 'var(--txt)'}">${done.has(q.id) ? '◆' : '◇'} ${esc(q.text)}</div>`).join('')}`, items: [MI('Back', () => closeMenu())] };
       case 'controls': {
@@ -663,7 +846,7 @@
     if (menu.open === 'controls' && (n.left || n.right || n.tabL || n.tabR)) { menu.tab = (((menu.tab + n.right + n.tabR - n.left - n.tabL) % CTABS.length) + CTABS.length) % CTABS.length; menu.cur = 0; renderMenu(); }
     if (n.ok) { const it = menu.items[menu.cur]; if (it && it.fn) it.fn(); }
     else if (n.back || (menu.open !== 'controls' && IN.pressed('pause') && menu.open === 'pause')) closeMenu();
-    else for (const k of ['inventory', 'character', 'equipment', 'map', 'quests']) if (IN.pressed(k) && menu.open === k && !menu.stack.length) closeMenu();
+    else for (const k of ['character', 'map', 'quests']) if (IN.pressed(k) && menu.open === k && !menu.stack.length) closeMenu();
   }
 
   // =============== LOOP ===============
@@ -672,12 +855,16 @@
   function frame(now) {
     IN.poll();
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (menu.open) menuInput();
+    const ui = UI(), busy = ui.isOpen || menu.open;
+    if (ui.isOpen) ui.tick();
+    else if (menu.open) menuInput();
     else {
       if (IN.pressed('pause')) openMenu('pause');
-      else for (const k of ['inventory', 'character', 'equipment', 'map', 'quests']) if (IN.pressed(k)) { openMenu(k); break; }
+      else if (IN.pressed('inventory')) ui.open('inventory');
+      else if (IN.pressed('equipment')) ui.open('equipment');
+      else for (const k of ['character', 'map', 'quests']) if (IN.pressed(k)) { openMenu(k); break; }
     }
-    if (!menu.open) {
+    if (!busy && !menu.open && !ui.isOpen) {
       acc += dt;
       while (acc >= STEP) {
         acc -= STEP;
@@ -686,7 +873,7 @@
         for (const e of enemies) updateEnemy(e, STEP);
         dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
         updateProjectiles(STEP);
-        for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; q.vy += 120 * STEP; }
+        for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
         for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
         for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
         shake = Math.max(0, shake - STEP * 12);
@@ -696,9 +883,12 @@
     render(now); renderHUD();
     requestAnimationFrame(frame);
   }
-  renderEquip(); renderPrompts(); renderQuest();
+  const UI = () => window.INVUI || { isOpen: false, tick() {}, open() {} };
+  window.GAME = { inv, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
+    canUseNow, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
+  updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
   if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
   else toast(`Welcome to the test island, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
   requestAnimationFrame(frame);
-  window.__game = { player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, hitPlayer, done, equip, targets };
+  window.__game = { player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
 }

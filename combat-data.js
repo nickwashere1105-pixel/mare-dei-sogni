@@ -51,9 +51,14 @@ window.COMBAT = (() => {
 
   const ENEMIES = {
     brute: {
-      name: 'Driftwood Brute', hp: 420, dmg: 70, poise: 40, poiseRegen: 2.2, speed: 46, detect: 170, attackRange: 30, windup: 0.65, active: 0.14, recover: 0.7, cooldown: 1.1, defense: 30, reach: 34, arc: 120,
+      loot: 'brute', name: 'Driftwood Brute', hp: 420, dmg: 70, poise: 40, poiseRegen: 2.2, speed: 46, detect: 170, attackRange: 30, windup: 0.65, active: 0.14, recover: 0.7, cooldown: 1.1, defense: 30, reach: 34, arc: 120,
       sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'human', weapon: 'cutlass', anim: 'heavy',
         look: { skin: 3, hair: 'buzz', hairColor: 0, eye: 7, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'rags', clothColor: 1, acc: 'bandana' } },
+    },
+    scamp: {
+      loot: 'scamp', name: 'Bilge Scamp', hp: 170, dmg: 26, poison: 12, poise: 14, poiseRegen: 1.5, speed: 64, detect: 140, attackRange: 22, windup: 0.42, active: 0.1, recover: 0.5, cooldown: 0.9, defense: 10, reach: 24, arc: 110, r: 6, noHeavy: true,
+      sprite: { gender: 'andro', body: 'slim', age: 'young', race: 'pelt', weapon: 'daggers', anim: 'flurry',
+        look: { skin: 2, hair: 'wild', hairColor: 7, eye: 5, face: 'sharp', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'rags', clothColor: 2, acc: 'none' } },
     },
   };
   return { CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };

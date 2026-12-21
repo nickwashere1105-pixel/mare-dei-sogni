@@ -147,9 +147,9 @@ window.PX = (() => {
     const skin = skinList[lk.skin] || skinList[1], skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
     const hc = CC.LOOK.hairColor[lk.hairColor] || '#2a2a2a', hcD = shade(hc, -0.3), hcL = shade(hc, 0.25);
     const ec = CC.LOOK.eyeColor[lk.eye] || '#3a2a1a';
-    const cc = CC.LOOK.clothColor[lk.clothColor] || '#2f4a7a', ccD = shade(cc, -0.3), ccL = shade(cc, 0.2);
-    const pants = lk.clothes === 'rags' ? '#5a4632' : lk.clothes === 'shirt' ? '#2a3550' : shade(cc, -0.55);
-    const shoe = '#2a1d16';
+    const cc = lk.clothHex || CC.LOOK.clothColor[lk.clothColor] || '#2f4a7a', ccD = shade(cc, -0.3), ccL = lk.trimHex || shade(cc, 0.2);
+    const pants = lk.pantsHex ? lk.pantsHex : lk.clothes === 'rags' ? '#5a4632' : lk.clothes === 'shirt' ? '#2a3550' : shade(cc, -0.55);
+    const shoe = lk.bootsHex || '#2a1d16', tallBoots = !!lk.bootsHex;
     const side = dir === 1 || dir === 3, back = dir === 2;
     const ps = pose(s.anim, kind, p, t);
     const breathe = p === 'idle' ? (Math.sin(t / 380) > 0.55 ? 1 : 0) : (ps.bob || 0);
@@ -199,7 +199,7 @@ window.PX = (() => {
     if (lk.clothes === 'coat' && !back) { const ct = torsoTop + L.torsoH; P(tx - (side ? 0 : 1), ct, tw + (side ? 0 : 2), Math.round(L.legLen * 0.65), ccD); }
     // back arm in side view + weapon behind when facing away
     const armW = L.aw;
-    const sleeveLen = { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3 }[lk.clothes] ?? 4;
+    const sleeveLen = { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[lk.clothes] ?? 4;
     const drawArm = (sh, hd, dark) => {
       const len = Math.hypot(hd[0] - sh[0], hd[1] - sh[1]) || 1, ang = Math.atan2(hd[1] - sh[1], hd[0] - sh[0]);
       const sk = dark ? skinD : skin, sl = dark ? ccD : (lk.clothes === 'shirt' ? '#e8e4d8' : lk.clothes === 'rags' ? '#8a7552' : cc);
@@ -233,6 +233,7 @@ window.PX = (() => {
       else if (kickF === 1) { P(l2, legTop, L.lw, L.legLen - 4, shade(legC, -0.1)); P(l2 + 1, legTop + L.legLen - 5, L.lw, 3, shoe); }
       else { P(l2, legTop, L.lw, L.legLen - (lift < 0 ? 1 : 0), shade(legC, -0.1)); P(l2, gy - 2 - (lift < 0 ? 1 : 0), L.lw + 1, 2, shoe); }
     }
+    if (tallBoots && kickF !== 2) { if (side) P(cx - 1, gy - 5, L.lw + 1, 3, shoe); else { P(cx - L.lw, gy - 5 - ((ps.leg || 0) > 0 ? 1 : 0), L.lw, 3, shoe); if (!kickF) P(cx + 1, gy - 5 - ((ps.leg || 0) < 0 ? 1 : 0), L.lw, 3, shoe); } }
     if (lk.clothes === 'tunic') P(tx, legTop, tw, 2, ccD);
     if (lk.clothes === 'rags') for (let i = 0; i < tw; i += 2) P(tx + i, legTop, 1, 1 + (i % 4 ? 1 : 0), '#7a6546');
 
@@ -251,6 +252,8 @@ window.PX = (() => {
         case 'coat': if (!back && !side) { P(cx - 1, ty, 2, th, '#e8e4d8'); P(cx - 2, ty, 1, th, ccD); P(cx + 1, ty, 1, th, ccD); P(cx - 3, ty, 2, 3, ccL); P(cx + 2, ty, 2, 3, ccL); for (let i = 3; i < th; i += 3) P(cx - 3, ty + i, 1, 1, '#d4a838'); } if (back) P(cx, ty + 2, 1, th - 2, ccD); break;
         case 'tunic': P(tx, ty + th - 3, tw, 1, '#5a3a1e'); if (!back) P(cx - 1, ty + th - 3, 2, 1, '#d4a838'); P(cx - 1, ty, 2, 2, ccD); break;
         case 'wrap': for (let i = 0; i < th - 2; i++) P(tx + Math.round(i * (tw - 2) / (th - 2)), ty + i, 2, 1, cc); P(tx, ty + th - 3, tw, 2, ccD); break;
+        case 'plate': { const pl = '#8a8e98', pd = '#5a5e68'; P(tx, ty, tw, th, pl); P(tx, ty + th - 3, tw, 1, pd); P(tx - (side ? 0 : 1), ty, side ? 3 : tw + 2, 3, '#a8acb6'); if (!back && !side) { P(cx - 1, ty + 3, 2, th - 5, pd); for (const rx of [tx + 1, tx + tw - 2]) P(rx, ty + 4, 1, 1, '#d8dce4'); } P(tx, ty + th - 2, tw, 1, '#4a2e1a'); break; }
+        case 'leather': P(tx, ty, tw, th, cc); if (!back) { for (let i = 0; i < th - 2; i++) P(tx + Math.round(i * (tw - 1) / (th - 2)), ty + i, 1, 1, '#3a2414'); P(tx + 1, ty + 5, tw - 2, 1, ccD); P(tx + 1, ty + 8, tw - 2, 1, ccD); } break;
         case 'rags': P(tx + 1, ty + 3, 2, 2, cc); P(tx + tw - 3, ty + 6, 2, 3, ccD); P(tx + 2, ty + 8, 1, 1, '#5a4632'); break;
       }
       if (lk.clothes !== 'tunic' && lk.clothes !== 'wrap') P(tx, ty + th - 2, tw, 1, '#4a2e1a');
@@ -351,6 +354,7 @@ window.PX = (() => {
       case 'headband': P(hx - 1, hy + 1, hw + 2, 1, '#e8e4d8'); P(side ? hx - 2 : hx + hw, hy + 1, 2, 3, '#e8e4d8'); break;
       case 'goggles': P(hx - 1, hy + 1, hw + 2, 1, '#3a2a1e'); if (!back) { P(hx + 1, hy, 3, 3, '#8a6a32'); P(hx + 2, hy + 1, 1, 1, '#8ad0e0'); if (!side) { P(hx + hw - 4, hy, 3, 3, '#8a6a32'); P(hx + hw - 3, hy + 1, 1, 1, '#8ad0e0'); } } break;
       case 'patch': if (!back) { const ex = side ? hx + hw - 3 : hx + 2; P(ex, er - 1, side ? 2 : 2, 3, '#1a1410'); } P(hx - (side ? 0 : 0), er - 3, hw, 1, '#1a1410'); break;
+      case 'helm': P(hx - 1, hy - 2, hw + 2, 4, '#8a8e98'); P(hx - 1, hy + 1, hw + 2, 1, '#5a5e68'); P(hx + 1, hy - 2, 3, 1, '#c8ccd4'); if (!back && !side) P(cx - 1, hy + 2, 2, 3, '#8a8e98'); break;
       case 'earring': if (!back) P(side ? hx + 1 : hx + hw, er + 2, 1, 1, '#f0c838'); break;
     }
 
@@ -388,7 +392,7 @@ window.PX = (() => {
   }
 
   // ---------- icons (9x9 bitmaps) ----------
-  const PAL = { k: '#1a1410', g: '#d8b04a', G: '#9a7428', w: '#efe6d0', r: '#c0392b', R: '#7a1e1a', b: '#5a8ac8', B: '#2a4a7a', n: '#8a5a32', N: '#4a2e1a', s: '#c8ccd4', S: '#7a7e88', e: '#4a9a4a', o: '#e08a2a', y: '#f0d040', p: '#e0cc98' };
+  const PAL = { c: '#8a5a32', d: '#4a2e1a', k: '#1a1410', g: '#d8b04a', G: '#9a7428', w: '#efe6d0', r: '#c0392b', R: '#7a1e1a', b: '#5a8ac8', B: '#2a4a7a', n: '#8a5a32', N: '#4a2e1a', s: '#c8ccd4', S: '#7a7e88', e: '#4a9a4a', o: '#e08a2a', y: '#f0d040', p: '#e0cc98' };
   const ICONS = {
     heart: ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', 'krrrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....'],
     wind: ['.........', '..bbbbb..', '.......b.', 'bbbbbbbb.', '.........', 'bbbbbbbbb', '........b', '..bbbbbb.', '.........'],
@@ -414,11 +418,32 @@ window.PX = (() => {
     needle: ['..bbbbb..', '.bwbbbbb.', 'bwbbrbbbb', 'bbbbrbbbb', 'bbbbsbbbb', '.bbbbbbb.', '..bbbbb..', '.ggggggg.', '..nnnnn..'],
     shell: ['....pp...', '...pppp..', '..ppnppp.', '.ppnnpppo', '.pnppnpp.', 'ppnppnpp.', 'pppnnppp.', '.pppppp..', '..oooo...'],
     map: ['ppppppp..', 'pnpppppp.', 'ppprrppp.', 'pppprpnp.', '.ppppppp.', 'pppprppp.', 'ppprrrpp.', 'pppprppp.', '.ppppppp.'],
+    bandana: ['.........', '..ccccc..', '.ccwcccc.', 'cccccwccc', 'ccccccccc', 'dd.....dd', 'd.......d', '.........', '.........'],
+    hat: ['...ddd...', '..ddddd..', '..ddddd..', '..ggggg..', 'ccccccccc', '.ccccccc.', '.........', '.........', '.........'],
+    helm: ['...sss...', '..sssss..', '.sssssss.', '.sSsssSs.', '.s.....s.', '.s.....s.', '.........', '.........', '.........'],
+    goggles: ['.........', '.........', 'nnnnnnnnn', '.ggg.ggg.', 'gbbgngbbg', '.ggg.ggg.', '.........', '.........', '.........'],
+    shirt: ['.cc...cc.', 'ccccccccc', 'ccccccccc', '.ccccccc.', '.ccccccc.', '.ccccccc.', '.ccccccc.', '.ddddddd.', '.........'],
+    coat: ['.cc...cc.', 'cccwwwccc', 'ccdwwwdcc', 'ccdwwwdcc', '.cdwwwdc.', '.cdgggdc.', '.cd...dc.', '.cd...dc.', '.dd...dd.'],
+    plate: ['.ss...ss.', 'sSsssssSs', 'sssSSSsss', '.sssssss.', '.sSsssSs.', '.sssssss.', '.SSSSSSS.', '.s.....s.', '.........'],
+    legs: ['.ccccccc.', '.ccccccc.', '.ccc.ccc.', '.ccc.ccc.', '.ccc.ccc.', '.ccc.ccc.', '.ccc.ccc.', '.ddd.ddd.', '.........'],
+    boots: ['.........', '.cc...cc.', '.cc...cc.', '.cc...cc.', '.cc...cc.', '.ccd..ccd', 'cccd.cccd', 'dddd.dddd', '.........'],
+    ring: ['.........', '...rrr...', '..ggggg..', '.gg...gg.', '.g.....g.', '.g.....g.', '.gg...gg.', '..ggggg..', '.........'],
+    charm: ['....g....', '...g.g...', '....g....', '...ccc...', '..ccwcc..', '..ccccc..', '..ccccc..', '...ccc...', '.........'],
+    feather: ['.......w.', '......ww.', '.....wws.', '....wws..', '...wws...', '..wws....', '.wws.....', '.s.......', 's........'],
+    potion: ['...nnn...', '...www...', '...w.w...', '..wcccw..', '.wcccccw.', '.wcwcccw.', '.wcccccw.', '..wwwww..', '.........'],
+    bomb: ['......o..', '.....n.y.', '....n....', '..kkkk...', '.kSkkkk..', '.kkkkkk..', '.kkkkkk..', '..kkkk...', '.........'],
+    wood: ['.........', '.........', 'nnnnnnnn.', 'nNnnnnnNn', 'nnnnnnnn.', '.nnnnnnnn', '.nNnnnnNn', '.nnnnnnnn', '.........'],
+    scrap: ['.........', '..ss.....', '.sSss.s..', '.sssSss..', '..sSsss..', '...ssSs..', '....ss...', '.........', '.........'],
+    salt: ['...nn....', '..n..n...', '..wwww...', '.wwwwww..', '.wwwwww..', '.wwwwww..', '..wwww...', '.........', '.........'],
+    tooth: ['.........', '..wwwww..', '.wwwwwww.', '.wwwwwww.', '..wwwww..', '..ww.ww..', '..w...w..', '.........', '.........'],
+    coins: ['.........', '...ggg...', '..gyyyg..', '..gyGyg..', '..gyyyg..', 'ggg.ggg..', 'gyygyyg..', 'ggg.ggg..', '.........'],
+    bag: ['...nn....', '..n..n...', '..nnnn...', '.nnnnnn..', 'nnngnnnn.', 'nnnnnnnn.', '.nnnnnn..', '.........', '.........'],
     star: ['....g....', '....g....', '...ggg...', 'ggggggggg', '.ggggggg.', '..ggggg..', '..gg.gg..', '.gg...gg.', '.........'],
   };
-  function icon(name, scale = 3) {
+  function icon(name, scale = 3, pal) {
     const rows = ICONS[name] || ICONS.none, c = mk(9 * scale, 9 * scale), x = c.getContext('2d');
-    rows.forEach((r, y) => [...r].forEach((ch, xx) => { if (PAL[ch]) { x.fillStyle = PAL[ch]; x.fillRect(xx * scale, y * scale, scale, scale); } }));
+    const P2 = pal ? { ...PAL, ...pal } : PAL;
+    rows.forEach((r, y) => [...r].forEach((ch, xx) => { if (P2[ch]) { x.fillStyle = P2[ch]; x.fillRect(xx * scale, y * scale, scale, scale); } }));
     c.className = 'pxi'; return c;
   }
   function weaponIcon(kind, scale = 3) {
