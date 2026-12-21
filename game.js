@@ -151,10 +151,14 @@ const ISLANDS = [
               'Sull\'arco sono incise parole più antiche della catastrofe. Parlano di cinque Echi e di un mare intero.',
               'Guarda giù: da qui si vedono i cinque mari. Fuori, il Mare Esterno. Oltre la Soglia, la Cintura delle Tempeste.']}],
     spots:{}, cave:null},
+  {name:'Capo delle Due Vedette', theme:'cape', seed:79, pos:[262,108], noLobes:true,
+    blobs:[[22,19,12,10],[33,8,10,4.6],[33,29.5,10,4.2],[5,5,3.5,2.6]], dock:{x:20,y0:27,y1:32},
+    bld:[], npcs:[], spots:{}, cave:null},
 ];
-const MOUNT = 5;  // the gateway mountain where every voyage begins
+const MOUNT = 5;
+const CAPE = 6;   // Twinwatch Cape: the coast right below the mountain  // the gateway mountain where every voyage begins
 const FINAL = 4;
-const BOSS_AT = [[40, 14], [33, 9], [40, 17], [34, 13], [25, 18], [25, 19.5]];  // where each island's great enemy waits (sketch grid)
+const BOSS_AT = [[40, 14], [33, 9], [40, 17], [34, 13], [25, 18], [25, 19.5], [30, 19]];  // where each island's great enemy waits (sketch grid)
 
 // ---------------------------------------------------------------- quests
 // QUESTS[char][k] for islands 1..3: {isl, npc, item, spot, ask, thanks}
@@ -196,6 +200,7 @@ const THEMES = {
   rock:{grass:'#98a37a', grass2:'#8a956c', sand:'#d9c99a', path:'#9a8a70', tree:'rock'},
   snow:{grass:'#eef5fa', grass2:'#dfeaf3', sand:'#cfdbe4', path:'#b9c8d4', tree:'pine'},
   mount:{grass:'#6f9a5a', grass2:'#5f8a4c', sand:'#b8aa8c', path:'#a8a49a', tree:'rock'},
+  cape:{grass:'#5aa860', grass2:'#4a9850', sand:'#ead9a6', path:'#b4ac9c', tree:'palm'},
   gold:{grass:'#d9b85a', grass2:'#cdab4c', sand:'#f6e2a0', path:'#b8904a', tree:'goldpalm'},
 };
 // tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
@@ -208,12 +213,13 @@ const FACTIONS = {
   borsa:{n:'Borsa Dorata', del:'della Borsa Dorata', c:'#f2b632', rival:'legione', d:'Mercanti ricchissimi che controllano le rotte commerciali. Tutto ha un prezzo.'},
   legione:{n:'Legione Cinerea', del:'della Legione Cinerea', c:'#6a6a6a', rival:'borsa', d:'Un esercito che dà la caccia alle armi antiche, costi quel che costi.'},
 };
-const ISL_FAC = [['borsa', 'flotte', 'corona'], ['archivio', 'chiesa', 'flotte'], ['corona', 'borsa', 'legione'], ['legione', 'flotte', 'archivio'], ['chiesa', 'archivio', 'flotte'], ['archivio', 'legione', 'flotte']];
+const ISL_FAC = [['borsa', 'flotte', 'corona'], ['archivio', 'chiesa', 'flotte'], ['corona', 'borsa', 'legione'], ['legione', 'flotte', 'archivio'], ['chiesa', 'archivio', 'flotte'], ['archivio', 'legione', 'flotte'], ['flotte', 'borsa', 'archivio']];
 // what each kill does to reputation (r) and to your bounty (b)
 const KILL_FX = {bandito:{r:{corona:1, borsa:1, flotte:-1}}, mozzo:{r:{corona:-2, flotte:1}, b:300}, fuciliere:{r:{corona:-2, flotte:1}, b:400}, spora:{r:{archivio:1}}, lupo:{r:{legione:1}}, scheletro:{r:{chiesa:-2, archivio:1}, b:100},
-  guardiano:{r:{archivio:-1, legione:1}}, custode:{r:{archivio:3}, b:3000}, mercenario:{r:{borsa:1}}, sicario:{r:{borsa:1}}, cappabianca:{r:{corona:-2, flotte:1}, b:350}, capomaschera:{r:{borsa:4, legione:-3}, b:6000}, colosso:{r:{chiesa:3}, b:1000}, giada:{r:{legione:2}, b:9000}, ambra:{r:{legione:2}, b:9000}, cacciatore:{r:{corona:-15, flotte:8}, b:25000}, duellante:{b:15000}, ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000}};
-const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora', 'serpentello', 'granchio'], flotte:['mozzo', 'fuciliere'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora', 'mercenario', 'sicario'], legione:['mozzo', 'scheletro', 'spora', 'guardiano', 'cappabianca']};
-const PLUR = {cache:'bauli recuperati', serpentello:'serpi delle maree', granchio:'bruti guscio-di-roccia', mercenario:'mercenari mascherati', sicario:'sicari del velo', cappabianca:'soldati cappabianca', guardiano:'sentinelle di pietra', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti'};
+  guardiano:{r:{archivio:-1, legione:1}}, custode:{r:{archivio:3}, b:3000}, mercenario:{r:{borsa:1}}, sicario:{r:{borsa:1}}, cappabianca:{r:{corona:-2, flotte:1}, b:350}, capomaschera:{r:{borsa:4, legione:-3}, b:6000}, colosso:{r:{chiesa:3}, b:1000}, giada:{r:{legione:2}, b:9000}, ambra:{r:{legione:2}, b:9000}, cacciatore:{r:{corona:-15, flotte:8}, b:25000}, duellante:{b:15000}, ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000},
+  scogliera:{r:{chiesa:-1}}, anguilla:{r:{}}, lama:{r:{flotte:1, borsa:-1}}, tiratore:{r:{flotte:1, borsa:-1}}, sable:{r:{flotte:4, borsa:-4}, b:8000}, rook:{r:{flotte:8, borsa:-8}, b:15000}};
+const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora', 'serpentello', 'granchio'], flotte:['mozzo', 'fuciliere', 'lama', 'tiratore'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora', 'mercenario', 'sicario', 'scogliera'], legione:['mozzo', 'scheletro', 'spora', 'guardiano', 'cappabianca']};
+const PLUR = {cache:'bauli recuperati', serpentello:'serpi delle maree', granchio:'bruti guscio-di-roccia', mercenario:'mercenari mascherati', sicario:'sicari del velo', cappabianca:'soldati cappabianca', guardiano:'sentinelle di pietra', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti', scogliera:'predatori della scogliera', anguilla:'anguille abissali', lama:'lame dei Coltelli Dorati', tiratore:'tiratori dei Coltelli Dorati'};
 
 const VNAMES = {
   village:['Borgo Salmastro', 'Pescara Vecchia', 'Villa dei Gabbiani', 'Riva Lunga', 'Cala dei Remi', 'Borgo del Vento'],
@@ -221,9 +227,10 @@ const VNAMES = {
   rock:['Cavaferro', 'Borgo Selce', 'Pietrarossa', 'Rifugio del Corvo', 'Miniera Vecchia', 'Passo Granito'],
   snow:['Fiocconero', 'Borgo Brinato', 'Ghiacciolo', 'Valle del Vento', 'Rifugio dell\'Orso', 'Lago Bianco'],
   mount:['Rifugio delle Funi', 'Borgo della Nebbia', 'Terrazza dei Venti', 'Eremo Alto', 'Cala Ripida', 'Posto dei Cordai'],
+  cape:['Approdo delle Reti', 'Borgo Salsedine', 'Casale del Vento', 'Scoglio dei Gabbiani', 'Riva delle Conchiglie', 'Posto del Faro'],
   gold:['Rovine di Auro', 'Accampamento Sabbia', 'Oasi del Teschio', 'Borgo dei Cercatori', 'Tenda del Mercante', 'Duna Lunga'],
 };
-const VBLD = {village:['hut', 'hut', 'forge', 'hut'], mushroom:['mushhouse', 'hut', 'mushhouse'], rock:['hut', 'forge', 'hut'], snow:['igloo', 'hut', 'igloo'], gold:['ruin', 'hut', 'ruin'], mount:['hut', 'forge', 'hut']};
+const VBLD = {village:['hut', 'hut', 'forge', 'hut'], mushroom:['mushhouse', 'hut', 'mushhouse'], rock:['hut', 'forge', 'hut'], snow:['igloo', 'hut', 'igloo'], gold:['ruin', 'hut', 'ruin'], mount:['hut', 'forge', 'hut'], cape:['hut', 'hut', 'forge']};
 const VFIRST = ['Lia', 'Tobia', 'Greta', 'Nando', 'Ilde', 'Remo', 'Zelda', 'Pino', 'Ada', 'Bruno', 'Cora', 'Dario', 'Elsa', 'Furio', 'Gemma', 'Ugo', 'Nives', 'Ottone', 'Rina', 'Saverio'];
 const VROLE = ['la pescatrice', 'il mercante', 'la guardiana', 'il vecchio marinaio', 'la cuoca', 'il cartografo', 'la tessitrice', 'il boscaiolo', 'la sentinella', 'il bambino curioso'];
 const VTHEME = {
@@ -232,6 +239,7 @@ const VTHEME = {
   rock:'La Marina Grigia passa di qui ogni settimana. Noi teniamo la testa bassa.',
   snow:'Se senti ululare, cammina in fretta. I lupi delle nevi cacciano in branco.',
   mount:'Di notte senti la Corrente che sale? I vecchi dicono che è il Pilastro che respira.',
+  cape:'Quando la riva trema non è il terremoto: è Morrow che si gira nel sonno.',
   gold:'Le ossa di questa sabbia si rialzano quando il sole tramonta. Non fidarti delle dune.',
 };
 function villagerLines(v, I, th){
@@ -265,6 +273,7 @@ function scaleIsland(I, i){
   I.dock.x = Math.round(I.dock.x * K);
   I.bossAt = BOSS_AT[i].map(v => v * K); I.idx = i;
   if (i === MOUNT) mountainLayout(I);
+  if (i === CAPE) capeLayout(I);
 }
 // The Ascending Divide: six areas laid out by distance from the summit (r) and direction (a)
 function mountainLayout(I){
@@ -300,6 +309,46 @@ function mountainLayout(I){
   I.xboss = [{type:'colosso', at:P(.5, PI * 1.03)}, {type:'giada', at:[I.ridge[0] - 8, I.ridge[1]]}, {type:'ambra', at:[I.ridge[0] + 8, I.ridge[1]]}, {type:'capomaschera', at:P(.6, -PI * .4)}, {type:'duellante', at:P(.4, PI * 1.08)}];
   I.soglia = null; // set from the arch once built
 }
+// Twinwatch Cape: two lighthouse capes, the shore where the old whale Morrow sleeps, and the hollow inside its reef-back
+function capeLayout(I){
+  const [mx, my, mrx, mry] = I.blobs[0], N = I.blobs[1], So = I.blobs[2], H = I.blobs[3];
+  I.villN = 3;
+  const wh = {x:Math.round(mx + mrx * .86), y:Math.round(my - 4), w:32, h:8};
+  I.whale = wh; I.whaleHead = [wh.x - 2, wh.y + 5];
+  I.inHollow = (x, y) => ((x - H[0]) / (H[2] * 1.25)) ** 2 + ((y - H[1]) / (H[3] * 1.25)) ** 2 < 1;
+  I.hollowIn = [H[0], H[1] + Math.round(H[3] * .6)];
+  I.area = (x, y) => { if (I.inHollow(x, y)) return 'hollow'; if (dist(x, y, I.whaleHead[0], I.whaleHead[1]) < 70) return 'shore';
+    if (I.camps.some(([cx, cy]) => dist(x, y, cx, cy) < 34)) return 'camp'; if (y < N[1] + N[3] && x > N[0] - N[2] * .6) return 'north'; if (y > So[1] - So[3] && x > So[0] - So[2] * .6) return 'south'; return 'cape'; };
+  I.areaName = {north:'Vedetta Nord', south:'Vedetta Sud', shore:'La Riva di Morrow', hollow:'Il Cavo della Balena', camp:'Accampamento dei Coltelli Dorati', cape:'Capo delle Due Vedette'};
+  I.pick = (x, y, q) => { const a = I.area(x, y);
+    return a === 'hollow' ? 'anguilla' : a === 'shore' ? (q < .75 ? 'scogliera' : 'anguilla') : a === 'camp' ? (q < .6 ? 'lama' : 'tiratore')
+      : a === 'north' || a === 'south' ? (q < .5 ? 'scogliera' : q < .8 ? 'lama' : 'tiratore') : (q < .4 ? 'scogliera' : q < .8 ? 'lama' : 'tiratore'); };
+  const nT = [N[0] + N[2] * .72, N[1] - 3], sT = [So[0] + So[2] * .72, So[1]];
+  I.camps = [[So[0] - So[2] * .2, So[1] + 2], [mx - mrx * .6, my - mry * .45]];
+  I.bld.push({k:'beacon', x:Math.round(nT[0]) - 2, y:Math.round(nT[1]) - 4, w:4, h:4, label:'Vedetta Nord'});
+  I.bld.push({k:'hut', x:Math.round(nT[0]) - 11, y:Math.round(nT[1]) - 3, w:5, h:3, label:'Bottega del Custode'});
+  I.bld.push({k:'beacon', x:Math.round(sT[0]) - 2, y:Math.round(sT[1]) - 4, w:4, h:4, label:'Vedetta Sud', old:true});
+  I.bld.push({k:'whale', ...wh, label:'Morrow', noRoad:true});
+  for (const [cx, cy] of I.camps) I.bld.push({k:'tent', x:Math.round(cx) - 3, y:Math.round(cy) - 3, w:5, h:3}, {k:'tent', x:Math.round(cx) + 4, y:Math.round(cy) - 1, w:5, h:3});
+  I.bld.push({k:'hollowgate', x:Math.round(H[0]) - 2, y:Math.round(H[1] + H[3] * .6) + 1, w:4, h:2, noRoad:true});
+  const np = (id, name, pos, lk, lines) => I.npcs.push({id, name, x:pos[0] + .5, y:pos[1] + .5, look:lk, mq:true, lines});
+  np('marrow', 'Il Vecchio Marrow', [nT[0] - 8, nT[1] + 1], {skin:'#d9a982', hair:'#e8e8e8', shirt:'#5a7a8a', pants:'#4a3a2a', hat:'cap', hatc:'#2a4a5a', ex:'beard', style:'bald'},
+    ['Le correnti di questo capo cambiano ogni ora. Io le segno tutte da quarant\'anni.', 'Morrow dorme, ma ascolta. Parla piano quando sei sulla sua riva.', 'Il faro del sud è spento da quando i Marinai Perduti sono partiti. Nessuno ha avuto cuore di riaccenderlo.']);
+  np('gazza', 'Gazza, l\'informatrice', [I.dock.x - 4, my + mry * .55], {skin:'#f1c9a5', hair:'#2a2a2a', shirt:'#d6402b', pants:'#2a2a33', sex:'f', hat:'bandana', hatc:'#2a2a2a', style:'tail'},
+    ['Le Flotte Libere pagano bene per sapere cosa combinano i Coltelli Dorati.', 'Rook Vane colleziona creature rare. Vive o impagliate, a lui non importa.', 'Sable Wren non parla mai. Se la vedi, è già troppo tardi.']);
+  const S2 = (k, pos) => { I.spots[k] = [pos[0] + .5, pos[1] + .5]; };
+  S2('nord', [nT[0] - 2, nT[1] + 2]); S2('sud', [sT[0] - 2, sT[1] + 2]);
+  S2('morrow', [I.whaleHead[0] - 6, I.whaleHead[1] + 4]); S2('fronte', [I.whaleHead[0] - 2, I.whaleHead[1] - 4]); S2('nutri', [I.whaleHead[0] - 4, I.whaleHead[1] + 8]);
+  S2('laguna', [H[0], H[1] - H[3] * .55]); S2('murale', [H[0] - H[2] * .7, H[1]]);
+  S2('camera1', [H[0] - H[2] * .5, H[1] - H[3] * .5]); S2('camera2', [H[0] + H[2] * .7, H[1] - H[3] * .2]); S2('camera3', [H[0] + H[2] * .5, H[1] + H[3] * .5]);
+  S2('rec1', [H[0] + H[2] * .2, H[1] + H[3] * .35]); S2('rec2', [sT[0] - 7, sT[1] + 1]); S2('rec3', [mx - mrx * .3, my + mry * .5]);
+  S2('ordini', [I.camps[0][0] + 1, I.camps[0][1] + 3]);
+  S2('prova1', [I.camps[1][0] - 2, I.camps[1][1] + 3]); S2('prova2', [I.camps[0][0] + 9, I.camps[0][1] + 3]); S2('prova3', [mx + mrx * .2, my - mry * .7]);
+  S2('comp1', [nT[0] - 14, nT[1] + 4]); S2('comp2', [mx - mrx * .1, my + mry * .2]); S2('comp3', [sT[0] - 12, sT[1] - 2]);
+  S2('pesce1', [I.dock.x + 8, my + mry * .6]); S2('pesce2', [mx - mrx * .5, my + mry * .1]); S2('pesce3', [N[0] - N[2] * .3, N[1] + 2]);
+  I.bossAt = [I.whaleHead[0] - 14, I.whaleHead[1] + 2];
+  I.xboss = [{type:'sable', at:[I.camps[0][0] + 2, I.camps[0][1] - 5]}];
+}
 // tile codes: 0 water,1 sand,2 grass,3 path,4 pier,5 climbing current,9 blocked-on-land(tree/building)
 function buildIsland(I){
   const r = rng(I.seed), g = new Uint8Array(MW * MH), deco = [], th = THEMES[I.theme];
@@ -307,7 +356,7 @@ function buildIsland(I){
   const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < MW && y < MH) g[y * MW + x] = v; };
   // land: the sketch blobs plus extra lobes, with wavy coasts
   const main = I.blobs[0], dx0 = I.dock.x, lobes = [];
-  for (let k = 0; k < 60 && lobes.length < 7; k++) {
+  for (let k = 0; k < 60 && lobes.length < 7 && !I.noLobes; k++) {
     const a = r() * Math.PI * 2, rx = 35 + r() * 55, ry = 30 + r() * 40;
     const cx = main[0] + Math.cos(a) * (main[2] + rx * .25), cy = main[1] + Math.sin(a) * (main[3] + ry * .25);
     if (cx - rx < 10 || cx + rx > MW - 10 || cy - ry < 10 || cy + ry > MH - 50) continue;
@@ -320,6 +369,12 @@ function buildIsland(I){
       const a = Math.atan2(y - cy, x - cx), k = 1 + .07 * Math.sin(3 * a + p1) + .05 * Math.sin(7 * a + p2) + .025 * Math.sin(15 * a + p3);
       if (((x - cx) / (rx * k)) ** 2 + ((y - cy) / (ry * k)) ** 2 <= 1) g[y * MW + x] = 2;
     }
+  }
+  if (I.whale) { // slide Morrow east until its head rests on the real shoreline
+    const W2 = I.whale, row = W2.y + 5; let x0 = Math.floor(main[0]); while (x0 < MW - 40 && at(x0, row)) x0++;
+    const dx = (x0 - 5) - W2.x; W2.x += dx; I.whaleHead[0] += dx; I.bossAt[0] += dx; I.xboss.forEach(() => {});
+    const wb = I.bld.find(b => b.k === 'whale'); wb.x = W2.x;
+    for (const k of ['morrow', 'fronte', 'nutri']) I.spots[k][0] += dx;
   }
   // harbour: the pier starts on the south coast below the sketch's dock
   let y = Math.floor(main[1]); while (y < MH - 12 && at(dx0, y + 1) && at(dx0 + 1, y + 1)) y++;
@@ -347,7 +402,7 @@ function buildIsland(I){
   const names = VNAMES[I.theme].slice(); I.villages = [];
   for (let k = 0; k < 900 && I.villages.length < (I.villN || 6); k++) {
     const x = 20 + Math.floor(r() * (MW - 40)), yy = 20 + Math.floor(r() * (MH - 40));
-    if (!solid(x, yy, 14) || dist(x, yy, dx0, y) < 70 || story.some(([sx, sy]) => dist(x, yy, sx, sy) < 45) || I.villages.some(v => dist(x, yy, v.x, v.y) < 85)) continue;
+    if (!solid(x, yy, 14) || (I.inHollow && I.inHollow(x, yy)) || (I.whale && dist(x, yy, I.whale.x, I.whale.y) < 60) || dist(x, yy, dx0, y) < 70 || story.some(([sx, sy]) => dist(x, yy, sx, sy) < 45) || I.villages.some(v => dist(x, yy, v.x, v.y) < 85)) continue;
     I.villages.push({x, y:yy, name:names.splice(Math.floor(r() * names.length), 1)[0], fac:ISL_FAC[I.idx][I.villages.length % 3]});
   }
   const kinds = VBLD[I.theme], SLOTS = [[-11, -8], [4, -9], [-12, 3], [6, 4], [-3, -15]];
@@ -369,7 +424,7 @@ function buildIsland(I){
     v.faro = [v.x + 2.5, v.y - 1]; v.board = [v.x - 2.5, v.y - .5];
   });
   // roads: connect everything to the harbour, each new point to the nearest connected one
-  const pts = [[dx0, y - 1], ...I.bld.map(b => [Math.floor(b.x + b.w / 2), b.y + b.h]), ...I.npcs.map(n => [Math.floor(n.x), Math.floor(n.y) + 1]), ...Object.values(I.spots).map(([sx, sy]) => [Math.floor(sx), Math.floor(sy)]), ...I.villages.map(v => [v.x, v.y])];
+  const pts = [[dx0, y - 1], ...I.bld.filter(b => !b.noRoad).map(b => [Math.floor(b.x + b.w / 2), b.y + b.h]), ...I.npcs.map(n => [Math.floor(n.x), Math.floor(n.y) + 1]), ...Object.values(I.spots).map(([sx, sy]) => [Math.floor(sx), Math.floor(sy)]), ...I.villages.map(v => [v.x, v.y])].filter(([px, py]) => !(I.inHollow && I.inHollow(px, py)));
   const road = ([ox, oy], [px, py]) => {
     let x = ox, yy = oy;
     const step = () => { for (const d of [0, 1]) { if (!at(x + d, yy)) set(x + d, yy, 1); if (at(x + d, yy) !== 9) set(x + d, yy, 3); } };
@@ -393,7 +448,14 @@ function buildIsland(I){
     if (near) g[yy * MW + x] = 1;
   }
   for (let yy = I.dock.y0; yy <= I.dock.y1; yy++) { set(dx0, yy, 4); set(dx0 + 1, yy, 4); }
-  for (const b of I.bld) for (let yy = b.y; yy < b.y + b.h; yy++) for (let x = b.x; x < b.x + b.w; x++) set(x, yy, 9);
+  if (I.whale) { // Morrow's Shore: a wide beach where the whale rests; inside its back, a glowing lagoon
+    const [hx, hy] = I.whaleHead;
+    for (let yy = hy - 30; yy <= hy + 30; yy++) for (let x = hx - 34; x <= hx + 4; x++) if (at(x, yy) === 2 && ((x - hx) / 34) ** 2 + ((yy - hy) / 30) ** 2 < 1) set(x, yy, 1);
+    const Hb = I.blobs[3], lx = Hb[0], ly = Hb[1] - 2;
+    for (let yy = ly - 8; yy <= ly + 8; yy++) for (let x = lx - 14; x <= lx + 14; x++) if (((x - lx) / 13) ** 2 + ((yy - ly) / 7) ** 2 < 1 && at(x, yy)) set(x, yy, 5);
+    for (const k in I.spots) { const [sx, sy] = I.spots[k]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(Math.floor(sx) + dx, Math.floor(sy) + dy) === 5) set(Math.floor(sx) + dx, Math.floor(sy) + dy, 1); }
+  }
+  for (const b of I.bld) for (let yy = b.y; yy < b.y + b.h; yy++) for (let x = b.x; x < b.x + b.w; x++) if (b.k !== 'whale' || at(x, yy)) set(x, yy, 9);
   // keep clear: people, quest spots, doors, plazas, harbour
   const reserved = new Uint8Array(MW * MH);
   const res = (x, yy, rad) => { for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const nx = Math.floor(x) + dx, ny = Math.floor(yy) + dy; if (nx >= 0 && ny >= 0 && nx < MW && ny < MH) reserved[ny * MW + nx] = 1; } };
@@ -414,7 +476,7 @@ function buildIsland(I){
     const t = g[yy * MW + x]; if ((t !== 2 && t !== 1) || reserved[yy * MW + x]) continue;
     const f = Math.sin(x * .035 + q1) * Math.sin(yy * .043 + q2) + .5 * Math.sin(x * .09 + yy * .07 + q3);
     const pr = (f > .45 ? .3 : .022) * (t === 1 ? .25 : 1) * (I.theme === 'mount' ? .3 : 1), v = r();
-    if (v < pr) { g[yy * MW + x] = 9; deco.push({k:th.tree, x, y:yy, v:r()}); }
+    if (v < pr) { g[yy * MW + x] = 9; deco.push({k:I.inHollow && I.inHollow(x, yy) ? 'coral' : th.tree, x, y:yy, v:r()}); }
     else if (t === 2 && v < pr + .05) deco.push({k:'flower', x, y:yy, v:r()});
   }
   return {g, deco, at};
@@ -661,6 +723,12 @@ function drawTree(c, d, px, py){
       c.fillStyle = rockRed ? '#c97a78' : '#9aa0a8'; c.beginPath(); c.moveTo(cx - 10, base - 11); c.lineTo(cx - 4, base - 18); c.lineTo(cx + 6, base - 15); c.lineTo(cx - 1, base - 9); c.closePath(); c.fill();
       c.fillStyle = '#5a7a3a'; c.beginPath(); c.ellipse(cx + 6, base - 3, 5, 2.5, 0, 0, 7); c.fill();
       break; }
+    case 'coral': {
+      const cols = ['#e8706a', '#f2a03a', '#c48ae0', '#7fe0ff'], col = cols[Math.floor(v * 4)];
+      c.strokeStyle = OUT; c.lineWidth = 1.4;
+      for (let k = 0; k < 4; k++) { const a = -Math.PI / 2 + (k - 1.5) * .45, L2 = 14 + ((v * 7 + k) % 3) * 4; c.strokeStyle = OUT; c.lineWidth = 5; c.beginPath(); c.moveTo(cx, base); c.lineTo(cx + Math.cos(a) * L2, base + Math.sin(a) * L2); c.stroke(); c.strokeStyle = col; c.lineWidth = 3; c.stroke();
+        c.fillStyle = col; c.beginPath(); c.arc(cx + Math.cos(a) * L2, base + Math.sin(a) * L2, 3, 0, 7); c.fill(); }
+      c.lineWidth = 1.4; break; }
     case 'flower': {
       const col = ['#ff6b8a', '#ffd23f', '#ffffff', '#8ad4ff'][Math.floor(v * 4)];
       for (const [fx, fy] of [[px + 8 + v * 14, py + 10 + v * 12], [px + 20 - v * 8, py + 22 - v * 6]]) {
@@ -737,11 +805,52 @@ function drawBuilding(c, b, th){
       c.fillStyle = '#8a8478'; c.fillRect(x - 6, y + h - 22, w + 12, 22); c.strokeRect(x - 6, y + h - 22, w + 12, 22);
       c.beginPath(); c.moveTo(cx2 - 30, y + h - 22); c.lineTo(cx2 - 18, y - 120); c.lineTo(cx2 + 18, y - 120); c.lineTo(cx2 + 30, y + h - 22); c.closePath();
       const tg = c.createLinearGradient(cx2 - 30, 0, cx2 + 30, 0); tg.addColorStop(0, '#d8d2c6'); tg.addColorStop(.4, '#fbf8f2'); tg.addColorStop(1, '#bdb6a8'); c.fillStyle = tg; c.fill();
-      c.save(); c.clip(); c.fillStyle = '#2f6a5a'; for (let k = 0; k < 4; k++) c.fillRect(cx2 - 40, y - 100 + k * 50, 80, 16); c.restore(); c.stroke();
+      c.save(); c.clip(); c.fillStyle = b.old ? '#7a4a3a' : '#2f6a5a'; for (let k = 0; k < 4; k++) c.fillRect(cx2 - 40, y - 100 + k * 50, 80, 16); if (b.old) { c.fillStyle = 'rgba(60,50,40,.35)'; c.fillRect(cx2 - 40, y - 130, 80, 200); } c.restore(); c.stroke();
       c.fillStyle = '#4a3020'; c.fillRect(cx2 - 26, y - 128, 52, 8); c.strokeRect(cx2 - 26, y - 128, 52, 8);
-      c.fillStyle = '#ffe36a'; c.fillRect(cx2 - 14, y - 156, 28, 28); c.strokeRect(cx2 - 14, y - 156, 28, 28);
+      c.fillStyle = b.old ? '#6a6050' : '#ffe36a'; c.fillRect(cx2 - 14, y - 156, 28, 28); c.strokeRect(cx2 - 14, y - 156, 28, 28);
       c.fillStyle = '#2f6a5a'; c.beginPath(); c.moveTo(cx2 - 20, y - 156); c.lineTo(cx2, y - 176); c.lineTo(cx2 + 20, y - 156); c.closePath(); c.fill(); c.stroke();
       door(cx2 - 8, 16, 22);
+      break; }
+    case 'tent': {
+      c.beginPath(); c.moveTo(x, y + h); c.lineTo(x + w / 2, y - 8); c.lineTo(x + w, y + h); c.closePath(); c.fillStyle = '#5a4a3a'; c.fill(); c.stroke();
+      c.fillStyle = '#e8b030'; c.beginPath(); c.moveTo(x + w * .2, y + h * .55); c.lineTo(x + w * .8, y + h * .55); c.lineTo(x + w * .74, y + h * .7); c.lineTo(x + w * .26, y + h * .7); c.closePath(); c.fill();
+      c.fillStyle = '#1a1008'; c.beginPath(); c.moveTo(x + w / 2 - 10, y + h); c.lineTo(x + w / 2, y + h * .4); c.lineTo(x + w / 2 + 10, y + h); c.closePath(); c.fill();
+      c.fillStyle = '#e8b030'; c.save(); c.translate(x + w / 2, y - 8); c.fillRect(-1, -22, 2, 22); c.beginPath(); c.moveTo(1, -22); c.lineTo(16, -17); c.lineTo(1, -12); c.fill(); c.stroke(); c.restore();
+      break; }
+    case 'hollowgate': {
+      c.fillStyle = '#f2ead8'; for (const sx2 of [0, w - 12]) { c.beginPath(); c.moveTo(x + sx2, y + h); c.quadraticCurveTo(x + sx2 - 6, y - 30, x + w / 2, y - 46); c.lineTo(x + w / 2, y - 38); c.quadraticCurveTo(x + sx2 + 8, y - 26, x + sx2 + 12, y + h); c.closePath(); c.fill(); c.stroke(); }
+      c.fillStyle = 'rgba(127,224,255,.5)'; c.beginPath(); c.ellipse(x + w / 2, y + h - 4, w / 2 - 10, 8, 0, 0, 7); c.fill();
+      break; }
+    case 'whale': {
+      // Morrow: an ancient whale whose back has grown into a living reef; asleep, head on the beach
+      const cx2 = x + w / 2, cy2 = y + h * .6, Hh = h * .72;
+      c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(cx2 + 40, y + h + 2, w / 2 + 40, 26, 0, 0, 7); c.fill();
+      // the fluke, lifted out of the sea at the far end
+      c.fillStyle = '#3e5a78'; c.beginPath(); c.moveTo(x + w - 60, cy2 - 10); c.quadraticCurveTo(x + w + 40, cy2 - 30, x + w + 90, cy2 - 120); c.quadraticCurveTo(x + w + 80, cy2 - 60, x + w + 140, cy2 - 70); c.quadraticCurveTo(x + w + 50, cy2 + 10, x + w - 60, cy2 + 40); c.closePath(); c.fill(); c.stroke();
+      const bg = c.createLinearGradient(0, cy2 - Hh * 1.8, 0, cy2 + Hh); bg.addColorStop(0, '#7896b2'); bg.addColorStop(.5, '#4a6884'); bg.addColorStop(1, '#2c4256');
+      c.fillStyle = bg; c.beginPath(); c.moveTo(x + 8, cy2 + Hh * .3);
+      c.bezierCurveTo(x - 24, cy2 - Hh * 1.2, x + w * .3, cy2 - Hh * 2, x + w * .58, cy2 - Hh * 1.55);
+      c.bezierCurveTo(x + w * .86, cy2 - Hh * 1.15, x + w + 6, cy2 - Hh * .3, x + w - 40, cy2 + Hh * .45);
+      c.quadraticCurveTo(x + w * .45, cy2 + Hh * 1.15, x + 8, cy2 + Hh * .3); c.closePath(); c.fill(); c.stroke();
+      // pale throat with long grooves
+      c.fillStyle = '#c9d9e2'; c.beginPath(); c.moveTo(x + 12, cy2 + Hh * .22); c.quadraticCurveTo(x + w * .28, cy2 + Hh * 1.0, x + w * .56, cy2 + Hh * .72); c.quadraticCurveTo(x + w * .3, cy2 + Hh * .5, x + 12, cy2 + Hh * .22); c.fill(); c.stroke();
+      c.strokeStyle = '#9ab0bc'; c.lineWidth = 2; for (let k = 1; k < 6; k++) { c.beginPath(); c.moveTo(x + 20 + k * 14, cy2 + Hh * (.3 + k * .05)); c.quadraticCurveTo(x + w * .3, cy2 + Hh * (.5 + k * .06), x + w * (.32 + k * .04), cy2 + Hh * (.62 + k * .02)); c.stroke(); }
+      oline(c, 1.8);
+      // the mouth line and a sleeping eye with an old scar
+      c.lineWidth = 3; c.beginPath(); c.moveTo(x + 6, cy2 + Hh * .18); c.bezierCurveTo(x + w * .1, cy2 + Hh * .34, x + w * .2, cy2 + Hh * .3, x + w * .3, cy2 + Hh * .08); c.stroke();
+      c.lineWidth = 2.5; c.beginPath(); c.arc(x + w * .2, cy2 - Hh * .2, 12, .2, Math.PI - .2); c.stroke();
+      for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(x + w * .2 - 9 + k * 6, cy2 - Hh * .2 + 9); c.lineTo(x + w * .2 - 11 + k * 6, cy2 - Hh * .2 + 15); c.stroke(); }
+      c.strokeStyle = '#d8e8f0'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + w * .16, cy2 - Hh * .55); c.lineTo(x + w * .26, cy2 - Hh * .05); c.stroke(); oline(c, 1.8);
+      // barnacles
+      c.fillStyle = '#d8d0c0'; for (let k = 0; k < 26; k++) { const bx = x + w * (.08 + hsh(k, 3, 31) * .8), by = cy2 - Hh * (.2 + hsh(k, 4, 31) * .9); c.beginPath(); c.arc(bx, by, 3 + hsh(k, 5, 31) * 3, 0, 7); c.fill(); c.stroke(); }
+      // the reef on its back: corals, sea-grass and two stubborn little trees
+      const back = f => [x + w * f, cy2 - Hh * (1.45 + Math.sin(f * Math.PI) * .55 - Math.max(0, f - .6) * 1.1) + 58];
+      for (let k = 0; k < 16; k++) { const f = .2 + k * .045, [bx, by] = back(f), col = ['#e8706a', '#f2a03a', '#c48ae0', '#7fe0ff'][k % 4];
+        c.fillStyle = col; c.beginPath(); c.ellipse(bx, by, 14 + (k % 3) * 5, 9 + (k % 2) * 4, 0, 0, 7); c.fill(); c.stroke();
+        if (k % 3 === 0) { c.strokeStyle = '#3a8a3a'; c.lineWidth = 3; c.beginPath(); c.moveTo(bx - 4, by); c.quadraticCurveTo(bx - 10, by - 16, bx - 4, by - 24); c.moveTo(bx + 4, by); c.quadraticCurveTo(bx + 10, by - 14, bx + 6, by - 22); c.stroke(); oline(c, 1.8); } }
+      for (const f of [.42, .64]) { const [tx2, ty2] = back(f); c.fillStyle = '#6b3f1f'; c.fillRect(tx2 - 3, ty2 - 40, 6, 36); c.strokeRect(tx2 - 3, ty2 - 40, 6, 36); c.fillStyle = '#3a8a4a'; c.beginPath(); c.arc(tx2, ty2 - 50, 22, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#5aaa5a'; c.beginPath(); c.arc(tx2 - 7, ty2 - 56, 10, 0, 7); c.fill(); }
+      // an old mooring chain, still tied to nothing
+      c.strokeStyle = '#5a5a60'; c.lineWidth = 3; for (let k = 0; k < 8; k++) { c.beginPath(); c.ellipse(x + w * .48 + k * 4, cy2 - Hh * .3 + k * 12, 4, 7, 0, 0, 7); c.stroke(); } oline(c, 1.8);
       break; }
     case 'wreck': {
       c.save(); c.translate(x + w / 2, y + h * .6); c.rotate(-.18);
@@ -863,6 +972,11 @@ function islandChunk(I, cx, cy){
         }
       }
     } else rects(GR, th.grass, 0, 0, 0, 0);
+    if (I.inHollow) { // inside Morrow: dark living rock lit by glowing coral
+      ROCK = new Set(); const HT = [...GR, ...SA].filter(([, , tx, ty]) => I.inHollow(tx, ty));
+      rects(HT, '#4a3446', 0, 0, 0, 0);
+      for (const [x, y, tx, ty] of HT) { ROCK.add(tx + ty * MW); if (hsh(tx, ty, 140) < .25) dot(x + hsh(tx, ty, 141) * T, y + hsh(tx, ty, 142) * T, 3, 2, '#5e4258'); if (hsh(tx, ty, 143) < .06) dot(x + hsh(tx, ty, 144) * T, y + hsh(tx, ty, 145) * T, 2, 2, '#7fe0ff'); }
+    }
     // darker rim where grass meets sand, like a little ledge
     c.fillStyle = shade(th.grass, -.22);
     for (const [x, y, tx, ty] of GR) { if (M.at(tx, ty + 1) === 1) c.fillRect(x, y + T - P1 * 2, T, P1 * 2); if (M.at(tx - 1, ty) === 1) c.fillRect(x, y, P1, T); if (M.at(tx + 1, ty) === 1) c.fillRect(x + T - P1, y, P1, T); }
@@ -909,7 +1023,7 @@ function islandChunk(I, cx, cy){
     c.strokeStyle = '#6b3f1f'; c.lineWidth = 1.2; for (let y = d.y0 * T + 8; y < (d.y1 + 1) * T; y += 8) { c.beginPath(); c.moveTo(d.x * T, y); c.lineTo((d.x + 2) * T, y); c.stroke(); }
     drawShip(c, (d.x + 1) * T, (d.y1 + 3.6) * T, 1.1);
   }
-  for (const b of I.bld) if (near(b.x * T, b.y * T, b.w * T, b.h * T, 90)) drawBuilding(c, b, th);
+  for (const b of I.bld) if (near(b.x * T, b.y * T, b.w * T, b.h * T, b.k === 'whale' ? 420 : 90)) drawBuilding(c, b, th);
   const ds = []; for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { const a = I.decoB.get(x + ',' + y); if (a) for (const dd of a) if (near(dd.x * T, dd.y * T, T, T, 110)) ds.push(dd); }
   rockRed = !!I.spiral; ds.sort((a, b) => a.y - b.y || a.x - b.x).forEach(dd => drawTree(c, dd, dd.x * T, dd.y * T)); rockRed = false;
   if (I.chest && near(I.chest[0] * T - 20, I.chest[1] * T - 16, 40, 26, 10)) { const [ccx, ccy] = I.chest; oline(c, 1.8); c.beginPath(); c.roundRect(ccx * T - 20, ccy * T - 16, 40, 26, [8, 8, 2, 2]); c.fillStyle = '#7a4a22'; c.fill(); c.stroke(); c.fillStyle = '#f2b632'; c.fillRect(ccx * T - 20, ccy * T - 7, 40, 4); c.strokeRect(ccx * T - 20, ccy * T - 7, 40, 4); c.beginPath(); c.roundRect(ccx * T - 4, ccy * T - 11, 8, 10, 2); c.fill(); c.stroke(); }
@@ -1292,7 +1406,7 @@ async function begin(mode){
   $('title').classList.add('hide'); $('hud').classList.remove('hide'); $('chatbtn').classList.remove('hide'); $('facbtn').classList.remove('hide'); ['vit', 'lvtop', 'hotbar', 'purse', 'menu', 'portrait'].forEach(id => $(id).classList.remove('hide')); if (TOUCH) $('pad').classList.remove('hide');
   $('codev').textContent = code;
   S.started = true;
-  if (!S.prog.intro) setTimeout(() => toast('Parla con Nonna Perla nella taverna per iniziare!'), 600);
+  if (!S.prog.intro && S.me.isl === 0) setTimeout(() => toast('Parla con Nonna Perla nella taverna per iniziare!'), 600);
   updateLog();
 }
 const mode0 = arr => { const c = {}; let best = arr[0]; for (const v of arr) { c[v] = (c[v] || 0) + 1; if (c[v] > c[best]) best = v; } return best; };
@@ -1313,6 +1427,7 @@ function land(isl, first){
   EV.clear(); SIM = null; lastPkt = null; CB.proj = []; CB.eproj = []; CB.act = null; CB.kb = null;
   $('isl').textContent = I.name;
   if (!first) toast('Benvenuti a ' + I.name + '!');
+  if (isl === CAPE && !mqState('rise')) mqSet('rise', 1);
   updateLog();
 }
 
@@ -1327,6 +1442,8 @@ const RELICS = {
   pugnali:{n:'Pugnali Silenziosi', d:'+8% danni, +10% stamina'}, filtro:{n:'Filtro di Brace', d:'il fumo ti fa 60% di danni in meno'}, cenere:{n:'Mantello di Cenere', d:'+10% danni, +10% vita'},
   lama:{n:'Lama della Duellante', d:'+20% danni'}, bussola:{n:'Bussola Grigia', d:'una freccia ti indica sempre l\'obiettivo'}, gigante:{n:'Elmo dei Gemelli', d:'+15% vita, +10% danni'},
   lettera:{n:'L\'Ultimo Messaggio', d:'una lettera di un naufrago: parla del Primo Orizzonte'},
+  appunti:{n:'Gli Appunti di Marrow', d:'la storia di Morrow e dei Marinai Perduti, e sessant\'anni di correnti'},
+  maree:{n:'Bussola delle Maree', d:'registra le correnti tra le isole: apre il Passaggio Esterno'},
 };
 const hasRelic = k => !!((S.prog && S.prog.relics) || {})[k];
 function giveRelic(k){ S.prog.relics = S.prog.relics || {}; if (S.prog.relics[k]) return; S.prog.relics[k] = 1; CB.banner = {t:'RELIQUIA OTTENUTA', sub:RELICS[k].n + ' · ' + RELICS[k].d, at:performance.now()}; saveProg(); }
@@ -1353,8 +1470,24 @@ const MQ = [
   {id:'messaggio', n:'L\'Ultimo Messaggio', giver:'fanale', need:'salita', offer:['Nel relitto più grande della Conca c\'era una lettera che non ho mai avuto il coraggio di leggere. Me la porti?'],
     obj:[{k:'spots', ids:['relitto'], d:'Trova la lettera nel relitto della Conca Sommersa'}], done:'Grazie. Leggila tu: parla di un posto chiamato Primo Orizzonte. Io sono troppo vecchio per andarci.', reward:{relic:'lettera'}},
   {id:'rapporti', n:'Il Dovere della Cacciatrice', giver:null, offer:[], obj:[{k:'spots', ids:['rapporto1', 'rapporto2', 'rapporto3'], d:'Trova i tre rapporti abbandonati della Cacciatrice'}], back:false, done:'I rapporti parlano di un filtro speciale contro il fumo. Ne hai trovato uno tra le carte!', reward:{relic:'filtro'}},
+  // ---- Twinwatch Cape (isl 6)
+  {id:'rise', isl:6, n:'La Discesa a Spirale', main:true, giver:null, offer:[], obj:[{k:'spots', ids:['nord', 'sud'], d:'Esplora il capo e trova le due vedette, a nord e a sud'}], back:false, done:'Due fari, uno acceso e uno spento. E sulla riva... qualcosa di enorme che respira.', reward:{gold:40}},
+  {id:'gigante', isl:6, n:'Il Gigante Addormentato', main:true, giver:null, offer:[], obj:[{k:'spots', ids:['morrow', 'bocca', 'laguna'], d:'Studia la balena sulla riva, entra dalla sua bocca e trova la laguna interna'}], back:false, done:'Una laguna che brilla dentro una balena! Sulle pareti ci sono segni di attrezzi... qualcuno viene qui spesso. Forse il custode della Vedetta Nord.', reward:{item:'scaglia'}},
+  {id:'custode', isl:6, n:'Il Custode del Faro', main:true, giver:'marrow', need:'gigante', offer:['Sei stato dentro Morrow? E ti ha lasciato uscire. Allora gli piaci.', 'Morrow era la balena di una ciurma, i Marinai Perduti. Viaggiavano insieme: lei li portava sulle correnti, loro le cantavano canzoni.', 'Un giorno sono partiti per il Passaggio Esterno e le hanno chiesto di aspettarli qui. Sono passati sessant\'anni.', 'Nel Cavo c\'è un murale che hanno dipinto prima di partire. Vai a guardarlo, poi torna da me.'],
+    obj:[{k:'spots', ids:['murale'], d:'Guarda il murale dei Marinai Perduti nel Cavo della Balena'}], done:'Hai visto le loro facce. Morrow le ricorda tutte. Ecco perché aspetta: le hanno fatto una promessa, e lei non sa che le promesse si possono rompere. Prendi i miei appunti.', reward:{relic:'appunti'}},
+  {id:'coltelli', isl:6, n:'I Coltelli Dorati', main:true, giver:'marrow', need:'custode', offer:['Brutte notizie. I Coltelli Dorati si sono accampati sul capo. Cacciatori di taglie, mercenari, gente che vende tutto.', 'Il loro capo, Rook Vane, colleziona creature rare. Vuole Morrow. Le sue scaglie valgono una fortuna.', 'Trova i loro ordini negli accampamenti, poi difendi la riva. E non lasciare che Rook arrivi alla bocca di Morrow!'],
+    obj:[{k:'spots', ids:['ordini'], d:'Trova gli ordini dei Coltelli Dorati nell\'accampamento a sud'}, {k:'kill', types:['lama', 'tiratore'], n:8, d:'Difendi la riva: sconfiggi 8 Coltelli Dorati'}, {k:'boss', type:'rook', d:'Ferma Rook Vane sulla Riva di Morrow prima che raggiunga la balena'}], done:'Rook è finito. Morrow non si è nemmeno svegliata... ma ha sentito tutto. Credo che ora si fidi di voi.', reward:{gold:200, rep:{flotte:8}}},
+  {id:'promessa', isl:6, n:'Una Promessa oltre il Mare', main:true, giver:'marrow', need:'coltelli', offer:['Morrow ha bisogno di un motivo per smettere di soffrire. Non possiamo riportarle i Marinai... ma potete farle una promessa nuova.', 'Lascia un segno sulla sua fronte, il simbolo della tua ciurma. Finché resta lì, saprà che qualcuno tornerà.', 'Prometti di cercare i Marinai Perduti oltre il Passaggio Esterno. E di tornare a raccontarglielo.'],
+    obj:[{k:'spots', ids:['fronte'], d:'Lascia il segno della ciurma sulla fronte di Morrow'}], done:'Ha aperto un occhio. Sessant\'anni, e ha aperto un occhio! Tieni la Bussola delle Maree: registra le correnti tra le isole. Il Passaggio Esterno ora è aperto per voi.', reward:{relic:'maree', compass:true}},
+  {id:'meccanismo', isl:6, n:'Il Vecchio Custode', giver:'marrow', need:'custode', offer:['Il faro della Vedetta Sud si è spento con la partenza dei Marinai. Il meccanismo è rotto e i pezzi sono sparsi per il capo.', 'Trovami tre componenti e lo riaccendiamo.'],
+    obj:[{k:'spots', ids:['comp1', 'comp2', 'comp3'], d:'Trova tre componenti del faro sparsi per il capo'}], done:'Perfetti! Stanotte la Vedetta Sud tornerà a brillare. Potrai riposare anche lì.', reward:{item:'componenti', gold:60}},
+  {id:'voci', isl:6, n:'Voci Dimenticate', giver:null, offer:[], obj:[{k:'spots', ids:['rec1', 'rec2', 'rec3'], d:'Trova i tre diari di bordo dei Marinai Perduti'}], back:false, done:'L\'ultima pagina dice: "Se non torniamo, che qualcuno le canti la nostra canzone." L\'Archivio Velato vorrà sapere di questi diari.', reward:{rep:{archivio:10}, gold:50}},
+  {id:'abissi', isl:6, n:'Sotto le Onde', giver:null, offer:[], obj:[{k:'spots', ids:['camera1', 'camera2', 'camera3'], d:'Esplora le tre camere nascoste nel Cavo della Balena'}], back:false, done:'Nelle camere hai trovato vecchie scaglie cadute. Brillano ancora.', reward:{item:'scaglia', items:['scaglia']}},
+  {id:'affari', isl:6, n:'Affari da Mercenari', giver:'gazza', offer:['Psst. Lavoro per le Flotte Libere. Mi servono prove: chi paga i Coltelli Dorati?', 'Ci sono tre prove sparse tra i loro accampamenti. Portamele e avrai una bella ricompensa.'],
+    obj:[{k:'spots', ids:['prova1', 'prova2', 'prova3'], d:'Trova tre prove dei traffici dei Coltelli Dorati'}], done:'La Borsa Dorata! Lo sapevo. Ecco la tua ricompensa, e le Flotte non dimenticano.', reward:{gold:250, rep:{flotte:6, borsa:-4}}},
+  {id:'fiducia', isl:6, n:'La Fiducia del Gigante', giver:null, offer:[], obj:[{k:'spots', ids:['pesce1', 'pesce2', 'pesce3'], d:'Raccogli tre ceste di pesce fresco per Morrow'}, {k:'spots', ids:['nutri'], d:'Porta il pesce a Morrow sulla riva'}], back:false, done:'Morrow ha sbuffato uno spruzzo enorme. Tra il pesce è rimasto qualcosa che brilla: un dono per te.', reward:{item:'canto'}}
 ];
-const SPOT_TXT = {chiusa:'Riapri la chiusa', conch:'Ascolta la conchiglia', arpione:'Raccogli l\'arpione', trofeo:'Prendi il trofeo', relitto:'Cerca nel relitto', lente:'Raccogli il pezzo di lente', disperso:'Esamina il mercenario disperso', rapporto:'Leggi il rapporto'};
+const SPOT_TXT = {bocca:'Entra nella bocca di Morrow', nord:'Guarda la Vedetta Nord', sud:'Guarda la Vedetta Sud', morrow:'Osserva la balena', laguna:'Guarda la laguna', murale:'Guarda il murale', ordini:'Leggi gli ordini', comp:'Raccogli il componente', rec:'Leggi il diario di bordo', camera:'Esplora la camera', prova:'Prendi la prova', pesce:'Prendi la cesta di pesce', nutri:'Dai il pesce a Morrow', fronte:'Lascia il segno della ciurma', chiusa:'Riapri la chiusa', conch:'Ascolta la conchiglia', arpione:'Raccogli l\'arpione', trofeo:'Prendi il trofeo', relitto:'Cerca nel relitto', lente:'Raccogli il pezzo di lente', disperso:'Esamina il mercenario disperso', rapporto:'Leggi il rapporto'};
 const mqState = id => ((S.prog && S.prog.mq) || {})[id] || 0;  // 0 not taken, 1..n objective, n+1 return, 99 done
 const mqDone = id => mqState(id) === 99;
 function mqSet(id, v){ S.prog.mq = S.prog.mq || {}; S.prog.mq[id] = v; saveProg(); updateLog(); }
@@ -1363,13 +1496,16 @@ function mqAdvance(q){
   if (st < q.obj.length) { mqSet(q.id, st + 1); toast(q.n + ': ' + q.obj[st].d); return; }
   if (q.back === false) mqFinish(q); else { mqSet(q.id, q.obj.length + 1); toast(q.n + ': torna da ' + mqGiverName(q.giver) + '.'); }
 }
-function mqGiverName(g){ const n = ISLANDS[MOUNT].npcs.find(n => n.id === g); return n ? n.name : g === 'giada' ? ETYPES.giada.n : g === 'ambra' ? ETYPES.ambra.n : 'chi ti ha dato l\'incarico'; }
+function mqGiverName(g){ const n = ISLANDS.flatMap(I => I.npcs).find(n => n.id === g); return n ? n.name : g === 'giada' ? ETYPES.giada.n : g === 'ambra' ? ETYPES.ambra.n : 'chi ti ha dato l\'incarico'; }
 function mqFinish(q){
   const r = q.reward || {};
   mqSet(q.id, 99);
   if (r.gold) { S.prog.gold = (S.prog.gold || 0) + r.gold; num('+' + r.gold + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); }
   if (r.bounty) addBounty(r.bounty);
   if (r.crown) S.prog.crown = true;
+  if (r.compass) S.prog.compass = true;
+  if (r.rep) for (const f in r.rep) addRep(f, r.rep[f]);
+  for (const it of [r.item, ...(r.items || [])]) if (it) addItem(it);
   if (r.relic) giveRelic(r.relic); else CB.banner = {t:'MISSIONE COMPIUTA', sub:q.n, at:performance.now()};
   if (q.done && q.back === false) toast(q.done);
   saveProg();
@@ -1394,9 +1530,9 @@ function mqSpot(id){
 }
 // which quest spots I can use right now
 function mqSpots(){
-  const out = [], I = ISLANDS[MOUNT], got = S.prog.mqs || {};
-  for (const q of MQ) { const o = mqObj(q); const auto = !q.giver && !mqDone(q.id);
-    if ((o && o.k === 'spots') || auto) for (const id of (o || q.obj[0]).ids) if (!got[id] && I.spots[id]) out.push(id); }
+  const out = [], I = ISLANDS[S.me.isl], got = S.prog.mqs || {};
+  for (const q of MQ) { if ((q.isl == null ? MOUNT : q.isl) !== S.me.isl) continue; const o = mqObj(q); const auto = !q.giver && !mqDone(q.id);
+    if ((o && o.k === 'spots') || auto) for (const id of (o || q.obj[0]).ids) if (!got[id] && I.spots[id] && id !== 'bocca') out.push(id); }
   return out;
 }
 function mqTalk(npc, L){
@@ -1540,11 +1676,14 @@ function updateLog(){
       goal = P.q[k] === 1 ? `Trova ${q.item} (${ISLANDS[q.isl].name}).` : `Riporta ${q.item} a ${npc}.`; }
     else goal = 'Salpa verso un\'isola e cerca chi ha un compito per te (punto esclamativo).';
   }
-  if (S.me.isl === MOUNT) {
-    const act = MQ.filter(q => mqState(q.id) && !mqDone(q.id)), mainQ = act.find(q => q.main) || act[0];
-    const area = ISLANDS[MOUNT].area ? ISLANDS[MOUNT].areaName[ISLANDS[MOUNT].area(S.me.x / T, S.me.y / T)] : '';
-    $('goal').textContent = (area ? area + '. ' : '') + (mainQ ? mainQ.n + ': ' + (mqObj(mainQ) ? mqObj(mainQ).d : 'torna da ' + mqGiverName(mainQ.giver)) + '.' : P.crown ? 'Hai toccato la Soglia: dalla nave puoi salpare.' : 'Parla con Vecchia Brezza al molo e con chi incontri sulla salita.');
-    $('steps').innerHTML = MQ.filter(q => mqState(q.id)).map(q => `<li class="${mqDone(q.id) ? 'ok' : ''}">${q.main ? '★ ' : ''}${esc(q.n)}</li>`).join('') || '<li>Nessuna missione ancora</li>';
+  if (S.me.isl === MOUNT || S.me.isl === CAPE) {
+    const here = q => (q.isl == null ? MOUNT : q.isl) === S.me.isl, II = ISLANDS[S.me.isl];
+    const act = MQ.filter(q => here(q) && mqState(q.id) && !mqDone(q.id)), mainQ = act.find(q => q.main) || act[0];
+    const area = II.area ? II.areaName[II.area(S.me.x / T, S.me.y / T)] : '';
+    const idle = S.me.isl === CAPE ? (P.compass ? 'Hai la Bussola delle Maree: dalla nave puoi salpare oltre il Passaggio Esterno.' : mqDone('rise') && !mqState('custode') ? 'Parla con il Vecchio Marrow alla Vedetta Nord.' : 'Esplora il capo: due fari, e qualcosa di enorme sulla riva.')
+      : P.crown ? 'Hai toccato la Soglia: dalla nave puoi salpare.' : 'Parla con Vecchia Brezza al molo e con chi incontri sulla salita.';
+    $('goal').textContent = (area ? area + '. ' : '') + (mainQ ? mainQ.n + ': ' + (mqObj(mainQ) ? mqObj(mainQ).d : 'torna da ' + mqGiverName(mainQ.giver)) + '.' : idle);
+    $('steps').innerHTML = MQ.filter(q => here(q) && mqState(q.id)).map(q => `<li class="${mqDone(q.id) ? 'ok' : ''}">${q.main ? '★ ' : ''}${esc(q.n)}</li>`).join('') || '<li>Nessuna missione ancora</li>';
     return;
   }
   if (P.ct) goal += ` Incarico ${FACTIONS[P.ct.f].del}: ${Math.min(P.ct.got, P.ct.need)}/${P.ct.need} ${PLUR[P.ct.type]} (${ISLANDS[P.ct.isl].name})${P.ct.got >= P.ct.need ? ', torna da ' + P.ct.who : ''}.`;
@@ -1572,8 +1711,12 @@ function interactables(){
   for (const n of I.npcs) out.push({kind:'npc', x:n.x * T, y:n.y * T, label:'Parla con ' + n.name, go:() => talkTo(n), n});
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; out.push({kind:'spot', x:sx * T, y:sy * T, label:'Raccogli', go:() => interactSpot(q)}); }
   I.faros.forEach((f, i) => out.push({kind:'faro', x:f[0], y:f[1], label:'Riposa al faro', go:() => restAt(i)}));
+  for (const id of mqSpots()) { const [x, y] = I.spots[id]; out.push({kind:'spot', x:x * T, y:y * T, label:SPOT_TXT[id.replace(/\d+$/, '')] || 'Esamina', go:() => mqSpot(id)}); }
+  if (I.mouth) {
+    out.push({kind:'door', x:I.mouth[0], y:I.mouth[1], label:'Entra nella bocca di Morrow', go:() => enterHollow(true)});
+    out.push({kind:'door', x:I.hollowOut[0], y:I.hollowOut[1] + 10, label:'Esci dalla bocca di Morrow', go:() => enterHollow(false)});
+  }
   if (S.me.isl === MOUNT) {
-    for (const id of mqSpots()) { const [x, y] = I.spots[id]; out.push({kind:'spot', x:x * T, y:y * T, label:SPOT_TXT[id.replace(/\d+$/, '')] || 'Esamina', go:() => mqSpot(id)}); }
     if (I.soglia) out.push({kind:'soglia', x:I.soglia[0], y:I.soglia[1], label:'Tocca la Soglia', go:() => { if (!S.prog.crown && !mqState('oltre')) mqSet('oltre', 1); mqEvent('reach'); if (S.prog.crown) toast('La Soglia brilla: la Corrente accetterà la tua nave.'); }});
     for (const v of EV.values()) { const ty = ETYPES[v.type]; if (ty.peace && !v.ang && v.st !== 6) out.push({kind:'npc', x:v.rx, y:v.ry, label:'Parla con ' + ty.n, go:() => giantTalk(v)}); }
   }
@@ -1617,6 +1760,8 @@ mapc.addEventListener('click', e => {
   ISLANDS.forEach((I, i) => {
     if (dist(x, y, I.pos[0], I.pos[1]) < 70) {
       if (i === S.me.isl) { toast('Siete già qui!'); return; }
+      if (S.me.isl === MOUNT && i !== CAPE && !S.prog.compass) { toast('Dalla Soglia la Corrente scende in un solo posto: il Capo delle Due Vedette.'); return; }
+      if (S.me.isl === CAPE && i !== MOUNT && !S.prog.compass) { toast('Senza la Bussola delle Maree le correnti del Passaggio Esterno vi riporterebbero indietro. Aiuta il Vecchio Marrow.'); return; }
       if (i === FINAL && !finalOpen()) { toast('La nebbia copre l\'isola: serve che tutta la ciurma abbia i suoi 3 pezzi.'); return; }
       S.me.vote = i; drawMap();
     }
@@ -1626,7 +1771,7 @@ function drawMap(){
   const c = mctx; c.fillStyle = '#3b8fc2'; c.fillRect(0, 0, 960, 540);
   c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; for (let i = 0; i < 960; i += 60) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 540); c.stroke(); } for (let i = 0; i < 540; i += 60) { c.beginPath(); c.moveTo(0, i); c.lineTo(960, i); c.stroke(); }
   c.setLineDash([8, 8]); c.strokeStyle = 'rgba(246,231,193,.7)'; c.lineWidth = 3; c.beginPath();
-  [MOUNT, 0, 1, 2, 3, 4].forEach((i, k) => k ? c.lineTo(...ISLANDS[i].pos) : c.moveTo(...ISLANDS[i].pos)); c.stroke(); c.setLineDash([]);
+  [MOUNT, CAPE, 0, 1, 2, 3, 4].forEach((i, k) => k ? c.lineTo(...ISLANDS[i].pos) : c.moveTo(...ISLANDS[i].pos)); c.stroke(); c.setLineDash([]);
   const cr = crew(), fo = finalOpen();
   ISLANDS.forEach((I, i) => {
     const [x, y] = I.pos, th = THEMES[I.theme];
@@ -1634,6 +1779,7 @@ function drawMap(){
     c.fillStyle = th.grass; c.beginPath(); c.ellipse(x, y - 4, 48, 28, 0, 0, 7); c.fill();
     if (I.theme === 'mount') { c.fillStyle = '#8a8a82'; c.beginPath(); c.moveTo(x - 42, y + 18); c.lineTo(x, y - 60); c.lineTo(x + 42, y + 18); c.fill(); c.fillStyle = '#eef3f6'; c.beginPath(); c.moveTo(x - 12, y - 38); c.lineTo(x, y - 60); c.lineTo(x + 12, y - 38); c.fill();
       c.strokeStyle = '#5fd6e4'; c.lineWidth = 4; c.beginPath(); c.moveTo(x - 38, y + 14); c.lineTo(x + 28, y - 4); c.lineTo(x - 20, y - 22); c.lineTo(x + 10, y - 40); c.lineTo(x, y - 56); c.stroke(); }
+    if (I.theme === 'cape') for (const [dx, dy] of [[-26, -6], [26, 4]]) { c.fillStyle = '#f4f1ea'; c.fillRect(x + dx - 5, y + dy - 30, 10, 30); c.fillStyle = '#2f6a5a'; c.fillRect(x + dx - 5, y + dy - 20, 10, 5); c.fillStyle = '#ffe36a'; c.fillRect(x + dx - 4, y + dy - 37, 8, 7); }
     if (i === FINAL && !fo) { c.fillStyle = 'rgba(230,240,250,.85)'; c.beginPath(); c.ellipse(x, y, 80, 52, 0, 0, 7); c.fill(); }
     c.font = '15px "Press Start 2P", monospace'; c.textAlign = 'center'; c.fillStyle = '#08324f'; c.fillText(I.name + (i === FINAL && !fo ? ' (nebbia)' : ''), x, y + 66);
     if (i === S.me.isl) drawShip(c, x + 64, y + 14, .35);
@@ -1743,7 +1889,7 @@ function walkable(px, py){
 }
 const canStand = (x, y) => walkable(x - 8, y) && walkable(x + 8, y) && walkable(x - 8, y - 6) && walkable(x + 8, y - 6);
 function update(dt){
-  if (S.me.isl === MOUNT && !S.sailing && ISLANDS[MOUNT].area) { const ar = ISLANDS[MOUNT].area(S.me.x / T, S.me.y / T); if (ar !== S.lastArea) { if (S.lastArea) toast(ISLANDS[MOUNT].areaName[ar]); S.lastArea = ar; updateLog(); } }
+  if (!S.sailing && ISLANDS[S.me.isl].area) { const II = ISLANDS[S.me.isl], ar = II.area(S.me.x / T, S.me.y / T); if (ar !== S.lastArea) { if (S.lastArea) toast(II.areaName[ar]); S.lastArea = ar; updateLog(); } }
   const m = S.me;
   let dx = 0, dy = 0;
   if (!S.dialog && !S.sailing && $('map').classList.contains('hide')) {
@@ -1838,7 +1984,16 @@ const SPAWNS = [
   {list:[['lupo', 5], ['mozzo', 2]], boss:['zanna']},
   {list:[['scheletro', 6]], boss:['barbacenere']},
   {list:[['serpentello', 1]], boss:['cacciatore']},
+  {list:[['scogliera', 1]], boss:['rook']},
 ];
+Object.assign(ETYPES, {
+  scogliera:{n:'Predatore della Scogliera', hp:40, sp:110, dmg:11, r:15, reach:38, aggro:210, gold:9, beast:'crab', col:['#e8706a', '#8a2a3a', '#f2a03a']},
+  anguilla:{n:'Anguilla Abissale', hp:46, sp:150, dmg:13, r:13, reach:36, aggro:190, gold:11, beast:'serpent', col:['#1a3a4a', '#3a8a9a']},
+  lama:{n:'Lama dei Coltelli Dorati', hp:46, sp:100, dmg:12, r:13, reach:38, aggro:220, gold:12, look:{skin:'#e0b090', hair:'#3a2a1a', shirt:'#2a2a33', pants:'#5a4a2a', hat:'bandana', hatc:'#e8b030', wp:'sciabola', ex:'scar'}},
+  tiratore:{n:'Tiratore dei Coltelli Dorati', hp:38, sp:62, dmg:12, r:13, reach:260, ranged:true, aggro:280, gold:15, look:{skin:'#c98a5a', hair:'#1a1a1a', shirt:'#2a2a33', pants:'#5a4a2a', hat:'tricorn', hatc:'#e8b030', wp:'pistola'}},
+  sable:{n:'Sable Wren, la Lama Silenziosa', boss:true, hp:560, sp:165, dmg:19, r:14, reach:48, aggro:260, gold:300, scale:1.25, moves:['swing', 'charge', 'swing', 'charge', 'shards'], look:{skin:'#d8c0a8', hair:'#1a1a22', shirt:'#2a2a3a', pants:'#1a1a22', sex:'f', hat:'hood', hatc:'#1a1a22', wp:'sciabola', style:'long'}, fc:'#e8b030'},
+  rook:{n:'Rook Vane, il Collezionista', boss:true, collector:true, hp:950, sp:92, dmg:27, r:22, reach:60, aggro:360, gold:650, scale:1.75, moves:['swing', 'slam', 'charge', 'slam', 'swing'], look:{skin:'#c98a5a', hair:'#7a3a1a', shirt:'#8a5a2a', pants:'#3a2a1a', hat:'tricorn', hatc:'#e8b030', wp:'ancora', ex:'beard'}, fc:'#e8b030'},
+});
 const MOVES = {
   swing:{wind:.6, act:.15, rec:.6, range:1},
   slam:{wind:1.0, act:.15, rec:.9, range:1.6},
@@ -1852,17 +2007,27 @@ const MOVE_CODE = Object.keys(MOVES), ST = ['idle', 'chase', 'wind', 'act', 'rec
 // reachable tiles from each dock, for spawns, lighthouses, treasure and bosses
 ISLANDS.forEach((I, i) => {
   const M = I.map, seen = new Uint8Array(MW * MH), st = [I.dock.y0 * MW + I.dock.x];
+  if (I.hollowIn) { const hk = I.hollowIn[1] * MW + I.hollowIn[0]; seen[hk] = 1; st.push(hk); }
   const ok = (x, y) => { const t = M.at(x, y); return t !== 0 && t !== 9 && t !== 5 && !(I.cave && Math.floor(I.cave.x) === x && Math.floor(I.cave.y) === y); };
   seen[st[0]] = 1;
   while (st.length) { const k = st.pop(), x = k % MW, y = (k - x) / MW; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (ok(nx, ny) && !seen[ny * MW + nx]) { seen[ny * MW + nx] = 1; st.push(ny * MW + nx); } } }
   const tiles = []; for (let k = 0; k < MW * MH; k++) if (seen[k] && M.g[k] !== 4) tiles.push([k % MW, Math.floor(k / MW)]);
   const snap = (tx, ty) => { let b = tiles[0], bd = 1e9; for (const t of tiles) { const d = dist(t[0], t[1], tx, ty); if (d < bd) { bd = d; b = t; } } return [(b[0] + .5) * T, (b[1] + .5) * T]; };
   const sp = SPAWNS[i], r = rng(I.seed + 99), dock = [I.dock.x, I.dock.y0];
+  if (I.whale) { // quest things must stand on open ground
+    const free = (x, y) => { const t = M.at(Math.floor(x), Math.floor(y)); return t === 1 || t === 2 || t === 3; };
+    for (const k in I.spots) if (!free(...I.spots[k])) { const [a, b] = snap(...I.spots[k]); I.spots[k] = [a / T, b / T]; }
+    for (const n of I.npcs) if (!free(n.x, n.y)) { const [a, b] = snap(n.x, n.y); n.x = a / T; n.y = b / T; }
+    I.hollowOut = snap(...I.hollowIn); I.mouth = snap(I.whaleHead[0] - 1, I.whaleHead[1] + 2);
+  }
   const boss = snap(...I.bossAt), bt = [boss[0] / T, boss[1] / T];
   I.faros = [[(I.dock.x - 1) * T, (I.dock.y0 - .3) * T], snap(bt[0] + (dock[0] - bt[0]) * .12, bt[1] + (dock[1] - bt[1]) * .12), ...I.villages.map(v => [v.faro[0] * T, v.faro[1] * T])];
   I.faroNames = ['Faro del Molo', 'Faro della Sfida', ...I.villages.map(v => 'Faro di ' + v.name)];
   I.faroLock = {};
   if (I.beacon) { I.faroLock[I.faros.length] = 'salita'; I.faros.push([(I.beacon[0] - 3) * T, (I.beacon[1] + 1) * T]); I.faroNames.push('L\'Ultimo Faro'); }
+  if (I.whale) { const nb = I.bld.find(b => b.label === 'Vedetta Nord'), sb = I.bld.find(b => b.label === 'Vedetta Sud');
+    I.faros.push(snap(nb.x - 2, nb.y + nb.h + 2)); I.faroNames.push('Faro della Vedetta Nord');
+    I.faroLock[I.faros.length] = 'meccanismo'; I.faros.push(snap(sb.x - 2, sb.y + sb.h + 2)); I.faroNames.push('Faro della Vedetta Sud'); }
   if (I.spiral) { const a = I.bld.find(b => b.k === 'arch'); I.soglia = [(a.x + a.w / 2) * T, (a.y + a.h + 1) * T]; I.faroLock[I.faros.length] = 'faro'; I.faros.push(snap(a.x - 3, a.y + a.h + 3)); I.faroNames.push('Faro della Corona'); }
   const safe = [[...dock, 30], ...I.villages.map(v => [v.x, v.y, 22]), ...I.npcs.filter(n => !n.lines).map(n => [n.x, n.y, 8]), [...bt, 14], [I.faros[1][0] / T, I.faros[1][1] / T, 8]];
   if (I.beacon) safe.push([...I.beacon, 16]); if (I.ridge) safe.push([...I.ridge, 20]); for (const xb of I.xboss || []) safe.push([...xb.at, 10]);
@@ -1876,7 +2041,8 @@ ISLANDS.forEach((I, i) => {
     const [x, y] = cand[Math.floor(r() * cand.length)], key = (x >> 3) + ',' + (y >> 3);
     if (taken.has(key)) continue; taken.add(key);
     let type = bag[Math.floor(r() * bag.length)];
-    if (I.area) { // the mountain: each area has its own enemies
+    if (I.pick) type = I.pick(x, y, r());
+    else if (I.area) { // the mountain: each area has its own enemies
       const ar = I.area(x, y), q = r();
       type = ar === 'tides' ? (q < .07 && Math.hypot((x - I.spiral.cx) / I.spiral.rx, (y - I.spiral.cy) / I.spiral.ry) > .86 ? 'leviatano' : q < .55 ? 'serpentello' : 'granchio')
         : ar === 'cliffs' ? (q < .6 ? 'mercenario' : q < .85 ? 'sicario' : 'granchio') : ar === 'hollow' ? (q < .55 ? 'serpentello' : 'sicario')
@@ -1947,6 +2113,13 @@ function simStep(dt){
     for (const p of players) { const d = dist(p.x, p.y, e.x, e.y); if (d < td) { td = d; tg = p; } }
     const leash = dist(e.x, e.y, e.hx, e.hy) > (ty.boss ? 380 : 420);
     if (ty.survive && e.st !== 0) { e.hp -= dt * ty.hp / 75; if (e.hp <= 0) { e.hp = 0; e.st = 6; e.deadT = now; continue; } }
+    if (e.grabT > 0) e.grabT -= dt;
+    if (ty.collector && e.st === 1 && I.mouth && (!tg || td > ty.reach * 2.2)) {
+      const wx = I.mouth[0], wy = I.mouth[1], dw = dist(e.x, e.y, wx, wy);
+      if (dw < 170) { e.hp = Math.min(ty.hp, e.hp + ty.hp * .25); e.grabT = 1.5; e.x = e.hx; e.y = e.hy; }
+      else { e.a = Math.atan2(wy - e.y, wx - e.x); moveE(I, e, Math.cos(e.a), Math.sin(e.a), ty.sp * 1.1 * dt); }
+      continue;
+    }
     if (e.st === 0 || e.st === 1) {
       if (tg && td < ty.aggro && !leash) {
         e.st = 1; e.a = Math.atan2(tg.y - e.y, tg.x - e.x);
@@ -1995,7 +2168,7 @@ function applyHit(eid, dmg, heavy){
 function simPacket(){
   if (!SIM) return null;
   const I = ISLANDS[SIM.isl], act = SIM.en.filter(e => e.st !== 6 && (e.st !== 0 || e.ang || e.hp < ETYPES[e.type].hp || Math.abs(e.x - e.hx) + Math.abs(e.y - e.hy) > 4));
-  return {i:SIM.isl, d:SIM.en.filter(e => e.st === 6).map(e => e.id).slice(0, 600), e:act.slice(0, 100).map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty), (e.ang ? 1 : 0) + (e.enr ? 2 : 0)]),
+  return {i:SIM.isl, d:SIM.en.filter(e => e.st === 6).map(e => e.id).slice(0, 600), e:act.slice(0, 100).map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty), (e.ang ? 1 : 0) + (e.enr ? 2 : 0) + (e.grabT > 0 ? 4 : 0)]),
     p:SIM.proj.slice(0, 60).map(p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), Math.round(p.dmg), p.k || 0])};
 }
 // what everyone sees: refresh EV from the simulation or from the warden's packet
@@ -2013,7 +2186,7 @@ function refreshView(dt){
       const I = ISLANDS[isl], byId = new Map(I.spawns.map(sp => [sp.id, sp])), out = new Map();
       for (const sp of I.spawns) out.set(sp.id, {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hp:ETYPES[sp.type].hp, st:0, ang:0});
       for (const id of lastPkt.d || []) { const e = out.get(id); if (e) { e.st = 6; e.hp = 0; } }
-      for (const a of lastPkt.e) { const sp = byId.get(a[0]); if (sp) out.set(a[0], {id:a[0], type:sp.type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9], ang:(a[10] | 0) & 1, enr:(a[10] | 0) & 2 ? 1 : 0}); }
+      for (const a of lastPkt.e) { const sp = byId.get(a[0]); if (sp) out.set(a[0], {id:a[0], type:sp.type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9], ang:(a[10] | 0) & 1, enr:(a[10] | 0) & 2 ? 1 : 0, grab:(a[10] | 0) & 4 ? 1 : 0}); }
       list = [...out.values()];
       const age = (performance.now() - pktAt) / 1000;
       proj = lastPkt.p.map(a => ({id:a[0], x:a[1] + a[3] * age, y:a[2] + a[4] * age, vx:a[3], vy:a[4], dmg:a[5], k:a[6] || 0}));
@@ -2249,7 +2422,7 @@ function drawEnemy(v, t){
       for (const [mx, mc] of [[-9, '#d63b3b'], [0, '#e8b23a'], [9, '#d63b3b']]) { ctx.fillStyle = '#f4ead4'; ctx.fillRect(mx - 1.2, -45 + b, 2.4, 6); ctx.beginPath(); ctx.ellipse(mx, -45 + b, 4, 3, 0, Math.PI, 0); ctx.closePath(); ctx.fillStyle = mc; ctx.fill(); ctx.stroke(); }
     }
   } else if (ty.beast === 'serpent') {
-    const sc2 = sc, dirx = Math.cos(v.a) < 0 ? -1 : 1, body = ty.elite ? ['#2a3a6a', '#4a6aa8'] : ['#2f8f8a', '#6fd0c0'];
+    const sc2 = sc, dirx = Math.cos(v.a) < 0 ? -1 : 1, body = ty.col || (ty.elite ? ['#2a3a6a', '#4a6aa8'] : ['#2f8f8a', '#6fd0c0']);
     ctx.translate(x, y); ctx.scale(sc2 * dirx, sc2); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 5, 0, 0, 7); ctx.fill();
     const wv = t / 160 + v.id;
@@ -2264,10 +2437,10 @@ function drawEnemy(v, t){
     const l = Math.sin(ph * 2) * 2;
     ctx.strokeStyle = '#5a2a1a'; ctx.lineWidth = 3; for (const sx2 of [-1, 1]) for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(sx2 * 10, -8 + k * 3); ctx.lineTo(sx2 * (18 + k), -2 + k * 2 + (k % 2 ? l : -l)); ctx.stroke(); }
     ctx.strokeStyle = OUT; ctx.lineWidth = 1.5;
-    const sh = ctx.createLinearGradient(0, -24, 0, -4); sh.addColorStop(0, '#9a8a7a'); sh.addColorStop(1, '#5a4a3a'); ctx.fillStyle = sh;
+    const sh = ctx.createLinearGradient(0, -24, 0, -4); sh.addColorStop(0, ty.col ? ty.col[0] : '#9a8a7a'); sh.addColorStop(1, ty.col ? ty.col[1] : '#5a4a3a'); ctx.fillStyle = sh;
     ctx.beginPath(); ctx.ellipse(0, -12, 17, 11, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#7a6a5a'; for (const [bx, by] of [[-7, -16], [5, -18], [0, -10], [9, -11]]) { ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, 7); ctx.fill(); }
-    for (const sx2 of [-1, 1]) { ctx.fillStyle = '#c8502a'; ctx.beginPath(); ctx.ellipse(sx2 * 22, -18, 8, 6, sx2 * .4, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx2 * 26, -22); ctx.lineTo(sx2 * 32, -27); ctx.lineTo(sx2 * 28, -18); ctx.fill(); ctx.stroke(); }
+    for (const sx2 of [-1, 1]) { ctx.fillStyle = ty.col ? ty.col[2] : '#c8502a'; ctx.beginPath(); ctx.ellipse(sx2 * 22, -18, 8, 6, sx2 * .4, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx2 * 26, -22); ctx.lineTo(sx2 * 32, -27); ctx.lineTo(sx2 * 28, -18); ctx.fill(); ctx.stroke(); }
     ctx.fillStyle = '#111'; ctx.fillRect(-5, -24, 2, 5); ctx.fillRect(3, -24, 2, 5); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(-4, -25, 2, 0, 7); ctx.arc(4, -25, 2, 0, 7); ctx.fill();
   } else if (ty.beast === 'turtle') {
     ctx.translate(x, y); ctx.scale(Math.cos(v.a) < 0 ? -1 : 1, 1); ctx.lineJoin = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
@@ -2420,6 +2593,7 @@ function peerActions(dt){
 }
 function drawHUD(t){
   hudTick(); const c = cstats();
+  { const I = ISLANDS[S.me.isl]; if (I.inHollow && I.inHollow(S.me.x / T, S.me.y / T)) { const g2 = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .7); g2.addColorStop(0, 'rgba(20,8,20,0)'); g2.addColorStop(1, 'rgba(20,8,20,.75)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H); } }
   // boss bar
   for (const v of EV.values()) {
     const ty = ETYPES[v.type];
@@ -2573,6 +2747,7 @@ function render(t){
   for (let cy = cy0 - 1, done = false; cy <= cy1 + 1 && !done; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) if (cx >= 0 && cy >= 0 && cx * CHK < MW * T && cy * CHK < MH * T && !I.chunks.has(cx + ',' + cy)) { islandChunk(I, cx, cy); done = true; break; }
   drawCombatWorld(t);
   if (I.spiral) drawCurrent(I, t);
+  if (I.whale) drawWhaleFx(I, t);
   const wav = t / 1000;
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2;
   for (let i = 0; i < 14; i++) { const x = VIEW.x0 + ((i * 397 + wav * 20) % (VIEW.x1 - VIEW.x0)), y = VIEW.y0 + (i * 211) % (VIEW.y1 - VIEW.y0); if (I.map.at(Math.floor(x / T), Math.floor(y / T)) === 0) { ctx.beginPath(); ctx.arc(x, y + Math.sin(wav + i) * 3, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } }
@@ -2736,6 +2911,8 @@ const ICONS = {
   boot:['...kkkk...', '...knnk...', '...knnk...', '...knnk...', '...knnkkk.', '..knnnnnnk', '..knnnnnnk', '..kkkkkkkk'],
   fruit:['.....kk.....', '....knk.....', '..kkkkkkk...', '.kcCcccCck..', 'kcccCccCcck.', 'kcCcccCcccck', 'kccCccccCcck', 'kcccCccCcck.', '.kcCcccCck..', '..kkkkkkk...'],
   shell:['....kkkk....', '...kwyywk...', '..kwywywyk..', '.kwyywywyyk.', '.kwywywywyk.', 'kwyywywywyyk', 'kkkkkkkkkkkk'],
+  gear:['...kk.kk...', '..kgGkgGk..', '.kkgggggkk.', 'kgggkkkgggk', 'kGgk...kgGk', '.kgk.y.kgk.', 'kGgk...kgGk', 'kgggkkkgggk', '.kkgggggkk.', '..kgGkgGk..', '...kk.kk...'],
+  scale:['....kk....', '...kcck...', '..kcwcck..', '.kcwccCck.', '.kccccCck.', 'kccccCCcck', 'kcccCCccck', '.kccCcccCk', '..kkCCcck.', '....kkkk..'],
   lock:['..kkkk..', '.kG..Gk.', '.kG..Gk.', 'kkkkkkkk', 'kyyyyyyk', 'kyyYYyyk', 'kyyYYyyk', 'kkkkkkkk'],
   // fruit move kinds
   bolt:['............', '.......kkk..', '......kcwck.', '..kk.kccccck', '.kCCkcccccck', 'kCC..kccccck', '......kcCck.', '.......kkk..'],
@@ -2851,9 +3028,37 @@ function castMove(slot, ang){
     case 'heal': { const h = Math.round(c.mhp * (.18 + slot * .06)); CB.hp = Math.min(c.mhp, CB.hp + h); CB.poison = 0; num('+' + h, m.x, m.y - 50, '#5adf7a'); break; }
   }
 }
+function enterHollow(inside){
+  const I = ISLANDS[S.me.isl]; if (!I.mouth) return;
+  const [x, y] = inside ? I.hollowOut : I.mouth;
+  S.me.x = x; S.me.y = y + (inside ? -10 : 26); S.target = null; CB.kb = null;
+  if (inside) { toast('Scivoli lungo la lingua di Morrow... e ti ritrovi in una caverna che respira.'); if (mqSpots && MQ.some(q => { const o = mqObj(q); return o && o.k === 'spots' && o.ids.includes('bocca'); }) && !(S.prog.mqs || {}).bocca) mqSpot('bocca'); }
+  else toast('Morrow sbadiglia e ti rimette sulla spiaggia.');
+}
+const grabSeen = new Set(); let morrowT = 30;
+function capeEvents(dt){
+  const I = ISLANDS[S.me.isl], m = S.me;
+  for (const v of EV.values()) { if (v.grab && !grabSeen.has(v.id)) { grabSeen.add(v.id); toast('Rook Vane ha raggiunto la bocca di Morrow e si è curato col suo sangue! Tenetelo lontano dalla balena!'); CB.shake = .3; } if (!v.grab) grabSeen.delete(v.id); }
+  if (!I.whale || S.sailing) return;
+  morrowT -= dt;
+  const d = dist(m.x, m.y, I.whaleHead[0] * T, I.whaleHead[1] * T);
+  if (morrowT <= 0) { morrowT = 40 + Math.random() * 25;
+    if (d < 900) { CB.shake = .5; toast(mqDone('promessa') ? 'Morrow si gira nel sonno e sbuffa uno spruzzo: sembra contenta.' : 'Morrow si muove nel sonno: un\'onda si abbatte sulla riva!');
+      if (d < 420 && !mqDone('promessa') && CB.dead <= 0) { const a = Math.atan2(m.y - I.whaleHead[1] * T, m.x - I.whaleHead[0] * T); CB.kb = {vx:Math.cos(a) * 260, vy:Math.sin(a) * 260, t:.35}; } } }
+}
+function drawWhaleFx(I, t){
+  const W2 = I.whale, hx = (W2.x + W2.w * .44) * T, hy = (W2.y - 4) * T, k = (t % 9000) / 9000;
+  if (k < .18) { const q = k / .18; ctx.fillStyle = `rgba(230,248,255,${.8 * (1 - q)})`; for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .18; ctx.beginPath(); ctx.arc(hx + Math.cos(a) * q * 90, hy - 30 + Math.sin(a) * q * 150, 9 - q * 4, 0, 7); ctx.fill(); } }
+  if (mqDone('promessa') || (S.prog.mqs || {}).fronte) { // the crew's sign on Morrow's brow, and lanterns
+    const fx = (W2.x + W2.w * .12) * T, fy = (W2.y + W2.h * .6) * T - W2.h * T * .72 * .9;
+    ctx.strokeStyle = '#fff4c8'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(fx, fy, 22, Math.PI * .1, Math.PI * .9, true); ctx.stroke(); ctx.beginPath(); ctx.moveTo(fx - 22, fy + 8); ctx.quadraticCurveTo(fx, fy + 22, fx + 22, fy + 8); ctx.stroke();
+    ctx.fillStyle = `rgba(255,220,120,${.7 + Math.sin(t / 300) * .2})`; for (const dx of [-34, 34]) { ctx.beginPath(); ctx.arc(fx + dx, fy + 14, 6, 0, 7); ctx.fill(); }
+  }
+}
 // called every frame from combatStep
 function uiStep(dt){
   const m = S.me, now = performance.now();
+  capeEvents(dt);
   if (CB.dash) {
     const D = CB.dash, sp = 720, nx = m.x + Math.cos(D.ang) * sp * dt, ny = m.y + Math.sin(D.ang) * sp * dt;
     if (canStand(nx, m.y)) m.x = nx; if (canStand(m.x, ny)) m.y = ny;
@@ -2922,13 +3127,16 @@ const ITEMS = {
   ciondolo:{n:'Ciondolo del Vento', s:'amuleto', t:1, col:'#8ad4ff', sta:20},
   occhio:{n:'Occhio di Marea', s:'amuleto', t:2, col:'#2a8fbf', dmg:.06, red:.05},
   stella:{n:'Stella Marina Viva', s:'amuleto', t:3, col:'#f2a03a', regen:1.2, hp:10},
+  canto:{n:'Canto di Morrow', s:'amuleto', t:3, col:'#7fb0d8', regen:.8, hp:15, red:.03},
+  componenti:{n:'Componenti del Faro', s:'mat', t:1, ic:'gear', d:'Materiale: ingranaggi e lenti per riparare strumenti di navigazione.'},
+  scaglia:{n:'Scaglia di Balena Antica', s:'mat', t:2, ic:'scale', col:'#7fb0d8', d:'Materiale raro: una scaglia caduta dalla schiena di Morrow. Brilla al buio.'},
   carne:{n:'Carne Secca', s:'uso', t:0, ic:'meat', d:'Ti cura del 40% della vita.'},
   antidoto:{n:'Antidoto', s:'uso', t:0, ic:'tonic', d:'Toglie il veleno e cura un po\'.'},
   grog:{n:'Barile di Grog', s:'uso', t:1, ic:'grog', d:'Riempie una borraccia di rum (massimo 5).'},
   bomba:{n:'Bomba a Mano', s:'uso', t:1, ic:'bomb', d:'Esplode davanti a te e ferisce tutti i nemici intorno.'},
 };
 for (const w of CR.WEAPONS) ITEMS['w:' + w.id] = {n:w.n, s:'arma', t:Math.max(0, w.s - 1), wid:w.id, st:w.s, ic:w.k === 'gun' ? 'gun' : w.k === 'blade' ? 'sword' : 'hammer'};
-const SLOT_N = {arma:'Arma', testa:'Testa', corpo:'Corpo', amuleto:'Amuleto', uso:'Oggetto'};
+const SLOT_N = {arma:'Arma', testa:'Testa', corpo:'Corpo', amuleto:'Amuleto', uso:'Oggetto', mat:'Materiale'};
 const itemIcon = (it, cls) => icoImg(it.ic || ({corpo:'armor', testa:'hat', amuleto:'amulet'})[it.s] || 'bag', it.col, cls);
 function itemStats(it){
   const o = [];
@@ -2957,19 +3165,19 @@ function applyWeaponLook(){
 function addItem(id, n = 1, quiet){
   const it = ITEMS[id], L = invList(); if (!it) return false;
   const st = L.find(e => e.id === id);
-  if (st && it.s === 'uso') st.n += n;
+  if (st && (it.s === 'uso' || it.s === 'mat')) st.n += n;
   else { if (L.length >= 24) { toast('Lo zaino è pieno: ' + it.n + ' è rimasto a terra.'); return false; } L.push({id, n}); }
   if (!quiet) { num('+ ' + it.n, S.me.x, S.me.y - 78, '#8ad4ff'); toast('Hai trovato: ' + it.n + (it.s !== 'uso' ? ' (apri lo zaino con R)' : '')); }
   saveProg(); invRefresh(); return true;
 }
-const tierNow = () => S.me.isl === MOUNT ? 0 : Math.min(4, S.me.isl + 1);
+const tierNow = () => S.me.isl === MOUNT ? 0 : S.me.isl === CAPE ? 1 : Math.min(4, S.me.isl + 2);
 function lootRoll(kind){
   const r = Math.random(), T = tierNow(), uso = ['carne', 'carne', 'antidoto', 'grog', 'bomba'];
   if (kind === 'mob' && r > .05) return; if (kind === 'cache' && r > .7) return;
   if (kind === 'mob' || (kind === 'cache' && Math.random() < .35)) { addItem(uso[Math.floor(Math.random() * uso.length)]); return; }
   const maxT = Math.min(3, Math.floor(T / 1.5) + (kind === 'boss' ? 1 : 0)), minT = kind === 'boss' ? Math.min(maxT, 1) : 0, wep = Math.random() < .4;
-  let pool = Object.keys(ITEMS).filter(k => { const it = ITEMS[k]; return it.s !== 'uso' && (it.s === 'arma') === wep && it.t >= minT && it.t <= maxT; });
-  if (!pool.length) pool = Object.keys(ITEMS).filter(k => ITEMS[k].s !== 'uso' && ITEMS[k].t <= maxT);
+  let pool = Object.keys(ITEMS).filter(k => { const it = ITEMS[k]; return it.s !== 'uso' && it.s !== 'mat' && (it.s === 'arma') === wep && it.t >= minT && it.t <= maxT; });
+  if (!pool.length) pool = Object.keys(ITEMS).filter(k => ITEMS[k].s !== 'uso' && ITEMS[k].s !== 'mat' && ITEMS[k].t <= maxT);
   addItem(pool[Math.floor(Math.random() * pool.length)]);
 }
 function useItem(idx){
@@ -2986,6 +3194,7 @@ function useItem(idx){
 function equipItem(idx){
   const L = invList(), e = L[idx], it = e && ITEMS[e.id]; if (!it) return;
   if (it.s === 'uso') { useItem(idx); return; }
+  if (it.s === 'mat') return;
   L.splice(idx, 1);
   if (it.s === 'arma') { const old = curWpn(); S.prog.wpn = it.wid; if (old && ITEMS['w:' + old]) L.push({id:'w:' + old, n:1}); applyWeaponLook(); }
   else { const old = S.prog.eq[it.s]; S.prog.eq[it.s] = e.id; if (old) L.push({id:old, n:1}); }
@@ -3026,7 +3235,7 @@ function renderInv(){
     grid.innerHTML = rel.length ? rel.map(k => `<div class="mrow">${icoImg('shell')}<div><b>${esc(RELICS[k].n)}</b><p>${esc(RELICS[k].d)}</p></div></div>`).join('') : '<p>Nessuna reliquia. Le reliquie si ottengono completando le missioni: funzionano sempre, senza equipaggiarle.</p>';
     info.innerHTML = ''; return;
   }
-  const L = invList(), show = (e) => { const s = ITEMS[e.id].s; return invTab === 'tutto' || s === invTab || (invTab === 'equip' && ['testa', 'corpo', 'amuleto'].includes(s)); };
+  const L = invList(), show = (e) => { const s = ITEMS[e.id].s; return invTab === 'tutto' || s === invTab || (invTab === 'uso' && s === 'mat') || (invTab === 'equip' && ['testa', 'corpo', 'amuleto'].includes(s)); };
   let cells = '';
   for (let i = 0; i < 24; i++) {
     const e = L[i]; if (e && !show(e)) continue;
@@ -3035,7 +3244,7 @@ function renderInv(){
   grid.innerHTML = `<div class="bag">${cells || '<p>Niente qui.</p>'}</div><p class="hint">${L.length}/24 posti · Bauli, nemici e boss lasciano oggetti.</p>`;
   // details of the selected thing
   let it = null, btns = '';
-  if (invSel && invSel.bag != null && L[invSel.bag]) { it = ITEMS[L[invSel.bag].id]; btns = `<button type="button" data-do="equip">${it.s === 'uso' ? 'Usa' : 'Equipaggia'}</button><button type="button" class="alt" data-do="drop">Getta</button>`; }
+  if (invSel && invSel.bag != null && L[invSel.bag]) { it = ITEMS[L[invSel.bag].id]; btns = (it.s === 'mat' ? '' : `<button type="button" data-do="equip">${it.s === 'uso' ? 'Usa' : 'Equipaggia'}</button>`) + `<button type="button" class="alt" data-do="drop">Getta</button>`; }
   if (invSel && invSel.eq) { it = invSel.eq === 'arma' ? (w && ITEMS['w:' + w.id]) : ITEMS[eq[invSel.eq]]; if (it) btns = `<button type="button" class="alt" data-do="unequip">Togli</button>`; }
   info.innerHTML = it ? `<div class="ihead">${itemIcon(it, 'big')}<div><b>${esc(it.n)}</b><small>${SLOT_N[it.s]}</small><p>${esc(itemStats(it))}</p></div></div><div class="ibtns">${btns}</div>` : '<p class="hint">Scegli un oggetto per vedere cosa fa.</p>';
 }
@@ -3096,5 +3305,5 @@ function hudTick(){
 hudInit();
 
 // test hook
-window.__mds = {drawPirate, toLook, cleanLook, ETYPES_LOOK: () => ETYPES, S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard, CB, EV, doAct, get SIM(){ return SIM; }, ETYPES, mqSpot, mqEvent, mqDone, mqTalk, restAt, MQ, addItem, curWpn, cstats, ITEMS, myMoves};
+window.__mds = {drawPirate, toLook, cleanLook, ETYPES_LOOK: () => ETYPES, S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard, CB, EV, doAct, get SIM(){ return SIM; }, ETYPES, land, mqSpot, mqSpots, mqEvent, mqDone, mqTalk, restAt, MQ, mqSet, enterHollow, addItem, curWpn, cstats, ITEMS, myMoves};
 }
