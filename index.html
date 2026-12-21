@@ -110,8 +110,6 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 #dlg .more{font-size:13px;opacity:.7;text-align:right}
 /* action */
 #act{position:fixed;right:16px;bottom:16px}
-#chatbtn{position:fixed;left:16px;bottom:112px}
-#facbtn{position:fixed;left:96px;bottom:112px}
 #fac{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,20,30,.6);padding:12px;z-index:25}
 #fac .sheet{width:min(760px,100%);max-height:92vh;overflow:auto;background:var(--paper);border:4px solid var(--wood);padding:18px}
 #fac h2{font-size:34px;color:var(--wood)}#fac h3{margin:12px 0 6px;color:var(--wood)}
@@ -138,6 +136,66 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 #end .sheet{width:min(640px,100%);background:var(--paper);border:4px solid var(--gold);border-radius:16px;padding:22px;text-align:center}
 #end h2{font-size:48px;color:var(--red)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+/* pixel HUD (like a framed 16-bit game) */
+.pxi{image-rendering:pixelated;width:32px;height:32px;display:block}
+.slot{position:relative;width:58px;height:58px;min-height:0;padding:0;display:grid;place-items:center;background:#e9d3a0;border:3px solid #2a1a0c;border-radius:0;box-shadow:inset 0 0 0 3px #b8864a,inset 0 0 0 5px #f6e7c1,0 3px 0 rgba(0,0,0,.35);color:#2a1a0c;cursor:pointer}
+.slot:hover{filter:brightness(1.07)}.slot .pxi{width:36px;height:36px}
+.slot kbd{position:absolute;right:3px;bottom:1px;font:16px VT323,monospace;color:#fff;text-shadow:1px 1px 0 #2a1a0c,-1px -1px 0 #2a1a0c,1px -1px 0 #2a1a0c,-1px 1px 0 #2a1a0c}
+.slot i{position:absolute;right:4px;top:1px;font:700 17px VT323,monospace;font-style:normal;color:#fff;text-shadow:1px 1px 0 #2a1a0c,-1px -1px 0 #2a1a0c}
+.slot u{position:absolute;left:5px;right:5px;bottom:5px;height:0;background:rgba(20,10,5,.62)}
+.slot.off{opacity:.55;cursor:default}.slot.sel{box-shadow:inset 0 0 0 3px #f2b632,inset 0 0 0 5px #fff4c8,0 3px 0 rgba(0,0,0,.35)}
+.slot.empty{background:#d9bf86;box-shadow:inset 0 0 0 3px #b8864a}
+.slot .ghost{opacity:.35;filter:grayscale(1)}
+#hotbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:8px;z-index:5}
+#hotbar .slot.mv{background:#f2e2b8}
+#hint{position:fixed;left:50%;bottom:2px;transform:translateX(-50%);font:15px VT323,monospace;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap;pointer-events:none;opacity:.85}
+#menu{position:fixed;right:16px;bottom:22px;display:flex;gap:8px;z-index:5}
+#menu .slot .pxi{width:34px;height:34px}
+#purse{position:fixed;left:16px;bottom:18px;color:#fff;text-shadow:2px 2px 0 #2a1a0c;pointer-events:none}
+#purse div{display:flex;align-items:center;gap:8px}#purse .pxi{width:40px;height:40px}
+#purse b{font:400 22px "Press Start 2P",monospace}#purse span{font:20px VT323,monospace;display:block;margin-top:2px}
+.hcol{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.hcol.r{align-items:flex-end}
+#vit{pointer-events:none}#vit .vrow{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+#vit .pxi{width:30px;height:30px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.4))}
+.vbar{position:relative;width:min(240px,42vw);height:18px;background:#3a2414;border:3px solid #2a1a0c;box-shadow:inset 0 0 0 2px #7a5a3a,0 2px 0 rgba(0,0,0,.35)}
+.vbar i{position:absolute;left:2px;top:2px;bottom:2px;background:linear-gradient(#ff7a5a,#d6402b 55%,#a82a1a);transition:width .15s}
+.vbar.sta{height:12px;width:min(190px,34vw)}.vbar.sta i{background:linear-gradient(#9af0a0,#4ab85a 60%,#2a7a3a)}
+.vbar span{position:absolute;left:8px;top:-3px;font:17px VT323,monospace;color:#fff;text-shadow:1px 1px 0 #2a1a0c}
+#vit.pois .vbar:not(.sta) i{background:linear-gradient(#c48ae0,#8a52c9 60%,#5a2a8a)}
+#rums{display:flex;gap:2px;margin-left:34px;min-height:26px}#rums .pxi{width:26px;height:26px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.4))}#rums small{font:17px VT323,monospace;color:#fff;text-shadow:1px 1px 0 #000}
+#lvtop{position:fixed;left:50%;top:10px;transform:translateX(-50%);width:min(420px,34vw);text-align:center;color:#fff;text-shadow:2px 2px 0 #2a1a0c;z-index:4}
+#lvtop b{font:400 13px "Press Start 2P",monospace;display:block;margin-top:4px}
+.lvbar{height:14px;background:#3a2414;border:3px solid #2a1a0c;box-shadow:inset 0 0 0 2px #7a5a3a}.lvbar i{display:block;height:100%;width:0;background:linear-gradient(#ffe27a,#f2b632 60%,#b8801a)}
+#portrait{position:relative;width:72px;height:78px;min-height:0;padding:0;background:#e9d3a0;border:3px solid #2a1a0c;border-radius:0;box-shadow:inset 0 0 0 3px #b8864a,0 3px 0 rgba(0,0,0,.35);pointer-events:auto}
+#portrait canvas{width:56px;height:64px}#portrait kbd{position:absolute;right:3px;bottom:0;font:16px VT323,monospace;color:#fff;text-shadow:1px 1px 0 #2a1a0c,-1px -1px 0 #2a1a0c}
+#act{bottom:100px!important}
+#chat{bottom:96px}
+@media (max-width:1000px){#lvtop{display:none}#hint{display:none}}
+@media (pointer:coarse),(max-width:700px){
+  #hotbar{left:auto;right:12px;transform:none;bottom:160px;gap:5px}#hotbar .slot{width:46px;height:46px}#hotbar .slot .pxi{width:28px;height:28px}#hotbar [data-s=wpn]{display:none}
+  #menu{right:12px;bottom:214px}#menu .slot{width:44px;height:44px}#menu .slot .pxi{width:26px;height:26px}
+  #act{bottom:270px!important}#portrait{display:none}#purse b{font-size:16px}#purse .pxi{width:30px;height:30px}
+}
+/* backpack */
+#inv{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,20,30,.6);padding:12px;z-index:26}
+#inv .sheet{width:min(820px,100%);max-height:94vh;overflow:auto;background:#f3e2b8;border:4px solid #2a1a0c;box-shadow:inset 0 0 0 4px #b8864a,0 8px 0 rgba(0,0,0,.35);padding:18px}
+.invhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.invhead h2{font-size:24px;color:#5a3a1a}
+.invbody{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+.invleft{flex:0 0 200px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#invpc{width:96px;height:112px;background:#e2cc98;border:3px solid #2a1a0c;image-rendering:pixelated}
+#inveq{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#inveq .slot{width:46px;height:46px}#inveq .slot .pxi{width:30px;height:30px}
+#invst{width:100%;font:18px VT323,monospace;display:grid;gap:1px}#invst div{display:flex;justify-content:space-between;border-bottom:1px dashed #b8864a}
+.invright{flex:1;min-width:260px}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,58px);gap:6px}
+#invgrid .hint,#invinfo .hint{font:17px VT323,monospace;color:#6a4a2a;margin:6px 0}
+#invinfo{margin-top:10px;min-height:70px;border-top:3px solid #b8864a;padding-top:8px}
+.ihead{display:flex;gap:10px;align-items:flex-start}.ihead .pxi.big{width:52px;height:52px;flex:none;background:#e9d3a0;border:3px solid #2a1a0c;padding:4px}
+.ihead b{font-size:17px}.ihead small{display:block;font:16px VT323,monospace;color:#6a4a2a}.ihead p{margin:2px 0 0;font-size:14px}
+.ibtns{display:flex;gap:8px;margin-top:8px}
+.fhead,.mrow{display:flex;gap:10px;align-items:center;margin:6px 0}.fhead .pxi{width:44px;height:44px}.mrow p,.fhead p{margin:0;font-size:13px}
+.mrow kbd{font:400 13px "Press Start 2P",monospace;background:#2a1a0c;color:#f6e7c1;padding:5px 7px}
+.mrow .pxi{width:36px;height:36px;flex:none}
+
 .panel,button,#mini,#lvl .sheet,#dlg,#card{border-radius:4px!important}
 h1,h2,h3,.pname,legend{line-height:1.35!important}h1{font-size:26px!important}h2{font-size:17px!important}h3{font-size:12px!important}.pname{font-size:15px!important}legend{font-size:12px!important}.poster b{font-size:10px!important}
 button{font-family:VT323,monospace!important;font-size:20px!important;letter-spacing:.5px}
@@ -251,11 +309,16 @@ button{font-family:VT323,monospace!important;font-size:20px!important;letter-spa
 </div>
 
 <div id="hud" class="hide">
-  <div class="panel" id="where"><h2 id="isl">Porto Ancora</h2><div id="code" title="Clicca per copiare il link">Stanza <b id="codev"></b> · copia link</div><div id="crew"></div><canvas id="mini" width="250" height="190" title="Mappa dell'isola (M)"></canvas></div>
-  <div class="panel" id="log"><h3>Diario <button id="logbtn" class="alt">apri</button></h3><div class="body"><div class="goal" id="goal"></div><ul id="steps"></ul></div></div>
+  <div class="hcol"><div id="vit" class="hide"><div class="vrow"><img data-ic="heart" alt=""><div class="vbar"><i id="hpb"></i><span id="hpt"></span></div></div><div class="vrow"><img data-ic="boot" alt=""><div class="vbar sta"><i id="stab"></i></div></div><div id="rums"></div></div>
+  <div class="panel" id="where"><h2 id="isl">Porto Ancora</h2><div id="code" title="Clicca per copiare il link">Stanza <b id="codev"></b> · copia link</div><div id="crew"></div><canvas id="mini" width="250" height="190" title="Mappa dell'isola (M)"></canvas></div></div>
+  <div class="hcol r"><button id="portrait" class="hide" type="button" title="Zaino e personaggio (R)"><canvas id="portraitc" width="56" height="64"></canvas><kbd>R</kbd></button>
+  <div class="panel" id="log"><h3>Diario <button id="logbtn" class="alt">apri</button></h3><div class="body"><div class="goal" id="goal"></div><ul id="steps"></ul></div></div></div>
 </div>
+<div id="lvtop" class="hide"><b id="lvn">Livello 1</b><div class="lvbar"><i id="lvf"></i></div></div>
+<div id="purse" class="hide"><div><img data-ic="coin" alt=""><b id="gold">0</b></div><span id="bty"></span></div>
+<div id="hotbar" class="hide"></div><div id="hint"></div>
 <button id="act" class="hide" style="bottom:170px">Parla (E)</button>
-<button id="chatbtn" class="alt hide">Chat</button><button id="facbtn" class="alt hide">Fazioni (R)</button>
+<div id="menu" class="hide"><button id="facbtn" class="slot hide" type="button" title="Taglie e fazioni (F)"><img data-ic="flag" alt="Fazioni"><kbd>F</kbd></button><button id="chatbtn" class="slot hide" type="button" title="Chat (T)"><img data-ic="chat" alt="Chat"><kbd>T</kbd></button><button id="invbtn" class="slot" type="button" title="Zaino (R)"><img data-ic="bag" alt="Zaino"><kbd>R</kbd></button></div>
 <button id="dashbtn" class="hide" style="position:fixed;right:16px;bottom:76px">Scatto (Maiusc)</button>
 <form id="chat" class="hide"><input id="chatin" maxlength="80" placeholder="Scrivi alla ciurma…" autocomplete="off"><button>Invia</button></form>
 
@@ -267,7 +330,10 @@ button{font-family:VT323,monospace!important;font-size:20px!important;letter-spa
 <div id="card" class="hide" role="dialog"><canvas id="cardc" width="110" height="130"></canvas><div style="flex:1"><h3 id="cardn"></h3><div id="cardt"></div><button id="cardok" class="alt" style="margin-top:8px">Chiudi</button></div></div>
 <div id="fac" class="hide" role="dialog"><div class="sheet"><h2>Taglie e fazioni</h2><h3>Taglie della ciurma</h3><div id="facwanted"></div><p id="facct" style="font-weight:700"></p><h3>Fazioni dei Mari Infranti</h3><div id="faclist"></div><button id="facok" style="margin-top:10px">Chiudi</button></div></div>
 <div id="lvl" class="hide" role="dialog"><div class="sheet"><h2>Il faro</h2><p>Hai riposato: vita e rum ricaricati, e tornerai qui se affondi. Spendi i dobloni per diventare più forte.</p><p id="lvlgold" style="font-weight:800"></p><div id="lvlrows"></div><div id="lvltravel"></div><button id="lvlok" style="margin-top:10px">Riprendi il viaggio</button></div></div>
-<div id="pad" class="hide"><button data-a="light">Colpo</button><button data-a="heavy">Pesante</button><button data-a="roll" class="alt">Schiva</button><button data-a="heal" class="alt">Rum</button><button data-a="skill" class="alt">Frutto</button></div>
+<div id="inv" class="hide" role="dialog" aria-label="Zaino"><div class="sheet"><div class="invhead"><h2>Zaino</h2><button id="invx" class="alt" type="button">Chiudi (R)</button></div>
+<div class="invbody"><div class="invleft"><canvas id="invpc" width="96" height="112"></canvas><div id="inveq"></div><div id="invst"></div></div>
+<div class="invright"><div class="tabs" id="invtabs"></div><div id="invgrid"></div><div id="invinfo"></div></div></div></div></div>
+<div id="pad" class="hide"><button data-a="light">Colpo</button><button data-a="heavy">Pesante</button><button data-a="roll" class="alt">Schiva</button><button data-a="heal" class="alt">Rum</button></div>
 <div id="toast"></div>
 
 <script src="mqtt.min.js"></script>
