@@ -8,3 +8,8 @@ Remake in progress: right now the site is only the character creation menu (dark
 
 The finished character is saved in the browser (`localStorage["mds.player"]`).
 The old version with islands is in branch `v1-isole`.
+
+## Test island (`game.html`)
+- `input.js`: central input (all actions, keyboard/mouse/controller, rebinding saved in `localStorage["mds.controls.v1"]`)
+- `combat-data.js`: every movement/combat/enemy number (balance here)
+- `game.js`: movement, combat, enemy AI, HUD, menus

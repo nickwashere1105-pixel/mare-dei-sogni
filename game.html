@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mare dei Sogni — Test Island</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jacquard+12&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#d2a94e;--gold2:#8f6d2e;--brown2:#6b4e2c;--parch:#e2cf9f;--txt:#e6dcc4;--dim:#8f8672;--good:#7fc46a;--bad:#d8644e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05070b;overflow:hidden;color:var(--txt);font-family:'Pixelify Sans',monospace;user-select:none}
+#game{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;background:#000;cursor:crosshair}
+button{font:inherit;color:inherit;cursor:pointer}
+#hud{position:fixed;inset:0;pointer-events:none}
+.box{background:linear-gradient(180deg,rgba(18,24,36,.88),rgba(10,12,18,.9));border:3px solid var(--brown2);box-shadow:0 0 0 2px #120c06,inset 0 0 0 2px rgba(210,169,78,.2)}
+#bars{position:absolute;left:24px;top:20px}
+#bars .nm{font-family:'Jacquard 12',serif;font-size:30px;color:var(--parch);text-shadow:0 2px 0 #000;line-height:1}
+.bar{height:16px;margin-top:6px;background:#0b0e15;border:2px solid #120c06;box-shadow:0 0 0 2px var(--brown2);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;transition:width .08s}
+.bar b{position:absolute;left:0;top:0;bottom:0;background:#f0e0b0;transition:width .6s .25s}
+#hp i{background:linear-gradient(180deg,#d84a3a,#8a1e18)}
+#st i{background:linear-gradient(180deg,#8ac86a,#3f7a2a)}
+#st.ex i{background:linear-gradient(180deg,#d88a3a,#8a4a18)}
+#st.ex{animation:blink .35s steps(2) infinite}
+@keyframes blink{50%{box-shadow:0 0 0 2px var(--bad)}}
+#bars .lbl{font-size:13px;color:var(--dim);margin-top:2px;height:16px}
+#equip{position:absolute;left:24px;bottom:22px;display:flex;gap:10px;align-items:flex-end}
+#equip .slot{width:84px;height:84px;display:grid;place-items:center;position:relative}
+#equip .slot small{position:absolute;bottom:-2px;right:4px;font-size:18px;font-weight:700;color:var(--parch);text-shadow:0 2px 0 #000}
+#equip .info{padding:6px 12px;font-size:16px}
+#equip .info b{display:block;font-size:20px;color:var(--parch)}
+#equip .info span{color:var(--dim)}
+#prompts{position:absolute;right:20px;bottom:20px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:15px}
+.pr{display:inline-flex;align-items:center;gap:8px;padding:3px 8px;background:rgba(5,7,11,.6);border:1px solid #2a2418}
+.key{display:inline-block;min-width:26px;padding:1px 6px;text-align:center;border:2px solid #8f8672;border-bottom-width:4px;font-weight:700;color:var(--parch);background:#1a1814;font-size:14px}
+.pad{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font-weight:700;font-size:13px;color:#fff;background:#3a3a44;border:2px solid #111}
+.pad-A{background:#3e9a3a}.pad-B{background:#c03a2a}.pad-X{background:#2a62c0}.pad-Y{background:#c8a020;color:#221}
+.pad-LT,.pad-RT,.pad-LB,.pad-RB{border-radius:4px}
+#interact{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);font-size:20px;display:none}
+#interact .pr{padding:8px 14px;font-size:20px;border:2px solid var(--gold2)}
+#banner{position:absolute;left:0;right:0;top:40%;text-align:center;font-family:'Jacquard 12',serif;font-size:110px;opacity:0;transition:opacity .6s;text-shadow:0 4px 0 #000;pointer-events:none}
+#banner.on{opacity:1}
+#banner.red{color:#c0392b;background:linear-gradient(90deg,transparent,rgba(0,0,0,.7) 30%,rgba(0,0,0,.7) 70%,transparent)}
+#banner.gold{color:var(--gold);background:linear-gradient(90deg,transparent,rgba(0,0,0,.6) 30%,rgba(0,0,0,.6) 70%,transparent)}
+#toast{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:8px 18px;font-size:18px;opacity:0;transition:opacity .3s}
+#toast.on{opacity:1}
+#quest{position:absolute;right:20px;top:20px;padding:10px 14px;font-size:15px;max-width:300px}
+#quest h4{margin:0 0 4px;font-family:'Jacquard 12',serif;font-weight:400;font-size:26px;color:var(--gold)}
+#quest div{color:var(--dim)}#quest div.ok{color:var(--good)}
+#quest div::before{content:"◇ "}#quest div.ok::before{content:"◆ "}
+/* menus */
+#menu{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);z-index:10}
+#menu.on{display:grid}
+#menu .panel{width:min(1000px,94vw);max-height:90vh;display:flex;flex-direction:column;padding:22px 28px;position:relative}
+#menu h2{font-family:'Jacquard 12',serif;font-weight:400;font-size:56px;color:var(--gold);margin:0;line-height:1}
+#menu .rule{height:8px;margin:4px 0 12px;background:linear-gradient(90deg,transparent,var(--gold2) 15%,var(--gold2) 85%,transparent) center/100% 2px no-repeat,linear-gradient(var(--gold),var(--gold)) center/8px 8px no-repeat}
+#menu .scroll{overflow-y:auto;flex:1;padding-right:6px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:8px 12px;margin:3px 0;background:rgba(0,0,0,.25);border:2px solid transparent;text-align:left;font-size:19px;outline:none}
+.mi.cur{border-color:var(--gold);background:linear-gradient(90deg,rgba(210,169,78,.26),rgba(210,169,78,.03) 80%)}
+.tabs .mi{width:auto;font-size:16px;padding:6px 12px;margin:0}
+.tabs .mi.on{color:var(--gold);border-color:var(--gold2)}
+.mi .bind{min-width:150px;text-align:center;padding:3px 8px;background:#0b0e15;border:2px solid #4a3e2a;font-weight:700;color:var(--parch)}
+.mi .bind.warn{border-color:var(--bad)}
+.mi .bind.empty{color:#5a5242}
+.mi small{display:block;font-size:13px;color:var(--dim)}
+.mi.dis{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.row .mi{width:auto}
+#capture{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,10,16,.97);z-index:2;text-align:center}
+#capture.on{display:grid}
+#capture h3{font-family:'Jacquard 12',serif;font-weight:400;font-size:64px;color:var(--gold);margin:0}
+#capture p{font-size:19px;color:var(--txt)}
+#capture .warn{color:var(--bad)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;font-size:18px}
+.kv div{display:flex;justify-content:space-between;border-bottom:1px solid #2a2418;padding:3px 4px}
+.kv span{color:var(--dim)}
+.hint{font-size:15px;color:var(--dim);margin-top:10px}
+#mapc{image-rendering:pixelated;width:100%;border:3px solid #120c06}
+#rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
+@media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
+</style>
+</head>
+<body>
+<canvas id="game" width="640" height="360"></canvas>
+<div id="hud">
+  <div id="bars"><div class="nm" id="pname"></div><div class="bar" id="hp"><b></b><i></i></div><div class="bar" id="st"><b></b><i></i></div><div class="lbl" id="stlbl"></div></div>
+  <div id="quest" class="box"></div>
+  <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small></div><div class="info box" id="winfo"></div></div>
+  <div id="prompts"></div>
+  <div id="interact"></div>
+  <div id="banner"></div>
+  <div id="toast" class="box"></div>
+</div>
+<div id="menu"><div class="panel box"><h2 id="mtitle"></h2><div class="rule"></div><div class="scroll" id="mbody"></div>
+  <div id="capture"><div><h3 id="ctitle">PRESS ANY KEY TO ASSIGN</h3><p id="cfor"></p><p class="warn" id="cwarn"></p><p style="color:var(--dim)">Backspace — cancel · Delete — clear</p></div></div></div></div>
+<div id="rotate"><div>Turn your phone sideways.</div></div>
+<script src="data.js"></script>
+<script src="sprite.js"></script>
+<script src="input.js"></script>
+<script src="combat-data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

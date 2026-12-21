@@ -503,8 +503,9 @@
     j.appendChild(el('p', null, 'Bounty: 0 · Sea Fruit: none · Will Aura: sleeping<br><span style="color:var(--dim)">Your pirate is saved in this browser. The seas are still being charted: the world comes next.</span>'));
     const row = el('div', 'row');
     const again = el('button', 'btn', 'Create another pirate'); again.onclick = () => { j.classList.remove('on'); journeyAnim = null; resetAll(); };
-    row.appendChild(again); j.appendChild(row);
-    j.classList.add('on'); setTimeout(() => again.focus(), 50);
+    const play = el('button', 'btn gold', 'Enter the test island ▶'); play.onclick = () => { location.href = 'game.html'; };
+    row.appendChild(play); row.appendChild(again); j.appendChild(row);
+    j.classList.add('on'); setTimeout(() => play.focus(), 50);
     const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
     const fs = { ...p, gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: weaponOf(p.equipment.weapon).kind, anim: p.animations };
     journeyAnim = (t) => {
@@ -519,7 +520,7 @@
   }
   let journeyAnim = null;
   function renderSaved() {
-    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').textContent = ros.length ? `Saved pirates: ${ros.map((r) => r.name).slice(-4).join(', ')}` : ''; } catch (e) {}
+    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="game.html" style="color:var(--gold)">Test island ▶</a>` : ''; } catch (e) {}
   }
 
   // ---------------- input: keyboard + controller ----------------
