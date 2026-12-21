@@ -137,9 +137,24 @@ const ISLANDS = [
     bld:[{k:'skull',x:22,y:4,w:7,h:5},{k:'ruin',x:12,y:12,w:3,h:3},{k:'ruin',x:36,y:12,w:3,h:3}],
     npcs:[{id:'spirito',name:'Spirito Guardiano',x:25.5,y:13.5,look:{skin:'#bfefff',hair:'#e8fbff',shirt:'#9fe3ff',pants:'#9fe3ff',hat:'ghost'}}],
     spots:{}, cave:null, chest:[25.5,10.2]},
+  {name:'Il Pilastro Spezzato', theme:'mount', seed:67, pos:[90,150],
+    blobs:[[25,17,19,13]], dock:{x:25,y0:29,y1:34},
+    bld:[{k:'arch',x:21,y:11,w:9,h:5,label:'La Soglia'}],
+    npcs:[{id:'brezza',name:'Vecchia Brezza',x:23.5,y:28.4,look:{skin:'#e0b090',hair:'#ddd',shirt:'#3a6e8a',pants:'#2b3a45',hat:'hood',hatc:'#3a6e8a',sex:'f'},
+            lines:['Benvenuti ai piedi del Pilastro Spezzato. Quando il mondo si è frantumato, questa montagna si è crepata... e da allora il mare ci sale sopra.',
+              'La Corrente a Spirale gira tre volte intorno al monte e porta le navi fino alla Soglia, l\'arco di pietra sulla cima. Da lì si precipita giù, verso i mari interni.',
+              'Il Custode della Soglia veglia sotto l\'arco. Nessuno lo ha mai visto dormire.',
+              'Quando la ciurma è pronta, tornate alla nave e scegliete la rotta: la Corrente farà il resto. Tenetevi forte.',
+              'Si racconta di un luogo oltre tutti gli orizzonti: il Primo Orizzonte. Forse la Soglia è il primo passo per trovarlo.']},
+          {id:'eremita',name:'L\'Eremita della Soglia',x:29,y:16.5,look:{skin:'#c9a27a',hair:'#fff',shirt:'#e8e0d0',pants:'#8a7a5a',hat:'beard'},
+            lines:['Hai scalato il Pilastro a piedi? Pochi lo fanno. Le navi salgono con la Corrente, gli uomini con le gambe.',
+              'Sull\'arco sono incise parole più antiche della catastrofe. Parlano di cinque Echi e di un mare intero.',
+              'Guarda giù: da qui si vedono i cinque mari. Fuori, il Mare Esterno. Oltre la Soglia, la Cintura delle Tempeste.']}],
+    spots:{}, cave:null},
 ];
+const MOUNT = 5;  // the gateway mountain where every voyage begins
 const FINAL = 4;
-const BOSS_AT = [[40, 14], [33, 9], [40, 17], [34, 13], [25, 18]];  // where each island's great enemy waits (sketch grid)
+const BOSS_AT = [[40, 14], [33, 9], [40, 17], [34, 13], [25, 18], [25, 19.5]];  // where each island's great enemy waits (sketch grid)
 
 // ---------------------------------------------------------------- quests
 // QUESTS[char][k] for islands 1..3: {isl, npc, item, spot, ask, thanks}
@@ -180,6 +195,7 @@ const THEMES = {
   mushroom:{grass:'#4f9a6a', grass2:'#458c5e', sand:'#e8d49a', path:'#a88a5a', tree:'mush'},
   rock:{grass:'#98a37a', grass2:'#8a956c', sand:'#d9c99a', path:'#9a8a70', tree:'rock'},
   snow:{grass:'#eef5fa', grass2:'#dfeaf3', sand:'#cfdbe4', path:'#b9c8d4', tree:'pine'},
+  mount:{grass:'#6f9a5a', grass2:'#5f8a4c', sand:'#b8aa8c', path:'#a8a49a', tree:'rock'},
   gold:{grass:'#d9b85a', grass2:'#cdab4c', sand:'#f6e2a0', path:'#b8904a', tree:'goldpalm'},
 };
 // tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
@@ -192,21 +208,22 @@ const FACTIONS = {
   borsa:{n:'Borsa Dorata', del:'della Borsa Dorata', c:'#f2b632', rival:'legione', d:'Mercanti ricchissimi che controllano le rotte commerciali. Tutto ha un prezzo.'},
   legione:{n:'Legione Cinerea', del:'della Legione Cinerea', c:'#6a6a6a', rival:'borsa', d:'Un esercito che dà la caccia alle armi antiche, costi quel che costi.'},
 };
-const ISL_FAC = [['borsa', 'flotte', 'corona'], ['archivio', 'chiesa', 'flotte'], ['corona', 'borsa', 'legione'], ['legione', 'flotte', 'archivio'], ['chiesa', 'archivio', 'flotte']];
+const ISL_FAC = [['borsa', 'flotte', 'corona'], ['archivio', 'chiesa', 'flotte'], ['corona', 'borsa', 'legione'], ['legione', 'flotte', 'archivio'], ['chiesa', 'archivio', 'flotte'], ['archivio', 'legione', 'flotte']];
 // what each kill does to reputation (r) and to your bounty (b)
 const KILL_FX = {bandito:{r:{corona:1, borsa:1, flotte:-1}}, mozzo:{r:{corona:-2, flotte:1}, b:300}, fuciliere:{r:{corona:-2, flotte:1}, b:400}, spora:{r:{archivio:1}}, lupo:{r:{legione:1}}, scheletro:{r:{chiesa:-2, archivio:1}, b:100},
-  ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000}};
-const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora'], flotte:['mozzo', 'fuciliere'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora'], legione:['mozzo', 'scheletro', 'spora']};
-const PLUR = {cache:'bauli recuperati', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti'};
+  guardiano:{r:{archivio:-1, legione:1}}, custode:{r:{archivio:3}, b:3000}, ruggine:{r:{corona:5, borsa:5, flotte:-5}, b:5000}, madre:{r:{archivio:5}, b:8000}, ferraglia:{r:{corona:-15, flotte:10}, b:30000}, zanna:{r:{legione:-10, borsa:5}, b:20000}, barbacenere:{r:{chiesa:-10, flotte:5}, b:50000}};
+const WANTS = {corona:['bandito', 'scheletro', 'lupo', 'spora'], flotte:['mozzo', 'fuciliere'], archivio:['spora', 'scheletro'], chiesa:['bandito', 'mozzo', 'lupo'], borsa:['bandito', 'lupo', 'spora'], legione:['mozzo', 'scheletro', 'spora', 'guardiano']};
+const PLUR = {cache:'bauli recuperati', guardiano:'sentinelle di pietra', bandito:'banditi', mozzo:'mozzi della Marina', fuciliere:'fucilieri', spora:'funghi erranti', lupo:'lupi delle nevi', scheletro:'scheletri maledetti'};
 
 const VNAMES = {
   village:['Borgo Salmastro', 'Pescara Vecchia', 'Villa dei Gabbiani', 'Riva Lunga', 'Cala dei Remi', 'Borgo del Vento'],
   mushroom:['Muschiobasso', 'Borgo Spugnola', 'Radura dei Lumi', 'Villa Funghetta', 'Tana del Ghiro', 'Ombrafonda'],
   rock:['Cavaferro', 'Borgo Selce', 'Pietrarossa', 'Rifugio del Corvo', 'Miniera Vecchia', 'Passo Granito'],
   snow:['Fiocconero', 'Borgo Brinato', 'Ghiacciolo', 'Valle del Vento', 'Rifugio dell\'Orso', 'Lago Bianco'],
+  mount:['Rifugio delle Funi', 'Borgo della Nebbia', 'Terrazza dei Venti', 'Eremo Alto', 'Cala Ripida', 'Posto dei Cordai'],
   gold:['Rovine di Auro', 'Accampamento Sabbia', 'Oasi del Teschio', 'Borgo dei Cercatori', 'Tenda del Mercante', 'Duna Lunga'],
 };
-const VBLD = {village:['hut', 'hut', 'forge', 'hut'], mushroom:['mushhouse', 'hut', 'mushhouse'], rock:['hut', 'forge', 'hut'], snow:['igloo', 'hut', 'igloo'], gold:['ruin', 'hut', 'ruin']};
+const VBLD = {village:['hut', 'hut', 'forge', 'hut'], mushroom:['mushhouse', 'hut', 'mushhouse'], rock:['hut', 'forge', 'hut'], snow:['igloo', 'hut', 'igloo'], gold:['ruin', 'hut', 'ruin'], mount:['hut', 'forge', 'hut']};
 const VFIRST = ['Lia', 'Tobia', 'Greta', 'Nando', 'Ilde', 'Remo', 'Zelda', 'Pino', 'Ada', 'Bruno', 'Cora', 'Dario', 'Elsa', 'Furio', 'Gemma', 'Ugo', 'Nives', 'Ottone', 'Rina', 'Saverio'];
 const VROLE = ['la pescatrice', 'il mercante', 'la guardiana', 'il vecchio marinaio', 'la cuoca', 'il cartografo', 'la tessitrice', 'il boscaiolo', 'la sentinella', 'il bambino curioso'];
 const VTHEME = {
@@ -214,6 +231,7 @@ const VTHEME = {
   mushroom:'Non mangiare i funghi viola. Né quelli che camminano, ovviamente.',
   rock:'La Marina Grigia passa di qui ogni settimana. Noi teniamo la testa bassa.',
   snow:'Se senti ululare, cammina in fretta. I lupi delle nevi cacciano in branco.',
+  mount:'Di notte senti la Corrente che sale? I vecchi dicono che è il Pilastro che respira.',
   gold:'Le ossa di questa sabbia si rialzano quando il sole tramonta. Non fidarti delle dune.',
 };
 function villagerLines(v, I, th){
@@ -271,6 +289,16 @@ function buildIsland(I){
   // harbour: the pier starts on the south coast below the sketch's dock
   let y = Math.floor(main[1]); while (y < MH - 12 && at(dx0, y + 1) && at(dx0 + 1, y + 1)) y++;
   I.dock.y0 = y; I.dock.y1 = y + 5;
+  // the Spiral Current: sea water climbing around the mountain up to the summit (tile 5, flowing, not walkable)
+  if (I.theme === 'mount') {
+    const [cx, cy, rx, ry] = main, turns = 2.5, a0 = -Math.PI / 2 - turns * Math.PI * 2;
+    I.spiral = {cx, cy, rx, ry};
+    const bz = I.npcs.find(n => n.id === 'brezza'); if (bz) { bz.x = dx0 - 3.5; bz.y = y - 3.5; }
+    for (let k = 0; k <= 9000; k++) {
+      const f = k / 9000, a = a0 + f * turns * Math.PI * 2, rr = .2 + f * .88, sx = cx + Math.cos(a) * rr * rx, sy = cy + Math.sin(a) * rr * ry;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5 && at(Math.round(sx) + dx, Math.round(sy) + dy) === 2) set(Math.round(sx) + dx, Math.round(sy) + dy, 5);
+    }
+  }
   // villages
   const story = [[dx0, y], ...I.bld.map(b => [b.x + b.w / 2, b.y + b.h]), ...I.npcs.map(n => [n.x, n.y]), ...Object.values(I.spots), I.bossAt];
   const solid = (x, y, rad) => { for (let dy = -rad; dy <= rad; dy += 3) for (let dx = -rad; dx <= rad; dx += 3) if (at(x + dx, y + dy) !== 2) return false; return true; };
@@ -655,6 +683,15 @@ function drawBuilding(c, b, th){
       for (let i = 0; i < 5; i++) { c.fillStyle = '#fff3c0'; c.fillRect(x + w * .28 + i * w * .09, y + h * .84, w * .07, h * .18); c.strokeRect(x + w * .28 + i * w * .09, y + h * .84, w * .07, h * .18); }
       c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(x + w * .3, y + h * .15, 30, 10, -.3, 0, 7); c.fill();
       break; }
+    case 'arch': {
+      const st = '#9a968a', dk = '#6e6a60';
+      for (const px of [x, x + w - 40]) { c.fillStyle = st; c.fillRect(px, y - 70, 40, h + 70); c.strokeRect(px, y - 70, 40, h + 70); c.fillStyle = dk; for (let k = 0; k < h + 70; k += 18) c.fillRect(px, y - 70 + k, 40, 2); }
+      c.fillStyle = st; c.beginPath(); c.moveTo(x - 8, y - 70); c.lineTo(x + w * .46, y - 120); c.lineTo(x + w * .52, y - 96); c.lineTo(x + w * .6, y - 118); c.lineTo(x + w + 8, y - 70); c.lineTo(x + w - 40, y - 40); c.lineTo(x + 40, y - 40); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#7fe0ff'; for (const [rx2, ry2] of [[.25, -78], [.5, -92], [.75, -78]]) { c.fillRect(x + w * rx2 - 5, y + ry2, 10, 4); c.fillRect(x + w * rx2 - 2, y + ry2 - 4, 4, 12); }
+      // water falling through the gate
+      const wg = c.createLinearGradient(0, y - 40, 0, y + h); wg.addColorStop(0, 'rgba(127,224,255,.2)'); wg.addColorStop(1, 'rgba(191,243,250,.85)'); c.fillStyle = wg; c.fillRect(x + 40, y - 40, w - 80, h + 40);
+      c.fillStyle = 'rgba(255,255,255,.7)'; for (let k = 0; k < 6; k++) c.fillRect(x + 48 + k * (w - 96) / 5, y - 30 + (k % 3) * 20, 3, 26);
+      break; }
     case 'ruin': {
       for (const [cx2, hh] of [[x + 12, h - 6], [x + w - 28, h - 26]]) { c.fillStyle = '#c2a56a'; c.fillRect(cx2, y + h - hh, 16, hh); c.strokeRect(cx2, y + h - hh, 16, hh); c.strokeStyle = '#a88a50'; c.lineWidth = 1; for (let k = 4; k < 16; k += 5) { c.beginPath(); c.moveTo(cx2 + k, y + h - hh + 3); c.lineTo(cx2 + k, y + h - 2); c.stroke(); } oline(c, 1.8); }
       c.fillStyle = '#b09050'; c.fillRect(x + 6, y + 4, w - 24, 10); c.strokeRect(x + 6, y + 4, w - 24, 10);
@@ -737,13 +774,24 @@ function islandChunk(I, cx, cy){
     const SA = tiles(t => t === 1), GR = tiles(t => t === 2 || t === 3 || t === 9);
     rects(SA, th.sand, 0, 0, 0, 0);
     for (const [x, y, tx, ty] of SA) for (let k = 0; k < 2; k++) dot(x + hsh(tx, ty, k) * T, y + hsh(tx, ty, k + 4) * T, 1, 1, shade(th.sand, -.18));
-    rects(GR, th.grass, 0, 0, 0, 0);
+    if (I.spiral) { // the mountain gets rockier and snowier towards the summit
+      const sp = I.spiral, band = (tx, ty) => Math.hypot((tx - sp.cx) / sp.rx, (ty - sp.cy) / sp.ry), cols = [th.grass, '#86977a', '#a3a69c', '#e8eef2'];
+      const B = [[], [], [], []]; for (const g of GR) { const r = band(g[2], g[3]) + (hsh(g[2], g[3], 77) - .5) * .03; B[r > .7 ? 0 : r > .45 ? 1 : r > .24 ? 2 : 3].push(g); }
+      B.forEach((b, i) => rects(b, cols[i], 0, 0, 0, 0));
+    } else rects(GR, th.grass, 0, 0, 0, 0);
     // darker rim where grass meets sand, like a little ledge
     c.fillStyle = shade(th.grass, -.22);
     for (const [x, y, tx, ty] of GR) { if (M.at(tx, ty + 1) === 1) c.fillRect(x, y + T - P1 * 2, T, P1 * 2); if (M.at(tx - 1, ty) === 1) c.fillRect(x, y, P1, T); if (M.at(tx + 1, ty) === 1) c.fillRect(x + T - P1, y, P1, T); }
     for (const [x, y, tx, ty] of GR) {
       if (hsh(tx, ty, 10) < .45) { const w = 4 + Math.floor(hsh(tx, ty, 11) * 5), h = 2 + Math.floor(hsh(tx, ty, 12) * 3); dot(x + hsh(tx, ty, 13) * T * .7, y + hsh(tx, ty, 14) * T * .7, w, h, hsh(tx, ty, 15) < .5 ? th.grass2 : shade(th.grass, .1)); }
       if (hsh(tx, ty, 20) < .5) { const gx = x + hsh(tx, ty, 21) * (T - 8), gy = y + hsh(tx, ty, 22) * (T - 8), d = shade(th.grass, -.28); dot(gx, gy, 1, 2, d); dot(gx + P1 * 2, gy - P1, 1, 3, d); dot(gx + P1 * 4, gy, 1, 2, d); }
+    }
+    // the Spiral Current
+    const CU = tiles(t => t === 5);
+    if (CU.length) {
+      rects(CU, '#1f86b0', 0, 0, 0, 0);
+      rects(CU.filter(([, , tx, ty]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => M.at(tx + dx, ty + dy) === 5)), '#3fc6e0', 0, 0, 0, 0);
+      for (const [x, y, tx, ty] of CU) if (hsh(tx, ty, 60) < .35) dot(x + hsh(tx, ty, 61) * T, y + hsh(tx, ty, 62) * T, 2, 1, '#bff3fa');
     }
     // paths: flat stepping stones
     const PA = tiles(t => t === 3);
@@ -753,6 +801,11 @@ function islandChunk(I, cx, cy){
       c.fillStyle = shade(th.path, -.35); c.fillRect(sx - P1, sy - P1, w + P1 * 2, h + P1 * 2);
       c.fillStyle = th.path; c.fillRect(sx, sy, w, h);
       c.fillStyle = shade(th.path, .18); c.fillRect(sx, sy, w, P1);
+    }
+    for (const [x, y, tx, ty] of PA) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => M.at(tx + dx, ty + dy) === 5)) {
+      const vert = M.at(tx - 1, ty) === 5 || M.at(tx + 1, ty) === 5;
+      c.fillStyle = '#5a3418'; c.fillRect(x - P1, y - P1, T + P1 * 2, T + P1 * 2); c.fillStyle = '#9a6a3a'; c.fillRect(x, y, T, T);
+      c.fillStyle = '#6b3f1f'; for (let k = 6; k < T; k += 8) vert ? c.fillRect(x, y + k, T, P1) : c.fillRect(x + k, y, P1, T);
     }
   }
   const near = (x, y, w, h, m) => x + w > ox - m && x < ox + CHK + m && y + h > oy - m && y < oy + CHK + m;
@@ -777,7 +830,7 @@ function islandMini(I){
   if (I.mini) return I.mini;
   const th = THEMES[I.theme], cv = document.createElement('canvas'); cv.width = MW / 2; cv.height = MH / 2;
   const c = cv.getContext('2d'), img = c.createImageData(cv.width, cv.height), col = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const C = {0:[20, 90, 140], 1:col(th.sand), 2:col(th.grass), 3:col(th.path), 4:[150, 100, 60], 9:col(th.grass).map(v => v * .65)};
+  const C = {0:[20, 90, 140], 5:[63, 198, 224], 1:col(th.sand), 2:col(th.grass), 3:col(th.path), 4:[150, 100, 60], 9:col(th.grass).map(v => v * .65)};
   for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { const t = I.map.at(x * 2, y * 2), cc = C[t] || C[2], o = (y * cv.width + x) * 4; img.data[o] = cc[0]; img.data[o + 1] = cc[1]; img.data[o + 2] = cc[2]; img.data[o + 3] = 255; }
   c.putImageData(img, 0, 0);
   c.fillStyle = '#6b3f1f'; for (const b of I.bld) c.fillRect(b.x / 2, b.y / 2, Math.max(2, b.w / 2), Math.max(2, b.h / 2));
@@ -865,14 +918,14 @@ function sanitize(s){
   const num = v => Number.isFinite(v) ? v : 0;
   const pcs = s.pc && typeof s.pc === 'object' ? s.pc : {}, stt = {};
   for (const [k] of CR.STATS) stt[k] = clamp(num(pcs.st && pcs.st[k]) | 0, 0, 100);
-  return {name:str(s.name, 60) || 'Pirata', char:CH[s.char] ? s.char : 'rio', isl:clamp(num(s.isl) | 0, 0, 4), x:num(s.x), y:num(s.y), dir:num(s.dir) | 0,
-    moving:!!s.moving, vote:(s.vote === null || s.vote === undefined) ? null : clamp(num(s.vote) | 0, 0, 4), msg:str(s.msg, 80), msgT:num(s.msgT), n:clamp(num(s.n) | 0, 0, 3), done:!!s.done,
+  return {name:str(s.name, 60) || 'Pirata', char:CH[s.char] ? s.char : 'rio', isl:clamp(num(s.isl) | 0, 0, ISLANDS.length - 1), x:num(s.x), y:num(s.y), dir:num(s.dir) | 0,
+    moving:!!s.moving, vote:(s.vote === null || s.vote === undefined) ? null : clamp(num(s.vote) | 0, 0, ISLANDS.length - 1), msg:str(s.msg, 80), msgT:num(s.msgT), n:clamp(num(s.n) | 0, 0, 3), done:!!s.done,
     pw:PW[s.pw] ? s.pw : '', fruit:FRUIT[s.fruit] || s.fruit === 'custom' ? s.fruit : '', fc:HEX.test(s.fc) ? s.fc : '', rl:str(s.rl, 20), rl2:str(s.rl2, 20),
     pc:{fn:str(pcs.fn, 60), ep:str(pcs.ep, 45), age:clamp(num(pcs.age) | 0, 0, 120), clan:str(pcs.clan, 90), race:str(pcs.race, 80), move:str(pcs.move, 40), roles:str(pcs.roles, 50), style:str(pcs.style, 50), wp:str(pcs.wp, 200), fruit:str(pcs.fruit, 220), type:str(pcs.type, 20), hp:num(pcs.hp) | 0, st:stt},
     bt:clamp(num(s.bt), 0, 1e9), hp:clamp(num(s.hp), 0, 9999), mhp:clamp(num(s.mhp), 0, 9999), dead:!!s.dead,
     ac:Array.isArray(s.ac) && s.ac.length === 3 ? s.ac.map(v => num(v) | 0) : null,
     hits:Array.isArray(s.hits) ? s.hits.slice(-16).filter(h => Array.isArray(h) && h.length === 4).map(h => [num(h[0]) | 0, num(h[1]) | 0, clamp(num(h[2]), 0, 400), h[3] ? 1 : 0]) : [],
-    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, 4), d:Array.isArray(s.en.d) ? s.en.d.slice(0, 600).map(v => num(v)) : [], e:s.en.e.slice(0, 100).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
+    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, ISLANDS.length - 1), d:Array.isArray(s.en.d) ? s.en.d.slice(0, 600).map(v => num(v)) : [], e:s.en.e.slice(0, 100).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
     comps:Array.isArray(s.comps) ? s.comps.slice(0, 3).map(c => ({n:str(c && c.n, 30), lk:cleanLook(c && c.lk), f:c && FRUIT[c.f] ? c.f : '', fc:c && HEX.test(c.fc) ? c.fc : ''})) : [], bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
 }
 function myState(){
@@ -1140,7 +1193,7 @@ async function begin(mode){
   if (mode === 'join') { for (let i = 0; i < 40 && !S.peers.size; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 400)); }
   if (mode === 'join' && !S.peers.size) { $('err').textContent = 'Nessuno nella stanza ' + code + '. Controlla il codice e che chi l\'ha creata abbia la pagina aperta.'; $('create').disabled = $('join').disabled = false; Net.stop(); S.peers.clear(); return; }
   const crewIsl = [...S.peers.values()].map(p => p.isl).filter(v => v >= 0);
-  const isl = crewIsl.length ? mode0(crewIsl) : 0;
+  const isl = crewIsl.length ? mode0(crewIsl) : MOUNT;
   land(isl, true);
   resetCombat(); CB.eproj = [];
   history.replaceState(null, '', '#' + code);
@@ -1302,7 +1355,7 @@ $('logbtn').addEventListener('click', () => { $('log').classList.toggle('open');
 // where the current objective is on this island (for the Eco fruit)
 function objective(){
   const I = ISLANDS[S.me.isl], P = S.prog, at = id => { const n = I.npcs.find(n => n.id === id); return n && {x:n.x * T, y:n.y * T}; };
-  if (!P.intro) return S.me.isl === 0 ? at('perla') : null;
+  if (!P.intro) return S.me.isl === 0 ? at('perla') : {x:(I.dock.x + 1) * T, y:(I.dock.y1 - .5) * T};
   if (S.me.isl === FINAL) return piecesOf(P) === 3 && !P.done ? {x:I.chest[0] * T, y:(I.chest[1] + 1) * T} : null;
   for (const q of questHere()) {
     if (P.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; return {x:sx * T, y:sy * T}; }
@@ -1356,12 +1409,14 @@ function drawMap(){
   const c = mctx; c.fillStyle = '#3b8fc2'; c.fillRect(0, 0, 960, 540);
   c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; for (let i = 0; i < 960; i += 60) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 540); c.stroke(); } for (let i = 0; i < 540; i += 60) { c.beginPath(); c.moveTo(0, i); c.lineTo(960, i); c.stroke(); }
   c.setLineDash([8, 8]); c.strokeStyle = 'rgba(246,231,193,.7)'; c.lineWidth = 3; c.beginPath();
-  ISLANDS.forEach((I, i) => i ? c.lineTo(...I.pos) : c.moveTo(...I.pos)); c.stroke(); c.setLineDash([]);
+  [MOUNT, 0, 1, 2, 3, 4].forEach((i, k) => k ? c.lineTo(...ISLANDS[i].pos) : c.moveTo(...ISLANDS[i].pos)); c.stroke(); c.setLineDash([]);
   const cr = crew(), fo = finalOpen();
   ISLANDS.forEach((I, i) => {
     const [x, y] = I.pos, th = THEMES[I.theme];
     c.fillStyle = th.sand; c.beginPath(); c.ellipse(x, y, 62, 40, 0, 0, 7); c.fill();
     c.fillStyle = th.grass; c.beginPath(); c.ellipse(x, y - 4, 48, 28, 0, 0, 7); c.fill();
+    if (I.theme === 'mount') { c.fillStyle = '#8a8a82'; c.beginPath(); c.moveTo(x - 42, y + 18); c.lineTo(x, y - 60); c.lineTo(x + 42, y + 18); c.fill(); c.fillStyle = '#eef3f6'; c.beginPath(); c.moveTo(x - 12, y - 38); c.lineTo(x, y - 60); c.lineTo(x + 12, y - 38); c.fill();
+      c.strokeStyle = '#5fd6e4'; c.lineWidth = 4; c.beginPath(); c.moveTo(x - 38, y + 14); c.lineTo(x + 28, y - 4); c.lineTo(x - 20, y - 22); c.lineTo(x + 10, y - 40); c.lineTo(x, y - 56); c.stroke(); }
     if (i === FINAL && !fo) { c.fillStyle = 'rgba(230,240,250,.85)'; c.beginPath(); c.ellipse(x, y, 80, 52, 0, 0, 7); c.fill(); }
     c.font = '15px "Press Start 2P", monospace'; c.textAlign = 'center'; c.fillStyle = '#08324f'; c.fillText(I.name + (i === FINAL && !fo ? ' (nebbia)' : ''), x, y + 66);
     if (i === S.me.isl) drawShip(c, x + 64, y + 14, .35);
@@ -1378,7 +1433,7 @@ function checkSail(){
   if (cr.every(p => p.vote === S.me.vote)) {
     const dest = S.me.vote;
     $('map').classList.add('hide');
-    S.sailing = {dest, t:0}; $('sail').classList.remove('hide'); $('sailt').textContent = 'Rotta verso ' + ISLANDS[dest].name + '!';
+    S.sailing = {dest, t:0, from:S.me.isl}; $('sail').classList.remove('hide'); $('sailt').textContent = S.me.isl === MOUNT ? 'La Corrente a Spirale vi solleva verso la Soglia...' : 'Rotta verso ' + ISLANDS[dest].name + '!';
   }
 }
 
@@ -1458,7 +1513,7 @@ $('cardok').addEventListener('click', () => $('card').classList.add('hide'));
 // ---------------------------------------------------------------- movement
 function walkable(px, py){
   const I = ISLANDS[S.me.isl], tx = Math.floor(px / T), ty = Math.floor(py / T), t = I.map.at(tx, ty);
-  if (t === 9) return false;
+  if (t === 9 || t === 5) return false;
   if (t === 0) { // shallow water next to land, for water-walking powers
     if (!perk.water(S.me)) return false;
     let near = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = I.map.at(tx + dx, ty + dy); if (n && n !== 4) near = true; }
@@ -1514,7 +1569,7 @@ function update(dt){
   // sailing
   if (S.sailing) {
     S.sailing.t += dt;
-    if (S.sailing.t > sailTime()) { const d = S.sailing.dest; S.sailing = null; $('sail').classList.add('hide'); land(d); }
+    if (S.sailing.t > sailDur()) { const d = S.sailing.dest; S.sailing = null; $('sail').classList.add('hide'); land(d); }
   }
   refreshView(dt); peerActions(dt);
   checkSail();
@@ -1537,6 +1592,8 @@ const ETYPES = {
   lupo:{n:'Lupo delle Nevi', hp:50, sp:125, dmg:14, r:14, reach:36, aggro:230, gold:14, beast:'wolf'},
   scheletro:{n:'Scheletro Maledetto', hp:64, sp:78, dmg:18, r:13, reach:42, aggro:220, gold:20, look:{skin:'#ece6d6', hair:'#ece6d6', shirt:'#3a3030', pants:'#2a2222', hat:'tricorn', hatc:'#1a1414', wp:'sciabola', style:'bald', ex:'skull'}},
   // bosses
+  guardiano:{n:'Sentinella di Pietra', hp:70, sp:58, dmg:18, r:15, reach:44, aggro:200, gold:16, look:{skin:'#9a9a90', hair:'#6a6a60', shirt:'#5a5a52', pants:'#4a4a44', race:'roccia', wp:'spadone', style:'bald'}},
+  custode:{n:'Il Custode della Soglia', boss:true, hp:520, sp:70, dmg:20, r:26, reach:62, aggro:280, gold:300, scale:2.2, moves:['slam', 'swing', 'ring', 'charge'], look:{skin:'#8a8a82', hair:'#7fe0ff', shirt:'#4a5058', pants:'#3a3e44', race:'roccia', wp:'ancora', hat:'band', hatc:'#7fe0ff', style:'bald'}, fc:'#7fe0ff'},
   ruggine:{n:'Capo Ruggine, re dei banditi', boss:true, hp:320, sp:85, dmg:16, r:20, reach:52, aggro:260, gold:150, scale:1.5, moves:['swing', 'swing', 'charge'], look:{skin:'#c98a5a', hair:'#8a3a1a', shirt:'#5a2a1a', pants:'#2a2a2a', hat:'tricorn', hatc:'#5a3a1a', wp:'spadone', ex:'patch'}},
   madre:{n:'Madre Spora', boss:true, hp:750, sp:45, dmg:20, r:30, reach:70, aggro:300, gold:400, scale:2.4, beast:'shroom', moves:['slam', 'ring', 'swing', 'shards']},
   ferraglia:{n:'Vice-Ammiraglio Ferraglia', boss:true, hp:950, sp:80, dmg:24, r:24, reach:64, aggro:300, gold:600, scale:1.9, moves:['swing', 'charge', 'slam', 'swing'], look:{skin:'#e8b890', hair:'#ddd', shirt:'#f4f4f4', pants:'#33404d', hat:'navy', wp:'spadone', ex:'beard'}},
@@ -1549,6 +1606,7 @@ const SPAWNS = [
   {list:[['mozzo', 4], ['fuciliere', 3]], boss:['ferraglia']},
   {list:[['lupo', 5], ['mozzo', 2]], boss:['zanna']},
   {list:[['scheletro', 6]], boss:['barbacenere']},
+  {list:[['guardiano', 3], ['bandito', 2]], boss:['custode']},
 ];
 const MOVES = {
   swing:{wind:.6, act:.15, rec:.6, range:1},
@@ -1562,7 +1620,7 @@ const MOVE_CODE = Object.keys(MOVES), ST = ['idle', 'chase', 'wind', 'act', 'rec
 // reachable tiles from each dock, for spawns, lighthouses, treasure and bosses
 ISLANDS.forEach((I, i) => {
   const M = I.map, seen = new Uint8Array(MW * MH), st = [I.dock.y0 * MW + I.dock.x];
-  const ok = (x, y) => { const t = M.at(x, y); return t !== 0 && t !== 9 && !(I.cave && Math.floor(I.cave.x) === x && Math.floor(I.cave.y) === y); };
+  const ok = (x, y) => { const t = M.at(x, y); return t !== 0 && t !== 9 && t !== 5 && !(I.cave && Math.floor(I.cave.x) === x && Math.floor(I.cave.y) === y); };
   seen[st[0]] = 1;
   while (st.length) { const k = st.pop(), x = k % MW, y = (k - x) / MW; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (ok(nx, ny) && !seen[ny * MW + nx]) { seen[ny * MW + nx] = 1; st.push(ny * MW + nx); } } }
   const tiles = []; for (let k = 0; k < MW * MH; k++) if (seen[k] && M.g[k] !== 4) tiles.push([k % MW, Math.floor(k / MW)]);
@@ -1622,7 +1680,7 @@ function initSim(isl){
   SIM = {isl, en:I.spawns.map(sp => { const e = freshEnemy(sp), v = EV.get(sp.id); if (v && v.isl === isl) { e.x = v.x; e.y = v.y; e.hp = v.hp; e.st = v.st === 6 ? 6 : 0; e.deadT = v.st === 6 ? performance.now() : 0; } return e; }), proj:[], pid:1, seen:new Map()};
   for (const [id, p] of S.peers) SIM.seen.set(id, Math.max(0, ...p.hits.map(h => h[0])));
 }
-function landOk(I, x, y){ const t = I.map.at(Math.floor(x / T), Math.floor(y / T)); return t !== 0 && t !== 9; }
+function landOk(I, x, y){ const t = I.map.at(Math.floor(x / T), Math.floor(y / T)); return t !== 0 && t !== 9 && t !== 5; }
 function simStep(dt){
   const I = ISLANDS[SIM.isl], now = performance.now();
   const players = [{id:S.me.id, x:S.me.x, y:S.me.y, dead:CB.dead > 0}, ...[...S.peers].filter(([, p]) => p.isl === SIM.isl).map(([id, p]) => ({id, x:p.x, y:p.y, dead:p.dead}))].filter(p => !p.dead);
@@ -1817,7 +1875,7 @@ function combatStep(dt){
   CB.hp = Math.min(CB.hp, c.mhp);
   if (CB.kb) { // knockback can push you into the sea
     const nx = m.x + CB.kb.vx * dt, ny = m.y + CB.kb.vy * dt, I = ISLANDS[m.isl];
-    if (I.map.at(Math.floor(nx / T), Math.floor(ny / T)) !== 9) { m.x = nx; m.y = ny; }
+    { const tt = I.map.at(Math.floor(nx / T), Math.floor(ny / T)); if (tt !== 9 && tt !== 5) { m.x = nx; m.y = ny; } }
     CB.kb.t -= dt; if (CB.kb.t <= 0) CB.kb = null;
   }
   if (deepWater(m.x, m.y)) {
@@ -2104,6 +2162,7 @@ function drawHUD(t){
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
+const sailDur = () => S.sailing && S.sailing.from === MOUNT ? 9 : sailTime();
 const sailTime = () => crew().some(p => ['Navigatore', 'Timoniere'].includes(p.rl) || ['Navigatore', 'Timoniere'].includes(p.rl2)) ? 1.6 : 2.8;
 // ---------------------------------------------------------------- factions and wanted posters panel
 function openFactions(){
@@ -2118,6 +2177,60 @@ function openFactions(){
 }
 $('facbtn').addEventListener('click', openFactions);
 $('facok').addEventListener('click', () => $('fac').classList.add('hide'));
+// ---------------------------------------------------------------- the gateway mountain: moving water, mist, and the climb
+function drawCurrent(I, t){
+  const sp = I.spiral, x0 = Math.max(0, Math.floor(VIEW.x0 / T)), x1 = Math.min(MW - 1, Math.ceil(VIEW.x1 / T)), y0 = Math.max(0, Math.floor(VIEW.y0 / T)), y1 = Math.min(MH - 1, Math.ceil(VIEW.y1 / T));
+  ctx.fillStyle = 'rgba(235,252,255,.85)';
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    if (I.map.g[ty * MW + tx] !== 5 || hsh(tx, ty, 70) > .5) continue;
+    const dx = (tx - sp.cx) / sp.rx, dy = (ty - sp.cy) / sp.ry, a = Math.atan2(dy, dx), vx = Math.sin(a) * .94 - Math.cos(a) * .35, vy = -Math.cos(a) * .94 - Math.sin(a) * .35;
+    const f = (t / 700 + hsh(tx, ty, 71)) % 1, px = tx * T + T / 2 + vx * (f - .5) * T, py = ty * T + T / 2 + vy * (f - .5) * T;
+    ctx.globalAlpha = Math.sin(f * Math.PI) * .9; ctx.fillRect(px - 4 + vx * 4, py - 1.5 + vy * 4, 8, 3); ctx.fillRect(px - 2 - vx * 4, py - 1 - vy * 4, 5, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawMist(t){
+  const w = VIEW.x1 - VIEW.x0, h = VIEW.y1 - VIEW.y0;
+  for (let k = 0; k < 7; k++) {
+    const x = VIEW.x0 + ((hsh(k, 1, 80) * w + t / (40 + k * 9)) % (w + 400)) - 200, y = VIEW.y0 + hsh(k, 2, 80) * h;
+    ctx.fillStyle = 'rgba(240,246,250,.16)'; ctx.beginPath(); ctx.ellipse(x, y, 160 + k * 20, 50 + k * 6, 0, 0, 7); ctx.fill();
+  }
+}
+// cutscene: the ship rides the Spiral Current up the mountain and plunges through the Soglia
+function renderClimb(t, p){
+  const ps = 3, pw = Math.ceil(W / ps), ph = Math.ceil(H / ps);
+  if (pix.width !== pw || pix.height !== ph) { pix.width = pw; pix.height = ph; }
+  const c = pctx; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
+  const sky = c.createLinearGradient(0, 0, 0, ph); sky.addColorStop(0, '#8fb8d8'); sky.addColorStop(.6, '#cfe2ee'); sky.addColorStop(.61, '#2a8fbf'); sky.addColorStop(1, '#14577f'); c.fillStyle = sky; c.fillRect(0, 0, pw, ph);
+  const sea = ph * .61, cx = pw / 2, top = ph * .1, base = pw * .42;
+  // the mountain, drawn in steps
+  for (let yy = Math.floor(top); yy < sea; yy += 2) { const f = (yy - top) / (sea - top), hw = Math.round(base * f / 2 / 2) * 2 + 6; c.fillStyle = f < .18 ? '#e8eef2' : f < .5 ? '#9a968a' : f < .8 ? '#7d8a6a' : '#5f7a4c'; c.fillRect(Math.round(cx - hw), yy, hw * 2, 2); }
+  // spiral current: zig-zag bands across the face
+  const path = []; for (let k = 0; k <= 5; k++) { const f = 1 - k / 5 * .86, yy = top + (sea - top) * f, hw = base * f / 2 * .8; path.push([cx + (k % 2 ? -hw : hw), yy]); }
+  c.lineWidth = 5; c.strokeStyle = '#1f86b0'; c.beginPath(); path.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+  c.lineWidth = 3; c.strokeStyle = '#3fc6e0'; c.stroke();
+  c.fillStyle = '#eafcff'; for (let k = 0; k < 40; k++) { const f = ((k / 40) + t / 3000) % 1, seg = Math.min(4, Math.floor(f * 5)), q = f * 5 - seg, [ax, ay] = path[seg], [bx, by] = path[seg + 1]; c.fillRect(Math.round(ax + (bx - ax) * q), Math.round(ay + (by - ay) * q) - 1, 3, 1); }
+  // the Soglia on the summit, and the plunge on the far side
+  const sx = path[5][0], sy = path[5][1];
+  c.fillStyle = '#6e6a60'; c.fillRect(sx - 10, sy - 14, 4, 14); c.fillRect(sx + 6, sy - 14, 4, 14); c.fillRect(sx - 12, sy - 18, 24, 5);
+  c.fillStyle = '#7fe0ff'; c.fillRect(sx - 1, sy - 17, 2, 2);
+  const ex = cx + base / 2 + 4;
+  c.lineWidth = 6; c.strokeStyle = 'rgba(191,243,250,.85)'; c.beginPath(); c.moveTo(sx + 8, sy); c.lineTo(ex, sea); c.stroke();
+  c.fillStyle = '#fff'; for (let k = 0; k < 12; k++) { const f = ((k / 12) + t / 900) % 1; c.fillRect(Math.round(sx + 8 + (ex - sx - 8) * f), Math.round(sy + (sea - sy) * f) - 1, 2, 3); }
+  c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.ellipse(ex, sea + 2, 14, 4, 0, 0, 7); c.fill();
+  // the ship: climb along the zig-zag, then fall down the waterfall
+  let bx, by;
+  if (p < .8) { const f = p / .8 * 5, seg = Math.min(4, Math.floor(f)), q = f - seg, [ax, ay] = path[seg], [ex, ey] = path[seg + 1]; bx = ax + (ex - ax) * q; by = ay + (ey - ay) * q; }
+  else { const q = ((p - .8) / .2) ** 2; bx = sx + 8 + (ex - sx - 8) * q; by = sy + (sea - sy) * q; }
+  drawShip(c, Math.round(bx), Math.round(by) - 1, .1);
+  // waves and mist
+  c.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 24; k++) { const x = (k * 53 + t / 40) % pw, y = sea + 4 + (k * 37) % (ph - sea - 6); c.fillRect(Math.round(x), Math.round(y), 5, 1); }
+  for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(245,250,252,.22)'; c.beginPath(); c.ellipse((k * 97 + t / 50) % (pw + 120) - 60, top + (k * 41) % (sea - top), 70, 14, 0, 0, 7); c.fill(); }
+  const m = mainCtx; m.setTransform(1, 0, 0, 1, 0, 0); m.imageSmoothingEnabled = false; m.drawImage(pix, 0, 0, pw * ps * DPR, ph * ps * DPR); m.imageSmoothingEnabled = true; m.setTransform(DPR, 0, 0, DPR, 0, 0);
+  m.font = `${Math.min(16, W / 64)}px "Press Start 2P", monospace`; m.textAlign = 'center'; m.fillStyle = '#fff'; m.strokeStyle = '#08324f'; m.lineWidth = 5;
+  const txt = p < .8 ? 'La Corrente a Spirale vi solleva verso la Soglia...' : 'Giù dalla Soglia! Tenetevi forte!';
+  m.strokeText(txt, W / 2, H * .9); m.fillText(txt, W / 2, H * .9);
+}
 // ---------------------------------------------------------------- island minimap
 $('mini').addEventListener('click', () => $('mini').classList.toggle('big'));
 let miniAt = 0;
@@ -2161,6 +2274,7 @@ function render(t){
   // warm up one chunk just outside the view each frame
   for (let cy = cy0 - 1, done = false; cy <= cy1 + 1 && !done; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) if (cx >= 0 && cy >= 0 && cx * CHK < MW * T && cy * CHK < MH * T && !I.chunks.has(cx + ',' + cy)) { islandChunk(I, cx, cy); done = true; break; }
   drawCombatWorld(t);
+  if (I.spiral) drawCurrent(I, t);
   const wav = t / 1000;
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2;
   for (let i = 0; i < 14; i++) { const x = VIEW.x0 + ((i * 397 + wav * 20) % (VIEW.x1 - VIEW.x0)), y = VIEW.y0 + (i * 211) % (VIEW.y1 - VIEW.y0); if (I.map.at(Math.floor(x / T), Math.floor(y / T)) === 0) { ctx.beginPath(); ctx.arc(x, y + Math.sin(wav + i) * 3, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } }
@@ -2197,6 +2311,7 @@ function render(t){
   drawProjectiles();
   if (m.cust.pw === 'eco') { const o = objective(); if (o) { const a = Math.atan2(o.y - m.y, o.x - m.x), d = dist(o.x, o.y, m.x, m.y);
     if (d > 70) { ctx.save(); ctx.translate(m.x + Math.cos(a) * 34, m.y - 16 + Math.sin(a) * 34); ctx.rotate(a); ctx.fillStyle = 'rgba(208,138,255,.9)'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore(); } } }
+  if (I.theme === 'mount') drawMist(t);
   if (S.target && !S.target.then) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(S.target.x, S.target.y, 10, 5, 0, 0, 7); ctx.stroke(); }
   ctx.restore();
   ctx = mainCtx;
@@ -2253,6 +2368,7 @@ function sparkle(x, y, t){
   ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 4 : 12, a = i * Math.PI / 4 + t / 900; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore();
 }
 function renderSailing(t){
+  if (S.sailing.from === MOUNT) { renderClimb(t, S.sailing.t / sailDur()); return; }
   const p = S.sailing.t / sailTime();
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f6c27a'); g.addColorStop(.45, '#7ec0e0'); g.addColorStop(.46, '#1a6fa3'); g.addColorStop(1, '#08324f');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
