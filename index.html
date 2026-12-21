@@ -56,9 +56,27 @@ legend{font:400 22px "Pirata One",serif;color:var(--wood);padding:0 6px}
 fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-top:6px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .hint{font-size:13px;margin-top:6px;opacity:.85}
-#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 24px));background:var(--paper);border:4px solid var(--wood);border-radius:16px;padding:16px;box-shadow:0 8px 0 rgba(0,0,0,.3);display:flex;gap:12px}
+#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-height:calc(100% - 24px);overflow:auto;width:min(420px,calc(100% - 24px));background:var(--paper);border:4px solid var(--wood);border-radius:16px;padding:16px;box-shadow:0 8px 0 rgba(0,0,0,.3);display:flex;gap:12px}
 #card canvas{width:110px;height:130px;flex:none;background:linear-gradient(#bfe6f5,#f3d892);border-radius:10px}
 #card h3{font-size:30px;color:var(--red)}#card p{margin:3px 0;font-size:14px}
+.roster{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;font-weight:800}
+.roster button{min-height:36px;padding:6px 12px;font-size:14px}
+.pep{font-style:italic;font-size:14px;margin-top:-2px}
+#hexc{width:240px;max-width:100%;height:auto;display:block;margin:4px auto}
+.derived{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:13px;margin:4px 0 10px;text-align:left}
+.derived b{display:block;font-size:17px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{background:#fff6dd;color:var(--ink);box-shadow:none;border:2px solid var(--wood2);padding:6px 10px;min-height:38px;font-size:14px}
+.tabs button[aria-selected=true]{background:var(--wood);color:#fff;border-color:var(--wood)}
+.clan{display:flex;gap:10px;align-items:stretch}
+.clanbox{flex:1;border:3px solid #8a8a8a;border-radius:10px;padding:8px 10px;background:#fffaf0;font-size:14px}
+.clanbox b{font-size:16px}
+.srow{display:grid;grid-template-columns:100px 44px minmax(0,1fr) 44px 74px;gap:6px;align-items:center;margin:6px 0}
+.srow button{min-height:40px;padding:0;font-size:20px}
+.srow .bar{height:12px;background:#e9d9b0;border-radius:6px;overflow:hidden}.srow .bar i{display:block;height:100%;background:var(--red)}
+.srow .val{font-weight:800;font-size:14px;text-align:right}
+.wslot{margin-top:8px}
+.star{color:#c99a1a}
 /* hud */
 #hud{position:fixed;left:10px;top:10px;right:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;align-items:flex-start}
 .panel{background:rgba(246,231,193,.94);border:3px solid var(--wood);border-radius:12px;padding:8px 12px;pointer-events:auto;box-shadow:0 4px 0 rgba(0,0,0,.25)}
@@ -108,19 +126,84 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
   <div class="card">
     <h1>Il Mare dei Sogni</h1>
     <p class="sub">Crea il tuo pirata, poi salpa con la tua ciurma (1–5 amici).</p>
+    <div class="roster"><span>I tuoi personaggi:</span><div id="roster" class="chips"></div><button id="newch" class="alt" type="button">+ Nuovo</button><button id="delch" class="alt" type="button">Elimina</button></div>
     <div class="maker">
       <div class="prev">
-        <canvas id="prevc" width="220" height="260"></canvas>
+        <canvas id="prevc" width="220" height="230"></canvas>
         <div id="prevname" class="pname">Il tuo pirata</div>
+        <div id="prevep" class="pep"></div>
         <div id="previnfo" class="pinfo"></div>
+        <canvas id="hexc" width="240" height="210"></canvas>
+        <div id="derived" class="derived"></div>
         <button id="rand" class="alt" type="button">Pirata a caso</button>
       </div>
       <div class="opts">
-        <fieldset><legend>Razza</legend>
-          <div class="dreams" id="o-race"></div>
+        <div class="tabs" role="tablist" id="tabs">
+          <button type="button" data-t="t-id" aria-selected="true">1 · Identità</button>
+          <button type="button" data-t="t-race">2 · Razza</button>
+          <button type="button" data-t="t-role">3 · Ruolo e stile</button>
+          <button type="button" data-t="t-stats">4 · Statistiche</button>
+          <button type="button" data-t="t-fruit">5 · Frutto</button>
+          <button type="button" data-t="t-look">6 · Aspetto</button>
+        </div>
+
+        <fieldset id="t-id" class="tab"><legend>Identità</legend>
+          <div class="two">
+            <div><label for="nm">Nome <small>(obbligatorio)</small></label><input id="nm" maxlength="45" placeholder="Es. Nick" autocomplete="off"></div>
+            <div id="snwrap" class="hide"><label for="sn">Cognome <small>(va prima della <span id="sninit">E</span>.)</small></label><input id="sn" maxlength="30" autocomplete="off"></div>
+          </div>
+          <label for="ep">Soprannome</label><input id="ep" maxlength="45" placeholder="Es. il Tuono dei Sette Mari" autocomplete="off">
+          <div class="two">
+            <div><label for="age">Età</label><input id="age" type="number" min="1" max="120" value="18"></div>
+            <div><label>Controllato da</label><div class="chips" id="o-ctrl"><button type="button" data-v="player">Me (giocatore)</button><button type="button" data-v="npc">Nessuno: compagno PNG</button></div></div>
+          </div>
+          <div class="hint" id="ctrlhint"></div>
+          <label>Sesso</label><div class="chips" id="o-sex"></div>
+          <label>Clan</label>
+          <div class="clan"><div id="clanbox" class="clanbox"></div><button id="roll" type="button">🎲 Tira</button></div>
+          <div class="hint">Ogni personaggio ha 3 tiri. Mitico 0,5% · Leggendario 2,5% · Epico 10% · Raro 25% · Non comune 30% · Nessun clan 32%.</div>
+          <label for="bg">Passato</label><select id="bg"></select>
+          <input id="bgx" maxlength="90" placeholder="…oppure scrivi il tuo passato (facoltativo)" autocomplete="off">
+          <label>Sogno <small>(decide la tua missione personale)</small></label><div class="dreams" id="o-dream"></div>
+          <input id="dr" maxlength="70" placeholder="Il sogno con parole tue (facoltativo)" autocomplete="off">
         </fieldset>
-        <fieldset><legend>Aspetto</legend>
-          <div class="opt"><span>Sesso</span><div class="chips" id="o-sex"></div></div>
+
+        <fieldset id="t-race" class="tab hide"><legend>Razza</legend>
+          <div class="dreams" id="o-race"></div>
+          <div id="skywrap" class="hide"><label>Popolo del Cielo: tribù</label><div class="chips" id="o-sky"></div></div>
+          <label>Sotto-razza <small>(facoltativa: +5 a una statistica, −3 a un'altra, e una mossa in più)</small></label>
+          <div class="dreams" id="o-sub"></div>
+        </fieldset>
+
+        <fieldset id="t-role" class="tab hide"><legend>Ruolo e stile</legend>
+          <div class="two">
+            <div><label for="rl">Ruolo principale</label><select id="rl"></select></div>
+            <div><label for="rl2">Ruolo secondario</label><select id="rl2"></select></div>
+          </div>
+          <div class="hint" id="rlhint"></div>
+          <label>Stile di combattimento</label><div class="dreams" id="o-style"></div>
+          <div id="bladewrap" class="hide"><label>Quante lame</label><div class="chips" id="o-blades"></div></div>
+          <div id="wslots"></div>
+        </fieldset>
+
+        <fieldset id="t-stats" class="tab hide"><legend>Statistiche</legend>
+          <div class="hint">Tutte partono da 5. Hai <b id="ptsleft">30</b> punti da spendere. Razza e sotto-razza si applicano dopo.</div>
+          <div id="statrows"></div>
+          <button id="randstats" class="alt" type="button" style="margin-top:8px">🎲 Statistiche a caso</button>
+        </fieldset>
+
+        <fieldset id="t-fruit" class="tab hide"><legend>Frutto del Mare</legend>
+          <div class="hint">Facoltativo, uno per personaggio. Alcuni cambiano come giochi (velocità, massi, acqua, raggio, scatto, freccia).</div>
+          <div class="chips" id="o-fcls" style="margin:8px 0"></div>
+          <div class="dreams" id="o-fruit"></div>
+          <div id="customfruit" class="hide">
+            <label for="cfn">Nome del frutto</label><input id="cfn" maxlength="40" placeholder="Es. Frutto Specchio" autocomplete="off">
+            <label>Classe</label><div class="chips" id="o-cfc"></div>
+            <label for="cfd">Che potere dà</label><input id="cfd" maxlength="120" placeholder="Es. Riflette qualsiasi attacco" autocomplete="off">
+          </div>
+        </fieldset>
+
+        <fieldset id="t-look" class="tab hide"><legend>Aspetto</legend>
           <div class="opt"><span>Corporatura</span><div class="chips" id="o-size"></div></div>
           <div class="opt"><span>Pelle</span><div class="sw" id="o-sk"></div></div>
           <div class="opt"><span>Capelli</span><div class="chips" id="o-hs"></div></div>
@@ -131,24 +214,6 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
           <div class="opt"><span>Pantaloni</span><div class="sw" id="o-pa"></div></div>
           <div class="opt"><span>Dettaglio</span><div class="chips" id="o-ex"></div></div>
         </fieldset>
-        <fieldset><legend>Arma</legend>
-          <div class="chips" id="o-wp"></div>
-        </fieldset>
-        <fieldset><legend>Storia</legend>
-          <label for="nm">Nome da pirata</label><input id="nm" maxlength="14" placeholder="Es. Nick" autocomplete="off">
-          <label for="bg">Passato</label><select id="bg"></select>
-          <input id="bgx" maxlength="90" placeholder="…oppure scrivi il tuo passato (facoltativo)" autocomplete="off">
-          <label>Sogno <small>(decide la tua missione personale)</small></label><div class="dreams" id="o-dream"></div>
-          <input id="dr" maxlength="70" placeholder="Il sogno con parole tue (facoltativo)" autocomplete="off">
-          <div class="two">
-            <div><label for="st">Stile di combattimento</label><select id="st"></select></div>
-            <div><label for="rl">Ruolo sulla nave</label><select id="rl"></select></div>
-          </div>
-          <div class="hint" id="rlhint"></div>
-        </fieldset>
-        <fieldset><legend>Frutto del Mare (potere)</legend>
-          <div class="dreams" id="o-pw"></div>
-        </fieldset>
       </div>
     </div>
     <div class="row" style="margin-top:14px">
@@ -157,7 +222,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
       <div><button id="join" class="alt">Entra nella stanza</button></div>
     </div>
     <div id="err" role="alert"></div>
-    <div class="how"><b>Come si gioca:</b> clicca o tocca per camminare (oppure WASD/frecce). Avvicinati alle persone e premi <b>E</b> per parlare. Clicca su un compagno per vedere la sua scheda. <b>Invio</b> per la chat. Al molo, salite sulla nave e votate tutti la stessa isola per salpare.</div>
+    <div class="how"><b>Come si gioca:</b> clicca o tocca per camminare (oppure WASD/frecce). Avvicinati alle persone e premi <b>E</b> per parlare. Clicca su un compagno per vedere la sua scheda. <b>Invio</b> per la chat. Al molo, salite sulla nave e votate tutti la stessa isola per salpare. I compagni PNG che crei ti seguono durante l'avventura.</div>
   </div>
 </div>
 
@@ -179,6 +244,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 <div id="toast"></div>
 
 <script src="mqtt.min.js"></script>
+<script src="data.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

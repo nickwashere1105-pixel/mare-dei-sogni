@@ -38,50 +38,67 @@ const CHARS = [
 ];
 const CH = Object.fromEntries(CHARS.map(c => [c.id, c]));
 
-// ---------------------------------------------------------------- pirate creator data
+// ---------------------------------------------------------------- pirate creator data (see data.js)
+const CR = window.CREATOR;
 const OPT = {
-  sk:['#f6d2b0','#f1c08e','#e0a878','#c98a5a','#8d5a3b','#5e3a22'],
+  sk:['#f6d2b0','#f1c08e','#e0a878','#c98a5a','#8d5a3b','#5e3a22','#9ab8c8','#a8a8a8'],
   hc:['#1a1410','#4a2b12','#a0522d','#e0702a','#f2d06b','#e8e8e8','#2f7fd1','#2f9e57','#d6408a','#8a52c9'],
   hs:[['short','Corti'],['long','Lunghi'],['spiky','A punta'],['tail','Coda'],['curly','Ricci'],['bald','Rasati']],
   ht:[['none','Niente'],['tricorn','Tricorno'],['bandana','Bandana'],['band','Fascia'],['cap','Berretto'],['beanie','Cuffia'],['toque','Cappello da cuoco'],['goggles','Occhialoni']],
   hk:['#222222','#d6402b','#2f7fd1','#2f9e57','#f2b632','#ffffff','#8a52c9','#6b3f1f'],
   sh:['#d6402b','#2f7fd1','#2f9e57','#f2b632','#8a52c9','#ffffff','#222222','#e0702a','#3fb8b0','#d6408a'],
   pa:['#2d4b7a','#1e1e1e','#6b3f1f','#f3e3b5','#3a3a55','#2f6a4a','#9a2a2a'],
-  race:[['umano','Umano','Nessun dono, tanta testardaggine.'],['mare','Popolo del Mare','Pinne alle orecchie: cammini sull\'acqua bassa vicino alla riva.'],['gigante','Mezzo-gigante','Grande e forte: sposti i massi delle grotte da solo.'],['piumato','Popolo Piumato','Piccole ali: sei un po\' più veloce.'],['bestiale','Popolo Bestia','Orecchie e coda: senti gli oggetti da più lontano.']],
   sex:[['m','Maschio'],['f','Femmina']],
   size:[['medio','Media'],['alto','Alta'],['basso','Bassa'],['robusto','Robusta']],
-  wp:[['none','Nessuna'],['sciabola','Sciabola'],['spadone','Spada lunga'],['pistola','Pistola a pietra'],['fionda','Fionda'],['bastone','Bastone'],['mestolo','Mestolo'],['ancora','Ancora'],['ventaglio','Ventaglio']],
   ex:[['none','Niente'],['scar','Cicatrice'],['patch','Benda sull\'occhio'],['beard','Barba'],['earring','Orecchino']],
   bg:['Orfano cresciuto tra le casse del porto','Ex mozzo fuggito dalla Marina Grigia','Figlio di pescatori di un villaggio lontano','Studioso scappato dalla grande biblioteca','Ladro gentiluomo che ruba solo ai prepotenti','Unico superstite di un naufragio'],
-  st:['Spada e acrobazie','Pugni e coraggio','Calci volanti','Trappole e ingegno','Fionda e mira perfetta','Mestoli e padelle','Musica che stordisce'],
-  rl:[['Capitano','Il capitano tiene unita la ciurma: nessun effetto speciale, solo onore.'],['Spadaccino','Il primo a difendere la nave.'],['Cuoco','Nessuno resta a stomaco vuoto.'],['Navigatore','Con un navigatore a bordo la nave arriva in metà tempo.'],['Inventore','Ripara la nave con un cacciavite e tanta fantasia.'],['Medico','Cura i graffi e i cuori spezzati.'],['Musicista','Suona durante le traversate.'],['Vedetta','Avvista le isole da lontano.']],
-  pw:[['tuono','Frutto Tuono','Corri veloce come un fulmine e lasci scintille.','#f2d23a'],
-      ['radice','Frutto Radice','Le radici spostano i massi delle grotte anche da solo.','#3aa64a'],
-      ['lume','Frutto Lume','Brilli al buio: raggiungi persone e oggetti da più lontano.','#fff2a0'],
-      ['bolla','Frutto Bolla','Una bolla ti fa camminare sull\'acqua bassa vicino alla riva.','#8ad4ff'],
-      ['eco','Frutto Eco','Senti l\'eco dei tesori: una freccia ti indica dove andare.','#d08aff'],
-      ['fiamma','Frutto Fiamma','Diventi una torcia vivente: raggiungi le cose da più lontano.','#ff7a2a'],
-      ['gelo','Frutto Gelo','Congeli l\'acqua bassa e ci cammini sopra.','#d8f4ff'],
-      ['vento','Frutto Vento','Premi Maiusc (o il pulsante Scatto) per uno scatto di vento.','#ffffff']],
 };
-const PW = Object.fromEntries(OPT.pw.map(p => [p[0], p]));
+const RACE = Object.fromEntries(CR.RACES.map(r => [r[0], r]));
+const SUB = Object.fromEntries(CR.SUBRACES.map(r => [r[0], r]));
+const STYLE = Object.fromEntries(CR.STYLES.map(r => [r[0], r]));
+const WPN = Object.fromEntries(CR.WEAPONS.map(w => [w.id, w]));
+const FRUIT = Object.fromEntries(CR.FRUITS.map(f => [f[0], f]));
+const FCLS = Object.fromEntries(CR.FRUIT_CLASSES);
+const STAT = Object.fromEntries(CR.STATS);
+// fruits that change gameplay (the others are for show and for the story)
+const PW = {tuono:1, radice:1, lume:1, bolla:1, eco:1, fiamma:1, gelo:1, vento:1};
+const ROLE_HINT = {Navigatore:'Con un navigatore a bordo la nave arriva in metà tempo.', Vedetta:'La vedetta vede gli oggetti da più lontano.', Timoniere:'Con un timoniere a bordo la nave arriva in metà tempo.'};
 const DREAMS = CHARS.map(c => [c.id, c.dream.split(',')[0].replace(/\.$/, ''), c.pieces.join(', ')]);
 const HEX = /^#[0-9a-f]{6}$/i;
 const ids = a => a.map(x => Array.isArray(x) ? x[0] : x);
 function cleanLook(l){
   l = l || {};
   const pickv = (v, arr, d) => ids(arr).includes(v) ? v : d;
-  return {sk:pickv(l.sk, OPT.sk, OPT.sk[1]), hc:HEX.test(l.hc) ? l.hc : '#1a1410', hs:pickv(l.hs, OPT.hs, 'short'), ht:pickv(l.ht, OPT.ht, 'none'),
+  return {sk:HEX.test(l.sk) ? l.sk : OPT.sk[1], hc:HEX.test(l.hc) ? l.hc : '#1a1410', hs:pickv(l.hs, OPT.hs, 'short'), ht:pickv(l.ht, OPT.ht, 'none'),
     hk:HEX.test(l.hk) ? l.hk : '#222222', sh:HEX.test(l.sh) ? l.sh : '#d6402b', pa:HEX.test(l.pa) ? l.pa : '#2d4b7a', ex:pickv(l.ex, OPT.ex, 'none'),
-    race:pickv(l.race, OPT.race, 'umano'), sex:pickv(l.sex, OPT.sex, 'm'), size:pickv(l.size, OPT.size, 'medio'), wp:pickv(l.wp, OPT.wp, 'none')};
+    race:RACE[l.race] ? l.race : 'umano', sub:SUB[l.sub] ? l.sub : '', sex:pickv(l.sex, OPT.sex, 'm'), size:pickv(l.size, OPT.size, 'medio'),
+    wk:['blade','gun','other',''].includes(l.wk) ? l.wk : '', ws:clamp(l.ws | 0, 0, 4), bl:clamp(l.bl | 0, 0, 3), fc:HEX.test(l.fc) ? l.fc : ''};
 }
+// final stats: base (5 + spent points) then race and sub-race modifiers, kept within 5..100
+function finalStats(ch){
+  const st = {};
+  for (const [k] of CR.STATS) st[k] = ch.pts[k] || 5;
+  const r = RACE[ch.race]; if (r) { st[r[2]] += 6; st[r[3]] -= 4; }
+  const s = SUB[ch.sub]; if (s) { st[s[2]] += 5; st[s[3]] -= 3; }
+  for (const k in st) st[k] = clamp(st[k], 5, 100);
+  return st;
+}
+const TYPES = {'str,spd':'Assaltatore','str,vit':'Colosso','str,end':'Lottatore','str,tec':'Spaccapietre','str,wil':'Furia','spd,vit':'Corridore','spd,end':'Maratoneta','spd,tec':'Duellante','spd,wil':'Lampo',
+  'vit,end':'Muraglia','vit,tec':'Guaritore','vit,wil':'Inarrestabile','end,tec':'Stratega','end,wil':'Veterano','tec,wil':'Maestro'};
+function derived(st){
+  const order = CR.STATS.map(s => s[0]);
+  const top = Object.entries(st).sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 2).map(e => e[0]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return {type:TYPES[top.join(',')] || 'Equilibrato', hp:50 + st.vit * 10 + st.end * 4, pow:st.str * 3 + st.tec, res:st.end * 3 + st.vit, ini:st.spd * 2 + st.wil};
+}
+// how the stats and powers change play: m = {cust, lk}
 const perk = {
-  speed: m => (m.cust.pw === 'tuono' ? 1.3 : 1) * (m.lk.race === 'piumato' ? 1.12 : 1),
-  solo: m => m.cust.pw === 'radice' || m.lk.race === 'gigante',
-  reach: m => (m.cust.pw === 'lume' || m.cust.pw === 'fiamma') ? 82 : m.lk.race === 'bestiale' ? 70 : 54,
-  water: m => m.cust.pw === 'bolla' || m.cust.pw === 'gelo' || m.lk.race === 'mare',
+  speed: m => (m.cust.pw === 'tuono' ? 1.3 : 1) * (m.lk.race === 'cielo' ? 1.1 : 1) * (0.9 + (m.cust.stats ? m.cust.stats.spd : 10) / 100),
+  solo: m => m.cust.pw === 'radice' || m.lk.race === 'gigante' || m.lk.sub === 'mezzogigante' || (m.cust.stats && m.cust.stats.str >= 25),
+  reach: m => Math.max((m.cust.pw === 'lume' || m.cust.pw === 'fiamma') ? 82 : m.lk.race === 'bestia' ? 70 : 54, 50 + (m.cust.stats ? m.cust.stats.tec : 5) * .8) + (m.cust.rl === 'Vedetta' ? 10 : 0),
+  water: m => m.cust.pw === 'bolla' || m.cust.pw === 'gelo' || m.lk.race === 'sirena' || m.lk.race === 'squalo' || m.lk.sub === 'mezzosqualo',
 };
-const toLook = l => ({skin:l.sk, hair:l.hc, shirt:l.sh, pants:l.pa, hat:l.ht === 'none' ? '' : l.ht, style:l.hs, hatc:l.hk, ex:l.ex, race:l.race, sex:l.sex, size:l.size, wp:l.wp === 'none' ? '' : l.wp});
+const WDRAW = l => !l.wk ? '' : l.wk === 'gun' ? 'pistola' : l.wk === 'other' ? (l.ws >= 4 ? 'ancora' : 'bastone') : (l.ws >= 3 ? 'spadone' : 'sciabola');
+const toLook = l => ({skin:l.sk, hair:l.hc, shirt:l.sh, pants:l.pa, hat:l.ht === 'none' ? '' : l.ht, style:l.hs, hatc:l.hk, ex:l.ex, race:l.race, sub:l.sub, sex:l.sex, size:l.size, wp:WDRAW(l), bl:l.bl, fc:l.fc});
 
 
 // ---------------------------------------------------------------- islands
@@ -221,7 +238,7 @@ function buildIsland(I){
 
 // ---------------------------------------------------------------- drawing: sprites
 function drawPirate(c, x, y, look, dir, phase, s = 1, color){
-  const big = (look.race === 'gigante' ? 1.22 : 1) * (look.size === 'alto' ? 1.1 : look.size === 'basso' ? .88 : 1);
+  const big = (look.race === 'gigante' ? 1.3 : look.race === 'folletto' ? .7 : look.sub === 'mezzogigante' ? 1.15 : 1) * (look.race === 'gazzella' ? 1.06 : 1) * (look.size === 'alto' ? 1.1 : look.size === 'basso' ? .88 : 1);
   c.save(); c.translate(x, y); c.scale(s * big * (look.size === 'robusto' ? 1.12 : 1), s * big);
   const bob = Math.sin(phase) * 1.5, leg = Math.sin(phase) * 3;
   c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(0, 0, 11, 4, 0, 0, 7); c.fill();
@@ -232,8 +249,8 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
   }
   const bob0 = Math.sin(phase) * 1.5;
   // behind the body: wings, tail, weapon on the back when facing away
-  if (look.race === 'piumato') { c.fillStyle = '#f4f1ea'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 6, -22 + bob0); c.quadraticCurveTo(sx * 24, -34 + bob0 + Math.sin(phase * 1.3) * 3, sx * 20, -12 + bob0); c.quadraticCurveTo(sx * 12, -14 + bob0, sx * 6, -14 + bob0); c.fill(); } }
-  if (look.race === 'bestiale') { c.strokeStyle = look.hair; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -12 + bob0); c.quadraticCurveTo(dir === 1 ? -16 : 16, -10, dir === 1 ? -14 : 14, -24 + Math.sin(phase) * 2); c.stroke(); c.lineCap = 'butt'; }
+  if (look.race === 'cielo') { c.fillStyle = '#f4f1ea'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 6, -22 + bob0); c.quadraticCurveTo(sx * 24, -34 + bob0 + Math.sin(phase * 1.3) * 3, sx * 20, -12 + bob0); c.quadraticCurveTo(sx * 12, -14 + bob0, sx * 6, -14 + bob0); c.fill(); } }
+  if (look.race === 'bestia') { c.strokeStyle = look.hair; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -12 + bob0); c.quadraticCurveTo(dir === 1 ? -16 : 16, -10, dir === 1 ? -14 : 14, -24 + Math.sin(phase) * 2); c.stroke(); c.lineCap = 'butt'; }
   if (look.wp && dir === 2) drawWeapon(c, look.wp, 0, -16 + bob0, true);
   // legs
   c.fillStyle = look.pants; c.fillRect(-6, -10 + bob, 5, 9 + (dir ? leg : 0) * .3); c.fillRect(1, -10 + bob, 5, 9 - (dir ? leg : 0) * .3);
@@ -243,7 +260,7 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
   if (look.sex === 'f') { c.beginPath(); c.moveTo(-7, -24 + bob); c.lineTo(7, -24 + bob); c.lineTo(10, -8 + bob); c.lineTo(-10, -8 + bob); c.closePath(); c.fill(); c.beginPath(); c.roundRect(-8, -25 + bob, 16, 8, 4); c.fill(); }
   else { c.beginPath(); c.roundRect(-9, -24 + bob, 18, 15, 5); c.fill(); }
   if (color) { c.fillStyle = color; c.fillRect(-9, -13 + bob, 18, 3); }
-  c.fillStyle = look.skin; c.fillRect(-12, -22 + bob, 3, 9); c.fillRect(9, -22 + bob, 3, 9);
+  c.fillStyle = look.skin; c.fillRect(-12, -22 + bob, 3, 9); c.fillStyle = look.sub === 'meccanizzato' || look.race === 'automa' ? '#9aa6b2' : look.skin; c.fillRect(9, -22 + bob, 3, 9);
   // head
   const hy = -32 + bob;
   const st = look.style || 'short';
@@ -265,8 +282,15 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
     case 'earring': c.strokeStyle = '#f2b632'; c.lineWidth = 1.5; c.beginPath(); c.arc(dir === -1 ? 8 : -8, hy + 5, 2.2, 0, 7); c.stroke(); break;
   }
   if (look.sex === 'f' && dir !== 2) { c.fillStyle = '#1a1a1a'; c.fillRect(-5 + fx, hy - 2, 1.5, 1.5); c.fillRect(4.5 + fx, hy - 2, 1.5, 1.5); }
-  if (look.race === 'mare') { c.fillStyle = '#3fb8b0'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 8, hy - 2); c.lineTo(sx * 15, hy - 6); c.lineTo(sx * 13, hy + 2); c.lineTo(sx * 8, hy + 3); c.fill(); } c.fillStyle = 'rgba(63,184,176,.5)'; c.fillRect(-5, hy + 3, 2, 2); c.fillRect(4, hy + 4, 2, 2); }
-  if (look.race === 'bestiale') { c.fillStyle = look.hair; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 3, hy - 7); c.lineTo(sx * 9, hy - 17); c.lineTo(sx * 10, hy - 4); c.fill(); } }
+  if (look.race === 'sirena' || look.sub === 'mezzosqualo') { c.fillStyle = '#3fb8b0'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 8, hy - 2); c.lineTo(sx * 15, hy - 6); c.lineTo(sx * 13, hy + 2); c.lineTo(sx * 8, hy + 3); c.fill(); } c.fillStyle = 'rgba(63,184,176,.5)'; c.fillRect(-5, hy + 3, 2, 2); c.fillRect(4, hy + 4, 2, 2); }
+  if (look.race === 'squalo') { c.fillStyle = '#5a8aa8'; c.beginPath(); c.moveTo(-3, hy - 8); c.lineTo(0, hy - 20); c.lineTo(4, hy - 8); c.fill(); c.fillStyle = '#fff'; for (let i = -3; i < 4; i += 2) { c.beginPath(); c.moveTo(i + fx, hy + 4); c.lineTo(i + 1 + fx, hy + 6); c.lineTo(i + 2 + fx, hy + 4); c.fill(); } }
+  if (look.race === 'corallo') { c.fillStyle = 'rgba(255,120,140,.55)'; c.beginPath(); c.arc(-5, hy + 3, 2, 0, 7); c.arc(5, hy - 3, 1.6, 0, 7); c.arc(3, hy + 5, 1.2, 0, 7); c.fill(); }
+  if (look.race === 'veggente' && dir !== 2) { c.fillStyle = '#7fd4ff'; c.beginPath(); c.ellipse(fx * .5, hy - 5, 1.6, 2.4, 0, 0, 7); c.fill(); }
+  if (look.race === 'roccia') { c.fillStyle = 'rgba(90,90,96,.55)'; c.fillRect(-7, hy - 3, 4, 3); c.fillRect(3, hy + 3, 4, 3); }
+  if (look.race === 'cenere' && dir !== 2) { c.fillStyle = '#ff8a2a'; c.fillRect(-4 + fx, hy - 1, 2.5, 3); c.fillRect(2 + fx, hy - 1, 2.5, 3); }
+  if (look.race === 'corno') { c.fillStyle = '#f4ead0'; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 4, hy - 7); c.lineTo(sx * 7, hy - 18); c.lineTo(sx * 8, hy - 6); c.fill(); } }
+  if (look.race === 'automa') { c.fillStyle = '#9aa6b2'; c.fillRect(dir === -1 ? -8 : 1, hy - 4, 7, 6); c.fillStyle = '#ff3a3a'; c.fillRect(dir === -1 ? -6 : 3, hy - 2, 3, 2); c.strokeStyle = '#555'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, hy - 9); c.lineTo(0, hy - 16); c.stroke(); }
+  if (look.race === 'bestia') { c.fillStyle = look.hair; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 3, hy - 7); c.lineTo(sx * 9, hy - 17); c.lineTo(sx * 10, hy - 4); c.fill(); } }
   // hats
   switch (look.hat) {
     case 'tricorn': c.fillStyle = look.hatc || '#222'; c.beginPath(); c.moveTo(-14, hy - 5); c.quadraticCurveTo(0, hy - 22, 14, hy - 5); c.quadraticCurveTo(0, hy - 9, -14, hy - 5); c.fill(); c.fillStyle = '#f2b632'; c.fillRect(-2, hy - 14, 4, 4); break;
@@ -285,6 +309,8 @@ function drawPirate(c, x, y, look, dir, phase, s = 1, color){
     case 'hood': c.fillStyle = '#c44a3a'; c.beginPath(); c.arc(0, hy - 1, 11, Math.PI * 1.05, Math.PI * 1.95); c.lineTo(9, hy + 4); c.lineTo(-9, hy + 4); c.fill(); c.fillStyle = look.skin; c.beginPath(); c.arc(0, hy + 1, 6.5, 0, 7); c.fill(); c.fillStyle = '#1a1a1a'; c.fillRect(-3, hy, 2, 2.5); c.fillRect(2, hy, 2, 2.5); break;
   }
   if (look.wp && dir !== 2) drawWeapon(c, look.wp, dir === -1 ? -12 : 12, -15 + bob, false, dir);
+  if (look.bl >= 2 && dir !== 2) drawWeapon(c, 'sciabola', dir === -1 ? 12 : -12, -15 + bob, false, -(dir || 1));
+  if (look.bl >= 3) { c.save(); c.globalAlpha = dir === 2 ? 1 : .9; drawWeapon(c, 'spadone', dir === 2 ? 6 : -4, -14 + bob, true); c.restore(); }
   c.restore();
 }
 
@@ -304,9 +330,13 @@ function drawWeapon(c, w, x, y, back, dir){
 }
 
 // power auras, drawn under the pirate
-function drawAura(c, x, y, pw, t, s = 1, moving = true){
-  if (!PW[pw]) return;
-  const col = PW[pw][3];
+function drawAura(c, x, y, pw, t, s = 1, moving = true, fc){
+  const col = (FRUIT[pw] && FRUIT[pw][4]) || fc;
+  if (!col) return;
+  if (!PW[pw]) { // show-only fruits: a soft glow in the fruit's colour
+    c.save(); c.translate(x, y); c.scale(s, s); c.globalAlpha = .35 + Math.sin(t / 400) * .1; c.strokeStyle = col; c.lineWidth = 3;
+    c.beginPath(); c.ellipse(0, -2, 15, 6, 0, 0, 7); c.stroke(); c.restore(); return;
+  }
   c.save(); c.translate(x, y); c.scale(s, s);
   switch (pw) {
     case 'tuono': for (let i = 0; i < 3; i++) { const a = t / 90 + i * 2.1, r = 14 + (i * 5 + t / 40) % 10; c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.moveTo(Math.cos(a) * r, -18 + Math.sin(a) * r); c.lineTo(Math.cos(a) * r + 4, -18 + Math.sin(a) * r - 5); c.lineTo(Math.cos(a) * r + 1, -18 + Math.sin(a) * r - 7); c.stroke(); } break;
@@ -446,14 +476,14 @@ ISLANDS.forEach((I, i) => { I.map = buildIsland(I); });
 
 // ---------------------------------------------------------------- state
 const S = {
-  me:{id:'', name:'', char:'rio', isl:0, x:0, y:0, dir:0, moving:false, vote:null, msg:'', msgT:0, n:0, done:false, boulders:[], cust:{bg:'',st:'',pw:'tuono',rl:'Capitano',dr:''}, lk:cleanLook({})},
+  me:{id:'', name:'', char:'rio', isl:0, x:0, y:0, dir:0, moving:false, vote:null, msg:'', msgT:0, n:0, done:false, boulders:[], cust:{bg:'',st:'',pw:'',rl:'Capitano',rl2:'',dr:'',fruit:'',fc:''}, lk:cleanLook({}), pc:{}, comps:[], cid:''},
   prog:null,           // personal progress
   peers:new Map(),     // id -> state
   started:false, code:'', dialog:null, sailing:null, target:null, keys:{}, near:null,
   boulders:{},         // isl -> true when opened (local + merged)
   push:0, endShown:false,
 };
-const saveKey = () => 'mds:' + S.me.name.toLowerCase() + ':' + S.me.char;
+const saveKey = () => 'mds:prog:' + S.me.cid + ':' + S.me.char;
 function loadProg(){
   let p = null; try { p = JSON.parse(localStorage.getItem(saveKey())); } catch (e) {}
   S.prog = p && p.v === 1 ? p : {v:1, intro:false, q:[0, 0, 0], done:false};
@@ -521,14 +551,18 @@ addEventListener('pagehide', () => { for (const c of Net.clients) try { c.publis
 function sanitize(s){
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
   const num = v => Number.isFinite(v) ? v : 0;
-  return {name:str(s.name, 14) || 'Pirata', char:CH[s.char] ? s.char : 'rio', isl:clamp(num(s.isl) | 0, 0, 4), x:num(s.x), y:num(s.y), dir:num(s.dir) | 0,
+  const pcs = s.pc && typeof s.pc === 'object' ? s.pc : {}, stt = {};
+  for (const [k] of CR.STATS) stt[k] = clamp(num(pcs.st && pcs.st[k]) | 0, 0, 100);
+  return {name:str(s.name, 60) || 'Pirata', char:CH[s.char] ? s.char : 'rio', isl:clamp(num(s.isl) | 0, 0, 4), x:num(s.x), y:num(s.y), dir:num(s.dir) | 0,
     moving:!!s.moving, vote:(s.vote === null || s.vote === undefined) ? null : clamp(num(s.vote) | 0, 0, 4), msg:str(s.msg, 80), msgT:num(s.msgT), n:clamp(num(s.n) | 0, 0, 3), done:!!s.done,
-    pw:PW[s.pw] ? s.pw : 'tuono', rl:str(s.rl, 16), bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
+    pw:PW[s.pw] ? s.pw : '', fruit:FRUIT[s.fruit] || s.fruit === 'custom' ? s.fruit : '', fc:HEX.test(s.fc) ? s.fc : '', rl:str(s.rl, 20), rl2:str(s.rl2, 20),
+    pc:{fn:str(pcs.fn, 60), ep:str(pcs.ep, 45), age:clamp(num(pcs.age) | 0, 0, 120), clan:str(pcs.clan, 90), race:str(pcs.race, 80), move:str(pcs.move, 40), roles:str(pcs.roles, 50), style:str(pcs.style, 50), wp:str(pcs.wp, 200), fruit:str(pcs.fruit, 220), type:str(pcs.type, 20), hp:num(pcs.hp) | 0, st:stt},
+    comps:Array.isArray(s.comps) ? s.comps.slice(0, 3).map(c => ({n:str(c && c.n, 30), lk:cleanLook(c && c.lk), f:c && FRUIT[c.f] ? c.f : '', fc:c && HEX.test(c.fc) ? c.fc : ''})) : [], bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
 }
 function myState(){
   const m = S.me;
   return {name:m.name, char:m.char, isl:S.sailing ? -1 : m.isl, x:Math.round(m.x), y:Math.round(m.y), dir:m.dir, moving:m.moving, vote:m.vote,
-    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, rl:m.cust.rl, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk};
+    msg:m.msg, msgT:m.msgT, n:piecesOf(S.prog), done:S.prog.done, boulders:Object.keys(S.boulders).map(Number), intro:S.prog.intro, pw:m.cust.pw, fruit:m.cust.fruit, fc:m.cust.fc, rl:m.cust.rl, rl2:m.cust.rl2, bg:m.cust.bg, st:m.cust.st, dr:m.cust.dr, lk:m.lk, pc:m.pc, comps:m.comps};
 }
 // msgT is sent as "age-adjusted": we send msg with a counter so receivers time it locally
 const bubbleSeen = new Map(); // id -> {msg, t}
@@ -560,70 +594,203 @@ function nextLine(){
 $('dlg').addEventListener('click', nextLine);
 
 // ---------------------------------------------------------------- title screen (pirate creator)
-let pick = 'rio';
+// A roster of characters is kept in this browser. One is played by you, the "PNG" ones follow you as crewmates.
 const C = S.me.cust;
-function swatches(key){
-  const el = $('o-' + key);
-  el.innerHTML = OPT[key].map(v => `<button type="button" style="background:${v}" data-v="${v}" aria-label="${v}"></button>`).join('');
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.me.lk[key] = b.dataset.v; syncMaker(); } });
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const uid = () => Math.random().toString(36).slice(2, 9);
+function newChar(){
+  return {id:uid(), name:'', sn:'', ep:'', age:18, ctrl:'player', sex:'m', clan:null, rolls:3, race:'umano', sky:'', sub:'', rl1:'Capitano', rl2:'', style:'spada', blades:1, wp:['', '', ''],
+    pts:{str:5, spd:5, vit:5, end:5, tec:5, wil:5}, fruit:'', cf:{n:'', c:'ignoto', d:''}, dream:'rio', dr:'', bgSel:OPT.bg[0], bgx:'',
+    lk:cleanLook({})};
 }
-function chips(key){
-  const el = $('o-' + key);
-  el.innerHTML = OPT[key].map(([v, t]) => `<button type="button" data-v="${v}">${esc(t)}</button>`).join('');
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.me.lk[key] = b.dataset.v; syncMaker(); } });
+let roster = [], cur = null;
+function loadRoster(){
+  try { const r = JSON.parse(localStorage.getItem('mds:roster')); if (Array.isArray(r) && r.length) roster = r.map(c => ({...newChar(), ...c, lk:cleanLook(c.lk), pts:{...newChar().pts, ...(c.pts || {})}})); } catch (e) {}
+  if (!roster.length) { roster = [newChar()]; randomChar(roster[0], true); }
+  let sel = null; try { sel = localStorage.getItem('mds:sel'); } catch (e) {}
+  cur = roster.find(c => c.id === sel) || roster[0];
 }
-['sk','hc','hk','sh','pa'].forEach(swatches); ['hs','ht','ex','sex','size','wp'].forEach(chips);
-$('o-race').innerHTML = OPT.race.map(([id, t, d]) => `<button type="button" data-v="${id}">${esc(t)}<small>${esc(d)}</small></button>`).join('');
-$('o-race').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.me.lk.race = b.dataset.v; syncMaker(); } });
-$('o-dream').innerHTML = DREAMS.map(([id, t, p]) => `<button type="button" data-v="${id}">${esc(t)}<small>Cerchi: ${esc(p)}</small></button>`).join('');
-$('o-dream').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pick = b.dataset.v; syncMaker(); } });
-$('o-pw').innerHTML = OPT.pw.map(([id, t, d]) => `<button type="button" data-v="${id}">${esc(t)}<small>${esc(d)}</small></button>`).join('');
-$('o-pw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { C.pw = b.dataset.v; syncMaker(); } });
+function saveRoster(){ try { localStorage.setItem('mds:roster', JSON.stringify(roster)); localStorage.setItem('mds:sel', cur.id); } catch (e) {} }
+const spent = ch => CR.STATS.reduce((s, [k]) => s + (ch.pts[k] - 5), 0);
+const clanTier = ch => ch.clan && CR.CLAN_TIERS.find(t => t[0] === ch.clan.t);
+function fullName(ch){
+  let n = (ch.race === 'automa' ? 'A-' : '') + (ch.name || 'Senza nome');
+  if (ch.clan && ch.clan.i) n = (ch.sn ? ch.sn + ' ' : '') + ch.clan.i + '. ' + n;
+  else if (ch.clan && ch.clan.h) n = n + ' ' + ch.clan.h;
+  return n;
+}
+function fruitInfo(ch){
+  if (ch.fruit === 'custom') return {n:ch.cf.n || 'Frutto misterioso', c:FCLS[ch.cf.c] || 'Non deciso', d:ch.cf.d || '', col:'#d6408a'};
+  const f = FRUIT[ch.fruit]; return f ? {n:f[1], c:FCLS[f[2]], d:f[3], col:f[4]} : null;
+}
+function rollClan(ch){
+  if (ch.rolls <= 0) return;
+  let x = Math.random() * 100, tier = CR.CLAN_TIERS[CR.CLAN_TIERS.length - 1];
+  for (const t of CR.CLAN_TIERS) { if (x < t[2]) { tier = t; break; } x -= t[2]; }
+  const cl = rnd(tier[4]), c = {t:tier[0], n:cl.n};
+  if (cl.initial) c.i = cl.initial;
+  if (cl.houses) c.h = rnd(cl.houses) + ' ' + 'ABCDEFGHILMNOPRSTV'[Math.floor(Math.random() * 18)] + '.';
+  ch.clan = tier[0] === 'com' ? {t:'com', n:'Nessun clan'} : c; ch.rolls--;
+}
+function randomStats(ch){
+  for (const [k] of CR.STATS) ch.pts[k] = 5;
+  const keys = CR.STATS.map(s => s[0]);
+  for (let i = 0; i < 30; i++) ch.pts[rnd(keys)]++;
+}
+function randomChar(ch, keepName){
+  ch.lk = cleanLook({sk:rnd(OPT.sk.slice(0, 6)), hc:rnd(OPT.hc), hs:rnd(ids(OPT.hs)), ht:rnd(ids(OPT.ht)), hk:rnd(OPT.hk), sh:rnd(OPT.sh), pa:rnd(OPT.pa), ex:Math.random() < .5 ? 'none' : rnd(ids(OPT.ex)), size:rnd(ids(OPT.size))});
+  ch.sex = rnd(['m', 'f']); ch.race = Math.random() < .4 ? 'umano' : rnd(CR.RACES).at(0); ch.sky = ch.race === 'cielo' ? rnd(RACE.cielo[5]) : '';
+  ch.sub = Math.random() < .7 ? '' : rnd(subsFor(ch.race).map(s => s[0]).concat(['']));
+  ch.rl1 = rnd(CR.ROLES); ch.rl2 = Math.random() < .5 ? '' : rnd(CR.ROLES.filter(r => r !== ch.rl1));
+  ch.style = rnd(CR.STYLES)[0]; ch.blades = ch.style === 'spada' ? 1 + Math.floor(Math.random() * 3) : 1;
+  const kind = ch.style === 'spada' ? 'blade' : ch.style === 'mira' ? 'gun' : rnd(['', 'other', 'blade']);
+  ch.wp = [0, 1, 2].map(i => i < (ch.style === 'spada' ? ch.blades : 1) && kind ? rnd(CR.WEAPONS.filter(w => w.k === kind)).id : '');
+  randomStats(ch); ch.fruit = Math.random() < .25 ? '' : rnd(CR.FRUITS)[0];
+  ch.dream = rnd(DREAMS)[0]; ch.bgSel = rnd(OPT.bg); ch.age = 16 + Math.floor(Math.random() * 30);
+  if (!keepName) { ch.ep = ''; }
+}
+const subsFor = race => race === 'automa' ? [] : CR.SUBRACES.filter(s => !s[5].includes(race));
+
+// --- build the static controls
+function chipsHTML(list){ return list.map(([v, t]) => `<button type="button" data-v="${esc(v)}">${esc(t)}</button>`).join(''); }
+function cardsHTML(list){ return list.map(([v, t, d]) => `<button type="button" data-v="${esc(v)}">${esc(t)}<small>${esc(d)}</small></button>`).join(''); }
+const pm = (a, b) => `+${STAT[a]} · −${STAT[b]}`;
+for (const k of ['sk','hc','hk','sh','pa']) $('o-' + k).innerHTML = OPT[k].map(v => `<button type="button" style="background:${v}" data-v="${v}" aria-label="${v}"></button>`).join('');
+for (const k of ['hs','ht','ex','size']) $('o-' + k).innerHTML = chipsHTML(OPT[k]);
+$('o-sex').innerHTML = chipsHTML(OPT.sex);
+$('o-race').innerHTML = cardsHTML(CR.RACES.map(r => [r[0], r[1], pm(r[2], r[3]) + '. ' + r[4]]));
+$('o-sky').innerHTML = chipsHTML(RACE.cielo[5].map(x => [x, x]));
+$('o-style').innerHTML = cardsHTML(CR.STYLES);
+$('o-blades').innerHTML = chipsHTML(CR.BLADES);
+$('o-dream').innerHTML = cardsHTML(DREAMS.map(([id, t, p]) => [id, t, 'Cerchi: ' + p]));
+$('o-fcls').innerHTML = chipsHTML([['all', 'Tutti'], ...CR.FRUIT_CLASSES.filter(c => c[0] !== 'ignoto'), ['custom', 'Inventa il tuo'], ['none', 'Nessun frutto']]);
+$('o-cfc').innerHTML = chipsHTML(CR.FRUIT_CLASSES);
 $('bg').innerHTML = OPT.bg.map(v => `<option>${esc(v)}</option>`).join('');
-$('st').innerHTML = OPT.st.map(v => `<option>${esc(v)}</option>`).join('');
-$('rl').innerHTML = OPT.rl.map(([v]) => `<option>${esc(v)}</option>`).join('');
-for (const id of ['nm','bg','bgx','dr','st','rl']) $(id).addEventListener('input', syncMaker);
-function readMaker(){
-  C.bg = $('bgx').value.trim().slice(0, 90) || $('bg').value; C.bgSel = $('bg').value; C.bgx = $('bgx').value.trim().slice(0, 90);
-  C.dr = $('dr').value.trim().slice(0, 70); C.st = $('st').value; C.rl = $('rl').value;
+$('rl').innerHTML = CR.ROLES.map(v => `<option>${esc(v)}</option>`).join('');
+$('rl2').innerHTML = '<option value="">Nessuno</option>' + CR.ROLES.map(v => `<option>${esc(v)}</option>`).join('');
+$('statrows').innerHTML = CR.STATS.map(([k, n]) => `<div class="srow" data-k="${k}"><b>${n}</b><button type="button" class="alt" data-d="-1" aria-label="meno ${n}">−</button><div class="bar"><i></i></div><button type="button" data-d="1" aria-label="più ${n}">+</button><span class="val"></span></div>`).join('');
+const wopt = kind => '<option value="">Disarmato</option>' + ['blade', 'gun', 'other'].map(k => `<optgroup label="${{blade:'Lame', gun:'Armi da fuoco', other:'Altro'}[k]}">` +
+  CR.WEAPONS.filter(w => w.k === k && (!kind || kind === k)).map(w => `<option value="${w.id}">${esc(w.n)} ${'★'.repeat(w.s)}</option>`).join('') + '</optgroup>').join('');
+let fcls = 'all';
+
+// --- events
+const onPick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { fn(b.dataset.v); syncMaker(); } });
+for (const k of ['sk','hc','hk','sh','pa','hs','ht','ex','size']) onPick('o-' + k, v => { cur.lk[k] = v; });
+onPick('o-sex', v => { cur.sex = v; });
+onPick('o-ctrl', v => { cur.ctrl = v; });
+onPick('o-race', v => { cur.race = v; if (v === 'cielo' && !cur.sky) cur.sky = RACE.cielo[5][0]; if (!subsFor(v).some(s => s[0] === cur.sub)) cur.sub = ''; });
+onPick('o-sky', v => { cur.sky = v; });
+onPick('o-sub', v => { cur.sub = v === 'none' ? '' : v; });
+onPick('o-style', v => { cur.style = v; if (v !== 'spada') cur.blades = 1; });
+onPick('o-blades', v => { cur.blades = +v; });
+onPick('o-dream', v => { cur.dream = v; });
+onPick('o-fcls', v => { if (v === 'none') { cur.fruit = ''; fcls = 'all'; } else if (v === 'custom') { cur.fruit = 'custom'; fcls = 'custom'; } else fcls = v; });
+onPick('o-fruit', v => { cur.fruit = v; });
+onPick('o-cfc', v => { cur.cf.c = v; });
+$('roster').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { cur = roster.find(c => c.id === b.dataset.v) || cur; fillInputs(); syncMaker(); } });
+$('newch').addEventListener('click', () => { if (roster.length >= 6) { toast('Massimo 6 personaggi.'); return; } const c = newChar(); randomChar(c); c.ctrl = roster.some(r => r.ctrl === 'player') ? 'npc' : 'player'; roster.push(c); cur = c; fillInputs(); syncMaker(); });
+$('delch').addEventListener('click', () => { if (roster.length < 2) { toast('Ti serve almeno un personaggio.'); return; } roster = roster.filter(c => c !== cur); cur = roster[0]; fillInputs(); syncMaker(); });
+$('roll').addEventListener('click', () => { rollClan(cur); syncMaker(); const t = clanTier(cur); if (t) toast(t[1] + ': ' + cur.clan.n + '!'); });
+$('statrows').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; const k = b.closest('.srow').dataset.k, d = +b.dataset.d;
+  if (d > 0 && spent(cur) >= 30) return; if (d < 0 && cur.pts[k] <= 5) return; cur.pts[k] = clamp(cur.pts[k] + d, 5, 100); syncMaker(); });
+$('randstats').addEventListener('click', () => { randomStats(cur); syncMaker(); });
+$('rand').addEventListener('click', () => { randomChar(cur); fillInputs(); syncMaker(); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return;
+  $('tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('.tab').forEach(f => f.classList.toggle('hide', f.id !== b.dataset.t)); });
+$('wslots').addEventListener('change', e => { const s = e.target.closest('select[data-i]'); if (s) { cur.wp[+s.dataset.i] = s.value; syncMaker(); } });
+for (const id of ['nm','sn','ep','age','bg','bgx','dr','rl','rl2','cfn','cfd']) $(id).addEventListener('input', () => { readInputs(); syncMaker(); });
+function fillInputs(){
+  $('nm').value = cur.name; $('sn').value = cur.sn; $('ep').value = cur.ep; $('age').value = cur.age; $('bg').value = cur.bgSel; $('bgx').value = cur.bgx; $('dr').value = cur.dr;
+  $('rl').value = cur.rl1; $('rl2').value = cur.rl2; $('cfn').value = cur.cf.n; $('cfd').value = cur.cf.d;
+  fcls = cur.fruit === 'custom' ? 'custom' : 'all';
+}
+function readInputs(){
+  cur.name = $('nm').value.slice(0, 45); cur.sn = $('sn').value.slice(0, 30); cur.ep = $('ep').value.slice(0, 45);
+  cur.age = clamp(parseInt($('age').value, 10) || 1, 1, 120); cur.bgSel = $('bg').value; cur.bgx = $('bgx').value.slice(0, 90); cur.dr = $('dr').value.slice(0, 70);
+  cur.rl1 = $('rl').value; cur.rl2 = $('rl2').value; cur.cf.n = $('cfn').value.slice(0, 40); cur.cf.d = $('cfd').value.slice(0, 120);
+}
+const press = (id, v) => $(id).querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
+// the look actually drawn for a character (weapons, blades and fruit colour come from the other tabs)
+function charLook(ch){
+  const w0 = WPN[ch.wp[0]], fi = fruitInfo(ch);
+  return cleanLook({...ch.lk, race:ch.race, sub:ch.sub, sex:ch.sex, wk:w0 ? w0.k : '', ws:w0 ? w0.s : 0, bl:ch.style === 'spada' ? ch.wp.filter(w => w && WPN[w].k === 'blade').length : 0, fc:fi ? fi.col : ''});
 }
 function syncMaker(){
-  readMaker();
-  const L = S.me.lk;
-  for (const k of ['sk','hc','hk','sh','pa','hs','ht','ex','sex','size','wp','race']) $('o-' + k).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === L[k]));
-  $('o-dream').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === pick));
-  $('o-pw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.pw));
-  $('prevname').textContent = $('nm').value.trim() || 'Il tuo pirata';
-  $('previnfo').textContent = (OPT.race.find(r => r[0] === S.me.lk.race) || [0, ''])[1] + ' · ' + C.rl + ' · ' + PW[C.pw][1] + ' · ' + C.st + (S.me.lk.wp !== 'none' ? ' · ' + OPT.wp.find(w => w[0] === S.me.lk.wp)[1] : '');
-  $('rlhint').textContent = (OPT.rl.find(r => r[0] === C.rl) || ['', ''])[1];
-  try { localStorage.setItem('mds:maker', JSON.stringify({lk:L, c:C, pick})); } catch (e) {}
+  const ch = cur;
+  $('roster').innerHTML = roster.map(c => `<button type="button" data-v="${c.id}" aria-pressed="${c === cur}">${esc(c.name || 'Senza nome')} · ${c.ctrl === 'player' ? 'tu' : 'PNG'}</button>`).join('');
+  for (const k of ['sk','hc','hk','sh','pa','hs','ht','ex','size']) press('o-' + k, ch.lk[k]);
+  press('o-sex', ch.sex); press('o-ctrl', ch.ctrl); press('o-race', ch.race); press('o-sky', ch.sky); press('o-style', ch.style); press('o-blades', ch.blades); press('o-dream', ch.dream);
+  $('ctrlhint').textContent = ch.ctrl === 'player' ? 'Questo è il pirata che usi tu quando entri in una stanza.' : 'Questo compagno ti seguirà durante l\'avventura (massimo 3 compagni).';
+  // clan
+  const t = clanTier(ch);
+  $('clanbox').style.borderColor = t ? t[3] : '#8a8a8a';
+  $('clanbox').innerHTML = t ? `<b style="color:${t[3]}">${esc(t[1])}</b> · ${esc(ch.clan.n)}${ch.clan.h ? ' (' + esc(ch.clan.h) + ')' : ''}<br>${esc((t[4].find(c => c.n === ch.clan.n) || {d:''}).d)}` : 'Nessun tiro ancora.';
+  $('roll').textContent = '🎲 Tira (' + ch.rolls + ')'; $('roll').disabled = ch.rolls <= 0;
+  $('snwrap').classList.toggle('hide', !(ch.clan && ch.clan.i)); if (ch.clan && ch.clan.i) $('sninit').textContent = ch.clan.i;
+  // race
+  $('skywrap').classList.toggle('hide', ch.race !== 'cielo');
+  const subs = subsFor(ch.race);
+  $('o-sub').innerHTML = cardsHTML([['none', 'Nessuna', ch.race === 'automa' ? 'Gli Automi non possono avere sotto-razze.' : 'Solo la tua razza.'], ...subs.map(s => [s[0], s[1], pm(s[2], s[3]) + ' (+5/−3). Mossa: ' + s[4]])]);
+  press('o-sub', ch.sub || 'none');
+  // role & style
+  $('rlhint').textContent = ROLE_HINT[ch.rl1] || ROLE_HINT[ch.rl2] || '';
+  $('bladewrap').classList.toggle('hide', ch.style !== 'spada');
+  const nslots = ch.style === 'spada' ? ch.blades : 1, kind = ch.style === 'spada' ? 'blade' : '';
+  if ($('wslots').dataset.sig !== nslots + kind) {
+    $('wslots').dataset.sig = nslots + kind;
+    $('wslots').innerHTML = [...Array(nslots)].map((_, i) => `<div class="wslot"><label>${nslots > 1 ? 'Lama ' + (i + 1) : 'Arma'}</label><select data-i="${i}">${wopt(kind)}</select></div>`).join('');
+  }
+  for (let i = 0; i < 3; i++) { if (i >= nslots || (kind && ch.wp[i] && WPN[ch.wp[i]].k !== kind)) ch.wp[i] = ''; const s = $('wslots').querySelector(`select[data-i="${i}"]`); if (s) s.value = ch.wp[i]; }
+  // stats
+  const st = finalStats(ch), left = 30 - spent(ch);
+  $('ptsleft').textContent = left;
+  $('statrows').querySelectorAll('.srow').forEach(r => { const k = r.dataset.k, mod = st[k] - (5 + ch.pts[k] - 5) - 0;
+    r.querySelector('.bar i').style.width = st[k] + '%'; r.querySelector('.val').textContent = st[k] + (st[k] !== ch.pts[k] ? ' (' + (st[k] > ch.pts[k] ? '+' : '') + (st[k] - ch.pts[k]) + ')' : ''); });
+  // fruit
+  press('o-fcls', ch.fruit === '' && fcls === 'all' ? 'none' : fcls);
+  $('customfruit').classList.toggle('hide', ch.fruit !== 'custom');
+  const flist = CR.FRUITS.filter(f => fcls === 'all' || f[2] === fcls);
+  $('o-fruit').innerHTML = fcls === 'custom' ? '' : cardsHTML(flist.map(f => [f[0], f[1] + (PW[f[0]] ? ' ✦' : ''), FCLS[f[2]] + '. ' + f[3]]));
+  press('o-fruit', ch.fruit); press('o-cfc', ch.cf.c);
+  // preview
+  const d = derived(st), fi = fruitInfo(ch), r = RACE[ch.race];
+  $('prevname').textContent = fullName(ch);
+  $('prevep').textContent = ch.ep ? '"' + ch.ep + '"' : '';
+  $('previnfo').textContent = [r[1] + (ch.sky ? ' (' + ch.sky + ')' : '') + (ch.sub ? ' · ' + SUB[ch.sub][1] : ''), ch.age + ' anni', ch.rl1 + (ch.rl2 ? ' / ' + ch.rl2 : ''), STYLE[ch.style][1] + (ch.style === 'spada' ? ' a ' + ch.blades + (ch.blades > 1 ? ' lame' : ' lama') : ''), fi ? fi.n : 'Nessun frutto'].join(' · ');
+  drawHex(st);
+  $('derived').innerHTML = `<div>Tipo<b>${esc(d.type)}</b></div><div>PV<b>${d.hp}</b></div><div>Potere fisico<b>${d.pow}</b></div><div>Resistenza<b>${d.res}</b></div><div>Iniziativa<b>${d.ini}</b></div>`;
+  saveRoster();
 }
-let prevT = 0;
+function drawHex(st){
+  const cv = $('hexc'), c = cv.getContext('2d'), cx = 120, cy = 108, R = 72, keys = CR.STATS;
+  c.clearRect(0, 0, cv.width, cv.height);
+  const pt = (i, r) => [cx + Math.sin(i / 6 * Math.PI * 2) * r, cy - Math.cos(i / 6 * Math.PI * 2) * r];
+  c.strokeStyle = 'rgba(107,63,31,.35)'; c.lineWidth = 1;
+  for (const f of [.25, .5, .75, 1]) { c.beginPath(); keys.forEach((_, i) => c.lineTo(...pt(i, R * f))); c.closePath(); c.stroke(); }
+  const max = Math.max(40, ...Object.values(st));
+  c.fillStyle = 'rgba(214,64,43,.45)'; c.strokeStyle = '#d6402b'; c.lineWidth = 2; c.beginPath(); keys.forEach(([k], i) => c.lineTo(...pt(i, R * st[k] / max))); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#2a1a0c'; c.font = '700 12px Nunito, sans-serif'; c.textAlign = 'center';
+  keys.forEach(([k, n], i) => { const [x, y] = pt(i, R + 16); c.fillText(n + ' ' + st[k], x, y + 4); });
+}
 function drawPreview(t){
   if ($('title').classList.contains('hide')) return;
   const cv = $('prevc'), c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
-  const dir = [0, 1, 2, -1][Math.floor(t / 1600) % 4];
-  drawAura(c, cv.width / 2, cv.height - 30, C.pw, t, 3.6);
-  drawPirate(c, cv.width / 2, cv.height - 30, toLook(S.me.lk), dir, t / 120, 4.2);
+  const dir = [0, 1, 2, -1][Math.floor(t / 1600) % 4], lk = charLook(cur), fi = fruitInfo(cur);
+  const sc = lk.race === 'gigante' ? 3.2 : 4;
+  drawAura(c, cv.width / 2, cv.height - 20, cur.fruit, t, 3.4, true, fi && fi.col);
+  drawPirate(c, cv.width / 2, cv.height - 20, toLook(lk), dir, t / 120, sc);
   requestAnimationFrame(drawPreview);
 }
-function randomPirate(){
-  const r = a => a[Math.floor(Math.random() * a.length)];
-  S.me.lk = cleanLook({sk:r(OPT.sk), hc:r(OPT.hc), hs:r(ids(OPT.hs)), ht:r(ids(OPT.ht)), hk:r(OPT.hk), sh:r(OPT.sh), pa:r(OPT.pa), ex:Math.random() < .5 ? 'none' : r(ids(OPT.ex)), race:Math.random() < .5 ? 'umano' : r(ids(OPT.race)), sex:r(ids(OPT.sex)), size:r(ids(OPT.size)), wp:r(ids(OPT.wp))});
-  pick = r(ids(DREAMS)); C.pw = r(ids(OPT.pw)); $('bg').value = r(OPT.bg); $('st').value = r(OPT.st); $('rl').value = r(ids(OPT.rl));
-  syncMaker();
+// what other players see on your pirate card (all plain text)
+function pirateCard(ch){
+  const st = finalStats(ch), d = derived(st), fi = fruitInfo(ch), t = clanTier(ch);
+  return {fn:fullName(ch).slice(0, 60), ep:ch.ep, age:ch.age, clan:t && ch.clan.t !== 'com' ? t[1] + ': ' + ch.clan.n + (ch.clan.h ? ' (' + ch.clan.h + ')' : '') : '',
+    race:RACE[ch.race][1] + (ch.sky ? ' (' + ch.sky + ')' : '') + (ch.sub ? ', ' + SUB[ch.sub][1] : ''), move:ch.sub ? SUB[ch.sub][4] : '',
+    roles:ch.rl1 + (ch.rl2 ? ' / ' + ch.rl2 : ''), style:STYLE[ch.style][1] + (ch.style === 'spada' ? ' (' + ch.blades + ')' : ''),
+    wp:ch.wp.filter(Boolean).map(w => WPN[w].n + ' ' + '★'.repeat(WPN[w].s)).join(', '), fruit:fi ? fi.n + ' (' + fi.c + ')' + (fi.d ? ': ' + fi.d : '') : '',
+    st, type:d.type, hp:d.hp};
 }
-$('rand').addEventListener('click', randomPirate);
-try {
-  $('nm').value = localStorage.getItem('mds:name') || '';
-  const m = JSON.parse(localStorage.getItem('mds:maker'));
-  if (m) {
-    S.me.lk = cleanLook(m.lk); if (CH[m.pick]) pick = m.pick;
-    if (m.c) { if (PW[m.c.pw]) C.pw = m.c.pw; if (OPT.bg.includes(m.c.bgSel)) $('bg').value = m.c.bgSel; $('bgx').value = m.c.bgx || ''; $('dr').value = m.c.dr || '';
-      if (OPT.st.includes(m.c.st)) $('st').value = m.c.st; if (ids(OPT.rl).includes(m.c.rl)) $('rl').value = m.c.rl; }
-  } else randomPirate();
-} catch (e) { randomPirate(); }
-syncMaker(); requestAnimationFrame(drawPreview);
+loadRoster(); fillInputs(); syncMaker(); requestAnimationFrame(drawPreview);
 const urlRoom = (location.hash.match(/^#([A-Z]{5})$/i) || [])[1];
 if (urlRoom) { $('rc').value = urlRoom.toUpperCase(); $('join').focus(); }
 
@@ -631,11 +798,12 @@ const LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const newCode = () => [...Array(5)].map(() => LET[Math.floor(Math.random() * LET.length)]).join('');
 
 async function begin(mode){
-  const name = $('nm').value.trim().slice(0, 14);
-  if (!name) { $('err').textContent = 'Scrivi il tuo nome da pirata.'; $('nm').focus(); return; }
+  readInputs();
+  if (cur.ctrl !== 'player') { $('err').textContent = 'Questo personaggio è un compagno PNG: scegli in alto un personaggio controllato da te, o cambia "Controllato da".'; return; }
+  if (!cur.name.trim()) { $('err').textContent = 'Scrivi il nome del tuo pirata.'; $('tabs').querySelector('[data-t=t-id]').click(); $('nm').focus(); return; }
+  const name = fullName(cur).slice(0, 60);
   let code = mode === 'create' ? newCode() : $('rc').value.trim().toUpperCase();
   if (mode === 'join' && !/^[A-Z]{5}$/.test(code)) { $('err').textContent = 'Il codice stanza è di 5 lettere.'; return; }
-  try { localStorage.setItem('mds:name', name); localStorage.setItem('mds:char', pick); } catch (e) {}
   $('err').textContent = mode === 'create' ? 'Creo la stanza…' : 'Mi collego alla stanza…';
   $('create').disabled = $('join').disabled = true;
   try {
@@ -643,8 +811,11 @@ async function begin(mode){
   } catch (e) {
     $('err').textContent = e.message; $('create').disabled = $('join').disabled = false; Net.stop(); return;
   }
-  readMaker();
-  S.me.name = name; S.me.char = pick; S.code = code; S.me.id = Net.myId;
+  const st = finalStats(cur);
+  S.me.cid = cur.id; S.me.lk = charLook(cur); S.me.pc = pirateCard(cur);
+  S.me.cust = {pw:PW[cur.fruit] ? cur.fruit : '', fruit:cur.fruit, fc:(fruitInfo(cur) || {}).col || '', rl:cur.rl1, rl2:cur.rl2, bg:cur.bgx.trim() || cur.bgSel, st:STYLE[cur.style][1], dr:cur.dr.trim(), stats:st};
+  S.me.comps = roster.filter(c => c.ctrl === 'npc').slice(0, 3).map(c => ({n:(c.name || 'Compagno').slice(0, 30), lk:charLook(c), f:c.fruit, fc:(fruitInfo(c) || {}).col || ''}));
+  S.me.name = name; S.me.char = cur.dream; S.code = code; S.me.id = Net.myId;
   loadProg();
   ISLANDS.forEach((I, i) => renderIsland(i));
   // joining: wait a moment for peers, then land where the crew is
@@ -691,7 +862,7 @@ function talkTo(npc){
   const P = S.prog;
   if (npc.id === 'perla') {
     if (!P.intro) {
-      say([L('Ahoy, giovane ' + S.me.cust.rl.toLowerCase() + '! Hai l\'aria di chi ha mangiato un ' + PW[S.me.cust.pw][1] + '... Siediti, ti racconto una leggenda.'),
+      say([L('Ahoy, giovane ' + S.me.cust.rl.toLowerCase() + '! ' + (S.me.cust.fruit ? 'Hai l\'aria di chi ha mangiato un ' + (S.me.pc.fruit || '').split(' (')[0] + '... ' : '') + 'Siediti, ti racconto una leggenda.'),
            L('Oltre le tre isole, nella nebbia, c\'è l\'Isola del Teschio Dorato. Si dice che lì ogni sogno si possa avverare.'),
            L('Ma il suo forziere si apre solo per una ciurma in cui ognuno ha già fatto la sua parte.'),
            L('Io sono ' + S.me.name + ', ' + S.me.cust.rl.toLowerCase() + '. ' + S.me.cust.bg + '. Il mio sogno: ' + (S.me.cust.dr || c.dream), S.me.name, meLook()),
@@ -886,12 +1057,13 @@ $('chat').addEventListener('submit', e => {
 $('chatin').addEventListener('keydown', e => { if (e.key === 'Escape') { $('chatin').blur(); $('chat').classList.add('hide'); $('chatbtn').classList.remove('hide'); } });
 
 function showCard(p){
-  const race = OPT.race.find(r => r[0] === p.lk.race), wp = OPT.wp.find(w => w[0] === p.lk.wp), pw = PW[p.pw];
-  $('cardn').textContent = p.name;
-  const rows = [['Ruolo', p.rl], ['Razza', race && race[1]], ['Frutto', pw && pw[1] + ': ' + pw[2]], ['Stile', p.st], ['Arma', wp && wp[0] !== 'none' ? wp[1] : 'Nessuna'],
-    ['Passato', p.bg], ['Sogno', p.dr || (CH[p.char] && CH[p.char].dream)], ['Tesori', p.done ? 'Sogno avverato!' : p.n + ' su 3']];
+  const pc = p.pc || {};
+  $('cardn').textContent = pc.fn || p.name;
+  const rows = [['Soprannome', pc.ep && '"' + pc.ep + '"'], ['Età', pc.age && pc.age + ' anni'], ['Clan', pc.clan], ['Razza', pc.race], ['Mossa speciale', pc.move], ['Ruoli', pc.roles], ['Stile', pc.style],
+    ['Armi', pc.wp || 'Disarmato'], ['Frutto', pc.fruit || 'Nessuno'], ['Tipo', pc.type && pc.type + ' · ' + pc.hp + ' PV'],
+    ['Statistiche', pc.st && CR.STATS.map(([k, n]) => n + ' ' + pc.st[k]).join(' · ')], ['Passato', p.bg], ['Sogno', p.dr || (CH[p.char] && CH[p.char].dream)], ['Tesori', p.done ? 'Sogno avverato!' : p.n + ' su 3']];
   $('cardt').innerHTML = rows.filter(r => r[1]).map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('');
-  const c = $('cardc').getContext('2d'); c.clearRect(0, 0, 110, 130); drawPirate(c, 55, 122, toLook(p.lk), 0, 0, 2.2);
+  const c = $('cardc').getContext('2d'); c.clearRect(0, 0, 110, 130); drawPirate(c, 55, 124, toLook(p.lk), 0, 0, p.lk.race === 'gigante' ? 1.7 : 2.2);
   $('card').classList.remove('hide');
 }
 $('cardok').addEventListener('click', () => $('card').classList.add('hide'));
@@ -961,7 +1133,7 @@ function update(dt){
   // crew panel
 }
 
-const sailTime = () => crew().some(p => p.rl === 'Navigatore') ? 1.6 : 2.8;
+const sailTime = () => crew().some(p => ['Navigatore', 'Timoniere'].includes(p.rl) || ['Navigatore', 'Timoniere'].includes(p.rl2)) ? 1.6 : 2.8;
 // ---------------------------------------------------------------- render
 let confetti = 0; const conf = [];
 function render(t){
@@ -1001,8 +1173,10 @@ function render(t){
     // smooth remote movement
     const sm = smooth.get(id) || {x:p.x, y:p.y, ph:0}; sm.x += (p.x - sm.x) * .2; sm.y += (p.y - sm.y) * .2; if (p.moving) sm.ph += .2; smooth.set(id, sm);
     ents.push({y:sm.y, draw:() => drawPlayer(sm.x, sm.y, p, sm.ph, false, id)});
+    compEnts(ents, id, sm.x, sm.y, p.comps, sm.ph, t);
   }
   ents.push({y:m.y, draw:() => drawPlayer(m.x, m.y, myState(), m.phase || 0, true, S.me.id)});
+  compEnts(ents, 'me', m.x, m.y, S.me.comps, m.phase || 0, t);
   ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
   if (m.cust.pw === 'eco') { const o = objective(); if (o) { const a = Math.atan2(o.y - m.y, o.x - m.x), d = dist(o.x, o.y, m.x, m.y);
     if (d > 70) { ctx.save(); ctx.translate(m.x + Math.cos(a) * 34, m.y - 16 + Math.sin(a) * 34); ctx.rotate(a); ctx.fillStyle = 'rgba(208,138,255,.9)'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore(); } } }
@@ -1011,9 +1185,22 @@ function render(t){
   drawConfetti();
 }
 const smooth = new Map();
+// NPC crewmates walk along the path their pirate took
+const trails = new Map();
+function compEnts(ents, id, x, y, comps, ph, t){
+  if (!comps || !comps.length) return;
+  let tr = trails.get(id);
+  if (!tr || dist(tr[0][0], tr[0][1], x, y) > 200) { tr = [[x, y]]; trails.set(id, tr); }
+  if (dist(tr[0][0], tr[0][1], x, y) > 3) { tr.unshift([x, y]); if (tr.length > 80) tr.pop(); }
+  comps.forEach((c, i) => {
+    const k = Math.min(tr.length - 1, (i + 1) * 9), [cx, cy] = tr[k], mv = tr.length > k + 1 && dist(cx, cy, x, y) > 20;
+    const dir = Math.abs(x - cx) > Math.abs(y - cy) ? Math.sign(x - cx) : y < cy ? 2 : 0;
+    ents.push({y:cy, draw:() => { drawAura(ctx, cx, cy, c.f, t, 1, mv, c.fc); drawPirate(ctx, cx, cy, toLook(c.lk), dir, mv ? ph : 0, 1); label(c.n + ' · PNG', cx, cy + 14, '#fff', '#6b3f1f'); }});
+  });
+}
 function drawPlayer(x, y, p, ph, me, id){
   const col = p.lk.sh === '#ffffff' || p.lk.sh === '#f2b632' ? '#6b3f1f' : p.lk.sh;
-  drawAura(ctx, x, y, p.pw, performance.now(), 1, p.moving);
+  drawAura(ctx, x, y, p.fruit || p.pw, performance.now(), 1, p.moving, p.fc);
   drawPirate(ctx, x, y, toLook(p.lk), p.dir, p.moving ? ph : 0, 1);
   label(p.name + (me ? ' (tu)' : '') + (p.rl ? ' · ' + p.rl : ''), x, y + 14, '#fff', col);
   const msg = me ? (performance.now() - (S.myMsgAt || 0) < 6000 && S.me.msg) : bubbleFor(id, p);
@@ -1074,5 +1261,5 @@ function loop(t){
 requestAnimationFrame(loop);
 
 // test hook
-window.__mds = {S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew};
+window.__mds = {S, ISLANDS, QUESTS, talkTo, interactSpot, land, crew, showCard};
 }
