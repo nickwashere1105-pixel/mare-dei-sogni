@@ -3,7 +3,8 @@
 {
 'use strict';
 const T = 32;            // tile size
-const MW = 50, MH = 38;  // island map size in tiles
+const MW = 500, MH = 380;  // island map size in tiles (whole regions)
+const K = 10;  // islands are sketched on a 50x38 grid and scaled up K times
 const SPEED = 150;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,6 +139,7 @@ const ISLANDS = [
     spots:{}, cave:null, chest:[25.5,10.2]},
 ];
 const FINAL = 4;
+const BOSS_AT = [[40, 14], [33, 9], [40, 17], [34, 13], [25, 18]];  // where each island's great enemy waits (sketch grid)
 
 // ---------------------------------------------------------------- quests
 // QUESTS[char][k] for islands 1..3: {isl, npc, item, spot, ask, thanks}
@@ -181,57 +183,147 @@ const THEMES = {
   gold:{grass:'#d9b85a', grass2:'#cdab4c', sand:'#f6e2a0', path:'#b8904a', tree:'goldpalm'},
 };
 // tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
+const VNAMES = {
+  village:['Borgo Salmastro', 'Pescara Vecchia', 'Villa dei Gabbiani', 'Riva Lunga', 'Cala dei Remi', 'Borgo del Vento'],
+  mushroom:['Muschiobasso', 'Borgo Spugnola', 'Radura dei Lumi', 'Villa Funghetta', 'Tana del Ghiro', 'Ombrafonda'],
+  rock:['Cavaferro', 'Borgo Selce', 'Pietrarossa', 'Rifugio del Corvo', 'Miniera Vecchia', 'Passo Granito'],
+  snow:['Fiocconero', 'Borgo Brinato', 'Ghiacciolo', 'Valle del Vento', 'Rifugio dell\'Orso', 'Lago Bianco'],
+  gold:['Rovine di Auro', 'Accampamento Sabbia', 'Oasi del Teschio', 'Borgo dei Cercatori', 'Tenda del Mercante', 'Duna Lunga'],
+};
+const VBLD = {village:['hut', 'hut', 'forge', 'hut'], mushroom:['mushhouse', 'hut', 'mushhouse'], rock:['hut', 'forge', 'hut'], snow:['igloo', 'hut', 'igloo'], gold:['ruin', 'hut', 'ruin']};
+const VFIRST = ['Lia', 'Tobia', 'Greta', 'Nando', 'Ilde', 'Remo', 'Zelda', 'Pino', 'Ada', 'Bruno', 'Cora', 'Dario', 'Elsa', 'Furio', 'Gemma', 'Ugo', 'Nives', 'Ottone', 'Rina', 'Saverio'];
+const VROLE = ['la pescatrice', 'il mercante', 'la guardiana', 'il vecchio marinaio', 'la cuoca', 'il cartografo', 'la tessitrice', 'il boscaiolo', 'la sentinella', 'il bambino curioso'];
+const VTHEME = {
+  village:'Il mare qui è calmo, ma all\'interno dell\'isola i banditi si fanno sempre più audaci.',
+  mushroom:'Non mangiare i funghi viola. Né quelli che camminano, ovviamente.',
+  rock:'La Marina Grigia passa di qui ogni settimana. Noi teniamo la testa bassa.',
+  snow:'Se senti ululare, cammina in fretta. I lupi delle nevi cacciano in branco.',
+  gold:'Le ossa di questa sabbia si rialzano quando il sole tramonta. Non fidarti delle dune.',
+};
+function villagerLines(v, I, th){
+  const bx = I.bossAt ? I.bossAt[0] - v.x : 0, by = I.bossAt ? I.bossAt[1] - v.y : 0;
+  const dir = Math.abs(bx) > Math.abs(by) ? (bx > 0 ? 'est' : 'ovest') : (by > 0 ? 'sud' : 'nord');
+  return [
+    'Benvenuto a ' + v.name + '! Siamo gente semplice, ma il nostro faro non si spegne mai.',
+    'Riposa al faro della piazza: da lì puoi viaggiare verso ogni faro che hai già acceso su quest\'isola.',
+    'Nella natura ci sono bauli dimenticati dai vecchi pirati. Tieni gli occhi aperti!',
+    'Se cadi in battaglia perdi i dobloni che porti. Torna a riprenderli dove sei caduto!',
+    'Le strade collegano tutti i villaggi. Se ti perdi, apri la mappa con il tasto M.',
+    'Dicono che il grande nemico dell\'isola viva a ' + dir + ' di qui. Nessuno è tornato da lì.',
+    VTHEME[th],
+  ];
+}
+// put the story sketch (50x38) on the big K-times grid; buildings keep their size, things next to them stay next to them
+function scaleIsland(I, i){
+  const old = I.bld.map(b => ({...b})), bc = b => [b.x + b.w / 2, b.y + b.h];
+  I.blobs = I.blobs.map(([x, y, rx, ry]) => [x * K, y * K, rx * K, ry * K]);
+  I.bld = old.map(b => { const [cx, by] = bc(b); return {...b, x:Math.round(cx * K - b.w / 2), y:Math.round(by * K) - b.h}; });
+  const anchor = (x, y) => {
+    let best = -1, bd = 4.5;
+    old.forEach((b, k) => { const d = dist(x, y, ...bc(b)); if (d < bd) { bd = d; best = k; } });
+    if (best < 0) return [Math.round(x * K) + (x % 1), Math.round(y * K) + (y % 1)];
+    const [cx, by] = bc(old[best]), [nx, ny] = bc(I.bld[best]); return [nx + x - cx, ny + y - by];
+  };
+  for (const n of I.npcs) [n.x, n.y] = anchor(n.x, n.y);
+  for (const k in I.spots) I.spots[k] = anchor(...I.spots[k]);
+  if (I.chest) I.chest = anchor(...I.chest);
+  if (I.cave) { const b = I.bld.find(b => b.k === 'cave'); I.cave.x = b.x + b.w / 2; I.cave.y = b.y + b.h + 1.5; I.spots[I.cave.spot] = [I.cave.x, b.y + b.h + .5]; }
+  I.dock.x = Math.round(I.dock.x * K);
+  I.bossAt = BOSS_AT[i].map(v => v * K);
+}
+// tile codes: 0 water,1 sand,2 grass,3 path,4 pier,9 blocked-on-land(tree/building)
 function buildIsland(I){
-  const r = rng(I.seed), g = new Uint8Array(MW * MH), deco = [];
+  const r = rng(I.seed), g = new Uint8Array(MW * MH), deco = [], th = THEMES[I.theme];
   const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 0 : g[y * MW + x];
   const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < MW && y < MH) g[y * MW + x] = v; };
-  const noise = [...Array(16)].map(() => r() * 0.18);
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    for (const [cx, cy, rx, ry] of I.blobs) {
-      const a = Math.atan2(y - cy, x - cx), k = 1 + noise[Math.floor((a + Math.PI) / (2 * Math.PI) * 16) % 16] - 0.09;
-      if (((x - cx) / (rx * k)) ** 2 + ((y - cy) / (ry * k)) ** 2 <= 1) { set(x, y, 2); break; }
+  // land: the sketch blobs plus extra lobes, with wavy coasts
+  const main = I.blobs[0], dx0 = I.dock.x, lobes = [];
+  for (let k = 0; k < 60 && lobes.length < 7; k++) {
+    const a = r() * Math.PI * 2, rx = 35 + r() * 55, ry = 30 + r() * 40;
+    const cx = main[0] + Math.cos(a) * (main[2] + rx * .25), cy = main[1] + Math.sin(a) * (main[3] + ry * .25);
+    if (cx - rx < 10 || cx + rx > MW - 10 || cy - ry < 10 || cy + ry > MH - 50) continue;
+    if (Math.abs(cx - dx0) < rx + 30 && cy > main[1]) continue; // keep the harbour clear
+    lobes.push([cx, cy, rx, ry]);
+  }
+  const all = [...I.blobs, ...lobes].map(b => [...b, r() * 7, r() * 7, r() * 7]);
+  for (const [cx, cy, rx, ry, p1, p2, p3] of all) {
+    for (let y = Math.max(0, Math.floor(cy - ry * 1.2)); y < Math.min(MH, cy + ry * 1.2); y++) for (let x = Math.max(0, Math.floor(cx - rx * 1.2)); x < Math.min(MW, cx + rx * 1.2); x++) {
+      const a = Math.atan2(y - cy, x - cx), k = 1 + .07 * Math.sin(3 * a + p1) + .05 * Math.sin(7 * a + p2) + .025 * Math.sin(15 * a + p3);
+      if (((x - cx) / (rx * k)) ** 2 + ((y - cy) / (ry * k)) ** 2 <= 1) g[y * MW + x] = 2;
     }
   }
-  const pts = [[I.dock.x, I.dock.y0 - 1]];
-  for (const b of I.bld) pts.push([Math.floor(b.x + b.w / 2), b.y + b.h]);
-  for (const n of I.npcs) pts.push([Math.floor(n.x), Math.floor(n.y) + 1]);
-  // paths from dock to every point (L-shaped), forcing land
-  const [ox, oy] = pts[0];
-  for (const [px, py] of pts.slice(1)) {
-    let x = ox, y = oy;
-    const step = () => { for (const d of [0, 1]) { if (!at(x + d, y)) set(x + d, y, 1); if (at(x + d, y) !== 9) set(x + d, y, 3); } };
-    while (y !== py) { step(); y += Math.sign(py - y); }
-    while (x !== px) { step(); x += Math.sign(px - x); }
+  // harbour: the pier starts on the south coast below the sketch's dock
+  let y = Math.floor(main[1]); while (y < MH - 12 && at(dx0, y + 1) && at(dx0 + 1, y + 1)) y++;
+  I.dock.y0 = y; I.dock.y1 = y + 5;
+  // villages
+  const story = [[dx0, y], ...I.bld.map(b => [b.x + b.w / 2, b.y + b.h]), ...I.npcs.map(n => [n.x, n.y]), ...Object.values(I.spots), I.bossAt];
+  const solid = (x, y, rad) => { for (let dy = -rad; dy <= rad; dy += 3) for (let dx = -rad; dx <= rad; dx += 3) if (at(x + dx, y + dy) !== 2) return false; return true; };
+  const names = VNAMES[I.theme].slice(); I.villages = [];
+  for (let k = 0; k < 900 && I.villages.length < 6; k++) {
+    const x = 20 + Math.floor(r() * (MW - 40)), yy = 20 + Math.floor(r() * (MH - 40));
+    if (!solid(x, yy, 14) || dist(x, yy, dx0, y) < 70 || story.some(([sx, sy]) => dist(x, yy, sx, sy) < 45) || I.villages.some(v => dist(x, yy, v.x, v.y) < 85)) continue;
+    I.villages.push({x, y:yy, name:names.splice(Math.floor(r() * names.length), 1)[0]});
+  }
+  const kinds = VBLD[I.theme], SLOTS = [[-11, -8], [4, -9], [-12, 3], [6, 4], [-3, -15]];
+  I.villages.forEach((v, vi) => {
+    const nb = 3 + Math.floor(r() * 3);
+    for (let k = 0; k < nb; k++) {
+      const kind = k === 0 && I.theme === 'village' ? 'tavern' : kinds[k % kinds.length], w = kind === 'tavern' ? 7 : 4, h = kind === 'tavern' ? 4 : 3;
+      I.bld.push({k:kind, x:v.x + SLOTS[k][0], y:v.y + SLOTS[k][1], w, h, label:k === 0 ? v.name : undefined});
+    }
+    const nv = 2 + Math.floor(r() * 2);
+    for (let k = 0; k < nv; k++) {
+      const pick = a => a[Math.floor(r() * a.length)], sex = r() < .5 ? 'f' : 'm';
+      const n = {id:'v' + vi + '_' + k, name:pick(VFIRST) + ' ' + pick(VROLE), x:v.x - 4 + k * 5 + .5, y:v.y + 2.5 + (k % 2) * 3,
+        look:{skin:pick(['#f1c9a5', '#d9a982', '#c98a5a', '#8a5a3a', '#e8b890']), hair:pick(['#2a1a0c', '#5a3a1a', '#c0a060', '#ddd', '#7a3a1a']), shirt:pick(['#a8324a', '#476a6f', '#5d7a3a', '#3a6ea5', '#c47a2a', '#6b3fa0']), pants:pick(['#2b2b2b', '#4a3a20', '#33404d', '#5b2a3a']), hat:pick(['', 'bandana', 'cap', 'beanie', 'band', '']), hatc:pick(['#9a2a2a', '#2a4a8a', '#3a6a2a']), sex}};
+      n.lines = villagerLines(v, I, I.theme); I.npcs.push(n);
+    }
+    v.faro = [v.x + 2.5, v.y - 1];
+  });
+  // roads: connect everything to the harbour, each new point to the nearest connected one
+  const pts = [[dx0, y - 1], ...I.bld.map(b => [Math.floor(b.x + b.w / 2), b.y + b.h]), ...I.npcs.map(n => [Math.floor(n.x), Math.floor(n.y) + 1]), ...Object.values(I.spots).map(([sx, sy]) => [Math.floor(sx), Math.floor(sy)]), ...I.villages.map(v => [v.x, v.y])];
+  const road = ([ox, oy], [px, py]) => {
+    let x = ox, yy = oy;
+    const step = () => { for (const d of [0, 1]) { if (!at(x + d, yy)) set(x + d, yy, 1); if (at(x + d, yy) !== 9) set(x + d, yy, 3); } };
+    const hFirst = Math.abs(px - ox) > Math.abs(py - oy);
+    if (hFirst) { while (x !== px) { step(); x += Math.sign(px - x); } while (yy !== py) { step(); yy += Math.sign(py - yy); } }
+    else { while (yy !== py) { step(); yy += Math.sign(py - yy); } while (x !== px) { step(); x += Math.sign(px - x); } }
     step();
+  };
+  const done = [pts[0]], left = pts.slice(1);
+  while (left.length) {
+    let bi = 0, bj = 0, bd = 1e9;
+    left.forEach((p, i) => done.forEach((q, j) => { const d = Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]); if (d < bd) { bd = d; bi = i; bj = j; } }));
+    const p = left.splice(bi, 1)[0]; road(done[bj], p); done.push(p);
   }
-  // sand border: land tiles near water
+  // beaches: land within 2 tiles of the sea
   const land = g.slice();
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    if (land[y * MW + x] !== 2) continue;
+  for (let yy = 0; yy < MH; yy++) for (let x = 0; x < MW; x++) {
+    if (land[yy * MW + x] !== 2) continue;
     let near = false;
-    for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (!land[(y + dy) * MW + x + dx] && y + dy >= 0 && y + dy < MH && x + dx >= 0 && x + dx < MW) { near = true; break; }
-    if (near || (y > 0 && !land[(y - 2) * MW + x] && land[(y - 1) * MW + x])) set(x, y, 1);
+    for (let dy = -2; dy <= 3 && !near; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx, ny = yy + dy; if (nx < 0 || ny < 0 || nx >= MW || ny >= MH || !land[ny * MW + nx]) { near = true; break; } }
+    if (near) g[yy * MW + x] = 1;
   }
-  // pier
-  for (let y = I.dock.y0; y <= I.dock.y1; y++) { set(I.dock.x, y, 4); set(I.dock.x + 1, y, 4); }
-  // buildings
-  for (const b of I.bld) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) set(x, y, 9);
-  // reserved: npc spots, item spots, around buildings fronts
-  const reserved = new Set();
-  const res = (x, y, rad) => { for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) reserved.add((Math.floor(y) + dy) * MW + Math.floor(x) + dx); };
+  for (let yy = I.dock.y0; yy <= I.dock.y1; yy++) { set(dx0, yy, 4); set(dx0 + 1, yy, 4); }
+  for (const b of I.bld) for (let yy = b.y; yy < b.y + b.h; yy++) for (let x = b.x; x < b.x + b.w; x++) set(x, yy, 9);
+  // keep clear: people, quest spots, doors, plazas, harbour
+  const reserved = new Uint8Array(MW * MH);
+  const res = (x, yy, rad) => { for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const nx = Math.floor(x) + dx, ny = Math.floor(yy) + dy; if (nx >= 0 && ny >= 0 && nx < MW && ny < MH) reserved[ny * MW + nx] = 1; } };
   for (const n of I.npcs) res(n.x, n.y, 2);
-  for (const k in I.spots) res(I.spots[k][0], I.spots[k][1], 1);
+  for (const k in I.spots) res(I.spots[k][0], I.spots[k][1], 2);
   for (const b of I.bld) res(b.x + b.w / 2, b.y + b.h, 1);
+  for (const v of I.villages) res(v.x, v.y, 16);
   if (I.cave) res(I.cave.x, I.cave.y, 1);
   if (I.chest) res(I.chest[0], I.chest[1], 2);
-  res(I.dock.x, I.dock.y0, 2);
-  // trees / rocks
-  const th = THEMES[I.theme];
-  for (let i = 0; i < 260; i++) {
-    const x = Math.floor(r() * MW), y = Math.floor(r() * MH), t = at(x, y);
-    if ((t === 2 || (t === 1 && r() < .25)) && !reserved.has(y * MW + x)) {
-      set(x, y, 9); deco.push({k: th.tree, x, y, v: r()});
-    } else if (t === 2 && r() < .5 && !reserved.has(y * MW + x)) deco.push({k:'flower', x, y, v:r()});
+  res(dx0, I.dock.y0, 6); res(I.bossAt[0], I.bossAt[1], 6);
+  // forests and clearings
+  const q1 = r() * 7, q2 = r() * 7, q3 = r() * 7;
+  for (let yy = 0; yy < MH; yy++) for (let x = 0; x < MW; x++) {
+    const t = g[yy * MW + x]; if ((t !== 2 && t !== 1) || reserved[yy * MW + x]) continue;
+    const f = Math.sin(x * .035 + q1) * Math.sin(yy * .043 + q2) + .5 * Math.sin(x * .09 + yy * .07 + q3);
+    const pr = (f > .45 ? .3 : .022) * (t === 1 ? .25 : 1), v = r();
+    if (v < pr) { g[yy * MW + x] = 9; deco.push({k:th.tree, x, y:yy, v:r()}); }
+    else if (t === 2 && v < pr + .05) deco.push({k:'flower', x, y:yy, v:r()});
   }
   return {g, deco, at};
 }
@@ -588,52 +680,75 @@ function drawShip(c, x, y, s = 1, flagColor = '#111'){
   c.restore();
 }
 
+// The island picture is drawn lazily in square chunks around the camera and kept in a small cache.
+const CHK = 512, CHK_MAX = 56;
+const hsh = (x, y, k) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k | 0, 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 function renderIsland(i){
-  const I = ISLANDS[i], th = THEMES[I.theme], M = I.map;
-  const cv = document.createElement('canvas'); cv.width = MW * T; cv.height = MH * T;
-  const c = cv.getContext('2d');
-  const r = rng(I.seed + 5);
-  // deep sea with gentle variation
-  const g = c.createRadialGradient(cv.width / 2, cv.height / 2, 100, cv.width / 2, cv.height / 2, cv.width * .7);
-  g.addColorStop(0, '#2286bd'); g.addColorStop(1, '#0f5684'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
-  for (let k = 0; k < 400; k++) { c.fillStyle = `rgba(255,255,255,${.03 + r() * .04})`; c.beginPath(); c.ellipse(r() * cv.width, r() * cv.height, 6 + r() * 14, 2, 0, 0, 7); c.fill(); }
+  const I = ISLANDS[i]; I.chunks = new Map(); I.decoB = new Map();
+  for (const d of I.map.deco) { const k = Math.floor(d.x * T / CHK) + ',' + Math.floor(d.y * T / CHK); if (!I.decoB.has(k)) I.decoB.set(k, []); I.decoB.get(k).push(d); }
+}
+function islandChunk(I, cx, cy){
+  const key = cx + ',' + cy; let cv = I.chunks.get(key);
+  if (cv) { I.chunks.delete(key); I.chunks.set(key, cv); return cv; }
+  cv = document.createElement('canvas'); cv.width = cv.height = CHK + 2;
+  const c = cv.getContext('2d'), th = THEMES[I.theme], M = I.map, ox = cx * CHK, oy = cy * CHK;
+  c.translate(1 - ox, 1 - oy);
+  const g = c.createRadialGradient(MW * T / 2, MH * T / 2, 200, MW * T / 2, MH * T / 2, MW * T * .7);
+  g.addColorStop(0, '#2286bd'); g.addColorStop(1, '#0f5684'); c.fillStyle = g; c.fillRect(ox - 1, oy - 1, CHK + 2, CHK + 2);
+  for (let k = 0; k < 10; k++) { c.fillStyle = `rgba(255,255,255,${.03 + hsh(cx, cy, k) * .04})`; c.beginPath(); c.ellipse(ox + hsh(cx, cy, k + 50) * CHK, oy + hsh(cx, cy, k + 90) * CHK, 6 + hsh(cx, cy, k + 130) * 14, 2, 0, 0, 7); c.fill(); }
+  const tx0 = Math.floor(ox / T) - 3, ty0 = Math.floor(oy / T) - 3, tx1 = Math.ceil((ox + CHK) / T) + 3, ty1 = Math.ceil((oy + CHK) / T) + 3;
   const land = t => t !== 0 && t !== 4;
-  const tiles = (pred) => { const o = []; for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (pred(M.g[y * MW + x], x, y)) o.push([x * T + T / 2, y * T + T / 2]); return o; };
+  const tiles = (pred) => { const o = []; for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) if (pred(M.at(x, y), x, y)) o.push([x * T + T / 2, y * T + T / 2, x, y]); return o; };
   const blobs = (pts, rad, col, dy = 0) => { c.fillStyle = col; c.beginPath(); for (const [x, y] of pts) { c.moveTo(x + rad, y + dy); c.arc(x, y + dy, rad, 0, 7); } c.fill(); };
   const L = tiles(t => land(t));
-  blobs(L, T * 1.45, 'rgba(90,200,230,.35)');
-  blobs(L, T * 1.1, '#46b3d6');
-  blobs(L, T * .92, 'rgba(255,255,255,.75)', 3);
-  // cliff face, then sand on top
-  blobs(L, T * .78, shade(th.sand, -.35), 7);
-  blobs(L, T * .78, th.sand);
-  for (let k = 0; k < L.length * 2; k++) { const [x, y] = L[Math.floor(r() * L.length)]; c.fillStyle = `rgba(120,90,40,${.12 + r() * .1})`; c.fillRect(x + (r() - .5) * T, y + (r() - .5) * T, 2, 2); }
-  // grass on inland tiles (everything not sand), with tufts
-  const G = tiles((t, x, y) => (t === 2 || t === 9 || t === 3) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => land(M.at(x + dx, y + dy))));
-  blobs(G, T * .74, shade(th.grass, -.18), 3);
-  blobs(G, T * .72, th.grass);
-  for (const [x, y] of G) { if (r() < .5) { c.fillStyle = r() < .5 ? th.grass2 : shade(th.grass, .08); c.beginPath(); c.ellipse(x + (r() - .5) * 20, y + (r() - .5) * 20, 8 + r() * 8, 5 + r() * 4, r() * 3, 0, 7); c.fill(); } }
-  c.strokeStyle = shade(th.grass, -.3); c.lineWidth = 1.2;
-  for (const [x, y] of G) if (r() < .55) { const tx = x + (r() - .5) * 26, ty = y + (r() - .5) * 26; c.beginPath(); c.moveTo(tx - 3, ty - 4); c.lineTo(tx, ty + 1); c.lineTo(tx + 3, ty - 4); c.moveTo(tx, ty + 1); c.lineTo(tx, ty - 5); c.stroke(); }
-  // paths with pebbles
-  const P = tiles(t => t === 3);
-  blobs(P, T * .58, shade(th.path, -.15), 2);
-  blobs(P, T * .55, th.path);
-  for (const [x, y] of P) for (let k = 0; k < 3; k++) { c.fillStyle = `rgba(255,255,255,${.15 + r() * .15})`; c.beginPath(); c.ellipse(x + (r() - .5) * 24, y + (r() - .5) * 24, 2 + r() * 2, 1.4, 0, 0, 7); c.fill(); }
-  // pier
+  if (L.length) {
+    blobs(L, T * 1.45, 'rgba(90,200,230,.35)');
+    blobs(L, T * 1.1, '#46b3d6');
+    blobs(L, T * .92, 'rgba(255,255,255,.75)', 3);
+    blobs(L, T * .78, shade(th.sand, -.35), 7);
+    blobs(L, T * .78, th.sand);
+    for (const [x, y, tx, ty] of L) for (let k = 0; k < 2; k++) { c.fillStyle = `rgba(120,90,40,${.12 + hsh(tx, ty, k) * .1})`; c.fillRect(x + (hsh(tx, ty, k + 3) - .5) * T, y + (hsh(tx, ty, k + 6) - .5) * T, 2, 2); }
+    const G = tiles((t, x, y) => (t === 2 || t === 9 || t === 3) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => land(M.at(x + dx, y + dy))));
+    blobs(G, T * .74, shade(th.grass, -.18), 3);
+    blobs(G, T * .72, th.grass);
+    for (const [x, y, tx, ty] of G) { if (hsh(tx, ty, 10) < .5) { c.fillStyle = hsh(tx, ty, 11) < .5 ? th.grass2 : shade(th.grass, .08); c.beginPath(); c.ellipse(x + (hsh(tx, ty, 12) - .5) * 20, y + (hsh(tx, ty, 13) - .5) * 20, 8 + hsh(tx, ty, 14) * 8, 5 + hsh(tx, ty, 15) * 4, hsh(tx, ty, 16) * 3, 0, 7); c.fill(); } }
+    c.strokeStyle = shade(th.grass, -.3); c.lineWidth = 1.2;
+    for (const [x, y, tx, ty] of G) if (hsh(tx, ty, 20) < .55) { const px = x + (hsh(tx, ty, 21) - .5) * 26, py = y + (hsh(tx, ty, 22) - .5) * 26; c.beginPath(); c.moveTo(px - 3, py - 4); c.lineTo(px, py + 1); c.lineTo(px + 3, py - 4); c.moveTo(px, py + 1); c.lineTo(px, py - 5); c.stroke(); }
+    const P = tiles(t => t === 3);
+    blobs(P, T * .58, shade(th.path, -.15), 2);
+    blobs(P, T * .55, th.path);
+    for (const [x, y, tx, ty] of P) for (let k = 0; k < 3; k++) { c.fillStyle = `rgba(255,255,255,${.15 + hsh(tx, ty, 30 + k) * .15})`; c.beginPath(); c.ellipse(x + (hsh(tx, ty, 33 + k) - .5) * 24, y + (hsh(tx, ty, 36 + k) - .5) * 24, 2 + hsh(tx, ty, 39 + k) * 2, 1.4, 0, 0, 7); c.fill(); }
+  }
+  const near = (x, y, w, h, m) => x + w > ox - m && x < ox + CHK + m && y + h > oy - m && y < oy + CHK + m;
   const d = I.dock;
-  oline(c, 1.6);
-  c.fillStyle = '#5a3418'; for (let y = d.y0; y <= d.y1; y += 2) { c.fillRect(d.x * T + 2, y * T + 20, 6, 18); c.fillRect((d.x + 2) * T - 8, y * T + 20, 6, 18); }
-  c.fillStyle = '#9a6a3a'; c.fillRect(d.x * T, d.y0 * T, 2 * T, (d.y1 - d.y0 + 1) * T); c.strokeRect(d.x * T, d.y0 * T, 2 * T, (d.y1 - d.y0 + 1) * T);
-  c.strokeStyle = '#6b3f1f'; c.lineWidth = 1.2; for (let y = d.y0 * T + 8; y < (d.y1 + 1) * T; y += 8) { c.beginPath(); c.moveTo(d.x * T, y); c.lineTo((d.x + 2) * T, y); c.stroke(); }
-  drawShip(c, (d.x + 1) * T, (d.y1 + 3.6) * T, 1.1);
-  for (const b of I.bld) drawBuilding(c, b, th);
-  [...M.deco].sort((a, b) => a.y - b.y).forEach(dd => drawTree(c, dd, dd.x * T, dd.y * T));
-  if (I.chest) { const [cx, cy] = I.chest; oline(c, 1.8); c.beginPath(); c.roundRect(cx * T - 20, cy * T - 16, 40, 26, [8, 8, 2, 2]); c.fillStyle = '#7a4a22'; c.fill(); c.stroke(); c.fillStyle = '#f2b632'; c.fillRect(cx * T - 20, cy * T - 7, 40, 4); c.strokeRect(cx * T - 20, cy * T - 7, 40, 4); c.beginPath(); c.roundRect(cx * T - 4, cy * T - 11, 8, 10, 2); c.fill(); c.stroke(); }
-  I.layer = cv;
+  if (near(d.x * T, d.y0 * T, 2 * T, (d.y1 - d.y0 + 6) * T, 200)) {
+    oline(c, 1.6);
+    c.fillStyle = '#5a3418'; for (let y = d.y0; y <= d.y1; y += 2) { c.fillRect(d.x * T + 2, y * T + 20, 6, 18); c.fillRect((d.x + 2) * T - 8, y * T + 20, 6, 18); }
+    c.fillStyle = '#9a6a3a'; c.fillRect(d.x * T, d.y0 * T, 2 * T, (d.y1 - d.y0 + 1) * T); c.strokeRect(d.x * T, d.y0 * T, 2 * T, (d.y1 - d.y0 + 1) * T);
+    c.strokeStyle = '#6b3f1f'; c.lineWidth = 1.2; for (let y = d.y0 * T + 8; y < (d.y1 + 1) * T; y += 8) { c.beginPath(); c.moveTo(d.x * T, y); c.lineTo((d.x + 2) * T, y); c.stroke(); }
+    drawShip(c, (d.x + 1) * T, (d.y1 + 3.6) * T, 1.1);
+  }
+  for (const b of I.bld) if (near(b.x * T, b.y * T, b.w * T, b.h * T, 90)) drawBuilding(c, b, th);
+  const ds = []; for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { const a = I.decoB.get(x + ',' + y); if (a) for (const dd of a) if (near(dd.x * T, dd.y * T, T, T, 110)) ds.push(dd); }
+  ds.sort((a, b) => a.y - b.y || a.x - b.x).forEach(dd => drawTree(c, dd, dd.x * T, dd.y * T));
+  if (I.chest && near(I.chest[0] * T - 20, I.chest[1] * T - 16, 40, 26, 10)) { const [ccx, ccy] = I.chest; oline(c, 1.8); c.beginPath(); c.roundRect(ccx * T - 20, ccy * T - 16, 40, 26, [8, 8, 2, 2]); c.fillStyle = '#7a4a22'; c.fill(); c.stroke(); c.fillStyle = '#f2b632'; c.fillRect(ccx * T - 20, ccy * T - 7, 40, 4); c.strokeRect(ccx * T - 20, ccy * T - 7, 40, 4); c.beginPath(); c.roundRect(ccx * T - 4, ccy * T - 11, 8, 10, 2); c.fill(); c.stroke(); }
+  I.chunks.set(key, cv);
+  while (I.chunks.size > CHK_MAX) I.chunks.delete(I.chunks.keys().next().value);
+  return cv;
+}
+// small overview map of the island (one pixel per two tiles)
+function islandMini(I){
+  if (I.mini) return I.mini;
+  const th = THEMES[I.theme], cv = document.createElement('canvas'); cv.width = MW / 2; cv.height = MH / 2;
+  const c = cv.getContext('2d'), img = c.createImageData(cv.width, cv.height), col = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const C = {0:[20, 90, 140], 1:col(th.sand), 2:col(th.grass), 3:col(th.path), 4:[150, 100, 60], 9:col(th.grass).map(v => v * .65)};
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { const t = I.map.at(x * 2, y * 2), cc = C[t] || C[2], o = (y * cv.width + x) * 4; img.data[o] = cc[0]; img.data[o + 1] = cc[1]; img.data[o + 2] = cc[2]; img.data[o + 3] = 255; }
+  c.putImageData(img, 0, 0);
+  c.fillStyle = '#6b3f1f'; for (const b of I.bld) c.fillRect(b.x / 2, b.y / 2, Math.max(2, b.w / 2), Math.max(2, b.h / 2));
+  return (I.mini = cv);
 }
 
-ISLANDS.forEach((I, i) => { I.map = buildIsland(I); });
+ISLANDS.forEach((I, i) => { scaleIsland(I, i); I.map = buildIsland(I); });
 
 // ---------------------------------------------------------------- state
 const S = {
@@ -721,7 +836,7 @@ function sanitize(s){
     hp:clamp(num(s.hp), 0, 9999), mhp:clamp(num(s.mhp), 0, 9999), dead:!!s.dead,
     ac:Array.isArray(s.ac) && s.ac.length === 3 ? s.ac.map(v => num(v) | 0) : null,
     hits:Array.isArray(s.hits) ? s.hits.slice(-16).filter(h => Array.isArray(h) && h.length === 4).map(h => [num(h[0]) | 0, num(h[1]) | 0, clamp(num(h[2]), 0, 400), h[3] ? 1 : 0]) : [],
-    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, 4), e:s.en.e.slice(0, 40).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
+    en:s.en && typeof s.en === 'object' && Array.isArray(s.en.e) ? {i:clamp(num(s.en.i) | 0, 0, 4), d:Array.isArray(s.en.d) ? s.en.d.slice(0, 600).map(v => num(v)) : [], e:s.en.e.slice(0, 100).filter(Array.isArray).map(a => a.slice(0, 10).map(v => num(v))), p:Array.isArray(s.en.p) ? s.en.p.slice(0, 60).filter(Array.isArray).map(a => a.slice(0, 6).map(v => num(v))) : []} : null,
     comps:Array.isArray(s.comps) ? s.comps.slice(0, 3).map(c => ({n:str(c && c.n, 30), lk:cleanLook(c && c.lk), f:c && FRUIT[c.f] ? c.f : '', fc:c && HEX.test(c.fc) ? c.fc : ''})) : [], bg:str(s.bg, 90), st:str(s.st, 40), dr:str(s.dr, 70), lk:cleanLook(s.lk), boulders:Array.isArray(s.boulders) ? s.boulders.filter(b => Number.isInteger(b) && b >= 0 && b < 5).slice(0, 5) : [], intro:!!s.intro};
 }
 function myState(){
@@ -1028,6 +1143,7 @@ const meLook = () => toLook(S.me.lk);
 function talkTo(npc){
   const I = ISLANDS[S.me.isl], c = CH[S.me.char], L = (text, who = npc.name, look = npc.look) => ({who, text, look});
   const P = S.prog;
+  if (npc.lines) { const k = (npc.said = ((npc.said == null ? Math.floor(Math.random() * npc.lines.length) : npc.said) + 1) % npc.lines.length); say([L(npc.lines[k])]); return; }
   if (npc.id === 'perla') {
     if (!P.intro) {
       say([L('Ahoy, giovane ' + S.me.cust.rl.toLowerCase() + '! ' + (S.me.cust.fruit ? 'Hai l\'aria di chi ha mangiato un ' + (S.me.pc.fruit || '').split(' (')[0] + '... ' : '') + 'Siediti, ti racconto una leggenda.'),
@@ -1122,9 +1238,16 @@ function interactables(){
   for (const n of I.npcs) out.push({kind:'npc', x:n.x * T, y:n.y * T, label:'Parla con ' + n.name, go:() => talkTo(n), n});
   if (S.prog.intro) for (const q of questHere()) if (S.prog.q[q.k] === 1) { const [sx, sy] = I.spots[q.spot]; out.push({kind:'spot', x:sx * T, y:sy * T, label:'Raccogli', go:() => interactSpot(q)}); }
   I.faros.forEach((f, i) => out.push({kind:'faro', x:f[0], y:f[1], label:'Riposa al faro', go:() => restAt(i)}));
+  I.caches.forEach(([x, y], k) => { if (!(S.prog.caches || {})[S.me.isl + ':' + k]) out.push({kind:'cache', x:x * T, y:y * T + 8, label:'Apri il baule', go:() => openCache(k)}); });
   out.push({kind:'ship', x:(I.dock.x + 1) * T, y:(I.dock.y1 - .5) * T, label:'Sali sulla nave', go:openMap});
   if (I.chest) out.push({kind:'chest', x:I.chest[0] * T, y:(I.chest[1] + 1) * T, label:'Apri il forziere', go:openChest});
   return out;
+}
+function openCache(k){
+  const isl = S.me.isl, g = 25 + isl * 20 + Math.floor(hsh(isl, k, 7) * 50);
+  S.prog.caches = S.prog.caches || {}; S.prog.caches[isl + ':' + k] = 1;
+  S.prog.gold = (S.prog.gold || 0) + g; saveProg();
+  num('+' + g + ' dobloni', S.me.x, S.me.y - 60, '#f2b632'); toast('Un baule dimenticato: ' + g + ' dobloni! (' + Object.keys(S.prog.caches).filter(c => c.startsWith(isl + ':')).length + '/' + ISLANDS[isl].caches.length + ' su quest\'isola)');
 }
 function nearest(){
   let best = null, bd = perk.reach(S.me);
@@ -1198,6 +1321,7 @@ addEventListener('keydown', e => {
   if (k === 'f') { doAct('skill'); return; }
   if (k === 'escape') { $('map').classList.add('hide'); S.me.vote = null; return; }
   if (k === 'shift') { dash(); return; }
+  if (k === 'm') { $('mini').classList.toggle('big'); return; }
   S.keys[k] = true; S.target = null;
 });
 addEventListener('keyup', e => { S.keys[e.key.toLowerCase()] = false; });
@@ -1335,11 +1459,11 @@ const ETYPES = {
   barbacenere:{n:'Barbacenere, Imperatore dei Mari', boss:true, hp:1600, sp:90, dmg:28, r:26, reach:70, aggro:320, gold:2000, scale:2.1, moves:['slam', 'charge', 'ring', 'shards', 'swing'], look:{skin:'#b07a50', hair:'#3a3a3a', shirt:'#1a1a1a', pants:'#3a1a1a', hat:'tricorn', hatc:'#111', wp:'ancora', ex:'beard'}, fc:'#ff7a2a'},
 };
 const SPAWNS = [
-  {list:[['bandito', 3]], boss:['ruggine', [40, 14]]},
-  {list:[['spora', 5], ['bandito', 2]], boss:['madre', [33, 9]]},
-  {list:[['mozzo', 4], ['fuciliere', 3]], boss:['ferraglia', [40, 17]]},
-  {list:[['lupo', 5], ['mozzo', 2]], boss:['zanna', [34, 13]]},
-  {list:[['scheletro', 6]], boss:['barbacenere', [25, 18]]},
+  {list:[['bandito', 3]], boss:['ruggine']},
+  {list:[['spora', 5], ['bandito', 2]], boss:['madre']},
+  {list:[['mozzo', 4], ['fuciliere', 3]], boss:['ferraglia']},
+  {list:[['lupo', 5], ['mozzo', 2]], boss:['zanna']},
+  {list:[['scheletro', 6]], boss:['barbacenere']},
 ];
 const MOVES = {
   swing:{wind:.6, act:.15, rec:.6, range:1},
@@ -1350,22 +1474,38 @@ const MOVES = {
   shot:{wind:.8, act:.1, rec:1.2, range:1},
 };
 const MOVE_CODE = Object.keys(MOVES), ST = ['idle', 'chase', 'wind', 'act', 'rec', 'stag', 'dead'];
-// reachable tiles from each dock, for spawns, lighthouses and bosses
+// reachable tiles from each dock, for spawns, lighthouses, treasure and bosses
 ISLANDS.forEach((I, i) => {
-  const M = I.map, seen = new Set(), st = [[I.dock.x, I.dock.y0]];
+  const M = I.map, seen = new Uint8Array(MW * MH), st = [I.dock.y0 * MW + I.dock.x];
   const ok = (x, y) => { const t = M.at(x, y); return t !== 0 && t !== 9 && !(I.cave && Math.floor(I.cave.x) === x && Math.floor(I.cave.y) === y); };
-  seen.add(I.dock.y0 * MW + I.dock.x);
-  while (st.length) { const [x, y] = st.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = ny * MW + nx; if (!seen.has(k) && ok(nx, ny)) { seen.add(k); st.push([nx, ny]); } } }
-  const tiles = [...seen].map(k => [k % MW, Math.floor(k / MW)]).filter(([x, y]) => M.at(x, y) !== 4);
+  seen[st[0]] = 1;
+  while (st.length) { const k = st.pop(), x = k % MW, y = (k - x) / MW; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (ok(nx, ny) && !seen[ny * MW + nx]) { seen[ny * MW + nx] = 1; st.push(ny * MW + nx); } } }
+  const tiles = []; for (let k = 0; k < MW * MH; k++) if (seen[k] && M.g[k] !== 4) tiles.push([k % MW, Math.floor(k / MW)]);
   const snap = (tx, ty) => { let b = tiles[0], bd = 1e9; for (const t of tiles) { const d = dist(t[0], t[1], tx, ty); if (d < bd) { bd = d; b = t; } } return [(b[0] + .5) * T, (b[1] + .5) * T]; };
   const sp = SPAWNS[i], r = rng(I.seed + 99), dock = [I.dock.x, I.dock.y0];
-  const boss = snap(...sp.boss[1]);
-  I.faros = [[(I.dock.x - 1) * T, (I.dock.y0 - .3) * T], snap(sp.boss[1][0] + (dock[0] - sp.boss[1][0]) * .35, sp.boss[1][1] + (dock[1] - sp.boss[1][1]) * .35)];
-  const far = tiles.filter(([x, y]) => dist(x, y, ...dock) > 9 && I.npcs.every(n => dist(x, y, n.x, n.y) > 5) && dist(x * T, y * T, ...boss) > 6 * T && dist(x * T, y * T, ...I.faros[1]) > 4 * T);
+  const boss = snap(...I.bossAt), bt = [boss[0] / T, boss[1] / T];
+  I.faros = [[(I.dock.x - 1) * T, (I.dock.y0 - .3) * T], snap(bt[0] + (dock[0] - bt[0]) * .12, bt[1] + (dock[1] - bt[1]) * .12), ...I.villages.map(v => [v.faro[0] * T, v.faro[1] * T])];
+  I.faroNames = ['Faro del Molo', 'Faro della Sfida', ...I.villages.map(v => 'Faro di ' + v.name)];
+  const safe = [[...dock, 30], ...I.villages.map(v => [v.x, v.y, 22]), ...I.npcs.filter(n => !n.lines).map(n => [n.x, n.y, 8]), [...bt, 14], [I.faros[1][0] / T, I.faros[1][1] / T, 8]];
+  const cand = tiles.filter(([x, y]) => safe.every(([sx, sy, rad]) => Math.abs(x - sx) > rad || Math.abs(y - sy) > rad));
+  // enemies: packs spread over the wild, more of them than in a village-sized island
+  const bag = []; for (const [type, cnt] of sp.list) for (let k = 0; k < cnt; k++) bag.push(type);
   I.spawns = [];
-  let id = i * 100;
-  for (const [type, cnt] of sp.list) for (let k = 0; k < cnt && far.length; k++) { const j = Math.floor(r() * far.length), [x, y] = far.splice(j, 1)[0]; I.spawns.push({id:id++, type, x:(x + .5) * T, y:(y + .5) * T}); }
-  I.spawns.push({id:i * 100 + 99, type:sp.boss[0], x:boss[0], y:boss[1]});
+  const N = Math.min(320, Math.round(cand.length / 420)), taken = new Set();
+  let id = i * 1000;
+  for (let k = 0; k < N * 3 && I.spawns.length < N; k++) {
+    const [x, y] = cand[Math.floor(r() * cand.length)], key = (x >> 3) + ',' + (y >> 3);
+    if (taken.has(key)) continue; taken.add(key);
+    I.spawns.push({id:id++, type:bag[Math.floor(r() * bag.length)], x:(x + .5) * T, y:(y + .5) * T});
+  }
+  I.spawns.push({id:i * 1000 + 999, type:sp.boss[0], x:boss[0], y:boss[1]});
+  // forgotten chests full of doubloons
+  I.caches = [];
+  for (let k = 0; k < 3000 && I.caches.length < 30; k++) {
+    const [x, y] = cand[Math.floor(r() * cand.length)];
+    if (I.caches.some(([cx, cy]) => dist(cx, cy, x, y) < 30)) continue;
+    I.caches.push([x + .5, y + .5]);
+  }
 });
 
 // --- my combat stats (character stats + levels bought at lighthouses)
@@ -1458,7 +1598,8 @@ function applyHit(eid, dmg, heavy){
 // compact form sent over the network
 function simPacket(){
   if (!SIM) return null;
-  return {i:SIM.isl, e:SIM.en.map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty)]),
+  const I = ISLANDS[SIM.isl], act = SIM.en.filter(e => e.st !== 6 && (e.st !== 0 || e.hp < ETYPES[e.type].hp || Math.abs(e.x - e.hx) + Math.abs(e.y - e.hy) > 4));
+  return {i:SIM.isl, d:SIM.en.filter(e => e.st === 6).map(e => e.id).slice(0, 600), e:act.slice(0, 100).map(e => [e.id, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.st, Math.round(e.a * 100), e.n, e.mv, Math.round(e.tx), Math.round(e.ty)]),
     p:SIM.proj.slice(0, 60).map(p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), Math.round(p.dmg)])};
 }
 // what everyone sees: refresh EV from the simulation or from the warden's packet
@@ -1473,7 +1614,11 @@ function refreshView(dt){
     const w = wid && S.peers.get(wid);
     if (w && w.en && w.en.i === isl) { if (w.en !== lastPkt) { lastPkt = w.en; pktAt = performance.now(); } }
     if (lastPkt && lastPkt.i === isl) {
-      list = lastPkt.e.map(a => ({id:a[0], type:(ISLANDS[isl].spawns.find(s => s.id === a[0]) || {}).type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9]})).filter(e => ETYPES[e.type]);
+      const I = ISLANDS[isl], byId = new Map(I.spawns.map(sp => [sp.id, sp])), out = new Map();
+      for (const sp of I.spawns) out.set(sp.id, {id:sp.id, type:sp.type, x:sp.x, y:sp.y, hp:ETYPES[sp.type].hp, st:0});
+      for (const id of lastPkt.d || []) { const e = out.get(id); if (e) { e.st = 6; e.hp = 0; } }
+      for (const a of lastPkt.e) { const sp = byId.get(a[0]); if (sp) out.set(a[0], {id:a[0], type:sp.type, x:a[1], y:a[2], hp:a[3], st:a[4], a:a[5] / 100, n:a[6], mv:a[7], tx:a[8], ty:a[9]}); }
+      list = [...out.values()];
       const age = (performance.now() - pktAt) / 1000;
       proj = lastPkt.p.map(a => ({id:a[0], x:a[1] + a[3] * age, y:a[2] + a[4] * age, vx:a[3], vy:a[4], dmg:a[5]}));
     }
@@ -1481,8 +1626,8 @@ function refreshView(dt){
   if (!list) { list = ISLANDS[isl].spawns.map(sp => ({...freshEnemy(sp)})); proj = []; }
   for (const e of list) {
     const v = EV.get(e.id);
-    if (!v || v.isl !== isl) { EV.set(e.id, {...e, isl, rx:e.x, ry:e.y, flash:0, seenN:e.n}); continue; }
-    if (e.n !== v.n) enemyStrike(v, e);
+    if (!v || v.isl !== isl) { EV.set(e.id, {a:Math.PI / 2, n:0, mv:0, tx:e.x, ty:e.y, ...e, isl, rx:e.x, ry:e.y, flash:0, seenN:e.n}); continue; }
+    if (e.n != null && e.n !== v.n) enemyStrike(v, e);
     if (e.st === 6 && v.st !== 6) enemyDied(e);
     Object.assign(v, e);
   }
@@ -1633,7 +1778,9 @@ function actMove(){ const A = CB.act; if (CB.dead > 0) return 0; if (!A) return 
 // --- lighthouses: rest, refill, level up
 function restAt(f){
   const I = ISLANDS[S.me.isl];
-  S.prog.rest = {isl:S.me.isl, f}; saveProg(); resetCombat();
+  S.prog.rest = {isl:S.me.isl, f}; S.prog.faros = S.prog.faros || {};
+  if (!S.prog.faros[S.me.isl + ':' + f]) { S.prog.faros[S.me.isl + ':' + f] = 1; toast('Hai acceso il ' + I.faroNames[f] + '!'); }
+  saveProg(); resetCombat();
   openLevel();
 }
 function lvlCost(){ const n = Object.values(S.prog.lvl || {}).reduce((a, b) => a + b, 0) / 2; return Math.round(40 + n * 25); }
@@ -1641,8 +1788,15 @@ function openLevel(){
   const box = $('lvl'), s = myStats(), cost = lvlCost();
   $('lvlgold').textContent = (S.prog.gold || 0) + ' dobloni · un livello costa ' + cost;
   $('lvlrows').innerHTML = CR.STATS.map(([k, n]) => `<div class="srow" data-k="${k}"><b>${n}</b><span></span><div class="bar"><i style="width:${s[k]}%"></i></div><button type="button" data-k="${k}" ${(S.prog.gold || 0) < cost ? 'disabled' : ''}>+2</button><span class="val">${s[k]}</span></div>`).join('');
+  const I = ISLANDS[S.me.isl], lit = I.faros.map((f, i) => i).filter(i => (S.prog.faros || {})[S.me.isl + ':' + i] && !(S.prog.rest && S.prog.rest.isl === S.me.isl && S.prog.rest.f === i));
+  $('lvltravel').innerHTML = lit.length ? '<b>Viaggia verso un faro acceso</b><div>' + lit.map(i => `<button type="button" data-f="${i}">${esc(I.faroNames[i])}</button>`).join('') + '</div>' : '<small>Accendi altri fari riposandoci: poi potrai viaggiare tra loro da qui.</small>';
   box.classList.remove('hide');
 }
+$('lvltravel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-f]'); if (!b) return; const f = +b.dataset.f, I = ISLANDS[S.me.isl];
+  S.me.x = I.faros[f][0] + 20; S.me.y = I.faros[f][1] + 24; S.target = null; S.prog.rest = {isl:S.me.isl, f}; saveProg();
+  $('lvl').classList.add('hide'); toast('Sei arrivato al ' + I.faroNames[f] + '.');
+});
 $('lvlrows').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return; const cost = lvlCost();
   if ((S.prog.gold || 0) < cost) return;
@@ -1735,6 +1889,7 @@ function drawCombatWorld(t){
   const m = S.me, I = ISLANDS[m.isl];
   // lighthouses
   I.faros.forEach(([fx, fy], i) => {
+    if (!inView(fx, fy, 60)) return;
     const lit = S.prog.rest && S.prog.rest.isl === m.isl && S.prog.rest.f === i;
     ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.4;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(fx, fy, 13, 4.5, 0, 0, 7); ctx.fill();
@@ -1758,6 +1913,17 @@ function drawCombatWorld(t){
       const k = .5 + Math.sin(t / 300) * .15, g = ctx.createRadialGradient(fx, fy - 45, 2, fx, fy - 45, 46); g.addColorStop(0, `rgba(255,227,106,${k})`); g.addColorStop(1, 'rgba(255,227,106,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy - 45, 46, 0, 7); ctx.fill();
       const a = t / 900; ctx.fillStyle = 'rgba(255,240,170,.18)'; for (const o of [0, Math.PI]) { ctx.beginPath(); ctx.moveTo(fx, fy - 45); ctx.arc(fx, fy - 45, 90, a + o - .15, a + o + .15); ctx.closePath(); ctx.fill(); }
     } else { ctx.fillStyle = 'rgba(255,140,60,.8)'; ctx.beginPath(); ctx.arc(fx, fy - 44, 1.6 + Math.sin(t / 200) * .4, 0, 7); ctx.fill(); }
+    ctx.restore();
+  });
+  // forgotten chests
+  I.caches.forEach(([x, y], k) => {
+    if ((S.prog.caches || {})[m.isl + ':' + k] || !inView(x * T, y * T)) return;
+    const X = x * T, Y = y * T + 8;
+    ctx.save(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(X, Y + 2, 15, 4, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(X - 13, Y - 18, 26, 18, [6, 6, 2, 2]); ctx.fillStyle = '#7a4a22'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c9a23a'; ctx.fillRect(X - 13, Y - 11, 26, 3); ctx.strokeRect(X - 13, Y - 11, 26, 3); ctx.fillRect(X - 2.5, Y - 13, 5, 6); ctx.strokeRect(X - 2.5, Y - 13, 5, 6);
+    ctx.fillStyle = `rgba(255,236,150,${.5 + Math.sin(t / 300 + k) * .4})`; ctx.beginPath(); ctx.arc(X + 9, Y - 20, 1.8, 0, 7); ctx.fill();
     ctx.restore();
   });
   // my wreck with the doubloons
@@ -1839,23 +2005,47 @@ function drawHUD(t){
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 const sailTime = () => crew().some(p => ['Navigatore', 'Timoniere'].includes(p.rl) || ['Navigatore', 'Timoniere'].includes(p.rl2)) ? 1.6 : 2.8;
+// ---------------------------------------------------------------- island minimap
+$('mini').addEventListener('click', () => $('mini').classList.toggle('big'));
+let miniAt = 0;
+function drawMini(t){
+  if (t - miniAt < 150) return; miniAt = t;
+  const cv = $('mini'), c = cv.getContext('2d'), I = ISLANDS[S.me.isl], sc = cv.width / (MW * T);
+  c.imageSmoothingEnabled = false; c.drawImage(islandMini(I), 0, 0, cv.width, cv.height);
+  const P = (x, y, r, col, ring) => { c.beginPath(); c.arc(x * sc, y * sc, r, 0, 7); c.fillStyle = col; c.fill(); if (ring) { c.strokeStyle = ring; c.lineWidth = 1.5; c.stroke(); } };
+  c.font = 'bold 8px Nunito, sans-serif'; c.textAlign = 'center';
+  for (const v of I.villages) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(v.name, v.x * T * sc + .5, (v.y - 12) * T * sc + .5); c.fillStyle = '#fff'; c.fillText(v.name, v.x * T * sc, (v.y - 12) * T * sc); }
+  I.faros.forEach(([x, y], i) => P(x, y, 2.5, (S.prog.faros || {})[S.me.isl + ':' + i] ? '#ffe36a' : '#8a8a8a', '#1d120a'));
+  if (!(S.prog.bosses || {})[S.me.isl]) { const b = I.spawns[I.spawns.length - 1]; c.fillStyle = '#e8452c'; c.font = 'bold 11px sans-serif'; c.fillText('☠', b.x * sc, b.y * sc + 4); }
+  const o = objective(); if (o) P(o.x, o.y, 3 + Math.sin(t / 200) * 1.2, '#ff4fa0', '#fff');
+  for (const p of S.peers.values()) if (p.isl === S.me.isl && !S.sailing) P(p.x, p.y, 3, p.color || '#4fc3f7', '#fff');
+  P(S.me.x, S.me.y, 3.5, '#ffffff', '#1d120a');
+}
 // ---------------------------------------------------------------- render
 let confetti = 0; const conf = [];
+const VIEW = {x0:0, y0:0, x1:0, y1:0}, inView = (x, y, m = 0) => x > VIEW.x0 - m && x < VIEW.x1 + m && y > VIEW.y0 - m && y < VIEW.y1 + m;
 function render(t){
   const m = S.me, I = ISLANDS[m.isl];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#1a6fa3'; ctx.fillRect(0, 0, W, H);
   if (S.sailing) { renderSailing(t); return; }
+  drawMini(t);
   cam.x = clamp(m.x, W / 2 / zoom - 64, MW * T - W / 2 / zoom + 64); cam.y = clamp(m.y, H / 2 / zoom - 64, MH * T - H / 2 / zoom + 64);
   if (W / zoom > MW * T) cam.x = MW * T / 2; if (H / zoom > MH * T) cam.y = MH * T / 2;
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   // animated water sparkles behind layer edges
   if (CB.shake > 0) ctx.translate((Math.random() - .5) * 8, (Math.random() - .5) * 8);
-  ctx.drawImage(I.layer, 0, 0);
+  const vw = W / zoom, vh = H / zoom;
+  VIEW.x0 = cam.x - vw / 2 - 80; VIEW.y0 = cam.y - vh / 2 - 80; VIEW.x1 = cam.x + vw / 2 + 80; VIEW.y1 = cam.y + vh / 2 + 120;
+  const cx0 = Math.max(0, Math.floor((cam.x - vw / 2) / CHK)), cx1 = Math.min(Math.ceil(MW * T / CHK) - 1, Math.floor((cam.x + vw / 2) / CHK));
+  const cy0 = Math.max(0, Math.floor((cam.y - vh / 2) / CHK)), cy1 = Math.min(Math.ceil(MH * T / CHK) - 1, Math.floor((cam.y + vh / 2) / CHK));
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) ctx.drawImage(islandChunk(I, cx, cy), cx * CHK - 1, cy * CHK - 1);
+  // warm up one chunk just outside the view each frame
+  for (let cy = cy0 - 1, done = false; cy <= cy1 + 1 && !done; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) if (cx >= 0 && cy >= 0 && cx * CHK < MW * T && cy * CHK < MH * T && !I.chunks.has(cx + ',' + cy)) { islandChunk(I, cx, cy); done = true; break; }
   drawCombatWorld(t);
   const wav = t / 1000;
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 14; i++) { const x = ((i * 397 + wav * 20) % (MW * T)), y = (i * 211) % (MH * T); if (I.map.at(Math.floor(x / T), Math.floor(y / T)) === 0) { ctx.beginPath(); ctx.arc(x, y + Math.sin(wav + i) * 3, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } }
+  for (let i = 0; i < 14; i++) { const x = VIEW.x0 + ((i * 397 + wav * 20) % (VIEW.x1 - VIEW.x0)), y = VIEW.y0 + (i * 211) % (VIEW.y1 - VIEW.y0); if (I.map.at(Math.floor(x / T), Math.floor(y / T)) === 0) { ctx.beginPath(); ctx.arc(x, y + Math.sin(wav + i) * 3, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } }
   // boulder
   if (I.cave && !S.boulders[m.isl]) {
     const bx = I.cave.x * T, by = (I.cave.y + .7) * T, sh = S.push > 0 ? Math.sin(t / 30) * 2 : 0;
@@ -1864,7 +2054,7 @@ function render(t){
   }
   // entities
   const ents = [];
-  for (const n of I.npcs) ents.push({y:n.y * T, draw:() => {
+  for (const n of I.npcs) if (inView(n.x * T, n.y * T)) ents.push({y:n.y * T, draw:() => {
     drawPirate(ctx, n.x * T, n.y * T, n.look, 0, t / 600, 1);
     label(n.name, n.x * T, n.y * T + 14, '#f6e7c1', '#6b3f1f');
     if (S.prog.intro || n.id === 'perla') {
@@ -1882,7 +2072,7 @@ function render(t){
     if (!p.dead) ents.push({y:sm.y, draw:() => drawPlayer(sm.x, sm.y, p, sm.ph, false, id)});
     compEnts(ents, id, sm.x, sm.y, p.comps, sm.ph, t);
   }
-  for (const v of EV.values()) ents.push({y:v.ry, draw:() => drawEnemy(v, t)});
+  for (const v of EV.values()) if (inView(v.rx, v.ry, 60)) ents.push({y:v.ry, draw:() => drawEnemy(v, t)});
   if (CB.dead <= 0) ents.push({y:m.y, draw:() => { if (CB.inv > 0 && CB.act && CB.act.k === 'roll') ctx.globalAlpha = .6; drawPlayer(m.x, m.y, myState(), m.phase || 0, true, S.me.id); ctx.globalAlpha = 1; if (CB.act) drawAction(m.x, m.y, ['light', 'heavy', 'roll', 'heal', 'skill'].indexOf(CB.act.k), CB.act.ang, CB.act.t / CB.act.dur); }});
   compEnts(ents, 'me', m.x, m.y, S.me.comps, m.phase || 0, t);
   ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());

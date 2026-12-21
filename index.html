@@ -87,6 +87,10 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 #hud{position:fixed;left:10px;top:10px;right:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;align-items:flex-start}
 .panel{background:rgba(246,231,193,.94);border:3px solid var(--wood);border-radius:12px;padding:8px 12px;pointer-events:auto;box-shadow:0 4px 0 rgba(0,0,0,.25)}
 #where h2{font-size:26px;color:var(--wood)}
+#mini{display:block;width:220px;height:167px;margin-top:8px;border:3px solid var(--wood);border-radius:10px;background:#145a8c;pointer-events:auto;cursor:pointer;image-rendering:pixelated}
+#mini.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,120vh);height:auto;aspect-ratio:250/190;z-index:30;border-width:5px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#lvltravel{margin-top:12px}#lvltravel div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#lvltravel button{font-size:14px;padding:6px 10px}
+@media (max-width:700px){#mini{width:150px;height:114px}}
 #code{font-weight:800;font-size:14px;cursor:pointer}
 #code b{font-size:18px;letter-spacing:2px;color:var(--red)}
 #crew{margin-top:6px;font-size:13px;display:grid;gap:2px}
@@ -233,7 +237,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 </div>
 
 <div id="hud" class="hide">
-  <div class="panel" id="where"><h2 id="isl">Porto Ancora</h2><div id="code" title="Clicca per copiare il link">Stanza <b id="codev"></b> · copia link</div><div id="crew"></div></div>
+  <div class="panel" id="where"><h2 id="isl">Porto Ancora</h2><div id="code" title="Clicca per copiare il link">Stanza <b id="codev"></b> · copia link</div><div id="crew"></div><canvas id="mini" width="250" height="190" title="Mappa dell'isola (M)"></canvas></div>
   <div class="panel" id="log"><h3>Diario <button id="logbtn" class="alt">apri</button></h3><div class="body"><div class="goal" id="goal"></div><ul id="steps"></ul></div></div>
 </div>
 <button id="act" class="hide" style="bottom:170px">Parla (E)</button>
@@ -247,7 +251,7 @@ fieldset label{margin-top:8px}fieldset input+input,fieldset select+input{margin-
 <div id="sail" class="hide"><h2 id="sailt">Si salpa!</h2></div>
 <div id="end" class="hide"><div class="sheet"><h2>Ciurma leggendaria!</h2><p id="endt"></p><button id="endok">Continua a esplorare</button></div></div>
 <div id="card" class="hide" role="dialog"><canvas id="cardc" width="110" height="130"></canvas><div style="flex:1"><h3 id="cardn"></h3><div id="cardt"></div><button id="cardok" class="alt" style="margin-top:8px">Chiudi</button></div></div>
-<div id="lvl" class="hide" role="dialog"><div class="sheet"><h2>Il faro</h2><p>Hai riposato: vita e rum ricaricati, e tornerai qui se affondi. Spendi i dobloni per diventare più forte.</p><p id="lvlgold" style="font-weight:800"></p><div id="lvlrows"></div><button id="lvlok" style="margin-top:10px">Riprendi il viaggio</button></div></div>
+<div id="lvl" class="hide" role="dialog"><div class="sheet"><h2>Il faro</h2><p>Hai riposato: vita e rum ricaricati, e tornerai qui se affondi. Spendi i dobloni per diventare più forte.</p><p id="lvlgold" style="font-weight:800"></p><div id="lvlrows"></div><div id="lvltravel"></div><button id="lvlok" style="margin-top:10px">Riprendi il viaggio</button></div></div>
 <div id="pad" class="hide"><button data-a="light">Colpo</button><button data-a="heavy">Pesante</button><button data-a="roll" class="alt">Schiva</button><button data-a="heal" class="alt">Rum</button><button data-a="skill" class="alt">Frutto</button></div>
 <div id="toast"></div>
 
