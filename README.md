@@ -30,6 +30,11 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
 - `node tools/check_places.js` checks grounds, stairs, doors and locks
 
+## Online
+- `net.js`: rooms. The host waits on two roads: direct (WebRTC through the free PeerJS server) and relay (`relay.js`, public MQTT servers over secure WebSocket). A guest tries the direct one, and after 4 seconds, or as soon as it fails, the relay too. The first that answers is kept
+- The relay servers are free test services (EMQX, HiveMQ, Mosquitto) with no promise about uptime. All three are tried. Messages are encrypted with a key made from the room code, but the code is short: do not treat it as private. For guaranteed service, use a relay of your own and put its address in `SERVERS`
+- `node tools/stamp.js` before every release: it stamps the file names in the pages, so a browser never mixes old and new files
+
 ## Shops
 - `shops.js`: categories and their catalogues, `PRICE`, `RARITY` (chance per restock, pieces), `LEGENDS` (weapons with a name, their price and the story flags that must be set before one can ever be sold), `DEFAULT_STOCK_REFRESH_HOURS = 6`. No screen, no money, no network
 - The stock is drawn from shop id + world seed + time window (UTC), then saved. Closing, reloading or travelling never draws it again. Every shop has its own hours; a shop can have its own `refresh`
