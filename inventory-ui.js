@@ -143,7 +143,7 @@ window.INVUI = (() => {
     if (d.cat === 'armor') h += `<table><tr><td>Slot</td><td>${d.part[0].toUpperCase() + d.part.slice(1)}</td></tr><tr><td>Defense</td><td>+${d.def}</td></tr><tr><td>Poise</td><td>+${d.poise}</td></tr><tr><td>Weight</td><td>${d.weight}</td></tr></table>`;
     if (d.passive) h += `<p class="eff"><b>Passive.</b> ${esc(d.passive)}</p>`;
     if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at campfires)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:#9a887b">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
-    if (d.cat === 'material') h += `<p class="eff">Crafting material. Weaponsmiths and shipwrights will want these once you reach a town.</p>`;
+    if (d.cat === 'material') h += `<p class="eff">Crafting material. Nothing uses it yet: smiths and shipwrights will ask for it in a later chapter.</p>`;
     if (d.cat === 'quest') h += `<p class="eff">Quest item. It can't be dropped.</p>`;
     if (S.inspect) h += `<p style="font-size:15px;color:#9a887b;border-top:1px dashed rgba(58,33,14,.4);padding-top:6px">Item id: ${esc(d.id)} · ${g.ITEMS.isStack(d) ? 'stacks up to ' + d.stack : 'does not stack'}${d.noDrop ? ' · cannot be dropped' : ''}${e && g.inv.slotOf(e.uid) ? ' · equipped in ' + g.inv.slotOf(e.uid) : ''}</p>`;
     return h + '</div>';
@@ -308,5 +308,5 @@ window.INVUI = (() => {
     }
   }
   G() && G().IN.onDevice(() => S.isOpen && render());
-  return { get isOpen() { return S.isOpen; }, open, close, tick, state: S, render };
+  return { get isOpen() { return S.isOpen; }, open, close, tick, state: S, render, css, detail, icon };
 })();

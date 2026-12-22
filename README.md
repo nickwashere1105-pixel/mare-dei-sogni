@@ -30,13 +30,23 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
 - `node tools/check_places.js` checks grounds, stairs, doors and locks
 
+## Shops
+- `shops.js`: categories and their catalogues, `PRICE`, `RARITY` (chance per restock, pieces), `LEGENDS` (weapons with a name, their price and the story flags that must be set before one can ever be sold), `DEFAULT_STOCK_REFRESH_HOURS = 6`. No screen, no money, no network
+- The stock is drawn from shop id + world seed + time window (UTC), then saved. Closing, reloading or travelling never draws it again. Every shop has its own hours; a shop can have its own `refresh`
+- `rooms.js`: the inside of a building as a place, with its two doors (`ROOMS.add`, `ROOMS.house`). `shop-ui.js`: the window. `game.js`, section SHOPS: purse, save, room
+- To open a legendary blade: `GAME.setFlag('canon.yoru.free')` from the story step that takes it from its owner. Without its flag it stays in the pool, locked
+- Online the host keeps the counters. A guest asks with a request id that is saved first: a repeated or interrupted request is answered once. Guests pay from their own purse, so the host has to trust the amount they declare
+- Limits: there is no server, so stock is shared inside a room and never between separate games. The clock is the one of the computer: moving it forward brings the next stock early (moving it back does nothing). Only a server with its own time could prevent that
+- `node tools/check_shops.js` checks the tables and counts what comes out in 100,000 restocks
+
 ## Sabaody Archipelago
 Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data.js`; `false` takes the ship away). Two sections can be walked: Arrival Shore (groves 41-42) and Tourist District (40, 43-49).
-- `sabaody-data.js`: the facts. 79 groves, districts, landmarks, sections and their bridges, `DOORS`, `FOES`
+- `sabaody-data.js`: the facts. `CHART` and `BRIDGES` are the grove map of the series: established geography. Sections may only be linked where the chart has a crossing, or where one round was cut in two to keep maps small (`kind()` says which). `SHOPS`: the houses you can enter. Then 79 groves, districts, landmarks, `DOORS`, `FOES`
+- `folk.js`: the people of the streets, their walk and what they do near a fight. Only pictures: nobody hits them, they stop nobody, each player sees their own
 - `sabaody.js`: the shapes. `board()` draws a map with `land`, `road`, `trunk`, `block`, `rect`; one function for each section, with its `decor` (lamps, stalls, bubbles…) and `folk` (people of the streets, without names). A new section: write its function, add it to `BUILT`, open its doors
 - `sabaody-art.js`: how it looks. Water, ground, giant mangroves, roots, houses, all painted by code when you enter. `bubbles.js`: a fixed pool of at most 84. `SABAODY-ART.md`: the rules of the style and the plan for the districts still to build
 - `nav.js`: how enemies find their way in places with walls, water or levels. One distance field per goal, shared by all enemies and kept until the goal changes tile; a second grid for wide bodies. `game.js`, section ENEMY AI, decides when to hunt, search and go home (`MIND`). Open ground like Dawn Island does not use it
-- `node tools/check_sabaody.js` checks the facts, `node tools/check_places.js` the shapes: everything reachable, no traps, room for giants, no enemy near an arrival
+- `node tools/check_sabaody.js` checks the facts and the geography, `node tools/check_places.js` the shapes: everything reachable, no traps, room for giants, no enemy near an arrival
 
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later

@@ -27,20 +27,41 @@ window.SABAODY = (() => {
     66: { id: 'base', name: 'Marine base', sure: true },
   };
 
-  // SECTIONS (draft, Step 2 decides): the maps you really walk on, one loaded at a time. Every grove belongs to exactly one.
-  // links = where its bridges go · first: true = needed by the main route of the roadmap
+  // CHART: where the groves lie, read from the map of the archipelago shown in the series. x goes east, y goes south; only the relations matter.
+  // Each round is a group of ten groves (0 = 1-9). BRIDGES are the crossings drawn on that map: established geography, nothing may be added here
+  const CHART = { 0: [583, 790], 10: [545, 550], 20: [250, 365], 30: [560, 220], 40: [880, 330], 50: [900, 675], 60: [565, 1010], 70: [200, 715] };
+  const BRIDGES = [[20, 30], [20, 10], [20, 70], [30, 10], [30, 40], [40, 50], [50, 10], [50, 0], [50, 60], [10, 0], [10, 70], [0, 70], [0, 60], [70, 60]];
+
+  // SECTIONS: the maps you really walk on, one loaded at a time. Every grove belongs to exactly one.
+  // links = where its bridges go · first: true = needed by the main route of the roadmap · spot = its place on the chart, when it is only a part of a round
+  // Two sections may be linked only if the chart has a crossing between their groves, or if they were cut out of the same round to keep the maps small (that is gameplay, not geography: see kind())
   // A grove that deserves its own scene later: take it out of its range, give it a new section, and link the two.
   const SECTIONS = {
-    'sab-shore': { name: 'Arrival Shore', district: 'tourist', groves: [[41, 42]], links: ['sab-tourist'], first: true },
-    'sab-tourist': { name: 'Tourist District', district: 'tourist', groves: [[40, 40], [43, 49]], links: ['sab-shore', 'sab-bar', 'sab-park', 'sab-yard'], first: true },
-    'sab-bar': { name: 'Lawless groves: around the bar', district: 'lawless', groves: [[8, 21]], links: ['sab-tourist', 'sab-auction', 'sab-port'], first: true },
-    'sab-auction': { name: 'Lawless groves: the auction house', district: 'lawless', groves: [[1, 7]], links: ['sab-bar', 'sab-port'], first: true },
-    'sab-port': { name: 'Lawless groves: the port', district: 'lawless', groves: [[22, 29]], links: ['sab-bar', 'sab-auction', 'sab-park'], first: false },
-    'sab-park': { name: 'Sabaody Park', district: 'amusement', groves: [[30, 39]], links: ['sab-tourist', 'sab-port', 'sab-hotel'], first: true },
-    'sab-yard': { name: 'Shipyard and coating docks', district: 'shipyard', groves: [[50, 59]], links: ['sab-tourist', 'sab-marine'], first: true },
-    'sab-marine': { name: 'Marine district', district: 'marine', groves: [[60, 69]], links: ['sab-yard', 'sab-hotel'], first: true },
-    'sab-hotel': { name: 'Hotel town', district: 'hotel', groves: [[70, 79]], links: ['sab-park', 'sab-marine'], first: false },
+    'sab-shore': { name: 'Arrival Shore', district: 'tourist', groves: [[41, 42]], links: ['sab-tourist'], first: true, spot: [985, 340] }, // the outer coast, where the sea is open: the ship on the chart lies east of the forties
+    'sab-tourist': { name: 'Tourist District', district: 'tourist', groves: [[40, 40], [43, 49]], links: ['sab-shore', 'sab-park', 'sab-yard'], first: true, spot: [850, 330] },
+    'sab-bar': { name: 'Lawless groves: around the bar', district: 'lawless', groves: [[8, 21]], links: ['sab-auction', 'sab-port', 'sab-park', 'sab-yard', 'sab-hotel'], first: true, spot: [530, 570] },
+    'sab-auction': { name: 'Lawless groves: the auction house', district: 'lawless', groves: [[1, 7]], links: ['sab-bar', 'sab-yard', 'sab-hotel', 'sab-marine'], first: true },
+    'sab-port': { name: 'Lawless groves: the port', district: 'lawless', groves: [[22, 29]], links: ['sab-bar', 'sab-park', 'sab-hotel'], first: false },
+    'sab-park': { name: 'Sabaody Park', district: 'amusement', groves: [[30, 39]], links: ['sab-tourist', 'sab-port', 'sab-bar'], first: true },
+    'sab-yard': { name: 'Shipyard and coating docks', district: 'shipyard', groves: [[50, 59]], links: ['sab-tourist', 'sab-bar', 'sab-auction', 'sab-marine'], first: true },
+    'sab-marine': { name: 'Marine district', district: 'marine', groves: [[60, 69]], links: ['sab-yard', 'sab-auction', 'sab-hotel'], first: true },
+    'sab-hotel': { name: 'Hotel town', district: 'hotel', groves: [[70, 79]], links: ['sab-port', 'sab-bar', 'sab-auction', 'sab-marine'], first: false },
   };
+  // the rounds a section has groves in, its place on the chart, and what a link is: 'chart' = a crossing of the map, 'split' = one round cut in two, null = it contradicts the map
+  const rounds = (id) => [...new Set(SECTIONS[id].groves.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => Math.floor((a + i) / 10) * 10)))];
+  const spot = (id) => { const s = SECTIONS[id], R = rounds(id); return s.spot || [0, 1].map((k) => R.reduce((n, r) => n + CHART[r][k], 0) / R.length); };
+  const kind = (a, b) => { const A = rounds(a), B = rounds(b); return BRIDGES.some(([p, q]) => (A.includes(p) && B.includes(q)) || (A.includes(q) && B.includes(p))) ? 'chart' : A.some((r) => B.includes(r)) ? 'split' : null; };
+
+  // SHOPS: which houses can be entered. door = the tile in front of the entrance of a building of that section (see HOUSES in sabaody.js), category = what it sells (shops.js), lock as for a door
+  // The other houses stay closed. A new shop: choose a house, write a line. refresh: hours changes how often this one restocks
+  const SHOPS = [
+    { id: 'sab-sword', section: 'sab-tourist', door: [39, 34], category: 'sword', label: 'Enter the sword shop', looks: [[3, 7, 'A straw dummy, cut clean through. The cut is older than the shop.'], [20, 7, 'Blades waiting to be polished. Each has a paper tag with a name on it.']] },
+    { id: 'sab-weapon', section: 'sab-tourist', door: [97, 34], category: 'weapon', label: 'Enter the weapon shop', lock: { level: 3, why: 'A voice behind the door: “Come back when you look less like trouble for yourself. Level 3.”' }, looks: [[3, 10, 'A target full of holes. The best shot missed the middle by a hair.']] },
+    { id: 'sab-medical', section: 'sab-tourist', door: [15, 34], category: 'medical', label: 'Enter the medical shop', looks: [[3, 10, 'Jars of dried roots. The biggest label says: NOT for tea.']] },
+    { id: 'sab-general', section: 'sab-tourist', door: [68, 51], category: 'general', label: 'Enter the general store', looks: [[20, 10, 'Souvenir bubbles in a box. The box is empty: they have all popped.']] },
+    { id: 'sab-materials', section: 'sab-tourist', door: [15, 51], category: 'materials', label: 'Enter the materials shop', looks: [[3, 10, 'Planks sorted by the sound they make when you knock on them.']] },
+    { id: 'sab-clothing', section: 'sab-tourist', door: [39, 51], category: 'clothing', label: 'Enter the clothing shop', looks: [[20, 10, 'A mirror. You look exactly as dangerous as you feel.']] },
+  ];
 
   // BOAT: the ship on the shore of Dawn Island that brings you here. false = nobody can reach Sabaody, and Dawn Island has no ship
   const BOAT = true;
@@ -52,16 +73,16 @@ window.SABAODY = (() => {
   // DOORS   the same fields as PLACES.door in places.js: { id, from, to, at, x, y, w, h, walk, arrive, label, open, lock }   (Step 7)
   const PEOPLE = [], TRIGGERS = [], F = (id, section, kind, x, y) => ({ id, section, kind, x, y });
   // the greybox has only enemies that already existed, to try the streets. The real ones come with Step 9
-  const FOES = [F('shore-1', 'sab-shore', 'scamp', 26, 36), F('shore-2', 'sab-shore', 'scamp', 74, 34), F('shore-3', 'sab-shore', 'marine', 95, 23), F('shore-4', 'sab-shore', 'marine', 88, 42),
+  const FOES = [F('shore-1', 'sab-shore', 'scamp', 85, 36), F('shore-2', 'sab-shore', 'scamp', 37, 34), F('shore-3', 'sab-shore', 'marine', 16, 23), F('shore-4', 'sab-shore', 'marine', 23, 42),
     F('tour-1', 'sab-tourist', 'scamp', 25, 26), F('tour-2', 'sab-tourist', 'marine', 48, 31), F('tour-3', 'sab-tourist', 'marine', 76, 48), F('tour-4', 'sab-tourist', 'scamp', 104, 48), F('tour-5', 'sab-tourist', 'scamp', 86, 19), F('tour-6', 'sab-tourist', 'marine', 60, 65), F('tour-7', 'sab-tourist', 'marine', 24, 56)];
   const W = -Math.PI / 2, E = 0, X = Math.PI, away = (id, to, x, y, w, h, arrive) => ({ id, from: 'sab-tourist', to, at: null, x, y, w, h, walk: true, label: '', open: false, arrive });
   const DOORS = [
     { id: 'dawn-ship', from: 'dawn', to: 'sab-shore', at: 'shore-ship', x: 14, y: 33.5, arrive: { x: 15.4, y: 33.5, face: E }, label: 'Sail to Sabaody Archipelago', look: 'boat' },
-    { id: 'shore-ship', from: 'sab-shore', to: 'dawn', at: 'dawn-ship', x: 36, y: 65, arrive: { x: 36, y: 63.4, face: W }, label: 'Sail back to Dawn Island', look: 'plank' },
-    { id: 'shore-tourist', from: 'sab-shore', to: 'sab-tourist', at: 'tourist-shore', x: 111, y: 32, w: 1, h: 6, walk: true, label: '', arrive: { x: 107, y: 32, face: X } },
-    { id: 'tourist-shore', from: 'sab-tourist', to: 'sab-shore', at: 'shore-tourist', x: 0, y: 39.5, w: 1, h: 7, walk: true, label: '', arrive: { x: 4, y: 39.5, face: E } },
+    { id: 'shore-ship', from: 'sab-shore', to: 'dawn', at: 'dawn-ship', x: 75, y: 65, arrive: { x: 75, y: 63.4, face: W }, label: 'Sail back to Dawn Island', look: 'plank' },
+    { id: 'shore-tourist', from: 'sab-shore', to: 'sab-tourist', at: 'tourist-shore', x: 0, y: 32, w: 1, h: 6, walk: true, label: '', arrive: { x: 4, y: 32, face: E } },
+    { id: 'tourist-shore', from: 'sab-tourist', to: 'sab-shore', at: 'shore-tourist', x: 119, y: 39.5, w: 1, h: 7, walk: true, label: '', arrive: { x: 115, y: 39.5, face: X } },
     // the other bridges of the master map. They open when their section exists: write the door on the other side, its id in `at`, and take away `open: false`
-    away('tourist-yard', 'sab-yard', 59.5, 0, 7, 1, { x: 59.5, y: 5, face: Math.PI / 2 }), away('tourist-bar', 'sab-bar', 59.5, 79, 7, 1, { x: 59.5, y: 74, face: W }), away('tourist-park', 'sab-park', 119, 39.5, 1, 7, { x: 114, y: 39.5, face: X }),
+away('tourist-park', 'sab-park', 0, 39.5, 1, 7, { x: 5, y: 39.5, face: E }), away('tourist-yard', 'sab-yard', 59.5, 79, 7, 1, { x: 59.5, y: 74, face: W }),
   ];
 
   // the 79 groves, built from the tables above: { n, district, section, landmark }
@@ -72,5 +93,5 @@ window.SABAODY = (() => {
   });
   const grove = (n) => GROVES[n - 1] || null;
 
-  return { BOAT, DISTRICTS, LANDMARKS, SECTIONS, PEOPLE, FOES, TRIGGERS, DOORS, GROVES, grove };
+  return { BOAT, CHART, BRIDGES, rounds, spot, kind, DISTRICTS, LANDMARKS, SECTIONS, PEOPLE, FOES, TRIGGERS, DOORS, SHOPS, GROVES, grove };
 })();

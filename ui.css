@@ -9,13 +9,13 @@ html:root{--bg:rgba(20,19,21,.93);--bg2:#232021;--line:#51423d;--line2:#7d6457;-
 html,html body{font-family:var(--body);color:var(--txt);background:#121113}
 html ::selection{background:#7d6457;color:#fff}
 /* frames */
-.box,html .frame,html #iv .fr,html #lv .fr,html #modal .box{background:var(--bg);border:0 solid transparent;box-shadow:none}
+.box,html .frame,html :is(#iv,#sv) .fr,html #lv .fr,html #modal .box{background:var(--bg);border:0 solid transparent;box-shadow:none}
 .box{border-width:12px;border-image:url(ui/box.png) 27 / 27px / 0 stretch;background-clip:border-box}
-html .frame,html #iv .fr,html #lv .fr,#menu .panel,html #modal .box{border-width:16px;border-image:url(ui/window.png) 48 / 48px / 0 stretch;background:radial-gradient(ellipse at 50% 0,rgba(52,44,42,.6),transparent 62%),rgba(20,19,21,.965)}
+html .frame,html :is(#iv,#sv) .fr,html #lv .fr,#menu .panel,html #modal .box{border-width:16px;border-image:url(ui/window.png) 48 / 48px / 0 stretch;background:radial-gradient(ellipse at 50% 0,rgba(52,44,42,.6),transparent 62%),rgba(20,19,21,.965)}
 html .frame::before,html .frame::after,html .frame>.cb::before,html .frame>.cb::after{display:none}
 html .rule,html #menu .rule{height:15px;margin:2px 0 12px;background:url(ui/gem.png) center/21px 21px no-repeat,linear-gradient(90deg,transparent,var(--line2) 20%,var(--parch2) calc(50% - 20px),transparent calc(50% - 20px),transparent calc(50% + 20px),var(--parch2) calc(50% + 20px),var(--line2) 80%,transparent) center/100% 3px no-repeat;image-rendering:pixelated}
 /* titles */
-html h1,html h2,html h2.sec,html #menu h2,html #capture h3,html #quest h4,html #bars .nm,html #iv .top h1,html #iv .ttl,html #iv .parch h2,html #lv .top h1,html #lv .ttl,html #lv .who,html #lv .parch h2,html #lv .dlg h3,html #top .game,html #pname,html #info h3,html .lvl b,html #modal h2,html #journey h1,html #banner,html #gears .hub,html #fruits .gn{font-family:var(--head);font-weight:400;color:var(--parch);letter-spacing:0;text-shadow:0 3px 0 #0b0a0b,0 0 18px rgba(171,143,114,.28)}
+html h1,html h2,html h2.sec,html #menu h2,html #capture h3,html #quest h4,html #bars .nm,html :is(#iv,#sv) .top h1,html :is(#iv,#sv) .ttl,html :is(#iv,#sv) .parch h2,html #lv .top h1,html #lv .ttl,html #lv .who,html #lv .parch h2,html #lv .dlg h3,html #top .game,html #pname,html #info h3,html .lvl b,html #modal h2,html #journey h1,html #banner,html #gears .hub,html #fruits .gn{font-family:var(--head);font-weight:400;color:var(--parch);letter-spacing:0;text-shadow:0 3px 0 #0b0a0b,0 0 18px rgba(171,143,114,.28)}
 /* keys */
 html .pr{background:none;border:0;padding:3px 4px;gap:7px;text-shadow:0 2px 0 #0b0a0b,0 0 5px #0b0a0b}
 html .key,html kbd,html .btn .k,html #bottom .hints b{font-family:var(--body)!important;font-weight:400!important;color:var(--gold)!important;background:#1b191b!important;border:0 solid!important;border-width:3px!important;border-image:url(ui/thin.png) 15 / 9px / 0 stretch!important;opacity:1!important;padding:1px 6px!important;text-align:center;min-width:26px;text-shadow:none}
@@ -28,7 +28,7 @@ html ::-webkit-scrollbar-thumb{min-height:60px;background:url(ui/knob.png) cente
 html ::-webkit-scrollbar-button,html ::-webkit-scrollbar-corner{display:none}
 
 /* ================= HUD ================= */
-#hud,#menu,#iv,#lv,#stage{image-rendering:pixelated}
+#hud,#menu,:is(#iv,#sv),#lv,#stage{image-rendering:pixelated}
 html #bars{left:22px;top:18px;margin:0;padding:0;background:none;display:grid;grid-template-columns:102px auto;column-gap:14px;align-items:start}
 #bars>*{grid-column:2}
 #face{grid-column:1!important;grid-row:1/6;width:102px;height:102px;background:radial-gradient(circle at 50% 40%,#3a3230,#171517 75%);border:0 solid;border-width:12px;border-image:url(ui/box.png) 27 / 27px / 0 stretch;position:relative}
@@ -96,7 +96,7 @@ html #menu[data-id=pause] .mi{justify-content:center;font-family:var(--head);fon
 html .tabs{justify-content:center;gap:8px}html .tabs .mi{font-size:19px;padding:1px 12px 2px;color:var(--dim)}html .tabs .mi.on{color:var(--gold);background:#3a302c;border-image-source:url(ui/thin-on.png)}
 html .mi .bind{background:#171517;border:0 solid;border-width:3px;border-image:url(ui/thin.png) 15 / 9px / 0 stretch;font-weight:400;font-size:19px}html .mi .bind.warn{color:var(--bad)}html .mi .bind.empty{color:#6f6159}
 html .mi .tick{background:#171517;border:0 solid!important;border-width:6px!important;border-image:url(ui/thin.png) 15 / 12px / 0 stretch!important}
-html .kv{font-size:20px}html .kv div,html .crew div,html #iv .kv2 div,html #lv .lkv div,html #lv .eql div,html #iv .cmp td,html #lv .cmp td,html #lv .bk td,html .statgrid>div,html .sumrow{border-bottom:1px solid #352d2a}html .kv b,html #lv .lkv b,html #iv .kv2 b,html .statgrid b{font-weight:400;color:var(--parch)}
+html .kv{font-size:20px}html .kv div,html .crew div,html :is(#iv,#sv) .kv2 div,html #lv .lkv div,html #lv .eql div,html :is(#iv,#sv) .cmp td,html #lv .cmp td,html #lv .bk td,html .statgrid>div,html .sumrow{border-bottom:1px solid #352d2a}html .kv b,html #lv .lkv b,html :is(#iv,#sv) .kv2 b,html .statgrid b{font-weight:400;color:var(--parch)}
 html .hint{font-size:18px}html #mapc{border:0 solid;border-width:9px;border-image:url(ui/box.png) 27 / 27px / 0 stretch}
 html #capture{background:rgba(18,17,19,.97)}html #capture h3{font-size:58px}html #capture p{font-size:21px}
 html .dots{gap:5px}html .dots i{width:14px;height:14px;border:0;transform:none;background:url(ui/gem.png) center/14px 14px;opacity:.55}html .dots i.on{background:url(ui/gem-on.png) center/14px 14px;opacity:1}
@@ -105,31 +105,31 @@ html .joinrow input,html .field{background:#171517;border:0 solid;border-width:6
 html .roomcode{font-weight:400;color:var(--gold)}html .netnote{color:var(--gold);font-size:20px}html .crew{font-size:20px}
 
 /* ================= inventory, equipment, level up ================= */
-html #iv,html #lv{background:radial-gradient(ellipse at center,rgba(38,33,32,.9),rgba(12,11,12,.98))}
-html #iv .stg,html #lv .stg{font-size:21px}
-html #iv .top,html #lv .top{height:74px;top:10px;padding:0 12px;border-image:url(ui/slot.png) 24 / 24px / 0 stretch;border-width:9px}html #iv .bot,html #lv .bot{border-image:url(ui/slot.png) 24 / 24px / 0 stretch;border-width:9px}
-html #iv .top h1,html #lv .top h1{font-size:56px;line-height:.8}
-html #iv .L,html #iv .C,html #iv .Rt,html #lv .L,html #lv .C,html #lv .Rt{padding:4px 6px}
-html #iv .mode,html #lv .mode,html #lv .dlg .b,html #lv .btn,html .btn,html .pm{background:none;border:0 solid;border-width:6px;border-image:url(ui/thin.png) 15 / 15px / 0 stretch;color:var(--txt);font-weight:400;box-shadow:none;font-size:21px}
-html #iv .mode,html #lv .mode{padding:0 14px 2px}html #iv .mode.on,html #lv .mode.on,html #lv .dlg .b.cur,html #lv .btn:hover,html .btn:hover,html .btn:focus-visible,html .pm:hover{border-image-source:url(ui/thin-on.png);background:#3a302c;color:var(--gold)}
-html #iv .cat{background:#171517;border:0 solid;border-width:6px;border-image:url(ui/slot.png) 24 / 18px / 0 stretch}html #iv .cat.on{border-image-source:url(ui/slot-on.png);background:#352c29}html #iv .cat.on::after{width:21px;height:21px;bottom:-14px;transform:translateX(-50%);background:url(ui/gem-on.png)}
-html #iv .catname{margin-top:10px;font-size:19px}html #iv .catname b{font-weight:400;font-family:var(--head);font-size:29px;line-height:22px}
-html #iv .row{background:none;border:0 solid;border-width:6px;border-image:url(ui/thin-off.png) 15 / 15px / 0 stretch;padding:1px 6px 1px 8px;margin:3px 0}html #iv .row::after{content:"";position:absolute;left:-6px;top:3px;bottom:3px;width:3px;background:var(--rc,#555)}
-html #iv .row.cur,html #lv .at.cur{background:linear-gradient(90deg,#3a302c,rgba(58,48,44,.15));border-image-source:url(ui/thin-on.png)}
-html #iv .row .ic{background:#171517;border:0;width:42px;height:42px;box-shadow:inset 0 0 0 3px #2f2826}html #iv .row .nm{font-size:21px;line-height:1.05}html #iv .row .nm small,html #iv .slotrow .nm b{font-size:16px;letter-spacing:0;text-transform:none}html #iv .row .q{font-size:20px}
-html #iv .tag{font-size:15px;border:0;color:#171517;background:var(--parch2);padding:0 5px}html #iv .tag.warn{color:#fff;background:#8f3036}
-html #iv .parch,html #lv .parch,html #info{background:linear-gradient(180deg,#2b2625,#1c1a1b 60%);color:var(--txt);border:0 solid;border-width:9px;border-image:url(ui/box.png) 27 / 27px / 0 stretch;box-shadow:none}
-html #iv .parch{padding:8px 12px}html #iv .parch h2{font-size:46px;line-height:.86;margin:4px 0 8px;color:var(--parch)}html #iv .parch .k,html #info .kind{font-size:18px;letter-spacing:0;text-transform:none;color:var(--dim)}html #iv .parch .rar{font-weight:400;font-size:20px}html #iv .parch p{font-size:20px;line-height:1.22}
-html #iv .parch .big,html #info .wicon{background:#171517;border:0 solid;border-width:9px;border-image:url(ui/slot-on.png) 24 / 24px / 0 stretch;width:120px;height:120px}html #info .wicon{width:auto;height:auto}
-html #iv .parch .eff{background:rgba(171,143,114,.09);border-left:3px solid var(--parch2)}html #iv .parch .warn{color:var(--bad)}html #iv .parch table{font-size:20px}html #iv .parch td,html #info td{border-bottom:1px solid #3a322f}html #iv .parch td:last-child,html #info td:last-child{font-weight:400;color:var(--parch)}
-html #iv .sec,html #lv .sec,html .grp{font-size:18px;letter-spacing:0;text-transform:none;color:var(--parch2)}html #iv .sec::after,html #lv .sec::after,html .grp::after{height:3px;background:linear-gradient(90deg,var(--line2),transparent)}
-html #iv .cmp,html #lv .cmp{font-size:20px}html #iv .cmp td:nth-child(4),html #lv .cmp td:nth-child(5){font-weight:400}html #iv .kv2,html #lv .eql div{font-size:19px}html #iv .pas{font-size:18px;color:var(--dim)}html #iv .loadb,html .loadbar{height:12px;border:0;border-bottom:3px solid var(--line2);background:#0e0d0e}html #iv .loadb s{background:var(--parch2)}
-html #iv .ttl,html #lv .ttl{font-size:40px;line-height:.9}html #iv .bot .pr,html #lv .bot .pr{font-size:19px}html #iv .bot .info,html #lv .bot .info{font-size:18px}
+html :is(#iv,#sv),html #lv{background:radial-gradient(ellipse at center,rgba(38,33,32,.9),rgba(12,11,12,.98))}
+html :is(#iv,#sv) .stg,html #lv .stg{font-size:21px}
+html :is(#iv,#sv) .top,html #lv .top{height:74px;top:10px;padding:0 12px;border-image:url(ui/slot.png) 24 / 24px / 0 stretch;border-width:9px}html :is(#iv,#sv) .bot,html #lv .bot{border-image:url(ui/slot.png) 24 / 24px / 0 stretch;border-width:9px}
+html :is(#iv,#sv) .top h1,html #lv .top h1{font-size:56px;line-height:.8}
+html :is(#iv,#sv) .L,html :is(#iv,#sv) .C,html :is(#iv,#sv) .Rt,html #lv .L,html #lv .C,html #lv .Rt{padding:4px 6px}
+html :is(#iv,#sv) .mode,html #lv .mode,html #lv .dlg .b,html #lv .btn,html .btn,html .pm{background:none;border:0 solid;border-width:6px;border-image:url(ui/thin.png) 15 / 15px / 0 stretch;color:var(--txt);font-weight:400;box-shadow:none;font-size:21px}
+html :is(#iv,#sv) .mode,html #lv .mode{padding:0 14px 2px}html :is(#iv,#sv) .mode.on,html #lv .mode.on,html #lv .dlg .b.cur,html #lv .btn:hover,html .btn:hover,html .btn:focus-visible,html .pm:hover{border-image-source:url(ui/thin-on.png);background:#3a302c;color:var(--gold)}
+html :is(#iv,#sv) .cat{background:#171517;border:0 solid;border-width:6px;border-image:url(ui/slot.png) 24 / 18px / 0 stretch}html :is(#iv,#sv) .cat.on{border-image-source:url(ui/slot-on.png);background:#352c29}html :is(#iv,#sv) .cat.on::after{width:21px;height:21px;bottom:-14px;transform:translateX(-50%);background:url(ui/gem-on.png)}
+html :is(#iv,#sv) .catname{margin-top:10px;font-size:19px}html :is(#iv,#sv) .catname b{font-weight:400;font-family:var(--head);font-size:29px;line-height:22px}
+html :is(#iv,#sv) .row{background:none;border:0 solid;border-width:6px;border-image:url(ui/thin-off.png) 15 / 15px / 0 stretch;padding:1px 6px 1px 8px;margin:3px 0}html :is(#iv,#sv) .row::after{content:"";position:absolute;left:-6px;top:3px;bottom:3px;width:3px;background:var(--rc,#555)}
+html :is(#iv,#sv) .row.cur,html #lv .at.cur{background:linear-gradient(90deg,#3a302c,rgba(58,48,44,.15));border-image-source:url(ui/thin-on.png)}
+html :is(#iv,#sv) .row .ic{background:#171517;border:0;width:42px;height:42px;box-shadow:inset 0 0 0 3px #2f2826}html :is(#iv,#sv) .row .nm{font-size:21px;line-height:1.05}html :is(#iv,#sv) .row .nm small,html :is(#iv,#sv) .slotrow .nm b{font-size:16px;letter-spacing:0;text-transform:none}html :is(#iv,#sv) .row .q{font-size:20px}
+html :is(#iv,#sv) .tag{font-size:15px;border:0;color:#171517;background:var(--parch2);padding:0 5px}html :is(#iv,#sv) .tag.warn{color:#fff;background:#8f3036}
+html :is(#iv,#sv) .parch,html #lv .parch,html #info{background:linear-gradient(180deg,#2b2625,#1c1a1b 60%);color:var(--txt);border:0 solid;border-width:9px;border-image:url(ui/box.png) 27 / 27px / 0 stretch;box-shadow:none}
+html :is(#iv,#sv) .parch{padding:8px 12px}html :is(#iv,#sv) .parch h2{font-size:46px;line-height:.86;margin:4px 0 8px;color:var(--parch)}html :is(#iv,#sv) .parch .k,html #info .kind{font-size:18px;letter-spacing:0;text-transform:none;color:var(--dim)}html :is(#iv,#sv) .parch .rar{font-weight:400;font-size:20px}html :is(#iv,#sv) .parch p{font-size:20px;line-height:1.22}
+html :is(#iv,#sv) .parch .big,html #info .wicon{background:#171517;border:0 solid;border-width:9px;border-image:url(ui/slot-on.png) 24 / 24px / 0 stretch;width:120px;height:120px}html #info .wicon{width:auto;height:auto}
+html :is(#iv,#sv) .parch .eff{background:rgba(171,143,114,.09);border-left:3px solid var(--parch2)}html :is(#iv,#sv) .parch .warn{color:var(--bad)}html :is(#iv,#sv) .parch table{font-size:20px}html :is(#iv,#sv) .parch td,html #info td{border-bottom:1px solid #3a322f}html :is(#iv,#sv) .parch td:last-child,html #info td:last-child{font-weight:400;color:var(--parch)}
+html :is(#iv,#sv) .sec,html #lv .sec,html .grp{font-size:18px;letter-spacing:0;text-transform:none;color:var(--parch2)}html :is(#iv,#sv) .sec::after,html #lv .sec::after,html .grp::after{height:3px;background:linear-gradient(90deg,var(--line2),transparent)}
+html :is(#iv,#sv) .cmp,html #lv .cmp{font-size:20px}html :is(#iv,#sv) .cmp td:nth-child(4),html #lv .cmp td:nth-child(5){font-weight:400}html :is(#iv,#sv) .kv2,html #lv .eql div{font-size:19px}html :is(#iv,#sv) .pas{font-size:18px;color:var(--dim)}html :is(#iv,#sv) .loadb,html .loadbar{height:12px;border:0;border-bottom:3px solid var(--line2);background:#0e0d0e}html :is(#iv,#sv) .loadb s{background:var(--parch2)}
+html :is(#iv,#sv) .ttl,html #lv .ttl{font-size:40px;line-height:.9}html :is(#iv,#sv) .bot .pr,html #lv .bot .pr{font-size:19px}html :is(#iv,#sv) .bot .info,html #lv .bot .info{font-size:18px}
 html #lv .stage{background:radial-gradient(ellipse at 50% 78%,rgba(171,143,114,.22),transparent 60%),#171517;border:0 solid;border-width:9px;border-image:url(ui/box.png) 27 / 27px / 0 stretch}
 html #lv .who{font-size:46px;line-height:.9}html #lv .sub{font-size:18px}html #lv .lkv{font-size:21px}
 html #lv .at{background:none;border:0 solid;border-width:6px;border-image:url(ui/thin-off.png) 15 / 15px / 0 stretch;padding:4px 6px}html #lv .at canvas{background:#171517;border:0}html #lv .at .nm{font-size:23px;line-height:1}html #lv .at .nm small{font-size:16px;letter-spacing:0}html #lv .btn{font-size:25px;width:42px;line-height:1}
 html #lv .sumbox{background:#1b191b;border:0 solid;border-width:9px;border-image:url(ui/slot.png) 24 / 24px / 0 stretch;font-size:21px;padding:2px 8px}html #lv .parch h2{color:var(--parch);font-size:42px;line-height:.86}html #lv .parch p{font-size:19px;line-height:1.2;color:var(--txt)!important}html #lv .parch ul{font-size:18px;line-height:1.2}html #lv .parch{padding:6px 12px}
-html #lv .bk{font-size:20px}html #lv .bk th{font-size:16px;letter-spacing:0}html #lv .bk td.t{font-size:22px}html #lv .dlg .box{border-width:16px;border-image:url(ui/window.png) 48 / 48px / 0 stretch}html #lv .dlg h3{font-size:52px;color:var(--parch)}html #lv .dlg p{font-size:22px}html #lv .eqv,html #iv .eq{color:#6f6159}
+html #lv .bk{font-size:20px}html #lv .bk th{font-size:16px;letter-spacing:0}html #lv .bk td.t{font-size:22px}html #lv .dlg .box{border-width:16px;border-image:url(ui/window.png) 48 / 48px / 0 stretch}html #lv .dlg h3{font-size:52px;color:var(--parch)}html #lv .dlg p{font-size:22px}html #lv .eqv,html :is(#iv,#sv) .eq{color:#6f6159}
 
 /* ================= the creator ================= */
 html #stage{font-size:23px}html #top .game{font-size:36px;line-height:28px}html #top .banner{font-family:var(--head);font-weight:400;letter-spacing:0;font-size:44px;line-height:34px;padding:2px 56px 8px;background:#1b191b;border:0 solid;border-width:9px;border-image:url(ui/slot-on.png) 24 / 24px / 0 stretch;box-shadow:none;color:var(--gold)}
@@ -165,10 +165,10 @@ html #quest{font-size:17px}
 html #menu[data-id=pause] .mi{border-style:none;padding:4px 20px 9px;line-height:29px}html #menu[data-id=pause] .mi small{font-family:var(--body);font-size:18px;color:var(--dim);margin-left:4px}
 html #menu .panel{max-height:84vh;margin-top:26px}html #mbody{padding:0 10px 0 22px!important}html #mbody>div:not(.tabs)>.mi.cur::before{left:-29px}
 /* room for the waves in the corners */
-html #iv .L,html #iv .C,html #iv .Rt,html #lv .L,html #lv .C,html #lv .Rt{padding:16px 18px}html #left,html #right,html #center{padding:16px 18px}
-html #iv .C .parch,html #lv .Rt .parch{border:0;border-image:none;background:none;padding:0 4px}html #lv .Rt .parch{padding-bottom:6px;background:var(--fade) bottom/100% 3px no-repeat}
+html :is(#iv,#sv) .L,html :is(#iv,#sv) .C,html :is(#iv,#sv) .Rt,html #lv .L,html #lv .C,html #lv .Rt{padding:16px 18px}html #left,html #right,html #center{padding:16px 18px}
+html :is(#iv,#sv) .C .parch,html #lv .Rt .parch{border:0;border-image:none;background:none;padding:0 4px}html #lv .Rt .parch{padding-bottom:6px;background:var(--fade) bottom/100% 3px no-repeat}
 html #info{border-image-source:url(ui/slot.png);border-image-slice:24}
-html .mi b,html .fsheet b,html #iv b,html #lv b,html #stage b{font-weight:400}
+html .mi b,html .fsheet b,html :is(#iv,#sv) b,html #lv b,html #stage b{font-weight:400}
 html #scene{width:468px;height:562px}html #bg{filter:brightness(.42) saturate(.55) sepia(.25)}html #top .game small{font-family:var(--body);font-size:20px!important;color:var(--dim)!important}
 html #fruits:not([style*=none])~#prompts{bottom:var(--fh,206px);transform:scale(.8)}
 html .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html .grid .opt{padding:2px}html .grid .opt canvas{max-width:100%;height:auto}

@@ -86,6 +86,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .kv span{color:var(--dim)}
 .hint{font-size:15px;color:var(--dim);margin-top:10px}
 #mapc{image-rendering:pixelated;width:100%;border:3px solid #120c06}
+.maps{display:flex;gap:12px;align-items:center}#mapc{min-width:0;flex:1.5}#chartc{min-width:0;width:38%;border:3px solid #120c06}
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 .bty{color:#f0c84a;margin-left:10px}#hslot canvas{width:54px;height:54px}#hslot em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:30px;font-weight:700;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #000}.slot.off canvas{opacity:.35}.slot.lit{border-color:#a98aff}
@@ -119,7 +120,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="load"><div class="lt">Quick tip</div><div class="lp"></div><div class="lb">Loading<div><i></i></div></div></div>
 <script>
 { // the loading screen follows the files that really arrive, it never makes you wait on purpose
-  const T = ['Tap block just before an attack lands: a parry opens the enemy for a riposte.', 'A dodge at the last moment lets your next light attack become a counter.', 'Heavy attacks break the balance of an enemy. When it staggers, strike with everything you have.', 'At zero stamina you cannot attack or dodge. Keep a little for the way out.', 'Resting at a campfire refills your tonics. It also wakes the enemies up again.', 'Whoever eats a Devil Fruit never swims again. Choose well.', 'Fight with friends: open a room from the menu and give them the code.', 'Haki asks for Willpower. Train at the post to raise it.'], N = 28, L = document.getElementById('load'); let k = 0;
+  const T = ['Tap block just before an attack lands: a parry opens the enemy for a riposte.', 'A dodge at the last moment lets your next light attack become a counter.', 'Heavy attacks break the balance of an enemy. When it staggers, strike with everything you have.', 'At zero stamina you cannot attack or dodge. Keep a little for the way out.', 'Resting at a campfire refills your tonics. It also wakes the enemies up again.', 'Whoever eats a Devil Fruit never swims again. Choose well.', 'Fight with friends: open a room from the menu and give them the code.', 'Haki asks for Willpower. Train at the post to raise it.'], N = 32, L = document.getElementById('load'); let k = 0;
   L.querySelector('.lp').textContent = T[Math.floor(Math.random() * T.length)];
   window.ld = () => { L.querySelector('i').style.width = Math.min(100, ++k / N * 100) + '%'; if (k >= N) (document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).then(() => { L.classList.add('off'); setTimeout(() => L.remove(), 500); }); };
 }
@@ -163,12 +164,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script onload="ld()" src="sabaody-data.js"></script>
 <script onload="ld()" src="bubbles.js"></script>
 <script onload="ld()" src="sabaody-art.js"></script>
-<script onload="ld()" src="sabaody.js"></script>
 <script onload="ld()" src="items.js"></script>
+<script onload="ld()" src="shops.js"></script>
+<script onload="ld()" src="rooms.js"></script>
+<script onload="ld()" src="sabaody.js"></script>
+<script onload="ld()" src="folk.js"></script>
 <script onload="ld()" src="progression.js"></script>
 <script onload="ld()" src="net.js"></script>
 <script onload="ld()" src="game.js"></script>
 <script onload="ld()" src="inventory-ui.js"></script>
+<script onload="ld()" src="shop-ui.js"></script>
 <script onload="ld()" src="levelup-ui.js"></script>
 </body>
 </html>

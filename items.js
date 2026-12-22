@@ -8,6 +8,7 @@ window.ITEMS = (() => {
     rare:      { name: 'Rare',      color: '#5a9ae8', order: 2 },
     epic:      { name: 'Epic',      color: '#b07ae8', order: 3 },
     legendary: { name: 'Legendary', color: '#e8a83a', order: 4 },
+    mythical:  { name: 'Mythical',  color: '#ff6a5e', order: 5 },
   };
   const CATEGORIES = [
     { id: 'all', name: 'All', icon: 'bag' }, { id: 'weapon', name: 'Weapons', icon: 'sword' }, { id: 'armor', name: 'Armor', icon: 'shirt' },
@@ -40,7 +41,7 @@ window.ITEMS = (() => {
     W('daggers', 'Dual Daggers', 'daggers', 'daggers', 'Sword', 68, 'Very fast', 12, 2.5, { dex: 'B', tec: 'D' }, 'common', 'A matched pair of short blades. Each hit is small; there are many hits.'),
     W('saber', 'Zanbato', 'greatsword', 'greatsword', 'Heavy Sword', 128, 'Slow', 26, 7, { str: 'B', dex: 'E' }, 'uncommon', 'A blade made to cut the horse and the rider together. Marines use it on doors.'),
     W('greatsword', 'Chipped Greatsword', 'greatsword', 'greatsword', 'Heavy Sword', 138, 'Slow', 30, 9, { str: 'B', end: 'E' }, 'common', 'A slab of notched iron taken from a wreck. More club than sword.'),
-    W('tidecaller', 'Nidai Kitetsu', 'katana', 'katana', 'Sword', 118, 'Fast', 18, 4.5, { dex: 'C', tec: 'C', wil: 'C' }, 'epic', 'A cursed blade of the Kitetsu line. It drinks a little of everything it cuts, and gives some of it back to you.',
+    W('tidecaller', 'Nidai Kitetsu', 'katana', 'katana', 'Sword', 118, 'Fast', 18, 4.5, { dex: 'C', tec: 'C', wil: 'C' }, 'legendary', 'A cursed blade of the Kitetsu line. It drinks a little of everything it cuts, and gives some of it back to you.',
       { blade: '#b8e0d0', passive: 'Heals 6 HP on every hit.', lifeOnHit: 6, skill: { name: 'Cursed Moon Slash', kind: 'spin', m: 2.4, wu: .28, act: .2, rec: .42, stam: 30, stag: 50, lunge: 0, radius: 40 } }),
     W('staff', 'Wooden Staff', 'staff', 'staff', 'Polearm', 80, 'Medium', 16, 3, { str: 'D', dex: 'D', tec: 'C' }, 'common', 'A long oak staff, polished by years of hands.'),
     W('spear', 'Iron Spear', 'spear', 'spear', 'Polearm', 98, 'Medium', 20, 5, { str: 'C', dex: 'C' }, 'common', 'An iron head on an ash shaft. Simple and deadly at range.'),
@@ -49,6 +50,24 @@ window.ITEMS = (() => {
     W('pistol', 'Flintlock Pistol', 'pistol', 'pistol', 'Ranged', 110, 'Slow reload', 10, 2, { dex: 'C', tec: 'C' }, 'common', 'One shot, then a long reload. Loud enough to make anyone duck.'),
     W('rifle', 'Basic Rifle', 'rifle', 'rifle', 'Ranged', 135, 'Very slow reload', 14, 5.5, { dex: 'B', tec: 'D' }, 'common', 'A long musket with a scratched stock. Accurate, if you are patient.'),
     W('slingshot', 'Slingshot', 'slingshot', 'slingshot', 'Ranged', 55, 'Fast', 8, 0.5, { dex: 'C', tec: 'C' }, 'common', 'A forked branch and a leather band. Takes stones, pepper or anything else.'),
+    // sold in shops: better work, without a name
+    W('officercutlass', 'Officer’s Cutlass', 'cutlass', 'cutlass', 'Sword', 114, 'Medium', 20, 4, { str: 'C', dex: 'C' }, 'uncommon', 'Good steel with a clean edge. Somebody kept it oiled for years.'),
+    W('fangs', 'Tempered Dual Daggers', 'daggers', 'daggers', 'Sword', 82, 'Very fast', 12, 2.6, { dex: 'B', tec: 'C' }, 'rare', 'Two short blades from the same bar of steel. They weigh exactly the same.'),
+    W('finekatana', 'Fine Katana', 'katana', 'katana', 'Sword', 120, 'Fast', 18, 3.8, { str: 'D', dex: 'C', tec: 'B' }, 'rare', 'The work of a patient smith. No signature, no famous name: only a very good sword.', { blade: '#d6e6ee' }),
+    W('temperedgreat', 'Tempered Greatsword', 'greatsword', 'greatsword', 'Heavy Sword', 158, 'Slow', 29, 8.5, { str: 'B', end: 'D' }, 'rare', 'Folded, tempered and straight. A greatsword that is really a sword.', { blade: '#c2ccd8' }),
+    W('masterkatana', 'Master-Forged Katana', 'katana', 'katana', 'Sword', 130, 'Fast', 18, 4, { str: 'C', dex: 'B', tec: 'B' }, 'epic', 'The best blade of a master who never signed his work. Sword dealers go quiet when they draw it.', { blade: '#cfd8f4' }),
+    W('ironstaff', 'Iron-Shod Staff', 'staff', 'staff', 'Polearm', 94, 'Medium', 16, 3.6, { str: 'C', dex: 'D', tec: 'C' }, 'uncommon', 'Oak with an iron ring at each end. It hums when it turns.'),
+    W('steelspear', 'Steel Spear', 'spear', 'spear', 'Polearm', 114, 'Medium', 20, 5, { str: 'C', dex: 'B' }, 'uncommon', 'A long steel head, sharp on both sides.'),
+    W('gauntlets', 'Steel Gauntlets', 'knuckles', 'knuckles', 'Fist', 88, 'Very fast', 11, 1.8, { str: 'B', dex: 'C' }, 'rare', 'Jointed plates over leather gloves. The knuckles are already dented.'),
+    W('finepistol', 'Rifled Pistol', 'pistol', 'pistol', 'Ranged', 128, 'Slow reload', 10, 2, { dex: 'B', tec: 'C' }, 'rare', 'Grooves inside the barrel keep the ball straight. Loud, and for once accurate.'),
+    W('longrifle', 'Marksman’s Rifle', 'rifle', 'rifle', 'Ranged', 160, 'Very slow reload', 14, 5.8, { dex: 'B', tec: 'C' }, 'epic', 'A long barrel, a perfect balance, a stock worn smooth by one cheek.'),
+    // the weapons with a name. Who owns them, and when one could ever be sold, is in LEGENDS (shops.js)
+    W('wado', 'Wado Ichimonji', 'katana', 'katana', 'Sword', 142, 'Fast', 17, 3.8, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords. White scabbard, white hilt, a straight and honest edge: the sword of a promise between two children.', { blade: '#f4f8fc' }),
+    W('shusui', 'Shusui', 'katana', 'katana', 'Sword', 150, 'Fast', 20, 5.5, { str: 'B', dex: 'C', tec: 'B' }, 'legendary', 'One of the 21 Great Grade swords, turned into a black blade by the samurai Ryuma. Heavy, and very hard to break. Wano calls it a national treasure.', { blade: '#3a3444' }),
+    W('habakiri', 'Ame no Habakiri', 'katana', 'katana', 'Sword', 146, 'Fast', 18, 4, { str: 'B', dex: 'B', tec: 'B' }, 'legendary', 'One of the 21 Great Grade swords. They say it can cut the heavens. Kozuki Oden carried it at his side.', { blade: '#eadcff' }),
+    W('enma', 'Enma', 'katana', 'katana', 'Sword', 154, 'Fast', 21, 4.4, { str: 'B', dex: 'C', wil: 'A' }, 'legendary', 'One of the 21 Great Grade swords. They say it can cut to the bottom of hell. It draws out the Haki of whoever holds it, and does not ask how much is left.', { blade: '#8a6ac8' }),
+    W('murakumogiri', 'Murakumogiri', 'spear', 'spear', 'Polearm', 178, 'Medium', 26, 11, { str: 'A', end: 'C', wil: 'C' }, 'mythical', 'One of the 12 Supreme Grade blades. A naginata taller than a man, carried by the strongest man in the world.', { blade: '#e8eef8' }),
+    W('yoru', 'Yoru', 'greatsword', 'greatsword', 'Heavy Sword', 196, 'Slow', 28, 10, { str: 'A', dex: 'B', tec: 'A' }, 'mythical', 'One of the 12 Supreme Grade blades: the black blade called Night, shaped like a cross. The strongest sword in the world, for the strongest swordsman.', { blade: '#2c2c3a' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------
@@ -89,6 +108,11 @@ window.ITEMS = (() => {
     C('crimson', 'Drum Island Tonic', 'uncommon', 'A refillable flask of bitter red medicine from the best doctors of the Grand Line.', 'Restores 40% HP. Refilled at campfires.', { kind: 'heal', frac: 0.4, time: 0.95 }, ['potion', { c: '#c0392b' }], { refill: true, stack: 9 }),
     C('medkit', 'Small Medical Kit', 'common', 'Bandages, a needle and a bitter tonic in a tin box.', 'Restores 30% HP.', { kind: 'heal', frac: 0.3, time: 1.1 }, ['medkit']),
     C('bigmedkit', 'Large Medical Kit', 'rare', 'A surgeon\'s satchel: splints, stitches and strong spirits.', 'Restores 65% HP. Slow to apply.', { kind: 'heal', frac: 0.65, time: 1.6 }, ['medkit']),
+    C('herbtea', 'Healing Herb Tea', 'uncommon', 'Leaves, roots and honey. It tastes like the inside of a drawer.', 'Restores 45% HP. Slow to drink.', { kind: 'heal', frac: 0.45, time: 1.7 }, ['potion', { c: '#6aa84a' }]),
+    C('riceball', 'Rice Ball', 'common', 'White rice and a strip of seaweed. The food of people who fight for their dreams.', 'Restores 12% HP. Quick to eat.', { kind: 'heal', frac: 0.12, time: 0.7 }, ['riceball']),
+    C('biscuit', 'Ship’s Biscuit', 'common', 'Flour, water and stubbornness. It keeps for a year.', 'Restores 8% HP.', { kind: 'heal', frac: 0.08, time: 0.7 }, ['biscuit']),
+    C('driedfish', 'Dried Fish', 'common', 'Salted, dried in the sun, tied with a string.', 'Restores 20% HP. Slow to chew.', { kind: 'heal', frac: 0.2, time: 1.3 }, ['fish']),
+    C('bonemeat', 'Meat on the Bone', 'uncommon', 'A piece of roast meat as big as your head. Every pirate knows that this is what heals wounds.', 'Restores 50% HP. Slow to eat.', { kind: 'heal', frac: 0.5, time: 1.9 }, ['meat']),
     C('stamtonic', 'Cola', 'common', 'Fizzy, very sweet and very cold. Fuel for ships, cyborgs and pirates.', 'Instantly refills stamina and speeds its regeneration by 50% for 15 s.', { kind: 'stamina', time: 0.6, dur: 15, cooldown: 5 }, ['potion', { c: '#5a2a16' }]),
     C('antidote', 'Antidote', 'common', 'A chalky blue draught that tastes of seaweed.', 'Cures poison and blocks it for 20 s.', { kind: 'antidote', time: 0.6, dur: 20 }, ['potion', { c: '#3a6ac8' }]),
     C('repairkit', 'Repair Kit', 'uncommon', 'Oil, rivets, twine and a tiny hammer.', 'Weapons don\'t wear down yet, so for now it hones your blade: +10% weapon damage for 60 s.', { kind: 'hone', time: 1.2, dur: 60 }, ['repair']),
