@@ -8,9 +8,9 @@ window.LVUI = (() => {
   #lv{position:fixed;inset:0;z-index:21;display:none;background:radial-gradient(ellipse at 30% 40%,rgba(20,26,40,.93),rgba(4,6,10,.97))}
   #lv.on{display:block;animation:lvf .2s}@keyframes lvf{from{opacity:0}}
   #lv .stg{position:absolute;left:50%;top:50%;width:1600px;height:900px;font-size:20px}
-  #lv .fr{position:absolute;background:linear-gradient(180deg,rgba(18,24,36,.95),rgba(10,12,18,.96));border:4px solid var(--brown2);box-shadow:0 0 0 3px #120c06,inset 0 0 0 2px rgba(210,169,78,.22)}
+  #lv .fr{position:absolute;background:linear-gradient(180deg,rgba(20,52,92,.95),rgba(10,28,54,.96));border:4px solid var(--brown2);box-shadow:0 0 0 3px #120c06,inset 0 0 0 2px rgba(210,169,78,.22)}
   #lv .top{left:20px;right:20px;top:14px;height:70px;display:flex;align-items:center;gap:14px;padding:0 18px}
-  #lv .top h1{font-family:'Jacquard 12',serif;font-weight:400;font-size:52px;color:var(--gold);margin:0 18px 0 0;line-height:1}
+  #lv .top h1{font-family:'Bangers',sans-serif;font-weight:400;font-size:52px;color:var(--gold);margin:0 18px 0 0;line-height:1}
   #lv .mode{padding:6px 16px;border:2px solid #3a3226;background:rgba(0,0,0,.3);font-size:19px;cursor:pointer}
   #lv .mode.on{border-color:var(--gold);color:var(--gold);background:rgba(210,169,78,.12)}
   #lv .coin{margin-left:auto;font-size:22px;color:var(--gold);display:flex;align-items:center;gap:8px}
@@ -21,14 +21,14 @@ window.LVUI = (() => {
   #lv .stage{width:250px;height:300px;position:relative;background:radial-gradient(ellipse at 50% 80%,rgba(210,169,78,.18),transparent 60%),linear-gradient(#0d1220,#151c2c);border:3px solid #2e2618;display:grid;place-items:end center;overflow:hidden}
   #lv .stage::after{content:"";position:absolute;left:30px;right:30px;bottom:22px;height:14px;border-radius:50%;background:rgba(0,0,0,.45)}
   #lv .stage canvas{width:240px;height:320px;image-rendering:pixelated;margin-bottom:-6px;position:relative;z-index:1}
-  #lv .who{font-family:'Jacquard 12',serif;font-size:44px;color:var(--parch);margin:10px 0 0;line-height:1}
+  #lv .who{font-family:'Bangers',sans-serif;font-size:44px;color:var(--parch);margin:10px 0 0;line-height:1}
   #lv .sub{font-size:16px;color:var(--dim);text-align:center}
   #lv .lkv{width:100%;margin-top:12px;font-size:19px}
   #lv .lkv div{display:flex;justify-content:space-between;align-items:center;padding:5px 6px;border-bottom:1px solid #2a2418}
   #lv .lkv span{color:var(--dim)}#lv .lkv b{font-weight:600}
   #lv .arr{color:var(--gold2);margin:0 6px}
   #lv .up{color:var(--good)}#lv .dn{color:var(--bad)}#lv .eqv{color:#5a5242}
-  #lv .ttl{font-family:'Jacquard 12',serif;font-size:34px;color:var(--gold);margin:0 0 6px}
+  #lv .ttl{font-family:'Bangers',sans-serif;font-size:34px;color:var(--gold);margin:0 0 6px}
   #lv .at{display:grid;grid-template-columns:44px 1fr 56px 22px 56px 92px;align-items:center;gap:6px;padding:8px 8px;margin:3px 0;border:2px solid transparent;border-left:4px solid #3a3226;background:rgba(0,0,0,.22);cursor:pointer}
   #lv .at.cur{border-color:var(--gold);border-left-color:var(--gold);background:linear-gradient(90deg,rgba(210,169,78,.25),rgba(210,169,78,.02) 90%)}
   #lv .at canvas{width:36px;height:36px;image-rendering:pixelated;background:#0b0e15;border:2px solid #2e2618;padding:2px}
@@ -42,7 +42,7 @@ window.LVUI = (() => {
   #lv .sumbox div{display:flex;justify-content:space-between;padding:2px 0}
   #lv .warn{color:var(--bad);font-size:16px;min-height:22px;margin-top:6px}
   #lv .parch{background:linear-gradient(180deg,var(--parch),#c9b07a);color:#2a1c10;border:3px solid #5a3e1e;box-shadow:inset 0 0 30px rgba(90,60,20,.45),0 0 0 2px #120c06;padding:14px 18px;position:relative}
-  #lv .parch h2{font-family:'Jacquard 12',serif;font-weight:400;font-size:40px;margin:0;line-height:1;color:#3a210e}
+  #lv .parch h2{font-family:'Bangers',sans-serif;font-weight:400;font-size:40px;margin:0;line-height:1;color:#3a210e}
   #lv .parch p{font-size:17px;line-height:1.3;margin:6px 0}
   #lv .parch ul{margin:4px 0 0 18px;padding:0;font-size:16px;line-height:1.35}
   #lv .cmp{width:100%;border-collapse:collapse;font-size:18px}
@@ -66,7 +66,7 @@ window.LVUI = (() => {
   #lv .dlg{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:5}
   #lv .dlg.on{display:grid}
   #lv .dlg .box{width:620px;padding:24px 28px;text-align:center}
-  #lv .dlg h3{font-family:'Jacquard 12',serif;font-weight:400;font-size:46px;color:var(--gold);margin:0 0 8px}
+  #lv .dlg h3{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;color:var(--gold);margin:0 0 8px}
   #lv .dlg p{font-size:20px;margin:8px 0 16px}
   #lv .dlg .row{display:flex;gap:14px;justify-content:center}
   #lv .dlg .b{padding:8px 20px;border:2px solid #5a4a2e;background:#1a1610;cursor:pointer;font-size:19px}
@@ -156,7 +156,7 @@ window.LVUI = (() => {
     ].filter(Boolean);
     Rt.appendChild(el('div', 'sec', n ? 'Now → after upgrade' : 'Your stats'));
     Rt.appendChild(el('table', 'cmp', rows.map(([l, x, y, good, by]) => `<tr class="${by && by.includes(id) ? 'hl' : ''}"><td>${esc(l)}</td>${D(x, y, good)}</tr>`).join('')));
-    $s('.bot').innerHTML = [prompt(['↑ ↓', 'D-pad ↑↓'], 'Attribute'), prompt(['← →', 'D-pad ←→'], 'Remove / add'), prompt(['Enter', 'A'], 'Confirm', 'confirm'), prompt(['R', 'X'], 'Reset', 'reset'), prompt(['Esc', 'B'], n ? 'Cancel (free)' : 'Close', 'close')].join('') + `<span class="info">Doubloons are only spent when you confirm.</span>`;
+    $s('.bot').innerHTML = [prompt(['↑ ↓', 'D-pad ↑↓'], 'Attribute'), prompt(['← →', 'D-pad ←→'], 'Remove / add'), prompt(['Enter', 'A'], 'Confirm', 'confirm'), prompt(['R', 'X'], 'Reset', 'reset'), prompt(['Esc', 'B'], n ? 'Cancel (free)' : 'Close', 'close')].join('') + `<span class="info">Berry are only spent when you confirm.</span>`;
     bindBot();
   }
   function adj(d) {
@@ -194,7 +194,7 @@ window.LVUI = (() => {
     const C = $s('.C');
     C.innerHTML = `<div class="ttl">Attributes</div><table class="bk"><tr><th></th><th>Base</th><th>Race</th><th>Origin</th><th>Backgr.</th><th>Style</th><th>Created</th><th>Trained</th><th>Total</th></tr>${ATTRS().map((a) => { const c = CR[a.id], b = g.prog.bought[a.id]; const f = (v) => `<td class="${v ? '' : 'z'}">${v > 0 ? '+' + v : v || '·'}</td>`; return `<tr><td>${a.name}</td><td>${c.base}</td>${f(c.race)}${f(c.origin)}${f(c.background)}${f(c.style)}${f(c.points)}${f(b)}<td class="t">${g.A[a.id]}</td></tr>`; }).join('')}</table>
       <p style="font-size:15px;color:var(--dim);margin:8px 2px">Race, origin, background and style bonuses were set when you created your pirate. They are counted once and never added again. "Trained" is what you bought with ${g.ITEMS.CURRENCY.name}.</p>
-      <div class="sec">Hidden potential</div><div class="eql"><div><span>Sea Fruit</span><b>NONE</b></div><div><span>Will Aura</span><b>NOT AWAKENED</b></div><div><span>Build</span><b>${esc(PROG.buildLabel(g.A))}</b></div></div>
+      <div class="sec">Hidden potential</div><div class="eql"><div><span>Devil Fruit</span><b>${esc(g.fruitName())}</b></div><div><span>Haki</span><b>${esc(g.hakiName())}</b></div><div><span>Bounty</span><b>฿${g.bounty().toLocaleString('en')}</b></div><div><span>Build</span><b>${esc(PROG.buildLabel(g.A))}</b></div></div>
       <div class="sec" style="margin-top:8px">Active effects</div><div class="eql">${live.buffs.length ? live.buffs.map((b) => `<div><b>${esc(b)}</b></div>`).join('') : '<div><span>None</span></div>'}</div>`;
     const name = (slot) => { const e = g.inv.get(g.inv.equip[slot]); const d = g.inv.def(e); return d ? esc(d.name) : '<span class="eqv">—</span>'; };
     $s('.Rt').innerHTML = `<div class="sec">Equipment</div><div class="eql">${g.ITEMS.SLOTS.filter((x) => x.quick == null).map((x) => `<div><span>${esc(x.name)}</span><b>${name(x.id)}</b></div>`).join('')}</div>
@@ -208,7 +208,7 @@ window.LVUI = (() => {
       <div><span>Defense</span><b>${s.def}</b></div><div><span>Poise</span><b>${s.poise}</b></div>
       <div><span>Poison resistance</span><b>${Math.round(s.poisonRes * 100)}%</b></div>
       <div><span>Equip load</span><b style="color:${s.band.color}">${s.load} / ${s.maxLoad} · ${s.band.name}</b></div></div>`;
-    $s('.bot').innerHTML = [prompt(['Tab', 'View'], 'Level Up', 'mode'), prompt(['Esc', 'B'], 'Close', 'close')].join('') + `<span class="info">${g.PROG.CONFIG.levelAnywhere ? 'Test island: you can level up from here. Later only at Training Posts and rest points.' : 'Level up at a Training Post.'}</span>`;
+    $s('.bot').innerHTML = [prompt(['Tab', 'View'], 'Level Up', 'mode'), prompt(['Esc', 'B'], 'Close', 'close')].join('') + `<span class="info">${g.PROG.CONFIG.levelAnywhere ? 'You can level up from here. Later only at Training Posts and rest points.' : 'Level up at a Training Post.'}</span>`;
     bindBot();
   }
 

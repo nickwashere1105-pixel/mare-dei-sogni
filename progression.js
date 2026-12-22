@@ -8,7 +8,7 @@ window.PROG = (() => {
     levelAnywhere: true,       // test island: Level Up also opens from the Character screen (later: only at rest points / trainers)
     // cost of buying the next level when you are level L:  base + linear·(L-1) + quad·(L-1)²  (rounded to 5)
     cost: { base: 50, linear: 14, quad: 0.9 },
-    questReward: 40,           // Doubloons per finished test-island quest
+    questReward: 40,           // Berry per finished test-island quest
     // soft caps: each attribute point is worth less after each threshold. [upToValue, gainPerPoint]
     curves: {
       hp:       { base: 300, from: { vit: [[20, 24], [40, 14], [60, 6]] } },
@@ -47,7 +47,7 @@ window.PROG = (() => {
     str: { long: 'Raw physical power. Heavy weapons and fists hit harder, and you carry more.', effects: ['Damage of weapons that scale with STR', 'Heavy attack damage', 'Poise, defense and equip load'] },
     dex: { long: 'Speed and precision. Daggers, guns and katanas love it, and light attacks cost less stamina.', effects: ['Damage of weapons that scale with DEX', 'Light attack stamina cost', 'Roll stamina cost'] },
     tec: { long: 'Weapon mastery. Sharper weapon skills, deadlier ripostes and better breathing in a fight.', effects: ['Damage of weapons that scale with TEC', 'Weapon skill damage', 'Critical (riposte) damage', 'Stamina recovery'] },
-    wil: { long: 'Resolve and composure. Shrugs off poison and heavy blows. It is also the seed of the Will Aura, which you have not awakened yet.', effects: ['Poison resistance', 'Stagger resistance', 'Guard stamina cost', 'Poise', 'Future: Will Aura growth'] },
+    wil: { long: 'Resolve and composure. Shrugs off poison and heavy blows. It also awakens Haki: Observation at 12, Armament at 15, the Supreme King’s at 22.', effects: ['Poison resistance', 'Stagger resistance', 'Guard stamina cost', 'Poise', 'Haki (12 Observation · 15 Armament · 22 Supreme King)', 'Devil Fruit damage'] },
   };
   const curve = (v, steps) => { let out = 0, prev = 0; for (const [upTo, g] of steps) { if (v <= prev) break; out += (Math.min(v, upTo) - prev) * g; prev = upTo; } return out; };
   const calc = (name, A) => { const c = CONFIG.curves[name]; let v = c.base; for (const [k, s] of Object.entries(c.from)) v += curve(A[k] || 0, s); return v; };

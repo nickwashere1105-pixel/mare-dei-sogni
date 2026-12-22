@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mare dei Sogni — Test Island</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jacquard+12&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>Mare dei Sogni — Dawn Island (One Piece fan game)</title>
 <style>
-:root{--gold:#d2a94e;--gold2:#8f6d2e;--brown2:#6b4e2c;--parch:#e2cf9f;--txt:#e6dcc4;--dim:#8f8672;--good:#7fc46a;--bad:#d8644e}
+@font-face{font-family:'Bangers';src:url(fonts/bangers.woff2) format('woff2');size-adjust:82%;font-display:swap}
+@font-face{font-family:'Pixelify Sans';src:url(fonts/pixelify.woff2) format('woff2');font-weight:400 700;font-display:swap}
+:root{--gold:#f2c23e;--gold2:#8f6d2e;--brown2:#6b4e2c;--parch:#e2cf9f;--txt:#e6dcc4;--dim:#b4c0cc;--good:#7fc46a;--bad:#d8644e}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#05070b;overflow:hidden;color:var(--txt);font-family:'Pixelify Sans',monospace;user-select:none}
 #game{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;background:#000;cursor:crosshair}
 button{font:inherit;color:inherit;cursor:pointer}
 #hud{position:fixed;inset:0;pointer-events:none}
-.box{background:linear-gradient(180deg,rgba(18,24,36,.88),rgba(10,12,18,.9));border:3px solid var(--brown2);box-shadow:0 0 0 2px #120c06,inset 0 0 0 2px rgba(210,169,78,.2)}
+.box{background:linear-gradient(180deg,rgba(20,52,92,.92),rgba(10,28,54,.94));border:3px solid var(--brown2);box-shadow:0 0 0 2px #120c06,inset 0 0 0 2px rgba(210,169,78,.2)}
 #bars{position:absolute;left:24px;top:20px}
-#bars .nm{font-family:'Jacquard 12',serif;font-size:30px;color:var(--parch);text-shadow:0 2px 0 #000;line-height:1}
+#bars .nm{font-family:'Bangers',sans-serif;font-size:30px;color:var(--parch);text-shadow:0 2px 0 #000;line-height:1}
 .bar{height:16px;margin-top:6px;background:#0b0e15;border:2px solid #120c06;box-shadow:0 0 0 2px var(--brown2);position:relative;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;transition:width .08s}
 .bar b{position:absolute;left:0;top:0;bottom:0;background:#f0e0b0;transition:width .6s .25s}
 #hp i{background:linear-gradient(180deg,#d84a3a,#8a1e18)}
 #hp.poison i{background:linear-gradient(180deg,#8ac84a,#3a6a1e)}
+#bars{padding:8px 12px 8px 10px;margin:-8px 0 0 -10px;background:linear-gradient(90deg,rgba(8,26,50,.62),rgba(8,26,50,.35) 75%,transparent)}
 #coins{font-size:16px;color:var(--gold);margin-top:2px}
 #status{display:flex;gap:8px;margin-top:4px;font-size:15px}.stat{padding:1px 6px;background:rgba(0,0,0,.5);border:1px solid #2a2418}
 #qdots{position:absolute;top:4px;left:0;right:0;display:flex;justify-content:center;gap:4px}#qdots i{width:7px;height:7px;border:1px solid #6b4e2c;background:#111}#qdots i.full{background:#5a4a2a}#qdots i.on{background:var(--gold);border-color:var(--gold)}
@@ -47,21 +47,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pad-LT,.pad-RT,.pad-LB,.pad-RB{border-radius:4px}
 #interact{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);font-size:20px;display:none}
 #interact .pr{padding:8px 14px;font-size:20px;border:2px solid var(--gold2)}
-#banner{position:absolute;left:0;right:0;top:40%;text-align:center;font-family:'Jacquard 12',serif;font-size:110px;opacity:0;transition:opacity .6s;text-shadow:0 4px 0 #000;pointer-events:none}
+#banner{position:absolute;left:0;right:0;top:40%;text-align:center;font-family:'Bangers',sans-serif;font-size:110px;opacity:0;transition:opacity .6s;text-shadow:0 4px 0 #000;pointer-events:none}
 #banner.on{opacity:1}
 #banner.red{color:#c0392b;background:linear-gradient(90deg,transparent,rgba(0,0,0,.7) 30%,rgba(0,0,0,.7) 70%,transparent)}
 #banner.gold{color:var(--gold);background:linear-gradient(90deg,transparent,rgba(0,0,0,.6) 30%,rgba(0,0,0,.6) 70%,transparent)}
 #toast{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:8px 18px;font-size:18px;opacity:0;transition:opacity .3s}
 #toast.on{opacity:1}
 #quest{position:absolute;right:20px;top:20px;padding:10px 14px;font-size:15px;max-width:300px}
-#quest h4{margin:0 0 4px;font-family:'Jacquard 12',serif;font-weight:400;font-size:26px;color:var(--gold)}
+#quest h4{margin:0 0 4px;font-family:'Bangers',sans-serif;font-weight:400;font-size:26px;color:var(--gold)}
 #quest div{color:var(--dim)}#quest div.ok{color:var(--good)}
 #quest div::before{content:"◇ "}#quest div.ok::before{content:"◆ "}
 /* menus */
 #menu{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);z-index:10}
 #menu.on{display:grid}
 #menu .panel{width:min(1000px,94vw);max-height:90vh;display:flex;flex-direction:column;padding:22px 28px;position:relative}
-#menu h2{font-family:'Jacquard 12',serif;font-weight:400;font-size:56px;color:var(--gold);margin:0;line-height:1}
+#menu h2{font-family:'Bangers',sans-serif;font-weight:400;font-size:56px;color:var(--gold);margin:0;line-height:1}
 #menu .rule{height:8px;margin:4px 0 12px;background:linear-gradient(90deg,transparent,var(--gold2) 15%,var(--gold2) 85%,transparent) center/100% 2px no-repeat,linear-gradient(var(--gold),var(--gold)) center/8px 8px no-repeat}
 #menu .scroll{overflow-y:auto;flex:1;padding-right:6px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -71,14 +71,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tabs .mi.on{color:var(--gold);border-color:var(--gold2)}
 .mi .bind{min-width:150px;text-align:center;padding:3px 8px;background:#0b0e15;border:2px solid #4a3e2a;font-weight:700;color:var(--parch)}
 .mi .bind.warn{border-color:var(--bad)}
-.mi .bind.empty{color:#5a5242}
+.mi .bind.empty{color:#9fb4c8}
 .mi small{display:block;font-size:13px;color:var(--dim)}
 .mi.dis{opacity:.5}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .row .mi{width:auto}
 #capture{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,10,16,.97);z-index:2;text-align:center}
 #capture.on{display:grid}
-#capture h3{font-family:'Jacquard 12',serif;font-weight:400;font-size:64px;color:var(--gold);margin:0}
+#capture h3{font-family:'Bangers',sans-serif;font-weight:400;font-size:64px;color:var(--gold);margin:0}
 #capture p{font-size:19px;color:var(--txt)}
 #capture .warn{color:var(--bad)}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;font-size:18px}
@@ -88,6 +88,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #mapc{image-rendering:pixelated;width:100%;border:3px solid #120c06}
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
+.bty{color:#f0c84a;margin-left:10px}#pslot canvas,#hslot canvas{width:54px;height:54px}#pslot em,#hslot em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:30px;font-weight:700;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #000}.slot.off canvas{opacity:.35}.slot.lit{border-color:#a98aff}
+#poster{display:block;margin:0 auto 10px;height:min(56vh,500px);box-shadow:0 10px 30px rgba(0,0,0,.6);transform:rotate(-1deg)}
 #party{margin-top:10px;font-size:15px;width:206px}#party:not(:empty){padding:6px 8px;background:rgba(5,7,11,.62);border:1px solid #2a2418}#party .rm{color:var(--dim);margin-bottom:4px}#party .rm b{color:var(--gold);letter-spacing:2px}
 #party .pm{margin-bottom:5px}#party .pm span{color:#9ad8ff;text-shadow:0 1px 0 #000}#party .pm small{color:var(--dim)}#party .pm div{height:7px;background:#0b0e15;border:1px solid #120c06;box-shadow:0 0 0 1px var(--brown2)}#party .pm i{display:block;height:100%;background:#4a9a5a;transition:width .15s}
 .roomcode{font-size:64px;letter-spacing:14px;color:var(--gold);text-align:center;font-weight:700;user-select:text}.netnote{font-size:18px;color:#e8b060;user-select:text}
@@ -101,7 +103,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="hud">
   <div id="bars"><div class="nm" id="pname"></div><div class="bar" id="hp"><b></b><i></i></div><div class="bar" id="st"><b></b><i></i></div><div class="lbl" id="stlbl"></div><div id="coins"></div><div id="status"></div><div id="party"></div></div>
   <div id="quest" class="box"></div>
-  <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small><div id="qdots"></div></div><div class="info box" id="winfo"></div></div>
+  <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small><div id="qdots"></div></div><div class="slot box" id="pslot"></div><div class="slot box" id="hslot"></div><div class="info box" id="winfo"></div></div>
   <div id="prompts"></div>
   <div id="feed"></div>
   <div id="interact"></div>
@@ -114,8 +116,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="data.js"></script>
 <script src="sprite.js"></script>
 <script src="input.js"></script>
-<script src="items.js"></script>
 <script src="combat-data.js"></script>
+<script src="items.js"></script>
 <script src="progression.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>

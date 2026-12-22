@@ -1,6 +1,7 @@
 // Mare dei Sogni — character creation data.
 // Everything here is data-driven: add an entry to a list and it shows up in the menu.
-// All names are original (inspired by classic pirate adventure, no official characters or places).
+// Unofficial One Piece fan game: seas, races, styles and items use the names of Eiichiro Oda's world.
+// The internal ids (tide, pelt, dawn…) are the old ones on purpose: saved pirates depend on them.
 'use strict';
 window.CC = (() => {
   const ATTRS = [
@@ -9,7 +10,7 @@ window.CC = (() => {
     { id: 'str', name: 'Strength',  short: 'STR', icon: 'fist',   tip: 'Heavy weapon damage, physical power, poise and carry weight.' },
     { id: 'dex', name: 'Dexterity', short: 'DEX', icon: 'boot',   tip: 'Attack speed, mobility and precision weapons (daggers, guns).' },
     { id: 'tec', name: 'Technique', short: 'TEC', icon: 'gear',   tip: 'Weapon mastery, combos and special fighting techniques.' },
-    { id: 'wil', name: 'Willpower', short: 'WIL', icon: 'flame',  tip: 'Resistance, composure and your hidden potential for the Will Aura. It does nothing flashy yet: it grows into something later.' },
+    { id: 'wil', name: 'Willpower', short: 'WIL', icon: 'flame',  tip: 'Resistance, composure and Haki. 12 awakens Observation, 15 Armament, 22 the Haki of the Supreme King.' },
   ];
   const BASE_ATTR = 8, POINT_BUDGET = 10, ATTR_CAP = 20;
 
@@ -21,125 +22,125 @@ window.CC = (() => {
 
   const RACES = [
     { id: 'human', name: 'Human', mods: {}, bonusPoints: 2,
-      desc: 'The most common people of the seas. No gills, no wings, no tricks: just stubbornness and the will to keep sailing.',
+      desc: 'The most common people of the seas. No gills, no wings, no tricks: just stubbornness and a dream too big for their island.',
       trait: 'Adaptable: +2 extra attribute points at creation and +5% experience.',
       pros: ['No weaknesses', '+2 free attribute points'], cons: ['No special body abilities'] },
-    { id: 'tide', name: 'Tidefolk', mods: { str: 2, vit: 1, dex: -1 },
-      desc: 'Reef-dwellers with fins, scales and gills along the neck. Born under the waves, they are twice as strong as a surface dweller.',
-      trait: 'Gillbreath: breathe and fight underwater, +30% swim speed.',
-      pros: ['Strong body', 'Fights underwater'], cons: ['Dries out on hot islands (-stamina regen)', 'Distrusted in some ports'] },
-    { id: 'pelt', name: 'Pelt-kin', mods: { dex: 2, end: 1, wil: -1 },
-      desc: 'Fur-covered beast-folk with sharp ears and a tail. Fast, loud and loyal, they live in tight tribes deep in jungle islands.',
-      trait: 'Wild Senses: hear hidden enemies nearby; sprint attacks deal +15% damage.',
-      pros: ['Very agile', 'Senses hidden foes'], cons: ['Fur burns easily (-fire resistance)'] },
-    { id: 'cloud', name: 'Cloudborn', mods: { dex: 1, wil: 1, str: -1 },
-      desc: 'Light-boned folk from islands that float on the clouds, with small feathered wings that cannot quite fly.',
-      trait: 'Glide: fall slowly and hop once in mid-air.',
+    { id: 'tide', name: 'Fish-Man', mods: { str: 2, vit: 1, dex: -1 },
+      desc: 'Born under the sea around Fish-Man Island, with fins, scales and gills. A Fish-Man is ten times stronger than a human from birth, and remembers how humans treated them.',
+      trait: 'Gills: breathe and fight underwater, +30% swim speed.',
+      pros: ['Strong body', 'Fights underwater'], cons: ['Dries out on hot islands (-stamina regen)', 'Hated in some human ports'] },
+    { id: 'pelt', name: 'Mink', mods: { dex: 2, end: 1, wil: -1 },
+      desc: 'Furred warriors of Zou, the country on the back of a giant elephant. Every Mink is born a fighter, and greets friends by rubbing cheeks.',
+      trait: 'Electro: sprint attacks crackle with electricity and deal +15% damage.',
+      pros: ['Very agile', 'Born fighters'], cons: ['Fur burns easily (-fire resistance)'] },
+    { id: 'cloud', name: 'Sky Islander', mods: { dex: 1, wil: 1, str: -1 },
+      desc: 'From Skypiea and the islands of the White Sea, ten thousand meters up. Small feathered wings that cannot quite fly, and a habit of saying “heso!”',
+      trait: 'Light Step: fall slowly and hop once in mid-air.',
       pros: ['Great mobility', 'No fall damage from low heights'], cons: ['Light frame: -10% poise'] },
-    { id: 'reach', name: 'Reachfolk', mods: { tec: 2, str: 1, end: -1 },
-      desc: 'Their arms have an extra joint and reach almost to their knees. Famous as climbers, fishers and terrifying grapplers.',
+    { id: 'reach', name: 'Longarm Tribe', mods: { tec: 2, str: 1, end: -1 },
+      desc: 'People of the Grand Line with two elbows on each arm. Feared grapplers, and rivals of the Longlegs for a thousand years.',
       trait: 'Long Reach: melee range +20%, can grab ledges from further away.',
       pros: ['Longer melee range', 'Great grapplers'], cons: ['Wide swings cost +5% stamina'] },
-    { id: 'stride', name: 'Stridefolk', mods: { dex: 1, end: 1 },
-      desc: 'Tall people with very long legs who cross shallow seas on foot. Their kicks can hit from where others cannot.',
+    { id: 'stride', name: 'Longleg Tribe', mods: { dex: 1, end: 1 },
+      desc: 'Their legs are far longer than any human’s. Their kicks arrive from where others cannot, and they never forgave the Longarms.',
       trait: 'Long Stride: kicks reach +20% further and sprinting is faster.',
       pros: ['Fast runner', 'Long kicks'], cons: ['Tall target: easier to hit with ranged attacks'] },
-    { id: 'seer', name: 'Thirdsight', mods: { wil: 2, tec: 1, vit: -1 },
-      desc: 'A rare people with a third eye on the forehead. Most keep it covered. Some say it can see what is about to happen.',
+    { id: 'seer', name: 'Three-Eye Tribe', mods: { wil: 2, tec: 1, vit: -1 },
+      desc: 'A very rare people with a third eye on the forehead, usually hidden. It is said that, once truly awakened, it can hear the voice of the Poneglyphs.',
       trait: 'Inner Eye: heavy enemy attacks flash a moment before they land.',
-      pros: ['Reads enemy attacks', 'High Will Aura potential'], cons: ['Frail: -5% HP', 'Hunted by collectors'] },
-    { id: 'titan', name: 'Titanborn', locked: true, mods: { str: 3, vit: 3, dex: -2 },
-      desc: 'Descendants of the giants of the far north. Locked: this bloodline is found during the adventure.',
+      pros: ['Reads enemy attacks', 'High Haki potential'], cons: ['Frail: -5% HP', 'Hunted by slavers'] },
+    { id: 'titan', name: 'Giant', locked: true, mods: { str: 3, vit: 3, dex: -2 },
+      desc: 'Warriors of Elbaph, proud and enormous. Locked: this bloodline is found during the adventure.',
       trait: '???', pros: ['Unlocked later in the game'], cons: [] },
   ];
 
   const ORIGINS = [
-    { id: 'dawn',  name: 'Dawn Sea',     mods: { wil: 1 }, desc: 'The calmest of the four seas, where dawn breaks first. Many say nothing great ever came from here. Many are wrong.', perk: 'Humble start: shops are 5% cheaper for you.' },
-    { id: 'dusk',  name: 'Dusk Sea',     mods: { tec: 1 }, desc: 'A sea of rival gangs, gambling towns and old feuds, where the sun sets last.', perk: 'Street smarts: crates and chests drop slightly better loot.' },
-    { id: 'frost', name: 'Frost Sea',    mods: { vit: 1 }, desc: 'Cold northern waters full of ice floes, hard winters and harder people.', perk: 'Cold-hardened: resist freezing and frostbite.' },
-    { id: 'ember', name: 'Ember Sea',    mods: { end: 1 }, desc: 'Warm southern waters with volcanic islands and endless summer.', perk: 'Heat-hardened: resist burning and heat exhaustion.' },
-    { id: 'spine', name: 'The Spine',    mods: { str: 1 }, desc: 'The wild route of storms that cuts the world in two. Being born here means you grew up with the weather trying to kill you.', perk: 'Storm-born: wild weather affects you less.' },
-    { id: 'far',   name: 'The Far Reach', mods: { dex: 1 }, desc: 'The last and most dangerous sea, where only monsters and legends live. You do not talk much about home.', perk: 'Dangerous home: +5% critical damage.' },
+    { id: 'dawn',  name: 'East Blue',     mods: { wil: 1 }, desc: 'The weakest of the four seas, they say. The Pirate King was born here, and died here. Nobody says it twice.', perk: 'Humble start: shops are 5% cheaper for you.' },
+    { id: 'dusk',  name: 'West Blue',     mods: { tec: 1 }, desc: 'A sea of crime families, smugglers and old secrets. The scholars of Ohara lived here, before the Buster Call.', perk: 'Street smarts: crates and chests drop slightly better loot.' },
+    { id: 'frost', name: 'North Blue',    mods: { vit: 1 }, desc: 'Cold waters full of wars, kingdoms for hire and hard winters. People here tell the story of Noland the Liar to their children.', perk: 'Cold-hardened: resist freezing and frostbite.' },
+    { id: 'ember', name: 'South Blue',    mods: { end: 1 }, desc: 'Warm waters, strange animals and famous mechanics. Ships from here are seen in every port of the world.', perk: 'Heat-hardened: resist burning and heat exhaustion.' },
+    { id: 'spine', name: 'Grand Line',    mods: { str: 1 }, desc: 'The sea where compasses go mad and the weather changes every hour. Being born here means you grew up with the sky trying to kill you.', perk: 'Storm-born: wild weather affects you less.' },
+    { id: 'far',   name: 'New World', mods: { dex: 1 }, desc: 'The second half of the Grand Line, ruled by the Four Emperors. You do not talk much about home.', perk: 'Dangerous home: +5% critical damage.' },
   ];
 
   const BACKGROUNDS = [
-    { id: 'dojo',   name: 'Former Dojo Student', mods: { tec: 1, wil: 1 }, items: ['Dojo Sash', 'Rice Ball x2'], desc: 'You trained at a dojo until you left, or were thrown out. Masters on the road might recognize your form.', note: 'Unlocks the Tide Fist fighting style for any race.' },
-    { id: 'thief',  name: 'Street Thief',        mods: { dex: 2 },         items: ['Lockpick x3', 'Smoke Pellet'], desc: 'You grew up stealing bread in port towns. Locks, pockets and guards are puzzles to you.', note: 'Can pick simple locks. Some merchants will not trust you.' },
-    { id: 'yard',   name: 'Shipyard Worker',     mods: { str: 2 },         items: ['Hammer & Nails', 'Tar Bucket'], desc: 'You hauled timber and hammered hulls since you could walk. You know every plank of a ship.', note: 'Ship repairs cost less wood.' },
-    { id: 'hunter', name: 'Bounty Hunter',       mods: { str: 1, tec: 1 }, items: ['Old Wanted Posters', 'Rope'], desc: 'You chased pirates for coin. Now you are one. Funny how the sea works.', note: 'See bounties on enemies. Some pirates hold a grudge.' },
-    { id: 'guard',  name: 'Sea Guard Deserter',  mods: { vit: 1, end: 1 }, items: ['Torn Guard Badge', 'Field Ration'], desc: 'You wore the white and blue of the Sea Guard, then walked away. They have not forgotten.', note: 'Know Sea Guard patrol routes. They hunt you a little harder.' },
-    { id: 'merch',  name: "Merchant's Child",    mods: { wil: 1, tec: 1 }, items: ['Coin Purse (+300 doubloons)', 'Ledger'], desc: 'You grew up counting coins on a trading ship. You know the price of everything.', note: 'Start with 300 extra doubloons. Better selling prices.' },
+    { id: 'dojo',   name: 'Former Dojo Student', mods: { tec: 1, wil: 1 }, items: ['Dojo Sash', 'Rice Ball x2'], desc: 'You swung a sword a thousand times a day until you left, or were thrown out. Masters on the road might recognize your form.', note: 'Unlocks Fish-Man Karate for any race.' },
+    { id: 'thief',  name: 'Street Thief',        mods: { dex: 2 },         items: ['Lockpick x3', 'Smoke Pellet'], desc: 'You grew up stealing bread in port towns and selling maps to pirates. Locks, pockets and guards are puzzles to you.', note: 'Can pick simple locks. Some merchants will not trust you.' },
+    { id: 'yard',   name: 'Galley-La Apprentice',     mods: { str: 2 },         items: ['Hammer & Nails', 'Tar Bucket'], desc: 'You hauled timber and hammered hulls in the docks of Water 7. You know every plank of a ship.', note: 'Ship repairs cost less wood.' },
+    { id: 'hunter', name: 'Bounty Hunter',       mods: { str: 1, tec: 1 }, items: ['Old Wanted Posters', 'Rope'], desc: 'You chased bounties for Berry. Now your own face might end up on a poster. Funny how the sea works.', note: 'See bounties on enemies. Some pirates hold a grudge.' },
+    { id: 'guard',  name: 'Marine Deserter',  mods: { vit: 1, end: 1 }, items: ['Torn Marine Cap', 'Field Ration'], desc: 'You wore the word Justice on your back, then saw what it was used for and walked away. They have not forgotten.', note: 'Know Marine patrol routes. They hunt you a little harder.' },
+    { id: 'merch',  name: "Merchant's Child",    mods: { wil: 1, tec: 1 }, items: ['Coin Purse (+300 Berry)', 'Ledger'], desc: 'You grew up counting coins on a trading ship. You know the price of everything.', note: 'Start with 300 extra Berry. Better selling prices.' },
     { id: 'surv',   name: 'Island Survivor',     mods: { vit: 1, end: 1 }, items: ['Fishing Line', 'Coconut Flask'], desc: 'Shipwrecked as a child, you grew up alone on a rock in the sea. You can live on almost anything.', note: 'Food and water last longer. You can fish anywhere.' },
-    { id: 'wander', name: 'Wandering Adventurer', mods: { dex: 1, end: 1 }, items: ['Bedroll', 'Travel Journal'], desc: 'No home, no master, no crew. Just the next horizon.', note: 'Resting at camps restores more stamina.' },
+    { id: 'wander', name: 'Wandering Adventurer', mods: { dex: 1, end: 1 }, items: ['Bedroll', 'Travel Journal'], desc: 'No home, no captain, no crew yet. Just the next horizon.', note: 'Resting at camps restores more stamina.' },
   ];
 
   const PROFESSIONS = [
-    { id: 'sword',  name: 'Swordsman',    item: 'Whetstone',               desc: 'The crew\'s blade. Keeps weapons sharp and steps first into a fight.', passive: 'Edge Care: blades dull 30% slower; parry window slightly longer.' },
-    { id: 'nav',    name: 'Navigator',    item: 'Sea Chart',               desc: 'Reads the sky, the wind and the currents. A ship without one is lost.', passive: 'Weather Sense: see storms and currents on the map earlier.' },
-    { id: 'cook',   name: 'Cook',         item: 'Frying Pan & Spices',     desc: 'Keeps the crew alive and happy. Nobody fights well on an empty stomach.', passive: 'Hearty Meals: food heals 30% more; can cook at camps.' },
+    { id: 'sword',  name: 'Swordsman',    item: 'Whetstone',               desc: 'The crew’s blade. Steps first into every duel, and dreams of being the greatest in the world.', passive: 'Edge Care: blades dull 30% slower; parry window slightly longer.' },
+    { id: 'nav',    name: 'Navigator',    item: 'Sea Chart',               desc: 'Reads the sky, the wind and the Log Pose. On the Grand Line, a crew without one is already dead.', passive: 'Weather Sense: see storms and currents on the map earlier.' },
+    { id: 'cook',   name: 'Cook',         item: 'Frying Pan & Spices',     desc: 'Keeps the crew alive and happy. Never lets anyone go hungry, not even an enemy.', passive: 'Hearty Meals: food heals 30% more; can cook at camps.' },
     { id: 'doc',    name: 'Doctor',       item: 'Bandages x3',             desc: 'Patches wounds, cures fevers and argues with stubborn patients.', passive: 'Field Medicine: healing items +25%; revive allies faster.' },
-    { id: 'wright', name: 'Shipwright',   item: 'Toolbelt',                desc: 'Builds and repairs the ship, and anything else that breaks.', passive: 'Repairs: fix the ship and build barricades in the field.' },
-    { id: 'sniper', name: 'Sniper',       item: 'Spyglass',                desc: 'Eyes of the crew. Spots danger long before it arrives.', passive: 'Keen Aim: ranged reach +10%; spot enemy weak points.' },
+    { id: 'wright', name: 'Shipwright',   item: 'Adam Wood Mallet',                desc: 'Builds and repairs the ship, and anything else that breaks.', passive: 'Repairs: fix the ship and build barricades in the field.' },
+    { id: 'sniper', name: 'Sniper',       item: 'Spyglass',                desc: 'Eyes of the crew. Hits the target before anyone else has seen it, then tells the story with eight thousand men in it.', passive: 'Keen Aim: ranged reach +10%; spot enemy weak points.' },
     { id: 'helm',   name: 'Helmsman',     item: 'Rope Coil',               desc: 'Steers the ship through storms and narrow passages.', passive: 'Steady Hand: ship speed +10%; no sea-sickness.' },
-    { id: 'arch',   name: 'Archaeologist',item: 'Charcoal & Rubbing Paper',desc: 'Studies ruins and the forgotten history of the seas.', passive: 'Old Tongues: read ancient stones and ruin writing.' },
-    { id: 'music',  name: 'Musician',     item: 'Old Fiddle',              desc: 'Plays to lift the crew\'s spirits, at sea and in battle.', passive: 'Rousing Tune: songs at rest restore the crew\'s stamina.' },
+    { id: 'arch',   name: 'Archaeologist',item: 'Charcoal & Rubbing Paper',desc: 'Studies ruins and the Void Century. The World Government calls that a crime.', passive: 'Voice of the Stones: read Poneglyphs and ruin writing.' },
+    { id: 'music',  name: 'Musician',     item: 'Old Violin',              desc: 'A pirate crew needs music, at sea and in battle. Ask anyone who ever sailed.', passive: 'Rousing Tune: songs at rest restore the crew\'s stamina.' },
     { id: 'fight',  name: 'Fighter',      item: 'Tonic of Grit',           desc: 'Lives for a good fight. The crew\'s wall when things go wrong.', passive: 'Battle Hardened: +5% poise damage dealt.' },
   ];
 
   // Fighting styles: category -> specializations. weapons = compatible starting weapons.
   const STYLE_GROUPS = [
     { id: 'swords', name: 'Swordsmanship', styles: [
-      { id: 'oneblade', name: 'One Blade', diff: 2, stam: 20, mods: { str: 1, tec: 1 }, weapons: ['katana', 'cutlass'], anim: 'slash',
-        desc: 'Balanced slashes with one sword and an open hand for parries.', pros: ['Versatile', 'Good parries'], cons: ['Average damage'], skills: ['Rising Cut', 'Riposte'] },
-      { id: 'twin', name: 'Twin Blades', diff: 4, stam: 26, mods: { dex: 2 }, weapons: ['daggers'], anim: 'flurry',
-        desc: 'A blade in each hand. Fast flurries that shred guards, but you cannot block well.', pros: ['Very fast combos', 'Breaks guards'], cons: ['Weak blocking', 'Hungry for stamina'], skills: ['Crosswind Flurry', 'Scissor Step'] },
-      { id: 'heavy', name: 'Heavy Blade', diff: 3, stam: 32, mods: { str: 2 }, weapons: ['greatsword', 'cutlass'], anim: 'heavy',
-        desc: 'Big, slow, crushing swings that stagger anything they hit.', pros: ['Huge damage', 'High poise'], cons: ['Slow', 'Highest stamina cost'], skills: ['Anchor Drop', 'Iron Wall'] },
-      { id: 'katana', name: 'Katana Way', diff: 4, stam: 22, mods: { dex: 1, tec: 1 }, weapons: ['katana'], anim: 'draw',
-        desc: 'Precise draw-cuts from the sheath and patient counters.', pros: ['Lethal precision', 'Strong counters'], cons: ['Punishing timing', 'Katana only'], skills: ['Sheath Flash', 'Still Water Stance'] },
+      { id: 'oneblade', name: 'Ittoryu', diff: 2, stam: 20, mods: { str: 1, tec: 1 }, weapons: ['katana', 'cutlass'], anim: 'slash',
+        desc: 'One Sword Style: balanced slashes with one blade and an open hand for parries.', pros: ['Versatile', 'Good parries'], cons: ['Average damage'], skills: ['Shishi Sonson', '36 Pound Ho'] },
+      { id: 'twin', name: 'Nitoryu', diff: 4, stam: 26, mods: { dex: 2 }, weapons: ['daggers'], anim: 'flurry',
+        desc: 'Two Sword Style: a blade in each hand. Fast flurries that shred guards, but you cannot block well.', pros: ['Very fast combos', 'Breaks guards'], cons: ['Weak blocking', 'Hungry for stamina'], skills: ['Taka Nami', 'Nigiri'] },
+      { id: 'heavy', name: 'Great Blade', diff: 3, stam: 32, mods: { str: 2 }, weapons: ['greatsword', 'cutlass'], anim: 'heavy',
+        desc: 'The way of the giant swords: big, slow, crushing swings that stagger anything they hit.', pros: ['Huge damage', 'High poise'], cons: ['Slow', 'Highest stamina cost'], skills: ['Ship Splitter', 'Iron Wall'] },
+      { id: 'katana', name: 'Iai Style', diff: 4, stam: 22, mods: { dex: 1, tec: 1 }, weapons: ['katana'], anim: 'draw',
+        desc: 'Precise draw-cuts from the sheath, as taught in Wano, and patient counters.', pros: ['Lethal precision', 'Strong counters'], cons: ['Punishing timing', 'Katana only'], skills: ['Iai: Death Lion Song', 'Still Water Stance'] },
     ]},
     { id: 'brawl', name: 'Brawling', styles: [
-      { id: 'bare', name: 'Bare Knuckle', diff: 1, stam: 14, mods: { str: 1, vit: 1 }, weapons: ['unarmed', 'knuckles'], anim: 'punch',
+      { id: 'bare', name: 'Pirate Brawler', diff: 1, stam: 14, mods: { str: 1, vit: 1 }, weapons: ['unarmed', 'knuckles'], anim: 'punch',
         desc: 'No style, no rules: just fists, elbows and a thick skull.', pros: ['Easy to learn', 'Cheap stamina'], cons: ['Short range'], skills: ['Haymaker', 'Headbutt'] },
-      { id: 'boxer', name: 'Boxer', diff: 2, stam: 16, mods: { dex: 1, end: 1 }, weapons: ['knuckles', 'unarmed'], anim: 'jab',
+      { id: 'boxer', name: 'Boxing', diff: 2, stam: 16, mods: { dex: 1, end: 1 }, weapons: ['knuckles', 'unarmed'], anim: 'jab',
         desc: 'Fast punches and footwork. Slip a hit, answer with three.', pros: ['Fast', 'Good evasion'], cons: ['Low damage per hit'], skills: ['Jab Chain', 'Weave'] },
-      { id: 'bruiser', name: 'Bruiser', diff: 2, stam: 24, mods: { str: 2 }, weapons: ['unarmed', 'knuckles'], anim: 'slam',
+      { id: 'bruiser', name: 'Giant Brawling', diff: 2, stam: 24, mods: { str: 2 }, weapons: ['unarmed', 'knuckles'], anim: 'slam',
         desc: 'Heavy blows, grabs and throws. You are the wall the enemy breaks on.', pros: ['Heavy hits', 'Grabs and throws'], cons: ['Slow recovery'], skills: ['Grapple Slam', 'Shoulder Charge'] },
     ]},
     { id: 'martial', name: 'Martial Arts', styles: [
-      { id: 'flow', name: 'Flowing Fist', diff: 3, stam: 16, mods: { dex: 1, tec: 1 }, weapons: ['unarmed', 'knuckles'], anim: 'jab',
-        desc: 'Long, fast combos where each strike opens the next.', pros: ['Long combos', 'Builds momentum'], cons: ['Weak if interrupted'], skills: ['Seven-Strike Chain', 'Palm Burst'] },
-      { id: 'counter', name: 'Counter Form', diff: 5, stam: 12, mods: { tec: 1, wil: 1 }, weapons: ['unarmed', 'knuckles'], anim: 'counter',
-        desc: 'Wait, read, turn the enemy\'s strength against them.', pros: ['Devastating counters', 'Very low stamina'], cons: ['Hardest timing in the game'], skills: ['Turning Tide', 'Iron Shell'] },
-      { id: 'guardd', name: 'Guard Discipline', diff: 3, stam: 14, mods: { vit: 1, wil: 1 }, weapons: ['unarmed', 'knuckles', 'staff'], anim: 'guard',
-        desc: 'Defensive techniques: deflect, root yourself, outlast.', pros: ['Strong defense', 'Rarely staggered'], cons: ['Slow to kill'], skills: ['Deflect', 'Rooted Stance'] },
-      { id: 'tidefist', name: 'Tide Fist', diff: 4, stam: 18, mods: { str: 1, tec: 1 }, weapons: ['unarmed'], anim: 'palm',
-        req: { races: ['tide'], backgrounds: ['dojo'], text: 'Requires Tidefolk race or the Former Dojo Student background.' },
-        desc: 'An old reef discipline: strikes push the water inside the body and hit through guards.', pros: ['Hits through guards', 'Stronger near water'], cons: ['Needs training or blood to learn'], skills: ['Ripple Palm', 'Undertow Throw'] },
+      { id: 'flow', name: 'Ryusoken', diff: 3, stam: 16, mods: { dex: 1, tec: 1 }, weapons: ['unarmed', 'knuckles'], anim: 'jab',
+        desc: 'The Dragon Claw Fist: fingers like claws, strikes that look for the core of things and break it.', pros: ['Long combos', 'Builds momentum'], cons: ['Weak if interrupted'], skills: ['Ryusoken: Dragon Claw', 'Dragon’s Breath'] },
+      { id: 'counter', name: 'Rokushiki: Kami-e', diff: 5, stam: 12, mods: { tec: 1, wil: 1 }, weapons: ['unarmed', 'knuckles'], anim: 'counter',
+        desc: 'One of the Six Powers of the Marines: your body bends like paper, then answers.', pros: ['Devastating counters', 'Very low stamina'], cons: ['Hardest timing in the game'], skills: ['Kami-e', 'Shigan'] },
+      { id: 'guardd', name: 'Rokushiki: Tekkai', diff: 3, stam: 14, mods: { vit: 1, wil: 1 }, weapons: ['unarmed', 'knuckles', 'staff'], anim: 'guard',
+        desc: 'One of the Six Powers of the Marines: harden your body like iron, root yourself, outlast.', pros: ['Strong defense', 'Rarely staggered'], cons: ['Slow to kill'], skills: ['Tekkai', 'Tekkai: Goho'] },
+      { id: 'tidefist', name: 'Fish-Man Karate', diff: 4, stam: 18, mods: { str: 1, tec: 1 }, weapons: ['unarmed'], anim: 'palm',
+        req: { races: ['tide'], backgrounds: ['dojo'], text: 'Requires the Fish-Man race or the Former Dojo Student background.' },
+        desc: 'The art of Fish-Man Island: strikes push the water inside the body and hit through guards.', pros: ['Hits through guards', 'Stronger near water'], cons: ['Needs training or blood to learn'], skills: ['Karakusagawara Seiken', 'Sea Current Shoulder Throw'] },
     ]},
     { id: 'kick', name: 'Kicking Style', styles: [
-      { id: 'quick', name: 'Quick Kicks', diff: 2, stam: 15, mods: { dex: 1, end: 1 }, weapons: ['unarmed'], anim: 'kick',
-        desc: 'Snapping kicks chained into combos. Hands stay free for balance.', pros: ['Fast combos', 'Good range for unarmed'], cons: ['Hands unused'], skills: ['Snap Kick', 'Heel Hook'] },
-      { id: 'windstep', name: 'Windstep', diff: 3, stam: 18, mods: { dex: 2 }, weapons: ['unarmed'], anim: 'kick',
-        desc: 'High mobility: dash, spin and kick on the move.', pros: ['Highest mobility', 'Hard to pin down'], cons: ['Low poise'], skills: ['Gale Dash', 'Spinning Heel'] },
-      { id: 'aerial', name: 'Aerial Kicks', diff: 4, stam: 20, mods: { dex: 1, str: 1 }, weapons: ['unarmed'], anim: 'aerial',
-        desc: 'Fight in the air: leap, juggle, crash down heel-first.', pros: ['Aerial combos', 'Crushing dive kicks'], cons: ['Risky landings'], skills: ['Sky Wheel', 'Diving Heel'] },
+      { id: 'quick', name: 'Black Leg', diff: 2, stam: 15, mods: { dex: 1, end: 1 }, weapons: ['unarmed'], anim: 'kick',
+        desc: 'The style of a cook who protects his hands: snapping kicks chained into combos.', pros: ['Fast combos', 'Good range for unarmed'], cons: ['Hands unused'], skills: ['Collier Shoot', 'Party Table Kick'] },
+      { id: 'windstep', name: 'Rokushiki: Soru', diff: 3, stam: 18, mods: { dex: 2 }, weapons: ['unarmed'], anim: 'kick',
+        desc: 'One of the Six Powers of the Marines: kick the ground ten times in an instant and vanish.', pros: ['Highest mobility', 'Hard to pin down'], cons: ['Low poise'], skills: ['Soru', 'Rankyaku'] },
+      { id: 'aerial', name: 'Jao Kun Do', diff: 4, stam: 20, mods: { dex: 1, str: 1 }, weapons: ['unarmed'], anim: 'aerial',
+        desc: 'The leg art of the Longleg masters: leap, juggle, crash down heel-first.', pros: ['Aerial combos', 'Crushing dive kicks'], cons: ['Risky landings'], skills: ['Sky Wheel', 'Diving Heel'] },
     ]},
     { id: 'pole', name: 'Polearm / Staff', styles: [
-      { id: 'thrust', name: 'Reach Thrusts', diff: 2, stam: 20, mods: { dex: 1, str: 1 }, weapons: ['spear', 'staff'], anim: 'thrust',
-        desc: 'Long-range melee: poke from where swords cannot reach.', pros: ['Long reach', 'Safe spacing'], cons: ['Weak up close'], skills: ['Piercing Line', 'Step Back Jab'] },
-      { id: 'sweep', name: 'Sweeping Arc', diff: 2, stam: 22, mods: { str: 1, end: 1 }, weapons: ['staff', 'spear'], anim: 'sweep',
-        desc: 'Wide sweeps that hit groups and knock legs out.', pros: ['Hits crowds', 'Trips enemies'], cons: ['Slow wind-up'], skills: ['Full Moon Sweep', 'Leg Breaker'] },
-      { id: 'space', name: 'Spacing Guard', diff: 3, stam: 18, mods: { tec: 1, vit: 1 }, weapons: ['staff', 'spear'], anim: 'guard',
-        desc: 'Keep enemies at the end of your pole and never let them in.', pros: ['Great defense', 'Controls distance'], cons: ['Low burst damage'], skills: ['Pole Vault', 'Wheel Guard'] },
+      { id: 'thrust', name: 'Elbaph Spear', diff: 2, stam: 20, mods: { dex: 1, str: 1 }, weapons: ['spear', 'staff'], anim: 'thrust',
+        desc: 'The spear of the warriors of Elbaph: poke from where swords cannot reach.', pros: ['Long reach', 'Safe spacing'], cons: ['Weak up close'], skills: ['Hakoku Thrust', 'Step Back Jab'] },
+      { id: 'sweep', name: 'Bisento Style', diff: 2, stam: 22, mods: { str: 1, end: 1 }, weapons: ['staff', 'spear'], anim: 'sweep',
+        desc: 'Wide sweeps with a long weapon, like the great captains of the New World.', pros: ['Hits crowds', 'Trips enemies'], cons: ['Slow wind-up'], skills: ['Full Moon Sweep', 'Leg Breaker'] },
+      { id: 'space', name: 'Clima-Tact', diff: 3, stam: 18, mods: { tec: 1, vit: 1 }, weapons: ['staff', 'spear'], anim: 'guard',
+        desc: 'The science of a weather staff: keep enemies at a distance and never let them in.', pros: ['Great defense', 'Controls distance'], cons: ['Low burst damage'], skills: ['Thunder Tempo', 'Mirage Tempo'] },
     ]},
     { id: 'ranged', name: 'Ranged Combat', styles: [
       { id: 'flint', name: 'Flintlock', diff: 3, stam: 12, mods: { dex: 1, tec: 1 }, weapons: ['pistol'], anim: 'shoot',
         desc: 'One loud shot, then reload. Make it count.', pros: ['High damage shot', 'Works at mid range'], cons: ['Slow reload'], skills: ['Quickdraw', 'Pistol Whip'] },
-      { id: 'rifle', name: 'Rifleman', diff: 3, stam: 14, mods: { dex: 1, wil: 1 }, weapons: ['rifle'], anim: 'shoot',
+      { id: 'rifle', name: 'Marksman', diff: 3, stam: 14, mods: { dex: 1, wil: 1 }, weapons: ['rifle'], anim: 'shoot',
         desc: 'Long shots from cover. Deadly if nobody reaches you.', pros: ['Longest range', 'Huge shots'], cons: ['Very slow reload', 'Weak in melee'], skills: ['Steady Aim', 'Butt Stroke'] },
-      { id: 'sling', name: 'Slingshot', diff: 2, stam: 10, mods: { dex: 1, tec: 1 }, weapons: ['slingshot'], anim: 'shoot',
-        desc: 'Fast shots and trick ammo: smoke, pepper, stones.', pros: ['Fast fire', 'Trick ammo'], cons: ['Low damage'], skills: ['Pepper Shot', 'Ricochet'] },
+      { id: 'sling', name: 'Sniper King Style', diff: 2, stam: 10, mods: { dex: 1, tec: 1 }, weapons: ['slingshot'], anim: 'shoot',
+        desc: 'Fast shots and trick ammo: smoke stars, pepper stars, lead stars. Courage optional.', pros: ['Fast fire', 'Trick ammo'], cons: ['Low damage'], skills: ['Special: Pepper Star', 'Special: Smoke Star'] },
       { id: 'deadeye', name: 'Deadeye', diff: 4, stam: 14, mods: { tec: 2 }, weapons: ['rifle', 'pistol'], anim: 'shoot',
         desc: 'Precision combat: aim for weak points and finish fights in one shot.', pros: ['Critical shots', 'Weak point damage'], cons: ['Missing is costly'], skills: ['Weak Point', 'Held Breath'] },
     ]},
@@ -161,12 +162,12 @@ window.CC = (() => {
 
   const GIFTS = [
     { id: 'none',    name: 'No Gift',                 icon: 'none',    weight: 0,   desc: 'Nothing. Just you and the sea.', effect: 'No benefit. For those who want to start with truly nothing.' },
-    { id: 'medkit',  name: 'Small Medical Kit',       icon: 'medkit',  weight: 1,   desc: 'Bandages, a needle and a bitter tonic in a tin box.', effect: 'Restore 40% HP. 3 uses, refilled at Rest Beacons.' },
-    { id: 'compass', name: 'Worn Compass',            icon: 'compass', weight: 0.2, desc: 'Its needle shivers, but it always finds home.', effect: 'Always points to the last Rest Beacon you used. Never get lost in fog.' },
+    { id: 'medkit',  name: 'Small Medical Kit',       icon: 'medkit',  weight: 1,   desc: 'Bandages, a needle and a bitter tonic in a tin box.', effect: 'Restore 40% HP. 3 uses, refilled at campfires.' },
+    { id: 'compass', name: 'Vivre Card',            icon: 'compass', weight: 0.2, desc: 'A piece of paper made from someone’s nail. It moves on its own toward that person.', effect: 'Always points to the last campfire you used. Never get lost in fog.' },
     { id: 'repair',  name: 'Repair Kit',              icon: 'repair',  weight: 1.5, desc: 'Oil, rivets, twine and a tiny hammer.', effect: 'Fully repair a weapon or patch the hull. 3 uses.' },
-    { id: 'needle',  name: 'Old Tide Needle',         icon: 'needle',  weight: 0.3, desc: 'A glass bead with a floating needle that locks onto an island\'s pull.', effect: 'Shows the route to the next island from day one.' },
-    { id: 'shell',   name: 'Whisper Shell',           icon: 'shell',   weight: 0.3, desc: 'A spiral conch that carries voices to its paired shell.', effect: 'Talk to and ping crewmates anywhere on the map.' },
-    { id: 'map',     name: 'Fragment of an Ancient Map', icon: 'map',  weight: 0.1, desc: 'A torn corner of a very old map. The ink still glows faintly at night.', effect: 'Reveals one hidden place on the first island. Maybe more, if you find the other pieces.' },
+    { id: 'needle',  name: 'Log Pose',         icon: 'needle',  weight: 0.3, desc: 'A glass bead with a floating needle that locks onto an island’s magnetic field. The only compass that works on the Grand Line.', effect: 'Shows the route to the next island from day one.' },
+    { id: 'shell',   name: 'Baby Den Den Mushi',           icon: 'shell',   weight: 0.3, desc: 'A small snail that carries voices to its paired snail. Purupurupuru…', effect: 'Talk to and ping crewmates anywhere on the map.' },
+    { id: 'map',     name: 'Poneglyph Rubbing', icon: 'map',  weight: 0.1, desc: 'A charcoal rubbing of a stone nobody is allowed to read. The signs seem to glow at night.', effect: 'Reveals one hidden place on the first island. Maybe more, if you find the other pieces.' },
   ];
 
   const LOOK = {
@@ -197,7 +198,7 @@ window.CC = (() => {
     { id: 'finalize',   name: 'Finalize',       icon: 'flag' },
   ];
 
-  const NAMES = ['Rook', 'Maren', 'Teo', 'Isla', 'Corvo', 'Nell', 'Bastian', 'Wren', 'Dario', 'Juno', 'Kestrel', 'Lio', 'Sabine', 'Orrin', 'Pia', 'Ansel', 'Mira', 'Tobia', 'Vela', 'Gale'];
+  const NAMES = ['Rokuro', 'Marina', 'Teo', 'Isla', 'Corvo', 'Haru', 'Bastian', 'Akane', 'Dario', 'Juno', 'Kaito', 'Lio', 'Sabine', 'Ryoma D.', 'Pia', 'Ansel', 'Mirai', 'Tobia', 'Umi', 'Gale D.'];
 
   return { ATTRS, BASE_ATTR, POINT_BUDGET, ATTR_CAP, IDENTITY, RACES, ORIGINS, BACKGROUNDS, PROFESSIONS, STYLE_GROUPS, WEAPONS, GIFTS, LOOK, SECTIONS, NAMES, START_COIN: 100 };
 })();
