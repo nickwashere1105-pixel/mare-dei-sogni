@@ -162,7 +162,7 @@ window.PX = (() => {
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
     const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
-    const g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
+    const g4 = s.gear === 'bounceman', g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
@@ -350,7 +350,7 @@ window.PX = (() => {
       if (lk.tattoo === 'wave') P(cx - 1 - (side ? 0 : 1), ty - 1, side ? 2 : 4, 1, '#2a5a7a');
       if (lk.acc === 'scarf') { P(tx - (side ? 0 : 1), ty - 1, tw + (side ? 0 : 2), 2, '#b0302a'); P(side ? tx - 1 : tx + tw - 2, ty + 1, 2, 4, '#8a2420'); }
     };
-    drawTorso(); if (s.stow && back) stowed();
+    drawTorso(); if (s.stow && back) { if (g4) part('backT'); stowed(); }
 
     // ---------- head ----------
     const hy = headTop; part('head'); if (PB) PB.at.head = PB.at.headB = [cx, hy + hh / 2];
@@ -363,7 +363,7 @@ window.PX = (() => {
         if (!side) { P(hx - 1, er, 1, 2, skinD); P(hx + hw, er, 1, 2, skinD); }
         else P(hx + 1, er, 1, 2, skinD);
         const eyes = side ? [hx + hw - 3] : [hx + 2, hx + hw - 4];
-        const tall = lk.face === 'bright' ? 1 : 0, fierce = g2 > .5 || (g3 && p === 'attack' && !s.puff);
+        const tall = lk.face === 'bright' ? 1 : 0, fierce = (g4 && !s.puff) || g2 > .5 || (g3 && p === 'attack' && !s.puff);
         for (const ex of eyes) {
           P(ex, er - tall, side ? 1 : 2, 1, '#1a1410');
           P(ex, er + 1 - tall, 1, 1 + tall, side ? ec : '#f4f0e6'); if (!side) P(ex + 1, er + 1 - tall, 1, 1 + tall, ec);
@@ -457,7 +457,7 @@ window.PX = (() => {
     }
 
     if (PB && (cutAt.head || cutAt.neck)) { P(cx - 2, hy + hh, 4, 1, HOLE); P(cx - 2, hy + hh - 1, 4, 1, skinL); }
-    if (luna && back) part('torso');
+    if (luna && back) part(g4 ? 'backT' : 'torso');
     if (luna && back && s.flame !== 0) flameAt(cx, torsoTop + 6, 1);
     // ---------- arms & weapon ----------
     if (!back && !side) drawArm(shL, lh, false);
@@ -559,6 +559,10 @@ window.PX = (() => {
     g3_gun: ['.....kkkk', '....kpppk', 'kkkkkwpkk', 'pppppwpwk', 'ppppppppk', 'kkkkkppkk', '....kpppk', '.....kkkk', '.........'],
     g3_axe: ['...kpk...', '...kpk...', '..kpppk..', '..kpppk..', '.kkkkkkk.', '.knnnnnnk', '.kwwwwwwk', 'y..y..y..', '.y.yyy.y.'],
     g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],
+    bm_kong: ['....kkkk.', '.kkkpppwk', 'kpkpkpppk', 'krkrkpkpk', 'krkrkpppk', 'krkrkpkpk', 'kpkpkpppk', '.kkkpppk.', '....kkkk.'],
+    bm_rhino: ['r..kk....', '.rkppkkkk', 'r.kpppppk', '..kkkkkkk', 'r.kkkkkkk', '.rkpppppk', 'r.kppkkkk', '...kk....', 'r........'],
+    bm_king: ['...kkkkk.', '..kpppppk', 'r.kpwpppk', 'kkkppkkpk', 'pppppppkk', 'kkkppkkpk', 'r.kpppppk', '..kpppppk', '...kkkkk.'],
+    bounceman: ['...kkk...', '.k.kpk.k.', 'kkkkpkkkk', 'kpkpppkpk', 'kkkpppkkk', '..kpppk..', '..kkkkk..', '..kk.kk..', '..k...k..'],
     gear3: ['..kkkkk..', '.kpkpkpk.', 'kpkpkpkpk', 'kpkpkpkpk', 'kpppppppk', 'kppkkkkpk', 'kpppppwpk', '.kpppppk.', '..kkkkk..'],
     gear2: ['.w.....w.', 'w.w.k.w.w', '..krrrk..', 'w.rkrkr.w', '..rrrrr..', '.krwwwrk.', 'w.krrrk.w', '.w.kkk.w.', 'w.w...w.w'],
     gum_pistol: ['.........', '......kkk', '.....kwpk', 'kkkkkkppk', 'pppppppRk', 'kkkkkkppk', '.....kppk', '......kkk', '.........'],
