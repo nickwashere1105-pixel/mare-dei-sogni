@@ -148,7 +148,18 @@ window.COMBAT = (() => {
         M('Gomu Gomu no Jet Pistol', 'Too fast to see: the arm is already there. Stops at the first enemy or wall.', 'jetpistol', 'parts2', 165, [.13, 2, .15], 15, 34, 2.8, { parts: 'pistol', short: 'Jet Pistol', icon: 'jet_pistol', knock: 60, rig: { speed: 2300, dist: 132, back: 1050, stop: .06, size: 9 } }),
         M('Gomu Gomu no Jet Gatling', 'Twenty-two punches, each quicker than the last, then both fists at once.', 'jetgatling', 'parts2', 15, [.26, 1.4, .5], 36, 6, 13, { parts: 'gatling', short: 'Jet Gatling', icon: 'jet_gatling', knock: 3, hits: 23, rig: { last: 6, lastStag: 80, lastKnock: 120 } }),
         M('Gomu Gomu no Jet Stamp', 'You leap and one leg stretches out, sole first. Slow to start, and everyone in line flies away.', 'jetstamp', 'parts2', 275, [.42, .4, .55], 30, 120, 10, { parts: 'jetstamp', short: 'Jet Stamp', icon: 'jet_stamp', knock: 190 })] },
-    { id: 'gear3', name: 'Gear 3', tier: 2, ready: false, look: 'The pirate blows into a limb and it becomes huge (limb only, never the whole sprite). Elephant Gun, Gigant Axe, Gigant Gatling.' },
+    { id: 'gear3', name: 'Gear 3', tier: 2, ready: true, look: 'The pirate blows into a limb and it becomes huge (limb only, never the whole sprite). Elephant Gun, Gigant Axe, Gigant Gatling.', color: '#f0a860',
+      info: 'You bite your thumb and blow: the air fills one limb and makes it gigantic. Blows that send everyone flying, but you are slow, every miss leaves you open, and the giant fist also works as a shield.',
+      cost: 28, dur: 30, cd: 15, warn: 6, heat: { stun: 1.3, cd: 22 },
+      // atk = every attack, tempo > 1 = slower normal attacks (the arm deflates to use your weapon), block = stamina lost when blocking
+      mods: { speed: 0.8, accel: 0.55, tempo: 1.1, atk: 1.1, dodge: 0.86, dodgeTime: 1.08, recover: 1.5, stamCost: 1.12, regen: 0.9, block: 0.6 },
+      on: { wu: .95, act: .24, rec: .26 }, off: { wu: .16, act: .1, rec: .36 },
+      moves: [
+        // rig: speed, dist, back = the fist; lead, size = where its centre is and how big it is; wide = everyone this close to the blow is hit too
+        M('Gomu Gomu no Elephant Gun', 'One giant fist, one giant punch. It hits everyone where it lands and stops at walls.', 'elephantgun', 'parts2', 330, [.78, 2, .62], 32, 150, 8, { parts: 'elephant', short: 'Elephant Gun', icon: 'g3_gun', knock: 200, cam: 16, rig: { speed: 640, dist: 138, back: 330, stop: .14, size: 21, lead: 22, wide: 25 } }),
+        // rig: wave = share of the damage in the outer circle; circles are in RUBBER.AXE
+        M('Gomu Gomu no Gigant Axe', 'The air goes down to your leg. It rises above your head, and falls. Full damage under the foot, half in the shockwave.', 'gigantaxe', 'parts2', 330, [1.0, .4, .86], 40, 170, 13, { parts: 'axe', short: 'Gigant Axe', icon: 'g3_axe', knock: 130, armor: true, cam: 8, rig: { wave: .55, slow: { slow: .6, time: 1.4 } } }),
+        M('Gomu Gomu no Gigant Gatling', 'Nine giant punches, left and right, then the biggest of all. Stay back and choose your moment: it takes everything you have.', 'giantgatling', 'parts2', 46, [.6, 2.14, .8], 52, 24, 18, { parts: 'gatling', short: 'Gigant Gatling', icon: 'g3_gat', knock: 12, hits: 10, rig: { last: 3.6, lastStag: 130, lastKnock: 190 } })] },
     { id: 'gear4', name: 'Gear 4', tier: 3, haki: true, ready: false, forms: [
       { id: 'bounceman', name: 'Bounceman', look: 'Upper body inflated like a balloon and hardened with Haki, legs too. Never stops bouncing: it moves by bouncing, and its sprint is a jet flight. Kong Gun, Rhino Schneider, King Kong Gun.' },
       { id: 'snakeman', name: 'Snakeman', look: 'Lean body, hair standing up in spikes, Haki on the arms and legs. Punches that turn in the air. Jet Culverin, Black Mamba, King Cobra.' },

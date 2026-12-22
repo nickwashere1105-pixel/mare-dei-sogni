@@ -97,9 +97,9 @@ window.BARA = (() => {
       if (m.ph === 'done') return; if (!m.ph) { m.ph = 'out'; m.x = [0]; g.swish(); }
       const c = Math.cos(p.face), s = Math.sin(p.face);
       if (m.ph === 'out') {
-        m.x[0] += B.speed * dt * (1 - 0.55 * m.x[0] / B.dist); const r = m.x[0] + 13 * S, hx = p.x + c * r, hy = p.y + s * r; let who = null, bd = 1e9;
+        m.x[0] += B.speed * dt * (1 - 0.55 * m.x[0] / B.dist); const r = m.x[0] + (B.lead ? B.lead * (1 + (S - 1) * .45) : 13 * S), hx = p.x + c * r, hy = p.y + s * r; let who = null, bd = 1e9;
         for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (Math.hypot(t.x - hx, t.y - hy) < t.r + B.size && d < bd) { bd = d; who = t; } }
-        if (who) { g.hit(who, m, p.face); g.impact(hx, hy - 22, 1); m.ph = 'hit'; m.h = B.stop; } else if (g.solid(hx, hy)) { g.impact(hx, hy - 18, 0); m.ph = 'hit'; m.h = B.stop; } else if (m.x[0] >= B.dist) m.ph = 'back';
+        if (who) { if (B.wide) for (const t of g.targets()) if (t !== who && Math.hypot(t.x - hx, t.y - hy) < t.r + B.wide) g.hit(t, m, p.face); g.hit(who, m, p.face); g.impact(hx, hy - 22, 1); m.ph = 'hit'; m.h = B.stop; } else if (g.solid(hx, hy)) { g.impact(hx, hy - 18, 0); m.ph = 'hit'; m.h = B.stop; } else if (m.x[0] >= B.dist) m.ph = 'back';
       } else if (m.ph === 'hit') { m.h -= dt; if (m.h <= 0) m.ph = 'back'; }
       else { m.x[0] -= B.back * dt; if (m.x[0] <= 0) { m.x[0] = 0; m.ph = 'done'; p.t = m.wu + m.act; g.clack(); } }
       if (m.ph !== 'done') p.t = Math.min(p.t, m.wu + m.act - 0.02); return; // the move ends when the arm is home

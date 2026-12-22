@@ -162,6 +162,7 @@ window.PX = (() => {
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
     const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
+    const g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
@@ -281,6 +282,11 @@ window.PX = (() => {
       const spread = p === 'walk' || p === 'run' ? (ps.leg || 0) * (ps.stride ? 4 : 2) : wide * 2;
       for (const [dx, dk] of [[-spread, true], [spread, false]]) {
         const lx = fcx - 1 + dx, sd = dk ? 'L' : 'R'; part('leg' + sd);
+        if (ps.cyc != null) { // legs with a knee, running under the body
+          const amp = ps.amp ?? 1, [th, kn] = ps.lunge ? (dk ? [-52, 18] : [62, 78]) : stride(ps.cyc + (dk ? .5 : 0)), a = th * amp * D, b = a - kn * (.35 + .65 * amp) * D, n = L.legLen, hx0 = fcx + 1 + Math.round(lean * .7), c = dk ? shade(legC, -0.2) : legC, kx = hx0 + Math.sin(a) * n * .52, ky = legTop + Math.cos(a) * n * .52, ex = kx + Math.sin(b) * n * .5, ey = Math.min(gy - 2, ky + Math.cos(b) * n * .5);
+          line(hx0, legTop, Math.atan2(ky - legTop, kx - hx0), Math.hypot(kx - hx0, ky - legTop), c, L.lw); line(kx, ky, Math.atan2(ey - ky, ex - kx), Math.hypot(ex - kx, ey - ky), c, L.lw);
+          if (PB) { PB.at['leg' + sd] = [kx, ky]; PB.at['foot' + sd] = [ex, ey]; part('foot' + sd); }
+          if (kn > 60 && !ps.lunge) { P(ex - 2, ey - 1, 2, L.lw + 1, shoe); } else P(ex - 1, ey, L.lw + 1, 2, shoe); continue; }
         if (!dk && kicking) { leg(fcx, legTop + 1, ps.ka * D, ps.kl, legC, L.lw); continue; }
         if (!dk && kickF === 2) { line(fcx, legTop + 1, -10 * D, L.legLen, legC, L.lw); P(fcx + L.legLen - 1, legTop - 1, 3, 2, shoe); continue; }
         { const hipX = fcx - 1 + Math.round(lean / 2), n = L.legLen; C.fillStyle = dk ? shade(legC, -0.2) : legC; for (let i = 0; i < n; i++) C.fillRect(Math.round(hipX + (lx - hipX) * (i / (n - 1))), legTop + i, L.lw, 1); if (PB) legEnds(sd, hipX, lx, 0); } P(lx, gy - 2, L.lw + 1, 2, shoe);
@@ -357,7 +363,7 @@ window.PX = (() => {
         if (!side) { P(hx - 1, er, 1, 2, skinD); P(hx + hw, er, 1, 2, skinD); }
         else P(hx + 1, er, 1, 2, skinD);
         const eyes = side ? [hx + hw - 3] : [hx + 2, hx + hw - 4];
-        const tall = lk.face === 'bright' ? 1 : 0, fierce = g2 > .5;
+        const tall = lk.face === 'bright' ? 1 : 0, fierce = g2 > .5 || (g3 && p === 'attack' && !s.puff);
         for (const ex of eyes) {
           P(ex, er - tall, side ? 1 : 2, 1, '#1a1410');
           P(ex, er + 1 - tall, 1, 1 + tall, side ? ec : '#f4f0e6'); if (!side) P(ex + 1, er + 1 - tall, 1, 1 + tall, ec);
@@ -394,6 +400,9 @@ window.PX = (() => {
     };
     drawHead();
 
+    if (s.puff && !back) { // cheeks full of air, eyes shut
+      const cy = hy + hh - 5; if (side) { P(hx + hw - 2, cy - 1, 4, 5, skin); P(hx + hw - 1, cy - 1, 2, 1, skinL); P(hx + hw - 2, cy + 3, 4, 1, skinD); } else { P(hx - 2, cy, 4, 4, skin); P(hx + hw - 2, cy, 4, 4, skin); P(hx - 1, cy, 2, 1, skinL); P(hx + hw - 1, cy, 2, 1, skinL); P(hx - 2, cy + 3, 4, 1, skinD); P(hx + hw - 2, cy + 3, 4, 1, skinD); P(cx - 1, cy + 2, 2, 2, '#5a1c14'); }
+      const er = hy + Math.floor(hh * 0.5); for (const ex of side ? [hx + hw - 4] : [hx + 2, hx + hw - 5]) { P(ex, er - 2, 3, 4, skin); P(ex, er, 3, 1, '#1a1410'); P(ex + 1, er - 1, 1, 1, skinD); } }
     // race head features before hair where needed
     if (s.race === 'pelt') { // ears
       const ex = side ? [hx + 1] : [hx, hx + hw - 2];
@@ -482,7 +491,7 @@ window.PX = (() => {
     const big = s.race === 'titan' && !o.flat ? 1.4 : 1, os = (o.s || 1) * big; const dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1); // giants grow from their feet
     ctx.save(); ctx.imageSmoothingEnabled = false;
     // Gear 2 leans the whole upper body forward, one row of pixels at a time
-    const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 11 : { idle: 5, walk: 6, run: 9, hurt: -5, guard: 3 }[p] || 0) : 0;
+    const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
     if (bow) { if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); } else ctx.translate(dx, dy); for (let y = 0; y < H; y++) { const o2 = Math.round(bow * Math.max(0, Math.min(1.25, (legTop + 1 - y) / 28)) ** 1.25); for (const c of [buf, fx]) ctx.drawImage(c, 0, y, W, 1, o2 * os, y * os, W * os, os > 1 ? Math.ceil(os) : 1); } }
     else if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * os, H * os); ctx.drawImage(fx, 0, 0, W * os, H * os); }
     else { ctx.drawImage(buf, dx, dy, W * os, H * os); ctx.drawImage(fx, dx, dy, W * os, H * os); }
@@ -499,6 +508,12 @@ window.PX = (() => {
   }
 
   // ---------- icons (9x9 bitmaps) ----------
+  // ---------- running legs ----------
+  // one full stride of a leg in 8 drawings: [thigh, knee] in degrees (thigh + = forward, knee = how much the shin folds back).
+  // contact, weight, under the body, push, toe off, heel up, knee through, reach
+  const STRIDE = [[34, 10], [20, 28], [0, 14], [-20, 6], [-34, 30], [-16, 92], [22, 96], [46, 52]];
+  const stride = (c) => { const x = ((c % 1) + 1) % 1 * 8, i = Math.floor(x), k = x - i, a = STRIDE[i], b = STRIDE[(i + 1) % 8]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+
   const PAL = { c: '#8a5a32', d: '#4a2e1a', k: '#1a1410', g: '#d8b04a', G: '#9a7428', w: '#efe6d0', r: '#c0392b', R: '#7a1e1a', b: '#5a8ac8', B: '#2a4a7a', n: '#8a5a32', N: '#4a2e1a', s: '#c8ccd4', S: '#7a7e88', e: '#4a9a4a', o: '#e08a2a', y: '#f0d040', p: '#e0cc98' };
   const ICONS = {
     heart: ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', 'krrrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....'],
@@ -541,6 +556,10 @@ window.PX = (() => {
     jet_pistol: ['.........', 'r.r...kkk', '.....kwpk', 'rrkkkkppk', 'RpppppppR', 'rrkkkkppk', '.....kppk', 'r.r...kkk', '.........'],
     jet_gatling: ['r.kkk..r.', 'ppwk.kkk.', '.kkkppwk.', 'r..r.kkk.', '.kkkk.r.r', 'ppppwkkk.', '.kkkkppwk', 'r..r..kkk', '.r..r....'],
     jet_stamp: ['r........', '.r....kkk', 'rkkkk.kwk', 'bbbppkkwk', 'rbbbpppwk', '.kkkkkkwk', 'r.....kwk', '..r...kkk', 'r........'],
+    g3_gun: ['.....kkkk', '....kpppk', 'kkkkkwpkk', 'pppppwpwk', 'ppppppppk', 'kkkkkppkk', '....kpppk', '.....kkkk', '.........'],
+    g3_axe: ['...kpk...', '...kpk...', '..kpppk..', '..kpppk..', '.kkkkkkk.', '.knnnnnnk', '.kwwwwwwk', 'y..y..y..', '.y.yyy.y.'],
+    g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],
+    gear3: ['..kkkkk..', '.kpkpkpk.', 'kpkpkpkpk', 'kpkpkpkpk', 'kpppppppk', 'kppkkkkpk', 'kpppppwpk', '.kpppppk.', '..kkkkk..'],
     gear2: ['.w.....w.', 'w.w.k.w.w', '..krrrk..', 'w.rkrkr.w', '..rrrrr..', '.krwwwrk.', 'w.krrrk.w', '.w.kkk.w.', 'w.w...w.w'],
     gum_pistol: ['.........', '......kkk', '.....kwpk', 'kkkkkkppk', 'pppppppRk', 'kkkkkkppk', '.....kppk', '......kkk', '.........'],
     gum_gatling: ['.kkk..y..', 'ppwk....y', '.kkk.kkk.', '..y.ppwk.', '.kkk.kkk.', 'ppwk....y', '.kkk.kkk.', '.y..ppwk.', '.....kkk.'],
