@@ -1,4 +1,4 @@
-// Sabaody Archipelago: the shape of the sections you walk on. Greybox (Step 3): plain colours and simple shapes, to test how the place plays. The art comes later.
+// Sabaody Archipelago: the shape of the sections you walk on, and what stands in them. How it is drawn is in sabaody-art.js.
 // Facts (groves, districts, doors, enemies) are in sabaody-data.js; here only where things stand. Positions are in tiles.
 'use strict';
 window.SABAODYMAP = (() => {
@@ -6,8 +6,8 @@ window.SABAODYMAP = (() => {
 
   // ================= the drawing board =================
   function board(w, h) {
-    const tiles = new Uint8Array(w * h), high = new Uint8Array(w * h), B = { w, h, tiles, high, trunks: [], blocks: [] };
-    const set = (x, y, t, l = 0) => { if (x >= 0 && y >= 0 && x < w && y < h) { tiles[y * w + x] = t; high[y * w + x] = l; } }, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : tiles[y * w + x]);
+    const tiles = new Uint8Array(w * h), high = new Uint8Array(w * h), under = new Uint8Array(w * h), B = { w, h, tiles, high, under, trunks: [], blocks: [], roots: [], arches: [] }; // under = the natural ground below what was built
+    const set = (x, y, t, l = 0) => { if (x >= 0 && y >= 0 && x < w && y < h) { const i = y * w + x; tiles[i] = t; high[i] = l; if (t <= T.DARK) under[i] = t; else if ((t === T.STREET || t === T.FLOOR) && under[i] < 2) under[i] = T.GRASS; } }, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : tiles[y * w + x]);
     B.set = set; B.at = at; B.rect = (x, y, a, b, t, l) => { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) set(i, j, t, l); };
     // a piece of land with a wavy coast: shallows, sand, grass
     B.land = (cx, cy, rx, ry, grass = .84) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = atan2(y - cy, x - cx), d = hypot((x - cx) / rx, (y - cy) / ry) + sin(a * 3 + cx) * .035 + sin(a * 7 + cy) * .02, k = d < grass ? T.GRASS : d < 1 ? T.SAND : d < 1 + 3 / rx ? T.SHALLOW : -1; if (k > at(x, y)) set(x, y, k); } };
@@ -15,7 +15,14 @@ window.SABAODYMAP = (() => {
     // a road through points. over(tile) says what it becomes on each ground: a street on land, a bridge on water
     B.road = (P, wide, over) => { for (let s = 1; s < P.length; s++) { const [ax, ay] = P[s - 1], [bx, by] = P[s], n = Math.ceil(hypot(bx - ax, by - ay) * 2); for (let i = 0; i <= n; i++) { const X = ax + (bx - ax) * i / n, Y = ay + (by - ay) * i / n; for (let b = 0; b < wide; b++) for (let a = 0; a < wide; a++) { const x = round(X - (wide - 1) / 2 + a), y = round(Y - (wide - 1) / 2 + b), t = over(at(x, y)); if (t != null) set(x, y, t); } } } };
     // a mangrove: a round trunk that nobody crosses, and roots that stop the feet but not the eyes. roots = [angle in degrees, length]
-    B.trunk = (cx, cy, r, grove, roots = []) => { for (const [deg, len] of roots) { let a = deg * PI / 180, x = cx + cos(a) * r, y = cy + sin(a) * r; for (let i = 0; i < len * 2; i++) { a += .05 * (deg % 2 ? 1 : -1); x += cos(a) * .5; y += sin(a) * .5; const W = i < len ? 2 : 1; for (let b = 0; b < W; b++) for (let c = 0; c < W; c++) if (at(round(x) + c, round(y) + b) !== T.TRUNK) set(round(x) + c, round(y) + b, T.ROOT); } } B.disc(cx, cy, r, T.TRUNK); B.trunks.push({ x: cx, y: cy, r, grove }); };
+    B.trunk = (cx, cy, r, grove, roots = []) => { for (const [deg, len] of roots) { let a = deg * PI / 180, x = cx + cos(a) * r, y = cy + sin(a) * r; const pts = [[(cx + cos(a) * (r - 1)) * TS + 8, (cy + sin(a) * (r - 1)) * TS + 8]]; for (let i = 0; i < len * 2; i++) { a += .05 * (deg % 2 ? 1 : -1); x += cos(a) * .5; y += sin(a) * .5; const W = i < len ? 2 : 1; pts.push([(x + W / 2) * TS, (y + W / 2) * TS]); for (let b = 0; b < W; b++) for (let c = 0; c < W; c++) if (at(round(x) + c, round(y) + b) !== T.TRUNK) set(round(x) + c, round(y) + b, T.ROOT); } B.roots.push({ pts, seed: cx + deg }); } B.disc(cx, cy, r, T.TRUNK); B.trunks.push({ x: cx, y: cy, r, grove }); };
+    // a root high above the street: from a trunk to a foot of 2 × 2 tiles. high = how high, thick = its radius in pixels
+    B.arch = (x0, y0, x1, y1, tall, thick) => { B.rect(x1, y1, 2, 2, T.ROOT); B.arches.push([x0, y0, x1 + .5, y1 + .8, tall, thick, true]); };
+    // and one that joins two trunks, high enough to walk under it
+    B.span = (x0, y0, x1, y1, tall, thick) => B.arches.push([x0, y0, x1, y1, tall, thick, false]);
+    // bridges only where there is really water beside them, with straight ends
+    B.tidy = () => { const wet = (x, y) => at(x, y) < 2 && x >= 0 && y >= 0 && x < w && y < h; for (let k = 0; k < 3; k++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (at(x, y) !== T.BRIDGE || high[y * w + x] || y < 3 || y > h - 4 || x < 3 || x > w - 4) continue; let n = 0; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (wet(x + a, y + b)) n++; if (n < 9) { set(x, y, T.STREET); under[y * w + x] = T.GRASS; } }
+      const seen = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) { if (tiles[i] !== T.BRIDGE || high[i] || seen[i]) continue; const Q = [i], C = []; seen[i] = 1; while (Q.length) { const j = Q.pop(); C.push(j); for (const d of [1, -1, w, -w]) if (tiles[j + d] === T.BRIDGE && !high[j + d] && !seen[j + d]) { seen[j + d] = 1; Q.push(j + d); } } const X = C.map((j) => j % w), Y = C.map((j) => floor(j / w)), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y); if ((x1 - x0 + 1) * (y1 - y0 + 1) > 150) continue; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) === T.STREET) { set(x, y, T.BRIDGE); under[y * w + x] = T.SHALLOW; } } };
     // a building: nobody enters yet. door = where its entrance is on the south front, in tiles from the left (none: just a block)
     B.block = (x, y, a, b, door = null, c = 0) => { B.rect(x, y, a, b, T.BLOCK); B.blocks.push({ x, y, w: a, h: b, door, c: (x * 7 + y * 3 + c) % 5 }); };
     // ground that cannot be reached from the start becomes roots: nobody can end up closed in a hole. sealed = how many tiles (checked by the tools)
@@ -28,9 +35,12 @@ window.SABAODYMAP = (() => {
   const things = (L) => L.map(([x, y, kind], id) => ({ ...mid(x, y), r: COMBAT.OBJECTS[kind].r, kind, gone: 0, id }));
   const rocks = (L) => L.map(([x, y, r]) => ({ ...mid(x, y), r, kind: 'rock' }));
   // what every section hands to PLACES
-  function finish(id, B, { spawn, props, breaks = [], stones = [] }) {
+  // decor = lamps, stalls, planters, benches … (see scene in sabaody-art.js): they take room on the street too. folk = people who only live there: [x0, y0, x1, y1] is their walk, two equal points = they stand
+  const ROOM = { lamps: 4, stalls: 15, planters: 9, benches: 9 };
+  function finish(id, B, { spawn, props, breaks = [], stones = [], decor = {}, folk = [] }) {
+    const solid = Object.entries(ROOM).flatMap(([k, r]) => (decor[k] || []).map(([x, y]) => ({ ...mid(x, y), r, kind: 'decor' })));
     B.seal(...spawn); const shops = B.blocks.filter((b) => b.door != null).map((b) => ({ kind: 'shop', ...mid(b.x + b.door, b.y + b.h), r: 0, label: 'Knock on the door', say: 'Nobody answers. This shop will open in a later stage.' })), all = [...props, ...shops];
-    return { w: B.w, h: B.h, tiles: B.tiles, high: B.high, sealed: B.sealed, trunks: B.trunks, blocks: B.blocks, spawn: mid(...spawn), props: all, breaks, obstacles: [...all.filter((p) => p.r).map((p) => ({ x: p.x, y: p.y, r: p.r, kind: p.kind })), ...breaks, ...stones], foes: S.FOES.filter((f) => f.section === id).map((f) => [f.kind, f.x * TS + 8, f.y * TS + 8]), paint: (g) => paint(g, B) };
+    return { w: B.w, h: B.h, tiles: B.tiles, high: B.high, sealed: B.sealed, trunks: B.trunks, blocks: B.blocks, spawn: mid(...spawn), props: all, breaks, obstacles: [...all.filter((p) => p.r).map((p) => ({ x: p.x, y: p.y, r: p.r, kind: p.kind })), ...breaks, ...stones, ...solid], folk: folk.map((f, i) => person(f, i)), foes: S.FOES.filter((f) => f.section === id).map((f) => [f.kind, f.x * TS + 8, f.y * TS + 8]), paint(g) { SABAODYART.ground(g, B); this.art = SABAODYART.scene(B, decor); } };
   }
 
   // ================= Arrival Shore, groves 41 and 42 =================
@@ -48,7 +58,11 @@ window.SABAODYMAP = (() => {
     rect(92, 20, 8, 6, T.DECK, 1); rect(91, 21, 1, 4, T.STAIR_E);
     trunk(36, 27, 5, 41, [[20, 6], [75, 5], [235, 6], [300, 6]]); trunk(83, 26, 5, 42, [[15, 4], [130, 6], [200, 6], [285, 5]]);
     for (const [x, y, r, a] of [[26, 42, 2, 100], [49, 28, 2, 20], [48, 45, 2, 60], [22, 18, 0, 0], [73, 29, 2, 190], [94, 43, 2, 70], [97, 28, 0, 0], [72, 44, 1, 40], [92, 60, 1, 200], [9, 62, 1, 330]]) if (r) trunk(x, y, r, null, [[a, 4], [a + 151, 3]]);
+    B.tidy(); B.arch(36, 27, 54, 40, 170, 17); B.arch(83, 26, 100, 38, 180, 18); B.span(36, 27, 49, 28, 120, 13);
     return finish('sab-shore', B, { spawn: [36, 58],
+      decor: { horizon: 10, lamps: [[34, 55], [38, 55], [27, 61], [46, 61], [41, 44], [57, 32], [66, 38], [80, 42], [101, 29], [101, 35]], benches: [[33, 49], [70, 32]], planters: [[40, 52], [98, 29]], ships: [[36, 69]], islets: [[72, 66], [104, 12], [58, 63], [106, 62], [3, 14], [66, 7]],
+        clusters: [[47, 27, 6], [27, 45, 5], [68, 29, 6], [98, 45, 6], [14, 65, 5], [97, 59, 5], [42, 21, 5], [76, 24, 5], [57, 27, 6], [22, 58, 6], [50, 57, 7], [66, 52, 7], [18, 14, 7]], springs: [[24, 58, 18], [50, 60, 27], [70, 50, 40], [60, 27, 18], [30, 60, 12], [104, 40, 27], [8, 44, 18], [20, 12, 27], [62, 14, 40], [96, 10, 27]] },
+      folk: [[31, 63, 31, 63], [42, 63, 42, 63], [37, 47, 45, 38], [30, 47, 30, 47], [29, 48, 29, 48], [48, 37, 66, 34], [78, 40, 88, 39], [92, 38, 104, 31], [22, 28, 25, 28], [70, 34, 70, 34]],
       props: [{ kind: 'beacon', ...mid(31, 49), r: 7, label: 'Rest at the campfire' }, post(41, 50, 'Arrival Shore. Follow the street east to reach the Tourist District.'), post(103, 28, 'Tourist District, groves 40 and 43 to 49')],
       breaks: things([[28, 62, 'crate'], [29, 64, 'barrel'], [45, 62, 'crate'], [44, 64, 'crate'], [12, 64, 'barrel'], [93, 63, 'crate'], [94, 62, 'barrel'], [19, 26, 'barrel']]), stones: rocks([[20, 40, 9], [55, 42, 8], [78, 45, 9], [99, 36, 7], [60, 30, 7], [30, 18, 9]]) });
   }
@@ -75,38 +89,27 @@ window.SABAODYMAP = (() => {
     under(77, 10, 11, 14); under(92, 10, 5, 14); rect(78, 11, 10, 10, T.DECK, 1); rect(92, 11, 4, 10, T.DECK, 1); rect(88, 18, 1, 6, T.SHALLOW); rect(88, 14, 4, 4, T.BRIDGE, 1); rect(81, 21, 4, 1, T.STAIR_N); rect(92, 21, 4, 1, T.STAIR_N); rect(78, 11, 6, 7, T.DECK, 2); rect(84, 12, 1, 4, T.STAIR_W, 1); rect(78, 11, 3, 4, T.DECK, 3); rect(81, 11, 1, 3, T.STAIR_W, 2);
     // and one around grove 49
     under(90, 58, 10, 16); rect(92, 60, 5, 12, T.DECK, 1); rect(97, 64, 1, 4, T.STAIR_W); rect(93, 59, 3, 1, T.STAIR_S);
+    B.tidy(); B.span(20, 17, 40, 17, 135, 17); B.span(40, 62, 68, 62, 120, 15); B.arch(68, 17, 56, 27, 165, 15); B.arch(101, 17, 113, 31, 170, 16); B.arch(20, 62, 30, 53, 120, 14);
     // roads that are not open yet: a barrier across each of them
     rect(57, 2, 6, 1, T.BLOCK); rect(57, 77, 6, 1, T.BLOCK); rect(117, 37, 1, 6, T.BLOCK);
     return finish('sab-tourist', B, { spawn: [53, 50],
+      decor: { horizon: 5, gates: [[57, 2, 6], [57, 77, 6], ...[37, 38, 39, 40, 41, 42].map((y) => [117, y, 1])],
+        lamps: [[11, 36], [19, 36], [28, 43], [45, 36], [56, 36], [63, 43], [73, 43], [78, 36], [92, 43], [101, 36], [50, 23], [57, 23], [79, 23], [98, 23], [24, 53], [45, 53], [63, 53], [79, 53], [100, 53], [57, 60], [62, 67], [57, 12], [62, 12]],
+        stalls: [[66, 31], [70, 30], [103, 46], [107, 50], [51, 51], [55, 51], [25, 14], [105, 13], [24, 66], [44, 65]], planters: [[14, 35], [23, 43], [38, 43], [68, 43], [84, 43], [97, 35], [105, 35], [66, 36], [71, 28], [102, 52], [55, 44], [27, 18], [35, 13], [64, 12], [108, 61], [71, 66]], benches: [[52, 44], [68, 35], [106, 44], [13, 16], [44, 13], [97, 61]],
+        islets: [[31, 78], [88, 77], [2, 78], [118, 78], [117, 3]], clusters: [[27, 12, 5], [14, 22, 5], [45, 21, 4], [73, 21, 4], [108, 21, 5], [14, 66, 5], [36, 66, 4], [73, 58, 4], [109, 66, 5], [31, 34, 6], [31, 45, 6], [89, 31, 6], [89, 48, 5], [30, 74, 7], [89, 70, 6], [3, 34, 6], [117, 46, 6]], springs: [[31, 32, 27], [31, 46, 27], [89, 30, 27], [89, 50, 27], [90, 65, 18], [3, 35, 40], [3, 46, 27], [117, 33, 40], [31, 74, 27], [60, 40, 8], [53, 48, 8], [68, 31, 8], [104, 48, 8]] },
+      folk: [[15, 35, 15, 35], [16, 36, 16, 36], [22, 38, 34, 39], [40, 41, 54, 40], [39, 35, 39, 35], [40, 35, 40, 35], [53, 35, 53, 35], [65, 33, 65, 33], [67, 34, 67, 34], [70, 33, 72, 30], [66, 40, 84, 41], [82, 35, 82, 35], [83, 36, 83, 36], [95, 36, 95, 36], [94, 39, 108, 38], [104, 50, 104, 50], [105, 50, 105, 50], [54, 47, 54, 47], [52, 48, 52, 48], [60, 44, 60, 54], [48, 28, 48, 36], [26, 24, 42, 26], [64, 25, 74, 26], [96, 25, 108, 26], [14, 55, 26, 55], [36, 55, 50, 56], [68, 52, 68, 52], [64, 56, 74, 55], [82, 52, 82, 52], [13, 12, 20, 9], [44, 10, 54, 11], [84, 19, 92, 16], [94, 66, 94, 69], [58, 62, 59, 68]],
       props: [{ kind: 'beacon', ...mid(53, 46), r: 7, label: 'Rest at the campfire' }, post(9, 36, 'Tourist District, groves 40 and 43 to 49. West: the Arrival Shore.'), shut(62, 5, 'The road to the Shipyard, groves 50 to 59, is closed for now.'), shut(57, 74, 'The road to the Lawless District, groves 1 to 29, is closed for now.'), shut(115, 37, 'The road to Sabaody Park, groves 30 to 39, is closed for now.')],
       breaks: things([[50, 52, 'crate'], [51, 53, 'barrel'], [108, 45, 'crate'], [107, 46, 'crate'], [28, 32, 'barrel'], [87, 33, 'crate'], [86, 12, 'crate'], [65, 29, 'barrel'], [94, 71, 'crate'], [26, 71, 'barrel']]) });
   }
 
-  // ================= the picture =================
-  // each ground has its own colour; higher is lighter, and a dark edge shows where a level ends. Solid things have an outline
-  const COL = { [T.DEEP]: '#17486e', [T.SHALLOW]: '#3f8fae', [T.SAND]: '#d8c594', [T.GRASS]: '#5f8f5a', [T.STREET]: '#a89d86', [T.DECK]: '#8f6c48', [T.BRIDGE]: '#a27a4c', [T.ROOT]: '#4f3a2e', [T.TRUNK]: '#5d4336', [T.HULL]: '#5a3626' }, FLOORS = ['#93949c', '#a4a6ae', '#b6b8c0', '#c8cad2'], DECKS = ['#8f6c48', '#a98258', '#c39a6c', '#dcb484'], ROOF = ['#7a4a52', '#4a6480', '#7a6a3e', '#5c5280', '#47705c'], FACE = ['#4e2e34', '#2e4056', '#4c4226', '#393354', '#2b463a'];
-  const BITS = [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 1, 1], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
-  function number(g, n, x, y, k, c) { const s = String(n); let X = round(x - (s.length * 4 - 1) * k / 2); for (const d of s) { BITS[+d].forEach((b, j) => { for (let i = 0; i < 3; i++) if (b & (4 >> i)) { g.fillStyle = c; g.fillRect(X + i * k, round(y - 2.5 * k) + j * k, k, k); } }); X += 4 * k; } }
-  function paint(g, B) {
-    const { w, h, tiles, high } = B, R = PLACES.TILES, solid = (t) => t === T.TRUNK || t === T.ROOT || t === T.HULL;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, t = tiles[i], l = high[i], X = x * TS, Y = y * TS, st = R[t].stair;
-      g.fillStyle = t === T.FLOOR ? FLOORS[l] : t === T.DECK || st || (t === T.BRIDGE && l) ? DECKS[l] : t === T.BLOCK ? '#3a3440' : COL[t] || '#000'; g.fillRect(X, Y, TS, TS);
-      if (t === T.DECK || t === T.BRIDGE) { g.fillStyle = 'rgba(0,0,0,.16)'; for (let k = 0; k < 4; k++) g.fillRect(X, Y + k * 4 + 3, TS, 1); g.fillRect(X + ((x + y) % 2 ? 3 : 11), Y, 1, TS); }
-      if (t === T.STREET || t === T.FLOOR) { g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(X, Y + 15, TS, 1); g.fillRect(X + (y % 2 ? 7 : 15), Y, 1, TS); }
-      if (t === T.GRASS || t === T.SAND) { g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(X + (x * 5 + y * 3) % 13, Y + (x * 3 + y * 7) % 13, 2, 1); }
-      if (st) { g.fillStyle = 'rgba(255,240,210,.4)'; for (let k = 0; k < 4; k++) if (st === 'n' || st === 's') g.fillRect(X, Y + k * 4, TS, 2); else g.fillRect(X + k * 4, Y, 2, TS); }
-      if (R[t].walk && !st) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + a, v = y + b; if (u < 0 || v < 0 || u >= w || v >= h) continue; const j = v * w + u, o = R[tiles[j]]; if (o.walk && high[j] < l && !o.stair) { g.fillStyle = b > 0 ? '#3d2c20' : '#5a4230'; if (b > 0) g.fillRect(X, Y + 9, TS, 7); else if (b < 0) g.fillRect(X, Y, TS, 2); else g.fillRect(a > 0 ? X + 13 : X, Y, 3, TS); } else if ((t === T.DECK || t === T.BRIDGE) && !o.walk && !o.wall && !o.low) { g.fillStyle = '#4e3826'; if (b) g.fillRect(X, b > 0 ? Y + 13 : Y, TS, b > 0 ? 3 : 2); else g.fillRect(a > 0 ? X + 14 : X, Y, 2, TS); } }
-      if (solid(t)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (B.at(x + a, y + b) !== t && !(t === T.ROOT && B.at(x + a, y + b) === T.TRUNK)) { g.fillStyle = '#241812'; if (b) g.fillRect(X, b > 0 ? Y + 14 : Y, TS, 2); else g.fillRect(a > 0 ? X + 14 : X, Y, 2, TS); }
-      if (t === T.ROOT) { g.fillStyle = '#7b5c48'; g.fillRect(X + 4, Y + 4, 8, 3); } if (t === T.HULL) { g.fillStyle = '#7a4c36'; g.fillRect(X, Y + 5, TS, 2); }
-    }
-    for (const t of B.trunks) { const X = t.x * TS + 8, Y = t.y * TS + 8; for (const [k, c] of [[.82, '#6e5142'], [.55, '#80604e'], [.28, '#93725e']]) { g.fillStyle = c; g.beginPath(); g.ellipse(X, Y, t.r * TS * k, t.r * TS * k * .92, 0, 0, 7); g.fill(); } if (t.grove) { g.fillStyle = '#efe6d0'; g.fillRect(X - 25, Y - 16, 50, 32); g.fillStyle = '#241812'; g.fillRect(X - 23, Y - 14, 46, 28); number(g, t.grove, X, Y, 4, '#f4ecd8'); } }
-    for (const b of B.blocks) { const X = b.x * TS, Y = b.y * TS, W = b.w * TS, H = b.h * TS; g.fillStyle = '#17131c'; g.fillRect(X, Y, W, H); g.fillStyle = ROOF[b.c]; g.fillRect(X + 2, Y + 2, W - 4, H - 28); g.fillStyle = 'rgba(255,255,255,.12)'; for (let k = 8; k < H - 30; k += 9) g.fillRect(X + 2, Y + k, W - 4, 2); g.fillStyle = FACE[b.c]; g.fillRect(X + 2, Y + H - 26, W - 4, 24); if (b.door != null) { const D = X + b.door * TS + 8; g.fillStyle = '#e8d9a8'; g.fillRect(D - 24, Y + H - 26, 48, 4); g.fillStyle = '#17131c'; g.fillRect(D - 9, Y + H - 21, 18, 21); g.fillStyle = '#c9a25a'; g.fillRect(D - 7, Y + H - 19, 14, 19); g.fillStyle = 'rgba(232,217,168,.5)'; g.fillRect(D - 12, Y + H + 1, 24, 12); } }
-  }
+  // ================= the people of the streets =================
+  // nobody with a name: every look is drawn by lot, always the same for the same place
+  const PICK = { hair: ['short', 'swept', 'ponytail', 'bun', 'curly', 'spiky'], cloth: ['shirt', 'vest', 'jacket', 'tunic', 'coat', 'shirt'], hue: ['#e8877a', '#f3c34f', '#6fb7e0', '#8ed1a0', '#c79be0', '#f2e6cf', '#e07aa8', '#5b8a8a'], legs: ['#3f5a86', '#7a5a4a', '#e6dcc8', '#4a4a6a', '#8a6a9a'], acc: ['none', 'wide', 'none', 'headband', 'none', 'scarf'], body: ['avg', 'slim', 'broad', 'heavy', 'slim'], age: ['adult', 'young', 'adult', 'elder', 'seasoned'] };
+  function person([x0, y0, x1, y1], i) { const q = (L, k) => L[(i * k + (i >> 2) + x0) % L.length]; return { a: mid(x0, y0), b: mid(x1, y1), id: i, pace: 17 + (i * 7) % 12, sprite: { gender: i % 2 ? 'fem' : 'masc', body: q(PICK.body, 3), age: q(PICK.age, 7), race: 'human', style: 'bare', weapon: 'unarmed', look: { skin: (i * 5 + x0) % 6, hair: q(PICK.hair, 5), hairColor: (i * 3 + y0) % 8, eye: i % 6, face: 'soft', scar: 'none', tattoo: 'none', beard: i % 6 === 2 ? 'full' : 'none', clothes: q(PICK.cloth, 7), clothColor: 0, clothHex: q(PICK.hue, 3), trimHex: '#fff3d8', pantsHex: q(PICK.legs, 3), acc: q(PICK.acc, 5) } } }; }
 
   // ================= hand it over =================
   const BUILT = { 'sab-shore': shore, 'sab-tourist': tourist };
   for (const [id, make] of Object.entries(BUILT)) PLACES.add({ id, name: S.SECTIONS[id].name, make });
   for (const d of S.DOORS) PLACES.door({ ...d, x: d.x * TS + 8, y: d.y * TS + 8, w: (d.w || 1.5) * TS, h: (d.h || 1.5) * TS, arrive: { x: d.arrive.x * TS + 8, y: d.arrive.y * TS + 8, face: d.arrive.face }, open: d.open !== false && (S.BOAT || (d.from !== 'dawn' && d.to !== 'dawn')) });
-  return { BUILT: Object.keys(BUILT), board, paint };
+  return { BUILT: Object.keys(BUILT), board };
 })();

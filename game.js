@@ -280,16 +280,16 @@
   const KEYS = { quest: (id) => done.has(id), item: (id) => inv.count(id) > 0, flag: (id) => !!WORLD.flags[id], get level() { return PROG.levelOf(prog); } };
   const setFlag = (id, v = true) => { if (v) WORLD.flags[id] = 1; else delete WORLD.flags[id]; save(); };
   const doorProps = (id) => PLACES.doorsOf(id).filter((d) => d.open && !d.walk).map((d) => ({ kind: 'door', x: d.x, y: d.y, r: 0, label: d.label, door: d }));
-  const swapIn = (L, from) => { L.length = 0; for (const v of from) L.push(v); };
+  const PAINTED = [], swapIn = (L, from) => { L.length = 0; for (const v of from) L.push(v); };
   // the change itself, in one moment. The arrays stay the same objects, so nothing in the game holds an old island
   function setPlace(id, at) {
     const P = PLACES.get(id), p = player, was = PLACE; if (!P) return false; if (TRIAL.q) ringEnd('The trial is over.');
-    was.loot = pickups.filter((q) => !q.fromEnemy); if (was !== P && was.paint) was.ground = null; // a painted ground is rebuilt when you come back: big pictures do not pile up in memory
+    was.loot = pickups.filter((q) => !q.fromEnemy); if (P.paint) { const i = PAINTED.indexOf(P); if (i >= 0) PAINTED.splice(i, 1); PAINTED.push(P); if (PAINTED.length > 2) { const old = PAINTED.shift(); old.ground = old.art = null; } } // only the last two painted places stay in memory: the others are painted again when you come back
     PLACE = P; MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
     if (!P.ground) { P.ground = document.createElement('canvas'); P.ground.width = WW; P.ground.height = WH; P.paint(P.ground.getContext('2d')); } ground = P.ground;
     swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
-    for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); hitStop = shake = 0;
+    for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); BUBBLES.reset(); hitStop = shake = 0;
     if (NET.isGuest) { for (const e of enemies) e.alive = false; enemies.length = 0; } else spawnAll();
     const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 4 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4][k], A.y + [0, 4, 4, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
@@ -1805,6 +1805,9 @@
       ctx.fillStyle = '#4a8a3a'; ctx.fillRect(tx - 2, ty - 2, 6, 4); ctx.fillStyle = '#6a4a22'; ctx.fillRect(tx, ty + 2, 3, 3);
     }
   }
+  // people who only live in a place: they go back and forth on their walk, by the clock, so everybody in a room sees them in the same spot. They step aside when somebody comes close
+  function folkAt(f) { const L = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y), T = Date.now() / 1000 + f.id * 7.3; let x = f.a.x, y = f.a.y, dir = f.id % 3 ? 0 : f.id % 2 ? 1 : 3, walk = false; if (L > 8) { const go = L / f.pace, rest = 2 + f.id % 4, C = T % (2 * (go + rest)), out = C < go + rest, u = out ? C : C - go - rest; walk = u < go; const k = Math.min(1, u / go), q = out ? k : 1 - k; x += (f.b.x - f.a.x) * q; y += (f.b.y - f.a.y) * q; if (walk) dir = dirOf(Math.atan2(f.b.y - f.a.y, f.b.x - f.a.x) + (out ? 0 : Math.PI)); }
+    const dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy); if (d < 18 && d > .1) { x += dx / d * (18 - d) * .7; y += dy / d * (18 - d) * .7; if (!walk) dir = dirOf(Math.atan2(-dy, -dx)); } return { x, y, dir, walk, t: walk ? T * 700 : T * 1000 }; }
   const CULL = { on: true, all: 0, drawn: 0 };
   function render(now) {
     const p = player;
@@ -1813,7 +1816,7 @@
     let cx = WW < VW ? Math.round((WW - VW) / 2) : clamp(Math.round(cam.x - VW / 2), 0, WW - VW), cy = WH < VH ? Math.round((WH - VH) / 2) : clamp(Math.round(cam.y - VH / 2), 0, WH - VH); // a room smaller than the screen stays in the middle
     if (shake > 0) { cx += Math.round((Math.random() - 0.5) * shake * 2 * shakeOn); cy += Math.round((Math.random() - 0.5) * shake * 2 * shakeOn); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-    if (WW < VW || WH < VH) { ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, VW, VH); } ctx.drawImage(ground, cx, cy, VW, VH, 0, 0, VW, VH);
+    if (WW < VW || WH < VH) { ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, VW, VH); } const ART = PLACE.art; if (ART) ART.under(ctx, cx, cy, VW, VH, now); ctx.drawImage(ground, cx, cy, VW, VH, 0, 0, VW, VH);
     ctx.translate(-cx, -cy); camX = cx; camY = cy; if (overUsed) { ov.setTransform(1, 0, 0, 1, 0, 0); ov.clearRect(0, 0, VW, VH); overUsed = false; }
     // water sparkle
     for (let i = 0; i < 60; i++) { const wx = cx + ((i * 97 + Math.floor(now / 50)) % VW), wy = cy + ((i * 53) % VH); if (TILE[tileAt(wx, wy)].water && (PLACE.id === 'dawn' || (wx >= 0 && wy >= 0 && wx < WW && wy < WH)) && Math.sin(now / 400 + i) > 0.6) { ctx.fillStyle = 'rgba(200,225,255,.5)'; ctx.fillRect(wx, wy, 2, 1); } }
@@ -1822,6 +1825,7 @@
     const SEE = 110, near = (o) => !CULL.on || (o.x > cx - SEE && o.x < cx + VW + SEE && o.y > cy - 60 && o.y < cy + VH + SEE); CULL.all = pickups.length + obstacles.length + props.length + enemies.length;
     const ents = [...pickups.filter(near).map((pk) => ({ y: pk.y - 1, f: () => renderPickup(pk, now) })), ...obstacles.filter((o) => (o.kind === 'rock' || o.kind === 'palm' || o.id != null) && (o.rub || near(o))).map((o) => ({ y: o.y, f: () => renderObstacle(o, now) })), ...props.filter(near).map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
       { y: p.y, f: () => renderPirate(p, playerSprite, now) }, ...[...mates.values()].map((q) => ({ y: q.y, f: () => renderMate(q, now) })), ...enemies.filter((e) => e.toon || near(e)).map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))]; CULL.drawn = ents.length;
+    const seen = ART && [p, ...[...mates.values()].filter((q) => q.seen), ...enemies.filter((e) => e.alive && near(e))]; if (ART) { for (const q of ART.list(cx, cy, VW, VH, seen, now)) ents.push({ y: q.y, f: () => q.f(ctx) }); for (const f of PLACE.folk || []) { const q = folkAt(f); if (near(q)) ents.push({ y: q.y, f: () => { ctx.fillStyle = 'rgba(30,60,80,.22)'; ctx.beginPath(); ctx.ellipse(Math.round(q.x), Math.round(q.y), 7, 3, 0, 0, 7); ctx.fill(); drawChar(f.sprite, q.x, q.y, { dir: q.dir, pose: q.walk ? 'walk' : 'idle', t: q.t }); } }); } }
     for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive && near(e))]) { if (c.away) continue; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); { const w = (8 + (c.bf === 'snakeman' ? 2 : 7) * (c.bz || 0) + 12 * (c.ng || 0)) * (c.def && c.def.scale || c.scale || 1) * (1 - Math.min(.45, (c.z || 0) / 60)); ctx.ellipse(Math.round(c.x), Math.round(c.y), w, w * .38, 0, 0, 7); }; ctx.fill(); }
     // Observation Haki: you see where the next blow will fall
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
@@ -1830,6 +1834,7 @@
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]);
     STEAM.draw(ctx, 0);
     SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
+    if (ART) { ART.over(ctx, cx, cy, VW, VH, seen); BUBBLES.tick(now, cx, cy, VW, VH, ART.springs, seen); BUBBLES.draw(ctx, cx, cy, VW, VH); ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); BUBBLES.front(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); }
     if (overUsed) ctx.drawImage(over, cx, cy);
     if (SKY.length) NIKA.sky(ctx, SKY, { cx, cy, w: VW, h: VH }, now);
     STEAM.draw(ctx, 1); GIANT.draw(ctx);
@@ -1854,7 +1859,7 @@
     // the frame of the impact: for a moment only black and white. Turned down together with the camera shake
     if (SHOCK.t > 0) { if (SHOCK.big && SHOCK.t > .36 && shakeOn) { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = SHOCK.t > .42 ? 'difference' : 'color-dodge'; ctx.fillStyle = SHOCK.t > .42 ? '#fff' : '#888'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; const X = SHOCK.x - cx, Y = SHOCK.y - cy; for (let i = 0; i < 46; i++) { const a = i * .1366 + .05 * Math.sin(i * 7), r0 = 150 + (i * 37) % 60; ctx.fillStyle = i % 2 ? '#fff' : '#000'; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0 * .8); ctx.lineTo(X + Math.cos(a - .018) * 700, Y + Math.sin(a - .018) * 700); ctx.lineTo(X + Math.cos(a + .018) * 700, Y + Math.sin(a + .018) * 700); ctx.fill(); } } else { ctx.fillStyle = `rgba(255,252,240,${Math.min(.55, SHOCK.t * 1.5) * (shakeOn ? 1 : .4)})`; ctx.fillRect(0, 0, VW, VH); if (SHOCK.t < .05) SHOCK.big = 0; } }
     // vignette
-    const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
+    const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); if (PLACE.art) { v.addColorStop(0, 'rgba(206,255,244,0)'); v.addColorStop(1, 'rgba(206,255,244,.3)'); } else { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); } /* under the giant trees the edges melt into light, not into dark */ ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
     if (TRAVEL.on) { ctx.fillStyle = `rgba(4,5,9,${dark()})`; ctx.fillRect(0, 0, VW, VH); }
   }
@@ -2002,7 +2007,7 @@
     if (m.after) m.after();
   }
   function drawMap() {
-    const c = $('#mapc'); if (!c) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; const S = Math.min(180 / WW, 120 / WH), ox = Math.round((180 - WW * S) / 2), oy = Math.round((120 - WH * S) / 2); x.fillStyle = '#05060a'; x.fillRect(0, 0, 180, 120); x.drawImage(ground, 0, 0, WW, WH, ox, oy, Math.round(WW * S), Math.round(WH * S));
+    const c = $('#mapc'); if (!c) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; const S = Math.min(180 / WW, 120 / WH), ox = Math.round((180 - WW * S) / 2), oy = Math.round((120 - WH * S) / 2); x.fillStyle = PLACE.art ? '#2795c8' : '#05060a'; x.fillRect(0, 0, 180, 120); x.drawImage(ground, 0, 0, WW, WH, ox, oy, Math.round(WW * S), Math.round(WH * S));
     const dot = (px, py, col, s = 3) => { x.fillStyle = col; x.fillRect(ox + Math.round(px * S - s / 2), oy + Math.round(py * S - s / 2), s, s); };
     props.forEach((pr) => dot(pr.x, pr.y, '#d2a94e')); enemies.filter((e) => e.alive).forEach((e) => dot(e.x, e.y, '#e03a2a')); for (const q of mates.values()) dot(q.x, q.y, '#6ac8ff', 4); dot(player.x, player.y, '#ffffff', 4);
   }

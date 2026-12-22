@@ -30,10 +30,11 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
 - `node tools/check_places.js` checks grounds, stairs, doors and locks
 
-## Sabaody Archipelago (greybox)
-Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data.js`; `false` takes the ship away). Two sections can be walked: Arrival Shore (groves 41-42) and Tourist District (40, 43-49). Plain colours on purpose: the art comes later.
+## Sabaody Archipelago
+Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data.js`; `false` takes the ship away). Two sections can be walked: Arrival Shore (groves 41-42) and Tourist District (40, 43-49).
 - `sabaody-data.js`: the facts. 79 groves, districts, landmarks, sections and their bridges, `DOORS`, `FOES`
-- `sabaody.js`: the shapes. `board()` draws a map with `land`, `road`, `trunk`, `block`, `rect`; one function for each section; `paint` gives the temporary colours. A new section: write its function, add it to `BUILT`, open its doors
+- `sabaody.js`: the shapes. `board()` draws a map with `land`, `road`, `trunk`, `block`, `rect`; one function for each section, with its `decor` (lamps, stalls, bubbles…) and `folk` (people of the streets, without names). A new section: write its function, add it to `BUILT`, open its doors
+- `sabaody-art.js`: how it looks. Water, ground, giant mangroves, roots, houses, all painted by code when you enter. `bubbles.js`: a fixed pool of at most 84. `SABAODY-ART.md`: the rules of the style and the plan for the districts still to build
 - `nav.js`: how enemies find their way in places with walls, water or levels. One distance field per goal, shared by all enemies and kept until the goal changes tile; a second grid for wide bodies. `game.js`, section ENEMY AI, decides when to hunt, search and go home (`MIND`). Open ground like Dawn Island does not use it
 - `node tools/check_sabaody.js` checks the facts, `node tools/check_places.js` the shapes: everything reachable, no traps, room for giants, no enemy near an arrival
 
