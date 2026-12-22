@@ -47,7 +47,7 @@ window.SABAODY = (() => {
   // PEOPLE  { id, name, section, x, y, talk, from, to }       from, to = story step in which they are there (Step 8)
   // FOES    { id, section, kind, x, y, area, from, to }       kind = a key of COMBAT.ENEMIES (Step 9)
   // TRIGGERS{ id, section, x, y, r, when, does }              zones that move a quest forward (Step 10)
-  // DOORS   { id, section, x, y, w, h, to, at, lock }         to = section or interior, at = door on the other side (Step 7)
+  // DOORS   the same fields as PLACES.door in places.js: { id, from, to, at, x, y, w, h, walk, arrive, label, open, lock }   (Step 7)
   const PEOPLE = [], FOES = [], TRIGGERS = [], DOORS = [];
 
   // the 79 groves, built from the tables above: { n, district, section, landmark }
