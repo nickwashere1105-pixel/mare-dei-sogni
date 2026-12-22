@@ -162,7 +162,7 @@ window.PX = (() => {
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
     const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
-    const g4 = s.gear === 'bounceman', g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
+    const g4 = s.gear === 'bounceman' || s.gear === 'snakeman', g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
@@ -559,6 +559,10 @@ window.PX = (() => {
     g3_gun: ['.....kkkk', '....kpppk', 'kkkkkwpkk', 'pppppwpwk', 'ppppppppk', 'kkkkkppkk', '....kpppk', '.....kkkk', '.........'],
     g3_axe: ['...kpk...', '...kpk...', '..kpppk..', '..kpppk..', '.kkkkkkk.', '.knnnnnnk', '.kwwwwwwk', 'y..y..y..', '.y.yyy.y.'],
     g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],
+    sn_culverin: ['kk.......', 'kpk......', '.kpk.kkk.', '..kpkkpwk', '...kpkppk', '....kkkk.', '......r..', '.......r.', '.........'],
+    sn_mamba: ['kkk...kkk', 'kwpk.kpwk', '.kkpkpkk.', '...kpk...', 'kkkpkpkkk', 'kwpk.kpwk', '.kk...kk.', '....r....', '..r...r..'],
+    sn_cobra: ['..kkkkk..', '.kpppppk.', 'kprwpwrpk', 'kpppppppk', '.kpkkkpk.', '..kpppk..', '...kpk...', '..kpk....', '.kpk.....'],
+    snakeman: ['..k.k.k..', '..kkkkk..', '..kpppk..', '...kpk...', 'kkkpppkkk', 'k..kpk..k', '...kkk...', '..k...k..', '.kk...kk.'],
     bm_kong: ['....kkkk.', '.kkkpppwk', 'kpkpkpppk', 'krkrkpkpk', 'krkrkpppk', 'krkrkpkpk', 'kpkpkpppk', '.kkkpppk.', '....kkkk.'],
     bm_rhino: ['r..kk....', '.rkppkkkk', 'r.kpppppk', '..kkkkkkk', 'r.kkkkkkk', '.rkpppppk', 'r.kppkkkk', '...kk....', 'r........'],
     bm_king: ['...kkkkk.', '..kpppppk', 'r.kpwpppk', 'kkkppkkpk', 'pppppppkk', 'kkkppkkpk', 'r.kpppppk', '..kpppppk', '...kkkkk.'],
