@@ -86,6 +86,7 @@ window.COMBAT = (() => {
   // take = share of damage taken, slip = chance that a hit passes through you
   const F = (id, name, type, rarity, color, dark, role, passive, desc, moves, fx = {}) => ({ id, name, type, rarity, color, dark, role, passive, desc, moves, awakening: null, ...fx });
   const M = (name, info, cast, look, dmg, [wu, act, rec], stam, stag, cd, x = {}) => ({ name, info, cast, look, dmg, wu, act, rec, stam, stag, cd, ...x });
+  const TEST_CHEST = true; // the chest near the start with every Devil Fruit, to try them. false = gone
   const FRUITS = Object.fromEntries([
     F('bara', 'Bara Bara no Mi', 'Paramecia', 'rare', '#f07a3a', '#a8301a', 'Tricks and range', 'Your body splits apart: blades hurt you 25% less.', 'An orange fruit already cut into slices. Whoever eats it can be cut into pieces and feel nothing.', [
       // parts: how the body comes apart (bara.js). bara: speed, dist, back = the flying arm; dist = length of the escape, i0-i1 = when hits miss; range, cone = where Festival looks for targets
@@ -146,5 +147,5 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { TEST_CHEST, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();

@@ -107,6 +107,7 @@
   const clearOf = (x, y, d) => SPOTS.every((p) => Math.hypot(p.x - x, p.y - y) > 24) && props.every((p) => Math.hypot(p.x - x, p.y - y) > d) && Math.hypot(x - 62 * TS, y - 30 * TS) > 70 && Math.hypot(x - spawnPoint.x, y - spawnPoint.y) > 50;
   for (let i = 0, n = 0; i < 400 && n < 16; i++) { const x = (12 + rnd() * 66) * TS, y = (10 + rnd() * 40) * TS; if (tileAt(x, y) >= 3 && clearOf(x, y, 50)) { obstacles.push({ x, y, r: 7 + rnd() * 5, kind: 'rock' }); n++; } }
   for (let i = 0, n = 0; i < 600 && n < 22; i++) { const x = (6 + rnd() * 78) * TS, y = (6 + rnd() * 48) * TS; const t = tileAt(x, y); if ((t === 2 || (t >= 3 && rnd() < 0.3)) && clearOf(x, y, 40)) { obstacles.push({ x, y, r: 4, kind: 'palm', h: 34 + rnd() * 10 }); n++; } }
+  if (COMBAT.TEST_CHEST) props.push({ kind: 'fruitchest', x: 33 * TS, y: 30 * TS, r: 9, label: 'Open the test chest (all Devil Fruits)' }); // for trying fruits: switch it off in combat-data.js
 
   // pre-render the ground
   const ground = document.createElement('canvas'); ground.width = WW; ground.height = WH;
@@ -649,6 +650,11 @@
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
     p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')').join(', ')}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
   }
+  // the test chest: any fruit, as often as you like. The one-fruit rule still holds for fruits found in the world
+  function testFruit(id) {
+    const p = player; p.fruit = id; p.fcd = [0, 0, 0]; p.buffs = {}; p.form = null; p.healing = null; p.bp = null; p.st = p.maxSt; applyStats(); saveNow(); closeMenu();
+    if (!id) { toast('The fruit is gone. You can swim again.'); return; } const F = COMBAT.FRUITS[id]; banner(F.name, 'gold', 1800); spark(p.x, p.y - 24, F.color, 30, 110); SFX.felled(); complete('fruit');
+  }
   // =============== BOUNTY ===============
   const berry = (n) => '฿' + Math.floor(n).toLocaleString('en');
   function addBounty(n) {
@@ -758,6 +764,7 @@
     if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
     if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } n += ensureBlades(inv); if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
     if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askHost('bell'); else spawnAll(); toast('The bell tolls. The Marines and the agents are back.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
+    if (pr.kind === 'fruitchest') { SFX.block(); openMenu('fruits'); }
     if (pr.kind === 'sign') openMenu('quests');
     if (pr.kind === 'trainer') { LV().open('level', true); }
   }
@@ -1188,6 +1195,11 @@
     }
     if (pr.kind === 'chest') { const open = inv.picked.includes(pr.wid); ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 8, y - 9, 16, 9); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 7, y - 8, 14, 7); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 8, y - 6, 16, 1); ctx.fillRect(x - 1, y - 7, 2, 3);
       if (open) { ctx.fillStyle = '#3a2414'; ctx.fillRect(x - 8, y - 14, 16, 5); } else { ctx.fillStyle = '#6a4422'; ctx.fillRect(x - 8, y - 13, 16, 5); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 8, y - 11, 16, 1); if (Math.sin(now / 300 + x) > 0.7) { ctx.fillStyle = '#fff4c8'; ctx.fillRect(x + 5, y - 15, 1, 1); } } }
+    if (pr.kind === 'fruitchest') { // always open, full of fruits
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x - 13, y - 1, 26, 3); ctx.fillStyle = '#2a1608'; ctx.fillRect(x - 12, y - 24, 24, 12); ctx.fillStyle = '#7a4a22'; ctx.fillRect(x - 11, y - 23, 22, 9); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 12, y - 24, 24, 1); ctx.fillStyle = '#1a0d06'; ctx.fillRect(x - 11, y - 15, 22, 5);
+      Object.values(COMBAT.FRUITS).slice(0, 5).forEach((F, i) => { const c = itemIcon(DB['fruit_' + F.id], 9); ctx.drawImage(c, x - 12 + i * 4 + (i % 2), y - 19 + (i % 2) * 3 + Math.round(Math.sin(now / 420 + i) * 0.6), 7, 7); });
+      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 12, y - 11, 24, 12); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 11, y - 10, 22, 10); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 12, y - 7, 24, 1); ctx.fillRect(x - 9, y - 11, 2, 12); ctx.fillRect(x + 7, y - 11, 2, 12); ctx.fillStyle = '#f0d070'; ctx.fillRect(x - 2, y - 9, 4, 5);
+    }
     if (pr.kind === 'bell') { ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 8, y - 30, 2, 31); ctx.fillRect(x + 6, y - 30, 2, 31); ctx.fillRect(x - 8, y - 30, 16, 2); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 4, y - 27, 8, 8); ctx.fillRect(x - 5, y - 21, 10, 2); }
     if (pr.kind === 'trainer') {
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 10, y - 1, 20, 3);
@@ -1347,6 +1359,7 @@
         MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu();
+      case 'fruits': { const L = Object.values(COMBAT.FRUITS); return { title: 'Test Chest', html: '<p style="font-size:18px;margin:0 0 8px">Try any Devil Fruit and swap whenever you want. Your mastery of each one is kept.</p>', items: [...L.map((F) => MI(`<div style="flex:1"><b style="color:${F.color}">${esc(F.name)}</b><small>${F.moves.map((m) => esc(m.name)).join(' · ')}</small></div>${p.fruit === F.id ? '<b style="color:var(--good)">ACTIVE</b>' : ''}`, () => testFruit(F.id))), MI('No fruit', () => testFruit(null)), MI('Back', () => closeMenu())], after: () => document.querySelectorAll('#mbody .mi').forEach((e, i) => { const F = L[i]; if (F && !e.querySelector('canvas')) e.prepend(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); }) }; }
       case 'wanted': return { title: 'Wanted', html: '<canvas id="poster" width="360" height="500"></canvas>', items: [MI('Save the poster as an image', () => { const a = document.createElement('a'); a.download = 'wanted.png'; a.href = $('#poster').toDataURL('image/png'); a.click(); }), MI('Back', () => closeMenu())], after: () => { drawPoster(); if (document.fonts) document.fonts.load('40px Bangers').then(drawPoster).catch(() => {}); } };
       case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Race</span><b>${esc(byId(CC.RACES, PC.race).name)}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>${fruitSheet()}${raceSheet()}`, items: [MI('Back', () => closeMenu())], after: () => { const q = $('#mbody'); q.scrollTop = 0; requestAnimationFrame(() => (q.scrollTop = 0)); } }; }
       case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: campfire, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
