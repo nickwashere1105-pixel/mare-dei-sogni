@@ -121,7 +121,7 @@ window.ANIMS = (() => {
     bouncemanon: [[0, {}], [0.12, { lean: -1, crouch: 2, wide: 6 }], [0.4, { lean: -3, crouch: 4, wide: 9 }], [1, { crouch: 4, wide: 9 }], [3, {}]], bouncemanoff: [[0, {}], [3, {}]], konggun: [[0, {}], [3, {}]], rhino: [[0, {}], [3, {}]], kingkong: [[0, {}], [3, {}]],
     snakemanon: [[0, {}], [0.2, { lean: 1, crouch: 3, wide: 7 }], [0.5, { lean: 2, crouch: 5, wide: 9 }], [3, {}]], snakemanoff: [[0, {}], [3, {}]], jetculverin: [[0, {}], [3, {}]], blackmamba: [[0, {}], [3, {}]], kingcobra: [[0, {}], [3, {}]],
     // Neko Neko no Mi: neko.js draws everything
-    ...Object.fromEntries(['nekopounce', 'nekobarrage', 'nekobite'].map((k) => [k, [[0, {}], [3, {}]]])),
+    ...Object.fromEntries(['nekopounce', 'nekobarrage', 'nekobite', 'hybpounce', 'hybbarrage', 'hybsavage', 'hybridon', 'hybridoff'].map((k) => [k, [[0, {}], [3, {}]]])),
     // Gear 5: nika.js draws everything
     ...Object.fromEntries(['gear5on', 'gear5off', 'dawnrocket', 'dawngatling', 'bajrang', 'dawnwhip', 'dawnstamp', 'dawncymbal', 'molepistol', 'gumlightning', 'gigant'].map((k) => [k, [[0, {}], [3, {}]]])),
     // Bara Bara no Mi: the body that stays behind while its parts fly
