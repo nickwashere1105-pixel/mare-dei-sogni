@@ -18,17 +18,20 @@ window.INPUT = (() => {
     { id: 'targetNext', label: 'Switch Target (next)', group: 'Combat', kb: 'WheelDown', share: 'cycleNext', note: 'Shared with Cycle Weapon: switches target while locked on.' },
     { id: 'targetPrev', label: 'Switch Target (previous)', group: 'Combat', kb: 'WheelUp', share: 'cyclePrev', note: 'Shared with Cycle Weapon: switches target while locked on.' },
     { id: 'skill', label: 'Weapon Skill', group: 'Combat', kb: 'KeyF', pad: 'Pad7' },
-    { id: 'power', label: 'Devil Fruit Power', group: 'Combat', kb: 'KeyG', pad: 'Pad5' },
+    { id: 'fruit1', label: 'Devil Fruit: ability 1', group: 'Combat', kb: 'KeyZ', pad: 'PadFn2' },
+    { id: 'fruit2', label: 'Devil Fruit: ability 2', group: 'Combat', kb: 'KeyX', pad: 'PadFn3' },
+    { id: 'fruit3', label: 'Devil Fruit: ability 3', group: 'Combat', kb: 'KeyC', pad: 'PadFn1' },
+    { id: 'flame', label: 'Racial Flame (Lunarian, Seraphim)', group: 'Combat', kb: 'KeyH', pad: 'PadFn0' },
     { id: 'haki', label: 'Haki', group: 'Combat', kb: 'KeyV', pad: 'Pad10', note: 'Armament at 15 Willpower. Press again while it is on: Haki of the Supreme King (22).' },
     { id: 'heal', label: 'Use Quick Item (healing etc.)', group: 'Combat', kb: 'KeyR', pad: 'Pad12' },
-    { id: 'quickNext', label: 'Next Quick Slot', group: 'Combat', kb: 'KeyX', pad: 'Pad13' },
+    { id: 'quickNext', label: 'Next Quick Slot', group: 'Combat', kb: 'KeyT', pad: 'Pad13' },
     { id: 'quick1', label: 'Use Quick Slot 1', group: 'Combat', kb: 'Digit1' },
     { id: 'quick2', label: 'Use Quick Slot 2', group: 'Combat', kb: 'Digit2' },
     { id: 'quick3', label: 'Use Quick Slot 3', group: 'Combat', kb: 'Digit3' },
     { id: 'quick4', label: 'Use Quick Slot 4', group: 'Combat', kb: 'Digit4' },
     { id: 'interact', label: 'Interact', group: 'Interaction', kb: 'KeyE', pad: 'Pad0' },
     { id: 'inventory', label: 'Open Inventory', group: 'Inventory and Menus', kb: 'KeyI', pad: 'Pad8' },
-    { id: 'character', label: 'Character / Attributes', group: 'Inventory and Menus', kb: 'KeyC' },
+    { id: 'character', label: 'Character / Attributes', group: 'Inventory and Menus', kb: 'KeyK' },
     { id: 'equipment', label: 'Equipment', group: 'Inventory and Menus', kb: 'KeyB' },
     { id: 'map', label: 'Map', group: 'Inventory and Menus', kb: 'KeyM' },
     { id: 'quests', label: 'Quest Log', group: 'Inventory and Menus', kb: 'KeyJ' },
@@ -36,15 +39,18 @@ window.INPUT = (() => {
     { id: 'cycleNext', label: 'Cycle Weapon (next)', group: 'Inventory and Menus', kb: 'WheelDown', pad: 'Pad15', share: 'targetNext' },
     { id: 'cyclePrev', label: 'Cycle Weapon (previous)', group: 'Inventory and Menus', kb: 'WheelUp', pad: 'Pad14', share: 'targetPrev' },
   ];
-  const FIXED_PAD = [['Left Stick', 'Move (gentle tilt = walk)'], ['Right Stick ← →', 'Switch target while locked on'], ['D-pad / Left Stick', 'Navigate menus'], ['A / B', 'Confirm / Back in menus']];
+  const FIXED_PAD = [['Left Stick', 'Move (gentle tilt = walk)'], ['Right Stick ← →', 'Switch target while locked on'], ['D-pad / Left Stick', 'Navigate menus'], ['A / B', 'Confirm / Back in menus'], ['Hold RB', 'Then A, B, X or Y: Devil Fruit and flame']];
   const KEY = 'mds.controls.v1', PREV = 'mds.controls.prev.v1';
   const defaults = () => Object.fromEntries(ACTIONS.map((a) => [a.id, { kb: a.kb || '', pad: a.pad || '' }]));
   let binds = defaults();
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) for (const k in s) if (binds[k]) binds[k] = { ...binds[k], ...s[k] }; } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) for (const k in s) if (binds[k]) binds[k] = { ...binds[k], ...s[k] };
+    // Z X C now belong to the Devil Fruit: controls saved before that move the two old actions, unless they were changed by hand
+    if (s && !s.fruit1) { if (binds.quickNext.kb === 'KeyX') binds.quickNext.kb = 'KeyT'; if (binds.character.kb === 'KeyC') binds.character.kb = 'KeyK'; } } catch (e) {}
 
   const held = new Set(); let pressed = new Set(), released = new Set(), pcount = {};
   const pressT = {};
   let device = 'kb', listeners = [], capture = null, mouse = { x: 0, y: 0 };
+  const padCode = {}; // which code each held button sent (RB changes the face buttons)
   let padPrev = {}, padAxes = [0, 0, 0, 0], rsLatch = 0;
   const setDevice = (d) => { if (device !== d) { device = d; listeners.forEach((f) => f(d)); } };
 
@@ -80,9 +86,9 @@ window.INPUT = (() => {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
     const p = pads[0]; if (!p) return;
     p.buttons.forEach((b, i) => {
-      const v = b.pressed || b.value > 0.5, code = 'Pad' + i;
-      if (v && !padPrev[i]) { setDevice('pad'); down(code); }
-      if (!v && padPrev[i]) up(code);
+      const v = b.pressed || b.value > 0.5;
+      if (v && !padPrev[i]) { setDevice('pad'); const code = i < 4 && padPrev[5] ? 'PadFn' + i : 'Pad' + i; padCode[i] = code; down(code); }
+      if (!v && padPrev[i]) up(padCode[i] || 'Pad' + i);
       padPrev[i] = v;
     });
     padAxes = [p.axes[0] || 0, p.axes[1] || 0, p.axes[2] || 0, p.axes[3] || 0];
@@ -142,7 +148,7 @@ window.INPUT = (() => {
     name(code) {
       if (!code) return '—';
       const M = { Mouse0: 'LMB', Mouse1: 'Middle Mouse', Mouse2: 'RMB', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', WheelUp: 'Wheel Up', WheelDown: 'Wheel Down', Space: 'Space', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
-        Pad0: 'A', Pad1: 'B', Pad2: 'X', Pad3: 'Y', Pad4: 'LB', Pad5: 'RB', Pad6: 'LT', Pad7: 'RT', Pad8: 'View', Pad9: 'Menu', Pad10: 'LS', Pad11: 'RS', Pad12: 'D-Up', Pad13: 'D-Down', Pad14: 'D-Left', Pad15: 'D-Right' };
+        PadFn0: 'RB+A', PadFn1: 'RB+B', PadFn2: 'RB+X', PadFn3: 'RB+Y', Pad0: 'A', Pad1: 'B', Pad2: 'X', Pad3: 'Y', Pad4: 'LB', Pad5: 'RB', Pad6: 'LT', Pad7: 'RT', Pad8: 'View', Pad9: 'Menu', Pad10: 'LS', Pad11: 'RS', Pad12: 'D-Up', Pad13: 'D-Down', Pad14: 'D-Left', Pad15: 'D-Right' };
       if (M[code]) return M[code];
       if (code.startsWith('Key')) return code.slice(3);
       if (code.startsWith('Digit')) return code.slice(5);

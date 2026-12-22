@@ -33,14 +33,16 @@
   const DB = ITEMS.DB;
   // weapon stats come from the item (damage, scaling, upgrade) + the combat profile of its kind + your attributes
   function styleCompat(item) { return !item || item.kind === 'unarmed' || styleDef.weapons.includes(item.base); }
-  function weaponBuild(item, A = PC.attributes) {
-    const w = item || DB.unarmed, prof = COMBAT.WEAPONS[w.kind] || COMBAT.WEAPONS.unarmed;
+  const BODY = COMBAT.RACE_BODY[PC.race] || {};
+  // kind = how it is held (katana2 and katana3 are two and three swords), extra = the other swords: each adds part of its damage
+  function weaponBuild(item, A = PC.attributes, kind, extra = []) {
+    const w = item || DB.unarmed; kind = kind || w.kind; const prof = COMBAT.WEAPONS[kind] || COMBAT.WEAPONS.unarmed;
     let sc = 0; for (const [k, g] of Object.entries(w.scale)) sc += GRADE[g] * PROG.effective(A[k] || 8) * 1.6;
     let [la, ha] = COMBAT.ANIM[w.kind] || COMBAT.ANIM.unarmed;
     if (w.kind === 'unarmed' && styleGroup.id === 'kick') { la = 'kick'; ha = 'aerial'; }
     if ((w.kind === 'unarmed' || w.kind === 'knuckles') && styleGroup.id === 'martial') { la = 'jab'; ha = 'palm'; }
     const compat = styleCompat(w), pen = compat ? 1 : 0.85;
-    return { id: w.id, w, prof, atk: Math.round((w.dmg * (1 + 0.08 * (w.upgrade || 0)) + sc) * pen), la, ha, range: prof.range + (SP.mods.range || 0), compat, stamMul: compat ? 1 : 1.2, skill: w.skill || SP.skill, scaleBonus: Math.round(sc) };
+    return { id: w.id + kind, w, kind, prof, set: ANIMS.setOf(PC.style, kind), blades: [w, ...extra].map((q) => q.blade || null), atk: Math.round((w.dmg * (1 + 0.08 * (w.upgrade || 0)) + extra.reduce((q, e) => q + e.dmg * 0.18, 0) + sc) * pen), la, ha, range: Math.round((prof.range + (SP.mods.range || 0)) * (prof.ranged ? 1 : BODY.reach || 1)), compat, stamMul: compat ? 1 : 1.2, skill: w.skill || (compat && COMBAT.STYLE_SKILLS[PC.style] && ANIMS.setId(PC.style, kind) === PC.style ? COMBAT.STYLE_SKILLS[PC.style] : SP.skill) };
   }
 
   // =============== AUDIO (tiny synth, no files) ===============
@@ -141,12 +143,19 @@
     if (w) inv.equip.main = w.uid; inv.equip.body = body.uid; inv.equip.legs = legs.uid; inv.equip.q1 = cr.uid;
     const mk = inv.items.find((e) => e.id === 'medkit'); if (mk) inv.equip.q2 = mk.uid;
     if (PC.equipment.gift === 'shell' || PC.equipment.gift === 'compass') inv.equip.acc1 = inv.items.find((e) => e.id === (PC.equipment.gift === 'shell' ? 'shell' : 'compass')).uid;
-    inv.coins = PC.coin || 0;
+    inv.coins = PC.coin || 0; ensureBlades(inv);
     return inv;
+  }
+  // styles with two or three swords need the swords: missing katanas are added and put in the free hands (and between the teeth)
+  function ensureBlades(q) {
+    const n = styleDef.blades || 1, main = q.def(q.get(q.equip.main)); if (n < 2 || !main || main.kind !== 'katana') return 0; let added = 0;
+    for (const slot of n === 3 ? ['off', 'third'] : ['off']) { const cur = q.def(q.get(q.equip[slot])); if (cur && cur.kind === 'katana') continue; const used = Object.values(q.equip); let e = q.items.find((x) => DB[x.id].kind === 'katana' && !used.includes(x.uid)); if (!e) { e = q.add('katana'); added++; } q.equip[slot] = e.uid; }
+    return added;
   }
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
   const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
-  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, bounty: player ? player.bounty : 0, prog, done: [...done] })); } catch (e) {} };
+  if (saved && saved.owner === OWNER && !saved.blades && !inv.equip.off) ensureBlades(inv); // pirates made before the second sword existed get it once
+  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, fcd: player ? player.fcd.map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done] })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 
   // =============== STATS (attributes + equipment) ===============
@@ -156,6 +165,7 @@
   const A0 = PROG.attrsOf(CREATION, prog);
   PC.attributes = A0; // live object: weaponBuild and the menus read it
   const raceMul = (k) => ((PROG.CONFIG.raceMul[PC.race] || {})[k] || 1), styleAdd = (k) => ((PROG.CONFIG.styleAdd[PC.style] || {})[k] || 0);
+  let playerRef = null; const player0 = () => (playerRef ? playerRef.fruit : saved && saved.fruit);
   function computeStats(eq = inv.equip, A = A0) {
     const get = (s) => inv.def(inv.get(eq[s]));
     const main = get('main') || DB.unarmed, off = get('off');
@@ -163,12 +173,13 @@
     const sum = (k) => gear.reduce((a, g) => a + (g[k] || 0), 0);
     const mul = (k) => gear.reduce((a, g) => a * (g[k] || 1), 1);
     const P = (n) => PROG.perk(n, A);
-    const maxLoad = +PROG.calc('maxLoad', A).toFixed(1);
+    const maxLoad = +(PROG.calc('maxLoad', A) + (BODY.load || 0)).toFixed(1);
     let load = 0; const seen = new Set();
-    for (const s of ['main', 'off', 'head', 'body', 'legs', 'acc1', 'acc2']) { const u = eq[s]; if (u && !seen.has(u)) { seen.add(u); const d = get(s); if (d) load += d.weight || 0; } }
+    for (const s of ['main', 'off', 'third', 'head', 'body', 'legs', 'acc1', 'acc2']) { const u = eq[s]; if (u && !seen.has(u)) { seen.add(u); const d = get(s); if (d) load += d.weight || 0; } }
     load = +load.toFixed(1);
     const ratio = load / maxLoad, band = ITEMS.LOAD.find((b) => ratio <= b.max);
-    const mb = weaponBuild(main, A), ob = off ? weaponBuild(off, A) : null;
+    const kat = (d) => !!d && d.kind === 'katana', third = get('third'), nb = styleDef.blades || 1, triple = nb === 3 && kat(main) && kat(off) && kat(third), dual = nb > 1 && kat(main) && kat(off);
+    const mb = triple ? weaponBuild(main, A, 'katana3', [off, third]) : dual ? weaponBuild(main, A, 'katana2', [off]) : weaponBuild(main, A), ob = off ? weaponBuild(off, A) : null;
     return {
       level: PROG.levelOf(prog), attrs: { ...A },
       maxHp: Math.round(PROG.calc('hp', A) * raceMul('hp')) + sum('hpAdd'), maxSt: Math.round(PROG.calc('stamina', A)), regen: Math.round(PROG.calc('regen', A) * (1 + P('regenTec'))),
@@ -177,8 +188,8 @@
       maxLoad, load, ratio, band, main, off, mb, ob,
       heavyMul: 1 + P('heavyDmg'), skillMul: 1 + P('skillDmg'), critMul: PROG.CONFIG.critBase + P('critDmg'), lightStamMul: 1 - P('lightStam'),
       poisonRes: P('poisonRes'), staggerTh: PROG.CONFIG.staggerBase + P('staggerRes'),
-      speedMul: band.speed * mul('speedMul'), sprintMul: mul('sprintMul'), dodgeMul: band.dodge, dodgeCostMul: band.dodgeCost * mul('dodgeCostMul') * (1 - P('dodgeStam')),
-      healMul: (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul') * (1 - P('composure')), coinMul: mul('coinMul'), lockMul: mul('lockMul'),
+      speedMul: band.speed * mul('speedMul') * (BODY.speed || 1), sprintMul: mul('sprintMul'), dodgeMul: band.dodge * (BODY.dodge || 1), dodgeCostMul: band.dodgeCost * (BODY.dodgeCost || 1) * mul('dodgeCostMul') * (1 - P('dodgeStam')),
+      healMul: ((COMBAT.FRUITS[player0()] || {}).heal || 1) * (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul') * (1 - P('composure')), coinMul: mul('coinMul'), lockMul: mul('lockMul'),
       passives: [...gear, main, off].filter((g) => g && g.passive).map((g) => `${g.name}: ${g.passive}`),
     };
   }
@@ -186,14 +197,15 @@
 
   // =============== ENTITIES ===============
   const player = {
-    x: spawnPoint.x, y: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, anyT: 0,
+    x: spawnPoint.x, y: spawnPoint.y, vx: 0, vy: 0, face: 0, r: BODY.r || 6, scale: BODY.scale || 1, state: 'move', t: 0, anyT: 0,
     maxHp: ST.maxHp, hp: ST.maxHp, maxSt: ST.maxSt, st: ST.maxSt, regen: ST.regen, def: ST.def, poise: ST.poise,
     stUsedT: 9, exhausted: false, combo: 0, comboT: 0, move: null, hitSet: null, invuln: 0, parryT: 0, parried: false, blockHeldStart: 0,
     wb: ST.mb, buffer: null, lock: null, reload: 0, flash: 0, walkT: 0, stepT: 0,
-    fruit: (saved && saved.owner === OWNER && COMBAT.FRUITS[saved.fruit]) ? saved.fruit : null, fruitCd: 0, haki: 0, hakiCd: 0, bounty: Math.max(0, Math.floor(+(saved && saved.owner === OWNER && saved.bounty) || 0)),
+    fruit: (saved && saved.owner === OWNER && COMBAT.FRUITS[saved.fruit]) ? saved.fruit : null, mastery: { ...((saved && saved.owner === OWNER && saved.mastery) || {}) }, fcd: [0, 1, 2].map((i) => Math.max(0, Math.min(60, +(saved && saved.owner === OWNER && saved.fcd && saved.fcd[i]) || 0))), buffs: {}, form: null, flame: 1, heat: 100, flameCd: 0, counterT: 0, calmT: 0, healing: null, haki: 0, hakiCd: 0, bounty: Math.max(0, Math.floor(+(saved && saved.owner === OWNER && saved.bounty) || 0)),
     quick: (saved && saved.owner === OWNER && saved.quick) || 0, use: null, poison: 0, poisonImm: 0, stamBuff: 0, hone: 0, cds: {},
   };
   const fruitName = () => (player.fruit ? COMBAT.FRUITS[player.fruit].name : 'None yet'), hakiName = () => (A0.wil >= COMBAT.HAKI.conqueror ? 'Observation, Armament, Supreme King' : A0.wil >= COMBAT.HAKI.armament ? 'Observation, Armament' : A0.wil >= COMBAT.HAKI.observation ? 'Observation' : `Asleep (${COMBAT.HAKI.observation} Willpower)`);
+  playerRef = player;
   function applyStats() {
     const p = player, prevMax = p.maxHp; ST = computeStats();
     p.maxHp = ST.maxHp; p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - prevMax)); p.maxSt = ST.maxSt; p.regen = ST.regen; p.def = ST.def; p.poise = ST.poise;
@@ -210,7 +222,7 @@
     const E = COMBAT.ENEMIES[type];
     const top = Math.round(E.hp * enemyScale());
     const e = { id: ++eid, n: 0, tg: 0, tgT: 0, kind: type, def: E, name: E.name, x, y, homeX: x, homeY: y, vx: 0, vy: 0, r: E.r || 8, hp: top, maxHp: top, poise: E.poise, poiseT: 0, face: Math.PI,
-      state: 'idle', t: 0, cd: 0.6, alive: true, flash: 0, atk: null, hitDone: false, deadT: 0, wander: 0, blind: 0 };
+      state: 'idle', t: 0, cd: 0.6, alive: true, flash: 0, flinch: 0, slowT: 0, slowK: 1, iceT: 0, burnT: 0, burnD: 0, burnBy: 0, stunFor: 1, atk: null, hitDone: false, deadT: 0, wander: 0, blind: 0 };
     enemies.push(e); return e;
   }
   function spawnAll() { for (const e of enemies) e.alive = false; enemies.length = 0; spawnEnemy('brute', 62 * TS, 30 * TS); spawnEnemy('scamp', 44 * TS, 46 * TS); spawnEnemy('scamp', 52 * TS, 45 * TS); spawnEnemy('marine', 70 * TS, 22 * TS); spawnEnemy('marine', 28 * TS, 44 * TS); }
@@ -241,7 +253,9 @@
 
   // =============== MOVEMENT ===============
   function collide(e, nx, ny) {
-    const ok = (x, y) => walkable(x - e.r, y) && walkable(x + e.r, y) && walkable(x, y - e.r * 0.6) && walkable(x, y + e.r * 0.4);
+    const swims = e === player && !player.fruit && ['move', 'hurt', 'stagger'].includes(player.state), dry = walkable; // the shallows can be swum, unless you ate a Devil Fruit
+    const ok = (x, y) => { const walkable = swims ? (a, b) => tileAt(a, b) >= 1 : dry; return walkable(x - e.r, y) && walkable(x + e.r, y) && walkable(x, y - e.r * 0.6) && walkable(x, y + e.r * 0.4); };
+    if (e === player && player.fruit && !ok(nx, ny) && tileAt(nx + Math.sign(e.vx) * e.r, ny + Math.sign(e.vy) * e.r) === 1 && performance.now() - (player.seaT || 0) > 6000) { player.seaT = performance.now(); floater(e.x, e.y - 60, 'The sea would drown you', '#8ac8f0'); }
     if (ok(nx, e.y)) e.x = nx; else e.vx = 0;
     if (ok(e.x, ny)) e.y = ny; else e.vy = 0;
     for (const o of obstacles) {
@@ -261,7 +275,8 @@
     if (m.mag) {
       target = m.mag < 1 ? CFG.walkSpeed : CFG.runSpeed;
       if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * ST.sprintMul * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; sprinted = true; }
-      target *= speedMul * (SP.mods.speed || 1) * ST.speedMul;
+      if (p.swim) target *= PC.race === 'tide' ? 0.95 : 0.55;
+      target *= speedMul * (SP.mods.speed || 1) * ST.speedMul * bm('speed');
       if (!p.lock) p.face = Math.atan2(m.y, m.x);
     }
     const tvx = m.x * target, tvy = m.y * target, rate = (m.mag ? CFG.accel : CFG.decel) * dt;
@@ -271,43 +286,50 @@
   }
 
   // =============== COMBAT ===============
-  function startMove(kind) {
-    const p = player, wb = p.wb, prof = wb.prof;
-    let mvd, anim;
-    if (kind === 'light') { mvd = prof.light[p.combo % prof.light.length]; anim = wb.la; }
-    else if (kind === 'heavy') { mvd = prof.heavy; anim = wb.ha; }
-    else if (kind === 'power') { const F = COMBAT.FRUITS[p.fruit]; mvd = { ...F.move, m: 1, lunge: 0, fruit: F.id, atk: Math.round(F.move.dmg + A0.wil * 5 + PROG.levelOf(prog) * 2) }; anim = 'palm'; }
-    else { mvd = p.wb.skill; anim = styleGroup.id === 'ranged' ? 'shoot' : styleGroup.id === 'kick' ? 'aerial' : styleGroup.id === 'pole' ? 'sweep' : styleGroup.id === 'martial' ? 'palm' : styleGroup.id === 'brawl' ? 'slam' : 'draw'; }
+  function startMove(kind, slot) {
+    if (player.swim) { floater(player.x, player.y - 40, 'Not while swimming', '#aaa'); return false; }
+    const p = player, wb = p.wb, prof = wb.prof, set = wb.set;
+    let mvd, clip;
+    if (kind === 'light') { const n = p.combo % set.light.length; clip = 'light' + n; mvd = { ...prof.light[n % prof.light.length], ...set.light[n].mv }; }
+    else if (kind === 'heavy') { clip = 'heavy'; mvd = { ...prof.heavy, ...set.heavy.mv }; }
+    else if (kind === 'dodgeAtk' || kind === 'counter') { clip = kind === 'counter' ? 'counter' : 'dodge'; mvd = { ...COMBAT.EXTRA[clip], ...set[clip].mv }; }
+    else if (kind === 'fruit') { const F = COMBAT.FRUITS[p.fruit], a = F.moves[slot], room = a.room && p.buffs.room ? a.room : {}; mvd = { ...a, ...room, m: 1, lunge: a.lunge || 0, fruit: F.id, slot, atk: abilityDamage(F, { ...a, ...room }) }; clip = 'cast:' + a.cast; }
+    else if (kind === 'flame') { mvd = { m: 0, wu: .16, act: .06, rec: .16, stam: 0, stag: 0, lunge: 0, none: true }; clip = 'cast:stance'; }
+    else { mvd = { ...set.skill.mv, ...wb.skill }; clip = 'skill'; }
+    if (kind !== 'fruit' && kind !== 'flame') { const q = set.tempo || 1; mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!canAct()) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
-    const ranged = prof.ranged && kind === 'light';
+    const ranged = !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
-    if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
-    spend(mvd.stam * p.wb.stamMul * (kind === 'light' ? ST.lightStamMul : 1));
+    if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
+    if (mvd.stam) spend(mvd.stam * (kind === 'fruit' ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1));
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
-    p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, anim, ranged: ranged || mvd.kind === 'shot' || !!mvd.shot, fired: false }; p.hitSet = new Set(); p.buffer = null;
+    p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
     if (kind === 'light') { p.combo++; p.comboT = 0; }
     if (kind !== 'light') p.combo = 0;
     return true;
   }
   function moveTotal(m) { return m.wu + m.act + m.rec; }
 
+  // the part of the arc the weapon has already crossed: hits can't land before the blade gets there
+  function swept(m, k, face) { const half = ((m.arc || 100) / 2) * Math.PI / 180, dir = (m.sweep || 0) * (Math.cos(face) < -0.1 ? -1 : 1), w = Math.min(1, 0.3 + k * 0.85) * half * 2; return dir > 0 ? [-half, -half + w] : dir < 0 ? [half - w, half] : [-half, half]; }
   function attackHits(m) {
-    const p = player, cx = p.x, cy = p.y - 8, reach = (m.radius || m.range || p.wb.range), arc = m.radius ? 360 : m.arc || p.wb.prof.arc;
+    const p = player, cx = p.x, cy = p.y - 8, k = (p.t - m.wu) / m.act, n = m.hits || 1, at = Math.min(n - 1, Math.floor(k * n)); if (at !== p.hitN) { p.hitN = at; p.hitSet = new Set(); }
+    const reach = m.radius || m.range || p.wb.range, full = !!m.radius || (m.arc || 0) >= 330, [lo, hi] = full ? [0, 0] : swept({ ...m, arc: m.arc || p.wb.prof.arc }, n > 1 ? 1 : k, p.face);
     for (const t of targets()) {
       if (p.hitSet.has(t)) continue;
       const dx = t.x - cx, dy = (t.y - 8) - cy, d = Math.hypot(dx, dy);
       if (d > reach + t.r) continue;
-      if (arc < 360 && angDiff(Math.atan2(dy, dx), p.face) > (arc / 2) * Math.PI / 180) continue;
+      if (!full) { let a = Math.atan2(dy, dx) - p.face; a = Math.atan2(Math.sin(a), Math.cos(a)); const pad = Math.atan2(t.r, Math.max(6, d)); if (a < lo - pad || a > hi + pad) continue; }
       p.hitSet.add(t); damageTarget(t, m, Math.atan2(dy, dx));
     }
   }
   function damageTarget(t, m, ang, fromProjectile) {
-    const p = player; let mul = m.m; let riposte = false;
+    const p = player, melee = !m.fruit && !m.ranged && !fromProjectile; let mul = m.m * bm('atk') / (m.fruit ? 1 : m.hits > 1 ? m.hits * 0.86 : 1); let riposte = false; if (melee) mul *= (BODY.melee || 1) * ((COMBAT.FRUITS[p.fruit] || {}).melee || 1);
     if (t.state === 'parried') { mul *= ST.critMul; riposte = true; }
     if (m.type === 'heavy') mul *= ST.heavyMul; if (m.type === 'skill') mul *= ST.skillMul;
     let dmg = Math.round((m.atk || p.wb.atk) * mul * (p.hone > 0 ? 1.1 : 1) * (p.haki > 0 ? HK.dmg : 1));
-    if (p.wb.w.lifeOnHit && p.hp > 0 && m.type !== 'power') p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
-    if (t.def && !(p.haki > 0)) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense))));
+    if (p.wb.w.lifeOnHit && p.hp > 0 && !m.fruit && m.type !== 'king') p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
+    if (t.def && !(p.haki > 0) && !m.pure) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense))));
     const stag = m.stag * (SP.mods.stagger || 1) * (riposte ? 2 : 1);
     t.flash = 0.12; hitStop = CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1); shake = m.type === 'heavy' || riposte ? 3 : 1.5;
     spark(t.x, t.y - 22, riposte ? '#ffd060' : '#fff4c8', riposte ? 16 : 9);
@@ -316,38 +338,48 @@
     if (riposte) { floater(t.x, t.y - 66, 'RIPOSTE', '#ffd060', true); if (done.has('parry') === false && p.parryDone) complete('parry'); }
     if (m.type === 'light' && p.combo >= 3) complete('combo');
     if (m.type === 'heavy') complete('heavy');
-    if (m.type === 'skill') complete('skill'); if (m.fruit) complete('power');
+    if (m.type === 'skill') complete('skill'); if (m.fruit) { complete('power'); if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
     const kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
-    if (NET.isGuest) { NET.send(0, { k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0 }); t.hp = Math.max(1, t.hp - dmg); return; }
+    if (NET.isGuest) { const st = statusOf(m); NET.send(0, { k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); return; }
     if (NET.isHost) NET.all({ k: 'hurt', i: t.id, d: dmg, by: 0 });
-    applyHit(t, dmg, stag, kb, ang, 0);
+    applyHit(t, dmg, stag, kb, ang, 0, statusOf(m));
   }
   // the enemy's side of a hit: only the machine that runs the enemies (you alone, or the host) does this
-  function applyHit(t, dmg, stag, kb, ang, by) {
-    t.hp -= dmg;
+  // what an ability leaves on an enemy (pull goes toward the point it was cast on)
+  function statusOf(m) { const st = m.st ? { ...m.st } : null; if (st && st.pull) { st.px = Math.round(m.px ?? player.x); st.py = Math.round(m.py ?? player.y); } const f = flameState(); if (!st && !m.fruit && f && f.burn && !m.ranged) return { burn: f.burn, time: 2 }; return st; }
+  function applyStatus(t, st, by) {
+    if (!st) return; const big = t.def.weak ? 1 : 0.55; // captains shake it off sooner
+    if (st.burn) { t.burnT = Math.max(t.burnT, st.time || 2); t.burnD = Math.max(t.burnT > 0 ? t.burnD : 0, st.burn); t.burnBy = by; }
+    if (st.slow) { t.slowT = Math.max(t.slowT, st.time || 1); t.slowK = st.slow; }
+    if (st.pull) { const a = Math.atan2(st.py - t.y, st.px - t.x), d = Math.hypot(st.px - t.x, st.py - t.y); if (d > 8) { t.vx += Math.cos(a) * st.pull * 2; t.vy += Math.sin(a) * st.pull * 2; } }
+    if (st.stun && t.state !== 'parried') { t.state = 'stagger'; t.t = 0; t.atk = null; t.stunFor = st.stun * big; if (st.ice) t.iceT = st.stun * big; }
+  }
+  function applyHit(t, dmg, stag, kb, ang, by, st) {
+    t.hp -= dmg; t.flinch = 0.16; t.flinchA = ang; applyStatus(t, st, by);
     if (by !== t.tg && Math.random() < COMBAT.ONLINE.aggroOnHit) { t.tg = by; t.tgT = 0; }
     t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
     if (t.state !== 'parried') { t.poise -= stag; t.poiseT = 0; }
     if (t.hp <= 0) return killEnemy(t);
-    if (t.poise <= 0 && t.state !== 'parried') { t.state = 'stagger'; t.t = 0; t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); if (NET.isHost) NET.all({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
+    if (t.poise <= 0 && t.state !== 'parried') { if (t.iceT <= 0) { t.state = 'stagger'; t.t = 0; t.stunFor = 1; } t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); if (NET.isHost) NET.all({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
     else if (t.state === 'idle' || t.state === 'chase') { t.state = 'chase'; }
   }
   function killEnemy(t) {
     if (NET.isHost) NET.all({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y) });
     t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
     if (t.kind === 'brute') { banner('VICTORY!', 'gold'); complete('brute'); }
+    countFor(t.kind);
     if (t.def.bounty) addBounty(t.def.bounty);
     const loot = ITEMS.roll(t.def.loot); if (loot.coins || loot.items.length) pickups.push({ x: t.x, y: t.y + 2, items: loot.items, coins: Math.round(loot.coins * ST.coinMul), drop: true, fromEnemy: true });
     spark(t.x, t.y - 20, '#c8a060', 24, 110);
     if (player.lock === t) player.lock = null;
   }
   function fireProjectile(m) {
-    const p = player, r = m.shot || p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 };
-    const a = p.face, sx = p.x + Math.cos(a) * 12, sy = p.y - 22 + Math.sin(a) * 6;
-    projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: r.dist, m, from: 'player', pierce: m.kind === 'shot' || !!m.pierce, hit: new Set(), kind: m.fruit || p.wb.w.kind, size: r.size || 0 });
-    if (!m.fruit) p.reload = r.reload; if (m.fruit) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5;
-    tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: r.dist, w: m.fruit || p.wb.w.kind });
+    const p = player, r = p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 }, a = p.face, tip = 12 * p.scale;
+    const sx = p.x + Math.cos(a) * tip, sy = p.y - 22 * p.scale + Math.sin(a) * 6, look = m.wave ? 'crescent' : p.wb.w.kind;
+    projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: m.wave ? 170 : r.dist, m, pierce: m.kind === 'shot', hit: new Set(), kind: look, size: m.wave ? 10 : 0 });
+    if (!m.wave) p.reload = r.reload; if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
+    tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: m.wave ? 170 : r.dist, w: look });
   }
 
   // player takes a hit from an enemy attack
@@ -360,13 +392,14 @@
   function hitPlayerInner(e, dmg, poiseDmg) {
     const p = player;
     if (p.state === 'dead') return 'none';
-    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1)) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); return 'dodged'; }
+    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1)) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
     if (p.invuln > 0) return 'none';
     const FR = COMBAT.FRUITS[p.fruit]; if (FR && FR.slip && Math.random() < FR.slip) { floater(p.x, p.y - 54, 'passes through', FR.color); spark(p.x, p.y - 22, FR.color, 14); p.invuln = 0.2; return 'none'; }
-    if (FR && FR.take) dmg *= FR.take;
+    const slip = bmax('slip'); if (slip && Math.random() < slip) { floater(p.x, p.y - 54, 'missed', FR ? FR.color : '#fff'); p.invuln = 0.15; return 'none'; }
+    if (FR && FR.take) dmg *= FR.take; dmg *= bm('take'); p.calmT = 0;
     const facing = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < (CFG.blockArc / 2) * Math.PI / 180;
     if (p.parryT > 0 && facing && p.state !== 'attack') {
-      p.parried = true; p.parryDone = true; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (NET.isGuest) NET.send(0, { k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2;
+      p.parried = true; p.parryDone = true; p.counterT = COMBAT.EXTRA.counterTime + 0.4; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (NET.isGuest) NET.send(0, { k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2;
       spark((p.x + e.x) / 2, p.y - 24, '#ffffff', 18, 120); floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); return 'parry';
     }
     if (p.blocking && facing && p.st > 0) {
@@ -391,13 +424,13 @@
     return 'hit';
   }
   function die() {
-    const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; SFX.die();
+    const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; p.form = null; p.healing = null; SFX.die();
     // equipment and items are always kept; currency loss is configurable for the future death penalty
     if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('DEFEATED', 'red', CFG.respawnTime * 1000);
   }
   function toSpawn() { const k = NET.online ? NET.id % 4 : 0; player.x = spawnPoint.x + [0, 22, -4, 26][k]; player.y = spawnPoint.y + [0, 6, 24, 28][k]; } // friends do not land on top of each other
   function respawn(rest) {
-    const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1;
+    const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; if (rest) p.fcd = [0, 0, 0];
     if (!rest) toSpawn();
     if (NET.online) { if (rest) askHost('rest'); return; } // friends may still be fighting: the host decides when enemies return
     spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
@@ -408,7 +441,7 @@
     const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;
     // buffered inputs
-    for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'power']) if (IN.pressed(a)) p.buffer = { a, t: performance.now() };
+    for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a)) p.buffer = { a, t: performance.now() };
     if (p.buffer && performance.now() - p.buffer.t > CFG.inputBuffer * 1000) p.buffer = null;
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
     // statuses
@@ -417,7 +450,7 @@
     if (p.poison > 0 && p.state !== 'dead') { p.poison -= dt; p.hp -= 4 * (1 - ST.poisonRes) * dt; if (p.hp <= 0) die(); }
     if (IN.pressed('quickNext')) { p.quick = (p.quick + 1) % 4; renderEquip(); save(); }
     for (let i = 0; i < 4; i++) if (IN.pressed('quick' + (i + 1))) { p.quick = i; renderEquip(); p.buffer = { a: 'heal', t: performance.now() }; }
-    p.fruitCd = Math.max(0, p.fruitCd - dt); p.hakiCd = Math.max(0, p.hakiCd - dt); p.haki = Math.max(0, p.haki - dt);
+    bodyTick(dt); p.hakiCd = Math.max(0, p.hakiCd - dt); p.haki = Math.max(0, p.haki - dt);
     if (p.haki > 0 && Math.random() < 0.2) particles.push({ x: p.x + Math.random() * 14 - 7, y: p.y - Math.random() * 40, vx: 0, vy: -25, life: 0.4, t: 0, c: '#2a1a4a' });
     if (IN.pressed('haki') && p.state !== 'dead') useHaki();
     // block / parry input
@@ -435,15 +468,17 @@
 
     switch (p.state) {
       case 'move': {
-        p.blocking = IN.down('block') && p.st > 0;
+        p.blocking = IN.down('block') && p.st > 0 && !p.swim;
         // tap-release with nothing to parry = whiff
         if (IN.released('block') && !p.parried && (performance.now() - p.blockHeldStart) / 1000 < CFG.tapTime) { p.state = 'parryWhiff'; p.t = 0; p.blocking = false; SFX.whiff(); break; }
         steer(dt, p.blocking ? CFG.blockSpeedMul : 1, !p.blocking);
+        if (p.swim && (take('dodge') || take('heal'))) break;
         if (take('dodge')) { startDodge(); break; }
-        if (take('light')) { if (startMove('light')) SFX.swing(); break; }
+        if (take('light')) { if (startMove(p.counterT > 0 ? 'counter' : 'light')) SFX.swing(); p.counterT = 0; break; }
         if (take('heavy')) { if (startMove('heavy')) SFX.heavy(); break; }
         if (take('skill')) { if (startMove('skill')) SFX.heavy(); break; }
-        if (take('power')) { usePower(); break; }
+        if (take('fruit1')) { useFruit(0); break; } if (take('fruit2')) { useFruit(1); break; } if (take('fruit3')) { useFruit(2); break; }
+        if (take('flame')) { switchFlame(); break; }
         if (take('heal')) { const u = inv.equip['q' + (p.quick + 1)]; if (u) startUse(u); else floater(p.x, p.y - 54, 'Quick slot ' + (p.quick + 1) + ' is empty', '#aaa'); break; }
         if (IN.pressed('interact')) interact();
         // footsteps
@@ -457,9 +492,9 @@
         if (p.t < m.wu) { // wind-up: slight turn toward lock target
           if (p.lock) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
         } else if (p.t < m.wu + m.act) {
-          if (m.lunge) { const sp = m.lunge / m.act; collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
+          if (m.lunge) { const sp = m.lunge / m.act; if (m.safe) p.invuln = Math.max(p.invuln, 0.05); collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
           if (m.ranged) { if (!m.fired) { m.fired = true; fireProjectile(m); } }
-          else { if (m.fruit && !m.fired) { m.fired = true; powerFx(m.fruit, p.x, p.y, p.face); tell({ k: 'fx', f: m.fruit, x: Math.round(p.x), y: Math.round(p.y), a: p.face }); } attackHits(m); }
+          else { if (m.fruit && !m.fired) { m.fired = true; cast(m); } if (!m.none && (!m.fruit || m.radius || m.range)) attackHits(m); }
         } else {
           // recovery: chain light combos late, roll-cancel at the very end (not for heavies)
           const into = (p.t - m.wu - m.act) / m.rec;
@@ -473,10 +508,11 @@
       case 'dodge': {
         const k = p.t / p.dodgeTime, sp = (p.dodgeDist / p.dodgeTime) * (1.5 - k);
         collide(p, p.x + p.dodgeX * sp * dt, p.y + p.dodgeY * sp * dt);
+        if (k > 0.55 && take('light')) { if (startMove('dodgeAtk')) SFX.swing(); break; } // attack out of the roll
         if (p.t >= p.dodgeTime) { p.state = 'dodgeRec'; p.t = 0; p.vx = p.dodgeX * 20; p.vy = p.dodgeY * 20; }
         break;
       }
-      case 'dodgeRec': steer(dt, 0.3, false); if (p.t >= CFG.dodgeRecovery) { p.state = 'move'; p.t = 0; } break;
+      case 'dodgeRec': steer(dt, 0.3, false); if (take('light')) { if (startMove(p.counterT > 0 ? 'counter' : 'dodgeAtk')) SFX.swing(); p.counterT = 0; break; } if (p.t >= CFG.dodgeRecovery) { p.state = 'move'; p.t = 0; } break;
       case 'parryWhiff': p.vx *= 0.85; p.vy *= 0.85; collide(p, p.x + p.vx * dt, p.y + p.vy * dt); if (p.t >= CFG.parryWhiffLag) { p.state = 'move'; p.t = 0; } break;
       case 'hurt': case 'stagger': p.blocking = false; p.vx *= 0.88; p.vy *= 0.88; collide(p, p.x + p.vx * dt, p.y + p.vy * dt); if (p.t >= p.stunFor) { p.state = 'move'; p.t = 0; } break;
       case 'useItem': {
@@ -492,17 +528,87 @@
   }
   // =============== DEVIL FRUIT AND HAKI ===============
   const RING = []; // expanding circles
-  function usePower() {
-    const p = player, F = COMBAT.FRUITS[p.fruit];
-    if (!F) { floater(p.x, p.y - 54, 'You have no Devil Fruit', '#aaa'); return; }
-    if (p.fruitCd > 0) { floater(p.x, p.y - 54, `${F.power}: ${Math.ceil(p.fruitCd)}s`, '#aaa'); return; }
-    if (startMove('power')) { p.fruitCd = F.move.cd; floater(p.x, p.y - 70, F.power.toUpperCase() + '!', F.color, true); SFX.heavy(); tell({ k: 'cry', t: F.power + '!', c: F.color }); }
+  const EFX = [], ZONES = [], LATER = []; // drawings, areas that keep working, delayed casts
+  const later = (t, f) => LATER.push({ t, f });
+  // buffs: multipliers from abilities and from the racial flame
+  const flameState = () => { const F = COMBAT.RACE_FLAME[PC.race]; return F ? (player.flame ? F.on : F.off) : null; };
+  const bm = (k) => { let v = 1; for (const b of Object.values(player.buffs)) v *= b[k] || 1; const f = flameState(); return v * ((f && f[k]) || 1); };
+  const bmax = (k) => Math.max(0, ...Object.values(player.buffs).map((b) => b[k] || 0));
+  const masteryXp = (id) => player.mastery[id] || 0, masteryLv = (id) => COMBAT.MASTERY.xp.filter((x) => masteryXp(id) >= x).length;
+  function train(id, n) { const was = masteryLv(id); player.mastery[id] = masteryXp(id) + n; const lv = masteryLv(id); if (lv > was) { toast(`${COMBAT.FRUITS[id].name}: mastery level ${lv}. More damage, shorter cooldowns.`); SFX.felled(); } save(); }
+  function abilityDamage(F, a) { const q = COMBAT.FRUIT_SCALE, R = COMBAT.RACE_FLAME[PC.race]; return Math.round(a.dmg * (q.base + A0.wil * q.wil + PROG.levelOf(prog) * q.lv) * (1 + COMBAT.MASTERY.dmg * masteryLv(F.id)) * (R && R.fire && F.id === 'mera' ? R.fire : 1)); }
+  const cooldownOf = (F, a) => +(a.cd * (1 - COMBAT.MASTERY.cd * masteryLv(F.id))).toFixed(1);
+  function useFruit(i) {
+    const p = player, F = COMBAT.FRUITS[p.fruit]; if (!F) { floater(p.x, p.y - 54, 'You have no Devil Fruit', '#aaa'); return; }
+    const a = F.moves[i];
+    if (p.fcd[i] > 0) { floater(p.x, p.y - 54, `${a.name}: ${Math.ceil(p.fcd[i])}s`, '#aaa'); return; }
+    if (startMove('fruit', i)) { p.fcd[i] = cooldownOf(F, a); floater(p.x, p.y - 58 * p.scale - 12, a.name.toUpperCase() + '!', F.color, true); tone(200 + i * 60, 0.2, 'triangle', 0.05, 160); tell({ k: 'cry', t: a.name + '!', c: F.color }); }
   }
-  function powerFx(id, x, y, a) {
-    const F = COMBAT.FRUITS[id]; if (!F) return; const M = F.move; shake = Math.max(shake, id === 'gura' ? 9 : 4);
-    if (M.radius) { RING.push({ x, y: y - 6, r: M.radius, t: 0, c: F.color }, { x, y: y - 6, r: M.radius * 0.7, t: -0.06, c: '#ffffff' }); for (let i = 0; i < 46; i++) { const b = Math.random() * 6.28, d = Math.random() * M.radius; particles.push({ x: x + Math.cos(b) * d, y: y + Math.sin(b) * d * 0.8 - (id === 'goro' ? Math.random() * 60 : 0), vx: Math.cos(b) * 30, vy: id === 'goro' ? 140 : -30, life: 0.5, t: 0, c: Math.random() < 0.6 ? F.color : '#ffffff' }); } }
-    else if (M.range) RING.push({ x, y: y - 20, a, len: M.range, t: 0, c: '#e9b98f' }); // the stretched arm
-    noise(0.3, 0.12, id === 'gura' ? 120 : 700); if (id === 'gura') tone(60, 0.6, 'sawtooth', 0.08, -20);
+  // the moment an ability goes off
+  function cast(m) {
+    const p = player, F = COMBAT.FRUITS[m.fruit], x0 = p.x, y0 = p.y; let tx = p.x, ty = p.y;
+    if (m.blink) {
+      const L = p.lock && p.lock.alive ? p.lock : null, ld = L ? Math.hypot(L.x - p.x, L.y - p.y) : 1e9; let a = p.face, d = m.blink;
+      if (m.behind && ld < m.blink + 20) { a = Math.atan2(L.y - p.y, L.x - p.x); d = ld + L.r + 14; } else if (IN.move().mag) { const v = IN.move(); a = Math.atan2(v.y, v.x); }
+      for (; d > 0; d -= 6) if (walkable(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)) break; // never into the sea
+      p.x += Math.cos(a) * Math.max(0, d); p.y += Math.sin(a) * Math.max(0, d); collide(p, p.x, p.y); p.invuln = Math.max(p.invuln, 0.18); tx = p.x; ty = p.y; if (m.behind && L) p.face = Math.atan2(L.y - p.y, L.x - p.x);
+    }
+    const aim = m.zone && m.zone.aim && p.lock && p.lock.alive && Math.hypot(p.lock.x - p.x, p.lock.y - p.y) < 190 ? p.lock : null; if (aim) { tx = aim.x; ty = aim.y; }
+    if (m.from) for (const t of targets()) if (Math.hypot(t.x - x0, t.y - y0) < m.radius + t.r + 14) { p.hitSet.add(t); damageTarget(t, m, Math.atan2(t.y - y0, t.x - x0)); } // the air explodes where you were
+    const list = m.chain ? chain(m) : null;
+    const c = { x: Math.round(x0), y: Math.round(y0), a: p.face, tx: Math.round(tx), ty: Math.round(ty), aim: !!aim, room: !!p.buffs.room, s: Math.floor(Math.random() * 1e6), l: list };
+    castFx(F, m, c, true); tell({ k: 'ab', f: F.id, i: m.slot, c });
+    if (m.buff) { p.buffs[m.buff.id] = { ...m.buff, t: m.buff.dur }; if (m.form) p.form = m.form; }
+    if (m.heal) { p.healing = { left: m.heal.frac * p.maxHp * ST.healMul, rate: (m.heal.frac * p.maxHp * ST.healMul) / m.heal.dur }; tell({ k: 'heal', x: Math.round(p.x), y: Math.round(p.y), r: m.heal.r, f: m.heal.frac * 0.7, d: m.heal.dur }); train(F.id, 3); }
+    if (!m.dmg) train(F.id, 2);
+  }
+  function chain(m) { // lightning that jumps
+    const p = player, out = [[Math.round(p.x), Math.round(p.y - 22)]], seen = new Set(); let from = p, reach = m.chain.first;
+    for (let i = 0; i < m.chain.n; i++) { let b = null, bd = reach; for (const t of targets()) { if (seen.has(t)) continue; const d = Math.hypot(t.x - from.x, t.y - from.y) * (t === p.lock ? 0.5 : 1); if (d < bd && (i || t === p.lock || angDiff(Math.atan2(t.y - p.y, t.x - p.x), p.face) < 1.3)) { bd = d; b = t; } } if (!b) break; seen.add(b); out.push([Math.round(b.x), Math.round(b.y - 20)]); const q = b, a = Math.atan2(b.y - from.y, b.x - from.x), k = i; later(i * 0.07, () => q.alive !== false && damageTarget(q, { ...m, m: 1 - k * 0.15 }, a)); from = b; reach = m.chain.next; }
+    if (out.length === 1) out.push([Math.round(p.x + Math.cos(p.face) * 90), Math.round(p.y - 20 + Math.sin(p.face) * 90)]); return out;
+  }
+  // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
+  function castFx(F, m, c, mine) {
+    const near = Math.hypot(c.x - player.x, c.y - player.y) < 340; if (near) { shake = Math.max(shake, m.dmg > 200 ? 6 : 2.5); SOUND[F.id](m.slot); }
+    let sd = c.s || 1; const rnd2 = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const fx = (look, x, y, q = {}) => EFX.push({ look, x, y, a: c.a, t: 0, dur: 0.45, c: F.color, d: F.dark, r: m.radius || m.range || 30, ...q });
+    if (m.shot) { const S = m.shot, n = S.n || 1; for (let i = 0; i < n; i++) later(i * (S.gap || 0), () => { const o = mine ? player : null, a = c.a + (n > 1 ? ((i % 2 ? 1 : -1) * Math.ceil(i / 2) / Math.max(1, (n - 1) / 2)) * (S.spread || 0) * Math.PI / 360 : 0), x = (o ? o.x : c.x) + Math.cos(a) * 12, y = (o ? o.y : c.y) - 22 + Math.sin(a) * 6; projectiles.push({ x, y, x0: x, y0: y, vx: Math.cos(a) * S.speed, vy: Math.sin(a) * S.speed, sp: S.speed, left: S.dist, back: S.back ? 1 : 0, owner: o, m: mine ? { ...m, zone: null } : m, ghost: !mine, pierce: !!S.pierce, hit: new Set(), kind: m.look, look: m.look, c: F.color, d: F.dark, size: S.size }); }); }
+    if (m.zone) { const Z = m.zone, n = Z.n || 1; for (let i = 0; i < n; i++) { const ba = rnd2() * 6.28, bd = i ? rnd2() * (Z.scatter || 0) : 0, x = (c.aim ? c.tx : c.x + Math.cos(c.a) * (Z.ahead || 0)) + Math.cos(ba) * bd, y = (c.aim ? c.ty : c.y + Math.sin(c.a) * (Z.ahead || 0)) + Math.sin(ba) * bd; ZONES.push({ x, y, vx: Math.cos(c.a) * (Z.v || 0), vy: Math.sin(c.a) * (Z.v || 0), r: Z.r, t: -i * (Z.gap || 0), dur: Z.dur, every: Z.every, next: 0, look: m.look, c: F.color, d: F.dark, mine, m: { ...m, m: Z.m ?? 1 }, slow: Z.slow }); } }
+    if (m.look === 'arm') fx('arm', c.x, c.y - 20, { dur: 0.3 });
+    else if (m.look === 'fists') fx('fists', c.x, c.y - 20, { dur: m.act, own: mine });
+    else if (m.look === 'chain') fx('chain', 0, 0, { l: c.l, dur: 0.4 });
+    else if (['flash', 'swap'].includes(m.look)) { fx(m.look, c.x, c.y, { tx: c.tx, ty: c.ty, r: 34 }); fx(m.look, c.tx, c.ty, { tx: c.x, ty: c.y, r: 26 }); }
+    else if (['tornado', 'quicksand', 'storm', 'dome', 'hand', 'fire', 'ice', 'sandblade', 'crescent'].includes(m.look)) { /* drawn by their shot or area */ }
+    else fx(m.look, c.x, c.y, { dur: { bluetrail: 0.35, icefield: 0.6, quake: 0.8, crack: 0.5, bluefire: 1.2 }[m.look] || 0.5 });
+  }
+  const SOUND = { bara: () => { tone(520, .08, 'square', .05); tone(390, .1, 'square', .05, 0, .06); }, gomu: () => tone(140, .22, 'triangle', .1, 420), suna: () => noise(.5, .1, 500), hie: () => { tone(1500, .12, 'triangle', .05); tone(2100, .2, 'triangle', .04, 0, .05); noise(.2, .06, 3500); }, mera: () => { noise(.45, .13, 650); tone(110, .3, 'sawtooth', .04, -40); }, goro: () => { noise(.12, .16, 4200); tone(70, .35, 'sawtooth', .07, -20); }, gura: () => { noise(.7, .16, 110); tone(48, .8, 'sawtooth', .1, -12); }, ope: () => { tone(880, .3, 'sine', .06, 300); tone(440, .35, 'sine', .05, 200); }, tori: () => [660, 880, 1180].forEach((f, i) => tone(f, .2, 'sine', .05, 60, i * .06)), neko: () => { noise(.12, .12, 1500); tone(160, .16, 'sawtooth', .06, -60); } };
+  function zoneTick(dt) {
+    for (const z of ZONES) {
+      z.t += dt; if (z.t < 0) continue; z.x += z.vx * dt; z.y += z.vy * dt; if (z.look === 'dome' && z.mine && !player.buffs.room) z.t = z.dur;
+      if (z.look === 'storm' && !z.boom) { z.boom = 1; shake = Math.max(shake, 4); EFX.push({ look: 'bolt', x: z.x, y: z.y, t: 0, dur: 0.35, r: z.r, c: z.c, d: z.d, a: 0 }); if (Math.hypot(z.x - player.x, z.y - player.y) < 340) SOUND.goro(); }
+      if (z.mine && z.t >= z.next && z.m.m > 0) { z.next += z.every; for (const t of targets()) if (Math.hypot(t.x - z.x, t.y - z.y) < z.r + t.r) damageTarget(t, { ...z.m, px: z.x, py: z.y }, Math.atan2(t.y - z.y, t.x - z.x)); }
+    }
+    for (let i = ZONES.length - 1; i >= 0; i--) if (ZONES[i].t >= ZONES[i].dur) ZONES.splice(i, 1);
+    for (const q of [...LATER]) { q.t -= dt; if (q.t <= 0) { LATER.splice(LATER.indexOf(q), 1); q.f(); } }
+    for (const q of EFX) q.t += dt; for (let i = EFX.length - 1; i >= 0; i--) if (EFX[i].t >= EFX[i].dur) EFX.splice(i, 1);
+  }
+  // cooldowns, buffs, healing and the racial flame, every step
+  function bodyTick(dt) {
+    player.swim = player.state !== 'dead' && !player.fruit && tileAt(player.x, player.y) === 1;
+    if (player.swim && PC.race !== 'tide') { player.stUsedT = 0; player.st = Math.max(0, player.st - 7 * dt); if (player.st <= 0) { player.exhausted = true; player.hp = Math.max(1, player.hp - 12 * dt); } }
+    const p = player, FR = COMBAT.FRUITS[p.fruit]; for (let i = 0; i < 3; i++) p.fcd[i] = Math.max(0, p.fcd[i] - dt); p.counterT = Math.max(0, p.counterT - dt); p.calmT += dt; if (p.state === 'dead') return;
+    for (const k of Object.keys(p.buffs)) { const b = p.buffs[k]; b.t -= dt; if (b.regen) p.hp = Math.min(p.maxHp, p.hp + b.regen * dt); if (b.t <= 0) { delete p.buffs[k]; if (p.form === k) { p.form = null; spark(p.x, p.y - 20, FR ? FR.color : '#fff', 16); } } }
+    if (p.healing) { const h = Math.min(p.healing.left, p.healing.rate * dt); p.hp = Math.min(p.maxHp, p.hp + h); p.healing.left -= h; if (p.healing.left <= 0) p.healing = null; if (Math.random() < 0.4) particles.push({ x: p.x + Math.random() * 18 - 9, y: p.y - Math.random() * 36, vx: 0, vy: -26, life: 0.5, t: 0, c: Math.random() < 0.5 ? '#3ac8f0' : '#ffd84a' }); }
+    if (FR && FR.calm && p.calmT > 6) p.hp = Math.min(p.maxHp, p.hp + FR.calm * dt);
+    const F = COMBAT.RACE_FLAME[PC.race]; if (F) { p.flameCd = Math.max(0, p.flameCd - dt); p.heat = clamp(p.heat + (p.flame ? (enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - p.x, e.y - p.y) < 260) ? -F.drain : F.rest) : F.rest) * dt, 0, 100); if (p.flame && p.heat <= 0) { p.flame = 0; p.flameCd = F.cd; floater(p.x, p.y - 66, 'The flame went out', '#c8b0a0', true); } }
+  }
+  function switchFlame() {
+    const p = player, F = COMBAT.RACE_FLAME[PC.race]; if (!F) { floater(p.x, p.y - 54, 'Your race has no flame', '#aaa'); return; }
+    if (p.flameCd > 0) { floater(p.x, p.y - 54, `Flame: ${Math.ceil(p.flameCd)}s`, '#aaa'); return; }
+    if (!p.flame && p.heat < 20) { floater(p.x, p.y - 54, 'The flame is too weak', '#aaa'); return; }
+    if (!startMove('flame')) return; p.flame = p.flame ? 0 : 1; p.flameCd = F.cd; const sera = PC.race === 'seraphim', col = sera ? '#ff3a4a' : '#ff9a2a';
+    if (!p.flame && F.burst) p.buffs.burst = { id: 'burst', t: F.burst.dur, ...F.burst };
+    floater(p.x, p.y - 66, p.flame ? 'FLAME' : sera ? 'BURST' : 'SWIFT', col, true); RING.push({ x: p.x, y: p.y - 10, r: 34, t: 0, c: col }); spark(p.x, p.y - 26, col, 22, 90); noise(0.3, 0.1, p.flame ? 500 : 1600); tone(p.flame ? 130 : 300, 0.25, 'triangle', 0.06, p.flame ? 80 : 200); tell({ k: 'burst', x: Math.round(p.x), y: Math.round(p.y), c: col });
   }
   const HK = COMBAT.HAKI, sees = () => A0.wil >= HK.observation;
   function useHaki() {
@@ -517,10 +623,17 @@
     if (p.hakiCd > 0) { floater(p.x, p.y - 54, `Haki: ${Math.ceil(p.hakiCd)}s`, '#aaa'); return; }
     p.haki = HK.dur; p.hakiCd = HK.cd; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki');
   }
+  // ---- counters that open locked races (kept for the whole browser, not for one pirate) ----
+  function countFor(kind) {
+    let u = {}; try { u = JSON.parse(localStorage.getItem('mds.unlocks')) || {}; } catch (e) {} u.counts = u.counts || {}; u.open = u.open || {};
+    if (kind) u.counts[kind] = (u.counts[kind] || 0) + 1; else if (done.has('brute') && !u.counts.brute) u.counts.brute = 1;
+    for (const [race, U] of Object.entries(CC.UNLOCKS)) if (!u.open[race] && (u.counts[U.counter] || 0) >= U.need) { u.open[race] = true; const n = byId(CC.RACES, race).name; setTimeout(() => { banner(n.toUpperCase() + ' UNLOCKED', 'gold', 3200); toast(`You can now create a ${n} in character creation.`); }, kind ? 4600 : 1200); }
+    try { localStorage.setItem('mds.unlocks', JSON.stringify(u)); } catch (e) {}
+  }
   function kingFx(x, y) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r: HK.kingRadius, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
-    p.fruit = id; p.fruitCd = 0; banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained the power of the ${F.name}: press ${IN.name(IN.binds.power.kb)} for ${F.power}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+    p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')').join(', ')}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
   }
   // =============== BOUNTY ===============
   const berry = (n) => '฿' + Math.floor(n).toLocaleString('en');
@@ -545,7 +658,7 @@
     spend(CFG.dodgeCost * ST.dodgeCostMul); const m = IN.move();
     p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); if (ST.band.id === 'heavy' || ST.band.id === 'over') complete('heavyload');
     const a = m.mag ? Math.atan2(m.y, m.x) : p.face; p.dodgeX = Math.cos(a); p.dodgeY = Math.sin(a); if (!p.lock) p.face = a;
-    p.state = 'dodge'; p.t = 0; p.blocking = false; p.move = null; SFX.roll(); rolled = true;
+    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; p.blocking = false; p.move = null; SFX.roll(); rolled = true;
     for (let i = 0; i < 6; i++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 15, life: 0.35, t: 0, c: 'rgba(220,200,160,.8)' });
   }
   function toggleLock() {
@@ -629,7 +742,7 @@
     if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
     if (pr.kind === 'pickup') return takePickup(pr.pk);
     if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
-    if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
+    if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } n += ensureBlades(inv); if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
     if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askHost('bell'); else spawnAll(); toast('The bell tolls. The Marines and the agents are back.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'sign') openMenu('quests');
     if (pr.kind === 'trainer') { LV().open('level', true); }
@@ -639,6 +752,8 @@
   function updateEnemy(e, dt) {
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt;
+    e.flinch = Math.max(0, e.flinch - dt); e.iceT = Math.max(0, e.iceT - dt); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 1; }
+    if (e.burnT > 0 && e.alive) { e.burnT -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.5) { e.burnAcc -= 0.5; const d = Math.max(1, Math.round(e.burnD / 2)); e.hp -= d; floater(e.x + 6, e.y - 48, d, '#ff9a3a'); if (NET.isHost) NET.all({ k: 'hurt', i: e.id, d, by: 0 }); if (e.hp <= 0) return killEnemy(e); } }
     if (e.poiseT > E.poiseRegen) e.poise = Math.min(E.poise, e.poise + 30 * dt);
     if (!e.alive) { e.deadT += dt; return; }
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
@@ -657,7 +772,7 @@
         else if (e.cd <= 0) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55, act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup, act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; SFX.telegraph(); }
         else { mvx = -dy / d * 0.5; mvy = dx / d * 0.5; sp *= 0.5; } // circle while waiting
         break;
-      case 'windup': if (e.t < e.atk.wu * 0.6) e.face = toP; if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; } break;
+      case 'windup': if (e.slowT > 0) e.t -= dt * (1 - e.slowK) * 0.5; if (e.t < e.atk.wu * 0.6) e.face = toP; if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; } break;
       case 'attack': {
         const a = e.atk; collide(e, e.x + Math.cos(e.face) * (a.lunge / a.act) * dt, e.y + Math.sin(e.face) * (a.lunge / a.act) * dt);
         if (swingAtMe(e)) break; // parried
@@ -665,10 +780,10 @@
         break;
       }
       case 'recover': if (e.t >= e.atk.rec) { e.state = 'chase'; e.t = 0; e.cd = E.cooldown * (0.7 + Math.random() * 0.6); e.atk = null; } break;
-      case 'stagger': if (e.t >= 1.0) { e.state = 'chase'; e.t = 0; e.cd = 0.4; } break;
+      case 'stagger': if (e.t >= (e.stunFor || 1)) { e.state = 'chase'; e.t = 0; e.cd = 0.4; } break;
       case 'parried': if (e.t >= CFG.parryStun) { e.state = 'chase'; e.t = 0; e.cd = 0.5; } break;
     }
-    e.vx *= 0.82; e.vy *= 0.82;
+    e.vx *= 0.82; e.vy *= 0.82; sp *= e.slowT > 0 ? e.slowK : 1;
     collide(e, e.x + (mvx * sp + e.vx) * dt, e.y + (mvy * sp + e.vy) * dt);
   }
 
@@ -682,8 +797,10 @@
 
   function updateProjectiles(dt) {
     for (const pr of projectiles) {
-      const st = Math.hypot(pr.vx, pr.vy) * dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.left -= st; const pf = COMBAT.FRUITS[pr.kind]; if (pf) for (let i = 0; i < 2; i++) particles.push({ x: pr.x + (Math.random() - 0.5) * (pr.size || 4) * 2, y: pr.y + (Math.random() - 0.5) * (pr.size || 4) * 2, vx: 0, vy: -20, life: 0.35, t: 0, c: Math.random() < 0.5 ? pf.color : pf.dark });
-      for (const t of targets()) { if (pr.hit.has(t)) continue; if (pr.ghost && t.kind === 'dummy') continue; if (Math.hypot(t.x - pr.x, t.y - 22 - pr.y) < t.r + 6 + (pr.size || 0)) { pr.hit.add(t); if (!pr.ghost) damageTarget(t, pr.m, Math.atan2(pr.vy, pr.vx), true); if (!pr.pierce) pr.left = 0; } }
+      if (pr.back === 2) { const o = pr.owner || { x: pr.x0, y: pr.y0 + 22 }, a = Math.atan2(o.y - 22 - pr.y, o.x - pr.x); pr.vx = Math.cos(a) * pr.sp; pr.vy = Math.sin(a) * pr.sp; if (Math.hypot(o.x - pr.x, o.y - 22 - pr.y) < 12) pr.left = 0; }
+      const st = Math.hypot(pr.vx, pr.vy) * dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.left -= st; if (pr.left <= 0 && pr.back === 1) { pr.back = 2; pr.left = 400; pr.hit = new Set(); }
+      if (pr.look === 'fire' || pr.look === 'sandblade' || pr.look === 'ice') for (let i = 0; i < (pr.size > 8 ? 3 : 1); i++) particles.push({ x: pr.x + (Math.random() - 0.5) * pr.size * 2, y: pr.y + (Math.random() - 0.5) * pr.size * 2 + (pr.look === 'sandblade' ? 16 : 0), vx: -pr.vx * 0.1, vy: -20, life: 0.35, t: 0, c: Math.random() < 0.5 ? pr.c : pr.look === 'ice' ? '#ffffff' : pr.d });
+      for (const t of targets()) { if (pr.hit.has(t)) continue;  if (Math.hypot(t.x - pr.x, t.y - 22 - pr.y) < t.r + 6 + (pr.size || 0)) { pr.hit.add(t); if (!pr.ghost) damageTarget(t, pr.m, Math.atan2(pr.vy, pr.vx), true); if (!pr.pierce) pr.left = 0; } }
       for (const o of obstacles) if (o.kind === 'rock' && Math.hypot(o.x - pr.x, o.y - 6 - pr.y) < o.r) { pr.left = 0; spark(pr.x, pr.y, '#bbb', 4, 30); }
     }
     for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].left <= 0) projectiles.splice(i, 1);
@@ -696,12 +813,12 @@
   const tell = (m) => { if (NET.online) NET.all(m); };
   const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
   const BASE = COMBAT.ENEMIES.scamp.sprite;
-  const cleanSprite = (q) => { q = q && typeof q === 'object' ? q : {}; return { gender: cut(q.gender, 12), body: cut(q.body, 12), age: cut(q.age, 12), race: cut(q.race, 16), look: q.look && typeof q.look === 'object' ? q.look : BASE.look }; };
+  const cleanSprite = (q) => { q = q && typeof q === 'object' ? q : {}; return { gender: cut(q.gender, 12), body: cut(q.body, 12), age: cut(q.age, 12), race: cut(q.race, 16), style: cut(q.style, 16), look: q.look && typeof q.look === 'object' ? q.look : BASE.look }; };
   const me = () => ({ name: PC.name, sprite: { ...playerSprite } });
 
   function addMate(id, d) {
     if (mates.has(id)) return; const n = cut(d && d.name, 24) || 'Pirate';
-    mates.set(id, { id, name: n, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { w: { kind: 'unarmed' }, la: 'punch' }, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false });
+    mates.set(id, { id, name: n, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { kind: 'unarmed', blades: [], prof: COMBAT.WEAPONS.unarmed, w: { kind: 'unarmed' } }, scale: 1, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false });
     rescale(); toast(`${n} is on the island.`); tone(660, 0.12, 'triangle', 0.05); tone(990, 0.16, 'triangle', 0.05, 0, 0.09); if (menu.open === 'online') renderMenu();
   }
   function dropMate(id) { const q = mates.get(id); if (!q) return; mates.delete(id); rescale(); toast(`${q.name} left the island.`); if (menu.open === 'online') renderMenu(); }
@@ -728,10 +845,10 @@
   let sentAt = 0, lastPos = null;
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
-    const m = p.state === 'attack' && p.move ? [p.move.anim, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo] : 0;
-    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.w.kind, an: p.wb.la, b: p.blocking ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
+    const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo] : 0;
+    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
   }
-  const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
+  const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
   function netFrame() {
     if (!NET.online) return; const now = performance.now(); if (now - sentAt < 1000 / ON.sendRate) return; sentAt = now;
     if (NET.isGuest) { NET.send(0, { k: 'p', ...packMe(now) }, true); return; }
@@ -744,11 +861,11 @@
     q.tx = num(d.x, 0, WW, q.tx); q.ty = num(d.y, 0, WH, q.ty); q.vx = num(d.vx, -400, 400); q.vy = num(d.vy, -400, 400); q.face = num(d.f, -7, 7);
     if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; q.seen = true; }
     const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
-    const mv = Array.isArray(d.m) ? { anim: cut(d.m[0], 12), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4] } : null;
+    const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 16), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4] } : null;
     const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || Math.abs(t - q.t) > 0.2;
-    if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { anim: 'punch', wu: 0.1, act: 0.1, rec: 0.2 } : null;
+    if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
-    q.wb = { w: { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed' }, la: cut(d.an, 12) }; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
+    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
     q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
   }
   function followMate(q, dt) {
@@ -764,7 +881,7 @@
       const x = num(d.x, 0, WW), y = num(d.y, 0, WH);
       if (!e) { e = spawnEnemy(d.k, x, y); e.id = d.i; e.n = -1; e.mine = 0; if (!d.v) { e.alive = false; e.state = 'dead'; e.deadT = 9; } }
       e.tx = x; e.ty = y; if (Math.hypot(e.x - x, e.y - y) > 70) { e.x = x; e.y = y; }
-      e.maxHp = num(d.H, 1, 1e6, 1); e.hp = num(d.h, 0, 1e6); e.poise = num(d.p, 0, 1e6); e.wm = !!d.w;
+      e.maxHp = num(d.H, 1, 1e6, 1); e.hp = num(d.h, 0, 1e6); e.poise = num(d.p, 0, 1e6); e.wm = !!d.w; const Q = Array.isArray(d.q) ? d.q : []; e.iceT = num(Q[0], 0, 9); e.slowT = num(Q[1], 0, 9); e.burnT = num(Q[2], 0, 9);
       if (!d.v) { if (e.alive) { e.alive = false; e.state = 'dead'; e.deadT = 0; } continue; }
       if (!e.alive || (e.mine > 0 && !['parried', 'stagger'].includes(d.s))) continue; // my parry is on its way to the host
       if (CHAIN.includes(d.s) && Array.isArray(d.a)) {
@@ -776,7 +893,7 @@
     for (let i = enemies.length - 1; i >= 0; i--) if (!ids.has(enemies[i].id)) { enemies[i].alive = false; if (player.lock === enemies[i]) player.lock = null; enemies.splice(i, 1); }
   }
   function followEnemy(e, dt) {
-    e.t += dt; e.flash = Math.max(0, e.flash - dt); e.mine = Math.max(0, (e.mine || 0) - dt); if (!e.alive) { e.deadT += dt; return; }
+    e.t += dt; e.flash = Math.max(0, e.flash - dt); e.flinch = Math.max(0, e.flinch - dt); e.mine = Math.max(0, (e.mine || 0) - dt); if (!e.alive) { e.deadT += dt; return; }
     const k = Math.min(1, dt * 16); if (e.tx != null) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
     if (!e.atk) return;
     if (e.state === 'windup' && e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; }
@@ -785,7 +902,12 @@
   }
 
   // ---- messages ----
-  function friendFx(from, m) { const q = mates.get(from); if (m.k === 'fx') powerFx(m.f, num(m.x, 0, WW), num(m.y, 0, WH), num(m.a, -7, 7)); if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - 72, cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
+  function friendFx(from, m) { const q = mates.get(from); 
+    const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
+    if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
+    if (m.k === 'burst') { RING.push({ x: mx, y: my - 10, r: 34, t: 0, c: col }); spark(mx, my - 26, col, 18, 90); }
+    if (m.k === 'heal' && player.state !== 'dead' && Math.hypot(mx - player.x, my - player.y) < num(m.r, 0, 120)) { const h = num(m.f, 0, 0.5) * player.maxHp; player.healing = { left: h, rate: h / num(m.d, 0.5, 10, 3) }; toast(`${q ? q.name : 'A friend'} heals you.`); } if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - 72, cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
+  const cleanSt = (q) => { if (!q || typeof q !== 'object') return null; const o = { time: num(q.time, 0, 6) }; if (q.stun) { o.stun = num(q.stun, 0, 4); o.ice = q.ice ? 1 : 0; } if (q.slow) o.slow = num(q.slow, 0.1, 1); if (q.burn) o.burn = num(q.burn, 0, 60); if (q.pull) { o.pull = num(q.pull, 0, 120); o.px = num(q.px, 0, WW); o.py = num(q.py, 0, WH); } return o; };
   const enemyBy = (i) => enemies.find((e) => e.id === i && e.alive);
   function ghostShot(m) { const a = num(m.a, -7, 7), v = num(m.v, 50, 900, 400), x = num(m.x, 0, WW), y = num(m.y, 0, WH); projectiles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: num(m.d, 0, 600, 240), hit: new Set(), kind: cut(m.w, 12), ghost: true }); if (Math.hypot(x - player.x, y - player.y) < 300) SFX.shot(); spark(x, y, '#ffd060', 5, 40); }
   function showHurt(i, d) { const e = enemies.find((q) => q.id === i); if (!e) return; e.flash = 0.12; spark(e.x, e.y - 22, '#bcd8ff', 5); floater(e.x + (Math.random() * 14 - 7), e.y - 46, d, '#a8cbe8'); }
@@ -803,8 +925,8 @@
       if (m.k === 'p') readMate(q, m);
       if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
       if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
-      if (['fx', 'king', 'cry'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
-      if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); showHurt(e.id, d); NET.all({ k: 'hurt', i: e.id, d, by: from }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from); }
+      if (['ab', 'burst', 'heal', 'king', 'cry'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
+      if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); showHurt(e.id, d); NET.all({ k: 'hurt', i: e.id, d, by: from }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from, cleanSt(m.st)); }
       if (m.k === 'parry') { const e = enemyBy(m.i); if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
       if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20));
       if (m.k === 'rest' || m.k === 'bell') onAsk(m.k);
@@ -816,7 +938,7 @@
     if (m.k === 'gone') dropMate(m.id);
     if (m.k === 'look') { const q = mates.get(m.id == null ? 0 : m.id); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
     if (m.k === 'shot') ghostShot(m);
-    if (['fx', 'king', 'cry'].includes(m.k)) friendFx(m.id == null ? 0 : m.id, m);
+    if (['ab', 'burst', 'heal', 'king', 'cry'].includes(m.k)) friendFx(m.id == null ? 0 : m.id, m);
     if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit));
     if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
     if (m.k === 'say2') toast(cut(m.t, 80));
@@ -829,7 +951,7 @@
   function renderMate(q, now) {
     if (!q.seen) return;
     try { renderPirate(q, q.sprite, now); } catch (e) { ctx.restore(); q.sprite = { ...BASE }; }
-    if (q.state === 'dead') return; const x = Math.round(q.x), y = Math.round(q.y - 58), w = 30;
+    if (q.state === 'dead') return; const x = Math.round(q.x), y = Math.round(q.y - 58 * (q.sprite.race === 'titan' ? 1.4 : 1)), w = 30;
     ctx.font = '10px "Pixelify Sans"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(q.name, x + 1, y - 3); ctx.fillStyle = '#9ad8ff'; ctx.fillText(q.name, x, y - 4);
     ctx.fillStyle = '#120c06'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4); ctx.fillStyle = '#4a9a5a'; ctx.fillRect(x - w / 2, y, Math.round(w * clamp(q.hp / q.maxHp, 0, 1)), 2);
   }
@@ -872,9 +994,10 @@
 
   // =============== RENDER ===============
   const cv = $('#game'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
-  const spr = document.createElement('canvas'); spr.width = 48; spr.height = 64; const sc = spr.getContext('2d');
+  const spr = document.createElement('canvas'); spr.width = 96; spr.height = 108; // room for giants and long blades (feet at 48, 101)
+  const sc = spr.getContext('2d');
   const cam = { x: player.x, y: player.y };
-  const playerSprite = { gender: PC.identity.gender, body: PC.identity.body, age: PC.identity.age, race: PC.race, look: PC.look };
+  const playerSprite = { gender: PC.identity.gender, body: PC.identity.body, age: PC.identity.age, race: PC.race, look: PC.look, style: PC.style };
   function updateLook() {
     const lk = { ...PC.look, acc: PC.look.acc === 'patch' || PC.look.acc === 'earring' || PC.look.acc === 'scarf' ? PC.look.acc : 'none' };
     const get = (s) => inv.def(inv.get(inv.equip[s]));
@@ -886,35 +1009,101 @@
   }
   const dirOf = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 1 : 3) : (s > 0 ? 0 : 2); };
   function drawChar(s, x, y, o, fx = {}) {
-    sc.clearRect(0, 0, 48, 64); PX.draw(sc, s, { ...o, x: 0, y: 0 });
-    if (fx.tint) { sc.globalCompositeOperation = 'source-atop'; sc.fillStyle = fx.tint; sc.fillRect(0, 0, 48, 64); sc.globalCompositeOperation = 'source-over'; }
+    sc.clearRect(0, 0, 96, 108); PX.draw(sc, s, { ...o, x: 24, y: 40 });
+    if (fx.tint) { sc.globalCompositeOperation = 'source-atop'; sc.fillStyle = fx.tint; sc.fillRect(0, 0, 96, 108); sc.globalCompositeOperation = 'source-over'; }
     ctx.save(); ctx.translate(Math.round(x), Math.round(y));
     if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
     if (fx.rot) { ctx.translate(0, -18); ctx.rotate(fx.rot); ctx.translate(0, 18); }
     if (fx.squash) ctx.scale(1 + fx.squash, 1 - fx.squash);
-    ctx.drawImage(spr, -24, -61); ctx.restore();
+    if (fx.swim) { ctx.drawImage(spr, 0, 0, 96, 82, -48, -88 + Math.round(Math.sin(performance.now() / 260)), 96, 82); ctx.fillStyle = 'rgba(200,235,255,.8)'; ctx.fillRect(-9, -7, 18, 1); ctx.fillRect(-13, -5, 26, 1); } else ctx.drawImage(spr, -48, -101); ctx.restore();
   }
-  const attackT = (m, t) => { // map move phase to the sprite's 9-step attack cycle
-    const s = t < m.wu ? (t / m.wu) * 2.5 : t < m.wu + m.act ? 2.5 + ((t - m.wu) / m.act) * 2 : 4.5 + ((t - m.wu - m.act) / m.rec) * 4.4;
-    return s * 110;
-  };
+  // moment of a move for anims.js: 0-1 wind-up, 1-2 active, 2-3 recovery
+  const moment = (m, t) => (t < m.wu ? t / m.wu : t < m.wu + m.act ? 1 + (t - m.wu) / m.act : Math.min(3, 2 + (t - m.wu - m.act) / m.rec));
   function renderPirate(p, look, now) {
-    const s = { ...look, weapon: p.wb.w.kind, anim: p.move ? p.move.anim : p.wb.la };
-    const dir = dirOf(p.face); let pose = 'idle', t = now, fx = {};
-    const spd = Math.hypot(p.vx, p.vy);
-    if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = p.blocking ? 'guard' : spd > 8 ? 'walk' : 'idle'; t = pose === 'walk' ? p.walkT * (p.sprinting ? 7 : 6) : now; }
-    if (p.state === 'attack') { pose = 'attack'; t = attackT(p.move, p.t); }
+    const s = { ...look, weapon: p.wb.kind, blades: p.wb.blades, flame: p.flame, form: p.form }, big = look.race === 'titan' ? 1.4 : 1, gun = !!p.wb.prof.ranged, set = ANIMS.setOf(look.style, p.wb.kind);
+    const dir = dirOf(p.face); let pose = 'idle', t = now, fx = {}, clip, u;
+    const spd = Math.hypot(p.vx, p.vy), still = () => (p.blocking ? 'guard' : p.sprinting && spd > 60 ? 'run' : spd > 8 ? 'walk' : gun && p.reload > 0.05 ? 'reload' : gun && (p.lock || p.aim) ? 'aim' : 'idle');
+    if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = still(); t = pose === 'walk' || pose === 'run' ? p.walkT * (pose === 'run' ? 7 : 6) / Math.sqrt(big) : now; }
+    if (p.state === 'attack') { pose = 'attack'; clip = p.move.clip; u = moment(p.move, p.t); }
     if (p.state === 'parryWhiff') { pose = 'guard'; fx.tint = 'rgba(120,120,160,.25)'; }
-    if (p.state === 'dodge') { pose = 'walk'; t = p.t * 3000; const k = p.t / p.dodgeTime; fx.rot = (p.dodgeX >= 0 ? 1 : -1) * k * Math.PI * 2; fx.squash = 0.12; }
-    if (p.state === 'hurt' || p.state === 'stagger') { pose = 'idle'; t = 0; fx.tint = p.flash > 0 ? 'rgba(255,255,255,.8)' : p.state === 'stagger' ? 'rgba(255,160,60,.18)' : null; }
-    if (p.state === 'dead') { pose = 'idle'; t = 0; fx.rot = Math.min(1, p.t * 2) * Math.PI / 2; fx.alpha = Math.max(0.2, 1 - p.t / CFG.respawnTime); fx.tint = 'rgba(80,0,0,.3)'; }
+    if (p.state === 'dodge') { const k = Math.min(1, p.t / p.dodgeTime); pose = 'run'; t = p.t * 1000 * 2.4; if (set.dash) { fx.alpha = 0.8; for (let i = 3; i > 0; i--) drawChar(s, p.x - (p.dodgeX || 0) * i * 9, p.y, { dir, pose, t }, { alpha: 0.14 * (4 - i) }); } else { fx.rot = (p.dodgeX >= 0 ? 1 : -1) * k * Math.PI * 2; fx.squash = 0.12; } }
+    if (p.state === 'hurt' || p.state === 'stagger') { pose = 'hurt'; t = p.t * 1000; fx.tint = p.flash > 0 ? 'rgba(255,255,255,.8)' : p.state === 'stagger' ? 'rgba(255,160,60,.18)' : null; }
+    if (p.state === 'dead') { pose = 'hurt'; t = 0; fx.rot = Math.min(1, p.t * 2) * Math.PI / 2; fx.alpha = Math.max(0.2, 1 - p.t / CFG.respawnTime); fx.tint = 'rgba(80,0,0,.3)'; }
+    if (p.buffs && p.buffs.split) { fx.alpha = 0.75; }
     if (p.invuln > 0 && p.state === 'move' && Math.floor(now / 60) % 2) fx.alpha = 0.55;
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
-    drawChar(s, p.x, p.y, { dir, pose, t }, fx);
+    if (p.swim) fx.swim = true;
+    if (p.state === 'attack') trail(p, 0); // cuts going up are drawn behind, cuts toward the camera in front
+    drawChar(s, p.x, p.y, { dir, pose, t, clip, u }, fx);
+    if (p.state === 'attack') trail(p, 1);
     if (p.state === 'useItem') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
     if (p.state === 'stagger') stars(p.x, p.y - 50, now);
     if (p.poison > 0 && Math.random() < 0.15) particles.push({ x: p.x + Math.random() * 12 - 6, y: p.y - 20 - Math.random() * 20, vx: 0, vy: -15, life: 0.5, t: 0, c: '#7ac85a' });
     if (p.parryT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(p.x + Math.cos(p.face) * 10, p.y - 22, 9, p.face - 1, p.face + 1); ctx.stroke(); }
+  }
+  // the trail a weapon leaves: exactly the area that hits, so what you see is what lands
+  function trail(p, front) {
+    const m = p.move, k = (p.t - m.wu) / m.act; if (!m || m.fruit || m.none || m.ranged || k < 0 || k > 1.6 || (Math.sin(p.face) > -0.3) !== !!front) return; const own = p === player, set = p.wb.prof;
+    const mm = own ? m : { ...m, ...((ANIMS.clipOf(ANIMS.setOf(p.sprite.style, p.wb.kind), m.clip) || {}).mv || {}) }, blunt = ['unarmed', 'knuckles', 'staff'].includes(p.wb.kind), r = mm.radius || mm.range || p.wb.range || set.range, cx = p.x, cy = p.y - 14 * (p.scale || 1);
+    const [lo, hi] = mm.radius ? [0, 6.28] : swept({ ...mm, arc: mm.arc || set.arc }, Math.min(1, k), p.face), n = Math.max(1, Math.min(3, p.wb.kind === 'katana3' ? 3 : p.wb.kind === 'katana2' ? 2 : 1)), fade = k > 1 ? Math.max(0, 1 - (k - 1) / 0.6) : 1; if (hi - lo < 0.05) return;
+    if (!mm.sweep && !mm.radius && (mm.arc || set.arc) < 100) { const l = r * Math.min(1, k * 1.6), c = Math.cos(p.face), q = Math.sin(p.face); ctx.globalAlpha = fade * 0.75; line([[cx + c * r * 0.3, cy + q * r * 0.3], [cx + c * l, cy + q * l]], blunt ? 6 : 4, p.haki > 0 ? '#5a3a9a' : p.wb.blades[0] || (blunt ? '#ffe8b0' : '#f4f8ff')); ctx.globalAlpha = fade; line([[cx + c * r * 0.5, cy + q * r * 0.5], [cx + c * l, cy + q * l]], 1, '#ffffff'); ctx.globalAlpha = 1; return; }
+    const flat = 0.78, dirn = (mm.sweep || 1) * (Math.cos(p.face) < -0.1 ? -1 : 1);
+    for (let b = 0; b < n; b++) { const R0 = r * (1 - b * 0.17), col = p.haki > 0 ? '#5a3a9a' : p.form === 'leopard' ? '#f0c04a' : p.wb.blades[b] || (blunt ? '#ffe8b0' : ['#f4f8ff', '#cfe0ff', '#ffe9c0'][b]), seg = 9;
+      for (let i = 0; i < seg; i++) { const q = dirn > 0 ? i : seg - 1 - i, a0 = p.face + lo + (hi - lo) * i / seg, a1 = p.face + lo + (hi - lo) * (i + 1.05) / seg, th = (q + 1) / seg; ctx.globalAlpha = fade * Math.sqrt(th) * (blunt ? 0.55 : 0.9); ctx.strokeStyle = col; ctx.lineWidth = (blunt ? 5 : 4) * th + 1; ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(3, R0 - 3), Math.max(3, (R0 - 3) * flat), 0, a0, a1); ctx.stroke(); } }
+    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+  }
+  // ----- drawings of the Devil Fruit abilities -----
+  const px = (c, x, y, w, h = w) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h)); };
+  const line = (pts, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.lineWidth = 1; };
+  const ell = (x, y, r, c, w) => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.5, r), Math.max(0.5, r * 0.8), 0, 0, 7); if (w) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); ctx.lineWidth = 1; } else { ctx.fillStyle = c; ctx.fill(); } };
+  const jag = (x0, y0, x1, y1, n = 6, j = 7) => { const o = [[x0, y0]]; for (let i = 1; i < n; i++) o.push([x0 + (x1 - x0) * i / n + (Math.random() - 0.5) * j * 2, y0 + (y1 - y0) * i / n + (Math.random() - 0.5) * j * 2]); o.push([x1, y1]); return o; };
+  const fist = (x, y, c = '#e8b088', z = 1) => { px('#16110d', x, y, 9 * z, 8 * z); px(c, x, y, 7 * z, 6 * z); px('#8a5038', x + 1.5 * z, y - 1 * z, 2 * z, 1); px('#8a5038', x + 1.5 * z, y + 1 * z, 2 * z, 1); };
+  function drawZone(z, now) { // on the ground, under everyone
+    if (z.t < 0) return; const { x, y, r } = z, f = Math.min(1, z.t * 5, (z.dur - z.t) * 4), a = Math.max(0, f); ctx.save(); ctx.globalAlpha = a;
+    if (z.look === 'quicksand') { ell(x, y, r, 'rgba(150,110,40,.75)'); for (let i = 0; i < 5; i++) ell(x, y, r * (((i / 5) - now / 1400) % 1 + 1) % r || 1, 'rgba(230,195,110,.8)', 2); ell(x, y, 8, '#4a3410'); }
+    else if (z.look === 'icefield') { ell(x, y, r, 'rgba(190,235,250,.55)'); ell(x, y, r - 3, 'rgba(255,255,255,.7)', 1); for (let i = 0; i < 14; i++) { const b = i * 2.4, q = r * (0.25 + ((i * 37) % 60) / 85); px('#f4fcff', x + Math.cos(b) * q, y + Math.sin(b) * q * 0.8, 3 + i % 3 * 2, 1); } }
+    else if (z.look === 'shake') { ell(x, y, r, 'rgba(230,230,245,.16)'); for (let i = 0; i < 9; i++) { const b = i * 0.7; line([[x, y], [x + Math.cos(b) * r * 0.45, y + Math.sin(b) * r * 0.32], [x + Math.cos(b + 0.16) * r * 0.95, y + Math.sin(b + 0.16) * r * 0.74]], 2, 'rgba(20,16,24,.7)'); } ell(x, y, r * ((z.t * 1.7) % 1), 'rgba(255,255,255,.8)', 2); }
+    else if (z.look === 'dome') { ell(x, y, r, 'rgba(90,170,230,.13)'); ell(x, y, r, 'rgba(170,225,255,.8)', 2); }
+    else if (z.look === 'tornado') ell(x, y, r * 0.8, 'rgba(120,90,40,.35)');
+    ctx.restore();
+  }
+  function drawZoneTop(z, now) {
+    if (z.t < 0) return; const { x, y, r } = z, a = Math.max(0, Math.min(1, z.t * 5, (z.dur - z.t) * 4)); ctx.save(); ctx.globalAlpha = a;
+    if (z.look === 'tornado') for (let i = 0; i < 15; i++) { const h = i * 5, w = 9 + i * 3.1, sw = Math.sin(now / 90 + i * 0.6) * (2 + i * 0.5); ctx.globalAlpha = a * 0.75; px(i % 2 ? z.c : z.d, x + sw, y - h, w * 2, 4); px('#f4e0a8', x + sw + Math.sin(now / 50 + i * 2) * w * 0.8, y - h, 5, 2); }
+    if (z.look === 'dome') { ctx.beginPath(); ctx.ellipse(x, y, r, r * 1.02, 0, Math.PI, 0); ctx.fillStyle = 'rgba(120,190,240,.08)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,235,255,.45)'; ctx.stroke(); ctx.beginPath(); ctx.ellipse(x, y, r * 0.55, r * 1.02, 0, Math.PI, 0); ctx.strokeStyle = 'rgba(190,235,255,.18)'; ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawEfx(q, now) {
+    const k = q.t / q.dur, o = 1 - k, { x, y, r } = q, cs = Math.cos(q.a), sn = Math.sin(q.a); ctx.save(); ctx.globalAlpha = Math.min(1, o * 1.6);
+    switch (q.look) {
+      case 'arm': { const l = r * Math.sin(Math.min(1, k * 1.15) * Math.PI) , ex = x + cs * l, ey = y + sn * l; ctx.globalAlpha = 1; line([[x, y], [ex, ey]], 7, '#16110d'); line([[x, y], [ex, ey]], 5, '#e8b088'); line([[x, y - 1], [ex, ey - 1]], 1, '#ffd8b8'); fist(ex, ey, '#e8b088', 1.6); break; }
+      case 'fists': { const bx = q.own ? player.x : x, by = q.own ? player.y - 20 : y; for (let i = 0; i < 7; i++) { const s0 = Math.sin(i * 12.9 + Math.floor(q.t * 26) * 7.7), l = r * (0.45 + 0.55 * Math.abs(Math.sin(q.t * 34 + i * 1.7))), a = q.a + s0 * 0.5, ex = bx + Math.cos(a) * l, ey = by + Math.sin(a) * l; ctx.globalAlpha = 0.8; line([[bx, by], [ex, ey]], 3, 'rgba(232,176,136,.55)'); fist(ex, ey, '#e8b088', 1.15); } break; }
+      case 'trail': case 'bluetrail': for (let i = 0; i < 14; i++) { const l = (i / 14) * 90 * Math.min(1, k * 3), w = Math.sin(i * 2.3 + now / 60) * 7; px(i % 3 ? q.c : '#ffffff', x + cs * l - sn * w, y - 16 + sn * l + cs * w, q.look === 'trail' ? 4 : 6, q.look === 'trail' ? 2 : 6); } break;
+      case 'parts': for (let i = 0; i < 9; i++) { const a = i * 0.7 + k * 5, l = r * Math.sin(k * Math.PI); if (i % 3 === 0) fist(x + Math.cos(a) * l, y - 18 + Math.sin(a) * l * 0.8, '#e8b088', 1.1); else { px('#16110d', x + Math.cos(a) * l, y - 18 + Math.sin(a) * l * 0.8, 9, 7); px(i % 2 ? q.c : q.d, x + Math.cos(a) * l, y - 18 + Math.sin(a) * l * 0.8, 7, 5); } } break;
+      case 'freeze': for (let i = 0; i < 8; i++) { const a = q.a - 0.75 + i * 0.21, l = r * (0.5 + (i % 3) * 0.2), h = 22 * Math.min(1, k * 6) * (1 - (i % 3) * 0.2), X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l * 0.85; px('#3a92c0', X, Y - h / 2, 8, h); px('#c8f0ff', X - 1, Y - h / 2 - 1, 4, h); px('#ffffff', X - 1, Y - h, 2, 4); } break;
+      case 'icefield': for (let i = 0; i < 22; i++) { const a = i * 0.95, l = Math.min(1, k * 2.4) * r * (0.35 + (i % 5) * 0.15), h = 12 + (i % 4) * 5, X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l * 0.8; px('#3a92c0', X, Y - h / 2, 6, h); px('#d8f6ff', X - 1, Y - h / 2 - 1, 3, h); } break;
+      case 'pillar': for (let i = 0; i < 16; i++) { const h = i * 7 * Math.min(1, k * 5), w = (30 - i * 1.1) * (0.7 + o * 0.5), sw = Math.sin(now / 45 + i) * 4; px(q.d, x + sw, y - h, w * 1.5, 8); px(q.c, x + sw, y - h, w * 1.1, 8); px('#ffd36a', x + sw * 1.3, y - h, w * 0.6, 8); if (i < 9) px('#fff4c8', x, y - h, w * 0.25, 8); } ell(x, y, r * Math.min(1, k * 3), '#ff9a3a', 4); break;
+      case 'chain': for (let i = 1; i < (q.l || []).length; i++) { const [a, b] = [q.l[i - 1], q.l[i]], p0 = jag(...a, ...b); line(p0, 6, 'rgba(240,220,80,.4)'); line(p0, 3, q.c); line(p0, 1, '#ffffff'); px('#ffffff', b[0], b[1], 8 * o); } break;
+      case 'flash': for (let i = 0; i < 6; i++) { const a = i * 1.05 + k; line(jag(x, y - 18, x + Math.cos(a) * r, y - 18 + Math.sin(a) * r * 0.8, 4, 5), 2, i % 2 ? '#ffffff' : q.c); } line(jag(x, y - 18, q.tx, q.ty - 18, 7, 6), 2, q.c); break;
+      case 'swap': ell(x, y - 18, r * k + 3, 'rgba(190,235,255,.9)', 2); for (let i = 0; i < 8; i++) { const a = i * 0.8 + k * 4; px(i % 2 ? '#bfe8ff' : q.c, x + Math.cos(a) * r * o, y - 18 + Math.sin(a) * r * o, 4); } break;
+      case 'bolt': { const P0 = jag(x + 16, y - 190, x, y, 9, 11); line(P0, 13, 'rgba(240,220,80,.35)'); line(P0, 6, q.c); line(P0, 2, '#ffffff'); ell(x, y, r * Math.min(1, k * 3), '#fff4a0', 3); break; }
+      case 'crack': case 'quake': { const cx = q.look === 'crack' ? x + cs * 26 : x, cy = q.look === 'crack' ? y - 20 + sn * 26 : y - 14, R0 = (q.look === 'crack' ? 38 : r) * Math.min(1, k * 4); ctx.globalAlpha = Math.min(1, o * 1.8); for (let i = 0; i < (q.look === 'crack' ? 8 : 13); i++) { const a = i * 6.283 / (q.look === 'crack' ? 8 : 13) + 0.2, pts = [[cx, cy]]; for (let j = 1; j < 5; j++) pts.push([cx + Math.cos(a + Math.sin(i * 9 + j * 5) * 0.17) * R0 * j / 4, cy + Math.sin(a + Math.sin(i * 9 + j * 5) * 0.17) * R0 * 0.85 * j / 4]); line(pts, 5, 'rgba(90,100,130,.8)'); line(pts, 2, '#ffffff'); } ell(cx, cy, R0 * 0.35, 'rgba(255,255,255,.55)', 2); ell(cx, cy, R0 * 0.7, 'rgba(255,255,255,.45)', 2); if (q.look === 'quake') ell(x, y, r * k * 1.15, '#e8e8f8', 6 * o + 1); break; }
+      case 'gamma': line([[x + cs * 8, y - 20 + sn * 8], [x + cs * 38, y - 20 + sn * 38]], 9, 'rgba(90,240,150,.4)'); line([[x + cs * 8, y - 20 + sn * 8], [x + cs * 38, y - 20 + sn * 38]], 4, '#7affb0'); line([[x + cs * 10, y - 20 + sn * 10], [x + cs * 36, y - 20 + sn * 36]], 1, '#ffffff'); ell(x + cs * 36, y - 20 + sn * 36, 20 * k, '#7affb0', 2); break;
+      case 'bluefire': case 'phoenix': { const R0 = q.look === 'bluefire' ? 32 : r; for (let i = 0; i < 26; i++) { const a = i * 0.72, l = R0 * (0.35 + (i % 5) * 0.16) * Math.min(1, k * 3), h = (now / 9 + i * 13) % 34; px(i % 4 === 0 ? '#ffd84a' : i % 2 ? q.c : '#8ae8ff', x + Math.cos(a) * l, y - h + Math.sin(a) * l * 0.7, 4, 7 * o + 2); } if (q.look === 'phoenix') for (const g of [-1, 1]) for (let i = 0; i < 12; i++) px(i % 2 ? '#3ac8f0' : '#8ae8ff', x + g * (6 + i * 5 * Math.min(1, k * 3)), y - 30 - i * 2 + i * i * 0.28, 6, 16 - i); break; }
+      case 'beast': for (let i = 0; i < 4; i++) line([[x - 24 + i * 12, y - 44], [x - 12 + i * 12, y - 4]], 3 * o + 1, i % 2 ? '#fff0c0' : q.c); ell(x, y - 8, r * k, q.c, 3); break;
+      case 'shock': for (let i = 0; i < 4; i++) { const l = 20 + (i * 17 + k * 60) % 76; ctx.beginPath(); ctx.ellipse(x + cs * l, y - 20 + sn * l, 5 + l * 0.12, 13 + l * 0.12, q.a, 0, 7); ctx.strokeStyle = i % 2 ? '#ffffff' : q.c; ctx.lineWidth = 3; ctx.stroke(); } break;
+    }
+    ctx.restore();
+  }
+  function drawShot(pr, now) {
+    const a = Math.atan2(pr.vy, pr.vx), z = pr.size || 3, { x, y } = pr;
+    if (pr.look === 'hand' || pr.kind === 'hand') { if (Math.floor(x / 9) % 2 === 0 || pr.back === 1) fist(x, y, '#e8b088', 1.4); else fist(x, y, '#e8b088', 1.25); px(pr.c || '#f07a3a', x - Math.cos(a) * 7, y - Math.sin(a) * 7, 5, 6); return true; }
+    if (pr.look === 'fire' && z > 8) { const f = Math.sin(now / 40) * 2; for (let i = 6; i > 0; i--) { const q = z * (1.05 - i * 0.12); ell(x - Math.cos(a) * i * 6, y - Math.sin(a) * i * 6 + (i % 2 ? f : -f), q, i % 2 ? pr.c : pr.d); } ell(x, y, z * 1.35 + f * 0.5, pr.d); ell(x, y, z * 1.15, pr.c); ell(x + Math.cos(a) * 3, y + Math.sin(a) * 3, z * 0.85, '#ffb83a'); px('#ffe08a', x + Math.cos(a) * 5, y + Math.sin(a) * 5, 13, 12); for (let i = 0; i < 3; i++) px('#d8601a', x + Math.cos(a) * 5 + 4, y + Math.sin(a) * 5 - 3 + i * 3, 5, 1); px('#fff4c8', x + Math.cos(a) * 5 - 3, y + Math.sin(a) * 5 - 3, 4, 3); return true; }
+    if (pr.look === 'fire') { px(pr.d, x, y, z * 2.3); px(pr.c, x, y, z * 1.8, z * 2.2); px(pr.c, x, y, z * 2.2, z * 1.6); px('#ffd36a', x, y, z * 1.2); px('#fff4c8', x, y, z * 0.6); return true; }
+    if (pr.look === 'ice') { ctx.save(); ctx.translate(x, y); ctx.rotate(a); px('#3a92c0', 0, 0, 22, 5); px('#c8f0ff', 1, -0.5, 18, 3); px('#fff', 9, 0, 6, 1); ctx.restore(); return true; }
+    if (pr.look === 'sandblade') { for (let i = 0; i < 7; i++) px(i % 2 ? pr.c : '#f0d890', x - Math.cos(a) * i * 5, y + 18 - Math.sin(a) * i * 5 - (7 - i) * 2, 6, (7 - i) * 5); return true; }
+    if (pr.look === 'crescent' || pr.kind === 'crescent') { for (let i = -5; i <= 5; i++) { const b = a + i * 0.2; px(Math.abs(i) < 3 ? '#ffffff' : '#a8d8ff', x + Math.cos(b) * z * 1.3 - Math.cos(a) * z, y + Math.sin(b) * z * 1.3 - Math.sin(a) * z, 5 - Math.abs(i) * 0.5); } return true; }
+    return false;
   }
   function stars(x, y, now) { for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#ffd060'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3), 2, 2); } }
   function renderEnemy(e, now) {
@@ -926,9 +1115,13 @@
     else if (e.state === 'attack') { pose = 'attack'; t = (2.5 + (e.t / e.atk.act) * 2) * 110; }
     else if (e.state === 'recover') { pose = 'attack'; t = (4.5 + (e.t / e.atk.rec) * 4.4) * 110; }
     else if (e.state === 'stagger' || e.state === 'parried') { pose = 'idle'; t = 0; fx.tint = 'rgba(255,220,120,.25)'; }
+    if (e.iceT > 0) { pose = 'idle'; t = 0; fx.tint = 'rgba(150,220,250,.65)'; } else if (e.burnT > 0) fx.tint = fx.tint || `rgba(255,110,30,${0.22 + 0.12 * Math.sin(now / 70)})`; else if (e.slowT > 0) fx.tint = fx.tint || 'rgba(120,190,230,.25)';
+    if (e.flinch > 0 && e.alive) { fx.squash = -0.1 * e.flinch / 0.16; fx.rot = (Math.cos(e.flinchA || 0) >= 0 ? 1 : -1) * 0.22 * e.flinch / 0.16; }
     if (e.flash > 0) fx.tint = 'rgba(255,255,255,.85)';
     drawChar({ ...E.sprite, anim: e.atk && e.atk.name === 'slam' ? 'heavy' : 'slash' }, e.x, e.y, { dir, pose, t }, fx);
     if (!e.alive) return;
+    if (e.iceT > 0) { ctx.globalAlpha = 0.55; for (const [dx, w, h] of [[-9, 8, 26], [0, 11, 42], [9, 8, 30]]) { px('#7ac8e8', e.x + dx, e.y - h / 2, w, h); px('#e8fbff', e.x + dx - 2, e.y - h / 2, 2, h - 4); } ctx.globalAlpha = 1; }
+    if (e.burnT > 0) for (let i = 0; i < 3; i++) { const f = (now / 14 + i * 11) % 30; px(i % 2 ? '#ffd36a' : '#f0702a', e.x - 7 + i * 7, e.y - 8 - f, 3, 4); }
     if (e.state === 'windup') { ctx.fillStyle = e.atk.name === 'slam' ? '#ffa030' : '#ff4a3a'; ctx.font = 'bold 14px "Pixelify Sans"'; ctx.textAlign = 'center'; ctx.fillText(e.atk.name === 'slam' ? '!!' : '!', Math.round(e.x), Math.round(e.y - 52)); }
     if (e.state === 'stagger' || e.state === 'parried') stars(e.x, e.y - 52, now);
     if (e.hp < e.maxHp || player.lock === e) { const w = 34; ctx.fillStyle = '#120c06'; ctx.fillRect(Math.round(e.x - w / 2 - 1), Math.round(e.y - 60), w + 2, 5); ctx.fillStyle = '#8a1e18'; ctx.fillRect(Math.round(e.x - w / 2), Math.round(e.y - 59), Math.round(w * e.hp / e.maxHp), 3); ctx.fillStyle = 'rgba(210,169,78,.9)'; ctx.fillRect(Math.round(e.x - w / 2), Math.round(e.y - 56), Math.round(w * Math.max(0, e.poise) / E.poise), 1); }
@@ -985,7 +1178,7 @@
   }
   function render(now) {
     const p = player;
-    cam.x += (p.x - cam.x) * 0.12; cam.y += (p.y - 12 - cam.y) * 0.12;
+    cam.x += (p.x - cam.x) * 0.12; cam.y += (p.y - 12 * p.scale * p.scale - cam.y) * 0.12;
     let cx = clamp(Math.round(cam.x - VW / 2), 0, WW - VW), cy = clamp(Math.round(cam.y - VH / 2), 0, WH - VH);
     if (shake > 0) { cx += Math.round((Math.random() - 0.5) * shake * 2); cy += Math.round((Math.random() - 0.5) * shake * 2); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -996,20 +1189,17 @@
     // shadows
     const ents = [...pickups.map((pk) => ({ y: pk.y - 1, f: () => renderPickup(pk, now) })), ...obstacles.filter((o) => o.kind === 'rock' || o.kind === 'palm').map((o) => ({ y: o.y, f: () => renderObstacle(o, now) })), ...props.map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
       { y: p.y, f: () => renderPirate(p, playerSprite, now) }, ...[...mates.values()].map((q) => ({ y: q.y, f: () => renderMate(q, now) })), ...enemies.map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))];
-    for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive)]) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), 8, 3, 0, 0, 7); ctx.fill(); }
+    for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive)]) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), 8 * (c.scale || 1), 3 * (c.scale || 1), 0, 0, 7); ctx.fill(); }
     // Observation Haki: you see where the next blow will fall
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
+    for (const z of ZONES) drawZone(z, now);
     ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
+    for (const z of ZONES) drawZoneTop(z, now); for (const q of EFX) drawEfx(q, now);
     // projectiles
-    for (const pr of projectiles) { const pf = COMBAT.FRUITS[pr.kind]; if (pf) { const z = 3 + (pr.size || COMBAT.FRUITS[pr.kind].move.shot.size); ctx.fillStyle = pf.dark; ctx.beginPath(); ctx.arc(pr.x, pr.y, z, 0, 7); ctx.fill(); ctx.fillStyle = pf.color; ctx.beginPath(); ctx.arc(pr.x, pr.y, z * 0.7, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 3); continue; } ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
+    for (const pr of projectiles) { if (drawShot(pr, now)) continue; ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
     for (const q of RING) if (q.t >= 0) { const k = Math.min(1, q.t / 0.35); ctx.globalAlpha = 1 - k * 0.9; ctx.strokeStyle = q.c;
       if (q.len) { const l = q.len * Math.sin(Math.min(1, q.t / 0.3) * Math.PI), ex = q.x + Math.cos(q.a) * l, ey = q.y + Math.sin(q.a) * l; ctx.globalAlpha = 1; ctx.lineWidth = 6; ctx.strokeStyle = '#16110d'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = q.c; ctx.stroke(); ctx.fillStyle = '#16110d'; ctx.fillRect(Math.round(ex) - 6, Math.round(ey) - 6, 12, 12); ctx.fillStyle = q.c; ctx.fillRect(Math.round(ex) - 5, Math.round(ey) - 5, 10, 10); }
       else { ctx.lineWidth = 5 - 3 * k; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r * k, q.r * k * 0.85, 0, 0, 7); ctx.stroke(); } } ctx.globalAlpha = 1; ctx.lineWidth = 1;
-    // attack arc (subtle) during active frames
-    if (p.state === 'attack' && p.move && !p.move.ranged && p.t >= p.move.wu && p.t < p.move.wu + p.move.act) {
-      if (!p.move.fruit) { const r = p.move.radius || p.wb.range, arc = p.move.radius ? Math.PI : (p.wb.prof.arc / 2) * Math.PI / 180;
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 8, r, p.face - arc, p.face + arc); ctx.stroke(); ctx.lineWidth = 1; }
-    }
     // lock reticle
     if (p.lock) { const t = p.lock, k = 3 + Math.sin(now / 150); ctx.fillStyle = '#fff'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(Math.round(t.x + dx * (10 + k)) - 1, Math.round(t.y - 22 + dy * (10 + k)) - 1, 3, 3); ctx.fillStyle = '#d2a94e'; ctx.fillRect(Math.round(t.x) - 1, Math.round(t.y - 22) - 1, 2, 2); }
     // particles + floaters
@@ -1049,20 +1239,35 @@
     renderParty();
   }
   let lastPow = '';
+  // Devil Fruit and race pages of the character sheet
+  function fruitSheet() {
+    const F = COMBAT.FRUITS[player.fruit]; if (!F) return '<div class="fsheet"><h4>Devil Fruit</h4><p>None yet. A fruit is an item: find one, then eat it from the inventory. One per life.</p></div>';
+    const lv = masteryLv(F.id), next = COMBAT.MASTERY.xp[lv];
+    return `<div class="fsheet" style="--fc:${F.color}"><h4>${esc(F.name)} <small>${esc(F.type)} · ${esc(F.role)}</small></h4><p>${esc(F.passive)} You can no longer swim.</p>${F.moves.map((a, i) => `<div class="fr"><kbd>${keyOf('fruit' + (i + 1))}</kbd><div><b>${esc(a.name)}</b><small>${a.dmg ? abilityDamage(F, a) + ' damage' + ((a.hits || 1) > 1 ? ' × ' + a.hits : '') + ' · ' : ''}${a.stam} stamina · ${cooldownOf(F, a)}s cooldown</small><p>${esc(a.info)}</p></div></div>`).join('')}<p>Mastery ${lv} / ${COMBAT.MASTERY.xp.length}: ${next ? `${masteryXp(F.id)} / ${next} to the next level` : 'complete'}. Every level gives +${Math.round(COMBAT.MASTERY.dmg * 100)}% damage and -${Math.round(COMBAT.MASTERY.cd * 100)}% cooldown.</p></div>`;
+  }
+  const raceSheet = () => { const r = byId(CC.RACES, PC.race), RF = COMBAT.RACE_FLAME[PC.race]; return `<div class="fsheet"><h4>${esc(r.name)}</h4><p>${esc(r.trait)}</p>${RF ? `<p>Press <kbd>${keyOf('flame')}</kbd> to light or put out the flame.</p>` : ''}</div>`; };
+  const keyOf = (a) => IN.name(IN.binds[a][IN.device === 'pad' ? 'pad' : 'kb']);
   function renderPowers() {
-    const p = player, F = COMBAT.FRUITS[p.fruit], armed = A0.wil >= HK.armament, key = [p.fruit, Math.ceil(p.fruitCd), armed, A0.wil >= HK.conqueror, p.haki > 0, Math.ceil(p.haki > 0 ? p.haki : p.hakiCd), IN.device, IN.binds.power.kb, IN.binds.haki.kb].join(); if (key === lastPow) return; lastPow = key;
-    const k = (a) => (IN.device === 'pad' ? IN.name(IN.binds[a].pad) : IN.name(IN.binds[a].kb)), ps = $('#pslot'), hs = $('#hslot'); ps.style.display = F ? '' : 'none'; hs.style.display = armed ? '' : 'none';
-    if (F) { ps.innerHTML = `<small>${k('power')}</small>${p.fruitCd > 0 ? `<em>${Math.ceil(p.fruitCd)}</em>` : ''}`; ps.prepend(PX.icon('fruit', 6, { c: F.color, d: F.dark })); ps.title = F.power; ps.classList.toggle('off', p.fruitCd > 0); }
-    if (armed) { hs.innerHTML = `<small>${k('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && p.hakiCd > 0); hs.classList.toggle('lit', p.haki > 0); }
+    const p = player, F = COMBAT.FRUITS[p.fruit], RF = COMBAT.RACE_FLAME[PC.race], armed = A0.wil >= HK.armament, room = !!p.buffs.room, fs = $('#fruits'), hs = $('#hslot'), fl = $('#flame');
+    const dear = (a) => p.st < a.stam * 0.5 || p.exhausted, key = [p.fruit, p.fcd.map((v) => Math.ceil(v * 5)), F && F.moves.map(dear), F && masteryLv(F.id), Object.values(p.buffs).map((b) => b.id + Math.ceil(b.t)), armed, p.haki > 0, Math.ceil(p.haki > 0 ? p.haki : p.hakiCd), IN.device, ['fruit1', 'fruit2', 'fruit3', 'haki', 'flame'].map(keyOf), p.flame, Math.round(p.heat), Math.ceil(p.flameCd)].join(); if (key === lastPow) return; lastPow = key;
+    fs.style.display = F ? '' : 'none'; hs.style.display = armed ? '' : 'none'; fl.style.display = RF ? '' : 'none'; // nothing at all until a fruit is eaten
+    if (F) {
+      const B = Object.values(p.buffs).filter((b) => b.id !== 'burst').map((b) => `<em>${{ split: 'Split', room: 'Room', phoenix: 'Phoenix', leopard: 'Leopard' }[b.id]} ${Math.ceil(b.t)}s</em>`).join('');
+      if (fs.dataset.f !== F.id) { fs.dataset.f = F.id; fs.querySelector('.fic').innerHTML = ''; fs.querySelector('.fic').append(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); fs.style.setProperty('--fc', F.color); }
+      fs.querySelector('.fnm').innerHTML = `<b>${esc(F.name)}</b><small>${esc(F.type)} · Mastery ${masteryLv(F.id)}/${COMBAT.MASTERY.xp.length}</small>${B}`;
+      fs.querySelector('.fab').innerHTML = F.moves.map((a, i) => { const cd = p.fcd[i], full = cooldownOf(F, a); return `<div class="ab ${cd > 0 ? 'cd' : ''} ${dear(a) ? 'low' : ''} ${i === 2 ? 'sig' : ''}"><i style="width:${cd > 0 ? Math.min(100, (cd / full) * 100) : 0}%"></i><kbd>${keyOf('fruit' + (i + 1))}</kbd><span>${esc(a.name)}</span><small>${cd > 0 ? Math.ceil(cd) + 's' : a.stam + ' ST'}</small></div>`; }).join('');
+    }
+    if (RF) { const sera = PC.race === 'seraphim'; fl.className = 'box ' + (p.flame ? 'on' : 'offf') + (sera ? ' sera' : ''); fl.innerHTML = `<b>${esc(RF.name)}: ${p.flame ? 'ON' : p.buffs.burst ? 'BURST' : 'OFF'}</b><small>${keyOf('flame')}${p.flameCd > 0 ? ' · ' + Math.ceil(p.flameCd) + 's' : ''}</small><div><i style="width:${p.heat}%"></i></div>`; }
+    if (armed) { hs.innerHTML = `<small>${keyOf('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && p.hakiCd > 0); hs.classList.toggle('lit', p.haki > 0); }
   }
   let lastSts = '';
   function renderEquip() {
-    const w = player.wb.w, ws = $('#wslot'); ws.innerHTML = ''; ws.appendChild(PX.weaponIcon(w.kind, 3));
-    const off = inv.def(inv.get(inv.equip.off)); if (off) { const oc = PX.weaponIcon(off.kind, 1); oc.className = 'pxi offw'; ws.appendChild(oc); }
+    const w = player.wb.w, ws = $('#wslot'); ws.innerHTML = ''; ws.appendChild(PX.weaponIcon(player.wb.kind, 3));
+    const off = inv.def(inv.get(inv.equip.off)); if (off && !/^katana[23]/.test(player.wb.kind)) { const oc = PX.weaponIcon(off.kind, 1); oc.className = 'pxi offw'; ws.appendChild(oc); }
     const fs = $('#fslot'); [...fs.querySelectorAll('canvas')].forEach((c) => c.remove());
     const qd = inv.def(inv.get(inv.equip['q' + (player.quick + 1)])); if (qd) { const c = itemIcon(qd, 54).cloneNode(); c.getContext('2d').drawImage(itemIcon(qd, 54), 0, 0); c.style.width = c.style.height = '54px'; fs.prepend(c); }
     $('#qdots').innerHTML = [0, 1, 2, 3].map((i) => `<i class="${i === player.quick ? 'on' : ''} ${inv.equip['q' + (i + 1)] ? 'full' : ''}"></i>`).join('');
-    $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span>${esc(styleDef.name)} · ATK ${player.wb.atk}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
+    $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span><b class="stl">${esc(styleDef.name)}</b>${(styleDef.blades || 1) > 1 ? ` · ${{ katana: 1, katana2: 2, katana3: 3 }[player.wb.kind] || 0} of ${styleDef.blades} swords` : ''} · ATK ${player.wb.atk}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
   }
   function tonicIcon() { const c = document.createElement('canvas'); c.width = 54; c.height = 54; c.className = 'pxi'; const x = c.getContext('2d'); const P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a * 6, b * 6, w * 6, h * 6); }; P(3, 0, 3, 1, '#8a6a3a'); P(3, 1, 3, 2, '#c8d8e8'); P(2, 3, 5, 5, '#c8d8e8'); P(2, 4, 5, 4, '#b03a2a'); P(3, 4, 1, 2, '#e87a6a'); c.style.imageRendering = 'pixelated'; return c; }
   function renderPrompts() {
@@ -1093,7 +1298,7 @@
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu();
       case 'wanted': return { title: 'Wanted', html: '<canvas id="poster" width="360" height="500"></canvas>', items: [MI('Save the poster as an image', () => { const a = document.createElement('a'); a.download = 'wanted.png'; a.href = $('#poster').toDataURL('image/png'); a.click(); }), MI('Back', () => closeMenu())], after: () => { drawPoster(); if (document.fonts) document.fonts.load('40px Bangers').then(drawPoster).catch(() => {}); } };
-      case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Devil Fruit</span><b>${fruitName()}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>`, items: [MI('Back', () => closeMenu())] }; }
+      case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Race</span><b>${esc(byId(CC.RACES, PC.race).name)}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>${fruitSheet()}${raceSheet()}`, items: [MI('Back', () => closeMenu())], after: () => { const q = $('#mbody'); q.scrollTop = 0; requestAnimationFrame(() => (q.scrollTop = 0)); } }; }
       case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: campfire, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
       case 'quests': return { title: 'Quest Log', html: `<p style="font-size:18px">Every pirate starts somewhere. On Dawn Island you can try everything:</p>${QUESTS.map((q) => `<div style="font-size:18px;padding:3px 0;color:${done.has(q.id) ? 'var(--good)' : 'var(--txt)'}">${done.has(q.id) ? '◆' : '◇'} ${esc(q.text)}</div>`).join('')}`, items: [MI('Back', () => closeMenu())] };
       case 'controls': {
@@ -1190,7 +1395,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.isHost) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    updateProjectiles(STEP);
+    updateProjectiles(STEP); zoneTick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);

@@ -108,11 +108,15 @@ window.PX = (() => {
   }
 
   // ---------- weapons ----------
-  function weapon(kind, x, y, ang, other) {
+  // one katana: hilt, guard and blade, any length and color
+  function blade(x, y, ang, len = 15, col = '#dfe5ee', hilt = '#3a2a4a') { const a = ang * D; line(x, y, a + Math.PI, 3, hilt, 1); line(x + Math.cos(a + Math.PI / 2) * -1.5, y + Math.sin(a + Math.PI / 2) * -1.5, a + Math.PI / 2, 3, '#d4a838'); line(x + Math.sin(a) * 0.8, y - Math.cos(a) * 0.8, a, len - 2, shade(col, -0.3), 1, 2); line(x, y, a, len, col, 1, 1); return [x + Math.cos(a) * (len + 1), y + Math.sin(a) * (len + 1)]; }
+  const BLADES = ['#dfe5ee', '#e8d8f4', '#f2f2ea'], HILTS = ['#3a2a4a', '#7a1e1a', '#e8e4d8'];
+  function weapon(kind, x, y, ang, other, cols) {
+    if (kind === 'katana2' || kind === 'katana3') { if (other) blade(other[0], other[1], other[2], 15, (cols && cols[1]) || BLADES[1], HILTS[1]); return blade(x, y, ang, 15, (cols && cols[0]) || BLADES[0], HILTS[0]); }
     const a = ang * D, ca = Math.cos(a), sa = Math.sin(a), b = a + Math.PI;
     const tip = (len) => [x + ca * len, y + sa * len];
     switch (kind) {
-      case 'katana': line(x, y, b, 3, '#3a2a4a', 1); line(x + Math.cos(a + Math.PI / 2) * -1.5, y + Math.sin(a + Math.PI / 2) * -1.5, a + Math.PI / 2, 3, '#d4a838'); line(x, y, a, 15, '#dfe5ee', 1, 1); line(x + sa * 0.8, y - ca * 0.8, a, 13, '#9aa4b4', 1, 2); break;
+      case 'katana': blade(x, y, ang, 15, (cols && cols[0]) || undefined); break;
       case 'cutlass': line(x, y, b, 2, '#6a3a1e', 1); P(x - 1, y - 1, 3, 3, '#c89a32'); for (let i = 1; i < 12; i++) { const aa = a + (i / 12) * 0.35; const px = x + Math.cos(a) * i + Math.cos(aa) * 0, py = y + Math.sin(a) * i + (i * i / 60); P(px, py, 2, 2, i % 4 === 2 ? '#8a4a2a' : '#b0a294'); } break;
       case 'greatsword': line(x, y, b, 4, '#4a2e1a', 2); line(x - Math.sin(a) * -3, y + Math.cos(a) * -3, a + Math.PI / 2, 6, '#8a6a32', 1); line(x, y, a, 17, '#7a7e88', 3, 2); line(x, y, a, 16, '#a8acb6', 1, 3); { const [tx, ty] = tip(10); C.clearRect(Math.round(tx + sa * 1.5), Math.round(ty - ca * 1.5), 1, 1); } break;
       case 'daggers': line(x, y, b, 2, '#4a2e1a'); line(x, y, a, 7, '#d8dee8', 1, 1); if (other) { const [ox, oy, oa] = other; const aa = oa * D; line(ox, oy, aa + Math.PI, 2, '#4a2e1a'); line(ox, oy, aa, 7, '#d8dee8', 1, 1); } break;
@@ -128,38 +132,48 @@ window.PX = (() => {
 
   // ---------- body ----------
   function layout(s) {
-    const body = { slim: [7, 2], avg: [9, 2], broad: [11, 3], heavy: [11, 3] }[s.body] || [9, 2];
+    const body = [...({ slim: [7, 2], avg: [9, 2], broad: [11, 3], heavy: [11, 3] }[s.body] || [9, 2])];
     let legLen = 12, torsoH = 12, hw = 10, hh = 10, stoop = 0;
     if (s.age === 'young') { legLen = 9; torsoH = 10; hw = 11; hh = 11; }
     if (s.age === 'elder') { legLen = 11; stoop = 1; }
     if (s.race === 'stride') legLen += 6;
-    if (s.race === 'titan') { legLen += 2; torsoH += 2; }
+    if (s.race === 'titan') { legLen += 2; torsoH += 2; body[0] += 1; }
+    if (s.race === 'oni') { torsoH += 1; body[0] += 2; body[1] = Math.max(3, body[1]); }
     let armLen = torsoH - 1; if (s.race === 'reach') armLen += 5;
     return { tw: body[0], aw: body[1], belly: s.body === 'heavy', legLen, torsoH, hw, hh, stoop, armLen, lw: s.body === 'slim' ? 2 : s.body === 'heavy' ? 4 : 3 };
   }
 
+  // the fire of the Lunarians, drawn behind the back (it burns above the shoulders). Seraphim: dark core, red edge
+  let flameRace = '', flameT = 0;
+  function flameAt(x, y, z = 1) { const C2 = flameRace === 'seraphim' ? ['#1a0a14', '#7a1220', '#ff5a3a'] : ['#ff7a1a', '#ffb02a', '#fff0a0']; for (let i = 0; i < 11; i++) { const k = i - 5, h = 13 * z - Math.abs(k) * 1.6 + Math.sin(flameT / 70 + i * 1.9) * 2.4; P(x + k, y - h, 1, h, C2[0]); if (Math.abs(k) < 4) P(x + k, y - h * 0.65, 1, h * 0.65, C2[1]); if (Math.abs(k) < 2) P(x + k, y - h * 0.35, 1, h * 0.35, C2[2]); } }
+
   function draw(ctx, s, o = {}) {
+    flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
-    const L = layout(s), lk = s.look, dir = o.dir || 0, t = o.t || 0, p = o.pose || 'idle';
+    const L = layout(s), lk = s.look, t = o.t || 0, p = o.pose || 'idle'; let dir = o.dir || 0;
     const kind = s.weapon || 'unarmed';
+    const styled = !!(s.style && window.ANIMS), ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt'].includes(p) ? 'idle' : p, t);
+    if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
+    L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = bx; bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H);
-    const skinList = CC.LOOK.skin.concat(CC.LOOK.skinTide);
-    const skin = skinList[lk.skin] || skinList[1], skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
-    const hc = CC.LOOK.hairColor[lk.hairColor] || '#2a2a2a', hcD = shade(hc, -0.3), hcL = shade(hc, 0.25);
+    const skinList = CC.LOOK.skin.concat(CC.LOOK.skinTide, CC.LOOK.skinOni || []);
+    const skin = s.form === 'leopard' ? '#e0a83a' : skinList[lk.skin] || skinList[1], skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
+    const luna = s.race === 'lunarian' || s.race === 'seraphim'; // both have white hair, black wings and a fire on the back
+    const hc = luna ? '#f2f0ea' : CC.LOOK.hairColor[lk.hairColor] || '#2a2a2a', hcD = shade(hc, -0.3), hcL = shade(hc, 0.25);
     const ec = CC.LOOK.eyeColor[lk.eye] || '#3a2a1a';
     const cc = lk.clothHex || CC.LOOK.clothColor[lk.clothColor] || '#2f4a7a', ccD = shade(cc, -0.3), ccL = lk.trimHex || shade(cc, 0.2);
     const pants = lk.pantsHex ? lk.pantsHex : lk.clothes === 'rags' ? '#5a4632' : lk.clothes === 'shirt' ? '#2a3550' : shade(cc, -0.55);
     const shoe = lk.bootsHex || '#2a1d16', tallBoots = !!lk.bootsHex;
     const side = dir === 1 || dir === 3, back = dir === 2;
-    const ps = pose(s.anim, kind, p, t);
+    const lean = Math.round(ps.lean || 0), wide = Math.round((ps.wide || 0) / 2), hop = Math.round(ps.hop || 0), kicking = ps.ka != null;
     const breathe = p === 'idle' ? (Math.sin(t / 380) > 0.55 ? 1 : 0) : (ps.bob || 0);
-    const by = (ps.body || 0) + breathe; // upper body offset
-    const gy = 61 + (ps.body || 0);
+    const by = (ps.body || 0) + breathe - hop; // upper body offset
+    const gy = 61 + (ps.body || 0) - hop;
     const legTop = gy - 2 - L.legLen;
-    const torsoTop = legTop - L.torsoH + by;
+    const torsoTop = legTop - L.torsoH + by + hop;
     const hh = L.hh, hw = side ? L.hw - 1 : L.hw;
     const headTop = torsoTop - 1 - hh + L.stoop;
-    const cx = 24;
+    const fcx = 24, cx = 24 + (back ? -lean : lean); // feet and body
     const tw = side ? Math.max(5, Math.round(L.tw * 0.65)) : L.tw;
     const tx = cx - Math.floor(tw / 2);
     const hx = cx - Math.floor(hw / 2) + (side ? 1 : 0);
@@ -180,14 +194,22 @@ window.PX = (() => {
     if (p === 'walk' && side) { rh[0] += sw * 2; }
     if (!ps.l && !side) lh = [shL[0] - out, shL[1] + L.armLen];
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
-    const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang);
+    const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
 
     // ---------- behind the body ----------
+    if (s.form === 'leopard') for (let i = 0; i < 10; i++) P(cx + (side ? -3 - i * 0.7 : 3 + i * 0.6), legTop - 1 - i * 0.5 + (i > 6 ? (i - 6) : 0), 2, 2, i % 3 === 2 ? '#4a2e10' : '#e0a83a');
+    if (s.form === 'phoenix') { const fl = Math.round(Math.sin(t / 160) * 2); const w = (x0, g) => { for (let i = 0; i < 13; i++) { const h = 11 - Math.abs(i - 4); P(x0 + g * i, torsoTop - 2 - Math.round(i * 0.8) + (i > 4 ? fl : 0), 1, h, i % 2 ? '#3ac8f0' : '#2a7ae0'); P(x0 + g * i, torsoTop - 2 - Math.round(i * 0.8) + h + (i > 4 ? fl : 0), 1, 2, '#ffd84a'); } }; if (side) w(cx - 2, -1); else { w(tx - 1, -1); w(tx + tw, 1); } }
     if (s.race === 'cloud' && !side) { // wings
       const wy = torsoTop + 1, wc = '#f4f0e6', wd = '#c8c0b0';
       for (const sgn of [-1, 1]) { const bxp = sgn < 0 ? tx - 1 : tx + tw; for (let i = 0; i < 5; i++) { P(bxp + sgn * i - (sgn < 0 ? 1 : 0), wy - Math.floor(i / 2) + (i > 2 ? 1 : 0), 1, 4 - Math.floor(i / 2), i % 2 ? wd : wc); } }
     }
     if (s.race === 'cloud' && side) { P(cx - 4, torsoTop, 3, 4, '#f4f0e6'); P(cx - 5, torsoTop - 1, 2, 3, '#c8c0b0'); }
+    if (luna) { // big black wings and the fire on the back
+      const wc = s.race === 'seraphim' ? '#2a2630' : '#1c1a22', wd = s.race === 'seraphim' ? '#4a4454' : '#34303e', wy = torsoTop - 1, flap = Math.round(Math.sin(t / 300) * 1.2);
+      const wing = (x0, g, n) => { for (let i = 0; i < n; i++) { const h = 5 + Math.round(Math.sin((i / n) * Math.PI) * 6) - (i > n - 3 ? 2 : 0), y = wy - Math.round(i * 0.7) + (i > 5 ? flap : 0); P(x0 + g * i, y, 1, h, i % 3 === 2 ? wd : wc); if (i % 3 === 0) P(x0 + g * i, y + h, 1, 2, wd); } };
+      if (side) wing(cx - 3, -1, 10); else { wing(tx - 1, -1, 10); wing(tx + tw, 1, 10); }
+      if (s.flame !== 0 && !back) flameAt(side ? cx - 6 : cx, side ? torsoTop + 2 : torsoTop - 2, side ? 1 : 1.45);
+    }
     if (s.race === 'pelt') { // tail
       const tc = hc, tbx = back ? cx : side ? cx - 4 : cx + 4, tby = legTop - 1;
       for (let i = 0; i < 7; i++) P(tbx + (side ? -i * 0.6 : (back ? 0 : i * 0.5)), tby + (back ? -i : -i * 0.6) + (i > 4 ? (i - 4) : 0), 2, 2, i > 4 ? hcL : tc);
@@ -199,7 +221,7 @@ window.PX = (() => {
     if (!back && hs === 'wavy') { P(hx - 1, headTop + 2, hw + 2, hh + 5, hcD); }
     if (!back && hs === 'curly') P(hx - 2, headTop + 1, hw + 4, hh, hcD);
     if (!back && hs === 'wild') P(hx - 2, headTop + 3, hw + 4, hh - 1, hcD);
-    if (lk.clothes === 'coat' && !back) { const ct = torsoTop + L.torsoH; P(tx - (side ? 0 : 1), ct, tw + (side ? 0 : 2), Math.round(L.legLen * 0.65), ccD); }
+    if (lk.clothes === 'coat' && !back) { const ct = torsoTop + L.torsoH; P(tx - (side ? 0 : 1) - Math.round((back ? -lean : lean) / 2), ct, tw + (side ? 0 : 2), Math.round(L.legLen * 0.65), ccD); }
     // back arm in side view + weapon behind when facing away
     const armW = L.aw;
     const sleeveLen = { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[lk.clothes] ?? 4;
@@ -215,31 +237,38 @@ window.PX = (() => {
       P(hd[0] - 1, hd[1] - 1, armW + 1, armW, sk);
     };
     if (side) drawArm(shL, lh, true);
-    const daggersOther = kind === 'daggers' ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : kind === 'knuckles' ? [lh[0], lh[1]] : null;
+    const daggersOther = kind === 'daggers' || dual ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : kind === 'knuckles' ? [lh[0], lh[1]] : null;
     let tipPt = null;
-    if (back) tipPt = weapon(kind, rh[0], rh[1], wAng, daggersOther);
+    if (back) tipPt = weapon(kind, rh[0], rh[1], wAng, daggersOther, s.blades);
+    const mouth = () => { // the third sword, held in the teeth: across the face from the front, pointing ahead from the side
+      const m = ps.angM || 0, my = headTop + hh - 2, col = (s.blades && s.blades[2]) || BLADES[2];
+      if (side) blade(cx + Math.floor(hw / 2) + 1, my, 8 + m, 9, col, HILTS[2]); else blade(cx + (back ? -5 : 5), my, (back ? 0 : 180) + (back ? -m : m), 17, col, HILTS[2]); };
+    if (kind === 'katana3' && back) mouth();
 
     // ---------- legs ----------
     const legC = lk.clothes === 'coat' || lk.clothes === 'jacket' ? pants : pants;
-    const kickF = ps.kick || 0;
+    const kickF = ps.kick || 0, bodyDir = back ? -1 : 1, leg = (x, y, a, n, c, w) => { line(x, y, a, n, c, w); P(x + Math.cos(a) * n - 1, y + Math.sin(a) * n - 1, 3, 2, shoe); };
     if (side) {
-      const spread = p === 'walk' ? (ps.leg || 0) * 2 : 0;
+      const spread = p === 'walk' || p === 'run' ? (ps.leg || 0) * (ps.stride ? 4 : 2) : wide * 2;
       for (const [dx, dk] of [[-spread, true], [spread, false]]) {
-        const lx = cx - 1 + dx;
-        if (!dk && kickF === 2) { line(cx, legTop + 1, -10 * D, L.legLen, legC, L.lw); P(cx + L.legLen - 1, legTop - 1, 3, 2, shoe); continue; }
-        P(lx, legTop + by * 0, L.lw, L.legLen, dk ? shade(legC, -0.2) : legC); P(lx, gy - 2, L.lw + 1, 2, shoe);
+        const lx = fcx - 1 + dx;
+        if (!dk && kicking) { leg(fcx, legTop + 1, ps.ka * D, ps.kl, legC, L.lw); continue; }
+        if (!dk && kickF === 2) { line(fcx, legTop + 1, -10 * D, L.legLen, legC, L.lw); P(fcx + L.legLen - 1, legTop - 1, 3, 2, shoe); continue; }
+        { const hipX = fcx - 1 + Math.round(lean / 2), n = L.legLen; C.fillStyle = dk ? shade(legC, -0.2) : legC; for (let i = 0; i < n; i++) C.fillRect(Math.round(hipX + (lx - hipX) * (i / (n - 1))), legTop + i, L.lw, 1); } P(lx, gy - 2, L.lw + 1, 2, shoe);
       }
     } else {
-      const l1 = cx - L.lw, l2 = cx + 1, lift = ps.leg || 0;
-      P(l1, legTop, L.lw, L.legLen - (lift > 0 ? 1 : 0), legC); P(l1 - 1, gy - 2 - (lift > 0 ? 1 : 0), L.lw + 1, 2, shoe);
-      if (kickF === 2) { const kx = back ? -1 : 1; line(l2 + 1, legTop + 1, (back ? 190 : -10) * D, L.legLen + 1, shade(legC, -0.1), L.lw); const fxp = l2 + 1 + kx * (L.legLen + 1); P(fxp - 1, legTop - 2, 3, 2, shoe); }
+      const l1 = fcx - L.lw - wide, l2 = fcx + 1 + wide, lift = ps.leg || 0;
+      const slant = (x0, x1, n, c) => { C.fillStyle = c; for (let i = 0; i < n; i++) C.fillRect(Math.round(x0 + (x1 - x0) * Math.min(1, i / (n * 0.7))), legTop + i, L.lw, 1); };
+      slant(fcx - L.lw, l1, L.legLen - (lift > 0 ? 1 : 0), legC); P(l1 - 1, gy - 2 - (lift > 0 ? 1 : 0), L.lw + 1, 2, shoe);
+      if (kicking) leg(l2 + 1, legTop + 1, (back ? 180 - ps.ka : ps.ka) * D, ps.kl + 1, shade(legC, -0.1), L.lw);
+      else if (kickF === 2) { const kx = back ? -1 : 1; line(l2 + 1, legTop + 1, (back ? 190 : -10) * D, L.legLen + 1, shade(legC, -0.1), L.lw); const fxp = l2 + 1 + kx * (L.legLen + 1); P(fxp - 1, legTop - 2, 3, 2, shoe); }
       else if (kickF === 1) { P(l2, legTop, L.lw, L.legLen - 4, shade(legC, -0.1)); P(l2 + 1, legTop + L.legLen - 5, L.lw, 3, shoe); }
-      else { P(l2, legTop, L.lw, L.legLen - (lift < 0 ? 1 : 0), shade(legC, -0.1)); P(l2, gy - 2 - (lift < 0 ? 1 : 0), L.lw + 1, 2, shoe); }
+      else { slant(fcx + 1, l2, L.legLen - (lift < 0 ? 1 : 0), shade(legC, -0.1)); P(l2, gy - 2 - (lift < 0 ? 1 : 0), L.lw + 1, 2, shoe); }
     }
-    if (curvy && !side && !kickF) { P(cx - L.lw - 1, legTop, L.lw * 2 + 2, 2, legC); }
-    if (tallBoots && kickF !== 2) { if (side) P(cx - 1, gy - 5, L.lw + 1, 3, shoe); else { P(cx - L.lw, gy - 5 - ((ps.leg || 0) > 0 ? 1 : 0), L.lw, 3, shoe); if (!kickF) P(cx + 1, gy - 5 - ((ps.leg || 0) < 0 ? 1 : 0), L.lw, 3, shoe); } }
-    if (lk.clothes === 'tunic') P(tx, legTop, tw, 2, ccD);
-    if (lk.clothes === 'rags') for (let i = 0; i < tw; i += 2) P(tx + i, legTop, 1, 1 + (i % 4 ? 1 : 0), '#7a6546');
+    if (curvy && !side && !kickF && !kicking) { P(fcx - L.lw - 1, legTop, L.lw * 2 + 2, 2, legC); }
+    if (tallBoots && kickF !== 2 && !kicking && !wide) { if (side) P(fcx - 1, gy - 5, L.lw + 1, 3, shoe); else { P(fcx - L.lw, gy - 5 - ((ps.leg || 0) > 0 ? 1 : 0), L.lw, 3, shoe); if (!kickF) P(fcx + 1, gy - 5 - ((ps.leg || 0) < 0 ? 1 : 0), L.lw, 3, shoe); } }
+    if (lk.clothes === 'tunic') P(tx - lean * out, legTop, tw, 2, ccD);
+    if (lk.clothes === 'rags') for (let i = 0; i < tw; i += 2) P(tx - lean * out + i, legTop, 1, 1 + (i % 4 ? 1 : 0), '#7a6546');
 
     // ---------- torso ----------
     const th = L.torsoH, ty = torsoTop;
@@ -360,7 +389,10 @@ window.PX = (() => {
     };
     drawHair();
 
+    if (s.race === 'oni') { const hn = '#f0e6cc', hd = '#c0aa80'; const horn = (x, g) => { P(x, hy - 1, 2, 3, hd); P(x + (g > 0 ? 1 : 0), hy - 4, 2, 3, hn); P(x + g * 2 + (g > 0 ? 1 : 0), hy - 7, 1, 4, hn); }; if (side) { horn(hx + hw - 4, 1); } else { horn(hx, -1); horn(hx + hw - 2, 1); } if (!back) P(side ? hx + hw - 2 : cx - 1, hy + hh - 2, 1, 1, '#fff'); }
+    if (s.race === 'seraphim' && !back) { P(side ? hx + hw - 3 : hx + 1, hy + Math.floor(hh * 0.5) + 2, side ? 2 : 1, 2, '#1a1418'); if (!side) P(hx + hw - 2, hy + Math.floor(hh * 0.5) + 2, 1, 2, '#1a1418'); }
     if (s.race === 'tide') { const fx0 = side ? hx + 2 : cx - 1; P(fx0, hy - 3, 2, 3, skinD); P(fx0 + (side ? -1 : 0), hy - 4, 1, 1, skinD); }
+    if (s.form === 'leopard') { for (const [a, b] of [[1, 1], [4, 0], [6, 2], [2, 3]]) P(hx + a, hy + b, 1, 1, '#4a2e10'); const ear = side ? [hx + 1] : [hx - 1, hx + hw - 1]; for (const e of ear) { P(e, hy - 3, 2, 4, '#e0a83a'); P(e, hy - 2, 1, 2, '#4a2e10'); } if (!back) { P(side ? hx + hw : cx - 1, hy + hh - 3, side ? 2 : 3, 2, '#f4e0b0'); P(side ? hx + hw + 1 : cx, hy + hh - 4, 1, 1, '#1a1410'); } }
     if (s.race === 'seer' && !back) { const sx = side ? hx + hw - 2 : cx; P(sx, hy + 2, 1, 2, '#1a1410'); P(sx, hy + 3, 1, 1, ec); P(sx - (side ? 0 : 1), hy + 1, side ? 1 : 3, 1, skin); }
 
     // ---------- accessories ----------
@@ -376,13 +408,15 @@ window.PX = (() => {
       case 'earring': if (!back) P(side ? hx + 1 : hx + hw, er + 2, 1, 1, '#f0c838'); break;
     }
 
+    if (luna && back && s.flame !== 0) flameAt(cx, torsoTop + 6, 1);
     // ---------- arms & weapon ----------
     if (!back && !side) drawArm(shL, lh, false);
     if (back) { drawArm(shL, lh, false); }
     drawArm(shR, rh, false);
     if (!back && !side && kind !== 'daggers' && kind !== 'knuckles') {} // other hand already drawn
     if (side && (ps.l)) drawArm(shL, lh, false);
-    if (!back) tipPt = weapon(kind, rh[0], rh[1] - (ps.back ? 0 : 0), wAng, daggersOther);
+    if (kind === 'katana3' && !back) mouth();
+    if (!back) tipPt = weapon(kind, rh[0], rh[1] - (ps.back ? 0 : 0), wAng, daggersOther, s.blades);
 
     outline();
 
@@ -394,16 +428,18 @@ window.PX = (() => {
     if (fxk === 'dust') for (let i = 0; i < 8; i++) P(cx - 10 + i * 3, gy - 1 - (i % 3), 2, 1, 'rgba(200,190,170,.8)');
     if (fxk === 'spark') { const [sx, sy] = rh; P(sx + ox * 3, sy - 1, 1, 3, '#fff4b0'); P(sx + ox * 2, sy, 3, 1, '#fff4b0'); P(sx + ox * 5, sy - 3, 1, 1, '#ffd060'); P(sx + ox * 5, sy + 2, 1, 1, '#ffd060'); }
     if (fxk === 'ripple') { const [sx, sy] = rh; for (let a = 0; a < 360; a += 30) P(sx + ox * 4 + Math.cos(a * D) * 4, sy + Math.sin(a * D) * 4, 1, 1, '#8ad8ff'); }
-    if (fxk === 'kick') { const fxp = side ? cx + L.legLen + 2 : cx + 1 + ox * (L.legLen + 4); for (let i = 0; i < 4; i++) P(fxp, legTop - 4 + i * 2, 1, 1, '#fff4b0'); }
+    if (fxk === 'kick' && !kicking) { const fxp = side ? cx + L.legLen + 2 : cx + 1 + ox * (L.legLen + 4); for (let i = 0; i < 4; i++) P(fxp, legTop - 4 + i * 2, 1, 1, '#fff4b0'); }
     if ((fxk === 'flash' || fxk === 'pebble') && tipPt) { const [mx, my] = tipPt; if (fxk === 'flash') { P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 2, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); P(mx + ox * 6, my - 2, 2, 2, 'rgba(200,200,200,.6)'); } else P(mx + ox * 4, my - 1, 2, 2, '#9a9a9a'); }
+    if (fxk === 'impact' || fxk === 'claw') { const h = (ps.l[0] > ps.r[0]) ? lh : rh; if (fxk === 'impact') { P(h[0] + ox * 3, h[1] - 2, 1, 5, '#fff4b0'); P(h[0] + ox * 2, h[1], 4, 1, '#fff4b0'); } else for (let i = -1; i < 2; i++) line(h[0] + ox * 1, h[1] + i * 2 - 2, (back ? 180 - 30 : 30) * D, 6, '#ffe0a0'); }
+    if (fxk === 'shot' && tipPt && ps.u < 1.5 && kind !== 'slingshot') { const [mx, my] = tipPt; P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 3, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); }
     if (fxk === 'tip' && tipPt) P(tipPt[0] + ox * 2, tipPt[1], 4, 1, '#ffffff');
 
     // ---------- composite ----------
     const flip = dir === 3;
-    const dx = o.x || 0, dy = o.y || 0;
+    const big = s.race === 'titan' && !o.flat ? 1.4 : 1, os = (o.s || 1) * big; const dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1); // giants grow from their feet
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    if (flip) { ctx.translate(dx + W * (o.s || 1), dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * (o.s || 1), H * (o.s || 1)); ctx.drawImage(fx, 0, 0, W * (o.s || 1), H * (o.s || 1)); }
-    else { ctx.drawImage(buf, dx, dy, W * (o.s || 1), H * (o.s || 1)); ctx.drawImage(fx, dx, dy, W * (o.s || 1), H * (o.s || 1)); }
+    if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * os, H * os); ctx.drawImage(fx, 0, 0, W * os, H * os); }
+    else { ctx.drawImage(buf, dx, dy, W * os, H * os); ctx.drawImage(fx, dx, dy, W * os, H * os); }
     ctx.restore();
     C = bx;
     return { headTop: hy, headX: hx, headW: hw, gy };
@@ -449,6 +485,16 @@ window.PX = (() => {
     charm: ['....g....', '...g.g...', '....g....', '...ccc...', '..ccwcc..', '..ccccc..', '..ccccc..', '...ccc...', '.........'],
     feather: ['.......w.', '......ww.', '.....wws.', '....wws..', '...wws...', '..wws....', '.wws.....', '.s.......', 's........'],
     potion: ['...nnn...', '...www...', '...w.w...', '..wcccw..', '.wcccccw.', '.wcwcccw.', '.wcccccw.', '..wwwww..', '.........'],
+    fruit_bara: ['....ke...', '..cckcc..', '.c.ccc.c.', 'cc.....cc', '.ccc.ccc.', 'cc.....cc', '.c.ccc.c.', '..cc.cc..', '.........'],
+    fruit_gomu: ['.....kke.', '....k....', '..cdcc...', '.cdccdc..', '.ccdccc..', '..cccdc..', '.dccdccc.', '.ccdcccd.', '..ccccc..'],
+    fruit_suna: ['..eke....', '...k.....', '.ccccccc.', '..cdcdc..', '...cdc...', '....c....', '...cwc...', '..cwcdc..', '.ccccccc.'],
+    fruit_hie: ['....k..e.', '....ke...', '..w.c.w..', '..cwcwc..', 'w.cccdc.w', '.cwcdcwc.', '..cdcwc..', '...cdc...', '....c....'],
+    fruit_mera: ['......ke.', '.....k...', '....cy...', '...ccy...', '..cycyc..', '.ccyywcc.', '.cdywydc.', '..cdydc..', '...ddd...'],
+    fruit_goro: ['..e......', '..kk.....', '...cccc..', '..cwcc...', '.cwcd....', '.cccccc..', '...dcwc..', '..dcw....', '..dc.....'],
+    fruit_gura: ['....ek...', '....k....', '..cckcc..', '.cc.kccc.', 'cc.kccccc', 'ccc.k.ccc', 'cck..kccc', '.cckcccc.', '..ccccc..'],
+    fruit_ope: ['..e...e..', '..k...k..', '...k.k...', '.cck.ccc.', 'ccwccwccc', 'cwwwdwdcc', 'ccwccwccc', '.cdcccdc.', '..c...c..'],
+    fruit_tori: ['....k....', '...eke...', 'c...c...c', 'cd.cyc.dc', 'ccdcccdcc', '.cwcdcwc.', '..cdcdc..', '...cyc...', '....y....'],
+    fruit_neko: ['.....ke..', '....k....', '.cc...cc.', '.ccccccc.', 'cckcckccc', 'ccccccckc', 'ckcckcccc', '.cccccck.', '..ckccc..'],
     fruit: ['....ke...', '...ke....', '..ccccc..', '.cdcccdc.', 'cccdcdccc', 'cdcccccdc', 'cccdcdccc', '.cdcccdc.', '..ccccc..'],
     bomb: ['......o..', '.....n.y.', '....n....', '..kkkk...', '.kSkkkk..', '.kkkkkk..', '.kkkkkk..', '..kkkk...', '.........'],
     wood: ['.........', '.........', 'nnnnnnnn.', 'nNnnnnnNn', 'nnnnnnnn.', '.nnnnnnnn', '.nNnnnnNn', '.nnnnnnnn', '.........'],
@@ -469,11 +515,12 @@ window.PX = (() => {
     const n = 20, c = mk(n * scale, n * scale), x = c.getContext('2d');
     const t = mk(n, n), tx = t.getContext('2d');
     const prev = C; C = tx;
+    if (kind === 'katana2' || kind === 'katana3') { blade(4, 16, -45, 14); blade(16, 16, -135, 14, BLADES[1], HILTS[1]); if (kind === 'katana3') blade(16, 9, 180, 12, BLADES[2], HILTS[2]); }
     const k = { katana: [4, 16, -45], cutlass: [5, 15, -45], greatsword: [4, 16, -45], daggers: [5, 14, -45], staff: [9, 11, -45], spear: [8, 12, -45], pistol: [6, 10, 0], rifle: [6, 13, -30], slingshot: [10, 15, -90], knuckles: [10, 10, 0], unarmed: [10, 10, 0] }[kind] || [10, 10, 0];
     if (kind === 'unarmed') { tx.fillStyle = '#e9b98f'; tx.fillRect(7, 7, 6, 6); tx.fillStyle = '#c8986a'; tx.fillRect(7, 9, 6, 1); tx.fillRect(9, 7, 1, 2); tx.fillRect(11, 7, 1, 2); }
     else if (kind === 'daggers') { weapon('daggers', 5, 15, -60, [9, 16, -30]); }
     else if (kind === 'knuckles') { tx.fillStyle = '#e8dcc0'; tx.fillRect(6, 7, 8, 6); tx.fillStyle = '#b8a88a'; tx.fillRect(6, 9, 8, 1); tx.fillRect(6, 11, 8, 1); }
-    else weapon(kind, k[0], k[1], k[2]);
+    else if (kind !== 'katana2' && kind !== 'katana3') weapon(kind, k[0], k[1], k[2]);
     C = prev;
     // outline
     const im = tx.getImageData(0, 0, n, n), d = im.data, o = new Uint8ClampedArray(d);
@@ -486,7 +533,7 @@ window.PX = (() => {
   const tmp = mk(W, H), tctx = tmp.getContext('2d');
   function thumb(s, crop = 'body', size = 64, o = {}) {
     tctx.clearRect(0, 0, W, H);
-    const m = draw(tctx, o.keepWeapon ? s : { ...s, weapon: 'unarmed' }, { pose: o.pose || 'idle', t: o.t || 0, dir: 0 });
+    const m = draw(tctx, o.keepWeapon ? s : { ...s, weapon: 'unarmed' }, { pose: o.pose || 'idle', t: o.t || 0, dir: 0, flat: true });
     const c = mk(size, size), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
     if (crop === 'head') { const sz = 22, cxh = m.headX + m.headW / 2, sy = Math.max(0, m.headTop - 5); x.drawImage(tmp, Math.round(cxh - sz / 2), sy, sz, sz, 0, 0, size, size); }
     else { const top = Math.max(0, m.headTop - 6), hgt = m.gy + 2 - top, wdt = Math.max(hgt * 0.8, 30); x.drawImage(tmp, Math.round(24 - wdt / 2), top, wdt, hgt, (size - size * wdt / hgt) / 2, 0, size * wdt / hgt, size); }

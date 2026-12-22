@@ -6,6 +6,7 @@ The internal ids (`tide`, `pelt`, `dawn`, `brute`…) are the old names on purpo
 
 - `data.js`: every race, homeland, background, profession, fighting style, weapon, gift and look option (add entries here to add content)
 - `sprite.js`: procedural pixel character renderer (4 views, idle/walk/attack/guard poses per style) and icons
+- `anims.js`: combat animations, one set per fighting style (stance, walk, run, guard, combo, heavy, dodge attack, counter, skill) and the poses of the fruit abilities. Hitboxes read `arc`, `sweep`, `hits` and `radius` from the same clip that is drawn
 - `creator.js`: the menu (keyboard + controller navigation, stats, summary, saving)
 
 The finished character is saved in the browser (`localStorage["mds.player"]`).
@@ -18,12 +19,15 @@ The old version with islands is in branch `v1-isole`.
 - `items.js`: item database, rarity, equip slots, load bands, loot tables, `Inventory` (stacking, equipment, Berry transactions `earn`/`spend`)
 - `inventory-ui.js`: Inventory (I) and Equipment (B) screens
 - `progression.js`: levels, attribute caps, level cost formula, soft-capped stat formulas and attribute perks (balance here)
-- `levelup-ui.js`: Level Up and Character (C) screens; the Training Post on the island opens Level Up
+- `levelup-ui.js`: Level Up and Character (K) screens; the Training Post on the island opens Level Up
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied.
 
 ## One Piece systems
-- `combat-data.js` → `FRUITS` (7 Devil Fruits: numbers, cooldowns, colors), `HAKI` (Willpower needed, duration), `POSTERS` (bounties that print a new poster), `bounty` on each enemy
+- `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
+- `combat-data.js` → `RACE_BODY`, `RACE_FLAME` (Giant, Oni, Lunarian, Seraphim), `STYLE_SKILLS`, `EXTRA` (dodge attack and counter), `WEAPONS.katana2/katana3` (two and three swords)
+- `data.js` → `UNLOCKS`: how locked races open. Counters live in `localStorage["mds.unlocks"]`, shared by all pirates of that browser
+- `combat-data.js` → `HAKI` (Willpower needed, duration), `POSTERS` (bounties that print a new poster), `bounty` on each enemy
 - `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
 

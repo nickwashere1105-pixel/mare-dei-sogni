@@ -24,6 +24,7 @@ window.ITEMS = (() => {
   ];
   const SLOTS = [
     { id: 'main', name: 'Main Hand', accepts: ['weapon'] }, { id: 'off', name: 'Off-Hand', accepts: ['weapon'], note: 'Swap with the mouse wheel / D-pad ← →' },
+    { id: 'third', name: 'Third Sword', accepts: ['weapon'], kind: 'katana', note: 'Held between the teeth: Santoryu only' },
     { id: 'head', name: 'Head', accepts: ['armor'], part: 'head' }, { id: 'body', name: 'Body', accepts: ['armor'], part: 'body' }, { id: 'legs', name: 'Legs', accepts: ['armor'], part: 'legs' },
     { id: 'acc1', name: 'Accessory 1', accepts: ['accessory'] }, { id: 'acc2', name: 'Accessory 2', accepts: ['accessory'] },
     { id: 'q1', name: 'Quick Item 1', accepts: ['consumable'], quick: 0 }, { id: 'q2', name: 'Quick Item 2', accepts: ['consumable'], quick: 1 },
@@ -35,12 +36,12 @@ window.ITEMS = (() => {
   const LIST = [
     W('cutlass', 'Rusty Cutlass', 'cutlass', 'cutlass', 'Sword', 100, 'Medium', 20, 4, { str: 'C', dex: 'D' }, 'common', 'A curved ship\'s blade, flaked with rust. Heavier than it looks.'),
     W('katana', 'Basic Katana', 'katana', 'katana', 'Sword', 95, 'Fast', 18, 3.5, { str: 'D', dex: 'C', tec: 'C' }, 'common', 'A plain, well-balanced single-edged blade. Nothing special, but it will not betray you.'),
-    W('ironkatana', 'Yubashiri', 'katana', 'katana', 'Sword', 112, 'Fast', 19, 4, { str: 'D', dex: 'C', tec: 'B' }, 'uncommon', 'A light, sharp Wazamono. Rewards a practiced hand more than a strong one.', { upgrade: 1 }),
+    W('ironkatana', 'Yubashiri', 'katana', 'katana', 'Sword', 112, 'Fast', 19, 4, { str: 'D', dex: 'C', tec: 'B' }, 'uncommon', 'A light, sharp Wazamono. Rewards a practiced hand more than a strong one.', { upgrade: 1, blade: '#c8d4ee' }),
     W('daggers', 'Dual Daggers', 'daggers', 'daggers', 'Sword', 68, 'Very fast', 12, 2.5, { dex: 'B', tec: 'D' }, 'common', 'A matched pair of short blades. Each hit is small; there are many hits.'),
     W('saber', 'Zanbato', 'greatsword', 'greatsword', 'Heavy Sword', 128, 'Slow', 26, 7, { str: 'B', dex: 'E' }, 'uncommon', 'A blade made to cut the horse and the rider together. Marines use it on doors.'),
     W('greatsword', 'Chipped Greatsword', 'greatsword', 'greatsword', 'Heavy Sword', 138, 'Slow', 30, 9, { str: 'B', end: 'E' }, 'common', 'A slab of notched iron taken from a wreck. More club than sword.'),
     W('tidecaller', 'Nidai Kitetsu', 'katana', 'katana', 'Sword', 118, 'Fast', 18, 4.5, { dex: 'C', tec: 'C', wil: 'C' }, 'epic', 'A cursed blade of the Kitetsu line. It drinks a little of everything it cuts, and gives some of it back to you.',
-      { passive: 'Heals 6 HP on every hit.', lifeOnHit: 6, skill: { name: 'Cursed Moon Slash', kind: 'spin', m: 2.4, wu: .28, act: .2, rec: .42, stam: 30, stag: 50, lunge: 0, radius: 40 } }),
+      { blade: '#b8e0d0', passive: 'Heals 6 HP on every hit.', lifeOnHit: 6, skill: { name: 'Cursed Moon Slash', kind: 'spin', m: 2.4, wu: .28, act: .2, rec: .42, stam: 30, stag: 50, lunge: 0, radius: 40 } }),
     W('staff', 'Wooden Staff', 'staff', 'staff', 'Polearm', 80, 'Medium', 16, 3, { str: 'D', dex: 'D', tec: 'C' }, 'common', 'A long oak staff, polished by years of hands.'),
     W('spear', 'Iron Spear', 'spear', 'spear', 'Polearm', 98, 'Medium', 20, 5, { str: 'C', dex: 'C' }, 'common', 'An iron head on an ash shaft. Simple and deadly at range.'),
     W('brass', 'Brass Knuckles', 'knuckles', 'knuckles', 'Fist', 74, 'Very fast', 11, 1, { str: 'C', dex: 'C' }, 'uncommon', 'Heavy brass rings for each finger. Every punch lands like a hammer.'),
@@ -94,7 +95,7 @@ window.ITEMS = (() => {
     C('smoke', 'Smoke Star', 'common', 'A sniper’s pellet packed with soot and pepper.', 'Enemies nearby lose track of you for 5 s.', { kind: 'smoke', time: 0.3, dur: 5, radius: 130, cooldown: 8 }, ['bomb']),
   );
   // ---------- Devil Fruits (powers and numbers are in combat-data.js) ----------
-  for (const f of Object.values(window.COMBAT.FRUITS)) LIST.push(C('fruit_' + f.id, f.name, f.rarity, f.desc, `Eat it to gain its power for good: ${f.power} (${f.info}) ${f.passive} One per life: a second fruit would kill you, and the sea will hate you forever.`, { kind: 'fruit', fruit: f.id, time: 1.4 }, ['fruit', { c: f.color, d: f.dark }], { stack: 1, weight: 0.3 }));
+  for (const f of Object.values(window.COMBAT.FRUITS)) LIST.push(C('fruit_' + f.id, f.name, f.rarity, f.desc, `${f.type}. Eat it to gain its power for good: ${f.moves.map((m) => m.name).join(', ')}. ${f.passive} One per life: a second fruit would kill you, and you will never swim again.`, { kind: 'fruit', fruit: f.id, time: 1.4 }, ['fruit_' + f.id, { c: f.color, d: f.dark }], { stack: 1, weight: 0.3 }));
   // ---------- materials / quest / misc ----------
   const M = (id, name, cat, rarity, desc, icon, extra = {}) => ({ id, name, cat, rarity, desc, icon, stack: cat === 'material' ? 999 : 1, weight: cat === 'material' ? 0.1 : 0.1, ...extra });
   LIST.push(
@@ -120,7 +121,7 @@ window.ITEMS = (() => {
 
   // ---------- loot tables (simple and configurable: guaranteed coins + independent chances) ----------
   const LOOT = {
-    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.12 }] },
+    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
     marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
     fruit_chest: { coins: [50, 90], drops: [{ pick: Object.keys(window.COMBAT.FRUITS).filter((k) => window.COMBAT.FRUITS[k].rarity !== 'legendary').map((k) => 'fruit_' + k), chance: 1 }] },
     scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }] },
@@ -155,7 +156,7 @@ window.ITEMS = (() => {
       this.changed(); return true;
     }
     slotOf(uid) { return Object.keys(this.equip).find((s) => this.equip[s] === uid) || null; }
-    canEquip(slotId, e) { const s = SLOTS.find((x) => x.id === slotId), it = this.def(e); if (!s || !it) return false; if (!s.accepts.includes(it.cat)) return false; if (s.part && it.part !== s.part) return false; return true; }
+    canEquip(slotId, e) { const s = SLOTS.find((x) => x.id === slotId), it = this.def(e); if (!s || !it) return false; if (!s.accepts.includes(it.cat)) return false; if (s.part && it.part !== s.part) return false; if (s.kind && it.kind !== s.kind) return false; return true; }
     setSlot(slotId, uid) {
       if (uid) { const e = this.get(uid); if (!this.canEquip(slotId, e)) return false; for (const s in this.equip) if (this.equip[s] === uid && s !== slotId && !SLOTS.find((x) => x.id === s).quick) this.equip[s] = null; if (SLOTS.find((x) => x.id === slotId).quick) for (const s of ['q1', 'q2', 'q3', 'q4']) if (this.equip[s] === uid) this.equip[s] = null; }
       this.equip[slotId] = uid || null; this.changed(); return true;

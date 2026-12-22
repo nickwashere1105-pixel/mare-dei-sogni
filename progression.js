@@ -33,7 +33,7 @@ window.PROG = (() => {
       regenTec:     { attr: 'tec', per: 0.004, max: 0.12, label: 'Stamina recovery' },           // + fraction
     },
     // race body multipliers (applied in the stat formula, never stored, so they can't stack on load)
-    raceMul: { seer: { hp: 0.95 }, cloud: { poise: 0.9 }, tide: { poise: 1.05 }, titan: { hp: 1.1 } },
+    raceMul: { seer: { hp: 0.95 }, cloud: { poise: 0.9 }, tide: { poise: 1.05 }, titan: { hp: 1.1, poise: 1.25 }, oni: { poise: 1.2 }, seraphim: { hp: 0.92 } },
     styleAdd: { heavy: { poise: 6 }, guardd: { poise: 4 } },
     critBase: 2.5,             // riposte multiplier before Technique
     staggerBase: 2.5,          // how much of your poise a hit must exceed (×) to stagger you

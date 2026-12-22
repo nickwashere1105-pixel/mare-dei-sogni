@@ -25,6 +25,8 @@ window.COMBAT = (() => {
   const mv = (m, wu, act, rec, stam, stag, lunge = 0, extra = {}) => ({ m, wu, act, rec, stam, stag, lunge, ...extra });
   const WEAPONS = {
     katana:     { range: 32, arc: 110, light: [mv(1, .11, .08, .22, 13, 12, 14), mv(1.05, .1, .08, .24, 13, 12, 14), mv(1.3, .15, .1, .32, 16, 20, 22)], heavy: mv(2.1, .42, .12, .42, 28, 38, 34), knock: 26 },
+    katana2:    { range: 31, arc: 120, light: [mv(.92, .1, .08, .16, 12, 10, 14), mv(.95, .09, .08, .16, 12, 10, 14), mv(1, .1, .08, .18, 13, 12, 14), mv(1.25, .12, .12, .2, 15, 14, 16), mv(1.75, .18, .12, .36, 20, 30, 22)], heavy: mv(2.3, .4, .14, .44, 32, 40, 32), knock: 22 },
+    katana3:    { range: 35, arc: 140, light: [mv(1.25, .16, .1, .26, 20, 20, 16), mv(1.3, .15, .1, .28, 20, 20, 16), mv(1.7, .2, .22, .32, 25, 26, 12), mv(2.3, .26, .16, .5, 31, 46, 28)], heavy: mv(3.1, .54, .18, .62, 42, 74, 40), knock: 34 },
     cutlass:    { range: 30, arc: 120, light: [mv(1, .13, .09, .24, 14, 14, 12), mv(1.15, .14, .09, .3, 16, 18, 16)], heavy: mv(2.2, .46, .12, .45, 30, 42, 30), knock: 30 },
     greatsword: { range: 38, arc: 140, light: [mv(1, .24, .12, .4, 22, 28, 10), mv(1.2, .26, .12, .46, 24, 32, 12)], heavy: mv(2.4, .62, .16, .6, 36, 70, 26, { armor: true }), knock: 46 },
     daggers:    { range: 22, arc: 90, light: [mv(1, .07, .06, .14, 9, 6, 10), mv(1, .07, .06, .14, 9, 6, 10), mv(1, .07, .06, .16, 9, 7, 12), mv(1.4, .1, .08, .26, 12, 14, 20)], heavy: mv(1.9, .3, .1, .34, 22, 22, 46), knock: 14 },
@@ -46,6 +48,16 @@ window.COMBAT = (() => {
     pole:    { skill: { name: 'Bisento Sweep', kind: 'spin', m: 2.0, wu: .3, act: .2, rec: .44, stam: 30, stag: 44, lunge: 0, radius: 48 }, mods: { range: 4 } },
     ranged:  { skill: { name: 'Piercing Star', kind: 'shot', m: 3.0, wu: .5, act: .04, rec: .5, stam: 26, stag: 60, lunge: 0 }, mods: {} },
   };
+  // one weapon skill per fighting style (missing ones use the family skill above)
+  const SK = (name, m, wu, act, rec, stam, stag, lunge, x = {}) => ({ name, kind: x.radius ? 'spin' : 'lunge', m, wu, act, rec, stam, stag, lunge, ...x });
+  const STYLE_SKILLS = {
+    twin: SK('Taka Nami', 2.7, .28, .16, .4, 32, 44, 60), santoryu: SK('Tatsu Maki', 3.5, .42, .5, .6, 44, 80, 0, { radius: 48 }), heavy: SK('Ship Splitter', 2.9, .5, .4, .55, 38, 90, 0, { radius: 48 }), katana: SK('Death Lion Song', 3.1, .5, .1, .6, 34, 50, 92),
+    boxer: SK('Dempsey Rush', 2.2, .2, .3, .36, 26, 40, 24), bruiser: SK('Bull Charge', 2.2, .34, .24, .5, 30, 90, 96, { armor: true }), counter: SK('Shigan: Spots', 2.3, .16, .4, .34, 26, 40, 20), guardd: SK('Tekkai: Goho', 2.1, .3, .12, .4, 24, 80, 16, { armor: true }), tidefist: SK('Karakusagawara Seiken', 2.4, .36, .14, .46, 30, 70, 0, { radius: 42 }),
+    windstep: { name: 'Rankyaku', kind: 'shot', m: 2, wu: .24, act: .05, rec: .36, stam: 26, stag: 36, lunge: 0, wave: true }, aerial: SK('Sky Wheel', 2.5, .34, .3, .5, 32, 60, 60), thrust: SK('Hakoku Thrust', 2.7, .36, .26, .44, 32, 44, 40), space: SK('Thunder Tempo', 2, .34, .3, .4, 28, 50, 0, { radius: 52 }),
+    flint: { name: 'Fire Star', kind: 'shot', m: 3, wu: .44, act: .04, rec: .5, stam: 26, stag: 60, lunge: 0 }, sling: { name: 'Special: Lead Star', kind: 'shot', m: 3.2, wu: .34, act: .04, rec: .34, stam: 22, stag: 40, lunge: 0 }, deadeye: { name: 'Weak Point', kind: 'shot', m: 3.6, wu: .75, act: .04, rec: .55, stam: 30, stag: 80, lunge: 0 },
+  };
+  // attack from a roll and counterattack after a parry or a perfect dodge
+  const EXTRA = { dodge: mv(1.15, .1, .1, .3, 13, 18, 18), counter: mv(1.5, .1, .1, .34, 12, 40, 16), counterTime: 0.9 };
   // light/heavy animation per weapon kind (sprite.js anim names)
   const ANIM = { katana: ['slash', 'heavy'], cutlass: ['slash', 'heavy'], greatsword: ['heavy', 'heavy'], daggers: ['flurry', 'flurry'], staff: ['sweep', 'thrust'], spear: ['thrust', 'sweep'], pistol: ['shoot', 'punch'], rifle: ['shoot', 'punch'], slingshot: ['shoot', 'punch'], knuckles: ['jab', 'slam'], unarmed: ['punch', 'slam'] };
 
@@ -66,23 +78,72 @@ window.COMBAT = (() => {
         look: { skin: 1, hair: 'short', hairColor: 1, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'jacket', clothColor: 5, clothHex: '#f0f3f6', trimHex: '#2f5fae', pantsHex: '#2f4f8e', acc: 'scarf' } },
     },
   };
-  // Devil Fruits: eaten once, for life. dmg grows with Willpower and level. shot = projectile, radius = all around, range/arc = in front.
-  // take = share of damage taken, slip = chance that a hit passes through (Logia bodies)
-  const F = (id, name, type, rarity, color, dark, power, info, passive, desc, move, fx = {}) => ({ id, name, type, rarity, color, dark, power, info, passive, desc, move, ...fx });
+  // DEVIL FRUITS: ten fruits, three abilities each (Z, X, C). Everything is data: change a number and the game follows.
+  // timing wu/act/rec, stam = stamina, stag = poise damage, cd = cooldown (s), cast = pose from anims.js, look = visual effect
+  // reach: range+arc (in front) · radius (all around) · hits = how many times during the active frames
+  // shot {speed, dist, size, n, spread, gap, back, pierce, boom} · lunge = rush forward · blink = teleport · zone {r, dur, every, m, ahead, v, delay, n, scatter}
+  // st = effect on enemies {stun, slow, burn (damage per second), pull, time} · buff {id, dur, atk, speed, take, slip, regen} · heal {frac, dur, allies}
+  // take = share of damage taken, slip = chance that a hit passes through you
+  const F = (id, name, type, rarity, color, dark, role, passive, desc, moves, fx = {}) => ({ id, name, type, rarity, color, dark, role, passive, desc, moves, awakening: null, ...fx });
+  const M = (name, info, cast, look, dmg, [wu, act, rec], stam, stag, cd, x = {}) => ({ name, info, cast, look, dmg, wu, act, rec, stam, stag, cd, ...x });
   const FRUITS = Object.fromEntries([
-    F('bara', 'Bara Bara no Mi', 'Paramecia', 'rare', '#e0562a', '#a8301a', 'Bara Bara Ho', 'your fist flies off and comes from far away.', 'Your body splits apart: blades hurt you 25% less.', 'An orange fruit covered in swirls. Whoever eats it can be cut into pieces and feel nothing.', { dmg: 150, wu: .22, act: .05, rec: .3, stam: 20, stag: 34, cd: 4, shot: { speed: 380, dist: 170, size: 5 } }, { take: 0.75 }),
-    F('gomu', 'Gomu Gomu no Mi', 'Paramecia', 'epic', '#8a4ac8', '#5a2a92', 'Gomu Gomu no Pistol', 'a stretched punch that hits everything in a long line.', 'Rubber body: you take 12% less damage.', 'A purple fruit covered in swirls. It tastes horrible. It makes your body stretch like rubber.', { dmg: 200, wu: .3, act: .12, rec: .34, stam: 24, stag: 55, cd: 5, range: 112, arc: 30, knock: 60 }, { take: 0.88 }),
-    F('suna', 'Suna Suna no Mi', 'Logia', 'epic', '#d8b05a', '#9a7428', 'Desert Spada', 'a blade of sand that cuts through a whole line of enemies.', 'Body of sand: 15% of hits pass through you.', 'A dry, heavy fruit. Sand runs out of it when you shake it.', { dmg: 190, wu: .34, act: .05, rec: .4, stam: 26, stag: 40, cd: 6, shot: { speed: 340, dist: 230, size: 8 }, pierce: true }, { slip: 0.15 }),
-    F('hie', 'Hie Hie no Mi', 'Logia', 'epic', '#8ad8f0', '#3a92c0', 'Ice Age', 'everything around you freezes and stops.', 'Body of ice: 15% of hits pass through you.', 'A pale blue fruit, so cold that it burns your fingers.', { dmg: 140, wu: .4, act: .14, rec: .42, stam: 30, stag: 200, cd: 10, radius: 78 }, { slip: 0.15 }),
-    F('mera', 'Mera Mera no Mi', 'Logia', 'epic', '#f07a2a', '#c0301a', 'Hiken', 'a fist of fire as big as a boat.', 'Body of flame: 15% of hits pass through you.', 'A fruit shaped like a flame. It is warm, and it never cools down.', { dmg: 240, wu: .42, act: .05, rec: .44, stam: 32, stag: 60, cd: 8, shot: { speed: 300, dist: 240, size: 13 }, pierce: true }, { slip: 0.15 }),
-    F('goro', 'Goro Goro no Mi', 'Logia', 'epic', '#f2dc4a', '#b08a1a', 'El Thor', 'lightning falls on everything around you.', 'Body of lightning: 15% of hits pass through you.', 'A yellow fruit that crackles in your hand. The people of the sky called its owner a god.', { dmg: 260, wu: .55, act: .12, rec: .5, stam: 36, stag: 70, cd: 10, radius: 66 }, { slip: 0.15 }),
-    F('gura', 'Gura Gura no Mi', 'Paramecia', 'legendary', '#e8e8f0', '#8a92a8', 'Kaishin', 'you punch the air, and the air breaks.', 'Quake body: nothing staggers you while you use it.', 'A white fruit, heavy as an anvil. They say its power can destroy the world.', { dmg: 380, wu: .7, act: .16, rec: .6, stam: 45, stag: 140, cd: 16, radius: 104, armor: true }),
+    F('bara', 'Bara Bara no Mi', 'Paramecia', 'rare', '#f07a3a', '#a8301a', 'Tricks and range', 'Your body splits apart: blades hurt you 25% less.', 'An orange fruit already cut into slices. Whoever eats it can be cut into pieces and feel nothing.', [
+      M('Bara Bara Ho', 'Your fist flies off, hits, and hits again on the way back.', 'fist', 'hand', 95, [.2, .05, .28], 16, 22, 4, { shot: { speed: 330, dist: 130, size: 5, back: true, pierce: true } }),
+      M('Bara Bara Festival', 'Your body flies apart in every direction: for 3 seconds most hits find nothing.', 'focus', 'parts', 60, [.22, .3, .3], 26, 26, 12, { radius: 46, hits: 2, buff: { id: 'split', dur: 3, slip: 0.65, speed: 1.12 } }),
+      M('Bara Bara Cannonball', 'A volley of fists, feet and elbows that all come back to you.', 'push', 'hand', 56, [.42, .3, .5], 36, 24, 19, { shot: { speed: 360, dist: 170, size: 5, n: 7, spread: 62, gap: .04, back: true, pierce: true } })], { take: 0.75 }),
+    F('gomu', 'Gomu Gomu no Mi', 'Paramecia', 'epic', '#8a4ac8', '#5a2a92', 'Long melee', 'Rubber body: you take 12% less damage.', 'A purple, lumpy fruit. It tastes horrible. It makes your body stretch like rubber.', [
+      M('Gomu Gomu no Pistol', 'A stretched punch that hits everything in a long line.', 'fist', 'arm', 135, [.26, .12, .3], 18, 40, 4.5, { range: 112, arc: 26, knock: 60 }),
+      M('Gomu Gomu no Rocket', 'You throw yourself forward like a slingshot and crash into whatever is there.', 'rush', 'trail', 120, [.3, .22, .3], 24, 60, 9, { lunge: 150, radius: 24, knock: 60, safe: true }),
+      M('Gomu Gomu no Gatling', 'So many punches that they look like a wall.', 'gatling', 'fists', 40, [.36, .95, .5], 40, 12, 20, { range: 62, arc: 70, hits: 9, knock: 8 })], { take: 0.88 }),
+    F('suna', 'Suna Suna no Mi', 'Logia', 'epic', '#d8b05a', '#9a7428', 'Control and drain', 'Body of sand: 15% of hits pass through you.', 'A dry fruit shaped like an hourglass. Sand runs out of it when you shake it.', [
+      M('Desert Spada', 'A blade of sand that runs along the ground and cuts a whole line.', 'slam', 'sandblade', 120, [.28, .05, .34], 20, 30, 5, { shot: { speed: 300, dist: 210, size: 9, pierce: true } }),
+      M('Sables', 'A sandstorm walks forward and drags enemies inside it.', 'raise', 'tornado', 34, [.36, .1, .34], 30, 8, 14, { zone: { r: 46, dur: 3.2, every: .4, ahead: 40, v: 46 }, st: { pull: 60, slow: .5, time: .8 } }),
+      M('Desert Girasole', 'The ground turns into quicksand and drinks the life out of everything on it.', 'slam', 'quicksand', 62, [.55, .2, .55], 40, 30, 23, { zone: { r: 84, dur: 3, every: .6, ahead: 0 }, st: { slow: .25, time: .9 }, drain: 0.25 })], { slip: 0.15 }),
+    F('hie', 'Hie Hie no Mi', 'Logia', 'epic', '#8ad8f0', '#3a92c0', 'Freezing', 'Body of ice: 15% of hits pass through you.', 'A pale blue crystal of a fruit, so cold that it burns your fingers.', [
+      M('Ice Block: Partisan', 'Three spears of ice. They slow whoever they hit.', 'push', 'ice', 58, [.24, .05, .3], 18, 14, 5, { shot: { speed: 360, dist: 190, size: 5, n: 3, spread: 24 }, st: { slow: .55, time: 2.5 } }),
+      M('Ice Time', 'You grab the air in front of you and it freezes solid for 2 seconds.', 'claw', 'freeze', 70, [.32, .12, .36], 28, 20, 13, { range: 44, arc: 90, st: { stun: 2.2, ice: 1 } }),
+      M('Ice Age', 'Everything around you becomes a field of ice.', 'slam', 'icefield', 150, [.6, .16, .6], 42, 60, 24, { radius: 96, st: { stun: 2.6, ice: 1 }, zone: { r: 96, dur: 4, every: 9, ahead: 0, m: 0, slow: 1 } })], { slip: 0.15 }),
+    F('mera', 'Mera Mera no Mi', 'Logia', 'epic', '#f0702a', '#c0301a', 'Fire and burning', 'Body of flame: 15% of hits pass through you.', 'A fruit like the flame of a torch. It is warm, and it never cools down.', [
+      M('Higan', 'Bullets of fire from your fingertips.', 'push', 'fire', 34, [.18, .35, .26], 18, 8, 5, { shot: { speed: 420, dist: 190, size: 3, n: 5, spread: 14, gap: .07 }, st: { burn: 10, time: 2 } }),
+      M('Enkai: Hibashira', 'A pillar of fire rises around you and pushes everyone away.', 'raise', 'pillar', 110, [.34, .22, .4], 30, 50, 12, { radius: 50, hits: 2, knock: 70, st: { burn: 14, time: 3 } }),
+      M('Hiken', 'A fist of fire as big as a boat.', 'fist', 'fire', 250, [.55, .06, .6], 40, 60, 21, { shot: { speed: 280, dist: 250, size: 15, pierce: true }, st: { burn: 18, time: 3 } })], { slip: 0.15 }),
+    F('goro', 'Goro Goro no Mi', 'Logia', 'epic', '#f2dc4a', '#b08a1a', 'Speed and burst', 'Body of lightning: 15% of hits pass through you.', 'A yellow zigzag that crackles in your hand. In the sky they called its owner a god.', [
+      M('Sango', 'A discharge that jumps from one enemy to the next.', 'push', 'chain', 85, [.18, .05, .26], 20, 20, 5.5, { chain: { n: 4, first: 130, next: 90 } }),
+      M('Kari', 'You become lightning and appear somewhere else, and the air explodes behind you.', 'rush', 'flash', 95, [.12, .08, .22], 24, 34, 8, { blink: 115, radius: 34, from: true }),
+      M('El Thor', 'The sky opens. Five bolts fall around your target.', 'raise', 'storm', 120, [.65, .3, .6], 44, 40, 24, { zone: { r: 30, dur: .12, every: 9, ahead: 90, aim: true, n: 5, scatter: 44, gap: .16 } })], { slip: 0.15 }),
+    F('gura', 'Gura Gura no Mi', 'Paramecia', 'legendary', '#e8e8f0', '#8a92a8', 'Raw power', 'Quake body: nothing staggers you while you use it.', 'A white fruit with a crack that never closes, heavy as an anvil. They say its power can destroy the world.', [
+      M('Kabutowari', 'You hit the air, and the air breaks in front of you.', 'fist', 'crack', 150, [.38, .1, .4], 24, 80, 7, { range: 60, arc: 80, knock: 80, armor: true }),
+      M('Shima Yurashi', 'You grab the island and shake it: nobody nearby can stand.', 'twist', 'shake', 46, [.5, .3, .5], 34, 30, 16, { zone: { r: 120, dur: 2.4, every: .6, ahead: 0 }, st: { slow: .4, time: .9 }, armor: true }),
+      M('Kaishin', 'Both fists on the sky. The world cracks.', 'push', 'quake', 330, [.85, .18, .8], 50, 160, 28, { radius: 112, knock: 110, armor: true })]),
+    F('ope', 'Ope Ope no Mi', 'Paramecia', 'epic', '#e04a5a', '#a01a30', 'Skill and position', 'A surgeon’s hands: healing items work 15% better.', 'Two red fruits on one stem, each with a white cross. Kings have paid billions for it.', [
+      M('Room', 'A dome where you are the surgeon. Inside it the other two abilities become much stronger.', 'stance', 'dome', 0, [.24, .1, .2], 20, 0, 12, { buff: { id: 'room', dur: 9, speed: 1.05 }, zone: { r: 104, dur: 9, every: 99, ahead: 0, m: 0 } }),
+      M('Shambles', 'You swap place with the space behind your target. Longer reach inside the Room.', 'focus', 'swap', 60, [.14, .08, .22], 22, 30, 7, { blink: 80, behind: true, room: { blink: 170 }, radius: 26, st: { stun: .9 } }),
+      M('Gamma Knife', 'A blade of light that cuts only the inside. Ignores defense.', 'fist', 'gamma', 210, [.5, .1, .6], 40, 90, 20, { range: 34, arc: 60, lunge: 16, pure: true, room: { dmg: 350 } })], { heal: 1.15 }),
+    F('tori', 'Tori Tori no Mi, Model: Phoenix', 'Mythical Zoan', 'legendary', '#3ab0f0', '#1a5ac0', 'Healing and support', 'Blue flames: you slowly regain health out of danger.', 'A fruit that opens like two wings. The flame inside gives no heat, and closes wounds.', [
+      M('Phoenix Talon', 'A diving kick with claws of blue fire.', 'talon', 'bluetrail', 115, [.22, .18, .3], 20, 40, 5.5, { lunge: 84, range: 34, arc: 110, safe: true }),
+      M('Flames of Restoration', 'Blue fire closes the wounds of everyone around you.', 'focus', 'bluefire', 0, [.45, .2, .4], 32, 0, 18, { heal: { frac: .32, dur: 3, r: 70 } }),
+      M('Phoenix Form', 'Wings for 10 seconds: faster, steady healing, and a blast when they open.', 'raise', 'phoenix', 130, [.5, .2, .4], 40, 50, 30, { radius: 60, knock: 80, form: 'phoenix', buff: { id: 'phoenix', dur: 10, speed: 1.16, regen: 9, take: .9 } })], { calm: 3 }),
+    F('neko', 'Neko Neko no Mi, Model: Leopard', 'Zoan', 'epic', '#e8b03a', '#a87018', 'Hunting and melee', 'Hunter’s body: your normal attacks deal 5% more damage.', 'A golden fruit with dark spots that seem to watch you. Killers are very fond of it.', [
+      M('Rankyaku: Gaicho', 'A kick so fast that the air cuts.', 'talon', 'crescent', 110, [.22, .05, .3], 18, 24, 5, { shot: { speed: 340, dist: 170, size: 11, pierce: true } }),
+      M('Leopard Form', 'Fur, claws and tail for 14 seconds: more damage and speed, less defense.', 'stance', 'beast', 50, [.3, .1, .2], 28, 40, 24, { radius: 34, form: 'leopard', buff: { id: 'leopard', dur: 14, atk: 1.2, speed: 1.14, take: 1.12 } }),
+      M('Rokuogan', 'Both fists on the enemy’s chest. The shock goes straight through.', 'push', 'shock', 270, [.48, .08, .6], 42, 120, 22, { range: 38, arc: 60, lunge: 20, knock: 130 })], { melee: 1.05 }),
   ].map((f) => [f.id, f]));
+  // using abilities trains the fruit: each level = +6% damage and -4% cooldown. Awakening will start from the last level (not in the game yet).
+  const MASTERY = { xp: [40, 120, 260, 480], dmg: 0.06, cd: 0.04 };
+  // damage of an ability = dmg × (base + Willpower·wil + level·lv)
+  const FRUIT_SCALE = { base: 0.72, wil: 0.022, lv: 0.006 };
+
+  // RACES: bodies and flames. take = damage taken, drain/rest = flame spent and regained per second (100 = full)
+  const RACE_BODY = { titan: { scale: 1.4, r: 8, reach: 1.25, speed: 0.9, dodgeCost: 1.15, load: 8 }, oni: { melee: 1.08, dodge: 0.88 } };
+  const RACE_FLAME = {
+    lunarian: { name: 'Lunarian Flame', cd: 2.5, drain: 5, rest: 8, on: { take: 0.72, speed: 0.92, burn: 8 }, off: { take: 1.1, speed: 1.07, atk: 1.08 }, fire: 1.1 },
+    seraphim: { name: 'Flame Defense', cd: 3.5, drain: 9, rest: 7, on: { take: 0.62, speed: 0.86 }, off: {}, burst: { dur: 4, atk: 1.18, speed: 1.16 } },
+  };
   // Haki awakens with Willpower. Observation always works; Armament is switched on; the Supreme King's is released while Armament is on.
   const HAKI = { observation: 12, armament: 15, conqueror: 22, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, sight: 190 };
   const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();
