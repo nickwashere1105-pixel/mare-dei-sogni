@@ -23,6 +23,13 @@ The old version with islands is in branch `v1-isole`.
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied.
 
+## Places
+- `places.js`: the rules. `PLACES.add({ id, name, make })` registers an island or a room, `PLACES.door({ … })` a way between two of them (fields and locks are described in the file). `TILES`: what each ground is (walkable, sea, wall, stairs); a second map gives every tile a level, 0-3. Levels only meet on stairs. Bridges cross water and gaps, never ground you can also walk on
+- `game.js`, section PLACES: `travel(to, door)` fades out, `setPlace` changes the island, fades in. Dawn Island is the place `dawn`: it is built by the same code as before and only registered. Saves have two new fields, `at` (place and door) and `places` (seen, flags); a save without them starts on Dawn Island
+- Online the host leads: guests cannot open doors, they receive `go` and follow; whoever joins later is brought to the host's place
+- `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
+- `node tools/check_places.js` checks grounds, stairs, doors and locks
+
 ## Sabaody Archipelago (in preparation)
 - `sabaody-data.js`: the 79 groves, the six districts, the landmarks and a draft of the sections you will walk on. `game.html` does not load it yet. `node tools/check_sabaody.js` checks it
 
