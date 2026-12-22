@@ -35,14 +35,23 @@
     return out;
   }
   const attrs = () => { const b = baseAttrs(), o = {}; for (const a of CC.ATTRS) o[a.id] = b[a.id] + S.alloc[a.id]; return o; };
+  // skin numbers: 0-6 human tones, then Fish-Man (7-10), then Oni (11-14)
+  const ALL_SKIN = CC.LOOK.skin.concat(CC.LOOK.skinTide, CC.LOOK.skinOni), nS = CC.LOOK.skin.length, nT = CC.LOOK.skinTide.length, upTo = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
+  const skinsOf = (race) => (race === 'oni' ? [...upTo(nS + nT, ALL_SKIN.length), ...upTo(0, nS)] : race === 'lunarian' || race === 'seraphim' ? [5, 4, 6, 3] : race === 'tide' ? [...upTo(nS, nS + nT), ...upTo(0, nS)] : upTo(0, nS));
+  // locked races: the counters are written by the game (see countFor in game.js)
+  const unlocks = () => { try { return JSON.parse(localStorage.getItem('mds.unlocks')) || {}; } catch (e) { return {}; } };
+  const locked = (r) => !!r.unlock && !(unlocks().open || {})[r.unlock];
+  const lockText = (r) => { const U = CC.UNLOCKS[r.unlock], n = Math.min(U.need, ((unlocks().counts || {})[U.counter]) || 0); return `${U.text} (${n} / ${U.need})`; };
+  const bladesOf = (st, w) => (w.id === 'katana' ? st.blades || 1 : 1), kindOf = (style, weapon) => { const n = bladesOf(styleOf(style), weaponOf(weapon)); return weaponOf(weapon).kind + (n > 1 ? n : ''); };
   function enforce() {
     // fighting style requirements
     if (!styleAllowed(styleOf(S.style))) { toast(`${styleOf(S.style).name} needs Fish-Man blood or dojo training. Switched to Pirate Brawler.`); S.style = 'bare'; }
     // weapon compatibility
     const st = styleOf(S.style);
     if (!st.weapons.includes(S.weapon)) { const w = weaponOf(st.weapons[0]); toast(`${weaponOf(S.weapon).name} doesn't fit ${st.name}. Equipped ${w.name}.`); S.weapon = w.id; }
-    // tide skin tones
-    if (S.race !== 'tide' && S.look.skin >= CC.LOOK.skin.length) S.look.skin = 2;
+    // every race has its own skin tones
+    if (locked(byId(CC.RACES, S.race))) S.race = 'human';
+    if (!skinsOf(S.race).includes(S.look.skin)) S.look.skin = skinsOf(S.race)[0];
     // point budget and caps
     const b = baseAttrs();
     for (const a of CC.ATTRS) { S.alloc[a.id] = Math.max(0, Math.min(S.alloc[a.id], CC.ATTR_CAP - b[a.id])); }
@@ -50,18 +59,19 @@
   }
 
   const GRADE = { S: 1.2, A: 1, B: 0.8, C: 0.6, D: 0.4, E: 0.2 };
+  const PROG_RACE = { seer: { hp: 0.95 }, titan: { hp: 1.1, poise: 1.25 }, oni: { poise: 1.2 }, seraphim: { hp: 0.92 } }; // same numbers as raceMul in progression.js
   function derived() {
     const A = attrs(), w = weaponOf(S.weapon), cl = lookOpt('clothes', S.look.clothes), g = byId(CC.GIFTS, S.gift), st = styleOf(S.style);
-    const hpMul = S.race === 'seer' ? 0.95 : 1;
+    const rm = PROG_RACE[S.race] || {}, hpMul = rm.hp || 1, nb = bladesOf(st, w);
     const hp = Math.round((300 + A.vit * 24) * hpMul);
     const stamina = 70 + A.end * 4;
-    const maxLoad = +(20 + A.end * 1.5 + A.str * 0.6).toFixed(1);
-    const load = +(w.weight + cl[2] + g.weight + 1).toFixed(1);
+    const maxLoad = +(20 + A.end * 1.5 + A.str * 0.6 + (S.race === 'titan' ? 8 : 0)).toFixed(1);
+    const load = +(w.weight * nb + cl[2] + g.weight + 1).toFixed(1);
     let sc = 0; for (const [k, gr] of Object.entries(w.scale)) sc += GRADE[gr] * A[k] * 1.6;
-    const atk = Math.round(w.dmg + sc);
+    const atk = Math.round(w.dmg * (1 + 0.18 * (nb - 1)) + sc);
     const def = Math.round(30 + A.vit * 1.5 + A.str + A.end * 0.5 + cl[3]);
     let poise = 5 + A.str * 0.6 + A.end * 0.4 + cl[4] + (S.style === 'heavy' ? 6 : 0) + (S.style === 'guardd' ? 4 : 0);
-    if (S.race === 'cloud') poise *= 0.9;
+    if (S.race === 'cloud') poise *= 0.9; poise *= rm.poise || 1;
     const pct = Math.round((load / maxLoad) * 100);
     const roll = pct < 30 ? 'Light' : pct < 70 ? 'Medium' : pct <= 100 ? 'Heavy' : 'Overloaded';
     let pot = A.wil <= 8 ? 1 : A.wil <= 10 ? 2 : A.wil <= 12 ? 3 : A.wil <= 15 ? 4 : 5; if (S.race === 'seer') pot = Math.min(5, pot + 1);
@@ -118,9 +128,10 @@
     }
     // shadow + character
     sx.fillStyle = 'rgba(0,0,0,.45)'; ellipse(30, 63, 9, 2);
-    let pose = view.pose; if (t < view.attackUntil) pose = 'attack';
-    const fs = { ...S, weapon: weaponOf(S.weapon).kind, anim: styleOf(S.style).anim };
-    PX.draw(sx, fs, { dir: view.dir, pose, t, x: 6, y: 63 - 61 });
+    let pose = view.pose; let clip, u; if (t < view.attackUntil) pose = 'attack';
+    if (pose === 'attack') { const set = ANIMS.setOf(S.style, kindOf(S.style, S.weapon)), list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], q = t / 620; clip = list[Math.floor(q) % list.length]; u = Math.min(3, (q % 1) * 3.2); }
+    const fs = { ...S, weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
+    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 6, y: 63 - 61 });
     // dust motes
     for (const d of dust) { d.y -= 0.02; if (d.y < 3) d.y = 52; const a = 0.25 + 0.25 * Math.sin(t / 500 + d.p); sx.fillStyle = `rgba(255,230,180,${a})`; sx.fillRect(Math.round(d.x + Math.sin(t / 2000 + d.p) * 2), Math.round(d.y), 1, 1); }
     const v = sx.createRadialGradient(30, 38, 18, 30, 38, 48); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.3)'); sx.fillStyle = v; sx.fillRect(0, 0, SW, SH);
@@ -171,7 +182,7 @@
   const modsText = (m) => Object.entries(m || {}).filter(([, v]) => v).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}`).join(' · ');
   const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
   const set = (fn, after) => () => { fn(); enforce(); saveDraft(); refresh(); after && after(); };
-  const look = (s = S) => ({ gender: s.gender, body: s.body, age: s.age, race: s.race, look: s.look, weapon: weaponOf(s.weapon).kind, anim: styleOf(s.style).anim });
+  const look = (s = S) => ({ gender: s.gender, body: s.body, age: s.age, race: s.race, look: s.look, weapon: kindOf(s.style, s.weapon), style: s.style, anim: styleOf(s.style).anim });
 
   const R = {
     identity() {
@@ -199,10 +210,10 @@
     race() {
       const f = el('div');
       for (const r of CC.RACES) {
-        const c = el('div'); const ic = el('span', 'ic'); ic.appendChild(r.locked ? PX.icon('lock', 4) : PX.thumb({ ...look(), race: r.id, look: r.id === 'tide' ? { ...S.look, skin: 7 } : S.look }, 'body', 48)); c.style.display = 'contents';
-        c.appendChild(ic); c.appendChild(el('div', null, `<div class="nm">${esc(r.name)}</div><div class="sub">${r.locked ? 'Unlocked during the adventure' : esc(modsText(r.mods) || 'Balanced · +2 free points')}</div>`));
-        f.appendChild(opt('race:' + r.id, c, { sel: S.race === r.id, off: r.locked, info: { type: 'race', id: r.id },
-          onPick: r.locked ? () => toast('Giants are locked. Find the bloodline during the adventure.') : set(() => { if (S.race !== r.id && r.id === 'tide' && S.look.skin < 7) S.look.skin = 7; S.race = r.id; }) }));
+        const no = locked(r), sk = skinsOf(r.id), c = el('div'), ic = el('span', 'ic'), th = PX.thumb({ ...look(), race: r.id, weapon: 'unarmed', look: sk.includes(S.look.skin) && (S.race === r.id || sk[0] < nS && !['lunarian', 'seraphim'].includes(r.id)) ? S.look : { ...S.look, skin: sk[0] } }, 'body', 48); if (no) th.style.filter = 'brightness(.25)'; ic.appendChild(th); c.style.display = 'contents';
+        c.appendChild(ic); c.appendChild(el('div', null, `<div class="nm">${no ? '🔒 ' : ''}${esc(r.name)}</div><div class="sub">${no ? esc(lockText(r)) : esc(modsText(r.mods) || 'Balanced · +2 free points')}</div>`));
+        f.appendChild(opt('race:' + r.id, c, { sel: S.race === r.id, off: no, info: { type: 'race', id: r.id },
+          onPick: no ? () => { showInfo({ type: 'race', id: r.id }); toast(`${r.name} is locked. ${lockText(r)}`); } : set(() => { if (S.race !== r.id) { const own = skinsOf(r.id); if (own[0] >= nS || ['lunarian', 'seraphim'].includes(r.id) || S.look.skin >= nS) S.look.skin = own[0] >= nS || own[0] === 5 ? own[0] : 1; } S.race = r.id; }) }));
       }
       return f;
     },
@@ -271,10 +282,10 @@
       for (const [k, n] of tabs) row.appendChild(opt('lt:' + k, `<span class="nm" style="font-size:17px">${n}</span>`, { sel: lookTab === k, onPick: () => { lookTab = k; focusKey = 'lt:' + k; renderOpts(false); }, info: { kind: 'Appearance', title: n, body: '<p>Appearance only: no effect on stats. Pick a category, then a style below.</p>' } }));
       f.appendChild(row);
       f.appendChild(grp(tabs.find((x) => x[0] === lookTab)[1]));
-      const colorCats = { skin: S.race === 'tide' ? CC.LOOK.skin.concat(CC.LOOK.skinTide) : CC.LOOK.skin, hairColor: CC.LOOK.hairColor, eye: CC.LOOK.eyeColor, clothColor: CC.LOOK.clothColor };
+      const colorCats = { skin: ALL_SKIN, hairColor: CC.LOOK.hairColor, eye: CC.LOOK.eyeColor, clothColor: CC.LOOK.clothColor };
       if (colorCats[lookTab]) {
         const sw = el('div', 'sw');
-        colorCats[lookTab].forEach((c, i) => { const o = opt('lk:' + lookTab + ':' + i, '', { sel: S.look[lookTab] === i, onPick: set(() => (S.look[lookTab] = i)), info: { kind: 'Appearance', title: 'Color ' + (i + 1), body: i >= 7 && lookTab === 'skin' ? '<p>Fish-Man sea tones.</p>' : '<p>Appearance only.</p>' } }); o.style.background = c; sw.appendChild(o); });
+        colorCats[lookTab].forEach((c, i) => { if (lookTab === 'skin' && !skinsOf(S.race).includes(i)) return; const o = opt('lk:' + lookTab + ':' + i, '', { sel: S.look[lookTab] === i, onPick: set(() => (S.look[lookTab] = i)), info: { kind: 'Appearance', title: 'Color ' + (i + 1), body: i >= 7 && lookTab === 'skin' ? `<p>${i >= nS + nT ? 'Oni' : 'Fish-Man'} tones.</p>` : '<p>Appearance only.</p>' } }); o.style.background = c; sw.appendChild(o); });
         f.appendChild(sw);
         // live preview strip
         const g = el('div', 'grid'); g.style.marginTop = '12px';
@@ -358,7 +369,7 @@
   function chips(m) { const e = Object.entries(m || {}).filter(([, v]) => v); return e.length ? `<div class="chipz">${e.map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}</span>`).join('')}</div>` : ''; }
   function showInfo(x) {
     let kind = x.kind, title = x.title, h = x.body || '', icon = null;
-    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}<p><b>Trait.</b> ${esc(r.trait)}</p>${pc(r.pros, r.cons)}`; }
+    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}<p><b>Trait.</b> ${esc(r.trait)}</p>${pc(r.pros, r.cons)}${r.unlock ? `<p style="color:${locked(r) ? '#8a2a1a' : '#2a6a2a'}"><b>${locked(r) ? 'Locked.' : 'Unlocked.'}</b> ${esc(lockText(r))}</p>` : ''}`; icon = PX.thumb({ ...look(), race: r.id, look: { ...S.look, skin: S.race === r.id ? S.look.skin : skinsOf(r.id)[0] === 0 ? Math.min(S.look.skin, nS - 1) : skinsOf(r.id)[0] } }, 'body', 96); }
     if (x.type === 'origin') { const o = byId(CC.ORIGINS, x.id); kind = 'Homeland'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Perk.</b> ${esc(o.perk)}</p>`; }
     if (x.type === 'bg') { const o = byId(CC.BACKGROUNDS, x.id); kind = 'Background'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Starts with.</b> ${esc(o.items.join(', '))}</p><p><b>In the world.</b> ${esc(o.note)}</p>`; }
     if (x.type === 'prof') { const o = byId(CC.PROFESSIONS, x.id); kind = 'Profession'; title = o.name; h = `<p>${esc(o.desc)}</p><p><b>Passive.</b> ${esc(o.passive)}</p><p><b>Starts with.</b> ${esc(o.item)}</p>`; }
@@ -428,21 +439,21 @@
   }
   function randomLook() {
     const L = CC.LOOK;
-    S.look = { skin: Math.floor(Math.random() * (S.race === 'tide' ? L.skin.length + L.skinTide.length : L.skin.length)), hair: pick(L.hair)[0], hairColor: Math.floor(Math.random() * L.hairColor.length), eye: Math.floor(Math.random() * L.eyeColor.length),
+    S.look = { skin: pick(skinsOf(S.race)), hair: pick(L.hair)[0], hairColor: Math.floor(Math.random() * L.hairColor.length), eye: Math.floor(Math.random() * L.eyeColor.length),
       face: pick(L.face)[0], scar: Math.random() < 0.5 ? 'none' : pick(L.scar)[0], tattoo: Math.random() < 0.6 ? 'none' : pick(L.tattoo)[0], beard: S.gender === 'fem' || S.age === 'young' ? 'none' : pick(L.beard)[0], clothes: pick(L.clothes)[0], clothColor: Math.floor(Math.random() * L.clothColor.length), acc: pick(L.acc)[0] };
   }
   function randomize() {
     const keepName = S.name.trim();
     S.name = keepName || pick(CC.NAMES);
     S.dream = pick(CC.DREAMS).id; S.gender = pick(CC.IDENTITY.gender).id; S.body = pick(CC.IDENTITY.body).id; S.age = pick(CC.IDENTITY.age).id;
-    S.race = pick(CC.RACES.filter((r) => !r.locked)).id; S.origin = pick(CC.ORIGINS).id; S.bg = pick(CC.BACKGROUNDS).id; S.prof = pick(CC.PROFESSIONS).id;
+    S.race = pick(CC.RACES.filter((r) => !locked(r))).id; S.origin = pick(CC.ORIGINS).id; S.bg = pick(CC.BACKGROUNDS).id; S.prof = pick(CC.PROFESSIONS).id;
     S.style = pick(STYLES.filter(styleAllowed)).id; S.weapon = pick(styleOf(S.style).weapons); S.gift = pick(CC.GIFTS).id;
     randomLook(); enforce(); autoAssign(); saveDraft(); refresh(); showAttack(); toast('A new stranger washes ashore.');
   }
   function resetAll() { S = DEFAULT(); saveDraft(); section = 0; focusKey = null; prev = null; refresh(); renderOpts(true); defaultInfo(); toast('Everything reset.'); }
 
   function startingItems() {
-    const it = [weaponOf(S.weapon).name, lookOpt('clothes', S.look.clothes)[1], ...byId(CC.BACKGROUNDS, S.bg).items, byId(CC.PROFESSIONS, S.prof).item];
+    const it = [...Array(bladesOf(styleOf(S.style), weaponOf(S.weapon))).fill(weaponOf(S.weapon).name), lookOpt('clothes', S.look.clothes)[1], ...byId(CC.BACKGROUNDS, S.bg).items, byId(CC.PROFESSIONS, S.prof).item];
     if (S.gift !== 'none') it.push(byId(CC.GIFTS, S.gift).name);
     return it.filter((x) => x !== 'Unarmed');
   }
@@ -508,8 +519,8 @@
     const j = $('#journey'); j.innerHTML = '';
     j.appendChild(el('h1', null, (p.epithet ? '“' + esc(p.epithet) + '” ' : '') + esc(p.name)));
     j.appendChild(el('p', null, `<b style="color:var(--gold)">Dream: ${esc(byId(CC.DREAMS, p.dream).name)}</b>`));
-    j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
-    const cv = el('canvas'); cv.width = 140; cv.height = 70; j.appendChild(cv);
+    j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : bladesOf(styleOf(p.style), weaponOf(p.equipment.weapon)) > 1 ? ['', '', 'two katanas', 'three katanas'][styleOf(p.style).blades] : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
+    const cv = el('canvas'); cv.width = 140; cv.height = 92; j.appendChild(cv);
     j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Your first stop is Dawn Island: the Marines are there, and so is a Devil Fruit.</span>'));
     const row = el('div', 'row');
     const again = el('button', 'btn', 'Create another pirate'); again.onclick = () => { j.classList.remove('on'); journeyAnim = null; resetAll(); };
@@ -517,14 +528,14 @@
     row.appendChild(play); row.appendChild(again); j.appendChild(row);
     j.classList.add('on'); setTimeout(() => play.focus(), 50);
     const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
-    const fs = { ...p, gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: weaponOf(p.equipment.weapon).kind, anim: p.animations };
+    const fs = { ...p, gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: kindOf(p.style, p.equipment.weapon), anim: p.animations };
     journeyAnim = (t) => {
-      jx.fillStyle = '#7cc8ec'; jx.fillRect(0, 0, 140, 70); jx.fillStyle = '#e8e4c8'; jx.fillRect(90, 8, 4, 4);
-      jx.fillStyle = '#1f7fbe'; jx.fillRect(0, 56, 140, 14);
-      for (let i = 0; i < 30; i++) { jx.fillStyle = i % 2 ? '#54b8e2' : '#1c6fb0'; jx.fillRect(((i * 13 + t / 40) % 148) - 4, 58 + (i % 4) * 3, 3, 1); }
+      jx.fillStyle = '#7cc8ec'; jx.fillRect(0, 0, 140, 92); jx.fillStyle = '#e8e4c8'; jx.fillRect(90, 8, 4, 4);
+      jx.fillStyle = '#1f7fbe'; jx.fillRect(0, 78, 140, 14);
+      for (let i = 0; i < 30; i++) { jx.fillStyle = i % 2 ? '#54b8e2' : '#1c6fb0'; jx.fillRect(((i * 13 + t / 40) % 148) - 4, 80 + (i % 4) * 3, 3, 1); }
       const x = ((t / 30) % 180) - 40;
-      jx.fillStyle = '#4a3420'; jx.fillRect(0, 54, 140, 3);
-      PX.draw(jx, fs, { dir: 1, pose: 'walk', t, x: Math.round(x), y: 54 - 61, s: 1 });
+      jx.fillStyle = '#4a3420'; jx.fillRect(0, 76, 140, 3);
+      PX.draw(jx, fs, { dir: 1, pose: 'walk', t, x: Math.round(x), y: 76 - 61, s: 1 });
     };
     renderSaved();
   }

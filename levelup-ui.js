@@ -94,7 +94,7 @@ window.LVUI = (() => {
   // ---------- sprite (idle animation while open) ----------
   const spr = document.createElement('canvas'); spr.width = 48; spr.height = 64; const sctx = spr.getContext('2d');
   let raf = 0;
-  function anim(t) { if (!S.isOpen) return; const g = G(); sctx.clearRect(0, 0, 48, 64); try { PX.draw(sctx, g.look(), { dir: 0, pose: 'idle', t: t / 1000, x: 0, y: 0 }); } catch (e) {} raf = requestAnimationFrame(anim); }
+  function anim(t) { if (!S.isOpen) return; const g = G(); sctx.clearRect(0, 0, 48, 64); try { PX.draw(sctx, g.look(), { dir: 0, pose: 'idle', t, flat: true, x: 0, y: 0 }); } catch (e) {} raf = requestAnimationFrame(anim); }
 
   function topBar(title) {
     const g = G();

@@ -49,10 +49,25 @@ window.CC = (() => {
       desc: 'A very rare people with a third eye on the forehead, usually hidden. It is said that, once truly awakened, it can hear the voice of the Poneglyphs.',
       trait: 'Inner Eye: heavy enemy attacks flash a moment before they land.',
       pros: ['Reads enemy attacks', 'High Haki potential'], cons: ['Frail: -5% HP', 'Hunted by slavers'] },
-    { id: 'titan', name: 'Giant', locked: true, mods: { str: 3, vit: 3, dex: -2 },
-      desc: 'Warriors of Elbaph, proud and enormous. Locked: this bloodline is found during the adventure.',
-      trait: '???', pros: ['Unlocked later in the game'], cons: [] },
+    { id: 'oni', name: 'Oni', mods: { str: 3, vit: 1, dex: -2 },
+      desc: 'A lost bloodline of horned warriors. An Oni child can already break stones, and nobody in their right mind arm-wrestles an adult.',
+      trait: 'Oni Physique: melee damage +8% and poise +20%, but rolls travel 12% less.',
+      pros: ['Strongest punches of the seas', 'Very hard to stagger'], cons: ['Clumsy: shorter rolls', 'Big target'] },
+    { id: 'lunarian', name: 'Lunarian', mods: { end: 1, wil: 2, dex: -1 },
+      desc: 'The people who lived on top of the Red Line and were called gods. Dark skin, white hair, black wings, and a fire that burns on their back.',
+      trait: 'Lunarian Flame: switch between Flame (28% less damage taken, blows burn, slower) and Swift (faster, +8% damage, but you take 10% more). The flame burns out if you never rest it.',
+      pros: ['Two ways to fight', 'Fire Devil Fruit damage +10%'], cons: ['The flame runs out', 'Fragile while the flame is off'] },
+    { id: 'seraphim', name: 'Seraphim', mods: { str: 1, vit: 2, tec: 1, dex: -1, wil: -2 },
+      desc: 'Artificial humans made with Lunarian blood for the Marines. You are one that woke up and walked away. White hair, dark wings, a black fire with a red edge.',
+      trait: 'Flame Defense: while the black flame burns you take 38% less damage but move slowly. Putting it out gives 4 seconds of speed and +18% damage.',
+      pros: ['Best defense of all races', 'Strong bursts'], cons: ['The flame burns out fast', '-8% HP, weak Willpower'] },
+    { id: 'titan', name: 'Giant', unlock: 'titan', mods: { str: 3, vit: 3, dex: -2 },
+      desc: 'Warriors of Elbaph, proud and enormous. When they walk, the birds leave first.',
+      trait: 'Giant’s Frame: a much bigger body, melee reach +25%, HP +10%, poise +25%, carry +8. You run 10% slower and rolls cost 15% more.',
+      pros: ['Huge reach and health', 'Almost impossible to stagger'], cons: ['Slow', 'Expensive rolls'] },
   ];
+  // how locked races open. counter = something the island counts; need = how many times. Change it here.
+  const UNLOCKS = { titan: { counter: 'brute', need: 3, text: 'Defeat the Marine Captain 3 times, with any pirate.' } };
 
   const ORIGINS = [
     { id: 'dawn',  name: 'East Blue',     mods: { wil: 1 }, desc: 'The weakest of the four seas, they say. The Pirate King was born here, and died here. Nobody says it twice.', perk: 'Humble start: shops are 5% cheaper for you.' },
@@ -92,8 +107,10 @@ window.CC = (() => {
     { id: 'swords', name: 'Swordsmanship', styles: [
       { id: 'oneblade', name: 'Ittoryu', diff: 2, stam: 20, mods: { str: 1, tec: 1 }, weapons: ['katana', 'cutlass'], anim: 'slash',
         desc: 'One Sword Style: balanced slashes with one blade and an open hand for parries.', pros: ['Versatile', 'Good parries'], cons: ['Average damage'], skills: ['Shishi Sonson', '36 Pound Ho'] },
-      { id: 'twin', name: 'Nitoryu', diff: 4, stam: 26, mods: { dex: 2 }, weapons: ['daggers'], anim: 'flurry',
-        desc: 'Two Sword Style: a blade in each hand. Fast flurries that shred guards, but you cannot block well.', pros: ['Very fast combos', 'Breaks guards'], cons: ['Weak blocking', 'Hungry for stamina'], skills: ['Taka Nami', 'Nigiri'] },
+      { id: 'twin', name: 'Nitoryu', diff: 4, stam: 26, mods: { dex: 2 }, weapons: ['katana', 'daggers'], anim: 'flurry', blades: 2,
+        desc: 'Two Sword Style: a katana in each hand. Faster and more aggressive than one blade, with cuts that alternate and cross.', pros: ['Fast five-hit combo', 'Both blades hit'], cons: ['Weak blocking', 'Hungry for stamina'], skills: ['Taka Nami', 'Nigiri'] },
+      { id: 'santoryu', name: 'Santoryu', diff: 5, stam: 34, mods: { str: 1, tec: 1 }, weapons: ['katana'], anim: 'heavy', blades: 3,
+        desc: 'Three Sword Style: one blade in each hand and one between the teeth. Wide, brutal cuts that need lungs, neck and nerve.', pros: ['Hits up to three times per swing', 'Spinning attacks'], cons: ['Highest stamina cost', 'Long recovery'], skills: ['Oni Giri', 'Tatsu Maki'] },
       { id: 'heavy', name: 'Great Blade', diff: 3, stam: 32, mods: { str: 2 }, weapons: ['greatsword', 'cutlass'], anim: 'heavy',
         desc: 'The way of the giant swords: big, slow, crushing swings that stagger anything they hit.', pros: ['Huge damage', 'High poise'], cons: ['Slow', 'Highest stamina cost'], skills: ['Ship Splitter', 'Iron Wall'] },
       { id: 'katana', name: 'Iai Style', diff: 4, stam: 22, mods: { dex: 1, tec: 1 }, weapons: ['katana'], anim: 'draw',
@@ -173,6 +190,7 @@ window.CC = (() => {
   const LOOK = {
     skin: ['#f6d2b0', '#e9b98f', '#d39a6a', '#b07447', '#8a5534', '#5e3a23', '#3f281a'],
     skinTide: ['#7fb8c4', '#5a93a8', '#8fc2a0', '#6e86b8'],
+    skinOni: ['#c8463a', '#4a6ac0', '#e0a890', '#8a4a9a'],
     hairColor: ['#1d1b22', '#4a2e1e', '#7a4b2a', '#9c3b22', '#d0702a', '#e6c25a', '#e9e4d4', '#9a9a9a', '#3e8f8a', '#a8203a', '#6b4a9a', '#2c3e75', '#3e7a3a'],
     eyeColor: ['#5a3a1e', '#8a6a2a', '#3f8a4a', '#3a6ac8', '#8a96a0', '#d8a020', '#7a4ab8', '#c02a2a'],
     clothColor: ['#2f4a7a', '#8a2a2a', '#3a6a3a', '#6a4a2a', '#2a2a30', '#d8d0b8', '#6a3a7a', '#a8782a'],
@@ -214,5 +232,5 @@ window.CC = (() => {
 
   const NAMES = ['Rokuro', 'Marina', 'Teo', 'Isla', 'Corvo', 'Haru', 'Bastian', 'Akane', 'Dario', 'Juno', 'Kaito', 'Lio', 'Sabine', 'Ryoma D.', 'Pia', 'Ansel', 'Mirai', 'Tobia', 'Umi', 'Gale D.'];
 
-  return { ATTRS, BASE_ATTR, POINT_BUDGET, ATTR_CAP, IDENTITY, RACES, ORIGINS, BACKGROUNDS, PROFESSIONS, STYLE_GROUPS, WEAPONS, GIFTS, DREAMS, LOOK, SECTIONS, NAMES, START_COIN: 100 };
+  return { ATTRS, BASE_ATTR, POINT_BUDGET, ATTR_CAP, IDENTITY, RACES, UNLOCKS, ORIGINS, BACKGROUNDS, PROFESSIONS, STYLE_GROUPS, WEAPONS, GIFTS, DREAMS, LOOK, SECTIONS, NAMES, START_COIN: 100 };
 })();
