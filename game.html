@@ -97,6 +97,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #fruits .fab{grid-column:1/-1;display:grid;gap:4px;margin-top:4px}#fruits .ab{position:relative;display:flex;align-items:center;gap:8px;padding:3px 7px;background:#0b0e15;border:1px solid #2a2418;overflow:hidden}#fruits .ab.sig{border-color:var(--fc)}#fruits .ab>i{position:absolute;left:0;top:0;bottom:0;background:rgba(160,150,130,.28)}
 #fruits .ab canvas{position:relative;width:18px;height:18px}#fruits .ab.cd canvas,#fruits .ab.low canvas{opacity:.5}
 #fruits .ab kbd{position:relative;font:inherit;font-weight:700;min-width:20px;text-align:center;color:#120c06;background:var(--gold);padding:0 4px}#fruits .ab span{position:relative;flex:1;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fruits .ab small{position:relative;color:var(--dim)}#fruits .ab.cd span,#fruits .ab.low span{opacity:.5}#fruits .ab.cd kbd{background:#6a6252}#fruits .ab.cd small{color:#fff;font-weight:700}#fruits .ab.low:not(.cd) small{color:var(--bad)}
+#fruits .gn{font-family:'Bangers',sans-serif;font-weight:400;font-size:24px!important;letter-spacing:2px}#fruits .gbar{height:7px;background:#0b0e15;border:1px solid #120c06;margin-top:3px}#fruits .gbar i{display:block;height:100%;background:linear-gradient(90deg,#b02a20,#ff5a48,#ffd8d0)}#fruits.geared{border-color:#b04038}#fruits .gh{display:block;margin-top:2px;color:#ff9a8a!important}#fruits .gh kbd{font:inherit;font-weight:700;color:#120c06;background:#ff9a8a;padding:0 4px}
+@keyframes gend{50%{opacity:.35}}#fruits.ending .gn,#fruits.ending .gbar{animation:gend .5s steps(2) infinite}
+#gears{position:absolute;left:50%;top:50%;width:460px;height:400px;transform:translate(-50%,-50%);display:none}#gears.on{display:block}#gears .hub{position:absolute;left:50%;top:67%;transform:translate(-50%,-50%);font-family:'Bangers',sans-serif;font-size:26px;color:var(--gold);text-shadow:0 2px 0 #000;letter-spacing:1px;white-space:nowrap}
+#gears .w{position:absolute;transform:translate(-50%,-50%);width:138px;min-height:52px;padding:6px 8px;text-align:center;background:rgba(9,18,34,.94);border:3px solid var(--brown2)}#gears .w b{display:block;color:var(--c);font-size:19px}#gears .w small{color:var(--dim);font-size:13px;line-height:1.1;display:block}#gears .w.no b{color:#6a6a72}#gears .w.cur{border-color:var(--c)}#gears .w.sel{border-color:var(--gold);background:rgba(60,44,20,.96)}
 #flame{position:absolute;left:24px;bottom:118px;width:210px;padding:5px 9px;font-size:15px;display:flex;flex-wrap:wrap;justify-content:space-between}#flame b{color:#a89a88}#flame.on b{color:#ff9a2a}#flame.on.sera b{color:#ff5a5a}#flame small{color:var(--dim)}#flame div{width:100%;height:7px;background:#0b0e15;border:1px solid #120c06;margin-top:3px}#flame i{display:block;height:100%;background:#7a5a3a}#flame.on i{background:linear-gradient(90deg,#ff5a1a,#ffd060)}#flame.on.sera i{background:linear-gradient(90deg,#8a1220,#ff5a3a)}#equip .info .stl{display:inline;font-size:16px;color:var(--gold)}
 #poster{display:block;margin:0 auto 10px;height:min(56vh,500px);box-shadow:0 10px 30px rgba(0,0,0,.6);transform:rotate(-1deg)}
 #party{margin-top:10px;font-size:15px;width:206px}#party:not(:empty){padding:6px 8px;background:rgba(5,7,11,.62);border:1px solid #2a2418}#party .rm{color:var(--dim);margin-bottom:4px}#party .rm b{color:var(--gold);letter-spacing:2px}
@@ -114,6 +118,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="quest" class="box"></div>
   <div id="equip"><div class="slot box" id="wslot"></div><div class="slot box" id="fslot"><small id="fcount"></small><div id="qdots"></div></div><div class="slot box" id="hslot"></div><div class="info box" id="winfo"></div></div>
   <div id="fruits" class="box" style="display:none"><div class="fic"></div><div class="fnm"></div><div class="fab"></div></div>
+  <div id="gears"></div>
   <div id="flame" class="box" style="display:none"></div>
   <div id="prompts"></div>
   <div id="feed"></div>
@@ -129,6 +134,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="sprite.js"></script>
 <script src="bara.js"></script>
 <script src="rubber.js"></script>
+<script src="steam.js"></script>
 <script src="input.js"></script>
 <script src="combat-data.js"></script>
 <script src="items.js"></script>

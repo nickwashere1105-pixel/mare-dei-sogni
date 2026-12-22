@@ -21,6 +21,7 @@ window.INPUT = (() => {
     { id: 'fruit1', label: 'Devil Fruit: ability 1', group: 'Combat', kb: 'KeyZ', pad: 'PadFn2' },
     { id: 'fruit2', label: 'Devil Fruit: ability 2', group: 'Combat', kb: 'KeyX', pad: 'PadFn3' },
     { id: 'fruit3', label: 'Devil Fruit: ability 3', group: 'Combat', kb: 'KeyC', pad: 'PadFn1' },
+    { id: 'gear', label: 'Gear: tap = on / off, hold = choose', group: 'Combat', kb: 'KeyG', pad: 'PadFn4' },
     { id: 'flame', label: 'Racial Flame (Lunarian, Seraphim)', group: 'Combat', kb: 'KeyH', pad: 'PadFn0' },
     { id: 'haki', label: 'Haki', group: 'Combat', kb: 'KeyV', pad: 'Pad10', note: 'Armament at 15 Willpower. Press again while it is on: Haki of the Supreme King (22).' },
     { id: 'heal', label: 'Use Quick Item (healing etc.)', group: 'Combat', kb: 'KeyR', pad: 'Pad12' },
@@ -39,7 +40,7 @@ window.INPUT = (() => {
     { id: 'cycleNext', label: 'Cycle Weapon (next)', group: 'Inventory and Menus', kb: 'WheelDown', pad: 'Pad15', share: 'targetNext' },
     { id: 'cyclePrev', label: 'Cycle Weapon (previous)', group: 'Inventory and Menus', kb: 'WheelUp', pad: 'Pad14', share: 'targetPrev' },
   ];
-  const FIXED_PAD = [['Left Stick', 'Move (gentle tilt = walk)'], ['Right Stick ← →', 'Switch target while locked on'], ['D-pad / Left Stick', 'Navigate menus'], ['A / B', 'Confirm / Back in menus'], ['Hold RB', 'Then A, B, X or Y: Devil Fruit and flame']];
+  const FIXED_PAD = [['Left Stick', 'Move (gentle tilt = walk)'], ['Right Stick ← →', 'Switch target while locked on'], ['D-pad / Left Stick', 'Navigate menus'], ['A / B', 'Confirm / Back in menus'], ['Hold RB', 'Then A, B, X, Y or LB: Devil Fruit, flame and Gear']];
   const KEY = 'mds.controls.v1', PREV = 'mds.controls.prev.v1';
   const defaults = () => Object.fromEntries(ACTIONS.map((a) => [a.id, { kb: a.kb || '', pad: a.pad || '' }]));
   let binds = defaults();
@@ -87,7 +88,7 @@ window.INPUT = (() => {
     const p = pads[0]; if (!p) return;
     p.buttons.forEach((b, i) => {
       const v = b.pressed || b.value > 0.5;
-      if (v && !padPrev[i]) { setDevice('pad'); const code = i < 4 && padPrev[5] ? 'PadFn' + i : 'Pad' + i; padCode[i] = code; down(code); }
+      if (v && !padPrev[i]) { setDevice('pad'); const code = i < 5 && padPrev[5] ? 'PadFn' + i : 'Pad' + i; padCode[i] = code; down(code); }
       if (!v && padPrev[i]) up(padCode[i] || 'Pad' + i);
       padPrev[i] = v;
     });
@@ -148,7 +149,7 @@ window.INPUT = (() => {
     name(code) {
       if (!code) return '—';
       const M = { Mouse0: 'LMB', Mouse1: 'Middle Mouse', Mouse2: 'RMB', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', WheelUp: 'Wheel Up', WheelDown: 'Wheel Down', Space: 'Space', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
-        PadFn0: 'RB+A', PadFn1: 'RB+B', PadFn2: 'RB+X', PadFn3: 'RB+Y', Pad0: 'A', Pad1: 'B', Pad2: 'X', Pad3: 'Y', Pad4: 'LB', Pad5: 'RB', Pad6: 'LT', Pad7: 'RT', Pad8: 'View', Pad9: 'Menu', Pad10: 'LS', Pad11: 'RS', Pad12: 'D-Up', Pad13: 'D-Down', Pad14: 'D-Left', Pad15: 'D-Right' };
+        PadFn0: 'RB+A', PadFn1: 'RB+B', PadFn2: 'RB+X', PadFn3: 'RB+Y', PadFn4: 'RB+LB', Pad0: 'A', Pad1: 'B', Pad2: 'X', Pad3: 'Y', Pad4: 'LB', Pad5: 'RB', Pad6: 'LT', Pad7: 'RT', Pad8: 'View', Pad9: 'Menu', Pad10: 'LS', Pad11: 'RS', Pad12: 'D-Up', Pad13: 'D-Down', Pad14: 'D-Left', Pad15: 'D-Right' };
       if (M[code]) return M[code];
       if (code.startsWith('Key')) return code.slice(3);
       if (code.startsWith('Digit')) return code.slice(5);

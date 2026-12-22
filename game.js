@@ -156,7 +156,7 @@
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
   const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
   if (saved && saved.owner === OWNER && !saved.blades && !inv.equip.off) ensureBlades(inv); // pirates made before the second sword existed get it once
-  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, fcd: player ? player.fcd.map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done] })); } catch (e) {} };
+  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done] })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 
   // =============== STATS (attributes + equipment) ===============
@@ -239,7 +239,7 @@
     { id: 'heal', text: 'Drink a tonic' }, { id: 'rack', text: 'Try a weapon from the rack' }, { id: 'brute', text: 'Defeat the Marine Captain' }, { id: 'rest', text: 'Rest at the campfire' },
     { id: 'loot', text: 'Pick up loot from a defeated enemy' }, { id: 'chest', text: 'Open a chest' }, { id: 'armor', text: 'Equip a piece of armor' }, { id: 'quickset', text: 'Put an item in a quick slot' },
     { id: 'useitem', text: 'Use a consumable from a quick slot' }, { id: 'heavyload', text: 'Get to a Heavy equip load and feel the difference' }, { id: 'antidote', text: 'Cure poison with an Antidote' },
-    { id: 'levelup', text: 'Spend Berry to level up at the Training Post' }, { id: 'fruit', text: 'Find and eat a Devil Fruit (north of the island)' }, { id: 'power', text: 'Hit with your Devil Fruit power' },
+    { id: 'levelup', text: 'Spend Berry to level up at the Training Post' }, { id: 'fruit', text: 'Find and eat a Devil Fruit (north of the island)' }, { id: 'gear', text: 'Gomu Gomu no Mi: enter Gear 2 (mastery tier 1)' }, { id: 'power', text: 'Hit with your Devil Fruit power' },
     { id: 'haki', text: 'Use Armament Haki (15 Willpower)' }, { id: 'bounty', text: 'Reach a bounty of ฿10,000,000' },
   ];
   const done = new Set(saved && saved.owner === OWNER && Array.isArray(saved.done) ? saved.done.filter((id) => QUESTS.some((q) => q.id === id)) : []); let rolled = false, sprinted = false;
@@ -252,6 +252,7 @@
   let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
   let bannerT; function banner(text, cls, dur = 2200) { const b = $('#banner'); b.textContent = text; b.className = 'on ' + cls; clearTimeout(bannerT); bannerT = setTimeout(() => (b.className = cls), dur); }
 
+  const WHEEL = { open: false, down: false, sel: -1, at: 0, mx: null, key: '' }; // the Gear wheel (see wheelTick)
   // =============== MOVEMENT ===============
   function collide(e, nx, ny) {
     const swims = e === player && !player.fruit && ['move', 'hurt', 'stagger'].includes(player.state), dry = walkable; // the shallows can be swum, unless you ate a Devil Fruit
@@ -267,20 +268,20 @@
     const bodies = [player, ...(e === player ? [] : mates.values()), ...enemies.filter((q) => q.alive)];
     if (!e.ghost) for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { e.x = b.x + (dx / d) * min; e.y = b.y + (dy / d) * min; } }
   }
-  const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1)); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
+  const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1) * gm('stamCost')); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
   const canAct = () => player.st > 0;
 
   function steer(dt, speedMul, allowSprint) {
-    const m = IN.move(); const p = player;
+    const m = WHEEL.open ? { x: 0, y: 0, mag: 0 } : IN.move(); const p = player; // while you choose a Gear the stick moves the choice
     let target = 0, sprinting = false;
     if (m.mag) {
       target = m.mag < 1 ? CFG.walkSpeed : CFG.runSpeed;
-      if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * ST.sprintMul * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; sprinted = true; }
+      if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * ST.sprintMul * gm('stamCost') * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; sprinted = true; }
       if (p.swim) target *= PC.race === 'tide' ? 0.95 : 0.55;
       target *= speedMul * (SP.mods.speed || 1) * ST.speedMul * bm('speed');
       if (!p.lock) p.face = Math.atan2(m.y, m.x);
     }
-    const tvx = m.x * target, tvy = m.y * target, rate = (m.mag ? CFG.accel : CFG.decel) * dt;
+    const tvx = m.x * target, tvy = m.y * target, rate = (m.mag ? CFG.accel : CFG.decel) * gm('accel') * dt;
     p.vx += clamp(tvx - p.vx, -rate, rate); p.vy += clamp(tvy - p.vy, -rate, rate);
     p.sprinting = sprinting;
     collide(p, p.x + p.vx * dt, p.y + p.vy * dt);
@@ -294,10 +295,11 @@
     if (kind === 'light') { const n = p.combo % set.light.length; clip = 'light' + n; mvd = { ...prof.light[n % prof.light.length], ...set.light[n].mv }; }
     else if (kind === 'heavy') { clip = 'heavy'; mvd = { ...prof.heavy, ...set.heavy.mv }; }
     else if (kind === 'dodgeAtk' || kind === 'counter') { clip = kind === 'counter' ? 'counter' : 'dodge'; mvd = { ...COMBAT.EXTRA[clip], ...set[clip].mv }; }
-    else if (kind === 'fruit') { const F = COMBAT.FRUITS[p.fruit], a = F.moves[slot], room = a.room && p.buffs.room ? a.room : {}; mvd = { ...a, ...room, m: 1, lunge: a.lunge || 0, fruit: F.id, slot, atk: abilityDamage(F, { ...a, ...room }) }; clip = 'cast:' + a.cast; }
+    else if (kind === 'fruit') { const F = COMBAT.FRUITS[p.fruit], a = movesOf(F)[slot], room = a.room && p.buffs.room ? a.room : {}; mvd = { ...a, ...room, m: 1, lunge: a.lunge || 0, fruit: F.id, slot, atk: abilityDamage(F, { ...a, ...room }) }; clip = 'cast:' + a.cast; }
     else if (kind === 'flame') { mvd = { m: 0, wu: .16, act: .06, rec: .16, stam: 0, stag: 0, lunge: 0, none: true }; clip = 'cast:stance'; }
+    else if (kind === 'gear') { mvd = { m: 0, stam: 0, stag: 0, lunge: 0, none: true, ...slot }; clip = slot.clip; }
     else { mvd = { ...set.skill.mv, ...wb.skill }; clip = 'skill'; }
-    if (kind !== 'fruit' && kind !== 'flame') { const q = set.tempo || 1; mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
+    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear') { const q = (set.tempo || 1) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!canAct()) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     const ranged = !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
@@ -394,7 +396,7 @@
   function hitPlayerInner(e, dmg, poiseDmg) {
     const p = player;
     if (p.state === 'dead') return 'none';
-    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1)) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
+    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1) * gm('iframes')) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
     if (p.state === 'attack' && p.move && p.move.parts === 'escape' && p.t >= p.move.rig.i0 && p.t <= p.move.rig.i1) { if (p.dodgedBy !== e) { floater(p.x, p.y - 60, 'dodged', '#f0a060'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
     if (p.invuln > 0) return 'none';
     const FR = COMBAT.FRUITS[p.fruit]; if (FR && FR.slip && Math.random() < FR.slip) { floater(p.x, p.y - 54, 'passes through', FR.color); spark(p.x, p.y - 22, FR.color, 14); p.invuln = 0.2; return 'none'; }
@@ -427,13 +429,13 @@
     return 'hit';
   }
   function die() {
-    const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; p.form = null; p.healing = null; SFX.die();
+    const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; p.form = null; p.healing = null; gearOff(); p.gear = null; SFX.die();
     // equipment and items are always kept; currency loss is configurable for the future death penalty
     if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('DEFEATED', 'red', CFG.respawnTime * 1000);
   }
   function toSpawn() { const k = NET.online ? NET.id % 4 : 0; player.x = spawnPoint.x + [0, 22, -4, 26][k]; player.y = spawnPoint.y + [0, 6, 24, 28][k]; } // friends do not land on top of each other
   function respawn(rest) {
-    const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; if (rest) p.fcd = [0, 0, 0];
+    const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; p.gearCd = 0; if (rest) p.fcd = [0, 0, 0];
     if (!rest) toSpawn();
     if (NET.online) { if (rest) askHost('rest'); return; } // friends may still be fighting: the host decides when enemies return
     spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
@@ -444,7 +446,8 @@
     const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;
     // buffered inputs
-    for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a)) p.buffer = { a, t: performance.now() };
+    wheelTick();
+    for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a) && !(WHEEL.open && /fruit/.test(a))) p.buffer = { a, t: performance.now() };
     if (p.buffer && performance.now() - p.buffer.t > CFG.inputBuffer * 1000) p.buffer = null;
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
     // statuses
@@ -466,7 +469,7 @@
     if (p.lock && ['move'].includes(p.state)) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
 
     // stamina regen
-    if (p.stUsedT > CFG.regenDelay && !p.sprinting && p.state !== 'dodge' && p.state !== 'attack') { p.st = Math.min(p.maxSt, p.st + p.regen * dt * (p.blocking ? 0.4 : 1) * (p.stamBuff > 0 ? 1.5 : 1)); }
+    if (p.stUsedT > CFG.regenDelay && !p.sprinting && p.state !== 'dodge' && p.state !== 'attack') { p.st = Math.min(p.maxSt, p.st + p.regen * gm('regen') * dt * (p.blocking ? 0.4 : 1) * (p.stamBuff > 0 ? 1.5 : 1)); }
     if (p.exhausted && p.st >= p.maxSt * CFG.exhaustedRecover) p.exhausted = false;
 
     if (p.state !== 'attack') p.ghost = false; switch (p.state) {
@@ -481,6 +484,7 @@
         if (take('heavy')) { if (startMove('heavy')) SFX.heavy(); break; }
         if (take('skill')) { if (startMove('skill')) SFX.heavy(); break; }
         if (take('fruit1')) { useFruit(0); break; } if (take('fruit2')) { useFruit(1); break; } if (take('fruit3')) { useFruit(2); break; }
+        if (p.buffer && p.buffer.a === 'gear') { const id = p.buffer.id; p.buffer = null; gearKey(id); break; }
         if (take('flame')) { switchFlame(); break; }
         if (take('heal')) { const u = inv.equip['q' + (p.quick + 1)]; if (u) startUse(u); else floater(p.x, p.y - 54, 'Quick slot ' + (p.quick + 1) + ' is empty', '#aaa'); break; }
         if (IN.pressed('interact')) interact();
@@ -516,7 +520,7 @@
         if (p.t >= p.dodgeTime) { p.state = 'dodgeRec'; p.t = 0; p.vx = p.dodgeX * 20; p.vy = p.dodgeY * 20; }
         break;
       }
-      case 'dodgeRec': steer(dt, 0.3, false); if (take('light')) { if (startMove(p.counterT > 0 ? 'counter' : 'dodgeAtk')) SFX.swing(); p.counterT = 0; break; } if (p.t >= CFG.dodgeRecovery) { p.state = 'move'; p.t = 0; } break;
+      case 'dodgeRec': steer(dt, 0.3, false); if (take('light')) { if (startMove(p.counterT > 0 ? 'counter' : 'dodgeAtk')) SFX.swing(); p.counterT = 0; break; } if (p.t >= CFG.dodgeRecovery * gm('recover')) { p.state = 'move'; p.t = 0; } break;
       case 'parryWhiff': p.vx *= 0.85; p.vy *= 0.85; collide(p, p.x + p.vx * dt, p.y + p.vy * dt); if (p.t >= CFG.parryWhiffLag) { p.state = 'move'; p.t = 0; } break;
       case 'hurt': case 'stagger': p.blocking = false; p.vx *= 0.88; p.vy *= 0.88; collide(p, p.x + p.vx * dt, p.y + p.vy * dt); if (p.t >= p.stunFor) { p.state = 'move'; p.t = 0; } break;
       case 'useItem': {
@@ -536,7 +540,22 @@
   const later = (t, f) => LATER.push({ t, f });
   // buffs: multipliers from abilities and from the racial flame
   const flameState = () => { const F = COMBAT.RACE_FLAME[PC.race]; return F ? (player.flame ? F.on : F.off) : null; };
-  const bm = (k) => { let v = 1; for (const b of Object.values(player.buffs)) v *= b[k] || 1; const f = flameState(); return v * ((f && f[k]) || 1); };
+  // ----- Gears: gearOf() = the one that is on, gm(k) = its multiplier for k (1 when no Gear is on), movesOf() = the abilities on Z X C right now -----
+  const GEARBY = Object.fromEntries(COMBAT.GEARS.map((G) => [G.id, G])), gearOf = (p = player) => GEARBY[p.gear] || null, gm = (k) => { const G = playerRef && gearOf(playerRef); return (G && G.mods && G.mods[k]) || 1; };
+  const movesOf = (F, p = player) => { const G = F.gears && gearOf(p); return (G && G.moves) || F.moves; };
+  const gearWhy = (G) => (!G.ready ? 'in development' : masteryLv('gomu') < G.tier ? `needs mastery tier ${G.tier}` : G.haki && A0.wil < HK.armament ? `needs Armament Haki (${HK.armament} Willpower)` : ''); // '' = you can use it
+  const cdsFor = (k) => { const p = player; p.gcds = p.gcds || {}; return p.gcds[k] || (p.gcds[k] = [0, 0, 0]); };
+  function gearKey(id) { // id = Gear wanted, null = back to the base form
+    const p = player, F = COMBAT.FRUITS[p.fruit]; if (!F || !F.gears) { floater(p.x, p.y - 54, 'Only rubber has Gears', '#aaa'); return; } if (p.state !== 'move' || p.swim) { p.buffer = { a: 'gear', t: performance.now(), id }; return; }
+    if (p.gear && (!id || id === p.gear)) { const o = GEARBY[p.gear].off; if (startMove('gear', { ...o, parts: 'gear', clip: 'cast:' + p.gear + 'off' })) tone(260, .3, 'triangle', .05, -120); return; } if (!id) return;
+    const G = GEARBY[id], why = gearWhy(G); if (why) { floater(p.x, p.y - 54, `${G.name}: ${why}`, '#c8a0a0'); return; } if (p.gearCd > 0) { floater(p.x, p.y - 54, `${G.name}: ${Math.ceil(p.gearCd)}s`, '#aaa'); return; } if (p.exhausted || p.st < G.cost) { floater(p.x, p.y - 54, `${G.name} needs ${G.cost} stamina`, '#d88a3a'); return; }
+    startMove('gear', { ...G.on, parts: 'gear', clip: 'cast:' + id + 'on', on: id });
+  }
+  function gearOn(id) { const p = player, G = GEARBY[id]; if (p.gear === id) return; cdsFor(p.gear || 'base'); p.gcds[p.gear || 'base'] = p.fcd; spend(G.cost); p.gear = id; p.gearT = G.dur; p.fcd = cdsFor(id); STEAM.burst(p.x, p.y, 18 * p.scale, 22, 1.25); STEAM.burst(p.x, p.y, 30 * p.scale, 10, .7); shake = 6; hitStop = 0.07; floater(p.x, p.y - 66 * p.scale, G.name.toUpperCase() + '!', G.color, true); noise(.55, .16, 1100); tone(70, .4, 'sawtooth', .1, -25); tone(150, .35, 'triangle', .08, 330); tell({ k: 'cry', t: G.name + '!', c: G.color }); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); complete('gear'); }
+  // whatever ends a Gear passes here: every bonus lives in gm(), so nothing can stay behind
+  function gearOff(hot) { const p = player, G = gearOf(p); if (!G) return; p.gcds[p.gear] = p.fcd; p.gear = null; p.gearT = 0; p.fcd = cdsFor('base'); p.gearCd = hot ? G.heat.cd : G.cd; if (p.state === 'dead') return; STEAM.burst(p.x, p.y, 26 * p.scale, hot ? 16 : 8, .7); noise(.4, .08, 600); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 });
+    if (hot) { p.state = 'stagger'; p.t = 0; p.stunFor = G.heat.stun; p.move = null; p.blocking = false; floater(p.x, p.y - 66, 'OUT OF BREATH', '#ff9a8a', true); } }
+  const bm = (k) => { let v = gm(k); for (const b of Object.values(player.buffs)) v *= b[k] || 1; const f = flameState(); return v * ((f && f[k]) || 1); };
   const bmax = (k) => Math.max(0, ...Object.values(player.buffs).map((b) => b[k] || 0));
   const masteryXp = (id) => player.mastery[id] || 0, masteryLv = (id) => COMBAT.MASTERY.xp.filter((x) => masteryXp(id) >= x).length;
   function train(id, n) { const was = masteryLv(id); player.mastery[id] = masteryXp(id) + n; const lv = masteryLv(id); if (lv > was) { toast(`${COMBAT.FRUITS[id].name}: mastery level ${lv}. More damage, shorter cooldowns.`); SFX.felled(); } save(); }
@@ -544,7 +563,7 @@
   const cooldownOf = (F, a) => +(a.cd * (1 - COMBAT.MASTERY.cd * masteryLv(F.id))).toFixed(1);
   function useFruit(i) {
     const p = player, F = COMBAT.FRUITS[p.fruit]; if (!F) { floater(p.x, p.y - 54, 'You have no Devil Fruit', '#aaa'); return; }
-    const a = F.moves[i];
+    const a = movesOf(F)[i];
     if (p.fcd[i] > 0) { floater(p.x, p.y - 54, `${a.name}: ${Math.ceil(p.fcd[i])}s`, '#aaa'); return; }
     if (startMove('fruit', i)) { p.fcd[i] = cooldownOf(F, a); floater(p.x, p.y - 58 * p.scale - 12, a.name.toUpperCase() + '!', F.color, true); tone(200 + i * 60, 0.2, 'triangle', 0.05, 160); tell({ k: 'cry', t: a.name + '!', c: F.color }); }
   }
@@ -572,9 +591,9 @@
     if (out.length === 1) out.push([Math.round(p.x + Math.cos(p.face) * 90), Math.round(p.y - 20 + Math.sin(p.face) * 90)]); return out;
   }
   // what the Bara Bara no Mi needs from the world (its rules are in bara.js)
-  const PUFF = (x, y, big, a = 0) => { if (big > 2) return EFX.push({ look: ['ghit', 'ghit', 'gboom'][big - 3], x, y, a, t: 0, dur: big === 5 ? 0.5 : big === 4 ? 0.3 : 0.18, r: big === 5 ? 46 : big === 4 ? 17 : 9, c: '#ffd060', d: '#e0503a' }); EFX.push({ look: big === 2 ? 'bboom' : big ? 'bhit' : 'bpop', x, y, a: 0, t: 0, dur: big === 2 ? 0.42 : 0.26, r: big === 2 ? 40 : 12, c: '#f07a3a', d: '#a8301a' }); };
+  const PUFF = (x, y, big, a = 0) => { if (big === 6) return STEAM.burst(x, y, 16, 10, .8); if (big > 6) return EFX.push({ look: big === 9 ? 'jboom' : 'jhit', x, y, a, t: 0, dur: big === 9 ? .52 : big === 7 ? .3 : .15, r: big === 9 ? 46 : big === 7 ? 18 : 8, c: '#ff6a58', d: '#b02a20' }); if (big > 2) return EFX.push({ look: ['ghit', 'ghit', 'gboom'][big - 3], x, y, a, t: 0, dur: big === 5 ? 0.5 : big === 4 ? 0.3 : 0.18, r: big === 5 ? 46 : big === 4 ? 17 : 9, c: '#ffd060', d: '#e0503a' }); EFX.push({ look: big === 2 ? 'bboom' : big ? 'bhit' : 'bpop', x, y, a: 0, t: 0, dur: big === 2 ? 0.42 : 0.26, r: big === 2 ? 40 : 12, c: '#f07a3a', d: '#a8301a' }); };
   const BG = {
-    targets, hit: (t, m, a) => { damageTarget(t, m, a); hitStop = m.knock < 6 ? 0.012 : Math.max(hitStop, m.knock > 80 ? 0.09 : 0.05); }, walk: (p, dx, dy) => collide(p, p.x + dx, p.y + dy),
+    targets, hit: (t, m, a) => { damageTarget(t, m, a); hitStop = m.knock < 4 ? 0 : m.knock < 6 ? 0.012 : Math.max(hitStop, m.knock > 80 ? 0.09 : 0.05); }, walk: (p, dx, dy) => collide(p, p.x + dx, p.y + dy),
     solid: (x, y) => obstacles.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.3) < o.r + 3),
     dir: () => { const p = player, v = IN.move(); return v.mag ? Math.atan2(v.y, v.x) : p.face + Math.PI; },
     pop: (x, y, z) => { PUFF(x, y - z, 0); tone(620, .06, 'square', .05, 260); tone(300, .05, 'square', .04, 0, .03); tell({ k: 'puff', x: Math.round(x), y: Math.round(y - z), b: 0 }); },
@@ -583,7 +602,12 @@
     swish: () => noise(.13, .08, 1700),
     // rubber: stretch (creak while the arm is pulled), fling (0 quick, 1 punch, 2 both arms), snap (back home), punch and boom (hits)
     stretch: (s) => tone(120, s, 'triangle', .06, 170), snap: () => { tone(300, .07, 'triangle', .09, -170); tone(190, .12, 'triangle', .07, 60, .05); },
-    fling: (k, i = 0) => { if (!k) { noise(.05, .05, 1500 + (i % 4) * 300); return; } noise(k > 1 ? .28 : .16, k > 1 ? .14 : .1, k > 1 ? 700 : 1300); tone(k > 1 ? 160 : 240, k > 1 ? .22 : .14, 'triangle', .08, k > 1 ? 260 : 420); },
+    // Gear 2: pump = the heart before the transformation, sigh = letting it go
+    pump: (d) => { for (let i = 0; i < 3; i++) { tone(62, .11, 'sine', .16, -14, i * d / 3); tone(48, .1, 'sine', .12, -10, i * d / 3 + .09); } }, sigh: () => noise(.5, .07, 900), gearOn, gearOff: () => gearOff(), steam: (p, dt, n) => STEAM.emit(p, p.scale, dt, n),
+    burst: (x, y, z, n, k) => { STEAM.burst(x, y, z, n, k); }, land: (x, y) => { noise(.14, .12, 260); shake = Math.max(shake, 2); for (let i = 0; i < 9; i++) particles.push({ x: x + (i - 4) * 3, y, vx: (i - 4) * 12, vy: -8 - Math.random() * 12, life: .4, t: 0, c: i % 2 ? '#d8cca8' : '#b8a880' }); },
+    jetHit: (x, y, big) => { PUFF(x, y, big ? 7 : 8, player.face); if (big) { shake = Math.max(shake, 5); noise(.1, .12, 1500); tone(110, .14, 'square', .09, -60); } tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: big ? 7 : 8, a: r3(player.face) }); },
+    jetBoom: (x, y, a) => { PUFF(x, y, 9, a); STEAM.burst(x, y + 20, 18, 12, 1.1); shake = 8; noise(.45, .18, 260); tone(58, .4, 'sawtooth', .1, -18); tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: 9, a: r3(a) }); },
+    fling: (k, i = 0) => { if (k === 3) { noise(.11, .15, 2600); tone(420, .09, 'triangle', .09, 700); return; } if (!k) { noise(.05, .05, 1500 + (i % 4) * 300); return; } noise(k > 1 ? .28 : .16, k > 1 ? .14 : .1, k > 1 ? 700 : 1300); tone(k > 1 ? 160 : 240, k > 1 ? .22 : .14, 'triangle', .08, k > 1 ? 260 : 420); },
     punch: (x, y, big) => { PUFF(x, y, big ? 4 : 3, player.face); if (big) { shake = Math.max(shake, 4); tone(90, .16, 'square', .08, -40); } tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: big ? 4 : 3, a: r3(player.face) }); },
     boom: (x, y, a) => { PUFF(x, y, 5, a); shake = 7; noise(.4, .16, 200); tone(65, .35, 'sawtooth', .09, -20); tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: 5, a: r3(a) }); },
   };
@@ -616,7 +640,9 @@
   function bodyTick(dt) {
     player.swim = player.state !== 'dead' && !player.fruit && tileAt(player.x, player.y) === 1;
     if (player.swim && PC.race !== 'tide') { player.stUsedT = 0; player.st = Math.max(0, player.st - 7 * dt); if (player.st <= 0) { player.exhausted = true; player.hp = Math.max(1, player.hp - 12 * dt); } }
-    const p = player, FR = COMBAT.FRUITS[p.fruit]; for (let i = 0; i < 3; i++) p.fcd[i] = Math.max(0, p.fcd[i] - dt); p.counterT = Math.max(0, p.counterT - dt); p.calmT += dt; if (p.state === 'dead') return;
+    const p = player, FR = COMBAT.FRUITS[p.fruit]; for (let i = 0; i < 3; i++) p.fcd[i] = Math.max(0, p.fcd[i] - dt); p.counterT = Math.max(0, p.counterT - dt); p.calmT += dt; if (p.gcds) for (const k in p.gcds) if (p.gcds[k] !== p.fcd && k !== (p.gear || 'base')) for (let i = 0; i < 3; i++) p.gcds[k][i] = Math.max(0, p.gcds[k][i] - dt);
+    p.gearCd = Math.max(0, (p.gearCd || 0) - dt); if (p.gear && p.state !== 'dead') { p.gearT -= dt; if (!FR || !FR.gears) gearOff(); else if (p.exhausted && ['move', 'dodgeRec'].includes(p.state)) gearOff(true); else if (p.gearT <= 0 && p.state !== 'attack') gearOff(); }
+    if (p.state === 'dead') return;
     for (const k of Object.keys(p.buffs)) { const b = p.buffs[k]; b.t -= dt; if (b.regen) p.hp = Math.min(p.maxHp, p.hp + b.regen * dt); if (b.t <= 0) { delete p.buffs[k]; if (p.form === k) { p.form = null; spark(p.x, p.y - 20, FR ? FR.color : '#fff', 16); } } }
     if (p.healing) { const h = Math.min(p.healing.left, p.healing.rate * dt); p.hp = Math.min(p.maxHp, p.hp + h); p.healing.left -= h; if (p.healing.left <= 0) p.healing = null; if (Math.random() < 0.4) particles.push({ x: p.x + Math.random() * 18 - 9, y: p.y - Math.random() * 36, vx: 0, vy: -26, life: 0.5, t: 0, c: Math.random() < 0.5 ? '#3ac8f0' : '#ffd84a' }); }
     if (FR && FR.calm && p.calmT > 6) p.hp = Math.min(p.maxHp, p.hp + FR.calm * dt);
@@ -653,16 +679,16 @@
   function kingFx(x, y) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r: HK.kingRadius, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
-    p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')').join(', ')}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+    gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')').join(', ')}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
   }
   // the test chest: any fruit, as often as you like. The one-fruit rule still holds for fruits found in the world
   function testFruit(id) {
-    const p = player; p.fruit = id; p.fcd = [0, 0, 0]; p.buffs = {}; p.form = null; p.healing = null; p.bp = null; p.st = p.maxSt; applyStats(); saveNow(); closeMenu();
+    const p = player; gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; p.buffs = {}; p.form = null; p.healing = null; p.bp = null; p.st = p.maxSt; applyStats(); saveNow(); closeMenu();
     if (!id) { toast('The fruit is gone. You can swim again.'); return; } const F = COMBAT.FRUITS[id]; banner(F.name, 'gold', 1800); spark(p.x, p.y - 24, F.color, 30, 110); SFX.felled(); complete('fruit');
   }
   // test chest: move the mastery of the active fruit up or down one tier (Gears will need it)
   function testTier(d) {
-    const p = player, X = COMBAT.MASTERY.xp, F = COMBAT.FRUITS[p.fruit]; if (!F) return; const n = clamp(masteryLv(F.id) + d, 0, X.length); p.mastery[F.id] = n ? X[n - 1] : 0; p.fcd = [0, 0, 0]; saveNow(); tone(d > 0 ? 520 : 330, .12, 'triangle', .07, d > 0 ? 200 : -90); renderMenu();
+    const p = player, X = COMBAT.MASTERY.xp, F = COMBAT.FRUITS[p.fruit]; if (!F) return; const n = clamp(masteryLv(F.id) + d, 0, X.length); p.mastery[F.id] = n ? X[n - 1] : 0; if (p.gear && gearWhy(gearOf(p))) gearOff(); p.fcd = [0, 0, 0]; p.gearCd = 0; saveNow(); tone(d > 0 ? 520 : 330, .12, 'triangle', .07, d > 0 ? 200 : -90); renderMenu();
   }
   // =============== BOUNTY ===============
   const berry = (n) => '฿' + Math.floor(n).toLocaleString('en');
@@ -687,7 +713,7 @@
     spend(CFG.dodgeCost * ST.dodgeCostMul); const m = IN.move();
     p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); if (ST.band.id === 'heavy' || ST.band.id === 'over') complete('heavyload');
     const a = m.mag ? Math.atan2(m.y, m.x) : p.face; p.dodgeX = Math.cos(a); p.dodgeY = Math.sin(a); if (!p.lock) p.face = a;
-    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; p.blocking = false; p.move = null; SFX.roll(); rolled = true;
+    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; p.blocking = false; p.move = null; SFX.roll(); rolled = true; if (p.gear) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); STEAM.burst(p.x, p.y, 12, 7, .8); noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
     for (let i = 0; i < 6; i++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 15, life: 0.35, t: 0, c: 'rgba(220,200,160,.8)' });
   }
   function toggleLock() {
@@ -876,7 +902,7 @@
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
     const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
-    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
+    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
   }
   const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
   function netFrame() {
@@ -896,7 +922,7 @@
     if (mv && mv.x && q.move && q.move.x && q.move.clip === mv.clip && mv.x.length < 3) mv.x[0] += (q.move.x[0] - mv.x[0]) * 0.35;
     if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
-    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = [null, 'bara', 'gomu'][d.fr] || null; q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
+    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = [null, 'bara', 'gomu'][d.fr] || null; q.gear = d.gr === 2 ? 'gear2' : null; q.dodgeY = num(d.lo, -1, 1); q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
     q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
   }
   function followMate(q, dt) {
@@ -936,7 +962,7 @@
   function friendFx(from, m) { const q = mates.get(from); 
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
     if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
-    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 5) | 0, num(m.a, -7, 7));
+    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 9) | 0, num(m.a, -7, 7));
     if (m.k === 'burst') { RING.push({ x: mx, y: my - 10, r: 34, t: 0, c: col }); spark(mx, my - 26, col, 18, 90); }
     if (m.k === 'heal' && player.state !== 'dead' && Math.hypot(mx - player.x, my - player.y) < num(m.r, 0, 120)) { const h = num(m.f, 0, 0.5) * player.maxHp; player.healing = { left: h, rate: h / num(m.d, 0.5, 10, 3) }; toast(`${q ? q.name : 'A friend'} heals you.`); } if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - 72, cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
   const cleanSt = (q) => { if (!q || typeof q !== 'object') return null; const o = { time: num(q.time, 0, 6) }; if (q.stun) { o.stun = num(q.stun, 0, 4); o.ice = q.ice ? 1 : 0; } if (q.slow) o.slow = num(q.slow, 0.1, 1); if (q.burn) o.burn = num(q.burn, 0, 60); if (q.pull) { o.pull = num(q.pull, 0, 120); o.px = num(q.px, 0, WW); o.py = num(q.py, 0, WH); } return o; };
@@ -1073,36 +1099,40 @@
   // ----- a pirate made of rubber (Gomu Gomu no Mi). make(H) returns the hands, see rubber.js -----
   function drawRubber(p, s, make, o, fx = {}) {
     const Q = PX.parts(s, o, 0), S = Q.big, f = Q.flip ? -1 : 1, W = (q) => ({ x: (q[0] - 24) * S * f, y: 0, z: (61 - q[1]) * S }), by = {}; for (const q of Q.list) by[q.n] = q;
-    const H = { R: W(Q.sh.R), L: W(Q.sh.L), hR: W(by.handR ? by.handR.at : Q.sh.R), hL: W(by.handL ? by.handL.at : Q.sh.L) }, F = make(H); if (!F) return false;
+    const H = { R: W(Q.sh.R), L: W(Q.sh.L), hR: W(by.handR ? by.handR.at : Q.sh.R), hL: W(by.handL ? by.handL.at : Q.sh.L), G: W(Q.hip) }, F = make(H); if (!F) return false;
     const K = Q.look, side = o.dir === 1 || o.dir === 3, q = { S, w: Math.max(3, Math.round((K.aw + 1) * S)), skin: fx.tint && p.flash > 0 ? '#ffffff' : p.haki > 0 ? '#2a2030' : K.skin, sleeve: K.sleeve, sleeveLen: K.sleeveLen, tone: PX.shade, flat: side };
-    const ca = Math.cos(p.face), bend = F.bend || 0, hip = by.legR ? by.legR.at[1] - 5 : 47, hide = {}; for (const n of ['R', 'L']) if (F[n]) hide['arm' + n] = hide['hand' + n] = 1;
+    const ca = Math.cos(p.face), bend = F.bend || 0, hip = by.legR ? by.legR.at[1] - 5 : 47, hide = {}; for (const n of ['R', 'L']) if (F[n]) hide['arm' + n] = hide['hand' + n] = 1; if (F.leg) hide.legR = hide.footR = 1; const LQ = { ...q, w: Math.max(3, Math.round((K.lw + 1) * S)), sleeve: K.pants, sleeveLen: 14, sleeveMax: 14, shoe: K.shoe }, leg = (g, e) => { const P = RUBBER.path([p.x + H.G.x, p.y - H.G.z - (F.tall || 0)], [p.x + e.h.x, p.y + e.h.y - e.h.z], e); RUBBER.limb(g, P, LQ); const E = P[P.length - 1]; if (e.fast) jetTrail(g, E, e.a, e.size, Math.hypot(E[0] - P[0][0], E[1] - P[0][1])); RUBBER.foot(g, E[0], E[1], e.a, LQ, e.size); };
     const lean = (y) => { const k = clamp((hip - y) / 30, 0, 1.3); return bend * k ** 1.5; }; // the body bends row by row: every pixel stays whole
     const shy = (n) => { const l = lean(Q.sh[n][1]); return { x: l * (side ? ca : ca * .5) * S, y: side ? 0 : l * .45 * Math.sin(p.face) * S }; };
-    const arm = (n, e, g, a0 = 0, a1 = 1, ghost) => { const Z = ghost ? { ...q, skin: PX.shade(q.skin, .35), out: PX.shade(q.skin, .1) } : q, b = shy(n), P = RUBBER.path([p.x + H[n].x + b.x, p.y - H[n].z + b.y - (F.tall || 0)], [p.x + e.h.x, p.y + e.h.y - e.h.z], e); if (!ghost) RUBBER.limb(g, P, q, a0, a1); else RUBBER.limb(g, P, Z, .55, 1);
-      if (a1 >= 1) { const E = P[P.length - 1]; if (e.fast && !ghost) { const c = Math.cos(e.a), z = Math.sin(e.a); for (let i = 0; i < 6; i++) { const l = 10 + i * 6, w = (i % 3 - 1) * 5; g.fillStyle = i % 2 ? '#ffffff' : '#ffe0a0'; for (let j = 0; j < 7; j++) g.fillRect(Math.round(E[0] - c * (l + j) - z * w), Math.round(E[1] - z * (l + j) + c * w), 1, 1); } } RUBBER.hand(g, E[0], E[1], e.a, Z, e.shape, e.size); } };
+    const arm = (n, e, g, a0 = 0, a1 = 1, ghost) => { const Z = ghost ? { ...q, skin: e.jet ? '#ff9a88' : PX.shade(q.skin, .35), out: e.jet ? '#e04a3a' : PX.shade(q.skin, .1) } : q, b = shy(n), P = RUBBER.path([p.x + H[n].x + b.x, p.y - H[n].z + b.y - (F.tall || 0)], [p.x + e.h.x, p.y + e.h.y - e.h.z], e); if (!ghost) RUBBER.limb(g, P, e.thick ? { ...q, thick: e.thick } : q, a0, a1); else RUBBER.limb(g, P, Z, .55, 1);
+      if (a1 >= 1) { const E = P[P.length - 1]; if (e.fast && !ghost && e.jet) jetTrail(g, E, e.a, e.size, Math.hypot(E[0] - P[0][0], E[1] - P[0][1])); else if (e.fast && !ghost) { const c = Math.cos(e.a), z = Math.sin(e.a); for (let i = 0; i < 6; i++) { const l = 10 + i * 6, w = (i % 3 - 1) * 5; g.fillStyle = i % 2 ? '#ffffff' : '#ffe0a0'; for (let j = 0; j < 7; j++) g.fillRect(Math.round(E[0] - c * (l + j) - z * w), Math.round(E[1] - z * (l + j) + c * w), 1, 1); } } RUBBER.hand(g, E[0], E[1], e.a, Z, e.shape, e.size); } };
     const onTop = (g, fn) => { g.save(); g.translate(-camX, -camY); fn(g); g.restore(); overUsed = true; }, far = (e) => Math.hypot(e.h.x, e.h.y) > 16, up = o.dir === 2;
     if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
     const front = (e) => far(e) && !up && (e.h.x * ca + e.h.y * Math.sin(p.face) > 0); // punches thrown forward pass over the enemies
     ctx.fillStyle = 'rgba(0,0,0,.22)'; for (const n of ['R', 'L']) if (F[n] && far(F[n])) ctx.fillRect(Math.round(p.x + F[n].h.x - 5), Math.round(p.y + F[n].h.y - 1), 10, 3);
-    if (F.ghosts) F.ghosts.forEach((G, i) => { for (const n of ['L', 'R']) if (G[n] && far(G[n])) onTop(ov, (g) => { g.globalAlpha = i ? .16 : .34; arm(n, G[n], g, 0, 1, 1); }); });
+    if (F.ghosts) F.ghosts.forEach((G, i) => { for (const n of ['L', 'R']) if (G[n] && far(G[n])) onTop(ov, (g) => { g.globalAlpha = [.36, .22, .13][i]; arm(n, G[n], g, 0, 1, 1); }); });
     for (const n of ['L', 'R']) { const e = F[n]; if (e && (up || !front(e)) && (up || n === 'L' || (far(e) && !front(e)))) arm(n, e, ctx); else if (e && n === 'L' && side) arm(n, e, ctx, 0, .5); }
+    const legFront = F.leg && !up && F.leg.h.x * ca + F.leg.h.y * Math.sin(p.face) > 14; if (F.leg && !legFront) leg(ctx, F.leg);
+    if (F.leg && Math.hypot(F.leg.h.x, F.leg.h.y) > 16) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(Math.round(p.x + F.leg.h.x - 6), Math.round(p.y + F.leg.h.y - 1), 12, 3); }
     for (const part of Q.list) { if (hide[part.n]) continue; if (fx.tint) { part.x.globalCompositeOperation = 'source-atop'; part.x.fillStyle = fx.tint; part.x.fillRect(0, 0, 48, 64); part.x.globalCompositeOperation = 'source-over'; }
       const leg = /leg|foot/.test(part.n), X0 = Math.round(p.x), Y0 = Math.round(p.y); if (leg || (!bend && !F.tall)) { ctx.save(); ctx.translate(X0, Y0); ctx.scale(f, 1); ctx.drawImage(part.c, -24 * S, -61 * S, 48 * S, 64 * S); ctx.restore(); continue; }
       const step = 1; for (let y = 0; y < 64; y += step) { const l = lean(y), dx = Math.round(l * (side ? ca : ca * .5) * S), dy = side ? 0 : Math.round(l * .45 * Math.sin(p.face) * S), tall = F.tall ? Math.round(F.tall * clamp((hip - y) / 14, 0, 1)) : 0; ctx.save(); ctx.translate(X0 + dx, Y0 + dy - tall); ctx.scale(f, 1); ctx.drawImage(part.c, 0, y, 48, step, -24 * S, Math.round((y - 61) * S), 48 * S, Math.ceil(step * S) + (tall || dy ? 1 : 0)); ctx.restore(); } }
     for (const n of ['L', 'R']) { const e = F[n]; if (!e || up) continue; if (front(e)) onTop(ov, (g) => { if (fx.alpha != null) g.globalAlpha = fx.alpha; arm(n, e, g, n === 'L' && side ? .3 : 0, 1); }); else if (n === 'R' && !far(e)) arm(n, e, ctx); else if (n === 'L' && !side && !far(e)) arm(n, e, ctx); }
-    ctx.globalAlpha = 1; p.gum = F; return true;
+    if (legFront) onTop(ov, (g) => leg(g, F.leg)); ctx.globalAlpha = 1; p.gum = F; return true;
   }
+  // the red and white wake of a Jet attack: long solid lines that get thinner toward the shoulder
+  function jetTrail(g, E, a, size, room = 99) { const c = Math.cos(a), z = Math.sin(a), n = 7; for (let i = 0; i < n; i++) { const w = (i - 3) * (size / 5.5), len = Math.min(room - 8, 46 - Math.abs(i - 3) * 9), gap = 6 + (i % 2) * 5; g.fillStyle = i === 3 ? '#ffffff' : i % 2 ? '#ff7a66' : '#d8382a'; for (let j = 0; j < len; j++) { if (j > len * .6 && j % 3 === 2 || (i === 3 && room < 60)) continue; const x = Math.round(E[0] - c * (gap + j) - z * w), y = Math.round(E[1] - z * (gap + j) + c * w); g.fillRect(x, y, 1, i === 3 || j < len * .4 ? 2 : 1); } } }
   const HANDY = ['unarmed', 'knuckles', 'katana', 'cutlass', 'pistol', 'slingshot'];
   function rubber(p, s, o, fx, clip, now, S) {
     const busy = (q) => ({ ...q, weapon: 'unarmed', stow: q.weapon === 'unarmed' || q.weapon === 'knuckles' ? null : q.weapon });
-    if (p.state === 'attack' && RUBBER.MOVES[clip]) { const m = p.move, st = { t: p.t, wu: m.wu, act: m.act, rec: m.rec, a: p.face, x: m.x, S }; drawRubber(p, busy(s), (H) => RUBBER.frame(clip, st, H), o, fx); p.gumT = now; p.gumCut = 1; return true; }
-    if (p.gumCut) { const t = (now - p.gumT) / 1000; if (t < .2 && p.gum) { const last = p.gum; drawRubber(p, busy(s), (H) => RUBBER.snap(t, last, H), o, fx); p.gum = last; return true; } p.gumCut = 0; p.gum = null; }
+    if (p.state === 'attack' && RUBBER.MOVES[clip]) { const m = p.move, st = { t: p.t, wu: m.wu, act: m.act, rec: m.rec, a: p.face, x: m.x, S }; drawRubber(p, clip === 'cast:gear2off' ? s : busy(s), (H) => RUBBER.frame(clip, st, H), o, fx); p.gumT = now; p.gumCut = clip === 'cast:gear2off' ? 0 : 1; return true; }
+    if (p.gumCut) { const t = (now - p.gumT) / 1000; if (t < .2 && p.gum) { const last = { ...p.gum, leg: null }; drawRubber(p, busy(s), (H) => RUBBER.snap(t, last, H), o, fx); p.gum = last; return true; } p.gumCut = 0; p.gum = null; }
     if (p.fruit !== 'gomu' || p.swim || p.state === 'dead') return false;
     // blows and landings make the body wobble
-    if (p.state !== p.gumWas) { if (p.state === 'hurt' || p.state === 'stagger') p.jig = [now, -9]; else if (p.gumWas === 'dodge') p.jig = [now, 6]; p.gumWas = p.state; }
+    if (p.state !== p.gumWas) { if (p.state === 'hurt' || p.state === 'stagger') p.jig = [now, -9]; else if (p.gumWas === 'dodge') p.jig = [now, p.gear ? 3 : 6]; p.gumWas = p.state; }
     if (o.pose !== 'idle' || p.state !== 'move') p.gumStill = now;
     if (p.jig && now - p.jig[0] < 620) { const b = p.jig[1] * RUBBER.spring((now - p.jig[0]) / 1000, 21, 5.5); if (Math.abs(b) > .6 && p.state !== 'dodge') return drawRubber(p, s, () => ({ bend: b }), o, fx); }
-    const w = now - (p.gumStill || (p.gumStill = now)) - 3200; if (w > 0 && HANDY.includes(p.wb.kind)) return drawRubber(p, s, (H) => RUBBER.idle(w / 1000, S, H), o, fx);
+    if (p.gear) return false; const w = now - (p.gumStill || (p.gumStill = now)) - 3200; if (w > 0 && HANDY.includes(p.wb.kind)) return drawRubber(p, s, (H) => RUBBER.idle(w / 1000, S, H), o, fx);
     return false;
   }
   function pieces(p, s, o, fx, clip, now, S) {
@@ -1113,13 +1143,20 @@
     if (o.pose !== 'idle') p.stillAt = now; B = o.pose === 'run' && p.state === 'move' ? BARA.run(now / 1000, S) : o.pose === 'idle' && p.state === 'move' && now - (p.stillAt || (p.stillAt = now)) > 2600 ? BARA.idle((now - p.stillAt - 2600) / 1000, S) : null;
     if (!B) return false; drawParts(p, s, B, o, fx); p.bp = null; return true;
   }
+  // red afterimages: each one is a copy of the exact frame the pirate was in, on one of 6 canvases that are used over and over
+  function ghosts(p, s, o, now, spd) {
+    const G = p.gh = p.gh || { list: Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = 96; c.height = 108; return { c, x: c.getContext('2d'), t: -1e9 }; }), i: 0, last: 0 }, fast = p.state === 'dodge' || (spd > 105 && p.state === 'move') || (p.state === 'attack' && p.move && p.move.clip === 'cast:jetstamp' && o.u > 1 && o.u < 1.5);
+    for (const g of G.list) { const k = (now - g.t) / 230; if (k >= 1 || k < 0) continue; ctx.globalAlpha = .62 * (1 - k); ctx.drawImage(g.c, g.px - 48, g.py - 101); } ctx.globalAlpha = 1;
+    if (fast && now - G.last > (p.state === 'dodge' ? 34 : 62)) { G.last = now; const g = G.list[G.i = (G.i + 1) % 6]; g.t = now; g.px = Math.round(p.x); g.py = Math.round(p.y); g.x.globalCompositeOperation = 'source-over'; g.x.clearRect(0, 0, 96, 108); PX.draw(g.x, s, { ...o, x: 24, y: 40 }); g.x.globalCompositeOperation = 'source-atop'; g.x.fillStyle = 'rgba(240,52,36,.84)'; g.x.fillRect(0, 0, 96, 108); }
+    if (fast && p.state !== 'attack') { const v = p.state === 'dodge' ? [p.dodgeX || 0, p.dodgeY || 0] : [p.vx / spd, p.vy / spd]; for (let i = 0; i < 5; i++) { const l = 13 + ((now / 7 + i * 23) % 26), w = ((i * 37) % 30) - 26; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.75)' : 'rgba(255,120,100,.8)'; for (let j = 0; j < 9; j++) ctx.fillRect(Math.round(p.x - v[0] * (l + j) - (Math.abs(v[1]) > .7 ? w + 11 : 0)), Math.round(p.y + (Math.abs(v[1]) > .7 ? -14 : w - 2) - v[1] * (l + j)), 1, 1); } } // speed lines follow the real direction
+  }
   // moment of a move for anims.js: 0-1 wind-up, 1-2 active, 2-3 recovery
   const moment = (m, t) => (t < m.wu ? t / m.wu : t < m.wu + m.act ? 1 + (t - m.wu) / m.act : Math.min(3, 2 + (t - m.wu - m.act) / m.rec));
   function renderPirate(p, look, now) {
     const s = { ...look, weapon: p.wb.kind, blades: p.wb.blades, flame: p.flame, form: p.form }, big = look.race === 'titan' ? 1.4 : 1, gun = !!p.wb.prof.ranged, set = ANIMS.setOf(look.style, p.wb.kind);
     const dir = dirOf(p.face); let pose = 'idle', t = now, fx = {}, clip, u;
     const spd = Math.hypot(p.vx, p.vy), still = () => (p.blocking ? 'guard' : p.sprinting && spd > 60 ? 'run' : spd > 8 ? 'walk' : gun && p.reload > 0.05 ? 'reload' : gun && (p.lock || p.aim) ? 'aim' : 'idle');
-    if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = still(); t = pose === 'walk' || pose === 'run' ? p.walkT * (pose === 'run' ? 7 : 6) / Math.sqrt(big) : now; }
+    if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = still(); t = pose === 'walk' || pose === 'run' ? p.walkT * (pose === 'run' ? 7 : 6) / Math.sqrt(big) * (p.gear ? 1.15 : 1) : now; }
     if (p.state === 'attack') { pose = 'attack'; clip = p.move.clip; u = moment(p.move, p.t); if (clip === 'cast:baraescape') { pose = 'walk'; t = p.t * 1500; } }
     if (p.state === 'parryWhiff') { pose = 'guard'; fx.tint = 'rgba(120,120,160,.25)'; }
     if (p.state === 'dodge') { const k = Math.min(1, p.t / p.dodgeTime); pose = 'run'; t = p.t * 1000 * 2.4; if (set.dash) { fx.alpha = 0.8; for (let i = 3; i > 0; i--) drawChar(s, p.x - (p.dodgeX || 0) * i * 9, p.y, { dir, pose, t }, { alpha: 0.14 * (4 - i) }); } else { fx.rot = (p.dodgeX >= 0 ? 1 : -1) * k * Math.PI * 2; fx.squash = 0.12; } }
@@ -1129,6 +1166,9 @@
     if (p.invuln > 0 && p.state === 'move' && Math.floor(now / 60) % 2) fx.alpha = 0.55;
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
     if (p.swim) fx.swim = true;
+    // the Gear comes and goes little by little: skin, face and posture follow gk (0-1)
+    { const on = clip === 'cast:gear2on' && u < 1 ? u * .74 : p.gear ? 1 : 0; p.gk = (p.gk || 0) + (on - (p.gk || 0)) * .22; if (p.gk > .06 && p.state !== 'dead') { s.gear = 'gear2'; s.gk = p.gk; } else if (p.state === 'dead') p.gk = 0; }
+    if (p.gear) { if (p.state === 'dodge') { s.low = 1; fx.rot = 0; fx.squash = 0; fx.alpha = null; pose = 'run'; } ghosts(p, s, { dir, pose, t, clip, u }, now, spd); } else p.gh = null;
     if (p.state === 'attack') trail(p, 0); // cuts going up are drawn behind, cuts toward the camera in front
     if (p.state === 'dead' && p.fruit === 'bara') fx.rot = 0;
     if (!pieces(p, s, { dir, pose, t, clip, u }, fx, p.move && p.move.clip, now, big)) drawChar(s, p.x, p.y, { dir, pose, t, clip, u }, fx);
@@ -1173,6 +1213,9 @@
   function drawEfx(q, now) {
     const k = q.t / q.dur, o = 1 - k, { x, y, r } = q, cs = Math.cos(q.a), sn = Math.sin(q.a); ctx.save(); ctx.globalAlpha = Math.min(1, o * 1.6);
     switch (q.look) {
+      // Gear 2 impacts: a white core, red shards thrown forward, thin red rings. big = Jet Pistol and last blow, small = Gatling
+      case 'jhit': { const n = Math.floor(k * 6), big = r > 12; ctx.globalAlpha = 1; if (n < 2) { ell(x, y, r * .5 - n * 2, '#ffffff'); px('#ffffff', x, y, r * 1.7 - n * 8, big ? 3 : 2); px('#ffd8d0', x, y, big ? 3 : 2, r * 1.2 - n * 5); } for (let i = 0; i < (big ? 11 : 5); i++) { const a = q.a + (i - (big ? 5 : 2)) * (big ? .3 : .5), l = r * .5 + n * (big ? 6 : 3), w = big ? 8 - n : 3; line([[Math.round(x + Math.cos(a) * l), Math.round(y + Math.sin(a) * l)], [Math.round(x + Math.cos(a) * (l + w)), Math.round(y + Math.sin(a) * (l + w))]], big && i % 2 ? 2 : 1, ['#ff6a58', '#ffffff', '#b02a20'][(i + n) % 3]); } if (big) { ctx.save(); ctx.translate(Math.round(x + cs * n * 3), Math.round(y + sn * n * 3)); ctx.rotate(q.a); ctx.strokeStyle = n % 2 ? '#ff6a58' : '#ffffff'; ctx.lineWidth = n > 3 ? 1 : 2; ctx.beginPath(); ctx.ellipse(0, 0, 3 + n * 1.6, 9 + n * 4, 0, 0, 7); ctx.stroke(); ctx.restore(); } break; }
+      case 'jboom': { const n = Math.floor(k * 9); ctx.globalAlpha = 1; if (n < 2) { ell(x, y, 19 - n * 4, '#ffd8d0'); ell(x, y, 12 - n * 3, '#ffffff'); px('#ffffff', x, y, 56 - n * 12, 3); px('#ffffff', x, y, 3, 44 - n * 10); } for (let i = 0; i < 4; i++) { const d = n * 9 - i * 12; if (d < 0) continue; ctx.save(); ctx.translate(Math.round(x + cs * d), Math.round(y + sn * d)); ctx.rotate(q.a); ctx.strokeStyle = ['#ffffff', '#ff6a58', '#ffffff', '#b02a20'][i]; ctx.lineWidth = Math.max(1, 4 - i - n * .3); ctx.beginPath(); ctx.ellipse(0, 0, 5 + d * .15, 19 + d * .34, 0, 0, 7); ctx.stroke(); ctx.restore(); } for (let i = 0; i < 16; i++) { const a = q.a + (i - 7.5) * .14, l = 18 + n * 10 + (i % 4) * 6, w = 11 - n; line([[Math.round(x + Math.cos(a) * l), Math.round(y + Math.sin(a) * l * .85)], [Math.round(x + Math.cos(a) * (l + w)), Math.round(y + Math.sin(a) * (l + w) * .85)]], i % 3 ? 1 : 2, ['#ff6a58', '#ffffff', '#b02a20'][(i + n) % 3]); } break; }
       case 'ghit': { const n = Math.floor(k * 5), big = r > 12; ctx.globalAlpha = 1; if (n < 2) { ell(x, y, r * .55 - n * 2, '#fff4c8'); px('#ffffff', x, y, r * .9 - n * 4, 3); px('#ffffff', x, y, 3, r * .9 - n * 4); } for (let i = 0; i < (big ? 10 : 6); i++) { const a = i * 6.283 / (big ? 10 : 6) + .2, l = r * .55 + n * (big ? 4 : 2.5); line([[Math.round(x + Math.cos(a) * l), Math.round(y + Math.sin(a) * l)], [Math.round(x + Math.cos(a) * (l + (big ? 6 : 3))), Math.round(y + Math.sin(a) * (l + (big ? 6 : 3)))]], big ? 2 : 1, i % 2 ? '#ffd060' : n > 2 ? '#e0503a' : '#ffffff'); } if (big && n > 0) { ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(q.a); ctx.strokeStyle = n % 2 ? '#ffffff' : '#ffd060'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-4 + n * 3, 0, 4 + n * 2, 10 + n * 4, 0, 0, 7); ctx.stroke(); ctx.restore(); } break; }
       case 'gboom': { const n = Math.floor(k * 8); ctx.globalAlpha = 1; if (n < 2) { ell(x, y, 17 - n * 4, '#fff4c8'); ell(x, y, 11 - n * 3, '#ffffff'); px('#ffffff', x, y, 40 - n * 8, 3); px('#ffffff', x, y, 3, 34 - n * 8); } for (let i = 0; i < 3; i++) { const d = n * 7 - i * 13; if (d < 0) continue; ctx.save(); ctx.translate(Math.round(x + cs * d), Math.round(y + sn * d)); ctx.rotate(q.a); ctx.strokeStyle = i % 2 ? '#ffd060' : '#ffffff'; ctx.lineWidth = Math.max(1, 4 - i - n * .3); ctx.beginPath(); ctx.ellipse(0, 0, 5 + d * .16, 17 + d * .34, 0, 0, 7); ctx.stroke(); ctx.restore(); } for (let i = 0; i < 12; i++) { const a = q.a + (i - 5.5) * .17, l = 16 + n * 8 + (i % 3) * 6; px(['#ffffff', '#ffd060', '#e0503a'][(i + n) % 3], x + Math.cos(a) * l, y + Math.sin(a) * l * .85, Math.max(2, 5 - n * .5)); } for (let i = 0; i < 7; i++) { const l = n * 6 + (i % 2) * 5; px(n < 5 ? '#d8d0b8' : '#b8b098', x - cs * 6 + (i - 3) * 7 - cs * l * .3, y + 21 - (i % 2) * 2 - n * .6, Math.max(2, 8 - n), Math.max(2, 5 - n * .6)); } break; }
       case 'bpop': { const n = Math.floor(k * 4); ctx.globalAlpha = 1; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) px(n < 2 ? '#fff4c8' : '#f0a060', x + a * (4 + n * 3), y + b * (4 + n * 3), n < 3 ? 2 : 1); break; }
@@ -1300,8 +1343,10 @@
     // Observation Haki: you see where the next blow will fall
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     for (const z of ZONES) drawZone(z, now);
+    STEAM.draw(ctx, 0);
     ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
     if (overUsed) ctx.drawImage(over, cx, cy);
+    STEAM.draw(ctx, 1);
     for (const z of ZONES) drawZoneTop(z, now); for (const q of EFX) drawEfx(q, now);
     // projectiles
     for (const pr of projectiles) { if (drawShot(pr, now)) continue; ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
@@ -1349,7 +1394,7 @@
   let lastPow = '';
   // Devil Fruit and race pages of the character sheet
   const tierDots = (n) => `<span class="dots">${COMBAT.MASTERY.xp.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-  function gearSheet(F) { if (!F.gears) return ''; const lv = masteryLv(F.id), A = A0.wil >= HK.armament; return `<h4 style="margin-top:8px">Gears</h4>${COMBAT.GEARS.map((G) => { const ok = lv >= G.tier && (!G.haki || A), need = [`mastery tier ${G.tier}`, ...(G.haki ? [`Armament Haki (${HK.armament} Willpower)`] : []), ...(G.awakening ? ['awakening'] : [])].join(', '); return `<div class="fr"><div><b>${G.name}</b><small>${ok ? 'Requirements met' : 'Locked'} · needs ${need}${G.ready ? '' : ' · in development'}</small></div></div>`; }).join('')}`; }
+  function gearSheet(F) { if (!F.gears) return ''; const lv = masteryLv(F.id), A = A0.wil >= HK.armament; return `<h4 style="margin-top:8px">Gears</h4>${COMBAT.GEARS.map((G) => { const ok = lv >= G.tier && (!G.haki || A), need = [`mastery tier ${G.tier}`, ...(G.haki ? [`Armament Haki (${HK.armament} Willpower)`] : []), ...(G.awakening ? ['awakening'] : [])].join(', '); return `<div class="fr"><div><b>${G.name}</b><small>${ok ? 'Requirements met' : 'Locked'} · needs ${need}${G.ready ? '' : ' · in development'}</small>${G.info ? `<p>${esc(G.info)}</p>${G.moves.map((a, i) => `<p><kbd>${keyOf('fruit' + (i + 1))}</kbd> <b>${esc(a.short)}</b> <small>${abilityDamage(F, a)} damage${(a.hits || 1) > 1 ? ' × ' + a.hits : ''} · ${a.stam} stamina · ${cooldownOf(F, a)}s</small> ${esc(a.info)}</p>`).join('')}<p><small>${G.cost} stamina to enter · lasts ${G.dur}s · ${G.cd}s before the next time · key ${keyOf('gear')}</small></p>` : ''}</div></div>`; }).join('')}`; }
   function fruitSheet() {
     const F = COMBAT.FRUITS[player.fruit]; if (!F) return '<div class="fsheet"><h4>Devil Fruit</h4><p>None yet. A fruit is an item: find one, then eat it from the inventory. One per life.</p></div>';
     const lv = masteryLv(F.id), next = COMBAT.MASTERY.xp[lv];
@@ -1359,18 +1404,34 @@
   const keyOf = (a) => IN.name(IN.binds[a][IN.device === 'pad' ? 'pad' : 'kb']);
   function renderPowers() {
     const p = player, F = COMBAT.FRUITS[p.fruit], RF = COMBAT.RACE_FLAME[PC.race], armed = A0.wil >= HK.armament, room = !!p.buffs.room, fs = $('#fruits'), hs = $('#hslot'), fl = $('#flame');
-    const dear = (a) => p.st < a.stam * 0.5 || p.exhausted, key = [p.fruit, p.fcd.map((v) => Math.ceil(v * 5)), F && F.moves.map(dear), F && masteryLv(F.id), Object.values(p.buffs).map((b) => b.id + Math.ceil(b.t)), armed, p.haki > 0, Math.ceil(p.haki > 0 ? p.haki : p.hakiCd), IN.device, ['fruit1', 'fruit2', 'fruit3', 'haki', 'flame'].map(keyOf), p.flame, Math.round(p.heat), Math.ceil(p.flameCd)].join(); if (key === lastPow) return; lastPow = key;
+    const dear = (a) => p.st < a.stam * 0.5 || p.exhausted, key = [p.fruit, p.fcd.map((v) => Math.ceil(v * 5)), F && movesOf(F).map(dear), F && masteryLv(F.id), p.gear, Math.ceil((p.gearT || 0) * 4), Math.ceil(p.gearCd || 0), Object.values(p.buffs).map((b) => b.id + Math.ceil(b.t)), armed, p.haki > 0, Math.ceil(p.haki > 0 ? p.haki : p.hakiCd), IN.device, ['fruit1', 'fruit2', 'fruit3', 'haki', 'flame', 'gear'].map(keyOf), p.flame, Math.round(p.heat), Math.ceil(p.flameCd)].join(); if (key === lastPow) return; lastPow = key;
     fs.style.display = F ? '' : 'none'; hs.style.display = armed ? '' : 'none'; fl.style.display = RF ? '' : 'none'; // nothing at all until a fruit is eaten
     if (F) {
       const B = Object.values(p.buffs).filter((b) => b.id !== 'burst').map((b) => `<em>${{ split: 'Split', room: 'Room', phoenix: 'Phoenix', leopard: 'Leopard' }[b.id]} ${Math.ceil(b.t)}s</em>`).join('');
-      if (fs.dataset.f !== F.id) { fs.dataset.f = F.id; fs.querySelector('.fic').innerHTML = ''; fs.querySelector('.fic').append(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); fs.style.setProperty('--fc', F.color); }
-      fs.querySelector('.fnm').innerHTML = `<b>${esc(F.name)}</b><small>${esc(F.type)} · Mastery ${masteryLv(F.id)}/${COMBAT.MASTERY.xp.length}</small>${B}`;
-      fs.querySelector('.fab').innerHTML = F.moves.map((a, i) => { const cd = p.fcd[i], full = cooldownOf(F, a); return `<div class="ab ${cd > 0 ? 'cd' : ''} ${dear(a) ? 'low' : ''} ${i === 2 ? 'sig' : ''}"><i style="width:${cd > 0 ? Math.min(100, (cd / full) * 100) : 0}%"></i><kbd>${keyOf('fruit' + (i + 1))}</kbd><span>${esc(a.short || a.name)}</span><small>${cd > 0 ? Math.ceil(cd) + 's' : a.stam + ' ST'}</small></div>`; }).join('');
-      fs.querySelectorAll('.ab').forEach((e, i) => { if (F.moves[i].icon) e.insertBefore(PX.icon(F.moves[i].icon, 2, { k: F.color, R: F.color }), e.querySelector('span')); });
+      const G = gearOf(p), MV = movesOf(F), id = F.id + (p.gear || ''); fs.classList.toggle('geared', !!G); fs.classList.toggle('ending', !!G && p.gearT < G.warn);
+      if (fs.dataset.f !== id) { fs.dataset.f = id; fs.querySelector('.fic').innerHTML = ''; fs.querySelector('.fic').append(G ? PX.icon(G.id, 4) : PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); fs.style.setProperty('--fc', G ? G.color : F.color); }
+      fs.querySelector('.fnm').innerHTML = G ? `<b class="gn">${G.name.toUpperCase()}</b><small>${Math.ceil(p.gearT)}s · ${keyOf('gear')} to stop</small><div class="gbar"><i style="width:${clamp(p.gearT / G.dur * 100, 0, 100)}%"></i></div>` : `<b>${esc(F.name)}</b><small>${esc(F.type)} · Mastery ${masteryLv(F.id)}/${COMBAT.MASTERY.xp.length}</small>${B}${F.gears && !gearWhy(GEARBY.gear2) ? `<small class="gh"><kbd>${keyOf('gear')}</kbd> ${p.gearCd > 0 ? 'Gear 2 in ' + Math.ceil(p.gearCd) + 's' : 'Gear 2 ready'}</small>` : ''}`;
+      fs.querySelector('.fab').innerHTML = MV.map((a, i) => { const cd = p.fcd[i], full = cooldownOf(F, a); return `<div class="ab ${cd > 0 ? 'cd' : ''} ${dear(a) ? 'low' : ''} ${i === 2 ? 'sig' : ''}"><i style="width:${cd > 0 ? Math.min(100, (cd / full) * 100) : 0}%"></i><kbd>${keyOf('fruit' + (i + 1))}</kbd><span>${esc(a.short || a.name)}</span><small>${cd > 0 ? Math.ceil(cd) + 's' : a.stam + ' ST'}</small></div>`; }).join('');
+      fs.querySelectorAll('.ab').forEach((e, i) => { if (MV[i].icon) e.insertBefore(PX.icon(MV[i].icon, 2, G ? { k: '#ffb0a0', r: '#ff5a48', R: '#ff5a48', b: '#6a8ac8' } : { k: F.color, R: F.color }), e.querySelector('span')); });
     }
     if (RF) { const sera = PC.race === 'seraphim'; fl.className = 'box ' + (p.flame ? 'on' : 'offf') + (sera ? ' sera' : ''); fl.innerHTML = `<b>${esc(RF.name)}: ${p.flame ? 'ON' : p.buffs.burst ? 'BURST' : 'OFF'}</b><small>${keyOf('flame')}${p.flameCd > 0 ? ' · ' + Math.ceil(p.flameCd) + 's' : ''}</small><div><i style="width:${p.heat}%"></i></div>`; }
     if (armed) { hs.innerHTML = `<small>${keyOf('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && p.hakiCd > 0); hs.classList.toggle('lit', p.haki > 0); }
   }
+  // ----- the Gear wheel: hold the key, push a direction, let go -----
+  function wheelDraw() {
+    const el0 = $('#gears'); el0.classList.toggle('on', WHEEL.open); if (!WHEEL.open) return; const p = player, L = [{ id: null, name: 'Base form', color: COMBAT.FRUITS.gomu.color }, ...COMBAT.GEARS];
+    const key = [WHEEL.sel, p.gear, Math.ceil(p.gearCd || 0), masteryLv('gomu')].join(); if (key === WHEEL.key) return; WHEEL.key = key;
+    el0.innerHTML = `<div class="hub">${WHEEL.sel < 0 ? 'Choose a Gear' : esc(L[WHEEL.sel].name)}</div>` + L.map((G, i) => { const a = (-90 + 72 * i) * Math.PI / 180, why = G.id ? gearWhy(G) : ''; return `<div class="w ${i === WHEEL.sel ? 'sel' : ''} ${why ? 'no' : ''} ${(p.gear || null) === G.id ? 'cur' : ''}" style="left:${50 + Math.cos(a) * 36}%;top:${50 + Math.sin(a) * 36}%;--c:${G.color || '#8a92a8'}"><b>${G.name}</b><small>${(p.gear || null) === G.id ? 'active' : why || (G.id && p.gearCd > 0 ? Math.ceil(p.gearCd) + 's' : G.id ? G.cost + ' stamina' : 'normal')}</small></div>`; }).join('');
+  }
+  function wheelTick() {
+    const p = player, W = WHEEL, F = COMBAT.FRUITS[p.fruit]; if (IN.pressed('gear')) { W.at = performance.now(); W.down = true; W.sel = -1; W.mx = 0; }
+    if (!W.down) return; const held = IN.down('gear'), dt = performance.now() - W.at;
+    if (held && dt > 240 && !W.open && F && F.gears && p.state !== 'dead') { W.open = true; W.key = ''; tone(420, .05, 'triangle', .05); }
+    if (W.open) { const m = IN.move(), v = m.mag > .5 ? [m.x, m.y] : W.mx ? W.mx : null; if (v) { const a = Math.atan2(v[1], v[0]) * 180 / Math.PI; let b = 0, bd = 1e9; for (let i = 0; i < 5; i++) { const d = Math.abs(((a - (-90 + 72 * i)) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; b = i; } } if (b !== W.sel) { W.sel = b; tone(500 + b * 40, .04, 'triangle', .04); } } }
+    if (!held || p.state === 'dead') { const open = W.open, sel = W.sel; W.down = W.open = false; if (p.state !== 'dead') { if (!open) gearKey(p.gear || 'gear2'); else if (sel >= 0) { const id = sel ? COMBAT.GEARS[sel - 1].id : null; if (id !== p.gear) gearKey(id); } } }
+    wheelDraw();
+  }
+  addEventListener('mousemove', (e) => { if (WHEEL.open) { const x = e.clientX - innerWidth / 2, y = e.clientY - innerHeight / 2; if (Math.hypot(x, y) > 50) WHEEL.mx = [x, y]; } });
   let lastSts = '';
   function renderEquip() {
     const w = player.wb.w, ws = $('#wslot'); ws.innerHTML = ''; ws.appendChild(PX.weaponIcon(player.wb.kind, 3));
@@ -1507,7 +1568,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.isHost) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    updateProjectiles(STEP); zoneTick(STEP);
+    updateProjectiles(STEP); zoneTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
