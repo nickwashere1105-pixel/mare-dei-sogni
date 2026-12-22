@@ -207,7 +207,7 @@ window.PX = (() => {
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
     const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
 
-    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { hx, hw, hh, hy: headTop, cx, tx, ty: torsoTop, tw, th: L.torsoH, tw0: L.tw, legLen: L.legLen, back, side, hc, ec, fem, pants, shoe, lw: L.lw, skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
+    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { hair: lk.hair, hx, hw, hh, hy: headTop, cx, tx, ty: torsoTop, tw, th: L.torsoH, tw0: L.tw, legLen: L.legLen, back, side, hc, ec, fem, pants, shoe, lw: L.lw, skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
     // the weapon waits on the back while both hands are busy (s.stow = its kind)
     const stowed = () => { const k = s.stow, n = k === 'katana3' ? 3 : k === 'katana2' || k === 'daggers' ? 2 : 1; for (let i = 0; i < n; i++) weapon(n > 1 && k !== 'daggers' ? 'katana' : k, side ? cx - 3 - i : cx + 5 - i * 2, torsoTop - 1 + i, (side ? 112 : back ? 52 : 128) + (i === 1 ? (side ? 14 : back ? 76 : -76) : i * 7), null, s.blades && [s.blades[i]]); };
     if (s.stow && !back) stowed();
