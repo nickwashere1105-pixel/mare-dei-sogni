@@ -335,10 +335,10 @@
       f.appendChild(row('Attributes', CC.ATTRS.map((a) => `${a.short} ${A[a.id]}`).join(' · ')));
       f.appendChild(row('Equipment', esc(startingItems().slice(0, 4).join(', ') + (startingItems().length > 4 ? '…' : ''))));
       f.appendChild(row('Starting gift', esc(byId(CC.GIFTS, S.gift).name)));
-      f.appendChild(row('Devil Fruit', 'NONE YET', 'na'));
-      f.appendChild(row('Haki', A.wil >= 15 ? 'OBSERVATION · ARMAMENT' : A.wil >= 12 ? 'OBSERVATION' : 'NOT AWAKENED', 'na'));
+      f.appendChild(row('Devil Fruit', 'None yet', 'na'));
+      f.appendChild(row('Haki', A.wil >= 15 ? 'Observation · Armament' : A.wil >= 12 ? 'Observation' : 'Not awakened', 'na'));
       if (budget() - spent() > 0) f.appendChild(el('div', 'note', `<span style="color:var(--bad)">You still have ${budget() - spent()} attribute point(s) to spend.</span> You can begin anyway.`));
-      const b = opt('begin', 'BEGIN YOUR JOURNEY', { cls: 'btn gold bigbegin', onPick: beginAsk, info: { kind: 'Finalize', title: 'Begin your journey', body: '<p>Locks in your pirate and sets sail. You can\'t change these choices afterwards.</p>' } });
+      const b = opt('begin', 'Begin your journey', { cls: 'btn gold bigbegin', onPick: beginAsk, info: { kind: 'Finalize', title: 'Begin your journey', body: '<p>Locks in your pirate and sets sail. You can\'t change these choices afterwards.</p>' } });
       b.style.justifyContent = 'center'; f.appendChild(b);
       return f;
     },
@@ -406,7 +406,7 @@
         ${cell('scale', 'Scaling', Object.entries(d.scale).map(([k, g]) => k.toUpperCase() + ' ' + g).join(' '), 'Which attributes boost your weapon. S best, E worst.')}
         <div data-s="load" style="grid-column:1/3;flex-direction:column" data-tip="Total gear weight. Above 70% you roll slower, above 100% you can barely move."><div style="display:flex;justify-content:space-between"><span>Equip load (${d.roll})</span><b>${d.load} / ${d.maxLoad}</b></div><div class="loadbar"><i style="width:${Math.min(100, d.pct)}%;background:${d.pct < 30 ? 'var(--good)' : d.pct < 70 ? 'var(--gold)' : 'var(--bad)'}"></i></div></div>
       </div>
-      <div class="locked"><div data-tip="Devil Fruits are found, not chosen. One is hidden on the island. Eat it to gain its power — and never swim again."><b>DEVIL FRUIT</b>NONE YET</div><div data-tip="Haki awakens with Willpower: Observation at 12, Armament at 15, the Haki of the Supreme King at 22. Your potential: ${'★'.repeat(d.pot)}${'☆'.repeat(5 - d.pot)}"><b>HAKI</b>${A.wil >= 15 ? 'ARMAMENT' : A.wil >= 12 ? 'OBSERVATION' : 'NOT AWAKENED'}</div></div>`;
+      <div class="locked"><div data-tip="Devil Fruits are found, not chosen. One is hidden on the island. Eat it to gain its power — and never swim again."><b>Devil Fruit</b>None yet</div><div data-tip="Haki awakens with Willpower: Observation at 12, Armament at 15, the Haki of the Supreme King at 22. Your potential: ${'★'.repeat(d.pot)}${'☆'.repeat(5 - d.pot)}"><b>Haki</b>${A.wil >= 15 ? 'Armament' : A.wil >= 12 ? 'Observation' : 'Not awakened'}</div></div>`;
     stats.querySelectorAll('.attrs [data-s]').forEach((e, i) => e.prepend(PX.icon(CC.ATTRS[i].icon, 3)));
     if (prev) for (const k in now) {
       const a = parseFloat(now[k]), b = parseFloat(prev[k]);

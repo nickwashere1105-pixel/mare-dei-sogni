@@ -140,7 +140,7 @@ window.LVUI = (() => {
     C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Upgrades selected</span><b>${n}</b></div><div><span style="color:var(--dim)">Levels</span><b>${lvl}${n ? ' → ' + (lvl + n) : ''}</b></div><div><span style="color:var(--dim)">Total cost</span><b style="color:${n && !afford ? 'var(--bad)' : 'var(--gold)'}">${cost} ${g.ITEMS.CURRENCY.name}</b></div><div class="warn">${S.msg || (n && !afford ? `You need ${cost - cur()} more ${g.ITEMS.CURRENCY.name}.` : !n ? 'Pick an attribute and press → or + to add a point.' : '')}</div>`));
     // right: attribute info + full stat preview
     const a = ATTRS()[S.sel], info = PROG.INFO[a.id], Rt = $s('.Rt');
-    Rt.innerHTML = `<div class="parch"><h2>${a.name}</h2><p>${esc(info.long)}</p><ul>${info.effects.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><p style="font-size:14px;color:#6a4a2a;margin-bottom:0">${a.short} ${A[a.id]} / ${PROG.CONFIG.attrMax} max. Points past 20 and 40 give less.</p></div>`;
+    Rt.innerHTML = `<div class="parch"><h2>${a.name}</h2><p>${esc(info.long)}</p><ul>${info.effects.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><p style="font-size:14px;color:#9a887b;margin-bottom:0">${a.short} ${A[a.id]} / ${PROG.CONFIG.attrMax} max. Points past 20 and 40 give less.</p></div>`;
     const now = g.stats, nx = g.computeStats(g.inv.equip, P), id = a.id;
     const rows = [
       ['Level', lvl, lvl + n, true, null],
