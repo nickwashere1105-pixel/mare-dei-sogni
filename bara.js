@@ -35,7 +35,7 @@ window.BARA = (() => {
   function punch(st, H) {
     const { t, wu, act, S, a } = st, o = { ...H }, c = Math.cos(a), s = Math.sin(a), d = (st.x && st.x[0]) || 0, end = wu + act;
     if (t < wu) { const k = inOut((t / wu - 0.5) / 0.5); for (const n of ['armR', 'handR']) o[n] = { ...H[n], x: H[n].x - c * 6 * k * S + (Math.abs(c) < .5 ? 3 * k : 0), y: H[n].y - s * 5 * k * S, z: H[n].z + 3 * k * S }; return o; }
-    if (t < end && st.x) { const k = clamp(d / 34, 0, 1), side = H.armR.x * (1 - k); o.handR = null; o.armR = { img: 'arm', x: side + c * (d + 13 * S), y: s * (d + 13 * S), z: lerp(H.armR.z, 22, k), r: a * 180 / PI, trail: 1, a }; return o; }
+    if (t < end) { const k = clamp(d / 34, 0, 1), side = H.armR.x * (1 - k); o.handR = null; o.armR = { img: 'arm', x: side + c * (d + 13 * S), y: s * (d + 13 * S), z: lerp(H.armR.z, 22, k), r: a * 180 / PI, trail: 1, a }; return o; }
     const k = (t - end) / 0.16, b = k < 1 ? Math.cos(k * PI * 1.5) * (1 - k) * 5 : 0; for (const n of ['armR', 'handR']) o[n] = { ...H[n], x: H[n].x + c * b * S, y: H[n].y + s * b * S }; return o;
   }
 
@@ -90,10 +90,9 @@ window.BARA = (() => {
   const at = (p, m, S) => MOVES[m.clip][0]({ t: p.t, wu: m.wu, act: m.act, rec: m.rec, a: p.face, x: m.x, S }, homes(S));
 
   // ---------------- gameplay (only for your own pirate) ----------------
-  // g = { targets, hit(t, m, ang), solid(x, y), walk(p, dx, dy), dir(), pop(x, y, z), clack(), impact(x, y, big), swish() }
-  function tick(p, m, dt, g) {
-    const S = p.scale || 1, B = m.bara;
-    if (m.parts === 'punch') {
+  // a limb that goes out, meets the first enemy or a wall, and comes back (also the Gomu Gomu no Pistol)
+  function reach(p, m, dt, g) {
+    const S = p.scale || 1, B = m.rig;
       if (p.t < m.wu) { if (!m.p1 && p.t > m.wu * .5) { m.p1 = 1; g.pop(p.x, p.y, 24 * S); } return; }
       if (m.ph === 'done') return; if (!m.ph) { m.ph = 'out'; m.x = [0]; g.swish(); }
       const c = Math.cos(p.face), s = Math.sin(p.face);
@@ -104,7 +103,11 @@ window.BARA = (() => {
       } else if (m.ph === 'hit') { m.h -= dt; if (m.h <= 0) m.ph = 'back'; }
       else { m.x[0] -= B.back * dt; if (m.x[0] <= 0) { m.x[0] = 0; m.ph = 'done'; p.t = m.wu + m.act; g.clack(); } }
       if (m.ph !== 'done') p.t = Math.min(p.t, m.wu + m.act - 0.02); return; // the move ends when the arm is home
-    }
+  }
+  // g = { targets, hit(t, m, ang), solid(x, y), walk(p, dx, dy), dir(), pop(x, y, z), clack(), impact(x, y, big), swish() }
+  function tick(p, m, dt, g) {
+    const S = p.scale || 1, B = m.rig;
+    if (m.parts === 'punch') return reach(p, m, dt, g);
     if (m.parts === 'escape') {
       if (!m.p1) { m.p1 = 1; m.x = [g.dir()]; g.pop(p.x, p.y, 24 * S); g.pop(p.x, p.y, 10 * S); }
       p.ghost = p.t < m.wu + m.act; const k = (p.t - m.wu) / m.act; if (k > 0 && k < 1) { const v = (B.dist / m.act) * 1.571 * Math.sin(k * PI) * dt; g.walk(p, Math.cos(m.x[0]) * v, Math.sin(m.x[0]) * v); }
@@ -126,5 +129,5 @@ window.BARA = (() => {
       if (!m.p2 && p.t > FEST.home - .1) { m.p2 = 1; g.clack(); }
     }
   }
-  return { ALL, FEST, view, idle, run, tick, at, scatter, cutAll, lerp, inOut };
+  return { ALL, FEST, reach, view, idle, run, tick, at, scatter, cutAll, lerp, inOut };
 })();
