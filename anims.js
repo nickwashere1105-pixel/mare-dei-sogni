@@ -101,6 +101,10 @@ window.ANIMS = (() => {
     focus: [[0, {}], [1, { r: [4, 2], l: [4, 2], lean: -1, crouch: 2 }], [1.5, { r: [6, -3], l: [-5, -3], lean: 0, hop: 3 }], [2.4, { r: [5, -4], l: [-4, -4], hop: 2 }], [3, {}]],
     claw: [[0, {}], [1, { r: [-3, -7], l: [4, 5], lean: -3, crouch: 3 }], [1.4, { r: [11, 7], l: [-4, 6], lean: 6, crouch: 1, wide: 4 }], [2.3, { r: [11, 7], l: [-4, 6], lean: 6, wide: 4 }], [3, {}]],
     talon: [[0, {}], [1, { ka: 60, kl: 6, r: [-6, -2], l: [-6, 0], crouch: 3 }], [1.4, { ka: -10, kl: 15, r: [-7, -4], l: [-7, -2], lean: -3, hop: 7 }], [2.2, { ka: 5, kl: 15, r: [-7, -4], l: [-7, -2], lean: -3, hop: 5 }], [3, {}]],
+    // Gomu Gomu no Mi: legs and hips; the arms are drawn by rubber.js
+    gumpistol: [[0, {}], [0.7, { lean: -2, crouch: 2, wide: 5 }], [1, { lean: -3, crouch: 3, wide: 6 }], [1.05, { lean: 4, crouch: 1, wide: 7 }], [2, { lean: 3, crouch: 1, wide: 6 }], [2.3, { lean: -1, crouch: 0, wide: 3 }], [3, {}]],
+    gumgatling: [[0, {}], [1, { lean: 0, crouch: 4, wide: 7 }], [1.1, { lean: 2, crouch: 3, wide: 7 }], [1.78, { lean: 1, crouch: 3, wide: 7 }], [1.9, { lean: -3, crouch: 4, wide: 7 }], [1.96, { lean: 4, crouch: 1, wide: 8 }], [2.2, { lean: 3, crouch: 1, wide: 7 }], [2.6, { lean: 1, crouch: 3, wide: 4 }], [3, {}]],
+    gumbazooka: [[0, {}], [0.7, { lean: -3, crouch: 1, wide: 7 }], [1, { lean: -4, crouch: 3, wide: 8 }], [1.2, { lean: 5, crouch: 1, wide: 8 }], [2, { lean: 4, crouch: 1, wide: 7 }], [2.4, { lean: 2, crouch: 4, wide: 5 }], [3, {}]],
     // Bara Bara no Mi: the body that stays behind while its parts fly
     barapunch: [[0, {}], [0.55, { r: [-3, -5], l: [5, 4], lean: -2, crouch: 1, wide: 3 }], [1, { r: [-7, -1], l: [6, 3], lean: -4, crouch: 3, wide: 5 }], [1.06, { r: [10, 2], l: [-4, 6], lean: 5, crouch: 1, wide: 6 }], [2, { r: [10, 2], l: [-4, 6], lean: 4, crouch: 1, wide: 5 }], [2.3, { r: [6, 5], l: [1, 7], lean: -1, crouch: 1, wide: 3 }], [3, {}]],
     baraescape: [[0, {}], [3, {}]],

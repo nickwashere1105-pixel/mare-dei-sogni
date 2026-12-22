@@ -395,7 +395,7 @@
     const p = player;
     if (p.state === 'dead') return 'none';
     if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1)) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
-    if (p.state === 'attack' && p.move && p.move.parts === 'escape' && p.t >= p.move.bara.i0 && p.t <= p.move.bara.i1) { if (p.dodgedBy !== e) { floater(p.x, p.y - 60, 'dodged', '#f0a060'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
+    if (p.state === 'attack' && p.move && p.move.parts === 'escape' && p.t >= p.move.rig.i0 && p.t <= p.move.rig.i1) { if (p.dodgedBy !== e) { floater(p.x, p.y - 60, 'dodged', '#f0a060'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
     if (p.invuln > 0) return 'none';
     const FR = COMBAT.FRUITS[p.fruit]; if (FR && FR.slip && Math.random() < FR.slip) { floater(p.x, p.y - 54, 'passes through', FR.color); spark(p.x, p.y - 22, FR.color, 14); p.invuln = 0.2; return 'none'; }
     const slip = bmax('slip'); if (slip && Math.random() < slip) { floater(p.x, p.y - 54, 'missed', FR ? FR.color : '#fff'); p.invuln = 0.15; return 'none'; }
@@ -489,7 +489,7 @@
         break;
       }
       case 'attack': {
-        const m = p.move, T = moveTotal(m); if (m.parts) BARA.tick(p, m, dt, BG);
+        const m = p.move, T = moveTotal(m); if (m.parts) (RUBBER.MOVES[m.clip] ? RUBBER : BARA).tick(p, m, dt, BG);
         p.blocking = false;
         p.vx *= 0.8; p.vy *= 0.8;
         if (p.t < m.wu) { // wind-up: slight turn toward lock target
@@ -572,15 +572,20 @@
     if (out.length === 1) out.push([Math.round(p.x + Math.cos(p.face) * 90), Math.round(p.y - 20 + Math.sin(p.face) * 90)]); return out;
   }
   // what the Bara Bara no Mi needs from the world (its rules are in bara.js)
-  const PUFF = (x, y, big) => { EFX.push({ look: big === 2 ? 'bboom' : big ? 'bhit' : 'bpop', x, y, a: 0, t: 0, dur: big === 2 ? 0.42 : 0.26, r: big === 2 ? 40 : 12, c: '#f07a3a', d: '#a8301a' }); };
+  const PUFF = (x, y, big, a = 0) => { if (big > 2) return EFX.push({ look: ['ghit', 'ghit', 'gboom'][big - 3], x, y, a, t: 0, dur: big === 5 ? 0.5 : big === 4 ? 0.3 : 0.18, r: big === 5 ? 46 : big === 4 ? 17 : 9, c: '#ffd060', d: '#e0503a' }); EFX.push({ look: big === 2 ? 'bboom' : big ? 'bhit' : 'bpop', x, y, a: 0, t: 0, dur: big === 2 ? 0.42 : 0.26, r: big === 2 ? 40 : 12, c: '#f07a3a', d: '#a8301a' }); };
   const BG = {
-    targets, hit: (t, m, a) => { damageTarget(t, m, a); hitStop = Math.max(hitStop, m.knock > 80 ? 0.09 : 0.05); }, walk: (p, dx, dy) => collide(p, p.x + dx, p.y + dy),
+    targets, hit: (t, m, a) => { damageTarget(t, m, a); hitStop = m.knock < 6 ? 0.012 : Math.max(hitStop, m.knock > 80 ? 0.09 : 0.05); }, walk: (p, dx, dy) => collide(p, p.x + dx, p.y + dy),
     solid: (x, y) => obstacles.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.3) < o.r + 3),
     dir: () => { const p = player, v = IN.move(); return v.mag ? Math.atan2(v.y, v.x) : p.face + Math.PI; },
     pop: (x, y, z) => { PUFF(x, y - z, 0); tone(620, .06, 'square', .05, 260); tone(300, .05, 'square', .04, 0, .03); tell({ k: 'puff', x: Math.round(x), y: Math.round(y - z), b: 0 }); },
     clack: () => { tone(240, .04, 'square', .06); tone(480, .05, 'square', .05, 0, .04); tone(720, .05, 'square', .04, 0, .08); },
     impact: (x, y, big) => { PUFF(x, y, big || 1); if (big === 2) { shake = 7; noise(.35, .15, 240); tone(70, .3, 'sawtooth', .08, -20); } else if (!big) noise(.08, .1, 900); tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: big || 1 }); },
     swish: () => noise(.13, .08, 1700),
+    // rubber: stretch (creak while the arm is pulled), fling (0 quick, 1 punch, 2 both arms), snap (back home), punch and boom (hits)
+    stretch: (s) => tone(120, s, 'triangle', .06, 170), snap: () => { tone(300, .07, 'triangle', .09, -170); tone(190, .12, 'triangle', .07, 60, .05); },
+    fling: (k, i = 0) => { if (!k) { noise(.05, .05, 1500 + (i % 4) * 300); return; } noise(k > 1 ? .28 : .16, k > 1 ? .14 : .1, k > 1 ? 700 : 1300); tone(k > 1 ? 160 : 240, k > 1 ? .22 : .14, 'triangle', .08, k > 1 ? 260 : 420); },
+    punch: (x, y, big) => { PUFF(x, y, big ? 4 : 3, player.face); if (big) { shake = Math.max(shake, 4); tone(90, .16, 'square', .08, -40); } tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: big ? 4 : 3, a: r3(player.face) }); },
+    boom: (x, y, a) => { PUFF(x, y, 5, a); shake = 7; noise(.4, .16, 200); tone(65, .35, 'sawtooth', .09, -20); tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: 5, a: r3(a) }); },
   };
   // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
   function castFx(F, m, c, mine) {
@@ -596,7 +601,7 @@
     else if (['tornado', 'quicksand', 'storm', 'dome', 'hand', 'fire', 'ice', 'sandblade', 'crescent', 'parts2'].includes(m.look)) { /* drawn by their shot or area */ }
     else fx(m.look, c.x, c.y, { dur: { bluetrail: 0.35, icefield: 0.6, quake: 0.8, crack: 0.5, bluefire: 1.2 }[m.look] || 0.5 });
   }
-  const SOUND = { bara: () => {}, gomu: () => tone(140, .22, 'triangle', .1, 420), suna: () => noise(.5, .1, 500), hie: () => { tone(1500, .12, 'triangle', .05); tone(2100, .2, 'triangle', .04, 0, .05); noise(.2, .06, 3500); }, mera: () => { noise(.45, .13, 650); tone(110, .3, 'sawtooth', .04, -40); }, goro: () => { noise(.12, .16, 4200); tone(70, .35, 'sawtooth', .07, -20); }, gura: () => { noise(.7, .16, 110); tone(48, .8, 'sawtooth', .1, -12); }, ope: () => { tone(880, .3, 'sine', .06, 300); tone(440, .35, 'sine', .05, 200); }, tori: () => [660, 880, 1180].forEach((f, i) => tone(f, .2, 'sine', .05, 60, i * .06)), neko: () => { noise(.12, .12, 1500); tone(160, .16, 'sawtooth', .06, -60); } };
+  const SOUND = { bara: () => {}, gomu: () => {}, suna: () => noise(.5, .1, 500), hie: () => { tone(1500, .12, 'triangle', .05); tone(2100, .2, 'triangle', .04, 0, .05); noise(.2, .06, 3500); }, mera: () => { noise(.45, .13, 650); tone(110, .3, 'sawtooth', .04, -40); }, goro: () => { noise(.12, .16, 4200); tone(70, .35, 'sawtooth', .07, -20); }, gura: () => { noise(.7, .16, 110); tone(48, .8, 'sawtooth', .1, -12); }, ope: () => { tone(880, .3, 'sine', .06, 300); tone(440, .35, 'sine', .05, 200); }, tori: () => [660, 880, 1180].forEach((f, i) => tone(f, .2, 'sine', .05, 60, i * .06)), neko: () => { noise(.12, .12, 1500); tone(160, .16, 'sawtooth', .06, -60); } };
   function zoneTick(dt) {
     for (const z of ZONES) {
       z.t += dt; if (z.t < 0) continue; z.x += z.vx * dt; z.y += z.vy * dt; if (z.look === 'dome' && z.mine && !player.buffs.room) z.t = z.dur;
@@ -654,6 +659,10 @@
   function testFruit(id) {
     const p = player; p.fruit = id; p.fcd = [0, 0, 0]; p.buffs = {}; p.form = null; p.healing = null; p.bp = null; p.st = p.maxSt; applyStats(); saveNow(); closeMenu();
     if (!id) { toast('The fruit is gone. You can swim again.'); return; } const F = COMBAT.FRUITS[id]; banner(F.name, 'gold', 1800); spark(p.x, p.y - 24, F.color, 30, 110); SFX.felled(); complete('fruit');
+  }
+  // test chest: move the mastery of the active fruit up or down one tier (Gears will need it)
+  function testTier(d) {
+    const p = player, X = COMBAT.MASTERY.xp, F = COMBAT.FRUITS[p.fruit]; if (!F) return; const n = clamp(masteryLv(F.id) + d, 0, X.length); p.mastery[F.id] = n ? X[n - 1] : 0; p.fcd = [0, 0, 0]; saveNow(); tone(d > 0 ? 520 : 330, .12, 'triangle', .07, d > 0 ? 200 : -90); renderMenu();
   }
   // =============== BOUNTY ===============
   const berry = (n) => '฿' + Math.floor(n).toLocaleString('en');
@@ -867,7 +876,7 @@
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
     const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
-    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, fr: p.fruit === 'bara' ? 1 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
+    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
   }
   const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
   function netFrame() {
@@ -884,10 +893,10 @@
     const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
     const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 16), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4], x: Array.isArray(d.m[5]) ? d.m[5].slice(0, 6).map((v) => num(v, -400, 400)) : undefined } : null;
     const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || Math.abs(t - q.t) > 0.2;
-    if (mv && mv.x && q.move && q.move.x && q.move.clip === mv.clip && mv.x.length === 1) mv.x[0] += (q.move.x[0] - mv.x[0]) * 0.35;
+    if (mv && mv.x && q.move && q.move.x && q.move.clip === mv.clip && mv.x.length < 3) mv.x[0] += (q.move.x[0] - mv.x[0]) * 0.35;
     if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
-    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = d.fr ? 'bara' : null; q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
+    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = [null, 'bara', 'gomu'][d.fr] || null; q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
     q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
   }
   function followMate(q, dt) {
@@ -927,7 +936,7 @@
   function friendFx(from, m) { const q = mates.get(from); 
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
     if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
-    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 2) | 0);
+    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 5) | 0, num(m.a, -7, 7));
     if (m.k === 'burst') { RING.push({ x: mx, y: my - 10, r: 34, t: 0, c: col }); spark(mx, my - 26, col, 18, 90); }
     if (m.k === 'heal' && player.state !== 'dead' && Math.hypot(mx - player.x, my - player.y) < num(m.r, 0, 120)) { const h = num(m.f, 0, 0.5) * player.maxHp; player.healing = { left: h, rate: h / num(m.d, 0.5, 10, 3) }; toast(`${q ? q.name : 'A friend'} heals you.`); } if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - 72, cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
   const cleanSt = (q) => { if (!q || typeof q !== 'object') return null; const o = { time: num(q.time, 0, 6) }; if (q.stun) { o.stun = num(q.stun, 0, 4); o.ice = q.ice ? 1 : 0; } if (q.slow) o.slow = num(q.slow, 0.1, 1); if (q.burn) o.burn = num(q.burn, 0, 60); if (q.pull) { o.pull = num(q.pull, 0, 120); o.px = num(q.px, 0, WW); o.py = num(q.py, 0, WH); } return o; };
@@ -1061,7 +1070,43 @@
   }
   // whatever cuts an ability short, the parts fly home in a moment
   function rejoin(p) { const k = p.bp ? (performance.now() - p.bpT) / 170 : 1; if (k >= 1) { p.bp = null; return null; } const from = p.bp0 && p.bp0.t === p.bpT ? p.bp0.v : p.bp, f = 1 - BARA.inOut(k); p.bp0 = { t: p.bpT, v: from }; return { cut: BARA.cutAll, items: (H) => Object.fromEntries(Object.keys(H).map((n) => [n, from[n] ? { x: H[n].x + from[n].x * f, y: H[n].y + from[n].y * f, z: H[n].z + from[n].z * f, r: from[n].r * f } : H[n]])) }; }
+  // ----- a pirate made of rubber (Gomu Gomu no Mi). make(H) returns the hands, see rubber.js -----
+  function drawRubber(p, s, make, o, fx = {}) {
+    const Q = PX.parts(s, o, 0), S = Q.big, f = Q.flip ? -1 : 1, W = (q) => ({ x: (q[0] - 24) * S * f, y: 0, z: (61 - q[1]) * S }), by = {}; for (const q of Q.list) by[q.n] = q;
+    const H = { R: W(Q.sh.R), L: W(Q.sh.L), hR: W(by.handR ? by.handR.at : Q.sh.R), hL: W(by.handL ? by.handL.at : Q.sh.L) }, F = make(H); if (!F) return false;
+    const K = Q.look, side = o.dir === 1 || o.dir === 3, q = { S, w: Math.max(3, Math.round((K.aw + 1) * S)), skin: fx.tint && p.flash > 0 ? '#ffffff' : p.haki > 0 ? '#2a2030' : K.skin, sleeve: K.sleeve, sleeveLen: K.sleeveLen, tone: PX.shade, flat: side };
+    const ca = Math.cos(p.face), bend = F.bend || 0, hip = by.legR ? by.legR.at[1] - 5 : 47, hide = {}; for (const n of ['R', 'L']) if (F[n]) hide['arm' + n] = hide['hand' + n] = 1;
+    const lean = (y) => { const k = clamp((hip - y) / 30, 0, 1.3); return bend * k ** 1.5; }; // the body bends row by row: every pixel stays whole
+    const shy = (n) => { const l = lean(Q.sh[n][1]); return { x: l * (side ? ca : ca * .5) * S, y: side ? 0 : l * .45 * Math.sin(p.face) * S }; };
+    const arm = (n, e, g, a0 = 0, a1 = 1, ghost) => { const Z = ghost ? { ...q, skin: PX.shade(q.skin, .35), out: PX.shade(q.skin, .1) } : q, b = shy(n), P = RUBBER.path([p.x + H[n].x + b.x, p.y - H[n].z + b.y - (F.tall || 0)], [p.x + e.h.x, p.y + e.h.y - e.h.z], e); if (!ghost) RUBBER.limb(g, P, q, a0, a1); else RUBBER.limb(g, P, Z, .55, 1);
+      if (a1 >= 1) { const E = P[P.length - 1]; if (e.fast && !ghost) { const c = Math.cos(e.a), z = Math.sin(e.a); for (let i = 0; i < 6; i++) { const l = 10 + i * 6, w = (i % 3 - 1) * 5; g.fillStyle = i % 2 ? '#ffffff' : '#ffe0a0'; for (let j = 0; j < 7; j++) g.fillRect(Math.round(E[0] - c * (l + j) - z * w), Math.round(E[1] - z * (l + j) + c * w), 1, 1); } } RUBBER.hand(g, E[0], E[1], e.a, Z, e.shape, e.size); } };
+    const onTop = (g, fn) => { g.save(); g.translate(-camX, -camY); fn(g); g.restore(); overUsed = true; }, far = (e) => Math.hypot(e.h.x, e.h.y) > 16, up = o.dir === 2;
+    if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
+    const front = (e) => far(e) && !up && (e.h.x * ca + e.h.y * Math.sin(p.face) > 0); // punches thrown forward pass over the enemies
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; for (const n of ['R', 'L']) if (F[n] && far(F[n])) ctx.fillRect(Math.round(p.x + F[n].h.x - 5), Math.round(p.y + F[n].h.y - 1), 10, 3);
+    if (F.ghosts) F.ghosts.forEach((G, i) => { for (const n of ['L', 'R']) if (G[n] && far(G[n])) onTop(ov, (g) => { g.globalAlpha = i ? .16 : .34; arm(n, G[n], g, 0, 1, 1); }); });
+    for (const n of ['L', 'R']) { const e = F[n]; if (e && (up || !front(e)) && (up || n === 'L' || (far(e) && !front(e)))) arm(n, e, ctx); else if (e && n === 'L' && side) arm(n, e, ctx, 0, .5); }
+    for (const part of Q.list) { if (hide[part.n]) continue; if (fx.tint) { part.x.globalCompositeOperation = 'source-atop'; part.x.fillStyle = fx.tint; part.x.fillRect(0, 0, 48, 64); part.x.globalCompositeOperation = 'source-over'; }
+      const leg = /leg|foot/.test(part.n), X0 = Math.round(p.x), Y0 = Math.round(p.y); if (leg || (!bend && !F.tall)) { ctx.save(); ctx.translate(X0, Y0); ctx.scale(f, 1); ctx.drawImage(part.c, -24 * S, -61 * S, 48 * S, 64 * S); ctx.restore(); continue; }
+      const step = 1; for (let y = 0; y < 64; y += step) { const l = lean(y), dx = Math.round(l * (side ? ca : ca * .5) * S), dy = side ? 0 : Math.round(l * .45 * Math.sin(p.face) * S), tall = F.tall ? Math.round(F.tall * clamp((hip - y) / 14, 0, 1)) : 0; ctx.save(); ctx.translate(X0 + dx, Y0 + dy - tall); ctx.scale(f, 1); ctx.drawImage(part.c, 0, y, 48, step, -24 * S, Math.round((y - 61) * S), 48 * S, Math.ceil(step * S) + (tall || dy ? 1 : 0)); ctx.restore(); } }
+    for (const n of ['L', 'R']) { const e = F[n]; if (!e || up) continue; if (front(e)) onTop(ov, (g) => { if (fx.alpha != null) g.globalAlpha = fx.alpha; arm(n, e, g, n === 'L' && side ? .3 : 0, 1); }); else if (n === 'R' && !far(e)) arm(n, e, ctx); else if (n === 'L' && !side && !far(e)) arm(n, e, ctx); }
+    ctx.globalAlpha = 1; p.gum = F; return true;
+  }
+  const HANDY = ['unarmed', 'knuckles', 'katana', 'cutlass', 'pistol', 'slingshot'];
+  function rubber(p, s, o, fx, clip, now, S) {
+    const busy = (q) => ({ ...q, weapon: 'unarmed', stow: q.weapon === 'unarmed' || q.weapon === 'knuckles' ? null : q.weapon });
+    if (p.state === 'attack' && RUBBER.MOVES[clip]) { const m = p.move, st = { t: p.t, wu: m.wu, act: m.act, rec: m.rec, a: p.face, x: m.x, S }; drawRubber(p, busy(s), (H) => RUBBER.frame(clip, st, H), o, fx); p.gumT = now; p.gumCut = 1; return true; }
+    if (p.gumCut) { const t = (now - p.gumT) / 1000; if (t < .2 && p.gum) { const last = p.gum; drawRubber(p, busy(s), (H) => RUBBER.snap(t, last, H), o, fx); p.gum = last; return true; } p.gumCut = 0; p.gum = null; }
+    if (p.fruit !== 'gomu' || p.swim || p.state === 'dead') return false;
+    // blows and landings make the body wobble
+    if (p.state !== p.gumWas) { if (p.state === 'hurt' || p.state === 'stagger') p.jig = [now, -9]; else if (p.gumWas === 'dodge') p.jig = [now, 6]; p.gumWas = p.state; }
+    if (o.pose !== 'idle' || p.state !== 'move') p.gumStill = now;
+    if (p.jig && now - p.jig[0] < 620) { const b = p.jig[1] * RUBBER.spring((now - p.jig[0]) / 1000, 21, 5.5); if (Math.abs(b) > .6 && p.state !== 'dodge') return drawRubber(p, s, () => ({ bend: b }), o, fx); }
+    const w = now - (p.gumStill || (p.gumStill = now)) - 3200; if (w > 0 && HANDY.includes(p.wb.kind)) return drawRubber(p, s, (H) => RUBBER.idle(w / 1000, S, H), o, fx);
+    return false;
+  }
   function pieces(p, s, o, fx, clip, now, S) {
+    if (rubber(p, s, o, fx, clip, now, S)) return true;
     let B = BARA.view(p, clip, S); if (B) return drawParts(p, s, B, o, fx), true;
     if (p.bp) { const T = p.bpT; B = rejoin(p); if (B) { drawParts(p, s, B, o, fx); p.bpT = T; return true; } }
     if (p.fruit !== 'bara' || p.swim) return false;
@@ -1128,6 +1173,8 @@
   function drawEfx(q, now) {
     const k = q.t / q.dur, o = 1 - k, { x, y, r } = q, cs = Math.cos(q.a), sn = Math.sin(q.a); ctx.save(); ctx.globalAlpha = Math.min(1, o * 1.6);
     switch (q.look) {
+      case 'ghit': { const n = Math.floor(k * 5), big = r > 12; ctx.globalAlpha = 1; if (n < 2) { ell(x, y, r * .55 - n * 2, '#fff4c8'); px('#ffffff', x, y, r * .9 - n * 4, 3); px('#ffffff', x, y, 3, r * .9 - n * 4); } for (let i = 0; i < (big ? 10 : 6); i++) { const a = i * 6.283 / (big ? 10 : 6) + .2, l = r * .55 + n * (big ? 4 : 2.5); line([[Math.round(x + Math.cos(a) * l), Math.round(y + Math.sin(a) * l)], [Math.round(x + Math.cos(a) * (l + (big ? 6 : 3))), Math.round(y + Math.sin(a) * (l + (big ? 6 : 3)))]], big ? 2 : 1, i % 2 ? '#ffd060' : n > 2 ? '#e0503a' : '#ffffff'); } if (big && n > 0) { ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(q.a); ctx.strokeStyle = n % 2 ? '#ffffff' : '#ffd060'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-4 + n * 3, 0, 4 + n * 2, 10 + n * 4, 0, 0, 7); ctx.stroke(); ctx.restore(); } break; }
+      case 'gboom': { const n = Math.floor(k * 8); ctx.globalAlpha = 1; if (n < 2) { ell(x, y, 17 - n * 4, '#fff4c8'); ell(x, y, 11 - n * 3, '#ffffff'); px('#ffffff', x, y, 40 - n * 8, 3); px('#ffffff', x, y, 3, 34 - n * 8); } for (let i = 0; i < 3; i++) { const d = n * 7 - i * 13; if (d < 0) continue; ctx.save(); ctx.translate(Math.round(x + cs * d), Math.round(y + sn * d)); ctx.rotate(q.a); ctx.strokeStyle = i % 2 ? '#ffd060' : '#ffffff'; ctx.lineWidth = Math.max(1, 4 - i - n * .3); ctx.beginPath(); ctx.ellipse(0, 0, 5 + d * .16, 17 + d * .34, 0, 0, 7); ctx.stroke(); ctx.restore(); } for (let i = 0; i < 12; i++) { const a = q.a + (i - 5.5) * .17, l = 16 + n * 8 + (i % 3) * 6; px(['#ffffff', '#ffd060', '#e0503a'][(i + n) % 3], x + Math.cos(a) * l, y + Math.sin(a) * l * .85, Math.max(2, 5 - n * .5)); } for (let i = 0; i < 7; i++) { const l = n * 6 + (i % 2) * 5; px(n < 5 ? '#d8d0b8' : '#b8b098', x - cs * 6 + (i - 3) * 7 - cs * l * .3, y + 21 - (i % 2) * 2 - n * .6, Math.max(2, 8 - n), Math.max(2, 5 - n * .6)); } break; }
       case 'bpop': { const n = Math.floor(k * 4); ctx.globalAlpha = 1; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) px(n < 2 ? '#fff4c8' : '#f0a060', x + a * (4 + n * 3), y + b * (4 + n * 3), n < 3 ? 2 : 1); break; }
       case 'bhit': { const n = Math.floor(k * 4); ctx.globalAlpha = 1; if (n < 2) { px('#fff4c8', x, y, 9 - n * 2); px('#ffffff', x, y, 15 - n * 4, 3); px('#ffffff', x, y, 3, 15 - n * 4); } for (let i = 0; i < 8; i++) { const a = i * .785 + .3, l = 7 + n * 4; px(i % 2 ? '#ffd060' : '#f07a3a', x + Math.cos(a) * l, y + Math.sin(a) * l, n < 3 ? 3 : 2); } break; }
       case 'bboom': { const n = Math.floor(k * 6); ctx.globalAlpha = 1; if (n < 2) { px('#fff4c8', x, y, 18 - n * 6, 14 - n * 6); px('#ffffff', x, y, 40 - n * 10, 3); px('#ffffff', x, y, 3, 32 - n * 10); } for (let i = 0; i < 16; i++) { const a = i * .393, l = 16 + n * 6 + (i % 2) * 7; px(['#ffffff', '#ffd060', '#f07a3a', '#a8301a'][(i + n) % 4], x + Math.cos(a) * l, y + 8 + Math.sin(a) * l * .7, Math.max(2, 5 - n)); } ell(x, y + 14, 12 + n * 7, n % 2 ? '#fff4c8' : '#f07a3a', 2); break; }
@@ -1301,10 +1348,12 @@
   }
   let lastPow = '';
   // Devil Fruit and race pages of the character sheet
+  const tierDots = (n) => `<span class="dots">${COMBAT.MASTERY.xp.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+  function gearSheet(F) { if (!F.gears) return ''; const lv = masteryLv(F.id), A = A0.wil >= HK.armament; return `<h4 style="margin-top:8px">Gears</h4>${COMBAT.GEARS.map((G) => { const ok = lv >= G.tier && (!G.haki || A), need = [`mastery tier ${G.tier}`, ...(G.haki ? [`Armament Haki (${HK.armament} Willpower)`] : []), ...(G.awakening ? ['awakening'] : [])].join(', '); return `<div class="fr"><div><b>${G.name}</b><small>${ok ? 'Requirements met' : 'Locked'} · needs ${need}${G.ready ? '' : ' · in development'}</small></div></div>`; }).join('')}`; }
   function fruitSheet() {
     const F = COMBAT.FRUITS[player.fruit]; if (!F) return '<div class="fsheet"><h4>Devil Fruit</h4><p>None yet. A fruit is an item: find one, then eat it from the inventory. One per life.</p></div>';
     const lv = masteryLv(F.id), next = COMBAT.MASTERY.xp[lv];
-    return `<div class="fsheet" style="--fc:${F.color}"><h4>${esc(F.name)} <small>${esc(F.type)} · ${esc(F.role)}</small></h4><p>${esc(F.passive)} You can no longer swim.</p>${F.moves.map((a, i) => `<div class="fr"><kbd>${keyOf('fruit' + (i + 1))}</kbd><div><b>${esc(a.name)}</b><small>${a.dmg ? abilityDamage(F, a) + ' damage' + ((a.hits || 1) > 1 ? ' × ' + a.hits : '') + ' · ' : ''}${a.stam} stamina · ${cooldownOf(F, a)}s cooldown</small><p>${esc(a.info)}</p></div></div>`).join('')}<p>Mastery ${lv} / ${COMBAT.MASTERY.xp.length}: ${next ? `${masteryXp(F.id)} / ${next} to the next level` : 'complete'}. Every level gives +${Math.round(COMBAT.MASTERY.dmg * 100)}% damage and -${Math.round(COMBAT.MASTERY.cd * 100)}% cooldown.</p></div>`;
+    return `<div class="fsheet" style="--fc:${F.color}"><h4>${esc(F.name)} <small>${esc(F.type)} · ${esc(F.role)}</small></h4><p>${esc(F.passive)} You can no longer swim.</p>${F.moves.map((a, i) => `<div class="fr"><kbd>${keyOf('fruit' + (i + 1))}</kbd><div><b>${esc(a.name)}</b><small>${a.dmg ? abilityDamage(F, a) + ' damage' + ((a.hits || 1) > 1 ? ' × ' + a.hits : '') + ' · ' : ''}${a.stam} stamina · ${cooldownOf(F, a)}s cooldown</small><p>${esc(a.info)}</p></div></div>`).join('')}<p>Mastery ${lv} / ${COMBAT.MASTERY.xp.length}: ${next ? `${masteryXp(F.id)} / ${next} to the next level` : 'complete'}. Every level gives +${Math.round(COMBAT.MASTERY.dmg * 100)}% damage and -${Math.round(COMBAT.MASTERY.cd * 100)}% cooldown.</p>${gearSheet(F)}</div>`;
   }
   const raceSheet = () => { const r = byId(CC.RACES, PC.race), RF = COMBAT.RACE_FLAME[PC.race]; return `<div class="fsheet"><h4>${esc(r.name)}</h4><p>${esc(r.trait)}</p>${RF ? `<p>Press <kbd>${keyOf('flame')}</kbd> to light or put out the flame.</p>` : ''}</div>`; };
   const keyOf = (a) => IN.name(IN.binds[a][IN.device === 'pad' ? 'pad' : 'kb']);
@@ -1316,7 +1365,7 @@
       const B = Object.values(p.buffs).filter((b) => b.id !== 'burst').map((b) => `<em>${{ split: 'Split', room: 'Room', phoenix: 'Phoenix', leopard: 'Leopard' }[b.id]} ${Math.ceil(b.t)}s</em>`).join('');
       if (fs.dataset.f !== F.id) { fs.dataset.f = F.id; fs.querySelector('.fic').innerHTML = ''; fs.querySelector('.fic').append(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); fs.style.setProperty('--fc', F.color); }
       fs.querySelector('.fnm').innerHTML = `<b>${esc(F.name)}</b><small>${esc(F.type)} · Mastery ${masteryLv(F.id)}/${COMBAT.MASTERY.xp.length}</small>${B}`;
-      fs.querySelector('.fab').innerHTML = F.moves.map((a, i) => { const cd = p.fcd[i], full = cooldownOf(F, a); return `<div class="ab ${cd > 0 ? 'cd' : ''} ${dear(a) ? 'low' : ''} ${i === 2 ? 'sig' : ''}"><i style="width:${cd > 0 ? Math.min(100, (cd / full) * 100) : 0}%"></i><kbd>${keyOf('fruit' + (i + 1))}</kbd><span>${esc(a.name)}</span><small>${cd > 0 ? Math.ceil(cd) + 's' : a.stam + ' ST'}</small></div>`; }).join('');
+      fs.querySelector('.fab').innerHTML = F.moves.map((a, i) => { const cd = p.fcd[i], full = cooldownOf(F, a); return `<div class="ab ${cd > 0 ? 'cd' : ''} ${dear(a) ? 'low' : ''} ${i === 2 ? 'sig' : ''}"><i style="width:${cd > 0 ? Math.min(100, (cd / full) * 100) : 0}%"></i><kbd>${keyOf('fruit' + (i + 1))}</kbd><span>${esc(a.short || a.name)}</span><small>${cd > 0 ? Math.ceil(cd) + 's' : a.stam + ' ST'}</small></div>`; }).join('');
       fs.querySelectorAll('.ab').forEach((e, i) => { if (F.moves[i].icon) e.insertBefore(PX.icon(F.moves[i].icon, 2, { k: F.color, R: F.color }), e.querySelector('span')); });
     }
     if (RF) { const sera = PC.race === 'seraphim'; fl.className = 'box ' + (p.flame ? 'on' : 'offf') + (sera ? ' sera' : ''); fl.innerHTML = `<b>${esc(RF.name)}: ${p.flame ? 'ON' : p.buffs.burst ? 'BURST' : 'OFF'}</b><small>${keyOf('flame')}${p.flameCd > 0 ? ' · ' + Math.ceil(p.flameCd) + 's' : ''}</small><div><i style="width:${p.heat}%"></i></div>`; }
@@ -1359,7 +1408,7 @@
         MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu();
-      case 'fruits': { const L = Object.values(COMBAT.FRUITS); return { title: 'Test Chest', html: '<p style="font-size:18px;margin:0 0 8px">Try any Devil Fruit and swap whenever you want. Your mastery of each one is kept.</p>', items: [...L.map((F) => MI(`<div style="flex:1"><b style="color:${F.color}">${esc(F.name)}</b><small>${F.moves.map((m) => esc(m.name)).join(' · ')}</small></div>${p.fruit === F.id ? '<b style="color:var(--good)">ACTIVE</b>' : ''}`, () => testFruit(F.id))), MI('No fruit', () => testFruit(null)), MI('Back', () => closeMenu())], after: () => document.querySelectorAll('#mbody .mi').forEach((e, i) => { const F = L[i]; if (F && !e.querySelector('canvas')) e.prepend(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); }) }; }
+      case 'fruits': { const L = Object.values(COMBAT.FRUITS); return { title: 'Test Chest', html: '<p style="font-size:18px;margin:0 0 8px">Try any Devil Fruit and swap whenever you want. Your mastery of each one is kept.</p>', items: [...(p.fruit ? [MI(`<div style="flex:1"><b>Raise the mastery of ${esc(COMBAT.FRUITS[p.fruit].name)}</b><small>Now tier ${masteryLv(p.fruit)} of ${COMBAT.MASTERY.xp.length}</small></div>${tierDots(masteryLv(p.fruit))}`, () => testTier(1), masteryLv(p.fruit) >= COMBAT.MASTERY.xp.length ? 'dis' : ''), MI('Lower it by one tier', () => testTier(-1), masteryLv(p.fruit) ? '' : 'dis')] : []), ...L.map((F) => MI(`<div style="flex:1"><b style="color:${F.color}">${esc(F.name)}</b><small>${F.moves.map((m) => esc(m.name)).join(' · ')}</small></div>${tierDots(masteryLv(F.id))}${p.fruit === F.id ? '<b style="color:var(--good)">ACTIVE</b>' : ''}`, () => testFruit(F.id))), MI('No fruit', () => testFruit(null)), MI('Back', () => closeMenu())], after: () => document.querySelectorAll('#mbody .mi').forEach((e, i) => { const F = L[i - (p.fruit ? 2 : 0)]; if (F && !e.querySelector('canvas')) e.prepend(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); }) }; }
       case 'wanted': return { title: 'Wanted', html: '<canvas id="poster" width="360" height="500"></canvas>', items: [MI('Save the poster as an image', () => { const a = document.createElement('a'); a.download = 'wanted.png'; a.href = $('#poster').toDataURL('image/png'); a.click(); }), MI('Back', () => closeMenu())], after: () => { drawPoster(); if (document.fonts) document.fonts.load('40px Bangers').then(drawPoster).catch(() => {}); } };
       case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Race</span><b>${esc(byId(CC.RACES, PC.race).name)}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>${fruitSheet()}${raceSheet()}`, items: [MI('Back', () => closeMenu())], after: () => { const q = $('#mbody'); q.scrollTop = 0; requestAnimationFrame(() => (q.scrollTop = 0)); } }; }
       case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: campfire, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };

@@ -203,6 +203,10 @@ window.PX = (() => {
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
     const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
 
+    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.look = { skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
+    // the weapon waits on the back while both hands are busy (s.stow = its kind)
+    const stowed = () => { const k = s.stow, n = k === 'katana3' ? 3 : k === 'katana2' || k === 'daggers' ? 2 : 1; for (let i = 0; i < n; i++) weapon(n > 1 && k !== 'daggers' ? 'katana' : k, side ? cx - 3 - i : cx + 5 - i * 2, torsoTop - 1 + i, (side ? 112 : back ? 52 : 128) + (i === 1 ? (side ? 14 : back ? 76 : -76) : i * 7), null, s.blades && [s.blades[i]]); };
+    if (s.stow && !back) stowed();
     // ---------- behind the body ----------
     if (s.form === 'leopard') for (let i = 0; i < 10; i++) P(cx + (side ? -3 - i * 0.7 : 3 + i * 0.6), legTop - 1 - i * 0.5 + (i > 6 ? (i - 6) : 0), 2, 2, i % 3 === 2 ? '#4a2e10' : '#e0a83a');
     if (s.form === 'phoenix') { const fl = Math.round(Math.sin(t / 160) * 2); const w = (x0, g) => { for (let i = 0; i < 13; i++) { const h = 11 - Math.abs(i - 4); P(x0 + g * i, torsoTop - 2 - Math.round(i * 0.8) + (i > 4 ? fl : 0), 1, h, i % 2 ? '#3ac8f0' : '#2a7ae0'); P(x0 + g * i, torsoTop - 2 - Math.round(i * 0.8) + h + (i > 4 ? fl : 0), 1, 2, '#ffd84a'); } }; if (side) w(cx - 2, -1); else { w(tx - 1, -1); w(tx + tw, 1); } }
@@ -336,7 +340,7 @@ window.PX = (() => {
       if (lk.tattoo === 'wave') P(cx - 1 - (side ? 0 : 1), ty - 1, side ? 2 : 4, 1, '#2a5a7a');
       if (lk.acc === 'scarf') { P(tx - (side ? 0 : 1), ty - 1, tw + (side ? 0 : 2), 2, '#b0302a'); P(side ? tx - 1 : tx + tw - 2, ty + 1, 2, 4, '#8a2420'); }
     };
-    drawTorso();
+    drawTorso(); if (s.stow && back) stowed();
 
     // ---------- head ----------
     const hy = headTop; part('head'); if (PB) PB.at.head = PB.at.headB = [cx, hy + hh / 2];
@@ -481,7 +485,7 @@ window.PX = (() => {
   // every part on its own canvas, in drawing order, with its center (at). pool: 0 or 1, so that two sets can live together
   function parts(s, o = {}, pool = 0) {
     PB = { all: POOL[pool], used: {}, order: [], at: {} }; const q = PB;
-    try { const r = draw(null, s, o); return { flip: r.flip, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => ({ n, c: q.all[n].c, x: q.all[n].x, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40] })) }; }
+    try { const r = draw(null, s, o); return { flip: r.flip, sh: q.sh, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => ({ n, c: q.all[n].c, x: q.all[n].x, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40] })) }; }
     finally { PB = null; C = bx; }
   }
 
@@ -525,6 +529,9 @@ window.PX = (() => {
     charm: ['....g....', '...g.g...', '....g....', '...ccc...', '..ccwcc..', '..ccccc..', '..ccccc..', '...ccc...', '.........'],
     feather: ['.......w.', '......ww.', '.....wws.', '....wws..', '...wws...', '..wws....', '.wws.....', '.s.......', 's........'],
     potion: ['...nnn...', '...www...', '...w.w...', '..wcccw..', '.wcccccw.', '.wcwcccw.', '.wcccccw.', '..wwwww..', '.........'],
+    gum_pistol: ['.........', '......kkk', '.....kwpk', 'kkkkkkppk', 'pppppppRk', 'kkkkkkppk', '.....kppk', '......kkk', '.........'],
+    gum_gatling: ['.kkk..y..', 'ppwk....y', '.kkk.kkk.', '..y.ppwk.', '.kkk.kkk.', 'ppwk....y', '.kkk.kkk.', '.y..ppwk.', '.....kkk.'],
+    gum_bazooka: ['.....p.p.', 'kkkk.pppk', 'pppppppwk', 'kkkk.pppk', '.....kkk.', 'kkkk.pppk', 'pppppppwk', 'kkkk.pppk', '.....p.p.'],
     bara_fist: ['.........', '.....kkk.', 'kk..kwwpk', '.kkkkwwpk', 'krrr.wwpk', 'krrr.pppk', '.kkkkppkk', 'kk..kkkk.', '.........'],
     bara_split: ['...kkk...', '..kppk...', '...kk....', '.........', 'pk.krrk.k', 'k..krrk.p', '.........', '.bk...kb.', 'kk.....kk'],
     bara_fest: ['p..y..y..', '..kkk..pp', 'y.kppk...', '....k..y.', 'pp.krrk..', '.y.krrk.p', '......y..', '.bb..bb.y', 'kk.y..kk.'],

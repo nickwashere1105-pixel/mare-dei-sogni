@@ -89,6 +89,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 .bty{color:#f0c84a;margin-left:10px}#hslot canvas{width:54px;height:54px}#hslot em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:30px;font-weight:700;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #000}.slot.off canvas{opacity:.35}.slot.lit{border-color:#a98aff}
+.dots{display:inline-flex;gap:4px;margin:0 10px}.dots i{width:10px;height:10px;background:#0b0e15;border:2px solid var(--gold2);transform:rotate(45deg)}.dots i.on{background:var(--gold)}
 .fsheet{margin-top:14px;border-top:1px solid #2a2418;padding-top:8px;font-size:17px}.fsheet h4{margin:0;font-size:21px;color:var(--fc,var(--gold))}.fsheet small{color:var(--dim);font-size:15px;font-weight:400}.fsheet p{margin:3px 0;color:var(--txt)}.fsheet .fr{display:flex;gap:12px;padding:5px 0}.fsheet .fr b{color:var(--parch);margin-right:10px}.fsheet kbd{font:inherit;font-weight:700;color:#120c06;background:var(--gold);padding:0 7px;height:1.4em}
 #fruits:not([style*=none])~#prompts{bottom:192px;transform:scale(.72);transform-origin:100% 100%}
 #fruits{position:absolute;right:18px;bottom:18px;width:292px;padding:8px 10px;display:grid;grid-template-columns:40px 1fr;gap:2px 10px;align-items:center;font-size:15px}#fruits .fic canvas{width:36px;height:36px;display:block}
@@ -127,6 +128,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="anims.js"></script>
 <script src="sprite.js"></script>
 <script src="bara.js"></script>
+<script src="rubber.js"></script>
 <script src="input.js"></script>
 <script src="combat-data.js"></script>
 <script src="items.js"></script>

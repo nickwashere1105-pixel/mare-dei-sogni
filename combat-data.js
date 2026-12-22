@@ -89,14 +89,15 @@ window.COMBAT = (() => {
   const TEST_CHEST = true; // the chest near the start with every Devil Fruit, to try them. false = gone
   const FRUITS = Object.fromEntries([
     F('bara', 'Bara Bara no Mi', 'Paramecia', 'rare', '#f07a3a', '#a8301a', 'Tricks and range', 'Your body splits apart: blades hurt you 25% less.', 'An orange fruit already cut into slices. Whoever eats it can be cut into pieces and feel nothing.', [
-      // parts: how the body comes apart (bara.js). bara: speed, dist, back = the flying arm; dist = length of the escape, i0-i1 = when hits miss; range, cone = where Festival looks for targets
-      M('Bara Bara Punch', 'Your arm leaves the shoulder, hits the first enemy it meets and flies home.', 'barapunch', 'parts2', 125, [.26, 2, .26], 16, 28, 3.6, { parts: 'punch', icon: 'bara_fist', knock: 50, bara: { speed: 560, dist: 132, back: 470, stop: .07, size: 8 } }),
-      M('Bara Bara Escape', 'You fall to pieces and slip away: for half a second nothing can hit you. Evade a blow and you can counter.', 'baraescape', 'parts2', 0, [.05, .5, .3], 24, 0, 8, { parts: 'escape', icon: 'bara_split', bara: { dist: 88, i0: .03, i1: .52 } }),
-      M('Bara Bara Festival', 'Fist, fist, sweeping legs, then the whole body falls on one spot. Pick the spot well: you are open afterwards.', 'barafest', 'parts2', 95, [.55, 1.3, .6], 44, 0, 20, { parts: 'festival', icon: 'bara_fest', bara: { range: 125, cone: 1.25 } })], { take: 0.75 }),
+      // parts: how the body comes apart (bara.js). rig: speed, dist, back = the flying arm; dist = length of the escape, i0-i1 = when hits miss; range, cone = where Festival looks for targets
+      M('Bara Bara Punch', 'Your arm leaves the shoulder, hits the first enemy it meets and flies home.', 'barapunch', 'parts2', 125, [.26, 2, .26], 16, 28, 3.6, { parts: 'punch', icon: 'bara_fist', knock: 50, rig: { speed: 560, dist: 132, back: 470, stop: .07, size: 8 } }),
+      M('Bara Bara Escape', 'You fall to pieces and slip away: for half a second nothing can hit you. Evade a blow and you can counter.', 'baraescape', 'parts2', 0, [.05, .5, .3], 24, 0, 8, { parts: 'escape', icon: 'bara_split', rig: { dist: 88, i0: .03, i1: .52 } }),
+      M('Bara Bara Festival', 'Fist, fist, sweeping legs, then the whole body falls on one spot. Pick the spot well: you are open afterwards.', 'barafest', 'parts2', 95, [.55, 1.3, .6], 44, 0, 20, { parts: 'festival', icon: 'bara_fest', rig: { range: 125, cone: 1.25 } })], { take: 0.75 }),
     F('gomu', 'Gomu Gomu no Mi', 'Paramecia', 'epic', '#8a4ac8', '#5a2a92', 'Long melee', 'Rubber body: you take 12% less damage.', 'A purple, lumpy fruit. It tastes horrible. It makes your body stretch like rubber.', [
-      M('Gomu Gomu no Pistol', 'A stretched punch that hits everything in a long line.', 'fist', 'arm', 135, [.26, .12, .3], 18, 40, 4.5, { range: 112, arc: 26, knock: 60 }),
-      M('Gomu Gomu no Rocket', 'You throw yourself forward like a slingshot and crash into whatever is there.', 'rush', 'trail', 120, [.3, .22, .3], 24, 60, 9, { lunge: 150, radius: 24, knock: 60, safe: true }),
-      M('Gomu Gomu no Gatling', 'So many punches that they look like a wall.', 'gatling', 'fists', 40, [.36, .95, .5], 40, 12, 20, { range: 62, arc: 70, hits: 9, knock: 8 })], { take: 0.88 }),
+      // base form (rubber.js). rig: speed, dist, back = the flying fist, stop = pause on the hit; last, lastStag, lastKnock = final punch of the Gatling. Reach and rhythm: RUBBER.GAT, RUBBER.BAZ
+      M('Gomu Gomu no Pistol', 'You pull your arm back and let go: a stretched punch that hits the first enemy it meets.', 'gumpistol', 'parts2', 140, [.3, 2, .26], 18, 38, 4.2, { parts: 'pistol', short: 'Pistol', icon: 'gum_pistol', knock: 75, rig: { speed: 760, dist: 122, back: 520, stop: .08, size: 9 } }),
+      M('Gomu Gomu no Gatling', 'Twelve punches from every side, too fast to count, then one with all your weight.', 'gumgatling', 'parts2', 25, [.4, 1.32, .52], 34, 9, 14, { parts: 'gatling', short: 'Gatling', icon: 'gum_gatling', knock: 4, hits: 13, rig: { last: 2.8, lastStag: 60, lastKnock: 85 } }),
+      M('Gomu Gomu no Bazooka', 'Both arms stretch far behind you, then two open palms send everyone in front flying.', 'gumbazooka', 'parts2', 300, [.66, .3, .7], 42, 140, 20, { parts: 'bazooka', short: 'Bazooka', icon: 'gum_bazooka', knock: 170 })], { take: 0.88, gears: true, secret: 'Hito Hito no Mi, Model: Nika' }),
     F('suna', 'Suna Suna no Mi', 'Logia', 'epic', '#d8b05a', '#9a7428', 'Control and drain', 'Body of sand: 15% of hits pass through you.', 'A dry fruit shaped like an hourglass. Sand runs out of it when you shake it.', [
       M('Desert Spada', 'A blade of sand that runs along the ground and cuts a whole line.', 'slam', 'sandblade', 120, [.28, .05, .34], 20, 30, 5, { shot: { speed: 300, dist: 210, size: 9, pierce: true } }),
       M('Sables', 'A sandstorm walks forward and drags enemies inside it.', 'raise', 'tornado', 34, [.36, .1, .34], 30, 8, 14, { zone: { r: 46, dur: 3.2, every: .4, ahead: 40, v: 46 }, st: { pull: 60, slow: .5, time: .8 } }),
@@ -132,6 +133,17 @@ window.COMBAT = (() => {
   ].map((f) => [f.id, f]));
   // using abilities trains the fruit: each level = +6% damage and -4% cooldown. Awakening will start from the last level (not in the game yet).
   const MASTERY = { xp: [40, 120, 260, 480], dmg: 0.06, cd: 0.04 };
+  // THE GEARS of the Gomu Gomu no Mi. tier = mastery level that opens them; ready: false = not playable yet (they show as "in development").
+  // look = what the player asked for; every Gear brings its own three moves, body and movement. Gear 4 also needs Armament Haki, Gear 5 the awakening.
+  const GEARS = [
+    { id: 'gear2', name: 'Gear 2', tier: 1, ready: false, look: 'Redder skin and smoke coming out of the whole body. Speed form. Jet Pistol, Jet Gatling, Jet Stamp.' },
+    { id: 'gear3', name: 'Gear 3', tier: 2, ready: false, look: 'The pirate blows into a limb and it becomes huge (limb only, never the whole sprite). Elephant Gun, Gigant Axe, Gigant Gatling.' },
+    { id: 'gear4', name: 'Gear 4', tier: 3, haki: true, ready: false, forms: [
+      { id: 'bounceman', name: 'Bounceman', look: 'Upper body inflated like a balloon and hardened with Haki, legs too. Never stops bouncing: it moves by bouncing, and its sprint is a jet flight. Kong Gun, Rhino Schneider, King Kong Gun.' },
+      { id: 'snakeman', name: 'Snakeman', look: 'Lean body, hair standing up in spikes, Haki on the arms and legs. Punches that turn in the air. Jet Culverin, Black Mamba, King Cobra.' },
+      { id: 'tankman', name: 'Tankman', look: 'Enormous round body: defence and counterattacks. Belly Guard, Cannonball, Full Tank Slam.' }] },
+    { id: 'gear5', name: 'Gear 5', tier: 4, awakening: true, ready: false, look: 'Clothes and hair turn white, accessories purple, a ring of cloud around shoulders and head. Cartoon physics, rubber ground. Dawn Rocket, Dawn Gatling, Bajrang Gun.' },
+  ];
   // damage of an ability = dmg × (base + Willpower·wil + level·lv)
   const FRUIT_SCALE = { base: 0.72, wil: 0.022, lv: 0.006 };
 
@@ -147,5 +159,5 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { TEST_CHEST, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();
