@@ -105,6 +105,12 @@ window.ANIMS = (() => {
     gumpistol: [[0, {}], [0.7, { lean: -2, crouch: 2, wide: 5 }], [1, { lean: -3, crouch: 3, wide: 6 }], [1.05, { lean: 4, crouch: 1, wide: 7 }], [2, { lean: 3, crouch: 1, wide: 6 }], [2.3, { lean: -1, crouch: 0, wide: 3 }], [3, {}]],
     gumgatling: [[0, {}], [1, { lean: 0, crouch: 4, wide: 7 }], [1.1, { lean: 2, crouch: 3, wide: 7 }], [1.78, { lean: 1, crouch: 3, wide: 7 }], [1.9, { lean: -3, crouch: 4, wide: 7 }], [1.96, { lean: 4, crouch: 1, wide: 8 }], [2.2, { lean: 3, crouch: 1, wide: 7 }], [2.6, { lean: 1, crouch: 3, wide: 4 }], [3, {}]],
     gumbazooka: [[0, {}], [0.7, { lean: -3, crouch: 1, wide: 7 }], [1, { lean: -4, crouch: 3, wide: 8 }], [1.2, { lean: 5, crouch: 1, wide: 8 }], [2, { lean: 4, crouch: 1, wide: 7 }], [2.4, { lean: 2, crouch: 4, wide: 5 }], [3, {}]],
+    // Gear 2
+    jetpistol: [[0, {}], [0.8, { lean: -3, crouch: 4, wide: 7 }], [1, { lean: -3, crouch: 5, wide: 8 }], [1.03, { lean: 6, crouch: 2, wide: 9 }], [2, { lean: 5, crouch: 2, wide: 8 }], [3, {}]],
+    jetgatling: [[0, {}], [1, { lean: 3, crouch: 5, wide: 8 }], [1.78, { lean: 5, crouch: 4, wide: 9 }], [1.9, { lean: -3, crouch: 6, wide: 8 }], [1.94, { lean: 7, crouch: 2, wide: 10 }], [2.2, { lean: 5, crouch: 3, wide: 8 }], [3, {}]],
+    jetstamp: [[0, {}], [0.7, { lean: 4, crouch: 6, wide: 3 }], [1, { lean: 5, crouch: 6, wide: 3 }], [1.12, { lean: -4, crouch: 3, wide: 2, hop: 9 }], [1.45, { lean: -4, crouch: 3, wide: 2, hop: 10 }], [1.95, { lean: 0, crouch: 4, wide: 3, hop: 4 }], [2, { lean: 3, crouch: 6, wide: 6, hop: 0 }], [2.5, { lean: 3, crouch: 5, wide: 6 }], [3, {}]],
+    gear2on: [[0, {}], [0.45, { lean: 3, crouch: 6, wide: 8 }], [1, { lean: 4, crouch: 6, wide: 9 }], [1.5, { lean: -1, crouch: 0, wide: 6, hop: 2 }], [2.1, { lean: 0, crouch: 2, wide: 7 }], [3, {}]],
+    gear2off: [[0, {}], [1, { lean: 2, crouch: 3, wide: 4 }], [2, { lean: 3, crouch: 4, wide: 3 }], [3, {}]],
     // Bara Bara no Mi: the body that stays behind while its parts fly
     barapunch: [[0, {}], [0.55, { r: [-3, -5], l: [5, 4], lean: -2, crouch: 1, wide: 3 }], [1, { r: [-7, -1], l: [6, 3], lean: -4, crouch: 3, wide: 5 }], [1.06, { r: [10, 2], l: [-4, 6], lean: 5, crouch: 1, wide: 6 }], [2, { r: [10, 2], l: [-4, 6], lean: 4, crouch: 1, wide: 5 }], [2.3, { r: [6, 5], l: [1, 7], lean: -1, crouch: 1, wide: 3 }], [3, {}]],
     baraescape: [[0, {}], [3, {}]],
@@ -138,5 +144,15 @@ window.ANIMS = (() => {
     if (p === 'hurt') { const sty = set.gun || set.dash ? 1 : 0; o.lean = sty ? -5 : -4; o.r = [-2, set.stance.r[1] - 4]; o.l = [-3, set.stance.l[1] - 1]; o.crouch = sty ? 1 : 3; o.wide = 3; if (o.ang != null) o.ang -= 45; if (o.angL != null) o.angL += 45; if (o.angM != null) o.angM = -10; o.ka = o.kl = null; }
     return o;
   }
-  return { SETS, CASTS, setId, setOf, clipOf, pose };
+  // Gear 2 changes how the body stands and moves, on top of any fighting style: low, leaning forward, never still
+  function gear(o, p, t, kind, side, low) {
+    const bare = kind === 'unarmed' || kind === 'knuckles', b = Math.sin(t / 105), up = Math.sin(t / 210); o.ka = o.ka ?? null;
+    if (low) return Object.assign(o, { lean: 9, crouch: 6, wide: 9, hop: 0, bob: 0, leg: 0, r: bare ? [-8, 3] : o.r, l: [-7, 5] }); // dash: flat to the ground, arms behind
+    if (p === 'idle') { const foot = Math.floor(t / 420) % 7 === 5 ? 1 : 0; o.lean = (o.lean || 0) + (side ? 3 : 1); o.crouch = 4 + (b > .3 ? 1 : 0); o.wide = 7 + foot * 2; o.bob = b > .3 ? 0 : 1; if (bare) { o.r = side ? [7, 7 + up] : [3, 8 + up]; o.l = side ? [4, 9 - up] : [-3, 8 - up]; } else { o.r = [o.r[0], o.r[1] + up]; } }
+    if (p === 'walk') { const f = Math.floor(t / 95) % 4; o.lean = side ? 5 : 2; o.crouch = 3; o.leg = [0, 1.5, 0, -1.5][f]; o.bob = f % 2; const w = [1, 0, -1, 0][f] * 3; if (bare) { o.r = side ? [3 + w, 6] : [2, 7 + w * .5]; o.l = side ? [3 - w, 7] : [-2, 7 - w * .5]; } }
+    if (p === 'run') { const f = Math.floor(t / 58) % 6, L = [2.1, 1.2, -.4, -2.1, -1.2, .4][f]; o.lean = side ? 9 : 3; o.crouch = 3 + (f % 3 === 1 ? 1 : 0); o.leg = L; o.stride = 1; o.bob = f % 3 === 0 ? 0 : 1; o.hop = f % 3 === 0 ? 2 : 0; const w = -L * 3.6; if (bare) { o.r = side ? [w, 5 - Math.abs(w) * .25] : [2, 5 + w * .7]; o.l = side ? [-w, 6 - Math.abs(w) * .25] : [-2, 5 - w * .7]; } else o.l = side ? [-w, 6] : [-2, 5 - w * .7]; }
+    if (p === 'guard') { o.crouch = 4; o.wide = 7; } if (p === 'hurt') { o.lean = -6; o.crouch = 4; o.wide = 6; }
+    return o;
+  }
+  return { gear, SETS, CASTS, setId, setOf, clipOf, pose };
 })();

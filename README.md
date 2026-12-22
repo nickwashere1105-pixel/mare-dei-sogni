@@ -27,7 +27,8 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
 - `combat-data.js` → `TEST_CHEST`: the chest near the start where every Devil Fruit can be tried and swapped. Set it to `false` to remove it
 - `rubber.js`: the Gomu Gomu no Mi. Draws arms that really stretch (`limb`, `hand`: thickness, fist size and curve are parameters) and holds the rhythm of each move (`GAT`, `BAZ`)
-- `combat-data.js` → `GEARS`: plan and requirements of Gears 2-5 (mastery tier, Haki, awakening). `ready: false` = not playable yet
+- `steam.js`: the steam of Gear 2 (a fixed pool of pixel clouds, so it never grows)
+- `combat-data.js` → `GEARS`: Gears 2-5. Gear 2 is playable: `cost`, `dur`, `cd`, `heat` (penalty when stamina runs out), `mods` (every bonus and malus) and its three `moves`. `ready: false` = not playable yet. Bonuses are read through `gm()` in `game.js`, never written on the pirate, so ending a Gear always restores everything
 - `bara.js`: the Bara Bara no Mi. `PX.parts()` in `sprite.js` draws the same pirate on one canvas per body part (head, neck, torso, arms, hands, legs, feet); `BARA` says where every part is at each moment. Drawing and hitboxes read the same positions. Numbers: `FRUITS.bara` (speed, distance, evasion window) and `BARA.FEST` (timeline of the Festival)
 - `sheets.html`: exports the body parts of your saved pirate as transparent sprite sheets (48×64 per frame, rows = down, right, up, left) with a JSON of the pivots
 - `combat-data.js` → `RACE_BODY`, `RACE_FLAME` (Giant, Oni, Lunarian, Seraphim), `STYLE_SKILLS`, `EXTRA` (dodge attack and counter), `WEAPONS.katana2/katana3` (two and three swords)

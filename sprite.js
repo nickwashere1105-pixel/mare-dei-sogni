@@ -9,6 +9,7 @@ window.PX = (() => {
     r = Math.round(r + (f - r) * t); g = Math.round(g + (f - g) * t); b = Math.round(b + (f - b) * t);
     return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
   };
+  const blend = (a, b, k) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = (s) => Math.round(((p >> s) & 255) + (((q >> s) & 255) - ((p >> s) & 255)) * k); return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1); };
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const buf = mk(W, H), bx = buf.getContext('2d', { willReadFrequently: true });
   const fx = mk(W, H), fxx = fx.getContext('2d');
@@ -160,11 +161,13 @@ window.PX = (() => {
     const styled = !!(s.style && window.ANIMS), ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt'].includes(p) ? 'idle' : p, t);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
+    const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
     const skinList = CC.LOOK.skin.concat(CC.LOOK.skinTide, CC.LOOK.skinOni || []);
-    const skin = s.form === 'leopard' ? '#e0a83a' : skinList[lk.skin] || skinList[1], skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
+    const skin0 = s.form === 'leopard' ? '#e0a83a' : skinList[lk.skin] || skinList[1], skin = g2 ? blend(skin0, '#e8402e', .4 * g2) : skin0, // Gear 2: the blood runs faster
+      skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
     const luna = s.race === 'lunarian' || s.race === 'seraphim'; // both have white hair, black wings and a fire on the back
     const hc = luna ? '#f2f0ea' : CC.LOOK.hairColor[lk.hairColor] || '#2a2a2a', hcD = shade(hc, -0.3), hcL = shade(hc, 0.25);
     const ec = CC.LOOK.eyeColor[lk.eye] || '#3a2a1a';
@@ -203,7 +206,7 @@ window.PX = (() => {
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
     const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
 
-    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.look = { skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
+    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { pants, shoe, lw: L.lw, skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
     // the weapon waits on the back while both hands are busy (s.stow = its kind)
     const stowed = () => { const k = s.stow, n = k === 'katana3' ? 3 : k === 'katana2' || k === 'daggers' ? 2 : 1; for (let i = 0; i < n; i++) weapon(n > 1 && k !== 'daggers' ? 'katana' : k, side ? cx - 3 - i : cx + 5 - i * 2, torsoTop - 1 + i, (side ? 112 : back ? 52 : 128) + (i === 1 ? (side ? 14 : back ? 76 : -76) : i * 7), null, s.blades && [s.blades[i]]); };
     if (s.stow && !back) stowed();
@@ -243,6 +246,7 @@ window.PX = (() => {
       const right = sh === shR, an = right ? 'armR' : 'armL', hn = right ? 'handR' : 'handL', wr = PB ? Math.max(2, len - 3) : len; part(an);
       const sk = dark ? skinD : skin, sl = dark ? ccD : (lk.clothes === 'shirt' ? '#e8e4d8' : lk.clothes === 'rags' ? '#8a7552' : cc);
       line(sh[0], sh[1], ang, wr, sk, armW);
+      if (g2 && !dark && len > sleeveLen + 3) line(sh[0] + Math.sin(ang), sh[1] - Math.cos(ang), ang, Math.min(wr, sleeveLen + 5), blend(skin, '#ffffff', .55), 1, sleeveLen + 1); // sweat shines on the red skin
       if (sleeveLen) line(sh[0], sh[1], ang, Math.min(wr, sleeveLen), sl, armW);
       if (s.race === 'reach') P(sh[0] + Math.cos(ang) * len * 0.5, sh[1] + Math.sin(ang) * len * 0.5, armW, 1, skinD);
       if (!dark && lk.tattoo === 'anchor' && sleeveLen < 6 && sh === shL) { P(sh[0] + Math.cos(ang) * 5, sh[1] + Math.sin(ang) * 5, 1, 2, '#2a4a6a'); }
@@ -353,20 +357,22 @@ window.PX = (() => {
         if (!side) { P(hx - 1, er, 1, 2, skinD); P(hx + hw, er, 1, 2, skinD); }
         else P(hx + 1, er, 1, 2, skinD);
         const eyes = side ? [hx + hw - 3] : [hx + 2, hx + hw - 4];
-        const tall = lk.face === 'bright' ? 1 : 0;
+        const tall = lk.face === 'bright' ? 1 : 0, fierce = g2 > .5;
         for (const ex of eyes) {
           P(ex, er - tall, side ? 1 : 2, 1, '#1a1410');
           P(ex, er + 1 - tall, 1, 1 + tall, side ? ec : '#f4f0e6'); if (!side) P(ex + 1, er + 1 - tall, 1, 1 + tall, ec);
           if (fem) P(ex + (ex < cx ? -1 : 2), er - tall, 1, 1, '#1a1410');
           if (lk.face === 'weary') P(ex, er + 2, 2, 1, skinD);
         }
-        if (lk.face === 'sharp') for (const ex of eyes) { P(ex + (ex < cx ? 0 : 1), er - 2, 1, 1, hcD); P(ex + (ex < cx ? 1 : 0), er - 3 + 0, 1, 1, hcD); }
+        if (fierce) for (const ex of eyes) { const l = ex < cx && !side; P(ex + (l ? -1 : side ? 1 : 2), er - 2, 1, 1, '#1a1410'); P(ex + (l ? 0 : side ? 0 : 1), er - 2, 1, 1, '#1a1410'); P(ex + (l ? 1 : side ? -1 : 0), er - 1, 1, 1, '#1a1410'); P(ex + (l ? -1 : side ? 0 : 2), er + 2, 1, 1, blend(skin, '#ffffff', .5)); } // brows down, cheeks shining
+        else if (lk.face === 'sharp') for (const ex of eyes) { P(ex + (ex < cx ? 0 : 1), er - 2, 1, 1, hcD); P(ex + (ex < cx ? 1 : 0), er - 3 + 0, 1, 1, hcD); }
         else if (lk.face === 'stern') for (const ex of eyes) P(ex - (side ? 0 : 0), er - 2, side ? 2 : 3, 1, hcD);
         else for (const ex of eyes) P(ex, er - 2, side ? 1 : 2, 1, shade(hc, -0.1));
         if (lk.face === 'freckles' && !side) { P(hx + 1, er + 2, 1, 1, '#b8743a'); P(hx + 3, er + 3, 1, 1, '#b8743a'); P(hx + hw - 2, er + 2, 1, 1, '#b8743a'); P(hx + hw - 4, er + 3, 1, 1, '#b8743a'); }
         if (side) P(hx + hw, er + 2, 1, 1, skin); else P(cx, er + 2, 1, 1, skinD); // nose
         const mouthY = hy + hh - 2;
         P(side ? hx + hw - 2 : cx - 1, mouthY, side ? 2 : 3, 1, fem ? '#a84a4a' : shade(skin, -0.35));
+        if (fierce) { const shout = p === 'attack' || p === 'hurt', mx = side ? hx + hw - 3 : cx - 2, mw = side ? 3 : 5; P(mx, mouthY - (shout ? 1 : 0), mw, shout ? 2 : 1, shout ? '#5a1410' : '#ffffff'); if (shout) P(mx, mouthY - 1, mw, 1, '#ffffff'); else P(mx + 1, mouthY, 1, 1, '#d8c8c0'); } // teeth clenched; a shout when striking
         if (s.age === 'elder' || s.age === 'seasoned') { P(eyes[0] - 1, er + 2, 1, 1, skinD); if (s.age === 'elder' && !side) P(eyes[1] + 2, er + 2, 1, 1, skinD); }
         // scars
         const scc = shade(skin, 0.35), sccD = '#a8584a';
@@ -475,7 +481,10 @@ window.PX = (() => {
     const flip = dir === 3;
     const big = s.race === 'titan' && !o.flat ? 1.4 : 1, os = (o.s || 1) * big; const dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1); // giants grow from their feet
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * os, H * os); ctx.drawImage(fx, 0, 0, W * os, H * os); }
+    // Gear 2 leans the whole upper body forward, one row of pixels at a time
+    const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 11 : { idle: 5, walk: 6, run: 9, hurt: -5, guard: 3 }[p] || 0) : 0;
+    if (bow) { if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); } else ctx.translate(dx, dy); for (let y = 0; y < H; y++) { const o2 = Math.round(bow * Math.max(0, Math.min(1.25, (legTop + 1 - y) / 28)) ** 1.25); for (const c of [buf, fx]) ctx.drawImage(c, 0, y, W, 1, o2 * os, y * os, W * os, os > 1 ? Math.ceil(os) : 1); } }
+    else if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * os, H * os); ctx.drawImage(fx, 0, 0, W * os, H * os); }
     else { ctx.drawImage(buf, dx, dy, W * os, H * os); ctx.drawImage(fx, dx, dy, W * os, H * os); }
     ctx.restore();
     C = bx;
@@ -485,7 +494,7 @@ window.PX = (() => {
   // every part on its own canvas, in drawing order, with its center (at). pool: 0 or 1, so that two sets can live together
   function parts(s, o = {}, pool = 0) {
     PB = { all: POOL[pool], used: {}, order: [], at: {} }; const q = PB;
-    try { const r = draw(null, s, o); return { flip: r.flip, sh: q.sh, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => ({ n, c: q.all[n].c, x: q.all[n].x, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40] })) }; }
+    try { const r = draw(null, s, o); return { flip: r.flip, sh: q.sh, hip: q.hip, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => ({ n, c: q.all[n].c, x: q.all[n].x, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40] })) }; }
     finally { PB = null; C = bx; }
   }
 
@@ -529,6 +538,10 @@ window.PX = (() => {
     charm: ['....g....', '...g.g...', '....g....', '...ccc...', '..ccwcc..', '..ccccc..', '..ccccc..', '...ccc...', '.........'],
     feather: ['.......w.', '......ww.', '.....wws.', '....wws..', '...wws...', '..wws....', '.wws.....', '.s.......', 's........'],
     potion: ['...nnn...', '...www...', '...w.w...', '..wcccw..', '.wcccccw.', '.wcwcccw.', '.wcccccw.', '..wwwww..', '.........'],
+    jet_pistol: ['.........', 'r.r...kkk', '.....kwpk', 'rrkkkkppk', 'RpppppppR', 'rrkkkkppk', '.....kppk', 'r.r...kkk', '.........'],
+    jet_gatling: ['r.kkk..r.', 'ppwk.kkk.', '.kkkppwk.', 'r..r.kkk.', '.kkkk.r.r', 'ppppwkkk.', '.kkkkppwk', 'r..r..kkk', '.r..r....'],
+    jet_stamp: ['r........', '.r....kkk', 'rkkkk.kwk', 'bbbppkkwk', 'rbbbpppwk', '.kkkkkkwk', 'r.....kwk', '..r...kkk', 'r........'],
+    gear2: ['.w.....w.', 'w.w.k.w.w', '..krrrk..', 'w.rkrkr.w', '..rrrrr..', '.krwwwrk.', 'w.krrrk.w', '.w.kkk.w.', 'w.w...w.w'],
     gum_pistol: ['.........', '......kkk', '.....kwpk', 'kkkkkkppk', 'pppppppRk', 'kkkkkkppk', '.....kppk', '......kkk', '.........'],
     gum_gatling: ['.kkk..y..', 'ppwk....y', '.kkk.kkk.', '..y.ppwk.', '.kkk.kkk.', 'ppwk....y', '.kkk.kkk.', '.y..ppwk.', '.....kkk.'],
     gum_bazooka: ['.....p.p.', 'kkkk.pppk', 'pppppppwk', 'kkkk.pppk', '.....kkk.', 'kkkk.pppk', 'pppppppwk', 'kkkk.pppk', '.....p.p.'],
