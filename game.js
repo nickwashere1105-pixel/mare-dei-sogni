@@ -175,7 +175,7 @@
   const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
   if (saved && saved.owner === OWNER && !saved.blades && !inv.equip.off) ensureBlades(inv); // pirates made before the second sword existed get it once
   const MARKET = SHOPS.restore(saved && saved.owner === OWNER ? saved.shops : null); // the counters of the shops in this world (see SHOPS below). A save from before the shops gets its first seed here, and nothing else changes
-  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && isHyb() && player.state !== 'dead' ? 'hybrid' : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen], flags: { ...WORLD.flags } }, shops: MARKET })); } catch (e) {} };
+  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && isHyb() && player.state !== 'dead' ? 'hybrid' : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 
   // =============== STATS (attributes + equipment) ===============
@@ -294,7 +294,7 @@
     if (NET.isGuest) { for (const e of enemies) e.alive = false; enemies.length = 0; } else spawnAll();
     const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 4 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4][k], A.y + [0, 4, 4, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
   // start travelling. In a room only the host gets here by a door; the guests follow its message
@@ -575,7 +575,7 @@
     const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; p.gearCd = 0; if (!rest) { p.form = null; p.formCd = 0; p.hf = 0; } if (rest) p.fcd = [0, 0, 0];
     if (!rest) toSpawn();
     if (NET.online) { if (rest) askHost('rest'); return; } // friends may still be fighting: the host decides when enemies return
-    for (const o of BREAKS) if (o.gone) o.gone = 1; spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
+    for (const o of BREAKS) if (o.gone) o.gone = 1; if (ENCOUNTER.on) ENCOUNTER.reset(); spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
   }
 
   // =============== PLAYER UPDATE (state machine) ===============
@@ -846,7 +846,7 @@
   function wardHit(e) { const p = player, G = GURA.resonance.guard, a = Math.atan2(e.y - p.y, e.x - p.x); if (p.dodgedBy === p.move) return; p.dodgedBy = p.move; setTimeout(() => { if (p.dodgedBy && p.dodgedBy.ward) p.dodgedBy = null; }, 500); p.counterT = COMBAT.EXTRA.counterTime; floater(p.x, p.y - 62, 'DISRUPTED', '#bfe0ff', true); if (e.def) { e.qk = performance.now(); damageTarget(e, { m: G.m, atk: quakeAtk(), stag: G.stag, knock: G.knock, type: 'ward', pierce: .35, quake: 1, fx: 1 }, a); } hitStop = .1; shake = Math.max(shake, 4); }
   // a wave or a blow reaches the things of the island. Only what is in COMBAT.OBJECTS reacts
   function shakeWorld(x, y, r0, r1, need, a = 0, half = 7, ys = .8) { let n = 0; for (const o of [...obstacles]) { const O = COMBAT.OBJECTS[o.kind]; if (!O) continue; const d = Math.hypot(o.x - x, (o.y - y) / ys); if (d + o.r < r0 || d - o.r > r1) continue; if (half < 3 && d > o.r + 8 && Math.abs(Math.atan2(Math.sin(Math.atan2(o.y - y, o.x - x) - a), Math.cos(Math.atan2(o.y - y, o.x - x) - a))) > half + .15) continue; if (O.react) { if (isQuake()) { if (!(performance.now() - (o.qs || -1e9) < 300) && O.react === 'crack' && qPower()) GIANT.rocks(o.x, o.y - 6, 4, .6); o.qs = performance.now(); } } else if (need >= O.need) { breakObj(o, a || Math.atan2(o.y - y, o.x - x)); n++; } else o.qs = performance.now(); } if (n) addCharge(GURA.charge.thing * Math.min(3, n) * (player.move && player.move.fed ? .3 : 1)); return n; }
-  function breakObj(o, a, far) { if (o.gone) return; const O = COMBAT.OBJECTS[o.kind], i = obstacles.indexOf(o); if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + O.back * 1000; EFX.push({ look: 'q_bits', x: o.x, y: o.y, a: a || 0, t: 0, dur: .9, r: 30, wood: o.kind !== 'ruin', sd: o.id, c: '#fff', d: '#000' }); STEAM.dust(o.x, o.y, 6, .7); alarm(o.x, o.y); if (o.kind === 'ruin') GIANT.rocks(o.x, o.y, 9, .9, a); noise(.22, .17, o.kind === 'ruin' ? 260 : 900); tone(o.kind === 'ruin' ? 70 : 150, .14, 'square', .07, -50); if (far) return; tell({ k: 'brk', i: o.id, a: r3(a || 0) }); if (!o.lootAt || performance.now() > o.lootAt) { o.lootAt = performance.now() + 240000; pickups.push({ x: o.x, y: o.y + 2, items: [], coins: O.coins[0] + Math.floor(Math.random() * (O.coins[1] - O.coins[0] + 1)), drop: true, fromEnemy: true }); } }
+  function breakObj(o, a, far) { if (o.gone) return; const O = COMBAT.OBJECTS[o.kind], i = obstacles.indexOf(o); if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + O.back * 1000; EFX.push({ look: 'q_bits', x: o.x, y: o.y, a: a || 0, t: 0, dur: .9, r: 30, wood: o.kind !== 'ruin' && !O.stone, sd: o.id, c: '#fff', d: '#000' }); STEAM.dust(o.x, o.y, 6, .7); alarm(o.x, o.y); if (o.kind === 'ruin' || O.stone) GIANT.rocks(o.x, o.y, 9, .9, a); noise(.22, .17, o.kind === 'ruin' ? 260 : 900); tone(o.kind === 'ruin' ? 70 : 150, .14, 'square', .07, -50); if (far) return; tell({ k: 'brk', i: o.id, a: r3(a || 0) }); if (!o.lootAt || performance.now() > o.lootAt) { o.lootAt = performance.now() + 240000; if (O.coins[1] > 0) pickups.push({ x: o.x, y: o.y + 2, items: [], coins: O.coins[0] + Math.floor(Math.random() * (O.coins[1] - O.coins[0] + 1)), drop: true, fromEnemy: true }); } }
   // what the waves of quake.js need from the world
   const WG = { targets: () => targets(1), waveHit: (t, w, f, a) => { const m = w.m, p = player, weak = !t.def || t.def.weak, lv = w.lv || 0, C = GURA.charge, seen = p.hitSet; damageTarget(t, { ...m, m: f * C.power[lv], stag: m.stag * C.stagger[lv], knock: m.knock * (weak ? 1 : .42) * f }, a); p.hitSet = seen; t.qk = performance.now(); if (weak && t.def) t.qh = { t: performance.now(), h: w.big ? 26 : w.look === 'ground' ? 18 : 10 }; const big = w.big, now = performance.now(); if (!big) { PUFF(t.x - Math.cos(a) * 5, t.y - 22, 42, a); tell({ k: 'puff', x: Math.round(t.x), y: Math.round(t.y - 22), b: 42, a: r3(a) }); if (now - (WG.at || 0) > 70) { WG.at = now; noise(.2, .16, 260); tone(60, .25, 'sine', .14, -14); } } hitStop = Math.max(hitStop, big ? .2 : .07); if (p2king()) kingSpark(t); addCharge((big ? C.punch : w.look === 'air' ? (w.n < 2 ? C.air : 3) : C.slam) * (lv ? .3 : 1)); },
     behind: (w, t) => { if (w.look !== 'air') return false; if (!PLACES.clear(PLACE, w.x, w.y, t.x, t.y)) return true; const dx = t.x - w.x, dy = t.y - w.y, L = Math.hypot(dx, dy) || 1; return obstacles.some((o) => { if (o.kind !== 'rock' && o.kind !== 'ruin') return false; const u = ((o.x - w.x) * dx + (o.y - w.y) * dy) / L; return u > 8 && u < L - t.r && Math.abs((o.x - w.x) * dy - (o.y - w.y) * dx) / L < o.r * .7; }); },
@@ -1352,6 +1352,7 @@
   const enemyBy = (i) => enemies.find((e) => e.id === i && e.alive);
   function ghostShot(m) { const a = num(m.a, -7, 7), v = num(m.v, 50, 900, 400), x = num(m.x, 0, WW), y = num(m.y, 0, WH); projectiles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: num(m.d, 0, 600, 240), hit: new Set(), kind: cut(m.w, 12), ghost: true }); if (Math.hypot(x - player.x, y - player.y) < 300) SFX.shot(); spark(x, y, '#ffd060', 5, 40); }
   function showHurt(i, d) { const e = enemies.find((q) => q.id === i); if (!e) return; e.flash = 0.12; spark(e.x, e.y - 22, '#bcd8ff', 5); floater(e.x + (Math.random() * 14 - 7), e.y - 46, d, '#a8cbe8'); }
+  const lateEnc = new Set(); // friends who still have to be told how the encounter stands and what is already broken
   NET.on.peer = () => {}; // a guest counts as here once it says hello
   NET.on.leave = (id) => { dropMate(id); NET.all({ k: 'gone', id }); };
   NET.on.msg = (from, m) => {
@@ -1360,10 +1361,10 @@
       if (m.k === 'hello' && !q) {
         addMate(from, m); const n = mates.get(from);
         NET.send(from, { k: 'crew', at: TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, me()], ...[...mates].filter(([id]) => id !== from).map(([id, w]) => [id, { name: w.name, sprite: w.sprite }])] });
-        NET.all({ k: 'new', id: from, name: n.name, sprite: n.sprite }, from); return;
+        NET.all({ k: 'new', id: from, name: n.name, sprite: n.sprite }, from); lateEnc.add(from); return;
       }
       if (!q) return;
-      if (m.k === 'p') readMate(q, m); if (q.away && !['look', 'p', 'buy', 'unbuy'].includes(m.k)) return; // its blows belong to the place it is leaving
+      if (m.k === 'p') { readMate(q, m); if (!q.away && lateEnc.delete(from) && PLACE.arena) { NET.send(from, ENCOUNTER.pack()); BREAKS.forEach((o, i) => { if (o.gone) NET.send(from, { k: 'brk', i, a: 0 }); }); } } if (q.away && !['look', 'p', 'buy', 'unbuy'].includes(m.k)) return; // its blows belong to the place it is leaving
       if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
       if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
       if (['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
@@ -1376,7 +1377,7 @@
     }
     if (m.k === 'go') { follow(cut(m.to, 40), m.at == null ? null : cut(m.at, 40)); return; }
     if (m.k === 'crew' && Array.isArray(m.at)) { hostAt = cut(m.at[0], 40); if (hostAt !== PLACE.id) follow(hostAt, m.at[1] == null ? null : cut(m.at[1], 40)); }
-    if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m); if (m.k === 'crew') askAgain();
+    if (m.k === 'enc' && together()) ENCOUNTER.read(m); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m); if (m.k === 'crew') askAgain();
     if (!together() && !['crew', 'new', 'gone', 'look', 'say2'].includes(m.k)) return;
     if (m.k === 's') { if (m.w !== PLACE.id) return; if (Array.isArray(m.p)) for (const [id, d] of m.p) if (id !== NET.id && mates.has(id)) readMate(mates.get(id), d); readEnemies(m.e); }
     if (m.k === 'crew' && Array.isArray(m.list)) for (const [id, d] of m.list) addMate(id, d);
@@ -1389,7 +1390,7 @@
     if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
     if (m.k === 'say2') toast(cut(m.t, 80));
     if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); killEnemy(e); } } // everyone gets their own loot
-    if (m.k === 'back') toast('The Marines are back.');
+    if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
   };
   NET.on.end = (why) => { hostAt = null; STALL.clear(); if (SHOP_UI().isOpen) SHOP_UI().close(); mates.clear(); lastPos = null; wiped = false; for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
@@ -1888,7 +1889,7 @@
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]);
     STEAM.draw(ctx, 0);
-    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
+    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; if (PLACE.arena) ents.push({ y: PLACE.arena.gate[0].y, f: () => ENCOUNTER.draw(ctx, now) }); ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
     if (ART && ART.inside) { ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); } else if (ART) { ART.over(ctx, cx, cy, VW, VH, seen); BUBBLES.tick(now, cx, cy, VW, VH, ART.springs, seen); BUBBLES.draw(ctx, cx, cy, VW, VH); ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); BUBBLES.front(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); }
     if (overUsed) ctx.drawImage(over, cx, cy);
     if (SKY.length) NIKA.sky(ctx, SKY, { cx, cy, w: VW, h: VH }, now);
@@ -1899,6 +1900,7 @@
     for (const q of RING) if (q.t >= 0) { const k = Math.min(1, q.t / 0.35); ctx.globalAlpha = 1 - k * 0.9; ctx.strokeStyle = q.c;
       if (q.len) { const l = q.len * Math.sin(Math.min(1, q.t / 0.3) * Math.PI), ex = q.x + Math.cos(q.a) * l, ey = q.y + Math.sin(q.a) * l; ctx.globalAlpha = 1; ctx.lineWidth = 6; ctx.strokeStyle = '#16110d'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = q.c; ctx.stroke(); ctx.fillStyle = '#16110d'; ctx.fillRect(Math.round(ex) - 6, Math.round(ey) - 6, 12, 12); ctx.fillStyle = q.c; ctx.fillRect(Math.round(ex) - 5, Math.round(ey) - 5, 10, 10); }
       else { ctx.lineWidth = 5 - 3 * k; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r * k, q.r * k * 0.85, 0, 0, 7); ctx.stroke(); } } ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    if (window.DEV && DEV.on) DEV.overlay(ctx, cx, cy, VW, VH, now);
     // lock reticle
     if (p.lock) { const t = p.lock, k = 3 + Math.sin(now / 150); ctx.fillStyle = '#fff'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(Math.round(t.x + dx * (10 + k)) - 1, Math.round(t.y - 22 + dy * (10 + k)) - 1, 3, 3); ctx.fillStyle = '#d2a94e'; ctx.fillRect(Math.round(t.x) - 1, Math.round(t.y - 22) - 1, 2, 2); }
     // particles + floaters
@@ -2140,7 +2142,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.isHost) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    folkTick(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'bounceman' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * 1.25, STEP, q.state === 'attack' ? 13 : 6, 1); else if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP);
+    ENCOUNTER.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'bounceman' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * 1.25, STEP, q.state === 'attack' ? 13 : 6, 1); else if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
@@ -2164,7 +2166,11 @@
     applyStats(); player.st = Math.min(player.maxSt, player.st + 999); complete('levelup'); saveNow();
     return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
   }
-  window.GAME = { inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
+  // the encounter and the developer tools borrow these. smash = what a blow of a boss does to the things around: need as in COMBAT.OBJECTS
+  function smash(x, y, r, need) { let n = 0; for (const o of [...obstacles]) { const O = COMBAT.OBJECTS[o.kind]; if (!O || O.react || Math.hypot(o.x - x, o.y - y) > r + o.r) continue; if (need >= O.need) { breakObj(o, Math.atan2(o.y - y, o.x - x)); n++; } else o.qs = performance.now(); } return n; }
+  function mend() { for (const o of BREAKS) if (o.gone) { const b = [player, ...mates.values(), ...enemies.filter((e) => e.alive)].some((q) => Math.hypot(q.x - o.x, q.y - o.y) < o.r + (q.r || 6) + 2); if (b) { o.gone = 1; continue; } /* somebody stands there: it comes back by itself once they step away */ o.gone = 0; obstacles.push(o); } tell({ k: 'mend' }); }
+  ENCOUNTER.init({ place: () => PLACE, obstacles, bodies: () => [player, ...enemies.filter((e) => e.alive)], tell, sound: (k) => { tone(k === 'shut' ? 180 : 420, .5, 'sawtooth', .05, k === 'shut' ? 260 : -200); noise(.35, .07, 1800); } });
+  window.GAME = { DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
     canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
     fruitName, hakiName, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };

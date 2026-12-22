@@ -209,5 +209,5 @@ window.SABAODYART = (() => {
       // the light of the forest: a mint veil and slow rays from the upper left
       light(g, cx, cy, VW, VH, now) { g.fillStyle = 'rgba(160,255,232,.09)'; g.fillRect(0, 0, VW, VH); for (let i = 0; i < 4; i++) { const x = (((i * 233 - cx * .5 + sin(now / 5200 + i) * 16) % 940) + 940) % 940 - 200, a = .055 + .025 * sin(now / 2300 + i * 2); g.fillStyle = `rgba(255,255,226,${a.toFixed(3)})`; g.beginPath(); g.moveTo(x + 70, 0); g.lineTo(x + 112 + i * 9, 0); g.lineTo(x - 40 + i * 9, VH); g.lineTo(x - 110, VH); g.fill(); } } };
   }
-  return { thing, ground, scene, trunk, house, sapling, bush, arch, lamp, stall, planter, ship, islet, LOOK, P, Sheet };
+  return { thing, KIND, ground, scene, trunk, house, sapling, bush, arch, lamp, stall, planter, ship, islet, LOOK, P, Sheet };
 })();

@@ -125,5 +125,5 @@ window.SABAODYMAP = (() => {
     const C = SHOPS.CATEGORIES[q.category];
     SHOPS.add({ id: q.id, category: q.category, name: q.name || C.name, island: 'sabaody', ...(q.refresh ? { refresh: q.refresh } : {}) }); ROOMS.add({ id: q.id, name: q.name || C.name, look: q.look || q.category, shop: q.id, ware: [...C.always, ...C.rotate], looks: q.looks }); ROOMS.house({ id: q.id, from: q.section, at: q.door, label: q.label, lock: q.lock });
   }
-  return { BUILT: Object.keys(BUILT), board };
+  return { BUILT: Object.keys(BUILT), board, finish, post, look, things, rocks };
 })();
