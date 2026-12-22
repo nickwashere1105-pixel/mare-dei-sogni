@@ -3,7 +3,7 @@
 // The host waits on both. A guest tries the direct road first and rings on the other a moment later; the first that answers is kept.
 'use strict';
 window.NET = (() => {
-  const VERSION = 17; // raise it whenever a message changes: different versions cannot share a room
+  const VERSION = 18; // raise it whenever a message changes: different versions cannot share a room
   const PREFIX = 'mare-dei-sogni-isle-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   const SILENCE = 9000, JOIN_WAIT = 25000, OPEN_WAIT = 12000, HEAD_START = 4000, RELAY_GAP = 80, LAST_CALL = 10000; // ms. HEAD_START = how long the direct road runs alone · LAST_CALL = how long the relay may still ring once the direct road has failed · RELAY_GAP = positions pass the relay at most this often
   const on = { msg() {}, peer() {}, leave() {}, end() {} };
@@ -81,7 +81,8 @@ window.NET = (() => {
         };
         const knock = () => { clearTimeout(late); if (ring || done || !r) return; ring = r.call(meta); ring.on(greet); }, late = setTimeout(knock, HEAD_START);
         RELAY.open(c, 'guest').then((q) => { if (done || s !== session) return q.close(); r = station = q; if (why.direct) knock(); }, () => { why.relay = 'relay'; });
-        loadLib().then(() => { if (done || s !== session) return; p = peer = makePeer(); const bad = (e) => { why.direct = (e && e.type) || 'webrtc'; knock(); clearTimeout(soon); soon = setTimeout(() => end(no, verdict()), LAST_CALL); }; p.on('error', bad); p.on('open', () => { if (done) return; const conn = p.connect(PREFIX + c, { reliable: true, serialization: 'json', metadata: meta }); conn.on('error', bad); greet(conn); }); }, () => { why.direct = 'network'; knock(); });
+        loadLib().then(() => { if (done || s !== session) return; p = peer = makePeer(); const bad = (e) => { why.direct = (e && e.type) || 'webrtc'; knock(); clearTimeout(soon); soon = setTimeout(() => end(no, verdict()), why.direct === 'peer-unavailable' && r && r.ready ? LAST_CALL / 2 : LAST_CALL); // both roads work and nobody answers: a wrong code, say it soon
+          }; p.on('error', bad); p.on('open', () => { if (done) return; const conn = p.connect(PREFIX + c, { reliable: true, serialization: 'json', metadata: meta }); conn.on('error', bad); greet(conn); }); }, () => { why.direct = 'network'; knock(); });
       });
       const won = conns.get(0).conn; for (const q of tried) if (q !== won) try { q.close(); } catch (e) {} if (won.relay) { if (p) p.destroy(); peer = null; } else if (r) { r.close(); station = null; } watch(); return c;
     } catch (e) { done = true; if (s === session) { busy = false; peer = station = null; } if (p) try { p.destroy(); } catch (q) {} if (r) r.close(); throw e instanceof Error && !e.type ? e : explain(e); }

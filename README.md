@@ -35,6 +35,13 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - The relay servers are free test services (EMQX, HiveMQ, Mosquitto) with no promise about uptime. All three are tried. Messages are encrypted with a key made from the room code, but the code is short: do not treat it as private. For guaranteed service, use a relay of your own and put its address in `SERVERS`
 - `node tools/stamp.js` before every release: it stamps the file names in the pages, so a browser never mixes old and new files
 
+## The admiral (in progress)
+- Done: Stage 1 (inspection), Stage 2 (test zone and tools). The admiral is an original character, he comes with Stage 3
+- `arena.js`: the Ruined Grove, place `sab-ruins`, and `ARENA.DATA` (centre, radius, gate, start points). `dev: true` keeps it out of the adventure: no door leads there and saves made inside point to the Tourist District
+- `encounter.js`: the rules of a boss fight for any place with an `arena`: gate, limit of the ring, phase, reset, what guests are told
+- `devtools.js`: tools, only with `game.html?dev=1` (`?dev=0` switches them off). The page is public, so they are hidden, not locked
+- Cover: `COMBAT.OBJECTS.barricade` and `pillar`. `GAME.smash(x, y, radius, strength)` breaks what is in reach
+
 ## Shops
 - `shops.js`: categories and their catalogues, `PRICE`, `RARITY` (chance per restock, pieces), `LEGENDS` (weapons with a name, their price and the story flags that must be set before one can ever be sold), `DEFAULT_STOCK_REFRESH_HOURS = 6`. No screen, no money, no network
 - The stock is drawn from shop id + world seed + time window (UTC), then saved. Closing, reloading or travelling never draws it again. Every shop has its own hours; a shop can have its own `refresh`
