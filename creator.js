@@ -37,7 +37,7 @@
   const attrs = () => { const b = baseAttrs(), o = {}; for (const a of CC.ATTRS) o[a.id] = b[a.id] + S.alloc[a.id]; return o; };
   function enforce() {
     // fighting style requirements
-    if (!styleAllowed(styleOf(S.style))) { toast(`${styleOf(S.style).name} needs Tidefolk blood or dojo training. Switched to Bare Knuckle.`); S.style = 'bare'; }
+    if (!styleAllowed(styleOf(S.style))) { toast(`${styleOf(S.style).name} needs Fish-Man blood or dojo training. Switched to Pirate Brawler.`); S.style = 'bare'; }
     // weapon compatibility
     const st = styleOf(S.style);
     if (!st.weapons.includes(S.weapon)) { const w = weaponOf(st.weapons[0]); toast(`${weaponOf(S.weapon).name} doesn't fit ${st.name}. Equipped ${w.name}.`); S.weapon = w.id; }
@@ -73,9 +73,9 @@
   const parts = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), v: 0.2 + Math.random() * 0.6, e: Math.random() < 0.35, p: Math.random() * 6 }));
   function drawBg(t) {
     const w = bg.width = Math.ceil(innerWidth / 4), h = bg.height = Math.ceil(innerHeight / 4);
-    const gr = bgx.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1220'); gr.addColorStop(0.6, '#0a0d16'); gr.addColorStop(1, '#050608');
+    const gr = bgx.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1f78c4'); gr.addColorStop(0.55, '#7cc8ec'); gr.addColorStop(0.56, '#1f7fbe'); gr.addColorStop(1, '#0d4a80');
     bgx.fillStyle = gr; bgx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) { bgx.fillStyle = `rgba(90,110,140,${0.035 + i * 0.01})`; const y = h * (0.35 + i * 0.16) + Math.sin(t / 4000 + i) * 6; bgx.fillRect(0, Math.round(y), w, 6 + i * 3); }
+    for (let i = 0; i < 4; i++) { bgx.fillStyle = `rgba(255,255,255,${0.07 + i * 0.02})`; const y = h * (0.35 + i * 0.16) + Math.sin(t / 4000 + i) * 6; bgx.fillRect(0, Math.round(y), w, 6 + i * 3); }
     for (const p of parts) {
       p.y -= p.v * 0.0006 * (p.e ? 1.6 : 0.7); p.x += Math.sin(t / 1500 + p.p) * 0.0003; if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
       const a = 0.4 + 0.4 * Math.sin(t / 300 + p.p);
@@ -91,15 +91,15 @@
   const dust = Array.from({ length: 14 }, () => ({ x: Math.random() * SW, y: Math.random() * 48 + 4, p: Math.random() * 6 }));
   function drawScene(t) {
     // wall
-    sx.fillStyle = '#121826'; sx.fillRect(0, 0, SW, SH);
-    for (let y = 0; y < 54; y += 4) for (let x = (y / 4) % 2 ? -3 : 0; x < SW; x += 8) { sx.fillStyle = (x * 7 + y * 3) % 5 ? '#18202f' : '#1b2436'; sx.fillRect(x + 1, y + 1, 6, 2); }
+    sx.fillStyle = '#6a4426'; sx.fillRect(0, 0, SW, SH);
+    for (let y = 0; y < 54; y += 4) for (let x = (y / 4) % 2 ? -3 : 0; x < SW; x += 8) { sx.fillStyle = (x * 7 + y * 3) % 5 ? '#7c5230' : '#84592f'; sx.fillRect(x + 1, y + 1, 6, 2); }
     // porthole
     const pcx = 30, pcy = 13, r = 9;
     sx.fillStyle = '#6b4e2c'; circle(pcx, pcy, r + 2); sx.fillStyle = '#d2a94e'; circle(pcx, pcy, r + 1);
     sx.save(); sx.beginPath(); sx.arc(pcx, pcy, r, 0, Math.PI * 2); sx.clip();
-    sx.fillStyle = '#1a2a4a'; sx.fillRect(pcx - r, pcy - r, r * 2, r * 2); sx.fillStyle = '#24365c'; sx.fillRect(pcx - r, pcy - r, r * 2, r);
-    sx.fillStyle = '#e8e4c8'; circle(pcx + 4, pcy - 4, 2); sx.fillStyle = '#24365c'; circle(pcx + 5, pcy - 5, 1.5);
-    for (let i = 0; i < 4; i++) { sx.fillStyle = i % 2 ? '#2a5080' : '#1e3c66'; const wy = pcy + 1 + i * 2; for (let x = pcx - r; x < pcx + r; x += 3) sx.fillRect(Math.round(x + ((t / 260 + i * 2) % 3)), Math.round(wy), 1, 1); }
+    sx.fillStyle = '#3aa4d4'; sx.fillRect(pcx - r, pcy - r, r * 2, r * 2); sx.fillStyle = '#8fd4f2'; sx.fillRect(pcx - r, pcy - r, r * 2, r);
+    sx.fillStyle = '#e8e4c8'; circle(pcx + 4, pcy - 4, 2); 
+    for (let i = 0; i < 4; i++) { sx.fillStyle = i % 2 ? '#2a8ac4' : '#1f74b0'; const wy = pcy + 1 + i * 2; for (let x = pcx - r; x < pcx + r; x += 3) sx.fillRect(Math.round(x + ((t / 260 + i * 2) % 3)), Math.round(wy), 1, 1); }
     sx.restore();
     sx.fillStyle = '#4a3420'; sx.fillRect(pcx, pcy - r, 1, r * 2); sx.fillRect(pcx - r, pcy, r * 2, 1);
     // floor
@@ -123,7 +123,7 @@
     PX.draw(sx, fs, { dir: view.dir, pose, t, x: 6, y: 63 - 61 });
     // dust motes
     for (const d of dust) { d.y -= 0.02; if (d.y < 3) d.y = 52; const a = 0.25 + 0.25 * Math.sin(t / 500 + d.p); sx.fillStyle = `rgba(255,230,180,${a})`; sx.fillRect(Math.round(d.x + Math.sin(t / 2000 + d.p) * 2), Math.round(d.y), 1, 1); }
-    const v = sx.createRadialGradient(30, 38, 18, 30, 38, 48); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); sx.fillStyle = v; sx.fillRect(0, 0, SW, SH);
+    const v = sx.createRadialGradient(30, 38, 18, 30, 38, 48); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.3)'); sx.fillStyle = v; sx.fillRect(0, 0, SW, SH);
   }
   function circle(x, y, r) { sx.beginPath(); sx.arc(x, y, r, 0, Math.PI * 2); sx.fill(); }
   function ellipse(x, y, rx, ry) { sx.beginPath(); sx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); sx.fill(); }
@@ -315,8 +315,8 @@
       f.appendChild(row('Attributes', CC.ATTRS.map((a) => `${a.short} ${A[a.id]}`).join(' · ')));
       f.appendChild(row('Equipment', esc(startingItems().slice(0, 4).join(', ') + (startingItems().length > 4 ? '…' : ''))));
       f.appendChild(row('Starting gift', esc(byId(CC.GIFTS, S.gift).name)));
-      f.appendChild(row('Sea Fruit', 'NONE', 'na'));
-      f.appendChild(row('Will Aura', 'NOT AWAKENED', 'na'));
+      f.appendChild(row('Devil Fruit', 'NONE YET', 'na'));
+      f.appendChild(row('Haki', A.wil >= 15 ? 'OBSERVATION · ARMAMENT' : A.wil >= 12 ? 'OBSERVATION' : 'NOT AWAKENED', 'na'));
       if (budget() - spent() > 0) f.appendChild(el('div', 'note', `<span style="color:var(--bad)">You still have ${budget() - spent()} attribute point(s) to spend.</span> You can begin anyway.`));
       const b = opt('begin', 'BEGIN YOUR JOURNEY', { cls: 'btn gold bigbegin', onPick: beginAsk, info: { kind: 'Finalize', title: 'Begin your journey', body: '<p>Locks in your pirate and sets sail. You can\'t change these choices afterwards.</p>' } });
       b.style.justifyContent = 'center'; f.appendChild(b);
@@ -386,7 +386,7 @@
         ${cell('scale', 'Scaling', Object.entries(d.scale).map(([k, g]) => k.toUpperCase() + ' ' + g).join(' '), 'Which attributes boost your weapon. S best, E worst.')}
         <div data-s="load" style="grid-column:1/3;flex-direction:column" data-tip="Total gear weight. Above 70% you roll slower, above 100% you can barely move."><div style="display:flex;justify-content:space-between"><span>Equip load (${d.roll})</span><b>${d.load} / ${d.maxLoad}</b></div><div class="loadbar"><i style="width:${Math.min(100, d.pct)}%;background:${d.pct < 30 ? 'var(--good)' : d.pct < 70 ? 'var(--gold)' : 'var(--bad)'}"></i></div></div>
       </div>
-      <div class="locked"><div data-tip="Sea Fruits are found, not chosen. Eat one during the adventure to gain its power — and lose the ability to swim."><b>SEA FRUIT</b>NONE</div><div data-tip="The Will Aura awakens through training and key moments in the story. Willpower raises your hidden potential: ${'★'.repeat(d.pot)}${'☆'.repeat(5 - d.pot)}"><b>WILL AURA</b>NOT AWAKENED</div></div>`;
+      <div class="locked"><div data-tip="Devil Fruits are found, not chosen. One is hidden on the island. Eat it to gain its power — and never swim again."><b>DEVIL FRUIT</b>NONE YET</div><div data-tip="Haki awakens with Willpower: Observation at 12, Armament at 15, the Haki of the Supreme King at 22. Your potential: ${'★'.repeat(d.pot)}${'☆'.repeat(5 - d.pot)}"><b>HAKI</b>${A.wil >= 15 ? 'ARMAMENT' : A.wil >= 12 ? 'OBSERVATION' : 'NOT AWAKENED'}</div></div>`;
     stats.querySelectorAll('.attrs [data-s]').forEach((e, i) => e.prepend(PX.icon(CC.ATTRS[i].icon, 3)));
     if (prev) for (const k in now) {
       const a = parseFloat(now[k]), b = parseFloat(prev[k]);
@@ -500,18 +500,18 @@
     j.appendChild(el('h1', null, esc(p.name)));
     j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
     const cv = el('canvas'); cv.width = 140; cv.height = 70; j.appendChild(cv);
-    j.appendChild(el('p', null, 'Bounty: 0 · Sea Fruit: none · Will Aura: sleeping<br><span style="color:var(--dim)">Your pirate is saved in this browser. The seas are still being charted: the world comes next.</span>'));
+    j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Your first stop is Dawn Island: the Marines are there, and so is a Devil Fruit.</span>'));
     const row = el('div', 'row');
     const again = el('button', 'btn', 'Create another pirate'); again.onclick = () => { j.classList.remove('on'); journeyAnim = null; resetAll(); };
-    const play = el('button', 'btn gold', 'Enter the test island ▶'); play.onclick = () => { location.href = 'game.html'; };
+    const play = el('button', 'btn gold', 'Land on Dawn Island ▶'); play.onclick = () => { location.href = 'game.html'; };
     row.appendChild(play); row.appendChild(again); j.appendChild(row);
     j.classList.add('on'); setTimeout(() => play.focus(), 50);
     const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
     const fs = { ...p, gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: weaponOf(p.equipment.weapon).kind, anim: p.animations };
     journeyAnim = (t) => {
-      jx.fillStyle = '#0b1220'; jx.fillRect(0, 0, 140, 70); jx.fillStyle = '#e8e4c8'; jx.fillRect(90, 8, 4, 4);
-      jx.fillStyle = '#16233c'; jx.fillRect(0, 56, 140, 14);
-      for (let i = 0; i < 30; i++) { jx.fillStyle = i % 2 ? '#2a4a7a' : '#1e3a64'; jx.fillRect(((i * 13 + t / 40) % 148) - 4, 58 + (i % 4) * 3, 3, 1); }
+      jx.fillStyle = '#7cc8ec'; jx.fillRect(0, 0, 140, 70); jx.fillStyle = '#e8e4c8'; jx.fillRect(90, 8, 4, 4);
+      jx.fillStyle = '#1f7fbe'; jx.fillRect(0, 56, 140, 14);
+      for (let i = 0; i < 30; i++) { jx.fillStyle = i % 2 ? '#54b8e2' : '#1c6fb0'; jx.fillRect(((i * 13 + t / 40) % 148) - 4, 58 + (i % 4) * 3, 3, 1); }
       const x = ((t / 30) % 180) - 40;
       jx.fillStyle = '#4a3420'; jx.fillRect(0, 54, 140, 3);
       PX.draw(jx, fs, { dir: 1, pose: 'walk', t, x: Math.round(x), y: 54 - 61, s: 1 });
@@ -520,7 +520,7 @@
   }
   let journeyAnim = null;
   function renderSaved() {
-    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="game.html" style="color:var(--gold)">Test island ▶</a>` : ''; } catch (e) {}
+    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="game.html" style="color:var(--gold)">Dawn Island ▶</a>` : ''; } catch (e) {}
   }
 
   // ---------------- input: keyboard + controller ----------------

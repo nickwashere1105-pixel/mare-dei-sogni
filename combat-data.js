@@ -39,29 +39,50 @@ window.COMBAT = (() => {
 
   // fighting style groups: modifiers + weapon skill. Add a group here to add a style family.
   const STYLES = {
-    swords:  { skill: { name: 'Rising Cut', kind: 'lunge', m: 2.6, wu: .3, act: .14, rec: .42, stam: 32, stag: 50, lunge: 70 }, mods: { parry: 0.03 } },
-    brawl:   { skill: { name: 'Shoulder Charge', kind: 'lunge', m: 2.0, wu: .28, act: .2, rec: .45, stam: 28, stag: 70, lunge: 80 }, mods: { stagger: 1.25 } },
-    martial: { skill: { name: 'Palm Burst', kind: 'burst', m: 2.2, wu: .26, act: .12, rec: .4, stam: 26, stag: 60, lunge: 10, radius: 34 }, mods: { stamina: 0.85, parry: 0.04 } },
-    kick:    { skill: { name: 'Spinning Heel', kind: 'spin', m: 1.9, wu: .2, act: .22, rec: .4, stam: 28, stag: 40, lunge: 0, radius: 36 }, mods: { range: 8, speed: 1.06 } },
-    pole:    { skill: { name: 'Full Moon Sweep', kind: 'spin', m: 2.0, wu: .3, act: .2, rec: .44, stam: 30, stag: 44, lunge: 0, radius: 48 }, mods: { range: 4 } },
-    ranged:  { skill: { name: 'Piercing Shot', kind: 'shot', m: 3.0, wu: .5, act: .04, rec: .5, stam: 26, stag: 60, lunge: 0 }, mods: {} },
+    swords:  { skill: { name: 'Shishi Sonson', kind: 'lunge', m: 2.6, wu: .3, act: .14, rec: .42, stam: 32, stag: 50, lunge: 70 }, mods: { parry: 0.03 } },
+    brawl:   { skill: { name: 'Bull Charge', kind: 'lunge', m: 2.0, wu: .28, act: .2, rec: .45, stam: 28, stag: 70, lunge: 80 }, mods: { stagger: 1.25 } },
+    martial: { skill: { name: 'Dragon Claw', kind: 'burst', m: 2.2, wu: .26, act: .12, rec: .4, stam: 26, stag: 60, lunge: 10, radius: 34 }, mods: { stamina: 0.85, parry: 0.04 } },
+    kick:    { skill: { name: 'Party Table Kick', kind: 'spin', m: 1.9, wu: .2, act: .22, rec: .4, stam: 28, stag: 40, lunge: 0, radius: 36 }, mods: { range: 8, speed: 1.06 } },
+    pole:    { skill: { name: 'Bisento Sweep', kind: 'spin', m: 2.0, wu: .3, act: .2, rec: .44, stam: 30, stag: 44, lunge: 0, radius: 48 }, mods: { range: 4 } },
+    ranged:  { skill: { name: 'Piercing Star', kind: 'shot', m: 3.0, wu: .5, act: .04, rec: .5, stam: 26, stag: 60, lunge: 0 }, mods: {} },
   };
   // light/heavy animation per weapon kind (sprite.js anim names)
   const ANIM = { katana: ['slash', 'heavy'], cutlass: ['slash', 'heavy'], greatsword: ['heavy', 'heavy'], daggers: ['flurry', 'flurry'], staff: ['sweep', 'thrust'], spear: ['thrust', 'sweep'], pistol: ['shoot', 'punch'], rifle: ['shoot', 'punch'], slingshot: ['shoot', 'punch'], knuckles: ['jab', 'slam'], unarmed: ['punch', 'slam'] };
 
   const ENEMIES = {
     brute: {
-      loot: 'brute', name: 'Driftwood Brute', hp: 420, dmg: 70, poise: 40, poiseRegen: 2.2, speed: 46, detect: 170, attackRange: 30, windup: 0.65, active: 0.14, recover: 0.7, cooldown: 1.1, defense: 30, reach: 34, arc: 120,
-      sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'human', weapon: 'cutlass', anim: 'heavy',
-        look: { skin: 3, hair: 'buzz', hairColor: 0, eye: 7, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'rags', clothColor: 1, acc: 'bandana' } },
+      loot: 'brute', name: 'Marine Captain', bounty: 3000000, hp: 600, dmg: 70, poise: 40, poiseRegen: 2.2, speed: 46, detect: 170, attackRange: 30, windup: 0.65, active: 0.14, recover: 0.7, cooldown: 1.1, defense: 30, reach: 34, arc: 120,
+      sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'human', weapon: 'greatsword', anim: 'heavy',
+        look: { skin: 3, hair: 'swept', hairColor: 0, eye: 7, face: 'stern', scar: 'cheek', tattoo: 'none', beard: 'sideburns', clothes: 'coat', clothColor: 5, clothHex: '#eef1f4', trimHex: '#2f5fae', pantsHex: '#e2e6ea', acc: 'none' } },
     },
     scamp: {
-      loot: 'scamp', name: 'Bilge Scamp', hp: 170, dmg: 26, poison: 12, poise: 14, poiseRegen: 1.5, speed: 64, detect: 140, attackRange: 22, windup: 0.42, active: 0.1, recover: 0.5, cooldown: 0.9, defense: 10, reach: 24, arc: 110, r: 6, noHeavy: true,
-      sprite: { gender: 'andro', body: 'slim', age: 'young', race: 'pelt', weapon: 'daggers', anim: 'flurry',
-        look: { skin: 2, hair: 'wild', hairColor: 7, eye: 5, face: 'sharp', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'rags', clothColor: 2, acc: 'none' } },
+      loot: 'scamp', name: 'Baroque Works Agent', bounty: 400000, weak: true, hp: 170, dmg: 26, poison: 12, poise: 14, poiseRegen: 1.5, speed: 64, detect: 140, attackRange: 22, windup: 0.42, active: 0.1, recover: 0.5, cooldown: 0.9, defense: 10, reach: 24, arc: 110, r: 6, noHeavy: true,
+      sprite: { gender: 'andro', body: 'slim', age: 'young', race: 'human', weapon: 'daggers', anim: 'flurry',
+        look: { skin: 2, hair: 'short', hairColor: 0, eye: 5, face: 'sharp', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'coat', clothColor: 4, clothHex: '#5a4632', acc: 'wide' } },
+    },
+    marine: {
+      loot: 'marine', name: 'Marine', bounty: 250000, weak: true, hp: 140, dmg: 30, poise: 16, poiseRegen: 1.6, speed: 52, detect: 130, attackRange: 26, windup: 0.5, active: 0.12, recover: 0.6, cooldown: 1.1, defense: 12, reach: 29, arc: 110, r: 7, noHeavy: true,
+      sprite: { gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
+        look: { skin: 1, hair: 'short', hairColor: 1, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'jacket', clothColor: 5, clothHex: '#f0f3f6', trimHex: '#2f5fae', pantsHex: '#2f4f8e', acc: 'scarf' } },
     },
   };
+  // Devil Fruits: eaten once, for life. dmg grows with Willpower and level. shot = projectile, radius = all around, range/arc = in front.
+  // take = share of damage taken, slip = chance that a hit passes through (Logia bodies)
+  const F = (id, name, type, rarity, color, dark, power, info, passive, desc, move, fx = {}) => ({ id, name, type, rarity, color, dark, power, info, passive, desc, move, ...fx });
+  const FRUITS = Object.fromEntries([
+    F('bara', 'Bara Bara no Mi', 'Paramecia', 'rare', '#e0562a', '#a8301a', 'Bara Bara Ho', 'your fist flies off and comes from far away.', 'Your body splits apart: blades hurt you 25% less.', 'An orange fruit covered in swirls. Whoever eats it can be cut into pieces and feel nothing.', { dmg: 150, wu: .22, act: .05, rec: .3, stam: 20, stag: 34, cd: 4, shot: { speed: 380, dist: 170, size: 5 } }, { take: 0.75 }),
+    F('gomu', 'Gomu Gomu no Mi', 'Paramecia', 'epic', '#8a4ac8', '#5a2a92', 'Gomu Gomu no Pistol', 'a stretched punch that hits everything in a long line.', 'Rubber body: you take 12% less damage.', 'A purple fruit covered in swirls. It tastes horrible. It makes your body stretch like rubber.', { dmg: 200, wu: .3, act: .12, rec: .34, stam: 24, stag: 55, cd: 5, range: 112, arc: 30, knock: 60 }, { take: 0.88 }),
+    F('suna', 'Suna Suna no Mi', 'Logia', 'epic', '#d8b05a', '#9a7428', 'Desert Spada', 'a blade of sand that cuts through a whole line of enemies.', 'Body of sand: 15% of hits pass through you.', 'A dry, heavy fruit. Sand runs out of it when you shake it.', { dmg: 190, wu: .34, act: .05, rec: .4, stam: 26, stag: 40, cd: 6, shot: { speed: 340, dist: 230, size: 8 }, pierce: true }, { slip: 0.15 }),
+    F('hie', 'Hie Hie no Mi', 'Logia', 'epic', '#8ad8f0', '#3a92c0', 'Ice Age', 'everything around you freezes and stops.', 'Body of ice: 15% of hits pass through you.', 'A pale blue fruit, so cold that it burns your fingers.', { dmg: 140, wu: .4, act: .14, rec: .42, stam: 30, stag: 200, cd: 10, radius: 78 }, { slip: 0.15 }),
+    F('mera', 'Mera Mera no Mi', 'Logia', 'epic', '#f07a2a', '#c0301a', 'Hiken', 'a fist of fire as big as a boat.', 'Body of flame: 15% of hits pass through you.', 'A fruit shaped like a flame. It is warm, and it never cools down.', { dmg: 240, wu: .42, act: .05, rec: .44, stam: 32, stag: 60, cd: 8, shot: { speed: 300, dist: 240, size: 13 }, pierce: true }, { slip: 0.15 }),
+    F('goro', 'Goro Goro no Mi', 'Logia', 'epic', '#f2dc4a', '#b08a1a', 'El Thor', 'lightning falls on everything around you.', 'Body of lightning: 15% of hits pass through you.', 'A yellow fruit that crackles in your hand. The people of the sky called its owner a god.', { dmg: 260, wu: .55, act: .12, rec: .5, stam: 36, stag: 70, cd: 10, radius: 66 }, { slip: 0.15 }),
+    F('gura', 'Gura Gura no Mi', 'Paramecia', 'legendary', '#e8e8f0', '#8a92a8', 'Kaishin', 'you punch the air, and the air breaks.', 'Quake body: nothing staggers you while you use it.', 'A white fruit, heavy as an anvil. They say its power can destroy the world.', { dmg: 380, wu: .7, act: .16, rec: .6, stam: 45, stag: 140, cd: 16, radius: 104, armor: true }),
+  ].map((f) => [f.id, f]));
+  // Haki awakens with Willpower. Observation always works; Armament is switched on; the Supreme King's is released while Armament is on.
+  const HAKI = { observation: 12, armament: 15, conqueror: 22, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, sight: 190 };
+  const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
+
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();

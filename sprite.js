@@ -431,6 +431,7 @@ window.PX = (() => {
     charm: ['....g....', '...g.g...', '....g....', '...ccc...', '..ccwcc..', '..ccccc..', '..ccccc..', '...ccc...', '.........'],
     feather: ['.......w.', '......ww.', '.....wws.', '....wws..', '...wws...', '..wws....', '.wws.....', '.s.......', 's........'],
     potion: ['...nnn...', '...www...', '...w.w...', '..wcccw..', '.wcccccw.', '.wcwcccw.', '.wcccccw.', '..wwwww..', '.........'],
+    fruit: ['....ke...', '...ke....', '..ccccc..', '.cdcccdc.', 'cccdcdccc', 'cdcccccdc', 'cccdcdccc', '.cdcccdc.', '..ccccc..'],
     bomb: ['......o..', '.....n.y.', '....n....', '..kkkk...', '.kSkkkk..', '.kkkkkk..', '.kkkkkk..', '..kkkk...', '.........'],
     wood: ['.........', '.........', 'nnnnnnnn.', 'nNnnnnnNn', 'nnnnnnnn.', '.nnnnnnnn', '.nNnnnnNn', '.nnnnnnnn', '.........'],
     scrap: ['.........', '..ss.....', '.sSss.s..', '.sssSss..', '..sSsss..', '...ssSs..', '....ss...', '.........', '.........'],

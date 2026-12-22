@@ -1,6 +1,8 @@
 # Mare dei Sogni
 
-Remake in progress: right now the site is only the character creation menu (dark pixel-art, souls-like).
+An unofficial, free One Piece fan game: create your pirate, land on Dawn Island, fight the Marines and find a Devil Fruit, alone or online. One Piece belongs to Eiichiro Oda, Shueisha and Toei Animation; this project is not affiliated with them.
+
+The internal ids (`tide`, `pelt`, `dawn`, `brute`…) are the old names on purpose: saved pirates depend on them.
 
 - `data.js`: every race, homeland, background, profession, fighting style, weapon, gift and look option (add entries here to add content)
 - `sprite.js`: procedural pixel character renderer (4 views, idle/walk/attack/guard poses per style) and icons
@@ -9,16 +11,21 @@ Remake in progress: right now the site is only the character creation menu (dark
 The finished character is saved in the browser (`localStorage["mds.player"]`).
 The old version with islands is in branch `v1-isole`.
 
-## Test island (`game.html`)
+## Dawn Island (`game.html`)
 - `input.js`: central input (all actions, keyboard/mouse/controller, rebinding saved in `localStorage["mds.controls.v1"]`)
 - `combat-data.js`: every movement/combat/enemy number (balance here)
 - `game.js`: movement, combat, enemy AI, HUD, menus
-- `items.js`: item database, rarity, equip slots, load bands, loot tables, `Inventory` (stacking, equipment, Doubloon transactions `earn`/`spend`)
+- `items.js`: item database, rarity, equip slots, load bands, loot tables, `Inventory` (stacking, equipment, Berry transactions `earn`/`spend`)
 - `inventory-ui.js`: Inventory (I) and Equipment (B) screens
 - `progression.js`: levels, attribute caps, level cost formula, soft-capped stat formulas and attribute perks (balance here)
 - `levelup-ui.js`: Level Up and Character (C) screens; the Training Post on the island opens Level Up
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied.
+
+## One Piece systems
+- `combat-data.js` → `FRUITS` (7 Devil Fruits: numbers, cooldowns, colors), `HAKI` (Willpower needed, duration), `POSTERS` (bounties that print a new poster), `bounty` on each enemy
+- `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
+- `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
 
 ## Online co-op (up to 4 pirates)
 Menu (Esc) → Play online → open a room and send the code or the link (`game.html?room=CODE`).
@@ -26,4 +33,4 @@ Menu (Esc) → Play online → open a room and send the code or the link (`game.
 - `game.js`, section CO-OP: what the messages mean, friends' pirates, enemies for guests, the online menu
 - `combat-data.js` → `ONLINE`: pirates per room, extra enemy health per pirate, update rate
 
-Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. The host also runs the enemies: if the host leaves, the others go on alone. Chests, loot, Doubloons and quests are separate for each pirate. Guests are trusted (it is made for friends, there is no anti-cheat).
+Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. The host also runs the enemies: if the host leaves, the others go on alone. Chests, loot, Berry and quests are separate for each pirate. Guests are trusted (it is made for friends, there is no anti-cheat).

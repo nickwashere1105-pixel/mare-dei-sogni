@@ -81,10 +81,10 @@
   const obstacles = []; // {x,y,r,kind}
   const props = []; // interactables
   const spawnPoint = { x: 30 * TS, y: 31 * TS };
-  props.push({ kind: 'beacon', x: 28 * TS, y: 29 * TS, r: 7, label: 'Rest at the beacon' });
+  props.push({ kind: 'beacon', x: 28 * TS, y: 29 * TS, r: 7, label: 'Rest at the campfire' });
   props.push({ kind: 'rack', x: 33 * TS, y: 26 * TS, r: 9, label: 'Take weapons from the rack' });
   props.push({ kind: 'dummy', x: 38 * TS, y: 33 * TS, r: 6, label: null });
-  props.push({ kind: 'bell', x: 52 * TS, y: 24 * TS, r: 6, label: 'Ring the bell (call the Brute)' });
+  props.push({ kind: 'bell', x: 52 * TS, y: 24 * TS, r: 6, label: 'Ring the bell (call the Marines)' });
   props.push({ kind: 'trainer', x: 25 * TS, y: 33 * TS, r: 8, label: 'Train at the post (level up)' });
   props.push({ kind: 'sign', x: 31 * TS, y: 34 * TS, r: 5, label: 'Read the sign' });
   for (const p of props) obstacles.push({ x: p.x, y: p.y, r: p.r, kind: p.kind });
@@ -93,6 +93,7 @@
     { wid: 'c-rack', x: 35, y: 24, items: [{ id: 'ironkatana', qty: 1 }], coins: 100 },
     { wid: 'c-north', x: 70, y: 16, items: [{ id: 'tidecaller', qty: 1 }, { id: 'seaglass', qty: 1 }], coins: 150 },
     { wid: 'c-west', x: 18, y: 40, table: 'chest_small' },
+    { wid: 'c-fruit', x: 45, y: 13, table: 'fruit_chest' }, // the island's Devil Fruit
   ];
   for (const c of CHESTS) props.push({ kind: 'chest', wid: c.wid, x: c.x * TS, y: c.y * TS, r: 7, chest: c, label: 'Open the chest' });
   const SPOTS = [
@@ -109,12 +110,12 @@
   const ground = document.createElement('canvas'); ground.width = WW; ground.height = WH;
   {
     const g = ground.getContext('2d');
-    const col = ['#163156', '#24507e', '#d6c08a', '#3f6f3a', '#376334'];
+    const col = ['#1c6fb0', '#3aa4d4', '#f0dc9c', '#5fae4c', '#54a044'];
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const t = map[y * MW + x]; g.fillStyle = col[t]; g.fillRect(x * TS, y * TS, TS, TS);
       for (let k = 0; k < 6; k++) {
         const px = x * TS + Math.floor(rnd() * TS), py = y * TS + Math.floor(rnd() * TS);
-        g.fillStyle = t >= 3 ? (rnd() < 0.5 ? '#4a7c42' : '#33602f') : t === 2 ? (rnd() < 0.5 ? '#e4d09c' : '#c4ac74') : t === 1 ? '#2c5c8c' : '#1a3862';
+        g.fillStyle = t >= 3 ? (rnd() < 0.5 ? '#74c05c' : '#4a943e') : t === 2 ? (rnd() < 0.5 ? '#fae9b4' : '#dcc484') : t === 1 ? '#54b8e2' : '#2a7ec0';
         g.fillRect(px, py, 1, t >= 3 && rnd() < 0.3 ? 2 : 1);
       }
       if (t >= 3 && rnd() < 0.05) { g.fillStyle = rnd() < 0.5 ? '#e8d84a' : '#e87a9a'; g.fillRect(x * TS + 5, y * TS + 6, 2, 2); }
@@ -145,7 +146,7 @@
   }
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
   const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
-  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, prog, done: [...done] })); } catch (e) {} };
+  let saveT = null; const saveNow = () => { try { localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, fruit: player ? player.fruit : null, bounty: player ? player.bounty : 0, prog, done: [...done] })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 
   // =============== STATS (attributes + equipment) ===============
@@ -189,8 +190,10 @@
     maxHp: ST.maxHp, hp: ST.maxHp, maxSt: ST.maxSt, st: ST.maxSt, regen: ST.regen, def: ST.def, poise: ST.poise,
     stUsedT: 9, exhausted: false, combo: 0, comboT: 0, move: null, hitSet: null, invuln: 0, parryT: 0, parried: false, blockHeldStart: 0,
     wb: ST.mb, buffer: null, lock: null, reload: 0, flash: 0, walkT: 0, stepT: 0,
+    fruit: (saved && saved.owner === OWNER && COMBAT.FRUITS[saved.fruit]) ? saved.fruit : null, fruitCd: 0, haki: 0, hakiCd: 0, bounty: Math.max(0, Math.floor(+(saved && saved.owner === OWNER && saved.bounty) || 0)),
     quick: (saved && saved.owner === OWNER && saved.quick) || 0, use: null, poison: 0, poisonImm: 0, stamBuff: 0, hone: 0, cds: {},
   };
+  const fruitName = () => (player.fruit ? COMBAT.FRUITS[player.fruit].name : 'None yet'), hakiName = () => (A0.wil >= COMBAT.HAKI.conqueror ? 'Observation, Armament, Supreme King' : A0.wil >= COMBAT.HAKI.armament ? 'Observation, Armament' : A0.wil >= COMBAT.HAKI.observation ? 'Observation' : `Asleep (${COMBAT.HAKI.observation} Willpower)`);
   function applyStats() {
     const p = player, prevMax = p.maxHp; ST = computeStats();
     p.maxHp = ST.maxHp; p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - prevMax)); p.maxSt = ST.maxSt; p.regen = ST.regen; p.def = ST.def; p.poise = ST.poise;
@@ -210,7 +213,7 @@
       state: 'idle', t: 0, cd: 0.6, alive: true, flash: 0, atk: null, hitDone: false, deadT: 0, wander: 0, blind: 0 };
     enemies.push(e); return e;
   }
-  function spawnAll() { for (const e of enemies) e.alive = false; enemies.length = 0; spawnEnemy('brute', 62 * TS, 30 * TS); spawnEnemy('scamp', 44 * TS, 46 * TS); spawnEnemy('scamp', 52 * TS, 45 * TS); }
+  function spawnAll() { for (const e of enemies) e.alive = false; enemies.length = 0; spawnEnemy('brute', 62 * TS, 30 * TS); spawnEnemy('scamp', 44 * TS, 46 * TS); spawnEnemy('scamp', 52 * TS, 45 * TS); spawnEnemy('marine', 70 * TS, 22 * TS); spawnEnemy('marine', 28 * TS, 44 * TS); }
   const spawnBrute = () => spawnEnemy('brute', 62 * TS, 30 * TS);
   spawnAll();
   const pickups = SPOTS.filter((s) => !inv.picked.includes(s.wid)).map((s) => ({ x: s.x, y: s.y, items: [{ id: s.id, qty: s.qty }], coins: 0, wid: s.wid }));
@@ -220,10 +223,11 @@
   const QUESTS = [
     { id: 'move', text: 'Sprint and roll around the island' }, { id: 'combo', text: 'Land a 3-hit light combo' }, { id: 'heavy', text: 'Land a heavy attack' },
     { id: 'block', text: 'Block an attack' }, { id: 'parry', text: 'Parry an attack, then riposte' }, { id: 'skill', text: 'Hit with your weapon skill' },
-    { id: 'heal', text: 'Drink a tonic' }, { id: 'rack', text: 'Try a weapon from the rack' }, { id: 'brute', text: 'Defeat the Driftwood Brute' }, { id: 'rest', text: 'Rest at the beacon' },
+    { id: 'heal', text: 'Drink a tonic' }, { id: 'rack', text: 'Try a weapon from the rack' }, { id: 'brute', text: 'Defeat the Marine Captain' }, { id: 'rest', text: 'Rest at the campfire' },
     { id: 'loot', text: 'Pick up loot from a defeated enemy' }, { id: 'chest', text: 'Open a chest' }, { id: 'armor', text: 'Equip a piece of armor' }, { id: 'quickset', text: 'Put an item in a quick slot' },
     { id: 'useitem', text: 'Use a consumable from a quick slot' }, { id: 'heavyload', text: 'Get to a Heavy equip load and feel the difference' }, { id: 'antidote', text: 'Cure poison with an Antidote' },
-    { id: 'levelup', text: 'Spend Doubloons to level up at the Training Post' },
+    { id: 'levelup', text: 'Spend Berry to level up at the Training Post' }, { id: 'fruit', text: 'Find and eat a Devil Fruit (north of the island)' }, { id: 'power', text: 'Hit with your Devil Fruit power' },
+    { id: 'haki', text: 'Use Armament Haki (15 Willpower)' }, { id: 'bounty', text: 'Reach a bounty of ฿10,000,000' },
   ];
   const done = new Set(saved && saved.owner === OWNER && Array.isArray(saved.done) ? saved.done.filter((id) => QUESTS.some((q) => q.id === id)) : []); let rolled = false, sprinted = false;
   const complete = (id) => { if (!done.has(id)) { done.add(id); renderQuest(); toast('Quest: ' + QUESTS.find((q) => q.id === id).text + ' ✓'); const r = inv.earn(PROG.CONFIG.questReward, 'quest:' + id); if (r) notify(`Quest reward: ${r} ${ITEMS.CURRENCY.name}`, '#d2a94e'); save(); } };
@@ -272,6 +276,7 @@
     let mvd, anim;
     if (kind === 'light') { mvd = prof.light[p.combo % prof.light.length]; anim = wb.la; }
     else if (kind === 'heavy') { mvd = prof.heavy; anim = wb.ha; }
+    else if (kind === 'power') { const F = COMBAT.FRUITS[p.fruit]; mvd = { ...F.move, m: 1, lunge: 0, fruit: F.id, atk: Math.round(F.move.dmg + A0.wil * 5 + PROG.levelOf(prog) * 2) }; anim = 'palm'; }
     else { mvd = p.wb.skill; anim = styleGroup.id === 'ranged' ? 'shoot' : styleGroup.id === 'kick' ? 'aerial' : styleGroup.id === 'pole' ? 'sweep' : styleGroup.id === 'martial' ? 'palm' : styleGroup.id === 'brawl' ? 'slam' : 'draw'; }
     if (!canAct()) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     const ranged = prof.ranged && kind === 'light';
@@ -279,7 +284,7 @@
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
     spend(mvd.stam * p.wb.stamMul * (kind === 'light' ? ST.lightStamMul : 1));
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
-    p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, anim, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.buffer = null;
+    p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, anim, ranged: ranged || mvd.kind === 'shot' || !!mvd.shot, fired: false }; p.hitSet = new Set(); p.buffer = null;
     if (kind === 'light') { p.combo++; p.comboT = 0; }
     if (kind !== 'light') p.combo = 0;
     return true;
@@ -287,7 +292,7 @@
   function moveTotal(m) { return m.wu + m.act + m.rec; }
 
   function attackHits(m) {
-    const p = player, cx = p.x, cy = p.y - 8, reach = (m.radius || p.wb.range), arc = m.radius ? 360 : p.wb.prof.arc;
+    const p = player, cx = p.x, cy = p.y - 8, reach = (m.radius || m.range || p.wb.range), arc = m.radius ? 360 : m.arc || p.wb.prof.arc;
     for (const t of targets()) {
       if (p.hitSet.has(t)) continue;
       const dx = t.x - cx, dy = (t.y - 8) - cy, d = Math.hypot(dx, dy);
@@ -300,9 +305,9 @@
     const p = player; let mul = m.m; let riposte = false;
     if (t.state === 'parried') { mul *= ST.critMul; riposte = true; }
     if (m.type === 'heavy') mul *= ST.heavyMul; if (m.type === 'skill') mul *= ST.skillMul;
-    let dmg = Math.round(p.wb.atk * mul * (p.hone > 0 ? 1.1 : 1));
-    if (p.wb.w.lifeOnHit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
-    if (t.def) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense))));
+    let dmg = Math.round((m.atk || p.wb.atk) * mul * (p.hone > 0 ? 1.1 : 1) * (p.haki > 0 ? HK.dmg : 1));
+    if (p.wb.w.lifeOnHit && p.hp > 0 && m.type !== 'power') p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
+    if (t.def && !(p.haki > 0)) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense))));
     const stag = m.stag * (SP.mods.stagger || 1) * (riposte ? 2 : 1);
     t.flash = 0.12; hitStop = CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1); shake = m.type === 'heavy' || riposte ? 3 : 1.5;
     spark(t.x, t.y - 22, riposte ? '#ffd060' : '#fff4c8', riposte ? 16 : 9);
@@ -311,9 +316,9 @@
     if (riposte) { floater(t.x, t.y - 66, 'RIPOSTE', '#ffd060', true); if (done.has('parry') === false && p.parryDone) complete('parry'); }
     if (m.type === 'light' && p.combo >= 3) complete('combo');
     if (m.type === 'heavy') complete('heavy');
-    if (m.type === 'skill') complete('skill');
+    if (m.type === 'skill') complete('skill'); if (m.fruit) complete('power');
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
-    const kb = (p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
+    const kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
     if (NET.isGuest) { NET.send(0, { k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0 }); t.hp = Math.max(1, t.hp - dmg); return; }
     if (NET.isHost) NET.all({ k: 'hurt', i: t.id, d: dmg, by: 0 });
     applyHit(t, dmg, stag, kb, ang, 0);
@@ -331,17 +336,18 @@
   function killEnemy(t) {
     if (NET.isHost) NET.all({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y) });
     t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
-    if (t.kind === 'brute') { banner('ENEMY FELLED', 'gold'); complete('brute'); }
+    if (t.kind === 'brute') { banner('VICTORY!', 'gold'); complete('brute'); }
+    if (t.def.bounty) addBounty(t.def.bounty);
     const loot = ITEMS.roll(t.def.loot); if (loot.coins || loot.items.length) pickups.push({ x: t.x, y: t.y + 2, items: loot.items, coins: Math.round(loot.coins * ST.coinMul), drop: true, fromEnemy: true });
     spark(t.x, t.y - 20, '#c8a060', 24, 110);
     if (player.lock === t) player.lock = null;
   }
   function fireProjectile(m) {
-    const p = player, r = p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 };
+    const p = player, r = m.shot || p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 };
     const a = p.face, sx = p.x + Math.cos(a) * 12, sy = p.y - 22 + Math.sin(a) * 6;
-    projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: r.dist, m, from: 'player', pierce: m.kind === 'shot', hit: new Set(), kind: p.wb.w.kind });
-    p.reload = r.reload; SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5;
-    tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: r.dist, w: p.wb.w.kind });
+    projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: r.dist, m, from: 'player', pierce: m.kind === 'shot' || !!m.pierce, hit: new Set(), kind: m.fruit || p.wb.w.kind, size: r.size || 0 });
+    if (!m.fruit) p.reload = r.reload; if (m.fruit) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5;
+    tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: r.dist, w: m.fruit || p.wb.w.kind });
   }
 
   // player takes a hit from an enemy attack
@@ -354,8 +360,10 @@
   function hitPlayerInner(e, dmg, poiseDmg) {
     const p = player;
     if (p.state === 'dead') return 'none';
-    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= CFG.iframeEnd * (ST.band.id === 'over' ? 0.5 : 1)) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); return 'dodged'; }
+    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1)) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); return 'dodged'; }
     if (p.invuln > 0) return 'none';
+    const FR = COMBAT.FRUITS[p.fruit]; if (FR && FR.slip && Math.random() < FR.slip) { floater(p.x, p.y - 54, 'passes through', FR.color); spark(p.x, p.y - 22, FR.color, 14); p.invuln = 0.2; return 'none'; }
+    if (FR && FR.take) dmg *= FR.take;
     const facing = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < (CFG.blockArc / 2) * Math.PI / 180;
     if (p.parryT > 0 && facing && p.state !== 'attack') {
       p.parried = true; p.parryDone = true; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (NET.isGuest) NET.send(0, { k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2;
@@ -385,7 +393,7 @@
   function die() {
     const p = player; p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; SFX.die();
     // equipment and items are always kept; currency loss is configurable for the future death penalty
-    if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('YOU HAVE FALLEN', 'red', CFG.respawnTime * 1000);
+    if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('DEFEATED', 'red', CFG.respawnTime * 1000);
   }
   function toSpawn() { const k = NET.online ? NET.id % 4 : 0; player.x = spawnPoint.x + [0, 22, -4, 26][k]; player.y = spawnPoint.y + [0, 6, 24, 28][k]; } // friends do not land on top of each other
   function respawn(rest) {
@@ -400,7 +408,7 @@
     const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;
     // buffered inputs
-    for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal']) if (IN.pressed(a)) p.buffer = { a, t: performance.now() };
+    for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'power']) if (IN.pressed(a)) p.buffer = { a, t: performance.now() };
     if (p.buffer && performance.now() - p.buffer.t > CFG.inputBuffer * 1000) p.buffer = null;
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
     // statuses
@@ -409,6 +417,9 @@
     if (p.poison > 0 && p.state !== 'dead') { p.poison -= dt; p.hp -= 4 * (1 - ST.poisonRes) * dt; if (p.hp <= 0) die(); }
     if (IN.pressed('quickNext')) { p.quick = (p.quick + 1) % 4; renderEquip(); save(); }
     for (let i = 0; i < 4; i++) if (IN.pressed('quick' + (i + 1))) { p.quick = i; renderEquip(); p.buffer = { a: 'heal', t: performance.now() }; }
+    p.fruitCd = Math.max(0, p.fruitCd - dt); p.hakiCd = Math.max(0, p.hakiCd - dt); p.haki = Math.max(0, p.haki - dt);
+    if (p.haki > 0 && Math.random() < 0.2) particles.push({ x: p.x + Math.random() * 14 - 7, y: p.y - Math.random() * 40, vx: 0, vy: -25, life: 0.4, t: 0, c: '#2a1a4a' });
+    if (IN.pressed('haki') && p.state !== 'dead') useHaki();
     // block / parry input
     if (IN.pressed('block') && ['move', 'attack'].includes(p.state)) { p.parryT = p.state === 'move' ? CFG.parryWindow + (SP.mods.parry || 0) : 0; p.parried = false; p.blockHeldStart = performance.now(); }
     // lock-on
@@ -432,6 +443,7 @@
         if (take('light')) { if (startMove('light')) SFX.swing(); break; }
         if (take('heavy')) { if (startMove('heavy')) SFX.heavy(); break; }
         if (take('skill')) { if (startMove('skill')) SFX.heavy(); break; }
+        if (take('power')) { usePower(); break; }
         if (take('heal')) { const u = inv.equip['q' + (p.quick + 1)]; if (u) startUse(u); else floater(p.x, p.y - 54, 'Quick slot ' + (p.quick + 1) + ' is empty', '#aaa'); break; }
         if (IN.pressed('interact')) interact();
         // footsteps
@@ -447,7 +459,7 @@
         } else if (p.t < m.wu + m.act) {
           if (m.lunge) { const sp = m.lunge / m.act; collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
           if (m.ranged) { if (!m.fired) { m.fired = true; fireProjectile(m); } }
-          else attackHits(m);
+          else { if (m.fruit && !m.fired) { m.fired = true; powerFx(m.fruit, p.x, p.y, p.face); tell({ k: 'fx', f: m.fruit, x: Math.round(p.x), y: Math.round(p.y), a: p.face }); } attackHits(m); }
         } else {
           // recovery: chain light combos late, roll-cancel at the very end (not for heavies)
           const into = (p.t - m.wu - m.act) / m.rec;
@@ -477,6 +489,56 @@
       case 'dead': if (p.t >= CFG.respawnTime) respawn(false); break;
     }
     if (rolled && sprinted) complete('move');
+  }
+  // =============== DEVIL FRUIT AND HAKI ===============
+  const RING = []; // expanding circles
+  function usePower() {
+    const p = player, F = COMBAT.FRUITS[p.fruit];
+    if (!F) { floater(p.x, p.y - 54, 'You have no Devil Fruit', '#aaa'); return; }
+    if (p.fruitCd > 0) { floater(p.x, p.y - 54, `${F.power}: ${Math.ceil(p.fruitCd)}s`, '#aaa'); return; }
+    if (startMove('power')) { p.fruitCd = F.move.cd; floater(p.x, p.y - 70, F.power.toUpperCase() + '!', F.color, true); SFX.heavy(); tell({ k: 'cry', t: F.power + '!', c: F.color }); }
+  }
+  function powerFx(id, x, y, a) {
+    const F = COMBAT.FRUITS[id]; if (!F) return; const M = F.move; shake = Math.max(shake, id === 'gura' ? 9 : 4);
+    if (M.radius) { RING.push({ x, y: y - 6, r: M.radius, t: 0, c: F.color }, { x, y: y - 6, r: M.radius * 0.7, t: -0.06, c: '#ffffff' }); for (let i = 0; i < 46; i++) { const b = Math.random() * 6.28, d = Math.random() * M.radius; particles.push({ x: x + Math.cos(b) * d, y: y + Math.sin(b) * d * 0.8 - (id === 'goro' ? Math.random() * 60 : 0), vx: Math.cos(b) * 30, vy: id === 'goro' ? 140 : -30, life: 0.5, t: 0, c: Math.random() < 0.6 ? F.color : '#ffffff' }); } }
+    else if (M.range) RING.push({ x, y: y - 20, a, len: M.range, t: 0, c: '#e9b98f' }); // the stretched arm
+    noise(0.3, 0.12, id === 'gura' ? 120 : 700); if (id === 'gura') tone(60, 0.6, 'sawtooth', 0.08, -20);
+  }
+  const HK = COMBAT.HAKI, sees = () => A0.wil >= HK.observation;
+  function useHaki() {
+    const p = player;
+    if (A0.wil < HK.armament) { floater(p.x, p.y - 54, `Armament Haki needs ${HK.armament} Willpower`, '#aaa'); return; }
+    if (p.haki > 0) { // while armed: the Supreme King's
+      if (A0.wil < HK.conqueror) { floater(p.x, p.y - 54, `Haki of the Supreme King: ${HK.conqueror} Willpower`, '#aaa'); return; }
+      p.haki = 0; kingFx(p.x, p.y); tell({ k: 'king', x: Math.round(p.x), y: Math.round(p.y) }); floater(p.x, p.y - 72, 'HAOSHOKU HAKI', '#ff4a6a', true); p.hitSet = new Set();
+      for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < HK.kingRadius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * 0.6) : HK.kingDmg, stag: 999, type: 'king', knock: 50 }, Math.atan2(e.y - p.y, e.x - p.x));
+      return;
+    }
+    if (p.hakiCd > 0) { floater(p.x, p.y - 54, `Haki: ${Math.ceil(p.hakiCd)}s`, '#aaa'); return; }
+    p.haki = HK.dur; p.hakiCd = HK.cd; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki');
+  }
+  function kingFx(x, y) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r: HK.kingRadius, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
+  function eatFruit(id) {
+    const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
+    p.fruit = id; p.fruitCd = 0; banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained the power of the ${F.name}: press ${IN.name(IN.binds.power.kb)} for ${F.power}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+  }
+  // =============== BOUNTY ===============
+  const berry = (n) => '฿' + Math.floor(n).toLocaleString('en');
+  function addBounty(n) {
+    const p = player, was = p.bounty; p.bounty = Math.min(5.6e9, p.bounty + n); floater(p.x, p.y - 84, 'Bounty +' + berry(n), '#f0c84a');
+    if (COMBAT.POSTERS.some((x) => was < x && p.bounty >= x)) setTimeout(() => { banner('NEW BOUNTY: ' + berry(p.bounty), 'gold', 3000); toast('A new wanted poster of you is out. See it in the menu.'); }, 2300);
+    if (p.bounty >= 1e7) complete('bounty'); save();
+  }
+  function drawPoster() { // your own wanted poster
+    const c = $('#poster'); if (!c) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; const W = c.width, H = c.height;
+    x.fillStyle = '#e8d3a0'; x.fillRect(0, 0, W, H); for (let i = 0; i < 900; i++) { x.fillStyle = i % 2 ? 'rgba(120,80,30,.10)' : 'rgba(255,245,215,.25)'; x.fillRect((i * 97) % W, (i * 57 + (i * i) % 31) % H, 3, 2); }
+    x.strokeStyle = '#6a4a26'; x.lineWidth = 6; x.strokeRect(12, 12, W - 24, H - 24); x.textAlign = 'center'; x.fillStyle = '#4a2e16';
+    x.font = '76px Bangers'; x.fillText('W A N T E D', W / 2, 88);
+    x.fillStyle = '#9fc4d8'; x.fillRect(48, 108, W - 96, 214); x.fillStyle = '#7fae6a'; x.fillRect(48, 268, W - 96, 54); x.strokeStyle = '#4a2e16'; x.lineWidth = 4; x.strokeRect(48, 108, W - 96, 214);
+    const th = PX.thumb({ ...playerSprite, weapon: 'unarmed', anim: 'punch' }, 'body', 208); x.drawImage(th, W / 2 - 104, 114);
+    x.fillStyle = '#4a2e16'; x.font = '30px Bangers'; x.fillText('DEAD OR ALIVE', W / 2, 358);
+    let fs = 58; const nm = PC.name.toUpperCase(); do { x.font = fs + 'px Bangers'; fs -= 2; } while (x.measureText(nm).width > W - 90 && fs > 16); x.fillText(nm, W / 2, 416);
+    x.font = '46px Bangers'; x.fillText(berry(player.bounty) + ' -', W / 2, 468);
   }
   function startDodge() {
     const p = player; if (!canAct()) { floater(p.x, p.y - 54, 'No stamina', '#d88a3a'); return; }
@@ -519,7 +581,7 @@
     if (!canUseNow()) { floater(p.x, p.y - 54, 'Not now', '#aaa'); return false; }
     if (p.cds[d.id] > 0) { floater(p.x, p.y - 54, `${d.name}: wait ${p.cds[d.id].toFixed(1)}s`, '#aaa'); return false; }
     if (d.use.kind === 'heal' && p.hp >= p.maxHp) { floater(p.x, p.y - 54, 'Already at full health', '#aaa'); return false; }
-    if (d.use.kind === 'antidote' && p.poison <= 0 && false) return false;
+    if (d.use.kind === 'fruit' && p.fruit) { floater(p.x, p.y - 54, 'A second fruit would kill you', '#ff7a6a'); toast('Nobody can eat two Devil Fruits. The body would not survive it.'); return false; }
     p.state = 'useItem'; p.t = 0; p.use = { uid, id: d.id, applied: false }; p.blocking = false; return true;
   }
   function applyItem(uid, d) {
@@ -530,8 +592,9 @@
     if (u.kind === 'antidote') { if (p.poison > 0) complete('antidote'); p.poison = 0; p.poisonImm = u.dur; floater(p.x, p.y - 56, 'CURED', '#8ad0ff', true); SFX.heal(); }
     if (u.kind === 'hone') { p.hone = u.dur; floater(p.x, p.y - 56, 'HONED +10%', '#e2cf9f', true); tone(1200, 0.2, 'triangle', 0.05); }
     if (u.kind === 'smoke') { if (NET.isGuest) NET.send(0, { k: 'smoke', x: p.x, y: p.y, r: u.radius, u: u.dur }); else blindAround(p.x, p.y, u.radius, u.dur); if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
+    if (u.kind === 'fruit') eatFruit(u.fruit);
     if (u.cooldown) p.cds[d.id] = u.cooldown;
-    complete('useitem');
+    if (u.kind !== 'fruit') complete('useitem');
     inv.remove(uid, 1);
   }
   function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } }
@@ -563,11 +626,11 @@
   }
   function interact() {
     const pr = nearestProp(); if (!pr) return;
-    if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Brute is back on its feet.'); SFX.heal(); complete('rest'); }
+    if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
     if (pr.kind === 'pickup') return takePickup(pr.pk);
     if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
     if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
-    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askHost('bell'); else spawnAll(); toast('The bell tolls. The Brute and the scamps return.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
+    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askHost('bell'); else spawnAll(); toast('The bell tolls. The Marines and the agents are back.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'sign') openMenu('quests');
     if (pr.kind === 'trainer') { LV().open('level', true); }
   }
@@ -619,8 +682,8 @@
 
   function updateProjectiles(dt) {
     for (const pr of projectiles) {
-      const st = Math.hypot(pr.vx, pr.vy) * dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.left -= st;
-      for (const t of targets()) { if (pr.hit.has(t)) continue; if (pr.ghost && t.kind === 'dummy') continue; if (Math.hypot(t.x - pr.x, t.y - 22 - pr.y) < t.r + 6) { pr.hit.add(t); if (!pr.ghost) damageTarget(t, pr.m, Math.atan2(pr.vy, pr.vx), true); if (!pr.pierce) pr.left = 0; } }
+      const st = Math.hypot(pr.vx, pr.vy) * dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.left -= st; const pf = COMBAT.FRUITS[pr.kind]; if (pf) for (let i = 0; i < 2; i++) particles.push({ x: pr.x + (Math.random() - 0.5) * (pr.size || 4) * 2, y: pr.y + (Math.random() - 0.5) * (pr.size || 4) * 2, vx: 0, vy: -20, life: 0.35, t: 0, c: Math.random() < 0.5 ? pf.color : pf.dark });
+      for (const t of targets()) { if (pr.hit.has(t)) continue; if (pr.ghost && t.kind === 'dummy') continue; if (Math.hypot(t.x - pr.x, t.y - 22 - pr.y) < t.r + 6 + (pr.size || 0)) { pr.hit.add(t); if (!pr.ghost) damageTarget(t, pr.m, Math.atan2(pr.vy, pr.vx), true); if (!pr.pierce) pr.left = 0; } }
       for (const o of obstacles) if (o.kind === 'rock' && Math.hypot(o.x - pr.x, o.y - 6 - pr.y) < o.r) { pr.left = 0; spark(pr.x, pr.y, '#bbb', 4, 30); }
     }
     for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].left <= 0) projectiles.splice(i, 1);
@@ -638,7 +701,7 @@
 
   function addMate(id, d) {
     if (mates.has(id)) return; const n = cut(d && d.name, 24) || 'Pirate';
-    mates.set(id, { id, name: n, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { w: { kind: 'unarmed' }, la: 'punch' }, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, lv: 1, seen: false });
+    mates.set(id, { id, name: n, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { w: { kind: 'unarmed' }, la: 'punch' }, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false });
     rescale(); toast(`${n} is on the island.`); tone(660, 0.12, 'triangle', 0.05); tone(990, 0.16, 'triangle', 0.05, 0, 0.09); if (menu.open === 'online') renderMenu();
   }
   function dropMate(id) { const q = mates.get(id); if (!q) return; mates.delete(id); rescale(); toast(`${q.name} left the island.`); if (menu.open === 'online') renderMenu(); }
@@ -653,7 +716,7 @@
     let best = null, bd = 1e9; for (const [id, q] of [[0, player], ...mates]) { if (q.state === 'dead' || (id && !q.seen)) continue; const d = dist(q) * (id === e.tg ? 0.7 : 1); if (d < bd) { bd = d; best = id; } }
     if (best != null) e.tg = best;
   }
-  function reviveIsland() { spawnAll(); NET.all({ k: 'back' }); toast('The island’s enemies are back.'); }
+  function reviveIsland() { spawnAll(); NET.all({ k: 'back' }); toast('The Marines are back.'); }
   function askHost(what) { if (NET.isGuest) NET.send(0, { k: what }); else onAsk(what); }
   function onAsk(what) { // resting never resets a fight a friend is in the middle of
     if (what === 'bell' ? !enemies.some((e) => e.alive) : !enemies.some((e) => e.alive && e.state !== 'idle')) reviveIsland();
@@ -666,7 +729,7 @@
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
     const m = p.state === 'attack' && p.move ? [p.move.anim, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo] : 0;
-    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.w.kind, an: p.wb.la, b: p.blocking ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), lv: PROG.levelOf(prog) };
+    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.w.kind, an: p.wb.la, b: p.blocking ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
   }
   const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
   function netFrame() {
@@ -686,7 +749,7 @@
     if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { anim: 'punch', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
     q.wb = { w: { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed' }, la: cut(d.an, 12) }; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
-    q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1);
+    q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
   }
   function followMate(q, dt) {
     q.t += dt; q.flash = Math.max(0, q.flash - dt); q.parryT = Math.max(0, q.parryT - dt); q.invuln = Math.max(0, q.invuln - dt); q.walkT += dt * Math.hypot(q.vx, q.vy);
@@ -722,6 +785,7 @@
   }
 
   // ---- messages ----
+  function friendFx(from, m) { const q = mates.get(from); if (m.k === 'fx') powerFx(m.f, num(m.x, 0, WW), num(m.y, 0, WH), num(m.a, -7, 7)); if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - 72, cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
   const enemyBy = (i) => enemies.find((e) => e.id === i && e.alive);
   function ghostShot(m) { const a = num(m.a, -7, 7), v = num(m.v, 50, 900, 400), x = num(m.x, 0, WW), y = num(m.y, 0, WH); projectiles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: num(m.d, 0, 600, 240), hit: new Set(), kind: cut(m.w, 12), ghost: true }); if (Math.hypot(x - player.x, y - player.y) < 300) SFX.shot(); spark(x, y, '#ffd060', 5, 40); }
   function showHurt(i, d) { const e = enemies.find((q) => q.id === i); if (!e) return; e.flash = 0.12; spark(e.x, e.y - 22, '#bcd8ff', 5); floater(e.x + (Math.random() * 14 - 7), e.y - 46, d, '#a8cbe8'); }
@@ -739,6 +803,7 @@
       if (m.k === 'p') readMate(q, m);
       if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
       if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
+      if (['fx', 'king', 'cry'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
       if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); showHurt(e.id, d); NET.all({ k: 'hurt', i: e.id, d, by: from }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from); }
       if (m.k === 'parry') { const e = enemyBy(m.i); if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
       if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20));
@@ -751,11 +816,12 @@
     if (m.k === 'gone') dropMate(m.id);
     if (m.k === 'look') { const q = mates.get(m.id == null ? 0 : m.id); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
     if (m.k === 'shot') ghostShot(m);
+    if (['fx', 'king', 'cry'].includes(m.k)) friendFx(m.id == null ? 0 : m.id, m);
     if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit));
     if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
     if (m.k === 'say2') toast(cut(m.t, 80));
     if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); killEnemy(e); } } // everyone gets their own loot
-    if (m.k === 'back') toast('The island’s enemies are back.');
+    if (m.k === 'back') toast('The Marines are back.');
   };
   NET.on.end = (why) => { mates.clear(); lastPos = null; wiped = false; for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
@@ -774,7 +840,7 @@
   }
   let partyHTML = '';
   function renderParty() {
-    const h = !NET.online ? '' : `<div class="rm">Room <b>${NET.code}</b></div>` + [...mates.values()].map((q) => `<div class="pm"><span>${esc(q.name)} <small>Lv ${q.lv}</small></span><div><i style="width:${q.state === 'dead' ? 0 : Math.round(100 * clamp(q.hp / q.maxHp, 0, 1))}%"></i></div></div>`).join('');
+    const h = !NET.online ? '' : `<div class="rm">Room <b>${NET.code}</b></div>` + [...mates.values()].map((q) => `<div class="pm"><span>${esc(q.name)} <small>${berry(q.bounty)}</small></span><div><i style="width:${q.state === 'dead' ? 0 : Math.round(100 * clamp(q.hp / q.maxHp, 0, 1))}%"></i></div></div>`).join('');
     if (h !== partyHTML) { partyHTML = h; $('#party').innerHTML = h; }
   }
 
@@ -791,10 +857,10 @@
   async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { netNote = text; renderMenu(); toast('Copy the text shown in the menu.'); } }
   function onlineMenu() {
     const note = netNote ? `<p class="netnote">${esc(netNote)}</p>` : '';
-    if (NET.online) return { title: 'Online room', html: `<div class="roomcode">${NET.code}</div><p class="hint">${NET.isHost ? 'You are the host: keep this page open, the island runs on your machine.' : 'You are a guest. If the host leaves, you go on alone.'} Up to ${ON.maxPirates} pirates.</p>${note}<div class="crew"><div>${esc(PC.name)} <small>you${NET.isHost ? ' · host' : ''}</small></div>${[...mates.values()].map((q) => `<div>${esc(q.name)} <small>Lv ${q.lv}${q.id === 0 ? ' · host' : ''}</small></div>`).join('')}</div>`,
+    if (NET.online) return { title: 'Online room', html: `<div class="roomcode">${NET.code}</div><p class="hint">${NET.isHost ? 'You are the host: keep this page open, the island runs on your machine.' : 'You are a guest. If the host leaves, you go on alone.'} Up to ${ON.maxPirates} pirates.</p>${note}<div class="crew"><div>${esc(PC.name)} <small>you${NET.isHost ? ' · host' : ''}</small></div>${[...mates.values()].map((q) => `<div>${esc(q.name)} <small>${berry(q.bounty)}${q.id === 0 ? ' · host' : ''}</small></div>`).join('')}</div>`,
       items: [MI('Copy the invite link', () => copy(NET.link(), 'Link copied. Send it to your friends.')), MI('Copy the code', () => copy(NET.code, 'Code copied.')), MI('Leave the room', () => NET.leave()), MI('Back', () => closeMenu())] };
     if (NET.busy) return { title: 'Play online', html: note, items: [MI('Cancel', () => { NET.leave(); netNote = ''; renderMenu(); })] };
-    return { title: 'Play online', html: `<p class="hint" style="margin-top:0">Explore and fight on the same island, each with your own pirate. Items and Doubloons you find stay yours. Up to ${ON.maxPirates} pirates.</p>${PC.missing ? '<p class="netnote">You have no saved pirate yet: you would play with a test character.</p>' : ''}${note}<label class="joinrow">Room code <input id="roomin" maxlength="${NET.CODE_LEN}" value="${esc(netCode)}" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label>`,
+    return { title: 'Play online', html: `<p class="hint" style="margin-top:0">Explore and fight on the same island, each with your own pirate. Items and Berry you find stay yours. Up to ${ON.maxPirates} pirates.</p>${PC.missing ? '<p class="netnote">You have no saved pirate yet: you would play with a test character.</p>' : ''}${note}<label class="joinrow">Room code <input id="roomin" maxlength="${NET.CODE_LEN}" value="${esc(netCode)}" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label>`,
       items: [MI('Join this room', () => goJoin($('#roomin').value)), MI('Open a new room (you host)', goHost), ...(PC.missing ? [MI('Create your pirate first', () => { try { if (netCode) sessionStorage.setItem('mds.room', netCode); } catch (e) {} location.href = 'index.html'; })] : []), MI('Back', () => { netNote = ''; closeMenu(); })],
       after: () => { const i = $('#roomin'); i.oninput = () => { i.value = NET.cleanCode(i.value); netCode = i.value; }; i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); goJoin(i.value); } if (e.key === 'Escape') i.blur(); }; } };
   }
@@ -843,7 +909,7 @@
     if (p.state === 'hurt' || p.state === 'stagger') { pose = 'idle'; t = 0; fx.tint = p.flash > 0 ? 'rgba(255,255,255,.8)' : p.state === 'stagger' ? 'rgba(255,160,60,.18)' : null; }
     if (p.state === 'dead') { pose = 'idle'; t = 0; fx.rot = Math.min(1, p.t * 2) * Math.PI / 2; fx.alpha = Math.max(0.2, 1 - p.t / CFG.respawnTime); fx.tint = 'rgba(80,0,0,.3)'; }
     if (p.invuln > 0 && p.state === 'move' && Math.floor(now / 60) % 2) fx.alpha = 0.55;
-    if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)';
+    if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
     drawChar(s, p.x, p.y, { dir, pose, t }, fx);
     if (p.state === 'useItem') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
     if (p.state === 'stagger') stars(p.x, p.y - 50, now);
@@ -931,13 +997,18 @@
     const ents = [...pickups.map((pk) => ({ y: pk.y - 1, f: () => renderPickup(pk, now) })), ...obstacles.filter((o) => o.kind === 'rock' || o.kind === 'palm').map((o) => ({ y: o.y, f: () => renderObstacle(o, now) })), ...props.map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
       { y: p.y, f: () => renderPirate(p, playerSprite, now) }, ...[...mates.values()].map((q) => ({ y: q.y, f: () => renderMate(q, now) })), ...enemies.map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))];
     for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive)]) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), 8, 3, 0, 0, 7); ctx.fill(); }
+    // Observation Haki: you see where the next blow will fall
+    if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
     // projectiles
-    for (const pr of projectiles) { ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
+    for (const pr of projectiles) { const pf = COMBAT.FRUITS[pr.kind]; if (pf) { const z = 3 + (pr.size || COMBAT.FRUITS[pr.kind].move.shot.size); ctx.fillStyle = pf.dark; ctx.beginPath(); ctx.arc(pr.x, pr.y, z, 0, 7); ctx.fill(); ctx.fillStyle = pf.color; ctx.beginPath(); ctx.arc(pr.x, pr.y, z * 0.7, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 3); continue; } ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
+    for (const q of RING) if (q.t >= 0) { const k = Math.min(1, q.t / 0.35); ctx.globalAlpha = 1 - k * 0.9; ctx.strokeStyle = q.c;
+      if (q.len) { const l = q.len * Math.sin(Math.min(1, q.t / 0.3) * Math.PI), ex = q.x + Math.cos(q.a) * l, ey = q.y + Math.sin(q.a) * l; ctx.globalAlpha = 1; ctx.lineWidth = 6; ctx.strokeStyle = '#16110d'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = q.c; ctx.stroke(); ctx.fillStyle = '#16110d'; ctx.fillRect(Math.round(ex) - 6, Math.round(ey) - 6, 12, 12); ctx.fillStyle = q.c; ctx.fillRect(Math.round(ex) - 5, Math.round(ey) - 5, 10, 10); }
+      else { ctx.lineWidth = 5 - 3 * k; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r * k, q.r * k * 0.85, 0, 0, 7); ctx.stroke(); } } ctx.globalAlpha = 1; ctx.lineWidth = 1;
     // attack arc (subtle) during active frames
     if (p.state === 'attack' && p.move && !p.move.ranged && p.t >= p.move.wu && p.t < p.move.wu + p.move.act) {
-      const r = p.move.radius || p.wb.range, arc = p.move.radius ? Math.PI : (p.wb.prof.arc / 2) * Math.PI / 180;
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 8, r, p.face - arc, p.face + arc); ctx.stroke(); ctx.lineWidth = 1;
+      if (!p.move.fruit) { const r = p.move.radius || p.wb.range, arc = p.move.radius ? Math.PI : (p.wb.prof.arc / 2) * Math.PI / 180;
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 8, r, p.face - arc, p.face + arc); ctx.stroke(); ctx.lineWidth = 1; }
     }
     // lock reticle
     if (p.lock) { const t = p.lock, k = 3 + Math.sin(now / 150); ctx.fillStyle = '#fff'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(Math.round(t.x + dx * (10 + k)) - 1, Math.round(t.y - 22 + dy * (10 + k)) - 1, 3, 3); ctx.fillStyle = '#d2a94e'; ctx.fillRect(Math.round(t.x) - 1, Math.round(t.y - 22) - 1, 2, 2); }
@@ -952,7 +1023,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const q of mates.values()) mateArrow(q, cx, cy);
     // vignette
-    const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,10,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
+    const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
   }
 
@@ -969,13 +1040,20 @@
     stEl.classList.toggle('ex', p.exhausted);
     $('#stlbl').textContent = p.exhausted ? 'EXHAUSTED — let your stamina recover' : `${Math.ceil(Math.max(0, p.hp))} / ${p.maxHp} HP`;
     const qe = inv.get(inv.equip['q' + (p.quick + 1)]); $('#fcount').textContent = qe ? '×' + qe.qty : '';
-    $('#coins').innerHTML = `<span class="lv">Lv ${PROG.levelOf(prog)}</span> ${inv.coins} ${ITEMS.CURRENCY.name}`;
+    $('#coins').innerHTML = `<span class="lv">Lv ${PROG.levelOf(prog)}</span> ${inv.coins} ${ITEMS.CURRENCY.name} <span class="bty">Bounty ${berry(p.bounty)}</span>`; renderPowers();
     const sts = []; if (p.poison > 0) sts.push(`<span class="stat" style="color:#8ae07a">☠ Poison ${Math.ceil(p.poison)}s</span>`); if (p.stamBuff > 0) sts.push(`<span class="stat" style="color:#8ac86a">⚡ ${Math.ceil(p.stamBuff)}s</span>`); if (p.hone > 0) sts.push(`<span class="stat" style="color:#e2cf9f">⚔ +10% ${Math.ceil(p.hone)}s</span>`); if (p.poisonImm > 0) sts.push(`<span class="stat" style="color:#8ad0ff">✚ ${Math.ceil(p.poisonImm)}s</span>`);
     const sh = sts.join(''); if (sh !== lastSts) { $('#status').innerHTML = sh; lastSts = sh; }
     hpEl.classList.toggle('poison', p.poison > 0);
     const pr = player.state === 'move' ? nearestProp() : null; const ie = $('#interact');
     if (pr) { ie.innerHTML = IN.prompt('interact', pr.label); ie.style.display = 'block'; } else ie.style.display = 'none';
     renderParty();
+  }
+  let lastPow = '';
+  function renderPowers() {
+    const p = player, F = COMBAT.FRUITS[p.fruit], armed = A0.wil >= HK.armament, key = [p.fruit, Math.ceil(p.fruitCd), armed, A0.wil >= HK.conqueror, p.haki > 0, Math.ceil(p.haki > 0 ? p.haki : p.hakiCd), IN.device, IN.binds.power.kb, IN.binds.haki.kb].join(); if (key === lastPow) return; lastPow = key;
+    const k = (a) => (IN.device === 'pad' ? IN.name(IN.binds[a].pad) : IN.name(IN.binds[a].kb)), ps = $('#pslot'), hs = $('#hslot'); ps.style.display = F ? '' : 'none'; hs.style.display = armed ? '' : 'none';
+    if (F) { ps.innerHTML = `<small>${k('power')}</small>${p.fruitCd > 0 ? `<em>${Math.ceil(p.fruitCd)}</em>` : ''}`; ps.prepend(PX.icon('fruit', 6, { c: F.color, d: F.dark })); ps.title = F.power; ps.classList.toggle('off', p.fruitCd > 0); }
+    if (armed) { hs.innerHTML = `<small>${k('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && p.hakiCd > 0); hs.classList.toggle('lit', p.haki > 0); }
   }
   let lastSts = '';
   function renderEquip() {
@@ -992,7 +1070,7 @@
     $('#prompts').innerHTML = L.map(([a, t]) => IN.prompt(a, t)).filter(Boolean).join('');
     renderHUD();
   }
-  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)); $('#quest').innerHTML = `<h4>Test Island <small>${done.size}/${QUESTS.length}</small></h4>` + open.slice(0, 6).map((q) => `<div>${esc(q.text)}</div>`).join('') + (open.length > 6 ? `<div class="more">+${open.length - 6} more in the Quest Log</div>` : '') + (!open.length ? '<div class="ok">All tests done!</div>' : ''); }
+  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)); $('#quest').innerHTML = `<h4>Dawn Island <small>${done.size}/${QUESTS.length}</small></h4>` + open.slice(0, 6).map((q) => `<div>${esc(q.text)}</div>`).join('') + (open.length > 6 ? `<div class="more">+${open.length - 6} more in the Quest Log</div>` : '') + (!open.length ? '<div class="ok">You are ready for the Grand Line!</div>' : ''); }
   IN.onDevice(() => { renderPrompts(); if (menu.open) renderMenu(); });
 
   // =============== MENUS ===============
@@ -1009,13 +1087,15 @@
       case 'pause': return { title: NET.online ? 'Menu <small style="font-size:18px;color:var(--dim)">online: the island does not pause</small>' : 'Paused', items: [
         MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => { closeMenu(); LV().open('sheet'); }),
         MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
+        MI(`Wanted poster <small>${berry(p.bounty)}</small>`, () => openMenu('wanted', true)),
         MI(NET.online ? `Online room <small>${NET.code} · ${mates.size + 1} pirate${mates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
-        MI('Settings', () => openMenu('settings', true)), MI('Reset test island (items, chests, inventory)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: your inventory goes back to your starting gear.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
+        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu();
-      case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Sea Fruit</span><b>NONE</b></div><div><span>Will Aura</span><b>NOT AWAKENED</b></div></div>`, items: [MI('Back', () => closeMenu())] }; }
-      case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: beacon, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
-      case 'quests': return { title: 'Quest Log', html: `<p style="font-size:18px">This blank island is for testing. Try everything here:</p>${QUESTS.map((q) => `<div style="font-size:18px;padding:3px 0;color:${done.has(q.id) ? 'var(--good)' : 'var(--txt)'}">${done.has(q.id) ? '◆' : '◇'} ${esc(q.text)}</div>`).join('')}`, items: [MI('Back', () => closeMenu())] };
+      case 'wanted': return { title: 'Wanted', html: '<canvas id="poster" width="360" height="500"></canvas>', items: [MI('Save the poster as an image', () => { const a = document.createElement('a'); a.download = 'wanted.png'; a.href = $('#poster').toDataURL('image/png'); a.click(); }), MI('Back', () => closeMenu())], after: () => { drawPoster(); if (document.fonts) document.fonts.load('40px Bangers').then(drawPoster).catch(() => {}); } };
+      case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Devil Fruit</span><b>${fruitName()}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>`, items: [MI('Back', () => closeMenu())] }; }
+      case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: campfire, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
+      case 'quests': return { title: 'Quest Log', html: `<p style="font-size:18px">Every pirate starts somewhere. On Dawn Island you can try everything:</p>${QUESTS.map((q) => `<div style="font-size:18px;padding:3px 0;color:${done.has(q.id) ? 'var(--good)' : 'var(--txt)'}">${done.has(q.id) ? '◆' : '◇'} ${esc(q.text)}</div>`).join('')}`, items: [MI('Back', () => closeMenu())] };
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
         const tabs = CTABS.map((t, i) => `<button class="mi ${i === menu.tab ? 'on' : ''}" data-tab="${i}">${t}</button>`).join('');
@@ -1114,6 +1194,7 @@
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
+    for (const q of RING) q.t += STEP; for (let i = RING.length - 1; i >= 0; i--) if (RING[i].t > 0.4) RING.splice(i, 1);
     shake = Math.max(0, shake - STEP * 12);
   }
   function frame(now) { tick(now); render(now); renderHUD(); requestAnimationFrame(frame); }
@@ -1136,11 +1217,11 @@
   window.GAME = { inv, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
     canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
-    quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
+    fruitName, hakiName, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
   updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
   if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
-  else toast(`Welcome to the test island, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
+  else toast(`Welcome to Dawn Island, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
   invited();
   requestAnimationFrame(frame);
-  window.__game = { mates, spawnPoint, killEnemy, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
+  window.__game = { mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
 }

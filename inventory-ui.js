@@ -11,9 +11,9 @@ window.INVUI = (() => {
   #iv.on{display:block;animation:ivf .2s}
   @keyframes ivf{from{opacity:0}}
   #iv .stg{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center;font-size:20px}
-  #iv .fr{position:absolute;background:linear-gradient(180deg,rgba(18,24,36,.95),rgba(10,12,18,.96));border:4px solid var(--brown2);box-shadow:0 0 0 3px #120c06,inset 0 0 0 2px rgba(210,169,78,.22)}
+  #iv .fr{position:absolute;background:linear-gradient(180deg,rgba(20,52,92,.95),rgba(10,28,54,.96));border:4px solid var(--brown2);box-shadow:0 0 0 3px #120c06,inset 0 0 0 2px rgba(210,169,78,.22)}
   #iv .top{left:20px;right:20px;top:14px;height:70px;display:flex;align-items:center;gap:14px;padding:0 18px}
-  #iv .top h1{font-family:'Jacquard 12',serif;font-weight:400;font-size:52px;color:var(--gold);margin:0 18px 0 0;line-height:1}
+  #iv .top h1{font-family:'Bangers',sans-serif;font-weight:400;font-size:52px;color:var(--gold);margin:0 18px 0 0;line-height:1}
   #iv .mode{padding:6px 16px;border:2px solid #3a3226;background:rgba(0,0,0,.3);font-size:19px;cursor:pointer}
   #iv .mode.on{border-color:var(--gold);color:var(--gold);background:rgba(210,169,78,.12)}
   #iv .coin{margin-left:auto;font-size:22px;color:var(--gold);display:flex;align-items:center;gap:8px}
@@ -42,7 +42,7 @@ window.INVUI = (() => {
   #iv .parch .big{float:right;margin:0 0 8px 12px;width:110px;height:110px;display:grid;place-items:center;background:#1a1410;border:3px solid #5a3e1e}
   #iv .parch .big canvas{width:96px;height:96px;image-rendering:pixelated}
   #iv .parch .k{font-size:14px;letter-spacing:3px;text-transform:uppercase;color:#7a5a2a}
-  #iv .parch h2{font-family:'Jacquard 12',serif;font-weight:400;font-size:46px;margin:2px 0 4px;line-height:1;color:#3a210e}
+  #iv .parch h2{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:2px 0 4px;line-height:1;color:#3a210e}
   #iv .parch .rar{font-size:16px;font-weight:700}
   #iv .parch p{font-size:18px;line-height:1.35;margin:8px 0}
   #iv .parch .eff{background:rgba(58,33,14,.1);border-left:4px solid #8a6a32;padding:6px 10px}
@@ -67,7 +67,7 @@ window.INVUI = (() => {
   #iv .col-off{opacity:.55}
   #iv .bot .pr{font-size:16px;cursor:pointer}
   #iv .bot .info{margin-left:auto;font-size:15px;color:var(--dim)}
-  #iv .ttl{font-family:'Jacquard 12',serif;font-size:34px;color:var(--gold);margin:0 0 6px}
+  #iv .ttl{font-family:'Bangers',sans-serif;font-size:34px;color:var(--gold);margin:0 0 6px}
   `;
   const st = el('style', null, css); document.head.appendChild(st);
   const root = el('div'); root.id = 'iv';
@@ -142,7 +142,7 @@ window.INVUI = (() => {
     }
     if (d.cat === 'armor') h += `<table><tr><td>Slot</td><td>${d.part[0].toUpperCase() + d.part.slice(1)}</td></tr><tr><td>Defense</td><td>+${d.def}</td></tr><tr><td>Poise</td><td>+${d.poise}</td></tr><tr><td>Weight</td><td>${d.weight}</td></tr></table>`;
     if (d.passive) h += `<p class="eff"><b>Passive.</b> ${esc(d.passive)}</p>`;
-    if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at beacons)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:#6a4a2a">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
+    if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at campfires)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:#6a4a2a">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
     if (d.cat === 'material') h += `<p class="eff">Crafting material. Weaponsmiths and shipwrights will want these once you reach a town.</p>`;
     if (d.cat === 'quest') h += `<p class="eff">Quest item. It can't be dropped.</p>`;
     if (S.inspect) h += `<p style="font-size:15px;color:#6a4a2a;border-top:1px dashed rgba(58,33,14,.4);padding-top:6px">Item id: ${esc(d.id)} · ${g.ITEMS.isStack(d) ? 'stacks up to ' + d.stack : 'does not stack'}${d.noDrop ? ' · cannot be dropped' : ''}${e && g.inv.slotOf(e.uid) ? ' · equipped in ' + g.inv.slotOf(e.uid) : ''}</p>`;

@@ -18,6 +18,8 @@ window.INPUT = (() => {
     { id: 'targetNext', label: 'Switch Target (next)', group: 'Combat', kb: 'WheelDown', share: 'cycleNext', note: 'Shared with Cycle Weapon: switches target while locked on.' },
     { id: 'targetPrev', label: 'Switch Target (previous)', group: 'Combat', kb: 'WheelUp', share: 'cyclePrev', note: 'Shared with Cycle Weapon: switches target while locked on.' },
     { id: 'skill', label: 'Weapon Skill', group: 'Combat', kb: 'KeyF', pad: 'Pad7' },
+    { id: 'power', label: 'Devil Fruit Power', group: 'Combat', kb: 'KeyG', pad: 'Pad5' },
+    { id: 'haki', label: 'Haki', group: 'Combat', kb: 'KeyV', pad: 'Pad10', note: 'Armament at 15 Willpower. Press again while it is on: Haki of the Supreme King (22).' },
     { id: 'heal', label: 'Use Quick Item (healing etc.)', group: 'Combat', kb: 'KeyR', pad: 'Pad12' },
     { id: 'quickNext', label: 'Next Quick Slot', group: 'Combat', kb: 'KeyX', pad: 'Pad13' },
     { id: 'quick1', label: 'Use Quick Slot 1', group: 'Combat', kb: 'Digit1' },
