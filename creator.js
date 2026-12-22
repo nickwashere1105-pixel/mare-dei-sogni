@@ -14,7 +14,7 @@
 
   // ---------------- state ----------------
   const DEFAULT = () => ({
-    name: '', gender: 'masc', body: 'avg', age: 'adult', race: 'human', origin: 'dawn', bg: 'wander', prof: 'sword',
+    name: '', epithet: '', dream: 'king', gender: 'masc', body: 'avg', age: 'adult', race: 'human', origin: 'dawn', bg: 'wander', prof: 'sword',
     style: 'oneblade', weapon: 'katana', gift: 'none', alloc: { vit: 0, end: 0, str: 0, dex: 0, tec: 0, wil: 0 },
     look: { skin: 1, hair: 'short', hairColor: 1, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'shirt', clothColor: 0, acc: 'none' },
   });
@@ -181,11 +181,18 @@
       inp.addEventListener('input', () => { S.name = inp.value.replace(/[<>]/g, ''); saveDraft(); renderNav(); renderCenter(); });
       inp.addEventListener('focus', () => { focusKey = 'name'; showInfo({ kind: 'Identity', title: 'Name', body: '<p>The name crews, rivals and bounty posters will know you by. You can type up to 18 characters.</p>' }); });
       f.appendChild(inp);
+      f.appendChild(grp('Epithet (optional)'));
+      const ep = el('input', 'field opt'); ep.id = 'epIn'; ep.maxLength = 22; ep.placeholder = 'e.g. Red Tide, Iron Heel'; ep.value = S.epithet; ep.dataset.key = 'epithet';
+      ep.addEventListener('input', () => { S.epithet = ep.value.replace(/[<>"]/g, ''); saveDraft(); renderCenter(); });
+      ep.addEventListener('focus', () => { focusKey = 'epithet'; showInfo({ kind: 'Identity', title: 'Epithet', body: '<p>The nickname the newspapers give you. It goes on your wanted poster, in front of your name.</p>' }); });
+      f.appendChild(ep);
       for (const [k, label] of [['gender', 'Gender presentation'], ['body', 'Body type'], ['age', 'Age appearance']]) {
         f.appendChild(grp(label)); const row = el('div', 'chips');
         for (const o of CC.IDENTITY[k]) row.appendChild(opt(k + ':' + o.id, `<span class="nm">${esc(o.name)}</span>`, { sel: S[k] === o.id, onPick: set(() => (S[k] = o.id)), info: { kind: 'Identity', title: `${label}: ${o.name}`, body: '<p>This changes how your pirate looks and how some people talk to you. It gives no combat advantage.</p>' } }));
         f.appendChild(row);
       }
+      f.appendChild(grp('Dream'));
+      for (const d of CC.DREAMS) f.appendChild(opt('dream:' + d.id, `<div><div class="nm">${esc(d.name)}</div></div>`, { sel: S.dream === d.id, onPick: set(() => (S.dream = d.id)), info: { kind: 'Dream', title: d.name, body: `<p>${esc(d.desc)}</p><p>A dream gives no stats. It is the reason you leave port.</p>` } }));
       f.appendChild(el('div', 'note', 'Identity is about who you are, not how strong you are. Stats come from race, origin, style and your attribute points.'));
       return f;
     },
@@ -195,7 +202,7 @@
         const c = el('div'); const ic = el('span', 'ic'); ic.appendChild(r.locked ? PX.icon('lock', 4) : PX.thumb({ ...look(), race: r.id, look: r.id === 'tide' ? { ...S.look, skin: 7 } : S.look }, 'body', 48)); c.style.display = 'contents';
         c.appendChild(ic); c.appendChild(el('div', null, `<div class="nm">${esc(r.name)}</div><div class="sub">${r.locked ? 'Unlocked during the adventure' : esc(modsText(r.mods) || 'Balanced · +2 free points')}</div>`));
         f.appendChild(opt('race:' + r.id, c, { sel: S.race === r.id, off: r.locked, info: { type: 'race', id: r.id },
-          onPick: r.locked ? () => toast('Titanborn is locked. Find the bloodline during the adventure.') : set(() => { if (S.race !== r.id && r.id === 'tide' && S.look.skin < 7) S.look.skin = 7; S.race = r.id; }) }));
+          onPick: r.locked ? () => toast('Giants are locked. Find the bloodline during the adventure.') : set(() => { if (S.race !== r.id && r.id === 'tide' && S.look.skin < 7) S.look.skin = 7; S.race = r.id; }) }));
       }
       return f;
     },
@@ -267,7 +274,7 @@
       const colorCats = { skin: S.race === 'tide' ? CC.LOOK.skin.concat(CC.LOOK.skinTide) : CC.LOOK.skin, hairColor: CC.LOOK.hairColor, eye: CC.LOOK.eyeColor, clothColor: CC.LOOK.clothColor };
       if (colorCats[lookTab]) {
         const sw = el('div', 'sw');
-        colorCats[lookTab].forEach((c, i) => { const o = opt('lk:' + lookTab + ':' + i, '', { sel: S.look[lookTab] === i, onPick: set(() => (S.look[lookTab] = i)), info: { kind: 'Appearance', title: 'Color ' + (i + 1), body: i >= 7 && lookTab === 'skin' ? '<p>Tidefolk sea tones.</p>' : '<p>Appearance only.</p>' } }); o.style.background = c; sw.appendChild(o); });
+        colorCats[lookTab].forEach((c, i) => { const o = opt('lk:' + lookTab + ':' + i, '', { sel: S.look[lookTab] === i, onPick: set(() => (S.look[lookTab] = i)), info: { kind: 'Appearance', title: 'Color ' + (i + 1), body: i >= 7 && lookTab === 'skin' ? '<p>Fish-Man sea tones.</p>' : '<p>Appearance only.</p>' } }); o.style.background = c; sw.appendChild(o); });
         f.appendChild(sw);
         // live preview strip
         const g = el('div', 'grid'); g.style.marginTop = '12px';
@@ -305,6 +312,8 @@
       const f = el('div'), A = attrs(), d = derived();
       const row = (k, v, cls = '') => el('div', 'sumrow ' + cls, `<span>${k}</span><b>${v}</b>`);
       f.appendChild(row('Name', S.name.trim() ? esc(S.name) : '<span style="color:var(--bad)">Missing</span>'));
+      if (S.epithet.trim()) f.appendChild(row('Epithet', '“' + esc(S.epithet.trim()) + '”'));
+      f.appendChild(row('Dream', esc((byId(CC.DREAMS, S.dream) || CC.DREAMS[0]).name)));
       f.appendChild(row('Look', esc([byId(CC.IDENTITY.gender, S.gender).name, byId(CC.IDENTITY.body, S.body).name, byId(CC.IDENTITY.age, S.age).name].join(' · '))));
       f.appendChild(row('Species', esc(byId(CC.RACES, S.race).name)));
       f.appendChild(row('Origin', esc(byId(CC.ORIGINS, S.origin).name)));
@@ -425,7 +434,7 @@
   function randomize() {
     const keepName = S.name.trim();
     S.name = keepName || pick(CC.NAMES);
-    S.gender = pick(CC.IDENTITY.gender).id; S.body = pick(CC.IDENTITY.body).id; S.age = pick(CC.IDENTITY.age).id;
+    S.dream = pick(CC.DREAMS).id; S.gender = pick(CC.IDENTITY.gender).id; S.body = pick(CC.IDENTITY.body).id; S.age = pick(CC.IDENTITY.age).id;
     S.race = pick(CC.RACES.filter((r) => !r.locked)).id; S.origin = pick(CC.ORIGINS).id; S.bg = pick(CC.BACKGROUNDS).id; S.prof = pick(CC.PROFESSIONS).id;
     S.style = pick(STYLES.filter(styleAllowed)).id; S.weapon = pick(styleOf(S.style).weapons); S.gift = pick(CC.GIFTS).id;
     randomLook(); enforce(); autoAssign(); saveDraft(); refresh(); showAttack(); toast('A new stranger washes ashore.');
@@ -477,7 +486,7 @@
   function buildPlayer() {
     const A = attrs(), d = derived(), st = styleOf(S.style), r = byId(CC.RACES, S.race), pr = byId(CC.PROFESSIONS, S.prof);
     return {
-      version: 2, created: new Date().toISOString(), name: S.name.trim(),
+      version: 2, created: new Date().toISOString(), name: S.name.trim(), epithet: S.epithet.trim(), dream: S.dream,
       identity: { gender: S.gender, body: S.body, age: S.age }, race: S.race, origin: S.origin, background: S.bg, profession: S.prof,
       style: S.style, look: { ...S.look }, level: 1, xp: 0, bounty: 0,
       coin: CC.START_COIN + (S.bg === 'merch' ? 300 : 0),
@@ -497,7 +506,8 @@
     } catch (e) {}
     window.__player = p;
     const j = $('#journey'); j.innerHTML = '';
-    j.appendChild(el('h1', null, esc(p.name)));
+    j.appendChild(el('h1', null, (p.epithet ? '“' + esc(p.epithet) + '” ' : '') + esc(p.name)));
+    j.appendChild(el('p', null, `<b style="color:var(--gold)">Dream: ${esc(byId(CC.DREAMS, p.dream).name)}</b>`));
     j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
     const cv = el('canvas'); cv.width = 140; cv.height = 70; j.appendChild(cv);
     j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Your first stop is Dawn Island: the Marines are there, and so is a Devil Fruit.</span>'));

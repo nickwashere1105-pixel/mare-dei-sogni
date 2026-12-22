@@ -537,7 +537,7 @@
     x.fillStyle = '#9fc4d8'; x.fillRect(48, 108, W - 96, 214); x.fillStyle = '#7fae6a'; x.fillRect(48, 268, W - 96, 54); x.strokeStyle = '#4a2e16'; x.lineWidth = 4; x.strokeRect(48, 108, W - 96, 214);
     const th = PX.thumb({ ...playerSprite, weapon: 'unarmed', anim: 'punch' }, 'body', 208); x.drawImage(th, W / 2 - 104, 114);
     x.fillStyle = '#4a2e16'; x.font = '30px Bangers'; x.fillText('DEAD OR ALIVE', W / 2, 358);
-    let fs = 58; const nm = PC.name.toUpperCase(); do { x.font = fs + 'px Bangers'; fs -= 2; } while (x.measureText(nm).width > W - 90 && fs > 16); x.fillText(nm, W / 2, 416);
+    let fs = 58; const nm = ((PC.epithet ? '“' + PC.epithet + '” ' : '') + PC.name).toUpperCase(); do { x.font = fs + 'px Bangers'; fs -= 2; } while (x.measureText(nm).width > W - 90 && fs > 16); x.fillText(nm, W / 2, 416);
     x.font = '46px Bangers'; x.fillText(berry(player.bounty) + ' -', W / 2, 468);
   }
   function startDodge() {
@@ -1031,7 +1031,7 @@
   const hpEl = $('#hp'), stEl = $('#st');
   function fitCanvas() { const s = Math.max(1, Math.min(innerWidth / VW, innerHeight / VH)); cv.style.width = VW * s + 'px'; cv.style.height = VH * s + 'px'; }
   addEventListener('resize', fitCanvas); fitCanvas();
-  $('#pname').textContent = PC.name + (PC.missing ? ' (no saved pirate — using a test character)' : '');
+  $('#pname').textContent = (PC.epithet ? '“' + PC.epithet + '” ' : '') + PC.name + (PC.missing ? ' (no saved pirate — using a test character)' : '');
   function renderHUD() {
     const p = player, base = 1.1;
     hpEl.style.width = Math.min(520, p.maxHp * 0.5) * base + 'px'; stEl.style.width = Math.min(420, p.maxSt * 2) * base + 'px';
