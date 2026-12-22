@@ -124,10 +124,10 @@ window.PX = (() => {
     switch (kind) {
       case 'katana': blade(x, y, ang, 15, (cols && cols[0]) || undefined); break;
       case 'cutlass': line(x, y, b, 2, '#6a3a1e', 1); P(x - 1, y - 1, 3, 3, '#c89a32'); for (let i = 1; i < 12; i++) { const aa = a + (i / 12) * 0.35; const px = x + Math.cos(a) * i + Math.cos(aa) * 0, py = y + Math.sin(a) * i + (i * i / 60); P(px, py, 2, 2, i % 4 === 2 ? '#8a4a2a' : '#b0a294'); } break;
-      case 'greatsword': line(x, y, b, 4, '#4a2e1a', 2); line(x - Math.sin(a) * -3, y + Math.cos(a) * -3, a + Math.PI / 2, 6, '#8a6a32', 1); line(x, y, a, 17, '#7a7e88', 3, 2); line(x, y, a, 16, '#a8acb6', 1, 3); { const [tx, ty] = tip(10); C.clearRect(Math.round(tx + sa * 1.5), Math.round(ty - ca * 1.5), 1, 1); } break;
+      case 'greatsword': line(x, y, b, 4, '#4a2e1a', 2); line(x - Math.sin(a) * -3, y + Math.cos(a) * -3, a + Math.PI / 2, 6, '#8a6a32', 1); line(x, y, a, 17, cols && cols[0] ? shade(cols[0], -.3) : '#7a7e88', 3, 2); line(x, y, a, 16, cols && cols[0] ? shade(cols[0], .25) : '#a8acb6', 1, 3); { const [tx, ty] = tip(10); C.clearRect(Math.round(tx + sa * 1.5), Math.round(ty - ca * 1.5), 1, 1); } break;
       case 'daggers': line(x, y, b, 2, '#4a2e1a'); line(x, y, a, 7, '#d8dee8', 1, 1); if (other) { part('handL'); const [ox, oy, oa] = other; const aa = oa * D; line(ox, oy, aa + Math.PI, 2, '#4a2e1a'); line(ox, oy, aa, 7, '#d8dee8', 1, 1); part('handR'); } break;
       case 'staff': line(x, y, b, 9, '#7a4a22', 2); line(x, y, a, 15, '#8e5a2a', 2); line(x, y, a, 14, '#b07a44', 1); break;
-      case 'spear': line(x, y, b, 8, '#7a4a22', 2); line(x, y, a, 13, '#8e5a2a', 2); { const [tx, ty] = tip(13); line(tx, ty, a, 4, '#c8ccd4', 2); line(tx, ty, a, 6, '#e8ecf2', 1); } break;
+      case 'spear': line(x, y, b, 8, '#7a4a22', 2); line(x, y, a, 13, '#8e5a2a', 2); { const [tx, ty] = tip(13); line(tx, ty, a, 4, cols && cols[0] ? shade(cols[0], -.2) : '#c8ccd4', 2); line(tx, ty, a, 6, (cols && cols[0]) || '#e8ecf2', 1); } break;
       case 'pistol': line(x, y, a + 100 * D, 3, '#6a3a1e', 2); line(x, y - 1, a, 6, '#4a4a54', 2); P(x - 1, y - 2, 2, 1, '#c8a030'); break;
       case 'rifle': line(x, y, b, 5, '#7a4422', 2); line(x, y, a, 13, '#3e3e48', 1); line(x, y, a, 6, '#7a4422', 2); break;
       case 'slingshot': line(x, y, a + 90 * D, 2, '#7a4a22'); { const tx = x + ca * 2, ty = y + sa * 2; line(tx, ty, a - 30 * D, 3, '#7a4a22'); line(tx, ty, a + 30 * D, 3, '#7a4a22'); } break;
@@ -604,6 +604,10 @@ window.PX = (() => {
     fruit_neko: ['.....ke..', '....k....', '.cc...cc.', '.ccccccc.', 'cckcckccc', 'ccccccckc', 'ckcckcccc', '.cccccck.', '..ckccc..'],
     fruit: ['....ke...', '...ke....', '..ccccc..', '.cdcccdc.', 'cccdcdccc', 'cdcccccdc', 'cccdcdccc', '.cdcccdc.', '..ccccc..'],
     bomb: ['......o..', '.....n.y.', '....n....', '..kkkk...', '.kSkkkk..', '.kkkkkk..', '.kkkkkk..', '..kkkk...', '.........'],
+    riceball: ['.........', '....k....', '...kwk...', '..kwwwk..', '.kwwwwwk.', '.kwkkkwk.', 'kwwkkkwwk', 'kwwkkkwwk', '.kkkkkkk.'],
+    biscuit: ['.........', '..kkkkk..', '.kpppppk.', 'kppnpnppk', 'kpppppppk', 'kpnpnpnpk', '.kpppppk.', '..kkkkk..', '.........'],
+    fish: ['.........', '......k..', '..kkkk.k.', '.kssssksk', 'kskssssk.', '.kssssksk', '..kkkk.k.', '......k..', '.........'],
+    meat: ['......kk.', '.....kwwk', '....kwwwk', '..kkkwkk.', '.knnnNk..', 'knnNnnk..', 'knnnnNk..', '.kNnnk...', '..kkk....'],
     wood: ['.........', '.........', 'nnnnnnnn.', 'nNnnnnnNn', 'nnnnnnnn.', '.nnnnnnnn', '.nNnnnnNn', '.nnnnnnnn', '.........'],
     scrap: ['.........', '..ss.....', '.sSss.s..', '.sssSss..', '..sSsss..', '...ssSs..', '....ss...', '.........', '.........'],
     salt: ['...nn....', '..n..n...', '..wwww...', '.wwwwww..', '.wwwwww..', '.wwwwww..', '..wwww...', '.........', '.........'],
@@ -618,7 +622,7 @@ window.PX = (() => {
     rows.forEach((r, y) => [...r].forEach((ch, xx) => { if (P2[ch]) { x.fillStyle = P2[ch]; x.fillRect(xx * scale, y * scale, scale, scale); } }));
     c.className = 'pxi'; return c;
   }
-  function weaponIcon(kind, scale = 3) {
+  function weaponIcon(kind, scale = 3, col = null) {
     const n = 20, c = mk(n * scale, n * scale), x = c.getContext('2d');
     const t = mk(n, n), tx = t.getContext('2d');
     const prev = C; C = tx;
@@ -627,7 +631,7 @@ window.PX = (() => {
     if (kind === 'unarmed') { tx.fillStyle = '#e9b98f'; tx.fillRect(7, 7, 6, 6); tx.fillStyle = '#c8986a'; tx.fillRect(7, 9, 6, 1); tx.fillRect(9, 7, 1, 2); tx.fillRect(11, 7, 1, 2); }
     else if (kind === 'daggers') { weapon('daggers', 5, 15, -60, [9, 16, -30]); }
     else if (kind === 'knuckles') { tx.fillStyle = '#e8dcc0'; tx.fillRect(6, 7, 8, 6); tx.fillStyle = '#b8a88a'; tx.fillRect(6, 9, 8, 1); tx.fillRect(6, 11, 8, 1); }
-    else if (kind !== 'katana2' && kind !== 'katana3') weapon(kind, k[0], k[1], k[2]);
+    else if (kind !== 'katana2' && kind !== 'katana3') weapon(kind, k[0], k[1], k[2], null, col ? [col] : undefined);
     C = prev;
     // outline
     const im = tx.getImageData(0, 0, n, n), d = im.data, o = new Uint8ClampedArray(d);

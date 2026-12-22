@@ -12,6 +12,10 @@ How the island is drawn, so that every new section looks like the same place. Pa
 - Whatever stands in front of a pirate or an enemy turns transparent.
 - The buildings are original designs. The famous landmarks need their own original design too: right place, right purpose, right mood, not a copy of the drawing in the series.
 
+- Stones are blue-grey, cut in flat faces, with moss on the side of the light. Crates, barrels and signs are warm wood with moss on top. Dawn Island keeps its own simpler ones.
+- A pale board over a door with a dark picture means that you can go in. Wooden boards are only decoration.
+- Rooms are small and stay in the middle of the screen: one wall with windows and mint light, a counter, a rug, and a root of the great tree in a corner. The wares on the shelves are the real icons of what is sold.
+
 ## Districts still to build
 | District | Colours | Light | What to draw | People |
 |---|---|---|---|---|

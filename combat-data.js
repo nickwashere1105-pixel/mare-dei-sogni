@@ -312,7 +312,7 @@ window.COMBAT = (() => {
   // Haki awakens with Willpower. Observation always works; Armament is switched on; the Supreme King's is released while Armament is on.
   // What can break and what never will. need = strength of the tremor (1 any heavy blow or wave, 2 only the strongest), coins = what falls out, back = seconds before it is there again.
   // Everything that is not in this list (quest stones, people, campfire, chests, the ground itself) cannot be touched: a new object is safe until somebody writes it here.
-  const OBJECTS = { crate: { need: 1, r: 7, coins: [1, 4], back: 100 }, barrel: { need: 1, r: 6, coins: [1, 5], back: 100 }, ruin: { need: 2, r: 10, coins: [6, 14], back: 200 }, rock: { react: 'crack' }, palm: { react: 'sway' } };
+  const OBJECTS = { crate: { need: 1, r: 7, coins: [1, 4], back: 100 }, barrel: { need: 1, r: 6, coins: [1, 5], back: 100 }, stack: { need: 2, r: 11, coins: [4, 10], back: 160 }, ruin: { need: 2, r: 10, coins: [6, 14], back: 200 }, rock: { react: 'crack' }, palm: { react: 'sway' } };
   const HAKI = { observation: 12, armament: 15, conqueror: 22, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, sight: 190 };
   const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
 
