@@ -30,8 +30,12 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
 - `node tools/check_places.js` checks grounds, stairs, doors and locks
 
-## Sabaody Archipelago (in preparation)
-- `sabaody-data.js`: the 79 groves, the six districts, the landmarks and a draft of the sections you will walk on. `game.html` does not load it yet. `node tools/check_sabaody.js` checks it
+## Sabaody Archipelago (greybox)
+Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data.js`; `false` takes the ship away). Two sections can be walked: Arrival Shore (groves 41-42) and Tourist District (40, 43-49). Plain colours on purpose: the art comes later.
+- `sabaody-data.js`: the facts. 79 groves, districts, landmarks, sections and their bridges, `DOORS`, `FOES`
+- `sabaody.js`: the shapes. `board()` draws a map with `land`, `road`, `trunk`, `block`, `rect`; one function for each section; `paint` gives the temporary colours. A new section: write its function, add it to `BUILT`, open its doors
+- `nav.js`: how enemies find their way in places with walls, water or levels. One distance field per goal, shared by all enemies and kept until the goal changes tile; a second grid for wide bodies. `game.js`, section ENEMY AI, decides when to hunt, search and go home (`MIND`). Open ground like Dawn Island does not use it
+- `node tools/check_sabaody.js` checks the facts, `node tools/check_places.js` the shapes: everything reachable, no traps, room for giants, no enemy near an arrival
 
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
