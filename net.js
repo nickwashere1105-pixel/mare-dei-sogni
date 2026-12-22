@@ -2,7 +2,7 @@
 // Browsers talk directly to each other (WebRTC). The free PeerJS server is only used to find the host from the room code.
 'use strict';
 window.NET = (() => {
-  const VERSION = 10; // raise it whenever a message changes: different versions cannot share a room
+  const VERSION = 11; // raise it whenever a message changes: different versions cannot share a room
   const PREFIX = 'mare-dei-sogni-isle-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   const SILENCE = 9000, JOIN_WAIT = 20000; // ms
   const on = { msg() {}, peer() {}, leave() {}, end() {} };
