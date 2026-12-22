@@ -114,13 +114,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .joinrow{display:flex;align-items:center;gap:14px;font-size:20px;margin:12px 0}.joinrow input{font:inherit;font-size:30px;font-weight:700;letter-spacing:8px;width:220px;padding:4px 12px;text-transform:uppercase;color:var(--gold);background:#0b0e15;border:3px solid var(--brown2);outline:none}.joinrow input:focus{border-color:var(--gold)}
 #coins .lv{color:var(--parch);border:1px solid var(--gold2);padding:0 5px;margin-right:6px}
 </style>
-<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="ui.css?v=36707a40">
 </head>
 <body>
 <div id="load"><div class="lt">Quick tip</div><div class="lp"></div><div class="lb">Loading<div><i></i></div></div></div>
 <script>
 { // the loading screen follows the files that really arrive, it never makes you wait on purpose
-  const T = ['Tap block just before an attack lands: a parry opens the enemy for a riposte.', 'A dodge at the last moment lets your next light attack become a counter.', 'Heavy attacks break the balance of an enemy. When it staggers, strike with everything you have.', 'At zero stamina you cannot attack or dodge. Keep a little for the way out.', 'Resting at a campfire refills your tonics. It also wakes the enemies up again.', 'Whoever eats a Devil Fruit never swims again. Choose well.', 'Fight with friends: open a room from the menu and give them the code.', 'Haki asks for Willpower. Train at the post to raise it.'], N = 32, L = document.getElementById('load'); let k = 0;
+  const T = ['Tap block just before an attack lands: a parry opens the enemy for a riposte.', 'A dodge at the last moment lets your next light attack become a counter.', 'Heavy attacks break the balance of an enemy. When it staggers, strike with everything you have.', 'At zero stamina you cannot attack or dodge. Keep a little for the way out.', 'Resting at a campfire refills your tonics. It also wakes the enemies up again.', 'Whoever eats a Devil Fruit never swims again. Choose well.', 'Fight with friends: open a room from the menu and give them the code.', 'Haki asks for Willpower. Train at the post to raise it.'], N = 33, L = document.getElementById('load'); let k = 0;
   L.querySelector('.lp').textContent = T[Math.floor(Math.random() * T.length)];
   window.ld = () => { L.querySelector('i').style.width = Math.min(100, ++k / N * 100) + '%'; if (k >= N) (document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).then(() => { L.classList.add('off'); setTimeout(() => L.remove(), 500); }); };
 }
@@ -143,37 +143,38 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="menu"><div class="panel box"><h2 id="mtitle"></h2><div class="rule"></div><div class="scroll" id="mbody"></div>
   <div id="capture"><div><h3 id="ctitle">Press any key to assign</h3><p id="cfor"></p><p class="warn" id="cwarn"></p><p style="color:var(--dim)">Backspace — cancel · Delete — clear</p></div></div></div></div>
 <div id="rotate"><div>Turn your phone sideways.</div></div>
-<script onload="ld()" src="data.js"></script>
-<script onload="ld()" src="anims.js"></script>
-<script onload="ld()" src="sprite.js"></script>
-<script onload="ld()" src="bara.js"></script>
-<script onload="ld()" src="rubber.js"></script>
-<script onload="ld()" src="giant.js"></script>
-<script onload="ld()" src="bound.js"></script>
-<script onload="ld()" src="snake.js"></script>
-<script onload="ld()" src="nika.js"></script>
-<script onload="ld()" src="neko.js"></script>
-<script onload="ld()" src="leopard.js"></script>
-<script onload="ld()" src="quake.js"></script>
-<script onload="ld()" src="steam.js"></script>
-<script onload="ld()" src="input.js"></script>
-<script onload="ld()" src="combat-data.js"></script>
-<script onload="ld()" src="places.js"></script>
-<script onload="ld()" src="places-test.js"></script>
-<script onload="ld()" src="nav.js"></script>
-<script onload="ld()" src="sabaody-data.js"></script>
-<script onload="ld()" src="bubbles.js"></script>
-<script onload="ld()" src="sabaody-art.js"></script>
-<script onload="ld()" src="items.js"></script>
-<script onload="ld()" src="shops.js"></script>
-<script onload="ld()" src="rooms.js"></script>
-<script onload="ld()" src="sabaody.js"></script>
-<script onload="ld()" src="folk.js"></script>
-<script onload="ld()" src="progression.js"></script>
-<script onload="ld()" src="net.js"></script>
-<script onload="ld()" src="game.js"></script>
-<script onload="ld()" src="inventory-ui.js"></script>
-<script onload="ld()" src="shop-ui.js"></script>
-<script onload="ld()" src="levelup-ui.js"></script>
+<script onload="ld()" src="data.js?v=36707a40"></script>
+<script onload="ld()" src="anims.js?v=36707a40"></script>
+<script onload="ld()" src="sprite.js?v=36707a40"></script>
+<script onload="ld()" src="bara.js?v=36707a40"></script>
+<script onload="ld()" src="rubber.js?v=36707a40"></script>
+<script onload="ld()" src="giant.js?v=36707a40"></script>
+<script onload="ld()" src="bound.js?v=36707a40"></script>
+<script onload="ld()" src="snake.js?v=36707a40"></script>
+<script onload="ld()" src="nika.js?v=36707a40"></script>
+<script onload="ld()" src="neko.js?v=36707a40"></script>
+<script onload="ld()" src="leopard.js?v=36707a40"></script>
+<script onload="ld()" src="quake.js?v=36707a40"></script>
+<script onload="ld()" src="steam.js?v=36707a40"></script>
+<script onload="ld()" src="input.js?v=36707a40"></script>
+<script onload="ld()" src="combat-data.js?v=36707a40"></script>
+<script onload="ld()" src="places.js?v=36707a40"></script>
+<script onload="ld()" src="places-test.js?v=36707a40"></script>
+<script onload="ld()" src="nav.js?v=36707a40"></script>
+<script onload="ld()" src="sabaody-data.js?v=36707a40"></script>
+<script onload="ld()" src="bubbles.js?v=36707a40"></script>
+<script onload="ld()" src="sabaody-art.js?v=36707a40"></script>
+<script onload="ld()" src="items.js?v=36707a40"></script>
+<script onload="ld()" src="shops.js?v=36707a40"></script>
+<script onload="ld()" src="rooms.js?v=36707a40"></script>
+<script onload="ld()" src="sabaody.js?v=36707a40"></script>
+<script onload="ld()" src="folk.js?v=36707a40"></script>
+<script onload="ld()" src="progression.js?v=36707a40"></script>
+<script onload="ld()" src="relay.js?v=36707a40"></script>
+<script onload="ld()" src="net.js?v=36707a40"></script>
+<script onload="ld()" src="game.js?v=36707a40"></script>
+<script onload="ld()" src="inventory-ui.js?v=36707a40"></script>
+<script onload="ld()" src="shop-ui.js?v=36707a40"></script>
+<script onload="ld()" src="levelup-ui.js?v=36707a40"></script>
 </body>
 </html>
