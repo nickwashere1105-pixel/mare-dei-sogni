@@ -23,6 +23,9 @@ The old version with islands is in branch `v1-isole`.
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied.
 
+## Sabaody Archipelago (in preparation)
+- `sabaody-data.js`: the 79 groves, the six districts, the landmarks and a draft of the sections you will walk on. `game.html` does not load it yet. `node tools/check_sabaody.js` checks it
+
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
 - `combat-data.js` → `TEST_CHEST`: the chest near the start where every Devil Fruit can be tried and swapped. Set it to `false` to remove it
