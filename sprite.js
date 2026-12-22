@@ -207,7 +207,7 @@ window.PX = (() => {
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
     const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
 
-    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { pants, shoe, lw: L.lw, skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
+    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { hx, hw, hh, hy: headTop, cx, tx, ty: torsoTop, tw, th: L.torsoH, tw0: L.tw, legLen: L.legLen, back, side, hc, ec, fem, pants, shoe, lw: L.lw, skin, sleeve: cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw }; }
     // the weapon waits on the back while both hands are busy (s.stow = its kind)
     const stowed = () => { const k = s.stow, n = k === 'katana3' ? 3 : k === 'katana2' || k === 'daggers' ? 2 : 1; for (let i = 0; i < n; i++) weapon(n > 1 && k !== 'daggers' ? 'katana' : k, side ? cx - 3 - i : cx + 5 - i * 2, torsoTop - 1 + i, (side ? 112 : back ? 52 : 128) + (i === 1 ? (side ? 14 : back ? 76 : -76) : i * 7), null, s.blades && [s.blades[i]]); };
     if (s.stow && !back) stowed();
@@ -269,7 +269,7 @@ window.PX = (() => {
     part('handR');
     if (back) tipPt = weapon(kind, rh[0], rh[1], wAng, daggersOther, s.blades);
     const mouth = () => { // the third sword, held in the teeth: across the face from the front, pointing ahead from the side
-      const m = ps.angM || 0, my = headTop + hh - 2, col = (s.blades && s.blades[2]) || BLADES[2]; part('head');
+      const m = ps.angM || 0, my = headTop + hh - 2, col = (s.blades && s.blades[2]) || BLADES[2]; part(s.form === 'hybrid' ? 'mouth' : 'head');
       if (side) blade(cx + Math.floor(hw / 2) + 1, my, 8 + m, 9, col, HILTS[2]); else blade(cx + (back ? -5 : 5), my, (back ? 0 : 180) + (back ? -m : m), 17, col, HILTS[2]); };
     if (kind === 'katana3' && back) mouth();
 
@@ -559,6 +559,7 @@ window.PX = (() => {
     g3_gun: ['.....kkkk', '....kpppk', 'kkkkkwpkk', 'pppppwpwk', 'ppppppppk', 'kkkkkppkk', '....kpppk', '.....kkkk', '.........'],
     g3_axe: ['...kpk...', '...kpk...', '..kpppk..', '..kpppk..', '.kkkkkkk.', '.knnnnnnk', '.kwwwwwwk', 'y..y..y..', '.y.yyy.y.'],
     g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],
+    hybrid: ['.y.....y.', 'yky...yky', 'yyyyyyyyy', 'ykyykyyky', 'yrkyykrky', 'yyykkkyyy', 'wwwwkwwww', '.wkwwwkw.', '..wwwww..'],
     nk_pounce: ['......y..', '....yy.y.', '..kk..y.y', '.kppk..y.', '.kpppk...', 'kkpppkkk.', 'kpkkpppk.', 'k..k.kkk.', '........y'],
     nk_barrage: ['y..y..y..', '.y..y..y.', '..y..y..y', 'w..w..w..', '.w..w..w.', '..w..w..w', 'y..y..y..', '.y..y..y.', '..y..y..y'],
     nk_bite: ['w.w.w.w.w', 'wywywywyw', '.y.y.y.y.', '.........', '..rrrrr..', '.........', '.y.y.y.y.', 'wywywywyw', 'w.w.w.w.w'],
