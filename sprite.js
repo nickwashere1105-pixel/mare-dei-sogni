@@ -163,7 +163,8 @@ window.PX = (() => {
     const tw = side ? Math.max(5, Math.round(L.tw * 0.65)) : L.tw;
     const tx = cx - Math.floor(tw / 2);
     const hx = cx - Math.floor(hw / 2) + (side ? 1 : 0);
-    const fem = s.gender === 'fem';
+    const fem = s.gender === 'fem', curvy = fem && s.age !== 'young'; // adult feminine bodies get their own silhouette; the Young look keeps the plain one
+    const bust = curvy ? (s.body === 'slim' ? 1 : 2) : 0;
 
     // -- shoulders and hands
     const shR = side ? [cx, torsoTop + 2] : back ? [tx - 1, torsoTop + 1] : [tx + tw, torsoTop + 1];
@@ -195,6 +196,8 @@ window.PX = (() => {
     const hs = lk.hair;
     if (!back && (hs === 'long' || hs === 'braids')) P(hx - 1, headTop + 2, hw + 2, hh + 3, hcD);
     if (!back && hs === 'ponytail') { const px = side ? hx - 2 : hx + hw; for (let i = 0; i < 8; i++) P(px + (side ? -Math.min(i, 2) * 0.5 : Math.min(i, 2) * 0.5), headTop + 3 + i, 2, 1, i % 3 ? hc : hcD); }
+    if (!back && hs === 'wavy') { P(hx - 1, headTop + 2, hw + 2, hh + 5, hcD); }
+    if (!back && hs === 'curly') P(hx - 2, headTop + 1, hw + 4, hh, hcD);
     if (!back && hs === 'wild') P(hx - 2, headTop + 3, hw + 4, hh - 1, hcD);
     if (lk.clothes === 'coat' && !back) { const ct = torsoTop + L.torsoH; P(tx - (side ? 0 : 1), ct, tw + (side ? 0 : 2), Math.round(L.legLen * 0.65), ccD); }
     // back arm in side view + weapon behind when facing away
@@ -233,6 +236,7 @@ window.PX = (() => {
       else if (kickF === 1) { P(l2, legTop, L.lw, L.legLen - 4, shade(legC, -0.1)); P(l2 + 1, legTop + L.legLen - 5, L.lw, 3, shoe); }
       else { P(l2, legTop, L.lw, L.legLen - (lift < 0 ? 1 : 0), shade(legC, -0.1)); P(l2, gy - 2 - (lift < 0 ? 1 : 0), L.lw + 1, 2, shoe); }
     }
+    if (curvy && !side && !kickF) { P(cx - L.lw - 1, legTop, L.lw * 2 + 2, 2, legC); }
     if (tallBoots && kickF !== 2) { if (side) P(cx - 1, gy - 5, L.lw + 1, 3, shoe); else { P(cx - L.lw, gy - 5 - ((ps.leg || 0) > 0 ? 1 : 0), L.lw, 3, shoe); if (!kickF) P(cx + 1, gy - 5 - ((ps.leg || 0) < 0 ? 1 : 0), L.lw, 3, shoe); } }
     if (lk.clothes === 'tunic') P(tx, legTop, tw, 2, ccD);
     if (lk.clothes === 'rags') for (let i = 0; i < tw; i += 2) P(tx + i, legTop, 1, 1 + (i % 4 ? 1 : 0), '#7a6546');
@@ -242,7 +246,6 @@ window.PX = (() => {
     const drawTorso = () => {
       const bare = lk.clothes === 'vest' || lk.clothes === 'wrap';
       P(tx, ty, tw, th, bare ? skin : lk.clothes === 'shirt' ? '#e8e4d8' : lk.clothes === 'rags' ? '#8a7552' : cc);
-      if (fem && !side) { P(tx - 0, ty + th - 3, 1, 3, null); P(tx + 1, ty + 4, 1, 2, null); }
       if (L.belly) P(tx - (side ? 0 : 1), ty + 5, tw + (side ? 2 : 2), th - 6, bare ? skin : lk.clothes === 'shirt' ? '#e8e4d8' : lk.clothes === 'rags' ? '#8a7552' : cc);
       if (bare) { P(tx + tw - 1, ty, 1, th, skinD); if (!back && !side) P(cx - 1, ty + 3, 2, 1, skinD); }
       switch (lk.clothes) {
@@ -258,7 +261,18 @@ window.PX = (() => {
       }
       if (lk.clothes !== 'tunic' && lk.clothes !== 'wrap') P(tx, ty + th - 2, tw, 1, '#4a2e1a');
       if (lk.clothes !== 'tunic' && lk.clothes !== 'wrap' && !back && !side) P(cx - 1, ty + th - 2, 2, 1, '#c8a030');
-      if (fem && !side && !back) P(tx + 1, ty + 4, tw - 2, 1, shade(lk.clothes === 'vest' || lk.clothes === 'wrap' ? skin : lk.clothes === 'shirt' ? '#e8e4d8' : cc, -0.12));
+      if (curvy) {
+        if ((lk.clothes === 'vest' || lk.clothes === 'wrap') && !back) P(tx + (side ? 1 : lk.clothes === 'vest' ? 2 : 0), ty + 3, tw - (side ? 1 : lk.clothes === 'vest' ? 4 : 0), 4, lk.clothes === 'vest' ? '#e8e4d8' : cc); // chest wrap under open clothes
+        const tone = (i) => lk.clothes === 'shirt' ? (i % 2 ? cc : '#e8e4d8') : lk.clothes === 'vest' ? '#e8e4d8' : lk.clothes === 'rags' ? '#8a7552' : lk.clothes === 'plate' ? '#8a8e98' : cc;
+        if (side) { for (let i = 3; i < 7; i++) { const w = bust + (i === 4 || i === 5 ? 1 : 0); P(tx + tw, ty + i, w, 1, tone(i)); } P(tx + tw - 1, ty + 7, bust + 1, 1, 'rgba(20,10,10,.35)'); P(tx + tw - 1, ty + 3, 1, 1, 'rgba(255,255,255,.3)'); if (!L.belly) C.clearRect(tx, ty + 7, 1, 2); }
+        else {
+          if (!L.belly) for (const wx of [tx, tx + tw - 1]) C.clearRect(wx, ty + 7, 1, Math.max(2, th - 9)); // waist
+          if (!back) { const w = Math.floor((tw - 1) / 2), l = tx + (tw - 1 - w * 2 >> 1), r = l + w + 1; // two soft shapes: light on top, shadow below
+            const base = lk.clothes === 'shirt' ? '#e8e4d8' : lk.clothes === 'coat' ? cc : tone(4), dk = shade(base, -0.42), hi = shade(base, 0.22), n = bust + 2;
+            for (const bx0 of [l, r]) { P(bx0, ty + 3, w, n - 1, base); P(bx0 + 1, ty + 3, Math.max(1, w - 2), 1, hi); if (lk.clothes === 'shirt') P(bx0, ty + 4, w, 1, cc); P(bx0, ty + 2 + n, w, 1, dk); }
+            P(l + w, ty + 3, 1, n, dk); P(l, ty + 2 + n, 1, 1, base); P(r + w - 1, ty + 2 + n, 1, 1, base); }
+        }
+      }
       P(cx - 1, ty - 1, 3, 1, skin); // neck
       if (s.race === 'tide') { P(cx - 2, ty - 1, 1, 1, skinD); P(cx + 2, ty - 1, 1, 1, skinD); }
       if (lk.tattoo === 'wave') P(cx - 1 - (side ? 0 : 1), ty - 1, side ? 2 : 4, 1, '#2a5a7a');
@@ -337,6 +351,10 @@ window.PX = (() => {
         case 'ponytail': if (back) { P(cx - 1, hy + hh - 2, 3, 7, hc); P(cx - 1, hy + 2, 3, 1, '#c84a3a'); } else if (!side) P(hx + 1, hy + 2, 2, 1, hc); break;
         case 'bun': P(cx - 2, hy - 4, 4, 3, hc); P(cx - 1, hy - 4, 2, 1, hcL); break;
         case 'braids': if (!side) { for (const bxp of [hx - 1, hx + hw]) for (let i = 0; i < hh + 4; i++) P(bxp, hy + 2 + i, 1, 1, i % 2 ? hcD : hc); } else for (let i = 0; i < hh + 3; i++) P(hx - 1, hy + 2 + i, 1, 1, i % 2 ? hcD : hc); if (back) P(hx, hy, hw, hh - 1, hc); break;
+        case 'bob': P(hx - 1, hy + 1, 2, hh - 1, hc); if (!side) P(hx + hw - 1, hy + 1, 2, hh - 1, hc); if (back) P(hx - 1, hy + 1, hw + 2, hh - 1, hc); else P(hx + (side ? 4 : 1), hy + 2, hw - (side ? 5 : 2), 1, hc); P(hx - 1, hy + hh - 1, 2, 1, hcD); break;
+        case 'twintail': for (const [px, d] of side ? [[hx - 2, -1]] : [[hx - 3, -1], [hx + hw + 1, 1]]) { P(px + (d < 0 ? 1 : 0), hy + 1, 1, 2, '#c84a3a'); for (let i = 0; i < 11; i++) P(px + (i > 2 && i < 8 && d < 0 ? -1 : 0) + (i > 2 && i < 8 && d > 0 ? 1 : 0), hy + 2 + i, i > 8 ? 1 : 2, 1, i % 4 === 3 ? hcD : hc); } if (!back && !side) { P(hx + 1, hy + 2, 2, 1, hc); P(hx + hw - 3, hy + 2, 2, 1, hc); } break;
+        case 'wavy': for (let i = 0; i < hh + 5; i++) { const w = Math.floor(i / 3) % 2; P(hx - 1 - w, hy + 1 + i, 2, 1, i % 3 ? hc : hcD); if (!side) P(hx + hw - 1 + w, hy + 1 + i, 2, 1, i % 3 ? hc : hcD); } if (back) { P(hx - 1, hy, hw + 2, hh + 5, hc); for (let i = 1; i < hh + 4; i += 3) P(hx + (i % 2), hy + i, hw - 1, 1, hcD); } else if (!side) P(hx + 1, hy + 2, 4, 1, hc); break;
+        case 'curly': P(hx + 1, hy - 4, hw - 2, 1, hc); P(hx - 1, hy - 3, hw + 2, 4, hc); P(hx - 2, hy - 2, hw + 4, 5, hc); if (back) P(hx - 2, hy, hw + 4, hh - 1, hc); else { P(hx - 2, hy + 2, 2, 5, hc); if (!side) P(hx + hw, hy + 2, 2, 5, hc); } for (let i = 0; i < 9; i++) P(hx - 1 + (i * 5) % (hw + 2), hy - 3 + (i * 3) % 5, 1, 1, i % 2 ? hcL : hcD); break;
         case 'wild': P(hx - 2, hy - 2, hw + 4, 4, hc); for (let i = 0; i < hw + 4; i += 3) P(hx - 2 + i, hy - 3, 2, 1, hc); P(hx - 2, hy + 2, 2, 5, hc); if (!side) P(hx + hw, hy + 2, 2, 5, hc); P(hx, hy - 2, 3, 1, hcL); if (!back && !side) P(hx + 1, hy + 2, 3, 1, hc); break;
       }
     };

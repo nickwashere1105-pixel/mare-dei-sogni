@@ -176,7 +176,7 @@ window.CC = (() => {
     hairColor: ['#1d1b22', '#4a2e1e', '#7a4b2a', '#9c3b22', '#d0702a', '#e6c25a', '#e9e4d4', '#9a9a9a', '#3e8f8a', '#a8203a', '#6b4a9a', '#2c3e75', '#3e7a3a'],
     eyeColor: ['#5a3a1e', '#8a6a2a', '#3f8a4a', '#3a6ac8', '#8a96a0', '#d8a020', '#7a4ab8', '#c02a2a'],
     clothColor: ['#2f4a7a', '#8a2a2a', '#3a6a3a', '#6a4a2a', '#2a2a30', '#d8d0b8', '#6a3a7a', '#a8782a'],
-    hair:     [ ['short', 'Short'], ['spiky', 'Spiky'], ['swept', 'Swept'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['bun', 'Bun'], ['braids', 'Braids'], ['wild', 'Wild'], ['mohawk', 'Crest'], ['buzz', 'Buzzed'], ['bald', 'Bald'] ],
+    hair:     [ ['short', 'Short'], ['spiky', 'Spiky'], ['swept', 'Swept'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['bun', 'Bun'], ['braids', 'Braids'], ['wild', 'Wild'], ['mohawk', 'Crest'], ['bob', 'Bob'], ['twintail', 'Twin Tails'], ['wavy', 'Long Wavy'], ['curly', 'Big Curls'], ['buzz', 'Buzzed'], ['bald', 'Bald'] ],
     face:     [ ['soft', 'Soft'], ['sharp', 'Sharp'], ['stern', 'Stern'], ['bright', 'Bright-eyed'], ['weary', 'Weary'], ['freckles', 'Freckled'] ],
     scar:     [ ['none', 'None'], ['eye', 'Eye Slash'], ['cheek', 'Cheek Cut'], ['cross', 'Crossed Scar'], ['nose', 'Nose Bridge'], ['chin', 'Chin Nick'] ],
     tattoo:   [ ['none', 'None'], ['anchor', 'Arm Anchor'], ['bands', 'Arm Bands'], ['face', 'Face Marks'], ['wave', 'Neck Wave'] ],
@@ -184,6 +184,20 @@ window.CC = (() => {
     clothes:  [ ['shirt', 'Striped Shirt', 1, 4, 1], ['vest', 'Open Vest', 1, 3, 0], ['jacket', 'Short Jacket', 2, 6, 2], ['coat', 'Long Coat', 3.5, 9, 4], ['tunic', 'Belted Tunic', 2, 5, 2], ['wrap', 'Cloth Wraps', 0.8, 3, 1], ['rags', 'Ragged Clothes', 0.6, 2, 0] ], // name, weight, defense, poise
     acc:      [ ['none', 'None'], ['bandana', 'Bandana'], ['tricorn', 'Tricorn Hat'], ['wide', 'Wide-brim Hat'], ['headband', 'Headband'], ['goggles', 'Goggles'], ['patch', 'Eyepatch'], ['earring', 'Gold Earring'], ['scarf', 'Scarf'] ],
   };
+
+  // what your pirate sails for. Shown on the character sheet; the story will come back to it.
+  const DREAMS = [
+    ['king', 'Become the King of the Pirates', 'Find the One Piece and be the freest person on the sea.'],
+    ['sword', 'Be the greatest swordsman in the world', 'One duel at a time, all the way to the top.'],
+    ['map', 'Draw a map of the whole world', 'Every island, every current, with your own hand.'],
+    ['blue', 'Find the All Blue', 'The sea where the fish of all the seas swim together.'],
+    ['sea', 'Be a brave warrior of the sea', 'Even if your knees shake.'],
+    ['cure', 'Cure every illness', 'There is no such thing as an incurable disease.'],
+    ['history', 'Read the true history', 'The Void Century is written in stone. Somebody has to read it.'],
+    ['ship', 'Build a ship that sails to the end', 'And be on board when it gets there.'],
+    ['free', 'Free those who can’t free themselves', 'Nobody should be born with a master.'],
+    ['revenge', 'Settle an old score', 'Someone took something from you. They are out there.'],
+  ].map(([id, name, desc]) => ({ id, name, desc }));
 
   const SECTIONS = [
     { id: 'identity',   name: 'Identity',       icon: 'mask' },
@@ -200,5 +214,5 @@ window.CC = (() => {
 
   const NAMES = ['Rokuro', 'Marina', 'Teo', 'Isla', 'Corvo', 'Haru', 'Bastian', 'Akane', 'Dario', 'Juno', 'Kaito', 'Lio', 'Sabine', 'Ryoma D.', 'Pia', 'Ansel', 'Mirai', 'Tobia', 'Umi', 'Gale D.'];
 
-  return { ATTRS, BASE_ATTR, POINT_BUDGET, ATTR_CAP, IDENTITY, RACES, ORIGINS, BACKGROUNDS, PROFESSIONS, STYLE_GROUPS, WEAPONS, GIFTS, LOOK, SECTIONS, NAMES, START_COIN: 100 };
+  return { ATTRS, BASE_ATTR, POINT_BUDGET, ATTR_CAP, IDENTITY, RACES, ORIGINS, BACKGROUNDS, PROFESSIONS, STYLE_GROUPS, WEAPONS, GIFTS, DREAMS, LOOK, SECTIONS, NAMES, START_COIN: 100 };
 })();
