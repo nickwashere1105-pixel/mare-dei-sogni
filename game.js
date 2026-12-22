@@ -264,7 +264,7 @@
     }
     // keep bodies apart
     const bodies = [player, ...(e === player ? [] : mates.values()), ...enemies.filter((q) => q.alive)];
-    for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { e.x = b.x + (dx / d) * min; e.y = b.y + (dy / d) * min; } }
+    if (!e.ghost) for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { e.x = b.x + (dx / d) * min; e.y = b.y + (dy / d) * min; } }
   }
   const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1)); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
   const canAct = () => player.st > 0;
@@ -303,6 +303,7 @@
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
     if (mvd.stam) spend(mvd.stam * (kind === 'fruit' ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1));
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
+    if (mvd.parts === 'escape') p.dodgedBy = null;
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
     if (kind === 'light') { p.combo++; p.comboT = 0; }
     if (kind !== 'light') p.combo = 0;
@@ -393,6 +394,7 @@
     const p = player;
     if (p.state === 'dead') return 'none';
     if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + (A0.wil >= COMBAT.HAKI.observation ? 0.04 : 0)) * (ST.band.id === 'over' ? 0.5 : 1)) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
+    if (p.state === 'attack' && p.move && p.move.parts === 'escape' && p.t >= p.move.bara.i0 && p.t <= p.move.bara.i1) { if (p.dodgedBy !== e) { floater(p.x, p.y - 60, 'dodged', '#f0a060'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
     if (p.invuln > 0) return 'none';
     const FR = COMBAT.FRUITS[p.fruit]; if (FR && FR.slip && Math.random() < FR.slip) { floater(p.x, p.y - 54, 'passes through', FR.color); spark(p.x, p.y - 22, FR.color, 14); p.invuln = 0.2; return 'none'; }
     const slip = bmax('slip'); if (slip && Math.random() < slip) { floater(p.x, p.y - 54, 'missed', FR ? FR.color : '#fff'); p.invuln = 0.15; return 'none'; }
@@ -466,7 +468,7 @@
     if (p.stUsedT > CFG.regenDelay && !p.sprinting && p.state !== 'dodge' && p.state !== 'attack') { p.st = Math.min(p.maxSt, p.st + p.regen * dt * (p.blocking ? 0.4 : 1) * (p.stamBuff > 0 ? 1.5 : 1)); }
     if (p.exhausted && p.st >= p.maxSt * CFG.exhaustedRecover) p.exhausted = false;
 
-    switch (p.state) {
+    if (p.state !== 'attack') p.ghost = false; switch (p.state) {
       case 'move': {
         p.blocking = IN.down('block') && p.st > 0 && !p.swim;
         // tap-release with nothing to parry = whiff
@@ -486,7 +488,7 @@
         break;
       }
       case 'attack': {
-        const m = p.move, T = moveTotal(m);
+        const m = p.move, T = moveTotal(m); if (m.parts) BARA.tick(p, m, dt, BG);
         p.blocking = false;
         p.vx *= 0.8; p.vy *= 0.8;
         if (p.t < m.wu) { // wind-up: slight turn toward lock target
@@ -494,11 +496,12 @@
         } else if (p.t < m.wu + m.act) {
           if (m.lunge) { const sp = m.lunge / m.act; if (m.safe) p.invuln = Math.max(p.invuln, 0.05); collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
           if (m.ranged) { if (!m.fired) { m.fired = true; fireProjectile(m); } }
-          else { if (m.fruit && !m.fired) { m.fired = true; cast(m); } if (!m.none && (!m.fruit || m.radius || m.range)) attackHits(m); }
+          else { if (m.fruit && !m.fired) { m.fired = true; cast(m); } if (!m.none && !m.parts && (!m.fruit || m.radius || m.range)) attackHits(m); }
         } else {
           // recovery: chain light combos late, roll-cancel at the very end (not for heavies)
           const into = (p.t - m.wu - m.act) / m.rec;
           if (m.type === 'light' && into > 0.35 && p.buffer && p.buffer.a === 'light' && p.st > 0) { p.buffer = null; if (startMove('light')) SFX.swing(); break; }
+          if (m.parts === 'escape' && into > 0.8 && p.buffer && p.buffer.a === 'light') { p.buffer = null; const c = p.counterT > 0; p.counterT = 0; if (startMove(c ? 'counter' : 'light')) SFX.swing(); break; }
           if (into > (m.type === 'light' ? 0.55 : 0.85) && p.buffer && p.buffer.a === 'dodge') { p.buffer = null; startDodge(); break; }
         }
         collide(p, p.x + p.vx * dt, p.y + p.vy * dt);
@@ -567,9 +570,20 @@
     for (let i = 0; i < m.chain.n; i++) { let b = null, bd = reach; for (const t of targets()) { if (seen.has(t)) continue; const d = Math.hypot(t.x - from.x, t.y - from.y) * (t === p.lock ? 0.5 : 1); if (d < bd && (i || t === p.lock || angDiff(Math.atan2(t.y - p.y, t.x - p.x), p.face) < 1.3)) { bd = d; b = t; } } if (!b) break; seen.add(b); out.push([Math.round(b.x), Math.round(b.y - 20)]); const q = b, a = Math.atan2(b.y - from.y, b.x - from.x), k = i; later(i * 0.07, () => q.alive !== false && damageTarget(q, { ...m, m: 1 - k * 0.15 }, a)); from = b; reach = m.chain.next; }
     if (out.length === 1) out.push([Math.round(p.x + Math.cos(p.face) * 90), Math.round(p.y - 20 + Math.sin(p.face) * 90)]); return out;
   }
+  // what the Bara Bara no Mi needs from the world (its rules are in bara.js)
+  const PUFF = (x, y, big) => { EFX.push({ look: big === 2 ? 'bboom' : big ? 'bhit' : 'bpop', x, y, a: 0, t: 0, dur: big === 2 ? 0.42 : 0.26, r: big === 2 ? 40 : 12, c: '#f07a3a', d: '#a8301a' }); };
+  const BG = {
+    targets, hit: (t, m, a) => { damageTarget(t, m, a); hitStop = Math.max(hitStop, m.knock > 80 ? 0.09 : 0.05); }, walk: (p, dx, dy) => collide(p, p.x + dx, p.y + dy),
+    solid: (x, y) => obstacles.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.3) < o.r + 3),
+    dir: () => { const p = player, v = IN.move(); return v.mag ? Math.atan2(v.y, v.x) : p.face + Math.PI; },
+    pop: (x, y, z) => { PUFF(x, y - z, 0); tone(620, .06, 'square', .05, 260); tone(300, .05, 'square', .04, 0, .03); tell({ k: 'puff', x: Math.round(x), y: Math.round(y - z), b: 0 }); },
+    clack: () => { tone(240, .04, 'square', .06); tone(480, .05, 'square', .05, 0, .04); tone(720, .05, 'square', .04, 0, .08); },
+    impact: (x, y, big) => { PUFF(x, y, big || 1); if (big === 2) { shake = 7; noise(.35, .15, 240); tone(70, .3, 'sawtooth', .08, -20); } else if (!big) noise(.08, .1, 900); tell({ k: 'puff', x: Math.round(x), y: Math.round(y), b: big || 1 }); },
+    swish: () => noise(.13, .08, 1700),
+  };
   // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
   function castFx(F, m, c, mine) {
-    const near = Math.hypot(c.x - player.x, c.y - player.y) < 340; if (near) { shake = Math.max(shake, m.dmg > 200 ? 6 : 2.5); SOUND[F.id](m.slot); }
+    const near = Math.hypot(c.x - player.x, c.y - player.y) < 340; if (near) { shake = Math.max(shake, m.dmg > 200 ? 6 : 2.5); SOUND[F.id](m.slot); if (m.parts) shake = 0; }
     let sd = c.s || 1; const rnd2 = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     const fx = (look, x, y, q = {}) => EFX.push({ look, x, y, a: c.a, t: 0, dur: 0.45, c: F.color, d: F.dark, r: m.radius || m.range || 30, ...q });
     if (m.shot) { const S = m.shot, n = S.n || 1; for (let i = 0; i < n; i++) later(i * (S.gap || 0), () => { const o = mine ? player : null, a = c.a + (n > 1 ? ((i % 2 ? 1 : -1) * Math.ceil(i / 2) / Math.max(1, (n - 1) / 2)) * (S.spread || 0) * Math.PI / 360 : 0), x = (o ? o.x : c.x) + Math.cos(a) * 12, y = (o ? o.y : c.y) - 22 + Math.sin(a) * 6; projectiles.push({ x, y, x0: x, y0: y, vx: Math.cos(a) * S.speed, vy: Math.sin(a) * S.speed, sp: S.speed, left: S.dist, back: S.back ? 1 : 0, owner: o, m: mine ? { ...m, zone: null } : m, ghost: !mine, pierce: !!S.pierce, hit: new Set(), kind: m.look, look: m.look, c: F.color, d: F.dark, size: S.size }); }); }
@@ -578,10 +592,10 @@
     else if (m.look === 'fists') fx('fists', c.x, c.y - 20, { dur: m.act, own: mine });
     else if (m.look === 'chain') fx('chain', 0, 0, { l: c.l, dur: 0.4 });
     else if (['flash', 'swap'].includes(m.look)) { fx(m.look, c.x, c.y, { tx: c.tx, ty: c.ty, r: 34 }); fx(m.look, c.tx, c.ty, { tx: c.x, ty: c.y, r: 26 }); }
-    else if (['tornado', 'quicksand', 'storm', 'dome', 'hand', 'fire', 'ice', 'sandblade', 'crescent'].includes(m.look)) { /* drawn by their shot or area */ }
+    else if (['tornado', 'quicksand', 'storm', 'dome', 'hand', 'fire', 'ice', 'sandblade', 'crescent', 'parts2'].includes(m.look)) { /* drawn by their shot or area */ }
     else fx(m.look, c.x, c.y, { dur: { bluetrail: 0.35, icefield: 0.6, quake: 0.8, crack: 0.5, bluefire: 1.2 }[m.look] || 0.5 });
   }
-  const SOUND = { bara: () => { tone(520, .08, 'square', .05); tone(390, .1, 'square', .05, 0, .06); }, gomu: () => tone(140, .22, 'triangle', .1, 420), suna: () => noise(.5, .1, 500), hie: () => { tone(1500, .12, 'triangle', .05); tone(2100, .2, 'triangle', .04, 0, .05); noise(.2, .06, 3500); }, mera: () => { noise(.45, .13, 650); tone(110, .3, 'sawtooth', .04, -40); }, goro: () => { noise(.12, .16, 4200); tone(70, .35, 'sawtooth', .07, -20); }, gura: () => { noise(.7, .16, 110); tone(48, .8, 'sawtooth', .1, -12); }, ope: () => { tone(880, .3, 'sine', .06, 300); tone(440, .35, 'sine', .05, 200); }, tori: () => [660, 880, 1180].forEach((f, i) => tone(f, .2, 'sine', .05, 60, i * .06)), neko: () => { noise(.12, .12, 1500); tone(160, .16, 'sawtooth', .06, -60); } };
+  const SOUND = { bara: () => {}, gomu: () => tone(140, .22, 'triangle', .1, 420), suna: () => noise(.5, .1, 500), hie: () => { tone(1500, .12, 'triangle', .05); tone(2100, .2, 'triangle', .04, 0, .05); noise(.2, .06, 3500); }, mera: () => { noise(.45, .13, 650); tone(110, .3, 'sawtooth', .04, -40); }, goro: () => { noise(.12, .16, 4200); tone(70, .35, 'sawtooth', .07, -20); }, gura: () => { noise(.7, .16, 110); tone(48, .8, 'sawtooth', .1, -12); }, ope: () => { tone(880, .3, 'sine', .06, 300); tone(440, .35, 'sine', .05, 200); }, tori: () => [660, 880, 1180].forEach((f, i) => tone(f, .2, 'sine', .05, 60, i * .06)), neko: () => { noise(.12, .12, 1500); tone(160, .16, 'sawtooth', .06, -60); } };
   function zoneTick(dt) {
     for (const z of ZONES) {
       z.t += dt; if (z.t < 0) continue; z.x += z.vx * dt; z.y += z.vy * dt; if (z.look === 'dome' && z.mine && !player.buffs.room) z.t = z.dur;
@@ -845,8 +859,8 @@
   let sentAt = 0, lastPos = null;
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
-    const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo] : 0;
-    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
+    const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
+    return { x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, fr: p.fruit === 'bara' ? 1 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
   }
   const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
   function netFrame() {
@@ -861,11 +875,12 @@
     q.tx = num(d.x, 0, WW, q.tx); q.ty = num(d.y, 0, WH, q.ty); q.vx = num(d.vx, -400, 400); q.vy = num(d.vy, -400, 400); q.face = num(d.f, -7, 7);
     if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; q.seen = true; }
     const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
-    const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 16), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4] } : null;
+    const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 16), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4], x: Array.isArray(d.m[5]) ? d.m[5].slice(0, 6).map((v) => num(v, -400, 400)) : undefined } : null;
     const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || Math.abs(t - q.t) > 0.2;
+    if (mv && mv.x && q.move && q.move.x && q.move.clip === mv.clip && mv.x.length === 1) mv.x[0] += (q.move.x[0] - mv.x[0]) * 0.35;
     if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? mv || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
-    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
+    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = d.fr ? 'bara' : null; q.flame = d.lt ? 1 : 0; q.form = ['leopard', 'phoenix'].includes(d.fm) ? d.fm : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
     q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
   }
   function followMate(q, dt) {
@@ -905,6 +920,7 @@
   function friendFx(from, m) { const q = mates.get(from); 
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
     if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
+    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 2) | 0);
     if (m.k === 'burst') { RING.push({ x: mx, y: my - 10, r: 34, t: 0, c: col }); spark(mx, my - 26, col, 18, 90); }
     if (m.k === 'heal' && player.state !== 'dead' && Math.hypot(mx - player.x, my - player.y) < num(m.r, 0, 120)) { const h = num(m.f, 0, 0.5) * player.maxHp; player.healing = { left: h, rate: h / num(m.d, 0.5, 10, 3) }; toast(`${q ? q.name : 'A friend'} heals you.`); } if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - 72, cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
   const cleanSt = (q) => { if (!q || typeof q !== 'object') return null; const o = { time: num(q.time, 0, 6) }; if (q.stun) { o.stun = num(q.stun, 0, 4); o.ice = q.ice ? 1 : 0; } if (q.slow) o.slow = num(q.slow, 0.1, 1); if (q.burn) o.burn = num(q.burn, 0, 60); if (q.pull) { o.pull = num(q.pull, 0, 120); o.px = num(q.px, 0, WW); o.py = num(q.py, 0, WH); } return o; };
@@ -925,7 +941,7 @@
       if (m.k === 'p') readMate(q, m);
       if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
       if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
-      if (['ab', 'burst', 'heal', 'king', 'cry'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
+      if (['ab', 'burst', 'heal', 'king', 'cry', 'puff'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
       if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); showHurt(e.id, d); NET.all({ k: 'hurt', i: e.id, d, by: from }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from, cleanSt(m.st)); }
       if (m.k === 'parry') { const e = enemyBy(m.i); if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
       if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20));
@@ -938,7 +954,7 @@
     if (m.k === 'gone') dropMate(m.id);
     if (m.k === 'look') { const q = mates.get(m.id == null ? 0 : m.id); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
     if (m.k === 'shot') ghostShot(m);
-    if (['ab', 'burst', 'heal', 'king', 'cry'].includes(m.k)) friendFx(m.id == null ? 0 : m.id, m);
+    if (['ab', 'burst', 'heal', 'king', 'cry', 'puff'].includes(m.k)) friendFx(m.id == null ? 0 : m.id, m);
     if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit));
     if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
     if (m.k === 'say2') toast(cut(m.t, 80));
@@ -1017,6 +1033,34 @@
     if (fx.squash) ctx.scale(1 + fx.squash, 1 - fx.squash);
     if (fx.swim) { ctx.drawImage(spr, 0, 0, 96, 82, -48, -88 + Math.round(Math.sin(performance.now() / 260)), 96, 82); ctx.fillStyle = 'rgba(200,235,255,.8)'; ctx.fillRect(-9, -7, 18, 1); ctx.fillRect(-13, -5, 26, 1); } else ctx.drawImage(spr, -48, -101); ctx.restore();
   }
+  // ----- a pirate in pieces (Bara Bara no Mi). B comes from BARA: which parts are cut, and where they are -----
+  const over = document.createElement('canvas'); over.width = VW; over.height = VH; const ov = over.getContext('2d'); ov.imageSmoothingEnabled = false; let overUsed = false, camX = 0, camY = 0;
+  function drawParts(p, s, B, o, fx = {}) {
+    // a cut shows only while the part is really away from its place
+    const hm = p.hm, I0 = hm ? B.items(hm) : null, cut = {}; for (const n in B.cut) { const v = I0 && I0[n]; if (!I0 || !v || v.img || Math.hypot(v.x - hm[n].x, v.y, v.z - hm[n].z) > 2.6) cut[n] = 1; }
+    const Q = PX.parts(s, { ...o, cut }, 0), S = Q.big, H = {}, by = {}; for (const q of Q.list) { by[q.n] = q; H[q.n] = { x: (q.at[0] - 24) * S * (Q.flip ? -1 : 1), y: 0, z: (61 - q.at[1]) * S }; }
+    p.hm = H; const I = B.items(H), limbs = Object.values(I).some((v) => v && v.img) ? PX.parts(s, { dir: 1, pose: 'idle', t: 0, limbs: true, cut: B.cut }, 1) : null, L = {}; if (limbs) for (const q of limbs.list) L[q.n] = q;
+    const tint = (q) => { if (fx.tint) { q.x.globalCompositeOperation = 'source-atop'; q.x.fillStyle = fx.tint; q.x.fillRect(0, 0, 48, 64); q.x.globalCompositeOperation = 'source-over'; } }; Q.list.forEach(tint); if (limbs) limbs.list.forEach(tint);
+    const put = (c, q, v, flip, dx = 0) => { // rotation goes in steps of 15 degrees: the pixels stay clean
+      const far = Math.hypot(v.x, v.y) > 30 || v.img, g = far ? ov : ctx; if (far) overUsed = true; g.save(); if (far) g.translate(-camX, -camY); if (fx.alpha != null) g.globalAlpha = fx.alpha;
+      g.translate(Math.round(p.x + v.x), Math.round(p.y + v.y - v.z)); if (v.r) g.rotate(Math.round(v.r / 15) * 15 * Math.PI / 180); if (flip === 'y') g.scale(1, -1); else if (flip) g.scale(-1, 1); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round((-q[0] + dx) * S), Math.round(-q[1] * S), 48 * S, 64 * S); g.restore(); };
+    ctx.fillStyle = 'rgba(0,0,0,.24)'; for (const n of BARA.ALL) { const v = I[n]; if (v && H[n] && Math.hypot(v.x - H[n].x, v.y) > 5) { ctx.fillRect(Math.round(p.x + v.x - 4), Math.round(p.y + v.y - 1), 8, 3); ctx.fillRect(Math.round(p.x + v.x - 5), Math.round(p.y + v.y), 10, 1); } }
+    const keep = {};
+    for (const q of Q.list) { const base = q.n.replace('B', ''), v0 = I[base]; if (v0 === null || (v0 && v0.img)) continue; const v = v0 || H[base]; put(q.c, (by[base] || q).at, v, Q.flip); if (H[base]) keep[base] = { x: v.x - H[base].x, y: v.y, z: v.z - H[base].z, r: v.r || 0 }; }
+    for (const n of ['legL', 'legR', 'armL', 'armR']) { const v = I[n]; if (!v || !v.img) continue; const arm = v.img === 'arm', sd = n[3], A = L[arm ? n : 'legR'], E = L[arm ? 'hand' + sd : 'footR'], c = Math.cos((v.r || 0) * Math.PI / 180), y = c < -0.01 ? 'y' : 0, tip = E.at;
+      if (v.trail) { overUsed = true; ov.save(); ov.translate(-camX, -camY); const ca = Math.cos(v.a), sa = Math.sin(v.a); for (let i = 0; i < 7; i++) { const l = (v.near ? 5 : 13) + i * 5, w = (i % 3 - 1) * 4; ov.fillStyle = i % 2 ? 'rgba(255,255,255,.75)' : 'rgba(255,190,120,.7)'; for (let j = 0; j < 5; j++) ov.fillRect(Math.round(p.x + v.x - ca * (l + j) - sa * w), Math.round(p.y + v.y - v.z - sa * (l + j) + ca * w), 1, 1); } ov.restore(); }
+      put(A.c, tip, v, y, -(v.gap || 0)); put(E.c, tip, v, y); for (const k of [n, (arm ? 'hand' : 'foot') + sd]) if (H[k]) keep[k] = { x: v.x - H[k].x, y: v.y, z: v.z - H[k].z, r: 0 }; }
+    p.bp = keep; p.bpT = performance.now();
+  }
+  // whatever cuts an ability short, the parts fly home in a moment
+  function rejoin(p) { const k = p.bp ? (performance.now() - p.bpT) / 170 : 1; if (k >= 1) { p.bp = null; return null; } const from = p.bp0 && p.bp0.t === p.bpT ? p.bp0.v : p.bp, f = 1 - BARA.inOut(k); p.bp0 = { t: p.bpT, v: from }; return { cut: BARA.cutAll, items: (H) => Object.fromEntries(Object.keys(H).map((n) => [n, from[n] ? { x: H[n].x + from[n].x * f, y: H[n].y + from[n].y * f, z: H[n].z + from[n].z * f, r: from[n].r * f } : H[n]])) }; }
+  function pieces(p, s, o, fx, clip, now, S) {
+    let B = BARA.view(p, clip, S); if (B) return drawParts(p, s, B, o, fx), true;
+    if (p.bp) { const T = p.bpT; B = rejoin(p); if (B) { drawParts(p, s, B, o, fx); p.bpT = T; return true; } }
+    if (p.fruit !== 'bara' || p.swim) return false;
+    if (o.pose !== 'idle') p.stillAt = now; B = o.pose === 'run' && p.state === 'move' ? BARA.run(now / 1000, S) : o.pose === 'idle' && p.state === 'move' && now - (p.stillAt || (p.stillAt = now)) > 2600 ? BARA.idle((now - p.stillAt - 2600) / 1000, S) : null;
+    if (!B) return false; drawParts(p, s, B, o, fx); p.bp = null; return true;
+  }
   // moment of a move for anims.js: 0-1 wind-up, 1-2 active, 2-3 recovery
   const moment = (m, t) => (t < m.wu ? t / m.wu : t < m.wu + m.act ? 1 + (t - m.wu) / m.act : Math.min(3, 2 + (t - m.wu - m.act) / m.rec));
   function renderPirate(p, look, now) {
@@ -1024,7 +1068,7 @@
     const dir = dirOf(p.face); let pose = 'idle', t = now, fx = {}, clip, u;
     const spd = Math.hypot(p.vx, p.vy), still = () => (p.blocking ? 'guard' : p.sprinting && spd > 60 ? 'run' : spd > 8 ? 'walk' : gun && p.reload > 0.05 ? 'reload' : gun && (p.lock || p.aim) ? 'aim' : 'idle');
     if (p.state === 'move' || p.state === 'useItem' || p.state === 'dodgeRec') { pose = still(); t = pose === 'walk' || pose === 'run' ? p.walkT * (pose === 'run' ? 7 : 6) / Math.sqrt(big) : now; }
-    if (p.state === 'attack') { pose = 'attack'; clip = p.move.clip; u = moment(p.move, p.t); }
+    if (p.state === 'attack') { pose = 'attack'; clip = p.move.clip; u = moment(p.move, p.t); if (clip === 'cast:baraescape') { pose = 'walk'; t = p.t * 1500; } }
     if (p.state === 'parryWhiff') { pose = 'guard'; fx.tint = 'rgba(120,120,160,.25)'; }
     if (p.state === 'dodge') { const k = Math.min(1, p.t / p.dodgeTime); pose = 'run'; t = p.t * 1000 * 2.4; if (set.dash) { fx.alpha = 0.8; for (let i = 3; i > 0; i--) drawChar(s, p.x - (p.dodgeX || 0) * i * 9, p.y, { dir, pose, t }, { alpha: 0.14 * (4 - i) }); } else { fx.rot = (p.dodgeX >= 0 ? 1 : -1) * k * Math.PI * 2; fx.squash = 0.12; } }
     if (p.state === 'hurt' || p.state === 'stagger') { pose = 'hurt'; t = p.t * 1000; fx.tint = p.flash > 0 ? 'rgba(255,255,255,.8)' : p.state === 'stagger' ? 'rgba(255,160,60,.18)' : null; }
@@ -1034,7 +1078,8 @@
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
     if (p.swim) fx.swim = true;
     if (p.state === 'attack') trail(p, 0); // cuts going up are drawn behind, cuts toward the camera in front
-    drawChar(s, p.x, p.y, { dir, pose, t, clip, u }, fx);
+    if (p.state === 'dead' && p.fruit === 'bara') fx.rot = 0;
+    if (!pieces(p, s, { dir, pose, t, clip, u }, fx, p.move && p.move.clip, now, big)) drawChar(s, p.x, p.y, { dir, pose, t, clip, u }, fx);
     if (p.state === 'attack') trail(p, 1);
     if (p.state === 'useItem') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
     if (p.state === 'stagger') stars(p.x, p.y - 50, now);
@@ -1076,6 +1121,9 @@
   function drawEfx(q, now) {
     const k = q.t / q.dur, o = 1 - k, { x, y, r } = q, cs = Math.cos(q.a), sn = Math.sin(q.a); ctx.save(); ctx.globalAlpha = Math.min(1, o * 1.6);
     switch (q.look) {
+      case 'bpop': { const n = Math.floor(k * 4); ctx.globalAlpha = 1; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) px(n < 2 ? '#fff4c8' : '#f0a060', x + a * (4 + n * 3), y + b * (4 + n * 3), n < 3 ? 2 : 1); break; }
+      case 'bhit': { const n = Math.floor(k * 4); ctx.globalAlpha = 1; if (n < 2) { px('#fff4c8', x, y, 9 - n * 2); px('#ffffff', x, y, 15 - n * 4, 3); px('#ffffff', x, y, 3, 15 - n * 4); } for (let i = 0; i < 8; i++) { const a = i * .785 + .3, l = 7 + n * 4; px(i % 2 ? '#ffd060' : '#f07a3a', x + Math.cos(a) * l, y + Math.sin(a) * l, n < 3 ? 3 : 2); } break; }
+      case 'bboom': { const n = Math.floor(k * 6); ctx.globalAlpha = 1; if (n < 2) { px('#fff4c8', x, y, 18 - n * 6, 14 - n * 6); px('#ffffff', x, y, 40 - n * 10, 3); px('#ffffff', x, y, 3, 32 - n * 10); } for (let i = 0; i < 16; i++) { const a = i * .393, l = 16 + n * 6 + (i % 2) * 7; px(['#ffffff', '#ffd060', '#f07a3a', '#a8301a'][(i + n) % 4], x + Math.cos(a) * l, y + 8 + Math.sin(a) * l * .7, Math.max(2, 5 - n)); } ell(x, y + 14, 12 + n * 7, n % 2 ? '#fff4c8' : '#f07a3a', 2); break; }
       case 'arm': { const l = r * Math.sin(Math.min(1, k * 1.15) * Math.PI) , ex = x + cs * l, ey = y + sn * l; ctx.globalAlpha = 1; line([[x, y], [ex, ey]], 7, '#16110d'); line([[x, y], [ex, ey]], 5, '#e8b088'); line([[x, y - 1], [ex, ey - 1]], 1, '#ffd8b8'); fist(ex, ey, '#e8b088', 1.6); break; }
       case 'fists': { const bx = q.own ? player.x : x, by = q.own ? player.y - 20 : y; for (let i = 0; i < 7; i++) { const s0 = Math.sin(i * 12.9 + Math.floor(q.t * 26) * 7.7), l = r * (0.45 + 0.55 * Math.abs(Math.sin(q.t * 34 + i * 1.7))), a = q.a + s0 * 0.5, ex = bx + Math.cos(a) * l, ey = by + Math.sin(a) * l; ctx.globalAlpha = 0.8; line([[bx, by], [ex, ey]], 3, 'rgba(232,176,136,.55)'); fist(ex, ey, '#e8b088', 1.15); } break; }
       case 'trail': case 'bluetrail': for (let i = 0; i < 14; i++) { const l = (i / 14) * 90 * Math.min(1, k * 3), w = Math.sin(i * 2.3 + now / 60) * 7; px(i % 3 ? q.c : '#ffffff', x + cs * l - sn * w, y - 16 + sn * l + cs * w, q.look === 'trail' ? 4 : 6, q.look === 'trail' ? 2 : 6); } break;
@@ -1183,7 +1231,7 @@
     if (shake > 0) { cx += Math.round((Math.random() - 0.5) * shake * 2); cy += Math.round((Math.random() - 0.5) * shake * 2); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
     ctx.drawImage(ground, cx, cy, VW, VH, 0, 0, VW, VH);
-    ctx.translate(-cx, -cy);
+    ctx.translate(-cx, -cy); camX = cx; camY = cy; if (overUsed) { ov.setTransform(1, 0, 0, 1, 0, 0); ov.clearRect(0, 0, VW, VH); overUsed = false; }
     // water sparkle
     for (let i = 0; i < 60; i++) { const wx = cx + ((i * 97 + Math.floor(now / 50)) % VW), wy = cy + ((i * 53) % VH); if (tileAt(wx, wy) <= 1 && Math.sin(now / 400 + i) > 0.6) { ctx.fillStyle = 'rgba(200,225,255,.5)'; ctx.fillRect(wx, wy, 2, 1); } }
     // shadows
@@ -1194,6 +1242,7 @@
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     for (const z of ZONES) drawZone(z, now);
     ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
+    if (overUsed) ctx.drawImage(over, cx, cy);
     for (const z of ZONES) drawZoneTop(z, now); for (const q of EFX) drawEfx(q, now);
     // projectiles
     for (const pr of projectiles) { if (drawShot(pr, now)) continue; ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
@@ -1256,6 +1305,7 @@
       if (fs.dataset.f !== F.id) { fs.dataset.f = F.id; fs.querySelector('.fic').innerHTML = ''; fs.querySelector('.fic').append(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); fs.style.setProperty('--fc', F.color); }
       fs.querySelector('.fnm').innerHTML = `<b>${esc(F.name)}</b><small>${esc(F.type)} · Mastery ${masteryLv(F.id)}/${COMBAT.MASTERY.xp.length}</small>${B}`;
       fs.querySelector('.fab').innerHTML = F.moves.map((a, i) => { const cd = p.fcd[i], full = cooldownOf(F, a); return `<div class="ab ${cd > 0 ? 'cd' : ''} ${dear(a) ? 'low' : ''} ${i === 2 ? 'sig' : ''}"><i style="width:${cd > 0 ? Math.min(100, (cd / full) * 100) : 0}%"></i><kbd>${keyOf('fruit' + (i + 1))}</kbd><span>${esc(a.name)}</span><small>${cd > 0 ? Math.ceil(cd) + 's' : a.stam + ' ST'}</small></div>`; }).join('');
+      fs.querySelectorAll('.ab').forEach((e, i) => { if (F.moves[i].icon) e.insertBefore(PX.icon(F.moves[i].icon, 2, { k: F.color, R: F.color }), e.querySelector('span')); });
     }
     if (RF) { const sera = PC.race === 'seraphim'; fl.className = 'box ' + (p.flame ? 'on' : 'offf') + (sera ? ' sera' : ''); fl.innerHTML = `<b>${esc(RF.name)}: ${p.flame ? 'ON' : p.buffs.burst ? 'BURST' : 'OFF'}</b><small>${keyOf('flame')}${p.flameCd > 0 ? ' · ' + Math.ceil(p.flameCd) + 's' : ''}</small><div><i style="width:${p.heat}%"></i></div>`; }
     if (armed) { hs.innerHTML = `<small>${keyOf('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && p.hakiCd > 0); hs.classList.toggle('lit', p.haki > 0); }

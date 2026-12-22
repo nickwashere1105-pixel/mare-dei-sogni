@@ -25,6 +25,8 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
+- `bara.js`: the Bara Bara no Mi. `PX.parts()` in `sprite.js` draws the same pirate on one canvas per body part (head, neck, torso, arms, hands, legs, feet); `BARA` says where every part is at each moment. Drawing and hitboxes read the same positions. Numbers: `FRUITS.bara` (speed, distance, evasion window) and `BARA.FEST` (timeline of the Festival)
+- `sheets.html`: exports the body parts of your saved pirate as transparent sprite sheets (48×64 per frame, rows = down, right, up, left) with a JSON of the pivots
 - `combat-data.js` → `RACE_BODY`, `RACE_FLAME` (Giant, Oni, Lunarian, Seraphim), `STYLE_SKILLS`, `EXTRA` (dodge attack and counter), `WEAPONS.katana2/katana3` (two and three swords)
 - `data.js` → `UNLOCKS`: how locked races open. Counters live in `localStorage["mds.unlocks"]`, shared by all pirates of that browser
 - `combat-data.js` → `HAKI` (Willpower needed, duration), `POSTERS` (bounties that print a new poster), `bounty` on each enemy
