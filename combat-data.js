@@ -143,10 +143,17 @@ window.COMBAT = (() => {
       M('Sango', 'A discharge that jumps from one enemy to the next.', 'push', 'chain', 85, [.18, .05, .26], 20, 20, 5.5, { chain: { n: 4, first: 130, next: 90 } }),
       M('Kari', 'You become lightning and appear somewhere else, and the air explodes behind you.', 'rush', 'flash', 95, [.12, .08, .22], 24, 34, 8, { blink: 115, radius: 34, from: true }),
       M('El Thor', 'The sky opens. Five bolts fall around your target.', 'raise', 'storm', 120, [.65, .3, .6], 44, 40, 24, { zone: { r: 30, dur: .12, every: 9, ahead: 90, aim: true, n: 5, scatter: 44, gap: .16 } })], { slip: 0.15 }),
-    F('gura', 'Gura Gura no Mi', 'Paramecia', 'legendary', '#e8e8f0', '#8a92a8', 'Raw power', 'Quake body: nothing staggers you while you use it.', 'A white fruit with a crack that never closes, heavy as an anvil. They say its power can destroy the world.', [
-      M('Kabutowari', 'You hit the air, and the air breaks in front of you.', 'fist', 'crack', 150, [.38, .1, .4], 24, 80, 7, { range: 60, arc: 80, knock: 80, armor: true }),
-      M('Shima Yurashi', 'You grab the island and shake it: nobody nearby can stand.', 'twist', 'shake', 46, [.5, .3, .5], 34, 30, 16, { zone: { r: 120, dur: 2.4, every: .6, ahead: 0 }, st: { slow: .4, time: .9 }, armor: true }),
-      M('Kaishin', 'Both fists on the sky. The world cracks.', 'push', 'quake', 330, [.85, .18, .8], 50, 160, 28, { radius: 112, knock: 110, armor: true })]),
+// Normal form of the Tremor fruit. Poses, hitboxes of the fists, pictures and rules are in quake.js. lv = mastery level that opens it
+    F('gura', 'Gura Gura no Mi', 'Paramecia', 'legendary', '#bfe0ff', '#7c9ab8', 'Impact and control', 'Tremor Resonance: heavier heavy blows, more stagger, more damage on armour.', 'A white fruit with a crack that never closes, heavy as an anvil. They say its power can destroy the world.', [
+      // rig: pane = where the air breaks, range, half (radians) and speed = the wave that leaves from there
+      M('Air Crack', 'You hit the air, and the air breaks like glass. The wave that comes out runs forward, pushes everybody back and stops enemies that are about to strike. Rocks stop it.', 'quakeair', 'parts2', 235, [.46, .22, .56], 26, 74, 8, { parts: 'qair', short: 'Air Crack', icon: 'q_air', knock: 200, breaks: 1, pierce: .35, lv: 2, armorT: [.2, .6], rig: { pane: 42, range: 158, half: .56, speed: 430 } }),
+      M('Quake Punch', 'The whole tremor in one fist, one step, one enemy. Armour and guards count for little. Weak enemies fly, captains stagger.', 'quakepunch', 'parts2', 540, [.52, .16, .74], 34, 150, 12, { parts: 'qpunch', short: 'Quake Punch', icon: 'q_punch', knock: 340, breaks: 1, pierce: .75, lv: 3, armorT: [.26, .66], rig: { step: 40, reach: 36, half: .6 } }),
+      M('Earthquake Slam', 'Both fists into the ground. The earth rises in a circle and runs outward: whoever it reaches loses the ground under the feet.', 'quakeslam', 'parts2', 320, [.68, .34, .84], 48, 96, 18, { parts: 'qslam', short: 'Quake Slam', icon: 'q_slam', knock: 170, pierce: .35, lv: 4, armorT: [.34, .84], rig: { radius: 112, speed: 250 } })], { melee: 1, quake: true,
+      mast: { title: 'Tremor', xp: [0, 20, 50, 95, 155, 230, 320, 430, 560, 720], dmg: .018, cd: .012, says: ['Tremor Resonance', 'Air Crack', 'Quake Punch', 'Earthquake Slam', 'Quake Charge', 'Shockwaves reach a quarter farther', 'Stagger control: 12% more stagger', 'Shockwaves break weak walls, and rubble falls from the rocks', 'Efficiency: 12% cheaper, charge grows faster, you recover sooner', 'Normal form mastered: a full charge is spent only by half'] },
+      // Tremor Resonance, always on. heavy, stagger = multipliers · speed, accel = it is a heavy fruit · atk = fists compared to your bare hands · leap = the heavy jump · guard = Tremor Guard
+      resonance: { heavy: 1.1, stagger: 1.15, speed: .97, accel: .85, atk: 1.24, leap: { gravity: 560, up: 166, bounces: 0, refill: .1, cost: 12, push: 1.12, over: 20 }, guard: { cd: 4, stag: 60, knock: 150, m: .4 } },
+      // Quake Charge (0-100, three levels). hit, heavy, air, punch, slam, thing, stop = what fills it · spend = what each ability takes · idle = seconds before it falls, fall = per second, hurt = after a heavy blow
+      charge: { at: [40, 80], hit: 6, heavy: 11, air: 9, punch: 14, slam: 5, thing: 6, stop: 12, spend: [18, 24, 36], idle: 5, fall: 9, hurt: 30, hurtAt: .12, names: ['Stable', 'Resonating', 'Maximum'], power: [1, 1.06, 1.18], stagger: [1, 1.12, 1.25] } }),
     F('ope', 'Ope Ope no Mi', 'Paramecia', 'epic', '#e04a5a', '#a01a30', 'Skill and position', 'A surgeon’s hands: healing items work 15% better.', 'Two red fruits on one stem, each with a white cross. Kings have paid billions for it.', [
       M('Room', 'A dome where you are the surgeon. Inside it the other two abilities become much stronger.', 'stance', 'dome', 0, [.24, .1, .2], 20, 0, 12, { buff: { id: 'room', dur: 9, speed: 1.05 }, zone: { r: 104, dur: 9, every: 99, ahead: 0, m: 0 } }),
       M('Shambles', 'You swap place with the space behind your target. Longer reach inside the Room.', 'focus', 'swap', 60, [.14, .08, .22], 22, 30, 7, { blink: 80, behind: true, room: { blink: 170 }, radius: 26, st: { stun: .9 } }),
@@ -303,10 +310,13 @@ window.COMBAT = (() => {
     seraphim: { name: 'Flame Defense', cd: 3.5, drain: 9, rest: 7, on: { take: 0.62, speed: 0.86 }, off: {}, burst: { dur: 4, atk: 1.18, speed: 1.16 } },
   };
   // Haki awakens with Willpower. Observation always works; Armament is switched on; the Supreme King's is released while Armament is on.
+  // What can break and what never will. need = strength of the tremor (1 any heavy blow or wave, 2 only the strongest), coins = what falls out, back = seconds before it is there again.
+  // Everything that is not in this list (quest stones, people, campfire, chests, the ground itself) cannot be touched: a new object is safe until somebody writes it here.
+  const OBJECTS = { crate: { need: 1, r: 7, coins: [1, 4], back: 100 }, barrel: { need: 1, r: 6, coins: [1, 5], back: 100 }, ruin: { need: 2, r: 10, coins: [6, 14], back: 200 }, rock: { react: 'crack' }, palm: { react: 'sway' } };
   const HAKI = { observation: 12, armament: 15, conqueror: 22, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, sight: 190 };
   const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();
