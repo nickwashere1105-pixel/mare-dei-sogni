@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mare dei Sogni · Body part sheets</title>
+<style>body{margin:0;background:#0b1526;color:#e2cf9f;font:16px/1.5 system-ui,sans-serif;padding:20px}h1{color:#f0c040;margin:0 0 4px}section{border:2px solid #6a4a2a;padding:10px;margin:12px 0;background:#10233f;overflow-x:auto}h2{margin:0 0 8px;font-size:18px}canvas{image-rendering:pixelated;background:repeating-conic-gradient(#1b3457 0 25%,#16294a 0 50%) 0 0/16px 16px}a,button{color:#120c06;background:#d2a94e;border:0;padding:3px 12px;font:inherit;text-decoration:none;margin-left:10px;cursor:pointer}</style></head><body>
+<h1>Body part sheets</h1><p>Your saved pirate, one sheet per part. 48×64 pixels per frame, transparent, always in the same place in the frame. Rows: down, right, up, left. <button id="json">Pivots (JSON)</button></p><div id="out"></div>
+<script src="data.js"></script><script src="anims.js"></script><script src="sprite.js"></script><script src="bara.js"></script><script>
+'use strict';
+let P = null; try { P = JSON.parse(localStorage.getItem('mds.player')); } catch (e) {}
+P = P || { name: 'pirate', identity: { gender: 'masc', body: 'avg', age: 'adult' }, race: 'human', style: 'oneblade', equipment: { weapon: 'katana' }, look: { skin: 1, hair: 'short', hairColor: 1, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'shirt', clothColor: 0, acc: 'none' } };
+const st = CC.STYLE_GROUPS.flatMap((g) => g.styles).find((s) => s.id === P.style) || {}, wp = CC.WEAPONS.find((w) => w.id === P.equipment.weapon) || { kind: 'unarmed' };
+const S = { ...P.identity, race: P.race, look: P.look, style: P.style, weapon: wp.kind + (wp.kind === 'katana' && st.blades > 1 ? st.blades : '') };
+const F = []; const add = (n, k, f) => { for (let i = 0; i < k; i++) F.push([`${n}_${i}`, f(i)]); };
+add('idle', 4, (i) => ({ pose: 'idle', t: i * 660 })); add('walk', 4, (i) => ({ pose: 'walk', t: i * 140 })); add('run', 4, (i) => ({ pose: 'run', t: i * 95 })); add('hurt', 1, () => ({ pose: 'hurt', t: 0 }));
+add('punch', 8, (i) => ({ pose: 'attack', clip: 'cast:barapunch', u: [.2, .55, .9, 1.06, 1.5, 2.1, 2.4, 2.8][i] })); add('festival', 6, (i) => ({ pose: 'attack', clip: 'cast:barafest', u: [.3, .7, 1.5, 2.35, 2.6, 2.9][i] })); add('straight', 1, () => ({ limbs: true, pose: 'idle', t: 0 }));
+const name = String(P.name || 'pirate').replace(/[^\w-]+/g, '_'), pivots = { frame: [48, 64], rows: ['down', 'right', 'up', 'left'], columns: F.map((f) => f[0]), parts: {} }, C = {};
+for (let d = 0; d < 4; d++) F.forEach(([, o], i) => { const R = PX.parts({ ...S }, { ...o, dir: d, cut: BARA.cutAll, flat: true }); for (const q of R.list) { const n = q.n.replace('B', ''); if (!C[n]) { C[n] = document.createElement('canvas'); C[n].width = 48 * F.length; C[n].height = 256; pivots.parts[n] = [0, 1, 2, 3].map(() => []); }
+  const x = C[n].getContext('2d'); x.save(); x.translate(i * 48 + (R.flip ? 48 : 0), d * 64); if (R.flip) x.scale(-1, 1); x.drawImage(q.c, 0, 0); x.restore(); if (q.n === n) pivots.parts[n][d][i] = [Math.round(R.flip ? 48 - q.at[0] : q.at[0]), Math.round(q.at[1])]; } });
+for (const n of BARA.ALL) { if (!C[n]) continue; const s = document.createElement('section'), h = document.createElement('h2'), a = document.createElement('a'); h.textContent = n; a.textContent = 'PNG'; a.href = C[n].toDataURL(); a.download = `${name}_${n}.png`; h.append(a); s.append(h, C[n]); document.getElementById('out').append(s); }
+document.getElementById('json').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pivots)], { type: 'application/json' })); a.download = name + '_pivots.json'; a.click(); };
+window.SHEETS = { C, pivots };
+</script></body></html>

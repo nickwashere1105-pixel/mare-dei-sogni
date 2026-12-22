@@ -94,6 +94,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #fruits{position:absolute;right:18px;bottom:18px;width:292px;padding:8px 10px;display:grid;grid-template-columns:40px 1fr;gap:2px 10px;align-items:center;font-size:15px}#fruits .fic canvas{width:36px;height:36px;display:block}
 #fruits .fnm b{display:block;color:var(--fc);font-size:16px;line-height:1.1;text-shadow:0 1px 0 #000}#fruits .fnm small{color:var(--dim);font-size:13px}#fruits .fnm em{font-style:normal;color:#8affb0;margin-left:6px;font-size:13px}
 #fruits .fab{grid-column:1/-1;display:grid;gap:4px;margin-top:4px}#fruits .ab{position:relative;display:flex;align-items:center;gap:8px;padding:3px 7px;background:#0b0e15;border:1px solid #2a2418;overflow:hidden}#fruits .ab.sig{border-color:var(--fc)}#fruits .ab>i{position:absolute;left:0;top:0;bottom:0;background:rgba(160,150,130,.28)}
+#fruits .ab canvas{position:relative;width:18px;height:18px}#fruits .ab.cd canvas,#fruits .ab.low canvas{opacity:.5}
 #fruits .ab kbd{position:relative;font:inherit;font-weight:700;min-width:20px;text-align:center;color:#120c06;background:var(--gold);padding:0 4px}#fruits .ab span{position:relative;flex:1;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fruits .ab small{position:relative;color:var(--dim)}#fruits .ab.cd span,#fruits .ab.low span{opacity:.5}#fruits .ab.cd kbd{background:#6a6252}#fruits .ab.cd small{color:#fff;font-weight:700}#fruits .ab.low:not(.cd) small{color:var(--bad)}
 #flame{position:absolute;left:24px;bottom:118px;width:210px;padding:5px 9px;font-size:15px;display:flex;flex-wrap:wrap;justify-content:space-between}#flame b{color:#a89a88}#flame.on b{color:#ff9a2a}#flame.on.sera b{color:#ff5a5a}#flame small{color:var(--dim)}#flame div{width:100%;height:7px;background:#0b0e15;border:1px solid #120c06;margin-top:3px}#flame i{display:block;height:100%;background:#7a5a3a}#flame.on i{background:linear-gradient(90deg,#ff5a1a,#ffd060)}#flame.on.sera i{background:linear-gradient(90deg,#8a1220,#ff5a3a)}#equip .info .stl{display:inline;font-size:16px;color:var(--gold)}
 #poster{display:block;margin:0 auto 10px;height:min(56vh,500px);box-shadow:0 10px 30px rgba(0,0,0,.6);transform:rotate(-1deg)}
@@ -125,6 +126,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="data.js"></script>
 <script src="anims.js"></script>
 <script src="sprite.js"></script>
+<script src="bara.js"></script>
 <script src="input.js"></script>
 <script src="combat-data.js"></script>
 <script src="items.js"></script>
