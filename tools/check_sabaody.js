@@ -21,7 +21,7 @@ function problems(S, text = '') {
   for (const [n, id] of Object.entries(FIXED)) { const L = S.LANDMARKS[n]; ok(L && L.id === id && L.sure && S.GROVES[n - 1].landmark === L, `grove ${n}: the landmark ${id} is missing`); }
   const names = [...Object.values(S.LANDMARKS).map((l) => l.id), ...all, ...Object.keys(S.DISTRICTS), ...['PEOPLE', 'FOES', 'TRIGGERS', 'DOORS'].flatMap((t) => S[t].map((v) => v.id))]; for (const v of twice(names)) bad.push(`the id ${v} is used twice`);
   for (const t of ['PEOPLE', 'FOES', 'TRIGGERS']) for (const v of S[t]) ok(S.SECTIONS[v.section], `${t} ${v.id}: unknown section ${v.section}`);
-  for (const d of S.DOORS) { const o = S.DOORS.find((q) => q.id === d.at); ok(S.SECTIONS[d.from] || /^sab-/.test(d.from), `door ${d.id}: unknown place ${d.from}`); ok(!d.at || (o && o.from === d.to && o.to === d.from), `door ${d.id}: no way back`); }
+  for (const d of S.DOORS) { const o = S.DOORS.find((q) => q.id === d.at); for (const k of [d.from, d.to]) ok(S.SECTIONS[k] || k === 'dawn', `door ${d.id}: unknown place ${k}`); if (S.SECTIONS[d.from] && S.SECTIONS[d.to]) ok(S.SECTIONS[d.from].links.includes(d.to), `door ${d.id}: the master map has no bridge from ${d.from} to ${d.to}`); ok(!d.at || (o && o.from === d.to && o.to === d.from), `door ${d.id}: no way back`); }
   for (const part of ['DISTRICTS', 'LANDMARKS', 'SECTIONS']) { const m = new RegExp(`const ${part} = \\{\\n([\\s\\S]*?)\\n  \\};`).exec(text); if (m) for (const v of twice([...m[1].matchAll(/^ {4}'?([\w-]+)'?:/gm)].map((q) => q[1]))) bad.push(`${part}: the key ${v} is written twice`); }
   return bad;
 }

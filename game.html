@@ -119,7 +119,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="load"><div class="lt">Quick tip</div><div class="lp"></div><div class="lb">Loading<div><i></i></div></div></div>
 <script>
 { // the loading screen follows the files that really arrive, it never makes you wait on purpose
-  const T = ['Tap block just before an attack lands: a parry opens the enemy for a riposte.', 'A dodge at the last moment lets your next light attack become a counter.', 'Heavy attacks break the balance of an enemy. When it staggers, strike with everything you have.', 'At zero stamina you cannot attack or dodge. Keep a little for the way out.', 'Resting at a campfire refills your tonics. It also wakes the enemies up again.', 'Whoever eats a Devil Fruit never swims again. Choose well.', 'Fight with friends: open a room from the menu and give them the code.', 'Haki asks for Willpower. Train at the post to raise it.'], N = 23, L = document.getElementById('load'); let k = 0;
+  const T = ['Tap block just before an attack lands: a parry opens the enemy for a riposte.', 'A dodge at the last moment lets your next light attack become a counter.', 'Heavy attacks break the balance of an enemy. When it staggers, strike with everything you have.', 'At zero stamina you cannot attack or dodge. Keep a little for the way out.', 'Resting at a campfire refills your tonics. It also wakes the enemies up again.', 'Whoever eats a Devil Fruit never swims again. Choose well.', 'Fight with friends: open a room from the menu and give them the code.', 'Haki asks for Willpower. Train at the post to raise it.'], N = 26, L = document.getElementById('load'); let k = 0;
   L.querySelector('.lp').textContent = T[Math.floor(Math.random() * T.length)];
   window.ld = () => { L.querySelector('i').style.width = Math.min(100, ++k / N * 100) + '%'; if (k >= N) (document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).then(() => { L.classList.add('off'); setTimeout(() => L.remove(), 500); }); };
 }
@@ -159,6 +159,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script onload="ld()" src="combat-data.js"></script>
 <script onload="ld()" src="places.js"></script>
 <script onload="ld()" src="places-test.js"></script>
+<script onload="ld()" src="nav.js"></script>
+<script onload="ld()" src="sabaody-data.js"></script>
+<script onload="ld()" src="sabaody.js"></script>
 <script onload="ld()" src="items.js"></script>
 <script onload="ld()" src="progression.js"></script>
 <script onload="ld()" src="net.js"></script>

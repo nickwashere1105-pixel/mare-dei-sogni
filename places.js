@@ -11,8 +11,9 @@ window.PLACES = (() => {
     { name: 'deep water', water: 1 }, { name: 'shallows', water: 1, swim: 1 }, { name: 'sand', walk: 1 }, { name: 'grass', walk: 1 }, { name: 'dark grass', walk: 1 },
     { name: 'floor', walk: 1 }, { name: 'bridge', walk: 1 }, { name: 'gap' }, { name: 'wall', wall: 1 },
     { name: 'stairs north', walk: 1, stair: 'n' }, { name: 'stairs south', walk: 1, stair: 's' }, { name: 'stairs east', walk: 1, stair: 'e' }, { name: 'stairs west', walk: 1, stair: 'w' },
+    { name: 'root', low: 1 }, { name: 'deck', walk: 1 }, { name: 'street', walk: 1 }, { name: 'building', wall: 1 }, { name: 'trunk', wall: 1 }, { name: 'hull', low: 1 }, // low = it stops the feet, not the eyes, the shots or the blows
   ];
-  const T = { DEEP: 0, SHALLOW: 1, SAND: 2, GRASS: 3, DARK: 4, FLOOR: 5, BRIDGE: 6, GAP: 7, WALL: 8, STAIR_N: 9, STAIR_S: 10, STAIR_E: 11, STAIR_W: 12 };
+  const T = { DEEP: 0, SHALLOW: 1, SAND: 2, GRASS: 3, DARK: 4, FLOOR: 5, BRIDGE: 6, GAP: 7, WALL: 8, STAIR_N: 9, STAIR_S: 10, STAIR_E: 11, STAIR_W: 12, ROOT: 13, DECK: 14, STREET: 15, BLOCK: 16, TRUNK: 17, HULL: 18 };
   const UP = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, TOP = 3; // height levels go from 0 to 3
   const cell = (P, px, py) => { const x = floor(px / TS), y = floor(py / TS); return x < 0 || y < 0 || x >= P.w || y >= P.h ? -1 : y * P.w + x; };
   const kindAt = (P, px, py) => { const i = cell(P, px, py); return i < 0 ? 0 : P.tiles[i]; }; // outside the map it is deep water

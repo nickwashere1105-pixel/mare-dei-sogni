@@ -293,7 +293,7 @@
     if (NET.isGuest) { for (const e of enemies) e.alive = false; enemies.length = 0; } else spawnAll();
     const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 4 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4][k], A.y + [0, 4, 4, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
   // start travelling. In a room only the host gets here by a door; the guests follow its message
@@ -329,7 +329,7 @@
     }
     // keep bodies apart
     const bodies = [player, ...(e === player ? [] : mates.values()), ...enemies.filter((q) => q.alive)];
-    if (!e.ghost) for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { e.x = b.x + (dx / d) * min; e.y = b.y + (dy / d) * min; } }
+    if (!e.ghost) for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { const k = PLACE.rough && e.def && b.def ? .12 : 1; e.x += (b.x + (dx / d) * min - e.x) * k; e.y += (b.y + (dy / d) * min - e.y) * k; } } // in narrow streets enemies squeeze past each other
   }
   const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1) * gm('stamCost')); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
   const canAct = () => player.st > 0;
@@ -1086,6 +1086,7 @@
     const pr = nearestProp(); if (!pr) return;
     if (pr.kind === 'beacon') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
     if (pr.kind === 'door') { useDoor(pr.door); return; }
+    if (pr.say) { toast(pr.say); SFX.block(); return; }
     if (pr.kind === 'pickup') return takePickup(pr.pk);
     if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
     if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } n += ensureBlades(inv); if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
@@ -1097,6 +1098,29 @@
   }
 
   // =============== ENEMY AI ===============
+  // ----- finding the way (nav.js). Only where there are walls, roots, water or levels: on open ground like Dawn Island enemies walk straight, as always -----
+  // hunt = seconds they keep following somebody they no longer see · look = seconds they look around where they lost you · giveUp = seconds without a road before they leave · calm = seconds before they fall for it again
+  const MIND = { hunt: 1.1, look: 2.2, giveUp: 2.2, calm: 3, think: .2, stuck: .7 };
+  const canSee = (e, p) => PLACES.clear(PLACE, e.x, e.y, p.x, p.y);
+  // where to walk to reach (gx, gy). The answer is kept for a fifth of a second. null = no road
+  function route(e, gx, gy, dt) {
+    const W = e.way || (e.way = { t: 0, p: null, x: 0, y: 0, still: 0, plain: 0, ox: e.x, oy: e.y }); W.t -= dt; W.plain -= dt; W.still += dt;
+    if (W.still > MIND.stuck) { if (Math.hypot(e.x - W.ox, e.y - W.oy) < 5) { W.plain = .9; W.t = 0; } W.still = 0; W.ox = e.x; W.oy = e.y; } // it wants to move and does not: one tile at a time for a moment
+    if (W.t <= 0 || Math.hypot(gx - W.x, gy - W.y) > 24 || (W.p && Math.hypot(W.p.x - e.x, W.p.y - e.y) < 3)) { W.t = MIND.think * (.8 + (e.id % 5) * .1); W.x = gx; W.y = gy; NAV.use(PLACE, obstacles, e.r); W.p = NAV.next(e.x, e.y, gx, gy, e.r, W.plain > 0); }
+    return W.p;
+  }
+  const hasRoad = (e, p) => { NAV.use(PLACE, obstacles, e.r); return NAV.road(e.x, e.y, p.x, p.y) < e.def.detect * 3; };
+  function goHome(e) { e.state = 'idle'; e.back = true; e.way = null; e.look = e.lost = e.noRoad = 0; e.seen = null; }
+  // chasing among obstacles. Returns where to go: [x, y], or null to stay where it is. calm = true when it only searches
+  function hunt(e, p, d, dt) {
+    const eye = canSee(e, p); if (eye) { e.lost = e.look = 0; e.seen = { x: p.x, y: p.y }; } else e.lost = (e.lost || 0) + dt; e.eye = eye; if (!e.seen) e.seen = { x: p.x, y: p.y };
+    const G = e.lost < MIND.hunt ? p : e.seen; // for a moment it still knows where you went, then only where you were
+    if (!eye && G === e.seen && Math.hypot(e.x - G.x, e.y - G.y) < (e.look > 0 || (e.way && e.way.plain > 0) ? 80 : 14)) { // when others already stand there, close enough is enough
+      e.look = (e.look || 0) + dt; e.face += Math.cos(e.look * 3.2) * dt * 2.4; if (e.look > MIND.look) goHome(e); return null; }
+    if (eye && d <= e.def.attackRange) { e.noRoad = 0; return null; }
+    const w = route(e, G.x, G.y, dt); if (!w) { e.noRoad = (e.noRoad || 0) + dt; if (e.noRoad > MIND.giveUp) { goHome(e); e.calm = MIND.calm; } return null; } e.noRoad = 0; const q = Math.hypot(w.x - e.x, w.y - e.y) || 1; if (!w.straight) e.face = Math.atan2(w.y - e.y, w.x - e.x); return [(w.x - e.x) / q, (w.y - e.y) / q];
+  }
+  function walkHome(e, dt) { if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 14) { e.back = false; e.wm = false; e.wander = 1; return null; } const w = route(e, e.homeX, e.homeY, dt); if (!w) { e.back = false; e.homeX = e.x; e.homeY = e.y; return null; } e.wm = true; e.face = Math.atan2(w.y - e.y, w.x - e.x); return [Math.cos(e.face), Math.sin(e.face)]; }
   function updateEnemy(e, dt) {
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt;
@@ -1109,12 +1133,14 @@
     switch (e.state) {
       case 'idle':
         e.wander -= dt; if (e.wander < 0) { e.wander = 2 + Math.random() * 2; e.wa = Math.random() * Math.PI * 2; e.wm = Math.random() < 0.5; }
-        if (e.wm && Math.hypot(e.x - e.homeX, e.y - e.homeY) < 60) { mvx = Math.cos(e.wa); mvy = Math.sin(e.wa); sp *= 0.4; e.face = e.wa; }
+        if (PLACE.rough) { e.calm = Math.max(0, (e.calm || 0) - dt); if (!e.back && Math.hypot(e.x - e.homeX, e.y - e.homeY) >= 60) e.back = true; if (e.back) { const w = walkHome(e, dt); if (w) { mvx = w[0]; mvy = w[1]; sp *= .55; } } }
+        if (!e.back && e.wm && Math.hypot(e.x - e.homeX, e.y - e.homeY) < 60) { mvx = Math.cos(e.wa); mvy = Math.sin(e.wa); sp *= 0.4; e.face = e.wa; }
         if (e.blind > 0) { e.blind -= dt; break; }
-        if (d < E.detect && p.state !== 'dead') { e.state = 'chase'; floater(e.x, e.y - 64, '!', '#ff5a4a', true); }
+        if (d < E.detect && p.state !== 'dead' && (!PLACE.rough || (!(e.calm > 0) && canSee(e, p) && hasRoad(e, p)))) { e.state = 'chase'; e.back = false; e.seen = null; e.lost = e.look = e.noRoad = 0; floater(e.x, e.y - 64, '!', '#ff5a4a', true); }
         break;
       case 'chase':
-        if (p.state === 'dead' || d > E.detect * 1.8) { e.state = 'idle'; break; }
+        if (p.state === 'dead' || d > E.detect * 1.8) { e.state = 'idle'; if (PLACE.rough) goHome(e); break; }
+        let go = PLACE.rough && !E.keep ? hunt(e, p, d, dt) : 0; if (e.state !== 'chase') break; if (go) { mvx = go[0]; mvy = go[1]; if (e.way.p && e.way.p.straight && e.eye) e.face = toP; break; } if (go === null && !(e.eye && d <= E.attackRange)) { if (e.eye) e.face = toP; break; }
         e.face = toP; if (E.keep) { const s = Math.sin(e.id * 9 + performance.now() / 1300) > 0 ? 1 : -1, r = clamp((E.keep - d) / 40, -1, 1); mvx = -dx / d * r - dy / d * s * .8; mvy = -dy / d * r + dx / d * s * .8; break; } // runners: they circle at a distance and never strike
         if (d > E.attackRange) { mvx = dx / d; mvy = dy / d; }
         else if (e.cd <= 0) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55 * (e.quick || 1), act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup * (e.quick || 1), act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; SFX.telegraph(); }
@@ -1191,7 +1217,7 @@
     if (!mates.size) { e.tg = 0; return; }
     const cur = e.tg === 0 || mates.has(e.tg) ? actor(e.tg) : null, dist = (q) => Math.hypot(q.x - e.x, q.y - e.y); e.tgT += dt;
     if (cur && cur.state !== 'dead' && e.tgT < ON.retarget) return; e.tgT = 0;
-    let best = null, bd = 1e9; for (const [id, q] of [[0, player], ...mates]) { if (q.state === 'dead' || (id && !q.seen)) continue; const d = dist(q) * (id === e.tg ? 0.7 : 1); if (d < bd) { bd = d; best = id; } }
+    let best = null, bd = 1e9; for (const [id, q] of [[0, player], ...mates]) { if (q.state === 'dead' || (id && !q.seen)) continue; const d = dist(q) * (id === e.tg ? 0.7 : 1) * (PLACE.walls && !PLACES.clear(PLACE, e.x, e.y, q.x, q.y) ? 2 : 1); if (d < bd) { bd = d; best = id; } }
     if (best != null) e.tg = best;
   }
   function reviveIsland() { spawnAll(); NET.all({ k: 'back' }); toast('The Marines are back.'); }
@@ -1743,6 +1769,9 @@
       ctx.fillStyle = '#c8b07a'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 2, y - 28 + i * 6, 5, 1);
       ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 34, 7, 4); ctx.fillStyle = '#f0d070'; ctx.fillRect(x - 1, y - 35 + Math.round(Math.sin(now / 260)), 3, 2);
     }
+    if (pr.kind === 'post') { px('#16110d', x, y - 9, 5, 20); px('#6a4a2a', x, y - 9, 3, 18); px('#16110d', x, y - 21, 30, 14); px(pr.text === 'CLOSED' ? '#9a3a34' : '#e8d9a8', x, y - 21, 28, 12); for (let i = 0; i < 3; i++) px(pr.text === 'CLOSED' ? '#f4e0d0' : '#5a4630', x - 2 + (i % 2) * 3, y - 25 + i * 4, 18 - i * 3, 1); }
+    if (pr.kind === 'door' && pr.door.look === 'boat') { const b = Math.round(Math.sin(now / 700)); px('#16110d', x - 34, y - 5 + b, 46, 15); px('#7a4c30', x - 34, y - 5 + b, 44, 13); px('#a06a44', x - 34, y - 10 + b, 44, 2); px('#16110d', x - 36, y - 32 + b, 4, 44); px('#8a6438', x - 36, y - 32 + b, 2, 44); px('#16110d', x - 23, y - 37 + b, 24, 24); px('#efe6d0', x - 23, y - 37 + b, 22, 22); px('#cfc3a4', x - 23, y - 29 + b, 22, 2); return; }
+    if (pr.kind === 'door' && pr.door.look === 'plank') { px('#16110d', x, y, 26, 22); px('#b98d5c', x, y, 24, 20); for (let i = -2; i < 3; i++) px('#8f6c48', x, y + i * 4, 24, 1); return; }
     if (pr.kind === 'door') { px('#16110d', x, y - 16, 22, 34); px('#6a4a2a', x, y - 15, 18, 31); px('#8a6438', x - 4, y - 15, 2, 31); px('#8a6438', x + 4, y - 15, 2, 31); px('#d2a94e', x + 6, y - 14, 2, 3); if (PLACES.locked(pr.door, KEYS)) { px('#16110d', x, y - 14, 10, 9); px('#9a9aa8', x, y - 14, 8, 7); px('#16110d', x, y - 14, 2, 3); } }
     if (pr.kind === 'sign') { ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 1, y - 14, 2, 15); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 9, y - 20, 18, 9); ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 6, y - 17, 12, 1); ctx.fillRect(x - 6, y - 14, 9, 1); }
     if (pr.kind === 'dummy') {
@@ -1920,7 +1949,7 @@
     const L = [['light', 'Light attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / roll'], ['block', IN.device === 'pad' ? 'Block · tap to parry' : 'Hold: block · tap: parry'], ['lock', 'Lock-on'], ['skill', isHyb() && clawOn() && hybLv() >= 8 ? 'Predator Dash' : fistOn() ? 'Tremor Guard' : player.wb.skill.name], ['heal', 'Use quick item'], ['quickNext', 'Next quick slot'], ['inventory', 'Inventory'], ['equipment', 'Equipment'], ['sprint', 'Sprint'], ['pause', 'Menu']].filter(([a]) => hints === 2 || (hints === 1 && ['light', 'heavy', 'dodge', 'block', 'pause'].includes(a)));
     $('#prompts').innerHTML = L.map(([a, t]) => IN.prompt(a, t)).filter(Boolean).join('');
   }
-  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)); $('#quest').innerHTML = `<h4>Dawn Island <small>${done.size}/${QUESTS.length}</small></h4>` + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + open.slice(0, 6).map((q) => `<div>${esc(q.text)}</div>`).join('') + (open.length > 6 ? `<div class="more">+${open.length - 6} more in the Quest Log</div>` : '') + (!open.length ? '<div class="ok">You are ready for the Grand Line!</div>' : ''); }
+  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)); $('#quest').innerHTML = `<h4>${esc(PLACE.name)} <small>${done.size}/${QUESTS.length}</small></h4>` + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + open.slice(0, 6).map((q) => `<div>${esc(q.text)}</div>`).join('') + (open.length > 6 ? `<div class="more">+${open.length - 6} more in the Quest Log</div>` : '') + (!open.length ? '<div class="ok">You are ready for the Grand Line!</div>' : ''); }
   IN.onDevice(() => { renderPrompts(); if (menu.open) renderMenu(); });
 
   // =============== MENUS ===============
@@ -1945,7 +1974,7 @@
       case 'fruits': { const L = Object.values(COMBAT.FRUITS); return { title: 'Test Chest', html: '<p style="font-size:18px;margin:0 0 8px">Try any Devil Fruit and swap whenever you want. Your mastery of each one is kept.</p>', items: [...['bounceman', 'snakeman', 'gear5'].map((id) => MI(`<span style="flex:none;width:28px;height:28px;margin-right:12px;border:3px solid ${p.tf[id] ? 'var(--good)' : 'var(--dim)'};display:grid;place-items:center;font-size:24px;line-height:1;color:var(--good)" class="tick">${p.tf[id] ? '✔' : ''}</span><div style="flex:1"><b>Unlock ${id === 'gear5' ? 'Gear 5' : 'Gear 4 ' + GEARBY[id].short} right now</b><small>${p.tf[id] ? 'On: hold ' + keyOf('gear') + ' to choose it. Untick to go back to your real progress' : 'For testing: no quest, level, mastery or Haki needed.' + (id === 'gear5' ? ' All nine techniques are open' : ' Also gives you the Gomu Gomu no Mi')}</small></div>`, () => testForm(id))), MI(`<span style="flex:none;width:28px;height:28px;margin-right:12px;border:3px solid ${p.tf.neko ? 'var(--good)' : 'var(--dim)'};display:grid;place-items:center;font-size:24px;line-height:1;color:var(--good)" class="tick">${p.tf.neko ? '✔' : ''}</span><div style="flex:1"><b>Unlock every Leopard technique right now</b><small>${p.tf.neko ? 'On: mastery 10 of 10. Untick to go back to your real progress' : 'For testing: full mastery of the Neko Neko no Mi, human form. Also gives you the fruit'}</small></div>`, () => testCat()), MI(`<span style="flex:none;width:28px;height:28px;margin-right:12px;border:3px solid ${p.tf.hybrid ? 'var(--good)' : 'var(--dim)'};display:grid;place-items:center;font-size:24px;line-height:1;color:var(--good)" class="tick">${p.tf.hybrid ? '✔' : ''}</span><div style="flex:1"><b>Unlock the Leopard Hybrid Form right now</b><small>${p.tf.hybrid ? `On: Hybrid mastery 10 of 10. ${keyOf('gear')} to transform. Untick to go back to your real progress` : 'For testing: the transformation and all its techniques. Also gives you the fruit'}</small></div>`, () => testCat('hybrid')), MI(`<span style="flex:none;width:28px;height:28px;margin-right:12px;border:3px solid ${p.tf.gura ? 'var(--good)' : 'var(--dim)'};display:grid;place-items:center;font-size:24px;line-height:1;color:var(--good)" class="tick">${p.tf.gura ? '✔' : ''}</span><div style="flex:1"><b>Unlock every Tremor technique right now</b><small>${p.tf.gura ? 'On: mastery 10 of 10. Untick to go back to your real progress' : 'For testing: full mastery of the Gura Gura no Mi, normal form. Also gives you the fruit'}</small></div>`, () => testCat('gura')), ...(p.fruit ? [MI(`<div style="flex:1"><b>Raise the mastery of ${esc(COMBAT.FRUITS[p.fruit].name)}</b><small>Now ${mastOf(p.fruit).says ? 'level' : 'tier'} ${masteryLv(p.fruit)} of ${mastOf(p.fruit).xp.length}</small></div>${tierDots(masteryLv(p.fruit), p.fruit)}`, () => testTier(1), masteryLv(p.fruit) >= mastOf(p.fruit).xp.length ? 'dis' : ''), MI('Lower it by one tier', () => testTier(-1), masteryLv(p.fruit) ? '' : 'dis')] : []), ...L.map((F) => MI(`<div style="flex:1"><b style="color:${F.color}">${esc(F.name)}</b><small>${F.moves.map((m) => esc(m.name)).join(' · ')}</small></div>${tierDots(masteryLv(F.id), F.id)}${p.fruit === F.id ? '<b style="color:var(--good)">ACTIVE</b>' : ''}`, () => testFruit(F.id))), MI('No fruit', () => testFruit(null)), MI('Back', () => closeMenu())], after: () => document.querySelectorAll('#mbody .mi').forEach((e, i) => { const F = L[i - (p.fruit ? 8 : 6)]; if (F && !e.querySelector('canvas')) e.prepend(PX.icon('fruit_' + F.id, 4, { c: F.color, d: F.dark })); }) }; }
       case 'wanted': return { title: 'Wanted', html: '<canvas id="poster" width="360" height="500"></canvas>', items: [MI('Save the poster as an image', () => { const a = document.createElement('a'); a.download = 'wanted.png'; a.href = $('#poster').toDataURL('image/png'); a.click(); }), MI('Back', () => closeMenu())], after: () => { drawPoster(); if (document.fonts) document.fonts.load('40px Bangers').then(drawPoster).catch(() => {}); } };
       case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Race</span><b>${esc(byId(CC.RACES, PC.race).name)}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>${fruitSheet()}${raceSheet()}`, items: [MI('Back', () => closeMenu())], after: () => { const q = $('#mbody'); q.scrollTop = 0; requestAnimationFrame(() => (q.scrollTop = 0)); } }; }
-      case 'map': return { title: 'Map', html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: campfire, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
+      case 'map': return { title: `Map <small style="font-size:18px;color:var(--dim)">${esc(PLACE.name)}</small>`, html: '<canvas id="mapc" width="180" height="120"></canvas><div class="hint">◆ you · blue: friends · red: enemy · gold: campfire, rack, bell</div>', items: [MI('Back', () => closeMenu())], after: drawMap };
       case 'quests': return { title: 'Quest Log', html: `<p style="font-size:18px">Every pirate starts somewhere. On Dawn Island you can try everything:</p>${QUESTS.map((q) => `<div style="font-size:18px;padding:3px 0;color:${done.has(q.id) ? 'var(--good)' : 'var(--txt)'}">${done.has(q.id) ? '◆' : '◇'} ${esc(q.text)}</div>`).join('')}`, items: [MI('Back', () => closeMenu())] };
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
