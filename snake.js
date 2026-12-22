@@ -152,5 +152,5 @@ window.SNAKE = (() => {
   }
   // an attack cut short: what was in the air runs back along its own path in a moment
   function recoil(p, now) { const L = p.pyLast; if (!L) return null; const k = (now - L.t) / 170; if (k < 0 || k >= 1) { p.pyLast = null; return null; } return unpack(L.x).map((o) => { const n = Math.max(1, Math.ceil(o.pts.length * (1 - k))), pts = o.pts.slice(0, n), e = pts[n - 1], b = pts[n - 2] || [0, -26], u = 1 - (o.pts.length * k) % 1; pts[n - 1] = [lerp(b[0], e[0], u), lerp(b[1], e[1], u)]; return { ...o, pts, fast: 0 }; }); }
-  return { torso, hair, scarf, geo, stance, cord, tick, prep, inflate, START, MOVES, unpack, recoil, tuned, frame: (clip, st, g) => MOVES[clip](st, g) };
+  return { prey, torso, hair, scarf, geo, stance, cord, tick, prep, inflate, START, MOVES, unpack, recoil, tuned, frame: (clip, st, g) => MOVES[clip](st, g) };
 })();

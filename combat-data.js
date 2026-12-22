@@ -87,6 +87,20 @@ window.COMBAT = (() => {
       loot: 'brute', name: 'Sable, the Uncatchable', bounty: 0, hp: 1500, dmg: 44, poise: 90, poiseRegen: 2, speed: 98, detect: 600, attackRange: 26, windup: 0.34, active: 0.1, recover: 0.62, cooldown: 0.8, defense: 14, reach: 30, arc: 110, r: 7, noHeavy: true, evade: { cd: 1.5, see: 78, v: 760, t: 0.2, chain: 2, again: 0.5, counter: 1 },
       sprite: { gender: 'fem', body: 'slim', age: 'adult', race: 'human', weapon: 'daggers', anim: 'flurry', look: { skin: 3, hair: 'bob', hairColor: 0, eye: 5, face: 'sharp', scar: 'nose', tattoo: 'none', beard: 'none', clothes: 'leather', clothColor: 0, clothHex: '#2a2a38', pantsHex: '#1c1c28', acc: 'scarf' } },
     },
+    // the quest of Gear 5. faces = only this Gear hurts it, one for every quarter of its health · phases = share of health where it changes: fast = steps, quick = length of its wind-up, evade = it starts to dodge · seen = it remembers your last ability
+    quadra: {
+      loot: 'brute', name: 'Quadra of the Four Faces', bounty: 0, hp: 2400, dmg: 58, poise: 120, poiseRegen: 3, speed: 66, detect: 600, attackRange: 32, windup: 0.62, active: 0.14, recover: 0.75, cooldown: 1.1, defense: 16, reach: 38, arc: 120, r: 9, mass: 1.6, scale: 1.4, faces: ['gear2', 'gear3', 'bounceman', 'snakeman'],
+      sprite: { gender: 'andro', body: 'broad', age: 'adult', race: 'titan', weapon: 'staff', anim: 'sweep', look: { skin: 5, hair: 'mohawk', hairColor: 6, eye: 5, face: 'sharp', scar: 'none', tattoo: 'face', beard: 'none', clothes: 'tunic', clothColor: 0, clothHex: '#ff5a48', pantsHex: '#2a2430', acc: 'none' } },
+    },
+    varga: {
+      loot: 'brute', name: 'Varga, who broke the Drum', bounty: 0, hp: 2900, dmg: 74, poise: 170, poiseRegen: 3, speed: 60, detect: 600, attackRange: 38, windup: 0.7, active: 0.15, recover: 0.8, cooldown: 0.95, defense: 30, reach: 46, arc: 130, r: 10, mass: 2.4, scale: 1.4, seen: true, evade: { cd: 2.4, see: 70, v: 640, t: 0.18 }, phases: [{ at: 0.66, fast: 1.25, quick: 0.82 }, { at: 0.33, fast: 1.45, quick: 0.66, evade: 1 }],
+      sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'titan', weapon: 'greatsword', anim: 'heavy', look: { skin: 3, hair: 'long', hairColor: 0, eye: 5, face: 'stern', scar: 'eye', tattoo: 'bands', beard: 'goatee', clothes: 'coat', clothColor: 0, clothHex: '#20242c', trimHex: '#8a1a2a', pantsHex: '#16181e', acc: 'none' } },
+    },
+    drum: { loot: 'scamp', name: 'Hanging Drum', bounty: 0, weak: true, hp: 9999, dmg: 0, poise: 9999, poiseRegen: 1, speed: 0, detect: 0, attackRange: 0, windup: 9, active: 0.1, recover: 9, cooldown: 99, defense: 0, reach: 0, arc: 1, r: 9, still: true, sprite: { gender: 'masc', body: 'slim', age: 'adult', race: 'human', weapon: 'unarmed', anim: 'punch', look: { skin: 1, hair: 'bald', hairColor: 0, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'wrap', clothColor: 0, acc: 'none' } } },
+    tumbler: {
+      loot: 'scamp', name: 'Pip, the last student', bounty: 0, hp: 700, dmg: 34, poise: 60, poiseRegen: 2, speed: 82, detect: 600, attackRange: 25, windup: 0.42, active: 0.1, recover: 0.5, cooldown: 0.9, defense: 10, reach: 28, arc: 110, r: 7, noHeavy: true, lesson: true,
+      sprite: { gender: 'fem', body: 'slim', age: 'young', race: 'pelt', weapon: 'staff', anim: 'sweep', look: { skin: 2, hair: 'curly', hairColor: 4, eye: 3, face: 'bright', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'vest', clothColor: 0, clothHex: '#d8a03a', pantsHex: '#7a3a2a', acc: 'headband' } },
+    },
     gorm: {
       loot: 'brute', name: 'Gorm, the Anchor', bounty: 0, hp: 1900, dmg: 78, poise: 150, poiseRegen: 3, speed: 38, detect: 600, attackRange: 40, windup: 0.85, active: 0.16, recover: 1.05, cooldown: 1.3, defense: 34, reach: 48, arc: 130, r: 11, guard: 0.35, mass: 3, scale: 1.4,
       sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'titan', weapon: 'greatsword', anim: 'heavy',
@@ -211,14 +225,49 @@ window.COMBAT = (() => {
         M('Gomu Gomu no Black Mamba', 'Fourteen punches from every side, each with its own corners, on up to three enemies. Then both fists at once.', 'blackmamba', 'parts2', 30, [.42, 2.2, .5], 42, 10, 14, { parts: 'mamba', short: 'Black Mamba', icon: 'sn_mamba', knock: 5, hits: 16, rig: { n: 14, gap: .13, gap2: .06, size: 12, last: 3.4, lastStag: 60, lastKnock: 90 }, python: { mode: 'assisted', range: 220, v0: 620, gain: 1.36, vmax: 1500, leg: 54, min: 26, turns: 4, dist: 430, life: .6, zig: 54, bend: 150, predict: .35, close: 46, reacq: 250, back: 2600, stop: .03, max: 3.4 } }),
         M('Gomu Gomu no King Cobra', 'The arm goes all the way around the enemy, faster at every corner, opens like the hood of a cobra and strikes. If it misses, you are open.', 'kingcobra', 'parts2', 600, [.9, 2, .95], 58, 200, 30, { parts: 'cobra', short: 'King Cobra', icon: 'sn_cobra', knock: 150, breaks: 1, cam: 20, rig: { size: 34 }, python: { mode: 'loop', range: 270, v0: 460, gain: 1.24, vmax: 1800, leg: 90, min: 40, turns: 8, dist: 1700, life: 2.6, zig: 40, bend: 170, predict: .8, close: 90, reacq: 420, back: 1700, stop: .2, max: 3.8 } })] },
     // later: Tankman (enormous round body, defence and counterattacks: Belly Guard, Cannonball, Full Tank Slam)
-    { id: 'gear5', name: 'Gear 5', tier: 4, awakening: true, ready: false, look: 'Clothes and hair turn white, accessories purple, a ring of cloud around shoulders and head. Cartoon physics, rubber ground. Dawn Rocket, Dawn Gatling, Bajrang Gun.' },
+// THE AWAKENING. It does many things and none of them best: Bounceman hits harder with one blow and takes more, Snakeman is faster. Nine techniques in three sets, a rubber world, a jump
+    { id: 'gear5', name: 'Gear 5', short: 'Gear 5', role: 'Freedom', tier: 4, awakening: true, haki: true, ready: true, quest: 'gear5', color: '#fff0c0', title: 'SUN GOD NIKA',
+      look: 'Clothes and hair turn white, accessories purple, a ring of cloud around shoulders and head. Cartoon physics, rubber ground. Dawn Rocket, Dawn Gatling, Bajrang Gun.',
+      info: 'The true shape of the fruit. The body does whatever you can imagine and the island becomes rubber with it: dodge to turn the ground under you into a trampoline, sprint and dodge to jump. It burns through your strength faster than any other Gear, blades still cut you, and when it ends you are an empty balloon.',
+      cost: 50, dur: 32, cd: 60, warn: 7, heat: { stun: 1.7, cd: 80 },
+      // reach = longer normal attacks. push > 1: you fly further when hit, stun < 1: and you come back sooner
+      mods: { speed: 1.26, accel: 3, tempo: 0.9, atk: 1.12, dodge: 1.32, dodgeTime: 0.95, recover: 0.5, stamCost: 1.12, regen: 0.7, take: 1, push: 1.35, stun: 0.65, reach: 1.45 },
+      // jump: up = push (px/s), cost = stamina, bounces = rebounds on rubber in a row, refill = seconds on the ground before they come back
+      air: { bounces: 3, gravity: 470, up: 172, cost: 4, jump: 10, refill: 0.5, over: 22 },
+      // the rubber world: dur = seconds, max = patches at once, rocks = rubber rocks at once, r = size of a patch, cost = stamina for the one under a dodge, slow = enemies walking on it, back = share of stamina spent when a blow rebounds on you
+      env: { dur: 9, max: 5, rocks: 4, r: 46, cost: 3, slow: 0.68, back: 0.7, throwR: 26 },
+      // how strongly enemies are deformed (only what you see): weak ones, strong ones, bosses
+      toon: { weak: 1, strong: 0.55, boss: 0.35 },
+      gigant: { drain: 0.8, regen: 0, r: 1.8, reach: 1.7, atk: 1.35, speed: 0.85, take: 0.8 }, // while you are a giant: drain = extra seconds of Gear 5 burned every second
+      spent: { full: 14, early: 5, speed: 0.78, atk: 0.82, stRegen: 0.5 },
+      on: { wu: 2.3, act: .1, rec: .72 }, off: { wu: .3, act: .1, rec: .5 },
+      // mastery points for rank 1-5. 2: one more rebound, Dawn Whip and Dawn Stamp · 3: rubber lasts 40% longer, Dawn Cymbal and Mole Pistol · 4: everything costs 10% less, Lightning · 5: Gigant
+      ranks: [0, 40, 100, 200, 340], sets: ['Dawn', 'Body', 'World'],
+      moves: [
+        // rig: range = where it looks for a target, speed, dist, steer = how fast it can turn (rad/s), turn = how much in all, walls = rebounds on rocks, miss = recovery when it hits nothing
+        M('Gomu Gomu no Dawn Rocket', 'You plant your hands, press yourself flat and fly off head first. It can turn a little, and it rebounds on rocks: every rebound makes it stronger.', 'dawnrocket', 'parts2', 330, [.52, .8, .34], 24, 130, 6, { parts: 'rocket', short: 'Dawn Rocket', icon: 'n_rocket', knock: 170, cam: 16, rig: { range: 260, speed: 560, dist: 300, steer: 3.4, turn: 1.5, walls: 2, miss: .75 } }),
+        // rig: walk = you can move while you punch, last… = the final blow. Rhythm and sizes: NIKA.GAT
+        M('Gomu Gomu no Dawn Gatling', 'Your arms become windmills, then twenty-six fists of every size come out of nowhere, faster and faster. The last one uses both arms.', 'dawngatling', 'parts2', 20, [.55, 2.55, .85], 44, 7, 17, { parts: 'gatling5', short: 'Dawn Gatling', icon: 'n_gatling', knock: 3, hits: 27, rig: { range: 125, walk: 46, last: 7, lastStag: 120, lastKnock: 190 } }),
+        // rig: full = radius of the fist, wave = radius of the shockwave, share = its damage. The clock of the fist is NIKA.BJ
+        M('Gomu Gomu no Bajrang Gun', 'You blow into one arm until the fist is bigger than the sky, cover it with Haki, and drop it on the island. The shadow shows where. You are open before, and completely empty after.', 'bajrang', 'parts2', 1500, [2.45, .86, 2.1], 84, 500, 60, { parts: 'bajrang', short: 'Bajrang Gun', icon: 'n_bajrang', knock: 200, breaks: 1, up: 74, rig: { range: 230, full: 150, wave: 230, share: .3 } }),
+        M('Gomu Gomu no Dawn Whip', 'One leg stretches across the field and goes all the way around you.', 'dawnwhip', 'parts2', 270, [.34, .42, .5], 26, 90, 8, { parts: 'whip5', short: 'Dawn Whip', icon: 'n_whip', knock: 160, rank: 2, rig: { range: 120 } }),
+        M('Gomu Gomu no Dawn Stamp', 'You jump, a foot as big as a boat rises above your head, and comes down. The ground stays rubber.', 'dawnstamp', 'parts2', 400, [.72, .24, .6], 30, 170, 11, { parts: 'stamp5', short: 'Dawn Stamp', icon: 'n_stamp', knock: 80, rank: 2, breaks: 1, rig: { range: 105, full: 34, wave: 78, share: .4 } }),
+        M('Gomu Gomu no Dawn Cymbal', 'Two hands as big as doors, and somebody in the middle. You will feel it too.', 'dawncymbal', 'parts2', 460, [.8, .16, .8], 38, 190, 15, { parts: 'cymbal5', short: 'Dawn Cymbal', icon: 'n_cymbal', knock: 6, rank: 3, rig: { range: 130, full: 26, wave: 58, share: .35 } }),
+        // steer = how well it follows under the ground. It cannot cross the water
+        M('Gomu Gomu no Mole Pistol', 'You punch the ground, the ground lets your fist through, and it comes out under somebody’s feet.', 'molepistol', 'parts2', 340, [.42, 1.6, .4], 26, 140, 9, { parts: 'mole', short: 'Mole Pistol', icon: 'n_mole', knock: 40, rank: 3, rig: { range: 260, speed: 330, steer: 5, dist: 300, full: 18 } }),
+        // wide = half width of the bolt. Rocks stop it
+        M('Gomu Gomu no Lightning', 'You raise a hand and the sky answers. Rubber does not mind: you catch the bolt and throw it.', 'gumlightning', 'parts2', 430, [.95, .18, .55], 40, 120, 19, { parts: 'bolt', short: 'Lightning', icon: 'n_bolt', knock: 90, rank: 4, cam: 14, rig: { range: 270, wide: 11, wave: 48, share: .4 } }),
+        M('Gomu Gomu no Gigant', 'You become a giant for ten seconds: long arms, heavy blows, slower steps. Gear 5 burns almost twice as fast.', 'gigant', 'parts2', 0, [.9, .1, .4], 36, 0, 40, { parts: 'gigant', short: 'Gigant', icon: 'n_gigant', rank: 5, rig: { dur: 10 } })] },
   ];
   // HOW TO UNLOCK BOUNCEMAN: the quest "The Weight of Haki", given by Old Morrow. Every number can be changed here.
   // level = character level · mastery = share of the full Gomu mastery · gear3 = hits landed in Gear 3 (rank 5 = the last number) · wil = Willpower for Armament Haki, level 2
   // newWorld: the New World is not in the game yet, so for now this step is skipped
   const UNLOCK = { bounceman: { level: 40, mastery: 0.6, gear3: [10, 25, 45, 70, 100], wil: 18, newWorld: false, trial: { armed: 3, hits: 8, time: 60, timing: 3 }, ring: 130 },
     // Snakeman has its own road: the quest "The Uncatchable", given by Sister Wren. obs = Willpower for Observation Haki, level 3 (less than the Supreme King's, which is never needed)
-    snakeman: { level: 45, mastery: 0.75, wil: 20, newWorld: false, watch: { dodges: 5, hits: 8 }, python: { redirect: 5, fast: 3, clean: 4 }, ring: 130 } };
+    snakeman: { level: 45, mastery: 0.75, wil: 20, newWorld: false, watch: { dodges: 5, hits: 8 }, python: { redirect: 5, fast: 3, clean: 4 }, ring: 130 },
+    // Gear 5: the quest "The Rhythm of Liberation", given by Mama Dunbo. wil = Willpower for advanced Armament Haki (less than the Supreme King's, which is never needed)
+    // faces = share of damage that a Gear does to the wrong face · seen = share of damage of an ability used twice in a row · trial: far = how far a drum must be hit from, bounces in a row, stars in how many seconds · wake = share of health at which it happens
+    gear5: { level: 60, mastery: 1, wil: 21, faces: 0.1, seen: 0.4, trial: { far: 70, bounces: 5, stars: 5, time: 40 }, wake: 0.35, ring: 130 } };
   // damage of an ability = dmg × (base + Willpower·wil + level·lv)
   const FRUIT_SCALE = { base: 0.72, wil: 0.022, lv: 0.006 };
 

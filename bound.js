@@ -221,5 +221,5 @@ window.BOUND = (() => {
     if (p.airN == null) p.airN = B.bounces; p.landT = (p.landT ?? 9) + dt; if (!(p.z > 0) && !(p.zv > 0)) { p.z = p.zv = 0; p.fall = false; if (p.landT > B.refill && p.airN < B.bounces) p.airN = B.bounces; return; }
     p.zv -= B.gravity * dt; p.z += p.zv * dt; if (p.z > 0) return; p.z = p.zv = 0; p.fall = false; p.landT = 0; if (on) g.bounce(p.x, p.y, 1);
   }
-  return { sleeve, hand, atone, hopOf, bufs: () => [buf, BX, BY], HAND, torso, limb, bend, geo, stance, draw, tick, air, prep, inflate, START, MOVES, KONG, KING, BEAT, gs, frame: (clip, st, g) => MOVES[clip](st, g) };
+  return { sleeve, hand, atone, feathers, hopOf, bufs: () => [buf, BX, BY], HAND, torso, limb, bend, geo, stance, draw, tick, air, prep, inflate, START, MOVES, KONG, KING, BEAT, gs, frame: (clip, st, g) => MOVES[clip](st, g) };
 })();
