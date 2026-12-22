@@ -77,6 +77,12 @@ window.COMBAT = (() => {
       sprite: { gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
         look: { skin: 1, hair: 'short', hairColor: 1, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'jacket', clothColor: 5, clothHex: '#f0f3f6', trimHex: '#2f5fae', pantsHex: '#2f4f8e', acc: 'scarf' } },
     },
+    // the heavyweight trial of Old Morrow. guard = share of the damage that gets through while he is on his guard; mass = how hard he is to push
+    gorm: {
+      loot: 'brute', name: 'Gorm, the Anchor', bounty: 0, hp: 1900, dmg: 78, poise: 150, poiseRegen: 3, speed: 38, detect: 600, attackRange: 40, windup: 0.85, active: 0.16, recover: 1.05, cooldown: 1.3, defense: 34, reach: 48, arc: 130, r: 11, guard: 0.35, mass: 3, scale: 1.4,
+      sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'titan', weapon: 'greatsword', anim: 'heavy',
+        look: { skin: 4, hair: 'mohawk', hairColor: 3, eye: 5, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f5a4a', pantsHex: '#3a3228', acc: 'none' } },
+    },
   };
   // DEVIL FRUITS: ten fruits, three abilities each (Z, X, C). Everything is data: change a number and the game follows.
   // timing wu/act/rec, stam = stamina, stag = poise damage, cd = cooldown (s), cast = pose from anims.js, look = visual effect
@@ -160,12 +166,33 @@ window.COMBAT = (() => {
         // rig: wave = share of the damage in the outer circle; circles are in RUBBER.AXE
         M('Gomu Gomu no Gigant Axe', 'The air goes down to your leg. It rises above your head, and falls. Full damage under the foot, half in the shockwave.', 'gigantaxe', 'parts2', 330, [1.0, .4, .86], 40, 170, 13, { parts: 'axe', short: 'Gigant Axe', icon: 'g3_axe', knock: 130, armor: true, cam: 8, rig: { wave: .55, slow: { slow: .6, time: 1.4 } } }),
         M('Gomu Gomu no Gigant Gatling', 'Nine giant punches, left and right, then the biggest of all. Stay back and choose your moment: it takes everything you have.', 'giantgatling', 'parts2', 46, [.6, 2.14, .8], 52, 24, 18, { parts: 'gatling', short: 'Gigant Gatling', icon: 'g3_gat', knock: 12, hits: 10, rig: { last: 3.6, lastStag: 130, lastKnock: 190 } })] },
-    { id: 'gear4', name: 'Gear 4', tier: 3, haki: true, ready: false, forms: [
-      { id: 'bounceman', name: 'Bounceman', look: 'Upper body inflated like a balloon and hardened with Haki, legs too. Never stops bouncing: it moves by bouncing, and its sprint is a jet flight. Kong Gun, Rhino Schneider, King Kong Gun.' },
-      { id: 'snakeman', name: 'Snakeman', look: 'Lean body, hair standing up in spikes, Haki on the arms and legs. Punches that turn in the air. Jet Culverin, Black Mamba, King Cobra.' },
-      { id: 'tankman', name: 'Tankman', look: 'Enormous round body: defence and counterattacks. Belly Guard, Cannonball, Full Tank Slam.' }] },
+    // Gear 4 has several forms: each one is a Gear of its own on the wheel (gear: 4), with its own body, movement, moves and way to unlock it. A new form = a new entry here
+    { id: 'bounceman', gear: 4, name: 'Gear 4: Bounceman', short: 'Bounceman', role: 'Power and rebounds', tier: 3, haki: true, ready: true, quest: 'bounceman', color: '#e0405c',
+      look: 'Upper body inflated like a balloon and hardened with Haki, legs too. Never stops bouncing: it moves by bouncing, and its sprint is a jet flight. Kong Gun, Rhino Schneider, King Kong Gun.',
+      info: 'Haki, then air in the muscles. You become a huge spring: every blow is loaded and let go, light hits do not stop your attacks, and sprinting makes you fly, kicking the air up to three times before you land. When it ends you are worn out for a while.',
+      cost: 40, dur: 28, cd: 26, warn: 6, heat: { stun: 1.1, cd: 36 },
+      // steady = how much of a blow your attacks ignore (× poise), push = how far hits throw you, stun = how long they stop you, block = stamina lost when blocking
+      mods: { speed: 0.95, accel: 0.7, tempo: 1.12, atk: 1.15, dodge: 1.05, dodgeTime: 1.12, recover: 1.3, stamCost: 1.15, regen: 0.8, take: 0.82, block: 0.75, steady: 1.4, push: 0.55, stun: 0.75 },
+      // flight: rebounds before you must land, gravity and push (px/s), speed in the air (× sprint), speed of a rebound with Dodge, seconds on the ground to get the rebounds back, stamina of each one
+      air: { bounces: 3, gravity: 430, up: 130, fly: 1.22, dash: 250, refill: 0.6, cost: 4 },
+      // after it runs out (full) or when you stop it yourself (early): slower and weaker, but you can still fight
+      spent: { full: 8, early: 3, speed: 0.85, atk: 0.88, stRegen: 0.55 },
+      on: { wu: 1.42, act: .1, rec: .5 }, off: { wu: .18, act: .1, rec: .5 },
+      moves: [
+        // rig: speed, dist, back = the fist; lead = its centre, size = what it touches, wide = everyone this close is hit too. breaks = goes through a raised guard
+        M('Gomu Gomu no Kong Gun', 'The fist sinks into the forearm like a spring, then it is let go. Breaks guards and throws one enemy very far.', 'konggun', 'parts2', 390, [.66, 2, .5], 26, 170, 7, { parts: 'kong', short: 'Kong Gun', icon: 'bm_kong', knock: 200, breaks: 1, cam: 12, rig: { speed: 980, dist: 96, back: 420, stop: .12, size: 13, lead: 17, wide: 13 } }),
+        // rig: dist = length of the leap, size = the soles
+        M('Gomu Gomu no Rhino Schneider', 'Both legs fold, then you leave like an arrow, soles first. Light enemies are swept away, heavy ones and walls stop you.', 'rhino', 'parts2', 360, [.56, .42, .66], 34, 180, 10, { parts: 'rhino', short: 'Rhino Schneider', icon: 'bm_rhino', knock: 170, breaks: 1, cam: 18, rig: { dist: 150, size: 13 } }),
+        // rig: wave = radius of the shockwave, share = its damage compared to the fist
+        M('Gomu Gomu no King Kong Gun', 'All the air in one arm. Very slow, very expensive, and nothing you have hits harder. If you miss, you are open.', 'kingkong', 'parts2', 760, [1.35, 2, 1.15], 62, 300, 34, { parts: 'king', short: 'King Kong Gun', icon: 'bm_king', knock: 200, breaks: 1, cam: 26, rig: { speed: 760, dist: 122, back: 300, stop: .24, size: 27, lead: 31, wide: 32, wave: 92, share: .3 } })] },
+    { id: 'snakeman', gear: 4, name: 'Gear 4: Snakeman', short: 'Snakeman', role: 'Speed and pursuit', tier: 3, haki: true, ready: false, color: '#b060e0', look: 'Lean body, hair standing up in spikes, Haki on the arms and legs. Punches that turn in the air. Jet Culverin, Black Mamba, King Cobra. Its own way to unlock it: Observation Haki, trajectories, quick combos.' },
+    // later: Tankman (enormous round body, defence and counterattacks: Belly Guard, Cannonball, Full Tank Slam)
     { id: 'gear5', name: 'Gear 5', tier: 4, awakening: true, ready: false, look: 'Clothes and hair turn white, accessories purple, a ring of cloud around shoulders and head. Cartoon physics, rubber ground. Dawn Rocket, Dawn Gatling, Bajrang Gun.' },
   ];
+  // HOW TO UNLOCK BOUNCEMAN: the quest "The Weight of Haki", given by Old Morrow. Every number can be changed here.
+  // level = character level · mastery = share of the full Gomu mastery · gear3 = hits landed in Gear 3 (rank 5 = the last number) · wil = Willpower for Armament Haki, level 2
+  // newWorld: the New World is not in the game yet, so for now this step is skipped
+  const UNLOCK = { bounceman: { level: 40, mastery: 0.6, gear3: [10, 25, 45, 70, 100], wil: 18, newWorld: false, trial: { armed: 3, hits: 8, time: 60, timing: 3 }, ring: 130 } };
   // damage of an ability = dmg × (base + Willpower·wil + level·lv)
   const FRUIT_SCALE = { base: 0.72, wil: 0.022, lv: 0.006 };
 
@@ -181,5 +208,5 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 4, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();
