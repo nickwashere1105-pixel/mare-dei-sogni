@@ -119,6 +119,7 @@ window.ANIMS = (() => {
     giantgatling: [[0, {}], [1, { lean: 1, crouch: 5, wide: 10 }], [1.72, { lean: 3, crouch: 4, wide: 10 }], [1.86, { lean: -4, crouch: 6, wide: 10 }], [1.93, { lean: 7, crouch: 2, wide: 12 }], [2.2, { lean: 5, crouch: 4, wide: 9 }], [2.6, { lean: 2, crouch: 5, wide: 6 }], [3, {}]],
     // Gear 4 Bounceman: bound.js draws the body, here only the first moment of the transformation
     bouncemanon: [[0, {}], [0.12, { lean: -1, crouch: 2, wide: 6 }], [0.4, { lean: -3, crouch: 4, wide: 9 }], [1, { crouch: 4, wide: 9 }], [3, {}]], bouncemanoff: [[0, {}], [3, {}]], konggun: [[0, {}], [3, {}]], rhino: [[0, {}], [3, {}]], kingkong: [[0, {}], [3, {}]],
+    snakemanon: [[0, {}], [0.2, { lean: 1, crouch: 3, wide: 7 }], [0.5, { lean: 2, crouch: 5, wide: 9 }], [3, {}]], snakemanoff: [[0, {}], [3, {}]], jetculverin: [[0, {}], [3, {}]], blackmamba: [[0, {}], [3, {}]], kingcobra: [[0, {}], [3, {}]],
     // Bara Bara no Mi: the body that stays behind while its parts fly
     barapunch: [[0, {}], [0.55, { r: [-3, -5], l: [5, 4], lean: -2, crouch: 1, wide: 3 }], [1, { r: [-7, -1], l: [6, 3], lean: -4, crouch: 3, wide: 5 }], [1.06, { r: [10, 2], l: [-4, 6], lean: 5, crouch: 1, wide: 6 }], [2, { r: [10, 2], l: [-4, 6], lean: 4, crouch: 1, wide: 5 }], [2.3, { r: [6, 5], l: [1, 7], lean: -1, crouch: 1, wide: 3 }], [3, {}]],
     baraescape: [[0, {}], [3, {}]],

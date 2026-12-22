@@ -78,6 +78,15 @@ window.COMBAT = (() => {
         look: { skin: 1, hair: 'short', hairColor: 1, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'jacket', clothColor: 5, clothHex: '#f0f3f6', trimHex: '#2f5fae', pantsHex: '#2f4f8e', acc: 'scarf' } },
     },
     // the heavyweight trial of Old Morrow. guard = share of the damage that gets through while he is on his guard; mass = how hard he is to push
+    // enemies that read your attacks. evade: every cd seconds at most, when a fist comes closer than see, they dash sideways (v) and cannot be touched for t seconds. chain = dodges in a row before they need to rest, again = how often they manage the next one
+    swift: {
+      loot: 'scamp', name: 'Swift', bounty: 0, weak: true, hp: 4000, dmg: 14, poise: 60, poiseRegen: 1, speed: 88, detect: 600, attackRange: 24, windup: 0.6, active: 0.1, recover: 0.5, cooldown: 2.2, defense: 10, reach: 24, arc: 90, r: 6, noHeavy: true, keep: 150, evade: { cd: 1.3, see: 62, v: 620, t: 0.16 },
+      sprite: { gender: 'andro', body: 'slim', age: 'young', race: 'human', weapon: 'staff', anim: 'sweep', look: { skin: 2, hair: 'buzz', hairColor: 3, eye: 1, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'wrap', clothColor: 0, clothHex: '#c8b890', pantsHex: '#6a5a3a', acc: 'headband' } },
+    },
+    sable: {
+      loot: 'brute', name: 'Sable, the Uncatchable', bounty: 0, hp: 1500, dmg: 44, poise: 90, poiseRegen: 2, speed: 98, detect: 600, attackRange: 26, windup: 0.34, active: 0.1, recover: 0.62, cooldown: 0.8, defense: 14, reach: 30, arc: 110, r: 7, noHeavy: true, evade: { cd: 1.5, see: 78, v: 760, t: 0.2, chain: 2, again: 0.5, counter: 1 },
+      sprite: { gender: 'fem', body: 'slim', age: 'adult', race: 'human', weapon: 'daggers', anim: 'flurry', look: { skin: 3, hair: 'bob', hairColor: 0, eye: 5, face: 'sharp', scar: 'nose', tattoo: 'none', beard: 'none', clothes: 'leather', clothColor: 0, clothHex: '#2a2a38', pantsHex: '#1c1c28', acc: 'scarf' } },
+    },
     gorm: {
       loot: 'brute', name: 'Gorm, the Anchor', bounty: 0, hp: 1900, dmg: 78, poise: 150, poiseRegen: 3, speed: 38, detect: 600, attackRange: 40, windup: 0.85, active: 0.16, recover: 1.05, cooldown: 1.3, defense: 34, reach: 48, arc: 130, r: 11, guard: 0.35, mass: 3, scale: 1.4,
       sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'titan', weapon: 'greatsword', anim: 'heavy',
@@ -185,14 +194,31 @@ window.COMBAT = (() => {
         M('Gomu Gomu no Rhino Schneider', 'Both legs fold, then you leave like an arrow, soles first. Light enemies are swept away, heavy ones and walls stop you.', 'rhino', 'parts2', 360, [.56, .42, .66], 34, 180, 10, { parts: 'rhino', short: 'Rhino Schneider', icon: 'bm_rhino', knock: 170, breaks: 1, cam: 18, rig: { dist: 150, size: 13 } }),
         // rig: wave = radius of the shockwave, share = its damage compared to the fist
         M('Gomu Gomu no King Kong Gun', 'All the air in one arm. Very slow, very expensive, and nothing you have hits harder. If you miss, you are open.', 'kingkong', 'parts2', 760, [1.35, 2, 1.15], 62, 300, 34, { parts: 'king', short: 'King Kong Gun', icon: 'bm_king', knock: 200, breaks: 1, cam: 26, rig: { speed: 760, dist: 122, back: 300, stop: .24, size: 27, lead: 31, wide: 32, wave: 92, share: .3 } })] },
-    { id: 'snakeman', gear: 4, name: 'Gear 4: Snakeman', short: 'Snakeman', role: 'Speed and pursuit', tier: 3, haki: true, ready: false, color: '#b060e0', look: 'Lean body, hair standing up in spikes, Haki on the arms and legs. Punches that turn in the air. Jet Culverin, Black Mamba, King Cobra. Its own way to unlock it: Observation Haki, trajectories, quick combos.' },
+    { id: 'snakeman', gear: 4, name: 'Gear 4: Snakeman', short: 'Snakeman', role: 'Speed and pursuit', tier: 3, haki: true, ready: true, quest: 'snakeman', color: '#c050e8',
+      look: 'Lean body, hair standing up in spikes, Haki on the arms and legs. Punches that turn in the air. Jet Culverin, Black Mamba, King Cobra.',
+      info: 'Python: your fists look for the enemy by themselves, turn at sharp angles in the air and get faster at every corner. You are the quickest you can be, but blows hurt more and nothing protects you while an attack is in the air. When it ends you are worn out for a while.',
+      cost: 40, dur: 28, cd: 26, warn: 6, heat: { stun: 1.1, cd: 36 },
+      mods: { speed: 1.42, accel: 2.8, tempo: 0.74, dodge: 1.5, dodgeTime: 0.6, iframes: 0.8, recover: 0.45, stamCost: 1.15, regen: 0.85, take: 1.12 },
+      spent: { full: 8, early: 3, speed: 0.85, atk: 0.88, stRegen: 0.55 },
+      on: { wu: 1.0, act: .1, rec: .32 }, off: { wu: .14, act: .08, rec: .42 },
+      // mastery of the form: hits needed for rank 1-5. 2: shorter lines, so it turns more often · 3: reads movement better · 4: more speed per corner (same top speed) · 5: one more correction for King Cobra
+      ranks: [15, 40, 80, 140, 220],
+      // PYTHON settings of each move. range = how far it looks for a target · v0, gain, vmax = first speed, multiplier at every corner, top speed (px/s) · leg, min = longest and shortest straight line · turns = corners at most · dist, life = path and time at most
+      // zig = angle of the corners, bend = sharpest turn allowed (degrees) · predict = how much it aims ahead of a moving enemy (0-1) · close = from here it goes straight for the target · reacq = it gives up beyond this distance · back = speed of the return · stop = pause on the hit · max = safety limit of the whole attack
+      moves: [
+        M('Gomu Gomu no Jet Culverin', 'One fist that never stops looking for its target: every corner makes it faster. Rocks stop it, and it can run out of corners.', 'jetculverin', 'parts2', 235, [.36, 2, .28], 20, 60, 4.5, { parts: 'culverin', short: 'Jet Culverin', icon: 'sn_culverin', knock: 90, cam: 10, rig: { size: 15 }, python: { mode: 'predictive', range: 310, v0: 440, gain: 1.28, vmax: 1500, leg: 74, min: 34, turns: 6, dist: 760, life: 1.5, zig: 46, bend: 145, predict: .6, close: 62, reacq: 340, back: 1900, stop: .08, max: 2.2 } }),
+        // rig: n = punches, gap → gap2 = time between them, last… = the two final fists together
+        M('Gomu Gomu no Black Mamba', 'Fourteen punches from every side, each with its own corners, on up to three enemies. Then both fists at once.', 'blackmamba', 'parts2', 30, [.42, 2.2, .5], 42, 10, 14, { parts: 'mamba', short: 'Black Mamba', icon: 'sn_mamba', knock: 5, hits: 16, rig: { n: 14, gap: .13, gap2: .06, size: 12, last: 3.4, lastStag: 60, lastKnock: 90 }, python: { mode: 'assisted', range: 220, v0: 620, gain: 1.36, vmax: 1500, leg: 54, min: 26, turns: 4, dist: 430, life: .6, zig: 54, bend: 150, predict: .35, close: 46, reacq: 250, back: 2600, stop: .03, max: 3.4 } }),
+        M('Gomu Gomu no King Cobra', 'The arm goes all the way around the enemy, faster at every corner, opens like the hood of a cobra and strikes. If it misses, you are open.', 'kingcobra', 'parts2', 600, [.9, 2, .95], 58, 200, 30, { parts: 'cobra', short: 'King Cobra', icon: 'sn_cobra', knock: 150, breaks: 1, cam: 20, rig: { size: 34 }, python: { mode: 'loop', range: 270, v0: 460, gain: 1.24, vmax: 1800, leg: 90, min: 40, turns: 8, dist: 1700, life: 2.6, zig: 40, bend: 170, predict: .8, close: 90, reacq: 420, back: 1700, stop: .2, max: 3.8 } })] },
     // later: Tankman (enormous round body, defence and counterattacks: Belly Guard, Cannonball, Full Tank Slam)
     { id: 'gear5', name: 'Gear 5', tier: 4, awakening: true, ready: false, look: 'Clothes and hair turn white, accessories purple, a ring of cloud around shoulders and head. Cartoon physics, rubber ground. Dawn Rocket, Dawn Gatling, Bajrang Gun.' },
   ];
   // HOW TO UNLOCK BOUNCEMAN: the quest "The Weight of Haki", given by Old Morrow. Every number can be changed here.
   // level = character level · mastery = share of the full Gomu mastery · gear3 = hits landed in Gear 3 (rank 5 = the last number) · wil = Willpower for Armament Haki, level 2
   // newWorld: the New World is not in the game yet, so for now this step is skipped
-  const UNLOCK = { bounceman: { level: 40, mastery: 0.6, gear3: [10, 25, 45, 70, 100], wil: 18, newWorld: false, trial: { armed: 3, hits: 8, time: 60, timing: 3 }, ring: 130 } };
+  const UNLOCK = { bounceman: { level: 40, mastery: 0.6, gear3: [10, 25, 45, 70, 100], wil: 18, newWorld: false, trial: { armed: 3, hits: 8, time: 60, timing: 3 }, ring: 130 },
+    // Snakeman has its own road: the quest "The Uncatchable", given by Sister Wren. obs = Willpower for Observation Haki, level 3 (less than the Supreme King's, which is never needed)
+    snakeman: { level: 45, mastery: 0.75, wil: 20, newWorld: false, watch: { dodges: 5, hits: 8 }, python: { redirect: 5, fast: 3, clean: 4 }, ring: 130 } };
   // damage of an ability = dmg × (base + Willpower·wil + level·lv)
   const FRUIT_SCALE = { base: 0.72, wil: 0.022, lv: 0.006 };
 
