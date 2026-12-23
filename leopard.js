@@ -110,11 +110,16 @@ window.HYB = (() => {
   const BW = 200, BH = 170, OX = 100, OY = 122, cv = document.createElement('canvas'); cv.width = BW; cv.height = BH; const cx2 = cv.getContext('2d'), im = cx2.createImageData(BW, BH), px = new Uint32Array(im.data.buffer);
   const put = (x, y, c) => { if (x >= 0 && y >= 0 && x < BW && y < BH) px[y * BW + x] = c; };
   // a shape that follows a line of points. wf(t) = width, cf(t, v, sh, X, Y) = colour (v: -1 left … 1 right looking from the first point to the last; sh: -1 lit … 1 in shadow)
+  const ND = new Float64Array(BW * BH), NT = new Float64Array(BW * BH), NV = new Float64Array(BW * BH), NS = new Float64Array(BW * BH);
   function tube(pts, wf, cf, ink = 1) {
     let len = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], dx = pts[i][0] - ax, dy = pts[i][1] - ay, l = Math.hypot(dx, dy) || .001; seg.push([ax, ay, dx / l, dy / l, l, len]); len += l; }
     let mw = 0; for (let i = 0; i <= 10; i++) mw = Math.max(mw, wf(i / 10)); mw = mw / 2 + 2; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
     x0 = Math.max(0, Math.floor(x0 - mw)); x1 = Math.min(BW - 1, Math.ceil(x1 + mw)); y0 = Math.max(0, Math.floor(y0 - mw)); y1 = Math.min(BH - 1, Math.ceil(y1 + mw));
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { let bd = 1e9, bt = 0, bv = 0, bx = 0, by = 0, bh = 1; for (const s of seg) { const rx = x - s[0], ry = y - s[1], u = clamp(rx * s[2] + ry * s[3], 0, s[4]), ox = rx - s[2] * u, oy = ry - s[3] * u, d = Math.hypot(ox, oy), t = (s[5] + u) / len, h = wf(t) / 2; if (d - h < bd) { bd = d - h; bt = t; bh = h; bv = (-s[3] * rx + s[2] * ry); bx = ox; by = oy; } } if (bd <= 0) { const c = cf(bt, clamp(bv / bh, -1, 1), (bx * .45 + by * .8) / bh, x, y); if (c) px[y * BW + x] = c; } else if (ink && bd <= 1.05) px[y * BW + x] = INK32; }
+    // each piece only looks at the pixels near it, then every pixel takes the piece that is closest
+    for (let y = y0; y <= y1; y++) ND.fill(1e9, y * BW + x0, y * BW + x1 + 1);
+    for (const s of seg) { const ex = s[0] + s[2] * s[4], ey = s[1] + s[3] * s[4], X0 = Math.max(x0, Math.floor(Math.min(s[0], ex) - mw)), X1 = Math.min(x1, Math.ceil(Math.max(s[0], ex) + mw)), Y0 = Math.max(y0, Math.floor(Math.min(s[1], ey) - mw)), Y1 = Math.min(y1, Math.ceil(Math.max(s[1], ey) + mw));
+      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const rx = x - s[0], ry = y - s[1], u = clamp(rx * s[2] + ry * s[3], 0, s[4]), ox = rx - s[2] * u, oy = ry - s[3] * u, d = Math.hypot(ox, oy), n = y * BW + x; if (d - mw >= ND[n]) continue; const t = (s[5] + u) / len, h = wf(t) / 2; if (d - h < ND[n]) { ND[n] = d - h; NT[n] = t; NV[n] = (-s[3] * rx + s[2] * ry) / h; NS[n] = (ox * .45 + oy * .8) / h; } } }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const n = y * BW + x, q = ND[n]; if (q <= 0) { const c = cf(NT[n], clamp(NV[n], -1, 1), NS[n], x, y); if (c) px[n] = c; } else if (ink && q <= 1.05) px[n] = INK32; }
     return len;
   }
   // fur: golden, dark open rings, pale on the inside of the limb (inn = which side), and it spreads with k
@@ -195,7 +200,7 @@ window.HYB = (() => {
     return { X, Y, eye: [X + (eye[0] - OX) * S, Y + (eye[1] - OY) * S] };
   }
   // copies of the last moments
-  function echoes(ctx, p, now, fast, lv, S, before) { const E = p.hye = p.hye || { i: 0, last: 0, list: Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = BW; c.height = BH; return { c, x: c.getContext('2d'), t: -1e9 }; }) }; if (before) { for (const e of E.list) { const q = (now - e.t) / (190 + lv * 30); if (q < 0 || q >= 1) continue; ctx.globalAlpha = (.34 + .07 * lv) * (1 - q); ctx.drawImage(e.c, Math.round(e.X - OX * S), Math.round(e.Y - OY * S), BW * S, BH * S); } ctx.globalAlpha = 1; return; } if (!fast || now - E.last < 40) return; E.last = now; const e = E.list[E.i = (E.i + 1) % 6]; e.t = now; e.X = Math.round(p.x); e.Y = Math.round(p.y - (p.z || 0)); e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, BW, BH); e.x.drawImage(cv, 0, 0); e.x.globalCompositeOperation = 'source-atop'; e.x.fillStyle = lv > 2 ? 'rgba(214,74,10,.86)' : 'rgba(196,120,16,.82)'; e.x.fillRect(0, 0, BW, BH); }
+  function echoes(ctx, p, now, fast, lv, S, before, tint) { const E = p.hye = p.hye || { i: 0, last: 0, list: Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = BW; c.height = BH; return { c, x: c.getContext('2d'), t: -1e9 }; }) }; if (before) { for (const e of E.list) { const q = (now - e.t) / (190 + lv * 30); if (q < 0 || q >= 1) continue; ctx.globalAlpha = (.34 + .07 * lv) * (1 - q); ctx.drawImage(e.c, Math.round(e.X - OX * S), Math.round(e.Y - OY * S), BW * S, BH * S); } ctx.globalAlpha = 1; return; } if (!fast || now - E.last < 40) return; E.last = now; const e = E.list[E.i = (E.i + 1) % 6]; e.t = now; e.X = Math.round(p.x); e.Y = Math.round(p.y - (p.z || 0)); e.x.globalCompositeOperation = 'source-over'; e.x.clearRect(0, 0, BW, BH); e.x.drawImage(cv, 0, 0); e.x.globalCompositeOperation = 'source-atop'; e.x.fillStyle = tint || (lv > 2 ? 'rgba(214,74,10,.86)' : 'rgba(196,120,16,.82)'); e.x.fillRect(0, 0, BW, BH); }
 
   // ================= claw trails: wider and hotter than the human ones =================
   const T1 = (p, u, n = 4, g = 4.2, w = 1.4) => ({ p, u, n, g, w }), TR = {
@@ -237,5 +242,7 @@ window.HYB = (() => {
       if (m.x[0] && T < SV.toss) { const [a, b] = c(), k = T > SV.toss - .2 ? 1 - (T - SV.toss + .2) / .2 * .5 : 1; g.hold(v, p.x + a * 25 * k * S, p.y + b * 23 * k * S + 1); } const far = Math.hypot(v.x - p.x, v.y - p.y) > (R.reach + 26) * S + v.r;
       if (T >= SV.bite + .01) once('bite', () => { if (far) return; g.snapJaw(); g.hit(v, { ...m, m: m.bad ? R.weak : 1, stag: 40, knock: 3 }, p.face); g.clawHit(v, p.face, 'bite'); if (m.bad) g.say(v, 'DEVOURED'); g.momentum(8); }); if (T >= SV.toss - .18) once('wind', () => g.growl(1)); if (T >= SV.toss + .03) once('toss', () => { m.x[0] = 0; if (far || v.alive === false) return; g.whoosh(1); g.hit(v, { ...m, m: R.toss, stag: 90, knock: R.throw }, p.face); g.clawHit(v, p.face, 'cross'); g.crack(p.x + c()[0] * 18, p.y + c()[1] * 14, 1); }); }
   }
-  return { ST, POSE, SET, MOVES, BA, SV, ON, pick, stance, frame, kOf, draw, echoes, trails, aura, palette, tick };
+  // the brushes of this painter: dragon.js paints its own body with them, on the same sheet of paper
+  const kit = { BW, BH, OX, OY, cv, cx2, im, px, put, tube, plain, bones, blit, data, c32, mul, INK32 };
+  return { ST, POSE, SET, MOVES, BA, SV, ON, pick, stance, frame, kOf, draw, echoes, trails, aura, palette, tick, kit };
 })();

@@ -7,7 +7,7 @@ window.SEIRYU = (() => {
   const AZ = ['#ffffff', '#cfe9ff', '#62b4f2', '#1f62b8', '#0e2f66'], HK = ['#ffffff', '#e4d4ff', '#9a7ae0', '#4a2c86', '#1c1030'], pal = (h) => (h ? HK : AZ);
 
   // ================= poses: upright, chest open, nothing to hide from =================
-  const ST = { h: [0, 10.2], ln: 7, R: [8, 7, 19], L: [12, -5, 22], A: [-7, 4, 0], B: [7, -4, 0], tn: 0, z: 0, hd: .4 };
+  const ST = { h: [0, 11.5], ln: 7, R: [8, 7, 20], L: [12, -5, 23], A: [-5.5, 4, 0], B: [6, -4, 0], tn: 0, z: 0, hd: .4 };
   const P = (o) => full(o, ST);
   const POSE = {
     // 1. Dragon Knuckle: the weight goes from the back heel to the shoulder to the knuckles, in one line
@@ -25,10 +25,16 @@ window.SEIRYU = (() => {
     // after a parry or a dodge: the back of the left fist, thrown from the hip
     answer: [[0, {}], [1, { h: [-1, 8.6], ln: 12, R: [9, 7, 20], L: [4, 10, 20], A: [-7, 4, 0], B: [7, -4, 0], tn: -.5 }], [1.4, { h: [6, 8.8], ln: 16, R: [0, 9, 18], L: [23, -5, 25], A: [-10, 5, 0], B: [12, -4, 0], tn: .16, hd: 1 }], [2.1, { h: [7, 8.6], ln: 16, R: [-3, 9, 17], L: [15, -17, 23], A: [-10, 5, 0], B: [12, -4, 0], tn: .4, hd: 1 }], [3, {}]],
   };
+  // One whole stride, t = 0-1 (it follows the ground really covered: see motion in game.js). A foot on the ground moves back at the speed of the body, so it never slides; in the air it catches up.
+  // Three gaits: a calm walk (hips high, legs almost straight, arms low), a jog (elbows bent), Heavy Sprint (long flights, chest forward)
+  const GAITS = { walk: { hold: .6, r: 9.4, lift: 3.2, kick: 1.4, h: 11.7, dip: .55, fly: 0, ln: 3, arm: 6.2, hand: 11.6, up: 2.4, wide: 7.4, bent: 0, sw: 1, tw: .3 }, jog: { hold: .43, r: 9.6, lift: 5.4, kick: 5, h: 11, dip: 1.1, fly: 1.1, ln: 10, arm: 7.4, hand: 16, up: 4.4, wide: 7, bent: 3.4, sw: .8, tw: .42 }, sprint: { hold: .34, r: 11.4, lift: 6.8, kick: 8, h: 10.5, dip: 1.3, fly: 2.1, ln: 22, arm: 9.6, hand: 17, up: 6.6, wide: 6.6, bent: 4, sw: .7, tw: .55 } };
+  function stride(mode, t, st) {
+    const G = GAITS[mode === 'walk' ? 'walk' : st.fast ? 'sprint' : 'jog'], foot = (q) => { q = ((q % 1) + 1) % 1; if (q < G.hold) return [G.r * (1 - 2 * q / G.hold), 0]; const u = (q - G.hold) / (1 - G.hold), e = u * u * (3 - 2 * u); return [lerp(-G.r, G.r, e) - G.kick * S_(Math.min(1, u * 1.7) * PI) * .5, G.lift * S_(PI * Math.min(1, u ** .8)) + G.kick * .5 * S_(Math.min(1, u * 1.6) * PI)]; };
+    const a = foot(t), b = foot(t + .5), w = C_((t - .02) * TAU), two = (t * 2) % 1, low = C_((two - .1) * TAU), hands = (s) => { const f = -s * w, fw = f * G.arm + G.bent, q = st.flat ? .25 : 1; return [fw, s * (G.wide - Math.max(0, f) * 1.6 * q), (st.flat ? Math.min(G.hand, 14.5) : G.hand) + Math.max(0, f) * G.up * q + (f < 0 ? -f * (G.bent ? 1.4 : .5) : 0)]; };
+    return P({ h: [1 + G.ln * .04, G.h - G.dip * (.5 + .5 * low)], ln: G.ln, z: G.fly * Math.max(0, -low), A: [a[0], 3.4, a[1]], B: [b[0], -3.4, b[1]], R: hands(1), L: hands(-1), tn: w * -.1, hd: .3 + G.ln * .05, sw: -S_(t * TAU) * G.sw, tw: -w * G.tw }); }
   function stance(mode, t, st = {}) {
-    if (mode === 'alert') { const b = S_(t * 2.1), w = S_(t * .9); return P({ h: [w * .6, 10.2 + b * .45], ln: 7 - b * 1.4, R: [8, 7 + b * .4, 19 + b * .9], L: [12, -5 - b * .3, 22 + b * .7] }); } // the chest fills, the fists do not move from their place
-    if (mode === 'walk') { const p = t * TAU / .86, f = (q) => [8 * C_(q), 0, Math.max(0, -S_(q)) * 3.2], a = f(p), b = f(p + PI); return P({ h: [0, 9.8 + .9 * Math.abs(S_(p))], ln: 8, A: [a[0], 4, a[2]], B: [b[0], -3, b[2]], R: [5 - a[0] * .55, 7, 16], L: [6 - b[0] * .55, -6, 17], tn: C_(p) * .12 }); }
-    if (mode === 'run') { const fast = st.fast ? 1 : 0, p = t * TAU / (fast ? .46 : .54), r = 11.5 + 3.5 * fast, f = (q) => { const c = C_(q), u = -S_(q); return [r * c + 1, 0, u > 0 ? (6 + 3 * fast) * u + (c < 0 ? 3 * u : 0) : 0]; }, a = f(p), b = f(p + PI), hit = Math.max(0, C_(p * 2)); return P({ h: [2, 9.8 - 1.8 * hit], ln: 15 + 13 * fast, z: (1.2 + 1.4 * fast) * (1 - hit), A: [a[0], 4, a[2]], B: [b[0], -3, b[2]], R: [4 - a[0] * 1.02, 7, 17 + Math.max(0, -a[0]) * .7], L: [4 - b[0] * 1.02, -6, 17 + Math.max(0, -b[0]) * .7], tn: C_(p) * .2, hd: 1 + fast }); } // Heavy Sprint: big arms, long steps, the ground answers
+    if (mode === 'alert') { const b = S_(t * 2.1), w = S_(t * .9); return P({ h: [w * .6, 11.5 + b * .4], ln: 7 - b * 1.4, R: [8, 7 + b * .4, 20 + b * .9], L: [12, -5 - b * .3, 23 + b * .7] }); } // the chest fills, the fists do not move from their place
+    if (mode === 'walk' || mode === 'run') return stride(mode, t, st);
     if (mode === 'jump') return P({ h: [1, 11.8], ln: 10, R: [4, 10, 31], L: [12, -8, 28], A: [-9, 5, 0], B: [5, -4, 8] });
     if (mode === 'fall') return P({ h: [0, 11.4], ln: 4, R: [-3, 14, 29 + S_(t * 13)], L: [6, -14, 29 - S_(t * 13)], A: [-4, 5, 2], B: [6, -5, 4] });
     if (mode === 'land') { const k = clamp(t / .42, 0, 1), q = inOut((k - .32) / .68); return mixP(P({ h: [1, 4.6], ln: 32, R: [9, 11, 8], L: [11, -10, 10], A: [-9, 8, 0], B: [8, -7, 0], hd: 1 }), P({}), q); } // Heavy Landing: on both feet
@@ -138,5 +144,5 @@ window.SEIRYU = (() => {
     if (m.parts === 'szcrush') { once('pull', () => g.snd('pull')); if (p.t < m.wu * .8) { aim(70); return; } if (T >= .03) once('hit', () => { const t = find(R.reach * S, R.half), [a, b] = c(); if (t) { g.hit(t, m, 'crush', lv, p.face); m.n = 1; } else { m.rec *= R.whiff; g.snd('miss'); g.fx('thunder', p.x + a * 26 * S, p.y + b * 22 * S - 21, p.face); } g.things(p.x + a * 24, p.y + b * 20, 24, 2); }); return; }
     if (m.parts === 'szwave') { once('dread', () => g.snd('dread')); if (T >= .02) once('hit', () => { g.snd('wave'); g.wave(p.x, p.y, (R.radius + g.far(lv)) * S, m, lv); }); }
   }
-  return { ST, POSE, SET, MOVES, pick, stance, frame, impact, front, gather, trail, presence, tick, play, init: (s) => { SX = s; }, AZ };
+  return { ST, POSE, SET, MOVES, pick, stance, frame, impact, front, gather, trail, presence, tick, play, init: (s) => { SX = s; }, AZ, brush: { px, ray, spike, arc, scales, pal } };
 })();
