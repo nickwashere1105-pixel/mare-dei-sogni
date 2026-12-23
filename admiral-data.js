@@ -12,8 +12,11 @@ window.ADMIRAL_DATA = (() => {
     near: 46, keep: [0, 170, 60, 110],                     // how far she likes to be, by phase
     gap: [0, [1, 1.7], [.55, 1.05], [.4, .8]],             // seconds between two techniques, by phase
     speed: [0, 40, 66, 92], accel: { time: 100, wu: .8, gap: .6 }, // phase 3: after this many seconds her warnings and pauses are this much shorter, never less
-    sea: .06, crash: 14, respawn: 9,                       // share of health lost when a kick throws you into the sea (it never kills); damage against a container; seconds before a fallen friend is back in the fight
-    reward: { coins: 4000, bounty: 30e6, items: [['lightinsignia', 1], ['lightdossier', 1], ['bigmedkit', 2]] },
+    sea: .06, crash: 14, respawn: 9, respawnAlone: 4,                     // share of health lost when a kick throws you into the sea (it never kills); damage against a container; seconds before a fallen friend is back in the fight
+    falls: 3,                                              // how many times the crew can fall, all together, in one fight: at the last one the fight is lost
+    flasks: 2,                                             // healing flasks given back to each pirate when a phase begins (never above what a pirate can carry)
+    parry: .012, clone: .004,                              // what a parry and a broken clone are worth in the count of who did what, as a share of her health
+    reward: { coins: 4000, bounty: 30e6 /* for whoever did the most: the others get their share of it */, items: [['lightinsignia', 1], ['lightdossier', 1], ['bigmedkit', 2]] },
   };
   const PHASES = [null, { name: 'The Yellow Monkey', mood: 'Relaxed' }, { name: 'The Light Blade', mood: 'Focused' }, { name: 'The Speed of Light', mood: 'Serious' }];
 
@@ -58,7 +61,7 @@ window.ADMIRAL_DATA = (() => {
     1: { miss: ['That was close. Well… not really.', 'Were you aiming at me?'], dodge: ['Scary.', 'Oh dear, how scary.'], laser: ['Please don’t move.', 'This will only take a moment.'], haki: ['Oh? You can touch me. How troublesome.'], hold: ['Well, aren’t you persistent?'], hurt: ['That’s quite unexpected.'], heal: ['Take your time. I have all day.'], idle: ['Is it lunch time yet?', 'They told me this would be paperwork.'], light: ['You are hitting sunshine, dear.'] },
     2: { miss: ['Over here.', 'You blinked.'], dodge: ['Almost.', 'Scary.'], laser: ['Stand still, please.'], haki: ['That one stung a little.'], hold: ['Still standing? My, my.'], hurt: ['This uniform was new.'], heal: ['No, no. Not now.'], clones: ['Which of me would you like?', 'Do pick one.'], idle: ['Mind the edge.'], light: ['Light has no bones to break.'] },
     3: { miss: ['Too slow.', 'I left a while ago.'], dodge: ['No.'], laser: ['Don’t move.'], haki: ['You have learned something today.'], hold: ['Persistent to the end.'], hurt: ['Oh dear. That one counted.'], heal: ['Not at this speed.'], clones: ['All of me, then.'], idle: ['Have you ever been kicked at the speed of light?'], light: ['You cannot cut the morning.'], low: ['My, my… you’ve actually made me work.'] },
-    two: ['Oh? You’ve actually managed to touch me.', 'I suppose a little exercise wouldn’t hurt.'], three: ['Oh dear… I suppose I should stop playing around.', 'I was hoping to finish this without making a mess.'], ult: ['Let’s finish this, shall we?'], ultEnd: ['Still there? How very troublesome.'], end: ['Well… that became rather troublesome.', 'Enjoy your little victory. Next time I may not be quite so patient.'], down: ['Good night.', 'That is one less on my desk.'],
+    two: ['Oh? You’ve actually managed to touch me.', 'I suppose a little exercise wouldn’t hurt.'], three: ['Oh dear… I suppose I should stop playing around.', 'I was hoping to finish this without making a mess.'], ult: ['Let’s finish this, shall we?'], ultEnd: ['Still there? How very troublesome.'], end: ['Well… that became rather troublesome.', 'Enjoy your little victory. Next time I may not be quite so patient.'], lost: ['Three times, now. I think that will do.', 'Do rest. All of you. Good night.'], down: ['Good night.', 'That is one less on my desk.'],
   };
   return { CFG, PHASES, MOVES, COMBOS, LINES };
 })();

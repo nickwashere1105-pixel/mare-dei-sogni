@@ -152,18 +152,57 @@ window.ANIMS = (() => {
     const b = Math.sin(t / (o.bounce ? 150 : 420));
     if (p === 'idle' || p === 'aim') { o.r[1] += b * 0.7; o.l[1] += b * 0.7; if (o.ang != null) o.ang += b * 2; if (o.angL != null) o.angL -= b * 2; if (o.sway) o.lean = (o.lean || 0) + Math.sin(t / 520) * 1.6; if (o.bounce) o.bob = b > 0 ? 1 : 0; else o.bob = b > 0.55 ? 1 : 0; }
     if (p === 'walk' || p === 'run') { const f = Math.floor(t / (p === 'run' ? 95 : 140)) % 4; o.leg = [0, 1, 0, -1][f]; o.bob = f % 2; const w = [1, 0, -1, 0][f] * (p === 'run' ? 2 : 1); o.r[0] += w; o.l[0] -= w; if (p === 'run') o.stride = 1; }
+    if (p === 'roll') { o.r = [6, 9]; o.l = [5, 10]; o.lean = 4; o.crouch = 6; o.wide = 0; o.ka = o.kl = null; o.bob = 2; }
+    if (p === 'jump') { o.r = [6, -2]; o.l = [-5, -1]; o.lean = 1; o.crouch = 3; o.wide = 1; o.ka = o.kl = null; }
+    if (p === 'fall') { o.r = [7, -5]; o.l = [-6, -5]; o.lean = -1; o.crouch = 1; o.wide = 4; o.ka = o.kl = null; }
+    if (p === 'land') { o.r = [5, 10]; o.l = [-3, 10]; o.lean = 2; o.crouch = 5; o.wide = 5; o.ka = o.kl = null; }
     if (p === 'reload') { const k = Math.sin(t / 90); o.l = [o.l[0] + k * 2, o.l[1] + Math.abs(k) * 3]; }
     if (p === 'guard' && o.wheel) { o.ang = (t / 1.4) % 360; }
     if (p === 'hurt') { const sty = set.gun || set.dash ? 1 : 0; o.lean = sty ? -5 : -4; o.r = [-2, set.stance.r[1] - 4]; o.l = [-3, set.stance.l[1] - 1]; o.crouch = sty ? 1 : 3; o.wide = 3; if (o.ang != null) o.ang -= 45; if (o.angL != null) o.angL += 45; if (o.angM != null) o.angM = -10; o.ka = o.kl = null; }
     return o;
+  }
+  // ---------- walking and running, for everybody ----------
+  // m = the motion of a body: c = phase of the stride (it advances with the ground really covered, so feet never slide), v = speed, lean = push of starting and stopping, turn of the head not included
+  const CYCLE = (v) => 25 + .26 * v; // ground covered by one stride (two steps) at that speed
+  const stridePower = (v) => Math.max(0, Math.min(1.12, .2 + v * .0082)) * Math.min(1, v / 14);
+  function gait(o, m, run, side, back, kind) {
+    const a = stridePower(m.v), q = m.c * Math.PI * 2, sn = Math.sin(q), cs = Math.cos(q), busy = !['unarmed', 'knuckles'].includes(kind), two = ['staff', 'spear', 'greatsword', 'rifle', 'katana3'].includes(kind), fly = Math.max(0, Math.min(1, (m.v - 70) / 45));
+    o.ka = o.kl = null; o.leg = 0; o.stride = 0; o.crouch = Math.min(o.crouch || 0, 2); o.amp = a; o.cyc = side ? m.c : null;
+    const up = -Math.cos(2 * q - .63); o.bob = Math.max(0, -up) * a * 1.1; o.hop = Math.max(0, up) * a * (.5 + 2.1 * fly); // the weight goes down on each step; when running both feet leave the ground
+    o.lean = side ? (o.lean || 0) * a + m.lean : cs * .9 * a; // from the front the hips sway instead
+    if (o.r) { // the arm swings against the leg of its own side
+      const w = cs * a * (run ? 5.4 : 3.6), kr = busy ? .45 : 1, kl = two ? .3 : 1, trail = o.r[0] < -3 && o.l && o.l[0] < -3 ? .35 : 1;
+      if (side) { o.r = [o.r[0] - w * kr * trail, o.r[1] - Math.abs(w) * .22 * kr]; if (o.l) o.l = [o.l[0] + w * kl * trail, o.l[1] - Math.abs(w) * .22 * kl]; }
+      else { o.r = [o.r[0], o.r[1] - w * .55 * kr * trail]; if (o.l) o.l = [o.l[0], o.l[1] + w * .55 * kl * trail]; }
+      if (busy && o.ang != null) o.ang += cs * a * 5; if (o.angL != null) o.angL -= cs * a * 5;
+    }
+    o.swing = -cs * a * 1.5;
+    if (!side) { const foot = (f) => { f = ((f % 1) + 1) % 1; const pos = f < .5 ? 1 - 4 * f : -1 + 4 * (f - .5), air = f < .5 ? 0 : Math.sin((f - .5) * 2 * Math.PI); return a * (1.35 * (1 - (back ? -pos : pos)) + (2.2 + 1.6 * fly) * air); }; o.lf = [foot(m.c), foot(m.c + .5)]; o.wide = Math.min(1, o.wide || 0); }
+    return o;
+  }
+  // from one pose to the next without a jump: the pose that was on screen melts into the new one. M = the memory of one body
+  const SOFT = ['lean', 'crouch', 'wide', 'hop', 'bob', 'body', 'swing', 'amp'], near = (a, b, k) => a + (((b - a + 540) % 360 + 360) % 360 - 180) * k;
+  const TIMES = { attack: 55, hurt: 45, roll: 70, jump: 70, land: 45, guard: 80, walk: 120, run: 120, idle: 150, fall: 130 };
+  function blend(M, o, key, now) {
+    const kind = key.split(':')[0]; if (now - (M.at ?? -1e9) > 220) { M.from = null; M.key = key; } else if (key !== M.key) { M.from = M.out; M.key = key; M.t0 = M.at; M.d = TIMES[kind] || 90; }
+    M.at = now; if (M.from) {
+      const t = (now - M.t0) / M.d; if (t >= 1) M.from = null; else {
+        const k = ease(Math.max(0, t)), A = M.from, q = { ...o }; for (const h of ['r', 'l']) if (o[h] && A[h]) q[h] = [A[h][0] + (o[h][0] - A[h][0]) * k, A[h][1] + (o[h][1] - A[h][1]) * k];
+        for (const n of SOFT) q[n] = (A[n] || 0) + ((o[n] || 0) - (A[n] || 0)) * k; for (const n of ['ang', 'angL', 'angM']) if (o[n] != null && A[n] != null) q[n] = near(A[n], o[n], k);
+        if (o.cyc == null && A.cyc != null && o.ka == null && !o.lf && k < .75) { q.cyc = A.cyc; q.amp = (A.amp || 0) * (1 - k); } // the last step is finished, not cut
+        if (o.lf || A.lf) { const a = A.lf || [0, 0], b = o.lf || [0, 0]; q.lf = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+        o = q;
+      }
+    }
+    M.out = o; return o;
   }
   // Gear 2 changes how the body stands and moves, on top of any fighting style: low, leaning forward, never still
   function gear(o, p, t, kind, side, low) {
     const bare = kind === 'unarmed' || kind === 'knuckles', b = Math.sin(t / 105), up = Math.sin(t / 210); o.ka = o.ka ?? null;
     if (low) return Object.assign(o, { lean: side ? 6 : 3, crouch: 4, wide: 6, hop: 0, bob: 0, leg: 0, cyc: side ? 0 : null, lunge: 1, r: bare ? [-8, 3] : o.r, l: [-7, 5] }); // dash: flat to the ground, arms behind
     if (p === 'idle') { const foot = Math.floor(t / 420) % 7 === 5 ? 1 : 0; o.lean = (o.lean || 0) + (side ? 3 : 1); o.crouch = 4 + (b > .3 ? 1 : 0); o.wide = 7 + foot * 2; o.bob = b > .3 ? 0 : 1; if (bare) { o.r = side ? [7, 7 + up] : [3, 8 + up]; o.l = side ? [4, 9 - up] : [-3, 8 - up]; } else { o.r = [o.r[0], o.r[1] + up]; } }
-    if (p === 'walk') { const f = Math.floor(t / 95) % 4, w8 = Math.floor(t / 62) % 8; if (side) { o.cyc = w8 / 8; o.amp = .72; } o.lean = side ? 3 : 2; o.crouch = 3; o.leg = [0, 1.5, 0, -1.5][f]; o.bob = f % 2; const w = [1, 0, -1, 0][f] * 3; if (bare) { o.r = side ? [3 + w, 6] : [2, 7 + w * .5]; o.l = side ? [3 - w, 7] : [-2, 7 - w * .5]; } }
-    if (p === 'run') { const f = Math.floor(t / 58) % 6, L = [2.1, 1.2, -.4, -2.1, -1.2, .4][f], r8 = Math.floor(t / 46) % 8; if (side) { o.cyc = r8 / 8; o.amp = 1.05; } o.lean = side ? 5 : 3; o.crouch = side ? 1 : 3 + (f % 3 === 1 ? 1 : 0); o.leg = L; o.stride = 1; o.bob = f % 3 === 0 ? 0 : 1; o.hop = side ? [0, 0, 0, 1, 3, 3, 2, 0][r8 % 4 + (r8 % 4 > 1 ? 1 : 0)] : f % 3 === 0 ? 2 : 0; if (side) o.bob = 0; const w = side ? -Math.sin((r8 / 8 + .19) * Math.PI * 2) * 8 : -L * 3.6; if (bare) { o.r = side ? [w, 5 - Math.abs(w) * .25] : [2, 5 + w * .7]; o.l = side ? [-w, 6 - Math.abs(w) * .25] : [-2, 5 - w * .7]; } else o.l = side ? [-w, 6] : [-2, 5 - w * .7]; }
+    if (p === 'walk') { const f = Math.floor(t / 95) % 4, w8 = (t / 62) % 8; if (side) { o.cyc = w8 / 8; o.amp = .72; } o.lean = side ? 3 : 2; o.crouch = 3; o.leg = [0, 1.5, 0, -1.5][f]; o.bob = f % 2; const w = [1, 0, -1, 0][f] * 3; if (bare) { o.r = side ? [3 + w, 6] : [2, 7 + w * .5]; o.l = side ? [3 - w, 7] : [-2, 7 - w * .5]; } }
+    if (p === 'run') { const f = Math.floor(t / 58) % 6, L = [2.1, 1.2, -.4, -2.1, -1.2, .4][f], r8 = (t / 46) % 8; if (side) { o.cyc = r8 / 8; o.amp = 1.05; } o.lean = side ? 5 : 3; o.crouch = side ? 1 : 3 + (f % 3 === 1 ? 1 : 0); o.leg = L; o.stride = 1; o.bob = f % 3 === 0 ? 0 : 1; o.hop = side ? Math.max(0, -Math.cos(r8 / 8 * Math.PI * 4 - .9)) * 3 : f % 3 === 0 ? 2 : 0; if (side) o.bob = 0; const w = side ? -Math.sin((r8 / 8 + .19) * Math.PI * 2) * 8 : -L * 3.6; if (bare) { o.r = side ? [w, 5 - Math.abs(w) * .25] : [2, 5 + w * .7]; o.l = side ? [-w, 6 - Math.abs(w) * .25] : [-2, 5 - w * .7]; } else o.l = side ? [-w, 6] : [-2, 5 - w * .7]; }
     if (p === 'guard') { o.crouch = 4; o.wide = 7; } if (p === 'hurt') { o.lean = -6; o.crouch = 4; o.wide = 6; }
     return o;
   }
@@ -171,10 +210,12 @@ window.ANIMS = (() => {
   function heavy(o, p, t, side, low) {
     if (low) return Object.assign(o, { lean: 3, crouch: 5, wide: 9, hop: 0, leg: 0, bob: 0, cyc: null });
     if (p === 'idle') { const f = Math.floor(t / 1900) % 3 === 2 ? 1 : 0; o.lean = side ? 1 : 0; o.crouch = 3 + (Math.sin(t / 530) > .2 ? 1 : 0); o.wide = 7 + f * 2; o.bob = Math.sin(t / 530) > .2 ? 0 : 1; }
-    if (p === 'walk') { const w = Math.floor(t / 150) % 8; o.lean = side ? 3 : 1; o.crouch = 3; o.leg = [0, 1, 0, -1][w >> 1]; if (side) { o.cyc = w / 8; o.amp = .55; } o.bob = w % 4 === 1 ? 2 : w % 4 === 0 ? 1 : 0; }
-    if (p === 'run') { const w = Math.floor(t / 84) % 8; o.lean = side ? 3 : 1; o.crouch = 2; o.leg = [0, 1.6, 0, -1.6][w >> 1]; if (side) { o.cyc = w / 8; o.amp = .85; } o.bob = w % 4 === 1 ? 2 : 0; o.hop = w % 4 === 3 ? 2 : 0; }
+    if (p === 'walk') { const v = (t / 150) % 8, w = Math.floor(v); o.lean = side ? 3 : 1; o.crouch = 3; o.leg = [0, 1, 0, -1][w >> 1]; if (side) { o.cyc = v / 8; o.amp = .55; } o.bob = 1 + Math.sin(v / 8 * Math.PI * 4); }
+    if (p === 'run') { const v = (t / 84) % 8, w = Math.floor(v); o.lean = side ? 3 : 1; o.crouch = 2; o.leg = [0, 1.6, 0, -1.6][w >> 1]; if (side) { o.cyc = v / 8; o.amp = .85; } o.bob = Math.max(0, Math.sin(v / 8 * Math.PI * 4)) * 2; o.hop = Math.max(0, -Math.sin(v / 8 * Math.PI * 4)) * 2; }
     if (p === 'guard') { o.crouch = 5; o.wide = 9; } if (p === 'hurt') { o.lean = -4; o.crouch = 5; o.wide = 8; }
     o.ka = o.kl = null; return o;
   }
-  return { gear, heavy, SETS, CASTS, setId, setOf, clipOf, pose };
+  // how long one stride lasts, in the clock of gear() and heavy()
+  const CLOCK = { gear2: { walk: 496, run: 368 }, gear3: { walk: 1200, run: 672 } };
+  return { gear, heavy, gait, blend, CYCLE, CLOCK, SETS, CASTS, setId, setOf, clipOf, pose };
 })();

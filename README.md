@@ -86,6 +86,9 @@ Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data
 - `combat-data.js` → `RACE_BODY`, `RACE_FLAME` (Giant, Oni, Lunarian, Seraphim), `STYLE_SKILLS`, `EXTRA` (dodge attack and counter), `WEAPONS.katana2/katana3` (two and three swords)
 - `data.js` → `UNLOCKS`: how locked races open. Counters live in `localStorage["mds.unlocks"]`, shared by all pirates of that browser
 - `combat-data.js` → `HAKI` (Willpower needed, duration), `POSTERS` (bounties that print a new poster), `bounty` on each enemy
+- `combat-data.js` → `lightStep`: the small step of a light attack (M1), and how far it may stretch to reach somebody
+- `admiral-data.js` → `falls` (deaths the whole crew can afford in one boss fight), `flasks` (given back to each pirate when a phase begins), `reward.bounty` (for whoever did the most; the others get their share of it, see `credit` and `shares` in `admiral.js`)
+- `anims.js` → `gait` (walking and running), `blend` (from one pose to the next), `CYCLE` (ground covered by one stride); `game.js` → `motion` (how a body really moves on the screen)
 - `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
 
