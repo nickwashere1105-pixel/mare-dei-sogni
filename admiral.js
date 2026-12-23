@@ -37,7 +37,7 @@ window.ADMIRAL = (() => {
   function flush() { while (out.length) send({ q: 'st', l: out.splice(0, 12) }); }
   function clear(own) { S.strikes = S.strikes.filter((s) => s.t >= s.wu || (own != null && s.own !== own)); out = out.filter((s) => own != null && s.own !== own); send({ q: 'stop', o: own == null ? -1 : own }); }
   function touches(s, p) {
-    const r = p.r * .8; if (s.s === 'circle') return hypot(p.x - s.x, p.y - s.y) < s.r + r && !(s.cover && G.covered(s.x, s.y, p.x, p.y)); if (s.s === 'arc') { const a = atan2(p.y - s.y, p.x - s.x) - s.f, d = hypot(p.x - s.x, p.y - s.y); return d < s.r + r && (d < 12 || abs(atan2(sin(a), cos(a))) < s.h + .06) && G.clear(s.x, s.y, p.x, p.y); }
+    const r = (p.r + (p.wide || 0)) * .8; if (s.s === 'circle') return hypot(p.x - s.x, p.y - s.y) < s.r + r && !(s.cover && G.covered(s.x, s.y, p.x, p.y)); if (s.s === 'arc') { const a = atan2(p.y - s.y, p.x - s.x) - s.f, d = hypot(p.x - s.x, p.y - s.y); return d < s.r + r && (d < 12 || abs(atan2(sin(a), cos(a))) < s.h + .06) && G.clear(s.x, s.y, p.x, p.y); }
     if (s.ring && hypot(p.x - s.x2, p.y - s.y2) < s.ring + r) return true; const dx = s.x2 - s.x, dy = s.y2 - s.y, L = dx * dx + dy * dy || 1, k = clamp(((p.x - s.x) * dx + (p.y - s.y) * dy) / L, 0, 1); return hypot(p.x - s.x - dx * k, p.y - s.y - dy * k) < s.half + r;
   }
   function stepStrikes(dt) {
