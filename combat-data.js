@@ -11,6 +11,8 @@ window.COMBAT = (() => {
     // block / parry
     blockArc: 110, blockReduce: 0.8, blockStaminaPerDmg: 0.55, guardBreakStun: 1.1,
     parryWindow: 0.18, parryWhiffLag: 0.38, parryStun: 1.6, riposteMul: 2.5, tapTime: 0.22,
+    // the small step of a light attack (M1): k = share of the move's `lunge` that is walked · near = what is left of that when a target is closer than `gap` of your reach · sure, max = just out of reach, the step brings the target to this share of the reach, and is never longer than this share of the lunge
+    lightStep: { k: .4, near: .3, gap: .62, sure: .82, max: 1 },
     // hits
     hitStop: 0.06, hurtTime: 0.32, staggerTime: 0.75, invulnAfterHit: 0.35, comboReset: 0.7, inputBuffer: 0.3,
     // healing

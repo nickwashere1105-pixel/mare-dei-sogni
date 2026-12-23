@@ -156,13 +156,14 @@ window.PX = (() => {
   function draw(ctx, s, o = {}) {
     flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
-    const L = layout(s), lk = s.look, t = o.t || 0, p = o.pose || 'idle'; let dir = o.dir || 0;
+    const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
     const kind = s.weapon || 'unarmed';
-    const styled = !!(s.style && window.ANIMS), ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt'].includes(p) ? 'idle' : p, t);
+    const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
     const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
     const g4 = s.gear === 'bounceman' || s.gear === 'snakeman', g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
+    if (o.mem && styled) ps = ANIMS.blend(o.mem, ps, p + ':' + (p === 'attack' ? o.clip : ''), o.now);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
@@ -177,7 +178,7 @@ window.PX = (() => {
     const shoe = lk.bootsHex || '#2a1d16', tallBoots = !!lk.bootsHex;
     const side = dir === 1 || dir === 3, back = dir === 2;
     const lean = Math.round(ps.lean || 0), wide = Math.round((ps.wide || 0) / 2), hop = Math.round(ps.hop || 0), kicking = ps.ka != null;
-    const breathe = p === 'idle' ? (Math.sin(t / 380) > 0.55 ? 1 : 0) : (ps.bob || 0);
+    const breathe = p === 'idle' ? (Math.sin(t / 380) > 0.55 ? 1 : 0) : Math.round(ps.bob || 0);
     const by = (ps.body || 0) + breathe - hop; // upper body offset
     const gy = 61 + (ps.body || 0) - hop;
     const legTop = gy - 2 - L.legLen;
@@ -202,7 +203,7 @@ window.PX = (() => {
     let lh = side ? [shL[0] + lOff[0] * (ps.l ? 1 : 0) - (ps.l ? 0 : sw * 2), shL[1] + lOff[1] * armScale]
                   : [shL[0] - out * (ps.l ? -lOff[0] : 1), shL[1] + lOff[1] * armScale];
     if (!ps.r) rh = [shR[0] + out, shR[1] + L.armLen];
-    if (p === 'walk' && side) { rh[0] += sw * 2; }
+    if (going && side && !styled) { rh[0] += sw * 2; }
     if (!ps.l && !side) lh = [shL[0] - out, shL[1] + L.armLen];
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
     const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
@@ -279,30 +280,31 @@ window.PX = (() => {
     // cut ends of a standing leg, and its shoe on the foot's own canvas
     const legEnds = (sd, x0, x1, up) => { const c = shade(legC, 0.35); if (cutAt['leg' + sd]) { P(x0, legTop + 1, L.lw, 1, c); P(x0, legTop, L.lw, 1, HOLE); } PB.at['leg' + sd] = [(x0 + x1 + L.lw) / 2, legTop + L.legLen / 2]; PB.at['foot' + sd] = [x1 + 1, gy - 2 - up]; if (cutAt['foot' + sd]) { P(x1, gy - 5 - up, L.lw, 1, c); P(x1, gy - 4 - up, L.lw, 1, HOLE); C.clearRect(x1 - 1, gy - 3 - up, L.lw + 3, 4); } part('foot' + sd); if (cutAt['foot' + sd]) P(x1, gy - 3 - up, L.lw, 1, HOLE); };
     if (side) {
-      const spread = p === 'walk' || p === 'run' ? (ps.leg || 0) * (ps.stride ? 4 : 2) : wide * 2;
+      const spread = going ? (ps.leg || 0) * (ps.stride ? 4 : 2) : wide * 2;
       for (const [dx, dk] of [[-spread, true], [spread, false]]) {
         const lx = fcx - 1 + dx, sd = dk ? 'L' : 'R'; part('leg' + sd);
         if (ps.cyc != null) { // legs with a knee, running under the body
           const amp = ps.amp ?? 1, [th, kn] = ps.lunge ? (dk ? [-52, 18] : [62, 78]) : stride(ps.cyc + (dk ? .5 : 0)), a = th * amp * D, b = a - kn * (.35 + .65 * amp) * D, n = L.legLen, hx0 = fcx + 1 + Math.round(lean * .7), c = dk ? shade(legC, -0.2) : legC, kx = hx0 + Math.sin(a) * n * .52, ky = legTop + Math.cos(a) * n * .52, ex = kx + Math.sin(b) * n * .5, ey = Math.min(gy - 2, ky + Math.cos(b) * n * .5);
           line(hx0, legTop, Math.atan2(ky - legTop, kx - hx0), Math.hypot(kx - hx0, ky - legTop), c, L.lw); line(kx, ky, Math.atan2(ey - ky, ex - kx), Math.hypot(ex - kx, ey - ky), c, L.lw);
           if (PB) { PB.at['leg' + sd] = [kx, ky]; PB.at['foot' + sd] = [ex, ey]; part('foot' + sd); }
+          if (tallBoots) { const r = Math.min(3, Math.hypot(ex - kx, ey - ky)); line(ex - Math.sin(b) * r, ey - Math.cos(b) * r, Math.atan2(Math.cos(b), Math.sin(b)), r, shoe, L.lw); }
           if (kn > 60 && !ps.lunge) { P(ex - 2, ey - 1, 2, L.lw + 1, shoe); } else P(ex - 1, ey, L.lw + 1, 2, shoe); continue; }
         if (!dk && kicking) { leg(fcx, legTop + 1, ps.ka * D, ps.kl, legC, L.lw); continue; }
         if (!dk && kickF === 2) { line(fcx, legTop + 1, -10 * D, L.legLen, legC, L.lw); P(fcx + L.legLen - 1, legTop - 1, 3, 2, shoe); continue; }
         { const hipX = fcx - 1 + Math.round(lean / 2), n = L.legLen; C.fillStyle = dk ? shade(legC, -0.2) : legC; for (let i = 0; i < n; i++) C.fillRect(Math.round(hipX + (lx - hipX) * (i / (n - 1))), legTop + i, L.lw, 1); if (PB) legEnds(sd, hipX, lx, 0); } P(lx, gy - 2, L.lw + 1, 2, shoe);
       }
     } else {
-      const l1 = fcx - L.lw - wide, l2 = fcx + 1 + wide, lift = ps.leg || 0;
+      const l1 = fcx - L.lw - wide, l2 = fcx + 1 + wide, lift = ps.leg || 0, lf = ps.lf || [lift > 0 ? 1 : 0, lift < 0 ? 1 : 0], upL = Math.round(lf[0]), upR = Math.round(lf[1]);
       const slant = (x0, x1, n, c) => { C.fillStyle = c; for (let i = 0; i < n; i++) C.fillRect(Math.round(x0 + (x1 - x0) * Math.min(1, i / (n * 0.7))), legTop + i, L.lw, 1); };
-      part('leg' + legL); slant(fcx - L.lw, l1, L.legLen - (lift > 0 ? 1 : 0), legC); if (PB) legEnds(legL, fcx - L.lw, l1, lift > 0 ? 1 : 0); P(l1 - 1, gy - 2 - (lift > 0 ? 1 : 0), L.lw + 1, 2, shoe);
+      part('leg' + legL); slant(fcx - L.lw, l1, L.legLen - upL, legC); if (PB) legEnds(legL, fcx - L.lw, l1, upL); P(l1 - 1, gy - 2 - upL, L.lw + 1, 2, shoe);
       if (kicking) leg(l2 + 1, legTop + 1, (back ? 180 - ps.ka : ps.ka) * D, ps.kl + 1, shade(legC, -0.1), L.lw);
       else if (kickF === 2) { const kx = back ? -1 : 1; line(l2 + 1, legTop + 1, (back ? 190 : -10) * D, L.legLen + 1, shade(legC, -0.1), L.lw); const fxp = l2 + 1 + kx * (L.legLen + 1); P(fxp - 1, legTop - 2, 3, 2, shoe); }
       else if (kickF === 1) { P(l2, legTop, L.lw, L.legLen - 4, shade(legC, -0.1)); P(l2 + 1, legTop + L.legLen - 5, L.lw, 3, shoe); }
-      else { part('leg' + legR); slant(fcx + 1, l2, L.legLen - (lift < 0 ? 1 : 0), shade(legC, -0.1)); if (PB) legEnds(legR, fcx + 1, l2, lift < 0 ? 1 : 0); P(l2, gy - 2 - (lift < 0 ? 1 : 0), L.lw + 1, 2, shoe); }
+      else { part('leg' + legR); slant(fcx + 1, l2, L.legLen - upR, shade(legC, -0.1)); if (PB) legEnds(legR, fcx + 1, l2, upR); P(l2, gy - 2 - upR, L.lw + 1, 2, shoe); }
     }
     part('torso');
     if (curvy && !side && !kickF && !kicking && !cutAt.legL) { P(fcx - L.lw - 1, legTop, L.lw * 2 + 2, 2, legC); }
-    if (tallBoots && kickF !== 2 && !kicking && !wide && !PB) { if (side) P(fcx - 1, gy - 5, L.lw + 1, 3, shoe); else { P(fcx - L.lw, gy - 5 - ((ps.leg || 0) > 0 ? 1 : 0), L.lw, 3, shoe); if (!kickF) P(fcx + 1, gy - 5 - ((ps.leg || 0) < 0 ? 1 : 0), L.lw, 3, shoe); } }
+    if (tallBoots && kickF !== 2 && !kicking && !wide && !PB) { const lf = ps.lf ? ps.lf.map(Math.round) : [(ps.leg || 0) > 0 ? 1 : 0, (ps.leg || 0) < 0 ? 1 : 0]; if (side) { if (ps.cyc == null) P(fcx - 1, gy - 5, L.lw + 1, 3, shoe); } else { P(fcx - L.lw, gy - 5 - lf[0], L.lw, 3, shoe); if (!kickF) P(fcx + 1, gy - 5 - lf[1], L.lw, 3, shoe); } }
     if (lk.clothes === 'tunic') P(tx - lean * out, legTop, tw, 2, ccD);
     if (lk.clothes === 'rags') for (let i = 0; i < tw; i += 2) P(tx - lean * out + i, legTop, 1, 1 + (i % 4 ? 1 : 0), '#7a6546');
 
