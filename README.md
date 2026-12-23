@@ -37,7 +37,11 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 
 ## The admiral (in progress)
 - Done: Stage 1 (inspection), Stage 2 (test zone and tools), first half of Stage 3 (Admiral Kizuna stands, walks, hunts and has five moves)
-- `kizuna.js`: Admiral Kizuna, an original character by the author of the game. Her frames are the author's own animation sheet, in `kizuna.png`; `CELL` says where each frame is, `POSES` which frames make a pose, `HAND` where the light starts. Her power is light: `MOVES` holds First Light (sword), Dawn Ray (beam), Daystep (dash), Lightheel (kick) and Sunbreak (burst) with their times, damage and shapes. What `ground()` draws as a warning is exactly what hits
+- `kizuna.js`: Admiral Kizuna, a character by the author of the game: only how she looks. Her frames are the author's own animation sheet, in `kizuna.png`; `CELL` says where each frame is, `POSES` which frames make a pose, `HAND` where the light starts. Also the brushes for light (`rod`, `glint`, `shine`)
+- `port.js`: the Marine port, the place of the fight: quay, piers, warehouses, containers, signal mirrors, crane. It changes with the phase of the encounter
+- `admiral-data.js`: the Admiral of Light in numbers and words: health, gates between the phases, cooldowns, combinations, dialogue, reward. Change the difficulty here
+- `admiral.js`: how the fight works. The host runs her mind (`decide`, `WANT`) and one script for each technique (`SCRIPT`), and sends out *strikes*: shapes on the ground with a warning time, that never change once they exist. Every machine checks its own hits. Also the body of light, the scenes (`SCENES`), the messages
+- `admiral-view.js`: pictures, warnings, boss bar, scenes on the screen. `admiral-sound.js`: her sounds and three pieces of music, synthesised
 - `arena.js`: the Ruined Grove, place `sab-ruins`, and `ARENA.DATA` (centre, radius, gate, start points). `dev: true` keeps it out of the adventure: no door leads there and saves made inside point to the Tourist District
 - `encounter.js`: the rules of a boss fight for any place with an `arena`: gate, limit of the ring, phase, reset, what guests are told
 - `devtools.js`: tools, only with `game.html?dev=1` (`?dev=0` switches them off). The page is public, so they are hidden, not locked
