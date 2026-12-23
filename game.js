@@ -1171,6 +1171,10 @@
     const w = route(e, G.x, G.y, dt); if (!w) { e.noRoad = (e.noRoad || 0) + dt; if (e.noRoad > MIND.giveUp) { goHome(e); e.calm = MIND.calm; } return null; } e.noRoad = 0; const q = Math.hypot(w.x - e.x, w.y - e.y) || 1; if (!w.straight) e.face = Math.atan2(w.y - e.y, w.x - e.x); return [(w.x - e.x) / q, (w.y - e.y) / q];
   }
   function walkHome(e, dt) { if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 14) { e.back = false; e.wm = false; e.wander = 1; return null; } const w = route(e, e.homeX, e.homeY, dt); if (!w) { e.back = false; e.homeX = e.x; e.homeY = e.y; return null; } e.wm = true; e.face = Math.atan2(w.y - e.y, w.x - e.x); return [Math.cos(e.face), Math.sin(e.face)]; }
+  // what stops light, and the feet of somebody who travels on it: walls, and cover as big as a person
+  function solidFor(x, y, k) { const go = !!(KIZUNA.MOVES[k] || {}).dash; const t = TILE[tileAt(x, y)]; if (t.wall || (go && !t.walk)) return true; const A = PLACE.arena; if (go && A && Math.hypot(x - A.x, y - A.y) > A.r - 14) return true; for (const o of obstacles) if (o.r >= 9 && !o.gone && o.kind !== 'decor' && Math.hypot(x - o.x, y - o.y) < o.r + (go ? 9 : 2)) return true; return false; }
+  // each move has its own voice: first the warning, then the blow
+  function lightSound(k, blow) { if (!blow) { if (k === 'ray') [440, 554, 659, 880].forEach((f, i) => tone(f, .24, 'sine', .045, 60, i * .2)); else if (k === 'step') { tone(1320, .1, 'triangle', .05); tone(1760, .28, 'triangle', .05, 0, .12); } else if (k === 'kick') { tone(990, .1, 'triangle', .05); tone(1480, .22, 'triangle', .05, 300, .1); } else if (k === 'burst') tone(180, .85, 'sine', .07, 420); else SFX.telegraph(); return; } if (k === 'ray') { tone(1200, .3, 'sawtooth', .05, -900); noise(.3, .1, 3200); shake = Math.max(shake, 2); } else if (k === 'step') { tone(2400, .16, 'square', .035, -1900); noise(.1, .1, 5000); } else if (k === 'kick') { tone(2000, .12, 'square', .035, -1500); tone(110, .25, 'square', .08, -60, .06); noise(.16, .13, 1900); shake = Math.max(shake, 3); } else if (k === 'burst') { tone(90, .5, 'square', .08, -50); noise(.45, .14, 1500); shake = Math.max(shake, 4); } else { SFX.swing(); tone(1500, .12, 'triangle', .04, -700); } }
   function updateEnemy(e, dt) {
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt;
@@ -1190,16 +1194,18 @@
         break;
       case 'chase':
         if (p.state === 'dead' || d > E.detect * 1.8) { e.state = 'idle'; if (PLACE.rough) goHome(e); break; }
+        if (E.moves && e.cd <= 0 && canSee(e, p)) { const k = KIZUNA.choose(e, d); if (k) { e.face = toP; e.atk = KIZUNA.begin(e, k); KIZUNA.aim(e, p, solidFor); e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; lightSound(k, 0); break; } }
         let go = PLACE.rough && !E.keep ? hunt(e, p, d, dt) : 0; if (e.state !== 'chase') break; if (go) { mvx = go[0]; mvy = go[1]; if (e.way.p && e.way.p.straight && e.eye) e.face = toP; break; } if (go === null && !(e.eye && d <= E.attackRange)) { if (e.eye) e.face = toP; break; }
         e.face = toP; if (E.keep) { const s = Math.sin(e.id * 9 + performance.now() / 1300) > 0 ? 1 : -1, r = clamp((E.keep - d) / 40, -1, 1); mvx = -dx / d * r - dy / d * s * .8; mvy = -dy / d * r + dx / d * s * .8; break; } // runners: they circle at a distance and never strike
         if (d > E.attackRange) { mvx = dx / d; mvy = dy / d; }
-        else if (e.cd <= 0) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55 * (e.quick || 1), act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup * (e.quick || 1), act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; SFX.telegraph(); }
+        else if (e.cd <= 0 && !E.moves) { const heavy = !E.noHeavy && Math.random() < 0.32; e.atk = heavy ? { name: 'slam', wu: E.windup * 1.55 * (e.quick || 1), act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup * (e.quick || 1), act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; SFX.telegraph(); }
         else { mvx = -dy / d * 0.5; mvy = dx / d * 0.5; sp *= 0.5; } // circle while waiting
         break;
-      case 'windup': if (e.slowT > 0) e.t -= dt * (1 - e.slowK) * 0.5; if (e.t < e.atk.wu * 0.6) e.face = toP; if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; } break;
+      case 'windup': if (e.slowT > 0) e.t -= dt * (1 - e.slowK) * 0.5; { const M = E.moves && KIZUNA.MOVES[e.atk.name]; if (e.t < e.atk.wu * (M ? M.track : 0.6)) { e.face = toP; if (M) KIZUNA.aim(e, p, solidFor); } if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; if (M) lightSound(e.atk.name, 1); } } break;
       case 'attack': {
         const a = e.atk; collide(e, e.x + Math.cos(e.face) * (a.lunge / a.act) * dt, e.y + Math.sin(e.face) * (a.lunge / a.act) * dt);
         if (swingAtMe(e)) break; // parried
+        if ((KIZUNA.MOVES[a.name] || {}).dash && E.moves) { const k = Math.min(1, e.t / a.act); e.x = a.ox + (a.tx - a.ox) * k; e.y = a.oy + (a.ty - a.oy) * k; e.vx = e.vy = 0; e.safe = null; }
         if (e.state === 'attack' && e.t >= a.act) { e.state = 'recover'; e.t = 0; }
         break;
       }
@@ -1222,7 +1228,8 @@
 
   // does this enemy's swing reach the pirate on this machine? Everyone checks their own, so dodges and parries never lag.
   function swingAtMe(e) {
-    const a = e.atk, p = player; if (e.hitDone || !a) return false;
+    const a = e.atk, p = player; if (e.hitDone || !a) return false; const M = e.def.moves && KIZUNA.MOVES[a.name];
+    if (M && a.name !== 'cut') { if (!KIZUNA.touches(e, p) || (a.name === 'burst' && !PLACES.clear(PLACE, e.x, e.y, p.x, p.y))) return false; e.hitDone = true; const at = [e.x, e.y], pt = p.parryT; if (!M.parry) p.parryT = 0; if (M.half) { e.x = a.ox; e.y = a.oy; } const r = hitPlayer(e, a.dmg, a.stag); /* the blow comes from where it started, so a guard turned that way holds */ if (r !== 'parry') { e.x = at[0]; e.y = at[1]; } if (!M.parry) p.parryT = pt; if (r === 'none') e.hitDone = false; else if (M.push && r !== 'parry' && p.state !== 'dead') { const f = Math.atan2(a.ty - a.oy, a.tx - a.ox); p.vx += Math.cos(f) * M.push; p.vy += Math.sin(f) * M.push; } return r === 'parry'; }
     const dx = p.x - e.x, dy = p.y - e.y;
     if (Math.hypot(dx, dy) < a.reach + p.r && PLACES.clear(PLACE, e.x, e.y, p.x, p.y) && angDiff(Math.atan2(dy, dx), e.face) < (e.def.arc / 2) * Math.PI / 180) { e.hitDone = true; return hitPlayer(e, a.dmg, a.stag) === 'parry'; }
     return false;
@@ -1285,7 +1292,7 @@
     const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
     return { pl: PLACE.id, x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : p.gear === 'gear3' ? 3 : p.gear === 'bounceman' ? 4 : p.gear === 'snakeman' ? 5 : p.gear === 'gear5' ? 6 : 0, gi: p.gig > 0 ? 1 : 0, lt5: r3(Math.min(9, p.landT ?? 9)), nh: p.nHard ? 1 : 0, cw: clawOn() || fistOn() ? 1 : 0, ml: isCat() ? momLv() : isQuake() ? qLv() : 0, z: r1(p.z || 0), zv: Math.round(p.zv || 0), fa: p.fall ? 1 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : p.fruit === 'neko' ? 3 : p.fruit === 'gura' ? 4 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
   }
-  const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0 });
+  const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach, ...(e.atk.tx != null ? [r1(e.atk.ox), r1(e.atk.oy), r1(e.atk.tx), r1(e.atk.ty)] : [])] : 0 });
   function netFrame() {
     if (!NET.online) return; const now = performance.now(); if (now - sentAt < 1000 / ON.sendRate) return; sentAt = now;
     if (NET.isGuest) { NET.send(0, { k: 'p', ...packMe(now) }, true); return; }
@@ -1312,6 +1319,7 @@
   }
   // ---- receiving: enemies (guests only) ----
   const CHAIN = ['windup', 'attack', 'recover'];
+  const lineOf = (e, a) => { if (a.length > 10) { e.atk.ox = num(a[7], 0, WW); e.atk.oy = num(a[8], 0, WH); e.atk.tx = num(a[9], 0, WW); e.atk.ty = num(a[10], 0, WH); } else if (KIZUNA.MOVES[e.atk.name]) { e.atk.ox = e.atk.tx = e.x; e.atk.oy = e.atk.ty = e.y; } }; // the line of a ray or of a step
   function readEnemies(list) {
     if (!Array.isArray(list)) return; const ids = new Set();
     for (const d of list.slice(0, 60)) {
@@ -1324,8 +1332,8 @@
       if (!e.alive || (e.mine > 0 && !['parried', 'stagger'].includes(d.s))) continue; // my parry is on its way to the host
       if (CHAIN.includes(d.s) && Array.isArray(d.a)) {
         // a new swing: from here it plays by itself, so its timing is steady even when the line is not
-        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: a[0] === 'slam' ? 'slam' : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 200) }; e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') SFX.telegraph(); }
-        else if (e.state === 'windup') e.face = num(d.f, -7, 7);
+        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: e.def.moves && Object.hasOwn(KIZUNA.MOVES, a[0]) ? a[0] : a[0] === 'slam' ? 'slam' : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 500) }; lineOf(e, a); e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') { if (KIZUNA.MOVES[e.atk.name]) lightSound(e.atk.name, 0); else SFX.telegraph(); } }
+        else if (e.state === 'windup') { e.face = num(d.f, -7, 7); if (e.atk) lineOf(e, d.a); }
       } else if (d.s === 'idle' || !['windup', 'attack'].includes(e.state) || ['parried', 'stagger'].includes(d.s)) { if (e.state !== d.s) { e.state = cut(d.s, 10); e.t = num(d.t, 0, 99); } e.atk = null; e.face = num(d.f, -7, 7); }
     }
     for (let i = enemies.length - 1; i >= 0; i--) if (!ids.has(enemies[i].id)) { enemies[i].alive = false; if (player.lock === enemies[i]) player.lock = null; enemies.splice(i, 1); }
@@ -1334,7 +1342,7 @@
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.flinch = Math.max(0, e.flinch - dt); e.mine = Math.max(0, (e.mine || 0) - dt); if (!e.alive) { e.deadT += dt; return; }
     const k = Math.min(1, dt * 16); if (e.tx != null) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
     if (!e.atk) return;
-    if (e.state === 'windup' && e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; }
+    if (e.state === 'windup' && e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; if (KIZUNA.MOVES[e.atk.name]) lightSound(e.atk.name, 1); }
     else if (e.state === 'attack') { if (swingAtMe(e)) return; if (e.t >= e.atk.act) { e.state = 'recover'; e.t = 0; } }
     else if (e.state === 'recover' && e.t >= e.atk.rec) { e.state = 'chase'; e.t = 0; e.atk = null; }
   }
@@ -1768,7 +1776,7 @@
   }
   function stars(x, y, now) { for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#ffd060'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3), 2, 2); } }
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {};
+    const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.figure) { KIZUNA.show(ctx, e, now); if (!e.alive) return; if (e.state === 'windup') { ctx.fillStyle = '#ff4a3a'; ctx.font = 'bold 14px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillText('!', Math.round(e.x), Math.round(e.y - 80)); } if (e.state === 'stagger' || e.state === 'parried') stars(e.x, e.y - 68, now); if (e.hp < e.maxHp || player.lock === e) { ctx.fillStyle = '#0e0d0e'; ctx.fillRect(Math.round(e.x) - 23, Math.round(e.y) + 9, 46, 5); ctx.fillStyle = '#a52c32'; ctx.fillRect(Math.round(e.x) - 22, Math.round(e.y) + 10, Math.round(44 * Math.max(0, e.hp) / e.maxHp), 3); } return; }
     const dir = dirOf(e.face);
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2) * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
     else if (e.state === 'chase' || e.state === 'idle') { const sp = Math.hypot(e.vx, e.vy); pose = 'walk'; t = now * 0.8; if (e.state === 'idle' && !e.wm) pose = 'idle'; }
@@ -1884,7 +1892,8 @@
     const seen = ART && [p, ...[...mates.values()].filter((q) => q.seen), ...enemies.filter((e) => e.alive && near(e))]; if (ART) { for (const q of ART.list(cx, cy, VW, VH, seen, now)) ents.push({ y: q.y, f: () => q.f(ctx) }); const crew = [p, ...mates.values()].filter((q) => !q.away); for (const f of PLACE.folk || []) { const q = FOLK.at(f, crew); if (q && near(q)) ents.push({ y: q.y, f: () => { ctx.fillStyle = 'rgba(30,60,80,.22)'; ctx.beginPath(); ctx.ellipse(Math.round(q.x), Math.round(q.y), 7, 3, 0, 0, 7); ctx.fill(); drawChar(f.sprite, q.x, q.y, { dir: dirOf(q.a), pose: q.walk ? 'walk' : 'idle', t: q.t }); if (q.bang) { const X = Math.round(q.x), Y = Math.round(q.y) - 52; px('#16324a', X, Y, 6, 13); px('#ffffff', X, Y - 1, 4, 11); px('#ff6a5a', X, Y - 2, 2, 5); px('#ff6a5a', X, Y + 3, 2, 2); } } }); } }
     for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive && near(e))]) { if (c.away) continue; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); { const w = (8 + (c.bf === 'snakeman' ? 2 : 7) * (c.bz || 0) + 12 * (c.ng || 0)) * (c.def && c.def.scale || c.scale || 1) * (1 - Math.min(.45, (c.z || 0) / 60)); ctx.ellipse(Math.round(c.x), Math.round(c.y), w, w * .38, 0, 0, 7); }; ctx.fill(); }
     // Observation Haki: you see where the next blow will fall
-    if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
+    for (const e of enemies) if (e.def.figure) KIZUNA.ground(ctx, e, now);
+    if (sees()) for (const e of enemies) if (e.alive && !e.def.moves && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     if (TRIAL.stars) for (const [x, y] of TRIAL.stars) { ell(x, y, 6, 'rgba(0,0,0,.25)'); NIKA.star(ctx, x, y - 30 + Math.sin(now / 200 + x) * 3, 8, '#ffd84a'); }
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]);
