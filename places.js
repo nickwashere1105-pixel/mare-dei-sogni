@@ -69,6 +69,7 @@ window.PLACES = (() => {
   //   walk: true + w, h = you only have to step on it (a bridge, an open road); without it you press Interact · label = the words on screen
   //   open: false = it exists but cannot be used yet, and shows nothing · lock = { quest | item | flag | level, why }
   function door(D) { if (DOOR.has(D.id)) throw new Error('Two doors with the same id: ' + D.id); const d = { open: true, walk: false, lock: null, label: 'Go through', w: 24, h: 24, at: null, ...D }; DOOR.set(d.id, d); return d; }
+  const built = (id) => !!(PLACE.get(id) || {}).data; // has it been made already?
   const doorOf = (id) => DOOR.get(id) || null, doorsOf = (place) => [...DOOR.values()].filter((d) => d.from === place);
   // K = what the pirate has: { quest(id), item(id), flag(id), level }. Returns null when the door opens, or the reason why it does not
   function locked(d, K) {
@@ -95,5 +96,5 @@ window.PLACES = (() => {
   // a small map drawn with letters. key = { letter: [ground, level] }
   function sketch(rows, key) { const h = rows.length, w = rows[0].length, tiles = new Uint8Array(w * h), high = new Uint8Array(w * h); rows.forEach((r, y) => { if (r.length !== w) throw new Error(`Row ${y} has ${r.length} letters instead of ${w}`); [...r].forEach((c, x) => { const k = key[c]; if (!k) throw new Error('Unknown letter ' + c); tiles[y * w + x] = k[0]; high[y * w + x] = k[1] || 0; }); }); return { w, h, tiles, high }; }
 
-  return { TS, T, TILES, TOP, cell, kindAt, tile, levelAt, stands, join, reach, body, clear, settle, add, has, ids, get, door, doorOf, doorsOf, locked, inside, arrival, check, sketch };
+  return { TS, T, TILES, TOP, cell, kindAt, tile, levelAt, stands, join, reach, body, clear, settle, add, has, ids, get, door, doorOf, doorsOf, built, locked, inside, arrival, check, sketch };
 })();

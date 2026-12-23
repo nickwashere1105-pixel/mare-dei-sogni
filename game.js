@@ -276,19 +276,27 @@
   const WHEEL = { open: false, down: false, sel: -1, at: 0, mx: null, key: '' }; // the Gear wheel (see wheelTick)
   // =============== PLACES (travelling) ===============
   // places.js knows what places, grounds and doors are. Here: the fade, the change of place, and what must not travel with you.
-  // TRAVEL: to, at = where you are going, t = seconds since you left, moved = the place has already changed, door = the door you came out of (saved) · WORLD: what you have seen, and the flags that open doors
+  // TRAVEL: to, at = where you are going, moved = the place has already changed, door = the door you came out of (saved) · WORLD: what you have seen, and the flags that open doors
   const sv = saved && saved.owner === OWNER ? saved : {}, WORLD = { seen: new Set(sv.places && Array.isArray(sv.places.seen) ? sv.places.seen.filter((v) => typeof v === 'string').slice(0, 200) : []), flags: { ...((sv.places && sv.places.flags) || {}) } }; WORLD.seen.add('dawn');
-  const TRAVEL = { on: false, to: null, at: null, t: 0, moved: false, door: null, armed: true, said: 0 }, FADE = { out: .32, dark: .1, in: .38 };
+  const TRAVEL = { on: false, to: null, at: null, t: 0, moved: false, door: null, armed: true, said: 0 };
   const KEYS = { quest: (id) => done.has(id), item: (id) => inv.count(id) > 0, flag: (id) => !!WORLD.flags[id], get level() { return PROG.levelOf(prog); } };
   const setFlag = (id, v = true) => { if (v) WORLD.flags[id] = 1; else delete WORLD.flags[id]; save(); };
   const doorProps = (id) => PLACES.doorsOf(id).filter((d) => d.open && !d.walk).map((d) => ({ kind: 'door', x: d.x, y: d.y, r: 0, label: d.label, door: d }));
-  const PAINTED = [], swapIn = (L, from) => { L.length = 0; for (const v of from) L.push(v); };
+  const PAINTED = new Set(), swapIn = (L, from) => { L.length = 0; for (const v of from) L.push(v); };
+  // no loading: while you play, the places behind the open doors are built and painted a few milliseconds per frame. When you go through, they are there
+  const PREP = { job: null, rest: 0 }, nextTo = (id) => [...new Set(PLACES.doorsOf(id).filter((d) => d.open && PLACES.has(d.to)).map((d) => d.to))].filter((q) => q !== id);
+  function paintPlace(P) { if (P.ground) return; const c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; P.paint(c.getContext('2d')); P.ground = c; PAINTED.add(P); }
+  function* prepSteps(id) { const P = PLACES.get(id); yield; if (!P.ground && P.paint) { if (P.steps && !P.ready) yield* P.steps(); yield; paintPlace(P); } }
+  function prepare() {
+    if (ADMIRAL.running || PREP.rest-- > 0) return; PREP.rest = 0; const t = performance.now(); if (!PREP.job) { const id = nextTo(PLACE.id).find((q) => !PLACES.built(q) || (PLACES.get(q).paint && !PLACES.get(q).ground)); if (!id) { PREP.rest = 60; return; } PREP.job = prepSteps(id); }
+    do if (PREP.job.next().done) { PREP.job = null; break; } while (performance.now() - t < 3); const d = performance.now() - t; if (d > 7) PREP.rest = Math.min(12, Math.round(d / 3)); // after a longer piece it leaves some frames alone
+  }
   // the change itself, in one moment. The arrays stay the same objects, so nothing in the game holds an old island
   function setPlace(id, at) {
     const P = PLACES.get(id), p = player, was = PLACE; if (!P) return false; if (TRIAL.q) ringEnd('The trial is over.');
-    was.loot = pickups.filter((q) => !q.fromEnemy); if (P.paint) { const i = PAINTED.indexOf(P); if (i >= 0) PAINTED.splice(i, 1); PAINTED.push(P); if (PAINTED.length > 2) { const old = PAINTED.shift(); old.ground = old.art = null; } } // only the last two painted places stay in memory: the others are painted again when you come back
+    was.loot = pickups.filter((q) => !q.fromEnemy); PREP.job = null; const keep = new Set([P, was, ...nextTo(id).map((q) => PLACES.get(q))]); for (const old of PAINTED) if (!keep.has(old)) { old.ground = old.art = old.ready = null; PAINTED.delete(old); } // in memory stay this place, the last one and those behind the open doors: the others are painted again when you come near
     PLACE = P; MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
-    if (!P.ground) { P.ground = document.createElement('canvas'); P.ground.width = WW; P.ground.height = WH; P.paint(P.ground.getContext('2d')); } ground = P.ground;
+    paintPlace(P); ground = P.ground;
     swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
     for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); BUBBLES.reset(); hitStop = shake = 0;
@@ -302,13 +310,12 @@
   function travel(to, at, told) {
     if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; if (NET.isGuest && !told) return false;
     if (NET.isHost) { hostAt = to; NET.all({ k: 'go', to, at: at || null }); }
-    if (menu.open && !NET.online) closeMenu(); if (SHOP_UI().isOpen) SHOP_UI().close(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.t = TRAVEL.moved ? 0 : Math.min(TRAVEL.t, FADE.out); TRAVEL.moved = false; if (!told) TRAVEL.t = 0; noise(.3, .06, 500); return true;
+    if (menu.open && !NET.online) closeMenu(); if (SHOP_UI().isOpen) SHOP_UI().close(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.moved = false; noise(.3, .06, 500); return true;
   }
-  function travelTick(dt) {
-    TRAVEL.t += dt; if (!TRAVEL.moved && TRAVEL.t >= FADE.out) { TRAVEL.moved = true; const same = PLACE.id === TRAVEL.to; setPlace(TRAVEL.to, TRAVEL.at); saveNow(); if (!same) banner(PLACE.name, 'gold', 1800); }
-    if (TRAVEL.moved && TRAVEL.t >= FADE.out + FADE.dark + FADE.in) { TRAVEL.on = false; TRAVEL.moved = false; TRAVEL.t = 0; player.invuln = Math.max(player.invuln, .6); }
+  function travelTick() {
+    { const same = PLACE.id === TRAVEL.to; setPlace(TRAVEL.to, TRAVEL.at); saveNow(); if (!same) banner(PLACE.name, 'gold', 1800); }
+    TRAVEL.on = false; TRAVEL.moved = false; player.invuln = Math.max(player.invuln, .6);
   }
-  const dark = () => (!TRAVEL.on ? 0 : TRAVEL.moved ? 1 - clamp((TRAVEL.t - FADE.out - FADE.dark) / FADE.in, 0, 1) : clamp(TRAVEL.t / FADE.out, 0, 1));
   function useDoor(d) {
     const p = player, say = (t) => { if (performance.now() - TRAVEL.said > 2600) { TRAVEL.said = performance.now(); toast(t); tone(160, .12, 'square', .04, -40); } }; if (TRAVEL.on || p.state !== 'move' || p.z > 0) return false;
     if (NET.isGuest) { say('The host leads the crew: you will follow when they go through.'); return false; } if (TRIAL.q || TRIAL.loan) { say('Finish the trial first.'); return false; }
@@ -1935,7 +1942,6 @@
     const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); if (PLACE.art && !PLACE.art.inside) { v.addColorStop(0, 'rgba(206,255,244,0)'); v.addColorStop(1, 'rgba(206,255,244,.3)'); } else { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); } /* under the giant trees the edges melt into light, not into dark */ ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
     ADMIRAL_VIEW.screen(ctx, VW, VH, now, cv);
-    if (TRAVEL.on) { ctx.fillStyle = `rgba(4,5,9,${dark()})`; ctx.fillRect(0, 0, VW, VH); }
   }
 
   // =============== HUD ===============
@@ -2129,7 +2135,7 @@
   function tick(now) {
     IN.poll();
     const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
-    if (TRAVEL.on) { travelTick(dt); acc = 0; IN.endFrame(); netFrame(); return; } // nobody moves, attacks or is hit while the screen fades
+    if (TRAVEL.on) { travelTick(); acc = 0; IN.endFrame(); netFrame(); return; }
     const ui = UI(), busy = ui.isOpen || menu.open;
     if (ui.isOpen) ui.tick();
     else if (menu.open) menuInput();
@@ -2166,7 +2172,7 @@
     for (const q of RING) q.t += STEP; for (let i = RING.length - 1; i >= 0; i--) if (RING[i].t > 0.4) RING.splice(i, 1);
     shake = Math.max(0, shake - STEP * 12);
   }
-  function frame(now) { tick(now); render(now); renderHUD(); requestAnimationFrame(frame); }
+  function frame(now) { tick(now); render(now); renderHUD(); prepare(); requestAnimationFrame(frame); }
   NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };
   const INVUI_ = () => window.INVUI || STUB, LV = () => window.LVUI || STUB;
