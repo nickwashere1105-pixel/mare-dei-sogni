@@ -174,3 +174,4 @@ html #party .pm{border:0;border-image:none;background:none!important;font-size:1
 
 /* the panel of the Seiryu: azure instead of gold */
 #fruits.sz .mom u i{background:linear-gradient(90deg,#1f5fae,#5cb4f6)!important}#fruits.sz .mom u.full i{background:linear-gradient(90deg,#5cb4f6,#f2faff)!important}#fruits.sz .mom b{color:#8accff!important}
+#fruits.sz .mom.fly u{flex:1}#fruits.sz .mom.fly u i{background:linear-gradient(90deg,#1f9fc4,#a8f0ff)!important}#fruits.sz .mom.fly.low u i{background:linear-gradient(90deg,#a83a1a,#ffb05a)!important}#fruits.sz .mom.fly b{min-width:44px;text-align:right}
