@@ -36,7 +36,8 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - `node tools/stamp.js` before every release: it stamps the file names in the pages, so a browser never mixes old and new files
 
 ## The admiral (in progress)
-- Done: Stage 1 (inspection), Stage 2 (test zone and tools). The admiral is an original character, he comes with Stage 3
+- Done: Stage 1 (inspection), Stage 2 (test zone and tools), first half of Stage 3 (Admiral Kizuna stands, walks, hunts and has five moves)
+- `kizuna.js`: Admiral Kizuna, an original character by the author of the game. Her frames are the author's own animation sheet, in `kizuna.png`; `CELL` says where each frame is, `POSES` which frames make a pose, `HAND` where the light starts. Her power is light: `MOVES` holds First Light (sword), Dawn Ray (beam), Daystep (dash), Lightheel (kick) and Sunbreak (burst) with their times, damage and shapes. What `ground()` draws as a warning is exactly what hits
 - `arena.js`: the Ruined Grove, place `sab-ruins`, and `ARENA.DATA` (centre, radius, gate, start points). `dev: true` keeps it out of the adventure: no door leads there and saves made inside point to the Tourist District
 - `encounter.js`: the rules of a boss fight for any place with an `arena`: gate, limit of the ring, phase, reset, what guests are told
 - `devtools.js`: tools, only with `game.html?dev=1` (`?dev=0` switches them off). The page is public, so they are hidden, not locked
