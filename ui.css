@@ -171,3 +171,6 @@ html #prompts::before{background:linear-gradient(90deg,transparent,rgba(14,13,14
 html #hud,html #menu{zoom:var(--z,1)}html #menu .panel{max-height:calc(84vh / var(--z,1));width:min(1000px,calc(94vw / var(--z,1)))}html #menu[data-id=pause] .panel{width:min(720px,calc(94vw / var(--z,1)))}html #mapc{height:340px}html #poster{height:380px}
 html #fruits:not([style*=none])~#prompts{transform:scale(.72)}
 html #party .pm{border:0;border-image:none;background:none!important;font-size:17px;margin-bottom:5px}
+
+/* the panel of the Seiryu: azure instead of gold */
+#fruits.sz .mom u i{background:linear-gradient(90deg,#1f5fae,#5cb4f6)!important}#fruits.sz .mom u.full i{background:linear-gradient(90deg,#5cb4f6,#f2faff)!important}#fruits.sz .mom b{color:#8accff!important}

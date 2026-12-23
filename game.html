@@ -102,6 +102,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #fruits.g5{border-color:#e8d9a8;background:linear-gradient(180deg,rgba(60,48,84,.96),rgba(18,14,32,.96))}#fruits.g5 .gn{color:#fff;text-shadow:0 2px 0 #7a3cc0}#fruits.g5 .gt{display:block;font:400 12px 'Pixelify Sans',sans-serif;letter-spacing:3px;color:#ffd84a;text-shadow:none}#fruits.g5 .gbar i{background:linear-gradient(90deg,#ffd84a,#fff)}#fruits .sets{display:flex;gap:5px;align-items:center;margin:2px 0}#fruits .sets kbd{font:inherit;font-weight:700;color:#120c06;background:var(--gold);padding:0 4px}#fruits .sets b{display:inline;font-size:13px;padding:0 5px;border:1px solid #5a4a7a;color:var(--dim)}#fruits .sets b.on{color:#1a1030;background:#fff0c0;border-color:#fff}
 
 #fruits.nk .mom{display:flex;gap:3px;align-items:center;margin:3px 0 1px;font-size:13px;color:var(--dim)}#fruits.nk .mom u{flex:1;height:8px;background:#0b0e15;border:1px solid #120c06;box-shadow:0 0 0 1px #5a4420;text-decoration:none;overflow:hidden}#fruits.nk .mom u i{display:block;height:100%;background:linear-gradient(90deg,#b8741a,#ffc83a)}#fruits.nk .mom u.full i{background:linear-gradient(90deg,#ff7a1a,#fff0a0)}#fruits.nk .mom b{font-size:13px;color:#ffc83a;min-width:52px;text-align:right}#fruits.nk .clw{display:flex;gap:5px;align-items:center;font-size:13px}#fruits.nk .clw kbd{font:inherit;font-weight:700;color:#120c06;background:var(--gold);padding:0 4px}#fruits.nk .clw b{display:inline;font-size:13px;padding:0 5px;border:1px solid #5a4420;color:var(--dim)}#fruits.nk .clw b.on{color:#1a1006;background:#ffd98a}
+#fruits.sz{border-color:#2f6fb4}#fruits.sz .mom u{box-shadow:0 0 0 1px #234e80}#fruits.sz .mom u i{background:linear-gradient(90deg,#1f4f94,#4aa6f0)}#fruits.sz .mom u.full i{background:linear-gradient(90deg,#4aa6f0,#e8f6ff)}#fruits.sz .mom b{color:#8accff;min-width:72px}#fruits.sz .hunt{display:flex;gap:6px;align-items:center}#fruits.sz .hunt s{flex:1;height:4px;background:#0b0e15;text-decoration:none}#fruits.sz .hunt s i{display:block;height:100%;background:#cfe9ff}#fruits.sz .hunt b{display:inline;font-size:11px;color:#cfe9ff}#fruits.sz .clw b{border-color:#234e80}#fruits.sz .clw b.on{color:#04121f;background:#8accff}#fruits.sz .clw kbd{background:#8accff}
 @keyframes gend{50%{opacity:.35}}#fruits.ending .gn,#fruits.ending .gbar{animation:gend .5s steps(2) infinite}
 #gears{position:absolute;left:50%;top:50%;width:560px;height:430px;transform:translate(-50%,-50%);display:none}#gears.on{display:block}#gears .hub small{display:block;font-family:'Pixelify Sans',sans-serif;font-size:14px;letter-spacing:0;color:var(--dim)}#gears .hub{text-align:center;position:absolute;left:50%;top:67%;transform:translate(-50%,-50%);font-family:'Bangers',sans-serif;font-size:26px;color:var(--gold);text-shadow:0 2px 0 #000;letter-spacing:1px;white-space:nowrap}
 #gears .w{position:absolute;transform:translate(-50%,-50%);width:138px;min-height:52px;padding:6px 8px;text-align:center;background:rgba(9,18,34,.94);border:3px solid var(--brown2)}#gears .w b{display:block;color:var(--c);font-size:19px}#gears .w small{color:var(--dim);font-size:13px;line-height:1.1;display:block}#gears .w.no b{color:#6a6a72}#gears .w.cur{border-color:var(--c)}#gears .w.sel{border-color:var(--gold);background:rgba(60,44,20,.96)}
@@ -114,7 +115,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .joinrow{display:flex;align-items:center;gap:14px;font-size:20px;margin:12px 0}.joinrow input{font:inherit;font-size:30px;font-weight:700;letter-spacing:8px;width:220px;padding:4px 12px;text-transform:uppercase;color:var(--gold);background:#0b0e15;border:3px solid var(--brown2);outline:none}.joinrow input:focus{border-color:var(--gold)}
 #coins .lv{color:var(--parch);border:1px solid var(--gold2);padding:0 5px;margin-right:6px}
 </style>
-<link rel="stylesheet" href="ui.css?v=17e90b98">
+<link rel="stylesheet" href="ui.css?v=23e91253">
 </head>
 <body>
 <canvas id="game" width="640" height="360"></canvas>
@@ -135,48 +136,49 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="menu"><div class="panel box"><h2 id="mtitle"></h2><div class="rule"></div><div class="scroll" id="mbody"></div>
   <div id="capture"><div><h3 id="ctitle">Press any key to assign</h3><p id="cfor"></p><p class="warn" id="cwarn"></p><p style="color:var(--dim)">Backspace — cancel · Delete — clear</p></div></div></div></div>
 <div id="rotate"><div>Turn your phone sideways.</div></div>
-<script src="data.js?v=17e90b98"></script>
-<script src="anims.js?v=17e90b98"></script>
-<script src="sprite.js?v=17e90b98"></script>
-<script src="bara.js?v=17e90b98"></script>
-<script src="rubber.js?v=17e90b98"></script>
-<script src="giant.js?v=17e90b98"></script>
-<script src="bound.js?v=17e90b98"></script>
-<script src="snake.js?v=17e90b98"></script>
-<script src="nika.js?v=17e90b98"></script>
-<script src="neko.js?v=17e90b98"></script>
-<script src="leopard.js?v=17e90b98"></script>
-<script src="quake.js?v=17e90b98"></script>
-<script src="steam.js?v=17e90b98"></script>
-<script src="input.js?v=17e90b98"></script>
-<script src="combat-data.js?v=17e90b98"></script>
-<script src="places.js?v=17e90b98"></script>
-<script src="places-test.js?v=17e90b98"></script>
-<script src="nav.js?v=17e90b98"></script>
-<script src="sabaody-data.js?v=17e90b98"></script>
-<script src="bubbles.js?v=17e90b98"></script>
-<script src="sabaody-art.js?v=17e90b98"></script>
-<script src="items.js?v=17e90b98"></script>
-<script src="shops.js?v=17e90b98"></script>
-<script src="rooms.js?v=17e90b98"></script>
-<script src="sabaody.js?v=17e90b98"></script>
-<script src="arena.js?v=17e90b98"></script>
-<script src="kizuna.js?v=17e90b98"></script>
-<script src="port.js?v=17e90b98"></script>
-<script src="grove13.js?v=17e90b98"></script>
-<script src="admiral-data.js?v=17e90b98"></script>
-<script src="admiral-sound.js?v=17e90b98"></script>
-<script src="admiral.js?v=17e90b98"></script>
-<script src="admiral-view.js?v=17e90b98"></script>
-<script src="encounter.js?v=17e90b98"></script>
-<script src="folk.js?v=17e90b98"></script>
-<script src="progression.js?v=17e90b98"></script>
-<script src="relay.js?v=17e90b98"></script>
-<script src="net.js?v=17e90b98"></script>
-<script src="game.js?v=17e90b98"></script>
-<script src="devtools.js?v=17e90b98"></script>
-<script src="inventory-ui.js?v=17e90b98"></script>
-<script src="shop-ui.js?v=17e90b98"></script>
-<script src="levelup-ui.js?v=17e90b98"></script>
+<script src="data.js?v=23e91253"></script>
+<script src="anims.js?v=23e91253"></script>
+<script src="sprite.js?v=23e91253"></script>
+<script src="bara.js?v=23e91253"></script>
+<script src="rubber.js?v=23e91253"></script>
+<script src="giant.js?v=23e91253"></script>
+<script src="bound.js?v=23e91253"></script>
+<script src="snake.js?v=23e91253"></script>
+<script src="nika.js?v=23e91253"></script>
+<script src="neko.js?v=23e91253"></script>
+<script src="leopard.js?v=23e91253"></script>
+<script src="quake.js?v=23e91253"></script>
+<script src="seiryu.js?v=23e91253"></script>
+<script src="steam.js?v=23e91253"></script>
+<script src="input.js?v=23e91253"></script>
+<script src="combat-data.js?v=23e91253"></script>
+<script src="places.js?v=23e91253"></script>
+<script src="places-test.js?v=23e91253"></script>
+<script src="nav.js?v=23e91253"></script>
+<script src="sabaody-data.js?v=23e91253"></script>
+<script src="bubbles.js?v=23e91253"></script>
+<script src="sabaody-art.js?v=23e91253"></script>
+<script src="items.js?v=23e91253"></script>
+<script src="shops.js?v=23e91253"></script>
+<script src="rooms.js?v=23e91253"></script>
+<script src="sabaody.js?v=23e91253"></script>
+<script src="arena.js?v=23e91253"></script>
+<script src="kizuna.js?v=23e91253"></script>
+<script src="port.js?v=23e91253"></script>
+<script src="grove13.js?v=23e91253"></script>
+<script src="admiral-data.js?v=23e91253"></script>
+<script src="admiral-sound.js?v=23e91253"></script>
+<script src="admiral.js?v=23e91253"></script>
+<script src="admiral-view.js?v=23e91253"></script>
+<script src="encounter.js?v=23e91253"></script>
+<script src="folk.js?v=23e91253"></script>
+<script src="progression.js?v=23e91253"></script>
+<script src="relay.js?v=23e91253"></script>
+<script src="net.js?v=23e91253"></script>
+<script src="game.js?v=23e91253"></script>
+<script src="devtools.js?v=23e91253"></script>
+<script src="inventory-ui.js?v=23e91253"></script>
+<script src="shop-ui.js?v=23e91253"></script>
+<script src="levelup-ui.js?v=23e91253"></script>
 </body>
 </html>
