@@ -38,12 +38,14 @@ window.SABAODY = (() => {
   // A grove that deserves its own scene later: take it out of its range, give it a new section, and link the two.
   const SECTIONS = {
     'sab-shore': { name: 'Arrival Shore', district: 'tourist', groves: [[41, 42]], links: ['sab-tourist'], first: true, spot: [985, 340] }, // the outer coast, where the sea is open: the ship on the chart lies east of the forties
-    'sab-tourist': { name: 'Tourist District', district: 'tourist', groves: [[40, 40], [43, 49]], links: ['sab-shore', 'sab-park', 'sab-yard'], first: true, spot: [850, 330] },
-    'sab-bar': { name: 'Lawless groves: around the bar', district: 'lawless', groves: [[8, 21]], links: ['sab-auction', 'sab-port', 'sab-park', 'sab-yard', 'sab-hotel'], first: true, spot: [530, 570] },
+    'sab-tourist': { name: 'Tourist District', district: 'tourist', groves: [[40, 40], [43, 49]], links: ['sab-shore', 'sab-park', 'sab-yard', 'sab-road'], first: true, spot: [850, 330] },
+    'sab-road': { name: 'Grove 50: the quay road', district: 'shipyard', groves: [[50, 50]], links: ['sab-tourist', 'sab-yard', 'sab-grove13'], first: true, spot: [780, 640] }, // the northern tip of the fifties: the road from the forties to the tens
+    'sab-grove13': { name: 'Grove 13: Abandoned District', district: 'lawless', groves: [[13, 13]], links: ['sab-bar', 'sab-road'], first: true, spot: [690, 480] }, // Shakky’s grove, on the eastern side of the tens. Kizuna arrives here (grove13.js)
+    'sab-bar': { name: 'Lawless groves: around the bar', district: 'lawless', groves: [[8, 12], [14, 21]], links: ['sab-auction', 'sab-port', 'sab-park', 'sab-yard', 'sab-hotel', 'sab-grove13'], first: true, spot: [530, 570] },
     'sab-auction': { name: 'Lawless groves: the auction house', district: 'lawless', groves: [[1, 7]], links: ['sab-bar', 'sab-yard', 'sab-hotel', 'sab-marine'], first: true },
     'sab-port': { name: 'Lawless groves: the port', district: 'lawless', groves: [[22, 29]], links: ['sab-bar', 'sab-park', 'sab-hotel'], first: false },
     'sab-park': { name: 'Sabaody Park', district: 'amusement', groves: [[30, 39]], links: ['sab-tourist', 'sab-port', 'sab-bar'], first: true },
-    'sab-yard': { name: 'Shipyard and coating docks', district: 'shipyard', groves: [[50, 59]], links: ['sab-tourist', 'sab-bar', 'sab-auction', 'sab-marine'], first: true },
+    'sab-yard': { name: 'Shipyard and coating docks', district: 'shipyard', groves: [[51, 59]], links: ['sab-tourist', 'sab-bar', 'sab-auction', 'sab-marine', 'sab-road'], first: true, spot: [850, 760] },
     'sab-marine': { name: 'Marine district', district: 'marine', groves: [[60, 69]], links: ['sab-yard', 'sab-auction', 'sab-hotel'], first: true },
     'sab-hotel': { name: 'Hotel town', district: 'hotel', groves: [[70, 79]], links: ['sab-port', 'sab-bar', 'sab-auction', 'sab-marine'], first: false },
   };
@@ -82,7 +84,11 @@ window.SABAODY = (() => {
     { id: 'shore-tourist', from: 'sab-shore', to: 'sab-tourist', at: 'tourist-shore', x: 0, y: 32, w: 1, h: 6, walk: true, label: '', arrive: { x: 4, y: 32, face: E } },
     { id: 'tourist-shore', from: 'sab-tourist', to: 'sab-shore', at: 'shore-tourist', x: 119, y: 39.5, w: 1, h: 7, walk: true, label: '', arrive: { x: 115, y: 39.5, face: X } },
     // the other bridges of the master map. They open when their section exists: write the door on the other side, its id in `at`, and take away `open: false`
-away('tourist-park', 'sab-park', 0, 39.5, 1, 7, { x: 5, y: 39.5, face: E }), away('tourist-yard', 'sab-yard', 59.5, 79, 7, 1, { x: 59.5, y: 74, face: W }),
+away('tourist-park', 'sab-park', 0, 39.5, 1, 7, { x: 5, y: 39.5, face: E }),
+    // over the southern bridge to grove 50, and from there north into grove 13
+    { id: 'tourist-road', from: 'sab-tourist', to: 'sab-road', at: 'road-tourist', x: 59.5, y: 79, w: 7, h: 1, walk: true, label: '', arrive: { x: 59.5, y: 75, face: W } }, { id: 'road-tourist', from: 'sab-road', to: 'sab-tourist', at: 'tourist-road', x: 63.5, y: 0, w: 7, h: 1, walk: true, label: '', arrive: { x: 63.5, y: 4, face: -W } },
+    { id: 'road-grove13', from: 'sab-road', to: 'sab-grove13', at: 'grove13-road', x: 19.5, y: 0, w: 7, h: 1, walk: true, label: '', arrive: { x: 19.5, y: 4, face: -W } }, { id: 'grove13-road', from: 'sab-grove13', to: 'sab-road', at: 'road-grove13', x: 61.5, y: 111, w: 7, h: 1, walk: true, label: '', arrive: { x: 61.5, y: 107, face: W } },
+    { ...away('road-yard', 'sab-yard', 41.5, 57, 7, 1, { x: 41.5, y: 52, face: W }), from: 'sab-road' },
   ];
 
   // the 79 groves, built from the tables above: { n, district, section, landmark }

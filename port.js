@@ -1,4 +1,4 @@
-// The Marine port: a stone quay between warehouses and warships, where the Admiral of Light arrives (admiral.js).
+// The Marine port: a stone quay between warehouses and warships, where the Admiral of Light can be called back with the alarm bell (admiral.js). She arrives in grove 13 (grove13.js).
 // PORT is all the encounter needs: the box nobody leaves while the fight is on, the gate, where everybody stands, the surfaces that reflect light, the crane.
 // The port gets worse with the phase of the encounter: 1 whole, 2 broken windows and fire on the wood, 3 smoke, more fire, the crane on the ground. ENCOUNTER.phase and ADMIRAL.crane decide, so everybody sees the same port.
 'use strict';
@@ -6,8 +6,8 @@ window.PORT = (() => {
   const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, min, PI } = Math, ID = 'marine-port', px = (v) => v * TS + 8, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
   // the quay: 52 × 30 tiles of stone, with a wooden pier on each side and the long one to the south where the boats arrive
   const Q = { x0: 24, y0: 20, x1: 75, y1: 49 }, CX = 49.5, CY = 34, GATE = { x0: 47, x1: 52, y: 50 }, CRANE = { x: 68, y: 21 };
-  const DATA = { place: ID, x: px(CX), y: px(CY), r: 420, box: { x0: 14 * TS, y0: 20 * TS, x1: 85 * TS, y1: 50 * TS - 2 }, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 8) }, players: [0, 1, 2, 3].map((i) => ({ x: px(CX + [0, -3, 3, 0][i]), y: px(CY + [9, 10, 10, 12][i]) })),
-    door: { x0: 46 * TS, x1: 54 * TS, y: 48.5 * TS }, perch: { x: px(CX), y: px(27) }, target: 3, // perch = the container she appears on · target = the pile she burns with one finger (its place in the list of things)
+  const DATA = { place: ID, admiral: true, x: px(CX), y: px(CY), r: 420, box: { x0: 14 * TS, y0: 20 * TS, x1: 85 * TS, y1: 50 * TS - 2 }, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 8) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3, 3, -6, 6][i]), y: px(CY + [9, 10, 10, 11, 11][i]) })),
+    perch: { x: px(CX), y: px(27) }, target: 3, // perch = the container she appears on · target = the pile she burns with one finger (its place in the list of things)
     crane: { x: px(CRANE.x), y: px(CRANE.y), fx: px(56), fy: px(37) } }; // where the crane stands, and where its arm comes down
   const WINDOWS = [[31, 19.6], [38, 19.6], [47, 19.6], [53, 19.6], [62, 19.6], [73, 19.6]].map(([x, y]) => ({ x: px(x), y: px(y) + 4 })); // the big panes of the warehouses reflect light too, while they are whole (phase 1)
 

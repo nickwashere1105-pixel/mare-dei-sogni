@@ -99,15 +99,15 @@ window.SABAODYMAP = (() => {
     // and one around grove 49
     under(90, 58, 10, 16); rect(92, 60, 5, 12, T.DECK, 1); rect(97, 64, 1, 4, T.STAIR_W); rect(93, 59, 3, 1, T.STAIR_S);
     B.tidy(); B.span(20, 17, 40, 17, 135, 17); B.span(40, 62, 68, 62, 120, 15); B.arch(68, 17, 56, 27, 165, 15); B.arch(101, 17, 113, 31, 170, 16); B.arch(20, 62, 30, 53, 120, 14);
-    // roads that are not open yet: a barrier across each of them. North of here there is only the sea
-    rect(57, 77, 6, 1, T.BLOCK); rect(2, 37, 1, 6, T.BLOCK);
+    // a road that is not open yet: a barrier across it. North of here there is only the sea
+    rect(2, 37, 1, 6, T.BLOCK);
     return finish('sab-tourist', B, { spawn: [53, 50],
-      decor: { horizon: 5, gates: [[57, 77, 6], ...[37, 38, 39, 40, 41, 42].map((y) => [2, y, 1])],
+      decor: { horizon: 5, gates: [...[37, 38, 39, 40, 41, 42].map((y) => [2, y, 1])],
         lamps: [[11, 36], [19, 36], [28, 43], [45, 36], [56, 36], [63, 43], [73, 43], [78, 36], [92, 43], [101, 36], [50, 23], [57, 23], [79, 23], [98, 23], [24, 53], [45, 53], [63, 53], [79, 53], [100, 53], [57, 60], [62, 67], [57, 12], [62, 12]],
         stalls: [[66, 31], [70, 30], [103, 46], [107, 50], [51, 51], [55, 51], [25, 14], [105, 13], [24, 66], [44, 65]], planters: [[12, 35], [23, 43], [38, 43], [68, 43], [84, 43], [99, 35], [105, 35], [66, 36], [71, 28], [102, 52], [55, 44], [27, 18], [35, 13], [64, 12], [108, 61], [71, 66]], benches: [[52, 44], [68, 35], [106, 44], [13, 16], [44, 13], [97, 61]],
         signs: [[45, 43], [63, 36], [104, 42], [57, 26], [45, 58]], bits: [[27, 36, 'pots'], [73, 34, 'cart'], [85, 36, 'fishbox'], [43, 52, 'pots'], [100, 46, 'cart'], [25, 52, 'coil']], stones: [[13, 24], [30, 30], [44, 20], [72, 21], [108, 22], [14, 65], [35, 66], [73, 65], [110, 64], [88, 35], [31, 50]], islets: [[31, 78], [88, 77], [2, 78], [118, 78], [117, 3]], clusters: [[27, 12, 5], [14, 22, 5], [45, 21, 4], [73, 21, 4], [108, 21, 5], [14, 66, 5], [36, 66, 4], [73, 58, 4], [109, 66, 5], [31, 34, 6], [31, 45, 6], [89, 31, 6], [89, 48, 5], [30, 74, 7], [89, 70, 6], [3, 34, 6], [117, 46, 6]], springs: [[31, 32, 27], [31, 46, 27], [89, 30, 27], [89, 50, 27], [90, 65, 18], [3, 35, 40], [3, 46, 27], [117, 33, 40], [31, 74, 27], [60, 40, 8], [53, 48, 8], [68, 31, 8], [104, 48, 8]] },
       folk: [[17, 36, 17, 36], [18, 37, 18, 37], [22, 38, 34, 39], [40, 41, 54, 40], [41, 36, 41, 36], [42, 36, 42, 36], [53, 35, 53, 35], [65, 33, 65, 33], [67, 34, 67, 34], [70, 33, 72, 30], [66, 40, 84, 41], [82, 35, 82, 35], [83, 36, 83, 36], [95, 36, 95, 36], [94, 39, 108, 38], [104, 50, 104, 50], [105, 50, 105, 50], [54, 47, 54, 47], [52, 48, 52, 48], [60, 44, 60, 54], [48, 28, 48, 36], [26, 24, 42, 26], [64, 25, 74, 26], [96, 25, 108, 26], [14, 55, 26, 55], [36, 55, 50, 56], [68, 52, 68, 52], [64, 56, 74, 55], [82, 52, 82, 52], [13, 12, 20, 9], [44, 10, 54, 11], [84, 19, 92, 16], [94, 66, 94, 69], [58, 62, 59, 68]],
-      props: [{ kind: 'beacon', ...mid(53, 46), r: 7, label: 'Rest at the campfire' }, post(112, 36, 'Tourist District, groves 40 and 43 to 49. East: the Arrival Shore.'), shut(4, 36, 'West: Sabaody Park, groves 30 to 39. The bridge is closed for now.'), shut(57, 74, 'South: the Shipyard, groves 50 to 59. The bridge is closed for now.'), post(62, 7, 'North: open sea. Nothing but bubbles from here on.'), look(73, 35, 'Flowers for sale. The price is written on a petal, and the petal has blown away.'), look(100, 47, 'A cart of flowers. Somebody has already chosen the best ones.')],
+      props: [{ kind: 'beacon', ...mid(53, 46), r: 7, label: 'Rest at the campfire' }, post(112, 36, 'Tourist District, groves 40 and 43 to 49. East: the Arrival Shore.'), shut(4, 36, 'West: Sabaody Park, groves 30 to 39. The bridge is closed for now.'), post(56, 74, 'South: grove 50 and the Shipyard. Notice of the Marines: grove 13 is being evacuated. Turn back.'), post(62, 7, 'North: open sea. Nothing but bubbles from here on.'), look(73, 35, 'Flowers for sale. The price is written on a petal, and the petal has blown away.'), look(100, 47, 'A cart of flowers. Somebody has already chosen the best ones.')],
       breaks: things([[50, 52, 'crate'], [51, 53, 'barrel'], [108, 45, 'crate'], [107, 46, 'crate'], [28, 32, 'barrel'], [87, 33, 'crate'], [86, 12, 'crate'], [65, 29, 'barrel'], [94, 71, 'crate'], [26, 71, 'barrel'], [43, 43, 'stack'], [62, 53, 'stack'], [86, 52, 'stack']]), stones: rocks([[27, 24, 9], [112, 22, 15], [33, 21, 8], [73, 13, 9], [30, 67, 14], [112, 62, 9]]) });
   }
 
@@ -125,5 +125,5 @@ window.SABAODYMAP = (() => {
     const C = SHOPS.CATEGORIES[q.category];
     SHOPS.add({ id: q.id, category: q.category, name: q.name || C.name, island: 'sabaody', ...(q.refresh ? { refresh: q.refresh } : {}) }); ROOMS.add({ id: q.id, name: q.name || C.name, look: q.look || q.category, shop: q.id, ware: [...C.always, ...C.rotate], looks: q.looks }); ROOMS.house({ id: q.id, from: q.section, at: q.door, label: q.label, lock: q.lock });
   }
-  return { BUILT: Object.keys(BUILT), board, finish, post, look, things, rocks };
+  return { BUILT: Object.keys(BUILT), board, shut, mid, finish, post, look, things, rocks };
 })();

@@ -42,7 +42,7 @@ function problems(S, text = '') {
 }
 module.exports = { problems, geography };
 if (require.main === module) {
-  global.window = {}; const file = require.resolve('../sabaody-data.js'); require(file); const S = window.SABAODY, SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80] }, bad = [...problems(S, require('fs').readFileSync(file, 'utf8')), ...geography(S, (id) => SIZE[id])];
+  global.window = {}; const file = require.resolve('../sabaody-data.js'); require(file); const S = window.SABAODY, SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80], 'sab-road': [84, 58], 'sab-grove13': [124, 112] }, bad = [...problems(S, require('fs').readFileSync(file, 'utf8')), ...geography(S, (id) => SIZE[id])];
   for (const [k, d] of Object.entries(S.DISTRICTS)) console.log(k.padEnd(10), S.GROVES.filter((g) => g.district === k).length, 'groves', `${d.from}-${d.to}`);
   for (const [k, s] of Object.entries(S.SECTIONS)) console.log(k.padEnd(12), s.links.map((l) => `${l.slice(4)}${S.kind(k, l) === 'split' ? ' (same round, cut for gameplay)' : ''}`).join(', ')); const B = Object.values(S.SECTIONS).reduce((n, s) => n + s.links.length, 0) / 2, L = Object.values(S.LANDMARKS);
   console.log(bad.length ? 'PROBLEMS\n' + bad.join('\n') : `OK: 79 groves, ${Object.keys(S.SECTIONS).length} sections, ${B} bridges with a way back, ${L.filter((l) => l.sure).length} established landmarks, ${L.filter((l) => !l.sure).length} unconfirmed`); process.exitCode = bad.length ? 1 : 0;

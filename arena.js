@@ -5,7 +5,7 @@
 window.ARENA = (() => {
   const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, min, PI } = Math, ID = 'sab-ruins';
   const CX = 60, CY = 44, R = 29, GATE = { x0: 57, x1: 62, y: 73 }, px = (v) => v * TS + 8, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
-  const DATA = { place: ID, x: px(CX), y: px(CY), r: (R - .6) * TS, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 12) }, players: [0, 1, 2, 3].map((i) => ({ x: px(CX + [0, -3, 3, 0][i]), y: px(CY + [18, 19, 19, 21][i]) })) };
+  const DATA = { place: ID, x: px(CX), y: px(CY), r: (R - .6) * TS, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 12) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3, 3, 0, 5][i]), y: px(CY + [18, 19, 19, 21, 20][i]) })) };
 
   // cover that can be destroyed. need = how strong the blow must be (see shakeWorld and smash in game.js) · stone = grey dust instead of splinters
   Object.assign(COMBAT.OBJECTS, { barricade: { need: 2, r: 11, coins: [0, 0], back: 1e6 }, pillar: { need: 3, r: 13, coins: [0, 0], back: 1e6, stone: 1 } });
