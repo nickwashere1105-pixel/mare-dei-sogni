@@ -53,6 +53,7 @@ window.ADMIRAL_DATA = (() => {
   // what she says. Never more than one line every few seconds
   const LINES = {
     intro: ['Well… aren’t you a troublesome bunch?', 'Oh, don’t worry. I’ll try not to damage the port too much.'], again: ['You came back? How diligent.', 'Oh my… again? I was about to go home.'],
+    arrival: ['Oh my… So you’re the ones everyone’s been talking about?', 'How troublesome. I was hoping to have a quiet day.', 'Well… I suppose I’ll have to take care of this.'],
     start: ['Oh my… you’re the ones causing all this trouble?'],
     1: { miss: ['That was close. Well… not really.', 'Were you aiming at me?'], dodge: ['Scary.', 'Oh dear, how scary.'], laser: ['Please don’t move.', 'This will only take a moment.'], haki: ['Oh? You can touch me. How troublesome.'], hold: ['Well, aren’t you persistent?'], hurt: ['That’s quite unexpected.'], heal: ['Take your time. I have all day.'], idle: ['Is it lunch time yet?', 'They told me this would be paperwork.'], light: ['You are hitting sunshine, dear.'] },
     2: { miss: ['Over here.', 'You blinked.'], dodge: ['Almost.', 'Scary.'], laser: ['Stand still, please.'], haki: ['That one stung a little.'], hold: ['Still standing? My, my.'], hurt: ['This uniform was new.'], heal: ['No, no. Not now.'], clones: ['Which of me would you like?', 'Do pick one.'], idle: ['Mind the edge.'], light: ['Light has no bones to break.'] },

@@ -38,6 +38,7 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 ## The admiral (in progress)
 - Done: Stage 1 (inspection), Stage 2 (test zone and tools), first half of Stage 3 (Admiral Kizuna stands, walks, hunts and has five moves)
 - `kizuna.js`: Admiral Kizuna, a character by the author of the game: only how she looks. Her frames are the author's own animation sheet, in `kizuna.png`; `CELL` says where each frame is, `POSES` which frames make a pose, `HAND` where the light starts. Also the brushes for light (`rod`, `glint`, `shine`)
+- `grove13.js`: grove 13, the Abandoned District, where the Admiral arrives, and grove 50, the short road to it from the Tourist District. Both are ordinary sections of Sabaody (`sabaody-data.js`). `GROVE13.DATA` is the arena: `fixed: true` means nothing there can break and no mark stays, in any phase
 - `port.js`: the Marine port, the place of the fight: quay, piers, warehouses, containers, signal mirrors, crane. It changes with the phase of the encounter
 - `admiral-data.js`: the Admiral of Light in numbers and words: health, gates between the phases, cooldowns, combinations, dialogue, reward. Change the difficulty here
 - `admiral.js`: how the fight works. The host runs her mind (`decide`, `WANT`) and one script for each technique (`SCRIPT`), and sends out *strikes*: shapes on the ground with a warning time, that never change once they exist. Every machine checks its own hits. Also the body of light, the scenes (`SCENES`), the messages
@@ -87,7 +88,7 @@ Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data
 - `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
 
-## Online co-op (up to 4 pirates)
+## Online co-op (up to 5 pirates)
 Menu (Esc) → Play online → open a room and send the code or the link (`game.html?room=CODE`).
 - `net.js`: connection only (room codes, joining, leaving, timeouts). Browsers connect directly (WebRTC) through `vendor/peerjs.min.js`; the free PeerJS server only finds the host from the code. Raise `VERSION` when a message changes.
 - `game.js`, section CO-OP: what the messages mean, friends' pirates, enemies for guests, the online menu
