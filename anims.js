@@ -118,7 +118,7 @@ window.ANIMS = (() => {
     grizzlymagnum: [[0, {}], [3, {}]], // grand.js draws everything
     redroc: [[0, {}], [3, {}]], // grand.js draws everything
     // Gear 4 Bounceman: bound.js draws the body, here only the first moment of the transformation
-    bouncemanon: [[0, {}], [0.12, { lean: -1, crouch: 2, wide: 6 }], [0.4, { lean: -3, crouch: 4, wide: 9 }], [1, { crouch: 4, wide: 9 }], [3, {}]], bouncemanoff: [[0, {}], [3, {}]], konggun: [[0, {}], [3, {}]], rhino: [[0, {}], [3, {}]], kingkong: [[0, {}], [3, {}]],
+    bouncemanon: [[0, {}], [0.12, { lean: -1, crouch: 2, wide: 6 }], [0.4, { lean: -3, crouch: 4, wide: 9 }], [1, { crouch: 4, wide: 9 }], [3, {}]], bouncemanoff: [[0, {}], [3, {}]], konggun: [[0, {}], [3, {}]], kongorgan: [[0, {}], [3, {}]], kingkong: [[0, {}], [3, {}]],
     snakemanon: [[0, {}], [0.2, { lean: 1, crouch: 3, wide: 7 }], [0.5, { lean: 2, crouch: 5, wide: 9 }], [3, {}]], snakemanoff: [[0, {}], [3, {}]], jetculverin: [[0, {}], [3, {}]], blackmamba: [[0, {}], [3, {}]], kingcobra: [[0, {}], [3, {}]],
     // Neko Neko no Mi: neko.js draws everything
     ...Object.fromEntries(['nekopounce', 'nekobarrage', 'nekobite', 'hybpounce', 'hybbarrage', 'hybsavage', 'hybridon', 'hybridoff', 'quakeair', 'quakepunch', 'quakeslam', 'seibagua', 'seidemolition', 'seipressure', 'drgbagua', 'drgtwister', 'drgbreath', 'drgon', 'drgoff', 'azboro', 'azkaifu', 'aztatsu', 'azon', 'azoff'].map((k) => [k, [[0, {}], [3, {}]]])),

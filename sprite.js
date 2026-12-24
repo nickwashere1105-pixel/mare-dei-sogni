@@ -688,7 +688,7 @@ window.PX = (() => {
     sn_cobra: ['..kkkkk..', '.kpppppk.', 'kprwpwrpk', 'kpppppppk', '.kpkkkpk.', '..kpppk..', '...kpk...', '..kpk....', '.kpk.....'],
     snakeman: ['..k.k.k..', '..kkkkk..', '..kpppk..', '...kpk...', 'kkkpppkkk', 'k..kpk..k', '...kkk...', '..k...k..', '.kk...kk.'],
     bm_kong: ['....kkkk.', '.kkkpppwk', 'kpkpkpppk', 'krkrkpkpk', 'krkrkpppk', 'krkrkpkpk', 'kpkpkpppk', '.kkkpppk.', '....kkkk.'],
-    bm_rhino: ['r..kk....', '.rkppkkkk', 'r.kpppppk', '..kkkkkkk', 'r.kkkkkkk', '.rkpppppk', 'r.kppkkkk', '...kk....', 'r........'],
+    bm_organ: ['r.kkkkk..', '..rrkpwk.', 'r.kkkkkk.', '..kkkkkkk', 'r.rrrkpwk', '..kkkkkkk', 'r.kkkkkk.', '..rrkpwk.', 'r.kkkkk..'],
     bm_king: ['...kkkkk.', '..kpppppk', 'r.kpwpppk', 'kkkppkkpk', 'pppppppkk', 'kkkppkkpk', 'r.kpppppk', '..kpppppk', '...kkkkk.'],
     bounceman: ['...kkk...', '.k.kpk.k.', 'kkkkpkkkk', 'kpkpppkpk', 'kkkpppkkk', '..kpppk..', '..kkkkk..', '..kk.kk..', '..k...k..'],
     gear3: ['..kkkkk..', '.kpkpkpk.', 'kpkpkpkpk', 'kpkpkpkpk', 'kpppppppk', 'kppkkkkpk', 'kpppppwpk', '.kpppppk.', '..kkkkk..'],
