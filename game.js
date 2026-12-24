@@ -645,7 +645,7 @@
     // buffered inputs
     wheelTick();
     for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a) && !(WHEEL.open && /fruit/.test(a))) p.buffer = { a, t: performance.now() };
-    if (p.buffer && performance.now() - p.buffer.t > CFG.inputBuffer * 1000) p.buffer = null;
+    if (p.buffer && (p.buffer.age = (p.buffer.age || 0) + dt) > CFG.inputBuffer) p.buffer = null; // it waits in the time of the game: the pause of a strong hit does not eat the button pressed just before it
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
     // statuses
     p.poisonImm = Math.max(0, p.poisonImm - dt); p.stamBuff = Math.max(0, p.stamBuff - dt); p.hone = Math.max(0, p.hone - dt);
@@ -1429,16 +1429,20 @@
 
   // ---- sending ----
   let sentAt = 0, lastPos = null;
+  // whoever reads a message already knows the usual value of everything (nearly always 0): only what is different travels
+  const lean = (o, usual) => { const q = {}; for (const k in o) if (o[k] !== (k in usual ? usual[k] : 0)) q[k] = o[k]; return q; };
+  const ME0 = { x: null, y: null, s: 'move', w: 'unarmed', rd: -1, dx: 1, dt: .4, lv: 1 }, FOE0 = { x: null, y: null };
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
     const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
-    return { pl: PLACE.id, x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : p.gear === 'gear3' ? 3 : p.gear === 'bounceman' ? 4 : p.gear === 'snakeman' ? 5 : p.gear === 'gear5' ? 6 : 0, gi: p.gig > 0 ? 1 : 0, lt5: r3(Math.min(9, p.landT ?? 9)), nh: p.nHard ? 1 : 0, cw: clawOn() || fistOn() || seiOn() ? 1 : 0, ml: isCat() ? momLv() : isQuake() ? qLv() : isSei() ? resLv() : 0, z: r1(p.z || 0), zv: Math.round(p.zv || 0), fa: p.fall ? 1 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : p.fruit === 'neko' ? 3 : p.fruit === 'gura' ? 4 : p.fruit === 'seiryu' ? 5 : 0, bl: p.wb.blades, lt: p.flame, fm: p.form || 0, rd: p.ride ?? -1, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) };
+    return lean({ pl: PLACE.id, x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : p.gear === 'gear3' ? 3 : p.gear === 'bounceman' ? 4 : p.gear === 'snakeman' ? 5 : p.gear === 'gear5' ? 6 : 0, gi: p.gig > 0 ? 1 : 0, nh: p.nHard ? 1 : 0, cw: clawOn() || fistOn() || seiOn() ? 1 : 0, ml: isCat() ? momLv() : isQuake() ? qLv() : isSei() ? resLv() : 0, z: r1(p.z || 0), zv: Math.round(p.zv || 0), fa: p.fall ? 1 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : p.fruit === 'neko' ? 3 : p.fruit === 'gura' ? 4 : p.fruit === 'seiryu' ? 5 : 0, bl: p.wb.blades.some(Boolean) ? p.wb.blades : 0, lt: p.flame ? 1 : 0, fm: p.form || 0, rd: p.ride ?? -1, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) }, ME0);
   }
-  const packEnemy = (e) => ({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: e.alive ? 1 : 0, n: e.n, w: e.wm ? 1 : 0, q: [r3(e.iceT), r3(e.slowT), r3(e.burnT)], a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0, ...(e.def.figure ? { b: ADMIRAL.pack(e) } : {}) });
+  const packEnemy = (e) => (!e.alive ? { i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), H: e.maxHp } : lean({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: 1, n: e.n, w: e.wm ? 1 : 0, q: e.iceT > 0 || e.slowT > 0 || e.burnT > 0 ? [r3(e.iceT), r3(e.slowT), r3(e.burnT)] : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0, b: e.def.figure ? ADMIRAL.pack(e) : 0 }, FOE0));
   function netFrame() {
-    if (!NET.online) return; const now = performance.now(); if (now - sentAt < 1000 / ON.sendRate) return; sentAt = now;
+    if (!NET.online) return; const now = performance.now(); if (now - sentAt < 1000 / ON.sendRate - 4) return; sentAt = now; // pictures come every 16.7 ms: without the small margin it waited for one more picture half of the times (16 a second in place of 20)
     if (NET.isGuest) { NET.send(0, { k: 'p', ...packMe(now) }, true); return; }
-    NET.all({ k: 's', w: PLACE.id, p: [[0, packMe(now)], ...[...mates].filter(([, q]) => q.raw).map(([id, q]) => [id, q.raw])], e: enemies.map(packEnemy) }, null, true);
+    const crew = [[0, packMe(now)], ...[...mates].filter(([, q]) => q.raw).map(([id, q]) => [id, q.raw])], foes = enemies.map(packEnemy);
+    for (const id of mates.keys()) NET.send(id, { k: 's', w: PLACE.id, p: crew.filter(([i]) => i !== id), e: foes }, true); // nobody is told about themselves
   }
 
   // ---- receiving: friends ----
@@ -1448,9 +1452,10 @@
     if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; q.seen = true; }
     const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
     const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 24), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4], x: Array.isArray(d.m[5]) ? d.m[5].slice(0, 120).map((v) => num(v, -900, 900)) : undefined } : null;
-    const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || Math.abs(t - q.t) > 0.2;
+    const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || t < (q.rt || 0) - .1; q.rt = t; // something new: its clock starts from the beginning
     if (mv && mv.x && q.move && q.move.x && q.move.clip === mv.clip && mv.x.length < 3) mv.x[0] += (q.move.x[0] - mv.x[0]) * 0.35;
-    if (fresh) { if (st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); q.t = t; } q.state = st; q.move = st === 'attack' ? (mv && !fresh && q.move && q.move.clip === mv.clip ? Object.assign(q.move, mv) : mv) || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
+    if (fresh && st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); if (fresh || Math.abs(t - q.t) > 0.2) q.t = t; q.state = st; // the same blow after a pause (hit stop) or a jump: the clock is put right, the blow does not start again
+    q.move = st === 'attack' ? (mv && !fresh && q.move && q.move.clip === mv.clip ? Object.assign(q.move, mv) : mv) || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
     q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = [null, 'bara', 'gomu', 'neko', 'gura', 'seiryu'][d.fr] || null; q.gear = d.gr === 2 ? 'gear2' : d.gr === 3 ? 'gear3' : d.gr === 4 ? 'bounceman' : d.gr === 5 ? 'snakeman' : d.gr === 6 ? 'gear5' : null; q.gig = d.gi ? 1 : 0; q.nHard = !!d.nh; q.claws = !!d.cw; q.ml = num(d.ml, 0, 3) | 0; q.zt = num(d.z, 0, 80); q.zv = num(d.zv, -400, 400); q.fall = !!d.fa; q.dodgeY = num(d.lo, -1, 1); q.flame = d.lt ? 1 : 0; q.form = ['hybrid', 'dragon', 'phoenix'].includes(d.fm) ? d.fm : null; q.ride = Number.isInteger(d.rd) && d.rd >= 0 && d.rd < 1e6 ? d.rd : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
     q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
@@ -1597,6 +1602,7 @@
   const sc = spr.getContext('2d');
   const cam = { x: player.x, y: player.y };
   const playerSprite = { gender: PC.identity.gender, body: PC.identity.body, age: PC.identity.age, race: PC.race, look: PC.look, style: PC.style };
+  let lookSaid = '';
   function updateLook() {
     const lk = { ...PC.look, acc: PC.look.acc === 'patch' || PC.look.acc === 'earring' || PC.look.acc === 'scarf' ? PC.look.acc : 'none' };
     const get = (s) => inv.def(inv.get(inv.equip[s]));
@@ -1604,7 +1610,7 @@
     if (head && head.sprite) Object.assign(lk, head.sprite); else if (!head && ['bandana', 'tricorn', 'wide', 'headband', 'goggles'].includes(PC.look.acc)) lk.acc = 'none';
     if (body && body.sprite) { Object.assign(lk, { clothHex: undefined, trimHex: undefined }, body.sprite); if (!body.sprite.clothHex) lk.clothHex = undefined; } else lk.clothes = 'wrap', lk.clothHex = '#3a2a1a';
     if (legs && legs.sprite) Object.assign(lk, legs.sprite);
-    playerSprite.look = lk; tell({ k: 'look', look: lk });
+    const said = JSON.stringify(lk); if (said === lookSaid) return; lookSaid = said; playerSprite.look = lk; tell({ k: 'look', look: lk }); // drinking a tonic or taking a coin does not change how you look: nothing to repaint, nothing to tell
   }
   const dirOf = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 1 : 3) : (s > 0 ? 0 : 2); };
   function drawChar(s, x, y, o, fx = {}) {
