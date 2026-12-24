@@ -204,7 +204,7 @@ window.RUBBER = (() => {
       if (p.t > B.on && p.t < B.off) { once('hitfx', () => g.jetBoom(p.x + c * (m.x[0] + 4), p.y + s * (m.x[0] + 4) - 20, p.face)); strike('leg', at(p.face, m.x[0] + 12, 22), 14, {}, 2); }
       if (p.t > B.land) once('land', () => { g.land(p.x, p.y); g.burst(p.x, p.y, 4, 8, .7); }); return;
     }
-    if (m.parts === 'pistol') { const jet = m.clip === 'cast:jetpistol'; once('pull', () => g.stretch(jet ? .1 : .24)); if (m.ph === 'out') once('go', () => { g.fling(jet ? 3 : 1); if (jet) g.burst(p.x - Math.cos(p.face) * 6, p.y, 24 * S, 6, .7); }); BARA.reach(p, m, dt, { ...g, swish() {}, pop() {}, clack: () => g.snap(), impact: (x, y, b) => (b ? (jet ? g.jetHit(x, y, 1) : g.punch(x, y, 1)) : g.impact(x, y, 0)) }); if (m.x) m.x[1] = m.ph === 'back' ? 2 : m.ph === 'hit' ? 1 : 0; if (jet && m.ph === 'done') once('home', () => g.burst(p.x, p.y, 24 * S, 4, .5)); return; }
+    if (m.parts === 'pistol') { const jet = m.clip === 'cast:jetpistol'; once('pull', () => g.stretch(jet ? .1 : .24)); if (m.ph === 'out') once('go', () => { g.fling(jet ? 3 : 1); }); BARA.reach(p, m, dt, { ...g, swish() {}, pop() {}, clack: () => g.snap(), impact: (x, y, b) => (jet ? g.jetStar(b) : b ? g.punch(x, y, 1) : g.impact(x, y, 0)) }); if (m.x) m.x[1] = m.ph === 'back' ? 2 : m.ph === 'hit' ? 1 : 0; return; }
     // how far is the enemy in front? the fists will stop there
     const aimAt = (far, near, max) => { let b = max; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y), w = Math.atan2(t.y - p.y, t.x - p.x) - p.face; if (d < far && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < .55) b = Math.min(b, d - t.r); } m.x = [Math.round(clamp(b, near, max))]; };
     if (m.parts === 'gatling') {
