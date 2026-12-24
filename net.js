@@ -37,8 +37,9 @@ window.NET = (() => {
   function accept(conn, max) {
     conn.on('open', () => {
       const M = conn.metadata || {}, v = M.v, twin = [...conns].filter(([, k]) => k.tab && k.tab === M.tab); let no = null;
-      for (const [id, k] of twin) if (k.ring !== M.ring && Date.now() - k.last > 700) drop(id, 'left'); // the same tab, loaded again: its old self is only a ghost that would fill the room
-      const others = [...conns.values()].filter((k) => !k.ring || k.ring !== M.ring).length; // the same guest arriving by both roads counts once
+      const ghost = (id, k) => { if (conns.get(id) === k && Date.now() - k.last > 700) drop(id, 'left'); }; // the same tab, loaded again: its old self is only a ghost. A quick reload is looked at once more a moment later, or friends would see it stand there for nine seconds
+      for (const [id, k] of twin) if (k.ring !== M.ring) { ghost(id, k); setTimeout(ghost, 1500, id, k); }
+      const others = [...conns.values()].filter((k) => (!k.ring || k.ring !== M.ring) && !(k.tab && k.tab === M.tab)).length; // the same guest arriving by both roads counts once, and a ghost takes nobody's place
       if (v !== VERSION) no = v > VERSION ? 'The host has an older version of the game: they should reload the page and open a new room.' : 'The host has a newer version of the game. Reload the page.'; else if (others + 1 >= max) no = `That room is full (${max} pirates).`;
       if (no) { raw(conn, { k: 'no', why: no, v: VERSION }); setTimeout(() => conn.close(), 800); return; }
       const id = nextId++; conns.set(id, { conn, last: Date.now(), tab: M.tab, ring: M.ring });

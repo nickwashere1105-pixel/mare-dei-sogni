@@ -1499,7 +1499,7 @@
   function friendFx(from, m) { const q = mates.get(from); 
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
     if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
-    if (m.k === 'brk') { const o = BREAKS[m.i | 0]; if (o) breakObj(o, num(m.a, -7, 7), true); }
+    if (m.k === 'brk') { const o = BREAKS[m.i | 0], i = obstacles.indexOf(o); if (o && m.l) { if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + num(m.l, 1, 1e6); } else if (o) breakObj(o, num(m.a, -7, 7), true); }
     if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 117) | 0, num(m.a, -7, 7));
     if (m.k === 'toon') { const e = enemies.find((v) => v.id === m.i); if (e) e.toon = { k: cut(m.q, 6), t0: performance.now(), w: num(m.w, 0, 1), s: 1 }; }
     if (m.k === 'burst') { RING.push({ x: mx, y: my - 10, r: 34, t: 0, c: col }); spark(mx, my - 26, col, 18, 90); }
@@ -1520,7 +1520,8 @@
         NET.all({ k: 'new', id: from, name: n.name, sprite: n.sprite }, from); lateEnc.add(from); return;
       }
       if (!q) return;
-      if (m.k === 'p') { readMate(q, m); if (!q.away && lateEnc.delete(from) && PLACE.arena) { NET.send(from, ENCOUNTER.pack()); ADMIRAL.welcome(from); BREAKS.forEach((o, i) => { if (o.gone) NET.send(from, { k: 'brk', i, a: 0 }); }); } } if (q.away && !['look', 'p', 'buy', 'unbuy'].includes(m.k)) return; // its blows belong to the place it is leaving
+      if (m.k === 'p') { const far = q.away; readMate(q, m); if (!q.away && (far || lateEnc.has(from))) { if (lateEnc.delete(from) && PLACE.arena) { NET.send(from, ENCOUNTER.pack()); ADMIRAL.welcome(from); } BREAKS.forEach((o, i) => { if (o.gone) NET.send(from, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); } } // l = it is already broken, for so many milliseconds more
+      if (q.away && !['look', 'p', 'buy', 'unbuy'].includes(m.k)) return; // its blows belong to the place it is leaving
       if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
       if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
       if (['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
