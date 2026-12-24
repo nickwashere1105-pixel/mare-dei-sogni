@@ -1,5 +1,5 @@
 // Mare dei Sogni — Gear 4 Bounceman, the drawings. Every picture is drawn by hand with curves and then set in pixels at the size it is needed: a shape in black, long lights that follow each muscle, one bright spark, a pale line on the outer edge.
-// arm() = the hanging arms, six pictures for each side. trunk() = chest and back. jets() = the steam he stands on. ring() = the cloud around him. Where the parts go is decided in bound.js; the arms that move in the other poses are in bman.js.
+// BOUNCE = his rest, nine pictures. KICK = his flight, six pictures. trunk() = chest and back. ring() = the cloud around him. Where the parts go is decided in bound.js; the arms that move in the other poses are in bman.js.
 'use strict';
 window.B4 = (() => {
   const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, rnd = (i, v = 0) => { const q = Math.sin((i + 1) * 57.3 + v * 91.7) * 43758.5; return q - Math.floor(q); };
@@ -100,6 +100,79 @@ window.B4 = (() => {
       const hem = [T[4], T[3], T[1]]; for (const [d, t] of [[1.02, 0], [1.13, 0], [1.24, 1]]) q.streak(hem[t], 1.6, [at(d, -5), at(d + .03, 0), at(d, 5)], .5); q.streak(T[1], 1, [at(.94, -4.6), at(.96, 0), at(.94, 4.6)], .5); });
     s.line(LINE); q.line(LINE); KEEP.set(key, c = [s.canvas(), q.canvas()]); return c; }
 
+  // ================= the flight =================
+  // drawn from the author's animation: he hangs upright on the air while his feet kick it so fast that only jets are seen. Six pictures, a tenth of a second each.
+  // up = the body rises a little with the kicks · legs = [x, y of the hem from the belt, half its width, how it tilts] left and right · jets = what comes out of each leg
+  const KICK = [
+    { up: 0, legs: [[-14.6, 19.4, 7.8, .08], [12, 15.4, 8.4, -.06]], jets: ['long', 'tiny'] },
+    { up: .6, legs: [[-14, 12.6, 8.8, .1], [13.8, 19, 7, .02]], jets: ['burst', 'ring'] },
+    { up: 2, legs: [[-12.6, 18.4, 8.8, .05], [12, 12.8, 8.4, -.05]], jets: ['fade', 'burst'] },
+    { up: 3.2, legs: [[-13, 14.6, 9.6, .08], [14, 21, 7, 0]], jets: ['tiny', 'long'] },
+    { up: 2, legs: [[-13.8, 19.4, 7.2, .1], [13.4, 15.4, 8.6, -.05]], jets: ['ring', 'burst'] },
+    { up: .8, legs: [[-13.8, 14.6, 10.4, .08], [13.8, 20.6, 7.4, -.03]], jets: ['wedge', 'fade'] }];
+  // the arms hang: [how far the fist swings out, how far down, how much the muscles tighten (0-1)] for the same six pictures
+  const SWING = [[0, 0, 0], [-.7, 1, .35], [-1.3, 1.7, .8], [-1, .9, 1], [-.2, -.3, .6], [.5, -.8, .15]];
+  const HANG = {
+    front(s, f, k) { const P = [[10, -5], [3, -9.6], [-5, -9.6], [-11.5, -6.4], [-15.6, -.6], [-17.4, 5], [-19.8, 9], [-21.6, 14.5], [-22.6, 20.5], [-21.6, 26.4], [-19, 30], [-20.8, 33.4], [-21.6, 38], [-19.8, 42], [-17, 43.8], [-15.2, 43], [-12.6, 45], [-10.4, 44], [-7.6, 44.8], [-5.4, 43], [-1.4, 41.8], [1.8, 37], [.4, 32], [-3.4, 29.4], [-7.4, 28.6], [-5, 23.6], [-4.2, 18.6], [-2, 13.8], [3, 10.4], [9, 7]];
+      s.body(P, H0);
+      // the shoulder: light from above, a dark fold under it, a second light where it meets the arm
+      s.fill(H2, [[6, -8], [-4, -9], [-11, -6], [-15, 0], [-16.4, 5], [-11, 2.6], [-4, 1.6], [3, -1], [8, -3]]).fill(H3, [[3, -8.6], [-4, -8.8], [-10, -5.8], [-13.4, -1], [-7, -2.6], [0, -4], [5, -6]]).streak(H1, 2.4, [[-14.6, 3], [-8, -.2], [1, -2.2], [7, -4]]).streak(H4, 2.2, [[2, -7.6], [-4, -7.6], [-9, -5.2], [-12, -2]]).streak(H5, 1.8, [[-1, -8.2], [-5, -7.8], [-9, -5.6]]).streak(H6, .9, [[-3, -8.4], [-6, -7.6]]);
+      s.streak(H2, 4.4, [[-17, 7.6], [-11, 6], [-4, 5.6], [2, 3]], .4).streak(H4, 2, [[-14, 6.6], [-9.4, 5.2], [-4.6, 4.6]], .4).streak(H5, 1.2, [[-12, 5.6], [-9, 4.9]]).dot(...s.at(-10.6, 5.1), H6);
+      // the biceps, turned inward
+      s.streak(H2, 6.2 + k * .8, [[-7, 9], [-8.4, 15], [-9.6, 22.6]], .42).streak(H3, 3.6, [[-6, 10], [-7, 15.6], [-8.8, 21]], .4).streak(H4, 2.2 + k * .4, [[-5, 10.6], [-5.6, 15], [-7.4, 20]], .36).streak(H5, 1.1, [[-4.8, 11.4], [-5.2, 15.6]]).dot(...s.at(-5, 12.8), H6);
+      // the outer muscle of the arm, then the long one of the forearm
+      s.streak(H3, 1.5, [[-18.4, 9.6], [-17, 13.6], [-17.6, 17]]).streak(H2, 3, [[-16.4, 16], [-17.4, 21], [-15.6, 27]], .4).streak(H4, 1.2, [[-17.2, 17], [-18.2, 21.4], [-17, 26]]);
+      s.streak(H2, 2.4, [[-19, 29], [-14, 28], [-8, 28.8]], .3).streak(H4, 1.7, [[-18, 28.2], [-15, 27.6], [-11, 28.4]], .3).dot(...s.at(-16.6, 27.6), H5);
+      // the pale line of light on the outside
+      s.rim(H4, 5, 11, P).rim(H5, 6, 9, P).rim(H6, 7, 8, P);
+      // the fist: four lights run down between the fingers, the thumb is a round one
+      for (const [a, b, c, w] of [[[-19.4, 32], [-19.6, 37], [-17, 41.6], 1.5], [[-16.4, 31.4], [-16.2, 37], [-12.8, 43], 1.8], [[-12.8, 31], [-12, 36.6], [-8, 42.8], 2], [[-9, 33.4], [-7.4, 38], [-3.8, 41.8], 1.6]]) s.streak(H2, w * 1.5, [a, b, c], .7).streak(H4, w * .8, [[lerp(a[0], b[0], .5), lerp(a[1], b[1], .5)], b, c], .7).streak(H6, .8, [[lerp(b[0], c[0], .35), lerp(b[1], c[1], .35)], c]);
+      s.streak(H3, 4.2, [[-8.6, 31], [-4, 30.8], [-.4, 34.6]], .4).streak(H4, 2.2, [[-6.6, 30.6], [-3.4, 30.8], [-.6, 33.6]]).streak(H5, 1.3, [[-5, 30.4], [-2.4, 31.4]]).dot(...s.at(-4, 30.6), H6);
+      s.rim(H4, 19, 22, P).rim(H5, 21, 22, P).rim(H4, 11, 13, P); },
+    back(s, f, k) { const P = [[10, -4], [4, -8.8], [-4, -9.4], [-11, -6.4], [-15.4, -.4], [-17.6, 6], [-19.8, 11], [-21, 15.6], [-22.4, 20.4], [-22, 26], [-19.4, 30], [-20.6, 34], [-20.8, 38.6], [-19, 42.4], [-16.2, 43.4], [-14.4, 42.8], [-12, 44.8], [-10, 43.8], [-7.6, 44.4], [-5.6, 42.8], [-2.2, 40], [-1.6, 35], [-4.4, 31], [-8, 28.8], [-6.2, 24], [-5, 18.6], [-3, 13.6], [2, 9.6], [8, 6]];
+      s.body(P, H0);
+      s.fill(H2, [[7, -6], [-3, -8.6], [-10.4, -5.8], [-14.6, .6], [-15.8, 6], [-10, 3.6], [-3, 2], [4, -1]]).streak(H3, 4.4, [[3, -7], [-4, -7.4], [-10, -3.8], [-13.4, 2]], .5).streak(H4, 2, [[0, -7.4], [-5, -7], [-9.6, -4]]).streak(H5, 1.4, [[-3, -7.8], [-7.4, -6]]).streak(H1, 2, [[-14, 4.4], [-7, 1.6], [2, -1.4]]);
+      s.streak(H2, 6 + k, [[-6, 5], [-11, 9.6], [-15, 15.6]], .42).streak(H3, 3.6, [[-7, 5.6], [-11.4, 9.6], [-14.6, 14.4]], .4).streak(H4, 1.8, [[-8.6, 6], [-12.4, 9.8], [-14.6, 13.6]], .4).streak(H5, 1, [[-10, 7], [-12.8, 10]]).dot(...s.at(-11.2, 8), H6);
+      s.streak(H2, 3.4, [[-3, 9], [-6.4, 13], [-9.4, 18.6]], .4).streak(H4, 1.3, [[-4, 9.6], [-6.6, 13], [-8.8, 17]], .4);
+      s.streak(H4, 2, [[-17.4, 17.2], [-15.4, 18.6], [-13, 18]]).dot(...s.at(-15.8, 18), H6); // the elbow
+      s.streak(H2, 4.4 + k * .6, [[-17.6, 19.6], [-18.2, 24], [-15.4, 29]], .4).streak(H4, 1.6, [[-18, 20.6], [-18.6, 24], [-16.6, 27.8]], .4).streak(H2, 2.8, [[-10.4, 20], [-10.8, 24.6], [-12, 28.6]], .4).streak(H4, 1.1, [[-9.8, 20.8], [-10, 24.4], [-11.2, 27.4]]);
+      s.rim(H4, 5, 11, P).rim(H5, 7, 10, P).rim(H6, 8, 9, P);
+      s.streak(H2, 5, [[-15, 30.6], [-13.4, 35], [-13, 39]], .5).streak(H3, 2.4, [[-16.6, 31.4], [-16.4, 35], [-16, 38]]); for (const x of [-17.8, -14, -10.2, -6.4]) s.streak(H4, 2, [[x - .4, 37.4], [x + .4, 39.4], [x + 1.2, 42]], .4).dot(...s.at(x + .2, 38.6), H6);
+      s.rim(H4, 11, 13, P).rim(H5, 11, 12, P); },
+    far(s, f, k) { const P = [[-6, -7], [2, -9], [9, -6], [13, 0], [15.4, 6], [19.4, 10.6], [24, 15.6], [26.6, 21], [26, 25.4], [30, 28], [32.6, 32], [32, 37], [28, 40.4], [21.6, 40.4], [16.6, 37.4], [15, 32.4], [16.6, 28], [13, 23.6], [8, 18.6], [2, 13], [-4, 7]];
+      s.body(P, H0); s.streak(H2, 5, [[4, -6], [9.6, 0], [12, 6]], .5).streak(H4, 1.8, [[6, -6], [10.8, -.6], [12.8, 5]]);
+      s.streak(H2, 5.4 + k * .6, [[14, 11], [19, 16], [21, 23]], .42).streak(H3, 2.8, [[15, 11], [20, 16], [22.4, 22.4]], .42).streak(H4, 1.4, [[17, 12], [21.6, 16.6], [23.8, 22]], .42).dot(...s.at(20.8, 15.4), H6).rim(H4, 5, 8, P).rim(H5, 6, 7, P);
+      s.streak(H2, 4, [[18, 29.4], [22.6, 27.6], [28, 29]]).streak(H4, 1.7, [[20, 28.4], [24, 27.4], [28, 28.8]]).dot(...s.at(23, 27.6), H5); for (const [a, b, c, w] of [[[28, 30], [29.8, 33.6], [28, 38.4], 1.6], [[24.2, 30.6], [25.6, 34.4], [23.8, 39], 1.6], [[20.6, 31], [21.4, 34.6], [20, 38.4], 1.4]]) s.streak(H2, w * 1.5, [a, b, c], .55).streak(H4, w * .8, [[lerp(a[0], b[0], .3), lerp(a[1], b[1], .3)], b, c], .6).streak(H6, .8, [[lerp(b[0], c[0], .15), lerp(b[1], c[1], .15)], [lerp(b[0], c[0], .7), lerp(b[1], c[1], .7)]]);
+      s.rim(H4, 9, 12, P).rim(H5, 9, 10, P); }
+  };
+  // which = front (the arm on the left of the screen) | back | far (behind the chest), right = mirrored, trail = how much they stay behind when he moves fast, drag = 1 rising, -1 falling
+  function hang(which, f, G, armed, right, trail = 0, drag = 0) { G = Math.round(G * 20) / 20; const key = ['hang', which, f, G, armed ? 1 : 0, right ? 1 : 0, trail, drag].join('|'); let c = KEEP.get(key); if (c) return c; pick(armed ? VIOLET : HAKI); const far = which === 'far', s = new Sheet(-36, -14, far ? 38 : 20, 52, G); let [dx, dy, k] = SWING[f]; dx -= drag < 0 ? 5 : 0; dy += drag < 0 ? -3.4 : drag * 1.4;
+    s.warp = ([x, y]) => { const t = clamp(y / 42, 0, 1), q = t ** 1.4, w = Math.sin(clamp((y - 4) / 28, 0, 1) * PI); return [x + (far ? -dx : dx) * q - trail * Math.max(0, y) * (.4 + .6 * t) + (far ? (x < 8 ? -1 : 1) : x < -11 ? -1 : 1) * k * .7 * w, y + dy * t]; };
+    HANG[which](s, f, k); s.line(H0); if (right) s.flip(); c = s.canvas(); KEEP.set(key, c); return c; }
+  // the shorts while he kicks: the leg that goes down is long and narrow, the one that comes back is short and wide
+  const HEM = (T) => (T[4] & 0xff000000) | [0, 8, 16].reduce((v, n) => v | Math.min(255, ((T[4] >>> n) & 255) + 26) << n, 0);
+  function shorts(f, G, C) { G = Math.round(G * 20) / 20; const key = ['shorts', f, G, C.pants].join('|'); let c = KEEP.get(key); if (c) return c; const LINE = pack(16, 11, 16), T = tones5(C.tone, C.pants), out = [];
+    const s = new Sheet(-30, -6, 30, 28, G), P = KICK[f].legs; const at = ([x, y, w, a]) => (u, v) => [x + u * w - v * a, y + v + u * w * a];
+    s.body([[-15.6, -3], [0, -2.2], [15.6, -3], [16, 2], [12, 7], [0, 6.4], [-12, 7], [-16, 2]], T[3]); P.forEach((L, n) => { const m = n ? 1 : -1, h = at(L), o = h(m * 1, -1), i = h(-m * 1, -1); s.body([[m * 15.6, -3], [m * 16.6, 3], [lerp(m * 16.6, o[0], .6), lerp(3, o[1], .6)], o, i, [lerp(i[0], m * 3.6, .5), lerp(i[1], 6.4, .55)], [m * 3, 5.4], [0, 3], [0, -2]], T[3]); });
+    s.fill(T[2], [[-17, -3.4], [17, -3.4], [16, -.4], [0, .4], [-16, -.4]]).streak(T[1], 1.4, [[-5, 5.2], [0, 4.4], [5, 5.2]]).streak(T[1], 1, [[-.6, -1], [-.8, 2], [-.4, 4.6]]);
+    P.forEach((L, n) => { const m = n ? 1 : -1, h = at(L), dn = L[1], q = (u, t) => { const a = [m * (9.4 + u * 6), 1], b = h(m * u, -1.4); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; };
+      s.streak(T[1], 3, [q(m > 0 ? 1.1 : 1.05, .1), q(1.05, .55), q(1, 1)], .6).streak(T[2], 4.4, [q(.8, .1), q(.8, .6), q(.76, 1)], .6).streak(T[2], 3.4, [q(-1, .3), q(-.86, .7), q(-.8, 1)], .6).streak(T[1], 1.8, [q(-1.1, .36), q(-1, .7), q(-.96, 1)], .6).streak(T[4], 3, [q(m < 0 ? .3 : -.2, .1), q(m < 0 ? .25 : -.15, .55), q(m < 0 ? .2 : -.1, .95)], .5).streak(T[1], 1, [q(.45, .2), q(.5, .5), q(.4, .8)], .4); if (dn < 16) s.streak(T[1], 1, [q(-.5, .55), q(0, .7), q(.6, .6)]).streak(T[2], 1.4, [q(-.7, .75), q(0, .9), q(.7, .8)]); });
+    // the rolled hems, on their own sheet: they go round the leg
+    s.line(LINE); out.push(s.canvas()); const r = new Sheet(-30, -6, 30, 30, G); P.forEach((L) => { const h = at(L); r.body([h(-1.12, -1.6), h(-.6, -2), h(.6, -2), h(1.12, -1.6), h(1.18, .6), h(1, 2.2), h(.4, 2.7), h(-.4, 2.7), h(-1, 2.2), h(-1.18, .6)], T[3]).fill(T[4], [h(-1.2, -1.8), h(-.5, -2.2), h(.6, -2.2), h(1, -1.8), h(1, .4), h(.4, .9), h(-.4, .9), h(-1.2, .4)]).streak(HEM(T), 1.2, [h(-.9, -.9), h(-.2, -.7), h(.5, -.9)], .4).streak(T[2], 1.4, [h(-1, 1.6), h(0, 2.3), h(1, 1.6)], .5).streak(T[1], 1.2, [h(1.08, -1), h(1.1, .4), h(.9, 1.6)], .5); }); r.line(LINE); out.push(r.canvas()); KEEP.set(key, out); return out; }
+  // the jets. Every one is a handful of strokes [colour, x, y, x, y, width at the start, width at the end]: 0 white, 1 pale blue, 2 lilac
+  const STEAM3 = ['#ffffff', '#dfe7ee', '#d3c1d4'], JETS = {
+    long: [[1, 0, 0, 0, 38, 7, 2], [0, -.6, 0, -.4, 40, 4, 2], [2, 2.6, 0, 2, 17, 1.4, 1], [2, .4, 1, .4, 14, 1, 1], [0, 0, 38, 0, 46, 1.2, 1], [0, 0, 49, 0, 49.6, 1, 1], [0, 0, 52, 0, 55, 1, 1], [1, -3.4, 1, -5.6, 9, 1.6, 1], [0, -5.6, 11, -6.6, 15, 1, 1], [2, 3.4, 1, 6.4, 8, 1.4, 1], [1, 4, 6, 7.4, 13, 1, 1], [2, -4, 4, -6.6, 13, 1, 1], [2, -9, 21, -9, 21, 1, 1], [2, 6.4, 25, 6.4, 26, 1, 1], [2, 11.6, 5, 11.6, 5, 1, 1]],
+    ring: [[1, 0, 0, 0, 30, 4.4, 2], [0, -.4, 0, -.2, 34, 3, 1.4], [0, 0, 34, 0, 41, 1, 1], [1, 0, 44, 0, 46.6, 1, 1], [2, 1.6, 3, 1.2, 24, 1, 1], [0, -2.4, 3, -5.8, 14, 1.4, 1], [1, 2.4, 3, 5, 10, 1.4, 1], [0, 5, 9, 6.6, 15, 1, 1], [2, -4, 6, -7.4, 18, 1, 1], [0, -12, 1, -9, 3.4, 1.8, 1.6], [0, -9, 3.4, -3.4, 4.4, 1.4, 1], [0, -11.6, .4, -8.6, -.8, 1.4, 1], [0, 12.4, 1, 9.4, 3.4, 1.8, 1.6], [0, 9.4, 3.4, 4, 4.4, 1.4, 1], [0, 12, .4, 9.6, -.8, 1.4, 1], [1, -12.6, 2, -10, 4.4, 1, 1], [2, 11.4, 6.4, 12.6, 6.4, 1, 1], [2, 7, 18, 7, 18, 1, 1]],
+    fade: [[1, -2.2, 0, -2, 18, 1, 1], [2, 2.6, 0, 2, 20, 1.2, 1], [0, .2, 4, 0, 30, 2, 1.4], [2, -.8, 0, -.8, 10, 1, 1], [0, 0, 30, 0, 35, 1, 1], [2, 0, 36, 0, 37, 1, 1], [1, 4.4, 1, 4, 5, 1, 1], [2, -10, 4, -8.6, 9, 1, 1], [2, -7.4, 8, -7.4, 9, 1, 1], [2, 9.4, 6, 8.4, 9, 1, 1], [2, 0, 54, 0, 54, 1, 1]],
+    burst: [[1, 0, 0, 0, 16, 6, 1.6], [0, -.2, 0, 0, 26, 2.4, 1], [2, 2.4, 1, 2, 11, 1.6, 1], [2, -1.6, 1, -1.6, 8, 1, 1], [0, -2, 1, -12.6, 5, 1.8, 1], [1, -2, 2, -10, 8, 1.8, 1], [0, -2, 3, -6.6, 13, 1.6, 1], [2, -4, 2, -13, 3, 1, 1], [0, 2, 1, 9.4, 6, 1.8, 1], [1, 2, 2, 7.6, 10, 1.8, 1], [0, 2, 4, 6.4, 14, 1.2, 1], [2, 4, 2, 11, 4, 1, 1], [2, -10.6, 16, -10.6, 17, 1, 1], [2, 9, 19, 9, 19, 1, 1], [1, 0, 29, 0, 31, 1, 1], [2, 0, 53, 0, 53, 1, 1], [0, 0, 57, 0, 57, 1, 1]],
+    wedge: [[1, 0, 0, 0, 18, 9, 2.4], [0, 0, 1, 0, 22, 6, 1.4], [2, 2.4, 0, 1.8, 11, 1.4, 1], [2, -2.6, 0, -2, 8, 1, 1], [0, -4, 1, -11, 7, 1.8, 1], [1, -4, 0, -12, 3.4, 1.8, 1], [0, 4, 1, 10, 6, 1.8, 1], [1, 4, 0, 12, 3, 1.6, 1], [2, 6, 2, 10.6, 8.6, 1, 1], [0, 0, 22, 0, 25, 1, 1], [0, 0, 29, 0, 29, 1, 1], [1, 0, 46, 0, 50, 1, 1], [0, 15, 4, 17.6, 5, 1.6, 1], [2, -8, 20, -8, 20, 1, 1], [2, 9.4, 22, 9.4, 22, 1, 1]],
+    tiny: [[0, -7.6, 1, 6.6, 1, 1.4, 1.2], [0, -5.4, 2.4, -2, 2.4, 1, 1], [1, 1.6, 2.4, 5.4, 3, 1, 1], [0, -4.6, 1, -5.4, 4.4, 1, 1], [1, 0, 1, 0, 10, 1.6, 1], [2, -1.8, 1, -1.8, 5, 1, 1], [2, 2.4, 2, 2.8, 6, 1, 1], [0, 8.6, 9, 9.6, 11, 1.4, 1], [2, 0, 40, 0, 41, 1, 1]],
+    splat: [[1, -6, 5, 6, 5, 1, 1], [0, -4, 4, 4, 4, 1, 1], [0, -3, 3, -8, 1, 1.4, 1], [1, 3, 3, 8.6, .6, 1.4, 1], [0, -1.6, 3, -3, 0, 1, 1], [0, 1.6, 3, 4, .4, 1, 1], [2, -10, 2, -10, 2.6, 1, 1], [2, 10.6, 3, 10.6, 3, 1, 1]] }; // splat = where a jet meets the ground
+  // kind = a name of JETS; trail = how much they bend backwards. They are cut where the ground is
+  function jet(kind, G, trail) { G = Math.round(G * 20) / 20; const key = ['jet', kind, G, trail].join('|'); let c = KEEP.get(key); if (c) return c; const W = Math.ceil(44 * G), H = Math.ceil(60 * G), x0 = Math.round(W * .6), cv = document.createElement('canvas'), R = Math.round; cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    for (const [col, ax, ay, bx, by, w0, w1] of JETS[kind]) { g.fillStyle = STEAM3[col]; const n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * G)); for (let i = 0; i <= n; i++) { const t = i / n, y = lerp(ay, by, t), x = lerp(ax, bx, t) - trail * y, w = Math.max(1, R(lerp(w0, w1, t) * G)); g.fillRect(R(x0 + x * G - w / 2), R(y * G), w, Math.abs(bx - ax) > Math.abs(by - ay) ? Math.max(1, R(lerp(w0, w1, t) * G)) : 1); } }
+    c = { c: cv, x: -x0, y: 0 }; KEEP.set(key, c); return c; }
+
   // ================= the trunk =================
   // drawn for a chest 46 wide (37 from the side) and 35 high; 0, 0 = the middle of the belt. C = { key, skin, cloth, stripes, belt, band, tone }, open = how far the clothes are pushed aside, hk = how much Haki
   const hexed = (c) => { const m = /^#(..)(..)(..)$/.exec(c), q = m ? m.slice(1).map((x) => parseInt(x, 16)) : (String(c).match(/\d+/g) || [0, 0, 0]).map(Number); return pack(q[0], q[1], q[2]); }, five = (t, c) => [t(c, -.5), t(c, -.32), t(c, -.15), c, t(c, .22)].map(hexed);
@@ -107,9 +180,9 @@ window.B4 = (() => {
   const lick = (s, w, P, hk) => { if (hk < .1) return; const n = Math.max(2, Math.round((P.length - 1) * 1)), Q = P.map((p, i) => [lerp(P[0][0], p[0], hk), lerp(P[0][1], p[1], hk)]); void n; s.streak(H4, w + 1.5, Q, .12).streak(H1, w, Q, .1); };
   const darker = (...T) => { const M = new Map(), seen = new Set(); for (const t of T) if (t) t.forEach((c, i) => M.set(c, t[Math.max(0, i - 1)])); return (c, i) => { if (seen.has(i)) return c; seen.add(i); return M.get(c) ?? c; }; };
   const mirror = (P) => P.map(([x, y]) => [-x, y]);
-  function trunk(w, h, view, C, open, hk, armed) { w = Math.round(w); h = Math.round(h); open = Math.round(open * 6) / 6; hk = Math.round(hk * 4) / 4; const key = ['trunk', w, h, view, C.key, open, hk, armed ? 1 : 0].join('|'); let c = KEEP.get(key); if (c) return c; pick(armed ? VIOLET : HAKI);
-    const side = view === 'side', G = h / 35, turn = view === 'turn', wide = w / (side ? 37 : 46) / G, s = new Sheet(side ? -20 * wide : -25 * wide, -38, side ? 21 * wide : 25 * wide, 1, G), S = five(C.tone, C.skin), K = five(C.tone, C.cloth), Z = C.stripes ? five(C.tone, C.stripes) : null, B = C.band ? five(C.tone, C.band) : null, L = five(C.tone, '#5a3a1e'), LINE = pack(16, 11, 16); s.warp = ([x, y]) => [(turn ? x + 3.6 * (1 - Math.min(1, (x / 23.4) ** 2)) : x) * wide, y]; // turned = seen a little from the side: the middle of the chest moves, the edges stay
-    const cloth = (dark) => (x, y) => { x /= wide; const k = dark(x, y), T = Z && Math.floor((y * 1 + (side ? .012 : view === 'back' ? -.013 : .012) * x * x + 80) / 1.9) % 2 ? Z : K; return T[k]; };
+  function trunk(w, h, view, C, open, hk, armed, lean = 0) { w = Math.round(w); h = Math.round(h); open = Math.round(open * 6) / 6; hk = Math.round(hk * 4) / 4; const key = ['trunk', w, h, view, C.key, open, hk, armed ? 1 : 0, lean].join('|'); let c = KEEP.get(key); if (c) return c; pick(armed ? VIOLET : HAKI);
+    const side = view === 'side', G = h / 35, turn = view === 'turn', wide = w / (side ? 37 : 46) / G, s = new Sheet(side ? -20 * wide : -25 * wide, -38, (side ? 21 : 25) * wide + 38 * lean, 1, G), S = five(C.tone, C.skin), K = five(C.tone, C.cloth), Z = C.stripes ? five(C.tone, C.stripes) : null, B = C.band ? five(C.tone, C.band) : null, L = five(C.tone, '#5a3a1e'), LINE = pack(16, 11, 16); s.warp = ([x, y]) => [(turn ? x + 3.6 * (1 - Math.min(1, (x / 23.4) ** 2)) : x) * wide - lean * y, y]; // turned = seen a little from the side: the middle of the chest moves, the edges stay
+    const cloth = (dark) => (x, y) => { x = (x + lean * y) / wide; const k = dark(x, y), T = Z && Math.floor((y * 1 + (side ? .012 : view === 'back' ? -.013 : .012) * x * x + 80) / 1.9) % 2 ? Z : K; return T[k]; };
     if (view === 'front' || turn) {
       s.body([[-6, -36], [0, -36.6], [6, -36], [13, -33.6], [18.6, -30], [22, -24.4], [23.6, -17.6], [23.2, -10.6], [20.4, -4.4], [15.4, .4], [0, .8], [-15.4, .4], [-20.4, -4.4], [-23.2, -10.6], [-23.6, -17.6], [-22, -24.4], [-18.6, -30], [-13, -33.6]], S[3]);
       // shadow on the side away from the light and under the belly, then the light on the round parts
@@ -167,5 +240,5 @@ window.B4 = (() => {
   // the shirt is open: its two tails fly behind him
   function tails(f, view, G, C) { G = Math.round(G * 20) / 20; const key = ['tails', f, view, G, C.key].join('|'); let c = KEEP.get(key); if (c) return c; const K = five(C.tone, C.cloth), Z = C.stripes ? five(C.tone, C.stripes) : null, s = new Sheet(-40, -26, 40, 12, G), t = BOUNCE[f].tail, L = [[-16, -22], [-22.8, -14], [-26.6, -7 - t * .4], [-30, -3 - t * .9], [-24, -2.6 - t * .4], [-16, -3]], R = [[16, -20], [23, -12], [27.4, -5 - t * .4], [31.4, -.6 - t * .9], [25, -.8 - t * .4], [16, -2]], kind = (P, m) => { s.body(P, K[3]); s.tint((x, y) => { const T = Z && Math.floor((y - m * x * .5 + 90) / 1.9) % 2 ? Z : K; return T[m < 0 ? (y > -8 ? 2 : 3) : 2]; }, P); s.streak(K[1], 1.2, m < 0 ? [[-20, -14], [-24, -7.6], [-28, -3.6 - t * .8]] : [[20, -13], [24.6, -6], [29, -1.6 - t * .8]]); };
     kind(L, -1); kind(R, 1); s.line(pack(16, 11, 16)); c = s.canvas(); KEEP.set(key, c); return c; }
-  return { arm, trunk, legs, tails, ring, dust, Sheet, PACE, BOUNCE, DRAW, HAKI, VIOLET };
+  return { arm, hang, trunk, legs, shorts, jet, tails, ring, dust, Sheet, PACE, BOUNCE, KICK, DRAW, HAKI, VIOLET };
 })();
