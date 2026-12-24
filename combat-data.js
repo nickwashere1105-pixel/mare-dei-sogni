@@ -237,7 +237,7 @@ window.COMBAT = (() => {
       moves: [
         M('Gomu Gomu no Jet Pistol', 'Too fast to see: the arm is already there. Stops at the first enemy or wall.', 'jetpistol', 'parts2', 165, [.13, 2, .15], 15, 34, 2.8, { parts: 'pistol', short: 'Jet Pistol', icon: 'jet_pistol', knock: 60, rig: { speed: 2300, dist: 132, back: 1050, stop: .06, size: 9 } }),
         M('Gomu Gomu no Jet Gatling', 'Twenty-two punches, each quicker than the last, then both fists at once.', 'jetgatling', 'parts2', 15, [.44, 1.4, .5], 36, 6, 13, { parts: 'gatling', short: 'Jet Gatling', icon: 'jet_gatling', knock: 3, hits: 23, rig: { last: 6, lastStag: 80, lastKnock: 120 } }),
-        M('Gomu Gomu no Jet Bazooka', 'Both arms fly back, then you are already in front of them: two open palms, too fast to see. Everyone hit flies away.', 'jetbazooka', 'parts2', 275, [.48, .2, .62], 30, 120, 10, { parts: 'jetbazooka', short: 'Jet Bazooka', icon: 'jet_bazooka', knock: 220 })] },
+        M('Gomu Gomu no Jet Bazooka', 'Your feet stay planted. Both arms fly back, then two open palms land, too fast to see. Everyone hit flies away.', 'jetbazooka', 'parts2', 275, [.48, .2, .6], 30, 120, 10, { parts: 'jetbazooka', short: 'Jet Bazooka', icon: 'jet_bazooka', knock: 220 })] },
     { id: 'gear3', name: 'Gear 3', tier: 2, ready: true, look: 'The pirate blows into a limb and it becomes huge (limb only, never the whole sprite). Elephant Gun, Gigant Axe, Gigant Gatling.', color: '#f0a860',
       info: 'You bite your thumb and blow: the air fills one limb and makes it gigantic. Blows that send everyone flying, but you are slow, every miss leaves you open, and the giant fist also works as a shield.',
       cost: 28, dur: 30, cd: 15, warn: 6, heat: { stun: 1.3, cd: 22 },

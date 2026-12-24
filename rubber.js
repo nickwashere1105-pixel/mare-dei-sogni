@@ -111,8 +111,8 @@ window.RUBBER = (() => {
     if (t < end) { const k = clamp(d / 24, 0, 1), back = ph === 2, h = at(a, d + 11 * S, lerp(H.R.z, 22, k)); h.x += H.R.x * (1 - k); return { R: { h, shape: 'fist', size: 8 * S, a, jet: 1, fast: back ? 0 : 1, wave: back ? 4 * clamp(d / 50, 0, 1) : ph === 1 ? 2 : 0, phase: t * 90 }, L: off, bend: back ? 2 : 8 }; }
     const q = t - end, k = inOut(q / .14), w = spring(q, 40, 13); return { R: { h: mix(at(a, 9 * S + w * 7, H.R.z - 2), H.hR, k), shape: 'fist', size: 6 * S, a, sag: w * 3 }, L: { ...off, h: mix(off.h, H.hL, k) }, bend: -4 * w };
   }
-  // Jet Bazooka: both arms far behind, a rush nobody can see, two open palms, and the body stops short of the enemy. go = it leaves, on = it is there; gap = how far from the enemy it stops
-  const JBAZ = { go: .48, on: .55, off: .64, gap: 48, dash: 112, see: 150 };
+  // Jet Bazooka: both arms far behind, then two open palms too fast to see. The feet never move. on = the blow lands; reach = how far, see = how far it looks for somebody
+  const JBAZ = { on: .49, off: .6, reach: 116, see: 132 };
   // ================= GEAR 3 =================
   // giants grow less than their body: their fists are already big
   const gs = (S) => 1 + (S - 1) * .45, R3 = { rest: 30, gun: 46, foot: 44 };
@@ -192,9 +192,8 @@ window.RUBBER = (() => {
       if (p.t > B.stay) once('out', () => g.sigh(p)); if (p.t > B.back + .3) once('drop', () => g.thud(p.x - Math.cos(p.face) * 21 * S, p.y)); return;
     }
     if (m.parts === 'jetbazooka') {
-      const B = JBAZ, c = Math.cos(p.face), s = Math.sin(p.face); once('pull', () => g.stretch(.42));
-      if (p.t < B.go) { let b = null; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y) - t.r, w = Math.atan2(t.y - p.y, t.x - p.x) - p.face; if (d < B.see && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < .5 && (b == null || d < b)) b = d; } const run = b == null ? B.dash : clamp(b - B.gap, 0, B.dash); m.x = [Math.round(b == null ? 40 : b - run), 0, Math.round(run)]; }
-      else { once('go', () => { g.fling(3); m.left = m.x[2]; }); if (m.left > 0) { const d = Math.min(m.left, m.x[2] / (B.on - B.go) * dt); m.left -= d; g.walk(p, c * d, s * d); } }
+      const B = JBAZ; once('pull', () => g.stretch(.42));
+      if (p.t < B.on) { let b = null; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y) - t.r, w = Math.atan2(t.y - p.y, t.x - p.x) - p.face; if (d < B.see && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < .5 && (b == null || d < b)) b = d; } m.x = [Math.round(b == null ? B.reach : Math.max(b, 14)), 0]; } else once('go', () => g.fling(3));
       if (p.t >= B.on && p.t < B.off) { strike('two', at(p.face, m.x[0] + 16, 22), 18, {}, 2); if (m.hs.two.size) { m.x[1] = 1; once('hitfx', () => { g.jetStar(1); g.boomJet(); }); } else once('miss', () => g.jetStar(0)); }
       return;
     }
