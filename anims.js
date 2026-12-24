@@ -115,7 +115,7 @@ window.ANIMS = (() => {
     gear3on: [[0, {}], [0.25, { lean: -2, crouch: 2, wide: 6 }], [1, { lean: -4, crouch: 4, wide: 9 }], [1.6, { lean: 3, crouch: 2, wide: 8 }], [2.1, { lean: 2, crouch: 6, wide: 8 }], [3, {}]],
     gear3off: [[0, {}], [1, { lean: 1, crouch: 4, wide: 5 }], [2.2, { lean: 2, crouch: 3, wide: 4 }], [3, {}]],
     elephantgun: [[0, {}], [0.6, { lean: -3, crouch: 4, wide: 9 }], [1, { lean: -4, crouch: 6, wide: 10 }], [1.05, { lean: 5, crouch: 2, wide: 11 }], [2, { lean: 5, crouch: 3, wide: 10 }], [2.4, { lean: -3, crouch: 1, wide: 5 }], [2.7, { lean: 1, crouch: 5, wide: 7 }], [3, {}]],
-    gigantaxe: [[0, {}], [0.5, { lean: -1, crouch: 3, wide: 3 }], [0.9, { lean: -4, crouch: 1, wide: 2 }], [1, { lean: -5, crouch: 1, wide: 2, hop: 3 }], [1.18, { lean: 5, crouch: 5, wide: 3, hop: 0 }], [2, { lean: 4, crouch: 5, wide: 3 }], [2.5, { lean: 1, crouch: 3, wide: 4 }], [3, {}]],
+    grizzlymagnum: [[0, {}], [3, {}]], // grand.js draws everything
     giantgatling: [[0, {}], [1, { lean: 1, crouch: 5, wide: 10 }], [1.72, { lean: 3, crouch: 4, wide: 10 }], [1.86, { lean: -4, crouch: 6, wide: 10 }], [1.93, { lean: 7, crouch: 2, wide: 12 }], [2.2, { lean: 5, crouch: 4, wide: 9 }], [2.6, { lean: 2, crouch: 5, wide: 6 }], [3, {}]],
     // Gear 4 Bounceman: bound.js draws the body, here only the first moment of the transformation
     bouncemanon: [[0, {}], [0.12, { lean: -1, crouch: 2, wide: 6 }], [0.4, { lean: -3, crouch: 4, wide: 9 }], [1, { crouch: 4, wide: 9 }], [3, {}]], bouncemanoff: [[0, {}], [3, {}]], konggun: [[0, {}], [3, {}]], rhino: [[0, {}], [3, {}]], kingkong: [[0, {}], [3, {}]],
