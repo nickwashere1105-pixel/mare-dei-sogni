@@ -42,6 +42,52 @@ window.PX = (() => {
     const px = q.px, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); out.fill(0);
     for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
   }
+  // ---------- a pen ----------
+  // The bodies of Gear 4 and Gear 5 are hundreds of round stamps and little rectangles on one canvas. A pen is used like that canvas, but it collects stamps and rectangles in memory
+  // and hands them over together, just before something else (a picture, a cut, a colour over everything) goes on top. Whatever it cannot do exactly the same way, it leaves to the canvas.
+  const SLIDES = new Map(), whole = (v) => (v | 0) === v;
+  function slide(w, h) { const k = w * 4096 + h; let q = SLIDES.get(k); if (q) return q; if (SLIDES.size > 60) SLIDES.clear(); const c = mk(w, h), im = new ImageData(w, h); q = { c, g: c.getContext('2d', { willReadFrequently: true }), im, px: new Uint32Array(im.data.buffer) }; SLIDES.set(k, q); return q; }
+  class Pen {
+    constructor(ctx) { this.ctx = ctx; this.W = ctx.canvas.width; this.H = ctx.canvas.height; this.px = new Uint32Array(this.W * this.H); this.past = []; this.col = '#000000'; this.ink = 0xff000000; this.tx = this.ty = 0; this.sx = this.sy = 1; this.still = this.solid = true; this.cut = false; this.none(); }
+    none() { this.x0 = this.W; this.y0 = this.H; this.x1 = this.y1 = 0; }
+    // still = the canvas is only moved by whole pixels (or mirrored): then a stamp in memory is the same as a stamp there. solid = nothing is see-through
+    at(a, b, c, d, e, f) { this.sx = a; this.sy = d; this.tx = e; this.ty = f; this.still = !b && !c && (a === 1 || a === -1) && (d === 1 || d === -1) && whole(e) && whole(f); }
+    begin() { const m = this.ctx.getTransform(); this.at(m.a, m.b, m.c, m.d, m.e, m.f); this.solid = this.ctx.globalAlpha === 1 && this.ctx.globalCompositeOperation === 'source-over'; return this; }
+    get fillStyle() { return this.col; }
+    set fillStyle(c) { const v = ink(c); if (v !== null) { this.col = c; this.ink = v; } }
+    get globalAlpha() { return this.ctx.globalAlpha; }
+    set globalAlpha(v) { this.ctx.globalAlpha = v; this.solid = this.ctx.globalAlpha === 1 && this.ctx.globalCompositeOperation === 'source-over'; }
+    get globalCompositeOperation() { return this.ctx.globalCompositeOperation; }
+    set globalCompositeOperation(v) { this.ctx.globalCompositeOperation = v; this.solid = this.ctx.globalAlpha === 1 && v === 'source-over'; }
+    set imageSmoothingEnabled(v) { this.ctx.imageSmoothingEnabled = v; }
+    save() { this.past.push([this.sx, this.sy, this.tx, this.ty, this.still, this.solid, this.col, this.ink, this.cut]); this.cut = false; this.ctx.save(); }
+    restore() { if (this.cut) this.flush(); const q = this.past.pop(); if (q) [this.sx, this.sy, this.tx, this.ty, this.still, this.solid, this.col, this.ink, this.cut] = q; this.ctx.restore(); }
+    setTransform(a, b, c, d, e, f) { this.at(a, b, c, d, e, f); this.ctx.setTransform(a, b, c, d, e, f); }
+    translate(x, y) { this.tx += this.sx * x; this.ty += this.sy * y; if (this.still) this.still = whole(this.tx) && whole(this.ty); this.ctx.translate(x, y); }
+    scale(x, y) { if ((x !== 1 && x !== -1) || (y !== 1 && y !== -1)) this.still = false; this.sx *= x; this.sy *= y; this.ctx.scale(x, y); }
+    rotate(a) { if (a) this.still = false; this.ctx.rotate(a); }
+    clip(...a) { this.flush(); this.cut = true; this.ctx.clip(...a); }
+    fillRect(x, y, w, h) {
+      if (!this.still || !this.solid || this.ink >>> 24 !== 255 || !whole(x) || !whole(y) || !whole(w) || !whole(h) || w < 0 || h < 0) { this.flush(); this.ctx.fillStyle = this.col; this.ctx.fillRect(x, y, w, h); return; }
+      let X = this.sx > 0 ? this.tx + x : this.tx - x - w, Y = this.sy > 0 ? this.ty + y : this.ty - y - h, X1 = X + w, Y1 = Y + h; if (X < 0) X = 0; if (Y < 0) Y = 0; if (X1 > this.W) X1 = this.W; if (Y1 > this.H) Y1 = this.H; if (X >= X1 || Y >= Y1) return;
+      if (X < this.x0) this.x0 = X; if (Y < this.y0) this.y0 = Y; if (X1 > this.x1) this.x1 = X1; if (Y1 > this.y1) this.y1 = Y1; const px = this.px, c = this.ink, W = this.W; for (; Y < Y1; Y++) for (let i = Y * W + X, e = Y * W + X1; i < e; i++) px[i] = c;
+    }
+    // a round stamp: q = { n: size, a: where each row begins }, the same on the left and on the right. false = it cannot be done here, use a picture
+    stamp(q, c, x, y) {
+      const v = ink(c), n = q.n, a = q.a; if (!this.still || !this.solid || v === null || v >>> 24 !== 255) return false; const W = this.W, H = this.H, px = this.px, X = this.sx > 0 ? this.tx + x : this.tx - x - n, Y = this.sy > 0 ? this.ty + y : this.ty - y - n; if (X >= W || Y >= H || X + n <= 0 || Y + n <= 0) return true;
+      if (X < this.x0) this.x0 = X < 0 ? 0 : X; if (Y < this.y0) this.y0 = Y < 0 ? 0 : Y; if (X + n > this.x1) this.x1 = X + n > W ? W : X + n; if (Y + n > this.y1) this.y1 = Y + n > H ? H : Y + n;
+      for (let r = Y < 0 ? -Y : 0, R = Math.min(n, H - Y); r < R; r++) { const o = (Y + r) * W; let i = X + a[r], e = X + n - a[r]; if (i < 0) i = 0; if (e > W) e = W; for (i += o, e += o; i < e; i++) px[i] = v; } return true;
+    }
+    flush() {
+      const { x0, y0, x1, y1, W, px, ctx } = this, w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return; this.none(); const w2 = (w + 31) & ~31, q = slide(w2, (h + 31) & ~31); q.px.fill(0);
+      for (let y = 0; y < h; y++) { const o = (y0 + y) * W; q.px.set(px.subarray(o + x0, o + x1), y * w2); px.fill(0, o + x0, o + x1); } q.g.putImageData(q.im, 0, 0);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(q.c, x0, y0); ctx.restore();
+    }
+  }
+  for (const m of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'ellipse', 'rect', 'quadraticCurveTo', 'bezierCurveTo']) Pen.prototype[m] = function (...a) { this.ctx[m](...a); };
+  for (const m of ['fill', 'stroke', 'drawImage', 'clearRect', 'fillText']) Pen.prototype[m] = function (...a) { this.flush(); if (m[0] === 'f') this.ctx.fillStyle = this.col; this.ctx[m](...a); };
+  for (const m of ['strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign']) Object.defineProperty(Pen.prototype, m, { get() { return this.ctx[m]; }, set(v) { this.ctx[m] = v; } });
+  const pens = new WeakMap(), pen = (ctx) => { if (ctx instanceof Pen) return ctx; let q = pens.get(ctx); if (!q || q.W !== ctx.canvas.width || q.H !== ctx.canvas.height) pens.set(ctx, q = new Pen(ctx)); return q.begin(); };
   const film = new ImageData(W, H), film32 = new Uint32Array(film.data.buffer);
   const buf = mk(W, H), bx = buf.getContext('2d', { willReadFrequently: true });
   const fx = mk(W, H), fxx = fx.getContext('2d', { willReadFrequently: true });
@@ -705,5 +751,5 @@ window.PX = (() => {
     c.className = 'pxi'; return c;
   }
 
-  return { W, H, parts, paint, place, stand, draw, icon, weaponIcon, thumb, shade, layout };
+  return { W, H, parts, paint, place, stand, draw, pen, icon, weaponIcon, thumb, shade, layout };
 })();

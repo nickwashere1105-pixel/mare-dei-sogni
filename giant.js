@@ -51,7 +51,8 @@ window.GIANT = (() => {
     });
   }
   const disc = (r, c) => kept(`d${r}${c}`, () => { const n = r * 2 + 1, k = mk(n, n), g = k.getContext('2d'); g.fillStyle = c; for (let y = 0; y < n; y++) { const dy = y - r, h = Math.floor(Math.sqrt(Math.max(0, (r + .35) ** 2 - dy * dy))); g.fillRect(r - h, y, h * 2 + 1, 1); } return k; });
-  const stamp = (g, r, c, x, y) => { r = Math.max(1, Math.round(r)); g.drawImage(disc(r, c), Math.round(x) - r, Math.round(y) - r); };
+  const ROUND = [], round = (r) => ROUND[r] || (ROUND[r] = { n: r * 2 + 1, a: Array.from({ length: r * 2 + 1 }, (_, y) => r - Math.floor(Math.sqrt(Math.max(0, (r + .35) ** 2 - (y - r) ** 2)))) }); // the same disc for a pen (see sprite.js)
+  const stamp = (g, r, c, x, y) => { r = Math.max(1, Math.round(r)); x = Math.round(x) - r; y = Math.round(y) - r; if (!(g.stamp && g.stamp(round(r), c, x, y))) g.drawImage(disc(r, c), x, y); };
   // an inflated limb: P = path, w0 → w1 = thickness from the body to the wrist or ankle. bulge = air travelling along it (0-1)
   function limb(g, P, q, w0, w1, o = {}) {
     const r = (k) => { let v = w0 / 2 + (w1 - w0) / 2 * Math.min(1, k * (o.fast || 1.25)) ** (o.pow || .8); if (o.bulge != null) v += w1 * .22 * Math.exp(-(((k - o.bulge) / .13) ** 2)); return Math.max(1, v); }, n = P.length, sk = q.skin, sl = q.sleeve, cut = o.cut ?? .16, C = (k) => (k < cut ? sl : sk), step = Math.max(1, Math.floor(n / 46)), L = []; for (let i = 0; i < n; i += step) L.push(P[i]); if (L[L.length - 1] !== P[n - 1]) L.push(P[n - 1]);
