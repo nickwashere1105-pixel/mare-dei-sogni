@@ -352,7 +352,7 @@ window.PX = (() => {
       if (lk.tattoo === 'wave') P(cx - 1 - (side ? 0 : 1), ty - 1, side ? 2 : 4, 1, '#2a5a7a');
       if (lk.acc === 'scarf') { P(tx - (side ? 0 : 1), ty - 1, tw + (side ? 0 : 2), 2, '#b0302a'); P(side ? tx - 1 : tx + tw - 2, ty + 1, 2, 4, '#8a2420'); }
     };
-    drawTorso(); if (s.stow && back) { if (g4) part('backT'); stowed(); }
+    drawTorso(); if (s.stow && back) { if (g4 || s.gear === 'gear2') part('backT'); stowed(); }
 
     // ---------- head ----------
     const hy = headTop; part('head'); if (PB) PB.at.head = PB.at.headB = [cx, hy + hh / 2];
