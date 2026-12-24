@@ -379,19 +379,19 @@
   }
 
   // =============== MOVEMENT ===============
+  // can the body of e stand there? swims = the shallows can be swum, unless you ate a Devil Fruit
+  const wadable = (a, b) => { const t = TILE[tileAt(a, b)]; return t.walk || t.swim; };
+  function fits(e, x, y, swims) { const free = swims ? wadable : walkable, r = e.r; return free(x - r, y) && free(x + r, y) && free(x, y - r * 0.6) && free(x, y + r * 0.4) && (!PLACE.rough || PLACES.body(PLACE, e.x, e.y, x, y, r, swims)); }
+  // keep two bodies apart. In narrow streets enemies squeeze past each other
+  function apart(e, b) { if (b === e) return; const dx = e.x - b.x, dy = e.y - b.y, min = e.r + b.r - 2; if (dx * dx + dy * dy > min * min + 1) return; const d = Math.hypot(dx, dy); if (d < min && d > 0.001) { const k = PLACE.rough && e.def && b.def ? .12 : 1; e.x += (b.x + (dx / d) * min - e.x) * k; e.y += (b.y + (dy / d) * min - e.y) * k; } }
   function collide(e, nx, ny) {
-    const swims = e === player && !player.fruit && ['move', 'hurt', 'stagger'].includes(player.state), dry = walkable; // the shallows can be swum, unless you ate a Devil Fruit
-    const ok = (x, y) => { const walkable = swims ? (a, b) => { const t = TILE[tileAt(a, b)]; return t.walk || t.swim; } : dry; return walkable(x - e.r, y) && walkable(x + e.r, y) && walkable(x, y - e.r * 0.6) && walkable(x, y + e.r * 0.4) && (!PLACE.rough || PLACES.body(PLACE, e.x, e.y, x, y, e.r, swims)); };
-    if (e === player && !player.zPad && player.fruit && !ok(nx, ny) && tileAt(nx + Math.sign(e.vx) * e.r, ny + Math.sign(e.vy) * e.r) === 1 && performance.now() - (player.seaT || 0) > 6000) { player.seaT = performance.now(); floater(e.x, e.y - 60, 'The sea would drown you', '#8ac8f0'); }
-    if (ok(nx, e.y)) e.x = nx; else e.vx = 0;
-    if (ok(e.x, ny)) e.y = ny; else e.vy = 0;
-    for (const o of obstacles) { if ((e.z || 0) > N5.air.over && (e.gear === 'gear5' || e.zPad || e.fruit === 'neko' || e.fruit === 'gura' || e.fruit === 'seiryu')) continue; // high enough: over the rocks
-      const dx = e.x - o.x, dy = (e.y - o.y) * 1.4, d = Math.hypot(dx, dy), min = e.r + o.r;
-      if (d < min && d > 0.001) { e.x = o.x + (dx / d) * min; e.y = o.y + ((dy / d) * min) / 1.4; }
-    }
-    // keep bodies apart
-    const bodies = [player, ...(e === player ? [] : mates.values()), ...enemies.filter((q) => q.alive)];
-    if (!e.ghost) for (const b of bodies) { if (b === e) continue; const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = e.r + b.r - 2; if (d < min && d > 0.001) { const k = PLACE.rough && e.def && b.def ? .12 : 1; e.x += (b.x + (dx / d) * min - e.x) * k; e.y += (b.y + (dy / d) * min - e.y) * k; } } // in narrow streets enemies squeeze past each other
+    const me = e === player, swims = me && !player.fruit && (player.state === 'move' || player.state === 'hurt' || player.state === 'stagger');
+    if (me && !player.zPad && player.fruit && !fits(e, nx, ny, swims) && tileAt(nx + Math.sign(e.vx) * e.r, ny + Math.sign(e.vy) * e.r) === 1 && performance.now() - (player.seaT || 0) > 6000) { player.seaT = performance.now(); floater(e.x, e.y - 60, 'The sea would drown you', '#8ac8f0'); }
+    if (fits(e, nx, e.y, swims)) e.x = nx; else e.vx = 0;
+    if (fits(e, e.x, ny, swims)) e.y = ny; else e.vy = 0;
+    const over = (e.z || 0) > N5.air.over && (e.gear === 'gear5' || e.zPad || e.fruit === 'neko' || e.fruit === 'gura' || e.fruit === 'seiryu'); // high enough: over the rocks
+    if (!over) for (const o of obstacles) { const dx = e.x - o.x, dy = (e.y - o.y) * 1.4, min = e.r + o.r; if (dx * dx + dy * dy > min * min + 1) continue; const d = Math.hypot(dx, dy); if (d < min && d > 0.001) { e.x = o.x + (dx / d) * min; e.y = o.y + ((dy / d) * min) / 1.4; } }
+    if (!e.ghost) { if (!me) { apart(e, player); for (const b of mates.values()) apart(e, b); } for (const b of enemies) if (b.alive) apart(e, b); }
   }
   const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1) * gm('stamCost')); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
   const canAct = () => player.st > 0;
@@ -2156,6 +2156,17 @@
     }
   }
   const CULL = { on: true, all: 0, drawn: 0 };
+  const renderMe = (p, now) => renderPirate(p, playerSprite, now), renderArt = (q) => q.f(ctx), renderGate = (o, now) => ENCOUNTER.draw(ctx, now);
+  // somebody of the town. q = where they are and what they do right now
+  function renderFolk({ f, q }, now) {
+    ctx.fillStyle = 'rgba(30,60,80,.22)'; ctx.beginPath(); ctx.ellipse(Math.round(q.x), Math.round(q.y), 7, 3, 0, 0, 7); ctx.fill(); const M = motion(f, now, q.a, 1, false, q); drawChar(f.sprite, q.x, q.y, { dir: M.show, pose: M.v > 4 ? 'walk' : 'idle', t: q.t, m: M });
+    if (q.bang) { const X = Math.round(q.x), Y = Math.round(q.y) - 52; px('#16324a', X, Y, 6, 13); px('#ffffff', X, Y - 1, 4, 11); px('#ff6a5a', X, Y - 2, 2, 5); px('#ff6a5a', X, Y + 3, 2, 2); }
+  }
+  // the shadow under a body: wider for big ones, smaller when it is in the air
+  function shadow(c) {
+    if (c.away || c.ride != null || (c.fruit === 'seiryu' && c.az && c.form === 'dragon' && AZURE.shadow(ctx, c, c.scale || 1))) return; const w = (8 + (c.bf === 'snakeman' ? 2 : 7) * (c.bz || 0) + 12 * (c.ng || 0)) * (c.def && c.def.scale || c.scale || 1) * (1 - Math.min(.45, (c.z || 0) / 60));
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), w, w * .38, 0, 0, 7); ctx.fill();
+  }
   function render(now) {
     const p = player;
     const look = p.state === 'attack' && p.move && p.move.cam && p.t < p.move.wu + .1 ? p.move.cam : 0; // big attacks: the camera leans where the blow will land
@@ -2172,10 +2183,16 @@
     // shadows
     // only what the camera can see is drawn; everything keeps living. SEE = room for tall palms, giants and wide auras. A rubber rock and a deformed enemy put themselves back in order while they are drawn, so they are never skipped
     const SEE = 110, near = (o) => !CULL.on || (o.x > cx - SEE && o.x < cx + VW + SEE && o.y > cy - 60 && o.y < cy + VH + SEE); CULL.all = pickups.length + obstacles.length + props.length + enemies.length;
-    const ents = [...pickups.filter(near).map((pk) => ({ y: pk.y - 1, x: pk.x, low: 1, f: () => renderPickup(pk, now) })), ...obstacles.filter((o) => (o.kind === 'rock' || o.kind === 'palm' || o.id != null) && (o.rub || near(o))).map((o) => ({ y: o.y, x: o.x, low: o.kind === 'rock', f: () => renderObstacle(o, now) })), ...props.filter(near).map((pr) => ({ y: pr.y, f: () => renderProp(pr, now) })),
-      { y: p.y + (isFull() && p.z > 14 ? 34 : p.ride != null ? 36 : 0), f: () => renderPirate(p, playerSprite, now) }, ...[...mates.values()].map((q) => ({ y: q.y + (isFull(q) && q.z > 14 ? 34 : q.ride != null ? 36 : 0), f: () => renderMate(q, now) })), ...enemies.filter((e) => e.toon || near(e)).map((e) => ({ y: e.y, f: () => renderEnemy(e, now) }))]; CULL.drawn = ents.length;
-    const seen = ART && [p, ...[...mates.values()].filter((q) => q.seen), ...enemies.filter((e) => e.alive && near(e))]; if (ART) { for (const q of ART.list(cx, cy, VW, VH, seen, now)) ents.push({ y: q.y, f: () => q.f(ctx) }); const crew = [p, ...mates.values()].filter((q) => !q.away); for (const f of PLACE.folk || []) { const q = FOLK.at(f, crew); if (q && near(q)) ents.push({ y: q.y, f: () => { ctx.fillStyle = 'rgba(30,60,80,.22)'; ctx.beginPath(); ctx.ellipse(Math.round(q.x), Math.round(q.y), 7, 3, 0, 0, 7); ctx.fill(); { const M = motion(f, now, q.a, 1, false, q); drawChar(f.sprite, q.x, q.y, { dir: M.show, pose: M.v > 4 ? 'walk' : 'idle', t: q.t, m: M }); } if (q.bang) { const X = Math.round(q.x), Y = Math.round(q.y) - 52; px('#16324a', X, Y, 6, 13); px('#ffffff', X, Y - 1, 4, 11); px('#ff6a5a', X, Y - 2, 2, 5); px('#ff6a5a', X, Y + 3, 2, 2); } } }); } }
-    for (const c of [p, ...mates.values(), ...enemies.filter((e) => e.alive && !e.def.figure && near(e))]) { if (c.away || c.ride != null) continue; if (c.fruit === 'seiryu' && c.az && c.form === 'dragon' && AZURE.shadow(ctx, c, c.scale || 1)) continue; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); { const w = (8 + (c.bf === 'snakeman' ? 2 : 7) * (c.bz || 0) + 12 * (c.ng || 0)) * (c.def && c.def.scale || c.scale || 1) * (1 - Math.min(.45, (c.z || 0) / 60)); ctx.ellipse(Math.round(c.x), Math.round(c.y), w, w * .38, 0, 0, 7); }; ctx.fill(); }
+    // everything that stands on the island, from the farthest to the nearest: y = where its feet are, f = who draws it, o = what
+    const ents = [], add = (y, f, o, x, low) => ents.push({ y, f, o, x, low }), raised = (q) => (isFull(q) && q.z > 14 ? 34 : q.ride != null ? 36 : 0), crowd = [...mates.values()];
+    for (const pk of pickups) if (near(pk)) add(pk.y - 1, renderPickup, pk, pk.x, true);
+    for (const o of obstacles) if ((o.kind === 'rock' || o.kind === 'palm' || o.id != null) && (o.rub || near(o))) add(o.y, renderObstacle, o, o.x, o.kind === 'rock');
+    for (const pr of props) if (near(pr)) add(pr.y, renderProp, pr);
+    add(p.y + raised(p), renderMe, p); for (const q of crowd) add(q.y + raised(q), renderMate, q);
+    for (const e of enemies) if (e.toon || near(e)) add(e.y, renderEnemy, e); CULL.drawn = ents.length;
+    const seen = ART && [p, ...crowd.filter((q) => q.seen), ...enemies.filter((e) => e.alive && near(e))];
+    if (ART) { for (const q of ART.list(cx, cy, VW, VH, seen, now)) add(q.y, renderArt, q); if (PLACE.folk && PLACE.folk.length) { const crew = [p, ...crowd].filter((q) => !q.away); for (const f of PLACE.folk) { const q = FOLK.at(f, crew); if (q && near(q)) add(q.y, renderFolk, { f, q }); } } }
+    shadow(p); for (const q of crowd) shadow(q); for (const e of enemies) if (e.alive && !e.def.figure && near(e)) shadow(e);
     // Observation Haki: you see where the next blow will fall
     if (ADMIRAL.here) ADMIRAL_VIEW.ground(ctx, now);
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
@@ -2184,7 +2201,7 @@
     for (let i = BURN.length - 1; i >= 0; i--) { const b = BURN[i]; b.t += 1 / 60; const k = b.t / 2.6; if (k >= 1) { BURN.splice(i, 1); continue; } const x = Math.round(b.x), y = Math.round(b.y), w = 15 * (1 - k * .3); ctx.fillStyle = `rgba(30,12,8,${.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * .45, 0, 0, 7); ctx.fill(); if (k < .75) for (let j = 0; j < 4; j++) { const q = (now / 420 + j / 4 + b.s) % 1, h = (1 - k) * 12 * (1 - q), X = x + Math.sin(j * 2.1 + b.s) * w * .6; if (h > 1) { px(j % 2 ? '#ff7a1c' : '#c22f12', X, y - q * 9, h * .55, h); px(q < .4 ? '#fff0a0' : '#ffc23c', X, y - q * 9 + 1, h * .28, h * .5); } } } // where the great fire has passed
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]); else if (w.look === 'sei') SEIRYU.front(ctx, w, [camX, camY]);
     STEAM.draw(ctx, 0);
-    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; if (PLACE.arena) ents.push({ y: PLACE.arena.gate[0].y, f: () => ENCOUNTER.draw(ctx, now) }); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y).forEach((e) => e.f());
+    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; if (PLACE.arena) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); for (const e of ents) e.f(e.o, now);
     if (ART && ART.inside) { ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); } else if (ART) { ART.over(ctx, cx, cy, VW, VH, seen); if (!ART.dry) { BUBBLES.tick(now, cx, cy, VW, VH, ART.springs, seen); BUBBLES.draw(ctx, cx, cy, VW, VH); } ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); if (!ART.dry && !ADMIRAL.running) BUBBLES.front(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); }
     if (AZURE.BL.length) AZURE.drawBlades(ctx, [camX, camY]);
     if (overUsed) ctx.drawImage(over, cx, cy);
