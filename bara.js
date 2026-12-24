@@ -114,7 +114,7 @@ window.BARA = (() => {
       if (!m.p2 && p.t > m.wu + m.act + .12) { m.p2 = 1; g.clack(); } return;
     }
     if (m.parts === 'festival') {
-      const L = [], K = FEST.strikes; if (!m.p1 && p.t > FEST.pop) { m.p1 = 1; for (const z of [8, 20, 34]) g.pop(p.x, p.y, z * S); }
+      const K = FEST.strikes; if (!m.p1 && p.t > FEST.pop) { m.p1 = 1; for (const z of [8, 20, 34]) g.pop(p.x, p.y, z * S); }
       const choose = (list) => { const q = list[0], w = list[1] || q, ahead = [p.x + Math.cos(p.face) * 55, p.y + Math.sin(p.face) * 55], a = q ? [q.x, q.y] : ahead, b = w ? [w.x, w.y] : ahead; m.w = [...a, ...b, ...a]; };
       if (!m.w && p.t >= m.wu - .02) { const c = g.targets().map((t) => ({ t, d: Math.hypot(t.x - p.x, t.y - p.y), a: Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - p.y, t.x - p.x) - p.face), Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.face))) })).filter((q) => q.d < B.range && (q.a < B.cone || q.d < 30)).sort((q, w) => (q.t === p.lock ? -999 : q.d) - (w.t === p.lock ? -999 : w.d)); choose(c.map((q) => q.t)); }
       if (m.w && !m.g && p.t >= FEST.gather) { m.g = 1; let b = null, bd = 42; for (const t of g.targets()) { const d = Math.hypot(t.x - m.w[0], t.y - m.w[1]); if (d < bd) { bd = d; b = t; } } if (b) { m.w[4] = b.x; m.w[5] = b.y; } } // the last blow follows a small step, not a roll

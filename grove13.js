@@ -3,7 +3,7 @@
 // GROVE13.DATA is what the encounter needs (admiral.js, encounter.js). fixed: true = no blow leaves a mark that stays.
 'use strict';
 window.GROVE13 = (() => {
-  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, PI } = Math, ID = 'sab-grove13', px = (v) => v * TS + 8, mid = M.mid;
+  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, round, abs, max, PI } = Math, ID = 'sab-grove13', px = (v) => v * TS + 8, mid = M.mid;
   const CX = 61.5, CY = 55.5, line = (x0, y0, x1, y1) => { const n = max(abs(x1 - x0), abs(y1 - y0)); return Array.from({ length: n + 1 }, (_, i) => ({ x: px(x0 + (x1 - x0) * i / n), y: px(y0 + (y1 - y0) * i / n) })); };
   const DATA = { place: ID, admiral: true, fixed: true, scenes: ['arrival', 'return'], x: px(CX), y: px(CY), r: 400, box: { x0: 40 * TS, y0: 40 * TS, x1: 84 * TS, y1: 72 * TS }, gate: [...line(59, 39, 64, 39), ...line(59, 72, 64, 72), ...line(39, 53, 39, 58), ...line(84, 53, 84, 58)],
     boss: { x: px(CX), y: px(CY - 1) }, perch: { x: px(CX), y: px(CY - 1) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3.5, 3.5, -7, 7][i]), y: px(CY + [8, 8.6, 8.6, 9.6, 9.6][i]) })), trigger: { x: px(CX), y: px(CY), r: 5 * TS }, // only the heart of the square wakes her, never its edges

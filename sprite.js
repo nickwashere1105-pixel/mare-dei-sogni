@@ -118,7 +118,6 @@ window.PX = (() => {
     const ca = Math.cos(ang), sa = Math.sin(ang); C.fillStyle = c;
     for (let i = start; i <= len; i += 0.5) C.fillRect(Math.round(x0 + ca * i - (th - 1) / 2), Math.round(y0 + sa * i - (th - 1) / 2), th, th);
   };
-  const seg = (x0, y0, x1, y1, c, th) => line(x0, y0, Math.atan2(y1 - y0, x1 - x0), Math.hypot(x1 - x0, y1 - y0), c, th);
   const D = Math.PI / 180;
 
   // ---------- poses ----------
@@ -361,7 +360,7 @@ window.PX = (() => {
 
     // ---------- legs ----------
     const legC = lk.clothes === 'coat' || lk.clothes === 'jacket' ? pants : pants;
-    const kickF = ps.kick || 0, bodyDir = back ? -1 : 1, legR = back ? 'L' : 'R', legL = back ? 'R' : 'L', leg = (x, y, a, n, c, w) => { part('leg' + legR); line(x, y, a, n - (PB ? 2 : 0), c, w); if (PB) { if (cutAt['leg' + legR]) { line(x, y, a, 1.5, shade(c, 0.3), w); line(x - Math.cos(a), y - Math.sin(a), a, 1, HOLE, w); } PB.at['leg' + legR] = [x + Math.cos(a) * n / 2, y + Math.sin(a) * n / 2]; PB.at['foot' + legR] = [x + Math.cos(a) * n, y + Math.sin(a) * n]; part('foot' + legR); } P(x + Math.cos(a) * n - 1, y + Math.sin(a) * n - 1, 3, 2, shoe); };
+    const kickF = ps.kick || 0, legR = back ? 'L' : 'R', legL = back ? 'R' : 'L', leg = (x, y, a, n, c, w) => { part('leg' + legR); line(x, y, a, n - (PB ? 2 : 0), c, w); if (PB) { if (cutAt['leg' + legR]) { line(x, y, a, 1.5, shade(c, 0.3), w); line(x - Math.cos(a), y - Math.sin(a), a, 1, HOLE, w); } PB.at['leg' + legR] = [x + Math.cos(a) * n / 2, y + Math.sin(a) * n / 2]; PB.at['foot' + legR] = [x + Math.cos(a) * n, y + Math.sin(a) * n]; part('foot' + legR); } P(x + Math.cos(a) * n - 1, y + Math.sin(a) * n - 1, 3, 2, shoe); };
     // cut ends of a standing leg, and its shoe on the foot's own canvas
     const legEnds = (sd, x0, x1, up) => { const c = shade(legC, 0.35); if (cutAt['leg' + sd]) { P(x0, legTop + 1, L.lw, 1, c); P(x0, legTop, L.lw, 1, HOLE); } PB.at['leg' + sd] = [(x0 + x1 + L.lw) / 2, legTop + L.legLen / 2]; PB.at['foot' + sd] = [x1 + 1, gy - 2 - up]; if (cutAt['foot' + sd]) { P(x1, gy - 5 - up, L.lw, 1, c); P(x1, gy - 4 - up, L.lw, 1, HOLE); C.clearRect(x1 - 1, gy - 3 - up, L.lw + 3, 4); } part('foot' + sd); if (cutAt['foot' + sd]) P(x1, gy - 3 - up, L.lw, 1, HOLE); };
     if (side) {

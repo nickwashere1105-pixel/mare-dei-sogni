@@ -320,7 +320,7 @@
       return f;
     },
     finalize() {
-      const f = el('div'), A = attrs(), d = derived();
+      const f = el('div'), A = attrs();
       const row = (k, v, cls = '') => el('div', 'sumrow ' + cls, `<span>${k}</span><b>${v}</b>`);
       f.appendChild(row('Name', S.name.trim() ? esc(S.name) : '<span style="color:var(--bad)">Missing</span>'));
       if (S.epithet.trim()) f.appendChild(row('Epithet', '“' + esc(S.epithet.trim()) + '”'));

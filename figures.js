@@ -4,7 +4,7 @@
 // A picture holds numbers, not colours: skin, hair, cloth, Haki and forms are coloured when they are shown, so changing a colour repaints nothing.
 'use strict';
 window.FIG = (() => {
-  const TAU = Math.PI * 2, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, VERSION = 1, SC = window.FIGSCENE;
+  const TAU = Math.PI * 2, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, SC = window.FIGSCENE;
   // ================= colours =================
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), c32 = (c) => (255 << 24 | clamp(c[2], 0, 255) << 16 | clamp(c[1], 0, 255) << 8 | clamp(c[0], 0, 255)) >>> 0;
   // six tones out of one colour: [line, dark … light]. The shadows lean to blue, the lights to yellow, as a painter would

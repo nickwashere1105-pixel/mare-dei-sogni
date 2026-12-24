@@ -66,7 +66,7 @@ window.BOUND = (() => {
   const BEAT = .62, hopOf = (ph, up) => { const e = Math.min(ph, 1 - ph), t = 1 - clamp(e / .17, 0, 1); return { z: Math.max(0, 4 * ph * (1 - ph) - .18) * up * 1.2, sq: t ? t * t * .95 : -.3 * Math.sin((ph - .17) / .66 * PI) }; };
   // standing, moving, flying, guarding: mode comes from the state. v = vertical speed, a = facing
   function stance(mode, t, st, g) {
-    const { a, S, v = 0, land = 9 } = st, G = g.G, c = g.c, side = g.side, F = fists(g);
+    const { v = 0, land = 9 } = st, G = g.G, c = g.c, side = g.side, F = fists(g);
     if (mode === 'walk' || mode === 'run') {
       const run = mode === 'run', per = run ? .5 : .46, ph = (t / per) % 1, n = Math.floor(t / per) % 2 ? 1 : -1, b = hopOf(ph, run ? 11 : 7), arc = Math.sin(ph * PI), w = Math.cos(ph * PI) * n, l = run ? 1.35 : 1; Object.assign(F, b); F.tilt = side ? (run ? 13 : 7) : (run ? 8 : 4);
       const step = side ? 9 * l : 0; F.fR = go(g.fR, side ? c * (7 * G + step * w * G) - 0 : 0, arc * (n > 0 ? 6 : 2) * l, side ? 0 : w * 2); F.fL = go(g.fL, side ? c * (-7 * G - step * w * G) : 0, arc * (n > 0 ? 2 : 6) * l, side ? 0 : -w * 2);
@@ -134,13 +134,13 @@ window.BOUND = (() => {
   function ribbons(g, p, z, G, front, k, now, wild = 0) {
     if (k < .5) return; const t = now / 1000, vx = clamp(p.vx || 0, -170, 170), vy = clamp(p.vy || 0, -170, 170), a0 = g.globalAlpha;
     for (let i = 0; i < 4; i++) { // two low ones cross in front of the belly, two high ones stay behind the head
-      const high = i > 1; if (front && i) continue; if (!i && wild > 1) continue; const w0 = t * (1.7 + wild * 1.8) * (i % 2 ? -1 : 1) + i * 2.3, len = 46, rx = [27, 31, 24, 29][i] * G, ry = [8, 6, 9, 7][i] * G, zz = z + [-17, -9, 5, 15][i] * G + Math.sin(t * 1.3 + i) * 3, dirn = i % 2 ? -1 : 1, pt = [];
+      if (front && i) continue; if (!i && wild > 1) continue; const w0 = t * (1.7 + wild * 1.8) * (i % 2 ? -1 : 1) + i * 2.3, len = 46, rx = [27, 31, 24, 29][i] * G, ry = [8, 6, 9, 7][i] * G, zz = z + [-17, -9, 5, 15][i] * G + Math.sin(t * 1.3 + i) * 3, dirn = i % 2 ? -1 : 1, pt = [];
       for (let j = 0; j < len; j++) { const q = j / len, a = w0 - q * 2.7 * dirn, s = Math.sin(a), curl = q * q * 9; if (!i && (s > 0) !== front) continue; const th = Math.sin((.08 + q * .92) * PI) * (2.4 + (i % 2) * .6) * (1 - q * .35); if (th < 1.1) continue; pt.push([p.x + Math.cos(a) * rx * (1 + q * .15) - vx * .12 * q, p.y + (i ? -Math.abs(s) : s) * ry - vy * .12 * q - zz - q * 8 + Math.sin(q * 9 - t * 6 + i) * (1 + q * 2.6) - Math.sin(q * 4) * curl * .3, th]); }
       g.globalAlpha = a0 * (front ? .6 : .9); for (const [d, c] of [[1, '#93a2c0'], [0, '#dfe7f3']]) { g.fillStyle = c; for (const [x, y, th] of pt) { const n = Math.round(th) + d; g.fillRect(Math.round(x - n / 2), Math.round(y - n / 2) + d, n, n); } } g.fillStyle = '#ffffff'; for (const [x, y, th] of pt) { const n = Math.max(1, Math.round(th) - 1); g.fillRect(Math.round(x - n / 2), Math.round(y - th / 2), n, Math.max(1, n - 1)); } } g.globalAlpha = a0;
   }
   // Q = parts of the normal pirate (head, hair, wings, tail, weapon), F = frame. top(fn) draws over the enemies
   function draw(E) {
-    const { top, p, Q, F, g, dir, now, armed } = E, ctx = PX.pen(E.ctx), { k, S, G, side, c, up } = g, by = {}; for (const q of Q.list) by[q.n] = q; if (!buf) { buf = document.createElement('canvas'); buf.width = BW; buf.height = BH; bx = buf.getContext('2d'); }
+    const { top, p, Q, F, g, now, armed } = E, ctx = PX.pen(E.ctx), { k, S, G, side, c, up } = g, by = {}; for (const q of Q.list) by[q.n] = q; if (!buf) { buf = document.createElement('canvas'); buf.width = BW; buf.height = BH; bx = buf.getContext('2d'); }
     const K = Q.look, lk = E.look, tone = PX.shade, f = Q.flip ? -1 : 1, sq = F.sq || 0, W = Math.max(7, Math.round(g.W * (1 + .13 * sq))), H = Math.max(8, Math.round(g.H * (1 - .15 * sq))), hip = g.hip * (1 - .36 * Math.max(0, sq)) + (sq < 0 ? -sq * 2 : 0), Z = F.z || 0, T = (F.tilt || 0) * PI / 180, tc = Math.cos(T), ts = Math.sin(T), u = up ? -1 : 1;
     // a point of the trunk: dx sideways, dz above the hips
     const on = (dx, dz) => (side ? { x: dx * tc + dz * ts * c, y: 0, z: hip + dz * tc - dx * ts * c } : { x: dx, y: ts * dz * .5 * u, z: hip + dz * (1 - .3 * Math.abs(ts)) }), scr = (q) => [q.x, q.y - q.z - Z];

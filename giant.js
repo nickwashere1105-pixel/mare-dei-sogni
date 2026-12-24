@@ -17,7 +17,7 @@ window.GIANT = (() => {
       }
     });
     g.putImageData(im, 0, 0); for (const [x0, y0, x1, y1, col] of marks) { g.fillStyle = col; const n = Math.max(1, Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n); if (own[y * w + x] >= 0) g.fillRect(x, y, 1, 1); } }
-    const e = g.getImageData(0, 0, w, h), s = e.data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && own[y * w + x] >= 0; g.fillStyle = OUT; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x, y, 1, 1);
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && own[y * w + x] >= 0; g.fillStyle = OUT; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x, y, 1, 1);
     return c;
   }
   const kept = (key, f) => { let c = CACHE.get(key); if (!c) { c = f(); CACHE.set(key, c); } return c; };

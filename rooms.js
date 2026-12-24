@@ -4,7 +4,7 @@
 // Other islands use it as it is: only LOOKS is about the taste of Sabaody.
 'use strict';
 window.ROOMS = (() => {
-  const { T, TS } = PLACES, { Sheet, P } = SABAODYART, { floor, round, sin, abs, hypot, max } = Math, W = 24, H = 15, mid = (x, y) => ({ x: x * TS + 8, y: y * TS + 8 });
+  const { T, TS } = PLACES, { Sheet, P } = SABAODYART, { floor, round, sin, abs, hypot } = Math, W = 24, H = 15, mid = (x, y) => ({ x: x * TS + 8, y: y * TS + 8 });
   // the plan. # wall · . floor · = counter and what is behind it · o a table or a chest: it stops the feet
   const PLAN = ['########################', '########################', '########################', '########################', '#oo....==========....oo#', '#oo....==========....oo#', '#......................#', '#......................#', '#oo..................oo#', '#oo..................oo#', '#......................#', '#oo..................oo#', '#oo..................oo#', '#......................#', '###########..###########'];
   const LOOKS = {

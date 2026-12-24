@@ -3,7 +3,7 @@
 // ARENA is all the encounter needs to know: centre, radius, gate, where everybody stands. One tile is about a metre: the ring is 58 wide, the whole place 120 × 100.
 'use strict';
 window.ARENA = (() => {
-  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, min, PI } = Math, ID = 'sab-ruins';
+  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, round, floor, abs, max, min, PI } = Math, ID = 'sab-ruins';
   const CX = 60, CY = 44, R = 29, GATE = { x0: 57, x1: 62, y: 73 }, px = (v) => v * TS + 8, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
   const DATA = { place: ID, x: px(CX), y: px(CY), r: (R - .6) * TS, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 12) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3, 3, 0, 5][i]), y: px(CY + [18, 19, 19, 21, 20][i]) })) };
 
@@ -27,7 +27,7 @@ window.ARENA = (() => {
 
   // ================= the shape =================
   function make() {
-    const B = M.board(120, 100), { rect, road, trunk, set } = B, FX = [], WRECK = [], ring = (r, a) => [CX + cos(a) * r, CY + sin(a) * r];
+    const B = M.board(120, 100), { rect, road, trunk, set } = B, WRECK = [], ring = (r, a) => [CX + cos(a) * r, CY + sin(a) * r];
     B.land(CX, CY, 38, 35, .92); B.land(CX, 86, 24, 12, .9); B.land(22, 74, 17, 14, .88); B.land(99, 74, 16, 14, .88); B.land(15, 34, 9, 8, .8);
     B.disc(CX, CY, R + 1, T.STREET); B.disc(CX, CY, 11, T.FLOOR); for (let i = 0; i < 6; i++) B.disc(...ring(21, i * PI / 3 + PI / 6), 3.4, T.FLOOR);
     const street = (t) => (t < 2 ? T.BRIDGE : t === T.GRASS || t === T.SAND ? T.STREET : null); road([[CX, 70], [CX, 84], [CX, 94]], 6, street); road([[CX, 86], [40, 82], [24, 78]], 4, street); road([[CX, 86], [80, 82], [97, 78]], 4, street);

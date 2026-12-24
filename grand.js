@@ -5,7 +5,7 @@
 window.GRAND = (() => {
   const PI = Math.PI, S = Math.sin, C = Math.cos, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, E2 = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const R0 = 36; // radius of the ball when it is full
-  const rgb = (c) => `rgb(${c.map((v) => Math.round(v)).join()})`, mixc = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), rnd = (i, v) => { const q = S((i + 1) * 57.3 + v * 91.7) * 43758.5; return q - Math.floor(q); };
+  const rgb = (c) => `rgb(${c.map((v) => Math.round(v)).join()})`, rnd = (i, v) => { const q = S((i + 1) * 57.3 + v * 91.7) * 43758.5; return q - Math.floor(q); };
   const STEEL = [[4, 5, 9], [11, 14, 20], [25, 31, 39], [66, 79, 90], [150, 168, 180], [240, 247, 252]]; // line, black, first gleam, grey, silver, shine
   // ----- the ball -----
   // A perfect sphere, black as ink with a silver rim. In front of it, on the side opposite to the arm, the fist: drawn flat like old pixel art, not modelled. One hand: its back grows out of the ball, and only from the knuckles on it splits into four fingers, side by side in the way of the blow; the thumb is beside the first one.
