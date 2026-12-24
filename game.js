@@ -2161,6 +2161,7 @@
     ctx.globalAlpha = 1; ctx.textAlign = 'center';
     for (const f of floaters) { ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
     ctx.globalAlpha = 1;
+    { const w = FIGF[p.fruit] && !FIG.broken ? FIG.painting() : 0; if (w) { const x = Math.round(cx + VW / 2), y = Math.round(cy + 14); ctx.font = '10px "Jersey 15"'; ctx.fillStyle = 'rgba(12,10,20,.55)'; ctx.fillRect(x - 74, y - 9, 148, 13); ctx.fillStyle = 'rgba(255,216,120,.35)'; ctx.fillRect(x - 74, y + 3, Math.round(148 * w), 1); ctx.fillStyle = '#ffe6b0'; ctx.fillText(`Painting your fruit forms ${Math.floor(w * 100)}%`, x, y); } } // only the first time you wear a look
     // dummy dps
     const recent = dummy.dps.filter((d) => now - d[0] < 3000); dummy.dps = recent;
     if (recent.length && Math.hypot(p.x - dummy.x, p.y - dummy.y) < 160) { const tot = recent.reduce((a, b) => a + b[1], 0); ctx.font = '10px "Jersey 15"'; ctx.fillStyle = '#e2cf9f'; ctx.fillText(`${tot} dmg / 3s`, Math.round(dummy.x), Math.round(dummy.y - 46)); }
