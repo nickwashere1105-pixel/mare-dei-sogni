@@ -253,7 +253,7 @@ window.COMBAT = (() => {
         M('Gomu Gomu no Red Roc', 'An Elephant Gun in flames. Haki turns the giant fist black, black and red lightning runs over it, and it catches fire. It flies straight at the enemy and explodes: half damage all around, and everyone it touches keeps burning.', 'redroc', 'parts2', 640, [2.78, 4, .5], 52, 300, 18, { parts: 'elephant', short: 'Red Roc', icon: 'g3_roc', knock: 360, armor: true, cry: true, rig: { see: 190, size: 36, wide: 92, wave: .5, burn: { burn: 40, time: 4 } } })] },
     // Gear 4 has several forms: each one is a Gear of its own on the wheel (gear: 4), with its own body, movement, moves and way to unlock it. A new form = a new entry here
     { id: 'bounceman', gear: 4, name: 'Gear 4: Bounceman', short: 'Bounceman', role: 'Power and rebounds', tier: 3, haki: true, ready: true, quest: 'bounceman', color: '#e0405c',
-      look: 'A round body full of air, huge arms, small legs. Haki covers arms, shoulders, back, chest and shins like split black stone with embers in the cracks, and steam pours out of you. Never stops bouncing: it moves by bouncing, and its sprint is a jet flight. Kong Gun, Rhino Schneider, King Kong Gun.',
+      look: 'A round body full of air, huge arms, small legs. Haki covers arms, shoulders, back, chest and shins black and deep crimson. Never stops bouncing: it moves by bouncing, and its sprint is a jet flight. Kong Gun, Rhino Schneider, King Kong Gun.',
       info: 'Haki, then air in the muscles. You become a huge spring: every blow is loaded and let go, light hits do not stop your attacks, and sprinting makes you fly, kicking the air up to three times before you land. When it ends you are worn out for a while.',
       cost: 40, dur: 28, cd: 26, warn: 6, heat: { stun: 1.1, cd: 36 },
       // steady = how much of a blow your attacks ignore (× poise), push = how far hits throw you, stun = how long they stop you, block = stamina lost when blocking
@@ -264,8 +264,8 @@ window.COMBAT = (() => {
       spent: { full: 8, early: 3, speed: 0.85, atk: 0.88, stRegen: 0.55 },
       on: { wu: 1.42, act: .1, rec: .5 }, off: { wu: .18, act: .1, rec: .5 },
       moves: [
-        // rig: speed, dist, back = the fist; lead = its centre, size = what it touches, wide = everyone this close is hit too. breaks = goes through a raised guard
-        M('Gomu Gomu no Kong Gun', 'The fist sinks into the forearm like a spring, then it is let go. Breaks guards and throws one enemy very far.', 'konggun', 'parts2', 390, [.66, 2, .5], 26, 170, 7, { parts: 'kong', short: 'Kong Gun', icon: 'bm_kong', knock: 200, breaks: 1, cam: 12, rig: { speed: 980, dist: 96, back: 420, stop: .12, size: 13, lead: 17, wide: 13 } }),
+        // rig: see = how far he looks for an enemy; speed and dist = the flight; fire = from how close he shoots; size = the fist; blast, share = the air behind the fist and its share of the damage. breaks = goes through a raised guard. The seconds are in KONG.T
+        M('Gomu Gomu no Kong Gun', 'Your forearm swells and the fist goes back inside it, pressed like a spring. You fly straight at the enemy and it shoots out like from a cannon. Breaks guards, throws everyone it hits very far, and the blast goes on behind them.', 'konggun', 'parts2', 460, [.66, 3, .3], 30, 190, 7, { parts: 'kong', short: 'Kong Gun', icon: 'bm_kong', knock: 500, breaks: 1, cry: true, rig: { see: 250, speed: 560, dist: 190, fire: 74, size: 20, blast: 74, share: .4 } }),
         // rig: dist = length of the leap, size = the soles
         M('Gomu Gomu no Rhino Schneider', 'Both legs fold, then you leave like an arrow, soles first. Light enemies are swept away, heavy ones and walls stop you.', 'rhino', 'parts2', 360, [.56, .42, .66], 34, 180, 10, { parts: 'rhino', short: 'Rhino Schneider', icon: 'bm_rhino', knock: 170, breaks: 1, cam: 18, rig: { dist: 150, size: 13 } }),
         // rig: wave = radius of the shockwave, share = its damage compared to the fist
