@@ -545,7 +545,7 @@
   function applyHit(t, dmg, stag, kb, ang, by, st) {
     if (t.def.figure) return ADMIRAL.hit(t, dmg, stag, kb, ang, by, st);
     const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + Math.min(dmg, Math.max(0, t.hp)); t.hp -= dmg; t.flinch = 0.16; t.flinchA = ang; applyStatus(t, st, by);
-    if (by !== t.tg && Math.random() < COMBAT.ONLINE.aggroOnHit) { t.tg = by; t.tgT = 0; }
+    if (by !== t.tg && (t.state === 'idle' || Math.random() < COMBAT.ONLINE.aggroOnHit)) { t.tg = by; t.tgT = 0; } t.sore = MIND.sore; // whoever was at peace turns to the one who hurt them
     kb /= t.def.mass || 1; t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
     if (t.state !== 'parried') { t.poise -= stag; t.poiseT = 0; }
     if (t.hp <= 0) return killEnemy(t);
@@ -1295,7 +1295,8 @@
   // =============== ENEMY AI ===============
   // ----- finding the way (nav.js). Only where there are walls, roots, water or levels: on open ground like Dawn Island enemies walk straight, as always -----
   // hunt = seconds they keep following somebody they no longer see · look = seconds they look around where they lost you · giveUp = seconds without a road before they leave · calm = seconds before they fall for it again
-  const MIND = { hunt: 1.1, look: 2.2, giveUp: 2.2, calm: 3, think: .2, stuck: .7 };
+  // sore = seconds they come for you after a blow, from however far it came: without it a rifle could kill a Marine who just stood there
+  const MIND = { hunt: 1.1, look: 2.2, giveUp: 2.2, calm: 3, think: .2, stuck: .7, sore: 4 };
   const canSee = (e, p) => PLACES.clear(PLACE, e.x, e.y, p.x, p.y);
   // where to walk to reach (gx, gy). The answer is kept for a fifth of a second. null = no road
   function route(e, gx, gy, dt) {
@@ -1319,7 +1320,7 @@
   function updateEnemy(e, dt) {
     if (e.def.figure) return ADMIRAL.think(e, dt); // she has her own mind (admiral.js)
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
-    e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt;
+    e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt; if (e.sore > 0) e.sore -= dt;
     e.flinch = Math.max(0, e.flinch - dt); e.iceT = Math.max(0, e.iceT - dt); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 1; }
     if (e.burnT > 0 && e.alive) { e.burnT -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.5) { e.burnAcc -= 0.5; const d = Math.max(1, Math.round(e.burnD / 2)), T = e.tally = e.tally || {}; T[e.burnBy || 0] = (T[e.burnBy || 0] || 0) + Math.min(d, Math.max(0, e.hp)); e.hp -= d; floater(e.x + 6, e.y - 48, d, '#ff9a3a'); if (NET.isHost) NET.all({ k: 'hurt', i: e.id, d, by: 0 }); if (e.hp <= 0) return killEnemy(e); } }
     if (e.poiseT > E.poiseRegen) e.poise = Math.min(E.poise, e.poise + 30 * dt);
@@ -1335,7 +1336,7 @@
         if (d < E.detect && p.state !== 'dead' && (!PLACE.rough || (!(e.calm > 0) && canSee(e, p) && hasRoad(e, p)))) { e.state = 'chase'; e.back = false; e.seen = null; e.lost = e.look = e.noRoad = 0; floater(e.x, e.y - 64, '!', '#ff5a4a', true); }
         break;
       case 'chase':
-        if (p.state === 'dead' || d > E.detect * 1.8) { e.state = 'idle'; if (PLACE.rough) goHome(e); break; }
+        if (p.state === 'dead' || (d > E.detect * 1.8 && !(e.sore > 0))) { e.state = 'idle'; if (PLACE.rough) goHome(e); break; }
         let go = PLACE.rough && !E.keep ? hunt(e, p, d, dt) : 0; if (e.state !== 'chase') break; if (go) { mvx = go[0]; mvy = go[1]; if (e.way.p && e.way.p.straight && e.eye) e.face = toP; break; } if (go === null && !(e.eye && d <= E.attackRange)) { if (e.eye) e.face = toP; break; }
         e.face = toP; if (E.keep) { const s = Math.sin(e.id * 9 + performance.now() / 1300) > 0 ? 1 : -1, r = clamp((E.keep - d) / 40, -1, 1); mvx = -dx / d * r - dy / d * s * .8; mvy = -dy / d * r + dx / d * s * .8; break; } // runners: they circle at a distance and never strike
         if (d > E.attackRange) { mvx = dx / d; mvy = dy / d; }
