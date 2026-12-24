@@ -698,7 +698,7 @@
         if (p.t < m.wu) { // wind-up: slight turn toward lock target
           if (p.lock) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
         } else if (p.t < m.wu + m.act) {
-          if (m.lunge && m.step == null) { const sp = m.lunge / m.act; if (m.safe) p.invuln = Math.max(p.invuln, 0.05); collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
+          if (m.lunge && m.step == null) { if (!m.first && !m.ranged && !m.none && !m.parts && (!m.fruit || m.radius || m.range)) { m.first = 1; attackHits(m); } /* before the leap: who stands against you must not be jumped over */ const sp = m.lunge / m.act; if (m.safe) p.invuln = Math.max(p.invuln, 0.05); collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
           if (m.ranged) { if (!m.fired) { m.fired = true; fireProjectile(m); } }
           else { if (m.fruit && !m.fired) { m.fired = true; cast(m); } if (!m.none && !m.parts && (!m.fruit || m.radius || m.range)) attackHits(m); }
         } else {
