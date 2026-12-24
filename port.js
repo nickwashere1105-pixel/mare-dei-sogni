@@ -48,12 +48,11 @@ window.PORT = (() => {
       [35, 33, 'crate'], [36, 34, 'crate'], [64, 40, 'crate'], [65, 41, 'barrel'], [28, 31, 'barrel'], [70, 38, 'stack'], [45, 45, 'barrel'], [55, 45, 'crate'], [17, 32, 'crate'], [18, 36, 'barrel'], [81, 30, 'crate'], [80, 34, 'barrel'], [45, 62, 'crate'], [43, 61, 'barrel']];
     const O = M.finish(ID, B, { spawn: [49, 60], decor: { horizon: 0 }, breaks: M.things(cover),
       props: [{ kind: 'beacon', x: px(51), y: px(57), r: 7, label: 'Rest at the campfire' }, M.post(47, 53, 'Marine port. Pirates will be arrested on sight.'), { kind: 'look', x: px(52), y: px(53), r: 6, label: 'Ring the alarm bell', alarm: true }] });
-    O.arena = DATA; const paint = O.paint; O.blocks = []; O.port = true;
-    O.paint = function (g) {
-      paint.call(this, g); stones(g); const L = this.art.sprites, add = (o, x, y, base = y, tall = false) => L.push({ c: o.c, x: round(x - o.ox), y: round(y - o.oy), w: o.c.width, h: o.c.height, base, a: 1, tall });
-      add(warship(), px(7), px(29), px(26)); add(warship(), px(93), px(27), px(24)); add(A.ship(), px(35), px(65), px(64)); add(bell(), px(52), px(53) + 6); [[25, 21], [45, 20.6], [56, 20.6], [74.5, 48.5], [24.5, 48.5]].forEach(([x, y], i) => add(flag(i), px(x), px(y)));
-      for (let x = 25; x < 76; x += 3) if (x < 45 || x > 54) add(rail(), px(x), 50 * TS - 1); this.art = alive(this.art);
-    };
+    O.arena = DATA; const paint = O.paint, steps = O.steps, more = []; O.blocks = []; O.port = true; { const add = (f, ...at) => more.push([f, ...at]); // what stands here besides the usual things: [who makes the picture, x, y, base]
+      let W = null; const twin = () => W || (W = warship()); add(twin, px(7), px(29), px(26)); add(twin, px(93), px(27), px(24)); add(A.ship, px(35), px(65), px(64)); add(bell, px(52), px(53) + 6); [[25, 21], [45, 20.6], [56, 20.6], [74.5, 48.5], [24.5, 48.5]].forEach(([x, y], i) => add(() => flag(i), px(x), px(y)));
+      for (let x = 25; x < 76; x += 3) if (x < 45 || x > 54) add(rail, px(x), 50 * TS - 1); }
+    O.steps = function* () { yield* steps.call(this); this.more = yield* A.makeSteps(more); };
+    O.paint = function (g) { const M = this.more || A.make(more); this.more = null; paint.call(this, g); stones(g); this.art.sprites.push(...M); this.art = alive(this.art); };
     for (const [x, y] of [[25, 21], [24.5, 48.5], [74.5, 48.5]]) O.obstacles.push({ x: px(x), y: px(y), r: 4, kind: 'decor' }); O.obstacles.push({ x: DATA.crane.x, y: DATA.crane.y - 6, r: 20, kind: 'decor' }); return O;
   }
   let RAIL = null; const rail = () => RAIL || (RAIL = (() => { const S = new Sheet(52, 20); for (const x of [2, 24, 46]) S.rect(x, 4, 3, 13, P.stone[2]); S.rect(0, 5, 51, 2, P.stone[4]); S.rect(0, 11, 51, 2, P.stone[3]); S.line(dark); return { c: S.canvas(), ox: 2, oy: 17 }; })());

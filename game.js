@@ -288,17 +288,17 @@
   const doorProps = (id) => PLACES.doorsOf(id).filter((d) => d.open && !d.walk).map((d) => ({ kind: 'door', x: d.x, y: d.y, r: 0, label: d.label, door: d }));
   const PAINTED = new Set(), swapIn = (L, from) => { L.length = 0; for (const v of from) L.push(v); };
   // no loading: while you play, the places behind the open doors are built and painted a few milliseconds per frame. When you go through, they are there
-  const PREP = { job: null, rest: 0 }, nextTo = (id) => [...new Set(PLACES.doorsOf(id).filter((d) => d.open && PLACES.has(d.to)).map((d) => d.to))].filter((q) => q !== id);
-  function paintPlace(P) { if (P.ground) return; const c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; P.paint(c.getContext('2d')); P.ground = c; PAINTED.add(P); }
+  const PREP = { job: null, id: '', rest: 0 }, nextTo = (id) => [...new Set(PLACES.doorsOf(id).filter((d) => d.open && PLACES.has(d.to)).map((d) => d.to))].filter((q) => q !== id);
+  function paintPlace(P) { if (P.ground) return; let c = P.ready && P.ready.c; if (!c) { c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; } P.paint(c.getContext('2d')); P.ground = c; PAINTED.add(P); }
   function* prepSteps(id) { const P = PLACES.get(id); yield; if (!P.ground && P.paint) { if (P.steps && !P.ready) yield* P.steps(); yield; paintPlace(P); } }
   function prepare() {
-    if (ADMIRAL.running || PREP.rest-- > 0) return; PREP.rest = 0; const t = performance.now(); if (!PREP.job) { const id = nextTo(PLACE.id).find((q) => !PLACES.built(q) || (PLACES.get(q).paint && !PLACES.get(q).ground)); if (!id) { PREP.rest = 60; return; } PREP.job = prepSteps(id); }
+    if (ADMIRAL.running || PREP.rest-- > 0) return; PREP.rest = 0; const t = performance.now(); if (!PREP.job) { const id = nextTo(PLACE.id).find((q) => !PLACES.built(q) || (PLACES.get(q).paint && !PLACES.get(q).ground)); if (!id) { PREP.rest = 60; return; } PREP.job = prepSteps(id); PREP.id = id; }
     do if (PREP.job.next().done) { PREP.job = null; break; } while (performance.now() - t < 3); const d = performance.now() - t; if (d > 7) PREP.rest = Math.min(12, Math.round(d / 3)); // after a longer piece it leaves some frames alone
   }
   // the change itself, in one moment. The arrays stay the same objects, so nothing in the game holds an old island
   function setPlace(id, at) {
     const P = PLACES.get(id), p = player, was = PLACE; if (!P) return false; if (TRIAL.q) ringEnd('The trial is over.');
-    was.loot = pickups.filter((q) => !q.fromEnemy); PREP.job = null; const keep = new Set([P, was, ...nextTo(id).map((q) => PLACES.get(q))]); for (const old of PAINTED) if (!keep.has(old)) { old.ground = old.art = old.ready = null; PAINTED.delete(old); } // in memory stay this place, the last one and those behind the open doors: the others are painted again when you come near
+    was.loot = pickups.filter((q) => !q.fromEnemy); if (PREP.job && PREP.id === id) for (const _ of PREP.job); /* it was half painted: only the rest is left to do */ PREP.job = null; const keep = new Set([P, was, ...nextTo(id).filter(PLACES.built).map(PLACES.get)]); for (const old of PAINTED) if (!keep.has(old)) { old.ground = old.art = old.ready = null; PAINTED.delete(old); } // in memory stay this place, the last one and those behind the open doors: the others are painted again when you come near
     if (isFull() && P.room) { setForm('hybrid'); toast('A dragon does not fit in here: you are back in the Hybrid Form.'); } AZURE.BL.length = BURN.length = 0; p.ride = null;
     PLACE = P; MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
     paintPlace(P); ground = P.ground;
