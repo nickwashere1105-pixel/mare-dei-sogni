@@ -111,15 +111,8 @@ window.RUBBER = (() => {
     if (t < end) { const k = clamp(d / 24, 0, 1), back = ph === 2, h = at(a, d + 11 * S, lerp(H.R.z, 22, k)); h.x += H.R.x * (1 - k); return { R: { h, shape: 'fist', size: 8 * S, a, jet: 1, fast: back ? 0 : 1, wave: back ? 4 * clamp(d / 50, 0, 1) : ph === 1 ? 2 : 0, phase: t * 90 }, L: off, bend: back ? 2 : 8 }; }
     const q = t - end, k = inOut(q / .14), w = spring(q, 40, 13); return { R: { h: mix(at(a, 9 * S + w * 7, H.R.z - 2), H.hR, k), shape: 'fist', size: 6 * S, a, sag: w * 3 }, L: { ...off, h: mix(off.h, H.hL, k) }, bend: -4 * w };
   }
-  // Jet Stamp: one leg far behind, body low; then the pirate leaves the ground and the leg stretches out sole first
-  const STAMP = { back: .3, go: .42, on: .47, off: .6, home: .78, land: .82, reach: 88, leap: 30 };
-  function jetStamp(st, H) {
-    const { t, S, a } = st, B = STAMP, c = Math.cos(a), side = Math.abs(c) > .5, rest = { x: H.G.x + c * 3, y: 0, z: 2 }, back = at(a, -38 * S, 13 * S), reach = (st.x && st.x[0]) || B.reach, front = at(a, reach, 22 * S);
-    const arms = (k, z = 0) => ({ R: { h: mix(H.hR, side ? { x: -c * 13 * S, y: 0, z: H.R.z + 5 * S + z } : { x: H.R.x * 2.3, y: 0, z: H.R.z + 4 * S + z }, k), shape: 'fist', size: 5 * S, a }, L: { h: mix(H.hL, side ? { x: c * 11 * S, y: 0, z: H.L.z - 2 * S + z } : { x: H.L.x * 2.3, y: 0, z: H.L.z + 4 * S + z }, k), shape: 'fist', size: 5 * S, a } });
-    if (t < B.go) { const k = out(t / B.back), sh = t > B.back ? Math.sin(t * 120) * 1.2 : 0; return { ...arms(k), leg: { h: mix(rest, { ...back, z: back.z + sh }, k), size: (6 + 2 * k) * S, a, sag: 5 * Math.sin(k * PI), wave: t > B.back ? 1.4 : 0, phase: t * 80, jet: 1 }, bend: 7 * inOut(t / B.back) }; }
-    if (t < B.home) { const k = into((t - B.go) / (B.on - B.go)), b = inOut((t - B.off) / (B.home - B.off)); return { ...arms(1, 4), leg: { h: mix(mix(back, front, k), { x: H.G.x + c * 6, y: 0, z: 8 }, b), size: 10 * S, a, jet: 1, fast: b || k < .3 ? 0 : 1, wave: b ? 6 * Math.sin(b * PI) : k >= 1 ? 1.5 : 0, phase: t * 60 }, bend: b ? lerp(-9, 2, b) : lerp(7, -9, k) }; }
-    const q = t - B.home, k = inOut(q / .2), w = spring(Math.max(0, t - B.land), 26, 8); return { ...arms(1 - k), leg: q < .12 ? { h: mix({ x: H.G.x + c * 6, y: 0, z: 8 }, rest, q / .12), size: 7 * S, a } : null, bend: 5 * w * (t > B.land ? 1 : 0), tall: t > B.land ? Math.round(-2 * w) : 0 };
-  }
+  // Jet Bazooka: both arms far behind, a rush nobody can see, two open palms, and the body stops short of the enemy. go = it leaves, on = it is there; gap = how far from the enemy it stops
+  const JBAZ = { go: .48, on: .55, off: .64, gap: 48, dash: 112, see: 150 };
   // ================= GEAR 3 =================
   // giants grow less than their body: their fists are already big
   const gs = (S) => 1 + (S - 1) * .45, R3 = { rest: 30, gun: 46, foot: 44 };
@@ -179,7 +172,7 @@ window.RUBBER = (() => {
   // the last thing drawn goes home elastically if an ability is cut short
   function snap(t, last, H) { const k = inOut(t / .16), w = spring(t, 30, 10), o = { bend: -4 * w }; for (const n of ['R', 'L']) if (last[n]) o[n] = { ...last[n], h: mix(last[n].h, H['h' + n], k), wave: 5 * (1 - k), phase: t * 60, fast: 0 }; return o; }
 
-  const MOVES = { 'cast:gumpistol': pistol, 'cast:gumgatling': gatling(GAT), 'cast:gumbazooka': bazooka, 'cast:jetpistol': jetPistol, 'cast:jetgatling': gatling(JGAT), 'cast:jetstamp': jetStamp, 'cast:gear2on': gearOn, 'cast:gear2off': gearOff, 'cast:elephantgun': elephant, 'cast:gigantaxe': axe, 'cast:giantgatling': gigant(gatling(GGAT)), 'cast:gear3on': gear3On, 'cast:gear3off': gear3Off };
+  const MOVES = { 'cast:gumpistol': pistol, 'cast:gumgatling': gatling(GAT), 'cast:gumbazooka': bazooka, 'cast:jetpistol': jetPistol, 'cast:jetgatling': gatling(JGAT), 'cast:jetbazooka': bazooka, 'cast:gear2on': gearOn, 'cast:gear2off': gearOff, 'cast:elephantgun': elephant, 'cast:gigantaxe': axe, 'cast:giantgatling': gigant(gatling(GGAT)), 'cast:gear3on': gear3On, 'cast:gear3off': gear3Off };
   // how big the last blow is when it lands (for the hitbox of giants)
   const frame = (clip, st, H) => MOVES[clip](st, H);
   const flatHome = (S) => ({ R: { x: 0, y: 0, z: 23 * S }, L: { x: 0, y: 0, z: 23 * S }, G: { x: 0, y: 0, z: 12 * S }, hR: { x: 6 * S, y: 0, z: 17 * S }, hL: { x: -6 * S, y: 0, z: 17 * S } });
@@ -198,11 +191,12 @@ window.RUBBER = (() => {
       if (p.t >= B.land) once('slam', () => { g.slam(hx, hy, B.outer * k); const near = new Set(); for (const t of g.targets()) if (Math.hypot(t.x - hx, (t.y - hy) * 1.15) < B.inner * k + t.r) { near.add(t); g.hit(t, m, Math.atan2(t.y - p.y, t.x - p.x)); } for (const t of g.targets()) { const d = Math.hypot(t.x - hx, (t.y - hy) * 1.15); if (!near.has(t) && d < B.outer * k + t.r * .5) g.hit(t, { ...m, m: m.rig.wave * (1 - .35 * d / (B.outer * k)), stag: m.stag * .55, knock: m.knock * .6, st: m.rig.slow }, Math.atan2(t.y - hy, t.x - hx)); } });
       if (p.t > B.stay) once('out', () => g.sigh(p)); if (p.t > B.back + .3) once('drop', () => g.thud(p.x - Math.cos(p.face) * 21 * S, p.y)); return;
     }
-    if (m.parts === 'jetstamp') {
-      const B = STAMP, c = Math.cos(p.face), s = Math.sin(p.face); once('pull', () => g.stretch(.3)); if (p.t < B.go) { let b = B.reach; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y) - B.leap, w = Math.atan2(t.y - p.y, t.x - p.x) - p.face; if (d < 108 && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < .5) b = Math.min(b, d - t.r); } m.x = [Math.round(clamp(b, 40, B.reach))]; }
-      if (p.t >= B.go) once('go', () => { g.fling(2); g.burst(p.x, p.y, 10 * S, 9, .8); }); if (p.t >= B.go && p.t < B.on + .02) { const v = B.leap / (B.on + .02 - B.go) * dt; g.walk(p, c * v, s * v); }
-      if (p.t > B.on && p.t < B.off) { once('hitfx', () => g.jetBoom(p.x + c * (m.x[0] + 4), p.y + s * (m.x[0] + 4) - 20, p.face)); strike('leg', at(p.face, m.x[0] + 12, 22), 14, {}, 2); }
-      if (p.t > B.land) once('land', () => { g.land(p.x, p.y); g.burst(p.x, p.y, 4, 8, .7); }); return;
+    if (m.parts === 'jetbazooka') {
+      const B = JBAZ, c = Math.cos(p.face), s = Math.sin(p.face); once('pull', () => g.stretch(.42));
+      if (p.t < B.go) { let b = null; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y) - t.r, w = Math.atan2(t.y - p.y, t.x - p.x) - p.face; if (d < B.see && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < .5 && (b == null || d < b)) b = d; } const run = b == null ? B.dash : clamp(b - B.gap, 0, B.dash); m.x = [Math.round(b == null ? 40 : b - run), 0, Math.round(run)]; }
+      else { once('go', () => { g.fling(3); m.left = m.x[2]; }); if (m.left > 0) { const d = Math.min(m.left, m.x[2] / (B.on - B.go) * dt); m.left -= d; g.walk(p, c * d, s * d); } }
+      if (p.t >= B.on && p.t < B.off) { strike('two', at(p.face, m.x[0] + 16, 22), 18, {}, 2); if (m.hs.two.size) { m.x[1] = 1; once('hitfx', () => { g.jetStar(1); g.boomJet(); }); } else once('miss', () => g.jetStar(0)); }
+      return;
     }
     if (m.parts === 'pistol') { const jet = m.clip === 'cast:jetpistol'; once('pull', () => g.stretch(jet ? .1 : .24)); if (m.ph === 'out') once('go', () => { g.fling(jet ? 3 : 1); }); BARA.reach(p, m, dt, { ...g, swish() {}, pop() {}, clack: () => g.snap(), impact: (x, y, b) => (jet ? g.jetStar(b) : b ? g.punch(x, y, 1) : g.impact(x, y, 0)) }); if (m.x) m.x[1] = m.ph === 'back' ? 2 : m.ph === 'hit' ? 1 : 0; return; }
     // how far is the enemy in front? the fists will stop there
@@ -217,5 +211,5 @@ window.RUBBER = (() => {
       if (p.t < BAZ.go) aimAt(96, 40, BAZ.reach); once('pull', () => g.stretch(.46)); if (p.t > BAZ.go) once('go', () => g.fling(2)); if (p.t > BAZ.on - .02 && p.t < BAZ.off) { once('hitfx', () => g.boom(p.x + Math.cos(p.face) * (m.x[0] + 4), p.y + Math.sin(p.face) * (m.x[0] + 4) - 20, p.face)); strike('two', at(p.face, m.x[0] + 14, 22), 17, {}, 2); } if (p.t > BAZ.home) once('home', () => g.snap());
     }
   }
-  return { RHYTHM, GAT, JGAT, GGAT, AXE, R3, heavy, BAZ, STAMP, path, limb, hand, foot, frame, idle, snap, spring, tick, MOVES };
+  return { RHYTHM, GAT, JGAT, GGAT, AXE, R3, heavy, BAZ, JBAZ, path, limb, hand, foot, frame, idle, snap, spring, tick, MOVES };
 })();

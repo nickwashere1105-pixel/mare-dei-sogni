@@ -557,7 +557,7 @@ window.PX = (() => {
     potion: ['...nnn...', '...www...', '...w.w...', '..wcccw..', '.wcccccw.', '.wcwcccw.', '.wcccccw.', '..wwwww..', '.........'],
     jet_pistol: ['.........', 'r.r...kkk', '.....kwpk', 'rrkkkkppk', 'RpppppppR', 'rrkkkkppk', '.....kppk', 'r.r...kkk', '.........'],
     jet_gatling: ['r.kkk..r.', 'ppwk.kkk.', '.kkkppwk.', 'r..r.kkk.', '.kkkk.r.r', 'ppppwkkk.', '.kkkkppwk', 'r..r..kkk', '.r..r....'],
-    jet_stamp: ['r........', '.r....kkk', 'rkkkk.kwk', 'bbbppkkwk', 'rbbbpppwk', '.kkkkkkwk', 'r.....kwk', '..r...kkk', 'r........'],
+    jet_bazooka: ['r.r..p.p.', '.kkk.pppk', 'rppppppwk', '.kkk.pppk', 'r.r..kkk.', '.kkk.pppk', 'rppppppwk', '.kkk.pppk', 'r.r..p.p.'],
     g3_gun: ['.....kkkk', '....kpppk', 'kkkkkwpkk', 'pppppwpwk', 'ppppppppk', 'kkkkkppkk', '....kpppk', '.....kkkk', '.........'],
     g3_axe: ['...kpk...', '...kpk...', '..kpppk..', '..kpppk..', '.kkkkkkk.', '.knnnnnnk', '.kwwwwwwk', 'y..y..y..', '.y.yyy.y.'],
     g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],

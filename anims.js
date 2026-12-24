@@ -108,7 +108,7 @@ window.ANIMS = (() => {
     // Gear 2
     jetpistol: [[0, {}], [0.8, { lean: -3, crouch: 4, wide: 7 }], [1, { lean: -3, crouch: 5, wide: 8 }], [1.03, { lean: 6, crouch: 2, wide: 9 }], [2, { lean: 5, crouch: 2, wide: 8 }], [3, {}]],
     jetgatling: [[0, {}], [1, { lean: 3, crouch: 5, wide: 8 }], [1.78, { lean: 5, crouch: 4, wide: 9 }], [1.9, { lean: -3, crouch: 6, wide: 8 }], [1.94, { lean: 7, crouch: 2, wide: 10 }], [2.2, { lean: 5, crouch: 3, wide: 8 }], [3, {}]],
-    jetstamp: [[0, {}], [0.7, { lean: 4, crouch: 6, wide: 3 }], [1, { lean: 5, crouch: 6, wide: 3 }], [1.12, { lean: -4, crouch: 3, wide: 2, hop: 9 }], [1.45, { lean: -4, crouch: 3, wide: 2, hop: 10 }], [1.95, { lean: 0, crouch: 4, wide: 3, hop: 4 }], [2, { lean: 3, crouch: 6, wide: 6, hop: 0 }], [2.5, { lean: 3, crouch: 5, wide: 6 }], [3, {}]],
+    jetbazooka: [[0, {}], [0.7, { lean: 3, crouch: 3, wide: 8 }], [1, { lean: 4, crouch: 4, wide: 9 }], [1.2, { lean: 5, crouch: 2, wide: 9 }], [2, { lean: -1, crouch: 5, wide: 9 }], [2.6, { lean: 0, crouch: 4, wide: 8 }], [3, {}]],
     gear2on: [[0, {}], [0.45, { lean: 3, crouch: 6, wide: 8 }], [1, { lean: 4, crouch: 6, wide: 9 }], [1.5, { lean: -1, crouch: 0, wide: 6, hop: 2 }], [2.1, { lean: 0, crouch: 2, wide: 7 }], [3, {}]],
     gear2off: [[0, {}], [1, { lean: 2, crouch: 3, wide: 4 }], [2, { lean: 3, crouch: 4, wide: 3 }], [3, {}]],
     // Gear 3: hips and legs under a giant limb
