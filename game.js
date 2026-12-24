@@ -1956,7 +1956,7 @@
   const fist = (x, y, c = '#e8b088', z = 1) => { px('#16110d', x, y, 9 * z, 8 * z); px(c, x, y, 7 * z, 6 * z); px('#8a5038', x + 1.5 * z, y - 1 * z, 2 * z, 1); px('#8a5038', x + 1.5 * z, y + 1 * z, 2 * z, 1); };
   function drawZone(z, now) { // on the ground, under everyone
     if (z.t < 0) return; const { x, y, r } = z, f = Math.min(1, z.t * 5, (z.dur - z.t) * 4), a = Math.max(0, f); ctx.save(); ctx.globalAlpha = a;
-    if (z.look === 'rubber') { NIKA.patch(ctx, z, now); if (z.pad) { const b = (now / 90) % 12; for (let i = 0; i < 3; i++) { const q = b + i * 7, X = x + Math.cos(z.pad.a) * (q - 8), Y = y + Math.sin(z.pad.a) * (q - 8) * .8; px('#7a3cc0', X, Y, 5, 5); px('#ffd84a', X, Y, 3, 3); } } return; }
+    if (z.look === 'rubber') { inked((g) => NIKA.patch(g, z, now)); if (z.pad) { const b = (now / 90) % 12; for (let i = 0; i < 3; i++) { const q = b + i * 7, X = x + Math.cos(z.pad.a) * (q - 8), Y = y + Math.sin(z.pad.a) * (q - 8) * .8; px('#7a3cc0', X, Y, 5, 5); px('#ffd84a', X, Y, 3, 3); } } return; }
     if (z.look === 'q_web') { QUAKE.web(ctx, z, z.t / z.dur); ctx.restore(); return; }
     if (z.look === 'nk_gash') { ctx.globalAlpha = 1; NEKO.impact(ctx, 'gash', x, y, z.a || 0, z.t / z.dur, r, 0, 0); ctx.restore(); return; }
     if (z.look === 'n_foot') { ctx.globalAlpha = Math.min(1, z.dur - z.t); ell(x, y, 20, '#4a7a40'); ell(x, y - 1, 18, '#3c6636'); for (let i = -2; i < 3; i++) px('#4a7a40', x + i * 6, y, 2, 20); ctx.globalAlpha = 1; return; }
