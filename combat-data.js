@@ -233,7 +233,7 @@ window.COMBAT = (() => {
       // speed = running, accel = how fast you start and turn, tempo = length of normal attacks, dodge/dodgeTime = dash, iframes = share of the invulnerable time kept, recover = after a dash
       // stamCost = every cost, regen = stamina recovery, take = damage taken
       mods: { speed: 1.3, accel: 2.2, tempo: 0.8, dodge: 1.28, dodgeTime: 0.68, iframes: 0.82, recover: 0.55, stamCost: 1.2, regen: 0.8, take: 1.1 },
-      on: { wu: .62, act: .12, rec: .26 }, off: { wu: .12, act: .1, rec: .2 },
+      on: { wu: 1.08, act: .12, rec: .3 }, off: { wu: .12, act: .1, rec: .2 },
       moves: [
         M('Gomu Gomu no Jet Pistol', 'Too fast to see: the arm is already there. Stops at the first enemy or wall.', 'jetpistol', 'parts2', 165, [.13, 2, .15], 15, 34, 2.8, { parts: 'pistol', short: 'Jet Pistol', icon: 'jet_pistol', knock: 60, rig: { speed: 2300, dist: 132, back: 1050, stop: .06, size: 9 } }),
         M('Gomu Gomu no Jet Gatling', 'Twenty-two punches, each quicker than the last, then both fists at once.', 'jetgatling', 'parts2', 15, [.26, 1.4, .5], 36, 6, 13, { parts: 'gatling', short: 'Jet Gatling', icon: 'jet_gatling', knock: 3, hits: 23, rig: { last: 6, lastStag: 80, lastKnock: 120 } }),
