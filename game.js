@@ -1378,7 +1378,7 @@
   // enemies that dodge: they see a fist in the air, or a blow about to land, and leave sideways. Never while they attack or stagger, never twice in a row
   function evade(e, V, dt) {
     e.evT = Math.max(0, (e.evT || 0) - dt); if (!(e.evT > 0) && player.state !== 'attack') e.evC = 0; e.evD = Math.max(0, (e.evD || 0) - dt); if (e.evT > 0 || !['chase', 'idle'].includes(e.state)) return; const p = player, m = p.state === 'attack' ? p.move : null; if (!m) return; let a = null;
-    if (m.py) { for (const f of m.py) if (f.ph === 'out' && Math.hypot(f.x - e.x, f.y - e.y) < V.see) a = f.a; } else if (p.t < m.wu + m.act && p.t > m.wu * .6 && Math.hypot(p.x - e.x, p.y - e.y) < 120 && angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < .7) a = p.face; if (a == null) return;
+    if (m.py) { for (const f of m.py) if (f.ph === 'out' && Math.hypot(f.x - e.x, f.y - e.y) < V.see) a = f.a; } else if ((m.parts === 'kong' ? m.x && (m.x[0] === 1 || m.x[0] === 2) : p.t < m.wu + m.act && p.t > m.wu * .6) /* Kong Gun: when he comes flying, not while he loads */ && Math.hypot(p.x - e.x, p.y - e.y) < 120 && angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < .7) a = p.face; if (a == null) return;
     const s = Math.random() < .5 ? 1 : -1, b = a + s * (1.35 + Math.random() * .4); e.evC = (e.evC || 0) + 1; if (e.evC >= (V.chain || 1) || Math.random() > (V.again || 0)) { e.evC = 0; e.evT = V.cd; } else e.evT = V.t * .9; e.evD = V.t; e.vx += Math.cos(b) * V.v; e.vy += Math.sin(b) * V.v; if (V.counter) e.cd = Math.min(e.cd, .15); STEAM.dust(e.x, e.y, 4, .6); noise(.08, .06, 1900);
   }
 
@@ -1515,7 +1515,7 @@
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
     if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
     if (m.k === 'brk') { const o = BREAKS[m.i | 0], i = obstacles.indexOf(o); if (o && m.l) { if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + num(m.l, 1, 1e6); } else if (o) breakObj(o, num(m.a, -7, 7), true); }
-    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 120) | 0, num(m.a, -7, 7));
+    if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 124) | 0, num(m.a, -7, 7));
     if (m.k === 'toon') { const e = enemies.find((v) => v.id === m.i); if (e) e.toon = { k: cut(m.q, 6), t0: performance.now(), w: num(m.w, 0, 1), s: 1 }; }
     if (m.k === 'burst') { RING.push({ x: mx, y: my - 10, r: 34, t: 0, c: col }); spark(mx, my - 26, col, 18, 90); }
     if (m.k === 'heal' && player.state !== 'dead' && Math.hypot(mx - player.x, my - player.y) < num(m.r, 0, 120)) { const h = num(m.f, 0, 0.5) * player.maxHp; player.healing = { left: h, rate: h / num(m.d, 0.5, 10, 3) }; toast(`${q ? q.name : 'A friend'} heals you.`); } if (m.k === 'king') kingFx(num(m.x, 0, WW), num(m.y, 0, WH)); if (m.k === 'cry' && q) floater(q.x, q.y - (q.gear === 'bounceman' ? 102 : 72) + num(m.d, 0, 20, 0), cut(m.t, 30).toUpperCase(), /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff', true); }
