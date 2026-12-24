@@ -2492,9 +2492,12 @@
   const mark = (b) => { b.wasX = b.x; b.wasY = b.y; b.wasZ = b.z; }, remember = () => eachBody(mark);
   function between(k) { eachBody((b) => { if (b.wasX === undefined) return; const dx = b.x - b.wasX, dy = b.y - b.wasY, dz = b.z === undefined || b.wasZ === undefined ? 0 : b.z - b.wasZ; if ((!dx && !dy && !dz) || dx * dx + dy * dy > 1600) return; MOVED.push(b, b.x, b.y, b.z); b.x -= dx * (1 - k); b.y -= dy * (1 - k); if (dz) b.z -= dz * (1 - k); }); } // more than 40 pixels in one step: it has been put somewhere else, it did not go there
   function putBack() { for (let i = 0; i < MOVED.length; i += 4) { const b = MOVED[i]; b.x = MOVED[i + 1]; b.y = MOVED[i + 2]; if (MOVED[i + 3] !== undefined) b.z = MOVED[i + 3]; } MOVED.length = 0; }
+  // An unexpected error costs one picture, not the whole game: the next picture has already been asked for, and it starts with clean brushes. The error is still reported in the console
+  let pictureOk = true; function cleanBrushes() { putBack(); for (const g of [ctx, ov]) { for (let i = 0; i < 60; i++) g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; PX.pen(g, true); } overUsed = true; }
   function frame(now) {
+    requestAnimationFrame(frame); if (!pictureOk) cleanBrushes(); pictureOk = false;
     tick(now); PX.pace = even(clamp((now - shown) / 1000, 0, .1)) / STEP; shown = now; LATE[lateI = (lateI + 1) % 24] = acc; const k = 1 - (Math.max(...LATE) - acc) / STEP;
-    if (k < .99) between(k); render(now); if (MOVED.length) putBack(); renderHUD(); prepare(); requestAnimationFrame(frame);
+    if (k < .99) between(k); render(now); if (MOVED.length) putBack(); renderHUD(); prepare(); pictureOk = true;
   }
   NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };

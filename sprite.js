@@ -95,7 +95,7 @@ window.PX = (() => {
   for (const m of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'ellipse', 'rect', 'quadraticCurveTo', 'bezierCurveTo']) Pen.prototype[m] = function (...a) { this.ctx[m](...a); };
   for (const m of ['fill', 'stroke', 'drawImage', 'clearRect', 'fillText']) Pen.prototype[m] = function (...a) { this.flush(); if (m[0] === 'f') this.ctx.fillStyle = this.col; this.ctx[m](...a); };
   for (const m of ['strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign']) Object.defineProperty(Pen.prototype, m, { get() { return this.ctx[m]; }, set(v) { this.ctx[m] = v; } });
-  const pens = new WeakMap(), pen = (ctx) => { if (ctx instanceof Pen) return ctx; let q = pens.get(ctx); if (!q || q.W !== ctx.canvas.width || q.H !== ctx.canvas.height) pens.set(ctx, q = new Pen(ctx)); return q.begin(); };
+  const pens = new WeakMap(), pen = (ctx, fresh) => { if (ctx instanceof Pen) return ctx; let q = fresh ? null : pens.get(ctx); if (!q || q.W !== ctx.canvas.width || q.H !== ctx.canvas.height) pens.set(ctx, q = new Pen(ctx)); return q.begin(); };
   const film = new ImageData(W, H), film32 = new Int32Array(film.data.buffer);
   const buf = mk(W, H), bx = buf.getContext('2d', { willReadFrequently: true });
   const fx = mk(W, H), fxx = fx.getContext('2d', { willReadFrequently: true });
