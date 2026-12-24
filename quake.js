@@ -96,8 +96,15 @@ window.QUAKE = (() => {
     if (fall < .5) { for (let i = 0; i < Q.n; i++) for (let j = 0; j < Q.m - 1; j++) { if (Q.lv[j] >= grow) continue; E(Q.pts[i][j], Q.pts[i][j + 1], big && j < 2 ? 2 : 1); if (j && rnd(i * 5 + j + seed) > .24) E(Q.pts[i][j], Q.pts[(i + 1) % Q.n][j], 1); } if (grow > .9) for (const b of Q.br) E([b[0], b[1]], [b[2], b[3]], 1); }
     if (k < .2) { g.globalAlpha = 1; const c = 1 - k / .2; for (let i = 0; i < 8; i++) { const b = i * PI / 4 + seed, l = r * (i % 2 ? .3 : .62) * c; line(g, x, y, x + C_(b) * l * sq, y + S_(b) * l, i % 2 ? 1 : 2, T[0]); } dot(g, x, y, Math.max(1, Math.round(r * .22 * c)), T[0]); } g.globalAlpha = 1;
   }
-  // bends the picture along an arc or a circle that travels
-  function lens(g, x, y, r, a, half, cam, push, thick = 9, ys = .8) { const n = Math.max(6, Math.ceil(r * half / 7)), s = thick; for (let i = 0; i <= n; i++) { const b = a - half + 2 * half * i / n, px = Math.round(x + C_(b) * r - s / 2), py = Math.round(y + S_(b) * r * ys - s / 2), qx = px - cam[0], qy = py - cam[1]; if (qx < 8 || qy < 8 || qx > g.canvas.width - 20 || qy > g.canvas.height - 20) continue; g.drawImage(g.canvas, qx - Math.round(C_(b) * push), qy - Math.round(S_(b) * push), s, s, px, py, s, s); } }
+  // bends the picture along an arc or a circle that travels. The strip of world it needs is copied once, then every piece is laid down a little out of place (taking each piece from the live screen meant copying the whole screen for every one of them)
+  let LC = null, lc = null; const LP = new Int16Array(1000);
+  function lens(g, x, y, r, a, half, cam, push, thick = 9, ys = .8) {
+    const n = Math.min(499, Math.max(6, Math.ceil(r * half / 7))), s = thick, W = g.canvas.width, H = g.canvas.height, m = Math.ceil(Math.abs(push)) + 1; let k = 0, x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (let i = 0; i <= n; i++) { const b = a - half + 2 * half * i / n, px = Math.round(x + C_(b) * r - s / 2) - cam[0], py = Math.round(y + S_(b) * r * ys - s / 2) - cam[1]; if (px < 8 || py < 8 || px > W - 20 || py > H - 20) { LP[i * 2] = -1; continue; } LP[i * 2] = px; LP[i * 2 + 1] = py; k++; if (px < x0) x0 = px; if (py < y0) y0 = py; if (px > x1) x1 = px; if (py > y1) y1 = py; }
+    if (!k) return; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); const w = Math.min(W, x1 + s + m) - x0, h = Math.min(H, y1 + s + m) - y0; if (!LC || LC.width < W || LC.height < H) { LC = document.createElement('canvas'); LC.width = W; LC.height = H; lc = LC.getContext('2d'); }
+    lc.clearRect(0, 0, w, h); lc.drawImage(g.canvas, x0, y0, w, h, 0, 0, w, h);
+    for (let i = 0; i <= n; i++) { const px = LP[i * 2], py = LP[i * 2 + 1], b = a - half + 2 * half * i / n; if (px >= 0) g.drawImage(LC, px - Math.round(C_(b) * push) - x0, py - Math.round(S_(b) * push) - y0, s, s, px + cam[0], py + cam[1], s, s); }
+  }
   // a wave on the move. w = one of WAVES
   function front(g, w, cam) {
     const k = clamp((w.r - w.r0) / (w.r1 - w.r0), 0, 1), o = 1 - into(k), T = w.hak ? ['#ffffff', '#e4d4ff', '#a884e0'] : ICE, half = w.half;
