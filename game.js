@@ -1245,7 +1245,7 @@
     if (u.kind !== 'fruit') complete('useitem');
     inv.remove(uid, 1);
   }
-  function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } }
+  function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && !en.def.figure && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } } // the Admiral has her own mind: the smoke only used to wake her up when she was staggered
   function useFromMenu(uid) { const ok = startUse(uid); return ok; }
   function dropItem(uid, qty = 1) {
     const e = inv.get(uid), d = inv.def(e); if (!d) return false;
