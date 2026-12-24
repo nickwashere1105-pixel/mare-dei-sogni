@@ -18,11 +18,11 @@ window.PX = (() => {
   function ink(c) {
     let v = inks.get(c); if (v !== undefined) return v; if (inks.size > 6000) inks.clear();
     const read = (from) => { judge.fillStyle = from; judge.fillStyle = c; return judge.fillStyle; }, q = read('#010203'); v = null; // null = not a colour: the one before stays
-    if (q === read('#040506')) { const m = q[0] === '#' ? [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)) : q.match(/[\d.]+/g).map(Number), A = q[0] === '#' ? 255 : Math.round((m[3] ?? 1) * 255), k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; v = (A << 24 | k(m[2]) << 16 | k(m[1]) << 8 | k(m[0])) >>> 0; }
+    if (q === read('#040506')) { const m = q[0] === '#' ? [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)) : q.match(/[\d.]+/g).map(Number), A = q[0] === '#' ? 255 : Math.round((m[3] ?? 1) * 255), k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; v = A << 24 | k(m[2]) << 16 | k(m[1]) << 8 | k(m[0]); }
     inks.set(c, v); return v;
   }
   class Sheet {
-    constructor() { this.px = new Uint32Array(W * H); this.ink = 0xff000000; this.wipe(); }
+    constructor() { this.px = new Int32Array(W * H); this.ink = -16777216; this.wipe(); }
     wipe() { this.px.fill(0); this.x0 = W; this.y0 = H; this.x1 = this.y1 = 0; } // x0…y1 = the part that has been painted
     set fillStyle(c) { const v = ink(c); if (v !== null) this.ink = v; }
     clearRect(x, y, w, h) { const X = Math.min(W, x + w), Y = Math.min(H, y + h), px = this.px; if (x < 0) x = 0; for (y = Math.max(0, y); y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = 0; }
@@ -33,11 +33,11 @@ window.PX = (() => {
       const px = this.px, c = this.ink; if (c >>> 24 < 255) { for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = lay(c, px[i]); return; }
       for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = c;
     }
-    veil(x, y, w, k) { const c = this.ink, m = (s) => (((c >>> s & 255) * (k + 1)) >> 8) << s; if (k <= 0) return; this.ink = (m(24) | m(16) | m(8) | m(0)) >>> 0; this.fillRect(x, y, w, 1); this.ink = c; } // a row covered only in part
+    veil(x, y, w, k) { const c = this.ink, m = (s) => (((c >>> s & 255) * (k + 1)) >> 8) << s; if (k <= 0) return; this.ink = m(24) | m(16) | m(8) | m(0); this.fillRect(x, y, w, 1); this.ink = c; } // a row covered only in part
   }
-  const lay = (c, d) => { const k = 256 - (c >>> 24); return (c + (((d >>> 24) * k >> 8) << 24 | ((d >>> 16 & 255) * k >> 8) << 16 | ((d >>> 8 & 255) * k >> 8) << 8 | (d & 255) * k >> 8)) >>> 0; };
+  const lay = (c, d) => { const k = 256 - (c >>> 24); return (c + (((d >>> 24) * k >> 8) << 24 | ((d >>> 16 & 255) * k >> 8) << 16 | ((d >>> 8 & 255) * k >> 8) << 8 | (d & 255) * k >> 8)) | 0; };
   // from a sheet to the pixels of a picture (there the colours are not multiplied by alpha). line = with the dark line around everything, flip = seen in a mirror
-  const OUT = 0xff0d1116, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return (a << 24 | u(16) << 16 | u(8) << 8 | u(0)) >>> 0; };
+  const OUT = 0xff0d1116 | 0, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return a << 24 | u(16) << 16 | u(8) << 8 | u(0); };
   function develop(q, out, line, flip) {
     const px = q.px, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); out.fill(0);
     for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
@@ -46,9 +46,9 @@ window.PX = (() => {
   // The bodies of Gear 4 and Gear 5 are hundreds of round stamps and little rectangles on one canvas. A pen is used like that canvas, but it collects stamps and rectangles in memory
   // and hands them over together, just before something else (a picture, a cut, a colour over everything) goes on top. Whatever it cannot do exactly the same way, it leaves to the canvas.
   const SLIDES = new Map(), whole = (v) => (v | 0) === v;
-  function slide(w, h) { const k = w * 4096 + h; let q = SLIDES.get(k); if (q) return q; if (SLIDES.size > 60) SLIDES.clear(); const c = mk(w, h), im = new ImageData(w, h); q = { c, g: c.getContext('2d', { willReadFrequently: true }), im, px: new Uint32Array(im.data.buffer) }; SLIDES.set(k, q); return q; }
+  function slide(w, h) { const k = w * 4096 + h; let q = SLIDES.get(k); if (q) return q; if (SLIDES.size > 60) SLIDES.clear(); const c = mk(w, h), im = new ImageData(w, h); q = { c, g: c.getContext('2d', { willReadFrequently: true }), im, px: new Int32Array(im.data.buffer) }; SLIDES.set(k, q); return q; }
   class Pen {
-    constructor(ctx) { this.ctx = ctx; this.W = ctx.canvas.width; this.H = ctx.canvas.height; this.px = new Uint32Array(this.W * this.H); this.past = []; this.col = '#000000'; this.ink = 0xff000000; this.tx = this.ty = 0; this.sx = this.sy = 1; this.still = this.solid = true; this.cut = false; this.none(); }
+    constructor(ctx) { this.ctx = ctx; this.W = ctx.canvas.width; this.H = ctx.canvas.height; this.px = new Int32Array(this.W * this.H); this.past = []; this.col = '#000000'; this.ink = -16777216; this.tx = this.ty = 0; this.sx = this.sy = 1; this.still = this.solid = true; this.cut = false; this.none(); }
     none() { this.x0 = this.W; this.y0 = this.H; this.x1 = this.y1 = 0; }
     // still = the canvas is only moved by whole pixels (or mirrored): then a stamp in memory is the same as a stamp there. solid = nothing is see-through
     at(a, b, c, d, e, f) { this.sx = a; this.sy = d; this.tx = e; this.ty = f; this.still = !b && !c && (a === 1 || a === -1) && (d === 1 || d === -1) && whole(e) && whole(f); }
@@ -88,7 +88,7 @@ window.PX = (() => {
   for (const m of ['fill', 'stroke', 'drawImage', 'clearRect', 'fillText']) Pen.prototype[m] = function (...a) { this.flush(); if (m[0] === 'f') this.ctx.fillStyle = this.col; this.ctx[m](...a); };
   for (const m of ['strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign']) Object.defineProperty(Pen.prototype, m, { get() { return this.ctx[m]; }, set(v) { this.ctx[m] = v; } });
   const pens = new WeakMap(), pen = (ctx) => { if (ctx instanceof Pen) return ctx; let q = pens.get(ctx); if (!q || q.W !== ctx.canvas.width || q.H !== ctx.canvas.height) pens.set(ctx, q = new Pen(ctx)); return q.begin(); };
-  const film = new ImageData(W, H), film32 = new Uint32Array(film.data.buffer);
+  const film = new ImageData(W, H), film32 = new Int32Array(film.data.buffer);
   const buf = mk(W, H), bx = buf.getContext('2d', { willReadFrequently: true });
   const fx = mk(W, H), fxx = fx.getContext('2d', { willReadFrequently: true });
   const body = new Sheet(), glow = new Sheet(); // the character, and the sparks around it (they have no dark line)
@@ -101,7 +101,7 @@ window.PX = (() => {
   // one part: its sheet, and the pixels and the canvas that are made of it only when somebody asks (often nobody does)
   class Piece {
     constructor(n) { this.n = n; this.sheet = new Sheet(); this.dull = this.old = true; this.film = this.cv = this.cx = null; }
-    get px() { if (!this.film) { this.film = new ImageData(W, H); this.film32 = new Uint32Array(this.film.data.buffer); } if (this.dull) { this.dull = false; develop(this.sheet, this.film32, true); } return this.film32; }
+    get px() { if (!this.film) { this.film = new ImageData(W, H); this.film32 = new Uint32Array(this.film.data.buffer); } if (this.dull) { this.dull = false; develop(this.sheet, new Int32Array(this.film.data.buffer), true); } return this.film32; }
     get x() { if (!this.cv) { this.cv = mk(W, H); this.cx = this.cv.getContext('2d', { willReadFrequently: true }); } if (this.old) { this.px; this.old = false; this.cx.putImageData(this.film, 0, 0); } return this.cx; }
     get c() { this.x; return this.cv; }
   }
