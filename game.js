@@ -1607,7 +1607,8 @@
   }
   const dirOf = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 1 : 3) : (s > 0 ? 0 : 2); };
   function drawChar(s, x, y, o, fx = {}) {
-    sc.clearRect(0, 0, 96, 108); PX.draw(sc, s, { ...o, x: 24, y: 40 });
+    const R = PX.paint(s, o); if (!fx.rot && !fx.squash && !fx.sx && !fx.swim && PX.stand(ctx, R, Math.round(x), Math.round(y) - Math.round(fx.lift || 0), fx.tint, fx.alpha)) return;
+    sc.clearRect(0, 0, 96, 108); PX.place(sc, R, { x: 24, y: 40 });
     if (fx.tint) { sc.globalCompositeOperation = 'source-atop'; sc.fillStyle = fx.tint; sc.fillRect(0, 0, 96, 108); sc.globalCompositeOperation = 'source-over'; }
     ctx.save(); ctx.translate(Math.round(x), Math.round(y));
     if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
