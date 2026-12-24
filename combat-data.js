@@ -323,8 +323,9 @@ window.COMBAT = (() => {
   ];
   // HOW TO UNLOCK BOUNCEMAN: the quest "The Weight of Haki", given by Old Morrow. Every number can be changed here.
   // level = character level · mastery = share of the full Gomu mastery · gear3 = hits landed in Gear 3 (rank 5 = the last number) · wil = Willpower for Armament Haki, level 2
+  // the blows of Gear 3 are few and huge (Elephant Gun, Grizzly Magnum, Red Roc), so few hits are asked
   // newWorld: the New World is not in the game yet, so for now this step is skipped
-  const UNLOCK = { bounceman: { level: 40, mastery: 0.6, gear3: [10, 25, 45, 70, 100], wil: 18, newWorld: false, trial: { armed: 3, hits: 8, time: 60, timing: 3 }, ring: 130 },
+  const UNLOCK = { bounceman: { level: 40, mastery: 0.6, gear3: [3, 8, 14, 22, 30], wil: 18, newWorld: false, trial: { armed: 3, hits: 4, time: 60, timing: 3 }, ring: 130 },
     // Snakeman has its own road: the quest "The Uncatchable", given by Sister Wren. obs = Willpower for Observation Haki, level 3 (less than the Supreme King's, which is never needed)
     snakeman: { level: 45, mastery: 0.75, wil: 20, newWorld: false, watch: { dodges: 5, hits: 8 }, python: { redirect: 5, fast: 3, clean: 4 }, ring: 130 },
     // Gear 5: the quest "The Rhythm of Liberation", given by Mama Dunbo. wil = Willpower for advanced Armament Haki (less than the Supreme King's, which is never needed)
