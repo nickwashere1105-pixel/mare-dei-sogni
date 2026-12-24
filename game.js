@@ -54,10 +54,11 @@
     o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d);
   }
+  // the hiss of a blow is made once for every length, in three versions that take turns: making thousands of random numbers in the very moment of an impact cost a frame
+  const HISS = new Map();
+  function hiss(d) { const n = Math.max(1, Math.floor(AC.sampleRate * d)); let L = HISS.get(n); if (!L) { if (HISS.size > 90) HISS.clear(); HISS.set(n, L = { i: 0, b: [] }); } const i = L.i++ % 3; if (!L.b[i]) { const b = L.b[i] = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0); for (let k = 0; k < n; k++) ch[k] = (Math.random() * 2 - 1) * (1 - k / n); } return L.b[i]; }
   function noise(d, vol = 0.08, freq = 1200, delay = 0) {
-    if (!AC || !soundOn) return; const t = AC.currentTime + delay, n = AC.sampleRate * d, b = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0);
-    for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
+    if (!AC || !soundOn) return; const t = AC.currentTime + delay, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = hiss(d); f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
     s.connect(f).connect(g).connect(AC.destination); s.start(t);
   }
   const SFX = {
@@ -235,7 +236,7 @@
     if (!p.wb || p.wb.id !== ST.mb.id) { p.combo = 0; } p.wb = ST.mb;
     updateLook(); renderEquip && renderEquip(); save();
   }
-  inv.listeners.push(() => { if (typeof renderEquip === 'function') applyStats(); });
+  inv.listeners.push((what) => { if (what === 'coins') save(); else if (typeof renderEquip === 'function') applyStats(); }); // money alone changes neither the body nor the equipment
   const ON = COMBAT.ONLINE, mates = new Map(); // id -> friend's pirate, shaped like `player` so the same renderer draws it
   const enemyScale = () => 1 + ON.hpPerPirate * mates.size;
   let eid = 0;

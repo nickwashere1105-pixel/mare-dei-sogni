@@ -188,11 +188,11 @@ window.ITEMS = (() => {
       this.equip[slotId] = uid || null; this.changed(); return true;
     }
     autoSlot(e) { const it = this.def(e); if (!it) return null; if (it.cat === 'weapon') return 'main'; if (it.cat === 'armor') return it.part; if (it.cat === 'accessory') return this.equip.acc1 && this.equip.acc1 !== e.uid ? (this.equip.acc2 ? 'acc1' : 'acc2') : 'acc1'; return null; }
-    changed() { this.listeners.forEach((f) => f()); }
+    changed(what) { this.listeners.forEach((f) => f(what)); }
     // ---- currency transactions: every service (leveling, merchants, upgrades) goes through these ----
     canAfford(n) { return Number.isFinite(n) && n >= 0 && this.coins >= n; }
-    earn(n, source = 'misc') { n = Math.floor(n); if (!Number.isFinite(n) || n <= 0) return 0; this.coins += n; this.log(n, source); this.changed(); return n; }
-    spend(n, reason = 'misc') { n = Math.floor(n); if (!Number.isFinite(n) || n < 0 || this.coins < n) return false; this.coins -= n; this.log(-n, reason); this.changed(); return true; }
+    earn(n, source = 'misc') { n = Math.floor(n); if (!Number.isFinite(n) || n <= 0) return 0; this.coins += n; this.log(n, source); this.changed('coins'); return n; }
+    spend(n, reason = 'misc') { n = Math.floor(n); if (!Number.isFinite(n) || n < 0 || this.coins < n) return false; this.coins -= n; this.log(-n, reason); this.changed('coins'); return true; }
     log(n, why) { (this.ledger = this.ledger || []).push({ n, why, t: Date.now() }); if (this.ledger.length > 30) this.ledger.shift(); }
     weight() { let w = 0; const seen = new Set(); for (const s of SLOTS) { if (s.quick) continue; const e = this.get(this.equip[s.id]); if (e && !seen.has(e.uid)) { seen.add(e.uid); w += this.def(e).weight || 0; } } return +w.toFixed(1); }
     toJSON() { return { v: 1, items: this.items.map(({ uid, id, qty, t }) => ({ uid, id, qty, t })), equip: this.equip, coins: this.coins, picked: this.picked }; }
