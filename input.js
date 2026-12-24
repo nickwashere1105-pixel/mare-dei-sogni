@@ -68,6 +68,8 @@ window.INPUT = (() => {
   });
   addEventListener('keyup', (e) => up(e.code));
   addEventListener('blur', () => { held.forEach((c) => released.add(c)); held.clear(); });
+  // Ctrl (walk) with W (up) is also how browsers close a page, and a page cannot forbid it: it can only ask first
+  addEventListener('beforeunload', (e) => { if (held.has('ControlLeft') || held.has('ControlRight')) { e.preventDefault(); e.returnValue = ''; } });
   addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
   addEventListener('mousedown', (e) => {
     setDevice('kb');
