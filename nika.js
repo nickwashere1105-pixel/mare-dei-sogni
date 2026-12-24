@@ -7,7 +7,7 @@ window.NIKA = (() => {
   const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, inOut = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, out = (k) => 1 - (1 - clamp(k, 0, 1)) ** 3, into = (k) => clamp(k, 0, 1) ** 2.6;
   const spring = (t, f = 20, d = 6) => (t < 0 ? 0 : Math.cos(t * f) * Math.exp(-t * d)), mix = (p, q, k) => ({ x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k), z: lerp(p.z, q.z, k) }), P3 = (x, y, z) => ({ x, y, z }), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   const INK = '#16110d', SOFT = '#4a4468', WHITE = '#f8f5fb', PURPLE = '#8a46cc', mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const KEEP = new Map(), kept = (key, f) => { let c = KEEP.get(key); if (!c) { if (KEEP.size > 1400) KEEP.clear(); KEEP.set(key, c = f()); } return c; };
+  const KEEP = new PX.Shelf(700), kept = (key, f) => { let c = KEEP.get(key); if (!c) KEEP.set(key, c = f()); return c; };
   const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, hex = (c) => '#' + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join(''), blend = (a, b, k) => { const p = rgb(a), q = rgb(b); return hex(p.map((v, i) => lerp(v, q[i], k))); };
   // white has cool violet shadows, never grey ones; every other colour is shaded like in the rest of the game
   const tone = (c, a) => { const [r, g, b] = rgb(c); if (r + g + b < 660) return PX.shade(c, a); return a > 0 ? '#ffffff' : a > -.12 ? blend(c, '#d8d0ea', .5) : a > -.25 ? '#d8d0ea' : a > -.4 ? '#b8accf' : '#8a7fa8'; };

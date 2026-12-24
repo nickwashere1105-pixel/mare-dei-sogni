@@ -3,7 +3,7 @@
 // lit from above in four tones and inked line by line, at the exact size needed. Every size is painted once and kept.
 'use strict';
 window.GIANT = (() => {
-  const OUT = '#16110d', CACHE = new Map(), mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const OUT = '#16110d', CACHE = new PX.Shelf(260), mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // shapes = [{ x, y, rx, ry, rot, p, c, flat }] in pixels, painted in order; every shape gets its own ink line, the whole gets a dark outline
   function model(w, h, shapes, tone, marks = []) {
     const c = mk(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, own = new Int16Array(w * h).fill(-1), hex = (s) => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -20,7 +20,7 @@ window.GIANT = (() => {
     const e = g.getImageData(0, 0, w, h), s = e.data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && own[y * w + x] >= 0; g.fillStyle = OUT; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x, y, 1, 1);
     return c;
   }
-  const kept = (key, f) => { let c = CACHE.get(key); if (!c) { if (CACHE.size > 260) CACHE.clear(); c = f(); CACHE.set(key, c); } return c; };
+  const kept = (key, f) => { let c = CACHE.get(key); if (!c) { c = f(); CACHE.set(key, c); } return c; };
   // view: side (knuckles to the right), front (coming at you), back (going away)
   function fistArt(n, view, skin, tone) {
     return kept(`f${n}${view}${skin}`, () => {

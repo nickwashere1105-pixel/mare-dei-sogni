@@ -42,6 +42,14 @@ window.PX = (() => {
     const px = q.px, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); out.fill(0);
     for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
   }
+  // ---------- a shelf ----------
+  // Keeps what has been painted. When it is full, what nobody has asked for in a long time goes away and the rest stays: emptying it all at once made everything be painted again in the same second.
+  class Shelf {
+    constructor(n) { this.n = n; this.near = new Map(); this.far = new Map(); }
+    get(k) { let v = this.near.get(k); if (v !== undefined) return v; v = this.far.get(k); if (v !== undefined) this.set(k, v); return v; }
+    set(k, v) { if (this.near.size >= this.n) { this.far = this.near; this.near = new Map(); } this.near.set(k, v); }
+    get size() { return this.near.size + this.far.size; }
+  }
   // ---------- a pen ----------
   // The bodies of Gear 4 and Gear 5 are hundreds of round stamps and little rectangles on one canvas. A pen is used like that canvas, but it collects stamps and rectangles in memory
   // and hands them over together, just before something else (a picture, a cut, a colour over everything) goes on top. Whatever it cannot do exactly the same way, it leaves to the canvas.
@@ -751,5 +759,5 @@ window.PX = (() => {
     c.className = 'pxi'; return c;
   }
 
-  return { W, H, parts, paint, place, stand, draw, pen, icon, weaponIcon, thumb, shade, layout };
+  return { W, H, parts, paint, place, stand, draw, pen, Shelf, icon, weaponIcon, thumb, shade, layout };
 })();
