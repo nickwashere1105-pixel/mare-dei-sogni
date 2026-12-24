@@ -2105,28 +2105,51 @@
   function glint(pr, x, y, now) { const T = NET.isGuest ? STALL.get(pr.shop) : MARKET.stock[pr.shop], v = T && T.L.find((q) => q.star && q.qty > 0); if (!v || ITEMS.RARITY[DB[v.id].rarity].order < 3) return; const k = (now % 2600) / 700; if (k > 1) return; const r = Math.round(5 * Math.sin(k * Math.PI)); ctx.fillStyle = ITEMS.RARITY[DB[v.id].rarity].color; ctx.fillRect(x - r, y - 24, r * 2 + 1, 1); ctx.fillRect(x, y - 24 - r, 1, r * 2 + 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y - 25, 3, 3); }
   const iconCache = {};
   function itemIcon(d, size) { const key = d.id + ':' + size; if (iconCache[key]) return iconCache[key]; const c = d.cat === 'weapon' ? PX.weaponIcon(d.kind, Math.max(1, Math.round(size / 20)), d.blade) : PX.icon(d.icon ? d.icon[0] : 'bag', Math.max(1, Math.round(size / 9)), d.icon && d.icon[1]); iconCache[key] = c; return c; }
+  // soft lights that are always the same: the glow of an item on the ground (one for each colour) and the edges of the screen
+  const LIGHT = new Map();
+  function lightArt(key) {
+    let c = LIGHT.get(key); if (c) return c; c = document.createElement('canvas'); const g = c.getContext('2d'), edge = key === 'shade' || key === 'haze'; c.width = edge ? VW : 20; c.height = edge ? VH : 20;
+    const v = edge ? g.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9) : g.createRadialGradient(10, 10, 1, 10, 10, 10); if (key === 'haze') { v.addColorStop(0, 'rgba(206,255,244,0)'); v.addColorStop(1, 'rgba(206,255,244,.3)'); } else if (key === 'shade') { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); } else { v.addColorStop(0, key + '88'); v.addColorStop(1, key + '00'); }
+    g.fillStyle = v; g.fillRect(0, 0, c.width, c.height); LIGHT.set(key, c); return c;
+  }
   function renderPickup(pk, now) {
     const x = Math.round(pk.x), y = Math.round(pk.y - 2 + Math.sin(now / 300 + pk.x) * 1.5);
     const top = pk.items[0] ? DB[pk.items[0].id] : null, col = top ? ITEMS.RARITY[top.rarity].color : '#d2a94e';
-    const g = ctx.createRadialGradient(x, y - 4, 1, x, y - 4, 10); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); ctx.fillStyle = g; ctx.fillRect(x - 10, y - 14, 20, 20);
+    ctx.drawImage(lightArt(col), x - 10, y - 14);
     if (top) { const ic = itemIcon(top, 18); ctx.drawImage(ic, x - 6, y - 12, 12, 12); } else { ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 6, 6, 4); ctx.fillStyle = '#f0d040'; ctx.fillRect(x - 2, y - 7, 4, 2); }
     if (Math.sin(now / 200 + pk.y) > 0.8) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y - 12, 1, 1); }
   }
   function cracks(o, x, y, qs) { ctx.globalAlpha = Math.min(1, (2600 - qs) / 500); ctx.fillStyle = '#24242c'; for (let b = 0; b < 3; b++) { let X = x + (b - 1) * 2, Y = y - o.r * .7; for (let i = 0; i < o.r * .9; i++) { ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); X += (b - 1) * .8 + Math.sin(i * 2 + b * 3) * .8; Y += b === 1 ? .8 : .45 * (i % 3 - .6); } } ctx.globalAlpha = 1; }
+  function palmTrunk(g, x, y, h, sw) { for (let i = 0; i < h; i += 2) { g.fillStyle = i % 4 ? '#8a5a2a' : '#6a4422'; g.fillRect(Math.round(x + Math.sin(i / 10) * 3 + (i / h) * sw), y - i, 3, 2); } }
+  // In the wind a trunk only takes some thirty shapes, one pixel of difference at a time. Every palm has them all in a row on one canvas, and its crown on another. at = how much wind makes it pass from a shape to the next
+  const PALMS = new Map();
+  function palmArt(h) {
+    let A = PALMS.get(h); if (A) return A; const at = [], sheet = (w, hh) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; };
+    for (let i = 2; i < h; i += 2) { const b = Math.sin(i / 10) * 3, k = i / h; for (let n = Math.floor(b - 1.5 * k); n <= b + 1.5 * k; n++) { const v = (n + .5 - b) / k; if (v > -1.5 && v <= 1.5) at.push(v); } } at.sort((a, b) => a - b);
+    const low = Math.ceil(h) + 2, top = Math.ceil(h) + 10, trunks = sheet((at.length + 1) * 14, low), crown = sheet(44, 34), g = trunks.getContext('2d'), q = crown.getContext('2d'), ty = top - h;
+    for (let j = 0; j <= at.length; j++) palmTrunk(g, j * 14 + 6, low - 2, h, ((j ? at[j - 1] : -1.5) + (j < at.length ? at[j] : 1.5)) / 2);
+    q.fillStyle = '#2f6a2a'; for (let a = 0; a < 6; a++) { const aa = a * 1.05 + 0.3; for (let r = 0; r < 14; r++) q.fillRect(Math.round(20 + Math.cos(aa) * r), Math.round(ty + Math.sin(aa) * r * 0.5 + r * r * 0.03), 3, 2); }
+    PALMS.set(h, A = { at, low, top, trunks, crown }); return A;
+  }
+  // crates, barrels and ruins never change: each is painted once, with its foot at 22, 40
+  const STILL = new Map();
+  function stillArt(kind, v) {
+    const key = kind + v; let c = STILL.get(key); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 44; const g = c.getContext('2d'), x = 22, y = 40, px = (col, x, y, w, h = w) => { g.fillStyle = col; g.fillRect(Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h)); };
+    if (kind === 'crate') { px('#1c140e', x, y - 7, 18, 17); px('#a8743c', x, y - 7, 16, 15); px('#8a5a2c', x, y - 1, 16, 3); px('#c8955a', x, y - 14, 16, 2); for (const i of [-7, 7]) px('#7a5028', x + i, y - 7, 2, 15); for (let i = -5; i < 6; i++) px('#7a5028', x + i, y - 7 + i, 2, 2); }
+    if (kind === 'barrel') { px('#1c140e', x, y - 9, 14, 20); px('#1c140e', x, y - 9, 16, 14); px('#8a5a2c', x, y - 9, 12, 18); px('#8a5a2c', x, y - 9, 14, 12); px('#b07c44', x - 3, y - 9, 3, 18); px('#5a3c20', x + 4, y - 9, 2, 18); for (const i of [-14, -4]) { px('#4a4a52', x, y + i, 14, 2); px('#7a7a86', x - 3, y + i, 3, 2); } px('#6a4420', x, y - 18, 10, 2); }
+    if (kind === 'ruin') { const h = [20, 26, 15][v]; px('#221f1c', x, y - h / 2 + 1, 22, h + 3); for (let j = 0; j < h; j += 5) for (let i = 0; i < 2; i++) { const s = (j / 5) % 2 ? 4 : 0, w = 9, X = x - 10 + i * 10 + s - (i && s ? 0 : 0); if (X > x + 9) continue; g.fillStyle = (i + j + v) % 3 ? '#8c867a' : '#a09a8c'; g.fillRect(X, y - j - 5, Math.min(w, x + 10 - X), 4); g.fillStyle = '#5e594f'; g.fillRect(X, y - j - 2, Math.min(w, x + 10 - X), 1); } px('#5f9a4a', x - 4, y - h - 1, 9, 2); px('#3a342c', x + 2, y - h / 2, 1, h - 6); px('#3a342c', x + 4, y - h / 2 + 3, 1, 6); }
+    STILL.set(key, c); return c;
+  }
   function renderObstacle(o, now) {
     const qs = o.qs ? performance.now() - o.qs : 1e9, jig = qs < 420 ? Math.round(Math.sin(qs / 16) * 2.4 * (1 - qs / 420)) : 0, x = Math.round(o.x) + jig, y = Math.round(o.y);
     const own = PLACE.art && !(o.rub > performance.now()) && SABAODYART.thing(o.kind, o.x, o.y, o.kind === 'rock' ? Math.round(o.r) : 0); if (own) { o.rub = 0; ctx.drawImage(own.c, x - own.ox, y - own.oy); if (o.kind !== 'rock') return; if (qs < 2600) cracks(o, x, y, qs); return; } // Dawn Island keeps its own rocks and crates
-    if (o.kind === 'crate') { px('#1c140e', x, y - 7, 18, 17); px('#a8743c', x, y - 7, 16, 15); px('#8a5a2c', x, y - 1, 16, 3); px('#c8955a', x, y - 14, 16, 2); for (const i of [-7, 7]) px('#7a5028', x + i, y - 7, 2, 15); for (let i = -5; i < 6; i++) px('#7a5028', x + i, y - 7 + i, 2, 2); return; }
-    if (o.kind === 'barrel') { px('#1c140e', x, y - 9, 14, 20); px('#1c140e', x, y - 9, 16, 14); px('#8a5a2c', x, y - 9, 12, 18); px('#8a5a2c', x, y - 9, 14, 12); px('#b07c44', x - 3, y - 9, 3, 18); px('#5a3c20', x + 4, y - 9, 2, 18); for (const i of [-14, -4]) { px('#4a4a52', x, y + i, 14, 2); px('#7a7a86', x - 3, y + i, 3, 2); } px('#6a4420', x, y - 18, 10, 2); return; }
-    if (o.kind === 'ruin') { const h = [20, 26, 15][o.id % 3]; px('#221f1c', x, y - h / 2 + 1, 22, h + 3); for (let j = 0; j < h; j += 5) for (let i = 0; i < 2; i++) { const s = (j / 5) % 2 ? 4 : 0, w = 9, X = x - 10 + i * 10 + s - (i && s ? 0 : 0); if (X > x + 9) continue; ctx.fillStyle = (i + j + o.id) % 3 ? '#8c867a' : '#a09a8c'; ctx.fillRect(X, y - j - 5, Math.min(w, x + 10 - X), 4); ctx.fillStyle = '#5e594f'; ctx.fillRect(X, y - j - 2, Math.min(w, x + 10 - X), 1); } px('#5f9a4a', x - 4, y - h - 1, 9, 2); px('#3a342c', x + 2, y - h / 2, 1, h - 6); px('#3a342c', x + 4, y - h / 2 + 3, 1, 6); return; }
+    if (o.kind === 'crate' || o.kind === 'barrel' || o.kind === 'ruin') { ctx.drawImage(stillArt(o.kind, o.id % 3), x - 22, y - 40); return; }
     if (o.rub) { if (o.rub > performance.now()) { NIKA.ball(ctx, o, (now - o.rubHit) / 1000, (o.rub - performance.now()) / 1000, now); return; } o.rub = 0; }
     if (o.kind === 'rock') { ctx.fillStyle = '#3a3a42'; ctx.beginPath(); ctx.ellipse(x, y - o.r * 0.5, o.r + 1, o.r * 0.8 + 1, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6a6a74'; ctx.beginPath(); ctx.ellipse(x, y - o.r * 0.6, o.r, o.r * 0.75, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8a8a94'; ctx.fillRect(x - o.r * 0.5, y - o.r * 1.1, o.r * 0.6, 2); if (qs < 2600) cracks(o, x, y, qs); }
     if (o.kind === 'palm') {
       const sw = Math.sin(now / 900 + o.x) * 1.5 + (qs < 1200 ? Math.sin(qs / 60) * 7 * (1 - qs / 1200) : 0);
-      for (let i = 0; i < o.h; i += 2) { ctx.fillStyle = i % 4 ? '#8a5a2a' : '#6a4422'; ctx.fillRect(Math.round(x + Math.sin(i / 10) * 3 + (i / o.h) * sw), y - i, 3, 2); }
-      const tx = Math.round(x + Math.sin(o.h / 10) * 3 + sw), ty = y - o.h;
-      ctx.fillStyle = '#2f6a2a'; for (let a = 0; a < 6; a++) { const aa = a * 1.05 + 0.3; for (let r = 0; r < 14; r++) ctx.fillRect(Math.round(tx + Math.cos(aa) * r), Math.round(ty + Math.sin(aa) * r * 0.5 + r * r * 0.03), 3, 2); }
-      ctx.fillStyle = '#4a8a3a'; ctx.fillRect(tx - 2, ty - 2, 6, 4); ctx.fillStyle = '#6a4a22'; ctx.fillRect(tx, ty + 2, 3, 3);
+      const A = palmArt(o.h); if (Math.abs(sw) <= 1.5) { let j = 0; while (j < A.at.length && A.at[j] <= sw) j++; ctx.drawImage(A.trunks, j * 14, 0, 14, A.low, x - 6, y + 2 - A.low, 14, A.low); } else palmTrunk(ctx, x, y, o.h, sw); // only an earthquake bends it more than the wind
+      const tx = Math.round(x + Math.sin(o.h / 10) * 3 + sw), ty = y - o.h; ctx.drawImage(A.crown, tx - 20, y - A.top); ctx.fillStyle = '#4a8a3a'; ctx.fillRect(tx - 2, ty - 2, 6, 4); ctx.fillStyle = '#6a4a22'; ctx.fillRect(tx, ty + 2, 3, 3);
     }
   }
   const CULL = { on: true, all: 0, drawn: 0 };
@@ -2188,7 +2211,7 @@
     // the frame of the impact: for a moment only black and white. Turned down together with the camera shake
     if (SHOCK.t > 0) { if (SHOCK.big && SHOCK.t > .36 && shakeOn) { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = SHOCK.t > .42 ? 'difference' : 'color-dodge'; ctx.fillStyle = SHOCK.t > .42 ? '#fff' : '#888'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; const X = SHOCK.x - cx, Y = SHOCK.y - cy; for (let i = 0; i < 46; i++) { const a = i * .1366 + .05 * Math.sin(i * 7), r0 = 150 + (i * 37) % 60; ctx.fillStyle = i % 2 ? '#fff' : '#000'; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0 * .8); ctx.lineTo(X + Math.cos(a - .018) * 700, Y + Math.sin(a - .018) * 700); ctx.lineTo(X + Math.cos(a + .018) * 700, Y + Math.sin(a + .018) * 700); ctx.fill(); } } else { ctx.fillStyle = `rgba(255,252,240,${Math.min(.55, SHOCK.t * 1.5) * (shakeOn ? 1 : .4)})`; ctx.fillRect(0, 0, VW, VH); if (SHOCK.t < .05) SHOCK.big = 0; } }
     // vignette
-    const v = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9); if (PLACE.art && !PLACE.art.inside) { v.addColorStop(0, 'rgba(206,255,244,0)'); v.addColorStop(1, 'rgba(206,255,244,.3)'); } else { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); } /* under the giant trees the edges melt into light, not into dark */ ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
+    ctx.drawImage(lightArt(PLACE.art && !PLACE.art.inside ? 'haze' : 'shade'), 0, 0); // under the giant trees the edges melt into light, not into dark
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
     ADMIRAL_VIEW.screen(ctx, VW, VH, now, cv);
   }
