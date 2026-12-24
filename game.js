@@ -545,7 +545,7 @@
   function applyHit(t, dmg, stag, kb, ang, by, st) {
     if (t.def.figure) return ADMIRAL.hit(t, dmg, stag, kb, ang, by, st);
     const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + Math.min(dmg, Math.max(0, t.hp)); t.hp -= dmg; t.flinch = 0.16; t.flinchA = ang; applyStatus(t, st, by);
-    if (by !== t.tg && (t.state === 'idle' || Math.random() < COMBAT.ONLINE.aggroOnHit)) { t.tg = by; t.tgT = 0; } t.sore = MIND.sore; // whoever was at peace turns to the one who hurt them
+    if (by !== t.tg && (t.state === 'idle' || Math.random() < COMBAT.ONLINE.aggroOnHit)) { t.tg = by; t.tgT = 0; } t.sore = t.def.detect ? MIND.sore : 0; // whoever was at peace turns to the one who hurt them (not who notices nobody at all, like the Hanging Drum)
     kb /= t.def.mass || 1; t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
     if (t.state !== 'parried') { t.poise -= stag; t.poiseT = 0; }
     if (t.hp <= 0) return killEnemy(t);
