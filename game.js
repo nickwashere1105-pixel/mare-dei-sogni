@@ -644,8 +644,8 @@
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;
     // buffered inputs
     wheelTick();
+    if (p.buffer && (p.buffer.age = (p.buffer.age || 0) + dt) > CFG.inputBuffer + 1e-6) p.buffer = null; // a button waits in the time of the game: the pause of a strong hit does not eat what was pressed just before it
     for (const a of ['light', 'heavy', 'skill', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a) && !(WHEEL.open && /fruit/.test(a))) p.buffer = { a, t: performance.now() };
-    if (p.buffer && (p.buffer.age = (p.buffer.age || 0) + dt) > CFG.inputBuffer) p.buffer = null; // it waits in the time of the game: the pause of a strong hit does not eat the button pressed just before it
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
     // statuses
     p.poisonImm = Math.max(0, p.poisonImm - dt); p.stamBuff = Math.max(0, p.stamBuff - dt); p.hone = Math.max(0, p.hone - dt);
