@@ -7,8 +7,8 @@ window.BMAN = (() => {
   const pack = (r, g, b) => new Int32Array(new Uint8ClampedArray([r, g, b, 255]).buffer)[0], HEX = new Map(), hex = (c) => { let v = HEX.get(c); if (v == null) { const m = /^#(..)(..)(..)$/.exec(c), q = m ? m.slice(1).map((x) => parseInt(x, 16)) : (c.match(/\d+/g) || [0, 0, 0]).map(Number); HEX.set(c, v = pack(q[0], q[1], q[2])); } return v; };
   const rnd = (i, v) => { const q = Math.sin((i + 1) * 57.3 + v * 91.7) * 43758.5; return q - Math.floor(q); }, curve = (T, v) => { for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i], k = clamp((v - a) / (b - a), 0, 1); return p + (q - p) * k * k * (3 - 2 * k); } return T[T.length - 1][1]; };
   const LINE = pack(16, 11, 16), four = (tone, c) => [tone(c, -.42), tone(c, -.2), c, tone(c, .2)].map(hex); // shadow, half shadow, colour, light
-  // Haki: 0 deepest, 1 black, 2 first gleam, 3 silver, 4 shine, 5 the ember light in the cracks and from below, 6 the same, darker
-  const IRON = [[6, 7, 11], [17, 20, 28], [44, 52, 64], [140, 156, 172], [244, 249, 253], [232, 122, 40], [122, 48, 20]].map((c) => pack(...c)), VIOLET = [[12, 8, 18], [29, 21, 39], [66, 50, 88], [166, 142, 204], [246, 236, 255], [124, 62, 196], [52, 26, 84]].map((c) => pack(...c));
+  // Haki: 0 deepest, 1 black, 2 first gleam, 3 silver, 4 shine, 5 the deep crimson light in the cracks and from below, 6 the same, darker
+  const IRON = [[6, 7, 11], [17, 20, 28], [44, 52, 64], [140, 156, 172], [244, 249, 253], [178, 16, 44], [94, 10, 28]].map((c) => pack(...c)), VIOLET = [[12, 8, 18], [29, 21, 39], [66, 50, 88], [166, 142, 204], [246, 236, 255], [124, 62, 196], [52, 26, 84]].map((c) => pack(...c));
 
   // ----- the brush: a row of balls that melt into one round shape -----
   // L = [x, y, radius, k (place along the limb 0-1), direction x, y]. col(ball, across, nx, ny, how near the edge, x, y, fold) gives the colour of a pixel; fold = where two round muscles meet
@@ -32,7 +32,7 @@ window.BMAN = (() => {
 
   // ----- arms: a round shoulder, a round upper arm, a narrow elbow, a huge forearm, a narrow wrist -----
   // SHAPE = thickness along the arm. o = { r (radius by k), c0 = where the black begins (1 = nowhere), skin, tone, armed, sd }
-  const ARM = [[0, 1.4], [.12, 1.66], [.26, 1.16], [.38, 1.5], [.52, .96], [.65, 1.5], [.76, 1.66], [.92, 1.06], [1, .9]], LEG = [[0, 1.5], [.18, 1.5], [.34, 1.24], [.46, .98], [.6, 1.06], [.72, 1.1], [.88, .74], [1, .58]];
+  const ARM = [[0, 1.4], [.12, 1.66], [.26, 1.16], [.38, 1.5], [.52, .96], [.65, 1.5], [.76, 1.66], [.92, 1.06], [1, .9]], LEG = [[0, 1.62], [.16, 1.36], [.34, .98], [.46, .8], [.6, .78], [.72, .76], [.88, .64], [1, .54]];
   const armShape = (k) => curve(ARM, k), legShape = (k) => curve(LEG, k);
   function arm(g, P, r, o) { const T = four(o.tone, o.skin), I = o.armed ? VIOLET : IRON, c0 = o.c0, sd = o.sd || 0; solid(g, row(P, r), (q, a, nx, ny, e, X, Y, fold) => { const k = q[3], edge = c0 >= 1 ? 2 : c0 <= 0 ? -1 : c0 + .03 - .1 * shard(a, sd); if (k >= edge) if (k < edge + .02) return I[5]; if (fold > .045) return a < .3 && a > -.7 ? I[5] : I[6]; return iron(I, k, nx, ny, e, q[2], [[.08, .18], [.34, .43], [.62, .78]]); const l = lit(nx, ny); return flat(T, l); }); }
   // ----- legs: full trousers, torn at the knee, then black shins that end thin. cut = where the trousers end -----
@@ -50,6 +50,9 @@ window.BMAN = (() => {
       px[i] = I[t]; }
     for (let i = 0; i < 4; i++) { const x = Math.round((.4 * ux - F[i] * uy) * n), y = Math.round((.4 * uy + F[i] * ux) * n); px[(y + M) * W + x + M] = I[4]; if (n > 15) px[(y + M) * W + x + M + 1] = I[3]; } // the knuckles shine
     g.putImageData(im, 0, 0); FISTS.set(key, c); return c; }
+  // ----- the seat of the trousers: it joins the two thighs under the belt. a, b = where the legs begin, r = how thick. It lies over the thighs without a line of its own; the line goes only around the outside -----
+  function seat(g, a, b, r, o) { const T = four(o.tone, o.cloth), n = Math.max(3, Math.ceil(Math.abs(b[0] - a[0]))), L = [], mx = (a[0] + b[0]) / 2; for (let i = 0; i <= n; i++) { const k = i / n; L.push([lerp(a[0], b[0], k), lerp(a[1], b[1], k) + r * .1, r, k, 1, 0]); } L.push([mx, (a[1] + b[1]) / 2 + r * .45, r * .75, .5, 1, 0]);
+    const paint = (q, s, nx, ny, e, X, Y) => (Math.abs(X - mx) < .6 && Y > a[1] + r * .5 ? T[0] : flat(T, -(X - mx) / (r * 3) * .5 - ny * .4 + .1)); g.globalCompositeOperation = 'destination-over'; solid(g, L, () => LINE); g.globalCompositeOperation = 'source-over'; solid(g, L, paint, 0); }
   // ----- feet: only the toes touch the ground. up = how much the heel is lifted (0-1) -----
   function foot(g, x, y, f, view, z, o, up = 1) { const T = four(o.tone, o.shoe), L = [], n = 8, side = view === 'side'; for (let i = 0; i <= n; i++) { const k = i / n; L.push(side ? [x + f * lerp(-1.4, 5.6, k) * z, y - lerp(2.2 + 2.6 * up, 1.7, k ** .8) * z, lerp(2.5, 1.75, k) * z, k, f, 0] : [x + (k - .5) * 2.6 * z, y - 2.5 * z, 2.6 * z, k, 1, 0]); } if (!side) L.push([x, y - 4.4 * z, 2.3 * z, .5, 1, 0]); solid(g, L, (q, a, nx, ny, e, X, Y) => (Y > y - 1.6 * z ? T[0] : flat(T, lit(nx, ny)))); }
 
@@ -89,5 +92,5 @@ window.BMAN = (() => {
     (front ? FEET : VENTS).forEach(([s, h, far, high, size], i) => { const x0 = p.x + back + s * wide, y0 = p.y + (front ? 3 : -2) - z + 24 * G * (1 - h) - 8 * G; for (let n = 0; n < N; n++) { const u0 = t * (.62 + .1 * rnd(i, 4)) + n / N + rnd(i, 2), u = u0 % 1, id = (Math.floor(u0) * N + n) % 997, a = rnd(id, i) - .5, b = rnd(id, i + 9), r = size * big * G * 6.6 * Math.min(1, .45 + u * 3) * (1 - u) ** .85 * (.72 + .5 * b) * (.7 + .3 * k); if (r < .8) continue;
         const x = x0 + Math.sign(s) * far * 26 * G * u ** .85 + (a * 13 + 2.5 * Math.sin(t * 1.6 + i + u * 5)) * u * G - vx * .2 * u, y = y0 - high * 30 * G * u ** 1.1 - vy * .15 * u; L.push([x, y, r]); if (r > 2.4) { const w = a * 5 + i; L.push([x + Math.cos(w) * r * .8, y + Math.sin(w) * r * .55, r * .66], [x - Math.cos(w * 1.7) * r * .75, y + r * .35, r * .6]); } } });
     const a0 = g.globalAlpha; g.globalAlpha = a0 * .88; for (const [d, c, ox, oy] of [[.9, '#8593b0', 0, .3], [0, '#c9d5e8', 0, 0], [-1.4, '#f4f8ff', -.6, -1]]) { g.fillStyle = c; for (const [x, y, r] of L) { const q = r + d; if (q < .6) continue; const m = Math.round(q); for (let v = -m; v <= m; v++) { const w = Math.sqrt(Math.max(0, q * q - v * v)); g.fillRect(Math.round(x - w + ox), Math.round(y + v + oy), Math.max(1, Math.round(w * 2)), 1); } } } g.globalAlpha = a0; }
-  return { solid, row, hex, arm, leg, foot, fist, trunk, smoke, armShape, legShape, IRON, VIOLET };
+  return { solid, row, hex, arm, leg, seat, foot, fist, trunk, smoke, armShape, legShape, IRON, VIOLET };
 })();
