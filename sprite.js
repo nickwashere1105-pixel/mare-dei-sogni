@@ -11,14 +11,54 @@ window.PX = (() => {
   };
   const blend = (a, b, k) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = (s) => Math.round(((p >> s) & 255) + (((q >> s) & 255) - ((p >> s) & 255)) * k); return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1); };
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // ---------- a sheet of pixels in memory ----------
+  // A character is hundreds of tiny rectangles, painted again every time it moves. They are painted here, in plain memory, and a canvas receives only the finished picture:
+  // the pixels are the same a canvas would give, for a small part of the time. A colour is one number: alpha, blue, green, red, already multiplied by alpha (as canvases keep it).
+  const inks = new Map(), judge = mk(1, 1).getContext('2d');
+  function ink(c) {
+    let v = inks.get(c); if (v !== undefined) return v; if (inks.size > 6000) inks.clear();
+    const read = (from) => { judge.fillStyle = from; judge.fillStyle = c; return judge.fillStyle; }, q = read('#010203'); v = null; // null = not a colour: the one before stays
+    if (q === read('#040506')) { const m = q[0] === '#' ? [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)) : q.match(/[\d.]+/g).map(Number), A = q[0] === '#' ? 255 : Math.round((m[3] ?? 1) * 255), k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; v = (A << 24 | k(m[2]) << 16 | k(m[1]) << 8 | k(m[0])) >>> 0; }
+    inks.set(c, v); return v;
+  }
+  class Sheet {
+    constructor() { this.px = new Uint32Array(W * H); this.ink = 0xff000000; this.wipe(); }
+    wipe() { this.px.fill(0); this.x0 = W; this.y0 = H; this.x1 = this.y1 = 0; } // x0…y1 = the part that has been painted
+    set fillStyle(c) { const v = ink(c); if (v !== null) this.ink = v; }
+    clearRect(x, y, w, h) { const X = Math.min(W, x + w), Y = Math.min(H, y + h), px = this.px; if (x < 0) x = 0; for (y = Math.max(0, y); y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = 0; }
+    fillRect(x, y, w, h) {
+      if (h % 1) { const e = (Math.floor(Math.fround(y + Math.fround(h)) * 65536) + 128) >> 8, f = e >> 8; if (f > y) { this.fillRect(x, y, w, f - y); this.veil(x, f, w, e & 255); } else this.veil(x, y, w, (e & 255) - 1); return; } // only flames end in the middle of a pixel
+      let X = x + w, Y = y + h; if (x < 0) x = 0; if (y < 0) y = 0; if (X > W) X = W; if (Y > H) Y = H; if (!(X > x && Y > y)) return;
+      if (x < this.x0) this.x0 = x; if (y < this.y0) this.y0 = y; if (X > this.x1) this.x1 = X; if (Y > this.y1) this.y1 = Y;
+      const px = this.px, c = this.ink; if (c >>> 24 < 255) { for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = lay(c, px[i]); return; }
+      for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = c;
+    }
+    veil(x, y, w, k) { const c = this.ink, m = (s) => (((c >>> s & 255) * (k + 1)) >> 8) << s; if (k <= 0) return; this.ink = (m(24) | m(16) | m(8) | m(0)) >>> 0; this.fillRect(x, y, w, 1); this.ink = c; } // a row covered only in part
+  }
+  const lay = (c, d) => { const k = 256 - (c >>> 24); return (c + (((d >>> 24) * k >> 8) << 24 | ((d >>> 16 & 255) * k >> 8) << 16 | ((d >>> 8 & 255) * k >> 8) << 8 | (d & 255) * k >> 8)) >>> 0; };
+  // from a sheet to the pixels of a picture (there the colours are not multiplied by alpha). line = with the dark line around everything
+  const OUT = 0xff0d1116, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return (a << 24 | u(16) << 16 | u(8) << 8 | u(0)) >>> 0; };
+  function develop(q, out, line) {
+    const px = q.px, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); out.fill(0);
+    for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { const v = px[i]; if (v) out[i] = v >>> 24 === 255 ? v : plain(v); else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) out[i] = OUT; }
+  }
+  const film = new ImageData(W, H), film32 = new Uint32Array(film.data.buffer);
   const buf = mk(W, H), bx = buf.getContext('2d', { willReadFrequently: true });
-  const fx = mk(W, H), fxx = fx.getContext('2d');
-  let C = bx; const C0 = bx;
+  const fx = mk(W, H), fxx = fx.getContext('2d', { willReadFrequently: true });
+  const body = new Sheet(), glow = new Sheet(); // the character, and the sparks around it (they have no dark line)
+  let C = body;
   // ---------- separate body parts ----------
   // The same drawing code can paint every part on its own canvas: part('armR') says where the next pixels go. Nothing happens in a normal draw.
   // headB and torsoB are what hangs behind head and torso (long hair, wings, tail, coat): they always follow them.
   let PB = null; const POOL = [{}, {}];
-  function part(n) { if (!PB) return; let q = PB.all[n]; if (!q) { const c = mk(W, H); q = PB.all[n] = { n, c, x: c.getContext('2d', { willReadFrequently: true }) }; } if (!PB.used[n]) { PB.used[n] = 1; q.x.clearRect(0, 0, W, H); } PB.order = PB.order.filter((v) => v !== n); PB.order.push(n); C = q.x; }
+  function part(n) { if (!PB) return; const q = PB.all[n] || (PB.all[n] = new Piece(n)), L = PB.order; if (!PB.used[n]) { PB.used[n] = 1; q.sheet.wipe(); q.old = q.dull = true; L.push(n); } else if (L[L.length - 1] !== n) { L.splice(L.indexOf(n), 1); L.push(n); } C = q.sheet; }
+  // one part: its sheet, and the pixels and the canvas that are made of it only when somebody asks (often nobody does)
+  class Piece {
+    constructor(n) { this.n = n; this.sheet = new Sheet(); this.dull = this.old = true; this.film = this.cv = this.cx = null; }
+    get px() { if (!this.film) { this.film = new ImageData(W, H); this.film32 = new Uint32Array(this.film.data.buffer); } if (this.dull) { this.dull = false; develop(this.sheet, this.film32, true); } return this.film32; }
+    get x() { if (!this.cv) { this.cv = mk(W, H); this.cx = this.cv.getContext('2d', { willReadFrequently: true }); } if (this.old) { this.px; this.old = false; this.cx.putImageData(this.film, 0, 0); } return this.cx; }
+    get c() { this.x; return this.cv; }
+  }
   const P = (x, y, w = 1, h = 1, c) => { if (c) C.fillStyle = c; C.fillRect(Math.round(x), Math.round(y), w, h); };
   const line = (x0, y0, ang, len, c, th = 1, start = 0) => {
     const ca = Math.cos(ang), sa = Math.sin(ang); C.fillStyle = c;
@@ -26,16 +66,6 @@ window.PX = (() => {
   };
   const seg = (x0, y0, x1, y1, c, th) => line(x0, y0, Math.atan2(y1 - y0, x1 - x0), Math.hypot(x1 - x0, y1 - y0), c, th);
   const D = Math.PI / 180;
-
-  const OUT = '#16110d';
-  function outline(bx = C0) {
-    const im = bx.getImageData(0, 0, W, H), d = im.data, o = new Uint8ClampedArray(d);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4; if (d[i + 3]) continue;
-      if ((x > 0 && d[i - 1]) || (x < W - 1 && d[i + 7]) || (y > 0 && d[i - W * 4 + 3]) || (y < H - 1 && d[i + W * 4 + 3])) { o[i] = 22; o[i + 1] = 17; o[i + 2] = 13; o[i + 3] = 255; }
-    }
-    im.data.set(o); bx.putImageData(im, 0, 0);
-  }
 
   // ---------- poses ----------
   // offsets for the weapon hand (r) and other hand (l) relative to their shoulders; ang = weapon angle (deg); dx positive = outward/forward
@@ -166,7 +196,7 @@ window.PX = (() => {
     if (o.mem && styled) ps = ANIMS.blend(o.mem, ps, p + ':' + (p === 'attack' ? o.clip : ''), o.now);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
-    C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
+    C = body; if (!PB) body.wipe(); part('torsoB');
     const skinList = CC.LOOK.skin.concat(CC.LOOK.skinTide, CC.LOOK.skinOni || []);
     const skin0 = s.form === 'leopard' ? '#e0a83a' : skinList[lk.skin] || skinList[1], skin = g2 ? blend(skin0, '#e8402e', .4 * g2) : skin0, // Gear 2: the blood runs faster
       skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
@@ -471,11 +501,11 @@ window.PX = (() => {
     part('handR');
     if (!back) tipPt = weapon(kind, rh[0], rh[1] - (ps.back ? 0 : 0), wAng, daggersOther, s.blades);
 
-    if (PB) { for (const n of PB.order) outline(PB.all[n].x); C = bx; return { flip: dir === 3 }; }
-    outline();
+    if (PB) { C = body; return { flip: dir === 3 }; }
+    develop(body, film32, true); bx.putImageData(film, 0, 0);
 
     // ---------- effects (no outline) ----------
-    C = fxx;
+    C = glow; glow.wipe();
     const fxk = ps.fx, ox = out;
     if (fxk === 'arc' || fxk === 'arcwide') { const r = fxk === 'arcwide' ? 18 : 14; for (let a = -80; a <= 60; a += 6) { const aa = (back ? 180 - a : a) * D; P(shR[0] + Math.cos(aa) * r, shR[1] + Math.sin(aa) * r, 1, 1, a % 12 ? 'rgba(255,255,255,.55)' : '#ffffff'); } }
     if (fxk === 'streak') for (let i = 0; i < 22; i += 1) P(shR[0] + ox * (2 + i), shR[1] + 2, 1, 1, i % 3 ? 'rgba(220,240,255,.7)' : '#fff');
@@ -489,24 +519,25 @@ window.PX = (() => {
     if (fxk === 'tip' && tipPt) P(tipPt[0] + ox * 2, tipPt[1], 4, 1, '#ffffff');
 
     // ---------- composite ----------
+    const layers = glow.x1 ? [buf, fx] : [buf]; if (glow.x1) { develop(glow, film32, false); fxx.putImageData(film, 0, 0); }
     const flip = dir === 3;
     const big = s.race === 'titan' && !o.flat ? 1.4 : 1, os = (o.s || 1) * big; const dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1); // giants grow from their feet
     ctx.save(); ctx.imageSmoothingEnabled = false;
     // Gear 2 leans the whole upper body forward, one row of pixels at a time
     const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
-    if (bow) { if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); } else ctx.translate(dx, dy); for (let y = 0; y < H; y++) { const o2 = Math.round(bow * Math.max(0, Math.min(1.25, (legTop + 1 - y) / 28)) ** 1.25); for (const c of [buf, fx]) ctx.drawImage(c, 0, y, W, 1, o2 * os, y * os, W * os, os > 1 ? Math.ceil(os) : 1); } }
-    else if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * os, H * os); ctx.drawImage(fx, 0, 0, W * os, H * os); }
-    else { ctx.drawImage(buf, dx, dy, W * os, H * os); ctx.drawImage(fx, dx, dy, W * os, H * os); }
+    if (bow) { if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); } else ctx.translate(dx, dy); for (let y = 0; y < H; y++) { const o2 = Math.round(bow * Math.max(0, Math.min(1.25, (legTop + 1 - y) / 28)) ** 1.25); for (const c of layers) ctx.drawImage(c, 0, y, W, 1, o2 * os, y * os, W * os, os > 1 ? Math.ceil(os) : 1); } }
+    else if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); for (const c of layers) ctx.drawImage(c, 0, 0, W * os, H * os); }
+    else for (const c of layers) ctx.drawImage(c, dx, dy, W * os, H * os);
     ctx.restore();
-    C = bx;
+    C = body;
     return { headTop: hy, headX: hx, headW: hw, gy };
   }
 
   // every part on its own canvas, in drawing order, with its center (at). pool: 0 or 1, so that two sets can live together
   function parts(s, o = {}, pool = 0) {
     PB = { all: POOL[pool], used: {}, order: [], at: {} }; const q = PB;
-    try { const r = draw(null, s, o); return { flip: r.flip, sh: q.sh, hip: q.hip, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => ({ n, c: q.all[n].c, x: q.all[n].x, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40] })) }; }
-    finally { PB = null; C = bx; }
+    try { const r = draw(null, s, o); return { flip: r.flip, sh: q.sh, hip: q.hip, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => { const v = q.all[n]; return { n, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40], get c() { return v.c; }, get x() { return v.x; }, get px() { return v.px; } }; }) }; }
+    finally { PB = null; C = body; }
   }
 
   // ---------- icons (9x9 bitmaps) ----------

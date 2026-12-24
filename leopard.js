@@ -131,7 +131,7 @@ window.HYB = (() => {
   // ----- the head: the pirate's own, painted again as a leopard's -----
   const HB = new Uint32Array(48 * 64), HM = new Uint8Array(48 * 64), HC = new Map();
   function head(q, K, k, jaw, now, hot) {
-    const src = new Uint32Array(q.x.getImageData(0, 0, 48, 64).data.buffer), sd = PX.shade; let map = HC.get(K.skin); if (!map) { map = new Map([[K.skin, 1], [sd(K.skin, -.2), 2], [sd(K.skin, .15), 3], [sd(K.skin, -.35), 1], ['#a84a4a', 1], [sd(K.skin, .35), 3]].map(([h, i]) => [c32(PX.hex ? PX.hex(h) : h), i])); HC.set(K.skin, map); }
+    const src = q.px, sd = PX.shade; let map = HC.get(K.skin); if (!map) { map = new Map([[K.skin, 1], [sd(K.skin, -.2), 2], [sd(K.skin, .15), 3], [sd(K.skin, -.35), 1], ['#a84a4a', 1], [sd(K.skin, .35), 3]].map(([h, i]) => [c32(PX.hex ? PX.hex(h) : h), i])); HC.set(K.skin, map); }
     const cols = [0, c32(FUR), c32(FURD), c32(FURL)], hy = K.hy, hx = K.hx, hw = K.hw, hh = K.hh, cx = K.cx, er = hy + Math.floor(hh * .5), on = (x, y) => rnd(x * 13 + y * 7) < k * 1.2 - .1; HM.fill(0);
     for (let i = 0; i < src.length; i++) { const c = src[i], m = map.get(c); HB[i] = c; if (m) { HM[i] = 1; if (on(i % 48, i >> 6)) HB[i] = cols[m]; } }
     const M = (x, y, w, h, c, force) => { const v = c32(c); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = x + i, Y = y + j, n = Y * 48 + X; if (X < 0 || X > 47 || Y < 0 || Y > 63) continue; if (force || HM[n]) { HB[n] = v; if (force) HM[n] = 1; } } };
@@ -155,7 +155,7 @@ window.HYB = (() => {
     return HB;
   }
   const blit = (src, X, Y, ax, ay, fl, keep) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 48; x++) { const c = src[y * 48 + x]; if (c && (!keep || keep(x, y))) put(Math.round(X + (x - ax) * fl), Math.round(Y + y - ay), c); } };
-  const data = (q) => new Uint32Array(q.x.getImageData(0, 0, 48, 64).data.buffer);
+  const data = (q) => q.px;
 
   // ----- the tail: a chain with weight. It lives in world coordinates, so it stays behind when the body turns, jumps or stops -----
   const TN = 13;
