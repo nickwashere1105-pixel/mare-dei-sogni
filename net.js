@@ -3,7 +3,7 @@
 // The host waits on both. A guest tries the direct road first and rings on the other a moment later; the first that answers is kept.
 'use strict';
 window.NET = (() => {
-  const VERSION = 31; // raise it whenever a message changes: different versions cannot share a room
+  const VERSION = 32; // raise it whenever a message changes: different versions cannot share a room
   const PREFIX = 'mare-dei-sogni-isle-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   const SILENCE = 9000, JOIN_WAIT = 25000, OPEN_WAIT = 12000, HEAD_START = 4000, RELAY_GAP = 80, LAST_CALL = 10000; // ms. HEAD_START = how long the direct road runs alone · LAST_CALL = how long the relay may still ring once the direct road has failed · RELAY_GAP = positions pass the relay at most this often
   const on = { msg() {}, peer() {}, leave() {}, end() {} };

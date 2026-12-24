@@ -114,7 +114,7 @@ window.ANIMS = (() => {
     // Gear 3: hips and legs under a giant limb
     gear3on: [[0, {}], [0.25, { lean: -2, crouch: 2, wide: 6 }], [1, { lean: -4, crouch: 4, wide: 9 }], [1.6, { lean: 3, crouch: 2, wide: 8 }], [2.1, { lean: 2, crouch: 6, wide: 8 }], [3, {}]],
     gear3off: [[0, {}], [1, { lean: 1, crouch: 4, wide: 5 }], [2.2, { lean: 2, crouch: 3, wide: 4 }], [3, {}]],
-    elephantgun: [[0, {}], [0.6, { lean: -3, crouch: 4, wide: 9 }], [1, { lean: -4, crouch: 6, wide: 10 }], [1.05, { lean: 5, crouch: 2, wide: 11 }], [2, { lean: 5, crouch: 3, wide: 10 }], [2.4, { lean: -3, crouch: 1, wide: 5 }], [2.7, { lean: 1, crouch: 5, wide: 7 }], [3, {}]],
+    elephantgun: [[0, {}], [3, {}]], // grand.js draws everything
     grizzlymagnum: [[0, {}], [3, {}]], // grand.js draws everything
     giantgatling: [[0, {}], [1, { lean: 1, crouch: 5, wide: 10 }], [1.72, { lean: 3, crouch: 4, wide: 10 }], [1.86, { lean: -4, crouch: 6, wide: 10 }], [1.93, { lean: 7, crouch: 2, wide: 12 }], [2.2, { lean: 5, crouch: 4, wide: 9 }], [2.6, { lean: 2, crouch: 5, wide: 6 }], [3, {}]],
     // Gear 4 Bounceman: bound.js draws the body, here only the first moment of the transformation
