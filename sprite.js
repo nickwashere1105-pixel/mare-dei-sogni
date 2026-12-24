@@ -653,7 +653,7 @@ window.PX = (() => {
     jet_bazooka: ['r.r..p.p.', '.kkk.pppk', 'rppppppwk', '.kkk.pppk', 'r.r..kkk.', '.kkk.pppk', 'rppppppwk', '.kkk.pppk', 'r.r..p.p.'],
     g3_gun: ['....k.k.k', '...kkkkkk', '...kwwkkk', '...kwkkkk', '...kkkkkk', '...kkkkkk', '..p.kkkk.', '.pp......', 'pp.......'],
     g3_grizzly: ['.....kkk.', '....kwkkk', 'ppkkkkkkk', '....kkkkk', '.....kkk.', '....kwkkk', 'ppkkkkkkk', '....kkkkk', '.....kkk.'],
-    g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],
+    g3_roc: ['..o.r.o..', '.oy.oyokk', 'royokkkkk', '.oykwwkkk', 'oyokwkkkr', 'royokkkrk', '.oyokkkk.', 'r.oyoo...', '..r.o.r..'],
     hybrid: ['.y.....y.', 'yky...yky', 'yyyyyyyyy', 'ykyykyyky', 'yrkyykrky', 'yyykkkyyy', 'wwwwkwwww', '.wkwwwkw.', '..wwwww..'],
     q_air: ['....w....', '.w..b..w.', '..b.w.b..', '...www...', 'wbwwewwbw', '...www...', '..b.w.b..', '.w..b..w.', '....w....'],
     q_punch: ['.....b...', '.kkkk.b..', 'kssssk.b.', 'ksksskb.w', 'kssssk.bw', 'ksssskb.w', '.kkkk.b..', '.....b...', '.........'],
