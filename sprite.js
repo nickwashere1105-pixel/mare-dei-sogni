@@ -651,7 +651,7 @@ window.PX = (() => {
     jet_pistol: ['.........', 'r.r...kkk', '.....kwpk', 'rrkkkkppk', 'RpppppppR', 'rrkkkkppk', '.....kppk', 'r.r...kkk', '.........'],
     jet_gatling: ['r.kkk..r.', 'ppwk.kkk.', '.kkkppwk.', 'r..r.kkk.', '.kkkk.r.r', 'ppppwkkk.', '.kkkkppwk', 'r..r..kkk', '.r..r....'],
     jet_bazooka: ['r.r..p.p.', '.kkk.pppk', 'rppppppwk', '.kkk.pppk', 'r.r..kkk.', '.kkk.pppk', 'rppppppwk', '.kkk.pppk', 'r.r..p.p.'],
-    g3_gun: ['.....kkkk', '....kpppk', 'kkkkkwpkk', 'pppppwpwk', 'ppppppppk', 'kkkkkppkk', '....kpppk', '.....kkkk', '.........'],
+    g3_gun: ['....k.k.k', '...kkkkkk', '...kwwkkk', '...kwkkkk', '...kkkkkk', '...kkkkkk', '..p.kkkk.', '.pp......', 'pp.......'],
     g3_grizzly: ['.....kkk.', '....kwkkk', 'ppkkkkkkk', '....kkkkk', '.....kkk.', '....kwkkk', 'ppkkkkkkk', '....kkkkk', '.....kkk.'],
     g3_gat: ['.kkk.....', 'kpppkkkk.', 'kpwpkpppk', '.kkkkpwpk', '..kkkkkk.', '.kpppk.y.', '.kpwpkkkk', '..kkkpppk', 'y....kkk.'],
     hybrid: ['.y.....y.', 'yky...yky', 'yyyyyyyyy', 'ykyykyyky', 'yrkyykrky', 'yyykkkyyy', 'wwwwkwwww', '.wkwwwkw.', '..wwwww..'],
