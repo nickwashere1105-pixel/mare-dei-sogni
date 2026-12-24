@@ -151,6 +151,9 @@ window.ITEMS = (() => {
     marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
     fruit_chest: { coins: [50, 90], drops: [{ pick: Object.keys(window.COMBAT.FRUITS).filter((k) => window.COMBAT.FRUITS[k].rarity !== 'legendary').map((k) => 'fruit_' + k), chance: 1 }] },
     scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }] },
+    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
+    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
+    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
     chest_small: { coins: [25, 40], drops: [{ id: 'stamtonic', chance: 1 }, { id: 'driftwood', chance: 1, qty: [2, 3] }] },
   };
   function roll(table) {

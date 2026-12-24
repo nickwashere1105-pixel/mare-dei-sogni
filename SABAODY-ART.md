@@ -16,13 +16,18 @@ How the island is drawn, so that every new section looks like the same place. Pa
 - A pale board over a door with a dark picture means that you can go in. Wooden boards are only decoration.
 - Rooms are small and stay in the middle of the screen: one wall with windows and mint light, a counter, a rug, and a root of the great tree in a corner. The wares on the shelves are the real icons of what is sold.
 
-## Districts still to build
-| District | Colours | Light | What to draw | People |
+## The districts, as they are built
+| District | Colours | Light | What tells it apart | People |
 |---|---|---|---|---|
-| Lawless 1-29 | sea green, violet, rust, fewer flowers | darker, more mist, lamps lit | close houses, crooked roots across lanes, stalls with cloth roofs, posters, cages, broken lamps | pirates, bounty hunters |
-| Amusement 30-39 | pink, yellow, red, purple, cyan | strings of coloured bulbs | gate with towers, wheel with bubble cabins, rails above the streets, swinging ship, stage with arches, balloons | families, performers |
-| Shipyard 50-59 | wood, rust, white resin, aqua | open sky, wide water | slipways, cranes, hulls half inside a bubble of resin, ropes, barrels | workers |
-| Marine 60-69 | white, blue, slate | clear and cold | straight walls, watchtowers, gates, flags, empty barracks: strong walls, few soldiers | Marines, clerks |
-| Hotel 70-79 | cream, lavender, gold | warm, soft | tall round hotels, gardens, fountains, bubble awnings, carpets at the doors | guests, porters |
+| Lawless 1-29 | sea green, violet, rust | a violet veil, warm rings around fires and lanterns (`dusk`) | houses nailed together (`tin`, `tarp`, `keel`, `stack`, `cracked`), broken lamps, wanted papers, cages, black flags | rogues, bruisers, bounty hunters, dealers |
+| Amusement 30-39 | pink, gold, red, purple, cyan | strings of coloured bulbs | the wheel, the coaster over the streets, the carousel, the dome | families, performers, pickpockets |
+| Shipyard 50-59 | wood, rust, white, aqua resin | open sky, wide water | hulls on the slip, cranes, a ship in a bubble, saw-tooth roofs | workers, thieves |
+| Waterside 60-69 | cream, terracotta, sky | the same as the Tourist District | tall rows of houses, canals, cafés, the clock tower, a mill, the small garrison of grove 66 | neighbours, Marines |
+| Hotels 70-79 | cream, lavender, gold, white | clear | domes with golden ribs, rose gardens, pools, fountains, carpets | guests, porters |
 
-Landmarks: 1 auction house (heavy, too grand, unsettling), 8 hideout, 13 bar (welcoming, a little secret), 27 port, 33 dome, 66 base.
+Landmarks: 1 auction house (heavy, too grand, unsettling), 8 the kennel (hideout behind a palisade), 13 bar, 27 the old port, 33 the bubble dome, 53 the coating dock, 66 the garrison.
+
+## Rules for new pictures
+- A picture stands on its foot (`ox`, `oy`) and brings its own circles for the feet (`foot`), in pixels from there. Whatever is taller than a pirate is `tall`: it turns transparent when somebody stands behind it.
+- Light that is really light (`glow`, bulbs) is painted after the outline.
+- What moves is a list of pictures, made once for the whole archipelago.

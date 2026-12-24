@@ -56,9 +56,11 @@ window.PLACES = (() => {
   const PLACE = new Map(), DOOR = new Map();
   const add = (P) => { if (PLACE.has(P.id)) throw new Error('Two places with the same id: ' + P.id); PLACE.set(P.id, { ...P, data: null }); };
   const has = (id) => PLACE.has(id), ids = () => [...PLACE.keys()];
-  function get(id) {
-    const S = PLACE.get(id); if (!S) return null; if (S.data) return S.data;
-    const D = { id, name: S.name, high: null, obstacles: [], props: [], breaks: [], foes: [], loot: [], dummy: null, ground: null, paint: null, ...S.make() };
+  function get(id) { const S = PLACE.get(id); return !S ? null : S.data || keep(S, S.make()); }
+  // the same, a little at a time: a place with grow() can be built while somebody plays (see prepare in game.js)
+  function* raise(id) { const S = PLACE.get(id); if (!S) return null; if (S.data) return S.data; const made = S.grow ? yield* S.grow() : S.make(); return S.data || keep(S, made); }
+  function keep(S, made) {
+    const D = { id: S.id, name: S.name, high: null, obstacles: [], props: [], breaks: [], foes: [], loot: [], dummy: null, ground: null, paint: null, ...made };
     D.walls = D.tiles.some((t) => TILES[t].wall); D.rough = D.walls || (!!D.high && D.high.some((v) => v > 0)); // flat ground without walls (Dawn Island) never pays for the new checks
     return (S.data = D);
   }
@@ -96,5 +98,5 @@ window.PLACES = (() => {
   // a small map drawn with letters. key = { letter: [ground, level] }
   function sketch(rows, key) { const h = rows.length, w = rows[0].length, tiles = new Uint8Array(w * h), high = new Uint8Array(w * h); rows.forEach((r, y) => { if (r.length !== w) throw new Error(`Row ${y} has ${r.length} letters instead of ${w}`); [...r].forEach((c, x) => { const k = key[c]; if (!k) throw new Error('Unknown letter ' + c); tiles[y * w + x] = k[0]; high[y * w + x] = k[1] || 0; }); }); return { w, h, tiles, high }; }
 
-  return { TS, T, TILES, TOP, cell, kindAt, tile, levelAt, stands, join, reach, body, clear, settle, add, has, ids, get, door, doorOf, doorsOf, built, locked, inside, arrival, check, sketch };
+  return { TS, T, TILES, TOP, cell, kindAt, tile, levelAt, stands, join, reach, body, clear, settle, add, has, ids, get, raise, door, doorOf, doorsOf, built, locked, inside, arrival, check, sketch };
 })();

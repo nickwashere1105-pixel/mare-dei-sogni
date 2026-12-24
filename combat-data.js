@@ -79,6 +79,22 @@ window.COMBAT = (() => {
       sprite: { gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
         look: { skin: 1, hair: 'short', hairColor: 1, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'jacket', clothColor: 5, clothHex: '#f0f3f6', trimHex: '#2f5fae', pantsHex: '#2f4f8e', acc: 'scarf' } },
     },
+    // the outlaws of Sabaody: a pirate without a ship, a big one who breaks things for money, a hunter who sells whoever has a price
+    rogue: {
+      loot: 'rogue', name: 'Rogue Pirate', bounty: 600000, weak: true, hp: 190, dmg: 34, poise: 18, poiseRegen: 1.6, speed: 60, detect: 135, attackRange: 26, windup: 0.48, active: 0.12, recover: 0.58, cooldown: 1, defense: 14, reach: 29, arc: 110, r: 7, noHeavy: true,
+      sprite: { gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
+        look: { skin: 2, hair: 'spiky', hairColor: 0, eye: 1, face: 'sharp', scar: 'cheek', tattoo: 'none', beard: 'none', clothes: 'vest', clothColor: 0, clothHex: '#7a2f3a', pantsHex: '#2f2f3e', acc: 'bandana' } },
+    },
+    thug: {
+      loot: 'thug', name: 'Lawless Bruiser', bounty: 1200000, hp: 420, dmg: 56, poise: 34, poiseRegen: 2, speed: 44, detect: 145, attackRange: 28, windup: 0.66, active: 0.14, recover: 0.75, cooldown: 1.2, defense: 22, reach: 32, arc: 120,
+      sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'human', weapon: 'greatsword', anim: 'heavy',
+        look: { skin: 3, hair: 'bald', hairColor: 0, eye: 2, face: 'stern', scar: 'eye', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f3a4e', pantsHex: '#4a3a32', acc: 'none' } },
+    },
+    hunter: {
+      loot: 'hunter', name: 'Bounty Hunter', bounty: 900000, hp: 260, dmg: 40, poise: 24, poiseRegen: 1.8, speed: 70, detect: 160, attackRange: 30, windup: 0.46, active: 0.11, recover: 0.52, cooldown: 0.9, defense: 16, reach: 33, arc: 100, r: 7, noHeavy: true,
+      sprite: { gender: 'fem', body: 'slim', age: 'adult', race: 'human', weapon: 'katana', anim: 'slash',
+        look: { skin: 1, hair: 'ponytail', hairColor: 5, eye: 4, face: 'sharp', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'coat', clothColor: 0, clothHex: '#3a3a4a', trimHex: '#c8a05a', pantsHex: '#22222e', acc: 'wide' } },
+    },
     // the heavyweight trial of Old Morrow. guard = share of the damage that gets through while he is on his guard; mass = how hard he is to push
     // enemies that read your attacks. evade: every cd seconds at most, when a fist comes closer than see, they dash sideways (v) and cannot be touched for t seconds. chain = dodges in a row before they need to rest, again = how often they manage the next one
     swift: {
