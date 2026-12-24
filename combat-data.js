@@ -109,7 +109,7 @@ window.COMBAT = (() => {
         look: { skin: 4, hair: 'mohawk', hairColor: 3, eye: 5, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f5a4a', pantsHex: '#3a3228', acc: 'none' } },
     },
   };
-  // DEVIL FRUITS: ten fruits, three abilities each (Z, X, C). Everything is data: change a number and the game follows.
+  // DEVIL FRUITS: four for now, three abilities each (Z, X, C). Bara, Suna, Hie, Mera, Goro, Ope and Tori were taken out on 2026-12-24 to be remade later: their old data is in git (commit a976371). Everything is data: change a number and the game follows.
   // timing wu/act/rec, stam = stamina, stag = poise damage, cd = cooldown (s), cast = pose from anims.js, look = visual effect
   // reach: range+arc (in front) · radius (all around) · hits = how many times during the active frames
   // shot {speed, dist, size, n, spread, gap, back, pierce, boom} · lunge = rush forward · blink = teleport · zone {r, dur, every, m, ahead, v, delay, n, scatter}
@@ -119,32 +119,11 @@ window.COMBAT = (() => {
   const M = (name, info, cast, look, dmg, [wu, act, rec], stam, stag, cd, x = {}) => ({ name, info, cast, look, dmg, wu, act, rec, stam, stag, cd, ...x });
   const TEST_CHEST = true; // the chest near the start with every Devil Fruit, to try them. false = gone
   const FRUITS = Object.fromEntries([
-    F('bara', 'Bara Bara no Mi', 'Paramecia', 'rare', '#f07a3a', '#a8301a', 'Tricks and range', 'Your body splits apart: blades hurt you 25% less.', 'An orange fruit already cut into slices. Whoever eats it can be cut into pieces and feel nothing.', [
-      // parts: how the body comes apart (bara.js). rig: speed, dist, back = the flying arm; dist = length of the escape, i0-i1 = when hits miss; range, cone = where Festival looks for targets
-      M('Bara Bara Punch', 'Your arm leaves the shoulder, hits the first enemy it meets and flies home.', 'barapunch', 'parts2', 125, [.26, 2, .26], 16, 28, 3.6, { parts: 'punch', icon: 'bara_fist', knock: 50, rig: { speed: 560, dist: 132, back: 470, stop: .07, size: 8 } }),
-      M('Bara Bara Escape', 'You fall to pieces and slip away: for half a second nothing can hit you. Evade a blow and you can counter.', 'baraescape', 'parts2', 0, [.05, .5, .3], 24, 0, 8, { parts: 'escape', icon: 'bara_split', rig: { dist: 88, i0: .03, i1: .52 } }),
-      M('Bara Bara Festival', 'Fist, fist, sweeping legs, then the whole body falls on one spot. Pick the spot well: you are open afterwards.', 'barafest', 'parts2', 95, [.55, 1.3, .6], 44, 0, 20, { parts: 'festival', icon: 'bara_fest', rig: { range: 125, cone: 1.25 } })], { take: 0.75 }),
     F('gomu', 'Gomu Gomu no Mi', 'Paramecia', 'epic', '#8a4ac8', '#5a2a92', 'Long melee', 'Rubber body: you take 12% less damage.', 'A purple, lumpy fruit. It tastes horrible. It makes your body stretch like rubber.', [
       // base form (rubber.js). rig: speed, dist, back = the flying fist, stop = pause on the hit; last, lastStag, lastKnock = final punch of the Gatling. Reach and rhythm: RUBBER.GAT, RUBBER.BAZ
       M('Gomu Gomu no Pistol', 'You pull your arm back and let go: a stretched punch that hits the first enemy it meets.', 'gumpistol', 'parts2', 140, [.3, 2, .26], 18, 38, 4.2, { parts: 'pistol', short: 'Pistol', icon: 'gum_pistol', knock: 75, rig: { speed: 760, dist: 122, back: 520, stop: .08, size: 9 } }),
       M('Gomu Gomu no Gatling', 'Twelve punches from every side, too fast to count, then one with all your weight.', 'gumgatling', 'parts2', 25, [.4, 1.32, .52], 34, 9, 14, { parts: 'gatling', short: 'Gatling', icon: 'gum_gatling', knock: 4, hits: 13, rig: { last: 2.8, lastStag: 60, lastKnock: 85 } }),
       M('Gomu Gomu no Bazooka', 'Both arms stretch far behind you, then two open palms send everyone in front flying.', 'gumbazooka', 'parts2', 300, [.66, .3, .7], 42, 140, 20, { parts: 'bazooka', short: 'Bazooka', icon: 'gum_bazooka', knock: 170 })], { take: 0.88, gears: true, secret: 'Hito Hito no Mi, Model: Nika' }),
-    F('suna', 'Suna Suna no Mi', 'Logia', 'epic', '#d8b05a', '#9a7428', 'Control and drain', 'Body of sand: 15% of hits pass through you.', 'A dry fruit shaped like an hourglass. Sand runs out of it when you shake it.', [
-      M('Desert Spada', 'A blade of sand that runs along the ground and cuts a whole line.', 'slam', 'sandblade', 120, [.28, .05, .34], 20, 30, 5, { shot: { speed: 300, dist: 210, size: 9, pierce: true } }),
-      M('Sables', 'A sandstorm walks forward and drags enemies inside it.', 'raise', 'tornado', 34, [.36, .1, .34], 30, 8, 14, { zone: { r: 46, dur: 3.2, every: .4, ahead: 40, v: 46 }, st: { pull: 60, slow: .5, time: .8 } }),
-      M('Desert Girasole', 'The ground turns into quicksand and drinks the life out of everything on it.', 'slam', 'quicksand', 62, [.55, .2, .55], 40, 30, 23, { zone: { r: 84, dur: 3, every: .6, ahead: 0 }, st: { slow: .25, time: .9 }, drain: 0.25 })], { slip: 0.15 }),
-    F('hie', 'Hie Hie no Mi', 'Logia', 'epic', '#8ad8f0', '#3a92c0', 'Freezing', 'Body of ice: 15% of hits pass through you.', 'A pale blue crystal of a fruit, so cold that it burns your fingers.', [
-      M('Ice Block: Partisan', 'Three spears of ice. They slow whoever they hit.', 'push', 'ice', 58, [.24, .05, .3], 18, 14, 5, { shot: { speed: 360, dist: 190, size: 5, n: 3, spread: 24 }, st: { slow: .55, time: 2.5 } }),
-      M('Ice Time', 'You grab the air in front of you and it freezes solid for 2 seconds.', 'claw', 'freeze', 70, [.32, .12, .36], 28, 20, 13, { range: 44, arc: 90, st: { stun: 2.2, ice: 1 } }),
-      M('Ice Age', 'Everything around you becomes a field of ice.', 'slam', 'icefield', 150, [.6, .16, .6], 42, 60, 24, { radius: 96, st: { stun: 2.6, ice: 1 }, zone: { r: 96, dur: 4, every: 9, ahead: 0, m: 0, slow: 1 } })], { slip: 0.15 }),
-    F('mera', 'Mera Mera no Mi', 'Logia', 'epic', '#f0702a', '#c0301a', 'Fire and burning', 'Body of flame: 15% of hits pass through you.', 'A fruit like the flame of a torch. It is warm, and it never cools down.', [
-      M('Higan', 'Bullets of fire from your fingertips.', 'push', 'fire', 34, [.18, .35, .26], 18, 8, 5, { shot: { speed: 420, dist: 190, size: 3, n: 5, spread: 14, gap: .07 }, st: { burn: 10, time: 2 } }),
-      M('Enkai: Hibashira', 'A pillar of fire rises around you and pushes everyone away.', 'raise', 'pillar', 110, [.34, .22, .4], 30, 50, 12, { radius: 50, hits: 2, knock: 70, st: { burn: 14, time: 3 } }),
-      M('Hiken', 'A fist of fire as big as a boat.', 'fist', 'fire', 250, [.55, .06, .6], 40, 60, 21, { shot: { speed: 280, dist: 250, size: 15, pierce: true }, st: { burn: 18, time: 3 } })], { slip: 0.15 }),
-    F('goro', 'Goro Goro no Mi', 'Logia', 'epic', '#f2dc4a', '#b08a1a', 'Speed and burst', 'Body of lightning: 15% of hits pass through you.', 'A yellow zigzag that crackles in your hand. In the sky they called its owner a god.', [
-      M('Sango', 'A discharge that jumps from one enemy to the next.', 'push', 'chain', 85, [.18, .05, .26], 20, 20, 5.5, { chain: { n: 4, first: 130, next: 90 } }),
-      M('Kari', 'You become lightning and appear somewhere else, and the air explodes behind you.', 'rush', 'flash', 95, [.12, .08, .22], 24, 34, 8, { blink: 115, radius: 34, from: true }),
-      M('El Thor', 'The sky opens. Five bolts fall around your target.', 'raise', 'storm', 120, [.65, .3, .6], 44, 40, 24, { zone: { r: 30, dur: .12, every: 9, ahead: 90, aim: true, n: 5, scatter: 44, gap: .16 } })], { slip: 0.15 }),
 // Normal form of the Tremor fruit. Poses, hitboxes of the fists, pictures and rules are in quake.js. lv = mastery level that opens it
     F('gura', 'Gura Gura no Mi', 'Paramecia', 'legendary', '#bfe0ff', '#7c9ab8', 'Impact and control', 'Tremor Resonance: heavier heavy blows, more stagger, more damage on armour.', 'A white fruit with a crack that never closes, heavy as an anvil. They say its power can destroy the world.', [
       // rig: pane = where the air breaks, range, half (radians) and speed = the wave that leaves from there
@@ -212,14 +191,6 @@ window.COMBAT = (() => {
         presence: { r: 150, cd: 16, stun: .55 }, // Dragon's Presence: weaker enemies who come to fight you hesitate once
         resolve: { rate: 1.1, spend: [40, 22, 36], power: [1, 1.08, 1.18], save: .7 },
         mast: { title: 'Full Dragon', xp: [0, 30, 75, 140, 230, 345, 480, 640, 820, 1050], dmg: .014, cd: .01, says: ['The Full Dragon, with the whole sky', 'You transform faster, cheaper and more often', 'Sky Sovereignty: you turn 15% quicker in the air', 'Claws, jaws and tail hit 5% harder', 'Flight costs 15% less energy', 'Kaifu: the blades cut 10% deeper', 'Boro Breath reaches 30 steps farther', 'Tatsumaki draws light enemies in more strongly', 'Techniques take less Resolve', 'Full Dragon mastered: Boro Breath and Dragon’s Wrath hit 10% harder'] } } }),
-    F('ope', 'Ope Ope no Mi', 'Paramecia', 'epic', '#e04a5a', '#a01a30', 'Skill and position', 'A surgeon’s hands: healing items work 15% better.', 'Two red fruits on one stem, each with a white cross. Kings have paid billions for it.', [
-      M('Room', 'A dome where you are the surgeon. Inside it the other two abilities become much stronger.', 'stance', 'dome', 0, [.24, .1, .2], 20, 0, 12, { buff: { id: 'room', dur: 9, speed: 1.05 }, zone: { r: 104, dur: 9, every: 99, ahead: 0, m: 0 } }),
-      M('Shambles', 'You swap place with the space behind your target. Longer reach inside the Room.', 'focus', 'swap', 60, [.14, .08, .22], 22, 30, 7, { blink: 80, behind: true, room: { blink: 170 }, radius: 26, st: { stun: .9 } }),
-      M('Gamma Knife', 'A blade of light that cuts only the inside. Ignores defense.', 'fist', 'gamma', 210, [.5, .1, .6], 40, 90, 20, { range: 34, arc: 60, lunge: 16, pure: true, room: { dmg: 350 } })], { heal: 1.15 }),
-    F('tori', 'Tori Tori no Mi, Model: Phoenix', 'Mythical Zoan', 'legendary', '#3ab0f0', '#1a5ac0', 'Healing and support', 'Blue flames: you slowly regain health out of danger.', 'A fruit that opens like two wings. The flame inside gives no heat, and closes wounds.', [
-      M('Phoenix Talon', 'A diving kick with claws of blue fire.', 'talon', 'bluetrail', 115, [.22, .18, .3], 20, 40, 5.5, { lunge: 84, range: 34, arc: 110, safe: true }),
-      M('Flames of Restoration', 'Blue fire closes the wounds of everyone around you.', 'focus', 'bluefire', 0, [.45, .2, .4], 32, 0, 18, { heal: { frac: .32, dur: 3, r: 70 } }),
-      M('Phoenix Form', 'Wings for 10 seconds: faster, steady healing, and a blast when they open.', 'raise', 'phoenix', 130, [.5, .2, .4], 40, 50, 30, { radius: 60, knock: 80, form: 'phoenix', buff: { id: 'phoenix', dur: 10, speed: 1.16, regen: 9, take: .9 } })], { calm: 3 }),
 // Stage 1 of the Leopard: the human form. Poses, hitboxes and rules are in neko.js. lv = mastery level that opens it (10 levels, see mast)
     F('neko', 'Neko Neko no Mi, Model: Leopard', 'Zoan', 'epic', '#ffc83a', '#a87018', 'Speed and pressure', 'Feline Instinct: quicker steps, dodges and recovery.', 'A golden fruit with dark spots that seem to watch you. Killers are very fond of it.', [
       // rig: range = where it looks for a target, speed, dist = the flight, steer = how much you can turn (rad/s), reach, half = the blow at the end, mom = momentum, chain = recovery after a hit
