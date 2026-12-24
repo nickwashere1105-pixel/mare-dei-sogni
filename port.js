@@ -3,7 +3,7 @@
 // The port gets worse with the phase of the encounter: 1 whole, 2 broken windows and fire on the wood, 3 smoke, more fire, the crane on the ground. ENCOUNTER.phase and ADMIRAL.crane decide, so everybody sees the same port.
 'use strict';
 window.PORT = (() => {
-  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, min, PI } = Math, ID = 'marine-port', px = (v) => v * TS + 8, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
+  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, PI } = Math, ID = 'marine-port', px = (v) => v * TS + 8, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
   // the quay: 52 × 30 tiles of stone, with a wooden pier on each side and the long one to the south where the boats arrive
   const Q = { x0: 24, y0: 20, x1: 75, y1: 49 }, CX = 49.5, CY = 34, GATE = { x0: 47, x1: 52, y: 50 }, CRANE = { x: 68, y: 21 };
   const DATA = { place: ID, admiral: true, x: px(CX), y: px(CY), r: 420, box: { x0: 14 * TS, y0: 20 * TS, x1: 85 * TS, y1: 50 * TS - 2 }, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 8) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3, 3, -6, 6][i]), y: px(CY + [9, 10, 10, 11, 11][i]) })),
@@ -40,7 +40,7 @@ window.PORT = (() => {
 
   // ================= the shape =================
   function make() {
-    const B = M.board(100, 74), { rect, road } = B; rect(20, 8, 62, 12, T.STREET); rect(Q.x0, Q.y0, Q.x1 - Q.x0 + 1, Q.y1 - Q.y0 + 1, T.STREET);
+    const B = M.board(100, 74), { rect } = B; rect(20, 8, 62, 12, T.STREET); rect(Q.x0, Q.y0, Q.x1 - Q.x0 + 1, Q.y1 - Q.y0 + 1, T.STREET);
     for (const [x, y, w, h] of [[34, 28, 32, 13]]) rect(x, y, w, h, T.FLOOR); rect(20, 8, 62, 12, T.BLOCK); // the city of the Marines behind the quay: nobody goes there
     rect(14, 31, 10, 7, T.BRIDGE); rect(76, 29, 9, 7, T.BRIDGE); rect(47, 50, 6, 17, T.BRIDGE); rect(40, 60, 7, 5, T.BRIDGE); rect(30, 61, 9, 3, T.HULL);
     const cover = [[49, 26, 'container'], [33, 26, 'container'], [36, 26, 'container'], [64, 26, 'stack'], [66, 33, 'container'], [31, 38, 'container'], [40, 43, 'container'], [60, 43, 'container'], [57, 23, 'container'], [43, 23, 'stack'], // 0-9
@@ -48,12 +48,11 @@ window.PORT = (() => {
       [35, 33, 'crate'], [36, 34, 'crate'], [64, 40, 'crate'], [65, 41, 'barrel'], [28, 31, 'barrel'], [70, 38, 'stack'], [45, 45, 'barrel'], [55, 45, 'crate'], [17, 32, 'crate'], [18, 36, 'barrel'], [81, 30, 'crate'], [80, 34, 'barrel'], [45, 62, 'crate'], [43, 61, 'barrel']];
     const O = M.finish(ID, B, { spawn: [49, 60], decor: { horizon: 0 }, breaks: M.things(cover),
       props: [{ kind: 'beacon', x: px(51), y: px(57), r: 7, label: 'Rest at the campfire' }, M.post(47, 53, 'Marine port. Pirates will be arrested on sight.'), { kind: 'look', x: px(52), y: px(53), r: 6, label: 'Ring the alarm bell', alarm: true }] });
-    O.arena = DATA; const paint = O.paint; O.blocks = []; O.port = true;
-    O.paint = function (g) {
-      paint.call(this, g); stones(g); const L = this.art.sprites, add = (o, x, y, base = y, tall = false) => L.push({ c: o.c, x: round(x - o.ox), y: round(y - o.oy), w: o.c.width, h: o.c.height, base, a: 1, tall });
-      add(warship(), px(7), px(29), px(26)); add(warship(), px(93), px(27), px(24)); add(A.ship(), px(35), px(65), px(64)); add(bell(), px(52), px(53) + 6); [[25, 21], [45, 20.6], [56, 20.6], [74.5, 48.5], [24.5, 48.5]].forEach(([x, y], i) => add(flag(i), px(x), px(y)));
-      for (let x = 25; x < 76; x += 3) if (x < 45 || x > 54) add(rail(), px(x), 50 * TS - 1); this.art = alive(this.art);
-    };
+    O.arena = DATA; const paint = O.paint, steps = O.steps, more = []; O.blocks = []; O.port = true; { const add = (f, ...at) => more.push([f, ...at]); // what stands here besides the usual things: [who makes the picture, x, y, base]
+      let W = null; const twin = () => W || (W = warship()); add(twin, px(7), px(29), px(26)); add(twin, px(93), px(27), px(24)); add(A.ship, px(35), px(65), px(64)); add(bell, px(52), px(53) + 6); [[25, 21], [45, 20.6], [56, 20.6], [74.5, 48.5], [24.5, 48.5]].forEach(([x, y], i) => add(() => flag(i), px(x), px(y)));
+      for (let x = 25; x < 76; x += 3) if (x < 45 || x > 54) add(rail, px(x), 50 * TS - 1); }
+    O.steps = function* () { yield* steps.call(this); this.more = yield* A.makeSteps(more); };
+    O.paint = function (g) { const M = this.more || A.make(more); this.more = null; paint.call(this, g); stones(g); this.art.sprites.push(...M); this.art = alive(this.art); };
     for (const [x, y] of [[25, 21], [24.5, 48.5], [74.5, 48.5]]) O.obstacles.push({ x: px(x), y: px(y), r: 4, kind: 'decor' }); O.obstacles.push({ x: DATA.crane.x, y: DATA.crane.y - 6, r: 20, kind: 'decor' }); return O;
   }
   let RAIL = null; const rail = () => RAIL || (RAIL = (() => { const S = new Sheet(52, 20); for (const x of [2, 24, 46]) S.rect(x, 4, 3, 13, P.stone[2]); S.rect(0, 5, 51, 2, P.stone[4]); S.rect(0, 11, 51, 2, P.stone[3]); S.line(dark); return { c: S.canvas(), ox: 2, oy: 17 }; })());

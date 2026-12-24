@@ -7,7 +7,7 @@ window.STEAM = (() => {
   const FRAMES = 6, KINDS = 4, SHEET = {};
   // one cloud: a few overlapping circles, shaded below, with a curl inside the bigger ones; the last frames are eaten from the middle
   function paint(size, kind, f, ink) {
-    const n = size + 6, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), g = []; let s = kind * 7919 + size * 31 + 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), k = f / (FRAMES - 1), grow = [.55, .8, 1, 1, .95, .8][f], B = [];
+    const n = size + 6, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), g = []; let s = kind * 7919 + size * 31 + 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), grow = [.55, .8, 1, 1, .95, .8][f], B = [];
     for (let i = 0; i < 5; i++) { const a = r() * 6.28, d = i ? size * .27 * r() + size * .08 : 0; B.push([n / 2 + Math.cos(a) * d * grow, n / 2 + Math.sin(a) * d * .8 * grow, size * (i ? .17 + r() * .12 : .29) * grow]); }
     const holes = f < 4 ? [] : [0, 1, 2].map(() => [n / 2 + (r() - .5) * size * .7, n / 2 + (r() - .5) * size * .6, size * (.07 + (f - 3) * .07)]);
     const inside = (px, py) => B.some((b) => Math.hypot(px + .5 - b[0], py + .5 - b[1]) < b[2]) && !holes.some((h) => Math.hypot(px + .5 - h[0], py + .5 - h[1]) < h[2]);

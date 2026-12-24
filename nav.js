@@ -5,7 +5,7 @@
 window.NAV = (() => {
   const TS = 16, R = 7.4, FAR = 65535, SIDE = 10, DIAG = 14, NEARWALL = 7, KEEP = 14, LONG = 900; // R = the body the paths are made for · NEARWALL = extra cost next to something solid · LONG = the longest road worth walking (10 = one tile)
   const D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-  const { floor, hypot, min, max, ceil, abs } = Math;
+  const { floor, hypot, min, max } = Math;
   let G = null, fields = null; const GRIDS = [null, null], stats = { grids: 0, fields: 0, steps: 0, ms: 0 };
 
   // the ground as a walker sees it. links = one bit for each of the eight ways out of a tile

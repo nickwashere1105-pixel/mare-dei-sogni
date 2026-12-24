@@ -112,7 +112,7 @@ window.INVUI = (() => {
     row('Defense', now.def, nx.def); row('Poise', now.poise, nx.poise); row('Max HP', now.maxHp, nx.maxHp);
     row('Equip load', now.load, nx.load, false);
     rows.push(`<tr><td>Load band</td><td style="color:${now.band.color}">${now.band.name}</td><td style="color:${nx.band.color}">${nx.band.name}</td><td></td></tr>`);
-    const pasA = now.passives.length, pasB = nx.passives;
+    const pasB = nx.passives;
     return `<table class="cmp"><tr><td></td><td style="color:var(--dim)">Now</td><td style="color:var(--dim)">After</td><td></td></tr>${rows.join('')}</table>${pasB.length ? `<div class="pas">${pasB.map(esc).join('<br>')}</div>` : ''}`;
   }
   const scal = (w) => Object.entries(w.scale || {}).map(([k, g]) => k.toUpperCase() + ' ' + g).join(' ') || '—';

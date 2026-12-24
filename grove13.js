@@ -3,7 +3,7 @@
 // GROVE13.DATA is what the encounter needs (admiral.js, encounter.js). fixed: true = no blow leaves a mark that stays.
 'use strict';
 window.GROVE13 = (() => {
-  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, PI } = Math, ID = 'sab-grove13', px = (v) => v * TS + 8, mid = M.mid;
+  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, round, abs, max, PI } = Math, ID = 'sab-grove13', px = (v) => v * TS + 8, mid = M.mid;
   const CX = 61.5, CY = 55.5, line = (x0, y0, x1, y1) => { const n = max(abs(x1 - x0), abs(y1 - y0)); return Array.from({ length: n + 1 }, (_, i) => ({ x: px(x0 + (x1 - x0) * i / n), y: px(y0 + (y1 - y0) * i / n) })); };
   const DATA = { place: ID, admiral: true, fixed: true, scenes: ['arrival', 'return'], x: px(CX), y: px(CY), r: 400, box: { x0: 40 * TS, y0: 40 * TS, x1: 84 * TS, y1: 72 * TS }, gate: [...line(59, 39, 64, 39), ...line(59, 72, 64, 72), ...line(39, 53, 39, 58), ...line(84, 53, 84, 58)],
     boss: { x: px(CX), y: px(CY - 1) }, perch: { x: px(CX), y: px(CY - 1) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3.5, 3.5, -7, 7][i]), y: px(CY + [8, 8.6, 8.6, 9.6, 9.6][i]) })), trigger: { x: px(CX), y: px(CY), r: 5 * TS }, // only the heart of the square wakes her, never its edges
@@ -21,9 +21,10 @@ window.GROVE13 = (() => {
   // ================= what both sections share =================
   const guard = (id, x, y, look, name, face, lines, bark) => ({ kind: 'guard', id, ...mid(x, y), r: 6, label: `Talk to the ${name}`, name, look, face, lines, bark }); // look: marine | officer. face: 0 down, 1 left, 2 right, 3 up. bark = what you hear from a distance, now and then
   // dress: flags, tables and notices stand on the ground and stop the feet, like every other decoration
-  function dress(O, X, place) { const paint = O.paint, put = [...(X.flags || []).map(([x, y]) => [flag, x, y, 4]), ...(X.tables || []).map(([x, y]) => [table, x, y, 11]), ...(X.notices || []).map(([x, y]) => [notice, x, y, 5])]; for (const [, x, y, r] of put) O.obstacles.push({ x: px(x), y: px(y), r, kind: 'decor' });
+  function dress(O, X, place) { const paint = O.paint, steps = O.steps, put = [...(X.flags || []).map(([x, y]) => [flag, x, y, 4]), ...(X.tables || []).map(([x, y]) => [table, x, y, 11]), ...(X.notices || []).map(([x, y]) => [notice, x, y, 5])]; for (const [, x, y, r] of put) O.obstacles.push({ x: px(x), y: px(y), r, kind: 'decor' });
     for (const [i, [x, y]] of (X.bars || []).entries()) O.obstacles.push({ x: px(x), y: px(y), r: 11, kind: 'marinebar', id: 'bar' + i });
-    O.paint = function (g) { if (place) emblem(g, () => paint.call(this, g)); else paint.call(this, g); const L = this.art.sprites; put.forEach(([f, x, y], i) => { const o = f(i); L.push({ c: o.c, x: round(px(x) - o.ox), y: round(px(y) + 4 - o.oy), w: o.c.width, h: o.c.height, base: px(y) + 4, a: 1, tall: false }); }); if (place) this.art = lit(this.art); }; return O; }
+    const more = put.map(([f, x, y], i) => [() => f(i), px(x), px(y) + 4]); O.steps = function* () { yield* steps.call(this); this.more = yield* A.makeSteps(more); };
+    O.paint = function (g) { const M = this.more || A.make(more); this.more = null; if (place) emblem(g, () => paint.call(this, g)); else paint.call(this, g); this.art.sprites.push(...M); if (place) this.art = lit(this.art); }; return O; }
   // the light of Sabaody, untouched; over it only what lasts a moment: the hush of her last technique, and her own light
   function lit(S) { return { ...S, light(g, cx, cy, VW, VH, now) { S.light(g, cx, cy, VW, VH, now); const h = window.ADMIRAL ? ADMIRAL.hush : 0; if (h > .01) { g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${[208, 196, 230].map((v) => round(255 + (v - 255) * h)).join()})`; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'source-over'; } if (window.KIZUNA) KIZUNA.lights(g, cx, cy); } }; }
   // the square: rings of pale stone around a drawing of the tree and its bubbles, worn by many feet

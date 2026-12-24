@@ -3,7 +3,7 @@
 // Calm people walk by the clock, so everybody in a room sees them in the same spot. Scared people leave their walk, and come back to it by the way they ran.
 'use strict';
 window.FOLK = (() => {
-  const { hypot, atan2, cos, sin, min, max, PI, floor } = Math;
+  const { hypot, atan2, cos, sin, min, max, PI } = Math;
   // close = everybody gets away from here · near = the fearful run, the others are startled · far = the curious turn to look
   // calm = seconds without danger before they relax · hide = seconds they stay indoors at least · door = how far they can see an open door · think = seconds between two looks around
   const CONFIG = { close: 52, near: 112, far: 190, calm: 3.2, hide: 5, door: 150, think: .25, run: 78, back: 44, most: 230 };

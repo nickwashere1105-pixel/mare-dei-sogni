@@ -166,7 +166,7 @@ window.ANIMS = (() => {
   const CYCLE = (v) => 25 + .26 * v; // ground covered by one stride (two steps) at that speed
   const stridePower = (v) => Math.max(0, Math.min(1.12, .2 + v * .0082)) * Math.min(1, v / 14);
   function gait(o, m, run, side, back, kind) {
-    const a = stridePower(m.v), q = m.c * Math.PI * 2, sn = Math.sin(q), cs = Math.cos(q), busy = !['unarmed', 'knuckles'].includes(kind), two = ['staff', 'spear', 'greatsword', 'rifle', 'katana3'].includes(kind), fly = Math.max(0, Math.min(1, (m.v - 70) / 45));
+    const a = stridePower(m.v), q = m.c * Math.PI * 2, cs = Math.cos(q), busy = !['unarmed', 'knuckles'].includes(kind), two = ['staff', 'spear', 'greatsword', 'rifle', 'katana3'].includes(kind), fly = Math.max(0, Math.min(1, (m.v - 70) / 45));
     o.ka = o.kl = null; o.leg = 0; o.stride = 0; o.crouch = Math.min(o.crouch || 0, 2); o.amp = a; o.cyc = side ? m.c : null;
     const up = -Math.cos(2 * q - .63); o.bob = Math.max(0, -up) * a * 1.1; o.hop = Math.max(0, up) * a * (.5 + 2.1 * fly); // the weight goes down on each step; when running both feet leave the ground
     o.lean = side ? (o.lean || 0) * a + m.lean : cs * .9 * a; // from the front the hips sway instead

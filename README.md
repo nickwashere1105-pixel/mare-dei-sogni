@@ -35,10 +35,19 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 - The relay servers are free test services (EMQX, HiveMQ, Mosquitto) with no promise about uptime. All three are tried. Messages are encrypted with a key made from the room code, but the code is short: do not treat it as private. For guaranteed service, use a relay of your own and put its address in `SERVERS`
 - `node tools/stamp.js` before every release: it stamps the file names in the pages, so a browser never mixes old and new files
 
+## Speed
+How the game keeps 60 pictures a second. Nothing here changes what you see: every step was compared with the old version pixel by pixel.
+- Painted in memory first: `sprite.js` has a `Sheet` (one pirate, 48×64 plain numbers) and `PX.pen(ctx)`, which is used like a canvas but collects small opaque squares and round stamps and puts them down together. Use the pen for anything made of many `fillRect`; call `flush()` at the end (`inked` and `aloft` in `game.js` do it for you). Never one `getImageData` per picture
+- Painted once: things that never change (palms, crates, soft lights, the fist of the Elephant Gun, the poses of Gear 2) are kept on a `PX.Shelf(n)`. It forgets the oldest half, never everything at once
+- Painted ahead: a place has `steps()`, a generator that stops (`yield`) every few milliseconds. `prepare()` in `game.js` runs it while you play. Anything new that takes longer than 3 ms belongs in a step
+- The page around the game (bars, buttons, texts) is written only when a value really changes: `write(key, value, how)` in `game.js`
+- The clock: the game always moves in steps of 1/60 s. `even()` takes away the rounding of the browser, `between()` draws bodies in the right place on faster screens, `PX.ease(k)` makes a glide last the same time on every screen. In `game.js` a pressed button waits in the time of the game (`p.buffer.age`), so the pause of a hit does not eat it
+- Online: `lean()` leaves out every value that is the usual one. A new field needs a usual value of 0, or a line in `ME0`
+
 ## The admiral (in progress)
 - Done: Stage 1 (inspection), Stage 2 (test zone and tools), first half of Stage 3 (Admiral Kizuna stands, walks, hunts and has five moves)
 - `kizuna.js`: Admiral Kizuna, a character by the author of the game: only how she looks. Her frames are the author's own animation sheet, in `kizuna.png`; `CELL` says where each frame is, `POSES` which frames make a pose, `HAND` where the light starts. Also the brushes for light (`rod`, `glint`, `shine`)
-- No loading screens: `prepare()` in `game.js` builds and paints the places behind the open doors a few milliseconds per frame while you play (`steps()` in `sabaody.js`, `groundSteps` and `sceneSteps` in `sabaody-art.js`). A door only swaps them in
+- No loading screens: `prepare()` in `game.js` builds and paints the places behind the open doors a few milliseconds per frame while you play (`steps()` in `sabaody.js` and `rooms.js`, `groundSteps`, `sceneSteps` and `sharedSteps` in `sabaody-art.js`). A door only swaps them in
 - `grove13.js`: grove 13, the Abandoned District, where the Admiral arrives, and grove 50, the short road to it from the Tourist District. Both are ordinary sections of Sabaody (`sabaody-data.js`). `GROVE13.DATA` is the arena: `fixed: true` means nothing there can break and no mark stays, in any phase
 - `port.js`: the Marine port, the place of the fight: quay, piers, warehouses, containers, signal mirrors, crane. It changes with the phase of the encounter
 - `admiral-data.js`: the Admiral of Light in numbers and words: health, gates between the phases, cooldowns, combinations, dialogue, reward. Change the difficulty here

@@ -66,7 +66,7 @@ window.BOUND = (() => {
   const BEAT = .62, hopOf = (ph, up) => { const e = Math.min(ph, 1 - ph), t = 1 - clamp(e / .17, 0, 1); return { z: Math.max(0, 4 * ph * (1 - ph) - .18) * up * 1.2, sq: t ? t * t * .95 : -.3 * Math.sin((ph - .17) / .66 * PI) }; };
   // standing, moving, flying, guarding: mode comes from the state. v = vertical speed, a = facing
   function stance(mode, t, st, g) {
-    const { a, S, v = 0, land = 9 } = st, G = g.G, c = g.c, side = g.side, F = fists(g);
+    const { v = 0, land = 9 } = st, G = g.G, c = g.c, side = g.side, F = fists(g);
     if (mode === 'walk' || mode === 'run') {
       const run = mode === 'run', per = run ? .5 : .46, ph = (t / per) % 1, n = Math.floor(t / per) % 2 ? 1 : -1, b = hopOf(ph, run ? 11 : 7), arc = Math.sin(ph * PI), w = Math.cos(ph * PI) * n, l = run ? 1.35 : 1; Object.assign(F, b); F.tilt = side ? (run ? 13 : 7) : (run ? 8 : 4);
       const step = side ? 9 * l : 0; F.fR = go(g.fR, side ? c * (7 * G + step * w * G) - 0 : 0, arc * (n > 0 ? 6 : 2) * l, side ? 0 : w * 2); F.fL = go(g.fL, side ? c * (-7 * G - step * w * G) : 0, arc * (n > 0 ? 2 : 6) * l, side ? 0 : -w * 2);
@@ -134,18 +134,18 @@ window.BOUND = (() => {
   function ribbons(g, p, z, G, front, k, now, wild = 0) {
     if (k < .5) return; const t = now / 1000, vx = clamp(p.vx || 0, -170, 170), vy = clamp(p.vy || 0, -170, 170), a0 = g.globalAlpha;
     for (let i = 0; i < 4; i++) { // two low ones cross in front of the belly, two high ones stay behind the head
-      const high = i > 1; if (front && i) continue; if (!i && wild > 1) continue; const w0 = t * (1.7 + wild * 1.8) * (i % 2 ? -1 : 1) + i * 2.3, len = 46, rx = [27, 31, 24, 29][i] * G, ry = [8, 6, 9, 7][i] * G, zz = z + [-17, -9, 5, 15][i] * G + Math.sin(t * 1.3 + i) * 3, dirn = i % 2 ? -1 : 1, pt = [];
+      if (front && i) continue; if (!i && wild > 1) continue; const w0 = t * (1.7 + wild * 1.8) * (i % 2 ? -1 : 1) + i * 2.3, len = 46, rx = [27, 31, 24, 29][i] * G, ry = [8, 6, 9, 7][i] * G, zz = z + [-17, -9, 5, 15][i] * G + Math.sin(t * 1.3 + i) * 3, dirn = i % 2 ? -1 : 1, pt = [];
       for (let j = 0; j < len; j++) { const q = j / len, a = w0 - q * 2.7 * dirn, s = Math.sin(a), curl = q * q * 9; if (!i && (s > 0) !== front) continue; const th = Math.sin((.08 + q * .92) * PI) * (2.4 + (i % 2) * .6) * (1 - q * .35); if (th < 1.1) continue; pt.push([p.x + Math.cos(a) * rx * (1 + q * .15) - vx * .12 * q, p.y + (i ? -Math.abs(s) : s) * ry - vy * .12 * q - zz - q * 8 + Math.sin(q * 9 - t * 6 + i) * (1 + q * 2.6) - Math.sin(q * 4) * curl * .3, th]); }
       g.globalAlpha = a0 * (front ? .6 : .9); for (const [d, c] of [[1, '#93a2c0'], [0, '#dfe7f3']]) { g.fillStyle = c; for (const [x, y, th] of pt) { const n = Math.round(th) + d; g.fillRect(Math.round(x - n / 2), Math.round(y - n / 2) + d, n, n); } } g.fillStyle = '#ffffff'; for (const [x, y, th] of pt) { const n = Math.max(1, Math.round(th) - 1); g.fillRect(Math.round(x - n / 2), Math.round(y - th / 2), n, Math.max(1, n - 1)); } } g.globalAlpha = a0;
   }
   // Q = parts of the normal pirate (head, hair, wings, tail, weapon), F = frame. top(fn) draws over the enemies
   function draw(E) {
-    const { ctx, top, p, Q, F, g, dir, now, armed } = E, { k, S, G, side, c, up } = g, by = {}; for (const q of Q.list) by[q.n] = q; if (!buf) { buf = document.createElement('canvas'); buf.width = BW; buf.height = BH; bx = buf.getContext('2d'); }
+    const { top, p, Q, F, g, now, armed } = E, ctx = PX.pen(E.ctx), { k, S, G, side, c, up } = g, by = {}; for (const q of Q.list) by[q.n] = q; if (!buf) { buf = document.createElement('canvas'); buf.width = BW; buf.height = BH; bx = buf.getContext('2d'); }
     const K = Q.look, lk = E.look, tone = PX.shade, f = Q.flip ? -1 : 1, sq = F.sq || 0, W = Math.max(7, Math.round(g.W * (1 + .13 * sq))), H = Math.max(8, Math.round(g.H * (1 - .15 * sq))), hip = g.hip * (1 - .36 * Math.max(0, sq)) + (sq < 0 ? -sq * 2 : 0), Z = F.z || 0, T = (F.tilt || 0) * PI / 180, tc = Math.cos(T), ts = Math.sin(T), u = up ? -1 : 1;
     // a point of the trunk: dx sideways, dz above the hips
     const on = (dx, dz) => (side ? { x: dx * tc + dz * ts * c, y: 0, z: hip + dz * tc - dx * ts * c } : { x: dx, y: ts * dz * .5 * u, z: hip + dz * (1 - .3 * Math.abs(ts)) }), scr = (q) => [q.x, q.y - q.z - Z];
     const fem = E.gender === 'fem', cloth = K.sleeve, hk = F.hk ?? 1, C = { key: `${K.skin}${cloth}${K.pants}${fem ? 1 : 0}${lk.clothes}`, skin: K.skin, cloth: lk.clothes === 'shirt' ? '#e8e4d8' : cloth, stripes: lk.clothes === 'shirt' ? E.stripe : null, belt: lk.trimHex || '#c8a030', band: fem ? (lk.clothes === 'vest' || lk.clothes === 'shirt' ? '#e8e4d8' : tone(cloth, .12)) : null, tone }, q = { skin: K.skin, tone, shoe: K.shoe, armed };
-    const b = bx; b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, BW, BH); b.translate(BX, BY); b.imageSmoothingEnabled = false;
+    const b = PX.pen(bx); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, BW, BH); b.translate(BX, BY); b.imageSmoothingEnabled = false;
     const sR = on(g.R.x, g.R.z - g.hip), sL = on(g.L.x, g.L.z - g.hip), SH = { R: sR, L: sL }, ra = g.ra || lerp(2, 5.4, k) * G, rf = g.rf || lerp(2, 7.2, k) * G, PAL = { skin: armed ? '#241a2c' : HK, tone: armed ? atone : htone };
     const part = (n, pos, extra = 0) => { const P = by[n]; if (!P) return; const A = (by[n.replace('B', '')] || P).at, [x, y] = scr(pos); b.save(); b.translate(Math.round(x), Math.round(y)); if (extra) b.rotate(extra); b.scale(f, 1); b.drawImage(P.c, Math.round(-A[0] * S), Math.round(-A[1] * S), 48 * S, 64 * S); b.restore(); };
     const arm = (n, d, e) => { const a0 = scr(SH[n]), b0 = [e.h.x, e.h.y - e.h.z - Z], far = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), l = g.arm || 24 * G, comp = e.comp || 0, dirn = e.a != null ? e.a : side ? (c > 0 ? 0 : PI) : up ? -PI / 2 : PI / 2, fat = e.fat || 1; let el = null;
@@ -169,10 +169,10 @@ window.BOUND = (() => {
     part('head', headAt, ht); hair(true);
     if (!side && !up) { if (F.L && !inFront(F.L) && !F.back) arm('L', b, F.L); } if (F.R && !back(F.R) && !up && !inFront(F.R) && !(!side && F.R.back)) arm('R', b, F.R);
     if (E.tint) { b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.fillStyle = E.tint; b.fillRect(0, 0, BW, BH); b.globalCompositeOperation = 'source-over'; }
-    const X = Math.round(p.x), Y = Math.round(p.y), zz = hip + H * .75 + Z; const smoke = E.steam || ribbons; smoke(ctx, p, zz, G, false, k * (F.hk ?? 1), now, F.power || 0, g); if (E.alpha != null) ctx.globalAlpha = E.alpha; ctx.drawImage(buf, X - BX, Y - BY); ctx.globalAlpha = 1; smoke(ctx, p, zz, G, true, k * (F.hk ?? 1), now, F.power || 0, g);
+    b.flush(); const X = Math.round(p.x), Y = Math.round(p.y), zz = hip + H * .75 + Z; const smoke = E.steam || ribbons; smoke(ctx, p, zz, G, false, k * (F.hk ?? 1), now, F.power || 0, g); if (E.alpha != null) ctx.globalAlpha = E.alpha; ctx.drawImage(buf, X - BX, Y - BY); ctx.globalAlpha = 1; smoke(ctx, p, zz, G, true, k * (F.hk ?? 1), now, F.power || 0, g);
     for (const n of ['L', 'R']) if (inFront(F[n])) top((d) => { d.save(); d.translate(X, Y); arm(n, d, F[n]); d.restore(); });
     if (F.polys) top((d) => { d.save(); d.translate(X, Y); for (const o of F.polys) SNAKE.cord(d, scr(SH[o.n]), o, { ra, rf, G, q, PAL, armed, S }); d.restore(); });
-    if (F.tense > .3) strain(ctx, X, Y - zz + 6, F.tense, now, F.power ? 1 : 0);
+    if (F.tense > .3) strain(ctx, X, Y - zz + 6, F.tense, now, F.power ? 1 : 0); ctx.flush();
   }
   // wings of the Lunarians, the Seraphim and the people of the sky, grown with the body: long feathers in two rows, outlined, beating with the flight
   function feathers(g, x, y, sg, [c0, c1, c2, n0], z, now, w, beat) { const n = Math.round(n0 * z * w), fl = Math.sin(now / 300) * .8 + beat * 2.4, A = []; for (let i = 0; i < n; i++) { const k = i / n, top = -Math.sin(k * 2.1) * 17 * z * (n0 > 30 ? 1 : .7) - k * fl * 3, len = (7 + Math.sin(k * PI * .92) * 17) * z * (n0 > 30 ? 1 : .65) * (i % 5 === 4 ? .84 : 1) + (i % 5) * .5; A.push([Math.round(x + sg * i), Math.round(y + top), Math.max(2, Math.round(len))]); } g.fillStyle = OUT; for (const [X, Y, l] of A) g.fillRect(X - 1, Y - 1, 3, l + 2); A.forEach(([X, Y, l], i) => { g.fillStyle = i % 5 === 4 ? c2 : c0; g.fillRect(X, Y, 1, l); g.fillStyle = i % 5 === 4 ? c0 : c1; g.fillRect(X, Y, 1, Math.max(1, Math.round(l * .16))); g.fillStyle = c2; g.fillRect(X, Y + Math.round(l * .46), 1, 1); if (i % 5 < 2) { g.fillStyle = c1; g.fillRect(X, Y + Math.round(l * .6), 1, Math.round(l * .22)); } }); }

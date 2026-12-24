@@ -3,7 +3,7 @@
 // ARENA is all the encounter needs to know: centre, radius, gate, where everybody stands. One tile is about a metre: the ring is 58 wide, the whole place 120 × 100.
 'use strict';
 window.ARENA = (() => {
-  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, hypot, round, floor, abs, max, min, PI } = Math, ID = 'sab-ruins';
+  const { T, TS } = PLACES, M = SABAODYMAP, A = SABAODYART, { Sheet, P } = A, { sin, cos, round, floor, abs, max, min, PI } = Math, ID = 'sab-ruins';
   const CX = 60, CY = 44, R = 29, GATE = { x0: 57, x1: 62, y: 73 }, px = (v) => v * TS + 8, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
   const DATA = { place: ID, x: px(CX), y: px(CY), r: (R - .6) * TS, gate: Array.from({ length: GATE.x1 - GATE.x0 + 1 }, (_, i) => ({ x: px(GATE.x0 + i), y: px(GATE.y) })), boss: { x: px(CX), y: px(CY - 12) }, players: [0, 1, 2, 3, 4].map((i) => ({ x: px(CX + [0, -3, 3, 0, 5][i]), y: px(CY + [18, 19, 19, 21, 20][i]) })) };
 
@@ -27,7 +27,7 @@ window.ARENA = (() => {
 
   // ================= the shape =================
   function make() {
-    const B = M.board(120, 100), { rect, road, trunk, set } = B, FX = [], WRECK = [], ring = (r, a) => [CX + cos(a) * r, CY + sin(a) * r];
+    const B = M.board(120, 100), { rect, road, trunk, set } = B, WRECK = [], ring = (r, a) => [CX + cos(a) * r, CY + sin(a) * r];
     B.land(CX, CY, 38, 35, .92); B.land(CX, 86, 24, 12, .9); B.land(22, 74, 17, 14, .88); B.land(99, 74, 16, 14, .88); B.land(15, 34, 9, 8, .8);
     B.disc(CX, CY, R + 1, T.STREET); B.disc(CX, CY, 11, T.FLOOR); for (let i = 0; i < 6; i++) B.disc(...ring(21, i * PI / 3 + PI / 6), 3.4, T.FLOOR);
     const street = (t) => (t < 2 ? T.BRIDGE : t === T.GRASS || t === T.SAND ? T.STREET : null); road([[CX, 70], [CX, 84], [CX, 94]], 6, street); road([[CX, 86], [40, 82], [24, 78]], 4, street); road([[CX, 86], [80, 82], [97, 78]], 4, street);
@@ -45,11 +45,11 @@ window.ARENA = (() => {
     const cover = [...Array.from({ length: 6 }, (_, i) => [...ring(17, i * PI / 3), 'pillar']), ...Array.from({ length: 8 }, (_, i) => [...ring(23.5, i * PI / 4 + .2), 'barricade']), ...[[-22, -6], [22, 5], [-9, 23], [11, -24]].map(([x, y]) => [CX + x, CY + y, 'stack']), ...[[-20, -5], [21, 7], [-11, 24]].map(([x, y]) => [CX + x, CY + y, 'crate']), [55, 79, 'barricade'], [65, 80, 'barricade'], [52, 88, 'crate'], [68, 88, 'stack']].map(([x, y, k]) => [round(x), round(y), k]);
     const O = M.finish(ID, B, { spawn: [CX, 91], decor: { horizon: 9, lamps: [[56, 82], [64, 76]], islets: [[6, 22], [112, 30], [4, 90], [116, 92]], stones: Array.from({ length: 26 }, (_, i) => ring(6 + rnd(i) * 21, rnd(i * 7) * 6.28).map(round)), bits: [[50, 84, 'cart'], [70, 84, 'fishbox']], clusters: [[27, 27, 6], [93, 27, 6], [20, 60, 6], [100, 60, 5], [40, 86, 5], [80, 86, 5], [60, 12, 6]], springs: [[45, 40, 18], [75, 40, 18], [60, 60, 12], [50, 28, 18], [70, 28, 18], [40, 52, 12], [80, 52, 12], [60, 84, 18], [22, 80, 18], [98, 80, 18]] },
       props: [{ kind: 'beacon', x: px(54), y: px(90), r: 7, label: 'Rest at the campfire' }, M.post(64, 90, 'By order of the Marines: this grove is closed. Everybody must leave.'), M.look(22, 85, 'A bed, still made. They left in a hurry.'), M.look(98, 85, 'Plates on the table. The soup is cold.')], breaks: M.things(cover), stones: M.rocks([[45, 88, 9], [75, 87, 13], [34, 78, 9], [87, 79, 8]]) });
-    const paint = O.paint; O.arena = DATA; O.dev = true; O.blocks = WRECK; O.paint = function (g) {
-      paint.call(this, g); scars(g); const L = this.art.sprites, add = (o, x, y, base = y, tall = false) => L.push({ c: o.c, x: round(x - o.ox), y: round(y - o.oy), w: o.c.width, h: o.c.height, base, a: 1, tall });
-      WRECK.forEach((b, i) => add(wreck(b, i + 1), b.x * TS + 2, (b.y + b.h) * TS, (b.y + b.h) * TS - 2, true)); WALL.forEach(([x, y, w], i) => add(stump(w * TS, i * 1.7), x * TS, (y + 1) * TS)); for (const [x, y, k] of [[19, 84, 'bed'], [25, 84, 'shelf'], [24, 86, 'table'], [95, 84, 'shelf'], [101, 84, 'bed'], [97, 85, 'table']]) add(furniture(k), px(x), px(y) + 6);
-      [[12, 9], [40, 9], [82, 10], [110, 12], [116, 60], [4, 72]].forEach(([x, y], i) => add(warship(i & 1), px(x), px(y))); this.art = mood(this.art);
-    };
+    const paint = O.paint, steps = O.steps, more = []; O.arena = DATA; O.dev = true; O.blocks = WRECK; { const add = (f, ...at) => more.push([f, ...at]); // what stands here besides the usual things: [who makes the picture, x, y, base, tall]
+      WRECK.forEach((b, i) => add(() => wreck(b, i + 1), b.x * TS + 2, (b.y + b.h) * TS, (b.y + b.h) * TS - 2, true)); WALL.forEach(([x, y, w], i) => add(() => stump(w * TS, i * 1.7), x * TS, (y + 1) * TS)); for (const [x, y, k] of [[19, 84, 'bed'], [25, 84, 'shelf'], [24, 86, 'table'], [95, 84, 'shelf'], [101, 84, 'bed'], [97, 85, 'table']]) add(() => furniture(k), px(x), px(y) + 6);
+      [[12, 9], [40, 9], [82, 10], [110, 12], [116, 60], [4, 72]].forEach(([x, y], i) => add(() => warship(i & 1), px(x), px(y))); }
+    O.steps = function* () { yield* steps.call(this); this.more = yield* A.makeSteps(more); };
+    O.paint = function (g) { const M = this.more || A.make(more); this.more = null; paint.call(this, g); scars(g); this.art.sprites.push(...M); this.art = mood(this.art); };
     // furniture stops the feet
     for (const [x, y] of [[19, 84], [25, 84], [24, 86], [95, 84], [101, 84], [97, 85]]) O.obstacles.push({ x: px(x), y: px(y), r: 9, kind: 'decor' });
     return O;

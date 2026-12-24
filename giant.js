@@ -3,7 +3,7 @@
 // lit from above in four tones and inked line by line, at the exact size needed. Every size is painted once and kept.
 'use strict';
 window.GIANT = (() => {
-  const OUT = '#16110d', CACHE = new Map(), mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const OUT = '#16110d', CACHE = new PX.Shelf(260), mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // shapes = [{ x, y, rx, ry, rot, p, c, flat }] in pixels, painted in order; every shape gets its own ink line, the whole gets a dark outline
   function model(w, h, shapes, tone, marks = []) {
     const c = mk(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, own = new Int16Array(w * h).fill(-1), hex = (s) => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -17,10 +17,10 @@ window.GIANT = (() => {
       }
     });
     g.putImageData(im, 0, 0); for (const [x0, y0, x1, y1, col] of marks) { g.fillStyle = col; const n = Math.max(1, Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n); if (own[y * w + x] >= 0) g.fillRect(x, y, 1, 1); } }
-    const e = g.getImageData(0, 0, w, h), s = e.data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && own[y * w + x] >= 0; g.fillStyle = OUT; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x, y, 1, 1);
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && own[y * w + x] >= 0; g.fillStyle = OUT; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x, y, 1, 1);
     return c;
   }
-  const kept = (key, f) => { let c = CACHE.get(key); if (!c) { if (CACHE.size > 260) CACHE.clear(); c = f(); CACHE.set(key, c); } return c; };
+  const kept = (key, f) => { let c = CACHE.get(key); if (!c) { c = f(); CACHE.set(key, c); } return c; };
   // view: side (knuckles to the right), front (coming at you), back (going away)
   function fistArt(n, view, skin, tone) {
     return kept(`f${n}${view}${skin}`, () => {
@@ -51,7 +51,8 @@ window.GIANT = (() => {
     });
   }
   const disc = (r, c) => kept(`d${r}${c}`, () => { const n = r * 2 + 1, k = mk(n, n), g = k.getContext('2d'); g.fillStyle = c; for (let y = 0; y < n; y++) { const dy = y - r, h = Math.floor(Math.sqrt(Math.max(0, (r + .35) ** 2 - dy * dy))); g.fillRect(r - h, y, h * 2 + 1, 1); } return k; });
-  const stamp = (g, r, c, x, y) => { r = Math.max(1, Math.round(r)); g.drawImage(disc(r, c), Math.round(x) - r, Math.round(y) - r); };
+  const ROUND = [], round = (r) => ROUND[r] || (ROUND[r] = { n: r * 2 + 1, a: Array.from({ length: r * 2 + 1 }, (_, y) => r - Math.floor(Math.sqrt(Math.max(0, (r + .35) ** 2 - (y - r) ** 2)))) }); // the same disc for a pen (see sprite.js)
+  const stamp = (g, r, c, x, y) => { r = Math.max(1, Math.round(r)); x = Math.round(x) - r; y = Math.round(y) - r; if (!(g.stamp && g.stamp(round(r), c, x, y))) g.drawImage(disc(r, c), x, y); };
   // an inflated limb: P = path, w0 → w1 = thickness from the body to the wrist or ankle. bulge = air travelling along it (0-1)
   function limb(g, P, q, w0, w1, o = {}) {
     const r = (k) => { let v = w0 / 2 + (w1 - w0) / 2 * Math.min(1, k * (o.fast || 1.25)) ** (o.pow || .8); if (o.bulge != null) v += w1 * .22 * Math.exp(-(((k - o.bulge) / .13) ** 2)); return Math.max(1, v); }, n = P.length, sk = q.skin, sl = q.sleeve, cut = o.cut ?? .16, C = (k) => (k < cut ? sl : sk), step = Math.max(1, Math.floor(n / 46)), L = []; for (let i = 0; i < n; i += step) L.push(P[i]); if (L[L.length - 1] !== P[n - 1]) L.push(P[n - 1]);

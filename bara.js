@@ -97,9 +97,13 @@ window.BARA = (() => {
       if (m.ph === 'done') return; if (!m.ph) { m.ph = 'out'; m.x = [0]; g.swish(); }
       const c = Math.cos(p.face), s = Math.sin(p.face);
       if (m.ph === 'out') {
-        m.x[0] += B.speed * dt * (1 - 0.55 * m.x[0] / B.dist); const r = m.x[0] + (B.lead ? B.lead * (1 + (S - 1) * .45) : 13 * S), hx = p.x + c * r, hy = p.y + s * r; let who = null, bd = 1e9;
-        for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (Math.hypot(t.x - hx, t.y - hy) < t.r + B.size && d < bd) { bd = d; who = t; } }
-        if (who) { if (B.wide) for (const t of g.targets()) if (t !== who && Math.hypot(t.x - hx, t.y - hy) < t.r + B.wide) g.hit(t, m, p.face); g.hit(who, m, p.face); g.impact(hx, hy - 22, 1); m.ph = 'hit'; m.h = B.stop; } else if (g.solid(hx, hy)) { g.impact(hx, hy - 18, 0); m.ph = 'hit'; m.h = B.stop; } else if (m.x[0] >= B.dist) m.ph = 'back';
+        // a fast fist makes forty pixels between two pictures: what counts is the whole way it has made, not only the point where it is now. The first time that way begins at the body: nobody is too close to be hit
+        const lead = B.lead ? B.lead * (1 + (S - 1) * .45) : 13 * S, start = m.x[0] + lead, from = m.gone ? start : 0; m.gone = 1; m.x[0] += B.speed * dt * (1 - 0.55 * m.x[0] / B.dist); let r = m.x[0] + lead, who = null, bd = 1e9, wall = false;
+        for (const t of g.targets()) { const X = t.x - p.x, Y = t.y - p.y, u = clamp(X * c + Y * s, from, r), d = Math.hypot(X, Y); if (Math.hypot(X - c * u, Y - s * u) < t.r + B.size && d < bd) { bd = d; who = t; } }
+        const near = who ? (who.x - p.x) * c + (who.y - p.y) * s : 1e9, free = Math.min(r - 6, near - (who ? who.r : 0)); for (let u = start + 12; u < free; u += 12) if (g.solid(p.x + c * u, p.y + s * u)) { wall = true; who = null; r = u; break; }
+        if (who && Math.hypot(who.x - p.x - c * r, who.y - p.y - s * r) >= who.r + B.size) r = clamp(near, from, r); // it would have gone past: it stops on them
+        m.x[0] = Math.min(m.x[0], Math.max(0, r - lead)); const hx = p.x + c * r, hy = p.y + s * r;
+        if (who) { if (B.wide) for (const t of g.targets()) if (t !== who && Math.hypot(t.x - hx, t.y - hy) < t.r + B.wide) g.hit(t, m, p.face); g.hit(who, m, p.face); g.impact(hx, hy - 22, 1); m.ph = 'hit'; m.h = B.stop; } else if (wall || g.solid(hx, hy)) { g.impact(hx, hy - 18, 0); m.ph = 'hit'; m.h = B.stop; } else if (m.x[0] >= B.dist) m.ph = 'back';
       } else if (m.ph === 'hit') { m.h -= dt; if (m.h <= 0) m.ph = 'back'; }
       else { m.x[0] -= B.back * dt; if (m.x[0] <= 0) { m.x[0] = 0; m.ph = 'done'; p.t = m.wu + m.act; g.clack(); } }
       if (m.ph !== 'done') p.t = Math.min(p.t, m.wu + m.act - 0.02); return; // the move ends when the arm is home
@@ -114,7 +118,7 @@ window.BARA = (() => {
       if (!m.p2 && p.t > m.wu + m.act + .12) { m.p2 = 1; g.clack(); } return;
     }
     if (m.parts === 'festival') {
-      const L = [], K = FEST.strikes; if (!m.p1 && p.t > FEST.pop) { m.p1 = 1; for (const z of [8, 20, 34]) g.pop(p.x, p.y, z * S); }
+      const K = FEST.strikes; if (!m.p1 && p.t > FEST.pop) { m.p1 = 1; for (const z of [8, 20, 34]) g.pop(p.x, p.y, z * S); }
       const choose = (list) => { const q = list[0], w = list[1] || q, ahead = [p.x + Math.cos(p.face) * 55, p.y + Math.sin(p.face) * 55], a = q ? [q.x, q.y] : ahead, b = w ? [w.x, w.y] : ahead; m.w = [...a, ...b, ...a]; };
       if (!m.w && p.t >= m.wu - .02) { const c = g.targets().map((t) => ({ t, d: Math.hypot(t.x - p.x, t.y - p.y), a: Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - p.y, t.x - p.x) - p.face), Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.face))) })).filter((q) => q.d < B.range && (q.a < B.cone || q.d < 30)).sort((q, w) => (q.t === p.lock ? -999 : q.d) - (w.t === p.lock ? -999 : w.d)); choose(c.map((q) => q.t)); }
       if (m.w && !m.g && p.t >= FEST.gather) { m.g = 1; let b = null, bd = 42; for (const t of g.targets()) { const d = Math.hypot(t.x - m.w[0], t.y - m.w[1]); if (d < bd) { bd = d; b = t; } } if (b) { m.w[4] = b.x; m.w[5] = b.y; } } // the last blow follows a small step, not a roll

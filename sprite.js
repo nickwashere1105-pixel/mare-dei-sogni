@@ -11,31 +11,114 @@ window.PX = (() => {
   };
   const blend = (a, b, k) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = (s) => Math.round(((p >> s) & 255) + (((q >> s) & 255) - ((p >> s) & 255)) * k); return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1); };
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // ---------- a sheet of pixels in memory ----------
+  // A character is hundreds of tiny rectangles, painted again every time it moves. They are painted here, in plain memory, and a canvas receives only the finished picture:
+  // the pixels are the same a canvas would give, for a small part of the time. A colour is one number: alpha, blue, green, red, already multiplied by alpha (as canvases keep it).
+  const inks = new Map(), judge = mk(1, 1).getContext('2d');
+  function ink(c) {
+    let v = inks.get(c); if (v !== undefined) return v; if (inks.size > 6000) inks.clear();
+    const read = (from) => { judge.fillStyle = from; judge.fillStyle = c; return judge.fillStyle; }, q = read('#010203'); v = null; // null = not a colour: the one before stays
+    if (q === read('#040506')) { const m = q[0] === '#' ? [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)) : q.match(/[\d.]+/g).map(Number), A = q[0] === '#' ? 255 : Math.round((m[3] ?? 1) * 255), k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; v = A << 24 | k(m[2]) << 16 | k(m[1]) << 8 | k(m[0]); }
+    inks.set(c, v); return v;
+  }
+  class Sheet {
+    constructor() { this.px = new Int32Array(W * H); this.ink = -16777216; this.wipe(); }
+    wipe() { this.px.fill(0); this.x0 = W; this.y0 = H; this.x1 = this.y1 = 0; } // x0…y1 = the part that has been painted
+    set fillStyle(c) { const v = ink(c); if (v !== null) this.ink = v; }
+    clearRect(x, y, w, h) { const X = Math.min(W, x + w), Y = Math.min(H, y + h), px = this.px; if (x < 0) x = 0; for (y = Math.max(0, y); y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = 0; }
+    fillRect(x, y, w, h) {
+      if (h % 1) { const e = (Math.floor(Math.fround(y + Math.fround(h)) * 65536) + 128) >> 8, f = e >> 8; if (f > y) { this.fillRect(x, y, w, f - y); this.veil(x, f, w, e & 255); } else this.veil(x, y, w, (e & 255) - 1); return; } // only flames end in the middle of a pixel
+      let X = x + w, Y = y + h; if (x < 0) x = 0; if (y < 0) y = 0; if (X > W) X = W; if (Y > H) Y = H; if (!(X > x && Y > y)) return;
+      if (x < this.x0) this.x0 = x; if (y < this.y0) this.y0 = y; if (X > this.x1) this.x1 = X; if (Y > this.y1) this.y1 = Y;
+      const px = this.px, c = this.ink; if (c >>> 24 < 255) { for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = lay(c, px[i]); return; }
+      for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = c;
+    }
+    veil(x, y, w, k) { const c = this.ink, m = (s) => (((c >>> s & 255) * (k + 1)) >> 8) << s; if (k <= 0) return; this.ink = m(24) | m(16) | m(8) | m(0); this.fillRect(x, y, w, 1); this.ink = c; } // a row covered only in part
+  }
+  const lay = (c, d) => { const k = 256 - (c >>> 24); return (c + (((d >>> 24) * k >> 8) << 24 | ((d >>> 16 & 255) * k >> 8) << 16 | ((d >>> 8 & 255) * k >> 8) << 8 | (d & 255) * k >> 8)) | 0; };
+  // from a sheet to the pixels of a picture (there the colours are not multiplied by alpha). line = with the dark line around everything, flip = seen in a mirror
+  const OUT = 0xff0d1116 | 0, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return a << 24 | u(16) << 16 | u(8) << 8 | u(0); };
+  function develop(q, out, line, flip) {
+    const px = q.px, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); out.fill(0);
+    for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
+  }
+  // ---------- a shelf ----------
+  // Keeps what has been painted. When it is full, what nobody has asked for in a long time goes away and the rest stays: emptying it all at once made everything be painted again in the same second.
+  class Shelf {
+    constructor(n) { this.n = n; this.near = new Map(); this.far = new Map(); }
+    get(k) { let v = this.near.get(k); if (v !== undefined) return v; v = this.far.get(k); if (v !== undefined) this.set(k, v); return v; }
+    set(k, v) { if (this.near.size >= this.n) { this.far = this.near; this.near = new Map(); } this.near.set(k, v); }
+    get size() { return this.near.size + this.far.size; }
+  }
+  // ---------- a pen ----------
+  // The bodies of Gear 4 and Gear 5 are hundreds of round stamps and little rectangles on one canvas. A pen is used like that canvas, but it collects stamps and rectangles in memory
+  // and hands them over together, just before something else (a picture, a cut, a colour over everything) goes on top. Whatever it cannot do exactly the same way, it leaves to the canvas.
+  const SLIDES = new Map(), whole = (v) => (v | 0) === v;
+  function slide(w, h) { const k = w * 4096 + h; let q = SLIDES.get(k); if (q) return q; if (SLIDES.size > 60) SLIDES.clear(); const c = mk(w, h), im = new ImageData(w, h); q = { c, g: c.getContext('2d', { willReadFrequently: true }), im, px: new Int32Array(im.data.buffer) }; SLIDES.set(k, q); return q; }
+  class Pen {
+    constructor(ctx) { this.ctx = ctx; this.W = ctx.canvas.width; this.H = ctx.canvas.height; this.px = new Int32Array(this.W * this.H); this.past = []; this.col = '#000000'; this.ink = -16777216; this.tx = this.ty = 0; this.sx = this.sy = 1; this.still = this.solid = true; this.cut = false; this.none(); }
+    none() { this.x0 = this.W; this.y0 = this.H; this.x1 = this.y1 = 0; }
+    // still = the canvas is only moved by whole pixels (or mirrored): then a stamp in memory is the same as a stamp there. solid = nothing is see-through
+    at(a, b, c, d, e, f) { this.sx = a; this.sy = d; this.tx = e; this.ty = f; this.still = !b && !c && (a === 1 || a === -1) && (d === 1 || d === -1) && whole(e) && whole(f); }
+    begin() { const m = this.ctx.getTransform(); this.at(m.a, m.b, m.c, m.d, m.e, m.f); this.solid = this.ctx.globalAlpha === 1 && this.ctx.globalCompositeOperation === 'source-over'; return this; }
+    get fillStyle() { return this.col; }
+    set fillStyle(c) { const v = ink(c); if (v !== null) { this.col = c; this.ink = v; } }
+    get globalAlpha() { return this.ctx.globalAlpha; }
+    set globalAlpha(v) { this.ctx.globalAlpha = v; this.solid = this.ctx.globalAlpha === 1 && this.ctx.globalCompositeOperation === 'source-over'; }
+    get globalCompositeOperation() { return this.ctx.globalCompositeOperation; }
+    set globalCompositeOperation(v) { this.ctx.globalCompositeOperation = v; this.solid = this.ctx.globalAlpha === 1 && v === 'source-over'; }
+    set imageSmoothingEnabled(v) { this.ctx.imageSmoothingEnabled = v; }
+    save() { this.past.push([this.sx, this.sy, this.tx, this.ty, this.still, this.solid, this.col, this.ink, this.cut]); this.cut = false; this.ctx.save(); }
+    restore() { if (this.cut) this.flush(); const q = this.past.pop(); if (q) [this.sx, this.sy, this.tx, this.ty, this.still, this.solid, this.col, this.ink, this.cut] = q; this.ctx.restore(); }
+    setTransform(a, b, c, d, e, f) { this.at(a, b, c, d, e, f); this.ctx.setTransform(a, b, c, d, e, f); }
+    translate(x, y) { this.tx += this.sx * x; this.ty += this.sy * y; if (this.still) this.still = whole(this.tx) && whole(this.ty); this.ctx.translate(x, y); }
+    scale(x, y) { if ((x !== 1 && x !== -1) || (y !== 1 && y !== -1)) this.still = false; this.sx *= x; this.sy *= y; this.ctx.scale(x, y); }
+    rotate(a) { if (a) this.still = false; this.ctx.rotate(a); }
+    clip(...a) { this.flush(); this.cut = true; this.ctx.clip(...a); }
+    fillRect(x, y, w, h) {
+      if (!this.still || !this.solid || this.ink >>> 24 !== 255 || !whole(x) || !whole(y) || !whole(w) || !whole(h) || w < 0 || h < 0) { this.flush(); this.ctx.fillStyle = this.col; this.ctx.fillRect(x, y, w, h); return; }
+      let X = this.sx > 0 ? this.tx + x : this.tx - x - w, Y = this.sy > 0 ? this.ty + y : this.ty - y - h, X1 = X + w, Y1 = Y + h; if (X < 0) X = 0; if (Y < 0) Y = 0; if (X1 > this.W) X1 = this.W; if (Y1 > this.H) Y1 = this.H; if (X >= X1 || Y >= Y1) return;
+      if (X < this.x0) this.x0 = X; if (Y < this.y0) this.y0 = Y; if (X1 > this.x1) this.x1 = X1; if (Y1 > this.y1) this.y1 = Y1; const px = this.px, c = this.ink, W = this.W; for (; Y < Y1; Y++) for (let i = Y * W + X, e = Y * W + X1; i < e; i++) px[i] = c;
+    }
+    // a round stamp: q = { n: size, a: where each row begins }, the same on the left and on the right. false = it cannot be done here, use a picture
+    stamp(q, c, x, y) {
+      const v = ink(c), n = q.n, a = q.a; if (!this.still || !this.solid || v === null || v >>> 24 !== 255) return false; const W = this.W, H = this.H, px = this.px, X = this.sx > 0 ? this.tx + x : this.tx - x - n, Y = this.sy > 0 ? this.ty + y : this.ty - y - n; if (X >= W || Y >= H || X + n <= 0 || Y + n <= 0) return true;
+      if (X < this.x0) this.x0 = X < 0 ? 0 : X; if (Y < this.y0) this.y0 = Y < 0 ? 0 : Y; if (X + n > this.x1) this.x1 = X + n > W ? W : X + n; if (Y + n > this.y1) this.y1 = Y + n > H ? H : Y + n;
+      for (let r = Y < 0 ? -Y : 0, R = Math.min(n, H - Y); r < R; r++) { const o = (Y + r) * W; let i = X + a[r], e = X + n - a[r]; if (i < 0) i = 0; if (e > W) e = W; for (i += o, e += o; i < e; i++) px[i] = v; } return true;
+    }
+    flush() {
+      const { x0, y0, x1, y1, W, px, ctx } = this, w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return; this.none(); const w2 = (w + 31) & ~31, q = slide(w2, (h + 31) & ~31); q.px.fill(0);
+      for (let y = 0; y < h; y++) { const o = (y0 + y) * W; q.px.set(px.subarray(o + x0, o + x1), y * w2); px.fill(0, o + x0, o + x1); } q.g.putImageData(q.im, 0, 0);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(q.c, x0, y0); ctx.restore();
+    }
+  }
+  for (const m of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'ellipse', 'rect', 'quadraticCurveTo', 'bezierCurveTo']) Pen.prototype[m] = function (...a) { this.ctx[m](...a); };
+  for (const m of ['fill', 'stroke', 'drawImage', 'clearRect', 'fillText']) Pen.prototype[m] = function (...a) { this.flush(); if (m[0] === 'f') this.ctx.fillStyle = this.col; this.ctx[m](...a); };
+  for (const m of ['strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign']) Object.defineProperty(Pen.prototype, m, { get() { return this.ctx[m]; }, set(v) { this.ctx[m] = v; } });
+  const pens = new WeakMap(), pen = (ctx, fresh) => { if (ctx instanceof Pen) return ctx; let q = fresh ? null : pens.get(ctx); if (!q || q.W !== ctx.canvas.width || q.H !== ctx.canvas.height) pens.set(ctx, q = new Pen(ctx)); return q.begin(); };
+  const film = new ImageData(W, H), film32 = new Int32Array(film.data.buffer);
   const buf = mk(W, H), bx = buf.getContext('2d', { willReadFrequently: true });
-  const fx = mk(W, H), fxx = fx.getContext('2d');
-  let C = bx; const C0 = bx;
+  const fx = mk(W, H), fxx = fx.getContext('2d', { willReadFrequently: true });
+  const body = new Sheet(), glow = new Sheet(); // the character, and the sparks around it (they have no dark line)
+  let C = body;
   // ---------- separate body parts ----------
   // The same drawing code can paint every part on its own canvas: part('armR') says where the next pixels go. Nothing happens in a normal draw.
   // headB and torsoB are what hangs behind head and torso (long hair, wings, tail, coat): they always follow them.
   let PB = null; const POOL = [{}, {}];
-  function part(n) { if (!PB) return; let q = PB.all[n]; if (!q) { const c = mk(W, H); q = PB.all[n] = { n, c, x: c.getContext('2d', { willReadFrequently: true }) }; } if (!PB.used[n]) { PB.used[n] = 1; q.x.clearRect(0, 0, W, H); } PB.order = PB.order.filter((v) => v !== n); PB.order.push(n); C = q.x; }
+  function part(n) { if (!PB) return; const q = PB.all[n] || (PB.all[n] = new Piece(n)), L = PB.order; if (!PB.used[n]) { PB.used[n] = 1; q.sheet.wipe(); q.old = q.dull = true; L.push(n); } else if (L[L.length - 1] !== n) { L.splice(L.indexOf(n), 1); L.push(n); } C = q.sheet; }
+  // one part: its sheet, and the pixels and the canvas that are made of it only when somebody asks (often nobody does)
+  class Piece {
+    constructor(n) { this.n = n; this.sheet = new Sheet(); this.dull = this.old = true; this.film = this.cv = this.cx = null; }
+    get px() { if (!this.film) { this.film = new ImageData(W, H); this.film32 = new Uint32Array(this.film.data.buffer); } if (this.dull) { this.dull = false; develop(this.sheet, new Int32Array(this.film.data.buffer), true); } return this.film32; }
+    get x() { if (!this.cv) { this.cv = mk(W, H); this.cx = this.cv.getContext('2d', { willReadFrequently: true }); } if (this.old) { this.px; this.old = false; this.cx.putImageData(this.film, 0, 0); } return this.cx; }
+    get c() { this.x; return this.cv; }
+  }
   const P = (x, y, w = 1, h = 1, c) => { if (c) C.fillStyle = c; C.fillRect(Math.round(x), Math.round(y), w, h); };
   const line = (x0, y0, ang, len, c, th = 1, start = 0) => {
     const ca = Math.cos(ang), sa = Math.sin(ang); C.fillStyle = c;
     for (let i = start; i <= len; i += 0.5) C.fillRect(Math.round(x0 + ca * i - (th - 1) / 2), Math.round(y0 + sa * i - (th - 1) / 2), th, th);
   };
-  const seg = (x0, y0, x1, y1, c, th) => line(x0, y0, Math.atan2(y1 - y0, x1 - x0), Math.hypot(x1 - x0, y1 - y0), c, th);
   const D = Math.PI / 180;
-
-  const OUT = '#16110d';
-  function outline(bx = C0) {
-    const im = bx.getImageData(0, 0, W, H), d = im.data, o = new Uint8ClampedArray(d);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4; if (d[i + 3]) continue;
-      if ((x > 0 && d[i - 1]) || (x < W - 1 && d[i + 7]) || (y > 0 && d[i - W * 4 + 3]) || (y < H - 1 && d[i + W * 4 + 3])) { o[i] = 22; o[i + 1] = 17; o[i + 2] = 13; o[i + 3] = 255; }
-    }
-    im.data.set(o); bx.putImageData(im, 0, 0);
-  }
 
   // ---------- poses ----------
   // offsets for the weapon hand (r) and other hand (l) relative to their shoulders; ang = weapon angle (deg); dx positive = outward/forward
@@ -153,7 +236,8 @@ window.PX = (() => {
   let flameRace = '', flameT = 0;
   function flameAt(x, y, z = 1) { const C2 = flameRace === 'seraphim' ? ['#1a0a14', '#7a1220', '#ff5a3a'] : ['#ff7a1a', '#ffb02a', '#fff0a0']; for (let i = 0; i < 11; i++) { const k = i - 5, h = 13 * z - Math.abs(k) * 1.6 + Math.sin(flameT / 70 + i * 1.9) * 2.4; P(x + k, y - h, 1, h, C2[0]); if (Math.abs(k) < 4) P(x + k, y - h * 0.65, 1, h * 0.65, C2[1]); if (Math.abs(k) < 2) P(x + k, y - h * 0.35, 1, h * 0.35, C2[2]); } }
 
-  function draw(ctx, s, o = {}) {
+  // paints a character in memory, and says what is needed to show it. Then place() or stand() shows it. draw = both together
+  function paint(s, o = {}) {
     flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
     const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
@@ -166,7 +250,7 @@ window.PX = (() => {
     if (o.mem && styled) ps = ANIMS.blend(o.mem, ps, p + ':' + (p === 'attack' ? o.clip : ''), o.now);
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
-    C = bx; if (!PB) bx.clearRect(0, 0, W, H); fxx.clearRect(0, 0, W, H); part('torsoB');
+    C = body; if (!PB) body.wipe(); part('torsoB');
     const skinList = CC.LOOK.skin.concat(CC.LOOK.skinTide, CC.LOOK.skinOni || []);
     const skin0 = s.form === 'leopard' ? '#e0a83a' : skinList[lk.skin] || skinList[1], skin = g2 ? blend(skin0, '#e8402e', .4 * g2) : skin0, // Gear 2: the blood runs faster
       skinD = shade(skin, -0.2), skinL = shade(skin, 0.15);
@@ -276,7 +360,7 @@ window.PX = (() => {
 
     // ---------- legs ----------
     const legC = lk.clothes === 'coat' || lk.clothes === 'jacket' ? pants : pants;
-    const kickF = ps.kick || 0, bodyDir = back ? -1 : 1, legR = back ? 'L' : 'R', legL = back ? 'R' : 'L', leg = (x, y, a, n, c, w) => { part('leg' + legR); line(x, y, a, n - (PB ? 2 : 0), c, w); if (PB) { if (cutAt['leg' + legR]) { line(x, y, a, 1.5, shade(c, 0.3), w); line(x - Math.cos(a), y - Math.sin(a), a, 1, HOLE, w); } PB.at['leg' + legR] = [x + Math.cos(a) * n / 2, y + Math.sin(a) * n / 2]; PB.at['foot' + legR] = [x + Math.cos(a) * n, y + Math.sin(a) * n]; part('foot' + legR); } P(x + Math.cos(a) * n - 1, y + Math.sin(a) * n - 1, 3, 2, shoe); };
+    const kickF = ps.kick || 0, legR = back ? 'L' : 'R', legL = back ? 'R' : 'L', leg = (x, y, a, n, c, w) => { part('leg' + legR); line(x, y, a, n - (PB ? 2 : 0), c, w); if (PB) { if (cutAt['leg' + legR]) { line(x, y, a, 1.5, shade(c, 0.3), w); line(x - Math.cos(a), y - Math.sin(a), a, 1, HOLE, w); } PB.at['leg' + legR] = [x + Math.cos(a) * n / 2, y + Math.sin(a) * n / 2]; PB.at['foot' + legR] = [x + Math.cos(a) * n, y + Math.sin(a) * n]; part('foot' + legR); } P(x + Math.cos(a) * n - 1, y + Math.sin(a) * n - 1, 3, 2, shoe); };
     // cut ends of a standing leg, and its shoe on the foot's own canvas
     const legEnds = (sd, x0, x1, up) => { const c = shade(legC, 0.35); if (cutAt['leg' + sd]) { P(x0, legTop + 1, L.lw, 1, c); P(x0, legTop, L.lw, 1, HOLE); } PB.at['leg' + sd] = [(x0 + x1 + L.lw) / 2, legTop + L.legLen / 2]; PB.at['foot' + sd] = [x1 + 1, gy - 2 - up]; if (cutAt['foot' + sd]) { P(x1, gy - 5 - up, L.lw, 1, c); P(x1, gy - 4 - up, L.lw, 1, HOLE); C.clearRect(x1 - 1, gy - 3 - up, L.lw + 3, 4); } part('foot' + sd); if (cutAt['foot' + sd]) P(x1, gy - 3 - up, L.lw, 1, HOLE); };
     if (side) {
@@ -471,11 +555,9 @@ window.PX = (() => {
     part('handR');
     if (!back) tipPt = weapon(kind, rh[0], rh[1] - (ps.back ? 0 : 0), wAng, daggersOther, s.blades);
 
-    if (PB) { for (const n of PB.order) outline(PB.all[n].x); C = bx; return { flip: dir === 3 }; }
-    outline();
-
+    if (PB) { C = body; return { flip: dir === 3 }; }
     // ---------- effects (no outline) ----------
-    C = fxx;
+    C = glow; glow.wipe();
     const fxk = ps.fx, ox = out;
     if (fxk === 'arc' || fxk === 'arcwide') { const r = fxk === 'arcwide' ? 18 : 14; for (let a = -80; a <= 60; a += 6) { const aa = (back ? 180 - a : a) * D; P(shR[0] + Math.cos(aa) * r, shR[1] + Math.sin(aa) * r, 1, 1, a % 12 ? 'rgba(255,255,255,.55)' : '#ffffff'); } }
     if (fxk === 'streak') for (let i = 0; i < 22; i += 1) P(shR[0] + ox * (2 + i), shR[1] + 2, 1, 1, i % 3 ? 'rgba(220,240,255,.7)' : '#fff');
@@ -488,25 +570,36 @@ window.PX = (() => {
     if (fxk === 'shot' && tipPt && ps.u < 1.5 && kind !== 'slingshot') { const [mx, my] = tipPt; P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 3, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); }
     if (fxk === 'tip' && tipPt) P(tipPt[0] + ox * 2, tipPt[1], 4, 1, '#ffffff');
 
-    // ---------- composite ----------
-    const flip = dir === 3;
-    const big = s.race === 'titan' && !o.flat ? 1.4 : 1, os = (o.s || 1) * big; const dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1); // giants grow from their feet
-    ctx.save(); ctx.imageSmoothingEnabled = false;
+    C = body;
     // Gear 2 leans the whole upper body forward, one row of pixels at a time
     const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
-    if (bow) { if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); } else ctx.translate(dx, dy); for (let y = 0; y < H; y++) { const o2 = Math.round(bow * Math.max(0, Math.min(1.25, (legTop + 1 - y) / 28)) ** 1.25); for (const c of [buf, fx]) ctx.drawImage(c, 0, y, W, 1, o2 * os, y * os, W * os, os > 1 ? Math.ceil(os) : 1); } }
-    else if (flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); ctx.drawImage(buf, 0, 0, W * os, H * os); ctx.drawImage(fx, 0, 0, W * os, H * os); }
-    else { ctx.drawImage(buf, dx, dy, W * os, H * os); ctx.drawImage(fx, dx, dy, W * os, H * os); }
+    return { flip: dir === 3, big: s.race === 'titan' && !o.flat ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, headTop: hy, headX: hx, headW: hw, gy };
+  }
+  // the two canvases of the character: body, and sparks if there are any
+  function show(R, flip) { develop(body, film32, true, flip); bx.putImageData(film, 0, 0); if (R.sparks) { develop(glow, film32, false, flip); fxx.putImageData(film, 0, 0); } }
+  // puts the character that was just painted on a canvas. o = { x, y, s }: the corner of its 48x64 sheet, and the scale
+  function place(ctx, R, o = {}) {
+    const layers = R.sparks ? [buf, fx] : [buf], { big, bow, legTop } = R, os = (o.s || 1) * big, dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1); // giants grow from their feet
+    show(R); ctx.save(); ctx.imageSmoothingEnabled = false; if (R.flip) { ctx.translate(dx + W * os, dy); ctx.scale(-1, 1); } else ctx.translate(dx, dy);
+    if (bow) for (let y = 0; y < H; y++) { const o2 = Math.round(bow * Math.max(0, Math.min(1.25, (legTop + 1 - y) / 28)) ** 1.25); for (const c of layers) ctx.drawImage(c, 0, y, W, 1, o2 * os, y * os, W * os, os > 1 ? Math.ceil(os) : 1); }
+    else for (const c of layers) ctx.drawImage(c, 0, 0, W * os, H * os);
     ctx.restore();
-    C = bx;
-    return { headTop: hy, headX: hx, headW: hw, gy };
+  }
+  function draw(ctx, s, o = {}) { const R = paint(s, o); place(ctx, R, o); return R; }
+  // the same, straight on the screen with the feet at x, y: only for a character that is not turned, stretched or half made of sparks (then: false, and it has to pass through a canvas of its own)
+  function stand(ctx, R, x, y, tint, alpha) {
+    if (R.big !== 1 || R.bow || (R.sparks && (tint || alpha != null))) return false;
+    show(R, R.flip); if (tint) { bx.globalCompositeOperation = 'source-atop'; bx.fillStyle = tint; bx.fillRect(0, 0, W, H); bx.globalCompositeOperation = 'source-over'; }
+    const g = ctx.globalAlpha; if (alpha != null) ctx.globalAlpha = alpha;
+    ctx.drawImage(buf, x - 24, y - 61); if (R.sparks) ctx.drawImage(fx, x - 24, y - 61);
+    ctx.globalAlpha = g; return true;
   }
 
   // every part on its own canvas, in drawing order, with its center (at). pool: 0 or 1, so that two sets can live together
   function parts(s, o = {}, pool = 0) {
     PB = { all: POOL[pool], used: {}, order: [], at: {} }; const q = PB;
-    try { const r = draw(null, s, o); return { flip: r.flip, sh: q.sh, hip: q.hip, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => ({ n, c: q.all[n].c, x: q.all[n].x, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40] })) }; }
-    finally { PB = null; C = bx; }
+    try { const r = paint(s, o); return { flip: r.flip, sh: q.sh, hip: q.hip, look: q.look, big: s.race === 'titan' && !o.flat ? 1.4 : 1, list: q.order.map((n) => { const v = q.all[n]; return { n, at: q.at[n] || q.at[n.replace('B', '')] || [24, 40], get c() { return v.c; }, get x() { return v.x; }, get px() { return v.px; } }; }) }; }
+    finally { PB = null; C = body; }
   }
 
   // ---------- icons (9x9 bitmaps) ----------
@@ -665,5 +758,8 @@ window.PX = (() => {
     c.className = 'pxi'; return c;
   }
 
-  return { W, H, parts, draw, icon, weaponIcon, thumb, shade, layout };
+  // Everything that glides toward a value while it is drawn (the camera, a body that changes, a wall that lets you see through) was tuned at 60 pictures a second. pace = how many sixtieths have passed since the last picture, set by game.js: ease(k) is the same glide on every screen
+  let pace = 1; const ease = (k) => (pace === 1 ? k : 1 - (1 - k) ** pace);
+
+  return { get pace() { return pace; }, set pace(v) { pace = v; }, ease, W, H, parts, paint, place, stand, draw, pen, Shelf, icon, weaponIcon, thumb, shade, layout };
 })();

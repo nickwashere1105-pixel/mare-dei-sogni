@@ -93,9 +93,9 @@ window.ADMIRAL_VIEW = (() => {
   // ================= the whole screen =================
   let px = 0, py = 0, on = 0; // where the camera of the scenes is
   // the place the camera should look at: null = the player, as always
-  function lens(x, y) { const c = S().cam, s = S(); if (!ADMIRAL.here || (!c && on < .01)) { on = 0; return null; } on += ((c && s.cine ? 1 : 0) - on) * .07; if (c) { if (on < .1 && !px) { px = x; py = y; } px += (c.x - px) * .06; py += (c.y - 20 - py) * .06; } if (on < .01) { px = 0; return null; } return [x + (px - x) * on, y + (py - y) * on]; }
+  function lens(x, y) { const c = S().cam, s = S(); if (!ADMIRAL.here || (!c && on < .01)) { on = 0; return null; } on += ((c && s.cine ? 1 : 0) - on) * PX.ease(.07); if (c) { if (on < .1 && !px) { px = x; py = y; } px += (c.x - px) * PX.ease(.06); py += (c.y - 20 - py) * PX.ease(.06); } if (on < .01) { px = 0; return null; } return [x + (px - x) * on, y + (py - y) * on]; }
   let zoom = 1; function screen(g, VW, VH, now, canvas) {
-    const s = S(), want = ADMIRAL.here && s.cam && s.cine ? s.cam.z : 1; zoom += (want - zoom) * .05; if (abs(zoom - 1) < .004 && want === 1) zoom = 1; const css = zoom === 1 ? '' : `translate(-50%,-50%) scale(${zoom.toFixed(3)})`; if (canvas.style.transform !== css) canvas.style.transform = css; if (!ADMIRAL.here) { hud(false); return; }
+    const s = S(), want = ADMIRAL.here && s.cam && s.cine ? s.cam.z : 1; zoom += (want - zoom) * PX.ease(.05); if (abs(zoom - 1) < .004 && want === 1) zoom = 1; const css = zoom === 1 ? '' : `translate(-50%,-50%) scale(${zoom.toFixed(3)})`; if (canvas.style.transform !== css) canvas.style.transform = css; if (!ADMIRAL.here) { hud(false); return; }
     if (s.white > 0) { g.fillStyle = `rgba(255,248,226,${min(.82, s.white * .85)})`; g.fillRect(0, 0, VW, VH); } if (s.blind > 0) { const k = min(1, s.blind / .5), q = g.createRadialGradient(VW / 2, VH / 2, 40, VW / 2, VH / 2, 300); q.addColorStop(0, `rgba(255,250,232,${.22 * k})`); q.addColorStop(.5, `rgba(255,244,206,${.6 * k})`); q.addColorStop(1, `rgba(255,240,190,${.9 * k})`); g.fillStyle = q; g.fillRect(0, 0, VW, VH); } hud(true);
   }
 

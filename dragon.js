@@ -144,7 +144,7 @@ window.DRAGON = (() => {
   }
 
   // ----- the tail: a chain with weight, in the three dimensions of the world. Loose, it follows late and swings past; when the pose takes it (tp) it is as stiff as a whip that has just been cracked -----
-  const TN = 15, wrap = (x) => x - TAU * Math.round(x / TAU);
+  const TN = 15;
   function tail(p, root, a, F, len, now, S, view) { // root = [x, y on the ground, height] of the hips
     const T = p.dtail = p.dtail || { a: 0, n: [] }, hz = (p.z || 0) + root[2] * S, X = p.x + root[0] * S, Y = p.y + root[1] * S, dt = clamp((now - T.a) / 16.7, 0, 3), tp = F.tp || 0, seg = len * S * (F.tx || 1) / (TN - 1), sw = S_(now / 610) * .34 * (1 - tp), w = S_(now / 430 + 1) * .3 * (1 - tp);
     let x = X, y = Y, h = hz; const rest = [[X, Y, hz]], side = view === 0 ? 1.05 * (1 - tp) : view === 2 ? .7 * (1 - tp) : 0, base = a + PI + (F.ts || 0) + side * (p.dside = p.dside || 1), lift = (F.tl || 0) * D;
