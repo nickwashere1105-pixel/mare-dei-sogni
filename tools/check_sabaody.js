@@ -1,7 +1,7 @@
 // node tools/check_sabaody.js: is the map data of Sabaody complete and without contradictions?
 // problems(S, text) can also be called by tests: S = the data, text = the file as written (JavaScript hides a repeated key, the text does not)
 'use strict';
-const RULES = { lawless: [1, 29], amusement: [30, 39], tourist: [40, 49], shipyard: [50, 59], marine: [60, 69], hotel: [70, 79] }; // from the roadmap
+const RULES = { lawless: [1, 29], amusement: [30, 39], tourist: [40, 49], shipyard: [50, 59], town: [60, 69], hotel: [70, 79] }; // from the plan of the archipelago
 const FIXED = { 1: 'auction', 8: 'hounds', 13: 'bar', 27: 'port', 33: 'dome', 66: 'base' }; // the six established landmarks: these and no others may be `sure`
 // what the map of the archipelago says. The data must agree with it, not the other way round
 const CROSSINGS = ['0-10', '0-50', '0-60', '0-70', '10-20', '10-30', '10-50', '10-70', '20-30', '20-70', '30-40', '40-50', '50-60', '60-70'];
@@ -42,7 +42,7 @@ function problems(S, text = '') {
 }
 module.exports = { problems, geography };
 if (require.main === module) {
-  global.window = {}; const file = require.resolve('../sabaody-data.js'); require(file); const S = window.SABAODY, SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80], 'sab-road': [84, 58], 'sab-grove13': [124, 112] }, bad = [...problems(S, require('fs').readFileSync(file, 'utf8')), ...geography(S, (id) => SIZE[id])];
+  global.window = {}; const file = require.resolve('../sabaody-data.js'); require(file); const S = window.SABAODY, SIZE = S.SIZE, bad = [...problems(S, require('fs').readFileSync(file, 'utf8')), ...geography(S, (id) => SIZE[id])];
   for (const [k, d] of Object.entries(S.DISTRICTS)) console.log(k.padEnd(10), S.GROVES.filter((g) => g.district === k).length, 'groves', `${d.from}-${d.to}`);
   for (const [k, s] of Object.entries(S.SECTIONS)) console.log(k.padEnd(12), s.links.map((l) => `${l.slice(4)}${S.kind(k, l) === 'split' ? ' (same round, cut for gameplay)' : ''}`).join(', ')); const B = Object.values(S.SECTIONS).reduce((n, s) => n + s.links.length, 0) / 2, L = Object.values(S.LANDMARKS);
   console.log(bad.length ? 'PROBLEMS\n' + bad.join('\n') : `OK: 79 groves, ${Object.keys(S.SECTIONS).length} sections, ${B} bridges with a way back, ${L.filter((l) => l.sure).length} established landmarks, ${L.filter((l) => !l.sure).length} unconfirmed`); process.exitCode = bad.length ? 1 : 0;

@@ -101,7 +101,8 @@ window.SABAODYART = (() => {
   ];
   const house = (b, i) => finish(houseSteps(b, i));
   function* houseSteps(b, i) {
-    const L = LOOK[i % LOOK.length], w = b.w * TS - 4, depth = b.h * TS - 2, base = 190, S = new Sheet(w + 44, base + 10), x = 22, mid = x + w / 2, C = (k) => P[L[k]], wallH = 40, roof = base - max(depth, wallH + 14), s = i * 17 + 3, dx = b.door == null ? null : x - 2 + b.door * TS + 8, away = dx != null && dx > mid ? -1 : 1;
+    const L = b.style || LOOK[i % LOOK.length], w = b.w * TS - 4, depth = b.h * TS - 2, base = L.tall || 190, S = new Sheet(w + 44, base + 10), x = 22, mid = x + w / 2, C = (k) => P[L[k]], wallH = L.wall || 40, roof = base - max(depth, wallH + 14), s = i * 17 + 3, dx = b.door == null ? null : x - 2 + b.door * TS + 8, away = dx != null && dx > mid ? -1 : 1;
+    if (L.draw) { yield* L.draw(S, { b, L, C, x, w, mid, base, depth, dx, away, seed: s }); S.line(); return { c: S.canvas(), ox: 22, oy: base }; } // a style that paints the whole house itself
     const back = roof + 20; // the line on the roof where towers and domes stand
     if (L.kind === 'towers') tower(S, x + 9, base - 6, 9, depth + 26, C('R'), 'cone', C('A'), C('B'));
     yield; body(S, x, base, w, depth, wallH, C('R'), C('Q'), { seed: s }); yield;
@@ -228,5 +229,5 @@ window.SABAODYART = (() => {
       // the light of the forest: a mint veil and slow rays from the upper left
       light(g, cx, cy, VW, VH, now) { g.fillStyle = 'rgba(160,255,232,.09)'; g.fillRect(0, 0, VW, VH); for (let i = 0; i < 4; i++) { const x = (((i * 233 - cx * .5 + sin(now / 5200 + i) * 16) % 940) + 940) % 940 - 200, a = .055 + .025 * sin(now / 2300 + i * 2); g.fillStyle = `rgba(255,255,226,${a.toFixed(3)})`; g.beginPath(); g.moveTo(x + 70, 0); g.lineTo(x + 112 + i * 9, 0); g.lineTo(x - 40 + i * 9, VH); g.lineTo(x - 110, VH); g.fill(); } } };
   }
-  return { thing, KIND, ground, put, groundSteps, canvasSteps, sceneSteps, sharedSteps, make, makeSteps, scene, trunk, house, sapling, bush, arch, lamp, stall, planter, ship, islet, LOOK, P, Sheet };
+  return { hex, mix, tones, noise, rnd, clamp, clump, tube, tubeSteps, curve, pane, door, awning, board, ball, tower, body, bulb, cone, drum, box, mossy, ICON, BAYER, finish, thing, KIND, ground, put, groundSteps, canvasSteps, sceneSteps, sharedSteps, make, makeSteps, scene, trunk, house, sapling, bush, arch, lamp, stall, planter, ship, islet, LOOK, P, Sheet };
 })();
