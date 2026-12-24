@@ -226,18 +226,18 @@ window.COMBAT = (() => {
   // THE GEARS of the Gomu Gomu no Mi. tier = mastery level that opens them; ready: false = not playable yet (they show as "in development").
   // look = what the player asked for; every Gear brings its own three moves, body and movement. Gear 4 also needs Armament Haki, Gear 5 the awakening.
   const GEARS = [
-    { id: 'gear2', name: 'Gear 2', tier: 1, ready: true, look: 'Redder skin and smoke coming out of the whole body. Speed form. Jet Pistol, Jet Gatling, Jet Stamp.', color: '#ff5a48',
+    { id: 'gear2', name: 'Gear 2', tier: 1, ready: true, look: 'Redder skin and smoke coming out of the whole body. Speed form. Jet Pistol, Jet Gatling, Jet Bazooka.', color: '#ff5a48',
       info: 'Your blood runs faster. Quicker steps, dashes and attacks for a while, but everything costs more stamina, blows hurt more, and running out of breath ends it badly.',
       cost: 22, dur: 32, cd: 12, warn: 6, // stamina to enter, seconds it lasts, seconds before you can do it again, when the bar starts blinking
       heat: { stun: 1.1, cd: 20 }, // out of stamina while it is on: you stop, breathless, and it takes longer to come back
       // speed = running, accel = how fast you start and turn, tempo = length of normal attacks, dodge/dodgeTime = dash, iframes = share of the invulnerable time kept, recover = after a dash
       // stamCost = every cost, regen = stamina recovery, take = damage taken
       mods: { speed: 1.3, accel: 2.2, tempo: 0.8, dodge: 1.28, dodgeTime: 0.68, iframes: 0.82, recover: 0.55, stamCost: 1.2, regen: 0.8, take: 1.1 },
-      on: { wu: .62, act: .12, rec: .26 }, off: { wu: .12, act: .1, rec: .2 },
+      on: { wu: 1.08, act: .12, rec: .3 }, off: { wu: .12, act: .1, rec: .2 },
       moves: [
         M('Gomu Gomu no Jet Pistol', 'Too fast to see: the arm is already there. Stops at the first enemy or wall.', 'jetpistol', 'parts2', 165, [.13, 2, .15], 15, 34, 2.8, { parts: 'pistol', short: 'Jet Pistol', icon: 'jet_pistol', knock: 60, rig: { speed: 2300, dist: 132, back: 1050, stop: .06, size: 9 } }),
-        M('Gomu Gomu no Jet Gatling', 'Twenty-two punches, each quicker than the last, then both fists at once.', 'jetgatling', 'parts2', 15, [.26, 1.4, .5], 36, 6, 13, { parts: 'gatling', short: 'Jet Gatling', icon: 'jet_gatling', knock: 3, hits: 23, rig: { last: 6, lastStag: 80, lastKnock: 120 } }),
-        M('Gomu Gomu no Jet Stamp', 'You leap and one leg stretches out, sole first. Slow to start, and everyone in line flies away.', 'jetstamp', 'parts2', 275, [.42, .4, .55], 30, 120, 10, { parts: 'jetstamp', short: 'Jet Stamp', icon: 'jet_stamp', knock: 190 })] },
+        M('Gomu Gomu no Jet Gatling', 'Twenty-two punches, each quicker than the last, then both fists at once.', 'jetgatling', 'parts2', 15, [.44, 1.4, .5], 36, 6, 13, { parts: 'gatling', short: 'Jet Gatling', icon: 'jet_gatling', knock: 3, hits: 23, rig: { last: 6, lastStag: 80, lastKnock: 120 } }),
+        M('Gomu Gomu no Jet Bazooka', 'Your feet stay planted. Both arms fly back, then two open palms land, too fast to see. Everyone hit flies away.', 'jetbazooka', 'parts2', 275, [.48, .2, .6], 30, 120, 10, { parts: 'jetbazooka', short: 'Jet Bazooka', icon: 'jet_bazooka', knock: 220 })] },
     { id: 'gear3', name: 'Gear 3', tier: 2, ready: true, look: 'The pirate blows into a limb and it becomes huge (limb only, never the whole sprite). Elephant Gun, Gigant Axe, Gigant Gatling.', color: '#f0a860',
       info: 'You bite your thumb and blow: the air fills one limb and makes it gigantic. Blows that send everyone flying, but you are slow, every miss leaves you open, and the giant fist also works as a shield.',
       cost: 28, dur: 30, cd: 15, warn: 6, heat: { stun: 1.3, cd: 22 },
