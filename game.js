@@ -1808,7 +1808,7 @@
   function seiryu(p, s, o, fx, clip, now, S) {
     const atk = p.state === 'attack', m = p.move, tt = now / 1000, hak = p.haki > 0, lv = resLv(p), X = FUL.fly, spd = Math.hypot(p.vx || 0, p.vy || 0), z = p.z || 0, air = clamp(z / 10, 0, 1), mine = atk && m && (AZURE.MOVES[clip] || /^az:/.test(clip || '')), dt = clamp((now - (p.azN || now)) / 1000, 0, .05), cam = [camX, camY]; p.azN = now; if (p.swim) return false;
     let F, u = 0, key, pic = null; const st = { v: air ? clamp((spd - 20) / (X.fastV - 30), 0, 1) : 0, up: clamp((p.zv || 0) / X.up, -1, 1), brake: p.brake ? 1 : 0, turn: p.turn || 0, air, walk: !air && spd > 8, c: p.azC || 0 };
-    for (const [n, k] of [['v', 5], ['up', 6], ['brake', 9]]) { const q = p.azS = p.azS || {}; q[n] = (q[n] || 0) + (st[n] - (q[n] || 0)) * Math.min(1, dt * k); st[n] = q[n]; } if (st.walk) { p.azC = ((p.azC || 0) + dt * spd / 34) % 1; st.c = p.azC; } if (p !== player) { const d = Math.atan2(Math.sin(p.face - (p.fc0 ?? p.face)), Math.cos(p.face - (p.fc0 ?? p.face))); p.turn = (p.turn || 0) * .9 + (dt ? d / dt / 4 : 0) * .1; p.fc0 = p.face; }
+    for (const [n, k] of [['v', 5], ['up', 6], ['brake', 9]]) { const q = p.azS = p.azS || {}; q[n] = (q[n] || 0) + (st[n] - (q[n] || 0)) * Math.min(1, dt * k); st[n] = q[n]; } if (st.walk) { p.azC = ((p.azC || 0) + dt * spd / 34) % 1; st.c = p.azC; } if (p !== player) { const d = Math.atan2(Math.sin(p.face - (p.fc0 ?? p.face)), Math.cos(p.face - (p.fc0 ?? p.face))); p.turn = (p.turn || 0) + ((dt ? d / dt / 4 : 0) - (p.turn || 0)) * PX.ease(.1); p.fc0 = p.face; }
     const birth = clip === 'cast:azon' || clip === 'cast:azoff' ? AZURE.birth(clip, clamp(p.t / (m.wu + m.act + m.rec), 0, 1)) : null; if (birth && birth.man > 0) { p.azFade = birth.man; const f0 = p.hf; p.hf = 1; const form = p.form; p.form = 'hybrid'; wyrm(p, s, o, fx, null, now, S); p.form = form; p.hf = f0 || 1; p.azFade = null; }
     if (mine) { u = moment(m, p.t); F = AZURE.frame(clip, u, { t: p.t, wu: m.wu, act: m.act, rec: m.rec }); key = clip; pic = { name: clip.replace(/^(az|cast):/, ''), u: birth ? clamp(p.t / (m.wu + m.act + m.rec), 0, 1) : u }; if (/^az:/.test(clip) && !air) { const g = AZURE.stance('idle', tt, st), k = Math.max(0, 1 - Math.abs(u - 1.5) / 1.5); F = { ...F, hc: 15 + (g.hc - 15) * (1 - k), leg: (1 - k) * .9 }; } }
     else { let t = tt; key = p.state === 'dead' ? 'dead' : p.state === 'dodge' ? 'dodge' : p.state === 'hurt' ? 'hurt' : p.state === 'stagger' ? 'stagger' : p.state === 'parryWhiff' || p.parryT > 0 ? 'parry' : !air && (p.landT ?? 9) < .5 ? 'land' : (p.takeT ?? 9) < .45 && p === player ? 'take' : o.pose === 'guard' ? 'guard' : 'live'; if (key !== p.azK) { p.azK = key; p.azKt = now; } if (key === 'dodge') { t = p.t / p.dodgeTime; st.side = Math.sin(Math.atan2(p.dodgeY || 0, p.dodgeX || 0) - p.face) < 0 ? -1 : 1; } else if (key === 'land') t = p.landT; else if (key === 'take') t = p.takeT; else if (key === 'parry') t = (now - p.azKt) / 1000; else if (['hurt', 'stagger', 'dead'].includes(key)) t = p.t; F = AZURE.stance(key === 'live' ? 'idle' : key, t, st); pic = key === 'live' ? { loop: 1, st, sprint: !!p.sprinting, pace: spd / 37 } : key === 'stagger' ? { loop: 1, name: 'stag' } : { name: key === 'dodge' ? 'slipR' : key, u: key === 'guard' ? (now - p.azKt) / 1000 : t }; }
@@ -1896,7 +1896,7 @@
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
     if (p.swim) fx.swim = true;
     // the Gear comes and goes little by little: skin, face and posture follow gk (0-1)
-    { const on = clip === 'cast:gear2on' && u < 1 ? u * .74 : p.gear === 'gear2' ? 1 : 0; p.gk = (p.gk || 0) + (on - (p.gk || 0)) * .22; if (p.gk > .06 && p.state !== 'dead') { s.gear = 'gear2'; s.gk = p.gk; } else if (p.state === 'dead') p.gk = 0; }
+    { const on = clip === 'cast:gear2on' && u < 1 ? u * .74 : p.gear === 'gear2' ? 1 : 0; p.gk = (p.gk || 0) + (on - (p.gk || 0)) * PX.ease(.22); if (p.gk > .06 && p.state !== 'dead') { s.gear = 'gear2'; s.gk = p.gk; } else if (p.state === 'dead') p.gk = 0; }
     if (p.gear === 'gear2') { if (p.state === 'dodge') { s.low = 1; fx.rot = 0; fx.squash = 0; fx.alpha = null; pose = 'run'; } if (!(['move', 'dodge', 'dodgeRec'].includes(p.state) && p.gk > .9)) ghosts(p, s, { dir, pose, t, clip, u, m: M }, now, spd); } else p.gh = null;
     if (p.state === 'attack') trail(p, 0); // cuts going up are drawn behind, cuts toward the camera in front
     if (p.state === 'dead' && p.fruit === 'bara') fx.rot = 0;
@@ -1927,7 +1927,7 @@
     if (p.state === 'attack') trail(p, 1);
     if (p.state === 'useItem') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
     if (p.state === 'stagger') stars(p.x, p.y - 50, now);
-    if (p.poison > 0 && Math.random() < 0.15) particles.push({ x: p.x + Math.random() * 12 - 6, y: p.y - 20 - Math.random() * 20, vx: 0, vy: -15, life: 0.5, t: 0, c: '#7ac85a' });
+    if (p.poison > 0 && Math.random() < 0.15 * PX.pace) particles.push({ x: p.x + Math.random() * 12 - 6, y: p.y - 20 - Math.random() * 20, vx: 0, vy: -15, life: 0.5, t: 0, c: '#7ac85a' });
     if (p.parryT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(p.x + Math.cos(p.face) * 10, p.y - 22, 9, p.face - 1, p.face + 1); ctx.stroke(); }
   }
   // the trail a weapon leaves: exactly the area that hits, so what you see is what lands
@@ -2035,7 +2035,7 @@
   function renderEnemy(e, now) {
     const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.figure) { if (e.alive) ADMIRAL_VIEW.show(ctx, e, now); return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
-    { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * .28; if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
+    { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
     else if (e.state === 'chase' || e.state === 'idle') { pose = M.v > 5 ? 'walk' : 'idle'; }
     else if (e.state === 'windup') { pose = 'attack'; t = (e.t / e.atk.wu) * 2.4 * 110; const k = Math.floor(now / 80) % 2; fx.tint = e.atk.name === 'slam' ? (k ? 'rgba(255,140,30,.45)' : 'rgba(255,140,30,.2)') : (k ? 'rgba(255,40,40,.4)' : 'rgba(255,40,40,.15)'); }
@@ -2171,10 +2171,12 @@
   function render(now) {
     const p = player;
     const look = p.state === 'attack' && p.move && p.move.cam && p.t < p.move.wu + .1 ? p.move.cam : 0; // big attacks: the camera leans where the blow will land
-    if (isFull()) { const v = Math.min(1, Math.hypot(p.vx, p.vy) / 200), f = 16 + 30 * v; p.cmx = (p.cmx || 0) + (Math.cos(p.face) * f - (p.cmx || 0)) * .05; p.cmy = (p.cmy || 0) + (Math.sin(p.face) * f * .8 - (p.cmy || 0)) * .05; } else { p.cmx = (p.cmx || 0) * .9; p.cmy = (p.cmy || 0) * .9; } // the dragon: the camera goes up with it and looks a little ahead of its head, slowly
-    cam.x += (p.x + (p.cmx || 0) + Math.cos(p.face) * look - cam.x) * 0.12; cam.y += (p.y - 12 * p.scale * p.scale + (p.cmy || 0) + Math.sin(p.face) * look - (p.gear === 'bounceman' ? 8 : 0) - (p.gig > 0 ? 34 : 0) - (isFull() ? 14 + p.z * .72 : 0) - (p.state === 'attack' && p.move && p.move.up && p.t > .4 && p.t < p.move.wu + .3 ? p.move.up : 0) - cam.y) * (p.move && p.move.up ? .07 : .12);
+    if (isFull()) { const v = Math.min(1, Math.hypot(p.vx, p.vy) / 200), f = 16 + 30 * v; const k = PX.ease(.05); p.cmx = (p.cmx || 0) + (Math.cos(p.face) * f - (p.cmx || 0)) * k; p.cmy = (p.cmy || 0) + (Math.sin(p.face) * f * .8 - (p.cmy || 0)) * k; } else { const k = PX.pace === 1 ? .9 : .9 ** PX.pace; p.cmx = (p.cmx || 0) * k; p.cmy = (p.cmy || 0) * k; } // the dragon: the camera goes up with it and looks a little ahead of its head, slowly
+    cam.x += (p.x + (p.cmx || 0) + Math.cos(p.face) * look - cam.x) * PX.ease(.12); cam.y += (p.y - 12 * p.scale * p.scale + (p.cmy || 0) + Math.sin(p.face) * look - (p.gear === 'bounceman' ? 8 : 0) - (p.gig > 0 ? 34 : 0) - (isFull() ? 14 + p.z * .72 : 0) - (p.state === 'attack' && p.move && p.move.up && p.t > .4 && p.t < p.move.wu + .3 ? p.move.up : 0) - cam.y) * PX.ease(p.move && p.move.up ? .07 : .12);
     const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
-    let cx = WW < VW ? Math.round((WW - VW) / 2) : clamp(Math.round(cam.x - VW / 2), 0, WW - VW), cy = WH < VH ? Math.round((WH - VH) / 2) : clamp(Math.round(cam.y - VH / 2), 0, WH - VH); // a room smaller than the screen stays in the middle
+    // the pirate and the camera are rounded together. Rounded each on its own, a pirate who walks at a steady pace trembled by one pixel on the screen, ten times a second (more than a hundred on a fast screen)
+    const hold = (was, v) => (Math.abs(v - (was ?? 1e9)) > .75 ? Math.round(v) : was); cam.ox = hold(cam.ox, cam.x - p.x); cam.oy = hold(cam.oy, cam.y - p.y);
+    let cx = WW < VW ? Math.round((WW - VW) / 2) : clamp(Math.round(p.x) + cam.ox - VW / 2, 0, WW - VW), cy = WH < VH ? Math.round((WH - VH) / 2) : clamp(Math.round(p.y) + cam.oy - VH / 2, 0, WH - VH); // a room smaller than the screen stays in the middle
     if (shake > 0) { cx += Math.round((Math.random() - 0.5) * shake * 2 * shakeOn); cy += Math.round((Math.random() - 0.5) * shake * 2 * shakeOn); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
     if (WW < VW || WH < VH) { ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, VW, VH); } const ART = PLACE.art; if (ART) ART.under(ctx, cx, cy, VW, VH, now); ctx.drawImage(ground, cx, cy, VW, VH, 0, 0, VW, VH);
@@ -2199,7 +2201,7 @@
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     if (TRIAL.stars) for (const [x, y] of TRIAL.stars) { ell(x, y, 6, 'rgba(0,0,0,.25)'); NIKA.star(ctx, x, y - 30 + Math.sin(now / 200 + x) * 3, 8, '#ffd84a'); }
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
-    for (let i = BURN.length - 1; i >= 0; i--) { const b = BURN[i]; b.t += 1 / 60; const k = b.t / 2.6; if (k >= 1) { BURN.splice(i, 1); continue; } const x = Math.round(b.x), y = Math.round(b.y), w = 15 * (1 - k * .3); ctx.fillStyle = `rgba(30,12,8,${.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * .45, 0, 0, 7); ctx.fill(); if (k < .75) for (let j = 0; j < 4; j++) { const q = (now / 420 + j / 4 + b.s) % 1, h = (1 - k) * 12 * (1 - q), X = x + Math.sin(j * 2.1 + b.s) * w * .6; if (h > 1) { px(j % 2 ? '#ff7a1c' : '#c22f12', X, y - q * 9, h * .55, h); px(q < .4 ? '#fff0a0' : '#ffc23c', X, y - q * 9 + 1, h * .28, h * .5); } } } // where the great fire has passed
+    for (let i = BURN.length - 1; i >= 0; i--) { const b = BURN[i]; b.t += PX.pace / 60; const k = b.t / 2.6; if (k >= 1) { BURN.splice(i, 1); continue; } const x = Math.round(b.x), y = Math.round(b.y), w = 15 * (1 - k * .3); ctx.fillStyle = `rgba(30,12,8,${.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * .45, 0, 0, 7); ctx.fill(); if (k < .75) for (let j = 0; j < 4; j++) { const q = (now / 420 + j / 4 + b.s) % 1, h = (1 - k) * 12 * (1 - q), X = x + Math.sin(j * 2.1 + b.s) * w * .6; if (h > 1) { px(j % 2 ? '#ff7a1c' : '#c22f12', X, y - q * 9, h * .55, h); px(q < .4 ? '#fff0a0' : '#ffc23c', X, y - q * 9 + 1, h * .28, h * .5); } } } // where the great fire has passed
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]); else if (w.look === 'sei') SEIRYU.front(ctx, w, [camX, camY]);
     STEAM.draw(ctx, 0);
     SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; if (PLACE.arena) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); for (const e of ents) e.f(e.o, now);
@@ -2434,9 +2436,12 @@
   // =============== LOOP ===============
   let last = performance.now(), acc = 0;
   const STEP = 1 / 60;
+  // Browsers round the clock of the screen to a tenth of a millisecond. On a 60 Hz screen that was enough to show, now and then, a picture where nothing moved and right after one with a double step.
+  // A picture that comes almost exactly one, two, three, half or a quarter of a step after the one before counts as exactly that
+  const even = (dt) => { const n = dt / STEP; for (const m of [1, 2, .5, 3, .25]) if (Math.abs(n - m) < .025 * Math.min(1, m)) return m * STEP; return dt; };
   function tick(now) {
     IN.poll();
-    const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
+    const dt = even(clamp((now - last) / 1000, 0, 0.1)); last = now;
     if (TRAVEL.on) { travelTick(); acc = 0; IN.endFrame(); netFrame(); return; }
     const ui = UI(), busy = ui.isOpen || menu.open;
     if (ui.isOpen) ui.tick();
@@ -2452,8 +2457,8 @@
     const paused = busy || menu.open || UI().isOpen;
     if (!paused || NET.online) { // online the island never pauses: with a menu open your pirate just stands there
       acc += dt; IN.muted = !!paused || ADMIRAL.frozen; if (ADMIRAL.frozen && !paused && IN.nav().ok) ADMIRAL.skip();
-      while (acc >= STEP) {
-        acc -= STEP;
+      while (acc >= STEP - 1e-9) {
+        acc = Math.max(0, acc - STEP); remember();
         if (hitStop > 0) { hitStop -= STEP; if (NET.online) worldStep(); continue; }
         updatePlayer(STEP); keepIn(player); doorTick(); worldStep(); if (TRAVEL.on) { acc = 0; IN.endFrame(); break; }
         IN.endFrame(); // edges are consumed by the first fixed step
@@ -2474,7 +2479,17 @@
     for (const q of RING) q.t += STEP; for (let i = RING.length - 1; i >= 0; i--) if (RING[i].t > 0.4) RING.splice(i, 1);
     shake = Math.max(0, shake - STEP * 12);
   }
-  function frame(now) { tick(now); render(now); renderHUD(); prepare(); requestAnimationFrame(frame); }
+  // Screens that are not at 60 Hz (75, 144, 165…) show pictures in the middle of two steps. There bodies are drawn where they are in that very moment, between the step before and the last one: only drawn, the game never sees these positions.
+  // LATE = how far into a step the last pictures were shown. On a screen at 60 Hz it is always the same, so everything is drawn exactly where it is and nothing is delayed
+  const LATE = new Float64Array(24), MOVED = []; let lateI = 0, shown = 0;
+  function eachBody(f) { f(player); for (const q of mates.values()) f(q); for (const e of enemies) f(e); for (const q of projectiles) f(q); }
+  const mark = (b) => { b.wasX = b.x; b.wasY = b.y; b.wasZ = b.z; }, remember = () => eachBody(mark);
+  function between(k) { eachBody((b) => { if (b.wasX === undefined) return; const dx = b.x - b.wasX, dy = b.y - b.wasY, dz = b.z === undefined || b.wasZ === undefined ? 0 : b.z - b.wasZ; if ((!dx && !dy && !dz) || dx * dx + dy * dy > 1600) return; MOVED.push(b, b.x, b.y, b.z); b.x -= dx * (1 - k); b.y -= dy * (1 - k); if (dz) b.z -= dz * (1 - k); }); } // more than 40 pixels in one step: it has been put somewhere else, it did not go there
+  function putBack() { for (let i = 0; i < MOVED.length; i += 4) { const b = MOVED[i]; b.x = MOVED[i + 1]; b.y = MOVED[i + 2]; if (MOVED[i + 3] !== undefined) b.z = MOVED[i + 3]; } MOVED.length = 0; }
+  function frame(now) {
+    tick(now); PX.pace = even(clamp((now - shown) / 1000, 0, .1)) / STEP; shown = now; LATE[lateI = (lateI + 1) % 24] = acc; const k = 1 - (Math.max(...LATE) - acc) / STEP;
+    if (k < .99) between(k); render(now); if (MOVED.length) putBack(); renderHUD(); prepare(); requestAnimationFrame(frame);
+  }
   NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };
   const INVUI_ = () => window.INVUI || STUB, LV = () => window.LVUI || STUB;

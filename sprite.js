@@ -759,5 +759,8 @@ window.PX = (() => {
     c.className = 'pxi'; return c;
   }
 
-  return { W, H, parts, paint, place, stand, draw, pen, Shelf, icon, weaponIcon, thumb, shade, layout };
+  // Everything that glides toward a value while it is drawn (the camera, a body that changes, a wall that lets you see through) was tuned at 60 pictures a second. pace = how many sixtieths have passed since the last picture, set by game.js: ease(k) is the same glide on every screen
+  let pace = 1; const ease = (k) => (pace === 1 ? k : 1 - (1 - k) ** pace);
+
+  return { get pace() { return pace; }, set pace(v) { pace = v; }, ease, W, H, parts, paint, place, stand, draw, pen, Shelf, icon, weaponIcon, thumb, shade, layout };
 })();
