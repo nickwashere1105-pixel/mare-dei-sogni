@@ -94,8 +94,8 @@ window.KONG = (() => {
         for (const A of B4.shorts(f, G, LC, sp)) put(A, 0, Y0 + (side || up ? 0 : -5 * G)); }
       else for (const A of B4.legs(P.legs, side ? 'side' : 'front', G, LC, armed)) put(A, 0, Y0);
       if (P.legs !== 'jets' && o.tails) put(B4.tails(P.out ? 5 : 0, up ? 'back' : 'front', G, LC), 0, Y0);
-      if (side) { const s2 = on(W * .36, high * .75); if (P.other === 'swept') put(swept(-.12 - th * .35, G, armed), s2[0] - 3 * G, s2[1]); else put(B4.arm('reach', 0, G, armed), P.legs === 'jets' ? s2[0] - W * .4 : 0, P.legs === 'jets' ? s2[1] + high * .8 : Y0); } else if (up) { gunArm(); if (out) paint('far', P, { ...o }); } }
-    else { if (!side) { if (P.other === 'swept') put(B4.hang(up ? 'back' : 'front', 3, G, armed, !up, 0, -1), (up ? -1 : 1) * W * .44, Y0 - high * .77); else put(B4.arm(up ? 'reachBack' : 'punch', 0, G, armed), 0, Y0); } if (!up) gunArm(); }
+      if (side) { const s2 = on(W * .36, high * .75); if (P.other === 'swept') put(swept(-.12 - th * .35, G, armed), s2[0] - 3 * G, s2[1]); else put(B4.arm('reach', 0, G, armed), P.legs === 'jets' ? s2[0] - W * .4 : 0, P.legs === 'jets' ? s2[1] + high * .8 : Y0); } else if (up) { if (P.other !== 'swept') put(B4.arm('aheadBack', 0, G, armed), 0, Y0); gunArm(); if (out) paint('far', P, { ...o }); } }
+    else { if (!side) { if (P.other === 'swept') put(B4.hang(up ? 'back' : 'front', 3, G, armed, !up, 0, -1), (up ? -1 : 1) * W * .44, Y0 - high * .77); else if (!up) put(B4.arm('punch', 0, G, armed), 0, Y0); } if (!up) gunArm(); }
     b.restore(); }
 
   // ================= the blast =================
