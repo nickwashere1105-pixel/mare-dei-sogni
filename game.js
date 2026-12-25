@@ -2353,7 +2353,7 @@
   const LIGHT = new Map();
   function lightArt(key) {
     let c = LIGHT.get(key); if (c) return c; c = document.createElement('canvas'); const g = c.getContext('2d'), edge = key === 'shade' || key === 'haze'; c.width = edge ? VW : 20; c.height = edge ? VH : 20;
-    const v = edge ? g.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9) : g.createRadialGradient(10, 10, 1, 10, 10, 10); if (key === 'haze') { v.addColorStop(0, 'rgba(206,255,244,0)'); v.addColorStop(1, 'rgba(206,255,244,.3)'); } else if (key === 'shade') { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); } else { v.addColorStop(0, key + '88'); v.addColorStop(1, key + '00'); }
+    const v = edge ? g.createRadialGradient(VW / 2, VH / 2, VH * 0.4, VW / 2, VH / 2, VH * 0.9) : g.createRadialGradient(10, 10, 1, 10, 10, 10); if (key === 'haze') { v.addColorStop(0, 'rgba(206,255,244,0)'); v.addColorStop(1, 'rgba(206,255,244,.16)'); } else if (key === 'shade') { v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,20,50,.22)'); } else { v.addColorStop(0, key + '88'); v.addColorStop(1, key + '00'); }
     g.fillStyle = v; g.fillRect(0, 0, c.width, c.height); LIGHT.set(key, c); return c;
   }
   function renderPickup(pk, now) {
@@ -2400,12 +2400,12 @@
   const renderMe = (p, now) => renderPirate(p, playerSprite, now), renderArt = (q) => q.f(ctx), renderGate = (o, now) => ENCOUNTER.draw(ctx, now);
   // somebody of the town. q = where they are and what they do right now
   function renderFolk({ f, q }, now) {
-    ctx.fillStyle = 'rgba(30,60,80,.22)'; ctx.beginPath(); ctx.ellipse(Math.round(q.x), Math.round(q.y), 7, 3, 0, 0, 7); ctx.fill(); const M = motion(f, now, q.a, 1, false, q); drawChar(f.sprite, q.x, q.y, { dir: M.show, pose: M.v > 4 ? 'walk' : 'idle', t: q.t, m: M });
+    const M = motion(f, now, q.a, 1, false, q); drawChar(f.sprite, q.x, q.y, { dir: M.show, pose: M.v > 4 ? 'walk' : 'idle', t: q.t, m: M });
     if (q.bang) { const X = Math.round(q.x), Y = Math.round(q.y) - 52; px('#16324a', X, Y, 6, 13); px('#ffffff', X, Y - 1, 4, 11); px('#ff6a5a', X, Y - 2, 2, 5); px('#ff6a5a', X, Y + 3, 2, 2); }
   }
-  // the shadow under a body: wider for big ones, smaller when it is in the air
+  // the shadow under a body that is in the air: it says where the feet will land. Whoever stands on the ground has none
   function shadow(c) {
-    if (c.away || c.ride != null || (c.fruit === 'seiryu' && c.az && c.form === 'dragon' && AZURE.shadow(ctx, c, c.scale || 1))) return; const w = (8 + (c.bf === 'snakeman' ? 2 : 7) * (c.bz || 0) + 12 * (c.ng || 0)) * (c.def && c.def.scale || c.scale || 1) * (1 - Math.min(.45, (c.z || 0) / 60));
+    if (!(c.z > 1) || c.away || c.ride != null || (c.fruit === 'seiryu' && c.az && c.form === 'dragon' && AZURE.shadow(ctx, c, c.scale || 1))) return; const w = (8 + (c.bf === 'snakeman' ? 2 : 7) * (c.bz || 0) + 12 * (c.ng || 0)) * (c.def && c.def.scale || c.scale || 1) * (1 - Math.min(.45, (c.z || 0) / 60));
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), w, w * .38, 0, 0, 7); ctx.fill();
   }
   function render(now) {
@@ -2415,8 +2415,8 @@
     cam.x += (p.x + (p.cmx || 0) + Math.cos(p.face) * look - cam.x) * PX.ease(.12); cam.y += (p.y - 12 * p.scale * p.scale + (p.cmy || 0) + Math.sin(p.face) * look - (p.gear === 'bounceman' ? 8 : 0) - (p.gig > 0 ? 34 : 0) - (isFull() ? 14 + p.z * .72 : 0) - (p.state === 'attack' && p.move && p.move.up && p.t > .4 && p.t < p.move.wu + .3 ? p.move.up : 0) - cam.y) * PX.ease(p.move && p.move.up ? .07 : .12);
     const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
     // the pirate and the camera are rounded together. Rounded each on its own, a pirate who walks at a steady pace trembled by one pixel on the screen, ten times a second (more than a hundred on a fast screen)
-    const hold = (was, v) => (Math.abs(v - (was ?? 1e9)) > .75 ? Math.round(v) : was); cam.ox = hold(cam.ox, cam.x - p.x); cam.oy = hold(cam.oy, cam.y - p.y);
-    let cx = WW < VW ? Math.round((WW - VW) / 2) : clamp(Math.round(p.x) + cam.ox - VW / 2, 0, WW - VW), cy = WH < VH ? Math.round((WH - VH) / 2) : clamp(Math.round(p.y) + cam.oy - VH / 2, 0, WH - VH); // a room smaller than the screen stays in the middle
+    const hold = (was, v) => (Math.abs(v - (was ?? 1e9)) > 1.25 ? Math.round(v / 2) * 2 : was), even = (v) => Math.round(v / 2) * 2; cam.ox = hold(cam.ox, cam.x - p.x); cam.oy = hold(cam.oy, cam.y - p.y);
+    let cx = WW < VW ? Math.round((WW - VW) / 2) : clamp(even(Math.round(p.x)) + cam.ox - VW / 2, 0, WW - VW), cy = WH < VH ? Math.round((WH - VH) / 2) : clamp(even(Math.round(p.y)) + cam.oy - VH / 2, 0, WH - VH); // everything stands on big pixels, 2x2 on the screen. A room smaller than the screen stays in the middle
     if (shake > 0) { cx += Math.round((Math.random() - 0.5) * shake * 2 * shakeOn); cy += Math.round((Math.random() - 0.5) * shake * 2 * shakeOn); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
     if (WW < VW || WH < VH) { ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, VW, VH); } const ART = PLACE.art; if (ART) ART.under(ctx, cx, cy, VW, VH, now); ctx.drawImage(ground, cx, cy, VW, VH, 0, 0, VW, VH);

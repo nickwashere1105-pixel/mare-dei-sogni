@@ -261,18 +261,24 @@ window.PX = (() => {
   let flameRace = '', flameT = 0;
   function flameAt(x, y, z = 1) { const C2 = flameRace === 'seraphim' ? ['#1a0a14', '#7a1220', '#ff5a3a'] : ['#ff7a1a', '#ffb02a', '#fff0a0']; for (let i = 0; i < 11; i++) { const k = i - 5, h = 13 * z - Math.abs(k) * 1.6 + Math.sin(flameT / 70 + i * 1.9) * 2.4; P(x + k, y - h, 1, h, C2[0]); if (Math.abs(k) < 4) P(x + k, y - h * 0.65, 1, h * 0.65, C2[1]); if (Math.abs(k) < 2) P(x + k, y - h * 0.35, 1, h * 0.35, C2[2]); } }
 
+  // the sparks of a small body are made of the same big pixels
+  function coarse(q) { if (!(q.x1 > 0)) return; const px = q.px, W3 = q.w, x0 = q.x0 & ~1, y0 = q.y0 - 1 | 1, X = Math.min(W3, q.x1 + 1 & ~1), Y = Math.min(q.h - 1, q.y1 | 1); for (let y = y0; y < Y; y += 2) for (let x = x0; x < X; x += 2) { const i = y * W3 + x, v = px[i] || px[i + 1] || px[i + W3] || px[i + W3 + 1]; px[i] = px[i + 1] = px[i + W3] = px[i + W3 + 1] = v; } q.x0 = x0; q.y0 = y0; q.x1 = X; q.y1 = Math.max(Y, q.y1); }
   const BRUSH = { P, part, sheet: () => C }; // what wear-art.js paints with
   // paints a character in memory, and says what is needed to show it. Then place() or stand() shows it. draw = both together
   function paint(s, o = {}) {
     flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
-    const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
-    const kind = s.weapon || 'unarmed';
+    const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo0 = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let mo = mo0, t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
+    const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && !s.gear && !s.form && !['cloud', 'lunarian', 'seraphim', 'titan'].includes(s.race) && !!window.CHUNK;
+    if (small && mo) mo = { ...mo, c: Math.floor((((mo.c % 1) + 1) % 1) * 8 + .001) / 8 }; // a stride is eight whole drawings
     const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u, dir) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
     const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
     const g4 = s.gear === 'bounceman' || s.gear === 'snakeman', g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
+    if (small && (kind === 'unarmed' || kind === 'knuckles') && (p === 'idle' || going)) { // with empty hands the arms hang down and swing; a woman who stands still has her hands on her hips
+      const lady = s.gender === 'fem' && s.age !== 'young', side = dir & 1, sw = going ? Math.cos(mo.c * Math.PI * 2) : 0; if (p === 'idle') Object.assign(ps, { r: side ? [1, 10] : lady ? [-.5, 7] : [1, 10], l: side ? null : lady ? [.5, 7] : [-1, 10], wide: 0, crouch: 0, lean: 0 }); else if (!side) { const run = p === 'run'; ps.r = [run ? 2 : 1.4, (run ? 7 : 9) + sw * (run ? 3 : 1.6)]; ps.l = [run ? -2 : -1.4, (run ? 7 : 9) - sw * (run ? 3 : 1.6)]; } }
+    if (small && going && !(dir & 1)) { const n = Math.round(mo.c * 8) % 8, up = [0, 1, 2, 1, 0, 0, 0, 0], k = p === 'run' ? 1.5 : 1; ps.lf = dir === 2 ? [up[(n + 4) % 8] * k, up[n] * k] : [up[n] * k, up[(n + 4) % 8] * k]; }
     if (o.mem && styled) ps = ANIMS.blend(o.mem, ps, p + ':' + (p === 'attack' ? o.clip : ''), o.now);
     if (o.hold) { const h = o.hold, q = ps[h.arm] || [1, 10]; ps[h.arm] = [q[0] + (h.to[0] * (h.arm === 'l' && !(dir & 1) ? -1 : 1) - q[0]) * h.w, q[1] + (h.to[1] - q[1]) * h.w]; ps[h.arm === 'r' ? 'openR' : 'openL'] = h.open; ps.lean = (ps.lean || 0) + (h.lean || 0) * h.w * (dir & 1 ? 1 : 0); ps.crouch = Math.max(ps.crouch || 0, (h.crouch || 0) * h.w); } // one arm does something of its own while the body goes on with what it was doing
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
@@ -325,6 +331,32 @@ window.PX = (() => {
       armW: o.limbs ? Math.max(3, L.aw) : L.aw, trail: o.trail != null ? o.trail : going ? Math.min(5, Math.round((mo.v || 0) / 32)) : p === 'jump' || p === 'fall' ? 1 : p === 'attack' ? 2 : 0, sway: going && !side ? Math.round(Math.sin((mo.c || 0) * Math.PI * 2) * .8) : 0, air: p === 'fall' ? 1 : 0,
       fill: (c) => { P(tx, torsoTop, tw, L.torsoH, c); if (L.belly) P(tx - (side ? 0 : 1), torsoTop + 5, tw + 2, L.torsoH - 6, c); }, row: (i, c) => { const b = L.belly && i > 4 ? 1 : 0; P(tx - (side ? 0 : b), torsoTop + i, tw + b * 2, 1, c); } };
     if (k && PB) Object.assign(PB.look, WA.limbs(O)); if (k) { WA.lend(BRUSH); if (s.bk) part('backW'); WA.rear(k); if (s.bk) part('torsoB'); } // s.bk: a body that is painted elsewhere wants what crosses the back as a piece of its own (Gear 5)
+    function finish(tipPt) {
+    // ---------- effects (no outline) ----------
+    C = glow; glow.wipe();
+    const fxk = ps.fx, ox = out;
+    if (fxk === 'arc' || fxk === 'arcwide') { const r = fxk === 'arcwide' ? 18 : 14; for (let a = -80; a <= 60; a += 6) { const aa = (back ? 180 - a : a) * D; P(shR[0] + Math.cos(aa) * r, shR[1] + Math.sin(aa) * r, 1, 1, a % 12 ? 'rgba(255,255,255,.55)' : '#ffffff'); } }
+    if (fxk === 'streak') for (let i = 0; i < 22; i += 1) P(shR[0] + ox * (2 + i), shR[1] + 2, 1, 1, i % 3 ? 'rgba(220,240,255,.7)' : '#fff');
+    if (fxk === 'dust') for (let i = 0; i < 8; i++) P(cx - 10 + i * 3, gy - 1 - (i % 3), 2, 1, 'rgba(200,190,170,.8)');
+    if (fxk === 'spark') { const [sx, sy] = rh; P(sx + ox * 3, sy - 1, 1, 3, '#fff4b0'); P(sx + ox * 2, sy, 3, 1, '#fff4b0'); P(sx + ox * 5, sy - 3, 1, 1, '#ffd060'); P(sx + ox * 5, sy + 2, 1, 1, '#ffd060'); }
+    if (fxk === 'ripple') { const [sx, sy] = rh; for (let a = 0; a < 360; a += 30) P(sx + ox * 4 + Math.cos(a * D) * 4, sy + Math.sin(a * D) * 4, 1, 1, '#8ad8ff'); }
+    if (fxk === 'kick' && !kicking) { const fxp = side ? cx + L.legLen + 2 : cx + 1 + ox * (L.legLen + 4); for (let i = 0; i < 4; i++) P(fxp, legTop - 4 + i * 2, 1, 1, '#fff4b0'); }
+    if ((fxk === 'flash' || fxk === 'pebble') && tipPt) { const [mx, my] = tipPt; if (fxk === 'flash') { P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 2, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); P(mx + ox * 6, my - 2, 2, 2, 'rgba(200,200,200,.6)'); } else P(mx + ox * 4, my - 1, 2, 2, '#9a9a9a'); }
+    if (fxk === 'impact' || fxk === 'claw') { const h = (ps.l[0] > ps.r[0]) ? lh : rh; if (fxk === 'impact') { P(h[0] + ox * 3, h[1] - 2, 1, 5, '#fff4b0'); P(h[0] + ox * 2, h[1], 4, 1, '#fff4b0'); } else for (let i = -1; i < 2; i++) line(h[0] + ox * 1, h[1] + i * 2 - 2, (back ? 180 - 30 : 30) * D, 6, '#ffe0a0'); }
+    if (fxk === 'shot' && tipPt && ps.u < 1.5 && kind !== 'slingshot') { const [mx, my] = tipPt; P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 3, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); }
+    if (fxk === 'tip' && tipPt) P(tipPt[0] + ox * 2, tipPt[1], 4, 1, '#ffffff');
+
+    C = body; if (small) coarse(glow);
+    // Gear 2 leans the whole upper body forward, one row of pixels at a time
+    const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
+    return { flip: dir === 3, small, big: s.race === 'titan' && !o.flat ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, hand: { r: rh, l: lh }, headTop, headX: hx, headW: hw, gy };
+    }
+    // the ordinary bodies are drawn by hand on big pixels (chunk.js), from the same shoulders, hands and hips. The forms of the fruits still take the finer parts below
+    if (small) {
+      const st = ((ps.ang ?? 78) % 360 + 360) % 360, lying = !side && kind === 'greatsword' && p !== 'attack' && st > 205 && st < 300, wA = lying ? (back ? 264 : 276) + Math.round((st - 240) * (back ? .15 : -.15)) : wAng, two = kind === 'daggers' || dual;
+      CHUNK.paint({ s, k, O, WA: WEARART, ps, dir, going, o, kind, t, lean, breathe, gy, legTop, torsoTop, th: L.torsoH, stoop: L.stoop, shR, shL, rh, lh, wAng, wA, other: two ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : null, skin, hc, ec, cc, pants, shoe, sleeveLen: 4, stride, sheet: body });
+      const n = kind === 'unarmed' || kind === 'knuckles' ? 0 : 16, tip = [rh[0] + Math.cos(wAng * D) * n, rh[1] + Math.sin(wAng * D) * n]; return finish(n ? tip : null);
+    }
     // the weapon waits on the back while both hands are busy (s.stow = its kind)
     const stowed = () => { const k = s.stow, n = k === 'katana3' ? 3 : k === 'katana2' || k === 'daggers' ? 2 : 1; for (let i = 0; i < n; i++) weapon(n > 1 && k !== 'daggers' ? 'katana' : k, side ? cx - 3 - i : cx + 5 - i * 2, torsoTop - 1 + i, (side ? 112 : back ? 52 : 128) + (i === 1 ? (side ? 14 : back ? 76 : -76) : i * 7), null, s.blades && [s.blades[i]]); };
     if (s.stow && !back && !O) stowed();
@@ -603,24 +635,7 @@ window.PX = (() => {
     if (!back && !rest) tipPt = held(rh[0], rh[1], wAng, daggersOther);
 
     if (PB) { C = body; return { flip: dir === 3 }; }
-    // ---------- effects (no outline) ----------
-    C = glow; glow.wipe();
-    const fxk = ps.fx, ox = out;
-    if (fxk === 'arc' || fxk === 'arcwide') { const r = fxk === 'arcwide' ? 18 : 14; for (let a = -80; a <= 60; a += 6) { const aa = (back ? 180 - a : a) * D; P(shR[0] + Math.cos(aa) * r, shR[1] + Math.sin(aa) * r, 1, 1, a % 12 ? 'rgba(255,255,255,.55)' : '#ffffff'); } }
-    if (fxk === 'streak') for (let i = 0; i < 22; i += 1) P(shR[0] + ox * (2 + i), shR[1] + 2, 1, 1, i % 3 ? 'rgba(220,240,255,.7)' : '#fff');
-    if (fxk === 'dust') for (let i = 0; i < 8; i++) P(cx - 10 + i * 3, gy - 1 - (i % 3), 2, 1, 'rgba(200,190,170,.8)');
-    if (fxk === 'spark') { const [sx, sy] = rh; P(sx + ox * 3, sy - 1, 1, 3, '#fff4b0'); P(sx + ox * 2, sy, 3, 1, '#fff4b0'); P(sx + ox * 5, sy - 3, 1, 1, '#ffd060'); P(sx + ox * 5, sy + 2, 1, 1, '#ffd060'); }
-    if (fxk === 'ripple') { const [sx, sy] = rh; for (let a = 0; a < 360; a += 30) P(sx + ox * 4 + Math.cos(a * D) * 4, sy + Math.sin(a * D) * 4, 1, 1, '#8ad8ff'); }
-    if (fxk === 'kick' && !kicking) { const fxp = side ? cx + L.legLen + 2 : cx + 1 + ox * (L.legLen + 4); for (let i = 0; i < 4; i++) P(fxp, legTop - 4 + i * 2, 1, 1, '#fff4b0'); }
-    if ((fxk === 'flash' || fxk === 'pebble') && tipPt) { const [mx, my] = tipPt; if (fxk === 'flash') { P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 2, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); P(mx + ox * 6, my - 2, 2, 2, 'rgba(200,200,200,.6)'); } else P(mx + ox * 4, my - 1, 2, 2, '#9a9a9a'); }
-    if (fxk === 'impact' || fxk === 'claw') { const h = (ps.l[0] > ps.r[0]) ? lh : rh; if (fxk === 'impact') { P(h[0] + ox * 3, h[1] - 2, 1, 5, '#fff4b0'); P(h[0] + ox * 2, h[1], 4, 1, '#fff4b0'); } else for (let i = -1; i < 2; i++) line(h[0] + ox * 1, h[1] + i * 2 - 2, (back ? 180 - 30 : 30) * D, 6, '#ffe0a0'); }
-    if (fxk === 'shot' && tipPt && ps.u < 1.5 && kind !== 'slingshot') { const [mx, my] = tipPt; P(mx, my - 1, 3, 3, '#fff0a0'); P(mx + ox * 2, my, 3, 1, '#ff9a30'); P(mx + ox, my - 3, 1, 1, '#ffd060'); P(mx + ox, my + 2, 1, 1, '#ffd060'); }
-    if (fxk === 'tip' && tipPt) P(tipPt[0] + ox * 2, tipPt[1], 4, 1, '#ffffff');
-
-    C = body;
-    // Gear 2 leans the whole upper body forward, one row of pixels at a time
-    const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
-    return { flip: dir === 3, big: s.race === 'titan' && !o.flat ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, hand: { r: rh, l: lh }, headTop: hy, headX: hx, headW: hw, gy };
+    return finish(tipPt);
   }
   // the character on canvases: the body, and the sparks if there are any. Only the part with something on it is taken, and it lies two pixels from the corner (an empty edge, for pictures that are stretched)
   function lay1(n, q, line, flip) {
@@ -628,7 +643,7 @@ window.PX = (() => {
     if (was[0] > w || was[1] > h) g.clearRect(0, 0, was[0] + 2, was[1] + 2); g.was = [w, h]; if (w && h) { develop(q, film32, line, flip, 1); g.putImageData(film, 2 - x0, 2 - y0, x0, y0, w, h); for (let y = y0; y < y1; y++) film32.fill(0, y * W2 + x0, y * W2 + x1); } // the film is left empty for the next one
     return { g, c: g.canvas, x0, y0, w, h };
   }
-  const show = (R, flip) => (R.sparks ? [lay1(0, body, true, flip), lay1(1, glow, false, flip)] : [lay1(0, body, true, flip)]);
+  const show = (R, flip) => (R.sparks ? [lay1(0, body, !R.small, flip), lay1(1, glow, false, flip)] : [lay1(0, body, !R.small, flip)]);
   // puts the character that was just painted on a canvas. o = { x, y, s }: the corner of its 48x64 sheet, and the scale
   function place(ctx, R, o = {}) {
     const { big, bow, legTop } = R, os = (o.s || 1) * big, dx = (o.x || 0) - (big - 1) * 24 * (o.s || 1), dy = (o.y || 0) - (big - 1) * 61 * (o.s || 1), layers = show(R); // giants grow from their feet
@@ -641,6 +656,7 @@ window.PX = (() => {
   function draw(ctx, s, o = {}) { const R = paint(s, o); place(ctx, R, o); return R; }
   // the same, straight on the screen with the feet at x, y: only for a character that is not turned, stretched or half made of sparks (then: false, and it has to pass through a canvas of its own)
   function stand(ctx, R, x, y, tint, alpha) {
+    if (R.small) { x = Math.round(x / 2) * 2; y = Math.round(y / 2) * 2; }
     if (R.big !== 1 || R.bow || (R.sparks && (tint || alpha != null))) return false;
     const L = show(R, R.flip); if (tint) { const { g, w, h } = L[0]; g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(2, 2, w, h); g.globalCompositeOperation = 'source-over'; }
     const g = ctx.globalAlpha; if (alpha != null) ctx.globalAlpha = alpha;

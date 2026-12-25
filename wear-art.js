@@ -316,5 +316,5 @@ window.WEARART = (() => {
   const limbs = (O) => { const q = O.body, long = q.sleeve >= 90, cut = long ? .92 : q.sleeve / 13, main = q.arm || q.base && q.cut !== 'wrap' && q.base || q.c, g = O.gloves[0], L = O.legs.near; return { glove: g ? g.c : null, legAt: (t) => L[t <= 0 ? 0 : t >= 1 ? 23 : (t * 24) | 0], armAt: (t) => (g && t > .84 ? g.cuff : t < cut ? (long && q.cuff && t > .76 ? q.cuff : q.cut === 'shirt' ? (Math.floor(t * 12) % 2 ? q.c : main) : q.cut === 'scale' ? (Math.floor(t * 14) % 3 === 1 ? q.hi : main) : q.mail ? (Math.floor(t * 14) % 2 ? q.mail : main) : main) : q.wrist && t > .55 ? (Math.floor(t * 12) % 2 ? q.wrist : null) : null) }; };
   // the colour of a long sleeve at the wrist, where the hand begins
   const sleeve = (k, dark) => { const q = k.O.body, g = k.O.gloves[0], c = g ? g.cuff : q.cuff || q.arm || q.c; return dark ? shade(c, -.2) : c; };
-  return { lend, weapon, armed, limbs, sleeve, rear, behind, body, over, covers, head, hides, feather, hang, ringOn, ironOn, ironArm, onMuzzle, tucked, SMALL, hatOnBack, arm, hand, leg, calf, shoe, teeth, alone, KIND, ART, stamp };
+  return { lend, weapon, armed, waiting, limbs, sleeve, rear, behind, body, over, covers, head, hides, feather, hang, ringOn, ironOn, ironArm, onMuzzle, tucked, SMALL, hatOnBack, arm, hand, leg, calf, shoe, teeth, alone, KIND, ART, stamp };
 })();

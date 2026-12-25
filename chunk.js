@@ -1,0 +1,230 @@
+// Mare dei Sogni — the small pirates. Every ordinary body in the game is drawn here by hand on big pixels: one art pixel is 2x2 on the 640x360 screen, and a grown pirate is about 22 of them tall (see ART-STYLE.md).
+// sprite.js works out the pose (where shoulders, hands, hips and feet are) exactly as before and hands it over; wear.js says what is worn and in which colours. Nothing here decides anything: it only draws.
+// The paper is a grid of cells. A cell (i, j) covers the pixels 2i, 2i+1 across and 2j+1, 2j+2 down of the 48x64 sheet of sprite.js: the middle of the body is the line between cells 11 and 12, the soles are on row 29.
+'use strict';
+window.CHUNK = (() => {
+  const { mix } = WEAR, R = Math.round, F = Math.floor, D = Math.PI / 180, EDGE = '#08060a';
+  const CW = 54, CH = 49, OX = 15, OY = 11, cells = new Array(CW * CH), arms = new Array(CW * CH); // cells = body, arms = what is held (it gets no black edge)
+  let page = cells;
+  const at = (i, j) => (i < -OX || j < -OY || i >= CW - OX || j >= CH - OY ? -1 : (j + OY) * CW + i + OX);
+  const put = (i, j, c) => { const n = at(i, j); if (n >= 0 && c) page[n] = c; }, cut = (i, j) => { const n = at(i, j); if (n >= 0) page[n] = null; }, get = (i, j) => { const n = at(i, j); return n < 0 ? null : page[n]; };
+  const box = (i, j, w, h, c) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(i + x, j + y, c); };
+  // a picture made of letters
+  const stamp = (i, j, rows, ink) => { for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) { const c = ink[rows[y][x]]; if (c) put(i + x, j + y, c); } };
+  // ---------- colours ----------
+  // three tones of a colour, like in the old consoles: the light one goes toward yellow, the dark one toward violet
+  const RAMPS = new Map(), ramp = (c) => { let q = RAMPS.get(c); if (!q) { const n = parseInt(c.slice(1), 16), l = ((n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255)) / 2550; q = { l: mix(c, l > .82 ? '#ffffff' : '#fff0b0', l < .2 ? .2 : .28), m: c, d: mix(mix(c, '#000000', .28), '#3a1850', .2), k: mix(mix(c, '#000000', .5), '#28103c', .3) }; if (RAMPS.size > 900) RAMPS.clear(); RAMPS.set(c, q); } return q; };
+  const flesh = (c) => { const n = parseInt(c.slice(1), 16), l = (n >> 16) + (n >> 8 & 255) + (n & 255), warm = (n >> 16) >= (n & 255); return { l: mix(c, '#fff0d0', l > 560 ? .45 : .22), m: c, d: mix(mix(c, '#000000', .16), warm ? '#b0402c' : '#28306c', .3), k: mix(mix(c, '#000000', .45), '#4c1428', .3) }; };
+  const dim = (c, k = .22) => c && mix(c, '#1a1030', k);
+  // ---------- heads ----------
+  // 12 cells wide; the face is on columns 2-9. up = how many rows are above the top of the skull. q light, h hair, H dark, r ribbon
+  const T = (s) => s.trim().split(/\s+/);
+  const FRONT = {
+    short: [1, T('...qqhhh.... ..qqhhhhhH.. ..qhhhhhHH.. ..hhhhhHhH.. ..hh.h..HH.. ..h......H..')],
+    spiky: [2, T('....q..h.... ..q.qhhh.H.. ..qqqhhhhH.. .qqhhhhhhHH. ..qhhhhHhH.. .qh.h.h.HHH. ..h......H.. .h........H.')],
+    swept: [1, T('....qqqhh... ..qqqhhhhH.. ..qhhhhhhHH. ..qhhhhhhHH. ..hhhhh..HH. ..hhh.....H. ..h.........')],
+    long: [1, T('...qqqhhh... ..qqhhhhhH.. .qqhhhhhhHH. .qhhhhhhHHH. .qhh.hh.HHH. .qh......HH. .qh......HH. .qh......HH. .hh......HH. .hH......HH. .h........H.')],
+    ponytail: [1, T('...qqhhh.... ..qqhhhhh.qh ..qhhhhhhrhh ..qhhhhhhHhH ..hh.h.hHHhH ..h......HhH ..........hH ..........H.')],
+    bun: [3, T('.....qhh.... .....hhH.... ...qqHHhh... ..qqhhhhhH.. ..qhhhhhHH.. ..qhh..hhH.. ..hh....HH.. ..h......H..')],
+    braids: [1, T('...qqhhhh... ..qqhhhhhH.. ..qhhhhhHH.. ..qhhhhhhH.. ..hh.hh.HH.. ..h......H.. .q........h. .hh......hH. .q........h. .hh......hH. .q........h. .h........H.')],
+    wild: [2, T('..q.qq.h.h.. .qqqqhhhhH.. qqqhhhhhhhH. .qqhhhhhhHHH qqhhhhhhhHH. .qhh.h.h.HHH qhh......HH. .qh......HHH ..h......H.. .h........H.')],
+    mohawk: [3, T('.....qh..... ....qqhH.... ....qqhH.... ....qhhH.... ....qhH..... .....h......')],
+    bob: [1, T('...qqqhhh... ..qqhhhhhH.. .qqhhhhhhHH. .qhhhhhhhHH. .qhhhhhhHHH. .qh......HH. .hh......HH. .hhh....HHH. ..hH....HH..')],
+    twintail: [1, T('...qqhhhh... .rqqhhhhhHr. qhqhhhhhhHhh qhqhhhhhhHhH qhhh.hh.HHhH qhh......HhH qh........hH qh........hH hh........HH .h........H.')],
+    wavy: [1, T('...qqqhhh... ..qqhhhhhH.. .qqhhhhhhHH. .qhhhhhhhHH. qqhh..hhHHHH .qh......HH. .qh......HH. qqh......HHH qh........HH .qh......HH. qqh......HHH .h........H.')],
+    curly: [2, T('...qqhqhh... .qqhqhhhhH.. qqhhhhqhhHH. qhhqhhhhhHHH qhhhhqhhHhHH qhhh.hh.hHHH qhh......HHH .hh......HH. .hH......HH.')],
+    buzz: [0, T('...hhhhhh... ..hhhhhhHH.. ..h......H..')],
+    bald: [0, []],
+  };
+  const SIDE = {
+    short: [1, T('...hqqqhh... ..Hhhqqqhh.. ..Hhhhqqqh.. ..HHhhhhhh.. ..HHhhh.hh.. ..HHhh...... ..HHh....... ...H........')],
+    spiky: [2, T('...h.q..q... .h.hhqqqhq.. ..Hhhqqqhh.. .HHhhhqqqhh. ..HHhhhhhh.. .HHHhhh.h.h. ..HHhh...... .HHHh....... ..HH........')],
+    swept: [1, T('...hhqqqq... ..Hhhhqqqq.. ..HhhhhqqqH. ..HHhhhhhhh. ..HHhhh..hh. ..HHhh....h. ..HHh....... ...H........')],
+    long: [1, T('...hqqqhh... ..Hhhqqqhh.. .HHhhhqqqh.. .HHhhhhhhh.. .HHhhhh.hh.. .HHhhh...... .HHhhh...... .HHhhh...... .HHhh....... .HHhh....... .HHhh....... .HHh........ ..Hh........')],
+    ponytail: [1, T('...hqqqhh... .hHhhqqqhh.. hhrhhhqqqh.. HhHHhhhhhh.. HhHHhhh.hh.. HhHHhh...... Hh.Hh....... Hh.......... .H..........')],
+    bun: [2, T('..hq........ ..Hhqqqhh... ..HHhqqqhh.. ..Hhhhqqqh.. ..HHhhhhhh.. ..HHhh...h.. ..HHh....... ...H........')],
+    braids: [1, T('...hqqqhh... ..Hhhqqqhh.. ..Hhhhqqqh.. ..HHhhhhhh.. ..HHhhh.hh.. ..HHhh...... ..HHh....... ...hh....... ...q........ ...hh....... ...q........ ...h........')],
+    wild: [2, T('..h.hq.q.q.. .hhhhqqqqq.. HhhhhhqqqhH. .HHhhhhqqqhh HHHhhhhhhhh. .HHhhhh.h.h. HHHhhh...... .HHhhh...... HHHhh....... .HHh........ .H..........')],
+    mohawk: [3, T('....hqqq.... ..hhhqqqqq.. .Hhhhhqqqh.. .HHhhhhhh... ..HHh....... ..Hh........')],
+    bob: [1, T('...hqqqhh... ..Hhhqqqhh.. .HHhhhqqqh.. .HHhhhhhhh.. .HHhhhhhhh.. .HHhhh...... .HHhhh...... .HHhhhh..... ..HHhh......')],
+    twintail: [1, T('...hqqqhh... ..Hhhqqqhh.. ..Hrhhqqqh.. .qhrhhhhhh.. qhhHhhh.hh.. qhHHhh...... qhH.h....... qhH......... qhH......... .hH......... ..H.........')],
+    wavy: [1, T('...hqqqhh... ..Hhhqqqhh.. .HHhhhqqqh.. .HHhhhhhhh.. HHHhhh..hh.. .HHhhh...... .HHhhh...... HHHhhh...... HHhhh....... .HHhh....... HHHhh....... HHhh........ .Hh.........')],
+    curly: [2, T('...hqhqqh... .hhhhqqhqq.. HhhqhhhqqhH. HHhhhqhhhhh. HHhqhhhhhhh. HHhhhhh.hh.. HHhhhh...... .HHhh....... .HHh........')],
+    buzz: [0, T('...hhhhhh... ..HHhhhhhh.. ..HHh.......')],
+    bald: [0, []],
+  };
+  const FACE = T('.ssssss. ssssssss ssssssss ssssssss skkssKKs swEssEws .sssssS. ..sSSS..'), FACES = T('.ssssss. ssssssss ssssssss Ssssssss SSssskks SSssswEs .SSsssss ..SSSss.');
+  // from behind: the same head with the face closed by hair, a little darker in the middle
+  const BACK = {}; for (const n in FRONT) { const [up, g] = FRONT[n], deep = { mohawk: 7 + up, buzz: 5, bald: 0 }[n] ?? 7 + up, rows = g.slice(); while (rows.length && rows.length < deep) rows.push('..h......H..');
+    BACK[n] = [up, rows.map((r, y) => { if (n === 'mohawk') return y < g.length ? r : '....hhH.....'; if (y < up + 3 && !/^\.\.h\.\./.test(r) && n !== 'buzz') return r.replace(/(?<=[a-zA-Z].*)\.(?=.*[a-zA-Z])/g, 'h'); let a = r.search(/[a-zA-Z]/), b = r.length - 1 - [...r].reverse().join('').search(/[a-zA-Z]/); if (y < deep && n !== 'buzz') { a = Math.min(a, 2); b = Math.max(b, 9); } return [...r].map((c, x) => (c !== '.' || x < a || x > b ? c : (x + (y >> 1)) % 3 === 0 ? 'H' : 'h')).join(''); })];
+    if (n !== 'bald' && n !== 'mohawk') { const q = BACK[n][1]; if (q.length <= 8 + up) q.push('...HHHHHH...'); } }
+  BACK.ponytail = [1, T('...qqhhhh... ..qqhhhhhH.. ..qhhrrhhH.. ..qhqhhHhH.. ..hhqhhHHH.. ..hHqhhHHH.. ..HHqhhHHH.. ...HqhhHH... ....qhhH.... .....hH..... .....hH.....')];
+  // what hangs behind the shoulders when the pirate looks at you
+  const BEHIND = { long: [1, 4, 10, 9], wavy: [0, 4, 12, 10], wild: [1, 4, 10, 5], curly: [1, 3, 10, 5] };
+
+  // ---------- the body ----------
+  // a limb: from a to b, w cells thick. tone(k) = [light, dark] at k, from 0 to 1
+  function limb(a, b, w, tone, k0 = 0, k1 = 1) { const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 1.5)), flat = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
+    for (let s = 0; s <= n; s++) { const v = s / n, x = a[0] + (b[0] - a[0]) * v, y = a[1] + (b[1] - a[1]) * v, q = tone(k0 + (k1 - k0) * v), i = R(x - w / 2), j = R(y - w / 2); if (flat) for (let e = 0; e < w; e++) put(F(x), j + e, q[e === w - 1 && w > 1 ? 1 : 0]); else for (let e = 0; e < w; e++) put(i + e, F(y), q[e === w - 1 && w > 1 ? 1 : 0]); } }
+  const SHAPE = { slim: [4, 1], avg: [6, 2], broad: [7, 2], heavy: [8, 2] };
+
+  function paint(q) {
+    const { s, k, O, ps, dir, going, L, fine, o, kind, WA } = q, lk = s.look, side = dir === 1 || dir === 3, back = dir === 2, front = !side && !back, t = q.t, young = s.age === 'young', fem = s.gender === 'fem', lady = fem && !young;
+    cells.fill(null); arms.fill(null); page = cells;
+    const skin = flesh(q.skin), hair = { q: q.hc, h: q.hc, H: q.hc }, hr = ramp(q.hc); hair.q = hr.l; hair.H = hr.d; hair.r = '#d83848';
+    // ---------- where things are ----------
+    const G = 30 + F((q.gy - 61) / 2), legN = Math.max(3, R((q.gy - 2 - q.legTop) / 2) + 1), hipJ = G - legN, torN = young ? 5 : 6 + (q.th > 13 ? 1 : 0), ty = hipJ - torN + (q.breathe > 0 ? 1 : 0), leanC = q.lean / 2, cx = 12 + (side ? R(leanC) : R((back ? -leanC : leanC) * .6)), hj = ty - 8;
+    const B = O ? O.body : { cut: 'tee', c: q.cc, d: q.cc, sleeve: q.sleeveLen }, c = ramp(B.c), pan = (n, wh) => { const g = O ? O.legs.near[Math.min(23, F(n * 24))] : n > .8 ? q.shoe : q.pants; const r = g ? ramp(g) : skin; return wh === 'far' ? [r.d, r.k] : wh === 'dim' ? [r.m, r.d] : g ? [r.l === r.m ? r.m : r.m, r.d] : [r.l, r.d]; };
+    const boot = O ? (O.legs.boot ? ramp(O.legs.boot) : skin) : ramp(q.shoe);
+    // the outline of the chest, row by row: [first cell, width]
+    const W0 = (SHAPE[s.body] || SHAPE.avg)[0], AW = lady ? 1 : young ? 1 : (SHAPE[s.body] || SHAPE.avg)[1];
+    const rowOf = (r) => { const u = r / (torN - 1); let w; if (side) { if (lady) { const m = [3, 5, 5, 3, 3, 5, 5][r] || 4; return [cx - 2 + (r === 1 || r === 2 ? 0 : r >= torN - 1 ? -1 : 0), m]; } w = s.body === 'heavy' ? (u < .3 ? 5 : 6) : s.body === 'slim' ? 3 : 4; return [cx - 2, w]; }
+      if (lady) w = ({ slim: [4, 6, 6, 4, 4, 6, 6], avg: [6, 6, 6, 4, 6, 8, 8], broad: [6, 8, 6, 6, 6, 8, 8], heavy: [6, 8, 8, 8, 8, 10, 10] }[s.body] || [6, 6, 6, 4, 6, 8, 8])[r]; else if (young) w = 4; else { w = W0; if (w > 6 && u > .55 && s.body !== 'heavy') w = 6; if (w % 2) w++; }
+      return [cx - w / 2, w]; };
+    const shX = side ? cx : 0, wideS = side ? 0 : (lady ? 3 : young ? 2 : W0 >= 7 ? 4 : W0 / 2) + AW / 2; // how far the arms are from the middle
+    const fineS = Math.abs(q.shR[0] - 24 - (side ? 0 : (back ? -q.lean : q.lean))) / 2;
+    const handOf = (h, sg) => { const x = h[0] / 2 + .5, y = (h[1] - 1) / 2 + .3 + (ty - (q.torsoTop - 1) / 2); return side ? [x, y] : [x + sg * (wideS - fineS + (Math.abs(x - 12) > fineS ? (lady ? 1.1 : .5) : 0)), y]; };
+    const sg = back ? -1 : 1, SR = side ? [shX + .2, ty + 1] : [cx + sg * wideS, ty + 1], SL = side ? [shX - .2, ty + 1] : [cx - sg * wideS, ty + 1], HR = handOf(q.rh, sg), HL = handOf(q.lh, -sg);
+
+    // ---------- arms ----------
+    const slen = B.sleeve >= 90 ? 1 : B.sleeve / 11, cuff = B.cuff && ramp(B.cuff), slv = ramp(B.arm || (B.cut === 'shirt' || B.cut === 'rags' ? B.base : B.c)), glove = O && O.gloves[0], fist = O && WA.armed(O, kind) && O.arms[0].art === 'fist' ? O.arms[0] : null;
+    const arm = (sh, hd, right, far) => { const dx = hd[0] - sh[0], dy = hd[1] - sh[1], n = Math.hypot(dx, dy), f = (e) => (far ? [e.d, e.k] : [e.l, e.d]), g = (e) => (far ? [e.d, e.k] : [e.m, e.d]);
+      const tone = (v) => { if (glove && v > .72) return g(ramp(glove.c)); if (fist && v > 1 - (fist.arm || 1) / 9) return g(ramp(fist.c)); if (cuff && slen === 1 && v > .7 && v < .92) return g(cuff); if (v <= slen && slen) return B.cut === 'shirt' && R(v * n) % 2 ? g(c) : g(slv); if (B.wrist && v > .6 && v < .9) return g(ramp(B.wrist)); if (!far && lk.tattoo === 'bands' && v > .55 && v < .7) return ['#2a3a4a', '#1a2430']; if (!far && !right && lk.tattoo === 'anchor' && v > .4 && v < .55) return ['#2a4a6a', '#2a4a6a']; return f(skin); };
+      // when the hand is near the shoulder the elbow goes out: nobody has rubber arms
+      const full = 5.2 * (s.race === 'reach' ? 1.5 : 1), bend = n < full - .6 ? Math.sqrt(Math.max(0, full * full - n * n)) / 2 * .8 : 0, m = [(sh[0] + hd[0]) / 2, (sh[1] + hd[1]) / 2], away = side ? -1 : sh[0] < cx ? -1 : 1; let e = null; if (bend > .5 && n > .5) { const nx = -dy / n, ny = dx / n, z = (Math.abs(nx) > .25 ? Math.sign(nx) === away : ny > 0) ? 1 : -1; e = [m[0] + nx * z * bend, m[1] + ny * z * bend]; }
+      const w = Math.max(1, AW - (side && AW > 1 && far ? 1 : 0)); if (e) { limb(sh, e, w, tone, 0, .5); limb(e, hd, w, tone, .5, 1); } else limb(sh, hd, w, tone);
+      const hc = glove ? ramp(glove.c) : fist ? ramp(fist.c) : B.sleeve > 90 && false ? slv : skin, hi = F(hd[0] - AW / 2 + .5), hh = F(hd[1]); put(hi, hh, far ? hc.d : hc.l); if (AW > 1) put(hi + 1, hh, far ? hc.k : hc.d); const ring = O && O.hand[right ? 'R' : 'L']; if (ring) put(hi, hh, ring.band[0]);
+      if (B.epaulet && !far) { const i = F(sh[0] - AW / 2), g2 = ramp(B.epaulet); box(i, ty, AW, 1, g2.m); put(i + (sh[0] < cx ? 0 : AW - 1), ty + 1, g2.d); } if (B.pad && !far) { const i = F(sh[0] - AW / 2), p2 = ramp(B.pad); box(i, ty, AW + (side ? 1 : 0), 1, p2.l); box(i, ty + 1, AW + (side ? 1 : 0), 1, p2.d); } };
+
+    // ---------- things on the back ----------
+    const wait = O ? WA.waiting(k) : { back: [], hip: [], belt: [] }, slung = () => { const was = page; wait.back.forEach(([w], n) => { const long = w.art === 'staff' || w.art === 'spear', a = (side ? 112 + n * 10 : back ? 54 - n * 74 : 126 - n * 72) * D; held(w, (side ? cx - 2 - n : cx + (back ? -2 : 2) - (n && !side ? (back ? -4 : 4) : 0)), ty + (long ? 2 : 0) - (side ? 0 : 1), a, back ? -1 : 1); }); page = was; };
+    const saya = () => wait.hip.forEach(([w, full, sd, n]) => { const near = dir === 3 ? 'w' : 'o', far = side && near !== sd, e = side ? -1 : (front ? sd === 'o' : sd === 'w') ? -1 : 1, x = side ? cx - 1 : cx + e * 3 - (e > 0 ? 1 : 0), y = ty + torN - 1 - n, a = side ? (140 + n * 12) * D : (90 - e * (40 + n * 12)) * D, len = Math.min(7, R((w.len + 1) / 2)), z = ramp(w.saya); for (let i = 0; i <= len; i++) put(R(x + Math.cos(a) * i), R(y + Math.sin(a) * i), i === 0 || i === len ? w.guard || '#d8ac3c' : w.band && i === 2 ? w.band : far ? z.d : z.m); if (full) { const b = a + Math.PI; for (let i = 1; i < 4; i++) put(R(x + Math.cos(b) * i), R(y + Math.sin(b) * i), i === 1 ? w.guard || '#d8ac3c' : i % 2 ? w.wrap || w.hilt : w.hilt); } });
+    if (!back) slung(); if (front) saya();
+    // coat tails, behind the legs
+    const tailN = B.tail ? Math.max(2, R((legN - 1) * B.tail) + 1) : 0, blow = (n, N) => R((n / N) ** 1.3 * (k ? k.trail : 0) * .8), sway = k ? Math.sign(k.sway) : 0;
+    if (O && B.tail && !back) { for (let n = 0; n < tailN; n++) if (side) box(cx - 2 - blow(n, tailN), hipJ + n, 3, 1, c.k); else box(cx - 4 - (n > 2 ? 1 : 0) + (n > 2 ? sway : 0), hipJ + n, 8 + (n > 2 ? 2 : 0), 1, c.k); }
+    if (O && B.cut === 'cape' && !back) for (let n = 0; n < torN + tailN; n++) if (side) box(cx - 3 - blow(n, torN + tailN), ty + n, 3, 1, c.m); else box(cx - 5 - (n > 4 ? 1 : 0), ty + n, 10 + (n > 4 ? 2 : 0), 1, n > torN ? c.d : c.m);
+    const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k);
+    if (side && !ps.l) arm(SL, HL, false, true);
+    const hold = () => { page = arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
+
+    // ---------- legs ----------
+    const LW = lady || W0 >= 7 ? 3 : 2, foot = (i, j, w, far, d) => { const b = far ? [boot.d, boot.k] : [boot.m, boot.d]; box(i, j, w, 1, b[0]); put(d < 0 ? i : i + w - 1, j, b[d === 0 ? 1 : 0]); if (O && O.legs.sole) box(i, j, w, 1, far ? b[1] : b[0]); };
+    if (side) { const hip = [cx + (lady ? 0 : 0) - R(leanC) + R(leanC * .5) + .1, hipJ], n = legN - 1;
+      for (const far of [true, false]) { const wh = far ? 'far' : 'near'; let a, b2;
+        if (!far && ps.ka != null) { const e = ps.ka * D, m = ps.kl / 2; const f = [hip[0] + Math.cos(e) * m, hip[1] + 1 + Math.sin(e) * m]; limb([hip[0], hip[1] + 1], f, 2, (v) => pan(v, wh)); box(R(f[0] - .5), R(f[1] - 1.5), 2, 2, boot.m); continue; }
+        if (ps.cyc != null) { const amp = ps.amp ?? 1, [th, kn] = ps.lunge ? (far ? [-52, 18] : [62, 78]) : q.stride(ps.cyc + (far ? .5 : 0)); a = th * amp * D; b2 = a - kn * (.35 + .65 * amp) * D; }
+        else { const dx = (far ? -1 : 1) * (going ? (ps.leg || 0) * (ps.stride ? 4 : 2) : R((ps.wide || 0) / 2) * 2) / 2; a = b2 = Math.atan2(dx + (far ? -.5 : .5), n); }
+        const kx = hip[0] + Math.sin(a) * n * .52, ky = hip[1] + Math.cos(a) * n * .52, ex = kx + Math.sin(b2) * n * .5, ey = Math.min(G - 1.2, ky + Math.cos(b2) * n * .5);
+        limb(hip, [kx, ky], LW, (v) => pan(v, wh), 0, .5); limb([kx, ky], [ex, ey], 2, (v) => pan(v, wh), .5, .95); if (b2 < -1) box(R(ex - 1.5), R(ey - 1), 1, 3, far ? boot.k : boot.d); else foot(R(ex - 1), Math.min(G - 1, F(ey + .8)), 3, far, 1); } }
+    else { const wide = R((ps.wide || 0) / 2 / 2), lf = ps.lf || [(ps.leg || 0) > 0 ? 1 : 0, (ps.leg || 0) < 0 ? 1 : 0], hw = lady ? 4 : W0 >= 7 ? 4 : young ? 2 : 3;
+      for (const g of [0, 1]) { const e = g ? 1 : -1, up = Math.min(3, R(lf[g])), wh = g ? 'dim' : 'near', x0 = cx - (cx - 12);
+        if (g && ps.ka != null) { const a = (back ? 180 - ps.ka : ps.ka) * D, m = ps.kl / 2, h = [x0 + e * 1.5, hipJ + 1], f = [h[0] + Math.cos(a) * m, h[1] + Math.sin(a) * m]; limb(h, f, 2, (v) => pan(v, wh)); box(R(f[0] - .5), R(f[1] - 1), 2, 2, boot.m); continue; }
+        const n = legN - 1 - up; for (let j = 0; j < n; j++) { const v = j / Math.max(1, legN - 2), w = j < 2 || (lady && v < .5) ? Math.min(hw, lady ? (j < 2 ? 4 : 3) : 3) : 2, outX = hw + R(wide * Math.min(1, v * 1.5)) - (lady && j > 2 ? 1 : 0) - (hw > 3 && !lady && j > 2 ? 1 : 0), i = e < 0 ? x0 - outX : x0 + outX - w, tone = pan(v, wh); for (let x = 0; x < w; x++) put(i + x, hipJ + j, x === w - 1 ? tone[1] : tone[0]); }
+        const outX = hw + wide - (lady ? 1 : 0) - (hw > 3 && !lady ? 1 : 0); foot(e < 0 ? x0 - outX - 1 : x0 + outX - 2, G - 1 - up, 3, false, g ? 1 : 0); } }
+
+    // ---------- chest and clothes ----------
+    const behindArms = back; if (behindArms) { arm(SL, HL, false, false); arm(SR, HR, true, false); if (HR[0] !== HL[0]) hold(); }
+    const each = (f) => { for (let r = 0; r < torN; r++) { const [i, w] = rowOf(r); f(r, i, w); } }, fill = (e, from = 0) => each((r, i, w) => { if (r < from) return; for (let x = 0; x < w; x++) put(i + x, ty + r, x === 0 && !side ? e.l : x >= w - Math.max(1, F(w / 4)) ? e.d : e.m); }), mid = (r, col, w = 2) => { if (side) put(cx + 1, ty + r, col); else box(cx - w / 2, ty + r, w, 1, col); }, band = (r, a, b) => { const [i, w] = rowOf(r); box(i, ty + r, w, 1, a); put(i + w - 1, ty + r, b || a); };
+    const chest = () => { fill(skin); if (!back && !side && !lady) { put(cx - 1, ty + 1, skin.m); put(cx, ty + 1, skin.d); box(cx - 2, ty + 2, 4, 1, skin.d); put(cx - 1, ty + 2, skin.m); put(cx, ty + 4, skin.d); } if (lady) { const e = ramp(B.cut === 'vest' ? '#f0ece0' : B.base || '#ddd4bc'); for (const r of [1, 2]) band(r, r === 1 ? e.l : e.m, e.d); } };
+    // an open garment: the two sides, w cells each
+    const open = (e, w, trim, from = 0) => each((r, i, W) => { if (r < from) return; if (back) { for (let x = 0; x < W; x++) put(i + x, ty + r, x === 0 ? e.l : x > W - 2 ? e.d : e.m); return; } if (side) { const n = Math.max(2, W - 2); for (let x = 0; x < n; x++) put(i + x, ty + r, x === 0 ? e.d : e.m); if (trim) put(i + n - 1, ty + r, trim); return; } const n = Math.min(w, (W >> 1) - 1); for (let x = 0; x < n; x++) { put(i + x, ty + r, x === n - 1 && trim ? trim : x ? e.m : e.l); put(i + W - 1 - x, ty + r, x === n - 1 && trim ? trim : x ? e.m : e.d); } });
+    const belt = (col = '#5a3a20', buckle = '#e8b83c') => { band(torN - 1, col, dim(col)); if (!back) mid(torN - 1, buckle, 2); };
+    const skirt = (n, e, hem) => { for (let j = 0; j < n; j++) { const w = side ? 5 : (lady ? 8 : W0 >= 7 ? 8 : 6) + (j > 1 ? 2 : 0), i = side ? cx - 2 - (j ? 1 : 0) : 12 - w / 2; for (let x = 0; x < w; x++) put(i + x, hipJ + j, j === n - 1 && hem ? hem : x === 0 ? e.l : x > w - 3 ? e.d : e.m); } };
+    const tails = (e, hem) => { for (let j = 0; j < tailN; j++) { const last = j === tailN - 1 && hem, w = j > 2 ? 1 : 0; if (side) { const b = blow(j, tailN); box(cx - 3 - b, hipJ + j, 3, 1, last ? hem : e.m); put(cx - 3 - b, hipJ + j, last ? hem : e.d); } else if (back) { for (let x = -4 - w; x < 4 + w; x++) put(12 + x + w * sway, hipJ + j, last ? hem : x === -1 && j > 0 ? e.k : x < -3 ? e.l : x > 1 ? e.d : e.m); } else { box(12 - 4 - w + w * sway, hipJ + j, 2 + w, 1, last ? hem : e.m); put(12 - 4 - w + w * sway, hipJ + j, last ? hem : e.l); box(14 + w * sway, hipJ + j, 2 + w, 1, last ? hem : e.d); } } };
+    const V = (n = 1) => { if (!back) for (let r = 0; r < n; r++) mid(r, r ? skin.d : skin.m, 2); };
+    switch (B.cut) {
+      case 'bare': chest(); break;
+      case 'shirt': { const e = ramp(B.base); fill(e); for (let r = 1; r < torN - 1; r += 2) { const [i, w] = rowOf(r); for (let x = 0; x < w; x++) put(i + x, ty + r, x >= w - 1 ? c.d : c.m); } V(1); belt(); break; }
+      case 'tee': fill(c); V(1); if (O && !back) { put(side ? cx + 1 : cx - 1, ty + 2, B.print); if (!side) { put(cx, ty + 2, B.print); put(cx, ty + 3, B.print); } } break;
+      case 'vest': chest(); open(c, 2, B.trim || null); if (B.dots) each((r, i, w) => { if (r % 2) { put(i, ty + r, B.dots); if (!side) put(i + w - 1, ty + r, B.dots); } }); belt(); break;
+      case 'tunic': fill(c); V(1); if (!back) mid(1, B.lace); band(torN - 2, B.belt, dim(B.belt)); if (!back) mid(torN - 2, '#e8b83c'); skirt(3, c, c.l); break;
+      case 'wrap': chest(); { const e = ramp(B.base); for (let r = 1; r < torN - 1; r++) band(r, r % 2 ? e.m : e.l, e.d); if (!side) for (let r = 0; r < 2; r++) put(back ? cx - 2 + r : cx + 1 - r, ty + r, e.m); band(torN - 1, c.m, c.d); if (!back) { put(side ? cx : cx + 2, hipJ, c.m); put(side ? cx : cx + 2, hipJ + 1, c.d); } } break;
+      case 'rags': { const e = ramp(B.base); fill(e); V(2); if (!side) { put(cx - 3, ty + 3, c.m); put(cx - 2, ty + 3, c.d); put(cx + 1, ty + 4, skin.m); } band(torN - 1, B.rope, dim(B.rope)); each((r, i, w) => { if (r < 4) for (let x = 0; x < w; x += 2) put(i + x + (r === 2 ? 1 : 0), hipJ, e.d); }); break; }
+      case 'jacket': fill(ramp(B.under)); V(1); belt(); open(c, 2, null); if (!back) { if (side) put(cx + 1, ty, B.trim); else { put(cx - 2, ty, B.trim); put(cx + 1, ty, B.trim); } } band(torN - 1, c.d, c.k); if (front) { mid(torN - 1, '#e8b83c'); } break;
+      case 'hood': fill(c); if (back) { box(cx - 2, ty, 4, 2, c.d); box(cx - 1, ty + 2, 2, 1, c.d); } else { V(1); if (side) { put(cx - 3, ty, c.d); put(cx - 2, ty, c.k); put(cx + 1, ty + 1, B.trim); } else { put(cx - 2, ty, c.d); put(cx + 1, ty, c.d); put(cx - 1, ty + 1, B.trim); put(cx - 1, ty + 2, B.trim); put(cx, ty + 1, B.trim); box(cx - 2, ty + 3, 4, 1, c.k); box(cx - 2, ty + 4, 4, 1, c.d); } } band(torN - 1, c.k); break;
+      case 'coat': case 'sky': fill(ramp(B.under)); V(1); if (B.star && front) { put(cx - 1, ty + 2, B.star); put(cx, ty + 4, B.star); } if (!back) { band(torN - 1, B.sash || '#e8b83a'); mid(torN - 1, B.trim); } open(c, 2, B.trim); if (back) { band(torN - 1, c.k); if (B.star) { put(cx - 2, ty + 2, B.star); put(cx + 1, ty + 1, B.star); put(cx, ty + 4, B.star); } } tails(c, B.trim); break;
+      case 'cape': fill(ramp(B.under)); if (back) { for (let n = 0; n < torN + tailN; n++) { const w = 10 + (n > 4 ? 2 : 0), last = n === torN + tailN - 1; for (let x = 0; x < w; x++) put(12 - w / 2 + x, ty + n, last ? B.trim : x === 0 ? c.l : x > w - 3 ? c.d : c.m); } stamp(cx - 2, ty + 1, ['####', '.##.', '####', '#..#'], { '#': B.word }); } else { V(1); mid(1, B.tie); mid(2, B.tie, side ? 1 : 2); if (front) put(cx - 1, ty + 3, B.tie); belt(); if (front) { put(cx - 3, ty, c.l); put(cx + 2, ty, c.d); put(cx - 3, ty + 1, B.trim); put(cx + 2, ty + 1, B.trim); } } break;
+      case 'double': fill(c); if (!back) { V(1); if (side) { put(cx + 1, ty + 1, B.trim); put(cx + 1, ty + 3, B.trim); } else for (const r of [1, 3]) { put(cx - 2, ty + r, B.trim); put(cx + 1, ty + r, B.trim); } mid(torN - 1, B.trim); } else box(cx - 2, ty, 4, 1, B.trim); band(torN - 1, c.k); if (!back) mid(torN - 1, B.trim); tails(c, B.trim); break;
+      case 'bubble': fill(c); band(0, B.trim); if (front) for (let r = 1; r < torN; r++) put(cx, ty + r, r % 2 ? '#ffffff' : B.trim); { const z = B.shine[F(t / 420) % 4], z2 = B.shine[F(t / 420 + 2) % 4], [i] = rowOf(2); put(i + 1, ty + 2, z); put(i, ty + 4, z2); } tails(c, B.trim); break;
+      case 'leather': fill(c); band(3, c.k); V(1); if (!side) for (let r = 0; r < torN - 1; r++) { const [i, w] = rowOf(r); put(back ? i + r : i + w - 1 - r, ty + r, '#3a2414'); } each((r, i, w) => { if (r === 1 || r === 4) { put(i + 1, ty + r, B.stud); put(i + w - 2, ty + r, B.stud); } }); belt('#3a2414'); skirt(2, c); break;
+      case 'plate': fill(c); band(0, c.l, c.m); if (!side) { box(cx - 2, ty + 1, 1, 2, '#e8ecf4'); for (let r = 1; r < torN - 1; r++) put(cx, ty + r, c.d); } else put(cx + 1, ty + 1, '#e8ecf4'); belt('#4a2e1a'); skirt(2, c, c.d); break;
+      case 'scale': fill(c); each((r, i, w) => { for (let x = 0; x < w; x++) { const v = (x + (r & 1) * 2) % 4; if (v === 0) put(i + x, ty + r, B.hi); else if (v === 2) put(i + x, ty + r, B.lo); } }); if (!side) for (let r = 0; r < torN; r += 2) put(cx - (r & 2 ? 1 : 0), ty + r, B.fin); tails(c, B.fin); break;
+    }
+    if (lady && !back && !['bare', 'vest', 'plate', 'scale'].includes(B.cut)) { const [i, w] = rowOf(2); if (side) put(i + w - 1, ty + 2, dim(get(i + w - 1, ty + 1), .35)); else { put(i + 1, ty + 2, dim(get(i + 1, ty + 2), .3)); put(i + w - 2, ty + 2, dim(get(i + w - 2, ty + 2), .3)); } } // a soft shadow under the chest
+    if (s.body === 'heavy' && !side && !back) { const [i, w] = rowOf(3); put(i, ty + 3, get(i + 1, ty + 3)); }
+    // what hangs on the chest and on the belt
+    const bit = (i, j, e) => { const p = e.pic, w = p[0].length, h = p.length; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const v = [p[y][x], p[y][x + 1], p[y + 1] && p[y + 1][x], p[y + 1] && p[y + 1][x + 1]].map((a) => e.ink[a]).filter(Boolean); if (v.length > 1 || (v.length && w < 3)) put(i + (x >> 1), j + (y >> 1), v[0]); } };
+    if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
+      if (!back) O.neck.forEach((e, n) => { const x = side ? cx + 1 : cx - 1; put(side ? cx : cx - 2, ty, e.cord); if (!side) put(cx + 1, ty, e.cord); bit(x, ty + 1 + n * 2, e); }); else O.neck.forEach((e) => box(cx - 1, ty, 2, 1, e.cord));
+      for (const { q: e, side: sd } of O.chest) { if (side && nearS !== sd) continue; const x = side ? cx : left(sd) ? cx - 3 : cx + 1; if (e.braid) { box(x, ty, 2, 1, e.braid[0]); put(x + (left(sd) ? 0 : 1), ty + 1, e.braid[1]); put(x + (left(sd) ? 1 : 0), ty + 2, e.braid[0]); } else if (!back) { put(x, ty + 1, e.ink.r || e.ink.w); put(x + 1, ty + 1, e.ink.w); put(x, ty + 2, e.ink.g); put(x + 1, ty + 2, e.ink.g); } }
+      if (!front) saya(); if (back) slung();
+      for (const { q: e, side: sd } of O.hip) { if (side && nearS !== sd) continue; const w = rowOf(torN - 1); bit(side ? cx - 1 : left(sd) ? w[0] - 1 : w[0] + w[1] - 1, hipJ, e); }
+      for (const { q: e, side: sd } of O.shoulder) { if (side && nearS !== sd) continue; const l = left(sd), x = side ? cx - 2 : l ? cx - F(wideS) - 1 : cx + F(wideS) - 1; put(x, ty - 1, e.ink.b); put(x + 1, ty - 1, e.ink.p); put(x, ty - 2, e.ink.e); } }
+    // ---------- head ----------
+    const f0 = [cx - 4 + (side ? 0 : 0), hj + (q.stoop ? 1 : 0)], hx = f0[0], hy = f0[1]; // the corner of the face
+    if (!back) mid(-1, skin.d, 2); if (lk.tattoo === 'wave') mid(0, '#2a5a7a');
+    const ec = q.ec, eye = { s: skin.l, S: skin.d, k: lk.face === 'soft' && !fem ? skin.k : '#1c0f18', K: lk.face === 'soft' && !fem ? skin.k : '#1c0f18', w: '#fcfcf4', E: ec }; if (back) stamp(hx, hy, T('.ssssss. ssssssss ssssssss ssssssss SssssssS SssssssS .SssssS. ..SSSS..'), { s: skin.m, S: skin.d }); else stamp(hx, hy, side ? FACES : FACE, eye);
+    if (!back) { const e1 = side ? [5] : [1, 5], er = hy + 4;
+      if (lk.face === 'stern' || lk.face === 'sharp') { if (side) { put(hx + 5, er - 1, hr.k); put(hx + 6, er, '#1c0f18'); } else { put(hx + 2, er - 1, hr.k); put(hx + 5, er - 1, hr.k); if (lk.face === 'stern') { put(hx + 1, er - 1, hr.k); put(hx + 6, er - 1, hr.k); } } }
+      if (lk.face === 'bright') { if (side) { put(hx + 6, er, ec); put(hx + 5, er, '#fcfcf4'); } else for (const [x, c1] of [[1, '#fcfcf4'], [2, ec], [5, ec], [6, '#fcfcf4']]) put(hx + x, er, c1); }
+      if (lk.face === 'weary') for (const x of side ? [5, 6] : [1, 2, 5, 6]) put(hx + x, er + 2, skin.d);
+      if (lk.face === 'freckles') for (const x of side ? [6] : [2, 5]) put(hx + x, er + 2, mix(skin.d, '#a04818', .4));
+      if (s.age === 'elder' || s.age === 'seasoned') for (const x of side ? [5] : [1, 6]) put(hx + x, er + 2, skin.d);
+      const red = '#c04838'; if (lk.scar === 'eye') { put(hx + e1[0] + (side ? 1 : 0), er - 1, red); put(hx + e1[0] + (side ? 1 : 0), er + 2, red); } if (lk.scar === 'cheek') { put(hx + (side ? 4 : 6), er + 2, red); } if (lk.scar === 'cross') { put(hx + (side ? 4 : 1), er + 2, red); put(hx + (side ? 5 : 2), er + 2, red); } if (lk.scar === 'nose') { put(hx + (side ? 7 : 3), er + 1, red); put(hx + (side ? 6 : 4), er + 2, red); } if (lk.scar === 'chin') put(hx + (side ? 5 : 4), er + 3, red);
+      if (lk.tattoo === 'face') for (const x of side ? [6] : [1, 6]) put(hx + x, er + 2, '#2a5a7a');
+      const bd = lk.beard; if (bd === 'stubble') for (const x of side ? [4, 6] : [2, 4]) put(hx + x, er + 3, mix(skin.d, q.hc, .5)); if (bd === 'mustache' || bd === 'full') box(hx + (side ? 5 : 2), er + 2, side ? 3 : 4, 1, hr.m);
+      if (bd === 'goatee') { box(hx + (side ? 5 : 3), er + 3, 2, 2, hr.m); put(hx + (side ? 6 : 4), er + 4, hr.d); } if (bd === 'full') { box(hx + (side ? 3 : 1), er + 3, side ? 5 : 6, 1, hr.m); box(hx + (side ? 4 : 2), er + 4, side ? 4 : 4, 1, hr.d); put(hx + (side ? 6 : 3), er + 3, skin.k); if (!side) { put(hx, er + 2, hr.m); put(hx + 1, er + 2, hr.m); put(hx + 6, er + 2, hr.d); put(hx + 7, er + 2, hr.d); } } if (bd === 'sideburns') { if (side) box(hx + 3, er, 1, 3, hr.m); else { box(hx, er, 1, 3, hr.m); box(hx + 7, er, 1, 3, hr.d); } }
+      const angry = q.angry; if (angry && !side) { put(hx + 2, er - 1, hr.k); put(hx + 5, er - 1, hr.k); } if (angry && q.shout) { box(hx + (side ? 5 : 3), er + 2, 2, 1, '#5a1410'); } }
+    const hat = O && O.head && !s.hatOff ? O.head : null, flat = hat && hat.flat;
+    if (s.race === 'pelt') { for (const x of side ? [2] : [0, 6]) { box(hx + x, hy - 2, 2, 2, hr.m); put(hx + x + (x ? 1 : 0), hy - 3, hr.l); if (!back) put(hx + x + (x ? 0 : 1), hy - 1, '#e8a0a0'); } }
+    { const g = (side ? SIDE : back ? BACK : FRONT)[lk.hair] || FRONT.short; const up = g[0], rows = flat ? g[1].slice(up) : g[1], y0 = hy - (flat ? 0 : up); stamp(hx - 2, y0, flat ? rows.map((r, y) => (y < 2 ? '..' + r.slice(2, 10) + '..' : r)) : rows, hair); if (lk.hair === 'buzz') { /* thin: the skin shows */ } if (lk.hair === 'bald' || lk.hair === 'mohawk') { put(hx + 2, hy + 1, mix(skin.l, '#ffffff', .4)); } }
+    if (s.race === 'oni') { const hn = '#f4ecd4', hd = '#c0aa80'; for (const [x, e] of side ? [[5, 1]] : [[0, -1], [7, 1]]) { put(hx + x, hy, hd); put(hx + x + (side ? 0 : e), hy - 1, hn); put(hx + x + e, hy - 2, hn); } }
+    if (s.race === 'tide') { put(hx + 3, hy - 1, skin.d); put(hx + 4, hy - 1, skin.d); put(hx + (side ? 2 : 3), hy - 2, skin.m); if (!back) { put(hx + (side ? 3 : 0), hy + 6, skin.k); } }
+    if (s.race === 'seer' && !back) { put(hx + (side ? 6 : 3), hy + 2, '#1c0f18'); put(hx + (side ? 6 : 4), hy + 2, ec); }
+    if (lk.acc === 'patch') { if (!back) { box(hx + (side ? 5 : 1), hy + 4, 2, 2, '#16101a'); } box(hx + (side ? 1 : 0), hy + 3, side ? 6 : 8, 1, '#2a1e28'); } if (lk.acc === 'earring' && !back) put(hx + (side ? 3 : 8), hy + 6, '#f4cc40');
+    if (lk.acc === 'scarf') { box(cx - (side ? 2 : 3), ty - 1, side ? 5 : 6, 1, '#d83c34'); put(side ? cx - 3 : cx + 1, ty, '#a02830'); put(side ? cx - 3 : cx + 1, ty + 1, '#a02830'); }
+    if (O && !back) { O.eyes.forEach((e, n) => { const y = hy + 4 - n * 3, m = e.cut === 'dark'; if (side) { box(hx + 3, y, 2, 1, e.rim); box(hx + 5, y, 3, m ? 2 : 1, m ? e.lens : e.rim); if (m) put(hx + 6, y, e.shine); else { put(hx + 7, y + 1, e.rim); } } else { box(hx, y, 8, 1, e.rim); if (m) { box(hx + 1, y + 1, 2, 1, e.lens); box(hx + 5, y + 1, 2, 1, e.lens); put(hx + 1, y, e.shine); put(hx + 5, y, e.shine); } else { put(hx, y + 1, e.rim); put(hx + 3, y + 1, e.rim); put(hx + 4, y + 1, e.rim); put(hx + 7, y + 1, e.rim); put(hx + 3, y, skin.m); put(hx + 4, y, skin.m); } } }); O.mouth.forEach((e, n) => { const y = hy + 6 + n * 2, x = side ? 4 : 1, w = side ? 4 : 6; box(hx + x, y, w, 1, e.c); box(hx + x + (side ? 0 : 1), y + 1, w - (side ? 0 : 2), 1, e.lo); for (let i = 1; i < w - 1; i += 2) put(hx + x + i, y, e.teeth); }); }
+    if (hat) (HATS[hat.cut] || (() => {}))({ q: hat, e: ramp(hat.c), hx, hy, side, back, t });
+    if (O) for (const { q: e, side: sd } of O.ear) { if (side && (dir === 3 ? 'w' : 'o') !== sd) continue; const l = (back ? sd === 'w' : sd === 'o') && !side; const x = side ? hx + 1 : l ? hx - 1 : hx + 8, g = side ? -1 : l ? -1 : 1; put(x, hy + 3, e.plume[0]); put(x + g, hy + 2, e.plume[0]); put(x + g, hy + 1, e.plume[1]); put(x + g * 2, hy, e.plume[2]); }
+    // ---------- arms in front ----------
+    if (front) { arm(SL, HL, false, false); arm(SR, HR, true, false); hold(); } if (side) { arm(SR, HR, true, false); if (ps.l) arm(SL, HL, false, false); hold(); }
+    if (kind === 'katana3') { page = arms; const m = O && O.arms[2] || PLAIN.katana, a = ps.angM || 0; if (side) held(m, hx + 8, hy + 6, (8 + a) * D, 1); else held(m, cx + (back ? -3 : 3), hy + 6, ((back ? 0 : 180) + (back ? -a : a)) * D, back ? -1 : 1); page = cells; }
+    // ---------- on the paper of sprite.js ----------
+    ink(q.sheet); return { hx: hx * 2, hy: hy * 2 + 1 };
+  }
+  // the black edge is only at the sides and in the gaps, never above or below, and not between two tufts of hair: it cuts the figure out of the ground without closing it in a box
+  function ink(C) {
+    const set = (n, c) => { C.fillStyle = c; C.fillRect((n % CW - OX) * 2, (F(n / CW) - OY) * 2 + 1, 2, 2); };
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const n = j * CW + i, v = arms[n] || cells[n]; if (v) set(n, v); else if (((i && cells[n - 1]) || (i < CW - 1 && cells[n + 1])) && !(j && j < CH - 1 && cells[n + CW] && !cells[n - CW] && cells[n - 1] && cells[n + 1])) set(n, EDGE); }
+  }
+  // ---------- hats ----------
+  const HATS = {
+    bandana({ q, e, hx, hy, side, back, t }) { box(hx + 1, hy - 1, 6, 1, e.l); box(hx, hy, 8, 1, e.m); box(hx, hy + 1, 8, 1, e.m); box(hx, hy + 2, 8, 1, e.d); for (const [x, y] of [[2, 0], [5, 1], [6, -1]]) put(hx + x, hy + y, q.dot); const w = F(t / 240) % 2; if (back) { box(hx + 3, hy + 3, 2, 1, e.d); put(hx + 2 + w, hy + 4, e.d); } else if (side) { put(hx - 1, hy + 2, e.d); put(hx - 2, hy + 2 + w, e.m); put(hx - 2, hy + 3, e.d); } else { put(hx + 8, hy + 2, e.d); put(hx + 9, hy + 3 - w, e.m); } },
+    tricorn({ q, e, hx, hy, side }) { box(hx + 1, hy - 3, 6, 1, e.l); box(hx, hy - 2, 8, 2, e.m); if (side) { box(hx - 2, hy, 12, 1, e.m); put(hx - 2, hy - 1, q.trim); put(hx + 9, hy, q.trim); put(hx + 10, hy + 1, e.d); box(hx - 1, hy + 1, 10, 1, e.d); box(hx, hy - 1, 8, 1, q.trim); } else { stamp(hx - 3, hy - 3, T('.t..........t. mm..........mm mmt........tmm .mmtt....ttmm. ..mmmttttmmm.. ...dddddddd...'), { m: e.m, t: q.trim, d: e.d }); put(hx + 4, hy - 1, q.knot); } },
+    helm({ e, hx, hy, side, back }) { box(hx + 1, hy - 2, 6, 1, e.l); box(hx, hy - 1, 8, 2, e.m); box(hx + 1, hy - 1, 2, 1, '#f0f4fc'); box(hx + 6, hy - 1, 2, 3, e.d); box(hx - 1, hy + 1, 10, 1, e.d); box(hx - 1, hy + 2, 10, 1, e.k); if (!back && !side) box(hx + 3, hy + 2, 2, 2, e.m); if (side) box(hx + 2, hy + 3, 2, 3, e.m); else { box(hx - 1, hy + 3, 1, 3, e.m); box(hx + 8, hy + 3, 1, 3, e.d); } },
+    goggles({ q, hx, hy, side, back }) { box(hx - 1, hy + 2, 10, 1, q.c); if (back) return; for (const x of side ? [5] : [1, 5]) { box(hx + x, hy + 1, 2, 2, q.rim); put(hx + x, hy + 1, '#e8ffff'); put(hx + x + 1, hy + 1, q.lens); } },
+    wide({ q, e, hx, hy }) { box(hx + 1, hy - 3, 6, 1, e.l); box(hx, hy - 2, 8, 1, e.m); box(hx, hy - 1, 8, 1, q.band); box(hx - 3, hy, 14, 1, e.m); box(hx - 3, hy, 4, 1, e.l); box(hx - 2, hy + 1, 12, 1, e.d); },
+    headband({ e, hx, hy, side, back, t }) { box(hx, hy + 2, 8, 1, e.m); put(hx + 7, hy + 2, e.d); const w = F(t / 250) % 2; if (back) { put(hx + 3, hy + 3, e.m); put(hx + 4 + w, hy + 4, e.d); } else if (side) { put(hx - 1, hy + 2, e.m); put(hx - 2, hy + 3, e.m); put(hx - 3, hy + 3 + w, e.d); } else { put(hx + 8, hy + 3, e.m); put(hx + 9, hy + 4 - w, e.d); } },
+    plumed({ q, e, hx, hy, side, back, t }) { box(hx + 1, hy - 3, 6, 1, e.l); box(hx + 1, hy - 2, 6, 1, e.m); box(hx + 1, hy - 1, 6, 1, q.band); box(hx - 2, hy, 12, 1, e.m); put(hx - 3, hy - 1, e.l); put(hx + 10, hy - 1, e.m); box(hx - 1, hy + 1, 10, 1, e.d); const w = F(t / 500) % 2, g = side || back ? -1 : 1, x0 = g > 0 ? hx + 6 : hx + 1; for (const [a, b, n] of [[0, -2, 0], [1, -3, 1], [1, -4, 0], [2, -4, 0], [2, -5, 1], [3, -5, 0], [3, -6 + w, 1], [4, -5 + w, 2], [4, -6 + w, 0]]) put(x0 + g * a, hy + b, q.plume[n]); },
+    lamp({ q, e, hx, hy, side, back, t }) { box(hx, hy - 3, 8, 1, e.l); box(hx, hy - 2, 8, 1, e.m); box(hx, hy - 1, 8, 1, q.band); box(hx - 2, hy, 12, 1, e.m); box(hx - 1, hy + 1, 10, 1, e.d); if (back) return; const x = side ? hx + 7 : hx + 3; box(x, hy - 2, 2, 2, F(t / 130) % 9 ? q.lamp[1] : q.lamp[0]); box(x, hy - 3, 2, 1, q.lamp[2]); },
+    coral({ q, hx, hy, side }) { box(hx, hy + 1, 8, 1, q.c); box(hx, hy + 2, 8, 1, q.lo); for (const [x, h] of side ? [[0, 2], [3, 3], [6, 4]] : [[0, 2], [2, 3], [4, 4], [6, 3], [7, 1]]) { box(hx + x, hy + 1 - h, 1, h, q.c); put(hx + x, hy + 1 - h, q.hi); if (h > 2) put(hx + x + (x < 4 ? -1 : 1), hy + 2 - h, q.c); } },
+  };
+  // ---------- what is held ----------
+  // w = its look, i, j = the hand, a = the angle, turn = -1 seen from behind
+  const PLAIN = { katana: WEAR.LOOKS.katana, katana2: WEAR.LOOKS.katana, katana3: WEAR.LOOKS.katana, cutlass: WEAR.LOOKS.cutlass, greatsword: WEAR.LOOKS.greatsword, daggers: WEAR.LOOKS.daggers, staff: WEAR.LOOKS.staff, spear: WEAR.LOOKS.spear, pistol: WEAR.LOOKS.pistol, rifle: WEAR.LOOKS.rifle, slingshot: WEAR.LOOKS.slingshot, knuckles: WEAR.LOOKS.knuckles };
+  function held(w, i, j, a, turn = 1) {
+    const ca = Math.cos(a), sa = Math.sin(a), n = Math.max(2, R(w.len / 2)), p = (d, c, o = 0) => put(F(i + ca * d - sa * o), F(j + sa * d + ca * o), c), way = (d0, d1, c, o) => { for (let d = d0; d <= d1; d += .5) { const v = typeof c === 'function' ? c(d) : c; if (v) p(d, v, o); } }, up = -turn; // up = the side of the back of the blade
+    switch (w.art) {
+      case 'katana': way(-2, 0, (d) => (R(d) % 2 ? w.wrap : w.hilt)); way(1.5, n + 1, (d) => (d > n + .4 ? '#ffffff' : w.edge && R(d) % 3 === 0 ? w.edge : w.blade)); if (Math.abs(ca) > .85) way(2, n - 1, w.spine, up); p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); break;
+      case 'cutlass': { way(-1, 0, w.hilt); let x = i, y = j; for (let d = .5; d <= n + 1; d += .5) { const b = a + w.bend * (d / (n + 1)) ** 1.4 * .9 * up; x += Math.cos(b) * .5; y += Math.sin(b) * .5; if (d < 1.5) continue; put(F(x), F(y), w.spots && R(d) % 3 === 0 ? w.spots : d > n + .4 ? '#ffffff' : w.blade); if (d < n) put(F(x - Math.sin(b) * up), F(y + Math.cos(b) * up), w.spine); } p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); if (w.basket) p(0, w.guard, -up); break; }
+      case 'daggers': p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
+      case 'great': { const z = n + (w.end === 'bulb' ? 0 : 1); way(-2.5, 0, (d) => (d < -2 ? w.guard : R(d) % 2 ? mix(w.hilt, '#ffffff', .18) : w.hilt)); way(1.5, z - (w.end === 'flat' ? 0 : 1), w.blade); way(1.5, z, w.hi, up); if (w.wide > 3) way(2, z - 1, w.blade, -up); if (w.end === 'bulb') for (const e of [-1, 0, 1]) way(z - 1, z + 1, e === up ? w.hi : w.blade, e); for (const e of [-2, -1, 0, 1]) p(1, w.guard, e * -up); break; }
+      case 'staff': way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
+      case 'spear': { const h = R(w.head / 2); way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
+      case 'pistol': p(.4, w.wood, turn); p(0, w.wood); way(1, n, (d) => (d > n - .6 && w.ring ? w.brass : w.barrel)); if (n > 3) p(2, w.hi); p(1, w.brass, 0); break;
+      case 'rifle': way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
+      case 'sling': p(0, w.wood); p(1, w.wood); p(2, w.hi, 1); p(2, w.wood, -1); p(3, w.hi, 1); p(3, w.wood, -1); p(3, w.gem || w.band, 0); break;
+    } }
+  return { paint, stamp, ramp, flesh, FRONT, SIDE, BACK };
+})();

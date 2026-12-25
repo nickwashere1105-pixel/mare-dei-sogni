@@ -10,7 +10,9 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 
 ## Characters
 - (N) The men and women of the approved samples are the standard. Front view: a man is 31 art pixels tall, a woman 29, hair and head about 12 or 13 of them.
-- **How tall they stand in the world: open, waiting for Nick.**
+- (N) In the world they stand as tall as before: about 22 art pixels (44 on the screen), drawn again by hand at that size in `chunk.js`, never shrunk. The bigger drawings above are for the character creator and portraits.
+- A stride is 8 whole drawings. No shadow under whoever stands on the ground; only a body in the air has one.
+- Everything stands on even pixels: camera, bodies, houses. Pictures of Sabaody pass through `bigger` in `sabaody-art.js`, which keeps one colour for every 2x2 pixels and saves the dark lines.
 - (N) Women: soft shoulders, narrow waist, full hips and thighs, arms bent a little outward so that the waist shows. Men: wide shoulders, arms away from the body.
 - (N) Edge: near-black `#08060a`, only at the sides and in gaps. Hair and feet end in colour.
 - (N) No shadow on the ground behind anybody.

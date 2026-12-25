@@ -8,7 +8,7 @@ window.BUBBLES = (() => {
   function art(r, v = 0, f = 0) {
     const key = r * 100 + v * 10 + f; let c = ART.get(key); if (c) return c; const R = r + 2, S = R * 2 + 1; c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), I = g.createImageData(S, S), D = I.data, q = r > 7 ? max(1, r * .035) : 0, rx = r + (f === 1 ? q : f === 2 ? -q : 0), ry = r - (f === 1 ? q : f === 2 ? -q : 0);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const X = (x - R) / rx, Y = (y - R) / ry, d = hypot(X, Y); if (d > 1) continue; const a = atan2(Y, X), edge = 1 - r ** -1 * 1.15, swirl = sin(X * 3.1 + v * 2 + sin(Y * 4 + v) * 1.3) * cos(Y * 2.6 - v);
+      const X = ((x | 1) - R) / rx, Y = ((y | 1) - R) / ry, d = hypot(X, Y); if (d > 1) continue; const a = atan2(Y, X), edge = 1 - r ** -1 * (r > 7 ? 2 : 1.15), swirl = sin(X * 3.1 + v * 2 + sin(Y * 4 + v) * 1.3) * cos(Y * 2.6 - v);
       let h = floor(((a / PI + 1) * 3 + d * 2.4 + swirl * 1.5 + v * 2.7 + 16) % 8), al = .05 + .1 * d, C = FILM[h];
       if (r > 4) { al += max(0, (d - .55) / .45) ** 1.7 * .72; const low = max(0, X * .5 + Y * .75) * max(0, d - .25); al += low * .6; if (swirl > .45 && d < .85) al += .1; }
       if (d > edge) { al = r < 4 ? .72 : .8; if (X + Y < -.3) C = [255, 255, 255]; }
@@ -20,7 +20,7 @@ window.BUBBLES = (() => {
   const abs2 = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return Math.abs(a); };
   // big ones breathe slowly, small ones do not change
   const shape = (r, t) => (r < 8 ? 0 : [0, 1, 0, 2][floor(t * (r > 20 ? 1.7 : 2.6)) & 3]);
-  function put(g, x, y, r, v, t, alpha = 1) { const c = art(r, v, shape(r, t)); if (alpha < 1) g.globalAlpha = alpha; g.drawImage(c, round(x) - r - 2, round(y) - r - 2); if (alpha < 1) g.globalAlpha = 1; }
+  function put(g, x, y, r, v, t, alpha = 1) { const c = art(r, v, shape(r, t)); if (alpha < 1) g.globalAlpha = alpha; g.drawImage(c, round((x - r) / 2) * 2 - 2, round((y - r) / 2) * 2 - 2); if (alpha < 1) g.globalAlpha = 1; }
 
   const POOL = Array.from({ length: MAX }, () => ({ on: false })), NEAR = [0, 1, 2].map((i) => ({ x: i * 331 + 90, y: i * 197 + 60, r: [40, 58, 27][i], v: i, sp: 5 + i * 2 })); let last = 0, wait = 0, live = 0, pops = 0;
   const reset = () => { for (const b of POOL) b.on = false; live = 0; last = 0; };
@@ -36,7 +36,7 @@ window.BUBBLES = (() => {
   // back = those born behind the line of the pirate's feet are drawn with the scenery by game.js; here all of them, after the bodies: they are glass, everything shows through
   function draw(g, cx, cy, VW, VH) {
     for (const b of POOL) { if (!b.on) continue; const x = b.x + sin(b.t * b.w) * b.sway, y = b.y - b.z; if (x < cx - 60 || x > cx + VW + 60 || y < cy - 60 || y > cy + VH + 60) continue;
-      if (b.pop) { const k = b.pop / .28, n = b.r > 6 ? 8 : 5; g.globalAlpha = 1 - k; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + b.v, l = b.r * (.9 + k * .7) + 1; g.fillStyle = i % 2 ? '#ffffff' : '#c8f4ff'; g.fillRect(round(x + cos(a) * l), round(y + sin(a) * l), b.r > 10 ? 2 : 1, b.r > 10 ? 2 : 1); } g.globalAlpha = 1; continue; }
+      if (b.pop) { const k = b.pop / .28, n = b.r > 6 ? 8 : 5; g.globalAlpha = 1 - k; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + b.v, l = b.r * (.9 + k * .7) + 1; g.fillStyle = i % 2 ? '#ffffff' : '#c8f4ff'; g.fillRect(round((x + cos(a) * l) / 2) * 2, round((y + sin(a) * l) / 2) * 2, 2, 2); } g.globalAlpha = 1; continue; }
       put(g, x, y, b.r, b.v, b.hit > 0 ? b.t * 5 : b.t, min(1, b.age * 3) * (b.r > 20 ? .7 : .9)); }
   }
   // the closest ones, between you and the camera: they slide faster than the ground and vanish near the middle, where the fight is
