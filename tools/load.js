@@ -1,6 +1,6 @@
 // loads the game's data and places the way game.html does, without a browser: for the check_*.js tools
 'use strict';
-global.window = global; for (const f of ['combat-data', 'places']) require(`../${f}.js`); global.PLACES = window.PLACES; global.COMBAT = window.COMBAT; const { T } = PLACES;
+global.window = global; for (const f of ['combat-data', 'fruits', ...require('fs').readdirSync(__dirname + '/..').filter((f) => /^fruit-[\w-]+\.js$/.test(f)).map((f) => f.slice(0, -3)).sort(), 'places']) require(`../${f}.js`); global.PLACES = window.PLACES; global.COMBAT = window.COMBAT; const { T } = PLACES;
 // a stand-in for Dawn Island, whose real map is built inside game.js: here only its doors matter
 PLACES.add({ id: 'dawn', name: 'Dawn Island', make: () => ({ w: 90, h: 60, tiles: new Uint8Array(5400).fill(T.GRASS), spawn: { x: 480, y: 496 } }) });
 const get = (f, k) => { require(`../${f}.js`); if (k) global[k] = window[k]; };

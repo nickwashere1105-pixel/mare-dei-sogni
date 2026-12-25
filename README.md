@@ -156,6 +156,7 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: four Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B), plus the Ope Ope no Mi, still `off` (only its ROOM): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
+- `fruits.js`: the registry for fruits that live in their own files (`fruit-<id>.js`). `game.js` asks it at a few places; a fruit without a kit changes nothing. Audit, standard and hooks: `docs/fruits/STANDARD.md`, one brief for each fruit beside it. `node tools/test_fruits.js` compares all fruits with another copy of the game, checks the hooks and plays online
 - `combat-data.js` → `TEST_CHEST`: the chest near the start where every Devil Fruit can be tried and swapped. Set it to `false` to remove it
 - `rubber.js`: the Gomu Gomu no Mi. Draws arms that really stretch (`limb`, `hand`: thickness, fist size and curve are parameters) and holds the rhythm of each move (`GAT`, `BAZ`)
 - `steam.js`: the steam of Gear 2 (a fixed pool of pixel clouds, so it never grows)
