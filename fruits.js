@@ -54,6 +54,8 @@ window.FRUITKIT = (() => {
   }
   const slowOf = (e) => { let v = 1; const M = e.marks; if (M) for (const k in M) v = Math.min(v, STATUS[k].slow ?? 1); return v; };
   const tintOf = (e) => { const M = e.marks; if (M) for (const k in M) if (STATUS[k].tint) return STATUS[k].tint; return null; };
+  // how a status changes the shape of the body it is on: { sx, sy, lift, rot }, as drawChar takes them
+  const shapeOf = (e, now) => { const M = e.marks; let q = null; if (M) for (const k in M) if (STATUS[k].shape) q = Object.assign(q || {}, STATUS[k].shape(e, now, M[k])); return q; };
   const drawMarks = (g, e, now) => { const M = e.marks; if (M) for (const k in M) if (STATUS[k].draw) STATUS[k].draw(g, e, now, M[k]); };
   const packMarks = (e) => { const M = e.marks; if (!M) return 0; return Object.keys(M).map((k) => [k, Math.round(M[k].t * 100) / 100, M[k].v]); };
   const readMarks = (e, L, num) => { let M = null; if (Array.isArray(L)) for (const q of L.slice(0, 8)) if (Array.isArray(q) && Object.hasOwn(STATUS, q[0])) (M || (M = {}))[q[0]] = { t: num(q[1], 0, 9), v: num(q[2], -1e6, 1e6), by: 0 }; e.marks = M; };
@@ -62,7 +64,7 @@ window.FRUITKIT = (() => {
   const forFigure = (st) => (st && st.k && STATUS[st.k] && STATUS[st.k].hold && !st.stun ? { ...st, stun: st.time || 1 } : st);
 
   return {
-    CODES, move, add, of, ask, each, armed, stat, mark, marksTick, slowOf, tintOf, drawMarks, packMarks, readMarks, cleanSt, forFigure,
+    CODES, move, add, of, ask, each, armed, stat, mark, marksTick, slowOf, tintOf, shapeOf, drawMarks, packMarks, readMarks, cleanSt, forFigure,
     code: (id) => CODES[id] || 0, byCode: (n) => BY_CODE[n] || null, mover: (clip) => RUN[clip] || null, has: (id) => !!KITS[id],
     get ids() { return LIST.map((K) => K.id); },
   };

@@ -2331,6 +2331,7 @@
     if (e.iceT > 0) { pose = 'idle'; t = 0; fx.tint = 'rgba(150,220,250,.65)'; } else if (e.burnT > 0) fx.tint = fx.tint || `rgba(255,110,30,${0.22 + 0.12 * Math.sin(now / 70)})`; else if (e.slowT > 0) fx.tint = fx.tint || 'rgba(120,190,230,.25)';
     if (e.flinch > 0 && e.alive) { fx.squash = -0.1 * e.flinch / 0.16; fx.rot = (Math.cos(e.flinchA || 0) >= 0 ? 1 : -1) * 0.22 * e.flinch / 0.16; }
     if (e.alive) fx.tint = FK.tintOf(e) || fx.tint;
+    if (e.alive) Object.assign(fx, FK.shapeOf(e, now));
     if (e.flash > 0) fx.tint = 'rgba(255,255,255,.85)';
     if (INKED) { if (e.alive) drawChar({ ...E.sprite, anim: 'slash' }, e.x + 4 * Math.cos(IMPACT.a), e.y + 3 * Math.sin(IMPACT.a), { dir, pose: 'idle', t: 0, m: M }, { rot: (Math.cos(IMPACT.a) >= 0 ? 1 : -1) * .3 }); return; } // in the frames of the impact: the bare enemy, bent by the blow
     const T5 = NIKA.toon(e, now); if (T5) { fx.sx = T5.sx; fx.sy = T5.sy; if (T5.rot) fx.rot = T5.rot; }
