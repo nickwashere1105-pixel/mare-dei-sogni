@@ -1793,7 +1793,7 @@
     NET.all({ k: 'new', id: from, u: n.u, pid: n.pid, name: n.name, sprite: bare(n.sprite), w: n.put }, from); if (!WEAR.same(n.put, m.w)) NET.send(from, { k: 'wear', id: from, w: n.put }); CREWSHIP.joined(from, n);
   }
   NET.on.peer = () => {}; // a guest counts as here once it says hello
-  NET.on.open = () => { book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); CREWSHIP.opened(); TREASURE.opened(); }; // my room is open: until friends come, I run the place I am in
+  NET.on.open = () => { try { sessionStorage.setItem('mds.host', NET.code); } catch (e) {} book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); CREWSHIP.opened(); TREASURE.opened(); }; // my room is open: until friends come, I run the place I am in
   NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); TREASURE.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); };
   NET.on.msg = (from, m) => {
     if (m.k === 'sh') { if (!NET.isHost || crewmates.has(from)) CREWSHIP.message(from, m); if (NET.isHost && crewmates.has(from)) crewmates.get(from).heard = performance.now(); return; } // about the ship of the crew: ship.js
@@ -1815,7 +1815,25 @@
     if (m.k === 'new') addMate(loc(m.id), m); if (m.k === 'gone') dropMate(loc(m.id)); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m);
     if (m.k === 'wear') { const w = WEAR.row(m.w), id = loc(num(m.id, 0, 1e6) | 0), q = id && crewmates.get(id); if (q) putOn(q, w); else if (!id && (m.n | 0) === asked) refused(w); }
   };
-  NET.on.end = (why) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); for (const q of crewmates.values()) { q.rm = false; q.away = true; ROOM.end(q); if (q.room) LEFT.push(q); } mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; roomWait = 0; if (player.room) player.room.ok = true; CREWSHIP.alone(); TREASURE.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+  NET.on.end = (why, again) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); for (const q of crewmates.values()) { q.rm = false; q.away = true; ROOM.end(q); if (q.room) LEFT.push(q); } mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; roomWait = 0; if (player.room) player.room.ok = true; CREWSHIP.alone(); TREASURE.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); sessionStorage.removeItem('mds.host'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; netNote = ''; if (again) return startRejoin(again); /* the Marines stay away while we knock: nobody is set upon by a fresh island in the meantime */ spawnAll(); history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+
+  // ---- getting back into a room ----
+  // A guest whose line stalls or drops knocks again on the same room, without doing anything, for REJOIN_FOR. The address keeps ?room=, so also a page that loads again finds its way.
+  // A host who loads the page again opens the same room (mds.host), which is where the guests are knocking. A room closed with "Leave the room" says so, and nobody knocks
+  const REJOIN_FOR = 90000, REHOST_FOR = 60000, BACK = { code: '', until: 0, timer: 0 };
+  function startRejoin(code) { BACK.code = code; BACK.until = performance.now() + REJOIN_FOR; BACK.timer = setTimeout(tryRejoin, 1500); toast('Connection lost. Getting back into the room…'); if (menu.open) renderMenu(); }
+  function stopRejoin() { if (!BACK.code) return false; BACK.code = ''; clearTimeout(BACK.timer); if (NET.busy) NET.leave(); return true; }
+  async function tryRejoin() {
+    const code = BACK.code; if (!code) return; if (TRIAL.q) { BACK.until = performance.now() + REJOIN_FOR; BACK.timer = setTimeout(tryRejoin, 3000); return; } // a trial is for one pirate alone: after it
+    const ok = await goJoin(code, true); if (BACK.code !== code) return; if (ok) { BACK.code = ''; toast('You are back in the room.'); } else if (performance.now() > BACK.until) giveUp('The room could not be reached again.'); else BACK.timer = setTimeout(tryRejoin, 3000);
+    if (menu.open === 'online') renderMenu();
+  }
+  function giveUp(why) { if (!stopRejoin()) return; spawnAll(); history.replaceState(null, '', location.pathname); toast(why + ' You keep everything you found.'); if (menu.open) renderMenu(); }
+  async function reopen(code) {
+    const until = performance.now() + REHOST_FOR; BACK.host = code;
+    while (BACK.host === code && !NET.online) { try { await NET.host(ON.maxPirates, code); history.replaceState(null, '', location.pathname); toast(`Your room ${code} is open again.`); break; } catch (e) { if (BACK.host !== code) return; if (performance.now() > until) { try { sessionStorage.removeItem('mds.host'); } catch (q) {} toast('Your room could not be opened again. Open a new one from the menu.'); break; } await new Promise((ok) => setTimeout(ok, 3000)); } }
+    BACK.host = ''; if (menu.open === 'online') renderMenu();
+  }
 
   // ---- drawing friends ----
   function renderMate(q, now) {
@@ -1838,20 +1856,23 @@
 
   // ---- the online menu ----
   let netNote = '', netCode = '';
-  async function goHost() { netNote = 'Opening a room…'; renderMenu(); try { await NET.host(ON.maxPirates); netNote = ''; toast(`Room ${NET.code} is open. Send the code or the link to your friends.`); } catch (e) { netNote = e.message; } if (menu.open === 'online') renderMenu(); }
-  async function goJoin(code) {
-    const c = NET.cleanCode(code); netCode = c; netNote = 'Looking for the room…'; if (menu.open === 'online') renderMenu();
+  async function goHost() { stopRejoin(); BACK.host = ''; netNote = 'Opening a room…'; renderMenu(); try { await NET.host(ON.maxPirates); netNote = ''; toast(`Room ${NET.code} is open. Send the code or the link to your friends.`); } catch (e) { netNote = e.message; } if (menu.open === 'online') renderMenu(); }
+  // quiet = knocking again by ourselves: what is on the screen stays, and only tryRejoin speaks
+  async function goJoin(code, quiet) {
+    if (!quiet) { stopRejoin(); BACK.host = ''; }
+    const c = NET.cleanCode(code); netCode = c; netNote = quiet ? '' : 'Looking for the room…'; if (menu.open === 'online') renderMenu();
     try {
-      await NET.join(c); netNote = ''; STALL.clear(); for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; projectiles.length = 0; if (Math.hypot(player.x - spawnPoint.x, player.y - spawnPoint.y) < 20) toSpawn();
-      let was = ''; try { was = sessionStorage.getItem('mds.was') || ''; } catch (e) {} mates.clear(); crewmates.clear(); ZONE.keep = null; ZONE.n = 1; ZONE.fed = false; toldGear = gearOf1(); begged = 0; player.rm = false; ROOM.drop(player); roomWait = 0; /* who comes into a room comes with their hands closed */ NET.send(0, { k: 'hello', ...me(), own: toldGear, pl: PLACE.id, back: was === c ? 1 : 0 }); history.replaceState(null, '', '?room=' + NET.code); menu.stack = []; if (menu.open) closeMenu(); return true;
-    } catch (e) { netNote = e.message; if (e.version > NET.VERSION && !sessionStorage.getItem('mds.fresh' + e.version)) { sessionStorage.setItem('mds.fresh' + e.version, 1); netNote = 'Getting the newest version…'; renderMenu(); await fetch(location.pathname, { cache: 'reload' }).catch(() => {}); saveNow(); location.href = location.pathname + '?room=' + c; return false; } if (menu.open === 'online') renderMenu(); else toast(e.message); return false; }
+      await NET.join(c); netNote = ''; STALL.clear(); for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; projectiles.length = 0; if (!quiet && Math.hypot(player.x - spawnPoint.x, player.y - spawnPoint.y) < 20) toSpawn();
+      let was = ''; try { was = sessionStorage.getItem('mds.was') || ''; } catch (e) {} mates.clear(); crewmates.clear(); ZONE.keep = null; ZONE.n = 1; ZONE.fed = false; toldGear = gearOf1(); begged = 0; player.rm = false; ROOM.drop(player); roomWait = 0; /* who comes into a room comes with their hands closed */ NET.send(0, { k: 'hello', ...me(), own: toldGear, pl: PLACE.id, back: was === c ? 1 : 0 }); history.replaceState(null, '', '?room=' + NET.code); try { sessionStorage.removeItem('mds.host'); } catch (e) {} if (!quiet) { menu.stack = []; if (menu.open) closeMenu(); } return true;
+    } catch (e) { if (quiet && !(e.version > NET.VERSION)) return false; netNote = e.message; if (e.version > NET.VERSION && !sessionStorage.getItem('mds.fresh' + e.version)) { sessionStorage.setItem('mds.fresh' + e.version, 1); netNote = 'Getting the newest version…'; renderMenu(); await fetch(location.pathname, { cache: 'reload' }).catch(() => {}); saveNow(); location.href = location.pathname + '?room=' + c; return false; } if (menu.open === 'online') renderMenu(); else toast(e.message); return false; }
   }
   async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { netNote = text; renderMenu(); toast('Copy the text shown in the menu.'); } }
   function onlineMenu() {
     const note = netNote ? `<p class="netnote">${esc(netNote)}</p>` : '';
     if (NET.online) return { title: 'Online room', html: `<div class="roomcode">${NET.code}</div><p class="hint">${NET.isHost ? 'You are the host: keep this page open, the crew meets on your machine. Your own pirate can go anywhere.' : 'You are a guest. If the host leaves, you go on alone.'} Everybody can be in a different place. Up to ${ON.maxPirates} pirates.${NET.relayed ? ' Your networks do not allow a direct line, so the game passes through a relay: movements can be a little less smooth.' : ''}</p>${note}<div class="crew"><div>${esc(PC.name)} <small>you${NET.isHost ? ' · host' : ''} · ${esc(PLACE.name)}</small></div>${[...crewmates.values()].map((q) => `<div>${esc(q.name)} <small>${berry(q.bounty)}${q.host ? ' · host' : ''} · ${esc(placeName(q.place))}</small></div>`).join('')}</div>`,
       items: [MI('Copy the invite link', () => copy(NET.link(), 'Link copied. Send it to your friends.')), MI('Copy the code', () => copy(NET.code, 'Code copied.')), MI('Leave the room', () => NET.leave()), MI('Back', () => closeMenu())] };
-    if (NET.busy) return { title: 'Play online', html: note, items: [MI('Cancel', () => { NET.leave(); netNote = ''; renderMenu(); })] };
+    if (BACK.code) return { title: 'Play online', html: `<p class="netnote">Getting back into room ${esc(BACK.code)}…</p>`, items: [MI('Stop trying', () => giveUp('You stopped trying.')), MI('Back', () => closeMenu())] };
+    if (NET.busy) return { title: 'Play online', html: note, items: [MI('Cancel', () => { if (BACK.host) { BACK.host = ''; try { sessionStorage.removeItem('mds.host'); } catch (e) {} } NET.leave(); netNote = ''; renderMenu(); })] };
     return { title: 'Play online', html: `<p class="hint" style="margin-top:0">Explore and fight on the same island, each with your own pirate. Items and Berry you find stay yours. Up to ${ON.maxPirates} pirates.</p>${PC.missing ? '<p class="netnote">You have no saved pirate yet: you would play with a test character.</p>' : ''}${note}<label class="joinrow">Room code <input id="roomin" maxlength="${NET.CODE_LEN}" value="${esc(netCode)}" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label>`,
       items: [MI('Join this room', () => goJoin($('#roomin').value)), MI('Open a new room (you host)', goHost), ...(PC.missing ? [MI('Create your pirate first', () => { try { if (netCode) sessionStorage.setItem('mds.room', netCode); } catch (e) {} location.href = 'index.html'; })] : []), MI('Back', () => { netNote = ''; closeMenu(); })],
       after: () => { const i = $('#roomin'); i.oninput = () => { i.value = NET.cleanCode(i.value); netCode = i.value; }; i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); goJoin(i.value); } if (e.key === 'Escape') i.blur(); }; } };
@@ -1859,6 +1880,7 @@
   // an invite link (?room=CODE) joins by itself; without a pirate it first offers to create one, then comes back here
   function invited() {
     let c = NET.cleanCode(new URLSearchParams(location.search).get('room')); try { c = c || NET.cleanCode(sessionStorage.getItem('mds.room')); if (!PC.missing) sessionStorage.removeItem('mds.room'); } catch (e) {}
+    let mine = ''; try { mine = NET.cleanCode(sessionStorage.getItem('mds.host')); } catch (e) {} if (mine && !c) return reopen(mine); // the host loaded the page again
     if (!c) return; netCode = c; openMenu('online'); if (!PC.missing) goJoin(c);
   }
 

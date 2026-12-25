@@ -29,11 +29,11 @@ window.NET = (() => {
   function watch() { timer = setInterval(() => { const t = now(); for (const [id, k] of [...conns]) if (t - k.last > SILENCE) drop(id, 'timeout'); }, 1000); startTicker(); }
   function drop(id, why) {
     const k = conns.get(id); if (!k) return; conns.delete(id); try { k.conn.close(); } catch (e) {}
-    if (role === 'host') on.leave(id, why); else finish('The host left or the connection dropped.');
+    if (role === 'host') on.leave(id, why); else finish('The host left or the connection dropped.', why !== 'closed' && code); // the second word of on.end: the room to knock on again, nothing when the host has closed it for good
   }
   function shut() { session++; clearInterval(timer); if (ticker) ticker.terminate(); ticker = null; const p = peer, r = station; peer = station = null; role = null; code = ''; busy = false; conns.clear(); if (p) try { p.destroy(); } catch (e) {} if (r) r.close(); }
-  function finish(reason) { if (!role) return; shut(); on.end(reason); }
-  const feed = (id, conn) => (m) => { const k = conns.get(id); if (!k || k.conn !== conn || !m || typeof m !== 'object') return; k.last = now(); if (m.k === 'bye') return drop(id, 'left'); on.msg(id, m); };
+  function finish(reason, again) { if (!role) return; shut(); on.end(reason, again || ''); }
+  const feed = (id, conn) => (m) => { const k = conns.get(id); if (!k || k.conn !== conn || !m || typeof m !== 'object') return; k.last = now(); if (m.k === 'bye') return drop(id, m.closed ? 'closed' : 'left'); on.msg(id, m); };
 
   function accept(conn, max) {
     conn.on('open', () => {
@@ -49,12 +49,13 @@ window.NET = (() => {
     });
   }
 
-  async function host(max) {
+  // want = the code this host had before the page was loaded again: that room or none, so that friends who are knocking find it
+  async function host(max, want) {
     if (role || busy) throw new Error('Already online.'); busy = true; const s = ++session, gone = () => { if (s !== session) throw new Error('Cancelled.'); };
     try {
       let c = '', first = null;
       for (let tries = 0; ; tries++) {
-        c = newCode(); const direct = loadLib().then(() => new Promise((ok, no) => {
+        c = want || newCode(); const direct = loadLib().then(() => new Promise((ok, no) => {
           const p = peer = makePeer(PREFIX + c), t = setTimeout(() => no({ type: 'network' }), OPEN_WAIT);
           p.on('open', () => { clearTimeout(t); ok('direct'); }); p.on('error', (e) => { clearTimeout(t); no(e); });
           p.on('connection', (conn) => accept(conn, max));
@@ -63,7 +64,7 @@ window.NET = (() => {
         const r = await RELAY.open(c, 'host').catch(() => null); if (s !== session) { if (r) r.close(); gone(); } station = r; if (r) r.listen((conn) => accept(conn, max));
         // one road is enough to open the room. The other keeps trying by itself
         first = await Promise.any([direct, r ? r.up(OPEN_WAIT).then(() => 'relay') : Promise.reject({ type: 'relay' })]).catch((e) => e.errors[0]); direct.catch(() => {});
-        const taken = first !== 'direct' && await Promise.race([direct.then(() => 0, (e) => e && e.type === 'unavailable-id'), new Promise((q) => setTimeout(q, 2500))]); if (s === session && (taken || (first && first.type === 'unavailable-id')) && tries < 4) { if (peer) peer.destroy(); peer = null; if (r) r.close(); station = null; continue; } break;
+        const taken = first !== 'direct' && await Promise.race([direct.then(() => 0, (e) => e && e.type === 'unavailable-id'), new Promise((q) => setTimeout(q, 2500))]); if (want && s === session && (taken || (first && first.type === 'unavailable-id'))) throw { type: 'unavailable-id' }; /* somebody still answers to that code: try again in a moment */ if (s === session && (taken || (first && first.type === 'unavailable-id')) && tries < 4) { if (peer) peer.destroy(); peer = null; if (r) r.close(); station = null; continue; } break;
       }
       gone(); if (typeof first !== 'string') throw first; role = 'host'; code = c; myId = 0; nextId = 1; busy = false; on.open(); watch(); return c;
     } catch (e) { if (s === session) { if (peer) try { peer.destroy(); } catch (q) {} if (station) station.close(); busy = false; peer = station = null; } throw e instanceof Error && !e.type ? e : explain(e); }
@@ -90,7 +91,7 @@ window.NET = (() => {
     } catch (e) { done = true; if (s === session) { busy = false; peer = station = null; } if (p) try { p.destroy(); } catch (q) {} if (r) r.close(); throw e instanceof Error && !e.type ? e : explain(e); }
   }
 
-  function leave() { if (!role && !busy) return; all({ k: 'bye' }); const p = peer, r = station; peer = station = null; const was = role; session++; clearInterval(timer); if (ticker) ticker.terminate(); ticker = null; role = null; code = ''; busy = false; conns.clear(); if (stop) stop(); stop = null; setTimeout(() => { if (p) try { p.destroy(); } catch (e) {} if (r) r.close(); }, 250); if (was) on.end(null); }
+  function leave() { if (!role && !busy) return; all({ k: 'bye', closed: 1 }); /* leaving on purpose. A page that is only closed or loaded again says a plain bye */ const p = peer, r = station; peer = station = null; const was = role; session++; clearInterval(timer); if (ticker) ticker.terminate(); ticker = null; role = null; code = ''; busy = false; conns.clear(); if (stop) stop(); stop = null; setTimeout(() => { if (p) try { p.destroy(); } catch (e) {} if (r) r.close(); }, 250); if (was) on.end(null); }
   addEventListener('pagehide', () => { if (role) all({ k: 'bye' }); });
 
   return { on, host, join, leave, send, all, cleanCode, CODE_LEN, get role() { return role; }, get online() { return !!role; }, get isHost() { return role === 'host'; }, get isGuest() { return role === 'guest'; }, get busy() { return busy; }, get code() { return code; }, get id() { return myId; }, VERSION, get relayed() { return [...conns.values()].some((k) => k.conn.relay); }, link: () => location.href.split(/[?#]/)[0] + '?room=' + code };
