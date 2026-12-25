@@ -77,7 +77,7 @@
     const pct = Math.round((load / maxLoad) * 100);
     const roll = pct < 30 ? 'Light' : pct < 70 ? 'Medium' : pct <= 100 ? 'Heavy' : 'Overloaded';
     let pot = A.wil <= 8 ? 1 : A.wil <= 10 ? 2 : A.wil <= 12 ? 3 : A.wil <= 15 ? 4 : 5; if (S.race === 'seer') pot = Math.min(5, pot + 1);
-    return { hp, stamina, maxLoad, load, pct, roll, atk, def, poise: Math.round(poise), regen: Math.round(30 + A.end * 1.2), cost: Math.round((st.stam + w.stam) / 2), pot, scale: w.scale };
+    return { hp, stamina, maxLoad, load, pct, roll, atk, def, poise: Math.round(poise), regen: Math.round(30 + A.end * 1.2), cost: w.stam, pot, scale: w.scale };
   }
 
   // ---------------- background animation ----------------
@@ -228,7 +228,7 @@
     },
     profession() {
       const f = el('div');
-      for (const o of CC.PROFESSIONS) f.appendChild(opt('prof:' + o.id, `<div><div class="nm">${esc(o.name)}</div><div class="sub">${esc(o.passive.split(':')[0])} · ${esc(o.item)}</div></div>`, { sel: S.prof === o.id, onPick: set(() => (S.prof = o.id)), info: { type: 'prof', id: o.id } }));
+      for (const o of CC.PROFESSIONS) f.appendChild(opt('prof:' + o.id, `<div><div class="nm">${esc(o.name)}</div><div class="sub">${o.passive ? esc(o.passive.split(':')[0]) + ' · ' : ''}${esc(o.item)}</div></div>`, { sel: S.prof === o.id, onPick: set(() => (S.prof = o.id)), info: { type: 'prof', id: o.id } }));
       f.appendChild(el('div', 'note', 'Professions give utility and story options. They never lock your fighting style.'));
       return f;
     },
@@ -371,13 +371,13 @@
   function chips(m) { const e = Object.entries(m || {}).filter(([, v]) => v); return e.length ? `<div class="chipz">${e.map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}</span>`).join('')}</div>` : ''; }
   function showInfo(x) {
     let kind = x.kind, title = x.title, h = x.body || '', icon = null;
-    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}<p><b>Trait.</b> ${esc(r.trait)}</p>${pc(r.pros, r.cons)}${r.unlock ? `<p style="color:${locked(r) ? '#8a2a1a' : '#2a6a2a'}"><b>${locked(r) ? 'Locked.' : 'Unlocked.'}</b> ${esc(lockText(r))}</p>` : ''}`; icon = PX.thumb({ ...look(), race: r.id, look: worn({ ...S, look: { ...S.look, skin: S.race === r.id ? S.look.skin : skinsOf(r.id)[0] === 0 ? Math.min(S.look.skin, nS - 1) : skinsOf(r.id)[0] } }) }, 'body', 96); }
-    if (x.type === 'origin') { const o = byId(CC.ORIGINS, x.id); kind = 'Homeland'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Perk.</b> ${esc(o.perk)}</p>`; }
-    if (x.type === 'bg') { const o = byId(CC.BACKGROUNDS, x.id); kind = 'Background'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Starts with.</b> ${esc(o.items.join(', '))}</p><p><b>In the world.</b> ${esc(o.note)}</p>`; }
-    if (x.type === 'prof') { const o = byId(CC.PROFESSIONS, x.id); kind = 'Profession'; title = o.name; h = `<p>${esc(o.desc)}</p><p><b>Passive.</b> ${esc(o.passive)}</p><p><b>Starts with.</b> ${esc(o.item)}</p>`; }
+    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}${r.trait ? `<p><b>Trait.</b> ${esc(r.trait)}</p>` : ''}${pc(r.pros, r.cons)}${r.unlock ? `<p style="color:${locked(r) ? '#8a2a1a' : '#2a6a2a'}"><b>${locked(r) ? 'Locked.' : 'Unlocked.'}</b> ${esc(lockText(r))}</p>` : ''}`; icon = PX.thumb({ ...look(), race: r.id, look: worn({ ...S, look: { ...S.look, skin: S.race === r.id ? S.look.skin : skinsOf(r.id)[0] === 0 ? Math.min(S.look.skin, nS - 1) : skinsOf(r.id)[0] } }) }, 'body', 96); }
+    if (x.type === 'origin') { const o = byId(CC.ORIGINS, x.id); kind = 'Homeland'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}`; }
+    if (x.type === 'bg') { const o = byId(CC.BACKGROUNDS, x.id); kind = 'Background'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Starts with.</b> ${esc(o.items.join(', '))}</p>${o.note ? `<p><b>In the world.</b> ${esc(o.note)}</p>` : ''}`; }
+    if (x.type === 'prof') { const o = byId(CC.PROFESSIONS, x.id); kind = 'Profession'; title = o.name; h = `<p>${esc(o.desc)}</p>${o.passive ? `<p><b>Passive.</b> ${esc(o.passive)}</p>` : ''}<p><b>Starts with.</b> ${esc(o.item)}</p>`; }
     if (x.type === 'style') {
       const s = styleOf(x.id); kind = s.group; title = s.name;
-      h = `<p>${esc(s.desc)}</p><table><tr><td>Difficulty</td><td class="stars" style="color:#7a5a1a">${stars(s.diff)}</td></tr><tr><td>Stamina use</td><td>${s.stam < 15 ? 'Low' : s.stam < 21 ? 'Medium' : s.stam < 27 ? 'High' : 'Very high'} (${s.stam})</td></tr><tr><td>Weapons</td><td>${esc(s.weapons.map((w) => weaponOf(w).name).join(', '))}</td></tr><tr><td>Techniques</td><td>${esc(s.skills.join(', '))}</td></tr></table>${chips(s.mods)}${pc(s.pros, s.cons)}${s.req ? `<p style="color:#8a2a1a">${esc(s.req.text)}</p>` : ''}`;
+      h = `<p>${esc(s.desc)}</p><table><tr><td>Difficulty</td><td class="stars" style="color:#7a5a1a">${stars(s.diff)}</td></tr><tr><td>Weapons</td><td>${esc(s.weapons.map((w) => weaponOf(w).name).join(', '))}</td></tr><tr><td>Weapon skill</td><td>${esc(s.skill)}</td></tr></table>${chips(s.mods)}${pc(s.pros, s.cons)}${s.req ? `<p style="color:#8a2a1a">${esc(s.req.text)}</p>` : ''}`;
     }
     if (x.type === 'weapon') {
       const w = weaponOf(x.id); kind = 'Starting weapon'; title = w.name; icon = PX.weaponIcon(w.kind, 4); const ok = styleOf(S.style).weapons.includes(w.id);
@@ -506,7 +506,7 @@
       attributes: A, derived: { hp: d.hp, maxHp: d.hp, stamina: d.stamina, maxStamina: d.stamina, attack: d.atk, defense: d.def, poise: d.poise, maxLoad: d.maxLoad, regen: d.regen },
       equipment: { weapon: S.weapon, body: S.look.clothes, gift: S.gift === 'none' ? null : S.gift },
       inventory: startingItems(),
-      abilities: [...st.skills.map((n) => ({ type: 'technique', name: n, style: st.id })), { type: 'trait', name: r.trait.split(':')[0], text: r.trait }, { type: 'passive', name: pr.passive.split(':')[0], text: pr.passive }],
+      abilities: [{ type: 'technique', name: st.skill, style: st.id }, ...(r.trait ? [{ type: 'trait', name: r.trait.split(':')[0], text: r.trait }] : []), ...(pr.passive ? [{ type: 'passive', name: pr.passive.split(':')[0], text: pr.passive }] : [])],
       animations: st.anim, seaFruit: null, willAura: { awakened: false, potential: d.pot },
     };
   }
