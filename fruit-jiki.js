@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Jiki Jiki no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-jiki-), through FRUITKIT.add: see docs/fruits/jiki.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks and Z, Repel. X, C and the passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel) and X (Scrap Colossus). C and the passive are not there yet
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, hypot, floor, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -46,7 +46,35 @@
       p.hitSet.add(e); W.damage(e, mv, Math.atan2(dy, dx));
     }
   }
+  // X, Scrap Colossus: a great arm of loose scrap comes together, punches, and on the way back drags the weak ones in
+  const GIB = { reach: 105, half: 22, out: .12, yank: .2, pull: 120 };
+  function gibson(p, mv, dt, W) {
+    if (p.t >= .05 && !mv.hum) { mv.hum = 1; W.tone(60, .55, 'sawtooth', .06, 150); W.noise(.4, .06, 1400); }
+    const t = p.t - mv.wu; if (t < 0) return;
+    const c = cos(p.face), sn = sin(p.face), front = GIB.reach * min(1, t / GIB.out);
+    if (t <= GIB.yank) for (const e of W.targets()) {
+      if (p.hitSet.has(e)) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn, off = Math.abs(dy * c - dx * sn);
+      if (along < -e.r || along > front + e.r || off > GIB.half + e.r) continue;
+      p.hitSet.add(e); W.damage(e, mv, p.face); W.freeze(.08);
+    }
+    if (t >= GIB.yank && !mv.yanked) {
+      mv.yanked = 1; const ids = [...p.hitSet].filter((e) => e.alive && !W.strong(e) && e.id != null).map((e) => e.id);
+      if (ids.length) { W.request('jiki', 'yank', { ids }); W.tone(500, .22, 'triangle', .05, -380); W.noise(.16, .08, 2600); }
+    }
+  }
+  // only whoever runs the enemies moves them: weak ones only, never past the pirate who pulls
+  function net(from, event, data, W) {
+    if (event !== 'yank' || !W.keeps() || !data || !Array.isArray(data.ids)) return;
+    const q = from ? W.mates.get(from) : W.player; if (!q || q.fruit !== 'jiki') return;
+    for (const id of data.ids.slice(0, 8)) {
+      const e = W.enemies().find((v) => v.id === id); if (!e || !e.alive || W.strong(e) || !W.movable(e)) continue;
+      const d = hypot(q.x - e.x, q.y - e.y); if (d < 30 || d > GIB.reach + 60) continue;
+      const v = min(GIB.pull * 3, (d - 24) / .09); e.vx = (q.x - e.x) / d * v; e.vy = (q.y - e.y) / d * v;
+    }
+  }
   function cast(F, mv, c, mine, W) {
+    if (mv.parts === 'jikigibson') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.4, .24, 380); W.noise(.14, .14, 3000); W.tone(70, .45, 'square', .12, -30); W.tone(800, .2, 'triangle', .05, -500); W.shake(7); } return true; }
     if (mv.parts !== 'jikirepel') return false;
     if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.28, .2, 900); W.noise(.12, .12, 3200); W.tone(220, .3, 'square', .09, -170); W.tone(1300, .18, 'triangle', .04, -700); W.shake(5); }
     return true;
@@ -59,6 +87,7 @@
     jikim2: [[0, {}], [.5, { l: [-3, 5], r: [5, 4], lean: -1, crouch: 1, wide: 3 }], [1, { l: [-6, 3], r: [5, 3], lean: -3, crouch: 2, wide: 4 }], [1.3, { l: [8, 2], r: [1, 5], lean: 4, crouch: 1, wide: 5 }], [1.65, { l: [13, 2], r: [-3, 6], lean: 6, wide: 6 }], [2.2, { l: [12, 3], r: [-3, 6], lean: 4, wide: 5 }], [2.6, { l: [5, 6], r: [0, 8], lean: 1, wide: 3 }], [3, {}]],
     jikim3: [[0, {}], [.5, { r: [-4, 1], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-6, -5], l: [5, 4], lean: -4, crouch: 3, wide: 5 }], [1.3, { r: [4, -6], l: [1, 6], lean: 2, crouch: 2, wide: 6 }], [1.65, { r: [13, 0], l: [-4, 6], lean: 7, crouch: 2, wide: 6 }], [2.2, { r: [9, 7], l: [-4, 5], lean: 5, crouch: 3, wide: 5 }], [2.6, { r: [4, 8], l: [-1, 8], lean: 2, crouch: 1, wide: 3 }], [3, {}]],
     jikiz: [[0, {}], [.3, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.65, { r: [11, 1], l: [8, 3], lean: -1, crouch: 3, wide: 5 }], [1, { r: [3, 2], l: [1, 4], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [13, 1], l: [11, 3], lean: 7, crouch: 2, wide: 7 }], [2, { r: [13, 2], l: [11, 4], lean: 4, crouch: 2, wide: 6 }], [2.5, { r: [8, 5], l: [4, 7], lean: 1, wide: 4 }], [3, {}]],
+    jikix: [[0, {}], [.4, { r: [-4, 3], l: [5, 4], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-7, 1], l: [6, 2], lean: -5, crouch: 4, wide: 7 }], [1.3, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 3, wide: 8 }], [1.6, { r: [13, 1], l: [-4, 6], lean: 6, crouch: 3, wide: 7 }], [2, { r: [4, 4], l: [-2, 6], lean: -4, crouch: 4, wide: 7 }], [2.6, { r: [3, 7], l: [0, 8], lean: -1, crouch: 1, wide: 3 }], [3, {}]],
     jikim4: [[0, {}], [.35, { r: [2, 7], l: [2, 7], crouch: 3, lean: 1, wide: 4 }], [.7, { r: [0, -8], l: [0, -8], lean: -3, wide: 4, hop: 2 }], [1, { r: [-2, -11], l: [-2, -11], lean: -5, wide: 5, hop: 5 }], [1.4, { r: [10, -3], l: [9, -3], lean: 3, wide: 6, hop: 3 }], [1.8, { r: [10, 10], l: [8, 10], lean: 8, crouch: 7, wide: 7, hop: 0 }], [2.5, { r: [9, 10], l: [7, 10], lean: 6, crouch: 6, wide: 6 }], [3, {}]],
   };
 
@@ -102,12 +131,12 @@
   // called while the body is being drawn: where the hands are in this very picture. It never draws the body itself
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'jiki' && (me ? p.claw !== 0 : !!p.claws), blow = on && p.state === 'attack' && p.move && (/^cast:jikim/.test(clip || '') || /^light\d/.test(clip || ''));
-    const throwing = p.fruit === 'jiki' && p.state === 'attack' && p.move && clip === 'cast:jikiz';
+    const throwing = p.fruit === 'jiki' && p.state === 'attack' && p.move && (clip === 'cast:jikiz' || clip === 'cast:jikix');
     let M = MEM.get(p);
     if (p.state === 'dead') { MEM.delete(p); return false; }
-    if (throwing) { if (!M || !M.z) MEM.set(p, M = { born: now, last: now, z: {} }); M.last = now; hands(); M.z = { t: p.t, wu: p.move.wu, act: p.move.act, rec: p.move.rec, a: p.face }; return false; }
-    // Repel was broken off before the throw: what had been gathered falls to the ground
-    if (M && M.z) { if (M.z.t < M.z.wu) { if (!M.drop) M.drop = now; if (now - M.drop > FALL) MEM.delete(p); } else MEM.delete(p); M = MEM.get(p); if (M && !blow) return false; }
+    if (throwing) { if (!M || !M.z) MEM.set(p, M = { born: now, last: now, z: {} }); M.last = now; hands(); M.z = { kind: clip.slice(-1), t: p.t, wu: p.move.wu, act: p.move.act, rec: p.move.rec, a: p.face }; return false; }
+    // a technique broken off too soon: what had been gathered falls to the ground
+    if (M && M.z) { if (M.z.t < M.z.wu + (M.z.kind === 'x' ? M.z.act + M.z.rec * .5 : 0)) { if (!M.drop) M.drop = now; if (now - M.drop > FALL) MEM.delete(p); } else MEM.delete(p); M = MEM.get(p); if (M && !blow) return false; }
     if (!on) { MEM.delete(p); return false; }
     if (!M && !blow) return false;
     if (!M || (blow && now - M.last > STAY)) MEM.set(p, M = { born: now, last: now });
@@ -165,6 +194,55 @@
     }
   }
 
+  // the big pieces, only for the great arm: armour plate, great cog, thick pipe, girder, drum, hook
+  const BIG = [
+    ['.IIIIIi.', 'IiiiiiId', 'IirIIiid', 'iiiiiiid', 'iibiibid', '.ddddrd.'],
+    ['...ii....', '.i.iI.i..', '.iIIIIi..', '.IIiiiid.', 'iIi..iiid', 'iIi..iiid', '.Iiiiidd.', '.iiiddd..', '.d.id.d..'],
+    ['.IIIIIIIIi.', 'bIiiiiiiiib', 'bIiiiriiiib', 'biiiiiiiiib', '.dddddddd..'],
+    ['rrrrrrrrrrrr', '..rR..rR..R.', '..R.rR..rR..', 'rrrrrrrrrrrR'],
+    ['.IIIIi.', 'bbbbbbb', 'IiiiiiR', 'Iiriiid', 'bbbbbbb', '.ddddd.'],
+    ['..IIii..', '.Ii..id.', '.Ii..id.', '.....id.', '....iid.', '..iidd..'],
+  ];
+  const big = (n, up) => { const i = n % BIG.length; return pic(BIG[i], 'B' + i, false, up && (i === 2 || i === 3) ? 'up' : null); };
+  // where each piece of the arm belongs: [big or small, which, how far along the arm (0 shoulder - 1 wrist), to the side, past the wrist]. The last ones make the fist, with four knuckles in front
+  const ARM = [
+    [1, 0, .04, 0, 0], [0, 2, .14, -9, 0], [0, 4, .14, 9, 0], [1, 2, .26, -2, 0], [1, 3, .46, 3, 0], [0, 1, .42, -10, 0], [1, 4, .66, -2, 0], [0, 3, .6, 10, 0], [1, 2, .84, 3, 0], [0, 0, .82, -10, 0],
+    [1, 1, 1, 0, 4], [1, 0, 1, -13, 11], [1, 4, 1, 12, 10], [1, 0, 1, 0, 18], [0, 0, 1, -19, 24], [0, 0, 1, -7, 29], [0, 0, 1, 6, 29], [0, 0, 1, 18, 23], [1, 5, 1, 19, 2],
+  ];
+  function arm(g, M, now) {
+    const z = M.z, c = cos(z.a), sn = sin(z.a), flat = Math.abs(c) >= Math.abs(sn), t = z.t - z.wu;
+    const fall = M.drop ? clamp((now - M.drop) / FALL, 0, 1) : clamp((t - z.act - z.rec * .15) / (z.rec * .75), 0, 1);
+    if (fall >= 1) return;
+    // how far the wrist is from the shoulder: drawn back while it is built, shot out, held, then hauled in
+    const L = t < 0 ? 18 : t < GIB.out ? 18 + (GIB.reach - 36) * min(1, floor(t / GIB.out * 4 + 1) / 4) : t < GIB.yank ? GIB.reach - 18 : max(34, GIB.reach - 18 - floor((t - GIB.yank) / .03) * 14);
+    const bx = M.x + (t < 0 ? -c * 10 : c * 6) - sn * 4, by = M.y - 24 + (t < 0 ? -sn * 7 : sn * 4);
+    const build = floor(clamp(z.t / z.wu, 0, 1) * 8) / 8, f = floor(Math.min(1, fall) * 6) / 6, step = floor(now / 90);
+    // what is behind goes down first
+    const order = ARM.map((q, i) => { const d = q[2] * L + q[4]; return { q, i, x: bx + c * d - sn * q[3] * .9, y: by + sn * d * .9 + c * q[3] * .9 }; }).sort((a, b) => a.y - b.y || a.i - b.i);
+    for (const { q, i, x: tx, y: ty } of order) {
+      let x = tx + ((step + i) % 5 === 0 ? 2 : 0), y = ty + ((step + i * 2) % 5 === 0 ? -2 : 0);
+      const picture = () => (q[0] ? big(q[1], !flat) : bit(q[1], !flat));
+      if (t < 0) {
+        // from the ground around, and from the crates and barrels near by: the arm fills from the shoulder outward
+        const late = i / ARM.length * .55, u = clamp((build - late) / .4, 0, 1);
+        const src = M.metal && M.metal.length && i % 3 === 0 ? M.metal[i % M.metal.length] : null, a0 = rnd(i + 5) * PI * 2, r0 = 34 + 30 * rnd(i + 45);
+        const x0 = src ? src[0] : M.x + cos(a0) * r0, y0 = src ? src[1] : M.y + sin(a0) * r0 * .45 + 2;
+        if (u <= 0) { if (build > late - .3) { g.fillStyle = INK.d; g.fillRect(ev(x0) - 2, ev(y0), 6, 2); g.fillStyle = INK.t; g.fillRect(ev(x0), ev(y0) - 2 - ((step + i) % 2) * 2, 2, 2); } continue; }
+        if (u < 1) { const e = u * u; const X = x0 + (x - x0) * e, Y = y0 + (y - y0) * e - sin(u * PI) * 16; thread(g, X, Y, x, y, step + i); x = X; y = Y; }
+        put(g, picture(), x, y); if (u >= 1 && build - late < .52) spark(g, x, y, 4);
+        continue;
+      }
+      if (f > 0) { const floorY = M.y + sn * (q[2] * L) + (rnd(i) - .5) * 14; x += (rnd(i + 9) - .5) * 26 * f; y = min(max(floorY, y), y + (floorY - y) * f * f * 1.3); if (f > .6 && (i + floor(now / 50)) % 2) continue; }
+      put(g, picture(), x, y);
+    }
+    if (t < 0 || M.drop) return;
+    const hx = bx + c * (L + 16), hy = by + sn * (L + 16) * .9, d = floor(t / .045);
+    // streaks behind the fist as it goes, a star and a ring of dust where it arrives, lines of pull on the way back
+    if (d < 4) { g.fillStyle = d < 2 ? INK.I : INK.i; for (let k = -2; k <= 2; k++) for (let j = 0; j < 12 - d * 2; j++) g.fillRect(ev(bx + c * (L - 20 - j * 4) - sn * k * 11), ev(by + sn * (L - 20 - j * 4) + c * k * 11), 2, 2); }
+    if (t >= GIB.out * .7 && t < GIB.yank + .05) { spark(g, hx + c * 14, hy + sn * 14, 16 - (d % 3) * 4); const R0 = 10 + d * 6; for (let i = 0; i < 20; i++) { const b = i / 20 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(hx + cos(b) * R0), ev(M.y + sn * L + sin(b) * R0 * .5), 4, 4); } }
+    if (t >= GIB.yank && t < z.act + .08) for (let k = -1; k <= 1; k++) thread(g, hx - sn * k * 20, hy + c * k * 20, bx, by, step + k + 3);
+  }
+
   // the pieces come out of the ground around the feet and fly to their place: nine drawings
   function gather(g, M, to, k, seed, n) {
     const step = floor(k * 8) / 8;
@@ -186,7 +264,7 @@
     }
   }
   function worn(g, M, now) {
-    if (M.z) { volley(g, M, now); return; }
+    if (M.z) { (M.z.kind === 'x' ? arm : volley)(g, M, now); return; }
     const age = now - M.born, gone = (now - M.last - STAY) / FALL, k = clamp(age / BUILD, 0, 1), B = M.blow, dir = M.dir, hands = bare(M.kind);
     const fx = dir === 1 ? 1 : dir === 3 ? -1 : 0, fy = dir === 0 ? 1 : dir === 2 ? -1 : 0; // where the fist looks
     const smash = B && B.clip === 'cast:jikim4', heavy = B && (smash || B.fourth);
@@ -231,7 +309,7 @@
     if (B.clip === 'cast:jikim4') { const R0 = 8 + d * 5, gy = M.y + s * 26, gx = M.x + c * 26; if (d >= 1) for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(gx + cos(b) * R0), ev(gy + sin(b) * R0 * .5), d < 4 ? 4 : 2, 2); } }
   }
   function things(add, g, now, W) {
-    for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : .5), () => worn(g, M, now)); }
+    for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : M.dir === 0 && M.z && M.z.kind === 'x' ? 70 : .5), () => worn(g, M, now)); }
   }
 
   K.add({
@@ -239,11 +317,12 @@
     fruit: {
       name: 'Jiki Jiki no Mi', type: 'Paramecia', rarity: 'epic', color: '#3fd8c8', dark: '#1d5a66', role: 'Metal and magnetism', off: true,
       passive: 'Magnetism: scrap answers to your hands and to whatever you hold.', desc: 'A grey-green fruit that nails and coins cling to. Metal comes when you call it.',
-      moves: [K.move('Repel', 'You drag the metal around you in front of your hand and throw it all out in a fan. It pushes back whoever it reaches.', 'jikiz', 200, [.4, .25, .35], 22, 60, 7, { parts: 'jikirepel', short: 'Repel', icon: 'jiki_repel', knock: 100, radius: 0 })],
+      moves: [K.move('Repel', 'You drag the metal around you in front of your hand and throw it all out in a fan. It pushes back whoever it reaches.', 'jikiz', 200, [.4, .25, .35], 22, 60, 7, { parts: 'jikirepel', short: 'Repel', icon: 'jiki_repel', knock: 100, radius: 0 }),
+        K.move('Scrap Colossus', 'Scrap builds itself into a great arm that punches far ahead. As it comes back it drags the weak enemies it reached toward you.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Colossus', icon: 'jiki_arm', knock: 40, radius: 0 })],
     },
-    icons: { jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
-    casts, attack, veto, cast, run: { 'cast:jikiz': repel }, deal, hit, body, things,
-    style: 'Punk Rotten',
+    icons: { jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
+    casts, attack, veto, cast, run: { 'cast:jikiz': repel, 'cast:jikix': gibson }, net, deal, hit, body, things,
+    style: 'Scrap Fist',
     reset: (p) => { MEM.delete(p); }, leave: () => { MEM.clear(); },
     _: { MEM },
   });

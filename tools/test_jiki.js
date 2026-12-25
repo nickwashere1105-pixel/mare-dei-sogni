@@ -60,6 +60,25 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   await fresh(); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.__game.enemies[0]; e.x = p.x - 90; });
   const behind = await ev(() => window.__game.enemies[0].hp); await page.keyboard.down('KeyZ'); await wait(80); await page.keyboard.up('KeyZ'); await wait(1300);
   check('it does not hit behind', (await ev(() => window.__game.enemies[0].hp)) === behind);
+  // X, Scrap Colossus. A Marine is weak and gets dragged in, a Captain is not
+  const gib = async (kind, weapon) => {
+    await ev((w) => window.__game.equip(w), weapon); await wait(300); await fresh();
+    await ev((k) => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn(k, p.x + 85, p.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000, speed: 0 }; e.hp = e.maxHp = 9000; }, kind);
+    const was = await ev(() => ({ hp: window.__game.enemies[0].hp, gap: window.__game.enemies[0].x - window.__game.player.x }));
+    // how far out it gets and where it ends: the drag is the way back from the farthest point
+    await ev(() => { window.__far = 0; window.__iv = setInterval(() => { const e = window.__game.enemies[0]; if (e) window.__far = Math.max(window.__far, e.x - window.__game.player.x); }, 15); });
+    await page.keyboard.down('KeyX'); await wait(80); await page.keyboard.up('KeyX'); await wait(1900);
+    const far = await ev(() => { clearInterval(window.__iv); return window.__far; });
+    return { far, was, now: await ev(() => ({ hp: window.__game.enemies[0].hp, gap: window.__game.enemies[0].x - window.__game.player.x, cd: window.__game.player.fcd[1], state: window.__game.player.state })) };
+  };
+  for (const weapon of ['unarmed', 'cutlass']) {
+    const weak = await gib('marine', weapon), strong = await gib('brute', weapon);
+    check(weapon + ': Scrap Colossus hits far ahead', weak.now.hp < weak.was.hp && strong.now.hp < strong.was.hp, JSON.stringify([weak, strong]));
+    check(weapon + ': a Marine is dragged closer', weak.far - weak.now.gap > 14 && weak.now.gap > 14, JSON.stringify(weak));
+    check(weapon + ': a Captain is not', strong.far - strong.now.gap < 6, JSON.stringify(strong));
+    check(weapon + ': and it has to cool down', strong.now.cd > 8 && strong.now.state === 'move', JSON.stringify(strong.now));
+  }
+  await wait(600); check('nothing of the arm stays', (await K()) === 0);
   check('no errors in the page', !errors.length, errors.join(' | '));
   console.log(passed, 'passed,', failed, 'failed'); await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
