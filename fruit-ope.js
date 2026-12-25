@@ -103,16 +103,16 @@
       }
     }
   }
-  // Whoever has come apart: the upper half floats above the rest, with the dark of the cut between them. It rises, hangs, and settles back
+  // Whoever has come apart: the upper half floats above the rest and to one side, and you see through the gap. It rises, hangs, and settles back
   function apart(g, e, now, mark) {
     let S = e.opeApart; if (!S || now - S.seen > 250 || mark.t > S.top + .05) S = e.opeApart = { top: mark.t }; S.seen = now;
-    const age = S.top - mark.t, lift = mark.t < .1 ? 2 : mark.t < .2 ? 4 : age < .05 ? 2 : age < .1 ? 4 : [6, 8][floor(now / 160) % 2];
-    const big = e.def && e.def.sprite && e.def.sprite.race === 'titan' ? 1.4 : 1, x = round(e.x / 2) * 2, waist = round((e.y - (e.z || 0) - 18 * big) / 2) * 2, w = round(22 * big / 2) * 2, h = round(30 * big / 2) * 2;
-    const T = g.getTransform(), sx = T.a * (x - w / 2) + T.e, sy = T.d * (waist - h) + T.f;
-    g.drawImage(g.canvas, sx, sy, w * T.a, h * T.d, x - w / 2, waist - h - lift, w, h); // the upper half, moved up
-    const half = w / 2 - 4; g.fillStyle = C.navy; g.fillRect(x - half, waist - lift, half * 2, lift);
-    g.fillStyle = C.white; g.fillRect(x - half - 2, waist - lift - 2, half * 2 + 4, 2); g.fillStyle = C.cyan; g.fillRect(x - half - 2, waist, half * 2 + 4, 2);
-    for (let j = 0; j < 3; j++) { const u = (now / 420 + j / 3) % 1; dot(g, x - half - 4 + j * (half + 4), waist - lift / 2 - u * 10, u < .5 ? C.pale : C.cyan); }
+    const age = S.top - mark.t, lift = mark.t < .1 ? 2 : mark.t < .2 ? 4 : age < .05 ? 2 : age < .1 ? 4 : [6, 8][floor(now / 180) % 2];
+    const big = e.def && e.def.sprite && e.def.sprite.race === 'titan' ? 1.4 : 1, x = round(e.x / 2) * 2, waist = round((e.y - (e.z || 0) - 16 * big) / 2) * 2, w = round(24 * big / 2) * 2, h = round(32 * big / 2) * 2;
+    const up = lift + 2, slide = lift, T = g.getTransform(), copy = (x0, y0, ww, hh, x1, y1) => g.drawImage(g.canvas, T.a * x0 + T.e, T.d * y0 + T.f, ww * T.a, hh * T.d, x1, y1, ww, hh);
+    copy(x - w / 2, waist - h, w, h, x - w / 2 + slide, waist - h - up); // the upper half: lifted, and slid along the cut
+    copy(x - w * 1.5 - 2, waist - up, w, up, x - w / 2, waist - up); // between the two you see the ground behind
+    const half = round(w * .36 / 2) * 2; g.fillStyle = C.white; g.fillRect(x - half + slide, waist - up - 2, half * 2, 2); g.fillStyle = C.navy; g.fillRect(x - half, waist, half * 2, 2); g.fillStyle = C.cyan; g.fillRect(x - half - 2, waist - 2, half * 2 + 4, 2);
+    for (let j = 0; j < 3; j++) { const u = (now / 420 + j / 3) % 1; dot(g, x - half - 4 + j * (half + 4), waist - up / 2 - u * 10, u < .5 ? C.pale : C.cyan); }
   }
   // the sound of the sweep, for whoever is near
   function cast(F, m, c, mine, W) {

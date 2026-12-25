@@ -15,4 +15,6 @@
 - The fruit must work with whatever the pirate holds, or with bare hands. No move depends on a sword.
 - Approved plan: basic attack (three cuts inside the ROOM), X Amputate, C Gamma Knife, a passive tied to the ROOM, MES on a held X. ROOM and Shambles stay as they are.
 - Built, waiting for Nick: the basic attack. Cuts open at 56 / 56 / 68 (a katana reaches 32), `m` 1.05 / 1.15 / 1.6 on the common base attack. Outside the ROOM, or after the technique key, the weapon attacks as usual.
-- To do before the pull request: online test with two pirates, the Admiral, `test_fruits.js compare`.
+- Nick approved the basic attack.
+- Built, waiting for Nick: X, Amputate. 130 damage, cooldown 12, stamina 30, reach 130 over 150 degrees, only inside the ROOM. Holds 1.6 s (0.88 s on captains).
+- To do before the pull request: the Admiral, `test_fruits.js compare`.

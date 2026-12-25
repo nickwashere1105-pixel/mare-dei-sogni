@@ -1,4 +1,5 @@
 // node tools/test_ope.js — the Ope Ope no Mi alone, in a headless browser with a clock of its own. Needs Node and Playwright with Chromium.
+// node tools/test_ope.js online — two browsers in one room: what a guest's moves do on the host. Needs the npm package `peer`: PEER_DIR=/path/with/node_modules
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -67,4 +68,24 @@ async function main() {
   check('no errors in the page', !T.errors.length, T.errors.join(' | '));
   await T.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }
-if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+async function online() {
+  const { PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] })); PeerServer({ port: 9124, host: '127.0.0.1', path: '/' });
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), S = await serve(), wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  const open = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort()); await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9124, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; }); await page.goto(S.url); await page.waitForFunction(() => window.__game); return { page, errors }; };
+  const H = await open(), J = await open();
+  await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  const press = async (k) => { await J.page.keyboard.down(k); await wait(90); await J.page.keyboard.up(k); };
+  await J.page.evaluate(() => { const G = window.__game; G.player.fruit = null; G.eatFruit('ope'); G.player.face = 0; }); await wait(800); await press('KeyG'); await wait(2500); 
+  const foes = async () => { await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 46, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }); await wait(900); await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; p.combo = 0; }); };
+  const seen = async (act) => { const clips = new Set(); let apart = false, mine = false; await act(); for (let i = 0; i < 25; i++) { await wait(60); const h = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0], e = window.__game.enemies[0]; return { clip: q.move && q.move.clip, apart: !!(e.marks && e.marks.ope_apart), hp: e.hp }; }); if (h.clip) clips.add(h.clip); apart = apart || h.apart; mine = mine || (await J.page.evaluate(() => { const e = window.__game.enemies[0]; return !!(e && e.marks && e.marks.ope_apart); })); } return { clips: [...clips], apart, mine, hp: await H.page.evaluate(() => window.__game.enemies[0].hp) }; };
+  await foes(); let r = await seen(async () => { await J.page.mouse.move(900, 360); await J.page.mouse.down(); await wait(80); await J.page.mouse.up(); });
+  check('a guest cuts: the host takes the damage and sees the move', r.hp < 9000 && r.clips.includes('cast:opecut1'), JSON.stringify(r));
+  await foes(); r = await seen(() => press('KeyX'));
+  check('a guest uses Amputate: damage and hold on the host', r.hp < 9000 && r.apart && r.clips.includes('cast:opeamp'), JSON.stringify(r));
+  check('and the guest sees the enemy come apart', r.mine, JSON.stringify(r));
+  check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
+  await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
+}
+if (require.main === module) (process.argv[2] === 'online' ? online() : main()).catch((e) => { console.error(e); process.exit(1); });
