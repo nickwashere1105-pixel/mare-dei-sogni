@@ -17,5 +17,7 @@
 - Built, waiting for Nick: the basic attack. Cuts open at 56 / 56 / 68 (a katana reaches 32), `m` 1.05 / 1.15 / 1.6 on the common base attack. Outside the ROOM, or after the technique key, the weapon attacks as usual.
 - Nick approved the basic attack.
 - Approved by Nick: X, Amputate. 130 damage, cooldown 12, stamina 30, reach 130 over 150 degrees, only inside the ROOM. Holds 1.6 s (0.88 s on captains).
-- Built, waiting for Nick: C, Gamma Knife. 380 damage, 60% through armour, cooldown 20, stamina 45, stagger 100, wind-up .65 s, one enemy, only inside the ROOM, steps forward to reach.
-- To do before the pull request: the Admiral, `test_fruits.js compare`.
+- Approved by Nick: C, Gamma Knife. 380 damage, 60% through armour, cooldown 20, stamina 45, stagger 100, wind-up .65 s, one enemy, only inside the ROOM, steps forward to reach.
+- Built, waiting for Nick: the passive. Only while you stand in your own ROOM: dodge 15% farther, 15% more damage to staggered, held or parried enemies. Thin blue lines behind the dodge, a blue cross on the deeper hit.
+- Admiral (solo test): Gamma Knife cuts her, Amputate costs her balance and does not hold her.
+- To do before the pull request: `test_fruits.js compare`, passive as an online guest.
