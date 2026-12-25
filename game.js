@@ -117,28 +117,11 @@
 
   // things that can break: crates, barrels, pieces of an old wall. Their places come from their own dice, so the island stays the same
   const BREAKS = []; { let s = 7331; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), O = COMBAT.OBJECTS, free = (x, y, d) => walkable(x, y) && tileAt(x, y) >= 3 && clearOf(x, y, 34) && obstacles.every((o) => Math.hypot(o.x - x, o.y - y) > o.r + d) && Math.hypot(x - RING0.x, y - RING0.y) > 150 && Math.hypot(x - spawnPoint.x, y - spawnPoint.y) > 90; let n = 0; for (let i = 0; i < 900 && n < 9; i++) { const x = (12 + r() * 66) * TS, y = (11 + r() * 38) * TS, wall = n > 5; if (!free(x, y, 22)) continue; n++; for (let k = 0; k < (wall ? 3 : 2 + (n % 2)); k++) { const kind = wall ? 'ruin' : r() > .5 ? 'crate' : 'barrel', X = Math.round(x + (wall ? (k - 1) * 19 : [0, 15, -5][k])), Y = Math.round(y + (wall ? 0 : [0, 4, 13][k])); if (!free(X, Y, 8) && k) continue; const o = { x: X, y: Y, r: O[kind].r, kind, gone: 0, id: BREAKS.length }; BREAKS.push(o); obstacles.push(o); } } }
-  // pre-render the ground
-  let ground = document.createElement('canvas'); ground.width = WW; ground.height = WH;
-  {
-    const g = ground.getContext('2d');
-    const col = ['#1c6fb0', '#3aa4d4', '#f0dc9c', '#5fae4c', '#54a044'];
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      const t = map[y * MW + x]; g.fillStyle = col[t]; g.fillRect(x * TS, y * TS, TS, TS);
-      for (let k = 0; k < 6; k++) {
-        const px = x * TS + Math.floor(rnd() * TS), py = y * TS + Math.floor(rnd() * TS);
-        g.fillStyle = t >= 3 ? (rnd() < 0.5 ? '#74c05c' : '#4a943e') : t === 2 ? (rnd() < 0.5 ? '#fae9b4' : '#dcc484') : t === 1 ? '#54b8e2' : '#2a7ec0';
-        g.fillRect(px, py, 1, t >= 3 && rnd() < 0.3 ? 2 : 1);
-      }
-      if (t >= 3 && rnd() < 0.05) { g.fillStyle = rnd() < 0.5 ? '#e8d84a' : '#e87a9a'; g.fillRect(x * TS + 5, y * TS + 6, 2, 2); }
-      // foam on shallow next to sand
-      if (t === 1) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = map[(y + dy) * MW + (x + dx)]; if (n === 2) { g.fillStyle = 'rgba(230,240,250,.55)'; g.fillRect(x * TS + (dx > 0 ? TS - 2 : 0), y * TS + (dy > 0 ? TS - 2 : 0), dx ? 2 : TS, dy ? 2 : TS); } }
-    }
-    // path around the camp
-    g.fillStyle = 'rgba(160,130,80,.5)'; for (let i = 0; i < 400; i++) { const a = rnd() * Math.PI * 2, r = rnd() * 46; g.fillRect(Math.round(31 * TS + Math.cos(a) * r * 1.4), Math.round(30 * TS + Math.sin(a) * r), 2, 2); }
-  }
+  // the ground and the thickets, painted once (dawn-art.js)
+  const DAWN = DAWNART.paint({ w: MW, h: MH, tiles: map, camp: [31, 30], trail: [[14.5, 27.6], [15.6, 28], [15.4, 33], [16.4, 32]], still: [...props, ...obstacles, ...SPOTS, spawnPoint] }); let ground = DAWN.ground;
 
   // Dawn Island is the first place. It is built above exactly as it always was; here it only gets its name in the list
-  { const D = { w: MW, h: MH, tiles: map, ground, spawn: { ...spawnPoint }, obstacles: [...obstacles], props: props.filter((q) => q.kind !== 'chest'), breaks: [...BREAKS], loot: [], dummy: { x: props[2].x, y: props[2].y },
+  { const D = { w: MW, h: MH, tiles: map, ground, art: DAWN.art, spawn: { ...spawnPoint }, obstacles: [...obstacles], props: props.filter((q) => q.kind !== 'chest'), breaks: [...BREAKS], loot: [], dummy: { x: props[2].x, y: props[2].y },
     foes: [['brute', 62 * TS, 30 * TS], ['scamp', 44 * TS, 46 * TS], ['scamp', 52 * TS, 45 * TS], ['marine', 70 * TS, 22 * TS], ['marine', 28 * TS, 44 * TS]] };
     PLACES.add({ id: 'dawn', name: 'Dawn Island', make: () => D }); }
   let PLACE = PLACES.get('dawn'); // where you are now
@@ -2323,48 +2306,16 @@
   function renderProp(pr, now) {
     if (pr.tre) return TREASUREART.draw(ctx, pr, now); // chests, crates, keys, hidden doors: treasure-art.js
     const x = Math.round(pr.x), y = Math.round(pr.y);
-    if (pr.kind === 'beacon') {
-      ctx.fillStyle = '#4a4a52'; ctx.fillRect(x - 6, y - 4, 12, 5); ctx.fillStyle = '#6a6a74'; ctx.fillRect(x - 4, y - 18, 8, 15); ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - 3, y - 16, 6, 3);
-      const f = Math.sin(now / 90) + Math.sin(now / 37);
-      const g = ctx.createRadialGradient(x, y - 22, 1, x, y - 22, 30 + f * 2); g.addColorStop(0, 'rgba(255,190,90,.45)'); g.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 34, y - 56, 68, 68);
-      ctx.fillStyle = '#ff8a2a'; ctx.fillRect(x - 3, y - 24, 6, 5); ctx.fillStyle = '#ffd36a'; ctx.fillRect(x - 2, y - 27 - (f > 0.8 ? 1 : 0), 4, 6); ctx.fillStyle = '#fff4c8'; ctx.fillRect(x - 1, y - 23, 2, 2);
-    }
-    if (pr.kind === 'rack') {
-      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 12, y - 22, 2, 23); ctx.fillRect(x + 10, y - 22, 2, 23); ctx.fillRect(x - 12, y - 20, 24, 2); ctx.fillRect(x - 12, y - 6, 24, 2);
-      const cols = ['#d8dee8', '#b0a294', '#7a7e88', '#8e5a2a', '#c8ccd4']; cols.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x - 9 + i * 4, y - 26, 2, 22); });
-    }
-    if (pr.kind === 'stele') { const lit = player.nq.k & (1 << pr.st.i), gl = player.nq.s === 1 && !lit; if (gl) ell(x, y, 15 + 2 * Math.sin(now / 300), 'rgba(255,216,96,.5)', 2); px('#16110d', x, y - 17, 24, 36); px('#7a7a86', x, y - 17, 22, 34); px('#9a9aa8', x - 3, y - 19, 14, 28); ell(x, y - 21, 6, lit ? '#ffd860' : '#4a4a56', 2); px(lit ? '#ffd860' : '#4a4a56', x - 2, y - 22, 1, 2); px(lit ? '#ffd860' : '#4a4a56', x + 2, y - 22, 1, 2); px(lit ? '#ffd860' : '#4a4a56', x, y - 18, 5, 1); for (let i = 0; i < 3; i++) px('#4a4a56', x, y - 11 + i * 4, 13 - i * 3, 1); return; }
-    if (pr.kind === 'dunbo') { drawChar(DUNBO.sprite, x, y, { dir: 0, pose: 'idle', t: now }); const b = (now % 1500) / 1000, h = b < .12 || (b > .42 && b < .52) || (b > .62 && b < .72) ? 1 : 0; px('#16110d', x, y - 6, 24, 18); px('#8a3a22', x, y - 6, 22, 16); for (let i = -2; i < 3; i++) px('#e8c84a', x + i * 5, y - 5, 1, 12); ell(x, y - 14 + h, 12, '#16110d'); ell(x, y - 14 + h, 11, '#f0e2c0'); if (h) ell(x, y - 14, 15, '#ffffff', 1); if (player.fruit === 'gomu' && player.nq.s < 6) { ctx.font = 'bold 15px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('!', x + 1, y - 59); ctx.fillStyle = '#fff0c0'; ctx.fillText('!', x, y - 60 + Math.sin(now / 250) * 2); } return; }
-    if (pr.kind === 'wren') { drawChar(WREN.sprite, x, y, { dir: 0, pose: 'idle', t: now }); px('#8a5a2a', x + 26, y - 14, 2, 28); for (const [q, c] of [[11, '#16110d'], [10, '#e8dcc0'], [7, '#b0405a'], [4, '#e8dcc0']]) ell(x + 26, y - 32, q, c); if (player.fruit === 'gomu' && player.forms.bounceman && !player.forms.snakeman) { px('#16110d', x, y - 58 + Math.sin(now / 300) * 2, 6, 12); px('#c050e8', x, y - 60 + Math.sin(now / 300) * 2, 4, 6); px('#c050e8', x, y - 54 + Math.sin(now / 300) * 2, 4, 3); } }
+    if (pr.kind === 'dunbo') { drawChar(DUNBO.sprite, x, y, { dir: 0, pose: 'idle', t: now }); const b = (now % 1500) / 1000, h = b < .12 || (b > .42 && b < .52) || (b > .62 && b < .72) ? 1 : 0; DAWNART.drum(ctx, x, y + h * 2); if (player.fruit === 'gomu' && player.nq.s < 6) { ctx.font = 'bold 15px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('!', x + 1, y - 59); ctx.fillStyle = '#fff0c0'; ctx.fillText('!', x, y - 60 + Math.sin(now / 250) * 2); } return; }
+    if (pr.kind === 'wren') { drawChar(WREN.sprite, x, y, { dir: 0, pose: 'idle', t: now }); DAWNART.target(ctx, x + 26, y); if (player.fruit === 'gomu' && player.forms.bounceman && !player.forms.snakeman) { px('#16110d', x, y - 58 + Math.sin(now / 300) * 2, 6, 12); px('#c050e8', x, y - 60 + Math.sin(now / 300) * 2, 4, 6); px('#c050e8', x, y - 54 + Math.sin(now / 300) * 2, 4, 3); } }
     if (pr.kind === 'hermit') { drawChar(HERMIT.sprite, x, y, { dir: Math.abs(player.x - x) > Math.abs(player.y - y) ? (player.x > x ? 1 : 3) : player.y > y ? 0 : 2, pose: 'idle', t: now }); if (player.fruit === 'gomu' && !player.forms.bounceman) { px('#16110d', x, y - 58 + Math.sin(now / 300) * 2, 6, 12); px('#e0405c', x, y - 60 + Math.sin(now / 300) * 2, 4, 6); px('#e0405c', x, y - 54 + Math.sin(now / 300) * 2, 4, 3); } }
-    if (pr.kind === 'fruitchest') { // always open, full of fruits
-      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x - 13, y - 1, 26, 3); ctx.fillStyle = '#2a1608'; ctx.fillRect(x - 12, y - 24, 24, 12); ctx.fillStyle = '#7a4a22'; ctx.fillRect(x - 11, y - 23, 22, 9); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 12, y - 24, 24, 1); ctx.fillStyle = '#1a0d06'; ctx.fillRect(x - 11, y - 15, 22, 5);
-      Object.values(COMBAT.FRUITS).slice(0, 6).forEach((F, i) => { const c = itemIcon(DB['fruit_' + F.id], 9); ctx.drawImage(c, x - 12 + Math.round(i * 3.4), y - 19 + (i % 2) * 3 + Math.round(Math.sin(now / 420 + i) * 0.6), 7, 7); });
-      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 12, y - 11, 24, 12); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 11, y - 10, 22, 10); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 12, y - 7, 24, 1); ctx.fillRect(x - 9, y - 11, 2, 12); ctx.fillRect(x + 7, y - 11, 2, 12); ctx.fillStyle = '#f0d070'; ctx.fillRect(x - 2, y - 9, 4, 5);
-    }
-    if (pr.kind === 'bell') { ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 8, y - 30, 2, 31); ctx.fillRect(x + 6, y - 30, 2, 31); ctx.fillRect(x - 8, y - 30, 16, 2); ctx.fillStyle = '#c8a030'; ctx.fillRect(x - 4, y - 27, 8, 8); ctx.fillRect(x - 5, y - 21, 10, 2); }
-    if (pr.kind === 'trainer') {
-      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 10, y - 1, 20, 3);
-      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 2, y - 30, 5, 31); ctx.fillStyle = '#7a5230'; ctx.fillRect(x - 1, y - 30, 2, 31);
-      ctx.fillStyle = '#6a4424'; ctx.fillRect(x - 11, y - 22, 23, 3); ctx.fillRect(x - 9, y - 12, 19, 3);
-      ctx.fillStyle = '#c8b07a'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 2, y - 28 + i * 6, 5, 1);
-      ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 34, 7, 4); ctx.fillStyle = '#f0d070'; ctx.fillRect(x - 1, y - 35 + Math.round(Math.sin(now / 260)), 3, 2);
-    }
     if (pr.kind === 'guard') { const s = pr.sprite || GUARD[pr.look] || GUARD.marine; drawChar(s, x, y, { dir: pr.turn && pr.turn.t > now ? dirOf(pr.turn.a) : pr.face, pose: 'idle', t: now + x * 7 }); return; }
     if (pr.kind === 'gather') { if (TREASURE.ripe(pr.key)) glint(pr, x, y - 6, now); return; } if (pr.kind === 'find') { if (pr.label) { SHIPBERTH.found(ctx, pr, x, y, now); glint(pr, x, y - 8, now); } return; }
     if (pr.kind === 'berth') return SHIPBERTH.draw(ctx, pr, now, [player, ...mates.values()].filter((q) => !q.away)); if (pr.pic) { const q = SHIPBERTH.pic(pr.pic); ctx.drawImage(q.c, x - q.ox, y - q.oy); return; } if (pr.kind === 'ship') return;
     if (pr.kind === 'counter') { if (pr.first) glint(pr, x, y, now); return; } if (pr.kind === 'look' || pr.kind === 'rest' || (pr.kind === 'door' && (pr.door.look === 'house' || pr.door.den))) return;
-    if (pr.kind === 'post' && PLACE.art) { const q = SABAODYART.thing(pr.text === 'CLOSED' ? 'shut' : 'post', pr.x, pr.y); ctx.drawImage(q.c, x - q.ox, y - q.oy); return; }
-    if (pr.kind === 'post') { px('#16110d', x, y - 9, 5, 20); px('#6a4a2a', x, y - 9, 3, 18); px('#16110d', x, y - 21, 30, 14); px(pr.text === 'CLOSED' ? '#9a3a34' : '#e8d9a8', x, y - 21, 28, 12); for (let i = 0; i < 3; i++) px(pr.text === 'CLOSED' ? '#f4e0d0' : '#5a4630', x - 2 + (i % 2) * 3, y - 25 + i * 4, 18 - i * 3, 1); }
-    if (pr.kind === 'door' && pr.door.look === 'boat') { const b = Math.round(Math.sin(now / 700)); px('#16110d', x - 34, y - 5 + b, 46, 15); px('#7a4c30', x - 34, y - 5 + b, 44, 13); px('#a06a44', x - 34, y - 10 + b, 44, 2); px('#16110d', x - 36, y - 32 + b, 4, 44); px('#8a6438', x - 36, y - 32 + b, 2, 44); px('#16110d', x - 23, y - 37 + b, 24, 24); px('#efe6d0', x - 23, y - 37 + b, 22, 22); px('#cfc3a4', x - 23, y - 29 + b, 22, 2); return; }
-    if (pr.kind === 'door' && pr.door.look === 'plank') { px('#16110d', x, y, 26, 22); px('#b98d5c', x, y, 24, 20); for (let i = -2; i < 3; i++) px('#8f6c48', x, y + i * 4, 24, 1); return; }
-    if (pr.kind === 'door') { px('#16110d', x, y - 16, 22, 34); px('#6a4a2a', x, y - 15, 18, 31); px('#8a6438', x - 4, y - 15, 2, 31); px('#8a6438', x + 4, y - 15, 2, 31); px('#d2a94e', x + 6, y - 14, 2, 3); if (PLACES.locked(pr.door, KEYS)) { px('#16110d', x, y - 14, 10, 9); px('#9a9aa8', x, y - 14, 8, 7); px('#16110d', x, y - 14, 2, 3); } }
-    if (pr.kind === 'sign') { ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 1, y - 14, 2, 15); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 9, y - 20, 18, 9); ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 6, y - 17, 12, 1); ctx.fillRect(x - 6, y - 14, 9, 1); }
-    if (pr.kind === 'dummy') {
-      const sh = dummy.shake > 0 ? Math.sin(now / 20) * 2 : 0;
-      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 1, y - 30, 3, 31); ctx.fillStyle = '#c8a870'; ctx.fillRect(x - 6 + sh, y - 30, 12, 14); ctx.fillRect(x - 4 + sh, y - 40, 8, 9); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 10 + sh, y - 26, 20, 3);
-      ctx.fillStyle = '#c03a2a'; ctx.fillRect(x - 2 + sh, y - 25, 4, 4);
-      if (dummy.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - 6 + sh, y - 40, 12, 24); }
+    if (DAWNART.prop(ctx, pr, now, pr.kind === 'stele' ? { lit: player.nq.k & (1 << pr.st.i), near: player.nq.s === 1 && !(player.nq.k & (1 << pr.st.i)) } : pr.kind === 'dummy' ? { shake: dummy.shake > 0 ? Math.sin(now / 20) * 2 : 0, flash: dummy.flash > 0 } : pr.kind === 'door' ? { locked: PLACES.locked(pr.door, KEYS) } : undefined)) {
+      if (pr.kind === 'fruitchest') Object.values(COMBAT.FRUITS).slice(0, 6).forEach((F, i) => ctx.drawImage(itemIcon(DB['fruit_' + F.id], 9), x - 12 + Math.round(i * 3.4), y - 19 + (i % 2) * 3 + Math.round(Math.sin(now / 420 + i) * 0.6), 7, 7)); // always open, full of fruits
+      return;
     }
   }
   // something exceptional is on the counter: one slow glint, nothing more
@@ -2386,37 +2337,11 @@
     if (Math.sin(now / 200 + pk.y) > 0.8) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y - 12, 1, 1); }
   }
   function cracks(o, x, y, qs) { ctx.globalAlpha = Math.min(1, (2600 - qs) / 500); ctx.fillStyle = '#24242c'; for (let b = 0; b < 3; b++) { let X = x + (b - 1) * 2, Y = y - o.r * .7; for (let i = 0; i < o.r * .9; i++) { ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); X += (b - 1) * .8 + Math.sin(i * 2 + b * 3) * .8; Y += b === 1 ? .8 : .45 * (i % 3 - .6); } } ctx.globalAlpha = 1; }
-  function palmTrunk(g, x, y, h, sw) { for (let i = 0; i < h; i += 2) { g.fillStyle = i % 4 ? '#8a5a2a' : '#6a4422'; g.fillRect(Math.round(x + Math.sin(i / 10) * 3 + (i / h) * sw), y - i, 3, 2); } }
-  // In the wind a trunk only takes some thirty shapes, one pixel of difference at a time. Every palm has them all in a row on one canvas, and its crown on another. at = how much wind makes it pass from a shape to the next
-  const PALMS = new Map();
-  function palmArt(h) {
-    let A = PALMS.get(h); if (A) return A; const at = [], sheet = (w, hh) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; };
-    for (let i = 2; i < h; i += 2) { const b = Math.sin(i / 10) * 3, k = i / h; for (let n = Math.floor(b - 1.5 * k); n <= b + 1.5 * k; n++) { const v = (n + .5 - b) / k; if (v > -1.5 && v <= 1.5) at.push(v); } } at.sort((a, b) => a - b);
-    const low = Math.ceil(h) + 2, top = Math.ceil(h) + 10, trunks = sheet((at.length + 1) * 14, low), crown = sheet(44, 34), g = trunks.getContext('2d'), q = crown.getContext('2d'), ty = top - h;
-    for (let j = 0; j <= at.length; j++) palmTrunk(g, j * 14 + 6, low - 2, h, ((j ? at[j - 1] : -1.5) + (j < at.length ? at[j] : 1.5)) / 2);
-    q.fillStyle = '#2f6a2a'; for (let a = 0; a < 6; a++) { const aa = a * 1.05 + 0.3; for (let r = 0; r < 14; r++) q.fillRect(Math.round(20 + Math.cos(aa) * r), Math.round(ty + Math.sin(aa) * r * 0.5 + r * r * 0.03), 3, 2); }
-    PALMS.set(h, A = { at, low, top, trunks, crown }); return A;
-  }
-  // crates, barrels and ruins never change: each is painted once, with its foot at 22, 40
-  const STILL = new Map();
-  function stillArt(kind, v) {
-    const key = kind + v; let c = STILL.get(key); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 44; const g = c.getContext('2d'), x = 22, y = 40, px = (col, x, y, w, h = w) => { g.fillStyle = col; g.fillRect(Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h)); };
-    if (kind === 'crate') { px('#1c140e', x, y - 7, 18, 17); px('#a8743c', x, y - 7, 16, 15); px('#8a5a2c', x, y - 1, 16, 3); px('#c8955a', x, y - 14, 16, 2); for (const i of [-7, 7]) px('#7a5028', x + i, y - 7, 2, 15); for (let i = -5; i < 6; i++) px('#7a5028', x + i, y - 7 + i, 2, 2); }
-    if (kind === 'barrel') { px('#1c140e', x, y - 9, 14, 20); px('#1c140e', x, y - 9, 16, 14); px('#8a5a2c', x, y - 9, 12, 18); px('#8a5a2c', x, y - 9, 14, 12); px('#b07c44', x - 3, y - 9, 3, 18); px('#5a3c20', x + 4, y - 9, 2, 18); for (const i of [-14, -4]) { px('#4a4a52', x, y + i, 14, 2); px('#7a7a86', x - 3, y + i, 3, 2); } px('#6a4420', x, y - 18, 10, 2); }
-    if (kind === 'ruin') { const h = [20, 26, 15][v]; px('#221f1c', x, y - h / 2 + 1, 22, h + 3); for (let j = 0; j < h; j += 5) for (let i = 0; i < 2; i++) { const s = (j / 5) % 2 ? 4 : 0, w = 9, X = x - 10 + i * 10 + s - (i && s ? 0 : 0); if (X > x + 9) continue; g.fillStyle = (i + j + v) % 3 ? '#8c867a' : '#a09a8c'; g.fillRect(X, y - j - 5, Math.min(w, x + 10 - X), 4); g.fillStyle = '#5e594f'; g.fillRect(X, y - j - 2, Math.min(w, x + 10 - X), 1); } px('#5f9a4a', x - 4, y - h - 1, 9, 2); px('#3a342c', x + 2, y - h / 2, 1, h - 6); px('#3a342c', x + 4, y - h / 2 + 3, 1, 6); }
-    STILL.set(key, c); return c;
-  }
   function renderObstacle(o, now) {
-    const qs = o.qs ? performance.now() - o.qs : 1e9, jig = qs < 420 ? Math.round(Math.sin(qs / 16) * 2.4 * (1 - qs / 420)) : 0, x = Math.round(o.x) + jig, y = Math.round(o.y);
-    const own = PLACE.art && !(o.rub > performance.now()) && SABAODYART.thing(o.kind, o.hx ?? o.x, o.hy ?? o.y, o.kind === 'rock' ? Math.round(o.r) : 0), sk = shApart(o); if (sk > 0) { SHAMBLES.pieces(ctx, x, y, (g) => (own ? g.drawImage(own.c, 80 - own.ox, 126 - own.oy) : g.drawImage(stillArt(o.kind, o.id % 3), 58, 86)), sk, 7); return; } if (own) { o.rub = 0; ctx.drawImage(own.c, x - own.ox, y - own.oy); if (o.kind !== 'rock') return; if (qs < 2600) cracks(o, x, y, qs); return; } // Dawn Island keeps its own rocks and crates
-    if (o.kind === 'crate' || o.kind === 'barrel' || o.kind === 'ruin') { ctx.drawImage(stillArt(o.kind, o.id % 3), x - 22, y - 40); return; }
-    if (o.rub) { if (o.rub > performance.now()) { NIKA.ball(ctx, o, (now - o.rubHit) / 1000, (o.rub - performance.now()) / 1000, now); return; } o.rub = 0; }
-    if (o.kind === 'rock') { ctx.fillStyle = '#3a3a42'; ctx.beginPath(); ctx.ellipse(x, y - o.r * 0.5, o.r + 1, o.r * 0.8 + 1, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6a6a74'; ctx.beginPath(); ctx.ellipse(x, y - o.r * 0.6, o.r, o.r * 0.75, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8a8a94'; ctx.fillRect(x - o.r * 0.5, y - o.r * 1.1, o.r * 0.6, 2); if (qs < 2600) cracks(o, x, y, qs); }
-    if (o.kind === 'palm') {
-      const sw = Math.sin(now / 900 + o.x) * 1.5 + (qs < 1200 ? Math.sin(qs / 60) * 7 * (1 - qs / 1200) : 0);
-      const A = palmArt(o.h); if (Math.abs(sw) <= 1.5) { let j = 0; while (j < A.at.length && A.at[j] <= sw) j++; ctx.drawImage(A.trunks, j * 14, 0, 14, A.low, x - 6, y + 2 - A.low, 14, A.low); } else palmTrunk(ctx, x, y, o.h, sw); // only an earthquake bends it more than the wind
-      const tx = Math.round(x + Math.sin(o.h / 10) * 3 + sw), ty = y - o.h; ctx.drawImage(A.crown, tx - 20, y - A.top); ctx.fillStyle = '#4a8a3a'; ctx.fillRect(tx - 2, ty - 2, 6, 4); ctx.fillStyle = '#6a4a22'; ctx.fillRect(tx, ty + 2, 3, 3);
-    }
+    const T0 = performance.now(), qs = o.qs ? T0 - o.qs : 1e9, jig = qs < 420 ? Math.round(Math.sin(qs / 16) * 2.4 * (1 - qs / 420)) : 0, x = Math.round(o.x) + jig, y = Math.round(o.y);
+    if (o.rub) { if (o.rub > T0 && (o.kind === 'rock' || o.kind === 'palm')) { NIKA.ball(ctx, o, (now - o.rubHit) / 1000, (o.rub - T0) / 1000, now); return; } if (o.rub <= T0) o.rub = 0; }
+    const own = SABAODYART.thing(o.kind, o.hx ?? o.x, o.hy ?? o.y, o.kind === 'rock' ? Math.round(o.r) : o.kind !== 'palm' ? 0 : qs < 1200 ? Math.round(Math.sin(qs / 60) * 1.6 * (1 - qs / 1200)) : DAWNART.sway(now, o.x)); if (!own) return; // a palm: the wind, or an earthquake, chooses the drawing
+    const sk = shApart(o); if (sk > 0) { SHAMBLES.pieces(ctx, x, y, (g) => g.drawImage(own.c, 80 - own.ox, 126 - own.oy), sk, 7); return; } ctx.drawImage(own.c, x - own.ox, y - own.oy); if (o.kind === 'rock' && qs < 2600) cracks(o, x, y, qs);
   }
   const CULL = { on: true, all: 0, drawn: 0 };
   const renderMe = (p, now) => renderPirate(p, playerSprite, now), renderArt = (q) => q.f(ctx), renderGate = (o, now) => ENCOUNTER.draw(ctx, now);

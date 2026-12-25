@@ -40,5 +40,5 @@ window.COVE = (() => {
   PLACES.add({ id: ID, name: 'The West Cove', make: () => A.finish(SHIPBERTH.moor(ID, (function* () { return make(); })())) });
   PLACES.door({ id: 'cove-dawn', from: ID, to: 'dawn', at: 'dawn-cove-path', x: W * TS - 10, y: px(38), w: 20, h: 70, walk: true, label: 'Dawn Island', arrive: { x: px(62.4), y: px(38), face: PI } });
   PLACES.door({ id: 'dawn-cove-path', from: 'dawn', to: ID, at: 'cove-dawn', x: 13.2 * TS, y: 27.4 * TS, label: 'Take the path to the west cove', look: 'path', arrive: { x: 14.8 * TS, y: 27.4 * TS, face: 0 } });
-  return { ID, palm, hut };
+  return { ID, palm, hut, sunny };
 })();
