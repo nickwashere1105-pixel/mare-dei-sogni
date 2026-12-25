@@ -20,6 +20,13 @@ window.INVUI = (() => {
   #iv .L{left:20px;top:98px;width:520px;height:700px;padding:12px;display:flex;flex-direction:column}
   #iv .C{left:556px;top:98px;width:500px;height:700px;padding:16px}
   #iv .Rt{left:1072px;top:98px;width:508px;height:700px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  #iv .P{display:none;left:804px;top:98px;width:340px;height:700px;padding:14px;flex-direction:column;align-items:center;gap:8px}
+  #iv.eqm .L{width:372px}#iv.eqm .C{left:408px;width:380px}#iv.eqm .P{display:flex;padding:14px 6px}#iv.eqm .Rt{left:1160px;width:420px}
+  #iv .mirror{image-rendering:pixelated;cursor:pointer;flex:none}
+  #iv .P .cap{font-size:19px;line-height:1.2;text-align:center;min-height:46px}#iv .P .cap small{display:block;font-size:16px;color:var(--dim)}
+  #iv .P .pr{font-size:17px}
+  #iv .it{display:flex;gap:12px;align-items:flex-start}#iv .it .ic{width:76px;height:76px;flex:none;display:grid;place-items:center;background:#171517;box-shadow:inset 0 0 0 3px #2f2826}#iv .it .ic canvas{width:60px;height:60px;image-rendering:pixelated}
+  #iv .it .nm{font-size:25px;line-height:1.05;color:var(--parch)}#iv .it .rar{font-size:18px}#iv .it .st{font-size:17px;color:var(--dim)}#iv .it .st b{color:var(--good)}
   #iv .bot{left:20px;right:20px;top:812px;height:72px;display:flex;align-items:center;gap:12px;padding:0 16px;flex-wrap:wrap}
   #iv .cats{display:flex;gap:4px;margin-bottom:8px}
   #iv .cat{flex:1;height:52px;display:grid;place-items:center;border:2px solid #2a2216;background:rgba(0,0,0,.3);cursor:pointer;position:relative}
@@ -41,6 +48,7 @@ window.INVUI = (() => {
   #iv .parch{background:linear-gradient(180deg,var(--parch),#c9b07a);color:#2a1c10;border:3px solid #5a3e1e;box-shadow:inset 0 0 30px rgba(90,60,20,.45),0 0 0 2px #120c06;height:100%;padding:18px 20px;overflow-y:auto;position:relative}
   #iv .parch .big{float:right;margin:0 0 8px 12px;width:110px;height:110px;display:grid;place-items:center;background:#1a1410;border:3px solid #5a3e1e}
   #iv .parch .big canvas{width:96px;height:96px;image-rendering:pixelated}
+  .parch .big.try{clear:right;height:auto!important;width:auto!important;padding:0!important}.parch .big.try canvas{width:132px!important;height:204px!important;image-rendering:pixelated;cursor:pointer;display:block}
   #iv .parch .k{font-size:14px;letter-spacing:3px;text-transform:uppercase;color:#7a5a2a}
   #iv .parch h2{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:2px 0 4px;line-height:1;color:#3a210e}
   #iv .parch .rar{font-size:16px;font-weight:700}
@@ -71,7 +79,7 @@ window.INVUI = (() => {
   `;
   const st = el('style', null, css); document.head.appendChild(st);
   const root = el('div'); root.id = 'iv';
-  root.innerHTML = `<div class="stg"><div class="fr top"></div><div class="fr L"></div><div class="fr C"></div><div class="fr Rt"></div><div class="fr bot"></div></div>`;
+  root.innerHTML = `<div class="stg"><div class="fr top"></div><div class="fr L"></div><div class="fr C"></div><div class="fr P"></div><div class="fr Rt"></div><div class="fr bot"></div></div>`;
   document.body.appendChild(root);
   const $s = (q) => root.querySelector(q);
   const stg = $s('.stg');
@@ -94,10 +102,8 @@ window.INVUI = (() => {
   const prompt = (id, txt, act) => { const g = G(), pad = g.IN.device === 'pad'; const k = pad ? id[1] : id[0]; if (!k) return ''; return `<span class="pr" data-act="${act || ''}"><span class="${pad ? 'pad pad-' + k.replace(/[^A-Za-z]/g, '') : 'key'}">${k}</span>${txt}</span>`; };
 
   // ---------- comparison (uses the game's real stat calculation) ----------
-  function compareRows(slot, uid) {
-    const g = G(), now = g.stats, eq = { ...g.inv.equip };
-    if (slot === 'main' || slot === 'off' || !slot) { } // weapons compare main hand
-    eq[slot] = uid; if (uid) for (const s in eq) if (s !== slot && eq[s] === uid && !s.startsWith('q')) eq[s] = null;
+  function compareRows(slot, uid, only) {
+    const g = G(), now = g.stats, eq = MIRROR.tried(slot, uid);
     const nx = g.computeStats(eq);
     const isW = slot === 'main' || slot === 'off';
     const wa = slot === 'off' ? now.ob : now.mb, wb = slot === 'off' ? nx.ob : nx.mb;
@@ -112,7 +118,7 @@ window.INVUI = (() => {
     row('Defense', now.def, nx.def); row('Poise', now.poise, nx.poise); row('Max HP', now.maxHp, nx.maxHp);
     row('Equip load', now.load, nx.load, false);
     rows.push(`<tr><td>Load band</td><td style="color:${now.band.color}">${now.band.name}</td><td style="color:${nx.band.color}">${nx.band.name}</td><td></td></tr>`);
-    const pasB = nx.passives;
+    const pasB = only || nx.passives;
     return `<table class="cmp"><tr><td></td><td style="color:var(--dim)">Now</td><td style="color:var(--dim)">After</td><td></td></tr>${rows.join('')}</table>${pasB.length ? `<div class="pas">${pasB.map(esc).join('<br>')}</div>` : ''}`;
   }
   const scal = (w) => Object.entries(w.scale || {}).map(([k, g]) => k.toUpperCase() + ' ' + g).join(' ') || '—';
@@ -127,12 +133,20 @@ window.INVUI = (() => {
     return `<div class="sec">${esc(g.PC.name)}</div><div class="kv2"><div><span>HP</span><b>${Math.ceil(p.hp)} / ${s.maxHp}</b></div><div><span>Stamina</span><b>${s.maxSt}</b></div><div><span>Attack</span><b>${s.mb.atk}</b></div><div><span>Defense</span><b>${s.def}</b></div><div><span>Poise</span><b>${s.poise}</b></div><div><span>Style</span><b>${esc(g.styleName)}</b></div></div>${loadBar(s)}`;
   }
 
+  // ---------- the mirror: your pirate wearing what is highlighted (wear-view.js) ----------
+  const wearable = (d) => !!d && ['weapon', 'armor', 'accessory'].includes(d.cat); let glass = null, small = null;
+  function tryOn(box, d, look) { const T = box.querySelector('.big.try'); if (!T) return null; small = small || MIRROR.make({ w: 44, h: 68, z: 3 }); T.appendChild(small.el); return small.show(look || MIRROR.trying(d)); }
+  // the thing itself: icon, name, rarity, what it is worth, and whether you are wearing it
+  function itemHead(e, d, slot) {
+    const g = G(), R = g.ITEMS.RARITY[d.rarity], at = e && g.inv.slotOf(e.uid), on = at && !at.startsWith('q'), b = d.cat === 'weapon' ? g.weaponBuild(d) : null, st = d.cat === 'weapon' ? [`Damage ${d.dmg}`, d.speed, `Reach ${b.range}`] : d.cat === 'armor' ? [`Defense +${d.def}`, `Poise +${d.poise}`] : [];
+    const q = el('div', 'it', `<span class="ic"></span><div><div class="nm">${esc(d.name)}</div><div class="rar" style="color:${R.color}">${R.name} · ${esc(catName(d))}</div><div class="st">${[...st, d.weight != null && `Weight ${d.weight}`].filter(Boolean).join(' · ')}</div><div class="st">${on ? `<b>Equipped</b>${at !== slot ? ' · ' + esc(slotName(at)) : ''}` : 'In your bag'}</div></div>`); q.querySelector('.ic').appendChild(icon(d, 60)); return q; }
+
   // ---------- detail panel ----------
   function detail(e, d) {
     const g = G();
     if (!d) return `<div class="parch"><div class="k">Nothing here</div><p>Pick up items in the world: enemies, chests and glowing spots on the island.</p></div>`;
     const R = g.ITEMS.RARITY[d.rarity];
-    let h = `<div class="parch"><div class="big"></div><div class="k">${esc(catName(d))}</div><h2>${esc(d.name)}</h2><div class="rar" style="color:${shadeR(R.color)}">${R.name}${e && e.qty > 1 ? ` · ×${e.qty}` : ''}${d.weight != null ? ` · weight ${d.weight}` : ''}</div><p>${esc(d.desc)}</p>`;
+    let h = `<div class="parch"><div class="big"></div>${wearable(d) ? '<div class="big try"></div>' : ''}<div class="k">${esc(catName(d))}</div><h2>${esc(d.name)}</h2><div class="rar" style="color:${shadeR(R.color)}">${R.name}${e && e.qty > 1 ? ` · ×${e.qty}` : ''}${d.weight != null ? ` · weight ${d.weight}` : ''}</div><p>${esc(d.desc)}</p>`;
     if (d.cat === 'weapon') {
       const b = g.weaponBuild(d);
       const scaleTxt = Object.entries(d.scale).map(([k, gr]) => `${GN[k]} (${gr})`).join(', ');
@@ -165,7 +179,7 @@ window.INVUI = (() => {
       <span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
     const ci = $s('.coin'); ci.appendChild(icon({ id: '_coins', icon: ['coins'], cat: 'x' }, 27)); ci.appendChild(el('span', null, `${g.inv.coins} ${g.ITEMS.CURRENCY.name}`));
     root.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => { S.mode = m.dataset.mode; render(); }));
-    if (S.mode === 'inventory') renderInv(); else renderEq();
+    root.classList.toggle('eqm', S.mode === 'equipment'); if (S.mode === 'inventory') renderInv(); else renderEq();
   }
   function renderInv() {
     const g = G(), L = $s('.L'), C = $s('.C'), Rt = $s('.Rt');
@@ -188,7 +202,7 @@ window.INVUI = (() => {
     });
     L.appendChild(box);
     const e = list[S.cur], d = e && g.inv.def(e);
-    C.innerHTML = detail(e, d); if (d) { const big = C.querySelector('.big'); big.appendChild(icon(d, 96)); }
+    C.innerHTML = detail(e, d); if (d) { const big = C.querySelector('.big'); big.appendChild(icon(d, 96)); if (wearable(d)) { const at = g.inv.slotOf(e.uid); tryOn(C, d, MIRROR.fitted(at && !at.startsWith('q') ? g.inv.equip : MIRROR.tried(g.inv.autoSlot(e), e.uid))); } }
     Rt.innerHTML = '';
     if (d && ['weapon', 'armor', 'accessory'].includes(d.cat)) {
       const slot = g.inv.slotOf(e.uid) && !g.inv.slotOf(e.uid).startsWith('q') ? g.inv.slotOf(e.uid) : g.inv.autoSlot(e);
@@ -238,8 +252,16 @@ window.INVUI = (() => {
     Rt.innerHTML = '';
     const sel = S.col === 'cands' ? cands[S.cand] : g.inv.get(g.inv.equip[slot.id]);
     const sd = sel && g.inv.def(sel);
-    if (slot.quick == null) { Rt.appendChild(el('div', 'sec', S.col === 'cands' ? (sd ? 'If you equip ' + esc(sd.name) : 'If you leave it empty') : 'Equipped')); Rt.appendChild(el('div', null, S.col === 'cands' ? compareRows(slot.id, sel ? sel.uid : null) : (sd ? `<div style="font-size:18px">${esc(sd.name)}</div><div class="pas">${esc(sd.desc)}${sd.passive ? '<br><b>Passive:</b> ' + esc(sd.passive) : ''}</div>` : '<div class="pas">Nothing equipped. Press Enter / A to choose.</div>'))); }
+    const trying = S.col === 'cands' && slot.quick == null, worn = sel && g.inv.equip[slot.id] === sel.uid;
+    if (slot.quick == null) {
+      if (sd) Rt.appendChild(itemHead(sel, sd, slot.id));
+      if (trying && !worn) { Rt.appendChild(el('div', 'sec', sd ? 'If you equip it' : 'If you leave it empty')); Rt.appendChild(el('div', null, compareRows(slot.id, sel ? sel.uid : null, sd && sd.passive ? [sd.passive] : []))); }
+      else Rt.appendChild(el('div', 'pas', sd ? `${esc(sd.desc)}${sd.passive ? '<br><b>Passive.</b> ' + esc(sd.passive) : ''}` : 'Nothing equipped. Press Enter / A to choose.'));
+    }
     else { Rt.appendChild(el('div', 'sec', 'Quick item')); Rt.appendChild(el('div', null, sd ? `<div style="font-size:18px">${esc(sd.name)}</div><div class="pas">${esc(sd.effect || sd.desc)}</div>` : '<div class="pas">Empty. Choose a consumable to use it in combat.</div>')); }
+    { // the pirate, wearing what is highlighted
+      const P = $s('.P'); P.innerHTML = `<div class="ttl">${esc(g.PC.name)}</div>`; glass = glass || MIRROR.make({ w: 59, h: 92, z: 5 }); P.appendChild(glass.el); glass.show(MIRROR.fitted(trying ? MIRROR.tried(slot.id, sel ? sel.uid : null) : g.inv.equip));
+      P.appendChild(el('div', 'cap', trying && !worn ? (sd ? `${esc(sd.name)}<small>Trying it on</small>` : `Nothing here<small>${esc(slot.name)}</small>`) : 'What you wear now')); P.appendChild(el('div', 'bot2', prompt(['Q / E', 'LB / RB'], 'Turn', 'turn'))); P.querySelector('[data-act]').onclick = () => act('turn'); }
     const cb = el('div'); cb.style.marginTop = 'auto'; cb.innerHTML = charBlock(); Rt.appendChild(cb);
     $s('.bot').innerHTML = [prompt(['Enter', 'A'], S.col === 'slots' ? 'Choose item' : 'Equip', 'primary'), S.col === 'slots' && prompt(['Del', 'X'], 'Unequip slot', 'clear'), prompt(['↑ ↓', 'D-pad'], 'Move'), prompt(['Esc', 'B'], S.col === 'cands' ? 'Back to slots' : 'Close', 'close')].filter(Boolean).join('');
     bindBot();
@@ -249,7 +271,7 @@ window.INVUI = (() => {
 
   // ---------- actions ----------
   function act(a) {
-    const g = G();
+    const g = G(); if (a === 'turn') return glass && glass.turn(1);
     if (a === 'close') { if (S.mode === 'equipment' && S.col === 'cands') { S.col = 'slots'; return render(); } return close(); }
     if (S.mode === 'inventory') {
       const list = itemsInView(), e = list[S.cur], d = e && g.inv.def(e);
@@ -300,7 +322,7 @@ window.INVUI = (() => {
       if (raw('KeyG') || raw('Pad7')) act('filter');
       if (raw('KeyV') || raw('Pad11')) act('inspect');
     } else {
-      const SL = g.ITEMS.SLOTS;
+      const SL = g.ITEMS.SLOTS; if (glass && (n.tabL || n.tabR)) glass.turn(n.tabR ? 1 : -1);
       if (S.col === 'slots') { if (n.up || n.down) { S.slot = (((S.slot + n.down - n.up) % SL.length) + SL.length) % SL.length; render(); } if (n.right) act('primary'); }
       else { const len = candidates(SL[S.slot].id).length; if (n.up || n.down) { S.cand = (((S.cand + n.down - n.up) % len) + len) % len; render(); } if (n.left) { S.col = 'slots'; render(); } }
       if (n.ok) act('primary');
@@ -308,5 +330,5 @@ window.INVUI = (() => {
     }
   }
   G() && G().IN.onDevice(() => S.isOpen && render());
-  return { get isOpen() { return S.isOpen; }, open, close, tick, state: S, render, css, detail, icon };
+  return { get isOpen() { return S.isOpen; }, open, close, tick, state: S, render, css, detail, icon, tryOn, get mirror() { return glass; } };
 })();

@@ -38,7 +38,7 @@ window.ROOMS = (() => {
   }
   const mix = (a, b, k) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * k);
   // the wares are the real icons of what the shop sells: on the wall behind the counter and on the tables
-  const icon = (id) => { const d = window.ITEMS.DB[id]; return d.cat === 'weapon' ? PX.weaponIcon(d.kind, 1, d.blade) : PX.icon(d.icon[0], 1, d.icon[1]); };
+  const icon = (id) => { const d = window.ITEMS.DB[id]; return d.cat === 'weapon' ? PX.weaponIcon(d.kind, 1, d.blade, id) : PX.icon(d.icon[0], 1, d.icon[1]); };
   function shelves(g, L, ware) {
     const x0 = 112, big = ware.length && window.ITEMS.DB[ware[0]].cat === 'weapon', c = (a) => `rgb(${a.map(floor)})`; g.fillStyle = c(P.wood[1]); g.fillRect(x0 - 2, 10, 164, 42); g.fillStyle = c(P[L.skirt][3]); g.fillRect(x0, 12, 160, 38); g.fillStyle = c(mix(P[L.wall][2], P.dark[2], .35)); g.fillRect(x0 + 2, 14, 156, 34);
     const rows = big ? 1 : 3, step = big ? 22 : 13, h = 34 / rows; for (let r = 0; r < rows; r++) { g.fillStyle = c(P.wood[4]); g.fillRect(x0 + 2, round(14 + (r + 1) * h) - 2, 156, 2); for (let i = 0; i < floor(154 / step); i++) { const k = icon(ware[(i + r * 5) % ware.length]); g.drawImage(k, x0 + 4 + i * step, round(14 + (r + 1) * h) - 2 - k.height - (big ? 5 : 0)); } }

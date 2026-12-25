@@ -14,9 +14,9 @@ window.SNAKE = (() => {
       const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2; const g = c.getContext('2d'), half = (v) => (view === 'side' ? 1 - .22 * Math.sin(clamp((v - .3) / .6, 0, 1) * PI) - (v < .1 ? .16 : 0) : v < .12 ? .86 : 1 - .3 * open * inOut((v - .25) / .55) - .04 * (1 - open)), on = (x, y) => y >= 0 && y < h && Math.abs((x + .5 - w / 2) / (w / 2)) <= half((y + .5) / h);
       const T = (col, l) => (l > .55 ? C.tone(col, .16) : l > -.45 ? col : C.tone(col, -.2));
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (!on(x, y)) continue; const v = (y + .5) / h, n = (x + .5 - w / 2) / (w / 2) / half(v), l = -n * .75 - (v - .3) * .8, gap = view === 'back' ? 0 : lerp(.12, .56, open) - v * .06, cloth = view === 'side' ? n < lerp(.9, -.18, open) : Math.abs(n) > gap; let col;
-        if (y >= h - 2) col = T(C.belt, l + .3); else if (cloth) { col = T(C.cloth, l); if (C.stripes && y % 4 < 2) col = T(C.stripes, l); if (view === 'back' && Math.abs(x + .5 - w / 2) < .6 && v > .25) col = C.tone(C.cloth, -.28); if (view === 'front' && Math.abs(Math.abs(n) - gap) < 1.6 / w) col = C.tone(C.cloth, -.35); }
-        else if (C.band && v > .22 && v < .5) col = T(C.band, l + .2); else col = T(C.skin, l);
+        if (!on(x, y)) continue; const v = (y + .5) / h, n = (x + .5 - w / 2) / (w / 2) / half(v), l = -n * .75 - (v - .3) * .8, gap = view === 'back' ? 0 : lerp(.12, .56, open) - v * .06, cloth = !C.bare && (view === 'side' ? n < lerp(.9, -.18, open) : Math.abs(n) > gap); let col;
+        if (y >= h - 2) col = T(C.belt, l + .3); else if (cloth) { col = T(C.cloth, l); if (C.stripes && y % 4 < 2) col = T(C.stripes, l); if (view === 'back' && Math.abs(x + .5 - w / 2) < .6 && v > .25) col = C.tone(C.cloth, -.28); if (view === 'front' && Math.abs(Math.abs(n) - gap) < 1.6 / w) col = C.mark || C.tone(C.cloth, -.35); if (C.mark && (view === 'side' ? n > lerp(.9, -.18, open) - 2.2 / w : view === 'back' && (y < 1 || y === h - 3))) col = C.mark; }
+        else if (C.band && v > .22 && v < .5) col = T(C.band, l + .2); else { col = T(C.skin, l); if (view === 'back' && Math.abs(x + .5 - w / 2) < .6 && v > .2) col = C.tone(C.skin, -.24); }
         g.fillStyle = col; g.fillRect(x + 1, y + 1, 1, 1);
       }
       if (open > .4 && view !== 'back') { const dk = C.tone(C.skin, -.32), hi = C.tone(C.skin, .24), put = (x, y, c2, a = 1) => { g.fillStyle = c2; g.fillRect(Math.round(x), Math.round(y), a, 1); }, m = (w + 2) / 2, Y = (v) => 1 + v * h;
