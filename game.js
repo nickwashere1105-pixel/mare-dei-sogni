@@ -319,7 +319,7 @@
   // start travelling. It is always one pirate who goes: nobody else is moved. told = the first arrival in a room, next to the host
   function travel(to, at, told) {
     if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; setOff();
-    if (menu.open && !NET.online) closeMenu(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.moved = false; noise(.3, .06, 500); return true;
+    if (menu.open && !NET.online) closeMenu(); shut(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.moved = false; noise(.3, .06, 500); return true;
   }
   // the place is nearly always ready before you get there (see prepare). When somebody is faster than that, it is finished here, with a few words on the screen instead of a frozen picture
   const LOAD = { on: 0 };
@@ -348,7 +348,7 @@
   // shops.js knows what is sold; here are the purse, the save and the room. Alone, or as the host, this machine keeps the counters. A guest only sees what the host shows, and asks before taking
   const STALL = new Map(); let shopWait = 0; // STALL: what the host has shown to this guest, { w, L, until }
   const HERE = SHOPS.hash(MARKET.seed).toString(36), LORE = { flag: (id) => !!WORLD.flags[id], taken: (item, g) => inv.count(item) > 0 || !!WORLD.flags['sold.' + item] || !!(g && g.chest && inv.picked.includes(g.chest)) };
-  const SHOP_UI = () => window.SHOPUI || STUB, CASINO_UI = () => window.CASINOUI || STUB;
+  const SHOP_UI = () => window.SHOPUI || STUB, CASINO_UI = () => window.CASINOUI || STUB, WINS = window.WINDOWS = [], shut = () => { for (const w of [SHOP_UI(), CASINO_UI(), ...WINS]) if (w.isOpen) w.close(); }; // the windows of the ship put themselves in WINS
   const showStock = (T, to) => { const m = { k: 'stock', s: T.id, w: T.w, L: T.L, left: Math.max(0, T.until - Date.now()), wd: HERE }; for (const id of to == null ? book.here(T.id) : [to]) if (id) NET.send(id, m); }; // only to whoever stands in that shop
   function shopNow(id) {
     if (NET.isGuest) { const q = STALL.get(id); if (q && Date.now() < q.until) return q; if (performance.now() - shopWait > 1500) { shopWait = performance.now(); NET.send(0, { k: 'shop', s: id }); } return null; }
@@ -1436,11 +1436,11 @@
   const BASE = COMBAT.ENEMIES.scamp.sprite;
   const cleanSprite = (q) => { q = q && typeof q === 'object' ? q : {}; return { gender: cut(q.gender, 12), body: cut(q.body, 12), age: cut(q.age, 12), race: cut(q.race, 16), style: cut(q.style, 16), look: q.look && typeof q.look === 'object' ? q.look : BASE.look }; };
   const KEY = (() => { try { return sessionStorage.mdsKey || (sessionStorage.mdsKey = Math.random().toString(36).slice(2, 12)); } catch (e) { return Math.random().toString(36).slice(2, 12); } })(); // who you are for the length of a session, so that a lost connection does not lose what you did in a fight
-  const me = () => ({ u: KEY, name: PC.name, sprite: { ...playerSprite } }), placeName = (id) => (id ? PLACES.nameOf(id) || 'somewhere' : 'on the way');
+  const me = () => ({ u: KEY, pid: CREWSHIP.me.pid, name: PC.name, sprite: { ...playerSprite } }), placeName = (id) => (id ? PLACES.nameOf(id) || 'somewhere' : 'on the way');
 
   function addMate(id, d, quiet) {
     if (crewmates.has(id)) return; const n = cut(d && d.name, 24) || 'Pirate';
-    const u = cut(d && d.u, 12); crewmates.set(id, { id, host: id === (NET.isHost ? 0 : HOST), u: u && u !== KEY && ![...crewmates.values()].some((q) => q.u === u) ? u : 'n' + id + '-' + Math.random().toString(36).slice(2, 8), name: n, place: d && typeof d.pl === 'string' ? cut(d.pl, 40) : null, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { kind: 'unarmed', blades: [], prof: COMBAT.WEAPONS.unarmed, w: { kind: 'unarmed' } }, scale: 1, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false, away: true });
+    const u = cut(d && d.u, 12); crewmates.set(id, { id, host: id === (NET.isHost ? 0 : HOST), u: u && u !== KEY && ![...crewmates.values()].some((q) => q.u === u) ? u : 'n' + id + '-' + Math.random().toString(36).slice(2, 8), pid: d && /^[a-z0-9]{8,24}$/.test(d.pid || '') ? d.pid : null, name: n, place: d && typeof d.pl === 'string' ? cut(d.pl, 40) : null, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { kind: 'unarmed', blades: [], prof: COMBAT.WEAPONS.unarmed, w: { kind: 'unarmed' } }, scale: 1, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false, away: true });
     sortCrew(); if (!quiet) { toast(`${n} has joined the crew.`); tone(660, 0.12, 'triangle', 0.05); tone(990, 0.16, 'triangle', 0.05, 0, 0.09); } if (menu.open === 'online') renderMenu();
   }
   function dropMate(id) { const q = crewmates.get(id); if (!q) return; crewmates.delete(id); q.place = null; if (mates.delete(id)) rescale(); if (player.ride === id) rideOff(); toast(`${q.name} has left the crew.`); if (menu.open === 'online') renderMenu(); }
@@ -1507,7 +1507,7 @@
   // I am there (called by setPlace). Alone the enemies are here already; in a room the book says who runs them
   function arrived() { ZONE.fed = false; ZONE.n = 1; if (!NET.online) { ZONE.keep = 0; return; } ZONE.keep = null; const on = TRAVEL.on; TRAVEL.on = false; if (NET.isHost) moved(0, PLACE.id); else { NET.send(0, { k: 'at', pl: PLACE.id }); sortCrew(); } TRAVEL.on = on; }
   // the host's side: somebody went somewhere. The book, the keepers, and everybody who has to know
-  function moved(id, pl) { const q = crewmates.get(id); if (q) { q.place = pl; q.raw = q.foes = null; q.fresh = false; q.heard = performance.now(); } const L = book.move(id, pl); sortCrew(); for (const p of L) tellZone(p); whoAt = performance.now(); sendWho(whoAt); }
+  function moved(id, pl) { const q = crewmates.get(id); if (q) { q.place = pl; q.raw = q.foes = null; q.fresh = false; q.heard = performance.now(); } const L = book.move(id, pl); sortCrew(); for (const p of L) tellZone(p); if (q) CREWSHIP.moved(id); whoAt = performance.now(); sendWho(whoAt); }
   function tellZone(pl) { const L = book.here(pl), m = { k: 'zone', pl, keep: book.keeper(pl), L }; for (const id of L) if (id) NET.send(id, m); else onZone(m); }
   function onZone(m) {
     if (m.pl !== PLACE.id || !Array.isArray(m.L)) return; const was = ZONE.keep, here = new Set(m.L.map(loc)); ZONE.n = here.size; for (const [id, q] of crewmates) if (here.has(id)) q.place = PLACE.id; else if (q.place === PLACE.id) q.place = null; sortCrew();
@@ -1606,13 +1606,14 @@
   // a new friend starts next to the host. Whoever was in this room a moment ago goes on from where they were
   function welcome(from, m) {
     const back = m.back && PLACES.has(m.pl); addMate(from, m); const n = crewmates.get(from); n.place = null;
-    NET.send(from, { k: 'crew', at: back ? null : TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, { ...me(), pl: book.at(0) }], ...[...crewmates].filter(([id]) => id !== from).map(([id, w]) => [id, { u: w.u, name: w.name, sprite: w.sprite, pl: book.at(id) }])] });
-    NET.all({ k: 'new', id: from, u: n.u, name: n.name, sprite: n.sprite }, from);
+    NET.send(from, { k: 'crew', at: back ? null : TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, { ...me(), pl: book.at(0) }], ...[...crewmates].filter(([id]) => id !== from).map(([id, w]) => [id, { u: w.u, pid: w.pid, name: w.name, sprite: w.sprite, pl: book.at(id) }])] });
+    NET.all({ k: 'new', id: from, u: n.u, pid: n.pid, name: n.name, sprite: n.sprite }, from); CREWSHIP.joined(from, n);
   }
   NET.on.peer = () => {}; // a guest counts as here once it says hello
-  NET.on.open = () => { book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); }; // my room is open: until friends come, I run the place I am in
-  NET.on.leave = (id) => { dropMate(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); };
+  NET.on.open = () => { book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); CREWSHIP.opened(); }; // my room is open: until friends come, I run the place I am in
+  NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); };
   NET.on.msg = (from, m) => {
+    if (m.k === 'sh') { if (!NET.isHost || crewmates.has(from)) CREWSHIP.message(from, m); if (NET.isHost && crewmates.has(from)) crewmates.get(from).heard = performance.now(); return; } // about the ship of the crew: ship.js
     if (NET.isHost) {
       const q = crewmates.get(from); if (!q) { if (m.k === 'hello') welcome(from, m); return; } q.heard = performance.now();
       if (m.k === 'p') { if (m.pl !== book.at(from)) return; q.foes = Array.isArray(m.e) ? m.e : null; delete m.e; delete m.k; q.raw = m; q.fresh = true; if (mates.has(from)) { readMate(q, m); if (q.foes && ZONE.keep === from) readEnemies(q.foes); } else { q.hp = num(m.h, 0, 1e6); q.maxHp = num(m.H, 1, 1e6, 1); q.lv = num(m.lv, 1, 9999, 1); q.bounty = num(m.bo, 0, 1e10); q.state = m.s === 'dead' ? 'dead' : 'move'; } return; }
@@ -1629,7 +1630,7 @@
     if (m.k === 'new') addMate(loc(m.id), m); if (m.k === 'gone') dropMate(loc(m.id)); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m);
     if (m.k === 'look') { const q = crewmates.get(loc(m.id == null ? 0 : m.id)); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
   };
-  NET.on.end = (why) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); if (player.ride != null) rideOff(); mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; if (!why) try { sessionStorage.removeItem('mds.was'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+  NET.on.end = (why) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; CREWSHIP.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
   // ---- drawing friends ----
   function renderMate(q, now) {
@@ -2585,7 +2586,7 @@
   NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };
   const INVUI_ = () => window.INVUI || STUB, LV = () => window.LVUI || STUB;
-  const UI = () => (LV().isOpen ? LV() : SHOP_UI().isOpen ? SHOP_UI() : CASINO_UI().isOpen ? CASINO_UI() : INVUI_().isOpen ? INVUI_() : { isOpen: false, tick() {}, open: (m) => INVUI_().open(m) });
+  const UI = () => (LV().isOpen ? LV() : SHOP_UI().isOpen ? SHOP_UI() : CASINO_UI().isOpen ? CASINO_UI() : WINS.find((w) => w.isOpen) || (INVUI_().isOpen ? INVUI_() : { isOpen: false, tick() {}, open: (m) => INVUI_().open(m) }));
   // ---- leveling: buy attribute points with Doubloons. Only this function changes attributes. ----
   function levelUp(alloc) {
     const add = {}; let n = 0;
@@ -2613,7 +2614,10 @@
     flag: (id) => !!WORLD.flags[id], setFlag, reward: (mine) => { const pay = mine ? mine[2] : 0, again = !!WORLD.flags.admiral, R = ADMIRAL_DATA.CFG.reward, out = []; if (!again) { setFlag('admiral'); inv.earn(R.coins, 'boss:admiral'); for (const [id, n] of R.items) inv.add(id, n); complete('admiral'); out.push(`${R.coins.toLocaleString('en')} ${ITEMS.CURRENCY.name}`, ...R.items.map(([id, n]) => DB[id].name + (n > 1 ? ' ×' + n : ''))); } else toast('You have survived her again. No new treasure, but the Navy has counted every blow.'); if (pay) addBounty(pay); saveNow(); return out.join(' · '); }, // treasure: once for each pirate. Bounty: what this fight was worth to this pirate
     berry, view: () => ({ x: camX, y: camY, w: VW, h: VH }), skipKey: () => (IN.device === 'pad' ? 'A' : 'Enter or Space'), fallen: (x, y, l) => { const s = COMBAT.ENEMIES[l ? 'marine' : 'scamp'].sprite; drawChar(s, x, y, { dir: l ? 1 : 2, pose: 'hurt', t: 0 }, { rot: (l ? -1 : 1) * Math.PI / 2 }); }, ac: () => AC, on: () => soundOn, tone, noise };
   ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
-  window.GAME = { DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
+  // the ship of the crew asks these things of the game (ship.js)
+  const flagsNow = () => Object.keys(WORLD.flags), wherePid = (pid) => { if (pid === CREWSHIP.me.pid) return TRAVEL.on ? null : PLACE.id; const q = [...crewmates.values()].find((v) => v.pid === pid); return q ? q.place : undefined; }; // undefined = not in the room now
+  CREWSHIP.init({ inv, save: saveNow, toast, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), crew: () => [...crewmates.keys()], placeOf: (id) => book.at(id), flags: flagsNow, pids: () => [CREWSHIP.me.pid, ...[...crewmates.values()].map((q) => q.pid).filter(Boolean)], who: (id) => crewmates.get(id) });
+  window.GAME = { flags: flagsNow, wherePid, placeName, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
     canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
     fruitName, hakiName, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
