@@ -1582,7 +1582,7 @@
       if (!e.alive || (e.mine > 0 && !['parried', 'stagger'].includes(d.s))) continue; // my parry is on its way to the host
       if (CHAIN.includes(d.s) && Array.isArray(d.a)) {
         // a new swing: from here it plays by itself, so its timing is steady even when the line is not
-        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: a[0] === 'slam' ? 'slam' : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 500) }; e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') SFX.telegraph(); }
+        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: a[0] === 'slam' ? 'slam' : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 500), lunge: a[0] === 'slam' ? 26 : 14 }; /* lunge is not sent: whoever takes over the place in the middle of a swing needs it */ e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') SFX.telegraph(); }
         else if (e.state === 'windup') e.face = num(d.f, -7, 7);
       } else if (d.s === 'idle' || !['windup', 'attack'].includes(e.state) || ['parried', 'stagger'].includes(d.s)) { if (e.state !== d.s) { e.state = cut(d.s, 10); e.t = num(d.t, 0, 99); } e.atk = null; e.face = num(d.f, -7, 7); }
     }

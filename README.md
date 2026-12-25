@@ -94,7 +94,7 @@ One ship for everybody, docked at berth 55 of the Shipyard (`sab-yard`) or in th
 **Data, to change without touching the rules**
 - `materials.js`: groups, icons, where each material comes from (`from`), what it is used for (`uses`, read from the plans by itself). The materials are items like the others (`items.js`)
 - `ship-data.js`: colours, woods, lights; `UPGRADES` (what each tier costs, `does` = what the player reads, `gives` = the numbers read by `stats()`); `LOOK` (every choice outside), `FINISH` (floors, walls, lamps, windows, doors)
-- `ship-plan.js`: `PLACES`, `DECK` (the shape of the hull), `ROOMS`, `NOOK` (the private corners), `KINDS` (what an empty room can become), `RECIPES`, `FORGE`, `MEND`, `PERMS` and `RULES`, `COAT`, `PORTS`, `VOYAGE`, `KINGS` (the Sea Kings), `SMALL` and `GREAT` (contracts), `GATHER`, `FINDS`
+- `ship-plan.js`: `PLACES`, `DECK` (the shape of the hull), `ROOMS`, `NOOK` (the private corners), `KINDS` (what an empty room can become), `RECIPES`, `FORGE`, `MEND`, `PERMS` and `RULES`, `COAT`, `PORTS`, `VOYAGE`, `KINGS` (the Sea Kings), `SMALL` and `GREAT` (contracts), `FINDS`
 - `ship-furniture.js` (how a piece is painted), `ship-pieces.js` (the 121 pieces: name, room, size, cost, drawing). One more piece = one more `add(…)`
 
 **Rules and record**
@@ -115,6 +115,27 @@ One ship for everybody, docked at berth 55 of the Shipyard (`sab-yard`) or in th
 - `ship-fx.js`: sounds and small gestures on board
 
 One more harbour = a line in `PORTS`, a line in `SPOT`, `SHIPBERTH.moor(…)` around the `make` of its place, and a door like `cove-ramp`.
+
+## Treasures
+Chests of six kinds, keys, maps, papers, glass animals, puzzles, hidden places, and containers that fill themselves again. Everybody finds their own: a chest that a friend has opened is still full for you.
+
+**Data, to change without touching the rules: `treasure-data.js`**
+- `CONFIG.DEVIL_FRUIT_CHEST_DROP_CHANCE` (0.01) is the chance of a Devil Fruit for every chest of every kind. It is one more roll with dice of its own: the normal reward is never replaced. `RESPAWN_HOURS` (half an hour, 2 hours, 6 hours) are the times of the containers
+- `POOLS` and `TABLES`: what a kind of chest can hold, with weights, quantities and chances. A piece of equipment comes only once; `spare` says what comes in its place
+- `CHESTS`: every chest with its id, grove, tile, kind and where it is. The id is what a save remembers: a chest may move, but its id is never changed and never used again. `key`, `solve`, `hidden`, `dig`, `give` are explained above the list
+- `ONCE` (found once), `FILLS` (kinds of containers) and `FILL` (where they stand; new ones go at the end of a row, because the number is their name in the saves), `KEYS`, `MAPS`, `DOCS`, `ANIMALS`, `SECRETS`, `DENS` (hidden doors), `PUZZLES`
+
+**Rules and record**
+- `treasure-core.js`: no pictures, no net, no clock. What a chest holds follows from who the pirate is and which chest it is (`dice`), so asking again, after a restart or a dropped line, always gives the same answer. `run(book, who, request, situation)` answers and changes nothing, `enter` writes the answer into a book and returns only what was new
+- `treasure.js` (`TREASURE`): in a room the host decides, wherever the host's pirate is; alone everybody decides with the same rules. A friend only sends which chest. The host checks who it is, where they stand (`follow`: nobody is believed to be faster than `FASTEST`), their notes, keys and puzzles, writes the answer into the notes (`localStorage["mds.treasure.v1"]`) and only then sends it. The question is saved before it is sent, and book and bag are saved together: if the line drops, the same question is asked again. `seal` keeps somebody who uses the id of another pirate away from that pirate's notes
+- What does not fit into the bag goes into the private chest aboard (`CREWSHIP.gain`)
+
+**Pictures and windows**
+- `treasure-art.js` chests, containers, hidden doors, big fruits, and what some accessories do around their owner (`auras`); `treasure-ui.js` sounds, reward cards, the scene of a Devil Fruit, the Explorer's Journal, the lock with three rings, the stopped clock
+- `treasure-dens.js`: the eight hidden places, each one drawn in letters
+- `treasure-maps.js`: the sketches on the maps. `node tools/draw_maps.js` draws them again from the real places: run it when a place that a map shows has changed
+
+`node tools/check_treasure.js` checks the data, plays one pirate through everything, looks at every position (nothing blocks a door, a road, a person or a fight), rolls 200,000 chests of every kind and asks 60,000 hostile questions.
 
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
@@ -162,7 +183,7 @@ Menu (Esc) → Play online → open a room and send the code or the link (`game.
 
 - `crew.js`: who is where. `CREW.book()` has one line for each pirate and one keeper for each place; no pictures and no messages inside, so `node tools/check_crew.js` can test it alone
 
-Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. Chests, loot, Berry and quests are separate for each pirate. Guests are trusted (it is made for friends, there is no anti-cheat).
+Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. Chests, loot, Berry and quests are separate for each pirate. What is in a chest is decided by the host (see Treasures); for the rest guests are trusted: every machine keeps the save of its own pirate, it is made for friends and there is no anti-cheat.
 
 Everybody goes where they want, alone or together:
 - In every place one of those who are there runs the enemies: its keeper. When the keeper leaves, or does not answer for 2.6 seconds, the one who has been there the longest goes on with the same enemies. The host decides who (`book`), wherever the host's own pirate is
