@@ -7,11 +7,11 @@
   const { PI, sin, cos, round, min, max, abs, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), rnd = (i) => { const v = sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
   // ================= rules =================
-  // the first hit takes the numbers of the weapon's own first hit (speed, strength, reach): gravity changes how it looks and how the enemy takes it
-  const CFG = { gunReach: 36, thud: .42, burning: 2 }; // gunReach = a gun or a sling strikes up close · thud = seconds an enemy sags under the blow
+  // the first hit takes the numbers of the weapon's own first hit (strength, reach, and its speed made heavier): gravity changes how it looks and how the enemy takes it
+  const CFG = { slow: 1.4, gunReach: 36, thud: .42, burning: 2 }; // slow = (Nick) heavier than the weapon's own: the whole blow, and the moment it lands, take this many times as long · gunReach = a gun or a sling strikes up close · thud = seconds an enemy sags under the blow
   function attack(kind, p) {
     if (kind !== 'light') return; // the other attacks of the chain are not built yet: the weapon's own
-    const base = { ...p.wb.prof.light[0], ...p.wb.set.light[0].mv }, q = p.wb.set.tempo || 1;
+    const base = { ...p.wb.prof.light[0], ...p.wb.set.light[0].mv }, q = (p.wb.set.tempo || 1) * CFG.slow;
     const mv = { ...base, m: base.m ?? 1, wu: base.wu * q, act: base.act * q, rec: base.rec * q, stam: (base.stam || 0) * (p.wb.stamMul || 1), arc: max(90, base.arc || p.wb.prof.arc || 100), sweep: 1, zs: 'm1', jetBlow: 1 }; // jetBlow: the common white trail stays away, this blow leaves its own
     if (p.wb.prof.ranged) mv.range = CFG.gunReach;
     return { cast: 'zs_m1', mv, atk: p.wb.atk };
