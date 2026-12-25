@@ -42,6 +42,8 @@
   const unlocks = () => { try { return JSON.parse(localStorage.getItem('mds.unlocks')) || {}; } catch (e) { return {}; } };
   const locked = (r) => !!r.unlock && !(unlocks().open || {})[r.unlock];
   const lockText = (r) => { const U = CC.UNLOCKS[r.unlock], n = Math.min(U.need, ((unlocks().counts || {})[U.counter]) || 0); return `${U.text} (${n} / ${U.need})`; };
+  // the pirate as they will stand on the first island: wearing the very things they start with (wear.js). PX draws nothing else, so this picture and the game are the same
+  const DRESSED = new WeakMap(), worn = (s) => { const b = bladesOf(styleOf(s.style), weaponOf(s.weapon)), k = [s.weapon, b, JSON.stringify(s.look)].join(); let q = DRESSED.get(s.look); if (!q || q.k !== k) DRESSED.set(s.look, q = { k, look: WEAR.dress(s.look, WEAR.first(s.look, s.weapon === 'unarmed' ? null : s.weapon, b), null) }); return q.look; };
   const bladesOf = (st, w) => (w.id === 'katana' ? st.blades || 1 : 1), kindOf = (style, weapon) => { const n = bladesOf(styleOf(style), weaponOf(weapon)); return weaponOf(weapon).kind + (n > 1 ? n : ''); };
   function enforce() {
     // fighting style requirements
@@ -130,7 +132,7 @@
     sx.fillStyle = 'rgba(0,0,0,.45)'; ellipse(30, 63, 9, 2);
     let pose = view.pose; let clip, u; if (t < view.attackUntil) pose = 'attack';
     if (pose === 'attack') { const set = ANIMS.setOf(S.style, kindOf(S.style, S.weapon)), list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], q = t / 620; clip = list[Math.floor(q) % list.length]; u = Math.min(3, (q % 1) * 3.2); }
-    const fs = { ...S, weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
+    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
     PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 6, y: 63 - 61 });
     // dust motes
     for (const d of dust) { d.y -= 0.02; if (d.y < 3) d.y = 52; const a = 0.25 + 0.25 * Math.sin(t / 500 + d.p); sx.fillStyle = `rgba(255,230,180,${a})`; sx.fillRect(Math.round(d.x + Math.sin(t / 2000 + d.p) * 2), Math.round(d.y), 1, 1); }
@@ -182,7 +184,7 @@
   const modsText = (m) => Object.entries(m || {}).filter(([, v]) => v).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}`).join(' · ');
   const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
   const set = (fn, after) => () => { fn(); enforce(); saveDraft(); refresh(); after && after(); };
-  const look = (s = S) => ({ gender: s.gender, body: s.body, age: s.age, race: s.race, look: s.look, weapon: kindOf(s.style, s.weapon), style: s.style, anim: styleOf(s.style).anim });
+  const look = (s = S) => ({ gender: s.gender, body: s.body, age: s.age, race: s.race, look: worn(s), weapon: kindOf(s.style, s.weapon), style: s.style, anim: styleOf(s.style).anim });
 
   const R = {
     identity() {
@@ -210,7 +212,7 @@
     race() {
       const f = el('div');
       for (const r of CC.RACES) {
-        const no = locked(r), sk = skinsOf(r.id), c = el('div'), ic = el('span', 'ic'), th = PX.thumb({ ...look(), race: r.id, weapon: 'unarmed', look: sk.includes(S.look.skin) && (S.race === r.id || sk[0] < nS && !['lunarian', 'seraphim'].includes(r.id)) ? S.look : { ...S.look, skin: sk[0] } }, 'body', 48); if (no) th.style.filter = 'brightness(.25)'; ic.appendChild(th); c.style.display = 'contents';
+        const no = locked(r), sk = skinsOf(r.id), c = el('div'), ic = el('span', 'ic'), th = PX.thumb({ ...look(), race: r.id, weapon: 'unarmed', look: worn({ ...S, look: sk.includes(S.look.skin) && (S.race === r.id || sk[0] < nS && !['lunarian', 'seraphim'].includes(r.id)) ? S.look : { ...S.look, skin: sk[0] } }) }, 'body', 48); if (no) th.style.filter = 'brightness(.25)'; ic.appendChild(th); c.style.display = 'contents';
         c.appendChild(ic); c.appendChild(el('div', null, `<div class="nm">${no ? '🔒 ' : ''}${esc(r.name)}</div><div class="sub">${no ? esc(lockText(r)) : esc(modsText(r.mods) || 'Balanced · +2 free points')}</div>`));
         f.appendChild(opt('race:' + r.id, c, { sel: S.race === r.id, off: no, info: { type: 'race', id: r.id },
           onPick: no ? () => { showInfo({ type: 'race', id: r.id }); toast(`${r.name} is locked. ${lockText(r)}`); } : set(() => { if (S.race !== r.id) { const own = skinsOf(r.id); if (own[0] >= nS || ['lunarian', 'seraphim'].includes(r.id) || S.look.skin >= nS) S.look.skin = own[0] >= nS || own[0] === 5 ? own[0] : 1; } S.race = r.id; }) }));
@@ -297,7 +299,7 @@
         for (const o of CC.LOOK[lookTab]) {
           const lk = { ...S.look, [lookTab]: o[0] };
           const c = el('div'); c.style.display = 'contents';
-          c.appendChild(PX.thumb({ ...look(), look: lk }, headCats.includes(lookTab) || (lookTab === 'tattoo' && o[0] === 'face') ? 'head' : 'body', 80));
+          c.appendChild(PX.thumb({ ...look(), look: worn({ ...S, look: lk }) }, headCats.includes(lookTab) || (lookTab === 'tattoo' && o[0] === 'face') ? 'head' : 'body', 80));
           c.appendChild(el('div', 'nm', esc(o[1])));
           g.appendChild(opt('lk:' + lookTab + ':' + o[0], c, { sel: S.look[lookTab] === o[0], onPick: set(() => (S.look[lookTab] = o[0])),
             info: lookTab === 'clothes' ? { kind: 'Clothing', title: o[1], body: `<p>Your starting clothes. Light protection only.</p><table><tr><td>Weight</td><td>${o[2]}</td></tr><tr><td>Defense</td><td>+${o[3]}</td></tr><tr><td>Poise</td><td>+${o[4]}</td></tr></table>` } : { kind: 'Appearance', title: o[1], body: '<p>Appearance only: no effect on stats.</p>' } }));
@@ -369,7 +371,7 @@
   function chips(m) { const e = Object.entries(m || {}).filter(([, v]) => v); return e.length ? `<div class="chipz">${e.map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}</span>`).join('')}</div>` : ''; }
   function showInfo(x) {
     let kind = x.kind, title = x.title, h = x.body || '', icon = null;
-    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}<p><b>Trait.</b> ${esc(r.trait)}</p>${pc(r.pros, r.cons)}${r.unlock ? `<p style="color:${locked(r) ? '#8a2a1a' : '#2a6a2a'}"><b>${locked(r) ? 'Locked.' : 'Unlocked.'}</b> ${esc(lockText(r))}</p>` : ''}`; icon = PX.thumb({ ...look(), race: r.id, look: { ...S.look, skin: S.race === r.id ? S.look.skin : skinsOf(r.id)[0] === 0 ? Math.min(S.look.skin, nS - 1) : skinsOf(r.id)[0] } }, 'body', 96); }
+    if (x.type === 'race') { const r = byId(CC.RACES, x.id); kind = 'Race'; title = r.name; h = `<p>${esc(r.desc)}</p>${chips(r.mods)}${r.bonusPoints ? `<div class="chipz"><span class="up">+${r.bonusPoints} free points</span></div>` : ''}<p><b>Trait.</b> ${esc(r.trait)}</p>${pc(r.pros, r.cons)}${r.unlock ? `<p style="color:${locked(r) ? '#8a2a1a' : '#2a6a2a'}"><b>${locked(r) ? 'Locked.' : 'Unlocked.'}</b> ${esc(lockText(r))}</p>` : ''}`; icon = PX.thumb({ ...look(), race: r.id, look: worn({ ...S, look: { ...S.look, skin: S.race === r.id ? S.look.skin : skinsOf(r.id)[0] === 0 ? Math.min(S.look.skin, nS - 1) : skinsOf(r.id)[0] } }) }, 'body', 96); }
     if (x.type === 'origin') { const o = byId(CC.ORIGINS, x.id); kind = 'Homeland'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Perk.</b> ${esc(o.perk)}</p>`; }
     if (x.type === 'bg') { const o = byId(CC.BACKGROUNDS, x.id); kind = 'Background'; title = o.name; h = `<p>${esc(o.desc)}</p>${chips(o.mods)}<p><b>Starts with.</b> ${esc(o.items.join(', '))}</p><p><b>In the world.</b> ${esc(o.note)}</p>`; }
     if (x.type === 'prof') { const o = byId(CC.PROFESSIONS, x.id); kind = 'Profession'; title = o.name; h = `<p>${esc(o.desc)}</p><p><b>Passive.</b> ${esc(o.passive)}</p><p><b>Starts with.</b> ${esc(o.item)}</p>`; }
@@ -528,7 +530,7 @@
     row.appendChild(play); row.appendChild(again); j.appendChild(row);
     j.classList.add('on'); setTimeout(() => play.focus(), 50);
     const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
-    const fs = { ...p, gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: kindOf(p.style, p.equipment.weapon), anim: p.animations };
+    const fs = { ...p, look: worn({ style: p.style, weapon: p.equipment.weapon, look: p.look }), gender: p.identity.gender, body: p.identity.body, age: p.identity.age, weapon: kindOf(p.style, p.equipment.weapon), anim: p.animations };
     journeyAnim = (t) => {
       jx.fillStyle = '#7cc8ec'; jx.fillRect(0, 0, 140, 92); jx.fillStyle = '#e8e4c8'; jx.fillRect(90, 8, 4, 4);
       jx.fillStyle = '#1f7fbe'; jx.fillRect(0, 78, 140, 14);

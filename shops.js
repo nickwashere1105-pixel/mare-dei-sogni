@@ -39,7 +39,7 @@ window.SHOPS = (() => {
     chandler: { name: 'Ship Chandler', sells: 'Everything a ship is made of', icon: 'wood', look: 'materials', slots: 6, always: ['driftwood', 'plank', 'nails', 'rope', 'sailcloth'], rotate: ['ironingot', 'copper', 'bronzefit', 'leather', 'pitch', 'scrap', 'salt', 'steelplate', 'glass', 'skhide', 'skbone'] },
     black: { name: 'Black Market', sells: 'No questions, no receipts', icon: 'wood', look: 'materials', slots: 4, always: ['scrap'], rotate: ['copper', 'leather', 'ironingot', 'nails', 'steelplate', 'glass', 'skscale', 'skhide', 'wapometal', 'skfang', 'adamlog', 'adamplank', 'seaprism'] },
     clothing: { name: 'Clothing Shop', sells: 'Clothes, armour and accessories', icon: 'shirt', slots: 6, always: ['trousers'],
-      rotate: ['bandana', 'goggles', 'shirt', 'vest', 'tunic', 'greaves', 'ironring', 'jacket', 'boots', 'tricorn', 'piratecoat', 'ironhelm', 'irongreaves', 'gullfeather', 'reinforced', 'ironarmor'] },
+      rotate: ['bandana', 'goggles', 'shirt', 'vest', 'tunic', 'greaves', 'ironring', 'jacket', 'boots', 'tricorn', 'piratecoat', 'ironhelm', 'irongreaves', 'gullfeather', 'reinforced', 'ironarmor', 'tee', 'shorts', 'hoodie', 'spectacles', 'darkglasses', 'grinmask', 'ropegloves'] },
   };
 
   // ================= prices, in Berry =================
@@ -58,6 +58,7 @@ window.SHOPS = (() => {
     // other weapons
     slingshot: 120, knuckles: 120, staff: 180, spear: 240, pistol: 280, rifle: 420, brass: 560, ironstaff: 640, steelspear: 760, gauntlets: 2100, finepistol: 2700, longrifle: 9000,
     // clothes, armour, accessories
+    tee: 70, shorts: 50, spectacles: 160, ropegloves: 180, hoodie: 420, darkglasses: 560, grinmask: 620,
     trousers: 60, bandana: 70, shirt: 80, vest: 60, tunic: 140, greaves: 190, goggles: 170, ironring: 150, compass: 90, shell: 380, jacket: 520, boots: 620, ironhelm: 600, gullfeather: 640, irongreaves: 740, tricorn: 880, seaglass: 760, piratecoat: 900, medal: 2300, reinforced: 2400, ironarmor: 3600,
   };
 

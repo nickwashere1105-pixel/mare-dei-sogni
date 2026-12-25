@@ -137,6 +137,25 @@ Chests of six kinds, keys, maps, papers, glass animals, puzzles, hidden places, 
 
 `node tools/check_treasure.js` checks the data, plays one pirate through everything, looks at every position (nothing blocks a door, a road, a person or a fight), rolls 200,000 chests of every kind and asks 60,000 hostile questions.
 
+## Equipment you can see
+Everything that can be put on or held is seen on the pirate: in the world, in every form, in the menus and on the screens of the friends. An outfit is a **row of eight item ids** (`main, off, third, head, body, legs, acc1, acc2`) and nothing else: clothes only ever come from that row, so what you see is always what is equipped.
+
+**One list for everything: `wear.js` (`WEAR`)**
+- `LOOKS[id]`: one line for each item, with its slot, its cut, its colours, how long the sleeves and tails are, where an accessory sits (`at`: neck, chest, shoulder, ear, hip, hand, eyes, mouth, gloves) and how a weapon is carried when it is not in the hand. A colour of `null` is the colour the pirate chose in the creator. `OWNHAT` is what somebody has on the head from the day they were made: it shows when the head slot is empty
+- `of(look)` puts an outfit together once and keeps it: every slot by itself, so a change in one never touches another. Two accessories that belong to the same place share it (short and long cord, one hip and the other, one hand and the other). `LAYERS` is the order from back to front
+- **A new item**: a line in `items.js` (or `materials.js`, `treasure-data.js`), a line in `LOOKS`, and, only if it has a new shape, a function in the two tailors below. `node tools/check_wear.js` complains about whoever is missing, cannot be seen (ordinary drawing, painted figures, both hybrids), or looks like something else
+
+**Two tailors, because the game has two painters**
+- `wear-art.js` (`WEARART`): the ordinary drawing (`sprite.js`). It is called at every layer of the body with the points of that very instant (`k`), so clothes and weapons follow each pose, also from behind and from the side. `hang`, `offHands`, `tucked` and `hatOnBack` dress the big bodies of Gear 4 and Gear 5
+- `figure-wear.js` (`FIGWEAR`): the painted figures of Neko, Gura and Seiryu (`figure-scene.js`), in three dimensions. Cloth falls, the wind takes it, and it lies on the legs (`hang`). `inks` gives the colours of an outfit to the free colours of the brush; the painter in the background and the palette must agree, so both ask this one function
+- What happens in a form is decided form by form, and nothing that is worn disappears before the full dragon: Gear 2 and 3 keep everything · Bounceman and Snakeman tear the clothes open (the second colour of each garment stays on its edge), carry the weapons on the back, and what cannot stay on hands as big as barrels (gloves, rings, iron for the fists: `offHands`) hangs from the belt beside pendants, medals and charms, all at their own size · Snakeman and Gear 5 take the hat off and hang it on the back, because the hair needs the room · Gear 5 turns everything half white (`worn`, `pale`, `knuckled` in `nika.js`): round spectacles stay on the big eyes, dark ones are pushed up into the hair, the half-mask hangs under the chin, the snail climbs on the head, long weapons slant across the small of the back, pistols are stuck in the sash (`tucked`), every pair of shoes has its own purple · in the hybrids open coats stay open, the rest is torn, boots are gone, gloves, rings and small weapons hang from the belt, the mask hangs at the neck · the full dragon wears nothing. When a form ends the pirate is as before: the row never changes
+
+**The mirror: `wear-view.js` (`MIRROR`)** shows your pirate with the thing you are looking at, in the equipment screen, in the bag and in the shops. It uses the painters of the world.
+
+**Online**: `hello` brings the row (`w`) and what the friend owns (`own`); a change is one `wear` message with the row, its number, and what is new in the bag (only the answer to the last question counts: ten quick changes are fine). The host lets a row pass only if every thing exists, fits its slot and is on the list of that friend (`WEAR.allow`), and tells everybody the row that is allowed, also whoever asked. No pictures and no colours travel. The list of what somebody owns comes from their own save, so the host trusts it once: it stops mistakes and simple tricks, not somebody who rewrites their save.
+
+`figure.wasm` measures only the pieces that can matter for a pixel (`beyond` in `tools/figure/figure.c`): a set of figures is ready in less than half the time, and the pictures are the same but for a few pixels in a thousand.
+
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
 - `combat-data.js` → `TEST_CHEST`: the chest near the start where every Devil Fruit can be tried and swapped. Set it to `false` to remove it
