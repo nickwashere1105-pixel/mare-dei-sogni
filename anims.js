@@ -128,9 +128,16 @@ window.ANIMS = (() => {
     barapunch: [[0, {}], [0.55, { r: [-3, -5], l: [5, 4], lean: -2, crouch: 1, wide: 3 }], [1, { r: [-7, -1], l: [6, 3], lean: -4, crouch: 3, wide: 5 }], [1.06, { r: [10, 2], l: [-4, 6], lean: 5, crouch: 1, wide: 6 }], [2, { r: [10, 2], l: [-4, 6], lean: 4, crouch: 1, wide: 5 }], [2.3, { r: [6, 5], l: [1, 7], lean: -1, crouch: 1, wide: 3 }], [3, {}]],
     baraescape: [[0, {}], [3, {}]],
     barafest: [[0, {}], [0.3, { r: [2, 9], l: [2, 9], lean: 0, crouch: 4, wide: 3 }], [1, { r: [5, -7], l: [5, -7], lean: -1, crouch: 0, wide: 3 }], [2, { r: [5, -7], l: [5, -7], lean: 0, wide: 3 }], [2.35, { r: [-2, 9], l: [6, 5], lean: 2, crouch: 5, wide: 5 }], [2.7, { r: [-2, 9], l: [6, 5], lean: 2, crouch: 3, wide: 5 }], [3, {}]],
+    // Ope Ope no Mi, ROOM (room.js). The body sinks and leans, one arm goes out, the hand opens; it holds the light still for a moment, then the palm pushes the space open.
+    // bare = the right arm does it, held = the left one because the right hand has a weapon. From the front and from behind the arm goes out to the side
+    roomon: {
+      side: { bare: [[0, {}], [.3, { r: [0, 9], l: [-3, 8], lean: 0, crouch: 2, wide: 3 }], [.62, { r: [6, 7], l: [-5, 6], lean: 3, crouch: 5, wide: 5, openR: 1 }], [1, { r: [9, 4], l: [-6, 5], lean: 4, crouch: 6, wide: 6, openR: 1 }], [1.16, { r: [13, 1], l: [-7, 3], lean: 1, crouch: 4, wide: 7, openR: 1 }], [1.45, { r: [12, 1], l: [-7, 4], lean: 0, crouch: 3, wide: 6, openR: 1 }], [2, { r: [12, 2], l: [-6, 5], lean: 0, crouch: 3, wide: 6, openR: 1 }], [2.55, { r: [5, 7], l: [-2, 8], lean: 0, crouch: 1, wide: 3 }], [3, {}]],
+        held: [[0, {}], [.3, { l: [0, 9], r: [-3, 8], ang: 70, lean: 0, crouch: 2, wide: 3 }], [.62, { l: [7, 7], r: [-4, 7], ang: 108, lean: 3, crouch: 5, wide: 5, openL: 1 }], [1, { l: [11, 4], r: [-5, 6], ang: 122, lean: 4, crouch: 6, wide: 6, openL: 1 }], [1.16, { l: [14, 1], r: [-6, 5], ang: 132, lean: 1, crouch: 4, wide: 7, openL: 1 }], [1.45, { l: [13, 1], r: [-6, 5], ang: 126, lean: 0, crouch: 3, wide: 6, openL: 1 }], [2, { l: [13, 2], r: [-5, 6], ang: 118, lean: 0, crouch: 3, wide: 6, openL: 1 }], [2.55, { l: [5, 7], r: [-1, 8], ang: 70, lean: 0, crouch: 1, wide: 3 }], [3, {}]] },
+      flat: { bare: [[0, {}], [.3, { r: [-2, 9], l: [-1, 8], lean: 0, crouch: 2, wide: 3 }], [.62, { r: [5, 8], l: [-2, 7], lean: 1, crouch: 5, wide: 5, openR: 1 }], [1, { r: [8, 6], l: [-2, 6], lean: 1, crouch: 6, wide: 6, openR: 1 }], [1.16, { r: [11, 2], l: [-5, 6], lean: -1, crouch: 4, wide: 7, openR: 1 }], [1.45, { r: [10, 2], l: [-4, 7], lean: 0, crouch: 3, wide: 6, openR: 1 }], [2, { r: [10, 3], l: [-4, 7], lean: 0, crouch: 3, wide: 6, openR: 1 }], [2.55, { r: [4, 8], l: [-2, 9], lean: 0, crouch: 1, wide: 3 }], [3, {}]],
+        held: [[0, {}], [.3, { l: [2, 9], lean: 0, crouch: 2, wide: 3 }], [.62, { l: [-5, 8], lean: -1, crouch: 5, wide: 5, openL: 1 }], [1, { l: [-8, 6], lean: -1, crouch: 6, wide: 6, openL: 1 }], [1.16, { l: [-11, 2], lean: 1, crouch: 4, wide: 7, openL: 1 }], [1.45, { l: [-10, 2], lean: 0, crouch: 3, wide: 6, openL: 1 }], [2, { l: [-10, 3], lean: 0, crouch: 3, wide: 6, openL: 1 }], [2.55, { l: [-4, 8], lean: 0, crouch: 1, wide: 3 }], [3, {}]] } },
     stance: [[0, {}], [1, { r: [-3, 9], l: [-3, 9], crouch: 3, wide: 4, lean: 0 }], [1.6, { r: [-5, 5], l: [7, 5], crouch: 1, wide: 5, lean: -1 }], [3, {}]],
   };
-  const NUM = ['ang', 'angL', 'angM', 'lean', 'crouch', 'wide', 'ka', 'kl', 'hop'];
+  const NUM = ['ang', 'angL', 'angM', 'lean', 'crouch', 'wide', 'ka', 'kl', 'hop', 'openR', 'openL'];
   const ease = (k) => k * k * (3 - 2 * k);
   function mix(a, b, k) {
     const o = {}; for (const h of ['r', 'l']) { const p = a[h] || [1, 10], q = b[h] || [1, 10]; o[h] = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }
@@ -139,11 +146,11 @@ window.ANIMS = (() => {
   }
   function sample(keys, u, base) { let i = 0; while (i < keys.length - 2 && u >= keys[i + 1][0]) i++; const [ta, a] = keys[i], [tb, b] = keys[i + 1]; const k = Math.max(0, Math.min(1, (u - ta) / (tb - ta || 1))); const full = (p) => (p === keys[0][1] || Object.keys(p).length === 0 ? base : { ...base, ka: null, kl: null, ...p }); return mix(full(a), full(b), u >= 1 && u < 2 ? k : ease(k)); }
   // current pose. p = idle | walk | run | guard | aim | reload | hurt | attack (clip name + u, or a looping preview when there is no clip)
-  function pose(style, kind, p, t, clip, u) {
+  function pose(style, kind, p, t, clip, u, dir = 1) {
     const set = setOf(style, kind); let o;
     if (p === 'attack') {
       if (!clip) { const list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], T = 760, i = Math.floor(t / T) % list.length; clip = list[i]; u = ((t % T) / T) * 3; }
-      const cast = clip.startsWith('cast:') && CASTS[clip.slice(5)], c = cast ? { keys: cast } : clipOf(set, clip); o = sample(c.keys, u, { ...set.stance, ka: null, kl: null });
+      let cast = clip.startsWith('cast:') && CASTS[clip.slice(5)]; if (cast && cast.side) cast = cast[dir & 1 ? 'side' : 'flat'][kind === 'unarmed' || kind === 'knuckles' ? 'bare' : 'held']; /* a gesture with drawings of its own for every side, and for a hand that is busy */ const c = cast ? { keys: cast } : clipOf(set, clip); o = sample(c.keys, u, { ...set.stance, ka: null, kl: null });
       if (c.spin && u >= 1 && u < 2) o.turn = Math.floor((u - 1) * 4 * c.spin) % 4;
       if (u >= 1 && u < 2.25) o.fx = c.fx; o.u = u; return o;
     }

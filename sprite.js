@@ -268,12 +268,13 @@ window.PX = (() => {
     // s: { gender, body, age, race, look, weapon(kind), anim }
     const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
     const kind = s.weapon || 'unarmed';
-    const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
+    const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u, dir) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
     const cutAt = o.cut || {}, HOLE = '#1c0608';
     const g2 = s.gear === 'gear2' ? Math.ceil((s.gk ?? 1) * 4) / 4 : 0; if (g2 > .5 && styled && p !== 'attack') ANIMS.gear(ps, p, t, kind, dir === 1 || dir === 3, s.low);
     const g4 = s.gear === 'bounceman' || s.gear === 'snakeman', g3 = s.gear === 'gear3'; if (g3 && styled && p !== 'attack') ANIMS.heavy(ps, p, t, dir === 1 || dir === 3, s.low);
     if (o.mem && styled) ps = ANIMS.blend(o.mem, ps, p + ':' + (p === 'attack' ? o.clip : ''), o.now);
+    if (o.hold) { const h = o.hold, q = ps[h.arm] || [1, 10]; ps[h.arm] = [q[0] + (h.to[0] * (h.arm === 'l' && !(dir & 1) ? -1 : 1) - q[0]) * h.w, q[1] + (h.to[1] - q[1]) * h.w]; ps[h.arm === 'r' ? 'openR' : 'openL'] = h.open; ps.lean = (ps.lean || 0) + (h.lean || 0) * h.w * (dir & 1 ? 1 : 0); ps.crouch = Math.max(ps.crouch || 0, (h.crouch || 0) * h.w); } // one arm does something of its own while the body goes on with what it was doing
     if (ps.turn) dir = [0, 1, 2, 3].includes(dir) ? [dir, [1, 2, 3, 0][dir], [2, 3, 0, 1][dir], [3, 0, 1, 2][dir]][ps.turn] : dir; // spinning attacks really turn around
     L.legLen -= Math.min(6, Math.round(ps.crouch || 0));
     C = body; if (!PB) body.wipe(); part('torsoB');
@@ -359,6 +360,8 @@ window.PX = (() => {
     // back arm in side view + weapon behind when facing away
     const armW = o.limbs ? Math.max(3, L.aw) : L.aw;
     const sleeveLen = O ? O.body.sleeve : { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[lk.clothes] ?? 4;
+    // an open hand, the palm toward where the arm points: four fingers up, the thumb ahead
+    const spread = (x, y, a, c) => { const ca = Math.cos(a), sa = Math.sin(a), up = Math.cos(a) < 0 ? -1 : 1, tip = shade(c, .16), low = shade(c, -.2); for (const [f, u, q] of [[1, 3.4, low], [1, 2.4, c], [1, -1.6, low], [2, 4.2, tip], [2, 3.2, c], [2, 2.2, c], [2, 1.2, c], [2, .2, c], [2, -.8, c], [2, -1.8, low], [3, .4, tip]]) P(x + ca * f + sa * u * up, y + sa * f - ca * u * up, 1, 1, q); };
     const drawArm = (sh, hd, dark) => {
       const len = Math.hypot(hd[0] - sh[0], hd[1] - sh[1]) || 1, ang = Math.atan2(hd[1] - sh[1], hd[0] - sh[0]);
       const right = sh === shR, an = right ? 'armR' : 'armL', hn = right ? 'handR' : 'handL', wr = PB ? Math.max(2, len - 3) : len; part(an);
@@ -379,7 +382,7 @@ window.PX = (() => {
       }
       if (!O && lk.clothes === 'wrap') P(hd[0] - 1, hd[1] - 2, armW + 1, 1, '#e0d4b8');
       if (o.limbs) { const f = armW + 2, fy = hd[1] - Math.ceil(armW / 2) - 1, light = shade(sk, 0.22); P(hd[0] - 2, fy, f, f, sk); P(hd[0] - 1, fy, f - 1, 1, light); P(hd[0] - 2, fy + f - 1, f, 1, shade(sk, -0.22)); for (let i = 1; i < f - 1; i += 2) P(hd[0] - 3 + f, fy + i, 1, 1, shade(sk, -0.4)); P(hd[0] - 2, fy + f - 2, 2, 1, shade(sk, -0.3)); } // a closed fist, thumb below
-      else { P(hd[0] - 1, hd[1] - 1, armW + 1, armW, sk); if (k) WA.hand(k, hd[0], hd[1], ang, right, dark); }
+      else { P(hd[0] - 1, hd[1] - 1, armW + 1, armW, sk); if (k) WA.hand(k, hd[0], hd[1], ang, right, dark); if ((right ? ps.openR : ps.openL) > .5) spread(hd[0], hd[1], ang, O && O.gloves[0] ? O.gloves[0].c : sk); }
     };
     const arms = k && WA.armed(O, kind), held = (hx1, hy1, a, other) => (arms ? WA.weapon(kind, hx1, hy1, a, other, arms, back) : weapon(kind, hx1, hy1, a, other, s.blades)); // the weapon in the hand: the very one that is equipped
     if (side && !(PB && ps.l)) drawArm(shL, lh, true);
@@ -616,7 +619,7 @@ window.PX = (() => {
     C = body;
     // Gear 2 leans the whole upper body forward, one row of pixels at a time
     const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
-    return { flip: dir === 3, big: s.race === 'titan' && !o.flat ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, headTop: hy, headX: hx, headW: hw, gy };
+    return { flip: dir === 3, big: s.race === 'titan' && !o.flat ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, hand: { r: rh, l: lh }, headTop: hy, headX: hx, headW: hw, gy };
   }
   // the character on canvases: the body, and the sparks if there are any. Only the part with something on it is taken, and it lies two pixels from the corner (an empty edge, for pictures that are stretched)
   function lay1(n, q, line, flip) {
@@ -658,7 +661,7 @@ window.PX = (() => {
   const STRIDE = [[34, 10], [20, 28], [0, 14], [-20, 6], [-34, 30], [-16, 92], [22, 96], [46, 52]];
   const stride = (c) => { const x = ((c % 1) + 1) % 1 * 8, i = Math.floor(x), k = x - i, a = STRIDE[i], b = STRIDE[(i + 1) % 8]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
 
-  const PAL = { c: '#8a5a32', d: '#4a2e1a', k: '#1a1410', g: '#d8b04a', G: '#9a7428', w: '#efe6d0', r: '#c0392b', R: '#7a1e1a', b: '#5a8ac8', B: '#2a4a7a', n: '#8a5a32', N: '#4a2e1a', s: '#c8ccd4', S: '#7a7e88', e: '#4a9a4a', o: '#e08a2a', y: '#f0d040', p: '#e0cc98' };
+  const PAL = { c: '#8a5a32', d: '#4a2e1a', k: '#1a1410', g: '#d8b04a', G: '#9a7428', w: '#efe6d0', r: '#c0392b', R: '#7a1e1a', b: '#5a8ac8', B: '#2a4a7a', n: '#8a5a32', N: '#4a2e1a', s: '#c8ccd4', S: '#7a7e88', e: '#4a9a4a', o: '#e08a2a', y: '#f0d040', p: '#e0cc98', t: '#f8ecd4' };
   const ICONS = {
     heart: ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', 'krrrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....'],
     wind: ['.........', '..bbbbb..', '.......b.', 'bbbbbbbb.', '.........', 'bbbbbbbbb', '........b', '..bbbbbb.', '.........'],
@@ -769,7 +772,7 @@ window.PX = (() => {
     fruit_mera: ['......ke.', '.....k...', '....cy...', '...ccy...', '..cycyc..', '.ccyywcc.', '.cdywydc.', '..cdydc..', '...ddd...'],
     fruit_goro: ['..e......', '..kk.....', '...cccc..', '..cwcc...', '.cwcd....', '.cccccc..', '...dcwc..', '..dcw....', '..dc.....'],
     fruit_gura: ['....ek...', '....k....', '..cckcc..', '.cc.kccc.', 'cc.kccccc', 'ccc.k.ccc', 'cck..kccc', '.cckcccc.', '..ccccc..'],
-    fruit_ope: ['..e...e..', '..k...k..', '...k.k...', '.cck.ccc.', 'ccwccwccc', 'cwwwdwdcc', 'ccwccwccc', '.cdcccdc.', '..c...c..'],
+    fruit_ope: ['....ke...', '.cc.k.cc.', 'cwdcddccd', 'cddtttddd', 'ccccdcccd', '.cdtttdd.', '..ccdcd..', '...cdd...', '....d....'],
     fruit_tori: ['....k....', '...eke...', 'c...c...c', 'cd.cyc.dc', 'ccdcccdcc', '.cwcdcwc.', '..cdcdc..', '...cyc...', '....y....'],
     fruit_neko: ['.....ke..', '....k....', '.cc...cc.', '.ccccccc.', 'cckcckccc', 'ccccccckc', 'ckcckcccc', '.cccccck.', '..ckccc..'],
     fruit: ['....ke...', '...ke....', '..ccccc..', '.cdcccdc.', 'cccdcdccc', 'cdcccccdc', 'cccdcdccc', '.cdcccdc.', '..ccccc..'],
