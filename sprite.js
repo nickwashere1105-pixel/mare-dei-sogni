@@ -47,9 +47,10 @@ window.PX = (() => {
   const soak = (v) => { const A = v >>> 24, k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; return (A << 24 | k(v >>> 16 & 255) << 16 | k(v >>> 8 & 255) << 8 | k(v & 255)) | 0; }; // a colour multiplied by its alpha
   // from a sheet to the pixels of a picture (there the colours are not multiplied by alpha). line = with the dark line around everything, flip = seen in a mirror
   const OUT = 0xff0d1116 | 0, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return a << 24 | u(16) << 16 | u(8) << 8 | u(0); };
+  const rim = (v) => { const a = v >>> 24, u = (s, t) => ((v >>> s & 255) * 255 / a * .45 + t) | 0; return a < 60 ? OUT : 0xff000000 | u(16, 12) << 16 | u(8, 4) << 8 | u(0, 20); }; // the line around a body: its own colour, darker
   function develop(q, out, line, flip, clean) { // clean = the paper is already empty
     const px = q.px, W = q.w, H = q.h, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); if (!clean) out.fill(0);
-    for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
+    for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = rim((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || px[i + W]); else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
   }
   // ---------- an easel ----------
   // The forms of Neko, Gura and Seiryu paint a whole body in memory, on a sheet much bigger than the body (px). Only the part with something on it goes on a canvas, with two empty pixels around it (for pictures that are stretched or turned),
@@ -269,7 +270,7 @@ window.PX = (() => {
     flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
     const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo0 = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let mo = mo0, t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
-    const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && !s.gear && !s.form && !['cloud', 'lunarian', 'seraphim', 'titan'].includes(s.race) && !!window.CHUNK;
+    let face = null; const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && !s.gear && !s.form && !!window.CHUNK;
     if (small && mo) mo = { ...mo, c: Math.floor((((mo.c % 1) + 1) % 1) * 8 + .001) / 8 }; // a stride is eight whole drawings
     const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u, dir) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
@@ -349,12 +350,12 @@ window.PX = (() => {
     C = body; if (small) coarse(glow);
     // Gear 2 leans the whole upper body forward, one row of pixels at a time
     const bow = g2 > .5 && side && styled && p !== 'attack' ? (s.low ? 5 : { idle: 3, walk: 3, run: 5, hurt: -5, guard: 3 }[p] || 0) : 0;
-    return { flip: dir === 3, small, big: s.race === 'titan' && !o.flat ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, hand: { r: rh, l: lh }, headTop, headX: hx, headW: hw, gy };
+    return { flip: dir === 3, small, face, big: s.race === 'titan' && !o.flat && !small ? 1.4 : 1, bow, legTop, sparks: glow.x1 > 0, hand: { r: rh, l: lh }, headTop, headX: hx, headW: hw, gy };
     }
     // the ordinary bodies are drawn by hand on big pixels (chunk.js), from the same shoulders, hands and hips. The forms of the fruits still take the finer parts below
     if (small) {
       const st = ((ps.ang ?? 78) % 360 + 360) % 360, lying = !side && kind === 'greatsword' && p !== 'attack' && st > 205 && st < 300, wA = lying ? (back ? 264 : 276) + Math.round((st - 240) * (back ? .15 : -.15)) : wAng, two = kind === 'daggers' || dual;
-      CHUNK.paint({ s, k, O, WA: WEARART, ps, dir, going, o, kind, t, lean, breathe, gy, legTop, torsoTop, th: L.torsoH, stoop: L.stoop, shR, shL, rh, lh, wAng, wA, other: two ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : null, skin, hc, ec, cc, pants, shoe, sleeveLen: 4, stride, sheet: body });
+      face = CHUNK.paint({ s, k, O, WA: WEARART, ps, dir, going, o, kind, t, lean, breathe, gy, legTop, torsoTop, th: L.torsoH, stoop: L.stoop, shR, shL, rh, lh, wAng, wA, other: two ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : null, skin, hc, ec, cc, pants, shoe, sleeveLen: 4, stride, sheet: body, grow: s.race === 'titan' && !o.flat ? 1.4 : 0 });
       const n = kind === 'unarmed' || kind === 'knuckles' ? 0 : 16, tip = [rh[0] + Math.cos(wAng * D) * n, rh[1] + Math.sin(wAng * D) * n]; return finish(n ? tip : null);
     }
     // the weapon waits on the back while both hands are busy (s.stow = its kind)
@@ -839,7 +840,8 @@ window.PX = (() => {
     const m = draw(tctx, o.keepWeapon ? s : { ...s, weapon: 'unarmed' }, { pose: o.pose || 'idle', t: o.t || 0, dir: 0, flat: true });
     const c = mk(size, size), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
     const tall = s.look && s.look.wear ? Math.max(0, Math.min(m.headTop, m.headTop - 5 - (body.y0 - MT)) ) : 0; // a high hat: the picture takes one step back
-    if (crop === 'head') { const sz = 22 + tall, cxh = m.headX + m.headW / 2, sy = Math.max(0, m.headTop - 5 - tall); x.drawImage(tmp, Math.round(cxh - sz / 2), sy, sz, sz, 0, 0, size, size); }
+    if (m.small && crop === 'head') { const up = Math.max(0, m.face[1] - 6 - (body.y0 - MT)) & ~1, sz = 28 + up; x.drawImage(tmp, 24 - sz / 2, m.face[1] - 6 - up, sz, sz, 0, 0, size, size); }
+    else if (crop === 'head') { const sz = 22 + tall, cxh = m.headX + m.headW / 2, sy = Math.max(0, m.headTop - 5 - tall); x.drawImage(tmp, Math.round(cxh - sz / 2), sy, sz, sz, 0, 0, size, size); }
     else { const top = Math.max(0, m.headTop - 6 - tall), hgt = m.gy + 2 - top, wdt = Math.max(hgt * 0.8, 30); x.drawImage(tmp, Math.round(24 - wdt / 2), top, wdt, hgt, (size - size * wdt / hgt) / 2, 0, size * wdt / hgt, size); }
     c.className = 'pxi'; return c;
   }

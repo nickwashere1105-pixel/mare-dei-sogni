@@ -2467,7 +2467,7 @@
     if (p.lock) { const t = p.lock, k = 3 + Math.sin(now / 150); ctx.fillStyle = '#fff'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(Math.round(t.x + dx * (10 + k)) - 1, Math.round(t.y - 22 + dy * (10 + k)) - 1, 3, 3); ctx.fillStyle = '#d2a94e'; ctx.fillRect(Math.round(t.x) - 1, Math.round(t.y - 22) - 1, 2, 2); }
     // particles + floaters
     for (const q of particles) { ctx.fillStyle = q.c; ctx.globalAlpha = Math.max(0, 1 - q.t / q.life); const sz = q.smoke ? 6 + q.t * 8 : 2; ctx.fillRect(Math.round(q.x - sz / 2), Math.round(q.y - sz / 2), sz, sz); }
-    ctx.globalAlpha = 1; ctx.textAlign = 'center';
+    ctx.globalAlpha = 1; ctx.textAlign = 'center'; CHUNK.whole(ctx, cv, VW, VH); // the world is made of big pixels; words and scenes stay fine
     for (const f of floaters) { ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
     ctx.globalAlpha = 1;
     // dummy dps

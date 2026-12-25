@@ -14,7 +14,7 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 - A stride is 8 whole drawings. No shadow under whoever stands on the ground; only a body in the air has one.
 - Everything stands on even pixels: camera, bodies, houses. Pictures of Sabaody pass through `bigger` in `sabaody-art.js`, which keeps one colour for every 2x2 pixels and saves the dark lines.
 - (N) Women: soft shoulders, narrow waist, full hips and thighs, arms bent a little outward so that the waist shows. Men: wide shoulders, arms away from the body.
-- (N) Edge: near-black `#08060a`, only at the sides and in gaps. Hair and feet end in colour.
+- (N) Edge: **never black**. It is a darker shade of the colour it closes (hair, skin, cloth, wood, leaves), so that nobody is cut out of the world. On people it runs only at the sides and in gaps; hair and feet end in their own colour. This holds for everything, things and places too.
 - (N) No shadow on the ground behind anybody.
 - Face: narrow, framed by hair. Two-pixel lash, two rows of eye with the colour toward the nose and white outside. No brows, at most one pixel of mouth.
 - Hair: three to five uneven clumps with a broken top edge, in three flat tones.

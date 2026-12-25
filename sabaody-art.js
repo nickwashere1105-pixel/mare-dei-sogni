@@ -25,11 +25,11 @@ window.SABAODYART = (() => {
     has(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.d[(y * this.w + x) * 4 + 3] > 90; }
     // a body of revolution: half width f(t) from y0 (t = 0) to y1 (t = 1). bend = how round its base looks. paint(u, t, x, y) may give other tones. lit = extra light
     lathe(cx, y0, y1, f, R, { bend = 4, paint = null, soft = 0 } = {}) { const H = max(1, y1 - y0), tip = f(0) < 3; for (let y = y0; y <= y1; y++) { const t = (y - y0) / H, w = f(t), dw = (f(min(1, t + .03)) - f(max(0, t - .03))) / (.06 * H), up = -dw * .0 + clamp(dw, -1.4, 1.4) * .22; for (let x = -floor(w); x <= w; x++) { const u = x / (w + .5), b = round(bend * (tip ? min(1, t * 1.25) : 1) * sqrt(1 - u * u)), v = .66 - .36 * u - .3 * u * u + up + soft; const Q = paint ? paint(u, t, x, y) : null; if (Q === false) continue; this.tone(cx + x, y + b, Q || R, v); } } }
-    // dark line around everything that is there
+    // a line around everything that is there: the colour it touches, darker, with a little of c in it
     line(c = [38, 52, 84]) {
       const D = this.d, W = this.w, H = this.h, n = W * H, Q = new Uint32Array(D.buffer), M = new Uint8Array(n); for (let i = 0, j = 3; i < n; i++, j += 4) if (D[j] > 90) M[i] = 1; // M: something is there
       for (let k = 0; k < 2; k++) for (let y = 1; y < H - 1; y++) for (let i = y * W, e = i + W; i < e; i++) if (!M[i] && M[i - W] && (M[i + W] || (y + 2 < H && M[i + 2 * W]))) { Q[i] = Q[i - W] | 0xff000000; M[i] = 1; } // small holes close
-      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (!M[i] && ((x > 0 && M[i - 1]) || (x < W - 1 && M[i + 1]) || (y > 0 && M[i - W]) || (y < H - 1 && M[i + W]))) { const j = i * 4; D[j] = c[0]; D[j + 1] = c[1]; D[j + 2] = c[2]; D[j + 3] = 255; }
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (!M[i] && ((x > 0 && M[i - 1]) || (x < W - 1 && M[i + 1]) || (y > 0 && M[i - W]) || (y < H - 1 && M[i + W]))) { const j = i * 4, o = (y > 0 && M[i - W] ? i - W : x > 0 && M[i - 1] ? i - 1 : x < W - 1 && M[i + 1] ? i + 1 : i + W) * 4; for (let k = 0; k < 3; k++) D[j + k] = D[o + k] * .42 + c[k] * .24; D[j + 3] = 255; }
       return this;
     }
     canvas() { bigger(this.d, this.w, this.h); const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; c.getContext('2d').putImageData(new ImageData(this.d, this.w, this.h), 0, 0); return c; }

@@ -3,7 +3,7 @@
 // The paper is a grid of cells. A cell (i, j) covers the pixels 2i, 2i+1 across and 2j+1, 2j+2 down of the 48x64 sheet of sprite.js: the middle of the body is the line between cells 11 and 12, the soles are on row 29.
 'use strict';
 window.CHUNK = (() => {
-  const { mix } = WEAR, R = Math.round, F = Math.floor, D = Math.PI / 180, EDGE = '#08060a';
+  const { mix } = WEAR, R = Math.round, F = Math.floor, D = Math.PI / 180;
   const CW = 54, CH = 49, OX = 15, OY = 11, cells = new Array(CW * CH), arms = new Array(CW * CH); // cells = body, arms = what is held (it gets no black edge)
   let page = cells;
   const at = (i, j) => (i < -OX || j < -OY || i >= CW - OX || j >= CH - OY ? -1 : (j + OY) * CW + i + OX);
@@ -13,7 +13,7 @@ window.CHUNK = (() => {
   const stamp = (i, j, rows, ink) => { for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) { const c = ink[rows[y][x]]; if (c) put(i + x, j + y, c); } };
   // ---------- colours ----------
   // three tones of a colour, like in the old consoles: the light one goes toward yellow, the dark one toward violet
-  const RAMPS = new Map(), ramp = (c) => { let q = RAMPS.get(c); if (!q) { const n = parseInt(c.slice(1), 16), l = ((n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255)) / 2550; q = { l: mix(c, l > .82 ? '#ffffff' : '#fff0b0', l < .2 ? .2 : .28), m: c, d: mix(mix(c, '#000000', .28), '#3a1850', .2), k: mix(mix(c, '#000000', .5), '#28103c', .3) }; if (RAMPS.size > 900) RAMPS.clear(); RAMPS.set(c, q); } return q; };
+  const RAMPS = new Map(), ramp = (c) => { let q = RAMPS.get(c); if (!q) { const n = parseInt(c.slice(1), 16), l = ((n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255)) / 2550, was = c; if (l < .17) c = mix(c, '#5a6090', .2); /* a very dark thing is still seen on dark ground */ q = { l: mix(c, l > .82 ? '#ffffff' : '#fff0b0', l < .2 ? .2 : .28), m: c, d: mix(mix(c, '#000000', .28), '#3a1850', .2), k: mix(mix(c, '#000000', .5), '#28103c', .3) }; if (RAMPS.size > 900) RAMPS.clear(); RAMPS.set(was, q); } return q; };
   const flesh = (c) => { const n = parseInt(c.slice(1), 16), l = (n >> 16) + (n >> 8 & 255) + (n & 255), warm = (n >> 16) >= (n & 255); return { l: mix(c, '#fff0d0', l > 560 ? .45 : .22), m: c, d: mix(mix(c, '#000000', .16), warm ? '#b0402c' : '#28306c', .3), k: mix(mix(c, '#000000', .45), '#4c1428', .3) }; };
   const dim = (c, k = .22) => c && mix(c, '#1a1030', k);
   // ---------- heads ----------
@@ -99,11 +99,18 @@ window.CHUNK = (() => {
     // ---------- things on the back ----------
     const wait = O ? WA.waiting(k) : { back: [], hip: [], belt: [] }, slung = () => { const was = page; wait.back.forEach(([w], n) => { const long = w.art === 'staff' || w.art === 'spear', a = (side ? 112 + n * 10 : back ? 54 - n * 74 : 126 - n * 72) * D; held(w, (side ? cx - 2 - n : cx + (back ? -2 : 2) - (n && !side ? (back ? -4 : 4) : 0)), ty + (long ? 2 : 0) - (side ? 0 : 1), a, back ? -1 : 1); }); page = was; };
     const saya = () => wait.hip.forEach(([w, full, sd, n]) => { const near = dir === 3 ? 'w' : 'o', far = side && near !== sd, e = side ? -1 : (front ? sd === 'o' : sd === 'w') ? -1 : 1, x = side ? cx - 1 : cx + e * 3 - (e > 0 ? 1 : 0), y = ty + torN - 1 - n, a = side ? (140 + n * 12) * D : (90 - e * (40 + n * 12)) * D, len = Math.min(7, R((w.len + 1) / 2)), z = ramp(w.saya); for (let i = 0; i <= len; i++) put(R(x + Math.cos(a) * i), R(y + Math.sin(a) * i), i === 0 || i === len ? w.guard || '#d8ac3c' : w.band && i === 2 ? w.band : far ? z.d : z.m); if (full) { const b = a + Math.PI; for (let i = 1; i < 4; i++) put(R(x + Math.cos(b) * i), R(y + Math.sin(b) * i), i === 1 ? w.guard || '#d8ac3c' : i % 2 ? w.wrap || w.hilt : w.hilt); } });
+    // wings and fire of the peoples of the sky, behind the body
+    const luna = s.race === 'lunarian' || s.race === 'seraphim', winged = luna || s.race === 'cloud';
+    const wings = () => { const w = s.race === 'cloud' ? ['#fffaf0', '#ddd4c4', '#a89e98'] : s.race === 'seraphim' ? ['#6a6078', '#3c3648', '#2a2434'] : ['#565068', '#302c40', '#201c2c'], flap = R(Math.sin(t / 300) * .8), big = luna, W1 = big ? T('...ab.... .aabbb... aabbbbb.. abbbbbbb. bbbbcbbc. bbcbbc.bc bc.bc.... c..c.....') : T('..aab .aabb aabbb abbcb bbcb. .bc..'), ink2 = { a: w[0], b: w[1], c: w[2] }, half = big ? 9 : 5; const right = W1, left = W1.map((r) => [...r.padEnd(half, '.')].reverse().join('')), y = ty - (big ? 2 : 1) + (flap > 0 ? 1 : 0); void right;
+      if (side) { stamp(cx - 2 - half, y, left.map((r) => [...r].reverse().join('')).map((r) => [...r].reverse().join('')), ink2); } else { stamp(cx - 3 - half, y, left, ink2); stamp(cx + 3, y, W1, ink2); } };
+    const fire = () => { if (s.flame === 0) return; const c3 = s.race === 'seraphim' ? ['#3a1020', '#a02430', '#ff6a4a'] : ['#f0641c', '#ffb02a', '#fff4b0'], x0 = side ? cx - 4 : cx, y0 = back ? ty + 3 : side ? ty + 1 : ty, z = side || back ? 1 : 1.5; for (let i = -3; i <= 2; i++) { const e = Math.abs(i + .5), h = Math.max(1, R((7 - e * 1.7) * z + Math.sin(F(t / 90) * 1.3 + i * 1.9) * 1.2)); for (let j = 0; j < h; j++) put(x0 + i, y0 - j, j < h * .35 && e < 1 ? c3[2] : j < h * .7 && e < 2 ? c3[1] : c3[0]); } };
+    if (winged && !back) { wings(); if (luna) fire(); }
     if (!back) slung(); if (front) saya();
     // coat tails, behind the legs
     const tailN = B.tail ? Math.max(2, R((legN - 1) * B.tail) + 1) : 0, blow = (n, N) => R((n / N) ** 1.3 * (k ? k.trail : 0) * .8), sway = k ? Math.sign(k.sway) : 0;
     if (O && B.tail && !back) { for (let n = 0; n < tailN; n++) if (side) box(cx - 2 - blow(n, tailN), hipJ + n, 3, 1, c.k); else box(cx - 4 - (n > 2 ? 1 : 0) + (n > 2 ? sway : 0), hipJ + n, 8 + (n > 2 ? 2 : 0), 1, c.k); }
     if (O && B.cut === 'cape' && !back) for (let n = 0; n < torN + tailN; n++) if (side) box(cx - 3 - blow(n, torN + tailN), ty + n, 3, 1, c.m); else box(cx - 5 - (n > 4 ? 1 : 0), ty + n, 10 + (n > 4 ? 2 : 0), 1, n > torN ? c.d : c.m);
+    if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
     const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k);
     if (side && !ps.l) arm(SL, HL, false, true);
     const hold = () => { page = arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
@@ -123,6 +130,7 @@ window.CHUNK = (() => {
         const n = legN - 1 - up; for (let j = 0; j < n; j++) { const v = j / Math.max(1, legN - 2), w = j < 2 || (lady && v < .5) ? Math.min(hw, lady ? (j < 2 ? 4 : 3) : 3) : 2, outX = hw + R(wide * Math.min(1, v * 1.5)) - (lady && j > 2 ? 1 : 0) - (hw > 3 && !lady && j > 2 ? 1 : 0), i = e < 0 ? x0 - outX : x0 + outX - w, tone = pan(v, wh); for (let x = 0; x < w; x++) put(i + x, hipJ + j, x === w - 1 ? tone[1] : tone[0]); }
         const outX = hw + wide - (lady ? 1 : 0) - (hw > 3 && !lady ? 1 : 0); foot(e < 0 ? x0 - outX - 1 : x0 + outX - 2, G - 1 - up, 3, false, g ? 1 : 0); } }
 
+    if (!side && ps.ka == null) for (let j = 0; j < 5 && j < legN - 2; j++) for (const i of [11, 12]) if (!get(i, hipJ + j)) put(i, hipJ + j, pan(j / legN, 'dim')[1]); // no holes between two strong legs
     // ---------- chest and clothes ----------
     const behindArms = back; if (behindArms) { arm(SL, HL, false, false); arm(SR, HR, true, false); if (HR[0] !== HL[0]) hold(); }
     const each = (f) => { for (let r = 0; r < torN; r++) { const [i, w] = rowOf(r); f(r, i, w); } }, fill = (e, from = 0) => each((r, i, w) => { if (r < from) return; for (let x = 0; x < w; x++) put(i + x, ty + r, x === 0 && !side ? e.l : x >= w - Math.max(1, F(w / 4)) ? e.d : e.m); }), mid = (r, col, w = 2) => { if (side) put(cx + 1, ty + r, col); else box(cx - w / 2, ty + r, w, 1, col); }, band = (r, a, b) => { const [i, w] = rowOf(r); box(i, ty + r, w, 1, a); put(i + w - 1, ty + r, b || a); };
@@ -158,7 +166,9 @@ window.CHUNK = (() => {
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
       if (!back) O.neck.forEach((e, n) => { const x = side ? cx + 1 : cx - 1; put(side ? cx : cx - 2, ty, e.cord); if (!side) put(cx + 1, ty, e.cord); bit(x, ty + 1 + n * 2, e); }); else O.neck.forEach((e) => box(cx - 1, ty, 2, 1, e.cord));
       for (const { q: e, side: sd } of O.chest) { if (side && nearS !== sd) continue; const x = side ? cx : left(sd) ? cx - 3 : cx + 1; if (e.braid) { box(x, ty, 2, 1, e.braid[0]); put(x + (left(sd) ? 0 : 1), ty + 1, e.braid[1]); put(x + (left(sd) ? 1 : 0), ty + 2, e.braid[0]); } else if (!back) { put(x, ty + 1, e.ink.r || e.ink.w); put(x + 1, ty + 1, e.ink.w); put(x, ty + 2, e.ink.g); put(x + 1, ty + 2, e.ink.g); } }
-      if (!front) saya(); if (back) slung();
+      if (!front) saya(); if (back) slung(); }
+    if (winged && back) { wings(); if (luna) fire(); }
+    if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
       for (const { q: e, side: sd } of O.hip) { if (side && nearS !== sd) continue; const w = rowOf(torN - 1); bit(side ? cx - 1 : left(sd) ? w[0] - 1 : w[0] + w[1] - 1, hipJ, e); }
       for (const { q: e, side: sd } of O.shoulder) { if (side && nearS !== sd) continue; const l = left(sd), x = side ? cx - 2 : l ? cx - F(wideS) - 1 : cx + F(wideS) - 1; put(x, ty - 1, e.ink.b); put(x + 1, ty - 1, e.ink.p); put(x, ty - 2, e.ink.e); } }
     // ---------- head ----------
@@ -181,6 +191,7 @@ window.CHUNK = (() => {
     { const g = (side ? SIDE : back ? BACK : FRONT)[lk.hair] || FRONT.short; const up = g[0], rows = flat ? g[1].slice(up) : g[1], y0 = hy - (flat ? 0 : up); stamp(hx - 2, y0, flat ? rows.map((r, y) => (y < 2 ? '..' + r.slice(2, 10) + '..' : r)) : rows, hair); if (lk.hair === 'buzz') { /* thin: the skin shows */ } if (lk.hair === 'bald' || lk.hair === 'mohawk') { put(hx + 2, hy + 1, mix(skin.l, '#ffffff', .4)); } }
     if (s.race === 'oni') { const hn = '#f4ecd4', hd = '#c0aa80'; for (const [x, e] of side ? [[5, 1]] : [[0, -1], [7, 1]]) { put(hx + x, hy, hd); put(hx + x + (side ? 0 : e), hy - 1, hn); put(hx + x + e, hy - 2, hn); } }
     if (s.race === 'tide') { put(hx + 3, hy - 1, skin.d); put(hx + 4, hy - 1, skin.d); put(hx + (side ? 2 : 3), hy - 2, skin.m); if (!back) { put(hx + (side ? 3 : 0), hy + 6, skin.k); } }
+    if (s.race === 'seraphim' && !back) for (const x of side ? [5, 6] : [0, 7]) put(hx + x, hy + 6, '#241a28');
     if (s.race === 'seer' && !back) { put(hx + (side ? 6 : 3), hy + 2, '#1c0f18'); put(hx + (side ? 6 : 4), hy + 2, ec); }
     if (lk.acc === 'patch') { if (!back) { box(hx + (side ? 5 : 1), hy + 4, 2, 2, '#16101a'); } box(hx + (side ? 1 : 0), hy + 3, side ? 6 : 8, 1, '#2a1e28'); } if (lk.acc === 'earring' && !back) put(hx + (side ? 3 : 8), hy + 6, '#f4cc40');
     if (lk.acc === 'scarf') { box(cx - (side ? 2 : 3), ty - 1, side ? 5 : 6, 1, '#d83c34'); put(side ? cx - 3 : cx + 1, ty, '#a02830'); put(side ? cx - 3 : cx + 1, ty + 1, '#a02830'); }
@@ -191,12 +202,16 @@ window.CHUNK = (() => {
     if (front) { arm(SL, HL, false, false); arm(SR, HR, true, false); hold(); } if (side) { arm(SR, HR, true, false); if (ps.l) arm(SL, HL, false, false); hold(); }
     if (kind === 'katana3') { page = arms; const m = O && O.arms[2] || PLAIN.katana, a = ps.angM || 0; if (side) held(m, hx + 8, hy + 6, (8 + a) * D, 1); else held(m, cx + (back ? -3 : 3), hy + 6, ((back ? 0 : 180) + (back ? -a : a)) * D, back ? -1 : 1); page = cells; }
     // ---------- on the paper of sprite.js ----------
-    ink(q.sheet); return { hx: hx * 2, hy: hy * 2 + 1 };
+    if (q.grow) grow(cells, q.grow), grow(arms, q.grow); ink(q.sheet); return [hx * 2, hy * 2 + 1];
   }
-  // the black edge is only at the sides and in the gaps, never above or below, and not between two tufts of hair: it cuts the figure out of the ground without closing it in a box
+  // a giant: the same drawing on more cells, from the soles up. The cells stay as big as everybody's
+  const spare = new Array(CW * CH); function grow(p, k) { for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = F((i - OX - 12 + .5) / k + 12) + OX, y = F((j - OY - 30 + .5) / k + 30) + OY; spare[j * CW + i] = (x < 0 || y < 0 || x >= CW || y >= CH) ? null : p[y * CW + x]; } for (let n = 0; n < spare.length; n++) p[n] = spare[n]; }
+  // the edge of a cell: the colour it closes, darker and a little toward violet. Never black (Nick)
+  const EDGES = new Map(), light = (c) => { const n = parseInt(c.slice(1), 16); return (n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255); }, edge = (a, b) => { const c = !a ? b : !b ? a : light(a) < light(b) ? a : b; let q = EDGES.get(c); if (!q) { { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], f = Math.max(...v) - Math.min(...v) < 34 ? [.52, .5, .62] : [.56, .42, .46]; q = '#' + v.map((e, k) => R(e * f[k] + [6, 3, 10][k]).toString(16).padStart(2, '0')).join(''); } if (EDGES.size > 3000) EDGES.clear(); EDGES.set(c, q); } return q; };
+  // the dark edge is only at the sides and in the gaps, never above or below, and not between two tufts of hair: it cuts the figure out of the ground without closing it in a box
   function ink(C) {
     const set = (n, c) => { C.fillStyle = c; C.fillRect((n % CW - OX) * 2, (F(n / CW) - OY) * 2 + 1, 2, 2); };
-    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const n = j * CW + i, v = arms[n] || cells[n]; if (v) set(n, v); else if (((i && cells[n - 1]) || (i < CW - 1 && cells[n + 1])) && !(j && j < CH - 1 && cells[n + CW] && !cells[n - CW] && cells[n - 1] && cells[n + 1])) set(n, EDGE); }
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const n = j * CW + i, v = arms[n] || cells[n]; if (v) set(n, v); else if (((i && cells[n - 1]) || (i < CW - 1 && cells[n + 1])) && !(j && j < CH - 1 && cells[n + CW] && !cells[n - CW] && cells[n - 1] && cells[n + 1])) set(n, edge(i && cells[n - 1], i < CW - 1 && cells[n + 1])); }
   }
   // ---------- hats ----------
   const HATS = {
@@ -226,5 +241,7 @@ window.CHUNK = (() => {
       case 'rifle': way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
       case 'sling': p(0, w.wood); p(1, w.wood); p(2, w.hi, 1); p(2, w.wood, -1); p(3, w.hi, 1); p(3, w.wood, -1); p(3, w.gem || w.band, 0); break;
     } }
-  return { paint, stamp, ramp, flesh, FRONT, SIDE, BACK };
+  // everything else that moves (sparks, waves, smoke, the forms that still have finer pixels): the whole picture goes through a paper of half the size. What already stands on big pixels comes out exactly as it was
+  let half = null; function whole(ctx, cv, w, h) { if (!half) { half = document.createElement('canvas'); half.width = w >> 1; half.height = h >> 1; } const g = half.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low'; g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0, w, h, 0, 0, w >> 1, h >> 1); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false; ctx.drawImage(half, 0, 0, w >> 1, h >> 1, 0, 0, w, h); ctx.restore(); }
+  return { paint, whole, stamp, ramp, flesh, FRONT, SIDE, BACK };
 })();
