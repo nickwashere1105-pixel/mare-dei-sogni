@@ -238,7 +238,7 @@
     updateLook(); renderEquip && renderEquip(); save();
   }
   inv.listeners.push((what) => { if (what === 'coins') save(); else if (typeof renderEquip === 'function') applyStats(); }); // money alone changes neither the body nor the equipment
-  const ON = COMBAT.ONLINE, mates = new Map(); // id -> friend's pirate, shaped like `player` so the same renderer draws it
+  const ON = COMBAT.ONLINE, mates = new Map(), crewmates = new Map(); // id -> friend's pirate, shaped like `player` so the same renderer draws it. crewmates = everybody in the room, mates = only those who are in my place now
   const enemyScale = () => 1 + ON.hpPerPirate * mates.size;
   let eid = 0;
   const enemies = [], projectiles = [], particles = [], floaters = [];
@@ -309,16 +309,15 @@
     swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
     for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); BUBBLES.reset(); hitStop = shake = 0;
-    if (NET.isGuest) { for (const e of enemies) e.alive = false; enemies.length = 0; } else spawnAll();
+    for (const e of enemies) e.alive = false; enemies.length = 0; if (!NET.online) spawnAll(); /* in a room the book of the crew says who runs the enemies here: see arrived() */
     const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
-  // start travelling. In a room only the host gets here by a door; the guests follow its message
+  // start travelling. It is always one pirate who goes: nobody else is moved. told = the first arrival in a room, next to the host
   function travel(to, at, told) {
-    if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; if (NET.isGuest && !told) return false;
-    if (NET.isHost) { hostAt = to; NET.all({ k: 'go', to, at: at || null }); }
+    if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; setOff();
     if (menu.open && !NET.online) closeMenu(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.moved = false; noise(.3, .06, 500); return true;
   }
   // the place is nearly always ready before you get there (see prepare). When somebody is faster than that, it is finished here, with a few words on the screen instead of a frozen picture
@@ -334,7 +333,7 @@
   }
   function useDoor(d) {
     const p = player, say = (t) => { if (performance.now() - TRAVEL.said > 2600) { TRAVEL.said = performance.now(); toast(t); tone(160, .12, 'square', .04, -40); } }; if (isFull() && !TRAVEL.on && p.state === 'move' && (p.z > 0 || (PLACES.get(d.to) || {}).room)) { if (p.z > 0) say('Land first.'); else { say('A dragon does not fit through this door: you fold back into the hybrid.'); fullKey(); } return false; } if (TRAVEL.on || p.state !== 'move' || p.z > 0) return false;
-    if (NET.isGuest) { say('The host leads the crew: you will follow when they go through.'); return false; } if (TRIAL.q || TRIAL.loan) { say('Finish the trial first.'); return false; }
+    if (TRIAL.q || TRIAL.loan) { say('Finish the trial first.'); return false; }
     const why = PLACES.locked(d, KEYS); if (why) { say(why); return false; } return travel(d.to, d.at);
   }
   // the grove you are walking in: its name appears when you enter it, and stays under the name of the place
@@ -348,8 +347,8 @@
   // shops.js knows what is sold; here are the purse, the save and the room. Alone, or as the host, this machine keeps the counters. A guest only sees what the host shows, and asks before taking
   const STALL = new Map(); let shopWait = 0; // STALL: what the host has shown to this guest, { w, L, until }
   const HERE = SHOPS.hash(MARKET.seed).toString(36), LORE = { flag: (id) => !!WORLD.flags[id], taken: (item, g) => inv.count(item) > 0 || !!WORLD.flags['sold.' + item] || !!(g && g.chest && inv.picked.includes(g.chest)) };
-  const SHOP_UI = () => window.SHOPUI || STUB, CASINO_UI = () => window.CASINOUI || STUB, atCounter = (id) => props.some((q) => q.shop === id);
-  const showStock = (T, to) => { const m = { k: 'stock', s: T.id, w: T.w, L: T.L, left: Math.max(0, T.until - Date.now()), wd: HERE }; if (to == null) NET.all(m); else NET.send(to, m); };
+  const SHOP_UI = () => window.SHOPUI || STUB, CASINO_UI = () => window.CASINOUI || STUB;
+  const showStock = (T, to) => { const m = { k: 'stock', s: T.id, w: T.w, L: T.L, left: Math.max(0, T.until - Date.now()), wd: HERE }; for (const id of to == null ? book.here(T.id) : [to]) if (id) NET.send(id, m); }; // only to whoever stands in that shop
   function shopNow(id) {
     if (NET.isGuest) { const q = STALL.get(id); if (q && Date.now() < q.until) return q; if (performance.now() - shopWait > 1500) { shopWait = performance.now(); NET.send(0, { k: 'shop', s: id }); } return null; }
     const T = SHOPS.fresh(MARKET, id, Date.now(), LORE); if (T && T.isNew) { saveNow(); if (NET.isHost) showStock(T); } return T;
@@ -371,7 +370,7 @@
   // the host answers a guest. An old question gets its old answer, whatever happened in between
   function onBuy(from, m) {
     const ask = { r: cut(m.r, 40), s: cut(m.s, 40), i: cut(m.i, 40), p: num(m.p, 0, 1e8) | 0, w: num(m.w, -1e9, 1e9) | 0 }, no = (why) => NET.send(from, { k: 'sold', r: ask.r, ok: 0, why }); if (!ask.r) return; if (m.wd !== HERE) return no('');
-    if (!MARKET.done.some((v) => v[0] === ask.r)) { if (!atCounter(ask.s)) return no('You are not at the counter.'); if (num(m.c, 0, 1e12) < ask.p) return no('Not enough Berry.'); }
+    if (!MARKET.done.some((v) => v[0] === ask.r)) { if (book.at(from) !== ask.s) return no('You are not at the counter.'); if (num(m.c, 0, 1e12) < ask.p) return no('Not enough Berry.'); }
     const a = SHOPS.take(MARKET, ask, Date.now(), LORE); if (!a.again) { sold(a); saveNow(); } NET.send(from, { k: 'sold', r: ask.r, ...a }); const T = SHOPS.fresh(MARKET, ask.s, Date.now(), LORE); if (T) showStock(T);
   }
   function onSold(m) {
@@ -432,7 +431,7 @@
     p.ghost = p.z > 10; p.prT = Math.max(0, (p.prT || 0) - dt); if (!(p.prT > 0) && p.state !== 'dead' && !birth) presence();
   }
   // Dragon's Presence: the first moment in which small people understand what is above them
-  function presence() { const p = player, Q = FUL.presence, L = enemies.filter((e) => e.alive && e.def.weak && !e.def.figure && ['chase', 'windup'].includes(e.state) && Math.hypot(e.x - p.x, e.y - p.y) < Q.r); if (!L.length) return; p.prT = Q.cd; AZURE.play('dread'); szPuff(p.x, p.y - 20, 117); for (const e of L) { floater(e.x, e.y - 64, '!?', '#8ad4ff', true); const st = { stun: Q.stun }; if (NET.isGuest) NET.send(0, { k: 'hit', i: e.id, d: 0, s: 0, b: 0, a: 0, r: 0, st }); else applyStatus(e, st, 0); } }
+  function presence() { const p = player, Q = FUL.presence, L = enemies.filter((e) => e.alive && e.def.weak && !e.def.figure && ['chase', 'windup'].includes(e.state) && Math.hypot(e.x - p.x, e.y - p.y) < Q.r); if (!L.length) return; p.prT = Q.cd; AZURE.play('dread'); szPuff(p.x, p.y - 20, 117); for (const e of L) { floater(e.x, e.y - 64, '!?', '#8ad4ff', true); const st = { stun: Q.stun }; if (!keeps()) askKeeper({ k: 'hit', i: e.id, d: 0, s: 0, b: 0, a: 0, r: 0, st }); else applyStatus(e, st, 0); } }
   function steer(dt, speedMul, allowSprint) {
     if (isFull()) return dragonSteer(dt, speedMul);
     const m = WHEEL.open ? { x: 0, y: 0, mag: 0 } : IN.move(); const p = player; // while you choose a Gear the stick moves the choice
@@ -541,11 +540,11 @@
     if (m.type === 'skill') complete('skill'); if (m.fruit) { complete('power'); if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
     const kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
-    if (NET.isGuest) { const st = statusOf(m); NET.send(0, { k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); return; }
-    if (NET.isHost) NET.all({ k: 'hurt', i: t.id, d: dmg, by: 0 });
+    if (!keeps()) { const st = statusOf(m); askKeeper({ k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); return; }
+    tell({ k: 'hurt', i: t.id, d: dmg });
     applyHit(t, dmg, stag, kb, ang, 0, statusOf(m)); if (qke && before === 'windup' && t.alive && t.state === 'stagger') { addCharge(GURA.charge.stop); floater(t.x, t.y - 78, 'INTERRUPTED', '#bfe0ff', true); }
   }
-  // the enemy's side of a hit: only the machine that runs the enemies (you alone, or the host) does this
+  // the enemy's side of a hit: only the machine that runs the enemies of this place (you alone, or its keeper) does this
   // what an ability leaves on an enemy (pull goes toward the point it was cast on)
   function statusOf(m) { const st = m.st ? { ...m.st } : null; if (st && st.pull) { st.px = Math.round(m.px ?? player.x); st.py = Math.round(m.py ?? player.y); } const f = flameState(); if (!st && !m.fruit && f && f.burn && !m.ranged) return { burn: f.burn, time: 2 }; return st; }
   function applyStatus(t, st, by) {
@@ -562,14 +561,14 @@
     kb /= t.def.mass || 1; t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
     if (t.state !== 'parried') { t.poise -= stag; t.poiseT = 0; }
     if (t.hp <= 0) return killEnemy(t);
-    if (t.poise <= 0 && t.state !== 'parried') { if (t.iceT <= 0) { t.state = 'stagger'; t.t = 0; t.stunFor = 1; } t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); if (NET.isHost) NET.all({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
+    if (t.poise <= 0 && t.state !== 'parried') { if (t.iceT <= 0) { t.state = 'stagger'; t.t = 0; t.stunFor = 1; } t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); tell({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
     else if (t.state === 'idle' || t.state === 'chase') { t.state = 'chase'; }
   }
   // each pirate's own bounty for an enemy: all of it for whoever hurt it the most, for the others the part they earned next to that
   const bountyOf = (t) => { const T = t.tally || {}, top = Math.max(0, ...Object.values(T)); return top > 0 && t.def.bounty ? Object.entries(T).map(([id, v]) => [+id, Math.round(t.def.bounty * v / top / 1000) * 1000]) : []; };
   function killEnemy(t, mine) {
-    const B = NET.isGuest ? null : bountyOf(t); if (B) mine = !NET.online && !B.length ? t.def.bounty || 0 : (B.find((q) => !q[0]) || [0, 0])[1];
-    if (NET.isHost) NET.all({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y), b: B });
+    const B = keeps() ? bountyOf(t) : null; if (B) mine = !NET.online && !B.length ? t.def.bounty || 0 : (B.find((q) => !q[0]) || [0, 0])[1];
+    if (B) tell({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y), b: B.map(([id, v]) => [wire(id), v]) });
     t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
     if (t.kind === 'brute') { banner('VICTORY!', 'gold'); complete('brute'); } trialKill(t);
     countFor(t.kind);
@@ -605,11 +604,11 @@
     if (FR && FR.take) dmg *= FR.take; dmg *= bm('take'); if (isDrg() || isFull()) { const Q = (isFull() ? FUL : DRG).scales; if (poiseDmg <= p.poise * ST.staggerTh) dmg *= Q.take; poiseDmg *= Q.hold; } p.calmT = 0; // Dragon Scales
     const facing = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < (CFG.blockArc / 2) * Math.PI / 180;
     if (p.parryT > 0 && facing && p.state !== 'attack') {
-      p.parried = true; p.parryDone = true; p.counterT = COMBAT.EXTRA.counterTime + 0.4; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (NET.isGuest) NET.send(0, { k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2; addRes(SEI.resolve.parry);
+      p.parried = true; p.parryDone = true; p.counterT = COMBAT.EXTRA.counterTime + 0.4; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2; addRes(SEI.resolve.parry);
       spark((p.x + e.x) / 2, p.y - 24, '#ffffff', 18, 120); floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); return 'parry';
     }
     if (p.blocking && facing && p.st > 0 && p.gear === 'gear5' && e.atk && e.atk.name === 'swing' && rubberAt(p.x, p.y)) { // on rubber ground a normal blow comes back to whoever sent it. Heavy ones do not
-      p.st = Math.max(0, p.st - dmg * N5.env.back); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = .5; if (NET.isGuest) NET.send(0, { k: 'parry', i: e.id }); BG.boing(p.x, p.y, 1); BG.toon(e, 'spring', 1); floater(e.x, e.y - 64, 'BOING!', '#e0c8ff', true); hitStop = .08; ripple(p.x, p.y); nPoint(2); return 'parry'; }
+      p.st = Math.max(0, p.st - dmg * N5.env.back); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = .5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); BG.boing(p.x, p.y, 1); BG.toon(e, 'spring', 1); floater(e.x, e.y - 64, 'BOING!', '#e0c8ff', true); hitStop = .08; ripple(p.x, p.y); nPoint(2); return 'parry'; }
     if (p.blocking && facing && p.st > 0) {
       const taken = Math.round(dmg * (1 - CFG.blockReduce) * (100 / (100 + p.def)));
       p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block'); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
@@ -646,7 +645,7 @@
     const p = player; p.fe = 100; p.feOut = 0; if (!rest && p.form) { p.form = null; p.formCd = 0; p.hf = 0; applyStats(); } p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; p.gearCd = 0; if (!rest) { p.form = null; p.formCd = 0; p.hf = 0; } if (rest) p.fcd = [0, 0, 0];
     if (!rest) toSpawn();
     if (ADMIRAL.running) return; // the fight goes on: only the third fall of the crew ends it (admiral.js)
-    if (NET.online) { if (rest) askHost('rest'); return; } // friends may still be fighting: the host decides when enemies return
+    if (NET.online) { if (rest) askKeeper({ k: 'rest' }); return; } // friends may still be fighting: whoever runs the enemies here decides when they return
     for (const o of BREAKS) if (o.gone) o.gone = 1; if (ENCOUNTER.on) ENCOUNTER.reset(); spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
   }
 
@@ -1270,7 +1269,7 @@
     if (u.kind === 'stamina') { p.st = p.maxSt; p.exhausted = false; p.stamBuff = u.dur; floater(p.x, p.y - 56, 'STAMINA', '#8ac86a', true); SFX.heal(); }
     if (u.kind === 'antidote') { if (p.poison > 0) complete('antidote'); p.poison = 0; p.poisonImm = u.dur; floater(p.x, p.y - 56, 'CURED', '#8ad0ff', true); SFX.heal(); }
     if (u.kind === 'hone') { p.hone = u.dur; floater(p.x, p.y - 56, 'HONED +10%', '#e2cf9f', true); tone(1200, 0.2, 'triangle', 0.05); }
-    if (u.kind === 'smoke') { if (NET.isGuest) NET.send(0, { k: 'smoke', x: p.x, y: p.y, r: u.radius, u: u.dur }); else blindAround(p.x, p.y, u.radius, u.dur); if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
+    if (u.kind === 'smoke') { if (!keeps()) askKeeper({ k: 'smoke', x: p.x, y: p.y, r: u.radius, u: u.dur }); else blindAround(p.x, p.y, u.radius, u.dur); if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
     if (u.kind === 'fruit') eatFruit(u.fruit);
     if (u.cooldown) p.cds[d.id] = u.cooldown;
     if (u.kind !== 'fruit') complete('useitem');
@@ -1310,13 +1309,13 @@
     if (player.ride != null) return rideOff(); const lift = nearDragon(); if (lift) { player.ride = lift[0]; player.lock = null; player.blocking = false; AZURE.play('flap'); toast(`You climb on ${lift[1].name}’s neck. ${keyOf('interact')} to get off.`); return; } const pr = nearestProp(); if (!pr) return;
     if (pr.kind === 'beacon' || pr.kind === 'rest') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
     if (pr.kind === 'door') { useDoor(pr.door); return; } if (pr.kind === 'counter') { SHOP_UI().open(pr.shop); return; } if (pr.kind === 'play') { CASINO_UI().open(pr.table); return; }
-    if (pr.alarm) { tone(660, 1, 'triangle', .07); tone(990, .9, 'triangle', .05, 0, .02); if (NET.isGuest) toast('Only the host can call her.'); else if (!WORLD.flags.admiral) toast(PLACE.id === GROVE13.ID ? 'The bell rings. Nobody comes. Something in the square is listening.' : 'The bell rings. Nobody comes: every Marine has been called to grove 13.'); else if (!ADMIRAL.start(true)) toast('Not now.'); return; }
+    if (pr.alarm) { tone(660, 1, 'triangle', .07); tone(990, .9, 'triangle', .05, 0, .02); if (!WORLD.flags.admiral) toast(PLACE.id === GROVE13.ID ? 'The bell rings. Nobody comes. Something in the square is listening.' : 'The bell rings. Nobody comes: every Marine has been called to grove 13.'); else if (!keeps()) askKeeper({ k: 'alarm' }); else if (!ADMIRAL.start(true)) toast('Not now.'); return; }
     if (pr.lines) { const n = pr.n = ((pr.n ?? -1) + 1) % pr.lines.length; toast(`${pr.name[0].toUpperCase() + pr.name.slice(1)}: ${pr.lines[n]}`); pr.turn = { a: Math.atan2(player.y - pr.y, player.x - pr.x), t: performance.now() + 5000 }; tone(300, .07, 'triangle', .04, 50); tone(250, .09, 'triangle', .035, 30, .09); return; } // everybody hears only what they asked themselves
     if (pr.say) { toast(pr.say); SFX.block(); return; }
     if (pr.kind === 'pickup') return takePickup(pr.pk);
     if (pr.kind === 'chest') { const c = pr.chest; inv.picked.push(c.wid); const loot = c.table ? ITEMS.roll(c.table) : { coins: c.coins || 0, items: c.items }; takePickup({ items: loot.items, coins: Math.round(loot.coins * ST.coinMul) }); spark(pr.x, pr.y - 10, '#ffd060', 14, 60); complete('chest'); return; }
     if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } n += ensureBlades(inv); if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
-    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askHost('bell'); else spawnAll(); toast('The bell tolls. The Marines and the agents are back.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
+    if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askKeeper({ k: 'bell' }); else spawnAll(); toast('The bell tolls. The Marines and the agents are back.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'fruitchest') { SFX.block(); openMenu('fruits'); }
     if (pr.kind === 'hermit') openMenu('hermit'); if (pr.kind === 'wren') openMenu('wren'); if (pr.kind === 'dunbo') openMenu('dunbo'); if (pr.kind === 'stele') { TRIAL.stone = pr.st; openMenu('stele'); if (player.nq.s === 1 && !(player.nq.k & (1 << pr.st.i))) { player.nq.k |= 1 << pr.st.i; [0, .24, .36].forEach((d, i) => tone(i ? 90 : 66, .2, 'sine', .22, -20, d)); if (player.nq.k === 7) toast('You have read all three. Go back to Mama Dunbo.'); renderQuest(); saveNow(); } }
     if (pr.kind === 'sign') openMenu('quests');
@@ -1353,7 +1352,7 @@
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt; if (e.sore > 0) e.sore -= dt;
     e.flinch = Math.max(0, e.flinch - dt); e.iceT = Math.max(0, e.iceT - dt); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 1; }
-    if (e.burnT > 0 && e.alive) { e.burnT -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.5) { e.burnAcc -= 0.5; const d = Math.max(1, Math.round(e.burnD / 2)), T = e.tally = e.tally || {}; T[e.burnBy || 0] = (T[e.burnBy || 0] || 0) + Math.min(d, Math.max(0, e.hp)); e.hp -= d; floater(e.x + 6, e.y - 48, d, '#ff9a3a'); if (NET.isHost) NET.all({ k: 'hurt', i: e.id, d, by: 0 }); if (e.hp <= 0) return killEnemy(e); } }
+    if (e.burnT > 0 && e.alive) { e.burnT -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.5) { e.burnAcc -= 0.5; const d = Math.max(1, Math.round(e.burnD / 2)), T = e.tally = e.tally || {}; T[e.burnBy || 0] = (T[e.burnBy || 0] || 0) + Math.min(d, Math.max(0, e.hp)); e.hp -= d; floater(e.x + 6, e.y - 48, d, '#ff9a3a'); tell({ k: 'hurt', i: e.id, d }); if (e.hp <= 0) return killEnemy(e); } }
     if (e.poiseT > E.poiseRegen) e.poise = Math.min(E.poise, e.poise + 30 * dt);
     if (!e.alive) { e.deadT += dt; return; }
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx); if (TRIAL.q && !TRIAL.list.includes(e)) { e.state = 'idle'; e.atk = null; e.vx = e.vy = 0; return; } if (E.still) return; if (TRIAL.hold > 0) { e.atk = null; e.state = 'chase'; e.face = toP; e.vx *= .8; e.vy *= .8; e.cd = Math.max(e.cd, .8); return; } if (E.evade && (!E.phases || (e.ph && E.phases[e.ph - 1].evade))) evade(e, E.evade, dt);
@@ -1386,7 +1385,7 @@
       case 'parried': if (e.t >= CFG.parryStun) { e.state = 'chase'; e.t = 0; e.cd = 0.5; } break;
     }
     if (e.toon && e.toon.k === 'hop' && performance.now() - e.toon.t0 < 750) mvx = mvy = 0; else if (ZONES.length && sp && rubberAt(e.x, e.y)) sp *= N5.env.slow; // hard to run on rubber
-    if (Math.hypot(e.vx, e.vy) > 150) for (const o of obstacles) if (o.rub && Math.hypot(e.x - o.x, e.y - o.y) < o.r + e.r + 5 && !(e.rbT > performance.now())) { const n = Math.atan2(e.y - o.y, e.x - o.x), v = Math.hypot(e.vx, e.vy); e.rbT = performance.now() + 500; e.vx = Math.cos(n) * v; e.vy = Math.sin(n) * v; BG.bounceRock(o); BG.toon(e, 'spring', 1); showHurt(e.id, 30); if (NET.isHost) NET.all({ k: 'hurt', i: e.id, d: 30, by: 0 }); applyHit(e, 30, 40, 0, n, e.tg, null); nEnv.wall++; nPoint(2); if (!e.alive) return; break; }
+    if (Math.hypot(e.vx, e.vy) > 150) for (const o of obstacles) if (o.rub && Math.hypot(e.x - o.x, e.y - o.y) < o.r + e.r + 5 && !(e.rbT > performance.now())) { const n = Math.atan2(e.y - o.y, e.x - o.x), v = Math.hypot(e.vx, e.vy); e.rbT = performance.now() + 500; e.vx = Math.cos(n) * v; e.vy = Math.sin(n) * v; BG.bounceRock(o); BG.toon(e, 'spring', 1); showHurt(e.id, 30); tell({ k: 'hurt', i: e.id, d: 30 }); applyHit(e, 30, 40, 0, n, e.tg, null); nEnv.wall++; nPoint(2); if (!e.alive) return; break; }
     e.vx *= 0.82; e.vy *= 0.82; sp *= (e.slowT > 0 ? e.slowK : 1) * (e.fast || 1);
     collide(e, e.x + (mvx * sp + e.vx) * dt, e.y + (mvy * sp + e.vy) * dt);
   }
@@ -1421,29 +1420,38 @@
   }
 
   // =============== CO-OP (online rooms) ===============
-  // Every machine runs its own pirate. The host also runs the enemies and passes messages along; guests show what the host sends.
+  // Every machine runs its own pirate, and every pirate goes where they want. In each place one of those who are there runs the enemies (its keeper, see crew.js); the others show what the keeper sends.
+  // The host passes messages along and keeps what the crew shares, wherever the host's own pirate is. On this machine 0 is always me; in the room the host is 0 and the guests are 1, 2, 3…: only loc and wire know the difference
   const num = (v, a, b, d = 0) => (Number.isFinite(+v) ? clamp(+v, a, b) : d), r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
   const actor = (id) => (id === 0 || !mates.has(id) ? player : mates.get(id));
-  const tell = (m) => { if (NET.online) NET.all(m); };
+  const HOST = 99, loc = (w) => (w === NET.id ? 0 : w === 0 ? HOST : w), wire = (l) => (l === 0 ? NET.id : l === HOST ? 0 : l);
+  const book = CREW.book(), ZONE = { keep: 0, n: 1, fed: false }; // keep = who runs the enemies of my place: 0 me, a number a friend, null = I have just arrived and nobody has told me yet
+  const keeps = () => !NET.online || ZONE.keep === 0;
+  // to everybody in my place (not = all but this one) · to its keeper · to one of them
+  const tell = (m, not) => { if (!NET.online || ZONE.n < 2 || TRAVEL.on) return; const q = { ...m, z: PLACE.id }; if (NET.isHost) { q.id = 0; for (const id of book.here(PLACE.id)) if (id && id !== not) NET.send(id, q); } else { if (not != null) q.x = wire(not); NET.send(0, q); } };
+  const askKeeper = (m) => { if (keeps()) return local(0, m); if (ZONE.keep == null || TRAVEL.on) return; if (NET.isHost) NET.send(ZONE.keep, { ...m, z: PLACE.id, id: 0 }); else NET.send(0, { ...m, z: PLACE.id, up: 1 }); };
+  const whisper = (id, m) => { if (NET.isHost) NET.send(id, { ...m, z: PLACE.id, id: 0 }); else NET.send(0, { ...m, z: PLACE.id, to: wire(id) }); };
   const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
   const BASE = COMBAT.ENEMIES.scamp.sprite;
   const cleanSprite = (q) => { q = q && typeof q === 'object' ? q : {}; return { gender: cut(q.gender, 12), body: cut(q.body, 12), age: cut(q.age, 12), race: cut(q.race, 16), style: cut(q.style, 16), look: q.look && typeof q.look === 'object' ? q.look : BASE.look }; };
   const KEY = (() => { try { return sessionStorage.mdsKey || (sessionStorage.mdsKey = Math.random().toString(36).slice(2, 12)); } catch (e) { return Math.random().toString(36).slice(2, 12); } })(); // who you are for the length of a session, so that a lost connection does not lose what you did in a fight
-  const me = () => ({ u: KEY, name: PC.name, sprite: { ...playerSprite } });
+  const me = () => ({ u: KEY, name: PC.name, sprite: { ...playerSprite } }), placeName = (id) => (id ? PLACES.nameOf(id) || 'somewhere' : 'on the way');
 
-  function addMate(id, d) {
-    if (mates.has(id)) return; const n = cut(d && d.name, 24) || 'Pirate';
-    const u = cut(d && d.u, 12); mates.set(id, { id, u: u && u !== KEY && ![...mates.values()].some((q) => q.u === u) ? u : 'n' + id + '-' + Math.random().toString(36).slice(2, 8), name: n, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { kind: 'unarmed', blades: [], prof: COMBAT.WEAPONS.unarmed, w: { kind: 'unarmed' } }, scale: 1, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false });
-    rescale(); toast(`${n} is on the island.`); tone(660, 0.12, 'triangle', 0.05); tone(990, 0.16, 'triangle', 0.05, 0, 0.09); if (menu.open === 'online') renderMenu();
+  function addMate(id, d, quiet) {
+    if (crewmates.has(id)) return; const n = cut(d && d.name, 24) || 'Pirate';
+    const u = cut(d && d.u, 12); crewmates.set(id, { id, host: id === (NET.isHost ? 0 : HOST), u: u && u !== KEY && ![...crewmates.values()].some((q) => q.u === u) ? u : 'n' + id + '-' + Math.random().toString(36).slice(2, 8), name: n, place: d && typeof d.pl === 'string' ? cut(d.pl, 40) : null, sprite: cleanSprite(d && d.sprite), x: spawnPoint.x, y: spawnPoint.y, tx: spawnPoint.x, ty: spawnPoint.y, vx: 0, vy: 0, face: 0, r: 6, state: 'move', t: 0, hp: 1, maxHp: 1, move: null, wb: { kind: 'unarmed', blades: [], prof: COMBAT.WEAPONS.unarmed, w: { kind: 'unarmed' } }, scale: 1, blocking: false, sprinting: false, walkT: 0, flash: 0, invuln: 0, poison: 0, parryT: 0, dodgeX: 1, dodgeY: 0, dodgeTime: 0.4, haki: 0, bounty: 0, lv: 1, seen: false, away: true });
+    sortCrew(); if (!quiet) { toast(`${n} has joined the crew.`); tone(660, 0.12, 'triangle', 0.05); tone(990, 0.16, 'triangle', 0.05, 0, 0.09); } if (menu.open === 'online') renderMenu();
   }
-  function dropMate(id) { const q = mates.get(id); if (!q) return; mates.delete(id); rescale(); toast(`${q.name} left the island.`); if (menu.open === 'online') renderMenu(); }
+  function dropMate(id) { const q = crewmates.get(id); if (!q) return; crewmates.delete(id); q.place = null; if (mates.delete(id)) rescale(); if (player.ride === id) rideOff(); toast(`${q.name} has left the crew.`); if (menu.open === 'online') renderMenu(); }
+  // mates = the part of the crew that is here with me
+  function sortCrew() {
+    let n = 0; for (const [id, q] of crewmates) { const here = q.place === PLACE.id && !TRAVEL.on; if (here === mates.has(id)) continue; n++; q.seen = false; q.away = !here; if (here) mates.set(id, q); else { mates.delete(id); q.state = q.state === 'dead' ? 'dead' : 'move'; q.move = null; if (player.ride === id) rideOff(); } }
+    if (n) rescale();
+  }
   // enemies are tougher with more pirates; the ones already wounded keep the same share of health
-  function rescale() { if (NET.isGuest) return; for (const e of enemies) { const m = Math.round((e.def.boss ? ADMIRAL.hpFor() : e.def.hp) * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
+  function rescale() { if (!keeps()) return; for (const e of enemies) { const m = Math.round((e.def.boss ? ADMIRAL.hpFor() : e.def.hp) * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
 
   // ---- who does an enemy fight? The nearest pirate, with some patience before changing its mind ----
-  // where the host is. Everything that happens on an island is told only between pirates of the same place, so nothing can leak from one into the other
-  let hostAt = null; const together = () => !NET.isGuest || (hostAt === PLACE.id && !(TRAVEL.on && !TRAVEL.moved));
-  function follow(to, at) { hostAt = to; if (PLACES.has(to)) travel(to, at, true); else { NET.leave(); toast('Your friends went to a place this version does not know. Reload the page to follow them.'); } }
   function pickTarget(e, dt) {
     if (!mates.size) { e.tg = 0; return; }
     const cur = e.tg === 0 || mates.has(e.tg) ? actor(e.tg) : null, dist = (q) => Math.hypot(q.x - e.x, q.y - e.y); e.tgT += dt;
@@ -1451,13 +1459,12 @@
     let best = null, bd = 1e9; for (const [id, q] of [[0, player], ...mates]) { if (q.state === 'dead' || (id && !q.seen)) continue; const d = dist(q) * (id === e.tg ? 0.7 : 1) * (PLACE.walls && !PLACES.clear(PLACE, e.x, e.y, q.x, q.y) ? 2 : 1); if (d < bd) { bd = d; best = id; } }
     if (best != null) e.tg = best;
   }
-  function reviveIsland() { if (ENCOUNTER.on) return; spawnAll(); NET.all({ k: 'back' }); toast('The Marines are back.'); }
-  function askHost(what) { if (NET.isGuest) NET.send(0, { k: what }); else onAsk(what); }
+  function reviveIsland() { if (ENCOUNTER.on) return; spawnAll(); tell({ k: 'back' }); toast('The Marines are back.'); }
   function onAsk(what) { // resting never resets a fight a friend is in the middle of
     if (what === 'bell' ? !enemies.some((e) => e.alive) : !enemies.some((e) => e.alive && e.state !== 'idle')) reviveIsland();
   }
   let wiped = false;
-  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && !ADMIRAL.running && !ADMIRAL.frozen && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; if (ENCOUNTER.on) ENCOUNTER.reset();  NET.all({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
+  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && !ADMIRAL.running && !ADMIRAL.frozen && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; if (ENCOUNTER.on) ENCOUNTER.reset(); tell({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
 
   // ---- sending ----
   let sentAt = 0, lastPos = null;
@@ -1467,21 +1474,58 @@
   function packMe(now) {
     const p = player, dt = lastPos ? Math.max(0.01, (now - lastPos.t) / 1000) : 1, vx = lastPos ? (p.x - lastPos.x) / dt : 0, vy = lastPos ? (p.y - lastPos.y) / dt : 0; lastPos = { x: p.x, y: p.y, t: now };
     const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
-    return lean({ pl: PLACE.id, x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : p.gear === 'gear3' ? 3 : p.gear === 'bounceman' ? 4 : p.gear === 'snakeman' ? 5 : p.gear === 'gear5' ? 6 : 0, gi: p.gig > 0 ? 1 : 0, nh: p.nHard ? 1 : 0, cw: clawOn() || fistOn() || seiOn() ? 1 : 0, ml: isCat() ? momLv() : isQuake() ? qLv() : isSei() ? resLv() : 0, z: r1(p.z || 0), zv: Math.round(p.zv || 0), fa: p.fall ? 1 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : p.fruit === 'neko' ? 3 : p.fruit === 'gura' ? 4 : p.fruit === 'seiryu' ? 5 : 0, bl: p.wb.blades.some(Boolean) ? p.wb.blades : 0, lt: p.flame ? 1 : 0, fm: p.form || 0, rd: p.ride ?? -1, rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) }, ME0);
+    return lean({ pl: PLACE.id, x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : p.gear === 'gear3' ? 3 : p.gear === 'bounceman' ? 4 : p.gear === 'snakeman' ? 5 : p.gear === 'gear5' ? 6 : 0, gi: p.gig > 0 ? 1 : 0, nh: p.nHard ? 1 : 0, cw: clawOn() || fistOn() || seiOn() ? 1 : 0, ml: isCat() ? momLv() : isQuake() ? qLv() : isSei() ? resLv() : 0, z: r1(p.z || 0), zv: Math.round(p.zv || 0), fa: p.fall ? 1 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : p.fruit === 'neko' ? 3 : p.fruit === 'gura' ? 4 : p.fruit === 'seiryu' ? 5 : 0, bl: p.wb.blades.some(Boolean) ? p.wb.blades : 0, lt: p.flame ? 1 : 0, fm: p.form || 0, rd: p.ride == null ? -1 : wire(p.ride), rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) }, ME0);
   }
   const packEnemy = (e) => (!e.alive ? { i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), H: e.maxHp } : lean({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: 1, n: e.n, w: e.wm ? 1 : 0, q: e.iceT > 0 || e.slowT > 0 || e.burnT > 0 ? [r3(e.iceT), r3(e.slowT), r3(e.burnT)] : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0, b: e.def.figure ? ADMIRAL.pack(e) : 0 }, FOE0));
+  // twenty times a second between pirates who are in the same place; whoever is alone only says now and then how they are. Nobody is told about another place, except where everybody is (who)
+  let whoAt = 0;
   function netFrame() {
-    if (!NET.online) return; const now = performance.now(); if (now - sentAt < 1000 / ON.sendRate - 4) return; sentAt = now; // pictures come every 16.7 ms: without the small margin it waited for one more picture half of the times (16 a second in place of 20)
-    if (NET.isGuest) { NET.send(0, { k: 'p', ...packMe(now) }, true); return; }
-    const crew = [[0, packMe(now)], ...[...mates].filter(([, q]) => q.raw).map(([id, q]) => [id, q.raw])], foes = enemies.map(packEnemy);
-    for (const id of mates.keys()) NET.send(id, { k: 's', w: PLACE.id, p: crew.filter(([i]) => i !== id), e: foes }, true); // nobody is told about themselves
+    if (!NET.online) return; const now = performance.now(), crowd = ZONE.n > 1; if (NET.isHost && now - whoAt > 500) { whoAt = now; sendWho(now); }
+    if (now - sentAt < (NET.isGuest && !crowd ? 400 : 1000 / ON.sendRate - 4)) return; sentAt = now; // pictures come every 16.7 ms: without the small margin it waited for one more picture half of the times (16 a second in place of 20)
+    if (NET.isGuest) { if (TRAVEL.on) return; const m = { k: 'p', ...packMe(now) }; if (crowd && keeps()) m.e = enemies.map(packEnemy); NET.send(0, m, true); return; }
+    const near = crowd && !TRAVEL.on, mine = near ? packMe(now) : null, foes = near && keeps() ? enemies.map(packEnemy) : null;
+    for (const id of crewmates.keys()) {
+      const pl = book.at(id), L = book.here(pl); if (L.length < 2) continue; const keep = book.keeper(pl), p = [], k = keep ? crewmates.get(keep) : null;
+      for (const w of L) if (w === id) continue; else if (!w) { if (mine) p.push([0, mine]); } else { const q = crewmates.get(w); if (q && q.fresh && q.raw) p.push([w, q.raw]); } // nobody is told about themselves
+      const e = keep === id ? null : keep === 0 ? foes : k && k.fresh ? k.foes : null; if (p.length || e) NET.send(id, { k: 's', w: pl, p, ...(e ? { e } : {}) }, true);
+    }
+    for (const q of crewmates.values()) q.fresh = false;
   }
+  // the roster of the crew: where everybody is and how they are
+  function sendWho(now) {
+    for (const pl of book.places()) { const k = book.keeper(pl), q = k ? crewmates.get(k) : null; if (q && book.here(pl).length > 1 && now - (q.heard || now) > 2600 && book.pass(pl)) tellZone(pl); } // whoever ran the enemies of that place does not answer: another one goes on
+    const p = player, L = [[0, book.at(0), Math.ceil(p.hp), p.maxHp, PROG.levelOf(prog), p.bounty, p.state === 'dead' ? 1 : 0], ...[...crewmates.values()].map((q) => [q.id, book.at(q.id), Math.ceil(q.hp), q.maxHp, q.lv, q.bounty, q.state === 'dead' ? 1 : 0])]; NET.all({ k: 'who', L });
+  }
+  function readWho(L) {
+    if (!Array.isArray(L)) return; for (const d of L.slice(0, 40)) { if (!Array.isArray(d)) continue; const q = crewmates.get(loc(d[0])); if (!q) continue; q.place = typeof d[1] === 'string' ? cut(d[1], 40) : null; if (!mates.has(q.id)) { q.hp = num(d[2], 0, 1e6); q.maxHp = num(d[3], 1, 1e6, 1); q.lv = num(d[4], 1, 9999, 1); q.bounty = num(d[5], 0, 1e10); q.state = d[6] ? 'dead' : 'move'; } } sortCrew();
+  }
+
+  // ---- going from place to place ----
+  // I leave: from now on somebody else runs the enemies here, if somebody is left
+  function setOff() { if (!NET.online) return; ZONE.keep = null; ZONE.n = 1; if (NET.isHost) moved(0, null); else NET.send(0, { k: 'at', pl: null }); mates.clear(); for (const q of crewmates.values()) { q.away = true; q.seen = false; } }
+  // I am there (called by setPlace). Alone the enemies are here already; in a room the book says who runs them
+  function arrived() { ZONE.fed = false; ZONE.n = 1; if (!NET.online) { ZONE.keep = 0; return; } ZONE.keep = null; const on = TRAVEL.on; TRAVEL.on = false; if (NET.isHost) moved(0, PLACE.id); else { NET.send(0, { k: 'at', pl: PLACE.id }); sortCrew(); } TRAVEL.on = on; }
+  // the host's side: somebody went somewhere. The book, the keepers, and everybody who has to know
+  function moved(id, pl) { const q = crewmates.get(id); if (q) { q.place = pl; q.raw = q.foes = null; q.fresh = false; q.heard = performance.now(); } const L = book.move(id, pl); sortCrew(); for (const p of L) tellZone(p); whoAt = performance.now(); sendWho(whoAt); }
+  function tellZone(pl) { const L = book.here(pl), m = { k: 'zone', pl, keep: book.keeper(pl), L }; for (const id of L) if (id) NET.send(id, m); else onZone(m); }
+  function onZone(m) {
+    if (m.pl !== PLACE.id || !Array.isArray(m.L)) return; const was = ZONE.keep, here = new Set(m.L.map(loc)); ZONE.n = here.size; for (const [id, q] of crewmates) if (here.has(id)) q.place = PLACE.id; else if (q.place === PLACE.id) q.place = null; sortCrew();
+    ZONE.keep = loc(m.keep); if (ZONE.keep === 0 && was !== 0) takeOver(was != null && ZONE.fed);
+  }
+  // the enemies of this place are mine to run now. going = somebody ran them before me: they go on from where they are, and only need to know where they live
+  function takeOver(going) {
+    if (!going) { spawnAll(); return; } eid = Math.max(eid, ...enemies.map((e) => e.id)); const homes = PLACE.foes.map(([k, x, y]) => ({ k, x, y }));
+    for (const e of enemies) { let b = -1, bd = 1e9; homes.forEach((h, i) => { const d = Math.hypot(h.x - e.x, h.y - e.y); if (h.k === e.kind && d < bd) { bd = d; b = i; } }); if (b >= 0) { e.homeX = homes[b].x; e.homeY = homes[b].y; homes.splice(b, 1); } e.tg = 0; e.tgT = 0; e.mine = 0; e.way = null; }
+    if (ENCOUNTER.state !== 'idle') { ENCOUNTER.reset(); toast('Whoever held this fight together is gone: it starts again.'); tell({ k: 'say2', t: 'Whoever held this fight together is gone: it starts again.' }); } rescale();
+  }
+  // somebody has come to the place I run: how the encounter stands, and what is already broken (l = for so many milliseconds more)
+  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); ADMIRAL.welcome(id); } BREAKS.forEach((o, i) => { if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
 
   // ---- receiving: friends ----
   function readMate(q, d) {
-    if (!d || typeof d !== 'object') return; q.raw = d; q.away = d.pl !== PLACE.id; if (q.away) { q.seen = false; return; } // still on the way
+    if (!d || typeof d !== 'object' || d.pl !== PLACE.id || !mates.has(q.id)) return; // it was written somewhere else
     q.tx = num(d.x, 0, WW, q.tx); q.ty = num(d.y, 0, WH, q.ty); q.vx = num(d.vx, -400, 400); q.vy = num(d.vy, -400, 400); q.face = num(d.f, -7, 7);
-    if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; q.seen = true; }
+    if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; if (!q.seen) { q.seen = true; greet(q.id); } }
     const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
     const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 24), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4], x: Array.isArray(d.m[5]) ? d.m[5].slice(0, 120).map((v) => num(v, -900, 900)) : undefined } : null;
     const fresh = st !== q.state || (mv && (!q.move || mv.c !== q.move.c)) || t < (q.rt || 0) - .1; q.rt = t; // something new: its clock starts from the beginning
@@ -1489,19 +1533,19 @@
     if (fresh && st === 'attack' && Math.hypot(q.x - player.x, q.y - player.y) < 260) SFX.swing(); if (fresh || Math.abs(t - q.t) > 0.2) q.t = t; q.state = st; // the same blow after a pause (hit stop) or a jump: the clock is put right, the blow does not start again
     q.move = st === 'attack' ? (mv && !fresh && q.move && q.move.clip === mv.clip ? Object.assign(q.move, mv) : mv) || { clip: 'light0', wu: 0.1, act: 0.1, rec: 0.2 } : null;
     q.hp = num(d.h, 0, 1e6); q.maxHp = num(d.H, 1, 1e6, 1); q.lv = num(d.lv, 1, 9999, 1);
-    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = [null, 'bara', 'gomu', 'neko', 'gura', 'seiryu'][d.fr] || null; q.gear = d.gr === 2 ? 'gear2' : d.gr === 3 ? 'gear3' : d.gr === 4 ? 'bounceman' : d.gr === 5 ? 'snakeman' : d.gr === 6 ? 'gear5' : null; q.gig = d.gi ? 1 : 0; q.nHard = !!d.nh; q.claws = !!d.cw; q.ml = num(d.ml, 0, 3) | 0; q.zt = num(d.z, 0, 80); q.zv = num(d.zv, -400, 400); q.fall = !!d.fa; q.dodgeY = num(d.lo, -1, 1); q.flame = d.lt ? 1 : 0; q.form = ['hybrid', 'dragon', 'phoenix'].includes(d.fm) ? d.fm : null; q.ride = Number.isInteger(d.rd) && d.rd >= 0 && d.rd < 1e6 ? d.rd : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
+    q.wb = { kind: COMBAT.WEAPONS[d.w] ? d.w : 'unarmed', blades: (Array.isArray(d.bl) ? d.bl.slice(0, 3) : []).map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : null)) }; q.wb.w = { kind: q.wb.kind }; q.wb.prof = COMBAT.WEAPONS[q.wb.kind]; q.fruit = [null, 'bara', 'gomu', 'neko', 'gura', 'seiryu'][d.fr] || null; q.gear = d.gr === 2 ? 'gear2' : d.gr === 3 ? 'gear3' : d.gr === 4 ? 'bounceman' : d.gr === 5 ? 'snakeman' : d.gr === 6 ? 'gear5' : null; q.gig = d.gi ? 1 : 0; q.nHard = !!d.nh; q.claws = !!d.cw; q.ml = num(d.ml, 0, 3) | 0; q.zt = num(d.z, 0, 80); q.zv = num(d.zv, -400, 400); q.fall = !!d.fa; q.dodgeY = num(d.lo, -1, 1); q.flame = d.lt ? 1 : 0; q.form = ['hybrid', 'dragon', 'phoenix'].includes(d.fm) ? d.fm : null; q.ride = Number.isInteger(d.rd) && d.rd >= 0 && d.rd < 1e6 ? loc(d.rd) : null; q.reload = num(d.rl, 0, 9); q.aim = !!d.am; q.swim = !!d.sw; q.blocking = !!d.b; q.sprinting = !!d.sp; q.dodgeX = num(d.dx, -1, 1, 1); q.dodgeTime = num(d.dt, 0.05, 3, 0.4);
     q.poison = d.po ? 1 : 0; q.parryT = num(d.pr, 0, 1); q.invuln = num(d.iv, 0, 5); q.flash = num(d.fl, 0, 1); q.haki = d.hk ? 1 : 0; q.bounty = num(d.bo, 0, 1e10);
   }
   function followMate(q, dt) {
     q.t += dt; q.flash = Math.max(0, q.flash - dt); q.parryT = Math.max(0, q.parryT - dt); q.invuln = Math.max(0, q.invuln - dt); q.walkT += dt * Math.hypot(q.vx, q.vy);
     if (q.zt || q.z) { const was = q.z || 0; q.z = Math.max(0, was + ((q.zt || 0) - was) * Math.min(1, dt * 18)); if (q.z < .4) { q.z = 0; if (was > 0) q.landT = 0; } } q.landT = (q.landT ?? 9) + dt; q.tx += q.vx * dt; q.ty += q.vy * dt; q.vx *= 0.985; q.vy *= 0.985; const k = Math.min(1, dt * 14); q.x += (q.tx - q.x) * k; q.y += (q.ty - q.y) * k;
   }
-  // ---- receiving: enemies (guests only) ----
+  // ---- receiving: the enemies of a place that somebody else runs ----
   const CHAIN = ['windup', 'attack', 'recover'];
   function readEnemies(list) {
-    if (!Array.isArray(list)) return; const ids = new Set();
+    if (!Array.isArray(list) || keeps()) return; ZONE.fed = true; const ids = new Set();
     for (const d of list.slice(0, 60)) {
-      if (!d || !COMBAT.ENEMIES[d.k]) continue; ids.add(d.i); let e = enemies.find((q) => q.id === d.i);
+      if (!d || !COMBAT.ENEMIES[d.k]) continue; ids.add(d.i); let e = enemies.find((q) => q.id === d.i); if (e && e.kind !== d.k) { e.alive = false; enemies.splice(enemies.indexOf(e), 1); e = null; }
       const x = num(d.x, 0, WW), y = num(d.y, 0, WH);
       if (!e) { e = spawnEnemy(d.k, x, y); e.id = d.i; e.n = -1; e.mine = 0; if (!d.v) { e.alive = false; e.state = 'dead'; e.deadT = 9; } }
       e.tx = x; e.ty = y; if (Math.hypot(e.x - x, e.y - y) > 70) { e.x = x; e.y = y; }
@@ -1527,7 +1571,7 @@
   }
 
   // ---- messages ----
-  function friendFx(from, m) { const q = mates.get(from); 
+  function friendFx(from, m) { const q = mates.get(from);
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
     if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
     if (m.k === 'brk') { const o = BREAKS[m.i | 0], i = obstacles.indexOf(o); if (o && m.l) { if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + num(m.l, 1, 1e6); } else if (o) breakObj(o, num(m.a, -7, 7), true); }
@@ -1539,50 +1583,52 @@
   const enemyBy = (i) => enemies.find((e) => e.id === i && e.alive);
   function ghostShot(m) { const a = num(m.a, -7, 7), v = num(m.v, 50, 900, 400), x = num(m.x, 0, WW), y = num(m.y, 0, WH); projectiles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: num(m.d, 0, 600, 240), hit: new Set(), kind: cut(m.w, 12), ghost: true }); if (Math.hypot(x - player.x, y - player.y) < 300) SFX.shot(); spark(x, y, '#ffd060', 5, 40); }
   function showHurt(i, d) { const e = enemies.find((q) => q.id === i); if (!e) return; e.flash = 0.12; spark(e.x, e.y - 22, '#bcd8ff', 5); floater(e.x + (Math.random() * 14 - 7), e.y - 46, d, '#a8cbe8'); }
-  const lateEnc = new Set(); // friends who still have to be told how the encounter stands and what is already broken
+  const FX = new Set(['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk']);
+  // what happens in my place. from = who did it, 0 = me
+  function local(from, m) {
+    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80));
+    if (!keeps()) { // from the one who runs the enemies here
+      if (m.k === 'enc') ENCOUNTER.read(m); if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit)); if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
+      if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
+      if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); const b = Array.isArray(m.b) ? m.b.find((q) => Array.isArray(q) && q[0] === NET.id) : null; killEnemy(e, b ? num(b[1], 0, e.def.bounty || 0) : 0); } } // everyone gets their own loot, and the bounty they earned
+      return;
+    } // to the one who runs them
+    if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); if (from) showHurt(e.id, d); tell({ k: 'hurt', i: e.id, d }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from, cleanSt(m.st)); }
+    if (m.k === 'parry') { const e = enemyBy(m.i); if (e && e.def.figure) ADMIRAL.parried(e, from); else if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
+    if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20)); if (m.k === 'rest' || m.k === 'bell') onAsk(m.k); if (m.k === 'alarm' && !ADMIRAL.start(true) && from) whisper(from, { k: 'say2', t: 'Not now.' });
+  }
+  // the host passes on what is said in a place: up = to its keeper, to = to one pirate, otherwise to everybody there. Whoever is not in that place is not heard
+  function passOn(from, m) {
+    const z = m.z; if (book.at(from) !== z) return; const q = { ...m, id: from }; delete q.up; delete q.to; delete q.x; const give = (id) => { if (id) NET.send(id, q); else if (!TRAVEL.on) local(from, q); };
+    if (m.up) { const k = book.keeper(z); if (k != null && k !== from) give(k); return; } if (m.to != null) { if (m.to !== from && book.at(m.to) === z) give(m.to); return; } for (const id of book.here(z)) if (id !== from && id !== m.x) give(id);
+  }
+  // a new friend starts next to the host. Whoever was in this room a moment ago goes on from where they were
+  function welcome(from, m) {
+    const back = m.back && PLACES.has(m.pl); addMate(from, m); const n = crewmates.get(from); n.place = null;
+    NET.send(from, { k: 'crew', at: back ? null : TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, { ...me(), pl: book.at(0) }], ...[...crewmates].filter(([id]) => id !== from).map(([id, w]) => [id, { u: w.u, name: w.name, sprite: w.sprite, pl: book.at(id) }])] });
+    NET.all({ k: 'new', id: from, u: n.u, name: n.name, sprite: n.sprite }, from);
+  }
   NET.on.peer = () => {}; // a guest counts as here once it says hello
-  NET.on.leave = (id) => { dropMate(id); NET.all({ k: 'gone', id }); };
+  NET.on.open = () => { book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); }; // my room is open: until friends come, I run the place I am in
+  NET.on.leave = (id) => { dropMate(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); };
   NET.on.msg = (from, m) => {
     if (NET.isHost) {
-      const q = mates.get(from);
-      if (m.k === 'hello' && !q) {
-        addMate(from, m); const n = mates.get(from);
-        NET.send(from, { k: 'crew', at: TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, { ...me(), u: '' }], ...[...mates].filter(([id]) => id !== from).map(([id, w]) => [id, { name: w.name, sprite: w.sprite }])] });
-        NET.all({ k: 'new', id: from, name: n.name, sprite: n.sprite }, from); lateEnc.add(from); return;
-      }
-      if (!q) return;
-      if (m.k === 'p') { const far = q.away; readMate(q, m); if (!q.away && (far || lateEnc.has(from))) { if (lateEnc.delete(from) && PLACE.arena) { NET.send(from, ENCOUNTER.pack()); ADMIRAL.welcome(from); } BREAKS.forEach((o, i) => { if (o.gone) NET.send(from, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); } } // l = it is already broken, for so many milliseconds more
-      if (q.away && !['look', 'p', 'buy', 'unbuy'].includes(m.k)) return; // its blows belong to the place it is leaving
+      const q = crewmates.get(from); if (!q) { if (m.k === 'hello') welcome(from, m); return; } q.heard = performance.now();
+      if (m.k === 'p') { if (m.pl !== book.at(from)) return; q.foes = Array.isArray(m.e) ? m.e : null; delete m.e; delete m.k; q.raw = m; q.fresh = true; if (mates.has(from)) { readMate(q, m); if (q.foes && ZONE.keep === from) readEnemies(q.foes); } else { q.hp = num(m.h, 0, 1e6); q.maxHp = num(m.H, 1, 1e6, 1); q.lv = num(m.lv, 1, 9999, 1); q.bounty = num(m.bo, 0, 1e10); q.state = m.s === 'dead' ? 'dead' : 'move'; } return; }
+      if (m.k === 'at') { const pl = m.pl == null ? null : cut(m.pl, 40); if (pl == null || PLACES.has(pl)) moved(from, pl); return; }
+      if (m.z != null) return passOn(from, m);
       if (m.k === 'look') { q.sprite.look = m.look && typeof m.look === 'object' ? m.look : q.sprite.look; NET.all({ k: 'look', id: from, look: q.sprite.look }, from); }
-      if (m.k === 'shot') { ghostShot(m); NET.all(m, from); }
-      if (['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk'].includes(m.k)) { friendFx(from, m); NET.all({ ...m, id: from }, from); }
-      if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); showHurt(e.id, d); NET.all({ k: 'hurt', i: e.id, d, by: from }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from, cleanSt(m.st)); }
-      if (m.k === 'adm') ADMIRAL.message(m, from);
-      if (m.k === 'parry') { const e = enemyBy(m.i); if (e && e.def.figure) ADMIRAL.parried(e, from); else if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
-      if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20));
-      if (m.k === 'rest' || m.k === 'bell') onAsk(m.k);
-      if (m.k === 'shop' && atCounter(m.s)) { const T = shopNow(m.s); if (T) showStock(T, from); } if (m.k === 'buy') onBuy(from, m); if (m.k === 'unbuy') { const s = SHOPS.giveBack(MARKET, cut(m.r, 40)); if (s) { saveNow(); showStock(SHOPS.fresh(MARKET, s, Date.now(), LORE)); } }
+      if (m.k === 'shop' && SHOPS.get(m.s) && book.at(from) === m.s) { const T = shopNow(m.s); if (T) showStock(T, from); } if (m.k === 'buy') onBuy(from, m); if (m.k === 'unbuy') { const s = SHOPS.giveBack(MARKET, cut(m.r, 40)); if (s) { saveNow(); showStock(SHOPS.fresh(MARKET, s, Date.now(), LORE)); } }
       return;
     }
-    if (m.k === 'go') { follow(cut(m.to, 40), m.at == null ? null : cut(m.at, 40)); return; }
-    if (m.k === 'crew' && Array.isArray(m.at)) { hostAt = cut(m.at[0], 40); if (hostAt !== PLACE.id) follow(hostAt, m.at[1] == null ? null : cut(m.at[1], 40)); }
-    if (m.k === 'enc' && together()) ENCOUNTER.read(m); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m); if (m.k === 'crew') askAgain();
-    if (!together() && !['crew', 'new', 'gone', 'look', 'say2'].includes(m.k)) return;
-    if (m.k === 's') { if (m.w !== PLACE.id) return; if (Array.isArray(m.p)) for (const [id, d] of m.p) if (id !== NET.id && mates.has(id)) readMate(mates.get(id), d); readEnemies(m.e); }
-    if (m.k === 'crew' && Array.isArray(m.list)) for (const [id, d] of m.list) addMate(id, d);
-    if (m.k === 'new') addMate(m.id, m);
-    if (m.k === 'gone') dropMate(m.id);
-    if (m.k === 'look') { const q = mates.get(m.id == null ? 0 : m.id); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
-    if (m.k === 'shot') ghostShot(m);
-    if (['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk'].includes(m.k)) friendFx(m.id == null ? 0 : m.id, m);
-    if (m.k === 'adm') ADMIRAL.message(m, 0);
-    if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit));
-    if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
-    if (m.k === 'say2') toast(cut(m.t, 80));
-    if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); const b = Array.isArray(m.b) ? m.b.find((q) => Array.isArray(q) && q[0] === NET.id) : null; killEnemy(e, b ? num(b[1], 0, e.def.bounty || 0) : 0); } } // everyone gets their own loot, and the bounty they earned
-    if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
+    if (m.z != null) { if (m.z === PLACE.id && !TRAVEL.on) local(loc(m.id), m); return; }
+    if (m.k === 's') { if (m.w !== PLACE.id || TRAVEL.on) return; if (Array.isArray(m.p)) for (const [id, d] of m.p) { const q = mates.get(loc(id)); if (q) readMate(q, d); } if (m.e) readEnemies(m.e); return; }
+    if (m.k === 'zone') { if (!TRAVEL.on) onZone(m); return; } if (m.k === 'who') return readWho(m.L);
+    if (m.k === 'crew') { if (Array.isArray(m.list)) for (const [id, d] of m.list) addMate(loc(id), d, true); try { sessionStorage.setItem('mds.was', NET.code); } catch (e) {} askAgain(); const to = Array.isArray(m.at) ? cut(m.at[0], 40) : null; if (to && to !== PLACE.id && PLACES.has(to)) travel(to, m.at[1] == null ? null : cut(m.at[1], 40), true); else arrived(); toast(`You sail with ${[...crewmates.values()].map((q) => q.name).join(', ')}.`); return; }
+    if (m.k === 'new') addMate(loc(m.id), m); if (m.k === 'gone') dropMate(loc(m.id)); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m);
+    if (m.k === 'look') { const q = crewmates.get(loc(m.id == null ? 0 : m.id)); if (q && m.look && typeof m.look === 'object') q.sprite.look = m.look; }
   };
-  NET.on.end = (why) => { hostAt = null; if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true);  STALL.clear(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); mates.clear(); lastPos = null; wiped = false; for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+  NET.on.end = (why) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); if (player.ride != null) rideOff(); mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; if (!why) try { sessionStorage.removeItem('mds.was'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
   // ---- drawing friends ----
   function renderMate(q, now) {
@@ -1599,24 +1645,24 @@
   }
   let partyHTML = '';
   function renderParty() {
-    const h = !NET.online ? '' : `<div class="rm">Room <b>${NET.code}</b></div>` + [...mates.values()].map((q) => `<div class="pm"><span>${esc(q.name)} <small>${berry(q.bounty)}</small></span><div><i style="width:${q.state === 'dead' ? 0 : Math.round(100 * clamp(q.hp / q.maxHp, 0, 1))}%"></i></div></div>`).join('');
+    const h = !NET.online ? '' : `<div class="rm">Room <b>${NET.code}</b></div>` + [...crewmates.values()].map((q) => `<div class="pm${mates.has(q.id) ? '' : ' far'}"><span>${esc(q.name)} <small>${mates.has(q.id) ? berry(q.bounty) : esc(placeName(q.place))}</small></span><div><i style="width:${q.state === 'dead' ? 0 : Math.round(100 * clamp(q.hp / q.maxHp, 0, 1))}%"></i></div></div>`).join('');
     if (h !== partyHTML) { partyHTML = h; $('#party').innerHTML = h; }
   }
 
   // ---- the online menu ----
   let netNote = '', netCode = '';
-  async function goHost() { netNote = 'Opening a room…'; renderMenu(); try { await NET.host(ON.maxPirates); netNote = ''; rescale(); toast(`Room ${NET.code} is open. Send the code or the link to your friends.`); } catch (e) { netNote = e.message; } if (menu.open === 'online') renderMenu(); }
+  async function goHost() { netNote = 'Opening a room…'; renderMenu(); try { await NET.host(ON.maxPirates); netNote = ''; toast(`Room ${NET.code} is open. Send the code or the link to your friends.`); } catch (e) { netNote = e.message; } if (menu.open === 'online') renderMenu(); }
   async function goJoin(code) {
     const c = NET.cleanCode(code); netCode = c; netNote = 'Looking for the room…'; if (menu.open === 'online') renderMenu();
     try {
       await NET.join(c); netNote = ''; STALL.clear(); for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; projectiles.length = 0; if (Math.hypot(player.x - spawnPoint.x, player.y - spawnPoint.y) < 20) toSpawn();
-      NET.send(0, { k: 'hello', ...me() }); history.replaceState(null, '', '?room=' + NET.code); menu.stack = []; if (menu.open) closeMenu(); return true;
+      let was = ''; try { was = sessionStorage.getItem('mds.was') || ''; } catch (e) {} mates.clear(); crewmates.clear(); ZONE.keep = null; ZONE.n = 1; ZONE.fed = false; NET.send(0, { k: 'hello', ...me(), pl: PLACE.id, back: was === c ? 1 : 0 }); history.replaceState(null, '', '?room=' + NET.code); menu.stack = []; if (menu.open) closeMenu(); return true;
     } catch (e) { netNote = e.message; if (e.version > NET.VERSION && !sessionStorage.getItem('mds.fresh' + e.version)) { sessionStorage.setItem('mds.fresh' + e.version, 1); netNote = 'Getting the newest version…'; renderMenu(); await fetch(location.pathname, { cache: 'reload' }).catch(() => {}); saveNow(); location.href = location.pathname + '?room=' + c; return false; } if (menu.open === 'online') renderMenu(); else toast(e.message); return false; }
   }
   async function copy(text, said) { try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { netNote = text; renderMenu(); toast('Copy the text shown in the menu.'); } }
   function onlineMenu() {
     const note = netNote ? `<p class="netnote">${esc(netNote)}</p>` : '';
-    if (NET.online) return { title: 'Online room', html: `<div class="roomcode">${NET.code}</div><p class="hint">${NET.isHost ? 'You are the host: keep this page open, the island runs on your machine.' : 'You are a guest. If the host leaves, you go on alone.'} Up to ${ON.maxPirates} pirates.${NET.relayed ? ' Your networks do not allow a direct line, so the game passes through a relay: movements can be a little less smooth.' : ''}</p>${note}<div class="crew"><div>${esc(PC.name)} <small>you${NET.isHost ? ' · host' : ''}</small></div>${[...mates.values()].map((q) => `<div>${esc(q.name)} <small>${berry(q.bounty)}${q.id === 0 ? ' · host' : ''}</small></div>`).join('')}</div>`,
+    if (NET.online) return { title: 'Online room', html: `<div class="roomcode">${NET.code}</div><p class="hint">${NET.isHost ? 'You are the host: keep this page open, the crew meets on your machine. Your own pirate can go anywhere.' : 'You are a guest. If the host leaves, you go on alone.'} Everybody can be in a different place. Up to ${ON.maxPirates} pirates.${NET.relayed ? ' Your networks do not allow a direct line, so the game passes through a relay: movements can be a little less smooth.' : ''}</p>${note}<div class="crew"><div>${esc(PC.name)} <small>you${NET.isHost ? ' · host' : ''} · ${esc(PLACE.name)}</small></div>${[...crewmates.values()].map((q) => `<div>${esc(q.name)} <small>${berry(q.bounty)}${q.host ? ' · host' : ''} · ${esc(placeName(q.place))}</small></div>`).join('')}</div>`,
       items: [MI('Copy the invite link', () => copy(NET.link(), 'Link copied. Send it to your friends.')), MI('Copy the code', () => copy(NET.code, 'Code copied.')), MI('Leave the room', () => NET.leave()), MI('Back', () => closeMenu())] };
     if (NET.busy) return { title: 'Play online', html: note, items: [MI('Cancel', () => { NET.leave(); netNote = ''; renderMenu(); })] };
     return { title: 'Play online', html: `<p class="hint" style="margin-top:0">Explore and fight on the same island, each with your own pirate. Items and Berry you find stay yours. Up to ${ON.maxPirates} pirates.</p>${PC.missing ? '<p class="netnote">You have no saved pirate yet: you would play with a test character.</p>' : ''}${note}<label class="joinrow">Room code <input id="roomin" maxlength="${NET.CODE_LEN}" value="${esc(netCode)}" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label>`,
@@ -1643,7 +1689,7 @@
     if (head && head.sprite) Object.assign(lk, head.sprite); else if (!head && ['bandana', 'tricorn', 'wide', 'headband', 'goggles'].includes(PC.look.acc)) lk.acc = 'none';
     if (body && body.sprite) { Object.assign(lk, { clothHex: undefined, trimHex: undefined }, body.sprite); if (!body.sprite.clothHex) lk.clothHex = undefined; } else lk.clothes = 'wrap', lk.clothHex = '#3a2a1a';
     if (legs && legs.sprite) Object.assign(lk, legs.sprite);
-    const said = JSON.stringify(lk); if (said === lookSaid) return; lookSaid = said; playerSprite.look = lk; tell({ k: 'look', look: lk }); // drinking a tonic or taking a coin does not change how you look: nothing to repaint, nothing to tell
+    const said = JSON.stringify(lk); if (said === lookSaid) return; lookSaid = said; playerSprite.look = lk; if (NET.online) NET.all({ k: 'look', look: lk }); // drinking a tonic or taking a coin does not change how you look: nothing to repaint, nothing to tell
   }
   const dirOf = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 1 : 3) : (s > 0 ? 0 : 2); };
   function drawChar(s, x, y, o, fx = {}) {
@@ -1840,7 +1886,7 @@
     return true;
   }
   // ----- the Full Dragon (azure.js). fx = the pictures that belong to the body; what flies away from it lives in AZURE.BL and EFX -----
-  const carrier = (p) => (p.ride === (NET.id ?? 0) && p !== player ? player : mates.get(p.ride));
+  const carrier = (p) => (p.ride === 0 && p !== player ? player : mates.get(p.ride));
   const hairHex = (s) => (s.race === 'lunarian' || s.race === 'seraphim' ? '#f2f0ea' : CC.LOOK.hairColor[(s.look || {}).hairColor] || '#2a2a2a'); // the mane
   function seiryu(p, s, o, fx, clip, now, S) {
     const atk = p.state === 'attack', m = p.move, tt = now / 1000, hak = p.haki > 0, lv = resLv(p), X = FUL.fly, spd = Math.hypot(p.vx || 0, p.vy || 0), z = p.z || 0, air = clamp(z / 10, 0, 1), mine = atk && m && (AZURE.MOVES[clip] || /^az:/.test(clip || '')), dt = clamp((now - (p.azN || now)) / 1000, 0, .05), cam = [camX, camY]; p.azN = now; if (p.swim) return false;
@@ -2398,7 +2444,7 @@
         MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => { closeMenu(); LV().open('sheet'); }),
         MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
         MI(`Wanted poster <small>${berry(p.bounty)}</small>`, () => openMenu('wanted', true)),
-        MI(NET.online ? `Online room <small>${NET.code} · ${mates.size + 1} pirate${mates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
+        MI(NET.online ? `Online room <small>${NET.code} · ${crewmates.size + 1} pirate${crewmates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
         MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; localStorage.removeItem(SAVE); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI(`Camera shake: ${shakeOn ? 'on' : 'off'}`, () => { shakeOn = shakeOn ? 0 : 1; try { localStorage.setItem('mds.shake', shakeOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Key hints on screen: ${['none', 'short', 'all'][hintSet]}`, () => { hintSet = (hintSet + 2) % 3; try { localStorage.setItem('mds.hints', hintSet); } catch (e) {} drawPrompts(); renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu(); case 'hermit': return hermitMenu(); case 'wren': return wrenMenu(); case 'dunbo': return dunboMenu(); case 'stele': { const q = TRIAL.stone; return { title: q.name, html: `<p style="font-size:20px;line-height:1.4">${q.text}</p>`, items: [MI('Leave', () => closeMenu())] }; }
@@ -2510,9 +2556,9 @@
     netFrame();
   }
   function worldStep() {
-    for (const e of [...enemies]) if (NET.isGuest) followEnemy(e, STEP); else { updateEnemy(e, STEP); if (e.alive) keepIn(e); }
+    for (const e of [...enemies]) if (!keeps()) followEnemy(e, STEP); else { updateEnemy(e, STEP); if (e.alive) keepIn(e); }
     for (const q of mates.values()) followMate(q, STEP);
-    if (NET.isHost) checkWipe(STEP);
+    if (NET.online && keeps()) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
     ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); groveTick(STEP); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
@@ -2556,7 +2602,7 @@
   function mend() { for (const o of BREAKS) if (o.gone) { const b = [player, ...mates.values(), ...enemies.filter((e) => e.alive)].some((q) => Math.hypot(q.x - o.x, q.y - o.y) < o.r + (q.r || 6) + 2); if (b) { o.gone = 1; continue; } /* somebody stands there: it comes back by itself once they step away */ o.gone = 0; obstacles.push(o); } tell({ k: 'mend' }); }
   ENCOUNTER.init({ on: (now, was) => ADMIRAL.onState(now, was), place: () => PLACE, obstacles, bodies: () => [player, ...enemies.filter((e) => e.alive)], tell, sound: (k) => { tone(k === 'shut' ? 180 : 420, .5, 'sawtooth', .05, k === 'shut' ? 260 : -200); noise(.35, .07, 1800); } });
   // the Admiral of Light borrows these (admiral.js, admiral-view.js, admiral-sound.js)
-  const LEND = { crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], key: (id) => (!id ? KEY : mates.has(id) ? mates.get(id).u : null), nameOf: (id) => (!id ? PC.name : mates.has(id) ? mates.get(id).name : ''), whisper: (id, m) => NET.send(id, m), flasks: giveFlasks, back: () => { respawn(false); player.face = -Math.PI / 2; player.lock = null; player.move = null; }, player, host: () => !NET.isGuest, tell: (m) => { if (NET.isGuest) NET.send(0, m); else tell(m); }, enemies: () => enemies, breaks: () => BREAKS, spawn: spawnEnemy, remove: (e) => { e.alive = false; const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); if (player.lock === e) player.lock = null; }, scale: enemyScale,
+  const LEND = { crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], key: (id) => (!id ? KEY : mates.has(id) ? mates.get(id).u : null), nameOf: (id) => (!id ? PC.name : mates.has(id) ? mates.get(id).name : ''), whisper, flasks: giveFlasks, back: () => { respawn(false); player.face = -Math.PI / 2; player.lock = null; player.move = null; }, player, host: keeps, tell: (m) => { if (keeps()) tell(m); else askKeeper(m); }, enemies: () => enemies, breaks: () => BREAKS, spawn: spawnEnemy, remove: (e) => { e.alive = false; const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); if (player.lock === e) player.lock = null; }, scale: enemyScale,
     party: () => [[0, player], ...mates].filter(([id, q]) => !id || (q.seen && !q.away)).map(([id, q]) => ({ id, x: q.x, y: q.y, vx: q.vx, vy: q.vy, face: q.face, r: q.r, hp: q.hp, maxHp: q.maxHp, state: q.state, t: q.t, move: q.move, lv: id ? q.lv : PROG.levelOf(prog), w: q.wb && q.wb.kind })), ranged: (q) => ['pistol', 'rifle', 'slingshot'].includes(q.w), wil: () => A0.wil,
     hit: (e, d, st) => hitPlayer(e, d, st), lightRes: () => ST.lightMul || 1, dazzle: (t) => { player.buffs.dazzle = { id: 'dazzle', t, speed: .72, atk: .75 }; if (player.lock) player.lock = null; }, floater, toast, shake: (v) => { shake = Math.max(shake, v); }, voice: () => { tone(520, .07, 'triangle', .035, 60); tone(640, .09, 'triangle', .03, -80, .08); }, near: (x, y) => clamp(1.25 - Math.hypot(x - player.x, y - player.y) / 520, 0, 1),
     clear: (a, b, c, d) => PLACES.clear(PLACE, a, b, c, d), stops: (x, y) => TILE[tileAt(x, y)].wall || obstacles.some((o) => o.r >= 9 && !o.gone && o.kind !== 'mirror' && Math.hypot(x - o.x, y - o.y) < o.r + 1), ground: (x, y) => !!TILE[tileAt(x, y)].walk, wet: (x, y) => !!TILE[tileAt(x, y)].water, solids: (x, y, r) => obstacles.filter((o) => o.r > 6 && Math.hypot(x - o.x, y - o.y) < r + o.r),
@@ -2577,5 +2623,5 @@
   else toast(`Welcome ${PLACE.id === 'dawn' ? 'to Dawn Island' : 'back to ' + PLACE.name}, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
   invited();
   requestAnimationFrame(frame);
-  window.__game = { mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
+  window.__game = { crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
 }
