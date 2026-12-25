@@ -1,5 +1,5 @@
 // Mare dei Sogni — how every piece of equipment looks on a body. One entry for every item that can be worn or held: nothing is worn without being seen.
-// Nothing here draws. wear-art.js dresses the ordinary pirate, figure-wear.js the painted figures, and the bodies of Gear 4 and Gear 5 (bound.js, snake.js, nika.js) ask wear-art.js for what hangs on them: all of them read this list, so a thing looks the same everywhere.
+// Nothing here draws. wear-art.js dresses the pirate; the bodies that are painted elsewhere (Gear 4 and Gear 5: bound.js, snake.js, nika.js; the hybrids: leopard.js, dragon.js) wear the same clothes and ask wear-art.js for what hangs on them: all of them read this list, so a thing looks the same everywhere.
 // An outfit is a row of eight item ids, always in the order of SLOTS. That row is all that travels between friends: each machine dresses the others by itself.
 // To add an item: write it in items.js (or materials.js, treasure-data.js), then give it a line here. tools/check_wear.js complains about whoever is missing, and about two things that look the same.
 'use strict';
