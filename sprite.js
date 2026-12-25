@@ -33,14 +33,39 @@ window.PX = (() => {
       const px = this.px, c = this.ink; if (c >>> 24 < 255) { for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = lay(c, px[i]); return; }
       for (; y < Y; y++) for (let i = y * W + x, e = y * W + X; i < e; i++) px[i] = c;
     }
+    // one row of a picture 48 pixels wide (its first pixel is src[o]) on the rows y … y + n - 1. d = where the picture begins, counted from x; f = -1: seen in a mirror; s = size of a pixel
+    line(src, o, x, d, f, s, y, n) {
+      y += this.oy; let a = y < 0 ? 0 : y, b = Math.min(this.h, y + n); const N = Math.ceil(W * s - .5), W2 = this.w, px = this.px; x += this.ox; let lo = W2, hi = -1; if (a >= b) return;
+      for (let i = 0; i < N; i++) { const v = src[o + (s === 1 ? i : Math.floor((i + .5) / s))]; if (!v) continue; const X = f > 0 ? x + d + i : x - d - 1 - i; if (X < 0 || X >= W2) continue; if (X < lo) lo = X; if (X > hi) hi = X; if (v >>> 24 === 255) for (let j = a; j < b; j++) px[j * W2 + X] = v; else { const c = soak(v); for (let j = a; j < b; j++) px[j * W2 + X] = lay(c, px[j * W2 + X]); } }
+      if (hi < 0) return; if (lo < this.x0) this.x0 = lo; if (hi >= this.x1) this.x1 = hi + 1; if (a < this.y0) this.y0 = a; if (b > this.y1) this.y1 = b;
+    }
+    // light and shadow: only where something has already been painted
+    over(x, y, w, h) { x += this.ox; y += this.oy; const W2 = this.w, px = this.px, c = this.ink, A = 255 - (c >>> 24), X = Math.min(W2, x + w), Y = Math.min(this.h, y + h); if (x < 0) x = 0; for (y = Math.max(0, y); y < Y; y++) for (let i = y * W2 + x, e = y * W2 + X; i < e; i++) { const d = px[i], a = d >>> 24; if (a) px[i] = a << 24 | ((c >>> 16 & 255) * a + (d >>> 16 & 255) * A + 255 >> 8) << 16 | ((c >>> 8 & 255) * a + (d >>> 8 & 255) * A + 255 >> 8) << 8 | (c & 255) * a + (d & 255) * A + 255 >> 8; } }
     veil(x, y, w, k) { const c = this.ink, m = (s) => (((c >>> s & 255) * (k + 1)) >> 8) << s; if (k <= 0) return; this.ink = m(24) | m(16) | m(8) | m(0); this.fillRect(x, y, w, 1); this.ink = c; } // a row covered only in part
   }
   const lay = (c, d) => { const k = 256 - (c >>> 24); return (c + (((d >>> 24) * k >> 8) << 24 | ((d >>> 16 & 255) * k >> 8) << 16 | ((d >>> 8 & 255) * k >> 8) << 8 | (d & 255) * k >> 8)) | 0; };
+  const soak = (v) => { const A = v >>> 24, k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; return (A << 24 | k(v >>> 16 & 255) << 16 | k(v >>> 8 & 255) << 8 | k(v & 255)) | 0; }; // a colour multiplied by its alpha
   // from a sheet to the pixels of a picture (there the colours are not multiplied by alpha). line = with the dark line around everything, flip = seen in a mirror
   const OUT = 0xff0d1116 | 0, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return a << 24 | u(16) << 16 | u(8) << 8 | u(0); };
   function develop(q, out, line, flip, clean) { // clean = the paper is already empty
     const px = q.px, W = q.w, H = q.h, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); if (!clean) out.fill(0);
     for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
+  }
+  // ---------- an easel ----------
+  // The forms of Neko, Gura and Seiryu paint a whole body in memory, on a sheet much bigger than the body (px). Only the part with something on it goes on a canvas, with two empty pixels around it (for pictures that are stretched or turned),
+  // on the smallest paper that holds it: the browser copies the whole canvas every time it is used.
+  class Easel {
+    constructor(w, h) { this.w = w; this.h = h; this.im = new ImageData(w, h); this.px = new Uint32Array(this.im.data.buffer); this.papers = [[68, 88], [128, 108], [w, h]].map(([a, b]) => ({ a: Math.min(a, w), b: Math.min(b, h), g: null })); this.c = null; this.x = this.y = this.a = this.b = 0; }
+    // tint = a colour over everything
+    hang(tint, sheet) {
+      const { w, h, px } = this; let x0 = w, x1 = 0, y0 = h, y1 = 0; if (sheet) { x0 = sheet.x0; x1 = sheet.x1; y0 = sheet.y0; y1 = sheet.y1; } else for (let y = 0; y < h; y++) { const r = y * w; let l = 0; while (l < w && !px[r + l]) l++; if (l === w) continue; let e = w; while (!px[r + e - 1]) e--; if (y < y0) y0 = y; y1 = y + 1; if (l < x0) x0 = l; if (e > x1) x1 = e; }
+      if (x1 <= x0 || y1 <= y0) { this.a = 0; return this; } x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w, x1 + 2); y1 = Math.min(h, y1 + 2); const a = x1 - x0, b = y1 - y0, p = this.papers.find((q) => q.a >= a && q.b >= b), g = p.g || (p.g = paper(p.a, p.b));
+      if (sheet) { px.fill(0); for (let y = y0; y < y1; y++) for (let i = y * w + x0, e = y * w + x1; i < e; i++) { const v = sheet.px[i]; px[i] = !v || v >>> 24 === 255 ? v : plain(v); } }
+      g.putImageData(this.im, -x0, -y0, x0, y0, a, b); if (tint) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, a, b); g.globalCompositeOperation = 'source-over'; } this.c = g.canvas; this.x = x0; this.y = y0; this.a = a; this.b = b; return this;
+    }
+    // x, y = where the corner of the whole sheet lies, s = size of a pixel
+    show(ctx, x, y, s = 1) { if (this.a) ctx.drawImage(this.c, 0, 0, this.a, this.b, x + this.x * s, y + this.y * s, this.a * s, this.b * s); }
+    copy(g) { g.clearRect(0, 0, this.w, this.h); this.show(g, 0, 0); } // for the echoes: the whole sheet as it is now
   }
   // ---------- a shelf ----------
   // Keeps what has been painted. When it is full, what nobody has asked for in a long time goes away and the rest stays: emptying it all at once made everything be painted again in the same second.
@@ -294,8 +319,8 @@ window.PX = (() => {
     if (side && !ps.l) lh = [shL[0] - sw * 2, shL[1] + L.armLen];
     const wAng = ps.ang == null ? 78 : (back ? 180 - ps.ang : ps.ang), dual = kind === 'katana2' || kind === 'katana3';
 
-    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { hair: lk.hair, hx, hw, hh, hy: headTop, cx, tx, ty: torsoTop, tw, th: L.torsoH, tw0: L.tw, legLen: L.legLen, back, side, hc, ec, fem, pants, shoe, lw: L.lw, skin, sleeve: O ? O.body.arm || (O.body.sleeve && O.body.base) || O.body.c : cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, sleeveLen: O ? O.body.sleeve : { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw, O }; }
-    const k = O && { O, kind, tx, ty: torsoTop, tw, th: L.torsoH, cx, fcx, hx, hy: headTop, hw, hh, legTop, gy, lw: L.lw, side, back, front: !side && !back, near: side ? (dir === 3 ? 'w' : 'o') : null, belly: L.belly ? 1 : 0, bust, fem, skin, skinD, pants, t, lean, go: going, shook: s.shook, onBack: g4 || !!s.bk, low: !!s.bk, hatOff: s.hatOff,
+    if (PB) { PB.sh = { R: shR, L: shL }; const cl = lk.clothes; PB.hip = [fcx + (side ? 1 : back ? -2 : 2), legTop + 1]; PB.look = { hair: lk.hair, hx, hw, hh, hy: headTop, cx, tx, ty: torsoTop, tw, th: L.torsoH, tw0: L.tw, legLen: L.legLen, back, side, hc, ec, fem, pants, shoe, lw: L.lw, skin, sleeve: O ? O.body.arm || (O.body.sleeve && O.body.base) || O.body.c : cl === 'shirt' ? '#e8e4d8' : cl === 'rags' ? '#8a7552' : cc, hung: !!s.hung, iron: !!s.iron, sleeveLen: O ? O.body.sleeve : { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[cl] ?? 4, aw: L.aw, O }; }
+    const k = O && { O, kind, tx, ty: torsoTop, tw, th: L.torsoH, cx, fcx, hx, hy: headTop, hw, hh, legTop, gy, lw: L.lw, side, back, front: !side && !back, near: side ? (dir === 3 ? 'w' : 'o') : null, belly: L.belly ? 1 : 0, bust, fem, skin, skinD, pants, t, lean, go: going, shook: s.shook, onBack: g4 || !!s.bk, low: !!s.bk, hung: !!s.hung, iron: !!s.iron, hatOff: s.hatOff,
       armW: o.limbs ? Math.max(3, L.aw) : L.aw, trail: o.trail != null ? o.trail : going ? Math.min(5, Math.round((mo.v || 0) / 32)) : p === 'jump' || p === 'fall' ? 1 : p === 'attack' ? 2 : 0, sway: going && !side ? Math.round(Math.sin((mo.c || 0) * Math.PI * 2) * .8) : 0, air: p === 'fall' ? 1 : 0,
       fill: (c) => { P(tx, torsoTop, tw, L.torsoH, c); if (L.belly) P(tx - (side ? 0 : 1), torsoTop + 5, tw + 2, L.torsoH - 6, c); }, row: (i, c) => { const b = L.belly && i > 4 ? 1 : 0; P(tx - (side ? 0 : b), torsoTop + i, tw + b * 2, 1, c); } };
     if (k && PB) Object.assign(PB.look, WA.limbs(O)); if (k) { WA.lend(BRUSH); if (s.bk) part('backW'); WA.rear(k); if (s.bk) part('torsoB'); } // s.bk: a body that is painted elsewhere wants what crosses the back as a piece of its own (Gear 5)
@@ -801,5 +826,5 @@ window.PX = (() => {
   // Everything that glides toward a value while it is drawn (the camera, a body that changes, a wall that lets you see through) was tuned at 60 pictures a second. pace = how many sixtieths have passed since the last picture, set by game.js: ease(k) is the same glide on every screen
   let pace = 1; const ease = (k) => (pace === 1 ? k : 1 - (1 - k) ** pace);
 
-  return { ICONS, get pace() { return pace; }, set pace(v) { pace = v; }, ease, W, H, parts, paint, place, stand, draw, pen, Shelf, icon, weaponIcon, thumb, shade, layout };
+  return { ICONS, get pace() { return pace; }, set pace(v) { pace = v; }, ease, W, H, Sheet, Easel, parts, paint, place, stand, draw, pen, Shelf, icon, weaponIcon, thumb, shade, layout };
 })();
