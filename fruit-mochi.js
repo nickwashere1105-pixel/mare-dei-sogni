@@ -6,7 +6,7 @@
   const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr';
   // ---------- numbers ----------
   const JAB = { wu: .14, act: .1, rec: .22, m: .85, stag: 8, stam: 10, knock: 14, lunge: 10, arc: 44 };
-  // the hook: shorter and wider than the jab. It sweeps from one side to the other (sweep, arc), and the drawing follows the hitbox
+  // the hook: shorter than the jab. The arm swings out to one side (sweep) and curves in on whoever you are after; arc = what it can catch on the way
   const HOOK = { wu: .16, act: .12, rec: .24, m: .95, stag: 12, stam: 11, knock: 20, lunge: 10, arc: 150, sweep: 1, jetBlow: 1 }, HOOK_REACH = 46;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
@@ -16,10 +16,24 @@
     if (kind !== 'light') return null; // the other blows are still to be shown: they stay as the weapon has them
     const w = p.wb.kind, more = bare(w) ? 0 : Math.max(0, p.wb.range - HAND), atk = bare(w) ? undefined : Math.max(W.handAtk(1.24), Math.round(p.wb.atk * 1.1));
     // x travels with the pirate, so that a friend draws the arm just as long. The hook swings the arm that holds the weapon; empty-handed it is the other one
-    if (p.combo % 2) { const reach = HOOK_REACH + more; return { cast: bare(w) ? 'mochihookl' : 'mochihookr', mv: { ...HOOK, range: reach, x: [reach] }, atk }; }
+    // its x also says where it is going, seen from the pirate: the enemy it is after, or straight ahead with nobody in reach
+    if (p.combo % 2) {
+      const reach = HOOK_REACH + more, foe = quarry(p, reach, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x);
+      const x = foe ? [reach, foe.x - p.x, foe.y - p.y] : [reach, Math.cos(p.face) * reach, Math.sin(p.face) * reach];
+      return { cast: bare(w) ? 'mochihookl' : 'mochihookr', mv: { ...HOOK, range: reach, x, foe }, atk };
+    }
     const gun = !!p.wb.prof.ranged, reach = gun ? GUN_REACH : REACH + more;
     return { cast: 'mochijab', mv: { ...JAB, arc: gun ? 26 : JAB.arc, range: reach, x: [reach] }, atk };
   }
+
+  // who the hook is after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
+  function quarry(p, reach, W) {
+    const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
+    let best = null, near = 1e9; for (const t of list) { const off = Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - p.y, t.x - p.x) - p.face), Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.face))), d = Math.hypot(t.x - p.x, t.y - p.y); if (gets(t) && off < 1.75 && d + off * 16 < near) { near = d + off * 16; best = t; } }
+    return best;
+  }
+  // while the arm is out it stays on them, though they move and you step in (x goes to the friends too)
+  function tick(p) { const m = p.move; if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
   function world(W) {
@@ -101,18 +115,17 @@
   }
   // the same pirate with nothing to hold: the weapons (the first three things worn) are not slung on the back either, they are out at the end of the arm
   function emptyHanded(s) { const w = s.look && s.look.wear; return { ...s, weapon: 'unarmed', stow: null, look: w ? { ...s.look, wear: w.map((v, i) => (i < 3 ? 0 : v)) } : s.look }; }
-  // the eight drawings of the hook. turn = where the fist is on the sweep: share of the arc from its start (below 0: cocked further back, above 1: carried past the end)
-  // while it hits (1 to 2) each drawing stands where the hitbox has arrived by then, the same sum as swept() in game.js
-  const swept = (k) => Math.min(1, .3 + k * .85);
+  // the eight drawings of the hook. off = how far to the side of the target the fist is (radians, below 0: the side it starts from) · at = how far out, in shares of the way to the target
+  // it is on the target from the first drawing of the blow: the sweep of game.js catches them early and the game stops on that drawing
   const SWINGS = [
-    { until: .4, turn: -.05, at: .3, root: 6, neck: 6, fist: 6, sag: 0, crust: 0 },
-    { until: .7, turn: -.22, at: .42, root: 7, neck: 6, fist: 8, sag: 1, crust: 1 },
-    { until: 1, turn: -.3, at: .5, root: 8, neck: 6, fist: 9, sag: 1, crust: 2 },
-    { until: 1.33, turn: swept(.33), at: 1, root: 7, neck: 3.5, fist: 8, sag: 2, crust: 2, long: 1.2, trail: 1 },
-    { until: 1.66, turn: swept(.66), at: 1, root: 7, neck: 3, fist: 9, sag: 2, crust: 2, long: 1.2, trail: 1 },
-    { until: 2.15, turn: swept(1), at: 1, root: 7, neck: 3, fist: 9, sag: 3, crust: 2, flat: .7, burst: 1 },
-    { until: 2.55, turn: 1.14, at: .8, root: 7, neck: 3.5, fist: 8, sag: 9, crust: 1, strands: 2 },
-    { until: 3.1, turn: 1.05, at: .34, root: 5, neck: 5, fist: 5, sag: 3, crust: 0, strands: 1 },
+    { until: .4, off: -1.3, at: .45, root: 6, neck: 6, fist: 6, sag: 0, crust: 0 },
+    { until: .7, off: -1.75, at: .55, root: 7, neck: 6, fist: 8, sag: 1, crust: 1 },
+    { until: 1, off: -2, at: .65, root: 8, neck: 6, fist: 9, sag: 1, crust: 2 },
+    { until: 1.25, off: -.22, at: 1.03, root: 7, neck: 3.5, fist: 8, sag: 1, crust: 2, long: 1.2, trail: 1 },
+    { until: 1.6, off: 0, at: 1, root: 7, neck: 3.5, fist: 9, sag: 1, crust: 2, flat: .7, burst: 1 },
+    { until: 2.15, off: .08, at: .98, root: 7, neck: 3.5, fist: 9, sag: 3, crust: 2, flat: .8, burst: 1 },
+    { until: 2.55, off: -.15, at: .72, root: 7, neck: 3.5, fist: 8, sag: 8, crust: 1, strands: 2 },
+    { until: 3.1, off: -.4, at: .34, root: 5, neck: 5, fist: 5, sag: 3, crust: 0, strands: 1 },
   ];
   function body(ctx, p, look, o, fx, clip, now, S, W) {
     const m = p.move; if (p.state !== 'attack' || !m || !mine(clip) || p.swim || p.gear) return false;
@@ -129,8 +142,11 @@
     // where the fist is, where the arm bends and which way the fist points
     let ex, ey, bx, by, a;
     if (hook) {
-      const sign = HOOK.sweep * (Math.cos(face) < -.1 ? -1 : 1), half = HOOK.arc * Math.PI / 360, at = face + sign * half * (2 * D.turn - 1), len = D.at * reach;
-      ex = sx + Math.cos(at) * len; ey = sy + Math.sin(at) * len * .75; bx = sx + Math.cos(at - sign * .75) * len * .8; by = sy + Math.sin(at - sign * .75) * len * .6; a = at + sign * (D.flat ? 1.25 : .7); // the elbow trails behind the fist
+      const x = m.x || [], tx = X + (x[1] ?? Math.cos(face) * reach), ty = Y + (x[2] ?? Math.sin(face) * reach) - 18; // the chest of who is there
+      const sign = HOOK.sweep * (Math.cos(face) < -.1 ? -1 : 1), to = Math.atan2(ty - sy, tx - sx), far = Math.max(18, Math.hypot(tx - sx, ty - sy)), at = to + sign * D.off, len = D.at * far;
+      a = to + sign * (D.off * .4 + (D.until > 1 ? 1.15 : .4)); // at the end of the way the knuckles come in from the side
+      ex = sx + Math.cos(at) * len - Math.cos(a) * D.fist * .6; ey = sy + Math.sin(at) * len - Math.sin(a) * D.fist * .6;
+      bx = sx + Math.cos(at - sign * .8) * len * .85; by = sy + Math.sin(at - sign * .8) * len * .85; // the elbow goes out wide and trails behind the fist
     } else {
       const len = D.back ? -D.back : D.at * reach; a = face; ex = sx + Math.cos(a) * len; ey = sy + Math.sin(a) * len * .9; bx = (sx + ex) / 2; by = (sy + ey) / 2;
     }
@@ -160,6 +176,6 @@
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true, moves: [] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]) },
-    attack, world, hit, body,
+    attack, tick, world, hit, body,
   });
 })();
