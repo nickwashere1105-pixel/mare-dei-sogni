@@ -25,11 +25,11 @@
   // ================= the body =================
   // eight drawings for each cut: guard, back, high, over, strike, through, settle, guard. Moments: 1 = end of the wind-up, 2 = end of the blow
   const casts = {
-    opecut1: [[0, {}], [.45, { r: [1, 0], ang: -105, angL: -87, l: [-2, 8], lean: -2, crouch: 1, wide: 2 }], [.85, { r: [-3, -4], ang: -142, angL: -124, l: [3, 6], lean: -3, crouch: 2, wide: 3 }], [1, { r: [-2, -5], ang: -152, angL: -134, l: [3, 5], lean: -3, crouch: 2, wide: 3 }],
+    opecut1: [[0, {}], [.45, { r: [-3, 1], ang: -148, angL: -130, l: [-2, 8], lean: -2, crouch: 1, wide: 2 }], [.85, { r: [-7, -2], ang: -166, angL: -148, l: [3, 6], lean: -3, crouch: 2, wide: 3 }], [1, { r: [-8, -3], ang: -174, angL: -156, l: [3, 5], lean: -3, crouch: 2, wide: 3 }],
       [1.35, { r: [10, -1], ang: -30, angL: -12, l: [-4, 6], lean: 3, crouch: 2, wide: 5 }], [2, { r: [10, 8], ang: 55, angL: 73, l: [-6, 5], lean: 5, crouch: 3, wide: 6 }], [2.5, { r: [8, 9], ang: 78, angL: 96, l: [-5, 6], lean: 4, crouch: 3, wide: 5 }], [3, {}]],
     opecut2: [[0, {}], [.45, { r: [5, 9], ang: 105, angL: 123, l: [-4, 6], lean: 3, crouch: 3, wide: 4 }], [.85, { r: [-1, 9], ang: 148, angL: 166, l: [2, 6], lean: 1, crouch: 4, wide: 4 }], [1, { r: [-3, 8], ang: 162, angL: 180, l: [3, 5], lean: 0, crouch: 4, wide: 4 }],
       [1.35, { r: [10, 4], ang: 18, angL: 36, l: [-3, 6], lean: 3, crouch: 2, wide: 5 }], [2, { r: [11, -4], ang: -55, angL: -37, l: [-6, 6], lean: 2, crouch: 1, wide: 5 }], [2.5, { r: [7, -6], ang: -95, angL: -77, l: [-4, 7], lean: 0, crouch: 1, wide: 4 }], [3, {}]],
-    opecut3: [[0, {}], [.45, { r: [2, -4], ang: -92, angL: -74, l: [1, -3], lean: -2, crouch: 1, wide: 3 }], [.85, { r: [-1, -9], ang: -122, angL: -104, l: [-3, -8], lean: -4, crouch: 2, wide: 4, hop: 2 }], [1, { r: [-2, -10], ang: -138, angL: -120, l: [-4, -9], lean: -4, crouch: 1, wide: 4, hop: 4 }],
+    opecut3: [[0, {}], [.45, { r: [2, -4], ang: -92, angL: -74, l: [1, -3], lean: -2, crouch: 1, wide: 3 }], [.85, { r: [-4, -9], ang: -156, angL: -138, l: [-3, -8], lean: -4, crouch: 2, wide: 4, hop: 2 }], [1, { r: [-6, -9], ang: -172, angL: -154, l: [-4, -9], lean: -4, crouch: 1, wide: 4, hop: 4 }],
       [1.35, { r: [11, -2], ang: -18, angL: 0, l: [9, -1], lean: 5, crouch: 2, wide: 6, hop: 0 }], [2, { r: [10, 9], ang: 42, angL: 60, l: [8, 9], lean: 7, crouch: 6, wide: 7 }], [2.5, { r: [9, 9], ang: 48, angL: 66, l: [7, 9], lean: 6, crouch: 5, wide: 6 }], [3, {}]],
   };
 
