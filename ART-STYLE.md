@@ -66,6 +66,15 @@ What a fruit makes is drawn like everything else: whole drawings on big pixels, 
 - **Icons.** 9x9 letters, a dark edge, three tones: one thing only, the hand or the matter in action, seen at 18 pixels.
 - Cutscenes may use single pixels, with the same colours.
 
+## Big figures in the menus
+
+Where a menu is there to show a person or a thing, it uses fine pixels and a big figure (N). The world stays on 2x2 cells. bust.js paints the half figure of the creator on a sheet of 160x192, shown three times as big.
+
+- Few flat colours: each matter has its own colour, a light, a shade and a deep one. No gradients, no half transparent pixels.
+- Black does the drawing: a black line around every part, thicker upper eyelids, and big dark shapes in the hair on the side away from the light. The light comes from the upper left.
+- Faces look a little to the right. Eyes and brows carry the character; the nose is one shadow, the mouth one line.
+- Everything is built from the same choices as the small pirate (`WEAR.of`, `CC.LOOK`), so the two always match. Original faces only.
+
 ## Menus and HUD
 - (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters. Two grounds, each with its own ink (`ui.css`): wood has cream letters, paper has brown ones. A colour of the game that is written on paper goes through `ITEMS.ink`.
 - One look for all three of today (dark glass, casino blue, ship wood). Places, order and keys of the buttons stay.
