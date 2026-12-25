@@ -88,6 +88,34 @@ Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data
 - `nav.js`: how enemies find their way in places with walls, water or levels. One distance field per goal, shared by all enemies and kept until the goal changes tile; a second grid for wide bodies. `game.js`, section ENEMY AI, decides when to hunt, search and go home (`MIND`). Open ground like Dawn Island does not use it
 - `node tools/check_sabaody.js` checks the facts and the geography, `node tools/check_places.js` the shapes: everything reachable, no traps, room for giants, no enemy near an arrival
 
+## The ship of the crew
+One ship for everybody, docked at berth 55 of the Shipyard (`sab-yard`) or in the west cove of Dawn Island (`cove.js`). Walk up the gangplank: four places, `ship-deck`, `ship-cabin` (captain's quarters, chart room), `ship-mid` (crew quarters, galley, infirmary, armoury, one empty room), `ship-low` (storage, workshop, engine room, one empty hold).
+
+**Data, to change without touching the rules**
+- `materials.js`: groups, icons, where each material comes from (`from`), what it is used for (`uses`, read from the plans by itself). The materials are items like the others (`items.js`)
+- `ship-data.js`: colours, woods, lights; `UPGRADES` (what each tier costs, `does` = what the player reads, `gives` = the numbers read by `stats()`); `LOOK` (every choice outside), `FINISH` (floors, walls, lamps, windows, doors)
+- `ship-plan.js`: `PLACES`, `DECK` (the shape of the hull), `ROOMS`, `NOOK` (the private corners), `KINDS` (what an empty room can become), `RECIPES`, `FORGE`, `MEND`, `PERMS` and `RULES`, `COAT`, `PORTS`, `VOYAGE`, `KINGS` (the Sea Kings), `SMALL` and `GREAT` (contracts), `GATHER`, `FINDS`
+- `ship-furniture.js` (how a piece is painted), `ship-pieces.js` (the 121 pieces: name, room, size, cost, drawing). One more piece = one more `add(…)`
+
+**Rules and record**
+- `ship-core.js`: the record of a ship and everything that may happen to it. `run(record, who, request)` returns a new record, the answer and what has changed; it never touches the old one, so a refused request changes nothing. No pictures, no net, no clock of its own: `node tools/check_ship.js` plays thousands of random requests and counts every plank
+- `ship.js` (`CREWSHIP`): whose record is the true one. In a room it is the host's machine, wherever the host's pirate is. `ask(request, { pay, coin })`: what you pay leaves the bag together with a note (`pend`) in the same save; the host answers every number once and remembers the answer (`done`, `owed`); if the line drops the same question is asked again. Each machine keeps a copy of the last ships it has sailed with; `tip` and `trail` tell which copy is the later one
+- Only who is aboard gets all of the record, whoever stands in a harbour gets the outside, everybody else hears only that she has left or arrived
+- The private chest never leaves its own machine
+
+**Pictures**
+- `ship-side.js` the ship from the quay, `ship-deck.js` the open deck, `ship-rooms.js` the rooms below, `ship-berth.js` where she lies in a harbour (`SPOT`). All painted from the record; after a change only the visible place is painted again, a little in every frame
+
+**Windows**
+- `ship-builder.js` the outside, `ship-decor.js` the rooms, `ship-ui.js` the common wooden window, `ship-pages.js` its pages (stores, workshop, stove, medicine, captain's book, chart, engine, coating, contracts, equipment sets, corners), `tiny.js` the smallest letters
+
+**At sea**
+- `ship-voyage.js`: what a pirate notices of a voyage (doors, words, the strip with the seconds, the ship that slides along the pier). Time is measured by the clock of the machine that keeps the record
+- `ship-king.js` the Sea King (states, attacks, cannons, harpoon, reward), `ship-king-art.js` how it looks. Whoever runs the deck thinks for it, everybody decides alone whether they were hit
+- `ship-fx.js`: sounds and small gestures on board
+
+One more harbour = a line in `PORTS`, a line in `SPOT`, `SHIPBERTH.moor(…)` around the `make` of its place, and a door like `cove-ramp`.
+
 ## One Piece systems
 - `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
 - `combat-data.js` → `TEST_CHEST`: the chest near the start where every Devil Fruit can be tried and swapped. Set it to `false` to remove it

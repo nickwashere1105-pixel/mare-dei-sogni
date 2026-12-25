@@ -3,9 +3,10 @@
 // The host waits on both. A guest tries the direct road first and rings on the other a moment later; the first that answers is kept.
 'use strict';
 window.NET = (() => {
-  const VERSION = 38; // raise it whenever a message changes: different versions cannot share a room
+  const VERSION = 39; // raise it whenever a message changes: different versions cannot share a room
   const PREFIX = 'mare-dei-sogni-isle-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   const SILENCE = 9000, JOIN_WAIT = 25000, OPEN_WAIT = 12000, HEAD_START = 4000, RELAY_GAP = 80, LAST_CALL = 10000; // ms. HEAD_START = how long the direct road runs alone · LAST_CALL = how long the relay may still ring once the direct road has failed · RELAY_GAP = positions pass the relay at most this often
+  const now = () => performance.now(); // never the clock of the computer: when that one is put right in the middle of a game, everybody would look silent for hours
   const on = { open() {}, msg() {}, peer() {}, leave() {}, end() {} };
   let role = null, peer = null, station = null, stop = null, code = '', myId = 0, nextId = 1, busy = false, timer = null, ticker = null, session = 0;
   const conns = new Map(); // host: id -> { conn, last } · guest: 0 -> { conn, last }
@@ -25,24 +26,24 @@ window.NET = (() => {
 
   // a worker keeps the shared island alive while the tab is in the background (normal timers almost stop there)
   function startTicker() { try { const u = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' })); ticker = new Worker(u); URL.revokeObjectURL(u); ticker.onmessage = () => on.tick && on.tick(); } catch (e) { ticker = null; } }
-  function watch() { timer = setInterval(() => { const now = Date.now(); for (const [id, k] of [...conns]) if (now - k.last > SILENCE) drop(id, 'timeout'); }, 1000); startTicker(); }
+  function watch() { timer = setInterval(() => { const t = now(); for (const [id, k] of [...conns]) if (t - k.last > SILENCE) drop(id, 'timeout'); }, 1000); startTicker(); }
   function drop(id, why) {
     const k = conns.get(id); if (!k) return; conns.delete(id); try { k.conn.close(); } catch (e) {}
     if (role === 'host') on.leave(id, why); else finish('The host left or the connection dropped.');
   }
   function shut() { session++; clearInterval(timer); if (ticker) ticker.terminate(); ticker = null; const p = peer, r = station; peer = station = null; role = null; code = ''; busy = false; conns.clear(); if (p) try { p.destroy(); } catch (e) {} if (r) r.close(); }
   function finish(reason) { if (!role) return; shut(); on.end(reason); }
-  const feed = (id, conn) => (m) => { const k = conns.get(id); if (!k || k.conn !== conn || !m || typeof m !== 'object') return; k.last = Date.now(); if (m.k === 'bye') return drop(id, 'left'); on.msg(id, m); };
+  const feed = (id, conn) => (m) => { const k = conns.get(id); if (!k || k.conn !== conn || !m || typeof m !== 'object') return; k.last = now(); if (m.k === 'bye') return drop(id, 'left'); on.msg(id, m); };
 
   function accept(conn, max) {
     conn.on('open', () => {
       const M = conn.metadata || {}, v = M.v, twin = [...conns].filter(([, k]) => k.tab && k.tab === M.tab); let no = null;
-      const ghost = (id, k) => { if (conns.get(id) === k && Date.now() - k.last > 700) drop(id, 'left'); }; // the same tab, loaded again: its old self is only a ghost. A quick reload is looked at once more a moment later, or friends would see it stand there for nine seconds
+      const ghost = (id, k) => { if (conns.get(id) === k && now() - k.last > 700) drop(id, 'left'); }; // the same tab, loaded again: its old self is only a ghost. A quick reload is looked at once more a moment later, or friends would see it stand there for nine seconds
       for (const [id, k] of twin) if (k.ring !== M.ring) { ghost(id, k); setTimeout(ghost, 1500, id, k); }
       const others = [...conns.values()].filter((k) => (!k.ring || k.ring !== M.ring) && !(k.tab && k.tab === M.tab)).length; // the same guest arriving by both roads counts once, and a ghost takes nobody's place
       if (v !== VERSION) no = v > VERSION ? 'The host has an older version of the game: they should reload the page and open a new room.' : 'The host has a newer version of the game. Reload the page.'; else if (others + 1 >= max) no = `That room is full (${max} pirates).`;
       if (no) { raw(conn, { k: 'no', why: no, v: VERSION }); setTimeout(() => conn.close(), 800); return; }
-      const id = nextId++; conns.set(id, { conn, last: Date.now(), tab: M.tab, ring: M.ring });
+      const id = nextId++; conns.set(id, { conn, last: now(), tab: M.tab, ring: M.ring });
       conn.on('data', feed(id, conn)); conn.on('close', () => { if ((conns.get(id) || {}).conn === conn) drop(id, 'left'); }); conn.on('error', () => {});
       raw(conn, { k: 'you', id }); on.peer(id);
     });
@@ -77,7 +78,7 @@ window.NET = (() => {
         const end = (f, v) => { if (done) return; done = true; clearTimeout(limit); clearTimeout(late); clearTimeout(soon); if (ring) ring.stop(); f(v); }, limit = setTimeout(() => end(no, verdict()), JOIN_WAIT); stop = () => end(no, new Error('Cancelled.'));
         const verdict = () => (why.direct === 'peer-unavailable' && r && r.ready ? { type: 'peer-unavailable' } : why.direct && why.direct !== 'webrtc' && why.direct !== 'peer-unavailable' && !(r && r.ready) ? { type: 'relay' } : why.direct === 'peer-unavailable' ? { type: 'peer-unavailable' } : { type: 'webrtc' });
         const greet = (conn) => { // whoever says "you" first wins
-          tried.push(conn); const first = (m) => { if (!m) return; if (m.k === 'no') return end(no, Object.assign(new Error(m.why), { version: m.v })); if (m.k !== 'you') return; conn.off('data', first); if (done || s !== session) return conn.close(); conns.set(0, { conn, last: Date.now() }); conn.on('data', feed(0, conn)); myId = m.id; role = 'guest'; code = c; busy = false; end(ok); };
+          tried.push(conn); const first = (m) => { if (!m) return; if (m.k === 'no') return end(no, Object.assign(new Error(m.why), { version: m.v })); if (m.k !== 'you') return; conn.off('data', first); if (done || s !== session) return conn.close(); conns.set(0, { conn, last: now() }); conn.on('data', feed(0, conn)); myId = m.id; role = 'guest'; code = c; busy = false; end(ok); };
           conn.on('data', first); conn.on('close', () => { if (role === 'guest' && (conns.get(0) || {}).conn === conn) drop(0, 'left'); });
         };
         const knock = () => { clearTimeout(late); if (ring || done || !r) return; ring = r.call(meta); ring.on(greet); }, late = setTimeout(knock, HEAD_START);

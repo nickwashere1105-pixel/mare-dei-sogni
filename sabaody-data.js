@@ -120,7 +120,7 @@ window.SABAODY = (() => {
     { id: 'sab-materials', section: 'sab-tourist', door: [15, 51], category: 'materials', label: 'Enter the materials shop', looks: [[3, 10, 'Planks sorted by the sound they make when you knock on them.']] },
     { id: 'sab-clothing', section: 'sab-tourist', door: [39, 51], category: 'clothing', label: 'Enter the clothing shop', looks: [[20, 10, 'A mirror. You look exactly as dangerous as you feel.']] },
     // the shipyard: Chandlers’ Street
-    { id: 'sab-chandler', section: 'sab-yard', door: [36, 49], category: 'materials', name: 'The Ship Chandler', label: 'Enter the ship chandler', looks: [[3, 10, 'Rope of every thickness. The thinnest is for kites, the thickest for whales.'], [20, 10, 'A barnacle in a jar. The label says: “First customer”.']] },
+    { id: 'sab-chandler', section: 'sab-yard', door: [36, 49], category: 'chandler', name: 'The Ship Chandler', label: 'Enter the ship chandler', looks: [[3, 10, 'Rope of every thickness. The thinnest is for kites, the thickest for whales.'], [20, 10, 'A barnacle in a jar. The label says: “First customer”.']] },
     { id: 'sab-outfitter', section: 'sab-yard', door: [48, 48], category: 'general', name: 'The Sailor’s Pantry', label: 'Enter the sailor’s pantry', looks: [[3, 10, 'Biscuits, sorted by hardness. The last shelf is sold as ballast.']] },
     // the park: souvenirs at the gate, sweets in Candy Street
     { id: 'sab-souvenir', section: 'sab-park', door: [103, 69], category: 'clothing', name: 'The Lost and Found', label: 'Enter the Lost and Found', looks: [[3, 10, 'Hats, one shoe, a wooden leg. Everything here was once lost by somebody in a hurry.']] },
@@ -135,7 +135,7 @@ window.SABAODY = (() => {
     { id: 'sab-crooked', section: 'sab-auction', door: [96, 17], category: 'weapon', name: 'The Crooked Counter', label: 'Enter the Crooked Counter', looks: [[3, 10, 'A cannon used as an umbrella stand. It is loaded.']] },
     { id: 'sab-notch', section: 'sab-bar', door: [92, 84], category: 'sword', name: 'The Ninth Notch', label: 'Enter the Ninth Notch', looks: [[20, 7, 'Blades without names. The names are in a book under the counter.']] },
     { id: 'sab-quack', section: 'sab-bar', door: [125, 21], category: 'medical', name: 'Doctor Maybe', label: 'Enter Doctor Maybe', looks: [[3, 10, 'A diploma. The name on it has been changed four times.']] },
-    { id: 'sab-tinker', section: 'sab-bar', door: [17, 52], category: 'materials', name: 'The Tinker’s Hoard', label: 'Enter the Tinker’s Hoard', looks: [[20, 10, 'A box of left hands. For statues, you decide.']] },
+    { id: 'sab-tinker', section: 'sab-bar', door: [17, 52], category: 'black', name: 'The Tinker’s Hoard', label: 'Enter the Tinker’s Hoard', looks: [[20, 10, 'A box of left hands. For statues, you decide.']] },
     { id: 'sab-pawn', section: 'sab-port', door: [127, 19], category: 'clothing', name: 'The Second Coat', label: 'Enter the Second Coat', looks: [[3, 10, 'Forty captain’s hats. Where are the captains?']] },
     { id: 'sab-kettle', section: 'sab-port', door: [99, 60], category: 'general', look: 'tavern', name: 'The Black Kettle', label: 'Enter the Black Kettle', looks: [[4, 10, 'Carved into the table: “Do not ask what the round ones are.”']] },
   ];
@@ -178,7 +178,7 @@ window.SABAODY = (() => {
     F('port-1', 'sab-port', 'scamp', 50, 25), F('port-2', 'sab-port', 'hunter', 96, 14), F('port-3', 'sab-port', 'scamp', 119, 28), F('port-4', 'sab-port', 'rogue', 52, 80), F('port-5', 'sab-port', 'thug', 30, 91), F('port-6', 'sab-port', 'rogue', 21, 90), F('port-7', 'sab-port', 'rogue', 124, 64), F('port-8', 'sab-port', 'thug', 131, 58), F('port-9', 'sab-port', 'rogue', 39, 64), F('port-10', 'sab-port', 'rogue', 33, 24), F('port-11', 'sab-port', 'hunter', 122, 92), F('port-12', 'sab-port', 'rogue', 66, 27)];
   const W = -Math.PI / 2, E = 0, X = Math.PI;
   // the size of every section, in tiles: its map is drawn on a board of this size, and its bridges leave from the edges of it
-  const SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80], 'sab-road': [84, 58], 'sab-grove13': [124, 112], 'sab-yard': [150, 104], 'sab-park': [150, 104], 'sab-town': [150, 104], 'sab-hotel': [150, 104], 'sab-auction': [150, 108], 'sab-bar': [150, 108], 'sab-port': [150, 108] };
+  const SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80], 'sab-road': [84, 58], 'sab-grove13': [124, 112], 'sab-yard': [150, 112], 'sab-park': [150, 104], 'sab-town': [150, 104], 'sab-hotel': [150, 104], 'sab-auction': [150, 108], 'sab-bar': [150, 108], 'sab-port': [150, 108] };
   // one end of a bridge: the last tile of the map on that side is the door, and whoever comes over it stands a few steps inside
   const bridge = (id, from, side, p, at, to, n) => { const [w, h] = SIZE[from], v = side === 'n' || side === 's'; return { id, from, to, at, walk: true, label: '', x: v ? p : side === 'w' ? 0 : w - 1, y: v ? (side === 'n' ? 0 : h - 1) : p, w: v ? n + 1 : 1, h: v ? 1 : n + 1, arrive: { x: v ? p : side === 'w' ? 5 : w - 6, y: v ? (side === 'n' ? 5 : h - 6) : p, face: { n: -W, s: W, w: E, e: X }[side] } }; };
   const DOORS = [

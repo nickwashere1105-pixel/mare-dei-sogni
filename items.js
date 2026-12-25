@@ -147,13 +147,13 @@ window.ITEMS = (() => {
 
   // ---------- loot tables (simple and configurable: guaranteed coins + independent chances) ----------
   const LOOT = {
-    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
-    marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
+    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
+    marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { id: 'nails', chance: 0.25, qty: [2, 5] }, { id: 'ironingot', chance: 0.18 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
     fruit_chest: { coins: [50, 90], drops: [{ pick: Object.keys(window.COMBAT.FRUITS).filter((k) => window.COMBAT.FRUITS[k].rarity !== 'legendary').map((k) => 'fruit_' + k), chance: 1 }] },
-    scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }] },
-    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
-    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
-    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
+    scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'spice', chance: 0.18 }] },
+    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
+    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { id: 'leather', chance: 0.4, qty: [1, 2] }, { id: 'rawmeat', chance: 0.35, qty: [1, 2] }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
+    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { id: 'ironingot', chance: 0.3, qty: [1, 2] }, { id: 'spice', chance: 0.25 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
     chest_small: { coins: [25, 40], drops: [{ id: 'stamtonic', chance: 1 }, { id: 'driftwood', chance: 1, qty: [2, 3] }] },
   };
   function roll(table) {
@@ -168,10 +168,12 @@ window.ITEMS = (() => {
   let uidN = 1;
   const newUid = () => 'u' + Date.now().toString(36) + (uidN++).toString(36);
   const isStack = (it) => !!it.stack && it.stack > 1;
+  // a weapon that has been worked on at a forge (ship-plan.js, FORGE): the same weapon, with a grade in its name and more damage. Everybody who asks the bag what a thing is (def) sees the better one
+  const GRADE = 0.06, GRADED = new Map(); function graded(id, up) { const k = id + '+' + up; if (!GRADED.has(k)) { const d = DB[id]; GRADED.set(k, d && d.cat === 'weapon' ? { ...d, name: `${d.name} +${up}`, dmg: Math.round(d.dmg * (1 + GRADE * up)), grade: up } : d); } return GRADED.get(k); }
   class Inventory {
     constructor() { this.items = []; this.equip = Object.fromEntries(SLOTS.map((s) => [s.id, null])); this.coins = 0; this.picked = []; this.listeners = []; }
     get(uid) { return this.items.find((e) => e.uid === uid); }
-    def(e) { return e && DB[e.id]; }
+    def(e) { return e && (e.up ? graded(e.id, e.up) : DB[e.id]); }
     count(id) { return this.items.filter((e) => e.id === id).reduce((a, e) => a + e.qty, 0); }
     add(id, qty = 1) {
       const it = DB[id]; if (!it || qty <= 0) return null;
@@ -198,15 +200,17 @@ window.ITEMS = (() => {
     spend(n, reason = 'misc') { n = Math.floor(n); if (!Number.isFinite(n) || n < 0 || this.coins < n) return false; this.coins -= n; this.log(-n, reason); this.changed('coins'); return true; }
     log(n, why) { (this.ledger = this.ledger || []).push({ n, why, t: Date.now() }); if (this.ledger.length > 30) this.ledger.shift(); }
     weight() { let w = 0; const seen = new Set(); for (const s of SLOTS) { if (s.quick) continue; const e = this.get(this.equip[s.id]); if (e && !seen.has(e.uid)) { seen.add(e.uid); w += this.def(e).weight || 0; } } return +w.toFixed(1); }
-    toJSON() { return { v: 1, items: this.items.map(({ uid, id, qty, t }) => ({ uid, id, qty, t })), equip: this.equip, coins: this.coins, picked: this.picked }; }
+    toJSON() { return { v: 1, items: this.items.map(({ uid, id, qty, t, up }) => ({ uid, id, qty, t, ...(up ? { up } : {}) })), equip: this.equip, coins: this.coins, picked: this.picked }; }
     static from(data) {
       const inv = new Inventory();
       if (!data || !Array.isArray(data.items)) return null;
-      for (const e of data.items) { if (!e || typeof e.id !== 'string') continue; if (!DB[e.id] && e.id.startsWith('misc:')) miscItem(e.id.slice(5).replace(/-/g, ' ')); if (!DB[e.id]) continue; inv.items.push({ uid: String(e.uid || newUid()), id: e.id, qty: Math.max(1, Math.min(DB[e.id].stack || 1, e.qty | 0 || 1)), t: e.t || 0 }); }
+      for (const e of data.items) { if (!e || typeof e.id !== 'string') continue; if (!DB[e.id] && e.id.startsWith('misc:')) miscItem(e.id.slice(5).replace(/-/g, ' ')); if (!DB[e.id]) continue; inv.items.push({ uid: String(e.uid || newUid()), id: e.id, qty: Math.max(1, Math.min(DB[e.id].stack || 1, e.qty | 0 || 1)), t: e.t || 0, ...(DB[e.id].cat === 'weapon' && e.up > 0 ? { up: Math.min(9, e.up | 0) } : {}) }); }
       for (const s of SLOTS) { const u = data.equip && data.equip[s.id]; inv.equip[s.id] = u && inv.get(u) && inv.canEquip(s.id, inv.get(u)) ? u : null; }
       inv.coins = Math.max(0, data.coins | 0); inv.picked = Array.isArray(data.picked) ? data.picked.filter((x) => typeof x === 'string') : [];
       return inv;
     }
   }
-  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack };
+  // items written in other files (materials.js). One that exists already keeps its id and takes the new name, text and picture; its old name still finds it
+  function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
+  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
 })();

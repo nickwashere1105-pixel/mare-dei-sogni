@@ -1,6 +1,6 @@
 // node tools/check_shops.js [hours] : are the tables of shops.js right, and what do the shops of Sabaody put out over time?
 'use strict';
-global.window = global; for (const f of ['combat-data', 'places', 'items', 'shops', 'sabaody-data']) require(`../${f}.js`);
+global.window = global; global.PX = { ICONS: {} }; for (const f of ['combat-data', 'places', 'items', 'shops', 'materials', 'sabaody-data']) require(`../${f}.js`);
 for (const q of SABAODY.SHOPS) SHOPS.add({ id: q.id, category: q.category, ...(q.refresh ? { refresh: q.refresh } : {}) });
 const bad = SHOPS.check(), W = { flag: () => false, taken: () => false }, N = 100000, D = ITEMS.DB; let L = SHOPS.ids();
 for (const id of L) { const s = SHOPS.get(id), n = {}; let size = 0; for (let w = 0; w < N; w++) { const g = SHOPS.generate(s, w, 'check', W), v = g.find((q) => q.star); size += g.length; if (v) n[D[v.id].rarity] = (n[D[v.id].rarity] || 0) + 1; if (g.some((q) => q.legend)) bad.push(`${id}: a blade with a name, and no flag is set`); if (g.some((q) => q.qty < 1)) bad.push(`${id}: an empty place in a new stock`); if (g.filter((q) => q.star).length > 1) bad.push(`${id}: two rarities in one restock`); }
