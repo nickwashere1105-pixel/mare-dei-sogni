@@ -1,6 +1,6 @@
 """A 128x140 portrait drawn like a 1990s Japanese game: crisp 1-pixel lines, flat cel tones, every point placed by hand."""
 from PIL import Image, ImageDraw
-W, H = 128, 140
+W, H = 140, 140
 
 def hx(c): return tuple(int(c[i:i+2], 16) for i in (1, 3, 5)) + (255,)
 
@@ -68,6 +68,13 @@ class Cel:
             for i, ch in enumerate(r):
                 if ch != '.': p[x+i, y+j] = key[ch]
 
+AXIS = 139   # one centre line for brows, eyes, nose, mouth, chin, neck and collar: x' = AXIS - x
+
+def mir(spec):
+    """the same points on the other side of the centre line"""
+    f = lambda p: (AXIS - p[0], p[1])
+    return [(f(p[0]), f(p[1])) if isinstance(p[0], tuple) else f(p) for p in spec]
+
 def build():
     L = []
     def cel(n):
@@ -87,92 +94,80 @@ def build():
     # ---------- shoulders and coat ----------
     c = cel('coat')
     # neck
-    c.shape([(62, 92), (62, 110), ((60, 114), (52, 118)), (72, 132), (92, 116), ((84, 112), (83, 108)), (84, 88)], SK)
-    c.tone([(62, 94), (70, 103), (76, 105), (84, 97), (84, 108), (76, 114), (68, 112), (62, 104)], SK['shade'])
-    c.tone([(64, 96), (72, 104), (76, 105), (83, 99), (83, 102), (75, 109), (68, 106)], SK['deep'])
-    c.line([(65, 108), ((68, 114), (72, 120))], SK['shade'])
+    c.shape([(62, 92), (62, 110), ((60, 114), (52, 118)), (69, 134), (70, 134), (87, 118), ((79, 114), (77, 110)), (77, 92)], SK)
+    c.tone([(62, 94), (66, 103), (69, 105), (73, 104), (77, 96), (77, 108), (72, 113), (66, 112), (62, 104)], SK['shade'])
+    c.tone([(64, 98), (67, 104), (69, 106), (72, 105), (75, 100), (75, 103), (71, 109), (67, 108)], SK['deep'])
     # coat body
-    c.shape([(56, 116), ((40, 118), (26, 124)), ((16, 130), (12, 139)), (118, 139), ((116, 128), (104, 122)), ((96, 118), (88, 114)), (73, 136)], NA)
-    c.tone([(56, 118), (73, 137), (70, 139), (58, 139), (50, 124)], NA['shade'])
-    c.tone([(96, 118), (110, 126), (116, 139), (92, 139), (98, 130)], NA['shade'])
+    body = [(56, 116), ((40, 118), (26, 124)), ((16, 130), (12, 139))]
+    c.shape(body + [(127, 139), ((123, 130), (113, 124)), ((99, 118), (83, 116)), (70, 136), (69, 136)], NA)
+    c.tone([(56, 118), (70, 137), (66, 139), (56, 139), (50, 124)], NA['shade'])
+    c.tone(mir([(56, 118), (70, 137), (66, 139), (52, 139), (46, 122)]), NA['shade'])
     c.tone([(28, 126), (42, 121), (48, 122), (34, 128), (24, 139), (18, 139), (20, 132)], NA['light'])
-    c.line([(34, 139), ((36, 132), (42, 126))], NA['deep'])
-    c.line([(104, 139), ((102, 132), (96, 127))], NA['deep'])
+    for spec in ([(34, 139), ((36, 132), (42, 126))],):
+        c.line(spec, NA['deep']); c.line(mir(spec), NA['deep'])
     # white cravat
-    c.shape([(60, 118), (72, 130), (84, 117), ((86, 126), (80, 132)), (84, 139), (64, 139), (66, 132), ((58, 126), (60, 118))], WH)
-    c.tone([(72, 132), (84, 118), (84, 126), (78, 132), (82, 139), (74, 139)], WH['shade'])
-    c.line([(68, 128), ((72, 133), (70, 139))], WH['deep'])
-    c.line([(76, 130), (76, 139)], WH['shade'])
+    half = [(57, 118), (69, 130)]
+    c.shape(half + mir(half)[::-1] + [((83, 126), (75, 132)), (78, 139), (61, 139), (64, 132), ((56, 126), (57, 118))], WH)
+    c.tone([(70, 131), (81, 119), (81, 126), (74, 132), (76, 139), (71, 139)], WH['shade'])
+    for x in (65, 74): c.line([(x, 130), (x, 139)], WH['shade'])
     # standing collar with gold edge
-    for spec, t in (([(62, 104), ((56, 112), (44, 118)), (56, 122), (72, 136), ((66, 124), (64, 116)), (62, 104)], 'base'),
-                    ([(83, 102), ((88, 110), (100, 116)), (90, 122), (73, 136), ((80, 122), (83, 112)), (83, 102)], 'shade')):
-        c.shape(spec, NA, t)
-    for s in [[(62, 105), ((56, 112), (45, 118)), (56, 121), (71, 135)], [(83, 103), ((88, 110), (99, 116)), (90, 121), (74, 135)]]:
-        c.line(s, GD['base'])
-        c.line([(x, y + 1) for x, y in path(s)], GD['deep'], only=True)
+    collar = [(62, 104), ((56, 112), (44, 118)), (56, 122), (69, 136), ((65, 124), (63, 116)), (62, 104)]
+    c.shape(collar, NA, 'base'); c.shape(mir(collar), NA, 'shade')
+    for spec in ([(62, 105), ((56, 112), (45, 118)), (56, 121), (68, 135)],):
+        for q in (spec, mir(spec)):
+            c.line(q, GD['base']); c.line([(x, y + 1) for x, y in path(q)], GD['deep'], only=True)
     # brooch
-    c.shape([(70, 134), (73, 131), (76, 134), (76, 138), (73, 139), (70, 138)], GD)
-    c.tone([(71, 133), (73, 132), (72, 135)], GD['light'])
+    c.shape([(66, 134), (69, 131), (70, 131), (73, 134), (73, 138), (70, 139), (69, 139), (66, 138)], GD)
+    c.tone([(67, 133), (69, 132), (68, 135)], GD['light'])
 
     # ---------- face ----------
     f = cel('head')
-    face = [(42, 44), (42, 66), ((42, 76), (46, 82)), ((52, 92), (64, 99)), ((70, 103), (74, 104)), ((79, 103), (83, 99)), ((90, 92), (93, 85)), ((96, 78), (95, 72)), ((93, 67), (95, 60)), (96, 46), ((90, 22), (68, 20)), ((46, 22), (42, 44))]
+    left = [(42, 44), (42, 66), ((42, 76), (46, 82)), ((52, 92), (63, 100)), ((66, 103), (69, 103))]
+    face = left + [(70, 103), ((73, 103), (76, 100)), ((87, 92), (93, 82)), ((97, 76), (97, 66)), (97, 44), ((90, 20), (70, 20)), ((46, 20), (42, 44))]
     f.shape(face, SK)
-    f.tone([(42, 40), (96, 40), (96, 58), (88, 55), (80, 60), (72, 50), (66, 58), (58, 61), (50, 65), (46, 74), (42, 70)], SK['shade'])   # under the fringe
-    f.tone([(42, 70), (45, 78), (50, 86), (60, 95), (68, 101), (62, 99), (50, 90), (43, 80)], SK['shade'])
-    f.tone([(95, 68), (93, 72), (94, 80), (90, 89), (84, 97), (79, 101), (86, 98), (94, 87), (96, 76)], SK['shade'])
-    f.tone([(50, 80), (58, 79), (60, 81), (54, 83), (50, 82)], SK['light'])
-    f.tone([(72, 99), (76, 99), (76, 100), (72, 100)], SK['light'])
+    f.tone([(42, 40), (97, 40), (97, 62), (91, 56), (83, 60), (74, 50), (69, 56), (65, 50), (56, 60), (48, 56), (42, 64)], SK['shade'])   # under the fringe
+    jaw = [(42, 68), (45, 79), (52, 90), (60, 97), (66, 101), (58, 97), (49, 90), (43, 80)]
+    f.tone(jaw, SK['shade']); f.tone(mir(jaw), SK['shade'])
+    f.tone(mir([(42, 66), (45, 66), (46, 78), (50, 86), (45, 80), (42, 72)]), SK['shade'])
+    f.tone([(49, 80), (57, 79), (59, 81), (53, 83), (49, 82)], SK['light'])
+    f.tone([(68, 99), (71, 99), (71, 100), (68, 100)], SK['light'])
 
     # ---------- eyes ----------
     e = cel('eyes')
     K = {'k': LINE, 'm': SK['line'], 'n': SK['deep'], 's': SK['shade'], 'w': WH['base'], 'W': WH['light'], 'z': WH['shade'], 'x': WH['deep'],
          'D': hx('#06321e'), 'i': hx('#0c6c3c'), 'g': hx('#1cac54'), 'l': hx('#74ec7c'), 'y': hx('#e4ffa4'), 'p': hx('#04140c')}
-    e.grid(45, 62, [
+    eye = [
         '.......kkkkkkkkk.....',
         '....kkkkkkkkkkkkkk...',
         '..kkkkkkkkkkkkkkkkk..',
         'kkkkkkDDDDDDDDDkkkkk.',
         '.kkkzzkDDpppppDDk.kk.',
         'k.kkwwkiiDpppDiik..k.',
-        '...kwwDiWWpppiiiD....',
-        '...kwwDiWWpppiiiD....',
+        '...kwwDiiipppiiiD....',
+        '...kwwDiiipppiiiD....',
         '....wwDiiipppiiiD....',
         '....wwDggiiiiiggD....',
         '....zwDglllllllgD....',
         '.....wwDgllyyllDz....',
         '......zzDDggggDD.....',
         '.......mmmkkkmmm.....',
-        '..........mm.........'], K)
-    e.grid(78, 62, [
-        '....kkkkkkk.....',
-        '..kkkkkkkkkkk...',
-        '.kkkkkkkkkkkkk..',
-        'kkkkDDDDDDDkkkkk',
-        '.kkDDpppppDzkk.k',
-        '.zkiiDpppDiwk...',
-        '..DiWWpppiiww...',
-        '..DiWWpppiiww...',
-        '..DiiipppiiDw...',
-        '..DggiiiiggDw...',
-        '..DglllllggDz...',
-        '..zDgllyylDz....',
-        '...DDggggDD.....',
-        '....mmkkkmm.....'], K)
-    e.line([(50, 59), ((56, 57), (64, 59))], SK['deep'])
-    e.line([(80, 59), ((85, 57), (90, 59))], SK['deep'])
-
+        '..........mm.........']
+    for x, rows in ((44, eye), (AXIS - 44 - 20, [r[::-1] for r in eye])):
+        e.grid(x, 62, rows, K)
+        iris = x + (rows[6].index('D') + 1)
+        e.grid(iris, 68, ['WWp', 'WWp'], K)
     # ---------- nose, mouth, blush ----------
     n = cel('nose_mouth')
-    n.grid(76, 82, ['..s', '..s', '...', 'mm.'], {'s': SK['shade'], 'm': SK['line']})
-    n.grid(68, 89, [
+    n.grid(69, 83, ['.s', '.s', '..', 'mm'], {'s': SK['shade'], 'm': SK['line']})
+    n.grid(63, 89, [
         'm............m',
         '.mmm......mmm.',
         '....mmmmmm....',
         '.....rrrr.....',
         '......ss......'], {'m': SK['line'], 'r': hx('#e4605c'), 's': SK['shade']})
-    for x in (49, 53, 57): n.line([(x + 2, 80), (x, 83)], hx('#f48c78'))
-    for x in (87, 90): n.line([(x + 2, 80), (x, 83)], hx('#f48c78'))
+    for x in (49, 53, 57):
+        q = [(x + 2, 80), (x, 83)]
+        n.line(q, hx('#f48c78')); n.line([(AXIS - x - 2, 80), (AXIS - x, 83)], hx('#f48c78'))
 
     # ---------- hair in front: clumps, each with its own line ----------
     h = cel('hair_front')
@@ -208,7 +203,7 @@ def build():
 
     # ---------- earrings, over the side locks ----------
     er = cel('earrings')
-    for cx, cy in ((40, 87), (99, 85)):
+    for cx, cy in ((40, 86), (99, 86)):
         er.line([(cx, cy - 9), (cx, cy - 4)], GD['shade'])
         er.shape([(cx-3, cy-4), (cx+3, cy-4), (cx+6, cy-1), (cx+6, cy+4), (cx+3, cy+7), (cx-3, cy+7), (cx-6, cy+4), (cx-6, cy-1)], GD)
         er.tone([(cx+1, cy-2), (cx+5, cy), (cx+5, cy+4), (cx+2, cy+6), (cx-3, cy+6), (cx+1, cy+3)], GD['shade'])
@@ -216,8 +211,8 @@ def build():
 
     # ---------- brows, over the hair as these portraits do ----------
     br = cel('brows')
-    br.line([(48, 55), ((55, 51), (65, 56))], HA['line']); br.line([(50, 55), ((55, 53), (62, 55))], HA['deep'])
-    br.line([(79, 56), ((85, 51), (92, 53))], HA['line']); br.line([(81, 55), ((85, 53), (89, 53))], HA['deep'])
+    for q, c in (([(48, 55), ((55, 51), (64, 56))], HA['line']), ([(50, 55), ((55, 53), (61, 55))], HA['deep'])):
+        br.line(q, c); br.line(mir(q), c)
     return L
 
 def flat(L):
@@ -229,3 +224,4 @@ if __name__ == '__main__':
     im = flat(build()); im.save('woman.png')
     bg = Image.new('RGBA', (W, H), hx('#f4ead8')); bg.alpha_composite(im)
     bg.resize((W*5, H*5), Image.NEAREST).save('woman_x5.png')
+    bg.transpose(Image.FLIP_LEFT_RIGHT).resize((W*5, H*5), Image.NEAREST).save('woman_mirror.png')
