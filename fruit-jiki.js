@@ -157,7 +157,7 @@
     },
     icons: { fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
     casts, attack, veto, deal, hit, body, things,
-    style: 'Scrap Gauntlet',
+    style: 'Punk Rotten',
     reset: (p) => { MEM.delete(p); }, leave: () => { MEM.clear(); },
     _: { MEM },
   });
