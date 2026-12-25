@@ -19,6 +19,14 @@
     const n = p.combo % 3;
     return { cast: 'opecut' + (n + 1), mv: { ...CUTS[n], jetBlow: 1 } }; // jetBlow: no common weapon trail, the cut is its own picture
   }
+  // X, Amputate: one wide sweep. Everybody in front, inside the ROOM, comes apart and stays so for a moment. Little damage: it is there to stop them
+  const AMP = { range: 130, arc: 150, hold: 1.6 };
+  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
+  const ampTargets = (W, p, list) => { const q = p.room; return !q ? [] : list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > AMP.range + t.r || hypot(t.x - q.x, t.y - q.y) > window.ROOM.CFG.R + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= AMP.arc * PI / 360 + atan2(t.r, max(6, d)); }); };
+  function sweep(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; for (const t of ampTargets(W, p, W.targets())) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
+  const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : null);
+  const veto = (kind, m, p) => (m.parts === 'opeamp' && !inRoom(p) ? 'Amputate needs your ROOM' : null);
+  const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
   const crewOf = (W) => W.crew().map((c) => c[1]).filter((q) => !q.away);
 
@@ -31,6 +39,9 @@
       [1.35, { r: [10, 4], ang: 18, angL: 36, l: [-3, 6], lean: 3, crouch: 2, wide: 5 }], [2, { r: [11, -4], ang: -55, angL: -37, l: [-6, 6], lean: 2, crouch: 1, wide: 5 }], [2.5, { r: [7, -6], ang: -95, angL: -77, l: [-4, 7], lean: 0, crouch: 1, wide: 4 }], [3, {}]],
     opecut3: [[0, {}], [.45, { r: [2, -4], ang: -92, angL: -74, l: [1, -3], lean: -2, crouch: 1, wide: 3 }], [.85, { r: [-4, -9], ang: -156, angL: -138, l: [-3, -8], lean: -4, crouch: 2, wide: 4, hop: 2 }], [1, { r: [-6, -9], ang: -172, angL: -154, l: [-4, -9], lean: -4, crouch: 1, wide: 4, hop: 4 }],
       [1.35, { r: [11, -2], ang: -18, angL: 0, l: [9, -1], lean: 5, crouch: 2, wide: 6, hop: 0 }], [2, { r: [10, 9], ang: 42, angL: 60, l: [8, 9], lean: 7, crouch: 6, wide: 7 }], [2.5, { r: [9, 9], ang: 48, angL: 66, l: [7, 9], lean: 6, crouch: 5, wide: 6 }], [3, {}]],
+    // Amputate: the arm is drawn far back across the body, waits, and sweeps flat all the way round
+    opeamp: [[0, {}], [.45, { r: [-3, 3], ang: -165, angL: -147, l: [3, 4], lean: -2, crouch: 2, wide: 3 }], [.85, { r: [-7, 2], ang: 182, angL: 200, l: [6, 3], lean: -4, crouch: 4, wide: 5 }], [1, { r: [-8, 2], ang: 184, angL: 202, l: [7, 3], lean: -4, crouch: 4, wide: 5 }],
+      [1.3, { r: [6, 1], ang: -18, angL: 0, l: [-2, 5], lean: 2, crouch: 3, wide: 6 }], [2, { r: [12, 0], ang: 0, angL: 18, l: [-7, 4], lean: 5, crouch: 3, wide: 7 }], [2.5, { r: [8, -4], ang: -48, angL: -30, l: [-5, 5], lean: 2, crouch: 2, wide: 5 }], [3, {}]],
   };
 
   // ================= pictures =================
@@ -77,6 +88,38 @@
     if (i >= 4 && i <= 6) for (let d = from + 8; d < to - 6; d += 10) { const w = open + 5; bar(g, ...P(d - 2, -w), ...P(d + 2, w), C.white); } // the stitches
     if (i === 3) { const [x, y] = P(to + 4, 0); bar(g, x - 10, y, x + 10, y, C.white); bar(g, x, y - 12, x, y + 12, C.white); }
   }
+  // Amputate: a flat blade of light that runs out from the pirate to the edge of its reach, and never past the ROOM
+  function fan(g, q, i) {
+    const [cx, cy] = hub(q), a0 = way(q), half = AMP.arc * PI / 360, R = [14, 18, 56, 100, 126, 130, 132, 134][i], room = q.room;
+    if (i < 2) { const x = cx - cos(a0) * 8, y = cy - sin(a0) * 6, l = 6 + i * 8; bar(g, x - l, y, x + l, y, C.pale); bar(g, x, y - l / 2, x, y + l / 2, C.cyan); dot(g, x, y, C.white); return; }
+    const thick = [0, 0, 7, 6, 5, 4, 3, 2][i], gap = [0, 0, 0, 2, 6, 8, 10, 10][i], turn = cos(q.face) < -.1 ? -1 : 1, shown = i === 2 ? .6 : 1;
+    for (let k = 0; k <= 130; k++) {
+      const u = k / 130; if (u > shown) break; if (i === 6 && (k % 8) > 3) continue; if (i === 7 && (k % 10) > 1) continue;
+      const th = max(1, round(sin(u * PI) * thick));
+      for (let j = 0; j < th; j++) {
+        const outer = j >= th / 2, r = R + (j - th / 2) * 2 + (outer ? gap : -gap) / 2, a = a0 + (u * 2 - 1) * half * turn + (outer ? .04 : -.04) * (gap / 6), x = cx + cos(a) * r, y = cy + sin(a) * r * FLAT;
+        if (room && hypot(x - room.x, y + 16 - room.y) > window.ROOM.CFG.R) continue;
+        dot(g, x, y, i >= 6 ? C.cyan : j === 0 || j === th - 1 ? (th > 2 ? C.deep : C.cyan) : j === floor(th / 2) ? C.white : C.pale);
+      }
+    }
+  }
+  // Whoever has come apart: the upper half floats above the rest, with the dark of the cut between them. It rises, hangs, and settles back
+  function apart(g, e, now, mark) {
+    let S = e.opeApart; if (!S || now - S.seen > 250 || mark.t > S.top + .05) S = e.opeApart = { top: mark.t }; S.seen = now;
+    const age = S.top - mark.t, lift = mark.t < .1 ? 2 : mark.t < .2 ? 4 : age < .05 ? 2 : age < .1 ? 4 : [6, 8][floor(now / 160) % 2];
+    const big = e.def && e.def.sprite && e.def.sprite.race === 'titan' ? 1.4 : 1, x = round(e.x / 2) * 2, waist = round((e.y - (e.z || 0) - 18 * big) / 2) * 2, w = round(22 * big / 2) * 2, h = round(30 * big / 2) * 2;
+    const T = g.getTransform(), sx = T.a * (x - w / 2) + T.e, sy = T.d * (waist - h) + T.f;
+    g.drawImage(g.canvas, sx, sy, w * T.a, h * T.d, x - w / 2, waist - h - lift, w, h); // the upper half, moved up
+    const half = w / 2 - 4; g.fillStyle = C.navy; g.fillRect(x - half, waist - lift, half * 2, lift);
+    g.fillStyle = C.white; g.fillRect(x - half - 2, waist - lift - 2, half * 2 + 4, 2); g.fillStyle = C.cyan; g.fillRect(x - half - 2, waist, half * 2 + 4, 2);
+    for (let j = 0; j < 3; j++) { const u = (now / 420 + j / 3) % 1; dot(g, x - half - 4 + j * (half + 4), waist - lift / 2 - u * 10, u < .5 ? C.pale : C.cyan); }
+  }
+  // the sound of the sweep, for whoever is near
+  function cast(F, m, c, mine, W) {
+    if (m.parts !== 'opeamp') return false;
+    if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.3, .11, 2600); W.tone(520, .26, 'triangle', .07, 900); W.tone(1400, .4, 'sine', .04, -1000, .06); W.shake(2.5); }
+    return true;
+  }
   // on whoever the cut goes through: a short clean line across the body, that comes apart and closes
   function seam(g, e, n, k) {
     const x = e.x, y = e.y - 16 - (e.z || 0), i = min(7, floor(k * 8)), tilt = [-.6, .6, -1.35][n], len = [8, 18, 24, 24, 22, 18, 12, 6][i], off = [0, 0, 1, 3, 4, 3, 1, 0][i], c = cos(tilt), s = sin(tilt);
@@ -88,9 +131,10 @@
     const C0 = CUTS[n], full = C0.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > C0.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
+      if (ampOf(q)) { const i = drawing(q.move, q.t); if (i >= 0) fan(g, q, i); continue; }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
       if (n === 2) longCut(g, q, i); else arcCut(g, q, n, i);
       if (q.t >= m.wu + m.act * .3) { if (!m.opeHit) m.opeHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .3) / (m.act * .7 + m.rec); for (const e of m.opeHit) seam(g, e, n, k); }
@@ -106,5 +150,9 @@
     }
   }
 
-  window.FRUITKIT.add({ id: 'ope', style: 'ROOM cuts', casts, attack, under, over, world });
+  window.FRUITKIT.add({
+    id: 'ope', style: 'ROOM cuts', moves: [amputate], casts, attack, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep },
+    status: { ope_apart: { hold: true, max: AMP.hold, draw: apart } },
+    icons: { ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
+  });
 })();

@@ -46,7 +46,19 @@ async function main() {
   await T.foes([['brute', -66, 0]]); r = await blow(); check('nothing behind you is cut', r.after.hp[0] === 9000, JSON.stringify(r));
   await T.key('Tab'); await run(100); await T.foes([['brute', 66, 0]]); r = await blow(); check('the technique key puts the plain weapon back', r.clip === 'light0' && r.after.hp[0] === 9000, JSON.stringify(r)); await T.key('Tab'); await run(100);
   await T.key('KeyG', 100); await run(2500); await T.foes([['brute', 66, 0]]); r = await blow(); check('with the ROOM closed the cuts are gone', !r.after.room && r.clip === 'light0' && r.after.hp[0] === 9000, JSON.stringify(r));
+  // X, Amputate
+  const amp = () => ev(() => window.__game.enemies.map((e) => ({ hp: e.hp, state: e.state, apart: !!(e.marks && e.marks.ope_apart), x: e.x })));
+  const press = async () => { await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; }); await T.key('KeyX', 50); await run(550); };
+  await T.hold('katana'); await run(1200); await T.foes([['marine', 100, 0]]); await press(); let a = await amp(); check('Amputate needs the ROOM', a[0].hp === 9000 && !a[0].apart, JSON.stringify(a));
   await T.key('KeyG', 100); await run(2500);
+  for (const w of ['katana', 'unarmed']) {
+    await T.hold(w); await run(6000); await T.foes([['marine', 100, 0], ['brute', 70, 70], ['marine', -90, 0], ['marine', 200, 0]]); await press(); a = await amp();
+    check(`${w}: everybody in front comes apart`, a[0].apart && a[1].apart && a[0].hp < 9000 && a[1].hp < 9000 && a[0].state === 'stagger', JSON.stringify(a));
+    check(`${w}: not behind, not past its reach`, a[2].hp === 9000 && a[3].hp === 9000, JSON.stringify(a));
+    await run(900); const b = await amp(); check(`${w}: a captain is free sooner`, b[0].apart && !b[1].apart, JSON.stringify(b));
+    await run(1200); check(`${w}: and then everybody is whole again`, (await amp()).every((e) => !e.apart));
+  }
+  const before = await ev(() => { const p = window.__game.player; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; return p.st; }); await T.key('KeyX', 50); const c = await ev(() => ({ cd: window.__game.player.fcd[1], st: window.__game.player.st })); check(`cooldown ${c.cd.toFixed(1)}s and stamina`, c.cd > 9 && c.st <= before - 29, JSON.stringify(c)); await run(1500);
   for (const w of ['greatsword', 'spear', 'pistol', 'unarmed']) {
     await T.hold(w); await run(1200); await T.foes([['brute', 66, 0]]); const got = [], clips = [];
     for (let i = 0; i < 3; i++) { const before = (await state()).hp[0]; await T.click(); await run(34); clips.push((await state()).clip); await run(420); got.push(before - (await state()).hp[0]); }
