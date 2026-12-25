@@ -493,7 +493,8 @@
   function beginAsk() {
     if (!S.name.trim()) { toast('Your pirate needs a name first.'); go(0); setTimeout(() => $('#nameIn') && $('#nameIn').focus(), 50); return; }
     const left = budget() - spent();
-    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}`,
+    let other = false; try { other = !!localStorage.getItem('mds.player'); } catch (e) {}
+    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}${other ? '<br>Your earlier pirate\'s progress is kept in this browser, but there is no way to switch back to them yet.' : ''}`,
       [['Not yet', null], ['Begin your journey', begin, true]]);
   }
   function buildPlayer() {

@@ -21,7 +21,7 @@ The old version with islands is in branch `v1-isole`.
 - `progression.js`: levels, attribute caps, level cost formula, soft-capped stat formulas and attribute perks (balance here)
 - `levelup-ui.js`: Level Up and Character (K) screens; the Training Post on the island opens Level Up
 
-Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied.
+Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied. `mds.save.v1` holds the pirate played last; before another pirate writes over it, it is put aside as `mds.save.v1:<owner>` and taken up again when its owner comes back. There is no button to switch pirates yet. "Start over" removes only the progress of the pirate in play.
 
 ## Places
 - `places.js`: the rules. `PLACES.add({ id, name, make })` registers an island or a room, `PLACES.door({ … })` a way between two of them (fields and locks are described in the file). `TILES`: what each ground is (walkable, sea, wall, stairs); a second map gives every tile a level, 0-3. Levels only meet on stairs. Bridges cross water and gaps, never ground you can also walk on
