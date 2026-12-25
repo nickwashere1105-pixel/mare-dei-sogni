@@ -73,7 +73,7 @@ window.INPUT = (() => {
   addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
   addEventListener('mousedown', (e) => {
     setDevice('kb');
-    if (e.target.closest && e.target.closest('button, .ui-click') && !capture) return; // UI clicks are not attacks
+    if (e.target.closest && e.target.closest('button, .ui-click, [data-act]') && !capture) return; // UI clicks are not attacks
     if (e.button === 1) e.preventDefault();
     if (down('Mouse' + e.button)) e.preventDefault();
   });
