@@ -51,10 +51,10 @@ window.MATERIALS = (() => {
     add('dial_' + k, n + ' Dial', 'dial', r, p, `${t} A shell from the White Sea, worked by the people of the sky.`, ['m_dial', pal(c, d, l, '#d8a0a8')], [], { later: SKY });
   add('vearth', 'Vearth', 'rare', 'rare', 300, 'Soil. In the sky there is none of it, and there they call it Vearth and fight wars over it. Things grow in it that grow nowhere else.', ['m_earth', pal('#8a5a3a', '#5a3626', '#c08a5a', '#6ab04a')], [], { later: SKY });
   // ---------- creatures of the deep ----------
-  add('skscale', 'Sea King Scales', 'beast', 'rare', 420, 'Each as big as a shield, and it was the smallest part of him.', ['m_scale', pal('#4a9ab0', '#2a5a78', '#a8e8f0')], ['Sea Kings that attack your ship', 'The black market']);
-  add('skhide', 'Sea King Hide', 'beast', 'rare', 480, 'Thick, oily, and still a little angry.', ['m_hide', pal('#4a7a8a', '#2a4a5e', '#8ac0c8')], ['Sea Kings that attack your ship', 'The Ship Chandler, rarely']);
-  add('skbone', 'Sea King Bone', 'beast', 'rare', 520, 'Light and hard, full of small tunnels. A shipwright knocks on it and smiles.', ['m_bone', pal('#eae0cc', '#a89a84', '#fffdf4')], ['Sea Kings that attack your ship', 'The Ship Chandler, rarely']);
-  add('skfang', 'Sea King Fangs', 'beast', 'epic', 1400, 'As long as your arm. The gum is not included.', ['m_fang', pal('#f0e8d4', '#b0a088', '#ffffff')], ['The bigger Sea Kings', 'The black market']);
+  add('skscale', 'Sea King Scales', 'beast', 'rare', 420, 'Each as big as a shield, and it was the smallest part of him.', ['m_scale', pal('#4a9ab0', '#2a5a78', '#a8e8f0')], ['The black market']);
+  add('skhide', 'Sea King Hide', 'beast', 'rare', 480, 'Thick, oily, and still a little angry.', ['m_hide', pal('#4a7a8a', '#2a4a5e', '#8ac0c8')], ['The Ship Chandler, rarely']);
+  add('skbone', 'Sea King Bone', 'beast', 'rare', 520, 'Light and hard, full of small tunnels. A shipwright knocks on it and smiles.', ['m_bone', pal('#eae0cc', '#a89a84', '#fffdf4')], ['The Ship Chandler, rarely']);
+  add('skfang', 'Sea King Fangs', 'beast', 'epic', 1400, 'As long as your arm. The gum is not included.', ['m_fang', pal('#f0e8d4', '#b0a088', '#ffffff')], ['The black market']);
   // ---------- ingredients ----------
   add('rice', 'Rice', 'food', 'common', 8, 'A small sack. Whoever fights for a dream eats a lot of it.', ['m_sack', pal('#f0e8d0', '#b0a080', '#fffdf4', '#d8c8a0')], ['General stores']);
   add('seafish', 'Fresh Fish', 'food', 'common', 14, 'Caught this morning between the roots. It still looks offended.', ['fish'], ['Nets of the harbours', 'General stores']);
@@ -62,7 +62,7 @@ window.MATERIALS = (() => {
   add('greens', 'Mangrove Greens', 'food', 'common', 9, 'Young leaves from between the roots. A little salty by themselves.', ['m_leafs', pal('#6ab84a', '#3a7a3a', '#b8e88a', '#d8b04a')], ['Vegetable beds and wild plants of the groves', 'General stores']);
   add('herbs', 'Medicinal Herbs', 'food', 'common', 18, 'A doctor sees medicine, a cook sees dinner. On a ship they learn to share.', ['m_herb', pal('#4a9a5a', '#2a6a4a', '#a0e0a0')], ['Wild plants of the groves', 'Medical shops']);
   add('spice', 'Spices', 'food', 'common', 26, 'A pinch of six different islands.', ['m_spice', pal('#e08a3a', '#a84a2a', '#ffc86a')], ['General stores', 'Smugglers and hunters']);
-  add('skmeat', 'Sea King Meat', 'food', 'rare', 260, 'One slice feeds a crew. The rest of him feeds the sea.', ['m_rawmeat', pal('#c86a9a', '#7a3a6a', '#f0b0d0')], ['Sea Kings that attack your ship']);
+  add('skmeat', 'Sea King Meat', 'food', 'rare', 260, 'One slice feeds a crew. The rest of him feeds the sea.', ['m_rawmeat', pal('#c86a9a', '#7a3a6a', '#f0b0d0')], []);
   // ---------- meals: consumables that use the same strengths and weaknesses as everything else in the game. One meal at a time ----------
   const meal = (id, name, rarity, desc, effect, buff, dur, icon, heal = 0) => L.push({ id, name, cat: 'consumable', meal: true, rarity, desc, effect: effect + ` for ${dur / 60} minutes. One meal at a time.`, stack: 20, weight: .3, use: { kind: 'meal', time: 1.5, dur, buff, heal }, icon });
   meal('stew', 'Sailor’s Stew', 'common', 'Everything that was left, for a long time, on a low flame.', 'You take 8% less damage', { take: .92 }, 240, ['m_bowl', { c: '#b8643a', e: '#e0a04a', l: '#f0e0c0', b: '#8a5a3a', d: '#5a3626' }], .2);

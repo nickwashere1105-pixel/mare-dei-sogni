@@ -82,17 +82,7 @@ Object.assign(SHIP, (() => {
   // ================= voyages =================
   // the harbours the ship can lie in. A new island = one more line and a berth in its map
   const PORTS = { 'sab-yard': { name: 'Sabaody, the Shipyard', short: 'Sabaody', island: 'Sabaody Archipelago', way: 'The Log Pose keeps pointing here: the archipelago has no magnetic field of its own, so the needle was set in the yard.', pose: 'Eternal Pose of the yard' }, 'dawn-cove': { name: 'Dawn Island, the west cove', short: 'Dawn Island', island: 'Dawn Island', way: 'You know this road by heart. The needle agrees.', pose: 'Eternal Pose of Dawn Island', known: 'dawn' } }; // known = the place that makes it known, when it is not the harbour itself
-  // bite: what one bite of a Sea King costs the hull · hungry: every so many seconds without anybody on the deck the Sea King takes a bite · full: after so many bites it leaves · patience: it never stays longer than this
-  const VOYAGE = { time: 60, cruise: 75, wear: 8, king: .45, seek: .95, avoid: .08, unfit: .2, min: 14, hungry: 9, full: 4, patience: 240, bite: 4 };
-
-  // the three ages of a Sea King (ship-king.js). hp, poise (what it takes to stun it), def, dmg as for every enemy · r: how big its head is · in seconds: wait between two attacks, rear before a bite, stuck in the deck after it, tail before it falls, burst before the water opens
-  // KINGSIZE: how much stronger it gets with every level of the pirates on the deck (health, damage), up to so many levels
-  // tails: how often it uses the tail · rounds, spouts: how often the water opens, and in how many more places · bite: how wide · loot: for every pirate on the deck · luck: small extra chances. One fang more with the harpoon, one hide more if the hull has hardly been bitten
-  const KINGSIZE = { hp: .03, dmg: .01, levels: 40 }, KINGS = {
-    1: { name: 'Young Sea King', hp: 1900, poise: 170, def: 18, dmg: 105, r: 30, wait: 1.25, rear: 1, stuck: 2.1, tail: 1.05, tails: .14, rounds: 2, spouts: 1, burst: 1, bite: 32, coins: 240, loot: K('skscale 4 skhide 2 skbone 1 skmeat 2'), luck: { skfang: .15 } },
-    2: { name: 'Sea King', hp: 2900, poise: 260, def: 28, dmg: 150, r: 35, wait: 1.05, rear: .86, stuck: 1.8, tail: .95, tails: .2, rounds: 2, spouts: 2, burst: .92, bite: 37, coins: 560, loot: K('skscale 7 skhide 3 skbone 2 skfang 1 skmeat 3'), luck: { skfang: .3, skbone: .4 } },
-    3: { name: 'Old Sea King', hp: 5200, poise: 380, def: 38, dmg: 200, r: 40, wait: .85, rear: .74, stuck: 1.6, tail: .85, tails: .24, rounds: 3, spouts: 3, burst: .84, bite: 42, coins: 1300, loot: K('skscale 12 skhide 5 skbone 3 skfang 2 skmeat 4'), luck: { skfang: .5, skbone: .5, seaprism: .04 } },
-  };
+  const VOYAGE = { time: 60, cruise: 75, wear: 8, unfit: .2, min: 14 };
 
   // ================= contracts of the yard =================
   // small ones change with the hours, like the shops. The three great ones are signed once by each pirate, one after the other
@@ -108,5 +98,5 @@ Object.assign(SHIP, (() => {
     { id: 'find-light', place: 'sab-grove13', x: 97, y: 90, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'Her light has cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
   ];
   const LEVEL = { up: 1, room: 1 }; // the level of the ship: 1, and one more for every upgrade and every room built
-  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, KINGS, KINGSIZE, SMALL, GREAT, FINDS, LEVEL };
+  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, SMALL, GREAT, FINDS, LEVEL };
 })());
