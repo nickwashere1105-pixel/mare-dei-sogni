@@ -24,14 +24,10 @@
   };
 
   // ================= pictures: chunky pixels (2x2), own colours =================
-  const C = { k: '#0d1116', w: '#f6ffff', a: '#aef2e2', t: '#4fc0b4', v: '#3b5f93' };
-  // the ice on a fist, one for each blow, seen pointing to the right. The fist sits in the second column, halfway down
-  const ICE = [
-    ['.kk.', 'kawk', 'ktak', '.kk.'],
-    ['.kkk..', 'kaawk.', 'kaaawk', 'kttak.', '.kkk..'],
-    ['...k...', '.kkwk..', 'kaaawk.', 'kaaaawk', 'ktaaak.', '.kttkk.', '..kk...'],
-    ['..kkkk..', '.kawwwk.', 'kaaawwwk', 'kaaaaawk', 'ktaaaaak', 'kttaaaak', '.kvtttk.', '..kkkk..'],
-  ];
+  const C = { k: '#1f4a86', w: '#f6ffff', a: '#aef2e2', t: '#4fc0b4', v: '#3b5f93' };
+  // k is the outline of the ice: dark blue, not the black of the pirate (Nick)
+  // the ice on a fist, seen pointing to the right. The fist sits in the second column, halfway down. It is the same size on every blow (Nick)
+  const ICE = ['.kk.', 'kawk', 'ktak', '.kk.'];
   const even = (v) => Math.round(v / 2) * 2;
   const dot = (g, c, x, y, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(even(x), even(y), w, h); };
   // grid turned toward the side the pirate looks at (0 down, 1 right, 2 up, 3 left), then put so that (x, y) is the fist
@@ -84,31 +80,25 @@
   }
   // paints the pirate and says where the two hands are on the sheet. The small pirates of chunk.js say it themselves (CHUNK.last); the finer bodies give the shoulders' hands
   function painted(s, o) {
-    if (window.CHUNK) window.CHUNK.last = null;
     const R = window.PX.paint(s, o), L = R.small && window.CHUNK && window.CHUNK.last;
     return { R, L, hand: L ? { r: L.r || R.hand.r, l: L.l || L.r || R.hand.l } : R.hand };
   }
-  // step 0: rime on the far end · 1: on most of the blade · 2: all of it, with barbs · 3: a thick sheath
-  const REACH = [.35, .15, 0, 0];
-  function coat(g, cells, step, seed) {
+  // the ice lies on the far part of the blade, the same on every blow
+  function coat(g, cells, seed) {
     if (!cells.size) return;
     for (const [x, y] of [...cells.values()]) for (const d of [-2, 2]) if (cells.has(x + d + ',' + (y + 2)) && !cells.has(x + d + ',' + y) && !cells.has(x + ',' + (y + 2))) cells.set(x + d + ',' + y, [x + d, y]);
     const list = [...cells.values()];
     for (const [x, y] of list) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!cells.has(x + dx + ',' + (y + dy))) dot(g, C.k, x + dx, y + dy);
     for (const [x, y] of list) { const h = rnd(x * 7.3 + y * 3.9 + seed); dot(g, h < .18 ? C.w : h < .75 ? C.a : C.t, x, y); }
   }
-  function sheath(pix, step, at) {
-    const cells = new Map(), put = (x, y) => { const X = even(x), Y = even(y); cells.set(X + ',' + Y, [X, Y]); };
+  function sheath(pix, at) {
+    const cells = new Map();
     if (!pix.length) return cells;
     const far = Math.max(...pix.map((v) => v[2]));
-    pix.forEach(([x, y, d], i) => {
-      if (d < far * REACH[step]) return; const [X, Y] = at([x, y]); put(X, Y);
-      if (step >= 1 && d > far * .45) put(X, Y - 2); if (step >= 3) { put(X + 2, Y); put(X, Y - 2); }
-      if (step >= 2 && i % (step === 3 ? 3 : 7) === 0) { const a = rnd(i * 5.1) * 6.283; put(X + Math.cos(a) * 3, Y + Math.sin(a) * 3); if (step === 3) put(X + Math.cos(a) * 5, Y + Math.sin(a) * 5); }
-    });
+    for (const [x, y, d] of pix) if (d >= far * .35) { const [X, Y] = at([x, y]); cells.set(even(X) + ',' + even(Y), [even(X), even(Y)]); }
     return cells;
   }
-  // which step of the ice a blow of a weapon is: it grows along the combo, and the last blow has the most
+  // which blow of a weapon combo this is (3 = the last one, which shatters the ice)
   const bareKind = (k) => k === 'unarmed' || k === 'knuckles';
   const combo = (p) => window.ANIMS.setOf(p.sprite && p.sprite.style, p.wb.kind).light.length;
   const stepOfWeapon = (p, clip) => { const r = /^light(\d)$/.exec(clip || ''); return r ? (+r[1] >= combo(p) - 1 ? 3 : Math.min(2, +r[1])) : -1; };
@@ -122,7 +112,7 @@
     const X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, t = p.t, hit = t - m.wu, dir = o.dir;
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
     const hands = [['l', at(hand.l)], ['r', at(hand.r)]], broken = n === 3 && hit > m.act * .75;
-    const fists = () => { if (broken) return; for (const [side, [x, y]] of hands) { const striking = HAND[n] === 'both' || HAND[n] === side; ice(ctx, ICE[striking ? (t < m.wu * .55 ? Math.max(0, n - 1) : n) : Math.max(0, n - 1)], x, y, dir); } };
+    const fists = () => { if (broken) return; for (const [, [x, y]] of hands) ice(ctx, ICE, x, y, dir); };
     if (dir === 2) fists(); // from behind, the body hides what it holds in front
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
     if (dir !== 2) fists();
@@ -140,10 +130,10 @@
     const step = stepOfWeapon(p, clip); if (step < 0 || !K.armed(p, W.player)) return false;
     const m = p.move, t = p.t, hit = t - m.wu, fine = window.CHUNK ? null : steel(s, o), { R, L, hand } = painted(s, o), pix = L ? L.held.map(([x, y]) => [x, y, Math.min(Math.hypot(x - hand.r[0], y - hand.r[1]), Math.hypot(x - hand.l[0], y - hand.l[1]))]) : fine || steel(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1;
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
-    const last = step === 3, broken = last && hit > m.act, grown = t < m.wu * .55 ? Math.max(0, step - 1) : step;
-    const cells = broken ? new Map() : sheath(pix, grown, at);
+    const broken = step === 3 && hit > m.act;
+    const cells = broken ? new Map() : sheath(pix, at);
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
-    coat(ctx, cells, grown, step);
+    coat(ctx, cells, step);
     if (pix.length && t < m.wu) { const tip = pix.reduce((a, b) => (b[2] > a[2] ? b : a)), [x, y] = at(tip); gather(ctx, x, y, t / m.wu, step * 13 + 1); }
     if (broken && !m.rimeBroke) { m.rimeBroke = 1; const gx = Math.round(p.x + Math.cos(p.face) * 28), gy = Math.round(p.y + Math.sin(p.face) * 28); add({ kind: 'shatter', x: gx, y: gy, t0: now }); }
     return true;
@@ -159,7 +149,7 @@
     id: 'hie',
     fruit: {
       name: 'Rime Rime no Mi', type: 'Logia', rarity: 'epic', color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', off: true, moves: [],
-      passive: 'Ice gathers on your fists.', desc: 'A pale fruit covered in hoarfrost that never melts.',
+      passive: 'Ice forms on your fists and weapon.', desc: 'A pale fruit covered in hoarfrost that never melts.',
     },
     icons: { fruit_hie: window.PX && window.PX.ICONS.fruit },
     casts,
