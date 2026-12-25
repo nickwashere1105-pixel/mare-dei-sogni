@@ -46,9 +46,21 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 | The ship | honey wood, brass, navy |
 
 ## Light, fruits and Haki
-- Hard-edged shapes in two or three flat tones. A glow is a ring of paler pixels, not a blur.
-- Limbs and copies are solid, never see-through.
-- Warnings on the ground keep their shape, size and time, and stay brighter than anything around them.
+What a fruit makes is drawn like everything else: whole drawings on big pixels, not smooth shapes and not clouds of dots.
+- **Grid.** One art pixel is 2x2 on the 640x360 canvas. Positions, sizes and steps are even numbers. Nothing is turned or scaled freely: draw 8 or 16 directions (or 4 and a mirror) and keep them.
+- **Size.** A person is about 10 art pixels wide and 22 tall. A hand is 2 or 3, a head 8. An effect in the hand is 4 to 8, a normal blow 12 to 24, a great one 30 to 60.
+- **Tones.** Every matter has four: light, body, shade, deep. The shade turns toward violet or blue, never toward gray. Light comes from the upper left. No gradients, no blur, no `shadowBlur`, no see-through copies.
+- **Edge.** (N) Bodies, and what is part of a body (limbs, hair, clothes, a form), have the black line at the sides (`#08060a`). What a fruit makes and is solid (metal, stone, dough, ice, petals) has an edge in its own colour, about half as bright. Light, wind, flame and force have no edge: their outermost tone is the darkest of their own colour.
+- **Constructs** (hands, walls, spikes, metal arms, meteors, soldiers): build them from a few big pieces that can be told apart as a black silhouette. Show the matter with one sign, repeated a few times: rivets and hard white glints for metal, flat faces and one crack for ice, soft folds and round ends for dough, a pale rim and a hot core for a meteor. They rise in 3 or 4 whole drawings, stand still, and break into 4 to 8 pieces that fall and vanish.
+- **Force you cannot see** (gravity, magnetism, a room): show what it does. Rings and arcs of one art pixel, in one pale and one dark tone, that change drawing every 80 to 130 ms; pebbles, dust and grass that move. Never a coloured veil over the picture.
+- **Rhythm.** Gathering 2 to 4 drawings, the blow 1 or 2 with the biggest shape and the most light, the end 3 to 5 that get thinner and break up. 60 to 100 ms each. The drawing of the blow is on screen exactly while it hits.
+- **Glow.** Two or three rings of flat, paler pixels (30%, 18%, 8%). White only in the middle of a blow, for at most two drawings.
+- **Colours.** One leading colour for each fruit, so that friends can tell who did it, and the same one on its icon and its panel. Red on the ground is kept for warnings.
+- **Warnings** on the ground keep their shape, size and time, and stay brighter than anything around them.
+- **Limit.** One ability: at most 40 `drawImage`, 60 loose particles (2x2 squares), nothing painted from nothing in the frame of the blow. Prepare the drawings when the fruit is eaten.
+- **Tools.** `DAWNART.still(rows, ink, edge)` (dawn-art.js) turns rows of letters into a picture on big pixels with its own edge; `SABAODYART.Sheet` with `tone()` paints round and shaded things, and its `canvas()` puts them on big pixels; `CHUNK` (chunk.js) draws the bodies: do not draw a second body. Whatever is drawn finer in the world is averaged on big pixels at the end of the frame (`CHUNK.whole`), and thin lines get lost there, so make them 2 wide from the start.
+- **Icons.** 9x9 letters, a dark edge, three tones: one thing only, the hand or the matter in action, seen at 18 pixels.
+- Cutscenes may use single pixels, with the same colours.
 
 ## Menus and HUD
 - (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters. Two grounds, each with its own ink (`ui.css`): wood has cream letters, paper has brown ones. A colour of the game that is written on paper goes through `ITEMS.ink`.
