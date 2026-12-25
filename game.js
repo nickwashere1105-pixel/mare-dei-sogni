@@ -2204,11 +2204,9 @@
     const m = p.move, k = (p.t - m.wu) / m.act; if (!m || m.jetBlow || m.fruit || /^(neko|hyb|quake|sei|drg|az):/.test(m.clip) || m.none || m.ranged || k < 0 || k > 1.6 || (Math.sin(p.face) > -0.3) !== !!front) return; const own = p === player, set = p.wb.prof;
     const mm = own ? m : { ...m, ...((ANIMS.clipOf(ANIMS.setOf(p.sprite.style, p.wb.kind), m.clip) || {}).mv || {}) }, blunt = ['unarmed', 'knuckles', 'staff'].includes(p.wb.kind), r = mm.radius || mm.range || p.wb.range || set.range, cx = p.x, cy = p.y - 14 * (p.scale || 1);
     const [lo, hi] = mm.radius ? [0, 6.28] : swept({ ...mm, arc: mm.arc || set.arc }, Math.min(1, k), p.face), n = Math.max(1, Math.min(3, p.wb.kind === 'katana3' ? 3 : p.wb.kind === 'katana2' ? 2 : 1)), fade = k > 1 ? Math.max(0, 1 - (k - 1) / 0.6) : 1; if (hi - lo < 0.05) return;
-    if (!mm.sweep && !mm.radius && (mm.arc || set.arc) < 100) { const l = r * Math.min(1, k * 1.6), c = Math.cos(p.face), q = Math.sin(p.face); ctx.globalAlpha = fade * 0.75; line([[cx + c * r * 0.3, cy + q * r * 0.3], [cx + c * l, cy + q * l]], blunt ? 6 : 4, p.haki > 0 ? '#5a3a9a' : p.wb.blades[0] || (blunt ? '#ffe8b0' : '#f4f8ff')); ctx.globalAlpha = fade; line([[cx + c * r * 0.5, cy + q * r * 0.5], [cx + c * l, cy + q * l]], 1, '#ffffff'); ctx.globalAlpha = 1; return; }
-    const flat = 0.78, dirn = (mm.sweep || 1) * (Math.cos(p.face) < -0.1 ? -1 : 1);
-    for (let b = 0; b < n; b++) { const R0 = r * (1 - b * 0.17), col = p.haki > 0 ? '#5a3a9a' : p.form === 'leopard' ? '#f0c04a' : p.wb.blades[b] || (blunt ? '#ffe8b0' : ['#f4f8ff', '#cfe0ff', '#ffe9c0'][b]), seg = 9;
-      for (let i = 0; i < seg; i++) { const q = dirn > 0 ? i : seg - 1 - i, a0 = p.face + lo + (hi - lo) * i / seg, a1 = p.face + lo + (hi - lo) * (i + 1.05) / seg, th = (q + 1) / seg; ctx.globalAlpha = fade * Math.sqrt(th) * (blunt ? 0.55 : 0.9); ctx.strokeStyle = col; ctx.lineWidth = (blunt ? 5 : 4) * th + 1; ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(3, R0 - 3), Math.max(3, (R0 - 3) * flat), 0, a0, a1); ctx.stroke(); } }
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    const col = (i) => (p.haki > 0 ? '#5a3a9a' : p.form === 'leopard' ? '#f0c04a' : p.wb.blades[i] || (blunt ? '#ffe8b0' : ['#f4f8ff', '#cfe0ff', '#ffe9c0'][i]));
+    if (!mm.sweep && !mm.radius && (mm.arc || set.arc) < 100) return STRIKE.thrust(ctx, cx, cy, p.face, r * .3, r * Math.min(1, k * 1.6), blunt, col(0), fade);
+    const dirn = (mm.sweep || 1) * (Math.cos(p.face) < -0.1 ? -1 : 1); for (let i = 0; i < n; i++) STRIKE.cut(ctx, cx, cy, Math.max(4, r * (1 - i * .17) - 2), p.face + lo, p.face + hi, dirn, blunt, col(i), fade);
   }
   // ----- drawings of the Devil Fruit abilities -----
   const px = (c, x, y, w, h = w) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h)); };
@@ -2367,7 +2365,7 @@
     const x = Math.round(pk.x), y = Math.round(pk.y - 2 + Math.sin(now / 300 + pk.x) * 1.5);
     const top = pk.items[0] ? DB[pk.items[0].id] : null, col = top ? ITEMS.RARITY[top.rarity].color : '#d2a94e';
     ctx.drawImage(lightArt(col), x - 10, y - 14);
-    if (top) { const ic = itemIcon(top, 18); ctx.drawImage(ic, x - 6, y - 12, 12, 12); } else { ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 6, 6, 4); ctx.fillStyle = '#f0d040'; ctx.fillRect(x - 2, y - 7, 4, 2); }
+    if (top) { const ic = itemIcon(top, 9), w = ic.width < 10 ? 18 : 20; ctx.drawImage(ic, Math.round(x / 2) * 2 - w / 2, Math.round(y / 2) * 2 - w, w, w); } else { ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 6, 6, 4); ctx.fillStyle = '#f0d040'; ctx.fillRect(x - 2, y - 7, 4, 2); }
     if (Math.sin(now / 200 + pk.y) > 0.8) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y - 12, 1, 1); }
   }
   function cracks(o, x, y, qs) { ctx.globalAlpha = Math.min(1, (2600 - qs) / 500); ctx.fillStyle = '#24242c'; for (let b = 0; b < 3; b++) { let X = x + (b - 1) * 2, Y = y - o.r * .7; for (let i = 0; i < o.r * .9; i++) { ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); X += (b - 1) * .8 + Math.sin(i * 2 + b * 3) * .8; Y += b === 1 ? .8 : .45 * (i % 3 - .6); } } ctx.globalAlpha = 1; }
@@ -2442,15 +2440,15 @@
     for (const z of ZONES) drawZoneTop(z, now); for (const w of QUAKE.WAVES) if (w.look === 'air') QUAKE.front(ctx, w, [camX, camY]); for (const q of EFX) drawEfx(q, now);
     FK.each('over', ctx, now, KW);
     // projectiles
-    for (const pr of projectiles) { if (drawShot(pr, now)) continue; ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
+    for (const pr of projectiles) { if (drawShot(pr, now)) continue; STRIKE.ball(ctx, pr); }
     for (const q of RING) if (q.t >= 0) { const k = Math.min(1, q.t / 0.35); ctx.globalAlpha = 1 - k * 0.9; ctx.strokeStyle = q.c;
       if (q.len) { const l = q.len * Math.sin(Math.min(1, q.t / 0.3) * Math.PI), ex = q.x + Math.cos(q.a) * l, ey = q.y + Math.sin(q.a) * l; ctx.globalAlpha = 1; ctx.lineWidth = 6; ctx.strokeStyle = '#16110d'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = q.c; ctx.stroke(); ctx.fillStyle = '#16110d'; ctx.fillRect(Math.round(ex) - 6, Math.round(ey) - 6, 12, 12); ctx.fillStyle = q.c; ctx.fillRect(Math.round(ex) - 5, Math.round(ey) - 5, 10, 10); }
-      else { ctx.lineWidth = 5 - 3 * k; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r * k, q.r * k * 0.85, 0, 0, 7); ctx.stroke(); } } ctx.globalAlpha = 1; ctx.lineWidth = 1;
+      else { ctx.globalAlpha = 1; STRIKE.ring(ctx, q.x, q.y, q.r * k, .85, q.c, k); } } ctx.globalAlpha = 1; ctx.lineWidth = 1;
     if (window.DEV && DEV.on) DEV.overlay(ctx, cx, cy, VW, VH, now);
     // lock reticle
-    if (p.lock) { const t = p.lock, k = 3 + Math.sin(now / 150); ctx.fillStyle = '#fff'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(Math.round(t.x + dx * (10 + k)) - 1, Math.round(t.y - 22 + dy * (10 + k)) - 1, 3, 3); ctx.fillStyle = '#d2a94e'; ctx.fillRect(Math.round(t.x) - 1, Math.round(t.y - 22) - 1, 2, 2); }
+    if (p.lock) STRIKE.aim(ctx, p.lock.x, p.lock.y - 22, now);
     // particles + floaters
-    for (const q of particles) { ctx.fillStyle = q.c; ctx.globalAlpha = Math.max(0, 1 - q.t / q.life); const sz = q.smoke ? 6 + q.t * 8 : 2; ctx.fillRect(Math.round(q.x - sz / 2), Math.round(q.y - sz / 2), sz, sz); }
+    for (const q of particles) STRIKE.bit(ctx, q);
     ctx.globalAlpha = 1; ctx.textAlign = 'center'; CHUNK.whole(ctx, cv, VW, VH); // the world is made of big pixels; words and scenes stay fine
     for (const f of floaters) { ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
     ctx.globalAlpha = 1;

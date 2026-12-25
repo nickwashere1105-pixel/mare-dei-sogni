@@ -683,7 +683,7 @@ window.PX = (() => {
     heart: ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', 'krrrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....'],
     shambles: ['.kkkk....', 'k....k...', 'k...kkk..', 'k....k...', '.........', '...w....w', '..www...w', '...w....w', '....wwww.'],
     wind: ['.........', '..bbbbb..', '.......b.', 'bbbbbbbb.', '.........', 'bbbbbbbbb', '........b', '..bbbbbb.', '.........'],
-    fist: ['..kkkk...', '.kppppk..', 'kpkpkppk.', 'kpkpkppk.', 'kppppppk.', 'kpppppk..', '.kpppk...', '.kpppk...', '.kkkkk...'],
+    fist: ['.........', '.kkkkkkk.', 'kpkpkpkpk', 'kpkpkpkpk', 'kpppppppk', 'kkkkppppk', 'kpppkpppk', '.kpppppk.', '..kkkkk..'],
     boot: ['...kkkk..', '...knnk..', '...knnk..', '...knnk..', '...knnk..', '..knnnk..', '.knnnnkk.', 'knnnnnnnk', 'kkkkkkkkk'],
     gear: ['....s....', '.s.sss.s.', '..sssss..', '.sssSsss.', 'sssS.Ssss', '.sssSsss.', '..sssss..', '.s.sss.s.', '....s....'],
     flame: ['....o....', '...oo....', '...ooo.o.', '..oyoo.o.', '.ooyyooo.', '.oyyyyoo.', 'ooyywyyoo', '.oyywyyo.', '..ooooo..'],
@@ -691,7 +691,7 @@ window.PX = (() => {
     race: ['...kkk...', '..kpppk..', '..kpppk..', '...kkk...', '..kbbbk..', '.kbbbbbk.', '.kbbbbbk.', '.kbbbbbk.', '.kkkkkkk.'],
     anchor: ['...ggg...', '...g.g...', '...ggg...', '.ggggggg.', '....g....', 'g...g...g', 'gg..g..gg', '.ggggggg.', '...ggg...'],
     wheel: ['....n....', '.n.nnn.n.', '..n.n.n..', '.nn.n.nn.', 'nnnnGnnnn', '.nn.n.nn.', '..n.n.n..', '.n.nnn.n.', '....n....'],
-    fistI: ['..kkkk...', '.kppppk..', 'kpkpkppk.', 'kpkpkppk.', 'kppppppk.', 'kpppppk..', '.kpppk...', '.kpppk...', '.kkkkk...'],
+    fistI: ['.........', '.kkkkkkk.', 'kpkpkpkpk', 'kpkpkpkpk', 'kpppppppk', 'kkkkppppk', 'kpppkpppk', '.kpppppk.', '..kkkkk..'],
     sword: ['........s', '.......sw', '......sw.', '.....sw..', '....sw...', '.g.sw....', '..gg.....', '.nng.....', 'nn..g....'],
     scroll: ['.kkkkkkk.', 'kpppppppk', '.kpnnnpk.', '.kpppppk.', '.kpnnnpk.', '.kpppppk.', '.kpnnpk..', 'kpppppppk', '.kkkkkkk.'],
     mirror: ['..ggggg..', '.gbbbbwg.', 'gbbbbbwbg', 'gbbbbbbbg', 'gbbbbbbbg', '.gbbbbbg.', '..ggggg..', '....n....', '...nnn...'],
@@ -803,15 +803,26 @@ window.PX = (() => {
     scrap: ['.........', '..ss.....', '.sSss.s..', '.sssSss..', '..sSsss..', '...ssSs..', '....ss...', '.........', '.........'],
     salt: ['...nn....', '..n..n...', '..wwww...', '.wwwwww..', '.wwwwww..', '.wwwwww..', '..wwww...', '.........', '.........'],
     tooth: ['.........', '..wwwww..', '.wwwwwww.', '.wwwwwww.', '..wwwww..', '..ww.ww..', '..w...w..', '.........', '.........'],
-    coins: ['.........', '...ggg...', '..gyyyg..', '..gyGyg..', '..gyyyg..', 'ggg.ggg..', 'gyygyyg..', 'ggg.ggg..', '.........'],
+    coins: ['...ggg...', '..gyyyg..', '..gGyGg..', '..gyyyg..', '.ggggggg.', 'gyyygyyyg', 'gGyGgGyGg', 'gyyygyyyg', '.ggg.ggg.'],
     bag: ['...nn....', '..n..n...', '..nnnn...', '.nnnnnn..', 'nnngnnnn.', 'nnnnnnnn.', '.nnnnnn..', '.........', '.........'],
     star: ['....g....', '....g....', '...ggg...', 'ggggggggg', '.ggggggg.', '..ggggg..', '..gg.gg..', '.gg...gg.', '.........'],
   };
+  // an icon is written on 9x9 letters and shown on 18x18: the corners are rounded off, then every colour gets its own dark edge, a light on the upper left and a shade on the lower right.
+  // The pictures of the fruits and of their moves are still the plain letters: they change one at a time (see ART-STYLE.md)
+  const PLAINS = /^(fruit|gum_|bara_|jet_|g3_|gear|hybrid$|dragon$|azure$|q_|az_|dz_|sz_|nk_|n_|sn_|bm_|snakeman$|bounceman$|shambles$|none$)/, FINE = new Map();
+  function fineIcon(name, rows, P2, key) {
+    let c = FINE.get(key); if (c) return c; const N = 18, B = new Array(N * N).fill(null), a = (x, y) => (rows[y] && P2[rows[y][x]]) || null, b = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? null : B[y * N + x]), lum = (q) => { const n = parseInt(q.slice(1), 16); return ((n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255)) / 2550; }, mix = (q, w, k) => { const n = parseInt(q.slice(1), 16), m = parseInt(w.slice(1), 16); return '#' + [16, 8, 0].map((h) => Math.round((n >> h & 255) * (1 - k) + (m >> h & 255) * k).toString(16).padStart(2, '0')).join(''); };
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const e = a(x, y), u = a(x, y - 1), d = a(x, y + 1), l = a(x - 1, y), r = a(x + 1, y), n = y * 2 * N + x * 2; B[n] = l === u && l !== d && u !== r ? l : e; B[n + 1] = u === r && u !== l && r !== d ? r : e; B[n + N] = l === d && l !== u && d !== r ? l : e; B[n + N + 1] = d === r && d !== l && r !== u ? r : e; }
+    c = mk(N, N); const g = c.getContext('2d');
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = b(x, y); if (!q) continue; let k = q; if (lum(q) > .12) { const edge = (dx, dy) => !b(x + dx, y + dy) && b(x - dx, y - dy) && b(x - dx * 2, y - dy * 2), near = (dx, dy) => b(x + dx, y + dy) === q && !b(x + dx * 2, y + dy * 2);
+      if (edge(0, 1) || edge(1, 0) || edge(0, -1) || edge(-1, 0)) k = mix(q, '#14080f', .7); else if (near(0, -1) || near(-1, 0)) k = mix(q, '#fff4d0', .35); else if (near(0, 1) || near(1, 0)) k = mix(q, '#301838', .28); } g.fillStyle = k; g.fillRect(x, y, 1, 1); }
+    if (FINE.size > 600) FINE.clear(); FINE.set(key, c); return c;
+  }
   function icon(name, scale = 3, pal) {
-    const rows = ICONS[name] || ICONS.none, c = mk(9 * scale, 9 * scale), x = c.getContext('2d');
-    const P2 = pal ? { ...PAL, ...pal } : PAL;
+    const rows = ICONS[name] || ICONS.none, c = mk(9 * scale, 9 * scale), x = c.getContext('2d'), P2 = pal ? { ...PAL, ...pal } : PAL; c.className = 'pxi';
+    if (scale > 1 && ICONS[name] && !PLAINS.test(name)) { x.imageSmoothingEnabled = false; x.drawImage(fineIcon(name, rows, P2, name + (pal ? JSON.stringify(pal) : '')), 0, 0, c.width, c.height); return c; }
     rows.forEach((r, y) => [...r].forEach((ch, xx) => { if (P2[ch]) { x.fillStyle = P2[ch]; x.fillRect(xx * scale, y * scale, scale, scale); } }));
-    c.className = 'pxi'; return c;
+    return c;
   }
   function weaponIcon(kind, scale = 3, col = null, id = null) { // id = the very weapon, as it looks in the hand
     const n = 20, c = mk(n * scale, n * scale), x = c.getContext('2d');
