@@ -5,6 +5,7 @@ window.PROG = (() => {
   const CONFIG = {
     startLevel: 1,
     attrMax: 60,               // hard cap per attribute
+    levelMax: 100,             // no level can be bought past this
     levelAnywhere: true,       // test island: Level Up also opens from the Character screen (later: only at rest points / trainers)
     // cost of buying the next level when you are level L:  base + linear·(L-1) + quad·(L-1)²  (rounded to 5)
     cost: { base: 50, linear: 14, quad: 0.9 },

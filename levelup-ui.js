@@ -112,7 +112,7 @@ window.LVUI = (() => {
     L.appendChild(el('div', 'lkv', `
       <div><span>Level</span><b>${lvl}${n ? `<span class="arr">→</span><span class="up">${lvl + n}</span>` : ''}</b></div>
       <div><span>${g.ITEMS.CURRENCY.name}</span><b>${cur()}${n ? `<span class="arr">→</span><span class="${cur() - cost < 0 ? 'dn' : ''}">${cur() - cost}</span>` : ''}</b></div>
-      <div><span>Next level costs</span><b style="color:var(--gold)">${g.PROG.costFor(lvl + n)}</b></div>
+      <div><span>Next level costs</span><b style="color:var(--gold)">${lvl + n >= g.PROG.CONFIG.levelMax ? 'Max level' : g.PROG.costFor(lvl + n)}</b></div>
       ${showPreview ? '' : `<div><span>HP</span><b>${Math.ceil(g.player.hp)} / ${g.stats.maxHp}</b></div><div><span>Stamina</span><b>${Math.ceil(g.player.st)} / ${g.stats.maxSt}</b></div>`}`));
   }
 
@@ -161,7 +161,7 @@ window.LVUI = (() => {
   }
   function adj(d) {
     const g = G(), a = ATTRS()[S.sel], P = preview(); S.msg = '';
-    if (d > 0) { if (P[a.id] >= g.PROG.CONFIG.attrMax) { S.msg = `${a.name} is at its maximum (${g.PROG.CONFIG.attrMax}).`; return render(); } S.alloc[a.id] = (S.alloc[a.id] || 0) + 1; }
+    if (d > 0) { if (g.level() + count() >= g.PROG.CONFIG.levelMax) { S.msg = `Level ${g.PROG.CONFIG.levelMax} is the highest.`; return render(); } if (P[a.id] >= g.PROG.CONFIG.attrMax) { S.msg = `${a.name} is at its maximum (${g.PROG.CONFIG.attrMax}).`; return render(); } S.alloc[a.id] = (S.alloc[a.id] || 0) + 1; }
     else if (S.alloc[a.id] > 0) S.alloc[a.id]--;
     render();
   }
