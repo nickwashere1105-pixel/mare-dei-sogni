@@ -13,7 +13,7 @@ window.FOLK = (() => {
 
   // the walk: back and forth between two points, by the clock
   function walk(f, now = Date.now()) {
-    const L = hypot(f.b.x - f.a.x, f.b.y - f.a.y), T = now / 1000 + f.id * 7.3; let x = f.a.x, y = f.a.y, a = f.id % 3 ? PI / 2 : f.id % 2 ? 0 : PI, on = false; if (f.keeper) a = PI / 2;
+    const L = hypot(f.b.x - f.a.x, f.b.y - f.a.y), T = now / 1000 + f.id * 7.3; let x = f.a.x, y = f.a.y, a = f.id % 3 ? PI / 2 : f.id % 2 ? 0 : PI, on = false; if (f.keeper) a = f.turn ?? PI / 2;
     if (L > 8) { const go = L / f.pace, rest = 2 + f.id % 4, C = T % (2 * (go + rest)), out = C < go + rest, u = out ? C : C - go - rest; on = u < go; const k = min(1, u / go), q = out ? k : 1 - k; x += (f.b.x - f.a.x) * q; y += (f.b.y - f.a.y) * q; if (on) a = atan2(f.b.y - f.a.y, f.b.x - f.a.x) + (out ? 0 : PI); }
     return { x, y, a, walk: on, t: on ? T * 700 : T * 1000 };
   }

@@ -319,7 +319,7 @@
   function travel(to, at, told) {
     if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; if (NET.isGuest && !told) return false;
     if (NET.isHost) { hostAt = to; NET.all({ k: 'go', to, at: at || null }); }
-    if (menu.open && !NET.online) closeMenu(); if (SHOP_UI().isOpen) SHOP_UI().close(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.moved = false; noise(.3, .06, 500); return true;
+    if (menu.open && !NET.online) closeMenu(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); TRAVEL.on = true; TRAVEL.to = to; TRAVEL.at = at || null; TRAVEL.moved = false; noise(.3, .06, 500); return true;
   }
   // the place is nearly always ready before you get there (see prepare). When somebody is faster than that, it is finished here, with a few words on the screen instead of a frozen picture
   const LOAD = { on: 0 };
@@ -348,7 +348,7 @@
   // shops.js knows what is sold; here are the purse, the save and the room. Alone, or as the host, this machine keeps the counters. A guest only sees what the host shows, and asks before taking
   const STALL = new Map(); let shopWait = 0; // STALL: what the host has shown to this guest, { w, L, until }
   const HERE = SHOPS.hash(MARKET.seed).toString(36), LORE = { flag: (id) => !!WORLD.flags[id], taken: (item, g) => inv.count(item) > 0 || !!WORLD.flags['sold.' + item] || !!(g && g.chest && inv.picked.includes(g.chest)) };
-  const SHOP_UI = () => window.SHOPUI || STUB, atCounter = (id) => props.some((q) => q.shop === id);
+  const SHOP_UI = () => window.SHOPUI || STUB, CASINO_UI = () => window.CASINOUI || STUB, atCounter = (id) => props.some((q) => q.shop === id);
   const showStock = (T, to) => { const m = { k: 'stock', s: T.id, w: T.w, L: T.L, left: Math.max(0, T.until - Date.now()), wd: HERE }; if (to == null) NET.all(m); else NET.send(to, m); };
   function shopNow(id) {
     if (NET.isGuest) { const q = STALL.get(id); if (q && Date.now() < q.until) return q; if (performance.now() - shopWait > 1500) { shopWait = performance.now(); NET.send(0, { k: 'shop', s: id }); } return null; }
@@ -1309,7 +1309,7 @@
   function interact() {
     if (player.ride != null) return rideOff(); const lift = nearDragon(); if (lift) { player.ride = lift[0]; player.lock = null; player.blocking = false; AZURE.play('flap'); toast(`You climb on ${lift[1].name}’s neck. ${keyOf('interact')} to get off.`); return; } const pr = nearestProp(); if (!pr) return;
     if (pr.kind === 'beacon' || pr.kind === 'rest') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
-    if (pr.kind === 'door') { useDoor(pr.door); return; } if (pr.kind === 'counter') { SHOP_UI().open(pr.shop); return; }
+    if (pr.kind === 'door') { useDoor(pr.door); return; } if (pr.kind === 'counter') { SHOP_UI().open(pr.shop); return; } if (pr.kind === 'play') { CASINO_UI().open(pr.table); return; }
     if (pr.alarm) { tone(660, 1, 'triangle', .07); tone(990, .9, 'triangle', .05, 0, .02); if (NET.isGuest) toast('Only the host can call her.'); else if (!WORLD.flags.admiral) toast(PLACE.id === GROVE13.ID ? 'The bell rings. Nobody comes. Something in the square is listening.' : 'The bell rings. Nobody comes: every Marine has been called to grove 13.'); else if (!ADMIRAL.start(true)) toast('Not now.'); return; }
     if (pr.lines) { const n = pr.n = ((pr.n ?? -1) + 1) % pr.lines.length; toast(`${pr.name[0].toUpperCase() + pr.name.slice(1)}: ${pr.lines[n]}`); pr.turn = { a: Math.atan2(player.y - pr.y, player.x - pr.x), t: performance.now() + 5000 }; tone(300, .07, 'triangle', .04, 50); tone(250, .09, 'triangle', .035, 30, .09); return; } // everybody hears only what they asked themselves
     if (pr.say) { toast(pr.say); SFX.block(); return; }
@@ -1582,7 +1582,7 @@
     if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); const b = Array.isArray(m.b) ? m.b.find((q) => Array.isArray(q) && q[0] === NET.id) : null; killEnemy(e, b ? num(b[1], 0, e.def.bounty || 0) : 0); } } // everyone gets their own loot, and the bounty they earned
     if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
   };
-  NET.on.end = (why) => { hostAt = null; if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true);  STALL.clear(); if (SHOP_UI().isOpen) SHOP_UI().close(); mates.clear(); lastPos = null; wiped = false; for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+  NET.on.end = (why) => { hostAt = null; if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true);  STALL.clear(); if (SHOP_UI().isOpen) SHOP_UI().close(); if (CASINO_UI().isOpen) CASINO_UI().close(); mates.clear(); lastPos = null; wiped = false; for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; spawnAll(); netNote = ''; history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
   // ---- drawing friends ----
   function renderMate(q, now) {
@@ -2538,7 +2538,7 @@
   NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };
   const INVUI_ = () => window.INVUI || STUB, LV = () => window.LVUI || STUB;
-  const UI = () => (LV().isOpen ? LV() : SHOP_UI().isOpen ? SHOP_UI() : INVUI_().isOpen ? INVUI_() : { isOpen: false, tick() {}, open: (m) => INVUI_().open(m) });
+  const UI = () => (LV().isOpen ? LV() : SHOP_UI().isOpen ? SHOP_UI() : CASINO_UI().isOpen ? CASINO_UI() : INVUI_().isOpen ? INVUI_() : { isOpen: false, tick() {}, open: (m) => INVUI_().open(m) });
   // ---- leveling: buy attribute points with Doubloons. Only this function changes attributes. ----
   function levelUp(alloc) {
     const add = {}; let n = 0;

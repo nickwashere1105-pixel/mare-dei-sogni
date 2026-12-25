@@ -85,9 +85,9 @@ window.ROOMS = (() => {
     } });
   }
   // the two doors of a building. from = the place outside, at = [x, y] of its front door in tiles, id = the room. lock as in places.js
-  function house({ id, from, at: [x, y], label, lock = null, open = true }) {
+  function house({ id, from, at: [x, y], label, lock = null, open = true, out: [ox, oy, w, ay] = [11.5, 14, 32, 12] }) {
     PLACES.door({ id: `${id}-in`, from, to: id, at: `${id}-out`, ...mid(x, y), label, lock, open, look: 'house', arrive: { ...mid(x, y + 1), face: Math.PI / 2 } });
-    PLACES.door({ id: `${id}-out`, from: id, to: from, at: `${id}-in`, ...mid(11.5, 14), w: 32, h: 16, walk: true, label: '', arrive: { ...mid(11.5, 12), face: -Math.PI / 2 } });
+    PLACES.door({ id: `${id}-out`, from: id, to: from, at: `${id}-in`, ...mid(ox, oy), w, h: 16, walk: true, label: '', arrive: { ...mid(ox, ay), face: -Math.PI / 2 } });
   }
   return { W, H, LOOKS, add, house };
 })();

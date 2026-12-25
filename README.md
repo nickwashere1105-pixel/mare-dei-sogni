@@ -67,6 +67,12 @@ How the game keeps 60 pictures a second. Nothing here changes what you see: ever
 - Limits: there is no server, so stock is shared inside a room and never between separate games. The clock is the one of the computer: moving it forward brings the next stock early (moving it back does nothing). Only a server with its own time could prevent that
 - `node tools/check_shops.js` checks the tables and counts what comes out in 100,000 restocks
 
+**The casino of the dome (grove 33)**
+- `casino-rules.js`: the tables and what each bet gives back, without pictures or purse. `node tools/check_casino.js` counts every table: reels 94.8%, roulette 97.3%, dice 95-96%, blackjack about 99% when played with sense
+- `casino.js`: the hall, a place of its own (50 × 32 tiles) reached through `INNS` in `sabaody-data.js` (`hall: 'casino'`): floor, machines, tables, staff (`STAFF`), guests. A prop of kind `play` opens the table it names
+- `casino-ui.js`: the window. The stake leaves the purse and the winnings enter it in the same moment as the draw; what turns after that only tells you. Leaving in the middle never costs or gives anything. Everybody plays with their own purse, so nothing is sent online
+- Only Berry of the game: nothing here can be bought, lent or sold
+
 ## Sabaody Archipelago
 Reached by the ship on the western beach of Dawn Island (`BOAT` in `sabaody-data.js`; `false` takes the ship away). All 79 groves can be walked, in eleven sections joined by seventeen bridges: Arrival Shore (41-42), Tourist District (40, 43-49), Grove 50, Grove 13, Shipyard (51-59), Sabaody Park (30-39), Waterside (60-69), Hotels (70-79) and the three maps of the Lawless District (1-9, 10-19, 20-29).
 - `sabaody-data.js`: the facts. `CHART` and `BRIDGES` are the grove map of the series: established geography. Sections may only be linked where the chart has a crossing, or where one round was cut in two to keep maps small (`kind()` says which). `SHOPS`: the houses you can enter. Then 79 groves, districts, landmarks, `DOORS`, `FOES`

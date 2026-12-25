@@ -124,6 +124,6 @@ window.SABAODYMAP = (() => {
     SHOPS.add({ id: q.id, category: q.category, name: q.name || C.name, island: 'sabaody', ...(q.refresh ? { refresh: q.refresh } : {}) }); ROOMS.add({ id: q.id, name: q.name || C.name, look: q.look || q.category, shop: q.id, ware: [...C.always, ...C.rotate], looks: q.looks }); ROOMS.house({ id: q.id, from: q.section, at: q.door, label: q.label, lock: q.lock });
   }
   // the houses that sell nothing: a hotel, a tavern. Their guests are people of the street who came in to sit down
-  for (const q of S.INNS) { ROOMS.add({ id: q.id, name: q.name, look: q.look, looks: q.looks, rest: q.rest, host: q.host, people: (q.guests || []).map(([x, y], i) => ({ ...person([x, y, x, y], i + 5), keeper: true })) }); ROOMS.house({ id: q.id, from: q.section, at: q.door, label: q.label, lock: q.lock }); }
+  for (const q of S.INNS) { if (q.hall === 'casino') { CASINO.add({ id: q.id, name: q.name, person }); ROOMS.house({ id: q.id, from: q.section, at: q.door, label: q.label, lock: q.lock, out: CASINO.OUT }); continue; } ROOMS.add({ id: q.id, name: q.name, look: q.look, looks: q.looks, rest: q.rest, host: q.host, people: (q.guests || []).map(([x, y], i) => ({ ...person([x, y, x, y], i + 5), keeper: true })) }); ROOMS.house({ id: q.id, from: q.section, at: q.door, label: q.label, lock: q.lock }); }
   return { BUILT: Object.keys(BUILT), board, shut, mid, finish, finishSteps, post, look, things, rocks };
 })();
