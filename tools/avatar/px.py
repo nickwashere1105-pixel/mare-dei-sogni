@@ -3,8 +3,8 @@ import re
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H = 200, 300
-LINE, DEEP, SHADE, BASE, LIGHT = 0, 1, 2, 3, 4
+W, H = 200, 262
+LINE, DEEP, SHADE, MID, BASE, LIGHT, GLEAM = range(7)
 RAMP = {}   # material -> [5 rgb]
 MATS = []
 
@@ -93,8 +93,8 @@ class Layer:
         up[1:] = s[1:] & ~s[:-1]; up[0] = s[0]
         dn[:-1] = s[:-1] & ~s[1:]
         lf[:, 1:] = s[:, 1:] & ~s[:, :-1]; rt[:, :-1] = s[:, :-1] & ~s[:, 1:]
-        self.t[(up | lf) & s] = DEEP
-        self.t[(dn | rt) & s] = LINE
+        self.t[(up | lf) & s] = SHADE
+        self.t[(dn | rt) & s] = DEEP
 
     def grid(self, x, y, rows, key, flip=False):
         """hand placed pixels: rows of letters, key = letter -> (material, tone)"""
@@ -108,7 +108,7 @@ class Layer:
 
     def clean(self):
         """remove single stray pixels of a shade (no noise)"""
-        for tone in (SHADE, LIGHT):
+        for tone in (SHADE, MID, LIGHT):
             for y in range(1, H-1):
                 for x in range(1, W-1):
                     if self.m[y, x] >= 0 and self.t[y, x] == tone:
@@ -119,22 +119,63 @@ class Layer:
     def image(self):
         a = np.zeros((H, W, 4), np.uint8)
         for i, name in enumerate(MATS):
-            for t in range(5):
+            for t in range(7):
                 s = (self.m == i) & (self.t == t)
                 a[s] = RAMP[name][t] + (255,)
         return Image.fromarray(a, 'RGBA')
 
 def compose(layers):
-    """stack the layers; the outside silhouette gets the darkest line"""
+    """stack the layers; the outside silhouette is soft where the light falls and dark on the other side"""
     out = Layer('all')
     for l in layers:
         s = l.m >= 0
         out.m[s] = l.m[s]; out.t[s] = l.t[s]
     s = out.m >= 0
-    edge = np.zeros_like(s)
-    for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
-        nb = np.roll(s, sh, ax)
-        if ax == 0: nb[0 if sh == 1 else -1] = True
-        edge |= s & ~nb
-    out.t[edge] = LINE
+    def nb(sh, ax):
+        n = np.roll(s, sh, ax)
+        if ax == 0: n[0 if sh == 1 else -1] = True
+        else: n[:, 0 if sh == 1 else -1] = True
+        return s & ~n
+    out.t[nb(1, 0) | nb(1, 1)] = np.minimum(out.t[nb(1, 0) | nb(1, 1)], DEEP)
+    out.t[nb(-1, 0) | nb(-1, 1)] = LINE
     return out
+
+def shift(m, dx, dy):
+    out = np.zeros_like(m)
+    out[max(dy, 0):H+min(dy, 0), max(dx, 0):W+min(dx, 0)] = m[max(-dy, 0):H+min(-dy, 0), max(-dx, 0):W+min(-dx, 0)]
+    return out
+
+def lock(layer, mat, d, w0, wm, w1, tone=BASE, hi=(0.12, 0.6), strands=1, edge=True):
+    """one lock of hair: a tapered ribbon along a curve, the side away from the light darker, a gleam on the side toward it"""
+    p = np.array(_pts(d, 40))
+    seg = np.hypot(*np.diff(p, axis=0).T); t = np.concatenate([[0], np.cumsum(seg)]); t /= t[-1]
+    w = np.where(t < .45, w0 + (wm - w0) * np.sin(t / .45 * np.pi / 2), wm + (w1 - wm) * ((t - .45) / .55).clip(0, 1) ** 1.4)
+    tg = np.gradient(p, axis=0); tg /= np.hypot(*tg.T)[:, None] + 1e-9
+    nr = np.stack([-tg[:, 1], tg[:, 0]], 1)
+    if (nr @ np.array([-1, -1])).sum() < 0: nr = -nr      # nr points to the light
+    def poly(a, b, lo=0.0, up=1.0):
+        k = (t >= lo) & (t <= up)
+        e1 = p[k] + nr[k] * (w[k] * a)[:, None]; e2 = p[k] + nr[k] * (w[k] * b)[:, None]
+        q = np.concatenate([e1, e2[::-1]])
+        return mask('M ' + ' L '.join('%.2f %.2f' % tuple(v) for v in q) + ' Z')
+    def taper(off, lo, up, width, tn, only):
+        k = (t >= lo) & (t <= up)
+        c = p[k] + nr[k] * (w[k] * off)[:, None]; n = nr[k]; u = np.linspace(0, 1, len(c))
+        ww = width * np.sin(u * np.pi) ** .7
+        q = np.concatenate([c + n * (ww / 2)[:, None], (c - n * (ww / 2)[:, None])[::-1]])
+        layer.on(mask('M ' + ' L '.join('%.2f %.2f' % tuple(v) for v in q) + ' Z') & only, tn)
+    body = poly(.5, -.5)
+    layer.put(body, mat, tone)
+    layer.on(poly(-.08, -.5) & body, max(tone - 1, DEEP))
+    layer.on(poly(-.3, -.5, .0, .5) & body, max(tone - 2, DEEP))
+    if hi:
+        taper(.2, hi[0], hi[1], wm * .34, min(tone + 1, GLEAM), body)
+        taper(.24, hi[0] + .08, hi[1] - .14, wm * .14, min(tone + 2, GLEAM), body)
+    for i in range(min(strands, 1)):
+        off = (-.22, .06, -.38)[i % 3]
+        taper(off, .2 + .12 * i, .86, 1.4, max(tone - 1, DEEP), body)
+    if edge:
+        lit = body & ~shift(body, int(np.sign(nr[:, 0].mean()) or -1) * -1, 1)
+        dark = body & (~shift(body, -1, 0) | ~shift(body, 0, -1))
+        layer.t[dark] = np.maximum(layer.t[dark] - 2, DEEP)
+    return body
