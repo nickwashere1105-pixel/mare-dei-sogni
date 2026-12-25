@@ -168,10 +168,12 @@ window.ITEMS = (() => {
   let uidN = 1;
   const newUid = () => 'u' + Date.now().toString(36) + (uidN++).toString(36);
   const isStack = (it) => !!it.stack && it.stack > 1;
+  // a weapon that has been worked on at a forge (ship-plan.js, FORGE): the same weapon, with a grade in its name and more damage. Everybody who asks the bag what a thing is (def) sees the better one
+  const GRADE = 0.06, GRADED = new Map(); function graded(id, up) { const k = id + '+' + up; if (!GRADED.has(k)) { const d = DB[id]; GRADED.set(k, d && d.cat === 'weapon' ? { ...d, name: `${d.name} +${up}`, dmg: Math.round(d.dmg * (1 + GRADE * up)), upgrade: (d.upgrade || 0) + up, grade: up } : d); } return GRADED.get(k); }
   class Inventory {
     constructor() { this.items = []; this.equip = Object.fromEntries(SLOTS.map((s) => [s.id, null])); this.coins = 0; this.picked = []; this.listeners = []; }
     get(uid) { return this.items.find((e) => e.uid === uid); }
-    def(e) { return e && DB[e.id]; }
+    def(e) { return e && (e.up ? graded(e.id, e.up) : DB[e.id]); }
     count(id) { return this.items.filter((e) => e.id === id).reduce((a, e) => a + e.qty, 0); }
     add(id, qty = 1) {
       const it = DB[id]; if (!it || qty <= 0) return null;
@@ -198,11 +200,11 @@ window.ITEMS = (() => {
     spend(n, reason = 'misc') { n = Math.floor(n); if (!Number.isFinite(n) || n < 0 || this.coins < n) return false; this.coins -= n; this.log(-n, reason); this.changed('coins'); return true; }
     log(n, why) { (this.ledger = this.ledger || []).push({ n, why, t: Date.now() }); if (this.ledger.length > 30) this.ledger.shift(); }
     weight() { let w = 0; const seen = new Set(); for (const s of SLOTS) { if (s.quick) continue; const e = this.get(this.equip[s.id]); if (e && !seen.has(e.uid)) { seen.add(e.uid); w += this.def(e).weight || 0; } } return +w.toFixed(1); }
-    toJSON() { return { v: 1, items: this.items.map(({ uid, id, qty, t }) => ({ uid, id, qty, t })), equip: this.equip, coins: this.coins, picked: this.picked }; }
+    toJSON() { return { v: 1, items: this.items.map(({ uid, id, qty, t, up }) => ({ uid, id, qty, t, ...(up ? { up } : {}) })), equip: this.equip, coins: this.coins, picked: this.picked }; }
     static from(data) {
       const inv = new Inventory();
       if (!data || !Array.isArray(data.items)) return null;
-      for (const e of data.items) { if (!e || typeof e.id !== 'string') continue; if (!DB[e.id] && e.id.startsWith('misc:')) miscItem(e.id.slice(5).replace(/-/g, ' ')); if (!DB[e.id]) continue; inv.items.push({ uid: String(e.uid || newUid()), id: e.id, qty: Math.max(1, Math.min(DB[e.id].stack || 1, e.qty | 0 || 1)), t: e.t || 0 }); }
+      for (const e of data.items) { if (!e || typeof e.id !== 'string') continue; if (!DB[e.id] && e.id.startsWith('misc:')) miscItem(e.id.slice(5).replace(/-/g, ' ')); if (!DB[e.id]) continue; inv.items.push({ uid: String(e.uid || newUid()), id: e.id, qty: Math.max(1, Math.min(DB[e.id].stack || 1, e.qty | 0 || 1)), t: e.t || 0, ...(DB[e.id].cat === 'weapon' && e.up > 0 ? { up: Math.min(9, e.up | 0) } : {}) }); }
       for (const s of SLOTS) { const u = data.equip && data.equip[s.id]; inv.equip[s.id] = u && inv.get(u) && inv.canEquip(s.id, inv.get(u)) ? u : null; }
       inv.coins = Math.max(0, data.coins | 0); inv.picked = Array.isArray(data.picked) ? data.picked.filter((x) => typeof x === 'string') : [];
       return inv;
@@ -210,5 +212,5 @@ window.ITEMS = (() => {
   }
   // items written in other files (materials.js). One that exists already keeps its id and takes the new name, text and picture; its old name still finds it
   function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
-  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add };
+  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
 })();
