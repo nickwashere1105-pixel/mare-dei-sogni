@@ -1,2 +1,134 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
+// Built one move at a time, each one shown to Nick first. So far: the first M1 jab. Original drawings on the player's own pirate.
 'use strict';
+(() => {
+  const K = window.FRUITKIT, CLIP = 'cast:mochijab';
+  // ---------- numbers ----------
+  const JAB = { wu: .14, act: .1, rec: .22, m: .85, stag: 8, stam: 10, knock: 14, lunge: 10, arc: 44 };
+  const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
+  const bare = (w) => w === 'unarmed' || w === 'knuckles';
+
+  // ---------- rules ----------
+  function attack(kind, p, W) {
+    if (kind !== 'light') return null; // the other blows are still to be shown: they stay as the weapon has them
+    const w = p.wb.kind, gun = !!p.wb.prof.ranged, reach = gun ? GUN_REACH : bare(w) ? REACH : REACH + Math.max(0, p.wb.range - HAND);
+    // x travels with the pirate, so that a friend draws the arm just as long
+    return { cast: 'mochijab', mv: { ...JAB, arc: gun ? 26 : JAB.arc, range: reach, x: [reach] }, atk: bare(w) ? undefined : Math.max(W.handAtk(1.24), Math.round(p.wb.atk * 1.1)) };
+  }
+
+  // ---------- sounds: a low thud and a wet squelch, never a twang ----------
+  function world(W) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move; if (!m || m.clip !== CLIP || p.t < m.wu) { p.mochiSaid = 0; continue; }
+      if (p.mochiSaid) continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
+      W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62);
+    }
+  }
+  const hit = (t, m, a, d, W) => { if (m.clip === CLIP) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
+
+  // ---------- drawing ----------
+  const INK = '#08060a', TONE = ['#fffdf4', '#f3e8d2', '#cdb6c2', '#9c7f98'], CRUST = ['#f4c878', '#d99a48', '#a4642e']; // cream that turns violet in the shade · the toasted crust where it has set hard
+  // the eight drawings. until = the moment (0 wind-up 1 active 2 recovery 3) · at = how far out the fist is, in shares of the reach (below 0: drawn back, in pixels) · root, neck = half width of the arm · fist = its size · flat = squashed against what it hit · sag · crust 0-2
+  const DRAWINGS = [
+    { until: .4, at: .14, root: 6, neck: 6, fist: 6, sag: 0, crust: 0 },
+    { until: .65, back: 6, root: 7, neck: 7, fist: 8, sag: 0, crust: 1 },
+    { until: .85, back: 10, root: 8, neck: 8, fist: 9, sag: 0, crust: 2 },
+    { until: 1, at: .55, root: 7, neck: 3.5, fist: 7, sag: 2, crust: 2, long: 1.3 },
+    { until: 1.55, at: 1, root: 7, neck: 3, fist: 9, sag: 3, crust: 2, flat: .7, burst: 1 },
+    { until: 2.15, at: .96, root: 7, neck: 3, fist: 8, sag: 9, crust: 2, strands: 1 },
+    { until: 2.6, at: .55, root: 7, neck: 4.5, fist: 7, sag: 7, crust: 1, strands: 2 },
+    { until: 3.1, at: .18, root: 5, neck: 5, fist: 5, sag: 2, crust: 0 },
+  ];
+  const even = (v) => Math.round(v / 2) * 2;
+  // the arm and the fist, as cells of 2x2: what they cover, then three tones by where the light falls, then the black line of a body
+  function mochiArm(g, sx, sy, a, len, D) {
+    const c = Math.cos(a), s = Math.sin(a), cells = new Map(), key = (i, j) => i * 4096 + j;
+    const put = (x, y, kind) => { const k = key(x, y); if (!cells.has(k) || kind > cells.get(k)[2]) cells.set(k, [x, y, kind]); };
+    const disc = (cx, cy, r, kind) => { for (let j = Math.floor((cy - r) / 2); j <= Math.ceil((cy + r) / 2); j++) for (let i = Math.floor((cx - r) / 2); i <= Math.ceil((cx + r) / 2); i++) if (Math.hypot(i * 2 + 1 - cx, j * 2 + 1 - cy) <= r) put(i, j, kind); };
+    const ex = sx + c * len, ey = sy + s * len * .9, n = Math.max(2, Math.ceil(Math.abs(len) / 2));
+    for (let q = 0; q <= n; q++) { const t = q / n, mid = Math.sin(Math.PI * t), r = t < .5 ? D.root + (D.neck - D.root) * Math.min(1, t * 2.6) : D.neck + (D.fist * .55 - D.neck) * Math.max(0, t - .65) / .35, soft = Math.sin(t * Math.abs(len) * .23 + 1.1) * Math.min(1.4, Math.abs(len) / 30); disc(sx + (ex - sx) * t, sy + (ey - sy) * t + mid * D.sag, Math.max(2.5, r + soft), 1); } // the dough is never of one thickness
+    disc(sx, sy + 1, D.root * .9, 1);
+    // what has not let go yet hangs under it: a thread with a drop at its end
+    if (D.strands) for (const [t, fall] of [[.36, 8], [.64, 14]]) { const x = sx + (ex - sx) * t, y = sy + (ey - sy) * t + Math.sin(Math.PI * t) * D.sag + D.neck - 1, drop = D.strands === 2 ? fall + 6 : fall * .7; for (let d = 0; d <= drop; d += 2) disc(x, y + d, 1.5, 1); disc(x + 1, y + drop + 2, 3.2, 1); }
+    const long = D.long || D.flat || 1, wide = D.flat ? 1.3 : 1, rx = D.fist * long, ry = D.fist * wide / (D.long ? 1.1 : 1), R = Math.ceil(Math.max(rx, ry)) + 2;
+    for (let j = Math.floor((ey - R) / 2); j <= Math.ceil((ey + R) / 2); j++) for (let i = Math.floor((ex - R) / 2); i <= Math.ceil((ex + R) / 2); i++) {
+      const dx = i * 2 + 1 - ex, dy = j * 2 + 1 - ey, u = dx * c + dy * s, v = dy * c - dx * s;
+      if ((u / rx) ** 2 + (v / ry) ** 2 > 1) continue;
+      put(i, j, D.crust === 2 && u > -rx * .05 ? 3 : D.crust === 1 && u > rx * .45 ? 3 : 2);
+    }
+    // three soft knuckles at the front
+    if (D.fist > 5) for (const side of [-1, 0, 1]) disc(ex + c * rx * .72 - s * side * ry * .62, ey + s * rx * .72 + c * side * ry * .62, D.fist * .36, D.crust ? 3 : 2);
+    const has = (i, j) => cells.has(key(i, j));
+    g.fillStyle = INK; for (const [i, j] of cells.values()) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has(i + di, j + dj)) g.fillRect((i + di) * 2, (j + dj) * 2, 2, 2);
+    for (const [i, j, kind] of cells.values()) {
+      const top = !has(i, j - 1), low = !has(i, j + 1), under = !has(i, j + 2);
+      let col = top ? TONE[0] : low ? TONE[2] : under && kind > 1 ? TONE[2] : TONE[1];
+      if (kind === 3) col = top ? CRUST[0] : low ? CRUST[2] : (i * 3 + j * 5) % 11 === 0 ? CRUST[0] : (i + j * 3) % 7 === 0 ? CRUST[2] : CRUST[1];
+      g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+    return [ex, ey];
+  }
+  // a small lump of mochi with its black line: drips and what flies off a blow
+  const lump = (g, x, y, big) => { x = even(x); y = even(y); const w = big ? 6 : 4; g.fillStyle = INK; g.fillRect(x - 2, y, w + 4, w - 2); g.fillRect(x, y - 2, w, w + 2); g.fillStyle = TONE[1]; g.fillRect(x, y, w, w - 2); g.fillStyle = TONE[0]; g.fillRect(x, y, 2, 2); g.fillStyle = TONE[2]; g.fillRect(x + w - 2, y + w - 4, 2, 2); };
+  // what flies off when it lands: lumps of dough, flattened where they stick
+  function extras(g, ex, ey, a, D, k) {
+    if (!D.burst) return;
+    const out = D.fist + 4 + k * 9;
+    for (const [turn, far, big] of [[-1.25, 1, 1], [-.6, 1.3, 0], [.7, 1.2, 1], [1.35, .9, 0]]) lump(g, ex + Math.cos(a + turn) * out * far, ey + Math.sin(a + turn) * out * far, big);
+  }
+  // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
+  function carried(g, cells, hx, hy, ex, ey, a) {
+    if (!cells.length) return 0;
+    let far = 0, base = 0; const at = new Map();
+    for (const [x, y, col] of cells) { const dx = x + 1 - hx, dy = y + 1 - hy, d = Math.hypot(dx, dy); if (d > far) { far = d; base = Math.atan2(dy, dx); } at.set(Math.round(dx / 2) * 4096 + Math.round(dy / 2), col); }
+    const turn = a - base, c = Math.cos(turn), s = Math.sin(turn), R = Math.ceil(far / 2) + 1, out = [];
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const x = i * 2, y = j * 2, col = at.get(Math.round((x * c + y * s) / 2) * 4096 + Math.round((y * c - x * s) / 2)); if (col) out.push([even(ex + x - 1), even(ey + y - 1), col]); }
+    // out here it crosses pale dough: it gets the black line of the arm that carries it
+    g.fillStyle = INK; for (const [x, y] of out) { g.fillRect(x - 2, y, 6, 2); g.fillRect(x, y - 2, 2, 6); }
+    for (const [x, y, col] of out) { g.fillStyle = col; g.fillRect(x, y, 2, 2); }
+    return far;
+  }
+  // without the small bodies of chunk.js: a plain blade, shaft or barrel
+  function plain(g, kind, gun, ex, ey, a) {
+    const c = Math.cos(a), s = Math.sin(a), n = gun ? 7 : kind === 'staff' || kind === 'spear' || kind === 'greatsword' ? 14 : kind === 'daggers' ? 5 : 10;
+    g.fillStyle = INK; for (let i = 0; i < n; i++) { const x = even(ex + c * i * 2), y = even(ey + s * i * 2); g.fillRect(x - 2, y, 6, 2); g.fillRect(x, y - 2, 2, 6); }
+    for (let i = 0; i < n; i++) { g.fillStyle = gun ? '#4a4652' : kind === 'staff' ? '#8a5a32' : i < 2 ? '#d4a838' : '#dfe5ee'; g.fillRect(even(ex + c * i * 2), even(ey + s * i * 2), 2, 2); }
+    return n * 2;
+  }
+  // the same pirate with nothing to hold: the weapons (the first three things worn) are not slung on the back either, they are out at the end of the arm
+  function emptyHanded(s) { const w = s.look && s.look.wear; return { ...s, weapon: 'unarmed', stow: null, look: w ? { ...s.look, wear: w.map((v, i) => (i < 3 ? 0 : v)) } : s.look }; }
+  function body(ctx, p, look, o, fx, clip, now, S, W) {
+    const m = p.move; if (p.state !== 'attack' || !m || clip !== CLIP || p.swim || p.gear) return false;
+    const u = p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : Math.min(3, 2 + (p.t - m.wu - m.act) / m.rec), n = DRAWINGS.findIndex((d) => u < d.until), D = DRAWINGS[n < 0 ? DRAWINGS.length - 1 : n];
+    const reach = (m.x && m.x[0]) || REACH, gun = !!(p.wb.prof && p.wb.prof.ranged), holds = !bare(look.weapon), a = p.face;
+    const X = even(p.x), Y = even(p.y), C = window.CHUNK, pulled = { ...o, pull: { R: 1 } }; // pull = chunk.js leaves this arm out: it is drawn here
+    const toScreen = (R, x, y) => [X + ((R.flip ? 48 - x : x) - 24) * R.big, Y + (y - 61) * R.big];
+    // the weapon is read off a first painting, then the pirate is painted with empty hands
+    let held = [], grip = null;
+    if (holds && C) { const R = window.PX.paint(look, pulled), L = C.last; if (L) { const dual = /katana2|katana3|daggers/.test(look.weapon), near = (q) => !dual || !L.l || Math.hypot(q[0] - L.r[0], q[1] - L.r[1]) <= Math.hypot(q[0] - L.l[0], q[1] - L.l[1]) + 2; grip = toScreen(R, L.r[0], L.r[1]); held = L.held.filter(near).map(([x, y, col]) => { const [sx, sy] = toScreen(R, R.flip ? x + 2 : x, y); return [sx, sy, col]; }); } }
+    const R = window.PX.paint(holds ? emptyHanded(look) : look, pulled), shoulder = C && C.last ? C.last.r : R.hand.r, [sx, sy] = toScreen(R, shoulder[0], shoulder[1]);
+    const len = D.back ? -D.back : D.at * reach, behind = Math.sin(a) < -.3; // a blow toward the far side is behind the body
+    const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
+    const arm = () => {
+      const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
+      const [ex, ey] = mochiArm(g, sx, sy, a, len, D); let tip = D.fist;
+      if (holds) { const front = D.fist * (D.long || D.flat || 1), hx = ex + Math.cos(a) * front, hy = ey + Math.sin(a) * front; tip = held.length ? carried(g, held, grip[0], grip[1], hx, hy, a) : plain(g, look.weapon, gun, hx, hy, a); }
+      extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2));
+      if (gun && D.burst) { const c = Math.cos(a), s = Math.sin(a); for (let d = tip + 6; d < reach - len; d += 4) { g.fillStyle = d < tip + 18 ? '#fff4b0' : '#ffb02a'; g.fillRect(even(ex + c * d), even(ey + s * d), 2, 2); if (d < tip + 16) { g.fillRect(even(ex + c * d - s * 4), even(ey + s * d + c * 4), 2, 2); g.fillRect(even(ex + c * d + s * 4), even(ey + s * d - c * 4), 2, 2); } } }
+      g.flush(); ctx.globalAlpha = was;
+    };
+    if (behind) { arm(); pirate(); } else { pirate(); arm(); }
+    return true;
+  }
+
+  // the pose of the body under the arm: it winds back, throws the shoulder forward and comes home. The hand of the striking arm stays at its shoulder, where the mochi begins
+  const r = [0, 1], jab = [[0, { r, l: [2, 8] }], [.7, { r, l: [6, 2], lean: -3, crouch: 2, wide: 3 }], [1, { r, l: [5, 2], lean: 0, crouch: 1, wide: 4 }], [1.3, { r, l: [-5, 6], lean: 4, crouch: 1, wide: 5 }], [2.2, { r, l: [-3, 6], lean: 3, wide: 4 }], [3, { r, l: [2, 8] }]];
+
+  K.add({
+    id: 'mochi',
+    fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true, moves: [] },
+    icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
+    casts: { mochijab: jab },
+    attack, world, hit, body,
+  });
+})();
