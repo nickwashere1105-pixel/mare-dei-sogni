@@ -236,11 +236,14 @@ window.COMBAT = (() => {
         instinct: { speed: 1.18, accel: 1.8, tempo: .93, dodge: 1.12, dodgeTime: .84, recover: .4, atk: 1.42, weapon: 1.08, regen: .8, early: .6, quickTempo: .96, turn: 6, leap: { gravity: 470, up: 186, bounces: 0, refill: .1, cost: 11, push: 1.42, over: 20 }, air: .5, air9: .8, dive9: 1.15 },
         // Predator Momentum is the same bar; in this form each level is worth more
         momentum: { tempo: .045, accel: .2, cd: .08 }, dash: { cd: 2.2 } } }),
-// A fruit that is being made one piece at a time. room = the space on G (numbers, drawings and sounds: room.js): it stays open until its owner closes it, it costs nothing and by itself it hurts nobody. No abilities yet, so it is not among the prizes of the chests (treasure-core.js): it is in the test chest
-    F('ope', 'Ope Ope no Mi', 'Paramecia', 'legendary', '#e0384a', '#8e1634', 'Control of space', 'ROOM: a space of your own, open for as long as you want.', 'A fruit in the shape of a heart, sewn down the middle by somebody with a steady hand. They say whoever eats it can open the world like a patient on a table.', [], { room: { title: 'ROOM' } }),
+// A fruit that is being made one piece at a time. room = the space on G (numbers, drawings and sounds: room.js): it stays open until its owner closes it, it costs nothing and by itself it hurts nobody. off = it is not among the prizes of the chests yet (treasure-core.js): it is in the test chest
+    F('ope', 'Ope Ope no Mi', 'Paramecia', 'legendary', '#e0384a', '#8e1634', 'Control of space', 'ROOM: a space of your own, open for as long as you want.', 'A fruit in the shape of a heart, sewn down the middle by somebody with a steady hand. They say whoever eats it can open the world like a patient on a table.', [
+      M('Shambles', 'Two fingers up, and you change places with somebody, or with a crate, a barrel or a stack of them. Only inside your ROOM: small blue corners show who it would be. Enemies need a moment to understand where they are.', 'shambles', 'parts2', 0, [.24, .08, .2], 18, 0, 8, { parts: 'shambles', short: 'Shambles', icon: 'shambles', swap: true })], { room: { title: 'ROOM' }, off: true }),
   ].map((f) => [f.id, f]));
   // using abilities trains the fruit: each level = +6% damage and -4% cooldown. Awakening will start from the last level (not in the game yet).
   const MASTERY = { xp: [40, 120, 260, 480], dmg: 0.06, cd: 0.04 };
+  // Shambles (game.js, pictures in shambles.js). things = what can be exchanged besides enemies · cone, coneThing = how far from where you look (radians) · slack = how far from the exact spot a body may be put, when it does not fit there · stun, bossStun = seconds the other one needs · lag = pixels a friend may be away from where the others see them
+  const SHAMBLES = { things: ['crate', 'barrel', 'stack'], cone: .95, coneThing: .7, slack: 26, stun: .55, bossStun: .35, lag: 60, safe: .2 };
   // THE GEARS of the Gomu Gomu no Mi. tier = mastery level that opens them; ready: false = not playable yet (they show as "in development").
   // look = what the player asked for; every Gear brings its own three moves, body and movement. Gear 4 also needs Armament Haki, Gear 5 the awakening.
   const GEARS = [
@@ -367,5 +370,5 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
 })();
