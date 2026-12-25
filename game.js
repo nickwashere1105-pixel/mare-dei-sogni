@@ -2303,7 +2303,7 @@
     if (pr.look === 'crescent' || pr.kind === 'crescent') { for (let i = -5; i <= 5; i++) { const b = a + i * 0.2; px(Math.abs(i) < 3 ? '#ffffff' : '#a8d8ff', x + Math.cos(b) * z * 1.3 - Math.cos(a) * z, y + Math.sin(b) * z * 1.3 - Math.sin(a) * z, 5 - Math.abs(i) * 0.5); } return true; }
     return false;
   }
-  function stars(x, y, now) { for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#ffd060'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3), 2, 2); } }
+  const stars = (x, y, now) => STRIKE.dizzy(ctx, x, y, now);
   function renderEnemy(e, now) {
     const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.king) return SHIPKING.show(ctx, e, now); const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); } return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
@@ -2320,18 +2320,18 @@
     if (e.flash > 0) fx.tint = 'rgba(255,255,255,.85)';
     if (INKED) { if (e.alive) drawChar({ ...E.sprite, anim: 'slash' }, e.x + 4 * Math.cos(IMPACT.a), e.y + 3 * Math.sin(IMPACT.a), { dir, pose: 'idle', t: 0, m: M }, { rot: (Math.cos(IMPACT.a) >= 0 ? 1 : -1) * .3 }); return; } // in the frames of the impact: the bare enemy, bent by the blow
     const T5 = NIKA.toon(e, now); if (T5) { fx.sx = T5.sx; fx.sy = T5.sy; if (T5.rot) fx.rot = T5.rot; }
-    if (e.kind === 'drum') { if (!e.alive) return; const x = Math.round(e.x), y = Math.round(e.y), w = Math.round(Math.sin(now / 400 + e.id) * 2); px('#5a3a1e', x - 12, y - 30, 3, 60); px('#5a3a1e', x + 12, y - 30, 3, 60); px('#6a4a26', x, y - 60, 32, 4); px('#c8b890', x + w / 2, y - 50, 1, 18); ell(x + w, y - 32, 12, '#16110d'); ell(x + w, y - 32, 11, '#a8482a'); ell(x + w, y - 32, 8.5, '#f0e2c0'); ell(x + w, y - 32, 4, '#d8b04a'); return; }
+    if (e.kind === 'drum') { if (!e.alive) return; STRIKE.drum(ctx, e.x, e.y, Math.sin(now / 400 + e.id) * 2.6); return; }
     const QT = performance.now() - (e.qk || -1e9), QJ = QT < 380 ? Math.sin(QT / 11) * 3.2 * (1 - QT / 380) : 0, QHk = e.qh ? (performance.now() - e.qh.t) / 420 : 1, QH = QHk < 1 ? Math.sin(QHk * Math.PI) * e.qh.h : 0; if (QT < 380 && e.alive) for (const s of [-1, 1]) drawChar(E.sprite, e.x + s * (3 + 5 * (1 - QT / 380)), e.y - QH, { dir, pose, t }, { tint: 'rgba(200,232,255,.9)', alpha: .3 * (1 - QT / 380) }); // the outline of a body that vibrates
     const FC = E.faces ? GEARBY[E.faces[Math.min(3, Math.floor((1 - e.hp / e.maxHp) * 4 + 1e-6))]] : null; if (FC && e.alive) { ctx.globalAlpha = .5 + .2 * Math.sin(now / 120); ell(e.x, e.y, 20, FC.color, 3); ctx.globalAlpha = 1; ctx.font = 'bold 11px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(FC.short || FC.name, Math.round(e.x) + 1, Math.round(e.y - 71)); ctx.fillStyle = FC.color; ctx.fillText(FC.short || FC.name, Math.round(e.x), Math.round(e.y - 72)); }
     if (sk > 0) { SHAMBLES.pieces(ctx, e.x, e.y, (g) => PX.place(g, PX.paint({ ...E.sprite, anim: 'slash' }, { dir, pose: 'idle', t: 0 }), { x: 56, y: 65 }), sk, 5); return; }
     drawChar({ ...E.sprite, ...(FC ? { look: { ...E.sprite.look, clothHex: FC.color } } : {}), anim: e.atk && e.atk.name === 'slam' ? 'heavy' : 'slash' }, e.x + QJ, e.y - (T5 && T5.hop || 0) - QH, { dir, pose, t, m: M }, fx);
     if (!e.alive) return; const under = SKY5.find((q) => Math.hypot(e.x - q.x, (e.y - q.y) / .6) < 175); if ((T5 && T5.eyes) || under) { NIKA.pop(ctx, e.x, e.y - (T5 && T5.hop || 0) - 37 * (T5 ? T5.sy : 1) * (E.scale || 1), under ? .8 + .3 * Math.sin(now / 60) : 1, dir); }
-    if (e.iceT > 0) { ctx.globalAlpha = 0.55; for (const [dx, w, h] of [[-9, 8, 26], [0, 11, 42], [9, 8, 30]]) { px('#7ac8e8', e.x + dx, e.y - h / 2, w, h); px('#e8fbff', e.x + dx - 2, e.y - h / 2, 2, h - 4); } ctx.globalAlpha = 1; }
-    if (e.burnT > 0) for (let i = 0; i < 3; i++) { const f = (now / 14 + i * 11) % 30; px(i % 2 ? '#ffd36a' : '#f0702a', e.x - 7 + i * 7, e.y - 8 - f, 3, 4); }
+    if (e.iceT > 0) STRIKE.frozen(ctx, e.x, e.y);
+    if (e.burnT > 0) STRIKE.burning(ctx, e.x, e.y, now);
     FK.drawMarks(ctx, e, now);
-    if (e.state === 'windup') { ctx.fillStyle = e.atk.name === 'slam' ? '#ffa030' : '#ff4a3a'; ctx.font = 'bold 14px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillText(e.atk.name === 'slam' ? '!!' : '!', Math.round(e.x), Math.round(e.y - 52)); }
+    if (e.state === 'windup') STRIKE.warn(ctx, e.x, e.y - (e.hp < e.maxHp || player.lock === e ? 66 : 50), e.atk.name === 'slam');
     if (e.state === 'stagger' || e.state === 'parried') stars(e.x, e.y - 52, now);
-    if (e.hp < e.maxHp || player.lock === e) { const w = 34; ctx.fillStyle = '#0e0d0e'; ctx.fillRect(Math.round(e.x - w / 2 - 1), Math.round(e.y - 60), w + 2, 5); ctx.fillStyle = '#ab8f72'; ctx.fillRect(Math.round(e.x - w / 2 - 2), Math.round(e.y - 60), 1, 5); ctx.fillRect(Math.round(e.x + w / 2 + 1), Math.round(e.y - 60), 1, 5); ctx.fillStyle = '#a52c32'; ctx.fillRect(Math.round(e.x - w / 2), Math.round(e.y - 59), Math.round(w * e.hp / e.maxHp), 3); ctx.fillStyle = '#cfae7c'; ctx.fillRect(Math.round(e.x - w / 2), Math.round(e.y - 56), Math.round(w * Math.max(0, e.poise) / E.poise), 1); }
+    if (e.hp < e.maxHp || player.lock === e) STRIKE.life(ctx, e.x, e.y - 62, 34, e.hp / e.maxHp, Math.max(0, e.poise) / E.poise);
   }
   const GUARD = { marine: COMBAT.ENEMIES.marine.sprite, officer: COMBAT.ENEMIES.brute.sprite }; // Marines who only stand and talk
   let barkT = 5; function barks(dt) { const L = props.filter((q) => q.bark); if (!L.length || ADMIRAL.running || ADMIRAL.frozen) return; barkT -= dt; if (barkT > 0) return; barkT = 7 + Math.random() * 8; const near = L.filter((q) => { const d = Math.hypot(q.x - player.x, q.y - player.y); return d > 60 && d < 330; }); if (near.length) { const q = near[Math.floor(Math.random() * near.length)]; floater(q.x, q.y - 58, q.bark, '#e6eefc'); floaters[floaters.length - 1].t = -1.5; } } // a voice from down the street
@@ -2450,7 +2450,7 @@
     // particles + floaters
     for (const q of particles) STRIKE.bit(ctx, q);
     ctx.globalAlpha = 1; ctx.textAlign = 'center'; CHUNK.whole(ctx, cv, VW, VH); // the world is made of big pixels; words and scenes stay fine
-    for (const f of floaters) { ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
+    for (const f of floaters) { if (f.text === '!') { if (f.t < .9 || Math.floor(f.t * 20) % 2) STRIKE.warn(ctx, f.x, f.y + 10 - Math.max(0, f.t) * 18); ctx.globalAlpha = 1; continue; } ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
     ctx.globalAlpha = 1;
     // dummy dps
     const recent = dummy.dps.filter((d) => now - d[0] < 3000); dummy.dps = recent;
