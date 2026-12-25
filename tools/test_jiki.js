@@ -45,6 +45,21 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   check('the scrap is worn while fighting', (await K()) === 1); await wait(2600); check('and falls off by itself', (await K()) === 0);
   await fresh(); await ev(() => { window.__game.player.claw = 0; }); const off = await chain();
   check('put away with the technique key: plain blows', off.every((q) => !q.jk4 && !/jikim/.test(q.clip || '')) && (await K()) === 0, JSON.stringify(off));
+  // Z, Repel
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await ev((w) => window.__game.equip(w), weapon); await wait(300); await fresh(); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.__game.enemies[0]; e.x = p.x + 90; });
+    const was = await ev(() => ({ hp: window.__game.enemies[0].hp, x: window.__game.enemies[0].x, st: window.__game.player.st }));
+    await page.keyboard.down('KeyZ'); await wait(80); await page.keyboard.up('KeyZ'); await wait(1300);
+    const now = await ev(() => ({ hp: window.__game.enemies[0].hp, x: window.__game.enemies[0].x, cd: window.__game.player.fcd[0], state: window.__game.player.state }));
+    check(weapon + ': Repel hits from a distance and pushes back', now.hp < was.hp && now.x > was.x + 4, JSON.stringify([was, now]));
+    check(weapon + ': and then has to cool down', now.cd > 4 && now.state === 'move', JSON.stringify(now));
+    await page.keyboard.down('KeyZ'); await wait(80); await page.keyboard.up('KeyZ'); await wait(300);
+    check(weapon + ': not before', (await ev(() => window.__game.enemies[0].hp)) === now.hp);
+  }
+  await wait(600); check('nothing of Repel stays', (await K()) === 0);
+  await fresh(); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.__game.enemies[0]; e.x = p.x - 90; });
+  const behind = await ev(() => window.__game.enemies[0].hp); await page.keyboard.down('KeyZ'); await wait(80); await page.keyboard.up('KeyZ'); await wait(1300);
+  check('it does not hit behind', (await ev(() => window.__game.enemies[0].hp)) === behind);
   check('no errors in the page', !errors.length, errors.join(' | '));
   console.log(passed, 'passed,', failed, 'failed'); await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
