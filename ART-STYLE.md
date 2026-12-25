@@ -28,6 +28,10 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 - Blow: guard, back, high, over, strike, through, settle, guard. The strike is on screen exactly while the clip in `anims.js` hits. `arc`, `sweep`, `hits` and `radius` are read from there and never edited.
 - Four views as today: front, back, side, and the side in a mirror.
 
+A body of rubber (gumart.js) stays straight when it strikes: the feeling comes from a swelling arm that goes thin in flight, a fist that gets long and then flat, a body that bends back and snaps forward, and at most one soft bend on the way home. No zigzag (N).
+
+The camera shakes by whole big pixels (even numbers), or the whole picture gets blurred.
+
 ## World
 - (N) Edge: **never black in the background** (ground, houses, trees, props). It is a darker shade of the colour it closes (wood, stone, leaves), so that nothing is cut out of the world.
 - Same light as the people, but quieter: fewer tones, less contrast, so that whoever fights is seen first.
@@ -49,7 +53,7 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 What a fruit makes is drawn like everything else: whole drawings on big pixels, not smooth shapes and not clouds of dots.
 - **Grid.** One art pixel is 2x2 on the 640x360 canvas. Positions, sizes and steps are even numbers. Nothing is turned or scaled freely: draw 8 or 16 directions (or 4 and a mirror) and keep them.
 - **Size.** A person is about 10 art pixels wide and 22 tall. A hand is 2 or 3, a head 8. An effect in the hand is 4 to 8, a normal blow 12 to 24, a great one 30 to 60.
-- **Tones.** Every matter has four: light, body, shade, deep. The shade turns toward violet or blue, never toward gray. Light comes from the upper left. No gradients, no blur, no `shadowBlur`, no see-through copies.
+- **Tones.** Every matter has four: light, body, shade, deep. The shade turns toward violet or blue, never toward gray. Light comes from the upper left. No gradients, no blur, no `shadowBlur`, no see-through copies: a limb, a fist or a second image of a body is solid and outlined like the first one, or it isn't drawn (N). Two copies say more than six.
 - **Edge.** (N) Bodies, and what is part of a body (limbs, hair, clothes, a form), have the black line at the sides (`#08060a`). What a fruit makes and is solid (metal, stone, dough, ice, petals) has an edge in its own colour, about half as bright. Light, wind, flame and force have no edge: their outermost tone is the darkest of their own colour.
 - **Constructs** (hands, walls, spikes, metal arms, meteors, soldiers): build them from a few big pieces that can be told apart as a black silhouette. Show the matter with one sign, repeated a few times: rivets and hard white glints for metal, flat faces and one crack for ice, soft folds and round ends for dough, a pale rim and a hot core for a meteor. They rise in 3 or 4 whole drawings, stand still, and break into 4 to 8 pieces that fall and vanish.
 - **Force you cannot see** (gravity, magnetism, a room): show what it does. Rings and arcs of one art pixel, in one pale and one dark tone, that change drawing every 80 to 130 ms; pebbles, dust and grass that move. Never a coloured veil over the picture.

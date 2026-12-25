@@ -203,8 +203,11 @@ window.CHUNK = (() => {
     if (front) { arm(SL, HL, false, false); arm(SR, HR, true, false); hold(); } if (side) { arm(SR, HR, true, false); if (ps.l) arm(SL, HL, false, false); hold(); }
     if (kind === 'katana3') { page = arms; const m = O && O.arms[2] || PLAIN.katana, a = ps.angM || 0; if (side) held(m, hx + 8, hy + 6, (8 + a) * D, 1); else held(m, cx + (back ? -3 : 3), hy + 6, ((back ? 0 : 180) + (back ? -a : a)) * D, back ? -1 : 1); page = cells; }
     // ---------- on the paper of sprite.js ----------
-    if (q.grow) grow(cells, q.grow), grow(arms, q.grow); ink(q.sheet); return [hx * 2, hy * 2 + 1];
+    if (q.grow) grow(cells, q.grow), grow(arms, q.grow); ink(q.sheet); const z = q.grow || 1, spot = ([i, j]) => [((F(i) + .5 - 12) * z + 12) * 2, ((F(j) + .5 - 30) * z + 30) * 2 + 1];
+    LAST = { r: spot(HR), l: spot(HL), get held() { const L = []; for (let n = 0; n < arms.length; n++) if (arms[n]) L.push([(n % CW - OX) * 2, (F(n / CW) - OY) * 2 + 1, arms[n]]); return L; } }; return [hx * 2, hy * 2 + 1];
   }
+  // where the last pirate that was painted has its hands (the middle of the cell), and the cells of what it holds, [x, y, colour] each one 2x2: all on the 48x64 sheet, looking right when seen from the side. held is read from the paper when asked: ask before the next pirate is painted
+  let LAST = null;
   // a giant: the same drawing on more cells, from the soles up. The cells stay as big as everybody's
   const spare = new Array(CW * CH); function grow(p, k) { for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = F((i - OX - 12 + .5) / k + 12) + OX, y = F((j - OY - 30 + .5) / k + 30) + OY; spare[j * CW + i] = (x < 0 || y < 0 || x >= CW || y >= CH) ? null : p[y * CW + x]; } for (let n = 0; n < spare.length; n++) p[n] = spare[n]; }
   const EDGE = '#08060a'; // the black line of everybody who lives (Nick). Things and places have a soft one, in their own colour: line() in sabaody-art.js
@@ -243,5 +246,5 @@ window.CHUNK = (() => {
     } }
   // everything else that moves (sparks, waves, smoke, the forms that still have finer pixels): the whole picture goes through a paper of half the size. What already stands on big pixels comes out exactly as it was
   let half = null; function whole(ctx, cv, w, h) { if (!half) { half = document.createElement('canvas'); half.width = w >> 1; half.height = h >> 1; } const g = half.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low'; g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0, w, h, 0, 0, w >> 1, h >> 1); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false; ctx.drawImage(half, 0, 0, w >> 1, h >> 1, 0, 0, w, h); ctx.restore(); }
-  return { paint, whole, stamp, ramp, flesh, FRONT, SIDE, BACK };
+  return { get last() { return LAST; }, paint, whole, stamp, ramp, flesh, FRONT, SIDE, BACK };
 })();
