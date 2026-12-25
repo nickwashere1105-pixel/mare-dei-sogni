@@ -19,11 +19,11 @@ async function start() {
   await run(1500);
   // the fruit, and a weapon in the hand ('unarmed' = none)
   const hold = async (id) => { await page.evaluate((w) => { if (w === 'unarmed') window.GAME.equipSlot('main', null); else { const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); } window.__game.player.face = 0; }, id); await run(300); };
-  await page.evaluate(() => { const G = window.__game; G.player.fruit = null; G.eatFruit('ope'); });
+  await page.evaluate(() => { const G = window.__game, p = G.player; G.player.fruit = null; G.eatFruit('ope'); window.__home = [p.x - 40, p.y + 110]; window.GAME.DEV.put(p, ...window.__home); }); // open ground, where nothing is in the way
   await hold('katana'); await run(3000);
   const key = async (k, ms = 60) => { await page.keyboard.down(k); await run(ms); await page.keyboard.up(k); };
   const click = async () => { await page.mouse.move(900, 360); await page.mouse.down(); await run(34); await page.mouse.up(); };
-  const foes = (list) => page.evaluate((L) => { const p = window.__game.player; window.GAME.DEV.clear(); p.hp = p.maxHp; p.st = p.maxSt; p.state = 'move'; p.move = null; p.face = 0; p.combo = 0; for (const [k, dx, dy] of L) { const e = window.GAME.DEV.spawn(k, p.x + dx, p.y + dy); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; } }, list);
+  const foes = (list) => page.evaluate((L) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, ...window.__home); p.hp = p.maxHp; p.st = p.maxSt; p.state = 'move'; p.move = null; p.face = 0; p.combo = 0; for (const [k, dx, dy] of L) { const e = window.GAME.DEV.spawn(k, p.x + dx, p.y + dy); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; } }, list);
   return { browser, S, page, errors, run, key, click, foes, hold, close: async () => { await browser.close(); S.close(); } };
 }
 module.exports = { start };
@@ -46,7 +46,7 @@ async function main() {
   await run(1500); await T.foes([['brute', 66, 0]]); r = await blow(); check('a cut costs stamina and ends by itself', r.st < 1e9 && !r.after.clip && r.after.st > 0, JSON.stringify(r));
   await T.foes([['brute', -66, 0]]); r = await blow(); check('nothing behind you is cut', r.after.hp[0] === 9000, JSON.stringify(r));
   await T.key('Tab'); await run(100); await T.foes([['brute', 66, 0]]); r = await blow(); check('the technique key puts the plain weapon back', r.clip === 'light0' && r.after.hp[0] === 9000, JSON.stringify(r)); await T.key('Tab'); await run(100);
-  await T.key('KeyG', 100); await run(2500); await T.foes([['brute', 66, 0]]); r = await blow(); check('with the ROOM closed the cuts are gone', !r.after.room && r.clip === 'light0' && r.after.hp[0] === 9000, JSON.stringify(r));
+  await T.key('KeyG', 100); await run(2500); await ev(() => { window.__game.player.fcd = [0, 0, 0]; }); await T.foes([['brute', 40, 0]]); await T.key('KeyC', 50); await run(900); check('Gamma Knife needs the ROOM', (await state()).hp[0] === 9000 && !(await state()).clip); await T.foes([['brute', 66, 0]]); r = await blow(); check('with the ROOM closed the cuts are gone', !r.after.room && r.clip === 'light0' && r.after.hp[0] === 9000, JSON.stringify(r));
   // X, Amputate
   const amp = () => ev(() => window.__game.enemies.map((e) => ({ hp: e.hp, state: e.state, apart: !!(e.marks && e.marks.ope_apart), x: e.x })));
   const press = async () => { await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; }); await T.key('KeyX', 50); await run(550); };
@@ -60,6 +60,15 @@ async function main() {
     await run(1200); check(`${w}: and then everybody is whole again`, (await amp()).every((e) => !e.apart));
   }
   const before = await ev(() => { const p = window.__game.player; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; return p.st; }); await T.key('KeyX', 50); const c = await ev(() => ({ cd: window.__game.player.fcd[1], st: window.__game.player.st })); check(`cooldown ${c.cd.toFixed(1)}s and stamina`, c.cd > 9 && c.st <= before - 29, JSON.stringify(c)); await run(1500);
+  // C, Gamma Knife
+  const knife = async () => { await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; }); await T.key('KeyC', 50); await run(900); };
+  for (const w of ['katana', 'unarmed']) {
+    await T.hold(w); await run(2000); await T.foes([['brute', 70, 0], ['marine', 100, 6], ['marine', -50, 0]]); const x0 = (await state()).x; await knife(); const h = (await state()).hp;
+    check(`${w}: Gamma Knife steps in and goes into one enemy, the nearest (${9000 - h[0]})`, 9000 - h[0] > 200 && h[1] === 9000 && h[2] === 9000 && (await state()).x > x0 + 12, JSON.stringify([h, x0, (await state()).x]));
+    await run(1500); check(`${w}: and ends by itself`, !(await state()).clip);
+  }
+  await T.foes([['marine', 130, 0]]); await knife(); check('too far: it finds nobody', (await state()).hp[0] === 9000); await run(1500);
+  const b4 = await ev(() => { const p = window.__game.player; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; return p.st; }); await T.key('KeyC', 50); const g = await ev(() => ({ cd: window.__game.player.fcd[2], st: window.__game.player.st })); check(`cooldown ${g.cd.toFixed(1)}s and stamina`, g.cd > 16 && g.st <= b4 - 44, JSON.stringify(g)); await run(2000);
   for (const w of ['greatsword', 'spear', 'pistol', 'unarmed']) {
     await T.hold(w); await run(1200); await T.foes([['brute', 66, 0]]); const got = [], clips = [];
     for (let i = 0; i < 3; i++) { const before = (await state()).hp[0]; await T.click(); await run(34); clips.push((await state()).clip); await run(420); got.push(before - (await state()).hp[0]); }
@@ -85,6 +94,8 @@ async function online() {
   await foes(); r = await seen(() => press('KeyX'));
   check('a guest uses Amputate: damage and hold on the host', r.hp < 9000 && r.apart && r.clips.includes('cast:opeamp'), JSON.stringify(r));
   check('and the guest sees the enemy come apart', r.mine, JSON.stringify(r));
+  await foes(); r = await seen(() => press('KeyC'));
+  check('a guest uses Gamma Knife: the host takes the damage and sees the move', r.hp < 8800 && r.clips.includes('cast:opegamma'), JSON.stringify(r));
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
   await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }

@@ -24,8 +24,18 @@
   const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
   const ampTargets = (W, p, list) => { const q = p.room; return !q ? [] : list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > AMP.range + t.r || hypot(t.x - q.x, t.y - q.y) > window.ROOM.CFG.R + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= AMP.arc * PI / 360 + atan2(t.r, max(6, d)); }); };
   function sweep(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; for (const t of ampTargets(W, p, W.targets())) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
+  // C, Gamma Knife: a blade of light, driven into one enemy. It harms from the inside, so armour counts for little. Slow to start, and short: the biggest blow of the fruit
+  const GAMMA = { reach: 50, half: .75, step: 34, near: 28 };
+  const gamma = window.FRUITKIT.move('Gamma Knife', 'A blade of light grows from your hand, with whatever you hold, and you drive it into one enemy inside your ROOM. It harms from the inside, through armour. Slow to start: miss your moment and you are wide open.', 'opegamma', 380, [.65, .18, .7], 45, 100, 20, { parts: 'opegamma', icon: 'ope_gamma', knock: 60, pierce: .6 });
+  // the one it goes into: who you are locked on, otherwise the nearest in front
+  const gammaTarget = (W, p, reach) => { let best = null, bd = 1e9; for (const t of W.targets()) { const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > reach + t.r) continue; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); if (Math.abs(a) > GAMMA.half + atan2(t.r, max(6, d))) continue; const v = t === p.lock ? 0 : d; if (v < bd) { bd = v; best = t; } } return best; };
+  function thrust(p, m, dt, W) {
+    if (p.t > m.wu - .15 && p.t < m.wu) { const t = gammaTarget(W, p, GAMMA.reach + GAMMA.step); if (t) { const d = hypot(t.x - p.x, t.y - p.y); p.face = atan2(t.y - p.y, t.x - p.x); if (d > GAMMA.near + t.r) { const k = min(d - GAMMA.near - t.r, GAMMA.step / .15 * dt); W.walk(p, cos(p.face) * k, sin(p.face) * k); } } } // the last step
+    if (m.done || p.t < m.wu) return; m.done = 1; const t = gammaTarget(W, p, GAMMA.reach); if (t) W.damage(t, m, atan2(t.y - p.y, t.x - p.x));
+  }
+  const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
   const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : null);
-  const veto = (kind, m, p) => (m.parts === 'opeamp' && !inRoom(p) ? 'Amputate needs your ROOM' : null);
+  const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
   const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
   const crewOf = (W) => W.crew().map((c) => c[1]).filter((q) => !q.away);
@@ -42,6 +52,9 @@
     // Amputate: the arm is drawn far back across the body, waits, and sweeps flat all the way round
     opeamp: [[0, {}], [.45, { r: [-3, 3], ang: -165, angL: -147, l: [3, 4], lean: -2, crouch: 2, wide: 3 }], [.85, { r: [-7, 2], ang: 182, angL: 200, l: [6, 3], lean: -4, crouch: 4, wide: 5 }], [1, { r: [-8, 2], ang: 184, angL: 202, l: [7, 3], lean: -4, crouch: 4, wide: 5 }],
       [1.3, { r: [6, 1], ang: -18, angL: 0, l: [-2, 5], lean: 2, crouch: 3, wide: 6 }], [2, { r: [12, 0], ang: 0, angL: 18, l: [-7, 4], lean: 5, crouch: 3, wide: 7 }], [2.5, { r: [8, -4], ang: -48, angL: -30, l: [-5, 5], lean: 2, crouch: 2, wide: 5 }], [3, {}]],
+    // Gamma Knife: the hand is drawn back to the hip and held there while the light grows, then driven straight in
+    opegamma: [[0, {}], [.3, { r: [-2, 4], ang: -10, angL: 8, l: [4, 4], lean: -2, crouch: 2, wide: 3 }], [.7, { r: [-6, 3], ang: -6, angL: 12, l: [7, 1], lean: -4, crouch: 4, wide: 5 }], [1, { r: [-8, 2], ang: -4, angL: 14, l: [8, 0], lean: -5, crouch: 5, wide: 6 }],
+      [1.2, { r: [13, 1], ang: 0, angL: 18, l: [-7, 4], lean: 6, crouch: 3, wide: 7 }], [2, { r: [13, 1], ang: 0, angL: 18, l: [-7, 4], lean: 6, crouch: 3, wide: 7 }], [2.55, { r: [8, 4], ang: 20, angL: 38, l: [-3, 6], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
   };
 
   // ================= pictures =================
@@ -103,6 +116,29 @@
       }
     }
   }
+  // Gamma Knife. Four drawings while the light gathers, one long one of the whole blade, three in which it breaks
+  function knife(g, q, now) {
+    const m = q.move, t = q.t, a = way(q), c = cos(a), s = sin(a) * FLAT, l = hypot(c, s) || 1, ux = c / l, uy = s / l, nx = -uy, ny = ux;
+    const out = t < m.wu - .15 ? -8 : t < m.wu ? -8 + (t - m.wu + .15) / .15 * 22 : 14, [hx, hy] = [q.x + ux * out, q.y - 14 - (q.z || 0) + uy * out];
+    const P = (d, o) => [hx + ux * d + nx * o, hy + uy * d + ny * o];
+    const blade = (from, len, wide, broken) => { for (let d = from; d <= len; d += 1.5) { const w = max(0, round((d < len * .7 ? wide : wide * (len - d) / (len * .3)) / 2) * 2); if (broken && floor((d + broken * 3) / 7) % 2) continue; for (let o = -w; o <= w; o += 2) { const e = Math.abs(o) >= w - 1; dot(g, ...P(d, o + (broken ? (floor(d / 7) % 4 < 2 ? broken : -broken) : 0)), e ? (w > 2 ? C.deep : C.cyan) : Math.abs(o) <= w * .35 ? C.white : C.cyan); } } };
+    if (t < m.wu) {
+      const k = t / m.wu, i = floor(k * 4);
+      for (let j = 0; j < 10; j++) { const u = (k * 2.6 + j * .37) % 1, b = j * 2.4, r = 24 * (1 - u) + 3; dot(g, hx + cos(b) * r, hy + sin(b) * r * .8, u > .6 ? C.white : C.cyan); } // light drawn into the hand
+      const rad = [2, 4, 4, 6][i]; for (let y = -rad; y <= rad; y += 2) for (let x = -rad; x <= rad; x += 2) if (x * x + y * y <= rad * rad + 2) dot(g, hx + x, hy + y, x * x + y * y < rad * rad * .35 ? C.white : C.pale);
+      if (i >= 2) blade(4, [0, 0, 18, 32][i], [0, 0, 2, 4][i]);
+      return;
+    }
+    const after = t - m.wu;
+    if (after < m.act + .12) { const flick = floor(now / 60) % 2; blade(0, 44 + flick * 4, 6); const [x, y] = P(44, 0); if (after < m.act) { bar(g, x - 14, y, x + 14, y, C.white); bar(g, x, y - 14, x, y + 14, C.white); } return; }
+    const i = floor((after - m.act - .12) / .09); if (i < 3) blade(6 + i * 8, 44, 4 - i * 2 || 1, 2 + i * 2);
+  }
+  // the harm inside: three rings that open from the middle of the body, one after another, and needles of light that come out of it
+  function inside(g, e, k) {
+    const x = e.x, y = e.y - 16 - (e.z || 0);
+    for (let j = 0; j < 3; j++) { const u = k * 1.8 - j * .35; if (u <= 0 || u >= 1) continue; const r = 4 + u * 22, n = max(12, round(r * 2.4)); for (let i = 0; i < n; i++) { if (u > .6 && i % 3) continue; const a = i / n * PI * 2; dot(g, x + cos(a) * r, y + sin(a) * r * .8, u < .3 ? C.white : u < .65 ? C.pale : C.cyan); } }
+    if (k < .5) for (let j = 0; j < 8; j++) { const a = j * PI / 4 + .3, r0 = 4 + k * 20, r1 = r0 + 16 * (1 - k * 2) + 2; bar(g, x + cos(a) * r0, y + sin(a) * r0 * .8, x + cos(a) * r1, y + sin(a) * r1 * .8, j % 2 ? C.cyan : C.white); }
+  }
   // Whoever has come apart: the upper half floats above the rest and to one side, and you see through the gap. It rises, hangs, and settles back
   function apart(g, e, now, mark) {
     let S = e.opeApart; if (!S || now - S.seen > 250 || mark.t > S.top + .05) S = e.opeApart = { top: mark.t }; S.seen = now;
@@ -116,8 +152,9 @@
   }
   // the sound of the sweep, for whoever is near
   function cast(F, m, c, mine, W) {
-    if (m.parts !== 'opeamp') return false;
-    if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.3, .11, 2600); W.tone(520, .26, 'triangle', .07, 900); W.tone(1400, .4, 'sine', .04, -1000, .06); W.shake(2.5); }
+    if (hypot(c.x - W.player.x, c.y - W.player.y) >= 340) return true;
+    if (m.parts === 'opeamp') { W.noise(.3, .11, 2600); W.tone(520, .26, 'triangle', .07, 900); W.tone(1400, .4, 'sine', .04, -1000, .06); W.shake(2.5); }
+    else { W.noise(.22, .15, 1800); W.tone(1800, .3, 'triangle', .07, -1500); W.tone(70, .5, 'sine', .14, -22, .04); W.tone(2400, .5, 'sine', .03, -600, .08); W.shake(5); }
     return true;
   }
   // on whoever the cut goes through: a short clean line across the body, that comes apart and closes
@@ -131,10 +168,15 @@
     const C0 = CUTS[n], full = C0.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > C0.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
       if (ampOf(q)) { const i = drawing(q.move, q.t); if (i >= 0) fan(g, q, i); continue; }
+      if (gammaOf(q)) {
+        const m = q.move; knife(g, q, now);
+        if (q.t >= m.wu) { if (m.opeHit === undefined) { const [dx, dy] = [cos(q.face), sin(q.face)]; m.opeHit = W.enemies().filter((e) => e.alive && hypot(e.x - q.x, e.y - q.y) <= GAMMA.reach + e.r && (e.x - q.x) * dx + (e.y - q.y) * dy > 0).sort((a, b) => hypot(a.x - q.x, a.y - q.y) - hypot(b.x - q.x, b.y - q.y))[0] || null; } if (m.opeHit) inside(g, m.opeHit, (q.t - m.wu) / (m.act + m.rec * .8)); }
+        continue;
+      }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
       if (n === 2) longCut(g, q, i); else arcCut(g, q, n, i);
       if (q.t >= m.wu + m.act * .3) { if (!m.opeHit) m.opeHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .3) / (m.act * .7 + m.rec); for (const e of m.opeHit) seam(g, e, n, k); }
@@ -143,6 +185,7 @@
   // the sound of the blade and of the space that opens: once for each cut, for whoever is near enough to hear it
   function world(W) {
     for (const q of crewOf(W)) {
+      if (gammaOf(q) && !q.move.opeHeard) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(220, .65, 'triangle', .045, 900); W.tone(440, .5, 'sine', .035, 1500, .15); } continue; }
       const n = cutOf(q); if (n < 0 || q.move.opeHeard || q.t < q.move.wu) continue; q.move.opeHeard = 1;
       if (hypot(q.x - W.player.x, q.y - W.player.y) > 340) continue;
       W.noise(.08, .08, 3800); W.tone([760, 900, 520][n], n === 2 ? .22 : .1, 'triangle', .05, n === 2 ? -300 : 420);
@@ -151,8 +194,8 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', moves: [amputate], casts, attack, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep },
+    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust },
     status: { ope_apart: { hold: true, max: AMP.hold, draw: apart } },
-    icons: { ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
+    icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
 })();
