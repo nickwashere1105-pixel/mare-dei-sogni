@@ -218,5 +218,7 @@ window.ITEMS = (() => {
   }
   // items written in other files (materials.js). One that exists already keeps its id and takes the new name, text and picture; its old name still finds it
   function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
-  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
+  // the same colour, dark enough to be read on parchment
+  const ink = (c) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], l = v[0] * .3 + v[1] * .59 + v[2] * .11, m = Math.min(...v) * .6, k = Math.min(1, 88 / l); return '#' + v.map((q) => Math.round(Math.max(0, Math.min(255, (q - m) * k * 1.25))).toString(16).padStart(2, '0')).join(''); };
+  return { ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
 })();

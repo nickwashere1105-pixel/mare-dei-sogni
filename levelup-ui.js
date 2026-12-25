@@ -140,7 +140,7 @@ window.LVUI = (() => {
     C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Upgrades selected</span><b>${n}</b></div><div><span style="color:var(--dim)">Levels</span><b>${lvl}${n ? ' → ' + (lvl + n) : ''}</b></div><div><span style="color:var(--dim)">Total cost</span><b style="color:${n && !afford ? 'var(--bad)' : 'var(--gold)'}">${cost} ${g.ITEMS.CURRENCY.name}</b></div><div class="warn">${S.msg || (n && !afford ? `You need ${cost - cur()} more ${g.ITEMS.CURRENCY.name}.` : !n ? 'Pick an attribute and press → or + to add a point.' : '')}</div>`));
     // right: attribute info + full stat preview
     const a = ATTRS()[S.sel], info = PROG.INFO[a.id], Rt = $s('.Rt');
-    Rt.innerHTML = `<div class="parch"><h2>${a.name}</h2><p>${esc(info.long)}</p><ul>${info.effects.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><p style="font-size:14px;color:#9a887b;margin-bottom:0">${a.short} ${A[a.id]} / ${PROG.CONFIG.attrMax} max. Points past 20 and 40 give less.</p></div>`;
+    Rt.innerHTML = `<div class="parch"><h2>${a.name}</h2><p>${esc(info.long)}</p><ul>${info.effects.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><p style="font-size:14px;color:var(--dim);margin-bottom:0">${a.short} ${A[a.id]} / ${PROG.CONFIG.attrMax} max. Points past 20 and 40 give less.</p></div>`;
     const now = g.stats, nx = g.computeStats(g.inv.equip, P), id = a.id;
     const rows = [
       ['Level', lvl, lvl + n, true, null],
@@ -207,7 +207,7 @@ window.LVUI = (() => {
       <div><span>Critical damage</span><b>×${s.critMul.toFixed(2)}</b></div>
       <div><span>Defense</span><b>${s.def}</b></div><div><span>Poise</span><b>${s.poise}</b></div>
       <div><span>Poison resistance</span><b>${Math.round(s.poisonRes * 100)}%</b></div>
-      <div><span>Equip load</span><b style="color:${s.band.color}">${s.load} / ${s.maxLoad} · ${s.band.name}</b></div></div>`;
+      <div><span>Equip load</span><b style="color:${ITEMS.ink(s.band.color)}">${s.load} / ${s.maxLoad} · ${s.band.name}</b></div></div>`;
     $s('.bot').innerHTML = [prompt(['Tab', 'View'], 'Level Up', 'mode'), prompt(['Esc', 'B'], 'Close', 'close')].join('') + `<span class="info">${g.PROG.CONFIG.levelAnywhere ? 'You can level up from here. Later only at Training Posts and rest points.' : 'Level up at a Training Post.'}</span>`;
     bindBot();
   }

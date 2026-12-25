@@ -51,7 +51,7 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 - Warnings on the ground keep their shape, size and time, and stay brighter than anything around them.
 
 ## Menus and HUD
-- (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters.
+- (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters. Two grounds, each with its own ink (`ui.css`): wood has cream letters, paper has brown ones. A colour of the game that is written on paper goes through `ITEMS.ink`.
 - One look for all three of today (dark glass, casino blue, ship wood). Places, order and keys of the buttons stay.
 - Dark brown on parchment for reading. Rarity, health, stamina and warnings keep their colours.
 - Icons have a dark edge, the same light and pixel size as the world.
