@@ -111,5 +111,5 @@ window.CREWSHIP = (() => {
   }
 
   return { begin, init, toJSON, on, ask, message, joined, left, moved, opened, alone, fleet, choose, chestPut, chestTake, countOf, gain, settleTrip, kingSays, mem, ABOARD, BERTH,
-    get me() { return me; }, get doc() { return doc; }, get guest() { return guest; }, get sea() { return sea(); }, get left() { return left1(); }, clock, get stats() { return C.stats(doc); }, slots, can: (perm) => C.can(doc, me.pid, perm), get role() { return C.role(doc, me.pid); }, isAboard: (pl) => ABOARD.has(pl), get sleeping() { return mem.pend.length; }, get using() { return using; }, get stamp() { return stamp; } };
+    get me() { return me; }, get doc() { return doc; }, get guest() { return guest; }, get sea() { return sea(); }, get secs() { return left1(); }, clock, get stats() { return C.stats(doc); }, slots, can: (perm) => C.can(doc, me.pid, perm), get role() { return C.role(doc, me.pid); }, isAboard: (pl) => ABOARD.has(pl), get sleeping() { return mem.pend.length; }, get using() { return using; }, get stamp() { return stamp; } };
 })();
