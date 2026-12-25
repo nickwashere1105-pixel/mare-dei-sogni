@@ -12,7 +12,8 @@ window.SHIPROOMS = (() => {
     'ship-mid': { rooms: ['quarters', 'galley', 'infirm', 'arms', 'spare1'], halls: [[21, 15, 4, 32]], gaps: [[20, 24, 'galley', 'w'], [25, 24, 'infirm', 'e'], [20, 40, 'arms', 'w'], [25, 40, 'spare1', 'e']], up: [21, 45], down: [23, 32], nooks: 1 },
     'ship-low': { rooms: ['store', 'work', 'engine', 'spare2'], halls: [[21, 4, 4, 27]], gaps: [[20, 9, 'store', 'w'], [25, 9, 'work', 'e'], [20, 24, 'engine', 'w'], [25, 24, 'spare2', 'e']], up: [21, 29] },
   };
-  const areaOf = (id) => C.area(doc(), id), nooksOf = (pl) => C.spots(doc()).map((s, n) => ({ s, n, pid: Object.keys(doc().berth).find((k) => doc().berth[k].n === n) })).filter((q) => q.s[0] === pl);
+  let trial = null; // a floor or a wall that somebody is only trying on, on this machine
+  const areaOf = (id) => { const a = C.area(doc(), id); return trial && trial.id === id && a ? { ...a, fin: { ...a.fin, ...trial.fin } } : a; }, nooksOf = (pl) => C.spots(doc()).map((s, n) => ({ s, n, pid: Object.keys(doc().berth).find((k) => doc().berth[k].n === n) })).filter((q) => q.s[0] === pl);
   // the tiles as they are now: walls, floors, furniture, doors that are still nailed shut
   function tilesOf(pl) {
     const { w, h } = S.PLACES[pl], N = PLAN[pl], t = new Uint8Array(w * h).fill(T.WALL), rect = (x, y, a, b, v) => { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) if (i >= 0 && j >= 0 && i < w && j < h) t[j * w + i] = v; }; for (const q of N.halls) rect(...q, T.FLOOR);
@@ -102,11 +103,11 @@ window.SHIPROOMS = (() => {
         return out; },
       light(g, cx, cy, VW, VH, now) {
         const p = window.GAME ? GAME.player : null, px = p ? p.x / TS : 0, py = p ? p.y / TS : 0; here = zones.find((z) => px >= z.x && px < z.x + z.w && py >= z.y && py < z.y + z.h) || here; this.here = here && here.id;
-        g.fillStyle = pl === 'ship-cabin' ? 'rgba(40,22,60,.16)' : 'rgba(28,18,58,.30)'; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'lighter'; const sway = sin(now / 1500) * 2;
+        g.fillStyle = this.bright ? 'rgba(28,18,58,.10)' : pl === 'ship-cabin' ? 'rgba(40,22,60,.16)' : 'rgba(28,18,58,.30)'; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'lighter'; const sway = sin(now / 1500) * 2;
         for (const [x, y, k, col, id] of lights) { const r = round(70 * k), a = x - cx + sway, b = y - cy; if (a < -r || b < -r || a > VW + r || b > VH + r) continue; const z = zones.find((v) => v.id === id); g.globalAlpha = (.86 + .1 * sin(now / 170 + x) * sin(now / 610 + y)) * (z && z !== here && id !== 'hall' ? .5 : 1); g.drawImage(halo(col), round(a - r), round(b - r), r * 2, r * 2); } g.globalAlpha = 1;
         // the sun through the portholes on both sides, and through the stern
         for (const id of N.rooms) { const R = S.ROOMS[id].at, side = R[0] === 1 ? 1 : R[0] + R[2] >= w - 1 ? -1 : 0; if (!side || S.ROOMS[id].stern || areaOf(id).built === false) continue; for (const o of [3, 8]) { const x0 = (side > 0 ? R[0] : R[0] + R[2]) * TS - cx, y0 = (R[1] + o) * TS - cy; g.fillStyle = `rgba(200,240,255,${(.075 + .015 * sin(now / 1900 + o)).toFixed(3)})`; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0, y0 + 14); g.lineTo(x0 + side * 92, y0 + 54); g.lineTo(x0 + side * 92, y0 + 22); g.fill(); } }
-        g.globalCompositeOperation = 'source-over'; for (const z of zones) { const want = z === here || (z.id === 'hall' && here) ? 0 : 1; if (z.k == null) z.k = want; z.k += (want - z.k) * PX.ease(.1); if (z.k > .02) { g.fillStyle = `rgba(16,10,34,${(.46 * z.k).toFixed(3)})`; g.fillRect(z.x * TS - cx, z.y * TS - cy, z.w * TS, z.h * TS); } } } };
+        g.globalCompositeOperation = 'source-over'; if (!this.bright) for (const z of zones) { const want = z === here || (z.id === 'hall' && here) ? 0 : 1; if (z.k == null) z.k = want; z.k += (want - z.k) * PX.ease(.1); if (z.k > .02) { g.fillStyle = `rgba(16,10,34,${(.46 * z.k).toFixed(3)})`; g.fillRect(z.x * TS - cx, z.y * TS - cy, z.w * TS, z.h * TS); } } } };
   }
 
   // ================= the things you can use =================
@@ -133,13 +134,20 @@ window.SHIPROOMS = (() => {
   PLACES.door({ id: 'mid-down', from: 'ship-mid', to: 'ship-low', at: 'low-up', x: 24 * TS, y: 34 * TS + 6, w: 30, h: 16, label: 'Go down to the lower deck', look: 'house', arrive: { ...mid(22, 36.6), face: HALF } }); step('low-up', 'ship-low', 22.5, 30.2, 'ship-mid', 'mid-down', 62, 10, 22.5, 27.4, -HALF);
 
   // the record has changed: the places that are already built take the new shape. parts = what is different. Returns the places that somebody may be standing in right now
-  function renew(parts) {
-    const all = parts.includes('look') && lookKey !== doc().look.wood + doc().look.deck; lookKey = doc().look.wood + doc().look.deck; const out = []; for (const pl of Object.keys(PLAN)) { if (!PLACES.built(pl)) continue; const P1 = PLACES.get(pl), key = JSON.stringify([doc().rooms, doc().berth]) + pl, rooms = parts.some((p) => p === 'rooms' || p === 'berth') || all || parts.includes('meta'); if (!rooms) continue; const was = P1.key || {}, now = {}; for (const id of PLAN[pl].rooms) now[id] = JSON.stringify([doc().rooms[id], id === 'quarters' ? 0 : 0]); for (const q of nooksOf(pl)) now['nook' + q.n] = JSON.stringify([q.pid, q.pid && doc().berth[q.pid], q.pid && doc().crew[q.pid].name]); void key; const diff = Object.keys({ ...was, ...now }).filter((k) => was[k] !== now[k]); if (!diff.length && !all) continue; P1.key = now;
-      P1.tiles.set(tilesOf(pl)); P1.props = propsOf(pl); const du = pl === 'ship-mid' ? areaOf('arms').items.find((i) => i.k === 'dummy') : null; if (du) { P1.dummy = P1.dummy || {}; P1.dummy.x = (1 + du.x) * TS + 8; P1.dummy.y = (35 + du.y) * TS + 12; }
-      if (P1.ground) { const g = P1.ground.getContext('2d'), shell = all || diff.some((k) => /^spare/.test(k)), old = P1.art; if (shell) for (const _ of shellSteps(g, pl)); const only = shell ? null : [...diff.filter((k) => !k.startsWith('nook')), ...(diff.some((k) => k.startsWith('nook')) ? ['nook'] : [])]; for (const _ of floorsSteps(g, pl, only)); P1.art = scene(pl); if (old) { P1.art.doors.forEach((d) => { const o = old.doors.find((v) => v.id === d.id); if (o) { d.k = o.k; d.was = o.was; } }); P1.art.zones.forEach((z) => { const o = old.zones.find((v) => v.id === z.id); if (o) z.k = o.k; }); } P1.drawn = CREWSHIP.stamp; } else P1.ready = null; out.push(pl); }
+  // here = the places that somebody can see right now: only those are painted at once, the others when somebody goes there
+  function repaint(pl, only, shell) { const P1 = PLACES.get(pl), g = P1.ground.getContext('2d'), old = P1.art; if (shell) for (const _ of shellSteps(g, pl)); for (const _ of floorsSteps(g, pl, only)); P1.art = scene(pl); if (old) { P1.art.doors.forEach((d) => { const o = old.doors.find((v) => v.id === d.id); if (o) { d.k = o.k; d.was = o.was; } }); P1.art.zones.forEach((z) => { const o = old.zones.find((v) => v.id === z.id); if (o) z.k = o.k; }); } P1.drawn = CREWSHIP.stamp; }
+  function renew(parts, here = null) {
+    const all = parts.includes('look') && lookKey !== doc().look.wood + doc().look.deck, out = []; lookKey = doc().look.wood + doc().look.deck; if (!all && !parts.some((p) => ['rooms', 'berth', 'meta'].includes(p))) return out;
+    for (const pl of Object.keys(PLAN)) {
+      if (!PLACES.built(pl)) continue; const P1 = PLACES.get(pl), was = P1.key || {}, now = {}; for (const id of PLAN[pl].rooms) now[id] = JSON.stringify(doc().rooms[id]); for (const q of nooksOf(pl)) now['nook' + q.n] = JSON.stringify([q.pid, q.pid && doc().berth[q.pid], q.pid && doc().crew[q.pid].name]); const diff = Object.keys({ ...was, ...now }).filter((k) => was[k] !== now[k]); if (!diff.length && !all) continue; P1.key = now;
+      P1.tiles.set(tilesOf(pl)); P1.props = propsOf(pl); const du = pl === 'ship-mid' ? areaOf('arms').items.find((i) => i.k === 'dummy') : null; if (du) { P1.dummy = P1.dummy || {}; P1.dummy.x = (1 + du.x) * TS + 8; P1.dummy.y = (35 + du.y) * TS + 12; } out.push(pl);
+      if (!P1.ground) P1.ready = null; else if (here && !here.includes(pl)) P1.ground = P1.art = P1.ready = null; else { const shell = all || diff.some((k) => /^spare/.test(k)); repaint(pl, shell ? null : [...diff.filter((k) => !k.startsWith('nook')), ...(diff.some((k) => k.startsWith('nook')) ? ['nook'] : [])], shell); }
+    }
     return out;
   }
+  // try a floor, a wall, a light on: fin = { floor: 'mats' }, null = as it really is
+  function tryOn(id, fin, quiet) { trial = fin ? { id, fin } : null; const a = C.area(doc(), id); if (quiet || !a || a.open || !PLACES.built(a.place) || !PLACES.get(a.place).ground) return; repaint(a.place, [id.startsWith('nook:') ? 'nook' : id], false); }
   let lookKey = '';
   const zoneName = (pl, x, y) => { const N = PLAN[pl]; if (!N) return null; const a = x / TS, b = y / TS; for (const q of nooksOf(pl)) if (q.pid && a >= q.s[1] && a < q.s[1] + 8 && b >= q.s[2] - 1 && b < q.s[2] + 6) return { id: 'nook:' + q.pid, name: areaOf('nook:' + q.pid).name }; for (const id of N.rooms) { const R = areaOf(id); if (a >= R.x && a < R.x + R.w && b >= R.y - 1 && b < R.y + R.h) return { id, name: R.name }; } return null; };
-  return { PLAN, renew, zoneName, tilesOf, floorOf, wallOf, FLOOR, WALL, USE, areaOf, halo, pane, spritesOf, usesOf };
+  return { PLAN, renew, tryOn, leaf, zoneName, tilesOf, floorOf, wallOf, FLOOR, WALL, USE, areaOf, halo, pane, spritesOf, usesOf };
 })();

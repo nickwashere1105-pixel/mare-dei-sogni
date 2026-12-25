@@ -52,7 +52,7 @@ window.CREWSHIP = (() => {
   // the answer to one of my requests, once
   function answered(a) {
     if (!a || typeof a.r !== 'string') return; if (mem.seen.includes(a.r)) return; const i = mem.pend.findIndex((p) => p.q.r === a.r), p = i >= 0 ? mem.pend[i] : null; if (p) mem.pend.splice(i, 1); mem.seen.push(a.r); if (mem.seen.length > 60) mem.seen.shift();
-    if (a.ok) { for (const [k, n] of Array.isArray(a.give) ? a.give : []) gain(k, n); } else if (p) { for (const [k, n] of p.q.pay || []) gain(k, n, true); if (p.q.coin) G.inv.earn(p.q.coin, 'returned'); } G.save(); const f = asked.get(a.r); asked.delete(a.r); if (f) f(a); else if (p && a.ok && a.say) G.toast(a.say);
+    if (a.ok) { for (const [k, n] of Array.isArray(a.give) ? a.give : []) gain(k, n); if (p && p.q.t === 'forge') { const e = G.inv.get(p.q.uid) || mem.chest.find((c) => c.uid === p.q.uid); if (e) { e.up = p.q.step; G.inv.changed(); } } } else if (p) { for (const [k, n] of p.q.pay || []) gain(k, n, true); if (p.q.coin) G.inv.earn(p.q.coin, 'returned'); } G.save(); const f = asked.get(a.r); asked.delete(a.r); if (f) f(a); else if (p && a.ok && a.say) G.toast(a.say);
   }
   // things with a grade travel as 'katana+2'
   const split = (k) => { const [id, up] = String(k).split('+'); return { id, up: +up || 0 }; }, countOf = (k) => { const { id, up } = split(k); return G.inv.items.filter((e) => e.id === id && (e.up || 0) === up && !worn(e)).reduce((a, e) => a + e.qty, 0); }, worn = (e) => { const s = G.inv.slotOf(e.uid); return !!s && !s.startsWith('q'); };

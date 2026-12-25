@@ -3,7 +3,8 @@
 // In the harbour there is a quay on the right, with the gangplank; at sea the quay stays behind and the water runs.
 'use strict';
 window.SHIPDECK = (() => {
-  const { T, TS } = PLACES, A = SABAODYART, X = SABPARTS, V = SHIPSIDE, { Sheet, P, rnd, clamp, noise } = A, { beam, ell } = X, { floor, ceil, round, sin, cos, abs, hypot, atan2, min, max, PI, sqrt } = Math, S = SHIP, C = SHIPCORE, D = S.DECK, CX = D.cx, half = D.half, doc = () => CREWSHIP.doc, LINE = [40, 30, 50], Q = () => SHIPF.pal(), wood = (k) => SHIPF.woodOf(k), paint = (k) => SHIPF.clothOf(k), mix = (a, b, k) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * k), ID = 'ship-deck', { w: MW, h: MH } = S.PLACES[ID], PW = MW * TS, PH = MH * TS, HALF = PI / 2;
+  const { T, TS } = PLACES, A = SABAODYART, X = SABPARTS, V = SHIPSIDE, { Sheet, P, rnd, clamp, noise } = A, { beam, ell } = X, { floor, ceil, round, sin, cos, abs, hypot, atan2, min, max, PI, sqrt } = Math, S = SHIP, C = SHIPCORE, D = S.DECK, CX = D.cx, half = D.half, doc = () => trying || CREWSHIP.doc, LINE = [40, 30, 50], Q = () => SHIPF.pal(), wood = (k) => SHIPF.woodOf(k), paint = (k) => SHIPF.clothOf(k), mix = (a, b, k) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * k), ID = 'ship-deck', { w: MW, h: MH } = S.PLACES[ID], PW = MW * TS, PH = MH * TS, HALF = PI / 2;
+  let trying = null; // the record that is only being tried on, while the builder paints it
   const bowY = (dx) => 660 + 324 * (1 - min(1, abs(dx) / 208) ** (4 / 3)) ** (1 / 2.2), sternY = (dx) => { const a = abs(dx); return a <= 140 ? D.top : D.top + 58 * (1 - sqrt(max(0, 1 - ((a - 140) / 44) ** 2))); }; // where the deck ends toward you and away from you, dx from the middle
   const DEEP = 84, stats = () => C.stats(doc()), [R0, R1] = [D.ramp[0] * TS, (D.ramp[1] + 1) * TS]; // DEEP = how much of the hull is seen under the bow
 
@@ -46,11 +47,12 @@ window.SHIPDECK = (() => {
     for (const [a, b] of STAIRS) for (let y = y0; y < y1; y++) for (let x = a; x < b; x++) { const j = (y - y0) % 8, e = min(x - a, b - 1 - x); S1.tone(x, y, e < 4 ? T1 : wood(L.deck), e < 4 ? .84 - e * .1 : j < 5 ? .84 - j * .03 - (y - y0) * .002 : .34 - (j - 5) * .06); }
     for (let x = floor(CX - half(y1) + 2); x < CX + half(y1) - 1; x++) for (let k = 0; k < 7; k++) S1.px(x, y1 + k, LINE, .34 - k * .045);
   }
-  function* groundSteps(d) {
+  // y0, y1 = only this part of it (for the builder)
+  function* groundSteps(d, y0 = 0, y1 = PH) {
     const S1 = new Sheet(PW, PH), L = d.look, B = boardsOf(L), R = V.railPal(L), I = Q(), rope = V.ropeOf(L), T1 = V.trimOf(L);
     // her shade on the water
-    for (let y = 190; y < 760; y++) for (let k = 0; k < 26; k++) S1.px(floor(CX + half(y) + 9 + k), y, [10, 40, 84], .34 - k * .012); yield; yield* bowSteps(S1, d); S1.line(LINE); yield;
-    for (let y = D.top; y < D.tip; y++) { if (!(y & 63)) yield; const h = half(y), up = y < D.front; for (let x = ceil(CX - h); x < CX + h; x++) { const e = min(h - abs(x + .5 - CX), up ? 99 : 99); B(S1, x, y, e, up ? .07 : 0); } } yield;
+    for (let y = 190; y < 760; y++) for (let k = 0; k < 26; k++) S1.px(floor(CX + half(y) + 9 + k), y, [10, 40, 84], .34 - k * .012); yield; if (y1 > 640) { yield* bowSteps(S1, d); S1.line(LINE); } yield;
+    for (let y = max(D.top, y0); y < min(D.tip, y1); y++) { if (!(y & 63)) yield; const h = half(y), up = y < D.front; for (let x = ceil(CX - h); x < CX + h; x++) { const e = min(h - abs(x + .5 - CX), up ? 99 : 99); B(S1, x, y, e, up ? .07 : 0); } } yield;
     if (L.inlay !== 'none') inlay((x, y, Q1, v) => S1.tone(x, y, Q1, v), CX, 766, 40, L); front(S1, d); yield;
     // light from the hatch of the cargo, a grating between the main mast and the stairs
     for (let y = 594; y < 640; y++) for (let x = 450; x < 510; x++) { const e = min(x - 450, 509 - x, y - 594, 639 - y); S1.tone(x, y, e < 4 ? T1 : I.dark, e < 4 ? .8 - e * .1 : ((x - 454) % 7 < 2 || (y - 598) % 7 < 2) ? 0 : .06); if (e >= 4 && ((x - 454) % 7 < 2 || (y - 598) % 7 < 2)) S1.tone(x, y, wood(L.deck), (y - 598) % 7 < 2 ? .72 : .54); }
@@ -139,20 +141,22 @@ window.SHIPDECK = (() => {
 
   // ================= the whole picture =================
   const areaDeck = () => SHIPROOMS.areaOf('deck');
-  function* sceneSteps(d) {
+  function* sceneSteps(d, bare = false) {
     const L = d.look, B = [], lights = [], g = stats(), wide = d.up.sails > 2 ? 1.1 : 1; for (const o of rails(d)) B.push(o); yield; B.push(helmPics(d)); yield; B.push(binnacle(d), hatchPic(d), capstanPic(d)); for (const [s, y] of D.guns(g.guns, L.mounts)) { B.push(gunPic(d, s, y)); yield; }
-    B.push(mastPic(d, CX, D.main, 236, 8, 44), mastPic(d, CX, D.fore, 200, 7, 0), mastPic(d, CX, D.mizzen, 122, 6, 0)); yield; B.push(sailPic(d, CX, D.main, 186, round(112 * wide), 92, true, 1)); yield; B.push(sailPic(d, CX, D.fore, 158, round(88 * wide), 76, false, 2)); yield; if (d.up.sails > 1) { B.push(sailPic(d, CX, D.main, 226, 62, 36, false, 3), sailPic(d, CX, D.fore, 194, 50, 32, false, 4)); yield; }
-    B.push(ropesPic(d, CX, D.main, 192, [528, 550, 572], [[round(112 * wide), 96, 440]]), ropesPic(d, CX, D.fore, 162, [780, 802, 824], null), ropesPic(d, CX, D.mizzen, 104, [206, 232], null)); yield;
+    B.push(mastPic(d, CX, D.main, 236, 8, 44), mastPic(d, CX, D.fore, 200, 7, 0), mastPic(d, CX, D.mizzen, 122, 6, 0)); yield; if (!bare) { B.push(sailPic(d, CX, D.main, 186, round(112 * wide), 92, true, 1)); yield; B.push(sailPic(d, CX, D.fore, 158, round(88 * wide), 76, false, 2)); yield; if (d.up.sails > 1) { B.push(sailPic(d, CX, D.main, 226, 62, 36, false, 3), sailPic(d, CX, D.fore, 194, 50, 32, false, 4)); yield; }
+    B.push(ropesPic(d, CX, D.main, 192, [528, 550, 572], [[round(112 * wide), 96, 440]]), ropesPic(d, CX, D.fore, 162, [780, 802, 824], null), ropesPic(d, CX, D.mizzen, 104, [206, 232], null)); yield; }
     const R = L.rigging, kinds = [R === 'bunting' || R === 'charms' ? R : null, R === 'lamps' || L.strings === 'masts' || L.strings === 'both' ? 'lamps' : null].filter(Boolean); for (const k of kinds) for (const s of [-1, 1]) for (const [y0, y1, dx, base] of [[D.main - 200, 470, half(470) - 6, D.main + 2], [D.fore - 166, 740, half(740) - 8, D.fore + 2], [D.mizzen - 96, 300, half(300) - 6, D.mizzen + 2]]) { const o = garland(d, CX, y0, round(CX + s * dx), y1 - 14, 16, k); B.push({ ...o, base }); for (const [x, y, v] of o.lamps) lights.push([x, y, v, L.light]); } yield;
-    for (const o of small(d, lights)) B.push(o); yield; const F = V.flags(d); B.push({ F, x: CX - 62 - 2, y: D.mizzen - 116, w: 66, h: 36, base: D.mizzen + 1, a: 1, fade: .5, ms: 110, cover: [CX - 60, D.mizzen - 112, CX, D.mizzen - 84] }); if (L.special === 'fins') void 0; yield; yield* dockSteps(); SHIPROOMS.spritesOf({ ...areaDeck(), fin: { lamp: L.light } }, B, lights);
+    for (const o of small(d, lights)) B.push(o); yield; const F = V.flags(d); B.push({ F, x: CX - 62 - 2, y: D.mizzen - 116, w: 66, h: 36, base: D.mizzen + 1, a: 1, fade: .5, ms: 110, cover: [CX - 60, D.mizzen - 112, CX, D.mizzen - 84] }); if (L.special === 'fins') void 0; yield; yield* dockSteps();
     return { B, lights };
   }
   // seagulls: they sit on the rail, and leave when somebody comes near
   const GULL = ['..ww....', '.wwwk...', '.wwwyy..', '.wsss...', '..wsssk.', '...yy...'], WING = ['w......w', '.ww..ww.', '..wwww..', '...wwy..', '........', '........']; const gulls = [[-1, 452], [1, 690], [-1, 736], [1, 214]].map(([s, y], i) => ({ s, y, i, up: 0, t: 0 })); let gullPic = null;
   function gullArt() { if (gullPic) return gullPic; const mk = (L, m) => { const S1 = new Sheet(12, 10); L.forEach((r, j) => [...r].forEach((c, i) => { const q = { w: [250, 250, 246], s: [176, 190, 208], k: [50, 44, 66], y: [240, 170, 60] }[c]; if (q) S1.px(2 + (m ? 7 - i : i), 2 + j, q); })); S1.line(LINE); return S1.canvas(); }; return (gullPic = { sit: [mk(GULL), mk(GULL, 1)], fly: [mk(WING), mk(WING.map((r, i) => WING[(i + 3) % 6]))] }); }
+  // the furniture that somebody has put on the deck: apart, because it changes more often than the ship
+  function dress(S0) { const B = [...S0.B], lights = [...S0.lights]; SHIPROOMS.spritesOf({ ...areaDeck(), fin: { lamp: doc().look.light } }, B, lights); return { B, lights, S0 }; }
   function scene(S0) {
-    const { B, lights } = S0; let last = 0; const smoke = [];
-    return { inside: false, ship: 1, deck: 1, sprites: [], arches: [], heaps: [], springs: [[90, 420, 27], [150, 700, 18], [60, 880, 40], [700, 250, 18], [560, 1110, 18], [200, 1060, 27]], lights, B, smoke,
+    const { B, lights } = dress(S0); let last = 0; const smoke = [];
+    return { inside: false, ship: 1, deck: 1, S0, sprites: [], arches: [], heaps: [], springs: [[90, 420, 27], [150, 700, 18], [60, 880, 40], [700, 250, 18], [560, 1110, 18], [200, 1060, 27]], lights, B, smoke,
       get dry() { return !!doc().trip || doc().dock !== 'sab-yard'; },
       under(g, cx, cy, VW, VH, now) {
         const W = way(), F = A.sea()[floor(now / (W ? 260 : 420)) & 3], off = W ? round(W.gone) : 0, s = floor(now / 130) & 127; for (let y = -((cy + off + 1280) & 127); y < VH; y += 128) for (let x = -((cx + s + 1280) & 127); x < VW; x += 128) g.drawImage(F, x, y);
@@ -182,21 +186,28 @@ window.SHIPDECK = (() => {
   const stops = () => { const o = (x, y, r) => ({ x, y, r, kind: 'decor' }), L = [o(CX, D.main, 9), o(CX, D.fore, 8), o(CX, D.mizzen, 7), o(CX, D.helm, 9), o(CX - 45, D.helm - 4, 7), o(CX, D.capstan, 11)], g = stats(); for (const [s, y] of D.guns(g.guns, doc().look.mounts)) L.push(o(round(CX + s * (half(y) - 18)), y, 10), o(round(CX + s * (half(y) - 34)), y, 7)); if (g.crane) L.push(o(604, 446, 9)); if (g.harpoon && doc().look.harpoon === 'on') L.push(o(CX + 40, 908, 8)); if (doc().look.stern === 'tower') L.push(o(CX + 96, D.top + 26, 14)); if (doc().look.cargo === 'barrels') for (const s of [-1, 1]) for (const y of [436, 456]) L.push(o(round(CX + s * (half(y) - 14)), y, 8)); return L; };
   const SAY = { capstan: 'Six bars, twelve hands, one song. Turn it the right way and the anchor comes up. Turn it the wrong way and somebody has to explain.', bow: 'Right behind the figurehead there is a place just wide enough to sit. The wood is worn smooth. Everybody says it was somebody else.', boat: 'The lifeboat. Two oars, a barrel of water, and a note: “Not for fishing. Not for napping. We counted the pillows.”', mast: 'The main mast. Names are cut into it, low down, where only somebody lying on the deck would read them.', gun: 'Loaded, cleaned, and pointed at nobody. That is how a cannon should spend its day.' };
   function props() { const L = [], add = (o) => L.push({ r: 0, ...o }); add({ kind: 'ship', use: 'helm', x: CX, y: D.helm + 6, label: 'Take the helm' }); add({ kind: 'look', x: CX, y: D.capstan + 6, label: 'The capstan', say: SAY.capstan }); add({ kind: 'look', x: CX, y: 950, label: 'The best seat on the ship', say: SAY.bow }); if (doc().look.boat !== 'none') add({ kind: 'look', x: round(CX + half(478)) - 8, y: 508, label: 'The lifeboat', say: SAY.boat }); add({ kind: 'look', x: CX, y: D.main + 6, label: 'The main mast', say: SAY.mast }); for (const [s, y] of D.guns(stats().guns, doc().look.mounts)) add({ kind: 'ship', use: 'gun', side: s, gy: y, x: round(CX + s * (half(y) - 40)), y: y + 2, label: 'The cannon' }); for (const q of SHIPROOMS.usesOf(areaDeck())) L.push(q); return L; }
-  const keyNow = () => JSON.stringify([doc().look, doc().up, doc().rooms.deck]);
+  const keyNow = () => JSON.stringify([doc().look, doc().up]), keyDress = () => JSON.stringify(doc().rooms.deck); let slow = null; // slow = the new picture of the deck, painted a little in every frame while somebody is on it
   PLACES.add({ id: ID, name: S.PLACES[ID].name, make: () => ({ w: MW, h: MH, tiles: tilesOf(), spawn: { x: 650, y: 592, face: PI }, props: props(), obstacles: stops(), folk: [], ship: true, tripped: !!doc().trip,
     *steps() { const k = keyNow(), S1 = yield* groundSteps(doc()); yield; const Q1 = yield* sceneSteps(doc()); yield; this.ready = { S1, Q1, k }; },
-    paint(g) { let q = this.ready; this.ready = null; if (!q || q.k !== keyNow()) { for (const _ of this.steps()); q = this.ready; this.ready = null; } g.clearRect(0, 0, PW, PH); g.putImageData(new ImageData(q.S1.d, PW, PH), 0, 0); this.art = scene(q.Q1); this.k = q.k; } }) });
+    paint(g) { let q = this.ready; this.ready = null; if (!q || q.k !== keyNow()) { for (const _ of this.steps()); q = this.ready; this.ready = null; } g.clearRect(0, 0, PW, PH); g.putImageData(new ImageData(q.S1.d, PW, PH), 0, 0); this.art = scene(q.Q1); this.k = q.k; this.kd = keyDress(); } }) });
   // doors: the gangplank is in sab-yard.js
   const door = (id, from, to, at, x, y, w, h, ax, ay, face, label = '') => PLACES.door({ id, from, to, at, x, y, w, h, walk: true, label, arrive: { x: ax, y: ay, face } }), px = (v) => v * TS + 8;
   door('deck-cabin', ID, 'ship-cabin', 'cabin-out', DOORS[0][0], 404, 28, 9, DOORS[0][0], 426, HALF); door('cabin-out', 'ship-cabin', ID, 'deck-cabin', px(12.5), px(17.2), 30, 10, px(12.5), px(14.6), -HALF); door('deck-chart', ID, 'ship-cabin', 'chart-out', DOORS[1][0], 404, 28, 9, DOORS[1][0], 426, HALF); door('chart-out', 'ship-cabin', ID, 'deck-chart', px(33.5), px(17.2), 30, 10, px(33.5), px(14.6), -HALF);
   door('deck-hatch', ID, 'ship-mid', 'mid-up', CX, 708, 38, 9, CX, 732, HALF); door('mid-up', 'ship-mid', ID, 'deck-hatch', px(22.5), px(46.2), 62, 10, px(22.5), px(43), -HALF);
 
   // the record has changed: true if this place has to be put on again by whoever stands in it
-  function renew() {
-    if (!PLACES.built(ID)) return false; const p = PLACES.get(ID), k = keyNow(), trip = !!doc().trip; if (p.k === k && p.tripped === trip) return false; p.tiles.set(tilesOf()); p.props = props(); p.obstacles = stops(); p.tripped = trip; if (p.k !== k) { p.ready = null; if (p.ground) p.paint(p.ground.getContext('2d')); } return true;
+  function renew(here = null) {
+    if (!PLACES.built(ID)) return false; const p = PLACES.get(ID), k = keyNow(), kd = keyDress(), trip = !!doc().trip; if (p.k === k && p.kd === kd && p.tripped === trip) return false; p.tiles.set(tilesOf()); p.props = props(); p.obstacles = stops(); p.tripped = trip; p.kd = kd;
+    if (p.k !== k) { p.ready = null; if (p.ground && here && !here.includes(ID)) p.ground = p.art = null; else if (p.ground) slow = p.steps(); } else if (p.art && p.art.S0) p.art = scene(p.art.S0); return true;
   }
+  function work(ms = 6) { if (!slow) return; const p = PLACES.get(ID), t = performance.now(); do if (slow.next().done) { slow = null; if (p.ground) p.paint(p.ground.getContext('2d')); return; } while (performance.now() - t < ms); }
   // ================= for the window of the builder =================
-  let mini = null, miniK = ''; function small2(d) { const k = JSON.stringify([d.look, d.up]); if (k === miniK) return mini; miniK = k; const c = document.createElement('canvas'); c.width = 460; c.height = 960; const g = c.getContext('2d', { willReadFrequently: true }), old = doc; void old; const S1 = A.finish(groundSteps(d)), Q1 = A.finish(sceneSteps(d)), t = document.createElement('canvas'); t.width = PW; t.height = PH; t.getContext('2d').putImageData(new ImageData(S1.d, PW, PH), 0, 0); g.translate(-(CX - 230), -140); g.drawImage(t, 0, 0); for (const q of Q1.B.sort((a, b) => a.base - b.base)) { if (/x/.test('') || q.F.length === 4 || q.fade === .2) continue; if (q.sx != null) g.drawImage(q.F[0], q.sx, 0, q.w, q.h, q.x, q.y, q.w, q.h); else g.drawImage(q.F[0], q.x, q.y); } return (mini = SHIPBUILDER.chunk(c, 0, 0, 460, 960, 5.6)); }
+  // a part of the deck as it would be, with the large pixels of the builder. part = which piece of her is looked at
+  const PART = { figure: 806, flag: 74, masts: 300, sails: 300, hull: 806, guns: 560, extra: 400, deck: 620, emblem: 300 }, mini = new Map();
+  function preview(d, part) {
+    const y0 = PART[part] ?? 620, sails = ['masts', 'sails', 'emblem'].includes(part), k = JSON.stringify([d.look, d.up, y0, sails]); if (mini.has(k)) return mini.get(k); trying = d;
+    try { const c = document.createElement('canvas'), W = 470, HH = 292; c.width = W; c.height = HH; const g = c.getContext('2d', { willReadFrequently: true }), S2 = A.finish(groundSteps(d, y0 - 4, y0 + HH + 4)), Q1 = A.finish(sceneSteps(d, !sails)), t = document.createElement('canvas'); t.width = PW; t.height = PH; t.getContext('2d').putImageData(new ImageData(S2.d, PW, PH), 0, 0); g.translate(-(CX - W / 2), -y0); g.drawImage(t, 0, 0); for (const q of Q1.B.sort((a, b) => a.base - b.base)) if (q.sx != null) g.drawImage(q.F[0], q.sx, 0, q.w, q.h, q.x, q.y, q.w, q.h); else g.drawImage(q.F[0], q.x, q.y); const o = SHIPBUILDER.chunk(c, 0, 0, W, HH, 2); mini.set(k, o); if (mini.size > 24) mini.delete(mini.keys().next().value); return o; } finally { trying = null; }
+  }
   function sample(S1, slot, L) { const d = { ...L }; if (slot === 'boards') { const B = boardsOf(d); for (let y = 0; y < S1.h; y++) for (let x = 0; x < S1.w; x++) B(S1, CX - 12 + x, 402 + y, 8 + min(x, 60)); } else { const W2 = wood(d.deck); for (let y = 0; y < S1.h; y++) for (let x = 0; x < S1.w; x++) S1.tone(x, y, W2, .56 - (x % 5 === 0 ? .2 : 0)); inlay((x, y, R, v) => S1.tone(x, y, R, v), 11, 11, 10, d); } }
-  return { ID, renew, way, small: small2, sample, face, boardsOf, tilesOf, SPEED, bowY, sternY };
+  return { ID, renew, work, way, preview, sample, face, boardsOf, tilesOf, SPEED, bowY, sternY };
 })();

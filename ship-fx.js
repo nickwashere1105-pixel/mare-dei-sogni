@@ -1,0 +1,36 @@
+// Mare dei Sogni: the life of the ship that is only heard, or only a small gesture: waves, creaking wood, footsteps, doors, the engine, the kitchen, the workshop; and the things you can touch for no other reason than to touch them.
+'use strict';
+window.SHIPFX = (() => {
+  const G = () => window.GAME, SH = CREWSHIP, doc = () => SH.doc, { random, floor, hypot, round } = Math, pick = (L) => L[floor(random() * L.length)];
+  const T = (...a) => G().tone(...a), N = (...a) => G().noise(...a);
+  const SOUND = {
+    hammer: () => [0, .22, .44].forEach((d, i) => { T(620 + i * 40, .07, 'square', .03, -180, d); N(.05, .05, 2400, d); }), cook: () => { N(.9, .035, 3200); [0, .3, .55].forEach((d) => N(.12, .03, 700, d)); T(660, .12, 'triangle', .035, 80, .8); }, pour: () => [0, .1, .2, .3].forEach((d, i) => T(260 + i * 60, .1, 'sine', .04, 90, d)), bubble: () => [0, .16, .3, .46, .7].forEach((d, i) => T(300 + i * 90, .22, 'sine', .045, 260, d)), stamp: () => { T(140, .09, 'square', .05, -40); N(.05, .06, 900); T(880, .14, 'triangle', .03, 0, .12); }, bell: () => { T(1046, .9, 'triangle', .05); T(1318, .8, 'triangle', .03, 0, .02); }, chain: () => { for (let i = 0; i < 9; i++) N(.05, .04, 1500 + (i % 3) * 300, i * .09); T(90, .7, 'sawtooth', .025, -20, .8); }, sail: () => { N(.7, .05, 500); N(.4, .04, 900, .25); }, cannon: () => { N(.5, .16, 260); T(70, .4, 'square', .09, -36); }, splash: () => { N(.6, .09, 900); N(.4, .05, 2200, .1); }, roar: () => { T(120, 1.1, 'sawtooth', .07, -60); T(86, 1.2, 'square', .04, -30, .1); N(.9, .05, 300); }, thud: () => { T(60, .3, 'square', .08, -20); N(.2, .09, 300); },
+  }, play = (k) => { if (SOUND[k]) SOUND[k](); };
+  const door = (d, open) => { if (d.style === 'curtain') return N(.16, .03, 1800); if (open) { T(170, .22, 'sawtooth', .012, 60); N(.06, .02, 900); } else { T(110, .07, 'square', .02, -20, .02); N(.05, .03, 500, .02); } };
+  // what is heard around you: called at every step of the game
+  const t = { wave: 1, creak: 4, step: 0, far: 0, hum: 0, gull: 9, x: 0, y: 0 }; const beside = (use, r) => G().props().some((p) => p.kind === 'ship' && p.use === use && hypot(p.x - G().player.x, p.y - G().player.y) < r);
+  function tick(dt) {
+    const P = G().place(), on = P.ship, deck = P.id === 'ship-deck', p = G().player; if (!on && !P.berth) return; const sea = !!doc().trip;
+    if ((t.wave -= dt) < 0) { t.wave = (sea ? 2.2 : 4.5) + random() * 2; N(1.6, (deck || !on ? .022 : .009) * (sea ? 1.7 : 1), 420 + random() * 160); } if (!on) return;
+    if ((t.creak -= dt) < 0) { t.creak = (sea ? 3 : 8) + random() * 7; const f = 80 + random() * 50; T(f, .5, 'sawtooth', .008, 22); T(f * 1.5, .3, 'sawtooth', .004, -18, .3); }
+    if (deck && (t.gull -= dt) < 0) { t.gull = 12 + random() * 16; T(1500, .16, 'triangle', .010, -420); T(1400, .18, 'triangle', .008, -420, .24); }
+    if (P.id === 'ship-low' && (t.hum -= dt) < 0) { const near = beside('engine', 210); t.hum = near ? .62 : 1.4; T(52, .2, 'sine', near ? .045 : .012); if (near) N(.12, .018, 260, .3); }
+    if ((t.near = (t.near || 0) - dt) < 0) { t.near = 1.7 + random(); if (P.id === 'ship-mid' && beside('stove', 90)) N(.5, .012, 2800); if (P.id === 'ship-low' && beside('work', 110) && random() < .5) { T(560, .05, 'square', .010, -120); } }
+    // footsteps on wood, one for each pace
+    if (p.state === 'move' && p.z < 1) { t.far += hypot(p.x - t.x, p.y - t.y) < 12 ? hypot(p.x - t.x, p.y - t.y) : 0; if (t.far > 26) { t.far = 0; t.step ^= 1; T(t.step ? 118 : 104, .045, 'triangle', .016, -24); N(.03, .012, 420); } } t.x = p.x; t.y = p.y;
+  }
+
+  // ================= small gestures =================
+  const TUNES = [[['E4', 0], ['G4', .28], ['A4', .56], ['A4', .84], ['A4', 1], ['B4', 1.26], ['C5', 1.54], ['C5', 1.82], ['C5', 1.98], ['D5', 2.24], ['B4', 2.52], ['B4', 2.8], ['A4', 2.96], ['G4', 3.1], ['A4', 3.36]], [['C4', 0], ['E4', .2], ['G4', .4], ['C5', .6], ['A4', .9], ['G4', 1.2], ['E4', 1.5], ['F4', 1.8], ['D4', 2.1], ['G4', 2.4], ['C4', 2.8]], [['A3', 0], ['C4', .24], ['E4', .48], ['A4', .72], ['G4', 1.08], ['E4', 1.32], ['F4', 1.56], ['D4', 1.8], ['E4', 2.16], ['A3', 2.6]]], NOTE = (n) => 440 * 2 ** (({ C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 })[n[0]] / 12 + (+n[1] - 4)); let last = -1;
+  const sing = (i) => { for (const [n, d] of TUNES[i % TUNES.length]) T(NOTE(n), .34, 'triangle', .045, 0, d); };
+  const CHESS = ['You move a pawn. It looks as if it had been waiting for this all day.', 'You take the bishop. Under the board somebody has written: “I saw that.”', 'Check. Nobody answers. You turn the board around and defend yourself.', 'The knight goes two forward and one to the side, like everybody on this ship after dinner.', 'You put a fallen queen back on her feet. She says nothing, but she will remember.'], BIRD = ['“Set sail! Set sail! …Dinner!”', '“Captain owes money! Captain owes money!”', '“Pieces of eight! Pieces of nine! Pieces of ten!”', '“Who’s a pretty pirate?” It means itself.', 'It looks at you with one eye, then with the other. Neither is impressed.'], PAINT = ['You sit down for a moment. The chair remembers somebody heavier.'];
+  void PAINT; let say = 0; const news = () => { const L = doc().log, q = L[L.length - 1 - (say++ % Math.min(5, L.length))]; return q ? `The snail opens one eye, and speaks with the voice of ${q[1]}: “${q[2]}”.` : 'The snail sleeps. Nobody has called.'; };
+  const POSE = () => { const at = doc().trip ? null : doc().dock; return at === 'sab-yard' ? pick(['Three needles. One points at Dawn Island, one trembles, and the third points straight down: ten thousand metres, to Fish-Man Island.', 'The needle that points down does not care that you are not ready. It only cares that you have a coated ship.', `Eternal Pose of Dawn Island: steady. ${doc().coat.q >= 40 ? 'The one that points down seems almost pleased with your coat.' : 'The one that points down is waiting for a coat of resin.'}`]) : at ? 'The needle swings, thinks, and stops: Sabaody, straight ahead. It has always liked trees.' : 'The needles dance with the waves and always come back to the same place. That is more than can be said of most pirates.'; };
+  function use(u, pr) {
+    const toast = G().toast; if (u === 'song') { last = (last + 1) % TUNES.length; sing(last); G().tellHere({ k: 'tune', n: last }); return toast(pick(['You play the song everybody knows, and somewhere below somebody hums along.', 'You play something you learned in a port whose name you have forgotten.', 'Three wrong notes. You decide that they are yours, and play them again.'])); }
+    if (u === 'chess') return toast(pick(CHESS)); if (u === 'bird') { T(1250, .12, 'square', .02, 300); T(1500, .14, 'square', .018, -500, .14); return toast(pick(BIRD)); } if (u === 'snail') { T(420, .1, 'triangle', .03, 60); T(420, .1, 'triangle', .03, 60, .18); return toast(news()); } if (u === 'pose') return toast(POSE());
+    if (u === 'gun') return toast(doc().trip ? 'Nothing to shoot at. Lucky you.' : 'Loaded, cleaned, and pointed at the harbour mistress. You turn it a little.');
+    if (u === 'garden') return SH.ask({ t: 'pick' }).then((a) => toast(a.ok ? 'You pick what is ripe.' : a.why)); if (u === 'read') return G().read(); if (pr && pr.say) return toast(pr.say); return undefined;
+  }
+  return { play, door, tick, use, sing, SOUND };
+})();
