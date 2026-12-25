@@ -6,10 +6,10 @@
   // ================= rules =================
   // M1, Frost Knuckles: jab, cross, hook, hammer. m adds up to 4.2
   const M1 = [
-    { wu: .11, act: .08, rec: .20, m: .9, stam: 8, stag: 8, knock: 10, range: 28, arc: 80, lunge: 8 },
-    { wu: .12, act: .08, rec: .22, m: .9, stam: 8, stag: 8, knock: 10, range: 30, arc: 90, lunge: 8 },
-    { wu: .14, act: .10, rec: .24, m: 1.0, stam: 10, stag: 12, knock: 14, range: 30, arc: 130, sweep: 1, lunge: 8 },
-    { wu: .20, act: .10, rec: .34, m: 1.4, stam: 14, stag: 26, knock: 46, range: 38, arc: 110, lunge: 14, last: true },
+    { wu: .11, act: .08, rec: .20, m: .9, stam: 8, stag: 8, knock: 3, range: 28, arc: 80, lunge: 8 },
+    { wu: .12, act: .08, rec: .22, m: .9, stam: 8, stag: 8, knock: 3, range: 30, arc: 90, lunge: 10 },
+    { wu: .14, act: .10, rec: .24, m: 1.0, stam: 10, stag: 12, knock: 4, range: 30, arc: 130, sweep: 1, lunge: 10 },
+    { wu: .20, act: .10, rec: .34, m: 1.4, stam: 14, stag: 26, knock: 46, range: 38, arc: 110, lunge: 26, last: true },
   ];
   const HAND = ['l', 'r', 'l', 'both']; // the fist that strikes
   const nOf = (clip) => (/^cast:rime[1-4]$/.test(clip || '') ? +clip.slice(-1) - 1 : -1);
@@ -30,7 +30,7 @@
     ['.kk.', 'kawk', 'ktak', '.kk.'],
     ['.kkk..', 'kaawk.', 'kaaawk', 'kttak.', '.kkk..'],
     ['...k...', '.kkwk..', 'kaaawk.', 'kaaaawk', 'ktaaak.', '.kttkk.', '..kk...'],
-    ['..kkkk...', '.kawwwk..', 'kaaawwwk.', 'kaaaaawwk', 'ktaaaaawk', 'kttaaaawk', 'kvttaaak.', '.kvvttk..', '..kkkk...'],
+    ['..kkkk..', '.kawwwk.', 'kaaawwwk', 'kaaaaawk', 'ktaaaaak', 'kttaaaak', '.kvtttk.', '..kkkk..'],
   ];
   const even = (v) => Math.round(v / 2) * 2;
   const dot = (g, c, x, y, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(even(x), even(y), w, h); };
@@ -82,8 +82,14 @@
     }
     return out;
   }
+  // paints the pirate and says where the two hands are on the sheet. The small pirates of chunk.js say it themselves (CHUNK.last); the finer bodies give the shoulders' hands
+  function painted(s, o) {
+    if (window.CHUNK) window.CHUNK.last = null;
+    const R = window.PX.paint(s, o), L = R.small && window.CHUNK && window.CHUNK.last;
+    return { R, L, hand: L ? { r: L.r || R.hand.r, l: L.l || L.r || R.hand.l } : R.hand };
+  }
   // step 0: rime on the far end · 1: on most of the blade · 2: all of it, with barbs · 3: a thick sheath
-  const REACH = [.6, .3, 0, 0];
+  const REACH = [.35, .15, 0, 0];
   function coat(g, cells, step, seed) {
     if (!cells.size) return;
     for (const [x, y] of [...cells.values()]) for (const d of [-2, 2]) if (cells.has(x + d + ',' + (y + 2)) && !cells.has(x + d + ',' + y) && !cells.has(x + ',' + (y + 2))) cells.set(x + d + ',' + y, [x + d, y]);
@@ -112,10 +118,10 @@
     if (p.state !== 'attack' || !p.move) return false;
     if (!bareKind(p.wb.kind)) return armedBody(ctx, p, s, o, fx, clip, now, W);
     const n = nOf(clip); if (n < 0) return false;
-    const m = p.move, bare = bareKind(s.weapon), R = window.PX.paint({ ...s, weapon: 'unarmed', stow: bare ? s.stow : s.weapon }, o);
+    const m = p.move, bare = bareKind(s.weapon), { R, hand } = painted({ ...s, weapon: 'unarmed', stow: bare ? s.stow : s.weapon }, o);
     const X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, t = p.t, hit = t - m.wu, dir = o.dir;
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
-    const hands = [['l', at(R.hand.l)], ['r', at(R.hand.r)]], broken = n === 3 && hit > m.act * .75;
+    const hands = [['l', at(hand.l)], ['r', at(hand.r)]], broken = n === 3 && hit > m.act * .75;
     const fists = () => { if (broken) return; for (const [side, [x, y]] of hands) { const striking = HAND[n] === 'both' || HAND[n] === side; ice(ctx, ICE[striking ? (t < m.wu * .55 ? Math.max(0, n - 1) : n) : Math.max(0, n - 1)], x, y, dir); } };
     if (dir === 2) fists(); // from behind, the body hides what it holds in front
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
@@ -132,7 +138,7 @@
   // with a weapon in hand the swing is the weapon's own: the ice only grows on it
   function armedBody(ctx, p, s, o, fx, clip, now, W) {
     const step = stepOfWeapon(p, clip); if (step < 0 || !K.armed(p, W.player)) return false;
-    const m = p.move, t = p.t, hit = t - m.wu, pix = steel(s, o), R = window.PX.paint(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1;
+    const m = p.move, t = p.t, hit = t - m.wu, fine = window.CHUNK ? null : steel(s, o), { R, L, hand } = painted(s, o), pix = L ? L.held.map(([x, y]) => [x, y, Math.min(Math.hypot(x - hand.r[0], y - hand.r[1]), Math.hypot(x - hand.l[0], y - hand.l[1]))]) : fine || steel(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1;
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
     const last = step === 3, broken = last && hit > m.act, grown = t < m.wu * .55 ? Math.max(0, step - 1) : step;
     const cells = broken ? new Map() : sheath(pix, grown, at);
@@ -159,7 +165,8 @@
     casts,
     // bare hands: the four punches of the fruit. A weapon keeps its own combo, numbers and reach, and the ice grows on it
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'rime' + (n + 1), mv: M1[n] }; },
-    tick: (p, dt, W) => { const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.rimeSwung && p.t >= m.wu * .8) { m.rimeSwung = 1; swingSound(n, W); } },
+    // the hammer turns to the enemy who has been pushed or has slipped to one side, so that the last blow lands (not with a lock: then you already face your enemy)
+    tick: (p, dt, W) => { if (p.state === 'attack' && p.move && p.move.clip === 'cast:rime4' && p.t < p.move.wu && !p.lock) { let best = null, far = 52; for (const e of W.targets()) { const d = Math.hypot(e.x - p.x, e.y - p.y), off = Math.atan2(Math.sin(Math.atan2(e.y - p.y, e.x - p.x) - p.face), Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < far && Math.abs(off) < 1.75) { far = d; best = e; } } if (best) p.face = Math.atan2(best.y - p.y, best.x - p.x); } const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.rimeSwung && p.t >= m.wu * .8) { m.rimeSwung = 1; swingSound(n, W); } },
     hit: (t, m, ang, dmg, W) => { const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
