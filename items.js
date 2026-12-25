@@ -145,16 +145,14 @@ window.ITEMS = (() => {
     return id;
   }
 
-  // ---------- loot tables (simple and configurable: guaranteed coins + independent chances) ----------
+  // ---------- loot tables of the enemies (simple and configurable: guaranteed coins + independent chances). What is in the chests: treasure-data.js ----------
   const LOOT = {
     brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
     marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { id: 'nails', chance: 0.25, qty: [2, 5] }, { id: 'ironingot', chance: 0.18 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
-    fruit_chest: { coins: [50, 90], drops: [{ pick: Object.keys(window.COMBAT.FRUITS).filter((k) => window.COMBAT.FRUITS[k].rarity !== 'legendary').map((k) => 'fruit_' + k), chance: 1 }] },
     scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'spice', chance: 0.18 }] },
     rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
     thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { id: 'leather', chance: 0.4, qty: [1, 2] }, { id: 'rawmeat', chance: 0.35, qty: [1, 2] }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
     hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { id: 'ironingot', chance: 0.3, qty: [1, 2] }, { id: 'spice', chance: 0.25 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
-    chest_small: { coins: [25, 40], drops: [{ id: 'stamtonic', chance: 1 }, { id: 'driftwood', chance: 1, qty: [2, 3] }] },
   };
   function roll(table) {
     const t = LOOT[table]; if (!t) return { coins: 0, items: [] };

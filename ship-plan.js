@@ -100,11 +100,7 @@ Object.assign(SHIP, (() => {
   const GREAT = [{ id: 'great1', name: 'The first rib', text: 'Ines Carrow is one frame short, and the owner arrives on Sunday. She pays with something she has kept under her bed for eleven years.', cost: K('plank 60 nails 80 ironingot 16 rope 12'), pay: K('adamlog 1 coins 1500') }, { id: 'great2', name: 'The long keel', text: 'The keel of the great ship has a weak heart. Steel, bronze, and somebody who does not ask whose idea it was.', cost: K('steelplate 24 bronzefit 20 driftwood 60 pitch 30'), pay: K('adamlog 1 coins 3000') }, { id: 'great3', name: 'A name on the bow', text: 'She floats. Now she needs sails, glass and a coat, and then somebody has to choose a name that will not be painted over.', cost: K('sailcloth 60 glass 30 resin 20 leather 16'), pay: K('adamlog 2 wapometal 1 coins 5000') }];
 
   // ================= gathering =================
-  // the things already standing in the districts give something to whoever looks. hours: when the same thing is ready again for the same pirate · one: exactly one of these · luck: small extra chances
-  const G = (label, hours, one, luck = {}) => ({ label, hours, one: one.map((s) => K(s)), luck }), GATHER = {
-    logs: G('Take some good timber', 2, ['driftwood 4', 'driftwood 5', 'driftwood 6']), planks: G('Take a few planks', 2, ['plank 3', 'plank 4', 'plank 5']), scrapheap: G('Search the scrap heap', 2, ['scrap 4 nails 5', 'copper 2 scrap 2', 'bronzefit 1 nails 6', 'ironingot 1 scrap 3', 'nails 10'], { glass: .12, steelplate: .08, wapometal: .006 }),
-    nets: G('Take what is in the nets', 1.5, ['seafish 3 rope 1', 'seafish 2 rope 2', 'seafish 4']), resin: G('Scrape a little resin', 3, ['resin 1', 'resin 1 pitch 2', 'pitch 4']), sails: G('Ask for a cut of sailcloth', 3, ['sailcloth 2', 'sailcloth 3']), wreck: G('Search the wreck', 5, ['plank 5 nails 8', 'ironingot 2 rope 3', 'copper 3 glass 1', 'leather 2 bronzefit 2'], { steelplate: .2, skbone: .06, wapometal: .01 }), crops: G('Pick a few vegetables', 2, ['greens 4', 'greens 3 herbs 1']), mushrooms: G('Look between the mushrooms', 2, ['herbs 2', 'greens 2 herbs 1', 'herbs 3']), still: G('Look behind the still', 3, ['spice 2', 'spice 1 stamtonic 1', 'glass 1 copper 1']), rowboat: G('Look under the seats', 3, ['rope 2', 'seafish 2', 'nails 5'], { sailcloth: .2 }), laundry: G('Take a cloth nobody wants', 4, ['sailcloth 1', 'sailcloth 2']), flowers: G('Pick what a doctor would pick', 2, ['herbs 1', 'herbs 2', 'greens 2']),
-  };
+  // what the things of the groves give to whoever looks, and how long they take to grow back, is in treasure-data.js (FILLS), with every other container
   // once for each pirate: [place, x, y, label, words, what, need]
   const FINDS = [
     { id: 'find-keel', place: 'sab-yard', x: 127, y: 100, label: 'Pull at the pale beam', say: 'Under the rotten ribs there is a beam that never rotted. Pale, straight, and so hard that your knife slides off it.', give: K('adamlog 1'), look: 'beam' },
@@ -112,5 +108,5 @@ Object.assign(SHIP, (() => {
     { id: 'find-light', place: 'sab-grove13', x: 97, y: 90, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'Her light has cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
   ];
   const LEVEL = { up: 1, room: 1 }; // the level of the ship: 1, and one more for every upgrade and every room built
-  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, KINGS, KINGSIZE, SMALL, GREAT, GATHER, FINDS, LEVEL };
+  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, KINGS, KINGSIZE, SMALL, GREAT, FINDS, LEVEL };
 })());
