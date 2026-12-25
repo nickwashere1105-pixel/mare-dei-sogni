@@ -3,10 +3,10 @@
 // The host waits on both. A guest tries the direct road first and rings on the other a moment later; the first that answers is kept.
 'use strict';
 window.NET = (() => {
-  const VERSION = 37; // raise it whenever a message changes: different versions cannot share a room
+  const VERSION = 38; // raise it whenever a message changes: different versions cannot share a room
   const PREFIX = 'mare-dei-sogni-isle-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   const SILENCE = 9000, JOIN_WAIT = 25000, OPEN_WAIT = 12000, HEAD_START = 4000, RELAY_GAP = 80, LAST_CALL = 10000; // ms. HEAD_START = how long the direct road runs alone · LAST_CALL = how long the relay may still ring once the direct road has failed · RELAY_GAP = positions pass the relay at most this often
-  const on = { msg() {}, peer() {}, leave() {}, end() {} };
+  const on = { open() {}, msg() {}, peer() {}, leave() {}, end() {} };
   let role = null, peer = null, station = null, stop = null, code = '', myId = 0, nextId = 1, busy = false, timer = null, ticker = null, session = 0;
   const conns = new Map(); // host: id -> { conn, last } · guest: 0 -> { conn, last }
 
@@ -64,7 +64,7 @@ window.NET = (() => {
         first = await Promise.any([direct, r ? r.up(OPEN_WAIT).then(() => 'relay') : Promise.reject({ type: 'relay' })]).catch((e) => e.errors[0]); direct.catch(() => {});
         const taken = first !== 'direct' && await Promise.race([direct.then(() => 0, (e) => e && e.type === 'unavailable-id'), new Promise((q) => setTimeout(q, 2500))]); if (s === session && (taken || (first && first.type === 'unavailable-id')) && tries < 4) { if (peer) peer.destroy(); peer = null; if (r) r.close(); station = null; continue; } break;
       }
-      gone(); if (typeof first !== 'string') throw first; role = 'host'; code = c; myId = 0; nextId = 1; busy = false; watch(); return c;
+      gone(); if (typeof first !== 'string') throw first; role = 'host'; code = c; myId = 0; nextId = 1; busy = false; on.open(); watch(); return c;
     } catch (e) { if (s === session) { if (peer) try { peer.destroy(); } catch (q) {} if (station) station.close(); busy = false; peer = station = null; } throw e instanceof Error && !e.type ? e : explain(e); }
   }
 

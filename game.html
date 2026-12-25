@@ -109,13 +109,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 #flame{position:absolute;left:24px;bottom:118px;width:210px;padding:5px 9px;font-size:15px;display:flex;flex-wrap:wrap;justify-content:space-between}#flame b{color:#a89a88}#flame.on b{color:#ff9a2a}#flame.on.sera b{color:#ff5a5a}#flame small{color:var(--dim)}#flame div{width:100%;height:7px;background:#0b0e15;border:1px solid #120c06;margin-top:3px}#flame i{display:block;height:100%;background:#7a5a3a}#flame.on i{background:linear-gradient(90deg,#ff5a1a,#ffd060)}#flame.on.sera i{background:linear-gradient(90deg,#8a1220,#ff5a3a)}#equip .info .stl{display:inline;font-size:16px;color:var(--gold)}
 #poster{display:block;margin:0 auto 10px;height:min(56vh,500px);box-shadow:0 10px 30px rgba(0,0,0,.6);transform:rotate(-1deg)}
 #party{margin-top:10px;font-size:15px;width:206px}#party:not(:empty){padding:6px 8px;background:rgba(5,7,11,.62);border:1px solid #2a2418}#party .rm{color:var(--dim);margin-bottom:4px}#party .rm b{color:var(--gold);letter-spacing:2px}
-#party .pm{margin-bottom:5px}#party .pm span{color:#9ad8ff;text-shadow:0 1px 0 #000}#party .pm small{color:var(--dim)}#party .pm div{height:7px;background:#0b0e15;border:1px solid #120c06;box-shadow:0 0 0 1px var(--brown2)}#party .pm i{display:block;height:100%;background:#4a9a5a;transition:width .15s}
+#party .pm{margin-bottom:5px}#party .pm span{color:#9ad8ff;text-shadow:0 1px 0 #000}#party .pm small{color:var(--dim)}#party .pm div{height:7px;background:#0b0e15;border:1px solid #120c06;box-shadow:0 0 0 1px var(--brown2)}#party .pm i{display:block;height:100%;background:#4a9a5a;transition:width .15s}#party .pm span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#party .pm.far span{color:#8f9bb0}#party .pm.far i{background:#4e6a72}
 .roomcode{font-size:64px;letter-spacing:14px;color:var(--gold);text-align:center;font-weight:700;user-select:text}.netnote{font-size:18px;color:#e8b060;user-select:text}
 .crew{margin:10px 0;font-size:18px}.crew div{padding:4px 6px;border-bottom:1px solid #2a2418}.crew small{color:var(--dim)}
 .joinrow{display:flex;align-items:center;gap:14px;font-size:20px;margin:12px 0}.joinrow input{font:inherit;font-size:30px;font-weight:700;letter-spacing:8px;width:220px;padding:4px 12px;text-transform:uppercase;color:var(--gold);background:#0b0e15;border:3px solid var(--brown2);outline:none}.joinrow input:focus{border-color:var(--gold)}
 #coins .lv{color:var(--parch);border:1px solid var(--gold2);padding:0 5px;margin-right:6px}
 </style>
-<link rel="stylesheet" href="ui.css?v=da3e68bc">
+<link rel="stylesheet" href="ui.css?v=e5712e22">
 </head>
 <body>
 <canvas id="game" width="640" height="360"></canvas>
@@ -138,70 +138,71 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="menu"><div class="panel box"><h2 id="mtitle"></h2><div class="rule"></div><div class="scroll" id="mbody"></div>
   <div id="capture"><div><h3 id="ctitle">Press any key to assign</h3><p id="cfor"></p><p class="warn" id="cwarn"></p><p style="color:var(--dim)">Backspace — cancel · Delete — clear</p></div></div></div></div>
 <div id="rotate"><div>Turn your phone sideways.</div></div>
-<script src="data.js?v=da3e68bc"></script>
-<script src="anims.js?v=da3e68bc"></script>
-<script src="sprite.js?v=da3e68bc"></script>
-<script src="bara.js?v=da3e68bc"></script>
-<script src="rubber.js?v=da3e68bc"></script>
-<script src="giant.js?v=da3e68bc"></script>
-<script src="b4art.js?v=da3e68bc"></script>
-<script src="bman.js?v=da3e68bc"></script>
-<script src="kong.js?v=da3e68bc"></script>
-<script src="organ.js?v=da3e68bc"></script>
-<script src="bound.js?v=da3e68bc"></script>
-<script src="snake.js?v=da3e68bc"></script>
-<script src="nika.js?v=da3e68bc"></script>
-<script src="neko.js?v=da3e68bc"></script>
-<script src="leopard.js?v=da3e68bc"></script>
-<script src="quake.js?v=da3e68bc"></script>
-<script src="seiryu.js?v=da3e68bc"></script>
-<script src="dragon.js?v=da3e68bc"></script>
-<script src="azure.js?v=da3e68bc"></script>
-<script src="azure-art.js?v=da3e68bc"></script>
-<script src="figure-scene.js?v=da3e68bc"></script>
-<script src="figures.js?v=da3e68bc"></script>
-<script src="steam.js?v=da3e68bc"></script>
-<script src="jet.js?v=da3e68bc"></script>
-<script src="grand.js?v=da3e68bc"></script>
-<script src="input.js?v=da3e68bc"></script>
-<script src="combat-data.js?v=da3e68bc"></script>
-<script src="places.js?v=da3e68bc"></script>
-<script src="places-test.js?v=da3e68bc"></script>
-<script src="nav.js?v=da3e68bc"></script>
-<script src="sabaody-data.js?v=da3e68bc"></script>
-<script src="bubbles.js?v=da3e68bc"></script>
-<script src="sabaody-art.js?v=da3e68bc"></script>
-<script src="sabaody-parts.js?v=da3e68bc"></script>
-<script src="items.js?v=da3e68bc"></script>
-<script src="shops.js?v=da3e68bc"></script>
-<script src="rooms.js?v=da3e68bc"></script>
-<script src="casino-rules.js?v=da3e68bc"></script>
-<script src="casino.js?v=da3e68bc"></script>
-<script src="sabaody.js?v=da3e68bc"></script>
-<script src="arena.js?v=da3e68bc"></script>
-<script src="kizuna.js?v=da3e68bc"></script>
-<script src="port.js?v=da3e68bc"></script>
-<script src="grove13.js?v=da3e68bc"></script>
-<script src="sabaody-kit.js?v=da3e68bc"></script>
-<script src="sab-yard.js?v=da3e68bc"></script>
-<script src="sab-park.js?v=da3e68bc"></script>
-<script src="sab-town.js?v=da3e68bc"></script>
-<script src="sab-hotel.js?v=da3e68bc"></script>
-<script src="sab-lawless.js?v=da3e68bc"></script>
-<script src="admiral-data.js?v=da3e68bc"></script>
-<script src="admiral-sound.js?v=da3e68bc"></script>
-<script src="admiral.js?v=da3e68bc"></script>
-<script src="admiral-view.js?v=da3e68bc"></script>
-<script src="encounter.js?v=da3e68bc"></script>
-<script src="folk.js?v=da3e68bc"></script>
-<script src="progression.js?v=da3e68bc"></script>
-<script src="relay.js?v=da3e68bc"></script>
-<script src="net.js?v=da3e68bc"></script>
-<script src="game.js?v=da3e68bc"></script>
-<script src="devtools.js?v=da3e68bc"></script>
-<script src="inventory-ui.js?v=da3e68bc"></script>
-<script src="shop-ui.js?v=da3e68bc"></script>
-<script src="casino-ui.js?v=da3e68bc"></script>
-<script src="levelup-ui.js?v=da3e68bc"></script>
+<script src="data.js?v=e5712e22"></script>
+<script src="anims.js?v=e5712e22"></script>
+<script src="sprite.js?v=e5712e22"></script>
+<script src="bara.js?v=e5712e22"></script>
+<script src="rubber.js?v=e5712e22"></script>
+<script src="giant.js?v=e5712e22"></script>
+<script src="b4art.js?v=e5712e22"></script>
+<script src="bman.js?v=e5712e22"></script>
+<script src="kong.js?v=e5712e22"></script>
+<script src="organ.js?v=e5712e22"></script>
+<script src="bound.js?v=e5712e22"></script>
+<script src="snake.js?v=e5712e22"></script>
+<script src="nika.js?v=e5712e22"></script>
+<script src="neko.js?v=e5712e22"></script>
+<script src="leopard.js?v=e5712e22"></script>
+<script src="quake.js?v=e5712e22"></script>
+<script src="seiryu.js?v=e5712e22"></script>
+<script src="dragon.js?v=e5712e22"></script>
+<script src="azure.js?v=e5712e22"></script>
+<script src="azure-art.js?v=e5712e22"></script>
+<script src="figure-scene.js?v=e5712e22"></script>
+<script src="figures.js?v=e5712e22"></script>
+<script src="steam.js?v=e5712e22"></script>
+<script src="jet.js?v=e5712e22"></script>
+<script src="grand.js?v=e5712e22"></script>
+<script src="input.js?v=e5712e22"></script>
+<script src="combat-data.js?v=e5712e22"></script>
+<script src="places.js?v=e5712e22"></script>
+<script src="places-test.js?v=e5712e22"></script>
+<script src="nav.js?v=e5712e22"></script>
+<script src="sabaody-data.js?v=e5712e22"></script>
+<script src="bubbles.js?v=e5712e22"></script>
+<script src="sabaody-art.js?v=e5712e22"></script>
+<script src="sabaody-parts.js?v=e5712e22"></script>
+<script src="items.js?v=e5712e22"></script>
+<script src="shops.js?v=e5712e22"></script>
+<script src="rooms.js?v=e5712e22"></script>
+<script src="casino-rules.js?v=e5712e22"></script>
+<script src="casino.js?v=e5712e22"></script>
+<script src="sabaody.js?v=e5712e22"></script>
+<script src="arena.js?v=e5712e22"></script>
+<script src="kizuna.js?v=e5712e22"></script>
+<script src="port.js?v=e5712e22"></script>
+<script src="grove13.js?v=e5712e22"></script>
+<script src="sabaody-kit.js?v=e5712e22"></script>
+<script src="sab-yard.js?v=e5712e22"></script>
+<script src="sab-park.js?v=e5712e22"></script>
+<script src="sab-town.js?v=e5712e22"></script>
+<script src="sab-hotel.js?v=e5712e22"></script>
+<script src="sab-lawless.js?v=e5712e22"></script>
+<script src="admiral-data.js?v=e5712e22"></script>
+<script src="admiral-sound.js?v=e5712e22"></script>
+<script src="admiral.js?v=e5712e22"></script>
+<script src="admiral-view.js?v=e5712e22"></script>
+<script src="encounter.js?v=e5712e22"></script>
+<script src="folk.js?v=e5712e22"></script>
+<script src="progression.js?v=e5712e22"></script>
+<script src="relay.js?v=e5712e22"></script>
+<script src="crew.js?v=e5712e22"></script>
+<script src="net.js?v=e5712e22"></script>
+<script src="game.js?v=e5712e22"></script>
+<script src="devtools.js?v=e5712e22"></script>
+<script src="inventory-ui.js?v=e5712e22"></script>
+<script src="shop-ui.js?v=e5712e22"></script>
+<script src="casino-ui.js?v=e5712e22"></script>
+<script src="levelup-ui.js?v=e5712e22"></script>
 </body>
 </html>

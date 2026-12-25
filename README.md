@@ -26,7 +26,7 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 ## Places
 - `places.js`: the rules. `PLACES.add({ id, name, make })` registers an island or a room, `PLACES.door({ … })` a way between two of them (fields and locks are described in the file). `TILES`: what each ground is (walkable, sea, wall, stairs); a second map gives every tile a level, 0-3. Levels only meet on stairs. Bridges cross water and gaps, never ground you can also walk on
 - `game.js`, section PLACES: `travel(to, door)` fades out, `setPlace` changes the island, fades in. Dawn Island is the place `dawn`: it is built by the same code as before and only registered. Saves have two new fields, `at` (place and door) and `places` (seen, flags); a save without them starts on Dawn Island
-- Online the host leads: guests cannot open doors, they receive `go` and follow; whoever joins later is brought to the host's place
+- Online every pirate goes where they want: a door only moves who opens it (see Online co-op)
 - `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
 - `node tools/check_places.js` checks grounds, stairs, doors and locks
 
@@ -132,4 +132,15 @@ Menu (Esc) → Play online → open a room and send the code or the link (`game.
 - `game.js`, section CO-OP: what the messages mean, friends' pirates, enemies for guests, the online menu
 - `combat-data.js` → `ONLINE`: pirates per room, extra enemy health per pirate, update rate
 
-Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. The host also runs the enemies: if the host leaves, the others go on alone. Chests, loot, Berry and quests are separate for each pirate. Guests are trusted (it is made for friends, there is no anti-cheat).
+- `crew.js`: who is where. `CREW.book()` has one line for each pirate and one keeper for each place; no pictures and no messages inside, so `node tools/check_crew.js` can test it alone
+
+Each machine runs its own pirate and checks the hits it takes, so dodges and parries do not lag. Chests, loot, Berry and quests are separate for each pirate. Guests are trusted (it is made for friends, there is no anti-cheat).
+
+Everybody goes where they want, alone or together:
+- In every place one of those who are there runs the enemies: its keeper. When the keeper leaves, or does not answer for 2.6 seconds, the one who has been there the longest goes on with the same enemies. The host decides who (`book`), wherever the host's own pirate is
+- The host passes the messages along and keeps what the crew shares (shop counters, the ship). The host's pirate never has to be in a place for the others to use it
+- On each machine 0 is always me; in the room the host is 0 and the guests are 1, 2, 3… Only `loc` and `wire` know the difference
+- `tell` = everybody in my place · `askKeeper` = whoever runs its enemies · `whisper` = one of them. A message about a place carries `z`, and never reaches anybody who is not there
+- Positions travel twenty times a second between pirates in the same place, every 0.4 seconds from whoever is alone; `who` (where everybody is) goes out twice a second
+- `mates` = the friends who are here with me; `crewmates` = everybody in the room
+- If the host closes the game the room is over: everybody goes on alone from where they are, and keeps what is theirs

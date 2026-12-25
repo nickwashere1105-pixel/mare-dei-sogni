@@ -55,7 +55,7 @@ window.PLACES = (() => {
   // doors belong to the table of doors, so a place can be described before it is built
   const PLACE = new Map(), DOOR = new Map();
   const add = (P) => { if (PLACE.has(P.id)) throw new Error('Two places with the same id: ' + P.id); PLACE.set(P.id, { ...P, data: null }); };
-  const has = (id) => PLACE.has(id), ids = () => [...PLACE.keys()];
+  const has = (id) => PLACE.has(id), ids = () => [...PLACE.keys()]; const nameOf = (id) => (PLACE.has(id) ? PLACE.get(id).name : null);
   function get(id) { const S = PLACE.get(id); return !S ? null : S.data || keep(S, S.make()); }
   // the same, a little at a time: a place with grow() can be built while somebody plays (see prepare in game.js)
   function* raise(id) { const S = PLACE.get(id); if (!S) return null; if (S.data) return S.data; const made = S.grow ? yield* S.grow() : S.make(); return S.data || keep(S, made); }
@@ -98,5 +98,5 @@ window.PLACES = (() => {
   // a small map drawn with letters. key = { letter: [ground, level] }
   function sketch(rows, key) { const h = rows.length, w = rows[0].length, tiles = new Uint8Array(w * h), high = new Uint8Array(w * h); rows.forEach((r, y) => { if (r.length !== w) throw new Error(`Row ${y} has ${r.length} letters instead of ${w}`); [...r].forEach((c, x) => { const k = key[c]; if (!k) throw new Error('Unknown letter ' + c); tiles[y * w + x] = k[0]; high[y * w + x] = k[1] || 0; }); }); return { w, h, tiles, high }; }
 
-  return { TS, T, TILES, TOP, cell, kindAt, tile, levelAt, stands, join, reach, body, clear, settle, add, has, ids, get, raise, door, doorOf, doorsOf, built, locked, inside, arrival, check, sketch };
+  return { TS, T, TILES, TOP, cell, kindAt, tile, levelAt, stands, join, reach, body, clear, settle, add, has, ids, nameOf, get, raise, door, doorOf, doorsOf, built, locked, inside, arrival, check, sketch };
 })();
