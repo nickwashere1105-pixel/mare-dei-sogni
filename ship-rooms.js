@@ -131,6 +131,7 @@ window.SHIPROOMS = (() => {
   }
   // doors between the decks. The ones toward the main deck are in ship-deck.js
   const step = (id, from, x, y, to, at, w1, h1, ax, ay, face) => PLACES.door({ id, from, to, at, ...mid(x, y), w: w1, h: h1, walk: true, label: '', arrive: { ...mid(ax, ay), face } }), HALF = PI / 2;
+  PLACES.door({ id: 'sickbed', from: 'ship-mid', to: 'ship-mid', at: 'sickbed', open: false, ...mid(32, 24), arrive: { ...mid(33, 24), face: HALF } }); // no door at all: the place where whoever falls on board wakes up
   PLACES.door({ id: 'mid-down', from: 'ship-mid', to: 'ship-low', at: 'low-up', x: 24 * TS, y: 34 * TS + 6, w: 30, h: 16, label: 'Go down to the lower deck', look: 'house', arrive: { x: 376, y: 576, face: HALF } }); step('low-up', 'ship-low', 22.5, 30.2, 'ship-mid', 'mid-down', 62, 10, 22.5, 27.4, -HALF);
 
   // the record has changed: the places that are already built take the new shape. parts = what is different. Returns the places that somebody may be standing in right now

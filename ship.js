@@ -3,10 +3,11 @@
 // Things on the way are never lost and never doubled: what you pay leaves your bag together with a note (pend) in the same save; the host answers every request once and remembers the answer; if the line drops, the same question is asked again.
 'use strict';
 window.CREWSHIP = (() => {
-  const C = SHIPCORE, S = SHIP, KEY = 'mds.ship.v1', COPIES = 'mds.ship.copies.v1', PIECE = 8000, { max, min, floor } = Math;
-  const ABOARD = new Set(Object.keys(S.PLACES)), BERTH = { 'sab-yard': 'sab-yard', dawn: 'dawn' };
+  const C = SHIPCORE, S = SHIP, KEY = 'mds.ship.v1', COPIES = 'mds.ship.copies.v1', PIECE = 8000, { max, min, floor, abs } = Math;
+  const ABOARD = new Set(Object.keys(S.PLACES)), BERTH = Object.fromEntries(Object.keys(S.PORTS).map((id) => [id, id]));
   let G = null, me = { pid: 'nobody00', name: 'Pirate' }, mine = null, doc = null, copies = {}, using = null, guest = false; // mine = my own ship · doc = the ship I see now · using = the id of a friend's ship I have chosen to keep for tonight · guest = the true record is on another machine
   const mem = { chest: [], pend: [], seen: [], gather: {}, sets: [null, null, null], signed: [], small: null }; // what belongs to this pirate and is in their own save
+  let skew = 0; const clock = () => Date.now() + (guest ? skew : 0); // the hours of a voyage are those of the machine that keeps the record: two computers never agree on what time it is
   const at = {}, known = new Map(), asked = new Map(), parts = new Map(), listeners = []; // at[part] = when it last changed · known: guest → what they have already received
   const PART = Object.keys(C.PARTS);
 
@@ -22,7 +23,7 @@ window.CREWSHIP = (() => {
     doc = mine; settleTrip(true); saveMine();
   }
   const toJSON = () => ({ chest: mem.chest, pend: mem.pend, seen: mem.seen, gather: mem.gather, sets: mem.sets, signed: mem.signed, small: mem.small });
-  const init = (lend) => { G = lend; for (const p of [...mem.pend]) if (p.ship === doc.id && !guest) resolve(p); }; // something was on its way when the game was closed
+  const init = (lend) => { G = lend; setInterval(watch, 500); for (const p of [...mem.pend]) if (p.ship === doc.id && !guest) resolve(p); }; // something was on its way when the game was closed
   const tell = (what, more) => { for (const f of listeners) try { f(what, more); } catch (e) { console.error(e); } }, on = (f) => { listeners.push(f); };
 
   // ================= the record changes =================
@@ -30,11 +31,12 @@ window.CREWSHIP = (() => {
   let stamp = 0;
   function adopt(d, list, extra = {}) {
     doc = d; if (!guest) { if (using) { copies[using] = d; saveCopies(); } else { mine = d; saveMine(); } } stamp++; for (const p of list) at[p] = stamp; at.meta = stamp; tell('ship', { parts: list, ...extra });
-    if (NET.isHost) for (const id of G.crew()) feed(id, extra.done);
+    if (NET.isHost) for (const id of G.crew()) feed(id, extra.done, extra.all);
   }
   // who has to know: whoever is aboard receives everything; in the harbour only what can be seen from outside; elsewhere nothing, until they come back
   const wants = (pl) => (ABOARD.has(pl) ? PART : pl === BERTH[doc.dock] || BERTH[pl] ? ['meta', 'look'] : []);
-  function feed(id, done) { const K = known.get(id); if (!K) return; const L = wants(G.placeOf(id)).filter((p) => (K[p] || 0) < (at[p] || 0)); if (!L.length) return; for (const p of L) K[p] = stamp; post(id, { t: 'new', d: C.pack(doc, L), p: L, ...(done ? { done } : {}) }); }
+  // all = everybody has to know, wherever they are: she has set sail, she has arrived
+  function feed(id, done, all) { const K = known.get(id); if (!K) return; const W = wants(G.placeOf(id)), L = (all && !W.length ? ['meta'] : W).filter((p) => (K[p] || 0) < (at[p] || 0)); if (!L.length) return; for (const p of L) K[p] = stamp; post(id, { t: 'new', now: Date.now(), d: C.pack(doc, L), p: L, ...(done ? { done } : {}) }); }
   // long messages travel in pieces: a direct line does not take more than 16 KB at a time
   let ticket = 0;
   function post(id, o) { const s = JSON.stringify(o); if (s.length <= PIECE) return NET.send(id, { k: 'sh', j: o }); const c = ++ticket, n = Math.ceil(s.length / PIECE); for (let i = 0; i < n; i++) NET.send(id, { k: 'sh', c, i, n, s: s.slice(i * PIECE, (i + 1) * PIECE) }); }
@@ -48,10 +50,10 @@ window.CREWSHIP = (() => {
     return new Promise((done) => { asked.set(p.q.r, done); if (!guest) resolve(p); else { post(0, { t: 'ask', q: p.q }); setTimeout(() => { if (asked.has(p.q.r) && guest) post(0, { t: 'ask', q: p.q }); }, 2500); } });
   }
   // here the true record is mine: the answer comes at once
-  function resolve(p) { const o = C.run(doc, me, p.q, { now: Date.now(), flags: p.q.fl || [], online: G.pids() }); if (o.parts.length || o.d !== doc) adopt(o.d, o.parts, { by: me.name, say: o.a.say, quiet: o.quiet, built: o.a.built, done: [o.a.r, o.a] }); answered(o.a); C.heard(doc, me.pid, o.a.r); if (o.a.sail) tell('sail'); }
+  function resolve(p) { const o = C.run(doc, me, p.q, { now: Date.now(), flags: p.q.fl || [], online: G.pids() }); if (o.parts.length || o.d !== doc) adopt(o.d, o.parts, { by: me.name, say: o.a.say, quiet: o.quiet, built: o.a.built, done: [o.a.r, o.a], all: o.a.sail }); answered(o.a); C.heard(doc, me.pid, o.a.r); }
   // the answer to one of my requests, once
   function answered(a) {
-    if (!a || typeof a.r !== 'string') return; if (mem.seen.includes(a.r)) return; const i = mem.pend.findIndex((p) => p.q.r === a.r), p = i >= 0 ? mem.pend[i] : null; if (p) mem.pend.splice(i, 1); mem.seen.push(a.r); if (mem.seen.length > 60) mem.seen.shift();
+    if (!a || typeof a.r !== 'string') return; if (mem.seen.includes(a.r)) return; const i = mem.pend.findIndex((p) => p.q.r === a.r), p = i >= 0 ? mem.pend[i] : null; if (p) mem.pend.splice(i, 1); if (p && a.ok) tell('did', p.q.t); mem.seen.push(a.r); if (mem.seen.length > 60) mem.seen.shift();
     if (a.ok) { for (const [k, n] of Array.isArray(a.give) ? a.give : []) gain(k, n); if (p && p.q.t === 'forge') { const e = G.inv.get(p.q.uid) || mem.chest.find((c) => c.uid === p.q.uid); if (e) { e.up = p.q.step; G.inv.changed(); } } } else if (p) { for (const [k, n] of p.q.pay || []) gain(k, n, true); if (p.q.coin) G.inv.earn(p.q.coin, 'returned'); } G.save(); const f = asked.get(a.r); asked.delete(a.r); if (f) f(a); else if (p && a.ok && a.say) G.toast(a.say);
   }
   // things with a grade travel as 'katana+2'
@@ -66,19 +68,20 @@ window.CREWSHIP = (() => {
 
   // ================= the net =================
   // the host: somebody has come into the room (after their hello). They go on the list of the crew and receive the ship as it is
-  function joined(id, who) { if (!NET.isHost || !who || !/^[a-z0-9]{8,24}$/.test(who.pid || '')) return; const d = JSON.parse(JSON.stringify(doc)), news = C.join(d, { pid: who.pid, name: who.name }, Date.now()), K = Object.fromEntries(PART.map((p) => [p, 0])); if (news) adopt(d, ['meta', 'berth']); known.set(id, K); for (const p of PART) K[p] = stamp; post(id, { t: 'all', d: { ...C.pack(doc), done: doc.done }, owed: doc.owed[who.pid] || [] }); }
+  function joined(id, who) { if (!NET.isHost || !who || !/^[a-z0-9]{8,24}$/.test(who.pid || '')) return; const d = JSON.parse(JSON.stringify(doc)), news = C.join(d, { pid: who.pid, name: who.name }, Date.now()), K = Object.fromEntries(PART.map((p) => [p, 0])); if (news) adopt(d, ['meta', 'berth']); known.set(id, K); for (const p of PART) K[p] = stamp; post(id, { t: 'all', now: Date.now(), d: { ...C.pack(doc), done: doc.done }, owed: doc.owed[who.pid] || [] }); }
   const left = (id) => { known.delete(id); }, moved = (id) => { if (NET.isHost && known.has(id)) feed(id); };
   function message(from, m) {
     const o = whole(from, m); if (!o) return;
     if (NET.isHost) {
       const w = G.who(from); if (!w || !w.pid) return;
-      if (o.t === 'ask' && o.q) { const near = ABOARD.has(G.placeOf(from)) || BERTH[G.placeOf(from)]; const r = near || (doc.done.some((v) => v[0] === o.q.r)) || ['put', 'give'].includes(o.q.t) ? C.run(doc, w, o.q, { now: Date.now(), flags: Array.isArray(o.q.fl) ? o.q.fl : [], online: G.pids() }) : { d: doc, a: { r: String(o.q.r).slice(0, 24), ok: 0, why: 'You are not aboard.' }, parts: [] }; if (r.d !== doc) adopt(r.d, r.parts, { by: w.name, say: r.a.say, quiet: r.quiet, built: r.a.built, done: [r.a.r, r.a] }); post(from, { t: 'ans', a: r.a }); if (r.a.sail) tell('sail'); }
+      if (o.t === 'ask' && o.q) { const near = ABOARD.has(G.placeOf(from)) || BERTH[G.placeOf(from)]; const r = near || (doc.done.some((v) => v[0] === o.q.r)) || ['put', 'give'].includes(o.q.t) ? C.run(doc, w, o.q, { now: Date.now(), flags: Array.isArray(o.q.fl) ? o.q.fl : [], online: G.pids() }) : { d: doc, a: { r: String(o.q.r).slice(0, 24), ok: 0, why: 'You are not aboard.' }, parts: [] }; if (r.d !== doc) adopt(r.d, r.parts, { by: w.name, say: r.a.say, quiet: r.quiet, built: r.a.built, done: [r.a.r, r.a], all: r.a.sail }); post(from, { t: 'ans', a: r.a }); }
       if (o.t === 'ok' && typeof o.r === 'string' && C.heard(doc, w.pid, o.r)) { if (using) saveCopies(); else saveMine(); }
       if (o.t === 'copy' && o.id === doc.id && C.compare(doc, o.tip, o.trail) === 'newer') post(from, { t: 'send' }); // this friend sailed with our ship on another evening, and their page of the diary is the later one
       if (o.t === 'diary' && o.d) { const d = C.clean(o.d); if (d && d.id === doc.id && C.compare(doc, d.tip, d.trail) === 'newer') { d.owed = { ...d.owed, ...doc.owed }; const seen = new Set(d.done.map((v) => v[0])); d.done = [...doc.done.filter((v) => !seen.has(v[0])), ...d.done].slice(-160); C.join(d, me, Date.now()); adopt(d, PART); G.toast(`${w.name} brought the latest news of your ship.`); } }
-      if (o.t === 'king') tell('king', o);
+      if (o.t === 'king' && ABOARD.has(G.placeOf(from))) kingSays({ bite: o.bite ? 1 : 0, s: o.s === 2 ? 2 : 0, won: o.won ? 1 : 0 }); // who runs the fight on the deck says how it goes
       return;
     }
+    if (Number.isFinite(o.now)) { const k = o.now - Date.now(); skew = guest && abs(k - skew) < 1500 ? max(k, skew) : k; } // a message can only be late, never early: the earliest one is the right one
     if (o.t === 'all' && o.d) { const d = C.clean(o.d); if (!d) return; const own = d.id === mine.id && C.compare(mine, d.tip, d.trail); const old = copies[d.id], c = d.id === mine.id ? mine : old; if (own === 'newer') { mine = d; saveMine(); } guest = true; doc = d; stamp++; for (const p of PART) at[p] = stamp; if (d.id !== mine.id) keepCopy(d); tell('ship', { parts: PART, first: 1 }); for (const a of Array.isArray(o.owed) ? o.owed : []) { answered(a); post(0, { t: 'ok', r: a.r }); } for (const p of [...mem.pend]) if (p.ship === d.id) post(0, { t: 'ask', q: p.q }); if (c && c.tip !== d.tip) post(0, { t: 'copy', id: d.id, tip: c.tip, trail: c.trail }); return; }
     if (!guest) return;
     if (o.t === 'new' && o.d && Array.isArray(o.p)) { const d = C.clean({ ...doc, ...o.d, done: o.done ? [...doc.done.filter((v) => v[0] !== o.done[0]), o.done].slice(-160) : doc.done }); if (!d) return; doc = d; stamp++; for (const p of o.p) at[p] = stamp; if (d.id === mine.id) { mine = d; saveMine(); } else keepCopy(d); tell('ship', { parts: o.p, built: o.done && o.done[1] && o.done[1].built }); }
@@ -96,11 +99,17 @@ window.CREWSHIP = (() => {
   function choose(id) { if (guest) return false; if (doc.trip) return false; if (id === mine.id) { using = null; doc = mine; } else if (copies[id]) { using = id; doc = copies[id]; C.join(doc, me, Date.now()); } else return false; stamp++; for (const p of PART) at[p] = stamp; tell('ship', { parts: PART, first: 1 }); if (NET.isHost) for (const g of G.crew()) { const w = G.who(g); if (w && w.pid) joined(g, w); } return true; }
 
   // ================= at sea =================
-  const sea = () => !!doc.trip, left1 = () => (doc.trip ? max(0, doc.trip.dur - (Date.now() - doc.trip.t0) / 1000) : 0);
+  const sea = () => !!doc.trip, left1 = () => (doc.trip ? max(0, doc.trip.dur - C.elapsed(doc.trip, clock())) : 0);
   // the voyage ends: only on the machine that keeps the record. first = the game has just been opened, so whatever happened at sea is over
-  function settleTrip(first) { if (guest || !doc.trip) return false; const t = doc.trip, k = t.king, over = Date.now() - t.t0 > t.dur * 1000; if (!first && (!over || (k && k.s < 2))) return false; if (first && !over && !k) return false; const d = C.land(doc, Date.now()); if (first) { doc = mine = d; return true; } adopt(d, ['meta'], { land: 1 }); tell('land'); return true; }
-  function kingSays(o) { if (guest) return post(0, { t: 'king', ...o }); const d = C.king(doc, o); if (d !== doc) adopt(d, ['meta'], { quiet: 1 }); }
+  function settleTrip(first) { if (guest || !doc.trip) return false; const t = doc.trip, k = t.king, over = C.elapsed(t, Date.now()) >= t.dur; if (!first && (!over || (k && k.s < 2))) return false; if (first && !over && !k) return false; const d = C.land(doc, Date.now()); if (first) { doc = mine = d; return true; } adopt(d, ['meta'], { land: 1, all: 1 }); return true; }
+  function kingSays(o) { if (guest) return post(0, { t: 'king', ...o }); const d = C.king(doc, o, Date.now()); if (d !== doc) adopt(d, ['meta'], { quiet: 1 }); }
+  // twice a second, where the record is kept: the Sea King comes when its moment has come; if nobody goes up to meet it, it eats what it finds and leaves; and the voyage ends when it is over
+  let idle = 0; function watch() {
+    if (guest || !doc.trip) { idle = 0; return; } const k = doc.trip.king, t = C.elapsed(doc.trip, Date.now()); if (k && k.s === 0 && t >= k.at) { idle = 0; return kingSays({ s: 1 }); }
+    if (k && k.s === 1) { const V = S.VOYAGE, long = (Date.now() - k.t1) / 1000; idle = G.places().includes('ship-deck') ? 0 : idle + .5; if (idle >= V.hungry) { idle = 0; kingSays({ bite: 1 }); if ((doc.trip.king.bites || 0) >= V.full) return kingSays({ s: 2 }); } if (long > V.patience) kingSays({ s: 2 }); return; }
+    settleTrip();
+  }
 
   return { begin, init, toJSON, on, ask, message, joined, left, moved, opened, alone, fleet, choose, chestPut, chestTake, countOf, gain, settleTrip, kingSays, mem, ABOARD, BERTH,
-    get me() { return me; }, get doc() { return doc; }, get guest() { return guest; }, get sea() { return sea(); }, get left() { return left1(); }, get stats() { return C.stats(doc); }, slots, can: (perm) => C.can(doc, me.pid, perm), get role() { return C.role(doc, me.pid); }, isAboard: (pl) => ABOARD.has(pl), get sleeping() { return mem.pend.length; }, get using() { return using; }, get stamp() { return stamp; } };
+    get me() { return me; }, get doc() { return doc; }, get guest() { return guest; }, get sea() { return sea(); }, get left() { return left1(); }, clock, get stats() { return C.stats(doc); }, slots, can: (perm) => C.can(doc, me.pid, perm), get role() { return C.role(doc, me.pid); }, isAboard: (pl) => ABOARD.has(pl), get sleeping() { return mem.pend.length; }, get using() { return using; }, get stamp() { return stamp; } };
 })();

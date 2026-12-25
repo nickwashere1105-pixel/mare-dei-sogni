@@ -244,6 +244,7 @@
   let eid = 0;
   const enemies = [], projectiles = [], particles = [], floaters = [];
   const dummy = { kind: 'dummy', x: props[2].x, y: props[2].y, r: 7, hp: Infinity, maxHp: Infinity, alive: true, name: 'Training Dummy', flash: 0, shake: 0, dps: [], state: 'idle', poise: 1e9 };
+  const MINDOF = (e) => (e.def.king ? SHIPKING : ADMIRAL); // who thinks for an enemy that has a mind of its own
   function spawnEnemy(type, x, y) {
     const E = COMBAT.ENEMIES[type];
     const top = Math.round(E.hp * enemyScale());
@@ -267,6 +268,7 @@
     { id: 'levelup', text: 'Spend Berry to level up at the Training Post' }, { id: 'fruit', text: 'Find and eat a Devil Fruit (north of the island)' }, { id: 'gear', text: 'Gomu Gomu no Mi: enter Gear 2 (mastery tier 1)' }, { id: 'gear3', text: 'Gomu Gomu no Mi: enter Gear 3 (mastery tier 2)' }, { id: 'bounceman', text: 'Gomu Gomu no Mi: enter Gear 4 Bounceman (Old Morrow knows how)' }, { id: 'snakeman', text: 'Gomu Gomu no Mi: enter Gear 4 Snakeman (Sister Wren knows how)' }, { id: 'gear5', text: 'Gomu Gomu no Mi: awaken Gear 5 (Mama Dunbo knows the rhythm)' }, { id: 'power', text: 'Hit with your Devil Fruit power' },
     { id: 'haki', text: 'Use Armament Haki (15 Willpower)' }, { id: 'bounty', text: 'Reach a bounty of ฿10,000,000' },
     { id: 'admiral', text: 'Survive the Admiral of Light in grove 13 of Sabaody (Tourist District, southern bridge)' },
+    { id: 'board', text: 'Go aboard the ship of your crew (Shipyard of Sabaody, berth 55)' }, { id: 'hold', text: 'Bring something to the crew hold' }, { id: 'build', text: 'Build something for the ship' }, { id: 'sail', text: 'Be on board when she sets sail' }, { id: 'king', text: 'Beat a Sea King' },
   ];
   const done = new Set(saved && saved.owner === OWNER && Array.isArray(saved.done) ? saved.done.filter((id) => QUESTS.some((q) => q.id === id)) : []); let rolled = false, sprinted = false;
   const complete = (id) => { if (!done.has(id)) { done.add(id); renderQuest(); toast('Quest: ' + QUESTS.find((q) => q.id === id).text + ' ✓'); const r = inv.earn(PROG.CONFIG.questReward, 'quest:' + id); if (r) notify(`Quest reward: ${r} ${ITEMS.CURRENCY.name}`, '#d2a94e'); save(); } };
@@ -313,7 +315,7 @@
     for (const e of enemies) e.alive = false; enemies.length = 0; if (!NET.online) spawnAll(); /* in a room the book of the crew says who runs the enemies here: see arrived() */
     const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); if (P.ship) complete('board'); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
   // start travelling. It is always one pirate who goes: nobody else is moved. told = the first arrival in a room, next to the host
@@ -528,7 +530,7 @@
     if (t.def && t.def.seen && m.fruit) { const c = p.move && p.move.clip, mv = p.move; if (mv && t.sawM !== mv) { t.dull = t.saw === c; t.saw = c; t.sawM = mv; } if (t.dull) { dmg = Math.max(1, Math.round(dmg * U5.seen)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 900; floater(t.x, t.y - 84, 'he has seen it already', '#9ab0c8'); } } } if (t.def && t.def.lesson && Object.keys(TRIAL.used || {}).length < 4) dmg = Math.min(dmg, Math.max(0, Math.floor(t.hp - 1)));
     if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state)) { dmg = Math.max(1, Math.round(dmg * (m.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
     let stag = m.stag * (SP.mods.stagger || 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
-    if (t.def && t.def.figure) { const q = ADMIRAL.soften(t, m, dmg, stag); if (!q) return; [dmg, stag] = q; } // a body of light: see admiral.js
+    if (t.def && t.def.figure) { const q = MINDOF(t).soften(t, m, dmg, stag, fromProjectile); if (!q) return; [dmg, stag] = q; } // a body of light: see admiral.js
     t.flash = 0.12; hitStop = Math.max(hitStop, CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1)); shake = Math.max(shake, m.type === 'heavy' || riposte ? 3 : 1.5); // the greatest blow of this moment counts: a giant foot shakes the ground also when somebody is under it
     if (m.claw) { BG.clawHit(t, ang, m.fang ? 'bite' : m.big ? 'big' : ''); if (m.hyb && p.haki > 0 && A0.wil >= HK.conqueror && m.big) kingSpark(t); addMom(m.type === 'light' && p.combo >= 4 ? CAT.momentum.combo : CAT.momentum.hit); if (t.kind !== 'dummy') train('neko', 1); }
     if (m.quake) quakeHit(t, ang, m); if (m.sei) seiHit(t, ang, m, stag);
@@ -556,7 +558,7 @@
     if (st.stun && t.state !== 'parried') { t.state = 'stagger'; t.t = 0; t.atk = null; t.stunFor = st.stun * big; if (st.ice) t.iceT = st.stun * big; }
   }
   function applyHit(t, dmg, stag, kb, ang, by, st) {
-    if (t.def.figure) return ADMIRAL.hit(t, dmg, stag, kb, ang, by, st);
+    if (t.def.figure) return MINDOF(t).hit(t, dmg, stag, kb, ang, by, st);
     const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + Math.min(dmg, Math.max(0, t.hp)); t.hp -= dmg; t.flinch = 0.16; t.flinchA = ang; applyStatus(t, st, by);
     if (by !== t.tg && (t.state === 'idle' || Math.random() < COMBAT.ONLINE.aggroOnHit)) { t.tg = by; t.tgT = 0; } t.sore = t.def.detect ? MIND.sore : 0; // whoever was at peace turns to the one who hurt them (not who notices nobody at all, like the Hanging Drum)
     kb /= t.def.mass || 1; t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
@@ -570,7 +572,7 @@
   function killEnemy(t, mine) {
     const B = keeps() ? bountyOf(t) : null; if (B) mine = !NET.online && !B.length ? t.def.bounty || 0 : (B.find((q) => !q[0]) || [0, 0])[1];
     if (B) tell({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y), b: B.map(([id, v]) => [wire(id), v]) });
-    t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
+    t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled(); if (t.def.king) { if (player.lock === t) player.lock = null; countFor(t.kind); return SHIPKING.down(t); }
     if (t.kind === 'brute') { banner('VICTORY!', 'gold'); complete('brute'); } trialKill(t);
     countFor(t.kind);
     if (t.def.bounty && mine > 0) addBounty(mine);
@@ -644,7 +646,7 @@
   const pullIn = (p) => { const k = NET.online ? NET.id % 5 : 0, s = PLACE.arena.players[k]; p.x = s.x; p.y = s.y; p.vx = p.vy = 0; p.safe = null; }; // to your place in the arena
   function respawn(rest) {
     const p = player; p.fe = 100; p.feOut = 0; if (!rest && p.form) { p.form = null; p.formCd = 0; p.hf = 0; applyStats(); } p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; p.gearCd = 0; if (!rest) { p.form = null; p.formCd = 0; p.hf = 0; } if (rest) p.fcd = [0, 0, 0];
-    if (!rest) toSpawn();
+    if (!rest) { toSpawn(); if (PLACE.ship) { toast('You wake up in the infirmary of the ship. Somebody has carried you down.'); travel('ship-mid', 'sickbed'); } }
     if (ADMIRAL.running) return; // the fight goes on: only the third fall of the crew ends it (admiral.js)
     if (NET.online) { if (rest) askKeeper({ k: 'rest' }); return; } // friends may still be fighting: whoever runs the enemies here decides when they return
     for (const o of BREAKS) if (o.gone) o.gone = 1; if (ENCOUNTER.on) ENCOUNTER.reset(); spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
@@ -1330,11 +1332,11 @@
   // rules, record and windows are in the ship-*.js files. Here is only what they do to this pirate and to the ground under their feet
   const PAGES = { desk: ['book', 'ship'], crew: ['book', 'crew'], chart: ['chart', 'map'], helm: ['chart', 'sail'], chest: ['store', 'chest'], hold: ['store', 'hold'], supply: ['store', 'quay'], stove: ['craft', 'stove'], work: ['craft', 'work'], meds: ['craft', 'meds'], engine: ['engine'], gear: ['sets'], contracts: ['contracts'] };
   function useShip(pr) {
-    const u = pr.use; if (u === 'chest' && pr.own && pr.own !== CREWSHIP.me.pid) return toast(`Locked. It belongs to ${(CREWSHIP.doc.crew[pr.own] || { name: 'somebody' }).name}.`); if (PAGES[u]) return SHIPUI.open(...PAGES[u]); if (u === 'design') return SHIPBUILDER.open(); if (u === 'heal') return shipRest(); if (u === 'nook') return SHIPUI.open('nook', pr.n); if (u === 'corner') return pr.pid === CREWSHIP.me.pid ? SHIPDECOR.open('nook:' + pr.pid) : toast(`${(CREWSHIP.doc.crew[pr.pid] || { name: 'Somebody' }).name} sleeps here. Everything in it is exactly where they want it.`); if (u === 'gun' && window.SHIPKING && SHIPKING.on) return SHIPKING.fire(pr); return SHIPFX.use(u, pr);
+    const u = pr.use; if (u === 'chest' && pr.own && pr.own !== CREWSHIP.me.pid) return toast(`Locked. It belongs to ${(CREWSHIP.doc.crew[pr.own] || { name: 'somebody' }).name}.`); if (PAGES[u]) return SHIPUI.open(...PAGES[u]); if (u === 'design') return SHIPBUILDER.open(); if (u === 'heal') return shipRest(); if (u === 'nook') return SHIPUI.open('nook', pr.n); if (u === 'corner') return pr.pid === CREWSHIP.me.pid ? SHIPDECOR.open('nook:' + pr.pid) : toast(`${(CREWSHIP.doc.crew[pr.pid] || { name: 'Somebody' }).name} sleeps here. Everything in it is exactly where they want it.`); if (u === 'gun' && SHIPKING.beast) return SHIPKING.fire(pr); if (u === 'harpoon') return SHIPKING.beast ? SHIPKING.hook() : toast(pr.say); return SHIPFX.use(u, pr);
   }
   // the infirmary: only here, only when somebody asks for it, and never in the middle of a fight
   function shipRest() {
-    const p = player, g = CREWSHIP.stats; if (enemies.some((e) => e.alive) || (window.SHIPKING && SHIPKING.on)) return toast('Not while something is trying to eat the ship.'); p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; p.poison = 0; p.fe = 100; p.feOut = 0; p.heat = 100; p.fcd = [0, 0, 0]; p.formCd = p.gearCd = 0; delete p.buffs.spent; delete p.buffs.dazzle;
+    const p = player, g = CREWSHIP.stats; if (enemies.some((e) => e.alive) || SHIPKING.on) return toast('Not while something is trying to eat the ship.'); p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; p.poison = 0; p.fe = 100; p.feOut = 0; p.heat = 100; p.fcd = [0, 0, 0]; p.formCd = p.gearCd = 0; delete p.buffs.spent; delete p.buffs.dazzle;
     { const n = CRIMSON_MAX + g.flasks, e = inv.items.find((x) => x.id === 'crimson'); if (e) e.qty = Math.max(e.qty, n); else refillTonics(); const f = inv.items.find((x) => x.id === 'crimson'); if (f) f.qty = Math.max(f.qty, n); inv.changed(); } if (g.care) p.buffs.care = { id: 'care', t: 1200, take: .95 }; banner('REST', 'gold', 1400); toast(`Health, stamina and ${g.flasks ? 'more healing flasks than usual' : 'healing flasks'}: all full again.${g.care ? ' Good hands: you take 5% less damage for 20 minutes.' : ''}`); SFX.heal(); complete('rest'); saveNow();
   }
   // ---- what the yard, the town and the groves give to whoever looks (GATHER in ship-plan.js). Everybody has their own hours, in their own save ----
@@ -1353,6 +1355,7 @@
     const p = player, s = PLACES.settle(PLACE, p.x, p.y, 6); if (s && (s.x !== p.x || s.y !== p.y)) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } p.safe = null; void first;
   }
   CREWSHIP.on((what, more = {}) => {
+    if (what === 'did') { const q = { put: 'hold', give: 'hold', build: 'build' }[more]; if (q) complete(q); }
     if (what === 'ship') { reshape(more.parts || [], more.first); if (more.say && !more.quiet && more.by && more.by !== PC.name) notify(`${esc(more.by)}: ${esc(more.say)}`); if (more.built && !more.first) { banner(more.built, 'gold', 2600); toast(`Built: ${more.built}.`); [392, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, 0, i * .1)); } }
   });
 
@@ -1382,7 +1385,7 @@
   }
   function walkHome(e, dt) { if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 14) { e.back = false; e.wm = false; e.wander = 1; return null; } const w = route(e, e.homeX, e.homeY, dt); if (!w) { e.back = false; e.homeX = e.x; e.homeY = e.y; return null; } e.wm = true; e.face = Math.atan2(w.y - e.y, w.x - e.x); return [Math.cos(e.face), Math.sin(e.face)]; }
   function updateEnemy(e, dt) {
-    if (e.def.figure) return ADMIRAL.think(e, dt); // she has her own mind (admiral.js)
+    if (e.def.figure) return MINDOF(e).think(e, dt); // the Admiral (admiral.js) and the Sea Kings (ship-king.js) have a mind of their own
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt; if (e.sore > 0) e.sore -= dt;
     e.flinch = Math.max(0, e.flinch - dt); e.iceT = Math.max(0, e.iceT - dt); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 1; }
@@ -1510,7 +1513,7 @@
     const m = p.state === 'attack' && p.move ? [p.move.clip, r3(p.move.wu), r3(p.move.act), r3(p.move.rec), p.combo, p.move.x ? p.move.x.map(r3) : 0] : 0;
     return lean({ pl: PLACE.id, x: r1(p.x), y: r1(p.y), vx: Math.round(vx), vy: Math.round(vy), f: r3(p.face), s: p.state, t: r3(p.t), h: Math.ceil(p.hp), H: p.maxHp, w: p.wb.kind, gr: p.gear === 'gear2' ? 2 : p.gear === 'gear3' ? 3 : p.gear === 'bounceman' ? 4 : p.gear === 'snakeman' ? 5 : p.gear === 'gear5' ? 6 : 0, gi: p.gig > 0 ? 1 : 0, nh: p.nHard ? 1 : 0, cw: clawOn() || fistOn() || seiOn() ? 1 : 0, ml: isCat() ? momLv() : isQuake() ? qLv() : isSei() ? resLv() : 0, z: r1(p.z || 0), zv: Math.round(p.zv || 0), fa: p.fall ? 1 : 0, lo: p.dodgeX != null ? r3(p.dodgeY) : 0, fr: p.fruit === 'bara' ? 1 : p.fruit === 'gomu' ? 2 : p.fruit === 'neko' ? 3 : p.fruit === 'gura' ? 4 : p.fruit === 'seiryu' ? 5 : 0, bl: p.wb.blades.some(Boolean) ? p.wb.blades : 0, lt: p.flame ? 1 : 0, fm: p.form || 0, rd: p.ride == null ? -1 : wire(p.ride), rl: p.reload > 0 && p.wb.prof.ranged ? r3(p.reload) : 0, am: p.lock ? 1 : 0, b: p.blocking ? 1 : 0, sw: p.swim ? 1 : 0, sp: p.sprinting ? 1 : 0, m, dx: r3(p.dodgeX || 0), dt: r3(p.dodgeTime || 0.4), po: p.poison > 0 ? 1 : 0, pr: r3(p.parryT), iv: r3(p.invuln), fl: r3(p.flash), hk: p.haki > 0 ? 1 : 0, bo: p.bounty, lv: PROG.levelOf(prog) }, ME0);
   }
-  const packEnemy = (e) => (!e.alive ? { i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), H: e.maxHp } : lean({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: 1, n: e.n, w: e.wm ? 1 : 0, q: e.iceT > 0 || e.slowT > 0 || e.burnT > 0 ? [r3(e.iceT), r3(e.slowT), r3(e.burnT)] : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0, b: e.def.figure ? ADMIRAL.pack(e) : 0 }, FOE0));
+  const packEnemy = (e) => (!e.alive ? { i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), H: e.maxHp } : lean({ i: e.id, k: e.kind, x: r1(e.x), y: r1(e.y), f: r3(e.face), s: e.state, t: r3(e.t), h: Math.ceil(e.hp), H: e.maxHp, p: Math.round(e.poise), v: 1, n: e.n, w: e.wm ? 1 : 0, q: e.iceT > 0 || e.slowT > 0 || e.burnT > 0 ? [r3(e.iceT), r3(e.slowT), r3(e.burnT)] : 0, a: e.atk ? [e.atk.name, r3(e.atk.wu), e.atk.act, r3(e.atk.rec), Math.round(e.atk.dmg), e.atk.stag, e.atk.reach] : 0, b: e.def.figure ? MINDOF(e).pack(e) : 0 }, FOE0));
   // twenty times a second between pirates who are in the same place; whoever is alone only says now and then how they are. Nobody is told about another place, except where everybody is (who)
   let whoAt = 0;
   function netFrame() {
@@ -1585,7 +1588,7 @@
       e.tx = x; e.ty = y; if (Math.hypot(e.x - x, e.y - y) > 70) { e.x = x; e.y = y; }
       e.maxHp = num(d.H, 1, 1e6, 1); e.hp = num(d.h, 0, 1e6); e.poise = num(d.p, 0, 1e6); e.wm = !!d.w; const Q = Array.isArray(d.q) ? d.q : []; e.iceT = num(Q[0], 0, 9); e.slowT = num(Q[1], 0, 9); e.burnT = num(Q[2], 0, 9);
       if (!d.v) { if (e.alive) { e.alive = false; e.state = 'dead'; e.deadT = 0; } continue; }
-      if (e.def.figure) { ADMIRAL.unpack(e, d.b); e.state = cut(d.s, 10); e.face = num(d.f, -7, 7); e.atk = null; continue; }
+      if (e.def.figure) { MINDOF(e).unpack(e, d.b); e.state = cut(d.s, 10); e.face = num(d.f, -7, 7); e.atk = null; continue; }
       if (!e.alive || (e.mine > 0 && !['parried', 'stagger'].includes(d.s))) continue; // my parry is on its way to the host
       if (CHAIN.includes(d.s) && Array.isArray(d.a)) {
         // a new swing: from here it plays by itself, so its timing is steady even when the line is not
@@ -1598,7 +1601,7 @@
   function followEnemy(e, dt) {
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.flinch = Math.max(0, e.flinch - dt); e.mine = Math.max(0, (e.mine || 0) - dt); if (!e.alive) { e.deadT += dt; return; }
     const k = Math.min(1, dt * 16); if (e.tx != null) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
-    if (e.def.figure) return ADMIRAL.follow(e, dt); if (!e.atk) return;
+    if (e.def.figure) return MINDOF(e).follow(e, dt); if (!e.atk) return;
     if (e.state === 'windup' && e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; }
     else if (e.state === 'attack') { if (swingAtMe(e)) return; if (e.t >= e.atk.act) { e.state = 'recover'; e.t = 0; } }
     else if (e.state === 'recover' && e.t >= e.atk.rec) { e.state = 'chase'; e.t = 0; e.atk = null; }
@@ -1620,7 +1623,7 @@
   const FX = new Set(['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk']);
   // what happens in my place. from = who did it, 0 = me
   function local(from, m) {
-    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0);
+    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0); if (m.k === 'kg') SHIPKING.message(m, from);
     if (!keeps()) { // from the one who runs the enemies here
       if (m.k === 'enc') ENCOUNTER.read(m); if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit)); if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
       if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
@@ -1628,7 +1631,7 @@
       return;
     } // to the one who runs them
     if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); if (from) showHurt(e.id, d); tell({ k: 'hurt', i: e.id, d }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from, cleanSt(m.st)); }
-    if (m.k === 'parry') { const e = enemyBy(m.i); if (e && e.def.figure) ADMIRAL.parried(e, from); else if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
+    if (m.k === 'parry') { const e = enemyBy(m.i); if (e && e.def.figure) MINDOF(e).parried(e, from); else if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
     if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20)); if (m.k === 'rest' || m.k === 'bell') onAsk(m.k); if (m.k === 'alarm' && !ADMIRAL.start(true) && from) whisper(from, { k: 'say2', t: 'Not now.' });
   }
   // the host passes on what is said in a place: up = to its keeper, to = to one pirate, otherwise to everybody there. Whoever is not in that place is not heard
@@ -2153,7 +2156,7 @@
   }
   function stars(x, y, now) { for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#ffd060'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3), 2, 2); } }
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.figure) { if (e.alive) ADMIRAL_VIEW.show(ctx, e, now); return; }
+    const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.king) return SHIPKING.show(ctx, e, now); if (E.figure) { if (e.alive) ADMIRAL_VIEW.show(ctx, e, now); return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
     { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
@@ -2315,12 +2318,12 @@
     for (const o of obstacles) if ((o.kind === 'rock' || o.kind === 'palm' || o.id != null) && (o.rub || near(o))) add(o.y, renderObstacle, o, o.x, o.kind === 'rock');
     for (const pr of props) if (pr.far || near(pr)) add(pr.y, renderProp, pr);
     add(p.y + raised(p), renderMe, p); for (const q of crowd) add(q.y + raised(q), renderMate, q);
-    for (const e of enemies) if (e.toon || near(e)) add(e.y, renderEnemy, e); CULL.drawn = ents.length;
+    for (const e of enemies) if (e.toon || e.def.king || near(e)) add(e.y, renderEnemy, e); CULL.drawn = ents.length;
     const seen = ART && [p, ...crowd.filter((q) => q.seen), ...enemies.filter((e) => e.alive && near(e))];
     if (ART) { for (const q of ART.list(cx, cy, VW, VH, seen, now)) add(q.y, renderArt, q); if (PLACE.folk && PLACE.folk.length) { const crew = [p, ...crowd].filter((q) => !q.away); for (const f of PLACE.folk) { const q = FOLK.at(f, crew); if (q && near(q)) add(q.y, renderFolk, { f, q }); } } }
     shadow(p); for (const q of crowd) shadow(q); for (const e of enemies) if (e.alive && !e.def.figure && near(e)) shadow(e);
     // Observation Haki: you see where the next blow will fall
-    if (ADMIRAL.here) ADMIRAL_VIEW.ground(ctx, now);
+    if (ADMIRAL.here) ADMIRAL_VIEW.ground(ctx, now); if (PLACE.id === 'ship-deck') SHIPKING.ground(ctx, now);
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     if (TRIAL.stars) for (const [x, y] of TRIAL.stars) { ell(x, y, 6, 'rgba(0,0,0,.25)'); NIKA.star(ctx, x, y - 30 + Math.sin(now / 200 + x) * 3, 8, '#ffd84a'); }
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
@@ -2333,7 +2336,7 @@
     if (overUsed) ctx.drawImage(over, cx, cy);
     if (SKY.length) NIKA.sky(ctx, SKY, { cx, cy, w: VW, h: VH }, now);
     STEAM.draw(ctx, 1); GIANT.draw(ctx);
-    if (ADMIRAL.here) ADMIRAL_VIEW.top(ctx, now);
+    if (ADMIRAL.here) ADMIRAL_VIEW.top(ctx, now); if (PLACE.id === 'ship-deck') SHIPKING.top(ctx, now);
     for (const z of ZONES) drawZoneTop(z, now); for (const w of QUAKE.WAVES) if (w.look === 'air') QUAKE.front(ctx, w, [camX, camY]); for (const q of EFX) drawEfx(q, now);
     // projectiles
     for (const pr of projectiles) { if (drawShot(pr, now)) continue; ctx.fillStyle = pr.kind === 'slingshot' ? '#9a9a9a' : '#ffe08a'; ctx.fillRect(Math.round(pr.x) - 1, Math.round(pr.y) - 1, 3, 2); ctx.fillStyle = 'rgba(255,220,140,.4)'; ctx.fillRect(Math.round(pr.x - pr.vx * 0.015), Math.round(pr.y - pr.vy * 0.015), 2, 1); }
@@ -2378,7 +2381,7 @@
   new ResizeObserver(() => $('#prompts').style.setProperty('--fh', (fruitEl.style.display === 'none' ? 0 : fruitEl.offsetHeight + 30) + 'px')).observe(fruitEl, { box: 'border-box' });
   let faceKey = '', faceOf = null, bossSee = 0;
   function renderFace() { const lv = PROG.levelOf(prog); if (faceOf === playerSprite.look && was.lv === lv) return; faceOf = playerSprite.look; was.lv = lv; const k = JSON.stringify(playerSprite.look) + playerSprite.race + lv; if (k === faceKey) return; faceKey = k; const f = $('#face'); f.innerHTML = `<span class="lv">${lv}</span>`; f.prepend(PX.thumb({ ...playerSprite, weapon: 'unarmed' }, 'head', 88)); }
-  function renderBoss() { renderFace(); let b = null, bd = 260; for (const e of enemies) { if (!e.alive || e.def.weak || !e.def.name || e.kind === 'drum' || (e.state === 'idle' && e.hp >= e.maxHp && player.lock !== e)) continue; const d = Math.hypot(e.x - player.x, e.y - player.y) * (player.lock === e ? .3 : 1); if (d < bd) { bd = d; b = e; } } const q = bossEl; if (b) bossSee = performance.now(); write('boss', performance.now() - bossSee < 300, (on) => q.classList.toggle('on', on)); if (!b) return; const n = q.querySelector('.bn'), t = b.def.name + '|' + (b.def.bounty || 0); if (q.dataset.n !== t) { q.dataset.n = t; n.innerHTML = `${b.def.bounty ? `<small>${berry(b.def.bounty)}</small>` : ''}${esc(b.def.name)}`; } wide('bossI', bossI, 100 * Math.max(0, b.hp) / b.maxHp); wide('bossU', bossU, 100 * clamp(b.poise / b.def.poise, 0, 1)); }
+  function renderBoss() { renderFace(); let b = null, bd = 260; for (const e of enemies) { if (!e.alive || e.def.weak || !e.def.name || e.kind === 'drum' || (e.state === 'idle' && e.hp >= e.maxHp && player.lock !== e)) continue; const d = Math.hypot(e.x - player.x, e.y - player.y) * (player.lock === e || e.def.king ? .3 : 1); if (d < bd) { bd = d; b = e; } } const q = bossEl; if (b) bossSee = performance.now(); write('boss', performance.now() - bossSee < 300, (on) => q.classList.toggle('on', on)); if (!b) return; const n = q.querySelector('.bn'), t = b.def.name + '|' + (b.def.bounty || 0); if (q.dataset.n !== t) { q.dataset.n = t; n.innerHTML = `${b.def.bounty ? `<small>${berry(b.def.bounty)}</small>` : ''}${esc(b.def.name)}`; } wide('bossI', bossI, 100 * Math.max(0, b.hp) / b.maxHp); wide('bossU', bossU, 100 * clamp(b.poise / b.def.poise, 0, 1)); }
   function renderHUD() { if (hintWas !== hintsNow()) drawPrompts();
     const p = player, life = 100 * Math.max(0, p.hp) / p.maxHp, stam = 100 * p.st / p.maxSt, lv = PROG.levelOf(prog);
     wide('hpW', hpEl, 120 + Math.min(300, p.maxHp * .3), 'px'); wide('stW', stEl, 100 + Math.min(240, p.maxSt * 1.1), 'px'); wide('hpI', hpI, life); wide('hpB', hpB, life); wide('stI', stI, stam); wide('stB', stB, stam);
@@ -2593,11 +2596,11 @@
     netFrame();
   }
   function worldStep() {
-    for (const e of [...enemies]) if (!keeps()) followEnemy(e, STEP); else { updateEnemy(e, STEP); if (e.alive) keepIn(e); }
+    for (const e of [...enemies]) if (!keeps()) followEnemy(e, STEP); else { updateEnemy(e, STEP); if (e.alive && !e.def.king) keepIn(e); } // a Sea King lives in the water beside the deck: no ground holds it
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.online && keeps()) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); groveTick(STEP); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP);
+    ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); groveTick(STEP); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); SHIPKING.tick(STEP); VOYAGE.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
@@ -2648,10 +2651,11 @@
     pull: () => { const p = player; pullIn(p); if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; } p.face = -Math.PI / 2; p.blocking = false; p.sprinting = false; p.buffer = null; },
     flag: (id) => !!WORLD.flags[id], setFlag, reward: (mine) => { const pay = mine ? mine[2] : 0, again = !!WORLD.flags.admiral, R = ADMIRAL_DATA.CFG.reward, out = []; if (!again) { setFlag('admiral'); inv.earn(R.coins, 'boss:admiral'); for (const [id, n] of R.items) inv.add(id, n); complete('admiral'); out.push(`${R.coins.toLocaleString('en')} ${ITEMS.CURRENCY.name}`, ...R.items.map(([id, n]) => DB[id].name + (n > 1 ? ' ×' + n : ''))); } else toast('You have survived her again. No new treasure, but the Navy has counted every blow.'); if (pay) addBounty(pay); saveNow(); return out.join(' · '); }, // treasure: once for each pirate. Bounty: what this fight was worth to this pirate
     berry, view: () => ({ x: camX, y: camY, w: VW, h: VH }), skipKey: () => (IN.device === 'pad' ? 'A' : 'Enter or Space'), fallen: (x, y, l) => { const s = COMBAT.ENEMIES[l ? 'marine' : 'scamp'].sprite; drawChar(s, x, y, { dir: l ? 1 : 2, pose: 'hurt', t: 0 }, { rot: (l ? -1 : 1) * Math.PI / 2 }); }, ac: () => AC, on: () => soundOn, tone, noise };
+  Object.assign(LEND, { kill: (e) => killEnemy(e), say: (m) => tell(m), ask: (m) => askKeeper(m), showHurt, banner, place: () => PLACE, earn: (n) => inv.earn(n, 'sea king'), online: () => NET.online, done: complete, save: () => saveNow(), busy: () => !!menu.open || UI().isOpen });
   ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
   // the ship of the crew asks these things of the game (ship.js)
   const flagsNow = () => Object.keys(WORLD.flags), wherePid = (pid) => { if (pid === CREWSHIP.me.pid) return TRAVEL.on ? null : PLACE.id; const q = [...crewmates.values()].find((v) => v.pid === pid); return q ? q.place : undefined; }; // undefined = not in the room now
-  CREWSHIP.init({ inv, save: saveNow, toast, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), crew: () => [...crewmates.keys()], placeOf: (id) => book.at(id), flags: flagsNow, pids: () => [CREWSHIP.me.pid, ...[...crewmates.values()].map((q) => q.pid).filter(Boolean)], who: (id) => crewmates.get(id) });
+  SHIPKING.init(LEND); VOYAGE.init(LEND); CREWSHIP.init({ inv, save: saveNow, toast, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), crew: () => [...crewmates.keys()], placeOf: (id) => book.at(id), places: () => (NET.online ? [0, ...crewmates.keys()].map((id) => book.at(id)) : [PLACE.id]), flags: flagsNow, pids: () => [CREWSHIP.me.pid, ...[...crewmates.values()].map((q) => q.pid).filter(Boolean)], who: (id) => crewmates.get(id) });
   window.GAME = { flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
     canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),

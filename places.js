@@ -89,7 +89,7 @@ window.PLACES = (() => {
     for (const id of ids()) { const P = get(id); if (P.tiles.length !== P.w * P.h) bad.push(`${id}: the map has the wrong size`); if (P.high && P.high.some((v) => v > TOP)) bad.push(`${id}: a level above ${TOP}`); if (P.tiles.some((t) => !TILES[t])) bad.push(`${id}: unknown ground`); if (!settle(P, P.spawn.x, P.spawn.y) || !stands(tile(P, P.spawn.x, P.spawn.y))) bad.push(`${id}: you would start in a wall or in the sea`); }
     for (const d of DOOR.values()) {
       if (!PLACE.has(d.from)) { bad.push(`${d.id}: it stands in a place that does not exist (${d.from})`); continue; } if (!PLACE.has(d.to)) { if (d.open) bad.push(`${d.id}: it leads nowhere (${d.to})`); continue; }
-      const o = d.at && DOOR.get(d.at); if (d.at && !o) bad.push(`${d.id}: the door ${d.at} does not exist`); if (o && o.from !== d.to) bad.push(`${d.id}: the door ${d.at} is not in ${d.to}`); if (o && o.to !== d.from) bad.push(`${d.id}: ${d.at} does not lead back`);
+      const o = d.at && DOOR.get(d.at); if (d.at && !o) bad.push(`${d.id}: the door ${d.at} does not exist`); if (o && o.from !== d.to) bad.push(`${d.id}: the door ${d.at} is not in ${d.to}`); if (o && o.to !== d.from && !o.moves) bad.push(`${d.id}: ${d.at} does not lead back`); // moves: it leads now here, now there (the gangplank of a ship)
       if (!d.arrive) bad.push(`${d.id}: no arrival point`); else { const P = get(d.from), s = settle(P, d.arrive.x, d.arrive.y, 9); if (!s || s.x !== d.arrive.x || s.y !== d.arrive.y) bad.push(`${d.id}: you would come out inside something`); if (d.walk && inside(d, d.arrive.x, d.arrive.y)) bad.push(`${d.id}: you would come out on the door itself`); }
     }
     return bad;

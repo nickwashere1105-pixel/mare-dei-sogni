@@ -151,6 +151,6 @@ window.SHIPUI = (() => {
   function open(id, arg = null, tabId = null, back = null) { const P = PAGES[id]; if (!P || !G()) return false; if (S1.isOpen && !back && S1.page !== id) back = [S1.page, S1.arg, S1.tab]; Object.assign(S1, { isOpen: true, page: id, P, arg, tab: null, sel: null, n: 1, msg: null, sure: null, busy: false, at: null, back: back && back[0] !== id ? back : null }); if (P.open) P.open(S1, arg); const L = tabs(); S1.tab = tabId || S1.tab || (L[0] || [])[0] || null; root.classList.add('on'); fit(); render(); draw(performance.now()); blip(480); return true; }
   function goBack() { const [id, arg, t] = S1.back; S1.back = null; open(id, arg, t, []); S1.back = null; render(); }
   function close() { if (!S1.isOpen) return; if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur(); S1.isOpen = false; root.classList.remove('on'); if (S1.P && S1.P.close) S1.P.close(S1); }
-  CREWSHIP.on((k) => { if (S1.isOpen && !S1.busy && (k === 'ship' || k === 'sail' || k === 'land')) render(); });
+  CREWSHIP.on((k) => { if (S1.isOpen && !S1.busy && k === 'ship') render(); });
   const api = { get isOpen() { return S1.isOpen; }, open, close, tick, render, state: S1, page, PAGES, act, sure, H, W, kit, once, mk, letters, sheet, icon, MEMO, ICON, blip, root }; WINDOWS.push(api); return api;
 })();
