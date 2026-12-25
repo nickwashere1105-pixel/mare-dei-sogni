@@ -18,6 +18,7 @@
 - Nick approved the basic attack.
 - Approved by Nick: X, Amputate. 130 damage, cooldown 12, stamina 30, reach 130 over 150 degrees, only inside the ROOM. Holds 1.6 s (0.88 s on captains).
 - Approved by Nick: C, Gamma Knife. 380 damage, 60% through armour, cooldown 20, stamina 45, stagger 100, wind-up .65 s, one enemy, only inside the ROOM, steps forward to reach.
-- Built, waiting for Nick: the passive. Only while you stand in your own ROOM: dodge 15% farther, 15% more damage to staggered, held or parried enemies. Thin blue lines behind the dodge, a blue cross on the deeper hit.
+- Approved by Nick: the passive. Only while you stand in your own ROOM: dodge 15% farther, 15% more damage to staggered, held or parried enemies. Thin blue lines behind the dodge, a blue cross on the deeper hit.
+- Built, waiting for Nick: MES. Hold X for .3 s inside the ROOM next to an enemy (reach 70): the heart comes out in a glass cube and is held 8 s. X again crushes it from anywhere in the place: 420 damage, 80% through armour. Cooldown 30, stamina 40. Bosses keep their heart and lose balance (150 stagger). With nobody near, a held X is Amputate.
 - Admiral (solo test): Gamma Knife cuts her, Amputate costs her balance and does not hold her.
-- To do before the pull request: `test_fruits.js compare`, passive as an online guest.
+- To do before the pull request: `test_fruits.js compare`, passive as an online guest, mastery sheet.
