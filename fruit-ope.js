@@ -33,6 +33,10 @@
     if (p.t > m.wu - .15 && p.t < m.wu) { const t = gammaTarget(W, p, GAMMA.reach + GAMMA.step); if (t) { const d = hypot(t.x - p.x, t.y - p.y); p.face = atan2(t.y - p.y, t.x - p.x); if (d > GAMMA.near + t.r) { const k = min(d - GAMMA.near - t.r, GAMMA.step / .15 * dt); W.walk(p, cos(p.face) * k, sin(p.face) * k); } } } // the last step
     if (m.done || p.t < m.wu) return; m.done = 1; const t = gammaTarget(W, p, GAMMA.reach); if (t) W.damage(t, m, atan2(t.y - p.y, t.x - p.x));
   }
+  // The passive, only while you stand in your own ROOM: a dodge carries you farther, and whoever cannot answer (held, staggered or parried) is cut deeper
+  const PASSIVE = { far: 1.15, deep: 1.15 };
+  function deal(t, m, p) { if (!inRoom(p) || !['stagger', 'parried'].includes(t.state)) return 1; t.opeDeep = performance.now(); return PASSIVE.deep; }
+  function tick(p) { if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
   const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
@@ -168,8 +172,18 @@
     const C0 = CUTS[n], full = C0.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > C0.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  // the passive on screen: thin lines of space left behind a dodge, and a small blue cross on whoever is cut deeper
+  function trail(g, q, now) {
+    const T = q.opeTrail || (q.opeTrail = []); if (q.state === 'dodge' && inRoom(q)) T.push({ x: q.x, y: q.y - 14 - (q.z || 0), at: now }); while (T.length && (now - T[0].at > 240 || T.length > 24)) T.shift();
+    for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i], age = now - b.at; if (hypot(b.x - a.x, b.y - a.y) > 40) continue; for (const [dy, c] of [[-8, C.cyan], [0, C.pale], [8, C.blue]]) if (age < 120 || i % 2) bar(g, a.x, a.y + dy, b.x, b.y + dy, c); }
+  }
+  function deeper(g, e, now) {
+    const age = now - e.opeDeep; if (!(age >= 0 && age < 260)) return; const x = e.x, y = e.y - 16 - (e.z || 0), i = floor(age / 44), r = [6, 14, 16, 16, 14, 12][i], c = i < 3 ? C.white : C.cyan;
+    for (const s of [-1, 1]) { bar(g, x - r, y - r * s, x + r, y + r * s, c); if (i > 0 && i < 4) bar(g, x - r + 2, y - r * s, x + r + 2, y + r * s, C.blue); }
+  }
+  function under(g, now, W) { for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
+    for (const e of W.enemies()) if (e.opeDeep) deeper(g, e, now);
     for (const q of crewOf(W)) {
       if (ampOf(q)) { const i = drawing(q.move, q.t); if (i >= 0) fan(g, q, i); continue; }
       if (gammaOf(q)) {
@@ -194,7 +208,7 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust },
+    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, deal, tick, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust },
     status: { ope_apart: { hold: true, max: AMP.hold, draw: apart } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
