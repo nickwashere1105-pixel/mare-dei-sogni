@@ -102,9 +102,9 @@ window.ITEMS = (() => {
     AC('ironring', 'Iron Ring', 'common', 'A plain iron band. Heavier than it should be.', '+6 defense.', { defAdd: 6 }, ['ring', { g: '#b4bac6', r: '#5a6070' }]),
     AC('gullfeather', 'News Coo Feather', 'uncommon', 'A feather from the birds that deliver the newspaper. Light on your feet, light in your head.', 'Rolling costs 15% less stamina.', { dodgeCostMul: 0.85 }, ['feather']),
     AC('medal', 'Drum Island Medal', 'rare', 'The medal of a doctor of Drum Island, the cherry blossom kingdom.', 'Healing items restore 20% more.', { healMul: 1.2 }, ['charm', { c: '#c0392b' }]),
-    AC('shell', 'Baby Den Den Mushi', 'uncommon', 'A small snail that carries voices to its paired snail. Purupurupuru…', 'Talk to your crew anywhere on the island.', {}, ['shell']),
+    AC('shell', 'Baby Den Den Mushi', 'uncommon', 'A small snail that carries voices to its paired snail. Purupurupuru…', 'A keepsake: it does nothing yet.', {}, ['shell']),
     AC('lightinsignia', 'Light-Scarred Insignia', 'rare', 'A piece of gold braid from the coat of Admiral Kizuna, half melted by her own light. She did not come back for it.', 'You move 3% faster, rolling costs 10% less stamina, and light hurts you 10% less.', { speedMul: 1.03, dodgeCostMul: 0.9, lightMul: 0.9 }, ['star']),
-    AC('compass', 'Vivre Card', 'common', 'A piece of paper made from someone’s nail. It moves on its own toward that person.', 'Points to the last campfire you used.', {}, ['scroll']),
+    AC('compass', 'Vivre Card', 'common', 'A piece of paper made from someone’s nail. It moves on its own toward that person.', 'A keepsake: it does nothing yet.', {}, ['scroll']),
     // worn on the face and on the hands: they go together with any hat
     AC('spectacles', 'Round Spectacles', 'common', 'Thin brass and two clean circles of glass. The far end of the street has edges again.', 'Lock-on range +10%.', { lockMul: 1.1 }, ['glasses', { g: '#e8c04a', b: '#dff4fa' }]),
     AC('darkglasses', 'Smoked Glasses', 'uncommon', 'Black lenses in a straight frame. Nobody knows where you are looking, and that is most of a fight.', 'Lock-on range +8%. Light hurts you 6% less.', { lockMul: 1.08, lightMul: 0.94 }, ['glasses', { g: '#2a2430', b: '#5a5070' }]),
@@ -155,7 +155,7 @@ window.ITEMS = (() => {
 
   // ---------- loot tables of the enemies (simple and configurable: guaranteed coins + independent chances). What is in the chests: treasure-data.js ----------
   const LOOT = {
-    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
+    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).filter((k) => !window.COMBAT.FRUITS[k].off).map((k) => 'fruit_' + k), chance: 0.01 }] },
     marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { id: 'nails', chance: 0.25, qty: [2, 5] }, { id: 'ironingot', chance: 0.18 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
     scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'spice', chance: 0.18 }] },
     rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },

@@ -155,7 +155,7 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 **Online**: `hello` brings the row (`w`) and what the friend owns (`own`); a change is one `wear` message with the row, its number, and what is new in the bag (only the answer to the last question counts: ten quick changes are fine). The host lets a row pass only if every thing exists, fits its slot and is on the list of that friend (`WEAR.allow`), and tells everybody the row that is allowed, also whoever asked. No pictures and no colours travel. The list of what somebody owns comes from their own save, so the host trusts it once: it stops mistakes and simple tricks, not somebody who rewrites their save.
 
 ## One Piece systems
-- `combat-data.js` → `FRUITS`: ten Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
+- `combat-data.js` → `FRUITS`: four Devil Fruits with three abilities each (Z, X, C or RB + X, Y, B), plus the Ope Ope no Mi, still `off` (only its ROOM): damage, timing, range, cooldown, stamina, effects. `MASTERY` (levels gained by using the fruit), `FRUIT_SCALE` (damage from Willpower and level). Every fruit has an empty `awakening` for later
 - `combat-data.js` → `TEST_CHEST`: the chest near the start where every Devil Fruit can be tried and swapped. Set it to `false` to remove it
 - `rubber.js`: the Gomu Gomu no Mi. Draws arms that really stretch (`limb`, `hand`: thickness, fist size and curve are parameters) and holds the rhythm of each move (`GAT`, `BAZ`)
 - `steam.js`: the steam of Gear 2 (a fixed pool of pixel clouds, so it never grows)
@@ -192,6 +192,7 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 - `combat-data.js` → `HAKI` (Willpower needed, duration), `POSTERS` (bounties that print a new poster), `bounty` on each enemy
 - `combat-data.js` → `lightStep`: the small step of a light attack (M1), and how far it may stretch to reach somebody
 - `admiral-data.js` → `falls` (deaths the whole crew can afford in one boss fight), `flasks` (given back to each pirate when a phase begins), `reward.bounty` (for whoever did the most; the others get their share of it, see `credit` and `shares` in `admiral.js`)
+- Rules: the highest level is 100 (`progression.js` → `levelMax`). Ordinary enemies gain 3% health and 1% damage for every average crew level above 1 (`combat-data.js` → `FOE`). Dying refills no healing flasks (resting does), and each phase of a boss gives 2 back (`BOSS_FLASKS`, and `admiral-data.js` for the Admiral). The Supreme King's Haki shakes a boss once a fight. A Marine Captain drops a Devil Fruit 1 time in 100
 - `anims.js` → `gait` (walking and running), `blend` (from one pose to the next), `CYCLE` (ground covered by one stride); `game.js` → `motion` (how a body really moves on the screen)
 - `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here

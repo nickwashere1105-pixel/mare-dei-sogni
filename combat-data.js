@@ -63,6 +63,9 @@ window.COMBAT = (() => {
   // light/heavy animation per weapon kind (sprite.js anim names)
   const ANIM = { katana: ['slash', 'heavy'], cutlass: ['slash', 'heavy'], greatsword: ['heavy', 'heavy'], daggers: ['flurry', 'flurry'], staff: ['sweep', 'thrust'], spear: ['thrust', 'sweep'], pistol: ['shoot', 'punch'], rifle: ['shoot', 'punch'], slingshot: ['shoot', 'punch'], knuckles: ['jab', 'slam'], unarmed: ['punch', 'slam'] };
 
+  // ordinary enemies grow with the average level of the pirates who face them (bosses have their own numbers): share added per level above 1
+  const FOE = { hp: 0.03, dmg: 0.01, kinds: ['brute', 'marine', 'scamp', 'rogue', 'thug', 'hunter'] };
+  const BOSS_FLASKS = 2; // healing flasks given back when a phase of a quest boss or a Sea King begins (the Admiral's number is in admiral-data.js)
   const ENEMIES = {
     brute: {
       loot: 'brute', name: 'Marine Captain', bounty: 3000000, hp: 600, dmg: 70, poise: 40, poiseRegen: 2.2, speed: 46, detect: 170, attackRange: 30, windup: 0.65, active: 0.14, recover: 0.7, cooldown: 1.1, defense: 30, reach: 34, arc: 120,
@@ -102,16 +105,16 @@ window.COMBAT = (() => {
       sprite: { gender: 'andro', body: 'slim', age: 'young', race: 'human', weapon: 'staff', anim: 'sweep', look: { skin: 2, hair: 'buzz', hairColor: 3, eye: 1, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'wrap', clothColor: 0, clothHex: '#c8b890', pantsHex: '#6a5a3a', acc: 'headband' } },
     },
     sable: {
-      loot: 'brute', name: 'Sable, the Uncatchable', bounty: 0, hp: 1500, dmg: 44, poise: 90, poiseRegen: 2, speed: 98, detect: 600, attackRange: 26, windup: 0.34, active: 0.1, recover: 0.62, cooldown: 0.8, defense: 14, reach: 30, arc: 110, r: 7, noHeavy: true, evade: { cd: 1.5, see: 78, v: 760, t: 0.2, chain: 2, again: 0.5, counter: 1 },
+      loot: 'brute', chief: true, name: 'Sable, the Uncatchable', bounty: 0, hp: 1500, dmg: 44, poise: 90, poiseRegen: 2, speed: 98, detect: 600, attackRange: 26, windup: 0.34, active: 0.1, recover: 0.62, cooldown: 0.8, defense: 14, reach: 30, arc: 110, r: 7, noHeavy: true, evade: { cd: 1.5, see: 78, v: 760, t: 0.2, chain: 2, again: 0.5, counter: 1 },
       sprite: { gender: 'fem', body: 'slim', age: 'adult', race: 'human', weapon: 'daggers', anim: 'flurry', look: { skin: 3, hair: 'bob', hairColor: 0, eye: 5, face: 'sharp', scar: 'nose', tattoo: 'none', beard: 'none', clothes: 'leather', clothColor: 0, clothHex: '#2a2a38', pantsHex: '#1c1c28', acc: 'scarf' } },
     },
     // the quest of Gear 5. faces = only this Gear hurts it, one for every quarter of its health · phases = share of health where it changes: fast = steps, quick = length of its wind-up, evade = it starts to dodge · seen = it remembers your last ability
     quadra: {
-      loot: 'brute', name: 'Quadra of the Four Faces', bounty: 0, hp: 2400, dmg: 58, poise: 120, poiseRegen: 3, speed: 66, detect: 600, attackRange: 32, windup: 0.62, active: 0.14, recover: 0.75, cooldown: 1.1, defense: 16, reach: 38, arc: 120, r: 9, mass: 1.6, scale: 1.4, faces: ['gear2', 'gear3', 'bounceman', 'snakeman'],
+      loot: 'brute', chief: true, name: 'Quadra of the Four Faces', bounty: 0, hp: 2400, dmg: 58, poise: 120, poiseRegen: 3, speed: 66, detect: 600, attackRange: 32, windup: 0.62, active: 0.14, recover: 0.75, cooldown: 1.1, defense: 16, reach: 38, arc: 120, r: 9, mass: 1.6, scale: 1.4, faces: ['gear2', 'gear3', 'bounceman', 'snakeman'],
       sprite: { gender: 'andro', body: 'broad', age: 'adult', race: 'titan', weapon: 'staff', anim: 'sweep', look: { skin: 5, hair: 'mohawk', hairColor: 6, eye: 5, face: 'sharp', scar: 'none', tattoo: 'face', beard: 'none', clothes: 'tunic', clothColor: 0, clothHex: '#ff5a48', pantsHex: '#2a2430', acc: 'none' } },
     },
     varga: {
-      loot: 'brute', name: 'Varga, who broke the Drum', bounty: 0, hp: 2900, dmg: 74, poise: 170, poiseRegen: 3, speed: 60, detect: 600, attackRange: 38, windup: 0.7, active: 0.15, recover: 0.8, cooldown: 0.95, defense: 30, reach: 46, arc: 130, r: 10, mass: 2.4, scale: 1.4, seen: true, evade: { cd: 2.4, see: 70, v: 640, t: 0.18 }, phases: [{ at: 0.66, fast: 1.25, quick: 0.82 }, { at: 0.33, fast: 1.45, quick: 0.66, evade: 1 }],
+      loot: 'brute', chief: true, name: 'Varga, who broke the Drum', bounty: 0, hp: 2900, dmg: 74, poise: 170, poiseRegen: 3, speed: 60, detect: 600, attackRange: 38, windup: 0.7, active: 0.15, recover: 0.8, cooldown: 0.95, defense: 30, reach: 46, arc: 130, r: 10, mass: 2.4, scale: 1.4, seen: true, evade: { cd: 2.4, see: 70, v: 640, t: 0.18 }, phases: [{ at: 0.66, fast: 1.25, quick: 0.82 }, { at: 0.33, fast: 1.45, quick: 0.66, evade: 1 }],
       sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'titan', weapon: 'greatsword', anim: 'heavy', look: { skin: 3, hair: 'long', hairColor: 0, eye: 5, face: 'stern', scar: 'eye', tattoo: 'bands', beard: 'goatee', clothes: 'coat', clothColor: 0, clothHex: '#20242c', trimHex: '#8a1a2a', pantsHex: '#16181e', acc: 'none' } },
     },
     drum: { loot: 'scamp', name: 'Hanging Drum', bounty: 0, weak: true, hp: 9999, dmg: 0, poise: 9999, poiseRegen: 1, speed: 0, detect: 0, attackRange: 0, windup: 9, active: 0.1, recover: 9, cooldown: 99, defense: 0, reach: 0, arc: 1, r: 9, still: true, sprite: { gender: 'masc', body: 'slim', age: 'adult', race: 'human', weapon: 'unarmed', anim: 'punch', look: { skin: 1, hair: 'bald', hairColor: 0, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'wrap', clothColor: 0, acc: 'none' } } },
@@ -120,7 +123,7 @@ window.COMBAT = (() => {
       sprite: { gender: 'fem', body: 'slim', age: 'young', race: 'pelt', weapon: 'staff', anim: 'sweep', look: { skin: 2, hair: 'curly', hairColor: 4, eye: 3, face: 'bright', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'vest', clothColor: 0, clothHex: '#d8a03a', pantsHex: '#7a3a2a', acc: 'headband' } },
     },
     gorm: {
-      loot: 'brute', name: 'Gorm, the Anchor', bounty: 0, hp: 1900, dmg: 78, poise: 150, poiseRegen: 3, speed: 38, detect: 600, attackRange: 40, windup: 0.85, active: 0.16, recover: 1.05, cooldown: 1.3, defense: 34, reach: 48, arc: 130, r: 11, guard: 0.35, mass: 3, scale: 1.4,
+      loot: 'brute', chief: true, name: 'Gorm, the Anchor', bounty: 0, hp: 1900, dmg: 78, poise: 150, poiseRegen: 3, speed: 38, detect: 600, attackRange: 40, windup: 0.85, active: 0.16, recover: 1.05, cooldown: 1.3, defense: 34, reach: 48, arc: 130, r: 11, guard: 0.35, mass: 3, scale: 1.4,
       sprite: { gender: 'masc', body: 'heavy', age: 'seasoned', race: 'titan', weapon: 'greatsword', anim: 'heavy',
         look: { skin: 4, hair: 'mohawk', hairColor: 3, eye: 5, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f5a4a', pantsHex: '#3a3228', acc: 'none' } },
     },
@@ -370,5 +373,5 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES };
+  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE, BOSS_FLASKS };
 })();
