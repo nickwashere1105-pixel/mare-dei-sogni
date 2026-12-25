@@ -21,7 +21,7 @@
   }
   // X, Amputate: one wide sweep. Everybody in front, inside the ROOM, comes apart and stays so for a moment. Little damage: it is there to stop them
   const AMP = { range: 130, arc: 150, hold: 1.6 };
-  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance. Hold the key: MES.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { cry: 1, parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
+  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance. Hold the key: MES, your hand takes one heart and closes on it a moment later. Bosses keep theirs and lose balance.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { cry: 1, parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
   const ampTargets = (W, p, list) => { const q = p.room; return !q ? [] : list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > AMP.range + t.r || hypot(t.x - q.x, t.y - q.y) > window.ROOM.CFG.R + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= AMP.arc * PI / 360 + atan2(t.r, max(6, d)); }); };
   // its name is shouted only once it is sure to be an Amputate: the key let go, or too late to become MES (cry: 1 keeps game.js from shouting it at the press)
   function sweep(p, m, dt, W) { if (!m.opeCried && (!W.input.down('fruit2') || p.t >= MES.late)) { m.opeCried = 1; W.cry('Amputate!'); } if (m.done || p.t < m.wu) return; m.done = 1; for (const t of ampTargets(W, p, W.targets())) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
@@ -38,9 +38,10 @@
   const PASSIVE = { far: 1.15, deep: 1.15 };
   function deal(t, m, p) { if (!inRoom(p) || !['stagger', 'parried'].includes(t.state)) return 1; t.opeDeep = performance.now(); return PASSIVE.deep; }
   function tick(p, dt, W) { holdX(p, dt, W); if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
-  // MES, on a held X: your hand goes to one enemy's chest inside your ROOM and comes back with the heart, in a glass cube. Press X again, from anywhere, and close your fist on it.
+  // MES, on a held X: your hand goes to one enemy's chest inside your ROOM and comes back with the heart, in a glass cube. A moment later your fist closes on it by itself, wherever the enemy has gone.
   // Nobody takes the heart of the greatest (bosses): they lose balance instead
-  const MES = { hold: .3, late: .35, reach: 70, keep: 8, cd: 30, stam: 40,
+  // show = how long you look at the cube before the fist closes · force = if you are never free to do it, it happens anyway · hole = how long the chest stays open
+  const MES = { hold: .3, late: .35, reach: 70, show: .8, force: 3, hole: 8, cd: 30, stam: 40,
     take: { name: 'Mes', dmg: 40, wu: .5, act: .14, rec: .5, stag: 20, boss: 150, knock: 1 },
     crush: { name: 'Mes: crush', dmg: 420, wu: .4, act: .1, rec: .5, stag: 150, knock: 1, pierce: .8 } };
   const great = (t) => !!(t.def && (t.def.boss || t.def.figure));
@@ -51,7 +52,7 @@
   // X held: out of the start of an Amputate (which is given back), or by itself while Amputate is not ready
   function holdX(p, dt, W) {
     if (p.opeCd > 0) p.opeCd = max(0, p.opeCd - dt);
-    const H = p.opeHeart; if (H) { H.t -= dt; if (H.t <= 0 || !H.e.alive || !W.enemies().includes(H.e)) p.opeHeart = null; }
+    if (p.opeHeart) heart(p, dt, W);
     if (!W.input.down('fruit2')) { p.opeX = 0; p.opeUsed = false; return; }
     p.opeX = (p.opeX || 0) + dt; if (p.opeUsed || p.opeHeart || p.opeX < MES.hold || p.opeCd > 0 || !inRoom(p)) return;
     const amp = p.state === 'attack' && p.move && p.move.clip === 'cast:opeamp' && !p.move.opeCried ? p.move : null; if (!amp && p.state !== 'move') return;
@@ -59,22 +60,25 @@
     p.opeUsed = true; if (amp) { p.fcd[1] = 0; p.st = min(p.maxSt, p.st + amp.stam); }
     if (mesStart(p, W, MES.take, 'opemes')) { p.opeCd = MES.cd; W.spend(MES.stam); W.floater(p.x, p.y - 66, 'MES!', '#a8f2fa', true); }
   }
-  function use(i, a, W) {
-    const p = W.player; if (i !== 1 || !p.opeHeart) return false;
-    if ((p.state === 'move' || p.state === 'dodgeRec') && mesStart(p, W, MES.crush, 'opecrush')) p.opeUsed = true;
-    return true;
+  // the heart in your hand: you look at it, then the fist closes
+  function heart(p, dt, W) {
+    const H = p.opeHeart; if (!H.e.alive || !W.enemies().includes(H.e)) { p.opeHeart = null; return; }
+    if (p.state === 'attack' && p.move && p.move.clip === 'cast:opemes') return; // still on its way into the hand
+    H.t += dt; if (H.t < MES.show) return;
+    if ((p.state === 'move' || p.state === 'dodgeRec') && mesStart(p, W, MES.crush, 'opecrush')) return;
+    if (H.t >= MES.force && p.state !== 'attack') { p.opeHeart = null; const a = MES.crush; W.damage(H.e, { ...a, m: 1, fruit: 'ope', parts: 'opecrush', atk: W.abilityDamage(window.COMBAT.FRUITS.ope, a) }, atan2(H.e.y - p.y, H.e.x - p.x)); }
   }
   function take(p, m, dt, W) {
     if (m.done || p.t < m.wu) return; m.done = 1; const t = gammaTarget(W, p, MES.reach); if (!t) return;
     if (great(t)) m.stag = MES.take.boss; const open = !(t.evD > 0); W.damage(t, m, atan2(t.y - p.y, t.x - p.x));
-    if (open && !great(t)) p.opeHeart = { e: t, t: MES.keep };
+    if (open && !great(t)) p.opeHeart = { e: t, t: 0 };
     m.opeFrom = [t.x, t.y - 18, great(t) ? 0 : 1];
   }
   function crush(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const H = p.opeHeart; p.opeHeart = null; if (H && H.e.alive) W.damage(H.e, m, atan2(H.e.y - p.y, H.e.x - p.x)); }
   const mesOf = (q) => (q.state === 'attack' && q.move && (q.move.clip === 'cast:opemes' ? 'take' : q.move.clip === 'cast:opecrush' ? 'crush' : '')) || '';
   function reset(p) { p.opeHeart = null; p.opeCd = 0; p.opeX = 0; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
-  const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.keep, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
+  const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
   const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
@@ -289,8 +293,8 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, deal, tick, use, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0], under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opemes': take, 'cast:opecrush': crush },
-    status: { ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.keep, boss: 1, draw: heartless } },
+    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0], under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opemes': take, 'cast:opecrush': crush },
+    status: { ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
 })();
