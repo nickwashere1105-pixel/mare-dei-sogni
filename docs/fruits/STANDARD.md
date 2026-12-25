@@ -42,6 +42,7 @@ In the game today: Gomu (with Gears 2-5), Neko Leopard (with Hybrid), Gura, Uo U
 - **No forced transformation** for Paramecia or Logia. Awakenings are not part of this step.
 - **Animation**: six to eight drawings for each movement (Nick). Each M1 hit and each ability has 6 to 8 keys spread over startup, attack and recovery, and its effect changes at the same pace.
 - **Its own file**: icon, drawing, effects, sounds, rules and numbers. Rules and drawing are separate functions, because the character drawings are being replaced.
+- **Outlines** (Nick): characters keep their black outlines, so bodies, forms and limbs that a fruit creates are outlined like characters. The soft outline in the object's own colour is for backgrounds only.
 - **Original pixel art and synthesised sound only.** Flat 2D, solid limbs are never see-through, no copies of drawn characters or logos.
 - **No placeholders**, and every effect ends by itself.
 
