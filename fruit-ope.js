@@ -1,2 +1,110 @@
 // Mare dei Sogni: the Ope Ope no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-ope-), through FRUITKIT.add: see docs/fruits/ope.md
+// ROOM and Shambles are older and live in room.js, shambles.js and game.js.
+//
+// The basic attack: inside your own ROOM the blows are three cuts that open farther away than the hand reaches, whatever you hold in it, or nothing. Outside it you fight as always.
 'use strict';
+(() => {
+  const { PI, sin, cos, atan2, hypot, floor, round, min, max } = Math;
+
+  // ================= rules =================
+  // m adds up to 3.8 (budget of the fruit standard: 3.5-4.6) · range = how far a cut opens (a katana reaches 32)
+  const CUTS = [
+    { wu: .11, act: .09, rec: .22, m: 1.05, stam: 12, stag: 12, lunge: 8, range: 56, arc: 110, sweep: 1, knock: 12 },
+    { wu: .1, act: .09, rec: .22, m: 1.15, stam: 12, stag: 12, lunge: 8, range: 56, arc: 110, sweep: -1, knock: 12 },
+    { wu: .17, act: .1, rec: .34, m: 1.6, stam: 18, stag: 24, lunge: 14, range: 68, arc: 56, sweep: 0, knock: 30, last: 1 },
+  ];
+  const inRoom = (p) => !!p.rm && window.ROOM.inside(p);
+  function attack(kind, p) {
+    if (kind !== 'light' || !inRoom(p)) return null;
+    const n = p.combo % 3;
+    return { cast: 'opecut' + (n + 1), mv: { ...CUTS[n], jetBlow: 1 } }; // jetBlow: no common weapon trail, the cut is its own picture
+  }
+  const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
+  const crewOf = (W) => W.crew().map((c) => c[1]).filter((q) => !q.away);
+
+  // ================= the body =================
+  // eight drawings for each cut: guard, back, high, over, strike, through, settle, guard. Moments: 1 = end of the wind-up, 2 = end of the blow
+  const casts = {
+    opecut1: [[0, {}], [.45, { r: [1, 0], ang: -105, angL: -87, l: [-2, 8], lean: -2, crouch: 1, wide: 2 }], [.85, { r: [-3, -4], ang: -142, angL: -124, l: [3, 6], lean: -3, crouch: 2, wide: 3 }], [1, { r: [-2, -5], ang: -152, angL: -134, l: [3, 5], lean: -3, crouch: 2, wide: 3 }],
+      [1.35, { r: [10, -1], ang: -30, angL: -12, l: [-4, 6], lean: 3, crouch: 2, wide: 5 }], [2, { r: [10, 8], ang: 55, angL: 73, l: [-6, 5], lean: 5, crouch: 3, wide: 6 }], [2.5, { r: [8, 9], ang: 78, angL: 96, l: [-5, 6], lean: 4, crouch: 3, wide: 5 }], [3, {}]],
+    opecut2: [[0, {}], [.45, { r: [5, 9], ang: 105, angL: 123, l: [-4, 6], lean: 3, crouch: 3, wide: 4 }], [.85, { r: [-1, 9], ang: 148, angL: 166, l: [2, 6], lean: 1, crouch: 4, wide: 4 }], [1, { r: [-3, 8], ang: 162, angL: 180, l: [3, 5], lean: 0, crouch: 4, wide: 4 }],
+      [1.35, { r: [10, 4], ang: 18, angL: 36, l: [-3, 6], lean: 3, crouch: 2, wide: 5 }], [2, { r: [11, -4], ang: -55, angL: -37, l: [-6, 6], lean: 2, crouch: 1, wide: 5 }], [2.5, { r: [7, -6], ang: -95, angL: -77, l: [-4, 7], lean: 0, crouch: 1, wide: 4 }], [3, {}]],
+    opecut3: [[0, {}], [.45, { r: [2, -4], ang: -92, angL: -74, l: [1, -3], lean: -2, crouch: 1, wide: 3 }], [.85, { r: [-1, -9], ang: -122, angL: -104, l: [-3, -8], lean: -4, crouch: 2, wide: 4, hop: 2 }], [1, { r: [-2, -10], ang: -138, angL: -120, l: [-4, -9], lean: -4, crouch: 1, wide: 4, hop: 4 }],
+      [1.35, { r: [11, -2], ang: -18, angL: 0, l: [9, -1], lean: 5, crouch: 2, wide: 6, hop: 0 }], [2, { r: [10, 9], ang: 42, angL: 60, l: [8, 9], lean: 7, crouch: 6, wide: 7 }], [2.5, { r: [9, 9], ang: 48, angL: 66, l: [7, 9], lean: 6, crouch: 5, wide: 6 }], [3, {}]],
+  };
+
+  // ================= pictures =================
+  const C = { navy: '#0d2170', deep: '#1656c8', blue: '#2f8cf0', cyan: '#35d0e6', pale: '#a8f2fa', white: '#ffffff' };
+  // one art pixel is 2 x 2 on the picture, always on even places
+  const dot = (g, x, y, c, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(floor(x / 2) * 2, floor(y / 2) * 2, w, h); };
+  const bar = (g, x0, y0, x1, y1, c) => { const n = max(1, round(max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 2)); for (let i = 0; i <= n; i++) dot(g, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); };
+  // eight drawings, on the clock of the move: two before the blow, two while it hits, four while it goes away
+  const drawing = (m, t) => (t < m.wu * .55 ? -1 : t < m.wu * .8 ? 0 : t < m.wu ? 1 : t < m.wu + m.act * .5 ? 2 : t < m.wu + m.act ? 3 : min(7, 4 + floor((t - m.wu - m.act) / m.rec * 4)));
+  // the middle of the body a cut starts from · a circle lying around it looks flat
+  const hub = (q) => [q.x, q.y - 16 - (q.z || 0)], FLAT = .74;
+
+  // sixteen directions, as the art style asks: nothing is turned freely
+  const way = (q) => round(q.face / (PI / 8)) * (PI / 8);
+  // a curved cut in the air. from the fourth drawing on, its two halves slide apart: it is space that has been cut, not only air
+  function arcCut(g, q, n, i) {
+    const [cx, cy] = hub(q), R = CUTS[n].range - 8, half = CUTS[n].arc * PI / 360, turn = CUTS[n].sweep * (cos(q.face) < -.1 ? -1 : 1);
+    const at = (u, r) => { const a = way(q) + (u * 2 - 1) * half * turn; return [cx + cos(a) * r, cy + sin(a) * r * FLAT, a]; };
+    if (i === 0) { const [x, y] = at(0, R); bar(g, x - 6, y, x + 6, y, C.pale); bar(g, x, y - 6, x, y + 6, C.pale); dot(g, x, y, C.white); return; }
+    const shown = i === 1 ? .55 : 1, thick = [0, 3, 5, 7, 5, 4, 3, 2][i], gap = [0, 0, 0, 0, 3, 6, 8, 9][i], slide = [0, 0, 0, 0, .06, .12, .17, .2][i], steps = 46;
+    for (let k = 0; k <= steps; k++) {
+      const u = k / steps; if (u > shown) break;
+      if (i === 6 && (k % 6) > 2) continue; if (i === 7 && (k % 8) > 1) continue; // it breaks into dashes, then into points
+      const th = max(1, round(sin(u * PI) * thick)); // thin at both ends, full in the middle
+      for (let j = 0; j < th; j++) {
+        const d = j - th / 2, outer = j >= th / 2, r = R + d * 2 + (outer ? gap : -gap) / 2, [x, y] = at(u + (outer ? slide : -slide), r);
+        dot(g, x, y, i >= 6 ? C.cyan : j === 0 || j === th - 1 ? (th > 2 ? C.deep : C.cyan) : j === floor(th / 2) ? C.white : C.pale);
+      }
+      if (i === 3 && k % 9 === 4) { const [x, y] = at(u, R + thick + 5); dot(g, x, y, C.white); } // splinters thrown outward
+    }
+  }
+  // the last cut: one straight incision along the way you look. It opens, shows the dark inside, and is stitched shut
+  function longCut(g, q, i) {
+    const [cx, cy] = hub(q), a = way(q), c = cos(a), s = sin(a) * FLAT, l = hypot(c, s) || 1, ux = c / l, uy = s / l, nx = -uy, ny = ux;
+    const from = 20, to = [34, 52, 74, 76, 76, 74, 70, 66][i] * hypot(c, s), open = [0, 1, 3, 6, 6, 4, 2, 0][i];
+    const P = (d, o) => [cx + ux * d + nx * o, cy + uy * d + ny * o];
+    if (i === 0) { const [x, y] = P(30, 0); bar(g, x - 8, y, x + 8, y, C.pale); bar(g, x, y - 8, x, y + 8, C.pale); dot(g, x, y, C.white); return; }
+    for (let d = from; d <= to; d += 1.5) {
+      const u = (d - from) / (to - from), w = sin(min(1, u * 1.05) * PI) * open; if (i === 7 && floor(d / 6) % 2) continue;
+      for (let o = -w; o <= w; o += 2) dot(g, ...P(d, o), C.navy);
+      dot(g, ...P(d, -w - 2), i >= 6 ? C.cyan : C.white); dot(g, ...P(d, w + 2), i >= 6 ? C.cyan : C.pale);
+      if (open > 2) { dot(g, ...P(d, -w - 4), C.blue); dot(g, ...P(d, w + 4), C.blue); }
+    }
+    if (i >= 4 && i <= 6) for (let d = from + 8; d < to - 6; d += 10) { const w = open + 5; bar(g, ...P(d - 2, -w), ...P(d + 2, w), C.white); } // the stitches
+    if (i === 3) { const [x, y] = P(to + 4, 0); bar(g, x - 10, y, x + 10, y, C.white); bar(g, x, y - 12, x, y + 12, C.white); }
+  }
+  // on whoever the cut goes through: a short clean line across the body, that comes apart and closes
+  function seam(g, e, n, k) {
+    const x = e.x, y = e.y - 16 - (e.z || 0), i = min(7, floor(k * 8)), tilt = [-.6, .6, -1.35][n], len = [8, 18, 24, 24, 22, 18, 12, 6][i], off = [0, 0, 1, 3, 4, 3, 1, 0][i], c = cos(tilt), s = sin(tilt);
+    for (const side of off ? [-1, 1] : [0]) bar(g, x - c * len / 2 - s * off * side + c * off * side, y - s * len / 2 + c * off * side, x + c * len / 2 - s * off * side + c * off * side, y + s * len / 2 + c * off * side, i < 6 ? (side > 0 ? C.pale : C.white) : C.cyan);
+    if (i >= 1 && i <= 3) for (let j = 0; j < 6; j++) { const a = j * 1.05 + n, r = 8 + i * 5; dot(g, x + cos(a) * r, y + sin(a) * r * .8, j % 2 ? C.cyan : C.white); }
+  }
+  // who a cut goes through, worked out on every screen from what is on it
+  function struck(W, q, n) {
+    const C0 = CUTS[n], full = C0.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > C0.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
+  }
+
+  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function over(g, now, W) {
+    for (const q of crewOf(W)) {
+      const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
+      if (n === 2) longCut(g, q, i); else arcCut(g, q, n, i);
+      if (q.t >= m.wu + m.act * .3) { if (!m.opeHit) m.opeHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .3) / (m.act * .7 + m.rec); for (const e of m.opeHit) seam(g, e, n, k); }
+    }
+  }
+  // the sound of the blade and of the space that opens: once for each cut, for whoever is near enough to hear it
+  function world(W) {
+    for (const q of crewOf(W)) {
+      const n = cutOf(q); if (n < 0 || q.move.opeHeard || q.t < q.move.wu) continue; q.move.opeHeard = 1;
+      if (hypot(q.x - W.player.x, q.y - W.player.y) > 340) continue;
+      W.noise(.08, .08, 3800); W.tone([760, 900, 520][n], n === 2 ? .22 : .1, 'triangle', .05, n === 2 ? -300 : 420);
+      if (n === 2) { W.tone(1560, .3, 'sine', .035, -900, .03); W.noise(.2, .07, 1100); }
+    }
+  }
+
+  window.FRUITKIT.add({ id: 'ope', style: 'ROOM cuts', casts, attack, under, over, world });
+})();

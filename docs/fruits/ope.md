@@ -8,3 +8,11 @@
 **Identity:** space control and repositioning. Strong inside ROOM, weak outside it, little raw damage.
 **To design:** M1 with the sword inside the ROOM; X and C (Amputate, Counter Shock, Gamma Knife, MES); a passive tied to ROOM; the mastery sheet.
 **Watch:** moving or cutting an enemy is the keeper's job. Never across an arena edge, never the Admiral in a scene or guarded (`W.movable`). Remove `off: true` only when the kit is complete (that line is in `combat-data.js`: do it at merge).
+
+## Decisions and progress (2026-12-25)
+
+- Nick approves every step: each move, pose or effect is shown as a picture or film before the next one is built.
+- The fruit must work with whatever the pirate holds, or with bare hands. No move depends on a sword.
+- Approved plan: basic attack (three cuts inside the ROOM), X Amputate, C Gamma Knife, a passive tied to the ROOM, MES on a held X. ROOM and Shambles stay as they are.
+- Built, waiting for Nick: the basic attack. Cuts open at 56 / 56 / 68 (a katana reaches 32), `m` 1.05 / 1.15 / 1.6 on the common base attack. Outside the ROOM, or after the technique key, the weapon attacks as usual.
+- To do before the pull request: online test with two pirates, the Admiral, `test_fruits.js compare`.
