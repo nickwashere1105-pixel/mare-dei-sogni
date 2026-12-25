@@ -147,13 +147,13 @@ window.ITEMS = (() => {
 
   // ---------- loot tables (simple and configurable: guaranteed coins + independent chances) ----------
   const LOOT = {
-    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
-    marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
+    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).map((k) => 'fruit_' + k), chance: 0.2 }] },
+    marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { id: 'nails', chance: 0.25, qty: [2, 5] }, { id: 'ironingot', chance: 0.18 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
     fruit_chest: { coins: [50, 90], drops: [{ pick: Object.keys(window.COMBAT.FRUITS).filter((k) => window.COMBAT.FRUITS[k].rarity !== 'legendary').map((k) => 'fruit_' + k), chance: 1 }] },
-    scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }] },
-    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
-    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
-    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
+    scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'spice', chance: 0.18 }] },
+    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
+    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { id: 'leather', chance: 0.4, qty: [1, 2] }, { id: 'rawmeat', chance: 0.35, qty: [1, 2] }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
+    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { id: 'ironingot', chance: 0.3, qty: [1, 2] }, { id: 'spice', chance: 0.25 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
     chest_small: { coins: [25, 40], drops: [{ id: 'stamtonic', chance: 1 }, { id: 'driftwood', chance: 1, qty: [2, 3] }] },
   };
   function roll(table) {
@@ -169,7 +169,7 @@ window.ITEMS = (() => {
   const newUid = () => 'u' + Date.now().toString(36) + (uidN++).toString(36);
   const isStack = (it) => !!it.stack && it.stack > 1;
   // a weapon that has been worked on at a forge (ship-plan.js, FORGE): the same weapon, with a grade in its name and more damage. Everybody who asks the bag what a thing is (def) sees the better one
-  const GRADE = 0.06, GRADED = new Map(); function graded(id, up) { const k = id + '+' + up; if (!GRADED.has(k)) { const d = DB[id]; GRADED.set(k, d && d.cat === 'weapon' ? { ...d, name: `${d.name} +${up}`, dmg: Math.round(d.dmg * (1 + GRADE * up)), upgrade: (d.upgrade || 0) + up, grade: up } : d); } return GRADED.get(k); }
+  const GRADE = 0.06, GRADED = new Map(); function graded(id, up) { const k = id + '+' + up; if (!GRADED.has(k)) { const d = DB[id]; GRADED.set(k, d && d.cat === 'weapon' ? { ...d, name: `${d.name} +${up}`, dmg: Math.round(d.dmg * (1 + GRADE * up)), grade: up } : d); } return GRADED.get(k); }
   class Inventory {
     constructor() { this.items = []; this.equip = Object.fromEntries(SLOTS.map((s) => [s.id, null])); this.coins = 0; this.picked = []; this.listeners = []; }
     get(uid) { return this.items.find((e) => e.uid === uid); }

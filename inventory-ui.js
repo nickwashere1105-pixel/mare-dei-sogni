@@ -85,8 +85,8 @@ window.INVUI = (() => {
 
   function itemsInView() {
     const g = G(), cat = CATS()[S.cat].id, minR = S.filter;
-    let list = g.inv.items.filter((e) => { const d = g.DB[e.id]; return d && (cat === 'all' || d.cat === cat) && g.ITEMS.RARITY[d.rarity].order >= minR; });
-    const key = [(e) => [catOrder[g.DB[e.id].cat], g.DB[e.id].name], (e) => [g.DB[e.id].name], (e) => [-g.ITEMS.RARITY[g.DB[e.id].rarity].order, g.DB[e.id].name], (e) => [-(g.DB[e.id].weight || 0), g.DB[e.id].name]][S.sort];
+    let list = g.inv.items.filter((e) => { const d = g.inv.def(e); return d && (cat === 'all' || d.cat === cat) && g.ITEMS.RARITY[d.rarity].order >= minR; });
+    const key = [(e) => [catOrder[g.inv.def(e).cat], g.inv.def(e).name], (e) => [g.inv.def(e).name], (e) => [-g.ITEMS.RARITY[g.inv.def(e).rarity].order, g.inv.def(e).name], (e) => [-(g.inv.def(e).weight || 0), g.inv.def(e).name]][S.sort];
     list.sort((a, b) => { const A = key(a), B = key(b); for (let i = 0; i < A.length; i++) { if (A[i] < B[i]) return -1; if (A[i] > B[i]) return 1; } return 0; });
     return list;
   }
@@ -143,7 +143,7 @@ window.INVUI = (() => {
     if (d.cat === 'armor') h += `<table><tr><td>Slot</td><td>${d.part[0].toUpperCase() + d.part.slice(1)}</td></tr><tr><td>Defense</td><td>+${d.def}</td></tr><tr><td>Poise</td><td>+${d.poise}</td></tr><tr><td>Weight</td><td>${d.weight}</td></tr></table>`;
     if (d.passive) h += `<p class="eff"><b>Passive.</b> ${esc(d.passive)}</p>`;
     if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at campfires)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:#9a887b">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
-    if (d.cat === 'material') h += `<p class="eff">Crafting material. Nothing uses it yet: smiths and shipwrights will ask for it in a later chapter.</p>`;
+    { const U = MATERIALS.uses(d.id); if (d.cat === 'material' || U.length) { const from = d.from || []; h += `<table>${d.group ? `<tr><td>Kind</td><td>${esc(MATERIALS.GROUPS[d.group])}</td></tr>` : ''}${MATERIALS.worth(d.id) ? `<tr><td>Worth</td><td>about ${MATERIALS.worth(d.id).toLocaleString('en-US')} Berry</td></tr>` : ''}${U.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`; if (d.later) h += `<p class="eff"><b>Not yet.</b> ${esc(d.later)}.</p>`; else if (from.length) h += `<p class="eff"><b>Where to find it.</b> ${from.map(esc).join('. ')}.</p>`; else if (!U.length) h += '<p class="eff">A curiosity. Nobody on your ship knows what to do with it yet.</p>'; } }
     if (d.cat === 'quest') h += `<p class="eff">Quest item. It can't be dropped.</p>`;
     if (S.inspect) h += `<p style="font-size:15px;color:#9a887b;border-top:1px dashed rgba(58,33,14,.4);padding-top:6px">Item id: ${esc(d.id)} · ${g.ITEMS.isStack(d) ? 'stacks up to ' + d.stack : 'does not stack'}${d.noDrop ? ' · cannot be dropped' : ''}${e && g.inv.slotOf(e.uid) ? ' · equipped in ' + g.inv.slotOf(e.uid) : ''}</p>`;
     return h + '</div>';
@@ -177,7 +177,7 @@ window.INVUI = (() => {
     const box = el('div', 'list');
     if (!list.length) box.appendChild(el('div', 'empty', 'Nothing in this category yet.'));
     list.forEach((e, i) => {
-      const d = g.DB[e.id], r = el('div', 'row' + (i === S.cur ? ' cur' : '')); r.style.setProperty('--rc', g.ITEMS.RARITY[d.rarity].color);
+      const d = g.inv.def(e), r = el('div', 'row' + (i === S.cur ? ' cur' : '')); r.style.setProperty('--rc', g.ITEMS.RARITY[d.rarity].color);
       const ic = el('span', 'ic'); ic.appendChild(icon(d)); r.appendChild(ic);
       const sl = g.inv.slotOf(e.uid), q = quickOf(e);
       const compatWarn = d.cat === 'weapon' && !g.styleCompat(d);
@@ -187,7 +187,7 @@ window.INVUI = (() => {
       box.appendChild(r);
     });
     L.appendChild(box);
-    const e = list[S.cur], d = e && g.DB[e.id];
+    const e = list[S.cur], d = e && g.inv.def(e);
     C.innerHTML = detail(e, d); if (d) { const big = C.querySelector('.big'); big.appendChild(icon(d, 96)); }
     Rt.innerHTML = '';
     if (d && ['weapon', 'armor', 'accessory'].includes(d.cat)) {
@@ -225,7 +225,7 @@ window.INVUI = (() => {
     C.innerHTML = `<div class="ttl">${esc(slot.name)}</div>${slot.note ? `<div style="font-size:15px;color:var(--dim);margin:-4px 0 6px">${esc(slot.note)}</div>` : ''}`;
     const cl = el('div', 'list' + (S.col === 'slots' ? ' col-off' : '')); cl.style.height = '610px';
     cands.forEach((e, i) => {
-      const d = e && g.DB[e.id], on = (e ? e.uid : null) === g.inv.equip[slot.id];
+      const d = e && g.inv.def(e), on = (e ? e.uid : null) === g.inv.equip[slot.id];
       const r = el('div', 'row' + (S.col === 'cands' && i === S.cand ? ' cur' : '')); r.style.setProperty('--rc', d ? g.ITEMS.RARITY[d.rarity].color : '#333');
       const ic = el('span', 'ic'); if (d) ic.appendChild(icon(d)); r.appendChild(ic);
       const other = e && g.inv.slotOf(e.uid) && g.inv.slotOf(e.uid) !== slot.id && !g.inv.slotOf(e.uid).startsWith('q') ? slotName(g.inv.slotOf(e.uid)) : '';
@@ -237,7 +237,7 @@ window.INVUI = (() => {
     C.appendChild(cl);
     Rt.innerHTML = '';
     const sel = S.col === 'cands' ? cands[S.cand] : g.inv.get(g.inv.equip[slot.id]);
-    const sd = sel && g.DB[sel.id];
+    const sd = sel && g.inv.def(sel);
     if (slot.quick == null) { Rt.appendChild(el('div', 'sec', S.col === 'cands' ? (sd ? 'If you equip ' + esc(sd.name) : 'If you leave it empty') : 'Equipped')); Rt.appendChild(el('div', null, S.col === 'cands' ? compareRows(slot.id, sel ? sel.uid : null) : (sd ? `<div style="font-size:18px">${esc(sd.name)}</div><div class="pas">${esc(sd.desc)}${sd.passive ? '<br><b>Passive:</b> ' + esc(sd.passive) : ''}</div>` : '<div class="pas">Nothing equipped. Press Enter / A to choose.</div>'))); }
     else { Rt.appendChild(el('div', 'sec', 'Quick item')); Rt.appendChild(el('div', null, sd ? `<div style="font-size:18px">${esc(sd.name)}</div><div class="pas">${esc(sd.effect || sd.desc)}</div>` : '<div class="pas">Empty. Choose a consumable to use it in combat.</div>')); }
     const cb = el('div'); cb.style.marginTop = 'auto'; cb.innerHTML = charBlock(); Rt.appendChild(cb);
@@ -252,7 +252,7 @@ window.INVUI = (() => {
     const g = G();
     if (a === 'close') { if (S.mode === 'equipment' && S.col === 'cands') { S.col = 'slots'; return render(); } return close(); }
     if (S.mode === 'inventory') {
-      const list = itemsInView(), e = list[S.cur], d = e && g.DB[e.id];
+      const list = itemsInView(), e = list[S.cur], d = e && g.inv.def(e);
       if (a === 'sort') { S.sort = (S.sort + 1) % SORTS.length; return render(); }
       if (a === 'filter') { S.filter = (S.filter + 1) % FILTERS.length; S.cur = 0; return render(); }
       if (a === 'inspect') { S.inspect = !S.inspect; return render(); }

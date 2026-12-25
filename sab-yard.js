@@ -8,8 +8,9 @@
     const C = city('sab-yard', 150, 112);
     // the streets every grove hangs on: down from the bridge, across to the lawless groves, around the two harbours
     C.land(62, 20, 18, 15); C.land(58, 50, 34, 16, .92); C.land(62, 86, 16, 13); const S = T.STREET; // yards of beaten stone: here people work, nobody mows
-    C.way([[61.5, 0], [61.5, 16], [60, 32], [62, 52], [62, 80], [61.5, 112]], 6); C.dock(12, 108, 49, 3); C.pier([[45.5, 90], [45.5, 108]], 3); // the berth of the crew’s ship: a quay in front of the sail loft, a pier from the street, and the bridge to the south C.way([[0, 53.5], [22, 54], [42, 52], [62, 52], [88, 51], [112, 52], [135, 51]], 5);
+    C.way([[61.5, 0], [61.5, 16], [60, 32], [62, 52], [62, 80], [61.5, 112]], 6); C.way([[0, 53.5], [22, 54], [42, 52], [62, 52], [88, 51], [112, 52], [135, 51]], 5);
     C.way([[60, 19], [45, 17], [32, 29], [15, 33], [16, 54]], 4); C.way([[60, 34], [76, 36], [98, 36], [118, 37], [135, 38], [135, 51]], 4); C.way([[20, 54], [13, 68], [24, 89], [44, 90], [62, 86]], 4); C.way([[62, 80], [84, 81], [104, 84], [126, 80], [135, 66], [135, 51]], 4);
+    C.dock(12, 108, 49, 3); C.pier([[45.5, 90], [45.5, 108]], 3); // the berth of the crew’s ship: a quay in front of the sail loft, a pier from the street, and the bridge to the south
     C.lamp([57, 8], [66, 8], [57, 24], [57, 44], [67, 46], [54, 50], [32, 57], [78, 48], [100, 48], [66, 72], [57, 90], [66, 98], [66, 108], [90, 39], [112, 41]); C.sign([67, 22], [56, 56], [67, 78]);
     C.post(56, 6, 'The Shipyard, groves 51 to 59. North: grove 50 and the Tourist District.'); C.post(67, 30, 'East: grove 53, the coating dock. Look for the ship in the bubble.'); C.post(4, 50, 'West: the lower lawless groves. The yard answers for nothing beyond this bridge.'); C.post(56, 98, 'South: the Waterside District, groves 60 to 69.');
 

@@ -17,7 +17,7 @@ window.SHIPROOMS = (() => {
   // the tiles as they are now: walls, floors, furniture, doors that are still nailed shut
   function tilesOf(pl) {
     const { w, h } = S.PLACES[pl], N = PLAN[pl], t = new Uint8Array(w * h).fill(T.WALL), rect = (x, y, a, b, v) => { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) if (i >= 0 && j >= 0 && i < w && j < h) t[j * w + i] = v; }; for (const q of N.halls) rect(...q, T.FLOOR);
-    for (const id of N.rooms) { const R = S.ROOMS[id]; rect(...R.at, T.FLOOR); } if (N.nooks) rect(1, 4, 44, 6, T.FLOOR); for (const [x, y, id] of N.gaps) rect(x, y, 1, 2, areaOf(id).built === false ? T.WALL : T.FLOOR); for (const [x, y] of N.outs || []) rect(x, y, 2, 1, T.FLOOR);
+    for (const id of N.rooms) { const R = S.ROOMS[id]; rect(...R.at, areaOf(id).built === false ? T.HULL : T.FLOOR); } if (N.nooks) rect(1, 4, 44, 6, T.FLOOR); for (const [x, y, id] of N.gaps) rect(x, y, 1, 2, areaOf(id).built === false ? T.WALL : T.FLOOR); for (const [x, y] of N.outs || []) rect(x, y, 2, 1, T.FLOOR);
     if (N.nooks) for (const x of [9, 18, 27, 36]) rect(x, 4, 1, 5, T.HULL); if (N.down) rect(N.down[0], N.down[1], 2, 2, T.HULL);
     const put = (R) => { if (!R || !R.place) return; const m = C.solid(R, R.items); for (let j = 0; j < R.h; j++) for (let i = 0; i < R.w; i++) if (m[j * R.w + i] && t[(R.y + j) * w + R.x + i] === T.FLOOR) t[(R.y + j) * w + R.x + i] = T.HULL; }; for (const id of N.rooms) { const R = areaOf(id); if (R.built !== false) put({ ...R, shut: [], inside: null }); } for (const q of nooksOf(pl)) if (q.pid) put(areaOf('nook:' + q.pid)); return t;
   }
@@ -124,14 +124,14 @@ window.SHIPROOMS = (() => {
   // ================= the places =================
   for (const pl of Object.keys(PLAN)) {
     const { w, h, name } = S.PLACES[pl], N = PLAN[pl]; PLACES.add({ id: pl, name, make: () => {
-      const D = { w, h, tiles: tilesOf(pl), spawn: pl === 'ship-cabin' ? mid(12.5, 14) : mid(N.up[0] + 1.5, N.up[1] - 2), props: propsOf(pl), obstacles: [], folk: [], room: true, ship: true, zoneAt: null,
+      const D = { w, h, tiles: tilesOf(pl), spawn: pl === 'ship-cabin' ? mid(12.5, 14) : mid(N.up[0] + 1.5, N.up[1] - 2), props: propsOf(pl), obstacles: [], folk: [], room: true, ship: true, sealed: 0,
         *steps() { const c = document.createElement('canvas'); c.width = w * TS; c.height = h * TS; const g = c.getContext('2d', { willReadFrequently: false }); yield* shellSteps(g, pl); yield; yield* floorsSteps(g, pl); yield; this.ready = { c, S: scene(pl), stamp: CREWSHIP.stamp }; },
         paint(g) { let q = this.ready; this.ready = null; if (!q || q.stamp !== CREWSHIP.stamp) { for (const _ of this.steps()); q = this.ready; this.ready = null; } if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = q.S; this.drawn = CREWSHIP.stamp; } };
       const at = pl === 'ship-mid' ? areaOf('arms').items.find((i) => i.k === 'dummy') : null; if (at) D.dummy = { x: (1 + at.x) * TS + 8, y: (35 + at.y) * TS + 12 }; return D; } });
   }
   // doors between the decks. The ones toward the main deck are in ship-deck.js
   const step = (id, from, x, y, to, at, w1, h1, ax, ay, face) => PLACES.door({ id, from, to, at, ...mid(x, y), w: w1, h: h1, walk: true, label: '', arrive: { ...mid(ax, ay), face } }), HALF = PI / 2;
-  PLACES.door({ id: 'mid-down', from: 'ship-mid', to: 'ship-low', at: 'low-up', x: 24 * TS, y: 34 * TS + 6, w: 30, h: 16, label: 'Go down to the lower deck', look: 'house', arrive: { ...mid(22, 36.6), face: HALF } }); step('low-up', 'ship-low', 22.5, 30.2, 'ship-mid', 'mid-down', 62, 10, 22.5, 27.4, -HALF);
+  PLACES.door({ id: 'mid-down', from: 'ship-mid', to: 'ship-low', at: 'low-up', x: 24 * TS, y: 34 * TS + 6, w: 30, h: 16, label: 'Go down to the lower deck', look: 'house', arrive: { x: 376, y: 576, face: HALF } }); step('low-up', 'ship-low', 22.5, 30.2, 'ship-mid', 'mid-down', 62, 10, 22.5, 27.4, -HALF);
 
   // the record has changed: the places that are already built take the new shape. parts = what is different. Returns the places that somebody may be standing in right now
   // here = the places that somebody can see right now: only those are painted at once, the others when somebody goes there

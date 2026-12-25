@@ -32,9 +32,12 @@ window.SHOPS = (() => {
       rotate: ['cutlass', 'daggers', 'greatsword', 'saber', 'officercutlass', 'finekatana', 'temperedgreat', 'fangs', 'masterkatana'] },
     weapon: { name: 'Weapon Shop', sells: 'Guns, polearms and fists', icon: 'bomb', slots: 5, always: ['pistol'], legends: true,
       rotate: ['rifle', 'slingshot', 'staff', 'spear', 'knuckles', 'cutlass', 'brass', 'ironstaff', 'steelspear', 'finepistol', 'gauntlets', 'longrifle'] },
-    medical: { name: 'Medical Shop', sells: 'Remedies and bandages', icon: 'medkit', slots: 2, always: ['medkit', 'antidote'], rotate: ['stamtonic', 'herbtea', 'bigmedkit', 'medal'] },
-    general: { name: 'General Store', sells: 'Food and supplies', icon: 'bag', slots: 5, always: ['riceball', 'stamtonic'], rotate: ['biscuit', 'bonemeat', 'smoke', 'repairkit', 'driedfish', 'salt', 'goggles', 'ironring', 'compass', 'shell'] },
-    materials: { name: 'Materials Dealer', sells: 'Wood, iron and salt', icon: 'wood', slots: 2, always: ['scrap', 'driftwood'], rotate: ['salt', 'repairkit', 'seaglass'] },
+    medical: { name: 'Medical Shop', sells: 'Remedies and bandages', icon: 'medkit', slots: 2, always: ['medkit', 'antidote', 'herbs'], rotate: ['stamtonic', 'herbtea', 'bigmedkit', 'medal'] },
+    general: { name: 'General Store', sells: 'Food and supplies', icon: 'bag', slots: 8, always: ['riceball', 'stamtonic', 'rice'], rotate: ['seafish', 'rawmeat', 'greens', 'spice', 'biscuit', 'bonemeat', 'smoke', 'repairkit', 'driedfish', 'salt', 'goggles', 'ironring', 'compass', 'shell'] },
+    materials: { name: 'Materials Dealer', sells: 'Wood, iron and salt', icon: 'wood', slots: 4, always: ['scrap', 'driftwood'], rotate: ['plank', 'nails', 'rope', 'ironingot', 'copper', 'salt', 'repairkit', 'seaglass'] },
+    // the shipyard sells what a ship is made of; the tinker of the lawless groves sells what somebody else's ship was made of, and once in a long while something nobody can explain
+    chandler: { name: 'Ship Chandler', sells: 'Everything a ship is made of', icon: 'wood', look: 'materials', slots: 6, always: ['driftwood', 'plank', 'nails', 'rope', 'sailcloth'], rotate: ['ironingot', 'copper', 'bronzefit', 'leather', 'pitch', 'scrap', 'salt', 'steelplate', 'glass', 'skhide', 'skbone'] },
+    black: { name: 'Black Market', sells: 'No questions, no receipts', icon: 'wood', look: 'materials', slots: 4, always: ['scrap'], rotate: ['copper', 'leather', 'ironingot', 'nails', 'steelplate', 'glass', 'skscale', 'skhide', 'wapometal', 'skfang', 'adamlog', 'adamplank', 'seaprism'] },
     clothing: { name: 'Clothing Shop', sells: 'Clothes, armour and accessories', icon: 'shirt', slots: 6, always: ['trousers'],
       rotate: ['bandana', 'goggles', 'shirt', 'vest', 'tunic', 'greaves', 'ironring', 'jacket', 'boots', 'tricorn', 'piratecoat', 'ironhelm', 'irongreaves', 'gullfeather', 'reinforced', 'ironarmor'] },
   };
@@ -46,7 +49,10 @@ window.SHOPS = (() => {
     // food and remedies
     riceball: 15, biscuit: 10, driedfish: 30, bonemeat: 90, stamtonic: 40, medkit: 50, antidote: 30, herbtea: 110, bigmedkit: 240, smoke: 60, repairkit: 90,
     // materials
-    scrap: 12, driftwood: 18, salt: 8,
+    scrap: 12, driftwood: 18, salt: 8, plank: 28, nails: 12, rope: 24, sailcloth: 36, ironingot: 44, copper: 48, bronzefit: 58, leather: 42, pitch: 26, glass: 68, steelplate: 125,
+    skhide: 720, skbone: 780, skscale: 640, skfang: 2100, wapometal: 9800, adamplank: 12800, adamlog: 36000, seaprism: 23000,
+    // ingredients
+    rice: 10, seafish: 18, rawmeat: 28, greens: 12, herbs: 24, spice: 34,
     // blades
     cutlass: 220, katana: 240, daggers: 200, greatsword: 320, saber: 780, officercutlass: 720, fangs: 2200, finekatana: 2600, temperedgreat: 2800, masterkatana: 9500,
     // other weapons
@@ -130,7 +136,7 @@ window.SHOPS = (() => {
   // everything that can be wrong in the tables, in words
   function check() {
     const bad = [], D = DB(), ok = (v, t) => { if (!v) bad.push(t); };
-    for (const [k, C] of Object.entries(CATEGORIES)) { for (const id of [...C.always, ...C.rotate]) { ok(D[id], `${k}: ${id} is not an item`); ok(PRICE[id] > 0, `${k}: ${id} has no price`); if (D[id]) ok(!['legendary', 'mythical'].includes(D[id].rarity) && !Object.values(LEGENDS).some((g) => g.item === id), `${k}: ${id} is a weapon with a name, it belongs in LEGENDS`); } ok(new Set([...C.always, ...C.rotate]).size === C.always.length + C.rotate.length, `${k}: something is written twice`); }
+    for (const [k, C] of Object.entries(CATEGORIES)) { for (const id of [...C.always, ...C.rotate]) { ok(D[id], `${k}: ${id} is not an item`); ok(PRICE[id] > 0, `${k}: ${id} has no price`); if (D[id]) ok(!(D[id].cat === 'weapon' && ['legendary', 'mythical'].includes(D[id].rarity)) && !Object.values(LEGENDS).some((g) => g.item === id), `${k}: ${id} is a weapon with a name, it belongs in LEGENDS`); } ok(new Set([...C.always, ...C.rotate]).size === C.always.length + C.rotate.length, `${k}: something is written twice`); }
     for (const [k, g] of Object.entries(LEGENDS)) { const d = D[g.item]; ok(d && d.cat === 'weapon', `${k}: ${g.item} is not a weapon`); ok(d && ['legendary', 'mythical'].includes(d.rarity), `${k}: it must be legendary or mythical`); ok(g.price > 0, `${k}: no price`); ok(g.need.length, `${k}: nothing keeps it from being sold`); ok(CATEGORIES[g.category] && CATEGORIES[g.category].legends, `${k}: its shop does not sell legends`); }
     return bad;
   }

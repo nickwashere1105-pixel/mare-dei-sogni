@@ -32,7 +32,9 @@ window.SHIPBERTH = (() => {
     else { S1 = new Sheet(34, 36); for (let j = 0; j < 24; j++) for (let i = 0; i < 4; i++) S1.tone(15 + i, 11 + j, D, .7 - i * .1); box(3, 4, 28, 13, W, .84, 12); for (const y of [7, 10, 13]) S1.rect(7, y, 20 - (y % 4) * 3, 1, D[1]); o = [17, 34]; } S1.line(LINE); return (PICS[name] = { c: S1.canvas(), ox: o[0], oy: o[1] }); }
   // the three things that wait for somebody who looks twice
   function found(g, pr, x, y) { const k = pr.find.look, R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); }; if (k === 'beam') { R(-19, -7, 38, 9, '#2a1e32'); R(-18, -6, 36, 7, '#d8bf90'); R(-18, -6, 36, 2, '#fff4d8'); R(-18, 0, 36, 1, '#a88a5a'); R(-10, -4, 12, 1, '#b89a68'); R(6, -2, 9, 1, '#b89a68'); } else if (k === 'plate') { R(-9, -9, 18, 12, '#2a1e32'); R(-8, -8, 16, 5, '#e4d8fa'); R(-8, -3, 16, 5, '#9a88c8'); R(-4, -6, 7, 1, '#ffffff'); } else { R(-10, -13, 20, 15, '#2a1e32'); R(-9, -12, 18, 13, '#a87a50'); R(-9, -12, 18, 2, '#d8a870'); R(-9, -5, 18, 1, '#6a4430'); R(-3, -10, 6, 4, '#ecd9b0'); } }
-  return { SPOT, here, draw, moor, renew, pic, props, found };
+  // F = one line of FINDS. It is seen only by whoever has not taken it yet, and only when the story allows it
+  const once = (F) => ({ kind: 'find', find: F, x: F.x * TS + 8, y: F.y * TS + 8, r: 0, get label() { const f = window.GAME && GAME.WORLD.flags; return f && !f[F.id] && (!F.need || f[F.need.flag]) ? F.label : null; } });
+  return { SPOT, here, draw, moor, renew, pic, props, found, once };
 })();
 PLACES.door({ id: 'yard-ramp', from: 'sab-yard', to: 'ship-deck', at: 'deck-ramp', x: 416, y: 1668, w: 30, h: 9, walk: true, label: '', arrive: { x: 416, y: 1712, face: Math.PI / 2 } });
 PLACES.door({ id: 'deck-ramp', from: 'ship-deck', to: 'sab-yard', at: 'yard-ramp', x: 770, y: 592, w: 14, h: 32, walk: true, label: '', arrive: { x: 660, y: 592, face: Math.PI } });
