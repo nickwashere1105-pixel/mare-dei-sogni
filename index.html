@@ -169,7 +169,7 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 </style>
-<link rel="stylesheet" href="ui.css?v=d6302fac">
+<link rel="stylesheet" href="ui.css?v=688c605a">
 </head>
 <body>
 <canvas id="bg"></canvas>
@@ -210,14 +210,14 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
   <div id="journey"></div>
 </div>
 <div id="rotate"><div>Turn your phone sideways.<br>The character creator is made for a wide screen.</div></div>
-<script src="data.js?v=d6302fac"></script>
-<script src="anims.js?v=d6302fac"></script>
-<script src="wear.js?v=d6302fac"></script>
-<script src="sprite.js?v=d6302fac"></script>
-<script src="chunk.js?v=d6302fac"></script>
-<script src="wear-art.js?v=d6302fac"></script>
-<script src="bust.js?v=d6302fac"></script>
-<script src="creator.js?v=d6302fac"></script>
+<script src="data.js?v=688c605a"></script>
+<script src="anims.js?v=688c605a"></script>
+<script src="wear.js?v=688c605a"></script>
+<script src="sprite.js?v=688c605a"></script>
+<script src="chunk.js?v=688c605a"></script>
+<script src="wear-art.js?v=688c605a"></script>
+<script src="bust.js?v=688c605a"></script>
+<script src="creator.js?v=688c605a"></script>
 <script>
 // while you make your pirate, the browser already fetches the files of the game: it opens at once
 addEventListener('load', () => setTimeout(() => fetch('game.html').then((r) => r.text()).then((t) => { for (const m of t.matchAll(/(?:src|href)="([^"]+\.(?:js|css)[^"]*)"/g)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = m[1]; document.head.appendChild(l); } }).catch(() => {}), 800));
