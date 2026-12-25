@@ -1,3 +1,3 @@
 # Big figures of the menus (draft, waiting for Nick)
 
-One layer per part on a fixed 200x262 sheet. `python3 render.py` writes woman.png (needs Pillow and numpy). The man is being redrawn in this style (the first one is in the history). Not wired into the game yet.
+`portrait.py` is the current style (1990s Japanese game portraits: 1px lines, flat cel tones, every point placed by hand), 128x140. `python3 portrait.py` writes woman.png (needs Pillow). `woman.py`, `px.py`, `render.py` are the earlier attempt Nick did not take. Not wired into the game yet.
