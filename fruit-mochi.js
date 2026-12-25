@@ -72,8 +72,8 @@
       g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
     }
   }
-  // a small lump of mochi with its black line: drips and what flies off a blow
-  const lump = (g, x, y, big) => { x = even(x); y = even(y); const w = big ? 6 : 4; g.fillStyle = INK; g.fillRect(x - 2, y, w + 4, w - 2); g.fillRect(x, y - 2, w, w + 2); g.fillStyle = TONE[1]; g.fillRect(x, y, w, w - 2); g.fillStyle = TONE[0]; g.fillRect(x, y, 2, 2); g.fillStyle = TONE[2]; g.fillRect(x + w - 2, y + w - 4, 2, 2); };
+  // a small lump of mochi that has left the body: its edge is in its own colour, not the black of a limb
+  const lump = (g, x, y, big) => { x = even(x); y = even(y); const w = big ? 6 : 4; g.fillStyle = TONE[3]; g.fillRect(x - 2, y, w + 4, w - 2); g.fillRect(x, y - 2, w, w + 2); g.fillStyle = TONE[1]; g.fillRect(x, y, w, w - 2); g.fillStyle = TONE[0]; g.fillRect(x, y, 2, 2); g.fillStyle = TONE[2]; g.fillRect(x + w - 2, y + w - 4, 2, 2); };
   // what flies off when it lands: lumps of dough, flattened where they stick
   function extras(g, ex, ey, a, D, k) {
     if (!D.burst) return;
