@@ -128,7 +128,7 @@ window.ITEMS = (() => {
     C('smoke', 'Smoke Star', 'common', 'A sniper’s pellet packed with soot and pepper.', 'Enemies nearby lose track of you for 5 s.', { kind: 'smoke', time: 0.3, dur: 5, radius: 130, cooldown: 8 }, ['bomb']),
   );
   // ---------- Devil Fruits (powers and numbers are in combat-data.js) ----------
-  for (const f of Object.values(window.COMBAT.FRUITS)) LIST.push(C('fruit_' + f.id, f.name, f.rarity, f.desc, `${f.type}. Eat it to gain its power for good: ${f.moves.map((m) => m.name).join(', ') || f.room.title}. ${f.passive} One per life: a second fruit would kill you, and you will never swim again.`, { kind: 'fruit', fruit: f.id, time: 1.4 }, ['fruit_' + f.id, { c: f.color, d: f.dark }], { stack: 1, weight: 0.3 }));
+  for (const f of Object.values(window.COMBAT.FRUITS)) LIST.push(C('fruit_' + f.id, f.name, f.rarity, f.desc, `${f.type}. Eat it to gain its power for good: ${[...(f.room ? [f.room.title] : []), ...f.moves.map((m) => m.name)].join(', ')}. ${f.passive} One per life: a second fruit would kill you, and you will never swim again.`, { kind: 'fruit', fruit: f.id, time: 1.4 }, ['fruit_' + f.id, { c: f.color, d: f.dark }], { stack: 1, weight: 0.3 }));
   // ---------- materials / quest / misc ----------
   const M = (id, name, cat, rarity, desc, icon, extra = {}) => ({ id, name, cat, rarity, desc, icon, stack: cat === 'material' ? 999 : 1, weight: cat === 'material' ? 0.1 : 0.1, ...extra });
   LIST.push(

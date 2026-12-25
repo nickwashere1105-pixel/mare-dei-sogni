@@ -361,6 +361,7 @@ window.PX = (() => {
     const armW = o.limbs ? Math.max(3, L.aw) : L.aw;
     const sleeveLen = O ? O.body.sleeve : { shirt: 4, vest: 0, jacket: 99, coat: 99, tunic: 5, wrap: 0, rags: 3, plate: 99, leather: 99 }[lk.clothes] ?? 4;
     // an open hand, the palm toward where the arm points: four fingers up, the thumb ahead
+    const two = (x, y, a, c) => { const ca = Math.cos(a), sa = Math.sin(a), up = ca < 0 ? -1 : 1, tip = shade(c, .16), low = shade(c, -.24); for (const [f, u, q] of [[1, -1.6, low], [2, -1, low], [2, .8, c], [2, -.2, low], [3, .8, c], [3, -.2, low], [4, .8, c], [4, -.2, low], [5, .8, c], [5, -.2, low], [6, .8, tip]]) P(x + ca * f + sa * u * up, y + sa * f - ca * u * up, 1, 1, q); }; // two fingers out, the others closed
     const spread = (x, y, a, c) => { const ca = Math.cos(a), sa = Math.sin(a), up = Math.cos(a) < 0 ? -1 : 1, tip = shade(c, .16), low = shade(c, -.2); for (const [f, u, q] of [[1, 3.4, low], [1, 2.4, c], [1, -1.6, low], [2, 4.2, tip], [2, 3.2, c], [2, 2.2, c], [2, 1.2, c], [2, .2, c], [2, -.8, c], [2, -1.8, low], [3, .4, tip]]) P(x + ca * f + sa * u * up, y + sa * f - ca * u * up, 1, 1, q); };
     const drawArm = (sh, hd, dark) => {
       const len = Math.hypot(hd[0] - sh[0], hd[1] - sh[1]) || 1, ang = Math.atan2(hd[1] - sh[1], hd[0] - sh[0]);
@@ -382,7 +383,7 @@ window.PX = (() => {
       }
       if (!O && lk.clothes === 'wrap') P(hd[0] - 1, hd[1] - 2, armW + 1, 1, '#e0d4b8');
       if (o.limbs) { const f = armW + 2, fy = hd[1] - Math.ceil(armW / 2) - 1, light = shade(sk, 0.22); P(hd[0] - 2, fy, f, f, sk); P(hd[0] - 1, fy, f - 1, 1, light); P(hd[0] - 2, fy + f - 1, f, 1, shade(sk, -0.22)); for (let i = 1; i < f - 1; i += 2) P(hd[0] - 3 + f, fy + i, 1, 1, shade(sk, -0.4)); P(hd[0] - 2, fy + f - 2, 2, 1, shade(sk, -0.3)); } // a closed fist, thumb below
-      else { P(hd[0] - 1, hd[1] - 1, armW + 1, armW, sk); if (k) WA.hand(k, hd[0], hd[1], ang, right, dark); if ((right ? ps.openR : ps.openL) > .5) spread(hd[0], hd[1], ang, O && O.gloves[0] ? O.gloves[0].c : sk); }
+      else { P(hd[0] - 1, hd[1] - 1, armW + 1, armW, sk); if (k) WA.hand(k, hd[0], hd[1], ang, right, dark); if ((right ? ps.openR : ps.openL) > .5) spread(hd[0], hd[1], ang, O && O.gloves[0] ? O.gloves[0].c : sk); else if ((right ? ps.twoR : ps.twoL) > .5) two(hd[0], hd[1], ang, O && O.gloves[0] ? O.gloves[0].c : sk); }
     };
     const arms = k && WA.armed(O, kind), held = (hx1, hy1, a, other) => (arms ? WA.weapon(kind, hx1, hy1, a, other, arms, back) : weapon(kind, hx1, hy1, a, other, s.blades)); // the weapon in the hand: the very one that is equipped
     if (side && !(PB && ps.l)) drawArm(shL, lh, true);
@@ -664,6 +665,7 @@ window.PX = (() => {
   const PAL = { c: '#8a5a32', d: '#4a2e1a', k: '#1a1410', g: '#d8b04a', G: '#9a7428', w: '#efe6d0', r: '#c0392b', R: '#7a1e1a', b: '#5a8ac8', B: '#2a4a7a', n: '#8a5a32', N: '#4a2e1a', s: '#c8ccd4', S: '#7a7e88', e: '#4a9a4a', o: '#e08a2a', y: '#f0d040', p: '#e0cc98', t: '#f8ecd4' };
   const ICONS = {
     heart: ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', 'krrrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....'],
+    shambles: ['.kkkk....', 'k....k...', 'k...kkk..', 'k....k...', '.........', '...w....w', '..www...w', '...w....w', '....wwww.'],
     wind: ['.........', '..bbbbb..', '.......b.', 'bbbbbbbb.', '.........', 'bbbbbbbbb', '........b', '..bbbbbb.', '.........'],
     fist: ['..kkkk...', '.kppppk..', 'kpkpkppk.', 'kpkpkppk.', 'kppppppk.', 'kpppppk..', '.kpppk...', '.kpppk...', '.kkkkk...'],
     boot: ['...kkkk..', '...knnk..', '...knnk..', '...knnk..', '...knnk..', '..knnnk..', '.knnnnkk.', 'knnnnnnnk', 'kkkkkkkkk'],

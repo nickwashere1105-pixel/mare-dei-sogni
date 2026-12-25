@@ -49,5 +49,5 @@ window.NAV = (() => {
     let i = a, best = null; for (let s = 0; s < (plain ? 1 : 9) && i !== g; s++) { let k0 = -1, v = F[i]; for (let k = 0; k < 8; k++) if (links[i] & (1 << k)) { const q = F[i + D8[k][1] * w + D8[k][0]]; if (q < v) { v = q; k0 = k; } } if (k0 < 0) break; i += D8[k0][1] * w + D8[k0][0]; const p = spot(i, r); if (!best || wide(x, y, p.x, p.y, r)) best = p; else break; }
     return best && { ...best, straight: false };
   }
-  return { use, next, road, wide, snap, field, stats, FAR, get grid() { return G; }, get kept() { return GRIDS.reduce((n, g) => n + (g ? g.fields.size : 0), 0); } };
+  return { use, forget: () => { GRIDS[0] = GRIDS[1] = null; } /* something has been moved: same number of things, another map */, next, road, wide, snap, field, stats, FAR, get grid() { return G; }, get kept() { return GRIDS.reduce((n, g) => n + (g ? g.fields.size : 0), 0); } };
 })();

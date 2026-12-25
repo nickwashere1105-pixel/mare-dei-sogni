@@ -306,7 +306,7 @@
     if (isFull() && P.room) { setForm('hybrid'); toast('A dragon does not fit in here: you are back in the Hybrid Form.'); } AZURE.BL.length = BURN.length = 0; p.ride = null;
     PLACE = P; MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
     paintPlace(P); ground = P.ground;
-    swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
+    shClear(); shHome(P.breaks); swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
     for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); roomSet(false); roomsAgain(); BUBBLES.reset(); hitStop = shake = 0;
     for (const e of enemies) e.alive = false; enemies.length = 0; if (!NET.online) spawnAll(); /* in a room the book of the crew says who runs the enemies here: see arrived() */
@@ -555,6 +555,7 @@
     if (st.stun && t.state !== 'parried') { t.state = 'stagger'; t.t = 0; t.atk = null; t.stunFor = st.stun * big; if (st.ice) t.iceT = st.stun * big; }
   }
   function applyHit(t, dmg, stag, kb, ang, by, st) {
+    if (t.sh && !t.sh.done) { stag = kb = 0; st = null; dmg = Math.min(dmg, Math.max(0, t.hp - 1)); if (!t.def.figure) { const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + dmg; t.hp -= dmg; return; } } // between two places nobody falls
     if (t.def.figure) return MINDOF(t).hit(t, dmg, stag, kb, ang, by, st);
     const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + Math.min(dmg, Math.max(0, t.hp)); t.hp -= dmg; t.flinch = 0.16; t.flinchA = ang; applyStatus(t, st, by);
     if (by !== t.tg && (t.state === 'idle' || Math.random() < COMBAT.ONLINE.aggroOnHit)) { t.tg = by; t.tgT = 0; } t.sore = t.def.detect ? MIND.sore : 0; // whoever was at peace turns to the one who hurt them (not who notices nobody at all, like the Hanging Drum)
@@ -704,11 +705,12 @@
         break;
       }
       case 'attack': {
-        const m = p.move, T = moveTotal(m); if (m.parts) (AZURE.MOVES[m.clip] || m.az ? AZURE : DRAGON.MOVES[m.clip] ? DRAGON : SEIRYU.MOVES[m.clip] ? SEIRYU : QUAKE.MOVES[m.clip] ? QUAKE : ROOM.MOVES[m.clip] ? ROOM : HYB.MOVES[m.clip] ? HYB : NEKO.MOVES[m.clip] ? NEKO : NIKA.MOVES[m.clip] ? NIKA : SNAKE.MOVES[m.clip] ? SNAKE : BOUND.MOVES[m.clip] ? BOUND : RUBBER.MOVES[m.clip] ? RUBBER : BARA).tick(p, m, dt, BG);
+        const m = p.move, T = moveTotal(m); if (m.parts) (AZURE.MOVES[m.clip] || m.az ? AZURE : DRAGON.MOVES[m.clip] ? DRAGON : SEIRYU.MOVES[m.clip] ? SEIRYU : QUAKE.MOVES[m.clip] ? QUAKE : ROOM.MOVES[m.clip] ? ROOM : SHAMBLES.MOVES[m.clip] ? SHAMBLES : HYB.MOVES[m.clip] ? HYB : NEKO.MOVES[m.clip] ? NEKO : NIKA.MOVES[m.clip] ? NIKA : SNAKE.MOVES[m.clip] ? SNAKE : BOUND.MOVES[m.clip] ? BOUND : RUBBER.MOVES[m.clip] ? RUBBER : BARA).tick(p, m, dt, BG);
+        if (m.parts === 'shambles' && p.t > SHAMBLES.CFG.swap + .07 && (IN.move().mag > .2 || p.buffer || IN.down('block'))) { p.state = 'move'; p.t = 0; p.move = null; break; } // you are there: go on
         p.blocking = false; if (m.parts === 'room' && p.t > m.wu + .14 && (IN.move().mag > .2 || p.buffer || IN.down('block') || p.t > m.wu + m.act + .05)) { p.state = 'move'; p.t = 0; p.move = null; break; } // the space is open: whatever you want to do next, you can
         p.vx *= 0.8; p.vy *= 0.8; if (m.step) { const d = stepAt(m, p.t) - stepAt(m, p.t - dt); if (d > 0) collide(p, p.x + Math.cos(p.face) * d, p.y + Math.sin(p.face) * d); }
         if (p.t < m.wu) { // wind-up: slight turn toward lock target
-          if (p.lock) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
+          if (p.lock && m.parts !== 'shambles') p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
         } else if (p.t < m.wu + m.act) {
           if (m.lunge && m.step == null) { if (!m.first && !m.ranged && !m.none && !m.parts && (!m.fruit || m.radius || m.range)) { m.first = 1; attackHits(m); } /* before the leap: who stands against you must not be jumped over */ const sp = m.lunge / m.act; if (m.safe) p.invuln = Math.max(p.invuln, 0.05); collide(p, p.x + Math.cos(p.face) * sp * dt, p.y + Math.sin(p.face) * sp * dt); }
           if (m.ranged) { if (!m.fired) { m.fired = true; fireProjectile(m); } }
@@ -813,6 +815,68 @@
     const q = p.room; if (!q || q.k !== 'close' || q.t > .44 || p.state !== 'move' || p.blocking || p.swim) return null; const t = q.t, bare = kind === 'unarmed' || kind === 'knuckles', out = clamp(t / .07, 0, 1), k = clamp((t - .15) / .12, 0, 1), e = k * k * (3 - 2 * k), w = Math.min(out, clamp((.44 - t) / .13, 0, 1));
     return { arm: bare ? 'r' : 'l', to: [12 - 9 * e, 2 + 3 * e], open: t < .22 ? 1 : 0, w, lean: 1 - 2 * e, crouch: 2 };
   }
+  // ----- Shambles, the exchange of the Ope Ope no Mi (pictures, times and sounds in shambles.js, numbers in COMBAT.SHAMBLES) -----
+  // The pirate asks, whoever runs the enemies of the place answers (shRule: ROOM, cooldown, who it is, and whether both of them fit where the other one stands) and says to everybody from where to where and in how long.
+  // Every machine then does the exchange by itself, both of them in the same step: SHX = the exchanges that are going on. q.sh / e.sh / o.sh = this body is in one. Nothing is spent before it has really happened
+  const SN = COMBAT.SHAMBLES, SHX = [], SHCD = new Map(); let shAsk = null, shSee = null, shSeeT = 0;
+  const shIs = (p) => p.state === 'attack' && p.move && p.move.clip === 'cast:shambles', shRoom = (q, x, y) => !!q.rm && !!q.ra && q.ra[0] === PLACE.id && Math.hypot(x - q.ra[1], y - q.ra[2]) <= ROOM.CFG.R;
+  const shThing = (o) => !!o && SN.things.includes(o.kind) && !o.gone && o.id != null && BREAKS[o.id] === o, shTall = (t) => (t.def ? (t.def.figure ? 62 : 46 * (t.def.sprite && t.def.sprite.race === 'titan' ? 1.4 : 1)) : 24);
+  // can this one be moved at all? null = yes, otherwise why not
+  function shWhy(t) { if (shThing(t)) return t.sh ? 'Somebody is moving that already' : null; if (!t.def || !t.alive) return 'Nothing to change places with'; if (t.sh) return 'Somebody is moving them already'; if (t.def.king) return 'Too big to move'; if (t.def.still || (t.def.figure && !t.def.boss)) return 'That does not move'; if (t.def.figure && !MINDOF(t).movable(t)) return 'Not now'; return null; }
+  // the spot nearest to (x, y) where a body of radius r fits, on the same ground. without = a thing that is about to leave
+  function shSpot(x, y, r, slack, without) { const s = PLACES.settle({ ...PLACE, obstacles: without ? obstacles.filter((o) => o !== without) : obstacles }, x, y, r); return s && Math.hypot(s.x - x, s.y - y) <= slack && PLACES.reach(PLACE, x, y, s.x, s.y) === 1 ? s : null; }
+  // where both of them would end up: { p, t }, or why it cannot be. (x, y) = where the pirate stands
+  function shEnds(q, x, y, t) {
+    if (!shRoom(q, x, y)) return 'You are outside your ROOM'; if (!shRoom(q, t.x, t.y)) return 'Outside your ROOM'; if (!PLACES.clear(PLACE, x, y, t.x, t.y)) return 'A wall is in the way'; const thing = !t.def, P = shSpot(t.x, t.y, player.r, 16, thing ? t : null), T = shSpot(x, y, t.r, SN.slack); if (!P || !T) return 'There is no room for it';
+    const B = PLACE.arena && PLACE.arena.box, inB = (s, m) => s.x > B.x0 + m && s.x < B.x1 - m && s.y > B.y0 + m && s.y < B.y1 - m; if (B && (inB(P, 0) !== inB({ x, y }, 0) || inB(T, 0) !== inB(t, 0) || (t.def && t.def.boss && !inB(T, 22)))) return 'It cannot leave this place';
+    if (thing && (props.some((o) => Math.hypot(o.x - T.x, o.y - T.y) < (o.r || 6) + t.r + 12) || PLACES.settle(PLACE, T.x, T.y, t.r) === null)) return 'Not in front of that'; return { p: [Math.round(P.x), Math.round(P.y)], t: [Math.round(T.x), Math.round(T.y)] };
+  }
+  // the one you would take: who you have locked on, otherwise the nearest in front of you, never behind. Enemies come before things
+  function shPick() {
+    const p = player, L = p.lock && p.lock.alive ? p.lock : null; if (L) return L; let best = null, bd = 1e9; const look = (t, cone, more) => { if (!shRoom(p, t.x, t.y)) return; const d = Math.hypot(t.x - p.x, t.y - p.y), a = angDiff(Math.atan2(t.y - p.y, t.x - p.x), p.face); if (d < 8 || a > cone) return; const v = d * (1 + a * 1.5) + more; if (v < bd) { bd = v; best = t; } };
+    for (const e of targets()) if (e.def && !shWhy(e)) look(e, SN.cone, 0); for (const o of BREAKS) if (shThing(o)) look(o, SN.coneThing, 70); return best;
+  }
+  const shKey = (q) => q.pid || q.u, shFull = () => { const F = COMBAT.FRUITS.ope; return F.moves[0].cd; };
+  function useShambles(a) {
+    const p = player, no = (t) => { floater(p.x, p.y - 58, t, '#8ab8e8'); SHAMBLES.SOUND.no(1); return false; }; if (shAsk || p.sh) return; if (!p.rm || !p.room || !ROOM.whole(p)) return no('Open your ROOM first'); if (p.fcd[0] > 0) return floater(p.x, p.y - 54, `${a.name}: ${Math.ceil(p.fcd[0])}s`, '#aaa');
+    const t = shPick(), why = t ? shWhy(t) : 'Nobody in front of you'; if (why) return no(why); const E = shEnds(p, p.x, p.y, t); if (typeof E === 'string') return no(E); if (!canAct()) return floater(p.x, p.y - 50, 'No stamina', '#d88a3a');
+    const lock = p.lock; p.lock = null; p.face = Math.atan2(t.y - p.y, t.x - p.x); const [wu, act, rec] = SHAMBLES.CFG.on; p.blocking = false; const ok = startMove('gear', { wu, act, rec, parts: 'shambles', clip: 'cast:shambles' }); p.lock = lock; if (!ok) return; p.vx = p.vy = 0; p.invuln = Math.max(p.invuln, SHAMBLES.CFG.swap + SN.safe); shSee = null;
+    shAsk = { t: 0, x: Math.round(p.x), y: Math.round(p.y) }; const m = t.def ? { i: t.id } : { o: t.id }; if (keeps()) { const r = shRule(0, { ...m, x: shAsk.x, y: shAsk.y }); if (r) { shNo(r); no(r); } } else askKeeper({ k: 'shb', ...m, x: shAsk.x, y: shAsk.y });
+  }
+  // it does not happen: the hand goes down and nothing is spent
+  function shNo() { shAsk = null; const p = player; if (shIs(p) && !p.sh) { p.state = 'move'; p.t = 0; p.move = null; p.invuln = 0; } }
+  // the one who runs this place decides. from = who asks (0 = me). Returns why not, or null
+  function shRule(from, m) {
+    const q = from ? mates.get(from) : player, t = m.o != null ? BREAKS[m.o | 0] : enemies.find((e) => e.id === m.i && e.alive); if (!q || !t) return 'Nothing to change places with'; if (q.state === 'dead' || q.fruit !== 'ope' || !q.rm) return 'Open your ROOM first'; if (SHX.some((s) => s.by === from && !s.done)) return 'Not yet';
+    if (from && performance.now() < (SHCD.get(shKey(q)) || 0)) return 'Not yet'; const why = shWhy(t); if (why) return why; let x = num(m.x, 0, WW, q.x), y = num(m.y, 0, WH, q.y); if (from && Math.hypot(x - q.tx, y - q.ty) > SN.lag) { x = q.tx; y = q.ty; } const E = shEnds(q, x, y, t); if (typeof E === 'string') return E;
+    const go = { ...(m.o != null ? { o: t.id } : { i: t.id }), a: [Math.round(x), Math.round(y)], b: [Math.round(t.x), Math.round(t.y)], p: E.p, q: E.t, d: from ? SHAMBLES.CFG.far : SHAMBLES.CFG.swap }; tell({ k: 'shgo', by: wire(from), ...go }); shGo(from, go); return null;
+  }
+  const shRest = (q) => { if (q && q !== player) SHCD.set(shKey(q), performance.now() + shFull() * 800); }; // a little less than the real one: mastery makes it shorter, and clocks are never quite the same
+  // it begins, on every machine. a, b = where they stand · p, q = where the pirate and the other one will stand
+  function shGo(by, m) {
+    const c = by ? mates.get(by) : player, t = m.o != null ? BREAKS[m.o | 0] : enemies.find((e) => e.id === m.i), pt = (v) => [num(v && v[0], 0, WW), num(v && v[1], 0, WH)], d = num(m.d, .05, .6, .16); if (by) shRest(c); if (!c || !t || (!by && !shAsk)) return; // I have given up, or I do not see who it is about
+    const s = { by, c, o: t, a: pt(m.a), b: pt(m.b), p: pt(m.p), q: pt(m.q), t: 0, swap: d, ha: 46 * (c.scale || (c.sprite && c.sprite.race === 'titan' ? 1.4 : 1)), hb: shTall(t), word: 1, seed: (m.a[0] + m.b[1]) | 0, done: false }; SHX.push(s); c.sh = t.sh = s; if (t.def) { t.vx = t.vy = 0; if (t.def.figure && keeps()) MINDOF(t).hold(t); } SHAMBLES.SOUND.press(shEar(s), d); if (!by) shAsk = null;
+  }
+  const shEar = (s) => clamp(1.15 - Math.min(Math.hypot(s.a[0] - player.x, s.a[1] - player.y), Math.hypot(s.b[0] - player.x, s.b[1] - player.y)) / 380, 0, 1);
+  function shPut(b, [x, y], from) { b.x = x; b.y = y; if (b.tx != null) { b.tx = x; b.ty = y; } b.vx = b.vy = 0; b.safe = b.way = null; b.wasX = x; b.wasY = y; b.shWas = { from, to: [x, y], until: performance.now() + 700 }; }
+  // a picture that was sent before the exchange: it still speaks of the old spot
+  const shOld = (b, x, y) => { if (b.sh && !b.sh.done) return true; const w = b.shWas; if (!w) return false; if (performance.now() > w.until) { b.shWas = null; return false; } return Math.hypot(x - w.from[0], y - w.from[1]) < Math.hypot(x - w.to[0], y - w.to[1]); };
+  // the moment itself. Both of them, or nobody
+  function shTurn(s) {
+    s.done = true; const { c, o: t, by } = s, thing = !t.def, run = keeps(), gone = thing ? !!t.gone : !t.alive, there = by ? mates.get(by) === c && c.state !== 'dead' : c.state !== 'dead'; if (gone || !there) { s.off = 1; if (!by) shNo(); return; }
+    shPut(c, s.p, s.a); if (thing) { if (t.hx == null) { t.hx = t.x; t.hy = t.y; } t.x = s.q[0]; t.y = s.q[1]; NAV.forget(); } else { shPut(t, s.q, s.b); if (t.def.figure) { if (run) MINDOF(t).moved(t); } else { t.state = 'stagger'; t.t = 0; t.stunFor = SN.stun; t.atk = null; t.face = Math.atan2(c.y - t.y, c.x - t.x); if (run) { t.tg = by; t.tgT = 0; t.sore = t.def.detect ? MIND.sore : 0; } } }
+    s.a = s.p.slice(); s.b = s.q.slice(); SHAMBLES.SOUND.turn(shEar(s)); shake = Math.max(shake, 2.4 * shEar(s));
+    if (!by) { const p = player, F = COMBAT.FRUITS.ope, a = F.moves[0]; lastPos = null; spend(a.stam); p.fcd[0] = cooldownOf(F, a); p.t = Math.max(p.t, SHAMBLES.CFG.swap); p.face = Math.atan2(t.y - p.y, t.x - p.x); p.invuln = Math.max(p.invuln, SN.safe); train('ope', 2); complete('power'); save(); }
+  }
+  function shTick(dt) {
+    const p = player; if (shAsk) { shAsk.t += dt; if (!shIs(p) || shAsk.t > 1) { const late = shAsk.t > 1; shNo(); if (late) floater(p.x, p.y - 58, 'No answer', '#8ab8e8'); } else p.t = Math.min(p.t, SHAMBLES.CFG.swap - .02); } // the hand waits for the answer of a friend's machine
+    if (p.sh && !p.sh.done && shIs(p)) { p.t = Math.min(p.t, SHAMBLES.CFG.swap - .005); p.vx = p.vy = 0; }
+    for (let i = SHX.length - 1; i >= 0; i--) { const s = SHX[i]; s.t += dt; if (!s.done && s.t >= s.swap - 1e-6) shTurn(s); if (s.off || s.t > s.swap + .66) { SHX.splice(i, 1); if (s.c.sh === s) s.c.sh = null; if (s.o.sh === s) s.o.sh = null; } }
+    if ((shSeeT -= dt) <= 0) { shSeeT = .1; shSee = null; if (p.fruit === 'ope' && p.rm && p.state === 'move' && !(p.fcd[0] > 0) && !shAsk && ROOM.whole(p) && shRoom(p, p.x, p.y)) { const t = shPick(); if (t && !shWhy(t) && typeof shEnds(p, p.x, p.y, t) !== 'string') shSee = t; } }
+  }
+  function shClear() { for (const s of SHX) { s.c.sh = null; s.o.sh = null; } SHX.length = 0; shAsk = shSee = null; }
+  const shHome = (L) => { for (const o of L) if (o.hx != null) { o.x = o.hx; o.y = o.hy; o.hx = o.hy = null; } }; // things go back where they belong when nobody looks
+  const shApart = (b) => (b.sh && !b.sh.off ? SHAMBLES.broken(b.sh) : 0);
   // ----- the two quests of Gear 4 (numbers in COMBAT.UNLOCK): The Weight of Haki (Old Morrow, Bounceman) and The Uncatchable (Sister Wren, Snakeman) -----
   // TRIAL = what is going on in the ring: q = whose trial, list = the opponents, loan = a form lent for the training, until = the clock of Muscle control
   const UQ = COMBAT.UNLOCK.bounceman, UW = COMBAT.UNLOCK.snakeman, TRIAL = { until: 0, q: null, list: [], loan: null }, gRank = () => UQ.gear3.filter((n) => player.gx >= n).length, sRank = () => GEARBY.snakeman.ranks.filter((n) => player.sx >= n).length;
@@ -1031,7 +1095,7 @@
   function wardHit(e) { const p = player, G = GURA.resonance.guard, a = Math.atan2(e.y - p.y, e.x - p.x); if (p.dodgedBy === p.move) return; p.dodgedBy = p.move; setTimeout(() => { if (p.dodgedBy && p.dodgedBy.ward) p.dodgedBy = null; }, 500); p.counterT = COMBAT.EXTRA.counterTime; floater(p.x, p.y - 62, 'DISRUPTED', '#bfe0ff', true); if (e.def) { e.qk = performance.now(); damageTarget(e, { m: G.m, atk: quakeAtk(), stag: G.stag, knock: G.knock, type: 'ward', pierce: .35, quake: 1, fx: 1 }, a); } hitStop = .1; shake = Math.max(shake, 4); }
   // a wave or a blow reaches the things of the island. Only what is in COMBAT.OBJECTS reacts
   function shakeWorld(x, y, r0, r1, need, a = 0, half = 7, ys = .8) { let n = 0; for (const o of [...obstacles]) { const O = COMBAT.OBJECTS[o.kind]; if (!O) continue; const d = Math.hypot(o.x - x, (o.y - y) / ys); if (d + o.r < r0 || d - o.r > r1) continue; if (half < 3 && d > o.r + 8 && Math.abs(Math.atan2(Math.sin(Math.atan2(o.y - y, o.x - x) - a), Math.cos(Math.atan2(o.y - y, o.x - x) - a))) > half + .15) continue; if (O.react) { if (isQuake()) { if (!(performance.now() - (o.qs || -1e9) < 300) && O.react === 'crack' && qPower()) GIANT.rocks(o.x, o.y - 6, 4, .6); o.qs = performance.now(); } } else if (need >= O.need) { breakObj(o, a || Math.atan2(o.y - y, o.x - x)); n++; } else o.qs = performance.now(); } if (n) addCharge(GURA.charge.thing * Math.min(3, n) * (player.move && player.move.fed ? .3 : 1)); return n; }
-  function breakObj(o, a, far) { if (o.gone) return; const O = COMBAT.OBJECTS[o.kind], i = obstacles.indexOf(o); if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + O.back * 1000; EFX.push({ look: 'q_bits', x: o.x, y: o.y, a: a || 0, t: 0, dur: .9, r: 30, wood: o.kind !== 'ruin' && !O.stone, sd: o.id, c: '#fff', d: '#000' }); STEAM.dust(o.x, o.y, 6, .7); alarm(o.x, o.y); if (o.kind === 'ruin' || O.stone) GIANT.rocks(o.x, o.y, 9, .9, a); noise(.22, .17, o.kind === 'ruin' ? 260 : 900); tone(o.kind === 'ruin' ? 70 : 150, .14, 'square', .07, -50); if (far) return; tell({ k: 'brk', i: o.id, a: r3(a || 0) }); if (!o.lootAt || performance.now() > o.lootAt) { o.lootAt = performance.now() + 240000; if (O.coins[1] > 0) pickups.push({ x: o.x, y: o.y + 2, items: [], coins: O.coins[0] + Math.floor(Math.random() * (O.coins[1] - O.coins[0] + 1)), drop: true, fromEnemy: true }); } }
+  function breakObj(o, a, far) { if (o.gone || (o.sh && !o.sh.done && !far)) return; const O = COMBAT.OBJECTS[o.kind], i = obstacles.indexOf(o); if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + O.back * 1000; EFX.push({ look: 'q_bits', x: o.x, y: o.y, a: a || 0, t: 0, dur: .9, r: 30, wood: o.kind !== 'ruin' && !O.stone, sd: o.id, c: '#fff', d: '#000' }); STEAM.dust(o.x, o.y, 6, .7); alarm(o.x, o.y); if (o.kind === 'ruin' || O.stone) GIANT.rocks(o.x, o.y, 9, .9, a); noise(.22, .17, o.kind === 'ruin' ? 260 : 900); tone(o.kind === 'ruin' ? 70 : 150, .14, 'square', .07, -50); if (far) return; tell({ k: 'brk', i: o.id, a: r3(a || 0) }); if (!o.lootAt || performance.now() > o.lootAt) { o.lootAt = performance.now() + 240000; if (O.coins[1] > 0) pickups.push({ x: o.x, y: o.y + 2, items: [], coins: O.coins[0] + Math.floor(Math.random() * (O.coins[1] - O.coins[0] + 1)), drop: true, fromEnemy: true }); } }
   // what the waves of quake.js need from the world
   const WG = { targets: () => targets(1), waveHit: (t, w, f, a) => { if (w.look === 'sei') return seiWave(t, w); const m = w.m, p = player, weak = !t.def || t.def.weak, lv = w.lv || 0, C = GURA.charge, seen = p.hitSet; damageTarget(t, { ...m, m: f * C.power[lv], stag: m.stag * C.stagger[lv], knock: m.knock * (weak ? 1 : .42) * f }, a); p.hitSet = seen; t.qk = performance.now(); if (weak && t.def) t.qh = { t: performance.now(), h: w.big ? 26 : w.look === 'ground' ? 18 : 10 }; const big = w.big, now = performance.now(); if (!big) { PUFF(t.x - Math.cos(a) * 5, t.y - 22, 42, a); tell({ k: 'puff', x: Math.round(t.x), y: Math.round(t.y - 22), b: 42, a: r3(a) }); if (now - (WG.at || 0) > 70) { WG.at = now; noise(.2, .16, 260); tone(60, .25, 'sine', .14, -14); } } hitStop = Math.max(hitStop, big ? .2 : .07); if (p2king()) kingSpark(t); addCharge((big ? C.punch : w.look === 'air' ? (w.n < 2 ? C.air : 3) : C.slam) * (lv ? .3 : 1)); },
     behind: (w, t) => { if (w.look === 'sei') return !PLACES.clear(PLACE, w.x, w.y, t.x, t.y); /* the pressure goes around rocks, not through walls */ if (w.look !== 'air') return false; if (!PLACES.clear(PLACE, w.x, w.y, t.x, t.y)) return true; const dx = t.x - w.x, dy = t.y - w.y, L = Math.hypot(dx, dy) || 1; return obstacles.some((o) => { if (o.kind !== 'rock' && o.kind !== 'ruin') return false; const u = ((o.x - w.x) * dx + (o.y - w.y) * dy) / L; return u > 8 && u < L - t.r && Math.abs((o.x - w.x) * dy - (o.y - w.y) * dx) / L < o.r * .7; }); },
@@ -1039,7 +1103,7 @@
   function useFruit(i) {
     const p = player, F = COMBAT.FRUITS[p.fruit]; if (!F) { floater(p.x, p.y - 54, 'You have no Devil Fruit', '#aaa'); return; }
     const a = movesOf(F)[i]; if (!a) { floater(p.x, p.y - 54, 'No technique on this key yet', '#aaa'); return; } if (a.hlv && a.hlv > hybLv()) { floater(p.x, p.y - 54, `${a.short}: Hybrid mastery ${a.hlv}`, '#c8a0a0'); return; } if (a.lv && a.lv > masteryLv(F.id)) { floater(p.x, p.y - 54, `${a.short}: ${mastOf(F.id).title || 'Leopard'} mastery ${a.lv}`, '#c8a0a0'); return; } if (a.rank && a.rank > nRank()) { floater(p.x, p.y - 54, `${a.short}: Gear 5 mastery rank ${a.rank}`, '#c8a0a0'); return; } if (a.parts === 'gigant' && p.gig > 0) return;
-    if (p.fcd[i] > 0) { floater(p.x, p.y - 54, `${a.name}: ${Math.ceil(p.fcd[i])}s`, '#aaa'); return; } if (a.parts === 'bajrang' && p.gig > 0 && canAct()) ungiant(); // only when it really starts
+    if (a.swap) return useShambles(a); if (p.fcd[i] > 0) { floater(p.x, p.y - 54, `${a.name}: ${Math.ceil(p.fcd[i])}s`, '#aaa'); return; } if (a.parts === 'bajrang' && p.gig > 0 && canAct()) ungiant(); // only when it really starts
     if (startMove('fruit', i)) { p.fcd[i] = cooldownOf(F, a); save(); if (!a.cry) BG.cry(a.name + '!'); tone(200 + i * 60, 0.2, 'triangle', 0.05, 160); }
   }
   // the moment an ability goes off
@@ -1229,7 +1293,7 @@
   function kingFx(x, y) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r: HK.kingRadius, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
-    gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')').join(', ') || F.room.title + ' (' + keyOf('gear') + ')'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+    gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || F.room.title + ' (' + keyOf('gear') + ')'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
   }
   // the test chest: any fruit, as often as you like. The one-fruit rule still holds for fruits found in the world
   function testFruit(id) {
@@ -1419,6 +1483,7 @@
   }
   function walkHome(e, dt) { if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 14) { e.back = false; e.wm = false; e.wander = 1; return null; } const w = route(e, e.homeX, e.homeY, dt); if (!w) { e.back = false; e.homeX = e.x; e.homeY = e.y; return null; } e.wm = true; e.face = Math.atan2(w.y - e.y, w.x - e.x); return [Math.cos(e.face), Math.sin(e.face)]; }
   function updateEnemy(e, dt) {
+    if (e.sh && !e.sh.done && e.alive) { e.vx = e.vy = 0; e.flash = Math.max(0, e.flash - dt); return; } // the ROOM holds them still for a moment
     if (e.def.figure) return MINDOF(e).think(e, dt); // the Admiral (admiral.js) and the Sea Kings (ship-king.js) have a mind of their own
     const E = e.def; if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt; if (e.sore > 0) e.sore -= dt;
@@ -1604,12 +1669,12 @@
     if (ENCOUNTER.state !== 'idle') { ENCOUNTER.reset(); toast('Whoever held this fight together is gone: it starts again.'); tell({ k: 'say2', t: 'Whoever held this fight together is gone: it starts again.' }); } rescale();
   }
   // somebody has come to the place I run: how the encounter stands, and what is already broken (l = for so many milliseconds more)
-  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); ADMIRAL.welcome(id); } BREAKS.forEach((o, i) => { if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
+  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); ADMIRAL.welcome(id); } BREAKS.forEach((o, i) => { if (o.hx != null) whisper(id, { k: 'shob', i, x: o.x, y: o.y }); if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
 
   // ---- receiving: friends ----
   function readMate(q, d) {
     if (!d || typeof d !== 'object' || d.pl !== PLACE.id || !mates.has(q.id)) return; // it was written somewhere else
-    q.tx = num(d.x, 0, WW, q.tx); q.ty = num(d.y, 0, WH, q.ty); q.vx = num(d.vx, -400, 400); q.vy = num(d.vy, -400, 400); q.face = num(d.f, -7, 7);
+    if (shOld(q, num(d.x, 0, WW), num(d.y, 0, WH))) d = { ...d, x: q.tx, y: q.ty, vx: 0, vy: 0 }; q.tx = num(d.x, 0, WW, q.tx); q.ty = num(d.y, 0, WH, q.ty); q.vx = num(d.vx, -400, 400); q.vy = num(d.vy, -400, 400); q.face = num(d.f, -7, 7);
     if (!q.seen || Math.hypot(q.tx - q.x, q.ty - q.y) > 90) { q.x = q.tx; q.y = q.ty; if (!q.seen) { q.seen = true; greet(q.id); } }
     if (d.rc && !(performance.now() - (q.reachT ?? -1e9) < 520)) q.reachT = performance.now(); const st = ['move', 'attack', 'dodge', 'dodgeRec', 'parryWhiff', 'hurt', 'stagger', 'useItem', 'dead'].includes(d.s) ? d.s : 'move', t = num(d.t, 0, 1e6);
     const mv = Array.isArray(d.m) ? { clip: cut(d.m[0], 24), wu: num(d.m[1], 0.01, 5, 0.1), act: num(d.m[2], 0.01, 5, 0.1), rec: num(d.m[3], 0.01, 5, 0.1), c: d.m[4], x: Array.isArray(d.m[5]) ? d.m[5].slice(0, 120).map((v) => num(v, -900, 900)) : undefined } : null;
@@ -1633,7 +1698,7 @@
       if (!d || !COMBAT.ENEMIES[d.k]) continue; ids.add(d.i); let e = enemies.find((q) => q.id === d.i); if (e && e.kind !== d.k) { e.alive = false; enemies.splice(enemies.indexOf(e), 1); e = null; }
       const x = num(d.x, 0, WW), y = num(d.y, 0, WH);
       if (!e) { e = spawnEnemy(d.k, x, y); e.id = d.i; e.n = -1; e.mine = 0; if (!d.v) { e.alive = false; e.state = 'dead'; e.deadT = 9; } }
-      e.tx = x; e.ty = y; if (Math.hypot(e.x - x, e.y - y) > 70) { e.x = x; e.y = y; }
+      if (!shOld(e, x, y)) { e.tx = x; e.ty = y; if (Math.hypot(e.x - x, e.y - y) > 70) { e.x = x; e.y = y; } }
       e.maxHp = num(d.H, 1, 1e6, 1); e.hp = num(d.h, 0, 1e6); e.poise = num(d.p, 0, 1e6); e.wm = !!d.w; const Q = Array.isArray(d.q) ? d.q : []; e.iceT = num(Q[0], 0, 9); e.slowT = num(Q[1], 0, 9); e.burnT = num(Q[2], 0, 9);
       if (!d.v) { if (e.alive) { e.alive = false; e.state = 'dead'; e.deadT = 0; } continue; }
       if (e.def.figure) { MINDOF(e).unpack(e, d.b); e.state = cut(d.s, 10); e.face = num(d.f, -7, 7); e.atk = null; continue; }
@@ -1648,7 +1713,7 @@
   }
   function followEnemy(e, dt) {
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.flinch = Math.max(0, e.flinch - dt); e.mine = Math.max(0, (e.mine || 0) - dt); if (!e.alive) { e.deadT += dt; return; }
-    const k = Math.min(1, dt * 16); if (e.tx != null) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
+    if (e.sh && !e.sh.done) return; const k = Math.min(1, dt * 16); if (e.tx != null) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
     if (e.def.figure) return MINDOF(e).follow(e, dt); if (!e.atk) return;
     if (e.state === 'windup' && e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; }
     else if (e.state === 'attack') { if (swingAtMe(e)) return; if (e.t >= e.atk.act) { e.state = 'recover'; e.t = 0; } }
@@ -1673,19 +1738,21 @@
   function local(from, m) {
     if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0); if (m.k === 'kg') SHIPKING.message(m, from);
     if (!keeps()) { // from the one who runs the enemies here
+      if (m.k === 'shgo') shGo(loc(num(m.by, 0, 1e6) | 0), m); if (m.k === 'shno' && shAsk) { shNo(); floater(player.x, player.y - 58, cut(m.t, 40), '#8ab8e8'); SHAMBLES.SOUND.no(1); } if (m.k === 'shob') { const o = BREAKS[m.i | 0]; if (o) { if (o.hx == null) { o.hx = o.x; o.hy = o.y; } o.x = num(m.x, 0, WW, o.x); o.y = num(m.y, 0, WH, o.y); NAV.forget(); } }
       if (m.k === 'enc') ENCOUNTER.read(m); if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit)); if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
       if (m.k === 'say') { const e = enemies.find((q) => q.id === m.i); if (e) floater(e.x, e.y - 64, cut(m.t, 20), cut(m.c, 9)); }
       if (m.k === 'kill') { const e = enemies.find((q) => q.id === m.i); if (e && e.alive) { e.x = num(m.x, 0, WW, e.x); e.y = num(m.y, 0, WH, e.y); const b = Array.isArray(m.b) ? m.b.find((q) => Array.isArray(q) && q[0] === NET.id) : null; killEnemy(e, b ? num(b[1], 0, e.def.bounty || 0) : 0); } } // everyone gets their own loot, and the bounty they earned
       return;
     } // to the one who runs them
     if (m.k === 'hit') { const e = enemyBy(m.i); if (!e) return; const d = num(m.d, 0, ON.maxHit); if (from) showHurt(e.id, d); tell({ k: 'hurt', i: e.id, d }, from); applyHit(e, d, num(m.s, 0, 999), num(m.b, 0, 200), num(m.a, -7, 7), from, cleanSt(m.st)); }
+    if (m.k === 'shb' && from) { const r = shRule(from, m); if (r) whisper(from, { k: 'shno', t: r }); }
     if (m.k === 'parry') { const e = enemyBy(m.i); if (e && e.def.figure) MINDOF(e).parried(e, from); else if (e) { e.state = 'parried'; e.t = 0; e.atk = null; floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); } }
     if (m.k === 'smoke') blindAround(num(m.x, 0, WW), num(m.y, 0, WH), num(m.r, 0, 200), num(m.u, 0, 20)); if (m.k === 'rest' || m.k === 'bell') onAsk(m.k); if (m.k === 'alarm' && !ADMIRAL.start(true) && from) whisper(from, { k: 'say2', t: 'Not now.' });
   }
   // the host passes on what is said in a place: up = to its keeper, to = to one pirate, otherwise to everybody there. Whoever is not in that place is not heard
   function passOn(from, m) {
     const z = m.z; if (book.at(from) !== z) return; const q = { ...m, id: from }; delete q.up; delete q.to; delete q.x; const give = (id) => { if (id) NET.send(id, q); else if (!TRAVEL.on) local(from, q); };
-    if (m.up) { const k = book.keeper(z); if (k != null && k !== from) give(k); return; } if (m.to != null) { if (m.to !== from && book.at(m.to) === z) give(m.to); return; } for (const id of book.here(z)) if (id !== from && id !== m.x) give(id);
+    if (m.up) { const k = book.keeper(z); if (m.k === 'shb') { const c = crewmates.get(from); if (!c || !c.rm || !c.raw || c.raw.fr !== 6 || performance.now() < (SHCD.get(shKey(c)) || 0)) { NET.send(from, { k: 'shno', t: 'Not yet', z, id: 0 }); return; } } /* the host knows how long ago it was, wherever that was */ if (k != null && k !== from) give(k); return; } if (m.to != null) { if (m.to !== from && book.at(m.to) === z) give(m.to); return; } if (m.k === 'shgo') { if (book.keeper(z) !== from) return; if (book.at(0) !== z || TRAVEL.on) shRest(crewmates.get(m.by)); } for (const id of book.here(z)) if (id !== from && id !== m.x) give(id);
   }
   // a new friend starts next to the host. Whoever was in this room a moment ago goes on from where they were
   const bare = (q) => ({ ...q, look: WEAR.born(q.look) });
@@ -2080,9 +2147,9 @@
     if (p.gear === 'gear2' && p.state === 'move' && !(p.z > .5) && p.gk > .9 && ['walk', 'run', 'idle'].includes(o.pose)) { const J = p.jet = p.jet || {}; if (M.v > 128) J.quick = now; const stop = M.v < 40 && now - (J.quick ?? -1e9) < 260 ? clamp(((J.brk = J.brk && now - J.brk < 200 ? J.brk : now), now - J.brk) / 180, 0, .99) : null; if (stop != null || M.v >= 6) { const s0 = { ...sj, gear: null }, gp = () => ({ ...PX.parts(sj, { dir, pose: 'idle', t: now }, 0), skin: PX.parts(s0, { dir, pose: 'idle', t: 0 }, 1).look.skin }), al = Math.hypot(p.vx, p.vy) > 5 ? Math.atan2(p.vy, p.vx) : p.face; inked((g) => JET.move(g, sj, { X: Math.round(p.x), Y: Math.round(p.y), dir, now, c: M.c, v: M.v, a: al, dash: p.sprinting && M.v > 110, stop, scale: big, tint: fx.tint, alpha: fx.alpha, parts: gp, mem: J })); p.jetIdle = p.gumStill = now; return; } }
     if (!pieces(p, s, o, fx, p.move && p.move.clip, now, big)) { // the ordinary body: roll, leap and landing have poses of their own
       const land = p.landT ?? 9; if (roll && (!p.gear || p.gear === 'gear3')) o.pose = p.t / p.dodgeTime > .84 ? 'land' : 'roll'; else if (p.state === 'move' && p.z > .5) o.pose = p.zv > 0 ? 'jump' : 'fall'; else if (p.state === 'move' && ((land < .16 && M.v < 90) || (now - (p.reachT ?? -1e9) < 380 && M.v < 60))) o.pose = 'land'; // also to open a chest or to pick something up: the knees bend, the hands go down
-      const cast = p.state === 'attack' && clip === 'cast:roomon'; let sR = s; if (cast) { o.dir = M.dir; if (TWO.has(s.weapon)) sR = { ...s, weapon: 'unarmed', stow: s.weapon }; } /* weapons that need both hands wait on the back */ const hold = !cast && roomHold(p, s.weapon); if (hold) o.hold = hold;
-      drawChar(sR, p.x, p.y, o, fx);
-      if ((cast || hold) && !INKED) { const kd = sR.weapon, h = HANDS[kd === 'unarmed' || kd === 'knuckles' ? 'r' : 'l'], f = o.dir === 3 ? -1 : 1; ROOM.gesture(ctx, p, [(h[0] - 24) * big * f + (o.dir & 1 ? 4 * f : Math.sign(h[0] - 24) * 4), (h[1] - 61) * big], now, !!hold, [camX, camY]); }
+      const cast = p.state === 'attack' && (clip === 'cast:roomon' || clip === 'cast:shambles'); let sR = s; if (cast) { o.dir = M.dir; if (TWO.has(s.weapon)) sR = { ...s, weapon: 'unarmed', stow: s.weapon }; } /* weapons that need both hands wait on the back */ const hold = !cast && roomHold(p, s.weapon); if (hold) o.hold = hold;
+      const sk = INKED ? 0 : shApart(p); if (sk > 0) SHAMBLES.pieces(ctx, p.x, p.y, (g) => PX.place(g, PX.paint(sR, o), { x: 56, y: 65 }), sk, 3); else drawChar(sR, p.x, p.y, o, fx);
+      if ((cast || hold) && clip !== 'cast:shambles' && !INKED) { const kd = sR.weapon, h = HANDS[kd === 'unarmed' || kd === 'knuckles' ? 'r' : 'l'], f = o.dir === 3 ? -1 : 1; ROOM.gesture(ctx, p, [(h[0] - 24) * big * f + (o.dir & 1 ? 4 * f : Math.sign(h[0] - 24) * 4), (h[1] - 61) * big], now, !!hold, [camX, camY]); }
     }
     if (p.state === 'attack') trail(p, 1);
     if (p.state === 'useItem') { ctx.fillStyle = '#8a3a2a'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 34), 3, 5); ctx.fillStyle = '#e2cf9f'; ctx.fillRect(Math.round(p.x + 6), Math.round(p.y - 36), 3, 2); }
@@ -2195,7 +2262,7 @@
   }
   function stars(x, y, now) { for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#ffd060'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3), 2, 2); } }
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.king) return SHIPKING.show(ctx, e, now); if (E.figure) { if (e.alive) ADMIRAL_VIEW.show(ctx, e, now); return; }
+    const E = e.def; let pose = 'idle', t = now, fx = {}; if (E.king) return SHIPKING.show(ctx, e, now); const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); } return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
     { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
@@ -2212,6 +2279,7 @@
     if (e.kind === 'drum') { if (!e.alive) return; const x = Math.round(e.x), y = Math.round(e.y), w = Math.round(Math.sin(now / 400 + e.id) * 2); px('#5a3a1e', x - 12, y - 30, 3, 60); px('#5a3a1e', x + 12, y - 30, 3, 60); px('#6a4a26', x, y - 60, 32, 4); px('#c8b890', x + w / 2, y - 50, 1, 18); ell(x + w, y - 32, 12, '#16110d'); ell(x + w, y - 32, 11, '#a8482a'); ell(x + w, y - 32, 8.5, '#f0e2c0'); ell(x + w, y - 32, 4, '#d8b04a'); return; }
     const QT = performance.now() - (e.qk || -1e9), QJ = QT < 380 ? Math.sin(QT / 11) * 3.2 * (1 - QT / 380) : 0, QHk = e.qh ? (performance.now() - e.qh.t) / 420 : 1, QH = QHk < 1 ? Math.sin(QHk * Math.PI) * e.qh.h : 0; if (QT < 380 && e.alive) for (const s of [-1, 1]) drawChar(E.sprite, e.x + s * (3 + 5 * (1 - QT / 380)), e.y - QH, { dir, pose, t }, { tint: 'rgba(200,232,255,.9)', alpha: .3 * (1 - QT / 380) }); // the outline of a body that vibrates
     const FC = E.faces ? GEARBY[E.faces[Math.min(3, Math.floor((1 - e.hp / e.maxHp) * 4 + 1e-6))]] : null; if (FC && e.alive) { ctx.globalAlpha = .5 + .2 * Math.sin(now / 120); ell(e.x, e.y, 20, FC.color, 3); ctx.globalAlpha = 1; ctx.font = 'bold 11px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(FC.short || FC.name, Math.round(e.x) + 1, Math.round(e.y - 71)); ctx.fillStyle = FC.color; ctx.fillText(FC.short || FC.name, Math.round(e.x), Math.round(e.y - 72)); }
+    if (sk > 0) { SHAMBLES.pieces(ctx, e.x, e.y, (g) => PX.place(g, PX.paint({ ...E.sprite, anim: 'slash' }, { dir, pose: 'idle', t: 0 }), { x: 56, y: 65 }), sk, 5); return; }
     drawChar({ ...E.sprite, ...(FC ? { look: { ...E.sprite.look, clothHex: FC.color } } : {}), anim: e.atk && e.atk.name === 'slam' ? 'heavy' : 'slash' }, e.x + QJ, e.y - (T5 && T5.hop || 0) - QH, { dir, pose, t, m: M }, fx);
     if (!e.alive) return; const under = SKY5.find((q) => Math.hypot(e.x - q.x, (e.y - q.y) / .6) < 175); if ((T5 && T5.eyes) || under) { NIKA.pop(ctx, e.x, e.y - (T5 && T5.hop || 0) - 37 * (T5 ? T5.sy : 1) * (E.scale || 1), under ? .8 + .3 * Math.sin(now / 60) : 1, dir); }
     if (e.iceT > 0) { ctx.globalAlpha = 0.55; for (const [dx, w, h] of [[-9, 8, 26], [0, 11, 42], [9, 8, 30]]) { px('#7ac8e8', e.x + dx, e.y - h / 2, w, h); px('#e8fbff', e.x + dx - 2, e.y - h / 2, 2, h - 4); } ctx.globalAlpha = 1; }
@@ -2310,7 +2378,7 @@
   }
   function renderObstacle(o, now) {
     const qs = o.qs ? performance.now() - o.qs : 1e9, jig = qs < 420 ? Math.round(Math.sin(qs / 16) * 2.4 * (1 - qs / 420)) : 0, x = Math.round(o.x) + jig, y = Math.round(o.y);
-    const own = PLACE.art && !(o.rub > performance.now()) && SABAODYART.thing(o.kind, o.x, o.y, o.kind === 'rock' ? Math.round(o.r) : 0); if (own) { o.rub = 0; ctx.drawImage(own.c, x - own.ox, y - own.oy); if (o.kind !== 'rock') return; if (qs < 2600) cracks(o, x, y, qs); return; } // Dawn Island keeps its own rocks and crates
+    const own = PLACE.art && !(o.rub > performance.now()) && SABAODYART.thing(o.kind, o.hx ?? o.x, o.hy ?? o.y, o.kind === 'rock' ? Math.round(o.r) : 0), sk = shApart(o); if (sk > 0) { SHAMBLES.pieces(ctx, x, y, (g) => (own ? g.drawImage(own.c, 80 - own.ox, 126 - own.oy) : g.drawImage(stillArt(o.kind, o.id % 3), 58, 86)), sk, 7); return; } if (own) { o.rub = 0; ctx.drawImage(own.c, x - own.ox, y - own.oy); if (o.kind !== 'rock') return; if (qs < 2600) cracks(o, x, y, qs); return; } // Dawn Island keeps its own rocks and crates
     if (o.kind === 'crate' || o.kind === 'barrel' || o.kind === 'ruin') { ctx.drawImage(stillArt(o.kind, o.id % 3), x - 22, y - 40); return; }
     if (o.rub) { if (o.rub > performance.now()) { NIKA.ball(ctx, o, (now - o.rubHit) / 1000, (o.rub - performance.now()) / 1000, now); return; } o.rub = 0; }
     if (o.kind === 'rock') { ctx.fillStyle = '#3a3a42'; ctx.beginPath(); ctx.ellipse(x, y - o.r * 0.5, o.r + 1, o.r * 0.8 + 1, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6a6a74'; ctx.beginPath(); ctx.ellipse(x, y - o.r * 0.6, o.r, o.r * 0.75, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#8a8a94'; ctx.fillRect(x - o.r * 0.5, y - o.r * 1.1, o.r * 0.6, 2); if (qs < 2600) cracks(o, x, y, qs); }
@@ -2369,13 +2437,14 @@
     for (let i = BURN.length - 1; i >= 0; i--) { const b = BURN[i]; b.t += PX.pace / 60; const k = b.t / 2.6; if (k >= 1) { BURN.splice(i, 1); continue; } const x = Math.round(b.x), y = Math.round(b.y), w = 15 * (1 - k * .3); ctx.fillStyle = `rgba(30,12,8,${.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * .45, 0, 0, 7); ctx.fill(); if (k < .75) for (let j = 0; j < 4; j++) { const q = (now / 420 + j / 4 + b.s) % 1, h = (1 - k) * 12 * (1 - q), X = x + Math.sin(j * 2.1 + b.s) * w * .6; if (h > 1) { px(j % 2 ? '#ff7a1c' : '#c22f12', X, y - q * 9, h * .55, h); px(q < .4 ? '#fff0a0' : '#ffc23c', X, y - q * 9 + 1, h * .28, h * .5); } } } // where the great fire has passed
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]); else if (w.look === 'sei') SEIRYU.front(ctx, w, [camX, camY]);
     for (const q of rooms) ROOM.under(ctx, q, now, VIEW, q !== p); for (const q of casting) ROOM.under(ctx, q, now, VIEW, true);
-    STEAM.draw(ctx, 0);
+    for (const s of SHX) SHAMBLES.under(ctx, s); STEAM.draw(ctx, 0);
     SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.3 && q.t < q.move.wu + .4 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); SKY.length = 0; if (PLACE.arena) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); const INK = inked2(now); if (INK < 0) for (const e of ents) e.f(e.o, now); // INK = which frame of the impact, -1 = none
     if (ART && ART.inside) { ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); } else if (ART) { ART.over(ctx, cx, cy, VW, VH, seen); if (!ART.dry) { BUBBLES.tick(now, cx, cy, VW, VH, ART.springs, seen); BUBBLES.draw(ctx, cx, cy, VW, VH); } ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); if (!ART.dry && !ADMIRAL.running) BUBBLES.front(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); }
     TREASUREART.auras(ctx, [player, ...mates.values()], now, window.TREASUREUI ? TREASUREUI.shook : 0);
     if (AZURE.BL.length) AZURE.drawBlades(ctx, [camX, camY]);
     if (overUsed) ctx.drawImage(over, cx, cy);
     if (rooms.length) ROOM.over(ctx, rooms.reverse(), now, VIEW, p); // mine over the others
+    if (shSee && (shSee.def ? shSee.alive : !shSee.gone)) SHAMBLES.mark(ctx, shSee.x, shSee.y, shSee.r, shTall(shSee), now); for (const s of SHX) SHAMBLES.over(ctx, s);
     if (SKY.length) NIKA.sky(ctx, SKY, { cx, cy, w: VW, h: VH }, now);
     STEAM.draw(ctx, 1); GIANT.draw(ctx);
     if (ADMIRAL.here) ADMIRAL_VIEW.top(ctx, now); if (PLACE.id === 'ship-deck') SHIPKING.top(ctx, now);
@@ -2397,6 +2466,7 @@
     const recent = dummy.dps.filter((d) => now - d[0] < 3000); dummy.dps = recent;
     if (recent.length && Math.hypot(p.x - dummy.x, p.y - dummy.y) < 160) { const tot = recent.reduce((a, b) => a + b[1], 0); ctx.font = '10px "Jersey 15"'; ctx.fillStyle = '#e2cf9f'; ctx.fillText(`${tot} dmg / 3s`, Math.round(dummy.x), Math.round(dummy.y - 46)); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (shakeOn) for (const s of SHX) SHAMBLES.fold(ctx, cv, s, cx, cy);
     for (const q of mates.values()) mateArrow(q, cx, cy);
     // the frame of the impact: for a moment only black and white. Turned down together with the camera shake
     if (SHOCK.t > 0) { if (SHOCK.big && SHOCK.t > .36 && shakeOn) { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = SHOCK.t > .42 ? 'difference' : 'color-dodge'; ctx.fillStyle = SHOCK.t > .42 ? '#fff' : '#888'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; const X = SHOCK.x - cx, Y = SHOCK.y - cy; for (let i = 0; i < 46; i++) { const a = i * .1366 + .05 * Math.sin(i * 7), r0 = 150 + (i * 37) % 60; ctx.fillStyle = i % 2 ? '#fff' : '#000'; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0 * .8); ctx.lineTo(X + Math.cos(a - .018) * 700, Y + Math.sin(a - .018) * 700); ctx.lineTo(X + Math.cos(a + .018) * 700, Y + Math.sin(a + .018) * 700); ctx.fill(); } } else { ctx.fillStyle = `rgba(255,252,240,${Math.min(.55, SHOCK.t * 1.5) * (shakeOn ? 1 : .4)})`; ctx.fillRect(0, 0, VW, VH); if (SHOCK.t < .05) SHOCK.big = 0; } }
@@ -2642,7 +2712,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.online && keeps()) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    roomTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); SHIPKING.tick(STEP); VOYAGE.tick(STEP);
+    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); SHIPKING.tick(STEP); VOYAGE.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
@@ -2694,7 +2764,7 @@
     flag: (id) => !!WORLD.flags[id], setFlag, reward: (mine) => { const pay = mine ? mine[2] : 0, again = !!WORLD.flags.admiral, R = ADMIRAL_DATA.CFG.reward, out = []; if (!again) { setFlag('admiral'); inv.earn(R.coins, 'boss:admiral'); for (const [id, n] of R.items) inv.add(id, n); complete('admiral'); out.push(`${R.coins.toLocaleString('en')} ${ITEMS.CURRENCY.name}`, ...R.items.map(([id, n]) => DB[id].name + (n > 1 ? ' ×' + n : ''))); } else toast('You have survived her again. No new treasure, but the Navy has counted every blow.'); if (pay) addBounty(pay); saveNow(); return out.join(' · '); }, // treasure: once for each pirate. Bounty: what this fight was worth to this pirate
     berry, view: () => ({ x: camX, y: camY, w: VW, h: VH }), skipKey: () => (IN.device === 'pad' ? 'A' : 'Enter or Space'), fallen: (x, y, l) => { const s = COMBAT.ENEMIES[l ? 'marine' : 'scamp'].sprite; drawChar(s, x, y, { dir: l ? 1 : 2, pose: 'hurt', t: 0 }, { rot: (l ? -1 : 1) * Math.PI / 2 }); }, ac: () => AC, on: () => soundOn, tone, noise };
   Object.assign(LEND, { kill: (e) => killEnemy(e), say: (m) => tell(m), ask: (m) => askKeeper(m), showHurt, banner, place: () => PLACE, earn: (n) => inv.earn(n, 'sea king'), online: () => NET.online, done: complete, save: () => saveNow(), busy: () => !!menu.open || UI().isOpen, level: () => PROG.levelOf(prog) });
-  ROOM.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
+  ROOM.init(LEND); SHAMBLES.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
   // the ship of the crew asks these things of the game (ship.js)
   const flagsNow = () => Object.keys(WORLD.flags), wherePid = (pid) => { if (pid === CREWSHIP.me.pid) return TRAVEL.on ? null : PLACE.id; const q = [...crewmates.values()].find((v) => v.pid === pid); return q ? q.place : undefined; }; // undefined = not in the room now
   // what the treasures need from the game (treasure.js)
