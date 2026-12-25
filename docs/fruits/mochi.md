@@ -8,4 +8,4 @@
 **Must not be:** rubber or slime. Thick white mochi that drags, sticks and sets hard, with its own sounds.
 **Watch:** ground patches end by themselves and on `leave`; a friend sees them through `pack` or `send`.
 
-**Status (2026-12-25):** Nick approves one move at a time. Built: M1 jab (Nick likes it), M1 hook (waiting for his answer). Z, X, C do not exist yet, so `moves` is empty: do not open a pull request like this, the test chest needs at least one move.
+**Status (2026-12-26):** Nick approves one move at a time. Approved: M1 jab and hook. Built, waiting for his answer: M1 heavy cross. Still to do: the blow from above, Z, X, C (`moves` is empty until then: do not open a pull request like this, the test chest needs at least one move).

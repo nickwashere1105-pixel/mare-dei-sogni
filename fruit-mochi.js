@@ -1,13 +1,15 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
-// Built one move at a time, each one shown to Nick first. So far: the first two hits of M1, a jab and a hook. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the first three hits of M1, a jab, a hook and a heavy cross. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, CLIP = 'cast:mochijab';
-  const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr';
+  const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr' || clip === 'cast:mochicross';
   // ---------- numbers ----------
   const JAB = { wu: .14, act: .1, rec: .22, m: .85, stag: 8, stam: 10, knock: 14, lunge: 10, arc: 44 };
   // the hook: shorter than the jab. The arm swings out to one side (sweep) and curves in on whoever you are after; arc = what it can catch on the way
   const HOOK = { wu: .16, act: .12, rec: .24, m: .95, stag: 12, stam: 11, knock: 20, lunge: 10, arc: 150, sweep: 1, jetBlow: 1 }, HOOK_REACH = 46;
+  // the heavy cross: the longest wind-up, one straight blow from the other shoulder that lands on whoever you are after and throws them back
+  const CROSS = { wu: .24, act: .12, rec: .32, m: 1.3, stag: 22, stam: 14, knock: 46, lunge: 16, arc: 44, jetBlow: 1 }, CROSS_MORE = 8;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
 
@@ -17,16 +19,21 @@
     const w = p.wb.kind, more = bare(w) ? 0 : Math.max(0, p.wb.range - HAND), atk = bare(w) ? undefined : Math.max(W.handAtk(1.24), Math.round(p.wb.atk * 1.1));
     // x travels with the pirate, so that a friend draws the arm just as long. The hook swings the arm that holds the weapon; empty-handed it is the other one
     // its x also says where it is going, seen from the pirate: the enemy it is after, or straight ahead with nobody in reach
-    if (p.combo % 2) {
+    const hand = p.combo % 3;
+    if (hand === 1) {
       const reach = HOOK_REACH + more, foe = quarry(p, reach, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x);
       const x = foe ? [reach, foe.x - p.x, foe.y - p.y] : [reach, Math.cos(p.face) * reach, Math.sin(p.face) * reach];
       return { cast: bare(w) ? 'mochihookl' : 'mochihookr', mv: { ...HOOK, range: reach, x, foe }, atk };
+    }
+    if (hand === 2) {
+      const reach = p.wb.prof.ranged ? GUN_REACH : REACH + CROSS_MORE + more, foe = quarry(p, reach, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x);
+      return { cast: 'mochicross', mv: { ...CROSS, arc: p.wb.prof.ranged ? 26 : CROSS.arc, range: reach, x: foe ? [reach, foe.x - p.x, foe.y - p.y] : [reach], foe }, atk };
     }
     const gun = !!p.wb.prof.ranged, reach = gun ? GUN_REACH : REACH + more;
     return { cast: 'mochijab', mv: { ...JAB, arc: gun ? 26 : JAB.arc, range: reach, x: [reach] }, atk };
   }
 
-  // who the hook is after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
+  // who the hook and the cross are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
     let best = null, near = 1e9; for (const t of list) { const off = Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - p.y, t.x - p.x) - p.face), Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.face))), d = Math.hypot(t.x - p.x, t.y - p.y); if (gets(t) && off < 1.75 && d + off * 16 < near) { near = d + off * 16; best = t; } }
@@ -40,7 +47,8 @@
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid) continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
-      if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
+      if (m.clip === 'cast:mochicross') { W.noise(.2, .1, 240); W.tone(72, .24, 'sine', .14, -34); }
+      else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
   const hit = (t, m, a, d, W) => { if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
@@ -57,6 +65,17 @@
     { until: 2.15, at: .96, root: 7, neck: 3, fist: 8, sag: 9, crust: 2, strands: 1 },
     { until: 2.6, at: .55, root: 7, neck: 4.5, fist: 7, sag: 7, crust: 1, strands: 2 },
     { until: 3.1, at: .18, root: 5, neck: 5, fist: 5, sag: 2, crust: 0 },
+  ];
+  // the eight drawings of the cross. The fist grows and sets hard far behind, then lands big and stays dented in them before the mochi lets go
+  const CROSSES = [
+    { until: .35, back: 8, root: 7, neck: 5, fist: 7, sag: 0, crust: 0 },
+    { until: .62, back: 19, root: 8, neck: 5, fist: 9, sag: 1, crust: 1 },
+    { until: 1, back: 26, root: 8, neck: 5, fist: 11, sag: 2, crust: 2 },
+    { until: 1.2, at: .8, root: 8, neck: 3.5, fist: 10, sag: 1, crust: 2, long: 1.4, trail: 1 },
+    { until: 1.65, at: 1.03, root: 8, neck: 3.5, fist: 12, sag: 1, crust: 2, flat: .6, burst: 1, heavy: 1 },
+    { until: 2.3, at: 1, root: 8, neck: 3.5, fist: 11, sag: 5, crust: 2, flat: .72, burst: 1, heavy: 1, strands: 1 },
+    { until: 2.7, at: .6, root: 8, neck: 4, fist: 9, sag: 11, crust: 1, strands: 2 },
+    { until: 3.1, at: .2, root: 6, neck: 5, fist: 6, sag: 4, crust: 0, strands: 1 },
   ];
   const even = (v) => Math.round(v / 2) * 2;
   // the arm and the fist, as cells of 2x2: what they cover, then three tones by where the light falls, then the black line of a body
@@ -92,7 +111,7 @@
   function extras(g, ex, ey, a, D, k) {
     if (!D.burst) return;
     const out = D.fist + 4 + k * 9;
-    for (const [turn, far, big] of [[-1.25, 1, 1], [-.6, 1.3, 0], [.7, 1.2, 1], [1.35, .9, 0]]) lump(g, ex + Math.cos(a + turn) * out * far, ey + Math.sin(a + turn) * out * far, big);
+    for (const [turn, far, big] of [[-1.25, 1, 1], [-.6, 1.3, 0], [.7, 1.2, 1], [1.35, .9, 0], ...(D.heavy ? [[-2, 1.1, 1], [2.05, 1.2, 1], [-.2, 1.5, 0], [.25, 1.7, 0]] : [])]) lump(g, ex + Math.cos(a + turn) * out * far, ey + Math.sin(a + turn) * out * far, big);
   }
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
@@ -130,7 +149,7 @@
   function body(ctx, p, look, o, fx, clip, now, S, W) {
     const m = p.move; if (p.state !== 'attack' || !m || !mine(clip) || p.swim || p.gear) return false;
     m.jetBlow = 1; // no drawn swoosh of the weapon over this arm, for a friend either (trail() in game.js)
-    const hook = clip !== CLIP, side = clip === 'cast:mochihookl' ? 'l' : 'r', list = hook ? SWINGS : DRAWINGS;
+    const cross = clip === 'cast:mochicross', hook = !cross && clip !== CLIP, side = clip === 'cast:mochihookl' ? 'l' : 'r', list = cross ? CROSSES : hook ? SWINGS : DRAWINGS;
     const u = p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : Math.min(3, 2 + (p.t - m.wu - m.act) / m.rec), n = list.findIndex((d) => u < d.until), D = list[n < 0 ? list.length - 1 : n];
     const reach = (m.x && m.x[0]) || REACH, gun = !hook && !!(p.wb.prof && p.wb.prof.ranged), holds = !bare(look.weapon), face = p.face;
     const X = even(p.x), Y = even(p.y), C = window.CHUNK, pulled = { ...o, pull: { [side.toUpperCase()]: 1 } }; // pull = chunk.js leaves this arm out: it is drawn here
@@ -148,9 +167,12 @@
       ex = sx + Math.cos(at) * len - Math.cos(a) * D.fist * .6; ey = sy + Math.sin(at) * len - Math.sin(a) * D.fist * .6;
       bx = sx + Math.cos(at - sign * .8) * len * .85; by = sy + Math.sin(at - sign * .8) * len * .85; // the elbow goes out wide and trails behind the fist
     } else {
-      const len = D.back ? -D.back : D.at * reach; a = face; ex = sx + Math.cos(a) * len; ey = sy + Math.sin(a) * len * .9; bx = (sx + ex) / 2; by = (sy + ey) / 2;
+      const x = m.x || [], aimed = x[1] != null, tx = X + x[1] - sx, ty = Y + x[2] - 18 - sy; // the cross goes to the chest of who is there
+      a = aimed ? Math.atan2(ty, tx) : face;
+      const len = D.back ? -D.back : D.at * (aimed ? Math.max(18, Math.hypot(tx, ty) - D.fist * .8) : reach); ex = sx + Math.cos(a) * len; ey = sy + Math.sin(a) * len * .9; bx = (sx + ex) / 2; by = (sy + ey) / 2;
+      if (cross && D.back) { ey -= D.back * .35; by -= D.back * .5; } // cocked high behind the shoulder, so that it is seen
     }
-    const behind = ey < sy - 14 || (!hook && Math.sin(face) < -.3); // a blow toward the far side is behind the body
+    const behind = ey < sy - 14 || (!hook && Math.sin(a) < -.3) || (cross && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
     const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
     const arm = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
@@ -171,11 +193,14 @@
   // the hook turns the whole body into it: it sinks and leans back, then throws the other side forward
   const swing = (arm, other, o0, o1) => { const at = (o, rest) => ({ [arm]: r, [other]: o, ...rest }); return [[0, at(o0)], [.7, at(o0, { lean: -3, crouch: 3, wide: 5 })], [1, at(o0, { lean: -2, crouch: 3, wide: 6 })], [1.5, at(o1, { lean: 4, crouch: 2, wide: 6 })], [2.3, at(o1, { lean: 5, crouch: 2, wide: 5 })], [3, at(o0)]]; };
 
+  // the cross: the whole weight goes back, then over the front leg
+  const back = { r, l: [6, 2] }, through = { r, l: [-6, 6] }, straight = [[0, { r, l: [2, 8] }], [.6, { ...back, lean: -5, crouch: 3, wide: 5 }], [1, { ...back, lean: -5, crouch: 3, wide: 6 }], [1.3, { ...through, lean: 7, crouch: 3, wide: 7 }], [2.3, { ...through, lean: 6, crouch: 2, wide: 6 }], [3, { r, l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true, moves: [] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]) },
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight },
     attack, tick, world, hit, body,
   });
 })();
