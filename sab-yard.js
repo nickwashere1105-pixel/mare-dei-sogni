@@ -5,12 +5,12 @@
   // a dry dock, seen from above: steps of stone down to a wet floor, the gate toward the sea. w, h in tiles
   const pit = (g, ox, oy, x, y, w, h) => { const S = new Sheet(w * 16, h * 16); for (let j = 0; j < h * 16; j++) for (let i = 0; i < w * 16; i++) { const d = Math.min(i, w * 16 - 1 - i, j, h * 16 - 1 - j), k = Math.floor(d / 7), n = SABAODYART.noise(i * 3, j * 3); if (k < 3) S.tone(i, j, P.stone, .8 - k * .16 - (d % 7 === 0 ? .22 : 0) - ((i + j * 2) % 17 === 0 ? .1 : 0) + (j < h * 8 ? -.05 : .06)); else S.tone(i, j, n > .58 ? X.C.resin : P.stone, n > .58 ? .3 + (sin(i * .3 + j * .8) > .8 ? .4 : 0) : .3 + (n - .5) * .5); } for (let j = 0; j < h * 16; j++) for (let i = 0; i < 9; i++) S.tone(w * 16 - 9 + i, j, P.wood, .66 - (j % 9 === 0 ? .24 : 0) - i * .02); g.drawImage(S.canvas(), ox + x * 16, oy + y * 16); };
   add('sab-yard', () => {
-    const C = city('sab-yard', 150, 104);
+    const C = city('sab-yard', 150, 112);
     // the streets every grove hangs on: down from the bridge, across to the lawless groves, around the two harbours
     C.land(62, 20, 18, 15); C.land(58, 50, 34, 16, .92); C.land(62, 86, 16, 13); const S = T.STREET; // yards of beaten stone: here people work, nobody mows
-    C.way([[61.5, 0], [61.5, 16], [60, 32], [62, 52], [62, 80], [61.5, 104]], 6); C.way([[0, 53.5], [22, 54], [42, 52], [62, 52], [88, 51], [112, 52], [135, 51]], 5);
+    C.way([[61.5, 0], [61.5, 16], [60, 32], [62, 52], [62, 80], [61.5, 112]], 6); C.dock(12, 108, 49, 3); C.pier([[45.5, 90], [45.5, 108]], 3); // the berth of the crew’s ship: a quay in front of the sail loft, a pier from the street, and the bridge to the south C.way([[0, 53.5], [22, 54], [42, 52], [62, 52], [88, 51], [112, 52], [135, 51]], 5);
     C.way([[60, 19], [45, 17], [32, 29], [15, 33], [16, 54]], 4); C.way([[60, 34], [76, 36], [98, 36], [118, 37], [135, 38], [135, 51]], 4); C.way([[20, 54], [13, 68], [24, 89], [44, 90], [62, 86]], 4); C.way([[62, 80], [84, 81], [104, 84], [126, 80], [135, 66], [135, 51]], 4);
-    C.lamp([57, 8], [66, 8], [57, 24], [57, 44], [67, 46], [54, 50], [32, 57], [78, 48], [100, 48], [66, 72], [57, 90], [66, 98], [90, 39], [112, 41]); C.sign([67, 22], [56, 56], [67, 78]);
+    C.lamp([57, 8], [66, 8], [57, 24], [57, 44], [67, 46], [54, 50], [32, 57], [78, 48], [100, 48], [66, 72], [57, 90], [66, 98], [66, 108], [90, 39], [112, 41]); C.sign([67, 22], [56, 56], [67, 78]);
     C.post(56, 6, 'The Shipyard, groves 51 to 59. North: grove 50 and the Tourist District.'); C.post(67, 30, 'East: grove 53, the coating dock. Look for the ship in the bubble.'); C.post(4, 50, 'West: the lower lawless groves. The yard answers for nothing beyond this bridge.'); C.post(56, 98, 'South: the Waterside District, groves 60 to 69.');
 
     C.grove(51, 'The Timber Yard', 28, 20, () => { // tree trunks come in by water, planks go out by the street
@@ -59,8 +59,8 @@
       C.land(1, 0, 24, 14, .52); C.put('wreck', -2, -2, 1); C.low(-9, -3, 15, 2); C.put('wreck', 6, 9, 3); C.low(-1, 8, 15, 2); C.tree(18, -5, 3, 59, [[210, 3], [100, 2]]); C.row('scrapheap', [[-14, 1], [13, 2], [-10, 9], [-4, 4]]); C.put('anvil', 10, -6); C.put('derrick', -11, -4, 0); C.bit([-8, 3, 'anchor'], [17, 5, 'anchor'], [2, 2, 'coil'], [16, 11, 'coil']); C.box([-6, 7, 'crate'], [8, 3, 'barrel'], [9, 4, 'barrel'], [-6, 12, 'stack']); C.rock([-18, 3, 9], [4, 5, 7], [19, 3, 8]); C.pebble([0, 2], [12, 6]); C.foam([20, -10, 5]);
       C.folk([11, -4]); C.look(-2, 0, 'Ribs of a great ship. Sixty cannon ports, and moss in every one of them.'); C.look(9, 11, 'Somebody lives in what used to be the captain’s cabin. The curtains are new.');
     });
-    C.islet([146, 4], [8, 6], [6, 96], [144, 98]); C.foam([50, 4, 5], [74, 3, 5], [48, 70, 6], [46, 33, 6], [106, 47, 5], [72, 100, 5]); C.spring([50, 32, 27], [44, 66, 27], [110, 30, 27], [100, 98, 40], [144, 60, 40], [8, 80, 40]);
+    C.islet([146, 4], [8, 6], [4, 97], [144, 105]); C.put('bollard', 13, 108); C.put('bollard', 40, 108); C.put('bollard', 54, 109); C.put('derrick', 50, 109, 1); C.row('planks', [[56, 110]], 1); C.box([17, 109, 'stack'], [47, 110, 'crate'], [15, 110, 'barrel']); C.put('resin', 43, 110, 1); C.foam([50, 4, 5], [74, 3, 5], [48, 70, 6], [46, 33, 6], [106, 47, 5], [72, 100, 5]); C.spring([50, 32, 27], [44, 66, 27], [110, 30, 27], [100, 98, 40], [144, 60, 40], [8, 80, 40]);
     C.fire(68, 57);
-    return C.done({ spawn: [66, 60], taste: 'yard', horizon: 6 });
+    return SHIPBERTH.moor('sab-yard', C.done({ spawn: [66, 60], taste: 'yard', horizon: 6 }));
   });
 }

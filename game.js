@@ -2179,6 +2179,7 @@
       ctx.fillStyle = '#d2a94e'; ctx.fillRect(x - 3, y - 34, 7, 4); ctx.fillStyle = '#f0d070'; ctx.fillRect(x - 1, y - 35 + Math.round(Math.sin(now / 260)), 3, 2);
     }
     if (pr.kind === 'guard') { const s = pr.sprite || GUARD[pr.look] || GUARD.marine; drawChar(s, x, y, { dir: pr.turn && pr.turn.t > now ? dirOf(pr.turn.a) : pr.face, pose: 'idle', t: now + x * 7 }); return; }
+    if (pr.kind === 'berth') return SHIPBERTH.draw(ctx, pr, now, [player, ...mates.values()].filter((q) => !q.away)); if (pr.pic) { const q = SHIPBERTH.pic(pr.pic); ctx.drawImage(q.c, x - q.ox, y - q.oy); return; } if (pr.kind === 'ship') return;
     if (pr.kind === 'counter') { if (pr.first) glint(pr, x, y, now); return; } if (pr.kind === 'look' || pr.kind === 'rest' || (pr.kind === 'door' && pr.door.look === 'house')) return;
     if (pr.kind === 'post' && PLACE.art) { const q = SABAODYART.thing(pr.text === 'CLOSED' ? 'shut' : 'post', pr.x, pr.y); ctx.drawImage(q.c, x - q.ox, y - q.oy); return; }
     if (pr.kind === 'post') { px('#16110d', x, y - 9, 5, 20); px('#6a4a2a', x, y - 9, 3, 18); px('#16110d', x, y - 21, 30, 14); px(pr.text === 'CLOSED' ? '#9a3a34' : '#e8d9a8', x, y - 21, 28, 12); for (let i = 0; i < 3; i++) px(pr.text === 'CLOSED' ? '#f4e0d0' : '#5a4630', x - 2 + (i % 2) * 3, y - 25 + i * 4, 18 - i * 3, 1); }
@@ -2278,7 +2279,7 @@
     const ents = [], add = (y, f, o, x, low) => ents.push({ y, f, o, x, low }), raised = (q) => (isFull(q) && q.z > 14 ? 34 : q.ride != null ? 36 : 0), crowd = [...mates.values()];
     for (const pk of pickups) if (near(pk)) add(pk.y - 1, renderPickup, pk, pk.x, true);
     for (const o of obstacles) if ((o.kind === 'rock' || o.kind === 'palm' || o.id != null) && (o.rub || near(o))) add(o.y, renderObstacle, o, o.x, o.kind === 'rock');
-    for (const pr of props) if (near(pr)) add(pr.y, renderProp, pr);
+    for (const pr of props) if (pr.far || near(pr)) add(pr.y, renderProp, pr);
     add(p.y + raised(p), renderMe, p); for (const q of crowd) add(q.y + raised(q), renderMate, q);
     for (const e of enemies) if (e.toon || near(e)) add(e.y, renderEnemy, e); CULL.drawn = ents.length;
     const seen = ART && [p, ...crowd.filter((q) => q.seen), ...enemies.filter((e) => e.alive && near(e))];

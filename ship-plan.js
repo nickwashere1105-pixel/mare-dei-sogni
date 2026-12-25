@@ -4,7 +4,13 @@
 Object.assign(SHIP, (() => {
   const { K } = SHIP;
   // the places of the ship: w, h in tiles. Seen from above with the bow toward you; the windows at the top are the stern
-  const PLACES = { 'ship-deck': { name: 'Main Deck' }, 'ship-cabin': { name: 'Captain’s Quarters', w: 42, h: 18 }, 'ship-mid': { name: 'Living Deck', w: 46, h: 48 }, 'ship-low': { name: 'Lower Deck', w: 46, h: 32 } };
+  // the open deck, in pixels, seen from above with the bow toward you: the middle line, where the stern and the bow end, how wide she is at each height (half), and what stands on her
+  const { sqrt, abs, max, min } = Math, DECK = { cx: 480, top: 152, tip: 984, front: 336, foot: 400, main: 556, fore: 816, mizzen: 216, helm: 268, hatch: [448, 656, 64, 48], capstan: 884, ramp: [36, 37],
+    half: (y) => (y < 152 || y > 984 ? 0 : y < 210 ? 140 + 44 * sqrt(1 - (1 - (y - 152) / 58) ** 2) : y < 480 ? 184 + 24 * (y - 210) / 270 : y < 660 ? 208 : 208 * max(0, 1 - ((y - 660) / 324) ** 2.2) ** .75),
+    // where the cannons stand: [side, y]. ends: two at the bow, the others on the high deck
+    guns: (n, how) => (how === 'hidden' ? [] : (how === 'ends' ? [804, 232, 288, 752] : [648, 700, 752, 804]).slice(0, n).flatMap((y) => [[-1, y], [1, y]])) };
+  const onDeck = (x, y, w = 1, h = 1) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (abs(i * 16 + 8 - DECK.cx) > DECK.half(j * 16 + 8) - 12) return false; return true; };
+  const PLACES = { 'ship-deck': { name: 'Main Deck', w: 62, h: 72 }, 'ship-cabin': { name: 'Captain’s Quarters', w: 42, h: 18 }, 'ship-mid': { name: 'Living Deck', w: 46, h: 48 }, 'ship-low': { name: 'Lower Deck', w: 46, h: 32 } };
 
   // ================= rooms =================
   // at: [x, y, w, h] of its floor in the place · doors: tiles right behind a door: they stay free, and everything that can be used stays within reach from there · need: pieces that a room never loses
@@ -30,7 +36,9 @@ Object.assign(SHIP, (() => {
     engine: { place: 'ship-low', name: 'Engine Room', at: [1, 19, 19, 12], doors: [[18, 5], [18, 6]], need: ['engine', 'tank'], base: { floor: 'iron', wall: 'iron', lamp: 'amber', glass: 'round', door: 'iron' },
       start: [['engine', 5, 1], ['tank', 12, 1], ['pipes', 1, 0], ['gauges', 11, 0], ['pipes', 14, 0], ['pump', 16, 1], ['walllamp', 5, 0], ['walllamp', 17, 0], ['toolcabinet', 1, 0], ['barrels', 0, 9], ['crate', 3, 11], ['bench', 9, 11], ['strongbox', 0, 6]] },
     spare2: { place: 'ship-low', name: 'Empty Hold', at: [26, 19, 19, 12], doors: [[0, 5], [0, 6]], need: [], free: { up: { hull: 2 } }, base: { floor: 'oak', wall: 'planks', lamp: 'amber', glass: 'round', door: 'plank' }, start: [] },
-    deck: { place: 'ship-deck', name: 'Main Deck', at: [17, 25, 24, 21], open: 1, doors: [], need: [], base: {}, start: [] },
+    // the open deck: what stands there must bear the weather. shut = the masts, the hatch, the cannons (also those that are not there yet)
+    deck: { place: 'ship-deck', name: 'Main Deck', at: [18, 26, 24, 26], open: 1, doors: [[8, 0], [9, 0], [14, 0], [15, 0], [1, 0], [2, 0], [3, 0], [20, 0], [21, 0], [22, 0], [22, 10], [22, 11], [11, 18], [12, 18]], need: [], base: {}, inside: (x, y, w = 1, h = 1) => onDeck(x + 18, y + 26, w, h), shut: [[11, 7, 2, 2], [10, 15, 4, 3], [11, 23, 2, 2], ...[648, 700, 752, 804].flatMap((y) => [[0, Math.floor(y / 16) - 27, 4, 2], [20, Math.floor(y / 16) - 27, 4, 2]])],
+      start: [['barrels', 4, 2], ['crates', 18, 2], ['bench', 4, 9, 1], ['barrel', 9, 16], ['crate', 14, 16], ['lounger', 15, 20, 0, 'oak', 'teal'], ['parasol', 17, 20, 0, 'oak', 'red']] },
   };
   // the corners of the crew: one for each pirate. Whoever sleeps there furnishes it, nobody else
   const NOOK = { w: 8, h: 6, doors: [[3, 5], [4, 5]], base: { floor: 'pine', wall: 'planks', lamp: 'amber' }, start: [['bunk', 0, 0], ['locker', 7, 0], ['smalltable', 2, 0], ['walllamp', 4, 0]], quarters: [0, 9, 18, 27, 36].map((x) => ['ship-mid', 1 + x, 4]), bunks: [0, 10].map((x) => [1 + x, 0]) };
@@ -94,5 +102,5 @@ Object.assign(SHIP, (() => {
     { id: 'find-port', place: 'marine-port', x: 0, y: 0, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'Her light cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
   ];
   const LEVEL = { up: 1, room: 1 }; // the level of the ship: 1, and one more for every upgrade and every room built
-  return { PLACES, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, SMALL, GREAT, GATHER, FINDS, LEVEL };
+  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, SMALL, GREAT, GATHER, FINDS, LEVEL };
 })());
