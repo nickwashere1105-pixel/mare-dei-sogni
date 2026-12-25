@@ -69,6 +69,19 @@ async function main() {
   }
   await T.foes([['marine', 130, 0]]); await knife(); check('too far: it finds nobody', (await state()).hp[0] === 9000); await run(1500);
   const b4 = await ev(() => { const p = window.__game.player; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; return p.st; }); await T.key('KeyC', 50); const g = await ev(() => ({ cd: window.__game.player.fcd[2], st: window.__game.player.st })); check(`cooldown ${g.cd.toFixed(1)}s and stamina`, g.cd > 16 && g.st <= b4 - 44, JSON.stringify(g)); await run(2000);
+  // MES: hold X to take the heart, press X again to crush it from afar
+  const mes = () => ev(() => { const p = window.__game.player; return { heart: !!p.opeHeart, cd: p.fcd[1], mcd: p.opeCd, st: p.st, clip: p.state === 'attack' && p.move.clip, hp: window.__game.enemies.map((e) => e.hp), hole: window.__game.enemies.map((e) => !!(e.marks && e.marks.ope_heartless)) }; });
+  const ready = () => ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.opeCd = 0; p.opeHeart = null; p.st = p.maxSt; p.state = 'move'; p.move = null; });
+  for (const w of ['katana', 'unarmed']) {
+    await T.hold(w); await run(2000); await T.foes([['brute', 66, 0], ['marine', -80, 0]]); await ready(); await T.key('KeyX', 1700); let k = await mes();
+    check(`${w}: holding X takes the heart, and Amputate is given back`, k.heart && k.hole[0] && !k.hole[1] && k.cd === 0 && k.mcd > 27 && k.hp[0] < 9000 && k.hp[0] > 8900 && !k.clip, JSON.stringify(k));
+    await ev(() => { const p = window.__game.player; window.GAME.DEV.put(p, p.x - 150, p.y); p.st = p.maxSt; }); await run(300); const h0 = (await mes()).hp[0]; await T.key('KeyX', 60); await run(1300); k = await mes();
+    check(`${w}: pressing X again crushes it from afar (${h0 - k.hp[0]})`, h0 - k.hp[0] > 250 && !k.heart && k.hp[1] === 9000 && !k.clip, JSON.stringify(k));
+  }
+  await T.foes([['brute', 66, 0]]); await ready(); await T.key('KeyX', 1300); await run(9000); check('an uncrushed heart goes back after 8 s', !(await mes()).heart && !(await mes()).hole[0]);
+  await T.foes([['marine', 100, 0]]); await ready(); await T.key('KeyX', 1300); let n = await mes(); check('nobody near enough: holding X is just Amputate', !n.heart && n.hp[0] < 9000 && n.cd > 9, JSON.stringify(n));
+  await T.foes([['brute', 66, 0]]); await ready(); await ev(() => { window.__game.player.fcd = [0, 9, 0]; }); await T.key('KeyX', 1300); check('MES also works while Amputate waits', (await mes()).heart);
+  await ev(() => window.GAME.DEV.clear()); await run(300); check('the heart goes with its owner', !(await mes()).heart);
   // the passive: in your ROOM a dodge goes farther, and a staggered enemy is hit harder
   const roll = async () => { await ev(() => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, ...window.__home); p.face = 0; p.lock = null; p.st = p.maxSt; p.state = 'move'; p.move = null; }); await run(100); const x = (await state()).x; await T.key('Space', 40); await run(900); return (await state()).x - x; };
   const gammaOn = async (stopped) => { await T.foes([['brute', 66, 0]]); await ev((s) => { const e = window.__game.enemies[0]; if (s) { e.state = 'stagger'; e.t = 0; e.stunFor = 9; } }, stopped); await knife(); const d = 9000 - (await state()).hp[0]; await run(1500); return d; };
@@ -95,7 +108,9 @@ async function main() {
   await T.key('KeyG', 100); await run(2500); await face('stagger'); let h0 = (await boss()).hp; await T.key('KeyC', 50); await run(900); let z = await boss();
   check(`Gamma Knife cuts the Admiral (${Math.round(h0 - z.hp)})`, h0 - z.hp > 100, JSON.stringify([h0, z])); await run(1500);
   await face('chase'); h0 = (await boss()).hp; await T.key('KeyX', 50); await run(550); z = await boss();
-  check('Amputate costs the Admiral balance and does not hold her', z.hp < h0 && z.poise < 1000 && !z.apart, JSON.stringify([h0, z]));
+  check('Amputate costs the Admiral balance and does not hold her', z.hp < h0 && z.poise < 1000 && !z.apart, JSON.stringify([h0, z])); await run(1500);
+  await face('chase'); await ev(() => { window.__game.player.opeCd = 0; window.__game.player.opeHeart = null; }); h0 = (await boss()).hp; await T.key('KeyX', 1300); z = await boss();
+  check(`MES takes no heart from the Admiral: she loses balance (${1000 - z.poise})`, z.poise <= 870 && !(await ev(() => !!window.__game.player.opeHeart)), JSON.stringify([h0, z]));
 
   check('no errors in the page', !T.errors.length, T.errors.join(' | '));
   await T.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
@@ -119,6 +134,12 @@ async function online() {
   check('and the guest sees the enemy come apart', r.mine, JSON.stringify(r));
   await foes(); r = await seen(() => press('KeyC'));
   check('a guest uses Gamma Knife: the host takes the damage and sees the move', r.hp < 8800 && r.clips.includes('cast:opegamma'), JSON.stringify(r));
+  await foes(); await J.page.keyboard.down('KeyX'); await wait(2200); await J.page.keyboard.up('KeyX'); await wait(600);
+  const m1 = await H.page.evaluate(() => { const e = window.__game.enemies[0], q = [...window.__game.mates.values()][0]; return { hp: e.hp, hole: !!(e.marks && e.marks.ope_heartless), cube: !!(q.fk && q.fk[0]) }; });
+  check('a guest takes a heart: the host sees the hole and the cube in their hand', m1.hp < 9000 && m1.hole && m1.cube, JSON.stringify(m1));
+  await J.page.evaluate(() => { window.__game.player.state = 'move'; window.__game.player.move = null; }); await press('KeyX'); await wait(1500);
+  const m2 = await H.page.evaluate(() => { const e = window.__game.enemies[0], q = [...window.__game.mates.values()][0]; return { hp: e.hp, cube: !!(q.fk && q.fk[0]) }; });
+  check(`and crushes it (${m1.hp - m2.hp} on the host)`, m1.hp - m2.hp > 250 && !m2.cube, JSON.stringify([m1, m2]));
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
   await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }

@@ -21,7 +21,7 @@
   }
   // X, Amputate: one wide sweep. Everybody in front, inside the ROOM, comes apart and stays so for a moment. Little damage: it is there to stop them
   const AMP = { range: 130, arc: 150, hold: 1.6 };
-  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
+  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance. Hold the key: MES.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
   const ampTargets = (W, p, list) => { const q = p.room; return !q ? [] : list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > AMP.range + t.r || hypot(t.x - q.x, t.y - q.y) > window.ROOM.CFG.R + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= AMP.arc * PI / 360 + atan2(t.r, max(6, d)); }); };
   function sweep(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; for (const t of ampTargets(W, p, W.targets())) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
   // C, Gamma Knife: a blade of light, driven into one enemy. It harms from the inside, so armour counts for little. Slow to start, and short: the biggest blow of the fruit
@@ -36,9 +36,44 @@
   // The passive, only while you stand in your own ROOM: a dodge carries you farther, and whoever cannot answer (held, staggered or parried) is cut deeper
   const PASSIVE = { far: 1.15, deep: 1.15 };
   function deal(t, m, p) { if (!inRoom(p) || !['stagger', 'parried'].includes(t.state)) return 1; t.opeDeep = performance.now(); return PASSIVE.deep; }
-  function tick(p) { if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
+  function tick(p, dt, W) { holdX(p, dt, W); if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
+  // MES, on a held X: your hand goes to one enemy's chest inside your ROOM and comes back with the heart, in a glass cube. Press X again, from anywhere, and close your fist on it.
+  // Nobody takes the heart of the greatest (bosses): they lose balance instead
+  const MES = { hold: .3, reach: 70, keep: 8, cd: 30, stam: 40,
+    take: { name: 'Mes', dmg: 40, wu: .5, act: .14, rec: .5, stag: 20, boss: 150, knock: 1 },
+    crush: { name: 'Mes: crush', dmg: 420, wu: .4, act: .1, rec: .5, stag: 150, knock: 1, pierce: .8 } };
+  const great = (t) => !!(t.def && (t.def.boss || t.def.figure));
+  function mesStart(p, W, a, clip) {
+    const F = window.COMBAT.FRUITS.ope; p.state = 'move'; p.move = null;
+    return W.startMove('gear', { ...a, stam: 0, lunge: 0, m: 1, none: false, fruit: 'ope', atk: W.abilityDamage(F, a), parts: clip, clip: 'cast:' + clip });
+  }
+  // X held: out of the start of an Amputate (which is given back), or by itself while Amputate is not ready
+  function holdX(p, dt, W) {
+    if (p.opeCd > 0) p.opeCd = max(0, p.opeCd - dt);
+    const H = p.opeHeart; if (H) { H.t -= dt; if (H.t <= 0 || !H.e.alive || !W.enemies().includes(H.e)) p.opeHeart = null; }
+    if (!W.input.down('fruit2')) { p.opeX = 0; p.opeUsed = false; return; }
+    p.opeX = (p.opeX || 0) + dt; if (p.opeUsed || p.opeHeart || p.opeX < MES.hold || p.opeCd > 0 || !inRoom(p)) return;
+    const amp = p.state === 'attack' && p.move && p.move.clip === 'cast:opeamp' && !p.move.done ? p.move : null; if (!amp && p.state !== 'move') return;
+    if (!gammaTarget(W, p, MES.reach) || p.st + (amp ? amp.stam : 0) <= 0) return; // nobody near: the Amputate goes on
+    p.opeUsed = true; if (amp) { p.fcd[1] = 0; p.st = min(p.maxSt, p.st + amp.stam); }
+    if (mesStart(p, W, MES.take, 'opemes')) { p.opeCd = MES.cd; W.spend(MES.stam); W.floater(p.x, p.y - 66, 'MES!', '#a8f2fa', true); }
+  }
+  function use(i, a, W) {
+    const p = W.player; if (i !== 1 || !p.opeHeart) return false;
+    if ((p.state === 'move' || p.state === 'dodgeRec') && mesStart(p, W, MES.crush, 'opecrush')) p.opeUsed = true;
+    return true;
+  }
+  function take(p, m, dt, W) {
+    if (m.done || p.t < m.wu) return; m.done = 1; const t = gammaTarget(W, p, MES.reach); if (!t) return;
+    if (great(t)) m.stag = MES.take.boss; const open = !(t.evD > 0); W.damage(t, m, atan2(t.y - p.y, t.x - p.x));
+    if (open && !great(t)) p.opeHeart = { e: t, t: MES.keep };
+    m.opeFrom = [t.x, t.y - 18, great(t) ? 0 : 1];
+  }
+  function crush(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const H = p.opeHeart; p.opeHeart = null; if (H && H.e.alive) W.damage(H.e, m, atan2(H.e.y - p.y, H.e.x - p.x)); }
+  const mesOf = (q) => (q.state === 'attack' && q.move && (q.move.clip === 'cast:opemes' ? 'take' : q.move.clip === 'cast:opecrush' ? 'crush' : '')) || '';
+  function reset(p) { p.opeHeart = null; p.opeCd = 0; p.opeX = 0; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
-  const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : null);
+  const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.keep, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
   const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
@@ -59,6 +94,12 @@
     // Gamma Knife: the hand is drawn back to the hip and held there while the light grows, then driven straight in
     opegamma: [[0, {}], [.3, { r: [-2, 4], ang: -10, angL: 8, l: [4, 4], lean: -2, crouch: 2, wide: 3 }], [.7, { r: [-6, 3], ang: -6, angL: 12, l: [7, 1], lean: -4, crouch: 4, wide: 5 }], [1, { r: [-8, 2], ang: -4, angL: 14, l: [8, 0], lean: -5, crouch: 5, wide: 6 }],
       [1.2, { r: [13, 1], ang: 0, angL: 18, l: [-7, 4], lean: 6, crouch: 3, wide: 7 }], [2, { r: [13, 1], ang: 0, angL: 18, l: [-7, 4], lean: 6, crouch: 3, wide: 7 }], [2.55, { r: [8, 4], ang: 20, angL: 38, l: [-3, 6], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
+    // MES: the open hand is drawn back, driven into the chest, and pulled out again with the heart
+    opemes: [[0, {}], [.3, { r: [-2, 3], ang: -20, angL: -2, l: [3, 4], lean: -2, crouch: 1, wide: 3 }], [.8, { r: [-7, 2], ang: -8, angL: 10, l: [6, 2], lean: -4, crouch: 3, wide: 5 }], [1, { r: [-8, 1], ang: -6, angL: 12, l: [7, 1], lean: -4, crouch: 4, wide: 5 }],
+      [1.3, { r: [13, 0], ang: 0, angL: 18, l: [-6, 4], lean: 6, crouch: 3, wide: 7 }], [2, { r: [13, 0], ang: 0, angL: 18, l: [-6, 4], lean: 5, crouch: 3, wide: 7 }], [2.5, { r: [5, -3], ang: -40, angL: -22, l: [-2, 6], lean: -1, crouch: 2, wide: 4 }], [3, {}]],
+    // the crush: the cube is held out, looked at, and the fist closes
+    opecrush: [[0, {}], [.4, { r: [6, -3], ang: -50, angL: -32, l: [-2, 6], lean: 0, crouch: 1, wide: 3 }], [.8, { r: [9, -5], ang: -60, angL: -42, l: [-3, 6], lean: -1, crouch: 1, wide: 4 }], [1, { r: [9, -6], ang: -60, angL: -42, l: [-3, 6], lean: -2, crouch: 2, wide: 4 }],
+      [1.2, { r: [7, -2], ang: 20, angL: 38, l: [-5, 5], lean: 3, crouch: 3, wide: 5 }], [2, { r: [7, -1], ang: 25, angL: 43, l: [-5, 5], lean: 3, crouch: 4, wide: 5 }], [2.5, { r: [6, 2], ang: 40, angL: 58, l: [-4, 6], lean: 1, crouch: 2, wide: 4 }], [3, {}]],
   };
 
   // ================= pictures =================
@@ -143,6 +184,42 @@
     for (let j = 0; j < 3; j++) { const u = k * 1.8 - j * .35; if (u <= 0 || u >= 1) continue; const r = 4 + u * 22, n = max(12, round(r * 2.4)); for (let i = 0; i < n; i++) { if (u > .6 && i % 3) continue; const a = i / n * PI * 2; dot(g, x + cos(a) * r, y + sin(a) * r * .8, u < .3 ? C.white : u < .65 ? C.pale : C.cyan); } }
     if (k < .5) for (let j = 0; j < 8; j++) { const a = j * PI / 4 + .3, r0 = 4 + k * 20, r1 = r0 + 16 * (1 - k * 2) + 2; bar(g, x + cos(a) * r0, y + sin(a) * r0 * .8, x + cos(a) * r1, y + sin(a) * r1 * .8, j % 2 ? C.cyan : C.white); }
   }
+  // MES. The heart sits in a small cube of glass: a front face, a lid and a side seen a little from above, a bright corner, and a heart of its own that beats
+  const RED = '#e0415c', ROSE = '#ff93a4', WINE = '#8a1538';
+  const HEART = [['.kk.kk.', 'krrkrrk', 'krwrrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'], ['.......', '.kk.kk.', 'krwkrrk', 'krrrrrk', '.krrrk.', '..kkk..', '.......']];
+  function cube(g, x, y, now, crack) {
+    x = floor(x / 2) * 2; y = floor(y / 2) * 2; const R = 10;
+    g.globalAlpha = .35; g.fillStyle = C.pale; g.fillRect(x - R, y - R, R * 2, R * 2); g.globalAlpha = 1;
+    const beat = floor(now / 260) % 3 === 2 ? 1 : 0; HEART[beat].forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') dot(g, x - 8 + i * 2 + (crack > 1 ? (j % 2) * 2 - 1 : 0), y - 6 + j * 2, c === 'k' ? WINE : c === 'w' ? ROSE : RED); }));
+    for (const [x0, y0, x1, y1, c] of [[-R, -R, R, -R, C.white], [-R, R, R, R, C.cyan], [-R, -R, -R, R, C.white], [R, -R, R, R, C.cyan], [-R, -R, -R + 4, -R - 4, C.pale], [R, -R, R + 4, -R - 4, C.pale], [R, R, R + 4, R - 4, C.cyan], [-R + 4, -R - 4, R + 4, -R - 4, C.pale], [R + 4, -R - 4, R + 4, R - 4, C.cyan]]) bar(g, x + x0, y + y0, x + x1, y + y1, c);
+    dot(g, x - R + 2, y - R + 2, C.white, 4, 2); dot(g, x - R + 2, y - R + 4, C.white);
+    if (crack) { bar(g, x - R, y - 4, x - 2, y + 2, C.white); bar(g, x - 2, y + 2, x + 4, y - R, C.white); if (crack > 1) { bar(g, x - 2, y + 2, x + R, y + 6, C.white); bar(g, x - 2, y + 2, x - 6, y + R, C.white); } }
+  }
+  // where the cube rests: just past the hand, on the side you look to
+  const held = (q, now) => [q.x + (cos(q.face) < -.1 ? -22 : 22), q.y - 24 - (q.z || 0) + [0, 0, 2, 2][floor(now / 220) % 4]];
+  function mesArt(g, q, now) {
+    const m = q.move, t = q.t, a = way(q), hx = q.x + cos(a) * 16, hy = q.y - 16 - (q.z || 0) + sin(a) * 12;
+    if (mesOf(q) === 'take') {
+      if (t < m.wu) { const k = t / m.wu; for (let j = 0; j < 8; j++) { const u = (k * 2 + j * .41) % 1, b = j * 2.3, r = 18 * (1 - u) + 3; dot(g, hx + cos(b) * r, hy + sin(b) * r * .8, u > .6 ? C.white : C.cyan); } const r = [2, 2, 4, 4][floor(k * 4)]; dot(g, hx - r, hy - r, C.pale, r * 2, r * 2); dot(g, hx - 2, hy - 2, C.white, 4, 4); return; }
+      if (m.opeFrom === undefined) m.opeFrom = null; if (!m.opeFrom) return; const [ex, ey, got] = m.opeFrom, k = min(1, (t - m.wu) / (m.act + m.rec * .6));
+      if (k < .5) { const r = 8 + k * 30; for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { bar(g, ex + sx * r, ey + sy * r, ex + sx * (r - 8), ey + sy * r, C.white); bar(g, ex + sx * r, ey + sy * r, ex + sx * r, ey + sy * (r - 8), C.white); } }
+      if (!got) return; const [tx, ty] = held(q, now), u = k * k * (3 - 2 * k), x = ex + (tx - ex) * u, y = ey + (ty - ey) * u - sin(u * PI) * 16;
+      for (let j = 1; j < 5; j++) { const v = max(0, u - j * .08); dot(g, ex + (tx - ex) * v, ey + (ty - ey) * v - sin(v * PI) * 16, j < 3 ? C.pale : C.cyan); }
+      cube(g, x, y, now, 0); return;
+    }
+    const [x, y] = held(q, now);
+    if (t < m.wu) { const k = t / m.wu, shake = k > .5 ? (floor(now / 40) % 2) * 2 : 0; cube(g, x + shake, y, now, k < .5 ? 0 : k < .8 ? 1 : 2); return; }
+    const k = (t - m.wu) / (m.act + m.rec * .6); if (k >= 1) return; // the glass and the heart burst
+    for (let j = 0; j < 14; j++) { const b = j * 2 * PI / 14 + .2, r = 6 + k * (j % 2 ? 30 : 20), px = x + cos(b) * r, py = y + sin(b) * r * .8 + k * k * 14; if (k < .7 || j % 3) dot(g, px, py, j % 2 ? (k < .4 ? C.white : C.cyan) : (j % 4 ? RED : WINE), k < .4 ? 4 : 2, k < .4 ? 4 : 2); }
+    if (k < .25) { bar(g, x - 16, y, x + 16, y, C.white); bar(g, x, y - 16, x, y + 16, C.white); }
+  }
+  // the enemy whose heart is out: a square hole of light in the chest. When the fist closes, the harm comes out of them
+  function heartless(g, e, now, mark) {
+    const x = floor(e.x / 2) * 2, y = floor((e.y - 18 - (e.z || 0)) / 2) * 2;
+    if (mark.v === 1) { if (!e.opeBurst || now - e.opeBurst.seen > 250) e.opeBurst = { at: now }; e.opeBurst.seen = now; const k = (now - e.opeBurst.at) / 450; if (k < 1) { inside(g, e, k); if (k < .6) for (let j = 0; j < 6; j++) dot(g, x + cos(j * 1.05) * (4 + k * 30), y + sin(j * 1.05) * (3 + k * 20), RED, 4, 4); } return; }
+    dot(g, x - 4, y - 4, C.navy, 8, 8); const c = floor(now / 200) % 2 ? C.cyan : C.white;
+    for (let o = -6; o <= 4; o += 2) { dot(g, x + o, y - 6, c); dot(g, x + o, y + 4, c); dot(g, x - 6, y + o, c); dot(g, x + 4, y + o, c); }
+  }
   // Whoever has come apart: the upper half floats above the rest and to one side, and you see through the gap. It rises, hangs, and settles back
   function apart(g, e, now, mark) {
     let S = e.opeApart; if (!S || now - S.seen > 250 || mark.t > S.top + .05) S = e.opeApart = { top: mark.t }; S.seen = now;
@@ -181,10 +258,12 @@
     const age = now - e.opeDeep; if (!(age >= 0 && age < 260)) return; const x = e.x, y = e.y - 16 - (e.z || 0), i = floor(age / 44), r = [6, 14, 16, 16, 14, 12][i], c = i < 3 ? C.white : C.cyan;
     for (const s of [-1, 1]) { bar(g, x - r, y - r * s, x + r, y + r * s, c); if (i > 0 && i < 4) bar(g, x - r + 2, y - r * s, x + r + 2, y + r * s, C.blue); }
   }
-  function under(g, now, W) { for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q) || mesOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const e of W.enemies()) if (e.opeDeep) deeper(g, e, now);
     for (const q of crewOf(W)) {
+      if (mesOf(q)) { mesArt(g, q, now); continue; }
+      if (q === W.player ? q.opeHeart : q.fk && q.fk[0]) cube(g, ...held(q, now), now, 0);
       if (ampOf(q)) { const i = drawing(q.move, q.t); if (i >= 0) fan(g, q, i); continue; }
       if (gammaOf(q)) {
         const m = q.move; knife(g, q, now);
@@ -199,6 +278,7 @@
   // the sound of the blade and of the space that opens: once for each cut, for whoever is near enough to hear it
   function world(W) {
     for (const q of crewOf(W)) {
+      const mes = mesOf(q); if (mes && !q.move.opeHeard && q.t >= q.move.wu) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { if (mes === 'take') { W.noise(.1, .1, 1400); W.tone(330, .12, 'sine', .08, 500); W.tone(90, .14, 'sine', .12, 0, .2); W.tone(90, .14, 'sine', .1, 0, .42); } else { W.noise(.25, .16, 2600); W.tone(1900, .25, 'triangle', .06, -1600); W.tone(80, .45, 'sine', .15, -30, .03); W.shake(5); } } continue; }
       if (gammaOf(q) && !q.move.opeHeard) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(220, .65, 'triangle', .045, 900); W.tone(440, .5, 'sine', .035, 1500, .15); } continue; }
       const n = cutOf(q); if (n < 0 || q.move.opeHeard || q.t < q.move.wu) continue; q.move.opeHeard = 1;
       if (hypot(q.x - W.player.x, q.y - W.player.y) > 340) continue;
@@ -208,8 +288,8 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, deal, tick, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust },
-    status: { ope_apart: { hold: true, max: AMP.hold, draw: apart } },
+    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, deal, tick, use, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0], under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opemes': take, 'cast:opecrush': crush },
+    status: { ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.keep, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
 })();
