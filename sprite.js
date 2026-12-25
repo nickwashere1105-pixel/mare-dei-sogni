@@ -47,10 +47,9 @@ window.PX = (() => {
   const soak = (v) => { const A = v >>> 24, k = (n) => { const t = n * A + 128; return (t + (t >> 8)) >> 8; }; return (A << 24 | k(v >>> 16 & 255) << 16 | k(v >>> 8 & 255) << 8 | k(v & 255)) | 0; }; // a colour multiplied by its alpha
   // from a sheet to the pixels of a picture (there the colours are not multiplied by alpha). line = with the dark line around everything, flip = seen in a mirror
   const OUT = 0xff0d1116 | 0, plain = (v) => { const a = v >>> 24, u = (s) => Math.min(255, Math.round((v >>> s & 255) * 255 / a)); return a << 24 | u(16) << 16 | u(8) << 8 | u(0); };
-  const rim = (v) => { const a = v >>> 24, u = (s, t) => ((v >>> s & 255) * 255 / a * .45 + t) | 0; return a < 60 ? OUT : 0xff000000 | u(16, 12) << 16 | u(8, 4) << 8 | u(0, 20); }; // the line around a body: its own colour, darker
   function develop(q, out, line, flip, clean) { // clean = the paper is already empty
     const px = q.px, W = q.w, H = q.h, X0 = Math.max(0, q.x0 - 1), X1 = Math.min(W, q.x1 + 1), Y1 = Math.min(H, q.y1 + 1); if (!clean) out.fill(0);
-    for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = rim((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || px[i + W]); else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
+    for (let y = Math.max(0, q.y0 - 1); y < Y1; y++) for (let x = X0, i = y * W + X0; x < X1; x++, i++) { let v = px[i]; if (v) { if (v >>> 24 < 255) v = plain(v); } else if (line && ((x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || (y > 0 && px[i - W]) || (y < H - 1 && px[i + W]))) v = OUT; else continue; out[flip ? i + W - 1 - 2 * x : i] = v; }
   }
   // ---------- an easel ----------
   // The forms of Neko, Gura and Seiryu paint a whole body in memory, on a sheet much bigger than the body (px). Only the part with something on it goes on a canvas, with two empty pixels around it (for pictures that are stretched or turned),

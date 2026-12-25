@@ -14,7 +14,7 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 - A stride is 8 whole drawings. No shadow under whoever stands on the ground; only a body in the air has one.
 - Everything stands on even pixels: camera, bodies, houses. Pictures of Sabaody pass through `bigger` in `sabaody-art.js`, which keeps one colour for every 2x2 pixels and saves the dark lines.
 - (N) Women: soft shoulders, narrow waist, full hips and thighs, arms bent a little outward so that the waist shows. Men: wide shoulders, arms away from the body.
-- (N) Edge: **never black**. It is a darker shade of the colour it closes (hair, skin, cloth, wood, leaves), so that nobody is cut out of the world. On people it runs only at the sides and in gaps; hair and feet end in their own colour. This holds for everything, things and places too.
+- (N) Edge: **black on everybody who lives** (players, townsfolk, enemies, bosses, with what they wear). It runs only at the sides and in gaps; hair and feet end in their own colour.
 - (N) No shadow on the ground behind anybody.
 - Face: narrow, framed by hair. Two-pixel lash, two rows of eye with the colour toward the nose and white outside. No brows, at most one pixel of mouth.
 - Hair: three to five uneven clumps with a broken top edge, in three flat tones.
@@ -29,7 +29,8 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 - Four views as today: front, back, side, and the side in a mirror.
 
 ## World
-- Same edge and same light as the people, but quieter: fewer tones, less contrast, so that whoever fights is seen first.
+- (N) Edge: **never black in the background** (ground, houses, trees, props). It is a darker shade of the colour it closes (wood, stone, leaves), so that nothing is cut out of the world.
+- Same light as the people, but quieter: fewer tones, less contrast, so that whoever fights is seen first.
 - Ground: two or three close tones and a few loose marks. Grass ends in uneven tufts, water in one pale line.
 - Dawn Island gets the same trees, stones, shores and wood as Sabaody.
 - Every place has one palette of at most 48 colours. Shared by all: edge, skin, wood, stone, white. Its own: ground, leaves, water, roofs.
@@ -53,7 +54,7 @@ The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the 
 - (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters.
 - One look for all three of today (dark glass, casino blue, ship wood). Places, order and keys of the buttons stay.
 - Dark brown on parchment for reading. Rarity, health, stamina and warnings keep their colours.
-- Icons have the same edge, light and pixel size as the world.
+- Icons have a dark edge, the same light and pixel size as the world.
 
 ## Speed
 - What never changes is painted once and kept (`PX.Shelf`). Places are painted ahead in `steps()` of at most 3 ms.

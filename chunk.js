@@ -206,12 +206,11 @@ window.CHUNK = (() => {
   }
   // a giant: the same drawing on more cells, from the soles up. The cells stay as big as everybody's
   const spare = new Array(CW * CH); function grow(p, k) { for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = F((i - OX - 12 + .5) / k + 12) + OX, y = F((j - OY - 30 + .5) / k + 30) + OY; spare[j * CW + i] = (x < 0 || y < 0 || x >= CW || y >= CH) ? null : p[y * CW + x]; } for (let n = 0; n < spare.length; n++) p[n] = spare[n]; }
-  // the edge of a cell: the colour it closes, darker and a little toward violet. Never black (Nick)
-  const EDGES = new Map(), light = (c) => { const n = parseInt(c.slice(1), 16); return (n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255); }, edge = (a, b) => { const c = !a ? b : !b ? a : light(a) < light(b) ? a : b; let q = EDGES.get(c); if (!q) { { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], f = Math.max(...v) - Math.min(...v) < 34 ? [.52, .5, .62] : [.56, .42, .46]; q = '#' + v.map((e, k) => R(e * f[k] + [6, 3, 10][k]).toString(16).padStart(2, '0')).join(''); } if (EDGES.size > 3000) EDGES.clear(); EDGES.set(c, q); } return q; };
-  // the dark edge is only at the sides and in the gaps, never above or below, and not between two tufts of hair: it cuts the figure out of the ground without closing it in a box
+  const EDGE = '#08060a'; // the black line of everybody who lives (Nick). Things and places have a soft one, in their own colour: line() in sabaody-art.js
+  // the black edge is only at the sides and in the gaps, never above or below, and not between two tufts of hair: it cuts the figure out of the ground without closing it in a box
   function ink(C) {
     const set = (n, c) => { C.fillStyle = c; C.fillRect((n % CW - OX) * 2, (F(n / CW) - OY) * 2 + 1, 2, 2); };
-    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const n = j * CW + i, v = arms[n] || cells[n]; if (v) set(n, v); else if (((i && cells[n - 1]) || (i < CW - 1 && cells[n + 1])) && !(j && j < CH - 1 && cells[n + CW] && !cells[n - CW] && cells[n - 1] && cells[n + 1])) set(n, edge(i && cells[n - 1], i < CW - 1 && cells[n + 1])); }
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const n = j * CW + i, v = arms[n] || cells[n]; if (v) set(n, v); else if (((i && cells[n - 1]) || (i < CW - 1 && cells[n + 1])) && !(j && j < CH - 1 && cells[n + CW] && !cells[n - CW] && cells[n - 1] && cells[n + 1])) set(n, EDGE); }
   }
   // ---------- hats ----------
   const HATS = {
