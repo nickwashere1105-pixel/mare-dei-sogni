@@ -125,7 +125,7 @@ window.COMBAT = (() => {
         look: { skin: 4, hair: 'mohawk', hairColor: 3, eye: 5, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f5a4a', pantsHex: '#3a3228', acc: 'none' } },
     },
   };
-  // DEVIL FRUITS: four for now, three abilities each (Z, X, C). Bara, Suna, Hie, Mera, Goro, Ope and Tori were taken out on 2026-12-24 to be remade later: their old data is in git (commit a976371). Everything is data: change a number and the game follows.
+  // DEVIL FRUITS: four with three abilities each (Z, X, C), and the Ope Ope no Mi, that for now has only its ROOM (G). Bara, Suna, Hie, Mera, Goro, Ope and Tori were taken out on 2026-12-24 to be remade later: their old data is in git (commit a976371). Everything is data: change a number and the game follows.
   // timing wu/act/rec, stam = stamina, stag = poise damage, cd = cooldown (s), cast = pose from anims.js, look = visual effect
   // reach: range+arc (in front) · radius (all around) · hits = how many times during the active frames
   // shot {speed, dist, size, n, spread, gap, back, pierce, boom} · lunge = rush forward · blink = teleport · zone {r, dur, every, m, ahead, v, delay, n, scatter}
@@ -236,6 +236,8 @@ window.COMBAT = (() => {
         instinct: { speed: 1.18, accel: 1.8, tempo: .93, dodge: 1.12, dodgeTime: .84, recover: .4, atk: 1.42, weapon: 1.08, regen: .8, early: .6, quickTempo: .96, turn: 6, leap: { gravity: 470, up: 186, bounces: 0, refill: .1, cost: 11, push: 1.42, over: 20 }, air: .5, air9: .8, dive9: 1.15 },
         // Predator Momentum is the same bar; in this form each level is worth more
         momentum: { tempo: .045, accel: .2, cd: .08 }, dash: { cd: 2.2 } } }),
+// A fruit that is being made one piece at a time. room = the space on G (numbers, drawings and sounds: room.js): it stays open until its owner closes it, it costs nothing and by itself it hurts nobody. No abilities yet, so it is not among the prizes of the chests (treasure-core.js): it is in the test chest
+    F('ope', 'Ope Ope no Mi', 'Paramecia', 'legendary', '#e0384a', '#8e1634', 'Control of space', 'ROOM: a space of your own, open for as long as you want.', 'A fruit in the shape of a heart, sewn down the middle by somebody with a steady hand. They say whoever eats it can open the world like a patient on a table.', [], { room: { title: 'ROOM' } }),
   ].map((f) => [f.id, f]));
   // using abilities trains the fruit: each level = +6% damage and -4% cooldown. Awakening will start from the last level (not in the game yet).
   const MASTERY = { xp: [40, 120, 260, 480], dmg: 0.06, cd: 0.04 };

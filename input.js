@@ -21,7 +21,7 @@ window.INPUT = (() => {
     { id: 'fruit1', label: 'Devil Fruit: ability 1', group: 'Combat', kb: 'KeyZ', pad: 'PadFn2' },
     { id: 'fruit2', label: 'Devil Fruit: ability 2', group: 'Combat', kb: 'KeyX', pad: 'PadFn3' },
     { id: 'fruit3', label: 'Devil Fruit: ability 3', group: 'Combat', kb: 'KeyC', pad: 'PadFn1' },
-    { id: 'gear', label: 'Transform · Gear: tap = on / off, hold = choose', group: 'Combat', kb: 'KeyG', pad: 'PadFn4' },
+    { id: 'gear', label: 'Transform · Gear: tap = on / off, hold = choose · ROOM', group: 'Combat', kb: 'KeyG', pad: 'PadFn4' },
     { id: 'tech', label: 'Gear 5: next set · Leopard, Tremor, Seiryu: hands or weapon', group: 'Combat', kb: 'Tab', pad: 'PadFn15' },
     { id: 'flame', label: 'Racial Flame (Lunarian, Seraphim)', group: 'Combat', kb: 'KeyH', pad: 'PadFn0' },
     { id: 'haki', label: 'Haki', group: 'Combat', kb: 'KeyV', pad: 'Pad10', note: 'Armament at 15 Willpower. Press again while it is on: Haki of the Supreme King (22).' },
