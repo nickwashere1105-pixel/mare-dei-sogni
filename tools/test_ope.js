@@ -78,6 +78,11 @@ async function main() {
     await ev(() => { const p = window.__game.player; window.GAME.DEV.put(p, p.x - 150, p.y); p.st = p.maxSt; }); await run(300); const h0 = (await mes()).hp[0]; await T.key('KeyX', 60); await run(1300); k = await mes();
     check(`${w}: pressing X again crushes it from afar (${h0 - k.hp[0]})`, h0 - k.hp[0] > 250 && !k.heart && k.hp[1] === 9000 && !k.clip, JSON.stringify(k));
   }
+  // only the move that happens shows its name
+  const names = (hold) => ev(() => { window.__said = []; const f = CanvasRenderingContext2D.prototype.fillText; if (!window.__spy) { window.__spy = 1; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__said.push(String(t)); return f.call(this, t, ...a); }; } }).then(() => T.key('KeyX', hold)).then(() => run(900)).then(() => ev(() => ['AMPUTATE!', 'MES!'].filter((n) => window.__said.includes(n)).join()));
+  await T.foes([['brute', 66, 0]]); await ready(); let said = await names(1700); check('a held X shows only MES', said === 'MES!', said);
+  await T.foes([['brute', 66, 0]]); await ready(); await run(1500); said = await names(60); check('a tapped X shows only Amputate', said === 'AMPUTATE!', said);
+  await T.foes([['marine', 100, 0]]); await ready(); await run(1500); said = await names(1700); check('a held X with nobody near shows only Amputate', said === 'AMPUTATE!', said);
   await T.foes([['brute', 66, 0]]); await ready(); await T.key('KeyX', 1300); await run(9000); check('an uncrushed heart goes back after 8 s', !(await mes()).heart && !(await mes()).hole[0]);
   await T.foes([['marine', 100, 0]]); await ready(); await T.key('KeyX', 1300); let n = await mes(); check('nobody near enough: holding X is just Amputate', !n.heart && n.hp[0] < 9000 && n.cd > 9, JSON.stringify(n));
   await T.foes([['brute', 66, 0]]); await ready(); await ev(() => { window.__game.player.fcd = [0, 9, 0]; }); await T.key('KeyX', 1300); check('MES also works while Amputate waits', (await mes()).heart);

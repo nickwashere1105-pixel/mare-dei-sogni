@@ -21,9 +21,10 @@
   }
   // X, Amputate: one wide sweep. Everybody in front, inside the ROOM, comes apart and stays so for a moment. Little damage: it is there to stop them
   const AMP = { range: 130, arc: 150, hold: 1.6 };
-  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance. Hold the key: MES.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
+  const amputate = window.FRUITKIT.move('Amputate', 'One wide sweep inside your ROOM: everybody in front of you comes apart and cannot move for a moment. Little damage. Captains shake it off sooner; the greatest only lose balance. Hold the key: MES.', 'opeamp', 130, [.4, .2, .45], 30, 60, 12, { cry: 1, parts: 'opeamp', icon: 'ope_amputate', knock: 1 });
   const ampTargets = (W, p, list) => { const q = p.room; return !q ? [] : list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > AMP.range + t.r || hypot(t.x - q.x, t.y - q.y) > window.ROOM.CFG.R + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= AMP.arc * PI / 360 + atan2(t.r, max(6, d)); }); };
-  function sweep(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; for (const t of ampTargets(W, p, W.targets())) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
+  // its name is shouted only once it is sure to be an Amputate: the key let go, or too late to become MES (cry: 1 keeps game.js from shouting it at the press)
+  function sweep(p, m, dt, W) { if (!m.opeCried && (!W.input.down('fruit2') || p.t >= MES.late)) { m.opeCried = 1; W.cry('Amputate!'); } if (m.done || p.t < m.wu) return; m.done = 1; for (const t of ampTargets(W, p, W.targets())) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
   // C, Gamma Knife: a blade of light, driven into one enemy. It harms from the inside, so armour counts for little. Slow to start, and short: the biggest blow of the fruit
   const GAMMA = { reach: 50, half: .75, step: 34, near: 28 };
   const gamma = window.FRUITKIT.move('Gamma Knife', 'A blade of light grows from your hand, with whatever you hold, and you drive it into one enemy inside your ROOM. It harms from the inside, through armour. Slow to start: miss your moment and you are wide open.', 'opegamma', 380, [.65, .18, .7], 45, 100, 20, { parts: 'opegamma', icon: 'ope_gamma', knock: 60, pierce: .6 });
@@ -39,7 +40,7 @@
   function tick(p, dt, W) { holdX(p, dt, W); if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
   // MES, on a held X: your hand goes to one enemy's chest inside your ROOM and comes back with the heart, in a glass cube. Press X again, from anywhere, and close your fist on it.
   // Nobody takes the heart of the greatest (bosses): they lose balance instead
-  const MES = { hold: .3, reach: 70, keep: 8, cd: 30, stam: 40,
+  const MES = { hold: .3, late: .35, reach: 70, keep: 8, cd: 30, stam: 40,
     take: { name: 'Mes', dmg: 40, wu: .5, act: .14, rec: .5, stag: 20, boss: 150, knock: 1 },
     crush: { name: 'Mes: crush', dmg: 420, wu: .4, act: .1, rec: .5, stag: 150, knock: 1, pierce: .8 } };
   const great = (t) => !!(t.def && (t.def.boss || t.def.figure));
@@ -53,7 +54,7 @@
     const H = p.opeHeart; if (H) { H.t -= dt; if (H.t <= 0 || !H.e.alive || !W.enemies().includes(H.e)) p.opeHeart = null; }
     if (!W.input.down('fruit2')) { p.opeX = 0; p.opeUsed = false; return; }
     p.opeX = (p.opeX || 0) + dt; if (p.opeUsed || p.opeHeart || p.opeX < MES.hold || p.opeCd > 0 || !inRoom(p)) return;
-    const amp = p.state === 'attack' && p.move && p.move.clip === 'cast:opeamp' && !p.move.done ? p.move : null; if (!amp && p.state !== 'move') return;
+    const amp = p.state === 'attack' && p.move && p.move.clip === 'cast:opeamp' && !p.move.opeCried ? p.move : null; if (!amp && p.state !== 'move') return;
     if (!gammaTarget(W, p, MES.reach) || p.st + (amp ? amp.stam : 0) <= 0) return; // nobody near: the Amputate goes on
     p.opeUsed = true; if (amp) { p.fcd[1] = 0; p.st = min(p.maxSt, p.st + amp.stam); }
     if (mesStart(p, W, MES.take, 'opemes')) { p.opeCd = MES.cd; W.spend(MES.stam); W.floater(p.x, p.y - 66, 'MES!', '#a8f2fa', true); }
