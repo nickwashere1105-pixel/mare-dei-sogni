@@ -43,25 +43,36 @@
   };
 
   // ================= pictures: iron, rust, brass, and the green-blue light of the magnet =================
-  const INK = { k: '#08060a', i: '#8a93a6', I: '#d2dae4', d: '#4e566a', r: '#a8552a', R: '#6e3020', b: '#e8bc48', t: '#3fd8c8', T: '#d4fff6' };
-  // a picture made of letters, one letter for each art pixel, with a black edge around it
+  const INK = { i: '#8a93a6', I: '#d2dae4', d: '#4e566a', r: '#a8552a', R: '#6e3020', b: '#e8bc48', t: '#3fd8c8', T: '#d4fff6' };
+  // the edge of a piece of scrap is a darker shade of the colour it closes, never black: only the pirate is outlined in black (Nick)
+  const EDGE = { i: '#424c62', I: '#69758c', d: '#2b3145', r: '#5c2614', R: '#3d160d', b: '#80590f', t: '#146a62', T: '#2f8f86' };
+  // a picture made of letters, one letter for each art pixel
   const PICS = new Map();
   function pic(rows, key, flip, turn) {
     const id = key + (flip ? 'f' : '') + (turn || ''); let c = PICS.get(id); if (c) return c;
     let L = rows.map((r) => [...r]); if (flip) L = L.map((r) => r.slice().reverse()); if (turn) { const T = L[0].map((_, x) => L.map((r) => r[x])); L = turn === 'up' ? T.reverse() : T; }
     const h = L.length, w = L[0].length, on = (x, y) => y >= 0 && y < h && x >= 0 && x < w && L[y][x] !== '.';
     c = document.createElement('canvas'); c.width = (w + 2) * 2; c.height = (h + 2) * 2; const g = c.getContext('2d');
-    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) { const ch = on(x, y) ? L[y][x] : on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) ? 'k' : null; if (ch) { g.fillStyle = INK[ch]; g.fillRect((x + 1) * 2, (y + 1) * 2, 2, 2); } }
+    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) { const near = on(x, y) ? null : [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([a, b]) => on(x + a, y + b)), col = on(x, y) ? INK[L[y][x]] : near ? EDGE[L[y + near[1]][x + near[0]]] : null; if (col) { g.fillStyle = col; g.fillRect((x + 1) * 2, (y + 1) * 2, 2, 2); } }
     PICS.set(id, c); return c;
   }
   const put = (g, c, x, y) => g.drawImage(c, ev(x - c.width / 2), ev(y - c.height / 2));
-  // the gauntlet, fist to the right: a cuff of plates, a brass band, four blunt knuckles
-  const FIST = ['.....IIi.', '.dd.iiiII', 'dbiiikkkk', 'rbiiiiIIi', 'dbirtikkk', 'rbiiiiIIi', 'dbiiikkkk', '.dd.iiiid', '.....ddd.'];
-  // the two of them locked into one block for the fourth blow
-  const BLOCK = ['.......IIIi..', '..dd.iiiiIIi.', '.dbbiiiiiIIII', 'ddbiiriikkkkk', 'rdbiiiiiiIIIi', 'ddbiittikkkkk', 'rdbiitTiiIIIi', 'ddbiiiiikkkkk', 'rdbiiiiiiIIii', '.dbbiiiiiiiid', '..dd.iiiiiid.', '.......dddd..'];
-  // loose pieces: plate, bolt, cog, rod, chip
-  const BITS = [['Iii', 'iid', 'idr'], ['bb', '.d', '.d'], ['.i.', 'idi', '.i.'], ['Iiiir', '.dddd'], ['ri', 'R.']];
-  const bit = (n) => pic(BITS[n % BITS.length], 'b' + (n % BITS.length));
+  // loose scrap: plate, bolt, cog, pipe, chip, bracket, nut. Every piece is its own, with air between them
+  const BITS = [['IIi', 'iri', 'iid'], ['bbb', '.d.', '.d.'], ['.i.i.', 'iIIii', '.id.i', 'iiiid', '.i.d.'], ['IIIIIr', 'ddddrr'], ['ri.', '.rR'], ['Iii', 'i..', 'd..'], ['.II.', 'I..i', 'i..d', '.dd.']];
+  const PIPE = 3, bit = (n, up) => { const i = n % BITS.length; return pic(BITS[i], 'b' + i, false, up && i === PIPE ? 'up' : null); };
+  // what flies around a fist: [which piece, how far ahead of the hand, how far to the side]. The pipe and the plates are the knuckles
+  const FIST = [[0, 12, -7], [6, 13, 8], [2, -1, -13], [3, -8, 9], [4, -12, -5]];
+  // both hands together for the fourth blow: more of it, farther apart
+  const HEAP = [[2, 14, 0], [0, 11, -15], [0, 11, 15], [3, 26, -7], [6, 26, 9], [5, -1, -20], [1, -2, 20], [3, -10, -11], [4, -11, 11], [4, 33, 2]];
+  // the pieces held by the magnet around one point: they tremble by one art pixel, each in its own time, with light running between them
+  function cluster(g, list, x, y, fx, fy, now, spread = 1) {
+    const step = floor(now / 90), flat = !fy;
+    list.forEach(([n, f, side], i) => {
+      const j = (step + i * 3) % 6, X = x + fx * f * spread - fy * side * spread + (j === 1 ? 2 : j === 4 ? -2 : 0), Y = y + fy * f * spread + fx * side * spread + (j === 2 ? -2 : j === 5 ? 2 : 0);
+      if ((step + i) % 4 === 0) thread(g, X, Y, x, y, step);
+      put(g, bit(n, !flat), X, Y);
+    });
+  }
   const spark = (g, x, y, s) => { g.fillStyle = INK.t; g.fillRect(ev(x) - s, ev(y), s * 2 + 2, 2); g.fillRect(ev(x), ev(y) - s, 2, s * 2 + 2); g.fillStyle = INK.T; g.fillRect(ev(x), ev(y), 2, 2); };
   // the pull of the magnet: a broken line of light from a piece to where it goes
   const thread = (g, x0, y0, x1, y1, phase) => { g.fillStyle = INK.t; for (let j = 0; j < 7; j++) if ((j + phase) % 3 === 0) g.fillRect(ev(x0 + (x1 - x0) * j / 7), ev(y0 + (y1 - y0) * j / 7), 2, 2); };
@@ -109,25 +120,33 @@
       put(g, bit(i), x, y);
     }
   }
-  const view = (rows, key, dir) => (dir === 3 ? pic(rows, key, true) : dir === 1 ? pic(rows, key) : pic(rows, key, false, dir === 2 ? 'up' : 'down'));
   function worn(g, M, now) {
     const age = now - M.born, gone = (now - M.last - STAY) / FALL, k = clamp(age / BUILD, 0, 1), B = M.blow, dir = M.dir, hands = bare(M.kind);
     const fx = dir === 1 ? 1 : dir === 3 ? -1 : 0, fy = dir === 0 ? 1 : dir === 2 ? -1 : 0; // where the fist looks
     const smash = B && B.clip === 'cast:jikim4', heavy = B && (smash || B.fourth);
-    if (gone > 0) { if (hands) { crumble(g, M, M.r, gone, 3, 7); crumble(g, M, M.l, gone, 9, 4); } else for (let i = 0; i < 3; i++) crumble(g, M, M.tip ? M.tip[i] : M.r, gone, i * 7, 3); return; }
+    if (gone > 0) { if (hands) { crumble(g, M, M.r, gone, 3, 7); crumble(g, M, M.l, gone, 9, 4); } else for (let i = 0; i < 3; i++) crumble(g, M, M.tip ? M.tip[i] : M.r, gone, i * 7, 2); return; }
     if (hands) {
       if (k < 1) { gather(g, M, M.r, k, 11, 9); gather(g, M, M.l, k, 57, 6); }
       if (k > .5) {
-        if (smash && B.t > B.m.wu * .3 && B.t < B.m.wu + B.m.act + B.m.rec * .5) { const mx = (M.r[0] + M.l[0]) / 2, my = (M.r[1] + M.l[1]) / 2, grow = clamp(B.t / B.m.wu, 0, 1); if (grow < 1) { gather(g, M, [mx, my], grow, 91, 10); put(g, view(FIST, 'fist', dir), mx, my); } else put(g, view(BLOCK, 'block', dir), mx + fx * 6, my + fy * 6); }
-        else {
+        if (smash && B.t > B.m.wu * .3 && B.t < B.m.wu + B.m.act + B.m.rec * .5) {
+          // the pieces of both hands come together over the head and ahead, and open out as they fall on the enemy
+          const mx = (M.r[0] + M.l[0]) / 2, my = (M.r[1] + M.l[1]) / 2, grow = clamp(B.t / B.m.wu, 0, 1), out = B.t > B.m.wu + B.m.act ? 1.25 : 1;
+          if (grow < 1) gather(g, M, [mx, my], grow, 91, 10);
+          cluster(g, grow < 1 ? HEAP.slice(0, 3 + floor(grow * 7)) : HEAP, mx, my, fx || (fy ? 0 : 1), fy, now, (grow < 1 ? .6 + .3 * grow : 1) * out);
+        } else {
           const lead = B && B.clip === 'cast:jikim2' ? 'l' : 'r';
-          for (const h of dir === 3 ? ['r', 'l'] : ['l', 'r']) { const [x, y] = M[h]; if (h === lead) put(g, view(FIST, 'fist', dir), x + fx * 4, y + fy * 4); else { put(g, bit(0), x, y); put(g, bit(3), x - fx * 6, y - fy * 6 - 2); } }
+          for (const h of dir === 3 ? ['r', 'l'] : ['l', 'r']) { const [x, y] = M[h]; if (h === lead) cluster(g, FIST, x, y, fx, fy, now); else { put(g, bit(4), x + fx * 5, y + fy * 5); put(g, bit(1), x - fx * 8, y - fy * 8 - 4); } }
         }
       }
     } else if (M.tip) {
-      // clamped on the weapon: three pieces along it, and for the fourth blow a heavy head at its end
-      for (let i = 0; i < 3; i++) { if (k < 1) gather(g, M, M.tip[i], k, 23 + i * 13, 3); if (k > .4) put(g, bit([0, 2, 3][i]), M.tip[i][0], M.tip[i][1]); }
-      if (heavy) { const u = clamp(B.t / B.m.wu, 0, 1), to = M.tip[2]; if (u < 1) gather(g, M, to, u, 71, 8); else put(g, view(FIST, 'fist', dir), to[0], to[1]); }
+      // beside the weapon, not on it: three small pieces on one side and the other, so the blade is seen
+      const dx = M.tip[2][0] - M.r[0], dy = M.tip[2][1] - M.r[1], L = hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, step = floor(now / 90);
+      for (let i = 0; i < 3; i++) {
+        const side = (i % 2 ? -1 : 1) * 12, x = M.tip[i][0] - uy * side, y = M.tip[i][1] + ux * side + ((step + i * 2) % 4 === 0 ? -2 : 0);
+        if (k < 1) gather(g, M, [x, y], k, 23 + i * 13, 2); if (k > .4) { if ((step + i) % 3 === 0) thread(g, x, y, M.tip[i][0], M.tip[i][1], step); put(g, bit([4, 1, 4][i]), x, y); }
+      }
+      // the fourth blow: a loose head of scrap just past the end of the blade
+      if (heavy) { const u = clamp(B.t / B.m.wu, 0, 1), x = M.tip[2][0] + ux * 10, y = M.tip[2][1] + uy * 10; if (u < 1) gather(g, M, [x, y], u, 71, 8); if (u > .5) cluster(g, FIST, x - ux * 5, y - uy * 5, ux, uy, now); }
     }
     if (B) blowFx(g, M, B, hands, heavy);
   }
@@ -141,7 +160,7 @@
     if (gun) { for (let i = 0; i < (heavy ? 12 : 7); i++) { const b = a + (rnd(i) - .5) * .7, r = 8 + d * (7 + 5 * rnd(i + 5)); if (d < 5 || i % 2) put(g, bit(4), from[0] + cos(b) * r, from[1] + sin(b) * r); } return; }
     if (d < 3) { g.fillStyle = d ? INK.i : INK.I; for (let i = -1; i <= 1; i++) for (let j = 0; j < 8 - d * 2; j++) g.fillRect(ev(from[0] - c * (8 + j * 2) - s * i * 5), ev(from[1] - s * (8 + j * 2) + c * i * 5), 2, 2); }
     if (d >= 1 && d <= 3) spark(g, x, y, (heavy ? 10 : 6) - (d - 1) * 2);
-    const n = heavy ? 10 : 5; for (let i = 0; i < n; i++) { const b = a + (rnd(i + 2) - .5) * (heavy ? 3.4 : 2), r = 4 + d * (3 + 3 * rnd(i + 9)) * (heavy ? 1.4 : 1); if (d >= 1 && d < 5) { g.fillStyle = INK.k; g.fillRect(ev(x + cos(b) * r) - 2, ev(y + sin(b) * r + d * d * .4) - 2, 6, 6); g.fillStyle = i % 3 ? INK.I : INK.r; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r + d * d * .4), 2, 2); } }
+    const n = heavy ? 10 : 5; for (let i = 0; i < n; i++) { const b = a + (rnd(i + 2) - .5) * (heavy ? 3.4 : 2), r = 4 + d * (3 + 3 * rnd(i + 9)) * (heavy ? 1.4 : 1); if (d >= 1 && d < 5) { g.fillStyle = EDGE.i; g.fillRect(ev(x + cos(b) * r) - 2, ev(y + sin(b) * r + d * d * .4) - 2, 6, 6); g.fillStyle = i % 3 ? INK.I : INK.r; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r + d * d * .4), 2, 2); } }
     // the fourth blow breaks the ground: a ring of dust and iron
     if (B.clip === 'cast:jikim4') { const R0 = 8 + d * 5, gy = M.y + s * 26, gx = M.x + c * 26; if (d >= 1) for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(gx + cos(b) * R0), ev(gy + sin(b) * R0 * .5), d < 4 ? 4 : 2, 2); } }
   }
