@@ -153,7 +153,7 @@ window.INVUI = (() => {
   function quickOf(e) { if (!e) return ''; const g = G(); return ['q1', 'q2', 'q3', 'q4'].filter((s) => g.inv.equip[s] === e.uid).map((s) => 'Slot ' + s[1]).join(', '); }
   function primaryLabel(e, d) {
     const g = G(); if (!d) return null;
-    if (d.cat === 'consumable') return 'Use';
+    if (d.cat === 'consumable') return 'Use'; if (d.doc) return 'Read'; if (d.dig || d.glass) return 'Look at it';
     if (['weapon', 'armor', 'accessory'].includes(d.cat)) { const sl = g.inv.slotOf(e.uid); return sl && !sl.startsWith('q') ? 'Unequip' : 'Equip'; }
     return null;
   }
@@ -260,7 +260,7 @@ window.INVUI = (() => {
       if (a === 'primary') {
         if (d.cat === 'consumable') { if (g.canUseNow()) { close(); g.useItem(e.uid); } else g.toast('You can only use items when free to act.'); return; }
         if (['weapon', 'armor', 'accessory'].includes(d.cat)) { const sl = g.inv.slotOf(e.uid); if (sl && !sl.startsWith('q')) g.equipSlot(sl, null); else g.equipSlot(g.inv.autoSlot(e), e.uid); }
-        else S.inspect = !S.inspect;
+        else if (d.doc || d.dig || d.glass) { close(); SHIPUI.open('journal', d.id); return; } else S.inspect = !S.inspect;
       }
       if (a === 'quick' && d.cat === 'consumable') {
         const cur = ['q1', 'q2', 'q3', 'q4'].find((s) => g.inv.equip[s] === e.uid);
