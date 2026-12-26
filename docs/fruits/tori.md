@@ -33,4 +33,4 @@ G side view (Nick 20:38Z): both wings sweep back, the far one higher and smaller
 G blows (Nick 20:40Z): low crescent, back flip with a rising crescent, whirl with a ring of fire, somersault into an eruption of flame; a flame arc behind weapon blows. Damage and timing unchanged.
 G strike effects (Nick 20:43Z): crescents with a white-hot heart and chasing arcs, sparks, stars, shockwaves, an eruption with gold cracks, a burst on each enemy struck. About 3 ms of drawing at its heaviest.
 G effects use the wings' own blues and golds (Nick 20:47Z).
-G fourth blow (Nick 20:49Z): no fire, sparks or trail, only the crack in the ground.
+G fourth blow (Nick 20:55Z): no effects at all, not even a crack.

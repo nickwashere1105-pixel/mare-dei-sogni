@@ -762,7 +762,7 @@
     const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut) + (n === 4 ? 34 * sin(clamp(q / 1.2, 0, 1) * PI) - 8 * clamp((q - 1) / .2, 0, 1) * clamp((2.6 - q) / .5, 0, 1) : n === 2 ? 16 * sin(clamp((q - .8) / 1.3, 0, 1) * PI) : 0);
     if (n === 4) m.jetBlow = 1; // the game's own swing line stays off the slam too
     // each blow leaves its fire once, on every machine
-    if (!n) F.hk = null; else if (q >= 1 && !(F.hk === clip && p.t >= F.ht)) {
+    if (!n) F.hk = null; else if (q >= 1 && n !== 4 && !(F.hk === clip && p.t >= F.ht)) {
       F.hk = clip; F.ht = p.t; F.side = -(F.side || -1);
       const r = n === 1 ? 36 : n === 2 ? 32 : n === 3 ? m.range || 76 : n === 4 ? m.range || 70 : 30, ahead = n === 3 ? 0 : n === 4 ? 26 : 14;
       BLOWS.push({ x: p.x + cos(p.face) * ahead, y: p.y + sin(p.face) * ahead * .7, a: p.face, n, r, side: F.side, t0: now });
@@ -792,7 +792,7 @@
     Object.assign(C, { ink: F1, deep: F1, blue: F2, cyan: F3, light: F4, white: G3, gold: G2, goldL: G3, goldD: G1 }); Object.assign(BLUE, { w: G3, a: F4, b: F3, c: F2, d: F1 });
     try { draw(); } finally { Object.assign(C, was); Object.assign(BLUE, blue); }
   }
-  const BLOWS = [], BLOW = [0, 420, 460, 560, 950, 340, 300];
+  const BLOWS = [], BLOW = [0, 420, 460, 560, 0, 340, 300];
   // a pool of light on the air, three steps soft, that adds to whatever is under it
   function glow(g, x, y, rx, ry, col, a) {
     if (a <= 0 || rx < 2) return; const was = g.globalAlpha; g.fillStyle = col;
@@ -840,11 +840,8 @@
       return [q.x + cos(b) * q.r, q.y - (q.n === 1 ? 12 : 20) + sin(b) * q.r * .62, b];
     };
     if (q.n === 3) { glow(g, q.x, q.y - 4, q.r * 1.2, q.r * .65, F2, .55 * (1 - k)); ring(g, q.x, q.y - 4, q.r * (.45 + .95 * ease(k)), 9 * (1 - k), .55); }
-    if (q.n !== 4) return crescentFire(g, q, now, k, q.r, [0, 13, 14, 19, 0, 10][q.n], path, f);
-    // he lands and the ground splits: nothing else (Nick)
-    const out = 14 + (q.r + 10) * ease(k * 2.2), cracks = A.sheet();
-    for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = out * (.75 + .35 * rnd(i)), mx = q.x + cos(b + .14) * L * .55, my = q.y + sin(b + .14) * L * .28; cracks.band([[q.x, q.y], [mx, my], [q.x + cos(b) * L, q.y + sin(b) * L * .5]], [5 * (1 - k), 3.4 * (1 - k), 1], k < .25 ? G3 : G2); }
-    if (k < .75) cracks.lay(g, G1);
+    // there is no 4: the slam leaves nothing behind (Nick)
+    crescentFire(g, q, now, k, q.r, [0, 13, 14, 19, 0, 10][q.n], path, f);
   }
   // the whole of him leans, flips and lands with each blow
   const TILT = { 1: [[0, 0], [.8, .25], [1.2, -.55], [2, -.4], [3, 0]], 2: [[0, 0], [.85, .35], [1.05, -.2], [3, 0]], 3: [[0, 0], [.9, -.4], [1.25, .5], [2, .35], [3, 0]], 4: [[0, 0], [.35, -.2], [3, 0]], 5: [[0, 0], [.9, -.2], [1.3, .3], [2.2, .15], [3, 0]] };
@@ -886,7 +883,7 @@
     for (const q of STRIKES.flash) add(q.y + 220, () => (q.fire ? inWingColours(() => change(g, q, now)) : thin(q, () => change(g, q, now))));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
     old(BLOWS, 960);
-    for (const q of BLOWS) add(q.y + (q.n === 4 || q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
+    for (const q of BLOWS) add(q.y + (q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? inWingColours(() => crescent(g, q, now)) : crescent(g, q, now)));
