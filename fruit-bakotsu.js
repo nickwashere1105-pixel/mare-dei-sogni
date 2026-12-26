@@ -692,7 +692,7 @@
     const dt = (now - q.t) / 1000; if (dt < .03) return q;
     const d = hypot(p.x - q.x, p.y - q.y), v = d / dt, a = atan2(p.y - q.y, p.x - q.x);
     q.go = p.state === 'move' && v > PACE.moving && v < 600 && dt < .25 ? q.go + dt : 0; q.x = p.x; q.y = p.y; q.t = now;
-    const moving = d > .4 && v < 900; q.run += ((moving ? 1 : 0) - q.run) * .45; if (moving) q.ph = (q.ph + d / 70) % 1;
+    const moving = d > .4 && v < 900; q.run += ((moving ? 1 : 0) - q.run) * .3; if (moving) q.ph = (q.ph + d / 80) % 1;
     // the same second as the speed itself, then a hoofprint and torn air every few steps
     if (q.go >= PACE.after && now - q.step > 95 && HOOVES.length < 40) { q.step = now; q.n++; HOOVES.push({ x: p.x, y: p.y, a, t0: now, side: q.n % 2 ? 1 : -1 }); }
     return q;
@@ -718,15 +718,25 @@
     // a clean bone: a dark rim round a narrow light core, so the ground shows between the bones
     const stick = (x0, y0, x1, y1, c) => { bar(g, x0, y0, x1, y1, 2, 2, c.o); bar(g, x0, y0, x1, y1, 1, 1, c.m); };
     const knob = (x0, y0, c) => { disc(g, x0, y0, 3, c.o); disc(g, x0, y0, 2, c.m); dot(g, x0 - 2, y0 - 2, 2, c.l); };
-    const leg = (hx, off, hind, c) => {
-      const q = (ph + off) % 1, a = q * PI * 2, lift = go * max(0, sin(a)) * 9, fx = X(hx + go * cos(a) * 13 + (hind ? -2 : 3)), fy = y - 1 - lift;
-      const sx = X(hx), sy = top + 6, mx = (sx + fx) / 2 + k * (hind ? -9 : 6) + k * (hind ? 0 : go * lift * .5), my = (sy + fy) / 2 + 1 - lift * .3;
-      stick(sx, sy, mx, my, c); stick(mx, my, fx, fy - 4, c); knob(mx, my, c);
-      poly(g, [[fx - k * 3, fy - 5], [fx + k * 2, fy - 5], [fx + k * 5, fy + 1], [fx - k * 4, fy + 1]], c.o); dot(g, fx - 2, fy - 4, 4, c.d, 2);
+    // every leg is the same two bones and every joint bends the same way, back; a foot in the air swings forward, a foot down pushes back
+    const L1 = 15, L2 = 16;
+    const leg = (hx, off, c) => {
+      const q = (ph + off) % 1, a = q * PI * 2, lift = go * max(0, sin(a)) * 8, dx = -cos(a) * 12 * go, sx = X(hx), sy = top + 6, fy = y - 2 - lift;
+      let vx = dx, vy = fy - sy, d = hypot(vx, vy); const reach = L1 + L2 - .5; if (d > reach) { vx *= reach / d; vy *= reach / d; d = reach; }
+      const b = atan2(vy, vx) + Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), mx = sx + k * cos(b) * L1, my = sy + sin(b) * L1, fx = sx + k * vx, fyy = sy + vy;
+      stick(sx, sy, mx, my, c); stick(mx, my, fx, fyy - 2, c); knob(mx, my, c);
+      poly(g, [[fx - k * 3, fyy - 4], [fx + k * 2, fyy - 4], [fx + k * 6, fyy + 2], [fx - k * 3, fyy + 2]], c.o); dot(g, fx - 2, fyy - 3, 4, c.d, 2);
     };
-    leg(12, .55, false, far); leg(-24, .05, true, far);
-    // the tail: long red hair streaming from the rump
-    for (let i = 0; i < 5; i++) { const w = sin(now / (go ? 70 : 260) + i * 1.3) * (2 + go * 3), bx = X(-31), by = top + 3 + i * .6, ex = X(-46 - i * 3 - go * 14), ey = top + 24 - i * 4 - go * 16 + w; needle(g, bx, by + 2, ex, ey + 2, 6, hair[3], .35); needle(g, bx, by, ex, ey, 4, hair[i % 3], .35); }
+    // a trot: the near fore and the far hind go together, then the other two
+    leg(12, .5, far); leg(-24, 0, far);
+    // the tail: one smooth fall of red hair that swings slowly, lifting behind as the horse gets going
+    const sway = sin(now / 520), flow = (x0, y0, x1, y1, w, droop, c) => {
+      const up = [], down = [];
+      for (let i = 0; i <= 10; i++) { const u = i / 10, cx = x0 + (x1 - x0) * u, cy = y0 + (y1 - y0) * u + sin(u * PI) * droop + sin(u * 3.2 - now / 420) * 1.6 * u, h = w * (1 - u * u) * .5 + .5; up.push([cx, cy - h]); down.push([cx, cy + h]); }
+      poly(g, up.concat(down.reverse()), c);
+    };
+    const tx = X(-45 - go * 12), ty = top + 24 - go * 16 + sway * 2;
+    flow(X(-30), top + 4, tx, ty + 2, 11, -6, hair[3]); flow(X(-30), top + 3, tx + k * 2, ty, 8, -6, hair[2]); flow(X(-30), top + 2, tx + k * 6, ty - 2, 4, -6, hair[1]);
     // four ribs with clear gaps between them, then the backbone over them
     for (let i = 0; i < 4; i++) {
       const [rx, ry] = spine(.2 + i * .18), len = 15 - abs(i - 1.5) * 2, at = (u) => [rx + k * (sin(u * PI) * 4 - u * 3), ry + u * len];
@@ -735,9 +745,10 @@
     }
     for (let i = 0; i <= 8; i++) { const [vx, vy] = spine(i / 8); knob(vx, vy, col); }
     for (const [hx, r] of [[-25, 6], [11, 5]]) { disc(g, X(hx), top + 4, r, col.o); disc(g, X(hx), top + 4, r - 2, col.m); disc(g, X(hx) + 1, top + 5, 1, col.o); }
-    leg(-27, .2, true, col); leg(10, .7, false, col);
-    // the mane: separate red locks along the back, blown back harder the faster it goes
-    for (let i = 0; i < 9; i++) { const u = i / 8, [vx, vy] = spine(u * .92), w = sin(now / (go ? 60 : 240) + i * 2.1) * 2, L = 8 + rnd(i + 4) * 7 + go * 7, ex = vx - k * L * (.7 + go * .4), ey = vy - L * (.85 - go * .4) + w; needle(g, vx + k * 2, vy - 1, ex - k, ey - 1, 6, hair[3], .3); needle(g, vx + k, vy - 2, ex, ey, 4, hair[i % 3], .3); }
+    leg(-27, .5, col); leg(10, 0, col);
+    // the mane: lying along the back from the waist, one long wave, streaming a little further at speed
+    const [wx, wy] = spine(.94), [rx, ry] = spine(.08), mx = rx - k * (6 + go * 12), my = ry - 7 + go * 2 + sway;
+    flow(wx, wy - 3, mx, my, 12, -5, hair[3]); flow(wx, wy - 4, mx + k * 2, my - 1, 9, -5, hair[2]); flow(wx, wy - 5, mx + k * 7, my - 2, 5, -5, hair[1]); flow(wx, wy - 6, mx + k * 20, my - 1, 2, -4, hair[0]);
   }
   // horse and rider. false = this pirate's picture can't be drawn in two, so leave them as they are
   function mounted(g, s, o, x, y, k, ph, go, now, tint, alpha) {
@@ -786,10 +797,10 @@
     if (p.fruit !== 'bakotsu') return blows(ctx, p, s, o, fx, clip, now, S, W, null);
     const me = p === W.player, h = me ? p.bkH | 0 : (p.fk && p.fk[4]) | 0, q = pace(p, now);
     if (h !== q.h) { q.h = h; if (SHIFTS.length < 8) SHIFTS.push({ p, t0: now }); }
-    const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run > .5 ? 1 : 0, now } : null;
-    if (blows(ctx, p, s, seat ? { ...o, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
+    const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
+    if (blows(ctx, p, s, seat ? { ...o, dir: seat.k > 0 ? 1 : 3, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
     if (!seat) return false;
-    mounted(ctx, s, o, p.x, p.y - ((fx && fx.lift) || 0), seat.k, seat.ph, seat.go, now);
+    mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x, p.y - ((fx && fx.lift) || 0), seat.k, seat.ph, seat.go, now);
     return true;
   }
   function blows(ctx, p, s, o, fx, clip, now, S, W, seat) {
