@@ -10,6 +10,7 @@
 #define OY 420
 #define SS 3
 #define T 10
+#define PX 2 // one pixel of the drawing covers 2x2 of the game, like everything else in the world
 typedef struct { float x,y,z; } V;
 static inline V v(float x,float y,float z){V r={x,y,z};return r;}
 static inline V add(V a,V b){return v(a.x+b.x,a.y+b.y,a.z+b.z);}
@@ -50,6 +51,7 @@ int main(int argc,char**argv){
   while(fgets(line,sizeof line,stdin)){
     if(line[0]=='S'){np=0;glow=0;sscanf(line+1,"%f",&glow);continue;}
     if(line[0]=='C'||line[0]=='E'){P*q=&pr[np];memset(q,0,sizeof*q);q->kind=line[0]=='E';char*s=line+1;float f[19];int i=0;for(;i<19;i++)f[i]=strtof(s,&s);
+      for(i=2;i<=11;i++)if(i<12)f[i]/=PX;f[15]/=PX;f[16]/=PX;
       q->mat=f[0];q->id=f[1];q->k=f[2]>0.01f?f[2]:.01f;q->a=v(f[3],f[4],f[5]);q->b=v(f[6],f[7],f[8]);q->ra=f[9];q->rb=f[10];q->rc=f[11];q->N=nrm(v(f[12],f[13],f[14]));q->u0=f[15];q->u1=f[16];q->flat=f[17]>0?f[17]:1;
       if(q->kind){q->b=nrm(q->b);{V n0=sub(q->N,mul(q->b,dot(q->N,q->b)));if(dot(n0,n0)<.01f){n0=fabsf(q->b.z)<.9f?v(0,0,1):v(1,0,0);n0=sub(n0,mul(q->b,dot(n0,q->b)));}q->N=nrm(n0);}q->B=crs(q->N,q->b);}else{q->ba=sub(q->b,q->a);q->l2=dot(q->ba,q->ba);if(q->l2<1e-4f){q->b.x+=.02f;q->ba=sub(q->b,q->a);q->l2=dot(q->ba,q->ba);}q->rr=q->ra-q->rb;q->a2=q->l2-q->rr*q->rr;if(q->a2<=1e-5f){/* one ball swallows the other */if(q->ra>q->rb){q->rb=q->ra;}else q->ra=q->rb;q->rr=0;q->a2=q->l2;}q->il2=1/q->l2;V t=nrm(q->ba);q->N=nrm(sub(q->N,mul(t,dot(q->N,t))));q->B=crs(t,q->N);}
       if(np<4095)np++;continue;}
@@ -78,25 +80,23 @@ int main(int argc,char**argv){
     for(int y=Y0;y<=Y1;y++)for(int x=X0;x<=X1;x++){if(id[y][x]<0)continue;P*q=&pr[id[y][x]];V p=pb[y][x],n=nb[y][x];float li=lit[y][x];int s=sh[y][x],m=mt[y][x];float rim=dot(n,RM),vw=dot(n,E);
       float t=0;V ax=q->a;if(!q->kind){t=cl(dot(sub(p,q->a),q->ba)*q->il2,0,1);ax=add(q->a,mul(q->ba,t));}V d=sub(p,ax);float u=q->u0+(q->u1-q->u0)*t,c=dot(d,q->N),b=dot(d,q->B),r=sqrtf(c*c+b*b)+1e-6f;c/=r;b/=r;
       int o=0;if(s&&li>.02f)li=.02f+(li-.02f)*.12f;
-      if(m<=2){ // skin. Seven tones; the scales are drawn where the light turns, as a pencil does, and left out where it is bright
-        int i=li<-.30f?0:li<.02f?1:li<.32f?2:li<.62f?3:li<.88f?4:5;
+      if(m<=2){ // skin: three flat tones and one highlight. A few big scale marks in the middle tone, the belly in broad plates
+        int i=li<-.08f?2:li<.52f?3:li<.90f?4:5;
         float under=m==0?c:dot(n,q->N);
-        if((m==0&&c<-.10f)||(m==1&&q->flat==1&&under<-.62f&&q->u1<0)){ // belly: broad plates
-          int k=li<-.40f?0:li<-.05f?1:li<.32f?2:li<.76f?3:4;if(m==0){float e=md(u,8.5f);if(e<1.15f)k=k>1?k-2:0;else if(e<2.4f&&k<4)k++;}o=BE+k;}
-        else if(m==0&&c<.0f)o=AZ+(i>1?i-2:0);
-        else{ if(m==0&&c>.72f&&i>1)i--;
-          if(m==0||m==2){float sz=m==0?11.f*cl(r/13,.72f,1):8,rowh=sz*.68f,wd=atan2f(b,c)*r;int row=(int)floorf(u/rowh);float e=u-row*rowh,f=md(wd+(row&1)*sz*.5f,sz)-sz*.5f,edge=rowh-1.1f-f*f*(rowh*.8f)/(sz*sz*.25f);float over=e-edge;
-            float n2=over<0?-1:over;if(n2>=0&&n2<1.5f){if(i>=1)i-=(i==2||i==3)&&m==0?2:1;if(i<0)i=0;}else if(over<-.4f&&over>-2.2f&&fabsf(f)<sz*.26f&&i>=2&&i<=4)i++;else if(over>=1.05f&&i>=2&&i<=3&&e>rowh*.55f)i+=0;}
-          if(rim>.62f&&vw<.62f&&!s)i=i<4?i+2:5; // a cold light from behind
+        if((m==0&&c<.10f)||(m==1&&q->flat==1&&under<-.62f&&q->u1<0)){ // belly
+          int k=li<-.05f?1:li<.55f?2:3;if(m==0&&md(u,4.6f)<1.0f)k--;o=BE+k;}
+        else{ if(m==0&&c>.70f&&i>2)i--; // the dark line of the back
+          if(m==0&&r>4.5f){float wd=atan2f(b,c)*r;int row=(int)floorf(u/4.f);float e=u-row*4.f,f=md(wd+(row&1)*3.5f,7.f);if(e<1.f&&f<3.f&&i>2&&i<5)i--;}
+          if(rim>.70f&&vw<.55f&&!s&&i<5)i++; // a cold light from behind
           o=AZ+i;}
       }
-      else if(m==3){int k=li<-.2f?0:li<.12f?1:li<.45f?2:li<.75f?3:4;float e=md(u,5.4f);if(u<44&&e<1.25f)k=k>1?k-2:0;if(u>52&&k<4)k++;o=HO+k;}
+      else if(m==3){int k=li<.0f?1:li<.55f?2:3;float e=md(u,4.f);if(u<22&&e<1.f)k--;if(u>26)k++;o=HO+k;}
       else if(m==4)o=CLW+(li<-.05f?0:li<.35f?1:2);
-      else if(m==5){float k=li*.6f+u*.7f;int i=k<.02f?0:k<.26f?1:k<.52f?2:k<.84f?3:4;float f=md(b*r*1.0f+u*3,3.4f);if(f<.9f&&i>0&&u<.8f)i--;o=FI+i;}
+      else if(m==5){float k=li*.5f+u*1.2f;int i=k<.3f?1:k<.8f?2:3;o=FI+i;}
       else if(m==6){if(glow>.12f)o=GLOW+(int)cl(glow*2.4f+(li+.6f)*1.0f,0,3);else o=RED+(li<0?0:li<.45f?1:2);}
       else if(m==7)o=GLOW+(int)cl(1.2f+(li+.4f)*2,0,3);
-      else if(m==8){float k=li*.8f+(u-.35f)*.55f;int i=k<-.18f?0:k<.12f?1:k<.42f?2:k<.74f?3:4;float f=b*r;if(fabsf(f-sinf(u*5+q->id)*1.2f)<.55f&&i>0&&u>.05f&&u<.85f)i--;if(s&&i>1)i--;o=MA+i;}
-      else if(m==9){float k=li+(q->u0>0?u*.5f:0);int i=k<-.05f?0:k<.3f?1:k<.6f?2:k<.88f?3:4;o=CD+i;}
+      else if(m==8){float k=li*.7f+(u*2-.35f)*.55f;int i=k<.05f?1:k<.55f?2:3;if(s&&i>1)i--;o=MA+i;}
+      else if(m==9){float k=li+(q->u0>0?u:0);int i=k<.2f?1:k<.7f?2:4;o=CD+i;}
       else if(m==10)o=li>-.2f?EY:EB;else if(m==11)o=PUP;else if(m==12)o=AZ;
       out[y][x]=o;}
     // ---- ink. Thick outside and below, thin and coloured inside ----
@@ -105,7 +105,7 @@ int main(int argc,char**argv){
       if(id[y][x]<0){int hit=0,cloud=1;for(int k=0;k<4;k++){int a=y+dy[k],b=x+dx[k];if(id[a][b]>=0){hit=1;if(mt[a][b]!=9)cloud=0;}}if(hit)o2[y][x]=cloud?CINK:INK;continue;}
       int g=grp(mt[y][x]);float z=zb[y][x];int m=mt[y][x];
       for(int k=0;k<4;k++){int a=y+dy[k],b=x+dx[k];if(id[a][b]<0)continue;float dz=zb[a][b]-z;int m2=mt[a][b],g2=grp(m2);if(m2==10||m2==11||m==10||m==11)continue;
-        float th=g==2&&g2==2?3.2f:g==0&&g2==0?5.5f:g==3&&g2==3?6:g==3||g2==3?3:2.2f;if(dz>th){int o=g==2&&g2==2?MINK:g==3&&g2==3?CD:g2==3?CINK:dz>14||g!=g2?INK:INK2;if(g==2&&g2==2&&dz>16)o=INK;o2[y][x]=o;break;}
+        float th=g==2&&g2==2?2.6f:g==0&&g2==0?3.2f:g==3&&g2==3?3.5f:g==3||g2==3?1.5f:1.4f;if(dz>th){int o=g==2&&g2==2?MINK:g==3&&g2==3?CD:g2==3?CINK:dz>7||g!=g2?INK:INK2;if(g==2&&g2==2&&dz>8)o=INK;o2[y][x]=o;break;}
         // two parts that touch without a step: a soft line between different materials
         if(m!=m2&&!(m<=2&&m2<=2)&&dz>.0f&&fabsf(dz)<=th&&m<9&&m2<9&&!(m==6||m2==6)){if(m<=2)o2[y][x]=AZ;break;}
       }}
