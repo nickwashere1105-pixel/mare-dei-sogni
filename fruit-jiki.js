@@ -439,7 +439,11 @@
     add(box(51, 56, -27, -21, 2), PIPE2, slots(51, 56, -25.5, -22, 2.4, DEEP));
     return P;
   }
-  // where the mouth is, from the grip: art pixels
+  // worn on the arm, the whole machine is drawn smaller: the shapes themselves are shrunk and painted again, no picture is scaled.
+  // A cuff clamps it round the forearm
+  const SC = .65, shrink = (sh) => ({ b: sh.b.map((v) => v * SC), in: (u, v) => sh.in(u / SC, v / SC) });
+  const worn2 = (open) => [...blaster(open), [box(-6, 0, -10, 10, 3), PLATE, [[box(-4, -2.4, -10, 10, 0), DEEP]]]].map(([sh, mat, details, tag]) => [shrink(sh), mat, details && details.map(([d, m]) => [shrink(d), m]), tag]);
+  // where the mouth is, from the arm: art pixels of the full-size design
   const MUZZLE = 83;
   // one picture for the ray, redrawn pixel by pixel each frame: cheap, and clean at every angle
   const RAYCV = document.createElement('canvas'), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -477,7 +481,7 @@
   }
   // pink lightning crawling over the top and under the belly of the blaster, and curls of light smoke coming off it
   function crackle(g, at, step, k) {
-    for (let i = 0; i < 1 + floor(k * 5); i++) {
+    for (let i = 0; i < 3 + floor(k * 8); i++) {
       const s0 = step * 7 + i * 53, top = i % 2 === 0, u = 12 + rnd(s0) * 58, a = at(u, top ? -18 - rnd(s0 + 1) * 8 : 18 + rnd(s0 + 1) * 8), b = at(u - 8 - rnd(s0 + 2) * 16, top ? -30 - rnd(s0 + 3) * 14 : 28 + rnd(s0 + 3) * 12);
       bolt(g, a[0], a[1], b[0], b[1], s0 + 5, 9);
     }
@@ -499,9 +503,9 @@
     const firing = !M.drop && t >= 0 && t < z.act, charge = clamp((z.t - z.wu * .5) / (z.wu * .5), 0, 1), step = floor(now / 45);
     // the kick of the shot throws it back; it trembles while it fills and while it fires
     const kick = t >= 0 ? max(0, 14 - t * 60) + (firing ? 4 : 0) : 0, jx = firing || charge > .6 ? (step % 2) * 2 - 1 : 0, jy = firing || charge > .6 ? (step % 3 === 0 ? 2 : 0) : 0;
-    const gx = M.x + c * (22 - kick) + jx, gy = M.y - 18 + sn * (20 - kick) + jy;
-    const R = (u, v) => [(u * c - v * dir * sn) * 2, (u * sn + v * dir * c) * 2], at = (u, v) => { const o = R(u, v); return [gx + o[0], gy + o[1]]; };
-    const open = firing ? 3 : round(charge * 3), P = blaster(open), n = P.length, build = clamp(z.t / (z.wu * .6), 0, 1), [mx, my] = at(MUZZLE, 0);
+    const gx = M.x + c * (10 - kick * .6) + jx, gy = M.y - 18 + sn * (10 - kick * .6) + jy;
+    const R = (u, v) => [(u * c - v * dir * sn) * 2 * SC, (u * sn + v * dir * c) * 2 * SC], at = (u, v) => { const o = R(u, v); return [gx + o[0], gy + o[1]]; };
+    const open = firing ? 3 : round(charge * 3), P = worn2(open), n = P.length, build = clamp(z.t / (z.wu * .6), 0, 1), [mx, my] = at(MUZZLE, 0);
     // while it fills: the ground shakes loose, stones rise, light runs in from all round
     if (t < 0 && !M.drop) {
       for (let i = 0; i < 16; i++) { const u = (z.t * (1.1 + rnd(i) * .8) + rnd(i + 20)) % 1, a0 = rnd(i + 40) * PI * 2, r0 = 20 + 46 * rnd(i + 60), x = M.x + cos(a0) * r0, y = M.y + sin(a0) * r0 * .45 - u * u * 46 * clamp(z.t / z.wu, 0, 1); g.fillStyle = i % 3 ? DARK[1] : RAY[2]; g.fillRect(ev(x), ev(y), i % 4 ? 2 : 4, i % 4 ? 2 : 4); }
@@ -511,8 +515,8 @@
     for (let i = 0; i < n; i++) {
       const [shape, , , tag = {}] = P[i]; let pu = 0, pv = 0, ang = a, W0 = [gx, gy];
       if (tag.spin) { [pu, pv] = tag.spin; W0 = at(pu, pv); ang = a + z.t * z.t * 10 * dir; }
-      const q = paintPart(open, i, angleStep(ang), dir, blaster), aa = angleStep(ang) / STEPS * PI * 2;
-      const o = [(pu * cos(aa) - pv * dir * sin(aa)) * 2, (pu * sin(aa) + pv * dir * cos(aa)) * 2];
+      const q = paintPart(open, i, angleStep(ang), dir, worn2), aa = angleStep(ang) / STEPS * PI * 2;
+      const o = [(pu * cos(aa) - pv * dir * sin(aa)) * 2 * SC, (pu * sin(aa) + pv * dir * cos(aa)) * 2 * SC];
       let x = ev(W0[0] - o[0]) + q.x, y = ev(W0[1] - o[1]) + q.y; const mid = [ev(W0[0] - o[0]) + q.mid[0], ev(W0[1] - o[1]) + q.mid[1]];
       if (build < 1 && !M.drop) {
         const late = rank[i] / n * .62, u = clamp((build - late) / .36, 0, 1); if (u <= 0) continue;
@@ -527,15 +531,15 @@
     }
     // the hoses lie over the body and swing: a fat one from the neck down to the tail, a yellow one over the top
     if (fall === 0 && build >= 1 && !M.drop) {
-      cable(g, at(47, 8), at(29, 8), [sin(now / 67) * 4, 30 + sin(now / 51) * 3], 7, PIPE2, true);
-      cable(g, at(29, 8), at(10, 7), [sin(now / 59) * 3, -12], 5, PIPE2, true);
-      cable(g, at(24, -12), at(37, -2), [10 + sin(now / 73) * 3, -20], 3, GOLD, false);
+      cable(g, at(47, 8), at(29, 8), [sin(now / 67) * 3, 20 + sin(now / 51) * 2], 5, PIPE2, true);
+      cable(g, at(29, 8), at(10, 7), [sin(now / 59) * 2, -8], 3, PIPE2, true);
+      cable(g, at(24, -12), at(37, -2), [7 + sin(now / 73) * 2, -13], 2, GOLD, false);
     }
     if (M.drop) return;
     if (t < 0) {
       if (charge > 0) {
         orb(g, mx, my, 3 + charge * charge * 19, z.t);
-        for (let i = 0; i < 2 + floor(charge * 4); i++) { const s0 = step * 13 + i * 31, a0 = rnd(s0) * PI * 2, r0 = 24 + 30 * rnd(s0 + 1); bolt(g, mx, my, mx + cos(a0) * r0 * charge, my + sin(a0) * r0 * charge, s0, 7); }
+        for (let i = 0; i < 4 + floor(charge * 6); i++) { const s0 = step * 13 + i * 31, a0 = rnd(s0) * PI * 2, r0 = 24 + 30 * rnd(s0 + 1); bolt(g, mx, my, mx + cos(a0) * r0 * charge, my + sin(a0) * r0 * charge, s0, 7); }
         // the collars light one after another, and the light arcs between the prongs
         for (let i = 0; i < floor(charge * 3.9); i++) { const [x, y] = at(25 + i * 9, -13 - i); spark(g, x, y, 6); }
         if (charge > .3) crackle(g, at, step, charge);
@@ -546,9 +550,11 @@
     if (after < .18) {
       const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half + 6 + max(0, 16 - t * 90)) * env * (1 + .07 * sin(now / 28));
       // the ray leaves from the mouth and ends where the rule ends
-      if (len > MUZZLE * 2 + 30 && wide > 2) ray(g, mx, my, a, len - MUZZLE * 2 - 22, wide, t);
-      orb(g, mx, my, (26 + max(0, 24 - t * 140)) * env, z.t); crackle(g, at, step, env);
-      for (let i = 0; i < 7; i++) { const s0 = step * 17 + i * 43, along = rnd(s0) * (len - 140), sd = i % 2 ? 1 : -1, x0 = mx + c * along, y0 = my + sn * along, out = wide * (1.3 + rnd(s0 + 2)); bolt(g, x0, y0, x0 + c * 24 - sn * sd * out, y0 + sn * 24 + c * sd * out, s0 + 3, 8); }
+      const near = hypot(mx - M.x, my - (M.y - 18)); if (len > near + 30 && wide > 2) ray(g, mx, my, a, len - near, wide, t);
+      orb(g, mx + c * 18, my + sn * 18, (24 + max(0, 24 - t * 140)) * env, z.t); crackle(g, at, step, env);
+      for (let i = 0; i < 14; i++) { const s0 = step * 17 + i * 43, along = rnd(s0) * (len - near), sd = i % 2 ? 1 : -1, x0 = mx + c * along, y0 = my + sn * along, out = wide * (1.3 + rnd(s0 + 2)); bolt(g, x0, y0, x0 + c * 24 - sn * sd * out, y0 + sn * 24 + c * sd * out, s0 + 3, 8); }
+      // great forks thrown off the mouth, some of them down into the ground
+      for (let i = 0; i < 5; i++) { const s0 = step * 23 + i * 61, a0 = a + (i % 2 ? 1 : -1) * (.7 + rnd(s0) * 1.3), r0 = (46 + 44 * rnd(s0 + 1)) * env, x1 = mx + cos(a0) * r0, y1 = my + sin(a0) * r0; bolt(g, mx, my, x1, y1, s0 + 2, 13); bolt(g, x1, y1, x1 + (rnd(s0 + 3) - .5) * 40, i % 2 ? M.y + 6 : y1 + (rnd(s0 + 4) - .5) * 40, s0 + 5, 8); }
       // the flash and the two rings at the mouth as it goes off
       if (t < .22) { const d = floor(t / .045), R0 = 16 + d * 16; spark(g, mx, my, max(8, 52 - d * 9)); g.fillStyle = d < 2 ? RAY[0] : RAY[1]; for (let i = 0; i < 36; i++) { const b = i / 36 * PI * 2; g.fillRect(ev(mx + cos(b) * R0 * (.55 + .45 * Math.abs(sin(b - a)))), ev(my + sin(b) * R0 * (.55 + .45 * Math.abs(cos(b - a)))), d < 2 ? 4 : 2, d < 2 ? 4 : 2); } }
       // the ground torn up under it, and dust thrown out behind
