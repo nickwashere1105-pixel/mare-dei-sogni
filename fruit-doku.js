@@ -91,7 +91,7 @@
   // ---------- what stays for a moment after a blow: seen by everybody ----------
   const FX = [];
   const add = (q) => { if (FX.some((o) => o.kind === q.kind && o.x === q.x && o.y === q.y && q.t0 - o.t0 < 200)) return false; FX.push(q); if (FX.length > 40) FX.shift(); return true; };
-  const LIFE = { hit: 420, pool: 1600, trail: 2200, crest: 380 };
+  const LIFE = { hit: 420, pool: 1600, trail: 2200, crest: 380, boom: 1000 };
   // where a blow lands: a burst of venom, drops that fall
   function splat(g, q, k) {
     const s = 1 + q.n * .22;
@@ -321,9 +321,9 @@
   // the ball bursts here: the one who threw it hurts what is close, everyone gets the cloud
   function burst(W, q, m, mine) {
     const t0 = performance.now(); CLOUDS.push({ x: q.x, y: q.y, m, mine, t: 0, next: CL.every });
-    add({ kind: 'crest', x: q.x, y: q.y - 18, a: q.a, t0 }); add({ kind: 'hit', x: q.x, y: q.y - 18, n: 3, t0 }); add({ kind: 'pool', x: q.x, y: q.y, n: 8, venom: H, t0 });
+    add({ kind: 'boom', x: q.x, y: q.y, a: q.a, t0 }); add({ kind: 'crest', x: q.x, y: q.y - 18, a: q.a, t0 }); add({ kind: 'hit', x: q.x, y: q.y - 18, n: 3, t0 }); add({ kind: 'pool', x: q.x, y: q.y, n: 8, venom: H, t0 });
     if (mine) for (const t of W.targets()) if (Math.hypot(t.x - q.x, t.y - q.y) < CL.burst + t.r) W.damage(t, { ...m, m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_ball', cloud: 1, stag: CL.stag, knock: 20 }, Math.atan2(t.y - q.y, t.x - q.x));
-    if (near(q, W)) { W.shake(6); W.noise(.35, .2, 900); W.noise(.6, .1, 300); W.tone(95, .4, 'sawtooth', .08, -40); }
+    if (near(q, W)) { W.shake(10); W.noise(.12, .22, 3200); W.noise(.35, .2, 900); W.noise(.6, .1, 300); W.tone(95, .4, 'sawtooth', .08, -40); }
   }
   function balls(W, dt) {
     for (let n = BALLS.length - 1; n >= 0; n--) {
@@ -337,25 +337,75 @@
       if (q.t > CL.life + .5) CLOUDS.splice(n, 1);
     }
   }
+  // a skull of venom, `cell` pixels to each of its squares
+  function bigSkull(g, x, y, cell, shut) {
+    const rows = SKULL[shut ? 0 : 1], X0 = even(x) - cell * 6, Y0 = even(y) - (rows.length * cell) / 2, ink = { m: H.m, l: H.l, w: H.w, k: H.k, d: H.d, g: H.w };
+    for (const pass of [0, 1]) for (let j = 0; j < rows.length; j++) for (let i = 0; i < 12; i++) { const ch = rows[j][i]; if (ch === '.') continue; dot(g, pass ? ink[ch] || H.m : H.k, X0 + i * cell - (pass ? 0 : 2), Y0 + j * cell - (pass ? 0 : 2), cell + (pass ? 0 : 4), cell + (pass ? 0 : 4)); }
+  }
+  // a round bead or drop of light, never a little box
+  function bead(g, x, y, z, col) {
+    const X = even(x), Y = even(y);
+    if (z <= 2) return dot(g, col, X, Y, 2, 2);
+    const set = new Map(); fill(set, X, Y, even(z / 2)); for (const [a, b] of set.values()) for (const [i, j] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!set.has(a + i + ',' + (b + j))) dot(g, H.k, a + i, b + j);
+    for (const [a, b] of set.values()) dot(g, col, a, b);
+  }
+  // a ring of light flat on the ground (or tipped round a ball)
+  function hoop(g, x, y, rx, ry, col, from = 0, len = 6.3, w = 4) { for (let a = from; a < from + len; a += Math.max(.03, 3 / rx)) { dot(g, H.k, x + Math.cos(a) * rx, y + Math.sin(a) * ry + 2, w, 2); dot(g, col, x + Math.cos(a) * rx, y + Math.sin(a) * ry, w, 2); } }
   function ballDraw(g, b) {
-    const q = ballAt(b), r = 11 + Math.sin(b.t * 30);
-    dot(g, 'rgba(20,0,60,.35)', q.x - 8, q.y - 2, 16, 4);
-    for (let i = 1; i <= 7; i++) { const back = i * 9; if (b.d - back < 16) break; const x = q.x - Math.cos(b.a) * back, y = q.y - q.h - Math.sin(b.a) * back + i * i * .4 + Math.sin(i * 2 + b.t * 40) * 3; paintOrb(g, x, y, 9 - i, false); }
-    paintOrb(g, q.x, q.y - q.h, r, false);
-    for (let i = 0; i < 5; i++) { const a = b.t * 17 + i * 1.26; dot(g, i % 2 ? H.w : H.l, q.x + Math.cos(a) * 17, q.y - q.h + Math.sin(a) * 9, 4, 4); }
+    const q = ballAt(b), r = 14 + Math.sin(b.t * 30) * 2, y = q.y - q.h, was = g.globalAlpha;
+    dot(g, 'rgba(20,0,60,.35)', q.x - 12, q.y - 2, 24, 6);
+    // the smoke and drops it leaves behind
+    for (let i = 12; i >= 1; i--) { const back = i * 8; if (b.d - back < 16) continue; const x = q.x - Math.cos(b.a) * back + Math.sin(i * 2.4 + b.t * 30) * (2 + i * .5), yy = y - Math.sin(b.a) * back + Math.cos(i * 1.7 + b.t * 26) * (2 + i * .5); g.globalAlpha = was * (1 - i / 14); paintOrb(g, x, yy, 13 - i * .7, i % 2 === 0); if (i % 3 === 0) dot(g, H.l, x, yy + 8 + ((b.t * 90 + i * 9) % 22), 4, 6); }
+    g.globalAlpha = was * .28; paintOrb(g, q.x, y, r + 8, true); g.globalAlpha = was;
+    hoop(g, q.x, y, 24, 8, H.l, b.t * 16, 3.6);
+    paintOrb(g, q.x, y, r, false); bigSkull(g, q.x, y + 2, 2, Math.floor(b.t * 14) % 2);
+    hoop(g, q.x, y, 22, 11, H.w, b.t * -19 + 2, 2.2);
+    for (let i = 0; i < 7; i++) { const a = b.t * 17 + i * .9; dot(g, i % 2 ? H.w : H.l, q.x + Math.cos(a) * 25, y + Math.sin(a) * 14, 4, 4); }
+  }
+  // the burst: a white blink, a star, rings racing over the ground, cracks, a rain of venom and a great skull that rises
+  function boom(g, q, k) {
+    if (k >= 1) return;
+    const was = g.globalAlpha, cy = q.y - 20;
+    if (k < .09) { for (let y = -52; y <= 52; y += 4) { const w = Math.sqrt(52 * 52 - y * y) * 1.25; dot(g, H.w, q.x - w, cy + y, even(w * 2), 4); } }
+    for (let i = 0; i < 9; i++) { const a = i * .698 + q.a, len = (30 + rnd(i * 3.1) * 46) * Math.min(1, k * 5); let x = q.x, y = q.y; for (let v = 6; v < len; v += 3) { x = q.x + Math.cos(a) * v + (rnd(i * 9 + Math.floor(v / 9)) - .5) * 9; y = q.y + (Math.sin(a) * v + (rnd(i * 5 + Math.floor(v / 9)) - .5) * 9) * .5; g.globalAlpha = was * Math.min(1, (1 - k) * 2.5); dot(g, H.k, x - 2, y, 6, 4); dot(g, v < len * .6 && k < .5 ? H.w : H.l, x, y, 2, 2); } }
+    g.globalAlpha = was;
+    for (const [delay, max] of [[0, 110], [.1, 80], [.22, 58]]) { const u = (k - delay) / .45; if (u > 0 && u < 1) { const R = 14 + max * Math.sqrt(u); g.globalAlpha = was * (1 - u * .7); hoop(g, q.x, q.y, R, R * .45, u < .4 ? H.w : H.l, 0, 6.3, u < .5 ? 6 : 4); } }
+    g.globalAlpha = was;
+    if (k < .28) for (let i = 0; i < 14; i++) { const a = i * .449 + q.a, len = (i % 2 ? 44 : 78) * (1 - k * 2.2), o = 16 + k * 150; for (let v = o; v < o + len; v += 3) { const th = (1 - (v - o) / len) * 8 + 2; dot(g, v < o + len * .4 ? H.w : H.l, q.x + Math.cos(a) * v - th / 2, cy + Math.sin(a) * v * .75 - th / 2, even(th), even(th)); } }
+    for (let i = 0; i < 26; i++) { const a = rnd(i * 2.9) * 6.283, v = 30 + rnd(i * 7.3) * 80, u = Math.min(1, k / (.45 + rnd(i) * .3)), x = q.x + Math.cos(a) * v * u, gy = q.y + Math.sin(a) * v * u * .45, h = Math.sin(u * Math.PI) * (20 + rnd(i * 4.7) * 46);
+      if (u < 1) { paintOrb(g, x, gy - h, 4 + (i % 3) * 2, false); dot(g, H.l, x - Math.cos(a) * 7, gy - h + (u < .5 ? 7 : -7), 2, 4); }
+      else { g.globalAlpha = was * Math.min(1, (1 - k) * 3); dot(g, H.k, x - 4, gy - 2, 10, 2); dot(g, H.k, x - 8, gy, 18, 4); dot(g, H.k, x - 4, gy + 4, 10, 2); dot(g, i % 2 ? H.m : H.d, x - 4, gy, 10, 4); dot(g, i % 2 ? H.m : H.d, x - 6, gy + 2, 14, 2); if (k < .75) dot(g, H.w, x, gy - 6 - (k * 40 % 8), 4, 4); g.globalAlpha = was; } }
+    const s = Math.min(1, k * 4);
+    if (k > .08) { g.globalAlpha = was * Math.min(1, (1 - k) * 2) * .95; bigSkull(g, q.x + Math.sin(k * 26) * 3, q.y - 46 - k * 62, even(2 + 4 * s), k > .5 && Math.floor(k * 24) % 2); g.globalAlpha = was; }
   }
   // the cloud: billows heaped like a hill, boiling slowly. Its back half is behind whoever stands in it, its front half thin and low
   const BILLOWS = Array.from({ length: 30 }, (_, i) => { const high = i < 14 ? 0 : i < 23 ? 1 : i < 28 ? 2 : 3, a = i * 2.39996, d = Math.sqrt(rnd(i * 3.7) * .7 + .3) * [1, .7, .42, .12][high]; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * .55, up: [8, 24, 40, 54][high], r: [15, 15, 13, 11][high] + Math.round(rnd(i * 9.1) * 3), ph: rnd(i * 5.3) * 6.28 }; }).sort((a, b) => a.dy - b.dy || a.up - b.up);
   function cloudDraw(g, q, front) {
-    const grow = Math.min(1, q.t / .45), end = Math.max(0, (q.t - CL.life + .6) / 1.1), was = g.globalAlpha;
-    g.globalAlpha = was * (front ? .55 : .92) * Math.max(0, 1 - end);
+    const grow = Math.min(1, q.t / .4), pop = 1 + Math.max(0, .22 - Math.abs(q.t - .34)) * .9, beat = Math.max(0, 1 - (q.t % CL.every) / .25), end = Math.max(0, (q.t - CL.life + .6) / 1.1), was = g.globalAlpha, fade = Math.max(0, 1 - end), R = CL.cloud * grow * pop;
+    if (!front) { // the ground under it seethes: a glowing rim that beats each time it hurts, and bubbles that pop
+      g.globalAlpha = was * .55 * fade; for (let y = -R * .62; y <= R * .62; y += 4) { const w = R * 1.2 * Math.sqrt(Math.max(0, 1 - (y / (R * .62)) ** 2)); dot(g, H.d, q.x - w, q.y + y, even(w * 2), 4); }
+      g.globalAlpha = was * fade; hoop(g, q.x, q.y, R * 1.22, R * .64, beat > .4 ? H.w : H.l, q.t * 1.6, 6.3, beat > .4 ? 6 : 4);
+      for (let i = 0; i < 3; i++) if (beat > 0) { g.globalAlpha = was * fade * beat; hoop(g, q.x, q.y, R * (1.22 + (1 - beat) * .5), R * (.64 + (1 - beat) * .26), H.l); break; }
+    }
+    g.globalAlpha = was * (front ? .5 : .92) * fade;
     for (const p of BILLOWS) {
       if ((p.dy > .12) !== front) continue;
       const k = Math.min(1, Math.max(0, grow * 1.5 - p.up / 110)); if (!k) continue;
-      paintOrb(g, q.x + p.dx * CL.cloud * grow + Math.sin(q.t * 2.3 + p.ph) * 3, q.y + p.dy * CL.cloud * grow - p.up * k * (front ? .45 : 1) + Math.sin(q.t * 3.1 + p.ph * 2) * 3 - end * end * 26, p.r * k * (1 + .08 * Math.sin(q.t * 4 + p.ph)), true);
+      const roll = p.ph + q.t * (p.up > 30 ? 1.7 : 1.1), x = q.x + p.dx * R + Math.cos(roll) * 5, y = q.y + p.dy * R - p.up * k * pop * (front ? .45 : 1) + Math.sin(roll) * 4 - end * end * 26, r = p.r * k * (1 + .14 * Math.sin(q.t * 5 + p.ph));
+      paintOrb(g, x, y, r, true);
+      if (!front && beat > .5 && p.up > 20) { dot(g, H.w, x - r * .45, y - r * .55, 6, 2); dot(g, H.w, x - r * .6, y - r * .35, 2, 4); }
     }
-    g.globalAlpha = was * Math.max(0, 1 - end);
-    if (front) for (let i = 0; i < 14; i++) { const u = (q.t * .7 + rnd(i * 4.4)) % 1, x = q.x + (rnd(i * 2.1) - .5) * CL.cloud * 2.3 * grow, y = q.y + (rnd(i * 6.6) - .5) * 26 - u * 60; dot(g, i % 3 ? H.l : H.w, x, y, u < .5 ? 4 : 2, u < .5 ? 4 : 2); }
+    g.globalAlpha = was * fade * (front ? .8 : 1);
+    // billows that tear off the top and drift away
+    if (!front) for (let i = 0; i < 9; i++) { const u = (q.t * .8 + rnd(i * 8.3)) % 1, a = rnd(i * 1.9) * 6.283; g.globalAlpha = was * fade * (1 - u) * .9; paintOrb(g, q.x + Math.cos(a) * R * (.5 + u * .6), q.y - 34 - u * 56, 9 - u * 6, true); }
+    // two streams of venom circling it, one behind and one in front
+    g.globalAlpha = was * fade;
+    for (let n = 0; n < 2; n++) for (let j = 0; j < 22; j++) { const a = q.t * (n ? -3.4 : 4.2) + n * 3.1 - (n ? -j : j) * .05, down = Math.sin(a); if ((down > 0) !== front) continue; const rx = R * (n ? 1.05 : 1.3), x = q.x + Math.cos(a) * rx, y = q.y - (n ? 36 : 12) + down * R * .4, th = 10 - j * .4; if (th < 2) continue; bead(g, x, y, th, j < 4 ? H.w : H.l); }
+    if (front) {
+      for (let i = 0; i < 20; i++) { const u = (q.t * .7 + rnd(i * 4.4)) % 1, x = q.x + (rnd(i * 2.1) - .5) * R * 2.3 + Math.sin(u * 9 + i) * 5, y = q.y + (rnd(i * 6.6) - .5) * 26 - u * 76, z = u < .4 ? 7 : u < .75 ? 4 : 2; bead(g, x, y, z, i % 3 ? H.l : H.w); }
+      // now and then a small skull shows in the fumes
+      for (let i = 0; i < 2; i++) { const c = q.t * .75 + i * .5, u = c % 1, a = rnd(Math.floor(c) * 3.3 + i * 7) * 6.283; if (q.t < .7 || u > .7) continue; g.globalAlpha = was * fade * Math.sin(u / .7 * Math.PI) * .9; bigSkull(g, q.x + Math.cos(a) * R * .7, q.y - 28 - u * 46 + Math.sin(a) * 10, 2, u > .4); }
+    }
     g.globalAlpha = was;
   }
 
@@ -367,8 +417,12 @@
       if (t < m.wu) sheath(g, X0, Y - 19, hx, hy, Math.min(1, k * 1.6), t);
       if (t >= m.wu) return;
       const bx = hx - c * 6, by = hy - 16 - 6 * k;
+      for (let i = 0; i < 16; i++) { const u = (t * 2.4 + rnd(i * 3.9)) % 1, a = rnd(i * 6.1) * 6.283; if (Math.sin(a) < 0 && u > .3) continue; dot(g, i % 2 ? H.l : H.m, X0 + Math.cos(a) * (26 - u * 8), Y + Math.sin(a) * 9 - u * 30 * k, i % 3 ? 4 : 2, 6); }
+      hoop(g, X0, Y, 14 + 18 * k, 6 + 7 * k, H.l, t * 9, 4.6);
       for (let i = 0; i < 26; i++) { const b = rnd(i * 2.3) * 6.283 + t * 8, d = (1 - ((t * 3 + rnd(i * 7.7)) % 1)) * 30 + 6; dot(g, i % 5 === 0 ? H.w : i % 2 ? H.m : H.l, bx + Math.cos(b) * d, by + Math.sin(b) * d, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
-      paintOrb(g, bx, by, 4 + 10 * k + Math.sin(t * 34) * k, false);
+      hoop(g, bx, by, 10 + 16 * k, 4 + 6 * k, H.w, t * 18, 3);
+      paintOrb(g, bx, by, 4 + 12 * k + Math.sin(t * 34) * k * 2, false);
+      if (k > .6) bigSkull(g, bx, by + 2, 2, Math.floor(t * 16) % 2);
     };
     if (behind) grow();
     if (!window.PX.stand(g, R, X0, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X0 - 24, y: Y - 61 });
@@ -457,7 +511,7 @@
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('doku', 'spark', q); },
     body,
     under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
-    over: (ctx, now) => { for (const q of FX) if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
+    over: (ctx, now) => { for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
     leave: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; },
     reset: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; },
   });
