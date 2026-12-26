@@ -1,0 +1,19 @@
+# Uma Uma no Mi, Model: Bakotsu (Nusjuro's skeleton horse)
+
+**Files:** `fruit-bakotsu.js`, `tools/test_bakotsu.js`. Number 18 in `fruits.js`. Being built: `off: true` (Test Chest only).
+
+Canon (manga chapter 1110): a skeleton horse and a half-human form, great speed, what he cuts freezes. The manga has not called it a Devil Fruit and names none of its attacks: the fruit's name and every move name here are ours. It replaced the Kirin asked earlier (Nick, 2026-12-26).
+
+## Plan (approved by Nick, 2026-12-26)
+- M1: two hoof blows, a rearing kick and a freezing hand cut. With a weapon, its own swings trail cold.
+- Z, Grave Cut: a flash past one enemy; a beat later the cut freezes.
+- X, Bone Gallop: gallop through a crowd cutting everyone, then they all freeze at once.
+- C, Underworld Stampede: the giant skeleton horse tramples a wide path.
+- G, hybrid: the pirate's upper body on the horse's body. Much faster, higher leap, same Z X C, usable from the start.
+- Passives: faster after running for a second; 15% more damage to frozen enemies.
+- The cold: grey-white frost and pale ghost flames. No crystals, no blue (that is Hie Hie).
+
+Each move is shown to Nick as a film before the next. Freezes last 2 s at most, less on bosses; the Admiral loses posture instead.
+
+## Built
+- M1 (bare hands): hoof, hoof, rearing stamp, cold cut. The first three chill (frost only, no slow), the fourth freezes for 0.9 s. With a weapon: the weapon's own blows with a cold trail; every fourth one freezes.
