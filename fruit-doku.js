@@ -230,7 +230,7 @@
     const len = from + far, pts = [], N = Math.max(4, Math.round(len / 18));
     for (let i = 0; i <= N; i++) {
       const f = i / N, along = -6 + (len + 6) * f, wave = Math.sin(f * 7 - t * 16 + phase) * 10 * Math.sin(f * Math.PI), side = off * Math.sin(f * Math.PI * .5) + wave;
-      pts.push([q.x + c * along + px * side, q.y + s * along + py * side * .7 - 30 + 8 * f - lift * Math.sin(f * Math.PI * .8), (6 + f * 5) * big / 100]);
+      pts.push([q.x + c * along + px * side, q.y + s * along + py * side * .7 - 30 + 8 * f - lift * Math.sin(f * Math.PI * .8), (big > 60 ? 13 : 10) - f * 2]);
     }
     const [hx, hy] = pts[N], [bx, by] = pts[N - 1], turn = Math.atan2(hy - by, hx - bx), a = Math.cos(q.a - turn) > .8 ? turn : q.a;
     return { pts, t, gone, big, a, x: hx, y: hy, gape: t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2 };
@@ -239,7 +239,7 @@
     const k = reachAt(q.t), far = Z.far * k, grow = Math.min(1, q.t / .14);
     // they burst out ahead of the pirate, never on their face; up and down the screen the three fan wider and stagger, or they pile into one
     const up = Math.abs(Math.sin(q.a)), from = 44 - 30 * k, wide = 34 + 34 * up, short = .72 - .2 * up;
-    return [serpent(q, far * short, -wide, 20, 66, 2.1, from), serpent(q, far, 0, 26, Math.round(80 + 40 * grow), 0, from), serpent(q, far * short, wide, 4, 66, 4.2, from)].filter(Boolean);
+    return [serpent(q, far * short, -wide, 20, 48, 2.1, from), serpent(q, far, 0, 26, Math.round(56 + 20 * grow), 0, from), serpent(q, far * short, wide, 4, 48, 4.2, from)].filter(Boolean);
   }
   // the necks and the ball they grow from go behind the pirate, the heads in front
   function necks(g, q) { if (q.t < Z.melt) bulb(g, q.x - Math.cos(q.a) * 8, q.y - 28 - Math.sin(q.a) * 6, 26 - 12 * reachAt(q.t), q.y + 2, q.t); for (const n of shape(q)) neck(g, n.pts, n.t, n.gone); }
@@ -275,7 +275,7 @@
     for (let i = 0; i < 46; i++) { const a = rnd(i * 2.3) * 6.283 + t * 3, u = (t * 1.8 + rnd(i * 7.7)) % 1, d = 14 + rnd(i * 5.1) * 26 * k; if (rnd(i * 8.9) < k) dot(g, i % 7 === 0 ? C.g : i % 2 ? C.m : C.l, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .45 - u * 26 * k, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
     // a ball of venom swells behind the back; heads push out of it, up and wide, so the pirate stays in plain sight
     bulb(g, p.x, p.y - 28, even(30 * Math.sin(Math.min(1, k * 1.3) * 1.57)), p.y + 2, t);
-    if (k > .3) for (const side of [0, -1, 1]) { const pts = [], u = (k - .3) / .7, h = (side ? 26 : 88) * u; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (22 + 66 * Math.sin(f * 1.57)) * u + Math.sin(f * 5 + t * 12) * 3, p.y - (side ? 24 : 40) - h * f, 4 + (side ? 3 : 5) * f]); } neck(g, pts, t, 0); const [hx, hy] = pts[5]; head(g, hx + side * 4, hy, side ? (side < 0 ? Math.PI : 0) : (Math.cos(p.face) < 0 ? Math.PI : 0), k > .8 ? 2 : 1, side ? 46 : 80); }
+    if (k > .3) for (const side of [0, -1, 1]) { const pts = [], u = (k - .3) / .7, h = (side ? 26 : 88) * u; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (22 + 66 * Math.sin(f * 1.57)) * u + Math.sin(f * 5 + t * 12) * 3, p.y - (side ? 24 : 40) - h * f, side ? 9 : 12]); } neck(g, pts, t, 0); const [hx, hy] = pts[5]; head(g, hx + side * 4, hy, side ? (side < 0 ? Math.PI : 0) : (Math.cos(p.face) < 0 ? Math.PI : 0), k > .8 ? 2 : 1, side ? 38 : 58); }
     if (!window.PX.stand(g, R, X, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X - 24, y: Y - 61 });
     for (const h of [hand.l, hand.r]) { const [x, y] = at(h); glove(g, x, y, t, 5, Math.round(k * 4)); }
     return true;
