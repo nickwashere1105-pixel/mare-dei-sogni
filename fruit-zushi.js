@@ -797,9 +797,9 @@
     id: 'zushi',
     fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Whoever your gravity holds takes 12% more from you. Stand still and you are rooted: 10% less damage, harder to stagger and to push.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.', off: true,
       // Z, X and C come one at a time
-      moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi', knock: 1 }),
-        K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi', knock: 1 }),
-        K.move('Meteor', 'The ground is marked, and a burning rock as wide as a house comes down on the mark. Whoever is under it is thrown.', 'zs_c', 560, [M9.wu, M9.act, M9.rec], 46, 150, 22, { parts: 'zs_meteor', icon: 'fruit_zushi', knock: 1 })] },
+      moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi_z', knock: 1 }),
+        K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi_x', knock: 1 }),
+        K.move('Meteor', 'The ground is marked, and a burning rock as wide as a house comes down on the mark. Whoever is under it is thrown.', 'zs_c', 560, [M9.wu, M9.act, M9.rec], 46, 150, 22, { parts: 'zs_meteor', icon: 'fruit_zushi_c', knock: 1 })] },
     casts: {
       // M1, first hit, eight drawings: draw back, weightless at the top, over, contact as the wind-up ends, driven down, held there, settle, stance
       zs_m1: [[0, {}], [.35, { r: [0, 0], l: [3, 5], ang: -40, lean: -1, crouch: 2, wide: 2 }], [.68, { r: [-3, -10], l: [7, 0], ang: -120, lean: -3, crouch: 0, wide: 2, hop: 3 }], [.86, { r: [6, -7], l: [4, 3], ang: -65, lean: 1, crouch: 1, wide: 3, hop: 1 }], [1, { r: [12, 2], l: [-3, 5], ang: 15, lean: 5, crouch: 4, wide: 5 }], [1.3, { r: [9, 10], l: [-5, 4], ang: 68, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [8, 10], l: [-4, 5], ang: 72, lean: 4, crouch: 4, wide: 4 }], [3, {}]],
@@ -830,6 +830,12 @@
     },
     status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut }, zs_pinned: { hold: true, max: 2, slow: .45, shape: pinned, draw: held }, zs_heavy: { slow: .45, shape: heavied, draw: weighed }, zs_blasted: { hold: true, max: 2, slow: .5, shape: blasted, tick: slid(1) } },
     run: { 'cast:zs_z': blade, 'cast:zs_zp': blade, 'cast:zs_x': tabi, 'cast:zs_c': meteor }, cast: () => true, sound: () => true,
-    attack, hit, deal, hurt, stat, world, under, over, reset, leave, style: 'Gravity', icons: { fruit_zushi: window.PX && window.PX.ICONS.fruit },
+    attack, hit, deal, hurt, stat, world, under, over, reset, leave, style: 'Gravity', // names that start with fruit_ are shown as written: on the fruit c and d are its own two purples (dark purple outline, not black); in the move bar k is the fruit's colour
+    icons: {
+      fruit_zushi: ['....dd...', '...de.ee.', '..ddddd..', '.dccwccd.', 'dcwdddccd', 'dcwdwcdcd', 'dccddddcd', '.dccccdd.', '..ddddd..'], // a heavy purple fruit with its swirl
+      fruit_zushi_z: ['..kkw....', '....kkw..', 'kkk..kww.', '......kww', '.kkkk.kww', '......kww', 'kkk..kww.', '....kkw..', '..kkw....'], // the blade of weight, running
+      fruit_zushi_x: ['k...w...k', 'kk.kwk.kk', '.kkkwkkk.', '..k.w.k..', '..kwwwk..', '...kwk...', '.k..w..k.', 'wwkkkkkkw', '.kkkkkkk.'], // everything pressed to the ground
+      fruit_zushi_c: ['w........', '.w..w....', '..kwk....', '.w.kwkk..', '..kwwwkk.', '...kwkkkk', '...kkkkkk', '....kkkk.', '.....kk..'], // the stone coming down
+    },
   });
 })();
