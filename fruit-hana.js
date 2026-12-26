@@ -170,7 +170,7 @@
     });
     FIELD.forEach(([fx, fy, born], i) => {
       const n = beat(t, wu, born); if (n < 0) return; const cx = even(x + fx * C.rx * .82), cy = even(y + fy * C.ry * .9), flip = i % 2 ? -1 : 1, white = q >= C.last && q < C.last + .08;
-      add(Math.abs(cx - p.x) < 52 && cy > p.y - 4 && cy < p.y + 56 ? p.y - 2 : cy, () => { g.save(); // never in front of the one who calls them g.imageSmoothingEnabled = false; g.translate(cx, cy); g.scale(flip, 1); const put = () => g.drawImage(img, n * A.w, 0, A.w, A.h, -A.w, -A.h * 2, A.w * 2, A.h * 2); put(); if (white) { g.globalCompositeOperation = 'lighter'; put(); } g.restore(); });
+      add(Math.abs(cx - p.x) < 52 && cy > p.y - 4 && cy < p.y + 56 ? p.y - 2 : cy, () => { g.save(); /* never in front of the one who calls them */ g.imageSmoothingEnabled = false; g.translate(cx, cy); g.scale(flip, 1); const put = () => g.drawImage(img, n * A.w, 0, A.w, A.h, -A.w, -A.h * 2, A.w * 2, A.h * 2); put(); if (white) { g.globalCompositeOperation = 'lighter'; put(); } g.restore(); });
     });
     add(y + C.ry + 30, () => { // over everyone: the petals
       if (q >= C.last) return; const k = Math.min(1, t / wu);
