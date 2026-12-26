@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ito Ito no Mi (String-String). Everything of this fruit goes in this file (and in files whose names begin with fruit-ito-), through FRUITKIT.add: see docs/fruits/ito.md
-// Built one move at a time, each one shown to Nick first. So far: the basic attack. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the basic attack and Z, Bullet Thread. Original drawings on the player's own pirate.
 //
 // The basic attack: strings from the fingers, with whatever you hold or nothing. Two slashes, a cross, and the claw of five strings.
 // The technique key puts the plain weapon back.
@@ -20,6 +20,26 @@
     const n = p.combo % CUTS.length;
     return { cast: 'itocut' + (n + 1), mv: { ...CUTS[n], jetBlow: 1 } }; // jetBlow: no common weapon trail, the strings are their own picture
   }
+  // Z, Bullet Thread: a bullet of wound thread from the fingertip. Whoever it hits is yanked to you. The greatest are not moved: they lose balance
+  const BULLET = { range: 180, half: .5, fly: .08, pull: 120, stop: 30, strong: .55, time: .22 };
+  const bullet = window.FRUITKIT.move('Bullet Thread', 'A bullet of wound thread from your fingertip, with whatever you hold. Whoever it hits is yanked to your feet. Captains are dragged only part of the way; the greatest do not move, but lose balance.', 'itobullet', 190, [.3, .18, .34], 20, 50, 6, { parts: 'itobullet', icon: 'ito_bullet', knock: 1 });
+  const great = (t) => !!(t.def && (t.def.boss || t.def.figure));
+  // the one it goes for: who you are locked on, otherwise the nearest enemy in front; a crate or a barrel only when there is nobody
+  const aim = (p, list) => { let best = null, bd = 1e9; for (const t of list) { if (t.alive === false) continue; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > BULLET.range + t.r) continue; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); if (Math.abs(a) > BULLET.half + atan2(t.r, max(6, d))) continue; const v = t === p.lock ? 0 : d + (t.def ? 0 : 1000); if (v < bd) { bd = v; best = t; } } return best; };
+  function use(i, a, W) { const p = W.player; if (i === 0 && !(p.fcd[0] > 0) && W.canAct()) { const t = aim(p, W.targets()); if (t) p.face = atan2(t.y - p.y, t.x - p.x); } return false; }
+  function shoot(p, m, dt, W) {
+    if (p.t >= m.wu && !m.aimed) { m.aimed = 1; m.at = aim(p, W.targets()); if (m.at) p.face = atan2(m.at.y - p.y, m.at.x - p.x); }
+    if (m.done || p.t < m.wu + BULLET.fly) return; m.done = 1; if (m.at && m.at.alive) W.damage(m.at, m, atan2(m.at.y - p.y, m.at.x - p.x));
+  }
+  // the yank is a status, so that whoever runs the enemies moves them, for a guest too. v = how far (thousands) and which way (degrees)
+  function hit(t, m, ang, dmg, W) {
+    if (m.parts !== 'itobullet' || !t.def || great(t)) return null;
+    const p = W.player, d = max(0, min(BULLET.pull, hypot(t.x - p.x, t.y - p.y) - BULLET.stop)) * (W.strong(t) ? BULLET.strong : 1); if (d < 4) return null;
+    return { k: 'ito_yank', time: BULLET.time, v: round(d) * 1000 + (round((ang + PI) * 180 / PI) + 720) % 360 };
+  }
+  const yank = (W, e, dt, mark) => { const sp = floor(mark.v / 1000) / BULLET.time * min(dt, BULLET.time), a = (mark.v % 1000) * PI / 180; W.walk(e, cos(a) * sp, sin(a) * sp); };
+  const shotOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itobullet';
+
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:itocut[1-4]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
   const crewOf = (W) => W.crew().map((c) => c[1]).filter((q) => !q.away);
 
@@ -36,6 +56,9 @@
     // the claw: the hand goes high above the head, hangs there, and rakes down to the ground
     itocut4: [[0, {}], [.45, { r: [0, -8], ang: -100, angL: -82, l: [3, 2], lean: -2, crouch: 1, wide: 3 }], [.85, { r: [-4, -11], ang: -140, angL: -122, l: [6, -1], lean: -5, crouch: 1, wide: 4, hop: 4 }], [1, { r: [-6, -11], ang: -160, angL: -142, l: [7, -2], lean: -6, crouch: 1, wide: 4, hop: 7 }],
       [1.3, { r: [10, -4], ang: -35, angL: -17, l: [-4, 4], lean: 4, crouch: 2, wide: 6, hop: 2 }], [2, { r: [11, 10], ang: 52, angL: 70, l: [-8, 6], lean: 8, crouch: 7, wide: 8 }], [2.5, { r: [10, 10], ang: 60, angL: 78, l: [-7, 6], lean: 7, crouch: 6, wide: 7 }], [3, {}]],
+    // Bullet Thread: a finger drawn like a gun, held while the thread winds, then the arm jerks back hard to yank
+    itobullet: [[0, {}], [.3, { r: [6, -1], ang: -4, angL: 14, l: [1, 5], lean: 0, crouch: 1, wide: 3 }], [.7, { r: [9, -3], ang: -2, angL: 16, l: [4, 1], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -3], ang: 0, angL: 18, l: [5, 0], lean: -3, crouch: 3, wide: 5 }],
+      [1.45, { r: [13, -2], ang: 0, angL: 18, l: [-3, 4], lean: 3, crouch: 3, wide: 6 }], [2, { r: [13, -2], ang: 0, angL: 18, l: [-4, 4], lean: 3, crouch: 3, wide: 6 }], [2.5, { r: [-6, 2], ang: -160, angL: -142, l: [6, 3], lean: -6, crouch: 4, wide: 7 }], [3, {}]],
   };
 
   // ================= pictures =================
@@ -119,6 +142,34 @@
     });
     if (i === 3) for (let t = 0; t < 2 * PI; t += .09) { const [x, y] = G(range * .6, 0); dot(g, x + cos(t) * 40, y + sin(t) * 40 * .5, round(t * 11) % 3 ? C.pale : C.pink); } // the blow shakes the ground
   }
+  // the bullet thread. It winds into a glowing ball at the fingertip, flies as a drill with two threads twisting round it, bursts into rings that bind, then the line snaps taut and drags them in
+  function shot(g, q, now, W) {
+    const m = q.move, t = q.t, a = q.face, ux = cos(a), uy = sin(a), nx = -uy, ny = ux, hx = q.x + ux * 14, hy = q.y - 19 - (q.z || 0) + uy * 9;
+    if (t < m.wu) {
+      const k = t / m.wu, i = floor(k * 4), R = [3, 4, 6, 8][i];
+      for (let j = 0; j < 4; j++) for (let u = 0; u < 1; u += .06) { const b = u * 5 + j * PI / 2 + k * 9, r = R + (1 - u) * (30 - k * 14); if (u < k * 1.6) dot(g, hx + cos(b) * r, hy + sin(b) * r * .8, u > .7 ? C.white : u > .4 ? C.pale : C.pink); } // threads wound out of the air
+      for (let y = -R; y <= R; y += 2) for (let x = -R; x <= R; x += 2) if (x * x + y * y <= R * R) dot(g, hx + x, hy + y, x * x + y * y < R * R * .3 ? C.white : ((x + y + floor(now / 40) * 2) & 4) ? C.pale : C.pink);
+      if (i >= 2) star(g, hx, hy, 10 + i * 2); return;
+    }
+    if (m.seen === undefined) m.seen = m.at !== undefined ? m.at : aim(q, W.enemies());
+    const to = m.seen, ex = to ? to.x : q.x + ux * BULLET.range, ey = to ? to.y - 18 - (to.z || 0) : q.y - 19 + uy * BULLET.range, len = hypot(ex - hx, ey - hy) || 1, dx = (ex - hx) / len, dy = (ey - hy) / len, after = t - m.wu;
+    if (after < BULLET.fly) { // in flight: a bright drill and two threads twisting round the line
+      const head = len * min(1, after / BULLET.fly + .25);
+      for (let d = 0; d < head; d += 2) { const w = sin(d * .28 - now / 22) * 6 * min(1, d / 30); dot(g, hx + dx * d - dy * w, hy + dy * d + dx * w, C.pink); dot(g, hx + dx * d + dy * w, hy + dy * d - dx * w, C.rose); dot(g, hx + dx * d, hy + dy * d, C.white, 2, 2); }
+      for (let d = 0; d < 26; d += 2) for (let o = -6; o <= 6; o += 2) if (Math.abs(o) <= 6 * (1 - d / 26)) dot(g, hx + dx * (head - d) - dy * o, hy + dy * (head - d) + dx * o, Math.abs(o) < 3 ? C.white : C.pink);
+      star(g, hx, hy, 14); return;
+    }
+    const k = (after - BULLET.fly) / (m.act + m.rec - BULLET.fly), i = min(7, floor(k * 8));
+    // the line: taut at first and trembling, then it breaks up
+    for (let d = 0; d < len; d += 2) { if (i >= 5 && floor(d / 6) % (i - 3)) continue; const w = i < 4 ? sin(d * .5 + now / 18) * (3 - i * .6) * sin(d / len * PI) : sin(d * .12) * (i - 3) * 3 * sin(d / len * PI); const x = hx + dx * d - dy * w, y = hy + dy * d + dx * w; dot(g, x, y, i >= 6 ? C.rose : C.white); if (i < 3) dot(g, x, y + 2, C.pink); }
+    if (!to) return;
+    if (i < 2) { // the burst where it lands
+      for (let j = 0; j < 10; j++) { const b = j * PI / 5 + .3, r0 = 6 + i * 10, r1 = r0 + (j % 2 ? 14 : 24) - i * 6; line(g, ex + cos(b) * r0, ey + sin(b) * r0 * .8, ex + cos(b) * r1, ey + sin(b) * r1 * .8, j % 2 ? C.pink : C.white); }
+      star(g, ex, ey, 16 - i * 4);
+    }
+    if (i < 6) for (let j = 0; j < 3; j++) { const r = 11 + (i < 2 ? (2 - i) * 7 : 0), yy = ey - 6 + j * 8; for (let b = 0; b < 2 * PI; b += .22) { if (i >= 4 && sin(b * 4 + j) > .2) continue; dot(g, ex + cos(b) * r, yy + sin(b) * r * .34, sin(b) > 0 ? C.white : C.rose); } } // the thread winds round them
+    if (i >= 1 && i <= 5) for (let j = 0; j < 7; j++) { const d = 8 + j * 8 + i * 3; dot(g, ex + dx * d * .8 + nx * ((j % 3) - 1) * 7, to.y + dy * d * .6 - (j % 2) * 3, j % 2 ? C.pale : '#c8b890', 4, 2); } // what is torn up as they are dragged
+  }
   // on whoever the strings go through: thin clean lines across the body, that part and close
   function seam(g, e, n, k) {
     const x = e.x, y = e.y - 16 - (e.z || 0), i = min(7, floor(k * 8)), lines = n === 3 ? 5 : n === 2 ? 4 : 3, len = [8, 20, 26, 28, 24, 18, 12, 6][i], off = [0, 0, 1, 2, 3, 2, 1, 0][i];
@@ -133,9 +184,10 @@
     const M = CUTS[n], full = M.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > M.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0 || shotOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
+      if (shotOf(q)) { shot(g, q, now, W); continue; }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
       if (n === 3) claw(g, q, i); else if (n === 2) cross(g, q, i); else slash(g, q, n, i);
       if (q.t >= m.wu + m.act * .4) { if (!m.itoHit) m.itoHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .4) / (m.act * .6 + m.rec); for (const e of m.itoHit) seam(g, e, n, k); }
@@ -144,6 +196,7 @@
   // the whistle of the thread, once for each blow, for whoever is near enough to hear it
   function world(W) {
     for (const q of crewOf(W)) {
+      if (shotOf(q)) { const m = q.move; if (!m.itoHeard && q.t >= m.wu) { m.itoHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.noise(.1, .1, 6000); W.tone(2400, .12, 'sine', .06, -1600); W.tone(160, .2, 'sine', .1, -60); } } if (!m.itoYank && q.t >= m.wu + BULLET.fly + .04) { m.itoYank = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(700, .22, 'triangle', .06, 900); W.noise(.18, .08, 900, .02); if (q === W.player) W.shake(3); } } continue; }
       const n = cutOf(q); if (n < 0 || q.move.itoHeard || q.t < q.move.wu) continue; q.move.itoHeard = 1;
       if (hypot(q.x - W.player.x, q.y - W.player.y) > 340) continue;
       W.noise(.07, .07, 5200); W.tone([1500, 1750, 2000, 900][n], n === 3 ? .3 : .12, 'sine', .05, n === 3 ? -500 : -700);
@@ -154,7 +207,9 @@
 
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
-    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [], off: true }, // off = not found in chests until it is finished
-    casts, attack, under, over, world, sound: () => true,
+    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet], off: true }, // off = not found in chests until it is finished
+    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot },
+    status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank } },
+    icons: { ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });
 })();

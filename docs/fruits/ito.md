@@ -15,6 +15,7 @@ One move at a time, each shown to Nick. Every move works with any weapon or bare
 
 ## Progress
 
-- Built, waiting for Nick: basic attack. Four blows, `m` .8 / .85 / 1 / 1.55, reach 58 / 58 / 62 / 74 (a katana reaches 32). The technique key gives the weapon back.
+- Approved by Nick: basic attack. Four blows, `m` .8 / .85 / 1 / 1.55, reach 58 / 58 / 62 / 74 (a katana reaches 32). The technique key gives the weapon back.
+- Built, waiting for Nick: Z, Bullet Thread. 190 damage, cooldown 6, stamina 20, stagger 50, wind-up .3 s, reach 180. Yanks ordinary enemies to 30 px (at most 120), captains 55% of that; bosses are not moved. A crate or barrel is only hit when no enemy is in front. The yank is a status the host runs, so it works for a guest.
 - Not finished: `off: true` in `fruit-ito.js`, so it comes only from the Test Chest.
 - Shared changes on this branch: number 13 in `fruits.js`, its script tag in `game.html`, and `game.js` no longer crashes on a fruit that has no technique yet.
