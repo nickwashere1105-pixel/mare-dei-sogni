@@ -47,21 +47,28 @@
     }
   }
   // X, Punk Gibson: a great arm of scrap comes together off to one side and swipes across in front, over everyone it passes
-  const GIB = { reach: 128, half: 22, span: 1.75, back: .25, over: .2, swing: .22, fling: 700 };
+  const GIB = { reach: 128, half: 22, span: 1.75, back: .25, over: .2, swing: .26, fling: 700 };
   // from the top down, whichever side the pirate looks to
   const side = (face) => (cos(face) >= -.01 ? 1 : -1);
-  // where the arm points, t seconds after the wind-up ends, counted from straight ahead along the swipe: held back, pulled further, six drawings across, a little past, and back
+  // where the arm points, t seconds after the wind-up ends, counted from straight ahead along the swipe: [t, angle].
+  // Hauled back slowly, held a breath, whipped across in a fifth of a second, past the end, and settling back
+  const KEYS = [[-.5, -1.45], [-.3, -1.6], [-.08, -2.15], [0, -2.2], [.06, -1.55], [.12, .15], [.18, 1.55], [.25, 2.15], [.36, 1.68], [.48, 1.82]];
   function swipe(t) {
-    const from = -GIB.span - GIB.back, to = GIB.span + GIB.over;
-    if (t < 0) return t < -.12 ? -GIB.span : t < -.06 ? -GIB.span - GIB.back / 2 : from;
-    if (t < GIB.swing) { const u = (floor(t / GIB.swing * 6) + 1) / 6; return from + (to - from) * u * u * (3 - 2 * u); }
-    return t < GIB.swing + .1 ? to : GIB.span;
+    if (t <= KEYS[0][0]) return KEYS[0][1];
+    for (let i = 1; i < KEYS.length; i++) if (t <= KEYS[i][0]) { const [t0, a0] = KEYS[i - 1], [t1, a1] = KEYS[i], u = (t - t0) / (t1 - t0); return a0 + (a1 - a0) * u * u * (3 - 2 * u); }
+    return KEYS[KEYS.length - 1][1];
+  }
+  // the forearm comes a moment after the shoulder, the hand a moment after the forearm: that is what makes it bend and whip
+  const LAG = [0, .03, .065];
+  function joints(t) {
+    const a = swipe(t - LAG[0]), b = a + clamp(swipe(t - LAG[1]) - a, -.5, .5), c = b + clamp(swipe(t - LAG[2]) - b, -.55, .55);
+    return [a, b, c];
   }
   function gibson(p, mv, dt, W) {
     if (p.t >= .05 && !mv.hum) { mv.hum = 1; W.tone(60, .55, 'sawtooth', .06, 150); W.noise(.4, .06, 1400); }
     const t = p.t - mv.wu; if (t < 0) return;
-    const dir = side(p.face), cur = swipe(t);
-    if (t <= GIB.swing + .05) for (const e of W.targets()) {
+    const dir = side(p.face), cur = joints(t)[1];
+    if (t <= GIB.swing) for (const e of W.targets()) {
       if (p.hitSet.has(e)) continue;
       const dx = e.x - p.x, dy = e.y - p.y, d = hypot(dx, dy); if (d > GIB.reach + e.r) continue;
       let a = Math.atan2(dy, dx) - p.face; a = Math.atan2(sin(a), cos(a)) * dir;
@@ -69,7 +76,7 @@
       if (a < -GIB.span - GIB.back - wide || a > cur + wide) continue;
       p.hitSet.add(e); W.damage(e, mv, Math.atan2(dy, dx) + dir * 1.2); W.freeze(.08);
     }
-    if (t >= GIB.swing * .7 && !mv.swept) {
+    if (t >= GIB.swing && !mv.swept) {
       mv.swept = 1; const ids = [...p.hitSet].filter((e) => e.alive && !W.strong(e) && e.id != null).map((e) => e.id);
       if (ids.length) W.request('jiki', 'sweep', { ids, dir });
     }
@@ -100,7 +107,7 @@
     jikim2: [[0, {}], [.5, { l: [-3, 5], r: [5, 4], lean: -1, crouch: 1, wide: 3 }], [1, { l: [-6, 3], r: [5, 3], lean: -3, crouch: 2, wide: 4 }], [1.3, { l: [8, 2], r: [1, 5], lean: 4, crouch: 1, wide: 5 }], [1.65, { l: [13, 2], r: [-3, 6], lean: 6, wide: 6 }], [2.2, { l: [12, 3], r: [-3, 6], lean: 4, wide: 5 }], [2.6, { l: [5, 6], r: [0, 8], lean: 1, wide: 3 }], [3, {}]],
     jikim3: [[0, {}], [.5, { r: [-4, 1], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-6, -5], l: [5, 4], lean: -4, crouch: 3, wide: 5 }], [1.3, { r: [4, -6], l: [1, 6], lean: 2, crouch: 2, wide: 6 }], [1.65, { r: [13, 0], l: [-4, 6], lean: 7, crouch: 2, wide: 6 }], [2.2, { r: [9, 7], l: [-4, 5], lean: 5, crouch: 3, wide: 5 }], [2.6, { r: [4, 8], l: [-1, 8], lean: 2, crouch: 1, wide: 3 }], [3, {}]],
     jikiz: [[0, {}], [.3, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.65, { r: [11, 1], l: [8, 3], lean: -1, crouch: 3, wide: 5 }], [1, { r: [3, 2], l: [1, 4], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [13, 1], l: [11, 3], lean: 7, crouch: 2, wide: 7 }], [2, { r: [13, 2], l: [11, 4], lean: 4, crouch: 2, wide: 6 }], [2.5, { r: [8, 5], l: [4, 7], lean: 1, wide: 4 }], [3, {}]],
-    jikix: [[0, {}], [.4, { r: [-3, -3], l: [5, 4], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-7, -7], l: [6, 2], lean: -5, crouch: 3, wide: 7 }], [1.3, { r: [8, -5], l: [-2, 6], lean: 3, crouch: 2, wide: 8 }], [1.6, { r: [13, 4], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [2, { r: [6, 9], l: [-3, 6], lean: 6, crouch: 5, wide: 7 }], [2.6, { r: [3, 8], l: [0, 8], lean: 1, crouch: 1, wide: 3 }], [3, {}]],
+    jikix: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.25, { r: [7, -7], l: [2, 4], lean: 2, crouch: 1, wide: 9, hop: 2 }], [1.5, { r: [14, 2], l: [-5, 6], lean: 10, crouch: 3, wide: 10 }], [1.8, { r: [9, 9], l: [-6, 5], lean: 9, crouch: 6, wide: 9 }], [2.3, { r: [5, 10], l: [-4, 7], lean: 6, crouch: 5, wide: 7 }], [2.65, { r: [3, 8], l: [0, 8], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
     jikim4: [[0, {}], [.35, { r: [2, 7], l: [2, 7], crouch: 3, lean: 1, wide: 4 }], [.7, { r: [0, -8], l: [0, -8], lean: -3, wide: 4, hop: 2 }], [1, { r: [-2, -11], l: [-2, -11], lean: -5, wide: 5, hop: 5 }], [1.4, { r: [10, -3], l: [9, -3], lean: 3, wide: 6, hop: 3 }], [1.8, { r: [10, 10], l: [8, 10], lean: 8, crouch: 7, wide: 7, hop: 0 }], [2.5, { r: [9, 10], l: [7, 10], lean: 6, crouch: 6, wide: 6 }], [3, {}]],
   };
 
@@ -223,21 +230,18 @@
     const bolts = (pts, M = SHINE) => pts.map(([u, v]) => [disc(u, v, 1), M]);
     const ribs = (u0, u1, v0, v1, step = 3) => { const r = []; for (let u = u0; u < u1; u += step) r.push([box(u, u + 1.2, v0, v1, 0), DARK]); return r; };
     // behind everything: a saw blade on the forearm, two exhaust stacks, an anchor hung under the elbow
-    add({ b: [E - 3, E + 13, -22, -6], in: (u, v) => { const du = u - E - 5, dv = v + 14, d = hypot(du, dv), t = ((Math.atan2(dv, du) / (PI * 2) * 11) % 1 + 1) % 1; return d <= 5.8 + t * 2.6; } }, SHINE, [[disc(E + 5, -14, 4.2), DARK], [disc(E + 5, -14, 1.4), SHINE]]);
+    add({ b: [E - 3, E + 13, -22, -6], in: (u, v) => { const du = u - E - 5, dv = v + 14, d = hypot(du, dv), t = ((Math.atan2(dv, du) / (PI * 2) * 11) % 1 + 1) % 1; return d <= 5.8 + t * 2.6; } }, SHINE, [[disc(E + 5, -14, 4.2), DARK], [disc(E + 5, -14, 1.4), SHINE], ...bolts([[E + 5, -17], [E + 2.4, -12.5], [E + 7.6, -12.5]])], { spin: [E + 5, -14, 26] });
     for (const [u, top] of [[L - 10, -23], [L - 5, -20]]) add(box(u, u + 4, top, -9, 1), GUN, [[box(u - 1, u + 5, top, top + 3, 0), DARK], [box(u - 1, u + 5, top + 5, top + 6.4, 0), SHINE]]);
-    add(tube([[E + 1, 7], [E + 1, 19]], 1.6), DARK);
-    add(tube([[E - 6, 15], [E - 3, 19], [E + 1, 20], [E + 5, 19], [E + 8, 15]], 1.8), GUN);
-    // a ribbed hose arching from the shoulder into the forearm, and a steel pipe along the underside
-    add(tube([[0, -8], [E * .45, -14], [E + 2, -14], [E + W * .4, -9]], 2.2), GUN, ribs(1, E + W * .4, -18, -6, 2.6));
-    add(tube([[2, 9], [E - 2, 13], [L - 6, 13], [L, 10]], 1.4), SHINE, [[box(E + 4, E + 6.5, 9, 17, 0), DARK], [box(L - 8, L - 5.5, 9, 17, 0), DARK]]);
+    add(tube([[E + 1, 7], [E + 1, 19]], 1.6), DARK, null, { hang: [E + 1, 7] });
+    add(tube([[E - 6, 15], [E - 3, 19], [E + 1, 20], [E + 5, 19], [E + 8, 15]], 1.8), GUN, null, { hang: [E + 1, 7] });
     // upper arm: two pistons, each a dark sleeve and a bright rod
-    for (const v of [-6, 2]) { add(box(E * .5, E + 2, v + 1, v + 3.5, 0), SHINE); add(box(1, E * .6, v, v + 4.5, 1), GUN, [[box(E * .6 - 2.4, E * .6, v, v + 4.5, 0), DARK]]); }
+    for (const v of [-6, 2]) { add(box(1, E * .6, v, v + 4.5, 1), GUN, [[box(E * .6 - 2.4, E * .6, v, v + 4.5, 0), DARK]]); }
     // shoulder: three ring collars stacked
     add(box(-6, -2, -10, 10, 3), GUN, bolts([[-4, -6], [-4, 6]]));
     add(box(-3, 2, -8, 8, 1), DARK, ribs(-2, 2, -8, 8, 2));
     add(box(1, 5, -10, 10, 2), GUN, [[box(2, 3.4, -10, 10, 0), SHINE]]);
     // elbow: a round joint with a steel rim and a ring of bolts
-    add(disc(E, 0, 8.5), DARK, [[disc(E, 0, 6.8, 5), SHINE], ...bolts([0, 1, 2, 3, 4, 5].map((i) => [E + cos(i / 6 * PI * 2) * 3.6, sin(i / 6 * PI * 2) * 3.6])), [disc(E, 0, 1.6), GUN]]);
+    add(disc(E, 0, 8.5), DARK, [[disc(E, 0, 6.8, 5), SHINE], ...bolts([0, 1, 2, 3, 4, 5].map((i) => [E + cos(i / 6 * PI * 2) * 3.6, sin(i / 6 * PI * 2) * 3.6])), [disc(E, 0, 1.6), GUN]], { spin: [E, 0, 9] });
     // forearm: a heavy barrel with vents, then three collars, each wider than the last
     add(poly([[E + 4, -7], [E + W * .45, -9], [L - 1, -11], [L - 1, 11], [E + W * .45, 9], [E + 4, 7]]), GUN, [...ribs(E + 11, L - 8, 2, 8, 2.6), [box(E + 4, L, -5.5, -4, 0), SHINE]]);
     for (const [u, h, M] of [[E + 5, 9.5, DARK], [E + W * .5, 11, SHINE], [L - 6, 12.5, DARK]]) add(box(u, u + 3.4, -h, h, 1), M, M === DARK ? [[box(u, u + 3.4, -h + 2, -h + 3.6, 0), SHINE]] : bolts([[u + 1.7, -h + 3], [u + 1.7, h - 3]], DARK));
@@ -249,17 +253,17 @@
     // the back of the hand: a thick block with vent slots
     add(box(L + 3, L + 12, -14, 13, 2), GUN, [[box(L + 3, L + 12, -12, -10.4, 0), SHINE], ...ribs(L + 5, L + 10, -7, 5, 2.4), ...bolts([[L + 4.5, 9], [L + 10, 9]])]);
     // four thick fingers of square blocks, a steel pin in each joint, a little apart from each other
-    for (const v of [-16, -8.4, -.8, 6.8]) { add(box(L + 11, L + 17, v, v + 7.4, 1), GUN, [[box(L + 11, L + 17, v + 1.2, v + 2.6, 0), SHINE]]); add(box(L + 16, L + 22, v + .4, v + 7, 1.5), DARK, [[box(L + 16, L + 22, v + 1.4, v + 2.8, 0), SHINE]]); add(disc(L + 16.5, v + 3.7, 1.7), SHINE); }
+    for (const v of [-16, -8.4, -.8, 6.8]) { const f = { finger: [L + 11, v + 3.7] }; add(box(L + 11, L + 17, v, v + 7.4, 1), GUN, [[box(L + 11, L + 17, v + 1.2, v + 2.6, 0), SHINE]], f); add(box(L + 16, L + 22, v + .4, v + 7, 1.5), DARK, [[box(L + 16, L + 22, v + 1.4, v + 2.8, 0), SHINE]], f); add(disc(L + 16.5, v + 3.7, 1.7), SHINE, null, f); }
     // the thumb, two blocks folded across the front
     add(box(L + 3, L + 11, 10, 18, 2), DARK, [[box(L + 3, L + 11, 11.2, 12.8, 0), SHINE]]);
     add(poly([[L + 10, 11], [L + 18, 8], [L + 19, 13], [L + 11, 17]]), GUN, bolts([[L + 11.5, 13.5]]));
     return P;
   }
   // one part painted on pixels of 2 x 2 at this angle: no finished picture is ever turned. Every part has its own edge, a darker shade of what it closes
-  const PARTS = new Map();
+  const PARTS = new Map(), STEPS = 48;
   function paintPart(L, i, k, flip) {
-    const id = L + '|' + i + '|' + k + '|' + flip; let q = PARTS.get(id); if (q) return q; if (PARTS.size > 2500) PARTS.clear();
-    const [shape, mat, details] = machine(L)[i], a = k / 32 * PI * 2, c = cos(a), sn = sin(a), [u0, u1, v0, v1] = shape.b;
+    const id = L + '|' + i + '|' + k + '|' + flip; let q = PARTS.get(id); if (q) return q; if (PARTS.size > 6000) PARTS.clear();
+    const [shape, mat, details] = machine(L)[i], a = k / STEPS * PI * 2, c = cos(a), sn = sin(a), [u0, u1, v0, v1] = shape.b;
     const corners = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => [u * c - v * flip * sn, u * sn + v * flip * c]);
     const x0 = floor(min(...corners.map((q) => q[0]))) - 1, y0 = floor(min(...corners.map((q) => q[1]))) - 1, w = Math.ceil(max(...corners.map((q) => q[0]))) - x0 + 2, h = Math.ceil(max(...corners.map((q) => q[1]))) - y0 + 2;
     const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const g = cv.getContext('2d');
@@ -274,46 +278,105 @@
     q = { cv, x: x0 * 2, y: y0 * 2, mid: [((u0 + u1) / 2 * c - (v0 + v1) / 2 * flip * sn) * 2, ((u0 + u1) / 2 * sn + (v0 + v1) / 2 * flip * c) * 2] }; PARTS.set(id, q); return q;
   }
   const ARMLEN = 34;
-  // the angle on screen at this moment of the move
-  const armAt = (z) => z.a + side(z.a) * swipe(z.t - z.wu);
+  // the angle on screen of the forearm at this moment of the move
+  const armAt = (z) => z.a + side(z.a) * joints(z.t - z.wu)[1];
+  // where the three joints are at time t: shoulder, elbow, wrist, and a way to find any point of the machine
+  function skeleton(z, M, t) {
+    const L = ARMLEN, E = max(10, round(L * .37)), dir = side(z.a), A = joints(t).map((q) => z.a + dir * q);
+    // the step into it: the shoulder is carried forward while the arm is whipping through
+    const lunge = t > 0 ? sin(clamp(t / .3, 0, 1) * PI) * 8 : t > -.3 ? -sin(clamp((t + .3) / .3, 0, 1) * PI / 2) * 5 : 0;
+    const R = (a, u, v) => [(u * cos(a) - v * dir * sin(a)) * 2, (u * sin(a) + v * dir * cos(a)) * 2];
+    const S = [M.x + cos(A[0]) * 26 + cos(z.a) * lunge, M.y - 22 + sin(A[0]) * 24 + sin(z.a) * lunge];
+    const step = R(A[0], E, 0), El = [S[0] + step[0], S[1] + step[1]], fore = R(A[1], L - E, 0), Wr = [El[0] + fore[0], El[1] + fore[1]];
+    const base = [[S, A[0], 0], [El, A[1], E], [Wr, A[2], L]];
+    const at = (g, u, v) => { const [P, a, u0] = base[g], q = R(a, u - u0, v); return [P[0] + q[0], P[1] + q[1]]; };
+    return { L, E, dir, A, S, El, Wr, R, at };
+  }
+  const angleStep = (a) => ((round(a / (PI * 2) * STEPS) % STEPS) + STEPS) % STEPS;
+  // one part put on the skeleton: its picture, where it goes and the middle of it
+  function placed(K, P, i, t, open) {
+    const [shape, , , tag = {}] = P[i], uc = (shape.b[0] + shape.b[1]) / 2, g = uc < K.E - 2 ? 0 : uc < K.L + 2 ? 1 : 2;
+    let pu = [0, K.E, K.L][g], pv = 0, a = K.A[g], W = [K.S, K.El, K.Wr][g], flip = K.dir;
+    if (tag.spin) { [pu, pv] = tag.spin; W = K.at(1, pu, pv); a += tag.spin[2] * t * K.dir; } // the saw and the elbow turn
+    if (tag.hang) { // the anchor hangs from the elbow and swings out behind the swing
+      [pu, pv] = tag.hang; W = K.at(1, pu, pv); flip = 1;
+      a = clamp((swipe(t - .09) - swipe(t)) * .9, -1.1, 1.1) * K.dir + sin(t * 17) * .12;
+    }
+    if (tag.finger) { [pu, pv] = tag.finger; W = K.at(2, pu, pv); a += open * ((pv + 1) / 14) * .5 * K.dir; }
+    const q = paintPart(K.L, i, angleStep(a), flip), o = K.R(angleStep(a) / STEPS * PI * 2, pu, pv);
+    if (flip !== K.dir) { o[0] = (pu * cos(a) - pv * sin(a)) * 2; o[1] = (pu * sin(a) + pv * cos(a)) * 2; }
+    const x = ev(W[0] - o[0]), y = ev(W[1] - o[1]);
+    return { cv: q.cv, x: x + q.x, y: y + q.y, mid: [x + q.mid[0], y + q.mid[1]], g };
+  }
+  // a hose or a rod between two points, drawn live so it can hang and swing: its edge first, then the body, then the light on it
+  function cable(g, a, b, sag, r, mat, rings) {
+    const n = max(6, round(hypot(b[0] - a[0], b[1] - a[1]) / 2)), mx = (a[0] + b[0]) / 2 + sag[0], my = (a[1] + b[1]) / 2 + sag[1], pts = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; pts.push([ev(v * v * a[0] + 2 * u * v * mx + u * u * b[0]), ev(v * v * a[1] + 2 * u * v * my + u * u * b[1])]); }
+    g.fillStyle = mat[3]; for (const [x, y] of pts) g.fillRect(x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4);
+    g.fillStyle = mat[1]; for (const [x, y] of pts) g.fillRect(x - r, y - r, r * 2, r * 2);
+    g.fillStyle = mat[0]; for (const [x, y] of pts) g.fillRect(x - r, y - r, 2, 2);
+    if (rings) { g.fillStyle = mat[3]; for (let i = 4; i < n - 1; i += 5) g.fillRect(pts[i][0] - r, pts[i][1] - r, r * 2, r * 2); }
+  }
+  // the rods that pump as the elbow bends, and the loose hoses
+  function lines(g, K, t, back) {
+    const lagx = (swipe(t - .08) - swipe(t)) * 16 * K.dir, sway = [-sin(K.A[1]) * lagx, cos(K.A[1]) * lagx];
+    if (back) {
+      cable(g, K.at(0, -1, -8), K.at(1, K.E + 9, -9), [sway[0] + sin(t * 13) * 2, sway[1] - 16], 4, GUN, true);
+      cable(g, K.at(0, 0, 7), K.at(1, K.L - 7, 11), [sway[0] * 1.4, sway[1] * 1.4 + 18 + sin(t * 19) * 3], 2, SHINE);
+      const pump = sin(t * 34) * (t > -.3 && t < .35 ? 1.5 : .4);
+      for (const v of [-4, 4]) cable(g, K.at(0, K.E * .45 + pump * (v > 0 ? 1 : -1), v), K.at(1, K.E + 6, v * 1.6), [0, 0], 2, SHINE);
+    }
+  }
   function arm(g, M, now) {
-    const z = M.z, t = z.t - z.wu, dir = side(z.a), k = ((round(armAt(z) / (PI * 2) * 32) % 32) + 32) % 32, a = k / 32 * PI * 2, c = cos(a), sn = sin(a);
+    const z = M.z, t = z.t - z.wu, dir = side(z.a);
     const fall = M.drop ? clamp((now - M.drop) / FALL, 0, 1) : clamp((t - z.act - z.rec * .15) / (z.rec * .75), 0, 1);
     if (fall >= 1) return;
-    // the shoulder stands a step out from the pirate, so the face is never covered
-    const L = ARMLEN, bx = ev(M.x + c * 26), by = ev(M.y - 22 + sn * 24);
-    const build = floor(clamp(z.t / (z.wu - .1), 0, 1) * 8) / 8, f = floor(min(1, fall) * 6) / 6, P = machine(L), n = P.length, step = floor(now / 90);
+    const K = skeleton(z, M, t), L = K.L, P = machine(L), n = P.length, step = floor(now / 90), a = K.A[1], c = cos(a), sn = sin(a);
+    const build = clamp(z.t / (z.wu - .14), 0, 1), f = min(1, fall);
+    // open while it is hauled back, clenched hard as it comes through, loose again after
+    const open = t < -.12 ? clamp((z.t - z.wu * .4) / .2, 0, 1) : t < .04 ? 1 - clamp((t + .12) / .16, 0, 1) : clamp((t - .3) / .2, 0, 1) * .7;
+    const shake = t > -.2 && t < 0 ? 2 : 0;
     // the pull that holds it: from the pirate's hand to the shoulder
-    if (!fall && z.t > z.wu * .5) thread(g, M.x + c * 8, M.y - 22 + sn * 6, bx - c * 8, by - sn * 8, step);
-    // the smear the swipe leaves behind it
-    if (t >= 0 && t < GIB.swing + .08 && !M.drop) {
-      const head = swipe(t), tail = max(-GIB.span - GIB.back, head - (t < GIB.swing ? 1.5 : .8));
-      for (const [r, col] of [[134, '#ffffff'], [128, INK.I], [116, INK.I], [100, INK.i], [82, INK.d]]) { g.fillStyle = col; for (let q = tail, j = 0; q < head - .2; q += 5 / r, j++) if (j % 14 < 11) { const b = z.a + dir * q; g.fillRect(ev(M.x + cos(b) * r), ev(M.y - 22 + sin(b) * r), q > head - .7 ? 4 : 2, q > head - .7 ? 4 : 2); } }
+    if (!fall && z.t > z.wu * .5) thread(g, M.x + cos(a) * 8, M.y - 22 + sin(a) * 6, K.S[0], K.S[1], step);
+    // at the fastest point: the smear along the arc and two faint afterimages
+    if (t >= 0 && t < .27 && !M.drop) {
+      const head = K.A[2] * dir - z.a * dir, tail = max(-GIB.span - GIB.back, joints(t - .09)[2]);
+      for (const [r, col] of [[134, '#ffffff'], [128, INK.I], [116, INK.I], [100, INK.i], [82, INK.d]]) { g.fillStyle = col; for (let q = tail, j = 0; q < head - .15; q += 5 / r, j++) if (j % 14 < 11) { const b = z.a + dir * q, s2 = q > head - .7 ? 4 : 2; g.fillRect(ev(M.x + cos(b) * r), ev(M.y - 22 + sin(b) * r), s2, s2); } }
     }
+    const whole = build >= 1 && !M.drop && !f;
+    if (whole) lines(g, K, t, true);
     // the order in which the parts click into place: from the shoulder outward
     const rank = P.map((q, i) => [q[0].b[0] + q[0].b[1], i]).sort((x, y) => x[0] - y[0]).reduce((o, q, j) => (o[q[1]] = j, o), []);
     for (let i = 0; i < n; i++) {
-      const q = paintPart(L, i, k, dir); let x = bx + q.x, y = by + q.y;
-      if (t < 0) {
+      const q = placed(K, P, i, t, open); let { x, y } = q;
+      if (build < 1 && !M.drop) {
         const late = rank[i] / n * .6, u = clamp((build - late) / .38, 0, 1); if (u <= 0) continue;
         if (u < 1) {
           // out of the ground, or off a crate or barrel near by
-          const tx = bx + q.mid[0], ty = by + q.mid[1], src = M.metal && M.metal.length && i % 3 === 0 ? M.metal[i % M.metal.length] : null, a0 = rnd(i + 5) * PI * 2;
+          const [tx, ty] = q.mid, src = M.metal && M.metal.length && i % 3 === 0 ? M.metal[i % M.metal.length] : null, a0 = rnd(i + 5) * PI * 2;
           const x0 = src ? src[0] : M.x + cos(a0) * 46, y0 = src ? src[1] : M.y + sin(a0) * 20 + 4, e = u * u, X = x0 + (tx - x0) * e, Y = y0 + (ty - y0) * e - sin(u * PI) * 14;
           thread(g, X, Y, tx, ty, step + i); x += ev(X - tx); y += ev(Y - ty);
         }
-        g.drawImage(q.cv, x, y); if (u >= 1 && build - late < .5) spark(g, bx + q.mid[0], by + q.mid[1], 4);
+        g.drawImage(q.cv, x, y); if (u >= 1 && build - late < .5) spark(g, q.mid[0], q.mid[1], 4);
         continue;
       }
-      if (f > 0) { x += ev((rnd(i + 9) - .5) * 34 * f); y += ev(f * f * (M.y + sn * L * 2 - (by + q.mid[1])) - sin(f * PI) * 8 * rnd(i)); if (f > .6 && (i + floor(now / 50)) % 2) continue; }
+      if (shake && (i + floor(z.t * 40)) % 3 === 0) x += (i % 2 ? 2 : -2); // the loose pieces rattle while it is held back
+      if (f > 0) { x += ev((rnd(i + 9) - .5) * 34 * f); y += ev(f * f * (M.y + sn * L * 2 - q.mid[1]) - sin(f * PI) * 8 * rnd(i)); if (f > .6 && (i + floor(now / 50)) % 2) continue; }
       g.drawImage(q.cv, x, y);
     }
-    if (t < 0 || M.drop) return;
+    if (t < 0 || M.drop) { if (!M.drop && t > -.25) for (let j = 0; j < 3; j++) { const [x, y] = K.at(j, [2, K.E, K.L][j], 0); if ((step + j) % 2) spark(g, x, y, 4); } return; }
+    // bits shaken loose by the swing fly off the way it was going and drop
+    for (let i = 0; i < 9; i++) {
+      const born = .05 + i * .022, age = t - born; if (age < 0 || age > .34) continue;
+      const Q = skeleton(z, M, born), [x0, y0] = Q.at(2, L + 14 - (i % 4) * 6, 0), b = Q.A[2] + dir * (1.1 + rnd(i) * .7), v = 150 + 130 * rnd(i + 3);
+      if (age > .24 && (i + floor(now / 40)) % 2) continue;
+      put(g, bit(i), x0 + cos(b) * v * age, y0 + sin(b) * v * age * .7 + 300 * age * age - 60 * age);
+    }
     // where it stops: a star at the fist and dust thrown on in the way it was going
-    const tip = (L + 20) * 2, hx = bx + c * tip, hy = by + sn * tip, d = floor((t - GIB.swing) / .05);
-    if (t >= GIB.swing * .8 && d < 5) {
-      if (d < 3) spark(g, hx - sn * dir * 14, hy + c * dir * 14, 16 - max(0, d) * 4);
-      for (let i = 0; i < 14; i++) { const b = a + dir * (PI / 2 + (rnd(i) - .5) * 1.6), r = 10 + max(0, d) * (6 + 6 * rnd(i + 4)), R0 = tip * (.55 + .45 * rnd(i + 8)); g.fillStyle = i % 2 ? DARK[1] : SHINE[2]; g.fillRect(ev(bx + c * R0 + cos(b) * r), ev(by + sn * R0 + sin(b) * r * .7), d < 3 ? 4 : 2, d < 3 ? 4 : 2); }
+    const [hx, hy] = K.at(2, L + 20, 0), d = floor((t - .2) / .05), ca = cos(K.A[2]), sa = sin(K.A[2]);
+    if (d >= 0 && d < 5) {
+      if (d < 3) spark(g, hx - sa * dir * 14, hy + ca * dir * 14, 16 - d * 4);
+      for (let i = 0; i < 14; i++) { const b = K.A[2] + dir * (PI / 2 + (rnd(i) - .5) * 1.6), r = 10 + d * (6 + 6 * rnd(i + 4)), back = 60 * rnd(i + 8); g.fillStyle = i % 2 ? DARK[1] : SHINE[2]; g.fillRect(ev(hx - ca * back + cos(b) * r), ev(hy - sa * back + sin(b) * r * .7), d < 3 ? 4 : 2, d < 3 ? 4 : 2); }
     }
   }
 
