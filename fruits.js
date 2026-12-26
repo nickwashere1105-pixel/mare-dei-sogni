@@ -4,7 +4,7 @@
 'use strict';
 window.FRUITKIT = (() => {
   // the number a friend is told for each fruit. Never reuse or change one
-  const CODES = { bara: 1, gomu: 2, neko: 3, gura: 4, seiryu: 5, ope: 6, jiki: 7, hana: 8, zushi: 9, mochi: 10, hie: 11, ito: 13 };
+  const CODES = { bara: 1, gomu: 2, neko: 3, gura: 4, seiryu: 5, ope: 6, jiki: 7, hana: 8, zushi: 9, mochi: 10, hie: 11, nikyu: 12, ito: 13 };
   const BY_CODE = Object.fromEntries(Object.entries(CODES).map(([id, n]) => [n, id]));
   // STATUS = what a fruit can leave on an enemy, by name · RUN = the moves that run by themselves, by clip
   const KITS = {}, LIST = [], STATUS = {}, RUN = {};
