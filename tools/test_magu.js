@@ -99,6 +99,21 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     await pressC(); await wait(5200);
     check('C hurts ' + kind, (await ev(() => window.__hp - window.__e.hp)) > 0);
   }
+  // passives: the first ordinary blow goes through, the next lands; captains land theirs; whoever hits from close catches fire
+  for (const kind of ['marine', 'brute']) {
+    await ev(([k, h]) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.maguCd = 0; p.state = 'move'; p.move = null; p.hp = p.maxHp = 9000; const e = window.GAME.DEV.spawn(k, p.x + 24, p.y); e.cd = 0; window.__e = e; }, [kind, home]);
+    let first = null;
+    for (let i = 0; i < 200 && !first; i++) { const r = await ev(() => ({ cd: window.__game.player.maguCd, lost: 9000 - window.__game.player.hp, burn: window.__e.burnT })); if (r.cd > 0 || r.lost > 0) first = r; else await wait(20); }
+    if (kind === 'marine') {
+      check('a Marine\u2019s first blow goes through', first && first.lost === 0 && first.cd > 8, JSON.stringify(first));
+      await wait(150); check('and he catches fire', (await ev(() => window.__e.burnT)) > 0);
+      let lost = 0; for (let i = 0; i < 300 && !lost; i++) { lost = await ev(() => 9000 - window.__game.player.hp); await wait(20); }
+      check('his next one lands', lost > 0, String(lost));
+    } else {
+      check('the Captain lands his', first && first.lost > 0 && !(first.cd > 0), JSON.stringify(first));
+      await wait(150); check('and he catches fire too', (await ev(() => window.__e.burnT)) > 0);
+    }
+  }
   await ev(() => { window.__game.player.claw = 0; }); await fresh(); await ev(() => { window.__game.player.claw = 0; });
   await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(90);
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));

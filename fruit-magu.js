@@ -1,5 +1,6 @@
 // Mare dei Sogni: the Magu Magu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-magu-), through FRUITKIT.add: see docs/fruits/magu.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, the right click, Meigo, Z, Dai Funka (under the earth), X, Inugami Guren, and C, Ryusei Kazan. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, the right click, Meigo, Z, Dai Funka (under the earth), X, Inugami Guren, and C, Ryusei Kazan.
+  // Passives: magma body (every 10 s an ordinary enemy's blow goes through) and heat (whoever hits you from close up catches fire). Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math;
@@ -57,7 +58,7 @@
   // Z, X and C: turn to the closest of them first
   function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [FUNKA.seek, HOUND.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
   function hit(t, mv, ang, dmg, W) {
-    if (mv.meigoBurst) return;
+    if (mv.meigoBurst || mv.heat) return;
     const p = W.player, clip = p.move && p.move.clip; if (!mv.kit || !mine(clip)) return;
     if (clip === 'cast:magumeigo') { // it went in: it goes off a moment from now
       if (!p.move.x[3]) { p.move.x[1] = t.x - p.x; p.move.x[2] = t.y - p.y; p.move.x[3] = 1; PEND.push({ t: BURST.wait, e: t, a: ang, mv: { ...BURST, type: 'heavy', kit: 1, atk: mv.atk, jetBlow: 1, meigoBurst: 1 } }); }
@@ -65,6 +66,35 @@
     }
     const big = mv.lunge === M1[3].lunge && mv.stag >= M1[3].stag; W.freeze(big ? .12 : .06);
     W.noise(.18, big ? .14 : .09, 3200); W.tone(big ? 70 : 130, big ? .3 : .16, 'sine', big ? .16 : .1, -50);
+  }
+
+  // ================= passives =================
+  const BODY = { every: 10, show: .55, near: 56 }, HEAT = { m: 1, atk: 4, stag: 0, knock: 0, type: 'skill', fruit: 'magu', heat: 1, st: { burn: 9, time: 2.5 } }, SINGE = [];
+  function hurt(e, dmg, poise, p, W) {
+    if (e && e.alive && e.def && hypot(e.x - p.x, e.y - p.y) < BODY.near + (e.r || 0)) SINGE.push({ e, a: atan2(e.y - p.y, e.x - p.x), t: 0 });
+    // captains and bosses still land theirs, and a guard or a parry is left to do its own work
+    if (p.maguCd > 0 || p.blocking || p.parryT > 0 || !(e && e.def && e.def.weak)) return undefined;
+    p.maguCd = BODY.every; p.maguHole = { t: BODY.show, a: atan2(e.y - p.y, e.x - p.x) }; p.invuln = max(p.invuln, .3);
+    W.noise(.35, .18, 900); W.tone(120, .3, 'sine', .16, -70); W.floater(p.x, p.y - 64, 'magma body', MAG.orange);
+    return 'none';
+  }
+  const pack = (p) => (p.maguHole && p.maguHole.t > 0 ? [Math.round(p.maguHole.t * 100) / 100, Math.round(p.maguHole.a * 100) / 100] : 0);
+  const holeOf = (p, W) => (p === W.player ? p.maguHole : p.fk && { t: p.fk[0], a: p.fk[1] });
+  // the pirate turned to magma for a moment, the blow going through a hole in them and out of their back
+  function molten(g, p, h) {
+    const age = BODY.show - h.t, k = min(1, age / .06, h.t / .2); if (!(k > 0)) return;
+    const x = ev(p.x), y = ev(p.y - (p.z || 0)), c = cos(h.a), sn = sin(h.a), hole = 7 * min(1, age / .08, h.t / .25);
+    const cap = (px, py, ax, ay, bx, by, r) => { const dx = bx - ax, dy = by - ay, u = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); return r - hypot(px - ax - dx * u, py - ay - dy * u); };
+    magma(g, [x - 22, y - 52, x + 22, y + 6], (px, py) => {
+      const wob = sin(py * .4 + age * 30) * 1.6 * (1 - k * .5), qx = px - x + wob, qy = py - y;
+      let d = max(10 * k - hypot(qx, qy + 33), cap(qx, qy, 0, -24, 0, -13, 8 * k));
+      for (const s of [-1, 1]) d = max(d, cap(qx, qy, s * 4, -12, s * 5, -1, 4 * k), cap(qx, qy, s * 9, -23, s * 11, -13, 3.4 * k));
+      return min(d, hypot(qx, qy + 20) - hole);
+    }, [0, 1], age * 5, .45);
+    if (age < .12) star(g, x - c * 9, y - 20 - sn * 9, 22, age);
+    ring(g, x, y, 10 + age * 70, age < .15 ? MAG.gold : MAG.red, .45, age > .25 ? 1 : 0);
+    if (age < .3) ring(g, x, y - 20, 8 + age * 90, age < .1 ? MAG.white : MAG.orange, 1, age > .15 ? 1 : 0);
+    blobs(g, { x: x - c * 8, y: y - 20 - sn * 8, a: atan2(-sn, -c), t: age, kind: 0, seed: 7 }, 16, 170, 110, .9);
   }
 
   // ================= pictures: magma =================
@@ -230,6 +260,7 @@
   const BURSTS = [], SEEN = new WeakMap();
   // the lunge: up to them, never through a wall
   function tick(p, dt, W) {
+    if (p.maguCd > 0) p.maguCd -= dt; if (p.maguHole && p.maguHole.t > 0) p.maguHole.t -= dt;
     const m = p.move; if (p.state !== 'attack' || !m || m.clip !== 'cast:magumeigo') return;
     if (m.foe && m.foe.alive && !m.x[3]) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; }
     if (p.t < m.wu - .03 || p.t > m.wu + m.act || m.x[3]) return;
@@ -490,6 +521,7 @@
   }
   function world(W, dt) {
     veins(W, dt); hounds(W, dt); showers(W, dt);
+    for (const q of SINGE.splice(0)) if (q.e.alive && W.player.state !== 'dead') { W.damage(q.e, HEAT, q.a); BURSTS.push({ x: q.e.x, y: q.e.y - 20, a: q.a, t: 0, kind: 1, seed: 11 }); W.noise(.2, .1, 2600); }
     for (let i = PEND.length - 1; i >= 0; i--) {
       const q = PEND[i]; if ((q.t -= dt) > 0) continue; PEND.splice(i, 1);
       if (W.player.state === 'dead') continue;
@@ -552,7 +584,10 @@
     for (const q of VEINS) { if (q.t < 0) continue; glow(ctx, q); if (q.up >= 0) pool(ctx, { x: q.tx, y: q.ty + 2, t: q.up, seed: q.seed }, .75); }
   }
   // what stands up out of the ground is sorted with the bodies
-  function things(add, ctx) { for (const q of VEINS) if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q)); } // behind whoever it throws, so that they are seen on top of it
+  function things(add, ctx, now, W) {
+    for (const q of VEINS) if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q));
+    for (const p of [W.player, ...W.mates.values()]) { const h = holeOf(p, W); if (h && h.t > 0 && !p.away && (p === W.player ? p.fruit === 'magu' : true)) add(p.y + 1, () => molten(ctx, p, h)); }
+  } // behind whoever it throws, so that they are seen on top of it
   // the light that grows inside them: a white heart, seams of it breaking through
   function swell(g, B) {
     const k = B.t / BURST.wait, beat = floor(B.t * 24) % 2, R = 4 + k * 11 + beat * 2;
@@ -627,14 +662,14 @@
 
   K.add({
     id: 'magu',
-    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: '', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true,
+    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true,
       moves: [K.move('Dai Funka', 'You touch the earth and it melts. The magma runs under the ground after the three closest enemies and punches up from below them. Slow to wind up.', 'magufunka', 260, [.45, .5, .35], 26, 80, 8, { knock: 0, jetBlow: 1 }),
         K.move('Inugami Guren', 'Your arm becomes a hound of magma. It runs them down, clamps its jaws on them, shakes them and goes off.', 'maguhound', 280, [.45, .2, .45], 32, 100, 13, { knock: 0, jetBlow: 1 }),
         K.move('Ryusei Kazan', 'You hurl a mass of lava into the sky and it comes back down as a shower of meteors over a wide ring, a giant one last.', 'magurain', 500, [.62, .25, .6], 44, 120, 22, { knock: 0, jetBlow: 1 })] },
     status: { magutoss: tossed, magubite: bitten },
     icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
     casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguhound: leash, magurain: volley },
-    attack, use, cast, sound: () => true, hit, tick, world, body, under, things, over,
-    reset: () => { PEND.length = 0; }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; HOUNDS.length = 0; SHOWERS.length = 0; },
+    attack, use, cast, sound: () => true, hit, hurt, pack, tick, world, body, under, things, over,
+    reset: (p) => { PEND.length = 0; SINGE.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; HOUNDS.length = 0; SHOWERS.length = 0; SINGE.length = 0; },
   });
 })();
