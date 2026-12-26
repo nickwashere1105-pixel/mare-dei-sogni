@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ya Ya no Mi, an arrow fruit of our own (ya = arrow). Everything of this fruit goes in this file, through FRUITKIT.add: see docs/fruits/ya.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Snare Shaft), X (Turnabout) and C (Thousand Fletchings)
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Snare Shaft), X (Turnabout), C (Thousand Fletchings) and the passives
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -72,6 +72,7 @@
   }
   function tick(p, dt, W) {
     const mv = p.move;
+    if (p.yaBent > 0) p.yaBent = max(0, p.yaBent - dt);
     if (p.state !== 'attack' || !mv) return;
     if (mv.ya4 && !mv.loosed && p.t >= mv.wu) { mv.loosed = 1; loose(p, 'loose', aim(p, SHOT.loose.range, W), { ...mv, atk: mv.atk * LOOSE, knock: 60 }, W, mv.clip, false); twang(W, 'loose'); }
     // the thick shaft of the third blow is heard as it snaps out
@@ -113,10 +114,23 @@
       p.hitSet.add(e); W.damage(e, mv, p.face); W.freeze(.08);
     }
   }
-  const CLASHES = [];
+  const CLASHES = [], BENDS = [];
+  // passives. Bent Flight: now and then something shot at you from far off bends away. Marked Prey: whoever your snare is wound round takes more from your next arrow
+  const BENT = { cd: 8, far: 80 }, PREY = 1.15;
+  function bent(e, p, W) {
+    if (p.yaBent > 0 || p.invuln > 0 || p.state === 'dead' || !e || !Number.isFinite(e.x) || hypot(e.x - p.x, e.y - p.y) < BENT.far) return undefined;
+    p.yaBent = BENT.cd; p.yaN = ((p.yaN | 0) + 1) % 1000; p.yaA = atan2(e.y - p.y, e.x - p.x); BENDS.push({ p, a: atan2(e.y - p.y, e.x - p.x), t0: performance.now() });
+    W.floater(p.x, p.y - 62, 'BENT AWAY', '#ffffff', true); W.tone(800, .16, 'triangle', .06, 500); W.noise(.16, .1, 3400); return 'dodged';
+  }
+  const arrowBlow = (mv) => mv.parts !== 'yasnare' && (mv.ya4 || mv.fruit === 'ya' || /^cast:yam/.test(mv.clip || ''));
+  function deal(t, mv) {
+    if (!arrowBlow(mv)) return 1;
+    const q = SNARES.find((S) => S.e === t && !S.spent); if (!q) return 1;
+    q.spent = performance.now(); return PREY;
+  }
   function hurt(e, dmg, poise, p, W) {
-    const mv = p.move; if (p.state !== 'attack' || !mv || mv.parts !== 'yaturn' || p.t < TURNA.guard || p.t > mv.wu + mv.act || !e || !Number.isFinite(e.x)) return undefined;
-    const to = atan2(e.y - p.y, e.x - p.x); if (abs(wrapped(to - p.face)) > 1.2) return undefined; // from the side or behind it gets through
+    const mv = p.move; if (p.state !== 'attack' || !mv || mv.parts !== 'yaturn' || p.t < TURNA.guard || p.t > mv.wu + mv.act || !e || !Number.isFinite(e.x)) return bent(e, p, W);
+    const to = atan2(e.y - p.y, e.x - p.x); if (abs(wrapped(to - p.face)) > 1.2) return bent(e, p, W); // from the side or behind it gets through
     CLASHES.push({ x: p.x + cos(p.face) * 40, y: p.y + sin(p.face) * 30 - 18, t0: performance.now() });
     W.floater(p.x, p.y - 62, 'TURNED BACK', '#ffffff', true); W.tone(1000, .14, 'square', .08, 450); W.noise(.1, .12, 3600);
     // from far off it was a shot: it goes back where it came from, as an arrow
@@ -457,8 +471,23 @@
   function blink(g, W) {
     for (const R of RAINS) { const t = R.t - RAIN.great; if (t < 0 || t > .16 || hypot(R.x - W.player.x, R.y - W.player.y) >= 420) continue; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * .5 * (1 - t / .16); g.fillStyle = C.white; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was; }
   }
+  // Bent Flight: a strip of paper whips up from the feet, meets what is coming and folds it off to one side
+  function bendAway(g, q, now) {
+    const age = now - q.t0, p = q.p, c = cos(q.a), s = sin(q.a), u = clamp(age / 90, 0, 1), back = clamp((age - 160) / 180, 0, 1);
+    const P = [[p.x, p.y - 2], [p.x + c * 14 - s * 22, p.y - 14], [p.x + c * 30 - s * 4, p.y + s * 20 - 34], [p.x + c * 24 + s * 26, p.y + s * 16 - 46]];
+    paper(g, cutAt(P, lengthOf(P) * u * (1 - back)), ...LOOK.fall);
+    if (age < 220) { const x = p.x + c * 30, y = p.y + s * 20 - 30, f = floor(age / 40); ring(g, x, y, 8 + f * 6, q.a, C.white, f > 2 ? 3 : 0); for (let i = 0; i < 9; i++) scrap(g, x + cos(i * 2.4) * (6 + f * 6), y + sin(i * 2.4) * (6 + f * 5) + f * f, i + f); }
+  }
+  // Marked Prey: a little arrow hangs over the bound one until it is spent
+  function prey_(g, q, now) {
+    const e = q.e, y = e.y - 62 + (floor(now / 180) % 2) * 2;
+    if (!q.spent) paper(g, [[e.x, y - 14], [e.x, y]], 4, 12, 9);
+    else if (now - q.spent < 240) { const f = floor((now - q.spent) / 40); ring(g, e.x, y - 6, 6 + f * 5, PI / 2, C.white, f > 2 ? 3 : 0); for (let i = 0; i < 8; i++) scrap(g, e.x + cos(i / 8 * PI * 2) * (5 + f * 6), y - 6 + sin(i / 8 * PI * 2) * (5 + f * 6), i + f); }
+  }
   const SPROUTS = new Map(), SEEN = new WeakMap();
   function body(ctx, p, s, o, fx, clip, now, S, W) {
+    // a friend's Bent Flight, told by the count they send
+    if (p !== W.player && p.fk && p.fk.length > 3) { if (p.yaSeen !== undefined && p.fk[2] !== p.yaSeen) BENDS.push({ p, a: p.fk[3] / 100, t0: now }); p.yaSeen = p.fk[2]; }
     const me = p === W.player, on = p.fruit === 'ya' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (!on || p.state !== 'attack' || !m) return false;
     if (clip === 'cast:yax') { TURNS.set(p, { p, m: { ...m, wu: m.wu || .35, act: m.act || .5, rec: m.rec || .35 }, a: p.face, seen: now }); return false; }
@@ -484,7 +513,9 @@
     for (let i = CLASHES.length - 1; i >= 0; i--) if (now - CLASHES[i].t0 > 300 || now < CLASHES[i].t0) CLASHES.splice(i, 1);
     for (const q of CLASHES) add(q.y + 200, () => clash(g, q, now));
     for (const R of RAINS) { add(R.py + 1, () => climb(g, R, now)); for (const d of R.drops) add(R.y + d.dy, () => drop1(g, R, d, now)); add(R.y + 6, () => great(g, R, now)); }
-    for (const q of SNARES) { add(q.p.y - 1, () => tether(g, q)); add(q.e.y - 1, () => coil(g, q, now, true)); add(q.e.y + 2, () => coil(g, q, now, false)); }
+    for (const q of SNARES) { add(q.p.y - 1, () => tether(g, q)); add(q.e.y - 1, () => coil(g, q, now, true)); add(q.e.y + 2, () => coil(g, q, now, false)); add(q.e.y + 40, () => prey_(g, q, now)); }
+    for (let i = BENDS.length - 1; i >= 0; i--) if (now - BENDS[i].t0 > 340 || now < BENDS[i].t0) BENDS.splice(i, 1);
+    for (const q of BENDS) add(q.p.y + 30, () => bendAway(g, q, now));
     for (const A of ARROWS) { add(A.p.y - 1, () => tail(g, A, now)); add(A.y + 8, () => flight(g, A, now)); }
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > 500 || now < BURSTS[i].t0) BURSTS.splice(i, 1);
     for (const q of BURSTS) add(q.y + 40, () => burst(g, q, now));
@@ -498,11 +529,11 @@
       moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 }),
         K.move('Turnabout', 'A giant paper arrow swings round in front of you and drives forward, shoving everyone back. What strikes at you from the front while it stands is turned away.', 'yax', 180, [.35, .5, .35], 30, 90, 12, { parts: 'yaturn', short: 'Turn', icon: 'ya_turn', knock: 220, radius: 0 }),
         K.move('Thousand Fletchings', 'Paper arrows climb from your feet into the sky. Marks show where they will come down: a rain of them, then one great arrow in the middle.', 'yac', 440, [.65, .4, .6], 45, 150, 22, { parts: 'yarain', short: 'Rain', icon: 'ya_rain', knock: 0, radius: 0 })],
-      passive: '', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
+      passive: 'Bent Flight: once every 8 seconds, something shot at you from far off bends away. Marked Prey: whoever your Snare Shaft holds takes 15% more from your next arrow.', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
     icons: { ya_rain: ['s...s...s', 's...s...s', 's...s...s', 'sss.s.sss', '.s.sss.s.', '....s....', '.........', '.sssssss.', 's.......s'], ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch }, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => [p.yaX | 0, p.yaY | 0], world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
-    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch }, deal, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100)], world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); drop(BENDS, p); p.yaBent = 0; SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { BENDS.length = 0; RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
     _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS },
   });
 })();

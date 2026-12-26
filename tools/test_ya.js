@@ -60,6 +60,17 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   await wait(900); const r1 = await took(); await wait(2500); const r2 = await took();
   check('the rain hurts both, and the great arrow more', r1.every((d) => d > 0) && r2.every((d, i) => d > r1[i] * 1.5), JSON.stringify([r1, r2]));
   check('C waits for its cooldown and leaves nothing behind', await ev(() => window.__game.player.fcd[2] > 10));
+  // passives
+  await fresh(); await ev(() => { const p = window.__game.player; p.yaBent = 0; p.invuln = 0; });
+  const shoot = (d) => ev((dx) => { const p = window.__game.player; p.invuln = 0; p.state = 'move'; p.hp = p.maxHp; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', p.x + dx, p.y); e.cd = 99; e.def = { ...e.def, detect: 0 }; return window.__game.hitPlayer(e, 20, 5); }, d);
+  const s1 = await shoot(160), s2 = await shoot(160); await wait(900); await ev(() => { window.__game.player.yaBent = 0; }); const s3 = await shoot(30);
+  check('Bent Flight: one far blow in eight seconds bends away, close ones land', s1 === 'dodged' && s2 === 'hit' && s3 === 'hit', [s1, s2, s3].join());
+  // the same dart, on a free enemy and on a bound one (a squeeze may land meanwhile, so the dart is measured by itself)
+  const mult = await ev(() => { const K = window.FRUITKIT, p = window.__game.player, t = window.__game.enemies[0], free = K.ask(p, 'deal', t, { fruit: 'ya', clip: 'cast:yam1' }); return free; });
+  check('Marked Prey: nothing extra on a free enemy', mult === 1, mult);
+  await fresh([110]); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; }); await press(); await wait(550);
+  const prey = await ev(() => { const K = window.FRUITKIT, p = window.__game.player, t = window.__game.enemies[0], m = { fruit: 'ya', clip: 'cast:yam1' }; return [K.ask(p, 'deal', t, { kit: 1, clip: 'light1' }), K.ask(p, 'deal', t, m), K.ask(p, 'deal', t, m)]; });
+  check('Marked Prey: 15% more from the next arrow only', prey.join() === '1,1.15,1', prey.join());
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);

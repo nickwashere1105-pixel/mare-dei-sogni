@@ -11,4 +11,5 @@
 - Z Snare Shaft: the arrow winds round the enemy, holds, squeezes three times (210 in all, 7 s, 22 stamina). Strong enemies are held less; the Admiral is never held.
 - X Turnabout: a giant arrow swings round to the front and drives forward (180, shoves, 12 s, 30 stamina); blows and shots from the front are turned away, far shots go back as an arrow.
 - C Thousand Fletchings (Nick: random and with strong effects; the fall is different at every cast): arrows climb from the feet, marks show the ground, four volleys and a great arrow (440 in all, radius 92, 22 s, 45 stamina).
-- Not yet: passives, online check, frame time.
+- Passives: Bent Flight (every 8 s a blow from 80+ px bends away); Marked Prey (the enemy held by Snare Shaft takes 15% more from the next arrow).
+- Checked: tools/test_ya.js, a two-player room (guest hits, host sees every move), frame time in the rain (worst 11.5 ms). Still `off: true` until Nick says it may drop.
