@@ -1,4 +1,4 @@
-// node tools/test_bakotsu.js — Uma Uma no Mi, Model: Bakotsu in a headless browser: the basic attacks. Needs Node, and Playwright with Chromium.
+// node tools/test_bakotsu.js — Uma Uma no Mi, Model: Bakotsu in a headless browser: the basic attacks and Z. Needs Node, and Playwright with Chromium.
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -56,6 +56,37 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   await page.evaluate(() => { window.__game.player.claw = 0; });
   q = [await blow()];
   check('with the weapon back in the hand there is no frost', !q[0].marks.length && !/bako/.test(q[0].clip), JSON.stringify(q));
+
+  // Z, Grave Cut
+  const press = async (code) => { await page.keyboard.down(code); await run(60); await page.keyboard.up(code); };
+  const state = () => page.evaluate(() => { const G = window.__game, p = G.player; return { x: p.x, st: p.st, cd: p.fcd[0], ghost: !!p.ghost, clip: p.move && p.move.clip, e: G.enemies.map((e) => ({ hp: e.hp, marks: Object.keys(e.marks || {}) })) }; });
+  const set = async (list, weapon = 'unarmed') => {
+    await run(2500);
+    await page.evaluate(([list, weapon, home]) => {
+      const G = window.__game, p = G.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, home[0], home[1]); G.equip(weapon); p.fruit = 'bakotsu'; p.claw = 1; p.state = 'move'; p.move = null; p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.hp = p.maxHp;
+      for (const [kind, dx, dy] of list) { const e = window.GAME.DEV.spawn(kind, p.x + dx, p.y + (dy || 0)); e.cd = 999; e.def = { ...e.def, detect: 0, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; }
+    }, [list, weapon, home]);
+    await run(200);
+  };
+  const home = await page.evaluate(() => [window.__game.player.x, window.__game.player.y]);
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await set([['marine', 90], ['marine', 110, 80]], weapon);
+    const a = await state(); await press('KeyZ'); await run(640); let b = await state();
+    check(weapon + ': Z takes stamina, starts its cooldown and carries the pirate past the enemy', b.st < a.st && b.cd > 6 && b.x - a.x > 110 && b.x - a.x < 160, JSON.stringify([a, b]));
+    check(weapon + ': nothing is hurt before the cut opens', b.e.every((e) => e.hp === 9000), JSON.stringify(b.e));
+    await run(500); b = await state();
+    check(weapon + ': then it hurts and freezes that one only', b.e[0].hp < 9000 && b.e[0].marks.includes('bako_grave') && b.e[1].hp === 9000, JSON.stringify(b.e));
+    check(weapon + ': the pirate is solid again', !b.ghost, JSON.stringify(b));
+    const cd = b.cd, x = b.x; await press('KeyZ'); await run(300); b = await state();
+    check(weapon + ': a second Z waits for the cooldown', b.cd < cd && Math.abs(b.x - x) < 2, JSON.stringify(b));
+    await run(2200); check(weapon + ': the freeze ends by itself', !(await state()).e[0].marks.length);
+  }
+  await set([['brute', 90]]); await press('KeyZ'); await run(1200); q = await state();
+  check('a captain is hurt and frozen', q.e[0].hp < 9000 && q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
+  await set([['admiral', 90]]); await press('KeyZ'); await run(1200); q = await state();
+  check('the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
+  await set([]); const a = await state(); await press('KeyZ'); await run(1200); const b = await state();
+  check('with nobody there it is a short run', b.x - a.x > 60 && b.x - a.x <= 141 && !b.ghost, JSON.stringify([a, b]));
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');

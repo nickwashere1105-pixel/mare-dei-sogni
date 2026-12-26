@@ -1,5 +1,5 @@
 // Mare dei Sogni: Uma Uma no Mi, Model: Bakotsu (Nusjuro's skeleton horse). Everything of this fruit goes in this file (and in files whose names begin with fruit-bakotsu-), through FRUITKIT.add: see docs/fruits/bakotsu.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks
+// Built one move at a time, each one shown before the next. Done: the basic attacks and Z (Grave Cut)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, sqrt, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -15,6 +15,8 @@
     { m: 1.25, wu: .2, act: .12, rec: .36, stam: 15, stag: 22, range: 58, arc: 120, knock: 20, lunge: 14 },
   ];
   const CHILL = 1.3, FREEZE = .9;
+  // Z, Grave Cut: a flash past one enemy. reach = how far it looks for one, past = how far behind it the pirate stops, free = the run with nobody there, beat = the silence before the cut opens, hold = how long it freezes
+  const CUT = { reach: 180, past: 46, free: 140, width: 26, beat: .42, hold: 1.6 };
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
     if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
@@ -26,6 +28,7 @@
     return null;
   }
   function hit(t, mv, ang, dmg, W) {
+    if (mv.parts === 'bakocut') return { k: 'bako_grave', time: CUT.hold };
     if (mv.fruit || mv.type !== 'light' || !mv.bk || W.player.claw === 0) return;
     const b = mv.bk;
     if (b === 4) { W.tone(1500, .22, 'triangle', .07, -900); W.noise(.3, .09, 5200); W.tone(90, .4, 'sine', .13, -30); W.freeze(.11); W.shake(4); }
@@ -35,6 +38,52 @@
     return b === 4 ? { k: 'bako_freeze', time: FREEZE } : { k: 'bako_chill', time: CHILL };
   }
 
+  // ---------- Z, Grave Cut ----------
+  const PENDING = [];
+  // the locked enemy, else the nearest one in front
+  function pick(p, W) {
+    if (p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < CUT.reach && W.clear(p.x, p.y, p.lock.x, p.lock.y)) return p.lock;
+    let T = null, best = CUT.reach;
+    for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y), a = atan2(e.y - p.y, e.x - p.x) - p.face; if (d < best && abs(atan2(sin(a), cos(a))) < .9) { best = d; T = e; } }
+    return T;
+  }
+  const solid = (p) => { if (p.bkRun) { p.bkRun = 0; p.ghost = false; } };
+  function cut(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; p.bkN = p.bkN | 0; W.tone(95, mv.wu + .1, 'sawtooth', .05, 260); W.noise(.3, .045, 1100); }
+    if (p.t < mv.wu - .12) { const e = pick(p, W); if (e) p.face = atan2(e.y - p.y, e.x - p.x); }
+    const t = p.t - mv.wu; if (t < 0) return;
+    if (!mv.off) { // they are gone
+      mv.off = 1; const e = pick(p, W); mv.e = e; if (e) p.face = atan2(e.y - p.y, e.x - p.x);
+      mv.dist = e ? min(CUT.reach + CUT.past, hypot(e.x - p.x, e.y - p.y) + CUT.past) : CUT.free; mv.ran = 0;
+      W.noise(.35, .16, 2600); W.tone(70, .4, 'sine', .2, -30); W.tone(880, .16, 'sawtooth', .045, -600); W.shake(7);
+    }
+    if (mv.ran >= mv.dist || mv.stop) { if (!mv.done) { mv.done = 1; solid(p); W.noise(.1, .08, 4800); W.tone(2100, .12, 'triangle', .05, -300); } return; }
+    p.invuln = max(p.invuln, .08); p.ghost = true; p.bkRun = 1;
+    const c = cos(p.face), sn = sin(p.face); let left = min(mv.dist * min(1, t / mv.act), mv.dist) - mv.ran;
+    while (left > 0 && !mv.stop) {
+      const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
+      if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r)) { mv.stop = 1; break; }
+      p.x = x; p.y = y; mv.ran += d;
+    }
+    const e = mv.e;
+    if (e && !mv.marked && e.alive !== false && hypot(e.x - p.x, e.y - p.y) < CUT.width + e.r + (mv.stop || mv.ran >= mv.dist - .5 ? CUT.past : 0)) {
+      mv.marked = 1; PENDING.push({ p, mv, e, t: CUT.beat, a: p.face, tick: 0 }); p.bkN = (p.bkN + 1) % 1000; p.bkX = round(e.x); p.bkY = round(e.y); W.freeze(.05);
+    }
+  }
+  // the cut opens a beat after the pirate has gone by, whatever they do meanwhile
+  function world(W, dt) {
+    for (let i = PENDING.length - 1; i >= 0; i--) {
+      const q = PENDING[i]; q.t -= dt; q.tick -= dt;
+      if (q.p !== W.player || q.p.state === 'dead' || q.e.alive === false) { PENDING.splice(i, 1); continue; }
+      q.p.bkX = round(q.e.x); q.p.bkY = round(q.e.y);
+      if (q.t > 0) { if (q.tick <= 0) { q.tick = .13; W.tone(1900 - q.t * 1400, .04, 'square', .03, 0); } continue; }
+      PENDING.splice(i, 1); W.damage(q.e, q.mv, q.a);
+      W.noise(.55, .24, 3400); W.tone(52, .8, 'sine', .26, -20); W.tone(1400, .35, 'triangle', .09, -1100); W.noise(.8, .1, 380); W.shake(15); W.freeze(.18);
+    }
+  }
+  function tick(p) { if (p.bkRun && !(p.state === 'attack' && p.move && p.move.parts === 'bakocut')) solid(p); } // a flight broken off some other way
+  const cast = (F, mv) => mv.parts === 'bakocut';
+
   // ================= the body: the gestures that call the hooves =================
   const casts = {
     bakom1: [[0, {}], [.5, { r: [-4, 3], l: [5, 4], lean: -3, crouch: 2, wide: 3 }], [1, { r: [-7, 2], l: [6, 3], lean: -5, crouch: 3, wide: 4 }], [1.3, { r: [13, 3], l: [-3, 6], lean: 7, crouch: 2, wide: 6 }], [2.2, { r: [12, 3], l: [-3, 6], lean: 5, crouch: 2, wide: 5 }], [3, {}]],
@@ -42,6 +91,8 @@
     // up like a rearing horse, then both hands come down
     bakom3: [[0, {}], [.45, { r: [2, -3], l: [1, -2], lean: -3, crouch: 4, wide: 4 }], [1, { r: [3, -10], l: [2, -9], lean: -6, hop: 9, wide: 3 }], [1.3, { r: [8, 10], l: [7, 10], lean: 8, crouch: 6, wide: 6, hop: 0 }], [2.3, { r: [8, 10], l: [7, 10], lean: 7, crouch: 5, wide: 6 }], [3, {}]],
     // the hand, flat as a blade, from behind the far shoulder across everything
+    // low, the hand at the hip as on a hilt, gone, the arm thrown wide, and only then slowly upright
+    bakoz: [[0, {}], [.5, { r: [-3, 6], l: [1, 6], lean: 3, crouch: 4, wide: 6 }], [1, { r: [-6, 6], l: [-1, 6], lean: 6, crouch: 7, wide: 9 }], [1.15, { r: [12, 2], l: [-8, 4], lean: 10, crouch: 5, wide: 10 }], [2.1, { r: [13, 3], l: [-8, 5], lean: 8, crouch: 5, wide: 10 }], [2.6, { r: [8, 9], l: [-5, 6], lean: 3, crouch: 3, wide: 7 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
@@ -218,8 +269,8 @@
     for (let i = 0; i < 16 * k; i++) { const X = e.x + (rnd(i + seed) - .5) * r * 1.8, Y = e.y - rnd(i + seed + 20) * 26; dot(g, X, Y, i % 3 ? 2 : 4, FROST[i % 3], 2); }
     flames(g, e.x, e.y - 2, 5, r * 2, 20, now, seed, k);
   }
-  function frozen(g, e, now, m) {
-    const r = e.r || 10, H = 44, u = clamp((FREEZE - m.t) / .18, 0, 1), top = H * u, was = g.globalAlpha;
+  function frozen(g, e, now, m, dur) {
+    const r = e.r || 10, H = 44, u = clamp((dur - m.t) / .18, 0, 1), top = H * u, was = g.globalAlpha;
     // a crust of frost round the feet, and a thin broken rim that climbs over them: they stay easy to see
     for (let j = 0; j < top * .3; j += 2) { const w = (r + 5) * (1 - j / (H * .42)) + rnd(j + floor(e.r)) * 4; dot(g, e.x - w, e.y - j, ev(w * 2) || 2, j % 4 ? FROST[1] : FROST[2], 2); dot(g, e.x - w - 2, e.y - j, 2, FROST[3]); dot(g, e.x + w, e.y - j, 2, FROST[3]); }
     for (let j = ev(H * .3); j < top; j += 2) { const w = r + 1 + rnd(j) * 3; if (rnd(j + 40) < .7) dot(g, e.x - w, e.y - j, 2, FROST[j % 3]); if (rnd(j + 80) < .7) dot(g, e.x + w, e.y - j, 2, FROST[(j + 1) % 3]); }
@@ -227,10 +278,124 @@
     flat(g, e.x, e.y + 2, r + 8, FROST[1], 3, 0); flames(g, e.x, e.y, 12, r * 2.6, 30, now, floor(e.r) + 9, clamp(m.t / .3, 0, 1));
   }
 
+  // ---------- Grave Cut in pictures ----------
+  const RUNS = new Map(), TRAILS = [], CUTS = [];
+  // the ground answers: a ring of frost and pale fire closes round the feet, and the head of the horse rises behind
+  function gather(g, R, now, front) {
+    const age = now - R.t0, u = clamp(age / ((R.m.wu || .34) * 1000), 0, 1), f = floor(age / STEP), c = cos(R.a), s = sin(R.a), flip = c < -.2;
+    if (!front) {
+      if (u > .25) { const x = R.x - c * 18 + (flip ? 4 : -4), y = R.y - 44 - 24 * min(1, (u - .25) / .6); flames(g, x, y + 30, 26, 44, 60, now, 71); neck(g, R.x + (flip ? 6 : -6), R.y - 20, x + (flip ? 14 : -14), y + 6, flip ? 1 : -1); skull(g, x, y, 2, flip); }
+      cracks(g, R.x, R.y, u * .5, 9, 30, 13, true);
+      for (let i = 0; i < 3; i++) { const q = (age / 190 + i / 3) % 1; flat(g, R.x, R.y, 58 * (1 - q) + 6, q > .6 ? FIRE[1] : q > .3 ? FIRE[2] : FROST[2], q > .6 ? 0 : 4, f + i); }
+      return;
+    }
+    // embers drawn in from all round
+    for (let i = 0; i < 26; i++) { const q = (age / 260 + rnd(i + 2)) % 1, b = rnd(i + 9) * PI * 2, d = 62 * (1 - q), X = R.x + cos(b) * d, Y = R.y - 16 + sin(b) * d * .6; dot(g, X, Y, q > .5 ? 4 : 2, FIRE[q > .7 ? 0 : q > .35 ? 2 : 3]); dot(g, X + cos(b) * 4, Y + sin(b) * 3, 2, FIRE[3]); }
+    flames(g, R.x - c * 6, R.y, 14, 30, 20 + 26 * u, now, 17);
+    // the glint on the edge just before they go
+    if (u > .7) { const k = (u - .7) / .3, x = R.x + c * 10, y = R.y - 26 + s * 8, L = 4 + 16 * sin(PI * k); for (let d = -L; d <= L; d += 2) { dot(g, x + d, y, 2, FIRE[0]); dot(g, x, y + d * .6, 2, FIRE[0]); } dot(g, x - 2, y - 2, 6, FIRE[0]); }
+  }
+  // the dead horse at full gallop: it is what carries them
+  function gallop(g, x, y, a, now, seed) {
+    const c = cos(a), flip = c < -.2, k = flip ? -1 : 1, f = floor(now / 40) % 4;
+    const POSE = [[20, -2, -18, 6], [8, 8, -6, -4], [-8, 6, 12, -2], [10, -8, -20, 0]][f]; // where the fore and the hind hooves are
+    for (const [sx, dx, dy] of [[14, POSE[0], POSE[1]], [-16, POSE[2], POSE[3]]]) { const hx = x + k * sx, hy = y - 18, tx = x + k * (sx + dx), ty = y + dy; foreleg(g, hx, hy, atan2((ty - hy) / .8, tx - hx), 1, hypot(tx - hx, (ty - hy) / .8), .9, now, seed + sx, 1.1); }
+    neck(g, x + k * 4, y - 26, x + k * 28, y - 46, flip ? 1 : -1); skull(g, x + k * 40, y - 46 + (f % 2) * 2, 2, flip);
+  }
+  // what stays behind: the road burning, a long mane of fire, the shapes of the pirate a moment ago
+  function road(g, q, now) {
+    const age = now - q.t0, c = cos(q.a), s = sin(q.a), ran = hypot(q.tx - q.x, q.ty - q.y), fade = 1 - clamp((age - 500) / 600, 0, 1);
+    for (let d = 8, i = 0; d < ran; d += 20, i++) { const side = i % 2 ? 7 : -7, x = q.x + c * d - s * side, y = q.y + s * d + c * side; shoe(g, x, y, 7, q.a, FROST[age < 500 ? 1 : 2]); if (age < 800) flames(g, x, y, 4, 8, 22 * fade, now, i + q.seed, fade); }
+    if (age < 340) { const f = floor(age / 45); flat(g, q.x, q.y, 12 + f * 9, f < 3 ? FIRE[0] : FIRE[3], f > 3 ? 3 : 0, f); spray(g, q.x, q.y - 6, f, 20, 8, 7, q.seed, [BONE.l, FROST[1], EARTH[1], EARTH[2]], q.a + PI, 1.2); }
+  }
+  function mane(g, q, now) {
+    const age = now - q.t0, fade = 1 - clamp((age - 180) / 380, 0, 1); if (fade <= 0) return;
+    const c = cos(q.a), s = sin(q.a), ran = hypot(q.tx - q.x, q.ty - q.y), y0 = q.y - 26;
+    for (const [k, col] of [[1, FIRE[4]], [.72, FIRE[3]], [.46, FIRE[2]], [.2, FIRE[0]]]) { g.fillStyle = col; for (let j = 0; j < ran; j += 2) { const u = j / max(1, ran), h = (1 + 15 * u ** .8) * k * fade * (1 + .35 * sin(j / 7 - now / 38)); for (let o = -h; o <= h; o += 2) g.fillRect(ev(q.x + c * j - s * o), ev(y0 + s * j + c * o), 3, 3); } }
+    for (let i = 0; i < 22; i++) { const o = (i % 2 ? 1 : -1) * (14 + rnd(i + q.seed) * 24), a0 = rnd(i + q.seed + 4) * ran, L = (12 + rnd(i + q.seed + 8) * 34) * fade; for (let j = a0; j < min(ran, a0 + L); j += 2) dot(g, q.x + c * j - s * o, y0 + s * j + c * o, 2, i % 3 ? FROST[0] : FIRE[2]); }
+  }
+  function ghost(g, G, now) {
+    const age = now - G.t0; if (age > 340) return;
+    const R = window.PX.paint(G.s, G.o); window.PX.stand(g, R, G.x, G.y, age < 110 ? FIRE[1] : age < 220 ? FIRE[3] : FIRE[4], .85 * (1 - age / 340));
+  }
+  // the silence: a hair of white lies across the enemy and frost starts to come out of it
+  function waiting(g, q, now) {
+    const age = now - q.t0, u = clamp(age / (CUT.beat * 1000), 0, 1), x = q.e.x, y = q.e.y - 22, cc = cos(CUTA), cs = sin(CUTA), L = 10 + 26 * min(1, u * 3);
+    for (let d = -L; d <= L; d += 2) { dot(g, x + cc * d, y + cs * d + 2, 2, BONE.o); dot(g, x + cc * d, y + cs * d, 2, u > .7 && floor(now / 40) % 2 ? FIRE[2] : FIRE[0]); }
+    for (let i = 0; i < 16 * u; i++) { const d = (rnd(i + 3) - .5) * L * 1.8, off = (i % 2 ? 1 : -1) * (3 + rnd(i) * 9) * u; dot(g, x + cc * d - cs * off, y + cs * d + cc * off, rnd(i + 8) > .6 ? 4 : 2, FROST[i % 3]); }
+    flat(g, q.e.x, q.e.y + 2, 40 * (1 - u) + 10, FIRE[2], 3, floor(age / 60));
+  }
+  const CUTA = -.62;
+  // and it opens
+  function open(g, q, k, now) {
+    const f = floor(k / .045), x = q.x, y = q.y - 22, cc = cos(CUTA), cs = sin(CUTA);
+    cracks(g, q.x, q.y, .15 + k * 2.5, 13, 58, q.seed, k < .6);
+    if (f < 16) { // the great line, from far off one side to far off the other
+      const L = [90, 170, 190, 196, 200, 200, 196, 186, 170, 150, 126, 100, 76, 52, 30, 14][f], W0 = [8, 26, 22, 18, 14, 11, 9, 8, 7, 6, 5, 4, 3, 2, 2, 2][f];
+      for (let d = -L; d <= L; d += 2) { const th = ev(W0 * (1 - abs(d) / (L + 4))) || 2, X = x + cc * d, Y = y + cs * d; dot(g, X, Y - th / 2 - 2, 2, FIRE[3], th + 4); dot(g, X, Y - th / 2, 2, f < 8 ? FIRE[0] : FIRE[2], th); if (f > 1 && (d + f * 6) % 14 === 0) flames(g, X, Y, 2, 8, 24, now, abs(d) + q.seed, 1 - f / 18); }
+    }
+    for (const side of [-1, 1]) if (f >= 1 && f < 8) crescent(g, x + side * cs * 6, y - side * cc * 6, CUTA + side * PI / 2, 24 + f * 12, .1, .9, 14 - f * 1.6, now);
+    if (f < 9) { flat(g, q.x, q.y + 2, 16 + f * 15, f < 3 ? FROST[0] : FROST[1], f > 4 ? 3 : 0, f); flat(g, q.x, q.y + 2, 10 + f * 11, FIRE[f < 4 ? 2 : 3], 4, f); spray(g, x, y, f, 46, 12, 13, q.seed + 1, [FROST[0], FIRE[1], BONE.l, FROST[1], FROST[3]]); }
+    // a column of the fire of the dead, going up
+    if (k > .06 && k < .8) { const w = 46 * (1 - (k - .06) / .74), top = 120 * min(1, (k - .06) * 7); for (const [m, col] of [[1, FIRE[4]], [.7, FIRE[3]], [.45, FIRE[2]], [.18, FIRE[0]]]) for (let j = 0; j < top; j += 4) { const half = w * m / 2 * (1 + .4 * sin(j / 11 - k * 34)) * (1 - j / 150); if (m === 1 && (j / 4 + floor(now / 40)) % 3 === 0) continue; dot(g, q.x - half, q.y - j, ev(half * 2) || 2, col, 4); } flames(g, q.x, q.y, 30, 60, 100, now, q.seed + 9, 1 - k); }
+  }
+  // two frames of the cut itself: all black with a white stroke, then the other way round
+  function impact(g, now, W) {
+    for (const q of CUTS) {
+      const d = now - q.t1; if (!(d >= 0 && d < 110) || hypot(q.x - W.player.x, q.y - W.player.y) > 420) continue;
+      const [cx, cy] = W.camera(), x = q.x, y = q.y - 22, black = d < 60, was = g.globalAlpha, cc = cos(CUTA), cs = sin(CUTA);
+      g.globalAlpha = was * .92; g.fillStyle = black ? '#120c18' : '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+      const col = black ? '#ffffff' : BONE.o;
+      for (let t = -420; t <= 420; t += 2) { const th = ev(16 * (1 - abs(t) / 440)) || 2; dot(g, x + cc * t, y + cs * t - th / 2, 3, col, th); }
+      for (let i = 0; i < 30; i++) { const b = CUTA + (i % 2 ? PI : 0) + (rnd(i) - .5) * .9; for (let r = 40 + rnd(i + 4) * 70; r < 300; r += 4) dot(g, x + cos(b) * r, y + sin(b) * r + (rnd(i + 2) - .5) * 30, 2, col); }
+      skull(g, x - 48, y - 50, 3, false);
+    }
+  }
+  // the world holds its breath
+  function dim(g, now, W) {
+    let a = 0;
+    for (const q of CUTS) { if (hypot(q.x - W.player.x, q.y - W.player.y) > 420) continue; const k = (now - q.t0) / 1000; a = max(a, now < q.t1 ? .4 * clamp(k / .12, 0, 1) : .4 * (1 - clamp((now - q.t1) / 500, 0, 1))); }
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+  // follows a pirate through the move, mine or a friend's: the gathering, the run, the mark on whoever was passed
+  function grave(p, m, s, o, fx, now, me, W) {
+    let R = RUNS.get(p);
+    if (!R || R.m !== m || p.t < R.t - .1) RUNS.set(p, R = { m, t0: now - p.t * 1000, x: p.x, y: p.y, a: p.face, q: null, last: null, n: me ? p.bkN | 0 : (p.fk && p.fk[0]) | 0 });
+    R.t = p.t; R.seen = now; R.a = p.face;
+    const n = me ? p.bkN | 0 : (p.fk && p.fk[0]) | 0;
+    if (n !== R.n) { // somebody was passed: the cut will open where they stand
+      R.n = n; const x = me ? p.bkX : p.fk[1], y = me ? p.bkY : p.fk[2];
+      let e = null, best = 40; for (const q of W.enemies()) { const d = hypot(q.x - x, q.y - y); if (q.alive && d < best) { best = d; e = q; } }
+      CUTS.push({ e: e || { x, y }, x, y, t0: now, t1: now + CUT.beat * 1000, seed: floor(now) % 89 });
+    }
+    if (p.t < m.wu) { R.x = p.x; R.y = p.y; return; }
+    if (!R.q) TRAILS.push(R.q = { p, x: R.x, y: R.y, tx: p.x, ty: p.y, a: R.a, t0: now, t1: 0, seed: floor(now) % 89, ghosts: [] });
+    const q = R.q;
+    if (p.t < m.wu + m.act + .04) {
+      q.tx = p.x; q.ty = p.y;
+      if (!R.last || hypot(p.x - R.last.x, p.y - R.last.y) > 22) q.ghosts.push(R.last = { x: p.x, y: p.y - ((fx && fx.lift) || 0), s: { ...s }, o: { ...o }, t0: now });
+    } else if (!q.t1) q.t1 = now;
+  }
+  function graveThings(add, g, now) {
+    for (const [p, R] of RUNS) { if (p.state !== 'attack' || now - R.seen > 200) { RUNS.delete(p); continue; } if (!R.q) { add(R.y - 2, () => gather(g, R, now, false)); add(R.y + 2, () => gather(g, R, now, true)); } }
+    for (let i = TRAILS.length - 1; i >= 0; i--) if (now - TRAILS[i].t0 > 1200 || now < TRAILS[i].t0) TRAILS.splice(i, 1);
+    for (const q of TRAILS) {
+      add(min(q.y, q.ty) - 8, () => road(g, q, now)); add(max(q.y, q.ty) - 3, () => mane(g, q, now)); for (const G of q.ghosts) add(G.y - 1, () => ghost(g, G, now));
+      if (!q.t1) add(q.ty - 1, () => gallop(g, q.tx, q.ty, q.a, now, q.seed));
+      else if (now - q.t1 < 220) add(q.ty + 1, () => { const d = now - q.t1; flames(g, q.tx + cos(q.a) * (20 + d / 5), q.ty - 18, 40, 70 + d / 3, 56, now, q.seed + 5, 1 - d / 240); if (d < 80) skull(g, q.tx + cos(q.a) * (40 + d / 3), q.ty - 46, 2, cos(q.a) < -.2); });
+    }
+    for (let i = CUTS.length - 1; i >= 0; i--) if (now - CUTS[i].t1 > 850 || now < CUTS[i].t0) CUTS.splice(i, 1);
+    for (const q of CUTS) {
+      if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => waiting(g, q, now)); }
+      else add(q.y + 90, () => open(g, q, (now - q.t1) / 1000, now));
+    }
+  }
+
   // ================= where the hands are, and when a blow lets go =================
   const SEEN = new WeakMap(); // pirate -> the blow last answered
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'bakotsu' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
+    if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoz') { grave(p, m, s, o, fx, now, me, W); return false; }
     if (!on || p.state !== 'attack' || !m || !(/^cast:bakom/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
     const last = SEEN.get(p); if (last && last.m === m && p.t >= last.t) { last.t = p.t; return false; }
@@ -254,19 +419,21 @@
       else add(over, () => kick(g, q, now));
     }
     for (const M of MARKS) add(M.t.y + 66, () => struck(g, M, now));
+    graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; CUTS.length = 0; };
+  const reset = (p) => { solid(p); RUNS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
     id: 'bakotsu',
     fruit: {
       name: 'Uma Uma no Mi, Model: Bakotsu', type: 'Mythical Zoan', rarity: 'legendary', color: '#e6dcc2', dark: '#4a3a4e', role: 'Speed and a killing cold', off: true,
-      moves: [], passive: 'The cold of the dead horse follows your blows, and the fourth one freezes.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',
+      moves: [K.move('Grave Cut', 'You go past one enemy faster than it can see, carried by the dead horse. A beat later the cut opens and the cold stops them where they stand.', 'bakoz', 230, [.34, .16, .42], 24, 70, 8, { parts: 'bakocut', short: 'Grave Cut', icon: 'bako_cut', knock: 30, radius: 0 })], passive: 'The cold of the dead horse follows your blows, and the fourth one freezes.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',
     },
-    icons: { fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
-    status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: frozen } },
-    casts, attack, veto, hit, body, things, reset: clear, leave: clear,
+    icons: { bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
+    status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
+    casts, attack, veto, hit, body, things, cast, tick, world, run: { 'cast:bakoz': cut }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0], under: (g, now, W) => dim(g, now, W), over: (g, now, W) => impact(g, now, W), reset, leave: clear,
     style: 'Grave Hooves',
-    _: { BLOWS, MARKS, skull, foreleg },
+    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS },
   });
 })();

@@ -17,3 +17,4 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 
 ## Built
 - M1 (bare hands): hoof, hoof, rearing stamp, cold cut. The first three chill (frost only, no slow), the fourth freezes for 0.9 s. With a weapon: the weapon's own blows with a cold trail; every fourth one freezes.
+- Z, Grave Cut (230 damage, 24 stamina, 8 s): 0.34 s of gathering, a 0.16 s gallop past the locked or nearest enemy (180 reach; 140 with nobody there), untouchable while running. The cut opens 0.42 s after passing and freezes for 1.6 s. One enemy only.
