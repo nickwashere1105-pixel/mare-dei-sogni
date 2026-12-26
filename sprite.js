@@ -269,7 +269,7 @@ window.PX = (() => {
     flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
     const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo0 = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let mo = mo0, t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
-    let face = null; const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && !s.gear && !s.form && !!window.CHUNK;
+    let face = null; const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && (!s.gear || (s.gear === 'gear2' && !!window.JETBODY && JETBODY.on)) && !s.form && !!window.CHUNK;
     if (small && mo) mo = { ...mo, c: Math.floor((((mo.c % 1) + 1) % 1) * 8 + .001) / 8 }; // a stride is eight whole drawings
     const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u, dir) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
@@ -354,7 +354,7 @@ window.PX = (() => {
     // the ordinary bodies are drawn by hand on big pixels (chunk.js), from the same shoulders, hands and hips. The forms of the fruits still take the finer parts below
     if (small) {
       const st = ((ps.ang ?? 78) % 360 + 360) % 360, lying = !side && kind === 'greatsword' && p !== 'attack' && st > 205 && st < 300, wA = lying ? (back ? 264 : 276) + Math.round((st - 240) * (back ? .15 : -.15)) : wAng, two = kind === 'daggers' || dual;
-      face = CHUNK.paint({ s, k, O, WA: WEARART, ps, dir, going, o, kind, t, lean, breathe, gy, legTop, torsoTop, th: L.torsoH, stoop: L.stoop, shR, shL, rh, lh, wAng, wA, other: two ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : null, skin, hc, ec, cc, pants, shoe, sleeveLen: 4, stride, sheet: body, grow: s.race === 'titan' && !o.flat ? 1.4 : 0 });
+      face = CHUNK.paint({ hot: g2, s, k, O, WA: WEARART, ps, dir, going, o, kind, t, lean, breathe, gy, legTop, torsoTop, th: L.torsoH, stoop: L.stoop, shR, shL, rh, lh, wAng, wA, other: two ? [lh[0], lh[1], ps.angL != null ? (back ? 180 - ps.angL : ps.angL) : 80] : null, skin, hc, ec, cc, pants, shoe, sleeveLen: 4, stride, sheet: body, grow: s.race === 'titan' && !o.flat ? 1.4 : 0 });
       const n = kind === 'unarmed' || kind === 'knuckles' ? 0 : 16, tip = [rh[0] + Math.cos(wAng * D) * n, rh[1] + Math.sin(wAng * D) * n]; return finish(n ? tip : null);
     }
     // the weapon waits on the back while both hands are busy (s.stow = its kind)
