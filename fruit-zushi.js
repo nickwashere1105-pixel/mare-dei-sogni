@@ -795,8 +795,7 @@
 
   K.add({
     id: 'zushi',
-    fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Whoever your gravity holds takes 12% more from you. Stand still and you are rooted: 10% less damage, harder to stagger and to push.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.', off: true,
-      // Z, X and C come one at a time
+    fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Whoever your gravity holds takes 12% more from you. Stand still and you are rooted: 10% less damage, harder to stagger and to push.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.',
       moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi_z', knock: 1 }),
         K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi_x', knock: 1 }),
         K.move('Meteor', 'The ground is marked, and a burning rock as wide as a house comes down on the mark. Whoever is under it is thrown.', 'zs_c', 560, [M9.wu, M9.act, M9.rec], 46, 150, 22, { parts: 'zs_meteor', icon: 'fruit_zushi_c', knock: 1 })] },

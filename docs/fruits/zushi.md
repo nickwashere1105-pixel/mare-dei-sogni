@@ -1,7 +1,7 @@
 # Zushi Zushi no Mi (Fujitora)
 
 **Files:** `fruit-zushi.js`, `tools/test_zushi.js` (`node tools/test_zushi.js`, and `online` with the npm package `peer`).
-**State:** built, each part approved by Nick. Still `off: true` (does not drop; take it from the Test Chest) until Nick says it goes into the normal game.
+**State:** built, each part approved by Nick. Drops in the normal game like the other fruits.
 
 **Identity:** gravity. Pulls, pushes, presses down and lifts. Strong against groups, long startups, weak against one fast enemy.
 Works bare-handed and with any weapon. What it creates is outlined in a darker purple, not black.
