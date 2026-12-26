@@ -71,7 +71,7 @@
 
   // =============== WORLD: blank test island ===============
   const TS = 16; let MW = 90, MH = 60, WW = MW * TS, WH = MH * TS; // the size of the place you are in
-  const VW = 640, VH = 360;
+  let VW = 640, VH = 360; // how much of the world is on the screen: a fruit can draw back for a great technique (viewSize)
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   let map = new Uint8Array(MW * MH); // 0 deep, 1 shallow, 2 sand, 3 grass, 4 dark grass
   const noiseAt = (x, y) => Math.sin(x * 0.31) * 0.5 + Math.sin(y * 0.27 + 1.3) * 0.5 + Math.sin((x + y) * 0.17) * 0.6;
@@ -2397,6 +2397,7 @@
     const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
     // the pirate and the camera are rounded together. Rounded each on its own, a pirate who walks at a steady pace trembled by one pixel on the screen, ten times a second (more than a hundred on a fast screen)
     const hold = (was, v) => (Math.abs(v - (was ?? 1e9)) > 1.25 ? Math.round(v / 2) * 2 : was), even = (v) => Math.round(v / 2) * 2; cam.ox = hold(cam.ox, cam.x - p.x); cam.oy = hold(cam.oy, cam.y - p.y);
+    viewSize();
     let cx = WW < VW ? Math.round((WW - VW) / 2) : clamp(even(Math.round(p.x)) + cam.ox - VW / 2, 0, WW - VW), cy = WH < VH ? Math.round((WH - VH) / 2) : clamp(even(Math.round(p.y)) + cam.oy - VH / 2, 0, WH - VH); // everything stands on big pixels, 2x2 on the screen. A room smaller than the screen stays in the middle
     if (shake > 0) { cx += even((Math.random() - 0.5) * shake * 2 * shakeOn); cy += even((Math.random() - 0.5) * shake * 2 * shakeOn); } // a shake moves by whole big pixels, or the picture gets blurred
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -2473,7 +2474,13 @@
 
   // =============== HUD ===============
   const hpEl = $('#hp'), stEl = $('#st');
-  function fitCanvas() { const s = Math.max(1, Math.min(innerWidth / VW, innerHeight / VH)); cv.style.width = VW * s + 'px'; cv.style.height = VH * s + 'px'; }
+  function fitCanvas() { const s = Math.max(1, Math.min(innerWidth / 640, innerHeight / 360)); cv.style.width = 640 * s + 'px'; cv.style.height = 360 * s + 'px'; } // the same size on the page, however far the view has drawn back
+  // a kit's zoom hook asks for a wider view (1 = as always, 2 = twice as much each way). Only on Dawn Island: the other places paint for the ordinary view
+  function viewSize() {
+    const Z = { v: 1 }; if (PLACE.id === 'dawn') FK.each('zoom', Z, KW);
+    const k = Math.max(1, Math.min(2, Z.v)), w = Math.round(320 * k) * 2, h = Math.round(180 * k) * 2; if (w === VW && h === VH) return;
+    VW = w; VH = h; cv.width = w; cv.height = h; over.width = w; over.height = h; ov.imageSmoothingEnabled = false; overUsed = false; LIGHT.clear(); // the screen-wide lights are painted again at the new size
+  }
   const fitUi = () => document.documentElement.style.setProperty('--z', clamp(Math.min(innerWidth / 1280, innerHeight / 720), .5, 3).toFixed(3)); addEventListener('resize', () => { fitCanvas(); fitUi(); }); fitCanvas(); fitUi();
   $('#pname').textContent = (PC.epithet ? '“' + PC.epithet + '” ' : '') + PC.name + (PC.missing ? ' (no saved pirate — using a test character)' : '');
   // the portrait, the level under it, and the life of the captain you are fighting
