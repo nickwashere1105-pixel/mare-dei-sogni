@@ -1,0 +1,20 @@
+# Ito Ito no Mi (String-String)
+
+Asked by Nick on 2026-12-26: technical and combo fruit, razor strings, traps and pulls, aerial movement, multi-target attacks.
+
+## Approved plan (Nick, 2026-12-26)
+
+- Basic attack: quick string slashes, ending in the five-string claw.
+- Z, Bullet Thread: a string that yanks an enemy to you.
+- X, Parasite: strings seize everyone in front like puppets, briefly.
+- C, Birdcage: a huge cage of strings drops, shrinks and slices everyone inside.
+- G, Sky Path: hook the clouds, swing over enemies, dive.
+- Passive: chained hits grow stronger, up to 15%.
+
+One move at a time, each shown to Nick. Every move works with any weapon or bare hands. Special moves grand, flashy and fluid.
+
+## Progress
+
+- Built, waiting for Nick: basic attack. Four blows, `m` .8 / .85 / 1 / 1.55, reach 58 / 58 / 62 / 74 (a katana reaches 32). The technique key gives the weapon back.
+- Not finished: `off: true` in `fruit-ito.js`, so it comes only from the Test Chest.
+- Shared changes on this branch: number 13 in `fruits.js`, its script tag in `game.html`, and `game.js` no longer crashes on a fruit that has no technique yet.
