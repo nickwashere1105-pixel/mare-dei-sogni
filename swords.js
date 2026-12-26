@@ -143,35 +143,29 @@ window.SWORDS = (() => {
   }
   function star(g, x, y, r, col) { for (let d = 0; d <= r; d += 2) { const s = d < r * .4 ? 4 : 2; dot(g, x + d, y, s, col); dot(g, x - d, y, s, col); dot(g, x, y + d, s, col); dot(g, x, y - d, s, col); } }
 
-  // the lion that runs with the draw-cut, looking right. o rim, d deep, p pale, w white, k dark
-  const LION = [
-    '......oo..ooo.............',
-    '....ooddooddpoo...........',
-    '..oodddddddppppooo........',
-    '.oddooddddppppwwppoo......',
-    '..oooodddppppwwwwwwpoo....',
-    '.oddddddppppwwwwkkwwwpo...',
-    'oddooodpppwwwwwwkwwwwwwoo.',
-    '.oooddpppwwwwwwwwwwwwkkko.',
-    '..oddpppwwwwwwwwwwwwwwkko.',
-    'ooddpppwwwwwwwwwwwppoooo..',
-    'oddoodppwwwwwwwppookwkwko.',
-    '.oooddppwwwwwwpokkkkkkkko.',
-    '..odddpppwwwwwpokkkkkkko..',
-    '.oddoodppwwwwwwpokwkwko...',
-    '..oooddppppwwwwwpooooo....',
-    '....odddppppwwwppoo.......',
-    '...oddoodppppppoo.........',
-    '....oo..oooppoo...........',
-    '...........oo.............',
-  ];
-  const INK = { o: C.rim, d: C.deep, p: C.pale, w: C.white, k: '#24365c' };
-  function lion(g, x, y, left, z, bits, seed) {
-    const W = LION[0].length, H = LION.length;
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const ch = LION[j][i]; if (ch === '.' || (bits < 1 && rnd(i * 31 + j * 7 + seed) > bits)) continue;
-      g.fillStyle = INK[ch]; g.fillRect(ev(x + ((left ? W - 1 - i : i) - W / 2) * z), ev(y + (j - H / 2) * z), z, z);
-    }
+  // the lion that runs with the draw-cut: a mane of torn wind, a heavy muzzle, the jaws open in a roar. Looks right; (x, y) = its middle
+  function lion(g, x, y, left, z, seed, now) {
+    const m = left ? -1 : 1, P = (L) => L.map(([u, v]) => [x + u * m * z, y + v * z]), beat = floor(now / 60) % 2;
+    // two rings of mane, the tufts longer the further back they are
+    const mane = (R, tuft, cx, turn) => { const L = []; for (let i = 0; i < 26; i++) { const b = i / 26 * PI * 2 + turn, back = max(0, -cos(b)), tip = i % 2 === 0; const r = tip ? R + tuft * (.35 + back * 1.3 + rnd(i + seed + beat) * .25) : R * .86; L.push([cx + cos(b) * r - (tip ? back * tuft * .8 : 0), sin(b) * r * .94]); } return P(L); };
+    fill(g, mane(21, 9, -9, .06), C.deep, C.rim);
+    fill(g, mane(16, 7, -5, .19), C.pale, C.deep);
+    // the ear, behind the brow
+    fill(g, P([[-9, -11], [-11, -18], [-7, -23], [-1, -23], [3, -18], [3, -13]]), C.pale, C.rim); fill(g, P([[-6, -14], [-7, -18], [-4, -20], [-1, -18], [-1, -14]]), C.deep);
+    // inside the mouth, then the lower jaw and the head above it
+    fill(g, P([[2, 3], [27, 1], [23, 20], [6, 14]]), '#24365c');
+    fill(g, P([[1, 8], [8, 13], [22, 18], [25, 22], [18, 26], [6, 22], [-2, 14]]), C.white, C.rim);
+    fill(g, P([[-8, -12], [1, -17], [12, -17], [18, -12], [27, -12], [31, -8], [31, 2], [28, 5], [20, 4], [10, 3], [2, 8], [-7, 7], [-10, -3]]), C.white, C.rim);
+    fill(g, P([[4, 21], [14, 24], [9, 30], [6, 26], [0, 29], [0, 22]]), C.pale, C.deep);
+    // whisker spots and fangs
+    for (const [u, v] of [[24, -2], [21, 0], [26, 1]]) dot(g, x + m * u * z - 1, y + v * z, 2, C.deep);
+    for (const [u, v, d] of [[24, 3, 9], [15, 3, 5], [20, 19, -8], [12, 16, -4]]) fill(g, P([[u - 3, v], [u + 3, v], [u + .5, v + d]]), C.white, C.deep);
+    // nose, the line of the muzzle, a brow drawn down over a gold eye
+    fill(g, P([[24, -13], [33, -10], [32, -6], [28, -4], [25, -8]]), '#24365c');
+    fill(g, P([[18, -8], [22, -2], [29, 2], [28, 3], [20, -1], [16, -7]]), C.pale);
+    fill(g, P([[4, -9], [13, -8], [12, -4], [6, -4]]), C.gold, '#24365c');
+    fill(g, P([[1, -15], [6, -15], [17, -7], [15, -5], [3, -10]]), '#24365c');
+    dot(g, x + m * 10 * z - 1, y - 7 * z, 2, '#24365c');
   }
 
   const HIP = 16; // how high the hands are above the feet
@@ -191,8 +185,9 @@ window.SWORDS = (() => {
       sliver(g, e.x - c * 14, y - s * 14, e.x + c * far, y + s * far, 18 * thin, C.white, C.rim);
       for (let i = 0; i < 9 && e.t < .4; i++) { const off = (i - 4) * 7 + (rnd(i) - .5) * 5, from = rnd(i + 2) * .45 + e.t * .9, to = min(1.1, from + .42 * (1 - u)); if (from < to) line(g, e.x + c * e.d * from - s * off, y + s * e.d * from + c * off, e.x + c * e.d * to - s * off, y + s * e.d * to + c * off, 2, i % 3 ? C.pale : C.white); }
       if (e.t < .46) {
-        const k = clamp(e.t / .2, 0, 1), at = (.12 + .95 * (1 - (1 - k) ** 3)) * max(e.d, 60), z = e.t < .06 ? 2 : 4, left = c < -.15;
-        lion(g, e.x + c * at, y + s * at - 12, left, z, 1 - clamp((e.t - .24) / .22, 0, 1), 3);
+        const k = clamp(e.t / .2, 0, 1), at = (.12 + .95 * (1 - (1 - k) ** 3)) * max(e.d, 60), z = (.7 + .65 * clamp(e.t / .1, 0, 1)) * (1 + clamp((e.t - .3) / .16, 0, 1) * .35), lx = e.x + c * at, ly = y + s * at - 10;
+        g.save(); g.globalAlpha = 1 - clamp((e.t - .28) / .18, 0, 1);
+        lion(g, lx, ly, c < -.15, z, 3, now); g.restore();
       }
       for (let i = 0; i < 12; i++) { const f = rnd(i + 9), x = e.x + c * e.d * f + (rnd(i) - .5) * 16, yy = e.y + s * e.d * f - e.t * (20 + 40 * rnd(i + 3)); if (e.t > f * .08 && u < .8) dot(g, x, yy, rnd(i + 4) > .5 ? 4 : 2, C.pale); }
     },
@@ -225,16 +220,16 @@ window.SWORDS = (() => {
     // thirty-six pounds of it, flying: a bright crescent with the wings of a bird of wind behind
     wado2fly(g, e, now) {
       const M = MOVES.wado2, c = cos(e.a), s = sin(e.a), far = M.range / M.speed, t = min(e.t, far), gone = M.speed * t, x = e.x + c * gone, y = e.y - HIP + s * gone, die = clamp((e.t - far) / .22, 0, 1);
-      const R = (26 + 18 * clamp(t / .14, 0, 1)) * (1 + die * .35), fat = 22 * (1 - die);
+      const R = (28 + 22 * clamp(t / .14, 0, 1)) * (1 + die * .35), fat = 17 * (1 - die);
       const beat = floor(now / 70) % 2;
       // wings: three long feathers to each side, swept back
       if (die < .6) for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
         const root = R * (.3 + i * .24), l = (46 - i * 9 + beat * 6) * min(1, gone / 70) * (1 - die), x0 = x - c * (6 + i * 5) - s * root * side, y0 = y - s * (6 + i * 5) + c * root * side;
         sliver(g, x0 - c * l - s * side * (10 + i * 5 + beat * 4), y0 - s * l + c * side * (10 + i * 5 + beat * 4), x0, y0, 8 - i, i ? C.pale : C.white, C.rim);
       }
-      for (let i = 2; i >= 1; i--) if (gone > i * 26) crescent(g, x - c * i * 22, y - s * i * 22, e.a, R * (1 - i * .18), fat * (.55 - i * .12), C.deep, null);
-      crescent(g, x, y, e.a, R, fat, C.pale, C.rim);
-      crescent(g, x + c * 2, y + s * 2, e.a, R * .84, fat * .55, C.white, null);
+      for (let i = 2; i >= 1; i--) if (gone > i * 26) crescent(g, x - c * i * 22, y - s * i * 22, e.a, R * (1 - i * .18), fat * (.55 - i * .12), C.deep, null, 1.3, .8);
+      crescent(g, x, y, e.a, R, fat, C.pale, C.rim, 1.45, .8);
+      crescent(g, x + c * 2, y + s * 2, e.a, R * .86, fat * .6, C.white, null, 1.4, .8);
       for (let i = 0; i < 20; i++) { const back = rnd(i + e.seed) * min(gone, 110), off = (rnd(i + e.seed + 7) - .5) * R * 2.1, f = floor(now / 60 + i) % 2; line(g, x - c * back - s * off, y - s * back + c * off, x - c * (back + 8) - s * off, y - s * (back + 8) + c * off, f ? 4 : 2, f ? C.white : C.pale); }
       // what it tears up off the ground
       for (let i = 0; i < 12; i++) { const at = i / 12 * M.range; if (at > gone) break; const age = t - at / M.speed; if (age > .3) continue; const off = (i % 2 ? 1 : -1) * (6 + 60 * age); dot(g, e.x + c * at - s * off, e.y + s * at + c * off - 30 * age, age < .12 ? 4 : 2, C.pale); }
