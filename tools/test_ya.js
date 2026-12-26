@@ -36,6 +36,16 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   await ev(() => window.__game.equip('unarmed')); await wait(300);
   await fresh([90]); await click(); await idle(); check('a dart hits at a distance', (await took())[0] > 0);
   await fresh([80, 140]); await ev(() => { window.__game.player.combo = 3; window.__game.player.comboT = 0; }); await click(); await idle(); check('the bolt goes through both', (await took()).every((d) => d > 0), JSON.stringify(await took()));
+  // Z: it winds round, holds, squeezes three times, and lets go
+  const press = async () => { await page.keyboard.down('KeyZ'); await wait(70); await page.keyboard.up('KeyZ'); };
+  const foe = () => ev(() => { const e = window.__game.enemies[0]; return { lost: 9000 - e.hp, held: !!(e.marks && e.marks.ya_snare), n: window.FRUITKIT && 0 }; });
+  await fresh([110]); await ev(() => { window.__game.player.fcd = [0, 0, 0]; }); await press(); await wait(700); const a = await foe();
+  check('Z hits at a distance and holds', a.lost > 0 && a.held, JSON.stringify(a));
+  await wait(1800); const b = await foe(); check('Z squeezes on and then lets go', b.lost > a.lost && !b.held, JSON.stringify([a, b]));
+  const st = await ev(() => window.__game.player.st); await press(); await wait(500); check('Z waits for its cooldown', (await foe()).lost === b.lost, st);
+  const boss = async (kind, strong) => { await fresh(); await ev(([k, st]) => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn(k, p.x + 90, p.y); e.cd = 99; e.def = { ...e.def, detect: 0 }; if (st) e.def.weak = false; window.__hp = e.hp; }, [kind, strong]); await press(); await wait(450); const held = await ev(() => { const e = window.__game.enemies[0]; return !!(e.marks && e.marks.ya_snare); }); await wait(1800); return { held, lost: await ev(() => window.__hp - window.__game.enemies[0].hp) }; };
+  const big = await boss('rogue', true); check('a strong enemy is held and hurt', big.held && big.lost > 0, JSON.stringify(big));
+  const adm = await boss('admiral'); check('the Admiral is hurt and never held', !adm.held && adm.lost > 0, JSON.stringify(adm));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);

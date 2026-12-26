@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ya Ya no Mi, an arrow fruit of our own (ya = arrow). Everything of this fruit goes in this file, through FRUITKIT.add: see docs/fruits/ya.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks
+// Built one move at a time, each one shown before the next. Done: the basic attacks and Z (Snare Shaft)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -19,7 +19,10 @@
     dart: { speed: 620, range: 160, half: 9, leg: 26, kick: .85, len: 26, fat: 1, pierce: false },
     bolt: { speed: 700, range: 220, half: 16, leg: 42, kick: .6, len: 56, fat: 2, pierce: true },
     loose: { speed: 660, range: 190, half: 11, leg: 34, kick: .7, len: 36, fat: 1.4, pierce: true },
+    snare: { speed: 720, range: 230, half: 12, leg: 36, kick: .8, pierce: false },
   };
+  // Z, Snare Shaft: an arrow that winds round whoever it reaches and squeezes three times. Shares of the move's damage; times in seconds for ordinary and strong enemies
+  const SNARE = { first: .43, each: .19, weak: { hold: 1.6, at: [.4, .8, 1.2] }, strong: { hold: .9, at: [.22, .45, .7] } };
   const LOOSE = .6; // the arrow of a weapon's fourth blow: this share of the blow
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
@@ -74,9 +77,35 @@
     // the thick shaft of the third blow is heard as it snaps out
     if (mv.clip === 'cast:yam3' && !mv.snap && p.t >= mv.wu) { mv.snap = 1; W.tone(130, .16, 'square', .07, -70); W.noise(.12, .08, 1100); }
   }
+  function snare(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(300, mv.wu, 'sine', .05, 500); W.noise(mv.wu, .04, 3600); }
+    if (p.t < mv.wu || mv.loosed) return;
+    mv.loosed = 1; p.face = aim(p, SHOT.snare.range, W); loose(p, 'snare', p.face, mv, W, mv.clip, false); twang(W, 'bolt');
+  }
+  const SNARES = [];
+  // the arrow has arrived: it stays on them and winds round
+  function wind(A, e, W) {
+    const strong = !e.def.weak, K = strong ? SNARE.strong : SNARE.weak, q = { p: A.p, e, mv: A.mv, ghost: A.ghost, T: A.T.slice(), a: A.a, hold: K.hold, at: K.at, n: 0, t: 0, t0: performance.now() };
+    SNARES.push(q);
+    if (A.ghost || A.p.state === 'dead') return;
+    W.damage(e, { ...A.mv, atk: A.mv.atk * SNARE.first, knock: 0, ya: 'wind' }, A.a); W.freeze(.08); W.shake(4); W.noise(.3, .14, 2600); W.tone(200, .25, 'triangle', .1, -90);
+  }
+  function squeeze(q, W) {
+    q.n++; q.beat = performance.now();
+    if (q.ghost || !q.e.alive || q.p.state === 'dead') return;
+    W.damage(q.e, { ...q.mv, atk: q.mv.atk * SNARE.each, knock: 0, stag: 4 }, q.a); const last = q.n === q.at.length;
+    W.tone(last ? 90 : 150, .18, 'square', .09, -60); W.noise(.14, .12, last ? 900 : 1700); W.shake(last ? 7 : 3); W.freeze(last ? .1 : .04);
+  }
+  // the hold it leaves (FRUITKIT shortens it for the strong and turns it into lost posture on the Admiral)
+  const hit = (t, mv) => (mv.ya === 'wind' ? { k: 'ya_snare', time: SNARE.weak.hold } : undefined);
   // a burst where an arrow ends, and (stuck) the arrow left standing for a moment
   const end = (A, how, x, y) => { BURSTS.push({ p: A.p, T: A.T.slice(), ex: A.x, ey: A.y, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
   function world(W, dt) {
+    for (let i = SNARES.length - 1; i >= 0; i--) {
+      const q = SNARES[i]; q.t += dt;
+      while (q.n < q.at.length && q.t >= q.at[q.n]) squeeze(q, W);
+      if (q.t >= q.hold || !q.e.alive || q.p.state === 'dead') { BURSTS.push({ p: q.p, q, kind: 'snare', how: 'free', x: q.e.x, y: q.e.y, t0: performance.now(), seed: i * 17 + 5 }); SNARES.splice(i, 1); }
+    }
     for (let i = ARROWS.length - 1; i >= 0; i--) {
       const A = ARROWS[i], S = SHOT[A.kind]; let move = min(S.speed * dt, A.left), done = false;
       while (move > 0 && !done) {
@@ -86,7 +115,8 @@
         A.x = x; A.y = y; A.left -= d; A.gone += d;
         for (const e of W.targets()) {
           if (A.hit.has(e) || hypot(e.x - A.x, e.y - A.y) > S.half + e.r) continue;
-          A.hit.add(e); end(A, 'hit', e.x - c * e.r * .5, e.y - s * e.r * .5);
+          A.hit.add(e); if (A.kind === 'snare') { wind(A, e, W); done = true; break; }
+          end(A, 'hit', e.x - c * e.r * .5, e.y - s * e.r * .5);
           if (!A.ghost && A.p.state !== 'dead') { W.damage(e, A.mv, A.a); W.freeze(A.kind === 'dart' ? .035 : .09); if (A.kind === 'bolt') { W.shake(8); W.tone(90, .25, 'square', .12, -50); W.noise(.2, .14, 700); } }
           if (!S.pierce) { done = true; break; }
           A.leg = 0; // through: round the next corner toward whoever is left
@@ -104,6 +134,8 @@
     yam2: palm('l', 'r', 1),
     // the whole shoulder goes in behind the shaft
     yam3: [[0, {}], [.6, { r: [-6, 3], l: [6, 3], lean: -5, crouch: 4, wide: 6 }], [1, { r: [12, 3], l: [-6, 5], lean: 8, crouch: 3, wide: 8 }], [1.8, { r: [12, 3], l: [-6, 5], lean: 6, crouch: 3, wide: 7 }], [2.4, { r: [6, 4], l: [-2, 5], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
+    // the arm sends it out, then closes and hauls back
+    yaz: [[0, {}], [.6, { r: [-5, 2], l: [4, 5], lean: -4, crouch: 3, wide: 6 }], [1, { r: [12, 0], l: [-3, 5], lean: 5, crouch: 2, wide: 7 }], [1.7, { r: [12, 0], l: [-3, 5], lean: 4, crouch: 2, wide: 7 }], [2.1, { r: [2, -2], l: [-5, 4], lean: -5, crouch: 4, wide: 8 }], [2.6, { r: [2, -1], l: [-4, 4], lean: -4, crouch: 3, wide: 7 }], [3, {}]],
     // an archer with no bow: one arm held out, the other drawn back to the cheek
     yam4: [[0, {}], [.3, { l: [11, 0], r: [8, 0], lean: 0, crouch: 2, wide: 6 }], [.75, { l: [12, -1], r: [-3, -1], lean: -3, crouch: 4, wide: 8 }], [1, { l: [12, -1], r: [-6, -1], lean: -4, crouch: 4, wide: 8 }], [1.15, { l: [11, 0], r: [-9, -2], lean: -8, crouch: 3, wide: 9 }], [2.2, { l: [10, 1], r: [-8, 0], lean: -5, crouch: 3, wide: 8 }], [3, {}]],
   };
@@ -173,13 +205,40 @@
 
   const HIGH = 14; // how high above the ground a point flies
   // for each kind: how wide the rectangle is, and how wide and long the triangle
-  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26] };
+  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22] };
   // the whole way of an arrow: up from the feet of p, round its corners, to the tip
   function way(p, T, x, y, a, kind) {
     const head = LOOK[kind][2] * .6;
     return [[p.x, p.y - 2], ...T.map(([X, Y]) => [X, Y - HIGH]), [x + cos(a) * head, y - HIGH + sin(a) * head]];
   }
   function tail(g, A, now) { paper(g, way(A.p, A.T, A.x, A.y, A.a, A.kind), ...LOOK[A.kind]); base(g, A.p.x, A.p.y, now, 1, A.kind === 'bolt'); }
+  // ---------- the coil ----------
+  // one turn of paper round a body: the half behind it (back) or the half before it. k = how far it has wound
+  function turn(g, x, y, rx, back, k) {
+    if (k <= 0) return;
+    const A = [], B = [], n = 9, from = back ? PI : 0;
+    for (let i = 0; i <= n; i++) { const b = from + PI * min(1, k) * i / n, X = x + cos(b) * rx, Y = y + sin(b) * rx * .34 + cos(b) * 3; A.push([X, Y - 2]); B.push([X, Y + 2]); }
+    fill(g, [...A, ...B.reverse()], back ? C.fold : C.white, C.edge);
+  }
+  function coil(g, q, now, back) {
+    const e = q.e, age = (now - q.t0) / 1000, beat = q.beat ? (now - q.beat) / 1000 : 9, tight = beat < .14 ? 4 : beat < .22 ? -2 : 0, rx = (e.r || 10) + 8 - tight;
+    for (let i = 0; i < 3; i++) turn(g, e.x, e.y - 8 - i * 10, rx - i, back, (age - i * .05) / .09);
+    if (back) return;
+    // the end of the arrow stands out over the top turn
+    if (age > .17) paper(g, [[e.x + rx - 4, e.y - 28], [e.x + rx + 4, e.y - 36], [e.x + rx - 2, e.y - 48]], ...LOOK.snare);
+    if (beat < .2) { const f = floor(beat / .04), big = q.n === q.at.length;
+      for (let i = 0; i < (big ? 12 : 7); i++) { const b = i / (big ? 12 : 7) * PI * 2 + q.n, d = rx + 2 + f * (big ? 7 : 4); for (let j = 0; j < (big ? 10 : 6); j += 2) dot(g, e.x + cos(b) * (d + j), e.y - 18 + sin(b) * (d + j) * .8, 2, C.white); scrap(g, e.x + cos(b + .4) * d, e.y - 18 + sin(b + .4) * d, i + f); } }
+  }
+  // the band still joining the feet to the coil
+  const band = (p, T, x, y) => [[p.x, p.y - 2], ...T.slice(1).map(([X, Y]) => [X, Y - HIGH]), [x, y]];
+  const tether = (g, q) => paper(g, band(q.p, q.T, q.e.x - cos(q.a) * q.e.r, q.e.y - 16), LOOK.snare[0] - 2, LOOK.snare[0] - 2, 4);
+  // let go: the turns fly apart and the band is drawn back into the ground
+  function freed(g, b, now) {
+    const q = b.q, age = now - b.t0, u = age / 1000;
+    if (age < 200) { const P = band(q.p, q.T, b.x, b.y - 16); paper(g, cutAt(P, lengthOf(P) * (1 - age / 200)), LOOK.snare[0] - 2, LOOK.snare[0] - 2, 4); }
+    for (let i = 0; i < 18; i++) { const a = rnd(i + b.seed) * PI * 2, v = 60 + 90 * rnd(i + 3), d = v * u * (1 - u * .8); scrap(g, b.x + cos(a) * (12 + d), b.y - 28 + (i % 3) * 10 + sin(a) * d * .6 + u * u * 80, i + floor(age / 60), i % 3 === 0); }
+  }
+
   function flight(g, A, now) {
     const c = cos(A.a), s = sin(A.a), x = A.x, y = A.y - HIGH, step = floor(now / 40);
     for (let i = 0; i < (A.kind === 'bolt' ? 9 : 4); i++) { const d = 8 + rnd(i + step) * min(A.gone, 60), o = (rnd(i + step + 7) - .5) * (A.kind === 'bolt' ? 30 : 16); scrap(g, x - c * d - s * o, y - s * d + c * o, i + step, A.kind === 'bolt' && i % 3 === 0); }
@@ -187,6 +246,7 @@
   }
   // the end of a flight: the paper bursts into scraps and the strip is pulled back down into the ground
   function burst(g, q, now) {
+    if (q.how === 'free') return freed(g, q, now);
     const age = now - q.t0, f = floor(age / 45), L = LOOK[q.kind], big = q.kind === 'bolt', x = q.x, y = q.y - HIGH;
     // the arrow is drawn back down into the ground
     if (age < 200 && !(q.how === 'hit' && SHOT[q.kind].pierce)) { const P = way(q.p, q.T, q.ex, q.ey, q.a, q.kind); paper(g, cutAt(P, lengthOf(P) * (1 - age / 200)), ...L); }
@@ -221,12 +281,12 @@
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'ya' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (!on || p.state !== 'attack' || !m) return false;
-    const own = /^cast:yam/.test(clip || ''), fourth = !own && /^light\d/.test(clip || '') && (m.ya4 || (!me && m.c > 0 && m.c % 4 === 0));
+    const z = clip === 'cast:yaz', own = z || /^cast:yam/.test(clip || ''), fourth = !own && /^light\d/.test(clip || '') && (m.ya4 || (!me && m.c > 0 && m.c % 4 === 0));
     if (!own && !fourth) return false;
     // a friend's arrows: our own picture of them, loosed when theirs would be
-    if (!me && (fourth || (own && clip !== 'cast:yam3')) && p.t >= m.wu) { const was = SEEN.get(p); if (!was || was.m !== m || p.t < was.t - .1) loose(p, fourth ? 'loose' : M1[+clip.slice(8) - 1].shot, p.face, m, W, clip, true); SEEN.set(p, { m, t: p.t }); }
+    if (!me && (fourth || (own && clip !== 'cast:yam3')) && p.t >= m.wu) { const was = SEEN.get(p); if (!was || was.m !== m || p.t < was.t - .1) loose(p, z ? 'snare' : fourth ? 'loose' : M1[+clip.slice(8) - 1].shot, p.face, m, W, clip, true); SEEN.set(p, { m, t: p.t }); }
     if (!own) return false;
-    const n = +clip.slice(8), mv = M1[n - 1];
+    const n = z ? 0 : +clip.slice(8), mv = z ? { wu: .3, act: .2, rec: .35, shot: 'snare' } : M1[n - 1];
     SPROUTS.set(p, { p, m: { ...m, wu: m.wu || mv.wu, act: m.act || mv.act, rec: m.rec || mv.rec, shot: mv.shot }, n, a: p.face, seen: now });
     return false;
   }
@@ -237,6 +297,7 @@
       const z = p.y + (sin(G.a) > -.3 ? -1 : 1);
       if (G.n === 3) add(z, () => thrust(g, G, now)); else if (p.t < G.m.wu) add(z, () => sprout(g, G, now));
     }
+    for (const q of SNARES) { add(q.p.y - 1, () => tether(g, q)); add(q.e.y - 1, () => coil(g, q, now, true)); add(q.e.y + 2, () => coil(g, q, now, false)); }
     for (const A of ARROWS) { add(A.p.y - 1, () => tail(g, A, now)); add(A.y + 8, () => flight(g, A, now)); }
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > 500 || now < BURSTS[i].t0) BURSTS.splice(i, 1);
     for (const q of BURSTS) add(q.y + 40, () => burst(g, q, now));
@@ -247,12 +308,12 @@
     id: 'ya',
     fruit: {
       name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control', off: true,
-      moves: [],
+      moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 })],
       passive: '', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
-    icons: { fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot }, world, body, things, style: 'Arrow Arms',
-    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); SPROUTS.delete(p); }, leave: () => { ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
-    _: { ARROWS, BURSTS, SPROUTS },
+    icons: { ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare }, world, hit, cast: (F, mv) => mv.parts === 'yasnare', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); SPROUTS.delete(p); }, leave: () => { SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
+    _: { SNARES, ARROWS, BURSTS, SPROUTS },
   });
 })();

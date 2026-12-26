@@ -8,4 +8,5 @@
 ## Built
 - Look (Nick, 2026-12-26): each arrow is a long flat white band with a triangle at its end, out of the ground at the feet. They bend and turn: each leaves to one side and at every corner turns toward the nearest enemy ahead.
 - M1 bare hands: dart, dart, thick arrow point-blank, great bolt that pierces. With a weapon: its own blows, every fourth looses an arrow (60% of the blow).
-- Not yet: online check, frame time. While `moves` is empty, eating the fruit through `eatFruit` fails in `game.js`; it ends once Z exists.
+- Z Snare Shaft: the arrow winds round the enemy, holds, squeezes three times (210 in all, 7 s, 22 stamina). Strong enemies are held less; the Admiral is never held.
+- Not yet: online check, frame time.
