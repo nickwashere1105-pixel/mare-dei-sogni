@@ -46,8 +46,9 @@
   // ================= pictures: paws of pressed air =================
   // pale rose air with a darker edge of its own colour
   const AIR = { w: '#ffffff', a: '#ffe1ee', b: '#f7a8cc', d: '#b9598f' };
-  // a paw print as it flies: one broad pad behind, four toes ahead. Coordinates for a paw of size 1 going toward +x: [x, y, radius along, radius across]
-  const PADS = [[-.28, 0, .46, .56], [.36, -.6, .2, .2], [.6, -.22, .22, .2], [.6, .22, .22, .2], [.36, .6, .2, .2]];
+  // a paw print, always upright: one broad pad below, three toes above it. Drawn here lying toward +x, then stood up: [x, y, radius along, radius across]
+  const PADS = [[-.24, 0, .46, .62], [.42, -.56, .26, .23], [.62, 0, .28, .25], [.42, .56, .26, .23]];
+  const UP = -PI / 2;
   const STEPS = 32, CACHE = new Map();
   // one picture of it, painted for this size and this direction (never a finished picture turned round)
   function paw(size, step, hollow) {
@@ -77,7 +78,7 @@
     const f = floor((now - q.t0) / DRAW), c = cos(q.a), s = sin(q.a), big = q.big;
     const size = (big ? [20, 36, 48, 56, 60, 62, 62, 62] : [10, 18, 24, 28, 30, 30, 30, 30])[min(7, f)], far = (big ? [2, 10, 20, 28, 34, 38, 41, 43] : [0, 6, 12, 17, 21, 23, 25, 26])[min(7, f)];
     const x = q.x + c * far, y = q.y + s * far;
-    if (f < 6) stamp(g, x, y, size, q.a, f >= 4);
+    if (f < 6) stamp(g, x, y, size, UP, f >= 4);
     if (f <= 1) { g.fillStyle = AIR.w; for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2, r = (big ? 16 : 9) + f * 5; g.fillRect(ev(q.x + cos(b) * r), ev(q.y + sin(b) * r), 2, 2); g.fillRect(ev(q.x + cos(b) * (r - 3)), ev(q.y + sin(b) * (r - 3)), 2, 2); } }
     if (f >= 1 && f <= 6) ring(g, q.x + c * (far * .4), q.y + s * (far * .4), size * .55 + f * (big ? 4 : 2), q.a, f < 4 ? AIR.a : AIR.b);
     if (big && f >= 2 && f <= 7) ring(g, x + c * 8, y + s * 8, size * .4 + f * 4, q.a, f < 5 ? AIR.w : AIR.b);
