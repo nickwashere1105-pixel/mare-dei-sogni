@@ -809,7 +809,7 @@
 
   K.add({
     id: 'mochi',
-    fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: 'Body reshaping: every 8 s a hole opens where a blow is coming, and that blow does half damage.', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
+    fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: 'Body reshaping: every 8 s a hole opens where a blow is coming, and that blow does half damage.', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.',
       moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into one long block with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
         K.move('Yanagi Mochi', 'Two donuts of mochi open behind you and your fists, set hard under Haki, punch out of them like a Gatling all over a fan in front of you, then both fists together. Three blows count; the last is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, 1.2, .35], 32, 16, 12, { knock: 0, jetBlow: 1 }),
         K.move('Zan Giri Mochi', 'Your whole body turns into a mochi donut, spins up and rolls at them. Out of it your forearm comes down huge, spiked and black with Haki, and breaks the ground. It goes through whoever is in the way; the blow from above knocks ordinary enemies down.', 'mochizangiri', 160, [.45, 1.05, .4], 40, 20, 16, { knock: 0, jetBlow: 1 })] },

@@ -1,6 +1,6 @@
 # Mochi Mochi no Mi (Katakuri)
 
-**Files:** `fruit-mochi.js`, `tools/test_mochi.js`. **Register with** `fruit:`, `off: true` until finished.
+**Files:** `fruit-mochi.js`, `tools/test_mochi.js`. **Register with** `fruit:`. Drops in the normal game, rare (Nick's yes).
 **Waits for:** the shared fruit change.
 
 **Identity:** dense, sticky, stretching. Good reach and control of ground, slower than rubber, weak if fought from far.
