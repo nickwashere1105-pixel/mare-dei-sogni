@@ -79,7 +79,7 @@
     return 'none';
   }
   const pack = (p) => (p.maguHole && p.maguHole.t > 0 ? [Math.round(p.maguHole.t * 100) / 100, Math.round(p.maguHole.a * 100) / 100] : 0);
-  const holeOf = (p, W) => (p === W.player ? p.maguHole : p.fk && { t: p.fk[0], a: p.fk[1] });
+  const holeOf = (p, W) => (p === W.player ? p.maguHole : p.fruit === 'magu' && p.fk && { t: p.fk[0], a: p.fk[1] });
   // the pirate turned to magma for a moment, the blow going through a hole in them and out of their back
   function molten(g, p, h) {
     const age = BODY.show - h.t, k = min(1, age / .06, h.t / .2); if (!(k > 0)) return;

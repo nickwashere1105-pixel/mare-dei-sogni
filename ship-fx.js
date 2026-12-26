@@ -9,9 +9,11 @@ window.SHIPFX = (() => {
   const door = (d, open) => { if (d.style === 'curtain') return N(.16, .03, 1800); if (open) { T(170, .22, 'sawtooth', .012, 60); N(.06, .02, 900); } else { T(110, .07, 'square', .02, -20, .02); N(.05, .03, 500, .02); } };
   // what is heard around you: called at every step of the game
   const t = { wave: 1, creak: 4, step: 0, far: 0, hum: 0, gull: 9, x: 0, y: 0 }; const beside = (use, r) => G().props().some((p) => p.kind === 'ship' && p.use === use && hypot(p.x - G().player.x, p.y - G().player.y) < r);
+  // ashore the waves are loud only by the water: full within 4 tiles of it, hardly there from 16 tiles on
+  function nearness(P, p) { const T = window.PLACES.TILES, px = p.x / 16, py = p.y / 16; let d = 16; for (let y = floor(py) - 16; y <= py + 16; y++) for (let x = floor(px) - 16; x <= px + 16; x++) { const h = hypot(x + .5 - px, y + .5 - py); if (h < d && x >= 0 && y >= 0 && x < P.w && y < P.h && T[P.tiles[y * P.w + x]].water) d = h; } return Math.max(.1, Math.min(1, 1 - (d - 4) / 12)); }
   function tick(dt) {
     const P = G().place(), on = P.ship, deck = P.id === 'ship-deck', p = G().player; if (!on && !P.berth) return; const sea = !!doc().trip;
-    if ((t.wave -= dt) < 0) { t.wave = (sea ? 2.2 : 4.5) + random() * 2; N(1.6, (deck || !on ? .022 : .009) * (sea ? 1.7 : 1), 420 + random() * 160); } if (!on) return;
+    if ((t.wave -= dt) < 0) { t.wave = (sea ? 2.2 : 4.5) + random() * 2; N(1.6, (deck ? .022 : on ? .006 : .022 * nearness(P, p)) * (sea ? 1.7 : 1), 420 + random() * 160); } if (!on) return;
     if ((t.creak -= dt) < 0) { t.creak = (sea ? 3 : 8) + random() * 7; const f = 80 + random() * 50; T(f, .5, 'sawtooth', .008, 22); T(f * 1.5, .3, 'sawtooth', .004, -18, .3); }
     if (deck && (t.gull -= dt) < 0) { t.gull = 12 + random() * 16; T(1500, .16, 'triangle', .010, -420); T(1400, .18, 'triangle', .008, -420, .24); }
     if (P.id === 'ship-low' && (t.hum -= dt) < 0) { const near = beside('engine', 210); t.hum = near ? .62 : 1.4; T(52, .2, 'sine', near ? .045 : .012); if (near) N(.12, .018, 260, .3); }

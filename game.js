@@ -2410,6 +2410,8 @@
     const p = player;
     const look = p.state === 'attack' && p.move ? p.move.ahead ?? (p.move.cam && p.t < p.move.wu + .1 ? p.move.cam : 0) : 0; // big attacks: the camera leans where the blow will land
     if (isFull()) { const v = Math.min(1, Math.hypot(p.vx, p.vy) / 200), f = 16 + 30 * v; const k = PX.ease(.05); p.cmx = (p.cmx || 0) + (Math.cos(p.face) * f - (p.cmx || 0)) * k; p.cmy = (p.cmy || 0) + (Math.sin(p.face) * f * .8 - (p.cmy || 0)) * k; } else { const k = PX.pace === 1 ? .9 : .9 ** PX.pace; p.cmx = (p.cmx || 0) * k; p.cmy = (p.cmy || 0) * k; } // the dragon: the camera goes up with it and looks a little ahead of its head, slowly
+    // on foot the camera goes with the pirate, step for step. Trailing behind, it slid back and forth on the big pixels and the whole picture trembled
+    if (['move', 'useItem', 'dodgeRec'].includes(p.state) && cam.px !== undefined && Math.abs(p.x - cam.px) < 8 && Math.abs(p.y - cam.py) < 8) { cam.x += p.x - cam.px; cam.y += p.y - cam.py; } cam.px = p.x; cam.py = p.y;
     cam.x += (p.x + (p.cmx || 0) + Math.cos(p.face) * look - cam.x) * PX.ease(.12); cam.y += (p.y - 12 * p.scale * p.scale + (p.cmy || 0) + Math.sin(p.face) * look - (p.gear === 'bounceman' ? 8 : 0) - (p.gig > 0 ? 34 : 0) - (isFull() ? 14 + p.z * .72 : 0) - (p.state === 'attack' && p.move && p.move.up && p.t > .4 && p.t < p.move.wu + .3 ? p.move.up : 0) - cam.y) * PX.ease(p.move && p.move.up ? .07 : .12);
     const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
     // the pirate and the camera are rounded together. Rounded each on its own, a pirate who walks at a steady pace trembled by one pixel on the screen, ten times a second (more than a hundred on a fast screen)
@@ -2746,13 +2748,16 @@
   function eachBody(f) { f(player); for (const q of mates.values()) f(q); for (const e of enemies) f(e); for (const q of projectiles) f(q); }
   const mark = (b) => { b.wasX = b.x; b.wasY = b.y; b.wasZ = b.z; }, remember = () => eachBody(mark);
   function between(k) { eachBody((b) => { if (b.wasX === undefined) return; const dx = b.x - b.wasX, dy = b.y - b.wasY, dz = b.z === undefined || b.wasZ === undefined ? 0 : b.z - b.wasZ; if ((!dx && !dy && !dz) || dx * dx + dy * dy > 1600) return; MOVED.push(b, b.x, b.y, b.z); b.x -= dx * (1 - k); b.y -= dy * (1 - k); if (dz) b.z -= dz * (1 - k); }); } // more than 40 pixels in one step: it has been put somewhere else, it did not go there
-  function putBack() { for (let i = 0; i < MOVED.length; i += 4) { const b = MOVED[i]; b.x = MOVED[i + 1]; b.y = MOVED[i + 2]; if (MOVED[i + 3] !== undefined) b.z = MOVED[i + 3]; } MOVED.length = 0; }
+  function putBack() { for (let i = MOVED.length - 4; i >= 0; i -= 4) { const b = MOVED[i]; b.x = MOVED[i + 1]; b.y = MOVED[i + 2]; if (MOVED[i + 3] !== undefined) b.z = MOVED[i + 3]; } MOVED.length = 0; }
+  // Walking on a slant, the picture stepped sideways and up in turns and looked shaken. The pirate is drawn so that both steps fall together: never more than 2 pixels from the truth, and only drawn
+  let slant = 0;
+  function together(p) { const s = Math.hypot(p.vx, p.vy); if (p.state !== 'move' || s < 10 || Math.abs(Math.abs(p.vx) - Math.abs(p.vy)) > s * .04) return; const way = p.vx * p.vy > 0 ? 1 : -1, X = Math.round(Math.round(p.x) / 2) * 2, c = p.y - way * p.x; if (Math.abs(c - slant) > 2) slant = Math.round(c / 2) * 2; MOVED.push(p, p.x, p.y, p.z); p.y = way * X + slant; }
   // An unexpected error costs one picture, not the whole game: the next picture has already been asked for, and it starts with clean brushes. The error is still reported in the console
   let pictureOk = true; function cleanBrushes() { putBack(); for (const g of [ctx, ov]) { for (let i = 0; i < 60; i++) g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; PX.pen(g, true); } overUsed = true; }
   function frame(now) {
     requestAnimationFrame(frame); if (!pictureOk) cleanBrushes(); pictureOk = false;
     tick(now); PX.pace = even(clamp((now - shown) / 1000, 0, .1)) / STEP; shown = now; LATE[lateI = (lateI + 1) % 24] = acc; const k = 1 - (Math.max(...LATE) - acc) / STEP;
-    if (k < .99) between(k); render(now); if (MOVED.length) putBack(); renderHUD(); prepare(); SHIPDECK.work(); pictureOk = true;
+    if (k < .99) between(k); together(player); render(now); if (MOVED.length) putBack(); renderHUD(); prepare(); SHIPDECK.work(); pictureOk = true;
   }
   NET.on.tick = () => { if (document.hidden) tick(performance.now()); };
   const STUB = { isOpen: false, tick() {}, open() {} };
