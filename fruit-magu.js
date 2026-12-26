@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Magu Magu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-magu-), through FRUITKIT.add: see docs/fruits/magu.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, the right click, Meigo, Z, Dai Funka (under the earth), X, Inugami Guren, and C, Ryusei Kazan.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, the right click, Meigo, Z, Chitei Funka (under the earth), X, Dai Funka, and C, Ryusei Kazan.
   // Passives: magma body (every 10 s an ordinary enemy's blow goes through) and heat (whoever hits you from close up catches fire). Original drawings on the player's own pirate.
 'use strict';
 (() => {
@@ -15,15 +15,14 @@
     { m: 1.1, wu: .2, act: .11, rec: .28, stam: 13, stag: 20, range: 50, arc: 100, knock: 70, lunge: 10, st: { burn: 7, time: 2 } },
     { m: 1.6, wu: .36, act: .13, rec: .46, stam: 18, stag: 38, range: 72, arc: 100, knock: 160, lunge: 12, st: { burn: 10, time: 3 } },
   ];
-  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguhound', 'magurain'];
+  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain'];
   // C, Ryusei Kazan (Meteor Volcano), as Nick asked for it: a great mass of lava is hurled into the sky and comes back down as a shower of meteors, a giant one last
-  const RAIN = { seek: 260, ahead: 130, radius: 110, rise: .5, first: .8, every: .085, count: 22, fall: .46, big: 3.15, bigFall: .7, blast: 34, share: .125, most: 4, final: .5, bigBlast: 105, st: { burn: 14, time: 3 } };
+  const RAIN = { seek: 260, ahead: 130, radius: 170, rise: .5, first: .8, every: .062, count: 36, fall: .46, big: 3.15, bigFall: .7, blast: 46, share: .125, most: 4, final: .5, bigBlast: 160, st: { burn: 14, time: 3 } };
   const SHOWERS = [];
-  // X, Inugami Guren (Crimson Hound): the arm becomes a hound of magma that runs them down, clamps its jaws on them, shakes, and goes off
-  const HOUND = { seek: 260, ahead: 150, speed: 310, turn: 7, hold: .46, bite: .4, burst: .6, radius: 52, st: { burn: 14, time: 3 } };
-  const HOUNDS = [];
-  const bitten = { hold: true, max: .55, shape: (e, now) => ({ lift: 6 + (floor(now / 45) % 2) * 4 }) };
-  // Z, Dai Funka (Great Eruption), as Nick asked for it: the pirate crouches and touches the earth, it melts, the magma runs
+  // X, Dai Funka (Nick's name for it), in place of the hound: a dash, one punch, and the mountain goes off out of their back
+  const BLOW = { dash: 640, far: 130, idle: 80, short: 24, seek: 190, len: 200, half: 40, fan: .34, st: { burn: 14, time: 3 } };
+  const BLOWS = [];
+  // Z, Chitei Funka (underground eruption), as Nick asked for it: the pirate crouches and touches the earth, it melts, the magma runs
   // under the ground after the closest enemies, and a great fist of it punches up from below each of them
   const FUNKA = { seek: 230, most: 3, ahead: 120, speed: 330, warn: .16, hit: 34, size: 17, st: { burn: 14, time: 3, k: 'magutoss' } };
   const VEINS = [];
@@ -56,7 +55,7 @@
     return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.atk * 1.1)) };
   }
   // Z, X and C: turn to the closest of them first
-  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [FUNKA.seek, HOUND.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [FUNKA.seek, BLOW.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
   function hit(t, mv, ang, dmg, W) {
     if (mv.meigoBurst || mv.heat) return;
     const p = W.player, clip = p.move && p.move.clip; if (!mv.kit || !mine(clip)) return;
@@ -194,17 +193,17 @@
     D(.3, .2, -8, 7, -.5, .9), D(.6, .28, -10, 9, -.2, 1), D(.85, .36, 10, 7, 1.3, .9), D(1, .42, 21, 6, 1.5, .8),
     D(1.5, .42, 22, 7, 1.55, 1), D(2.4, .42, 22, 7, 1.55, .9), D(2.7, .32, 14, 6, 1.3, .5), D(3.1, .2, 6, 6, .4, .2),
   ];
-  // X: the hand is drawn back while it grows into the head of a hound, then thrown, and the arm stays out behind it
-  const LEASH = [
-    D(.3, -.1, -2, 8, 0, 1, { head: .45 }), D(.6, -.3, -5, 9, 0, .8, { head: .75 }), D(.82, -.4, -6, 9, 0, .6, { head: 1 }), D(1, -.45, -6, 10, 0, .4, { head: 1.15 }),
-    D(1.6, .8, 0, 8, 0, .9), D(2.4, .8, 0, 8, 0, .7), D(2.7, .5, 2, 7, 0, .4), D(3.1, .2, 4, 6, 0, .2),
+  // X: the fist swells behind them, then one straight punch with the whole body
+  const KAZAN = [
+    D(.3, -.14, -1, 13, 0, .9, { build: .25 }), D(.62, -.34, -4, 23, 0, .75, { build: .55 }), D(.86, -.5, -7, 32, 0, .55, { build: .8 }), D(1, -.56, -8, 38, 0, .4, { build: 1 }),
+    D(1.5, .5, -6, 36, 0, .7, { trail: 1 }), D(2.45, .9, -5, 34, 0, .9), D(2.75, .55, 0, 18, 0, .45), D(3.1, .2, 4, 6, 0, .2),
   ];
   // C: both fists full of lava, gathered low, swung up over the head and thrown
   const CAST_UP = [
     D(.3, .3, 8, 7, 0, .9, { two: 1, orb: 6 }), D(.65, .22, -6, 7, -1, .9, { two: 1, orb: 12 }), D(1, .02, -32, 8, -1.5, .6, { two: 1, orb: 19 }), D(1.3, .12, -40, 9, -1.5, 1, { two: 1 }),
     D(2.3, .1, -36, 8, -1.5, .8, { two: 1 }), D(2.6, .2, -18, 7, -1, .5, { two: 1 }), D(2.85, .26, -2, 6, -.4, .35, { two: 1 }), D(3.1, .2, 6, 5, .3, .2),
   ];
-  const LIST = { 'cast:magurain': [CAST_UP, 'r'], 'cast:maguhound': [LEASH, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
+  const LIST = { 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
   const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
 
   // what is held goes to the end of the fist, pointed the way of the blow. cells = [x, y, colour], hx, hy = the hand they were painted in
@@ -243,12 +242,12 @@
       const was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
       if (d.trail) { const q = list[n - 1], qx = sx + c * q.x * reach, qy = sy + s * q.x * reach * .9 + q.y; // fire left along the way it came
         for (let i = 0; i < 40; i++) { const v = rnd(i + 3), side_ = (rnd(i + 41) - .5) * d.s * 1.8, x = qx + (ex - qx) * v + side_ * -sin(a), y = qy + (ey - qy) * v + side_ * cos(a); for (let j = 0; j < 5 - (i % 3); j++) { ctx.fillStyle = [MAG.white, MAG.gold, MAG.orange, MAG.red, MAG.deep][j]; ctx.fillRect(ev(x - cos(a) * j * 4), ev(y - sin(a) * j * 4), 2 + (j < 2 ? 2 : 0), 2); } } }
+      if (d.build) charge(ctx, X, Y, ex, ey, d.build, t);
       if (d.two) { const q = C && C.last ? C.last.l : R.hand.l, [lx, ly] = q ? toScreen(R, q[0], q[1]) : [sx, sy]; arm(ctx, lx, ly, ex - c * 14, ey - s * 8 + 1, a, d.s, t, d.heat); }
       arm(ctx, sx, sy, ex, ey, a, d.s, t, d.heat, d.claw);
       if (d.orb) ball(ctx, ev(p.x + c * d.x * 20), ey - d.orb * .7, d.orb, t, 3, 0, 0, 0, .45);
-      if (d.head) hound(ctx, ex + c * 6, ey - 2, face, d.head, .3 + (floor(t * 9) % 2) * .25, t);
       drips(ctx, ex, ey, d.s, t, n);
-      if ((hand || clip === 'cast:maguhound' || clip === 'cast:magurain') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
+      if ((hand || clip === 'cast:magurain') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
       if (holds && grip) carried(ctx, held, grip[0], grip[1], ex + cos(a) * d.s, ey + sin(a) * d.s, a);
       ctx.globalAlpha = was;
     };
@@ -261,7 +260,15 @@
   // the lunge: up to them, never through a wall
   function tick(p, dt, W) {
     if (p.maguCd > 0) p.maguCd -= dt; if (p.maguHole && p.maguHole.t > 0) p.maguHole.t -= dt;
-    const m = p.move; if (p.state !== 'attack' || !m || m.clip !== 'cast:magumeigo') return;
+    const m = p.move; if (p.state !== 'attack' || !m) return;
+    if (m.clip === 'cast:maguimpact') {
+      const q = BLOWS.find((b) => b.mine && b.boom < 0); if (!q) return;
+      const step = min(BLOW.dash * dt, q.dist - (m.gone || 0)), x = p.x + cos(p.face) * step, y = p.y + sin(p.face) * step;
+      p.invuln = max(p.invuln, .05);
+      if (step > 0 && W.walkable(x, y) && W.clear(p.x, p.y, x, y)) { p.x = x; p.y = y; m.gone = (m.gone || 0) + step; }
+      return;
+    }
+    if (m.clip !== 'cast:magumeigo') return;
     if (m.foe && m.foe.alive && !m.x[3]) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; }
     if (p.t < m.wu - .03 || p.t > m.wu + m.act || m.x[3]) return;
     const c = cos(p.face), s = sin(p.face); let step = min(LUNGE.speed * dt, LUNGE.far - (m.gone || 0));
@@ -277,7 +284,7 @@
   }
   // ---------- Z ----------
   function cast(F, m, c, mine_, W) {
-    if (m.cast === 'maguhound') return loose(c, m, mine_, W);
+    if (m.cast === 'maguimpact') return loose(c, m, mine_, W);
     if (m.cast === 'magurain') return hurl(c, m, mine_, W);
     if (m.cast !== 'magufunka') return false;
     const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 420, x = c.x + cos(c.a) * 17, y = c.y + sin(c.a) * 10 + 1;
@@ -293,87 +300,87 @@
   }
   // ---------- X ----------
   function loose(c, m, mine_, W) {
-    const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 420;
-    const off = (e) => abs(atan2(sin(atan2(e.y - c.y, e.x - c.x) - c.a), cos(atan2(e.y - c.y, e.x - c.x) - c.a)));
-    const reach = W.targets().filter((e) => hypot(e.x - c.x, e.y - c.y) < HOUND.seek + e.r && off(e) < 1.4), foes = reach.filter((e) => e.kind !== 'dummy');
-    const lock = mine_ && W.player.lock, e = lock && reach.includes(lock) ? lock : (foes.length ? foes : reach).sort((a, b) => hypot(a.x - c.x, a.y - c.y) + off(a) * 60 - hypot(b.x - c.x, b.y - c.y) - off(b) * 60)[0] || null;
-    const x = c.x + cos(c.a) * 26, y = c.y + sin(c.a) * 20;
-    HOUNDS.push({ x, y, a: c.a, e, t: 0, far: 0, bite: -1, m, mine: mine_, near, path: [[x, y]], seed: abs(round(c.x * 3 + c.y)) % 97 });
-    if (near) { W.noise(.6, .22, 360); W.tone(120, .35, 'sawtooth', .14, -60); W.tone(210, .18, 'square', .09, -120); if (mine_) { W.shake(8); W.freeze(.07); } } // the bark of it
+    const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 460, co = cos(c.a), si = sin(c.a);
+    // whoever stands most nearly in front, within a dash
+    let T = null, best = 1e9;
+    for (const e of W.targets()) { const along = (e.x - c.x) * co + (e.y - c.y) * si, off = abs((e.y - c.y) * co - (e.x - c.x) * si); if (along < -e.r || along > BLOW.far + BLOW.short + e.r || off > 30 + e.r) continue; const v = along + off + (e.kind === 'dummy' ? 500 : 0); if (v < best) { best = v; T = e; } }
+    const dist = T ? max(0, min(BLOW.far, (T.x - c.x) * co + (T.y - c.y) * si - BLOW.short)) : BLOW.idle;
+    BLOWS.push({ x: c.x, y: c.y, a: c.a, t: 0, dist, T: max(.05, dist / BLOW.dash), m, mine: mine_, near, boom: -1, seed: abs(round(c.x * 3 + c.y)) % 97 });
+    if (mine_ && W.player.move) W.player.move.x = [40]; // how far out the fist goes
+    if (near) { W.noise(.3, .2, 1400); W.tone(180, .2, 'sawtooth', .12, 260); }
     return true;
   }
-  function hounds(W, dt) {
-    for (let i = HOUNDS.length - 1; i >= 0; i--) {
-      const q = HOUNDS[i]; q.t += dt;
-      const gone = () => {
-        HOUNDS.splice(i, 1);
-        BURSTS.push({ x: q.x, y: q.y - 22, a: q.a, t: 0, kind: 8, seed: q.seed, floor: q.y });
-        if (q.near) { W.noise(.9, .27, 280); W.noise(.35, .13, 2600); W.tone(50, .65, 'sine', .25, -28); if (q.mine) { W.shake(12); W.freeze(.11); } }
-        if (q.mine) for (const e of W.targets()) if (hypot(e.x - q.x, e.y - q.y) < HOUND.radius + e.r) W.damage(e, { ...q.m, atk: q.m.atk * HOUND.burst, knock: 130, st: HOUND.st }, q.a);
-      };
-      if (q.bite >= 0) { // jaws shut on them
-        if (q.e && q.e.alive) { q.x = q.e.x - cos(q.a) * 26; q.y = q.e.y - sin(q.a) * 18; }
-        if ((q.bite += dt) >= HOUND.hold) gone();
-        continue;
+  function blows(W, dt) {
+    for (let i = BLOWS.length - 1; i >= 0; i--) {
+      const q = BLOWS[i], co = cos(q.a), si = sin(q.a); q.t += dt;
+      if (q.boom >= 0) { if ((q.boom += dt) > 1.9) BLOWS.splice(i, 1); continue; }
+      if (q.t < q.T) continue;
+      const p = q.mine ? W.player : null; if (p && p.state === 'dead') { BLOWS.splice(i, 1); continue; }
+      q.boom = 0; q.sx = q.x; q.sy = q.y; q.x = p ? p.x : q.x + co * q.dist; q.y = p ? p.y : q.y + si * q.dist;
+      q.hx = q.x + co * 24; q.hy = q.y + si * 24; // where the fist lands
+      if (q.near) { W.noise(1.3, .36, 260); W.noise(.5, .2, 3000); W.tone(40, 1.1, 'sine', .32, -18); W.tone(150, .4, 'square', .11, -110); W.tone(900, .25, 'sawtooth', .06, -700); if (q.mine) { W.shake(20); W.freeze(.08); } }
+      if (q.mine) for (const e of W.targets()) {
+        const along = (e.x - q.hx) * co + (e.y - q.hy) * si, off = abs((e.y - q.hy) * co - (e.x - q.hx) * si);
+        if (along < -26 - e.r || along > BLOW.len + e.r || off > BLOW.half + max(0, along) * BLOW.fan + e.r) continue;
+        W.damage(e, { ...q.m, knock: 240, st: BLOW.st }, q.a);
       }
-      if (q.e && q.e.alive) { // it turns after them
-        const want = atan2(q.e.y - q.y, q.e.x - q.x), d = atan2(sin(want - q.a), cos(want - q.a)), most = HOUND.turn * dt * (1 + q.t * 2);
-        q.a += max(-most, min(most, d));
-      }
-      const step = HOUND.speed * dt * min(1, .45 + q.t * 3), x = q.x + cos(q.a) * step, y = q.y + sin(q.a) * step;
-      if (!W.clear(q.x, q.y, x, y)) { gone(); continue; }
-      q.x = x; q.y = y; q.far += step; q.path.push([x, y]); if (q.path.length > 60) q.path.shift();
-      if (q.e && q.e.alive && hypot(q.e.x - q.x, q.e.y - q.y) < q.e.r + 28) {
-        q.bite = 0;
-        if (q.near) { W.noise(.2, .2, 1800); W.tone(95, .25, 'square', .14, -50); if (q.mine) { W.shake(9); W.freeze(.12); } }
-        if (q.mine) W.damage(q.e, { ...q.m, atk: q.m.atk * HOUND.bite, knock: 0, st: { k: 'magubite', time: .55 } }, q.a);
-        continue;
-      }
-      if (q.far > (q.e ? HOUND.seek + 80 : HOUND.ahead) || q.t > 1.6) gone();
     }
   }
-  // the head of the hound, side on. u = toward the nose, v = up, open = how wide the jaws are (0..1)
-  const seg = (u, v, ax, ay, bx, by, r0, r1) => { const dx = bx - ax, dy = by - ay, k = max(0, min(1, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))); return r0 + (r1 - r0) * k - hypot(u - ax - dx * k, v - ay - dy * k); };
-  const turned = (x, y, t, hx, hy) => [hx + (x - hx) * cos(t) - (y - hy) * sin(t), hy + (x - hx) * sin(t) + (y - hy) * cos(t)];
-  function hound(g, x, y, a, size, open, t) {
-    const c = cos(a), s = sin(a), up = c < -.05 ? -1 : 1; // facing left it is mirrored, ears still on top
-    const at = (u, v) => [x + c * u * size + s * v * size * up, y + s * u * size - c * v * size * up];
-    const hu = 0, hv = -1, top = open * .45, low = -open * .7;
-    const inside = (px, py) => {
-      const u = ((px - x) * c + (py - y) * s) / size, v = (((px - x) * s - (py - y) * c) * up) / size;
-      let d = max(10 - hypot(u + 1, v - 2), seg(u, v, -2, -1, -15, -3, 9, 6)); // skull and neck
-      const [a0, b0] = turned(u, v, -top, hu, hv); d = max(d, seg(a0, b0, 2, 4, 21, 4, 6.5, 3.6)); // muzzle
-      const [a1, b1] = turned(u, v, -low, hu, hv); d = max(d, seg(a1, b1, 0, -4, 17, -5, 4.5, 2.4)); // lower jaw
-      d = max(d, seg(u, v, -3, 8, -15, 19, 4.5, .4), seg(u, v, 3, 9, -3, 21, 4, .4)); // two pointed ears
-      d = max(d, seg(u, v, -8, 2, -22, 8, 4, .3), seg(u, v, -9, -5, -23, -8, 4, .3)); // mane flying back
-      return d * size + (rnd(floor(px / 4) * 7 + floor(py / 4) * 13 + floor(t * 14)) - .5) * 1.8;
-    };
-    const R = 34 * size;
-    magma(g, [x - R, y - R, x + R, y + R], inside, [-c, -s], t * 3, .45);
-    const dot = (u, v, w, h, col) => { const [px, py] = at(u, v); g.fillStyle = col; g.fillRect(ev(px), ev(py), w, h); };
-    const tooth = (u, v, len, dir, turn) => { for (let k = 0; k < len; k += 1.5) { const [a0, b0] = turned(u + k * .12, v + dir * k, turn, hu, hv); dot(a0, b0, k < len - 2 ? 4 : 2, 2, k < len - 1.5 ? '#ffffff' : MAG.white); } };
-    for (const [u, len] of [[18, 5], [13, 3.5], [9, 2.5]]) { tooth(u, 1, len, -1, top); tooth(u - 2.5, -2, len * .8, 1, low); }
-    for (let u = 3; u < 20; u += 1.5) { const [a0, b0] = turned(u, .8, top, hu, hv); dot(a0, b0, 2, 2, MAG.line); const [a1, b1] = turned(u, -2.2, low, hu, hv); dot(a1, b1, 2, 2, MAG.line); }
-    dot(3, 7, 6, 4, MAG.line); dot(4, 6.4, 4, 2, '#ffffff'); dot(1, 9, 4, 2, MAG.line); // a hard, white-hot eye under its brow
-    const [nx, ny] = turned(23, 5.5, top, hu, hv); dot(nx, ny, 4, 4, MAG.line);
-  }
-  // the whole beast: its neck winding back the way it came, then the head
-  function beast(g, q) {
-    const pts = []; let along = 0;
-    for (let i = q.path.length - 1; i > 0 && along < 96; i--) { const [ax, ay] = q.path[i], [bx, by] = q.path[i - 1]; pts.push([ax, ay - 22 + sin(along * .11 - q.t * 22) * min(5, along * .12), along]); along += hypot(bx - ax, by - ay); }
-    if (pts.length > 2) {
-      const xs = pts.map((v) => v[0]), ys = pts.map((v) => v[1]);
-      magma(g, [min(...xs) - 20, min(...ys) - 20, max(...xs) + 20, max(...ys) + 20], (px, py) => {
-        let d = -9; for (const [x, y, l] of pts) { const r = 13 * (1 - l / 118) - hypot(px - x, py - y); if (r > d) d = r; }
-        return d + (rnd(floor(px / 5) * 7 + floor(py / 5) * 13 + floor(q.t * 14)) - .5) * 3;
-      }, [-cos(q.a), -sin(q.a)], q.t * 4, .35);
+  // jagged black and red sparks
+  function bolt(g, x, y, a, from, to, seed, beat) {
+    let px = x + cos(a) * from, py = y + sin(a) * from * .8;
+    for (let k = 1; k <= 5; k++) {
+      const r = from + (to - from) * k / 5, o = (rnd(seed + k * 7 + beat) - .5) * 24, nx = x + cos(a) * r - sin(a) * o, ny = y + (sin(a) * r + cos(a) * o) * .8, n = ceil(hypot(nx - px, ny - py) / 2);
+      for (let j = 0; j <= n; j++) { const X = ev(px + (nx - px) * j / n), Y = ev(py + (ny - py) * j / n); g.fillStyle = k < 4 ? '#2e0703' : MAG.deep; g.fillRect(X, Y + 2, 2, 2); g.fillStyle = k < 2 ? MAG.white : k < 4 ? MAG.gold : MAG.red; g.fillRect(X, Y, 2, 2); }
+      px = nx; py = ny;
     }
-    const bit = q.bite >= 0, shake = bit ? (floor(q.bite * 30) % 2) * 4 - 2 : 0;
-    const open = bit ? max(.16, .5 - q.bite * 5) : .55 + .45 * abs(sin(q.t * 13));
-    const x = q.x + shake, y = q.y - 22 - (bit ? shake * .5 : abs(sin(q.t * 11)) * 4);
-    hound(g, x, y, q.a, 1.85 * min(1, .65 + q.t * 2), open, q.t);
-    drips(g, x - cos(q.a) * 10, y, 18, q.t, q.seed);
-    if (bit && q.bite < .12) star(g, q.e ? q.e.x : x, y, 36, q.bite);
+  }
+  // while it charges: the light drawn in to the fist, the ground breaking underfoot
+  function charge(g, x, y, fx, fy, k, t) {
+    for (let i = 0; i < 26; i++) { const q = (t * 2.6 + rnd(i)) % 1, b = rnd(i + 30) * PI * 2, r = (1 - q) * 70 + 8, L = 4 + q * 12; g.fillStyle = q < .5 ? MAG.red : q < .8 ? MAG.orange : MAG.white; for (let d = 0; d < L; d += 2) g.fillRect(ev(fx + cos(b) * (r + d)), ev(fy + sin(b) * (r + d) * .8), 2, 2); }
+    ring(g, x, y, 34 * (1 - (t * 3) % 1) + 8, MAG.red, .45, 1);
+    for (let i = 0; i < 6; i++) bolt(g, x, y, i / 6 * PI * 2 + .4, 16, 22 + k * 24, i * 11, floor(t * 14));
+    if (k > .55) for (let i = 0; i < 2; i++) bolt(g, fx, fy, rnd(i + floor(t * 12)) * PI * 2, 24, 44, i * 5, floor(t * 20));
+  }
+  // the blow itself, drawn over everything
+  function smash(g, q, W) {
+    const t = q.boom, co = cos(q.a), si = sin(q.a);
+    if (t < 0) { // the dash: a comet of magma behind the pirate
+      if (q.mine || q.near) { const p = q.mine ? W.player : { x: q.x + co * q.dist * min(1, q.t / q.T), y: q.y + si * q.dist * min(1, q.t / q.T) }; ball(g, p.x, p.y - 22, 11, q.t, q.seed, co, si, min(110, q.t * BLOW.dash), .5); }
+      return;
+    }
+    const hx = q.hx, hy = q.hy - 22;
+    if (t < .07 && q.near) { // two frames of impact: everything black and white, then everything fire
+      const [cx, cy] = W.camera(), first = t < .035;
+      g.fillStyle = first ? 'rgba(12,0,0,.9)' : 'rgba(255,96,12,.82)'; g.fillRect(ev(cx) - 40, ev(cy) - 40, 760, 480);
+      for (let i = 0; i < 34; i++) { const b = i / 34 * PI * 2 + rnd(i) * .2, r = 36 + rnd(i + 5) * 60; g.fillStyle = first ? '#fff' : '#1a0303'; for (let d = r; d < 420; d += 2) { const w = 2 + floor((d - r) / 90) * 2; g.fillRect(ev(hx + cos(b) * d) - w / 2, ev(hy + sin(b) * d) - w / 2, w, w); } }
+      star(g, hx, hy, 74, t);
+      return;
+    }
+    const u = t - .07;
+    if (u < .62) { // the eruption out of their back: a cone of magma, then torn apart from the inside
+      const L = BLOW.len * min(1, .3 + u / .11), thin = max(0, u - .2) * 150, die = max(0, u - .2) * 55;
+      const ex = hx + co * L, ey = hy + si * L, px_ = abs(co) * 26 + abs(si) * 92, py_ = abs(si) * 26 + abs(co) * 92;
+      magma(g, [min(hx, ex) - px_, min(hy, ey) - py_, max(hx, ex) + px_, max(hy, ey) + py_], (px, py) => {
+        const along = (px - hx) * co + (py - hy) * si, off = (py - hy) * co - (px - hx) * si; if (along < -18 || along > L + 16) return -9;
+        const k = max(0, along) / L, w = 20 + k * 64 + sin(along * .09 - u * 34) * 8;
+        const d = min(w - abs(off), L + 12 - along - abs(off) * .5, along + 18) + (rnd(floor((along - u * 420) / 9) * 7 + floor(off / 7) * 13 + q.seed) - .5) * (7 + k * 12) - die;
+        return min(d, hypot(off * 1.5, max(0, along - L * .75)) - thin + (rnd(floor(px / 8) * 3 + floor(py / 8) * 5) - .5) * 10);
+      }, [co, si], u * 9 + q.seed, max(.1, .9 - u * 1.4));
+    }
+    // a fist of magma three men tall at the head of it
+    if (u < .46) { const k = u / .46, F = 40 + 150 * min(1, u / .18); arm(g, hx + co * max(0, F - 80), hy + si * max(0, F - 80), hx + co * F, hy + si * F, q.a, 56 * min(1, .6 + u * 4) * (1 - max(0, k - .75) * 2), u * 3, .8 - k * .5); }
+    // hoops of fire blown off along the way
+    for (let i = 0; i < 4; i++) { const v = u - i * .035; if (v <= 0 || v > .3) continue; const d = 14 + i * 46, x = hx + co * d, y = hy + si * d, r = (24 + i * 10) * (.5 + v * 3.4), n = round(r * 1.8); g.fillStyle = v < .08 ? MAG.white : v < .16 ? MAG.gold : MAG.red; for (let k = 0; k < n; k++) { if (v > .2 && k % 3 === 0) continue; const b = k / n * PI * 2, a0 = cos(b) * r * .34, a1 = sin(b) * r; g.fillRect(ev(x + co * a0 - si * a1), ev(y + si * a0 + co * a1), 4, 4); } }
+    if (u < .14) star(g, hx, hy, 96, u);
+    if (u < .3) for (let i = 0; i < 7; i++) bolt(g, hx, hy, q.a + (i - 3) * .85, 22 + u * 150, 62 + u * 190 + rnd(i + q.seed) * 40, i * 13 + q.seed, floor(u * 24));
+    blobs(g, { x: hx + co * 40, y: hy + si * 40, a: q.a, t: u - .04, kind: 0, seed: q.seed }, 44, 420, 190, 1);
+    for (let i = 0; i < 16; i++) { const k = (u - .18 - i * .02) / 1.1; if (k <= 0 || k >= 1) continue; const d = 12 + i * 11; smoke(g, hx + co * d + (rnd(i + q.seed) - .5) * 40, hy + si * d - k * 46 + (rnd(i + 9) - .5) * 24, 10 * (.6 + k), .42 * (1 - k)); }
+  }
+  // the ground split and molten along the way it went
+  function scar(g, q) {
+    if (q.boom < .08) return; const t = q.boom - .08, co = cos(q.a), si = sin(q.a);
+    for (let i = 4; i >= 0; i--) pool(g, { x: q.hx + co * (12 + i * 36), y: q.hy + si * (12 + i * 36), t: max(0, t - i * .03) + .1, seed: q.seed + i * 7 }, .75 + i * .11);
   }
   // ---------- C ----------
   function hurl(c, m, mine_, W) {
@@ -393,16 +400,16 @@
         const k = q.n++, b = rnd(k * 7 + q.seed) * PI * 2, r = Math.sqrt(rnd(k * 13 + q.seed + 3)) * RAIN.radius;
         let x = q.cx + cos(b) * r, y = q.cy + sin(b) * r * .75;
         if (k % 3 === 0) { const L = W.targets().filter((e) => hypot(e.x - q.cx, e.y - q.cy) < RAIN.radius + e.r); if (L.length) { const e = L[(k / 3) % L.length]; x = e.x; y = e.y; } }
-        q.drops.push({ x, y, t: 0, r: 5.5 + rnd(k + q.seed + 5) * 5, seed: (q.seed + k * 11) % 97 });
+        q.drops.push({ x, y, t: 0, r: 8 + rnd(k + q.seed + 5) * 9, seed: (q.seed + k * 11) % 97 });
         if (q.near && k % 3 === 0) W.tone(520 - rnd(k) * 140, .4, 'sawtooth', .025, -380);
       }
-      if (!q.big && q.t >= RAIN.big) { q.big = 1; q.drops.push({ x: q.cx, y: q.cy, t: 0, r: 38, seed: q.seed, last: true }); if (q.near) { W.tone(400, .8, 'sawtooth', .07, -340); W.noise(.8, .1, 1200); } }
+      if (!q.big && q.t >= RAIN.big) { q.big = 1; q.drops.push({ x: q.cx, y: q.cy, t: 0, r: 52, seed: q.seed, last: true }); if (q.near) { W.tone(400, .8, 'sawtooth', .07, -340); W.noise(.8, .1, 1200); } }
       for (let j = q.drops.length - 1; j >= 0; j--) {
         const d = q.drops[j]; if ((d.t += dt) < (d.last ? RAIN.bigFall : RAIN.fall)) continue;
         q.drops.splice(j, 1);
         BURSTS.push({ x: d.x, y: d.y, a: -PI / 2, t: 0, kind: d.last ? 10 : 9, seed: d.seed });
         if (q.near) {
-          if (d.last) { W.noise(1.4, .34, 220); W.noise(.6, .18, 2600); W.tone(38, 1.2, 'sine', .3, -20); W.tone(90, .5, 'square', .09, -60); if (q.mine) { W.shake(22); W.freeze(.13); } }
+          if (d.last) { W.noise(1.4, .34, 220); W.noise(.6, .18, 2600); W.tone(38, 1.2, 'sine', .3, -20); W.tone(90, .5, 'square', .09, -60); if (q.mine) { W.shake(28); W.freeze(.13); } }
           else { W.noise(.28, .13, 420 + rnd(d.seed) * 500); W.tone(70 + rnd(d.seed + 1) * 40, .22, 'sine', .11, -30); if (q.mine) W.shake(6); }
         }
         if (q.mine && W.player.state !== 'dead') for (const e of W.targets()) {
@@ -456,13 +463,13 @@
       return;
     }
     if (t < .7) { // the giant one: a pillar of fire, a dome of it spreading, ring after ring
-      const h = 170 * min(1, t / .12) * (1 - max(0, t - .35) / .35), w = 40 * (1 - t / .8);
-      if (t < .4) { const R = 30 + t * 210, thin = max(0, t - .1) * 260; magma(g, [B.x - min(R, 150), B.y - min(R, 100) * .8, B.x + min(R, 150), B.y + 14], (px, py) => { if (py > B.y + 10) return -9; const d = hypot(px - B.x, (py - B.y) * 1.5); return min(R - d, d - thin) + (rnd(floor(px / 7) * 5 + floor(py / 7) * 11 + floor(t * 18)) - .5) * 11; }, [0, -1], t * 6, .75 - t); }
+      const h = 260 * min(1, t / .12) * (1 - max(0, t - .35) / .35), w = 62 * (1 - t / .8);
+      if (t < .4) { const R = 40 + t * 320, thin = max(0, t - .1) * 390; magma(g, [B.x - min(R, 156), B.y - min(R, 156) * .7, B.x + min(R, 156), B.y + 14], (px, py) => { if (py > B.y + 10) return -9; const d = hypot(px - B.x, (py - B.y) * 1.5); return min(R - d, d - thin) + (rnd(floor(px / 7) * 5 + floor(py / 7) * 11 + floor(t * 18)) - .5) * 11; }, [0, -1], t * 6, .75 - t); }
       if (h > 8) magma(g, [B.x - w - 16, B.y - h - 16, B.x + w + 16, B.y + 8], (px, py) => { const up = (B.y - py) / h; if (up < -.05 || up > 1.12) return -9; return w * (1.2 - up * .7) + sin(py * .16 + t * 40) * 5 + (rnd(floor(px / 5) * 3 + floor(py / 7) * 7 + floor(t * 20)) - .5) * 7 - abs(px - B.x); }, [0, -1], t * 5, .85);
-      for (let i = 0; i < 3; i++) { const u = t - i * .09; if (u > 0 && u < .4) ring(g, B.x, B.y, 20 + u * 380, u < .1 ? MAG.white : u < .2 ? MAG.gold : MAG.red, .45, u > .25 ? 1 : 0); }
+      for (let i = 0; i < 3; i++) { const u = t - i * .09; if (u > 0 && u < .4) ring(g, B.x, B.y, 30 + u * 560, u < .1 ? MAG.white : u < .2 ? MAG.gold : MAG.red, .45, u > .25 ? 1 : 0); }
     }
-    if (t < .22) star(g, B.x, B.y - 20, 130, t);
-    blobs(g, B, 46, 320, 260, PI); if (t > .08) blobs(g, { x: B.x, y: B.y, a: B.a, t: t - .08, kind: 2, seed: B.seed + 31 }, 30, 210, 340, PI);
+    if (t < .22) star(g, B.x, B.y - 30, 190, t);
+    blobs(g, B, 70, 450, 340, PI); if (t > .08) blobs(g, { x: B.x, y: B.y, a: B.a, t: t - .08, kind: 2, seed: B.seed + 31 }, 46, 300, 440, PI);
     for (let i = 0; i < 16; i++) { const k = (t - .2 - i * .025) / 1.3; if (k <= 0 || k >= 1) continue; const b = rnd(i + B.seed) * PI * 2; smoke(g, B.x + cos(b) * 70 * (.4 + k), B.y + sin(b) * 30 - k * 70, 14 * (.5 + k), .42 * (1 - k)); }
   }
   function veins(W, dt) {
@@ -520,7 +527,7 @@
     for (let i = 0; i < 7; i++) { const k = (t - .25 - i * .03) / .9; if (k <= 0 || k >= 1) continue; const b = rnd(i + q.seed) * PI * 2; smoke(g, x + cos(b) * 20 * (.5 + k), y + sin(b) * 9 - k * 38, 8 * (.5 + k), .4 * (1 - k)); }
   }
   function world(W, dt) {
-    veins(W, dt); hounds(W, dt); showers(W, dt);
+    veins(W, dt); blows(W, dt); showers(W, dt);
     for (const q of SINGE.splice(0)) if (q.e.alive && W.player.state !== 'dead') { W.damage(q.e, HEAT, q.a); BURSTS.push({ x: q.e.x, y: q.e.y - 20, a: q.a, t: 0, kind: 1, seed: 11 }); W.noise(.2, .1, 2600); }
     for (let i = PEND.length - 1; i >= 0; i--) {
       const q = PEND[i]; if ((q.t -= dt) > 0) continue; PEND.splice(i, 1);
@@ -534,7 +541,7 @@
       const own = p === W.player, near = own || hypot(p.x - W.player.x, p.y - W.player.y) < 340, big = m.clip === 'cast:maguslam';
       if (!q.said) { q.said = 1; if (near) { W.noise(m.wu + .1, .05, 260); W.tone(big ? 48 : 64, m.wu + .15, 'sawtooth', big ? .08 : .05, 30); } }
       if (m.clip === 'cast:magumeigo') { if (!q.done && m.x && m.x[3]) { q.done = 1; inside(W, p, m); } continue; }
-      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguhound' || m.clip === 'cast:magurain') continue; // Z, X and C speak for themselves
+      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain') continue; // Z, X and C speak for themselves
       if (q.done || p.t < m.wu + m.act * (big ? .45 : .35)) continue; q.done = 1;
       const tip = TIPS.get(p), reach = (m.x && m.x[0]) || 46, c = cos(p.face), s = sin(p.face);
       const x = big ? p.x + c * reach * .9 : tip ? tip.x : p.x + c * reach, y = big ? p.y + s * reach * .8 + 2 : tip ? tip.y : p.y - 24 + s * reach;
@@ -574,11 +581,11 @@
     ctx.restore();
   }
   function under(ctx) {
+    for (const q of BLOWS) if (q.boom >= 0) scar(ctx, q);
     for (const B of BURSTS) {
       if (B.kind === 5) pool(ctx, { x: B.x, y: B.y, t: B.t * .8, seed: B.seed }, .6);
-      else if (B.kind === 8) pool(ctx, { x: B.x, y: B.floor, t: B.t, seed: B.seed }, .85);
-      else if (B.kind === 9) pool(ctx, { x: B.x, y: B.y, t: B.t + .5, seed: B.seed }, .42);
-      else if (B.kind === 10) pool(ctx, { x: B.x, y: B.y, t: B.t * .7, seed: B.seed }, 1.6);
+      else if (B.kind === 9) pool(ctx, { x: B.x, y: B.y, t: B.t + .5, seed: B.seed }, .6);
+      else if (B.kind === 10) pool(ctx, { x: B.x, y: B.y, t: B.t * .7, seed: B.seed }, 2.5);
       else if (B.kind === 2) pool(ctx, B); else if (B.kind === 4 && B.t > .05) pool(ctx, { x: B.x + cos(B.a) * 34, y: B.floor + sin(B.a) * 30, t: B.t, seed: B.seed }, .6);
     }
     for (const q of VEINS) { if (q.t < 0) continue; glow(ctx, q); if (q.up >= 0) pool(ctx, { x: q.tx, y: q.ty + 2, t: q.up, seed: q.seed }, .75); }
@@ -613,21 +620,13 @@
   }
   function over(ctx, now, W) {
     dusk(ctx, W);
-    for (const q of HOUNDS) beast(ctx, q);
-    for (const B of BURSTS) {
+    const me = W.player, mm = me.move; if (me.state === 'attack' && mm && mm.clip === 'cast:maguimpact' && me.t < mm.wu + .1) { const [cx, cy] = W.camera(), k = min(1, me.t / mm.wu); ctx.fillStyle = `rgba(20,0,4,${round(k * .34 * 32) / 32})`; ctx.fillRect(ev(cx) - 40, ev(cy) - 40, 760, 480); }
+        for (const B of BURSTS) {
       const t = B.t;
       if (t < 0) continue;
       if (B.kind === 3) { swell(ctx, B); continue; }
       if (B.kind === 4) { erupt(ctx, B); continue; }
       if (B.kind >= 9) { crash(ctx, B); continue; }
-      if (B.kind === 8) { // the hound goes off
-        if (t < .34) { const R = 22 + t * 95, thin = max(0, t - .1) * 150; magma(ctx, [B.x - R - 8, B.y - R - 8, B.x + R + 8, B.y + R + 8], (px, py) => { const d = hypot(px - B.x, py - B.y); return min(R - d, d - thin) + (rnd(floor(px / 6) * 5 + floor(py / 6) * 11 + floor(t * 18)) - .5) * 9; }, [0, -1], t * 6, .75 - t); }
-        if (t < .16) star(ctx, B.x, B.y, 70, t);
-        if (t < .4) { ring(ctx, B.x, B.floor, 22 + t * 200, t < .12 ? MAG.white : t < .22 ? MAG.gold : MAG.red, .45, t > .2 ? 1 : 0); ring(ctx, B.x, B.floor, 10 + t * 130, t < .25 ? MAG.gold : MAG.orange, .45, 0); }
-        blobs(ctx, { x: B.x, y: B.y, a: B.a, seed: B.seed, kind: 8, t: t - .05 }, 32, 260, 190, PI); // a breath later, when they are apart
-        for (let i = 0; i < 10; i++) { const k = (t - .15 - i * .02) / .9; if (k <= 0 || k >= 1) continue; const b = rnd(i + B.seed) * PI * 2; smoke(ctx, B.x + cos(b) * 30 * (.5 + k), B.y + sin(b) * 18 - k * 40, 10 * (.5 + k), .42 * (1 - k)); }
-        continue;
-      }
       if (B.kind === 5) { // the earth melting under the hand
         if (t < .3) { ring(ctx, B.x, B.y, 6 + t * 90, t < .12 ? MAG.gold : MAG.red, .45, t > .18 ? 1 : 0); }
         for (let i = 0; i < 10; i++) { const k = (t * 2.4 + rnd(i + B.seed)) % 1; if (t > 1) break; const bx = B.x + (rnd(i + 3) - .5) * 30, by = B.y + (rnd(i + 9) - .5) * 10; ctx.fillStyle = k < .4 ? MAG.white : k < .7 ? MAG.gold : MAG.red; ctx.fillRect(ev(bx), ev(by - k * 20), k < .3 ? 4 : 2, k < .3 ? 4 : 2); }
@@ -649,6 +648,7 @@
       for (let i = 0; i < (B.kind === 2 ? 9 : 3); i++) { const born = .1 + i * .02, q = (t - born) / (B.kind === 2 ? 1.2 : .45); if (q <= 0 || q >= 1) continue; const a = rnd(i + B.seed + 20) * PI * 2, r = B.kind === 2 ? 30 : 9; smoke(ctx, B.x + cos(a) * r * (.5 + q), B.y + sin(a) * r * .4 - q * (B.kind === 2 ? 44 : 20), (B.kind === 2 ? 9 : 5) * (.5 + q), .42 * (1 - q)); }
     }
     for (const q of SHOWERS) sky(ctx, q);
+    for (const q of BLOWS) smash(ctx, q, W);
   }
 
   // ================= the poses under the arm =================
@@ -656,20 +656,20 @@
   const upper = [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 3], lean: 0, crouch: 5, wide: 6 }], [1, { r, l: [5, 2], lean: -1, crouch: 7, wide: 7 }], [1.35, { r, l: [-5, 7], lean: 4, wide: 5 }], [2.2, { r, l: [-4, 7], lean: -3, wide: 4 }], [3, { r, l: [2, 8] }]];
   const meigo = [[0, { r, l: [2, 8] }], [.65, { r, l: [8, 2], lean: -6, crouch: 4, wide: 6 }], [1, { r, l: [8, 1], lean: -7, crouch: 5, wide: 7 }], [1.3, { r, l: [-7, 6], lean: 10, crouch: 4, wide: 9 }], [2.45, { r, l: [-7, 6], lean: 9, crouch: 4, wide: 9 }], [3, { r, l: [2, 8] }]];
   const funka = [[0, { r, l: [2, 8] }], [.6, { r, l: [4, 4], lean: 4, crouch: 6, wide: 8 }], [1, { r, l: [-6, 5], lean: 9, crouch: 11, wide: 11 }], [2.4, { r, l: [-7, 4], lean: 9, crouch: 11, wide: 11 }], [3, { r, l: [2, 8] }]];
-  const leash = [[0, { r, l: [2, 8] }], [.6, { r, l: [8, 1], lean: -7, crouch: 4, wide: 7 }], [1, { r, l: [8, 0], lean: -9, crouch: 5, wide: 8 }], [1.25, { r, l: [-8, 6], lean: 10, crouch: 4, wide: 9 }], [2.4, { r, l: [-7, 6], lean: 8, crouch: 3, wide: 8 }], [3, { r, l: [2, 8] }]];
+  const punch_ = [[0, { r, l: [2, 8] }], [.6, { r, l: [8, 1], lean: -8, crouch: 6, wide: 8 }], [1, { r, l: [8, 0], lean: -10, crouch: 7, wide: 9 }], [1.2, { r, l: [-8, 6], lean: 11, crouch: 4, wide: 10 }], [2.4, { r, l: [-7, 6], lean: 10, crouch: 4, wide: 9 }], [3, { r, l: [2, 8] }]];
   const volley = [[0, { r, l: [2, 8] }], [.6, { r, l: r, crouch: 9, wide: 10, lean: 3 }], [1, { r, l: r, crouch: 6, wide: 9, lean: -4 }], [1.3, { r, l: r, lean: -8, wide: 7 }], [2.5, { r, l: r, lean: -7, wide: 7 }], [3, { r, l: [2, 8] }]];
   const slam = [[0, { r, l: [2, 8] }], [.6, { r, l: [7, 1], lean: -5, crouch: 1, wide: 5 }], [.86, { r, l: [8, 0], lean: -7, wide: 6 }], [1.4, { r, l: [-6, 6], lean: 9, crouch: 7, wide: 8 }], [2.3, { r, l: [-5, 6], lean: 7, crouch: 5, wide: 7 }], [3, { r, l: [2, 8] }]];
 
   K.add({
     id: 'magu',
     fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true,
-      moves: [K.move('Dai Funka', 'You touch the earth and it melts. The magma runs under the ground after the three closest enemies and punches up from below them. Slow to wind up.', 'magufunka', 260, [.45, .5, .35], 26, 80, 8, { knock: 0, jetBlow: 1 }),
-        K.move('Inugami Guren', 'Your arm becomes a hound of magma. It runs them down, clamps its jaws on them, shakes them and goes off.', 'maguhound', 280, [.45, .2, .45], 32, 100, 13, { knock: 0, jetBlow: 1 }),
+      moves: [K.move('Chitei Funka', 'You touch the earth and it melts. The magma runs under the ground after the three closest enemies and punches up from below them. Slow to wind up.', 'magufunka', 260, [.45, .5, .35], 26, 80, 8, { knock: 0, jetBlow: 1 }),
+        K.move('Dai Funka', 'You dash in and land one punch, and a volcano goes off out of their back: a huge cone of magma that sweeps everyone behind them.', 'maguimpact', 280, [.5, .24, .5], 32, 100, 13, { knock: 0, jetBlow: 1 }),
         K.move('Ryusei Kazan', 'You hurl a mass of lava into the sky and it comes back down as a shower of meteors over a wide ring, a giant one last.', 'magurain', 500, [.62, .25, .6], 44, 120, 22, { knock: 0, jetBlow: 1 })] },
-    status: { magutoss: tossed, magubite: bitten },
+    status: { magutoss: tossed },
     icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
-    casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguhound: leash, magurain: volley },
+    casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
     attack, use, cast, sound: () => true, hit, hurt, pack, tick, world, body, under, things, over,
-    reset: (p) => { PEND.length = 0; SINGE.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; HOUNDS.length = 0; SHOWERS.length = 0; SINGE.length = 0; },
+    reset: (p) => { PEND.length = 0; SINGE.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; },
   });
 })();

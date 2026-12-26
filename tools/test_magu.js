@@ -20,7 +20,7 @@ async function together(browser) {
   await J.page.evaluate(() => { const G = window.__game, p = G.player; p.fruit = null; G.eatFruit('magu'); });
   const put = (kind, dx, cd) => H.page.evaluate(([k, x, c]) => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn(k, q.x + x, q.y); e.cd = c; if (c) e.def = { ...e.def, detect: 0 }; e.hp = e.maxHp = 9000; e.wm = false; e.wander = 999; }, [kind, dx, cd]);
   const ready = () => J.page.evaluate(() => { const p = window.__game.player; p.hp = p.maxHp; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.face = 0; p.combo = 0; p.state = 'move'; p.move = null; p.lock = null; p.maguCd = 0; });
-  for (const [name, key, clip, time, dx] of [['M1', 'm', 'cast:magujab', 900, 34], ['right click', 'r', 'cast:magumeigo', 1600, 50], ['Z', 'KeyZ', 'cast:magufunka', 2400, 110], ['X', 'KeyX', 'cast:maguhound', 2800, 120], ['C', 'KeyC', 'cast:magurain', 5200, 110]]) {
+  for (const [name, key, clip, time, dx] of [['M1', 'm', 'cast:magujab', 900, 34], ['right click', 'r', 'cast:magumeigo', 1600, 50], ['Z', 'KeyZ', 'cast:magufunka', 2400, 110], ['X', 'KeyX', 'cast:maguimpact', 2400, 120], ['C', 'KeyC', 'cast:magurain', 5200, 110]]) {
     await put('brute', dx, 999); await wait(900); await ready();
     if (key === 'm' || key === 'r') { const button = key === 'r' ? 'right' : 'left'; await J.page.mouse.move(900, 360); await J.page.mouse.down({ button }); await wait(80); await J.page.mouse.up({ button }); } else { await J.page.keyboard.down(key); await wait(80); await J.page.keyboard.up(key); }
     let seen = false, shot = false; for (let t = 0; t < time; t += 80) { await wait(80); const c = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return q.move && q.move.clip; }); if (c === clip) seen = true; if (process.env.SHOTS && !shot && t >= time * .4) { shot = true; await H.page.screenshot({ path: `${process.env.SHOTS}/host-${clip.slice(5)}.png` }); } }
@@ -96,16 +96,17 @@ async function together(browser) {
     await press(); await wait(2200);
     check('Z hurts ' + what, (await ev(() => window.__hp - window.__e.hp)) > 0);
   }
-  // X: the hound turns after them, bites, and goes off
+  // X: a dash, one punch, and the cone of magma out of their back
   const pressX = async () => { await page.keyboard.down('KeyX'); await wait(70); await page.keyboard.up('KeyX'); };
-  await fresh(); await ev(() => { const p = window.__game.player, e = window.__game.enemies[0]; e.x = p.x + 130; e.y = p.y - 50; p.fcd = [0, 0, 0]; window.__st = p.st; });
+  await fresh(); await ev(() => { const G = window.__game, p = G.player, e = G.enemies[0]; e.x = p.x + 100; e.y = p.y; p.fcd = [0, 0, 0]; window.__st = p.st; window.__x = p.x;
+    for (const dx of [190, -70]) { const q = window.GAME.DEV.spawn('brute', p.x + dx, p.y); q.cd = 99; q.def = { ...q.def, detect: 0 }; q.hp = q.maxHp = 9000; } });
   await pressX(); await wait(150);
   const [xcd, xst] = await ev(() => [window.__game.player.fcd[1], window.__st - window.__game.player.st]);
   check('X costs stamina and starts its cooldown', xcd > 8 && xst > 20, JSON.stringify([xcd, xst]));
-  const blows = []; let was = 9000, held = false;
-  for (let i = 0; i < 120; i++) { const [hp, h] = await ev(() => [window.__game.enemies[0].hp, window.__game.enemies[0].holdT > 0]); if (hp < was - 40) blows.push(was - hp); was = hp; held = held || h; await wait(20); }
-  check('X bites them, then goes off', blows.length === 2 && blows[1] > blows[0], JSON.stringify(blows));
-  check('X holds them in its jaws', held);
+  await wait(1600);
+  const [moved, lost] = await ev(() => [window.__game.player.x - window.__x, window.__game.enemies.map((e) => 9000 - e.hp)]);
+  check('X dashes up to them', moved > 40 && moved < 140, String(moved));
+  check('X hits them and whoever is behind them, not whoever is behind you', lost[0] > 100 && lost[1] > 100 && lost[2] === 0, JSON.stringify(lost));
   check('X leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
   for (const kind of ['brute', 'admiral']) {
     await ev(([k, h]) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; const e = window.GAME.DEV.spawn(k, p.x + 100, p.y); e.cd = 99; window.__e = e; window.__hp = e.hp; }, [kind, home]);
