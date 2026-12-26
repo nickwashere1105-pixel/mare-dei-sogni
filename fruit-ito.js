@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ito Ito no Mi (String-String). Everything of this fruit goes in this file (and in files whose names begin with fruit-ito-), through FRUITKIT.add: see docs/fruits/ito.md
-// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, X, Parasite, and C, Birdcage. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, X, Parasite, C, Birdcage, and G, Sky Path. Original drawings on the player's own pirate.
 //
 // The basic attack: strings from the fingers, with whatever you hold or nothing. Two slashes, a cross, and the claw of five strings.
 // The technique key puts the plain weapon back.
@@ -70,6 +70,7 @@
   const spotOf = (p) => [p.x, p.y]; // you stand in the middle of it
   function drop(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const [x, y] = m.spot || spotOf(p); p.itoCage = { x, y, t: 0, n: 0, m, caught: new Set() }; } // nobody who was once inside gets out: the next slice takes them again and drags them back
   function cageTick(p, dt, W) {
+    if (p.itoG > 0) p.itoG = max(0, p.itoG - dt);
     const c = p.itoCage; if (!c) return; c.t += dt;
     while (c.n < CAGE.slices.length && c.t >= CAGE.slices[c.n][0]) {
       const [at, dmg, stag] = CAGE.slices[c.n], last = c.n === CAGE.slices.length - 1, r = cageR(at); c.n++;
@@ -78,7 +79,7 @@
     }
     if (c.t >= CAGE.life + CAGE.after) p.itoCage = null;
   }
-  function reset(p) { p.itoCage = null; }
+  function reset(p) { p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
   function zoom(Z, W) {
     const now = performance.now(), me = W.player; let v = 1;
     for (const q of crewOf(W)) {
@@ -96,6 +97,38 @@
     const t = f[2] + min(.3, (now - q.itoAt) / 1000); return t < CAGE.life + CAGE.after ? { x: f[0], y: f[1], t } : null;
   }
   const cagingOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itocage';
+
+  // G, Sky Path: strings catch a cloud, you swing over everybody's heads, and dive. It costs stamina and waits a while before the next time
+  const SKY = { far: 210, seek: 260, high: 90, cd: 8, stam: 25, dmg: 140, radius: 52, stag: 40, wu: .22, act: .75, rec: .3 };
+  const skyOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itosky';
+  function gear(p, W) {
+    if (p.state !== 'move' || p.z > 1) return true;
+    if (p.itoG > 0) { W.floater(p.x, p.y - 54, `Sky Path: ${Math.ceil(p.itoG)}s`, '#aaa'); return true; }
+    if (p.swim) { W.floater(p.x, p.y - 40, 'Not while swimming', '#aaa'); return true; }
+    if (!W.canAct()) { W.floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return true; }
+    const v = W.input.move(); if (v && v.mag && !p.lock) p.face = atan2(v.y, v.x);
+    const a = { name: 'Sky Path', wu: SKY.wu, act: SKY.act, rec: SKY.rec, stam: 0, stag: SKY.stag, lunge: 0, m: 1, none: false, knock: 1, fruit: 'ito', parts: 'itosky' };
+    if (W.startMove('gear', { ...a, atk: W.abilityDamage(window.COMBAT.FRUITS.ito, { dmg: SKY.dmg }), clip: 'cast:itosky' })) { p.itoG = SKY.cd; W.spend(SKY.stam); W.cry('Sky Path!'); }
+    return true;
+  }
+  // where you come down: on the one you are after, otherwise straight ahead
+  const landing = (p, W) => { const t = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < SKY.seek ? p.lock : null; if (t) { p.face = atan2(t.y - p.y, t.x - p.x); return [t.x - cos(p.face) * (t.r + 8), t.y - sin(p.face) * (t.r + 8)]; } return [p.x + cos(p.face) * SKY.far, p.y + sin(p.face) * SKY.far]; };
+  const along = (u) => (u < .72 ? .74 * (1 - cos(u / .72 * PI)) / 2 : .74 + .26 * (u - .72) / .28); // the swing, then the dive
+  const height = (u) => SKY.high * (u < .72 ? sin(min(1, u / .5) * PI / 2) : 1 - ((u - .72) / .28) ** 2);
+  function swing(p, m, dt, W) {
+    if (p.t < m.wu) return;
+    if (!m.from) { m.from = [p.x, p.y]; m.to = landing(p, W); m.done01 = 0; }
+    const u = min(1, (p.t - m.wu) / m.act), k = along(u);
+    if (!m.done) {
+      p.z = max(.1, height(u)); p.zv = 0; p.ghost = p.z > 10; p.itoAir = true; p.invuln = max(p.invuln || 0, .1); // over their heads, out of their reach
+      const d = k - m.done01; m.done01 = k; W.walk(p, (m.to[0] - m.from[0]) * d, (m.to[1] - m.from[1]) * d); // water and walls still stop you
+    }
+    if (u >= 1 && !m.done) { m.done = 1; p.z = 0; p.ghost = false; p.itoAir = false; for (const t of W.targets()) if (t.alive !== false && hypot(t.x - p.x, t.y - p.y) <= SKY.radius + t.r) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
+  }
+  // the body is drawn as high as you are (returning nothing: the game still draws it, lifted)
+  function body(g, p, s, o, fx) { if (p.z > .5 && skyOf(p)) fx.lift = p.z; }
+  // your height is yours while you swing; if something breaks the swing off, you drop
+  function air(p, dt, W) { if (!p.itoAir) return false; if (!skyOf(p)) { p.z = max(0, p.z - 420 * dt); if (!(p.z > 0)) { p.itoAir = false; p.ghost = false; } } return true; }
 
   const shotOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itobullet';
 
@@ -121,6 +154,9 @@
     // Birdcage: the arm throws a knot of thread into the sky, both arms come down with the cage, and the fist closes
     itocage: [[0, {}], [.4, { r: [-6, 6], ang: 120, angL: 138, l: [4, 4], lean: 2, crouch: 5, wide: 6 }], [.7, { r: [2, -12], ang: -92, angL: -74, l: [-2, -2], lean: -5, crouch: 1, wide: 4, hop: 3 }], [.9, { r: [1, -13], ang: -95, angL: -77, l: [3, -12], lean: -6, crouch: 1, wide: 4, hop: 7 }],
       [1, { r: [10, 6], ang: 50, angL: 68, l: [-7, 5], lean: 6, crouch: 7, wide: 9 }], [2, { r: [11, 2], ang: 10, angL: 28, l: [7, 1], lean: 4, crouch: 5, wide: 8 }], [2.5, { r: [6, -2], ang: -40, angL: -22, l: [1, 3], lean: 1, crouch: 3, wide: 6 }], [3, {}]],
+    // Sky Path: both arms throw up and catch, the body hangs long under them, then one arm leads the dive
+    itosky: [[0, {}], [.5, { r: [2, -12], ang: -95, angL: -80, l: [4, -10], lean: -3, crouch: 6, wide: 6 }], [1, { r: [3, -13], ang: -92, angL: -88, l: [-1, -13], lean: -4, crouch: 1, wide: 3, hop: 3 }],
+      [1.35, { r: [6, -11], ang: -70, angL: -70, l: [2, -12], lean: 5, crouch: 3, wide: 8 }], [1.7, { r: [7, -10], ang: -60, angL: -60, l: [4, -11], lean: 7, crouch: 2, wide: 9 }], [2, { r: [11, 9], ang: 55, angL: 73, l: [-8, -4], lean: 8, crouch: 4, wide: 7 }], [2.4, { r: [9, 10], ang: 70, angL: 88, l: [-7, 6], lean: 6, crouch: 8, wide: 9 }], [3, {}]],
     // Bullet Thread: a finger drawn like a gun, held while the thread winds, then the arm jerks back hard to yank
     itobullet: [[0, {}], [.3, { r: [6, -1], ang: -4, angL: 14, l: [1, 5], lean: 0, crouch: 1, wide: 3 }], [.7, { r: [9, -3], ang: -2, angL: 16, l: [4, 1], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -3], ang: 0, angL: 18, l: [5, 0], lean: -3, crouch: 3, wide: 5 }],
       [1.45, { r: [13, -2], ang: 0, angL: 18, l: [-3, 4], lean: 3, crouch: 3, wide: 6 }], [2, { r: [13, -2], ang: 0, angL: 18, l: [-4, 4], lean: 3, crouch: 3, wide: 6 }], [2.5, { r: [-6, 2], ang: -160, angL: -142, l: [6, 3], lean: -6, crouch: 4, wide: 7 }], [3, {}]],
@@ -437,13 +473,44 @@
     if (t < .14) veil(g, x, y, `rgba(255,240,248,${(.75 * (1 - t / .14)).toFixed(2)})`);
   }
 
+  // Sky Path in pictures: a cloud gathers where the strings bite, the strings stay taut as you swing, pink thread streams behind, and you land in a burst of web
+  function cloud(g, x, y, k) {
+    const puffs = [[-22, 3, 11], [-8, -5, 16], [10, -3, 14], [23, 4, 10], [2, 6, 13]];
+    for (const [edge, c] of [[2, C.rose], [0, C.pale], [-4, C.white]]) for (const [dx, dy, r0] of puffs) { const r = (r0 + edge) * k; for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(max(0, r * r - j * j)); if (w > 0) { g.fillStyle = c; g.fillRect(floor((x + dx * k - w) / 2) * 2, floor((y + dy * k + j - (edge < 0 ? 2 : 0)) / 2) * 2, round(w) * 2, 2); } } }
+  }
+  function skyShot(g, q, now, W) {
+    const m = q.move, t = q.t, z = q.z || 0, a = q.face, hx = q.x + cos(a) * 5, hy = q.y - 30 - z;
+    const from = m.seenFrom || (m.seenFrom = [q.x, q.y]), ax = from[0] + cos(a) * SKY.far * .5, ay = from[1] + sin(a) * SKY.far * .5 - SKY.high - 70;
+    const u = max(0, min(1, (t - m.wu) / m.act)), gone = t - m.wu - m.act;
+    if (t < m.wu) { const k = t / m.wu; for (const s of [-1, 1]) { const x = hx + (ax + s * 12 - hx) * k, y = hy + (ay - hy) * k; string(g, hx + s * 3, hy, (hx + x) / 2 + s * 14, (hy + y) / 2, x, y, 0, C.white); star(g, x, y, 6); } if (k > .4) cloud(g, ax, ay, (k - .4) / .6); return; }
+    if (gone < .2) cloud(g, ax, ay + (gone > 0 ? -gone * 60 : sin(u * PI) * 5), gone > 0 ? 1 - gone * 4 : 1);
+    if (gone < 0 && u < .76) { // the two strings you hang from, taut, with light running down them
+      for (const s of [-1, 1]) { const x1 = hx + s * 4, mx = (ax + s * 12 + x1) / 2, my = (ay + hy) / 2; string(g, ax + s * 12, ay + 6, mx, my, x1, hy, 0, C.white); const v = (now / 260 + (s > 0 ? .5 : 0)) % 1; star(g, ax + s * 12 + (x1 - ax - s * 12) * v, ay + 6 + (hy - ay - 6) * v, 4); }
+    }
+    if (gone < .15) { // the thread that streams out behind
+      m.trail = m.trail || []; if (gone < 0) m.trail.push([q.x, q.y - 16 - z, now]);
+      while (m.trail.length && now - m.trail[0][2] > 260) m.trail.shift();
+      for (let i = 1; i < m.trail.length; i++) { const [x0, y0] = m.trail[i - 1], [x1, y1] = m.trail[i]; for (const [off, c] of [[-9, C.rose], [0, C.white], [9, C.pink]]) { const w = off * (1 - i / m.trail.length); line(g, x0 - sin(a) * off + 0, y0 + off + w, x1 - sin(a) * off, y1 + off + w, c); } }
+      if (u > .72 && gone < 0) for (let j = 0; j < 7; j++) { const o = (j - 3) * 6, bx = q.x + cos(a) * 14, by = q.y - z + 6; line(g, bx - sin(a) * o * .4, by + cos(a) * o * .4, bx - cos(a) * 34 - sin(a) * o, by - 44 - Math.abs(j - 3) * -5, j % 2 ? C.pale : C.white); } // the dive cuts the air
+    }
+    if (gone >= 0 && gone < .3) { // the landing
+      const s = gone; if (!m.at) m.at = [q.x, q.y]; const [x, y] = m.at;
+      web(g, x, y, min(SKY.radius + 14, 16 + s * 420), .5, .2, s < .12 ? C.white : C.pink, s < .18 ? C.pale : C.rose, s > .18);
+      ring(g, x, y, 14 + s * 220, (14 + s * 220) * .5, s < .1 ? C.white : C.pink, s > .16 ? 2 : 0); if (s < .1) star(g, x, y - 10, 34 - s * 200);
+      if (s < .2) for (let j = 0; j < 9; j++) { const b = j * 2 * PI / 9 + .2, fx = x + cos(b) * (SKY.radius - 6), fy = y + sin(b) * (SKY.radius - 6) * .5, drop = min(1, s * 14); line(g, fx, fy - 130, fx, fy - 130 + 130 * drop, j % 2 ? C.white : C.pink); line(g, fx + 2, fy - 130, fx + 2, fy - 130 + 130 * drop, C.rose); if (drop >= 1) star(g, fx, fy, 7); } // nine threads stab down round you
+      if (s > .03 && s < .16) for (const [bx, by] of [[1, .55], [1, -.55]]) { const len = 30 + s * 500; line(g, x - bx * len, y - 12 - by * len, x + bx * len, y - 12 + by * len, C.white); line(g, x - bx * len, y - 10 - by * len, x + bx * len, y - 10 + by * len, C.rose); } // and two cuts cross
+      for (let j = 0; j < 12; j++) { const b = -PI * (j + .5) / 12, d = 12 + s * 150; dot(g, x + cos(b) * d, y + sin(b) * d * .8 + s * s * 260, j % 2 ? '#8a7a58' : C.pale, 4, 4); }
+    }
+  }
+
   function under(g, now, W) {
-    for (const q of crewOf(W)) { const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
+    for (const q of crewOf(W)) { if (skyOf(q)) q.move.jetBlow = 1; const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
     for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
       const c = cageOf(q, W, now); if (c) cageShot(g, c, now, true);
       if (cagingOf(q)) { if (q.t < q.move.wu) throwUp(g, q, now, W, true); continue; }
+      if (skyOf(q)) { skyShot(g, q, now, W); continue; }
       if (shotOf(q)) { shot(g, q, now, W); continue; }
       if (paraOf(q)) { puppets(g, q, now, W); continue; }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
@@ -465,6 +532,13 @@
         }
       } else q.itoN = 0;
       if (cagingOf(q)) { const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340; if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(110, .8, 'triangle', .09, 900); W.noise(.7, .07, 2600); } } const k = q.t / m.wu, bars = floor(max(0, k - .55) * 14); if (near && bars > (m.itoBars || 0)) { m.itoBars = bars; W.noise(.06, .1, 1800); W.tone(130 - bars * 6, .1, 'sine', .12, -40); if (q === W.player) W.shake(3); } continue; }
+      if (skyOf(q)) {
+        const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
+        if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(500, .22, 'triangle', .07, 1500); W.noise(.12, .07, 5000); } }
+        if (!m.itoHeard && q.t >= m.wu) { m.itoHeard = 1; if (near) { W.noise(.6, .07, 1800); W.tone(260, .5, 'sine', .06, 500); } }
+        if (!m.itoSlam && q.t >= m.wu + m.act) { m.itoSlam = 1; if (near) { W.noise(.3, .18, 320); W.tone(70, .4, 'sine', .18, -28); W.tone(2000, .18, 'sine', .06, -1600); if (mine) { W.shake(7); W.freeze(.07); } } }
+        continue;
+      }
       if (paraOf(q)) {
         const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
         if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(180, .35, 'triangle', .07, 900); W.noise(.35, .05, 2600); } }
@@ -491,8 +565,10 @@
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
     fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage], off: true }, // off = not found in chests until it is finished
-    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop },
-    tick: cageTick, zoom, reset, leave: (W) => reset(W.player), pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100] : 0),
+    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
+    tick: cageTick, zoom, reset, gear, air, body,
+    hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}</div>`, hudKey: (p) => Math.ceil(p.itoG || 0),
+    sheet: (F, W) => (F.id !== 'ito' ? '' : `<div class="fr"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd><div><b>Sky Path</b><small>${W.abilityDamage(F, { dmg: SKY.dmg })} damage · ${SKY.stam} stamina · ${SKY.cd}s cooldown</small><p>Strings catch a cloud: you swing over your enemies, out of their reach, and dive on them.</p></div></div>`), leave: (W) => reset(W.player), pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100] : 0),
     status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank }, ito_para: { hold: true, max: PARA.hold, shape: hung, draw: dangle } },
     icons: { ito_cage: ['....k....', '..kkwkk..', '.kwkwkwk.', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk'], ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });

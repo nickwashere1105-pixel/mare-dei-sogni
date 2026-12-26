@@ -79,6 +79,15 @@ async function main() {
     check(`${w}: the view draws back and comes home again (${v0[0]} to ${v1[0]} to ${v2[0]}), at the same size on the page`, v0[0] === 640 && v1[0] === 1280 && v2[0] === 640 && v0[1] === v1[1], JSON.stringify([v0, v1, v2]));
     check(`${w}: Birdcage cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 20 && a.st <= 70, JSON.stringify(a));
   }
+  // G, Sky Path
+  const sky = () => ev(() => { const p = window.__game.player; return { x: p.x, z: p.z || 0, ghost: !!p.ghost, st: p.st, cd: p.itoG || 0, hp: window.__game.enemies.map((q) => q.hp), clip: p.state === 'attack' && p.move.clip }; });
+  for (const w of ['katana', 'unarmed']) {
+    await T.hold(w); await run(1500); await T.foes([['marine', 90, 0], ['marine', 212, 0]]); await ready3(); await ev(() => { window.__game.player.itoG = 0; }); const s0 = await sky(); await T.key('KeyG', 50); await run(600); const up = await sky(); await run(1000); const down = await sky();
+    check(`${w}: Sky Path swings high (${up.z.toFixed(0)}) over the first enemy`, up.z > 60 && up.ghost && up.hp[0] === 9000 && up.clip === 'cast:itosky', JSON.stringify(up));
+    check(`${w}: it dives ${(down.x - s0.x).toFixed(0)} ahead and strikes where it lands`, down.x - s0.x > 180 && down.z === 0 && !down.ghost && !down.clip && down.hp[1] < 9000, JSON.stringify([s0, down]));
+    await T.key('KeyG', 50); await run(200); const again = await sky(); check(`${w}: it has a cooldown and costs stamina`, !again.clip && again.cd > 4 && up.st <= 90, JSON.stringify([up, again]));
+    await ev(() => { window.__game.player.itoG = 0; });
+  }
   await ev((h) => { window.__home = h; }, home);
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
   const boss = () => ev(() => { const e = window.__game.enemies.find((q) => q.def.boss), p = window.__game.player; return e && { hp: e.hp, poise: e.poise, d: Math.hypot(e.x - p.x, e.y - p.y) }; });
@@ -124,6 +133,11 @@ async function online() {
   const c0 = await two(), friend = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) && f.length === 3; }); await wait(5500); const c1 = await two();
   check(`a guest's Birdcage cuts on the host (${9000 - c0.hp[0]} then ${9000 - c1.hp[0]}) and drags them together`, c0.hp.every((h) => h < 9000) && c1.hp.every((h, i) => h < c0.hp[i] - 150), JSON.stringify([c0, c1]));
   check('the host is told where the guest\'s cage stands', friend);
+  await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('marine', q.x + 210, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }); await wait(900);
+  await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.itoG = 0; p.state = 'move'; p.move = null; p.lock = null; }); await J.page.keyboard.down('KeyG'); await wait(90); await J.page.keyboard.up('KeyG');
+  let high = 0; for (let i = 0; i < 12; i++) { await wait(80); high = Math.max(high, await H.page.evaluate(() => [...window.__game.mates.values()][0].z || 0)); } await wait(900);
+  const hp1 = await H.page.evaluate(() => window.__game.enemies[0].hp);
+  check(`a guest's Sky Path is seen in the air by the host (${high.toFixed(0)}) and its dive hurts`, high > 40 && hp1 < 9000, JSON.stringify([high, hp1]));
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
   await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }
