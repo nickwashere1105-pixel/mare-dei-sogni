@@ -752,23 +752,35 @@
     for (const q of p.trMend) { const h = min(q.left, q.rate * dt); q.left -= h; p.hp = min(p.maxHp, p.hp + h); }
     p.trMend = p.trMend.filter((q) => q.left > 1e-6); if (!p.trMend.length) p.trMend = null;
   }
-  // while a wound closes a small fire burns round him, behind the body: sharp tongues that shoot up, curl and let go of a
-  // spark, blue with a yellow heart and a dark rim, in the game's own 2x2 pixels. It runs off the clock, so friends see the same
-  const TONGUES = [[-7, 14], [-4, 19], [-1, 15], [2, 22], [5, 17], [7, 11]]; // [aside, height], in cells
+  // while a wound closes an aura of fire wraps him, behind the body: a skin of light round the whole figure up past the head,
+  // sharp tongues climbing its sides and tearing off the top, yellow streaks running up through it, a dark rim. In the game's
+  // own 2x2 pixels, off the clock, so friends see the same
+  const LICKS = [[-6, 3], [-7, 8], [-7, 13], [-6, 17], [-3, 20], [1, 21], [4, 19], [6, 17], [7, 13], [7, 8], [6, 3]]; // [aside, up]: where tongues start, in cells
+  const HALF = [4, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 7, 7, 6, 5, 3]; // half width of the skin, row by row from the feet
   function mending(g, p, now) {
     const x = round(p.x / 2), y = round((p.y - (p.z || 0)) / 2), t = floor(now / 70) * .07, F = new Map(), put = (c, r, v) => { const k = c * 100 + r; if (!(F.get(k)?.v >= v)) F.set(k, { c, r, v }); };
-    TONGUES.forEach(([at, high], i) => {
-      const ph = (t * 1.7 + rnd(i + 3)) % 1, H = high * (.6 + .4 * sin(PI * ph)), lean = (at / 7) * 3;
-      for (let r = 0; r < H; r++) {
-        const q = r / H, mid = at + lean * q * q + sin(r * .42 - t * 9 + i * 2) * 1.7 * q, half = 2.3 * (1 - q) ** .8 * min(1, .25 + r / 5);
-        for (let c = Math.ceil(mid - half); c <= floor(mid + half); c++) put(c, r, (1 - abs(c - mid) / (half + .5)) * (1 - q) - max(0, abs(c) - 5 - r) * .2);
-        if (half < .5) put(round(mid), r, .02);
+    for (let r = 0; r < HALF.length; r++) { // the skin, its edge waving upward
+      const half = HALF[r] + sin(r * .75 - t * 11) * .8;
+      for (let c = Math.ceil(-half); c <= floor(half); c++) put(c, r, half - abs(c) > 1.7 ? .001 : .14); // the inside is thin light, seen through
+    }
+    LICKS.forEach(([cx, cr], i) => { // the tongues: each grows, climbs a little and dies away, again and again
+      const ph = (t * 1.9 + rnd(i + 3)) % 1, H = 6 * (.45 + .75 * sin(PI * ph)), out = cx / 8;
+      for (let k = 0; k < H; k++) {
+        const q = k / H, r = round(cr + ph * 3 + k), mid = cx + out * 3 * q + sin(k * .6 - t * 10 + i * 2) * 1.5 * q, half = 2.2 * (1 - q) ** .85;
+        for (let c = Math.ceil(mid - half); c <= floor(mid + half); c++) put(c, r, .12 + (1 - abs(c - mid) / (half + .5)) * (1 - q) * .3);
+        if (half < .5) put(round(mid), r, .08);
       }
-      if (ph > .55) put(round(at + lean + sin(t * 6 + i) * 2), round(H + 1 + (ph - .55) * 16), .3); // the spark it lets go of
+      if (ph > .6) put(round(cx + out * 4 + sin(t * 6 + i) * 2), round(cr + H + 2 + (ph - .6) * 14), .2); // a spark torn off
     });
+    for (let i = 0; i < 9; i++) { // yellow streaks running up through it, round the body
+      const v = (t * 1.5 + rnd(i + 20)) % 1, side = i % 2 ? 1 : -1, r0 = floor(v * 22), at = side * ((HALF[min(HALF.length - 1, r0)] || 2) - 1.6 - (i % 3));
+      for (let k = 0; k < 4 && r0 + k < HALF.length; k++) put(round(at + sin((r0 + k) * .5 - t * 8) * .7), r0 + k, k < 2 ? .6 : .48);
+    }
     const dot = (c, r, col) => { g.fillStyle = col; g.fillRect((x + c) * 2, (y - r - 1) * 2, 2, 2); };
-    for (const { c, r } of F.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1]]) if (!F.has((c + a) * 100 + r + b)) dot(c + a, r + b, F1);
-    for (const { c, r, v } of F.values()) dot(c, r, v > .64 ? G3 : v > .5 ? G2 : v > .38 ? F4 : v > .14 ? F3 : F2);
+    for (const { c, r } of F.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!F.has((c + a) * 100 + r + b) && r + b >= -1) dot(c + a, r + b, F1);
+    const was = g.globalAlpha;
+    for (const { c, r, v } of F.values()) { g.globalAlpha = was * (v < .01 ? .36 : 1); dot(c, r, v > .55 ? G3 : v > .4 ? G2 : v > .3 ? F4 : v > .13 ? F3 : v > .01 ? F2 : F4); }
+    g.globalAlpha = was;
   }
   // him in the form, standing, gliding or striking. The wings never stop: slow beats at rest, fast ones on the move
   const FORMS = new Map();
