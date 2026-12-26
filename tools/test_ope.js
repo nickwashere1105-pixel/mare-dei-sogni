@@ -146,6 +146,13 @@ async function online() {
   await wait(2500);
   const m2 = await H.page.evaluate(() => { const e = window.__game.enemies[0], q = [...window.__game.mates.values()][0]; return { hp: e.hp, cube: !!(q.fk && q.fk[0]) }; });
   check(`and it is crushed by itself (${m1.hp - m2.hp} on the host)`, m1.hp - m2.hp > 250 && !m2.cube, JSON.stringify([m1, m2]));
+  // the passive as a guest: the staggered enemy is cut deeper, and the dodge goes farther
+  const cut = async (stopped) => { await foes(); if (stopped) { await H.page.evaluate(() => { const e = window.__game.enemies[0]; e.state = 'stagger'; e.t = 0; e.stunFor = 9; }); await wait(700); } await press('KeyC'); await wait(1800); return 9000 - (await H.page.evaluate(() => window.__game.enemies[0].hp)); };
+  const plain = await cut(false), deep = await cut(true);
+  check(`passive as a guest: a staggered captain is cut deeper (${plain} to ${deep})`, plain > 200 && Math.abs(deep / plain - 1.15) < .02, JSON.stringify([plain, deep]));
+  const roll = async () => { await H.page.evaluate(() => window.GAME.DEV.clear()); await wait(600); const d = await J.page.evaluate(() => { const p = window.__game.player; p.face = Math.PI; p.lock = null; p.st = p.maxSt; p.state = 'move'; p.move = null; return !!window.__game.player.rm; }); await press('Space'); await wait(120); const far = await J.page.evaluate(() => window.__game.player.dodgeDist); await wait(900); return { far, room: d }; };
+  const inR = await roll(); await press('KeyG'); await wait(2000); const out = await roll(); await press('KeyG'); await wait(2000);
+  check(`passive as a guest: the dodge goes farther in the ROOM (${out.far.toFixed(0)} to ${inR.far.toFixed(0)})`, inR.room && !out.room && Math.abs(inR.far / out.far - 1.15) < .01, JSON.stringify([inR, out]));
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
   await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }

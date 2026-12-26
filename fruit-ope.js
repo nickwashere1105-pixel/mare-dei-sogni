@@ -58,7 +58,7 @@
     const amp = p.state === 'attack' && p.move && p.move.clip === 'cast:opeamp' && !p.move.opeCried ? p.move : null; if (!amp && p.state !== 'move') return;
     if (!gammaTarget(W, p, MES.reach) || p.st + (amp ? amp.stam : 0) <= 0) return; // nobody near: the Amputate goes on
     p.opeUsed = true; if (amp) { p.fcd[1] = 0; p.st = min(p.maxSt, p.st + amp.stam); }
-    if (mesStart(p, W, MES.take, 'opemes')) { p.opeCd = MES.cd; W.spend(MES.stam); W.floater(p.x, p.y - 66, 'MES!', '#a8f2fa', true); }
+    if (mesStart(p, W, MES.take, 'opemes')) { p.opeCd = W.cooldownOf(window.COMBAT.FRUITS.ope, { cd: MES.cd }); W.spend(MES.stam); W.floater(p.x, p.y - 66, 'MES!', '#a8f2fa', true); }
   }
   // the heart in your hand: you look at it, then the fist closes
   function heart(p, dt, W) {
@@ -292,8 +292,16 @@
     }
   }
 
+  // the fruit page: what the three technique rows there do not say
+  function sheet(F, W) {
+    const key = (a) => W.input.name(W.input.binds[a][W.input.device === 'pad' ? 'pad' : 'kb']), row = (k, name, small, text) => `<div class="fr"><kbd>${k}</kbd><div><b>${name}</b><small>${small}</small><p>${text}</p></div></div>`;
+    return row('LMB', 'ROOM cuts', 'inside your ROOM · with any weapon or bare hands', 'Three cuts that reach farther than your blade. Outside the ROOM your weapon attacks as always, and the technique key puts it back inside too.')
+      + row(key('fruit2'), 'MES · hold the key', `${W.abilityDamage(F, MES.crush)} damage · ${MES.stam} stamina · ${W.cooldownOf(F, { cd: MES.cd })}s cooldown`, 'Your hand takes the heart of one enemy close to you, and a moment later closes on it. Bosses keep theirs and lose balance.')
+      + row('◆', 'Surgeon of the ROOM', 'passive · only while you stand in your own ROOM', `Your dodge carries you ${Math.round((PASSIVE.far - 1) * 100)}% farther, and staggered, held or parried enemies take ${Math.round((PASSIVE.deep - 1) * 100)}% more damage from you.`);
+  }
+
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0], under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opemes': take, 'cast:opecrush': crush },
+    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0], under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opemes': take, 'cast:opecrush': crush },
     status: { ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
