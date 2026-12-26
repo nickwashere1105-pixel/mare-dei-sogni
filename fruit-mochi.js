@@ -141,7 +141,7 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .11 : .1); // no freeze in the rain: it would make the barrage stutter
+  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
     return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
@@ -541,16 +541,24 @@
     slab(g, x - len - half, y - len - half, x + len + half, y + len + half, (px, py) => { const u = (px - x) * c + (py - y) * s, v = (py - y) * c - (px - x) * s; return u >= -2 && u <= len && Math.abs(v) <= half * (1 - u / len) + .8; },
       (px, py) => { const u = (px - x) * c + (py - y) * s, v = (py - y) * c - (px - x) * s; return u > len * .65 ? HAKI[0] : v < 0 ? HAKI[1] : HAKI[2]; });
   }
-  // the arm of the blow: one clean shape, thin mochi at the shoulder swelling into a huge forearm black with Haki, big spikes standing out of it and a great fist
-  function buzzArm(g, sx, sy, ex, ey, size, t) {
-    const a = Math.atan2(ey - sy, ex - sx), c = Math.cos(a), s = Math.sin(a), len = Math.max(8, Math.hypot(ex - sx, ey - sy) - size * .9), big = size * .85, up = c >= 0 ? 1 : -1;
-    const wide = (u) => 5 + (big - 5) * Math.sin(Math.min(1, Math.max(0, u / len - .1) / .7) * Math.PI / 2);
-    for (const [at, k] of [[.55, -1], [.55, 1], [.86, -1], [.86, 1]]) { const d = len * at, w = wide(d) - 3; thorn(g, sx + c * d - s * k * w, sy + s * d + c * k * w, a + k * 1.2, size * .9, size * .32); }
-    const uv = (px, py) => [(px - sx) * c + (py - sy) * s, ((py - sy) * c - (px - sx) * s) * up];
-    slab(g, Math.min(sx, ex) - big - 2, Math.min(sy, ey) - big - 2, Math.max(sx, ex) + big + 2, Math.max(sy, ey) + big + 2, (px, py) => { const [u, v] = uv(px, py); return u >= -3 && u <= len && Math.abs(v) <= wide(u); }, (px, py) => {
-      const [u, v] = uv(px, py), w = wide(u), P = FADE[fade(Math.max(0, u) / len * 1.25, Math.floor(px / 2), Math.floor(py / 2))];
+  // the arm of the blow: thin mochi at the shoulder swelling into a huge forearm black with Haki, spikes standing out of it and a great fist.
+  // (bx, by) pulls it into a curve, so that it whips and never stands like a post
+  function buzzArm(g, sx, sy, ex, ey, size, t, bx = (sx + ex) / 2, by = (sy + ey) / 2) {
+    const a = Math.atan2(ey - by, ex - bx), tx = ex - Math.cos(a) * size * .9, ty = ey - Math.sin(a) * size * .9, big = size * .85, up = Math.cos(a) >= 0 ? 1 : -1, N = 12, P = [], D = [];
+    for (let i = 0; i <= N; i++) { const k = i / N, j = 1 - k; P.push([j * j * sx + 2 * j * k * bx + k * k * tx, j * j * sy + 2 * j * k * by + k * k * ty]); D.push(i ? D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) : 0); }
+    const len = Math.max(8, D[N]), wide = (u) => 5 + (big - 5) * Math.sin(Math.min(1, Math.max(0, u / len - .1) / .7) * Math.PI / 2);
+    const at = (d) => { let i = 1; while (i < N && D[i] < d) i++; const [x0, y0] = P[i - 1], [x1, y1] = P[i], n = D[i] - D[i - 1] || 1, k = clamp01((d - D[i - 1]) / n); return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, Math.atan2(y1 - y0, x1 - x0)]; };
+    for (const [f, k] of [[.55, -1], [.55, 1], [.86, -1], [.86, 1]]) { const [x, y, d] = at(len * f), w = wide(len * f) - 3; thorn(g, x - Math.sin(d) * k * w, y + Math.cos(d) * k * w, d + k * 1.2, size * .9, size * .32); }
+    let memo = null; const near = (px, py) => { // how far along the arm (u) and how far off its middle (v, below 0 to the sky)
+      if (memo && memo.px === px && memo.py === py) return memo;
+      let best = 1e9, u = 0, v = 0; for (let i = 0; i < N; i++) { const [x, y] = P[i], dx = P[i + 1][0] - x, dy = P[i + 1][1] - y, n = D[i + 1] - D[i] || 1, q = Math.max(0, Math.min(n, ((px - x) * dx + (py - y) * dy) / n)), ox = px - x - dx * q / n, oy = py - y - dy * q / n, d = ox * ox + oy * oy; if (d < best) { best = d; u = D[i] + q; v = Math.sqrt(d) * (dx * oy - dy * ox < 0 ? -1 : 1) * up; } }
+      return (memo = { px, py, u, v, d: Math.sqrt(best) });
+    };
+    const xs = P.map((q) => q[0]), ys = P.map((q) => q[1]);
+    slab(g, Math.min(...xs) - big - 2, Math.min(...ys) - big - 2, Math.max(...xs) + big + 2, Math.max(...ys) + big + 2, (px, py) => { const q = near(px, py); return q.d <= wide(q.u); }, (px, py) => {
+      const { u, v } = near(px, py), w = wide(u), F = FADE[fade(u / len * 1.25, Math.floor(px / 2), Math.floor(py / 2))];
       if (v < -w * .25 && v > -w * .5 && u > len * .35 && ((u - t * 260) % 26 + 26) % 26 < 12) return '#c9b8e8'; // the shine running down it
-      return v < -w * .55 ? P[1] : v > w * .45 ? P[3] : P[2];
+      return v < -w * .55 ? F[1] : v > w * .45 ? F[3] : F[2];
     });
     hand(g, ex, ey, a, size);
     for (const k of [-.65, 0, .65]) thorn(g, ex + Math.cos(a + k) * size * .85, ey + Math.sin(a + k) * size * .85, a + k, size * .7, size * .22);
@@ -582,25 +590,40 @@
     const C = window.CHUNK, pulled = window.PX.paint(look, { ...o, pull: { L: 1 } }), sh = C && C.last ? C.last.l : pulled.hand.l;
     const sx = X + ((pulled.flip ? 48 - sh[0] : sh[0]) - 24) * pulled.big, sy = Y + (sh[1] - 61) * pulled.big;
     const me = () => { if (!window.PX.stand(ctx, pulled, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, pulled, { x: X - 24, y: Y - 61 }); };
-    const up = [X - c * 34, Y - 118 - Math.abs(c) * 4], down = [X + c * BUZZ.out, Y + s * BUZZ.out - 12];
-    const fall = (k) => { const j = 1 - k, mx = X + c * BUZZ.out * 1.5, my = Y - 128 + s * 20; return [j * j * up[0] + 2 * j * k * mx + k * k * down[0], j * j * up[1] + 2 * j * k * my + k * k * down[1]]; };
-    const open = clamp01((T - BUZZ.rush) / (BUZZ.lift - BUZZ.rush)), drop = clamp01((T - BUZZ.lift) / (BUZZ.slam - BUZZ.lift)), after = T - BUZZ.slam, soft = clamp01((after - .3) / (m.act + m.rec - BUZZ.slam - .3));
-    const size = after < 0 ? 12 + 10 * open : 22 * (1 - soft * .7);
+    const down = [X + c * BUZZ.out, Y + s * BUZZ.out - 12];
+    // the swing, in the upright plane of the blow: [time, angle (0 = ahead, a quarter turn = straight up), how long the arm is]. It never stops between them
+    const SWING = [[BUZZ.rush, -.5, 16], [.49, 1.15, 50], [.555, 2.25, 78], [.61, 2.0, 96], [.648, .95, 106], [BUZZ.slam, -.25, BUZZ.out]];
+    const spot = (t) => {
+      let i = 0; while (i < SWING.length - 2 && t > SWING[i + 1][0]) i++;
+      const u = clamp01((t - SWING[i][0]) / (SWING[i + 1][0] - SWING[i][0])), P = (n) => SWING[Math.max(0, Math.min(SWING.length - 1, n))];
+      const spline = (j) => { const a0 = P(i - 1)[j], a1 = P(i)[j], a2 = P(i + 1)[j], a3 = P(i + 2)[j]; return .5 * (2 * a1 + (a2 - a0) * u + (2 * a0 - 5 * a1 + 4 * a2 - a3) * u * u + (3 * a1 - a0 - 3 * a2 + a3) * u * u * u); };
+      const th = spline(1), far = spline(2), x = sx + c * Math.cos(th) * far, y = sy + s * Math.cos(th) * far * .7 - Math.sin(th) * far, k = clamp01((t - .648) / (BUZZ.slam - .648)); // the last bit homes on where it lands
+      return [x + (down[0] - x) * k * k, y + (down[1] - y) * k * k];
+    };
+    // the bulge of the arm: its middle lags behind the fist
+    const bend = (t, x, y) => { const [ox, oy] = spot(Math.max(BUZZ.rush, t - .045)); return [2 * (sx + (ox - sx) * .55) - (sx + x) / 2, 2 * (sy + (oy - sy) * .55) - (sy + y) / 2]; };
+    const open = clamp01((T - BUZZ.rush) / .1), after = T - BUZZ.slam, soft = clamp01((after - .24) / (m.act + m.rec - BUZZ.slam - .24));
+    const wob = after < 0 ? 0 : Math.exp(-after * 9), size = after < 0 ? 10 + 12 * open : 22 * (1 + .28 * wob * Math.cos(after * 38)) * (1 - soft * .6);
     const arm = () => {
       const [g, end] = start();
       if (after < 0) {
-        if (drop > 0) for (const [lag, faint] of [[.55, .2], [.3, .4]]) if (drop > lag) { const [x, y] = fall((drop - lag) ** 2); ghost(g, faint, () => { GHOST = true; buzzArm(g, sx, sy, x, y, size, p.t); GHOST = false; }); }
-        const e = 1 - (1 - open) ** 3, [x, y] = drop > 0 ? fall(drop * drop) : [sx + (up[0] - sx) * e, sy + (up[1] - sy) * e];
-        buzzArm(g, sx, sy, x, y, size, p.t);
+        // the air it sweeps through, and itself a moment ago
+        for (let lag = .006; lag < .085; lag += .004) { if (T - lag < BUZZ.rush) break; const [x, y] = spot(T - lag); g.fillStyle = lag < .03 ? GLOW[0] : '#cdbcf2'; const w = lag < .03 ? 6 : lag < .06 ? 4 : 2; g.fillRect(even(x) - w / 2, even(y) - w / 2, w, w); }
+        for (const [lag, faint] of [[.052, .22], [.026, .42]]) if (T - lag > BUZZ.rush) { const [x, y] = spot(T - lag); ghost(g, faint, () => { GHOST = true; buzzArm(g, sx, sy, x, y, size, p.t, ...bend(T - lag, x, y)); GHOST = false; }); }
+        const [x, y] = spot(T);
+        buzzArm(g, sx, sy, x, y, size, p.t, ...bend(T, x, y));
         ghost(g, .6, () => { for (let i = 0; i < 2; i++) spark(g, even(x + Math.cos(i * 3.1 + Math.floor(p.t * 14)) * size), even(y + Math.sin(i * 3.1 + Math.floor(p.t * 14)) * size), i * 3.1 + Math.floor(p.t * 14), 28, Math.floor(p.t * 14) + i); });
-        if (drop === 0 && open > .8) twinkle(g, x - 10, y - 14, 16);
-      } else if (soft > .35) liquid(g, sx, sy, sx + (down[0] - sx) * (1 - soft), sy + (down[1] - sy) * (1 - soft), size, p.t, p.y - 2);
-      else buzzArm(g, sx, sy, down[0], down[1] + Math.sin(after * 60) * 3 * Math.max(0, 1 - after * 6), size, p.t);
+      } else {
+        // it lands, bounces, ripples and only then slumps back into dough
+        const hop = 22 * Math.exp(-after * 8) * Math.abs(Math.sin(after * 21)), ex = down[0], ey = down[1] - hop, ripple = 34 * Math.exp(-after * 7) * Math.cos(after * 30);
+        if (soft > .5) liquid(g, sx, sy, sx + (ex - sx) * (1 - soft), sy + (ey - sy) * (1 - soft), size, p.t, p.y - 2);
+        else buzzArm(g, sx, sy, ex, ey, size, p.t, (sx + ex) / 2, (sy + ey) / 2 - ripple - 46 * Math.exp(-after * 16) + soft * 30);
+      }
       end();
     };
     // the unwinding: crumbs of the donut fly off
     const crumbs = () => { const t = T - BUZZ.rush; if (t > .2) return; const [g, end] = start(); for (let i = 0; i < 10; i++) lump(g, X + Math.cos(i * .63) * (16 + t * 220), Y - 28 + Math.sin(i * .63) * (16 + t * 220), i % 3 === 0); ghost(g, 1 - t * 5, () => wheel(g, X, Y - 28, 36 + t * 90, p.t * 34)); end(); };
-    const behind = s < -.3 || after < 0 && drop < .4; // cocked back or thrown to the far side, it is behind the body
+    const behind = s < -.3 || T < .57; // cocked back or thrown to the far side, it is behind the body
     if (behind) { arm(); me(); } else { me(); ON_TOP.push(arm); }
     ON_TOP.push(crumbs);
     return true;
@@ -729,7 +752,7 @@
     [1.72, { ...cock, lean: -7 }], [1.78, { ...cock, lean: -8 }], [1.87, { ...shove, lean: 8 }], [2.3, { ...shove, lean: 7 }], [3, { r: [3, 6], l: [2, 8] }]];
 
   // C: low while it softens; out of the donut the arm goes up, then the whole body goes down behind it
-  const high = { r: [3, 6], l: [-2, -9], angL: -100, lean: -5, wide: 6, crouch: 2 }, smash = { r: [2, 7], l: [9, 8], angL: 60, lean: 8, wide: 8, crouch: 6 }, buzz = [[0, { r: [3, 6], l: [2, 8] }], [.6, { r: [3, 6], l: [2, 8], crouch: 5, wide: 6 }], [1.4, { r: [3, 6], l: [2, 8], crouch: 4 }], [1.52, high], [1.58, { ...high, lean: -7 }], [1.66, smash], [2.4, { ...smash, lean: 6, crouch: 5 }], [3, { r: [3, 6], l: [2, 8] }]];
+  const high = { r: [3, 6], l: [-2, -9], angL: -100, lean: -5, wide: 6, crouch: 2 }, smash = { r: [2, 7], l: [9, 8], angL: 60, lean: 8, wide: 8, crouch: 6 }, buzz = [[0, { r: [3, 6], l: [2, 8] }], [.6, { r: [3, 6], l: [2, 8], crouch: 5, wide: 6 }], [1.42, { r: [3, 6], l: [6, 2], crouch: 4 }], [1.49, { ...high, lean: -3 }], [1.56, { ...high, lean: -7 }], [1.61, { ...high, lean: -2 }], [1.66, smash], [1.74, { ...smash, lean: 9, crouch: 7 }], [1.84, { ...smash, lean: 5, crouch: 4 }], [2.4, { ...smash, lean: 6, crouch: 5 }], [3, { r: [3, 6], l: [2, 8] }]];
 
   K.add({
     id: 'mochi',
