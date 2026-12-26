@@ -14,6 +14,6 @@
 - Z, Hydra: a huge venom dragon lunges forward.
 - X, Chloro Ball: a thrown ball bursts into a lingering poison cloud.
 - C, Venom Demon, Hell's Judgment: a giant demon rises behind you and floods the ground with venom.
-- Passives: poison cannot hurt you; enemies who stand close are poisoned.
+- Passives: poison cannot hurt you; enemies who stand close are poisoned (built: within 40 px for 0.6 s, then every 1 s a blow of 3 and venom of 6 a second for 2 s; a stronger venom on them stays; fumes round your feet show the reach).
 
 **Shared changes on this branch:** `W.drain` (damage with no blow) and the eating message for a fruit with no moves yet (`game.js`), code 14 (`fruits.js`), script tag (`game.html`).

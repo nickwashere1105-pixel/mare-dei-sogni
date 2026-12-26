@@ -607,11 +607,43 @@
   const hitSound = (n, W) => { W.noise(.1 + n * .02, .14, 900); W.tone(180 - n * 20, .14, 'square', .03, -70); [620, 470].forEach((f, i) => W.tone(f + n * 30, .08, 'sine', .04, 200, .04 + i * .05)); };
   function spark(q, W) { const t0 = performance.now(); if (!add({ kind: 'hit', x: q.x, y: q.y, n: q.n, t0 })) return false; add({ kind: 'pool', x: q.x, y: q.y + 20, n: q.n, t0 }); if (near(q, W)) hitSound(q.n, W); return true; }
 
+  // Passives. Venom can't hurt you. And the air round you is venom: whoever stays within reach of you for a moment is poisoned
+  const AURA = { reach: 40, wait: .6, again: 1, time: 2, v: 6, hit: 3 };
+  const NEAR = new Map(); // enemy -> seconds spent close to me
+  function aura(p, dt, W) {
+    p.poison = 0; p.poisonImm = Math.max(p.poisonImm || 0, .1);
+    if (p.state === 'dead') return NEAR.clear();
+    const now = new Set();
+    for (const t of W.targets()) {
+      if (Math.hypot(t.x - p.x, t.y - p.y) > AURA.reach + (t.r || 8)) continue;
+      now.add(t); let n = (NEAR.get(t) || 0) + dt;
+      if (n >= AURA.wait) {
+        n -= AURA.again; const M = t.marks && t.marks.doku_venom;
+        if (!M || M.v <= AURA.v) add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 1, t0: performance.now() });
+        if (!M || M.v <= AURA.v) W.damage(t, { atk: AURA.hit, m: 1, stag: 0, knock: 0, lunge: 0, type: 'fruit', fruit: 'doku', aura: 1 }, Math.atan2(t.y - p.y, t.x - p.x)); // a stronger venom already on them stays
+      }
+      NEAR.set(t, n);
+    }
+    for (const t of NEAR.keys()) if (!now.has(t)) NEAR.delete(t);
+  }
+  // what you see of it: fumes curling round your feet as far as it reaches
+  function fumes(g, q, now) {
+    const t = now / 1000, x = q.x, y = q.y + 2, rx = AURA.reach, ry = rx * .55, was = g.globalAlpha;
+    g.globalAlpha = was * .2; for (let dy = -ry; dy <= ry; dy += 2) { const w = rx * Math.sqrt(Math.max(0, 1 - (dy / ry) ** 2)) + Math.sin(dy * .4 + t * 4) * 3; dot(g, H.d, x - w, y + dy, even(w * 2), 2); }
+    g.globalAlpha = was * .85; hoop(g, x, y, rx, ry, H.m, t * .9, 2.4, 4, H.k); hoop(g, x, y, rx, ry, H.m, t * .9 + 3.14, 2.4, 4, H.k);
+    const u0 = (t * .8) % 1; g.globalAlpha = was * .6 * (1 - u0); hoop(g, x, y, rx * (.35 + u0 * .65), ry * (.35 + u0 * .65), H.l, 0, 6.3, 2, H.k); // a breath going outward
+    for (let i = 0; i < 16; i++) {
+      const u = (t * .55 + i / 16) % 1, a = i * 2.39996 + t * .35, d = .72 + .28 * rnd(i * 5.1);
+      g.globalAlpha = was * Math.sin(u * Math.PI); bead(g, x + Math.cos(a) * rx * d, y + Math.sin(a) * ry * d - u * 20, 4 + (1 - u) * 5, i % 3 ? H.m : H.l);
+    }
+    g.globalAlpha = was;
+  }
+
   K.add({
     id: 'doku',
     fruit: {
       name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', off: true, moves: [hydra, chloro, demon],
-      passive: 'Your blows poison.', desc: 'A dark purple fruit that sweats something you should not touch.',
+      passive: 'Your blows poison. Poison can’t hurt you, and whoever stays close to you is poisoned.', desc: 'A dark purple fruit that sweats something you should not touch.',
     },
     icons: { fruit_doku: window.PX && window.PX.ICONS.fruit },
     casts,
@@ -626,9 +658,10 @@
       for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'doku' + (n + 1), mv: M1[n] }; },
-    tick: (p, dt, W) => { const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.dokuSwung && p.t >= m.wu * .85) { m.dokuSwung = 1; swingSound(n, W); } },
+    tick: (p, dt, W) => { aura(p, dt, W); const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.dokuSwung && p.t >= m.wu * .85) { m.dokuSwung = 1; swingSound(n, W); } },
     // every blow of the combo poisons
     hit: (t, m, ang, dmg, W) => {
+      if (m.aura) return { k: 'doku_venom', time: AURA.time, v: AURA.v };
       if (m.hydra) { add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 2, t0: performance.now() }); return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * Z.venom)) }; }
       if (m.demon) return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * POISON.share)) };
       if (m.cloud) { add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 1, t0: performance.now() }); return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * POISON.share)) }; }
@@ -639,9 +672,9 @@
     },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('doku', 'spark', q); },
     body,
-    under: (ctx, now) => { for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
+    under: (ctx, now, W) => { for (const [, q] of W.crew()) if (q.fruit === 'doku' && q.state !== 'dead') fumes(ctx, q, now); for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
     over: (ctx, now) => { for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
-    leave: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
-    reset: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
+    leave: () => { NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
+    reset: () => { NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
   });
 })();

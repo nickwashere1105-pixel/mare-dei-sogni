@@ -32,7 +32,8 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
     check(`M1 with ${w}: the blows land`, hits >= 3, `${hits} of 4`);
     const q = await look(); check(`M1 with ${w}: they poison`, q.v >= 3, JSON.stringify(q));
     await run(2000); const later = await look(); check(`M1 with ${w}: the poison keeps hurting`, later.hp < q.hp, `${q.hp} then ${later.hp}`);
-    await run(4000); const end = await look(); await run(1500); check(`M1 with ${w}: and wears off`, !(await look()).v && (await look()).hp === end.hp, JSON.stringify(end));
+    // walk the enemy out of reach of the aura, or it would be poisoned again
+    await page.evaluate(() => { const G = window.__game; G.enemies[0].x = G.player.x + 300; G.enemies[0].def = { ...G.enemies[0].def, speed: 0 }; }); await run(4000); const end = await look(); await run(1500); check(`M1 with ${w}: and wears off`, !(await look()).v && (await look()).hp === end.hp, JSON.stringify(end));
   }
   await page.evaluate(() => window.__game.equip('unarmed'));
   await fight('brute', null); await strike(); await strike(); check('without the fruit there is no poison', !(await look()).v);
@@ -77,6 +78,13 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await run(9000); const d3 = await hps(); await run(1000); const d4 = await hps();
   check('it all ends', d3[0].d === d4[0].d, `${d3[0].d} then ${d4[0].d}`);
   check('one Venom Demon is inside the budget of a C', d4[0].d >= 320 && d4[0].d <= 520, JSON.stringify(d4));
+  // passives: standing close poisons, standing away does not, and poison never takes hold of the user
+  await fight('brute'); await page.evaluate(() => { const G = window.__game, p = G.player, E = G.enemies; E[0].x = p.x + 30; E[0].y = p.y; E[0].def = { ...E[0].def, speed: 0 }; const e = window.GAME.DEV.spawn('brute', p.x - 130, p.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0 }; e.hp = e.maxHp = 9000; });
+  await run(300); const n1 = await hps(); check('a moment close does nothing yet', !n1[0].d && !n1[0].v, JSON.stringify(n1));
+  await run(1700); const n2 = await hps(); check('whoever stays close is poisoned, who keeps away is not', n2[0].d > 5 && n2[0].v && !n2[1].d, JSON.stringify(n2));
+  check('it is a small hurt', n2[0].d < 40, JSON.stringify(n2));
+  await page.evaluate(() => { const p = window.__game.player; p.poison = 8; }); await run(200);
+  check('poison cannot hold on to the user', await page.evaluate(() => window.__game.player.poison === 0 && window.__game.player.poisonImm > 0));
   check('no errors', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(`${passed} passed, ${failed} failed`);
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
