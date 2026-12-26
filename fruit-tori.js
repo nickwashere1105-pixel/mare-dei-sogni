@@ -223,7 +223,7 @@
     const k = 1.4 * (.35 + .65 * ease(change)) * (own.size ?? 1), open = .25 + .75 * ease(change);
     const arms = side ? [{ sh: meet.L, dir: f, far: 1, up: min(.95, up + .5) }, { sh: meet.R, dir: -f, far: 0, up: min(.7, up + .25) }] : [meet.L, meet.R].map((sh) => ({ sh, dir: (sh[0] - 12) >= 0 ? 1 : -1, far: 0, up }));
     const faint = (draw) => (own.pale ? pale(g, .7, draw) : draw());
-    const wingOf = (W) => faint(() => { const S = A.sheet(), q = at(W.sh); if (own.fire) return A.flameWing(g, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t, 1.3, .9, W.flex); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
+    const wingOf = (W) => (own.fire ? (draw) => draw() : faint)(() => { const S = A.sheet(), q = at(W.sh); if (own.fire) return A.flameWing(g, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t, 1.3, .9, W.flex); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
     // a wing that beats like a bird's: the elbow comes after the shoulder and the hand after the elbow, it half folds on the way up and the feathers stream behind
     if (own.flap) for (const W of arms) {
       const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return side ? x * .8 + (W.far ? .4 : .12) : x; };
@@ -273,15 +273,15 @@
         S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g);
         // in the form coat and talons are fire too: tongues that climb the leg, and three hooks of blue-white flame at the toe
         if (own.fire) {
-          pale(g, .72, () => {
+          {
             for (const [col, len, wid] of [[A.FIRE[1], 1.15, 1], [A.FIRE[2], .8, .66], [A.GLOW[0], .55, .42], [A.GLOW[1], .34, .24]]) {
               const G = A.sheet();
               G.band([[(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K, E], [5 * wid, 6 * wid, 6 * wid], col);
               for (let i = 0; i < 6; i++) { const v = i / 5, x = v < .4 ? H[0] + (K[0] - H[0]) * (.4 + v * 1.5) : K[0] + (E[0] - K[0]) * (v - .4) / .6, y = v < .4 ? H[1] + (K[1] - H[1]) * (.4 + v * 1.5) : K[1] + (E[1] - K[1]) * (v - .4) / .6; A.tongue(G, x + (i % 2 ? 2 : -2), y + 1, -PI / 2 + (i % 2 ? .45 : -.45) - .3 * out, (7 + 4 * v) * len, 4.4 * wid, t * 1.2, i + e * 5, col); }
               for (const n of [-1, 0, 1]) { const b = toe + n * .55; A.tongue(G, E[0], E[1], b, 9 * len, 3.6 * wid, t, n + e * 3 + 9, col); }
-              G.lay(g, null);
+              G.lay(g, col === A.FIRE[1] ? A.FIRE[0] : null);
             }
-          });
+          }
           continue;
         }
         // the coat: thin enough to see the leg through, with tongues of fire trailing from the shin
@@ -306,13 +306,13 @@
       // no arm is left to see: feathers start right at the shoulder and lie over the root of each wing
       for (const { W, q, elbow, wrist } of J) {
         if (side && W.far && !back) continue;
-        faint(() => {
+        {
           for (const [col, len, wid] of [[A.FIRE[1], 1.1, 1.15], [A.FIRE[2], .78, .8], [A.GLOW[0], .55, .55], [A.GLOW[1], .34, .34]]) {
             const F = A.sheet(); F.band([q, elbow, wrist], [9 * wid, 7 * wid, 2.6 * wid], col);
             for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.tongue(F, x, y, PI / 2 - W.dir * (.3 + .6 * v), (9 + 6 * sin(v * PI)) * len, 5.4 * wid, t, i + W.dir * 7, col); if (i % 2) A.tongue(F, x, y - 2, -PI / 2 - W.dir * .7, 9 * len, 4 * wid, t * 1.3, i, col); }
-            F.lay(g, null);
+            F.lay(g, col === A.FIRE[1] ? A.FIRE[0] : null);
           }
-        });
+        }
       }
       // his face stays clear of his own fire
       if (meet.top) paste(40 + 2 * meet.top + 1);

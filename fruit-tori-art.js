@@ -83,7 +83,7 @@ window.TORIART = (() => {
     S.band(pts, [wid, wid * .92, wid * .55, .5], col, edge);
   }
   // its own blues, so that fire stays blue whatever is paled round it: rim, outer, middle, heart
-  const FIRE = ['#1668c8', '#2596ec', '#52cbfa', '#d4fbff'], GLOW = ['#f4b92c', '#ffe45c', '#fff8c4']; // and the yellow that burns inside it: edge, body, heart
+  const FIRE = ['#1b4674', '#2f6ea6', '#4d9ac2', '#8cc0d4'], GLOW = ['#a87c34', '#c9a44e', '#dcc682']; // and the yellow that burns inside it: edge, body, heart
   // a wing of fire on the same bones as the feathered one. Three coats, the outer the faintest, and sparks leaving it
   function flameWing(g, x, y, side, up, open, k, far, t, span = 1, fan = 1, flex = null) {
     const elbow = flex ? flex.elbow : up, hand = flex ? flex.hand : up, drag = flex ? flex.drag : 0, o = max(.12, min(1, open)), a1 = k * span, ang = (a) => (side > 0 ? a : PI - a), at = (p) => [x + p[0] * side, y + p[1]];
@@ -93,7 +93,7 @@ window.TORIART = (() => {
     for (let i = 0; i < 5; i++) { const v = i / 4; licks.push([mix(U, W, v), hang + .24 - v * .3 + drag * .4, 15 + 8 * v, 7.6]); }
     for (let i = 0; i < 3; i++) licks.push([mix([0, 0], U, i / 2), hang + .5 - i * .12, 9 + i * 3, 7]);
     const was = g.globalAlpha;
-    for (const [coat, len, wid, alpha] of [[FIRE[far ? 0 : 1], 1.12, 1.15, .8], [FIRE[far ? 1 : 2], .76, .76, .9], [GLOW[0], .52, .56, far ? .7 : .95], [GLOW[far ? 0 : 1], .34, .34, far ? .8 : 1]]) {
+    for (const [coat, len, wid, alpha] of [[FIRE[far ? 0 : 1], 1.12, 1.15, 1], [FIRE[far ? 1 : 2], .76, .76, 1], [GLOW[0], .52, .56, 1], [GLOW[far ? 0 : 1], .34, .34, 1]]) {
       const S = sheet();
       licks.forEach(([p, a, l, w], i) => { const b = at(p); tongue(S, b[0], b[1], ang(a), l * k * fan * len, w * k * wid, t, i + side * 3, coat); });
       // the top edge burns upward
@@ -103,7 +103,7 @@ window.TORIART = (() => {
     }
     const S = sheet(); S.band([[0, 0], U, W].map(at), [2.4 * k, 2.2 * k, 1.2], GLOW[2]);
     for (let i = 0; i < 9; i++) { const v = (t * 1.6 + i * .37) % 1, p = at(mix(U, H, (i * .61) % 1)); if (v < .85) S.disc(p[0] - side * v * 6 + sin(t * 7 + i) * 3, p[1] + 8 - v * 30, 1.8 - v, 1.8 - v, i % 3 ? FIRE[2] : GLOW[1]); }
-    g.globalAlpha = was * .9; S.lay(g, null); g.globalAlpha = was;
+    S.lay(g, null); g.globalAlpha = was;
   }
 
   // where that wing's elbow and wrist are: what it holds is carried at the wrist
