@@ -249,7 +249,7 @@
     const M = CUTS[n], full = M.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > M.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  // Parasite in pictures. A great web opens over the ground in front, strings fly from your fingers into everybody
+  // Parasite in pictures. A great web opens over the ground in front, three strings rise from your hands into a knot, and from the knot one runs to everybody
   const grip = (p, m, W) => (m.seen || (m.seen = caught(p, W.enemies())));
   const paraSpot = (q, L) => (L.length ? middle(L) : [q.x + cos(q.face) * 80, q.y + sin(q.face) * 80]);
   function paraFloor(g, q, now, W) {
@@ -264,11 +264,25 @@
     const m = q.move, t = q.t, after = t - m.wu, L = grip(q, m, W), fx = cos(q.face), fy = sin(q.face);
     const hands = [-1, 1].map((side) => [q.x + fx * 13 - fy * 5 * side, q.y - 22 - (q.z || 0) + fy * 8 + fx * 4 * side]);
     const [sx, sy] = m.spot || paraSpot(q, L), grow = min(1, t / m.wu), s = after - PARA.snap;
-    if (after < 0) { for (const [j, [hx, hy]] of hands.entries()) { star(g, hx, hy, 4 + grow * 8); for (let k = -1; k <= 1; k++) { const a = q.face + k * .42 + (j ? .1 : -.1), x = hx + cos(a) * 80 * grow, y = hy + sin(a) * 80 * grow; string(g, hx, hy, (hx + x) / 2 + k * 6, (hy + y) / 2 - 16 - k * 8, x, y, 0, C.pale); star(g, x, y, 3); } } return; }
-    L.forEach((e, n) => { // from your fingers to the little cross over each of their heads
-      if (e.alive === false || s > .2) return; const top = e.y - 34 - (e.z || 0) - (FK_lift(e, now) || 0), x = e.x + round(sin(now / 190 + e.x) * 3), y = top - 24;
-      const [hx, hy] = hands[n % 2], mx = (hx + x) / 2 + sin(now / 50 + n) * 5, my = min(hy, y) - 18 - (n % 3) * 7; string(g, hx, hy, mx, my, x, y, s > .06 ? 2 : 0, C.pale);
-      if (s <= 0) { const u = (now / 260 + n * .21) % 1, v = 1 - u; star(g, v * v * hx + 2 * u * v * mx + u * u * x, v * v * hy + 2 * u * v * my + u * u * y, 3); }
+    // three strings go up from your hands into one knot, and from the knot one goes to each of them
+    const kx = q.x + (sx - q.x) * .5, ky = min(q.y, sy) - 90 + sin(now / 140) * 2 + (s > 0 && s < .1 ? 14 : 0), up = min(1, t / (m.wu * .7));
+    const roots = [hands[0], [(hands[0][0] + hands[1][0]) / 2 + fx * 3, (hands[0][1] + hands[1][1]) / 2 - 3], hands[1]];
+    const bead = (x0, y0, mx, my, x1, y1, u) => { const v = 1 - u; star(g, v * v * x0 + 2 * u * v * mx + u * u * x1, v * v * y0 + 2 * u * v * my + u * u * y1, 3); };
+    if (s <= .2) roots.forEach(([hx, hy], j) => {
+      const x = hx + (kx - hx) * up, y = hy + (ky - hy) * up, mx = (hx + x) / 2 + (j - 1) * 30 * up + sin(now / 60 + j * 2) * 2, my = (hy + y) / 2 + (j - 1) * 6, look = s > .06 ? 2 : 0;
+      string(g, hx, hy, mx, my, x, y, look, C.white); if (up < 1) star(g, x, y, 4); else if (s <= 0) bead(hx, hy, mx, my, x, y, (now / 300 + j / 3) % 1);
+    });
+    if (up >= 1 && s <= .1) { // the knot: thread wound round itself, with two loose ends
+      const r = after >= 0 && after < .12 ? 10 : 8;
+      for (let y = -r; y <= r; y += 2) for (let x = -r; x <= r; x += 2) { const d = x * x + y * y; if (d > r * r + 2) continue; const band = (x + y * 2 + 40) % 8 < 2 || (x * 2 - y + 40) % 10 < 2; dot(g, kx + x, ky + y, d > (r - 2) * (r - 2) ? C.dark : band ? C.rose : d < 12 ? C.white : C.pale); }
+      for (const side of [-1, 1]) string(g, kx + side * r, ky, kx + side * (r + 7), ky - 8 + sin(now / 110 + side) * 3, kx + side * (r + 10), ky + 4, 0, C.pale);
+      if (after >= -.08 && after < .14) star(g, kx, ky, 22 - Math.abs(after) * 80);
+    }
+    if (after < 0) return;
+    L.forEach((e, n) => { // from the knot to the little cross over each of their heads
+      if (e.alive === false || s > .2) return; const top = e.y - 34 - (e.z || 0) - (FK_lift(e, now) || 0), x = e.x + round(sin(now / 190 + e.x) * 3), y = top - 24, go = min(1, after / .08);
+      const tx = kx + (x - kx) * go, ty = ky + (y - ky) * go, mx = (kx + tx) / 2 + sin(now / 50 + n) * 4, my = (ky + ty) / 2 - 8; string(g, kx, ky, mx, my, tx, ty, s > .06 ? 2 : 0, C.white);
+      if (s <= 0) bead(kx, ky, mx, my, tx, ty, (now / 260 + n * .21) % 1);
       if (after < .16) { const r = 8 + after * 190; hoop(g, e.x, e.y - 18, PI / 2, r, C.white, .4); star(g, e.x, e.y - 18, 20 - after * 90); }
     });
     if (s >= 0 && s < .3) { // your hands close: they are dashed together
