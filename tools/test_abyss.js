@@ -54,6 +54,18 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check('X: most of the damage comes when it shuts', end.every((e, i) => 9000 - e.hp > 2 * (9000 - mid[i].hp)), JSON.stringify([mid.map((e) => e.hp), end.map((e) => e.hp)]));
     check('X: nothing stays', end.every((e) => !e.m.length), JSON.stringify(end));
   }
+  {
+    const cast = async (fed) => {
+      await run(24000);
+      await ev(([home, fed]) => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.x = home[0]; p.y = home[1]; p.face = 0; p.state = 'move'; p.move = null; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.abFed = fed; const e = window.GAME.DEV.spawn('brute', p.x + 160, p.y + 20); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0 }; e.hp = e.maxHp = 9000; }, [home, fed]);
+      await run(100); const x = await ev(() => window.__game.enemies[0].x);
+      await page.keyboard.down('KeyC'); await run(60); await page.keyboard.up('KeyC'); await run(1400); const mid = await ev(() => [window.__game.enemies[0].hp, window.__game.enemies[0].x, window.__game.player.abFed]); await run(2500);
+      return { x, mid, took: 9000 - (await ev(() => window.__game.enemies[0].hp)), marks: await ev(() => Object.keys(window.__game.enemies[0].marks || {})) };
+    };
+    const empty = await cast(0), full = await cast(5);
+    check('C: draws them in, then bursts', empty.mid[1] < empty.x - 5 && empty.took > 3 * (9000 - empty.mid[0]) && !empty.marks.length, JSON.stringify(empty));
+    check('C: five swallows make it hit harder, and are spent', full.took > empty.took * 1.25 && !full.mid[2], JSON.stringify([empty.took, full]));
+  }
   check('no page errors', !errors.length, errors.join(' | '));
   console.log(`${passed} passed, ${failed} failed`); await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })();
