@@ -54,10 +54,24 @@ async function main() {
   }
   await T.foes([['brute', 150, 0]]); await ready(); await T.key('KeyZ', 50); await run(900); let z = await where(); check(`a captain is dragged part of the way (150 to ${z.e[0].d.toFixed(0)})`, z.e[0].hp < 9000 && z.e[0].d > 60 && z.e[0].d < 100, JSON.stringify(z));
   await T.foes([['marine', 230, 0]]); await ready(); await T.key('KeyZ', 50); await run(900); z = await where(); check('too far: it finds nobody', z.e[0].hp === 9000 && z.e[0].d > 200, JSON.stringify(z));
+  // X, Parasite
+  const ready2 = () => ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; });
+  const hung = () => ev(() => { const p = window.__game.player, E = window.__game.enemies; return { e: E.map((q) => ({ hp: q.hp, d: Math.hypot(q.x - p.x, q.y - p.y), x: q.x, y: q.y, held: !!(q.marks && q.marks.ito_para), t: q.holdT })), cd: p.fcd[1], st: p.st, clip: p.state === 'attack' && p.move.clip }; });
+  const spread = (z) => Math.hypot(z.e[0].x - z.e[1].x, z.e[0].y - z.e[1].y);
+  for (const w of ['katana', 'unarmed']) {
+    await T.hold(w); await run(1500); await T.foes([['marine', 100, -50], ['marine', 100, 50], ['marine', -90, 0]]); await ready2(); await T.key('KeyX', 50); await run(450); const a = await hung(); await run(1200); const b = await hung();
+    check(`${w}: the strings hold everybody in front, nobody behind`, a.e[0].held && a.e[1].held && !a.e[2].held && a.e[0].hp < 9000 && a.e[2].hp === 9000, JSON.stringify(a));
+    check(`${w}: then they are dashed together (${spread(a).toFixed(0)} to ${spread(b).toFixed(0)} apart) and hurt again`, spread(b) < spread(a) - 40 && b.e[0].hp < a.e[0].hp && !b.clip, JSON.stringify([a, b]));
+    check(`${w}: Parasite cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 10 && a.st <= 80, JSON.stringify(a));
+    await run(1200); const c = await hung(); check(`${w}: the hold ends`, !c.e[0].held, JSON.stringify(c));
+  }
+  await T.foes([['brute', 90, 0]]); await ready2(); await T.key('KeyX', 50); await run(450); const cap = await hung(); check(`a captain is held for less (${cap.e[0].t.toFixed(2)}s left)`, cap.e[0].held && cap.e[0].t < .9, JSON.stringify(cap)); await run(2500);
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
   const boss = () => ev(() => { const e = window.__game.enemies.find((q) => q.def.boss), p = window.__game.player; return e && { hp: e.hp, poise: e.poise, d: Math.hypot(e.x - p.x, e.y - p.y) }; });
   await ev(() => { const G = window.__game, p = G.player, e = G.enemies.find((q) => q.def.boss); window.GAME.DEV.put(p, e.x - 120, e.y); p.face = 0; p.hp = p.maxHp; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; e.cd = 99; e.poise = 1000; e.b.lit = false; e.b.solidT = 1e9; e.state = 'stagger'; e.t = 0; e.stunFor = 9; e.b.gapT = 99; });
   const b0 = await boss(); await T.key('KeyZ', 50); await run(900); const b1 = await boss(); check('the Admiral is hit but not dragged', b1.hp < b0.hp && Math.abs(b1.d - b0.d) < 12, JSON.stringify([b0, b1]));
+  await ev(() => { const G = window.__game, p = G.player, e = G.enemies.find((q) => q.def.boss); window.GAME.DEV.put(p, e.x - 110, e.y); p.face = 0; p.hp = p.maxHp; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; e.cd = 99; e.poise = 1000; e.state = 'stagger'; e.t = 0; e.stunFor = 9; e.b.gapT = 99; });
+  const c0 = await boss(); await T.key('KeyX', 50); await run(500); const held = await ev(() => !!window.__game.enemies.find((q) => q.def.boss).marks?.ito_para); await run(800); const c1 = await boss(); check('Parasite cannot hold the Admiral: it costs him posture', !held && c1.hp < c0.hp && c1.poise < c0.poise, JSON.stringify([held, c0, c1]));
   check('no errors in the page', !T.errors.length, T.errors.join(' | '));
   await T.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }
@@ -79,6 +93,12 @@ async function online() {
   await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; }); await J.page.keyboard.down('KeyZ'); await wait(90); await J.page.keyboard.up('KeyZ'); await wait(1700);
   const y = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0], e = window.__game.enemies[0]; return { hp: e.hp, d: Math.hypot(e.x - q.x, e.y - q.y) }; });
   check(`a guest's thread yanks the enemy on the host (140 to ${y.d.toFixed(0)})`, y.hp < 9000 && y.d < 60, JSON.stringify(y));
+  await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); for (const dy of [-45, 45]) { const e = window.GAME.DEV.spawn('marine', q.x + 90, q.y + dy); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; } }); await wait(900);
+  const two = () => H.page.evaluate(() => { const E = window.__game.enemies; return { hp: E.map((e) => e.hp), held: E.map((e) => !!e.marks?.ito_para), apart: Math.hypot(E[0].x - E[1].x, E[0].y - E[1].y) }; });
+  await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; }); await J.page.keyboard.down('KeyX'); await wait(90); await J.page.keyboard.up('KeyX'); await wait(450);
+  const g0 = await two(), seen = await J.page.evaluate(() => window.__game.enemies.map((e) => !!e.marks?.ito_para)); await wait(1400); const g1 = await two();
+  check(`a guest's Parasite holds them on the host and dashes them together (${g0.apart.toFixed(0)} to ${g1.apart.toFixed(0)} apart)`, g0.held.every(Boolean) && g1.apart < g0.apart - 35 && g1.hp.every((h, i) => h < g0.hp[i]), JSON.stringify([g0, g1]));
+  check('the guest sees the strings on them', seen.length === 2 && seen.every(Boolean), JSON.stringify(seen));
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
   await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }

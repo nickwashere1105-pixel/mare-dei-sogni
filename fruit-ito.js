@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ito Ito no Mi (String-String). Everything of this fruit goes in this file (and in files whose names begin with fruit-ito-), through FRUITKIT.add: see docs/fruits/ito.md
-// Built one move at a time, each one shown to Nick first. So far: the basic attack and Z, Bullet Thread. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, and X, Parasite. Original drawings on the player's own pirate.
 //
 // The basic attack: strings from the fingers, with whatever you hold or nothing. Two slashes, a cross, and the claw of five strings.
 // The technique key puts the plain weapon back.
@@ -32,12 +32,32 @@
     if (m.done || p.t < m.wu + BULLET.fly) return; m.done = 1; if (m.at && m.at.alive) W.damage(m.at, m, atan2(m.at.y - p.y, m.at.x - p.x));
   }
   // the yank is a status, so that whoever runs the enemies moves them, for a guest too. v = how far (thousands) and which way (degrees)
+  const pullTo = (t, x, y, far, W) => {
+    const d = max(0, min(far, hypot(t.x - x, t.y - y))) * (W.strong(t) ? BULLET.strong : 1); if (d < 4) return null;
+    return { k: 'ito_yank', time: BULLET.time, v: round(d) * 1000 + (round(atan2(y - t.y, x - t.x) * 180 / PI) + 360) % 360 };
+  };
   function hit(t, m, ang, dmg, W) {
-    if (m.parts !== 'itobullet' || !t.def || great(t)) return null;
-    const p = W.player, d = max(0, min(BULLET.pull, hypot(t.x - p.x, t.y - p.y) - BULLET.stop)) * (W.strong(t) ? BULLET.strong : 1); if (d < 4) return null;
-    return { k: 'ito_yank', time: BULLET.time, v: round(d) * 1000 + (round((ang + PI) * 180 / PI) + 720) % 360 };
+    if (!t.def) return null;
+    if (m.parts === 'itopara' && !m.snap) return { k: 'ito_para', time: PARA.hold };
+    if (great(t)) return null; const p = W.player;
+    if (m.parts === 'itopara') { const [x, y] = m.mid, d = hypot(t.x - x, t.y - y); return d > PARA.gap ? pullTo(t, x, y, min(PARA.pull, d - PARA.gap), W) : null; }
+    if (m.parts === 'itobullet') { const d = hypot(t.x - p.x, t.y - p.y); return d > BULLET.stop ? pullTo(t, p.x, p.y, min(BULLET.pull, d - BULLET.stop), W) : null; }
+    return null;
   }
   const yank = (W, e, dt, mark) => { const sp = floor(mark.v / 1000) / BULLET.time * min(dt, BULLET.time), a = (mark.v % 1000) * PI / 180; W.walk(e, cos(a) * sp, sin(a) * sp); };
+  // X, Parasite: strings seize everybody in front and hang them up like puppets. Then the hand closes and dashes them all into each other
+  const PARA = { range: 150, half: 1.15, hold: 1.6, snap: .45, grab: 60, crush: 130, pull: 120, gap: 14 };
+  const parasite = window.FRUITKIT.move('Parasite', 'Strings seize everybody in front of you, with whatever you hold, and hang them up like puppets. Then you close your hand and dash them into each other. Captains shake it off sooner; the greatest only lose balance.', 'itopara', PARA.grab, [.35, .6, .35], 32, 40, 12, { parts: 'itopara', icon: 'ito_para', knock: 1 });
+  const caught = (p, list) => list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > PARA.range + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= PARA.half + atan2(t.r, max(6, d)); });
+  const middle = (L) => [L.reduce((a, t) => a + t.x, 0) / L.length, L.reduce((a, t) => a + t.y, 0) / L.length];
+  function seize(p, m, dt, W) {
+    if (p.t < m.wu) return;
+    if (!m.seized) { m.seized = caught(p, W.targets()); for (const t of m.seized) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
+    if (m.done || p.t < m.wu + PARA.snap) return; m.done = 1; const L = m.seized.filter((t) => t.alive !== false); if (!L.length) return;
+    const crush = { ...m, dmg: PARA.crush, stag: 40, snap: 1, mid: middle(L) }; for (const t of L) W.damage(t, crush, atan2(crush.mid[1] - t.y, crush.mid[0] - t.x));
+  }
+  const paraOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itopara';
+
   const shotOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itobullet';
 
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:itocut[1-4]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
@@ -56,6 +76,9 @@
     // the claw: the hand goes high above the head, hangs there, and rakes down to the ground
     itocut4: [[0, {}], [.45, { r: [0, -8], ang: -100, angL: -82, l: [3, 2], lean: -2, crouch: 1, wide: 3 }], [.85, { r: [-4, -11], ang: -140, angL: -122, l: [6, -1], lean: -5, crouch: 1, wide: 4, hop: 4 }], [1, { r: [-6, -11], ang: -160, angL: -142, l: [7, -2], lean: -6, crouch: 1, wide: 4, hop: 7 }],
       [1.3, { r: [10, -4], ang: -35, angL: -17, l: [-4, 4], lean: 4, crouch: 2, wide: 6, hop: 2 }], [2, { r: [11, 10], ang: 52, angL: 70, l: [-8, 6], lean: 8, crouch: 7, wide: 8 }], [2.5, { r: [10, 10], ang: 60, angL: 78, l: [-7, 6], lean: 7, crouch: 6, wide: 7 }], [3, {}]],
+    // Parasite: both hands thrust out with the fingers spread, worked up and down like a puppeteer's, then clenched and torn downwards
+    itopara: [[0, {}], [.45, { r: [-4, 2], ang: -150, angL: -30, l: [3, 3], lean: -3, crouch: 3, wide: 5 }], [1, { r: [11, -4], ang: -18, angL: 4, l: [7, 0], lean: 3, crouch: 2, wide: 5 }],
+      [1.25, { r: [9, -11], ang: -55, angL: -37, l: [3, -6], lean: -2, crouch: 1, wide: 4 }], [1.5, { r: [11, -2], ang: -5, angL: 13, l: [5, -10], lean: 3, crouch: 3, wide: 6 }], [1.72, { r: [8, -12], ang: -70, angL: -52, l: [2, -9], lean: -4, crouch: 1, wide: 5, hop: 3 }], [2, { r: [9, 9], ang: 70, angL: 88, l: [-5, 6], lean: 6, crouch: 6, wide: 8 }], [2.55, { r: [8, 9], ang: 75, angL: 93, l: [-4, 6], lean: 5, crouch: 5, wide: 7 }], [3, {}]],
     // Bullet Thread: a finger drawn like a gun, held while the thread winds, then the arm jerks back hard to yank
     itobullet: [[0, {}], [.3, { r: [6, -1], ang: -4, angL: 14, l: [1, 5], lean: 0, crouch: 1, wide: 3 }], [.7, { r: [9, -3], ang: -2, angL: 16, l: [4, 1], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -3], ang: 0, angL: 18, l: [5, 0], lean: -3, crouch: 3, wide: 5 }],
       [1.45, { r: [13, -2], ang: 0, angL: 18, l: [-3, 4], lean: 3, crouch: 3, wide: 6 }], [2, { r: [13, -2], ang: 0, angL: 18, l: [-4, 4], lean: 3, crouch: 3, wide: 6 }], [2.5, { r: [-6, 2], ang: -160, angL: -142, l: [6, 3], lean: -6, crouch: 4, wide: 7 }], [3, {}]],
@@ -226,10 +249,71 @@
     const M = CUTS[n], full = M.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > M.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); } } // also for friends, before they are drawn
+  // Parasite in pictures. A great web opens over the ground in front, a giant hand of thread forms in the air, its strings run down into everybody
+  const grip = (p, m, W) => (m.seen || (m.seen = caught(p, W.enemies())));
+  const paraSpot = (q, L) => (L.length ? middle(L) : [q.x + cos(q.face) * 80, q.y + sin(q.face) * 80]);
+  function hand3(g, X, Y, grow, curl, now, fade) {
+    const S = 1.15 * grow; if (S < .2) return [];
+    const P = (x, y) => [X + x * S, Y + y * S], bones = [[P(0, -10), P(9, -36), 9 * S], [P(-12, -4), P(12, -4), 11 * S], [P(-8, 2), P(8, 2), 11 * S]], tips = [];
+    for (let k = 0; k < 4; k++) {
+      const bx = -15 + k * 10, open = (k - 1.5) * .26, jerk = sin(now / 75 + k * 1.7) * .2 * (1 - curl), a = PI / 2 - open + jerk, b = a + (k < 2 ? -1 : 1) * curl * 1.5 + jerk;
+      const n0 = P(bx, 6), n1 = P(bx + cos(a) * 14, 6 + sin(a) * 14), n2 = P(bx + cos(a) * 14 + cos(b) * 13, 6 + sin(a) * 14 + sin(b) * 13);
+      bones.push([n0, n1, 4.6 * S], [n1, n2, 3.6 * S]); tips.push(n2);
+    }
+    const t1 = P(-23, 6 - curl * 4), t2 = P(-22 + curl * 14, 19); bones.push([P(-14, -5), t1, 5 * S], [t1, t2, 3.6 * S]); tips.unshift(t2);
+    for (let y = floor((Y - 56 * S) / 2) * 2; y < Y + 46 * S; y += 2) for (let x = floor((X - 40 * S) / 2) * 2; x < X + 40 * S; x += 2) {
+      let d = 99; for (const [[ax, ay], [bx, by], r] of bones) { const vx = bx - ax, vy = by - ay, u = max(0, min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1))); d = min(d, hypot(x - ax - vx * u, y - ay - vy * u) - r); if (d < -4) break; }
+      if (d > 2) continue; const hash = ((x * 13 + y * 7) >> 1) & 15; if (hash < fade * 16 || (y < Y - 34 * S && (x + y) & 2)) continue;
+      const wind = (x + y * 2 + floor(now / 45) * 2) % 12; dot(g, x, y, d > 0 ? C.dark : d > -2 ? C.rose : d > -4 ? C.pink : wind < 2 ? C.white : wind < 5 ? C.pale : C.pink);
+    }
+    return tips;
+  }
+  function paraFloor(g, q, now, W) {
+    const m = q.move, t = q.t, grow = min(1, t / m.wu), after = t - m.wu, turn = now / 700;
+    const x = q.x + cos(q.face) * 74, y = q.y + sin(q.face) * 74;
+    if (after < PARA.snap) { web(g, x, y, 14 + grow * 70, .46, turn, C.rose, C.pink, false); ring(g, x, y, 20 + grow * 74, (20 + grow * 74) * .46, C.pale, 4, floor(now / 60)); return; }
+    const L = grip(q, m, W), s = after - PARA.snap, [cx, cy] = m.spot || (m.spot = paraSpot(q, L));
+    if (s < .4) { const k = s / .4; web(g, x, y, 84 + k * 20, .46, turn, C.rose, C.pink, true); ring(g, cx, cy, 10 + k * 66, (10 + k * 66) * .46, k < .35 ? C.white : C.pink, k > .5 ? 2 : 0); ring(g, cx, cy, 6 + k * 44, (6 + k * 44) * .46, C.rose, 3);
+      for (let j = 0; j < 11; j++) { const b = j * 2 * PI / 11; let px = cx, py = cy; for (let d = 6; d < (26 + (j % 3) * 14) * min(1, k * 4); d += 5) { const nx = cx + cos(b + (d % 2 ? .13 : -.13)) * d, ny = cy + sin(b + (d % 2 ? .13 : -.13)) * d * .46; if (k < .75 || j % 2) line(g, px, py, nx, ny, '#5a4a38'); px = nx; py = ny; } } }
+  }
+  function puppets(g, q, now, W) {
+    const m = q.move, t = q.t, after = t - m.wu, L = grip(q, m, W), fx = cos(q.face), fy = sin(q.face);
+    const hands = [-1, 1].map((side) => [q.x + fx * 13 - fy * 5 * side, q.y - 22 - (q.z || 0) + fy * 8 + fx * 4 * side]);
+    const [sx, sy] = m.spot || paraSpot(q, L), grow = min(1, t / m.wu), s = after - PARA.snap, curl = max(0, min(1, (s + .12) / .12)), fade = max(0, min(1, (s - .15) / (m.act + m.rec - PARA.snap - .15)));
+    const X = sx, Y = sy - 128 + (s > 0 && s < .1 ? 16 : 0) + sin(now / 130) * 3;
+    const tips = hand3(g, X, Y, grow, curl, now, fade);
+    if (after < 0) { for (const [hx, hy] of hands) { star(g, hx, hy, 4 + grow * 8); for (let k = 0; k < 5; k += 2) { const x = hx + (X - hx) * grow + (k - 2) * 12, y = hy + (Y + 20 - hy) * grow; string(g, hx, hy, (hx + x) / 2 + (k - 2) * 12, (hy + y) / 2 + 14, x, y, 0, C.pale); star(g, x, y, 3); } } return; }
+    if (s < .22) { // from your fingers up into the great hand
+      for (let j = 0; j < 2; j++) { const [hx, hy] = hands[j], u = (now / 300 + j * .5) % 1, v = 1 - u, tx = X + (j ? 12 : -12), mx = (hx + tx) / 2 - 16 + j * 34, my = (hy + Y) / 2 + 8 - j * 30 + sin(now / 60 + j) * 4; string(g, hx, hy, mx, my, tx, Y, s > .08 ? 1 : 0, C.pale); star(g, v * v * hx + 2 * u * v * mx + u * u * tx, v * v * hy + 2 * u * v * my + u * u * Y, 4); }
+    }
+    L.forEach((e, n) => { // and from the great fingers down into each of them
+      if (e.alive === false || s > .2 || !tips.length) return; const top = e.y - 34 - (e.z || 0) - (FK_lift(e, now) || 0);
+      const tip = tips[(n + 1) % tips.length], x = e.x + round(sin(now / 190 + e.x) * 3), y = top - 24; string(g, tip[0], tip[1], (tip[0] + x) / 2 + sin(now / 50 + n) * 5, (tip[1] + y) / 2, x, y, s > .06 ? 2 : 0); // one string to the cross over its head
+      if (s <= 0) { const u = (now / 260 + n * .21) % 1; star(g, tip[0] + (x - tip[0]) * u, tip[1] + (y - tip[1]) * u, 3); }
+      if (after < .16) { const r = 8 + after * 190; hoop(g, e.x, e.y - 18, PI / 2, r, C.white, .4); star(g, e.x, e.y - 18, 20 - after * 90); }
+    });
+    if (s >= 0 && s < .3) { // the hand closes: they are dashed together
+      const [cx, cy0] = [sx, sy - 18]; if (s < .1) { for (let y = -22; y <= 22; y += 2) for (let x = -22; x <= 22; x += 2) if (x * x + y * y < 440) dot(g, cx + x, cy0 + y, x * x + y * y < 200 ? C.white : C.pale); }
+      for (let j = 0; j < 16; j++) { const b = j * PI / 8 + .1, r0 = 14 + s * 210, r1 = r0 + (j % 2 ? 16 : 40) * (1 - s * 3); line(g, cx + cos(b) * r0, cy0 + sin(b) * r0 * .8, cx + cos(b) * r1, cy0 + sin(b) * r1 * .8, j % 2 ? C.pink : C.white); }
+      if (s > .03) for (const [a, c] of [[.7, C.white], [-.7, C.pink], [.12, C.pale]]) { const len = min(56, s * 420), c0 = cos(a) * len, s0 = sin(a) * len; if (s < .22) { line(g, cx - c0, cy0 - s0, cx + c0, cy0 + s0, c); line(g, cx - c0, cy0 - s0 + 2, cx + c0, cy0 + s0 + 2, C.dark); } }
+    }
+  }
+  const FK_lift = (e, now) => window.FRUITKIT.shapeOf(e, now)?.lift;
+  // a puppet: jerked up and down in the air, wound at the waist, strings from a little cross of wood over its head
+  const hung = (e, now, mark) => ({ lift: 2 * round((8 + sin(now / 85 + e.x * .07) * 5) * min(1, mark.t * 4) / 2) });
+  function dangle(g, e, now, mark) {
+    const lift = hung(e, now, mark).lift, x = e.x, y = e.y - 18 - (e.z || 0) - lift, top = y - 40, sway = round(sin(now / 190 + e.x) * 3);
+    const look = mark.t < .25 ? 2 : 0;
+    for (const [dx, dy, cx] of [[0, -14, 0], [-11, 2, -14], [11, 2, 14]]) string(g, x + sway + cx * .7, top, x + (sway + cx) / 2, (top + y + dy) / 2 + 4, x + dx, y + dy, look, C.pale);
+    if (!look) { line(g, x + sway - 11, top - 4, x + sway + 11, top + 4, C.dark); line(g, x + sway - 11, top - 6, x + sway + 11, top + 2, C.pink); line(g, x + sway - 11, top + 4, x + sway + 11, top - 4, C.rose); star(g, x + sway, top, 4); }
+    for (let j = 0; j < 2; j++) for (let b = 0; b < 2 * PI; b += .22) dot(g, x + cos(b) * 12, y - 2 + j * 8 + sin(b) * 4, sin(b) > 0 ? C.white : C.rose);
+  }
+
+  function under(g, now, W) { for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
       if (shotOf(q)) { shot(g, q, now, W); continue; }
+      if (paraOf(q)) { puppets(g, q, now, W); continue; }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
       if (n === 3) claw(g, q, i); else if (n === 2) cross(g, q, i); else slash(g, q, n, i);
       if (q.t >= m.wu + m.act * .4) { if (!m.itoHit) m.itoHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .4) / (m.act * .6 + m.rec); for (const e of m.itoHit) seam(g, e, n, k); }
@@ -238,6 +322,13 @@
   // the whistle of the thread, once for each blow, for whoever is near enough to hear it
   function world(W) {
     for (const q of crewOf(W)) {
+      if (paraOf(q)) {
+        const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
+        if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(180, .35, 'triangle', .07, 900); W.noise(.35, .05, 2600); } }
+        if (!m.itoHeard && q.t >= m.wu) { m.itoHeard = 1; if (near) { for (let k = 0; k < 5; k++) W.tone([660, 784, 988, 1175, 1480][k], .22, 'triangle', .045, 60, k * .045); W.noise(.18, .1, 4800); if (mine) W.shake(3); } }
+        if (!m.itoSlam && q.t >= m.wu + PARA.snap) { m.itoSlam = 1; if (near) { W.noise(.35, .18, 320); W.tone(60, .45, 'sine', .2, -24); W.tone(2400, .2, 'sine', .07, -2000); if (mine && m.seized && m.seized.length) { W.shake(7); W.freeze(.1); } } }
+        continue;
+      }
       if (shotOf(q)) {
         const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
         if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(300, .3, 'triangle', .05, 1500); W.noise(.3, .05, 3000); } }
@@ -256,9 +347,9 @@
 
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
-    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet], off: true }, // off = not found in chests until it is finished
-    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot },
-    status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank } },
-    icons: { ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
+    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite], off: true }, // off = not found in chests until it is finished
+    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize },
+    status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank }, ito_para: { hold: true, max: PARA.hold, shape: hung, draw: dangle } },
+    icons: { ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });
 })();
