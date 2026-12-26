@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ito Ito no Mi (String-String). Everything of this fruit goes in this file (and in files whose names begin with fruit-ito-), through FRUITKIT.add: see docs/fruits/ito.md
-// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, and X, Parasite. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, X, Parasite, and C, Birdcage. Original drawings on the player's own pirate.
 //
 // The basic attack: strings from the fingers, with whatever you hold or nothing. Two slashes, a cross, and the claw of five strings.
 // The technique key puts the plain weapon back.
@@ -40,6 +40,7 @@
     if (!t.def) return null;
     if (m.parts === 'itopara' && !m.snap) return { k: 'ito_para', time: PARA.hold };
     if (great(t)) return null; const p = W.player;
+    if (m.parts === 'itocage') { const c = m.cage, d = hypot(t.x - c.x, t.y - c.y); return d > c.r * .6 + 6 ? pullTo(t, c.x, c.y, min(CAGE.pull, d - c.r * .6), W) : null; } // the bars come in and take them along
     if (m.parts === 'itopara') { const [x, y] = m.mid, d = hypot(t.x - x, t.y - y); return d > PARA.gap ? pullTo(t, x, y, min(PARA.pull, d - PARA.gap), W) : null; }
     if (m.parts === 'itobullet') { const d = hypot(t.x - p.x, t.y - p.y); return d > BULLET.stop ? pullTo(t, p.x, p.y, min(BULLET.pull, d - BULLET.stop), W) : null; }
     return null;
@@ -54,9 +55,37 @@
     if (p.t < m.wu) return;
     if (!m.seized) { m.seized = caught(p, W.targets()); for (const t of m.seized) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
     if (m.done || p.t < m.wu + PARA.snap) return; m.done = 1; const L = m.seized.filter((t) => t.alive !== false); if (!L.length) return;
-    const crush = { ...m, dmg: PARA.crush, stag: 40, snap: 1, mid: middle(L) }; for (const t of L) W.damage(t, crush, atan2(crush.mid[1] - t.y, crush.mid[0] - t.x));
+    const crush = blow(W, m, PARA.crush, { stag: 40, snap: 1, mid: middle(L) }); for (const t of L) W.damage(t, crush, atan2(crush.mid[1] - t.y, crush.mid[0] - t.x));
   }
   const paraOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itopara';
+  // a later blow of the same technique, with its own strength (the move carries the strength already worked out, so it is worked out again)
+  const blow = (W, m, dmg, x) => ({ ...m, ...x, dmg, atk: W.abilityDamage(window.COMBAT.FRUITS.ito, { dmg }) });
+
+  // C, Birdcage: a cage of strings comes down, shrinks, and cuts everybody inside, again and again. It stands by itself once it has landed
+  // slices: when (seconds after it lands), damage, stagger. The last one is the crush
+  const CAGE = { r0: 112, r1: 34, life: 1.8, flat: .62, pull: 120, slices: [[0, 70, 30], [.35, 45, 12], [.7, 45, 12], [1.05, 45, 12], [1.4, 45, 12], [1.8, 150, 50]] };
+  const birdcage = window.FRUITKIT.move('Birdcage', 'A great cage of strings drops on your enemy, with whatever you hold. It shrinks, drags everybody inside to the middle and slices them again and again, and you are free to fight meanwhile.', 'itocage', 70, [.55, .25, .35], 44, 30, 22, { parts: 'itocage', icon: 'ito_cage', knock: 1 });
+  const cageR = (t) => { const k = max(0, min(1, t / CAGE.life)); return CAGE.r0 - (CAGE.r0 - CAGE.r1) * k * k * (3 - 2 * k); };
+  const within = (c, t, r) => hypot(t.x - c.x, (t.y - c.y) / CAGE.flat) <= r + t.r;
+  const spotOf = (p, list) => { const t = aim(p, list); return t ? [t.x, t.y] : [p.x + cos(p.face) * 90, p.y + sin(p.face) * 90]; };
+  function drop(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const [x, y] = m.spot || spotOf(p, W.targets()); p.itoCage = { x, y, t: 0, n: 0, m }; }
+  function cageTick(p, dt, W) {
+    const c = p.itoCage; if (!c) return; c.t += dt;
+    while (c.n < CAGE.slices.length && c.t >= CAGE.slices[c.n][0]) {
+      const [at, dmg, stag] = CAGE.slices[c.n], last = c.n === CAGE.slices.length - 1, r = cageR(at); c.n++;
+      const slice = blow(W, c.m, dmg, { stag, cage: { x: c.x, y: c.y, r: last ? 0 : r } });
+      for (const t of W.targets()) if (t.alive !== false && within(c, t, r + 4)) W.damage(t, slice, atan2(c.y - t.y, c.x - t.x));
+    }
+    if (c.t >= CAGE.life + .5) p.itoCage = null;
+  }
+  function reset(p) { p.itoCage = null; }
+  // the cage of any pirate on this screen: your own from its state, a friend's from what travels with them
+  function cageOf(q, W, now) {
+    if (q === W.player) return q.itoCage || null;
+    const f = q.fk; if (!Array.isArray(f) || f.length < 3) return null; if (q.itoFk !== f) { q.itoFk = f; q.itoAt = now; }
+    const t = f[2] + min(.3, (now - q.itoAt) / 1000); return t < CAGE.life + .5 ? { x: f[0], y: f[1], t } : null;
+  }
+  const cagingOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itocage';
 
   const shotOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itobullet';
 
@@ -79,6 +108,9 @@
     // Parasite: both hands thrust out with the fingers spread, worked up and down like a puppeteer's, then clenched and torn downwards
     itopara: [[0, {}], [.45, { r: [-4, 2], ang: -150, angL: -30, l: [3, 3], lean: -3, crouch: 3, wide: 5 }], [1, { r: [11, -4], ang: -18, angL: 4, l: [7, 0], lean: 3, crouch: 2, wide: 5 }],
       [1.25, { r: [9, -11], ang: -55, angL: -37, l: [3, -6], lean: -2, crouch: 1, wide: 4 }], [1.5, { r: [11, -2], ang: -5, angL: 13, l: [5, -10], lean: 3, crouch: 3, wide: 6 }], [1.72, { r: [8, -12], ang: -70, angL: -52, l: [2, -9], lean: -4, crouch: 1, wide: 5, hop: 3 }], [2, { r: [9, 9], ang: 70, angL: 88, l: [-5, 6], lean: 6, crouch: 6, wide: 8 }], [2.55, { r: [8, 9], ang: 75, angL: 93, l: [-4, 6], lean: 5, crouch: 5, wide: 7 }], [3, {}]],
+    // Birdcage: the arm throws a knot of thread into the sky, both arms come down with the cage, and the fist closes
+    itocage: [[0, {}], [.4, { r: [-6, 6], ang: 120, angL: 138, l: [4, 4], lean: 2, crouch: 5, wide: 6 }], [.7, { r: [2, -12], ang: -92, angL: -74, l: [-2, -2], lean: -5, crouch: 1, wide: 4, hop: 3 }], [.9, { r: [1, -13], ang: -95, angL: -77, l: [3, -12], lean: -6, crouch: 1, wide: 4, hop: 7 }],
+      [1, { r: [10, 6], ang: 50, angL: 68, l: [-7, 5], lean: 6, crouch: 7, wide: 9 }], [2, { r: [11, 2], ang: 10, angL: 28, l: [7, 1], lean: 4, crouch: 5, wide: 8 }], [2.5, { r: [6, -2], ang: -40, angL: -22, l: [1, 3], lean: 1, crouch: 3, wide: 6 }], [3, {}]],
     // Bullet Thread: a finger drawn like a gun, held while the thread winds, then the arm jerks back hard to yank
     itobullet: [[0, {}], [.3, { r: [6, -1], ang: -4, angL: 14, l: [1, 5], lean: 0, crouch: 1, wide: 3 }], [.7, { r: [9, -3], ang: -2, angL: 16, l: [4, 1], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -3], ang: 0, angL: 18, l: [5, 0], lean: -3, crouch: 3, wide: 5 }],
       [1.45, { r: [13, -2], ang: 0, angL: 18, l: [-3, 4], lean: 3, crouch: 3, wide: 6 }], [2, { r: [13, -2], ang: 0, angL: 18, l: [-4, 4], lean: 3, crouch: 3, wide: 6 }], [2.5, { r: [-6, 2], ang: -160, angL: -142, l: [6, 3], lean: -6, crouch: 4, wide: 7 }], [3, {}]],
@@ -302,9 +334,66 @@
     for (let j = 0; j < 2; j++) for (let b = 0; b < 2 * PI; b += .22) dot(g, x + cos(b) * 12, y - 2 + j * 8 + sin(b) * 4, sin(b) > 0 ? C.white : C.rose);
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
+  // Birdcage in pictures. Its bars rise from the ring on the ground and bend in to one knot at the top. The far bars are drawn behind the bodies, the near ones in front
+  function dome(g, x, y, r, down, turn, front) {
+    const N = 20, H = 62 + r * .7, apex = [x, y - H], flat = CAGE.flat;
+    for (let k = 0; k < N; k++) {
+      const b = k / N * 2 * PI + turn; if ((sin(b) > .05) !== front) continue;
+      const fx = x + cos(b) * r, fy = y + sin(b) * r * flat, cx = x + cos(b) * r * 1.12, cy = y - H * .98 + sin(b) * r * flat, n = max(14, round((H + r) / 2.4));
+      for (let i = 0; i <= n * down; i++) {
+        const u = i / n, v = 1 - u, px = v * v * apex[0] + 2 * u * v * cx + u * u * fx, py = v * v * apex[1] + 2 * u * v * cy + u * u * fy;
+        if (front) { dot(g, px + 2, py, C.dark); dot(g, px, py, i % 9 > 6 ? C.pink : C.white); } else dot(g, px, py, i % 4 ? C.rose : C.dark);
+      }
+      if (down >= 1 && front) star(g, fx, fy, 3);
+    }
+    if (down >= 1) for (const [h, rr] of [[.3, 1.04], [.62, .8]]) { const n = max(20, round(r * rr * 2.4)); for (let i = 0; i < n; i++) { const b = i / n * 2 * PI; if ((sin(b) > .05) !== front) continue; dot(g, x + cos(b) * r * rr, y - H * h + sin(b) * r * rr * flat, front ? C.pale : C.rose); } }
+  }
+  function knot(g, x, y, r) { for (let j = -r; j <= r; j += 2) for (let i = -r; i <= r; i += 2) { const d = i * i + j * j; if (d > r * r + 2) continue; const band = (i + j * 2 + 40) % 8 < 2 || (i * 2 - j + 40) % 10 < 2; dot(g, x + i, y + j, d > (r - 2) * (r - 2) ? C.dark : band ? C.rose : d < r * r * .2 ? C.white : C.pale); } }
+  // the throw, while the arm is raised: a knot flies up from your hand to where the top of the cage will be, and the bars unroll from it
+  function throwUp(g, q, now, W, front) {
+    const m = q.move, k = q.t / m.wu, [x, y] = m.spot || (m.spot = spotOf(q, W.enemies())), H = 62 + CAGE.r0 * .7;
+    if (!front) { const a = min(1, k * 1.4); web(g, x, y, CAGE.r0 * a, CAGE.flat, now / 800, C.rose, C.dark, true); ring(g, x, y, CAGE.r0 * a, CAGE.r0 * a * CAGE.flat, C.pale, 3, floor(now / 50)); }
+    if (k >= .62) dome(g, x, y, CAGE.r0, min(1, (k - .62) / .36), 0, front);
+    if (!front) return;
+    const hx = q.x, hy = q.y - 34 - (q.z || 0), u = min(1, k / .62), bx = hx + (x - hx) * u, by = hy + (y - H - hy) * u - sin(u * PI) * 24;
+    if (u < 1) { for (let j = 0; j < 3; j++) string(g, hx, hy, (hx + bx) / 2 + (j - 1) * 16, (hy + by) / 2 + sin(now / 40 + j * 2) * 6, bx, by, 0, C.white); knot(g, bx, by, 8); star(g, bx, by, 10); }
+    else { knot(g, x, y - H, 10); if (k < .8) star(g, x, y - H, 40 - (k - .62) * 120); }
+  }
+  // the cage once it has landed: it turns, shrinks, and at each slice blades of thread cross it. At the end it snaps shut
+  function cageShot(g, c, now, front) {
+    const { x, y, t } = c, over = t - CAGE.life, r = over < 0 ? cageR(t) : CAGE.r1 * max(0, 1 - over / .08), turn = t * t * .5, H = 62 + r * .7, flat = CAGE.flat;
+    if (!front) {
+      if (over < .1) { web(g, x, y, r, flat, turn, C.rose, C.pink, false); ring(g, x, y, r + 4, (r + 4) * flat, C.pale, 4, floor(now / 40)); }
+      for (let n = 0; n < 5; n++) { if (t < CAGE.slices[n][0]) break; const a = n * 2.4 + .3, len = cageR(CAGE.slices[n][0]) * .8, ox = cos(n * 4.1) * 12, oy = sin(n * 4.1) * 8; if (over > .2 && n % 2) continue; line(g, x + ox - cos(a) * len, y + oy - sin(a) * len * flat, x + ox + cos(a) * len, y + oy + sin(a) * len * flat, '#5a4a38'); } // gashes in the ground
+    }
+    if (over < .1) { dome(g, x, y, r, 1, turn, front); if (front) { knot(g, x, y - H, 10); string(g, x, y - H - 8, x + 10 * sin(now / 200), y - H - 40, x, y - H - 74, 0, C.pale); } }
+    if (!front) return;
+    if (t < .22) { const R = CAGE.r0 + t * 240; ring(g, x, y, R, R * flat, t < .1 ? C.white : C.pink, t > .12 ? 2 : 0); for (let j = 0; j < 16; j++) { const b = j * PI / 8, d = CAGE.r0 + 6 + t * 90; dot(g, x + cos(b) * d, y + sin(b) * d * flat - sin(min(1, t * 4.5) * PI) * 14, j % 2 ? '#8a7a58' : '#c8b890', 4, 4); } } // it slams down
+    for (let n = 0; n < 5; n++) { // the blades
+      const s = t - CAGE.slices[n][0]; if (s < 0 || s > .2) continue; const R = cageR(CAGE.slices[n][0]);
+      for (let j = 0; j < 4; j++) {
+        const a = n * 1.9 + j * .82 + (j % 2 ? 1.2 : 0), ox = cos(n * 3 + j * 2.2) * R * .35, oy = -20 + sin(n + j * 1.7) * 16, len = R * min(1, s * 14 + .2), c0 = cos(a) * len, s0 = sin(a) * len * .7;
+        if (s < .12) { line(g, x + ox - c0, y + oy - s0 + 2, x + ox + c0, y + oy + s0 + 2, C.dark); line(g, x + ox - c0, y + oy - s0, x + ox + c0, y + oy + s0, C.white); line(g, x + ox - c0 * .7, y + oy - s0 * .7 - 2, x + ox + c0 * .7, y + oy + s0 * .7 - 2, C.pink); }
+        else for (let u = -1; u <= 1; u += .12) dot(g, x + ox + c0 * u, y + oy + s0 * u, C.pink);
+      }
+      if (s < .08) star(g, x, y - 22, 26);
+    }
+    if (over >= 0 && over < .45) { // the crush
+      const cy = y - 24; if (over < .1) { for (let j = -30; j <= 30; j += 2) for (let i = -30; i <= 30; i += 2) if (i * i + j * j < 880) dot(g, x + i, cy + j, i * i + j * j < 420 ? C.white : C.pale); }
+      for (let j = 0; j < 22; j++) { const b = j * 2 * PI / 22 + .07, r0 = 16 + over * 240, r1 = r0 + (j % 2 ? 22 : 56) * max(0, 1 - over * 2.2); line(g, x + cos(b) * r0, cy + sin(b) * r0 * .8, x + cos(b) * r1, cy + sin(b) * r1 * .8, j % 3 ? C.white : C.pink); }
+      for (const [a, col] of [[.75, C.white], [-.75, C.white], [1.57, C.pink], [0, C.pink]]) { const len = min(84, over * 700), c0 = cos(a) * len, s0 = sin(a) * len; if (over < .26) { line(g, x - c0, cy - s0 + 2, x + c0, cy + s0 + 2, C.dark); line(g, x - c0, cy - s0, x + c0, cy + s0, col); } }
+      const R = 20 + over * 260; ring(g, x, y, R, R * flat, over < .15 ? C.white : C.pink, over > .2 ? 2 : 0);
+      for (let j = 0; j < 14; j++) { const b = j * 1.3, d = 20 + over * (90 + (j % 4) * 30), fall = over * over * 160; string(g, x + cos(b) * d, cy + sin(b) * d * .7 + fall, x + cos(b) * (d + 8), cy + sin(b) * d * .7 - 8 + fall, x + cos(b + .4) * (d + 14), cy + sin(b + .4) * (d + 14) * .7 + fall, over > .2 ? 2 : 1, C.pale); } // ends of thread falling
+    }
+  }
+
+  function under(g, now, W) {
+    for (const q of crewOf(W)) { const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
+    for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
+      const c = cageOf(q, W, now); if (c) cageShot(g, c, now, true);
+      if (cagingOf(q)) { if (q.t < q.move.wu) throwUp(g, q, now, W, true); continue; }
       if (shotOf(q)) { shot(g, q, now, W); continue; }
       if (paraOf(q)) { puppets(g, q, now, W); continue; }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
@@ -314,7 +403,18 @@
   }
   // the whistle of the thread, once for each blow, for whoever is near enough to hear it
   function world(W) {
+    const now = performance.now();
     for (const q of crewOf(W)) {
+      const c = cageOf(q, W, now);
+      if (c) { // a clang for every slice, a boom for the crush
+        const n = CAGE.slices.filter((v) => c.t >= v[0]).length, was = q.itoN || 0, near = hypot(c.x - W.player.x, c.y - W.player.y) <= 340, mine = q === W.player; q.itoN = n;
+        if (n > was && near) {
+          if (n === 1) { W.noise(.4, .2, 300); W.tone(65, .45, 'sine', .2, -25); W.tone(1900, .4, 'triangle', .05, -900); if (mine) W.shake(7); }
+          else if (n < CAGE.slices.length) { W.noise(.09, .11, 5400); W.tone(1400 + n * 220, .14, 'sine', .06, -900); if (mine) W.shake(2); }
+          else { W.noise(.5, .22, 500); W.tone(55, .55, 'sine', .22, -22); W.tone(2800, .3, 'sine', .08, -2400); if (mine) { W.shake(9); W.freeze(.12); } }
+        }
+      } else q.itoN = 0;
+      if (cagingOf(q)) { const m = q.move; if (!m.itoHum) { m.itoHum = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(220, .5, 'triangle', .07, 1400); W.noise(.45, .06, 3400); } } continue; }
       if (paraOf(q)) {
         const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
         if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(180, .35, 'triangle', .07, 900); W.noise(.35, .05, 2600); } }
@@ -340,9 +440,10 @@
 
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
-    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite], off: true }, // off = not found in chests until it is finished
-    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize },
+    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage], off: true }, // off = not found in chests until it is finished
+    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop },
+    tick: cageTick, reset, leave: (W) => reset(W.player), pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100] : 0),
     status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank }, ito_para: { hold: true, max: PARA.hold, shape: hung, draw: dangle } },
-    icons: { ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
+    icons: { ito_cage: ['....k....', '..kkwkk..', '.kwkwkwk.', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk'], ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });
 })();
