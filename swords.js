@@ -222,7 +222,7 @@ window.SWORDS = (() => {
         if (u > .6) { const r = 6 + 26 * ramp(u, .6, 1) * (floor(now / 40) % 2 ? 1 : .7); star(g, x, y, r, C.white, e.t * 4); }
       },
     },
-    // thirty-six pounds of it: one hard crescent, a storm riding behind it, the ground split under it, and the whole path bursting after
+    // thirty-six pounds of it: a flying storm of cuts and torn air, the ground split under it, and the whole path bursting after
     wado2: {
       dim(e) { return .5 * (1 - ramp(e.t, e.far + .18, e.far + .5)); },
       flash(e) { return max(.75 * (1 - ramp(e.t, 0, .1)), e.t >= e.far + .08 ? .6 * (1 - ramp(e.t, e.far + .08, e.far + .2)) : 0); },
@@ -234,19 +234,13 @@ window.SWORDS = (() => {
       over(g, e, now) {
         const M = MOVES.wado2, c = cos(e.a), s = sin(e.a), t = min(e.t, e.far), gone = M.speed * t, y = e.y - HIP, x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .14), f = floor(now / 45);
         // the release
-        if (e.t < .24) { const k = out(ramp(e.t, 0, .1)); crescent(g, e.x - c * 8, y - s * 8, e.a, 40 + 70 * k, 34 * (1 - ramp(e.t, .06, .24)), C.white, C.rim, 2, .85); ring(g, e.x - c * 14, e.y, 16 + 100 * out(ramp(e.t, 0, .24)), 7 * (1 - ramp(e.t, .05, .24)), C.white, e.t * 6); }
+        if (e.t < .24) { ring(g, e.x - c * 14, e.y, 16 + 100 * out(ramp(e.t, 0, .24)), 7 * (1 - ramp(e.t, .05, .24)), C.white, e.t * 6); }
         if (die < 1) {
-          const R = (42 + 44 * ramp(t, 0, .18)) * (1 + die * .5), fat = 36 * (1 - die), jit = (k) => rnd(k + f * 7) - .5;
+          const R = (34 + 30 * ramp(t, 0, .18)) * (1 + die * .5), jit = (k) => rnd(k + f * 7) - .5;
           // torn air streaming back off it, never the same twice
           for (let i = 0; i < 22; i++) { const off = (rnd(i + 40) - .5) * R * 2, lead = sqrt(max(0, 1 - (off / R) ** 2)) * R * .5, len = min(gone, 30 + 190 * rnd(i + f * 3 + 41)) * (1 - die), px = x + c * (lead - 12) - s * off, py = hy + s * (lead - 12) + c * off; blade(g, px - c * len - s * jit(i) * 22, py - s * len + c * jit(i) * 22, px, py, 3 + 9 * rnd(i + f + 42) * (1 - abs(off) / R), i % 4 === 0 ? C.deep : i % 4 === 1 ? C.white : C.ice, i % 4 ? null : C.rim); }
-          // two ragged echoes, each tipped its own way
-          for (const [back, size, tip, col] of [[50, .86, .3, C.deep], [26, .94, -.22, C.ice]]) if (gone > back) crescent(g, x - c * back, hy - s * back, e.a + tip + jit(back) * .2, R * size, fat * .42, col, C.rim, 1.3, .72);
           // the storm riding with it
-          for (let i = 0; i < 20; i++) { const back = rnd(i + f * 3) * min(gone, 130), off = (rnd(i + f * 3 + 7) - .5) * R * 2.3; cut(g, x - c * back - s * off, hy - s * back + c * off, rnd(i + f + 11) * PI, (30 + 70 * rnd(i + f + 5)) * (1 - die), 2 + 4 * rnd(i + 17), i % 3 ? C.white : C.ice, i % 4 ? null : C.rim); }
-          crescent(g, x, hy, e.a, R * 1.1, fat * 1.3, C.deep, C.ink, 1.55);
-          crescent(g, x + c * 4, hy + s * 4, e.a, R * 1.02, fat * .95, C.ice, null, 1.5);
-          crescent(g, x + c * 7, hy + s * 7, e.a, R * .9, fat * .6, C.white, null, 1.42);
-          if (!die) for (const side of [-1, 1]) star(g, x - c * R * .02 - s * side * R * 1.05, hy - s * R * .02 + c * side * R * 1.05, 12 + 8 * (f % 2), C.white, f);
+          for (let i = 0; i < 34; i++) { const back = rnd(i + f * 3) * min(gone, 130), off = (rnd(i + f * 3 + 7) - .5) * R * 2.3; cut(g, x - c * back - s * off, hy - s * back + c * off, rnd(i + f + 11) * PI, (30 + 70 * rnd(i + f + 5)) * (1 - die), 2 + 4 * rnd(i + 17), i % 3 ? C.white : C.ice, i % 4 ? null : C.rim); }
         }
         // and then the whole way it came opens
         const q = e.t - e.far - .08;
