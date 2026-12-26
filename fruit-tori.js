@@ -485,7 +485,7 @@
   function whirl(g, p, B, now) {
     const A = window.TORIART, v = gv(p, B.m), t = now / 1000, X = B.cx, Y = B.cy, k = ease((v - GALE.up) / .15) * clamp((GALE.hit - v) / .05, 0, 1); if (k <= 0) return;
     const R = GALE.reach * (1 - .55 * clamp((v - .2) / (GALE.dive - .2), 0, 1));
-    pale(g, .72, () => {
+    pale(g, .62, () => {
       const S = A.sheet();
       for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 26; i++) { const f = i / 26, b = arm * PI / 2 + t * 6.5 - f * 3.1, r = R * (1 - f * .85), x = X + cos(b) * r, y = Y + sin(b) * r * .55; if (rnd(i * 5 + arm) > k + .1) continue; A.feather(S, x, y - f * 26, atan2(cos(b) * .55, -sin(b)), (20 - 8 * f) * k, 8 - 3 * f, [f < .35 ? A.C.blue : f < .7 ? A.C.cyan : A.C.light, A.C.white, 0]); }
       for (let i = 0; i < 40; i++) { const u = (t * 1.3 + rnd(i)) % 1, b = rnd(i + 7) * PI * 2 + t * 8, r = R * (.25 + .5 * rnd(i + 3)) * (1 - u * .5), x = X + cos(b) * r, y = Y + sin(b) * r * .55 - 90 * u; if (sin(b) > .3 && u < .25) continue; S.band([[x - cos(b + 1.6) * 7, y - sin(b + 1.6) * 4], [x, y]], [1, 4.5 * (1 - u) + 1], i % 5 ? A.C.light : A.C.gold); }
@@ -495,7 +495,7 @@
   // the fire that stands up out of the ground where he lands
   function pillar(g, q, now) {
     const A = window.TORIART, k = (now - q.t0) / 900; if (k >= 1) return;
-    pale(g, .7 * (1 - clamp((k - .55) / .45, 0, 1)), () => {
+    pale(g, .6 * (1 - clamp((k - .55) / .45, 0, 1)), () => {
       const S = A.sheet(), H = 190 * ease(k * 3), W = 36 * (1 - k * .5);
       for (let i = 0; i < 9; i++) { const e = i / 8 * 2 - 1, x = q.x + e * W, h = H * (1 - e * e * .55) * (.75 + .25 * sin(now / 45 + i * 2)), sway = sin(now / 60 + i * 1.7) * 7; S.band([[x, q.y], [x + sway, q.y - h * .5], [x + sway * .3 + e * 12 * k, q.y - h]], [18 * (1 - k * .4), 12 * (1 - k * .4), 1], abs(e) > .6 ? A.C.blue : A.C.cyan); S.band([[x, q.y], [x + sway * .6, q.y - h * .4]], [7 * (1 - k), 1], A.C.white); }
       for (let i = 0; i < 26; i++) { const b = rnd(i) * PI * 2, d = 20 + 150 * k * (.5 + rnd(i + 3) * .5), x = q.x + cos(b) * d, y = q.y + sin(b) * d * .55 - 60 * sin(k * PI) * rnd(i + 9); A.feather(S, x, y, b, 14 * (1 - k) + 4, 6 * (1 - k) + 2, [i % 3 ? A.C.light : A.C.gold, A.C.white, 0]); }
@@ -507,20 +507,21 @@
     let B = GALES.get(p); if (!B || B.m !== m) GALES.set(p, B = { m, ghosts: [], phase: 0, cx: null });
     B.seen = now;
     const v = gv(p, m);
-    if (v < 0) { hybrid(g, p, s, o, m, now, { h: 34 * ease((p.t / m.wu - .5) / .5), up: -.5 + 1.6 * ease(p.t / m.wu), calm: true }); return; }
+    if (v < 0) { hybrid(g, p, s, o, m, now, { h: 34 * ease((p.t / m.wu - .5) / .5), up: -.5 + 1.6 * ease(p.t / m.wu), calm: true, pale: true }); return; }
     if (B.cx === null) { B.a = p.face; [B.cx, B.cy] = centre(p, W); }
-    const burst = (x, y) => { STRIKES.flash.push({ x, y, t0: now }); shed(x, y, 12, floor(now) % 71, now, y + 30); };
-    if (v < GALE.up) { hybrid(g, p, s, o, m, now, { h: 34 + (GALE.high - 34) * ease(v / GALE.up), up: 1.1 - 1.6 * ease(v / GALE.up), calm: true }); return; }
+    const loose = (...a) => { const n = DRIFT.length; shed(...a); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; };
+    const burst = (x, y) => { STRIKES.flash.push({ x, y, t0: now, pale: 1 }); loose(x, y, 12, floor(now) % 71, now, y + 30); };
+    if (v < GALE.up) { hybrid(g, p, s, o, m, now, { h: 34 + (GALE.high - 34) * ease(v / GALE.up), up: 1.1 - 1.6 * ease(v / GALE.up), calm: true, pale: true }); return; }
     if (!B.phase) { B.phase = 1; burst(p.x, p.y - 20 - GALE.high); }
     if (v < GALE.hit) return; // the bird is drawn with the things of the island
-    if (B.phase === 1) { B.phase = 2; const X = B.cx, Y = B.cy; STRIKES.push({ x: X, y: Y, a: B.a, f: 1, t0: now }); PILLARS.push({ x: X, y: Y, t0: now }); shed(X, Y - 24, 22, floor(now) % 89, now, Y + 6); }
-    hybrid(g, p, s, o, m, now, { h: 0, up: .7 - 1.1 * ease((p.t - m.wu - m.act * GALE.hit) / .4), calm: true });
+    if (B.phase === 1) { B.phase = 2; const X = B.cx, Y = B.cy; STRIKES.push({ x: X, y: Y, a: B.a, f: 1, t0: now, pale: 1 }); PILLARS.push({ x: X, y: Y, t0: now }); loose(X, Y - 24, 22, floor(now) % 89, now, Y + 6); }
+    hybrid(g, p, s, o, m, now, { h: 0, up: .7 - 1.1 * ease((p.t - m.wu - m.act * GALE.hit) / .4), calm: true, pale: true });
   }
   function galeThings(add, g, now) {
     for (const [p, B] of GALES) {
       if (p.state !== 'attack' || p.move !== B.m || now - B.seen > 200) { GALES.delete(p); continue; }
       const v = gv(p, B.m); if (B.cx === null || v < GALE.up || v >= GALE.hit) continue;
-      add(B.cy - 40, () => whirl(g, p, B, now)); add(bird(B, p, v).y + 90, () => galeSoar(g, p, B, now));
+      add(B.cy - 40, () => whirl(g, p, B, now)); add(bird(B, p, v).y + 90, () => pale(g, .62, () => galeSoar(g, p, B, now)));
     }
     for (let i = PILLARS.length - 1; i >= 0; i--) if (now - PILLARS[i].t0 > 900 || now < PILLARS[i].t0) PILLARS.splice(i, 1);
     for (const q of PILLARS) add(q.y + 30, () => pillar(g, q, now));
@@ -563,12 +564,11 @@
   // the world darkens while the phoenix is over it
   function under(g, now, W) {
     let a = 0; for (const [p, B] of BRANDS) { if (p.state !== 'attack' || p.move !== B.m) continue; const u = moment(p, B.m); a = max(a, .4 * clamp((u - 1) / .25, 0, 1) * clamp((2.3 - u) / .3, 0, 1)); }
-    for (const [p, B] of GALES) { if (p.state !== 'attack' || p.move !== B.m) continue; const v = gv(p, B.m); a = max(a, .36 * clamp((v - .1) / .15, 0, 1) * clamp((1.05 - v) / .12, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#041233'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
   // the two frames of the blow itself: a burst white on the dark, then dark on the light
   function over(g, now, W) {
-    for (const q of STRIKES) { const d = now - q.t0; if (d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
+    for (const q of STRIKES) { const d = now - q.t0; if (q.pale || d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
       const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#061040' : '#e8fdff'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
       const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null);
       const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null);
@@ -581,12 +581,13 @@
     for (const [p, A] of ACT) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { ACT.delete(p); continue; } const back = sin(A.a) < -.5; add(p.y + (back ? -1 : 1), () => limbs(g, p, A, now)); }
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
     old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040); old(STRIKES, 1500); old(STRIKES.flash, 260);
-    for (const q of STRIKES.flash) add(q.y + 220, () => change(g, q, now));
-    for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) sigil(g, q, k); }); add(q.y + 46, () => strike(g, q, now)); }
+    const thin = (q, draw) => (q.pale ? pale(g, .65, draw) : draw());
+    for (const q of STRIKES.flash) add(q.y + 220, () => thin(q, () => change(g, q, now)));
+    for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
-    for (const q of DRIFT) add(q.floor + 2, () => drift(g, q, now));
+    for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
   const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); GALES.clear(); PILLARS.length = 0; };
 
