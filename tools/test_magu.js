@@ -33,6 +33,17 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check(weapon + ': the four blows hit', hit === 4, hit);
     check(weapon + ': each one burns', burned === 4, burned);
   }
+  // the right click: lunge in, one hit going in, a second from inside
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await ev((w) => window.__game.equip(w), weapon); await wait(300); await fresh();
+    await ev(() => { const p = window.__game.player, e = window.__game.enemies[0]; e.x = p.x + 80; window.__x = p.x; });
+    await page.mouse.down({ button: 'right' }); await wait(50); await page.mouse.up({ button: 'right' });
+    const seen = []; let last = 9000;
+    for (let i = 0; i < 90; i++) { const hp = await ev(() => window.__game.enemies[0].hp); if (hp < last - 20) seen.push(last - hp); last = hp; await wait(20); }
+    check(weapon + ': right click lunges to them', (await ev(() => window.__game.player.x - window.__x)) > 25);
+    check(weapon + ': it hits going in and again from inside, harder', seen.length === 2 && seen[1] > seen[0] * 1.8, JSON.stringify(seen));
+    check(weapon + ': and leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
+  }
   await ev(() => { window.__game.player.claw = 0; }); await fresh(); await ev(() => { window.__game.player.claw = 0; });
   await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(90);
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));

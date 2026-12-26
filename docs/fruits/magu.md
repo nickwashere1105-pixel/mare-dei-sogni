@@ -6,4 +6,4 @@
 
 **Plan (Nick's yes, 2026-12-26):** M1 of magma punches with a swollen fist slam last; right click Meigo (molten palm lunge that bursts inside); Z Dai Funka (giant fist that breaks into lava rocks); X Inugami Guren (magma dog head that chases and bites); C Ryusei Kazan (magma fists rain, burning ground); passives: every 10 s one ordinary enemy's hit passes through, and whoever hits you up close is burned.
 
-**Status:** one move at a time, each shown to Nick. M1 built (two punches 0.85 and 0.95, uppercut 1.1, slam 1.6; burns 6, 6, 7 and 10 a second), waiting for his answer. Online not tested yet.
+**Status:** one move at a time, each shown to Nick. M1 approved (two punches 0.85 and 0.95, uppercut 1.1, slam 1.6; burns 6, 6, 7 and 10 a second). Right click Meigo built (lunge up to 64, 0.7 going in, 1.7 from inside 0.3 s later, 24 stamina; burns 8 then 12), waiting for his answer. Online not tested yet.
