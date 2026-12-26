@@ -141,9 +141,21 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     check('G: the half-horse form, 30% faster', on.h === 1 && horse / foot > 1.2 && horse / foot < 1.4, JSON.stringify([on, foot, horse]));
     await press('Space'); let top = 0; for (let i = 0; i < 12; i++) { await run(50); top = Math.max(top, (await me()).z); } await run(600);
     check('G: the dodge is a high leap that comes down', top > 30 && (await me()).z === 0, JSON.stringify([top, await me()]));
-    for (const [key, ms, slot] of [['KeyZ', 1600, 0], ['KeyX', 2200, 1], ['KeyC', 3800, 2]]) { await set([['brute', 80]]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press(key); await run(ms); check('G: ' + key.slice(3) + ' works from the half-horse, and the form stays', (await state()).e[0].hp < 9000 && (await me()).h === 1, JSON.stringify(await state())); }
+    for (const [key, ms, slot] of [['KeyZ', 2000, 0], ['KeyX', 2200, 1], ['KeyC', 3800, 2]]) { await set([['brute', 80]]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press(key); await run(ms); check('G: ' + key.slice(3) + ' works from the half-horse, and the form stays', (await state()).e[0].hp < 9000 && (await me()).h === 1, JSON.stringify(await state())); }
     await set([]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press('KeyG'); await run(600);
     check('G again: back on two legs', (await me()).h === 0); }
+
+  // Z on horseback, Passing Slash
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await set([['marine', 70], ['brute', 150, 25], ['marine', 210, -20], ['marine', 120, 130]], weapon); await press('KeyG'); await run(600);
+    const a = await state(); await press('KeyZ'); await run(250); let b = await state();
+    check(weapon + ': mounted Z is Passing Slash, and nothing is hurt while it gathers', b.clip === 'cast:bakohz' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
+    await run(1500); b = await state();
+    check(weapon + ': everyone along the charge is cut and frozen, the one aside is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
+    check(weapon + ': the rider ends well past them, solid', b.x - a.x > 180 && b.x - a.x <= 232 && !b.ghost, JSON.stringify([a.x, b.x]));
+    await press('KeyG'); await run(600);
+    check(weapon + ': back on foot, Z is Grave Cut again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[0].name === 'Grave Cut'));
+  }
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
