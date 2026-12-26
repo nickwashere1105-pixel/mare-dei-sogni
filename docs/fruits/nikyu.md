@@ -9,7 +9,7 @@ Asked by Nick 2026-12-26: repels, deflects, launches, compressed air. Mobility a
 - Z, Repel: a raised palm bounces attacks back; with nothing to bounce it fires a paw blast.
 - X, Paw Launch: after 0.4 s the pirate shoots 200 px in 0.28 s, unhittable in flight, striking once everything passed and again around where they land. 240 damage, 11 s.
 - X, Paw Launch: the pirate shoots through the enemies.
-- C, Ursus Shock: a giant ball of air squeezed tiny, then it bursts.
+- C, Ursus Shock: a small paw floats slowly to the target, then a huge explosion (changed by Nick 2026-12-26).
 - Passive: the dodge goes 15% further.
 
 Each move is shown to Nick as a film before the next.
@@ -19,5 +19,5 @@ Each move is shown to Nick as a film before the next.
 - Z, Repel: a raised palm from 0.08 s to 0.65 s. A blow that meets it does nothing and goes back as a greater paw (40% more damage, further and wider); otherwise a paw flies ahead. 190 damage, 7 s.
 - X, Paw Launch: after 0.4 s the pirate shoots 200 px in 0.28 s, unhittable in flight, striking once everything passed and again around where they land. 240 damage, 11 s.
 
-- C, Ursus Shock: a ball of air squeezed to a pearl between the palms, floats to the enemy, bursts after 0.65 s (radius 112).
+- C, Ursus Shock: a small paw of air floats from the palm to the enemy in 1.15 s, following them, then blows up at 1.35 s (radius 130), with two impact frames, a pillar of air and eight smaller blasts.
 Not yet tested: the friend's view online.
