@@ -373,18 +373,29 @@
     }
     g.flush();
   }
-  // Yanagi Mochi: loading, both forearms are liquid mochi drawn back. Then the rain of punches, each arm one stretched block of Haki with a fist, then both at once
+  // a donut of mochi floating in the air: nearly facing us, a little turned the way a, so that its hole is plain to see. near = only the side behind the hole, which goes over the arm that comes out
+  function donut(g, x, y, a, k, near) {
+    const c = Math.cos(a), s = Math.sin(a), rx = 20 * k, ry = 26 * k, R = Math.ceil(Math.max(rx, ry) / 2) + 2;
+    const at = (i, j) => { const dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, u = dx * c + dy * s, v = dy * c - dx * s; return [u, v, Math.hypot(u / rx, v / ry)]; };
+    const inside = (i, j) => { const [u, , r] = at(i, j); return !(near && u > -2) && r <= 1 && r > .42; };
+    for (let j = Math.floor(y / 2) - R; j <= Math.floor(y / 2) + R; j++) for (let i = Math.floor(x / 2) - R; i <= Math.floor(x / 2) + R; i++) {
+      if (!inside(i, j)) continue;
+      const [, , r] = at(i, j), dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, out = (ii, jj) => { const q = at(ii, jj)[2]; return q > 1 || q <= .42; }, edge = out(i - 1, j) || out(i + 1, j) || out(i, j - 1) || out(i, j + 1);
+      const toast = r > .58 + Math.sin(Math.atan2(dy, dx) * 7) * .05 && r < .84; // the ring of it that has been over the fire
+      let col = r > .86 && dy < -ry * .3 ? TONE[0] : dy > ry * .45 || r < .54 && dy < 0 ? TONE[2] : TONE[1];
+      if (toast) col = (i * 3 + j * 5) % 11 === 0 ? CRUST[0] : (i + j * 3) % 7 === 0 ? CRUST[2] : CRUST[1];
+      if (edge) col = TONE[3];
+      g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+  }
+  // Yanagi Mochi: loading, two donuts of mochi open behind the pirate, high up, and liquid mochi wells out of them. Then the rain of punches out of their holes, then both at once
   function yanagi(ctx, p, look, o, fx) {
     const m = p.move, X = even(p.x), Y = even(p.y), face = p.face, c = Math.cos(face), sn = Math.sin(face), C = window.CHUNK;
-    const pulled = { ...o, pull: { R: 1, L: 1 } }, holds = !bare(look.weapon), gun = !!(p.wb.prof && p.wb.prof.ranged);
-    const toScreen = (R, x, y) => [X + ((R.flip ? 48 - x : x) - 24) * R.big, Y + (y - 61) * R.big];
-    // the weapon is read off a first painting, then the pirate is painted with empty hands (it rides on the fists of the right arm)
-    let held = [], grip = null;
-    if (holds && C) { const R = window.PX.paint(look, pulled), L = C.last; if (L) { const dual = /katana2|katana3|daggers/.test(look.weapon), near = (q) => !dual || !L.l || Math.hypot(q[0] - L.r[0], q[1] - L.r[1]) <= Math.hypot(q[0] - L.l[0], q[1] - L.l[1]) + 2; grip = toScreen(R, L.r[0], L.r[1]); held = L.held.filter(near).map(([x, y, col]) => { const [sx, sy] = toScreen(R, R.flip ? x + 2 : x, y); return [sx, sy, col]; }); } }
-    const R = window.PX.paint(holds ? emptyHanded(look) : look, pulled), at = C && C.last ? [C.last.r, C.last.l] : [R.hand.r, R.hand.l];
-    const sh = { 1: toScreen(R, at[0][0], at[0][1]), [-1]: toScreen(R, at[1][0], at[1][1]) }; // the shoulders: 1 right, -1 left
+    const R = window.PX.paint(look, o);
+    // the two donuts: 1 the right arm's, -1 the left one's. To the sides when the blows go up or down the screen, one above the other when they go across
+    const sh = {}; for (const side of [1, -1]) sh[side] = [even(X - c * 30 - sn * side * 42), even(Y - 58 - sn * 16 + Math.abs(c) * side * 24)];
     const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
-    const T = p.t - m.wu, gone = BIG.at + BIG.held, back = Math.max(0, Math.min(1, (T - gone) / Math.max(.05, m.act + m.rec - gone))), behind = sn < -.3;
+    const T = p.t - m.wu, gone = BIG.at + BIG.held, back = Math.max(0, Math.min(1, (T - gone) / Math.max(.05, m.act + m.rec - gone)));
     const q = { x: p.x, y: p.y, a: face };
     // where a fist is when it is d of the way to (share of half, share of r)
     const to = (side, off, far, d) => { const [sx, sy] = sh[side], [x, y] = footAt(q, off, far); return [sx + (x - sn * side * 6 - sx) * d, sy + (y - CHEST + c * side * 6 - sy) * d]; };
@@ -396,16 +407,17 @@
       if (part !== 'fist') whip(g, sx, sy, bx, by, ex - Math.cos(a) * size, ey - Math.sin(a) * size, r, p.t);
       if (part === 'block') return;
       hand(g, ex, ey, a, size);
-      if (holds && side === 1) { const hx = ex + Math.cos(a) * (size + 2), hy = ey + Math.sin(a) * (size + 2); if (held.length) carried(g, held, grip[0], grip[1], hx, hy, a); else plain(g, look.weapon, gun, hx, hy, a); }
       if (fly) { const d = Math.hypot(ex - sx, ey - sy) || 1, ux = (ex - sx) / d, uy = (ey - sy) / d; for (const n of [-1, 1]) for (let k = 14; k < 40; k += 2) { g.fillStyle = k < 22 ? GLOW[0] : GLOW[1]; g.fillRect(even(ex - ux * k - uy * n * (size + 3)), even(ey - uy * k + ux * n * (size + 3)), 2, 2); } } // torn air beside one that is on its way
     };
     const arms = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
-      if (T < 0 || back > .7) { // soft: a heavy mass of it on each arm, drawn back
+      const open = Math.max(0, T < 0 ? Math.min(1, p.t / (m.wu * .6)) : 1 - Math.max(0, back - .6) / .4) * (1 + Math.sin(p.t * 26) * .04), turn = Math.atan2(sn, c);
+      for (const side of [-1, 1]) if (open > .1) donut(g, sh[side][0], sh[side][1], turn, .85 * open);
+      if (T < 0 || back > .7) { // soft: it wells out of the holes
         const k = T < 0 ? Math.min(1, p.t / m.wu) : 1 - back;
         for (const side of [-1, 1]) {
-          const [sx, sy] = sh[side], ex = sx - c * 16 * k - sn * side * 16 * k, ey = sy - 6 * k - sn * 8 * k + c * side * 6 * k;
-          liquid(g, sx, sy, ex, ey, 5 + 9 * k, p.t + side, p.y - 2);
+          const [sx, sy] = sh[side], ex = sx + c * 12 * k, ey = sy + sn * 10 * k;
+          if (k > .15) liquid(g, sx, sy, ex, ey, 3 + 9 * k, p.t + side, p.y - 2);
           if (T < 0 && k > .68) { for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 22, Math.floor(p.t * 16) + i); twinkle(g, ex - 6, ey - 8, 10); }
         }
       } else if (T < BIG.rise) {
@@ -426,13 +438,14 @@
       } else { // the finish: both cocked far back, then both at once
         for (const side of sn < 0 ? [1, -1] : [-1, 1]) {
           const [sx, sy] = sh[side];
-          if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / (BIG.go - BIG.rise)), e = Math.sin(k * Math.PI / 2), ex = sx - c * 26 * e - sn * side * 18 * e, ey = sy - 12 * e - sn * 12 * e + c * side * 6 * e; arm(g, side, ex, ey, 9 + 7 * e, 7, false, null, side * 22 * Math.sin(k * Math.PI), -10 * e); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
+          if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / (BIG.go - BIG.rise)), e = Math.sin(k * Math.PI / 2), ex = sx + c * (10 + 8 * e), ey = sy + sn * (8 + 8 * e); arm(g, side, ex, ey, 9 + 7 * e, 7, false, null, side * 6 * Math.sin(k * Math.PI)); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
           else { const x = Math.min(1, (T - BIG.go) / (BIG.at - BIG.go)), after = Math.max(0, T - BIG.at), d = (x * x + Math.sin(after * 40) * .05 * Math.exp(-after * 14)) * (1 - back * back), [ex, ey] = to(side, side * .2, BIG.far, .15 + .85 * d); arm(g, side, ex, ey, 15 - back * 6 + (after && after < .06 ? 3 : 0), 8, T < BIG.at, null, side * (30 * (1 - x) ** .7 + Math.sin(after * 45) * 12 * Math.exp(-after * 12)), back * 18); }
         }
       }
+      for (const side of [-1, 1]) if (open > .1) donut(g, sh[side][0], sh[side][1], turn, .85 * open, true);
       g.flush(); ctx.globalAlpha = was;
     };
-    if (behind) { arms(); pirate(); } else { pirate(); ON_TOP.push(arms); }
+    pirate(); ON_TOP.push(arms);
     return true;
   }
   // thrown down by the third stomp: they go over onto their back and lie there, dust round them
@@ -539,16 +552,16 @@
   // Z: the arm is loaded far back while it swells, the body sinks over it, then everything goes behind the shot
   const loaded = { r, l: [7, 2] }, fired = { r, l: [-7, 6] }, shot = [[0, { r, l: [2, 8] }], [.55, { ...loaded, lean: -4, crouch: 3, wide: 6 }], [1, { ...loaded, lean: -6, crouch: 4, wide: 7 }], [1.3, { ...fired, lean: 8, crouch: 3, wide: 8 }], [2.15, { ...fired, lean: 7, crouch: 3, wide: 7 }], [3, { r, l: [2, 8] }]];
 
-  // X: both arms (drawn here, so the hands stay at the shoulders), the weight thrown from one side to the other with the barrage, back for the finish and everything into it
-  const both = { r, l: [0, 1], wide: 5, crouch: 2 }, stomper = [[0, { r, l: [2, 8] }], [.7, { ...both, lean: -4, crouch: 3 }], [1, { ...both, lean: -5, crouch: 3 }],
-    ...Array.from({ length: 10 }, (_, i) => [1.06 + i * .065, { ...both, lean: i % 2 ? 2 : 6, crouch: i % 2 ? 2 : 3 }]),
-    [1.72, { ...both, lean: -7, crouch: 3 }], [1.78, { ...both, lean: -8, crouch: 3 }], [1.87, { ...both, lean: 9, crouch: 4, wide: 8 }], [2.3, { ...both, lean: 8, crouch: 3, wide: 7 }], [3, { r, l: [2, 8] }]];
+  // X: the pirate punches, one arm and the other, at the donuts' pace; back for the finish and everything into it
+  const one = { r: [9, 0], l: [1, 4], wide: 5, crouch: 2 }, two = { r: [1, 4], l: [9, 0], wide: 5, crouch: 2 }, cock = { r: [-2, 2], l: [-2, 2], wide: 6, crouch: 3 }, shove = { r: [10, 0], l: [9, 1], wide: 8, crouch: 4 }, stomper = [[0, { r: [3, 6], l: [2, 8] }], [.7, { ...cock, lean: -3 }], [1, { ...cock, lean: -4 }],
+    ...Array.from({ length: 10 }, (_, i) => [1.05 + i * .065, { ...(i % 2 ? two : one), lean: i % 2 ? 2 : 4 }]),
+    [1.72, { ...cock, lean: -7 }], [1.78, { ...cock, lean: -8 }], [1.87, { ...shove, lean: 8 }], [2.3, { ...shove, lean: 7 }], [3, { r: [3, 6], l: [2, 8] }]];
 
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
       moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into one long block with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
-        K.move('Yanagi Mochi', 'Both forearms turn to mochi and, set hard under Haki, punch like a Gatling all over a fan in front of you, then both fists together. Three blows count; the last is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, 1.2, .35], 32, 16, 12, { knock: 0, jetBlow: 1 })] },
+        K.move('Yanagi Mochi', 'Two donuts of mochi open behind you and your fists, set hard under Haki, punch out of them like a Gatling all over a fan in front of you, then both fists together. Three blows count; the last is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, 1.2, .35], 32, 16, 12, { knock: 0, jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     status: { mochidown: downed }, // flat on their back after the third stomp; strong enemies are never thrown down
     casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper },
