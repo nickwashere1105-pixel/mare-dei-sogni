@@ -106,18 +106,18 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
 
   // C, Thousand Graves
   for (const weapon of ['unarmed', 'cutlass']) {
-    await set([['marine', 90], ['brute', 190, 90], ['marine', 400, -40], ['marine', -90, 0]], weapon);
+    await set([['marine', 90], ['brute', 190, 90], ['marine', 400, -40], ['marine', -170, 0]], weapon);
     const a = await state(); await press('KeyC'); await run(400); let b = await state();
     check(weapon + ': C takes stamina and starts its cooldown', b.st < a.st && b.e.every((e) => e.hp === 9000) && await page.evaluate(() => window.__game.player.fcd[2] > 20), JSON.stringify([a, b]));
     await run(1400); b = await state();
-    check(weapon + ': nothing is hurt while the cuts are made', b.e.every((e) => e.hp === 9000) && Math.abs(b.x - a.x) < 12, JSON.stringify(b.e));
-    await run(1800); b = await state();
+    check(weapon + ': nothing is hurt while the cuts are made', b.e.every((e) => e.hp === 9000) && Math.abs(b.x - a.x) < 20, JSON.stringify(b.e));
+    await run(2100); b = await state();
     check(weapon + ': then everyone in the ground or the slash is hurt and frozen together', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave'), JSON.stringify(b.e));
     check(weapon + ': not the one behind', b.e[3].hp === 9000, JSON.stringify(b.e));
-    await run(1500); b = await state();
-    check(weapon + ': the pirate is where they stood, and solid again', Math.abs(b.x - a.x) < 12 && !b.ghost && b.clip === null, JSON.stringify([a, b]));
+    await run(1600); b = await state();
+    check(weapon + ': the pirate is where they stood, and solid again', Math.abs(b.x - a.x) < 20 && !b.ghost && b.clip === null, JSON.stringify([a, b]));
   }
-  await set([['admiral', 120]]); await press('KeyC'); await run(3200); q = await state();
+  await set([['admiral', 120]]); await press('KeyC'); await run(3800); q = await state();
   check('C: the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));

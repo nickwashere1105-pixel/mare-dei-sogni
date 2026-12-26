@@ -21,7 +21,7 @@
   const GAL = { reach: 200, most: 6, past: 30, leg: .11, free: 160, beat: .46, width: 24 };
   // C, Underworld Stampede: the pirate becomes the dead horse and tramples straight ahead. dist = the road, half = half its width
   // C: `dashes` flashes over an ellipse `area` wide, its middle `ahead` of the pirate, then one slash that goes `dist` and reaches `half` to each side
-  const REAP = { ahead: 150, area: 185, dashes: 12, dash: .095, wind: .4, fly: .5, dist: 440, half: 140 };
+  const REAP = { ahead: 210, area: 300, dashes: 26, dash: .052, wind: .4, fly: .55, dist: 660, half: 200 };
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
     if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
@@ -127,7 +127,7 @@
     if (mv.boom) return;
     const t = p.t - mv.wu;
     p.invuln = max(p.invuln, .1); p.ghost = true; p.bkRun = 1;
-    if (mv.step < REAP.dashes && t > mv.step * REAP.dash) { mv.step++; W.noise(.09, .15, 3200 + mv.step * 160); W.tone(880 + mv.step * 55, .08, 'square', .045, -500); W.shake(5); }
+    if (mv.step < REAP.dashes && t > mv.step * REAP.dash) { mv.step++; W.noise(.06, .13, 3200 + mv.step * 90); W.tone(880 + mv.step * 30, .05, 'square', .04, -500); W.shake(mv.step % 3 ? 4 : 7); }
     if (t > flashEnd && !mv.draw) { mv.draw = 1; W.tone(120, REAP.wind, 'sawtooth', .1, 420); W.noise(REAP.wind, .08, 900); }
     const gone = REAP.dist * clamp((t - slashAt) / REAP.fly, 0, 1);
     if (t > slashAt && !mv.sent) { mv.sent = 1; W.noise(.7, .3, 1800); W.tone(62, .8, 'sine', .28, -26); W.tone(1600, .4, 'sawtooth', .09, -1300); W.shake(16); W.freeze(.14); }
@@ -523,7 +523,7 @@
   const REAPS = new Map(), ROADS = [];
   // the places the pirate flashes between: the same on every screen, from nothing but where they stood and which way they faced
   function spot(R, i) {
-    const a = i * 2.4 + .5, d = REAP.area * (.45 + .55 * rnd(i + 31));
+    const a = i * 2.75 + .5, d = REAP.area * (.62 + .38 * rnd(i + 31));
     return i <= 0 || i >= REAP.dashes ? [R.x, R.y] : [R.x + cos(R.a) * REAP.ahead + cos(a) * d, R.y + sin(R.a) * REAP.ahead + sin(a) * d * .65];
   }
   // a long blade of light: dark at the edges, white in the middle, thinning to points
@@ -540,24 +540,29 @@
       const [ax, ay] = spot(R, i), [bx, by] = spot(R, i + 1), dx = bx - ax, dy = by - ay;
       // the cut: longer than the step that made it, and it stays
       const x0 = ax - dx * .14, y0 = ay - dy * .14 - 26, x1 = bx + dx * .14, y1 = by + dy * .14 - 26, grow = min(1, k * 1.6);
-      if (k < 1.8) blade(g, x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, 26 * (1 - clamp(k - .8, 0, 1) * .75));
+      if (k < 3) blade(g, x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, 34 * (1 - clamp((k - 1) / 2, 0, 1) * .8));
       else { const n = ceil(hypot(x1 - x0, y1 - y0) / 3), f = floor(now / 50); for (let j = 0; j <= n; j++) { const u = j / n; dot(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 2, 2, BONE.o); dot(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 2, (j + f * 3 + i * 7) % 17 < 3 ? FIRE[2] : FIRE[0]); } }
-      if (k < 2) flames(g, bx, by, 6, 18, 30, now, i + 61, 1 - k / 2);
-      if (k < 1) for (let j = 2; j >= 0; j--) { const u = clamp(k * 1.5 - j * .17, 0, 1); figure(g, R, ax + dx * u, ay + dy * u, j ? FIRE[j + 1] : null, [1, .55, .3][j]); }
+      // he was there: a figure still standing where he turned, the ground bursting under it
+      if (k >= 1 && k < 7 && i < REAP.dashes - 1) figure(g, R, bx, by, FIRE[k < 3 ? 1 : k < 5 ? 2 : 3], .7 * (1 - k / 7));
+      if (k >= .6 && k < 5) { const n = floor(k); flat(g, bx, by, 8 + n * 9, n < 2 ? FIRE[0] : FIRE[2], n > 2 ? 3 : 0, i); spray(g, bx, by - 6, n, 10, 6, 9, i + 5, [FROST[0], FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.8); }
+      if (k < 4) flames(g, bx, by, 6, 18, 34, now, i + 61, 1 - k / 4);
+      // streaks beside the run, torn off by the speed of it
+      if (k < 2) { const L = hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; for (let j = 0; j < 6; j++) { const off = (rnd(i * 7 + j) - .5) * 60, at = rnd(i + j * 13) * L, len = (40 + rnd(j + i) * 90) * (1 - k / 2); for (let d = 0; d < len; d += 3) dot(g, ax + ux * (at - d) - uy * off, ay - 26 + uy * (at - d) + ux * off, 2, d < len * .4 ? FROST[0] : FIRE[2]); } }
+      if (k < 1) for (let j = 4; j >= 0; j--) { const u = clamp(k * 1.5 - j * .13, 0, 1); figure(g, R, ax + dx * u, ay + dy * u, j ? FIRE[min(4, j)] : null, [1, .65, .48, .32, .2][j]); }
     }
   }
   // back where they started: a blade of ghost fire climbs over their head until it is as tall as a mast
   function raise(g, R, now) {
     const t = R.t - R.m.wu - flashEnd; if (t < 0 || t > REAP.wind) return;
-    const u = t / REAP.wind, c = cos(R.a) < 0 ? -1 : 1, h = 40 + 170 * min(1, u * 1.5);
+    const u = t / REAP.wind, c = cos(R.a) < 0 ? -1 : 1, h = 60 + 260 * min(1, u * 1.5);
     for (let i = 0; i < 3; i++) { const q = (u * 3 + i / 3) % 1; flat(g, R.x, R.y, 90 * (1 - q) + 8, q > .5 ? FIRE[0] : FIRE[2], 3, i); }
-    blade(g, R.x - c * 6, R.y - 22, R.x - c * (14 + h * .32), R.y - 22 - h, 12 + 34 * u);
+    blade(g, R.x - c * 6, R.y - 22, R.x - c * (14 + h * .32), R.y - 22 - h, 18 + 52 * u);
     flames(g, R.x - c * (10 + h * .16), R.y - 30 - h * .45, 26, 40, 60 + 60 * u, now, 71);
   }
   // the slash: a crescent taller than a house, travelling. `d` how far out its middle is
   function wave(g, R, d, fade, now) {
     const c = cos(R.a), s = sin(R.a), H = REAP.half * (.55 + .45 * min(1, d / 120)), n = ceil(H / 2);
-    for (const [back, k, col] of [[74, .35, FIRE[4]], [52, .55, FIRE[3]], [32, .8, FIRE[2]], [16, .6, FIRE[1]], [0, .42, FIRE[0]]]) {
+    for (const [back, k, col] of [[118, .5, FIRE[4]], [84, .8, FIRE[3]], [52, 1.15, FIRE[2]], [26, .86, FIRE[1]], [0, .6, FIRE[0]]]) {
       for (let i = -n; i <= n; i++) {
         const v = i / n, lat = v * H, fwd = d - v * v * H * .75 - back * .35, th = ev((64 * k * (1 - v * v) + 4) * fade) || 2;
         for (let j = 0; j < th; j += 4) { const f = fwd - back * .3 - j; dot(g, R.x + c * f - s * lat, R.y - 26 + s * f + c * lat, 6, col); }
@@ -582,8 +587,8 @@
   }
   // the sky goes dark while it lasts
   function night(g, now, W) {
-    let a = 0; for (const [, R] of REAPS) if (hypot(R.x - W.player.x, R.y - W.player.y) < 460) a = max(a, .5 * clamp((now - R.t0) / 300, 0, 1));
-    for (const q of ROADS) if (hypot(q.x - W.player.x, q.y - W.player.y) < 520) a = max(a, .5 * (1 - clamp((now - q.t0 - 700) / 600, 0, 1)));
+    let a = 0; for (const [, R] of REAPS) if (hypot(R.x - W.player.x, R.y - W.player.y) < 700) a = max(a, .5 * clamp((now - R.t0) / 300, 0, 1));
+    for (const q of ROADS) if (hypot(q.x - W.player.x, q.y - W.player.y) < 760) a = max(a, .5 * (1 - clamp((now - q.t0 - 700) / 600, 0, 1)));
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
   // follows a pirate through the move, mine or a friend's. true = the pirate is away, and is not to be drawn where they stand
