@@ -455,18 +455,15 @@
     if (w < 2 || h < 2) return;
     RAYCV.width = w; RAYCV.height = h; const q = RAYCV.getContext('2d'), img = q.createImageData(w, h), D = img.data;
     const set = (k, col, al = 255) => { D[k] = col[0]; D[k + 1] = col[1]; D[k + 2] = col[2]; D[k + 3] = al; };
-    const ring = floor(t * 260) % 30;
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const X = x0 + px + .5, Y = y0 + py + .5, u = X * c + Y * sn, v = -X * sn + Y * c; if (u < -2 || u > L + H) continue;
-      const swell = H * (1 + .16 * sin(u * .33 - t * 46) + .08 * sin(u * .91 - t * 71)) * min(1, .35 + u / 26), r = (u > L - swell ? hypot(u - (L - swell), v) : Math.abs(v)) / swell, k = (py * w + px) * 4;
-      const s1 = swell * 1.45 * sin(u * .16 - t * 34), s2 = -s1;
-      if (r < .3) set(k, RGB[0]); else if (r < .52) set(k, RGB[1]); else if (r < .78) set(k, RGB[2]); else if (r < 1) set(k, RGB[3]); else if (r < 1.14) set(k, RGB[4]);
-      else if (r < 1.9) { if ((px + py) % 2) set(k, RGB[r < 1.5 ? 2 : 3], r < 1.5 ? 215 : 150); } // the glow round it, checkered
-      // two strands of light twisting round the ray
-      if (u > 6 && u < L - 6 && (Math.abs(v - s1) < 1.3 || Math.abs(v - s2) < 1.3)) set(k, RGB[cos(u * .16 - t * 34) > 0 ? 1 : 3]);
-      // rings thrown down its length
-      const du = ((u - ring) % 30 + 30) % 30 - 15, e = hypot(du / 4, v / (swell * 1.75));
-      if (u > 12 && u < L - 8 && e > .84 && e < 1.06 && Math.abs(v) > swell * .9) set(k, RGB[du > 0 ? 1 : 2]);
+      // straight sides: it opens out of the mouth, runs true and ends round
+      const swell = H * min(1, .4 + u / 22), r = (u > L - swell ? hypot(u - (L - swell), v) : Math.abs(v)) / swell, k = (py * w + px) * 4;
+      if (r < .34) set(k, RGB[0]); else if (r < .56) set(k, RGB[1]); else if (r < .8) set(k, RGB[2]); else if (r < 1) set(k, RGB[3]); else if (r < 1.12) set(k, RGB[4]);
+      else if (r < 1.5) set(k, RGB[2], 110); // a smooth glow round it
+      // long straight streaks of light running down it, so it is seen to move
+      const run = ((u - t * 520 + (v > 0 ? 37 : 0)) % 74 + 74) % 74;
+      if (run < 34 && u > 10 && u < L - 10 && Math.abs(Math.abs(v) - swell * .66) < .7) set(k, RGB[run < 22 ? 0 : 1]);
     }
     q.putImageData(img, 0, 0); g.drawImage(RAYCV, ev(x) + x0 * 2, ev(y) + y0 * 2, w * 2, h * 2);
   }
@@ -548,19 +545,18 @@
     }
     const after = t - z.act;
     if (after < .18) {
-      const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half + 6 + max(0, 16 - t * 90)) * env * (1 + .07 * sin(now / 28));
+      const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half + 6 + max(0, 16 - t * 90)) * env * (1 + .03 * sin(now / 40));
       // the ray leaves from the mouth and ends where the rule ends
       const near = hypot(mx - M.x, my - (M.y - 18)); if (len > near + 30 && wide > 2) ray(g, mx, my, a, len - near, wide, t);
       orb(g, mx + c * 18, my + sn * 18, (24 + max(0, 24 - t * 140)) * env, z.t); crackle(g, at, step, env);
-      for (let i = 0; i < 14; i++) { const s0 = step * 17 + i * 43, along = rnd(s0) * (len - near), sd = i % 2 ? 1 : -1, x0 = mx + c * along, y0 = my + sn * along, out = wide * (1.3 + rnd(s0 + 2)); bolt(g, x0, y0, x0 + c * 24 - sn * sd * out, y0 + sn * 24 + c * sd * out, s0 + 3, 8); }
       // great forks thrown off the mouth, some of them down into the ground
-      for (let i = 0; i < 5; i++) { const s0 = step * 23 + i * 61, a0 = a + (i % 2 ? 1 : -1) * (.7 + rnd(s0) * 1.3), r0 = (46 + 44 * rnd(s0 + 1)) * env, x1 = mx + cos(a0) * r0, y1 = my + sin(a0) * r0; bolt(g, mx, my, x1, y1, s0 + 2, 13); bolt(g, x1, y1, x1 + (rnd(s0 + 3) - .5) * 40, i % 2 ? M.y + 6 : y1 + (rnd(s0 + 4) - .5) * 40, s0 + 5, 8); }
+      for (let i = 0; i < 5; i++) { const s0 = step * 23 + i * 61, a0 = a + (i % 2 ? 1 : -1) * (1.3 + rnd(s0) * 1.3), r0 = (46 + 44 * rnd(s0 + 1)) * env, x1 = mx + cos(a0) * r0, y1 = my + sin(a0) * r0; bolt(g, mx, my, x1, y1, s0 + 2, 13); bolt(g, x1, y1, x1 + (rnd(s0 + 3) - .5) * 40, i % 2 ? M.y + 6 : y1 + (rnd(s0 + 4) - .5) * 40, s0 + 5, 8); }
       // the flash and the two rings at the mouth as it goes off
       if (t < .22) { const d = floor(t / .045), R0 = 16 + d * 16; spark(g, mx, my, max(8, 52 - d * 9)); g.fillStyle = d < 2 ? RAY[0] : RAY[1]; for (let i = 0; i < 36; i++) { const b = i / 36 * PI * 2; g.fillRect(ev(mx + cos(b) * R0 * (.55 + .45 * Math.abs(sin(b - a)))), ev(my + sin(b) * R0 * (.55 + .45 * Math.abs(cos(b - a)))), d < 2 ? 4 : 2, d < 2 ? 4 : 2); } }
       // the ground torn up under it, and dust thrown out behind
       for (let i = 0; i < 26; i++) { const u = (t * (1.6 + rnd(i)) + rnd(i + 3)) % 1, along = rnd(i + 11) * (len - 130), sd = i % 2 ? 1 : -1, x = mx + c * along - sn * sd * (wide + u * 30), y = M.y + sn * along + c * sd * (wide * .5 + u * 16) - sin(u * PI) * 20; g.fillStyle = i % 3 === 0 ? RAY[2] : DARK[i % 2]; g.fillRect(ev(x), ev(y), u < .5 ? 4 : 2, u < .5 ? 4 : 2); }
       // where it strikes: a burst on everyone it bites
-      for (const e of W.enemies()) { const dx = e.x - M.x, dy = e.y - M.y, along = dx * c + dy * sn, off = Math.abs(dy * c - dx * sn); if (!e.alive || along < 0 || along > len || off > BEAM.half + e.r) continue; spark(g, e.x, e.y - 14, 14 + (step % 3) * 6); for (let i = 0; i < 3; i++) { const s0 = step * 29 + i * 11 + floor(e.x), a0 = rnd(s0) * PI * 2; bolt(g, e.x, e.y - 14, e.x + cos(a0) * 34, e.y - 14 + sin(a0) * 34, s0, 7); } }
+      for (const e of W.enemies()) { const dx = e.x - M.x, dy = e.y - M.y, along = dx * c + dy * sn, off = Math.abs(dy * c - dx * sn); if (!e.alive || along < 0 || along > len || off > BEAM.half + e.r) continue; spark(g, e.x, e.y - 14, 14 + (step % 3) * 6); }
     } else {
       // spent: the mouth smokes
       for (let i = 0; i < 9; i++) { const u = ((after - .18) * 2.4 + rnd(i)) % 1; if (after > z.rec * .7) break; g.fillStyle = i % 2 ? '#c9c3d6' : '#8d86a0'; const s0 = u < .5 ? 6 : 4; g.fillRect(ev(mx + (rnd(i + 4) - .5) * 30 + c * u * 16), ev(my - u * 34 + (rnd(i + 8) - .5) * 10), s0, s0); }
