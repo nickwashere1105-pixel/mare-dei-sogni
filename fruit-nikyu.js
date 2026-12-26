@@ -1,8 +1,8 @@
 // Mare dei Sogni: the Nikyu Nikyu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-nikyu-), through FRUITKIT.add: see docs/fruits/nikyu.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks. Z, X, C and the passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks and Z (Repel). X, C and the passive are not there yet
 'use strict';
 (() => {
-  const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
+  const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
   const ev = (v) => round(v / 2) * 2; // the world is drawn on pixels of 2 x 2
   const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
 
@@ -33,6 +33,30 @@
     if (big) { W.shake(5); W.freeze(.09); }
   }
 
+  // Z, Repel: a palm held up. Whatever strikes it meanwhile is thrown back as a greater paw of air; if nothing does, the palm lets a paw fly ahead
+  const REPEL = { open: .08, speed: 700, range: 170, half: 24, great: { range: 220, half: 36, dmg: 1.4, knock: 1.4 } };
+  function repel(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(240, .35, 'sine', .07, 420); W.noise(.3, .04, 2600); }
+    const t = p.t - mv.wu - mv.act; if (t < 0) return;
+    if (!mv.gone) { mv.gone = 1; p.hitSet = new Set(); W.tone(mv.caught ? 80 : 130, .4, 'sine', .18, -50); W.noise(.3, .16, 700); W.tone(700, .2, 'sine', .05, 500); W.shake(mv.caught ? 8 : 5); }
+    const G = mv.caught ? REPEL.great : null, range = G ? G.range : REPEL.range, half = G ? G.half : REPEL.half, front = min(range, t * REPEL.speed), c = cos(p.face), sn = sin(p.face);
+    for (const e of W.targets()) {
+      if (p.hitSet.has(e)) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn, off = abs(dy * c - dx * sn);
+      if (along < -e.r || along > front + e.r || off > half + e.r) continue;
+      p.hitSet.add(e); W.damage(e, G ? { ...mv, atk: mv.atk * G.dmg, knock: mv.knock * G.knock } : mv, p.face); W.freeze(G ? .12 : .08);
+    }
+  }
+  // a blow that lands on the raised palm: it does nothing, and goes straight back
+  function hurt(e, dmg, poise, p, W) {
+    const mv = p.move; if (p.state !== 'attack' || !mv || mv.parts !== 'nikyurepel' || mv.caught || p.t < REPEL.open || p.t > mv.wu + mv.act) return undefined;
+    mv.caught = 1; p.nkC = ((p.nkC | 0) + 1) % 1000; if (e && Number.isFinite(e.x)) p.face = atan2(e.y - p.y, e.x - p.x);
+    p.t = max(p.t, mv.wu + mv.act - .06); p.invuln = max(p.invuln, .3); // the answer comes at once
+    W.floater(p.x, p.y - 62, 'REPELLED', AIR.b, true); W.tone(1100, .18, 'square', .09, 500); W.noise(.1, .14, 3400); W.freeze(.12);
+    return 'dodged';
+  }
+  function cast(F, mv, c, mine) { return mv.parts === 'nikyurepel' ? true : false; }
+
   // the body: a palm drawn back, then pushed out flat
   const out = (a, b, x, y, lean) => ({ [a]: [x, y], [b]: [1, 5], lean, crouch: 2, wide: 5 });
   const palm = (a, b, x, y) => [[0, {}], [.55, { [a]: [-2, y + 2], [b]: [5, 4], lean: -1, crouch: 1, wide: 3 }], [1, { [a]: [-6, y], [b]: [6, 3], lean: -4, crouch: 3, wide: 4 }], [1.25, out(a, b, x, y, 5)], [2.2, out(a, b, x - 1, y, 4)], [3, {}]];
@@ -40,6 +64,7 @@
     nikyum1: palm('r', 'l', 12, 3),
     nikyum2: palm('l', 'r', 12, 3),
     nikyum3: palm('r', 'l', 12, 0),
+    nikyuz: [[0, {}], [.55, { r: [1, 5], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -1], l: [-3, 6], lean: -2, crouch: 3, wide: 6 }], [1.85, { r: [9, -1], l: [-4, 6], lean: -4, crouch: 4, wide: 6 }], [2.1, { r: [13, 2], l: [-6, 5], lean: 7, crouch: 3, wide: 8 }], [2.7, { r: [12, 2], l: [-5, 5], lean: 5, crouch: 2, wide: 7 }], [3, {}]],
     nikyum4: [[0, {}], [.5, { r: [-3, 4], l: [-3, 6], lean: -3, crouch: 3, wide: 5 }], [1, { r: [-6, 2], l: [-6, 5], lean: -6, crouch: 4, wide: 7 }], [1.2, { r: [12, 2], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.4, { r: [11, 2], l: [10, 5], lean: 5, crouch: 2, wide: 6 }], [3, {}]],
   };
 
@@ -88,10 +113,59 @@
     if (f >= 3) for (let i = 0; i < (big ? 14 : 7); i++) { const b = q.a + (rnd(i + q.seed) - .5) * 3.2, r = size * .4 + (f - 3) * (3 + 4 * rnd(i + q.seed + 9)), w = f < 5 && i % 3 === 0 ? 4 : 2; g.fillStyle = AIR.d; g.fillRect(ev(x + cos(b) * r) + 2, ev(y + sin(b) * r) + 2, w, w); g.fillStyle = i % 2 ? AIR.a : AIR.b; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r), w, w); }
   }
   
+  // ---------- Repel in pictures ----------
+  const motes = (g, x, y, n, r, col, k) => { g.fillStyle = col; for (let i = 0; i < n; i++) { const b = rnd(i + 5) * PI * 2, u = (k * (.8 + rnd(i)) + rnd(i + 31)) % 1, d = r * (1 - u); g.fillRect(ev(x + cos(b) * d), ev(y + sin(b) * d * .8), u > .5 ? 4 : 2, u > .5 ? 4 : 2); } };
+  const circle = (g, x, y, r, col, gap, turn) => { const n = max(12, round(r * 1.6)); g.fillStyle = col; for (let i = 0; i < n; i++) { if (gap && (i + turn) % gap === 0) continue; const b = i / n * PI * 2; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r), 2, 2); } };
+  // the raised palm: a great paw stands up in front of it, breathing, while the air is drawn in around it
+  function guard(g, q, now) {
+    const age = now - q.t0, k = floor(age / DRAW), pulse = k % 4 < 2 ? 0 : 2;
+    const size = [12, 22, 32, 44, 40][min(4, k)] + (k > 4 ? pulse * 2 : 0);
+    circle(g, q.x, q.y, size * .72 + 3, AIR.b, 5, k); circle(g, q.x, q.y, size * .72 + 9 - (k % 3) * 3, AIR.a, 3, k);
+    motes(g, q.x, q.y, 16, 46, AIR.d, age / 240); motes(g, q.x + 1, q.y, 12, 38, AIR.w, age / 200);
+    stamp(g, q.x, q.y, size, UP, true); stamp(g, q.x, q.y, size * .5, UP, false);
+    if (k % 5 === 0) { g.fillStyle = AIR.w; for (let i = 3; i < 10; i++) { const d = size * .4 + i * 2; g.fillRect(ev(q.x - d), ev(q.y - d), 2, 2); g.fillRect(ev(q.x + d), ev(q.y - d), 2, 2); } }
+  }
+  // the flash of a blow turned away: a star and two rings that rush outward
+  function clash(g, q, now) {
+    const f = floor((now - q.t0) / 35); if (f > 7) return;
+    if (f < 4) { const L = 18 + f * 9; for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2, long = i % 2 ? .6 : 1; for (let d = 6 + f * 5; d < L * long; d += 2) { g.fillStyle = d > L * long - 8 ? AIR.b : AIR.w; g.fillRect(ev(q.x + cos(b) * d), ev(q.y + sin(b) * d), f < 2 ? 4 : 2, f < 2 ? 4 : 2); } } }
+    circle(g, q.x, q.y, 10 + f * 9, f < 4 ? AIR.w : AIR.b, f > 3 ? 3 : 0, f); circle(g, q.x, q.y, 6 + f * 7, AIR.a, 4, f);
+  }
+  // the paw let fly: it grows as it goes, leaves rings and fainter paws behind, and bursts where it ends
+  function flight(g, q, now) {
+    const t = (now - q.t0) / 1000, range = q.great ? REPEL.great.range : REPEL.range, end = range / REPEL.speed, c = cos(q.a), s = sin(q.a), big = q.great ? 84 : 58;
+    const front = min(range, t * REPEL.speed), x = q.x + c * front, y = q.y + s * front, size = round(big * (.55 + .45 * min(1, front / 90)) / 2) * 2;
+    // rings left standing in the air along the way
+    for (let d = 30, i = 0; d < front; d += 36, i++) { const old = t - d / REPEL.speed; if (old > .2) continue; ring(g, q.x + c * d, q.y + s * d, (q.great ? 22 : 15) + old * 130, q.a, old < .07 ? AIR.w : old < .13 ? AIR.a : AIR.b); }
+    if (t < end + .06) {
+      // the air torn open behind it
+      for (let i = -3; i <= 3; i++) { const off = i * size * .15, L = min(front, 80 - abs(i) * 14 + rnd(i + floor(now / 50)) * 24); g.fillStyle = i % 2 ? AIR.a : AIR.w; for (let j = size * .45; j < size * .45 + L; j += 2) if ((floor(j / 2) + i + floor(now / 40)) % 6) g.fillRect(ev(x - c * j - s * off), ev(y - s * j + c * off), 2, 2); }
+      for (const [back, k] of [[64, .42], [36, .66]]) if (front > back) stamp(g, x - c * back, y - s * back, round(size * k / 2) * 2, UP, true);
+      stamp(g, x, y, size, UP, false);
+      circle(g, x, y, size * .68 + (floor(now / 40) % 2) * 3, AIR.a, 3, floor(now / 40));
+    } else {
+      const f = floor((t - end - .06) / .045); if (f > 6) return;
+      if (f < 4) stamp(g, x, y, size + f * 8, UP, true);
+      circle(g, x, y, size * .7 + f * 10, f < 3 ? AIR.w : AIR.b, f > 2 ? 3 : 0, f);
+      for (let i = 0; i < (q.great ? 30 : 18); i++) { const b = rnd(i + 3) * PI * 2, r = size * .4 + f * (5 + 6 * rnd(i + 17)), w = f < 3 && i % 3 === 0 ? 4 : 2; g.fillStyle = AIR.d; g.fillRect(ev(x + cos(b) * r) + 2, ev(y + sin(b) * r) + 2, w, w); g.fillStyle = i % 2 ? AIR.a : AIR.b; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r), w, w); }
+    }
+  }
+  const GUARDS = new Map(), SHOTS = [], CLASHES = [];
+  function stance(p, m, o, now, me) {
+    let G = GUARDS.get(p);
+    if (!G || G.m !== m || p.t < G.t - .1) GUARDS.set(p, G = { m, t0: now, fk: me ? p.nkC | 0 : (p.fk && p.fk[0]) | 0, great: false, shot: false, x: 0, y: 0 });
+    G.t = p.t; G.seen = now; G.o = o;
+    const c = cos(p.face), s = sin(p.face); G.x = p.x + c * 24; G.y = p.y - 24 + s * 18;
+    const n = me ? p.nkC | 0 : (p.fk && p.fk[0]) | 0;
+    if (n !== G.fk) { G.fk = n; G.great = true; CLASHES.push({ x: G.x, y: G.y, t0: now }); }
+    if (!G.shot && p.t >= m.wu + m.act) { G.shot = true; SHOTS.push({ p, x: p.x + c * 18, y: p.y - 24 + s * 12, a: p.face, great: G.great, t0: now, floor: p.y }); }
+  }
+
   // ================= the body: where the hands are, and when a blow lets go =================
   const SEEN = new WeakMap(); // pirate -> the blow last answered
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'nikyu' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
+    if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuz') { stance(p, m, o, now, me); return false; }
     if (!on || p.state !== 'attack' || !m || !(/^cast:nikyum/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
     const weapon = !/^cast:nikyum/.test(clip), big = weapon ? m.nk4 || (!me && m.c > 0 && m.c % 4 === 0) : clip === 'cast:nikyum4';
@@ -107,18 +181,25 @@
   function things(add, g, now) {
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > LIFE || now < BURSTS[i].t0) BURSTS.splice(i, 1);
     for (const q of BURSTS) add(q.floor + (sin(q.a) > -.3 ? 64 : -1), () => burst(g, q, now));
+    // the palm's guard lasts while the gesture does
+    for (const [p, G] of GUARDS) { if (p.state !== 'attack' || now - G.seen > 200) { GUARDS.delete(p); continue; } if (!G.shot) add(p.y + (sin(p.face) > -.3 ? 40 : -1), () => guard(g, G, now)); }
+    for (let i = SHOTS.length - 1; i >= 0; i--) if (now - SHOTS[i].t0 > 700 || now < SHOTS[i].t0) SHOTS.splice(i, 1);
+    for (const q of SHOTS) add(q.floor + (sin(q.a) > -.3 ? 90 : -1), () => flight(g, q, now));
+    for (let i = CLASHES.length - 1; i >= 0; i--) if (now - CLASHES[i].t0 > 300 || now < CLASHES[i].t0) CLASHES.splice(i, 1);
+    for (const q of CLASHES) add(q.y + 200, () => clash(g, q, now));
   }
 
   K.add({
     id: 'nikyu',
     fruit: {
-      name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility', off: true, moves: [],
+      name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility', off: true,
+      moves: [K.move('Repel', 'You raise a palm. A blow that meets it does nothing to you and goes back as a great paw of air. If nothing meets it, a paw of air flies ahead.', 'nikyuz', 190, [.2, .45, .4], 22, 60, 7, { parts: 'nikyurepel', short: 'Repel', icon: 'nikyu_repel', knock: 100, radius: 0 })],
       passive: 'Paw pads grow on your palms: what they touch is pushed away.', desc: 'A rose-coloured fruit that nothing seems able to rest on.',
     },
-    icons: { fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
-    casts, attack, veto, deal, hit, body, things,
+    icons: { nikyu_repel: ['.ss.s.ss.', 'ss.sss.ss', '.........', '..sssss..', '.sSSSSSs.', 'sSSSSSSSs', 'sSSSSSSSs', '.sSSSSSs.', '..sssss..'], fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
+    casts, attack, veto, deal, hit, hurt, cast, run: { 'cast:nikyuz': repel }, pack: (p) => [p.nkC | 0], body, things,
     style: 'Paw Strikes',
-    reset: (p) => { for (let i = BURSTS.length - 1; i >= 0; i--) if (BURSTS[i].p === p) BURSTS.splice(i, 1); }, leave: () => { BURSTS.length = 0; },
-    _: { BURSTS },
+    reset: (p) => { GUARDS.delete(p); for (const L of [BURSTS, SHOTS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); }, leave: () => { GUARDS.clear(); BURSTS.length = 0; SHOTS.length = 0; CLASHES.length = 0; },
+    _: { BURSTS, SHOTS, GUARDS, CLASHES },
   });
 })();

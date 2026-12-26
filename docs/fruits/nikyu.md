@@ -15,5 +15,6 @@ Each move is shown to Nick as a film before the next.
 
 ## Built
 - M1 (bare hands). With a weapon, every fourth blow lets out a paw of air (30% more damage, double knockback).
+- Z, Repel: a raised palm from 0.08 s to 0.65 s. A blow that meets it does nothing and goes back as a greater paw (40% more damage, further and wider); otherwise a paw flies ahead. 190 damage, 7 s.
 
 Not yet tested: the friend's view online.
