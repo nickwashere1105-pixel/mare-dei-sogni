@@ -611,7 +611,7 @@
   K.add({
     id: 'hie',
     fruit: {
-      name: 'Hie Hie no Mi', type: 'Logia', rarity: 'epic', color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', off: true, moves: [partisan, iceTime, iceAge],
+      name: 'Hie Hie no Mi', type: 'Logia', rarity: 'epic', color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', moves: [partisan, iceTime, iceAge],
       passive: 'The sea freezes under your feet, so you can walk on it. Enemies who come close move slower.', desc: 'A pale fruit covered in hoarfrost that never melts.',
     },
     icons: { fruit_hie: window.PX && window.PX.ICONS.fruit },

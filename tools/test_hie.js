@@ -28,7 +28,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await page.evaluate(() => window.__game.player.x -= 60);
   await fight([['brute', 70]]);
   const F = await page.evaluate(() => { const f = window.COMBAT.FRUITS.hie; return { name: f.name, off: f.off, move: f.moves[0].name }; });
-  check('it is the Hie Hie, with Ice Block: Partisan, and only in the test chest', F.name === 'Hie Hie no Mi' && F.move === 'Ice Block: Partisan' && F.off, JSON.stringify(F));
+  check('it is the Hie Hie, with Ice Block: Partisan, and it drops in the normal game', F.name === 'Hie Hie no Mi' && F.move === 'Ice Block: Partisan' && !F.off, JSON.stringify(F));
   const st = (await look()).st; await press('KeyZ');
   let q = await look(); check('Z takes stamina and starts its cooldown', q.st < st && q.cd > 5 && q.clip === 'cast:hie_partisan', JSON.stringify(q));
   await run(900); q = await look();

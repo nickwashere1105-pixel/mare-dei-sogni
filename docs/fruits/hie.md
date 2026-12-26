@@ -1,6 +1,6 @@
 # Hie Hie no Mi (Aokiji)
 
-**Files:** `fruit-hie.js`, `tools/test_hie.js`. **Registered with** `fruit:`, `off: true` until finished.
+**Files:** `fruit-hie.js`, `tools/test_hie.js`. **Registered with** `fruit:`, drops like the other fruits.
 
 **Identity:** ice. Control first, damage second; can cross water; weak to being rushed during long casts.
 
