@@ -1,6 +1,6 @@
 # Jiki Jiki no Mi (Eustass Kid)
 
-**Files:** `fruit-jiki.js` (and `fruit-jiki-art.js` if needed), `tools/test_jiki.js`. **Register with** `fruit:`, `off: true` until finished.
+**Files:** `fruit-jiki.js` (and `fruit-jiki-art.js` if needed), `tools/test_jiki.js`. **Register with** `fruit:`, Finished: it drops in the normal game like the other fruits of its rarity (epic).
 **Waits for:** the shared fruit change. **Needs:** nothing else.
 
 **Identity:** magnetism. Gathers metal and builds with it. Strong at mid range and against armed enemies, slow to set up, weak when rushed with nothing gathered.

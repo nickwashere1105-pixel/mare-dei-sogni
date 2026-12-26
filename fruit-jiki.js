@@ -689,7 +689,7 @@
   K.add({
     id: 'jiki',
     fruit: {
-      name: 'Jiki Jiki no Mi', type: 'Paramecia', rarity: 'epic', color: '#3fd8c8', dark: '#1d5a66', role: 'Metal and magnetism', off: true,
+      name: 'Jiki Jiki no Mi', type: 'Paramecia', rarity: 'epic', color: '#3fd8c8', dark: '#1d5a66', role: 'Metal and magnetism',
       passive: 'Scrap armour: metal torn from crates, barrels and armed foes hovers behind you, up to 5 pieces. Each takes 3% off what hits you and adds 2% to Z, X and C. A blow knocks one off.', desc: 'A grey-green fruit that nails and coins cling to. Metal comes when you call it.',
       moves: [K.move('Repel', 'You drag the metal around you in front of your hand and throw it all out in a fan. It pushes back whoever it reaches.', 'jikiz', 200, [.4, .25, .35], 22, 60, 7, { parts: 'jikirepel', short: 'Repel', icon: 'jiki_repel', knock: 100, radius: 0 }),
         K.move('Punk Gibson', 'Scrap builds itself into a great arm that swipes across in front of you. It hits everyone it passes over and carries the weak ones off with it.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Gibson', icon: 'jiki_arm', knock: 40, radius: 0 }),
