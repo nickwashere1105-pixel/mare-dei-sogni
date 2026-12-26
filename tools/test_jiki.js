@@ -60,7 +60,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   await fresh(); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.__game.enemies[0]; e.x = p.x - 90; });
   const behind = await ev(() => window.__game.enemies[0].hp); await page.keyboard.down('KeyZ'); await wait(80); await page.keyboard.up('KeyZ'); await wait(1300);
   check('it does not hit behind', (await ev(() => window.__game.enemies[0].hp)) === behind);
-  // X, Scrap Colossus. A Marine is weak and gets dragged in, a Captain is not
+  // X, Punk Gibson. A Marine is weak and gets dragged in, a Captain is not
   const gib = async (kind, weapon) => {
     await ev((w) => window.__game.equip(w), weapon); await wait(300); await fresh();
     await ev((k) => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn(k, p.x + 85, p.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000, speed: 0 }; e.hp = e.maxHp = 9000; }, kind);
@@ -73,7 +73,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   };
   for (const weapon of ['unarmed', 'cutlass']) {
     const weak = await gib('marine', weapon), strong = await gib('brute', weapon);
-    check(weapon + ': Scrap Colossus hits far ahead', weak.now.hp < weak.was.hp && strong.now.hp < strong.was.hp, JSON.stringify([weak, strong]));
+    check(weapon + ': Punk Gibson hits far ahead', weak.now.hp < weak.was.hp && strong.now.hp < strong.was.hp, JSON.stringify([weak, strong]));
     check(weapon + ': a Marine is dragged closer', weak.far - weak.now.gap > 14 && weak.now.gap > 14, JSON.stringify(weak));
     check(weapon + ': a Captain is not', strong.far - strong.now.gap < 6, JSON.stringify(strong));
     check(weapon + ': and it has to cool down', strong.now.cd > 8 && strong.now.state === 'move', JSON.stringify(strong.now));

@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Jiki Jiki no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-jiki-), through FRUITKIT.add: see docs/fruits/jiki.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel) and X (Scrap Colossus). C and the passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel) and X (Punk Gibson). C and the passive are not there yet
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, hypot, floor, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -46,7 +46,7 @@
       p.hitSet.add(e); W.damage(e, mv, Math.atan2(dy, dx));
     }
   }
-  // X, Scrap Colossus: a great arm of loose scrap comes together, punches, and on the way back drags the weak ones in
+  // X, Punk Gibson: a great arm of loose scrap comes together, punches, and on the way back drags the weak ones in
   const GIB = { reach: 105, half: 22, out: .12, yank: .2, pull: 120 };
   function gibson(p, mv, dt, W) {
     if (p.t >= .05 && !mv.hum) { mv.hum = 1; W.tone(60, .55, 'sawtooth', .06, 150); W.noise(.4, .06, 1400); }
@@ -196,7 +196,7 @@
 
   // ================= the great arm: one machine made of ship's scrap, each part drawn clean =================
   // [light, middle, shade, edge] of each material
-  const STEEL = ['#f4f7fa', '#c3ccd9', '#8f9aad', '#4c566b'], IRON = ['#a7b1c2', '#727d92', '#515a6f', '#2b3145'], BRASS = ['#ffe79a', '#e8bc48', '#b07e1c', '#704c0a'], WOOD = ['#d59a5c', '#a96c36', '#7c4a22', '#48280f'], GLASS = ['#d4fff6', '#3fd8c8', '#1f9486', '#10584f'];
+  const STEEL = ['#f4f7fa', '#c3ccd9', '#8f9aad', '#4c566b'], IRON = ['#a7b1c2', '#727d92', '#515a6f', '#2b3145'], BRASS = ['#ffe79a', '#e8bc48', '#b07e1c', '#704c0a'], WOOD = ['#d59a5c', '#a96c36', '#7c4a22', '#48280f'], RUST = ['#e0905a', '#b35f34', '#83391f', '#4a1d10'], COPPER = ['#ffc7a0', '#dd8a5c', '#a8563a', '#66291c'], GLASS = ['#d4fff6', '#3fd8c8', '#1f9486', '#10584f'];
   // shapes, in the arm's own measure: u = art pixels from the shoulder toward the fist, v = across it (down = positive)
   const box = (u0, u1, v0, v1, r = 2) => ({ b: [u0, u1, v0, v1], in: (u, v) => { if (u < u0 || u > u1 || v < v0 || v > v1) return false; const du = max(u0 + r - u, u - (u1 - r), 0), dv = max(v0 + r - v, v - (v1 - r), 0); return du * du + dv * dv <= r * r + .3; } });
   const disc = (cu, cv, r, hole = 0) => ({ b: [cu - r, cu + r, cv - r, cv + r], in: (u, v) => { const d = hypot(u - cu, v - cv); return d <= r && d >= hole; } });
@@ -207,8 +207,16 @@
   // It has to read as an arm: a small shoulder, a thin upper arm of open rods, an elbow, a forearm that widens to the wrist, a closed fist
   function machine(L) {
     const E = max(10, round(L * .37)), P = [], add = (...q) => P.push(q), W = L - E;
+    // junk bolted on behind the rest: a saw blade and a broken cutlass standing up off the forearm, an anchor under the elbow
+    add({ b: [E - 5, E + 13, -23, -5], in: (u, v) => { const du = u - E - 4, dv = v + 14, d = hypot(du, dv), t = ((Math.atan2(dv, du) / (PI * 2) * 11) % 1 + 1) % 1; return d <= 6.5 + t * 2.6; } }, STEEL, [[disc(E + 4, -14, 3.4), RUST], [disc(E + 4, -14, 1.2), STEEL]]);
+    add(poly([[L - 6, -10], [L - 9, -23], [L - 12, -27], [L - 5, -24], [L - 2, -11]]), STEEL);
+    add(tube([[E + 1, 7], [E + 1, 19]], 1.6), RUST);
+    add(tube([[E - 6, 15], [E - 3, 19], [E + 1, 20], [E + 5, 19], [E + 8, 15]], 1.8), RUST);
+    add(tube([[E - 3, 11], [E + 5, 11]], 1.3), BRASS);
     // upper arm: two polished rods with daylight between them
     for (const v of [-5, 2]) add(box(2, E, v, v + 3, 1), STEEL);
+    // a little smoke stack off some galley stove, on the shoulder
+    add(box(-3, 2, -15, -7, 1), RUST, [[box(-4, 3, -15, -12.5, 0), IRON]]);
     // a hose arching from the shoulder down into the forearm
     add(tube([[0, -8], [E * .45, -13], [E + 2, -13], [E + W * .4, -8]], 1.7), IRON);
     // shoulder: a capstan drum with one brass hoop
@@ -220,12 +228,20 @@
     // an armour plate along the top of it
     add(poly([[E + 9, -10], [L - 7, -13], [L - 6, -5], [E + 9, -3]]), STEEL, [[disc(E + 12, -6.5, 1), BRASS], [disc(L - 9, -8, 1), BRASS]]);
     if (W > 16) add(disc(E + W * .5, 2, 4.2), BRASS, [[disc(E + W * .5, 2, 2.6), GLASS]]);
+    // a chain slung under the forearm, a copper pipe with two joints, a rusty patch and its bolts
+    const links = []; for (let u = E + 4; u < L - 4; u += 4.5) links.push(u);
+    add({ b: [E + 2, L, 12, 22], in: (u, v) => links.some((q, i) => { const w = i % 2 ? [3.2, 1.3] : [2.9, 2.9], d = hypot((u - q - 1) / w[0], (v - 16 - sin((q - E) / W * PI) * 2) / w[1]); return d <= 1 && (i % 2 || d >= .42); }) }, IRON);
+    add(tube([[E + 3, 6], [E + 7, 11], [L - 6, 12.5], [L - 1, 10]], 1.7), COPPER, [[box(E + 9, E + 11, 7, 16, 0), BRASS]]);
+    add(poly([[L - 13, -13], [L - 6, -14], [L - 5, -8], [L - 12, -7]]), RUST, [[disc(L - 11.5, -11.5, .9), STEEL], [disc(L - 7, -12, .9), STEEL], [disc(L - 7, -9.5, .9), STEEL]]);
     // wrist collar
     add(box(L - 2, L + 2, -11, 11, 2), BRASS);
     // the back of the hand, with a pressure gauge
     add(box(L + 2, L + 12, -13, 13, 3), STEEL, [[disc(L + 6.5, -4, 3.6), IRON], [disc(L + 6.5, -4, 2.4), ['#ffffff', '#eef2f6', '#dbe2ea', '#4c566b']], [tube([[L + 6.5, -4], [L + 8, -5.5]], .6), ['#c0392b', '#c0392b', '#c0392b', '#7a1e1a']]]);
     // four knuckles closed tight, each finger curled under
     for (const v of [-15, -8, -1, 6]) add(box(L + 10, L + 19, v, v + 8, 3.5), STEEL, [[box(L + 15, L + 19, v, v + 8, 0), IRON]]);
+    // bolts driven through the knuckles, a second cog on the wrist and a copper band round the thumb
+    for (const v of [-11, -4, 3, 10]) add(poly([[L + 18, v - 2], [L + 21, v - 1], [L + 23, v], [L + 21, v + 1], [L + 18, v + 2]]), IRON);
+    add({ b: [L - 4, L + 8, 6, 18], in: (u, v) => { const du = u - L - 2, dv = v - 12, d = hypot(du, dv); return d <= 4.2 || (d <= 6 && cos(Math.atan2(dv, du) * 7) > .2); } }, COPPER, [[disc(L + 2, 12, 1.8), IRON]]);
     // the thumb, folded across the front
     add(tube([[L + 3, 10], [L + 10, 11], [L + 15, 6]], 3.6), STEEL, [[disc(L + 10, 11, 1.2), BRASS]]);
     return P;
@@ -248,15 +264,17 @@
     }
     q = { cv, x: x0 * 2, y: y0 * 2, mid: [((u0 + u1) / 2 * c - (v0 + v1) / 2 * flip * sn) * 2, ((u0 + u1) / 2 * sn + (v0 + v1) / 2 * flip * c) * 2] }; PARTS.set(id, q); return q;
   }
-  const ARMLEN = { back: 20, out: 42, home: 24 };
+  const ARMLEN = { back: 18, out: 34, home: 22 };
   function arm(g, M, now) {
     const z = M.z, k = ((round(z.a / (PI * 2) * 32) % 32) + 32) % 32, a = k / 32 * PI * 2, c = cos(a), sn = sin(a), t = z.t - z.wu;
     const fall = M.drop ? clamp((now - M.drop) / FALL, 0, 1) : clamp((t - z.act - z.rec * .15) / (z.rec * .75), 0, 1);
     if (fall >= 1) return;
     // the wrist, in art pixels from the shoulder: drawn back while it is built, shot out in four drawings, held, hauled in
     const L = t < 0 ? ARMLEN.back : t < GIB.out ? ARMLEN.back + floor(t / GIB.out * 4 + 1) / 4 * (ARMLEN.out + 2 - ARMLEN.back) | 0 : t < GIB.yank ? ARMLEN.out : max(ARMLEN.home, ARMLEN.out - floor((t - GIB.yank) / .03 + 1) * 5);
-    const bx = ev(M.x + (t < 0 ? -c * 8 : c * 4)), by = ev(M.y - 24 + (t < 0 ? -sn * 6 : sn * 4));
+    const bx = ev(M.x + c * (t < 0 ? 20 : 26)), by = ev(M.y - 22 + sn * (t < 0 ? 18 : 24));
     const build = floor(clamp(z.t / z.wu, 0, 1) * 8) / 8, f = floor(min(1, fall) * 6) / 6, n = machine(L).length, step = floor(now / 90);
+    // the pull that holds it: from the pirate's hand to the shoulder
+    if (!fall && z.t > z.wu * .5) thread(g, M.x + c * 8, M.y - 22 + sn * 6, bx - c * 8, by - sn * 8, step);
     // the order in which the parts click into place: from the shoulder outward
     const P = machine(L), rank = P.map((q, i) => [q[0].b[0] + q[0].b[1], i]).sort((x, y) => x[0] - y[0]).reduce((o, q, j) => (o[q[1]] = j, o), []);
     for (let i = 0; i < n; i++) {
@@ -358,7 +376,7 @@
       name: 'Jiki Jiki no Mi', type: 'Paramecia', rarity: 'epic', color: '#3fd8c8', dark: '#1d5a66', role: 'Metal and magnetism', off: true,
       passive: 'Magnetism: scrap answers to your hands and to whatever you hold.', desc: 'A grey-green fruit that nails and coins cling to. Metal comes when you call it.',
       moves: [K.move('Repel', 'You drag the metal around you in front of your hand and throw it all out in a fan. It pushes back whoever it reaches.', 'jikiz', 200, [.4, .25, .35], 22, 60, 7, { parts: 'jikirepel', short: 'Repel', icon: 'jiki_repel', knock: 100, radius: 0 }),
-        K.move('Scrap Colossus', 'Scrap builds itself into a great arm that punches far ahead. As it comes back it drags the weak enemies it reached toward you.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Colossus', icon: 'jiki_arm', knock: 40, radius: 0 })],
+        K.move('Punk Gibson', 'Scrap builds itself into a great arm that punches far ahead. As it comes back it drags the weak enemies it reached toward you.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Gibson', icon: 'jiki_arm', knock: 40, radius: 0 })],
     },
     icons: { jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
     casts, attack, veto, cast, run: { 'cast:jikiz': repel, 'cast:jikix': gibson }, net, deal, hit, body, things,
