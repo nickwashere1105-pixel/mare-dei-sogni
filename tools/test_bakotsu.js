@@ -117,6 +117,9 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     await run(1600); b = await state();
     check(weapon + ': the pirate is where they stood, and solid again', Math.abs(b.x - a.x) < 20 && !b.ghost && b.clip === null, JSON.stringify([a, b]));
   }
+  { const seeds = [];
+    for (let n = 0; n < 2; n++) { await set([]); await press('KeyC'); await run(1200); seeds.push(await page.evaluate(() => window.__game.player.bkS)); await run(3000); }
+    check('C: every cast draws its own way (a new number each time)', seeds[0] > 0 && seeds[1] > 0 && seeds[0] !== seeds[1], JSON.stringify(seeds)); }
   await set([['admiral', 120]]); await press('KeyC'); await run(3800); q = await state();
   check('C: the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
 

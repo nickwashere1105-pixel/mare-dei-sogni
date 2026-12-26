@@ -122,7 +122,7 @@
   const inPath = (ox, oy, a, x, y, r, gone) => { const dx = x - ox, dy = y - oy, along = dx * cos(a) + dy * sin(a); return along > -10 && along < gone + r && abs(dy * cos(a) - dx * sin(a)) < REAP.half + r; };
   const flashEnd = REAP.dashes * REAP.dash, slashAt = flashEnd + REAP.wind;
   function reap(p, mv, dt, W) {
-    if (!mv.hum) { mv.hum = 1; mv.step = 0; mv.caught = new Set(); W.tone(58, mv.wu, 'sawtooth', .08, 120); W.noise(mv.wu, .08, 500); }
+    if (!mv.hum) { mv.hum = 1; mv.step = 0; mv.caught = new Set(); p.bkS = 1 + floor(Math.random() * 997); W.tone(58, mv.wu, 'sawtooth', .08, 120); W.noise(mv.wu, .08, 500); }
     if (p.t < mv.wu) { if (p.lock && p.lock.alive !== false) p.face = atan2(p.lock.y - p.y, p.lock.x - p.x); p.invuln = max(p.invuln, .1); return; }
     if (mv.boom) return;
     const t = p.t - mv.wu;
@@ -420,6 +420,7 @@
     g.globalAlpha = was * .92; g.fillStyle = black ? '#120c18' : '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
     for (const q of L) {
       const x = q.x, y = q.y - 22, cc = cos(q.ang), cs = sin(q.ang), S = q.size;
+      if (q.p) { needle(g, x - cc * 420, y - cs * 420, x + cc * 420, y + cs * 420, 18, col); continue; }
       for (let t = -420 * S; t <= 420 * S; t += 2) { const th = ev(16 * S * (1 - abs(t) / (440 * S))) || 2; dot(g, x + cc * t, y + cs * t - th / 2, 3, col, th); }
       for (let i = 0; i < 30 * S; i++) { const b = q.ang + (i % 2 ? PI : 0) + (rnd(i) - .5) * .9; for (let r = 40 + rnd(i + 4) * 70; r < 300 * S; r += 4) dot(g, x + cos(b) * r, y + sin(b) * r + (rnd(i + 2) - .5) * 30, 2, col); }
     }
@@ -514,61 +515,101 @@
     reapThings(add, g, now); rideThings(add, g, now);
     for (let i = CUTS.length - 1; i >= 0; i--) if (now - CUTS[i].t1 > 850 || now < CUTS[i].t0) CUTS.splice(i, 1);
     for (const q of CUTS) {
-      if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => waiting(g, q, now)); }
-      else add(q.y + 90, () => open(g, q, (now - q.t1) / 1000, now));
+      if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => q.p ? held(g, q) : waiting(g, q, now)); }
+      else add(q.y + 90, () => q.p ? split(g, q, (now - q.t1) / 1000) : open(g, q, (now - q.t1) / 1000, now));
     }
   }
 
   // ---------- Thousand Graves in pictures ----------
   const REAPS = new Map(), ROADS = [];
   // the places the pirate flashes between: the same on every screen, from nothing but where they stood and which way they faced
-  function spot(R, i) {
-    const a = i * 2.75 + .5, d = REAP.area * (.62 + .38 * rnd(i + 31));
-    return i <= 0 || i >= REAP.dashes ? [R.x, R.y] : [R.x + cos(R.a) * REAP.ahead + cos(a) * d, R.y + sin(R.a) * REAP.ahead + sin(a) * d * .65];
+  // picked afresh for every cast from one number, which a friend is sent: each place is the farthest of a few thrown down at random, so he never goes the same way twice
+  function route2(R, seed) {
+    if (R.seed === seed && R.pts) return; R.seed = seed; R.pts = [[R.x, R.y]];
+    const cx = R.x + cos(R.a) * REAP.ahead, cy = R.y + sin(R.a) * REAP.ahead;
+    for (let i = 1; i < REAP.dashes; i++) {
+      const [px, py] = R.pts[i - 1]; let pick = null, far = -1;
+      for (let k = 0; k < 3; k++) { const n = seed * 7.31 + i * 13 + k * 101, a = rnd(n) * PI * 2, d = REAP.area * (.25 + .75 * sqrt(rnd(n + 3))), x = cx + cos(a) * d, y = cy + sin(a) * d * .65, l = hypot(x - px, y - py); if (l > far) { far = l; pick = [x, y]; } }
+      R.pts.push(pick);
+    }
+    R.pts.push([R.x, R.y]);
   }
-  // a long blade of light: dark at the edges, white in the middle, thinning to points
-  function blade(g, x0, y0, x1, y1, w) {
-    const L = hypot(x1 - x0, y1 - y0), n = ceil(L / 3);
-    for (const [k, col] of [[1, FIRE[4]], [.7, FIRE[3]], [.45, FIRE[2]], [.2, FIRE[0]]]) for (let i = 0; i <= n; i++) { const u = i / n, th = ev(w * k * sin(PI * clamp(u, .03, .97))) || 2; dot(g, x0 + (x1 - x0) * u - th / 2, y0 + (y1 - y0) * u - th / 2, th, col); }
+  // most runs break once on the way, off to one side or the other: [from, bend, to]
+  function run(R, i) {
+    const [ax, ay] = R.pts[i], [bx, by] = R.pts[i + 1], n = R.seed * 3.7 + i * 17, L = hypot(bx - ax, by - ay) || 1;
+    const off = rnd(n) < .3 ? 0 : (rnd(n + 1) < .5 ? -1 : 1) * (26 + rnd(n + 2) * 64), at = .3 + rnd(n + 4) * .4;
+    return [[ax, ay], [ax + (bx - ax) * at - (by - ay) / L * off, ay + (by - ay) * at + (bx - ax) / L * off], [bx, by]];
   }
+  // a shape filled row by row on the world's 2 x 2 pixels: hard edges, nothing soft
+  function poly(g, pts, col) {
+    let lo = Infinity, hi = -Infinity; for (const [, y] of pts) { lo = min(lo, y); hi = max(hi, y); }
+    g.fillStyle = col;
+    for (let y = ev(lo); y <= hi; y += 2) {
+      const xs = [], Y = y + 1;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, ay] = pts[i], [bx, by] = pts[j]; if (ay > Y !== by > Y) xs.push(ax + (bx - ax) * (Y - ay) / (by - ay)); }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) { const a = ev(xs[i]), b = ev(xs[i + 1]); g.fillRect(a, y, max(2, b - a), 2); }
+    }
+  }
+  // two points and a belly: a needle. `at` = where along it the belly is
+  function needle(g, x0, y0, x1, y1, w, col, at = .5) {
+    const L = hypot(x1 - x0, y1 - y0); if (L < 4 || w < 1) return;
+    const nx = -(y1 - y0) / L * w / 2, ny = (x1 - x0) / L * w / 2, mx = x0 + (x1 - x0) * at, my = y0 + (y1 - y0) * at;
+    poly(g, [[x0, y0], [mx + nx, my + ny], [x1, y1], [mx - nx, my - ny]], col);
+  }
+  // a blade of light: a dark rim, a pale body, a white heart, all running out to points
+  function blade(g, x0, y0, x1, y1, w, at = .5) {
+    const dx = x1 - x0, dy = y1 - y0;
+    needle(g, x0 - dx * .05, y0 - dy * .05, x1 + dx * .05, y1 + dy * .05, w + 4, FIRE[4], at);
+    needle(g, x0, y0, x1, y1, w * .66, FIRE[2], at);
+    needle(g, x0 + dx * .06, y0 + dy * .06, x1 - dx * .06, y1 - dy * .06, w * .3, FIRE[0], at);
+  }
+  // a hairline that is one unbroken stroke
+  function hair(g, x0, y0, x1, y1) { needle(g, x0, y0 + 2, x1, y1 + 2, 4, BONE.o); needle(g, x0, y0, x1, y1, 4, FIRE[0]); }
+  // needles thrown out from a point, drawing away from it as they go
+  function burst(g, x, y, n, r, len, w, seed, col) { for (let i = 0; i < n; i++) { const b = (i + rnd(i + seed) * .6) / n * PI * 2, l = len * (.5 + rnd(i + seed + 9)); needle(g, x + cos(b) * r, y + sin(b) * r * .6, x + cos(b) * (r + l), y + sin(b) * (r + l) * .6, w, col, .3); } }
   function figure(g, R, x, y, tint, alpha) { window.PX.stand(g, window.PX.paint(R.s, R.o), x, y, tint, alpha); }
   // the flashes themselves, and the cuts they leave hanging in the air
   function flurry(g, R, now) {
     const t = R.t - R.m.wu; if (t < 0) return;
     for (let i = 0; i < REAP.dashes; i++) {
       const k = (t - i * REAP.dash) / REAP.dash; if (k < 0) break;
-      const [ax, ay] = spot(R, i), [bx, by] = spot(R, i + 1), dx = bx - ax, dy = by - ay;
-      // the cut: longer than the step that made it, and it stays
-      const x0 = ax - dx * .14, y0 = ay - dy * .14 - 26, x1 = bx + dx * .14, y1 = by + dy * .14 - 26, grow = min(1, k * 1.6);
-      if (k < 3) blade(g, x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, 34 * (1 - clamp((k - 1) / 2, 0, 1) * .8));
-      else { const n = ceil(hypot(x1 - x0, y1 - y0) / 3), f = floor(now / 50); for (let j = 0; j <= n; j++) { const u = j / n; dot(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 2, 2, BONE.o); dot(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 2, (j + f * 3 + i * 7) % 17 < 3 ? FIRE[2] : FIRE[0]); } }
-      // he was there: a figure still standing where he turned, the ground bursting under it
-      if (k >= 1 && k < 7 && i < REAP.dashes - 1) figure(g, R, bx, by, FIRE[k < 3 ? 1 : k < 5 ? 2 : 3], .7 * (1 - k / 7));
-      if (k >= .6 && k < 5) { const n = floor(k); flat(g, bx, by, 8 + n * 9, n < 2 ? FIRE[0] : FIRE[2], n > 2 ? 3 : 0, i); spray(g, bx, by - 6, n, 10, 6, 9, i + 5, [FROST[0], FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.8); }
-      if (k < 4) flames(g, bx, by, 6, 18, 34, now, i + 61, 1 - k / 4);
+      const [[ax, ay], [mx, my], [bx, by]] = run(R, i), dx = bx - mx, dy = by - my, wide = 16 + rnd(R.seed + i * 5) * 18;
+      // the cut: two strokes with a sharp turn between, longer at both ends than the step that made it
+      const legs = [[ax - (mx - ax) * .16, ay - (my - ay) * .16 - 26, mx, my - 26], [mx, my - 26, bx + dx * .16, by + dy * .16 - 26]];
+      legs.forEach(([x0, y0, x1, y1], n) => {
+        const grow = clamp(k * 3 - n, 0, 1); if (!grow) return;
+        if (k < 3) blade(g, x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, wide * (1 - clamp((k - 1) / 2, 0, 1) * .75), n ? .35 : .65);
+        else { hair(g, x0, y0, x1, y1); const u = (now / (300 + rnd(i + n * 9) * 260) + rnd(i + n)) % 1; if (u < .7) needle(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, x0 + (x1 - x0) * (u + .25), y0 + (y1 - y0) * (u + .25), 8, FIRE[0]); }
+      });
+      // he was there: a figure still standing where he turned, the ground splitting under it
+      if (k >= 1 && k < 6 && i < REAP.dashes - 1) figure(g, R, bx, by, FIRE[k < 3 ? 1 : 2], .75 * (1 - k / 6));
+      if (k >= .5 && k < 4) burst(g, bx, by, 9, 8 + k * 10, 24 * (1 - k / 4), 6 * (1 - k / 5), i + 5, k < 2 ? FIRE[0] : FIRE[2]);
       // streaks beside the run, torn off by the speed of it
-      if (k < 2) { const L = hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; for (let j = 0; j < 6; j++) { const off = (rnd(i * 7 + j) - .5) * 60, at = rnd(i + j * 13) * L, len = (40 + rnd(j + i) * 90) * (1 - k / 2); for (let d = 0; d < len; d += 3) dot(g, ax + ux * (at - d) - uy * off, ay - 26 + uy * (at - d) + ux * off, 2, d < len * .4 ? FROST[0] : FIRE[2]); } }
-      if (k < 1) for (let j = 4; j >= 0; j--) { const u = clamp(k * 1.5 - j * .13, 0, 1); figure(g, R, ax + dx * u, ay + dy * u, j ? FIRE[min(4, j)] : null, [1, .65, .48, .32, .2][j]); }
+      if (k < 2) { const L = hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; for (let j = 0; j < 4; j++) { const off = (rnd(i * 7 + j) - .5) * 64, at = rnd(i + j * 13) * L, len = (60 + rnd(j + i) * 100) * (1 - k / 2); needle(g, mx + ux * (at - len) - uy * off, my - 26 + uy * (at - len) + ux * off, mx + ux * at - uy * off, my - 26 + uy * at + ux * off, 4, j % 2 ? FIRE[0] : FIRE[1], .85); } }
+      if (k < 1) for (let j = 4; j >= 0; j--) { const u = clamp(k * 1.5 - j * .13, 0, 1), [fx0, fy0, fx1, fy1, v] = u < .5 ? [ax, ay, mx, my, u * 2] : [mx, my, bx, by, u * 2 - 1]; figure(g, R, fx0 + (fx1 - fx0) * v, fy0 + (fy1 - fy0) * v, j ? FIRE[min(4, j)] : null, [1, .65, .48, .32, .2][j]); }
     }
   }
   // back where they started: a blade of ghost fire climbs over their head until it is as tall as a mast
   function raise(g, R, now) {
     const t = R.t - R.m.wu - flashEnd; if (t < 0 || t > REAP.wind) return;
     const u = t / REAP.wind, c = cos(R.a) < 0 ? -1 : 1, h = 60 + 260 * min(1, u * 1.5);
-    for (let i = 0; i < 3; i++) { const q = (u * 3 + i / 3) % 1; flat(g, R.x, R.y, 90 * (1 - q) + 8, q > .5 ? FIRE[0] : FIRE[2], 3, i); }
-    blade(g, R.x - c * 6, R.y - 22, R.x - c * (14 + h * .32), R.y - 22 - h, 18 + 52 * u);
-    flames(g, R.x - c * (10 + h * .16), R.y - 30 - h * .45, 26, 40, 60 + 60 * u, now, 71);
+    burst(g, R.x, R.y, 16, 90 * (1 - (u * 3) % 1) + 8, 30, 5, 3, FIRE[0]);
+    blade(g, R.x - c * 6, R.y - 22, R.x - c * (14 + h * .32), R.y - 22 - h, 16 + 40 * u, .35);
+    for (let i = 0; i < 9; i++) { const q = (u * 2.4 + rnd(i)) % 1, side = i % 2 ? 1 : -1, x = R.x - c * (6 + h * .32 * q) + side * (16 + rnd(i + 3) * 22), y = R.y - 22 - h * q; needle(g, x, y + 16, x, y - 18 - rnd(i) * 16, 4, i % 3 ? FIRE[1] : FIRE[0]); }
   }
   // the slash: a crescent taller than a house, travelling. `d` how far out its middle is
   function wave(g, R, d, fade, now) {
-    const c = cos(R.a), s = sin(R.a), H = REAP.half * (.55 + .45 * min(1, d / 120)), n = ceil(H / 2);
-    for (const [back, k, col] of [[118, .5, FIRE[4]], [84, .8, FIRE[3]], [52, 1.15, FIRE[2]], [26, .86, FIRE[1]], [0, .6, FIRE[0]]]) {
-      for (let i = -n; i <= n; i++) {
-        const v = i / n, lat = v * H, fwd = d - v * v * H * .75 - back * .35, th = ev((64 * k * (1 - v * v) + 4) * fade) || 2;
-        for (let j = 0; j < th; j += 4) { const f = fwd - back * .3 - j; dot(g, R.x + c * f - s * lat, R.y - 26 + s * f + c * lat, 6, col); }
-      }
-    }
-    for (let i = 0; i < 34; i++) { const v = rnd(i + 5) * 2 - 1, q = (now / 180 + rnd(i)) % 1, f = d - v * v * H * .75 - q * 110; if (f < 0) continue; dot(g, R.x + c * f - s * v * H, R.y - 26 + s * f + c * v * H - q * 14, q < .4 ? 4 : 2, i % 3 ? FROST[0] : FIRE[2]); }
+    const c = cos(R.a), s = sin(R.a), H = REAP.half * (.55 + .45 * min(1, d / 120)), n = 22, f0 = floor(now / 45);
+    const at = (v, fwd) => [R.x + c * fwd - s * v * H, R.y - 26 + s * fwd + c * v * H];
+    const shape = (lead, thick, reach, col, col2) => {
+      const front = [], back = [];
+      for (let i = -n; i <= n; i++) { const v = i / n, bow = d - v * v * H * .8 - lead; front.push(at(v * reach, bow)); back.push(at(v * reach, bow - thick * fade * (1 - v * v) - (col2 && i % 3 === 0 ? 14 + 26 * rnd(i + f0) : 0) * (1 - abs(v)))); }
+      poly(g, front.concat(back.reverse()), col);
+    };
+    shape(-5, 88, 1.06, FIRE[4], true); shape(0, 70, 1.02, FIRE[3], true); shape(2, 48, .97, FIRE[2]); shape(4, 30, .9, FIRE[1]); shape(5, 18, .82, FIRE[0]);
+    for (const k of [1, -1]) { const tip = d - H * .8; needle(g, ...at(k * 1.02, tip + 8), ...at(k * 1.16, tip - 90), 10, FIRE[0], .2); }
+    for (let i = 0; i < 16; i++) { const v = rnd(i + 5) * 2 - 1, q = (now / 160 + rnd(i)) % 1, f = d - v * v * H * .8 - 50 - q * 120; if (f < 0) continue; needle(g, ...at(v, f), ...at(v, f - 30 - 50 * (1 - q)), 6 * (1 - q) + 2, i % 3 ? FIRE[0] : FIRE[2], .2); }
   }
   function slashing(g, R, now) {
     const t = R.t - R.m.wu - slashAt; if (t < 0) return;
@@ -578,12 +619,22 @@
   // what the slash leaves: a frozen road as wide as itself
   function road2(g, q, now) {
     const age = now - q.t0, c = cos(q.a), s = sin(q.a), ran = REAP.dist * min(1, age / (REAP.fly * 1000)), fade = 1 - clamp((age - 1500) / 900, 0, 1);
-    for (let d = 0, i = 0; d < ran; d += 7, i++) {
-      for (const side of [-1, 1]) { const w = REAP.half * (.5 + .4 * rnd(i + side * 9)) * fade, x = q.x + c * d - s * w * side, y = q.y + s * d + c * w * side; dot(g, x, y, i % 3 ? 4 : 6, FROST[i % 2 ? 1 : 2], 2); }
-      for (let j = 0; j < 12; j++) { const o = (rnd(i * 13 + j) - .5) * REAP.half * 1.5 * (.4 + .6 * rnd(j + i * 3)); if (rnd(i + j * 41) < .85 * fade) dot(g, q.x + c * d - s * o, q.y + s * d + c * o + (rnd(j + i) - .5) * 8, j % 4 ? 6 : 10, FROST[j % 3], j % 3 ? 2 : 4); }
-      if (i % 6 === 0) { const o = (rnd(i + 2) - .5) * REAP.half; flames(g, q.x + c * d - s * o, q.y + s * d + c * o, 5, 18, 34 * fade, now, i, fade); }
+    for (let d = 20, i = 0; d < ran; d += 34, i++) {
+      for (let j = 0; j < 5; j++) {
+        const side = j % 2 ? 1 : -1, o = j === 4 ? (rnd(i) - .5) * 40 : side * (30 + j * 34 + rnd(i * 5 + j) * 24), L = (46 + rnd(i + j * 17) * 50) * fade, lean = side * .28;
+        const x = q.x + c * d - s * o, y = q.y + s * d + c * o, ux = cos(q.a + lean), uy = sin(q.a + lean);
+        needle(g, x - ux * L / 2, y - uy * L / 2 + 2, x + ux * L / 2, y + uy * L / 2 + 2, 8 * fade, FROST[3], .7); needle(g, x - ux * L / 2, y - uy * L / 2, x + ux * L / 2, y + uy * L / 2, 6 * fade, FROST[j % 2], .7);
+      }
     }
-    cracks(g, q.x + c * ran * .5, q.y + s * ran * .5, .4 * fade, 9, 60, 19, age < 900);
+  }
+  // C's cut on an enemy: a hard stroke that waits, then splits wide
+  function held(g, q) { const x = q.e.x, y = q.e.y - 22, cc = cos(q.ang), cs = sin(q.ang); hair(g, x - cc * 34, y - cs * 34, x + cc * 34, y + cs * 34); }
+  function split(g, q, k) {
+    const f = floor(k / .045), x = q.x, y = q.y - 22, cc = cos(q.ang), cs = sin(q.ang); if (f > 13) return;
+    const L = [70, 120, 135, 140, 140, 136, 128, 116, 100, 84, 66, 48, 30, 16][f], w = [14, 36, 30, 24, 20, 17, 14, 12, 10, 8, 7, 6, 4, 3][f];
+    if (f < 9) burst(g, q.x, q.y - 18, 14, 14 + f * 12, 48 * (1 - f / 10), 8 * (1 - f / 11), q.seed, f < 3 ? FIRE[0] : FIRE[2]);
+    blade(g, x - cc * L, y - cs * L, x + cc * L, y + cs * L, w);
+    if (f >= 1 && f < 10) { const top = [0, 70, 120, 140, 140, 130, 110, 86, 60, 34][f]; blade(g, q.x, q.y + 6, q.x, q.y - top, 22 * (1 - f / 11), .25); for (const side of [-1, 1]) needle(g, q.x + side * 8, q.y + 4, q.x + side * (22 + f * 3), q.y - top * .55, 8 * (1 - f / 11), FIRE[0], .25); }
   }
   // the sky goes dark while it lasts
   function night(g, now, W) {
@@ -596,7 +647,8 @@
     let R = REAPS.get(p);
     if (!R || R.m !== m || p.t < R.t - .1) REAPS.set(p, R = { m, t0: now - p.t * 1000, x: p.x, y: p.y, a: p.face, road: null, cut: new Set() });
     R.t = p.t; R.seen = now; R.a = p.face; R.s = { ...s }; R.o = { ...o };
-    if (p.t < m.wu) { R.x = p.x; R.y = p.y; return false; }
+    if (p.t < m.wu) { R.x = p.x; R.y = p.y; R.pts = null; return false; }
+    route2(R, (p === W.player ? p.bkS : p.fk && p.fk[3]) | 0);
     const t = p.t - m.wu, gone = REAP.dist * clamp((t - slashAt) / REAP.fly, 0, 1), t1 = now + max(0, m.act - t) * 1000;
     // whoever it catches gets a hair of white across them until everything opens
     if (t < m.act) for (const e of W.enemies()) {
@@ -610,8 +662,8 @@
   function reapThings(add, g, now) {
     for (const [p, R] of REAPS) {
       if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { REAPS.delete(p); continue; }
-      if (p.t < R.m.wu) { add(R.y - 3, () => gather(g, R, now, false)); add(R.y + 2, () => gather(g, R, now, true)); continue; }
-      add(R.y + 120, () => flurry(g, R, now)); add(R.y - 3, () => raise(g, R, now)); add(R.y + 130, () => slashing(g, R, now));
+      if (p.t < R.m.wu) { add(R.y - 3, () => { const u = p.t / R.m.wu; for (let i = 0; i < 3; i++) { const q = (u * 2 + i / 3) % 1; burst(g, R.x, R.y, 14, 90 * (1 - q) + 6, 26, 5, i * 7, q > .5 ? FIRE[0] : FIRE[2]); } }); continue; }
+      if (R.pts) add(R.y + 120, () => flurry(g, R, now)); add(R.y - 3, () => raise(g, R, now)); add(R.y + 130, () => slashing(g, R, now));
     }
     for (let i = ROADS.length - 1; i >= 0; i--) if (now - ROADS[i].t0 > 2500 || now < ROADS[i].t0) ROADS.splice(i, 1);
     for (const q of ROADS) add(min(q.y, q.y + sin(q.a) * REAP.dist) - 130, () => road2(g, q, now));
@@ -664,7 +716,7 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => impact(g, now, W), reset, leave: clear,
+    casts, attack, veto, hit, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => impact(g, now, W), reset, leave: clear,
     style: 'Grave Hooves',
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, ROADS, REAP },
   });
