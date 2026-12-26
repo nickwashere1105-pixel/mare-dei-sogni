@@ -8,7 +8,7 @@ Asked by Nick 2026-12-26: Marco's fruit. Support and healing.
 - M1: two talon kicks, a wing sweep, a double-talon slam. Holding a weapon, every 4th hit throws a crescent of blue fire.
 - Z, Phoenix Brand: leap and two-footed talon dive. 200 damage, 7 s.
 - X, Phoenix Pyreapple: swirling wings rain blue flames. Pushes enemies (100 damage), heals the pirate 25% and friends 18% of max health over 4 s. 45 s.
-- C, Blue Transmigration Flame: soar as a full phoenix, spiral small enemies together, dive. 420 damage, 22 s.
+- C, Blue Transmigration Flame (combo, Nick asked 19:08Z): 0.45 s wind-up, 2.1 s rush of eleven blows (two talon kicks, two wing cuts, a launcher, a four-kick flurry, crossed wings, a turning heel slam), 0.55 s recovery. 420 damage in all, the slam reaches 80 px, 22 s cooldown. Small movable enemies are held and lifted (status tori_rush, under 2 s); captains and bosses are not.
 - G, Hybrid form: wings for 15 s, 45 s cooldown. Hover, cross water, 15% faster, longer wing strikes.
 - Passives: 15% of every hit taken heals back over 4 s. Poison wears off twice as fast.
 - No coming back from death. Healing never adds flasks.
@@ -22,4 +22,4 @@ Each move is shown to Nick as a film before the next.
 - Nick 2026-12-26: the bare-handed blows play at half the speed first built (the crescent flies at half speed too).
 - Z, Phoenix Brand (second version): 0.65 s where the arms turn into wings and the legs into bird legs, then a 0.85 s leap of up to 190 px onto the enemy in front (or 130 px ahead), a whole giant phoenix in the middle of the dive, 0.7 s recovery. Lands in a 58 px circle, 200 damage, knockback 190, unhittable while diving, 7 s. Stops at walls and obstacles. Art in fruit-tori-art.js.
 - X, Phoenix Pyreapple: 0.55 s wind-up, then 1.3 s spinning in the air while 90 flame drops fall around him. 100 damage and a strong push to enemies within 120 px, heals 25% of max health over 4 s (friends within 120 px get 17.5% through the game's own heal message), 45 s cooldown.
-- C, Blue Transmigration Flame: 0.6 s wind-up, 2 s flight as the whole phoenix in a closing spiral round a spot 105 px ahead, then a dive into it. Six wind ticks (30 each) within 125 px and a 240 slam within 80 px, 420 in all, 22 s cooldown. Small movable enemies are lifted and wound in (status tori_gale); captains and bosses are not moved.
+- C, Blue Transmigration Flame (combo, Nick asked 19:08Z): 0.45 s wind-up, 2.1 s rush of eleven blows (two talon kicks, two wing cuts, a launcher, a four-kick flurry, crossed wings, a turning heel slam), 0.55 s recovery. 420 damage in all, the slam reaches 80 px, 22 s cooldown. Small movable enemies are held and lifted (status tori_rush, under 2 s); captains and bosses are not.
