@@ -4,10 +4,40 @@ const http = require('http'), fs = require('fs'), path = require('path'), { chro
 const ROOT = path.join(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
 let passed = 0, failed = 0;
 const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + extra)); };
+const HERE = path.join(__dirname, '..');
+// two browsers in one room: what a guest's moves do on the host, and what the host sees of them
+async function together(browser) {
+  let PeerServer; try { ({ PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] }))); } catch { console.log('two players: skipped, the npm package peer is not installed'); return; }
+  const T = fs.readFileSync(path.join(__dirname, 'test_fruits.js'), 'utf8'), cut = (a, b) => T.slice(T.indexOf(a), T.indexOf(b));
+  const { serve, open } = new Function('require', 'chromium', 'path', 'fs', 'HERE', 'http', cut('const TYPES', 'const FRUITS = [') + cut('async function open', '// ---------- the same fight') + 'return { serve, open };')(require, chromium, path, fs, HERE, http);
+  const P = PeerServer({ port: 9125, host: '127.0.0.1', path: '/' }), S = await serve(HERE);
+  const init = () => { window.MDS_BROKER = { host: '127.0.0.1', port: 9125, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; };
+  const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  const H = await open(browser, S.url, false, init), J = await open(browser, S.url, false, init);
+  await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await H.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 60000 }); await wait(1500);
+  await J.page.evaluate(() => { const G = window.__game, p = G.player; p.fruit = null; G.eatFruit('magu'); });
+  const put = (kind, dx, cd) => H.page.evaluate(([k, x, c]) => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn(k, q.x + x, q.y); e.cd = c; if (c) e.def = { ...e.def, detect: 0 }; e.hp = e.maxHp = 9000; e.wm = false; e.wander = 999; }, [kind, dx, cd]);
+  const ready = () => J.page.evaluate(() => { const p = window.__game.player; p.hp = p.maxHp; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.face = 0; p.combo = 0; p.state = 'move'; p.move = null; p.lock = null; p.maguCd = 0; });
+  for (const [name, key, clip, time, dx] of [['M1', 'm', 'cast:magujab', 900, 34], ['right click', 'r', 'cast:magumeigo', 1600, 50], ['Z', 'KeyZ', 'cast:magufunka', 2400, 110], ['X', 'KeyX', 'cast:maguhound', 2800, 120], ['C', 'KeyC', 'cast:magurain', 5200, 110]]) {
+    await put('brute', dx, 999); await wait(900); await ready();
+    if (key === 'm' || key === 'r') { const button = key === 'r' ? 'right' : 'left'; await J.page.mouse.move(900, 360); await J.page.mouse.down({ button }); await wait(80); await J.page.mouse.up({ button }); } else { await J.page.keyboard.down(key); await wait(80); await J.page.keyboard.up(key); }
+    let seen = false, shot = false; for (let t = 0; t < time; t += 80) { await wait(80); const c = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return q.move && q.move.clip; }); if (c === clip) seen = true; if (process.env.SHOTS && !shot && t >= time * .4) { shot = true; await H.page.screenshot({ path: `${process.env.SHOTS}/host-${clip.slice(5)}.png` }); } }
+    const hp = await H.page.evaluate(() => window.__game.enemies[0].hp);
+    check(`two players, ${name}: the guest's blow hurts on the host`, hp < 9000, String(hp)); check(`two players, ${name}: the host sees the move`, seen);
+  }
+  await H.page.evaluate(() => window.GAME.DEV.clear()); await J.page.evaluate(() => { window.__game.player.x += 120; }); await wait(1200); // apart from the host, so that he goes for the guest
+  await ready(); await put('marine', 24, 0);
+  let hole = false, burn = false, mine = false; for (let t = 0; t < 4000 && !(hole && burn && mine); t += 40) { await wait(40); const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return { fk: q.fk, burn: window.__game.enemies[0] && window.__game.enemies[0].burnT }; }); if (Array.isArray(v.fk) && v.fk.length === 2) hole = true; if (v.burn > 0) burn = true; if (await J.page.evaluate(() => window.__game.player.maguCd > 0)) mine = true; }
+  check('two players, passives: the blow goes through the guest', mine, JSON.stringify(await J.page.evaluate(() => { const p = window.__game.player, e = window.__game.enemies[0]; return { x: p.x, hp: p.hp, max: p.maxHp, cd: p.maguCd, e: e && { x: e.x, s: e.state, hp: e.hp } }; }))); check('two players, passives: the host sees the magma body', hole); check('two players, passives: the attacker burns on the host', burn);
+  check('two players: no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
+  S.close && S.close();
+}
 (async () => {
   const S = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); fs.readFile(path.join(ROOT, u === '/' ? 'index.html' : u), (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream' }); r.end(d); }); });
   await new Promise((ok) => S.listen(0, '127.0.0.1', ok));
-  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [];
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort());
   await page.goto(`http://127.0.0.1:${S.address().port}/game.html`);
@@ -119,6 +149,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));
   check('it never drops while unfinished', await ev(() => window.COMBAT.FRUITS.magu.off === true));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
+  await together(browser);
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
