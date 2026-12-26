@@ -697,7 +697,7 @@
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
     // the hybrid form: his own picture for as long as it lasts, and a moment more while the wings close
     const up = p.fruit === 'tori' && (me ? risen(p) : !!(p.fk && p.fk[0])); let F = FORMS.get(p);
-    if (up && (!F || F.off)) FORMS.set(p, F = { born: now, last: now, x: p.x, y: p.y, go: 0, ph: 0 });
+    if (up && (!F || F.off)) FORMS.set(p, F = { born: now, last: now, x: p.x, y: p.y, go: 0, ph: 0, ghosts: [] });
     if (F && !up && !F.off) F.off = now;
     if (F && (p.state === 'dead' || (F.off && now - F.off >= 300))) { FORMS.delete(p); F = null; }
     const hand = bare(p.wb.kind) && (me ? p.claw !== 0 : !!p.claws), flying = () => { if (!F) return false; formBody(ctx, p, s, o, m, now, F, hand, clip); return true; };
@@ -709,10 +709,9 @@
     const id = SEEN.get(p); if (id && id.m === m && p.t >= id.t) { id.t = p.t; return flying(); }
     SEEN.set(p, { m, t: p.t });
     const seed = floor(now) % 97;
+    if (F && own) return flying();
     if (own) { const n = +own[1]; BURSTS.push({ x: p.x, y: p.y, a: p.face, n, t0: now }); shed(p.x + cos(p.face) * 26, p.y - (n === 4 ? 8 : 20) + sin(p.face) * 18, n >= 3 ? 5 : 2, seed, now, p.y + 2); }
     else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
-    // in the form the wing blows leave a longer cut in the air
-    if (F && own && +own[1] >= 3) CUTS.push({ x: p.x + cos(p.face) * 30, y: p.y + sin(p.face) * 22 - 24, floor: p.y, a: p.face, kind: 'wing', side: +own[1] === 3 ? 1 : -1, n: +own[1], t0: now, life: 340 });
     return flying();
   }
   // ================= G, the hybrid form =================
@@ -759,9 +758,62 @@
       const x = max(0, q - back * .12), out = n === 2 ? [23, -3] : n === 4 ? [17 + e * 3, 9] : [24, 4], chamber = [-7, 9];
       return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
     };
-    const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut);
-    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true, fire: true, forward: n >= 3 && q > .9 && q < 2.4 });
+    const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut) + (n === 4 ? 34 * sin(clamp(q / 1.2, 0, 1) * PI) - 8 * clamp((q - 1) / .2, 0, 1) * clamp((2.6 - q) / .5, 0, 1) : n === 2 ? 16 * sin(clamp((q - .8) / 1.3, 0, 1) * PI) : 0);
+    // each blow leaves its fire once, on every machine
+    if (!n) F.hk = null; else if (q >= 1 && !(F.hk === clip && p.t >= F.ht)) {
+      F.hk = clip; F.ht = p.t; F.side = -(F.side || -1);
+      const r = n === 1 ? 36 : n === 2 ? 32 : n === 3 ? m.range || 76 : n === 4 ? m.range || 70 : 30, ahead = n === 3 ? 0 : n === 4 ? 26 : 14;
+      BLOWS.push({ x: p.x + cos(p.face) * ahead, y: p.y + sin(p.face) * ahead * .7, a: p.face, n, r, side: F.side, t0: now });
+    } else if (n) F.ht = p.t;
+    const way = cos(p.face) >= 0 ? 1 : -1;
+    // 2 is a kick that carries him right over backwards, 4 a somersault into the ground, 3 a whirl with both wings out
+    const turn = n ? (curveAt(TILT[n], q) - (n === 2 ? PI * 2 * ease((q - .95) / 1.1) : 0) + (n === 4 ? PI * 2 * ease((q - .3) / .8) : 0)) * way : 0;
+    const dir = n === 3 && q > 1 && q < 1.9 ? [3, 0, 1, 2][floor((q - 1) / .225) % 4] : o.dir, flat = n === 4 && q > 1.2 && q < 1.8 ? .26 * sin((q - 1.2) / .6 * PI) : 0;
+    const c = n || F.ghosts.length ? F.cv || (F.cv = canvas()) : null, c2 = c && c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
+    if (c) { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy); }
+    hybrid(c2 || g, p, s, { ...o, dir }, m, now, { u, h, up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true, fire: true, forward: n >= 3 && q > .9 && q < 2.4 });
+    if (!c) return;
+    // where he was a moment ago he can still be seen
+    const here = { x: p.x, y: p.y, h, turn, sx: 1 + flat, sy: 1 - flat, ox, oy, t: now }, was = g.globalAlpha;
+    while (F.ghosts.length && now - F.ghosts[0].t > 150) SPARE.push(F.ghosts.shift().c);
+    for (const gh of F.ghosts) { if (now - gh.t < 40) continue; g.globalAlpha = was * .28 * (1 - (now - gh.t) / 150); place(g, gh.c, gh); }
+    g.globalAlpha = was; place(g, c, here);
+    const prev = F.ghosts[F.ghosts.length - 1];
+    if (n && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
   }
+  // the fire a blow of the form leaves behind it, one shape for each: 1 a low crescent, 2 a rising one, 3 a whole ring, 4 the ground going up, 5 behind the weapon
+  const BLOWS = [], BLOW = [0, 300, 320, 420, 620, 260];
+  function blowFire(g, q, now) {
+    const k = (now - q.t0) / BLOW[q.n]; if (k < 0 || k >= 1) return; const A = window.TORIART, t = now / 1000, c = cos(q.a), s = sin(q.a), f = c >= 0 ? 1 : -1;
+    const head = ease(k * 2.4), tail = clamp(k * 1.5 - .5, 0, 1), thin = 1 - k * k * .7;
+    // the path of each blow, v = 0..1 along it: where the fire is and which way it licks
+    const path = (v) => {
+      if (q.n === 2) { const b = -1.25 + 2.7 * v, x = q.x + c * cos(b) * q.r, y = q.y - 20 + s * cos(b) * q.r * .5 - sin(b) * q.r; return [x, y, atan2(-sin(b), cos(b) * f)]; }
+      const b = q.n === 3 ? q.a + f * (-2.4 + 6.1 * v) : q.a + (q.n === 5 ? q.side : 1) * f * (-1.3 + 2.3 * v), y = q.y - (q.n === 1 ? 12 : 20);
+      return [q.x + cos(b) * q.r, y + sin(b) * q.r * .62, b];
+    };
+    const coats = [['#2596ec', 1, '#17406e'], ['#7fdcff', .66, null], ['#ffd23c', .42, null], ['#fff8c4', .2, null]]; // brighter than the wings, so that a blow reads against them
+    if (q.n === 4) {
+      const out = 16 + (q.r + 12) * ease(k * 1.8), tall = (1 - k) * (k < .16 ? k / .16 : 1);
+      for (const [col, w, edge] of coats) {
+        const S = A.sheet();
+        for (let i = 0; i < 18; i++) { const b = i / 18 * PI * 2 + .15, x = q.x + cos(b) * out, y = q.y + sin(b) * out * .5; A.tongue(S, x, y, -PI / 2 + cos(b) * .55, (26 + 16 * rnd(i)) * tall * (.45 + .55 * w), 11 * w * thin, t, i, col, edge); }
+        for (let i = 0; i < 6; i++) A.tongue(S, q.x + (i - 2.5) * 6, q.y, -PI / 2 + (i - 2.5) * .12, (78 - abs(i - 2.5) * 16) * tall * (.5 + .5 * w), 15 * w * thin, t * 1.3, i + 40, col, edge);
+        S.lay(g, edge);
+      }
+      return;
+    }
+    const wide = [0, 11, 12, 17, 0, 9][q.n];
+    for (const [col, w, edge] of coats) {
+      const S = A.sheet(), pts = [], ws = [];
+      for (let i = 0; i <= 14; i++) { const u = i / 14, v = tail + (head - tail) * u, [x, y, b] = path(v); pts.push([x, y]); ws.push(max(.5, wide * w * thin * sin(PI * clamp(u * .85 + .08, 0, 1))));
+        if (i % 2 && i > 2) A.tongue(S, x, y, b - f * (q.n === 3 ? .9 : .5), wide * 1.25 * w * thin * (.6 + rnd(i)), wide * .5 * w * thin, t, i + q.n * 11, col, edge); }
+      if (head - tail > .03) S.band(pts, ws, col, edge);
+      S.lay(g, edge);
+    }
+  }
+  // the whole of him leans, flips and lands with each blow
+  const TILT = { 1: [[0, 0], [.8, .25], [1.2, -.55], [2, -.4], [3, 0]], 2: [[0, 0], [.85, .35], [1.05, -.2], [3, 0]], 3: [[0, 0], [.9, -.4], [1.25, .5], [2, .35], [3, 0]], 4: [[0, 0], [.35, -.2], [3, 0]], 5: [[0, 0], [.9, -.2], [1.3, .3], [2.2, .15], [3, 0]] };
   const BRANDS = new Map();
   function flight(p, m, now) {
     let B = BRANDS.get(p); if (!B || B.m !== m) BRANDS.set(p, B = { m, ghosts: [], hit: 0, turned: 0 });
@@ -799,12 +851,14 @@
     const thin = (q, draw) => (q.pale ? pale(g, .65, draw) : draw());
     for (const q of STRIKES.flash) add(q.y + 220, () => thin(q, () => change(g, q, now)));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
+    old(BLOWS, 700);
+    for (const q of BLOWS) add(q.y + (q.n === 4 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
-  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); PILLARS.length = 0; CUTS.length = 0; };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; };
 
   K.add({
     id: 'tori',

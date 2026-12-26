@@ -30,3 +30,4 @@ C wings: they bend as they beat (shoulder leads, elbow and hand follow), half fo
 G look (Nick 20:25Z): wings, leg coat and talons are living blue flame with yellow burning inside (Nick 20:31Z) (flameWing and tongue in fruit-tori-art.js), not feathers. Z, X and C unchanged.
 G wings and leg coat are solid (not see-through) in muted blues and golds (Nick 20:34Z).
 G side view (Nick 20:38Z): both wings sweep back, the far one higher and smaller, the near one over the body; they come forward in a blow.
+G blows (Nick 20:40Z): low crescent, back flip with a rising crescent, whirl with a ring of fire, somersault into an eruption of flame; a flame arc behind weapon blows. Damage and timing unchanged.
