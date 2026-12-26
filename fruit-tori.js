@@ -286,16 +286,18 @@
     if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
     if (!back) for (const W of arms) { if (winged && !(side && W.far)) sleeve(W); }
     else if (winged) for (const W of arms) { wingOf(W); sleeve(W); }
-    // in the form the wings ARE the arms: the near one lies over the body, and each grows out of a solid upper arm in his own shirt
+    // in the form the wings ARE the arms, from the shoulder: the near one lies over the body
     if (own.hold && winged) {
       if (side && !back) for (const W of arms) if (!W.far) wingOf(W);
-      const cloth = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, skin = meet.skin || { m: '#e8b48c', d: '#c08a68' };
       const J = arms.map((W) => { const q = at(W.sh); return { W, q, ...A.joints(q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, 1.3, W.flex) }; });
+      // no arm is left to see: feathers start right at the shoulder and lie over the root of each wing
       for (const { W, q, elbow, wrist } of J) {
         if (side && W.far && !back) continue;
-        const mid = [(q[0] + elbow[0]) / 2, (q[1] + elbow[1]) / 2], S = A.sheet();
-        S.band([q, mid], [6, 5.4], W.far ? cloth.d : cloth.m, cloth.d); S.band([mid, elbow], [5, 4.6], W.far ? skin.d : skin.m, skin.d); S.lay(g);
-        faint(() => { const F = A.sheet(); for (let i = 0; i < 5; i++) { const v = i / 4, x = elbow[0] + (wrist[0] - elbow[0]) * v * .8, y = elbow[1] + (wrist[1] - elbow[1]) * v * .8; A.feather(F, x, y, PI / 2 - W.dir * (.3 + .5 * v) + .12 * sin(t * 9 + i), 7 + 3 * v, 3.6, [A.C.cyan, A.C.light, 0]); } F.band([mid, elbow, wrist], [3.4, 4.6, 2.6], A.C.light, A.C.cyan); F.lay(g, null); });
+        faint(() => {
+          const F = A.sheet(); F.band([q, elbow, wrist], [9, 7, 2.6], A.C.cyan, A.C.blue); F.band([q, elbow, wrist], [3.6, 3.4, 1.6], A.C.light);
+          for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.feather(F, x, y + 1, PI / 2 - W.dir * (.25 + .55 * v) + .12 * sin(t * 9 + i), 8 + 5 * sin(v * PI), 4.2, [i % 2 ? A.C.cyan : A.C.blue, A.C.light, 0]); }
+          F.lay(g, null);
+        });
       }
       if (grip) {
         // each thing goes with the hand it was in: seen from the side, the hand that leads goes to the wing that reaches forward
