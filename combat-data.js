@@ -241,7 +241,7 @@ window.COMBAT = (() => {
         momentum: { tempo: .045, accel: .2, cd: .08 }, dash: { cd: 2.2 } } }),
 // A fruit that is being made one piece at a time. room = the space on G (numbers, drawings and sounds: room.js): it stays open until its owner closes it, it costs nothing and by itself it hurts nobody. off = it is not among the prizes of the chests yet (treasure-core.js): it is in the test chest
     F('ope', 'Ope Ope no Mi', 'Paramecia', 'legendary', '#e0384a', '#8e1634', 'Control of space', 'ROOM: a space of your own, open for as long as you want.', 'A fruit in the shape of a heart, sewn down the middle by somebody with a steady hand. They say whoever eats it can open the world like a patient on a table.', [
-      M('Shambles', 'Two fingers up, and you change places with somebody, or with a crate, a barrel or a stack of them. Only inside your ROOM: small blue corners show who it would be. Enemies need a moment to understand where they are.', 'shambles', 'parts2', 0, [.24, .08, .2], 18, 0, 8, { parts: 'shambles', short: 'Shambles', icon: 'shambles', swap: true })], { room: { title: 'ROOM' }, off: true }),
+      M('Shambles', 'Two fingers up, and you change places with somebody, or with a crate, a barrel or a stack of them. Only inside your ROOM: small blue corners show who it would be. Enemies need a moment to understand where they are.', 'shambles', 'parts2', 0, [.24, .08, .2], 18, 0, 8, { parts: 'shambles', short: 'Shambles', icon: 'shambles', swap: true })], { room: { title: 'ROOM' } }),
   ].map((f) => [f.id, f]));
   // using abilities trains the fruit: each level = +6% damage and -4% cooldown. Awakening will start from the last level (not in the game yet).
   const MASTERY = { xp: [40, 120, 260, 480], dmg: 0.06, cd: 0.04 };
