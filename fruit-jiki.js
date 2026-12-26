@@ -499,7 +499,7 @@
   // where the mouth is, from the arm: art pixels of the full-size design
   const MUZZLE = 83;
   // one picture for the ray, redrawn pixel by pixel each frame: cheap, and clean at every angle
-  const RAYCV = document.createElement('canvas'), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const RAYCV = typeof document === 'undefined' ? null : document.createElement('canvas'), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const RGB = RAY.map(rgb);
   // from (x, y) along angle a: `len` long and `wide` half wide (screen pixels), at time t
   function ray(g, x, y, a, len, wide, t) {
