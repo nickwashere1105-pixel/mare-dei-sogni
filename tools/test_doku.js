@@ -1,4 +1,4 @@
-// node tools/test_doku.js — the Doku Doku no Mi in a headless browser: the four strikes of M1 and their poison. Needs Node, and Playwright with Chromium.
+// node tools/test_doku.js — the Doku Doku no Mi in a headless browser: the four strikes of M1, their poison, and Hydra on Z. Needs Node, and Playwright with Chromium.
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -38,8 +38,20 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await fight('brute', null); await strike(); await strike(); check('without the fruit there is no poison', !(await look()).v);
   await fight('marine'); await strike(); await page.evaluate(() => { window.__game.enemies[0].hp = 2; }); await run(2000);
   check('poison can finish an enemy', await page.evaluate(() => !window.__game.enemies[0] || !window.__game.enemies[0].alive));
-  await fight('admiral'); const a0 = (await look()).hp; await strike(); await run(1500);
-  check('admiral: struck, and nothing breaks', (await look()).hp <= a0);
+  await fight('admiral'); let q2 = null; for (let i = 0; i < 6 && !(q2 && q2.v); i++) { await strike(); q2 = await look(); }
+  const a0 = q2.hp; await run(1200); const a1 = (await look()).hp;
+  check('admiral: poisoned too', !!q2.v && a1 < a0, `${q2.v}: ${a0} then ${a1}`);
+  // Z, Hydra
+  await fight('brute'); await page.evaluate(() => { const G = window.__game, p = G.player; p.fcd = [0, 0, 0]; G.enemies[0].x = p.x + 80; for (const [dx, dy] of [[190, 6], [90, 110], [330, 0]]) { const e = window.GAME.DEV.spawn('brute', p.x + dx, p.y + dy); e.cd = 999; e.def = { ...e.def, detect: 0 }; e.hp = e.maxHp = 9000; } });
+  await run(100); const st = await page.evaluate(() => window.__game.player.st);
+  await page.keyboard.down('KeyZ'); await run(60); await page.keyboard.up('KeyZ');
+  check('Z is Hydra, takes stamina and starts its cooldown', await page.evaluate((st) => { const p = window.__game.player; return p.move && p.move.clip === 'cast:doku_hydra' && p.st < st && p.fcd[0] > 5; }, st));
+  await run(1400);
+  const all = await page.evaluate(() => window.__game.enemies.map((e) => ({ d: 9000 - e.hp, v: !!(e.marks && e.marks.doku_venom) })));
+  check('it bites both enemies in its way, and poisons them', all[0].d > 0 && all[1].d > 0 && all[0].v && all[1].v, JSON.stringify(all));
+  check('it misses who stands aside or too far', !all[2].d && !all[3].d, JSON.stringify(all));
+  check('one bite is inside the budget of a Z', all[0].d >= 100 && all[0].d <= 300, JSON.stringify(all));
+  await run(1200);
   check('no errors', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(`${passed} passed, ${failed} failed`);
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);

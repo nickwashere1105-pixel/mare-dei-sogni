@@ -5,7 +5,7 @@
 **Identity:** venom. Damage over time and area denial: punishes whoever stays close or stands in the same place.
 
 **Built**
-- M1, Venom Claws (bare hands): two raking swipes, a rising claw, both palms (a gush with a venom skull). With a weapon, the weapon's own combo soaked in venom. Every blow poisons: 12% of the blow (at least 3) a second for 4 s, not stacking. The Admiral takes no poison (shown to Nick, waiting).
+- M1, Venom Claws (bare hands): two raking swipes, a rising claw, both palms (a gush with a venom skull). With a weapon, the weapon's own combo soaked in venom. Every blow poisons: 12% of the blow (at least 3) a second for 4 s, not stacking. The Admiral is poisoned too (Nick), through his own damage rules, so poison cannot pass a phase gate.
 
 **Plan Nick approved (2026-12-26), one move at a time, each shown first**
 - Z, Hydra: a huge venom dragon lunges forward.
