@@ -219,7 +219,13 @@
     const k = 1.4 * (.35 + .65 * ease(change)) * (own.size ?? 1), open = .25 + .75 * ease(change);
     const arms = side ? [{ sh: meet.L, dir: f, far: 1, up: min(.95, up + .5) }, { sh: meet.R, dir: -f, far: 0, up: min(.7, up + .25) }] : [meet.L, meet.R].map((sh) => ({ sh, dir: (sh[0] - 12) >= 0 ? 1 : -1, far: 0, up }));
     const faint = (draw) => (own.pale ? pale(g, .7, draw) : draw());
-    const wingOf = (W) => faint(() => { const S = A.sheet(), q = at(W.sh); A.wing(S, q[0], q[1], W.dir, W.up, open, k, W.far, t * 3, 1.3, .88, 2.0); S.lay(g); });
+    const wingOf = (W) => faint(() => { const S = A.sheet(), q = at(W.sh); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
+    // a wing that beats like a bird's: the elbow comes after the shoulder and the hand after the elbow, it half folds on the way up and the feathers stream behind
+    if (own.flap) for (const W of arms) {
+      const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return side ? x * .8 + (W.far ? .4 : .12) : x; };
+      const vel = own.flap(0) - own.flap(.016);
+      W.up = to(0, 0); W.flex = { elbow: to(.024, 1), hand: to(.05, 2), drag: clamp(vel * 1.1, -.55, .55), open: 1 - clamp(vel * .9, 0, .38) };
+    }
     const winged = change > .42;
     // the shoulder of the shirt goes on over the root of the wing: that is where the arm leaves the body
     const sleeve = (W) => { const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
@@ -551,6 +557,14 @@
   // nothing about it holds still: these say, moment by moment, how far he leans (+ = into the blow) and where his wings are
   const LEAN = [[0, 0], [.06, .25], [.105, .42], [.125, -.62], [.165, .1], [.185, .2], [.235, .2], [.27, -.42], [.305, .55], [.35, -.38], [.395, -.55], [.45, .4], [.475, .55], [.505, -.85], [.545, -.15], [.572, -.65], [.598, -.1], [.627, -.75], [.653, -.15], [.682, -.6], [.708, -.05], [.737, -.8], [.785, -.45], [.825, .6], [.85, 0], [.925, 0], [.935, .5], [.97, .15], [1, 0]];
   const FLAP = [[0, 1.1], [.09, .1], [.12, 1], [.17, .2], [.21, .9], [.265, 1.2], [.31, -.75], [.355, 1.2], [.40, -.75], [.45, 1], [.50, -.65], [.545, 1], [.572, -.1], [.598, .95], [.627, -.1], [.653, .95], [.682, -.1], [.708, .95], [.737, -.1], [.79, 1.25], [.825, -.8], [.86, .2], [.9, 1.2], [.935, -.75], [1, .1]];
+  // the wings' own line: smooth through every beat, so that they never stop dead at the top or bottom
+  function beat(v) {
+    const K = FLAP; if (v <= K[0][0]) return K[0][1];
+    let i = 1; while (i < K.length - 1 && v > K[i][0]) i++;
+    const a = K[i - 1], b = K[i], a0 = K[i - 2] || a, b1 = K[i + 1] || b, T = b[0] - a[0], f = clamp((v - a[0]) / T, 0, 1), f2 = f * f, f3 = f2 * f;
+    const m0 = (b[1] - a0[1]) / (b[0] - a0[0]) * T * .6, m1 = (b1[1] - a[1]) / (b1[0] - a[0]) * T * .6;
+    return (2 * f3 - 3 * f2 + 1) * a[1] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * b[1] + (f3 - f2) * m1;
+  }
   function curve(K, v) { if (v <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (v < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i], f = (v - a) / (b - a); return x + (y - x) * f * f * (3 - 2 * f); } return K[K.length - 1][1]; }
   // the whole turns: a cartwheel into the second kick, head over heels before the heel comes down
   const roll = (v) => [[.175, .235], [.85, .925]].reduce((a, [f, t]) => a + (v > f && v < t ? PI * 2 * ((v - f) / (t - f)) : 0), 0);
@@ -578,7 +592,7 @@
     B.seen = now;
     const v = gv(p, m), loose = (...a) => { const n = DRIFT.length; shed(...a); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; };
     const legsAt = (e, back) => foot(e, max(0, v - back * .013));
-    if (v < 0) { const u = p.t / m.wu; hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: -.6 + 1.8 * ease(u), calm: true, pale: true, legs: (e) => foot(e, 0) }); return; }
+    if (v < 0) { const u = p.t / m.wu, rise0 = (x) => -.6 + 1.7 * ease(x); hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: rise0(u), flap: (lag) => rise0(u - lag * 4.6), calm: true, pale: true, legs: (e) => foot(e, 0) }); return; }
     // each blow leaves its mark where it falls, on every machine
     while (B.n < RUSH.beats.length && v >= RUSH.beats[B.n].v) {
       const q = RUSH.beats[B.n++], x = p.x + cos(p.face) * RUSH.stand, y = p.y + sin(p.face) * RUSH.stand * .75;
@@ -592,7 +606,7 @@
     const flip = v > .18 && v < .23 ? [0, 1, 2, 3][floor((v - .18) / .0125) % 4] : o.dir;
     const c = B.off || (B.off = canvas()), c2 = c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
     c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy);
-    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: curve(FLAP, v), calm: true, size: .85, pale: true, legs: legsAt });
+    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: beat(v), flap: (lag) => beat(v - lag), calm: true, size: .85, pale: true, legs: legsAt });
     const q = { x: p.x, y: p.y, h, turn, sx: 1 + fast + flat, sy: 1 - fast * .5 - flat, ox, oy, t: now };
     // where he was a moment ago he can still be seen, fainter the longer ago
     while (B.ghosts.length && now - B.ghosts[0].t > 190) SPARE.push(B.ghosts.shift().c);

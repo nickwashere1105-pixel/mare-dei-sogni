@@ -55,15 +55,17 @@ window.TORIART = (() => {
   // ---------- a wing that is an arm ----------
   // it grows from the shoulder (x, y). side = which way it opens (1 right, -1 left) · up = how high the arm is lifted (radians) · open 0..1 · k = its size · far = the one behind the body
   // span = how long the arm is, fan = how long its feathers are, sweep = how late along the hand they turn outward
-  function wing(S, x, y, side, up, open, k, far = 0, wave = 0, span = 1, fan = 1, sweep = 1.35) {
+  // flex = a wing that bends: elbow and hand = where the outer two parts have got to (they come after the shoulder), drag = how hard the air pulls the feathers back
+  function wing(S, x, y, side, up, open, k, far = 0, wave = 0, span = 1, fan = 1, sweep = 1.35, flex = null) {
+    const elbow = flex ? flex.elbow : up, hand = flex ? flex.hand : up, drag = flex ? flex.drag : 0;
     const o = max(.12, min(1, open)), at = (p) => [x + p[0] * side, y + p[1]], ang = (a) => (side > 0 ? a : PI - a);
-    const a1 = k * span, U = [cos(up) * 11 * a1, -sin(up) * 11 * a1], W = [U[0] + cos(up + .45 * o) * 14 * a1, U[1] - sin(up + .45 * o) * 14 * a1], tipUp = up - .1, H = [W[0] + cos(tipUp) * 11 * a1, W[1] - sin(tipUp) * 11 * a1];
+    const a1 = k * span, U = [cos(up) * 11 * a1, -sin(up) * 11 * a1], W = [U[0] + cos(elbow + .45 * o) * 14 * a1, U[1] - sin(elbow + .45 * o) * 14 * a1], tipUp = hand - .1, H = [W[0] + cos(tipUp) * 11 * a1, W[1] - sin(tipUp) * 11 * a1];
     const P = far ? [C.deep, C.blue, C.cyan] : [C.blue, C.cyan, C.light], Q = far ? [C.blue, C.cyan, C.blue] : [C.cyan, C.light, C.white], G = far ? [C.goldD, C.gold] : [C.gold, C.goldL];
-    const hang = 1.28 - up * .42 + (1 - o) * .5; // the way the long feathers hang
+    const hang = 1.28 - hand * .42 + (1 - o) * .5 + drag * .5; // the way the long feathers hang
     const put = (base, a, len, wid, tones, bend) => { const b = at(base); feather(S, b[0], b[1], ang(a), len * k * fan, wid * k, tones, bend * side); };
     // the long ones of the hand, the outermost along the arm's own line
-    for (let i = 7; i >= 0; i--) { const t = i / 7, a = lerp(hang - .15, -tipUp + .06, t ** sweep * o); put(mix(W, H, t), a + sin(wave * 6 + i) * .04, (17 + 13 * sin(min(1, t * .82 + .12) * PI)) * (.55 + .45 * o), 6.4, [P[0], P[1], i % 2 ? Q[0] : P[1]], -.07); }
-    for (let i = 0; i < 7; i++) { const t = i / 6; put(mix(U, W, t), hang + .28 - t * .3 + sin(wave * 5 + i * 1.7) * .05, (13 + 6 * t) * (.6 + .4 * o), 6, [i % 2 ? P[0] : P[1], i % 2 ? P[1] : P[2], Q[0]], -.06); }
+    for (let i = 7; i >= 0; i--) { const t = i / 7, a = lerp(hang - .15, -tipUp + .06, t ** sweep * o); put(mix(W, H, t), a + sin(wave * 6 + i) * .04 + drag * (.35 + .65 * t) + (flex ? sin(wave * 9 - i * .8) * .09 : 0), (17 + 13 * sin(min(1, t * .82 + .12) * PI)) * (.55 + .45 * o), 6.4, [P[0], P[1], i % 2 ? Q[0] : P[1]], -.07); }
+    for (let i = 0; i < 7; i++) { const t = i / 6; put(mix(U, W, t), hang + .28 - t * .3 + sin(wave * 5 + i * 1.7) * .05 + drag * .4 + (flex ? sin(wave * 9 + i * .8) * .07 : 0), (13 + 6 * t) * (.6 + .4 * o), 6, [i % 2 ? P[0] : P[1], i % 2 ? P[1] : P[2], Q[0]], -.06); }
     for (let i = 0; i < 3; i++) put(mix([0, 0], U, i / 2), hang + .55 - i * .12, 7 + i * 3, 5.5, [P[1], P[2], 0], -.05);
     // the short ones over them: cyan, then gold, as on the bird itself
     for (let i = 0; i < 9; i++) { const t = i / 8, base = t < .6 ? mix(U, W, t / .6) : mix(W, H, (t - .6) / .4); put(base, hang - .05 - t * t * (hang + tipUp - .2) * .75, 11 - abs(t - .55) * 6, 4.6, [Q[0], Q[1], 0], -.04); }

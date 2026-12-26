@@ -25,3 +25,4 @@ Each move is shown to Nick as a film before the next.
 - C, Blue Transmigration Flame (combo, Nick asked 19:08Z): 0.45 s wind-up, 2.1 s rush of eleven blows (two talon kicks, two wing cuts, a launcher, a four-kick flurry, crossed wings, a turning heel slam), 0.55 s recovery. 420 damage in all, the slam reaches 80 px, 22 s cooldown. Small movable enemies are held and lifted (status tori_rush, under 2 s); captains and bosses are not.
 
 C legs: the pirate's own legs with knees, under a thin see-through coat of blue fire with small talons; each foot follows its own smooth path (FEET in fruit-tori.js).
+C wings: they bend as they beat (shoulder leads, elbow and hand follow), half fold on the way up and the feathers trail (flap in hybrid).
