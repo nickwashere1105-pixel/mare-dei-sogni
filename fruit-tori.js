@@ -274,7 +274,7 @@
         // in the form coat and talons are fire too: tongues that climb the leg, and three hooks of blue-white flame at the toe
         if (own.fire) {
           pale(g, .72, () => {
-            for (const [col, len, wid] of [[A.FIRE[1], 1.15, 1], [A.FIRE[2], .8, .66], [A.FIRE[3], .42, .34]]) {
+            for (const [col, len, wid] of [[A.FIRE[1], 1.15, 1], [A.FIRE[2], .8, .66], [A.GLOW[0], .55, .42], [A.GLOW[1], .34, .24]]) {
               const G = A.sheet();
               G.band([[(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K, E], [5 * wid, 6 * wid, 6 * wid], col);
               for (let i = 0; i < 6; i++) { const v = i / 5, x = v < .4 ? H[0] + (K[0] - H[0]) * (.4 + v * 1.5) : K[0] + (E[0] - K[0]) * (v - .4) / .6, y = v < .4 ? H[1] + (K[1] - H[1]) * (.4 + v * 1.5) : K[1] + (E[1] - K[1]) * (v - .4) / .6; A.tongue(G, x + (i % 2 ? 2 : -2), y + 1, -PI / 2 + (i % 2 ? .45 : -.45) - .3 * out, (7 + 4 * v) * len, 4.4 * wid, t * 1.2, i + e * 5, col); }
@@ -307,7 +307,7 @@
       for (const { W, q, elbow, wrist } of J) {
         if (side && W.far && !back) continue;
         faint(() => {
-          for (const [col, len, wid] of [[A.FIRE[1], 1.1, 1.15], [A.FIRE[2], .78, .8], [A.FIRE[3], .42, .45]]) {
+          for (const [col, len, wid] of [[A.FIRE[1], 1.1, 1.15], [A.FIRE[2], .78, .8], [A.GLOW[0], .55, .55], [A.GLOW[1], .34, .34]]) {
             const F = A.sheet(); F.band([q, elbow, wrist], [9 * wid, 7 * wid, 2.6 * wid], col);
             for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.tongue(F, x, y, PI / 2 - W.dir * (.3 + .6 * v), (9 + 6 * sin(v * PI)) * len, 5.4 * wid, t, i + W.dir * 7, col); if (i % 2) A.tongue(F, x, y - 2, -PI / 2 - W.dir * .7, 9 * len, 4 * wid, t * 1.3, i, col); }
             F.lay(g, null);
