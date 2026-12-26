@@ -123,6 +123,16 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   await set([['admiral', 120]]); await press('KeyC'); await run(3800); q = await state();
   check('C: the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
 
+  // the passives
+  { const walk = async (ms) => { const a = (await state()).x; await run(ms); return (await state()).x - a; };
+    await set([]); await page.keyboard.down('KeyD'); await run(150); const early = await walk(500); await run(800); const late = await walk(500);
+    const hoof = await page.evaluate(() => window.__game.player.bkGo); await page.keyboard.up('KeyD'); await run(400);
+    check('passive: 15% faster after a second of running', early > 20 && late / early > 1.1 && late / early < 1.2 && hoof >= 1, JSON.stringify([early, late, hoof]));
+    check('passive: stopping ends it', await page.evaluate(() => window.__game.player.bkGo === 0));
+    const hitOne = async (frozen) => { await set([['brute', 30]]); if (frozen) await page.evaluate(() => { window.__game.enemies[0].marks = { bako_freeze: { t: 5, v: 0 } }; }); await page.mouse.down(); await run(60); await page.mouse.up(); await run(600); return 9000 - (await state()).e[0].hp; };
+    const plain = await hitOne(false), cold = await hitOne(true);
+    check('passive: a frozen enemy takes 15% more', plain > 0 && cold / plain > 1.1 && cold / plain < 1.2, JSON.stringify([plain, cold])); }
+
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); if (S.close) S.close(); process.exit(failed ? 1 : 0);

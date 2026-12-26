@@ -44,7 +44,7 @@
   }
 
   // ---------- Z, Grave Cut ----------
-  const PENDING = [];
+  const PENDING = [], SNAPS = [], HOOVES = [], PACES = new WeakMap();
   // the locked enemy, else the nearest one in front
   function pick(p, W) {
     if (p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < CUT.reach && W.clear(p.x, p.y, p.lock.x, p.lock.y)) return p.lock;
@@ -156,7 +156,19 @@
       W.noise(.55, .24, 3400); W.tone(52, .8, 'sine', .26, -20); W.tone(1400, .35, 'triangle', .09, -1100); W.noise(.8, .1, 380); W.shake(15); W.freeze(.18);
     }
   }
-  function tick(p) { if (p.bkRun && !(p.state === 'attack' && p.move && cast(null, p.move))) solid(p); } // a flight broken off some other way
+  // passive: a second of running and the horse takes over, 15% faster until you stop
+  const PACE = { after: 1, speed: 1.15, cold: 1.15, moving: 40 };
+  function tick(p, dt) {
+    if (p.bkRun && !(p.state === 'attack' && p.move && cast(null, p.move))) solid(p); // a flight broken off some other way
+    p.bkGo = p.state === 'move' && hypot(p.vx, p.vy) > PACE.moving ? (p.bkGo || 0) + dt : 0;
+  }
+  const stat = (k, p) => (k === 'speed' && p.bkGo >= PACE.after ? PACE.speed : 1);
+  // passive: what the cold holds still takes 15% more
+  function deal(t) {
+    const M = t.marks; if (!M || !(M.bako_freeze || M.bako_grave)) return 1;
+    const now = performance.now(); if (!SNAPS.some((q) => q.t === t && now - q.t0 < 120) && SNAPS.length < 20) SNAPS.push({ t, t0: now, seed: floor(now) % 61 });
+    return PACE.cold;
+  }
   const cast = (F, mv) => ['bakocut', 'bakogallop', 'bakoreap'].includes(mv.parts);
 
   // ================= the body: the gestures that call the hooves =================
@@ -672,10 +684,31 @@
     for (let i = CUTS.length - 1; i >= 0; i--) { const q = CUTS[i]; if (q.p && now < q.t1 - 60 && (q.p.state !== 'attack' || q.p.move !== q.m)) CUTS.splice(i, 1); }
   }
 
+  // ---------- the passives in pictures ----------
+  // running: read from where the pirate has been, so a friend's screen needs nothing sent to it
+  function pace(p, now) {
+    let q = PACES.get(p); if (!q) PACES.set(p, q = { x: p.x, y: p.y, t: now, go: 0, step: 0, n: 0 });
+    const dt = (now - q.t) / 1000; if (dt < .03) return;
+    const d = hypot(p.x - q.x, p.y - q.y), v = d / dt, a = atan2(p.y - q.y, p.x - q.x);
+    q.go = p.state === 'move' && v > PACE.moving && v < 600 && dt < .25 ? q.go + dt : 0; q.x = p.x; q.y = p.y; q.t = now;
+    // the same second as the speed itself, then a hoofprint and torn air every few steps
+    if (q.go >= PACE.after && now - q.step > 95 && HOOVES.length < 40) { q.step = now; q.n++; HOOVES.push({ x: p.x, y: p.y, a, t0: now, side: q.n % 2 ? 1 : -1 }); }
+  }
+  function hooves(g, q, now) {
+    const k = (now - q.t0) / 340; if (k >= 1) return;
+    const c = cos(q.a), s = sin(q.a), x = q.x - s * q.side * 6, y = q.y + c * q.side * 6;
+    // hard shapes with a dark rim, so they read on pale sand as well as on grass
+    shoe(g, x, y + 2, 9, q.a, FIRE[4], 4); shoe(g, x, y, 9, q.a, k < .35 ? FIRE[0] : k < .65 ? FIRE[2] : FIRE[3]);
+    if (k < .65) for (let i = 0; i < 4; i++) { const h = 6 + i * 11 + rnd(i + q.t0 % 97) * 6, o = (rnd(i * 3 + q.t0 % 89) - .5) * 18, l = (44 + i * 8) * (1 - k), x1 = q.x - c * 9 - s * o, y1 = q.y - h - s * 9 + c * o; needle(g, x1 - c * l, y1 - s * l, x1, y1, 8 * (1 - k), FIRE[4], .8); needle(g, x1 - c * l * .85, y1 - s * l * .85, x1, y1, 4 * (1 - k) + 1, i % 2 ? FIRE[0] : FIRE[2], .8); }
+    if (k < .6) { const up = 22 * (1 - k); needle(g, x, y + 2, x - c * 12, y - up - s * 12, 10 * (1 - k), FIRE[4], .3); needle(g, x, y, x - c * 9, y - up * .8 - s * 9, 6 * (1 - k), FIRE[1], .3); }
+  }
+  function snap(g, q, now) { const k = (now - q.t0) / 280; if (k < 0 || k >= 1) return; burst(g, q.t.x, q.t.y - 22, 9, 10 + k * 30, 46 * (1 - k), 13 * (1 - k), q.seed, FIRE[4]); burst(g, q.t.x, q.t.y - 22, 9, 12 + k * 30, 40 * (1 - k), 7 * (1 - k), q.seed, k < .5 ? FIRE[0] : FIRE[2]); }
+
   // ================= where the hands are, and when a blow lets go =================
   const SEEN = new WeakMap(); // pirate -> the blow last answered
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'bakotsu' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
+    if (p.fruit === 'bakotsu') pace(p, now);
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoz') { grave(p, m, s, o, fx, now, me, W); return false; }
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoc') return reaping(p, m, s, o, now, W);
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakox') { ride(p, m, s, o, fx, now, me, W); return false; }
@@ -702,9 +735,13 @@
       else add(over, () => kick(g, q, now));
     }
     for (const M of MARKS) add(M.t.y + 66, () => struck(g, M, now));
+    for (let i = HOOVES.length - 1; i >= 0; i--) if (now - HOOVES[i].t0 > 360 || now < HOOVES[i].t0) HOOVES.splice(i, 1);
+    for (const q of HOOVES) add(q.y - 1, () => hooves(g, q, now));
+    for (let i = SNAPS.length - 1; i >= 0; i--) if (now - SNAPS[i].t0 > 300 || now < SNAPS[i].t0) SNAPS.splice(i, 1);
+    for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CUTS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; SNAPS.length = 0; HOOVES.length = 0; CUTS.length = 0; };
   const reset = (p) => { solid(p); RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -713,12 +750,12 @@
       name: 'Uma Uma no Mi, Model: Bakotsu', type: 'Mythical Zoan', rarity: 'legendary', color: '#e6dcc2', dark: '#4a3a4e', role: 'Speed and a killing cold', off: true,
       moves: [K.move('Grave Cut', 'You go past one enemy faster than it can see, with the speed of the dead horse. A beat later the cut opens and the cold stops them where they stand.', 'bakoz', 230, [.34, .16, .42], 24, 70, 8, { parts: 'bakocut', short: 'Grave Cut', icon: 'bako_cut', knock: 30, radius: 0 }),
         K.move('Bone Gallop', 'You gallop from one enemy to the next, cutting each as you pass. Nothing seems to happen. Then every cut opens at once and the cold takes them all.', 'bakox', 260, [.4, .11, .5], 32, 100, 13, { parts: 'bakogallop', short: 'Gallop', icon: 'bako_gallop', knock: 30, radius: 0 }),
-        K.move('Thousand Graves', 'You flash across the whole ground ahead, cutting. Then you are back, the blade goes home, and at the click every cut opens at once and freezes.', 'bakoc', 480, [.6, +(REAP.dashes * REAP.dash + REAP.wind).toFixed(2), .7], 46, 140, 22, { parts: 'bakoreap', short: 'Graves', icon: 'bako_graves', knock: 90, radius: 0 })], passive: 'The cold of the dead horse follows your blows, and the fourth one freezes.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',
+        K.move('Thousand Graves', 'You flash across the whole ground ahead, cutting. Then you are back, the blade goes home, and at the click every cut opens at once and freezes.', 'bakoc', 480, [.6, +(REAP.dashes * REAP.dash + REAP.wind).toFixed(2), .7], 46, 140, 22, { parts: 'bakoreap', short: 'Graves', icon: 'bako_graves', knock: 90, radius: 0 })], passive: 'After a second of running you move 15% faster. Enemies your cold has frozen take 15% more damage. The fourth blow of a combo freezes.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
-    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP },
+    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS },
   });
 })();

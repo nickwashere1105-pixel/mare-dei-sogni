@@ -24,3 +24,5 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - X approved by Nick ("sick", 2026-12-26).
 - C, Underworld Stampede (480 damage, 46 stamina, 22 s): 0.75 s in which bones fly in and the pirate rises as the giant skeleton horse, then a 0.9 s charge of 290 px (44 to each side), untouchable, freezing for 1.6 s. The horse is drawn from the side only (turned left or right).
 - Nick on that film: "remove the last big slash, make it cooler". The crescent and its frozen road are gone: after the flashes comes 0.65 s of silence (blade sheathed, cuts lighting one by one), a click, then every cut opens in turn and parts down the middle while the screen splits along the three longest and slides. Only the flashed ground is hit now.
+- C approved by Nick ("this is good too", 2026-12-26).
+- Passives built: after 1 s of running, +15% speed until you stop (hoofprints and torn air); +15% damage to enemies held by this fruit's freeze (a sharp burst shows it). Bosses are never held, so the second does not work on them.
