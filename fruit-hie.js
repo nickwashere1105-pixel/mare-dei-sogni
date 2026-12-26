@@ -323,15 +323,37 @@
   // the glacier behind and beside a frozen enemy: [across, down, wide, high, lean]
   const BACK = [[-40, -4, 30, 66, -.28], [-24, -9, 34, 100, -.14], [0, -13, 40, 128, .02], [23, -9, 34, 92, .16], [41, -3, 28, 60, .3]], FRONT = [[-44, 7, 22, 36, -.4], [-29, 11, 16, 22, -.25], [30, 11, 16, 24, .26], [45, 7, 22, 40, .42]];
   function glacier(g, e, list, age, crew) { const size = (e.def && e.def.scale) || 1; list.forEach(([dx, dy, w, h, lean], n) => placed(g, e.x + dx * size, e.y + dy, w * size, h * size, lean, (age - 60 - n * 35) / 170, crew)); }
-  // the wave: a low crest of ice that runs from you to the enemy, the same height all the way (Nick)
+  // the wave: broken ice that bursts up one after another as the cold races to the enemy. Low all the way, but never two alike (Nick)
+  const along = (q) => { const dx = q.tx - q.x, dy = q.ty - q.y, len = Math.hypot(dx, dy) || 1; return { dx, dy, len, ux: dx / len, uy: dy / len }; };
   function crest(add, ctx, q, age, crew) {
-    const dx = q.tx - q.x, dy = q.ty - q.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, many = Math.max(3, Math.round(len / 12));
-    for (let i = 1; i <= many; i++) {
-      const f = i / many, along = len * f; if (len - along < 20) continue;
-      const grow = Math.min((age - f * 190) / 90, (1750 + f * 200 - age) / 260);
+    const { dx, dy, len, ux, uy } = along(q), seed = (q.x * 3 + q.y * 7) % 997;
+    for (let n = 0, d = 10; d < len - 16; n++) {
+      const r = (i) => rnd(seed + n * 13.7 + i * 3.1), f = d / len, born = f * 210 + r(1) * 70, t = age - born, grow = Math.min(t / 80, (1750 + born + r(2) * 300 - age) / 240);
+      const off = (n % 2 ? 1 : -1) * (r(3) * r(4) * 32 + 2) + (r(5) - .5) * 6, x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6;
+      d += 5 + r(6) * 12;
       if (grow <= 0) continue;
-      for (const side of [-1, 1]) { const off = side * (8 + rnd(i * 3 + side) * 3), x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6, lean = Math.max(-.5, Math.min(.5, -uy * side * .34 + ux * .22)); add(y, () => placed(ctx, x, y, 12, 20, lean, grow, crew), q); }
+      const big = r(7) > .72, w = big ? 12 + r(8) * 6 : 6 + r(8) * 6, h = big ? 19 + r(9) * 9 : 7 + r(9) * 12, lean = Math.max(-.8, Math.min(.8, (r(10) - .5) * 1.1 - uy * Math.sign(off) * .3 + ux * .18)), pop = t < 130 ? 1.25 - Math.abs(t - 80) / 320 : 1;
+      add(y, () => {
+        if (big) placed(ctx, x + (r(11) - .5) * 16, y - 1, w * .6, h * .55, -lean, grow, crew); // a splinter at its side
+        placed(ctx, x, y, w, h * pop, lean, grow, crew);
+        if (t < 260) { const k = t / 260; for (let i = 0; i < 6; i++) { const a = r(20 + i) * 6.283, v = 8 + r(30 + i) * 14; dot(ctx, i % 2 ? C.w : C.a, x + Math.cos(a) * v * k, y - 6 + Math.sin(a) * v * .5 * k - 16 * k * (1 - k), i < 2 ? 4 : 2, i < 2 ? 4 : 2); } } // chips thrown up as it breaks out
+        if (big && grow >= 1) star(ctx, even(x + lean * h), even(y - h + 2), Math.round(7 * Math.max(0, Math.sin(age / 90 + n * 2)))); // a glint on the tip
+      }, q);
     }
+    // cold mist rolling along behind the front
+    for (let i = 0; i < 9; i++) { const f = (i + .5) / 9, t = age - f * 210; if (t < 0 || t > 1100) continue; const off = (rnd(seed + i * 5.3) - .5) * 34, x = q.x + dx * f - uy * off + Math.sin(age / 260 + i) * 4, y = q.y + dy * f + ux * off * .6; add(y + 6, () => puff(ctx, x, y - 3 - t / 120, 12 + t / 60, .5 * (1 - t / 1100)), q); }
+  }
+  // the ground under the wave: frost in patches, and cracks that run ahead to the enemy
+  function scar(g, q, age) {
+    const { dx, dy, len, ux, uy } = along(q), reach = Math.min(1, age / 210), fade = Math.min(1, (LIFE.path - age) / 500), seed = (q.x * 3 + q.y * 7) % 997, was = g.globalAlpha;
+    if (fade <= 0) return;
+    for (let i = 0; i < 26; i++) { const f = rnd(seed + i * 2.9); if (f > reach) continue; const off = (rnd(seed + i * 7.1) - .5) * 44, x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6, w = even(6 + rnd(seed + i) * 12); g.globalAlpha = was * fade * .55; g.fillStyle = i % 3 ? '#d6fbf4' : '#aee4f4'; g.fillRect(even(x - w / 2), even(y - 2), w, 4); g.fillRect(even(x - w / 4), even(y - 4), even(w / 2), 8); }
+    g.globalAlpha = was * fade;
+    for (let c = 0; c < 4; c++) {
+      let off = 0; const spread = (c - 1.5) * 15;
+      for (let d = 0; d < len * reach; d += 2) { const f = d / len; off += (rnd(seed + c * 31 + Math.floor(d / 6)) - .5) * 3.4; const o = off + spread * Math.min(1, f * 1.6), x = q.x + dx * f - uy * o, y = q.y + dy * f + ux * o * .6; dot(g, '#62b4e6', x, y + 2); dot(g, c % 2 ? C.w : C.a, x, y); if (d % 26 === 12) for (let j = 1; j < 6; j++) dot(g, j < 3 ? C.w : C.a, x + (ux * j + (c < 2 ? uy : -uy) * j) * 2, y + (uy * j - (c < 2 ? ux : -ux) * j) * 1.4); }
+    }
+    g.globalAlpha = was;
   }
   // snow that falls where the great ice stands
   function snow(g, q, k) { const fade = Math.min(1, (1 - k) * 3); for (let i = 0; i < 80; i++) { if (rnd(i * 4.7) > fade) continue; const u = (k * (2 + rnd(i * 1.3)) + rnd(i * 2.1)) % 1, x = q.x + (rnd(i * 8.3) - .5) * 190 + Math.sin(u * 9 + i) * 5, y = q.y - 130 + u * 140 + (rnd(i * 6.1) - .5) * 30; dot(g, i % 3 ? C.w : C.a, x, y, i % 7 === 0 ? 4 : 2, i % 7 === 0 ? 4 : 2); } }
@@ -491,7 +513,7 @@
     hit: (t, m, ang, dmg, W) => { if (m.spear) return { k: 'hie_chill', time: Z.chill }; if (m.age) return { k: 'hie_age', time: AGE.hold }; if (m.freeze) return { k: 'hie_freeze', time: X.hold }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
-    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
+    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
     over: (ctx, now, W) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; storm(ctx, q, a); if (a >= BROKEN) crumble(ctx, q, (a - BROKEN) / (LIFE.age - BROKEN)); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 720, 440); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } },
     leave: () => { FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
     reset: () => { FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
