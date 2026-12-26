@@ -290,7 +290,7 @@
   const dot = (g, x, y) => { B(g, x - 2, y - 4, 3, 5, EDGE[1]); B(g, x - 4, y - 2, 5, 3, EDGE[1]); B(g, x - 2, y - 2, 3, 3); };
   // what has been swallowed so far circles the pirate, one small hole each
   function kept(g, p, now) {
-    const n = p === null ? 0 : p.fk && p.abFed === undefined ? p.fk[0] | 0 : p.abFed | 0;
+    const n = p === null ? 0 : p.fk && p.abFed === undefined ? (p.fruit === 'abyss' ? p.fk[0] | 0 : 0) : p.abFed | 0;
     for (let i = 0; i < min(N.fed, n); i++) { const a = now / 600 + i * PI * 2 / n, x = p.x + cos(a) * 18, y = p.y - 24 + sin(a) * 7; dot(g, x, y); }
   }
 
