@@ -26,3 +26,4 @@ Each move is shown to Nick as a film before the next.
 
 C legs: the pirate's own legs with knees, under a thin see-through coat of blue fire with small talons; each foot follows its own smooth path (FEET in fruit-tori.js).
 C wings: they bend as they beat (shoulder leads, elbow and hand follow), half fold on the way up and the feathers trail (flap in hybrid).
+- G, Hybrid form (built): 15 s, 45 s cooldown counted from when it ends. Hover, walks over water, speed x1.15, bare-handed wing blows (3rd and 4th) and the weapon crescent reach x1.35. With a weapon he keeps it in his hand and the wings are on his back. Cannot be closed over water; if time runs out there the form lasts 3 s more, then carries him back to the last dry ground.

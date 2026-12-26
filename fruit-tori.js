@@ -19,7 +19,8 @@
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
     if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
-    const n = p.combo % M1.length; return { cast: 'torim' + (n + 1), mv: { ...M1[n] } };
+    const n = p.combo % M1.length, mv = { ...M1[n] }; if (risen(p) && n >= 2) mv.range = round(mv.range * HY.reach);
+    return { cast: 'torim' + (n + 1), mv };
   }
   function veto(kind, mv, p) { if (kind === 'light' && !bare(p.wb.kind) && p.claw !== 0 && p.combo % 4 === 3) mv.tr4 = 1; return null; }
   function hit(t, mv, ang, dmg, W) {
@@ -34,7 +35,7 @@
   const SHOTS = [];
   function tick(p, dt, W) {
     const mv = p.move; if (p.state !== 'attack' || !mv || !mv.tr4 || mv.thrown || p.t < mv.wu) return;
-    mv.thrown = 1; SHOTS.push({ p, x: p.x, y: p.y, a: p.face, d: 14, seen: new Set(), mv: { ...mv, atk: mv.atk * CRESCENT.dmg, trc: 1, tr4: 0 } });
+    mv.thrown = 1; SHOTS.push({ p, x: p.x, y: p.y, a: p.face, d: 14, far: CRESCENT.reach * (risen(p) ? HY.reach : 1), seen: new Set(), mv: { ...mv, atk: mv.atk * CRESCENT.dmg, trc: 1, tr4: 0 } });
     W.noise(.3, .1, 1800); W.tone(520, .3, 'triangle', .06, 420);
   }
   function world(W, dt) {
@@ -42,7 +43,7 @@
       const q = SHOTS[i]; if (q.p !== W.player || q.p.state === 'dead') { SHOTS.splice(i, 1); continue; }
       q.d += CRESCENT.speed * dt; const x = q.x + cos(q.a) * q.d, y = q.y + sin(q.a) * q.d;
       for (const e of W.targets()) if (!q.seen.has(e) && hypot(e.x - x, e.y - y) < CRESCENT.half + e.r) { q.seen.add(e); W.damage(e, q.mv, q.a); }
-      if (q.d > CRESCENT.reach || !W.clear(q.x, q.y, x, y)) SHOTS.splice(i, 1);
+      if (q.d > q.far || !W.clear(q.x, q.y, x, y)) SHOTS.splice(i, 1);
     }
   }
 
@@ -202,10 +203,10 @@
   }
   // own = what a move other than the Brand says about its pose: height, wings, no striking talons
   function hybrid(g, p, s, o, m, now, own = {}) {
-    const A = window.TORIART, u = moment(p, m), h = own.h ?? height(p, m), t = now / 1000;
-    const bare = ['unarmed', 'knuckles'].includes(s.weapon), look = { ...s, weapon: 'unarmed', stow: bare ? s.stow : s.weapon };
+    const A = window.TORIART, u = own.u ?? moment(p, m), h = own.h ?? height(p, m), t = now / 1000;
+    const bare = ['unarmed', 'knuckles'].includes(s.weapon), look = own.keep ? s : { ...s, weapon: 'unarmed', stow: bare ? s.stow : s.weapon };
     const change = u < 1 ? clamp((u - .08) / .42, 0, 1) : u < 2.5 ? 1 : clamp((3 - u) * 2, 0, 1); // how far the arms and legs have turned
-    const meet = {}, R = window.PX.paint(look, { ...o, meet, pull: change > .42 ? { R: 1, L: 1 } : null });
+    const meet = {}, R = window.PX.paint(look, { ...o, meet, pull: change > .42 && !own.keep ? { R: 1, L: 1 } : null });
     if (!SHEET) { SHEET = document.createElement('canvas'); SHEET.width = 160; SHEET.height = 140; }
     const c = SHEET.getContext('2d'); c.clearRect(0, 0, 160, 140); c.imageSmoothingEnabled = false; window.PX.place(c, R, { x: 56, y: 40 });
     const x0 = round(p.x / 2) * 2, y0 = round((p.y - h) / 2) * 2, f = R.flip ? -1 : 1, side = o.dir === 1 || o.dir === 3, back = o.dir === 2;
@@ -228,7 +229,7 @@
     }
     const winged = change > .42;
     // the shoulder of the shirt goes on over the root of the wing: that is where the arm leaves the body
-    const sleeve = (W) => { const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
+    const sleeve = (W) => { if (own.keep) return; const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
     // the legs
     const struck = !own.calm && u >= 1.93 && u < 2.55, a = p.face, legs = () => {
       const S = A.sheet();
@@ -279,7 +280,7 @@
         C.lay(g);
       }
     };
-    if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
+    if (own.keep) paste(140); else if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
     if (!back) for (const W of arms) { if (winged && !(side && W.far)) sleeve(W); }
     else if (winged) for (const W of arms) { wingOf(W); sleeve(W); }
     // the last of the wings coming off him as they close
@@ -641,17 +642,72 @@
       flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toric') { galeBody(ctx, p, s, o, m, now, W); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
-    if (!on || p.state !== 'attack' || !m) return false;
+    // the hybrid form: his own picture for as long as it lasts, and a moment more while the wings close
+    const up = p.fruit === 'tori' && (me ? risen(p) : !!(p.fk && p.fk[0])); let F = FORMS.get(p);
+    if (up && (!F || F.off)) FORMS.set(p, F = { born: now, last: now, x: p.x, y: p.y, go: 0, ph: 0 });
+    if (F && !up && !F.off) F.off = now;
+    if (F && (p.state === 'dead' || (F.off && now - F.off >= 300))) { FORMS.delete(p); F = null; }
+    const hand = bare(p.wb.kind) && (me ? p.claw !== 0 : !!p.claws), flying = () => { if (!F) return false; formBody(ctx, p, s, o, m, now, F, hand, clip); return true; };
+    if (!on || p.state !== 'attack' || !m) return flying();
     const own = /^cast:torim(\d)/.exec(clip || '');
-    if (own) ACT.set(p, { m, n: +own[1], a: p.face, seen: now });
-    else if (!/^light\d/.test(clip || '') || !(me ? m.tr4 : m.c > 0 && m.c % 4 === 0)) return false;
-    if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
-    const id = SEEN.get(p); if (id && id.m === m && p.t >= id.t) { id.t = p.t; return false; }
+    if (own) { if (!F) ACT.set(p, { m, n: +own[1], a: p.face, seen: now }); }
+    else if (!/^light\d/.test(clip || '') || !(me ? m.tr4 : m.c > 0 && m.c % 4 === 0)) return flying();
+    if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return flying();
+    const id = SEEN.get(p); if (id && id.m === m && p.t >= id.t) { id.t = p.t; return flying(); }
     SEEN.set(p, { m, t: p.t });
     const seed = floor(now) % 97;
     if (own) { const n = +own[1]; BURSTS.push({ x: p.x, y: p.y, a: p.face, n, t0: now }); shed(p.x + cos(p.face) * 26, p.y - (n === 4 ? 8 : 20) + sin(p.face) * 18, n >= 3 ? 5 : 2, seed, now, p.y + 2); }
     else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
-    return false;
+    // in the form the wing blows leave a longer cut in the air
+    if (F && own && +own[1] >= 3) CUTS.push({ x: p.x + cos(p.face) * 30, y: p.y + sin(p.face) * 22 - 24, floor: p.y, a: p.face, kind: 'wing', side: +own[1] === 3 ? 1 : -1, n: +own[1], t0: now, life: 340 });
+    return flying();
+  }
+  // ================= G, the hybrid form =================
+  // wings and a coat of blue fire for a while: he hovers, crosses water, is quicker, and the wings strike farther
+  const HY = { dur: 15, cd: 45, speed: 1.15, reach: 1.35, over: 3 }; // over = how long past its time the form lasts above water before it carries him back
+  const water = (x, y, W) => { const P = W.place(), L = window.PLACES; return !!P && L.cell(P, x, y) >= 0 && x > L.TS && y > L.TS && x < (P.w - 1) * L.TS && y < (P.h - 1) * L.TS && !!L.tile(P, x, y).water; };
+  const risen = (p) => p.hyT > 0;
+  function burstAt(p) { const now = performance.now(); STRIKES.flash.push({ x: p.x, y: p.y - 28, t0: now, pale: 1 }); const n = DRIFT.length; shed(p.x, p.y - 30, 14, floor(now) % 67, now, p.y + 6); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; }
+  function fold(p, W) { p.hyT = 0; p.hyCd = HY.cd; burstAt(p); W.noise(.35, .07, 900); W.tone(520, .3, 'triangle', .05, -260); }
+  function gear(p, W) {
+    if (risen(p)) { if (water(p.x, p.y, W)) W.floater(p.x, p.y - 60, 'Not over water', '#aaa'); else fold(p, W); return true; }
+    if (p.hyCd > 0) { W.floater(p.x, p.y - 54, `Hybrid Form: ${Math.ceil(p.hyCd)}s`, '#aaa'); return true; }
+    if (p.state !== 'move' || p.z > 1) return true;
+    p.hyT = HY.dur; p.hyOver = 0; p.hyLand = [p.x, p.y]; burstAt(p); W.cry('Hybrid Form!');
+    W.tone(200, .5, 'triangle', .08, 500); W.noise(.55, .12, 1100); W.shake(4);
+    return true;
+  }
+  function form(p, dt, W) {
+    if (p.hyCd > 0) p.hyCd = max(0, p.hyCd - dt);
+    if (!risen(p)) return;
+    if (p.fruit !== 'tori') { p.hyT = 0; return; }
+    p.hyT = max(.001, p.hyT - dt);
+    const wet = water(p.x, p.y, W); if (!wet) { p.hyLand = [p.x, p.y]; p.hyOver = 0; }
+    if (p.hyT > .001 || p.state !== 'move') return;
+    // the time is up: on dry ground he folds his wings; over water they hold a moment longer, then bring him back
+    if (!wet) return fold(p, W);
+    p.hyOver += dt; if (p.hyOver > HY.over) { burstAt(p); p.x = p.hyLand[0]; p.y = p.hyLand[1]; p.vx = p.vy = 0; fold(p, W); }
+  }
+  // him in the form, standing, gliding or striking. The wings never stop: slow beats at rest, fast ones on the move
+  const FORMS = new Map();
+  const curveAt = (K, u) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i], f = (u - a) / (b - a); return x + (y - x) * f * f * (3 - 2 * f); } return K[K.length - 1][1]; };
+  function formBody(g, p, s, o, m, now, F, hand, clip) {
+    const dt = clamp((now - F.last) / 1000, 0, .1), go = clamp(hypot(p.x - F.x, p.y - F.y) / max(dt, .001) / 80, 0, 1); F.last = now; F.x = p.x; F.y = p.y;
+    F.go += (go - F.go) * min(1, dt * 8); F.ph += dt * (5.5 + 5 * F.go);
+    const age = (now - F.born) / 1000, shut = F.off ? clamp((now - F.off) / 300, 0, 1) : 0;
+    const u = F.off ? 2.5 + .5 * shut : min(1.5, age * 2.2), own = /^cast:torim(\d)/.exec(clip || ''), n = !F.off && hand && p.state === 'attack' && m && own ? +own[1] : 0, q = n ? moment(p, m) : 0;
+    // the wings: their own beat, or the line of the blow they are striking
+    const beatAt = (back) => .25 + .55 * sin(F.ph - back), sweepAt = (x) => curveAt([[0, .3], [.9, 1.25], [1.25, -.75], [2, -.6], [3, .25]], x);
+    const flap = n >= 3 ? (lag) => sweepAt(q - lag * 4) : n ? (lag) => curveAt([[0, .3], [1, .95], [1.4, .2], [3, .25]], q - lag * 4) : (lag) => beatAt(lag * 14);
+    // the legs hang loose and trail behind him as he goes; in a kick one snaps out
+    const legs = (e, back) => {
+      const rest = [e * 3 - 7 * F.go, 19.5 + 1.3 * sin(F.ph * .8 + e * 1.8 - back * .4) - 2 * F.go * (e > 0 ? 1 : .3)];
+      if (!n || n === 3 || (n === 1 && e < 0) || (n === 2 && e > 0)) return rest;
+      const x = max(0, q - back * .12), out = n === 2 ? [23, -3] : n === 4 ? [17 + e * 3, 9] : [24, 4], chamber = [-7, 9];
+      return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
+    };
+    const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut);
+    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, keep: !hand });
   }
   const BRANDS = new Map();
   function flight(p, m, now) {
@@ -695,7 +751,7 @@
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
-  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); PILLARS.length = 0; CUTS.length = 0; };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); PILLARS.length = 0; CUTS.length = 0; };
 
   K.add({
     id: 'tori',
@@ -704,13 +760,14 @@
       moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 }),
         K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } }),
         K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 })],
-      passive: 'Blue flames that burn nobody.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
+      passive: 'G: Hybrid Form. Wings for 15 seconds: you hover, cross water, move 15% faster and your wings strike farther.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
     status: { tori_rush: { hold: true, max: 2, slow: .45, shape: caught } },
     icons: { tori_gale: ['c.......c', 'cc.y.y.cc', '.cc.y.cc.', '..cyycc..', '...ywy...', '..ccyyc..', '.cc.y.cc.', 'cc.y.y.cc', 'c.......c'], tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
     casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'torigale'; },
-    tick: (p, dt, W) => { if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
-    reset: (p) => { down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
+    gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) ? [1] : 0),
+    tick: (p, dt, W) => { form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
+    reset: (p) => { if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
     _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();
