@@ -527,7 +527,9 @@
     // it streams venom, its eyes burn, and its foot churns
     for (let i = 0; i < 24; i++) { const u = (q.t * 1.3 + rnd(i * 4.1)) % 1, dx = (rnd(i * 9.3) - .5) * 176, yy = y + h - 74 - rnd(i * 2.7) * 66 + u * 66; if (yy < base) { bead(g, x + dx, yy, 7 - u * 4, i % 3 ? H.m : H.l); dot(g, H.d, x + dx, yy - 10, 2, 8); } }
     const ey = y + h - 122; if (ey < base - 10) for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const th = 8 - i; dot(g, i < 2 ? '#ffffff' : i < 5 ? '#ff9ae0' : '#d03aa8', x + s * (13 + i * 5) + Math.sin(q.t * 24 + i) * 2, ey - i * 3, th, th > 3 ? 4 : 2); }
-    for (let i = 0; i < 25; i++) paintOrb(g, x + (i - 12) * 9 + (rnd(i * 5) - .5) * 6, base + 2 + Math.sin(q.t * 6 + i * 1.7) * 4, (15 - Math.abs(i - 12) * .7 + rnd(i * 3) * 4) * Math.min(1, up * 1.6), true);
+    // foam heaps where the trunk leaves the ground; spray flies along the whole width as it comes up
+    for (let i = 0; i < 11; i++) paintOrb(g, x + (rnd(i * 5.3) - .5) * 70, base + (rnd(i * 8.1) - .5) * 16 + Math.sin(q.t * 6 + i * 1.7) * 3, (6 + rnd(i * 3.7) * 9) * Math.min(1, up * 1.6), true);
+    if (rise < 1 || sink) for (let i = 0; i < 40; i++) { const u = Math.sin((rnd(i * 2.9) * .5 + .5 * (sink || rise)) * Math.PI); bead(g, x + (rnd(i * 6.7) - .5) * 250, base - u * (8 + rnd(i * 4.4) * 46), 4 + rnd(i) * 8, i % 3 ? H.m : H.l); }
     g.globalAlpha = was;
   }
   // a column of venom that bursts up and falls apart
