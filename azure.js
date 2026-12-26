@@ -64,7 +64,7 @@ window.AZURE = (() => {
     return base; }
 
   // ----- the techniques and the transformation. The clock is t (seconds) -----
-  const BO = { open: .06, speed: 760 }, KA = { at: [.1, .16, .3, .37, .54], fan: [-.75, .9, .3, -1.05, 0], size: [1, .9, 1.1, .95, 1.6] }, TA = { at: [.2, .4, .6, .8, 1, 1.2, 1.4], last: 1.72 };
+  const BO = { open: .06, speed: 760 }, KA = { at: [.1, .16, .3, .37, .54], size: [1, .9, 1.1, .95, 1.6] }, TA = { at: [.2, .4, .6, .8, 1, 1.2, 1.4], last: 1.72 };
   // Boro Breath: it gathers itself low, rises high and far back with its claws spread, and fires with the whole neck stretched out like the barrel of a cannon. No turning
   const boro = ({ t, wu, act, rec }) => { const T = t - wu, low = P({ head: [34, 0, 14], hp: -.3, A: .9, B: .5, FR: [34, 22, -14], FL: [34, -22, -14], low: .5, grip: 1, cloud: 1.3 }), high = P({ head: [-4, 0, 58], hp: .12, jaw: 1, A: 1.45, B: .9, FR: [24, 30, 2], FL: [24, -30, 2], grip: 1, fire: 1, cloud: 2.1 }), go = P({ head: [50, 0, 24], hp: -.16, jaw: 1, A: .45, B: .25, tp: .8, FR: [40, 28, -16], FL: [40, -28, -16], grip: 1, fire: 1, cloud: 2.2 });
     if (t < wu) { const a = inOut(t / (wu * .3)), b = inOut((t - wu * .32) / (wu * .5)), j = b * S_(t * 70) * .9; const o = mix(mix(P({}), low, a), high, b); o.head = [o.head[0] + j, o.head[1], o.head[2] + j * .5]; o.fire = clamp((t / wu - .25) / .65, 0, 1); return o; }
@@ -181,15 +181,17 @@ window.AZURE = (() => {
     g.globalAlpha = .3; disc(g, x, y, R * 1.7, '#e8481a'); g.globalAlpha = 1; for (const [m, c] of [[1.18, '#7a1408'], [1, '#e8481a'], [.82, '#ff9a2a'], [.62, '#ffe06a'], [.4, '#ffffff']]) disc(g, x, y, R * m, c); if (k > .6) for (let i = 0; i < 4; i++) spike(g, x, y, i * PI / 2 + t * 1.6, R * (1.7 + 2 * (k - .6)) * (.9 + .1 * S_(t * 55)), 6, i % 2 ? '#ffe06a' : '#ffffff', 0); }
   const disc = (g, x, y, r, c) => { g.fillStyle = c; for (let v = -Math.floor(r); v <= r; v++) { const w = Math.sqrt(Math.max(0, r * r - v * v)); g.fillRect(Math.round(x - w), Math.round(y + v), Math.max(1, Math.round(w * 2)), 1); } };
   // Kaifu: five sickles of pressed air. They live here, on every machine; only the one who threw them counts the wounds
-  const BL = [], WIND = { k: 0 }; function blades(x, y, a, S, own, who) { const W = { gather: 1, x, y, a, t: 0, S, who }, seed = Math.round(x) + Math.round(y) * 7; BL.push(W); KA.at.forEach((q, i) => BL.push({ W, a: a + KA.fan[i] + (i < 4 ? (rnd(seed + i * 13) - .5) * .5 : 0), t: -q, h: 24, S: S * KA.size[i], own, i, L: [] })); } // every cast throws them a little differently, the same on every machine
+  const BL = [], WIND = { k: 0 }; function blades(x, y, a, S, own, who) { const W = { gather: 1, x, y, a, t: 0, S, who }; BL.push(W); KA.at.forEach((q, i) => BL.push({ W, a, t: -q, h: 24, S: S * KA.size[i], own, i, L: [] })); }
   // where the open mouth is in the picture on screen now: [x, ground y, height]
   const mouth = (W) => { const M = W.who && W.who.az && W.who.az.mouth; return M ? [M[0], M[1], M[2] - 6] : [W.x, W.y, 24]; };
-  // each blade leaves the mouth wide and is steered round to whoever is nearest
-  function step(dt, g) { for (let i = BL.length - 1; i >= 0; i--) { const b = BL[i]; b.t += dt; if (b.gather) { if (b.t > KA.at[4]) BL.splice(i, 1); continue; } if (b.t < 0) continue; const v = 420; if (b.x == null) { const M = mouth(b.W); b.x = b.ox = M[0]; b.y = b.oy = M[1]; b.h = b.h0 = M[2]; }
-      let aim = null; if (b.t > .14) { const hx = b.W.x - C_(b.W.a) * 84, hy = b.W.y - S_(b.W.a) * 70; /* where the dragon stood */ let near = 330; for (const t of g.targets()) { const d = Math.hypot(t.x - hx, t.y - hy); if (d < near && Math.hypot(t.x - b.ox, t.y - b.oy) < 245 && (d < 130 || Math.abs(turn(Math.atan2(t.y - hy, t.x - hx) - b.W.a)) < 1.9)) { /* never back over its own shoulder at something far */ near = d; aim = t; } } }
-      if (aim) { const k = (11 + 36 * (b.t - .14)) * (Math.hypot(aim.x - b.x, aim.y - b.y) < 100 ? 2.6 : 1) * dt; /* close to the prey it turns on the spot, or it would circle it for ever */ b.a += clamp(turn(Math.atan2(aim.y - b.y, aim.x - b.x) - b.a), -k, k); } else if (b.t > .14) b.a += clamp(turn(b.W.a - b.a), -6 * dt, 6 * dt);
+  // each blade leaves the mouth and flies straight where the dragon was aiming; it is spent on the first it meets
+  function step(dt, g) { for (let i = BL.length - 1; i >= 0; i--) { const b = BL[i]; b.t += dt; if (b.gather) { if (b.t > KA.at[4]) BL.splice(i, 1); continue; } if (b.t < 0) continue; const v = 460, born = b.x == null; if (born) { const M = mouth(b.W); b.x = b.ox = M[0]; b.y = b.oy = M[1]; b.h = b.h0 = M[2]; }
       b.h = lerp(b.h0, 24, clamp(b.t / .3, 0, 1)); const x0 = b.x, y0 = b.y; b.x += C_(b.a) * v * dt; b.y += S_(b.a) * v * dt; b.L.push([b.x, b.y, b.a]); if (b.L.length > 12) b.L.shift();
-      let end = b.t > 1 || Math.hypot(b.x - b.ox, b.y - b.oy) > 245 || !g.free(x0, y0, b.x, b.y); if (end) g.crumb(b.x, b.y - 12, b.a); if (!end && b.own && b.t > .14) for (const t of g.targets()) if (Math.hypot(t.x - b.x, (t.y - b.y) * 1.15) < t.r + 26 * b.S) { g.blade(t, b); end = 1; break; } if (end) BL.splice(i, 1); } }
+      let end = b.t > 1 || Math.hypot(b.x - b.ox, b.y - b.oy) > 245 || !g.free(x0, y0, b.x, b.y); if (end) g.crumb(b.x, b.y - 12, b.a);
+      // the stretch it has just crossed; a newborn one also covers what stands between the dragon and its mouth
+      if (!end && b.own) { const ax = born ? b.W.x - C_(b.a) * 84 : x0, ay = born ? b.W.y - S_(b.a) * 70 : y0, dx = b.x - ax, dy = b.y - ay, l = dx * dx + dy * dy || 1;
+        for (const t of g.targets()) { const q = clamp(((t.x - ax) * dx + (t.y - ay) * dy) / l, 0, 1); if (Math.hypot(t.x - ax - dx * q, (t.y - ay - dy * q) * 1.15) < t.r + 36 * b.S) { g.blade(t, b); end = 1; break; } } }
+      if (end) BL.splice(i, 1); } }
   // a blade of air painted in the world's own big pixels: hard edges, a few flat colours, the darker blue around it
   const ev = (v) => 2 * Math.round(v / 2), SP = new Map();
   function sprite(r, a) { const n = ((Math.round(a / TAU * 64) % 64) + 64) % 64, R0 = Math.max(12, Math.round(r / 4) * 4), key = R0 * 100 + n; let c = SP.get(key); if (c) return c;
