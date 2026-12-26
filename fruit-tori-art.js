@@ -75,6 +75,12 @@ window.TORIART = (() => {
     S.band([[0, -k * .7], [U[0], U[1] - k * .9], [W[0], W[1] - k * .7]].map(at), [1.6 * k, 1.4 * k, k], far ? C.light : C.white);
   }
 
+  // where that wing's elbow and wrist are: what it holds is carried at the wrist
+  function joints(x, y, side, up, open, k, span = 1, flex = null) {
+    const o = max(.12, min(1, open)), a1 = k * span, elbow = flex ? flex.elbow : up, U = [x + cos(up) * 11 * a1 * side, y - sin(up) * 11 * a1];
+    return { elbow: U, wrist: [U[0] + cos(elbow + .45 * o) * 14 * a1 * side, U[1] - sin(elbow + .45 * o) * 14 * a1] };
+  }
+
   // ---------- the leg of the bird, from the knee down ----------
   // knee -> ankle (the foot's root). a = the way the foot points · open = how wide the toes are · k = size
   function leg(S, kx, ky, ax, ay, a, open, k, far = 0, toes = .72) { // toes = how big the foot is against the shank
@@ -128,5 +134,5 @@ window.TORIART = (() => {
     const f = cos(dir) >= 0 ? 1 : -1, tilt = max(-1.1, min(1.1, atan2(sin(dir), abs(cos(dir))))), c = cos(tilt), s = sin(tilt);
     const S = sheet((u, v) => [x + (u * c - v * s) * f, y + u * s + v * c]); bird(S, flap, t, k); return S;
   }
-  return { C, sheet, feather, wing, leg, bird, phoenix };
+  return { C, sheet, feather, wing, joints, leg, bird, phoenix };
 })();

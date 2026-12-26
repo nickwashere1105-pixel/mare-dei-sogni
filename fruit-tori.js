@@ -204,9 +204,12 @@
   // own = what a move other than the Brand says about its pose: height, wings, no striking talons
   function hybrid(g, p, s, o, m, now, own = {}) {
     const A = window.TORIART, u = own.u ?? moment(p, m), h = own.h ?? height(p, m), t = now / 1000;
-    const bare = ['unarmed', 'knuckles'].includes(s.weapon), look = own.keep ? s : { ...s, weapon: 'unarmed', stow: bare ? s.stow : s.weapon };
+    const bare = ['unarmed', 'knuckles'].includes(s.weapon), look = { ...s, weapon: 'unarmed', stow: bare || own.hold ? s.stow : s.weapon };
     const change = u < 1 ? clamp((u - .08) / .42, 0, 1) : u < 2.5 ? 1 : clamp((3 - u) * 2, 0, 1); // how far the arms and legs have turned
-    const meet = {}, R = window.PX.paint(look, { ...o, meet, pull: change > .42 && !own.keep ? { R: 1, L: 1 } : null });
+    const meet = {}, pull = change > .42 ? { R: 1, L: 1 } : null;
+    // a weapon is painted first, on its own: what is in the hands is lifted off and carried by the wings
+    let grip = null; if (own.hold && !bare) { window.PX.paint(s, { ...o, meet: {}, pull: { R: 1, L: 1 } }); const L = window.CHUNK && window.CHUNK.last; if (L) grip = { r: L.r, l: L.l, cells: L.held }; }
+    const R = window.PX.paint(look, { ...o, meet, pull });
     if (!SHEET) { SHEET = document.createElement('canvas'); SHEET.width = 160; SHEET.height = 140; }
     const c = SHEET.getContext('2d'); c.clearRect(0, 0, 160, 140); c.imageSmoothingEnabled = false; window.PX.place(c, R, { x: 56, y: 40 });
     const x0 = round(p.x / 2) * 2, y0 = round((p.y - h) / 2) * 2, f = R.flip ? -1 : 1, side = o.dir === 1 || o.dir === 3, back = o.dir === 2;
@@ -229,7 +232,7 @@
     }
     const winged = change > .42;
     // the shoulder of the shirt goes on over the root of the wing: that is where the arm leaves the body
-    const sleeve = (W) => { if (own.keep) return; const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
+    const sleeve = (W) => { if (own.hold) return; const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
     // the legs
     const struck = !own.calm && u >= 1.93 && u < 2.55, a = p.face, legs = () => {
       const S = A.sheet();
@@ -248,7 +251,7 @@
     // fire pouring off the change
     if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
     // the wings behind the body and the sleeves over their roots; seen from behind it is the other way round
-    if (!back && winged) for (const W of arms) wingOf(W);
+    if (!back && winged) for (const W of arms) if (!(own.hold && side && !W.far)) wingOf(W);
     // the combo's own legs: the pirate's own, hip to shoe, with a knee that bends, and only a coat of blue fire and small talons over them
     const jointed = () => {
       const len = 61 - hipY, L1 = len * .53, L2 = len * .55, k = len / 21, hx = x0, hy = y0 + hipY - 61 - 1 - tall;
@@ -280,9 +283,36 @@
         C.lay(g);
       }
     };
-    if (own.keep) paste(140); else if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
+    if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
     if (!back) for (const W of arms) { if (winged && !(side && W.far)) sleeve(W); }
     else if (winged) for (const W of arms) { wingOf(W); sleeve(W); }
+    // in the form the wings ARE the arms: the near one lies over the body, and each grows out of a solid upper arm in his own shirt
+    if (own.hold && winged) {
+      if (side && !back) for (const W of arms) if (!W.far) wingOf(W);
+      const cloth = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, skin = meet.skin || { m: '#e8b48c', d: '#c08a68' };
+      const J = arms.map((W) => { const q = at(W.sh); return { W, q, ...A.joints(q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, 1.3, W.flex) }; });
+      for (const { W, q, elbow, wrist } of J) {
+        if (side && W.far && !back) continue;
+        const mid = [(q[0] + elbow[0]) / 2, (q[1] + elbow[1]) / 2], S = A.sheet();
+        S.band([q, mid], [6, 5.4], W.far ? cloth.d : cloth.m, cloth.d); S.band([mid, elbow], [5, 4.6], W.far ? skin.d : skin.m, skin.d); S.lay(g);
+        faint(() => { const F = A.sheet(); for (let i = 0; i < 5; i++) { const v = i / 4, x = elbow[0] + (wrist[0] - elbow[0]) * v * .8, y = elbow[1] + (wrist[1] - elbow[1]) * v * .8; A.feather(F, x, y, PI / 2 - W.dir * (.3 + .5 * v) + .12 * sin(t * 9 + i), 7 + 3 * v, 3.6, [A.C.cyan, A.C.light, 0]); } F.band([mid, elbow, wrist], [3.4, 4.6, 2.6], A.C.light, A.C.cyan); F.lay(g, null); });
+      }
+      if (grip) {
+        // each thing goes with the hand it was in: seen from the side, the hand that leads goes to the wing that reaches forward
+        const lead = (W) => (side ? W.dir === f : null), wingFor = (hand) => (side ? J.find((j) => lead(j.W) === (hand === 'r')) : J.find((j) => j.W.dir === (((grip[hand][0] - 24) * f) >= 0 ? 1 : -1))) || J[0];
+        const cells = grip.cells, at2 = new Map(cells.map((v, i) => [v[0] + ',' + v[1], i])), done = new Set();
+        for (let i = 0; i < cells.length; i++) {
+          if (done.has(i)) continue; const part = [i]; done.add(i);
+          for (let n = 0; n < part.length; n++) { const [cx, cy] = cells[part[n]]; for (let dx = -2; dx <= 2; dx += 2) for (let dy = -2; dy <= 2; dy += 2) { const j = at2.get((cx + dx) + ',' + (cy + dy)); if (j !== undefined && !done.has(j)) { done.add(j); part.push(j); } } }
+          let hand = null, near = 9; for (const h2 of ['r', 'l']) if (grip[h2]) for (const j of part) { const d = hypot(cells[j][0] + 1 - grip[h2][0], cells[j][1] - grip[h2][1]); if (d < near) { near = d; hand = h2; } }
+          let dx = 0, dy = 0; if (hand) { const w = wingFor(hand).wrist; dx = round((w[0] - (x0 + (grip[hand][0] - 24) * f)) / 2) * 2; dy = round((w[1] - (y0 + grip[hand][1] - 61 - tall)) / 2) * 2; }
+          // with a black line round it, so that it stands out from the pale wing
+          const at3 = (j) => [x0 + (f > 0 ? cells[j][0] - 24 : 22 - cells[j][0]) + dx, y0 + cells[j][1] - 61 - tall + dy - 1];
+          g.fillStyle = '#08060a'; for (const j of part) { const [px, py] = at3(j); g.fillRect(px - 2, py, 6, 2); g.fillRect(px, py - 2, 2, 6); }
+          for (const j of part) { const [px, py] = at3(j); g.fillStyle = cells[j][2]; g.fillRect(px, py, 2, 2); }
+        }
+      }
+    }
     // the last of the wings coming off him as they close
     if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) + 22 * q * q; if (rnd(i + 9) > q - .25) A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
   }
@@ -695,19 +725,19 @@
     const dt = clamp((now - F.last) / 1000, 0, .1), go = clamp(hypot(p.x - F.x, p.y - F.y) / max(dt, .001) / 80, 0, 1); F.last = now; F.x = p.x; F.y = p.y;
     F.go += (go - F.go) * min(1, dt * 8); F.ph += dt * (5.5 + 5 * F.go);
     const age = (now - F.born) / 1000, shut = F.off ? clamp((now - F.off) / 300, 0, 1) : 0;
-    const u = F.off ? 2.5 + .5 * shut : min(1.5, age * 2.2), own = /^cast:torim(\d)/.exec(clip || ''), n = !F.off && hand && p.state === 'attack' && m && own ? +own[1] : 0, q = n ? moment(p, m) : 0;
+    const u = F.off ? 2.5 + .5 * shut : min(1.5, age * 2.2), own = /^cast:torim(\d)/.exec(clip || ''), n = !F.off && hand && p.state === 'attack' && m && own ? +own[1] : !F.off && p.state === 'attack' && m && !/^cast:/.test(clip || '') ? 5 : 0, q = n ? moment(p, m) : 0; // 5 = a blow of the weapon
     // the wings: their own beat, or the line of the blow they are striking
     const beatAt = (back) => .25 + .55 * sin(F.ph - back), sweepAt = (x) => curveAt([[0, .3], [.9, 1.25], [1.25, -.75], [2, -.6], [3, .25]], x);
     const flap = n >= 3 ? (lag) => sweepAt(q - lag * 4) : n ? (lag) => curveAt([[0, .3], [1, .95], [1.4, .2], [3, .25]], q - lag * 4) : (lag) => beatAt(lag * 14);
     // the legs hang loose and trail behind him as he goes; in a kick one snaps out
     const legs = (e, back) => {
       const rest = [e * 3 - 7 * F.go, 19.5 + 1.3 * sin(F.ph * .8 + e * 1.8 - back * .4) - 2 * F.go * (e > 0 ? 1 : .3)];
-      if (!n || n === 3 || (n === 1 && e < 0) || (n === 2 && e > 0)) return rest;
+      if (!n || n === 3 || n === 5 || (n === 1 && e < 0) || (n === 2 && e > 0)) return rest;
       const x = max(0, q - back * .12), out = n === 2 ? [23, -3] : n === 4 ? [17 + e * 3, 9] : [24, 4], chamber = [-7, 9];
       return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
     };
     const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut);
-    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, keep: !hand });
+    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true });
   }
   const BRANDS = new Map();
   function flight(p, m, now) {
