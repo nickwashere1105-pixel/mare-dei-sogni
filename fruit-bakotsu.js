@@ -107,10 +107,11 @@
   }
 
   // ---------- X on horseback, Six Riders ----------
-  // the rider becomes six, they ring the spot, cross it one after another, and at the end everything cut there opens together
-  // `split` = fanning out, `gap` = between one charge and the next, `run` = one crossing, `hold` = the stillness before it all opens
-  const SIX = { radius: 170, squash: .62, split: .26, gap: .065, run: .13, hold: .3, turn: .5 };
-  const sixAct = +(SIX.split + 5 * SIX.gap + SIX.run + SIX.hold).toFixed(3);
+  // the rider becomes six, they ring the spot, cross it again and again, faster each time, and at the end everything cut there opens together
+  // `split` = fanning out, `run` = one crossing, `hold` = the stillness before it all opens. Each charge follows the last sooner than the one before
+  const SIX = { radius: 170, squash: .62, split: .16, crossings: 24, run: .06, hold: .2, turn: .5 };
+  const LAUNCH = []; for (let i = 0, t = SIX.split, gap = .065; i < SIX.crossings; i++) { LAUNCH.push(t); t += gap; gap = max(.016, gap * .86); }
+  const sixAct = +(LAUNCH[SIX.crossings - 1] + SIX.run + SIX.hold).toFixed(3);
   const inRing = (cx, cy, e) => hypot(e.x - cx, (e.y - cy) / .75) < SIX.radius + e.r;
   function sixfold(p, mv, dt, W) {
     if (!mv.hum) { mv.hum = 1; mv.step = -1; W.tone(48, mv.wu + .1, 'sawtooth', .09, 160); W.noise(mv.wu, .08, 600); }
@@ -121,9 +122,9 @@
     }
     if (mv.done) return;
     p.invuln = max(p.invuln, .1); p.ghost = true; p.bkRun = 1;
-    const t = p.t - mv.wu, step = min(5, floor((t - SIX.split) / SIX.gap));
+    const t = p.t - mv.wu; let step = -1; while (step < SIX.crossings - 1 && t >= LAUNCH[step + 1]) step++;
     if (mv.step < 0 && !mv.out) { mv.out = 1; W.noise(.3, .2, 3000); W.tone(900, SIX.split, 'sawtooth', .06, -600); W.shake(8); }
-    while (mv.step < step) { mv.step++; W.noise(.12, .2, 3000 + mv.step * 500); W.tone(500 + mv.step * 170, .1, 'square', .08, -320); W.tone(2400 + mv.step * 200, .09, 'triangle', .06, -900); W.shake(6 + mv.step); W.freeze(.025); }
+    while (mv.step < step) { mv.step++; const n = mv.step; W.noise(.08, .15, 2800 + n * 220); W.tone(500 + n * 90, .08, 'square', .06, -320); if (!(n % 3)) W.tone(2400 + n * 110, .09, 'triangle', .06, -900); W.shake(5 + n * .45); if (!(n % 8)) W.freeze(.03); }
     if (t > sixAct - SIX.hold + .03 && !mv.hush) { mv.hush = 1; W.tone(2600, SIX.hold, 'sine', .03, -1900); W.freeze(.08); }
     if (t >= sixAct) {
       mv.done = 1; solid(p);
@@ -763,11 +764,11 @@
   }
 
   // ---------- Six Riders in pictures ----------
-  const SIXES = new Map();
-  // rider i starts on the ring at `from` and crosses to `to`, a little off the middle, so the six roads draw a star
+  const SIXES = new Map(), NOVAS = [];
+  // crossing i runs from one side of the ring to the other, a little off the middle; the starts walk round the ring so no two follow the same line
   function road6(R, i) {
-    const a = (i % 2 ? i + 2 : i) * PI / 3 + .26, at = (b) => [R.cx + cos(b) * SIX.radius, R.cy + sin(b) * SIX.radius * SIX.squash];
-    return [at(a), at(a + PI - SIX.turn)];
+    const a = i < 6 ? (i % 2 ? i + 2 : i) * PI / 3 + .26 : i * 2.39996 + .26, side = i < 6 || i % 2 ? 1 : -1, at = (b) => [R.cx + cos(b) * SIX.radius, R.cy + sin(b) * SIX.radius * SIX.squash];
+    return [at(a), at(a + PI - SIX.turn * side)];
   }
   function sixing(p, m, s, o, now, W) {
     let R = SIXES.get(p);
@@ -779,12 +780,13 @@
     const t = p.t - m.wu, t1 = now + max(0, m.act - t) * 1000;
     // whoever a road has passed wears a hair of white until everything opens
     if (t < m.act) for (const e of W.enemies()) {
-      if (!e.alive || R.cut.has(e) || t < SIX.split + SIX.gap * (R.cut.size % 6) + SIX.run * .5 || !inRing(R.cx, R.cy, e)) continue;
+      if (!e.alive || R.cut.has(e) || t < LAUNCH[min(SIX.crossings - 1, R.cut.size)] + SIX.run * .5 || !inRing(R.cx, R.cy, e)) continue;
       R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1, seed: floor(now + e.x) % 89, ang: CUTA + (R.cut.size % 2 ? 0 : 1.24), size: .85, p, m });
     }
     if (t >= m.act && !R.boom) {
-      const segs = []; for (let i = 0; i < 6; i++) { const [[ax, ay], [bx, by]] = road6(R, i), dx = (bx - ax) * .22, dy = (by - ay) * .22; segs.push([ax - dx, ay - dy - 30, bx + dx, by + dy - 30]); }
+      const segs = []; for (let i = 0; i < SIX.crossings; i++) { const [[ax, ay], [bx, by]] = road6(R, i), dx = (bx - ax) * .22, dy = (by - ay) * .22; segs.push([ax - dx, ay - dy - 30, bx + dx, by + dy - 30]); }
       BOOMS.push(R.boom = { x: R.cx, y: R.cy, segs, main: [segs[0], segs[2], segs[4]], t0: now });
+      NOVAS.push({ x: R.cx, y: R.cy, t0: now });
     }
     return t < m.act;
   }
@@ -806,24 +808,64 @@
         const u = (t - R.m.act) / .2; if (u < 1) for (let i = 0; i < 6; i++) { const [, [bx, by]] = road6(R, i), e = u * u, x = bx + (R.x - bx) * e, y = by + (R.y - by) * e; add(y, () => rider(g, R, x, y, R.x - bx, i, now, 1, FIRE[i % 2 ? 1 : 2], .7 * (1 - u))); }
         continue;
       }
-      add(R.cy - 200, () => { flat(g, R.cx, R.cy, SIX.radius, FIRE[3], 3, floor(now / 60)); flat(g, R.cx, R.cy, SIX.radius * .93, FIRE[4], 5, floor(now / 90)); });
-      for (let i = 0; i < 6; i++) {
-        const [[ax, ay], [bx, by]] = road6(R, i), t0 = SIX.split + i * SIX.gap, k = (t - t0) / SIX.run;
+      // the ground under it: the ring, and streaks tearing round it
+      add(R.cy - 200, () => {
+        flat(g, R.cx, R.cy, SIX.radius, FIRE[2], 3, floor(now / 30)); flat(g, R.cx, R.cy, SIX.radius * .93, FIRE[4], 5, floor(now / 45));
+        const spin = now / 90, fast = clamp((t - SIX.split) / .4, 0, 1);
+        for (let j = 0; j < 22; j++) { const b = spin * (1 + (j % 3) * .25) + j * 2.39996, r = SIX.radius * (.72 + rnd(j) * .5), len = .25 + fast * .5 * rnd(j + 4); needle(g, R.cx + cos(b) * r, R.cy + sin(b) * r * SIX.squash, R.cx + cos(b + len) * r, R.cy + sin(b + len) * r * SIX.squash, 3 + fast * 3, FIRE[j % 3], .85); }
+        cracks(g, R.cx, R.cy, .4 + fast * .8, 13, 90, 5, true);
+      });
+      const still = t >= LAUNCH[SIX.crossings - 1] + SIX.run;
+      let done = 0;
+      for (let i = 0; i < SIX.crossings; i++) {
+        const [[ax, ay], [bx, by]] = road6(R, i), L = hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L, k = (t - LAUNCH[i]) / SIX.run;
         if (t < SIX.split) { // fanning out from the one
+          if (i > 5) break;
           const u = 1 - (1 - t / SIX.split) ** 3, x = R.x + (ax - R.x) * u, y = R.y + (ay - R.y) * u;
-          add(y - 1, () => { needle(g, R.x, R.y - h, x, y - h, 7 * (1 - u) + 2, FIRE[2], .85); rider(g, R, x - (ax - R.x) * .12 * (1 - u), y - (ay - R.y) * .12 * (1 - u), ax - R.x, i, now, 1, FIRE[1], .5); rider(g, R, x, y, ax - R.x, i, now, 1); });
+          add(y - 1, () => { needle(g, R.x, R.y - h, x, y - h, 9 * (1 - u) + 3, FIRE[1], .85); for (let j = 2; j >= 1; j--) rider(g, R, x - (ax - R.x) * .16 * j * (1 - u), y - (ay - R.y) * .16 * j * (1 - u), ax - R.x, i, now, 1, FIRE[j + 1], .6 - j * .15); rider(g, R, x, y, ax - R.x, i, now, 1); });
           continue;
         }
-        if (k < 0) { add(ay, () => { rider(g, R, ax, ay, bx - ax, i, now, 0); if (k > -.9) burst(g, ax, ay - h, 8, 8 - k * 26, 20, 5, i, FIRE[0]); }); continue; }
-        const v = clamp(k, 0, 1), x = ax + (bx - ax) * v, y = ay + (by - ay) * v, L = hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L;
-        // the edge's road: wide as it is made, then a hard hairline that waits
-        add(R.cy + 220, () => { if (k < 2.2) blade(g, ax, ay - h, x, y - h, 24 * (1 - clamp((k - 1) / 1.2, 0, 1) * .75), .7); else hair(g, ax, ay - h, bx, by - h); });
-        if (k < 1) {
-          add(y, () => { for (let j = 3; j >= 1; j--) { const w = v - j * .13; if (w > 0) rider(g, R, ax + (bx - ax) * w, ay + (by - ay) * w, bx - ax, i, now, 1, FIRE[min(4, j)], .75 - j * .16); } rider(g, R, x, y, bx - ax, i, now, 1);
-            for (let j = 0; j < 6; j++) { const off = (rnd(i * 7 + j) - .5) * 70, len = 50 + rnd(j + i) * 90; needle(g, x - ux * len - uy * off, y - h - uy * len + ux * off, x - uy * off, y - h + ux * off, 4, j % 2 ? FIRE[0] : FIRE[1], .85); } });
-        } else add(by, () => rider(g, R, bx, by, bx - ax, i, now, 0));
-        if (k >= 0 && k < 2.5) add(ay + 2, () => { burst(g, ax, ay, 11, 8 + k * 24, 30 * (1 - k / 2.6), 8 * (1 - k / 2.7), i + 3, k < 1 ? FIRE[0] : FIRE[2]); spray(g, ax, ay - 4, floor(k * 3), 12, 6, 6, i + 2, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6); });
+        if (k < 0) { if (i < 6) add(ay, () => { rider(g, R, ax, ay, bx - ax, i, now, 0); burst(g, ax, ay - h, 8, 10 + rnd(i + floor(now / 40)) * 8, 16, 4, i + floor(now / 40), FIRE[0]); }); continue; }
+        done++;
+        const v = clamp(k, 0, 1), x = ax + (bx - ax) * v, y = ay + (by - ay) * v, age = t - LAUNCH[i];
+        // the edge's road: wide as it is made, then a hard hairline that flickers until it all opens
+        add(R.cy - 150, () => { if (age < .14) blade(g, ax, ay - h, x, y - h, 24 * (1 - clamp((age - .06) / .08, 0, 1) * .7), .7); else if (still || (floor(now / 45) + i) % 4) hair(g, ax, ay - h, bx, by - h); else blade(g, ax, ay - h, bx, by - h, 9, .5); });
+        if (k < 1) add(y, () => {
+          for (let j = 4; j >= 1; j--) { const w = v - j * .14; if (w > 0) rider(g, R, ax + (bx - ax) * w, ay + (by - ay) * w, bx - ax, i, now, 1, FIRE[min(4, j)], .8 - j * .14); }
+          rider(g, R, x, y, bx - ax, i, now, 1);
+          for (let j = 0; j < 7; j++) { const off = (rnd(i * 7 + j) - .5) * 80, len = 60 + rnd(j + i) * 130; needle(g, x - ux * len - uy * off, y - h - uy * len + ux * off, x - uy * off, y - h + ux * off, 4, j % 2 ? FIRE[0] : FIRE[1], .85); }
+          burst(g, x + ux * 22, y - h + uy * 22, 7, 4, 16, 6, i + floor(now / 30), FIRE[0]); // the bow of air in front
+        });
+        else if (still && i >= SIX.crossings - 6) add(by, () => rider(g, R, bx, by, bx - ax, i, now, 0));
+        // leaving: a ring snaps out and the ground is thrown up. Arriving: sparks
+        if (age < .18) add(ay + 2, () => { const q = age / .18; flat(g, ax, ay, 8 + q * 42, q < .4 ? FIRE[0] : FIRE[2], q > .5 ? 3 : 0, i); burst(g, ax, ay - 14, 11, 8 + q * 30, 34 * (1 - q), 8 * (1 - q), i + 3, q < .4 ? FIRE[0] : FIRE[2]); spray(g, ax, ay - 4, floor(q * 7), 10, 6, 7, i + 2, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6); });
+        if (k >= .9 && age < .22) add(by + 2, () => { const q = (age - SIX.run) / .16; burst(g, bx, by - h, 9, 4 + q * 34, 28 * (1 - q), 7 * (1 - q), i + 9, q < .4 ? FIRE[0] : FIRE[2]); });
       }
+      // where the roads meet: a knot of crackling light that grows with every one
+      if (done) add(R.cy - 140, () => {
+        const grow = done / SIX.crossings, seed = floor(now / 40), r = 10 + grow * 32;
+        burst(g, R.cx, R.cy - h, 13, r * .2, r, 7 + grow * 6, seed, FIRE[2]); burst(g, R.cx, R.cy - h, 9, 2, r * .7, 5 + grow * 4, seed + 50, FIRE[0]);
+        for (let j = 0; j < 4 + grow * 6; j++) { let px = R.cx, py = R.cy - h; const b = rnd(seed + j * 3) * PI * 2; for (let n = 1; n <= 4; n++) { const d = n * (10 + grow * 20), qx = R.cx + cos(b) * d + (rnd(seed + j * 7 + n) - .5) * 30, qy = R.cy - h + sin(b) * d * SIX.squash + (rnd(seed + j + n * 5) - .5) * 24; needle(g, px, py, qx, qy, 4, j % 2 ? FIRE[0] : FIRE[1]); px = qx; py = qy; } }
+      });
+    }
+    for (let i = NOVAS.length - 1; i >= 0; i--) if (now - NOVAS[i].t0 > 700 || now < NOVAS[i].t0) NOVAS.splice(i, 1);
+    for (const q of NOVAS) add(q.y + 420, () => nova(g, q, now));
+  }
+  // the end of it: a pillar stands up where the roads met, rings run out, and splinters are thrown past the edge of the screen
+  function nova(g, q, now) {
+    const k = (now - q.t0 - 110) / 560; if (k < 0 || k >= 1) return;
+    const thin = 1 - k, up = 260 * min(1, k * 6);
+    for (const [w, col] of [[76, FIRE[3]], [52, FIRE[2]], [30, FIRE[1]], [14, FIRE[0]]]) needle(g, q.x, q.y + 14, q.x, q.y - up, w * thin * thin, col, .12);
+    for (let i = 0; i < 3; i++) { const u = k * 1.5 - i * .14; if (u > 0 && u < 1) { flat(g, q.x, q.y, 20 + u * 270, u < .3 ? FIRE[0] : u < .6 ? FIRE[2] : FIRE[3], u > .6 ? 3 : 0, i); flat(g, q.x, q.y, 14 + u * 250, FIRE[4], 4, i + 2); } }
+    for (let i = 0; i < 34; i++) { const b = rnd(i + 3) * PI * 2, d = 20 + k * (220 + 260 * rnd(i + 9)), l = (20 + 50 * rnd(i)) * thin; needle(g, q.x + cos(b) * d, q.y - 30 + sin(b) * d * .7, q.x + cos(b) * (d + l), q.y - 30 + sin(b) * (d + l) * .7, 7 * thin + 1, i % 3 ? FIRE[0] : FIRE[2], .7); }
+  }
+  // over the whole screen while they ride: everything rushing in at the middle of it, and two white blinks as it speeds up
+  function rush(g, now, W) {
+    for (const [p, R] of SIXES) {
+      const t = p.t - R.m.wu; if (t < SIX.split || t >= LAUNCH[SIX.crossings - 1] + SIX.run || hypot(R.cx - W.player.x, R.cy - W.player.y) > 420) continue;
+      const [cx, cy] = W.camera(), mx = cx + 320, my = cy + 180, seed = floor(now / 35), fast = clamp((t - SIX.split) / .35, 0, 1);
+      for (let i = 0; i < 46; i++) { const b = rnd(seed * 3 + i) * PI * 2, far = 390, near = 250 - fast * 90 * rnd(seed + i * 5); needle(g, mx + cos(b) * far, my + sin(b) * far * .6, mx + cos(b) * near, my + sin(b) * near * .6, 3 + 4 * rnd(i + seed), i % 4 ? FIRE[0] : FIRE[2], .2); }
+      for (const n of [8, 16]) if (t >= LAUNCH[n] && t < LAUNCH[n] + .035) { const was = g.globalAlpha; g.globalAlpha = was * .6; g.fillStyle = '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was; }
     }
   }
 
@@ -954,7 +996,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; SIXES.clear(); };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; SIXES.clear(); NOVAS.length = 0; };
   const reset = (p) => { solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -968,7 +1010,7 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX },
   });
