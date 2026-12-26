@@ -77,26 +77,33 @@
   }
   // ---------- Z on horseback, Passing Slash ----------
   // a charge straight through, the blade held out: everyone within `half` of the line is cut, and every cut opens together
-  const PASS = { dist: 230, half: 42 };
+  const PASS = { dist: 230, half: 42, back: .3, click: .66, len: 50 }; // `back` = how long the blade is held out, `click` = when it is home again, both after the charge
   function pass(p, mv, dt, W) {
-    if (!mv.hum) { mv.hum = 1; mv.ran = 0; mv.caught = new Set(); mv.step = 0; W.tone(70, mv.wu, 'sawtooth', .07, 110); W.noise(.3, .09, 500); }
+    if (!mv.hum) { mv.hum = 1; mv.ran = 0; mv.caught = new Set(); W.tone(55, mv.wu, 'sawtooth', .06, 60); W.noise(.12, .07, 6000); W.tone(2000, .04, 'square', .04, -400); }
     if (p.t < mv.wu) { const e = pick(p, W); if (e && p.t < mv.wu - .12) p.face = atan2(e.y - p.y, e.x - p.x); return; }
-    if (mv.done) return;
     const t = p.t - mv.wu;
-    if (!mv.off) { mv.off = 1; W.noise(.4, .2, 2600); W.tone(880, .22, 'sawtooth', .06, -650); W.tone(66, .4, 'sine', .22, -28); W.shake(8); }
+    if (mv.done) return;
+    if (mv.rode) { // the blade goes home, and only its click lets the cuts open
+      if (!mv.noto && t > mv.act + PASS.back) { mv.noto = 1; W.noise(PASS.click - PASS.back, .05, 6500); W.tone(900, PASS.click - PASS.back, 'sine', .02, 700); }
+      if (t >= mv.act + PASS.click) { mv.done = 1; W.tone(2400, .05, 'square', .11, -500); W.tone(3600, .12, 'triangle', .08, -150); W.freeze(.14); W.shake(4); }
+      return;
+    }
+    if (!mv.off) { mv.off = 1; W.tone(3200, .26, 'sawtooth', .07, -2300); W.noise(.22, .24, 7000); W.tone(1700, .5, 'triangle', .06, 500); W.tone(60, .45, 'sine', .24, -26); W.freeze(.09); W.shake(12); }
     p.invuln = max(p.invuln, .08); p.ghost = true; p.bkRun = 1;
-    if (t > mv.step * .09) { mv.step++; W.tone(mv.step % 2 ? 68 : 90, .12, 'sine', .18, -30); W.noise(.08, .12, 600); }
     const c = cos(p.face), sn = sin(p.face); let left = min(PASS.dist, PASS.dist * t / mv.act) - mv.ran;
     while (left > .01 && !mv.stop) {
       const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
       if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r)) { mv.stop = 1; break; }
-      p.x = x; p.y = y; mv.ran += d;
+      p.x = x; p.y = y; mv.ran += d; reach(); // at every step of the way, so a fast charge skips nobody
     }
-    for (const e of W.targets()) {
-      if (mv.caught.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn;
-      if (along > -24 && along < 30 + e.r && abs(dy * c - dx * sn) < PASS.half + e.r && W.clear(p.x, p.y, e.x, e.y)) { mv.caught.add(e); PENDING.push({ p, mv, e, t: CUT.beat, a: p.face, tick: 0, wait: true }); W.freeze(.05); W.noise(.12, .14, 4200); }
+    reach();
+    function reach() {
+      for (const e of W.targets()) {
+        if (mv.caught.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn;
+        if (along > -24 && along < 30 + e.r && abs(dy * c - dx * sn) < PASS.half + e.r && W.clear(p.x, p.y, e.x, e.y)) { mv.caught.add(e); PENDING.push({ p, mv, e, t: .02, a: p.face, tick: 0, wait: true }); W.freeze(.04); }
+      }
     }
-    if (t >= mv.act || mv.stop) { mv.done = 1; solid(p); W.noise(.3, .12, 900); W.tone(2100, .14, 'triangle', .06, -300); W.shake(5); }
+    if (t >= mv.act || mv.stop) { mv.rode = 1; solid(p); W.noise(.3, .1, 900); W.shake(4); }
   }
 
   // ---------- X, Bone Gallop ----------
@@ -209,8 +216,8 @@
     bakox: [[0, {}], [.45, { r: [2, -7], l: [0, -6], lean: -5, hop: 7, wide: 3 }], [1, { r: [-7, 6], l: [-8, 6], lean: 8, crouch: 7, wide: 9 }], [1.17, { r: [13, 2], l: [-8, 4], lean: 10, crouch: 4, wide: 9 }], [1.34, { r: [-8, 4], l: [13, 2], lean: 10, crouch: 4, wide: 9 }], [1.5, { r: [13, 1], l: [-8, 4], lean: 10, crouch: 4, wide: 9 }], [1.67, { r: [-8, 4], l: [13, 1], lean: 10, crouch: 4, wide: 9 }], [1.84, { r: [13, 2], l: [-8, 4], lean: 10, crouch: 4, wide: 9 }], [2.1, { r: [13, 3], l: [-8, 5], lean: 7, crouch: 5, wide: 10 }], [2.6, { r: [8, 9], l: [-5, 6], lean: 2, crouch: 3, wide: 7 }], [3, {}]],
     // low and coiled, gone, back on one knee with the blade sliding home, a long stillness, and only then upright
     bakoc: [[0, {}], [.5, { r: [-3, 6], l: [1, 6], lean: 3, crouch: 5, wide: 7 }], [1, { r: [-6, 6], l: [-1, 6], lean: 7, crouch: 8, wide: 9 }], [1.68, { r: [-6, 6], l: [-1, 6], lean: 7, crouch: 8, wide: 9 }], [1.74, { r: [9, 2], l: [-6, 5], lean: 6, crouch: 8, wide: 10 }], [1.95, { r: [-3, 7], l: [-6, 6], lean: 5, crouch: 9, wide: 10 }], [2.5, { r: [-4, 7], l: [-6, 6], lean: 4, crouch: 9, wide: 10 }], [3, {}]],
-    // the blade drawn back low behind, swept right across as the horse goes through, held out, and brought home
-    bakohz: [[0, {}], [.5, { r: [-7, 4], l: [4, 4], lean: 4, wide: 4 }], [1, { r: [-9, 3], l: [5, 3], lean: 6, wide: 4 }], [1.35, { r: [8, -2], l: [-6, 4], lean: 9, wide: 4 }], [2.1, { r: [13, 2], l: [-8, 4], lean: 7, wide: 4 }], [2.6, { r: [8, 8], l: [-5, 6], lean: 2, wide: 3 }], [3, {}]],
+    // both hands to the hip and very still, one motion out to the far side, held, then slowly home
+    bakohz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.25, { r: [13, 2], l: [-7, 5], lean: 9, wide: 4 }], [2.1, { r: [12, 4], l: [-6, 5], lean: 6, wide: 4 }], [2.35, { r: [10, 5], l: [-4, 6], lean: 4, wide: 3 }], [2.7, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
@@ -736,16 +743,69 @@
 
   // ---------- Passing Slash in pictures ----------
   const CHARGES = new Map(), WAKE = [];
-  // the blade: it swings from ahead of the rider, out to the side and round behind them, leaving its last places in the air
-  function sweep(g, p, u, k) {
-    const hx = p.x + k * (HYB.ahead + 6), hy = p.y - HYB.back - 8 - (p.z || 0), a = atan2(sin(p.face), cos(p.face));
-    const at = (v) => { const b = a + k * (-.5 + 3.5 * clamp(v, 0, 1)), L = 70 + 44 * sin(PI * clamp(v, 0, 1)); return [hx + cos(b) * L, hy + sin(b) * L * .62 + 6]; };
-    for (let i = 5; i >= 1; i--) { const [x, y] = at(u - i * .09); needle(g, hx, hy, x, y, 11 - i * 1.6, i < 3 ? FIRE[2] : FIRE[3], .7); }
-    const [x, y] = at(u); blade(g, hx, hy, x, y, 17, .72);
+  const DRAWS = [];
+  // the sheath at the hip: black lacquer, a red cord, running back and a little down
+  function saya(g, x, y, k) {
+    const ex = x - k * 46, ey = y + 13;
+    needle(g, x + k * 2, y - 1, ex - k * 4, ey + 1, 9, '#171018', .25); needle(g, x, y - 2, ex, ey - 1, 3, '#5a4a62', .3);
+    for (let i = 0; i < 3; i++) dot(g, x - k * (9 + i * 3) - 1, y + 1 + i, 2, HAIR[1], 6);
+  }
+  // the katana, its guard at (x, y), the blade going out at `a`: `len` of it shows, the rest is in the sheath
+  function katana(g, x, y, a, len, shine) {
+    const ux = cos(a), uy = sin(a), nx = -uy, ny = ux, hx = x - ux * 15, hy = y - uy * 15;
+    bar(g, x, y, hx, hy, 3, 2, '#171018'); for (let i = 1; i <= 3; i++) dot(g, x - ux * i * 4 - 1, y - uy * i * 4 - 1, 2, '#efe6d0');
+    if (len > 3) {
+      // a long single edge with a slight curve, thick at the spine, running to a slanted point
+      const spineSide = [], edge = [], n = 8; for (let i = 0; i <= n; i++) { const u = i / n, bend = -sin(u * PI / 2) * u * len * .11, w = 3.4 * (1 - u * u * u); spineSide.push([x + ux * len * u + nx * (bend - w), y + uy * len * u + ny * (bend - w)]); edge.push([x + ux * len * u + nx * (bend + w), y + uy * len * u + ny * (bend + w)]); }
+      const whole = spineSide.concat(edge.reverse());
+      poly(g, whole.map(([px, py]) => [px, py + 2]), '#171018'); poly(g, whole.map(([px, py]) => [px, py - 2]), '#171018'); poly(g, whole, shine ? '#ffffff' : '#dfe6ee');
+      for (let i = 1; i < n; i++) { const u = i / n, bend = -sin(u * PI / 2) * u * len * .11; dot(g, x + ux * len * u + nx * bend, y + uy * len * u + ny * bend, 2, shine ? FIRE[2] : '#8d98a8'); }
+    }
+    disc(g, x, y, 4, '#171018'); disc(g, x, y, 3, '#d8b04a'); dot(g, x - 2, y - 2, 2, '#fff1b0');
+  }
+  // where the blade is, through the whole of the move
+  function iai(g, p, m, k, hand, waist, now) {
+    const mx = p.x + k * (HYB.ahead + 3), my = waist - 3, side = (deg) => (k > 0 ? deg : 180 - deg) * PI / 180, home = side(-17);
+    const t = p.t - m.wu, mix = (a, b, u) => a + (b - a) * clamp(u, 0, 1);
+    saya(g, mx, my, k);
+    if (t < 0) { // the thumb pushes the guard: a finger's breadth of steel, and a glint
+      const u = p.t / m.wu, out = u > .72 ? 7 : 0;
+      katana(g, mx + k * (2 + out), my - out * .2, home, out, true);
+      if (out) { const L = 12 * sin(PI * clamp((u - .72) / .28, 0, 1)); needle(g, mx - L, my, mx + L, my, 4, FIRE[0]); needle(g, mx, my - L * .8, mx, my + L * .8, 4, FIRE[0]); }
+    } else if (t < m.act + PASS.back) { // out: swung from under, to held wide
+      const u = t / (m.act * .5), e = 1 - (1 - clamp(u, 0, 1)) ** 3;
+      katana(g, hand[0], hand[1], side(mix(150, -12, e)), PASS.len * min(1, .4 + u), t < m.act || floor(now / 60) % 6 === 0);
+    } else if (t < m.act + PASS.click) { // back in: the guard travels to the mouth of the sheath
+      const u = (t - m.act - PASS.back) / (PASS.click - PASS.back), turn = clamp(u * 2.4, 0, 1), slide = clamp((u - .42) / .58, 0, 1);
+      const L = PASS.len * (1 - slide), gx = mix(hand[0], mx + k * (2 + L * .95), turn), gy = mix(hand[1], my - L * .3, turn), a = side(mix(-12, 163, turn));
+      katana(g, gx, gy, a, slide > 0 ? hypot(gx - mx, gy - my) : PASS.len, false);
+    } else {
+      katana(g, mx + k * 2, my, home, 0, false);
+      const u = (t - m.act - PASS.click) / .18; if (u < 1) burst(g, mx, my, 8, 4 + u * 16, 24 * (1 - u), 6 * (1 - u), 7, FIRE[0]);
+    }
+  }
+  // the draw itself: one enormous flat arc of steel light round the rider, gone almost before it is seen
+  function arc(g, q, now) {
+    const k = (now - q.t0) / 260; if (k >= 1) return;
+    const sweepTo = min(1, k * 3.4), thin = 1 - clamp((k - .35) / .65, 0, 1), a = atan2(sin(q.a), cos(q.a)), turn = cos(q.a) < 0 ? -1 : 1, n = 20;
+    for (const [R, T, col] of [[136, 58, FIRE[4]], [132, 48, FIRE[3]], [128, 36, FIRE[2]], [124, 22, FIRE[1]], [121, 12, FIRE[0]]]) {
+      const out = [], inn = [];
+      for (let i = 0; i <= n; i++) { const u = i / n * sweepTo, b = a + turn * (2.7 - u * 4), w = T * thin * sin(PI * clamp(i / n, .02, .98)); out.push([q.x + cos(b) * R, q.y + sin(b) * R * .52]); inn.push([q.x + cos(b) * (R - w), q.y + sin(b) * (R - w) * .52]); }
+      poly(g, out.concat(inn.reverse()), col);
+    }
+    for (let i = 0; i < 12; i++) { const b = a + turn * (2.4 - i * .32), r = 140 + rnd(i + q.seed) * 20 + k * 70, L = 34 * (1 - k); if (i / 12 < sweepTo) needle(g, q.x + cos(b) * r, q.y + sin(b) * r * .52, q.x + cos(b - turn * .2) * (r + L), q.y + sin(b - turn * .2) * (r + L) * .52, 5 * (1 - k), i % 3 ? FIRE[0] : FIRE[2], .3); }
+  }
+  // two frames as the steel leaves the sheath: black, and one white line
+  function drawFlash(g, now, W) {
+    for (const q of DRAWS) {
+      const age = now - q.t0; if (age < 0 || age > 70 || hypot(q.x - W.player.x, q.y - W.player.y) > 420) continue;
+      const [cx, cy] = W.camera(), was = g.globalAlpha; g.globalAlpha = was * .82; g.fillStyle = '#120c18'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+      needle(g, q.x - cos(q.a) * 420, q.y - sin(q.a) * 420, q.x + cos(q.a) * 420, q.y + sin(q.a) * 420, 12, '#ffffff');
+    }
   }
   // what is left along the way: the line of the edge itself, hard and long, thinning out
   function streakCut(g, q, now) {
-    const k = (now - q.t0) / 900; if (k >= 1) return; const h = HYB.back + 8, w = 20 * (1 - clamp((k - .25) / .75, 0, 1));
+    const k = (now - q.t0) / 900; if (k >= 1) return; const h = HYB.back + 8, w = 14 * (1 - clamp((k - .25) / .75, 0, 1));
     if (hypot(q.tx - q.x, q.ty - q.y) < 12) return;
     blade(g, q.x, q.y - h, q.tx + cos(q.a) * 36, q.ty - h + sin(q.a) * 36, w, .7);
     for (let i = 0; i < 7; i++) { const u = (i + .5) / 7, side = i % 2 ? 1 : -1, L = (22 + rnd(i + q.seed) * 30) * (1 - k), d = 14 + k * 46, x = q.x + (q.tx - q.x) * u - sin(q.a) * side * d, y = q.y - h + (q.ty - q.y) * u + cos(q.a) * side * d; needle(g, x, y, x + cos(q.a) * L, y + sin(q.a) * L, 5 * (1 - k), i % 3 ? FIRE[0] : FIRE[2], .7); }
@@ -756,12 +816,12 @@
     if (!R || R.m !== m || p.t < R.t - .1) CHARGES.set(p, R = { m, t0: now - p.t * 1000, x: p.x, y: p.y, lx: p.x, ly: p.y, q: null, cut: new Set(), ghost: 0, seed: floor(now) % 79 });
     R.t = p.t; R.seen = now; R.s = { ...s }; R.o = { ...o };
     if (p.t < m.wu) { R.x = R.lx = p.x; R.y = R.ly = p.y; return; }
-    if (!R.q) WAKE.push(R.q = { x: R.x, y: R.y, tx: p.x, ty: p.y, a: p.face, t0: now, seed: R.seed, ghosts: [] });
+    if (!R.q) { WAKE.push(R.q = { x: R.x, y: R.y, tx: p.x, ty: p.y, a: p.face, t0: now, seed: R.seed, ghosts: [] }); DRAWS.push({ x: R.x, y: R.y - HYB.back - 8, a: p.face, t0: now, seed: R.seed }); }
     const q = R.q, running = p.t < m.wu + m.act + .03;
     if (!running) return;
     q.tx = p.x; q.ty = p.y; q.t0 = now;
     if (!R.ghost || hypot(p.x - R.lx, p.y - R.ly) > 34) { R.ghost = 1; R.lx = p.x; R.ly = p.y; q.ghosts.push({ x: p.x, y: p.y, s: R.s, o: R.o, t0: now }); }
-    const c = cos(p.face), sn = sin(p.face), t1 = now + (max(0, m.wu + m.act - p.t) + CUT.beat) * 1000;
+    const c = cos(p.face), sn = sin(p.face), t1 = now + max(0, m.wu + m.act + PASS.click - p.t) * 1000;
     for (const e of W.enemies()) {
       if (!e.alive || R.cut.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn;
       if (along > -24 && along < 30 + e.r && abs(dy * c - dx * sn) < PASS.half + e.r) { R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1, seed: floor(now + e.x) % 89, ang: CUTA + (R.cut.size % 2 ? 0 : 1.24), size: .85, sharp: 1 }); }
@@ -771,12 +831,13 @@
     for (const [p, R] of CHARGES) {
       if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { CHARGES.delete(p); continue; }
       const k = cos(p.face) < 0 ? -1 : 1;
-      if (p.t < R.m.wu) { const u = p.t / R.m.wu; add(p.y - 3, () => { for (let i = 0; i < 2; i++) { const v = (u * 2 + i / 2) % 1; burst(g, p.x, p.y, 12, 56 * (1 - v) + 8, 20, 4, i * 7, v > .5 ? FIRE[0] : FIRE[2]); } }); add(p.y + 4, () => needle(g, p.x + k * (HYB.ahead + 6), p.y - HYB.back - 8, p.x - k * (18 + 34 * u), p.y - HYB.back - 26 - 16 * u, 8 + 8 * u, u > .7 && floor(now / 50) % 2 ? FIRE[0] : FIRE[2], .7)); }
-      else { const u = (p.t - R.m.wu) / (R.m.act * 1.15); if (u < 1.35) add(p.y + 6, () => sweep(g, p, u, k)); }
+      if (p.t < R.m.wu) { const u = p.t / R.m.wu; add(p.y - 3, () => { for (let i = 0; i < 3; i++) { const v = (u * 2.4 + i / 3) % 1; burst(g, p.x, p.y, 14, 76 * (1 - v) + 8, 30, 4, i * 7, v > .5 ? FIRE[0] : FIRE[2]); } }); }
     }
+    for (let i = DRAWS.length - 1; i >= 0; i--) if (now - DRAWS[i].t0 > 300 || now < DRAWS[i].t0) DRAWS.splice(i, 1);
+    for (const q of DRAWS) add(q.y + 90, () => arc(g, q, now));
     for (let i = WAKE.length - 1; i >= 0; i--) if (now - WAKE[i].t0 > 950 || now < WAKE[i].t0 - 50) WAKE.splice(i, 1);
     for (const q of WAKE) {
-      add(max(q.y, q.ty) + 2, () => streakCut(g, q, now));
+      add(min(q.y, q.ty) - 3, () => streakCut(g, q, now)); // behind the rider
       for (const G of q.ghosts) add(G.y - 1, () => { const age = now - G.t0; if (age >= 0 && age < 300) stood(g, G.s, G.o, G.x, G.y, age < 100 ? FIRE[1] : age < 200 ? FIRE[3] : FIRE[4], .7 * (1 - age / 300)); });
     }
   }
@@ -875,9 +936,15 @@
     const me = p === W.player, h = me ? p.bkH | 0 : (p.fk && p.fk[4]) | 0, q = pace(p, now);
     if (h !== q.h) { q.h = h; if (SHIFTS.length < 8) SHIFTS.push({ p, t0: now }); }
     const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
+    const draw = seat && clip === 'cast:bakohz' && p.state === 'attack' && p.move; if (draw) s = { ...s, weapon: 'unarmed', stow: null };
     if (blows(ctx, p, s, seat ? { ...o, dir: seat.k > 0 ? 1 : 3, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
     if (!seat) return false;
-    mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x, p.y - ((fx && fx.lift) || 0), seat.k, seat.ph, seat.go, now);
+    const y = p.y - ((fx && fx.lift) || 0);
+    mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x, y, seat.k, seat.ph, seat.go, now);
+    if (draw) { // the hand of the rider just painted
+      const h = ((window.CHUNK && window.CHUNK.last) || { r: [30, 34] }).r, waist = y - HYB.back - seat.go * abs(sin(seat.ph * PI * 2)) * 3 + 1;
+      iai(ctx, p, p.move, seat.k, [p.x + seat.k * (HYB.ahead + h[0] - 24), waist + HYB.waist + h[1] - 61], waist, now);
+    }
     return true;
   }
   function blows(ctx, p, s, o, fx, clip, now, S, W, seat) {
@@ -917,7 +984,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; };
   const reset = (p) => { solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -931,10 +998,10 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS },
   });
   ON_FOOT = window.COMBAT.FRUITS.bakotsu.moves.slice();
-  MOUNTED = [K.move('Passing Slash', 'You charge straight through with the blade held out. A beat later every cut along the way opens and the cold stops them.', 'bakohz', 230, [.4, .36, .45], 24, 70, 8, { parts: 'bakocut', short: 'Pass Slash', icon: 'bako_cut', knock: 30, radius: 0 })];
+  MOUNTED = [K.move('Passing Slash', 'Your katana leaves its sheath once as you flash straight through. As it clicks home, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 })];
 })();

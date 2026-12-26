@@ -148,9 +148,11 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   // Z on horseback, Passing Slash
   for (const weapon of ['unarmed', 'cutlass']) {
     await set([['marine', 70], ['brute', 150, 25], ['marine', 210, -20], ['marine', 120, 130]], weapon); await press('KeyG'); await run(600);
+    // they wander while the pirate changes form: put them back on their marks
+    await page.evaluate(() => { const G = window.__game, p = G.player; [[70, 0], [150, 25], [210, -20], [120, 130]].forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); });
     const a = await state(); await press('KeyZ'); await run(250); let b = await state();
     check(weapon + ': mounted Z is Passing Slash, and nothing is hurt while it gathers', b.clip === 'cast:bakohz' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
-    await run(1500); b = await state();
+    await run(2000); b = await state();
     check(weapon + ': everyone along the charge is cut and frozen, the one aside is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
     check(weapon + ': the rider ends well past them, solid', b.x - a.x > 180 && b.x - a.x <= 232 && !b.ghost, JSON.stringify([a.x, b.x]));
     await press('KeyG'); await run(600);
