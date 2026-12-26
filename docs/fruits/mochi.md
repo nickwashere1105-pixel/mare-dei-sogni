@@ -8,4 +8,4 @@
 **Must not be:** rubber or slime. Thick white mochi that drags, sticks and sets hard, with its own sounds.
 **Watch:** ground patches end by themselves and on `leave`; a friend sees them through `pack` or `send`.
 
-**Status (2026-12-26):** Nick approves one move at a time. Approved: M1 jab, hook and heavy cross. Built, all four M1 hits (the last is a falling lump with no hand, as he asked). Built, waiting: Z Mochi Tsuki (220 damage, 22 stamina, 7 s). Still to do: X, C, passive, tools/test_mochi.js, online test.
+**Status (2026-12-26):** Nick approves one move at a time. Approved: M1 jab, hook and heavy cross. Built, all four M1 hits (the last is a falling lump with no hand, as he asked). Built, waiting: Z Mochi Tsuki, fired out of a mochi donut in mid air as he asked (220 damage, 22 stamina, 7 s). Still to do: X, C, passive, tools/test_mochi.js, online test.

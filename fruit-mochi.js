@@ -12,7 +12,7 @@
   const CROSS = { wu: .24, act: .12, rec: .32, m: 1.3, stag: 22, stam: 14, knock: 46, lunge: 16, arc: 44, jetBlow: 1 }, CROSS_MORE = 8;
   // the slam, last of the four: no arm goes out. A big lump of hardened mochi falls on them from above
   const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
-  // Z, Mochi Tsuki: the arm twists thick and drives a long way in a straight line. Everybody on the line is hit
+  // Z, Mochi Tsuki: a donut of mochi opens in the air and a fist twisted into a screw shoots out of its hole, a long way in a straight line. Everybody on the line is hit
   const TSUKI = 130;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
@@ -100,16 +100,16 @@
     { until: 2.7, z: 0, rx: 40, ry: 10, splat: 48, crack: 1 },
     { until: 3.1, z: 0, rx: 27, ry: 5, splat: 38 },
   ];
-  // the eight drawings of Mochi Tsuki. twist = how far round the screw of the arm has turned
+  // the eight drawings of Mochi Tsuki. ring = size of the donut · out = how far the fist shows in its hole while it winds (pixels) · at = how far it has gone after that, in shares of the way · twist = how far round the screw has turned
   const THRUSTS = [
-    { until: .35, back: 8, root: 9, neck: 7, fist: 9, sag: 0, crust: 0, twist: 0 },
-    { until: .68, back: 18, root: 10, neck: 8, fist: 11, sag: 1, crust: 1, twist: 6 },
-    { until: 1, back: 24, root: 11, neck: 9, fist: 13, sag: 1, crust: 2, twist: 12 },
-    { until: 1.3, at: .9, root: 11, neck: 7.5, fist: 14, sag: 0, crust: 2, long: 1.45, twist: 2, burst: 1, heavy: 1, trail: 1 },
-    { until: 1.7, at: .92, root: 11, neck: 8, fist: 14, sag: 0, crust: 2, long: 1.3, twist: 8, burst: 1, heavy: 1 },
-    { until: 2.25, at: .88, root: 10, neck: 7, fist: 13, sag: 3, crust: 2, twist: 14, strands: 1 },
-    { until: 2.65, at: .62, root: 10, neck: 6, fist: 10, sag: 8, crust: 1, twist: 18, strands: 2 },
-    { until: 3.1, at: .22, root: 7, neck: 6, fist: 7, sag: 3, crust: 0 },
+    { until: .35, ring: .45, root: 9, neck: 7, fist: 8, sag: 0, crust: 0, twist: 0 },
+    { until: .68, ring: .85, out: 3, root: 10, neck: 8, fist: 11, sag: 0, crust: 1, twist: 6 },
+    { until: 1, ring: 1.15, out: 9, root: 11, neck: 9, fist: 13, sag: 0, crust: 2, twist: 12 },
+    { until: 1.3, ring: 1, at: 1, root: 11, neck: 7.5, fist: 14, sag: 0, crust: 2, long: 1.45, twist: 2, burst: 1, heavy: 1, trail: 1 },
+    { until: 1.7, ring: 1, at: 1.02, root: 11, neck: 8, fist: 14, sag: 0, crust: 2, long: 1.3, twist: 8, burst: 1, heavy: 1 },
+    { until: 2.25, ring: 1, at: .96, root: 10, neck: 7, fist: 13, sag: 3, crust: 2, twist: 14, strands: 1 },
+    { until: 2.65, ring: .9, at: .6, root: 10, neck: 6, fist: 10, sag: 7, crust: 1, twist: 18, strands: 2 },
+    { until: 3.1, ring: .5, at: .15, root: 7, neck: 6, fist: 7, sag: 2, crust: 0 },
   ];
   const even = (v) => Math.round(v / 2) * 2;
   // the arm and the fist, as cells of 2x2: what they cover, then three tones by where the light falls, then the black line of a body
@@ -178,6 +178,32 @@
     boulder(g, gx, gy, D);
     if (D.drops) for (const [dx, up, big] of [[-13, 24, 1], [11, 31, 0], [2, 40, 1]]) lump(g, gx + dx, gy - D.z - D.ry - up, big); // what trails behind it as it falls
     if (D.burst) for (const [side, far, rise, big] of [[-1, 1.05, 16, 1], [-1, 1.35, 4, 0], [-1, .8, 26, 0], [1, 1.1, 14, 1], [1, 1.4, 2, 0], [1, .75, 28, 1]]) lump(g, gx + side * D.splat * (far + k * .25), gy - rise - k * 8, big);
+    g.flush(); ctx.globalAlpha = was;
+  }
+  // the donut the fist comes out of: nearly facing us, a little turned the way a, so that its hole is plain to see. Something the fruit makes: its edge is in its own colour. near = only the side behind the hole, which goes over the arm
+  function donut(g, x, y, a, k, near) {
+    const c = Math.cos(a), s = Math.sin(a), rx = 20 * k, ry = 26 * k, R = Math.ceil(ry / 2) + 2;
+    const at = (i, j) => { const dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, u = dx * c + dy * s, v = dy * c - dx * s; return [u, v, Math.hypot(u / rx, v / ry)]; };
+    const inside = (i, j) => { const [u, , r] = at(i, j); return !(near && u > -2) && r <= 1 && r > .42; };
+    for (let j = Math.floor(y / 2) - R; j <= Math.floor(y / 2) + R; j++) for (let i = Math.floor(x / 2) - R; i <= Math.floor(x / 2) + R; i++) {
+      if (!inside(i, j)) continue;
+      const [, , r] = at(i, j), dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, out = (ii, jj) => { const q = at(ii, jj)[2]; return q > 1 || q <= .42; }, edge = out(i - 1, j) || out(i + 1, j) || out(i, j - 1) || out(i, j + 1);
+      const toast = r > .58 + Math.sin(Math.atan2(dy, dx) * 7) * .05 && r < .84; // the ring of it that has been over the fire
+      let col = r > .86 && dy < -ry * .3 ? TONE[0] : dy > ry * .45 || r < .54 && dy < 0 ? TONE[2] : TONE[1];
+      if (toast) col = (i * 3 + j * 5) % 11 === 0 ? CRUST[0] : (i + j * 3) % 7 === 0 ? CRUST[2] : CRUST[1];
+      if (edge) col = TONE[3];
+      g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+  }
+  // Z: nothing of it hangs on the pirate. The donut floats in the air in front of them, on the line of the blow
+  function fromDonut(ctx, X, Y, face, m, D, u, alpha) {
+    const c = Math.cos(face), s = Math.sin(face), out = 34 + Math.max(0, s) * 18, sx = even(X + c * out), sy = even(Y + s * out - 34);
+    const reach = (m.x && m.x[0]) || TSUKI, endX = X + c * reach, endY = Y + s * reach - 18, a = Math.atan2(endY - sy, endX - sx), far = Math.max(20, Math.hypot(endX - sx, endY - sy) - 14);
+    const len = D.at ? D.at * far : D.out || 0, ex = sx + Math.cos(a) * len, ey = sy + Math.sin(a) * len;
+    const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (alpha != null) ctx.globalAlpha = alpha;
+    donut(g, sx, sy, a, D.ring);
+    if (len > 0) { mochiArm(g, sx, sy, ex, ey, (sx + ex) / 2, (sy + ey) / 2, a, D); donut(g, sx, sy, a, D.ring, true); extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2)); }
+    thrustLight(g, sx, sy, ex, ey, a, D, u);
     g.flush(); ctx.globalAlpha = was;
   }
   // ---------- the light of a special move: gold and white, in even pixels, over everybody ----------
@@ -251,6 +277,7 @@
       const x = m.x || [], far = (m.x && m.x[0]) || REACH, gx = p.x + (x[1] ?? Math.cos(p.face) * far * .85), gy = p.y + (x[2] ?? Math.sin(p.face) * far * .85) + 2;
       ON_TOP.push(() => slamDown(ctx, gx, gy, D, Math.min(1, Math.max(0, u - 1) * 1.5), fx.alpha)); return false;
     }
+    if (thrust) { const x = p.x, y = p.y, face = p.face; ON_TOP.push(() => fromDonut(ctx, x, y, face, m, D, u, fx.alpha)); return false; }
     const reach = (m.x && m.x[0]) || REACH, gun = !hook && !!(p.wb.prof && p.wb.prof.ranged), holds = !bare(look.weapon), face = p.face;
     const X = even(p.x), Y = even(p.y), C = window.CHUNK, pulled = { ...o, pull: { [side.toUpperCase()]: 1 } }; // pull = chunk.js leaves this arm out: it is drawn here
     const toScreen = (R, x, y) => [X + ((R.flip ? 48 - x : x) - 24) * R.big, Y + (y - 61) * R.big];
@@ -270,9 +297,9 @@
       const x = m.x || [], aimed = x[1] != null, tx = X + x[1] - sx, ty = Y + x[2] - 18 - sy; // the cross goes to the chest of who is there
       a = aimed ? Math.atan2(ty, tx) : face;
       const len = D.back ? -D.back : D.at * (aimed ? Math.max(18, Math.hypot(tx, ty) - D.fist * .8) : reach); ex = sx + Math.cos(a) * len; ey = sy + Math.sin(a) * len * .9; bx = (sx + ex) / 2; by = (sy + ey) / 2;
-      if ((cross || thrust) && D.back) { ey -= D.back * .35; by -= D.back * .5; } // cocked high behind the shoulder, so that it is seen
+      if (cross && D.back) { ey -= D.back * .35; by -= D.back * .5; } // cocked high behind the shoulder, so that it is seen
     }
-    const behind = ey < sy - 14 || (!hook && Math.sin(a) < -.3) || ((cross || thrust) && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
+    const behind = ey < sy - 14 || (!hook && Math.sin(a) < -.3) || (cross && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
     const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
     const arm = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
@@ -283,7 +310,6 @@
       if (gun && D.burst) { const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy); for (let d = tip + 6; d < reach - len; d += 4) { g.fillStyle = d < tip + 18 ? '#fff4b0' : '#ffb02a'; g.fillRect(even(ex + c * d), even(ey + s * d), 2, 2); if (d < tip + 16) { g.fillRect(even(ex + c * d - s * 4), even(ey + s * d + c * 4), 2, 2); g.fillRect(even(ex + c * d + s * 4), even(ey + s * d - c * 4), 2, 2); } } }
       g.flush(); ctx.globalAlpha = was;
     };
-    if (thrust) ON_TOP.push(() => { const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha; thrustLight(g, sx, sy, ex, ey, a, D, u); g.flush(); ctx.globalAlpha = was; });
     if (behind) { arm(); pirate(); } else { pirate(); arm(); }
     return true;
   }
@@ -300,12 +326,15 @@
   // the slam: both arms up with whatever they hold, then down hard as the lump lands
   const up = { r: [3, -9], l: [-3, -9], ang: -100, angL: -80 }, down = { r: [7, 9], l: [2, 9], ang: 55, angL: 75 }, slam = [[0, { r, l: [2, 8] }], [.58, { ...up, lean: -3, wide: 4 }], [.86, { ...up, lean: -4, wide: 4 }], [1.3, { ...down, lean: 7, crouch: 6, wide: 7 }], [2.3, { ...down, lean: 6, crouch: 5, wide: 6 }], [3, { r, l: [2, 8] }]];
 
+  // Z: the striking side is drawn back, then thrown forward at the donut's moment, with whatever it holds
+  const coil = { r: [-7, -2], l: [6, 1], ang: -20, angL: 0 }, punch = { r: [11, -3], l: [-5, 6], ang: 0, angL: 0 }, thrustPose = [[0, { r: [3, 6], l: [2, 8] }], [.68, { ...coil, lean: -4, crouch: 3, wide: 5 }], [1, { ...coil, lean: -4, crouch: 3, wide: 6 }], [1.3, { ...punch, lean: 6, crouch: 3, wide: 7 }], [2.3, { ...punch, lean: 5, crouch: 2, wide: 6 }], [3, { r: [3, 6], l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
-      moves: [K.move('Mochi Tsuki', 'Your arm twists into a thick screw of mochi and drives a long way straight ahead, through everybody on the line.', 'mochitsuki', 220, [.36, .18, .38], 22, 60, 7, { range: TSUKI, arc: 26, knock: 90, lunge: 10, x: [TSUKI], jetBlow: 1 })] },
+      moves: [K.move('Mochi Tsuki', 'A donut of mochi opens in the air and a fist twisted into a screw shoots out of it, a long way straight ahead, through everybody on the line.', 'mochitsuki', 220, [.36, .18, .38], 22, 60, 7, { range: TSUKI, arc: 26, knock: 90, lunge: 10, x: [TSUKI], jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochitsuki: straight },
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochitsuki: thrustPose },
     attack, use, tick, world, hit, body, over,
   });
 })();
