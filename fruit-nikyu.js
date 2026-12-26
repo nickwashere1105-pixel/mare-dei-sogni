@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Nikyu Nikyu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-nikyu-), through FRUITKIT.add: see docs/fruits/nikyu.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel) and X (Paw Launch). C and the passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Paw Launch) and C (Ursus Shock). The passive are not there yet
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -76,10 +76,37 @@
     // arriving: the air that was carried along bursts around them
     if (!mv.landed && (t >= mv.act || mv.stop)) { mv.landed = 1; down(p); W.tone(70, .35, 'sine', .15, -30); W.noise(.4, .2, 500); W.tone(400, .2, 'square', .06, -250); W.shake(10); W.freeze(.08); for (const e of W.targets()) if (hypot(e.x - p.x, e.y - p.y) < DASH.land + e.r) strike(e); }
   }
+  // C, Ursus Shock: a great ball of air is squeezed to a pearl between the palms, floats to the enemy, hangs there a moment and bursts
+  const URSUS = { reach: 220, ahead: 130, radius: 112, drift: .42, fuse: .65 };
+  const BOMBS = [];
+  // where the pearl goes: the locked enemy, else the nearest one in front, else straight ahead; never through a wall
+  function aim(p, W) {
+    let T = p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < URSUS.reach ? p.lock : null, best = URSUS.reach;
+    if (!T) for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y), off = atan2(sin(atan2(e.y - p.y, e.x - p.x) - p.face), cos(atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < best && abs(off) < .8) { best = d; T = e; } }
+    if (T) return [T.x, T.y];
+    let d = URSUS.ahead; while (d > 20 && !W.clear(p.x, p.y, p.x + cos(p.face) * d, p.y + sin(p.face) * d)) d -= 10;
+    return [p.x + cos(p.face) * d, p.y + sin(p.face) * d];
+  }
+  function shock(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; p.nkX = 0; p.nkY = 0; W.tone(70, mv.wu, 'sine', .12, 380); W.noise(mv.wu, .05, 500); }
+    if (p.t >= mv.wu * .6 && !mv.squeeze) { mv.squeeze = 1; W.tone(300, mv.wu * .4, 'sawtooth', .06, 1400); }
+    if (p.t < mv.wu || mv.loosed) return;
+    mv.loosed = 1; const [x, y] = aim(p, W); p.nkX = Math.round(x); p.nkY = Math.round(y);
+    W.tone(1400, .5, 'sine', .07, -300); BOMBS.push({ p, mv, x, y, t: URSUS.fuse });
+  }
+  // the fuse runs on by itself, whatever the pirate does next
+  function world(W, dt) {
+    for (let i = BOMBS.length - 1; i >= 0; i--) {
+      const B = BOMBS[i]; B.t -= dt; if (B.t > 0) continue; BOMBS.splice(i, 1);
+      if (B.p !== W.player || B.p.state === 'dead') continue;
+      W.noise(.8, .3, 300); W.tone(48, 1, 'sine', .24, -20); W.tone(90, .6, 'square', .1, -50); W.noise(.3, .18, 2600); W.shake(17); W.freeze(.18);
+      for (const e of W.targets()) if (hypot(e.x - B.x, e.y - B.y) < URSUS.radius + e.r) W.damage(e, B.mv, atan2(e.y - B.y, e.x - B.x));
+    }
+  }
   const down = (p) => { if (p.nkFly) { p.nkFly = 0; p.ghost = false; } };
   // a flight broken off some other way must not leave the pirate passing through bodies
   function tick(p) { if (p.nkFly && !(p.state === 'attack' && p.move && p.move.parts === 'nikyulaunch')) down(p); }
-  function cast(F, mv) { return mv.parts === 'nikyurepel' || mv.parts === 'nikyulaunch'; }
+  function cast(F, mv) { return mv.parts === 'nikyurepel' || mv.parts === 'nikyulaunch' || mv.parts === 'nikyushock'; }
 
   // the body: a palm drawn back, then pushed out flat
   const out = (a, b, x, y, lean) => ({ [a]: [x, y], [b]: [1, 5], lean, crouch: 2, wide: 5 });
@@ -90,6 +117,7 @@
     nikyum3: palm('r', 'l', 12, 0),
     nikyuz: [[0, {}], [.55, { r: [1, 5], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -1], l: [-3, 6], lean: -2, crouch: 3, wide: 6 }], [1.85, { r: [9, -1], l: [-4, 6], lean: -4, crouch: 4, wide: 6 }], [2.1, { r: [13, 2], l: [-6, 5], lean: 7, crouch: 3, wide: 8 }], [2.7, { r: [12, 2], l: [-5, 5], lean: 5, crouch: 2, wide: 7 }], [3, {}]],
     nikyux: [[0, {}], [.5, { r: [-6, 5], l: [-6, 6], lean: -3, crouch: 4, wide: 6 }], [1, { r: [-8, 3], l: [-8, 5], lean: -6, crouch: 6, wide: 8 }], [1.1, { r: [-9, 0], l: [-9, 2], lean: 9, crouch: 3, wide: 6 }], [1.95, { r: [-9, 1], l: [-9, 3], lean: 8, crouch: 3, wide: 6 }], [2.25, { r: [6, 3], l: [-6, 5], lean: -5, crouch: 6, wide: 10 }], [3, {}]],
+    nikyuc: [[0, {}], [.4, { r: [11, -4], l: [-9, -2], lean: -3, crouch: 3, wide: 7 }], [.62, { r: [11, -5], l: [-9, -3], lean: -4, crouch: 3, wide: 7 }], [1, { r: [7, -2], l: [3, -1], lean: 1, crouch: 6, wide: 8 }], [1.4, { r: [13, 1], l: [10, 2], lean: 6, crouch: 3, wide: 8 }], [2.4, { r: [11, 1], l: [8, 3], lean: 3, crouch: 3, wide: 7 }], [3, {}]],
     nikyum4: [[0, {}], [.5, { r: [-3, 4], l: [-3, 6], lean: -3, crouch: 3, wide: 5 }], [1, { r: [-6, 2], l: [-6, 5], lean: -6, crouch: 4, wide: 7 }], [1.2, { r: [12, 2], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.4, { r: [11, 2], l: [10, 5], lean: 5, crouch: 2, wide: 6 }], [3, {}]],
   };
 
@@ -199,9 +227,9 @@
       for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7 + seed) - .5) * 1.1; X += cos(a) * 2; Y += sin(a) * 1; if (k > .7 && (d + i) % 6 < 2) continue; dot(g, X, Y + 2, 2, EARTH[0]); dot(g, X, Y, d < L * .5 ? 4 : 2, EARTH[2]); } }
   }
   // lumps of earth thrown up, that fall back
-  function rocks(g, x, y, age, n, seed) {
+  function rocks(g, x, y, age, n, seed, r0 = 0) {
     const t = age / 1000; if (t > .6) return;
-    for (let i = 0; i < n; i++) { const b = rnd(i + seed) * PI * 2, v = 40 + 110 * rnd(i + seed + 11), up = 120 + 130 * rnd(i + seed + 23), h = up * t - 420 * t * t; if (h < 0) continue; const X = x + cos(b) * v * t, Y = y + sin(b) * v * t * .45 - h, w = i % 3 ? 4 : 6; dot(g, X - 2, Y - 2, w + 4, EARTH[2]); dot(g, X, Y, w, EARTH[1]); dot(g, X, Y, 2, EARTH[0]); }
+    for (let i = 0; i < n; i++) { const b = rnd(i + seed) * PI * 2, v = 40 + 110 * rnd(i + seed + 11), up = 120 + 130 * rnd(i + seed + 23), h = up * t - 420 * t * t; if (h < 0) continue; const d = v * t + r0 * (.5 + rnd(i + seed + 31)), X = x + cos(b) * d, Y = y + sin(b) * d * .45 - h, w = i % 3 ? 4 : 6; dot(g, X - 2, Y - 2, w + 4, EARTH[2]); dot(g, X, Y, w, EARTH[1]); dot(g, X, Y, 2, EARTH[0]); }
   }
   // long points of light flung out of a blow
   function rays(g, x, y, f, n, r0, len, seed) {
@@ -276,6 +304,7 @@
   // the whole screen blinks at the takeoff and at the landing
   function flash(g, now, W) {
     let a = 0; for (const q of TRAILS) { if (hypot(q.tx - W.player.x, q.ty - W.player.y) > 420) continue; if (now - q.t0 < 90) a = max(a, .4 * (1 - (now - q.t0) / 90)); if (now >= q.t1 && now - q.t1 < 70) a = max(a, .28 * (1 - (now - q.t1) / 70)); }
+    for (const q of PEARLS) { const d = now - q.t0 - URSUS.fuse * 1000; if (d >= 0 && d < 160 && hypot(q.tx - W.player.x, q.ty - W.player.y) < 420) a = max(a, .75 * (1 - d / 160)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#ffe9f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
   function rush(p, m, s, o, fx, now) {
@@ -297,12 +326,76 @@
     for (const e of W.enemies()) { if (!e.alive || q.done.has(e)) continue; const dx = e.x - q.x, dy = e.y - q.y, along = dx * c + dy * s; if (along < -e.r || along > ran + e.r || abs(dy * c - dx * s) > DASH.half + e.r + 4) continue; q.done.add(e); q.marks.push({ e, t0: now }); }
   }
 
+  // ---------- Ursus Shock in pictures ----------
+  const SHOCKS = new Map(), PEARLS = [];
+  // a ball of pressed air: a faint body, a hard rim, a shine high on one side and streaks running round it
+  function sphere(g, x, y, r, now, faint) {
+    const was = g.globalAlpha; g.globalAlpha = was * faint; g.fillStyle = AIR.a;
+    for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(max(0, r * r - j * j)); g.fillRect(ev(x - w), ev(y + j), ev(w * 2), 2); }
+    g.globalAlpha = was;
+    circle(g, x, y, r + 2, AIR.d, 0, 0); circle(g, x, y, r, AIR.b, 0, 0); if (r > 14) circle(g, x, y, r - 3, AIR.a, 6, floor(now / 40));
+    for (let i = 0; i < 10; i++) { const a = -2.5 + i * .09; dot(g, x + cos(a) * r * .76, y + sin(a) * r * .76, i > 2 && i < 8 && r > 20 ? 4 : 2, AIR.w); }
+    for (let k = 0; k < 5; k++) { const a0 = now / (150 + k * 30) * (k % 2 ? 1 : -1) + k * 1.3, rr = r * (.5 + .13 * k) + 4, tilt = k * .7; for (let i = 0; i < 16; i++) { const a = a0 + i * .08, u = cos(a) * rr, v = sin(a) * rr * .38; dot(g, x + u * cos(tilt) - v * sin(tilt), y + u * sin(tilt) + v * cos(tilt), i > 10 ? 4 : 2, i > 10 ? AIR.w : AIR.b); } }
+  }
+  // gathering: the ball swells between the palms, then two great paws press it down to nothing
+  function charge(g, q, now) {
+    const age = (now - q.t0) / 1000, wu = q.m.wu, x = q.x + cos(q.a) * 40, y = q.y - 34 + sin(q.a) * 26, step = floor(now / 45);
+    const grow = clamp(age / (wu * .55), 0, 1), press = clamp((age - wu * .6) / (wu * .4), 0, 1);
+    const r = round((6 + 54 * (1 - (1 - grow) ** 2)) * (1 - press * press) + 5 * press) + (press > 0 && press < .85 ? (step % 2) * 3 : 0);
+    flat(g, q.x, q.y, 20 + (age * 160) % 60, AIR.a, 4, step); flat(g, q.x, q.y, 20 + (age * 160 + 30) % 60, AIR.b, 3, step);
+    motes(g, x, y, 40, 130, AIR.d, age * 3.4); motes(g, x, y, 28, 105, AIR.w, age * 4.1);
+    for (let i = 0; i < 3; i++) { const u = (age * (2.4 + press * 3) + i / 3) % 1; circle(g, x, y, r + 46 * (1 - u), u > .6 ? AIR.w : AIR.b, 4, step + i); }
+    sphere(g, x, y, r, now, .38 + press * .4);
+    stamp(g, x, y + 2, round(r * 1.25 / 2) * 2 + 4, UP, false);
+    if (press > 0) { const gap = r + 26 * (1 - press) + 10; for (const d of [-1, 1]) stamp(g, x + d * gap, y, 30, UP, press < .5); for (let i = 0; i < 9; i++) { let a = rnd(i + step * 3) * PI * 2, X = x + cos(a) * r, Y = y + sin(a) * r; for (let n = 0; n < 4; n++) { a += (rnd(n + i + step) - .5) * 1.9; for (let m = 0; m < 4; m++) { X += cos(a) * 2; Y += sin(a) * 2; dot(g, X, Y, 2, n < 2 ? AIR.w : AIR.b); } } } }
+    for (let i = 0; i < 16; i++) { const u = (age * 1.6 + rnd(i + 4)) % 1, a = rnd(i + 9) * PI * 2, d = 60 - u * 26; dot(g, q.x + cos(a) * d, q.y + sin(a) * d * .4 - u * u * 60, i % 3 ? 2 : 4, i % 2 ? EARTH[1] : AIR.a); }
+  }
+  // the pearl: tiny, bright, drifting over and then holding still while everything leans into it
+  const where = (q, k) => { const u = clamp(k / URSUS.drift, 0, 1), e = u * u * (3 - 2 * u), x0 = q.x + cos(q.a) * 40, y0 = q.y - 34 + sin(q.a) * 26; return [x0 + (q.tx - x0) * e, y0 + (q.ty - 26 - y0) * e - sin(u * PI) * 26]; };
+  function pearl(g, q, k, now) {
+    const [x, y] = where(q, k), step = floor(now / 45), hang = clamp((k - URSUS.drift) / (URSUS.fuse - URSUS.drift), 0, 1);
+    for (let i = 1; i < 16; i++) { if (k - i * .022 < 0) break; const [a, b] = where(q, k - i * .022); if (hang < 1) dot(g, a + (rnd(i + step) - .5) * 8, b + (rnd(i + step + 7) - .5) * 8, i < 6 ? 4 : 2, i % 2 ? AIR.w : AIR.b); }
+    if (hang > 0) { for (let i = 0; i < 3; i++) { const u = (hang * 3 + i / 3) % 1; circle(g, x, y, 70 * (1 - u) + 8, u > .6 ? AIR.w : AIR.b, u > .6 ? 0 : 4, step); } flat(g, q.tx, q.ty, URSUS.radius * (1 - hang * .55), AIR.b, 3, step); motes(g, x, y, 30, 90, AIR.w, hang * 3); }
+    else flat(g, q.tx, q.ty, 14 + (step % 4) * 3, AIR.a, 4, step);
+    const r = 9 + (step % 2) * 2 + (hang > .75 ? 5 : 0); sphere(g, x, y, r, now, .8); dot(g, x - 2, y - 2, 4, AIR.w);
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + (step % 2) * PI / 4; for (let d = r + 4; d < r + 14 + hang * 14; d += 2) dot(g, x + cos(a) * d, y + sin(a) * d, 2, AIR.w); }
+  }
+  // the burst: the pearl lets go of all it held
+  function boom(g, q, k, now) {
+    const f = floor(k / .05), x = q.tx, y = q.ty - 26, R = URSUS.radius;
+    cracks(g, q.tx, q.ty, .1 + k / 1.2, 11, R * .75, q.seed);
+    for (const [late, col] of [[0, AIR.w], [.06, AIR.a], [.13, AIR.b], [.22, AIR.b]]) { const u = (k - late) / .55; if (u > 0 && u < 1) { const rr = 20 + (R * 1.6 - 20) * (1 - (1 - u) ** 3); flat(g, q.tx, q.ty, rr, col, u > .6 ? 3 : 0, f); flat(g, q.tx, q.ty, rr - 5, col, u > .35 ? 4 : 0, f); } }
+    if (f < 12) { const rr = [30, 62, 86, 102, 112, 118, 122, 126, 128, 130, 132, 134][f]; if (f < 9) sphere(g, x, y, rr, now, [.9, .7, .55, .45, .36, .28, .2, .13, .08][f]); else circle(g, x, y, rr, AIR.b, 3, f); if (f < 8) stamp(g, x, y, [70, 130, 170, 190, 200, 206, 210, 214][f], UP, f > 1); }
+    if (f < 7) rays(g, x, y, f, 30, 40, 100, q.seed + 3);
+    if (f < 5) { stamp(g, x, y, 40 + f * 12, UP, false); circle(g, x, y, 26 + f * 10, AIR.w, 0, 0); }
+    // smaller paws of air thrown out all round
+    for (let i = 0; i < 8; i++) { const u = (k - .08) / .5; if (u <= 0 || u >= 1) continue; const a = i / 8 * PI * 2 + .3, d = 40 + 100 * (1 - (1 - u) ** 2), X = x + cos(a) * d, Y = y + sin(a) * d * .75; stamp(g, X, Y, u < .5 ? 30 : u < .75 ? 22 : 14, UP, u > .6); for (let n = 1; n < 8; n++) dot(g, X - cos(a) * n * 4, Y - sin(a) * n * 3, 2, n < 4 ? AIR.w : AIR.b); }
+    if (f < 14) puffs(g, q.tx, q.ty, f, 44, q.seed + 5, true);
+    if (k > .12) rocks(g, q.tx, q.ty, k * 1000, 22, q.seed + 21, 55);
+    // what is left of the air, sinking
+    if (k > .3 && k < 1.2) for (let i = 0; i < 40; i++) { const a = rnd(i + 2) * PI * 2, d = rnd(i + 50) * R, Y = y + sin(a) * d * .6 - 30 + (k - .3) * (30 + 40 * rnd(i)); if (k > .8 && (i + floor(now / 60)) % 2) continue; dot(g, q.tx + cos(a) * d, min(q.ty + sin(a) * d * .4, Y), i % 4 ? 2 : 4, i % 3 ? AIR.a : AIR.b); }
+  }
+  function ursus(p, m, now, me) {
+    let G = SHOCKS.get(p);
+    if (!G || G.m !== m || p.t < G.t - .1) SHOCKS.set(p, G = { m, t0: now - p.t * 1000, a: p.face, x: p.x, y: p.y, q: null });
+    G.t = p.t; G.seen = now; G.a = p.face;
+    if (p.t >= m.wu && !G.q) { const tx = me ? p.nkX : p.fk && p.fk[1], ty = me ? p.nkY : p.fk && p.fk[2]; if (tx || ty) PEARLS.push(G.q = { p, x: p.x, y: p.y, a: p.face, tx, ty, t0: now, seed: floor(now) % 83 }); }
+  }
+  // the ground goes dim while the air is being crushed
+  function dim(g, now, W) {
+    let a = 0;
+    for (const [p, G] of SHOCKS) if (!G.q && hypot(p.x - W.player.x, p.y - W.player.y) < 420) a = max(a, .34 * clamp((now - G.t0) / 400, 0, 1));
+    for (const q of PEARLS) { const k = (now - q.t0) / 1000; if (hypot(q.tx - W.player.x, q.ty - W.player.y) < 420) a = max(a, k < URSUS.fuse ? .34 : .34 * (1 - clamp((k - URSUS.fuse) / .5, 0, 1))); }
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#1a0a1c'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+
   // ================= the body: where the hands are, and when a blow lets go =================
   const SEEN = new WeakMap(); // pirate -> the blow last answered
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'nikyu' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuz') { stance(p, m, o, now, me); return false; }
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyux') { rush(p, m, s, o, fx, now); return false; }
+    if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuc') { ursus(p, m, now, me); return false; }
     if (!on || p.state !== 'attack' || !m || !(/^cast:nikyum/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
     const weapon = !/^cast:nikyum/.test(clip), big = weapon ? m.nk4 || (!me && m.c > 0 && m.c % 4 === 0) : clip === 'cast:nikyum4';
@@ -316,6 +409,9 @@
     return false;
   }
   function things(add, g, now, W) {
+    for (const [p, G] of SHOCKS) { if (p.state !== 'attack' || now - G.seen > 200) { SHOCKS.delete(p); continue; } if (!G.q) add(p.y + (sin(G.a) > -.3 ? 50 : -1), () => charge(g, G, now)); }
+    for (let i = PEARLS.length - 1; i >= 0; i--) { const k = (now - PEARLS[i].t0) / 1000; if (k > URSUS.fuse + 1.3 || k < 0) PEARLS.splice(i, 1); }
+    for (const q of PEARLS) { const k = (now - q.t0) / 1000; if (k < URSUS.fuse) add(q.ty + 60, () => pearl(g, q, k, now)); else add(q.ty + 90, () => boom(g, q, k - URSUS.fuse, now)); }
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > LIFE || now < BURSTS[i].t0) BURSTS.splice(i, 1);
     for (const q of BURSTS) add(q.floor + (sin(q.a) > -.3 ? 64 : -1), () => burst(g, q, now));
     // the palm's guard lasts while the gesture does
@@ -334,13 +430,14 @@
     fruit: {
       name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility', off: true,
       moves: [K.move('Repel', 'You raise a palm. A blow that meets it does nothing to you and goes back as a great paw of air. If nothing meets it, a paw of air flies ahead.', 'nikyuz', 190, [.2, .45, .4], 22, 60, 7, { parts: 'nikyurepel', short: 'Repel', icon: 'nikyu_repel', knock: 100, radius: 0 }),
-        K.move('Paw Launch', 'You push yourself off with your own paws and shoot forward through whoever is in the way, bursting the air where you arrive. Nothing can touch you in flight.', 'nikyux', 240, [.4, .28, .4], 30, 90, 11, { parts: 'nikyulaunch', short: 'Launch', icon: 'nikyu_launch', knock: 110, radius: 0 })],
+        K.move('Paw Launch', 'You push yourself off with your own paws and shoot forward through whoever is in the way, bursting the air where you arrive. Nothing can touch you in flight.', 'nikyux', 240, [.4, .28, .4], 30, 90, 11, { parts: 'nikyulaunch', short: 'Launch', icon: 'nikyu_launch', knock: 110, radius: 0 }),
+        K.move('Ursus Shock', 'You crush a great ball of air between your palms until it is a pearl. It floats to the enemy, waits a moment, and bursts over everything around.', 'nikyuc', 460, [.85, .2, .5], 45, 140, 20, { parts: 'nikyushock', short: 'Ursus', icon: 'nikyu_shock', knock: 140, radius: 0 })],
       passive: 'Paw pads grow on your palms: what they touch is pushed away.', desc: 'A rose-coloured fruit that nothing seems able to rest on.',
     },
-    icons: { nikyu_launch: ['.........', '.ss......', 's.s..sss.', '....sSSSs', 'ssssSSSSs', '....sSSSs', 's.s..sss.', '.ss......', '.........'], nikyu_repel: ['.ss.s.ss.', 'ss.sss.ss', '.........', '..sssss..', '.sSSSSSs.', 'sSSSSSSSs', 'sSSSSSSSs', '.sSSSSSs.', '..sssss..'], fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
-    casts, attack, veto, deal, hit, hurt, cast, tick, over: (g, now, W) => flash(g, now, W), run: { 'cast:nikyuz': repel, 'cast:nikyux': launch }, pack: (p) => [p.nkC | 0], body, things,
+    icons: { nikyu_shock: ['s...s...s', '.s..s..s.', '..sssss..', '..sSSSs..', 'sssSSSsss', '..sSSSs..', '..sssss..', '.s..s..s.', 's...s...s'], nikyu_launch: ['.........', '.ss......', 's.s..sss.', '....sSSSs', 'ssssSSSSs', '....sSSSs', 's.s..sss.', '.ss......', '.........'], nikyu_repel: ['.ss.s.ss.', 'ss.sss.ss', '.........', '..sssss..', '.sSSSSSs.', 'sSSSSSSSs', 'sSSSSSSSs', '.sSSSSSs.', '..sssss..'], fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
+    casts, attack, veto, deal, hit, hurt, cast, tick, over: (g, now, W) => flash(g, now, W), under: (g, now, W) => dim(g, now, W), run: { 'cast:nikyuz': repel, 'cast:nikyux': launch, 'cast:nikyuc': shock }, world, pack: (p) => [p.nkC | 0, p.nkX | 0, p.nkY | 0], body, things,
     style: 'Paw Strikes',
-    reset: (p) => { down(p); GUARDS.delete(p); RUSHES.delete(p); for (const L of [BURSTS, SHOTS, TRAILS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); }, leave: () => { GUARDS.clear(); RUSHES.clear(); TRAILS.length = 0; BURSTS.length = 0; SHOTS.length = 0; CLASHES.length = 0; },
-    _: { BURSTS, SHOTS, GUARDS, CLASHES, TRAILS },
+    reset: (p) => { down(p); GUARDS.delete(p); RUSHES.delete(p); SHOCKS.delete(p); for (const L of [BOMBS, PEARLS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); for (const L of [BURSTS, SHOTS, TRAILS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); }, leave: () => { SHOCKS.clear(); PEARLS.length = 0; BOMBS.length = 0; GUARDS.clear(); RUSHES.clear(); TRAILS.length = 0; BURSTS.length = 0; SHOTS.length = 0; CLASHES.length = 0; },
+    _: { BURSTS, SHOTS, GUARDS, CLASHES, TRAILS, BOMBS, PEARLS },
   });
 })();

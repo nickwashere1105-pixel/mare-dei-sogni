@@ -19,4 +19,5 @@ Each move is shown to Nick as a film before the next.
 - Z, Repel: a raised palm from 0.08 s to 0.65 s. A blow that meets it does nothing and goes back as a greater paw (40% more damage, further and wider); otherwise a paw flies ahead. 190 damage, 7 s.
 - X, Paw Launch: after 0.4 s the pirate shoots 200 px in 0.28 s, unhittable in flight, striking once everything passed and again around where they land. 240 damage, 11 s.
 
+- C, Ursus Shock: a ball of air squeezed to a pearl between the palms, floats to the enemy, bursts after 0.65 s (radius 112).
 Not yet tested: the friend's view online.
