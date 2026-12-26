@@ -466,7 +466,7 @@
   K.add({
     id: 'nikyu',
     fruit: {
-      name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility', off: true,
+      name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility',
       moves: [K.move('Repel', 'You raise a palm. A blow that meets it does nothing to you and goes back as a great paw of air. If nothing meets it, a paw of air flies ahead.', 'nikyuz', 190, [.2, .45, .4], 22, 60, 7, { parts: 'nikyurepel', short: 'Repel', icon: 'nikyu_repel', knock: 100, radius: 0 }),
         K.move('Paw Launch', 'You push yourself off with your own paws and shoot forward through whoever is in the way, bursting the air where you arrive. Nothing can touch you in flight.', 'nikyux', 240, [.4, .28, .4], 30, 90, 11, { parts: 'nikyulaunch', short: 'Launch', icon: 'nikyu_launch', knock: 110, radius: 0 }),
         K.move('Ursus Shock', 'A small paw of air leaves your palm and floats slowly to the enemy. Then it blows up over everything around.', 'nikyuc', 460, [.5, .2, .6], 45, 140, 20, { parts: 'nikyushock', short: 'Ursus', icon: 'nikyu_shock', knock: 140, radius: 0 })],

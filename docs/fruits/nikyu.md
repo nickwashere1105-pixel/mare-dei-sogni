@@ -1,6 +1,6 @@
 # Nikyu Nikyu no Mi (Paw-Paw)
 
-**Files:** `fruit-nikyu.js`, `tools/test_nikyu.js` (to come). Number 12 in `fruits.js`. `off: true` until finished.
+**Files:** `fruit-nikyu.js`, `tools/test_nikyu.js`. Number 12 in `fruits.js`. Finished: drops in the normal game (Nick, 2026-12-26).
 
 Asked by Nick 2026-12-26: repels, deflects, launches, compressed air. Mobility and counters.
 
