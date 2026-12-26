@@ -228,10 +228,11 @@
   const HAKI = ['#8d7ab0', '#2a2036', '#140e1c']; // lit top · face · shade
   // a shape on the screen: the cells that inside() picks, a black line round them (it is the pirate's own body)
   let GHOST = false; // set while an afterimage is painted: no black line round it
+  const PALE = new Map(), pale = (col) => { let q = PALE.get(col); if (!q) PALE.set(col, q = '#' + [1, 3, 5].map((i) => Math.round(parseInt(col.slice(i, i + 2), 16) * .62 + [196, 170, 248][i >> 1] * .38).toString(16).padStart(2, '0')).join('')); return q; }; // an afterimage's colour: washed out, but the shading stays
   function slab(g, x0, y0, x1, y1, inside, shade) {
     const I = Math.floor(x0 / 2) - 1, J = Math.floor(y0 / 2) - 1, K1 = Math.ceil(x1 / 2) + 1, L = Math.ceil(y1 / 2) + 1, has = (i, j) => inside(i * 2 + 1, j * 2 + 1);
     for (let j = J; j <= L; j++) for (let i = I; i <= K1; i++) {
-      if (has(i, j)) { const col = shade(i * 2 + 1, j * 2 + 1, i, j); g.fillStyle = GHOST ? (col === INK ? '#6c55a8' : '#cdbcf2') : col; g.fillRect(i * 2, j * 2, 2, 2); }
+      if (has(i, j)) { const col = shade(i * 2 + 1, j * 2 + 1, i, j); g.fillStyle = GHOST ? pale(col) : col; g.fillRect(i * 2, j * 2, 2, 2); }
       else if (!GHOST && (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1))) { g.fillStyle = INK; g.fillRect(i * 2, j * 2, 2, 2); }
     }
   }
@@ -283,7 +284,7 @@
         col = v < -r ? (v < -r - d + 2 ? P[1] : P[0]) : v < -r + 2 ? P[1] : v > r * .45 ? P[3] : P[2];
         if (Math.abs(v + r * .4) < 1.3 && ((U[k] - t * 260) % 18 + 18) % 18 < 7 && U[k] > len * .55 && U[k] < len - 6) col = '#ff7a1a';
       } else if (!GHOST && (has(c - 1, j) || has(c + 1, j) || has(c, j - 1) || has(c, j + 1))) col = INK;
-      if (col) { g.fillStyle = col; g.fillRect((c + I) * 2, (j + J) * 2, 2, 2); }
+      if (col) { g.fillStyle = GHOST ? pale(col) : col; g.fillRect((c + I) * 2, (j + J) * 2, 2, 2); }
     }
   }
   // the hand at the end: an ordinary clenched fist, wrist, four fingers and a thumb across them, black with Haki
@@ -413,7 +414,7 @@
       if (fly) { const d = Math.hypot(ex - sx, ey - sy) || 1, ux = (ex - sx) / d, uy = (ey - sy) / d; for (const n of [-1, 1]) for (let k = 14; k < 40; k += 2) { g.fillStyle = k < 22 ? GLOW[0] : GLOW[1]; g.fillRect(even(ex - ux * k - uy * n * (size + 3)), even(ey - uy * k + ux * n * (size + 3)), 2, 2); } } // torn air beside one that is on its way
     };
     const SIZE = 11, THICK = 5; // both arms and both fists, the same from the first punch to the last
-    // an afterimage: the fist alone, faint and with no black line, so that only the two real arms read as arms
+    // an afterimage: the whole arm, washed out, see-through and with no black line, so that only the two real arms read as solid
     const after = (g, faint, paint) => { const was = g.globalAlpha; g.globalAlpha = was * faint; GHOST = true; paint(); GHOST = false; g.globalAlpha = was; };
     const arms = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
@@ -435,11 +436,11 @@
           else if (u >= OUT && u < OUT + HELD) { d = 1 + Math.sin((u - OUT) / HELD * Math.PI) * .03; }
           else if (u >= OUT + HELD) { const x = Math.min(1, (u - OUT - HELD) / (TURN - OUT - HELD)); d = 1 - .7 * x * x; bend = -curl * .7 * Math.sin(x * Math.PI); sag = 10 * Math.sin(x * Math.PI); if (next) { off += (aim(q, next) - off) * x; far += (next.far - far) * x; } }
           const [ex, ey] = to(side, off, far, d); list.push({ side, ex, ey, bend, sag, fly });
-          // where this arm has just been: the newer one stronger than the older
-          for (let back = 1; back <= 2; back++) { const old = mine[n - back + (u < OUT ? 0 : 1)]; if (!old || T - old.at > .3 || (old === k && u < OUT + HELD)) continue; const [gx, gy] = to(side, aim(q, old), old.far, .97); ghosts.push({ side, ex: gx, ey: gy, a: back === 1 ? .8 : .5 }); }
-          if (fly) for (const [lag, faint] of [[.26, .55], [.13, .8]]) { const [gx, gy] = to(side, off, far, d - lag); ghosts.push({ side, ex: gx, ey: gy, a: faint }); } // and close behind a fist on its way
+          // where this arm has just been, the newest the strongest, and close behind it while it moves
+          for (let back = 1; back <= 3; back++) { const i = n - back + (u < OUT ? 0 : 1), old = mine[i]; if (!old || T - old.at > .42 || (old === k && u < OUT + HELD)) continue; const [gx, gy] = to(side, aim(q, old), old.far, .99 - back * .04); ghosts.push({ side, ex: gx, ey: gy, a: .86 - back * .13, bend: side * (i % 2 ? 14 : -10) }); }
+          if (u >= 0 && u < TURN) for (const [turn, faint] of [[.34, .55], [.17, .72]]) { const [gx, gy] = to(side, off - side * turn, far, Math.min(1, d) - turn * .3); ghosts.push({ side, ex: gx, ey: gy, a: faint, bend: bend + side * turn * 30 }); }
         }
-        for (const G of ghosts) after(g, G.a, () => arm(g, G.side, G.ex, G.ey, SIZE, THICK, false, 'fist'));
+        ghosts.sort((u, v) => u.a - v.a); for (const G of ghosts) after(g, G.a, () => arm(g, G.side, G.ex, G.ey, SIZE, THICK, false, null, G.bend));
         list.sort((u, v) => u.ey - v.ey); for (const L of list) arm(g, L.side, L.ex, L.ey, SIZE, THICK, L.fly, null, L.bend, L.sag); // the far one first
       } else { // the finish: both cocked far back, then both at once
         for (const side of sn < 0 ? [1, -1] : [-1, 1]) {
@@ -447,7 +448,7 @@
           if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / (BIG.go - BIG.rise)), e = Math.sin(k * Math.PI / 2), ex = sx + c * (10 + 8 * e), ey = sy + sn * (8 + 8 * e); arm(g, side, ex, ey, SIZE, THICK, false, null, side * 6 * Math.sin(k * Math.PI)); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
           else {
             const x = Math.min(1, (T - BIG.go) / (BIG.at - BIG.go)), late = Math.max(0, T - BIG.at), d = (x * x + Math.sin(late * 40) * .05 * Math.exp(-late * 14)) * (1 - back * back), [ex, ey] = to(side, side * (c < -.3 ? -.2 : .2), BIG.far, .15 + .85 * d);
-            if (T < BIG.at + .05) for (const [lag, faint] of [[.4, .5], [.2, .8]]) if (d > lag) { const [gx, gy] = to(side, side * (c < -.3 ? -.2 : .2), BIG.far, .15 + .85 * (d - lag)); after(g, faint, () => arm(g, side, gx, gy, SIZE, THICK, false, 'fist')); }
+            if (T < BIG.at + .05) for (const [lag, faint] of [[.45, .55], [.22, .75]]) if (d > lag) { const [gx, gy] = to(side, side * (c < -.3 ? -.2 : .2), BIG.far, .15 + .85 * (d - lag)); after(g, faint, () => arm(g, side, gx, gy, SIZE, THICK, false)); }
             arm(g, side, ex, ey, SIZE, THICK, T < BIG.at, null, side * (30 * (1 - x) ** .7 + Math.sin(late * 45) * 10 * Math.exp(-late * 12)), back * 18);
           }
         }
