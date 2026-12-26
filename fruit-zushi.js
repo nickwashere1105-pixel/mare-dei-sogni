@@ -492,18 +492,6 @@
     ring(g, x, y, X.rx * .62, X.ry * .62, C.violet, { turn: q.u * 2, dash: 2 });
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + q.u * 1.3; for (let j = 4; j < 30; j += 2) B(g, x + cos(a) * X.rx * j / 32, y + sin(a) * X.ry * j / 32, 1, 1, j % 6 ? C.violet : C.white); } // spokes
     for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + .2, u = clamp((k - rnd(i) * .4) / .6, 0, 1); if (!u) continue; const X0 = x + cos(a) * X.rx * (.35 + .65 * rnd(i + 2)), Y0 = y + sin(a) * X.ry * (.35 + .65 * rnd(i + 2)), h = u * (14 + 40 * rnd(i + 5)); pebble(g, X0, Y0 - h, i % 5 === 0 ? 3 : i % 2 ? 2 : 1); for (let j = 8; j < min(h, 24); j += 4) B(g, X0, Y0 - h + j, 1, 1, j < 14 ? C.pale : C.violet); }
-    vortex(g, x, y - SKY, k * X.rx * .95, q.u * 5);
-    // bolts from the sky to the edge of the circle, more of them as it fills
-    for (let i = 0; i < round(k * 4); i++) { const a = rnd(beat * 3 + i) * PI * 2; if ((beat + i) % 2) bolt(g, x + cos(a) * k * X.rx * .7, y - SKY + sin(a) * k * X.rx * .2, x + cos(a) * X.rx, y + sin(a) * X.ry, beat * 7 + i); }
-  }
-  // the weight in the sky: a whirlpool of dark, four arms of light turning into a white eye
-  function vortex(g, x, y, R, turn) {
-    if (R < 4) return;
-    for (let j = -round(R * .34 / 2) * 2; j <= R * .34; j += 2) { const w = round(R * Math.sqrt(max(0, 1 - (j / (R * .34 + 1)) ** 2)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1, abs(j) < R * .16 ? C.deep : C.violet); }
-    for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 26; i++) { const u = i / 26, a = arm * PI / 2 + turn + u * 3.6, r = R * (1.05 - u); B(g, x + cos(a) * r, y + sin(a) * r * .34, u > .5 ? 2 : 1, u > .7 ? 2 : 1, u > .6 ? C.white : u > .3 ? C.pale : C.violet); }
-    for (let i = 0; i < 14; i++) { const a = rnd(i) * PI * 2 + turn * .4, r = R * (1.2 + .3 * rnd(i + 1)); if ((round(turn * 4) + i) % 3) B(g, x + cos(a) * r, y + sin(a) * r * .4, 1, 1, i % 2 ? C.white : C.pale); }
-    ring(g, x, y, R + 4, R * .34 + 4, C.white, { turn, dash: 4 }); ring(g, x, y, R + 12, R * .34 + 8, C.violet, { turn: -turn, dash: 2, w: 2, h: 1 });
-    disc(g, x, y, max(2, round(R * .09)), C.white);
   }
   // the sky turns to night while the weight is here (drawn under the bodies, so they stay bright)
   function night(g, W, a) { if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(18,8,44,${a})`; g.fillRect(x - 8, y - 8, 656, 376); }
@@ -519,14 +507,6 @@
     if (age >= .09) return; const [cx, cy] = W.camera(), white = age < .05; // two short frames, no more: a long white screen hurts the eyes
     g.fillStyle = white ? '#f4f0ff' : '#160a30'; g.fillRect(cx - 8, cy - 8, 656, 376);
     for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2 + rnd(i) * .1, from = 60 + 80 * rnd(i + 5); for (let d = from; d < 460; d += 4) { const w = 1 + round((d - from) / 90); B(g, L.x + cos(a) * d, L.y + sin(a) * d * .8, w, w, white ? C.deep : i % 3 ? C.white : C.violet); } }
-  }
-  // the beam: the whole circle, from above the screen to the ground, when the weight comes down
-  function beam(g, L) {
-    for (const [at, share] of X.beats) {
-      const t = L.t - at, long = share > .3 ? .34 : .16; if (t < 0 || t > long) continue;
-      const k = 1 - t / long;
-      for (const [w, col] of [[1, `rgba(122,90,200,${.5 * k})`], [.66, `rgba(201,184,244,${.55 * k})`], [.3 * k, `rgba(255,255,255,${.85 * k})`]]) { const hw = round(X.rx * w / 2) * 2; g.fillStyle = col; g.fillRect(round((L.x - hw) / 2) * 2, round((L.y - 400) / 2) * 2, hw * 2, 400); for (let j = -round(X.ry * w / 2) * 2; j <= X.ry * w; j += 2) { const run = round(hw * Math.sqrt(max(0, 1 - (j / (X.ry * w + 1)) ** 2)) / 2) * 2; if (j >= 0 && run) g.fillRect(round((L.x - run) / 2) * 2, round((L.y + j) / 2) * 2, run * 2, 2); } }
-    }
   }
   // slabs of ground torn up all round the edge, leaning outward; when the weight lets go they float off
   function spires(g, L, front) {
@@ -574,15 +554,12 @@
   }
   function hell(g, L) {
     spires(g, L, 1); pillar(g, L, 1); hoops(g, L, 1);
-    if (L.t < .26) star(g, L.x, L.y - 8, 150 * (1 - L.t * 2.6));
+    if (L.t < .2) star(g, L.x, L.y - 4, 60 * (1 - L.t * 3)); // small: a long ray upward would read as a beam
     // two shockwaves that run far past the circle
     for (const [late, far, col] of [[0, 2.5, C.white], [.1, 2, C.violet]]) { const u = (L.t - late) / .5; if (u < 0 || u > 1) continue; const e = 1 - (1 - u) ** 2, m = 1 + (far - 1) * e; if (u > .6 && (round(L.t * 30) & 1)) continue; ring(g, L.x, L.y, X.rx * m, X.ry * m, col, { w: u < .4 ? 3 : u < .7 ? 2 : 1, n: 220 }); ring(g, L.x, L.y - 5, X.rx * m * .93, X.ry * m * .93, C.pale, { dash: 3, n: 200 }); }
     if (L.t > .1 && L.t < .42) for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2 + rnd(i), u = (L.t - .1) / .32, d0 = X.rx * (1 + 1.2 * u), len = 18 + 30 * rnd(i + 2); for (let d = d0; d < d0 + len * (1 - u); d += 4) B(g, L.x + cos(a) * d, L.y + sin(a) * d * .58, 2, 1, d - d0 < len * .4 ? C.white : C.violet); }
-    // the whirlpool stays open above while it presses, and boulders circle the pillar
-    if (L.t < 1.45) vortex(g, L.x, L.y - SKY, X.rx * .95 * (1 - clamp((L.t - 1.15) / .3, 0, 1)), L.t * 9);
+    // boulders circle the circle
     if (L.t > .1 && L.t < 1.5) for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + L.t * 5, sn = sin(a), h = 62 + 26 * sin(L.t * 3 + i * 2); if (sn > .3) continue; pebble(g, L.x + cos(a) * X.rx * 1.08, L.y + sn * X.ry * 1.08 - h, i % 3 === 0 ? 4 : 2); }
-    // a bolt from the sky on every beat
-    for (const [at] of X.beats) { const t = L.t - at; if (t < 0 || t > .14) continue; const sd = round(at * 90) + round(t * 30) * 3; for (let i = 0; i < 4; i++) { const a = PI * (.7 + i * .53) + rnd(sd + i); bolt(g, L.x + cos(a) * X.rx * .3, L.y - SKY, L.x + cos(a) * X.rx * 1.15, L.y + sin(a) * X.ry, sd + i * 11); } }
     for (let b = 0; b < X.beats.length; b++) {
       const t = L.t - X.beats[b][0]; if (t < 0 || t > .34) continue; const k = t / .34, s = k < .35 ? 4 : k < .65 ? 3 : k < .85 ? 2 : 1;
       for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2 + b, R = .9 + .45 * k, x = L.x + cos(a) * X.rx * R, y = L.y + sin(a) * X.ry * R; B(g, x - s, y - s + 2, s, s, C.dustD); B(g, x - s, y - s, s, max(1, s - 1), C.dust); }
@@ -613,7 +590,7 @@
   const under = (g, now, W) => {
     const up = W.enemies().filter((e) => e.alive && e.marks && e.marks.zs_lift), flats = W.enemies().some((e) => e.alive && e.marks && e.marks.zs_pinned);
     night(g, W, dusk(W));
-    for (const L of LAND) if (L.n === 8) { impact(g, W, L); beam(g, L); }
+    for (const L of LAND) if (L.n === 8) { impact(g, W, L); }
     if (LAND.length || up.length || flats) paint(g, (P) => {
       for (const L of LAND) { [dent, furrows, furrows, crater, hollow, trench, trench, abyss][L.n - 1](P, L); if (L.n === 8) { spires(P, L, 0); pillar(P, L, 0); hoops(P, L, 0); } if (L.n === 4) rubble(P, L); if (L.n === 5) updraft(P, L); }
       for (const e of W.enemies()) if (e.alive && e.marks && e.marks.zs_pinned) { for (const [k, c] of [[1, C.deep], [.72, C.violet]]) for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2; B(P, e.x + cos(a) * 22 * k, e.y + sin(a) * 9 * k, 2, 1, c); } }
