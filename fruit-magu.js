@@ -99,9 +99,10 @@
   // ================= pictures: magma =================
   const MAG = { line: '#2e0703', deep: '#7a1608', crust: '#b32a0a', red: '#e8480c', orange: '#ff8416', gold: '#ffc42e', white: '#fff2b0' };
   // smooth noise, for magma that flows: slow dark rafts of crust on a bright body
+  const LATTICE = Float32Array.from({ length: 4096 }, (_, i) => rnd(i)); // worked out once: the picture asks for it at every dot
   function noise2(x, y) {
-    const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), q = i * 31 + j * 57;
-    return (rnd(q) * (1 - u) + rnd(q + 31) * u) * (1 - v) + (rnd(q + 57) * (1 - u) + rnd(q + 88) * u) * v;
+    const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), l = i & 63, r = (i + 1) & 63, t = (j & 63) << 6, d = ((j + 1) & 63) << 6;
+    return (LATTICE[t | l] * (1 - u) + LATTICE[t | r] * u) * (1 - v) + (LATTICE[d | l] * (1 - u) + LATTICE[d | r] * u) * v;
   }
   // any solid shape of magma: inside(x, y) says how deep a point is (0 at the edge, under 0 outside). flow = [dir x, dir y], heat 0..1 = how molten
   function magma(g, box, inside, flow, t, heat) {
