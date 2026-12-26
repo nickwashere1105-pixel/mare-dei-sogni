@@ -45,12 +45,14 @@
   }
 
   // ================= drawing: big pixels (2x2), on even places =================
-  // (Nick) completely black, like a black hole: no coloured edge and no light in it at all
-  const BLACK = '#000000';
-  const B = (g, x, y, w, h) => { g.fillStyle = BLACK; g.fillRect(round(x / 2) * 2, round(y / 2) * 2, w * 2, h * 2); };
-  const disc = (g, x, y, r) => { for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1); } };
+  // (Nick) black like a black hole, with a purple shine round its edge
+  const BLACK = '#000000', EDGE = ['#4a1478', '#9b3ee0', '#d9a0ff'];
+  const B = (g, x, y, w, h, c = BLACK) => { g.fillStyle = c; g.fillRect(round(x / 2) * 2, round(y / 2) * 2, w * 2, h * 2); };
+  const disc = (g, x, y, r, c) => { for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1, c); } };
   // many round blots that flow into one body of black
-  const ink = (g, L) => { for (const [x, y, r] of L) disc(g, x, y, max(2, r)); };
+  const ink = (g, L) => { for (const [x, y, r] of L) if (r >= 4) disc(g, x, y, r + 4, EDGE[0]); for (const [x, y, r] of L) if (r >= 4) disc(g, x, y, r + 2, EDGE[1]); for (const [x, y, r] of L) disc(g, x, y, max(2, r)); }; // all the edges first, so no edge is left inside a shape
+  // the shine: a bright stretch of the edge that runs round a hole
+  const shine = (g, x, y, rx, ry, t) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) { const a = t * 7 + k * PI + i / 16 * 1.5; B(g, x + cos(a) * rx - 1, y + sin(a) * ry - 1, 1, 1, i > 4 && i < 13 ? EDGE[2] : EDGE[1]); } };
   // the points of one stroke, set close enough that it reads as a single body and not a string of beads
   const dense = (P) => { const L = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay, ar] = P[i - 1], [bx, by, br] = P[i], n = max(1, Math.ceil(hypot(bx - ax, by - ay) / 2)); for (let j = 1; j <= n; j++) L.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, round(ar + (br - ar) * j / n)]); } return L; };
   const way = (x, y, a, along, across = 0) => [x + cos(a) * along - sin(a) * across, y + (sin(a) * along + cos(a) * across) * .7];
@@ -68,7 +70,7 @@
       for (let j = 0; j < 16; j++) { const v = u - j * .022; if (v < 0) break; const d = R - (R - r * .6) * v * v, a = from + v * 3.6 + t * 2, s = v > .7 && j < 9 ? 2 : 1; B(g, x + cos(a) * d, y + sin(a) * d * flat, s, s); }
     }
   }
-  const hole = (g, x, y, r, t, R = r * 2.2, n = 9) => { if (r < 2) return; halo(g, x, y, r, r + 8); spiral(g, x, y, r, R, n, t); disc(g, x, y, r); };
+  const hole = (g, x, y, r, t, R = r * 2.2, n = 9) => { if (r < 2) return; halo(g, x, y, r, r + 8); spiral(g, x, y, r, R, n, t); disc(g, x, y, r + 4, EDGE[0]); disc(g, x, y, r + 2, EDGE[1]); disc(g, x, y, r); shine(g, x, y, r + 1, r + 1, t); };
   // a little flame of black that rises and thins
   const wisp = (g, x, y, t, sd) => ink(g, [[x + sin(t * 9 + sd) * 2, y - t * 18, round(4 * (1 - t))], [x + sin(t * 9 + sd + 1) * 2, y - t * 18 + 5, round(3 * (1 - t))]]);
 
@@ -115,7 +117,8 @@
   function maw(g, x, y, grow, t) {
     const rx = RX * grow, ry = RY * grow; if (rx < 4) return;
     halo(g, x, y, rx, rx + 12, .5);
-    for (let j = -round(ry / 2) * 2; j <= ry; j += 2) { const w = round(rx * sqrt(max(0, 1 - (j / ry) ** 2)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1); }
+    for (const [more, c] of [[4, EDGE[0]], [2, EDGE[1]], [0, BLACK]]) for (let j = -round((ry + more) / 2) * 2; j <= ry + more; j += 2) { const w = round((rx + more) * sqrt(max(0, 1 - (j / (ry + more)) ** 2)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1, c); }
+    shine(g, x, y, rx + 1, ry + 1, t * .6);
     spiral(g, x, y, rx, rx * 1.9, 12, t, .5);
   }
   // loose stones drawn in from all round, stretched as they fall
@@ -180,7 +183,7 @@
 
   K.add({
     id: 'abyss',
-    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#9a9aa6', dark: '#000000', role: 'Darkness', off: true, passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],

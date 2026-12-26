@@ -3,7 +3,7 @@
 **Files:** `fruit-abyss.js`, `tools/test_abyss.js`. Number 19 in `fruits.js`.
 **State:** basic attack built, waiting for Nick. `off: true` (Test Chest only) until finished.
 
-Its own name, look and move names (not a copy of any published fruit). Completely black, with the feel of a black hole: no coloured edge, no light, everything runs inward (Nick).
+Its own name, look and move names (not a copy of any published fruit). Black with the feel of a black hole, a purple shine round its edge, everything running inward (Nick).
 
 ## Plan (approved by Nick 2026-12-26)
 - M1: two dark-wrapped blows, a shadow lash, a burst from the ground. Bare-handed or with any weapon.
