@@ -358,8 +358,8 @@
   const auraK = (M, now) => { const t = (now - M.t0) / 1000; return { t, q: M.q, in: ease(t * 3), out: clamp((t - 3.3) / .7, 0, 1) }; };
   function auraFloor(g, M, now) {
     const { t, q, in: a, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, was = g.globalAlpha, X = q.x, Y = q.y - 1, R = 46 * a * (1 - out * .4) + 2 * sin(t * 7);
-    for (const [r, alpha, col] of [[1, .24, A.C.cyan], [.68, .26, A.C.light], [.36, .4, A.C.white]]) { g.globalAlpha = was * alpha * (1 - out); g.fillStyle = col; g.beginPath(); g.ellipse(X, Y, R * r, R * r * .46, 0, 0, PI * 2); g.fill(); }
-    g.globalAlpha = was * (1 - out);
+    for (const [r, alpha, col] of [[1, .11, A.C.cyan], [.68, .12, A.C.light], [.36, .18, A.C.white]]) { g.globalAlpha = was * alpha * (1 - out); g.fillStyle = col; g.beginPath(); g.ellipse(X, Y, R * r, R * r * .46, 0, 0, PI * 2); g.fill(); }
+    g.globalAlpha = was * .5 * (1 - out);
     const S = A.sheet();
     for (let i = 0; i < 64; i++) { const b = i / 64 * PI * 2; if (i % 16 < 13) S.disc(X + cos(b + t * 1.6) * R, Y + sin(b + t * 1.6) * R * .46, 2, 1.6, i % 16 < 3 ? A.C.white : A.C.cyan); }
     for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2 - t * 1.2, x = X + cos(b) * R * .8, y = Y + sin(b) * R * .8 * .46; A.feather(S, x, y, atan2(cos(b) * .46, -sin(b)), 13 * a, 6, [A.C.light, A.C.white, 0]); }
@@ -370,8 +370,8 @@
   function auraBack(g, M, now) {
     const { t, q, in: a, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, was = g.globalAlpha, X = q.x, Y = q.y, H = 66 * a;
     // a soft shaft of light, then tongues of fire licking up all round him
-    for (const [w, h, alpha] of [[26, 1.5, .16], [18, 1.2, .2], [11, .95, .26]]) { g.globalAlpha = was * alpha * (1 - out) * (.85 + .15 * sin(t * 9)); g.fillStyle = '#8ff0ff'; g.beginPath(); g.moveTo(X - w, Y); g.quadraticCurveTo(X - w * 1.25, Y - H * h * .6, X, Y - H * h); g.quadraticCurveTo(X + w * 1.25, Y - H * h * .6, X + w, Y); g.closePath(); g.fill(); }
-    g.globalAlpha = was * .9 * (1 - out);
+    for (const [w, h, alpha] of [[26, 1.5, .07], [18, 1.2, .09], [11, .95, .12]]) { g.globalAlpha = was * alpha * (1 - out) * (.85 + .15 * sin(t * 9)); g.fillStyle = '#8ff0ff'; g.beginPath(); g.moveTo(X - w, Y); g.quadraticCurveTo(X - w * 1.25, Y - H * h * .6, X, Y - H * h); g.quadraticCurveTo(X + w * 1.25, Y - H * h * .6, X + w, Y); g.closePath(); g.fill(); }
+    g.globalAlpha = was * .34 * (1 - out);
     const S = A.sheet();
     for (let i = 0; i < 13; i++) {
       const v = i / 12 * 2 - 1, x = X + v * 19, base = Y - 2 + (1 - abs(v)) * 2, h = H * (1 - v * v * .62) * (.72 + .28 * sin(t * 11 + i * 2.3)), sway = sin(t * 8 + i * 1.7) * 4 + v * 5;
@@ -381,12 +381,12 @@
     S.lay(g, null); g.globalAlpha = was;
   }
   function auraFront(g, M, now) {
-    const { t, q, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, S = A.sheet();
+    const { t, q, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, S = A.sheet(), was = g.globalAlpha;
     for (let i = 0; i < 9; i++) { const v = (t * .85 + rnd(i)) % 1, x = q.x + (rnd(i + 5) < .5 ? -1 : 1) * (14 + 20 * rnd(i + 11)) + sin(t * 4 + i) * 3, y = q.y - 4 - 68 * v, k = (1 - v) * 3.4 + 2; if (rnd(i + 40) < out) continue;
       if (i % 3) { S.band([[x - k, y], [x + k, y]], [2.6, 2.6], A.C.white, A.C.cyan); S.band([[x, y - k], [x, y + k]], [2.6, 2.6], A.C.white, A.C.cyan); } else A.feather(S, x, y + 5, -PI / 2 + sin(t * 3 + i) * .5, k * 2.6, k * 1.2, [A.C.gold, A.C.goldL, 0]); }
     // two threads of light winding up round him
     for (const e of [0, PI]) for (let i = 0; i < 14; i++) { const v = (t * .7 + i * .022) % 1, b = v * PI * 5 + e; if (sin(b) < 0 || rnd(i + 60) < out) continue; S.disc(q.x + cos(b) * (22 - 8 * v), q.y - 2 - 26 * v + sin(b) * 5, 1 + i * .14, 1 + i * .12, i > 10 ? A.C.white : A.C.light); }
-    S.lay(g, A.C.blue);
+    g.globalAlpha = was * .6; S.lay(g, A.C.blue); g.globalAlpha = was;
   }
   function pyreThings(add, g, now) {
     for (const [p, B] of PYRES) if (p.state !== 'attack' || p.move !== B.m || now - B.seen > 200) PYRES.delete(p);
