@@ -1,5 +1,5 @@
 // Mare dei Sogni — Gear 5 on big pixels (one cell = 2x2 pixels).
-// nika.js decides every pose, moment and rule, and its brushes paint every part at the size it needs. Here is the paper of half the size they paint on (half), and the parts that are too small to be painted by a formula: face, trunk, shoes, weapons, drawn cell by cell.
+// nika.js decides every pose, moment and rule, and its brushes paint every part at the size it needs. Here is the paper of half the size they paint on (half), and the parts that are too small to be painted by a formula: face, trunk, shoes, weapons, drawn cell by cell, and the giant fist.
 'use strict';
 window.NIKAART = (() => {
   const R = Math.round, F = Math.floor, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), INK = '#16110d', mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -167,5 +167,43 @@ window.NIKAART = (() => {
       px(i, j, c); }
     px(-5, -6, '#ffffff'); px(-4, -7, '#ffffff');
   }
-  return { locks, blaze, roll, face, word, cloudlet, birds, scuffle, sign, soul, wing, half, pose, measures, pirate, fewer, head, trunk, shoe };
+  // ----- the giant fist of the Bajrang Gun: modelled in depth out of soft tubes, then lit and cut into flat colours.
+  // view 0 = raised, the fingers and the thumb look at you · view 1 = coming down, the back of the hand and the knuckles first
+  // a tube = [group, x0, y0, r0, x1, y1, r1, height]; tubes of one group melt into each other
+  const FIST = [(() => { const T = [['palm', .5, .5, .34, .5, .6, .33, -.12], ['palm', .24, .66, .17, .33, .84, .17, .04], ['palm', .52, .84, .25, .52, 1.12, .23, -.05], ['mound', .8, .7, .15, .68, .86, .155, .1]];
+    [[.8, .19, .134], [.565, .148, .14], [.335, .17, .133], [.13, .245, .116]].forEach(([x, y, r], i) => { const e = [.4, .43, .52, .53][i]; T.push(['f' + i, x, y, r, x - .004, e, r * .97, .2 - i * .012], ['f' + i, x, y + .05, r * .93, x, e - .05, r * .93, .225 - i * .012]); });
+    T.push(['th', .875, .66, .125, .74, .62, .118, .3], ['th', .74, .62, .116, .47, .545, .104, .35]); return T; })(),
+  (() => { const T = [['back', .47, -.1, .23, .47, .14, .235, -.02], ['back', .47, .26, .3, .47, .44, .34, -.06], ['thumb', .84, .28, .11, .89, .46, .108, .02], ['thumb', .89, .46, .105, .83, .62, .094, .05]];
+    [[.8, .575, .14], [.585, .625, .15], [.345, .615, .145], [.13, .555, .124]].forEach(([x, y, r], i) => { T.push(['back', .47 + (x - .47) * .55, .24, .06, x, y, r * .6, .1], ['back', x, y, r, x, y + .01, r, .12], ['g' + i, x + (x - .47) * .02, y + .11, r * .99, x, y + .215, r * .94, .11]); }); return T; })()];
+  // lines on it, from (x0, y0) to (x1, y1), bent by b
+  const CREASE = [(() => { const M = [[.655, .52, .672, .615, .012], [.34, .93, .54, .95, .02]]; [[.8, .19], [.565, .148], [.335, .17], [.13, .245]].forEach(([x, y]) => M.push([x - .07, y + .085, x + .06, y + .08, .016], [x - .05, y + .108, x + .045, y + .105, .012])); return M; })(),
+    (() => { const M = []; [[.8, .575], [.585, .625], [.345, .615], [.13, .555]].forEach(([x, y]) => M.push([x - .06, y - .035, x + .05, y - .04, -.018], [x - .04, y - .067, x + .035, y - .07, -.014])); return M; })()];
+  function giantFist(n, view, skin, dark) {
+    const pad = 3, W = n + pad * 2, H = Math.round(n * 1.04) + pad * 2, c = mk(W, H), g = c.getContext('2d'), D = g.createImageData(W, H), hgt = new Float32Array(W * H).fill(-9), who = new Int8Array(W * H).fill(-1), TUBE = FIST[view], names = [...new Set(TUBE.map((t) => t[0]))], top = new Float32Array(names.length);
+    for (let j = 0; j < H; j++) { const y = (j - pad + .5) / n; if (view ? y < 0 : y > 1) continue; const ROW = TUBE.filter((t) => y > Math.min(t[2] - t[3], t[5] - t[6]) && y < Math.max(t[2] + t[3], t[5] + t[6])); for (let i = 0; i < W; i++) {
+      const x = (i - pad + .5) / n; top.fill(-9);
+      for (const [name, x0, y0, r0, x1, y1, r1, z] of ROW) { const dx = x1 - x0, dy = y1 - y0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1))), r = r0 + (r1 - r0) * k, q = r * r - (x - x0 - dx * k) ** 2 - (y - y0 - dy * k) ** 2; if (q <= 0) continue; const h = z + Math.sqrt(q), G = names.indexOf(name), a = top[G]; if (a < -8) top[G] = h; else { const m = .07, e = Math.max(0, m - Math.abs(a - h)) / m; top[G] = Math.max(a, h) + e * e * m * .25; } }
+      let b = -1; for (let G = 0; G < names.length; G++) if (top[G] > -8 && (b < 0 || top[G] > top[b])) b = G; if (b >= 0) { who[j * W + i] = b; hgt[j * W + i] = top[b]; }
+    } }
+    const tones = dark ? ['#07040a', '#130d18', '#251b2b', '#4b3b4e', '#8d7484', '#ffe3e8'] : [PX.shade(skin, -.46), PX.shade(skin, -.26), PX.shade(skin, -.1), skin, PX.shade(skin, .16), PX.shade(skin, .36)], line = dark ? '#a01c38' : PX.shade(skin, -.52), RGB = (h) => (h[0] === '#' ? [1, 3, 5].map((q) => parseInt(h.slice(q, q + 2), 16)) : h.match(/\d+/g).slice(0, 3).map(Number)), pal = tones.map(RGB), ln = RGB(line), ink = RGB(INK), red = RGB('#c02744'), th = Math.max(1, Math.round(n * .007));
+    const put = (i, j, q) => { const o = (j * W + i) * 4; D.data[o] = q[0]; D.data[o + 1] = q[1]; D.data[o + 2] = q[2]; D.data[o + 3] = 255; }, at = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? -1 : who[j * W + i]);
+    const slope = (i, j, di, dj, b) => { const s = Math.max(1, Math.round(n * .008)), A = at(i + di * s, j + dj * s) === b, B = at(i - di * s, j - dj * s) === b, h = (a, e) => hgt[e * W + a]; return A && B ? (h(i + di * s, j + dj * s) - h(i - di * s, j - dj * s)) * n / (2 * s) : A ? (h(i + di * s, j + dj * s) - h(i, j)) * n / s : B ? (h(i, j) - h(i - di * s, j - dj * s)) * n / s : 0; };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const b = at(i, j); if (b < 0) { let near = 0; for (let e = 1; e <= Math.max(1, Math.round(n * .006)) && !near; e++) near = at(i - e, j) >= 0 || at(i + e, j) >= 0 || at(i, j - e) >= 0 || at(i, j + e) >= 0; if (near && (view ? j >= pad : j < pad + n)) put(i, j, ink); continue; }
+      const h = hgt[j * W + i]; let edge = 0, deep = 0; for (let e = 1; e <= th * 4; e++) for (const [u, v] of [[e, 0], [-e, 0], [0, e], [0, -e]]) { const o = at(i + u, j + v); if (o >= 0 && o !== b && hgt[(j + v) * W + i + u] > h + (e > th ? .03 : 0)) { if (e <= th) edge = 1; else deep = 1; } } if (edge) { put(i, j, ln); continue; }
+      const sx = -slope(i, j, 1, 0, b), sy = -slope(i, j, 0, 1, b), l = Math.hypot(sx, sy, 1), nx = sx / l, ny = sy / l, nz = 1 / l, lit = -nx * .46 - ny * .56 + nz * .69, rim = nx * .62 + ny * .6 + nz * .1;
+      let t = lit > .955 ? 4 : lit > .7 ? 3 : lit > .42 ? 2 : lit > .1 ? 1 : 0; if (lit > .992) t = 5; if (dark) t = lit > .985 ? 5 : lit > .95 ? 4 : lit > .86 ? 3 : lit > .6 ? 2 : lit > .2 ? 1 : 0; if (deep && t > 0) t = Math.max(0, Math.min(t - 1, 2)); put(i, j, dark && rim > .8 && !deep ? red : pal[t]);
+    }
+    const seg = (x0, y0, x1, y1, b, q, w) => { const L = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * n * 1.5); for (let s = 0; s <= L; s++) { const k = s / L, x = pad + (x0 + (x1 - x0) * k) * n, y = pad + (y0 + (y1 - y0) * k + b * Math.sin(k * Math.PI)) * n, r = Math.max(1, Math.round(w * (.4 + .6 * Math.sin(k * Math.PI)))); for (let a = 0; a < r; a++) if (at(Math.round(x), Math.round(y) + a) >= 0) put(Math.round(x), Math.round(y) + a, q); } };
+    if (n > 34) for (const [a, b, d, e, f] of CREASE[view]) seg(a, b, d, e, f, dark ? ln : pal[1], th);
+    if (!view && n > 24) { // the nail of the thumb
+      const X = .452, Y = .533, A = .07, B = .056, ca = Math.cos(.27), sa = Math.sin(.27), N = dark ? ['#a08894', '#5a4654'] : [PX.shade(skin, .5), PX.shade(skin, .24)]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = (i - pad + .5) / n - X, v = (j - pad + .5) / n - Y, p = (u * ca + v * sa) / A, q = (v * ca - u * sa) / B, d = Math.abs(p) ** 2.8 + Math.abs(q) ** 2.8; if (d < 1.35 && at(i, j) >= 0) put(i, j, d > 1 ? ln : RGB(N[q > .2 || p > .45 ? 1 : 0])); }
+    }
+    if (dark && n > 50) { // the Haki of the Awakening: one bright curl on the hand, a small one on the thumb or the knuckles
+      const curl = (x, y, r, a0, s, len) => { for (let q = 0; q < len; q += .012) { const R = r * (1 - q / (len * 1.04)), a = a0 + s * q, w = Math.max(1, Math.round(n * .013 * Math.sin(Math.min(1, .15 + q / len) * Math.PI * .92))); const X = Math.round(pad + (x + Math.cos(a) * R) * n), Y = Math.round(pad + (y + Math.sin(a) * R) * n); for (let u = 0; u < w; u++) for (let v = 0; v < w; v++) if (at(X + u, Y + v) >= 0) put(X + u, Y + v, pal[5]); } };
+      if (view) curl(.45, .32, .16, 2.6, 1, 11.5); else { curl(.7, .84, .085, .4, -1, 10); }
+    }
+    g.putImageData(D, 0, 0); return c;
+  }
+  return { locks, blaze, roll, face, word, cloudlet, birds, scuffle, sign, soul, wing, half, pose, measures, pirate, fewer, head, trunk, shoe, giantFist };
 })();
