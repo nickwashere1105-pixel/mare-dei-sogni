@@ -29,7 +29,7 @@
     if (p.t < m.wu) { const t = m.prey && m.prey.alive !== false ? m.prey : (m.prey = prey(W)); if (t) { p.hanaAt = [t.x, t.y + 4]; p.face = Math.atan2(t.y - p.y, t.x - p.x); } return; }
     const t = m.prey; if (!t || t.alive === false) return; const a = Math.atan2(t.y - p.y, t.x - p.x);
     if (!m.got) { m.got = 1; W.damage(t, { ...m, m: Z.grab, stag: m.stag * Z.grab, knock: .1, grab: 1 }, a); }
-    if (!m.done && p.t >= m.wu + Z.wrench) { m.done = 1; if (Math.hypot(t.x - p.hanaAt[0], t.y + 4 - p.hanaAt[1]) < 34) { W.damage(t, { ...m, m: 1 - Z.grab, stag: m.stag * (1 - Z.grab) }, a); W.shake(5); } } // a captain who broke out and left is not wrenched
+    if (!m.done && p.t >= m.wu + Z.wrench) { m.done = 1; if (Math.hypot(t.x - p.hanaAt[0], t.y + 4 - p.hanaAt[1]) < 34) { W.damage(t, { ...m, m: 1 - Z.grab, stag: m.stag * (1 - Z.grab) }, a); W.shake(6); W.freeze(.08); } } // a captain who broke out and left is not wrenched
   }
   // where the arm comes out: under the nearest enemy the blow can reach, otherwise a little way ahead
   function spot(p, n, W) {
@@ -70,8 +70,42 @@
     const h = nOf(p), n = frameOf(h, p.move, p.t), img = arms(ART[h], p.hanaSkin || '#e9b98f'), A = window.HANAART[ART[h]]; if (n < 0 || !img) return;
     const even = (v) => Math.round(v / 2) * 2, x = even(at[0]), y = even(at[1]), rise = h === 0 && p.t > p.move.wu - .05 && p.t < p.move.wu + .08 ? 4 : 0;
     g.save(); g.imageSmoothingEnabled = false; g.translate(x, y); if (h === 2 ? Math.cos(p.face) >= -.01 : Math.cos(p.face) < 0) g.scale(-1, 1); const put = (i, up = 0) => g.drawImage(img, i * A.w, 0, A.w, A.h, -A.w, -A.h * 2 - up, A.w * 2, A.h * 2); if (h === 1) put(5); put(n, rise); // petals stay at the root of the second arm
+    if (h === 5 && p.t >= p.move.wu + Z.wrench && p.t < p.move.wu + Z.wrench + .07) { g.globalCompositeOperation = 'lighter'; put(n, rise); g.globalCompositeOperation = 'source-over'; } // the six flash white as they wrench
     if (h === 4 && p.t >= p.move.wu) { const k = (p.t - p.move.wu - p.move.act) / p.move.rec; if (k < .7) put(p.t < p.move.wu + p.move.act ? 8 : k < .35 ? 9 : 10, k < .35 ? 0 : 6); }
     g.restore();
+  }
+  // ---------- petals and the blow of Clutch ----------
+  // the petals are Nick's too. Everything here follows from the clock of the move, so a friend sees the same
+  let petalImg = null; const BOOM = [];
+  const even = (v) => Math.round(v / 2) * 2, rnd = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  function petal(g, i, x, y, size = 1) {
+    const A = window.HANAART.petals; if (!petalImg) { petalImg = new Image(); petalImg.src = A.src; } if (!petalImg.complete || !petalImg.width) return;
+    const w = A.w * 2 * size; g.drawImage(petalImg, (i % A.n) * A.w, 0, A.w, A.h, even(x - w / 2), even(y - w / 2), w, w);
+  }
+  // a flat ring on the ground, made of square pixels
+  function ring(g, x, y, r, color, size = 2) { g.fillStyle = color; const n = Math.max(12, Math.round(r * 1.1)); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; g.fillRect(even(x + Math.cos(a) * r), even(y + Math.sin(a) * r * .45), size, size); } }
+  // before the wrench: petals whirl in from all round, then climb round whoever is held. front = the half of the whirl that passes before them
+  function whirl(g, p, at, front) {
+    const q = p.t - p.move.wu, [x, y] = at;
+    if (q < 0) { const k = p.t / p.move.wu; if (!front) { ring(g, x, y - 2, 44 - 22 * k, '#e83090'); if (k > .5) ring(g, x, y - 2, 34 - 16 * k, '#ffb0d8'); } }
+    for (let i = 0; i < 18; i++) {
+      const k = q < 0 ? p.t / p.move.wu : 1, a = rnd(i) * 7 + p.t * (7 + rnd(i + 40) * 3), r = q < 0 ? 22 + (1 - k) * (40 + rnd(i + 9) * 34) : 20 + rnd(i + 9) * 18 + (q < .1 ? (.1 - q) * 160 : 0);
+      if ((Math.sin(a) > 0) !== front) continue;
+      const up = q < 0 ? rnd(i + 20) * 30 * k : (rnd(i + 20) * 56 + q * 90) % 56;
+      petal(g, i, x + Math.cos(a) * r, y + Math.sin(a) * r * .4 - up, i % 5 ? 1 : 1.5);
+    }
+  }
+  // the wrench: a flash, two rings that run over the ground, streaks, and a great burst of petals that sinks slowly
+  function boom(g, b, age) {
+    const x = b.x, y = b.y;
+    if (age < .24) { const k = age / .24; ring(g, x, y - 2, 14 + k * 62, '#ffffff', 4); ring(g, x, y - 2, 8 + k * 44, '#e83090', 4); }
+    if (age < .2) { g.fillStyle = age < .1 ? '#ffffff' : '#ffb0d8'; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + .2, r0 = 22 + age * 260 + rnd(i) * 8; for (let j = 0; j < (i % 2 ? 4 : 7); j++) g.fillRect(even(x + Math.cos(a) * (r0 + j * 4)), even(y - 24 + Math.sin(a) * (r0 + j * 4) * .7), 4, 4); } }
+    if (age < .09) { g.fillStyle = '#ffffff'; for (const [w, h] of [[36, 8], [8, 36], [20, 20]]) g.fillRect(even(x - w / 2), even(y - 26 - h / 2), w, h); }
+    for (let i = 0; i < 34; i++) {
+      if (age > .55 + rnd(i + 60) * .55) continue;
+      const a = rnd(i) * Math.PI * 2, far = (26 + rnd(i + 11) * 58) * (1 - Math.exp(-age * 7)), up = 24 + (rnd(i + 22) * 46 - 8) * (1 - Math.exp(-age * 7)) - age * age * 34;
+      petal(g, i + Math.floor(age * 9), x + Math.cos(a) * far + Math.sin(age * 9 + i) * 3, y + Math.sin(a) * far * .4 - Math.max(0, up), i % 4 ? 1 : 1.5);
+    }
   }
   function sounds(p, mine, W) {
     const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, at = p.t < p.move.wu ? 1 : p.move.clip === 'cast:hana_z' && p.t >= p.move.wu + Z.wrench ? 3 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
@@ -100,9 +134,16 @@
     // every pirate's body passes here: only their skin colour is read
     body: (g, p, s) => { const key = s.race + ':' + (s.look && s.look.skin); if (p.hanaKey !== key) { p.hanaKey = key; p.hanaSkin = window.PX.parts({ ...s, form: null, gear: null }, { dir: 1, pose: 'idle', t: 0 }, 1).look.skin; } return false; },
     things: (add, g, now, W) => {
+      // the burst lives on after the move, on its own clock
+      while (BOOM.length && now - BOOM[0].at > 1200) BOOM.shift();
+      for (const b of BOOM) if (now >= b.at) add(b.y + 6, () => boom(g, b, (now - b.at) / 1000));
       for (const p of [W.player, ...W.mates.values()]) {
         if (p.away || p.fruit !== 'hana' || nOf(p) < 0) continue;
         const mine = p === W.player, at = mine ? p.hanaAt : Array.isArray(p.fk) && p.fk.length === 2 ? p.fk : null; if (!at) continue;
+        if (p.move.clip === 'cast:hana_z') {
+          const hit = p.t >= p.move.wu + Z.wrench; if (!hit) { p.hanaBoom = 0; add(at[1] - 7, () => whirl(g, p, at, false)); add(at[1] + 2, () => whirl(g, p, at, true)); }
+          else if (!p.hanaBoom) { p.hanaBoom = 1; BOOM.push({ x: at[0], y: at[1], at: now }); }
+        }
         sounds(p, mine, W); const back = p.move.clip === 'cast:hana_z' && p.t < p.move.wu + Z.wrench; // the six rise behind whoever they catch, and come over to the front to wrench
         add(at[1] + (back ? -6 : 1), () => draw(g, p, at, W));
       }
