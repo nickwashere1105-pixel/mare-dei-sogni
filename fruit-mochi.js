@@ -27,6 +27,8 @@
   // with the forearm huge, spiked and black with Haki, and all the spin goes into one blow from above. Times are seconds after the wind-up
   const BUZZ = { rush: .42, far: 170, short: 68, speed: 420, roll: 28, lift: .56, slam: .68, out: 82, r: 72, first: .55, main: 1.7 };
   const BUZZES = []; // the ones going on, the friends' too
+  // passive, body reshaping (Katakuri lets blows go through a hole in himself): every `every` seconds the next blow that would land does `take` of its harm
+  const SOFT = { every: 8, take: .5, show: .7 };
   const STOMPS = []; // the stomping going on, the friends' too
   const inFan = (q, t) => { const dx = t.x - q.x, dy = t.y - q.y, d = Math.hypot(dx, dy), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - q.a), Math.cos(Math.atan2(dy, dx) - q.a))); return d <= YANAGI.r + t.r && (d <= YANAGI.near + t.r || off <= YANAGI.half + Math.asin(Math.min(1, t.r / d))); };
   const footAt = (q, off, far) => { const a = q.a + off * YANAGI.half; return [q.x + Math.cos(a) * far * YANAGI.r, q.y + Math.sin(a) * far * YANAGI.r, a]; };
@@ -66,7 +68,47 @@
     return best;
   }
   // while the arm is out it stays on them, though they move and you step in (x goes to the friends too)
-  function tick(p, dt, W) { const m = p.move; rush(p, m, dt, W); if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
+  // a blocked or parried blow leaves it for later
+  function hurt(e, dmg, poise, p, W) {
+    if (p.mochiCd > 0 || p.blocking || p.parryT > 0) return undefined;
+    p.mochiCd = SOFT.every; p.mochiHole = { t: SOFT.show, a: Math.atan2(e.y - p.y, e.x - p.x) };
+    W.noise(.22, .14, 320); W.tone(150, .22, 'sine', .14, -90); W.floater(p.x, p.y - 64, 'mochi', TONE[1]);
+    return { dmg: dmg * SOFT.take, poise: poise * SOFT.take };
+  }
+  const pack = (p) => (p.mochiHole && p.mochiHole.t > 0 ? [Math.round(p.mochiHole.t * 100) / 100, Math.round(p.mochiHole.a * 100) / 100] : 0);
+  // the hole that opens where the blow comes: the ground seen through the pirate, the mochi pushed out round it, and the blow going on out the other side
+  const holeOf = (p, W) => (p === W.player ? p.mochiHole : p.fk && { t: p.fk[0], a: p.fk[1] });
+  const open = (h) => (h && h.t > 0 ? Math.max(0, Math.min(1, (SOFT.show - h.t) / .08, h.t / .18)) : 0);
+  const SEEN = new Map(); // what lies behind each pirate with a hole, taken before the pirates are drawn
+  function behind(ctx, W) {
+    SEEN.clear();
+    for (const p of [W.player, ...W.mates.values()]) {
+      if (!(open(holeOf(p, W)) > .05) || p.swim || p.away) continue;
+      const c = document.createElement('canvas'), m = ctx.getTransform(), x = even(p.x), y = even(p.y - 24); c.width = 24; c.height = 24;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(ctx.canvas, m.a * (x - 12) + m.e, m.d * (y - 12) + m.f, m.a * 24, m.d * 24, 0, 0, 24, 24);
+      SEEN.set(p, { c, x, y });
+    }
+  }
+  function holes(ctx, W) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const h = holeOf(p, W), k = open(h), seen = SEEN.get(p); if (!(k > .05) || !seen) continue;
+      const g = window.PX.pen(ctx), c = Math.cos(h.a), s = Math.sin(h.a), x = seen.x, y = seen.y, age = SOFT.show - h.t, wob = 1 + .14 * Math.sin(age * 34) * Math.exp(-age * 6);
+      const rx = 7 * k * wob, ry = 8 * k / wob, cell = (i, j, col) => { g.fillStyle = col; g.fillRect(x + i, y + j, 2, 2); };
+      // rim from the outside in: the dark line of mochi, its lit and shaded flesh, a dark lip, then the ground behind
+      for (let j = -14; j < 14; j += 2) for (let i = -14; i < 14; i += 2) {
+        const u = i + 1, v = j + 1, out = Math.hypot(u / (rx + 6), v / (ry + 6)), lip = Math.hypot(u / (rx + 1), v / (ry + 1)), in_ = Math.hypot(u / rx, v / ry);
+        if (out > 1) continue;
+        if (in_ <= 1) { g.flush(); ctx.drawImage(seen.c, i + 12, j + 12, 2, 2, x + i, y + j, 2, 2); }
+        else if (lip <= 1) cell(i, j, TONE[3]);
+        else if (Math.hypot(u / (rx + 4), v / (ry + 4)) > 1) cell(i, j, TONE[3]);
+        else cell(i, j, v < -ry * .4 ? TONE[0] : v > ry * .4 ? TONE[2] : TONE[1]);
+      }
+      if (age < .22) for (let d = 34 - age * 340; d > -10 - age * 340; d -= 2) { if (Math.abs(d) > 46) continue; g.fillStyle = Math.abs(d) < 10 ? '#ffffff' : GLOW[1]; g.fillRect(even(x + c * d), even(y + s * d), 2, 2); }
+      for (let i = 0; i < 6; i++) { const b = h.a + Math.PI + (i - 2.5) * .32, far = 14 + age * (90 + (i % 3) * 30); if (age < .35) lump(g, x + Math.cos(b) * far, y + Math.sin(b) * far + age * age * 90, i % 3 === 0); }
+      g.flush();
+    }
+  }
+  function tick(p, dt, W) { const m = p.move; if (p.mochiCd > 0) p.mochiCd -= dt; if (p.mochiHole) p.mochiHole.t -= dt; rush(p, m, dt, W); if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
   const smooth = (v) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
   // the donut rolls at them: it goes through bodies, stops short of the one it is after and never through a wall
@@ -127,7 +169,7 @@
       if (!still && !q.done) BUZZES.splice(i, 1); else if (q.t > BUZZ.slam + .7) BUZZES.splice(i, 1);
     }
   }
-  const reset = (p) => { for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
+  const reset = (p) => { p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
   const leave = () => { STOMPS.length = 0; BUZZES.length = 0; };
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
@@ -400,7 +442,8 @@
   const CHEST = 18; // how high above the ground the fists fly
   const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, aim(q, k), k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * (Math.cos(q.a) < -.3 ? -.2 : .2), BIG.far), big: true })) : []);
   // the ground splits under the last two, under everybody
-  function under(ctx) {
+  function under(ctx, now, W) {
+    behind(ctx, W);
     if (!STOMPS.length && !BUZZES.length) return; const g = window.PX.pen(ctx);
     for (const q of BUZZES) {
       for (const [x, y, at] of q.trail) { const age = q.t - at; if (age > .45) continue; for (let n = -1; n <= 1; n += 2) { g.fillStyle = age < .15 ? '#f0e2c4' : '#c9b08a'; g.fillRect(even(x + n * (6 + age * 30)), even(y - age * 14), 6 - Math.floor(age * 9), 4); } } // dust left by the rush
@@ -655,7 +698,7 @@
   }
   // what is over everybody this frame: body() leaves it here and over() draws them
   const ON_TOP = [];
-  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); bursts(ctx); };
+  const over = (ctx, now, W) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); bursts(ctx); holes(ctx, W); };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
     if (!cells.length) return 0;
@@ -766,13 +809,13 @@
 
   K.add({
     id: 'mochi',
-    fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
+    fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: 'Body reshaping: every 8 s a hole opens where a blow is coming, and that blow does half damage.', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
       moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into one long block with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
         K.move('Yanagi Mochi', 'Two donuts of mochi open behind you and your fists, set hard under Haki, punch out of them like a Gatling all over a fan in front of you, then both fists together. Three blows count; the last is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, 1.2, .35], 32, 16, 12, { knock: 0, jetBlow: 1 }),
         K.move('Zan Giri Mochi', 'Your whole body turns into a mochi donut, spins up and rolls at them. Out of it your forearm comes down huge, spiked and black with Haki, and breaks the ground. It goes through whoever is in the way; the blow from above knocks ordinary enemies down.', 'mochizangiri', 160, [.45, 1.05, .4], 40, 20, 16, { knock: 0, jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     status: { mochidown: downed }, // flat on their back after the third stomp; strong enemies are never thrown down
     casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz },
-    attack, use, cast, tick, world, hit, body, under, over, reset, leave,
+    attack, use, cast, tick, world, hit, hurt, pack, body, under, over, reset, leave,
   });
 })();
