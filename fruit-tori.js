@@ -27,7 +27,7 @@
     if (mv.rush && t.def && !W.strong(t) && W.movable(t)) return { k: 'tori_rush', time: RUSH.hold, v: 0 };
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0 || mv.trc) return;
     const big = mv.fx === 'smash';
-    if (risen(W.player)) BLOWS.push({ x: t.x, y: t.y - 20, a: ang, n: 6, r: 30, t0: performance.now() });
+    if (risen(W.player)) { if (!big) BLOWS.push({ x: t.x, y: t.y - 20, a: ang, n: 6, r: 30, t0: performance.now() }); }
     else MARKS.push({ x: t.x, y: t.y - 20, a: ang, big, t0: performance.now(), floor: t.y });
     W.tone(big ? 90 : 160, big ? .26 : .12, 'sawtooth', big ? .08 : .05, -60); W.noise(big ? .28 : .1, big ? .13 : .08, big ? 800 : 2600); W.tone(big ? 660 : 990, .16, 'triangle', .04, 500);
     if (big) { W.shake(6); W.freeze(.09); }
@@ -760,6 +760,7 @@
       return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
     };
     const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut) + (n === 4 ? 34 * sin(clamp(q / 1.2, 0, 1) * PI) - 8 * clamp((q - 1) / .2, 0, 1) * clamp((2.6 - q) / .5, 0, 1) : n === 2 ? 16 * sin(clamp((q - .8) / 1.3, 0, 1) * PI) : 0);
+    if (n === 4) m.jetBlow = 1; // the game's own swing line stays off the slam too
     // each blow leaves its fire once, on every machine
     if (!n) F.hk = null; else if (q >= 1 && !(F.hk === clip && p.t >= F.ht)) {
       F.hk = clip; F.ht = p.t; F.side = -(F.side || -1);
@@ -780,7 +781,7 @@
     for (const gh of F.ghosts) { if (now - gh.t < 40) continue; g.globalAlpha = was * .28 * (1 - (now - gh.t) / 150); place(g, gh.c, gh); }
     g.globalAlpha = was; place(g, c, here);
     const prev = F.ghosts[F.ghosts.length - 1];
-    if (n && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
+    if (n && n !== 4 && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
   }
   // the fire a blow of the form leaves behind it, one shape for each: 1 a low crescent, 2 a rising one, 3 a whole ring, 4 the ground going up, 5 behind the weapon
   // every effect of the form is painted in the wings' own blues and golds (Nick)
@@ -840,22 +841,12 @@
     };
     if (q.n === 3) { glow(g, q.x, q.y - 4, q.r * 1.2, q.r * .65, F2, .55 * (1 - k)); ring(g, q.x, q.y - 4, q.r * (.45 + .95 * ease(k)), 9 * (1 - k), .55); }
     if (q.n !== 4) return crescentFire(g, q, now, k, q.r, [0, 13, 14, 19, 0, 10][q.n], path, f);
-    // he lands: a white burst, the ground thrown open in gold, two waves, a column of fire and what is left burning
-    const out = 14 + (q.r + 10) * ease(k * 2.2), tall = k < .1 ? k / .1 : max(0, 1 - (k - .1) / .7);
-    glow(g, q.x, q.y - 14, q.r * 1.5, q.r, F2, .75 * (1 - k)); glow(g, q.x, q.y - 40, 36, 80, G1, .45 * tall);
-    const cracks = A.sheet(); for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = out * (.75 + .35 * rnd(i)), mx = q.x + cos(b + .14) * L * .55, my = q.y + sin(b + .14) * L * .28; cracks.band([[q.x, q.y], [mx, my], [q.x + cos(b) * L, q.y + sin(b) * L * .5]], [5 * (1 - k), 3.4 * (1 - k), 1], k < .25 ? G3 : G2); } if (k < .75) cracks.lay(g, G1);
-    ring(g, q.x, q.y, 12 + q.r * 1.35 * ease(k * 1.7), 11 * (1 - k * 1.5), .5); ring(g, q.x, q.y, 6 + q.r * ease((k - .12) * 1.8), 7 * (1 - k * 1.3), .5);
-    for (const [col, w, edge] of [[F2, 1, F1], [F3, .75, null], [G1, .5, null], [G2, .36, null], [G3, .16, null]]) {
-      const S = A.sheet(); if (tall > .03) {
-        for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .15; A.tongue(S, q.x + cos(b) * out * .85, q.y + sin(b) * out * .42, -PI / 2 + cos(b) * .6, (28 + 24 * rnd(i)) * tall * (.45 + .55 * w), 12 * w * tall, t, i, col, edge); }
-        for (let i = 0; i < 7; i++) A.tongue(S, q.x + (i - 3) * 6, q.y, -PI / 2 + (i - 3) * .09, (100 - abs(i - 3) * 20) * tall * (.5 + .5 * w), 18 * w * tall, t * 1.3, i + 40, col, edge);
-      }
-      // little fires left on the ground
-      for (let i = 0; i < 9; i++) { const b = rnd(i + 70) * PI * 2, d = q.r * (.35 + .65 * rnd(i + 80)), left = clamp((1 - k) * 2.2, 0, 1); if (k > .2) A.tongue(S, q.x + cos(b) * d, q.y + sin(b) * d * .5, -PI / 2, 15 * w * left, 7 * w * left, t * 1.2, i + 90, col, edge); }
-      S.lay(g, edge);
-    }
-    if (k < .12) star(g, q.x, q.y - 8, 56 * (1 - k * 4), .3);
-    embers(g, q.x, q.y - 6, k, 48, floor(q.t0) % 83, q.r * 1.3, .55);
+    // he lands and the ground splits: nothing else (Nick). The cracks run out fast, lie there, and close
+    const out = (q.r + 10) * ease(k * 5), thick = 1 - clamp((k - .55) / .45, 0, 1), cracks = A.sheet();
+    for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = out * (.75 + .35 * rnd(i)), at = (d, off) => [q.x + cos(b + off) * L * d, q.y + sin(b + off) * L * d * .5];
+      cracks.band([[q.x, q.y], at(.35, -.1), at(.6, .14), at(1, 0)], [5 * thick, 3.8 * thick, 2.6 * thick, 1], G2);
+      if (i % 2) cracks.band([at(.6, .14), at(.85, .42)], [2.4 * thick, 1], G2); }
+    cracks.lay(g, G1);
   }
   // the whole of him leans, flips and lands with each blow
   const TILT = { 1: [[0, 0], [.8, .25], [1.2, -.55], [2, -.4], [3, 0]], 2: [[0, 0], [.85, .35], [1.05, -.2], [3, 0]], 3: [[0, 0], [.9, -.4], [1.25, .5], [2, .35], [3, 0]], 4: [[0, 0], [.35, -.2], [3, 0]], 5: [[0, 0], [.9, -.2], [1.3, .3], [2.2, .15], [3, 0]] };
@@ -897,7 +888,7 @@
     for (const q of STRIKES.flash) add(q.y + 220, () => (q.fire ? inWingColours(() => change(g, q, now)) : thin(q, () => change(g, q, now))));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
     old(BLOWS, 960);
-    for (const q of BLOWS) add(q.y + (q.n === 4 || q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
+    for (const q of BLOWS) add(q.n === 4 ? q.y - 40 : q.y + (q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? inWingColours(() => crescent(g, q, now)) : crescent(g, q, now)));
