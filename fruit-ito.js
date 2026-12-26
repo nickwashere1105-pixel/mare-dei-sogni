@@ -45,7 +45,7 @@
     return null;
   }
   const yank = (W, e, dt, mark) => { const sp = floor(mark.v / 1000) / BULLET.time * min(dt, BULLET.time), a = (mark.v % 1000) * PI / 180; W.walk(e, cos(a) * sp, sin(a) * sp); };
-  // X, Parasite: strings seize everybody in front and hang them up like puppets. Then the hand closes and dashes them all into each other
+  // X, Parasite: strings seize everybody in front and hang them up like puppets. Then your hands close and dashes them all into each other
   const PARA = { range: 150, half: 1.15, hold: 1.6, snap: .45, grab: 60, crush: 130, pull: 120, gap: 14 };
   const parasite = window.FRUITKIT.move('Parasite', 'Strings seize everybody in front of you, with whatever you hold, and hang them up like puppets. Then you close your hand and dash them into each other. Captains shake it off sooner; the greatest only lose balance.', 'itopara', PARA.grab, [.35, .6, .35], 32, 40, 12, { parts: 'itopara', icon: 'ito_para', knock: 1 });
   const caught = (p, list) => list.filter((t) => { if (t.alive === false) return false; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > PARA.range + t.r) return false; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= PARA.half + atan2(t.r, max(6, d)); });
@@ -249,25 +249,9 @@
     const M = CUTS[n], full = M.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > M.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  // Parasite in pictures. A great web opens over the ground in front, a giant hand of thread forms in the air, its strings run down into everybody
+  // Parasite in pictures. A great web opens over the ground in front, strings fly from your fingers into everybody
   const grip = (p, m, W) => (m.seen || (m.seen = caught(p, W.enemies())));
   const paraSpot = (q, L) => (L.length ? middle(L) : [q.x + cos(q.face) * 80, q.y + sin(q.face) * 80]);
-  function hand3(g, X, Y, grow, curl, now, fade) {
-    const S = 1.15 * grow; if (S < .2) return [];
-    const P = (x, y) => [X + x * S, Y + y * S], bones = [[P(0, -10), P(9, -36), 9 * S], [P(-12, -4), P(12, -4), 11 * S], [P(-8, 2), P(8, 2), 11 * S]], tips = [];
-    for (let k = 0; k < 4; k++) {
-      const bx = -15 + k * 10, open = (k - 1.5) * .26, jerk = sin(now / 75 + k * 1.7) * .2 * (1 - curl), a = PI / 2 - open + jerk, b = a + (k < 2 ? -1 : 1) * curl * 1.5 + jerk;
-      const n0 = P(bx, 6), n1 = P(bx + cos(a) * 14, 6 + sin(a) * 14), n2 = P(bx + cos(a) * 14 + cos(b) * 13, 6 + sin(a) * 14 + sin(b) * 13);
-      bones.push([n0, n1, 4.6 * S], [n1, n2, 3.6 * S]); tips.push(n2);
-    }
-    const t1 = P(-23, 6 - curl * 4), t2 = P(-22 + curl * 14, 19); bones.push([P(-14, -5), t1, 5 * S], [t1, t2, 3.6 * S]); tips.unshift(t2);
-    for (let y = floor((Y - 56 * S) / 2) * 2; y < Y + 46 * S; y += 2) for (let x = floor((X - 40 * S) / 2) * 2; x < X + 40 * S; x += 2) {
-      let d = 99; for (const [[ax, ay], [bx, by], r] of bones) { const vx = bx - ax, vy = by - ay, u = max(0, min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1))); d = min(d, hypot(x - ax - vx * u, y - ay - vy * u) - r); if (d < -4) break; }
-      if (d > 2) continue; const hash = ((x * 13 + y * 7) >> 1) & 15; if (hash < fade * 16 || (y < Y - 34 * S && (x + y) & 2)) continue;
-      const wind = (x + y * 2 + floor(now / 45) * 2) % 12; dot(g, x, y, d > 0 ? C.dark : d > -2 ? C.rose : d > -4 ? C.pink : wind < 2 ? C.white : wind < 5 ? C.pale : C.pink);
-    }
-    return tips;
-  }
   function paraFloor(g, q, now, W) {
     const m = q.move, t = q.t, grow = min(1, t / m.wu), after = t - m.wu, turn = now / 700;
     const x = q.x + cos(q.face) * 74, y = q.y + sin(q.face) * 74;
@@ -279,20 +263,15 @@
   function puppets(g, q, now, W) {
     const m = q.move, t = q.t, after = t - m.wu, L = grip(q, m, W), fx = cos(q.face), fy = sin(q.face);
     const hands = [-1, 1].map((side) => [q.x + fx * 13 - fy * 5 * side, q.y - 22 - (q.z || 0) + fy * 8 + fx * 4 * side]);
-    const [sx, sy] = m.spot || paraSpot(q, L), grow = min(1, t / m.wu), s = after - PARA.snap, curl = max(0, min(1, (s + .12) / .12)), fade = max(0, min(1, (s - .15) / (m.act + m.rec - PARA.snap - .15)));
-    const X = sx, Y = sy - 128 + (s > 0 && s < .1 ? 16 : 0) + sin(now / 130) * 3;
-    const tips = hand3(g, X, Y, grow, curl, now, fade);
-    if (after < 0) { for (const [hx, hy] of hands) { star(g, hx, hy, 4 + grow * 8); for (let k = 0; k < 5; k += 2) { const x = hx + (X - hx) * grow + (k - 2) * 12, y = hy + (Y + 20 - hy) * grow; string(g, hx, hy, (hx + x) / 2 + (k - 2) * 12, (hy + y) / 2 + 14, x, y, 0, C.pale); star(g, x, y, 3); } } return; }
-    if (s < .22) { // from your fingers up into the great hand
-      for (let j = 0; j < 2; j++) { const [hx, hy] = hands[j], u = (now / 300 + j * .5) % 1, v = 1 - u, tx = X + (j ? 12 : -12), mx = (hx + tx) / 2 - 16 + j * 34, my = (hy + Y) / 2 + 8 - j * 30 + sin(now / 60 + j) * 4; string(g, hx, hy, mx, my, tx, Y, s > .08 ? 1 : 0, C.pale); star(g, v * v * hx + 2 * u * v * mx + u * u * tx, v * v * hy + 2 * u * v * my + u * u * Y, 4); }
-    }
-    L.forEach((e, n) => { // and from the great fingers down into each of them
-      if (e.alive === false || s > .2 || !tips.length) return; const top = e.y - 34 - (e.z || 0) - (FK_lift(e, now) || 0);
-      const tip = tips[(n + 1) % tips.length], x = e.x + round(sin(now / 190 + e.x) * 3), y = top - 24; string(g, tip[0], tip[1], (tip[0] + x) / 2 + sin(now / 50 + n) * 5, (tip[1] + y) / 2, x, y, s > .06 ? 2 : 0); // one string to the cross over its head
-      if (s <= 0) { const u = (now / 260 + n * .21) % 1; star(g, tip[0] + (x - tip[0]) * u, tip[1] + (y - tip[1]) * u, 3); }
+    const [sx, sy] = m.spot || paraSpot(q, L), grow = min(1, t / m.wu), s = after - PARA.snap;
+    if (after < 0) { for (const [j, [hx, hy]] of hands.entries()) { star(g, hx, hy, 4 + grow * 8); for (let k = -1; k <= 1; k++) { const a = q.face + k * .42 + (j ? .1 : -.1), x = hx + cos(a) * 80 * grow, y = hy + sin(a) * 80 * grow; string(g, hx, hy, (hx + x) / 2 + k * 6, (hy + y) / 2 - 16 - k * 8, x, y, 0, C.pale); star(g, x, y, 3); } } return; }
+    L.forEach((e, n) => { // from your fingers to the little cross over each of their heads
+      if (e.alive === false || s > .2) return; const top = e.y - 34 - (e.z || 0) - (FK_lift(e, now) || 0), x = e.x + round(sin(now / 190 + e.x) * 3), y = top - 24;
+      const [hx, hy] = hands[n % 2], mx = (hx + x) / 2 + sin(now / 50 + n) * 5, my = min(hy, y) - 18 - (n % 3) * 7; string(g, hx, hy, mx, my, x, y, s > .06 ? 2 : 0, C.pale);
+      if (s <= 0) { const u = (now / 260 + n * .21) % 1, v = 1 - u; star(g, v * v * hx + 2 * u * v * mx + u * u * x, v * v * hy + 2 * u * v * my + u * u * y, 3); }
       if (after < .16) { const r = 8 + after * 190; hoop(g, e.x, e.y - 18, PI / 2, r, C.white, .4); star(g, e.x, e.y - 18, 20 - after * 90); }
     });
-    if (s >= 0 && s < .3) { // the hand closes: they are dashed together
+    if (s >= 0 && s < .3) { // your hands close: they are dashed together
       const [cx, cy0] = [sx, sy - 18]; if (s < .1) { for (let y = -22; y <= 22; y += 2) for (let x = -22; x <= 22; x += 2) if (x * x + y * y < 440) dot(g, cx + x, cy0 + y, x * x + y * y < 200 ? C.white : C.pale); }
       for (let j = 0; j < 16; j++) { const b = j * PI / 8 + .1, r0 = 14 + s * 210, r1 = r0 + (j % 2 ? 16 : 40) * (1 - s * 3); line(g, cx + cos(b) * r0, cy0 + sin(b) * r0 * .8, cx + cos(b) * r1, cy0 + sin(b) * r1 * .8, j % 2 ? C.pink : C.white); }
       if (s > .03) for (const [a, c] of [[.7, C.white], [-.7, C.pink], [.12, C.pale]]) { const len = min(56, s * 420), c0 = cos(a) * len, s0 = sin(a) * len; if (s < .22) { line(g, cx - c0, cy0 - s0, cx + c0, cy0 + s0, c); line(g, cx - c0, cy0 - s0 + 2, cx + c0, cy0 + s0 + 2, C.dark); } }
