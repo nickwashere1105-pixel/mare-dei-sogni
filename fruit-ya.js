@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ya Ya no Mi, an arrow fruit of our own (ya = arrow). Everything of this fruit goes in this file, through FRUITKIT.add: see docs/fruits/ya.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks and Z (Snare Shaft)
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Snare Shaft) and X (Turnabout)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -96,6 +96,33 @@
     W.damage(q.e, { ...q.mv, atk: q.mv.atk * SNARE.each, knock: 0, stag: 4 }, q.a); const last = q.n === q.at.length;
     W.tone(last ? 90 : 150, .18, 'square', .09, -60); W.noise(.14, .12, last ? 900 : 1700); W.shake(last ? 7 : 3); W.freeze(last ? .1 : .04);
   }
+  // X, Turnabout: a giant arrow swings round to the front and drives forward, shoving. While it stands, whatever comes from the front is turned away
+  const TURNA = { from: 30, to: 130, half: 36, rise: .14, guard: .12, far: 70, back: .5 };
+  // how far ahead its tip is, t seconds after it starts to drive
+  const front = (t) => TURNA.from + (TURNA.to - TURNA.from) * (1 - (1 - clamp(t / TURNA.rise, 0, 1)) ** 2);
+  const wrapped = (a) => atan2(sin(a), cos(a));
+  function turnabout(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; p.hitSet = new Set(); W.tone(170, mv.wu, 'sine', .08, 380); W.noise(mv.wu, .07, 2400); }
+    const t = p.t - mv.wu; if (t < 0 || t > mv.act) return;
+    if (!mv.gone) { mv.gone = 1; W.tone(85, .4, 'square', .14, -45); W.noise(.35, .18, 800); W.tone(600, .18, 'triangle', .07, -350); W.shake(9); W.freeze(.07); }
+    const f = front(t), c = cos(p.face), sn = sin(p.face);
+    for (const e of W.targets()) {
+      if (p.hitSet.has(e)) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn, off = abs(dy * c - dx * sn);
+      if (along < -e.r || along > f + e.r || off > TURNA.half + e.r) continue;
+      p.hitSet.add(e); W.damage(e, mv, p.face); W.freeze(.08);
+    }
+  }
+  const CLASHES = [];
+  function hurt(e, dmg, poise, p, W) {
+    const mv = p.move; if (p.state !== 'attack' || !mv || mv.parts !== 'yaturn' || p.t < TURNA.guard || p.t > mv.wu + mv.act || !e || !Number.isFinite(e.x)) return undefined;
+    const to = atan2(e.y - p.y, e.x - p.x); if (abs(wrapped(to - p.face)) > 1.2) return undefined; // from the side or behind it gets through
+    CLASHES.push({ x: p.x + cos(p.face) * 40, y: p.y + sin(p.face) * 30 - 18, t0: performance.now() });
+    W.floater(p.x, p.y - 62, 'TURNED BACK', '#ffffff', true); W.tone(1000, .14, 'square', .08, 450); W.noise(.1, .12, 3600);
+    // from far off it was a shot: it goes back where it came from, as an arrow
+    if (hypot(e.x - p.x, e.y - p.y) > TURNA.far) loose(p, 'loose', to, { ...mv, atk: mv.atk * TURNA.back, knock: 40, stag: 20 }, W, mv.clip, false);
+    p.invuln = max(p.invuln, .15); return 'dodged';
+  }
   // the hold it leaves (FRUITKIT shortens it for the strong and turns it into lost posture on the Admiral)
   const hit = (t, mv) => (mv.ya === 'wind' ? { k: 'ya_snare', time: SNARE.weak.hold } : undefined);
   // a burst where an arrow ends, and (stuck) the arrow left standing for a moment
@@ -136,6 +163,8 @@
     yam3: [[0, {}], [.6, { r: [-6, 3], l: [6, 3], lean: -5, crouch: 4, wide: 6 }], [1, { r: [12, 3], l: [-6, 5], lean: 8, crouch: 3, wide: 8 }], [1.8, { r: [12, 3], l: [-6, 5], lean: 6, crouch: 3, wide: 7 }], [2.4, { r: [6, 4], l: [-2, 5], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
     // the arm sends it out, then closes and hauls back
     yaz: [[0, {}], [.6, { r: [-5, 2], l: [4, 5], lean: -4, crouch: 3, wide: 6 }], [1, { r: [12, 0], l: [-3, 5], lean: 5, crouch: 2, wide: 7 }], [1.7, { r: [12, 0], l: [-3, 5], lean: 4, crouch: 2, wide: 7 }], [2.1, { r: [2, -2], l: [-5, 4], lean: -5, crouch: 4, wide: 8 }], [2.6, { r: [2, -1], l: [-4, 4], lean: -4, crouch: 3, wide: 7 }], [3, {}]],
+    // both palms drive it round and forward
+    yax: [[0, {}], [.5, { r: [-4, 6], l: [-4, 6], lean: -4, crouch: 5, wide: 8 }], [.95, { r: [-6, 2], l: [-6, 3], lean: -6, crouch: 6, wide: 9 }], [1.2, { r: [12, 1], l: [11, 4], lean: 8, crouch: 3, wide: 9 }], [2.2, { r: [11, 1], l: [10, 4], lean: 6, crouch: 3, wide: 8 }], [3, {}]],
     // an archer with no bow: one arm held out, the other drawn back to the cheek
     yam4: [[0, {}], [.3, { l: [11, 0], r: [8, 0], lean: 0, crouch: 2, wide: 6 }], [.75, { l: [12, -1], r: [-3, -1], lean: -3, crouch: 4, wide: 8 }], [1, { l: [12, -1], r: [-6, -1], lean: -4, crouch: 4, wide: 8 }], [1.15, { l: [11, 0], r: [-9, -2], lean: -8, crouch: 3, wide: 9 }], [2.2, { l: [10, 1], r: [-8, 0], lean: -5, crouch: 3, wide: 8 }], [3, {}]],
   };
@@ -205,7 +234,7 @@
 
   const HIGH = 14; // how high above the ground a point flies
   // for each kind: how wide the rectangle is, and how wide and long the triangle
-  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22] };
+  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22], turn: [22, 72, 46] };
   // the whole way of an arrow: up from the feet of p, round its corners, to the tip
   function way(p, T, x, y, a, kind) {
     const head = LOOK[kind][2] * .6;
@@ -277,10 +306,34 @@
     const f = floor(t / .04); if (f < 5) { ring(g, x - c * 8, y - s * 8, 10 + f * 5, a, C.white, f > 2 ? 3 : 0); for (let i = 0; i < 8; i++) { const b = a + (i - 3.5) * .5, d = 8 + f * 7; scrap(g, x + cos(b) * d, y + sin(b) * d, i + f); } }
   }
 
+  // ---------- Turnabout ----------
+  const TURNS = new Map();
+  // the giant arrow: out of the ground, wide round one side, and about to face the way the pirate faces
+  function giant(g, G, now) {
+    const { p, m, a } = G, c = cos(a), s = sin(a), t = p.t - m.wu, rise = clamp(p.t / m.wu, 0, 1), back = clamp((t - m.act) / m.rec, 0, 1);
+    const at = (u, v, h) => [p.x + c * u - s * v, p.y + s * u * .8 + c * v * .6 - h];
+    const tip = t < 0 ? TURNA.from : front(t) + (t > .2 ? sin(now / 60) * 2 : 0);
+    const P = [[p.x, p.y - 2], at(-20, 20, 6), at(-6, 40, HIGH), at(22, 34, HIGH + 4), at(26, 0, HIGH), at(26 + max(20, tip - 26) + 14, 0, HIGH)];
+    const shown = back ? lengthOf(P) * (1 - back) : lengthOf(P) * min(1, rise * 1.15);
+    base(g, p.x, p.y, now, rise * (1 - back), true); paper(g, cutAt(P, shown), ...LOOK.turn);
+    if (rise < 1 || t < 0) for (let n = 0; n < 10; n++) { const q = (now / 240 + rnd(n)) % 1; scrap(g, p.x + (rnd(n + 9) - .5) * 60, p.y - q * 50, floor(now / 70) + n); }
+    if (t >= 0 && t < .3) {
+      const f = floor(t / .045), [x, y] = at(tip + 14, 0, HIGH);
+      for (const o of [-34, -24, 24, 34]) for (let d = 8 + f * 6; d < 60; d += 2) dot(g, x - c * (d + 30) - s * o, y - s * (d + 30) + c * o, 2, C.white);
+      ring(g, x, y, 24 + f * 9, a, C.white, f > 3 ? 3 : 0); ring(g, x - c * 16, y - s * 16, 18 + f * 7, a, C.fold, 3);
+      for (let i = 0; i < 14; i++) { const b = a + (i - 6.5) * .22, d = 10 + f * (7 + 4 * rnd(i)); scrap(g, x + cos(b) * d, y + sin(b) * d, i + f, i % 4 === 0); }
+    }
+  }
+  function clash(g, q, now) {
+    const f = floor((now - q.t0) / 40); if (f > 6) return;
+    for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2 + .4, R = (i % 2 ? 18 : 30) * (.7 + f * .2); for (let d = 4 + f * 5; d < R; d += 2) dot(g, q.x + cos(b) * d, q.y + sin(b) * d, f < 2 ? 4 : 2, C.white); }
+    ring(g, q.x, q.y, 10 + f * 7, 0, C.fold, f > 2 ? 3 : 0);
+  }
   const SPROUTS = new Map(), SEEN = new WeakMap();
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'ya' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (!on || p.state !== 'attack' || !m) return false;
+    if (clip === 'cast:yax') { TURNS.set(p, { p, m: { ...m, wu: m.wu || .35, act: m.act || .5, rec: m.rec || .35 }, a: p.face, seen: now }); return false; }
     const z = clip === 'cast:yaz', own = z || /^cast:yam/.test(clip || ''), fourth = !own && /^light\d/.test(clip || '') && (m.ya4 || (!me && m.c > 0 && m.c % 4 === 0));
     if (!own && !fourth) return false;
     // a friend's arrows: our own picture of them, loosed when theirs would be
@@ -297,6 +350,9 @@
       const z = p.y + (sin(G.a) > -.3 ? -1 : 1);
       if (G.n === 3) add(z, () => thrust(g, G, now)); else if (p.t < G.m.wu) add(z, () => sprout(g, G, now));
     }
+    for (const [p, G] of TURNS) { if (p.state !== 'attack' || now - G.seen > 200) { TURNS.delete(p); continue; } add(p.y - 1, () => giant(g, G, now)); }
+    for (let i = CLASHES.length - 1; i >= 0; i--) if (now - CLASHES[i].t0 > 300 || now < CLASHES[i].t0) CLASHES.splice(i, 1);
+    for (const q of CLASHES) add(q.y + 200, () => clash(g, q, now));
     for (const q of SNARES) { add(q.p.y - 1, () => tether(g, q)); add(q.e.y - 1, () => coil(g, q, now, true)); add(q.e.y + 2, () => coil(g, q, now, false)); }
     for (const A of ARROWS) { add(A.p.y - 1, () => tail(g, A, now)); add(A.y + 8, () => flight(g, A, now)); }
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > 500 || now < BURSTS[i].t0) BURSTS.splice(i, 1);
@@ -308,12 +364,13 @@
     id: 'ya',
     fruit: {
       name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control', off: true,
-      moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 })],
+      moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 }),
+        K.move('Turnabout', 'A giant paper arrow swings round in front of you and drives forward, shoving everyone back. What strikes at you from the front while it stands is turned away.', 'yax', 180, [.35, .5, .35], 30, 90, 12, { parts: 'yaturn', short: 'Turn', icon: 'ya_turn', knock: 220, radius: 0 })],
       passive: '', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
-    icons: { ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare }, world, hit, cast: (F, mv) => mv.parts === 'yasnare', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
-    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); SPROUTS.delete(p); }, leave: () => { SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
+    icons: { ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout }, world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
     _: { SNARES, ARROWS, BURSTS, SPROUTS },
   });
 })();

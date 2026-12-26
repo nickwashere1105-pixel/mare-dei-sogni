@@ -46,6 +46,13 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   const boss = async (kind, strong) => { await fresh(); await ev(([k, st]) => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn(k, p.x + 90, p.y); e.cd = 99; e.def = { ...e.def, detect: 0 }; if (st) e.def.weak = false; window.__hp = e.hp; }, [kind, strong]); await press(); await wait(450); const held = await ev(() => { const e = window.__game.enemies[0]; return !!(e.marks && e.marks.ya_snare); }); await wait(1800); return { held, lost: await ev(() => window.__hp - window.__game.enemies[0].hp) }; };
   const big = await boss('rogue', true); check('a strong enemy is held and hurt', big.held && big.lost > 0, JSON.stringify(big));
   const adm = await boss('admiral'); check('the Admiral is hurt and never held', !adm.held && adm.lost > 0, JSON.stringify(adm));
+  // X: shoves what is in front, and turns away what comes from there
+  const pressX = async () => { await page.keyboard.down('KeyX'); await wait(70); await page.keyboard.up('KeyX'); };
+  await fresh([60]); await ev(() => { window.__game.player.fcd = [0, 0, 0]; window.__x = window.__game.enemies[0].x; }); await pressX(); await wait(1500);
+  const sh = await ev(() => ({ moved: window.__game.enemies[0].x - window.__x, lost: 9000 - window.__game.enemies[0].hp })); check('X hurts and shoves', sh.lost > 0 && sh.moved > 15 && sh.moved <= 130, JSON.stringify(sh));
+  const bite = async (dx) => { await fresh(); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.invuln = 0; }); await pressX(); await wait(200); return ev((d) => { const p = window.__game.player; p.invuln = 0; const e = window.GAME.DEV.spawn('brute', p.x + d, p.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; const r = window.__game.hitPlayer(e, 40, 10); return [r, p.maxHp - p.hp]; }, dx); };
+  const ahead = await bite(150), behind = await bite(-40); check('a blow from the front is turned away, one from behind lands', ahead[0] === 'dodged' && ahead[1] === 0 && behind[0] === 'hit' && behind[1] > 0, JSON.stringify([ahead, behind]));
+  await bite(150); await wait(900); check('a shot from far off is sent back', (await took())[0] > 0, JSON.stringify(await took()));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
