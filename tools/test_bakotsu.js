@@ -173,6 +173,20 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     check(weapon + ': back on foot, X is Bone Gallop again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[1].name === 'Bone Gallop'));
   }
 
+  // C on horseback, World Split
+  for (const weapon of ['unarmed', 'cutlass']) {
+    const spots = [[90, 0], [-150, 60], [280, -120], [600, 0]];
+    await set([['marine', 90], ['brute', -150, 60], ['marine', 280, -120], ['marine', 600, 0]], weapon); await press('KeyG'); await run(600);
+    await page.evaluate((spots) => { const G = window.__game, p = G.player; spots.forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); }, spots);
+    const a = await state(); await press('KeyC'); await run(900); let b = await state();
+    check(weapon + ': mounted C is World Split, and nothing is hurt while it hangs', b.clip === 'cast:bakohc' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
+    await run(2400); b = await state();
+    check(weapon + ': everyone on the screen is cut and frozen, the one far off is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
+    check(weapon + ': the horse lands ahead, solid', b.x - a.x > 100 && b.x - a.x <= 152 && !b.ghost && !b.clip, JSON.stringify([a, b]));
+    await press('KeyG'); await run(600);
+    check(weapon + ': back on foot, C is Thousand Graves again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[2].name === 'Thousand Graves'));
+  }
+
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); if (S.close) S.close(); process.exit(failed ? 1 : 0);

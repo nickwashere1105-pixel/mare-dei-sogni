@@ -136,6 +136,35 @@
     }
   }
 
+  // ---------- C on horseback, World Split ----------
+  // one leap, a stillness at the top, one swing, and the world comes apart along it. It closes as the hooves land, and that is when it hurts
+  const SPLIT = { rise: .26, hang: .36, apart: .46, fall: .13, high: 54, ahead: 150, wide: 340, deep: 210, tilt: -.34 };
+  const splitAct = +(SPLIT.rise + SPLIT.hang + SPLIT.apart + SPLIT.fall).toFixed(3), SWING = SPLIT.rise + SPLIT.hang;
+  const onScreen = (x, y, e) => abs(e.x - x) < SPLIT.wide + e.r && abs(e.y - y) < SPLIT.deep + e.r;
+  function sunderRun(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; mv.ran = 0; W.tone(40, mv.wu + .1, 'sawtooth', .1, 120); W.noise(mv.wu, .09, 500); }
+    if (p.t < mv.wu) { if (p.t < mv.wu - .12) { const e = pick(p, W); if (e) p.face = atan2(e.y - p.y, e.x - p.x); } p.invuln = max(p.invuln, .1); return; }
+    if (mv.done) return;
+    p.invuln = max(p.invuln, .1); p.ghost = true; p.bkRun = 1;
+    const t = p.t - mv.wu;
+    if (!mv.off) { mv.off = 1; W.noise(.35, .24, 2200); W.tone(90, .4, 'sine', .25, -40); W.tone(300, SPLIT.rise, 'sawtooth', .07, 900); W.shake(10); }
+    // the ground covered in the air: over the first and last parts of the leap
+    const want = SPLIT.ahead * (t < SPLIT.rise ? .7 * t / SPLIT.rise : t < SPLIT.rise + SPLIT.hang + SPLIT.apart ? .7 : .7 + .3 * min(1, (t - splitAct + SPLIT.fall) / SPLIT.fall));
+    const c = cos(p.face), sn = sin(p.face); let left = want - mv.ran;
+    while (left > .01 && !mv.stop) {
+      const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
+      if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || (SPLIT.ahead - mv.ran - d < 24 && W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r))) { mv.stop = 1; break; }
+      p.x = x; p.y = y; mv.ran += d;
+    }
+    if (t > SPLIT.rise && !mv.still) { mv.still = 1; W.tone(2900, SPLIT.hang, 'sine', .03, -2100); W.tone(60, SPLIT.hang, 'sine', .08, -30); }
+    if (t > SWING && !mv.swung) { mv.swung = 1; W.noise(.3, .3, 7000); W.tone(3400, .3, 'sawtooth', .09, -2900); W.noise(1.1, .2, 320); W.tone(44, 1, 'sine', .3, -14); W.freeze(.24); W.shake(22); }
+    if (t >= splitAct) {
+      mv.done = 1; solid(p);
+      for (const e of W.targets()) if (onScreen(p.x, p.y, e) && W.clear(p.x, p.y, e.x, e.y)) W.damage(e, mv, p.face);
+      W.noise(.8, .32, 3400); W.noise(.3, .24, 7000); W.tone(36, 1.1, 'sine', .34, -12); W.tone(1500, .4, 'triangle', .1, -1200); W.shake(24); W.freeze(.2);
+    }
+  }
+
   // ---------- X, Bone Gallop ----------
   // who is visited, in order: always the nearest one not yet cut
   function route(p, W) {
@@ -250,6 +279,8 @@
     bakohz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.25, { r: [13, 2], l: [-7, 5], lean: 9, wide: 4 }], [2.1, { r: [12, 4], l: [-6, 5], lean: 6, wide: 4 }], [2.35, { r: [10, 5], l: [-4, 6], lean: 4, wide: 3 }], [2.7, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
     // coiled low, both arms flung wide as he comes apart, and gathered again when it is over
     bakohx: [[0, {}], [.55, { r: [-2, 6], l: [1, 6], lean: 4, wide: 4 }], [1, { r: [-5, 7], l: [-2, 7], lean: 7, wide: 4 }], [1.2, { r: [13, 0], l: [-12, 0], lean: 2, wide: 4 }], [2, { r: [12, 1], l: [-11, 1], lean: 2, wide: 4 }], [2.35, { r: [8, 6], l: [-7, 6], lean: 4, wide: 4 }], [3, {}]],
+    // coiled, the arm thrown up and held there, one stroke down and across, held until the hooves land
+    bakohc: [[0, {}], [.55, { r: [-3, 7], l: [1, 7], lean: 6, wide: 5 }], [1, { r: [-5, 8], l: [0, 8], lean: 8, wide: 5 }], [1.18, { r: [-2, -11], l: [-4, 5], lean: -4, wide: 4 }], [1.51, { r: [-4, -12], l: [-5, 5], lean: -6, wide: 4 }], [1.56, { r: [13, 7], l: [-9, 2], lean: 10, wide: 5 }], [1.9, { r: [12, 8], l: [-9, 3], lean: 9, wide: 5 }], [2.4, { r: [8, 8], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
@@ -513,7 +544,7 @@
       add(min(q.y, q.ty) - 8, () => road(g, q, now)); add(max(q.y, q.ty) - 3, () => mane(g, q, now)); for (const G of q.ghosts) add(G.y - 1, () => ghost(g, G, now));
       if (q.t1 && now - q.t1 < 220) add(q.ty + 1, () => { const d = now - q.t1; flames(g, q.tx + cos(q.a) * (20 + d / 5), q.ty - 18, 40, 70 + d / 3, 56, now, q.seed + 5, 1 - d / 240); });
     }
-    reapThings(add, g, now); rideThings(add, g, now); chargeThings(add, g, now); sixThings(add, g, now);
+    reapThings(add, g, now); rideThings(add, g, now); chargeThings(add, g, now); sixThings(add, g, now); splitThings(add, g, now);
     for (let i = CUTS.length - 1; i >= 0; i--) if (now - CUTS[i].t1 > 850 || now < CUTS[i].t0) CUTS.splice(i, 1);
     for (const q of CUTS) {
       if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => q.p || q.sharp ? held(g, q) : waiting(g, q, now)); }
@@ -638,6 +669,7 @@
   function night(g, now, W) {
     let a = 0; for (const [p, R] of REAPS) if (hypot(R.x - W.player.x, R.y - W.player.y) < 700) a = max(a, (p.t - R.m.wu > flashEnd ? .66 : .5) * clamp((now - R.t0) / 300, 0, 1) * (p.t < R.m.wu + R.m.act ? 1 : 0));
     for (const b of BOOMS) if (hypot(b.x - W.player.x, b.y - W.player.y) < 760) a = max(a, .66 * (1 - clamp((now - b.t0 - 150) / 600, 0, 1)));
+    for (const [p, R] of SPLITS) { const t = p.t - R.m.wu; if (t < R.m.act && hypot(R.x - W.player.x, R.y - W.player.y) < 700) a = max(a, (t > SPLIT.rise ? .7 : .45) * clamp((now - R.t0) / 300, 0, 1)); }
     for (const [p, R] of SIXES) { const t = p.t - R.m.wu; if (t < R.m.act && hypot(R.cx - W.player.x, R.cy - W.player.y) < 700) a = max(a, (t > R.m.act - SIX.hold ? .74 : .55) * clamp((now - R.t0) / 300, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
@@ -887,6 +919,101 @@
     }
   }
 
+  // ---------- World Split in pictures ----------
+  const SPLITS = new Map();
+  const ease = (u) => 1 - (1 - clamp(u, 0, 1)) ** 3;
+  // how high the horse is, and how far the world stands open, at t seconds after the leap
+  const height = (t) => (t < 0 ? 0 : t < SPLIT.rise ? SPLIT.high * ease(t / SPLIT.rise) : t < splitAct - SPLIT.fall ? SPLIT.high + sin((t - SPLIT.rise) * 3) * 4 : SPLIT.high * (1 - clamp((t - splitAct + SPLIT.fall) / SPLIT.fall, 0, 1) ** 2));
+  const gape = (t) => (t < SWING || t >= splitAct ? 0 : t < splitAct - SPLIT.fall ? 46 * ease((t - SWING) / .09) + 16 * (t - SWING) / SPLIT.apart : 62 * (1 - clamp((t - splitAct + SPLIT.fall) / SPLIT.fall, 0, 1) ** 3));
+  function sundering(p, m, s, o, now, W) {
+    let R = SPLITS.get(p);
+    if (!R || R.m !== m || p.t < R.t - .1) SPLITS.set(p, R = { m, t0: now - p.t * 1000, x0: p.x, y0: p.y, a: p.face, cut: new Set(), ghosts: [], landed: 0 });
+    R.t = p.t; R.seen = now; R.x = p.x; R.y = p.y; R.s = { ...s }; R.o = { ...o };
+    if (p.t < m.wu) { R.x0 = p.x; R.y0 = p.y; R.a = p.face; return false; }
+    const t = p.t - m.wu;
+    // where the world will part: a little ahead of where the leap began, the same on every screen
+    R.cx = R.x0 + cos(R.a) * SPLIT.ahead; R.cy = R.y0 + sin(R.a) * SPLIT.ahead - 20; R.ang = cos(R.a) < 0 ? -SPLIT.tilt : SPLIT.tilt;
+    if (t >= SWING && t < m.act) for (const e of W.enemies()) {
+      if (!e.alive || R.cut.has(e) || !onScreen(p.x, p.y, e)) continue;
+      R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1: now + (m.act - t) * 1000, seed: floor(now + e.x) % 89, ang: R.ang + (R.cut.size % 2 ? PI / 2 : -.6), size: .85, p, m });
+    }
+    if (t >= m.act && !R.landed) { R.landed = 1; NOVAS.push({ x: p.x, y: p.y, t0: now - 110 }); }
+    return t < m.act;
+  }
+  function splitRider(g, R, x, y, now, tint, alpha, t) {
+    const k = cos(R.a) < 0 ? -1 : 1, still = t > SPLIT.rise && t < splitAct - SPLIT.fall;
+    mounted(g, R.s, { ...R.o, dir: k > 0 ? 1 : 3 }, x, y, k, still ? .18 : (now / 200) % 1, 1, now, tint, alpha);
+  }
+  function splitThings(add, g, now) {
+    for (const [p, R] of SPLITS) {
+      if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { SPLITS.delete(p); continue; }
+      const t = p.t - R.m.wu;
+      if (t < 0) { // gathering: the ground breaks under him and its pieces lift
+        const u = clamp(p.t / R.m.wu, 0, 1);
+        add(R.y - 3, () => { cracks(g, R.x, R.y, u * .9, 15, 90, 9, true); flat(g, R.x, R.y, 90 * (1 - (u * 3) % 1) + 8, FIRE[2], 3, floor(now / 50)); });
+        add(R.y + 3, () => { for (let i = 0; i < 26; i++) { const q = (u * 2.2 + rnd(i)) % 1, x = R.x + (rnd(i + 3) - .5) * 130, y = R.y + (rnd(i + 5) - .5) * 40 - q * q * 90; dot(g, x, y, q < .5 ? 4 : 2, i % 3 ? EARTH[1] : FIRE[1]); needle(g, x, y + 16, x, y, 3, FIRE[2], .8); } burst(g, R.x, R.y - 24, 14, 84 * (1 - (u * 2.6) % 1) + 8, 30, 5, floor(u * 8), FIRE[0]); });
+        continue;
+      }
+      if (t >= R.m.act) continue;
+      const h = height(t), x = p.x, y = p.y;
+      add(y - 2, () => { const w = 30 - h * .1; for (let j = -w * .4; j <= w * .4; j += 2) { const half = w * sqrt(max(0, 1 - (j / (w * .4)) ** 2)); dot(g, x - half, y + j, ev(half * 2), 'rgba(18,12,24,.45)', 2); } });
+      if (t < .3) add(R.y0 - 1, () => { const q = t / .3; for (let i = 0; i < 2; i++) flat(g, R.x0, R.y0, 14 + q * (130 - i * 40), q < .4 ? FIRE[0] : FIRE[2], q > .5 ? 3 : 0, i); spray(g, R.x0, R.y0 - 4, floor(q * 7), 30, 10, 11, 7, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6); burst(g, R.x0, R.y0, 17, 14 + q * 70, 60 * (1 - q), 12 * (1 - q), 4, FIRE[0]); });
+      add(y + 300, () => {
+        if (t < SPLIT.rise || t > splitAct - SPLIT.fall) { // torn air above or below, and the shapes left behind
+          const up = t < SPLIT.rise ? 1 : -1;
+          for (let j = 0; j < 12; j++) { const dx = (rnd(j * 3) - .5) * 90, len = 50 + rnd(j + floor(now / 40)) * 110; needle(g, x + dx, y - h + up * (len + 10), x + dx, y - h + up * 4, 5, j % 2 ? FIRE[0] : FIRE[1], .85); }
+          for (let j = 3; j >= 1; j--) splitRider(g, R, x - cos(R.a) * j * 9, y - height(t - j * .045), now, FIRE[min(4, j + 1)], .65 - j * .14, t);
+        }
+        if (t > SPLIT.rise && t < SWING) { // the stillness: light drawn into the raised hand, and a hair line finds its way across the world
+          const u = (t - SPLIT.rise) / SPLIT.hang;
+          burst(g, x, y - h - 40, 16, 10 + 90 * (1 - (u * 3) % 1), 34, 5, floor(u * 12), FIRE[u > .6 ? 0 : 2]);
+          const c = cos(R.ang), sn = sin(R.ang), L = 460 * ease((u - .35) / .5); if (L > 4) hair(g, R.cx - c * L, R.cy - sn * L, R.cx + c * L, R.cy + sn * L);
+        }
+        splitRider(g, R, x, y - h, now, undefined, undefined, t);
+      });
+    }
+  }
+  // the world itself, cut in two: both halves of the picture draw apart and slide along the cut, and there is nothing behind it but the dead's fire
+  function sunder(g, now, W) {
+    for (const [p, R] of SPLITS) {
+      const t = p.t - R.m.wu; if (t >= SWING && !R.swung) R.swung = now;
+      // the parting goes by the clock, so it flies open even while the blow holds everything still
+      const gap = t >= SWING && t < splitAct - SPLIT.fall ? 46 * ease((now - R.swung) / 120) + 16 * (t - SWING) / SPLIT.apart : gape(t); if (gap < 1 || hypot(R.cx - W.player.x, R.cy - W.player.y) > 700) continue;
+      const m = g.getTransform(), C = g.canvas; if (!SHEET) SHEET = document.createElement('canvas');
+      if (SHEET.width !== C.width || SHEET.height !== C.height) { SHEET.width = C.width; SHEET.height = C.height; }
+      const S = SHEET.getContext('2d'); S.clearRect(0, 0, C.width, C.height); S.drawImage(C, 0, 0);
+      const c = cos(R.ang), sn = sin(R.ang), nx = -sn, ny = c, [cx, cy] = W.camera(), seed = floor(now / 40);
+      g.fillStyle = '#0a0812'; g.fillRect(cx - 40, cy - 40, 720, 440);
+      // inside the gap
+      for (let i = 0; i < 90; i++) { const d = (rnd(i * 3) - .5) * 860 + sin(now / 200 + i) * 14, o = (rnd(i * 7 + seed) - .5) * gap * 1.6, x = R.cx + c * d, y = R.cy + sn * d; needle(g, x - nx * o, y - ny * o, x + nx * (o + gap * .5 * (rnd(i + seed) - .5) * 3), y + ny * (o + gap * .5 * (rnd(i + seed) - .5) * 3), 6, FIRE[1 + i % 3]); }
+      needle(g, R.cx - c * 470, R.cy - sn * 470, R.cx + c * 470, R.cy + sn * 470, gap * .7, FIRE[2]); needle(g, R.cx - c * 440, R.cy - sn * 440, R.cx + c * 440, R.cy + sn * 440, gap * .28, FIRE[0]);
+      const scale = m.a, slide = min(1, gap / 46) * 30;
+      const px = m.a * R.cx + m.c * R.cy + m.e, py = m.b * R.cx + m.d * R.cy + m.f, far = 3 * (C.width + C.height);
+      for (const side of [-1, 1]) {
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+        g.translate(round((nx * gap + c * slide) * side * scale), round((ny * gap + sn * slide) * side * scale));
+        g.beginPath(); g.moveTo(px - c * far, py - sn * far); g.lineTo(px + c * far, py + sn * far); g.lineTo(px + c * far + nx * side * far, py + sn * far + ny * side * far); g.lineTo(px - c * far + nx * side * far, py - sn * far + ny * side * far); g.closePath(); g.clip();
+        g.drawImage(SHEET, 0, 0); g.restore();
+        // the raw edge of each half, and splinters torn off it
+        const ex = R.cx + (nx * gap + c * slide) * side, ey = R.cy + (ny * gap + sn * slide) * side;
+        needle(g, ex - c * 520, ey - sn * 520, ex + c * 520, ey + sn * 520, 9, FIRE[0]);
+        for (let i = 0; i < 26; i++) { const d = (rnd(i * 5 + side) - .5) * 760, u = (now / (260 + rnd(i) * 200) + rnd(i + side)) % 1, x = ex + c * d, y = ey + sn * d, l = 8 + rnd(i + 2) * 22; needle(g, x - nx * side * u * 40, y - ny * side * u * 40, x - nx * side * (u * 40 + l * (1 - u)), y - ny * side * (u * 40 + l * (1 - u)), 6 * (1 - u) + 1, i % 2 ? FIRE[0] : FIRE[2], .35); }
+      }
+      // the swing itself, one arc the size of the screen, over both halves
+      const q = (now - R.swung) / 300;
+      if (q < 1) {
+        const k = cos(R.a) < 0 ? -1 : 1, thin = 1 - clamp((q - .45) / .55, 0, 1), to = min(1, .35 + q * 4), x = R.x, cy2 = R.y - height(t) - 20;
+        for (const [Rr, T, col] of [[196, 96, FIRE[4]], [190, 80, FIRE[3]], [184, 60, FIRE[2]], [178, 38, FIRE[1]], [173, 20, FIRE[0]]]) {
+          const out = [], inn = [];
+          for (let i = 0; i <= 22; i++) { const u = i / 22 * to, b = -2.3 + u * 3.6, w = T * thin * sin(PI * clamp(i / 22, .02, .98)); out.push([x + k * cos(b) * Rr, cy2 + sin(b) * Rr * .8]); inn.push([x + k * cos(b) * (Rr - w), cy2 + sin(b) * (Rr - w) * .8]); }
+          poly(g, out.concat(inn.reverse()), col);
+        }
+      }
+      // the first instant of it is bare white
+      if (now - R.swung < 60) { const was = g.globalAlpha; g.globalAlpha = was * .7; g.fillStyle = '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was; }
+    }
+  }
+
   // ---------- G, the half-horse: the pirate from the waist up on the bones of the dead horse ----------
   const HYB = { speed: 1.3, jump: 230, fall: 620, back: 34, waist: 11, ahead: 13, cool: .5 };
   // feet of the horse at (x, y), looking to the side `k`; `ph` = where it is in its stride, `go` = 0 standing, 1 running
@@ -945,7 +1072,7 @@
   }
   // on horseback Z, X and C are the swordsman's: the same three keys, other moves
   let ON_FOOT = null, MOUNTED = null;
-  function saddle(p) { const M = window.COMBAT.FRUITS.bakotsu.moves; M[0] = p.bkH ? MOUNTED[0] : ON_FOOT[0]; M[1] = p.bkH ? MOUNTED[1] : ON_FOOT[1]; }
+  function saddle(p) { const M = window.COMBAT.FRUITS.bakotsu.moves; M[0] = p.bkH ? MOUNTED[0] : ON_FOOT[0]; M[1] = p.bkH ? MOUNTED[1] : ON_FOOT[1]; M[2] = p.bkH ? MOUNTED[2] : ON_FOOT[2]; }
   function gear(p, W) {
     if (p.state !== 'move' || p.z > .5 || performance.now() - (p.bkHT || 0) < HYB.cool * 1000) return true;
     p.bkH = p.bkH ? 0 : 1; p.bkHT = performance.now(); saddle(p);
@@ -983,6 +1110,7 @@
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakox') { ride(p, m, s, o, fx, now, me, W); return false; }
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohz') { charging(p, m, s, o, now, W); return false; }
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohx') return sixing(p, m, s, o, now, W);
+    if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohc') return sundering(p, m, s, o, now, W);
     if (!on || p.state !== 'attack' || !m || !(/^cast:bakom/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
     const last = SEEN.get(p); if (last && last.m === m && p.t >= last.t) { last.t = p.t; return false; }
@@ -1014,7 +1142,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; SIXES.clear(); NOVAS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
   const reset = (p) => { solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -1028,11 +1156,12 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
-    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX },
+    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX, SPLIT },
   });
   ON_FOOT = window.COMBAT.FRUITS.bakotsu.moves.slice();
   MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
-    K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 })];
+    K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 }),
+    K.move('World Split', 'The horse leaps. One stroke at the top and the world comes apart along it. It closes as the hooves land, and everything on screen is cut.', 'bakohc', 480, [.55, splitAct, .55], 46, 140, 22, { parts: 'bakoreap', short: 'World Split', icon: 'bako_graves', knock: 90, radius: 0 })];
 })();
