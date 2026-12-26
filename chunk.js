@@ -108,7 +108,7 @@ window.CHUNK = (() => {
     const wings = () => { const w = s.race === 'cloud' ? ['#fffaf0', '#ddd4c4', '#a89e98'] : s.race === 'seraphim' ? ['#6a6078', '#3c3648', '#2a2434'] : ['#565068', '#302c40', '#201c2c'], flap = R(Math.sin(t / 300) * .8), big = luna, W1 = big ? T('...ab.... .aabbb... aabbbbb.. abbbbbbb. bbbbcbbc. bbcbbc.bc bc.bc.... c..c.....') : T('..aab .aabb aabbb abbcb bbcb. .bc..'), ink2 = { a: w[0], b: w[1], c: w[2] }, half = big ? 9 : 5; const right = W1, left = W1.map((r) => [...r.padEnd(half, '.')].reverse().join('')), y = ty - (big ? 2 : 1) + (flap > 0 ? 1 : 0); void right;
       if (side) { stamp(cx - 2 - half, y, left.map((r) => [...r].reverse().join('')).map((r) => [...r].reverse().join('')), ink2); } else { stamp(cx - 3 - half, y, left, ink2); stamp(cx + 3, y, W1, ink2); } };
     const fire = () => { if (s.flame === 0) return; const c3 = s.race === 'seraphim' ? ['#3a1020', '#a02430', '#ff6a4a'] : ['#f0641c', '#ffb02a', '#fff4b0'], x0 = side ? cx - 4 : cx, y0 = back ? ty + 3 : side ? ty + 1 : ty, z = side || back ? 1 : 1.5; for (let i = -3; i <= 2; i++) { const e = Math.abs(i + .5), h = Math.max(1, R((7 - e * 1.7) * z + Math.sin(F(t / 90) * 1.3 + i * 1.9) * 1.2)); for (let j = 0; j < h; j++) put(x0 + i, y0 - j, j < h * .35 && e < 1 ? c3[2] : j < h * .7 && e < 2 ? c3[1] : c3[0]); } };
-    if (winged && !back) { wings(); if (luna) fire(); }
+    if (winged && !back) { if (o.wings !== false) wings(); if (luna) fire(); }
     if (!back) slung(); if (front) saya();
     // coat tails, behind the legs
     const tailN = B.tail ? Math.max(2, R((legN - 1) * B.tail) + 1) : 0, blow = (n, N) => R((n / N) ** 1.3 * (k ? k.trail : 0) * .8), sway = k ? Math.sign(k.sway) : 0;
@@ -117,7 +117,7 @@ window.CHUNK = (() => {
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');
     if (side && !ps.l) arm(SL, HL, false, true);
-    const hold = () => { if (LY) return; page = arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
+    const hold = () => { if (LY && !o.grip) return; page = LY ? LY.arms = new Array(CW * CH) : arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
 
     // ---------- legs ----------
     const LW = lady || W0 >= 7 ? 3 : 2, foot = (i, j, w, far, d) => { const b = far ? [boot.d, boot.k] : [boot.m, boot.d]; box(i, j, w, 1, b[0]); put(d < 0 ? i : i + w - 1, j, b[d === 0 ? 1 : 0]); if (O && O.legs.sole) box(i, j, w, 1, far ? b[1] : b[0]); };
@@ -170,8 +170,8 @@ window.CHUNK = (() => {
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
       if (!back) O.neck.forEach((e, n) => { const x = side ? cx + 1 : cx - 1; put(side ? cx : cx - 2, ty, e.cord); if (!side) put(cx + 1, ty, e.cord); bit(x, ty + 1 + n * 2, e); }); else O.neck.forEach((e) => box(cx - 1, ty, 2, 1, e.cord));
       for (const { q: e, side: sd } of O.chest) { if (side && nearS !== sd) continue; const x = side ? cx : left(sd) ? cx - 3 : cx + 1; if (e.braid) { box(x, ty, 2, 1, e.braid[0]); put(x + (left(sd) ? 0 : 1), ty + 1, e.braid[1]); put(x + (left(sd) ? 1 : 0), ty + 2, e.braid[0]); } else if (!back) { put(x, ty + 1, e.ink.r || e.ink.w); put(x + 1, ty + 1, e.ink.w); put(x, ty + 2, e.ink.g); put(x + 1, ty + 2, e.ink.g); } }
-      if (!front) saya(); if (back) slung(); }
-    if (winged && back) { wings(); if (luna) fire(); }
+      if (o.rear) { LY.rear = new Array(CW * CH); sheet('rear'); } if (!front) saya(); if (back) slung(); }
+    if (winged && back) { if (o.rear) { LY.rear = LY.rear || new Array(CW * CH); sheet('rear'); } if (o.wings !== false) wings(); if (luna) fire(); }
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
       for (const { q: e, side: sd } of O.hip) { if (side && nearS !== sd) continue; const w = rowOf(torN - 1); bit(side ? cx - 1 : left(sd) ? w[0] - 1 : w[0] + w[1] - 1, hipJ, e); }
       for (const { q: e, side: sd } of O.shoulder) { if (side && nearS !== sd) continue; const l = left(sd), x = side ? cx - 2 : l ? cx - F(wideS) - 1 : cx + F(wideS) - 1; put(x, ty - 1, e.ink.b); put(x + 1, ty - 1, e.ink.p); put(x, ty - 2, e.ink.e); } }
@@ -189,6 +189,7 @@ window.CHUNK = (() => {
       if (lk.tattoo === 'face') for (const x of side ? [6] : [1, 6]) put(hx + x, er + 2, '#2a5a7a');
       const bd = lk.beard; if (bd === 'stubble') for (const x of side ? [4, 6] : [2, 4]) put(hx + x, er + 3, mix(skin.d, q.hc, .5)); if (bd === 'mustache' || bd === 'full') box(hx + (side ? 5 : 2), er + 2, side ? 3 : 4, 1, hr.m);
       if (bd === 'goatee') { box(hx + (side ? 5 : 3), er + 3, 2, 2, hr.m); put(hx + (side ? 6 : 4), er + 4, hr.d); } if (bd === 'full') { box(hx + (side ? 3 : 1), er + 3, side ? 5 : 6, 1, hr.m); box(hx + (side ? 4 : 2), er + 4, side ? 4 : 4, 1, hr.d); put(hx + (side ? 6 : 3), er + 3, skin.k); if (!side) { put(hx, er + 2, hr.m); put(hx + 1, er + 2, hr.m); put(hx + 6, er + 2, hr.d); put(hx + 7, er + 2, hr.d); } } if (bd === 'sideburns') { if (side) box(hx + 3, er, 1, 3, hr.m); else { box(hx, er, 1, 3, hr.m); box(hx + 7, er, 1, 3, hr.d); } }
+      if (o.fierce) { const n = '#1c0f18'; if (side) { box(hx + 5, er, 2, 1, n); put(hx + 4, er - 1, n); box(hx + 5, er + 2, 3, 1, '#fcfcf4'); put(hx + 4, er + 2, skin.k); } else { box(hx + 1, er, 2, 1, n); box(hx + 5, er, 2, 1, n); box(hx + 2, er + 2, 4, 1, '#fcfcf4'); put(hx + 6, er + 2, skin.k); box(hx + 2, er + 3, 4, 1, skin.k); } } // Gear 4: hard eyes and all the teeth
       const angry = q.angry; if (angry && !side) { put(hx + 2, er - 1, hr.k); put(hx + 5, er - 1, hr.k); } if (angry && q.shout) { box(hx + (side ? 5 : 3), er + 2, 2, 1, '#5a1410'); } }
     const hat = O && O.head && !s.hatOff ? O.head : null, flat = hat && hat.flat;
     if (s.race === 'pelt') { for (const x of side ? [2] : [0, 6]) { box(hx + x, hy - 2, 2, 2, hr.m); put(hx + x + (x ? 1 : 0), hy - 3, hr.l); if (!back) put(hx + x + (x ? 0 : 1), hy - 1, '#e8a0a0'); } }

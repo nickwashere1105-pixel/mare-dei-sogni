@@ -30,7 +30,7 @@ window.ORGAN = (() => {
 
   // ================= the picture =================
   // a small star where a fist lands
-  const star = (g, x, y, r, n) => { for (const [f, col] of [[1.16, '#16060b'], [1, '#a01830'], [.72, '#ff8c9c'], [.46, '#ffffff']]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 18; i++) { const b = i * PI / 9 + n, l = r * f * (i % 2 ? .48 : .85 + .3 * rnd(i, n)); g[i ? 'lineTo' : 'moveTo'](Math.round(x + Math.cos(b) * l), Math.round(y + Math.sin(b) * l * .88)); } g.fill(); } };
+  const star = (g, x, y, r, n) => { if (JETBODY.on && !(g instanceof CanvasRenderingContext2D)) return JETBODY.hard(g, x, y, r * 1.6, (q) => star(q, x, y, r, n)); for (const [f, col] of [[1.16, '#16060b'], [1, '#a01830'], [.72, '#ff8c9c'], [.46, '#ffffff']]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 18; i++) { const b = i * PI / 9 + n, l = r * f * (i % 2 ? .48 : .85 + .3 * rnd(i, n)); g[i ? 'lineTo' : 'moveTo'](Math.round(x + Math.cos(b) * l), Math.round(y + Math.sin(b) * l * .88)); } g.fill(); } };
   // the same layers as KONG.paint: 'under' the trunk, 'over' it, 'far' = what has been fired, over the enemies
   function paint(layer, P, o) {
     const { b, G, W, H: high, hip, Z, side, c, up, armed, LC } = o, K = KONG, th = side ? P.lean * PI / 180 : 0, C = Math.cos(th), S = Math.sin(th), Y0 = -Math.round(hip + Z), R = Math.round, put = (A, x, y) => b.drawImage(A.c, R(x) + A.x, R(y) + A.y), on = (dx, dz) => [dx * C + dz * S, Y0 + dx * S - dz * C], mirror = side && c < 0, a = side ? Math.atan2(Math.sin(P.a), Math.abs(Math.cos(P.a))) : P.a, ca = Math.cos(a), sa = Math.sin(a); b.save(); if (mirror) b.scale(-1, 1);
