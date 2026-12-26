@@ -24,10 +24,10 @@
     doku4: [[0, {}], [.5, { r: [0, 3], l: [1, 3], lean: -2, crouch: 2, wide: 3 }], [1, { r: [-6, 2], l: [-5, 2], lean: -5, crouch: 4, wide: 5 }], [1.25, { r: [13, 0], l: [12, 2], lean: 5, crouch: 2, wide: 6 }], [1.6, { r: [14, 0], l: [13, 3], lean: 7, crouch: 3, wide: 6 }], [2.3, { r: [13, 1], l: [12, 3], lean: 6, crouch: 3, wide: 6 }], [2.7, { r: [7, 4], l: [6, 4], lean: 2, crouch: 1, wide: 3 }], [3, {}]],
   };
 
-  // Z, Hydra: a great venom dragon with two smaller heads bursts from your arms and lunges. It bites whatever is in its way, once, and poisons it
+  // Z, Hydra: one great venom dragon pours out of your arm and lunges. It bites whatever is in its way, once, and poisons it
   const Z = { dmg: 200, stag: 70, far: 200, wide: 22, lunge: .34, bite: .12, melt: .6, venom: .1 };
-  casts.doku_hydra = [[0, {}], [.35, { r: [-2, 4], l: [-1, 4], lean: -2, crouch: 3, wide: 4 }], [.75, { r: [-7, 1], l: [-6, 1], lean: -5, crouch: 5, wide: 5 }], [1, { r: [-8, 0], l: [-7, 0], lean: -6, crouch: 5, wide: 6 }], [1.2, { r: [13, -1], l: [12, 2], lean: 5, crouch: 2, wide: 6 }], [2.2, { r: [14, -1], l: [13, 2], lean: 7, crouch: 3, wide: 6 }], [2.7, { r: [7, 4], l: [6, 4], lean: 2, crouch: 1, wide: 3 }], [3, {}]];
-  const hydra = K.move('Hydra', 'A great dragon of venom bursts from your arms and lunges. It bites everything in its way and poisons it.', 'doku_hydra', Z.dmg, [.4, .2, .4], 22, Z.stag, 7, { short: 'Hydra' });
+  casts.doku_hydra = [[0, {}], [.35, { r: [2, 2], l: [0, 3], lean: -2, crouch: 3, wide: 4 }], [.75, { r: [5, -3], l: [-3, 2], lean: -4, crouch: 4, wide: 5 }], [1, { r: [4, -2], l: [-4, 2], lean: -5, crouch: 5, wide: 6 }], [1.2, { r: [14, -1], l: [-5, 3], lean: 6, crouch: 2, wide: 6 }], [2.2, { r: [15, -1], l: [-6, 3], lean: 7, crouch: 3, wide: 6 }], [2.7, { r: [8, 4], l: [1, 4], lean: 2, crouch: 1, wide: 3 }], [3, {}]];
+  const hydra = K.move('Hydra', 'A great dragon of venom pours out of your arm and lunges. It bites everything in its way and poisons it.', 'doku_hydra', Z.dmg, [.4, .2, .4], 22, Z.stag, 7, { short: 'Hydra' });
 
   // ================= pictures: chunky pixels (2x2), own colours. The outline of the venom is a darker purple, not black (Nick) =================
   const C = { k: '#3d0f5c', d: '#6e1f9c', m: '#a43bd0', l: '#d46cf0', w: '#f6d0ff', g: '#a6ee52', G: '#4d8a1e' };
@@ -151,7 +151,7 @@
     const stroke = (col, w, pts) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
     const open = [.1, .55, .95][gape];
     // the crest swept back off the skull
-    for (const [mid, tip] of [[[-10, -18], [-24, -21]], [[-15, -9], [-30, -7]], [[-13, 4], [-24, 10]]]) { poly(H.m, [[4, -9], mid, tip, [mid[0] + 8, mid[1] + 8], [-2, 5]]); stroke(H.l, 1.6, [[2, -8], mid, tip]); }
+    for (const [mid, tip] of [[[-12, -22], [-34, -27]], [[-20, -11], [-42, -9]], [[-18, 3], [-34, 8]], [[-10, 14], [-22, 22]]]) { poly(H.m, [[4, -9], mid, tip, [mid[0] + 8, mid[1] + 8], [-2, 5]]); stroke(H.l, 1.6, [[2, -8], mid, tip]); }
     poly(H.k, [[0, 0], [30 * Math.cos(open * .45), -30 * Math.sin(open * .45)], [28 * Math.cos(open * .8), 28 * Math.sin(open * .8) + 3], [0, 8]]); // inside the mouth
     // the lower jaw: a long bar with a comb of round fangs
     g.save(); g.translate(1, 4); g.rotate(open * .8);
@@ -163,6 +163,7 @@
     for (let x = 14; x < 38; x += 6) stroke(H.l, 3.4, [[x, -3], [x + 2.5, 5 + (x > 30 ? 4 : 0)]]);
     poly(H.m, [[-8, -7], [-2, -13], [9, -14], [18, -10], [36, -10], [41, -6], [39, -2], [14, -1], [6, 3], [-8, 8]]);
     stroke(H.l, 2.6, [[-2, -10], [9, -11], [18, -7.5], [36, -7.5]]);
+    poly(H.m, [[2, -12], [8, -21], [13, -13]]); poly(H.m, [[24, -9], [30, -16], [33, -9]]); stroke(H.l, 2.4, [[2, -13], [10, -13], [18, -9]]); // brow and nose horns
     poly(H.k, [[5, -9], [16, -7], [12, -3], [6, -5]]); poly(H.w, [[7, -7.5], [14.5, -6.5], [11.5, -4.5]]); // the eye
     g.restore();
     // hard pixels, a dark rim just inside the edge, and the line round them
@@ -203,17 +204,11 @@
     for (const [x, y] of shine) { dot(g, H.w, x, y, 4, 2); dot(g, H.w, x - 2, y + 2, 2, 2); }
     for (let i = 1; i < pts.length; i += 2) { const [x, y, r] = pts[i], u = (t * 1.6 + rnd(i * 3.7)) % 1, X = x + (rnd(i) - .5) * r, Y = y + r + u * 22; dot(g, H.k, X - 2, Y - 2, 6, u < .5 ? 8 : 6); dot(g, H.m, X, Y, 2, u < .5 ? 4 : 2); }
   }
-  // a glossy ball of venom sitting in its own ring
-  function bulb(g, x, y, r, floor, t) {
-    if (r < 3) return;
-    const ring = new Map(); for (let a = 0; a < 6.3; a += .08) fill(ring, x + Math.cos(a) * r * 1.15, floor + Math.sin(a) * r * .34, 3); gloss(g, ring);
-    const set = new Map(); fill(set, x, y + Math.sin(t * 16) * 2, r); gloss(g, set);
-    for (let a = 3.5; a < 4.7; a += .09) dot(g, H.w, x + Math.cos(a) * (r - 7), y + Math.sin(a) * (r - 7), 4, 2);
-    dot(g, H.w, x + r * .4, y + r * .35, 4, 4);
-  }
   // the splash of a bite: two curled waves of venom with round fingers
   function crest(g, q, k) {
     if (k >= 1) return;
+    for (let b = 0; b < 6.3; b += .07) { const R = 14 + 70 * Math.sqrt(k); if (rnd(Math.floor(b * 9)) < k * .9) continue; dot(g, H.k, q.x + Math.cos(b) * R, q.y + 26 + Math.sin(b) * R * .42, 4, 4); dot(g, k < .5 ? H.w : H.l, q.x + Math.cos(b) * R, q.y + 24 + Math.sin(b) * R * .42, 4, 2); }
+    if (k < .3) for (let i = 0; i < 12; i++) { const b = i * .524 + q.a, len = (i % 2 ? 34 : 60) * (1 - k * 1.6); for (let v = 10 + k * 60; v < len + k * 60; v += 2) dot(g, v < 26 + k * 60 ? H.w : H.l, q.x + Math.cos(b) * v, q.y + Math.sin(b) * v * .8, v < 26 + k * 60 ? 4 : 2, v < 26 + k * 60 ? 4 : 2); }
     for (const side of [-1, 1]) {
       const set = new Map(), R = 16 + 34 * Math.sqrt(k), thick = 7 * (1 - k) + 1;
       for (let u = 0; u <= 1; u += .03) { const a = q.a + side * (.25 + u * 1.7); fill(set, q.x + Math.cos(a) * R, q.y + Math.sin(a) * R * .85, thick * Math.sin(.4 + u * 2.3)); }
@@ -224,30 +219,58 @@
   // how far the lunge has come (0..1) at this age in seconds
   const reachAt = (t) => { const k = Math.min(1, Math.max(0, (t - .06) / Z.lunge)); return 1 - (1 - k) * (1 - k); };
   // one neck and its head, from the pirate's back to `far` pixels out, swung `off` to one side and `lift` above the ground
-  function serpent(q, far, off, lift, big, phase, from) {
-    const c = Math.cos(q.a), s = Math.sin(q.a), px = -s, py = c, t = q.t, gone = Math.max(0, (t - Z.melt) / .4);
-    if (gone >= 1) return null;
-    const len = from + far, pts = [], N = Math.max(4, Math.round(len / 18));
-    for (let i = 0; i <= N; i++) {
-      const f = i / N, along = -6 + (len + 6) * f, wave = Math.sin(f * 7 - t * 16 + phase) * 10 * Math.sin(f * Math.PI), side = off * Math.sin(f * Math.PI * .5) + wave;
-      pts.push([q.x + c * along + px * side, q.y + s * along + py * side * .7 - 30 + 8 * f - lift * Math.sin(f * Math.PI * .8), (big > 60 ? 13 : 10) - f * 2]);
-    }
-    const [hx, hy] = pts[N], [bx, by] = pts[N - 1], turn = Math.atan2(hy - by, hx - bx), a = Math.cos(q.a - turn) > .8 ? turn : q.a;
-    return { pts, t, gone, big, a, x: hx, y: hy, gape: t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2 };
-  }
+  const handOf = (q) => q.hand || [q.x + Math.cos(q.a) * 18, q.y - 20 + Math.sin(q.a) * 12];
+  // the dragon at this moment: the line of its neck from the hand to the skull, and its head
   function shape(q) {
-    const k = reachAt(q.t), far = Z.far * k, grow = Math.min(1, q.t / .14);
-    // they burst out ahead of the pirate, never on their face; up and down the screen the three fan wider and stagger, or they pile into one
-    const up = Math.abs(Math.sin(q.a)), from = 44 - 30 * k, wide = 34 + 34 * up, short = .72 - .2 * up;
-    return [serpent(q, far * short, -wide, 20, 48, 2.1, from), serpent(q, far, 0, 26, Math.round(56 + 20 * grow), 0, from), serpent(q, far * short, wide, 4, 48, 4.2, from)].filter(Boolean);
-  }
-  // the necks and the ball they grow from go behind the pirate, the heads in front
-  function necks(g, q) { if (q.t < Z.melt) bulb(g, q.x - Math.cos(q.a) * 8, q.y - 28 - Math.sin(q.a) * 6, 26 - 12 * reachAt(q.t), q.y + 2, q.t); for (const n of shape(q)) neck(g, n.pts, n.t, n.gone); }
-  function heads(g, q) {
-    for (const n of shape(q)) {
-      if (n.gone < .35) head(g, n.x, n.y + n.gone * n.gone * 30, n.a, n.gape, n.big);
-      else { const set = new Map(); for (let i = 0; i < 6; i++) fill(set, n.x + (rnd(i * 2.7) - .5) * 44 * n.big / 100, n.y + (rnd(i * 4.9) - .5) * 30 * n.big / 100 + n.gone * n.gone * (16 + rnd(i) * 30), even(8 * (1 - n.gone)) + 2); gloss(g, set); }
+    const c = Math.cos(q.a), s = Math.sin(q.a), px = -s, py = c, t = q.t, k = reachAt(t), gone = Math.max(0, (t - Z.melt) / .4);
+    if (gone >= 1) return null;
+    const [x0, y0] = handOf(q), end = 74 + (Z.far - 60) * k, ex = q.x + c * end, ey = q.y + s * end - 26, pts = [], N = Math.max(6, Math.round(Math.hypot(ex - x0, ey - y0) / 15));
+    const flank = (x0 < q.x - 1 ? -1 : 1) * 30 * s * s;
+    for (let i = 0; i <= N; i++) {
+      // it corkscrews out of the arm: the coil is wide while it flies and pulls straight as it bites
+      const f = i / N, wave = Math.sin(f * 9 - t * 17) * (10 + 16 * (1 - k)) * Math.sin(f * Math.PI), rise = 20 * Math.sin(f * Math.PI * .85) * Math.abs(c);
+      pts.push([x0 + (ex - x0) * f + px * wave + flank * Math.min(1, f * 5) * (1 - f * .6), y0 + (ey - y0) * f + py * wave * .8 - rise, f < .22 ? 6 + f * 40 : 15 - (f - .22) * 4]);
     }
+    const [hx, hy] = pts[N], [bx, by] = pts[N - 1], turn = Math.atan2(hy - by, hx - bx), a = Math.cos(q.a - turn) > .85 ? turn : q.a;
+    return { pts, t, k, gone, a, x: hx, y: hy, big: Math.round(58 + 30 * Math.min(1, t / .14)), gape: t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2 };
+  }
+  // where a point of the head picture lands on screen
+  function spot(x, y, a, big, lx, ly) { const fy = Math.cos(a) < -.01 ? -ly : ly, k = big / 50; return [x + (lx * Math.cos(a) - fy * Math.sin(a)) * k, y + (lx * Math.sin(a) + fy * Math.cos(a)) * k]; }
+  function face(g, x, y, a, gape, big, t) {
+    const set = new Map();
+    for (const side of [-1, 1]) for (let u = 0; u <= 1; u += .04) { const [wx, wy] = spot(x, y, a, big, 34 - u * 58, side * (6 + u * 18 + Math.sin(u * 9 - t * 20) * 5 * u)); fill(set, wx, wy, u > .85 ? 1 : u > .5 ? 2 : 3); } // two long whiskers stream back
+    gloss(g, set);
+    head(g, x, y, a, gape, big);
+    // the eye burns
+    const [ex, ey] = spot(x, y, a, big, 11, -7 - gape * 3);
+    for (let i = 5; i >= 1; i--) { const [tx, ty] = spot(x, y, a, big, 11 - i * 6, -8 - gape * 3 - i * 1.6 + Math.sin(t * 30 + i) * 1.5); dot(g, i < 3 ? H.w : H.l, tx, ty, i < 3 ? 4 : 2, i < 3 ? 4 : 2); }
+    dot(g, H.w, ex - 4, ey - 2, 10, 4); dot(g, H.w, ex - 2, ey - 4, 4, 8);
+  }
+  // whatever pours out of the arm never crosses the pirate's face
+  function offFace(g, x, y, draw) { g.save(); g.beginPath(); g.rect(x - 2000, y - 2000, 4000, 4000); g.ellipse(x, y - 33, 10, 10, 0, 0, 6.3); g.clip('evenodd'); draw(); g.restore(); }
+  function dragonDraw(g, q) { offFace(g, q.x, q.y, () => dragonBody(g, q)); }
+  function dragonBody(g, q) {
+    const n = shape(q); if (!n) return;
+    const { pts, t, gone } = n;
+    neck(g, pts, t, gone);
+    if (!gone) {
+      // pale belly plates under the neck
+      for (let i = 2; i < pts.length - 1; i++) { const [x, y, r] = pts[i], [bx, by] = pts[i - 1], d = Math.hypot(x - bx, y - by) || 1, tx = (x - bx) / d, ty = (y - by) / d, up = tx >= 0 ? 1 : -1; for (let v = -.7; v <= .7; v += .12) dot(g, H.l, x - ty * up * r * .55 + tx * (v * v * 7) - ty * up * v * 1, y + tx * up * r * .55 + ty * (v * v * 7) + v * r * .5 * Math.abs(ty), 2, 2); }
+      // drops of venom spiral round it
+      for (let i = 0; i < 16; i++) { const f = (i / 16 + t * 1.5) % 1, j = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1))), u = f * (pts.length - 1) - j, x = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * u, y = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * u, o = Math.sin(f * 15 + t * 9 + i * 2.1) * (pts[j][2] + 9), px = -Math.sin(q.a), py = Math.cos(q.a); const X = x + px * o, Y = y + py * o, col = i % 4 ? H.l : H.w; dot(g, H.k, X - 2, Y, 8, 4); dot(g, H.k, X, Y - 4, 4, 10); dot(g, col, X, Y, 4, 4); dot(g, col, X, Y - 2, 2, 2); }
+    }
+    // speed lines while it flies
+    if (t > .07 && t < .06 + Z.lunge) for (let i = 0; i < 9; i++) { const back = 20 + rnd(i * 3.3) * 90, side = (rnd(i * 7.1) - .5) * 90, len = 14 + rnd(i) * 26, c = Math.cos(q.a), s = Math.sin(q.a); for (let v = 0; v < len; v += 2) dot(g, i % 2 ? H.w : H.l, n.x - c * (back + v) - s * side, n.y - s * (back + v) + c * side, 2, 2); }
+    if (gone < .35) face(g, n.x, n.y + gone * gone * 30, n.a, n.gape, n.big, t);
+    else { const set = new Map(); for (let i = 0; i < 9; i++) fill(set, n.x + Math.cos(n.a) * 26 + (rnd(i * 2.7) - .5) * 60, n.y + Math.sin(n.a) * 26 + (rnd(i * 4.9) - .5) * 36 + gone * gone * (16 + rnd(i) * 34), even(10 * (1 - gone)) + 2); gloss(g, set); }
+  }
+  // venom sheathes the arm the dragon comes out of, from shoulder to fist
+  function sheath(g, sx, sy, hx, hy, k, t) {
+    if (k <= 0) return;
+    const set = new Map();
+    for (let u = 0; u <= 1; u += .06) fill(set, sx + (hx - sx) * u, sy + (hy - sy) * u, even((2 + 2 * u + Math.sin(u * 9 - t * 22)) * k) + 1);
+    fill(set, hx, hy, even(5 * k) + 1); gloss(g, set);
+    for (let i = 0; i < 4; i++) { const u = (t * 2 + rnd(i * 5.5)) % 1; dot(g, i % 2 ? H.l : H.m, sx + (hx - sx) * rnd(i * 2.2), sy + (hy - sy) * rnd(i * 2.2) + 6 + u * 16, 2, 4); }
   }
   function hydraCast(c, m, mine, W) {
     HYDRAS.push({ x: Math.round(c.x), y: Math.round(c.y), a: c.a, m, mine, t: 0, done: new Set(), bit: 0 });
@@ -262,29 +285,38 @@
         if (q.done.has(t) || along < -4 || along - t.r > far + 20 || off > Z.wide + t.r + along * .06 || !W.clear(q.x, q.y, t.x, t.y)) continue;
         q.done.add(t); W.damage(t, { ...q.m, m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_hydra', hydra: 1, stag: q.m.stag, knock: 26 }, q.a);
       }
-      if (!q.bit && q.t > Z.lunge + .06) { q.bit = 1; const x = Math.round(q.x + c * (Z.far + 30)), y = Math.round(q.y + s * (Z.far + 30) - 22), t0 = performance.now(); add({ kind: 'crest', x, y, a: q.a, t0 }); add({ kind: 'hit', x, y, n: 3, t0 }); add({ kind: 'pool', x, y: y + 24, n: 5, venom: H, t0 }); if (near(q, W)) { W.shake(6); W.noise(.2, .2, 1800); W.tone(80, .25, 'square', .09, -30); } }
+      if (!q.bit && q.t > Z.lunge + .06) { q.bit = 1; const x = Math.round(q.x + c * (Z.far + 30)), y = Math.round(q.y + s * (Z.far + 30) - 22), t0 = performance.now(); add({ kind: 'crest', x, y, a: q.a, t0 }); add({ kind: 'hit', x, y, n: 3, t0 }); add({ kind: 'pool', x, y: y + 24, n: 5, venom: H, t0 }); if (near(q, W)) { W.shake(8); W.noise(.3, .22, 1800); W.noise(.45, .12, 400); W.tone(80, .25, 'square', .09, -30); } }
       if (q.t > Z.melt + .45) HYDRAS.splice(n, 1);
     }
   }
   // the venom the dragon drips along its way
   function trail(g, q, k) { const c = Math.cos(q.a), s = Math.sin(q.a), run = Math.min(1, k * 7); for (let i = 1; i <= 9; i++) { const f = i / 9; if (f > run) break; const off = (rnd(q.x + i * 3.7) - .5) * 34, x = Math.round(q.x + c * (20 + f * Z.far) - s * off), y = Math.round(q.y + s * (20 + f * Z.far) + c * off * .6); pool(g, { x, y, n: 1 + (i % 3) }, k, H); } }
-  // the pirate while the venom gathers: it boils up round the arms and two eyes open behind them
-  function coiling(g, p, s, o, fx) {
+  // the pirate while the dragon is out: venom climbs the arm, and in the wind-up a head grows out of the fist
+  function arm(g, p, s, o, fx) {
     const m = p.move, t = p.t, { R, hand } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu);
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
-    for (let i = 0; i < 46; i++) { const a = rnd(i * 2.3) * 6.283 + t * 3, u = (t * 1.8 + rnd(i * 7.7)) % 1, d = 14 + rnd(i * 5.1) * 26 * k; if (rnd(i * 8.9) < k) dot(g, i % 7 === 0 ? C.g : i % 2 ? C.m : C.l, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .45 - u * 26 * k, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
-    // a ball of venom swells behind the back; heads push out of it, up and wide, so the pirate stays in plain sight
-    bulb(g, p.x, p.y - 28, even(30 * Math.sin(Math.min(1, k * 1.3) * 1.57)), p.y + 2, t);
-    if (k > .3) for (const side of [0, -1, 1]) { const pts = [], u = (k - .3) / .7, h = (side ? 26 : 88) * u; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (22 + 66 * Math.sin(f * 1.57)) * u + Math.sin(f * 5 + t * 12) * 3, p.y - (side ? 24 : 40) - h * f, side ? 9 : 12]); } neck(g, pts, t, 0); const [hx, hy] = pts[5]; head(g, hx + side * 4, hy, side ? (side < 0 ? Math.PI : 0) : (Math.cos(p.face) < 0 ? Math.PI : 0), k > .8 ? 2 : 1, side ? 38 : 58); }
+    const a = p.face, c = Math.cos(a), sn = Math.sin(a), l = at(hand.l), r = at(hand.r), [hx, hy] = l[0] * c + l[1] * sn > r[0] * c + r[1] * sn ? l : r, sx = X + c * 3, sy = Y - 19, behind = sn < -.5;
+    for (const q of HYDRAS) if (Math.hypot(q.x - X, q.y - Y) < 40) q.hand = [hx, hy];
+    const coat = () => sheath(g, sx, sy, hx, hy, Math.min(1, k * 1.6) * Math.min(1, Math.max(0, (m.wu + .8 - t) * 4)), t);
+    const grow = () => {
+      if (t >= m.wu) return;
+      for (let i = 0; i < 40; i++) { const b = rnd(i * 2.3) * 6.283 + t * 7, d = (1 - ((t * 2.6 + rnd(i * 7.7)) % 1)) * 46 + 6; dot(g, i % 5 === 0 ? H.w : i % 2 ? H.m : H.l, hx + Math.cos(b) * d, hy + Math.sin(b) * d * .7, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
+      if (k > .3) {
+        const u = (k - .3) / .7, size = Math.round(24 + 40 * u), out = 8 + size, side = (hx < X - 1 ? -1 : 1) * 26 * sn * sn * u, x = hx + c * out + side, y = hy + sn * out - 6 * u * Math.abs(c);
+        neck(g, [[hx, hy, 6], [(hx + x) / 2 - sn * Math.sin(t * 20) * 5, (hy + y) / 2 + c * Math.sin(t * 20) * 5, 8], [x, y, 6 + 6 * u]], t, 0);
+        face(g, x, y, Math.atan2(sn, c), k > .75 ? 2 : 1, size, t);
+      }
+    };
+    if (behind) { coat(); grow(); }
     if (!window.PX.stand(g, R, X, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X - 24, y: Y - 61 });
-    for (const h of [hand.l, hand.r]) { const [x, y] = at(h); glove(g, x, y, t, 5, Math.round(k * 4)); }
+    if (!behind) { coat(); offFace(g, X, Y, grow); }
     return true;
   }
 
   // ---------- the pirate during a blow ----------
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     if (p.state !== 'attack' || !p.move) return false;
-    if (clip === 'cast:doku_hydra') return p.t < p.move.wu ? coiling(ctx, p, s, o, fx) : false;
+    if (clip === 'cast:doku_hydra') return arm(ctx, p, s, o, fx);
     const armed = !bareKind(p.wb.kind), n = armed ? stepOfWeapon(p, clip) : nOf(clip); if (n < 0 || (armed && !K.armed(p, W.player))) return false;
     const m = p.move, t = p.t, hit = t - m.wu, dir = o.dir, X = Math.round(p.x), Y = Math.round(p.y);
     const fine = armed && !window.CHUNK ? steel(s, o) : null, look = armed ? s : { ...s, weapon: 'unarmed', stow: bareKind(s.weapon) ? s.stow : s.weapon }, { R, L, hand } = painted(look, o), big = R.big || 1;
@@ -321,7 +353,7 @@
     cast: (F, move, c, mine, W) => { if (move.cast !== 'doku_hydra') return false; hydraCast(c, move, mine, W); return true; },
     sound: () => true,
     world: (W, dt) => hydras(W, dt),
-    things: (add, ctx) => { for (const q of HYDRAS) { add(q.y - 1, () => necks(ctx, q), q); add(q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => heads(ctx, q), q); } },
+    things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q); },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'doku' + (n + 1), mv: M1[n] }; },
     tick: (p, dt, W) => { const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.dokuSwung && p.t >= m.wu * .85) { m.dokuSwung = 1; swingSound(n, W); } },
