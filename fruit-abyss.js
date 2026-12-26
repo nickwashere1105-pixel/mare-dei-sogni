@@ -186,7 +186,7 @@
     if (t < X.shut) debris(g, f.x, f.y, t, rx * 1.5, X.ry / X.rx);
     for (let i = 0; i < 9; i++) { const u = (t * 1.1 + rnd(i)) % 1, x = f.x + (rnd(i + 3) - .5) * rx * 1.4, y = f.y + (rnd(i + 7) - .5) * ry * 1.2; if (t > OPEN && t < X.shut) disc(g, x, y - u * 22, max(1, round(4 * (1 - u))), BLACK); } // drops that leave it and fall back
   }
-  // --- more of it (Nick): the light goes down, the ground cracks, purple lightning, pillars round the rim, rocks in orbit, and a blast when it shuts ---
+  // --- more of it (Nick): the light goes down, the ground cracks, purple lightning, rocks in orbit, and a blast when it shuts ---
   const AFTER = .75;
   function dusk(g, W) {
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
@@ -201,17 +201,6 @@
     const grow = clamp(f.t / .25, 0, 1); if (f.t > X.shut + .55 && (round(f.t * 30) & 1)) return;
     for (let j = 0; j < 11; j++) { const a = j * PI * 2 / 11 + rnd(j) * .4; let lx = f.x + cos(a) * X.rx * .9, ly = f.y + sin(a) * X.ry * .9;
       for (let k = 1; k <= 5; k++) { const u = 1 + k / 5 * (.35 + .35 * rnd(j + 3)) * grow, x = f.x + cos(a) * X.rx * u + (rnd(j * 9 + k) - .5) * 9, y = f.y + sin(a) * X.ry * u + (rnd(j * 5 + k) - .5) * 6; for (let i = 0; i < 4; i++) { const cx = lx + (x - lx) * i / 4, cy = ly + (y - ly) * i / 4; B(g, cx, cy, k < 3 ? 2 : 1, 1); if (k < 4 && f.t < X.shut) B(g, cx, cy + 2, 1, 1, (k + round(f.t * 14)) % 4 ? EDGE[0] : EDGE[1]); } lx = x; ly = y; } }
-  }
-  // pillars of black that rise round the rim and bend in over the middle. half = -1 behind the bodies, 1 in front (short, so nobody is hidden)
-  function pillars(g, f, half) {
-    const up = clamp((f.t - .12) / .25, 0, 1) * (1 - clamp((f.t - X.shut + .06) / .14, 0, 1)); if (up <= 0) return;
-    for (let i = 0; i < 10; i++) {
-      const a = i * PI / 5 + .3; if ((sin(a) > .2 ? 1 : -1) !== half) continue;
-      const x = f.x + cos(a) * X.rx, y = f.y + sin(a) * X.ry, H = (half < 0 ? 46 + 18 * rnd(i) : 16) * up, L = [];
-      for (let j = 0; j <= 10; j++) { const v = j / 10; L.push([x - cos(a) * 30 * v * v + sin(f.t * 9 + i * 2 + v * 5) * 4 * v, y - H * sin(v * PI * .62), max(1, round(6 * (1 - v) * up + 1))]); }
-      ink(g, dense(L));
-      for (let k = 0; k < 3; k++) { const u = (f.t * 1.4 + k / 3 + rnd(i)) % 1, q = L[Math.floor(u * 10)]; B(g, q[0] + (k - 1) * 6, q[1] - 6 - u * 8, 1, 1, EDGE[2]); }
-    }
   }
   function storm(g, f) {
     if (f.t < OPEN || f.t > X.shut) return; const beat = round(f.t * 12);
@@ -333,12 +322,12 @@
   // below the bodies: the hole in the ground
   function under(g, now, W) {
     const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length) return;
-    dusk(g, W); paint(g, (P) => { for (const f of POOLS) { cracks(P, f); pool(P, f); pillars(P, f, -1); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
+    dusk(g, W); paint(g, (P) => { for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
     const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length) return;
-    paint(g, (P) => { for (const f of POOLS) { sunk(P, f, W); pillars(P, f, 1); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    paint(g, (P) => { for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
   const reset = () => { FIELDS.length = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; reset(); };
 
