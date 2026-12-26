@@ -1,5 +1,5 @@
 // Mare dei Sogni: Uma Uma no Mi, Model: Bakotsu (Nusjuro's skeleton horse). Everything of this fruit goes in this file (and in files whose names begin with fruit-bakotsu-), through FRUITKIT.add: see docs/fruits/bakotsu.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Grave Cut) and X (Bone Gallop)
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Grave Cut), X (Bone Gallop) and C (Underworld Stampede)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, sqrt, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -19,6 +19,8 @@
   const CUT = { reach: 180, past: 46, free: 140, width: 26, beat: .42, hold: 1.6 };
   // X, Bone Gallop: from one enemy to the next, then every cut opens together. reach = how far from where the pirate starts, most = how many, leg = seconds for each, beat = the silence after the last
   const GAL = { reach: 200, most: 6, past: 30, leg: .11, free: 160, beat: .46, width: 24 };
+  // C, Underworld Stampede: the pirate becomes the dead horse and tramples straight ahead. dist = the road, half = half its width
+  const STA = { dist: 290, half: 44 };
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
     if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
@@ -30,7 +32,7 @@
     return null;
   }
   function hit(t, mv, ang, dmg, W) {
-    if (mv.parts === 'bakocut' || mv.parts === 'bakogallop') return { k: 'bako_grave', time: CUT.hold };
+    if (mv.parts === 'bakocut' || mv.parts === 'bakogallop' || mv.parts === 'bakostampede') return { k: 'bako_grave', time: CUT.hold };
     if (mv.fruit || mv.type !== 'light' || !mv.bk || W.player.claw === 0) return;
     const b = mv.bk;
     if (b === 4) { W.tone(1500, .22, 'triangle', .07, -900); W.noise(.3, .09, 5200); W.tone(90, .4, 'sine', .13, -30); W.freeze(.11); W.shake(4); }
@@ -113,6 +115,32 @@
       mv.marked = 1; PENDING.push({ p, mv, e, t: GAL.beat, a: p.face, tick: 0, wait: true }); p.bkN = (p.bkN + 1) % 1000; p.bkX = round(e.x); p.bkY = round(e.y); W.freeze(.035);
     }
   }
+  // ---------- C, Underworld Stampede ----------
+  function stampede(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; mv.ran = 0; mv.step = 0; p.hitSet = new Set(); W.tone(58, mv.wu, 'sawtooth', .08, 90); W.noise(mv.wu, .07, 500); }
+    if (p.t < mv.wu) {
+      if (p.t > mv.wu * .35) p.invuln = max(p.invuln, .1); // the bones are already round them
+      else { const a = p.face; if (p.lock && p.lock.alive !== false) p.face = atan2(p.lock.y - p.y, p.lock.x - p.x); else p.face = a; }
+      if (!mv.roar && p.t > mv.wu - .28) { mv.roar = 1; W.tone(520, .42, 'sawtooth', .08, -360); W.tone(330, .42, 'square', .06, -220); W.noise(.45, .2, 1500); W.shake(12); }
+      return;
+    }
+    const t = p.t - mv.wu;
+    if (mv.done) return;
+    p.invuln = max(p.invuln, .1); p.ghost = true; p.bkRun = 1;
+    if (t > mv.step * .112) { mv.step++; W.tone(mv.step % 2 ? 66 : 84, .16, 'sine', .22, -30); W.noise(.12, .16, 500); W.shake(9); }
+    const c = cos(p.face), sn = sin(p.face); let left = min(STA.dist * min(1, t / mv.act), STA.dist) - mv.ran;
+    while (left > .01 && !mv.stop) {
+      const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
+      if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || (STA.dist - mv.ran - d < 24 && W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r))) { mv.stop = 1; break; }
+      p.x = x; p.y = y; mv.ran += d;
+    }
+    // everybody under the hooves, or alongside the ribs, once
+    for (const e of W.targets()) {
+      if (p.hitSet.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn;
+      if (along > -30 && along < 56 + e.r && abs(dy * c - dx * sn) < STA.half + e.r && W.clear(p.x, p.y, e.x, e.y)) { p.hitSet.add(e); W.damage(e, mv, p.face); W.noise(.2, .18, 2800); W.tone(110, .3, 'square', .11, -70); W.freeze(.08); W.shake(12); }
+    }
+    if (t >= mv.act || mv.stop && t > .2) { mv.done = 1; solid(p); W.noise(.6, .2, 900); W.tone(48, .6, 'sine', .22, -18); W.tone(1400, .3, 'triangle', .07, -1000); W.shake(14); W.freeze(.08); }
+  }
   // the cut opens a beat after the pirate has gone by, whatever they do meanwhile
   function world(W, dt) {
     let loud = false;
@@ -128,8 +156,8 @@
       W.noise(.55, .24, 3400); W.tone(52, .8, 'sine', .26, -20); W.tone(1400, .35, 'triangle', .09, -1100); W.noise(.8, .1, 380); W.shake(15); W.freeze(.18);
     }
   }
-  function tick(p) { if (p.bkRun && !(p.state === 'attack' && p.move && (p.move.parts === 'bakocut' || p.move.parts === 'bakogallop'))) solid(p); } // a flight broken off some other way
-  const cast = (F, mv) => mv.parts === 'bakocut' || mv.parts === 'bakogallop';
+  function tick(p) { if (p.bkRun && !(p.state === 'attack' && p.move && cast(null, p.move))) solid(p); } // a flight broken off some other way
+  const cast = (F, mv) => ['bakocut', 'bakogallop', 'bakostampede'].includes(mv.parts);
 
   // ================= the body: the gestures that call the hooves =================
   const casts = {
@@ -142,12 +170,14 @@
     bakoz: [[0, {}], [.5, { r: [-3, 6], l: [1, 6], lean: 3, crouch: 4, wide: 6 }], [1, { r: [-6, 6], l: [-1, 6], lean: 6, crouch: 7, wide: 9 }], [1.15, { r: [12, 2], l: [-8, 4], lean: 10, crouch: 5, wide: 10 }], [2.1, { r: [13, 3], l: [-8, 5], lean: 8, crouch: 5, wide: 10 }], [2.6, { r: [8, 9], l: [-5, 6], lean: 3, crouch: 3, wide: 7 }], [3, {}]],
     // rears like the horse, drops, then an arm thrown out on every stride
     bakox: [[0, {}], [.45, { r: [2, -7], l: [0, -6], lean: -5, hop: 7, wide: 3 }], [1, { r: [-7, 6], l: [-8, 6], lean: 8, crouch: 7, wide: 9 }], [1.17, { r: [13, 2], l: [-8, 4], lean: 10, crouch: 4, wide: 9 }], [1.34, { r: [-8, 4], l: [13, 2], lean: 10, crouch: 4, wide: 9 }], [1.5, { r: [13, 1], l: [-8, 4], lean: 10, crouch: 4, wide: 9 }], [1.67, { r: [-8, 4], l: [13, 1], lean: 10, crouch: 4, wide: 9 }], [1.84, { r: [13, 2], l: [-8, 4], lean: 10, crouch: 4, wide: 9 }], [2.1, { r: [13, 3], l: [-8, 5], lean: 7, crouch: 5, wide: 10 }], [2.6, { r: [8, 9], l: [-5, 6], lean: 2, crouch: 3, wide: 7 }], [3, {}]],
+    // arms flung wide as the bones close round them; hidden inside the horse after that; a knee on the ground when it breaks up
+    bakoc: [[0, {}], [.5, { r: [6, -4], l: [-6, -3], lean: -4, hop: 4, wide: 8 }], [1, { r: [8, -8], l: [-8, -8], lean: -5, hop: 9, wide: 8 }], [2, { r: [8, 4], l: [-8, 4], lean: 6, wide: 8 }], [2.6, { r: [7, 10], l: [-5, 9], lean: 5, crouch: 7, wide: 9 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
   // ================= pictures =================
   // old bone, outlined in its own dark brown; the flames of the dead; grey-white frost. No blue and no crystals: that is the ice fruit's
-  const BONE = { o: '#4a3a4e', d: '#a8998c', m: '#dccfb4', l: '#fff8e6' };
+  const BONE = { o: '#4a3a4e', d: '#a8998c', m: '#dccfb4', l: '#fff8e6' }, PAL = BONE;
   const FIRE = ['#ffffff', '#e6fff0', '#a4f0cc', '#55c2a4', '#2a7a78'];
   const FROST = ['#ffffff', '#e4eae8', '#b4bfc0', '#7d8a90'];
   const EARTH = ['#e8d3a0', '#b08a58', '#6e5034'];
@@ -157,7 +187,7 @@
   // a bar of constant or changing thickness
   function bar(g, x0, y0, x1, y1, r0, r1, col) { const n = max(1, ceil(hypot(x1 - x0, y1 - y0) / 2)); for (let i = 0; i <= n; i++) { const u = i / n; disc(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, r0 + (r1 - r0) * u, col); } }
   // one bone: a thin shaft that flares into a double knuckle at each end, with a dark groove along it
-  function bone(g, x0, y0, x1, y1, r, pass) {
+  function bone(g, x0, y0, x1, y1, r, pass, BONE = PAL) {
     const d = max(1, hypot(x1 - x0, y1 - y0)), ux = (x1 - x0) / d, uy = (y1 - y0) / d, nx = -uy * (r + .2), ny = ux * (r + .2), ends = [[x0 + ux * 2, y0 + uy * 2], [x1 - ux * 2, y1 - uy * 2]];
     const knuckles = (grow, col, dx = 0, dy = 0) => { for (const [x, y] of ends) for (const k of [-1, 1]) disc(g, x + nx * k + dx, y + ny * k + dy, r + grow, col); };
     if (pass === 0) { bar(g, x0, y0, x1, y1, r + 2, r + 2, BONE.o); knuckles(2, BONE.o); return; }
@@ -165,6 +195,8 @@
     for (let t = d * .28; t < d * .74; t += 2) dot(g, x0 + ux * t, y0 + uy * t + 1, 2, BONE.d);
     for (const [x, y] of ends) { dot(g, x + nx - 2, y + ny - 2, 2, BONE.l); dot(g, x - 1, y - 1, 2, BONE.o); }
   }
+  // the far side of the body is drawn in older, darker bone
+  const FAR = { o: '#3a2c40', d: '#77687a', m: '#9d8f92', l: '#c2b6b0' };
   // the hoof: a wedge of dark horn cut flat at the front, pointing along a
   function hoof(g, x, y, a, size) {
     const c = cos(a), s = sin(a), at = (f, u) => [x + c * f - s * u, y + s * f + c * u];
@@ -478,7 +510,7 @@
       add(min(q.y, q.ty) - 8, () => road(g, q, now)); add(max(q.y, q.ty) - 3, () => mane(g, q, now)); for (const G of q.ghosts) add(G.y - 1, () => ghost(g, G, now));
       if (q.t1 && now - q.t1 < 220) add(q.ty + 1, () => { const d = now - q.t1; flames(g, q.tx + cos(q.a) * (20 + d / 5), q.ty - 18, 40, 70 + d / 3, 56, now, q.seed + 5, 1 - d / 240); });
     }
-    rideThings(add, g, now);
+    rideThings(add, g, now); herdThings(add, g, now);
     for (let i = CUTS.length - 1; i >= 0; i--) if (now - CUTS[i].t1 > 850 || now < CUTS[i].t0) CUTS.splice(i, 1);
     for (const q of CUTS) {
       if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => waiting(g, q, now)); }
@@ -486,11 +518,156 @@
     }
   }
 
+  // ---------- the whole horse ----------
+  // every drawing of it is painted once, looking right, its feet at (OX, OY). POSE: [fore near, fore far, hind near, hind far] hoof places from their own hip, body lift, head
+  const HW = 230, HH = 180, OX = 100, OY = 164, HORSES = new Map();
+  const GALLOP = [
+    { f: [[30, -6], [16, -16]], h: [[-30, 0], [-18, -4]], up: 2, head: [0, 0] },
+    { f: [[18, 0], [28, -12]], h: [[-18, -10], [-28, -2]], up: 0, head: [2, 3] },
+    { f: [[2, 0], [20, 0]], h: [[0, -22], [-14, -14]], up: -3, head: [3, 6] },
+    { f: [[-14, -8], [4, 0]], h: [[18, -18], [4, -20]], up: -1, head: [2, 4] },
+    { f: [[-8, -24], [-12, -12]], h: [[24, -2], [18, -12]], up: 4, head: [0, 0] },
+    { f: [[8, -30], [-4, -26]], h: [[10, 0], [22, 0]], up: 8, head: [-2, -3] },
+    { f: [[26, -26], [12, -30]], h: [[-10, 0], [6, 0]], up: 8, head: [-2, -4] },
+    { f: [[34, -16], [22, -22]], h: [[-24, 0], [-8, 0]], up: 5, head: [-1, -2] },
+  ];
+  const REAR = [ // rearing: the front half climbs, the hind legs stay planted
+    { f: [[18, -20], [6, -10]], h: [[0, 0], [10, 0]], up: 0, tip: 10, head: [-6, -6] },
+    { f: [[26, -26], [20, -4]], h: [[4, 0], [14, 0]], up: 0, tip: 26, head: [-14, -10] },
+    { f: [[30, -6], [18, -24]], h: [[6, 0], [16, 0]], up: 0, tip: 32, head: [-16, -10] },
+  ];
+  // a leg of two bones: the knee bends forward (+1), the hock of a hind leg backward (-1)
+  function limb(g, hx, hy, tx, ty, bend, col) {
+    const L1 = 34, L2 = 32; let dx = tx - hx, dy = ty - hy, d = max(8, hypot(dx, dy)); if (d > L1 + L2 - 1) { dx *= (L1 + L2 - 1) / d; dy *= (L1 + L2 - 1) / d; d = L1 + L2 - 1; }
+    const a = atan2(dy, dx), b = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), k = a - b * bend, kx = hx + cos(k) * L1, ky = hy + sin(k) * L1, ex = hx + dx, ey = hy + dy;
+    const s = atan2(ey - ky, ex - kx), cx = ex - cos(s) * 8, cy = ey - sin(s) * 8;
+    for (const pass of [0, 1]) { bone(g, hx, hy, kx, ky, 3, pass, col); bone(g, kx, ky, cx, cy, 2, pass, col); }
+    hoof(g, cx, cy, ty > -4 ? PI / 2 : s, 10);
+  }
+  // one curved rib, thinner toward its end
+  function rib(g, x0, y0, len, back, col) {
+    const at = (u) => [x0 + sin(u * PI) * len * .24 - u * back, y0 + u * len];
+    for (const [grow, c] of [[2, col.o], [0, col.m]]) { let [ax, ay] = at(0); for (let i = 1; i <= 7; i++) { const [bx, by] = at(i / 7); bar(g, ax, ay, bx, by, 2 - (i > 5) + grow, 2 - (i > 4) + grow, c); ax = bx; ay = by; } }
+  }
+  const vertebra = (g, x, y, r, col, spur) => { bar(g, x, y, x - 3, y - spur, 3, 1, col.o); disc(g, x, y, r + 2, col.o); bar(g, x, y, x - 3, y - spur, 1, 1, col.d); disc(g, x, y, r, col.d); disc(g, x - 1, y - 1, max(1, r - 2), col.m); dot(g, x - 2, y - r + 2, 2, col.l); };
+  function paintHorse(g, P) {
+    const tip = P.tip || 0, hip = [OX - 34, OY - 58 - P.up], sh = [OX + 24, OY - 60 - P.up - tip];
+    const spine = (u) => [hip[0] + (sh[0] - hip[0]) * u, hip[1] + (sh[1] - hip[1]) * u - sin(u * PI) * 7 - 4];
+    const feet = (base, leg) => [base[0] + leg[0], leg[1] === 0 ? OY - 2 : OY - 2 + leg[1] - (base === sh ? tip * 1.4 : 0)];
+    // far legs and far ribs first
+    limb(g, sh[0] - 6, sh[1] + 2, ...feet(sh, P.f[1]), 1, FAR); limb(g, hip[0] + 8, hip[1] + 2, ...feet(hip, P.h[1]), -1, FAR);
+    for (let i = 0; i < 5; i++) { const [x, y] = spine(.34 + i * .14); rib(g, x + 7, y + 4, 28 - abs(i - 2) * 3, 10, FAR); }
+    // the tail: smaller and smaller, streaming behind
+    for (let i = 7; i >= 0; i--) { const u = i / 7; vertebra(g, hip[0] - 6 - u * 38, hip[1] - 4 + u * u * 26 - sin(u * PI) * 10 - (P.up > 4 ? u * 8 : 0), 5 - floor(i / 2), BONE, 6 - i / 2); }
+    // the near ribs and the back bone
+    for (let i = 0; i < 6; i++) { const [x, y] = spine(.24 + i * .135); rib(g, x, y + 4, 34 - abs(i - 3) * 3, 14, BONE); }
+    for (let i = 0; i <= 10; i++) { const [x, y] = spine(i / 10); vertebra(g, x, y, 4, BONE, i > 6 ? 11 - (i - 8) : 7); }
+    // hips and shoulder blade
+    for (const [x, y, rx] of [[hip[0], hip[1] - 1, 10], [sh[0] - 2, sh[1] - 2, 8]]) { disc(g, x, y, rx + 2, BONE.o); disc(g, x, y, rx, BONE.d); disc(g, x - 2, y - 2, rx - 3, BONE.m); disc(g, x + 1, y + 2, 3, BONE.o); dot(g, x - 6, y - rx + 3, 4, BONE.l); }
+    // near legs
+    limb(g, hip[0], hip[1] + 4, ...feet(hip, P.h[0]), -1, BONE); limb(g, sh[0] + 2, sh[1] + 4, ...feet(sh, P.f[0]), 1, BONE);
+    // the neck and the head
+    const head = [sh[0] + 42 + P.head[0], sh[1] - 36 + P.head[1]];
+    for (let i = 0; i <= 6; i++) { const u = i / 6, v = 1 - u, mx = sh[0] + 8, my = head[1] - 2, x = v * v * (sh[0] + 6) + 2 * v * u * mx + u * u * (head[0] - 24), y = v * v * (sh[1] - 6) + 2 * v * u * my + u * u * (head[1] + 2); vertebra(g, x, y, 6 - floor(i / 3), BONE, 9 - i / 2); }
+    skull(g, head[0], head[1] + 8, 3, false);
+  }
+  function horse(name, i, flip) {
+    const key = name + i + (flip ? '<' : '>'); let c = HORSES.get(key); if (c) return c;
+    c = document.createElement('canvas'); c.width = HW; c.height = HH; const g = c.getContext('2d');
+    if (flip) { g.translate(HW, 0); g.scale(-1, 1); g.drawImage(horse(name, i, false), 0, 0); } else paintHorse(g, (name === 'rear' ? REAR : GALLOP)[i]);
+    HORSES.set(key, c); return c;
+  }
+  // where things are on it, from its feet (looking right): the fire is live, it is not part of the painted drawing
+  const MANE = [[22, -72], [30, -86], [40, -98], [54, -108], [10, -70], [46, -100]];
+  function drawHorse(g, x, y, a, name, i, now, shown = 1, front = true) {
+    const flip = cos(a) < -.2, k = flip ? -1 : 1, P = (name === 'rear' ? REAR : GALLOP)[i], tip = P.tip || 0, X = (dx) => x + k * dx;
+    const img = horse(name, i, flip), left = ev(x - (flip ? HW - OX : OX)), top = ev(y - OY), cut = round(HH * (1 - shown) / 2) * 2;
+    // the cloud of fire round its neck and the fire inside its ribs, behind the bones
+    // a rolling cloud of pale fire trailing back from the neck: dark outside, white at its heart, a new shape every few frames
+    if (shown >= .7) for (const [shrink, col] of [[0, FIRE[4]], [3, FIRE[3]], [6, FIRE[2]], [10, FIRE[1]]]) MANE.forEach(([dx, dy], n) => { for (let j = 0; j < 3; j++) { const q = (now / 260 + j / 3 + rnd(n)) % 1, r = round((15 - j) * (1 - q * .6)) - shrink; if (r > 1) disc(g, X(dx - 10 - q * 34), y + dy - P.up - tip * .8 + 4 - q * 16 + sin(q * 6 + n) * 5, r, col); } });
+    MANE.forEach(([dx, dy], n) => { if (shown < .7) return; flames(g, X(dx - 8), y + dy - P.up - tip * .8 + 12, 12, 24, 40, now, n * 13 + 3); });
+    flames(g, X(-4), y - 30 - P.up, 16, 34, 30, now, 57, shown);
+    flames(g, X(-78), y - 30 - P.up, 10, 14, 34, now, 91, shown);
+    if (cut < HH) g.drawImage(img, 0, cut, HW, HH - cut, left, top + cut, HW, HH - cut);
+    if (shown < 1) for (let j = 0; j < 24; j++) dot(g, X(-70 + j * 7), top + cut + rnd(j + floor(now / 40)) * 8 - 4, 4, FIRE[j % 3]);
+    // fire at the hooves, the light of the eye, and embers coming off the bones
+    for (const [dx, leg] of [[24, P.f[0]], [-34, P.h[0]]]) flames(g, X(dx + leg[0]), y + min(0, leg[1]) - 2, 8, 14, 20, now, 71 + dx, shown);
+    for (let j = 0; j < 26; j++) { const q = (now / 420 + rnd(j + 5)) % 1; dot(g, X(-60 + rnd(j) * 130 - q * 34), y - 20 - rnd(j + 9) * 80 - q * 26, q < .4 ? 4 : 2, FIRE[q < .3 ? 1 : q < .65 ? 2 : 3]); }
+  }
+
+  // ---------- the stampede in pictures ----------
+  const HERDS = new Map(), WAKES = [];
+  const HIDE = .3; // seconds into the wind-up at which the pirate is gone inside the bones
+  function herd(ctx, p, m, now, me) {
+    let R = HERDS.get(p);
+    if (!R || R.m !== m || p.t < R.t - .1) HERDS.set(p, R = { m, t0: now - p.t * 1000, x: p.x, y: p.y, q: null, broke: false });
+    R.t = p.t; R.seen = now; R.a = p.face;
+    if (p.t < HIDE) return false;
+    if (p.t < m.wu) { // rises out of the ground from the hooves up, then rears and screams
+      const u = (p.t - HIDE) / (m.wu - HIDE), rear = u > .5;
+      if (rear) drawHorse(ctx, p.x, p.y, p.face, 'rear', min(2, floor((u - .5) / .14)), now); else drawHorse(ctx, p.x, p.y, p.face, 'rear', 0, now, min(1, u / .46));
+      return true;
+    }
+    if (!R.q) WAKES.push(R.q = { x: p.x, y: p.y, tx: p.x, ty: p.y, a: p.face, t0: now, t1: 0, seed: floor(now) % 83 });
+    const q = R.q, running = p.t < m.wu + m.act + .02;
+    if (running) { q.tx = p.x; q.ty = p.y; }
+    const after = p.t - m.wu - m.act;
+    if (after < .12) { drawHorse(ctx, p.x, p.y, p.face, 'run', running ? floor((p.t - m.wu) / .056) % 8 : 7, now); return true; }
+    if (!q.t1) { q.t1 = now; q.tx = p.x; q.ty = p.y; }
+    return false; // the horse has come apart (see wake) and the pirate is themself again
+  }
+  // the burning, frozen road
+  function road2(g, q, now) {
+    const age = now - q.t0, c = cos(q.a), s = sin(q.a), ran = hypot(q.tx - q.x, q.ty - q.y), fade = 1 - clamp((age - 1500) / 900, 0, 1);
+    for (let d = -10, i = 0; d < ran; d += 6, i++) { const w = STA.half * (.55 + .45 * rnd(i + q.seed)) * fade; for (const side of [-1, 1]) { const x = q.x + c * d - s * w * side, y = q.y + s * d + c * w * side * .7; dot(g, x, y, i % 3 ? 4 : 6, FROST[i % 2 ? 1 : 2], 2); if (i % 3 === 0) dot(g, x - s * side * 6, y + c * side * 4, 2, FROST[0]); } }
+    for (let d = 14, i = 0; d < ran; d += 26, i++) { const side = i % 2 ? 18 : -18, x = q.x + c * d - s * side, y = q.y + s * d + c * side * .7; shoe(g, x, y, 11, q.a, age < 900 ? FROST[0] : FROST[2], 4); if (age < 1900) { flames(g, x, y, 9, 16, 40 * fade, now, i + q.seed, fade); } if (i % 2 === 0) cracks(g, x, y, .5, 6, 20, i + q.seed, age < 700); }
+  }
+  // trampled air and earth at the chest of the horse
+  function bowWave(g, q, now) {
+    if (q.t1) return; const c = cos(q.a), s = sin(q.a), x = q.tx + c * 58, y = q.ty + s * 40, f = floor(now / 40);
+    for (const [r, col, w] of [[44, FIRE[0], 4], [54, FIRE[2], 2], [64, FROST[1], 2]]) for (let i = -12; i <= 12; i++) { if ((i + f) % 5 === 0) continue; const b = q.a + i / 12 * 1.15, d = r - abs(i) * 1.4; dot(g, q.tx + c * 16 + cos(b) * d, q.ty - 30 + s * 12 + sin(b) * d * .9, w, col); }
+    spray(g, x, q.ty - 4, f % 6, 18, 6, 8, f % 17, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.5); flat(g, x, q.ty + 2, 14 + (f % 4) * 9, FROST[1], 3, f);
+  }
+  // the end: it comes apart, bones thrown forward, and a pillar of cold fire
+  function wake(g, q, now) {
+    if (!q.t1) return; const k = (now - q.t1) / 1000; if (k > 1) return; const f = floor(k / .045), x = q.tx + cos(q.a) * 16, y = q.ty;
+    if (k < .7) for (let i = 0; i < 22; i++) {
+      const b = q.a + (rnd(i + q.seed) - .5) * 3.6, v = 80 + 180 * rnd(i + 11), up = 90 + 200 * rnd(i + 23), h = up * k - 420 * k * k + 20 + rnd(i) * 70; if (h < 0) { flames(g, x + cos(b) * v * k, y + sin(b) * v * k * .6, 3, 8, 16, now, i, 1 - k); continue; }
+      const X = x + cos(b) * v * k, Y = y + sin(b) * v * k * .6 - h, r = rnd(i + 3) * 6 + k * 11, L = 5 + rnd(i + 8) * 8; for (const pass of [0, 1]) bone(g, X - cos(r) * L, Y - sin(r) * L, X + cos(r) * L, Y + sin(r) * L, 1, pass);
+    }
+    if (f < 9) { flat(g, x, y, 20 + f * 18, f < 3 ? FIRE[0] : FROST[1], f > 4 ? 3 : 0, f); flat(g, x, y, 12 + f * 13, FIRE[f < 4 ? 2 : 3], 4, f); spray(g, x, y - 26, f, 40, 14, 13, q.seed + 4, [FROST[0], FIRE[1], BONE.l, FIRE[3]]); }
+    if (k < .6) { const w = 60 * (1 - k / .6), top = 140 * min(1, k * 9); for (const [m, col] of [[1, FIRE[3]], [.6, FIRE[2]], [.25, FIRE[0]]]) for (let j = 0; j < top; j += 4) { const half = w * m / 2 * (1 + .35 * sin(j / 12 - k * 36)) * (1 - j / 180); dot(g, x - half, y - j, ev(half * 2) || 2, col, 4); } }
+    if (k < .45) skull(g, x + cos(q.a) * (46 + k * 130), y - 80 - 60 * k + 300 * k * k, 3, cos(q.a) < -.2);
+    flames(g, x, y, 30, 90, 90, now, q.seed + 2, 1 - k);
+  }
+  // getting ready: everything round the pirate goes cold, and bones come flying in from all sides
+  function summon(g, R, now) {
+    const age = now - R.t0, u = clamp(age / ((R.m.wu || .75) * 1000), 0, 1), f = floor(age / STEP);
+    cracks(g, R.x, R.y, u, 13, 80, 41, true);
+    for (let i = 0; i < 3; i++) { const q = (age / 200 + i / 3) % 1; flat(g, R.x, R.y, 100 * (1 - q) + 8, q > .6 ? FIRE[1] : q > .3 ? FIRE[2] : FROST[2], q > .6 ? 0 : 4, f + i); }
+    if (u < .66) {
+      for (let i = 0; i < 20; i++) { const late = rnd(i + 2) * .3, k = clamp((u - late) / .34, 0, 1); if (k <= 0 || k >= 1) continue; const b = i / 20 * PI * 2 + rnd(i) * .5, d = 130 * (1 - k * k), X = R.x + cos(b) * d, Y = R.y - 34 + sin(b) * d * .7, r = b + k * 9, L = 5 + rnd(i + 8) * 7; for (const pass of [0, 1]) bone(g, X - cos(r) * L, Y - sin(r) * L, X + cos(r) * L, Y + sin(r) * L, 1, pass); dot(g, X + cos(b) * 12, Y + sin(b) * 8, 4, FIRE[2]); dot(g, X + cos(b) * 20, Y + sin(b) * 14, 2, FIRE[3]); }
+      flames(g, R.x, R.y, 30, 40, 100 * u + 20, now, 23);
+    } else { const k = (u - .66) / .34; for (const late of [0, .25, .5]) { const v = k - late; if (v > 0) { flat(g, R.x, R.y, 20 + v * 190, v < .25 ? FIRE[0] : FIRE[2], v > .4 ? 3 : 0, f); flat(g, R.x, R.y, 12 + v * 170, FROST[1], 4, f); } } spray(g, R.x, R.y - 6, f % 8, 30, 20, 11, 3, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.8); }
+  }
+  // the sky goes dark while it is here
+  function night(g, now, W) {
+    let a = 0; for (const [, R] of HERDS) if (hypot(R.x - W.player.x, R.y - W.player.y) < 420) a = max(a, .46 * clamp((now - R.t0) / 300, 0, 1));
+    for (const q of WAKES) if (hypot(q.tx - W.player.x, q.ty - W.player.y) < 460) a = max(a, .46 * (q.t1 ? 1 - clamp((now - q.t1) / 500, 0, 1) : 1));
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+  function herdThings(add, g, now) {
+    for (const [p, R] of HERDS) { if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { if (R.q && !R.q.t1) R.q.t1 = now; HERDS.delete(p); continue; } if (!R.q) add(R.y - 3, () => summon(g, R, now)); }
+    for (let i = WAKES.length - 1; i >= 0; i--) if (now - WAKES[i].t0 > 2600 || now < WAKES[i].t0) WAKES.splice(i, 1);
+    for (const q of WAKES) { add(min(q.y, q.ty) - 60, () => road2(g, q, now)); add(q.ty + 4, () => bowWave(g, q, now)); add(q.ty + 6, () => wake(g, q, now)); }
+  }
+
   // ================= where the hands are, and when a blow lets go =================
   const SEEN = new WeakMap(); // pirate -> the blow last answered
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'bakotsu' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoz') { grave(p, m, s, o, fx, now, me, W); return false; }
+    if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoc') return herd(ctx, p, m, now, me);
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakox') { ride(p, m, s, o, fx, now, me, W); return false; }
     if (!on || p.state !== 'attack' || !m || !(/^cast:bakom/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
@@ -517,20 +694,21 @@
     for (const M of MARKS) add(M.t.y + 66, () => struck(g, M, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; CUTS.length = 0; };
-  const reset = (p) => { solid(p); RUNS.delete(p); RIDES.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; HERDS.clear(); WAKES.length = 0; CUTS.length = 0; };
+  const reset = (p) => { solid(p); RUNS.delete(p); RIDES.delete(p); HERDS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
     id: 'bakotsu',
     fruit: {
       name: 'Uma Uma no Mi, Model: Bakotsu', type: 'Mythical Zoan', rarity: 'legendary', color: '#e6dcc2', dark: '#4a3a4e', role: 'Speed and a killing cold', off: true,
       moves: [K.move('Grave Cut', 'You go past one enemy faster than it can see, with the speed of the dead horse. A beat later the cut opens and the cold stops them where they stand.', 'bakoz', 230, [.34, .16, .42], 24, 70, 8, { parts: 'bakocut', short: 'Grave Cut', icon: 'bako_cut', knock: 30, radius: 0 }),
-        K.move('Bone Gallop', 'You gallop from one enemy to the next, cutting each as you pass. Nothing seems to happen. Then every cut opens at once and the cold takes them all.', 'bakox', 260, [.4, .11, .5], 32, 100, 13, { parts: 'bakogallop', short: 'Gallop', icon: 'bako_gallop', knock: 30, radius: 0 })], passive: 'The cold of the dead horse follows your blows, and the fourth one freezes.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',
+        K.move('Bone Gallop', 'You gallop from one enemy to the next, cutting each as you pass. Nothing seems to happen. Then every cut opens at once and the cold takes them all.', 'bakox', 260, [.4, .11, .5], 32, 100, 13, { parts: 'bakogallop', short: 'Gallop', icon: 'bako_gallop', knock: 30, radius: 0 }),
+        K.move('Underworld Stampede', 'Bones fly to you from everywhere and you are the dead horse. It rears, screams, and tramples everything in a wide straight road, leaving it frozen.', 'bakoc', 480, [.75, .9, .7], 46, 140, 22, { parts: 'bakostampede', short: 'Stampede', icon: 'bako_stampede', knock: 160, radius: 0 })], passive: 'The cold of the dead horse follows your blows, and the fourth one freezes.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',
     },
-    icons: { bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
+    icons: { bako_stampede: ['....ss...', '...sSSs..', '..sSsSSs.', '..sSSSSSs', '.sSSs.sSs', '.sSSs..s.', 'sSSs.....', 'sSSs.....', 'sSs......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0], under: (g, now, W) => dim(g, now, W), over: (g, now, W) => impact(g, now, W), reset, leave: clear,
+    casts, attack, veto, hit, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': stampede }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => impact(g, now, W), reset, leave: clear,
     style: 'Grave Hooves',
-    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS },
+    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, horse },
   });
 })();

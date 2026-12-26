@@ -20,3 +20,5 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - Z, Grave Cut (230 damage, 24 stamina, 8 s): 0.34 s of gathering, a 0.16 s flash past the locked or nearest enemy (180 reach; 140 with nobody there), untouchable while running. The cut opens 0.42 s after passing and freezes for 1.6 s. One enemy only.
 - Nick, 2026-12-26: no horse figure in Grave Cut (the skull, the galloping skeleton and the head in the impact frame were removed). Hoofprints and the trail of ghost fire stay.
 - X, Bone Gallop (260 damage, 32 stamina, 13 s): 0.4 s of hoofbeats, then from one enemy to the next (up to 6 within 200; 0.11 s each; 160 straight ahead with nobody there), untouchable while running. 0.46 s after the last, every cut opens together and freezes for 1.6 s. No horse figure. Grave Cut approved by Nick 2026-12-26.
+- X approved by Nick ("sick", 2026-12-26).
+- C, Underworld Stampede (480 damage, 46 stamina, 22 s): 0.75 s in which bones fly in and the pirate rises as the giant skeleton horse, then a 0.9 s charge of 290 px (44 to each side), untouchable, freezing for 1.6 s. The horse is drawn from the side only (turned left or right).
