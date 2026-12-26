@@ -23,3 +23,4 @@
 - Admiral (solo test): Gamma Knife cuts her, Amputate costs her balance and does not hold her.
 - Built, waiting for Nick: the mastery sheet on the character page (ROOM cuts, MES, the passive; the mastery line now shows for Ope too). Mastery shortens MES like the other techniques.
 - 2026-12-26: `test_fruits.js compare` against main: every fruit identical. Online guest tests include the passive.
+- 2026-12-26, Nick: Ope drops in the normal game (`off` removed). Chest: the common 1% fruit roll, legendary weight like Gura and Seiryu. Marine Captain: 1% for a fruit, one of five.
