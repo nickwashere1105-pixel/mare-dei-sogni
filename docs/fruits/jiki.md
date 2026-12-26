@@ -13,5 +13,5 @@
 - Z Repel: a fan of thrown metal that pushes back.
 - X Punk Gibson: a dark gunmetal arm that swipes across and carries weak enemies with it.
 - C Damned Punk: a blaster clamped on the arm, one straight ray that bites six times (460 in all, 22 s).
-- Passive, scrap armour: up to 5 plates from crates, barrels, stacks and armed enemies. Each takes 3% off a hit and adds 2% to Z, X and C. A hit that is not parried or blocked knocks one off; unused plates drop after 25 s.
+- Passive, scrap armour: up to 5 pieces, hovering in a ring behind the pirate, from crates, barrels, stacks and armed enemies. Each takes 3% off a hit and adds 2% to Z, X and C. A hit that is not parried or blocked knocks one off; unused plates drop after 25 s.
 - Not yet tested: the friend's view online.
