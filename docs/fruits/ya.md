@@ -1,0 +1,10 @@
+# Ya Ya no Mi (arrows, an original fruit)
+
+**Files:** `fruit-ya.js`, `tools/test_ya.js`. Number 17. **Register with** `fruit:`. Stays `off: true` until finished.
+
+**Identity:** arrows that grow out of the body. Mid range, control; weak up close against fast enemies while drawing.
+**Plan (waits for Nick's yes move by move):** M1; Z Snare Shaft (wrap and squeeze); X Turnabout (giant arrow that sends shots back and shoves); C Thousand Fletchings (marked ground, arrow rain, one great arrow); passives: a shot now and then bends away, a bound enemy takes a bit more from the next arrow.
+
+## Built
+- M1 bare hands: dart, dart, thick shaft point-blank, great bolt that pierces. With a weapon: its own blows, every fourth looses an arrow (60% of the blow).
+- Not yet: online check, frame time. While `moves` is empty, eating the fruit through `eatFruit` fails in `game.js`; it ends once Z exists.
