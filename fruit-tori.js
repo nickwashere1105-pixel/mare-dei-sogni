@@ -773,7 +773,7 @@
     const dir = n === 3 && q > 1 && q < 1.9 ? [3, 0, 1, 2][floor((q - 1) / .225) % 4] : o.dir, flat = n === 4 && q > 1.2 && q < 1.8 ? .26 * sin((q - 1.2) / .6 * PI) : 0;
     const c = n || F.ghosts.length ? F.cv || (F.cv = canvas()) : null, c2 = c && c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
     if (c) { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy); }
-    hybrid(c2 || g, p, s, { ...o, dir }, m, now, { u, h, up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true, fire: true, forward: n >= 3 && q > .9 && q < 2.4 });
+    hybrid(c2 || g, p, s, { ...o, dir }, m, now, { u, h, up: flap(0), flap, calm: true, size: n >= 3 ? .92 : .68, pale: true, legs, hold: true, fire: true, forward: n >= 3 && q > .9 && q < 2.4 });
     if (!c) return;
     // where he was a moment ago he can still be seen
     const here = { x: p.x, y: p.y, h, turn, sx: 1 + flat, sy: 1 - flat, ox, oy, t: now }, was = g.globalAlpha;

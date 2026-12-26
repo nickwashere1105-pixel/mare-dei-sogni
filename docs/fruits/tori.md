@@ -34,3 +34,5 @@ G blows (Nick 20:40Z): low crescent, back flip with a rising crescent, whirl wit
 G strike effects (Nick 20:43Z): crescents with a white-hot heart and chasing arcs, sparks, stars, shockwaves, an eruption with gold cracks, a burst on each enemy struck. About 3 ms of drawing at its heaviest.
 G effects use the wings' own blues and golds (Nick 20:47Z).
 G fourth blow (Nick 20:55Z): no effects at all, not even a crack.
+
+G wings (Nick 22:39Z): about a fifth smaller, in the hover and in every blow.
