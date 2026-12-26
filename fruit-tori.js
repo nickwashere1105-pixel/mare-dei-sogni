@@ -353,12 +353,40 @@
     R.lay(g, BLUE.d);
     if (k < .95) { const S = A.sheet(), fade = clamp((k - .75) / .2, 0, 1); for (const arm of [0, PI]) for (let i = 0; i < 22; i++) { const back = i / 22, b = arm + (now - q.t0) / 95 - back * 2.6, r = (34 + 70 * ease(k * 3)) * (1 - back * .25), x = q.x + cos(b) * r, y = q.y + sin(b) * r * .62; if (rnd(i + arm) > fade) A.feather(S, x, y, atan2(cos(b) * .62, -sin(b)) + PI, 17 * (1 - back) + 5, 8 * (1 - back) + 2.5, [back < .3 ? A.C.light : back < .65 ? A.C.cyan : A.C.blue, A.C.white, 0]); } S.lay(g, A.C.deep); }
   }
-  // the fire that heals: little flames climbing round a pirate for as long as it does
-  function mend(g, M, now) {
-    const A = window.TORIART, t = (now - M.t0) / 1000; if (t >= 4) return; const q = M.q, S = A.sheet(), fade = clamp((t - 3.3) / .7, 0, 1);
-    const spin = t * 4; for (let i = 0; i < 40; i++) { const b = i / 40 * PI * 2 + spin; if (i % 10 < 7 && rnd(i + 90) >= fade) S.disc(q.x + cos(b) * 20, q.y + sin(b) * 9, 2.2, 1.8, i % 10 < 2 ? A.C.white : A.C.cyan); }
-    for (let i = 0; i < 14; i++) { const v = (t * .9 + rnd(i)) % 1, x = q.x + sin(v * 6 + i * 2.2) * (19 - 8 * v), y = q.y - 2 - 56 * v; if (rnd(i + 40) < fade) continue; S.band([[x, y + 9], [x + sin(t * 9 + i) * 2, y], [x, y - 8 * (1 - v) - 3]], [1, 6.5 * (1 - v) + 2, .8], i % 3 ? A.C.cyan : A.C.gold, i % 3 ? A.C.blue : A.C.goldD); }
-    S.lay(g, null);
+  // the healing aura, on everyone it heals for as long as it does: a circle of fire underfoot, a mantle of blue flame round the body,
+  // and lights rising through it. Three layers, so that the pirate stands inside it
+  const auraK = (M, now) => { const t = (now - M.t0) / 1000; return { t, q: M.q, in: ease(t * 3), out: clamp((t - 3.3) / .7, 0, 1) }; };
+  function auraFloor(g, M, now) {
+    const { t, q, in: a, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, was = g.globalAlpha, X = q.x, Y = q.y - 1, R = 46 * a * (1 - out * .4) + 2 * sin(t * 7);
+    for (const [r, alpha, col] of [[1, .24, A.C.cyan], [.68, .26, A.C.light], [.36, .4, A.C.white]]) { g.globalAlpha = was * alpha * (1 - out); g.fillStyle = col; g.beginPath(); g.ellipse(X, Y, R * r, R * r * .46, 0, 0, PI * 2); g.fill(); }
+    g.globalAlpha = was * (1 - out);
+    const S = A.sheet();
+    for (let i = 0; i < 64; i++) { const b = i / 64 * PI * 2; if (i % 16 < 13) S.disc(X + cos(b + t * 1.6) * R, Y + sin(b + t * 1.6) * R * .46, 2, 1.6, i % 16 < 3 ? A.C.white : A.C.cyan); }
+    for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2 - t * 1.2, x = X + cos(b) * R * .8, y = Y + sin(b) * R * .8 * .46; A.feather(S, x, y, atan2(cos(b) * .46, -sin(b)), 13 * a, 6, [A.C.light, A.C.white, 0]); }
+    // a ring goes out from his feet each second: the heartbeat of it
+    const beat = t % 1; if (beat < .6) { const r = R * (.3 + 1.2 * beat / .6); for (let i = 0; i < 56; i++) { const b = i / 56 * PI * 2; if (rnd(i + floor(t)) < beat * 1.3 - .2) continue; S.disc(X + cos(b) * r, Y + sin(b) * r * .46, 2.4 * (1 - beat) + .8, 1.8 * (1 - beat) + .6, A.C.light); } }
+    S.lay(g, null); g.globalAlpha = was;
+  }
+  function auraBack(g, M, now) {
+    const { t, q, in: a, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, was = g.globalAlpha, X = q.x, Y = q.y, H = 66 * a;
+    // a soft shaft of light, then tongues of fire licking up all round him
+    for (const [w, h, alpha] of [[26, 1.5, .16], [18, 1.2, .2], [11, .95, .26]]) { g.globalAlpha = was * alpha * (1 - out) * (.85 + .15 * sin(t * 9)); g.fillStyle = '#8ff0ff'; g.beginPath(); g.moveTo(X - w, Y); g.quadraticCurveTo(X - w * 1.25, Y - H * h * .6, X, Y - H * h); g.quadraticCurveTo(X + w * 1.25, Y - H * h * .6, X + w, Y); g.closePath(); g.fill(); }
+    g.globalAlpha = was * .9 * (1 - out);
+    const S = A.sheet();
+    for (let i = 0; i < 13; i++) {
+      const v = i / 12 * 2 - 1, x = X + v * 19, base = Y - 2 + (1 - abs(v)) * 2, h = H * (1 - v * v * .62) * (.72 + .28 * sin(t * 11 + i * 2.3)), sway = sin(t * 8 + i * 1.7) * 4 + v * 5;
+      S.band([[x, base], [x + sway * .7, base - h * .5], [x + sway * .2, base - h]], [9, 6, 1], abs(v) > .55 ? A.C.blue : A.C.cyan, abs(v) > .55 ? A.C.deep : A.C.blue);
+      S.band([[x, base], [x + sway * .5, base - h * .42]], [4, 1], A.C.light);
+    }
+    S.lay(g, null); g.globalAlpha = was;
+  }
+  function auraFront(g, M, now) {
+    const { t, q, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, S = A.sheet();
+    for (let i = 0; i < 9; i++) { const v = (t * .85 + rnd(i)) % 1, x = q.x + (rnd(i + 5) < .5 ? -1 : 1) * (14 + 20 * rnd(i + 11)) + sin(t * 4 + i) * 3, y = q.y - 4 - 68 * v, k = (1 - v) * 3.4 + 2; if (rnd(i + 40) < out) continue;
+      if (i % 3) { S.band([[x - k, y], [x + k, y]], [2.6, 2.6], A.C.white, A.C.cyan); S.band([[x, y - k], [x, y + k]], [2.6, 2.6], A.C.white, A.C.cyan); } else A.feather(S, x, y + 5, -PI / 2 + sin(t * 3 + i) * .5, k * 2.6, k * 1.2, [A.C.gold, A.C.goldL, 0]); }
+    // two threads of light winding up round him
+    for (const e of [0, PI]) for (let i = 0; i < 14; i++) { const v = (t * .7 + i * .022) % 1, b = v * PI * 5 + e; if (sin(b) < 0 || rnd(i + 60) < out) continue; S.disc(q.x + cos(b) * (22 - 8 * v), q.y - 2 - 26 * v + sin(b) * 5, 1 + i * .14, 1 + i * .12, i > 10 ? A.C.white : A.C.light); }
+    S.lay(g, A.C.blue);
   }
   function pyreThings(add, g, now) {
     for (const [p, B] of PYRES) if (p.state !== 'attack' || p.move !== B.m || now - B.seen > 200) PYRES.delete(p);
@@ -367,7 +395,7 @@
     old(SPLASH, 340); old(WAVES, 1400); old(MEND, 4000);
     for (const q of SPLASH) add(q.y + 4, () => splash(g, q, now));
     for (const q of WAVES) add(q.y - 30, () => wave(g, q, now));
-    for (const q of MEND) add(q.q.y + 3, () => mend(g, q, now));
+    for (const q of MEND) { add(q.q.y - 34, () => auraFloor(g, q, now)); add(q.q.y - 14, () => auraBack(g, q, now)); add(q.q.y + 3, () => auraFront(g, q, now)); }
   }
   const pyreClear = () => { PYRES.clear(); for (const L of [DROPS, SPLASH, WAVES, MEND]) L.length = 0; };
   // the moment it goes off: enemies round him are thrown back (its owner's machine says who), and everybody hears it
@@ -452,6 +480,6 @@
     casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand'; },
     tick: (p, dt, W) => { if (p.trFly && !(p.state === 'attack' && p.move && p.move.parts === 'toribrand')) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
     reset: (p) => { down(p); ACT.delete(p); BRANDS.delete(p); SHOTS.length = 0; }, leave: clear,
-    _: { BURSTS, SHOTS, FLY },
+    _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();
