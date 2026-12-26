@@ -186,6 +186,55 @@
     if (t < X.shut) debris(g, f.x, f.y, t, rx * 1.5, X.ry / X.rx);
     for (let i = 0; i < 9; i++) { const u = (t * 1.1 + rnd(i)) % 1, x = f.x + (rnd(i + 3) - .5) * rx * 1.4, y = f.y + (rnd(i + 7) - .5) * ry * 1.2; if (t > OPEN && t < X.shut) disc(g, x, y - u * 22, max(1, round(4 * (1 - u))), BLACK); } // drops that leave it and fall back
   }
+  // --- more of it (Nick): the light goes down, the ground cracks, purple lightning, pillars round the rim, rocks in orbit, and a blast when it shuts ---
+  const AFTER = .75;
+  function dusk(g, W) {
+    let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
+    if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 656, 376);
+  }
+  function bolt(g, x0, y0, x1, y1, sd) {
+    const P = []; for (let i = 0; i <= 5; i++) { const u = i / 5, k = i % 5 ? 14 : 0; P.push([x0 + (x1 - x0) * u + (rnd(sd + i * 3) - .5) * k, y0 + (y1 - y0) * u + (rnd(sd + i * 5) - .5) * k]); }
+    for (const [dy, c] of [[2, EDGE[0]], [0, EDGE[2]]]) for (let i = 0; i < 5; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], n = max(1, round(hypot(bx - ax, by - ay) / 2)); for (let j = 0; j <= n; j++) B(g, ax + (bx - ax) * j / n, ay + (by - ay) * j / n + dy, 1, 1, c); }
+  }
+  // cracks that run out from the pool into the ground, lit from below
+  function cracks(g, f) {
+    const grow = clamp(f.t / .25, 0, 1); if (f.t > X.shut + .55 && (round(f.t * 30) & 1)) return;
+    for (let j = 0; j < 11; j++) { const a = j * PI * 2 / 11 + rnd(j) * .4; let lx = f.x + cos(a) * X.rx * .9, ly = f.y + sin(a) * X.ry * .9;
+      for (let k = 1; k <= 5; k++) { const u = 1 + k / 5 * (.35 + .35 * rnd(j + 3)) * grow, x = f.x + cos(a) * X.rx * u + (rnd(j * 9 + k) - .5) * 9, y = f.y + sin(a) * X.ry * u + (rnd(j * 5 + k) - .5) * 6; for (let i = 0; i < 4; i++) { const cx = lx + (x - lx) * i / 4, cy = ly + (y - ly) * i / 4; B(g, cx, cy, k < 3 ? 2 : 1, 1); if (k < 4 && f.t < X.shut) B(g, cx, cy + 2, 1, 1, (k + round(f.t * 14)) % 4 ? EDGE[0] : EDGE[1]); } lx = x; ly = y; } }
+  }
+  // pillars of black that rise round the rim and bend in over the middle. half = -1 behind the bodies, 1 in front (short, so nobody is hidden)
+  function pillars(g, f, half) {
+    const up = clamp((f.t - .12) / .25, 0, 1) * (1 - clamp((f.t - X.shut + .06) / .14, 0, 1)); if (up <= 0) return;
+    for (let i = 0; i < 10; i++) {
+      const a = i * PI / 5 + .3; if ((sin(a) > .2 ? 1 : -1) !== half) continue;
+      const x = f.x + cos(a) * X.rx, y = f.y + sin(a) * X.ry, H = (half < 0 ? 46 + 18 * rnd(i) : 16) * up, L = [];
+      for (let j = 0; j <= 10; j++) { const v = j / 10; L.push([x - cos(a) * 30 * v * v + sin(f.t * 9 + i * 2 + v * 5) * 4 * v, y - H * sin(v * PI * .62), max(1, round(6 * (1 - v) * up + 1))]); }
+      ink(g, dense(L));
+      for (let k = 0; k < 3; k++) { const u = (f.t * 1.4 + k / 3 + rnd(i)) % 1, q = L[Math.floor(u * 10)]; B(g, q[0] + (k - 1) * 6, q[1] - 6 - u * 8, 1, 1, EDGE[2]); }
+    }
+  }
+  function storm(g, f) {
+    if (f.t < OPEN || f.t > X.shut) return; const beat = round(f.t * 12);
+    for (let i = 0; i < 3; i++) { const a = rnd(beat * 3 + i) * PI * 2, b = a + .6 + rnd(beat + i) * .7; bolt(g, f.x + cos(a) * X.rx, f.y + sin(a) * X.ry, f.x + cos(b) * X.rx * .55, f.y + sin(b) * X.ry * .55 - 16 * rnd(beat + i + 2), beat * 7 + i); }
+    // rocks torn loose circle it, lower and faster as the end comes
+    const k = clamp(f.t / X.shut, 0, 1);
+    for (let i = 0; i < 12; i++) { const a = i * PI / 6 + f.t * (2 + 4 * k * k), R = 1.14 - .5 * k * k, x = f.x + cos(a) * X.rx * R, y = f.y + sin(a) * X.ry * R - (30 + 14 * sin(i * 2 + f.t * 5)) * (1 - .6 * k); B(g, x - 2, y, 4, 2); B(g, x, y - 2, 2, 4); B(g, x, y, 1, 1, '#6a5a78'); }
+  }
+  // the opening: a ring rushes out and light is flung up
+  function burst(g, f) {
+    if (f.t > .36) return; const u = f.t / .36, e = 1 - (1 - u) ** 2;
+    for (const [m, c, w] of [[1 + .7 * e, EDGE[2], 2], [1 + .45 * e, EDGE[1], 1]]) for (let i = 0; i < 90; i++) { if (u > .55 && i % 2) continue; const a = i / 90 * PI * 2; B(g, f.x + cos(a) * X.rx * m, f.y + sin(a) * X.ry * m, w, 1, c); }
+    for (let i = 0; i < 16; i++) { const x = f.x + (rnd(i) - .5) * X.rx * 1.7, y = f.y + (rnd(i + 5) - .5) * X.ry * 1.4 - 46 * e * (.5 + rnd(i + 2)); B(g, x, y, 1, round(6 * (1 - u)) + 1, i % 3 ? EDGE[1] : EDGE[2]); }
+  }
+  // when it shuts: a column of black punches up, two rings roll out, lightning and rubble
+  function blast(g, f) {
+    const t = f.t - X.shut; if (t < 0 || t > AFTER) return;
+    if (t < .42) { const up = sin(min(1, t / .1) * PI / 2), thin = 1 - clamp((t - .16) / .26, 0, 1), w = round(18 * thin), H = 190 * up; if (w > 2) { for (const [more, c] of [[4, EDGE[0]], [2, EDGE[1]], [0, BLACK]]) for (let h = 0; h < H; h += 2) { const r = round((w * (1 - .8 * h / 190) + sin(h * .11 - t * 50) * 4) / 2) * 2; if (r + more > 0) B(g, f.x - r - more, f.y - h, r + more, 1, c); } for (let i = 0; i < 12; i++) { const h = (t * 420 + rnd(i) * 190) % 190; B(g, f.x + (rnd(i + 3) - .5) * w * 3.2, f.y - h, 1, 5, i % 2 ? EDGE[1] : EDGE[2]); } } }
+    const u = t / .55; if (u < 1) { const e = 1 - (1 - u) ** 2; for (const [m, c, w] of [[.3 + 1.7 * e, EDGE[2], 3], [.2 + 1.3 * e, EDGE[1], 2], [.1 + 1.1 * e, BLACK, 2]]) for (let i = 0; i < 130; i++) { if (u > .6 && i % 2) continue; const a = i / 130 * PI * 2; B(g, f.x + cos(a) * X.rx * m, f.y + sin(a) * X.ry * m, u < .4 ? w : 1, u < .4 ? 2 : 1, c); } }
+    if (t < .3) for (let i = 0; i < 7; i++) { const a = i * PI * 2 / 7 + rnd(i), beat = round(t * 24); bolt(g, f.x, f.y - 20, f.x + cos(a) * X.rx * 1.3, f.y - 20 + sin(a) * X.ry * 1.6, beat * 11 + i); }
+    for (let i = 0; i < 26; i++) { const v = t / (.5 + .25 * rnd(i)); if (v >= 1) continue; const a = i * 2.4, R = .2 + 1.3 * v, x = f.x + cos(a) * X.rx * R, y = f.y + sin(a) * X.ry * R - sin(v * PI) * (20 + 60 * rnd(i + 2)); if (i % 3) disc(g, x, y, max(2, round(5 * (1 - v))), BLACK); else { B(g, x - 2, y, 4, 3); B(g, x, y, 2, 1, '#6a5a78'); } }
+  }
+
   // over whoever stands in it: black up to the ankles, climbing
   function sunk(g, f, W) {
     if (f.t < OPEN || f.t >= X.shut) return;
@@ -269,8 +318,8 @@
     drink(W, dt);
     for (let i = POOLS.length - 1; i >= 0; i--) {
       const f = POOLS[i], was = f.t; f.t += dt;
-      if (was < X.shut && f.t >= X.shut) { LAND.push({ x: f.x, y: f.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(f.x - W.player.x, f.y - W.player.y) < 340) { W.noise(.6, .26, 130); W.noise(.3, .14, 1800); W.tone(42, .9, 'sine', .27, -16); W.shake(10); if (f.mine) W.freeze(.09); } }
-      if (f.t > X.shut + .2) POOLS.splice(i, 1);
+      if (was < X.shut && f.t >= X.shut) { LAND.push({ x: f.x, y: f.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(f.x - W.player.x, f.y - W.player.y) < 340) { W.noise(.6, .26, 130); W.noise(.3, .14, 1800); W.tone(42, .9, 'sine', .27, -16); W.shake(14); W.noise(1.1, .16, 70); W.tone(150, .5, 'sawtooth', .08, -120); if (f.mine) W.freeze(.12); } }
+      if (f.t > X.shut + AFTER) POOLS.splice(i, 1);
     }
     // Z: heard when the hole opens, seen and heard again when it crushes
     for (const p of [W.player, ...W.mates.values()]) {
@@ -284,12 +333,12 @@
   // below the bodies: the hole in the ground
   function under(g, now, W) {
     const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length) return;
-    paint(g, (P) => { for (const f of POOLS) pool(P, f); for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
+    dusk(g, W); paint(g, (P) => { for (const f of POOLS) { cracks(P, f); pool(P, f); pillars(P, f, -1); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
     const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length) return;
-    paint(g, (P) => { for (const f of POOLS) sunk(P, f, W); for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    paint(g, (P) => { for (const f of POOLS) { sunk(P, f, W); pillars(P, f, 1); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
   const reset = () => { FIELDS.length = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; reset(); };
 
