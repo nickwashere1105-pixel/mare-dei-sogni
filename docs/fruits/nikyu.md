@@ -1,0 +1,19 @@
+# Nikyu Nikyu no Mi (Paw-Paw)
+
+**Files:** `fruit-nikyu.js`, `tools/test_nikyu.js` (to come). Number 12 in `fruits.js`. `off: true` until finished.
+
+Asked by Nick 2026-12-26: repels, deflects, launches, compressed air. Mobility and counters.
+
+## Plan (approved by Nick)
+- M1: three palm strikes and a double palm that throws back.
+- Z, Repel: a raised palm bounces attacks back; with nothing to bounce it fires a paw blast.
+- X, Paw Launch: the pirate shoots through the enemies.
+- C, Ursus Shock: a giant ball of air squeezed tiny, then it bursts.
+- Passive: the dodge goes 15% further.
+
+Each move is shown to Nick as a film before the next.
+
+## Built
+- M1 (bare hands). With a weapon, every fourth blow lets out a paw of air (30% more damage, double knockback).
+
+Not yet tested: the friend's view online.
