@@ -219,16 +219,7 @@ window.NEKO = (() => {
     for (const side of [1, -1]) sweep(huge ? [[4, side * 11, 68], [52, side * 9, 38], [34, side * 8, -4]] : [[0, side * 18, 52], [46, 0, 24], [18, -side * 22, -2]], k, huge ? 10 : 8, side > 0);
     boom(g, { X: R.X + c * 26 * Z, Y: R.Y + s * 20 * Z }, st.a, (T - BA.last - .08) / .42, pal, Z * 1.2); }
 
-  // the maw: two gums and their fangs that come from above and below and shut on the prey
-  function maw(g, x, y, k, Z) { if (k <= 0 || k >= 1) return; const shut = clamp(k / .26, 0, 1), c = shut * shut, open = k > .6 ? (k - .6) / .4 : 0, gap = (34 * (1 - c) + 1 + open * 10) * Z, W = 34 * Z, was = g.globalAlpha;
-    const bar = (col, X, Y, w, h) => { g.fillStyle = col; g.fillRect(Math.round((x + X - w / 2) / 2) * 2, Math.round((y + Y) / 2) * 2, Math.max(2, Math.round(w / 2) * 2), h); }; g.globalAlpha = 1 - open;
-    for (const s of [-1, 1]) { const root = s * (gap + 16 * Z), bend = (X) => -s * (X / W) * (X / W) * 14 * Z;
-      for (const [tx, len, wide] of [[-27, 9, 8], [-17, 24, 11], [-7, 8, 7], [0, 9, 7], [7, 8, 7], [17, 24, 11], [27, 9, 8]]) { const L = (s < 0 ? len : len * .82) * Z, base = root + bend(tx * Z), X = tx * Z + (s > 0 && Math.abs(tx) === 17 ? -Math.sign(tx) * 4 * Z : 0);
-        for (const [col, grow, top] of [['#4a0806', 4, 2], ['#f4dfb4', 0, 0], ['#ffffff', -1, 0]]) for (let d = 0; d < L + top; d += 2) { const w = wide * Z * (1 - Math.pow(Math.min(1, d / L), 1.6)) + grow; if (grow < 0) { if (d < L * .8) bar(col, X - w * .2, base - s * d, Math.max(2, w * .4), 2); } else if (w > 0) bar(col, X, base - s * d, w + 1, 2); } }
-      for (let X = -W; X <= W; X += 2) { const base = root + bend(X); bar('#4a0806', X, base + (s > 0 ? 0 : -10), 2, 10); bar('#d8401a', X, base + (s > 0 ? 2 : -6), 2, 4); bar('#8e1a10', X, base + (s > 0 ? 6 : -8), 2, 2); } }
-    g.globalAlpha = was; }
-
-  // the bite: the first blow, then the air is sucked into the jaws, huge fangs shut in a burst of light, and in the hybrid the prey is thrown down hard
+  // the bite: the first blow, then the air is sucked to one point and bursts in light as the bite lands, and in the hybrid the prey is thrown down hard
   function biteFx(g, st, R, S, pal, o) { const { t, wu } = st, T = t - wu, c = Math.cos(st.a), s = Math.sin(st.a), huge = o.huge, Z = S * (huge ? 1.2 : 1), at3 = (f, r, z) => { const w = R.W(f, r, z); return [R.X + w[0], R.Y + w[1]]; }, mid = at3(0, 0, 22);
     const sweep = (p, k, th, big) => { const P = p.map(([f, r, z]) => at3(f * (huge ? 1.15 : 1), r, z)); fury(g, (u) => [(1 - u) * (1 - u) * P[0][0] + 2 * u * (1 - u) * P[1][0] + u * u * P[2][0], (1 - u) * (1 - u) * P[0][1] + 2 * u * (1 - u) * P[1][1] + u * u * P[2][1]], k, pal, mid[0], mid[1], th * S, big); };
     const ring = (x, y, q, r0, r1, flat) => { if (q <= 0 || q >= 1) return; const r = (r0 + out(q) * (r1 - r0)) * Z, n = Math.ceil(r * 3); for (let i = 0; i < n; i++) { const b = i / n * PI * 2; if (q > .6 && i % 4 < 2) continue; dot(g, x + Math.cos(b) * r, y + Math.sin(b) * r * flat, q < .3 ? '#ffffff' : q < .65 ? pal[1] : '#d8401a', q < .5 ? 4 : 2); } };
@@ -239,7 +230,6 @@ window.NEKO = (() => {
     if (T > o.one + .14 && T < o.snap) pull(bx, by, clamp((T - o.one - .14) / Math.max(.1, o.snap - o.one - .14), 0, 1), huge ? 22 : 16, 64);
     const q = (T - o.snap) / .36; if (q > 0 && q < 1) { if (q < .3) { const n = huge ? 20 : 14; for (let i = 0; i < n; i++) { const b = i / n * PI * 2 + .2, d0 = (16 + q * 80) * Z, len = (18 + rnd(i) * 34) * Z * (1 - q * 2.2); for (let j = 0; j < len; j += 2) dot(g, bx + Math.cos(b) * (d0 + j), by + Math.sin(b) * (d0 + j) * .8, j < len * .5 ? '#ffffff' : i % 2 ? pal[1] : '#d8401a', j < len * .6 ? 4 : 2); } }
       ring(bx, by, q, 10, 62, .8); ring(bx, by, q * 1.4 - .25, 8, 44, .8); if (q < .16) glint(g, bx, by, Math.round(36 * Z * (1 - q * 3)), '#ffe27a'); }
-    maw(g, bx, by, (T - o.snap + .1) / .5, Z);
     if (o.toss != null) { const k = (T - o.toss) / .36; if (k > 0) { sweep([[-8, 14, 66], [58, 2, 40], [40, -10, -4]], k, 10, true); boom(g, R, st.a, (T - o.toss - .04) / .46, pal, Z * 1.6); boom(g, { X: R.X + c * 24 * Z, Y: R.Y + s * 18 * Z }, st.a, (T - o.toss - .12) / .42, pal, Z * 1.1); } } }
 
   // ================= the rules of the abilities (only for your own pirate) =================
@@ -254,5 +244,5 @@ window.NEKO = (() => {
     if (m.parts === 'nbite') { once('low', () => g.growl(2)); if (p.t < m.wu * .68) { m.tg = aim(R.range, 1.4); return; } if (p.t < m.wu) { once('dash', () => { g.dust(p.x, p.y, 8); g.leapSnd(); }); const t = m.tg, [a, b] = c(), v = R.dash / (m.wu * .32) * dt; if (!t || Math.hypot(t.x - p.x, t.y - p.y) > t.r + 21) g.walk(p, a * v, b * v); return; }
       if (T >= BI.one + .03) once('one', () => { m.one = front(R.reach, .8, { m: R.first, stag: R.firstStag, knock: 3 }, 'body'); g.thump(); }); if (T >= BI.two - .16) once('wind', () => g.growl(0)); if (T >= BI.two + .09) once('two', () => { let best = null, bd = 1e9; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y), q = Math.abs(turn(Math.atan2(t.y - p.y, t.x - p.x) - p.face)); if (d < (R.reach + 6) * S + t.r && q < .85 && d < bd) { bd = d; best = t; } } g.snapJaw(); if (best) { const weak = best.state === 'stagger' || best.state === 'parried'; g.hit(best, { ...m, m: weak ? R.weak : 1 }, p.face); g.clawHit(best, p.face, 'bite'); if (weak) g.say(best, 'EXECUTED'); g.momentum(10); m.n = (m.n || 0) + 1; } }); }
   }
-  return { marks, fury, blast, boom, pounceFx, barrageFx, biteFx, maw, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
+  return { marks, fury, blast, boom, pounceFx, barrageFx, biteFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
 })();
