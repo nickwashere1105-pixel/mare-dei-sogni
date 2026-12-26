@@ -63,27 +63,27 @@
 
   // C, Birdcage: a cage of strings comes down, shrinks, and cuts everybody inside, again and again. It stands by itself once it has landed
   // slices: when (seconds after it lands), damage, stagger. The last one is the crush
-  const CAGE = { r0: 112, r1: 34, life: 1.8, flat: .62, pull: 120, slices: [[0, 70, 30], [.35, 45, 12], [.7, 45, 12], [1.05, 45, 12], [1.4, 45, 12], [1.8, 150, 50]] };
-  const birdcage = window.FRUITKIT.move('Birdcage', 'A great cage of strings drops on your enemy, with whatever you hold. It shrinks, drags everybody inside to the middle and slices them again and again, and you are free to fight meanwhile.', 'itocage', 70, [.55, .25, .35], 44, 30, 22, { parts: 'itocage', icon: 'ito_cage', knock: 1 });
+  const CAGE = { r0: 190, r1: 40, life: 2.2, flat: .62, pull: 120, after: .8, slices: [[0, 70, 30], [.3, 35, 9], [.6, 35, 9], [.9, 35, 9], [1.2, 35, 9], [1.5, 35, 9], [1.8, 35, 9], [2.2, 180, 50]] };
+  const birdcage = window.FRUITKIT.move('Birdcage', 'Your grand technique: an enormous cage of strings drops over the whole field, with whatever you hold. It shrinks, drags everybody inside to the middle and slices them again and again, and you are free to fight meanwhile.', 'itocage', 70, [.8, .25, .35], 48, 30, 24, { parts: 'itocage', icon: 'ito_cage', knock: 1 });
   const cageR = (t) => { const k = max(0, min(1, t / CAGE.life)); return CAGE.r0 - (CAGE.r0 - CAGE.r1) * k * k * (3 - 2 * k); };
   const within = (c, t, r) => hypot(t.x - c.x, (t.y - c.y) / CAGE.flat) <= r + t.r;
   const spotOf = (p, list) => { const t = aim(p, list); return t ? [t.x, t.y] : [p.x + cos(p.face) * 90, p.y + sin(p.face) * 90]; };
-  function drop(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const [x, y] = m.spot || spotOf(p, W.targets()); p.itoCage = { x, y, t: 0, n: 0, m }; }
+  function drop(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const [x, y] = m.spot || spotOf(p, W.targets()); p.itoCage = { x, y, t: 0, n: 0, m, caught: new Set() }; } // nobody who was once inside gets out: the next slice takes them again and drags them back
   function cageTick(p, dt, W) {
     const c = p.itoCage; if (!c) return; c.t += dt;
     while (c.n < CAGE.slices.length && c.t >= CAGE.slices[c.n][0]) {
       const [at, dmg, stag] = CAGE.slices[c.n], last = c.n === CAGE.slices.length - 1, r = cageR(at); c.n++;
       const slice = blow(W, c.m, dmg, { stag, cage: { x: c.x, y: c.y, r: last ? 0 : r } });
-      for (const t of W.targets()) if (t.alive !== false && within(c, t, r + 4)) W.damage(t, slice, atan2(c.y - t.y, c.x - t.x));
+      for (const t of W.targets()) if (t.alive !== false && (c.caught.has(t) || within(c, t, r + 4))) { c.caught.add(t); W.damage(t, slice, atan2(c.y - t.y, c.x - t.x)); }
     }
-    if (c.t >= CAGE.life + .5) p.itoCage = null;
+    if (c.t >= CAGE.life + CAGE.after) p.itoCage = null;
   }
   function reset(p) { p.itoCage = null; }
   // the cage of any pirate on this screen: your own from its state, a friend's from what travels with them
   function cageOf(q, W, now) {
     if (q === W.player) return q.itoCage || null;
     const f = q.fk; if (!Array.isArray(f) || f.length < 3) return null; if (q.itoFk !== f) { q.itoFk = f; q.itoAt = now; }
-    const t = f[2] + min(.3, (now - q.itoAt) / 1000); return t < CAGE.life + .5 ? { x: f[0], y: f[1], t } : null;
+    const t = f[2] + min(.3, (now - q.itoAt) / 1000); return t < CAGE.life + CAGE.after ? { x: f[0], y: f[1], t } : null;
   }
   const cagingOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itocage';
 
@@ -334,57 +334,93 @@
     for (let j = 0; j < 2; j++) for (let b = 0; b < 2 * PI; b += .22) dot(g, x + cos(b) * 12, y - 2 + j * 8 + sin(b) * 4, sin(b) > 0 ? C.white : C.rose);
   }
 
-  // Birdcage in pictures. Its bars rise from the ring on the ground and bend in to one knot at the top. The far bars are drawn behind the bodies, the near ones in front
-  function dome(g, x, y, r, down, turn, front) {
-    const N = 20, H = 62 + r * .7, apex = [x, y - H], flat = CAGE.flat;
+  // Birdcage in pictures: the grand one. The world goes dark, a knot is thrown high into the sky, thick bars of thread slam down round a whole field one after another,
+  // great blades cross it again and again, and it ends as a pillar of light and two cuts across the whole screen. Far bars behind the bodies, near ones in front
+  const topOf = (r) => 40 + r * .6;
+  function knot(g, x, y, r) { for (let j = -r; j <= r; j += 2) for (let i = -r; i <= r; i += 2) { const d = i * i + j * j; if (d > r * r + 2) continue; const band = (i + j * 2 + 400) % 10 < 3 || (i * 2 - j + 400) % 12 < 2; dot(g, x + i, y + j, d > (r - 2) * (r - 2) ? C.dark : band ? C.rose : d < r * r * .25 ? C.white : C.pale); } }
+  // a great blade of light from one end to the other: pointed at both ends, white inside, pink round it, a dark edge underneath
+  function blade(g, x0, y0, x1, y1, w) {
+    const len = hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len, nx = -uy, ny = ux;
+    for (let d = 0; d <= len; d += 2) { const half = w * sin(d / len * PI); for (let o = -half - 2; o <= half + 1; o += 2) { const e = Math.abs(o) / (half || 1); dot(g, x0 + ux * d + nx * o, y0 + uy * d + ny * o, o < -half ? C.dark : e < .35 ? C.white : e < .65 ? C.pale : C.rose); } }
+  }
+  const veil = (g, x, y, c) => { g.fillStyle = c; g.fillRect(floor(x - 1100), floor(y - 800), 2200, 1600); };
+  // the bars. down(k) = how far bar k has come down from the top
+  function dome(g, x, y, r, down, turn, front, now) {
+    const N = 26, H = topOf(r), flat = CAGE.flat, apex = [x, y - H];
     for (let k = 0; k < N; k++) {
-      const b = k / N * 2 * PI + turn; if ((sin(b) > .05) !== front) continue;
-      const fx = x + cos(b) * r, fy = y + sin(b) * r * flat, cx = x + cos(b) * r * 1.12, cy = y - H * .98 + sin(b) * r * flat, n = max(14, round((H + r) / 2.4));
-      for (let i = 0; i <= n * down; i++) {
-        const u = i / n, v = 1 - u, px = v * v * apex[0] + 2 * u * v * cx + u * u * fx, py = v * v * apex[1] + 2 * u * v * cy + u * u * fy;
-        if (front) { dot(g, px + 2, py, C.dark); dot(g, px, py, i % 9 > 6 ? C.pink : C.white); } else dot(g, px, py, i % 4 ? C.rose : C.dark);
+      const b = k / N * 2 * PI + turn; if ((sin(b) > .05) !== front) continue; const part = down(k); if (part <= 0) continue;
+      const fx = x + cos(b) * r, fy = y + sin(b) * r * flat, cx = x + cos(b) * r * 1.14, cy = y - H * .98 + sin(b) * r * flat, n = max(16, round((H + r) / 2.2)), bead = floor(now / 22 + k * 11) % 34;
+      let px = apex[0], py = apex[1];
+      for (let i = 0; i <= n * part; i++) {
+        const u = i / n, v = 1 - u; px = v * v * apex[0] + 2 * u * v * cx + u * u * fx; py = v * v * apex[1] + 2 * u * v * cy + u * u * fy;
+        const lit = (i + 34 - bead) % 34 < 5;
+        if (front) { dot(g, px - 2, py, C.rose); dot(g, px + 2, py, C.dark); dot(g, px, py, lit ? C.pink : C.white); if (lit) { dot(g, px - 4, py, C.pale); dot(g, px + 4, py, C.pale); } }
+        else { dot(g, px, py, lit ? C.pale : C.rose); dot(g, px + 2, py, C.dark); }
       }
-      if (down >= 1 && front) star(g, fx, fy, 3);
+      if (part < 1) star(g, px, py, 7); else if (front) star(g, fx, fy, 4);
     }
-    if (down >= 1) for (const [h, rr] of [[.3, 1.04], [.62, .8]]) { const n = max(20, round(r * rr * 2.4)); for (let i = 0; i < n; i++) { const b = i / n * 2 * PI; if ((sin(b) > .05) !== front) continue; dot(g, x + cos(b) * r * rr, y - H * h + sin(b) * r * rr * flat, front ? C.pale : C.rose); } }
+    if (down(N - 1) >= 1) for (const [h, rr] of [[.01, 1.02], [.28, 1.05], [.55, .9], [.8, .6]]) { const n = max(24, round(r * rr * 3)); for (let i = 0; i < n; i++) { const b = i / n * 2 * PI; if ((sin(b) > .05) !== front) continue; const X = x + cos(b) * r * rr, Y = y - H * h + sin(b) * r * rr * flat; dot(g, X, Y, front ? C.white : C.rose); dot(g, X, Y + 2, front ? C.rose : C.dark); } }
   }
-  function knot(g, x, y, r) { for (let j = -r; j <= r; j += 2) for (let i = -r; i <= r; i += 2) { const d = i * i + j * j; if (d > r * r + 2) continue; const band = (i + j * 2 + 40) % 8 < 2 || (i * 2 - j + 40) % 10 < 2; dot(g, x + i, y + j, d > (r - 2) * (r - 2) ? C.dark : band ? C.rose : d < r * r * .2 ? C.white : C.pale); } }
-  // the throw, while the arm is raised: a knot flies up from your hand to where the top of the cage will be, and the bars unroll from it
+  // the throw, while the arm is raised
   function throwUp(g, q, now, W, front) {
-    const m = q.move, k = q.t / m.wu, [x, y] = m.spot || (m.spot = spotOf(q, W.enemies())), H = 62 + CAGE.r0 * .7;
-    if (!front) { const a = min(1, k * 1.4); web(g, x, y, CAGE.r0 * a, CAGE.flat, now / 800, C.rose, C.dark, true); ring(g, x, y, CAGE.r0 * a, CAGE.r0 * a * CAGE.flat, C.pale, 3, floor(now / 50)); }
-    if (k >= .62) dome(g, x, y, CAGE.r0, min(1, (k - .62) / .36), 0, front);
-    if (!front) return;
-    const hx = q.x, hy = q.y - 34 - (q.z || 0), u = min(1, k / .62), bx = hx + (x - hx) * u, by = hy + (y - H - hy) * u - sin(u * PI) * 24;
-    if (u < 1) { for (let j = 0; j < 3; j++) string(g, hx, hy, (hx + bx) / 2 + (j - 1) * 16, (hy + by) / 2 + sin(now / 40 + j * 2) * 6, bx, by, 0, C.white); knot(g, bx, by, 8); star(g, bx, by, 10); }
-    else { knot(g, x, y - H, 10); if (k < .8) star(g, x, y - H, 40 - (k - .62) * 120); }
-  }
-  // the cage once it has landed: it turns, shrinks, and at each slice blades of thread cross it. At the end it snaps shut
-  function cageShot(g, c, now, front) {
-    const { x, y, t } = c, over = t - CAGE.life, r = over < 0 ? cageR(t) : CAGE.r1 * max(0, 1 - over / .08), turn = t * t * .5, H = 62 + r * .7, flat = CAGE.flat;
+    const m = q.move, k = q.t / m.wu, [x, y] = m.spot || (m.spot = spotOf(q, W.enemies())), R = CAGE.r0, H = topOf(R), flat = CAGE.flat;
+    const fall = (i) => max(0, min(1, (k - .46 - i * 7 % 26 / 26 * .4) / .13));
     if (!front) {
-      if (over < .1) { web(g, x, y, r, flat, turn, C.rose, C.pink, false); ring(g, x, y, r + 4, (r + 4) * flat, C.pale, 4, floor(now / 40)); }
-      for (let n = 0; n < 5; n++) { if (t < CAGE.slices[n][0]) break; const a = n * 2.4 + .3, len = cageR(CAGE.slices[n][0]) * .8, ox = cos(n * 4.1) * 12, oy = sin(n * 4.1) * 8; if (over > .2 && n % 2) continue; line(g, x + ox - cos(a) * len, y + oy - sin(a) * len * flat, x + ox + cos(a) * len, y + oy + sin(a) * len * flat, '#5a4a38'); } // gashes in the ground
+      veil(g, x, y, `rgba(34,6,32,${(.48 * min(1, k * 2.2)).toFixed(2)})`); // the light goes out of the day
+      const a = min(1, k * 1.5); web(g, x, y, R * a, flat, now / 900, C.rose, C.dark, false); ring(g, x, y, R * a, R * a * flat, C.white, 3, floor(now / 45)); ring(g, x, y, R * a * .7, R * a * .7 * flat, C.pink, 4, floor(now / 60));
+      web(g, q.x, q.y - 2, 26 + k * 40, .46, -now / 300, C.pink, C.rose, false);
+      if (k > .46) dome(g, x, y, R, fall, 0, false, now);
+      return;
     }
-    if (over < .1) { dome(g, x, y, r, 1, turn, front); if (front) { knot(g, x, y - H, 10); string(g, x, y - H - 8, x + 10 * sin(now / 200), y - H - 40, x, y - H - 74, 0, C.pale); } }
+    const hx = q.x, hy = q.y - 36 - (q.z || 0), u = max(0, min(1, (k - .16) / .3)), bx = hx + (x - hx) * u, by = hy + (y - H - hy) * u - sin(u * PI) * 50;
+    for (let j = 0; j < 14; j++) { const b = j * PI / 7 + now / 190; for (let s = 0; s < 1; s += .05) { const h = (s + k * 1.6 + j * .09) % 1, r = 8 + (1 - h) * (110 - k * 40), bb = b + h * 2.4; dot(g, hx + cos(bb) * r, hy + sin(bb) * r * .7, h > .75 ? C.white : h > .4 ? C.pink : C.rose, h > .75 ? 4 : 2, 2); } } // every thread is drawn in to the hand
+    if (u < 1) { knot(g, bx, by, 6 + round(min(1, k / .46) * 4) * 2); star(g, bx, by, 12 + k * 30); if (u > 0) for (let j = -1; j <= 1; j++) string(g, hx, hy, (hx + bx) / 2 + j * 22, (hy + by) / 2 + sin(now / 35 + j * 2) * 9, bx, by, 0, C.white); }
+    else {
+      dome(g, x, y, R, fall, 0, true, now); knot(g, x, y - H, 18);
+      const f = k - .46; if (f < .16) { star(g, x, y - H, 80 - f * 300); ring(g, x, y - H, 18 + f * 300, 18 + f * 300, C.white, f > .08 ? 2 : 0); }
+      for (let i = 0; i < 26; i++) { const p = fall(i); if (p < 1 || p * 1 !== 1) continue; const since = k - (.59 + i * 7 % 26 / 26 * .4); if (since < 0 || since > .1) continue; const b = i / 26 * 2 * PI, fx = x + cos(b) * R, fy = y + sin(b) * R * flat; for (let j = 0; j < 6; j++) { const c = -PI * (j + .5) / 6, d = 6 + since * 190; dot(g, fx + cos(c) * d, fy + sin(c) * d * .8, j % 2 ? '#8a7a58' : C.pale, 4, 4); } } // each bar digs in
+    }
+    for (let j = 0; j < 3; j++) { const off = (j - 1) * 5; string(g, hx, hy, hx + off * 4 + sin(now / 50 + j) * 4, hy - 90, hx + off * 9, hy - 200 * min(1, k * 2), 0, C.pale); }
+  }
+  // the cage once it has landed
+  function cageShot(g, c, now, front) {
+    const { x, y, t } = c, over = t - CAGE.life, flat = CAGE.flat, r = over < 0 ? cageR(t) : CAGE.r1 * max(0, 1 - over / .1), turn = t * t * .22, H = topOf(r), last = CAGE.slices.length - 1;
+    const dim = .48 * (over < .25 ? 1 : max(0, 1 - (over - .25) / .5));
+    if (!front) {
+      veil(g, x, y, `rgba(34,6,32,${dim.toFixed(2)})`);
+      for (let n = 0; n < last; n++) { if (t < CAGE.slices[n][0]) break; const R = cageR(CAGE.slices[n][0]); for (let j = 0; j < 2; j++) { const a = n * 2.4 + j * 1.7 + .3, len = R * .85, ox = cos(n * 4.1 + j * 2) * R * .25, oy = sin(n * 3.3 + j) * R * .12; if (over > .4 && (n + j) % 2) continue; const x0 = x + ox - cos(a) * len, y0 = y + oy - sin(a) * len * flat, x1 = x + ox + cos(a) * len, y1 = y + oy + sin(a) * len * flat; line(g, x0, y0, x1, y1, '#3a2a20'); line(g, x0, y0 + 2, x1, y1 + 2, '#5a4a38'); } } // the ground is cut to pieces
+      if (over < .1) { web(g, x, y, r, flat, turn, C.rose, C.pink, false); ring(g, x, y, r + 6, (r + 6) * flat, C.white, 4, floor(now / 30)); ring(g, x, y, r + 14, (r + 14) * flat, C.rose, 3, -floor(now / 45)); }
+    }
+    if (over < .1) {
+      dome(g, x, y, r, () => 1, turn, front, now);
+      for (const [h, step, spin, col] of front ? [[14, 9, -turn * 1.6, C.pink], [46, 11, turn * 2.1, C.pale]] : []) for (let k = 0; k < 13; k += 2) { const a = k / 13 * 2 * PI + spin, b = (k + step) / 13 * 2 * PI + spin; line(g, x + cos(a) * r, y - h + sin(a) * r * flat, x + cos(b) * r, y - h + sin(b) * r * flat, col); } // razor wire strung across, turning
+      if (front) { knot(g, x, y - H, 18); star(g, x, y - H, 22 + sin(now / 60) * 8); for (let j = -1; j <= 1; j++) string(g, x + j * 8, y - H - 14, x + j * 30 + sin(now / 130 + j) * 8, y - H - 90, x + j * 46, y - H - 190, 0, C.pale); }
+    }
     if (!front) return;
-    if (t < .22) { const R = CAGE.r0 + t * 240; ring(g, x, y, R, R * flat, t < .1 ? C.white : C.pink, t > .12 ? 2 : 0); for (let j = 0; j < 16; j++) { const b = j * PI / 8, d = CAGE.r0 + 6 + t * 90; dot(g, x + cos(b) * d, y + sin(b) * d * flat - sin(min(1, t * 4.5) * PI) * 14, j % 2 ? '#8a7a58' : '#c8b890', 4, 4); } } // it slams down
-    for (let n = 0; n < 5; n++) { // the blades
-      const s = t - CAGE.slices[n][0]; if (s < 0 || s > .2) continue; const R = cageR(CAGE.slices[n][0]);
-      for (let j = 0; j < 4; j++) {
-        const a = n * 1.9 + j * .82 + (j % 2 ? 1.2 : 0), ox = cos(n * 3 + j * 2.2) * R * .35, oy = -20 + sin(n + j * 1.7) * 16, len = R * min(1, s * 14 + .2), c0 = cos(a) * len, s0 = sin(a) * len * .7;
-        if (s < .12) { line(g, x + ox - c0, y + oy - s0 + 2, x + ox + c0, y + oy + s0 + 2, C.dark); line(g, x + ox - c0, y + oy - s0, x + ox + c0, y + oy + s0, C.white); line(g, x + ox - c0 * .7, y + oy - s0 * .7 - 2, x + ox + c0 * .7, y + oy + s0 * .7 - 2, C.pink); }
-        else for (let u = -1; u <= 1; u += .12) dot(g, x + ox + c0 * u, y + oy + s0 * u, C.pink);
+    if (t < .35) { for (let w = 0; w < 3; w++) { const s = t - w * .07; if (s < 0 || s > .22) continue; const R = CAGE.r0 + s * 420; ring(g, x, y, R, R * flat, s < .09 ? C.white : C.pink, s > .12 ? 2 : 0); ring(g, x, y, R - 6, (R - 6) * flat, C.rose, 2); } for (let j = 0; j < 30; j++) { const b = j * PI / 15, d = CAGE.r0 + 4 + t * 150; dot(g, x + cos(b) * d, y + sin(b) * d * flat - sin(min(1, t * 3) * PI) * (20 + j % 3 * 10), j % 2 ? '#8a7a58' : '#c8b890', 6, 6); } }
+    for (let n = 0; n < last; n++) { // the blades
+      const s = t - CAGE.slices[n][0]; if (s < 0 || s > .24) continue; const R = cageR(CAGE.slices[n][0]);
+      for (let j = 0; j < (n ? 4 : 6); j++) {
+        const a = n * 1.9 + j * .83 + (j % 2 ? 1.25 : 0), ox = cos(n * 3 + j * 2.2) * R * .3, oy = -34 + sin(n + j * 1.7) * 30, len = R * 1.05 * min(1, s * 11 + .25), c0 = cos(a) * len, s0 = sin(a) * len * .62;
+        const late = s - j * .016; if (late < 0) continue;
+        if (late < .12) blade(g, x + ox - c0, y + oy - s0, x + ox + c0, y + oy + s0, late < .06 ? 7 : 4);
+        else for (let u = -1; u <= 1; u += .045) dot(g, x + ox + c0 * u, y + oy + s0 * u, Math.abs(u) < .5 ? C.pale : C.pink);
+        if (late < .05) { star(g, x + ox + c0, y + oy + s0, 10); star(g, x + ox - c0, y + oy - s0, 10); }
       }
-      if (s < .08) star(g, x, y - 22, 26);
+      if (s < .05) veil(g, x, y, 'rgba(255,224,238,.22)');
     }
-    if (over >= 0 && over < .45) { // the crush
-      const cy = y - 24; if (over < .1) { for (let j = -30; j <= 30; j += 2) for (let i = -30; i <= 30; i += 2) if (i * i + j * j < 880) dot(g, x + i, cy + j, i * i + j * j < 420 ? C.white : C.pale); }
-      for (let j = 0; j < 22; j++) { const b = j * 2 * PI / 22 + .07, r0 = 16 + over * 240, r1 = r0 + (j % 2 ? 22 : 56) * max(0, 1 - over * 2.2); line(g, x + cos(b) * r0, cy + sin(b) * r0 * .8, x + cos(b) * r1, cy + sin(b) * r1 * .8, j % 3 ? C.white : C.pink); }
-      for (const [a, col] of [[.75, C.white], [-.75, C.white], [1.57, C.pink], [0, C.pink]]) { const len = min(84, over * 700), c0 = cos(a) * len, s0 = sin(a) * len; if (over < .26) { line(g, x - c0, cy - s0 + 2, x + c0, cy + s0 + 2, C.dark); line(g, x - c0, cy - s0, x + c0, cy + s0, col); } }
-      const R = 20 + over * 260; ring(g, x, y, R, R * flat, over < .15 ? C.white : C.pink, over > .2 ? 2 : 0);
-      for (let j = 0; j < 14; j++) { const b = j * 1.3, d = 20 + over * (90 + (j % 4) * 30), fall = over * over * 160; string(g, x + cos(b) * d, cy + sin(b) * d * .7 + fall, x + cos(b) * (d + 8), cy + sin(b) * d * .7 - 8 + fall, x + cos(b + .4) * (d + 14), cy + sin(b + .4) * (d + 14) * .7 + fall, over > .2 ? 2 : 1, C.pale); } // ends of thread falling
+    if (over >= 0 && over < .8) { // the end
+      const cy = y - 30, w = 62 * max(0, 1 - over / .55) * min(1, over * 18);
+      if (w > 1) for (let j = -w; j <= w; j += 2) { const e = Math.abs(j) / w; g.fillStyle = e < .4 ? C.white : e < .65 ? C.pale : e < .85 ? C.pink : C.rose; g.fillRect(floor((x + j) / 2) * 2, floor(y / 2) * 2 - 520, 2, 520 + round(cos(j / w * PI / 2) * w * .5)); } // a pillar of light
+      for (let j = 0; j < 4; j++) for (let s = 0; s < 1; s += .02) { const a = s * 13 + j * PI / 2 - over * 16, rr = w + 12 + j * 3; if (over < .55 && sin(a) > -.3) dot(g, x + cos(a) * rr, y - s * 260 + sin(a) * rr * .3, j % 2 ? C.pink : C.white, 4, 2); } // threads winding up it
+      for (let j = 0; j < 30; j++) { const b = j * 2 * PI / 30 + .07, r0 = 30 + over * 420, r1 = r0 + (j % 2 ? 40 : 110) * max(0, 1 - over * 1.6); line(g, x + cos(b) * r0, cy + sin(b) * r0 * .7, x + cos(b) * r1, cy + sin(b) * r1 * .7, j % 3 ? C.white : C.pink); }
+      if (over > .1 && over < .5) { const len = min(1, (over - .1) * 9), thick = 15 * max(0, 1 - (over - .2) / .3); if (thick > 1) { blade(g, x - 330 * len, cy - 190 * len, x + 330 * len, cy + 190 * len, min(15, thick)); if (over > .15) blade(g, x + 330 * len, cy - 190 * len, x - 330 * len, cy + 190 * len, min(15, thick)); } }
+      for (let w2 = 0; w2 < 3; w2++) { const s = over - w2 * .09; if (s < 0 || s > .4) continue; const R = 24 + s * 620; ring(g, x, y, R, R * flat, s < .15 ? C.white : C.pink, s > .22 ? 2 : 0); ring(g, x, y, R - 8, (R - 8) * flat, C.rose, 3); }
+      for (let j = 0; j < 20; j++) { const b = j * 1.3, d = 26 + over * (130 + (j % 4) * 60), up = sin(min(1, over * 1.4) * PI) * (40 + j % 5 * 14); dot(g, x + cos(b) * d, y + sin(b) * d * flat - up, j % 2 ? '#8a7a58' : '#c8b890', 8, 6); }
+      for (let j = 0; j < 40; j++) { const X = x + ((j * 97) % 560) - 280, Y = y - 250 + ((j * 53) % 150) + over * over * 340 + over * 60; if (over > .25) string(g, X, Y, X + 6, Y + 8, X + sin(now / 90 + j) * 6, Y + 18, over > .6 ? 2 : 1, C.pale); } // thread raining down
+      if (over < .14) veil(g, x, y, `rgba(255,240,248,${(.85 * (1 - over / .14)).toFixed(2)})`);
     }
+    if (t < .14) veil(g, x, y, `rgba(255,240,248,${(.75 * (1 - t / .14)).toFixed(2)})`);
   }
 
   function under(g, now, W) {
@@ -409,12 +445,12 @@
       if (c) { // a clang for every slice, a boom for the crush
         const n = CAGE.slices.filter((v) => c.t >= v[0]).length, was = q.itoN || 0, near = hypot(c.x - W.player.x, c.y - W.player.y) <= 340, mine = q === W.player; q.itoN = n;
         if (n > was && near) {
-          if (n === 1) { W.noise(.4, .2, 300); W.tone(65, .45, 'sine', .2, -25); W.tone(1900, .4, 'triangle', .05, -900); if (mine) W.shake(7); }
-          else if (n < CAGE.slices.length) { W.noise(.09, .11, 5400); W.tone(1400 + n * 220, .14, 'sine', .06, -900); if (mine) W.shake(2); }
-          else { W.noise(.5, .22, 500); W.tone(55, .55, 'sine', .22, -22); W.tone(2800, .3, 'sine', .08, -2400); if (mine) { W.shake(9); W.freeze(.12); } }
+          if (n === 1) { W.noise(.6, .24, 260); W.tone(55, .7, 'sine', .24, -22); W.tone(1900, .5, 'triangle', .06, -900); if (mine) { W.shake(12); W.freeze(.1); } }
+          else if (n < CAGE.slices.length) { W.noise(.12, .14, 5400); W.tone(1100 + n * 190, .16, 'sine', .07, -900); W.tone(90, .15, 'sine', .1, -30); if (mine) W.shake(4); }
+          else { W.noise(.9, .28, 420); W.tone(45, 1, 'sine', .28, -18); W.tone(2800, .4, 'sine', .09, -2400); W.tone(880, .7, 'triangle', .05, 700, .08); if (mine) { W.shake(16); W.freeze(.22); } }
         }
       } else q.itoN = 0;
-      if (cagingOf(q)) { const m = q.move; if (!m.itoHum) { m.itoHum = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(220, .5, 'triangle', .07, 1400); W.noise(.45, .06, 3400); } } continue; }
+      if (cagingOf(q)) { const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340; if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(110, .8, 'triangle', .09, 900); W.noise(.7, .07, 2600); } } const k = q.t / m.wu, bars = floor(max(0, k - .55) * 14); if (near && bars > (m.itoBars || 0)) { m.itoBars = bars; W.noise(.06, .1, 1800); W.tone(130 - bars * 6, .1, 'sine', .12, -40); if (q === W.player) W.shake(3); } continue; }
       if (paraOf(q)) {
         const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
         if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(180, .35, 'triangle', .07, 900); W.noise(.35, .05, 2600); } }

@@ -70,11 +70,11 @@ async function main() {
   const ready3 = () => ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; });
   const cage = () => ev(() => { const p = window.__game.player, E = window.__game.enemies, c = p.itoCage; return { hp: E.map((q) => q.hp), d: c ? E.map((q) => Math.hypot(q.x - c.x, q.y - c.y)) : null, c: !!c, apart: Math.hypot(E[0].x - E[1].x, E[0].y - E[1].y), cd: p.fcd[2], st: p.st, clip: p.state === 'attack' && p.move.clip }; });
   for (const w of ['katana', 'unarmed']) {
-    await T.hold(w); await run(1500); await T.foes([['marine', 100, 0], ['marine', 165, 30], ['marine', -120, 0]]); await ready3(); await T.key('KeyC', 50); await run(750); const a = await cage(); await run(600); const mid = await cage(); await run(2200); const b = await cage();
+    await T.hold(w); await run(1500); await T.foes([['marine', 100, 0], ['marine', 165, 30], ['marine', -120, 0]]); await ready3(); await T.key('KeyC', 50); await run(1050); const a = await cage(); await run(650); const mid = await cage(); await run(3600); const b = await cage();
     check(`${w}: the cage lands on the enemy and cuts whoever is inside`, a.c && a.hp[0] < 9000 && a.hp[1] < 9000 && a.hp[2] === 9000, JSON.stringify(a));
     check(`${w}: you are free while it shrinks and slices again`, !mid.clip && mid.c && mid.hp[0] < a.hp[0], JSON.stringify(mid));
     check(`${w}: it drags them together (${a.apart.toFixed(0)} to ${b.apart.toFixed(0)} apart) and then is gone (${9000 - b.hp[0]} damage in all)`, b.apart < a.apart - 30 && !b.c && b.hp[0] < mid.hp[0] && b.hp[2] === 9000, JSON.stringify([a, mid, b]));
-    check(`${w}: Birdcage cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 18 && a.st <= 75, JSON.stringify(a));
+    check(`${w}: Birdcage cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 20 && a.st <= 70, JSON.stringify(a));
   }
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
   const boss = () => ev(() => { const e = window.__game.enemies.find((q) => q.def.boss), p = window.__game.player; return e && { hp: e.hp, poise: e.poise, d: Math.hypot(e.x - p.x, e.y - p.y) }; });
@@ -87,7 +87,7 @@ async function main() {
   }
   check('Parasite cannot hold the Admiral: it costs him posture', !held && c1.hp < c0.hp && c1.poise < c0.poise, JSON.stringify([held, c0, c1]));
   await ev(() => { const G = window.__game, p = G.player, e = G.enemies.find((q) => q.def.boss); window.GAME.DEV.put(p, e.x - 90, e.y); p.face = 0; p.hp = p.maxHp; p.st = p.maxSt; p.state = 'move'; p.move = null; p.fcd = [0, 0, 0]; e.cd = 99; e.poise = 1000; e.b.lit = false; e.b.solidT = 1e9; e.state = 'stagger'; e.t = 0; e.stunFor = 9; e.b.gapT = 99; });
-  const d0 = await boss(); await T.key('KeyC', 50); await run(900); const d1 = await boss(); check('Birdcage cuts the Admiral without dragging him', d1.hp < d0.hp && Math.abs(d1.d - d0.d) < 12, JSON.stringify([d0, d1]));
+  const d0 = await boss(); await T.key('KeyC', 50); await run(1300); const d1 = await boss(); check('Birdcage cuts the Admiral without dragging him', d1.hp < d0.hp && Math.abs(d1.d - d0.d) < 12, JSON.stringify([d0, d1]));
   check('no errors in the page', !T.errors.length, T.errors.join(' | '));
   await T.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }
@@ -116,8 +116,8 @@ async function online() {
   check(`a guest's Parasite holds them on the host and dashes them together (${g0.apart.toFixed(0)} to ${g1.apart.toFixed(0)} apart)`, g0.held.every(Boolean) && g1.apart < g0.apart - 35 && g1.hp.every((h, i) => h < g0.hp[i]), JSON.stringify([g0, g1]));
   check('the guest sees the strings on them', seen.length === 2 && seen.every(Boolean), JSON.stringify(seen));
   await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); for (const [dx, dy] of [[90, 0], [150, 25]]) { const e = window.GAME.DEV.spawn('marine', q.x + dx, q.y + dy); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; } }); await wait(900);
-  await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; }); await J.page.keyboard.down('KeyC'); await wait(90); await J.page.keyboard.up('KeyC'); await wait(900);
-  const c0 = await two(), friend = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) && f.length === 3; }); await wait(2600); const c1 = await two();
+  await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; }); await J.page.keyboard.down('KeyC'); await wait(90); await J.page.keyboard.up('KeyC'); await wait(1300);
+  const c0 = await two(), friend = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) && f.length === 3; }); await wait(3800); const c1 = await two();
   check(`a guest's Birdcage cuts on the host (${9000 - c0.hp[0]} then ${9000 - c1.hp[0]}) and drags them together`, c0.hp.every((h) => h < 9000) && c1.hp.every((h, i) => h < c0.hp[i] - 150) && c1.apart < c0.apart - 25, JSON.stringify([c0, c1]));
   check('the host is told where the guest\'s cage stands', friend);
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
