@@ -21,10 +21,10 @@ window.SNAKEART = (() => {
 
   // ---------- trunk: wide shoulders, narrow waist, muscles, the clothes blown open ----------
   // x, y = the middle of the belt, T = lean (radians), open 0-1
-  function trunk(g, x, y, W, H, view, C, open, T, c, fem) {
+  function trunk(g, x, y, W, H, view, C, open, T, c, fem, sway = 0) {
     const side = view === 'side', w = Math.max(side ? 4 : 5, R(W / 2)), h = Math.max(5, R(H / 2)), hw = w / 2, S = CHUNK.flesh(C.skin), K = CHUNK.ramp(C.cloth), B = CHUNK.ramp(C.belt), Z = C.band && CHUNK.ramp(C.band), M = C.mark, st = C.stripes, ts = side ? Math.sin(T) * c : 0, tc = side ? Math.cos(T) : 1, X = x / 2, Y = y / 2, sq = side ? 1 : 1 - .3 * Math.abs(Math.sin(T)), rad = h + w;
     const half = (v) => hw * (side ? (v < .1 ? .82 : 1 - .2 * open * Math.sin(clamp((v - .25) / .7, 0, 1) * PI)) : v > .86 && fem ? .92 : 1 - (fem ? .36 : .28) * open * clamp((v - .3) / .3, 0, 1));
-    sheet(g, x, y, 1, () => { for (let j = F(Y - rad); j <= Y + rad; j++) for (let i = F(X - rad); i <= X + rad; i++) { const px = i + .5 - X, up = (Y - j - .5) / sq, dx = (px * tc - up * ts) * (side ? c : 1), dz = px * ts + up * tc; if (dz < 0 || dz >= h) continue; const v = 1 - dz / h, row = h - 1 - F(dz), m = half(v); if (Math.abs(dx) > m) continue; const n = dx / m, dark = side ? n < -.45 : n > .5, lit = v < .3 && n < .35 && n > -.7;
+    sheet(g, x, y, 1, () => { for (let j = F(Y - rad); j <= Y + rad; j++) for (let i = F(X - rad); i <= X + rad; i++) { const up = (Y - j - .5) / sq, px = i + .5 - X - R(sway / 2 * clamp(up / h, 0, 1)), dx = (px * tc - up * ts) * (side ? c : 1), dz = px * ts + up * tc; if (dz < 0 || dz >= h) continue; const v = 1 - dz / h, row = h - 1 - F(dz), m = half(v); if (Math.abs(dx) > m) continue; const n = dx / m, dark = side ? n < -.45 : n > .5, lit = v < .3 && n < .35 && n > -.7;
       let a; if (row === h - 1) { a = !side && Math.abs(dx) < .8 || side && n > .4 ? B.l : dark ? B.d : B.m; put(i, j, a); continue; }
       const gap = lerp(.1, .62, open), cloth = !C.bare && (view === 'back' || (side ? n < lerp(.8, -.1, open) : Math.abs(n) > gap));
       if (cloth) { const L = st && row % 2 ? CHUNK.ramp(st) : K; a = dark ? L.d : lit ? L.l : L.m; if (view === 'back' && Math.abs(dx) < .6 && v > .2) a = L.d; if (M && (view === 'back' ? row === 0 || row === h - 2 : side ? n > lerp(.8, -.1, open) - 2 / w : Math.abs(n) < gap + 2 / w)) a = M; }
@@ -35,14 +35,14 @@ window.SNAKEART = (() => {
 
   // ---------- legs: trousers to the knee, a white cuff, Haki shins, boots. D = a, knee, foot (pixels), LY = clothes of chunk.js ----------
   function leg(g, a, kn, f, o) {
-    const { LY, view, c, hk, far, armed, k } = o, H = iron(armed), B = LY.boot, b = far ? [B.d, B.k] : [B.m, B.d], an = [f[0], f[1] - 3], cut = lerp(1.1, .5, hk), pan = (v) => LY.pan(clamp(v, 0, .95), far ? 'far' : 'near'), tl = Math.max(2, LY.LW), K = kn || [(a[0] + an[0]) / 2, (a[1] + an[1]) / 2];
+    const { LY, view, c, hk, far, armed, k, t = 0 } = o, H = iron(armed), B = LY.boot, b = far ? [B.d, B.k] : [B.m, B.d], an = [f[0], f[1] - 3], cut = lerp(1.1, .5, hk), pan = (v) => LY.pan(clamp(v, 0, .95), far ? 'far' : 'near'), tl = Math.max(2, LY.LW), K = kn || [(a[0] + an[0]) / 2, (a[1] + an[1]) / 2];
     const wide = (v) => (v < .42 ? Math.max(tl, R(lerp(2, 3, k))) : v < cut ? tl : 2), col = (v, q, w) => { if (v < cut) { const p = pan(v); return q === w - 1 ? p[1] : p[0]; } return q ? (far ? H.b : H.m) : far ? H.d : H.l; };
     sheet(g, f[0], f[1], 1, () => { piece(a, K, 0, .5, wide, col); piece(K, an, .5, 1, wide, col); if (hk > .4) { const X = R(K[0] / 2 - 2), Y = R(K[1] / 2); for (let i = 0; i < 4; i++) { put(X + i, Y, i === 3 || far ? '#a8b2c8' : '#ffffff'); put(X + i, Y + 1, i % 2 || far ? '#8e98b0' : '#d6dbe6'); } }
-      const x = f[0] / 2, y = F(f[1] / 2) - 1; if (view === 'side') { for (let e = -1; e < 3; e++) { const i = c > 0 ? R(x) + e : R(x) - 1 - e; put(i, y, e === 2 ? b[1] : b[0]); if (e < 1) put(i, y - 1, e ? b[1] : b[0]); } } else for (let e = 0; e < 3; e++) for (const d of [0, 1]) put(R(x - 1.5) + e, y - d, e === 2 ? b[1] : b[0]); });
+      const x = f[0] / 2, y = F(f[1] / 2) - 1; if (view === 'side' && t < -.8) { for (let e = 0; e < 3; e++) for (const d of [0, 1]) put(R(x - 1) + d, y - 1 + e - 1, b[d]); } /* on the toe */ else if (view === 'side') { for (let e = -1; e < 3; e++) { const i = c > 0 ? R(x) + e : R(x) - 1 - e; put(i, y, e === 2 ? b[1] : b[0]); if (e < 1) put(i, y - 1, e ? b[1] : b[0]); } } else for (let e = 0; e < 3; e++) for (const d of [0, 1]) put(R(x - 1.5) + e, y - d, e === 2 ? b[1] : b[0]); });
   }
 
   // ---------- arms: bare shoulder, black forearm. comp = how deep the fist is sunk in it, mouth = how wide the arm opens for it ----------
-  function arm(g, a, el, b, o) {
+  function arm0(g, a, el, b, o) {
     const { skin, armed, hk, comp = 0, mouth = 0, fat = 1, far, k = 1 } = o, S = CHUNK.flesh(skin), H = iron(armed), coat = lerp(1.1, .3, hk), M = mouth * 1.05, wide = (v) => { let w = v < .16 ? 2 + k : v < .42 ? 2 : lerp(2, 2 + k, clamp((v - .42) / .2, 0, 1)) * (v > .42 ? lerp(1, fat, clamp((v - .42) / .3, 0, 1)) : 1); if (comp && v > .4) w = lerp(w, M, comp * ((v - .4) / .6) ** 1.3); return w; };
     const E = el || [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], col = (v, q, w, lying) => { const tear = coat + (q % 2 ? .07 : -.03); if (v < tear) return q === w - 1 && w > 1 ? (far ? S.k : S.d) : far ? S.d : q ? S.m : S.l; void lying; return black(H, v, q, w, v > .62 && v < .74); };
     sheet(g, a[0], a[1], 2, () => { piece(a, E, 0, .5, wide, col); piece(E, b, .5, 1, wide, col); });
@@ -74,7 +74,33 @@ window.SNAKEART = (() => {
       if (i < P.length - 1 && d > bare) { const m = Math.max(3, R(wide(d)) + 1), X = R(P[i][0] / 2 - m / 2), Y = R(P[i][1] / 2 - m / 2); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (m < 4 || (x % (m - 1) || y % (m - 1))) put(X + x, Y + y, x + y < 2 ? H.g : !y || !x ? H.h : y === m - 1 || x === m - 1 ? H.d : H.m); } } // the elbows shine
       if (o.hood && L[L.length - 1] > o.size * .85) { const b = P[P.length - 1], a = P[P.length - 2], t = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(t), s = Math.sin(t), r = Math.max(2, n * .2); for (const u of [-1, 1]) { const X = (b[0] - c * o.size * .72 - s * u * o.size * .27) / 2, Y = (b[1] - s * o.size * .72 + c * u * o.size * .27) / 2; for (const [q, k] of [[r, H.h], [r - 1, H.g], [r * .45, INK]]) for (let j = F(Y - q); j <= Y + q; j++) for (let i = F(X - q); i <= X + q; i++) if ((i + .5 - X) ** 2 + (j + .5 - Y) ** 2 <= q * q) put(i, j, k); } } }); // the two eyes of the cobra
   }
+  // the open hand that takes aim: from its edge, or its back with the fingers up
+  const PALMS = [' l ', 'll ', 'lml', 'lmd', ' d '], PALM = ['l l l', 'lmlml', 'lmmmm', 'dmmmd', ' ddd '];
+  function palm(g, x, y, side, armed) { const P = side ? PALMS : PALM, T = iron(armed), X = R(x / 2 - P[0].length / 2), Y = R(y / 2 - 3); sheet(g, x, y, 2, () => P.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== ' ') put(X + i, Y + j, T[r[i]]); })); }
+  // ---------- the whole body in a pose of Gear 2 (jet.js): standing, walking, running, braking, dashing ----------
+  // g = a paper of 96x84 pixels, the ground between the feet is at 48, 72. n = number of the drawing, for the flame of the hair. s.snake: 1, or 2 with Haki over the arms
+  const LONG = ['long', 'wavy', 'ponytail', 'braids', 'wild', 'curly', 'twintail'], WING = { seraphim: ['#2a2630', '#4a4454', '#17141c', 34], lunarian: ['#1c1a22', '#3c3846', '#100e14', 34], cloud: ['#f4f0e6', '#d4ccbc', '#a8a090', 22] };
+  const joint = (a, b, l, s) => { const dx = b[0] - a[0], dy = b[1] - a[1], d0 = Math.hypot(dx, dy) || .01, d = clamp(d0, 1, 2 * l - .1), h = Math.sqrt(Math.max(0, l * l - d * d / 4)), ux = dx / d0, uy = dy / d0; return [a[0] + ux * d / 2 - uy * h * s, a[1] + uy * d / 2 + ux * h * s]; };
+  function pose(paper, s, P, n) {
+    const g = JETBODY.cells(PX.pen(paper)), view = P.view, side = view === 'side', up = view === 'back', dir = side ? (s.nr ? 3 : 1) : up ? 2 : 0, armed = s.snake > 1, s0 = { ...s, gear: null, hatOff: true }, LY = {}, K = PX.parts(s0, { dir, pose: 'idle', t: 0 }, 0).look, lk = s.look, fem = s.gender === 'fem', C = BOUND.suit(K, lk, fem, lk.clothHex || CC.LOOK.clothColor[lk.clothColor] || '#2f4a7a');
+    PX.paint({ ...s0, weapon: 'unarmed' }, { dir, pose: 'idle', t: 0, layer: LY, pull: { R: 1, L: 1 }, wings: false, rear: 1, fierce: true });
+    const at = (p) => [48 + p[0], 72 - p[1]], wide = { slim: 7, avg: 9, broad: 11, heavy: 11 }[s.body] || 9, W = side ? 9.5 : wide + 4.5, dx = P.chest[0] - P.hip[0], dy = P.chest[1] - P.hip[1], long = Math.hypot(dx, dy) * 1.36, T = side ? Math.atan2(dx, dy) : 0, H = side ? long : Math.max(9, dy * 1.36), hip = at(P.hip), top = side ? [hip[0] + Math.sin(T) * H * .84, hip[1] - Math.cos(T) * H * .84] : [hip[0] + dx, hip[1] - H * .84], old = at(P.chest), more = [top[0] - old[0], top[1] - old[1]];
+    // shoulders, then hands and elbows: the same gesture with longer arms
+    const m = up ? -1 : 1, SH = side ? { R: [top[0] - 1.5, top[1]], L: [top[0] + 2, top[1]] } : { R: [top[0] - m * W * .5, top[1]], L: [top[0] + m * W * .5, top[1]] }, far = (q, r) => { const a = [old[0] + (side ? 0 : (r === 'R' ? -1 : 1) * m * 5.4), old[1] + 1.4], p = at(q); return [SH[r][0] + (p[0] - a[0]) * 1.2, SH[r][1] + (p[1] - a[1]) * 1.2]; };
+    const arm = (r) => { const a = SH[r], b = far(P[r], r), away = side ? -1 : a[0] < top[0] ? 1 : -1, e = P['E' + r] ? far(P['E' + r], r) : joint(a, b, 8.5, away * (P['e' + r] || 1)), st = Math.atan2(b[1] - e[1], b[0] - e[0]); arm0(g, a, e, b, { skin: K.skin, armed, hk: 1, far: side && r === 'L' }); if (P['f' + r] === 'palm' || P['f' + r] === 'open') palm(g, b[0], b[1], side, armed); else fist(g, b[0], b[1], st, 9.5, armed); };
+    const limb = (near) => { const f = at(near ? P.A : P.B), K0 = near ? P.KA : P.KB, a = [hip[0] + (side ? (near ? -1 : 1.4) : (near ? -1 : 1) * m * W * .2), hip[1] - 1], kn = K0 ? at(K0) : side ? joint(a, [f[0], f[1] - 3], 9.2, -((near ? P.kA : P.kB) ?? 1)) : [(a[0] + f[0]) / 2 + (near ? -1 : 1) * m * 1.4, (a[1] + f[1] - 3) / 2]; leg(g, a, kn, f, { LY, view, c: 1, hk: 1, far: side && !near, armed, k: 1, t: (near ? P.ta : P.tb) || 0 }); };
+    const hx = at(P.head)[0] + more[0], hy = at(P.head)[1] + more[1] + 1, nod = side ? P.nod || T * .3 : 0, piece = (L, y0) => L && JETBODY.lay(g, L, LY.cx, y0, hx, hy, { a: nod }), mid = [(hip[0] + top[0]) / 2, (hip[1] + top[1]) / 2], rest = (L) => L && JETBODY.lay(g, L, LY.cx, (LY.ty + LY.hipJ) / 2, mid[0], mid[1], { a: side ? R(T / (PI / 12)) * PI / 12 * .7 : 0 });
+    const wings = () => { const w = WING[s.race]; if (w) for (const q of side ? [-1] : [-1, 1]) BOUND.feathers(g, top[0] + (side ? -W * .3 : q * W * .2), top[1], q, w, 1, n * 120, side ? .82 : 1, 0); }, O = K.O, near = side ? (s.nr ? 'w' : 'o') : null, hat = () => { if (O && O.head) WEARART.hatOnBack(g, O, top[0] - (side ? W * .42 : 0), top[1] + (up ? 5 : 4), { side, c: 1, near, t: 0 }); };
+    const white = s.race === 'lunarian' || s.race === 'seraphim', st = { col: white ? '#f2f0ea' : CC.LOOK.hairColor[lk.hairColor] || '#2a2a2a', w: 10 };
+    const head = () => { if (!LONG.includes(lk.hair)) piece(LY.mane, LY.ty - 2.5); if (lk.hair !== 'bald') hair(g, hx, hy, false, st, 1, n * 95 + 1, 1, nod, (P.wind || 0) * (side ? 32 : 6)); piece(LY.head, LY.ty - 2.5); };
+    const body = () => trunk(g, hip[0], hip[1], W, H, view, C, 1, T, 1, fem, side ? 0 : dx), hung = () => { if (O) WEARART.hang(g, O, { big: true, hands: 1, side, back: up, near, c: 1, neck: [top[0] + (side ? 2 : 0), top[1] - 1], one: [lerp(hip[0], top[0], .83) + (side ? W * .3 : 0), lerp(hip[1], top[1], .83)], two: [lerp(hip[0], top[0], .55) + (side ? W * .3 : 0), lerp(hip[1], top[1], .55)], belt: [hip[0], hip[1] - 1.5], half: W * .34, out: W * .36, shoulder: [top[0] - (side ? W * .1 : 0), top[1] - 2] }); };
+    if (!up) { wings(); rest(LY.back); hat(); }
+    if (side) { arm('L'); limb(false); limb(true); body(); hung(); head(); arm('R'); }
+    else if (up) { if (!P.armsOver) { arm('L'); arm('R'); } limb(false); limb(true); body(); wings(); rest(LY.back); rest(LY.rear); hat(); hung(); head(); if (P.armsOver) { arm('L'); arm('R'); } }
+    else { limb(false); limb(true); body(); hung(); head(); arm('L'); arm('R'); }
+    g.flush();
+  }
   // speed behind a fast fist: long thin strokes of light
   function streaks(g, e, a, n, room, armed, now) { const c = Math.cos(a), s = Math.sin(a), H = iron(armed), t = F(now / 30); for (let i = 0; i < 5; i++) { const w = (i - 2) * n * .34, st = n * .55 + Math.abs(i - 2) * 4, len = Math.min(room, 14 + (i * 13 + t * 7) % 22); g.fillStyle = i % 2 ? H.h : '#ffffff'; for (let j = 0; j < len; j += 2) g.fillRect(e[0] - c * (st + j) - s * w, e[1] - s * (st + j) + c * w, 2, 2); } }
-  return { trunk, leg, arm, fist, hair, steam, cord, streaks, iron };
+  return { trunk, leg, arm: arm0, fist, palm, pose, hair, steam, cord, streaks, iron };
 })();
