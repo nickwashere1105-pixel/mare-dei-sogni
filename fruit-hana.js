@@ -1,16 +1,17 @@
 // Mare dei Sogni: the Hana Hana no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-hana-), through FRUITKIT.add: see docs/fruits/hana.md
-// Built so far: the first three hits of M1. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
+// Built so far: the four hits of M1. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
 'use strict';
 (() => {
   const K = window.FRUITKIT;
 
   // ================= rules =================
-  // M1. 1: an arm blooms out of the ground before whoever stands in front of you and strikes upwards. 2: a second one blooms halfway to them, stands up and snaps forward at head height. 3: a long one blooms behind them and shoots back into them
-  const M1 = [{ wu: .16, act: .08, rec: .26, m: .9, stam: 8, stag: 8, knock: 3, range: 58, arc: 80, lunge: 0 }, { wu: .2, act: .08, rec: .28, m: 1.0, stam: 9, stag: 12, knock: 6, range: 58, arc: 80, lunge: 0 }, { wu: .18, act: .1, rec: .3, m: 1.1, stam: 10, stag: 16, knock: 4, range: 58, arc: 90, lunge: 0 }];
-  const ART = ['arm', 'hook', 'palm']; // the picture of each hit
-  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana[123]$/.test(p.move.clip || '') ? +p.move.clip.slice(-1) - 1 : -1);
+  // M1. 1: an arm blooms out of the ground before whoever stands in front of you and strikes upwards. 2: a second one blooms halfway to them, stands up and snaps forward at head height. 3: a long one blooms behind them and shoots back into them. 4: two big ones grow under them and close
+  const M1 = [{ wu: .16, act: .08, rec: .26, m: .9, stam: 8, stag: 8, knock: 3, range: 58, arc: 80, lunge: 0 }, { wu: .2, act: .08, rec: .28, m: 1.0, stam: 9, stag: 12, knock: 6, range: 58, arc: 80, lunge: 0 }, { wu: .18, act: .1, rec: .3, m: 1.1, stam: 10, stag: 16, knock: 4, range: 58, arc: 90, lunge: 0 }, { wu: .26, act: .1, rec: .36, m: 1.35, stam: 14, stag: 28, knock: 40, range: 58, arc: 110, lunge: 0, last: true }];
+  const ART = ['arm', 'hook', 'palm', 'clasp']; // the picture of each hit
+  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana[1-4]$/.test(p.move.clip || '') ? +p.move.clip.slice(-1) - 1 : -1);
   const casts = { hana1: [[0, {}], [.6, { r: [2, 0], l: [6, 1], lean: -1, crouch: 1, wide: 2 }], [1, { r: [5, -2], l: [7, -1], lean: -1, crouch: 1, wide: 2 }], [1.5, { r: [6, -3], l: [7, -2], wide: 2 }], [2.3, { r: [6, -3], l: [7, -2], wide: 2 }], [3, {}]] };
   casts.hana3 = [[0, {}], [.6, { r: [1, -1], l: [3, -1], lean: -2, crouch: 2, wide: 3 }], [1, { r: [-1, 0], l: [2, 0], lean: -3, crouch: 2, wide: 3 }], [1.25, { r: [10, 1], l: [11, 2], lean: 4, wide: 4 }], [2.3, { r: [10, 2], l: [11, 3], lean: 4, wide: 4 }], [3, {}]];
+  casts.hana4 = [[0, {}], [.6, { r: [2, -6], l: [4, -6], lean: -2, crouch: 2, wide: 3 }], [1, { r: [1, -10], l: [3, -10], lean: -3, crouch: 1, wide: 4 }], [1.3, { r: [8, -2], l: [5, -2], lean: 2, crouch: 3, wide: 4 }], [2.4, { r: [8, -1], l: [5, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana2 = [[0, {}], [.6, { r: [3, -5], l: [5, -4], lean: -2, crouch: 1, wide: 2 }], [1, { r: [2, -8], l: [4, -7], lean: -3, crouch: 1, wide: 3 }], [1.3, { r: [8, 3], l: [9, 4], lean: 3, crouch: 2, wide: 3 }], [2.3, { r: [8, 4], l: [9, 5], lean: 3, crouch: 2, wide: 3 }], [3, {}]];
   // where the arm comes out: under the nearest enemy the blow can reach, otherwise a little way ahead
   function spot(p, n, W) {
@@ -20,6 +21,7 @@
     if (n === 0) return best ? [best.x - (c < 0 ? -1 : 1) * 15, best.y + 3] : [p.x + c * 38, p.y + s * 38];
     // the third comes from the far side and points back at you: nothing of it stands between you and them
     if (n === 2) { const side = c < -.01 ? -1 : 1; return best ? [best.x + side * 48, best.y + 4] : [p.x + c * 40 + side * 48, p.y + s * 40 + 4]; }
+    if (n === 3) { const side = c < -.01 ? -1 : 1; return best ? [best.x - side * 6, best.y + 4] : [p.x + c * 38 - side * 3, p.y + s * 38 + 4]; }
     const d = best ? Math.hypot(best.x - p.x, best.y - p.y) : 42, a = best ? Math.atan2(best.y - p.y, best.x - p.x) : p.face, far = Math.max(22, d * .55); return [p.x + Math.cos(a) * far, p.y + Math.sin(a) * far + 3];
   }
 
@@ -39,6 +41,7 @@
     const k = (t - m.wu - m.act) / m.rec; if (k >= 1) return -1;
     if (n === 1) { if (t < m.wu) return t < m.wu * .3 ? 0 : t < m.wu * .55 ? 1 : 2; if (t < m.wu + m.act) return 3; return k < .4 ? 4 : k < .6 ? 3 : k < .8 ? 2 : 1; }
     if (n === 2) { if (t < m.wu) return t < m.wu * .55 ? 0 : 1; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 2 : 3; return k < .4 ? 4 : k < .65 ? 5 : k < .85 ? 1 : 0; }
+    if (n === 3) { if (t < m.wu) return t < m.wu * .3 ? 0 : t < m.wu * .6 ? 1 : 2; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 3 : 4; return k < .45 ? 5 : k < .65 ? 2 : k < .85 ? 1 : 0; }
     if (t < m.wu) return Math.min(2, Math.floor(t / m.wu * 3)); if (t < m.wu + m.act) return 3; return k < .3 ? 4 : k < .65 ? 5 : 6;
   }
   function draw(g, p, at, W) {
