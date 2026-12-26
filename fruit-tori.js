@@ -218,15 +218,14 @@
     // the shoulder of the shirt goes on over the root of the wing: that is where the arm leaves the body
     const sleeve = (W) => { const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
     // the legs
-    const struck = own.kick || !own.calm && u >= 1.93 && u < 2.55, a = p.face, legs = () => {
+    const struck = !own.calm && u >= 1.93 && u < 2.55, a = p.face, legs = () => {
       const S = A.sheet();
       for (const [e, far] of [[-1, side ? 1 : 0], [1, 0]]) {
-        // a kick of the combo is one leg, thrown out long; the other stays tucked
-        const hits = struck && (!own.leg || own.leg === e), reach = own.leg ? 21 : 13;
+        // the talons of the Brand
+        const hits = struck, reach = 13;
         const kx = x0 + (side ? (e * 4 + 1) * f : e * 6), ky = y0 + kneeY - 61 - 1 - tall, air = h > 2;
         let ax, ay, toe, wide = .65, size = 1.05;
-        if (hits && own.leg) { ax = kx + cos(own.ang) * own.reach; ay = ky + sin(own.ang) * own.reach; toe = own.ang; wide = 1; size = 1.55; }
-        else if (hits) { ax = kx + cos(a) * reach + (side ? 0 : e * 7); ay = y0 + sin(a) * reach * .5 + (side ? e * 2 : 0) - 1; toe = atan2(sin(a) * .7 + .35, cos(a) + (side ? 0 : e * .5)); wide = .9; size = 1.3; }
+        if (hits) { ax = kx + cos(a) * reach + (side ? 0 : e * 7); ay = y0 + sin(a) * reach * .5 + (side ? e * 2 : 0) - 1; toe = atan2(sin(a) * .7 + .35, cos(a) + (side ? 0 : e * .5)); wide = .9; size = 1.3; }
         else if (air) { ax = kx - (side ? 5 * f : -e * 4); ay = ky + 17; toe = side ? (f > 0 ? .7 : PI - .7) : PI / 2 - e * .35; wide = .8; size = 1.1; }
         else { ax = kx + (side ? f * 2 : e * 3); ay = y0 - 2; toe = side ? (f > 0 ? .08 : PI - .08) : PI / 2 - e * .6; }
         A.leg(S, kx, ky, ax, ay, toe, wide, size, far);
@@ -237,7 +236,28 @@
     if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
     // the wings behind the body and the sleeves over their roots; seen from behind it is the other way round
     if (!back && winged) for (const W of arms) wingOf(W);
-    if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
+    // the combo's own legs: thigh and shank from the hip, the knee bending wherever the foot goes
+    const jointed = () => {
+      const hx = x0, hy = y0 + hipY - 61 - 1 - tall, L1 = 17, L2 = 20;
+      const c0 = cos(a), s0 = sin(a);
+      const footAt = (e, q) => [hx + e * (side ? 6 : 8) + c0 * q[0] * 1.55, hy + s0 * .8 * q[0] + q[1] * 1.3];
+      for (const e of [-1, 1]) {
+        const H = [hx + e * (side ? 3 : 4), hy], F = footAt(e, own.legs(e, 0)), dx = F[0] - H[0], dy = F[1] - H[1];
+        const d = clamp(hypot(dx, dy), 5, L1 + L2 - .5), base = atan2(dy, dx), bend = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+        const out = abs(c0) > .35 ? (c0 > 0 ? 1 : -1) : -e, K = [H[0] + cos(base - bend * out) * L1, H[1] + sin(base - bend * out) * L1];
+        const E = [H[0] + cos(base) * d, H[1] + sin(base) * d], shank = atan2(E[1] - K[1], E[0] - K[0]), reach = clamp((d - 18) / 12, 0, 1) * clamp((31 - (E[1] - H[1])) / 15, 0, 1);
+        const far = e < 0 && side ? 1 : 0;
+        // the sweep of a talon that is moving fast
+        const was = [2, 1].map((n) => footAt(e, own.legs(e, n))), sweep = hypot(F[0] - was[0][0], F[1] - was[0][1]);
+        if (sweep > 13) pale(g, .55, () => { const S = A.sheet(); S.band([was[0], was[1], E], [1, 6, 11], A.C.cyan, A.C.blue); S.band([was[0], was[1], E], [1, 2, 4], A.C.white); S.lay(g, null); });
+        const S = A.sheet();
+        // a thigh of blue feathers, so that the bend of the leg reads at a glance
+        S.band([H, [(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K], [9, 8, 4], far ? A.C.blue : A.C.cyan);
+        if (!far) S.band([H, [(H[0] + K[0]) / 2, (H[1] + K[1]) / 2]], [4, 2], A.C.light); S.lay(g, A.C.deep);
+        const T = A.sheet(); A.leg(T, K[0], K[1], E[0], E[1], shank - out * (1.25 - .9 * reach), .7 + .3 * reach, 1.2 + .15 * reach, far, .45 + .12 * reach); T.lay(g);
+      }
+    };
+    if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
     if (!back) for (const W of arms) { if (winged && !(side && W.far)) sleeve(W); }
     else if (winged) for (const W of arms) { wingOf(W); sleeve(W); }
     // the last of the wings coming off him as they close
@@ -518,15 +538,16 @@
   function curve(K, v) { if (v <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (v < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i], f = (v - a) / (b - a); return x + (y - x) * f * f * (3 - 2 * f); } return K[K.length - 1][1]; }
   // the whole turns: a cartwheel into the second kick, head over heels before the heel comes down
   const roll = (v) => [[.175, .235], [.85, .925]].reduce((a, [f, t]) => a + (v > f && v < t ? PI * 2 * ((v - f) / (t - f)) : 0), 0);
-  // the leg that is kicking: which way it points and how far it is out
-  function swing(v) {
-    for (let n = 0; n < RUSH.beats.length; n++) {
-      const q = RUSH.beats[n]; if (q.kind === 'wing' || q.kind === 'cross') continue;
-      const early = q.kind === 'axe' ? .055 : .033, s = (v - q.v + early) / (early + .022); if (s < 0 || s > 1) continue;
-      const [from, to] = q.kind === 'rise' ? [1.4, -1.45] : q.kind === 'axe' ? [-1.7, 1.15] : n % 2 ? [1.1, -.75] : [-.9, .65];
-      return { leg: n % 2 ? 1 : -1, ang: from + (to - from) * s * s * (3 - 2 * s), reach: 11 + 14 * sin(min(1, s * 1.15) * PI * .8) };
-    }
-    return null;
+  const FEET = {
+    1: [[0, 3, 21], [.05, -6, 14], [.1, 6, 18], [.17, -6, 9], [.21, 25, 1], [.238, 13, -11], [.27, -8, 16], [.31, 10, 12], [.36, -9, 14], [.4, 8, 17], [.45, -7, 11], [.49, -11, 14], [.54, -3, 8], [.57, 25, -4], [.598, 9, 11], [.627, -9, 16], [.652, -2, 7], [.68, 24, 6], [.708, 8, 14], [.737, -10, 15], [.785, -6, 11], [.825, 13, 16], [.86, 2, 6], [.9, 7, 3], [.918, -4, 10], [.938, 14, 18], [.975, 9, 21], [1, 3, 21]],
+    '-1': [[0, -3, 21], [.05, -9, 16], [.09, -8, 7], [.12, 25, 5], [.143, 17, -9], [.18, -8, 14], [.21, -13, 11], [.27, 8, 14], [.31, -12, 11], [.36, 8, 15], [.4, -11, 13], [.445, 3, 17], [.468, -7, 8], [.49, 17, -16], [.51, 1, -24], [.545, -12, 6], [.57, -12, 15], [.6, -3, 7], [.627, 25, 2], [.652, 9, 13], [.68, -10, 15], [.71, -2, 6], [.737, 24, -8], [.77, 6, -2], [.8, -7, 16], [.825, -13, 12], [.86, -2, 5], [.893, -8, -20], [.91, 6, -25], [.93, 23, 13], [.955, 18, 21], [1, -3, 21]],
+  };
+  // a smooth line through them: a foot never stops dead on the way
+  function foot(e, v) {
+    const K = FEET[e]; if (v <= K[0][0]) return [K[0][1], K[0][2]];
+    let i = 1; while (i < K.length - 1 && v > K[i][0]) i++;
+    const a = K[i - 1], b = K[i], a0 = K[i - 2] || a, b1 = K[i + 1] || b, T = b[0] - a[0], f = clamp((v - a[0]) / T, 0, 1), f2 = f * f, f3 = f2 * f;
+    return [1, 2].map((j) => { const m0 = (b[j] - a0[j]) / (b[0] - a0[0]) * T * .8, m1 = (b1[j] - a[j]) / (b1[0] - a[0]) * T * .8; return (2 * f3 - 3 * f2 + 1) * a[j] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * b[j] + (f3 - f2) * m1; });
   }
   const OW = 440, OH = 340, OX = 220, OY = 250, SPARE = [];
   const canvas = () => { const c = SPARE.pop() || document.createElement('canvas'); c.width = OW; c.height = OH; return c; };
@@ -540,21 +561,22 @@
     let B = RUSHES.get(p); if (!B || B.m !== m) RUSHES.set(p, B = { m, n: 0, trail: [], ghosts: [], off: null });
     B.seen = now;
     const v = gv(p, m), loose = (...a) => { const n = DRIFT.length; shed(...a); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; };
-    if (v < 0) { const u = p.t / m.wu; hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: -.6 + 1.8 * ease(u), calm: true, pale: true }); return; }
+    const legsAt = (e, back) => foot(e, max(0, v - back * .013));
+    if (v < 0) { const u = p.t / m.wu; hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: -.6 + 1.8 * ease(u), calm: true, pale: true, legs: (e) => foot(e, 0) }); return; }
     // each blow leaves its mark where it falls, on every machine
     while (B.n < RUSH.beats.length && v >= RUSH.beats[B.n].v) {
       const q = RUSH.beats[B.n++], x = p.x + cos(p.face) * RUSH.stand, y = p.y + sin(p.face) * RUSH.stand * .75;
       if (q.kind === 'axe') { STRIKES.push({ x, y, a: p.face, f: 1, t0: now, pale: 1 }); PILLARS.push({ x, y, t0: now }); loose(x, y - 24, 22, floor(now) % 89, now, y + 6); }
       else { const high = q.h + (q.h ? 6 : 0); CUTS.push({ x, y: y - 20 - high, floor: y, a: p.face, kind: q.kind, side: q.side, n: B.n, t0: now, life: q.kind === 'kick' ? 190 : 340 }); if (q.kind !== 'kick') loose(x, y - 20 - high, 5, B.n * 13, now, y + 4); }
     }
-    const f = cos(p.face) >= 0 ? 1 : -1, h = rise(v), k = swing(v), turn = (curve(LEAN, v) + roll(v)) * f;
+    const f = cos(p.face) >= 0 ? 1 : -1, h = rise(v), turn = (curve(LEAN, v) + roll(v)) * f;
     // he stretches as he darts and flattens as the heel lands
     const last = B.trail[B.trail.length - 1], fast = last ? clamp(hypot(p.x - last.x, p.y - h - last.y) / 30, 0, .22) : 0, flat = v > .93 && v < .975 ? .24 * sin((v - .93) / .045 * PI) : 0;
     B.trail.push({ x: p.x, y: p.y - h, t: now }); while (B.trail.length > 1 && now - B.trail[0].t > 160) B.trail.shift();
     const flip = v > .18 && v < .23 ? [0, 1, 2, 3][floor((v - .18) / .0125) % 4] : o.dir;
     const c = B.off || (B.off = canvas()), c2 = c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
     c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy);
-    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: curve(FLAP, v), calm: !k, kick: !!k, leg: k ? k.leg : 0, ang: k ? (f > 0 ? k.ang : PI - k.ang) : 0, reach: k ? k.reach : 0, size: k ? .7 : 1, pale: true });
+    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: curve(FLAP, v), calm: true, size: .85, pale: true, legs: legsAt });
     const q = { x: p.x, y: p.y, h, turn, sx: 1 + fast + flat, sy: 1 - fast * .5 - flat, ox, oy, t: now };
     // where he was a moment ago he can still be seen, fainter the longer ago
     while (B.ghosts.length && now - B.ghosts[0].t > 190) SPARE.push(B.ghosts.shift().c);

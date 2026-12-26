@@ -75,7 +75,7 @@ window.TORIART = (() => {
 
   // ---------- the leg of the bird, from the knee down ----------
   // knee -> ankle (the foot's root). a = the way the foot points · open = how wide the toes are · k = size
-  function leg(S, kx, ky, ax, ay, a, open, k, far = 0) {
+  function leg(S, kx, ky, ax, ay, a, open, k, far = 0, toes = .72) { // toes = how big the foot is against the shank
     const gold = far ? C.goldD : C.gold, lite = far ? C.gold : C.goldL, mid = [lerp(kx, ax, .5), lerp(ky, ay, .5)];
     const toe = (turn, len, thick) => {
       const b = a + turn * open, b2 = b + .5 * (turn < 0 ? -1 : 1) * (abs(turn) > 2 ? -1 : .7);
@@ -83,11 +83,11 @@ window.TORIART = (() => {
       S.hair(c1, tip, C.claw); S.band([e, c1, tip], [2.8 * k, 2 * k, .6], C.horn, C.claw);
       S.band([[ax, ay], j, e], [thick * k, thick * k * .85, thick * k * .65], gold, C.goldD); S.hair([ax, ay], j, lite); S.disc(j[0], j[1], thick * k * .42, thick * k * .42, lite);
     };
-    const whole_k = k; k = whole_k * .72; toe(2.75, 5.5, 3.6); k = whole_k;
+    const whole_k = k; k = whole_k * toes; toe(2.75, 5.5, 3.6); k = whole_k;
     S.band([[kx, ky], mid, [ax, ay]], [5 * k, 3.6 * k, 4.2 * k], gold, C.goldD);
     for (let i = 1; i < 6; i++) { const t = i / 6, x = lerp(kx, ax, t), y = lerp(ky, ay, t), d = hypot(ax - kx, ay - ky) || 1, nx = -(ay - ky) / d, ny = (ax - kx) / d; S.hair([x + nx * k * 1.4, y + ny * k * 1.4], [x - nx * k * .2, y - ny * k * .2], i % 2 ? lite : C.goldD); }
-    k = whole_k * .72; toe(-1, 7.5, 3.8); toe(1, 7.5, 3.8); toe(0, 9, 4.2); k = whole_k;
-    S.disc(ax, ay, 2.6 * k, 2.4 * k, gold); S.disc(ax - k * .6, ay - k * .6, 1.2 * k, 1.1 * k, lite);
+    k = whole_k * toes; toe(-1, 7.5, 3.8); toe(1, 7.5, 3.8); toe(0, 9, 4.2); k = whole_k;
+    const t = toes / .72; S.disc(ax, ay, 2.6 * k * t, 2.4 * k * t, gold); S.disc(ax - k * .6 * t, ay - k * .6 * t, 1.2 * k * t, 1.1 * k * t, lite);
     // the trousers end in a ruff of blue fire
     const down = atan2(ay - ky, ax - kx);
     for (let i = -2; i <= 2; i++) feather(S, kx - cos(down) * 2 * k + i * 1.2 * k, ky - sin(down) * 2 * k, down + i * .4, (5 - abs(i)) * k, 3.4 * k, [i % 2 ? C.blue : C.cyan, C.light, 0]);
