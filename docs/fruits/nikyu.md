@@ -21,4 +21,4 @@ Each move is shown to Nick as a film before the next.
 - C, Ursus Shock: a small paw of air floats from the palm to the enemy in 1.15 s, following them, then blows up at 1.35 s (radius 130), with two impact frames, a pillar of air and eight smaller blasts.
 - Passive: every dodge goes 15% further.
 
-Tests: `node tools/test_nikyu.js` (20 checks). Checked by hand with two players in two local browsers: M1, Z, X and C show and do damage from both sides. Not tried: sound, real internet delay, bosses.
+Tests: `node tools/test_nikyu.js` (20 checks). Checked by hand with two players in two local browsers: M1, Z, X and C show and do damage from both sides. Tried against a Marine Captain, two story chiefs and the Admiral (one pirate): no errors, nothing got through a raised palm. Not tried: sound, real internet delay.
