@@ -4,7 +4,7 @@
 **Waits for:** the shared fruit change.
 
 **Identity:** dense, sticky, stretching. Good reach and control of ground, slower than rubber, weak if fought from far.
-**To design:** M1 of stretched punches; Z Yaki Mochi (Nick: forearm starts as liquid mochi, hardens under Haki into a cube-like arm when thrown, ordinary Haki hand at the end, straight line, short wind-up); X sticky mochi on the ground that traps (slow, short hold); C Zan Giri Mochi (Buzz Cut Mochi), a spinning ring; a passive about reach or a short softening of blows.
+**To design:** M1 of stretched punches; Z Yaki Mochi (Nick: forearm starts as liquid mochi, hardens under Haki into a single stretching cube when thrown, ordinary-sized Haki hand at the end, straight line, short wind-up); X sticky mochi on the ground that traps (slow, short hold); C Zan Giri Mochi (Buzz Cut Mochi), a spinning ring; a passive about reach or a short softening of blows.
 **Must not be:** rubber or slime. Thick white mochi that drags, sticks and sets hard, with its own sounds.
 **Watch:** ground patches end by themselves and on `leave`; a friend sees them through `pack` or `send`.
 
