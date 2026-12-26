@@ -1,9 +1,9 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 (a jab, a hook, a heavy cross and a slam from above) Z, Yaki Mochi, and X, Sticky Mochi. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 (a jab, a hook, a heavy cross and a slam from above) Z, Yaki Mochi, and X, Yanagi Mochi. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, CLIP = 'cast:mochijab';
-  const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr' || clip === 'cast:mochicross' || clip === 'cast:mochidrop' || clip === 'cast:mochiyaki';
+  const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr' || clip === 'cast:mochicross' || clip === 'cast:mochidrop' || clip === 'cast:mochiyaki' || clip === 'cast:mochiyanagi';
   // ---------- numbers ----------
   const JAB = { wu: .14, act: .1, rec: .22, m: .85, stag: 8, stam: 10, knock: 14, lunge: 10, arc: 44 };
   // the hook: shorter than the jab. The arm swings out to one side (sweep) and curves in on whoever you are after; arc = what it can catch on the way
@@ -14,10 +14,14 @@
   const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
   // Z, Yaki Mochi: the forearm turns to liquid mochi; thrown, it sets hard under Haki into one long block with a fist at the end, a long way through everybody on the line
   const YAKI = 180;
-  // X, Sticky Mochi: a lump thrown at them (or ahead). Where it lands it hits, holds who is there for a moment and stays as a patch that slows
-  const STICKY = { fly: .3, far: 150, ahead: 100, r: 44, ry: .62, stay: 5, hold: 1.6, slow: .5, strong: .72 };
-  const PATCHES = []; // what lies or flies in the world, the friends' too
-  const inPatch = (q, t) => ((t.x - q.x) / (STICKY.r + t.r * .5)) ** 2 + ((t.y - q.y) / (STICKY.r * STICKY.ry + t.r * .5)) ** 2 < 1;
+  // X, Yanagi Mochi: a leg goes up, turns to mochi and splits into five long ones that set under Haki, each with a flat foot. Three stomps over a fan in front:
+  // hits = when they land (seconds after the leg splits) · r, half = how far the fan reaches and half its opening · the third one is heavier and knocks ordinary enemies down
+  const YANAGI = { hits: [.14, .38, .72], r: 135, half: .82, near: 14, last: 1.8, stag: [16, 16, 46], knock: [6, 6, 60], down: 1.3 };
+  // the five feet: where each one stands in the fan (share of half, share of r) and which of the three stomps it takes part in
+  const FEET = [[-.92, .66, [0, 2]], [-.48, .9, [1, 2]], [0, .64, [0, 2]], [.48, .92, [1, 2]], [.92, .68, [0, 2]]];
+  const STOMPS = []; // the stomping going on, the friends' too
+  const inFan = (q, t) => { const dx = t.x - q.x, dy = t.y - q.y, d = Math.hypot(dx, dy), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - q.a), Math.cos(Math.atan2(dy, dx) - q.a))); return d <= YANAGI.r + t.r && (d <= YANAGI.near + t.r || off <= YANAGI.half + Math.asin(Math.min(1, t.r / d))); };
+  const footAt = (q, i) => { const [off, far] = FEET[i], a = q.a + off * YANAGI.half; return [q.x + Math.cos(a) * far * YANAGI.r, q.y + Math.sin(a) * far * YANAGI.r, a]; };
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
 
@@ -46,7 +50,7 @@
   }
 
   // Z goes down the line to the locked enemy, or to the nearest one on the side you are facing
-  function use(i, a, W) { const p = W.player; if (i < 2 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, i ? STICKY.far : YAKI, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 2 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, i ? YANAGI.r : YAKI, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
   // who the hook, the cross and the drop are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
@@ -56,47 +60,42 @@
   // while the arm is out it stays on them, though they move and you step in (x goes to the friends too)
   function tick(p) { const m = p.move; if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
-  // the moment the lump leaves the hand, here and on a friend's screen. Where it is going travels in tx, ty
+  // the moment the leg splits, here and on a friend's screen
   function cast(F, m, c, mine, W) {
-    if (m.cast !== 'mochisticky') return false;
-    if (mine) {
-      const p = W.player, foe = quarry(p, STICKY.far, W); let x = foe ? foe.x : c.x + Math.cos(c.a) * STICKY.ahead, y = foe ? foe.y : c.y + Math.sin(c.a) * STICKY.ahead;
-      for (let i = 0; i < 12 && !W.walkable(x, y); i++) { x += (c.x - x) * .2; y += (c.y - y) * .2; } // not into the sea, not into a wall
-      c.tx = Math.round(x); c.ty = Math.round(y);
-    }
-    PATCHES.push({ x: c.tx, y: c.ty, fx: c.x, fy: c.y, t: 0, m, mine, down: false });
-    if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.1, .07, 700); W.tone(170, .14, 'sine', .08, 90); }
+    if (m.cast !== 'mochiyanagi') return false;
+    STOMPS.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, hit: 0 });
+    if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.16, .1, 900); W.tone(120, .2, 'sawtooth', .08, -70); }
     return true;
   }
-  // every step: the lump lands; its owner deals the blow, whoever runs the enemies keeps them slow while they stand in it
-  function patches(W, dt) {
-    for (let i = PATCHES.length - 1; i >= 0; i--) {
-      const q = PATCHES[i]; q.t += dt; if (q.t < STICKY.fly) continue;
-      if (!q.down) {
-        q.down = true;
-        if (Math.hypot(q.x - W.player.x, q.y - W.player.y) < 340) { W.noise(.3, .13, 260); W.tone(66, .3, 'sine', .15, -28); W.shake(q.mine ? 4 : 2); }
-        if (q.mine) for (const t of W.targets()) if (inPatch(q, t)) W.damage(t, q.m, Math.atan2(t.y - q.y, t.x - q.x));
+  // every step: each stomp lands on everybody in the fan. A blow that knocks the pirate out of the move ends the stomping
+  function stomps(W, dt) {
+    for (let i = STOMPS.length - 1; i >= 0; i--) {
+      const q = STOMPS[i], p = W.player, still = !q.mine || (p.state === 'attack' && p.move && p.move.cast === 'mochiyanagi');
+      q.t = q.mine && still ? Math.max(q.t, p.t - p.move.wu) : q.t + dt;
+      while (q.hit < 3 && q.t >= YANAGI.hits[q.hit]) {
+        const n = q.hit++, last = n === 2; if (!still) { STOMPS.splice(i, 1); break; }
+        if (Math.hypot(q.x - p.x, q.y - p.y) < 340) { W.noise(last ? .42 : .2, last ? .18 : .11, last ? 170 : 260); W.tone(last ? 44 : 70, last ? .45 : .2, 'sine', last ? .2 : .13, last ? -18 : -30); W.shake(last ? (q.mine ? 9 : 4) : q.mine ? 4 : 2); }
+        if (q.mine) for (const t of W.targets()) if (inFan(q, t)) W.damage(t, { ...q.m, m: q.m.m * (last ? YANAGI.last : 1), stag: YANAGI.stag[n], knock: YANAGI.knock[n], down: last }, Math.atan2(t.y - q.y, t.x - q.x));
       }
-      if (q.t > STICKY.fly + STICKY.stay) { PATCHES.splice(i, 1); continue; }
-      if (W.keeps()) for (const e of W.enemies()) if (e.alive && inPatch(q, e) && !(e.def && e.def.figure)) (e.marks || (e.marks = {}))[W.strong(e) ? 'mochidrag' : 'mochislow'] = { t: .12, v: 0, by: 0 }; // a status of its own, not slowT: that one paints them the blue of ice
+      if (q.t > YANAGI.hits[2] + .55) STOMPS.splice(i, 1);
     }
   }
-  const reset = (p) => { for (let i = PATCHES.length - 1; i >= 0; i--) if (PATCHES[i].mine) PATCHES.splice(i, 1); };
-  const leave = () => { PATCHES.length = 0; };
+  const reset = (p) => { for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
+  const leave = () => { STOMPS.length = 0; };
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
   function world(W, dt) {
-    patches(W, dt);
+    stomps(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
-      if (p.mochiSaid) continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
+      if (p.mochiSaid || m.clip === 'cast:mochiyanagi') continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
       if (m.clip === 'cast:mochiyaki') { W.noise(.5, .17, 210); W.noise(.18, .1, 2200); W.tone(46, .45, 'sawtooth', .12, -18); if (p === W.player) W.shake(6); }
       else if (m.clip === 'cast:mochidrop') { W.noise(.32, .12, 190); W.tone(52, .34, 'sine', .17, -22); if (p === W.player) W.shake(4); }
       else if (m.clip === 'cast:mochicross') { W.noise(.2, .1, 240); W.tone(72, .24, 'sine', .14, -34); }
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.cast === 'mochisticky') return { k: 'mochistuck', time: STICKY.hold }; if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
+  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi') { W.freeze(m.down ? .13 : .04); return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
   const INK = '#08060a', TONE = ['#fffdf4', '#f3e8d2', '#cdb6c2', '#9c7f98'], CRUST = ['#f4c878', '#d99a48', '#a4642e']; // cream that turns violet in the shade · the toasted crust where it has set hard
@@ -307,42 +306,84 @@
     for (let i = 0; i < 10; i++) { const q = (t * 1.3 + i * .1) % 1; dot(g, x + Math.cos(i * 1.9) * (8 + q * 40), y + Math.sin(i * 1.9) * 14 - q * 34, i % 2 ? '#ff7a1a' : '#ffe27a', i % 3 === 0); }
     for (let i = 0; i < 4; i++) if ((beat + i) % 3 === 0) twinkle(g, x + Math.cos(i * 1.7) * 30, y + Math.sin(i * 1.7) * 26, 8);
   }
-  // the patch on the ground, under everybody: a wide skin of dough, toasted heaps in it, bubbles that swell and burst, a shine that runs over it
+  // the broken ground where the feet came down, under everybody
   function under(ctx) {
-    if (!PATCHES.length) return; const g = window.PX.pen(ctx);
-    for (const q of PATCHES) {
-      if (!q.down) continue; const age = q.t - STICKY.fly, grow = Math.min(1, .45 + age * 4), end = Math.min(1, (STICKY.stay - age) / .6), r = STICKY.r * grow * (.4 + .6 * end);
-      splat(g, even(q.x), even(q.y), r * 1.06, STICKY.ry, CRUST[2]);
-      for (const [dx, dy, size] of [[-.45, -.14, .34], [.4, .18, .4], [.12, -.34, .24], [-.18, .34, .28]]) splat(g, even(q.x + dx * r), even(q.y + dy * r), r * size, .55, CRUST[1]);
-      for (const [dx, dy] of [[-.52, -.2], [.36, .08], [.05, -.4], [-.22, .3], [.62, .22]]) { g.fillStyle = CRUST[1]; g.fillRect(even(q.x + dx * r), even(q.y + dy * r), 4, 2); g.fillStyle = CRUST[0]; g.fillRect(even(q.x + dx * r), even(q.y + dy * r) - 2, 2, 2); }
-      for (let i = 0; i < 4; i++) { const k = (age * .9 + i * .29) % 1, x = q.x + Math.cos(i * 2.3) * r * .55, y = q.y + Math.sin(i * 2.3) * r * STICKY.ry * .55; if (end < 1) continue; if (k < .8) boulder(g, even(x), even(y), { rx: 3 + k * 7, ry: 3 + k * 5, z: -2, splat: 1 }); else twinkle(g, x, y - 6, 4 + (k - .8) * 20); }
-      if (end >= 1) { const k = (age * .7) % 1; for (let i = -3; i <= 3; i++) dot(g, q.x + (k * 1.4 - .7) * r + i * 3, q.y - i * 2, GLOW[0]); }
-    }
+    if (!STOMPS.length) return; const g = window.PX.pen(ctx);
+    for (const q of STOMPS) FEET.forEach((foot, i) => {
+      const done = foot[2].filter((n) => n < q.hit); if (!done.length) return;
+      const n = done[done.length - 1], age = q.t - YANAGI.hits[n], big = n === 2; if (age > .75) return;
+      const [x, y] = footAt(q, i), r = big ? 24 : 17;
+      splat(g, even(x), even(y), r * (1 - Math.max(0, age - .5) * 3), .45, '#7a5a3a');
+      for (let c = 0; c < 6; c++) { const b = c * 1.05 + i, far = r * (1.15 + (c % 2) * .35); let px = x, py = y; for (let d = r * .6; d < far; d += 2) { px = x + Math.cos(b) * d + ((d >> 2) % 2 ? 2 : 0); py = y + Math.sin(b) * d * .45; g.fillStyle = '#4a3020'; g.fillRect(even(px), even(py), 2, 2); } }
+    });
     g.flush();
   }
-  // the lump in the air and the burst where it comes down, over everybody
-  function flights(ctx) {
-    if (!PATCHES.length) return; const g = window.PX.pen(ctx);
-    for (const q of PATCHES) {
-      if (!q.down) {
-        const k = Math.min(1, q.t / STICKY.fly), at = (j) => [q.fx + (q.x - q.fx) * j, q.fy + (q.y - q.fy) * j, 26 * (1 - j) + Math.sin(j * Math.PI) * 46];
-        for (let n = 4; n > 0; n--) { const [x, y, z] = at(Math.max(0, k - n * .09)); lump(g, x, y - z - 8, n < 3); if (n % 2) twinkle(g, x + n * 4, y - z - 14, 6); }
-        const [x, y, z] = at(k), turn = Math.sin(q.t * 40) * 2; boulder(g, even(x), even(y), { rx: 18 + turn, ry: 18 - turn, z, splat: 0 });
-        continue;
+  // the shock of each stomp, over everybody: a flash, rings running out, dust and clods, and on the third one long spikes and red Haki
+  function shocks(ctx) {
+    if (!STOMPS.length) return; const g = window.PX.pen(ctx);
+    for (const q of STOMPS) FEET.forEach((foot, i) => {
+      for (const n of foot[2]) {
+        const t = q.t - YANAGI.hits[n]; if (n >= q.hit || t < 0 || t > .36) continue;
+        const [x, y] = footAt(q, i), big = n === 2, r = (big ? 18 : 12) + t * (big ? 90 : 65);
+        for (let b = 0; b < 6.28; b += 2.6 / r) { if (t > .2 && Math.sin(b * 9) < 0) continue; dot(g, x + Math.cos(b) * r, y + Math.sin(b) * r * .45, t < .1 ? GLOW[0] : big ? '#ff5a1a' : GLOW[1], t < .16); }
+        for (let c = 0; c < (big ? 6 : 4); c++) { const b = c * (6.28 / (big ? 6 : 4)) + i, far = 12 + t * 75, up = Math.sin(Math.min(1, t * 2.8) * Math.PI) * (big ? 26 : 14); lump(g, x + Math.cos(b) * far, y + Math.sin(b) * far * .45 - up, c % 3 === 0); }
+        if (t < .14) for (let c = 0; c < (big ? 7 : 4); c++) ray(g, x, y - 4, -Math.PI + (c + .5) * Math.PI / (big ? 7 : 4), 16 + t * 90, 16 + t * 90 + (big ? 30 : 16));
+        if (big && t < .3) { for (let c = 0; c < 2; c++) bolt(g, x, y - 6, i * 1.3 + c * 3 + Math.floor(t * 20), 26, i + c + Math.floor(t * 20)); if (i % 2 === 0) twinkle(g, x + 14, y - 26, 10); }
       }
-      const t = q.t - STICKY.fly; if (t > .5) continue;
-      for (let i = 0; i < 12; i++) { const b = i * .524, far = STICKY.r * (.6 + t * 2.2) * (i % 2 ? 1 : .8); lump(g, q.x + Math.cos(b) * far, q.y + Math.sin(b) * far * STICKY.ry - Math.sin(Math.min(1, t * 2.4) * Math.PI) * (i % 2 ? 22 : 36), i % 3 === 0); }
-      const rr = STICKY.r * (.5 + t * 2.4); for (let b = 0; b < 6.28; b += .07) { if (t > .3 && Math.sin(b * 9) < 0) continue; dot(g, q.x + Math.cos(b) * rr, q.y + Math.sin(b) * rr * STICKY.ry, GLOW[t < .2 ? 0 : 1], t < .25); }
-      if (t < .26) for (let i = 0; i < 9; i++) ray(g, q.x, q.y - 8, -Math.PI + i * Math.PI / 8, 12 + t * 80, 12 + t * 80 + (i % 2 ? 22 : 38));
-      for (let i = 0; i < 6; i++) if ((Math.floor(t * 20) + i) % 3) twinkle(g, q.x + Math.cos(i * 1.7) * (24 + t * 70), q.y - 14 + Math.sin(i * 1.7) * (16 + t * 40), i % 2 ? 6 : 10);
-    }
+    });
     g.flush();
   }
-  // who it holds has a heap of it round their feet and threads up their legs
-  const stuck = { hold: true, max: 2, draw(ctx, e, now) { const g = window.PX.pen(ctx), x = even(e.x), y = even(e.y); boulder(g, x, y + 4, { rx: 13, ry: 7, z: -2, splat: 1 }); for (const [dx, up] of [[-8, 11], [8, 8]]) { for (let d = 0; d <= up; d += 2) { const px = even(x + dx * (1 - d / up * .4)); g.fillStyle = TONE[3]; g.fillRect(px - 2, y - d, 2, 2); g.fillStyle = TONE[1]; g.fillRect(px, y - d, 2, 2); } lump(g, x + dx * .6, y - up - 2, 0); } if (Math.floor(now / 160) % 3 === 0) twinkle(g, x + 11, y - 10, 6); g.flush(); } };
+  // a flat foot under Haki, wide and thick, the toes pointing away from the pirate. y = the ground under it
+  function sole(g, x, y, out, big) {
+    const rx = big ? 21 : 16, ry = big ? 10 : 8, cy = y - ry * .7, f = out >= 0 ? 1 : -1;
+    const top = (px, py) => ((px - x) / rx) ** 2 + ((py - cy) / ry) ** 2 <= 1 || [-.55, -.18, .2, .55].some((k, j) => Math.hypot(px - (x + f * rx * (.92 - Math.abs(k) * .22)), py - (cy + k * ry * 1.25)) <= 4.6 - j * .4);
+    const inside = (px, py) => top(px, py) || top(px, py - 5); // the thickness of the sole
+    slab(g, x - rx - 8, cy - ry - 8, x + rx + 8, cy + ry + 12, inside, (px, py) => (!top(px, py) ? HAKI[2] : !top(px, py - 3) ? '#c9b8e8' : !top(px, py + 3) ? INK : (px - x) / rx + (py - cy) / ry < -.35 ? HAKI[0] : HAKI[1]));
+    g.fillStyle = '#c9b8e8'; g.fillRect(even(x - f * rx * .35), even(cy - ry * .45), 6, 2);
+    g.fillStyle = '#ff7a1a'; g.fillRect(even(x - f * rx * .45), even(cy + ry * .25), 8, 2); g.fillRect(even(x + f * rx * .05), even(cy + ry * .1), 4, 2);
+  }
+  // how high the foot is above the ground: up while it waits, down fast onto the stomp, pressed there a moment
+  function lift(hits, t) {
+    let from = 0;
+    for (const n of hits) {
+      const at = YANAGI.hits[n], high = n === 2 ? 74 : 48; if (t < at - .08) return high * Math.min(1, (t - from) / .12);
+      if (t < at) return high * (at - t) / .08; if (t < at + .08) return 0; from = at + .08;
+    }
+    return 40 * Math.min(1, (t - from) / .2);
+  }
+  // Yanagi Mochi: loading, the raised leg is liquid mochi. Then five long legs of Haki, one stretched block each. At the end they are drawn home and turn soft
+  function yanagi(ctx, p, look, o, fx) {
+    const m = p.move, X = even(p.x), Y = even(p.y), face = p.face, c = Math.cos(face), sn = Math.sin(face), hx = X + (c < -.3 ? -4 : 4), hy = Y - 14;
+    const R = window.PX.paint(look, o), pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
+    const T = p.t - m.wu, back = Math.max(0, Math.min(1, (T - (YANAGI.hits[2] + .16)) / Math.max(.05, m.act + m.rec - YANAGI.hits[2] - .16))), behind = sn < -.3;
+    const legs = () => {
+      const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
+      if (T < 0 || back > .75) { // soft: one heavy mass where the leg was, raised high
+        const k = T < 0 ? Math.min(1, p.t / m.wu) : 1 - back, ex = hx + c * (8 + 22 * k), ey = hy - 34 * k + sn * 12 * k;
+        liquid(g, hx, hy, ex, ey, 7 + 15 * k, p.t, p.y - 2);
+        if (T < 0 && k > .68) { for (let i = 0; i < 3; i++) bolt(g, ex, ey, i * 2.1 + p.t * 16, 30, Math.floor(p.t * 16) + i); twinkle(g, ex - 8, ey - 12, 12); }
+      } else {
+        const q = { x: p.x, y: p.y, a: face }, grow = Math.min(1, .35 + T / .1) * (1 - back);
+        const list = FEET.map((foot, i) => { const [fx0, fy0, out] = footAt(q, i), z = lift(foot[2], T); return { fx: hx + (fx0 - hx) * grow, fy: hy + 14 + (fy0 - hy - 14) * grow, z: z * grow, out: Math.cos(out), big: T > YANAGI.hits[1] + .08 && foot[2].includes(2) }; });
+        list.sort((u, v) => u.fy - v.fy); // the far ones first
+        for (const L of list) {
+          const ex = even(L.fx), ey = even(L.fy - L.z - (L.big ? 8 : 6));
+          if (L.z <= 0) splat(g, ex, even(L.fy + 1), L.big ? 23 : 18, .4, INK);
+          stretched(g, hx, hy, ex, ey, 5); sole(g, ex, even(L.fy - L.z), L.out, L.big);
+          if (L.z > 20) { g.fillStyle = GLOW[1]; for (const dx of [-10, 0, 10]) g.fillRect(ex + dx, ey - 24, 2, 8); } // lines of speed over a foot that is high
+        }
+        lump(g, hx, hy, 1); // where they all come out of the hip
+      }
+      g.flush(); ctx.globalAlpha = was;
+    };
+    if (behind) { legs(); pirate(); } else { pirate(); ON_TOP.push(legs); }
+    return true;
+  }
+  // thrown down by the third stomp: they go over onto their back and lie there, dust round them
+  const downed = { hold: true, max: YANAGI.down, boss: 0, shape: (e, now, mark) => ({ rot: Math.min(1, (YANAGI.down - mark.t) / .12) * 1.5708 }), draw(ctx, e, now, mark) { const g = window.PX.pen(ctx); if (mark.t > YANAGI.down - .3) for (let i = 0; i < 6; i++) lump(g, e.x + Math.cos(i * 1.1) * (10 + (YANAGI.down - mark.t) * 50), e.y + Math.sin(i * 1.1) * 6, i % 2); else twinkle(g, e.x - 10 + (Math.floor(now / 120) % 3) * 10, e.y - 20, 6); g.flush(); } };
   // what is over everybody this frame: body() leaves it here and over() draws them
   const ON_TOP = [];
-  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; flights(ctx); };
+  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
     if (!cells.length) return 0;
@@ -379,6 +420,7 @@
   function body(ctx, p, look, o, fx, clip, now, S, W) {
     const m = p.move; if (p.state !== 'attack' || !m || !mine(clip) || p.swim || p.gear) return false;
     m.jetBlow = 1; // no drawn swoosh of the weapon over this arm, for a friend either (trail() in game.js)
+    if (clip === 'cast:mochiyanagi') return yanagi(ctx, p, look, o, fx);
     const drop = clip === 'cast:mochidrop', cross = clip === 'cast:mochicross', thrust = clip === 'cast:mochiyaki', hook = clip === 'cast:mochihookl' || clip === 'cast:mochihookr', side = clip === 'cast:mochihookl' ? 'l' : 'r', list = thrust ? YAKIS : drop ? DROPS : cross ? CROSSES : hook ? SWINGS : DRAWINGS;
     const u = p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : Math.min(3, 2 + (p.t - m.wu - m.act) / m.rec), n = list.findIndex((d) => u < d.until), D = list[n < 0 ? list.length - 1 : n];
     if (drop) {
@@ -441,17 +483,17 @@
   // Z: the arm is loaded far back while it swells, the body sinks over it, then everything goes behind the shot
   const loaded = { r, l: [7, 2] }, fired = { r, l: [-7, 6] }, shot = [[0, { r, l: [2, 8] }], [.55, { ...loaded, lean: -4, crouch: 3, wide: 6 }], [1, { ...loaded, lean: -6, crouch: 4, wide: 7 }], [1.3, { ...fired, lean: 8, crouch: 3, wide: 8 }], [2.15, { ...fired, lean: 7, crouch: 3, wide: 7 }], [3, { r, l: [2, 8] }]];
 
-  // X: an overhand throw
-  const throwPose = [[0, { r: [3, 6], l: [2, 8] }], [.7, { r: [-6, -6], l: [6, 1], ang: -120, lean: -4, crouch: 2, wide: 4 }], [1, { r: [-7, -7], l: [6, 1], ang: -130, lean: -5, crouch: 2, wide: 5 }], [1.4, { r: [10, 2], l: [-5, 6], ang: 20, lean: 6, crouch: 4, wide: 7 }], [2.3, { r: [8, 6], l: [-4, 6], ang: 40, lean: 5, crouch: 3, wide: 6 }], [3, { r: [3, 6], l: [2, 8] }]];
+  // X: one leg comes up and stays out of the drawing (ka with no length: chunk.js leaves it out, the mochi is it), the body sinks on the other
+  const gone = { ka: -60, kl: 0 }, stand = { r: [6, 4], l: [-6, 4] }, stomper = [[0, { r, l: [2, 8] }], [.4, { ...stand, ...gone, lean: -3, wide: 3 }], [1, { ...stand, ...gone, lean: -6, wide: 4 }], [1.2, { ...stand, ...gone, lean: -2, crouch: 2, wide: 5 }], [2.2, { ...stand, ...gone, lean: -4, crouch: 3, wide: 5 }], [3, { r, l: [2, 8] }]];
 
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
       moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into one long block with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
-        K.move('Sticky Mochi', 'Throw a heavy lump of mochi. It hits where it lands, holds who is there for a moment and stays on the ground, slowing everybody who walks in it.', 'mochisticky', 120, [.32, .12, .34], 30, 60, 12, { knock: 0, jetBlow: 1 })] },
+        K.move('Yanagi Mochi', 'A leg goes up, turns to mochi and splits into five long ones that set hard under Haki. Three stomps over a fan in front of you; the third is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, .9, .35], 32, 16, 12, { knock: 0, jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    status: { mochistuck: stuck, mochislow: { slow: STICKY.slow }, mochidrag: { slow: STICKY.strong } }, // the second two: who walks in the patch, ordinary and strong
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochisticky: throwPose },
+    status: { mochidown: downed }, // flat on their back after the third stomp; strong enemies are never thrown down
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper },
     attack, use, cast, tick, world, hit, body, under, over, reset, leave,
   });
 })();
