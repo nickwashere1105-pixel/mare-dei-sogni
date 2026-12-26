@@ -344,42 +344,96 @@
       const u = clamp((k - rnd(i) * .4) / .6, 0, 1); if (!u) continue; const [x, y] = way(q.x, q.y, q.face, 30 + i * 12 + dir * q.u * 8, (i % 2 ? 1 : -1) * (Z.half * .6 + 8 * rnd(i + 2)));
       pebble(g, x, y - u * (6 + 16 * rnd(i + 5)), i % 4 === 0 ? 2 : 1);
     }
-    // the ball of weight: sparks fall into it
-    const [bx, by] = [q.x + cos(q.face) * (pull ? 20 : -14), q.y - 22 + sin(q.face) * (pull ? 12 : -8)], r = round(1 + 3 * k);
-    B(g, bx - r * 2, by - r, r * 2, r, C.deep); B(g, bx - r, by - r * 2, r, r * 2, C.deep); B(g, bx - r, by - r, r, r, C.violet); B(g, bx - 2, by - 2, 2, 2, C.pale); B(g, bx, by - 2, 1, 1, C.white);
-    for (let i = 0; i < 8; i++) { const a = i * .785 + q.u * 3, u = 1 - (q.u * 3 + rnd(i)) % 1, R = 8 + 22 * u; B(g, bx + cos(a) * R, by + sin(a) * R, 1, 1, u > .5 ? C.violet : C.white); }
+    // the ball of weight: it grows, rings close on it, sparks fall into it, lightning jumps off it
+    const [bx, by] = [q.x + cos(q.face) * (pull ? 22 : -24), q.y - 24 + sin(q.face) * (pull ? 12 : -8)], r = round(2 + 3 * k), beat = round(q.u * 18);
+    disc(g, bx, by, r * 2 + 4, C.deep, beat & 1); disc(g, bx, by, r * 2, C.deep); disc(g, bx, by, r * 1.5, C.violet); disc(g, bx, by, r, C.pale); disc(g, bx, by, max(2, r * .5), C.white);
+    for (let j = 0; j < 2; j++) { const u = 1 - (q.u * 2.4 + j * .5) % 1, R = r * 2 + 4 + 22 * u; for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2; if (i % 4 !== 3) B(g, bx + cos(a) * R, by + sin(a) * R * .8, 1, 1, u < .4 ? C.white : C.violet); } }
+    for (let i = 0; i < 12; i++) { const a = i * .52 + q.u * 3, u = 1 - (q.u * 3 + rnd(i)) % 1, R = 10 + 30 * u; B(g, bx + cos(a) * R, by + sin(a) * R, u < .4 ? 2 : 1, u < .4 ? 2 : 1, u > .5 ? C.violet : C.white); }
+    if (k > .25) for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(i + beat) * 1.4, R = 16 + 20 * k * rnd(i + beat + 3); bolt(g, bx, by, bx + cos(a) * R, by + sin(a) * R, beat + i * 7); }
+  }
+  // a round blot of big pixels · every other one, when thin
+  function disc(g, x, y, r, col, thin) { for (let j = -r; j <= r; j += 2) { const w = round(Math.sqrt(max(0, r * r - j * j)) / 2) * 2; if (thin) { for (let i = -w; i < w; i += 4) B(g, x + i + (j & 2), y + j, 1, 1, col); } else if (w) B(g, x - w, y + j, w, 1, col); } }
+  // gravity lightning: a jagged line, dark violet around a white heart
+  function bolt(g, x0, y0, x1, y1, sd) {
+    const n = 4, P = []; for (let i = 0; i <= n; i++) { const u = i / n, k = i % n ? 9 : 0; P.push([x0 + (x1 - x0) * u + (rnd(sd + i * 3) - .5) * k * 1.6, y0 + (y1 - y0) * u + (rnd(sd + i * 5) - .5) * k * 1.6]); }
+    for (const white of [false, true]) for (let i = 0; i < n; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], m = max(1, round(hypot(bx - ax, by - ay) / 2)); for (let j = 0; j <= m; j++) { const x = ax + (bx - ax) * j / m, y = ay + (by - ay) * j / m; if (white) B(g, x, y, 1, 1, i < 3 ? C.white : C.pale); else B(g, x, y + 2, 1, 1, C.violet); } }
+  }
+  // a four pointed flash
+  function star(g, x, y, R) {
+    for (const [dx, dy, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, .8], [0, -1, .8], [.7, .7, .5], [-.7, .7, .5], [.7, -.7, .5], [-.7, -.7, .5]]) for (let d = 2; d < R * l; d += 2) { const v = d / (R * l); B(g, x + dx * d, y + dy * d, v < .35 ? 2 : 1, v < .35 ? 2 : 1, v < .4 ? C.white : v < .7 ? C.pale : C.violet); }
+    disc(g, x, y, max(2, round(R * .16)), C.white);
   }
   // where the blade is: out to the end of the line, or from the end of the line home
   const frontOf = (L) => { const k = min(1, L.t / Z.act); return L.n === 7 ? Z.len - (Z.len - 26) * k : 26 + (Z.len - 26) * k; };
-  function crescent(g, L, front, dir, layers) {
-    for (let th = -1.25; th <= 1.25; th += .055) {
-      const c = cos(th), across = sin(th) * 40, thick = 2 + 18 * c * c;
-      for (let d = 0; d < thick; d += 2) {
-        const v = d / thick, along = front - dir * (30 * (1 - c) + d); if (along < 14) continue;
-        const col = d < 2 ? C.deep : v < .25 ? C.white : v < .45 ? C.pale : v < .75 ? C.violet : C.deep; if (layers < 2 && (round((along + across) / 2) & 1)) continue;
-        const [x, y] = way(L.x, L.y, L.a, along, across); B(g, x, y - 20, 1, 2, col);
+  // taller than two men: a white edge, then pale, violet and the deep of the fruit, inside a broken halo
+  function crescent(g, L, front, dir, ghost) {
+    const H = ghost ? 48 - ghost * 6 : 58, beat = round(L.t * 30);
+    for (let th = -1.4; th <= 1.4; th += .036) {
+      const c = cos(th), sn = sin(th), across = sn * H, thick = 2 + 20 * c * c * c, high = 22 + 10 * c; // the middle rides higher: it stands up from the ground
+      for (let d = -8; d < thick + (ghost ? 0 : 8 * rnd(round(th * 20) + beat)); d += 2) {
+        const v = d / thick, along = front - dir * (48 * (1 - c) + d); if (along < 24) continue;
+        const odd = (round((along + across) / 2) & 1);
+        let col = d < -4 ? C.violet : d < 0 ? C.pale : d < 2 ? C.white : v < .28 ? C.white : v < .46 ? C.pale : v < .7 ? C.violet : C.deep;
+        if ((d < 0 && odd) || (v > 1 && odd)) continue;
+        if (ghost) { if (d < 4 || odd || (round(along / 2) & 1)) continue; col = ghost > 1 ? C.deep : C.violet; }
+        const [x, y] = way(L.x, L.y, L.a, along, across); B(g, x, y - high, 1, 3, col);
       }
     }
+    if (ghost) return;
+    // lightning crawls along the edge and jumps from both tips
+    for (const end of [-1, 1]) { // one fork off each tip, and a third that wanders
+      const th = end * 1.38, [x, y] = way(L.x, L.y, L.a, front - dir * 48 * (1 - cos(th)), sin(th) * H), [X, Y] = way(L.x, L.y, L.a, front - dir * (52 + 24 * rnd(beat + end * 3)), sin(th) * H * (1.05 + .25 * rnd(beat + end)));
+      if (front - dir * 60 > 20) bolt(g, x, y - 24, X, Y - 24 - 14 * rnd(beat + end + 5), beat * 11 + end);
+    }
+    { const th = (rnd(beat) - .5) * 1.6, [x, y] = way(L.x, L.y, L.a, front - dir * 48 * (1 - cos(th)), sin(th) * H), [X, Y] = way(L.x, L.y, L.a, front + dir * 18, sin(th) * H * 1.2); if (beat & 1) bolt(g, x, y - 30, X, Y - 36, beat * 17); }
+    const [tx, ty] = way(L.x, L.y, L.a, front + dir * 4, 0); star(g, tx, ty - 32, 14 + 8 * (beat & 1));
   }
   function wave(g, L) {
-    const dir = L.n === 7 ? -1 : 1, f = frontOf(L);
+    const dir = L.n === 7 ? -1 : 1, f = frontOf(L), beat = round(L.t * 30);
+    // the moment it lets go: a flash and two rings where the blade is born
+    if (L.t < .2) {
+      const u = L.t / .2, [x, y] = way(L.x, L.y, L.a, L.n === 7 ? Z.len : 56); star(g, x, y - 26, 40 * (1 - u * .7));
+      for (let j = 0; j < 2; j++) { const R = (10 + 34 * u) * (j ? .65 : 1); for (let i = 0; i < 44; i++) { const a = i / 44 * PI * 2; if (u > .5 && i % 2) continue; B(g, x + cos(a) * R, y - 26 + sin(a) * R * .8, u < .5 ? 2 : 1, u < .5 ? 2 : 1, j ? C.white : C.violet); } }
+    }
+    // rings of weight left standing along the way, one after another
+    for (let j = 0; j < 4; j++) {
+      const at = 36 + j * 40, due = Z.act * (L.n === 7 ? (Z.len - at) / (Z.len - 26) : (at - 26) / (Z.len - 26)), t = L.t - due; if (t < 0 || t > .32) continue;
+      const u = t / .32, R = 14 + 34 * u, [x, y] = way(L.x, L.y, L.a, at); for (let i = 0; i < 36; i++) { const a = i / 36 * PI * 2; if (u > .55 && i % 2) continue; const [X, Y] = way(x, y, L.a, cos(a) * R * .34, sin(a) * R); B(g, X, Y - 22 - cos(a) * R * .3, u < .5 ? 2 : 1, u < .5 ? 2 : 1, i % 4 ? C.violet : C.white); }
+    }
     // stones and dust thrown the way the weight goes
-    for (let i = 0; i < 22; i++) {
-      const at = 26 + (Z.len - 26) * rnd(i), due = Z.act * (L.n === 7 ? (Z.len - at) / (Z.len - 26) : (at - 26) / (Z.len - 26)), t = L.t - due; if (t < 0 || t > .55 || (t > .4 && (round(L.t * 30 + i) & 1))) continue;
-      const u = t / .55, along = max(16, at + dir * (30 + 40 * rnd(i + 3)) * (1 - (1 - u) * (1 - u))), across = (rnd(i + 7) - .5) * (Z.half * 2.6), [x, y] = way(L.x, L.y, L.a, along, across), h = sin(min(1, u * 1.25) * PI) * (8 + 26 * rnd(i + 9));
-      pebble(g, x, y - h, i % 5 === 0 ? 3 : i % 2 ? 2 : 1); if (u < .4) { const s = u < .2 ? 3 : 2, [X, Y] = way(L.x, L.y, L.a, along - dir * 8, across); B(g, X - s, Y - s + 2, s, s, C.dustD); B(g, X - s, Y - s, s, max(1, s - 1), C.dust); }
+    for (let i = 0; i < 34; i++) {
+      const at = 26 + (Z.len - 26) * rnd(i), due = Z.act * (L.n === 7 ? (Z.len - at) / (Z.len - 26) : (at - 26) / (Z.len - 26)), t = L.t - due; if (t < 0 || t > .6 || (t > .45 && (round(L.t * 30 + i) & 1))) continue;
+      const u = t / .6, along = max(16, at + dir * (30 + 46 * rnd(i + 3)) * (1 - (1 - u) * (1 - u))), across = (rnd(i + 7) - .5) * (Z.half * 3.2), [x, y] = way(L.x, L.y, L.a, along, across), h = sin(min(1, u * 1.25) * PI) * (10 + 38 * rnd(i + 9));
+      pebble(g, x, y - h, i % 6 === 0 ? 4 : i % 5 === 0 ? 3 : i % 2 ? 2 : 1); if (u < .4) { const s = u < .2 ? 4 : 2, [X, Y] = way(L.x, L.y, L.a, along - dir * 8, across); B(g, X - s, Y - s + 2, s, s, C.dustD); B(g, X - s, Y - s, s, max(1, s - 1), C.dust); }
     }
     // lines of force, the thick end leading
-    if (L.t < .42) for (let i = 0; i < 5; i++) { const across = (i - 2) * 16, tail = f - dir * (46 + 30 * rnd(i)) * (1 - L.t), high = 8 + 26 * rnd(i + 2); for (let a = 0; a <= 1; a += .05) { const along = tail + (f - dir * 22 - tail) * a; if (along < 16) continue; const [x, y] = way(L.x, L.y, L.a, along, across); B(g, x, y - high, 1, 1, a > .85 ? C.white : a > .45 ? C.violet : C.deep); } }
-    if (L.t < Z.act + .12) { if (L.t > .05) crescent(g, L, f - dir * 30, dir, 1); crescent(g, L, f, dir, 2); }
-    // where it stops it breaks: a ring of the weight that was carried
-    if (L.t > Z.act && L.t < Z.act + .3) { const u = (L.t - Z.act) / .3, [x, y] = way(L.x, L.y, L.a, L.n === 7 ? 30 : Z.len); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2, R = 8 + 30 * u; if (u > .6 && i % 2) continue; B(g, x + cos(a) * R, y - 16 + sin(a) * R * .75, u < .5 ? 2 : 1, u < .5 ? 2 : 1, i % 3 ? C.violet : C.white); } }
+    if (L.t < .42) for (let i = 0; i < 9; i++) { const across = (i - 4) * 13, tail = f - dir * (56 + 50 * rnd(i)) * (1 - L.t), high = 6 + 46 * rnd(i + 2); for (let a = 0; a <= 1; a += .04) { const along = tail + (f - dir * 26 - tail) * a; if (along < 16) continue; const [x, y] = way(L.x, L.y, L.a, along, across); B(g, x, y - high, 1, a > .7 && i % 2 ? 2 : 1, a > .82 ? C.white : a > .45 ? C.violet : C.deep); } }
+    // the blade, and the two it leaves behind itself · it is born clear of the pirate
+    const F = dir > 0 ? max(f, 74) : f;
+    if (L.t < Z.act + .14) { if (L.t > .1) crescent(g, L, F - dir * 56, dir, 2); if (L.t > .05) crescent(g, L, F - dir * 30, dir, 1); crescent(g, L, F, dir, 0); }
+    // where it stops it breaks: a great flash, shards and two rings of the weight that was carried
+    if (L.t > Z.act + .08 && L.t < Z.act + .5) {
+      const u = (L.t - Z.act - .08) / .42, [x, y] = way(L.x, L.y, L.a, L.n === 7 ? 52 : Z.len);
+      if (u < .4) star(g, x, y - 26, 52 * (1 - u));
+      for (let j = 0; j < 2; j++) { const R = (10 + (L.n === 7 ? 34 : 54) * u) * (j ? .6 : 1); for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2; if (u > .5 && (i + j) % 2) continue; B(g, x + cos(a) * R, y - 22 + sin(a) * R * .72, u < .5 ? 2 : 1, u < .5 ? 2 : 1, j ? C.white : i % 3 ? C.violet : C.pale); } }
+      for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2 + L.sd, R = 14 + (44 + 24 * rnd(i)) * u, s = u < .35 ? 3 : u < .7 ? 2 : 1; for (let k = 0; k < 3; k++) B(g, x + cos(a) * (R - k * 4), y - 22 + sin(a) * (R - k * 4) * .72, max(1, s - k), max(1, s - k), k ? (k > 1 ? C.deep : C.violet) : C.white); }
+    }
+  }
+  // on each one the blade takes: a flash where it cuts in, then streaks behind them as they fly
+  function cut(g, e, now, mark) {
+    const t = Z.after * (e.def.weak ? 1 : .55) - mark.t; if (t < 0 || t > Z.slide) return;
+    const q = moveOf(mark.v), sign = e.marks.zs_drawn === mark ? -1 : 1, dx = cos(q.a) * sign, dy = sin(q.a) * sign;
+    paint(g, (P) => {
+      if (t < .14) { star(P, e.x, e.y - 24, 30 * (1 - t * 3)); for (let i = -1; i <= 1; i += 2) bolt(P, e.x - 18, e.y - 24 - 16 * i, e.x + 18, e.y - 24 + 16 * i, round(t * 30) + i + 4); }
+      else for (let i = 0; i < 4; i++) for (let d = 10; d < 34 - i * 4; d += 2) B(P, e.x - dx * d, e.y - 10 - i * 9 - dy * d, 1, 1, d < 16 ? C.white : d < 24 ? C.violet : C.deep);
+    });
   }
   // the ground the blade went over: two torn edges and broken ground between
   function trench(g, L) {
     if (L.t > L.life * .75 && (round(L.t * 30) & 1)) return; const k = min(1, L.t / Z.act), a = L.n === 7 ? Z.len - (Z.len - 26) * k : 26, b = L.n === 7 ? Z.len : 26 + (Z.len - 26) * k;
     for (let along = a; along < b; along += 3) for (const s of [-1, 1]) {
-      const j = round(along / 3), across = s * (Z.half * .7 + (rnd(j * 3 + s) - .5) * 6), [x, y] = way(L.x, L.y, L.a, along, across); B(g, x, y, 2, 1, C.rockD); B(g, x, y - 2, 1, 1, C.rockL);
+      const j = round(along / 3), across = s * (Z.half * .7 + (rnd(j * 3 + s) - .5) * 6), [x, y] = way(L.x, L.y, L.a, along, across); B(g, x, y, 2, 1, C.rockD); B(g, x, y - 2, 1, 1, L.t < .7 ? (j + round(L.t * 20)) % 5 ? C.violet : C.white : C.rockL);
+      if (L.t < .55 && s > 0 && j % 5 === 0) { const [X, Y] = way(L.x, L.y, L.a, along, (rnd(j) - .5) * Z.half), h = 26 * (L.t / .55) + 8 * rnd(j + 2); B(g, X, Y - h, 1, 2, C.violet); B(g, X, Y - h - 4, 1, 2, C.pale); }
       if (j % 4 === 0) { const [X, Y] = way(L.x, L.y, L.a, along + 4, across + s * 8); pebble(g, X, Y, 2); }
       if (j % 3 === 0) { const [X, Y] = way(L.x, L.y, L.a, along, (rnd(j + s) - .5) * Z.half); B(g, X, Y, 2, 1, C.dustD); }
     }
@@ -395,7 +449,7 @@
   function world(W, dt) {
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
     const now = new Set();
-    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, life: q.n >= 4 ? 1.3 : LIFE, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n >= 6) { W.noise(.4, .16, q.n === 6 ? 900 : 500); W.tone(q.n === 6 ? 180 : 60, .35, 'sine', .18, q.n === 6 ? -110 : 140); W.tone(330, .2, 'square', .04, q.n === 6 ? -200 : 200); } else if (q.n === 5) { W.noise(.4, .12, 700); W.tone(70, .45, 'sine', .18, 120); W.tone(220, .5, 'triangle', .06, 260); } else if (q.n === 4) { W.noise(.45, .2, 110); W.noise(.25, .12, 900); W.tone(64, .5, 'sine', .22, -40); W.tone(120, .18, 'square', .05, -80); } else if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(q.n === 4 ? 6 : q.n >= 5 ? 4 : 2); } } }
+    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, life: q.n >= 4 ? 1.3 : LIFE, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n >= 6) { W.noise(.18, .14, 3200); W.tone(q.n === 6 ? 900 : 300, .25, 'sawtooth', .05, q.n === 6 ? -700 : 900); W.noise(.4, .16, q.n === 6 ? 900 : 500); W.tone(q.n === 6 ? 180 : 60, .35, 'sine', .18, q.n === 6 ? -110 : 140); W.tone(330, .2, 'square', .04, q.n === 6 ? -200 : 200); } else if (q.n === 5) { W.noise(.4, .12, 700); W.tone(70, .45, 'sine', .18, 120); W.tone(220, .5, 'triangle', .06, 260); } else if (q.n === 4) { W.noise(.45, .2, 110); W.noise(.25, .12, 900); W.tone(64, .5, 'sine', .22, -40); W.tone(120, .18, 'square', .05, -80); } else if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(q.n === 4 || q.n >= 6 ? 6 : q.n === 5 ? 4 : 2); if (q.n >= 6 && q.p === W.player) W.freeze(.07); } } }
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.zsLanded = 0;
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
@@ -436,7 +490,7 @@
 
       zs_m4: [[0, {}], [.3, { r: [4, 2], l: [6, 3], ang: -50, lean: -1, crouch: 4, wide: 3 }], [.62, { r: [0, -11], l: [3, -10], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 7 }], [.85, { r: [3, -10], l: [5, -9], ang: -70, lean: -1, crouch: 0, wide: 4, hop: 5 }], [1, { r: [10, 8], l: [8, 8], ang: 45, lean: 6, crouch: 6, wide: 7 }], [1.35, { r: [8, 12], l: [6, 12], ang: 80, lean: 7, crouch: 8, wide: 7 }], [2.4, { r: [7, 11], l: [5, 11], ang: 78, lean: 5, crouch: 6, wide: 6 }], [3, {}]],
     },
-    status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1) }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1) } },
+    status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut } },
     run: { 'cast:zs_z': blade, 'cast:zs_zp': blade }, cast: () => true, sound: () => true,
     attack, hit, world, under, over, reset, leave, style: 'Gravity', icons: { fruit_zushi: window.PX && window.PX.ICONS.fruit },
   });
