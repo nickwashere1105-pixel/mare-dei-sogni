@@ -726,7 +726,8 @@
     const dt = (now - q.t) / 1000; if (dt < .03) return q;
     const d = hypot(p.x - q.x, p.y - q.y), v = d / dt, a = atan2(p.y - q.y, p.x - q.x);
     q.go = p.state === 'move' && v > PACE.moving && v < 600 && dt < .25 ? q.go + dt : 0; q.x = p.x; q.y = p.y; q.t = now;
-    const moving = d > .4 && v < 900; q.run += ((moving ? 1 : 0) - q.run) * .3; if (moving) q.ph = (q.ph + d / 80) % 1;
+    // (only a jump across the map doesn't count: a charge is very fast, so its legs gallop at their quickest rather than stop)
+    const moving = d > .4 && d < 320; q.run = v > 400 && moving ? 1 : q.run + ((moving ? 1 : 0) - q.run) * .3; if (moving) q.ph = (q.ph + min(d / 80, dt * 6)) % 1;
     // the same second as the speed itself, then a hoofprint and torn air every few steps
     if (q.go >= PACE.after && now - q.step > 95 && HOOVES.length < 40) { q.step = now; q.n++; HOOVES.push({ x: p.x, y: p.y, a, t0: now, side: q.n % 2 ? 1 : -1 }); }
     return q;
@@ -808,10 +809,9 @@
 
   // ---------- G, the half-horse: the pirate from the waist up on the bones of the dead horse ----------
   const HYB = { speed: 1.3, jump: 230, fall: 620, back: 34, waist: 11, ahead: 13, cool: .5 };
-  const HAIR = ['#ff7a52', '#dd2f28', '#8e1422', '#4a0a18'];
   // feet of the horse at (x, y), looking to the side `k`; `ph` = where it is in its stride, `go` = 0 standing, 1 running
   function steed(g, x, y, k, ph, go, now, tint) {
-    const col = tint ? { o: tint, d: tint, m: tint, l: tint } : BONE, far = tint ? col : FAR, hair = tint ? [tint, tint, tint, tint] : HAIR, B = HYB.back;
+    const col = tint ? { o: tint, d: tint, m: tint, l: tint } : BONE, far = tint ? col : FAR, B = HYB.back;
     const X = (dx) => x + k * dx, bob = go * abs(sin(ph * PI * 2)) * 3, top = y - B - bob;
     const spine = (u) => [X(-30 + u * 46), top + 3 - sin(u * PI) * 3 - u * 2];
     // a clean bone: a dark rim round a narrow light core, so the ground shows between the bones
@@ -828,22 +828,6 @@
     };
     // a trot: the near fore and the far hind go together, then the other two
     leg(12, .5, far); leg(-24, 0, far);
-    // hair in locks, the way it is drawn in anime: each thick at the root, bowed, running out to a fine point, lit along its back. They sway slowly, each in its own time
-    const lock = (x0, y0, cx, cy, x1, y1, w, n) => {
-      const ex = x1 + k * sin(now / 620 + n * 1.3) * 1.5, ey = y1 + sin(now / 520 + n * 1.9) * 2.2, pts = [];
-      for (let i = 0; i <= 12; i++) { const u = i / 12, v = 1 - u; pts.push([v * v * x0 + 2 * v * u * cx + u * u * ex, v * v * y0 + 2 * v * u * cy + u * u * ey]); }
-      const shape = (grow, from, to, size, off, col) => {
-        const up = [], down = [];
-        for (let i = from; i <= to; i++) { const u = i / 12, [px, py] = pts[i], [ax, ay] = pts[max(0, i - 1)], [bx, by] = pts[min(12, i + 1)], L = hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * -k, ny = (bx - ax) / L * -k, h = w * size * .5 * (1 - u ** 1.7) + grow; up.push([px + nx * (h + off * (1 - u)), py + ny * (h + off * (1 - u))]); down.push([px - nx * (h - off * (1 - u)), py - ny * (h - off * (1 - u))]); }
-        poly(g, up.concat(down.reverse()), col);
-      };
-      shape(1.3, 0, 12, 1, 0, hair[3]); shape(0, 0, 12, 1, 0, hair[2]); shape(0, 0, 11, .62, w * .14, hair[1]); shape(0, 1, 8, .24, w * .3, hair[0]);
-    };
-    const drag = go * 11, rise = go * 13;
-    // the tail: three locks that lift from the rump and fall
-    lock(X(-29), top + 4, X(-40 - drag * .5), top + 2 - rise * .3, X(-40 - drag), top + 30 - rise, 8, 1);
-    lock(X(-29), top + 2, X(-48 - drag * .5), top - 6, X(-50 - drag), top + 24 - rise, 10, 2);
-    lock(X(-28), top, X(-48 - drag * .6), top - 13 + go * 3, X(-57 - drag), top + 11 - rise * .7, 9, 3);
     // four ribs with clear gaps between them, then the backbone over them
     for (let i = 0; i < 4; i++) {
       const [rx, ry] = spine(.2 + i * .18), len = 15 - abs(i - 1.5) * 2, at = (u) => [rx + k * (sin(u * PI) * 4 - u * 3), ry + u * len];
@@ -853,8 +837,6 @@
     for (let i = 0; i <= 8; i++) { const [vx, vy] = spine(i / 8); knob(vx, vy, col); }
     for (const [hx, r] of [[-25, 6], [11, 5]]) { disc(g, X(hx), top + 4, r, col.o); disc(g, X(hx), top + 4, r - 2, col.m); disc(g, X(hx) + 1, top + 5, 1, col.o); }
     leg(-27, .5, col); leg(10, 0, col);
-    // the mane: locks laid over one another from the hips forward to the waist, sweeping back and curling up at their ends
-    for (let n = 0; n < 6; n++) { const [rx, ry] = spine(.08 + n * .18), len = 17 + (n % 2) * 5 + go * 7; lock(rx + k * 3, ry - 2, rx - k * len * .45, ry - 12 + go * 3, rx - k * len, ry - 5 - (n % 2) * 3 + go * 2 + sin(now / 520) * .5, 9, n + 4); }
   }
   // horse and rider. false = this pirate's picture can't be drawn in two, so leave them as they are
   function mounted(g, s, o, x, y, k, ph, go, now, tint, alpha) {
@@ -879,7 +861,7 @@
   function shift(g, q, now) {
     const k = (now - q.t0) / 420, x = q.p.x, y = q.p.y - 22 - (q.p.z || 0); if (k < 0 || k >= 1) return;
     burst(g, x, y, 14, 6 + k * 46, 40 * (1 - k), 10 * (1 - k), 3, FIRE[4]); burst(g, x, y, 14, 8 + k * 46, 34 * (1 - k), 6 * (1 - k), 3, k < .5 ? FIRE[0] : FIRE[2]);
-    burst(g, x, y, 9, 4 + k * 60, 26 * (1 - k), 6 * (1 - k), 11, HAIR[1]);
+    burst(g, x, y, 9, 4 + k * 60, 26 * (1 - k), 6 * (1 - k), 11, '#dd2f28');
   }
   // on horseback Z, X and C are the swordsman's: the same three keys, other moves
   let ON_FOOT = null, MOUNTED = null;

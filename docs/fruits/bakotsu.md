@@ -32,3 +32,5 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - Nick on Passing Slash: a katana, iai style, out and back in, cooler. Now: 0.55 s with the hand on the hilt, a flash and one huge arc as it leaves the sheath, the 230 px charge, the blade held, then slid home over 0.36 s; the cuts open on its click (mv.done). Recovery 0.85 s. The katana is drawn by the move whatever weapon is held, and the held weapon is hidden meanwhile (Nick asked for a katana; the other fruit moves still bring no weapon).
 - Nick: "remove the katana tho". The drawn katana and sheath are gone and the held weapon shows again; the iai timing, arc, charge and click stay.
 - Nick: "make the hair of the horse better". Mane and tail are now separate pointed locks (dark edge, two reds, a lit line), swaying slowly and streaming when moving.
+- Nick: "remove the hair". The horse has no mane or tail now: bare bones only.
+- Nick: "the legs should move when the horse moves". They stood still while the horse charged (Passing Slash), because movement that fast was ignored. Now they gallop during any charge.
