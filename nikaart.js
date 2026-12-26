@@ -15,7 +15,7 @@ window.NIKAART = (() => {
   // a pose of nika.js (points and sizes in pixels) for the paper
   const P2 = (h) => h && { x: h.x / 2, y: h.y / 2, z: h.z / 2 }, L2 = (L) => L && L.map(([x, y]) => [x / 2, y / 2]), A2 = (e) => e && { ...e, h: P2(e.h), ...(typeof e.n === 'number' ? { n: e.n / 2 } : {}), ...(e.s != null ? { s: e.s / 2 } : {}), ...(e.via ? { via: e.via.map((v) => v / 2) } : {}) };
   function pose(F) { const o = { ...F, hz: F.hz / 2, hx: (F.hx || 0) / 2, sh: F.sh / 2, bend: (F.bend || 0) / 2, z: (F.z || 0) / 2, hd: { ...F.hd, x: F.hd.x / 2, z: F.hd.z / 2 }, R: A2(F.R), L: A2(F.L), fR: P2(F.fR), fL: P2(F.fL) }; for (const n of ['nR', 'nL']) if (F[n]) o[n] = F[n] / 2; for (const n of ['vR', 'vL']) if (F[n]) o[n] = L2(F[n]); if (F.fists) o.fists = F.fists.map(A2); if (F.brawl) o.brawl = F.brawl.map((v) => v / 2); if (F.say) o.say = [F.say[0], F.say[1], F.say[2] / 2, F.say[3] / 2]; if (F.trail) o.trail = [F.trail[0], F.trail[1] / 2]; if (F.spear) o.spear = [F.spear[0] / 2, F.spear[1] / 2, F.spear[2]]; return o; }
-  const measures = (g) => { const o = { ...g }; for (const n of ['G', 'S', 'W', 'H', 'leg', 'hw', 'hh', 'arm', 'n', 'mid']) o[n] = g[n] / 2; if (g.G < 1.8) { o.hw *= 1.3; o.hh *= 1.46; o.W *= 1.16; } return o; }; // the head of a cartoon is bigger
+  const measures = (g) => { const o = { ...g }; for (const n of ['G', 'S', 'W', 'H', 'leg', 'hw', 'hh', 'arm', 'n', 'mid']) o[n] = g[n] / 2; if (g.G < 1.8) { o.hw *= 1.06; o.hh *= 1.2; o.W *= 1.1; } return o; }; // a small head on long limbs
   const pirate = (p) => ({ x: p.x / 2, y: p.y / 2, z: (p.z || 0) / 2, vx: (p.vx || 0) / 2, vy: (p.vy || 0) / 2, zv: (p.zv || 0) / 2, flame: p.flame, get nc() { return p.nc; }, set nc(v) { p.nc = v; } });
 
   // ---------- a picture with a quarter of the pixels: of every four the one that is seen most ----------
@@ -60,7 +60,7 @@ window.NIKAART = (() => {
     for (let j = 0; j < h; j++) { const v = h > 1 ? 1 - j / (h - 1) : 1, w = Math.max(2, R(W * (v > .85 ? .9 : fem ? (v > .6 ? .94 : v > .25 ? .72 : .9) : v > .5 ? 1 : v > .2 ? .86 : .9))), x0 = R(spine(v) - w / 2); rows.push([x0, y0 - h + j, w, v, j]); }
     g.fillStyle = INK; for (const [x, y, w] of rows) { g.fillRect(x - 1, y, w + 2, 1); } g.fillRect(rows[0][0], rows[0][1] - 1, rows[0][2], 1);
     for (const [x, y, w, v, j] of rows) for (let i = 0; i < w; i++) {
-      const n = w > 1 ? (i / (w - 1)) * 2 - 1 : 0, f = side ? n * c : n, dark = side ? (f < -.6 ? 1 : 0) : n > .7 ? 1 : 0, gap = side ? 1 - 1.15 * C.open * (.5 + .5 * v) : .12 + .5 * C.open * (.45 + .55 * v), open = !back && (side ? f > gap : Math.abs(n) < gap); let q;
+      const n = w > 1 ? (i / (w - 1)) * 2 - 1 : 0, f = side ? n * c : n, dark = side ? (f < -.6 ? 1 : 0) : n > .7 ? 1 : 0, op = C.k > .5 ? Math.max(C.open, .8) : C.open, gap = side ? 1 - 1.15 * op * (.5 + .5 * v) : .12 + .6 * op * (.45 + .55 * v), open = !back && (side ? f > gap : Math.abs(n) < gap); let q;
       if (C.bare || open) { q = sk[dark]; if (C.band && fem && v > .5 && v < .85) q = bd[dark]; else if (!side && !back && j === 1 && Math.abs(n) < .55 && w > 4 && !fem) q = Math.abs(n) < .15 ? sk[1] : q; else if (!back && v < .5 && (side ? 0 : Math.abs(n) < .2)) q = sk[1]; }
       else { const K = st && j % 2 ? st : cl; q = K[dark]; if (C.mark && !back && (side ? f - 2 / w < gap : Math.abs(n) - 2 / w < gap)) q = C.mark; else if (!C.mark && !back && (side ? f + 2 / w > gap : Math.abs(n) - 2 / w < gap)) q = K[1]; if (back && Math.abs(n) < .15 && v < .8) q = K[1]; }
       g.fillStyle = q; g.fillRect(x + i, y, 1, 1); }
@@ -86,15 +86,26 @@ window.NIKAART = (() => {
     for (const l of L) { const d0 = (p) => D(l, p[2]); for (const p of l.C) dot(p[0], p[1] + (front ? 1 : 0), d0(p), lo); for (const p of l.C) { const d = d0(p); if (d > 1.6) dot(p[0] - (l.fat ? 0 : .6), p[1] - .4, l.fat ? d - 1 : d - 1.1, C.hair); } }
   }
 
+  // the cloud: one white flame around the shoulders, with tongues that point outwards. B = [x, y, thickness] along it
+  function blaze(g, B, cx, cy, G, t, wild) {
+    const n = B.length, put = (x, y, d, c) => { d = Math.max(1, R(d)); const X = R(x - d / 2), Y = R(y - d / 2); if (d < 3) { g.fillStyle = c; g.fillRect(X, Y, d, d); } else oval(g, X, Y, d, d, c, 2); }, T = [];
+    B.forEach(([x, y, d], i) => { if (i % 3 !== 1 || i < 3 || i > n - 5) return; const [ax, ay] = B[Math.max(0, i - 1)], [bx, by] = B[Math.min(n - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1; let nx = (by - ay) / l, ny = -(bx - ax) / l; if (nx * (x - cx) + ny * (y - cy) < 0) { nx = -nx; ny = -ny; } const h = (5.4 + 2.2 * Math.sin(t * 9 + i * 2.3) + wild * 3) * G, s = (bx - ax) / l, q = (by - ay) / l; for (let k = 0; k <= 1; k += .16) T.push([x + nx * (d * .3 + h * k) - s * h * k * k * .5, y + ny * (d * .3 + h * k) - q * h * k * k * .5, d * .62 * (1 - k)]); });
+    for (const [x, y, d] of B) put(x + (cx - x) * .035, y + (cy - y) * .035 + .6, d * .92, '#c9c6e2'); for (const [x, y, d] of T) put(x, y, d, '#ffffff'); for (const [x, y, d] of B) put(x, y, d * .86, '#ffffff');
+  }
+
   // ---------- the face of a cartoon: eyes and mouth are laid over head and hair, and may be bigger than the head ----------
   // x, y = the middle of the head, w, h = its size now (squashed or stretched), t = seconds
   const oval = (g, x, y, w, h, c, k = 2.4) => { g.fillStyle = c; for (let j = 0; j < h; j++) { const v = Math.abs((j + .5 - h / 2) / (h / 2)), l = Math.max(1, R(w * (1 - v ** k) ** (1 / k))) , m = Math.min((w - l) & 1 ? l + 1 : l, w > 2 && h > 3 && (j === 0 || j === h - 1) ? w - 2 : w); g.fillRect(x + ((w - Math.min(w, m)) >> 1), y + j, Math.min(w, m), 1); } };
-  const eye = (g, x, y, w, h, c) => { oval(g, x - 1, y - 1, w + 2, h + 2, INK); oval(g, x, y, w, h, c); };
+  const DARK0 = '#6a1428', eye = (g, x, y, w, h, c) => { oval(g, x - 1, y - 1, w + 2, h + 2, INK); oval(g, x, y, w, h, c); };
   function face(g, X, Y, w, h, view, ex, C, c, t) {
     if (view === 'back') return; X = R(X); Y = R(Y); const side = view === 'side', sk = C.skin, W = '#ffffff', px = (x, y, l, k, q) => { g.fillStyle = q; g.fillRect(x, y, l, k); }, jit = F(t * 22) % 2;
-    let ew = clamp(R(w * .34), 3, 7), eh = clamp(R(h * .38), 2, 12), ty = R(Y - h * .42); if (ex === 'wow') { eh = R(eh * 1.9) + jit; ty -= R(eh * .48); } if (ex === 'dizzy') eh = Math.max(4, ew + 1);
+    const pop = ex === 'wow' || ex === 'dizzy'; let ew = pop ? 5 : clamp(R(w * .3), 2, 6), eh = clamp(R(h * .36), 2, 10), ty = R(Y - h * .32); if (ex === 'wow') { ew = 6; eh = 9 + jit; ty = R(Y - 6); } if (ex === 'dizzy') { eh = 5; ty = R(Y - 3); }
     // the two eyes touch each other. From the side the far one looks over the nose
     const E = side ? [[c > 0 ? X + R(w * .5) - 2 : X - R(w * .5) - Math.max(2, ew - 1) + 2, Math.max(2, ew - 1), 1], [c > 0 ? X + R(w * .5) - 3 - ew : X - R(w * .5) + 3, ew, 0]] : [[X - ew - 1, ew, 0], [X, ew, 1]];
+    if (side && ex === 'wow') { // the eyes leave the face, the jaw drops, the tongue flies out
+      const e = X + c * R(w * .5), b = Y - R(h * .1), o = (k) => 1 + R(k * (3 + 1.5 * Math.sin(t * 13))), jw = 5, jh = 9 + jit, jx = c > 0 ? e - jw : e; oval(g, jx - 1, b, jw + 2, jh + 2, INK, 4); oval(g, jx, b + 1, jw, jh, sk, 4); px(jx + (c > 0 ? 1 : 0), b + 2, jw - 1, jh - 4, DARK0); px(jx + (c > 0 ? 1 : 0), b + 2, jw - 1, 1, W);
+      for (const [r, q] of [[1, INK], [0, '#ff6f86']]) for (let k = 0; k <= 10; k++) { const m = k / 10, d = 2 + m * 2 + r * 2; g.fillStyle = q; if (k < 10 || r) g.fillRect(R(e - c * 2 + c * k * 1.1 - d / 2), R(b + 6 + Math.sin(m * 4 + t * 16) * 1.2 * m + m * 2 - d / 2), R(d), R(d)); }
+      const a = e + c * (1 + o(.4)), E2 = [[a + (c > 0 ? 6 + o(.5) : -11 - o(.5)), 5], [a + (c > 0 ? 0 : -5), 5]]; px(Math.min(e, a), Y - 4, Math.abs(a - e) + 1, 1, INK); for (const [x, l] of E2) { eye(g, x, Y - 9, l, 9 + jit, W); px(x + 1, Y - 1 + jit, l - 2, 1, '#b9c3f0'); px(x + 1 + (c > 0 ? 1 : 0), Y - 5, 2, 3, C.eye); px(x + (c > 0 ? 3 : 1), Y - 4, 1, 1, INK); } return; }
     const shut = ex === 'joy' || ex === 'laugh' || ex === 'hurt'; if (ex !== 'calm') for (const [x, e, far] of E) {
       if (shut) { oval(g, x - 1, ty, e + 2, Math.max(4, eh + 1), sk); const m = ty + R(eh / 2) + 1; if (ex === 'hurt' || (ex === 'laugh' && jit)) { const r = (side ? c > 0 : !far) ? 1 : -1, a = r > 0 ? x : x + e - 1; px(a, m - 1, 1, 1, INK); px(a + r, m, Math.min(2, e - 1) * r, 1, INK); px(a + r * Math.min(2, e - 1), m, 1, 1, INK); px(a, m + 1, 1, 1, INK); } else { px(x, m, 1, 2, INK); px(x + 1, m - 1, Math.max(1, e - 2), 1, INK); px(x + 1, m - 2, Math.max(1, e - 2), 1, INK); px(x + e - 1, m, 1, 2, INK); } continue; }
       const hh = ex === 'bleh' && far ? eh + 2 : eh, y = ex === 'bleh' && far ? ty - 2 : ty; eye(g, x, y, e, hh, W);
@@ -104,11 +115,11 @@ window.NIKAART = (() => {
     }
     if (C.fem && ex !== 'calm') { const x = side ? (c > 0 ? E[1][0] - 2 : E[1][0] + ew + 1) : 0; if (side) px(x, ty, 1, 1, INK); else { px(X - ew - 2, ty, 1, 1, INK); px(X + ew + 1, ty, 1, 1, INK); } }
     // the mouth goes from cheek to cheek, and out of the face
-    const base = ty + eh, mw = side ? Math.max(5, R(w * .5)) : Math.max(6, R(w * .72)), mx = side ? (c > 0 ? X + R(w * .5) - mw : X - R(w * .5)) : X - (mw >> 1), my = Math.max(base + (shut || ex === 'grin' || ex === 'fierce' || ex === 'strain' ? 3 : 1), R(Y + h * .06)), cx = mx + (mw >> 1), RED = '#c8324c', DARK = '#6a1428', TG = '#ff8a9a';
+    const base = ty + eh, mw = side ? Math.max(5, R(w * .5)) : Math.max(6, R(w * .72)), mx = side ? (c > 0 ? X + R(w * .5) - mw : X - R(w * .5)) : X - (mw >> 1), my = Math.max(base + (shut || ex === 'grin' || ex === 'fierce' || ex === 'strain' ? 2 : 1), R(Y + h * .06)), cx = mx + (mw >> 1), RED = '#c8324c', DARK = DARK0, TG = '#ff8a9a';
     if (ex === 'grin' || ex === 'fierce' || ex === 'strain' || ex === 'joy') { // corners up, teeth, a chin below
-      const mh = Math.max(3, R(h * .22)), hard = ex === 'strain' || ex === 'fierce'; for (let j = -1; j <= mh; j++) { const n = j < 0 ? 0 : j === mh ? 2 : j === mh - 1 ? 1 : 0; px(mx - 1 + n, my + j, mw + 2 - n * 2, 1, INK); if (j >= 0 && j < mh) px(mx + n, my + j, mw - n * 2, 1, hard && j === mh >> 1 ? INK : W); }
+      const mh = Math.max(2, R(h * .22)), hard = ex === 'strain' || ex === 'fierce'; for (let j = -1; j <= mh; j++) { const n = j < 0 ? 0 : j === mh ? 2 : j === mh - 1 ? 1 : 0; px(mx - 1 + n, my + j, mw + 2 - n * 2, 1, INK); if (j >= 0 && j < mh) px(mx + n, my + j, mw - n * 2, 1, hard && j === mh >> 1 ? INK : W); }
       if (!hard) for (let x = mx + 2; x < mx + mw - 1; x += 3) px(x, my + 1, 1, 1, '#c9c0dc'); }
-    if (ex === 'laugh') { const mh = Math.max(4, R(h * .56)) + jit; oval(g, mx - 1, my - 2, mw + 2, mh + 2, INK, 3); oval(g, mx, my - 1, mw, mh, DARK, 3); px(mx + 1, my - 1, mw - 2, 1, W); px(mx + 1, my, mw - 2, 1, W); oval(g, mx + 1, my + mh - 4, mw - 2, 3, TG); for (const s of side ? [-c] : [-1, 1]) { const d = (t * 3 + (s > 0 ? .5 : 0)) % 1; px(R(X + s * (w * .5 + 1 + d * 6)), R(Y - h * .1 - Math.sin(d * 3.1) * 5), 1, 2, '#8fd8ff'); } }
+    if (ex === 'laugh') { const mh = Math.max(5, R(h * .56)) + jit; oval(g, mx - 1, my - 2, mw + 2, mh + 2, INK, 3); oval(g, mx, my - 1, mw, mh, DARK, 3); px(mx + 1, my - 1, mw - 2, 1, W); px(mx + 1, my, mw - 2, 1, W); oval(g, mx + 1, my + mh - 4, mw - 2, 3, TG); for (const s of side ? [-c] : [-1, 1]) { const d = (t * 3 + (s > 0 ? .5 : 0)) % 1; px(R(X + s * (w * .5 + 1 + d * 6)), R(Y - h * .1 - Math.sin(d * 3.1) * 5), 1, 2, '#8fd8ff'); } }
     if (ex === 'wow') { const mh = R(h * .95) + jit, m = Math.max(4, mw - 2), x = cx - (m >> 1), y = base; oval(g, x - 1, y - 1, m + 2, mh + 2, INK, 3); oval(g, x, y, m, mh, DARK, 3); px(x + 1, y, m - 2, 1, W); oval(g, x + 1, y + (mh >> 1), Math.max(2, m - 2), mh >> 1, RED); oval(g, x + 1, y + mh - 3, Math.max(2, m - 2), 2, TG); }
     if (ex === 'bleh' || ex === 'dizzy') { const n = Math.max(2, mw >> 1), l = R(h * .5) + jit; px(mx, my, mw, 1, INK); px(mx - 1, my - 1, 1, 1, INK); px(mx + mw, my - 1, 1, 1, INK); const x = side ? (c > 0 ? mx + mw - n - 1 : mx + 1) : cx - (n >> 1) + (ex === 'dizzy' ? 1 : 0); px(x - 1, my + 1, n + 2, l, INK); px(x, my + l + 1, n, 1, INK); px(x, my + 1, n, l, TG); px(x + (n >> 1), my + 1, 1, l - 1, RED); }
     if (ex === 'tired') { const mh = Math.max(3, R(h * .34)); oval(g, cx - 3, my - 1, 6, mh + 2, INK); oval(g, cx - 2, my, 4, mh, DARK); px(cx - 1, my + (mh >> 1), 2, mh, TG); }
@@ -141,5 +152,5 @@ window.NIKAART = (() => {
       px(i, j, c); }
     px(-5, -6, '#ffffff'); px(-4, -7, '#ffffff');
   }
-  return { locks, roll, face, word, cloudlet, birds, brawl, sign, soul, wing, half, pose, measures, pirate, fewer, head, trunk, shoe };
+  return { locks, blaze, roll, face, word, cloudlet, birds, brawl, sign, soul, wing, half, pose, measures, pirate, fewer, head, trunk, shoe };
 })();
