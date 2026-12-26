@@ -112,7 +112,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     await run(1400); b = await state();
     check(weapon + ': nothing is hurt while the cuts are made', b.e.every((e) => e.hp === 9000) && Math.abs(b.x - a.x) < 20, JSON.stringify(b.e));
     await run(2100); b = await state();
-    check(weapon + ': then everyone in the ground or the slash is hurt and frozen together', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave'), JSON.stringify(b.e));
+    check(weapon + ': then everyone in the ground is hurt and frozen together', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave'), JSON.stringify(b.e));
     check(weapon + ': not the one behind', b.e[3].hp === 9000, JSON.stringify(b.e));
     await run(1600); b = await state();
     check(weapon + ': the pirate is where they stood, and solid again', Math.abs(b.x - a.x) < 20 && !b.ghost && b.clip === null, JSON.stringify([a, b]));
