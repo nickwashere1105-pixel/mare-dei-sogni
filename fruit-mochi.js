@@ -17,9 +17,11 @@
   // X, Yanagi Mochi: both forearms turn to liquid mochi, then, set hard under Haki, punch like a Gatling all over a fan in front, and both fists together to finish.
   // (Nick: the arm of Yaki Mochi, twice.) hits = when the blows count (seconds after the barrage starts): two during the rain, the third as both fists land, heavier, knocking ordinary enemies down
   const YANAGI = { hits: [.2, .56, 1.02], r: 135, half: .82, near: 14, last: 1.8, stag: [16, 16, 46], knock: [6, 6, 60], down: 1.3 };
-  // the rain: where each punch goes, as a share of half and of r, one after the other: right arm, left arm, right arm ...
-  const KICKS = [[-.5, .78], [.5, .98], [-.9, .62], [.82, .74], [0, 1], [-.66, .93], [-.3, .66], [.3, .84], [-.82, .9], [.96, .66], [-.16, .97], [.62, .88], [-.46, .76], [.16, .7], [-.95, .95], [.72, .62], [-.2, .98], [.42, .8], [-.6, .66], [.9, .94], [-.02, .6], [.12, .9], [-.74, .84], [.24, .78], [-.36, .96], [.56, .72]].map(([off, far], i) => ({ off, far, side: i % 2 ? -1 : 1, at: .02 + i * .029 }));
-  const OUT = .08, HELD = .03, HOME = .13; // a fist whips out, shivers a moment, flows back: long enough that they run into each other
+  // the rain: two arms taking turns, and where each punch goes: how far out to its own arm's side (share of half) and share of r
+  const KICKS = [[.5, .8], [.45, .96], [.9, .66], [.8, .78], [.08, 1], [.65, .94], [.32, .7], [.28, .86], [.82, .9], [.94, .68], [.16, .97], [.6, .88], [.46, .76]].map(([off, far], i) => ({ off, far, side: i % 2 ? -1 : 1, at: .02 + i * .06 }));
+  const OUT = .05, HELD = .03, TURN = .12; // one arm: whips out, stays a moment, comes part of the way back while it swings to its next aim
+  // the offset of a punch in the fan: facing left the arms' sides are mirrored, as their donuts are
+  const aim = (q, k) => (Math.cos(q.a) < -.3 ? -1 : 1) * k.side * k.off;
   const BIG = { rise: .8, go: .93, at: YANAGI.hits[2], held: .2, far: .82 }; // the finish: both arms drawn back, thrown, and both fists land
   const STOMPS = []; // the stomping going on, the friends' too
   const inFan = (q, t) => { const dx = t.x - q.x, dy = t.y - q.y, d = Math.hypot(dx, dy), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - q.a), Math.cos(Math.atan2(dy, dx) - q.a))); return d <= YANAGI.r + t.r && (d <= YANAGI.near + t.r || off <= YANAGI.half + Math.asin(Math.min(1, t.r / d))); };
@@ -225,11 +227,12 @@
   // ---------- Yaki Mochi: liquid while it loads; thrown, it sets into blocks of Haki with a fist at the end ----------
   const HAKI = ['#8d7ab0', '#2a2036', '#140e1c']; // lit top · face · shade
   // a shape on the screen: the cells that inside() picks, a black line round them (it is the pirate's own body)
+  let GHOST = false; // set while an afterimage is painted: no black line round it
   function slab(g, x0, y0, x1, y1, inside, shade) {
     const I = Math.floor(x0 / 2) - 1, J = Math.floor(y0 / 2) - 1, K1 = Math.ceil(x1 / 2) + 1, L = Math.ceil(y1 / 2) + 1, has = (i, j) => inside(i * 2 + 1, j * 2 + 1);
     for (let j = J; j <= L; j++) for (let i = I; i <= K1; i++) {
-      if (has(i, j)) { g.fillStyle = shade(i * 2 + 1, j * 2 + 1, i, j); g.fillRect(i * 2, j * 2, 2, 2); }
-      else if (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1)) { g.fillStyle = INK; g.fillRect(i * 2, j * 2, 2, 2); }
+      if (has(i, j)) { const col = shade(i * 2 + 1, j * 2 + 1, i, j); g.fillStyle = GHOST ? (col === INK ? '#6c55a8' : '#cdbcf2') : col; g.fillRect(i * 2, j * 2, 2, 2); }
+      else if (!GHOST && (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1))) { g.fillStyle = INK; g.fillRect(i * 2, j * 2, 2, 2); }
     }
   }
   // the arm is mochi where it leaves the shoulder and turns into Haki on the way to the hand: top, hard edge, side and underside, in five steps from one to the other
@@ -279,7 +282,7 @@
         const k = j * W + c, v = V[k], P = FADE[fade(U[k] / len, c + I, j + J)];
         col = v < -r ? (v < -r - d + 2 ? P[1] : P[0]) : v < -r + 2 ? P[1] : v > r * .45 ? P[3] : P[2];
         if (Math.abs(v + r * .4) < 1.3 && ((U[k] - t * 260) % 18 + 18) % 18 < 7 && U[k] > len * .55 && U[k] < len - 6) col = '#ff7a1a';
-      } else if (has(c - 1, j) || has(c + 1, j) || has(c, j - 1) || has(c, j + 1)) col = INK;
+      } else if (!GHOST && (has(c - 1, j) || has(c + 1, j) || has(c, j - 1) || has(c, j + 1))) col = INK;
       if (col) { g.fillStyle = col; g.fillRect((c + I) * 2, (j + J) * 2, 2, 2); }
     }
   }
@@ -348,7 +351,7 @@
   }
   // where every fist stops, and when: the rain, then both together
   const CHEST = 18; // how high above the ground the fists fly
-  const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, k.off, k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * .2, BIG.far), big: true })) : []);
+  const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, aim(q, k), k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * (Math.cos(q.a) < -.3 ? -.2 : .2), BIG.far), big: true })) : []);
   // the ground splits under the last two, under everybody
   function under(ctx) {
     if (!STOMPS.length) return; const g = window.PX.pen(ctx);
@@ -409,6 +412,9 @@
       hand(g, ex, ey, a, size);
       if (fly) { const d = Math.hypot(ex - sx, ey - sy) || 1, ux = (ex - sx) / d, uy = (ey - sy) / d; for (const n of [-1, 1]) for (let k = 14; k < 40; k += 2) { g.fillStyle = k < 22 ? GLOW[0] : GLOW[1]; g.fillRect(even(ex - ux * k - uy * n * (size + 3)), even(ey - uy * k + ux * n * (size + 3)), 2, 2); } } // torn air beside one that is on its way
     };
+    const SIZE = 11, THICK = 5; // both arms and both fists, the same from the first punch to the last
+    // an afterimage: the fist alone, faint and with no black line, so that only the two real arms read as arms
+    const after = (g, faint, paint) => { const was = g.globalAlpha; g.globalAlpha = was * faint; GHOST = true; paint(); GHOST = false; g.globalAlpha = was; };
     const arms = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
       const open = Math.max(0, T < 0 ? Math.min(1, p.t / (m.wu * .6)) : 1 - Math.max(0, back - .6) / .4) * (1 + Math.sin(p.t * 26) * .04), turn = Math.atan2(sn, c);
@@ -421,25 +427,29 @@
           if (T < 0 && k > .68) { for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 22, Math.floor(p.t * 16) + i); twinkle(g, ex - 6, ey - 8, 10); }
         }
       } else if (T < BIG.rise) {
-        const list = [];
-        for (const [n, k] of KICKS.entries()) {
-          const u = T - k.at; if (u < 0 || u > OUT + HELD + HOME) continue;
-          const curl = (n % 4 < 2 ? 1 : -1) * (18 + (n % 3) * 9);
-          let grow, bend, sag = 0, size = 10, fly = false;
-          if (u < OUT) { const x = u / OUT; grow = 1 - (1 - x) ** 3 + Math.sin(x * Math.PI) * .08; bend = curl * (1 - x) ** .6; fly = x < .8; if (x > .8) size = 12; }
-          else if (u < OUT + HELD) { const x = (u - OUT) / HELD; grow = 1; bend = Math.sin(x * Math.PI * 2) * 7; size = 12 - x * 2; }
-          else { const x = (u - OUT - HELD) / HOME; grow = 1 - x * x; bend = -curl * .8 * Math.sin(x * Math.PI); sag = 16 * Math.sin(x * Math.PI); size = 10 - x * 3; }
-          const [ex, ey] = to(k.side, k.off + Math.sin(u * 30) * .04, k.far, .12 + .88 * grow);
-          list.push({ side: k.side, ex, ey, fly, bend, sag, size, drip: u > OUT + HELD });
+        const list = [], ghosts = [];
+        for (const side of [-1, 1]) {
+          const mine = KICKS.filter((k) => k.side === side), n = mine.filter((k) => k.at <= T).length - 1, k = mine[Math.max(0, n)], next = mine[n + 1], u = n < 0 ? -1 : T - k.at, curl = side * (n % 2 ? 22 : 12);
+          let d = .3, off = aim(q, k), far = k.far, bend = 0, sag = 0, fly = false;
+          if (u >= 0 && u < OUT) { const x = u / OUT; d = .3 + .7 * (1 - (1 - x) ** 3); bend = curl * (1 - x); fly = x < .8; }
+          else if (u >= OUT && u < OUT + HELD) { d = 1 + Math.sin((u - OUT) / HELD * Math.PI) * .03; }
+          else if (u >= OUT + HELD) { const x = Math.min(1, (u - OUT - HELD) / (TURN - OUT - HELD)); d = 1 - .7 * x * x; bend = -curl * .7 * Math.sin(x * Math.PI); sag = 10 * Math.sin(x * Math.PI); if (next) { off += (aim(q, next) - off) * x; far += (next.far - far) * x; } }
+          const [ex, ey] = to(side, off, far, d); list.push({ side, ex, ey, bend, sag, fly });
+          // where this arm has just been: the newer one stronger than the older
+          for (let back = 1; back <= 2; back++) { const old = mine[n - back + (u < OUT ? 0 : 1)]; if (!old || T - old.at > .3 || (old === k && u < OUT + HELD)) continue; const [gx, gy] = to(side, aim(q, old), old.far, .97); ghosts.push({ side, ex: gx, ey: gy, a: back === 1 ? .8 : .5 }); }
+          if (fly) for (const [lag, faint] of [[.26, .55], [.13, .8]]) { const [gx, gy] = to(side, off, far, d - lag); ghosts.push({ side, ex: gx, ey: gy, a: faint }); } // and close behind a fist on its way
         }
-        for (const side of [-1, 1]) if (!list.some((L) => L.side === side)) { const [ex, ey] = to(side, side * .4, .3, .5); list.push({ side, ex, ey, size: 9, bend: Math.sin(p.t * 24) * 10 }); } // never without an arm
-        list.sort((u, v) => u.ey - v.ey); for (const part of ['block', 'fist']) for (const L of list) arm(g, L.side, L.ex, L.ey, L.size, 4, L.fly, part, L.bend, L.sag); // the far ones first, every hand over every arm
-        for (const L of list) if (L.drip) lump(g, L.ex + Math.cos(face) * 8, L.ey + 8, false); // mochi flung off as a fist is snatched back
+        for (const G of ghosts) after(g, G.a, () => arm(g, G.side, G.ex, G.ey, SIZE, THICK, false, 'fist'));
+        list.sort((u, v) => u.ey - v.ey); for (const L of list) arm(g, L.side, L.ex, L.ey, SIZE, THICK, L.fly, null, L.bend, L.sag); // the far one first
       } else { // the finish: both cocked far back, then both at once
         for (const side of sn < 0 ? [1, -1] : [-1, 1]) {
           const [sx, sy] = sh[side];
-          if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / (BIG.go - BIG.rise)), e = Math.sin(k * Math.PI / 2), ex = sx + c * (10 + 8 * e), ey = sy + sn * (8 + 8 * e); arm(g, side, ex, ey, 9 + 7 * e, 7, false, null, side * 6 * Math.sin(k * Math.PI)); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
-          else { const x = Math.min(1, (T - BIG.go) / (BIG.at - BIG.go)), after = Math.max(0, T - BIG.at), d = (x * x + Math.sin(after * 40) * .05 * Math.exp(-after * 14)) * (1 - back * back), [ex, ey] = to(side, side * .2, BIG.far, .15 + .85 * d); arm(g, side, ex, ey, 15 - back * 6 + (after && after < .06 ? 3 : 0), 8, T < BIG.at, null, side * (30 * (1 - x) ** .7 + Math.sin(after * 45) * 12 * Math.exp(-after * 12)), back * 18); }
+          if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / (BIG.go - BIG.rise)), e = Math.sin(k * Math.PI / 2), ex = sx + c * (10 + 8 * e), ey = sy + sn * (8 + 8 * e); arm(g, side, ex, ey, SIZE, THICK, false, null, side * 6 * Math.sin(k * Math.PI)); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
+          else {
+            const x = Math.min(1, (T - BIG.go) / (BIG.at - BIG.go)), late = Math.max(0, T - BIG.at), d = (x * x + Math.sin(late * 40) * .05 * Math.exp(-late * 14)) * (1 - back * back), [ex, ey] = to(side, side * (c < -.3 ? -.2 : .2), BIG.far, .15 + .85 * d);
+            if (T < BIG.at + .05) for (const [lag, faint] of [[.4, .5], [.2, .8]]) if (d > lag) { const [gx, gy] = to(side, side * (c < -.3 ? -.2 : .2), BIG.far, .15 + .85 * (d - lag)); after(g, faint, () => arm(g, side, gx, gy, SIZE, THICK, false, 'fist')); }
+            arm(g, side, ex, ey, SIZE, THICK, T < BIG.at, null, side * (30 * (1 - x) ** .7 + Math.sin(late * 45) * 10 * Math.exp(-late * 12)), back * 18);
+          }
         }
       }
       for (const side of [-1, 1]) if (open > .1) donut(g, sh[side][0], sh[side][1], turn, .85 * open, true);
