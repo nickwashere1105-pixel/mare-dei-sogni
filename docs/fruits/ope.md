@@ -8,3 +8,17 @@
 **Identity:** space control and repositioning. Strong inside ROOM, weak outside it, little raw damage.
 **To design:** M1 with the sword inside the ROOM; X and C (Amputate, Counter Shock, Gamma Knife, MES); a passive tied to ROOM; the mastery sheet.
 **Watch:** moving or cutting an enemy is the keeper's job. Never across an arena edge, never the Admiral in a scene or guarded (`W.movable`). Remove `off: true` only when the kit is complete (that line is in `combat-data.js`: do it at merge).
+
+## Decisions and progress (2026-12-25)
+
+- Nick approves every step: each move, pose or effect is shown as a picture or film before the next one is built.
+- The fruit must work with whatever the pirate holds, or with bare hands. No move depends on a sword.
+- Approved plan: basic attack (three cuts inside the ROOM), X Amputate, C Gamma Knife, a passive tied to the ROOM, MES on a held X. ROOM and Shambles stay as they are.
+- Built, waiting for Nick: the basic attack. Cuts open at 56 / 56 / 68 (a katana reaches 32), `m` 1.05 / 1.15 / 1.6 on the common base attack. Outside the ROOM, or after the technique key, the weapon attacks as usual.
+- Nick approved the basic attack.
+- Approved by Nick: X, Amputate. 130 damage, cooldown 12, stamina 30, reach 130 over 150 degrees, only inside the ROOM. Holds 1.6 s (0.88 s on captains).
+- Approved by Nick: C, Gamma Knife. 380 damage, 60% through armour, cooldown 20, stamina 45, stagger 100, wind-up .65 s, one enemy, only inside the ROOM, steps forward to reach.
+- Approved by Nick: the passive. Only while you stand in your own ROOM: dodge 15% farther, 15% more damage to staggered, held or parried enemies. Thin blue lines behind the dodge, a blue cross on the deeper hit.
+- Built, waiting for Nick: MES. Hold X for .3 s inside the ROOM next to an enemy (reach 70): the heart comes out in a glass cube. About a second later the fist closes by itself (no second press, Nick's change) and does 420 damage, 80% through armour, wherever the enemy is in the place. If the pirate is never free for 3 s it lands anyway. Cooldown 30, stamina 40. Bosses keep their heart and lose balance (150 stagger). A tap, or a held X with nobody near, is Amputate. Only the move that happens shows its name.
+- Admiral (solo test): Gamma Knife cuts her, Amputate costs her balance and does not hold her.
+- To do before the pull request: `test_fruits.js compare`, passive as an online guest, mastery sheet.
