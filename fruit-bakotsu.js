@@ -137,9 +137,10 @@
   }
 
   // ---------- C on horseback, World Split ----------
-  // one leap, a stillness at the top, one swing, and the world comes apart along it. It closes as the hooves land, and that is when it hurts
-  const SPLIT = { rise: .26, hang: .36, apart: .46, fall: .13, high: 54, ahead: 150, wide: 340, deep: 210, tilt: -.34 };
-  const splitAct = +(SPLIT.rise + SPLIT.hang + SPLIT.apart + SPLIT.fall).toFixed(3), SWING = SPLIT.rise + SPLIT.hang;
+  // one leap, a stillness at the top, one swing, and the world comes apart along it. It closes as the hooves land, then a storm of cuts, and they all open together
+  const SPLIT = { rise: .26, hang: .36, apart: .46, fall: .13, storm: .85, still: .16, cuts: 56, high: 54, ahead: 150, wide: 340, deep: 210, tilt: -.34 };
+  const SWING = SPLIT.rise + SPLIT.hang, LAND = SWING + SPLIT.apart + SPLIT.fall, splitAct = +(LAND + SPLIT.storm + SPLIT.still).toFixed(3);
+  const stormAt = (k) => LAND + SPLIT.storm * sqrt(k / SPLIT.cuts); // each cut comes sooner than the last
   const onScreen = (x, y, e) => abs(e.x - x) < SPLIT.wide + e.r && abs(e.y - y) < SPLIT.deep + e.r;
   function sunderRun(p, mv, dt, W) {
     if (!mv.hum) { mv.hum = 1; mv.ran = 0; W.tone(40, mv.wu + .1, 'sawtooth', .1, 120); W.noise(mv.wu, .09, 500); }
@@ -149,7 +150,7 @@
     const t = p.t - mv.wu;
     if (!mv.off) { mv.off = 1; W.noise(.35, .24, 2200); W.tone(90, .4, 'sine', .25, -40); W.tone(300, SPLIT.rise, 'sawtooth', .07, 900); W.shake(10); }
     // the ground covered in the air: over the first and last parts of the leap
-    const want = SPLIT.ahead * (t < SPLIT.rise ? .7 * t / SPLIT.rise : t < SPLIT.rise + SPLIT.hang + SPLIT.apart ? .7 : .7 + .3 * min(1, (t - splitAct + SPLIT.fall) / SPLIT.fall));
+    const want = SPLIT.ahead * (t < SPLIT.rise ? .7 * t / SPLIT.rise : t < SPLIT.rise + SPLIT.hang + SPLIT.apart ? .7 : .7 + .3 * min(1, (t - LAND + SPLIT.fall) / SPLIT.fall));
     const c = cos(p.face), sn = sin(p.face); let left = want - mv.ran;
     while (left > .01 && !mv.stop) {
       const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
@@ -158,6 +159,9 @@
     }
     if (t > SPLIT.rise && !mv.still) { mv.still = 1; W.tone(2900, SPLIT.hang, 'sine', .03, -2100); W.tone(60, SPLIT.hang, 'sine', .08, -30); }
     if (t > SWING && !mv.swung) { mv.swung = 1; W.noise(.3, .3, 7000); W.tone(3400, .3, 'sawtooth', .09, -2900); W.noise(1.1, .2, 320); W.tone(44, 1, 'sine', .3, -14); W.freeze(.24); W.shake(22); }
+    if (t >= LAND && !mv.landed) { mv.landed = 1; mv.cut = 0; W.noise(.4, .25, 900); W.tone(50, .5, 'sine', .28, -18); W.shake(16); }
+    while (mv.landed && mv.cut < SPLIT.cuts && t >= stormAt(mv.cut)) { const n = mv.cut++; if (n % 2 === 0) { W.noise(.05, .13, 3500 + n * 90); W.tone(700 + n * 34, .05, 'square', .045, -420); } if (n % 7 === 0) W.tone(2600 + n * 20, .1, 'triangle', .06, -1200); W.shake(4 + n / 7); }
+    if (t >= LAND + SPLIT.storm && !mv.hush) { mv.hush = 1; W.tone(2600, SPLIT.still, 'sine', .035, -1900); W.freeze(.12); }
     if (t >= splitAct) {
       mv.done = 1; solid(p);
       for (const e of W.targets()) if (onScreen(p.x, p.y, e) && W.clear(p.x, p.y, e.x, e.y)) W.damage(e, mv, p.face);
@@ -280,7 +284,9 @@
     // coiled low, both arms flung wide as he comes apart, and gathered again when it is over
     bakohx: [[0, {}], [.55, { r: [-2, 6], l: [1, 6], lean: 4, wide: 4 }], [1, { r: [-5, 7], l: [-2, 7], lean: 7, wide: 4 }], [1.2, { r: [13, 0], l: [-12, 0], lean: 2, wide: 4 }], [2, { r: [12, 1], l: [-11, 1], lean: 2, wide: 4 }], [2.35, { r: [8, 6], l: [-7, 6], lean: 4, wide: 4 }], [3, {}]],
     // coiled, the arm thrown up and held there, one stroke down and across, held until the hooves land
-    bakohc: [[0, {}], [.55, { r: [-3, 7], l: [1, 7], lean: 6, wide: 5 }], [1, { r: [-5, 8], l: [0, 8], lean: 8, wide: 5 }], [1.18, { r: [-2, -11], l: [-4, 5], lean: -4, wide: 4 }], [1.51, { r: [-4, -12], l: [-5, 5], lean: -6, wide: 4 }], [1.56, { r: [13, 7], l: [-9, 2], lean: 10, wide: 5 }], [1.9, { r: [12, 8], l: [-9, 3], lean: 9, wide: 5 }], [2.4, { r: [8, 8], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
+    bakohc: [[0, {}], [.55, { r: [-3, 7], l: [1, 7], lean: 6, wide: 5 }], [1, { r: [-5, 8], l: [0, 8], lean: 8, wide: 5 }], [1.09, { r: [-2, -11], l: [-4, 5], lean: -4, wide: 4 }], [1.28, { r: [-4, -12], l: [-5, 5], lean: -6, wide: 4 }], [1.3, { r: [13, 7], l: [-9, 2], lean: 10, wide: 5 }], [1.53, { r: [12, 8], l: [-9, 3], lean: 9, wide: 5 }],
+      // then both hands, faster than they can be followed
+      [1.58, { r: [13, -6], l: [-8, 6], lean: 7, wide: 6 }], [1.63, { r: [-8, 6], l: [13, 5], lean: 8, wide: 6 }], [1.68, { r: [13, 6], l: [-6, -8], lean: 6, wide: 6 }], [1.73, { r: [-7, -8], l: [13, -3], lean: 7, wide: 6 }], [1.77, { r: [13, 0], l: [-8, 7], lean: 9, wide: 6 }], [1.81, { r: [-8, 0], l: [13, 4], lean: 8, wide: 6 }], [1.85, { r: [13, -7], l: [-7, 4], lean: 7, wide: 6 }], [1.89, { r: [-7, 6], l: [13, -4], lean: 8, wide: 6 }], [1.93, { r: [13, 6], l: [-9, -2], lean: 10, wide: 7 }], [2.4, { r: [8, 8], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
@@ -911,6 +917,12 @@
   }
   // over the whole screen while they ride: everything rushing in at the middle of it, and two white blinks as it speeds up
   function rush(g, now, W) {
+    for (const [p, R] of SPLITS) {
+      const t = p.t - R.m.wu; if (t < LAND || t >= LAND + SPLIT.storm || hypot(R.x - W.player.x, R.y - W.player.y) > 560) continue;
+      const [cx, cy] = W.camera(), mx = cx + 320, my = cy + 180, seed = floor(now / 35), fast = (t - LAND) / SPLIT.storm;
+      for (let i = 0; i < 20 + fast * 40; i++) { const b = rnd(seed * 3 + i) * PI * 2, near = 270 - fast * 130 * rnd(seed + i * 5); needle(g, mx + cos(b) * 390, my + sin(b) * 234, mx + cos(b) * near, my + sin(b) * near * .6, 3 + 4 * rnd(i + seed), i % 4 ? FIRE[0] : FIRE[2], .2); }
+      for (const n of [18, 34, 46]) if (t >= stormAt(n) && t < stormAt(n) + .03) { const was = g.globalAlpha; g.globalAlpha = was * .55; g.fillStyle = '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was; }
+    }
     for (const [p, R] of SIXES) {
       const t = p.t - R.m.wu; if (t < SIX.split || t >= TITAN + SIX.titan || hypot(R.cx - W.player.x, R.cy - W.player.y) > 560) continue;
       const [cx, cy] = W.camera(), mx = cx + 320, my = cy + 180, seed = floor(now / 35), fast = clamp((t - SIX.split) / .35, 0, 1);
@@ -923,8 +935,10 @@
   const SPLITS = new Map();
   const ease = (u) => 1 - (1 - clamp(u, 0, 1)) ** 3;
   // how high the horse is, and how far the world stands open, at t seconds after the leap
-  const height = (t) => (t < 0 ? 0 : t < SPLIT.rise ? SPLIT.high * ease(t / SPLIT.rise) : t < splitAct - SPLIT.fall ? SPLIT.high + sin((t - SPLIT.rise) * 3) * 4 : SPLIT.high * (1 - clamp((t - splitAct + SPLIT.fall) / SPLIT.fall, 0, 1) ** 2));
-  const gape = (t) => (t < SWING || t >= splitAct ? 0 : t < splitAct - SPLIT.fall ? 46 * ease((t - SWING) / .09) + 16 * (t - SWING) / SPLIT.apart : 62 * (1 - clamp((t - splitAct + SPLIT.fall) / SPLIT.fall, 0, 1) ** 3));
+  const height = (t) => (t < 0 ? 0 : t < SPLIT.rise ? SPLIT.high * ease(t / SPLIT.rise) : t < LAND - SPLIT.fall ? SPLIT.high + sin((t - SPLIT.rise) * 3) * 4 : SPLIT.high * (1 - clamp((t - LAND + SPLIT.fall) / SPLIT.fall, 0, 1) ** 2));
+  const gape = (t) => (t < SWING || t >= LAND ? 0 : t < LAND - SPLIT.fall ? 30 * ease((t - SWING) / .09) + 10 * (t - SWING) / SPLIT.apart : 40 * (1 - clamp((t - LAND + SPLIT.fall) / SPLIT.fall, 0, 1) ** 3));
+  // the storm's cuts: the same on every screen, from their number and where the rider came down
+  function stormCut(R, k) { const x = R.x + (rnd(k * 3 + 1) - .5) * 540, y = R.y - 20 + (rnd(k * 5 + 2) - .5) * 270, a = rnd(k * 7 + 3) * PI, L = 70 + rnd(k * 11 + 4) * 230; return [x - cos(a) * L, y - sin(a) * L, x + cos(a) * L, y + sin(a) * L]; }
   function sundering(p, m, s, o, now, W) {
     let R = SPLITS.get(p);
     if (!R || R.m !== m || p.t < R.t - .1) SPLITS.set(p, R = { m, t0: now - p.t * 1000, x0: p.x, y0: p.y, a: p.face, cut: new Set(), ghosts: [], landed: 0 });
@@ -937,12 +951,16 @@
       if (!e.alive || R.cut.has(e) || !onScreen(p.x, p.y, e)) continue;
       R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1: now + (m.act - t) * 1000, seed: floor(now + e.x) % 89, ang: R.ang + (R.cut.size % 2 ? PI / 2 : -.6), size: .85, p, m });
     }
-    if (t >= m.act && !R.landed) { R.landed = 1; NOVAS.push({ x: p.x, y: p.y, t0: now - 110 }); }
+    if (t >= m.act && !R.boom) {
+      const segs = []; for (let k = 0; k < SPLIT.cuts; k++) segs.push(stormCut(R, k));
+      const main = []; for (const q of segs) { const a = atan2(q[3] - q[1], q[2] - q[0]); if (main.every((o) => abs(sin(a - atan2(o[3] - o[1], o[2] - o[0]))) > .6)) main.push(q); if (main.length > 2) break; }
+      BOOMS.push(R.boom = { x: p.x, y: p.y, segs, main, t0: now }); NOVAS.push({ x: p.x, y: p.y, t0: now - 110 });
+    }
     return t < m.act;
   }
   function splitRider(g, R, x, y, now, tint, alpha, t) {
-    const k = cos(R.a) < 0 ? -1 : 1, still = t > SPLIT.rise && t < splitAct - SPLIT.fall;
-    mounted(g, R.s, { ...R.o, dir: k > 0 ? 1 : 3 }, x, y, k, still ? .18 : (now / 200) % 1, 1, now, tint, alpha);
+    const k = cos(R.a) < 0 ? -1 : 1, still = t > SPLIT.rise && t < LAND - SPLIT.fall, down = t >= LAND;
+    mounted(g, R.s, { ...R.o, dir: k > 0 ? 1 : 3 }, x, y, k, still || down ? .18 : (now / 200) % 1, down ? 0 : 1, now, tint, alpha);
   }
   function splitThings(add, g, now) {
     for (const [p, R] of SPLITS) {
@@ -958,8 +976,19 @@
       const h = height(t), x = p.x, y = p.y;
       add(y - 2, () => { const w = 30 - h * .1; for (let j = -w * .4; j <= w * .4; j += 2) { const half = w * sqrt(max(0, 1 - (j / (w * .4)) ** 2)); dot(g, x - half, y + j, ev(half * 2), 'rgba(18,12,24,.45)', 2); } });
       if (t < .3) add(R.y0 - 1, () => { const q = t / .3; for (let i = 0; i < 2; i++) flat(g, R.x0, R.y0, 14 + q * (130 - i * 40), q < .4 ? FIRE[0] : FIRE[2], q > .5 ? 3 : 0, i); spray(g, R.x0, R.y0 - 4, floor(q * 7), 30, 10, 11, 7, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6); burst(g, R.x0, R.y0, 17, 14 + q * 70, 60 * (1 - q), 12 * (1 - q), 4, FIRE[0]); });
+      if (t >= LAND) { // down, and the storm
+        if (t - LAND < .26) add(R.y - 1, () => { const q = (t - LAND) / .26; for (let i = 0; i < 2; i++) flat(g, x, y, 16 + q * (210 - i * 60), q < .4 ? FIRE[0] : FIRE[2], q > .5 ? 3 : 0, i); burst(g, x, y, 17, 14 + q * 90, 60 * (1 - q), 12 * (1 - q), 8, FIRE[0]); spray(g, x, y - 4, floor(q * 7), 30, 10, 12, 3, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6); });
+        add(y + 320, () => {
+          for (let k = 0; k < SPLIT.cuts; k++) {
+            const age = t - stormAt(k); if (age < 0) break;
+            const [x0, y0, x1, y1] = stormCut(R, k), grow = clamp(age / .035, 0, 1), flip = k % 2, ax = flip ? x1 : x0, ay = flip ? y1 : y0, bx = flip ? x0 : x1, by = flip ? y0 : y1;
+            if (age < .13) { blade(g, ax, ay, ax + (bx - ax) * grow, ay + (by - ay) * grow, 30 * (1 - clamp((age - .05) / .08, 0, 1) * .65), .65); burst(g, (x0 + x1) / 2, (y0 + y1) / 2, 9, 6 + age * 320, 30 * (1 - age / .13), 7 * (1 - age / .14), k, age < .06 ? FIRE[0] : FIRE[2]); }
+            else hair(g, x0, y0, x1, y1);
+          }
+        });
+      }
       add(y + 300, () => {
-        if (t < SPLIT.rise || t > splitAct - SPLIT.fall) { // torn air above or below, and the shapes left behind
+        if (t < SPLIT.rise || (t > LAND - SPLIT.fall && t < LAND)) { // torn air above or below, and the shapes left behind
           const up = t < SPLIT.rise ? 1 : -1;
           for (let j = 0; j < 12; j++) { const dx = (rnd(j * 3) - .5) * 90, len = 50 + rnd(j + floor(now / 40)) * 110; needle(g, x + dx, y - h + up * (len + 10), x + dx, y - h + up * 4, 5, j % 2 ? FIRE[0] : FIRE[1], .85); }
           for (let j = 3; j >= 1; j--) splitRider(g, R, x - cos(R.a) * j * 9, y - height(t - j * .045), now, FIRE[min(4, j + 1)], .65 - j * .14, t);
@@ -978,15 +1007,14 @@
     for (const [p, R] of SPLITS) {
       const t = p.t - R.m.wu; if (t >= SWING && !R.swung) R.swung = now;
       // the parting goes by the clock, so it flies open even while the blow holds everything still
-      const gap = t >= SWING && t < splitAct - SPLIT.fall ? 46 * ease((now - R.swung) / 120) + 16 * (t - SWING) / SPLIT.apart : gape(t); if (gap < 1 || hypot(R.cx - W.player.x, R.cy - W.player.y) > 700) continue;
+      const gap = t >= SWING && t < LAND - SPLIT.fall ? 30 * ease((now - R.swung) / 120) + 10 * (t - SWING) / SPLIT.apart : gape(t); if (gap < 1 || hypot(R.cx - W.player.x, R.cy - W.player.y) > 700) continue;
       const m = g.getTransform(), C = g.canvas; if (!SHEET) SHEET = document.createElement('canvas');
       if (SHEET.width !== C.width || SHEET.height !== C.height) { SHEET.width = C.width; SHEET.height = C.height; }
       const S = SHEET.getContext('2d'); S.clearRect(0, 0, C.width, C.height); S.drawImage(C, 0, 0);
       const c = cos(R.ang), sn = sin(R.ang), nx = -sn, ny = c, [cx, cy] = W.camera(), seed = floor(now / 40);
       g.fillStyle = '#0a0812'; g.fillRect(cx - 40, cy - 40, 720, 440);
-      // inside the gap
-      for (let i = 0; i < 90; i++) { const d = (rnd(i * 3) - .5) * 860 + sin(now / 200 + i) * 14, o = (rnd(i * 7 + seed) - .5) * gap * 1.6, x = R.cx + c * d, y = R.cy + sn * d; needle(g, x - nx * o, y - ny * o, x + nx * (o + gap * .5 * (rnd(i + seed) - .5) * 3), y + ny * (o + gap * .5 * (rnd(i + seed) - .5) * 3), 6, FIRE[1 + i % 3]); }
-      needle(g, R.cx - c * 470, R.cy - sn * 470, R.cx + c * 470, R.cy + sn * 470, gap * .7, FIRE[2]); needle(g, R.cx - c * 440, R.cy - sn * 440, R.cx + c * 440, R.cy + sn * 440, gap * .28, FIRE[0]);
+      // inside the gap: nothing but one clean line of light
+      needle(g, R.cx - c * 520, R.cy - sn * 520, R.cx + c * 520, R.cy + sn * 520, gap * .24, FIRE[2]); needle(g, R.cx - c * 460, R.cy - sn * 460, R.cx + c * 460, R.cy + sn * 460, gap * .1, FIRE[0]);
       const scale = m.a, slide = min(1, gap / 46) * 30;
       const px = m.a * R.cx + m.c * R.cy + m.e, py = m.b * R.cx + m.d * R.cy + m.f, far = 3 * (C.width + C.height);
       for (const side of [-1, 1]) {
@@ -994,16 +1022,15 @@
         g.translate(round((nx * gap + c * slide) * side * scale), round((ny * gap + sn * slide) * side * scale));
         g.beginPath(); g.moveTo(px - c * far, py - sn * far); g.lineTo(px + c * far, py + sn * far); g.lineTo(px + c * far + nx * side * far, py + sn * far + ny * side * far); g.lineTo(px - c * far + nx * side * far, py - sn * far + ny * side * far); g.closePath(); g.clip();
         g.drawImage(SHEET, 0, 0); g.restore();
-        // the raw edge of each half, and splinters torn off it
+        // a clean bright edge on each half
         const ex = R.cx + (nx * gap + c * slide) * side, ey = R.cy + (ny * gap + sn * slide) * side;
-        needle(g, ex - c * 520, ey - sn * 520, ex + c * 520, ey + sn * 520, 9, FIRE[0]);
-        for (let i = 0; i < 26; i++) { const d = (rnd(i * 5 + side) - .5) * 760, u = (now / (260 + rnd(i) * 200) + rnd(i + side)) % 1, x = ex + c * d, y = ey + sn * d, l = 8 + rnd(i + 2) * 22; needle(g, x - nx * side * u * 40, y - ny * side * u * 40, x - nx * side * (u * 40 + l * (1 - u)), y - ny * side * (u * 40 + l * (1 - u)), 6 * (1 - u) + 1, i % 2 ? FIRE[0] : FIRE[2], .35); }
+        needle(g, ex - c * 560, ey - sn * 560, ex + c * 560, ey + sn * 560, 5, FIRE[0]);
       }
       // the swing itself, one arc the size of the screen, over both halves
       const q = (now - R.swung) / 300;
       if (q < 1) {
         const k = cos(R.a) < 0 ? -1 : 1, thin = 1 - clamp((q - .45) / .55, 0, 1), to = min(1, .35 + q * 4), x = R.x, cy2 = R.y - height(t) - 20;
-        for (const [Rr, T, col] of [[196, 96, FIRE[4]], [190, 80, FIRE[3]], [184, 60, FIRE[2]], [178, 38, FIRE[1]], [173, 20, FIRE[0]]]) {
+        for (const [Rr, T, col] of [[190, 46, FIRE[2]], [186, 28, FIRE[0]]]) {
           const out = [], inn = [];
           for (let i = 0; i <= 22; i++) { const u = i / 22 * to, b = -2.3 + u * 3.6, w = T * thin * sin(PI * clamp(i / 22, .02, .98)); out.push([x + k * cos(b) * Rr, cy2 + sin(b) * Rr * .8]); inn.push([x + k * cos(b) * (Rr - w), cy2 + sin(b) * (Rr - w) * .8]); }
           poly(g, out.concat(inn.reverse()), col);
@@ -1163,5 +1190,5 @@
   ON_FOOT = window.COMBAT.FRUITS.bakotsu.moves.slice();
   MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
     K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 }),
-    K.move('World Split', 'The horse leaps. One stroke at the top and the world comes apart along it. It closes as the hooves land, and everything on screen is cut.', 'bakohc', 480, [.55, splitAct, .55], 46, 140, 22, { parts: 'bakoreap', short: 'World Split', icon: 'bako_graves', knock: 90, radius: 0 })];
+    K.move('World Split', 'The horse leaps and one stroke parts the world. As the hooves land a storm of cuts fills the screen, and they all open at once.', 'bakohc', 480, [.55, splitAct, .55], 46, 140, 22, { parts: 'bakoreap', short: 'World Split', icon: 'bako_graves', knock: 90, radius: 0 })];
 })();

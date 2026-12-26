@@ -149,7 +149,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   for (const weapon of ['unarmed', 'cutlass']) {
     await set([['marine', 70], ['brute', 150, 25], ['marine', 210, -20], ['marine', 120, 130]], weapon); await press('KeyG'); await run(600);
     // they wander while the pirate changes form: put them back on their marks
-    await page.evaluate(() => { const G = window.__game, p = G.player; [[70, 0], [150, 25], [210, -20], [120, 130]].forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); });
+    await page.evaluate(() => { const G = window.__game, p = G.player; [[70, 0], [150, 25], [210, -20], [120, 130]].forEach(([x, y], i) => { const e = G.enemies[i]; e.x = p.x + x; e.y = p.y + y; e.def = { ...e.def, speed: 0 }; }); });
     const a = await state(); await press('KeyZ'); await run(250); let b = await state();
     check(weapon + ': mounted Z is Passing Slash, and nothing is hurt while it gathers', b.clip === 'cast:bakohz' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
     await run(2000); b = await state();
@@ -180,7 +180,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     await page.evaluate((spots) => { const G = window.__game, p = G.player; spots.forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); }, spots);
     const a = await state(); await press('KeyC'); await run(900); let b = await state();
     check(weapon + ': mounted C is World Split, and nothing is hurt while it hangs', b.clip === 'cast:bakohc' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
-    await run(2400); b = await state();
+    await run(3600); b = await state();
     check(weapon + ': everyone on the screen is cut and frozen, the one far off is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
     check(weapon + ': the horse lands ahead, solid', b.x - a.x > 100 && b.x - a.x <= 152 && !b.ghost && !b.clip, JSON.stringify([a, b]));
     await press('KeyG'); await run(600);
