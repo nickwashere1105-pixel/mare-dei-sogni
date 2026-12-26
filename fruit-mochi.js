@@ -1,15 +1,17 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
-// Built one move at a time, each one shown to Nick first. So far: the first three hits of M1, a jab, a hook and a heavy cross. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, a jab, a hook, a heavy cross and a blow from above. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, CLIP = 'cast:mochijab';
-  const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr' || clip === 'cast:mochicross';
+  const mine = (clip) => clip === CLIP || clip === 'cast:mochihookl' || clip === 'cast:mochihookr' || clip === 'cast:mochicross' || clip === 'cast:mochidrop';
   // ---------- numbers ----------
   const JAB = { wu: .14, act: .1, rec: .22, m: .85, stag: 8, stam: 10, knock: 14, lunge: 10, arc: 44 };
   // the hook: shorter than the jab. The arm swings out to one side (sweep) and curves in on whoever you are after; arc = what it can catch on the way
   const HOOK = { wu: .16, act: .12, rec: .24, m: .95, stag: 12, stam: 11, knock: 20, lunge: 10, arc: 150, sweep: 1, jetBlow: 1 }, HOOK_REACH = 46;
   // the heavy cross: the longest wind-up, one straight blow from the other shoulder that lands on whoever you are after and throws them back
   const CROSS = { wu: .24, act: .12, rec: .32, m: 1.3, stag: 22, stam: 14, knock: 46, lunge: 16, arc: 44, jetBlow: 1 }, CROSS_MORE = 8;
+  // the blow from above, last of the four: the fist swells high over the head and drops on them
+  const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
 
@@ -19,11 +21,15 @@
     const w = p.wb.kind, more = bare(w) ? 0 : Math.max(0, p.wb.range - HAND), atk = bare(w) ? undefined : Math.max(W.handAtk(1.24), Math.round(p.wb.atk * 1.1));
     // x travels with the pirate, so that a friend draws the arm just as long. The hook swings the arm that holds the weapon; empty-handed it is the other one
     // its x also says where it is going, seen from the pirate: the enemy it is after, or straight ahead with nobody in reach
-    const hand = p.combo % 3;
+    const hand = p.combo % 4;
     if (hand === 1) {
       const reach = HOOK_REACH + more, foe = quarry(p, reach, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x);
       const x = foe ? [reach, foe.x - p.x, foe.y - p.y] : [reach, Math.cos(p.face) * reach, Math.sin(p.face) * reach];
       return { cast: bare(w) ? 'mochihookl' : 'mochihookr', mv: { ...HOOK, range: reach, x, foe }, atk };
+    }
+    if (hand === 3) {
+      const reach = p.wb.prof.ranged ? GUN_REACH : REACH + DROP_MORE + more, foe = quarry(p, reach, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x);
+      return { cast: 'mochidrop', mv: { ...DROP, arc: p.wb.prof.ranged ? 30 : DROP.arc, range: reach, x: foe ? [reach, foe.x - p.x, foe.y - p.y] : [reach], foe }, atk };
     }
     if (hand === 2) {
       const reach = p.wb.prof.ranged ? GUN_REACH : REACH + CROSS_MORE + more, foe = quarry(p, reach, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x);
@@ -33,7 +39,7 @@
     return { cast: 'mochijab', mv: { ...JAB, arc: gun ? 26 : JAB.arc, range: reach, x: [reach] }, atk };
   }
 
-  // who the hook and the cross are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
+  // who the hook, the cross and the drop are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
     let best = null, near = 1e9; for (const t of list) { const off = Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - p.y, t.x - p.x) - p.face), Math.cos(Math.atan2(t.y - p.y, t.x - p.x) - p.face))), d = Math.hypot(t.x - p.x, t.y - p.y); if (gets(t) && off < 1.75 && d + off * 16 < near) { near = d + off * 16; best = t; } }
@@ -47,11 +53,12 @@
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid) continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
-      if (m.clip === 'cast:mochicross') { W.noise(.2, .1, 240); W.tone(72, .24, 'sine', .14, -34); }
+      if (m.clip === 'cast:mochidrop') { W.noise(.32, .12, 190); W.tone(52, .34, 'sine', .17, -22); if (p === W.player) W.shake(4); }
+      else if (m.clip === 'cast:mochicross') { W.noise(.2, .1, 240); W.tone(72, .24, 'sine', .14, -34); }
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
+  const hit = (t, m, a, d, W) => { if (m.clip === 'cast:mochidrop') W.freeze(.1); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
   const INK = '#08060a', TONE = ['#fffdf4', '#f3e8d2', '#cdb6c2', '#9c7f98'], CRUST = ['#f4c878', '#d99a48', '#a4642e']; // cream that turns violet in the shade · the toasted crust where it has set hard
@@ -76,6 +83,17 @@
     { until: 2.3, at: 1, root: 8, neck: 3.5, fist: 11, sag: 5, crust: 2, flat: .72, burst: 1, heavy: 1, strands: 1 },
     { until: 2.7, at: .6, root: 8, neck: 4, fist: 9, sag: 11, crust: 1, strands: 2 },
     { until: 3.1, at: .2, root: 6, neck: 5, fist: 6, sag: 4, crust: 0, strands: 1 },
+  ];
+  // the eight drawings of the blow from above. go = how far from the shoulder to the ground they stand on · up = how high over that · top = drawn over everybody
+  const DROPS = [
+    { until: .3, go: 0, up: 20, root: 7, neck: 6, fist: 8, sag: 0, crust: 0 },
+    { until: .55, go: -.1, up: 36, root: 8, neck: 5, fist: 11, sag: 0, crust: 1 },
+    { until: .86, go: 0, up: 52, root: 9, neck: 5, fist: 15, sag: 0, crust: 2 },
+    { until: 1, go: .6, up: 52, root: 9, neck: 4, fist: 16, sag: 0, crust: 2, top: 1 },
+    { until: 1.6, go: 1, up: 19, root: 9, neck: 5, fist: 17, sag: 0, crust: 2, flat: .55, burst: 1, heavy: 1, top: 1 },
+    { until: 2.3, go: 1, up: 15, root: 8, neck: 4, fist: 16, sag: 3, crust: 2, flat: .48, burst: 1, heavy: 1, top: 1, strands: 1 },
+    { until: 2.7, go: .7, up: 16, root: 8, neck: 4, fist: 10, sag: 6, crust: 1, top: 1, strands: 2 },
+    { until: 3.1, go: .2, up: 8, root: 6, neck: 5, fist: 6, sag: 3, crust: 0 },
   ];
   const even = (v) => Math.round(v / 2) * 2;
   // the arm and the fist, as cells of 2x2: what they cover, then three tones by where the light falls, then the black line of a body
@@ -113,6 +131,17 @@
     const out = D.fist + 4 + k * 9;
     for (const [turn, far, big] of [[-1.25, 1, 1], [-.6, 1.3, 0], [.7, 1.2, 1], [1.35, .9, 0], ...(D.heavy ? [[-2, 1.1, 1], [2.05, 1.2, 1], [-.2, 1.5, 0], [.25, 1.7, 0]] : [])]) lump(g, ex + Math.cos(a + turn) * out * far, ey + Math.sin(a + turn) * out * far, big);
   }
+  // the dough that splashes out flat on the ground under the drop: it has left the arm, so its edge is its own colour
+  function splat(g, x, y, r) {
+    const ry = r * .45, inside = (i, j) => { const dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, a = Math.atan2(dy / ry, dx / r), w = 1 + Math.sin(a * 7) * .16; return (dx / r) ** 2 + (dy / ry) ** 2 <= w * w; };
+    for (let j = Math.floor((y - ry * 1.3) / 2); j <= Math.ceil((y + ry * 1.3) / 2); j++) for (let i = Math.floor((x - r * 1.3) / 2); i <= Math.ceil((x + r * 1.3) / 2); i++) {
+      if (!inside(i, j)) continue;
+      g.fillStyle = !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1) ? TONE[3] : !inside(i, j + 2) ? TONE[2] : TONE[1]; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+  }
+  // arms that are over everybody this frame: body() leaves them here and over() draws them
+  const ON_TOP = [];
+  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
     if (!cells.length) return 0;
@@ -149,7 +178,7 @@
   function body(ctx, p, look, o, fx, clip, now, S, W) {
     const m = p.move; if (p.state !== 'attack' || !m || !mine(clip) || p.swim || p.gear) return false;
     m.jetBlow = 1; // no drawn swoosh of the weapon over this arm, for a friend either (trail() in game.js)
-    const cross = clip === 'cast:mochicross', hook = !cross && clip !== CLIP, side = clip === 'cast:mochihookl' ? 'l' : 'r', list = cross ? CROSSES : hook ? SWINGS : DRAWINGS;
+    const drop = clip === 'cast:mochidrop', cross = clip === 'cast:mochicross', hook = !drop && !cross && clip !== CLIP, side = clip === 'cast:mochihookl' ? 'l' : 'r', list = drop ? DROPS : cross ? CROSSES : hook ? SWINGS : DRAWINGS;
     const u = p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : Math.min(3, 2 + (p.t - m.wu - m.act) / m.rec), n = list.findIndex((d) => u < d.until), D = list[n < 0 ? list.length - 1 : n];
     const reach = (m.x && m.x[0]) || REACH, gun = !hook && !!(p.wb.prof && p.wb.prof.ranged), holds = !bare(look.weapon), face = p.face;
     const X = even(p.x), Y = even(p.y), C = window.CHUNK, pulled = { ...o, pull: { [side.toUpperCase()]: 1 } }; // pull = chunk.js leaves this arm out: it is drawn here
@@ -159,8 +188,12 @@
     if (holds && C) { const R = window.PX.paint(look, pulled), L = C.last; if (L) { const dual = /katana2|katana3|daggers/.test(look.weapon), near = (q) => !dual || !L.l || Math.hypot(q[0] - L.r[0], q[1] - L.r[1]) <= Math.hypot(q[0] - L.l[0], q[1] - L.l[1]) + 2; grip = toScreen(R, L.r[0], L.r[1]); held = L.held.filter(near).map(([x, y, col]) => { const [sx, sy] = toScreen(R, R.flip ? x + 2 : x, y); return [sx, sy, col]; }); } }
     const R = window.PX.paint(holds ? emptyHanded(look) : look, pulled), shoulder = C && C.last ? C.last[side] : R.hand[side], [sx, sy] = toScreen(R, shoulder[0], shoulder[1]);
     // where the fist is, where the arm bends and which way the fist points
-    let ex, ey, bx, by, a;
-    if (hook) {
+    let ex, ey, bx, by, a, ground = null;
+    if (drop) {
+      const x = m.x || [], gx = X + (x[1] ?? Math.cos(face) * reach * .85), gy = Y + (x[2] ?? Math.sin(face) * reach * .85); ground = [gx, gy];
+      ex = sx + (gx - sx) * D.go; ey = sy + (gy - sy) * D.go - D.up; bx = (sx + ex) / 2; by = Math.min(sy, ey) - D.up * .45; // over the top in an arch
+      a = D.go < .5 ? -Math.PI / 2 : D.flat ? Math.PI / 2 : Math.atan2(ey - by, ex - bx); // knuckles up while it grows, down when it lands
+    } else if (hook) {
       const x = m.x || [], tx = X + (x[1] ?? Math.cos(face) * reach), ty = Y + (x[2] ?? Math.sin(face) * reach) - 18; // the chest of who is there
       const sign = HOOK.sweep * (Math.cos(face) < -.1 ? -1 : 1), to = Math.atan2(ty - sy, tx - sx), far = Math.max(18, Math.hypot(tx - sx, ty - sy)), at = to + sign * D.off, len = D.at * far;
       a = to + sign * (D.off * .4 + (D.until > 1 ? 1.15 : .4)); // at the end of the way the knuckles come in from the side
@@ -172,10 +205,11 @@
       const len = D.back ? -D.back : D.at * (aimed ? Math.max(18, Math.hypot(tx, ty) - D.fist * .8) : reach); ex = sx + Math.cos(a) * len; ey = sy + Math.sin(a) * len * .9; bx = (sx + ex) / 2; by = (sy + ey) / 2;
       if (cross && D.back) { ey -= D.back * .35; by -= D.back * .5; } // cocked high behind the shoulder, so that it is seen
     }
-    const behind = ey < sy - 14 || (!hook && Math.sin(a) < -.3) || (cross && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
+    const behind = drop ? Math.sin(face) < .3 || D.go <= 0 : ey < sy - 14 || (!hook && Math.sin(a) < -.3) || (cross && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
     const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
     const arm = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
+      if (ground && D.burst) splat(g, even(ground[0]), even(ground[1]), 18 + Math.min(1, Math.max(0, u - 1)) * 12);
       mochiArm(g, sx, sy, ex, ey, bx, by, a, D); let tip = D.fist;
       if (holds) { const front = D.fist * (D.long || D.flat || 1), hx = ex + Math.cos(a) * front, hy = ey + Math.sin(a) * front; tip = held.length ? carried(g, held, grip[0], grip[1], hx, hy, a) : plain(g, look.weapon, gun, hx, hy, a); }
       extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2));
@@ -183,7 +217,7 @@
       if (gun && D.burst) { const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy); for (let d = tip + 6; d < reach - len; d += 4) { g.fillStyle = d < tip + 18 ? '#fff4b0' : '#ffb02a'; g.fillRect(even(ex + c * d), even(ey + s * d), 2, 2); if (d < tip + 16) { g.fillRect(even(ex + c * d - s * 4), even(ey + s * d + c * 4), 2, 2); g.fillRect(even(ex + c * d + s * 4), even(ey + s * d - c * 4), 2, 2); } } }
       g.flush(); ctx.globalAlpha = was;
     };
-    if (behind) { arm(); pirate(); } else { pirate(); arm(); }
+    if (D.top) { pirate(); ON_TOP.push(arm); } else if (behind) { arm(); pirate(); } else { pirate(); arm(); }
     return true;
   }
 
@@ -196,11 +230,14 @@
   // the cross: the whole weight goes back, then over the front leg
   const back = { r, l: [6, 2] }, through = { r, l: [-6, 6] }, straight = [[0, { r, l: [2, 8] }], [.6, { ...back, lean: -5, crouch: 3, wide: 5 }], [1, { ...back, lean: -5, crouch: 3, wide: 6 }], [1.3, { ...through, lean: 7, crouch: 3, wide: 7 }], [2.3, { ...through, lean: 6, crouch: 2, wide: 6 }], [3, { r, l: [2, 8] }]];
 
+  // the drop: up on the toes with the arm high, then the whole body comes down with it
+  const down = { r, l: [-5, 6] }, slam = [[0, { r, l: [2, 8] }], [.55, { r, l: [5, 3], lean: -4, crouch: 0, wide: 4 }], [.86, { r, l: [5, 2], lean: -5, crouch: 0, wide: 4 }], [1, { r, l: [2, 4], lean: 1, crouch: 1, wide: 5 }], [1.3, { ...down, lean: 7, crouch: 6, wide: 7 }], [2.3, { ...down, lean: 6, crouch: 6, wide: 7 }], [3, { r, l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true, moves: [] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight },
-    attack, tick, world, hit, body,
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam },
+    attack, tick, world, hit, body, over,
   });
 })();
