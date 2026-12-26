@@ -741,6 +741,26 @@
     if (!wet) return fold(p, W);
     p.hyOver += dt; if (p.hyOver > HY.over) { burstAt(p); p.x = p.hyLand[0]; p.y = p.hyLand[1]; p.vx = p.vy = 0; fold(p, W); }
   }
+  // ================= the passives =================
+  // 15% of every hit taken grows back over 4 s, and poison wears off twice as fast. Death is death: nothing here brings him back
+  const HEAL = { share: .15, dur: 4 };
+  const hurt = (e, dmg, poise, p) => { if (p.trHp == null) p.trHp = p.hp; }; // what he had before the blow: the game takes its share after this
+  function mend(p, dt) {
+    if (p.trHp != null) { const lost = p.trHp - p.hp; p.trHp = null; if (lost > 0 && p.hp > 0) (p.trMend || (p.trMend = [])).push({ left: lost * HEAL.share, rate: lost * HEAL.share / HEAL.dur }); }
+    if (p.poison > 0) p.poison = max(0, p.poison - dt); // the game takes dt off as well: twice as fast
+    if (!p.trMend) return;
+    for (const q of p.trMend) { const h = min(q.left, q.rate * dt); q.left -= h; p.hp = min(p.maxHp, p.hp + h); }
+    p.trMend = p.trMend.filter((q) => q.left > 1e-6); if (!p.trMend.length) p.trMend = null;
+  }
+  // while a wound closes: blue fire stands up behind him, and small gold crosses rise beside him, never over his face (friends see it too)
+  function mending(g, p, now, front) {
+    const A = window.TORIART, S = A.sheet(), x = p.x, y = p.y - (p.z || 0), t = now / 1000;
+    if (!front) for (let i = 0; i < 7; i++) { const v = i / 6 * 2 - 1, len = (68 - 22 * v * v) * (.75 + .25 * sin(t * 9 + i * 2.3));
+      A.tongue(S, x + v * 15, y - 4 - 8 * (1 - abs(v)), -PI / 2 + v * .5 + sin(t * 7 + i) * .12, len, 13 - 3 * abs(v), t, i, i % 3 === 1 ? G2 : F3, i % 3 === 1 ? G1 : F1); }
+    else for (let i = 0; i < 5; i++) { const v = (t * .9 + rnd(i)) % 1, cx = x + (i % 2 ? 1 : -1) * (15 + 8 * rnd(i + 5)), cy = y - 6 - 44 * v, k = (1 - v) * 3 + 2;
+      S.band([[cx - k, cy], [cx + k, cy]], [2.4, 2.4], G3, G1); S.band([[cx, cy - k], [cx, cy + k]], [2.4, 2.4], G3, G1); }
+    S.lay(g, null);
+  }
   // him in the form, standing, gliding or striking. The wings never stop: slow beats at rest, fast ones on the move
   const FORMS = new Map();
   const curveAt = (K, u) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i], f = (u - a) / (b - a); return x + (y - x) * f * f * (3 - 2 * f); } return K[K.length - 1][1]; };
@@ -872,7 +892,8 @@
       const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null);
     }
   }
-  function things(add, g, now) {
+  function things(add, g, now, W) {
+    for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) { add(q.y - 2, () => mending(g, q, now)); add(q.y + 4, () => mending(g, q, now, true)); }
     pyreThings(add, g, now);
     galeThings(add, g, now);
     for (const [p, A] of BRANDS) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { BRANDS.delete(p); continue; } if (whole(p, A.m)) add(p.y + 130, () => soar(g, p, A, now)); }
@@ -898,14 +919,14 @@
       moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 }),
         K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } }),
         K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 })],
-      passive: 'G: Hybrid Form. Wings for 15 seconds: you hover, cross water, move 15% faster and your wings strike farther.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
+      passive: 'G: Hybrid Form. Wings for 15 seconds: you hover, cross water, move 15% faster and your wings strike farther. Passive: 15% of every hit taken heals back over 4 seconds, and poison wears off twice as fast.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
     status: { tori_rush: { hold: true, max: 2, slow: .45, shape: caught } },
     icons: { tori_gale: ['c.......c', 'cc.y.y.cc', '.cc.y.cc.', '..cyycc..', '...ywy...', '..ccyyc..', '.cc.y.cc.', 'cc.y.y.cc', 'c.......c'], tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
     casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'torigale'; },
-    gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) ? [1] : 0),
-    tick: (p, dt, W) => { form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
-    reset: (p) => { if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
+    hurt, gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) || p.trMend ? [risen(p) ? 1 : 0, p.trMend ? 1 : 0] : 0),
+    tick: (p, dt, W) => { mend(p, dt); form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
+    reset: (p) => { p.trHp = p.trMend = null; if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
     _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();
