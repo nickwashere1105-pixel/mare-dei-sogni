@@ -106,41 +106,30 @@
     if (t >= mv.act || mv.stop) { mv.rode = 1; solid(p); W.noise(.3, .1, 900); W.shake(4); }
   }
 
-  // ---------- X on horseback, Zigzag Run ----------
-  // four hard turns across the road ahead. Whoever a leg passes is cut there and then
-  const ZIG = { legs: 4, fwd: 78, side: 46, leg: .11, half: 36 };
-  function zig(p, mv, dt, W) {
-    if (!mv.hum) { mv.hum = 1; mv.caught = new Set(); mv.i = -1; W.tone(70, mv.wu, 'sawtooth', .06, 200); W.noise(mv.wu, .07, 700); }
-    if (p.t < mv.wu) { if (p.t < mv.wu - .12) { const e = pick(p, W); if (e) p.face = atan2(e.y - p.y, e.x - p.x); } return; }
+  // ---------- X on horseback, Six Riders ----------
+  // the rider becomes six, they ring the spot, cross it one after another, and at the end everything cut there opens together
+  // `split` = fanning out, `gap` = between one charge and the next, `run` = one crossing, `hold` = the stillness before it all opens
+  const SIX = { radius: 170, squash: .62, split: .26, gap: .065, run: .13, hold: .3, turn: .5 };
+  const sixAct = +(SIX.split + 5 * SIX.gap + SIX.run + SIX.hold).toFixed(3);
+  const inRing = (cx, cy, e) => hypot(e.x - cx, (e.y - cy) / .75) < SIX.radius + e.r;
+  function sixfold(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; mv.step = -1; W.tone(48, mv.wu + .1, 'sawtooth', .09, 160); W.noise(mv.wu, .08, 600); }
+    if (p.t < mv.wu) {
+      // the spot: whoever is aimed at, or the ground ahead. Sent to friends so their riders ring the same place
+      if (p.t < mv.wu - .12) { const e = pick(p, W); if (e) p.face = atan2(e.y - p.y, e.x - p.x); mv.cx = e ? e.x : p.x + cos(p.face) * 150; mv.cy = e ? e.y : p.y + sin(p.face) * 150; }
+      p.bkX = round(mv.cx != null ? mv.cx : p.x + cos(p.face) * 150); p.bkY = round(mv.cy != null ? mv.cy : p.y + sin(p.face) * 150); p.invuln = max(p.invuln, .1); return;
+    }
     if (mv.done) return;
-    if (!mv.from) mv.from = { x: p.x, y: p.y, a: p.face };
     p.invuln = max(p.invuln, .1); p.ghost = true; p.bkRun = 1;
-    const t = p.t - mv.wu, i = min(ZIG.legs - 1, floor(t / ZIG.leg)), O = mv.from, c = cos(O.a), sn = sin(O.a);
-    while (mv.i < i) { // a new leg (run out the one before first, so a slow frame cuts no corner)
-      if (mv.i >= 0) advance(1);
-      mv.i++; mv.x = p.x; mv.y = p.y;
-      // the far end of this leg: left, right, left, and back onto the line
-      const f = (mv.i + 1) * ZIG.fwd, l = mv.i === ZIG.legs - 1 ? 0 : mv.i % 2 ? -ZIG.side : ZIG.side;
-      mv.tx = O.x + c * f - sn * l; mv.ty = O.y + sn * f + c * l; p.face = atan2(mv.ty - p.y, mv.tx - p.x); mv.ran = 0;
-      W.tone(mv.i % 2 ? 250 : 190, .07, 'square', .09, -130); W.noise(.12, .16, 2400 + mv.i * 500); W.tone(1600 + mv.i * 300, .12, 'sawtooth', .05, -1200); W.shake(6);
+    const t = p.t - mv.wu, step = min(5, floor((t - SIX.split) / SIX.gap));
+    if (mv.step < 0 && !mv.out) { mv.out = 1; W.noise(.3, .2, 3000); W.tone(900, SIX.split, 'sawtooth', .06, -600); W.shake(8); }
+    while (mv.step < step) { mv.step++; W.noise(.12, .2, 3000 + mv.step * 500); W.tone(500 + mv.step * 170, .1, 'square', .08, -320); W.tone(2400 + mv.step * 200, .09, 'triangle', .06, -900); W.shake(6 + mv.step); W.freeze(.025); }
+    if (t > sixAct - SIX.hold + .03 && !mv.hush) { mv.hush = 1; W.tone(2600, SIX.hold, 'sine', .03, -1900); W.freeze(.08); }
+    if (t >= sixAct) {
+      mv.done = 1; solid(p);
+      for (const e of W.targets()) if (inRing(p.bkX, p.bkY, e) && W.clear(p.x, p.y, e.x, e.y)) W.damage(e, mv, atan2(e.y - p.bkY, e.x - p.bkX));
+      W.noise(.8, .3, 3400); W.noise(.35, .22, 7000); W.tone(46, 1, 'sine', .3, -16); W.tone(1400, .45, 'triangle', .1, -1100); W.tone(2400, .6, 'sawtooth', .05, -2100); W.noise(1, .14, 380); W.shake(20); W.freeze(.22);
     }
-    advance(clamp((t - mv.i * ZIG.leg) / ZIG.leg, 0, 1));
-    function advance(u) {
-      const dist = hypot(mv.tx - mv.x, mv.ty - mv.y), a = atan2(mv.ty - mv.y, mv.tx - mv.x); let left = dist * u - mv.ran;
-      while (left > .01 && !mv.stop) {
-        const d = min(6, left), x = p.x + cos(a) * d, y = p.y + sin(a) * d; left -= d;
-        // small things in the way are leapt over, as long as the run does not end inside one
-        if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || (mv.i === ZIG.legs - 1 && dist - mv.ran - d < 24 && W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r))) { mv.stop = 1; break; }
-        p.x = x; p.y = y; mv.ran += d; reach(a);
-      }
-    }
-    function reach(a) {
-      for (const e of W.targets()) {
-        if (mv.caught.has(e) || hypot(e.x - p.x, e.y - p.y) > ZIG.half + e.r || !W.clear(p.x, p.y, e.x, e.y)) continue;
-        mv.caught.add(e); W.damage(e, mv, a); W.noise(.12, .18, 5200); W.tone(2200, .1, 'triangle', .08, -900); W.freeze(.05); W.shake(5);
-      }
-    }
-    if (t >= ZIG.legs * ZIG.leg || mv.stop) { mv.done = 1; p.face = O.a; solid(p); W.noise(.4, .2, 3600); W.tone(52, .5, 'sine', .22, -20); W.tone(2400, .3, 'triangle', .08, -1700); W.shake(10); W.freeze(.1); }
   }
 
   // ---------- X, Bone Gallop ----------
@@ -255,8 +244,8 @@
     bakoc: [[0, {}], [.5, { r: [-3, 6], l: [1, 6], lean: 3, crouch: 5, wide: 7 }], [1, { r: [-6, 6], l: [-1, 6], lean: 7, crouch: 8, wide: 9 }], [1.68, { r: [-6, 6], l: [-1, 6], lean: 7, crouch: 8, wide: 9 }], [1.74, { r: [9, 2], l: [-6, 5], lean: 6, crouch: 8, wide: 10 }], [1.95, { r: [-3, 7], l: [-6, 6], lean: 5, crouch: 9, wide: 10 }], [2.5, { r: [-4, 7], l: [-6, 6], lean: 4, crouch: 9, wide: 10 }], [3, {}]],
     // both hands to the hip and very still, one motion out to the far side, held, then slowly home
     bakohz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.25, { r: [13, 2], l: [-7, 5], lean: 9, wide: 4 }], [2.1, { r: [12, 4], l: [-6, 5], lean: 6, wide: 4 }], [2.35, { r: [10, 5], l: [-4, 6], lean: 4, wide: 3 }], [2.7, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
-    // coiled, then the arm thrown across on each leg, one side and the other
-    bakohx: [[0, {}], [.55, { r: [-6, 5], l: [-3, 6], lean: 6, wide: 4 }], [1, { r: [-8, 3], l: [2, 6], lean: 8, wide: 5 }], [1.2, { r: [13, 2], l: [-8, 4], lean: 10, wide: 5 }], [1.45, { r: [-8, 4], l: [13, 2], lean: 10, wide: 5 }], [1.7, { r: [13, 1], l: [-8, 4], lean: 10, wide: 5 }], [1.95, { r: [-8, 4], l: [13, 1], lean: 10, wide: 5 }], [2.4, { r: [10, 5], l: [-4, 6], lean: 5, wide: 4 }], [3, {}]],
+    // coiled low, both arms flung wide as he comes apart, and gathered again when it is over
+    bakohx: [[0, {}], [.55, { r: [-2, 6], l: [1, 6], lean: 4, wide: 4 }], [1, { r: [-5, 7], l: [-2, 7], lean: 7, wide: 4 }], [1.2, { r: [13, 0], l: [-12, 0], lean: 2, wide: 4 }], [2, { r: [12, 1], l: [-11, 1], lean: 2, wide: 4 }], [2.35, { r: [8, 6], l: [-7, 6], lean: 4, wide: 4 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
@@ -423,7 +412,7 @@
   }
   // two frames of the cut itself: all black with a white stroke, then the other way round
   function impact(g, now, W) {
-    const L = CUTS.filter((q) => !q.quiet && now - q.t1 >= 0 && now - q.t1 < 110 && hypot(q.x - W.player.x, q.y - W.player.y) < 420); if (!L.length) return;
+    const L = CUTS.filter((q) => now - q.t1 >= 0 && now - q.t1 < 110 && hypot(q.x - W.player.x, q.y - W.player.y) < 420); if (!L.length) return;
     const [cx, cy] = W.camera(), black = now - L[0].t1 < 60, was = g.globalAlpha, col = black ? '#ffffff' : BONE.o;
     g.globalAlpha = was * .92; g.fillStyle = black ? '#120c18' : '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
     for (const q of L) {
@@ -520,7 +509,7 @@
       add(min(q.y, q.ty) - 8, () => road(g, q, now)); add(max(q.y, q.ty) - 3, () => mane(g, q, now)); for (const G of q.ghosts) add(G.y - 1, () => ghost(g, G, now));
       if (q.t1 && now - q.t1 < 220) add(q.ty + 1, () => { const d = now - q.t1; flames(g, q.tx + cos(q.a) * (20 + d / 5), q.ty - 18, 40, 70 + d / 3, 56, now, q.seed + 5, 1 - d / 240); });
     }
-    reapThings(add, g, now); rideThings(add, g, now); chargeThings(add, g, now); zigThings(add, g, now);
+    reapThings(add, g, now); rideThings(add, g, now); chargeThings(add, g, now); sixThings(add, g, now);
     for (let i = CUTS.length - 1; i >= 0; i--) if (now - CUTS[i].t1 > 850 || now < CUTS[i].t0) CUTS.splice(i, 1);
     for (const q of CUTS) {
       if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => q.p || q.sharp ? held(g, q) : waiting(g, q, now)); }
@@ -607,7 +596,6 @@
   function split(g, q, k) {
     const f = floor(k / .045), x = q.x, y = q.y - 22, cc = cos(q.ang), cs = sin(q.ang); if (f > 13) return;
     const L = [70, 120, 135, 140, 140, 136, 128, 116, 100, 84, 66, 48, 30, 16][f], w = [14, 36, 30, 24, 20, 17, 14, 12, 10, 8, 7, 6, 4, 3][f];
-    if (q.quiet) { if (f < 9) burst(g, x, y + 4, 9, 8 + f * 6, 26 * (1 - f / 10), 6 * (1 - f / 11), q.seed, f < 3 ? FIRE[0] : FIRE[2]); blade(g, x - cc * L * .45, y - cs * L * .45, x + cc * L * .45, y + cs * L * .45, w * .55); return; } // small ones, made on the run
     if (f < 9) burst(g, q.x, q.y - 18, 14, 14 + f * 12, 48 * (1 - f / 10), 8 * (1 - f / 11), q.seed, f < 3 ? FIRE[0] : FIRE[2]);
     blade(g, x - cc * L, y - cs * L, x + cc * L, y + cs * L, w);
     if (f >= 1 && f < 10) { const top = [0, 70, 120, 140, 140, 130, 110, 86, 60, 34][f]; blade(g, q.x, q.y + 6, q.x, q.y - top, 22 * (1 - f / 11), .25); for (const side of [-1, 1]) needle(g, q.x + side * 8, q.y + 4, q.x + side * (22 + f * 3), q.y - top * .55, 8 * (1 - f / 11), FIRE[0], .25); }
@@ -646,6 +634,7 @@
   function night(g, now, W) {
     let a = 0; for (const [p, R] of REAPS) if (hypot(R.x - W.player.x, R.y - W.player.y) < 700) a = max(a, (p.t - R.m.wu > flashEnd ? .66 : .5) * clamp((now - R.t0) / 300, 0, 1) * (p.t < R.m.wu + R.m.act ? 1 : 0));
     for (const b of BOOMS) if (hypot(b.x - W.player.x, b.y - W.player.y) < 760) a = max(a, .66 * (1 - clamp((now - b.t0 - 150) / 600, 0, 1)));
+    for (const [p, R] of SIXES) { const t = p.t - R.m.wu; if (t < R.m.act && hypot(R.cx - W.player.x, R.cy - W.player.y) < 700) a = max(a, (t > R.m.act - SIX.hold ? .74 : .55) * clamp((now - R.t0) / 300, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
   // follows a pirate through the move, mine or a friend's. true = the pirate is away, and is not to be drawn where they stand
@@ -773,52 +762,68 @@
     }
   }
 
-  // ---------- Zigzag Run in pictures, read from where the rider has been, so a friend's screen needs nothing more ----------
-  const ZIGS = new Map(), ZAGS = [];
-  function zigging(p, m, s, o, now, W) {
-    let R = ZIGS.get(p);
-    if (!R || R.m !== m || p.t < R.t - .1) ZIGS.set(p, R = { m, x: p.x, y: p.y, q: null, cut: new Set(), last: null });
-    R.t = p.t; R.seen = now;
-    if (p.t < m.wu) { R.x = p.x; R.y = p.y; return; }
-    if (!R.q) ZAGS.push(R.q = { pts: [[R.x, R.y, now]], turns: [[R.x, R.y, now]], ghosts: [], a: null, t0: now, end: 0, seed: floor(now) % 83 });
-    const q = R.q;
-    if (p.t >= m.wu + m.act) { if (!q.end) q.end = now; return; }
-    const [lx, ly] = q.pts[q.pts.length - 1], d = hypot(p.x - lx, p.y - ly);
-    if (d <= 1) return;
-    const a = atan2(p.y - ly, p.x - lx);
-    if (q.a != null && abs(atan2(sin(a - q.a), cos(a - q.a))) > .5) q.turns.push([lx, ly, now]);
-    q.a = a; q.pts.push([p.x, p.y, now]);
-    if (!R.last || hypot(p.x - R.last.x, p.y - R.last.y) > 34) q.ghosts.push(R.last = { x: p.x, y: p.y, s: { ...s }, o: { ...o }, t0: now });
-    for (const e of W.enemies()) {
-      if (!e.alive || R.cut.has(e) || hypot(e.x - p.x, e.y - p.y) > ZIG.half + e.r) continue;
-      R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1: now + 60, seed: floor(now + e.x) % 89, ang: CUTA + (R.cut.size % 2 ? 0 : 1.24), size: .5, sharp: 1, quiet: 1 });
+  // ---------- Six Riders in pictures ----------
+  const SIXES = new Map();
+  // rider i starts on the ring at `from` and crosses to `to`, a little off the middle, so the six roads draw a star
+  function road6(R, i) {
+    const a = (i % 2 ? i + 2 : i) * PI / 3 + .26, at = (b) => [R.cx + cos(b) * SIX.radius, R.cy + sin(b) * SIX.radius * SIX.squash];
+    return [at(a), at(a + PI - SIX.turn)];
+  }
+  function sixing(p, m, s, o, now, W) {
+    let R = SIXES.get(p);
+    if (!R || R.m !== m || p.t < R.t - .1) SIXES.set(p, R = { m, t0: now - p.t * 1000, cut: new Set(), boom: null });
+    const me = p === W.player;
+    R.t = p.t; R.seen = now; R.x = p.x; R.y = p.y; R.s = { ...s }; R.o = { ...o };
+    R.cx = me ? p.bkX | 0 : (p.fk && p.fk[1]) | 0; R.cy = me ? p.bkY | 0 : (p.fk && p.fk[2]) | 0;
+    if (p.t < m.wu) return false;
+    const t = p.t - m.wu, t1 = now + max(0, m.act - t) * 1000;
+    // whoever a road has passed wears a hair of white until everything opens
+    if (t < m.act) for (const e of W.enemies()) {
+      if (!e.alive || R.cut.has(e) || t < SIX.split + SIX.gap * (R.cut.size % 6) + SIX.run * .5 || !inRing(R.cx, R.cy, e)) continue;
+      R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1, seed: floor(now + e.x) % 89, ang: CUTA + (R.cut.size % 2 ? 0 : 1.24), size: .85, p, m });
     }
-  }
-  // the road of the edge: one hard line a leg. When the run ends the whole zigzag flashes white, then thins away
-  function zagLine(g, q, now) {
-    const h = HYB.back + 8, since = q.end ? now - q.end : -1;
-    const w = since < 0 ? 10 : since < 90 ? 20 : 14 * (1 - clamp((since - 90) / 420, 0, 1)); if (w < 1) return;
-    const corner = [...q.turns, q.pts[q.pts.length - 1]];
-    for (let i = 1; i < corner.length; i++) {
-      const [x0, y0] = corner[i - 1], [x1, y1] = corner[i]; if (hypot(x1 - x0, y1 - y0) < 8) continue;
-      const a = atan2(y1 - y0, x1 - x0), c = cos(a), s = sin(a);
-      blade(g, x0 - c * 14, y0 - h - s * 14, x1 + c * 26, y1 - h + s * 26, w, .6);
-      if (since >= 0 && since < 90) needle(g, x0 - c * 30, y0 - h - s * 30, x1 + c * 44, y1 - h + s * 44, 6, '#ffffff');
+    if (t >= m.act && !R.boom) {
+      const segs = []; for (let i = 0; i < 6; i++) { const [[ax, ay], [bx, by]] = road6(R, i), dx = (bx - ax) * .22, dy = (by - ay) * .22; segs.push([ax - dx, ay - dy - 30, bx + dx, by + dy - 30]); }
+      BOOMS.push(R.boom = { x: R.cx, y: R.cy, segs, main: [segs[0], segs[2], segs[4]], t0: now });
     }
+    return t < m.act;
   }
-  // each hard turn throws up the ground
-  function zagTurn(g, x, y, t, seed, now) {
-    const f = floor((now - t) / 45); if (f < 0 || f > 7) return;
-    if (f < 5) burst(g, x, y, 11, 8 + f * 9, 30 - f * 5, 8 - f, seed, f < 2 ? FIRE[0] : FIRE[2]);
-    flat(g, x, y, 8 + f * 7, f < 3 ? FIRE[1] : FIRE[3], f > 3 ? 3 : 0, f); spray(g, x, y - 4, f, 14, 6, 6, seed, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6);
+  function rider(g, R, x, y, dx, i, now, go, tint, alpha) {
+    const k = dx < 0 ? -1 : 1;
+    mounted(g, R.s, { ...R.o, dir: k > 0 ? 1 : 3 }, x, y, k, (now / 190 + i * .17) % 1, go, now, tint, alpha);
   }
-  function zigThings(add, g, now) {
-    for (const [p, R] of ZIGS) if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { if (R.q && !R.q.end) R.q.end = now; ZIGS.delete(p); }
-    for (let i = ZAGS.length - 1; i >= 0; i--) { const q = ZAGS[i]; if (q.end ? now - q.end > 560 : now - q.t0 > 2000) ZAGS.splice(i, 1); }
-    for (const q of ZAGS) {
-      add(min(...q.pts.map((a) => a[1])) - 3, () => zagLine(g, q, now));
-      for (const [x, y, t] of q.turns) add(y + 6, () => zagTurn(g, x, y, t, q.seed, now));
-      for (const G of q.ghosts) add(G.y - 1, () => { const age = now - G.t0; if (age >= 0 && age < 280) stood(g, G.s, G.o, G.x, G.y, age < 100 ? FIRE[1] : age < 190 ? FIRE[3] : FIRE[4], .7 * (1 - age / 280)); });
+  function sixThings(add, g, now) {
+    for (const [p, R] of SIXES) {
+      if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { SIXES.delete(p); continue; }
+      const t = p.t - R.m.wu, h = HYB.back + 4;
+      if (t < 0) { // drawn in: needles closing on the rider, and the spot marked out on the ground
+        const u = clamp(p.t / R.m.wu, 0, 1);
+        add(R.y - 3, () => { for (let i = 0; i < 3; i++) { const q = (u * 2.2 + i / 3) % 1; burst(g, R.x, R.y - 20, 14, 80 * (1 - q) + 8, 30, 5, i * 7, q > .5 ? FIRE[0] : FIRE[2]); } });
+        add(R.cy - 200, () => { flat(g, R.cx, R.cy, SIX.radius * u, FIRE[3], 3, floor(now / 60)); cracks(g, R.cx, R.cy, u * .4, 7, 50, 5, true); });
+        continue;
+      }
+      if (t >= R.m.act) { // the six fly home into one
+        const u = (t - R.m.act) / .2; if (u < 1) for (let i = 0; i < 6; i++) { const [, [bx, by]] = road6(R, i), e = u * u, x = bx + (R.x - bx) * e, y = by + (R.y - by) * e; add(y, () => rider(g, R, x, y, R.x - bx, i, now, 1, FIRE[i % 2 ? 1 : 2], .7 * (1 - u))); }
+        continue;
+      }
+      add(R.cy - 200, () => { flat(g, R.cx, R.cy, SIX.radius, FIRE[3], 3, floor(now / 60)); flat(g, R.cx, R.cy, SIX.radius * .93, FIRE[4], 5, floor(now / 90)); });
+      for (let i = 0; i < 6; i++) {
+        const [[ax, ay], [bx, by]] = road6(R, i), t0 = SIX.split + i * SIX.gap, k = (t - t0) / SIX.run;
+        if (t < SIX.split) { // fanning out from the one
+          const u = 1 - (1 - t / SIX.split) ** 3, x = R.x + (ax - R.x) * u, y = R.y + (ay - R.y) * u;
+          add(y - 1, () => { needle(g, R.x, R.y - h, x, y - h, 7 * (1 - u) + 2, FIRE[2], .85); rider(g, R, x - (ax - R.x) * .12 * (1 - u), y - (ay - R.y) * .12 * (1 - u), ax - R.x, i, now, 1, FIRE[1], .5); rider(g, R, x, y, ax - R.x, i, now, 1); });
+          continue;
+        }
+        if (k < 0) { add(ay, () => { rider(g, R, ax, ay, bx - ax, i, now, 0); if (k > -.9) burst(g, ax, ay - h, 8, 8 - k * 26, 20, 5, i, FIRE[0]); }); continue; }
+        const v = clamp(k, 0, 1), x = ax + (bx - ax) * v, y = ay + (by - ay) * v, L = hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L;
+        // the edge's road: wide as it is made, then a hard hairline that waits
+        add(R.cy + 220, () => { if (k < 2.2) blade(g, ax, ay - h, x, y - h, 24 * (1 - clamp((k - 1) / 1.2, 0, 1) * .75), .7); else hair(g, ax, ay - h, bx, by - h); });
+        if (k < 1) {
+          add(y, () => { for (let j = 3; j >= 1; j--) { const w = v - j * .13; if (w > 0) rider(g, R, ax + (bx - ax) * w, ay + (by - ay) * w, bx - ax, i, now, 1, FIRE[min(4, j)], .75 - j * .16); } rider(g, R, x, y, bx - ax, i, now, 1);
+            for (let j = 0; j < 6; j++) { const off = (rnd(i * 7 + j) - .5) * 70, len = 50 + rnd(j + i) * 90; needle(g, x - ux * len - uy * off, y - h - uy * len + ux * off, x - uy * off, y - h + ux * off, 4, j % 2 ? FIRE[0] : FIRE[1], .85); } });
+        } else add(by, () => rider(g, R, bx, by, bx - ax, i, now, 0));
+        if (k >= 0 && k < 2.5) add(ay + 2, () => { burst(g, ax, ay, 11, 8 + k * 24, 30 * (1 - k / 2.6), 8 * (1 - k / 2.7), i + 3, k < 1 ? FIRE[0] : FIRE[2]); spray(g, ax, ay - 4, floor(k * 3), 12, 6, 6, i + 2, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6); });
+      }
     }
   }
 
@@ -917,7 +922,7 @@
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoc') return reaping(p, m, s, o, now, W);
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakox') { ride(p, m, s, o, fx, now, me, W); return false; }
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohz') { charging(p, m, s, o, now, W); return false; }
-    if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohx') { zigging(p, m, s, o, now, W); return false; }
+    if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohx') return sixing(p, m, s, o, now, W);
     if (!on || p.state !== 'attack' || !m || !(/^cast:bakom/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
     const last = SEEN.get(p); if (last && last.m === m && p.t >= last.t) { last.t = p.t; return false; }
@@ -949,7 +954,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; ZIGS.clear(); ZAGS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; SIXES.clear(); };
   const reset = (p) => { solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -963,11 +968,11 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': zig }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
-    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, ZIG },
+    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX },
   });
   ON_FOOT = window.COMBAT.FRUITS.bakotsu.moves.slice();
   MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
-    K.move('Zigzag Run', 'The horse tears ahead in four hard turns, cutting everyone it passes. When it stops the whole zigzag flashes.', 'bakohx', 260, [.35, +(ZIG.legs * ZIG.leg).toFixed(2), .4], 32, 100, 13, { parts: 'bakogallop', short: 'Zigzag', icon: 'bako_gallop', knock: 30, radius: 0 })];
+    K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 })];
 })();
