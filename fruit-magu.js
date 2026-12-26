@@ -17,7 +17,7 @@
   ];
   const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain'];
   // C, Ryusei Kazan (Meteor Volcano), as Nick asked for it: a great mass of lava is hurled into the sky and comes back down as a shower of meteors, a giant one last
-  const RAIN = { seek: 260, ahead: 130, radius: 170, rise: .5, first: .8, every: .062, count: 36, fall: .46, big: 3.15, bigFall: .7, blast: 46, share: .125, most: 4, final: .5, bigBlast: 160, st: { burn: 14, time: 3 } };
+  const RAIN = { seek: 260, ahead: 130, radius: 250, rise: .5, first: .8, every: .042, count: 56, fall: .46, big: 3.15, bigFall: .7, blast: 54, share: .125, most: 4, final: .5, bigBlast: 220, st: { burn: 14, time: 3 } };
   const SHOWERS = [];
   // X, Dai Funka (Nick's name for it), in place of the hound: a dash, one punch, and the mountain goes off out of their back
   const BLOW = { dash: 640, far: 130, idle: 80, short: 24, seek: 190, len: 200, half: 40, fan: .34, st: { burn: 14, time: 3 } };
@@ -103,6 +103,13 @@
   function noise2(x, y) {
     const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), l = i & 63, r = (i + 1) & 63, t = (j & 63) << 6, d = ((j + 1) & 63) << 6;
     return (LATTICE[t | l] * (1 - u) + LATTICE[t | r] * u) * (1 - v) + (LATTICE[d | l] * (1 - u) + LATTICE[d | r] * u) * v;
+  }
+  // a shape that many meteors, pools and columns share is painted once and kept: painted anew for each, the big shower was too slow
+  const KEPT = new Map();
+  function kept(g, key, x, y, box, draw) {
+    let c = KEPT.get(key);
+    if (!c) { if (KEPT.size > 900) KEPT.clear(); c = document.createElement('canvas'); c.width = ev(box[2] - box[0]) + 4; c.height = ev(box[3] - box[1]) + 4; const q = c.getContext('2d'); q.translate(-ev(box[0]), -ev(box[1])); draw(q); KEPT.set(key, c); }
+    g.drawImage(c, ev(x) + ev(box[0]), ev(y) + ev(box[1]));
   }
   // any solid shape of magma: inside(x, y) says how deep a point is (0 at the edge, under 0 outside). flow = [dir x, dir y], heat 0..1 = how molten
   function magma(g, box, inside, flow, t, heat) {
@@ -314,7 +321,14 @@
   function blows(W, dt) {
     for (let i = BLOWS.length - 1; i >= 0; i--) {
       const q = BLOWS[i], co = cos(q.a), si = sin(q.a); q.t += dt;
-      if (q.boom >= 0) { if ((q.boom += dt) > 1.9) BLOWS.splice(i, 1); continue; }
+      if (q.boom >= 0) {
+        const was = q.boom; if ((q.boom += dt) > 2.2) BLOWS.splice(i, 1);
+        if (q.near) { // each geyser thumps, and the volcano at the end booms
+          for (let k = 0; k < 4; k++) { const at = .39 + k * .09; if (was < at && q.boom >= at) { W.noise(.25, .14, 500 + k * 120); W.tone(70 + k * 8, .22, 'sine', .14, -30); if (q.mine) W.shake(7); } }
+          if (was < .79 && q.boom >= .79) { W.noise(1.2, .34, 240); W.tone(36, 1, 'sine', .3, -16); if (q.mine) W.shake(18); }
+        }
+        continue;
+      }
       if (q.t < q.T) continue;
       const p = q.mine ? W.player : null; if (p && p.state === 'dead') { BLOWS.splice(i, 1); continue; }
       q.boom = 0; q.sx = q.x; q.sy = q.y; q.x = p ? p.x : q.x + co * q.dist; q.y = p ? p.y : q.y + si * q.dist;
@@ -339,9 +353,36 @@
   // while it charges: the light drawn in to the fist, the ground breaking underfoot
   function charge(g, x, y, fx, fy, k, t) {
     for (let i = 0; i < 26; i++) { const q = (t * 2.6 + rnd(i)) % 1, b = rnd(i + 30) * PI * 2, r = (1 - q) * 70 + 8, L = 4 + q * 12; g.fillStyle = q < .5 ? MAG.red : q < .8 ? MAG.orange : MAG.white; for (let d = 0; d < L; d += 2) g.fillRect(ev(fx + cos(b) * (r + d)), ev(fy + sin(b) * (r + d) * .8), 2, 2); }
-    ring(g, x, y, 34 * (1 - (t * 3) % 1) + 8, MAG.red, .45, 1);
+    ring(g, x, y, 34 * (1 - (t * 3) % 1) + 8, MAG.red, .45, 1); ring(g, x, y, 14 + k * 30, MAG.gold, .45, 0);
+    for (let i = 0; i < 12; i++) { const q = (t * 1.1 + rnd(i + 70)) % 1, rx = x + (rnd(i + 71) - .5) * 90, ry = y + (rnd(i + 72) - .5) * 24 - q * 70 * k, r = 2 + rnd(i + 73) * 4 * (1 - q); g.fillStyle = MAG.line; g.fillRect(ev(rx - r), ev(ry - r), ev(r * 2) + 2, ev(r * 2) + 2); g.fillStyle = q < .5 ? MAG.orange : MAG.crust; g.fillRect(ev(rx - r) + 2, ev(ry - r) + 2, ev(r * 2) - 2, ev(r * 2) - 2); }
+    for (const [dx, i] of [[-24, 0], [22, 1], [-10, 2], [12, 3]]) column(g, x + dx, y + (i % 2 ? 3 : -3), (18 + 34 * k) * (.6 + .4 * sin(t * 17 + i * 2)) * min(1, k * 2), 4 + k * 3, t, i * 9);
     for (let i = 0; i < 6; i++) bolt(g, x, y, i / 6 * PI * 2 + .4, 16, 22 + k * 24, i * 11, floor(t * 14));
     if (k > .55) for (let i = 0; i < 2; i++) bolt(g, fx, fy, rnd(i + floor(t * 12)) * PI * 2, 24, 44, i * 5, floor(t * 20));
+  }
+  // a column of lava standing up out of the ground
+  function column(g, x, y, h, w, t, seed) {
+    if (h < 6 || w < 2) return;
+    magma(g, [x - w - 14, y - h - 14, x + w + 14, y + 8], (px, py) => { const up = (y - py) / h; if (up < -.05 || up > 1.12) return -9; return w * (1.2 - up * .7) + sin(py * .17 - t * 30 + seed) * w * .14 + (rnd(floor(px / 5) * 3 + floor(py / 7) * 7 + floor(t * 18) + seed) - .5) * 7 - abs(px - x); }, [0, -1], t * 5 + seed, .8);
+  }
+  // after the fist has gone through: the crack it left goes off, one geyser after another, and a volcano at the far end
+  function after(g, q) {
+    const u = q.boom - .07, co = cos(q.a), si = sin(q.a);
+    for (let i = 0; i < 4; i++) {
+      const v = u - .32 - i * .09; if (v <= 0 || v > .5) continue;
+      const x = q.hx + co * (26 + i * 44), y = q.hy + si * (26 + i * 44), h = (56 + i * 14) * min(1, v / .08) * (1 - max(0, v - .22) / .28);
+      column(g, x, y, h, 11 + i * 2, v, q.seed + i);
+      if (v < .1) star(g, x, y - 6, 30, v);
+      if (v < .25) ring(g, x, y, 8 + v * 170, v < .09 ? MAG.gold : MAG.red, .45, v > .16 ? 1 : 0);
+      blobs(g, { x, y: y - h * .7, a: -PI / 2, t: v - .04, kind: 2, seed: q.seed + i * 5 }, 8, 120, 200, PI);
+    }
+    const v = u - .72; if (v <= 0 || v > 1) return;
+    const x = q.hx + co * BLOW.len, y = q.hy + si * BLOW.len, rise = min(1, v / .14), fade = 1 - max(0, v - .4) / .6, h = 150 * rise * fade;
+    column(g, x, y, h, 34 * fade, v, q.seed);
+    if (h > 40) ball(g, x, y - h, 40 * fade * rise, v, q.seed, 0, 0, 0, .5); // the cloud of it rolling out on top
+    if (v < .12) star(g, x, y - 20, 110, v);
+    for (let i = 0; i < 3; i++) { const w = v - i * .08; if (w > 0 && w < .35) ring(g, x, y, 24 + w * 330, w < .1 ? MAG.white : w < .2 ? MAG.gold : MAG.red, .45, w > .22 ? 1 : 0); }
+    blobs(g, { x, y: y - h * .8, a: -PI / 2, t: v - .08, kind: 2, seed: q.seed + 41 }, 34, 260, 260, PI);
+    for (let i = 0; i < 9; i++) { const k = (v - .25 - i * .03) / .7; if (k <= 0 || k >= 1) continue; smoke(g, x + (rnd(i + q.seed) - .5) * 90 * (.4 + k), y - 40 - k * 80 - rnd(i) * 30, 13 * (.6 + k), .4 * (1 - k)); }
   }
   // the blow itself, drawn over everything
   function smash(g, q, W) {
@@ -401,16 +442,17 @@
         const k = q.n++, b = rnd(k * 7 + q.seed) * PI * 2, r = Math.sqrt(rnd(k * 13 + q.seed + 3)) * RAIN.radius;
         let x = q.cx + cos(b) * r, y = q.cy + sin(b) * r * .75;
         if (k % 3 === 0) { const L = W.targets().filter((e) => hypot(e.x - q.cx, e.y - q.cy) < RAIN.radius + e.r); if (L.length) { const e = L[(k / 3) % L.length]; x = e.x; y = e.y; } }
-        q.drops.push({ x, y, t: 0, r: 8 + rnd(k + q.seed + 5) * 9, seed: (q.seed + k * 11) % 97 });
+        q.drops.push({ x, y, t: 0, r: k % 9 === 4 ? 26 : 10 + rnd(k + q.seed + 5) * 11, seed: (q.seed + k * 11) % 97 });
         if (q.near && k % 3 === 0) W.tone(520 - rnd(k) * 140, .4, 'sawtooth', .025, -380);
       }
-      if (!q.big && q.t >= RAIN.big) { q.big = 1; q.drops.push({ x: q.cx, y: q.cy, t: 0, r: 52, seed: q.seed, last: true }); if (q.near) { W.tone(400, .8, 'sawtooth', .07, -340); W.noise(.8, .1, 1200); } }
+      if (!q.big && q.t >= RAIN.big) { q.big = 1; q.drops.push({ x: q.cx, y: q.cy, t: 0, r: 68, seed: q.seed, last: true }); if (q.near) { W.tone(400, .8, 'sawtooth', .07, -340); W.noise(.8, .1, 1200); } }
       for (let j = q.drops.length - 1; j >= 0; j--) {
         const d = q.drops[j]; if ((d.t += dt) < (d.last ? RAIN.bigFall : RAIN.fall)) continue;
         q.drops.splice(j, 1);
         BURSTS.push({ x: d.x, y: d.y, a: -PI / 2, t: 0, kind: d.last ? 10 : 9, seed: d.seed });
+        if (d.last) for (let k = 0; k < 14; k++) { const b = k / (k < 6 ? 6 : 8) * PI * 2 + (k < 6 ? .3 : 0), r = k < 6 ? 110 : 195; BURSTS.push({ x: d.x + cos(b) * r, y: d.y + sin(b) * r * .65, a: -PI / 2, t: k < 6 ? -.18 : -.38, kind: 2, seed: (d.seed + k * 13) % 97 }); }
         if (q.near) {
-          if (d.last) { W.noise(1.4, .34, 220); W.noise(.6, .18, 2600); W.tone(38, 1.2, 'sine', .3, -20); W.tone(90, .5, 'square', .09, -60); if (q.mine) { W.shake(28); W.freeze(.13); } }
+          if (d.last) { W.noise(1.4, .34, 220); W.noise(.6, .18, 2600); W.tone(38, 1.2, 'sine', .3, -20); W.tone(90, .5, 'square', .09, -60); if (q.mine) { W.shake(34); W.freeze(.14); } }
           else { W.noise(.28, .13, 420 + rnd(d.seed) * 500); W.tone(70 + rnd(d.seed + 1) * 40, .22, 'sine', .11, -30); if (q.mine) W.shake(6); }
         }
         if (q.mine && W.player.state !== 'dead') for (const e of W.targets()) {
@@ -425,12 +467,13 @@
   }
   // a ball of lava, dark rafts turning on it
   function ball(g, x, y, r, t, seed, dx = 0, dy = 0, long = 0, heat = .35) {
-    const tx = x - dx * long, ty = y - dy * long, pad = r + 8;
-    magma(g, [min(x, tx) - pad, min(y, ty) - pad, max(x, tx) + pad, max(y, ty) + pad], (px, py) => {
-      let d = r - hypot(px - x, py - y);
-      if (long) { const u = (x - px) * dx + (y - py) * dy, v = (py - y) * dx - (px - x) * dy; if (u > 0 && u < long) { const k = u / long; d = max(d, r * .85 * (1 - k) - abs(v + sin(u * .12 - t * 40 + seed) * r * .35 * k) + (rnd(floor(u / 6 - t * 30) * 7 + floor(v / 4) * 13 + seed) - .5) * (3 + k * r * .7)); } }
-      return d + (rnd(floor(px / 4) * 3 + floor(py / 4) * 11 + floor(t * 14) + seed) - .5) * 2.4;
-    }, long ? [dx, dy] : [0, 1], t * 5 + seed, heat);
+    r = max(2, ev(r)); long = round(long / 16) * 16; dx = round(dx * 10) / 10; dy = round(dy * 10) / 10; heat = round(heat * 10) / 10;
+    const f = floor(t * 14) % 6, v = seed % 3, tx = -dx * long, ty = -dy * long, pad = r + 8, box = [min(0, tx) - pad, min(0, ty) - pad, max(0, tx) + pad, max(0, ty) + pad];
+    kept(g, `b${r},${long},${dx},${dy},${heat},${f},${v}`, x, y, box, (q) => magma(q, box, (px, py) => {
+      let d = r - hypot(px, py);
+      if (long) { const u = -px * dx - py * dy, w = py * dx - px * dy; if (u > 0 && u < long) { const k = u / long; d = max(d, r * .85 * (1 - k) - abs(w + sin(u * .12 - f * 2.9 + v) * r * .35 * k) + (rnd(floor(u / 6 - f * 2.1) * 7 + floor(w / 4) * 13 + v) - .5) * (3 + k * r * .7)); } }
+      return d + (rnd(floor(px / 4) * 3 + floor(py / 4) * 11 + f + v * 17) - .5) * 2.4;
+    }, long ? [dx, dy] : [0, 1], f * .36 + v, heat));
   }
   // the sky turning red while it lasts
   function dusk(g, W) {
@@ -578,15 +621,19 @@
     ctx.save(); ctx.globalAlpha *= 1 - max(0, (t - 1.5) / .5);
     for (let i = 0; i < (size < 1 ? 0 : 11); i++) { let a = i / 11 * PI * 2 + rnd(i + B.seed) * .5, x = B.x + cos(a) * R * .7, y = B.y + sin(a) * R * .35; const L = (8 + rnd(i + 4) * 20) * grow;
       for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7) - .5) * 1.1; x += cos(a) * 2; y += sin(a) * 1; ctx.fillStyle = MAG.line; ctx.fillRect(ev(x), ev(y), 2, 4); ctx.fillStyle = cool > .5 || d > L * .7 ? MAG.deep : d < L * .3 && t < .5 ? MAG.gold : MAG.orange; ctx.fillRect(ev(x), ev(y), 2, 2); } }
-    if (cool < 1) magma(ctx, [B.x - R - 8, B.y - R * .5 - 8, B.x + R + 8, B.y + R * .5 + 8], (x, y) => (1 - hypot((x - B.x) / R, (y - B.y) / (R * .48))) * R * .5 + (rnd(floor(x / 6) * 5 + floor(y / 4) * 11) - .5) * 3.5, [1, 0], t * .4, max(0, .55 - cool));
+    if (cool < 1 && R > 3) {
+      const r = max(4, round(R / 6) * 6), heat = round(max(0, .55 - cool) * 5) / 5, f = floor(t * 3) % 3, v = B.seed % 3;
+      kept(ctx, `p${r},${heat},${f},${v}`, B.x, B.y, [-r - 8, -r * .5 - 8, r + 8, r * .5 + 8], (q) => magma(q, [-r - 8, -r * .5 - 8, r + 8, r * .5 + 8], (x, y) => (1 - hypot(x / r, y / (r * .48))) * r * .5 + (rnd(floor(x / 6) * 5 + floor(y / 4) * 11 + v * 31) - .5) * 3.5, [1, 0], f * .15 + v, heat));
+    }
     ctx.restore();
   }
   function under(ctx) {
     for (const q of BLOWS) if (q.boom >= 0) scar(ctx, q);
     for (const B of BURSTS) {
+      if (B.t < 0) continue;
       if (B.kind === 5) pool(ctx, { x: B.x, y: B.y, t: B.t * .8, seed: B.seed }, .6);
-      else if (B.kind === 9) pool(ctx, { x: B.x, y: B.y, t: B.t + .5, seed: B.seed }, .6);
-      else if (B.kind === 10) pool(ctx, { x: B.x, y: B.y, t: B.t * .7, seed: B.seed }, 2.5);
+      else if (B.kind === 9) pool(ctx, { x: B.x, y: B.y, t: B.t + .5, seed: B.seed }, .85);
+      else if (B.kind === 10) pool(ctx, { x: B.x, y: B.y, t: B.t * .7, seed: B.seed }, 3.6);
       else if (B.kind === 2) pool(ctx, B); else if (B.kind === 4 && B.t > .05) pool(ctx, { x: B.x + cos(B.a) * 34, y: B.floor + sin(B.a) * 30, t: B.t, seed: B.seed }, .6);
     }
     for (const q of VEINS) { if (q.t < 0) continue; glow(ctx, q); if (q.up >= 0) pool(ctx, { x: q.tx, y: q.ty + 2, t: q.up, seed: q.seed }, .75); }
@@ -636,7 +683,8 @@
       if (B.kind === 2) { // the slam: a column of fire, two rings on the ground, a shower of lumps, smoke
         if (t < .5) {
           const h = 90 * min(1, t / .1) * (1 - max(0, t - .2) / .3), w = 20 * (1 - t / .55);
-          if (h > 4) magma(ctx, [B.x - w - 14, B.y - h - 14, B.x + w + 14, B.y + 8], (x, y) => { const up = (B.y - y) / h; if (up < -.05 || up > 1.15) return -9; return w * (1.15 - up * .75) + sin(y * .22 + t * 40) * 3 + (rnd(floor(x / 4) * 3 + floor(y / 6) * 7 + floor(t * 20)) - .5) * 4 - abs(x - B.x); }, [0, -1], t * 5, .85);
+          if (h > 4) { const H = max(8, round(h / 10) * 10), Wd = max(4, round(w / 4) * 4), f = floor(t * 14) % 4, box = [-Wd - 14, -H - 14, Wd + 14, 8];
+            kept(ctx, `c${H},${Wd},${f}`, B.x, B.y, box, (g) => magma(g, box, (x, y) => { const up = -y / H; if (up < -.05 || up > 1.15) return -9; return Wd * (1.15 - up * .75) + sin(y * .22 + f * 2.9) * 3 + (rnd(floor(x / 4) * 3 + floor(y / 6) * 7 + f) - .5) * 5 - abs(x); }, [0, -1], f * .4, .65)); }
           ring(ctx, B.x, B.y, 16 + t * 190, t < .2 ? MAG.gold : MAG.red, .45, t > .25 ? 1 : 0); ring(ctx, B.x, B.y, 6 + t * 130, t < .25 ? MAG.white : MAG.orange, .45, 0);
         }
         if (t < .18) star(ctx, B.x, B.y - 10, 46, t);
@@ -649,7 +697,7 @@
       for (let i = 0; i < (B.kind === 2 ? 9 : 3); i++) { const born = .1 + i * .02, q = (t - born) / (B.kind === 2 ? 1.2 : .45); if (q <= 0 || q >= 1) continue; const a = rnd(i + B.seed + 20) * PI * 2, r = B.kind === 2 ? 30 : 9; smoke(ctx, B.x + cos(a) * r * (.5 + q), B.y + sin(a) * r * .4 - q * (B.kind === 2 ? 44 : 20), (B.kind === 2 ? 9 : 5) * (.5 + q), .42 * (1 - q)); }
     }
     for (const q of SHOWERS) sky(ctx, q);
-    for (const q of BLOWS) smash(ctx, q, W);
+    for (const q of BLOWS) { if (q.boom >= 0) after(ctx, q); smash(ctx, q, W); }
   }
 
   // ================= the poses under the arm =================
