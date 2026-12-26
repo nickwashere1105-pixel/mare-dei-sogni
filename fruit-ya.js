@@ -135,7 +135,15 @@
     return [p.x + cos(p.face) * d, p.y + sin(p.face) * d];
   }
   const RAINS = [];
-  const pour = (p, mv, x, y, ghost) => RAINS.push({ p, mv, x, y, ghost, t: 0, n: 0, t0: performance.now(), px: p.x, py: p.y });
+  // where, when, how big, from what side and with what bend each small one comes: different at every cast, the same for friends (it grows from where it falls)
+  function scatter(seed) {
+    let i = 0; const r = () => rnd(seed + 13.7 * ++i);
+    return Array.from({ length: 30 }, (_, n) => {
+      const b = r() * PI * 2, d = Math.sqrt(r()) * RAIN.r, big = r() < .18;
+      return { dx: cos(b) * d, dy: sin(b) * d * .72, at: .56 + r() * .96, kind: big ? 'heavy' : r() < .5 ? 'fall' : 'thin', lean: (r() - .5) * 190, kink: (r() - .5) * (r() < .65 ? 120 : 0), seed: seed + n * 7 };
+    });
+  }
+  const pour = (p, mv, x, y, ghost) => RAINS.push({ p, mv, x, y, ghost, t: 0, n: 0, t0: performance.now(), px: p.x, py: p.y, drops: scatter(round(x) * 3 + round(y) * 7) });
   function fletch(p, mv, dt, W) {
     if (!mv.hum) { mv.hum = 1; W.tone(220, mv.wu, 'sine', .08, 700); W.noise(mv.wu, .06, 3000); }
     if (p.t < mv.wu || mv.loosed) return;
@@ -146,8 +154,8 @@
     for (let i = RAINS.length - 1; i >= 0; i--) {
       const R = RAINS[i]; R.t += dt;
       const mine = !R.ghost && R.p.state !== 'dead', strike = (share, stag, knock) => { if (mine) for (const e of W.targets()) if (inRain(R, e)) W.damage(e, { ...R.mv, atk: R.mv.atk * share, stag, knock }, atan2(e.y - R.y, e.x - R.x)); };
-      while (R.n < RAIN.volleys.length && R.t >= RAIN.volleys[R.n]) { R.n++; strike(RAIN.each, 12, 0); W.noise(.16, .14, 1500 + 300 * R.n); W.tone(180 - R.n * 12, .12, 'square', .07, -70); W.shake(5); }
-      if (R.n === RAIN.volleys.length && R.t >= RAIN.great) { R.n++; strike(RAIN.last, 110, 120); W.noise(.8, .3, 420); W.tone(52, .9, 'sine', .25, -20); W.tone(110, .4, 'square', .12, -60); W.shake(16); W.freeze(.18); }
+      while (R.n < RAIN.volleys.length && R.t >= RAIN.volleys[R.n]) { R.n++; strike(RAIN.each, 12, 0); W.noise(.16, .14, 1500 + 300 * R.n); W.tone(180 - R.n * 12, .12, 'square', .07, -70); for (let k = 1; k < 4; k++) W.later(k * .045, () => { W.noise(.07, .09, 2200 + 900 * rnd(R.n * 5 + k)); W.tone(220 + 200 * rnd(R.n + k * 3), .05, 'square', .04, -120); }); W.shake(6); }
+      if (R.n === RAIN.volleys.length && R.t >= RAIN.great) { R.n++; strike(RAIN.last, 110, 120); W.noise(.8, .3, 420); W.tone(52, .9, 'sine', .25, -20); W.tone(110, .4, 'square', .12, -60); W.tone(1400, .3, 'sawtooth', .05, -1100); W.later(.09, () => { W.noise(.6, .2, 2400); W.shake(12); }); W.later(.22, () => { W.noise(.7, .16, 240); W.tone(40, .7, 'sine', .18, -10); }); W.shake(20); W.freeze(.22); }
       if (R.t > RAIN.end) RAINS.splice(i, 1);
     }
   }
@@ -265,7 +273,7 @@
 
   const HIGH = 14; // how high above the ground a point flies
   // for each kind: how wide the rectangle is, and how wide and long the triangle
-  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22], turn: [22, 72, 46], fall: [6, 18, 14], great: [38, 112, 84] };
+  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22], turn: [22, 72, 46], fall: [6, 18, 14], thin: [4, 12, 10], heavy: [11, 32, 24], great: [38, 112, 84] };
   // the whole way of an arrow: up from the feet of p, round its corners, to the tip
   function way(p, T, x, y, a, kind) {
     const head = LOOK[kind][2] * .6;
@@ -377,35 +385,77 @@
   }
   // the arrows that climb from the feet into the sky
   function climb(g, R, now) {
-    for (let i = 0; i < 7; i++) {
-      const u = (R.t - i * .045) / .34; if (u <= 0 || u >= 1) continue;
-      const side = (i - 3) * 13, tipY = R.py - 20 - 260 * u * u - 26 * min(1, u * 3), tailY = R.py - 20 - 260 * max(0, u - .35) ** 2 * 2;
+    for (let i = 0; i < 11; i++) {
+      const u = (R.t - i * .03 - rnd(R.x + i) * .1) / .34; if (u <= 0 || u >= 1) continue;
+      const side = (i - 5) * 11 + (rnd(R.y + i * 5) - .5) * 40, tipY = R.py - 20 - 260 * u * u - 26 * min(1, u * 3), tailY = R.py - 20 - 260 * max(0, u - .35) ** 2 * 2;
       paper(g, [[R.px + side * .2, u < .35 ? R.py - 2 : tailY], [R.px + side, min(R.py - 24, tipY + 46)], [R.px + side * 1.25, tipY]], ...LOOK.fall);
     }
   }
-  // where and when each of the small ones comes down
-  const DROPS = Array.from({ length: 22 }, (_, i) => { const b = i * 2.39996, d = Math.sqrt((i % 11 + .5) / 11); return [cos(b) * d * RAIN.r * .95, sin(b) * d * RAIN.r * .68, .6 + floor(i / 6) * .2 + rnd(i + 4) * .14]; });
-  function drop1(g, R, i, now) {
-    const [dx, dy, at] = DROPS[i], x = R.x + dx, y = R.y + dy, t = R.t - at, lean = 34;
-    if (t < 0) { // falling
-      if (t < -.17) return; const u = 1 + t / .17, tx = x - lean * (1 - u), ty = y - 250 * (1 - u);
-      paper(g, [[tx - lean * .22, ty - 60], [tx, ty]], ...LOOK.fall);
-      for (let d = 46; d < 90; d += 4) dot(g, tx - d * .135, ty - d, 2, C.white); return;
+  // a jagged bolt of light between two points
+  function zig(g, x0, y0, x1, y1, jag, seed, col) {
+    const n = max(3, round(hypot(x1 - x0, y1 - y0) / 14)); let px = x0, py = y0;
+    for (let i = 1; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t + (i < n ? (rnd(seed + i) - .5) * jag : 0), y = y0 + (y1 - y0) * t + (i < n ? (rnd(seed + i * 3 + 1) - .5) * jag : 0), m = max(1, round(hypot(x - px, y - py) / 2));
+      for (let j = 0; j <= m; j++) { const X = px + (x - px) * j / m, Y = py + (y - py) * j / m; dot(g, X + 2, Y + 2, 2, C.deep); dot(g, X, Y, 2, col); }
+      px = x; py = y; }
+  }
+  // the ground split open, fading after a moment
+  function cracks(g, x, y, n, len, seed, col) {
+    for (let i = 0; i < n; i++) { let a = i / n * PI * 2 + rnd(i + seed) * .9, X = x, Y = y; const L = len * (.45 + rnd(i + seed + 3));
+      for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7 + seed) - .5) * 1.3; X += cos(a) * 2; Y += sin(a) * 1.3; dot(g, X, Y, d < L * .4 ? 4 : 2, col); } }
+  }
+  const flatRing = (g, x, y, r, col, w, gap) => { const n = max(16, round(r * 1.4)); for (let i = 0; i < n; i++) { if (gap && i % gap === 0) continue; const b = i / n * PI * 2; dot(g, x + cos(b) * r, y + sin(b) * r * .62, w, col); } };
+  function drop1(g, R, d, now) {
+    const x = R.x + d.dx, y = R.y + d.dy, t = R.t - d.at, L = LOOK[d.kind], heavy = d.kind === 'heavy', fall = heavy ? .22 : .16, long = heavy ? 74 : 44;
+    // the way down: from high to one side, often with one sharp turn
+    const sx = x - d.lean, sy = y - 270, mx = x - d.lean * .35 + d.kink, my = y - 105;
+    const along = (u) => (u < .6 ? [sx + (mx - sx) * u / .6, sy + (my - sy) * u / .6] : [mx + (x - mx) * (u - .6) / .4, my + (y - my) * (u - .6) / .4]);
+    if (t < 0) {
+      if (t < -fall) return; const u = 1 + t / fall, tip = along(u), P = [along(max(0, u - .45))]; if (u > .6 && u - .45 < .6) P.push([mx, my]); P.push(tip);
+      paper(g, P, ...L);
+      const [bx, by] = along(max(0, u - .62)); zig(g, bx, by, P[0][0], P[0][1], 10, d.seed + floor(now / 45), C.white); return;
     }
-    if (t < .34) paper(g, [[x - 6 - (t < .1 ? sin(t * 90) * 3 : 0), y - 40], [x, y - 3]], ...LOOK.fall); // stuck, quivering
-    else if (t < .54) for (let k = 0; k < 4; k++) scrap(g, x + (rnd(i + k) - .5) * 26 * (t - .3), y - 18 + k * 5 + (t - .34) * 60, i + k + floor(now / 60));
-    if (t < .16) { const f = floor(t / .04); for (let k = 0; k < 6; k++) { const b = k / 6 * PI * 2; dot(g, x + cos(b) * (6 + f * 5), y + sin(b) * (3 + f * 2.4), 2, C.white); } }
+    const [ax, ay] = along(.84), away = hypot(ax - x, ay - y) || 1, ex = x + (ax - x) / away * long, ey = y + (ay - y) / away * long;
+    if (t < .3) paper(g, [[ex + (t < .1 ? sin(t * 90) * 4 : 0), ey], [x, y - 3]], ...L);
+    else if (t < .55) for (let k = 0; k < (heavy ? 9 : 5); k++) scrap(g, x + (ex - x) * rnd(d.seed + k) + sin(t * 20 + k) * 6, y + (ey - y) * rnd(d.seed + k) + (t - .3) * 90, d.seed + k + floor(now / 55), heavy && k % 3 === 0);
+    if (t < .24) {
+      const f = floor(t / .04);
+      flatRing(g, x, y, 7 + f * (heavy ? 11 : 6), f < 3 ? C.white : C.fold, f < 2 ? 4 : 2, f > 2 ? 3 : 0);
+      for (let k = 0; k < (heavy ? 9 : 5); k++) { const b = PI + rnd(d.seed + k * 3) * PI, near = 5 + f * (heavy ? 9 : 5); for (let q = near; q < near + 14 - f * 2; q += 2) dot(g, x + cos(b) * q, y + sin(b) * q, f < 2 ? 4 : 2, C.white); scrap(g, x + cos(b) * (near + 16), y + sin(b) * (near + 16) + f * f, k + f + floor(d.seed)); }
+      if (heavy && f < 4) for (let k = 0; k < 3; k++) zig(g, x, y - 4, x + (rnd(d.seed + k) - .5) * 90, y - 20 - rnd(d.seed + k + 9) * 40, 16, d.seed + k + floor(now / 45), C.white);
+    }
   }
   function great(g, R, now) {
-    const t = R.t - RAIN.great, L = LOOK.great;
-    if (t < -.22) return;
-    if (t < 0) { const u = 1 + t / .22, ty = R.y - 260 * (1 - u * u); paper(g, [[R.x, ty - 170], [R.x, ty]], ...L); for (const o of [-70, -52, 52, 70]) for (let d = 70; d < 190; d += 2) dot(g, R.x + o, ty - d - abs(o), 2, C.white); return; }
-    const sink = clamp((t - .6) / .35, 0, 1);
-    if (sink < 1) paper(g, [[R.x, R.y - 150 + 130 * sink - (t < .12 ? sin(t * 110) * 4 : 0)], [R.x, R.y - 2]], L[0] * (1 - sink * .7), L[1] * (1 - sink), L[2] * (1 - sink * .6));
+    const t = R.t - RAIN.great, L = LOOK.great, step = floor(now / 45);
+    // it is called down: light crawls in from the rim to the middle
+    if (t < 0 && t > -.55) for (let i = 0; i < 6; i++) { const b = i / 6 * PI * 2 + R.t * 3; zig(g, R.x + cos(b) * RAIN.r, R.y + sin(b) * RAIN.r * .72, R.x, R.y, 22, i * 31 + step, i % 2 ? C.white : C.fold); }
+    if (t < -.24) return;
+    if (t < 0) { const u = 1 + t / .24, ty = R.y - 270 * (1 - u * u); paper(g, [[R.x, ty - 190], [R.x, ty]], ...L); for (const o of [-84, -66, -50, 50, 66, 84]) for (let d = 60; d < 220; d += 2) dot(g, R.x + o, ty - d - abs(o), abs(o) > 70 ? 2 : 4, C.white); for (const o of [-1, 1]) zig(g, R.x + o * 46, ty - 190, R.x + o * 30, ty, 26, o * 7 + step, C.white); return; }
+    const sink = clamp((t - .65) / .4, 0, 1);
+    // a column of light where it struck
+    if (t < .5) { const w = 70 * (1 - t / .5) * (step % 2 ? 1 : .8); for (const [m, col] of [[1, C.fold], [.6, C.paper], [.28, C.white]]) { g.fillStyle = col; for (let j = 0; j < 300; j += 6) { const half = ev(w * m / 2 * (1 + .25 * sin(j / 19 - t * 46))); if (half < 2) continue; g.fillRect(ev(R.x - half), ev(R.y - j), half * 2, m === 1 ? 2 : 6); } } }
+    if (sink < 1) paper(g, [[R.x, R.y - 170 + 150 * sink - (t < .14 ? sin(t * 110) * 5 : 0)], [R.x, R.y - 2]], L[0] * (1 - sink * .7), L[1] * (1 - sink), L[2] * (1 - sink * .6));
+    // smaller arrows burst out of the blow in every direction, bending as they go
+    if (t < .55) for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + rnd(R.x + i) * .8, v = 1 - (1 - min(1, t / .4)) ** 2, far = (90 + 70 * rnd(i + R.y)) * v, mid = far * .5, k = (rnd(i + 5) - .5) * 46, tail = clamp((t - .25) / .3, 0, 1);
+      const P = [[R.x + cos(b) * far * tail * .9, R.y - 10 + sin(b) * far * tail * .65], [R.x + cos(b) * mid - sin(b) * k, R.y - 10 + sin(b) * mid * .72 + cos(b) * k * .72], [R.x + cos(b) * far, R.y - 10 + sin(b) * far * .72]];
+      if (tail < .5) paper(g, P, ...LOOK.fall); else paper(g, P.slice(1), ...LOOK.thin); }
     const f = floor(t / .045);
-    for (const [late, col] of [[0, C.white], [.08, C.fold], [.18, C.white]]) { const u = (t - late) / .4; if (u <= 0 || u >= 1) continue; const r = 20 + (RAIN.r * 1.5) * (1 - (1 - u) ** 3); for (let i = 0; i < 72; i++) { if (u > .55 && i % 3 === 0) continue; const b = i / 72 * PI * 2; dot(g, R.x + cos(b) * r, R.y + sin(b) * r * .72, u < .35 ? 4 : 2, col); } }
-    if (f < 6) for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, near = 30 + f * 16; for (let d = near; d < near + 50 - f * 6; d += 2) dot(g, R.x + cos(b) * d, R.y - 8 + sin(b) * d * .72, f < 3 ? 4 : 2, C.white); }
-    if (t < .9) for (let i = 0; i < 40; i++) { const b = rnd(i + 8) * PI * 2, v = 80 + 170 * rnd(i + 21), d = v * t * (1 - t * .45); scrap(g, R.x + cos(b) * d, R.y - 14 + sin(b) * d * .6 - 90 * t * rnd(i) + 110 * t * t, i + floor(now / 70), i % 3 === 0); }
+    for (const [late, col, w] of [[0, C.white, 6], [.07, C.fold, 4], [.16, C.white, 4], [.3, C.fold, 2]]) { const u = (t - late) / .45; if (u <= 0 || u >= 1) continue; flatRing(g, R.x, R.y, 20 + RAIN.r * 1.9 * (1 - (1 - u) ** 3), col, u < .5 ? w : 2, u > .55 ? 3 : 0); }
+    if (f < 7) for (let i = 0; i < 24; i++) { const b = i / 24 * PI * 2 + rnd(i) * .2, near = 30 + f * 20; for (let d = near; d < near + 80 - f * 9; d += 2) dot(g, R.x + cos(b) * d, R.y - 8 + sin(b) * d * .72, f < 3 ? 4 : 2, C.white); }
+    if (f < 8) for (let i = 0; i < 7; i++) { const b = i / 7 * PI * 2 + rnd(i + step), r = 60 + f * 14; zig(g, R.x, R.y - 16, R.x + cos(b) * r, R.y - 16 + sin(b) * r * .72, 24, i * 17 + step, C.white); }
+    // the shreds whirl up and drift down
+    for (let i = 0; i < 90 && t < 1.1; i++) { const b = rnd(i + 8) * PI * 2 + t * (3 + 3 * rnd(i)), d = (20 + 160 * rnd(i + 21)) * (1 - (1 - min(1, t / .5)) ** 2), up = (40 + 140 * rnd(i + 3)) * sin(min(1, t / 1.1) * PI); if (t > .8 && (i + step) % 2) continue; scrap(g, R.x + cos(b) * d, R.y - 8 + sin(b) * d * .6 - up, i + step, i % 5 === 0); }
+  }
+  // what lies on the ground: the world dims, the marks, the cracks
+  function ground(g, R, now, W) {
+    const t = R.t, dim = .34 * clamp(t / .3, 0, 1) * (1 - clamp((t - RAIN.great - .5) / .5, 0, 1));
+    if (dim > 0 && hypot(R.x - W.player.x, R.y - W.player.y) < 420) { const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * dim; g.fillStyle = '#1b2036'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was; }
+    marks(g, R, now);
+    for (const d of R.drops) { const u = t - d.at; if (u >= 0 && u < .7) cracks(g, R.x + d.dx, R.y + d.dy, d.kind === 'heavy' ? 7 : 4, d.kind === 'heavy' ? 22 : 11, d.seed, u < .12 ? C.white : C.edge); }
+    const u = t - RAIN.great; if (u >= 0 && u < 1.1) cracks(g, R.x, R.y, 14, RAIN.r * .9, round(R.x) % 97, u < .15 ? C.white : u < .8 ? C.edge : C.deep);
+  }
+  // the instant of the great one: the whole screen blinks white
+  function blink(g, W) {
+    for (const R of RAINS) { const t = R.t - RAIN.great; if (t < 0 || t > .16 || hypot(R.x - W.player.x, R.y - W.player.y) >= 420) continue; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * .5 * (1 - t / .16); g.fillStyle = C.white; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was; }
   }
   const SPROUTS = new Map(), SEEN = new WeakMap();
   function body(ctx, p, s, o, fx, clip, now, S, W) {
@@ -433,7 +483,7 @@
     for (const [p, G] of TURNS) { if (p.state !== 'attack' || now - G.seen > 200) { TURNS.delete(p); continue; } add(p.y - 1, () => giant(g, G, now)); }
     for (let i = CLASHES.length - 1; i >= 0; i--) if (now - CLASHES[i].t0 > 300 || now < CLASHES[i].t0) CLASHES.splice(i, 1);
     for (const q of CLASHES) add(q.y + 200, () => clash(g, q, now));
-    for (const R of RAINS) { add(R.py + 1, () => climb(g, R, now)); for (let i = 0; i < DROPS.length; i++) add(R.y + DROPS[i][1], () => drop1(g, R, i, now)); add(R.y + 6, () => great(g, R, now)); }
+    for (const R of RAINS) { add(R.py + 1, () => climb(g, R, now)); for (const d of R.drops) add(R.y + d.dy, () => drop1(g, R, d, now)); add(R.y + 6, () => great(g, R, now)); }
     for (const q of SNARES) { add(q.p.y - 1, () => tether(g, q)); add(q.e.y - 1, () => coil(g, q, now, true)); add(q.e.y + 2, () => coil(g, q, now, false)); }
     for (const A of ARROWS) { add(A.p.y - 1, () => tail(g, A, now)); add(A.y + 8, () => flight(g, A, now)); }
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > 500 || now < BURSTS[i].t0) BURSTS.splice(i, 1);
@@ -451,7 +501,7 @@
       passive: '', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
     icons: { ya_rain: ['s...s...s', 's...s...s', 's...s...s', 'sss.s.sss', '.s.sss.s.', '....s....', '.........', '.sssssss.', 's.......s'], ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch }, under: (g, now) => { for (const R of RAINS) marks(g, R, now); }, pack: (p) => [p.yaX | 0, p.yaY | 0], world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch }, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => [p.yaX | 0, p.yaY | 0], world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
     reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
     _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS },
   });
