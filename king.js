@@ -31,7 +31,7 @@ window.KINGGUN = (() => {
 
   // ----- the fist is on its way. x, y = the shoulder, d = how far it is: rings of broken air stay behind it, on the road -----
   function flight(g, x, y, a, d, n) {
-    const c = cos(a), s = sin(a); for (let i = 1; i < 5; i++) { const at = i * 30; if (d < at) break; const age = (d - at) / 90, r = n * (.42 + .4 * out(age)), w = max(2, 7 - age * 5); JETBODY.hard(g, x + c * at, y + s * at, n * 1.2, (q) => { q.save(); q.translate(x + c * at, y + s * at); q.rotate(a); for (const [k, col] of [[w + 4, INK], [w, i % 2 ? WHITE : HOT]]) { q.lineWidth = k; q.strokeStyle = col; q.beginPath(); q.ellipse(0, 0, r * .3, r, 0, 0, TAU); q.stroke(); } q.restore(); }); }
+    const c = cos(a), s = sin(a); for (let i = 1; i < 5; i++) { const at = 64 + i * 22; if (d < at) break; const age = (d - at) / 90, r = n * (.42 + .4 * out(age)), w = max(2, 7 - age * 5); JETBODY.hard(g, x + c * at, y + s * at, n * 1.2, (q) => { q.save(); q.translate(x + c * at, y + s * at); q.rotate(a); for (const [k, col] of [[w + 4, INK], [w, i % 2 ? WHITE : HOT]]) { q.lineWidth = k; q.strokeStyle = col; q.beginPath(); q.ellipse(0, 0, r * .3, r, 0, 0, TAU); q.stroke(); } q.restore(); }); }
     for (let i = 0; i < 15; i++) { const v = (i - 7) * n * .085, l = 26 + rnd(i + floor(performance.now() / 40)) * 60; stroke(g, x + c * (d - 14) - s * v, y + s * (d - 14) + c * v, a + PI, min(d + 26, l), i % 4 ? 2 : 4, i % 3 === 0 ? WHITE : i % 3 === 1 ? HOT : DEEP); }
   }
 
