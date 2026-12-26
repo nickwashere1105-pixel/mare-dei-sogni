@@ -65,7 +65,7 @@
 
   // ---------- C, Supernova: a great black hole gathers them up, then throws back everything it has taken ----------
   // pull = seconds it draws in before it bursts · rx, ry = the blast · tug = most pixels drawn in · first = share of the damage on being caught · fed = the most swallows kept, each = more damage for each
-  const N = { wu: .7, act: .3, rec: .7, reach: 210, ahead: 120, pull: .95, rx: 125, ry: 72, tug: 90, first: .1, push: 90, down: 1, fed: 5, each: .08 };
+  const N = { wu: .7, act: .3, rec: .7, reach: 210, ahead: 120, pull: 1.7, rx: 125, ry: 72, tug: 90, first: .1, push: 90, down: 1, fed: 5, each: .08 };
   const STARS = [];
   const within = (f, t) => ((t.x - f.x) / (N.rx + t.r)) ** 2 + ((t.y - f.y) / (N.ry + t.r * .6)) ** 2 <= 1;
   const feed = (p) => { p.abFed = min(N.fed, (p.abFed || 0) + 1); };
@@ -223,7 +223,7 @@
   const AFTER = .75;
   function dusk(g, W) {
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
-    for (const f of NOVAS) a = max(a, .55 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - N.pull - .3) / .5, 0, 1)));
+    for (const f of NOVAS) a = max(a, .72 * clamp(f.t / .5, 0, 1) * (1 - clamp((f.t - N.pull - .4) / .7, 0, 1)));
     if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 656, 376);
   }
   function bolt(g, x0, y0, x1, y1, sd) {
@@ -258,34 +258,71 @@
     for (let i = 0; i < 26; i++) { const v = t / (.5 + .25 * rnd(i)); if (v >= 1) continue; const a = i * 2.4, R = .2 + 1.3 * v, x = f.x + cos(a) * X.rx * R, y = f.y + sin(a) * X.ry * R - sin(v * PI) * (20 + 60 * rnd(i + 2)); if (i % 3) disc(g, x, y, max(2, round(5 * (1 - v))), BLACK); else { B(g, x - 2, y, 4, 3); B(g, x, y, 2, 1, '#6a5a78'); } }
   }
 
-  // --- C: the great one. It swells while everything runs into it, then gives it all back ---
-  const NOVAS = [], GONE_C = .9;
-  function star(g, f) { // under and round the bodies: the ground hole, the cracks, then the rings of the blast
-    const t = f.t;
-    if (t < N.pull) {
-      const k = sin(min(1, t / .25) * PI / 2), rx = N.rx * k, ry = N.ry * k; if (rx < 8) return;
-      halo(g, f.x, f.y, rx * .7, rx, N.ry / N.rx); spiral(g, f.x, f.y, 14, rx * 1.15, 26, t * 1.3, N.ry / N.rx);
-      for (let j = 0; j < 3; j++) { const u = 1 - (t * 1.9 + j / 3) % 1; for (let i = 0; i < 100; i++) { if (i % 3 === 2) continue; const a = i / 100 * PI * 2 + t * 2; B(g, f.x + cos(a) * rx * u, f.y + sin(a) * ry * u, u < .5 ? 2 : 1, 1, u < .35 ? EDGE[2] : u < .7 ? EDGE[1] : EDGE[0]); } } // rings that close
-      cracks(g, { x: f.x, y: f.y, t });
-    } else if (t < N.pull + .5) cracks(g, { x: f.x, y: f.y, t: X.shut + .1 + t - N.pull });
-  }
-  function orb(g, f) { // the hole itself, in the air over the spot
-    const t = f.t, x = f.x, y = f.y - 34;
-    if (t < N.pull) {
-      const squeeze = clamp((t - N.pull + .14) / .14, 0, 1), r = round((8 + 32 * sin(min(1, t / .7) * PI / 2) + sin(t * 40) * 2) * (1 - .75 * squeeze));
-      hole(g, x, y, r, t * 2.2, r + 46, 22); debris(g, x, y, t * 1.3, 120, .7);
-      const beat = round(t * 14); for (let i = 0; i < 4; i++) { const a = rnd(beat * 4 + i) * PI * 2, R = r + 30 + 30 * rnd(beat + i); bolt(g, x + cos(a) * R, y + sin(a) * R * .8, x + cos(a) * r, y + sin(a) * r, beat * 13 + i); }
-      for (let i = 0; i < f.fed; i++) { const u = clamp(t / .6 - i * .08, 0, 1), a = i * PI * 2 / f.fed + t * 9, R = 60 * (1 - u); if (u < 1) dot(g, x + cos(a) * R, y + sin(a) * R * .6); }
+  // --- C: the grand one (Nick: a huge black hole). Night falls, the whole screen runs into it, the ground is torn up, it shrinks to a point and gives everything back ---
+  const NOVAS = [], GONE_C = 1.3, UP = 62, BIG = 78; // how high it hangs over the spot, and how wide it grows
+  const swellC = (t) => { const k = clamp(t / 1.05, 0, 1), squeeze = clamp((t - N.pull + .22) / .2, 0, 1); return (6 + BIG * (1 - (1 - k) ** 3) + sin(t * 34) * 2.5 * k) * (1 - .93 * squeeze * squeeze); };
+  // the disk of matter round it, seen at a slant: bands of colour that race, the hottest inside. front = the half that passes before the hole
+  function disk(g, x, y, r, t, front) {
+    for (let band = 0; band < 9; band++) {
+      const R = r * (1.22 + band * .11), c = band < 1 ? '#ffffff' : band < 3 ? EDGE[2] : band < 6 ? EDGE[1] : band < 8 ? EDGE[0] : BLACK, n = round(R * 2.2), turn = t * (7 - band * .55);
+      for (let i = 0; i < n; i++) { const a = i / n * PI * 2; if ((sin(a) > 0) !== front) continue; const gap = (i * 7 + band * 13 + round(turn * n / 6.28)) % 23; if (gap < (band > 5 ? 11 : 4)) continue; const X = x + cos(a) * R, Y = y + sin(a) * R * .3 + cos(a) * R * .1; B(g, X, Y, 2, band < 6 ? 2 : 1, c); }
     }
   }
-  function shatter(g, f) { // when it gives everything back
-    const t = f.t - N.pull; if (t < 0 || t > GONE_C) return; const x = f.x, y = f.y - 34, big = 1 + .06 * f.fed;
-    blast(g, f, t * .9);
-    if (t < .34) { const u = t / .34, r = round((26 + 38 * (1 - (1 - u) ** 3)) * big / 2) * 2; // a shell of black that swells and tears open from the middle
-      for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2, hollow = u > .2 ? round(sqrt(max(0, (r * (u - .2) * 1.25) ** 2 - j * j)) / 2) * 2 : 0; if (!w) continue; for (const [a, b] of hollow ? [[-w, -hollow], [hollow, w]] : [[-w, w]]) if (b > a) { B(g, x + a - 4, y + j, (b - a) / 2 + 4, 1, EDGE[1]); B(g, x + a, y + j, (b - a) / 2, 1); } } }
-    if (t < .5) { const u = t / .5; for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2 + rnd(i), R = 30 + 190 * (1 - (1 - u) ** 2) * (.7 + .5 * rnd(i + 1)), len = 30 * (1 - u) + 4; for (let d = R; d < R + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d * .75, 1, 1, i % 3 ? BLACK : d > R + len * .6 ? EDGE[2] : EDGE[1]); } }
-    for (let i = 0; i < 14 + 5 * f.fed; i++) { const v = t / (.6 + .3 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + 1, R = 20 + 150 * v, X = x + cos(a) * R, Y = y + sin(a) * R * .7 - sin(v * PI) * 30 * rnd(i + 2) + 34 * v * v; if (i % 4 === 0 && v < .7) dot(g, X, Y); else B(g, X, Y, v < .5 ? 3 : 2, v < .5 ? 2 : 1); } // what it had swallowed, flung out
+  // light bent round it: thin bright rings, the upper one standing higher
+  function lens(g, x, y, r, t) {
+    for (const [k, c, lift, w] of [[1.06, '#ffffff', 0, 1], [1.12, EDGE[2], 0, 2], [1.3, EDGE[1], 1, 1], [1.48, EDGE[0], 1, 1]]) { const R = r * k, n = round(R * 3); for (let i = 0; i < n; i++) { const a = i / n * PI * 2; if (lift && sin(a) > -.1) continue; if (k > 1.2 && (i + round(t * 60)) % 9 < 3) continue; B(g, x + cos(a) * R, y + sin(a) * R, w, 1, c); } }
   }
+  // the whole sky falls into it: long streaks from the edges of the screen
+  function sky(g, x, y, t) {
+    for (let i = 0; i < 90; i++) { const u = (t * (.7 + rnd(i) * .8) + rnd(i + 2)) % 1, a = i * 2.4 + u * 1.3, d = 420 * (1 - u * u) + 20, len = 4 + u * 30; for (let k = 0; k < len; k += 3) { const R = d + k, A = a - k * .004; B(g, x + cos(A) * R, y + sin(A) * R * .7, u > .6 ? 2 : 1, 1, k < 6 ? (i % 4 ? EDGE[2] : '#ffffff') : i % 3 ? EDGE[1] : BLACK); } }
+  }
+  // slabs of ground torn loose, turning as they rise into it
+  function slabs(g, f, x, y, r) {
+    for (let i = 0; i < 22; i++) {
+      const u = clamp((f.t - .15 - rnd(i) * .7) / .8, 0, 1); if (u <= 0 || u >= 1) continue; const a = i * 2.4 + u * 2.2, far = 1 - u * u, X = x + cos(a) * (N.rx * (.5 + .7 * rnd(i + 3))) * far, Y = f.y + sin(a) * N.ry * (.5 + .6 * rnd(i + 5)) * far + (y - f.y) * u * u, w = round(3 + 5 * rnd(i + 1)) * (1 - u * .6);
+      B(g, X - w, Y - w / 2, w + 1, w / 2 + 2, BLACK); B(g, X - w + 2, Y - w / 2, max(1, w - 1), 1, '#8a7a66'); B(g, X - w + 2, Y - w / 2 + 2, max(1, w - 1), max(1, w / 2), '#4a3e34');
+    }
+  }
+  function star(g, f) { // on the ground, under the bodies
+    const t = f.t;
+    if (t < N.pull) {
+      const k = sin(min(1, t / .35) * PI / 2), rx = N.rx * k, ry = N.ry * k; if (rx < 8) return;
+      halo(g, f.x, f.y, rx * .8, rx, N.ry / N.rx); lake(g, f.x, f.y, rx * .5, ry * .5); spiral(g, f.x, f.y, 14, rx * 1.3, 30, t * 1.3, N.ry / N.rx);
+      for (let j = 0; j < 4; j++) { const u = 1 - (t * 1.7 + j / 4) % 1; for (let i = 0; i < 120; i++) { if (i % 3 === 2) continue; const a = i / 120 * PI * 2 + t * 2; B(g, f.x + cos(a) * rx * 1.4 * u, f.y + sin(a) * ry * 1.4 * u, u < .5 ? 2 : 1, 1, u < .3 ? EDGE[2] : u < .65 ? EDGE[1] : EDGE[0]); } }
+      cracks(g, { x: f.x, y: f.y, t });
+    } else if (t < N.pull + .7) { cracks(g, { x: f.x, y: f.y, t: X.shut + .1 + (t - N.pull) * .7 }); }
+  }
+  function orb(g, f) { // the hole itself
+    const t = f.t, x = f.x, y = f.y - UP; if (t >= N.pull) return;
+    const r = round(swellC(t) / 2) * 2, beat = round(t * 16), calm = t < N.pull - .22;
+    sky(g, x, y, t);
+    halo(g, x, y, r + 6, r + 26);
+    disk(g, x, y, r, t, false);
+    disc(g, x, y, r + 6, EDGE[0]); disc(g, x, y, r + 4, EDGE[1]); disc(g, x, y, r + 2, EDGE[2]); disc(g, x, y, r);
+    lens(g, x, y, r, t); disk(g, x, y, r, t, true); shine(g, x, y, r + 3, r + 3, t);
+    slabs(g, f, x, y, r);
+    for (let i = 0; i < 7; i++) { const a = rnd(beat * 7 + i) * PI * 2, R = r * 1.5 + 50 * rnd(beat + i); bolt(g, x + cos(a) * r, y + sin(a) * r, x + cos(a) * R, y + sin(a) * R * .85, beat * 13 + i); }
+    for (let i = 0; i < f.fed; i++) { const u = clamp(t / .8 - i * .1, 0, 1), a = i * PI * 2 / f.fed + t * 8, R = 90 * (1 - u); if (u < 1) dot(g, x + cos(a) * R, y + sin(a) * R * .6); }
+    if (!calm) { const u = clamp((t - N.pull + .22) / .22, 0, 1); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2 + rnd(i), R = r + 130 * (1 - u); for (let d = R; d < R + 26; d += 2) B(g, x + cos(a) * d, y + sin(a) * d, 1, 1, i % 2 ? '#ffffff' : EDGE[2]); } } // everything left snaps in
+  }
+  // the instant it bursts: two very short frames, white with black lines and then black with white ones
+  function impact(g, W, f) {
+    const t = f.t - N.pull; if (t < 0 || t >= .1) return; const [cx, cy] = W.camera(), white = t < .05, x = f.x, y = f.y - UP;
+    g.fillStyle = white ? '#f4eaff' : BLACK; g.fillRect(cx - 8, cy - 8, 656, 376);
+    for (let i = 0; i < 52; i++) { const a = i / 52 * PI * 2 + rnd(i) * .1, from = 50 + 70 * rnd(i + 5); for (let d = from; d < 460; d += 4) { const w = 1 + round((d - from) / 80); B(g, x + cos(a) * d, y + sin(a) * d * .8, w, w, white ? BLACK : i % 3 ? '#ffffff' : EDGE[1]); } }
+    disc(g, x, y, 34, white ? BLACK : '#ffffff'); disc(g, x, y, 24, white ? '#f4eaff' : BLACK);
+  }
+  function shatter(g, f) { // it gives everything back
+    const t = f.t - N.pull - .1; if (t < 0 || t > GONE_C - .1) return; const x = f.x, y = f.y - UP, big = 1 + .06 * f.fed;
+    blast(g, f, t * .8);
+    if (t < .5) { const u = t / .5, r = round((40 + 130 * (1 - (1 - u) ** 3)) * big / 2) * 2, open = u > .12 ? (u - .12) * 1.14 : 0; // a shell that swells across the screen and opens from the middle
+      for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2, h = round(sqrt(max(0, (r * open) ** 2 - j * j)) / 2) * 2; if (!w) continue; for (const [a, b] of h ? [[-w, -h], [h, w]] : [[-w, w]]) if (b > a) { const n = (b - a) / 2; B(g, x + a - 6, y + j, n + 6, 1, u < .3 ? '#ffffff' : EDGE[2]); B(g, x + a - 2, y + j, n + 2, 1, EDGE[1]); B(g, x + a, y + j, n, 1); } } }
+    for (const [late, far, c, w] of [[0, 330, '#ffffff', 3], [.08, 280, EDGE[2], 2], [.18, 240, EDGE[1], 2], [.3, 200, BLACK, 2]]) { const u = (t - late) / .65; if (u < 0 || u >= 1) continue; const R = 20 + far * (1 - (1 - u) ** 2), n = round(R * 2); for (let i = 0; i < n; i++) { if (u > .6 && i % 2) continue; const a = i / n * PI * 2; B(g, x + cos(a) * R, y + sin(a) * R * .62, u < .4 ? w : 1, u < .4 ? 2 : 1, c); } }
+    for (let i = 0; i < 40; i++) { const u = t / (.55 + .2 * rnd(i)); if (u >= 1) continue; const a = i / 40 * PI * 2 + rnd(i), R = 30 + 320 * (1 - (1 - u) ** 2) * (.7 + .5 * rnd(i + 1)), len = 44 * (1 - u) + 4; for (let d = R; d < R + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d * .72, u < .3 ? 2 : 1, 1, i % 3 ? BLACK : d > R + len * .6 ? '#ffffff' : EDGE[1]); }
+    for (let i = 0; i < 30 + 6 * f.fed; i++) { const v = t / (.7 + .4 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + 1, R = 24 + 210 * v, X = x + cos(a) * R, Y = y + sin(a) * R * .7 - sin(v * PI) * 46 * rnd(i + 2) + 60 * v * v; if (i % 3 === 0 && v < .75) dot(g, X, Y); else { B(g, X, Y, v < .5 ? 4 : 2, v < .5 ? 3 : 1); if (i % 2) B(g, X, Y, 2, 1, '#8a7a66'); } }
+    if (t > .35 && t < 1.1) for (let i = 0; i < 16; i++) { const u = (t - .35) / .75; wisp(g, x + (rnd(i) - .5) * 180, f.y + (rnd(i + 4) - .5) * 90, clamp(u + rnd(i + 8) * .3 - .15, 0, 1), i); }
+  }
+
   // a small round hole, five big pixels across: a disc that size would come out square
   const dot = (g, x, y) => { B(g, x - 2, y - 4, 3, 5, EDGE[1]); B(g, x - 4, y - 2, 5, 3, EDGE[1]); B(g, x - 2, y - 2, 3, 3); };
   // what has been swallowed so far circles the pirate, one small hole each
@@ -377,13 +414,14 @@
     drink(W, dt); collapse(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_c' && !p.away ? p.move : null, on = m && p.t >= m.wu && m.x;
-      if (on && !p.abStar) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], t: 0, fed: p === W.player ? (STARS[STARS.length - 1] || {}).fed || 0 : p.abHad || 0, mine: p === W.player }; NOVAS.push(f); if (hypot(f.x - W.player.x, f.y - W.player.y) < 360) { W.noise(N.pull, .16, 400); W.tone(60, N.pull, 'sawtooth', .07, 240); W.tone(300, N.pull, 'sine', .08, -260); W.shake(4); } }
+      if (on && !p.abStar) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], t: 0, fed: p === W.player ? (STARS[STARS.length - 1] || {}).fed || 0 : p.abHad || 0, mine: p === W.player }; NOVAS.push(f); if (hypot(f.x - W.player.x, f.y - W.player.y) < 360) { W.noise(N.pull, .18, 400); W.tone(48, N.pull, 'sawtooth', .08, 300); W.tone(420, N.pull, 'sine', .09, -380); W.tone(30, N.pull, 'sine', .2, 10); W.shake(5); } }
       p.abStar = on ? 1 : 0; if (p !== W.player && p.fk && p.fk[0]) p.abHad = p.fk[0];
     }
     for (let i = NOVAS.length - 1; i >= 0; i--) {
       const f = NOVAS[i], was = f.t; f.t += dt; const near = hypot(f.x - W.player.x, f.y - W.player.y) < 360;
-      if (near && f.t < N.pull) W.shake(2 + round(3 * f.t / N.pull));
-      if (near && was < N.pull && f.t >= N.pull) { W.noise(1.4, .3, 80); W.noise(.5, .2, 1200); W.noise(.2, .2, 4000); W.tone(36, 1.5, 'sine', .3, -14); W.tone(110, .7, 'sawtooth', .1, -80); W.shake(16); if (f.mine) W.freeze(.16); }
+      if (near && f.t < N.pull - .22) W.shake(2 + round(5 * f.t / N.pull));
+      if (near && was < .8 && f.t >= .8) { W.noise(.9, .2, 200); W.tone(45, .9, 'sine', .22, 60); }
+      if (near && was < N.pull && f.t >= N.pull) { W.noise(1.4, .3, 80); W.noise(.5, .2, 1200); W.noise(.2, .2, 4000); W.tone(36, 1.5, 'sine', .3, -14); W.tone(110, .7, 'sawtooth', .1, -80); W.shake(22); W.noise(2, .2, 50); W.tone(70, 1.8, 'triangle', .12, -40); if (f.mine) W.freeze(.2); }
       if (f.t > N.pull + GONE_C) NOVAS.splice(i, 1);
     }
     for (let i = POOLS.length - 1; i >= 0; i--) {
@@ -408,7 +446,7 @@
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
     const L = blows(W), G = grips(W), fed = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !fed.length) return;
-    paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const f of NOVAS) { orb(P, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const f of NOVAS) { orb(P, f); impact(P, W, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
   const reset = (p) => { FIELDS.length = 0; STARS.length = 0; if (p) p.abFed = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
 
