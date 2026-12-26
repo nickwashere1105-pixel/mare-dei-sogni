@@ -34,6 +34,11 @@
   casts.doku_ball = [[0, {}], [.4, { r: [-3, -8], l: [5, 1], lean: -3, crouch: 2, wide: 4 }], [.8, { r: [-6, -10], l: [6, 1], lean: -5, crouch: 3, wide: 5 }], [1, { r: [-7, -9], l: [7, 1], lean: -6, crouch: 3, wide: 5 }], [1.25, { r: [13, -3], l: [-3, 3], lean: 6, crouch: 2, wide: 6 }], [2.2, { r: [11, 7], l: [-4, 3], lean: 7, crouch: 3, wide: 6 }], [2.7, { r: [6, 4], l: [1, 4], lean: 2, crouch: 1, wide: 3 }], [3, {}]];
   const chloro = K.move('Chloro Ball', 'A thrown ball of venom that bursts into a poison cloud. The cloud stays, and hurts whoever stands in it.', 'doku_ball', CL.dmg, [.35, .15, .35], 32, CL.stag, 12, { short: 'Chloro' });
 
+  // C, Venom Demon, Hell's Judgment: a giant demon of venom rises behind you, slams the ground and floods it. Columns of venom erupt under whoever it reaches
+  const DM = { dmg: 280, stag: 80, slam: .34, spread: .42, reach: 170, life: 4.4, every: .7, tick: 30 };
+  casts.doku_demon = [[0, {}], [.4, { r: [3, -6], l: [3, -6], lean: -2, crouch: 3, wide: 5 }], [.8, { r: [1, -13], l: [1, -13], lean: -5, crouch: 1, wide: 6 }], [1, { r: [0, -14], l: [0, -14], lean: -6, crouch: 1, wide: 7 }], [1.7, { r: [0, -15], l: [0, -15], lean: -7, crouch: 1, wide: 7 }], [2, { r: [10, 9], l: [10, 9], lean: 6, crouch: 7, wide: 8 }], [2.3, { r: [10, 10], l: [10, 10], lean: 6, crouch: 7, wide: 8 }], [2.7, { r: [6, 5], l: [4, 5], lean: 2, crouch: 2, wide: 4 }], [3, {}]];
+  const demon = K.move('Venom Demon', 'Hell\'s Judgment: a giant demon of venom rises behind you, slams the ground and floods it with venom.', 'doku_demon', DM.dmg, [.62, .25, .55], 44, DM.stag, 22, { short: 'Demon' });
+
   // ================= pictures: chunky pixels (2x2), own colours. The outline of the venom is a darker purple, not black (Nick) =================
   const C = { k: '#3d0f5c', d: '#6e1f9c', m: '#a43bd0', l: '#d46cf0', w: '#f6d0ff', g: '#a6ee52', G: '#4d8a1e' };
   const even = (v) => Math.round(v / 2) * 2;
@@ -430,6 +435,122 @@
     return true;
   }
 
+  // ---------- Venom Demon ----------
+  const DEMONS = [], FIEND = new Map();
+  // the demon from the waist up, facing you. arms 0: raised over its head, 1: fists driven into the ground. 160 x 124 art pixels
+  function fiendArt(arms) {
+    let c = FIEND.get(arms); if (c) return c;
+    const W0 = 122, H0 = 94; c = document.createElement('canvas'); c.width = W0; c.height = H0; const g = c.getContext('2d', { willReadFrequently: true });
+    g.translate(W0 / 2, H0); g.scale(.72, .72); // small enough that its horns stay on the screen
+    const poly = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+    const stroke = (col, w, pts) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+    const ball = (col, x, y, r) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); };
+    for (const s of [-1, 1]) {
+      // wings of venom behind the shoulders
+      poly(H.d, [[s * 18, -66], [s * 58, -108], [s * 80, -100], [s * 68, -90], [s * 82, -72], [s * 62, -72], [s * 70, -52], [s * 48, -60], [s * 36, -42]]);
+      stroke(H.m, 3, [[s * 20, -66], [s * 58, -106], [s * 79, -99]]); stroke(H.m, 2, [[s * 58, -106], [s * 80, -73]]); stroke(H.m, 2, [[s * 58, -106], [s * 68, -54]]);
+    }
+    // the trunk, running down into its own pool
+    poly(H.d, [[-34, -68], [34, -68], [26, -40], [18, -24], [30, 0], [-30, 0], [-18, -24], [-26, -40]]);
+    poly(H.m, [[-28, -66], [28, -66], [18, -40], [10, -20], [16, 0], [-16, 0], [-10, -20], [-18, -40]]);
+    for (const s of [-1, 1]) { ball(H.m, s * 14, -55, 14); stroke(H.l, 2.4, [[s * 2, -60], [s * 14, -66], [s * 24, -60]]); stroke(H.d, 2.6, [[0, -46], [s * 17, -44]]); for (const y of [-36, -28, -20]) stroke(H.d, 2.2, [[s * 1, y + 3], [s * 11, y]]); }
+    stroke(H.d, 2.4, [[0, -64], [0, -14]]);
+    for (const s of [-1, 1]) {
+      const sh = [s * 34, -64], el = arms ? [s * 60, -44] : [s * 66, -76], ha = arms ? [s * 62, -22] : [s * 50, -108];
+      stroke(H.d, 22, [sh, el]); stroke(H.d, 18, [el, ha]); stroke(H.m, 16, [sh, el]); stroke(H.m, 13, [el, ha]); stroke(H.l, 3, [[sh[0], sh[1] - 6], [el[0] - s * 2, el[1] - 5], [ha[0] - s * 3, ha[1] - 3]]);
+      ball(H.m, sh[0], sh[1], 15); stroke(H.l, 3, [[sh[0] - s * 8, sh[1] - 9], [sh[0] + s * 5, sh[1] - 11]]); poly(H.l, [[sh[0] + s * 2, sh[1] - 12], [sh[0] + s * 16, sh[1] - 26], [sh[0] + s * 13, sh[1] - 6]]); // shoulder spike
+      ball(H.m, ha[0], ha[1], 13);
+      for (let f = -2; f <= 2; f++) { const a = arms ? 1.57 + f * .5 : -1.57 + f * .55, x1 = ha[0] + Math.cos(a) * 17, y1 = ha[1] + Math.sin(a) * (arms ? 9 : 17); stroke(H.m, 6, [ha, [x1, y1]]); stroke(H.w, 2.4, [[x1, y1], [x1 + Math.cos(a) * 6, y1 + Math.sin(a) * (arms ? 2 : 6)]]); }
+    }
+    // the head: great horns, a heavy brow, a grin of fangs
+    for (const s of [-1, 1]) { poly(H.l, [[s * 10, -90], [s * 30, -98], [s * 40, -116], [s * 36, -126], [s * 32, -114], [s * 22, -104], [s * 8, -100]]); stroke(H.w, 1.8, [[s * 14, -96], [s * 30, -104], [s * 37, -118]]); poly(H.m, [[s * 16, -82], [s * 34, -90], [s * 18, -72]]); }
+    poly(H.m, [[-19, -84], [-14, -100], [0, -104], [14, -100], [19, -84], [16, -72], [7, -60], [-7, -60], [-16, -72]]);
+    stroke(H.l, 3.2, [[-17, -91], [-4, -86], [0, -89], [4, -86], [17, -91]]);
+    for (const s of [-1, 1]) { poly(H.k, [[s * 3, -84], [s * 16, -92], [s * 14, -82], [s * 5, -80]]); poly(H.w, [[s * 5, -83.5], [s * 14, -89], [s * 12.5, -83.5], [s * 6, -81.5]]); }
+    poly(H.k, [[-15, -77], [-6, -74], [0, -76], [6, -74], [15, -77], [10, -64], [0, -61], [-10, -64]]);
+    for (let x = -12; x <= 9; x += 6) poly(H.w, [[x, -76], [x + 3.4, -76], [x + 1.7, -69]]); for (let x = -9; x <= 6; x += 6) poly(H.w, [[x, -63], [x + 3.4, -63], [x + 1.7, -69]]);
+    // hard pixels, a dark rim inside the edge, and the line round it
+    const img = g.getImageData(0, 0, W0, H0), d = img.data, on = new Uint8Array(W0 * H0);
+    for (let i = 0; i < W0 * H0; i++) { if (d[i * 4 + 3] < 120) { d[i * 4 + 3] = 0; continue; } let best = 0, far = 1e9; RGB.forEach((q, n) => { const e = (d[i * 4] - q[0]) ** 2 + (d[i * 4 + 1] - q[1]) ** 2 + (d[i * 4 + 2] - q[2]) ** 2; if (e < far) { far = e; best = n; } }); [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[best]; d[i * 4 + 3] = 255; on[i] = 1 + best; }
+    for (let i = 0; i < W0 * H0; i++) {
+      if (on[i] === 3 && !(on[i - 1] && on[i + 1] && on[i - W0] && on[i + W0])) [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[1];
+      if (!on[i] && (on[i - 1] || on[i + 1] || on[i - W0] || on[i + W0])) { [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[0]; d[i * 4 + 3] = 255; }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0); FIEND.set(arms, c); return c;
+  }
+  const reachOf = (t) => { const k = Math.min(1, Math.max(0, (t - DM.slam) / DM.spread)); return DM.reach * (1 - (1 - k) * (1 - k)); };
+  function demonCast(c, m, mine, W) {
+    DEMONS.push({ x: Math.round(c.x), y: Math.round(c.y), m, mine, t: 0, done: new Set(), next: DM.slam + DM.spread + DM.every, spouts: [], roared: 0, slammed: 0 });
+    if (near(c, W)) { W.shake(5); W.noise(.8, .14, 250); W.tone(55, .8, 'sawtooth', .09, 30); }
+  }
+  const spout = (q, x, y, big, delay = 0) => q.spouts.push({ x: Math.round(x), y: Math.round(y), t: q.t + delay, big });
+  function demons(W, dt) {
+    for (let n = DEMONS.length - 1; n >= 0; n--) {
+      const q = DEMONS[n]; q.t += dt;
+      if (!q.roared && q.t > .12) { q.roared = 1; if (near(q, W)) { W.noise(.55, .2, 600); W.tone(150, .55, 'sawtooth', .11, -80); W.tone(97, .6, 'square', .05, -40); } }
+      if (!q.slammed && q.t >= DM.slam) {
+        q.slammed = 1; if (near(q, W)) { W.shake(14); W.noise(.18, .25, 3000); W.noise(.9, .24, 350); W.tone(60, .7, 'square', .12, -30); }
+        for (let i = 0; i < 13; i++) { const a = i * 2.39996, d = 50 + 110 * rnd(q.x + i * 3.1); spout(q, q.x + Math.cos(a) * d, q.y + Math.sin(a) * d * .6, .55 + rnd(i * 7) * .5, d / DM.reach * DM.spread); }
+        for (const s of [-1, 1]) spout(q, q.x + s * 90, q.y - 8, 1.25);
+      }
+      const R = reachOf(q.t), inside = (t, r) => Math.hypot(t.x - q.x, (t.y - q.y) / .65) < r + t.r && W.clear(q.x, q.y, t.x, t.y);
+      const strike = (t, atk, stag, knock) => W.damage(t, { ...q.m, atk, m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_demon', demon: 1, stag, knock }, Math.atan2(t.y - q.y, t.x - q.x));
+      if (R > 0 && q.t < DM.slam + DM.spread + .1) for (const t of W.targets()) if (!q.done.has(t) && inside(t, R)) { q.done.add(t); spout(q, t.x, t.y, 1.1); if (q.mine) strike(t, q.m.atk, DM.stag, 30); }
+      if (q.t >= q.next && q.t < DM.life) { q.next += DM.every; for (const t of W.targets()) if (inside(t, DM.reach)) { spout(q, t.x, t.y, .6); if (q.mine) strike(t, Math.round((q.m.atk || 0) * DM.tick / DM.dmg), 0, 0); } }
+      for (let i = q.spouts.length - 1; i >= 0; i--) if (q.t - q.spouts[i].t > .75) q.spouts.splice(i, 1);
+      if (q.t > DM.life + .6) DEMONS.splice(n, 1);
+    }
+  }
+  // the ground: the light goes out of it, then the flood
+  function flood(g, q) {
+    const was = g.globalAlpha, dusk = Math.min(1, q.t / .3) * Math.min(1, Math.max(0, (1.9 - q.t) / .5));
+    if (dusk > 0) { g.globalAlpha = was * .42 * dusk; dot(g, '#12002e', q.x - 700, q.y - 500, 1400, 1000); }
+    const end = Math.max(0, (q.t - DM.life) / .6), fade = Math.max(0, 1 - end);
+    const R = q.t < DM.slam ? 46 * Math.min(1, q.t / .5) : Math.max(46, reachOf(q.t));
+    const lake = (r, col, alpha) => { g.globalAlpha = was * alpha * fade; for (let y = -r * .65; y <= r * .65; y += 4) { const w = r * Math.sqrt(Math.max(0, 1 - (y / (r * .65)) ** 2)) + Math.sin(y * .21 + q.t * 5) * 5 + rnd(Math.round(y)) * 8; dot(g, col, q.x - w, q.y + y, even(w * 2), 4); } };
+    lake(R + 4, H.k, .7); lake(R, H.d, .72); lake(R * .62, H.m, .35);
+    g.globalAlpha = was * fade;
+    hoop(g, q.x, q.y, R, R * .65, H.l, q.t * 1.3, 6.3, 4);
+    for (let i = 0; i < 3; i++) { const u = (q.t * .9 + i / 3) % 1; g.globalAlpha = was * fade * (1 - u); hoop(g, q.x, q.y, R * (.2 + u * .75), R * (.2 + u * .75) * .65, H.m, i, 4.4); }
+    g.globalAlpha = was * fade;
+    for (let i = 0; i < 46; i++) { const u = (q.t * (1 + rnd(i)) + rnd(i * 5.7)) % 1, a = rnd(i * 2.2) * 6.283, d = Math.sqrt(rnd(i * 8.8)) * R * .92, x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d * .65; if (u < .6) bead(g, x, y - u * 6, 3 + u * 8, i % 4 ? H.m : H.l); else if (u < .8) hoop(g, x, y - 4, 4 + (u - .6) * 34, 2 + (u - .6) * 14, H.l, 0, 6.3, 2); }
+    g.globalAlpha = was;
+    if (q.slammed) { const k = q.t - DM.slam; if (k < .09) { for (let y = -90; y <= 90; y += 4) { const w = Math.sqrt(8100 - y * y) * 2; dot(g, H.w, q.x - w, q.y + y * .6, even(w * 2), 4); } }
+      for (const [delay, max] of [[0, 220], [.1, 180], [.22, 140]]) { const u = (k - delay) / .5; if (u > 0 && u < 1) { const r = 20 + max * Math.sqrt(u); g.globalAlpha = was * (1 - u * .8); hoop(g, q.x, q.y, r, r * .6, u < .4 ? H.w : H.l, 0, 6.3, 6); } } g.globalAlpha = was; }
+  }
+  // the demon itself, standing up out of the pool behind the pirate
+  function fiend(g, q) {
+    const rise = Math.min(1, q.t / .24), sink = Math.max(0, (q.t - 1.4) / .55), up = (1 - (1 - rise) ** 2) * (1 - sink * sink); if (up <= 0) return;
+    const down = q.t >= DM.slam - .04, art = fiendArt(down ? 1 : 0), base = q.y - 14, x = even(q.x + (sink ? Math.sin(q.t * 40) * 3 * sink : 0)), h = art.height * 2, y = even(base - h * up + Math.sin(q.t * 7) * 3 + (down && q.t < DM.slam + .12 ? 10 : 0)), was = g.globalAlpha;
+    g.save(); g.beginPath(); g.rect(x - art.width, base - h - 60, art.width * 2, h + 60); g.clip(); g.globalAlpha = was * Math.min(1, (1 - sink) * 1.6); g.drawImage(art, x - art.width, y, art.width * 2, h); g.restore();
+    g.globalAlpha = was * Math.min(1, (1 - sink) * 1.6);
+    // it streams venom, its eyes burn, and its foot churns
+    for (let i = 0; i < 24; i++) { const u = (q.t * 1.3 + rnd(i * 4.1)) % 1, dx = (rnd(i * 9.3) - .5) * 176, yy = y + h - 74 - rnd(i * 2.7) * 66 + u * 66; if (yy < base) { bead(g, x + dx, yy, 7 - u * 4, i % 3 ? H.m : H.l); dot(g, H.d, x + dx, yy - 10, 2, 8); } }
+    const ey = y + h - 122; if (ey < base - 10) for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const th = 8 - i; dot(g, i < 2 ? '#ffffff' : i < 5 ? '#ff9ae0' : '#d03aa8', x + s * (13 + i * 5) + Math.sin(q.t * 24 + i) * 2, ey - i * 3, th, th > 3 ? 4 : 2); }
+    for (let i = 0; i < 25; i++) paintOrb(g, x + (i - 12) * 9 + (rnd(i * 5) - .5) * 6, base + 2 + Math.sin(q.t * 6 + i * 1.7) * 4, (15 - Math.abs(i - 12) * .7 + rnd(i * 3) * 4) * Math.min(1, up * 1.6), true);
+    g.globalAlpha = was;
+  }
+  // a column of venom that bursts up and falls apart
+  function column(g, q, c) {
+    const k = (q.t - c.t) / .75; if (k < 0 || k > 1) return;
+    const up = Math.sin(Math.min(1, k * 1.8) * 1.57), fall = Math.max(0, (k - .55) / .45), H1 = 92 * c.big * up, N = 8, was = g.globalAlpha;
+    g.globalAlpha = was * (1 - fall * fall);
+    hoop(g, c.x, c.y, (14 + k * 30) * c.big, (7 + k * 13) * c.big, k < .25 ? H.w : H.l);
+    for (let i = 0; i < N; i++) { const f = i / (N - 1), sway = Math.sin(f * 6 + q.t * 18) * 4; paintOrb(g, c.x + sway + (rnd(i * 3 + c.x) - .5) * fall * 60, c.y - f * H1 + fall * fall * (20 + f * 60), (16 - f * 7 + (i === N - 1 ? 6 : 0)) * c.big * (1 - fall * .6), i % 3 === 1); }
+    for (let i = 0; i < 8; i++) { const a = i * .785 + c.y, v = (10 + k * 34) * c.big; bead(g, c.x + Math.cos(a) * v, c.y - H1 * .8 - Math.sin(a) * v * .5 + k * k * 60, 6 * (1 - k) + 2, i % 2 ? H.l : H.w); }
+    g.globalAlpha = was;
+  }
+
+  // the pirate as they call it: both hands full of venom, up, then down on the ground
+  function caller(g, p, s, o, fx) {
+    const m = p.move, t = p.t, { R, hand } = painted(s, o), X0 = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu);
+    const at = (h) => [X0 + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
+    if (!window.PX.stand(g, R, X0, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X0 - 24, y: Y - 61 });
+    if (t < m.wu + .5) for (const h of [hand.l, hand.r]) { const [x, y] = at(h); glove(g, x, y, t, 5, Math.round(k * 3)); }
+    for (let i = 0; i < 18; i++) { const u = (t * 2.2 + rnd(i * 3.9)) % 1, a = rnd(i * 6.1) * 6.283; if (Math.sin(a) > 0 && u > .35) continue; dot(g, i % 2 ? H.l : H.m, X0 + Math.cos(a) * (30 - u * 8), Y + Math.sin(a) * 10 - u * 44 * k, i % 3 ? 4 : 2, 6); }
+    return true;
+  }
+
   // the pirate while the dragon is out: venom climbs the arm, and in the wind-up a head grows out of the fist
   function arm(g, p, s, o, fx) {
     const m = p.move, t = p.t, { R, hand } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu);
@@ -457,6 +578,7 @@
     if (p.state !== 'attack' || !p.move) return false;
     if (clip === 'cast:doku_hydra') return arm(ctx, p, s, o, fx);
     if (clip === 'cast:doku_ball') return thrower(ctx, p, s, o, fx);
+    if (clip === 'cast:doku_demon') return caller(ctx, p, s, o, fx);
     const armed = !bareKind(p.wb.kind), n = armed ? stepOfWeapon(p, clip) : nOf(clip); if (n < 0 || (armed && !K.armed(p, W.player))) return false;
     const m = p.move, t = p.t, hit = t - m.wu, dir = o.dir, X = Math.round(p.x), Y = Math.round(p.y);
     const fine = armed && !window.CHUNK ? steel(s, o) : null, look = armed ? s : { ...s, weapon: 'unarmed', stow: bareKind(s.weapon) ? s.stow : s.weapon }, { R, L, hand } = painted(look, o), big = R.big || 1;
@@ -484,16 +606,17 @@
   K.add({
     id: 'doku',
     fruit: {
-      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', off: true, moves: [hydra, chloro],
+      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', off: true, moves: [hydra, chloro, demon],
       passive: 'Your blows poison.', desc: 'A dark purple fruit that sweats something you should not touch.',
     },
     icons: { fruit_doku: window.PX && window.PX.ICONS.fruit },
     casts,
     status: { doku_venom: { light: true, max: POISON.time, draw: venomed, tick: (W, e, dt, mark) => { mark.acc = (mark.acc || 0) + dt; if (mark.acc >= POISON.tick) { mark.acc -= POISON.tick; W.drain(e, mark.v * POISON.tick, mark.by, C.l); } } } },
-    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else return false; return true; },
+    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else if (move.cast === 'doku_demon') demonCast(c, move, mine, W); else return false; return true; },
     sound: () => true,
-    world: (W, dt) => { hydras(W, dt); balls(W, dt); },
+    world: (W, dt) => { hydras(W, dt); balls(W, dt); demons(W, dt); },
     things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q);
+      for (const q of DEMONS) { add(q.y - 8, () => fiend(ctx, q), q); for (const c of q.spouts) add(c.y + 2, () => column(ctx, q, c), c); }
       for (const b of BALLS) add(ballAt(b).y + 4, () => ballDraw(ctx, b), b);
       for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
@@ -502,6 +625,7 @@
     // every blow of the combo poisons
     hit: (t, m, ang, dmg, W) => {
       if (m.hydra) { add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 2, t0: performance.now() }); return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * Z.venom)) }; }
+      if (m.demon) return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * POISON.share)) };
       if (m.cloud) { add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 1, t0: performance.now() }); return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * POISON.share)) }; }
       const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return;
       const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n };
@@ -510,9 +634,9 @@
     },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('doku', 'spark', q); },
     body,
-    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
+    under: (ctx, now) => { for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
     over: (ctx, now) => { for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
-    leave: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; },
-    reset: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; },
+    leave: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
+    reset: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
   });
 })();

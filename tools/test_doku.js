@@ -64,6 +64,19 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   check('the cloud and the poison end', b3.hp === b4.hp, `${b3.hp} then ${b4.hp}`);
   check('one Chloro Ball is inside the budget of an X', 9000 - b4.hp >= 100 && 9000 - b4.hp <= 340, `${9000 - b4.hp}`);
   check('it misses who stands outside the cloud', await page.evaluate(() => window.__game.enemies[1].hp === 9000));
+  // C, Venom Demon
+  await fight('brute'); await page.evaluate(() => { const G = window.__game, p = G.player; p.fcd = [0, 0, 0]; p.st = p.maxSt = 200; G.enemies[0].x = p.x + 120; for (const [dx, dy] of [[-90, 40], [260, 0]]) { const e = window.GAME.DEV.spawn('brute', p.x + dx, p.y + dy); e.cd = 999; e.def = { ...e.def, detect: 0 }; e.hp = e.maxHp = 9000; } });
+  await run(100); const st3 = await page.evaluate(() => window.__game.player.st);
+  await page.keyboard.down('KeyC'); await run(60); await page.keyboard.up('KeyC');
+  check('C is Venom Demon, takes stamina and starts its cooldown', await page.evaluate((st) => { const p = window.__game.player; return p.move && p.move.clip === 'cast:doku_demon' && p.st < st && p.fcd[2] > 18; }, st3));
+  const hps = () => page.evaluate(() => window.__game.enemies.map((e) => ({ d: 9000 - e.hp, v: !!(e.marks && e.marks.doku_venom) })));
+  await run(400); check('nothing is hurt before the fists land', (await hps()).every((e) => !e.d));
+  await run(900); const d1 = await hps(); check('the flood reaches all sides and poisons', d1[0].d > 0 && d1[1].d > 0 && d1[0].v && d1[1].v, JSON.stringify(d1));
+  check('not past its reach', !d1[2].d, JSON.stringify(d1));
+  await run(2000); const d2 = await hps(); check('the venom on the ground keeps hurting', d2[0].d > d1[0].d + 30, `${d1[0].d} then ${d2[0].d}`);
+  await run(9000); const d3 = await hps(); await run(1000); const d4 = await hps();
+  check('it all ends', d3[0].d === d4[0].d, `${d3[0].d} then ${d4[0].d}`);
+  check('one Venom Demon is inside the budget of a C', d4[0].d >= 320 && d4[0].d <= 520, JSON.stringify(d4));
   check('no errors', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(`${passed} passed, ${failed} failed`);
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
