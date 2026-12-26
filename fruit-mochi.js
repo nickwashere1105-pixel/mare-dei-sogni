@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 (a jab, a hook, a heavy cross and a slam from above) Z, Yaki Mochi, and X, Yanagi Mochi, a barrage of both arms, and C, Zan Giri Mochi, both arms spun into a ring. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 (a jab, a hook, a heavy cross and a slam from above) Z, Yaki Mochi, and X, Yanagi Mochi, a barrage of both arms, and C, Zan Giri Mochi, a spinning rush and a spiked arm slam. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, CLIP = 'cast:mochijab';
@@ -23,9 +23,10 @@
   // the offset of a punch in the fan: facing left the arms' sides are mirrored, as their donuts are
   const aim = (q, k) => (Math.cos(q.a) < -.3 ? -1 : 1) * k.side * k.off;
   const BIG = { rise: .8, go: .93, at: YANAGI.hits[2], held: .2, far: .82 }; // the finish: both arms drawn back, thrown, and both fists land
-  // C, Zan Giri Mochi: both arms stretch out of the body and spin round it as one thick ring, a fist leading each half. Three blows count, all round; the last throws them out
-  const RING = { hits: [.16, .48, .84], r: 92, last: 1.7, stag: [20, 20, 50], knock: [10, 10, 110], spin: 15, flat: .52, high: 16 };
-  const RINGS = []; // the rings spinning now, the friends' too
+  // C, Zan Giri Mochi (as Katakuri does it): the whole body turns into a mochi donut, spins up and rolls at them, then comes apart into the pirate again
+  // with the forearm huge, spiked and black with Haki, and all the spin goes into one blow from above. Times are seconds after the wind-up
+  const BUZZ = { rush: .42, far: 170, short: 68, speed: 420, roll: 28, lift: .56, slam: .68, out: 82, r: 72, first: .55, main: 1.7 };
+  const BUZZES = []; // the ones going on, the friends' too
   const STOMPS = []; // the stomping going on, the friends' too
   const inFan = (q, t) => { const dx = t.x - q.x, dy = t.y - q.y, d = Math.hypot(dx, dy), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - q.a), Math.cos(Math.atan2(dy, dx) - q.a))); return d <= YANAGI.r + t.r && (d <= YANAGI.near + t.r || off <= YANAGI.half + Math.asin(Math.min(1, t.r / d))); };
   const footAt = (q, off, far) => { const a = q.a + off * YANAGI.half; return [q.x + Math.cos(a) * far * YANAGI.r, q.y + Math.sin(a) * far * YANAGI.r, a]; };
@@ -57,7 +58,7 @@
   }
 
   // Z goes down the line to the locked enemy, or to the nearest one on the side you are facing
-  function use(i, a, W) { const p = W.player; if (i < 2 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, i ? YANAGI.r : YAKI, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [YAKI, YANAGI.r, BUZZ.far + BUZZ.out][i], W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
   // who the hook, the cross and the drop are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
@@ -65,11 +66,25 @@
     return best;
   }
   // while the arm is out it stays on them, though they move and you step in (x goes to the friends too)
-  function tick(p) { const m = p.move; if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
+  function tick(p, dt, W) { const m = p.move; rush(p, m, dt, W); if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
+  // the donut rolls at them: it goes through bodies, stops short of the one it is after and never through a wall
+  function rush(p, m, dt, W) {
+    if (p.state !== 'attack' || !m || m.cast !== 'mochizangiri') return;
+    const T = p.t - m.wu; if (T < 0) return;
+    const free = (x, y) => { const q = W.settle(x, y, 6); return !!q && Math.hypot(q.x - x, q.y - y) < 2; };
+    // it rolls over barrels and signs, but has to come apart on open ground: if it stopped inside one, back to the last open spot
+    if (T > BUZZ.rush) { if (!m.landed) { m.landed = 1; if (m.open && !free(p.x, p.y)) [p.x, p.y] = m.open; } return; }
+    p.ghost = true; p.invuln = Math.max(p.invuln || 0, .05); if (!m.open) m.open = [p.x, p.y];
+    const c = Math.cos(p.face), s = Math.sin(p.face), foe = p.lock && W.targets().includes(p.lock) ? p.lock : quarry(p, BUZZ.far + BUZZ.out, W);
+    let step = BUZZ.speed * dt; if (foe) step = Math.min(step, Math.max(0, (foe.x - p.x) * c + (foe.y - p.y) * s - BUZZ.short));
+    step = Math.min(step, BUZZ.far - (m.gone || 0)); if (!(step > 0)) return;
+    const x = p.x + c * step, y = p.y + s * step;
+    if (W.walkable(x, y) && W.walkable(x + c * 6, y + s * 6) && W.clear(p.x, p.y, x, y)) { p.x = x; p.y = y; m.gone = (m.gone || 0) + step; if (free(x, y)) m.open = [x, y]; }
+  }
   // the moment the leg splits, here and on a friend's screen
   function cast(F, m, c, mine, W) {
-    if (m.cast === 'mochizangiri') { RINGS.push({ x: c.x, y: c.y, t: 0, m, mine, hit: 0, turn: 0 }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.3, .12, 700); W.tone(90, .6, 'sawtooth', .09, 140); } return true; }
+    if (m.cast === 'mochizangiri') { BUZZES.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, done: 0, met: new Set(), whirr: 0, trail: [] }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.45, .12, 500); W.tone(70, .5, 'sawtooth', .1, 190); } return true; }
     if (m.cast !== 'mochiyanagi') return false;
     STOMPS.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, hit: 0, kick: 0 });
     if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.16, .1, 900); W.tone(120, .2, 'sawtooth', .08, -70); }
@@ -90,27 +105,33 @@
       if (q.t > BIG.at + .55) STOMPS.splice(i, 1);
     }
   }
-  // the ring goes with the pirate and ends if they are knocked out of the move
-  function rings(W, dt) {
-    for (let i = RINGS.length - 1; i >= 0; i--) {
-      const q = RINGS[i], p = W.player, still = !q.mine || (p.state === 'attack' && p.move && p.move.cast === 'mochizangiri');
-      q.t = q.mine && still ? Math.max(q.t, p.t - p.move.wu) : q.t + dt; if (q.mine && still) { q.x = p.x; q.y = p.y; }
+  // the rush hits whoever it rolls over, once; the slam hits all round where the fist lands. A blow that knocks the pirate out of the move ends it
+  function buzzes(W, dt) {
+    for (let i = BUZZES.length - 1; i >= 0; i--) {
+      const q = BUZZES[i], p = W.player, still = !q.mine || (p.state === 'attack' && p.move && p.move.cast === 'mochizangiri');
+      q.t = q.mine && still ? Math.max(q.t, p.t - p.move.wu) : q.t + dt;
+      let who = q.mine ? p : null; if (!q.mine) for (const f of W.mates.values()) if (f.move === q.m) who = f;
+      if (who && q.t <= BUZZ.rush + .05) { q.x = who.x; q.y = who.y; q.a = who.face; const L = q.trail[q.trail.length - 1]; if (!L || Math.hypot(L[0] - q.x, L[1] - q.y) > 3) q.trail.push([q.x, q.y, q.t]); }
       const near = Math.hypot(q.x - p.x, q.y - p.y) < 340;
-      while (still && near && q.turn * Math.PI / RING.spin < q.t && q.turn * Math.PI / RING.spin < RING.hits[2]) { q.turn++; W.noise(.14, .07, 420 + (q.turn % 2) * 90); } // a whoosh as each fist comes round
-      while (q.hit < 3 && q.t >= RING.hits[q.hit]) {
-        const n = q.hit++, last = n === 2; if (!still) { RINGS.splice(i, 1); break; }
-        if (near) { W.shake(q.mine ? (last ? 10 : 3) : 2); if (last) { W.noise(.45, .2, 160); W.tone(42, .5, 'sine', .22, -18); } else W.tone(70, .12, 'sine', .12, -30); }
-        if (q.mine) for (const t of W.targets()) if (Math.hypot(t.x - q.x, t.y - q.y) <= RING.r + t.r) W.damage(t, { ...q.m, m: q.m.m * (last ? RING.last : 1), stag: RING.stag[n], knock: RING.knock[n], down: last }, Math.atan2(t.y - q.y, t.x - q.x));
+      if (q.t < BUZZ.rush) {
+        if (near && q.t >= q.whirr) { q.whirr = q.t + .09; W.noise(.08, .08, 600); }
+        if (q.mine && still) for (const t of W.targets()) if (!q.met.has(t) && Math.hypot(t.x - q.x, t.y - q.y) <= BUZZ.roll + t.r) { q.met.add(t); W.damage(t, { ...q.m, m: q.m.m * BUZZ.first, stag: 18, knock: 6, down: false }, Math.atan2(t.y - q.y, t.x - q.x)); }
       }
-      if (q.t > RING.hits[2] + .5) RINGS.splice(i, 1);
+      if (!q.done && q.t >= BUZZ.slam) {
+        if (!still) { BUZZES.splice(i, 1); continue; }
+        q.done = 1; q.ix = q.x + Math.cos(q.a) * BUZZ.out; q.iy = q.y + Math.sin(q.a) * BUZZ.out;
+        if (near) { W.noise(.6, .24, 130); W.noise(.2, .12, 1800); W.tone(38, .6, 'sine', .26, -18); W.shake(q.mine ? 12 : 5); }
+        if (q.mine) for (const t of W.targets()) if (Math.hypot(t.x - q.ix, t.y - q.iy) <= BUZZ.r + t.r) W.damage(t, { ...q.m, m: q.m.m * BUZZ.main, stag: 55, knock: 110, down: true }, Math.atan2(t.y - q.y, t.x - q.x));
+      }
+      if (!still && !q.done) BUZZES.splice(i, 1); else if (q.t > BUZZ.slam + .7) BUZZES.splice(i, 1);
     }
   }
-  const reset = (p) => { for (let i = RINGS.length - 1; i >= 0; i--) if (RINGS[i].mine) RINGS.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
-  const leave = () => { STOMPS.length = 0; RINGS.length = 0; };
+  const reset = (p) => { for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
+  const leave = () => { STOMPS.length = 0; BUZZES.length = 0; };
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
   function world(W, dt) {
-    stomps(W, dt); rings(W, dt);
+    stomps(W, dt); buzzes(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid || m.clip === 'cast:mochiyanagi' || m.clip === 'cast:mochizangiri') continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
@@ -120,7 +141,7 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(.1); // no freeze in the rain: it would make the barrage stutter
+  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .11 : .1); // no freeze in the rain: it would make the barrage stutter
     return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
@@ -281,16 +302,10 @@
   }
   // the same arm while it whips: the one block bent along a curve (bx, by pulls it), the heat in its seam running toward the hand
   function whip(g, sx, sy, bx, by, ex, ey, r, t) {
-    const N = 9, P = [], up = ex >= sx ? 1 : -1;
+    const N = 9, P = [], up = ex >= sx ? 1 : -1, d = even(r * .7);
     for (let i = 0; i <= N; i++) { const k = i / N, j = 1 - k; P.push([j * j * sx + 2 * j * k * bx + k * k * ex, j * j * sy + 2 * j * k * by + k * k * ey]); }
-    tube(g, P, r, t, up);
-  }
-  // an arm along a line of points P, from the shoulder to the wrist. up = which side is the sky (0: worked out piece by piece) · keep = the rows of the screen to paint
-  function tube(g, P, r, t, up, rows) {
-    const N = P.length - 1, d = even(r * .7), xs = P.map((q) => q[0]), ys = P.map((q) => q[1]);
     const segs = []; let len = 0; for (let i = 0; i < N; i++) { const [x, y] = P[i], dx = P[i + 1][0] - x, dy = P[i + 1][1] - y, n = Math.hypot(dx, dy) || .01; segs.push([x, y, dx / n, dy / n, n, len]); len += n; }
-    const reach = r + d, I = Math.floor((Math.min(...xs) - reach) / 2) - 1, J = Math.max(Math.floor((Math.min(...ys) - reach) / 2) - 1, rows ? rows[0] / 2 - 1 : -1e9), W = Math.ceil((Math.max(...xs) + reach) / 2) + 2 - I, H = Math.min(Math.ceil((Math.max(...ys) + reach) / 2) + 2, rows ? rows[1] / 2 + 1 : 1e9) - J;
-    if (H <= 0) return;
+    const reach = r + d, I = Math.floor((Math.min(sx, bx, ex) - reach) / 2) - 1, J = Math.floor((Math.min(sy, by, ey) - reach) / 2) - 1, W = Math.ceil((Math.max(sx, bx, ex) + reach) / 2) + 2 - I, H = Math.ceil((Math.max(sy, by, ey) + reach) / 2) + 2 - J;
     // only the cells beside a piece of the curve are looked at: each keeps how far along (u) and how far off (v, below 0 to the sky) it is
     const best = new Float32Array(W * H).fill(1e9), U = new Float32Array(W * H), V = new Float32Array(W * H);
     segs.forEach(([x, y, cx, cy, n, from], i) => {
@@ -298,11 +313,11 @@
       for (let j = Math.max(0, y0); j <= Math.min(H - 1, y1); j++) for (let c = Math.max(0, x0); c <= Math.min(W - 1, x1); c++) {
         const px = (c + I) * 2 + 1 - x, py = (j + J) * 2 + 1 - y, a = px * cx + py * cy; if ((i === 0 && a < -2) || (i === N - 1 && a > n)) continue;
         const q = Math.max(0, Math.min(n, a)), ox = px - cx * q, oy = py - cy * q, dist = ox * ox + oy * oy, k = j * W + c;
-        if (dist < best[k]) { best[k] = dist; U[k] = from + q; V[k] = ((py * cx - px * cy) < 0 ? -1 : 1) * (up || (cx < 0 ? -1 : 1)) * Math.sqrt(dist); }
+        if (dist < best[k]) { best[k] = dist; U[k] = from + q; V[k] = ((py * cx - px * cy) < 0 ? -1 : 1) * up * Math.sqrt(dist); }
       }
     });
     const has = (c, j) => { if (c < 0 || j < 0 || c >= W || j >= H) return false; const k = j * W + c; return best[k] < 1e9 && V[k] >= -r - d && V[k] <= r; };
-    for (let j = 0; j < H; j++) if (!rows || ((j + J) * 2 >= rows[0] && (j + J) * 2 < rows[1])) for (let c = 0; c < W; c++) {
+    for (let j = 0; j < H; j++) for (let c = 0; c < W; c++) {
       let col = null;
       if (has(c, j)) {
         const k = j * W + c, v = V[k], P = FADE[fade(U[k] / len, c + I, j + J)];
@@ -385,10 +400,12 @@
   const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, aim(q, k), k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * (Math.cos(q.a) < -.3 ? -.2 : .2), BIG.far), big: true })) : []);
   // the ground splits under the last two, under everybody
   function under(ctx) {
-    if (!STOMPS.length && !RINGS.length) return; const g = window.PX.pen(ctx);
-    for (const q of RINGS) { // dust whipped up under the ring
-      const far = RING.r * Math.min(1, q.t / .18), live = q.t < RING.hits[2] + .2;
-      if (live) for (let i = 0; i < 26; i++) { const a = i * 2.4 + q.t * 11, r = far * (.82 + (i % 4) * .08); g.fillStyle = i % 2 ? '#c9b08a' : '#e8d9b8'; g.fillRect(even(q.x + Math.cos(a) * r), even(q.y + Math.sin(a) * r * RING.flat), i % 3 ? 4 : 2, 2); }
+    if (!STOMPS.length && !BUZZES.length) return; const g = window.PX.pen(ctx);
+    for (const q of BUZZES) {
+      for (const [x, y, at] of q.trail) { const age = q.t - at; if (age > .45) continue; for (let n = -1; n <= 1; n += 2) { g.fillStyle = age < .15 ? '#f0e2c4' : '#c9b08a'; g.fillRect(even(x + n * (6 + age * 30)), even(y - age * 14), 6 - Math.floor(age * 9), 4); } } // dust left by the rush
+      const age = q.t - BUZZ.slam; if (!q.done || age < 0 || age > .65) continue; // the crater
+      splat(g, even(q.ix), even(q.iy), 52 * (1 - Math.max(0, age - .4) * 2.5), .5, '#6a4a2e'); splat(g, even(q.ix), even(q.iy), 34 * (1 - Math.max(0, age - .4) * 3), .5, '#4a3020');
+      for (let n = 0; n < 11; n++) { const b = n * .571 + .3, far = 76 + (n % 3) * 18; for (let d = 40; d < far; d += 2) { g.fillStyle = '#3a2418'; g.fillRect(even(q.ix + Math.cos(b) * d + ((d >> 3) % 2 ? 3 : -1)), even(q.iy + Math.sin(b) * d * .52), d < 60 ? 4 : 2, 2); } }
     }
     for (const q of STOMPS) for (const L of landings(q)) {
       const age = q.t - L.at; if (!L.big || age < 0 || age > .5) continue;
@@ -503,53 +520,109 @@
   }
   // thrown down by the third stomp: they go over onto their back and lie there, dust round them
   const downed = { hold: true, max: YANAGI.down, boss: 0, shape: (e, now, mark) => ({ rot: Math.min(1, (YANAGI.down - mark.t) / .12) * 1.5708 }), draw(ctx, e, now, mark) { const g = window.PX.pen(ctx); if (mark.t > YANAGI.down - .3) for (let i = 0; i < 6; i++) lump(g, e.x + Math.cos(i * 1.1) * (10 + (YANAGI.down - mark.t) * 50), e.y + Math.sin(i * 1.1) * 6, i % 2); else twinkle(g, e.x - 10 + (Math.floor(now / 120) % 3) * 10, e.y - 20, 6); g.flush(); } };
-  // Zan Giri Mochi: liquid mochi gathers round the waist, then both arms come out of it and whirl as one ring, seen from above and in front
+  // the donut the pirate has become, standing on its edge and spinning: thick, toasted, with three creases that go round with it
+  function wheel(g, x, y, R, turn) {
+    const I = Math.floor((x - R) / 2) - 1, J = Math.floor((y - R) / 2) - 1, N = Math.ceil(R) + 3;
+    const has = (i, j) => { const r = Math.hypot(i * 2 + 1 - x, j * 2 + 1 - y) / R; return r <= 1 && r > .36; };
+    for (let j = J; j < J + N; j++) for (let i = I; i < I + N; i++) {
+      if (!has(i, j)) continue;
+      const dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, r = Math.hypot(dx, dy) / R, a = Math.atan2(dy, dx), crease = (((a - turn) / 2.0944 - r * 1.1) % 1 + 1) % 1;
+      const toast = r > .56 + Math.sin((a - turn) * 7) * .04 && r < .82;
+      let col = dy < -R * .25 && r > .84 ? TONE[0] : dy > R * .45 || (r < .48 && dy < 0) ? TONE[2] : TONE[1];
+      if (toast) col = dy > R * .4 ? CRUST[2] : CRUST[1];
+      if (crease < .13) col = toast ? CRUST[2] : TONE[2]; else if (crease < .2 && !toast) col = TONE[0];
+      if (!has(i - 1, j) || !has(i + 1, j) || !has(i, j - 1) || !has(i, j + 1)) col = TONE[3];
+      g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+  }
+  // a spike of hardened mochi: from (x, y) out along a
+  function thorn(g, x, y, a, len, half) {
+    const c = Math.cos(a), s = Math.sin(a);
+    slab(g, x - len - half, y - len - half, x + len + half, y + len + half, (px, py) => { const u = (px - x) * c + (py - y) * s, v = (py - y) * c - (px - x) * s; return u >= -2 && u <= len && Math.abs(v) <= half * (1 - u / len) + .8; },
+      (px, py) => { const u = (px - x) * c + (py - y) * s, v = (py - y) * c - (px - x) * s; return u > len * .65 ? HAKI[0] : v < 0 ? HAKI[1] : HAKI[2]; });
+  }
+  // the arm of the blow: one clean shape, thin mochi at the shoulder swelling into a huge forearm black with Haki, big spikes standing out of it and a great fist
+  function buzzArm(g, sx, sy, ex, ey, size, t) {
+    const a = Math.atan2(ey - sy, ex - sx), c = Math.cos(a), s = Math.sin(a), len = Math.max(8, Math.hypot(ex - sx, ey - sy) - size * .9), big = size * .85, up = c >= 0 ? 1 : -1;
+    const wide = (u) => 5 + (big - 5) * Math.sin(Math.min(1, Math.max(0, u / len - .1) / .7) * Math.PI / 2);
+    for (const [at, k] of [[.55, -1], [.55, 1], [.86, -1], [.86, 1]]) { const d = len * at, w = wide(d) - 3; thorn(g, sx + c * d - s * k * w, sy + s * d + c * k * w, a + k * 1.2, size * .9, size * .32); }
+    const uv = (px, py) => [(px - sx) * c + (py - sy) * s, ((py - sy) * c - (px - sx) * s) * up];
+    slab(g, Math.min(sx, ex) - big - 2, Math.min(sy, ey) - big - 2, Math.max(sx, ex) + big + 2, Math.max(sy, ey) + big + 2, (px, py) => { const [u, v] = uv(px, py); return u >= -3 && u <= len && Math.abs(v) <= wide(u); }, (px, py) => {
+      const [u, v] = uv(px, py), w = wide(u), P = FADE[fade(Math.max(0, u) / len * 1.25, Math.floor(px / 2), Math.floor(py / 2))];
+      if (v < -w * .25 && v > -w * .5 && u > len * .35 && ((u - t * 260) % 26 + 26) % 26 < 12) return '#c9b8e8'; // the shine running down it
+      return v < -w * .55 ? P[1] : v > w * .45 ? P[3] : P[2];
+    });
+    hand(g, ex, ey, a, size);
+    for (const k of [-.65, 0, .65]) thorn(g, ex + Math.cos(a + k) * size * .85, ey + Math.sin(a + k) * size * .85, a + k, size * .7, size * .22);
+  }
+  // Zan Giri Mochi on the pirate: dough, donut, rush, and out of it the arm that falls on them
   function zangiri(ctx, p, look, o, fx) {
-    const m = p.move, T = p.t - m.wu, X = even(p.x), Y = even(p.y), cy = Y - RING.high, SIZE = 14, THICK = 6;
+    const m = p.move, T = p.t - m.wu, X = even(p.x), Y = even(p.y), a = p.face, c = Math.cos(a), s = Math.sin(a), left = c < 0 ? -1 : 1;
+    const start = () => { const g = window.PX.pen(ctx), was = g.globalAlpha; if (fx.alpha != null) g.globalAlpha = fx.alpha; return [g, () => { g.flush(); g.globalAlpha = was; }]; };
+    const ghost = (g, faint, paint) => { const was = g.globalAlpha; g.globalAlpha = was * faint; paint(); g.globalAlpha = was; };
     const R = window.PX.paint(look, o), pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
-    const gone = Math.max(0, (T - RING.hits[2] - .16) / .3), grow = 1 - (1 - Math.min(1, Math.max(0, T) / .18)) ** 3, wide = (RING.r - 8) * grow * (1 - gone * gone);
-    const turned = RING.spin * Math.max(0, T) - 1.2, on = (a, far) => [X + Math.cos(a) * far, cy + Math.sin(a) * far * RING.flat];
-    // one arm: out of the body, out to the edge and round, a little over half a circle; lag = how far behind the fist is, for an afterimage
-    const path = (side, lag) => { const lead = turned - lag + (side > 0 ? 0 : Math.PI), P = []; for (let i = 0; i <= 26; i++) { const k = i / 26, out = Math.min(1, k / .4); P.push(on(lead - (1 - k) * 3.9, wide * (.2 + .8 * Math.sin(out * Math.PI / 2)))); } return { P, lead }; };
-    const half = (front) => () => {
-      if (T < 0 || wide < 14) return;
-      const g = window.PX.pen(ctx), was = g.globalAlpha, rows = front ? [cy, cy + 400] : [cy - 400, cy], keep = (y) => y >= rows[0] && y < rows[1]; if (fx.alpha != null) g.globalAlpha = fx.alpha;
-      const fist = (lead, faint) => { const [x, y] = on(lead + .1, wide), a = Math.atan2(Math.cos(lead) * RING.flat, -Math.sin(lead)); if (keep(even(y))) { const w2 = g.globalAlpha; if (faint) { g.globalAlpha = w2 * faint; GHOST = true; } hand(g, x, y, a, SIZE); GHOST = false; g.globalAlpha = w2; } };
-      // afterimages first, the older the fainter
-      for (const [lag, faint] of [[1.1, .35], [.55, .6]]) for (const side of [-1, 1]) { const Q = path(side, lag), w2 = g.globalAlpha; g.globalAlpha = w2 * faint; GHOST = true; tube(g, Q.P, THICK, p.t, 0, rows); GHOST = false; g.globalAlpha = w2; fist(Q.lead, faint); }
-      const arms = [path(-1, 0), path(1, 0)]; for (const Q of arms) tube(g, Q.P, THICK, p.t, 0, rows); for (const Q of arms) fist(Q.lead, 0); // the fists over both arms
-      // the air it tears, and faint Haki sparks
-      for (let c = 0; c < 6; c++) { const a0 = turned * 1.25 + c * 1.05; for (let b = 0; b < .5; b += .035) { const [x, y] = on(a0 - b, wide + 14 + (c % 2) * 8); if (keep(even(y))) { g.fillStyle = b < .2 ? GLOW[0] : TONE[2]; g.fillRect(even(x), even(y), 2, 2); } } }
-      const beat = Math.floor(p.t * 14), w3 = g.globalAlpha; g.globalAlpha = w3 * .7;
-      for (let c = 0; c < 3; c++) { const a = turned - c * 2.1 - (beat % 3) * .2, [x, y] = on(a, wide + 4); if (keep(even(y))) spark(g, x, y, a + (c % 2 ? .5 : -.7), 30, beat + c); }
-      g.globalAlpha = w3;
-      g.flush(); g.globalAlpha = was;
+    if (T < 0) { // the body softens, heaps up and rounds into the donut
+      const k = Math.min(1, p.t / m.wu); if (k < .55) pirate();
+      const [g, end] = start();
+      if (k < .7) for (let i = 0; i < 4; i++) { const b = i * 1.57 + p.t * 14 * k; liquid(g, X, Y - 20, X + Math.cos(b) * 16 * (1 - k * .5), Y - 10 - k * 18 + Math.sin(b) * 8, 4 + 12 * k, p.t + i, p.y - 2); }
+      if (k >= .5) wheel(g, X, Y - 26, 12 + 24 * (k - .5) * 2, p.t * p.t * 60 * left);
+      if (k > .7) { ghost(g, .55, () => { for (let i = 0; i < 2; i++) spark(g, X, Y - 26, i * 3.1 + p.t * 16, 44, Math.floor(p.t * 16) + i); }); twinkle(g, X + 22, Y - 46, 12); }
+      end(); return true;
+    }
+    if (T < BUZZ.rush) { // the rush: the donut, what is left of where it was, torn air
+      const q = BUZZES.find((b) => b.m === m), back = q ? Math.min(m.gone == null && !q.mine ? 60 : Math.hypot(q.x - (q.trail[0] || [q.x])[0], q.y - (q.trail[0] || [0, q.y])[1]), 90) : 0, [g, end] = start(), turn = p.t * 34 * left, hop = Math.abs(Math.sin(T * 24)) * 4;
+      if (back > 12) for (const [k, faint] of [[1, .22], [.66, .4], [.33, .62]]) ghost(g, faint, () => wheel(g, even(X - c * back * k), even(Y - 26 - s * back * k), 34, turn - k * 1.6));
+      wheel(g, X, even(Y - 28 - hop), 36, turn);
+      for (let n = 0; n < 3; n++) { const from = turn * .7 + n * 2.09; for (let b = 0; b < 1; b += .05) { g.fillStyle = b < .4 ? GLOW[0] : TONE[2]; g.fillRect(even(X + Math.cos(from - b * left) * 43), even(Y - 28 - hop + Math.sin(from - b * left) * 43), 2, 2); } } // the spin
+      for (let n = 0; n < 7; n++) { const off = (n - 3) * 11, d = 40 + (n * 29 + Math.floor(p.t * 30) * 17) % 38; for (let k = 0; k < 24; k += 2) { g.fillStyle = k < 10 ? GLOW[0] : TONE[2]; g.fillRect(even(X - c * (d + k) - s * off), even(Y - 28 - s * (d + k) + c * off), 2, 2); } } // speed lines
+      ghost(g, .55, () => spark(g, even(X - c * 38), even(Y - 28 - s * 38), a + Math.PI + (Math.floor(p.t * 12) % 2 ? .6 : -.6), 36, Math.floor(p.t * 16)));
+      end(); return true;
+    }
+    // out of the donut: the arm goes up and back, hangs, falls
+    const C = window.CHUNK, pulled = window.PX.paint(look, { ...o, pull: { L: 1 } }), sh = C && C.last ? C.last.l : pulled.hand.l;
+    const sx = X + ((pulled.flip ? 48 - sh[0] : sh[0]) - 24) * pulled.big, sy = Y + (sh[1] - 61) * pulled.big;
+    const me = () => { if (!window.PX.stand(ctx, pulled, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, pulled, { x: X - 24, y: Y - 61 }); };
+    const up = [X - c * 34, Y - 118 - Math.abs(c) * 4], down = [X + c * BUZZ.out, Y + s * BUZZ.out - 12];
+    const fall = (k) => { const j = 1 - k, mx = X + c * BUZZ.out * 1.5, my = Y - 128 + s * 20; return [j * j * up[0] + 2 * j * k * mx + k * k * down[0], j * j * up[1] + 2 * j * k * my + k * k * down[1]]; };
+    const open = clamp01((T - BUZZ.rush) / (BUZZ.lift - BUZZ.rush)), drop = clamp01((T - BUZZ.lift) / (BUZZ.slam - BUZZ.lift)), after = T - BUZZ.slam, soft = clamp01((after - .3) / (m.act + m.rec - BUZZ.slam - .3));
+    const size = after < 0 ? 12 + 10 * open : 22 * (1 - soft * .7);
+    const arm = () => {
+      const [g, end] = start();
+      if (after < 0) {
+        if (drop > 0) for (const [lag, faint] of [[.55, .2], [.3, .4]]) if (drop > lag) { const [x, y] = fall((drop - lag) ** 2); ghost(g, faint, () => { GHOST = true; buzzArm(g, sx, sy, x, y, size, p.t); GHOST = false; }); }
+        const e = 1 - (1 - open) ** 3, [x, y] = drop > 0 ? fall(drop * drop) : [sx + (up[0] - sx) * e, sy + (up[1] - sy) * e];
+        buzzArm(g, sx, sy, x, y, size, p.t);
+        ghost(g, .6, () => { for (let i = 0; i < 2; i++) spark(g, even(x + Math.cos(i * 3.1 + Math.floor(p.t * 14)) * size), even(y + Math.sin(i * 3.1 + Math.floor(p.t * 14)) * size), i * 3.1 + Math.floor(p.t * 14), 28, Math.floor(p.t * 14) + i); });
+        if (drop === 0 && open > .8) twinkle(g, x - 10, y - 14, 16);
+      } else if (soft > .35) liquid(g, sx, sy, sx + (down[0] - sx) * (1 - soft), sy + (down[1] - sy) * (1 - soft), size, p.t, p.y - 2);
+      else buzzArm(g, sx, sy, down[0], down[1] + Math.sin(after * 60) * 3 * Math.max(0, 1 - after * 6), size, p.t);
+      end();
     };
-    const soft = () => { // wind-up, and at the end: it is only dough again, heaped round the waist
-      const g = window.PX.pen(ctx), k = T < 0 ? Math.min(1, p.t / m.wu) : 1 - gone;
-      if ((T < 0 || gone > .5) && k > .1) for (let c = 0; c < 4; c++) { const a = c * 1.57 + p.t * (T < 0 ? 6 * k : 4), [x, y] = on(a, 10 + 18 * k); if (Math.sin(a) >= 0) liquid(g, X, cy, x, y, 3 + 7 * k, p.t + c, p.y - 2); }
-      if (T < 0 && k > .7) { for (let i = 0; i < 2; i++) spark(g, X, cy, i * 3.1 + p.t * 16, 34, Math.floor(p.t * 16) + i); twinkle(g, X + 12, cy - 12, 10); }
-      g.flush();
-    };
-    half(false)(); pirate(); ON_TOP.push(half(true), soft);
+    // the unwinding: crumbs of the donut fly off
+    const crumbs = () => { const t = T - BUZZ.rush; if (t > .2) return; const [g, end] = start(); for (let i = 0; i < 10; i++) lump(g, X + Math.cos(i * .63) * (16 + t * 220), Y - 28 + Math.sin(i * .63) * (16 + t * 220), i % 3 === 0); ghost(g, 1 - t * 5, () => wheel(g, X, Y - 28, 36 + t * 90, p.t * 34)); end(); };
+    const behind = s < -.3 || after < 0 && drop < .4; // cocked back or thrown to the far side, it is behind the body
+    if (behind) { arm(); me(); } else { me(); ON_TOP.push(arm); }
+    ON_TOP.push(crumbs);
     return true;
   }
-  // what is over everybody this frame: body() leaves it here and over() draws them
-  const ON_TOP = [];
-  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); waves(ctx); };
-  // each blow of the ring sends a wave out from it; the last one is big, with red Haki and spikes
-  function waves(ctx) {
-    if (!RINGS.length) return; const g = window.PX.pen(ctx);
-    for (const q of RINGS) for (let n = 0; n < q.hit; n++) {
-      const t = q.t - RING.hits[n], big = n === 2; if (t < 0 || t > (big ? .42 : .2)) continue;
-      const x = q.x, y = q.y - RING.high, r = RING.r + t * (big ? 170 : 80);
-      for (let b = 0; b < 6.28; b += 2.6 / r) { if (t > (big ? .22 : .08) && Math.sin(b * 11) < 0) continue; dot(g, x + Math.cos(b) * r, y + Math.sin(b) * r * RING.flat, t < .06 ? GLOW[0] : big ? '#ff5a1a' : GLOW[1], t < (big ? .2 : .05)); }
-      if (big) { for (let c = 0; c < 12; c++) { const b = c * .5236, far = r * .9; lump(g, x + Math.cos(b) * far, y + Math.sin(b) * far * RING.flat - Math.sin(Math.min(1, t / .42) * Math.PI) * 14, c % 3 === 0); }
-        if (t < .3) for (let c = 0; c < 6; c++) { const b = c * 1.047 + Math.floor(t * 20); bolt(g, x + Math.cos(b) * RING.r * .8, y + Math.sin(b) * RING.r * .8 * RING.flat, b, 30, c + Math.floor(t * 20)); }
-        if (t < .2) for (let c = 0; c < 8; c++) twinkle(g, x + Math.cos(c * .785) * r, y + Math.sin(c * .785) * r * RING.flat - 8, 10); }
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  // where the fist lands: a flash, a wave over the ground, lumps of the ground thrown up, red Haki
+  function bursts(ctx) {
+    if (!BUZZES.length) return; const g = window.PX.pen(ctx);
+    for (const q of BUZZES) {
+      const t = q.t - BUZZ.slam; if (!q.done || t < 0 || t > .5) continue;
+      const x = q.ix, y = q.iy - 8, r = 24 + t * 260;
+      if (t < .09) for (let n = 0; n < 16; n++) ray(g, x, y, n * .3927, 14, (n % 2 ? 56 : 96) + t * 200);
+      for (const [far, late] of [[1, 0], [.62, .05]]) { const rr = 24 + Math.max(0, t - late) * 260 * far; if (t > late && t < .3) for (let b = 0; b < 6.28; b += 2.4 / rr) { if (t > .2 && Math.sin(b * 13) < 0) continue; dot(g, x + Math.cos(b) * rr, y + Math.sin(b) * rr * .52, t < .08 ? GLOW[0] : '#ff5a1a', t < .2); } }
+      for (let n = 0; n < 16; n++) { const b = n * .3927 + .2, d = 20 + t * (150 + (n % 3) * 60), h = Math.sin(Math.min(1, t / .5) * Math.PI) * (26 + (n % 4) * 11); lump(g, x + Math.cos(b) * d, y + Math.sin(b) * d * .52 - h, n % 3 === 0); }
+      if (t < .26) { const was = g.globalAlpha; g.globalAlpha = was * .75; for (let n = 0; n < 6; n++) { const b = n * 1.05 + Math.floor(t * 20); spark(g, even(x + Math.cos(b) * 30), even(y + Math.sin(b) * 16), b, 40 + (n % 3) * 12, n + Math.floor(t * 20)); } g.globalAlpha = was; }
+      if (t < .2) for (let n = 0; n < 5; n++) twinkle(g, x + Math.cos(n * 1.26) * r * .7, y + Math.sin(n * 1.26) * r * .36 - 16, 12);
     }
     g.flush();
   }
+  // what is over everybody this frame: body() leaves it here and over() draws them
+  const ON_TOP = [];
+  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); bursts(ctx); };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
     if (!cells.length) return 0;
@@ -655,18 +728,18 @@
     ...Array.from({ length: 10 }, (_, i) => [1.05 + i * .065, { ...(i % 2 ? two : one), lean: i % 2 ? 2 : 4 }]),
     [1.72, { ...cock, lean: -7 }], [1.78, { ...cock, lean: -8 }], [1.87, { ...shove, lean: 8 }], [2.3, { ...shove, lean: 7 }], [3, { r: [3, 6], l: [2, 8] }]];
 
-  // C: arms flung wide, low over the feet while the ring spins
-  const flung = { r: [9, -1], l: [9, -1], wide: 8, crouch: 3 }, whirl = [[0, { r: [3, 6], l: [2, 8] }], [.7, { r: [1, 5], l: [1, 5], wide: 6, crouch: 5, lean: -2 }], [1, { r: [1, 5], l: [1, 5], wide: 7, crouch: 6, lean: -3 }], [1.15, { ...flung, lean: 3 }], [1.45, { ...flung, lean: -3 }], [1.75, { ...flung, lean: 3 }], [2.1, { ...flung, crouch: 4 }], [3, { r: [3, 6], l: [2, 8] }]];
+  // C: low while it softens; out of the donut the arm goes up, then the whole body goes down behind it
+  const high = { r: [3, 6], l: [-2, -9], angL: -100, lean: -5, wide: 6, crouch: 2 }, smash = { r: [2, 7], l: [9, 8], angL: 60, lean: 8, wide: 8, crouch: 6 }, buzz = [[0, { r: [3, 6], l: [2, 8] }], [.6, { r: [3, 6], l: [2, 8], crouch: 5, wide: 6 }], [1.4, { r: [3, 6], l: [2, 8], crouch: 4 }], [1.52, high], [1.58, { ...high, lean: -7 }], [1.66, smash], [2.4, { ...smash, lean: 6, crouch: 5 }], [3, { r: [3, 6], l: [2, 8] }]];
 
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
       moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into one long block with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
         K.move('Yanagi Mochi', 'Two donuts of mochi open behind you and your fists, set hard under Haki, punch out of them like a Gatling all over a fan in front of you, then both fists together. Three blows count; the last is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, 1.2, .35], 32, 16, 12, { knock: 0, jetBlow: 1 }),
-        K.move('Zan Giri Mochi', 'Both arms stretch out of your body and spin round you as one thick ring, a fist set hard under Haki leading each half. Three blows count, on everybody close; the last throws them off and knocks ordinary enemies down.', 'mochizangiri', 100, [.5, 1.05, .35], 40, 20, 16, { knock: 0, jetBlow: 1 })] },
+        K.move('Zan Giri Mochi', 'Your whole body turns into a mochi donut, spins up and rolls at them. Out of it your forearm comes down huge, spiked and black with Haki, and breaks the ground. It goes through whoever is in the way; the blow from above knocks ordinary enemies down.', 'mochizangiri', 160, [.45, 1.05, .4], 40, 20, 16, { knock: 0, jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     status: { mochidown: downed }, // flat on their back after the third stomp; strong enemies are never thrown down
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: whirl },
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz },
     attack, use, cast, tick, world, hit, body, under, over, reset, leave,
   });
 })();
