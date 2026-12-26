@@ -106,6 +106,43 @@
     if (t >= mv.act || mv.stop) { mv.rode = 1; solid(p); W.noise(.3, .1, 900); W.shake(4); }
   }
 
+  // ---------- X on horseback, Zigzag Run ----------
+  // four hard turns across the road ahead. Whoever a leg passes is cut there and then
+  const ZIG = { legs: 4, fwd: 78, side: 46, leg: .11, half: 36 };
+  function zig(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; mv.caught = new Set(); mv.i = -1; W.tone(70, mv.wu, 'sawtooth', .06, 200); W.noise(mv.wu, .07, 700); }
+    if (p.t < mv.wu) { if (p.t < mv.wu - .12) { const e = pick(p, W); if (e) p.face = atan2(e.y - p.y, e.x - p.x); } return; }
+    if (mv.done) return;
+    if (!mv.from) mv.from = { x: p.x, y: p.y, a: p.face };
+    p.invuln = max(p.invuln, .1); p.ghost = true; p.bkRun = 1;
+    const t = p.t - mv.wu, i = min(ZIG.legs - 1, floor(t / ZIG.leg)), O = mv.from, c = cos(O.a), sn = sin(O.a);
+    while (mv.i < i) { // a new leg (run out the one before first, so a slow frame cuts no corner)
+      if (mv.i >= 0) advance(1);
+      mv.i++; mv.x = p.x; mv.y = p.y;
+      // the far end of this leg: left, right, left, and back onto the line
+      const f = (mv.i + 1) * ZIG.fwd, l = mv.i === ZIG.legs - 1 ? 0 : mv.i % 2 ? -ZIG.side : ZIG.side;
+      mv.tx = O.x + c * f - sn * l; mv.ty = O.y + sn * f + c * l; p.face = atan2(mv.ty - p.y, mv.tx - p.x); mv.ran = 0;
+      W.tone(mv.i % 2 ? 250 : 190, .07, 'square', .09, -130); W.noise(.12, .16, 2400 + mv.i * 500); W.tone(1600 + mv.i * 300, .12, 'sawtooth', .05, -1200); W.shake(6);
+    }
+    advance(clamp((t - mv.i * ZIG.leg) / ZIG.leg, 0, 1));
+    function advance(u) {
+      const dist = hypot(mv.tx - mv.x, mv.ty - mv.y), a = atan2(mv.ty - mv.y, mv.tx - mv.x); let left = dist * u - mv.ran;
+      while (left > .01 && !mv.stop) {
+        const d = min(6, left), x = p.x + cos(a) * d, y = p.y + sin(a) * d; left -= d;
+        // small things in the way are leapt over, as long as the run does not end inside one
+        if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || (mv.i === ZIG.legs - 1 && dist - mv.ran - d < 24 && W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r))) { mv.stop = 1; break; }
+        p.x = x; p.y = y; mv.ran += d; reach(a);
+      }
+    }
+    function reach(a) {
+      for (const e of W.targets()) {
+        if (mv.caught.has(e) || hypot(e.x - p.x, e.y - p.y) > ZIG.half + e.r || !W.clear(p.x, p.y, e.x, e.y)) continue;
+        mv.caught.add(e); W.damage(e, mv, a); W.noise(.12, .18, 5200); W.tone(2200, .1, 'triangle', .08, -900); W.freeze(.05); W.shake(5);
+      }
+    }
+    if (t >= ZIG.legs * ZIG.leg || mv.stop) { mv.done = 1; p.face = O.a; solid(p); W.noise(.4, .2, 3600); W.tone(52, .5, 'sine', .22, -20); W.tone(2400, .3, 'triangle', .08, -1700); W.shake(10); W.freeze(.1); }
+  }
+
   // ---------- X, Bone Gallop ----------
   // who is visited, in order: always the nearest one not yet cut
   function route(p, W) {
@@ -218,6 +255,8 @@
     bakoc: [[0, {}], [.5, { r: [-3, 6], l: [1, 6], lean: 3, crouch: 5, wide: 7 }], [1, { r: [-6, 6], l: [-1, 6], lean: 7, crouch: 8, wide: 9 }], [1.68, { r: [-6, 6], l: [-1, 6], lean: 7, crouch: 8, wide: 9 }], [1.74, { r: [9, 2], l: [-6, 5], lean: 6, crouch: 8, wide: 10 }], [1.95, { r: [-3, 7], l: [-6, 6], lean: 5, crouch: 9, wide: 10 }], [2.5, { r: [-4, 7], l: [-6, 6], lean: 4, crouch: 9, wide: 10 }], [3, {}]],
     // both hands to the hip and very still, one motion out to the far side, held, then slowly home
     bakohz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.25, { r: [13, 2], l: [-7, 5], lean: 9, wide: 4 }], [2.1, { r: [12, 4], l: [-6, 5], lean: 6, wide: 4 }], [2.35, { r: [10, 5], l: [-4, 6], lean: 4, wide: 3 }], [2.7, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
+    // coiled, then the arm thrown across on each leg, one side and the other
+    bakohx: [[0, {}], [.55, { r: [-6, 5], l: [-3, 6], lean: 6, wide: 4 }], [1, { r: [-8, 3], l: [2, 6], lean: 8, wide: 5 }], [1.2, { r: [13, 2], l: [-8, 4], lean: 10, wide: 5 }], [1.45, { r: [-8, 4], l: [13, 2], lean: 10, wide: 5 }], [1.7, { r: [13, 1], l: [-8, 4], lean: 10, wide: 5 }], [1.95, { r: [-8, 4], l: [13, 1], lean: 10, wide: 5 }], [2.4, { r: [10, 5], l: [-4, 6], lean: 5, wide: 4 }], [3, {}]],
     bakom4: [[0, {}], [.55, { r: [-3, -2], l: [5, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-8, -5], l: [6, 4], lean: -5, crouch: 4, wide: 6 }], [1.25, { r: [13, 1], l: [-4, 6], lean: 8, crouch: 4, wide: 8 }], [1.6, { r: [8, 8], l: [-6, 5], lean: 7, crouch: 4, wide: 8 }], [2.4, { r: [7, 9], l: [-5, 5], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
   };
 
@@ -384,7 +423,7 @@
   }
   // two frames of the cut itself: all black with a white stroke, then the other way round
   function impact(g, now, W) {
-    const L = CUTS.filter((q) => now - q.t1 >= 0 && now - q.t1 < 110 && hypot(q.x - W.player.x, q.y - W.player.y) < 420); if (!L.length) return;
+    const L = CUTS.filter((q) => !q.quiet && now - q.t1 >= 0 && now - q.t1 < 110 && hypot(q.x - W.player.x, q.y - W.player.y) < 420); if (!L.length) return;
     const [cx, cy] = W.camera(), black = now - L[0].t1 < 60, was = g.globalAlpha, col = black ? '#ffffff' : BONE.o;
     g.globalAlpha = was * .92; g.fillStyle = black ? '#120c18' : '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
     for (const q of L) {
@@ -481,7 +520,7 @@
       add(min(q.y, q.ty) - 8, () => road(g, q, now)); add(max(q.y, q.ty) - 3, () => mane(g, q, now)); for (const G of q.ghosts) add(G.y - 1, () => ghost(g, G, now));
       if (q.t1 && now - q.t1 < 220) add(q.ty + 1, () => { const d = now - q.t1; flames(g, q.tx + cos(q.a) * (20 + d / 5), q.ty - 18, 40, 70 + d / 3, 56, now, q.seed + 5, 1 - d / 240); });
     }
-    reapThings(add, g, now); rideThings(add, g, now); chargeThings(add, g, now);
+    reapThings(add, g, now); rideThings(add, g, now); chargeThings(add, g, now); zigThings(add, g, now);
     for (let i = CUTS.length - 1; i >= 0; i--) if (now - CUTS[i].t1 > 850 || now < CUTS[i].t0) CUTS.splice(i, 1);
     for (const q of CUTS) {
       if (now < q.t1) { q.x = q.e.x; q.y = q.e.y; add(q.y + 70, () => q.p || q.sharp ? held(g, q) : waiting(g, q, now)); }
@@ -568,6 +607,7 @@
   function split(g, q, k) {
     const f = floor(k / .045), x = q.x, y = q.y - 22, cc = cos(q.ang), cs = sin(q.ang); if (f > 13) return;
     const L = [70, 120, 135, 140, 140, 136, 128, 116, 100, 84, 66, 48, 30, 16][f], w = [14, 36, 30, 24, 20, 17, 14, 12, 10, 8, 7, 6, 4, 3][f];
+    if (q.quiet) { if (f < 9) burst(g, x, y + 4, 9, 8 + f * 6, 26 * (1 - f / 10), 6 * (1 - f / 11), q.seed, f < 3 ? FIRE[0] : FIRE[2]); blade(g, x - cc * L * .45, y - cs * L * .45, x + cc * L * .45, y + cs * L * .45, w * .55); return; } // small ones, made on the run
     if (f < 9) burst(g, q.x, q.y - 18, 14, 14 + f * 12, 48 * (1 - f / 10), 8 * (1 - f / 11), q.seed, f < 3 ? FIRE[0] : FIRE[2]);
     blade(g, x - cc * L, y - cs * L, x + cc * L, y + cs * L, w);
     if (f >= 1 && f < 10) { const top = [0, 70, 120, 140, 140, 130, 110, 86, 60, 34][f]; blade(g, q.x, q.y + 6, q.x, q.y - top, 22 * (1 - f / 11), .25); for (const side of [-1, 1]) needle(g, q.x + side * 8, q.y + 4, q.x + side * (22 + f * 3), q.y - top * .55, 8 * (1 - f / 11), FIRE[0], .25); }
@@ -733,6 +773,55 @@
     }
   }
 
+  // ---------- Zigzag Run in pictures, read from where the rider has been, so a friend's screen needs nothing more ----------
+  const ZIGS = new Map(), ZAGS = [];
+  function zigging(p, m, s, o, now, W) {
+    let R = ZIGS.get(p);
+    if (!R || R.m !== m || p.t < R.t - .1) ZIGS.set(p, R = { m, x: p.x, y: p.y, q: null, cut: new Set(), last: null });
+    R.t = p.t; R.seen = now;
+    if (p.t < m.wu) { R.x = p.x; R.y = p.y; return; }
+    if (!R.q) ZAGS.push(R.q = { pts: [[R.x, R.y, now]], turns: [[R.x, R.y, now]], ghosts: [], a: null, t0: now, end: 0, seed: floor(now) % 83 });
+    const q = R.q;
+    if (p.t >= m.wu + m.act) { if (!q.end) q.end = now; return; }
+    const [lx, ly] = q.pts[q.pts.length - 1], d = hypot(p.x - lx, p.y - ly);
+    if (d <= 1) return;
+    const a = atan2(p.y - ly, p.x - lx);
+    if (q.a != null && abs(atan2(sin(a - q.a), cos(a - q.a))) > .5) q.turns.push([lx, ly, now]);
+    q.a = a; q.pts.push([p.x, p.y, now]);
+    if (!R.last || hypot(p.x - R.last.x, p.y - R.last.y) > 34) q.ghosts.push(R.last = { x: p.x, y: p.y, s: { ...s }, o: { ...o }, t0: now });
+    for (const e of W.enemies()) {
+      if (!e.alive || R.cut.has(e) || hypot(e.x - p.x, e.y - p.y) > ZIG.half + e.r) continue;
+      R.cut.add(e); CUTS.push({ e, x: e.x, y: e.y, t0: now, t1: now + 60, seed: floor(now + e.x) % 89, ang: CUTA + (R.cut.size % 2 ? 0 : 1.24), size: .5, sharp: 1, quiet: 1 });
+    }
+  }
+  // the road of the edge: one hard line a leg. When the run ends the whole zigzag flashes white, then thins away
+  function zagLine(g, q, now) {
+    const h = HYB.back + 8, since = q.end ? now - q.end : -1;
+    const w = since < 0 ? 10 : since < 90 ? 20 : 14 * (1 - clamp((since - 90) / 420, 0, 1)); if (w < 1) return;
+    const corner = [...q.turns, q.pts[q.pts.length - 1]];
+    for (let i = 1; i < corner.length; i++) {
+      const [x0, y0] = corner[i - 1], [x1, y1] = corner[i]; if (hypot(x1 - x0, y1 - y0) < 8) continue;
+      const a = atan2(y1 - y0, x1 - x0), c = cos(a), s = sin(a);
+      blade(g, x0 - c * 14, y0 - h - s * 14, x1 + c * 26, y1 - h + s * 26, w, .6);
+      if (since >= 0 && since < 90) needle(g, x0 - c * 30, y0 - h - s * 30, x1 + c * 44, y1 - h + s * 44, 6, '#ffffff');
+    }
+  }
+  // each hard turn throws up the ground
+  function zagTurn(g, x, y, t, seed, now) {
+    const f = floor((now - t) / 45); if (f < 0 || f > 7) return;
+    if (f < 5) burst(g, x, y, 11, 8 + f * 9, 30 - f * 5, 8 - f, seed, f < 2 ? FIRE[0] : FIRE[2]);
+    flat(g, x, y, 8 + f * 7, f < 3 ? FIRE[1] : FIRE[3], f > 3 ? 3 : 0, f); spray(g, x, y - 4, f, 14, 6, 6, seed, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.6);
+  }
+  function zigThings(add, g, now) {
+    for (const [p, R] of ZIGS) if (p.state !== 'attack' || p.move !== R.m || now - R.seen > 200) { if (R.q && !R.q.end) R.q.end = now; ZIGS.delete(p); }
+    for (let i = ZAGS.length - 1; i >= 0; i--) { const q = ZAGS[i]; if (q.end ? now - q.end > 560 : now - q.t0 > 2000) ZAGS.splice(i, 1); }
+    for (const q of ZAGS) {
+      add(min(...q.pts.map((a) => a[1])) - 3, () => zagLine(g, q, now));
+      for (const [x, y, t] of q.turns) add(y + 6, () => zagTurn(g, x, y, t, q.seed, now));
+      for (const G of q.ghosts) add(G.y - 1, () => { const age = now - G.t0; if (age >= 0 && age < 280) stood(g, G.s, G.o, G.x, G.y, age < 100 ? FIRE[1] : age < 190 ? FIRE[3] : FIRE[4], .7 * (1 - age / 280)); });
+    }
+  }
+
   // ---------- G, the half-horse: the pirate from the waist up on the bones of the dead horse ----------
   const HYB = { speed: 1.3, jump: 230, fall: 620, back: 34, waist: 11, ahead: 13, cool: .5 };
   // feet of the horse at (x, y), looking to the side `k`; `ph` = where it is in its stride, `go` = 0 standing, 1 running
@@ -791,7 +880,7 @@
   }
   // on horseback Z, X and C are the swordsman's: the same three keys, other moves
   let ON_FOOT = null, MOUNTED = null;
-  function saddle(p) { const M = window.COMBAT.FRUITS.bakotsu.moves; M[0] = p.bkH ? MOUNTED[0] : ON_FOOT[0]; }
+  function saddle(p) { const M = window.COMBAT.FRUITS.bakotsu.moves; M[0] = p.bkH ? MOUNTED[0] : ON_FOOT[0]; M[1] = p.bkH ? MOUNTED[1] : ON_FOOT[1]; }
   function gear(p, W) {
     if (p.state !== 'move' || p.z > .5 || performance.now() - (p.bkHT || 0) < HYB.cool * 1000) return true;
     p.bkH = p.bkH ? 0 : 1; p.bkHT = performance.now(); saddle(p);
@@ -828,6 +917,7 @@
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakoc') return reaping(p, m, s, o, now, W);
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakox') { ride(p, m, s, o, fx, now, me, W); return false; }
     if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohz') { charging(p, m, s, o, now, W); return false; }
+    if (p.fruit === 'bakotsu' && p.state === 'attack' && m && clip === 'cast:bakohx') { zigging(p, m, s, o, now, W); return false; }
     if (!on || p.state !== 'attack' || !m || !(/^cast:bakom/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
     if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
     const last = SEEN.get(p); if (last && last.m === m && p.t >= last.t) { last.t = p.t; return false; }
@@ -859,7 +949,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; ZIGS.clear(); ZAGS.length = 0; };
   const reset = (p) => { solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -873,10 +963,11 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': zig }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
-    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS },
+    _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, ZIG },
   });
   ON_FOOT = window.COMBAT.FRUITS.bakotsu.moves.slice();
-  MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 })];
+  MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
+    K.move('Zigzag Run', 'The horse tears ahead in four hard turns, cutting everyone it passes. When it stops the whole zigzag flashes.', 'bakohx', 260, [.35, +(ZIG.legs * ZIG.leg).toFixed(2), .4], 32, 100, 13, { parts: 'bakogallop', short: 'Zigzag', icon: 'bako_gallop', knock: 30, radius: 0 })];
 })();

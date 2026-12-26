@@ -59,7 +59,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
 
   // Z, Grave Cut
   const press = async (code) => { await page.keyboard.down(code); await run(60); await page.keyboard.up(code); };
-  const state = () => page.evaluate(() => { const G = window.__game, p = G.player; return { x: p.x, st: p.st, cd: p.fcd[0], ghost: !!p.ghost, clip: p.move && p.move.clip, e: G.enemies.map((e) => ({ hp: e.hp, marks: Object.keys(e.marks || {}) })) }; });
+  const state = () => page.evaluate(() => { const G = window.__game, p = G.player; return { x: p.x, y: p.y, st: p.st, cd: p.fcd[0], ghost: !!p.ghost, clip: p.move && p.move.clip, e: G.enemies.map((e) => ({ hp: e.hp, marks: Object.keys(e.marks || {}) })) }; });
   const set = async (list, weapon = 'unarmed') => {
     await run(2500);
     await page.evaluate(([list, weapon, home]) => {
@@ -157,6 +157,20 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     check(weapon + ': the rider ends well past them, solid', b.x - a.x > 180 && b.x - a.x <= 232 && !b.ghost, JSON.stringify([a.x, b.x]));
     await press('KeyG'); await run(600);
     check(weapon + ': back on foot, Z is Grave Cut again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[0].name === 'Grave Cut'));
+  }
+
+  // X on horseback, Zigzag Run
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await set([['marine', 80], ['brute', 160, -20], ['marine', 260, 20], ['marine', 120, 160]], weapon); await press('KeyG'); await run(600);
+    await page.evaluate(() => { const G = window.__game, p = G.player; [[80, 0], [160, -20], [260, 20], [120, 160]].forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); });
+    const a = await state(); await press('KeyX'); await run(150); let b = await state();
+    check(weapon + ': mounted X is Zigzag Run', b.clip === 'cast:bakohx', JSON.stringify(b));
+    let side = 0; for (let i = 0; i < 16; i++) { await run(50); side = Math.max(side, Math.abs((await state()).y - a.y)); }
+    await run(1200); b = await state();
+    check(weapon + ': the run swings from side to side and ends ahead on the line, solid', side > 30 && b.x - a.x > 290 && b.x - a.x < 320 && Math.abs(b.y - a.y) < 20 && !b.ghost, JSON.stringify([side, a, b]));
+    check(weapon + ': everyone it passes is cut and frozen, the one aside is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
+    await press('KeyG'); await run(600);
+    check(weapon + ': back on foot, X is Bone Gallop again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[1].name === 'Bone Gallop'));
   }
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));

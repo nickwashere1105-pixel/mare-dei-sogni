@@ -35,3 +35,4 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - Nick: "remove the hair". The horse has no mane or tail now: bare bones only.
 - Nick: "the legs should move when the horse moves". They stood still while the horse charged (Passing Slash), because movement that fast was ignored. Now they gallop during any charge.
 - Nick: "remove the horse effect from m1s" and make the running passive less visible. M1 bare-handed: cold speed lines and a sharp burst, the third a ground slam (no foreleg, horse head or horseshoe). Running: one small faint print and one thin line.
+- Mounted X, Zigzag Run (design picked by Nick: "Mounted swordsman"): four hard turns, 312 px ahead, everyone passed is cut and frozen on the spot, the whole zigzag flashes at the end. 260 damage, 32 stamina, 13 s. Friend view reads the path from where the rider has been (not yet checked online).
