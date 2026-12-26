@@ -1247,7 +1247,7 @@
     place: () => PLACE, walkable, clear: (x0, y0, x1, y1) => PLACES.clear(PLACE, x0, y0, x1, y1), settle: (x, y, r) => PLACES.settle({ ...PLACE, obstacles }, x, y, r), obstacles: () => obstacles, smash,
     wall: (o) => { obstacles.push(o); NAV.forget(); }, unwall: (o) => { const i = obstacles.indexOf(o); if (i >= 0) { obstacles.splice(i, 1); NAV.forget(); } },
     send: (f, e, d) => tell({ k: 'fk', f, e, d }), request: (f, e, d) => askKeeper({ k: 'fk', f, e, d }), answer: (id, f, e, d) => whisper(id, { k: 'fk', f, e, d }),
-    later, EFX, ZONES, projectiles, particles, floater, toast, tone, noise, spark, camera: () => [camX, camY], shake: (v) => { shake = Math.max(shake, v); }, freeze: (v) => { hitStop = Math.max(hitStop, v); },
+    later, EFX, ZONES, projectiles, particles, floater, toast, tone, noise, spark, calm: () => !shakeOn, camera: () => [camX, camY], shake: (v) => { shake = Math.max(shake, v); }, freeze: (v) => { hitStop = Math.max(hitStop, v); },
   });
   // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
   function castFx(F, m, c, mine) {
@@ -2450,6 +2450,7 @@
     for (let i = BURN.length - 1; i >= 0; i--) { const b = BURN[i]; b.t += PX.pace / 60; const k = b.t / 2.6; if (k >= 1) { BURN.splice(i, 1); continue; } const x = Math.round(b.x), y = Math.round(b.y), w = 15 * (1 - k * .3); ctx.fillStyle = `rgba(30,12,8,${.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * .45, 0, 0, 7); ctx.fill(); if (k < .75) for (let j = 0; j < 4; j++) { const q = (now / 420 + j / 4 + b.s) % 1, h = (1 - k) * 12 * (1 - q), X = x + Math.sin(j * 2.1 + b.s) * w * .6; if (h > 1) { px(j % 2 ? '#ff7a1c' : '#c22f12', X, y - q * 9, h * .55, h); px(q < .4 ? '#fff0a0' : '#ffc23c', X, y - q * 9 + 1, h * .28, h * .5); } } } // where the great fire has passed
     for (const z of ZONES) drawZone(z, now); for (const w of QUAKE.WAVES) if (w.look === 'ground') QUAKE.front(ctx, w, [camX, camY]); else if (w.look === 'sei') SEIRYU.front(ctx, w, [camX, camY]);
     FK.each('under', ctx, now, KW);
+    SWORDS.under(ctx);
     for (const q of rooms) ROOM.under(ctx, q, now, VIEW, q !== p); for (const q of casting) ROOM.under(ctx, q, now, VIEW, true);
     for (const s of SHX) SHAMBLES.under(ctx, s); STEAM.draw(ctx, 0);
     SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.85 && q.t < q.move.wu + .44 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); for (const q of SKY5) { let d = 1e9; for (const e of enemies) { const v = Math.hypot(e.x - q.x, (e.y - q.y) / .6); if (e.alive && v < Math.min(d, 175)) { d = v; q.sign = e.id; } } } SKY.length = 0; if (PLACE.arena) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); const INK = inked2(now); if (INK < 0) for (const e of ents) e.f(e.o, now); // INK = which frame of the impact, -1 = none
@@ -2464,7 +2465,7 @@
     if (ADMIRAL.here) ADMIRAL_VIEW.top(ctx, now);
     for (const z of ZONES) drawZoneTop(z, now); for (const w of QUAKE.WAVES) if (w.look === 'air') QUAKE.front(ctx, w, [camX, camY]); SNAKEART.over(ctx); for (const q of EFX) drawEfx(q, now);
     FK.each('over', ctx, now, KW);
-    SWORDS.over(ctx, now);
+    SWORDS.over(ctx, now, KW);
     // projectiles
     for (const pr of projectiles) { if (drawShot(pr, now)) continue; STRIKE.ball(ctx, pr); }
     for (const q of RING) if (q.t >= 0) { const k = Math.min(1, q.t / 0.35); ctx.globalAlpha = 1 - k * 0.9; ctx.strokeStyle = q.c;

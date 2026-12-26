@@ -11,7 +11,7 @@ window.SWORDS = (() => {
   // m = share of the sword's attack · cd = seconds before it can be used again
   const MOVES = {
     // Ittoryu Iai: Shishi Sonson. The blade is sheathed, the pirate passes through, and the cuts open when the hilt clicks home
-    wado1: { name: 'Shishi Sonson', m: 3, wu: .34, act: .12, rec: .55, stam: 30, stag: 70, knock: 120, cd: 7, dash: 132, half: 24, click: .3 },
+    wado1: { name: 'Shishi Sonson', m: 3, wu: .34, act: .12, rec: .55, stam: 30, stag: 70, knock: 120, cd: 7, dash: 132, half: 24, click: .45 },
     // Sanjuroku Pound Ho: a cut that flies
     wado2: { name: '36 Pound Phoenix', m: 2.5, wu: .42, act: .1, rec: .44, stam: 32, stag: 55, knock: 160, cd: 9, range: 250, speed: 460, half: 34 },
   };
@@ -77,21 +77,22 @@ window.SWORDS = (() => {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
     let S = SEEN.get(q);
-    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); FX.push({ k: id + 'charge', q, t: q.t, dur: MOVES[id].wu, S }); near(W, q, () => { W.tone(id === 'wado1' ? 190 : 150, MOVES[id].wu, 'sine', .08, id === 'wado1' ? 500 : 240); W.noise(MOVES[id].wu, .05, 2800); }); }
+    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); near(W, q, () => { W.tone(id === 'wado1' ? 190 : 150, MOVES[id].wu, 'sine', .08, id === 'wado1' ? 500 : 240); W.noise(MOVES[id].wu, .05, 2800); }); }
     S.t = q.t; if (S.out || q.t < MOVES[id].wu) return;
-    S.out = true; const M = MOVES[id], a = q.face;
+    S.out = true; const M = MOVES[id], a = q.face, seen = { near: isNear(W, q), calm: W.calm() };
     if (id === 'wado1') {
       // from where the pirate stood: whoever is already on the way is taken back to the start
       const gone = clamp((q.t - M.wu) / M.act, 0, 1); let x = q.x, y = q.y; if (gone > 0) { x -= cos(a) * M.dash * gone; y -= sin(a) * M.dash * gone; }
       const d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
-      FX.push({ k: 'wado1cut', x, y, a, d, t: 0, dur: .62 }, { k: 'wado1click', x, y, a, d, t: 0, dur: M.click + .42, at: M.click, q });
-      near(W, q, () => { W.noise(.22, .2, 5200); W.tone(1500, .16, 'sawtooth', .07, -1100); W.tone(95, .55, 'sawtooth', .13, -45); W.noise(.5, .13, 420); W.shake(5); });
+      FX.push({ k: 'wado1', x, y, a, d, t: 0, at: M.click, dur: M.click + .66, q, ...seen });
+      near(W, q, () => { W.noise(.22, .2, 5200); W.tone(1500, .16, 'sawtooth', .07, -1100); W.shake(4); });
     } else {
-      FX.push({ k: 'wado2swing', q, t: 0, dur: .3, a }, { k: 'wado2fly', x: q.x + cos(a) * 16, y: q.y + sin(a) * 12, a, t: 0, dur: M.range / M.speed + .22, seed: floor(q.x) % 97 });
-      near(W, q, () => { W.noise(.45, .22, 2400); W.tone(620, .4, 'sawtooth', .07, -420); W.tone(70, .4, 'square', .12, -30); W.shake(7); });
+      const far = M.range / M.speed;
+      FX.push({ k: 'wado2', x: q.x + cos(a) * 16, y: q.y + sin(a) * 12, a, t: 0, far, dur: far + .72, seed: floor(q.x) % 97, ...seen });
+      near(W, q, () => { W.noise(.45, .22, 2400); W.tone(620, .4, 'sawtooth', .07, -420); W.tone(70, .4, 'square', .12, -30); W.shake(8); W.later(far + .08, () => { W.noise(.35, .24, 3600); W.tone(110, .4, 'sawtooth', .13, -60); W.shake(7); }); });
     }
   }
-  const near = (W, q, f) => { if (hypot(q.x - W.player.x, q.y - W.player.y) < 340) f(); };
+  const isNear = (W, q) => hypot(q.x - W.player.x, q.y - W.player.y) < 340, near = (W, q, f) => { if (isNear(W, q)) f(); };
 
   function world(W, dt) {
     const P = W.player;
@@ -104,138 +105,175 @@ window.SWORDS = (() => {
       if (/charge$/.test(e.k)) { if (!idOf(e.q.move && e.q.move.clip) || e.q.state !== 'attack' || SEEN.get(e.q) !== e.S || e.S.out) FX.splice(i, 1); else e.t = e.q.t; continue; }
       const was = e.t; e.t += dt;
       // the hilt comes home: a click, and the cuts open on whoever was passed
-      if (e.k === 'wado1click' && was < e.at && e.t >= e.at) {
+      if (e.k === 'wado1' && was < e.at && e.t >= e.at) {
         e.on = W.enemies().filter((n) => n.alive !== false && onPath(e, n)).map((n) => ({ x: n.x, y: n.y }));
-        near(W, e.q, () => { W.tone(2400, .05, 'square', .09, -900); W.later(.05, () => { W.noise(.3, e.on.length ? .24 : .08, 3200); if (e.on.length) { W.tone(120, .35, 'sawtooth', .14, -70); } }); });
+        near(W, e.q, () => { W.tone(2400, .05, 'square', .09, -900); W.tone(95, .55, 'sawtooth', .14, -45); W.later(.05, () => { W.noise(.45, e.on.length ? .26 : .12, 3200); W.noise(.6, .13, 420); W.shake(9); }); });
       }
       if (e.t >= e.dur) FX.splice(i, 1);
     }
   }
 
-  // ---------- brushes: the world is drawn on pixels of 2 x 2 ----------
-  const C = { rim: '#3d5c8c', deep: '#7fb4e8', pale: '#c8ecff', white: '#ffffff', gold: '#f0c850' };
-  function fill(g, P, col, rim) {
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }
-    x0 = floor(x0 / 2) - 1; y0 = floor(y0 / 2) - 1; const w = ceil(x1 / 2) + 2 - x0, h = ceil(y1 / 2) + 2 - y0; if (w > 400 || h > 400) return; const M = new Uint8Array(w * h);
-    for (let j = 0; j < h; j++) {
-      const y = (y0 + j) * 2 + 1, X = [];
-      for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length]; if ((ay > y) !== (by > y)) X.push(ax + (bx - ax) * (y - ay) / (by - ay)); }
-      X.sort((a, b) => a - b);
-      for (let k = 0; k + 1 < X.length; k += 2) for (let i = max(0, round(X[k] / 2) - x0); i < min(w, round(X[k + 1] / 2) - x0); i++) M[j * w + i] = 1;
-    }
-    for (let j = 0; j < h; j++) for (let i = 0, from = 0, was = null; i <= w; i++) {
-      const k = j * w + i, c = i === w ? null : M[k] ? col : rim && ((i && M[k - 1]) || (i < w - 1 && M[k + 1]) || (j && M[k - w]) || (j < h - 1 && M[k + w])) ? rim : null;
-      if (c !== was) { if (was) { g.fillStyle = was; g.fillRect((x0 + from) * 2, (y0 + j) * 2, (i - from) * 2, 2); } was = c; from = i; }
-    }
+  // ---------- what the swords look like: hard-edged blades of light and air. The game turns every shape into big pixels afterwards ----------
+  const C = { ink: '#0a0e1c', rim: '#2c4a86', deep: '#5c9ee8', ice: '#a8e4ff', white: '#ffffff', gold: '#ffe27a' };
+  const TAU = PI * 2, ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1), out = (k) => 1 - (1 - k) ** 3;
+  function poly(g, P, col, rim, rw = 4) {
+    g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]); g.closePath();
+    if (rim) { g.lineJoin = 'bevel'; g.lineWidth = rw; g.strokeStyle = rim; g.stroke(); } g.fillStyle = col; g.fill();
   }
-  const dot = (g, x, y, s, col) => { g.fillStyle = col; g.fillRect(ev(x), ev(y), s, s); };
-  const line = (g, x0, y0, x1, y1, s, col) => { const n = max(1, ceil(hypot(x1 - x0, y1 - y0) / 2)); g.fillStyle = col; for (let i = 0; i <= n; i++) g.fillRect(ev(x0 + (x1 - x0) * i / n), ev(y0 + (y1 - y0) * i / n), s, s); };
-  // a blade of light: thin at both ends, widest in the middle
-  function sliver(g, x0, y0, x1, y1, w, col, rim) {
-    const L = hypot(x1 - x0, y1 - y0); if (L < 3 || w < 1) return; const nx = -(y1 - y0) / L * w / 2, ny = (x1 - x0) / L * w / 2, mx = x0 + (x1 - x0) * .62, my = y0 + (y1 - y0) * .62;
-    fill(g, [[x0, y0], [mx + nx, my + ny], [x1, y1], [mx - nx, my - ny]], col, rim);
+  // a needle of light: sharp at both ends, fat a little past the middle, a white heart in it
+  function blade(g, x0, y0, x1, y1, w, col = C.ice, rim = C.rim, core = C.white) {
+    const L = hypot(x1 - x0, y1 - y0); if (L < 4 || w < .8) return; const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, mx = x0 + (x1 - x0) * .56, my = y0 + (y1 - y0) * .56;
+    const shape = (h, a, b) => [[x0 + (mx - x0) * a, y0 + (my - y0) * a], [mx + nx * h, my + ny * h], [x1 + (mx - x1) * b, y1 + (my - y1) * b], [mx - nx * h, my - ny * h]];
+    poly(g, shape(w / 2, 0, 0), col, rim); if (core && w > 3) poly(g, shape(w / 4.2, .12, .12), core);
   }
+  const cut = (g, x, y, a, len, w, col, rim, core) => blade(g, x - cos(a) * len / 2, y - sin(a) * len / 2, x + cos(a) * len / 2, y + sin(a) * len / 2, w, col, rim, core);
   // a crescent whose back faces the way a: r = half its height, thick = how fat in the middle, sweep = how far round it goes
-  function crescent(g, x, y, a, r, thick, col, rim, sweep = 1.25, flat = .55) {
-    const n = 14, outer = [], inner = [], c = cos(a), s = sin(a);
-    for (let i = 0; i <= n; i++) { const b = (i / n * 2 - 1) * sweep, u = cos(b) * r * flat, v = sin(b) * r, k = cos(b / sweep * PI / 2); outer.push([x + c * u - s * v, y + s * u + c * v]); inner.push([x + c * (u - thick * k) - s * v, y + s * (u - thick * k) + c * v]); }
-    fill(g, [...outer, ...inner.reverse()], col, rim);
+  function crescent(g, x, y, a, r, thick, col, rim, sweep = 1.45, flat = .8) {
+    const n = 16, A = [], B = [], c = cos(a), s = sin(a);
+    for (let i = 0; i <= n; i++) { const b = (i / n * 2 - 1) * sweep, u = cos(b) * r * flat, v = sin(b) * r, k = cos(b / sweep * PI / 2); A.push([x + c * u - s * v, y + s * u + c * v]); B.push([x + c * (u - thick * k) - s * v, y + s * (u - thick * k) + c * v]); }
+    poly(g, [...A, ...B.reverse()], col, rim);
   }
-  function star(g, x, y, r, col) { for (let d = 0; d <= r; d += 2) { const s = d < r * .4 ? 4 : 2; dot(g, x + d, y, s, col); dot(g, x - d, y, s, col); dot(g, x, y + d, s, col); dot(g, x, y - d, s, col); } }
-
-  // the lion that runs with the draw-cut: a mane of torn wind, a heavy muzzle, the jaws open in a roar. Looks right; (x, y) = its middle
-  function lion(g, x, y, left, z, seed, now) {
-    const m = left ? -1 : 1, P = (L) => L.map(([u, v]) => [x + u * m * z, y + v * z]), beat = floor(now / 60) % 2;
-    // two rings of mane, the tufts longer the further back they are
-    const mane = (R, tuft, cx, turn) => { const L = []; for (let i = 0; i < 26; i++) { const b = i / 26 * PI * 2 + turn, back = max(0, -cos(b)), tip = i % 2 === 0; const r = tip ? R + tuft * (.35 + back * 1.3 + rnd(i + seed + beat) * .25) : R * .86; L.push([cx + cos(b) * r - (tip ? back * tuft * .8 : 0), sin(b) * r * .94]); } return P(L); };
-    fill(g, mane(21, 9, -9, .06), C.deep, C.rim);
-    fill(g, mane(16, 7, -5, .19), C.pale, C.deep);
-    // the ear, behind the brow
-    fill(g, P([[-9, -11], [-11, -18], [-7, -23], [-1, -23], [3, -18], [3, -13]]), C.pale, C.rim); fill(g, P([[-6, -14], [-7, -18], [-4, -20], [-1, -18], [-1, -14]]), C.deep);
-    // inside the mouth, then the lower jaw and the head above it
-    fill(g, P([[2, 3], [27, 1], [23, 20], [6, 14]]), '#24365c');
-    fill(g, P([[1, 8], [8, 13], [22, 18], [25, 22], [18, 26], [6, 22], [-2, 14]]), C.white, C.rim);
-    fill(g, P([[-8, -12], [1, -17], [12, -17], [18, -12], [27, -12], [31, -8], [31, 2], [28, 5], [20, 4], [10, 3], [2, 8], [-7, 7], [-10, -3]]), C.white, C.rim);
-    fill(g, P([[4, 21], [14, 24], [9, 30], [6, 26], [0, 29], [0, 22]]), C.pale, C.deep);
-    // whisker spots and fangs
-    for (const [u, v] of [[24, -2], [21, 0], [26, 1]]) dot(g, x + m * u * z - 1, y + v * z, 2, C.deep);
-    for (const [u, v, d] of [[24, 3, 9], [15, 3, 5], [20, 19, -8], [12, 16, -4]]) fill(g, P([[u - 3, v], [u + 3, v], [u + .5, v + d]]), C.white, C.deep);
-    // nose, the line of the muzzle, a brow drawn down over a gold eye
-    fill(g, P([[24, -13], [33, -10], [32, -6], [28, -4], [25, -8]]), '#24365c');
-    fill(g, P([[18, -8], [22, -2], [29, 2], [28, 3], [20, -1], [16, -7]]), C.pale);
-    fill(g, P([[4, -9], [13, -8], [12, -4], [6, -4]]), C.gold, '#24365c');
-    fill(g, P([[1, -15], [6, -15], [17, -7], [15, -5], [3, -10]]), '#24365c');
-    dot(g, x + m * 10 * z - 1, y - 7 * z, 2, '#24365c');
+  function star(g, x, y, r, col = C.white, turn = 0) { const P = []; for (let i = 0; i < 8; i++) { const a = turn + i * PI / 4, R = i % 2 ? r * .16 : i % 4 ? r * .55 : r; P.push([x + cos(a) * R, y + sin(a) * R]); } poly(g, P, col, C.rim, 2); }
+  // a ring of dashes opening on the ground
+  function ring(g, x, y, r, w, col, turn = 0) { if (w < .8) return; g.lineWidth = w; g.strokeStyle = col; for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse(x, y, r, r * .45, 0, turn + i * TAU / 14, turn + i * TAU / 14 + .3); g.stroke(); } }
+  // pieces of the world coming off, t seconds after the break
+  function shards(g, x, y, t, n, seed, speed, life) {
+    if (t < 0 || t > life) return; const left = 1 - t / life;
+    for (let i = 0; i < n; i++) {
+      const a = rnd(seed + i) * TAU, v = speed * (.35 + rnd(seed + i + 40)), px = x + cos(a) * v * out(min(1, t / life)) * life, py = y + sin(a) * v * .6 * out(min(1, t / life)) * life + 150 * t * t - 60 * t, z = (3 + 7 * rnd(seed + i + 80)) * left, turn = a + t * (6 + 9 * rnd(seed + i + 9));
+      poly(g, [[px + cos(turn) * z * 1.7, py + sin(turn) * z * 1.7], [px + cos(turn + 2.4) * z, py + sin(turn + 2.4) * z], [px + cos(turn - 2.4) * z * .7, py + sin(turn - 2.4) * z * .7]], i % 3 ? C.ice : C.white, C.rim, 2);
+    }
+  }
+  // needles rushing into a point while power gathers
+  function inward(g, x, y, t, u, seed, n = 28) {
+    for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (2.6 + rnd(seed + i + 3) * 2)) % 1, a = rnd(seed + i + 7) * TAU, R = 150 * (1 - k) + 16, len = 16 + 46 * k * u; blade(g, x + cos(a) * (R + len), y + sin(a) * (R + len) * .65, x + cos(a) * R, y + sin(a) * R * .65, 1 + 5 * k * u, C.ice, null); }
   }
 
   const HIP = 16; // how high the hands are above the feet
   const DRAW = {
-    // low over the sheath: wind drawn in from all round, the white scabbard at the hip, a glint that grows on the hilt
-    wado1charge(g, e, now) {
-      const q = e.q, u = clamp(e.t / MOVES.wado1.wu, 0, 1), c = cos(q.face), s = sin(q.face), hx = q.x - c * 4, hy = q.y - HIP + 2 - s * 3;
-      line(g, hx - c * 2, hy - s + 2, hx - c * 22, hy - s * 14 + 8, 4, C.rim); line(g, hx - c * 2, hy - s, hx - c * 21, hy - s * 13 + 6, 2, C.white);
-      for (let i = 0; i < 18; i++) { const k = (rnd(i) + e.t * 3.2) % 1, b = rnd(i + 5) * PI * 2, R = 62 * (1 - k) + 10, x = q.x + cos(b) * R, y = q.y - 8 + sin(b) * R * .55; line(g, x, y, x + cos(b) * 14 * k, y + sin(b) * 8 * k, 2, k > .6 ? C.white : C.deep); }
-      for (let i = 0; i < 26; i++) { const b = i / 26 * PI * 2 + e.t * 4; if (i % 3) dot(g, q.x + cos(b) * (30 - 12 * u), q.y + sin(b) * (12 - 5 * u), 2, C.pale); }
-      if (u > .45) { const r = 4 + (u - .45) * 30 + (floor(now / 45) % 2) * 2; star(g, hx + c * 4, hy - 1, r, C.white); if (u > .8) star(g, hx + c * 4, hy - 1, r * .45, C.gold); }
+    // low over the sheath: the light goes out of the world, everything rushes to the hilt, a gleam grows on the guard
+    wado1charge: {
+      dim: (e) => .6 * ramp(e.t, 0, MOVES.wado1.wu * .8),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.wado1.wu), c = cos(q.face), s = sin(q.face), hx = q.x - c * 4, hy = q.y - HIP + 2 - s * 3;
+        inward(g, hx, hy, e.t, u, 3);
+        ring(g, q.x, q.y, 58 - 36 * u, 2 + 2 * u, C.ice, e.t * 5); ring(g, q.x, q.y, 90 - 60 * u, 2, C.deep, -e.t * 3);
+        // white light standing up from the ground round the swordsman
+        for (let i = 0; i < 16; i++) { const k = (rnd(i + 60) + e.t * 2.2) % 1, x = q.x + (rnd(i + 70) - .5) * 44, y = q.y + 4 - k * 34; blade(g, x, y + 6, x, y - 8 - 22 * u * (1 - k), 4 * (1 - k) + 1, i % 3 ? C.ice : C.white, null); }
+        blade(g, hx - c * 2, hy - s, hx - c * 24, hy - s * 15 + 8, 6, C.white, C.rim);
+        if (u > .4) { const r = 5 + 34 * ramp(u, .4, 1) * (floor(now / 40) % 2 ? 1 : .75); star(g, hx + c * 5, hy - 1, r, C.white, .1); if (u > .75) { star(g, hx + c * 5, hy - 1, r * .45, C.gold, .1); cut(g, hx + c * 5, hy - 1, 0, 90 * ramp(u, .75, 1), 3, C.white, null); } }
+      },
     },
-    // the pass: one great white line, and the lion that goes with it
-    wado1cut(g, e, now) {
-      const c = cos(e.a), s = sin(e.a), u = e.t / e.dur, grow = clamp(e.t / .09, 0, 1), far = e.d * grow + 18, y = e.y - HIP;
-      const thin = 1 - clamp((e.t - .18) / .42, 0, 1);
-      sliver(g, e.x - c * 14, y - s * 14, e.x + c * far, y + s * far, 18 * thin, C.white, C.rim);
-      for (let i = 0; i < 9 && e.t < .4; i++) { const off = (i - 4) * 7 + (rnd(i) - .5) * 5, from = rnd(i + 2) * .45 + e.t * .9, to = min(1.1, from + .42 * (1 - u)); if (from < to) line(g, e.x + c * e.d * from - s * off, y + s * e.d * from + c * off, e.x + c * e.d * to - s * off, y + s * e.d * to + c * off, 2, i % 3 ? C.pale : C.white); }
-      if (e.t < .46) {
-        const k = clamp(e.t / .2, 0, 1), at = (.12 + .95 * (1 - (1 - k) ** 3)) * max(e.d, 60), z = (.7 + .65 * clamp(e.t / .1, 0, 1)) * (1 + clamp((e.t - .3) / .16, 0, 1) * .35), lx = e.x + c * at, ly = y + s * at - 10;
-        g.save(); g.globalAlpha = 1 - clamp((e.t - .28) / .18, 0, 1);
-        lion(g, lx, ly, c < -.15, z, 3, now); g.restore();
-      }
-      for (let i = 0; i < 12; i++) { const f = rnd(i + 9), x = e.x + c * e.d * f + (rnd(i) - .5) * 16, yy = e.y + s * e.d * f - e.t * (20 + 40 * rnd(i + 3)); if (e.t > f * .08 && u < .8) dot(g, x, yy, rnd(i + 4) > .5 ? 4 : 2, C.pale); }
+    // one line through the world, a held breath, and then all of it opens at once
+    wado1: {
+      dim(e) { return e.t < .12 ? .45 : e.t < e.at ? .5 + .22 * ramp(e.t, .12, .24) : .72 * (1 - ramp(e.t, e.at + .22, e.at + .55)); },
+      flash(e) { const d = e.t - e.at; return max(.8 * (1 - ramp(e.t, 0, .1)), d >= .06 ? .85 * (1 - ramp(d, .06, .2)) : 0); },
+      ground(g, e) {
+        const c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, 0, .1)), fade = 1 - ramp(e.t, e.at + .3, e.dur);
+        blade(g, e.x - c * 10, e.y - s * 10, e.x + c * (e.d * k + 30), e.y + s * (e.d * k + 30), 9 * fade, C.ink, C.ice, null);
+      },
+      over(g, e, now) {
+        const c = cos(e.a), s = sin(e.a), y = e.y - HIP, t = e.t, d = t - e.at, ex = e.x + c * e.d, ey = y + s * e.d, mx = e.x + c * e.d * .6, my = y + s * e.d * .6;
+        if (d < 0) {
+          // the pass, and the line it leaves across the whole view
+          const k = out(ramp(t, 0, .07)), far = -240 + (e.d + 600) * k, w = t < .12 ? 1 : .5 + .14 * (floor(now / 60) % 2);
+          blade(g, e.x - c * 250, y - s * 250, e.x + c * far, y + s * far, 15 * w, C.white, C.ink, null);
+          if (t < .2) { blade(g, e.x - c * 40, y - s * 40, ex + c * 50 * k, ey + s * 50 * k, 34 * (1 - ramp(t, .04, .2)), C.ice, C.rim); }
+          for (let i = 0; i < 18; i++) { const off = (i - 8.5) * 6 + (rnd(i) - .5) * 8, from = rnd(i + 2) * .5 + t * 2, len = (.7 - t * 2.4) * (.5 + rnd(i + 5)); if (len > .04) blade(g, e.x + c * e.d * from - s * off, y + s * e.d * from + c * off, e.x + c * e.d * (from + len) - s * off, y + s * e.d * (from + len) + c * off, 3 + 4 * rnd(i + 8), i % 3 ? C.ice : C.white, null); }
+          // the breath held: motes hang along the cut, and the hilt catches the light
+          if (t > .14) { for (let i = 0; i < 26; i++) { const f = rnd(i + 30) * 1.5 - .25, off = (rnd(i + 31) - .5) * 46, up = (t - .14) * (10 + 18 * rnd(i + 32)); cut(g, e.x + c * e.d * f - s * off, y + s * e.d * f + c * off - up, -PI / 2, 5 + 7 * rnd(i + 33), 2, C.white, null); } }
+          if (t > e.at - .12) star(g, ex - c * 6, ey, 26 * ramp(t, e.at - .12, e.at), C.gold, .2);
+          return;
+        }
+        // where the cuts are: round everyone who was passed, and down the whole line
+        const at = (e.on || []).map((n) => [n.x, n.y - HIP]), hubs = at.length ? [...at, [mx, my]] : [[mx, my], [ex, ey]];
+        if (d < .06 && !e.calm) {
+          g.fillStyle = C.ink; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900);
+          for (let i = 0; i < 16; i++) { const [hx, hy] = hubs[i % hubs.length], wide = i < 4; cut(g, hx + (wide ? 0 : (rnd(i + 21) - .5) * 420), hy + (wide ? 0 : (rnd(i + 22) - .5) * 220), e.a + (i % 2 ? 1 : -1) * (.35 + 1.1 * rnd(i + 3)), wide ? 900 : 200 + 420 * rnd(i + 4), wide ? 16 + 20 * rnd(i) : 2 + 6 * rnd(i), i % 5 === 4 ? C.ice : C.white, null); }
+          return;
+        }
+        const q = d - .06;
+        // the storm: long thin cuts opening one over another
+        for (let i = 0; i < 58; i++) {
+          const born = .17 * rnd(i + 100), life = ramp(q, born, born + .3); if (q < born || life >= 1) continue;
+          const [hx, hy] = hubs[i % hubs.length], a = rnd(i + 101) * PI, len = (120 + 340 * rnd(i + 102)) * out(ramp(q, born, born + .05)), big = i % 9 === 0;
+          cut(g, hx + (rnd(i + 103) - .5) * (i % 3 ? 90 : 320), hy + (rnd(i + 104) - .5) * (i % 3 ? 60 : 160), a, len, (big ? 24 : 4 + 6 * rnd(i + 105)) * (1 - life), big ? C.deep : i % 4 === 1 ? C.ice : C.white, big || i % 3 === 0 ? C.rim : null, C.white);
+        }
+        // the great line bursts open, and a cross on everyone
+        blade(g, e.x - c * 260, y - s * 260, e.x + c * (e.d + 320), y + s * (e.d + 320), 46 * (1 - ramp(q, .02, .26)), C.ice, C.rim);
+        for (const [hx, hy] of at) {
+          const k = out(ramp(q, 0, .06)), w = 22 * (1 - ramp(q, .16, .4));
+          for (const b of [e.a + .8, e.a - .85]) cut(g, hx, hy, b, 150 * k, w, C.white, C.ink, null);
+          if (q < .14) star(g, hx, hy, 14 + 300 * q, C.white, .4);
+          ring(g, hx, hy + HIP, 12 + 90 * out(ramp(q, 0, .35)), 5 * (1 - ramp(q, .05, .35)), C.white, q * 4);
+        }
+        for (let i = 0; i < hubs.length; i++) shards(g, hubs[i][0], hubs[i][1], q, 14, 200 + i * 31, 210, .5);
+      },
     },
-    // the hilt clicks home: a spark at the hip, then every cut opens at once
-    wado1click(g, e, now) {
-      const d = e.t - e.at; if (d < 0) return; const c = cos(e.a), s = sin(e.a);
-      if (d < .14) star(g, e.x + c * e.d - c * 6, e.y + s * e.d - HIP, 16 - d * 80, C.gold);
-      if (d < .05) return;
-      const t = d - .05, w = 12 * (1 - clamp((t - .1) / .26, 0, 1)), k = clamp(t / .05, 0, 1);
-      for (const n of e.on || []) {
-        const x = n.x, y = n.y - HIP, R = 40;
-        for (const [b, lag] of [[e.a + .85, 0], [e.a - .95, .04]]) { if (t < lag) continue; const l = R * clamp((t - lag) / .05, 0, 1); sliver(g, x - cos(b) * l, y - sin(b) * l, x + cos(b) * l, y + sin(b) * l, w, C.white, C.rim); }
-        if (t < .12) star(g, x, y, 10 + t * 180, C.white);
-        for (let i = 0; i < 10; i++) { const b = rnd(i + 2) * PI * 2, v = 14 + (60 + 70 * rnd(i)) * t * (1 - t); if (t < .34) line(g, x + cos(b) * v, y + sin(b) * v, x + cos(b) * (v + 6 * k), y + sin(b) * (v + 6 * k), 2, i % 2 ? C.pale : C.white); }
-      }
+    // the air is wound tight round the blade
+    wado2charge: {
+      dim: (e) => .5 * ramp(e.t, 0, MOVES.wado2.wu * .8),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.wado2.wu), c = cos(q.face), s = sin(q.face), x = q.x - c * 10, y = q.y - HIP - 6 - s * 8;
+        inward(g, x, y, e.t, u, 50, 22);
+        for (let i = 0; i < 9; i++) { const b = e.t * (11 + i * 1.7) * (i % 2 ? 1 : -.8) + i * 2.4; crescent(g, x, y, b, (10 + i * 5) * (.45 + .75 * u), 2 + 5 * u * (1 - i / 12), i % 3 === 0 ? C.white : i % 3 === 1 ? C.ice : C.deep, i < 3 ? C.rim : null, .85, 1); }
+        ring(g, q.x, q.y, 22 + 26 * u, 3, C.ice, e.t * 7);
+        for (let i = 0; i < 14; i++) { const k = (rnd(i + 20) + e.t * 1.8) % 1, px = q.x + (rnd(i + 30) - .5) * 76, py = q.y + 6 - k * 40 * u, z = 2 + 4 * rnd(i + 31) * (1 - k); poly(g, [[px - z, py], [px, py - z * 1.3], [px + z, py + 1], [px, py + z * .6]], i % 2 ? '#8a7a5a' : '#c8b890', C.ink, 2); }
+        if (u > .6) { const r = 6 + 26 * ramp(u, .6, 1) * (floor(now / 40) % 2 ? 1 : .7); star(g, x, y, r, C.white, e.t * 4); }
+      },
     },
-    // the air turns round the blade before it goes
-    wado2charge(g, e, now) {
-      const q = e.q, u = clamp(e.t / MOVES.wado2.wu, 0, 1), c = cos(q.face), s = sin(q.face), x = q.x - c * 10, y = q.y - HIP - 6 - s * 8;
-      for (let i = 0; i < 4; i++) { const b = e.t * (9 + i * 2) + i * PI / 2; crescent(g, x, y, b, 10 + i * 5 * u + 6 * u, 3 + u * 3, i % 2 ? C.pale : C.white, i < 2 ? C.rim : null, .9, 1); }
-      for (let i = 0; i < 14; i++) { const k = (rnd(i) + e.t * 2.4) % 1, b = rnd(i + 5) * PI * 2, R = 56 * (1 - k) + 8; line(g, x + cos(b) * R, y + sin(b) * R * .7, x + cos(b + .25) * (R - 9), y + sin(b + .25) * (R - 9) * .7, 2, C.pale); }
-      for (let i = 0; i < 8; i++) { const k = (rnd(i + 20) + e.t * 2) % 1; dot(g, q.x + (rnd(i + 30) - .5) * 46, q.y - k * 26, 2, C.pale); }
-      if (u > .7) star(g, x, y, 6 + (floor(now / 45) % 2) * 4, C.white);
-    },
-    // the sweep of the arm
-    wado2swing(g, e) {
-      const q = e.q, u = e.t / e.dur, k = 1 - clamp((u - .35) / .65, 0, 1);
-      crescent(g, q.x + cos(e.a) * 8, q.y - HIP + sin(e.a) * 6, e.a, 24 + 30 * min(1, u * 3), 20 * k, C.white, C.rim, 1.9, .85);
-    },
-    // thirty-six pounds of it, flying: a bright crescent with the wings of a bird of wind behind
-    wado2fly(g, e, now) {
-      const M = MOVES.wado2, c = cos(e.a), s = sin(e.a), far = M.range / M.speed, t = min(e.t, far), gone = M.speed * t, x = e.x + c * gone, y = e.y - HIP + s * gone, die = clamp((e.t - far) / .22, 0, 1);
-      const R = (28 + 22 * clamp(t / .14, 0, 1)) * (1 + die * .35), fat = 17 * (1 - die);
-      const beat = floor(now / 70) % 2;
-      // wings: three long feathers to each side, swept back
-      if (die < .6) for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
-        const root = R * (.3 + i * .24), l = (46 - i * 9 + beat * 6) * min(1, gone / 70) * (1 - die), x0 = x - c * (6 + i * 5) - s * root * side, y0 = y - s * (6 + i * 5) + c * root * side;
-        sliver(g, x0 - c * l - s * side * (10 + i * 5 + beat * 4), y0 - s * l + c * side * (10 + i * 5 + beat * 4), x0, y0, 8 - i, i ? C.pale : C.white, C.rim);
-      }
-      for (let i = 2; i >= 1; i--) if (gone > i * 26) crescent(g, x - c * i * 22, y - s * i * 22, e.a, R * (1 - i * .18), fat * (.55 - i * .12), C.deep, null, 1.3, .8);
-      crescent(g, x, y, e.a, R, fat, C.pale, C.rim, 1.45, .8);
-      crescent(g, x + c * 2, y + s * 2, e.a, R * .86, fat * .6, C.white, null, 1.4, .8);
-      for (let i = 0; i < 20; i++) { const back = rnd(i + e.seed) * min(gone, 110), off = (rnd(i + e.seed + 7) - .5) * R * 2.1, f = floor(now / 60 + i) % 2; line(g, x - c * back - s * off, y - s * back + c * off, x - c * (back + 8) - s * off, y - s * (back + 8) + c * off, f ? 4 : 2, f ? C.white : C.pale); }
-      // what it tears up off the ground
-      for (let i = 0; i < 12; i++) { const at = i / 12 * M.range; if (at > gone) break; const age = t - at / M.speed; if (age > .3) continue; const off = (i % 2 ? 1 : -1) * (6 + 60 * age); dot(g, e.x + c * at - s * off, e.y + s * at + c * off - 30 * age, age < .12 ? 4 : 2, C.pale); }
+    // thirty-six pounds of it: one hard crescent, a storm riding behind it, the ground split under it, and the whole path bursting after
+    wado2: {
+      dim(e) { return .5 * (1 - ramp(e.t, e.far + .18, e.far + .5)); },
+      flash(e) { return max(.75 * (1 - ramp(e.t, 0, .1)), e.t >= e.far + .08 ? .6 * (1 - ramp(e.t, e.far + .08, e.far + .2)) : 0); },
+      ground(g, e) {
+        const c = cos(e.a), s = sin(e.a), gone = MOVES.wado2.speed * min(e.t, e.far); if (gone < 8) return; const fade = 1 - ramp(e.t, e.far + .35, e.dur);
+        blade(g, e.x, e.y, e.x + c * gone, e.y + s * gone, 15 * fade, C.ink, C.ice, null);
+        for (let i = 1; i * 24 < gone; i++) { const px = e.x + c * i * 24, py = e.y + s * i * 24, side = i % 2 ? 1 : -1, len = (12 + 18 * rnd(i + e.seed)) * fade; blade(g, px, py, px - c * len * .5 - s * side * len, py - s * len * .5 + c * side * len * .6, 6 * fade, C.ink, C.ice, null); }
+      },
+      over(g, e, now) {
+        const M = MOVES.wado2, c = cos(e.a), s = sin(e.a), t = min(e.t, e.far), gone = M.speed * t, y = e.y - HIP, x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .14), f = floor(now / 45);
+        // the release
+        if (e.t < .24) { const k = out(ramp(e.t, 0, .1)); crescent(g, e.x - c * 8, y - s * 8, e.a, 40 + 70 * k, 34 * (1 - ramp(e.t, .06, .24)), C.white, C.rim, 2, .85); ring(g, e.x - c * 14, e.y, 16 + 100 * out(ramp(e.t, 0, .24)), 7 * (1 - ramp(e.t, .05, .24)), C.white, e.t * 6); }
+        if (die < 1) {
+          const R = (42 + 44 * ramp(t, 0, .18)) * (1 + die * .5), fat = 36 * (1 - die), jit = (k) => rnd(k + f * 7) - .5;
+          // torn air streaming back off it, never the same twice
+          for (let i = 0; i < 22; i++) { const off = (rnd(i + 40) - .5) * R * 2, lead = sqrt(max(0, 1 - (off / R) ** 2)) * R * .5, len = min(gone, 30 + 190 * rnd(i + f * 3 + 41)) * (1 - die), px = x + c * (lead - 12) - s * off, py = hy + s * (lead - 12) + c * off; blade(g, px - c * len - s * jit(i) * 22, py - s * len + c * jit(i) * 22, px, py, 3 + 9 * rnd(i + f + 42) * (1 - abs(off) / R), i % 4 === 0 ? C.deep : i % 4 === 1 ? C.white : C.ice, i % 4 ? null : C.rim); }
+          // two ragged echoes, each tipped its own way
+          for (const [back, size, tip, col] of [[50, .86, .3, C.deep], [26, .94, -.22, C.ice]]) if (gone > back) crescent(g, x - c * back, hy - s * back, e.a + tip + jit(back) * .2, R * size, fat * .42, col, C.rim, 1.3, .72);
+          // the storm riding with it
+          for (let i = 0; i < 20; i++) { const back = rnd(i + f * 3) * min(gone, 130), off = (rnd(i + f * 3 + 7) - .5) * R * 2.3; cut(g, x - c * back - s * off, hy - s * back + c * off, rnd(i + f + 11) * PI, (30 + 70 * rnd(i + f + 5)) * (1 - die), 2 + 4 * rnd(i + 17), i % 3 ? C.white : C.ice, i % 4 ? null : C.rim); }
+          crescent(g, x, hy, e.a, R * 1.1, fat * 1.3, C.deep, C.ink, 1.55);
+          crescent(g, x + c * 4, hy + s * 4, e.a, R * 1.02, fat * .95, C.ice, null, 1.5);
+          crescent(g, x + c * 7, hy + s * 7, e.a, R * .9, fat * .6, C.white, null, 1.42);
+          if (!die) for (const side of [-1, 1]) star(g, x - c * R * .02 - s * side * R * 1.05, hy - s * R * .02 + c * side * R * 1.05, 12 + 8 * (f % 2), C.white, f);
+        }
+        // and then the whole way it came opens
+        const q = e.t - e.far - .08;
+        if (q >= 0) {
+          for (let i = 0; i < 30; i++) {
+            const born = .09 * rnd(i + 300), life = ramp(q, born, born + .26); if (q < born || life >= 1) continue;
+            const along = gone * (.15 + .9 * rnd(i + 301)), off = (rnd(i + 302) - .5) * 40, big = i % 8 === 0;
+            cut(g, e.x + c * along - s * off, y + s * along + c * off, e.a + (i % 2 ? 1 : -1) * (.6 + .9 * rnd(i + 303)), (70 + 130 * rnd(i + 304)) * out(ramp(q, born, born + .05)), (big ? 20 : 4 + 5 * rnd(i + 305)) * (1 - life), big ? C.deep : i % 3 ? C.white : C.ice, big || i % 3 === 0 ? C.rim : null);
+          }
+          ring(g, x, hy + HIP, 14 + 110 * out(ramp(q, 0, .3)), 6 * (1 - ramp(q, .05, .3)), C.white, q * 4);
+          for (let i = 0; i < 4; i++) { const along = gone * (.25 + .25 * i); shards(g, e.x + c * along, y + s * along, q, 9, 400 + i * 17, 170, .42); }
+        }
+        // stones torn up as it goes over them
+        for (let i = 0; i < 16; i++) { const at = i / 16 * M.range; if (at > gone) break; const age = e.t - at / M.speed; if (age > .4) continue; const side = i % 2 ? 1 : -1, off = side * (8 + 90 * age), px = e.x + c * at - s * off, py = e.y + s * at + c * off - 130 * age + 300 * age * age, z = 6 * (1 - age / .4); poly(g, [[px - z, py], [px - z * .2, py - z], [px + z, py - z * .2], [px + z * .3, py + z * .8]], i % 3 ? '#c8b890' : '#8a7a5a', C.ink, 2); }
+      },
     },
   };
-  const over = (g, now) => { for (const e of FX) DRAW[e.k](g, e, now); };
 
-  return { MOVES, CASTS, of, idOf, move, veto, used, tick, world, over };
+  function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
+  function over(g, now, W) {
+    if (!FX.length) return; const [cx, cy] = W.camera(), was = g.globalAlpha; let dim = 0, flash = 0;
+    for (const e of FX) { if (!e.near) continue; const D = DRAW[e.k]; if (D.dim) dim = max(dim, D.dim(e)); if (D.flash && !e.calm) flash = max(flash, D.flash(e)); e.cam = [cx, cy]; }
+    const wash = (col, a) => { if (a <= .01) return; g.globalAlpha = was * a; g.fillStyle = col; g.fillRect(cx - 60, cy - 60, 1500, 900); g.globalAlpha = was; };
+    wash(C.ink, dim);
+    g.save(); for (const e of FX) { e.cam = e.cam || [cx, cy]; DRAW[e.k].over(g, e, now); } g.restore();
+    wash('#eaf8ff', flash);
+  }
+
+  return { MOVES, CASTS, of, idOf, move, veto, used, tick, world, under, over };
 })();
