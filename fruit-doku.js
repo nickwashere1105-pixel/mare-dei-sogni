@@ -207,10 +207,10 @@
   // the splash of a bite: two curled waves of venom with round fingers
   function crest(g, q, k) {
     if (k >= 1) return;
-    for (let b = 0; b < 6.3; b += .07) { const R = 14 + 70 * Math.sqrt(k); if (rnd(Math.floor(b * 9)) < k * .9) continue; dot(g, H.k, q.x + Math.cos(b) * R, q.y + 26 + Math.sin(b) * R * .42, 4, 4); dot(g, k < .5 ? H.w : H.l, q.x + Math.cos(b) * R, q.y + 24 + Math.sin(b) * R * .42, 4, 2); }
-    if (k < .3) for (let i = 0; i < 12; i++) { const b = i * .524 + q.a, len = (i % 2 ? 34 : 60) * (1 - k * 1.6); for (let v = 10 + k * 60; v < len + k * 60; v += 2) dot(g, v < 26 + k * 60 ? H.w : H.l, q.x + Math.cos(b) * v, q.y + Math.sin(b) * v * .8, v < 26 + k * 60 ? 4 : 2, v < 26 + k * 60 ? 4 : 2); }
+    for (let b = 0; b < 6.3; b += .07) { const R = 10 + 50 * Math.sqrt(k); if (rnd(Math.floor(b * 9)) < k * .9) continue; dot(g, H.k, q.x + Math.cos(b) * R, q.y + 26 + Math.sin(b) * R * .42, 4, 4); dot(g, k < .5 ? H.w : H.l, q.x + Math.cos(b) * R, q.y + 24 + Math.sin(b) * R * .42, 4, 2); }
+    if (k < .3) for (let i = 0; i < 12; i++) { const b = i * .524 + q.a, len = (i % 2 ? 24 : 42) * (1 - k * 1.6); for (let v = 10 + k * 60; v < len + k * 60; v += 2) dot(g, v < 26 + k * 60 ? H.w : H.l, q.x + Math.cos(b) * v, q.y + Math.sin(b) * v * .8, v < 26 + k * 60 ? 4 : 2, v < 26 + k * 60 ? 4 : 2); }
     for (const side of [-1, 1]) {
-      const set = new Map(), R = 16 + 34 * Math.sqrt(k), thick = 7 * (1 - k) + 1;
+      const set = new Map(), R = 12 + 24 * Math.sqrt(k), thick = 5 * (1 - k) + 1;
       for (let u = 0; u <= 1; u += .03) { const a = q.a + side * (.25 + u * 1.7); fill(set, q.x + Math.cos(a) * R, q.y + Math.sin(a) * R * .85, thick * Math.sin(.4 + u * 2.3)); }
       for (let i = 0; i < 5; i++) { const a = q.a + side * (.4 + i * .34), len = (12 + rnd(i + side) * 10) * Math.min(1, k * 3); for (let v = 0; v <= len; v += 2) { const b = a + side * v * .012; fill(set, q.x + Math.cos(b) * (R + v), q.y + Math.sin(b) * (R + v) * .85 + k * k * v * 1.4, (v > len - 3 ? 4 : 2) * (1 - k * .6)); } }
       gloss(g, set);
@@ -229,10 +229,10 @@
     for (let i = 0; i <= N; i++) {
       // it corkscrews out of the arm: the coil is wide while it flies and pulls straight as it bites
       const f = i / N, wave = Math.sin(f * 9 - t * 17) * (10 + 16 * (1 - k)) * Math.sin(f * Math.PI), rise = 20 * Math.sin(f * Math.PI * .85) * Math.abs(c);
-      pts.push([x0 + (ex - x0) * f + px * wave + flank * Math.min(1, f * 5) * (1 - f * .6), y0 + (ey - y0) * f + py * wave * .8 - rise, f < .22 ? 6 + f * 40 : 15 - (f - .22) * 4]);
+      pts.push([x0 + (ex - x0) * f + px * wave + flank * Math.min(1, f * 5) * (1 - f * .6), y0 + (ey - y0) * f + py * wave * .8 - rise, f < .22 ? 5 + f * 24 : 10 - (f - .22) * 2.5]);
     }
     const [hx, hy] = pts[N], [bx, by] = pts[N - 1], turn = Math.atan2(hy - by, hx - bx), a = Math.cos(q.a - turn) > .85 ? turn : q.a;
-    return { pts, t, k, gone, a, x: hx, y: hy, big: Math.round(58 + 30 * Math.min(1, t / .14)), gape: t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2 };
+    return { pts, t, k, gone, a, x: hx, y: hy, big: Math.round(42 + 18 * Math.min(1, t / .14)), gape: t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2 };
   }
   // where a point of the head picture lands on screen
   function spot(x, y, a, big, lx, ly) { const fy = Math.cos(a) < -.01 ? -ly : ly, k = big / 50; return [x + (lx * Math.cos(a) - fy * Math.sin(a)) * k, y + (lx * Math.sin(a) + fy * Math.cos(a)) * k]; }
@@ -302,8 +302,8 @@
       if (t >= m.wu) return;
       for (let i = 0; i < 40; i++) { const b = rnd(i * 2.3) * 6.283 + t * 7, d = (1 - ((t * 2.6 + rnd(i * 7.7)) % 1)) * 46 + 6; dot(g, i % 5 === 0 ? H.w : i % 2 ? H.m : H.l, hx + Math.cos(b) * d, hy + Math.sin(b) * d * .7, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
       if (k > .3) {
-        const u = (k - .3) / .7, size = Math.round(24 + 40 * u), out = 8 + size, side = (hx < X - 1 ? -1 : 1) * 26 * sn * sn * u, x = hx + c * out + side, y = hy + sn * out - 6 * u * Math.abs(c);
-        neck(g, [[hx, hy, 6], [(hx + x) / 2 - sn * Math.sin(t * 20) * 5, (hy + y) / 2 + c * Math.sin(t * 20) * 5, 8], [x, y, 6 + 6 * u]], t, 0);
+        const u = (k - .3) / .7, size = Math.round(18 + 24 * u), out = 8 + size, side = (hx < X - 1 ? -1 : 1) * 26 * sn * sn * u, x = hx + c * out + side, y = hy + sn * out - 6 * u * Math.abs(c);
+        neck(g, [[hx, hy, 6], [(hx + x) / 2 - sn * Math.sin(t * 20) * 5, (hy + y) / 2 + c * Math.sin(t * 20) * 5, 6], [x, y, 5 + 4 * u]], t, 0);
         face(g, x, y, Math.atan2(sn, c), k > .75 ? 2 : 1, size, t);
       }
     };
