@@ -194,53 +194,93 @@
     }
   }
 
-  // the big pieces, only for the great arm: armour plate, great cog, thick pipe, girder, drum, hook
-  const BIG = [
-    ['.IIIIIi.', 'IiiiiiId', 'IirIIiid', 'iiiiiiid', 'iibiibid', '.ddddrd.'],
-    ['...ii....', '.i.iI.i..', '.iIIIIi..', '.IIiiiid.', 'iIi..iiid', 'iIi..iiid', '.Iiiiidd.', '.iiiddd..', '.d.id.d..'],
-    ['.IIIIIIIIi.', 'bIiiiiiiiib', 'bIiiiriiiib', 'biiiiiiiiib', '.dddddddd..'],
-    ['rrrrrrrrrrrr', '..rR..rR..R.', '..R.rR..rR..', 'rrrrrrrrrrrR'],
-    ['.IIIIi.', 'bbbbbbb', 'IiiiiiR', 'Iiriiid', 'bbbbbbb', '.ddddd.'],
-    ['..IIii..', '.Ii..id.', '.Ii..id.', '.....id.', '....iid.', '..iidd..'],
-  ];
-  const big = (n, up) => { const i = n % BIG.length; return pic(BIG[i], 'B' + i, false, up && (i === 2 || i === 3) ? 'up' : null); };
-  // where each piece of the arm belongs: [big or small, which, how far along the arm (0 shoulder - 1 wrist), to the side, past the wrist]. The last ones make the fist, with four knuckles in front
-  const ARM = [
-    [1, 0, .04, 0, 0], [0, 2, .14, -9, 0], [0, 4, .14, 9, 0], [1, 2, .26, -2, 0], [1, 3, .46, 3, 0], [0, 1, .42, -10, 0], [1, 4, .66, -2, 0], [0, 3, .6, 10, 0], [1, 2, .84, 3, 0], [0, 0, .82, -10, 0],
-    [1, 1, 1, 0, 4], [1, 0, 1, -13, 11], [1, 4, 1, 12, 10], [1, 0, 1, 0, 18], [0, 0, 1, -19, 24], [0, 0, 1, -7, 29], [0, 0, 1, 6, 29], [0, 0, 1, 18, 23], [1, 5, 1, 19, 2],
-  ];
+  // ================= the great arm: one machine made of ship's scrap, each part drawn clean =================
+  // [light, middle, shade, edge] of each material
+  const STEEL = ['#f4f7fa', '#c3ccd9', '#8f9aad', '#4c566b'], IRON = ['#a7b1c2', '#727d92', '#515a6f', '#2b3145'], BRASS = ['#ffe79a', '#e8bc48', '#b07e1c', '#704c0a'], WOOD = ['#d59a5c', '#a96c36', '#7c4a22', '#48280f'], GLASS = ['#d4fff6', '#3fd8c8', '#1f9486', '#10584f'];
+  // shapes, in the arm's own measure: u = art pixels from the shoulder toward the fist, v = across it (down = positive)
+  const box = (u0, u1, v0, v1, r = 2) => ({ b: [u0, u1, v0, v1], in: (u, v) => { if (u < u0 || u > u1 || v < v0 || v > v1) return false; const du = max(u0 + r - u, u - (u1 - r), 0), dv = max(v0 + r - v, v - (v1 - r), 0); return du * du + dv * dv <= r * r + .3; } });
+  const disc = (cu, cv, r, hole = 0) => ({ b: [cu - r, cu + r, cv - r, cv + r], in: (u, v) => { const d = hypot(u - cu, v - cv); return d <= r && d >= hole; } });
+  const tube = (pts, r) => { const us = pts.map((q) => q[0]), vs = pts.map((q) => q[1]); return { b: [min(...us) - r, max(...us) + r, min(...vs) - r, max(...vs) + r], in: (u, v) => pts.some((q, i) => { if (!i) return false; const o = pts[i - 1], du = q[0] - o[0], dv = q[1] - o[1], k = clamp(((u - o[0]) * du + (v - o[1]) * dv) / (du * du + dv * dv || 1), 0, 1); return hypot(u - o[0] - du * k, v - o[1] - dv * k) <= r; }) }; };
+  // any outline with straight sides
+  const poly = (pts) => { const us = pts.map((q) => q[0]), vs = pts.map((q) => q[1]); return { b: [min(...us), max(...us), min(...vs), max(...vs)], in: (u, v) => { let odd = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const q = pts[i], o = pts[j]; if ((q[1] > v) !== (o[1] > v) && u < (o[0] - q[0]) * (v - q[1]) / (o[1] - q[1]) + q[0]) odd = !odd; } return odd; } }; };
+  // the parts for a wrist L art pixels from the shoulder, from the farthest to the nearest. Each one is [shape, material, details].
+  // It has to read as an arm: a small shoulder, a thin upper arm of open rods, an elbow, a forearm that widens to the wrist, a closed fist
+  function machine(L) {
+    const E = max(10, round(L * .37)), P = [], add = (...q) => P.push(q), W = L - E;
+    // upper arm: two polished rods with daylight between them
+    for (const v of [-5, 2]) add(box(2, E, v, v + 3, 1), STEEL);
+    // a hose arching from the shoulder down into the forearm
+    add(tube([[0, -8], [E * .45, -13], [E + 2, -13], [E + W * .4, -8]], 1.7), IRON);
+    // shoulder: a capstan drum with one brass hoop
+    add(box(-6, 5, -9, 9, 5), STEEL, [[box(-2, 1, -9, 9, 0), BRASS]]);
+    // elbow: one brass cog, solid, with clean teeth
+    add({ b: [E - 8, E + 8, -8, 8], in: (u, v) => { const du = u - E, d = hypot(du, v); return d <= 5.6 || (d <= 8 && cos(Math.atan2(v, du) * 8) > .25); } }, BRASS, [[disc(E, 0, 3.6), IRON], [disc(E, 0, 1.4), STEEL]]);
+    // forearm: one great ship's cannon, narrow at the elbow and wide at the wrist, with two hoops and a porthole that glows
+    add(poly([[E + 4, -6], [E + W * .45, -8], [L - 1, -11], [L - 1, 11], [E + W * .45, 8], [E + 4, 6]]), IRON, [[box(E + 6, E + 8.5, -12, 12, 0), BRASS], [box(L - 6, L - 3.5, -12, 12, 0), BRASS]]);
+    // an armour plate along the top of it
+    add(poly([[E + 9, -10], [L - 7, -13], [L - 6, -5], [E + 9, -3]]), STEEL, [[disc(E + 12, -6.5, 1), BRASS], [disc(L - 9, -8, 1), BRASS]]);
+    if (W > 16) add(disc(E + W * .5, 2, 4.2), BRASS, [[disc(E + W * .5, 2, 2.6), GLASS]]);
+    // wrist collar
+    add(box(L - 2, L + 2, -11, 11, 2), BRASS);
+    // the back of the hand, with a pressure gauge
+    add(box(L + 2, L + 12, -13, 13, 3), STEEL, [[disc(L + 6.5, -4, 3.6), IRON], [disc(L + 6.5, -4, 2.4), ['#ffffff', '#eef2f6', '#dbe2ea', '#4c566b']], [tube([[L + 6.5, -4], [L + 8, -5.5]], .6), ['#c0392b', '#c0392b', '#c0392b', '#7a1e1a']]]);
+    // four knuckles closed tight, each finger curled under
+    for (const v of [-15, -8, -1, 6]) add(box(L + 10, L + 19, v, v + 8, 3.5), STEEL, [[box(L + 15, L + 19, v, v + 8, 0), IRON]]);
+    // the thumb, folded across the front
+    add(tube([[L + 3, 10], [L + 10, 11], [L + 15, 6]], 3.6), STEEL, [[disc(L + 10, 11, 1.2), BRASS]]);
+    return P;
+  }
+  // one part painted on pixels of 2 x 2 at this angle: no finished picture is ever turned. Every part has its own edge, a darker shade of what it closes
+  const PARTS = new Map();
+  function paintPart(L, i, k) {
+    const id = L + '|' + i + '|' + k; let q = PARTS.get(id); if (q) return q; if (PARTS.size > 2500) PARTS.clear();
+    const [shape, mat, details] = machine(L)[i], a = k / 32 * PI * 2, c = cos(a), sn = sin(a), flip = c < -.01 ? -1 : 1, [u0, u1, v0, v1] = shape.b;
+    const corners = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => [u * c - v * flip * sn, u * sn + v * flip * c]);
+    const x0 = floor(min(...corners.map((q) => q[0]))) - 1, y0 = floor(min(...corners.map((q) => q[1]))) - 1, w = Math.ceil(max(...corners.map((q) => q[0]))) - x0 + 2, h = Math.ceil(max(...corners.map((q) => q[1]))) - y0 + 2;
+    const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const g = cv.getContext('2d');
+    const local = (x, y) => { const X = x0 + x + .5, Y = y0 + y + .5; return [X * c + Y * sn, (-X * sn + Y * c) * flip]; }, inside = (x, y) => shape.in(...local(x, y));
+    const tone = (M, sh, u, v) => { const t = (v - sh.b[2]) / (sh.b[3] - sh.b[2] || 1); return t < .2 ? M[0] : t < .66 ? M[1] : M[2]; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      const [u, v] = local(x, y); let col = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1) ? mat[3] : tone(mat, shape, u, v);
+      if (col !== mat[3] && details) for (const [d, M] of details) if (d.in(u, v)) col = [[1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].every(([a1, b1]) => d.in(u + a1, v + b1)) || d.b[1] - d.b[0] < 2.5 ? tone(M, d, u, v) : M[3];
+      g.fillStyle = col; g.fillRect(x * 2, y * 2, 2, 2);
+    }
+    q = { cv, x: x0 * 2, y: y0 * 2, mid: [((u0 + u1) / 2 * c - (v0 + v1) / 2 * flip * sn) * 2, ((u0 + u1) / 2 * sn + (v0 + v1) / 2 * flip * c) * 2] }; PARTS.set(id, q); return q;
+  }
+  const ARMLEN = { back: 20, out: 42, home: 24 };
   function arm(g, M, now) {
-    const z = M.z, c = cos(z.a), sn = sin(z.a), flat = Math.abs(c) >= Math.abs(sn), t = z.t - z.wu;
+    const z = M.z, k = ((round(z.a / (PI * 2) * 32) % 32) + 32) % 32, a = k / 32 * PI * 2, c = cos(a), sn = sin(a), t = z.t - z.wu;
     const fall = M.drop ? clamp((now - M.drop) / FALL, 0, 1) : clamp((t - z.act - z.rec * .15) / (z.rec * .75), 0, 1);
     if (fall >= 1) return;
-    // how far the wrist is from the shoulder: drawn back while it is built, shot out, held, then hauled in
-    const L = t < 0 ? 18 : t < GIB.out ? 18 + (GIB.reach - 36) * min(1, floor(t / GIB.out * 4 + 1) / 4) : t < GIB.yank ? GIB.reach - 18 : max(34, GIB.reach - 18 - floor((t - GIB.yank) / .03) * 14);
-    const bx = M.x + (t < 0 ? -c * 10 : c * 6) - sn * 4, by = M.y - 24 + (t < 0 ? -sn * 7 : sn * 4);
-    const build = floor(clamp(z.t / z.wu, 0, 1) * 8) / 8, f = floor(Math.min(1, fall) * 6) / 6, step = floor(now / 90);
-    // what is behind goes down first
-    const order = ARM.map((q, i) => { const d = q[2] * L + q[4]; return { q, i, x: bx + c * d - sn * q[3] * .9, y: by + sn * d * .9 + c * q[3] * .9 }; }).sort((a, b) => a.y - b.y || a.i - b.i);
-    for (const { q, i, x: tx, y: ty } of order) {
-      let x = tx + ((step + i) % 5 === 0 ? 2 : 0), y = ty + ((step + i * 2) % 5 === 0 ? -2 : 0);
-      const picture = () => (q[0] ? big(q[1], !flat) : bit(q[1], !flat));
+    // the wrist, in art pixels from the shoulder: drawn back while it is built, shot out in four drawings, held, hauled in
+    const L = t < 0 ? ARMLEN.back : t < GIB.out ? ARMLEN.back + floor(t / GIB.out * 4 + 1) / 4 * (ARMLEN.out + 2 - ARMLEN.back) | 0 : t < GIB.yank ? ARMLEN.out : max(ARMLEN.home, ARMLEN.out - floor((t - GIB.yank) / .03 + 1) * 5);
+    const bx = ev(M.x + (t < 0 ? -c * 8 : c * 4)), by = ev(M.y - 24 + (t < 0 ? -sn * 6 : sn * 4));
+    const build = floor(clamp(z.t / z.wu, 0, 1) * 8) / 8, f = floor(min(1, fall) * 6) / 6, n = machine(L).length, step = floor(now / 90);
+    // the order in which the parts click into place: from the shoulder outward
+    const P = machine(L), rank = P.map((q, i) => [q[0].b[0] + q[0].b[1], i]).sort((x, y) => x[0] - y[0]).reduce((o, q, j) => (o[q[1]] = j, o), []);
+    for (let i = 0; i < n; i++) {
+      const q = paintPart(L, i, k); let x = bx + q.x, y = by + q.y;
       if (t < 0) {
-        // from the ground around, and from the crates and barrels near by: the arm fills from the shoulder outward
-        const late = i / ARM.length * .55, u = clamp((build - late) / .4, 0, 1);
-        const src = M.metal && M.metal.length && i % 3 === 0 ? M.metal[i % M.metal.length] : null, a0 = rnd(i + 5) * PI * 2, r0 = 34 + 30 * rnd(i + 45);
-        const x0 = src ? src[0] : M.x + cos(a0) * r0, y0 = src ? src[1] : M.y + sin(a0) * r0 * .45 + 2;
-        if (u <= 0) { if (build > late - .3) { g.fillStyle = INK.d; g.fillRect(ev(x0) - 2, ev(y0), 6, 2); g.fillStyle = INK.t; g.fillRect(ev(x0), ev(y0) - 2 - ((step + i) % 2) * 2, 2, 2); } continue; }
-        if (u < 1) { const e = u * u; const X = x0 + (x - x0) * e, Y = y0 + (y - y0) * e - sin(u * PI) * 16; thread(g, X, Y, x, y, step + i); x = X; y = Y; }
-        put(g, picture(), x, y); if (u >= 1 && build - late < .52) spark(g, x, y, 4);
+        const late = rank[i] / n * .6, u = clamp((build - late) / .38, 0, 1); if (u <= 0) continue;
+        if (u < 1) {
+          // out of the ground, or off a crate or barrel near by
+          const tx = bx + q.mid[0], ty = by + q.mid[1], src = M.metal && M.metal.length && i % 3 === 0 ? M.metal[i % M.metal.length] : null, a0 = rnd(i + 5) * PI * 2;
+          const x0 = src ? src[0] : M.x + cos(a0) * 46, y0 = src ? src[1] : M.y + sin(a0) * 20 + 4, e = u * u, X = x0 + (tx - x0) * e, Y = y0 + (ty - y0) * e - sin(u * PI) * 14;
+          thread(g, X, Y, tx, ty, step + i); x += ev(X - tx); y += ev(Y - ty);
+        }
+        g.drawImage(q.cv, x, y); if (u >= 1 && build - late < .5) spark(g, bx + q.mid[0], by + q.mid[1], 4);
         continue;
       }
-      if (f > 0) { const floorY = M.y + sn * (q[2] * L) + (rnd(i) - .5) * 14; x += (rnd(i + 9) - .5) * 26 * f; y = min(max(floorY, y), y + (floorY - y) * f * f * 1.3); if (f > .6 && (i + floor(now / 50)) % 2) continue; }
-      put(g, picture(), x, y);
+      if (f > 0) { x += ev((rnd(i + 9) - .5) * 34 * f); y += ev(f * f * (M.y + sn * L * 2 - (by + q.mid[1])) - sin(f * PI) * 8 * rnd(i)); if (f > .6 && (i + floor(now / 50)) % 2) continue; }
+      g.drawImage(q.cv, x, y);
     }
     if (t < 0 || M.drop) return;
-    const hx = bx + c * (L + 16), hy = by + sn * (L + 16) * .9, d = floor(t / .045);
+    const tip = (L + 18) * 2, hx = bx + c * tip, hy = by + sn * tip, d = floor(t / .045);
     // streaks behind the fist as it goes, a star and a ring of dust where it arrives, lines of pull on the way back
-    if (d < 4) { g.fillStyle = d < 2 ? INK.I : INK.i; for (let k = -2; k <= 2; k++) for (let j = 0; j < 12 - d * 2; j++) g.fillRect(ev(bx + c * (L - 20 - j * 4) - sn * k * 11), ev(by + sn * (L - 20 - j * 4) + c * k * 11), 2, 2); }
-    if (t >= GIB.out * .7 && t < GIB.yank + .05) { spark(g, hx + c * 14, hy + sn * 14, 16 - (d % 3) * 4); const R0 = 10 + d * 6; for (let i = 0; i < 20; i++) { const b = i / 20 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(hx + cos(b) * R0), ev(M.y + sn * L + sin(b) * R0 * .5), 4, 4); } }
-    if (t >= GIB.yank && t < z.act + .08) for (let k = -1; k <= 1; k++) thread(g, hx - sn * k * 20, hy + c * k * 20, bx, by, step + k + 3);
+    if (d < 4) { g.fillStyle = d < 2 ? INK.I : INK.i; for (const k2 of [-1, 1]) for (let j = 0; j < 14 - d * 3; j++) g.fillRect(ev(hx - c * (40 + j * 5) - sn * k2 * 30), ev(hy - sn * (40 + j * 5) + c * k2 * 30), 4, 2); }
+    if (t >= GIB.out * .7 && t < GIB.yank + .05) { spark(g, hx + c * 8, hy + sn * 8, 16 - (d % 3) * 4); const R0 = 14 + d * 6; for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(hx + cos(b) * R0), ev(M.y + sn * tip + sin(b) * R0 * .5), 4, 2); } }
+    if (t >= GIB.yank && t < z.act + .08) for (const k2 of [-1, 1]) thread(g, hx - sn * k2 * 26, hy + c * k2 * 26, bx, by, step + k2 + 3);
   }
 
   // the pieces come out of the ground around the feet and fly to their place: nine drawings
