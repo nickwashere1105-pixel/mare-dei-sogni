@@ -34,6 +34,15 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check(weapon + ': the lash tugs and the last one throws', marks.has('ab_tug') && marks.has('ab_up'), [...marks].join());
     await run(3000); check(weapon + ': nothing stays on the enemy', await ev(() => !window.__game.enemies[0].marks));
   }
+  for (const [name, dx, kind] of [['marine-sized', 120, 'scamp'], ['brute', 90, 'brute']]) {
+    await run(9000);
+    await ev(([dx, kind, home]) => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.x = home[0]; p.y = home[1]; p.face = 0; p.state = 'move'; p.move = null; p.st = p.maxSt; p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn(kind, p.x + dx, p.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0 }; e.hp = e.maxHp = 9000; }, [dx, kind, home]);
+    await run(100); await page.keyboard.down('KeyZ'); await run(60); await page.keyboard.up('KeyZ');
+    const marks = new Set(); let closest = 999;
+    for (let t = 0; t < 1600; t += 50) { await run(50); const q = await ev(() => { const G = window.__game, e = G.enemies[0]; return [Object.keys(e.marks || {}), e.x - G.player.x]; }); q[0].forEach((k) => marks.add(k)); if (q[0].includes('ab_held')) closest = Math.min(closest, q[1]); }
+    const q = await ev(() => ({ hp: window.__game.enemies[0].hp, cd: window.__game.player.fcd[0] }));
+    check(`Z on a ${name}: held, dragged in, hurt, cooling down`, marks.has('ab_held') && closest < dx - 30 && q.hp < 9000 && q.cd > 1, JSON.stringify([[...marks], closest, q]));
+  }
   check('no page errors', !errors.length, errors.join(' | '));
   console.log(`${passed} passed, ${failed} failed`); await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })();

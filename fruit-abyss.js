@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Abyss Abyss Fruit, a darkness of our own that takes things in. Everything of this fruit goes in this file (and in files whose names begin with fruit-abyss-), through FRUITKIT.add: see docs/fruits/abyss.md
-// Built one move at a time, each one shown to Nick before the next. So far: the basic attack, four hits.
+// Built one move at a time, each one shown to Nick before the next. So far: the basic attack, four hits, and Z (Void Grip).
 // 1 = a dark-wrapped blow from above · 2 = the same back the other way · 3 = a black lash that tugs them in · 4 = the ground turns into a hole and a great black one opens over it
 // No weapon of its own: the strike is made with whatever is in the hand, or with the bare hand. Rules first, drawing below.
 'use strict';
@@ -19,22 +19,48 @@
     if (n === 3) { mv.m = max(CFG.last, base.m || 1); mv.stag = (base.stag || 0) + CFG.lastStag; mv.arc = CFG.lastArc; mv.sweep = 0; mv.range = max(CFG.lastReach, mv.range || p.wb.range || 0); mv.knock = 1; delete mv.radius; delete mv.hits; }
     return { cast: 'ab_m' + (n + 1), mv, atk: p.wb.atk };
   }
+  // ---------- Z, Void Grip: a hole opens in your palm, drags one enemy into your hand, and you crush them ----------
+  // reach, arc = who can be taken · drag = most pixels dragged · near = where they stop · pull = seconds on the way · crush = seconds after the wind-up when the blow comes · held = how long they cannot act · first = the share of the damage that takes hold
+  const Z = { wu: .34, act: .55, rec: .38, reach: 140, arc: 120, drag: 120, near: 22, pull: .26, crush: .4, held: 1, first: .15 };
+  const HOLDS = new WeakMap(); // the move -> who it has
+  const still = (t) => t.def && (t.def.figure || t.def.king); // nothing drags or lifts the Admiral or a Sea King
+  function pick(p, W) {
+    const ok = (t) => { const d = hypot(t.x - p.x, t.y - p.y); let a = Math.atan2(t.y - p.y, t.x - p.x) - p.face; a = Math.atan2(sin(a), cos(a)); return d < Z.reach + t.r && (abs(a) < Z.arc * PI / 360 || d < 30); };
+    const L = W.targets(); if (p.lock && L.includes(p.lock) && ok(p.lock)) return p.lock;
+    return L.filter(ok).sort((a, b) => hypot(a.x - p.x, a.y - p.y) - hypot(b.x - p.x, b.y - p.y))[0] || null;
+  }
+  function grip(p, m, dt, W) {
+    if (p.t < m.wu) return;
+    if (!m.sent) {
+      m.sent = 1; const t = pick(p, W); HOLDS.set(m, t);
+      if (t) { p.face = Math.atan2(t.y - p.y, t.x - p.x); W.damage(t, { ...m, m: Z.first, stag: 0, knock: 1, zg: 1 }, p.face); }
+    }
+    const t = HOLDS.get(m); // m.x = where they are from the pirate: friends draw from it
+    m.x = t && t.alive ? [round(t.x - p.x), round(t.y - p.y)] : m.x || [round(cos(p.face) * 80), round(sin(p.face) * 60)];
+    if (!m.done && p.t >= m.wu + Z.crush) { m.done = 1; if (t && t.alive) W.damage(t, { ...m, m: 1 - Z.first, knock: 70, zg: 2 }, Math.atan2(t.y - p.y, t.x - p.x)); }
+  }
+
   function hit(t, m, ang, dmg, W) {
+    if (m.zg) {
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zg === 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      const d = hypot(t.x - W.player.x, t.y - W.player.y), pull = round(clamp(d - Z.near, 0, Z.drag) * (t.def && t.def.weak ? 1 : .5));
+      return { k: 'ab_held', time: Z.held, v: pull * 100 + round((ang + PI * 2) % (PI * 2) * 100) / 100, ...more };
+    }
     if (!m.ab) return;
     // a status replaces the burn of a lit back (Lunarians): keep it, and let the mark last as long as the fire
     const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {}, time = burn ? CFG.burning : CFG.mark;
-    const still = t.def && (t.def.figure || t.def.king); // nothing drags or lifts the Admiral or a Sea King
-    if (m.ab === 3 && !still) { // v = pixels to drag x 100 + the angle the blow went (0 to 2 pi)
+    if (m.ab === 3 && !still(t)) { // v = pixels to drag x 100 + the angle the blow went (0 to 2 pi)
       const d = hypot(t.x - W.player.x, t.y - W.player.y), pull = round(clamp(d - CFG.near, 0, CFG.tug) * (t.def && t.def.weak ? 1 : .5));
       return { k: 'ab_tug', time, v: pull * 100 + round((ang + PI * 2) % (PI * 2) * 100) / 100, ...more };
     }
-    if (m.ab === 4 && !still) { const d = burn ? CFG.burning : CFG.up; return { k: 'ab_up', time: d, v: d, ...more }; }
+    if (m.ab === 4 && !still(t)) { const d = burn ? CFG.burning : CFG.up; return { k: 'ab_up', time: d, v: d, ...more }; }
     return { k: 'ab_dim', time, v: time, ...more };
   }
   // only the machine that runs the enemies moves them
-  function tugged(W, e, dt, mark) {
+  function tugged(W, e, dt, mark, over = CFG.drag) {
     const px = Math.floor(mark.v / 100), a = mark.v % 100, left = px - (mark.gone || 0); if (left <= 0 || !W.movable(e)) return;
-    const step = min(left, px / CFG.drag * dt), x = e.x - cos(a) * step, y = e.y - sin(a) * step; mark.gone = (mark.gone || 0) + step;
+    const step = min(left, px / over * dt), x = e.x - cos(a) * step, y = e.y - sin(a) * step; mark.gone = (mark.gone || 0) + step;
     if (W.walkable(x, y) && W.clear(e.x, e.y, x, y) && !W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + (e.r || 6))) { e.x = x; e.y = y; }
   }
   // drawn up into the hole, dropped, settles. Even steps and no turning in the air, so the big pixels stay sharp
@@ -101,15 +127,33 @@
     hole(g, ex, ey, 5, q.u, 18, 6);
   }
 
+  // --- Z: a thick rope of black from the palm to whoever it has, a hole at each end ---
+  function rope(g, x0, y0, x1, y1, reach, t) {
+    const n = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / n, ny = (x1 - x0) / n;
+    for (const [off, r0, phase] of [[1, 5, 0], [-1, 3, 2]]) { // two strands twisting round each other
+      const P = []; for (let i = 0; i <= 20; i++) { const v = i / 20 * reach, w = sin(v * 11 - t * 22 + phase) * 7 * sin(min(1, i / 20) * PI) * off; P.push([x0 + (x1 - x0) * v + nx * w, y0 + (y1 - y0) * v + ny * w, max(4, round(r0 * (1 - .4 * sin(i / 20 * PI))))]); }
+      ink(g, dense(P));
+    }
+  }
+  const palm = (p) => [p.x + cos(p.face) * 18, p.y - 26 + sin(p.face) * 12];
+  function grasp(g, p, front) { // the rope and the far hole lie behind the bodies, so whoever is held is seen; the hole in the palm is in front
+    const m = p.move, t = p.t, [x, y] = palm(p), after = t - m.wu;
+    if (after < 0) { if (!front) return; const k = t / m.wu; hole(g, x, y, round(3 + 9 * k), t * 2, 20 + 26 * k, 10); return; }
+    const to = m.x ? [p.x + m.x[0], p.y + m.x[1] - 24] : [x + cos(p.face) * 60, y + sin(p.face) * 45];
+    if (after < Z.crush) { const out = min(1, after / .08); if (front) { hole(g, x, y, 7, t * 2, 20, 7); return; } rope(g, x, y, to[0], to[1], out, t); hole(g, x + (to[0] - x) * out, y + (to[1] - y) * out, round(11 + 3 * sin(t * 30)), t * 2.4, 30, 10); debris(g, to[0], to[1], t, 34, .8); }
+    else if (front && after < Z.crush + .12) hole(g, x, y, round(9 * (1 - (after - Z.crush) / .12)), t * 2, 22, 6);
+  }
+  const grips = (W) => [W.player, ...W.mates.values()].filter((p) => p.state === 'attack' && p.move && p.move.clip === 'cast:ab_z' && !p.away);
+
   // --- where a blow lands: a black hole opens on them, drinks, and shuts to nothing. Nothing flies out ---
   const LAND = [];
   const swell = (t, grow, shut, end) => (t < grow ? sin(t / grow * PI / 2) : t < shut ? 1 + .08 * sin(t * 40) : max(0, 1 - ((t - shut) / (end - shut)) ** 2));
   // thin lines that snap into the point where the hole shut
   const snap = (g, x, y, u, n, R, sd) => { for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + sd, far = R * (1 - u), len = R * .6 * (1 - u) + 4; for (let d = far; d < far + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d, 1, 1); } };
   function swallow(g, L) {
-    const t = L.t, [x, y] = [L.x, L.y - 24], k = swell(t, .09, .26, .38);
-    if (k > 0) hole(g, x, y, round(13 * k), t * 1.6 + L.sd, 16 + 20 * k, 10);
-    else if (t < .5) snap(g, x, y, (t - .38) / .12, 8, 26, L.sd);
+    const t = L.t, [x, y] = [L.x, L.y - 24], big = L.n === 5, k = swell(t, .09, .26, .38);
+    if (k > 0) hole(g, x, y, round((big ? 20 : 13) * k), t * 1.6 + L.sd, 16 + (big ? 40 : 20) * k, big ? 16 : 10);
+    else if (t < .5) snap(g, x, y, (t - .38) / .12, big ? 14 : 8, big ? 48 : 26, L.sd);
   }
   // --- the fourth hit: the ground turns into a hole, and a great black one opens over it ---
   const RX = 40, RY = 20, LIFE4 = 1.3, SHUT = .72, GONE = .95;
@@ -167,23 +211,30 @@
       else { W.noise(.14, .14, 340); W.tone(q.n === 1 ? 110 : 140, .24, 'sine', .15, -60); W.tone(420, .12, 'sawtooth', .03, -320); W.shake(2); }
     }
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.abLanded = 0;
+    // Z: heard when the hole opens, seen and heard again when it crushes
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_z' && !p.away ? p.move : null, at = !m ? 0 : p.t >= m.wu + Z.crush ? 2 : p.t >= m.wu ? 1 : 0, was = p.abGrip || 0; p.abGrip = at; if (at <= was) continue;
+      const near = hypot(p.x - W.player.x, p.y - W.player.y) < 320; if (!near) continue;
+      if (at === 1) { W.noise(.4, .14, 500); W.tone(300, .35, 'sawtooth', .05, -260); W.tone(55, .5, 'sine', .18, 20); }
+      else if (m.x) { LAND.push({ x: p.x + m.x[0], y: p.y + m.x[1], n: 5, t: 0, life: .5, sd: Math.random() * 9 }); W.noise(.4, .22, 160); W.noise(.2, .12, 1800); W.tone(46, .6, 'sine', .24, -18); W.shake(6); if (p === W.player) W.freeze(.07); }
+    }
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   // below the bodies: the hole in the ground
   function under(g, now, W) {
-    const L = blows(W); if (!L.length && !LAND.length) return;
-    paint(g, (P) => { for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
+    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length) return;
+    paint(g, (P) => { for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
-    const L = blows(W); if (!L.length && !LAND.length) return;
-    paint(g, (P) => { for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length) return;
+    paint(g, (P) => { for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
   const reset = () => {}, leave = () => { LAND.length = 0; };
 
   K.add({
     id: 'abyss',
-    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 })], passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -191,11 +242,16 @@
       ab_m2: [[0, {}], [.3, { r: [-3, 5], l: [4, 4], ang: 140, lean: -2, crouch: 3, wide: 3 }], [.66, { r: [-9, 2], l: [8, 1], ang: 186, lean: -5, crouch: 4, wide: 4 }], [.86, { r: [0, 7], l: [3, 3], ang: 95, lean: 0, crouch: 4, wide: 5 }], [1, { r: [12, 1], l: [-5, 3], ang: 0, lean: 5, crouch: 3, wide: 5 }], [1.35, { r: [11, -6], l: [-7, 3], ang: -50, lean: 6, crouch: 2, wide: 5 }], [2.35, { r: [9, -6], l: [-5, 4], ang: -55, lean: 3, crouch: 2, wide: 4 }], [3, {}]],
       // 3: the lash. sink, hand to the ground, coil, flick, the whole arm out as it flies, haul back, settle
       ab_m3: [[0, {}], [.3, { r: [-3, 7], l: [4, 3], ang: 100, lean: -1, crouch: 5, wide: 4 }], [.66, { r: [-7, 9], l: [8, 1], ang: 120, lean: -3, crouch: 7, wide: 5 }], [.86, { r: [5, 9], l: [2, 3], ang: 40, lean: 4, crouch: 6, wide: 6 }], [1, { r: [15, 4], l: [-6, 3], ang: 5, lean: 8, crouch: 5, wide: 6 }], [1.4, { r: [14, 2], l: [-6, 3], ang: -5, lean: 7, crouch: 4, wide: 6 }], [2.35, { r: [-5, 0], l: [6, 1], ang: -45, lean: -5, crouch: 3, wide: 4 }], [3, {}]],
+      // Z: the open palm goes out, held as the hole grows, out as it takes hold, hauled back to the hip, cocked, driven in, held, stance
+      ab_z: [[0, {}], [.4, { r: [6, -2], l: [-2, 4], ang: -10, lean: 1, crouch: 3, wide: 4 }], [1, { r: [15, -3], l: [-6, 3], ang: -5, lean: 5, crouch: 3, wide: 6 }], [1.45, { r: [4, 1], l: [-3, 3], ang: 0, lean: -3, crouch: 4, wide: 6 }], [1.6, { r: [-5, 2], l: [8, 1], ang: -20, lean: -5, crouch: 5, wide: 6 }], [1.73, { r: [15, 1], l: [-7, 4], ang: 0, lean: 8, crouch: 4, wide: 7 }], [2.4, { r: [12, 3], l: [-5, 4], ang: 15, lean: 5, crouch: 4, wide: 5 }], [3, {}]],
       // 4: both arms rise slowly over the head, a little hop, and everything comes down as the wind-up ends
       ab_m4: [[0, {}], [.25, { r: [0, 0], l: [2, 0], ang: -60, lean: -1, crouch: 4, wide: 4 }], [.6, { r: [-2, -13], l: [2, -13], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 4 }], [.86, { r: [1, -15], l: [4, -14], ang: -90, lean: -4, crouch: 0, wide: 3, hop: 9 }], [1, { r: [11, 8], l: [6, 8], ang: 70, lean: 7, crouch: 9, wide: 7 }], [1.5, { r: [10, 10], l: [5, 10], ang: 80, lean: 6, crouch: 10, wide: 7 }], [2.45, { r: [7, 6], l: [3, 7], ang: 60, lean: 3, crouch: 5, wide: 5 }], [3, {}]],
     },
-    status: { ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
+    run: { 'cast:ab_z': grip }, cast: () => true, sound: () => true,
+    status: { ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
+      ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
     attack, hit, world, under, over, reset, leave, style: 'Darkness',
-    icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'] },
+    icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'],
+      fruit_abyss_z: ['..kkk....', '.kwwwk...', 'kw...wk..', 'kw...wkkk', 'kw...wk.k', '.kwwwk..k', '..kkk..kk', '.......k.', '......kk.'] },
   });
 })();
