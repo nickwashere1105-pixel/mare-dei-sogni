@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Hana Hana no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-hana-), through FRUITKIT.add: see docs/fruits/hana.md
-// Built so far: the four hits of M1 and the right click. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
+// Built so far: the four hits of M1 and the right click. Then Z, Seis Fleur: Clutch. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
 'use strict';
 (() => {
   const K = window.FRUITKIT;
@@ -9,13 +9,28 @@
   // right click: one slow heavy blow, a pillar of braided arms that shoots up under them
   const HEAVY = { wu: .42, act: .12, rec: .44, m: 2.2, stam: 26, stag: 40, knock: 34, range: 62, arc: 70, lunge: 0 };
   const M1 = [{ wu: .16, act: .08, rec: .26, m: .9, stam: 8, stag: 8, knock: 3, range: 58, arc: 80, lunge: 0 }, { wu: .2, act: .08, rec: .28, m: 1.0, stam: 9, stag: 12, knock: 6, range: 58, arc: 80, lunge: 0 }, { wu: .18, act: .1, rec: .3, m: 1.1, stam: 10, stag: 16, knock: 4, range: 58, arc: 90, lunge: 0 }, { wu: .26, act: .1, rec: .36, m: 1.35, stam: 14, stag: 28, knock: 40, range: 58, arc: 110, lunge: 0, last: true }];
-  const ART = ['arm', 'hook', 'palm', 'clasp', 'braid']; // the picture of each hit, then of the right click (number 4)
-  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana[1-5]$/.test(p.move.clip || '') ? +p.move.clip.slice(-1) - 1 : -1);
+  const ART = ['arm', 'hook', 'palm', 'clasp', 'braid', 'linked']; // the picture of each hit, then of the right click (number 4) and of Z (5)
+  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana([1-5]|_z)$/.test(p.move.clip || '') ? (p.move.clip.slice(-1) === 'z' ? 5 : +p.move.clip.slice(-1) - 1) : -1);
   const casts = { hana1: [[0, {}], [.6, { r: [2, 0], l: [6, 1], lean: -1, crouch: 1, wide: 2 }], [1, { r: [5, -2], l: [7, -1], lean: -1, crouch: 1, wide: 2 }], [1.5, { r: [6, -3], l: [7, -2], wide: 2 }], [2.3, { r: [6, -3], l: [7, -2], wide: 2 }], [3, {}]] };
   casts.hana3 = [[0, {}], [.6, { r: [1, -1], l: [3, -1], lean: -2, crouch: 2, wide: 3 }], [1, { r: [-1, 0], l: [2, 0], lean: -3, crouch: 2, wide: 3 }], [1.25, { r: [10, 1], l: [11, 2], lean: 4, wide: 4 }], [2.3, { r: [10, 2], l: [11, 3], lean: 4, wide: 4 }], [3, {}]];
   casts.hana4 = [[0, {}], [.6, { r: [2, -6], l: [4, -6], lean: -2, crouch: 2, wide: 3 }], [1, { r: [1, -10], l: [3, -10], lean: -3, crouch: 1, wide: 4 }], [1.3, { r: [8, -2], l: [5, -2], lean: 2, crouch: 3, wide: 4 }], [2.4, { r: [8, -1], l: [5, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana5 = [[0, {}], [.55, { r: [3, 2], l: [6, 3], lean: 1, crouch: 2, wide: 3 }], [1, { r: [2, 3], l: [5, 4], lean: 2, crouch: 4, wide: 4 }], [1.2, { r: [4, -11], l: [6, -11], lean: -3, wide: 4 }], [2.3, { r: [4, -10], l: [6, -10], lean: -2, wide: 4 }], [3, {}]];
+  casts.hana_z = [[0, {}], [.6, { r: [-1, -4], l: [8, -4], lean: -1, crouch: 1, wide: 2 }], [1, { r: [-2, -5], l: [9, -5], lean: -1, crouch: 1, wide: 3 }], [1.55, { r: [-2, -5], l: [9, -5], crouch: 1, wide: 3 }], [1.75, { r: [-4, -1], l: [11, -1], lean: 2, crouch: 3, wide: 4 }], [2.3, { r: [-4, -1], l: [11, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana2 = [[0, {}], [.6, { r: [3, -5], l: [5, -4], lean: -2, crouch: 1, wide: 2 }], [1, { r: [2, -8], l: [4, -7], lean: -3, crouch: 1, wide: 3 }], [1.3, { r: [8, 3], l: [9, 4], lean: 3, crouch: 2, wide: 3 }], [2.3, { r: [8, 4], l: [9, 5], lean: 3, crouch: 2, wide: 3 }], [3, {}]];
+  // Z, Seis Fleur: Clutch: six arms bloom round one enemy you can see, hold them, then bend them over and wrench
+  // reach = how far away they may stand · wrench = seconds from the catch to the wrench · grab = the share of the damage and of the posture that the catch takes
+  const Z = { reach: 200, wrench: .35, grab: .2, hold: 1 };
+  function prey(W) {
+    const p = W.player; let best = null, bs = 1e9; const c = Math.cos(p.face), s = Math.sin(p.face);
+    for (const t of W.targets()) { const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy); if (d > Z.reach + (t.r || 6) || !W.clear(p.x, p.y, t.x, t.y)) continue; const score = t === p.lock ? -1 : (dx * c + dy * s) > d * .5 ? d : d + 1000; if (score < bs) { bs = score; best = t; } }
+    return best;
+  }
+  function clutch(p, m, dt, W) {
+    if (p.t < m.wu) { const t = m.prey && m.prey.alive !== false ? m.prey : (m.prey = prey(W)); if (t) { p.hanaAt = [t.x, t.y + 4]; p.face = Math.atan2(t.y - p.y, t.x - p.x); } return; }
+    const t = m.prey; if (!t || t.alive === false) return; const a = Math.atan2(t.y - p.y, t.x - p.x);
+    if (!m.got) { m.got = 1; W.damage(t, { ...m, m: Z.grab, stag: m.stag * Z.grab, knock: .1, grab: 1 }, a); }
+    if (!m.done && p.t >= m.wu + Z.wrench) { m.done = 1; if (Math.hypot(t.x - p.hanaAt[0], t.y + 4 - p.hanaAt[1]) < 34) { W.damage(t, { ...m, m: 1 - Z.grab, stag: m.stag * (1 - Z.grab) }, a); W.shake(5); } } // a captain who broke out and left is not wrenched
+  }
   // where the arm comes out: under the nearest enemy the blow can reach, otherwise a little way ahead
   function spot(p, n, W) {
     let best = null, bd = 1e9; const c = Math.cos(p.face), s = Math.sin(p.face);
@@ -46,6 +61,7 @@
     const k = (t - m.wu - m.act) / m.rec; if (k >= 1) return -1;
     if (n === 1) { if (t < m.wu) return t < m.wu * .3 ? 0 : t < m.wu * .55 ? 1 : 2; if (t < m.wu + m.act) return 3; return k < .4 ? 4 : k < .6 ? 3 : k < .8 ? 2 : 1; }
     if (n === 2) { if (t < m.wu) return t < m.wu * .55 ? 0 : 1; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 2 : 3; return k < .4 ? 4 : k < .65 ? 5 : k < .85 ? 1 : 0; }
+    if (n === 5) { if (t < m.wu) return Math.min(2, Math.floor(t / m.wu * 3)); const q = t - m.wu; if (q < Z.wrench) return 3; if (t < m.wu + m.act) return q < Z.wrench + .06 ? 4 : q < Z.wrench + .14 ? 5 : 6; return k < .25 ? 4 : k < .5 ? 2 : k < .75 ? 1 : 0; }
     if (n === 4) { if (t < m.wu) return t < m.wu * .55 ? 0 : t < m.wu * .8 ? 1 : 2; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 3 : 4; return k < .4 ? 4 : k < .6 ? 5 : k < .8 ? 6 : 7; }
     if (n === 3) { if (t < m.wu) return t < m.wu * .3 ? 0 : t < m.wu * .6 ? 1 : 2; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 3 : 4; return k < .45 ? 5 : k < .65 ? 2 : k < .85 ? 1 : 0; }
     if (t < m.wu) return Math.min(2, Math.floor(t / m.wu * 3)); if (t < m.wu + m.act) return 3; return k < .3 ? 4 : k < .65 ? 5 : 6;
@@ -58,8 +74,8 @@
     g.restore();
   }
   function sounds(p, mine, W) {
-    const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, at = p.t < p.move.wu ? 1 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
-    if (near && at > (p.hanaT || 0)) { if (at === 1) { W.tone(520, .09, 'triangle', .05, 300); W.tone(780, .1, 'triangle', .035, 300, .05); W.noise(.12, .05, 3200); } else { W.noise(.07, .09, 900); W.tone(150, .09, 'square', .05, -60); } p.hanaT = at; }
+    const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, at = p.t < p.move.wu ? 1 : p.move.clip === 'cast:hana_z' && p.t >= p.move.wu + Z.wrench ? 3 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
+    if (near && at > (p.hanaT || 0)) { if (at === 1) { W.tone(520, .09, 'triangle', .05, 300); W.tone(780, .1, 'triangle', .035, 300, .05); W.noise(.12, .05, 3200); } else if (at === 2) { W.noise(.07, .09, 900); W.tone(150, .09, 'square', .05, -60); } else { W.noise(.12, .14, 500); W.tone(90, .22, 'square', .09, -40); W.tone(1400, .04, 'square', .05, -700); } p.hanaT = at; }
     return was;
   }
 
@@ -68,14 +84,18 @@
     fruit: {
       name: 'Hana Hana no Mi', type: 'Paramecia', rarity: 'epic', color: '#e83090', dark: '#80104c', role: 'Control', off: true,
       passive: 'Still being built.', desc: 'Parts of your body bloom wherever you can see.',
-      moves: [K.move('Seis Fleur: Clutch', 'Still being built.', 'hana1', 0, [.16, .08, .26], 0, 0, 1, { short: 'Clutch', icon: 'fruit_hana' })],
+      moves: [K.move('Seis Fleur: Clutch', 'Six arms bloom round one enemy you can see, hold them and wrench. Captains break out sooner, and a boss only loses its guard.', 'hana_z', 200, [.3, .55, .35], 22, 60, 7, { parts: 'hana_z', short: 'Clutch', icon: 'fruit_hana', knock: 1 })],
     },
     icons: { fruit_hana: window.PX && window.PX.ICONS.fruit },
     casts,
+    status: { hana_clutch: { hold: true, max: Z.hold } },
+    run: { 'cast:hana_z': clutch },
+    veto: (kind, m, p, W) => (m.clip === 'cast:hana_z' && !prey(W) ? 'No one in sight' : undefined),
+    cast: () => true, sound: () => true,
+    hit: (t, m) => (m.grab ? { k: 'hana_clutch', time: Z.hold } : undefined),
     style: 'Hana Hana',
     attack: (kind, p, W) => { if (kind === 'heavy') return { cast: 'hana5', mv: { ...HEAVY } }; if (kind !== 'light') return null; const n = p.combo % M1.length; return { cast: 'hana' + (n + 1), mv: { ...M1[n] } }; },
-    use: (i, a, W) => { W.floater(W.player.x, W.player.y - 54, 'Clutch is not built yet', '#aaa'); return true; },
-    tick: (p, dt, W) => { if (nOf(p) >= 0 && p.t < p.move.wu) p.hanaAt = spot(p, nOf(p), W); },
+    tick: (p, dt, W) => { if (nOf(p) >= 0 && nOf(p) < 5 && p.t < p.move.wu) p.hanaAt = spot(p, nOf(p), W); },
     pack: (p) => (nOf(p) >= 0 && p.hanaAt ? [Math.round(p.hanaAt[0]), Math.round(p.hanaAt[1])] : 0),
     // every pirate's body passes here: only their skin colour is read
     body: (g, p, s) => { const key = s.race + ':' + (s.look && s.look.skin); if (p.hanaKey !== key) { p.hanaKey = key; p.hanaSkin = window.PX.parts({ ...s, form: null, gear: null }, { dir: 1, pose: 'idle', t: 0 }, 1).look.skin; } return false; },
@@ -83,7 +103,8 @@
       for (const p of [W.player, ...W.mates.values()]) {
         if (p.away || p.fruit !== 'hana' || nOf(p) < 0) continue;
         const mine = p === W.player, at = mine ? p.hanaAt : Array.isArray(p.fk) && p.fk.length === 2 ? p.fk : null; if (!at) continue;
-        sounds(p, mine, W); add(at[1] + 1, () => draw(g, p, at, W));
+        sounds(p, mine, W); const back = p.move.clip === 'cast:hana_z' && p.t < p.move.wu + Z.wrench; // the six rise behind whoever they catch, and come over to the front to wrench
+        add(at[1] + (back ? -6 : 1), () => draw(g, p, at, W));
       }
     },
   });
