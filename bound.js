@@ -187,6 +187,7 @@ window.BOUND = (() => {
     b.flush(); const X = big ? Math.round(p.x / 2) * 2 : Math.round(p.x), Y = big ? Math.round(p.y / 2) * 2 : Math.round(p.y), zz = hip + H * .75 + Z; const smoke = g.neo ? () => {} : E.steam || ribbons; if (rest && F.still > 3 && k > .9) B4.dust(ctx, X, Y, F.still - 4, G); smoke(ctx, p, zz, G, false, k * (F.hk ?? 1), now, F.power || 0, g); if (E.alpha != null) ctx.globalAlpha = E.alpha; const kf = F.power ? F.gun : null; if (kf) KINGGUN.charge(E.ctx, X, Y, X + kf[0], Y + kf[1], F.power, now, 0); ctx.drawImage(buf, X - BX, Y - BY); ctx.globalAlpha = 1; if (kf) KINGGUN.charge(E.ctx, X, Y, X + kf[0], Y + kf[1], F.power, now, 1); if (F.road) KINGGUN.flight(E.ctx, X, Y - F.road.h, F.road.a, F.road.d, F.road.n); smoke(ctx, p, zz, G, true, k * (F.hk ?? 1), now, F.power || 0, g);
     if (KP && KP.out && !up) top((d) => { d.save(); d.translate(X, Y); KA.paint('far', KP, { ...KO, b: d }); d.restore(); });
     if (!KP) for (const n of ['L', 'R']) if (inFront(F[n])) top((d) => { d.save(); d.translate(X, Y); arm(n, d, F[n]); d.restore(); });
+    if (F.blur && big) top((d) => { d.save(); d.translate(X, Y); SNAKEART.blur(d, scr(SH.R), scr(SH.L), F.blur, now, armed, q); d.restore(); });
     if (F.polys) top((d) => { d.save(); d.translate(X, Y); for (const o of F.polys) SNAKE.cord(d, scr(SH[o.n]), o, { ra, rf, G, q, PAL, armed, S, big }); d.restore(); });
     if (F.tense > .3 && !F.power) strain(ctx, X, Y - zz + 6, F.tense, now, F.power ? 1 : 0); ctx.flush();
   }

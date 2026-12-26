@@ -50,7 +50,7 @@ window.SNAKEART = (() => {
   // the fist at rest: five cells, two knuckles that shine. Bigger ones come from bman.js
   const FIST = [' lll ', 'lgmml', 'mdmdm', 'bdbdb', ' ddd '], FISTS = [' lll ', 'lmmmg', 'mbbdm', 'dbbbg', ' ddd '], SMALL = ['ll ', 'lmm', ' dd'];
   function fist(g, x, y, a, n, armed, skinned) {
-    if (n >= 14) { const A = BMAN.fist(n, a, armed, 0); g.drawImage(A, x - A.width / 2, y - A.height / 2); return; } const co = Math.cos(a), sd = Math.abs(co) > .5, f = co < -.01 ? -1 : 1, small = n < 7, z = small ? 3 : 5, P = small ? SMALL : sd ? FISTS : FIST, T = skinned ? { l: skinned.l, g: skinned.l, m: skinned.m, b: skinned.m, d: skinned.d, h: skinned.d } : iron(armed), X = R(x / 2 - z / 2), Y = R(y / 2 - z / 2);
+    if (n >= 14) { const A = BMAN.fist(n, a, armed, 0); g.drawImage(A, R((x - A.width / 2) / 2) * 2, R((y - A.height / 2) / 2) * 2); return; } const co = Math.cos(a), sd = Math.abs(co) > .5, f = co < -.01 ? -1 : 1, small = n < 7, z = small ? 3 : 5, P = small ? SMALL : sd ? FISTS : FIST, T = skinned ? { l: skinned.l, g: skinned.l, m: skinned.m, b: skinned.m, d: skinned.d, h: skinned.d } : iron(armed), X = R(x / 2 - z / 2), Y = R(y / 2 - z / 2);
     sheet(g, x, y, 2, () => { for (let j = 0; j < z; j++) for (let i = 0; i < z; i++) { const q = P[j][f < 0 ? z - 1 - i : i]; if (q !== ' ') put(X + i, Y + j, T[q]); } });
   }
 
@@ -102,6 +102,23 @@ window.SNAKEART = (() => {
   }
   // Jet Culverin: black shadows of the fist follow it along the last line, each one with more holes
   function ghosts(g, P, L, n, a, armed) { const e = P[P.length - 1], b = P[P.length - 2] || e, l = L[L.length - 1] || 1, H = iron(armed), r = n / 4; for (let i = 3; i > 0; i--) { const d = Math.min(l, i * n * .95), X = (e[0] + (b[0] - e[0]) * d / l) / 2, Y = (e[1] + (b[1] - e[1]) * d / l) / 2; sheet(g, X * 2, Y * 2, 0, () => { for (let y = F(Y - r); y <= Y + r; y++) for (let x = F(X - r); x <= X + r; x++) if ((x + .5 - X) ** 2 + (y + .5 - Y) ** 2 <= r * r && (x + y) % (i > 1 ? 2 : 3) && !(i > 2 && y % 2)) put(x, y, i > 1 ? H.h : H.l); }); } }
+  // ---------- Black Mamba ----------
+  // one blow of the rain: three black fists from three sides, each on a line with one corner. The lines stay in the air for a moment, crimson, then break up. t = seconds
+  function rain(g, x, y, a, t) {
+    const T = [0, .035, .07], B = [0, 2.3, -2.05], go = .075, L = T.map((d, i) => { const b = a + B[i], c = Math.cos(b), s = Math.sin(b) * .86, e = i % 2 ? .95 : -.95, S = [x - c * 60, y - s * 60], C = Math.cos(b + e), Z = Math.sin(b + e) * .86, w = (i - 1) * 7; return { t: t - d, b, O: [S[0] - C * 46, S[1] - Z * 46], S, E: [x + c * 16 - s * w, y + s * 16 + c * w] }; });
+    sheet(g, x, y, 0, () => { for (const q of L) { if (q.t < 0) continue; const u = clamp(q.t / go, 0, 1), old = q.t - go, n = F(old * 60), draw = (p0, p1, v0, v1, w, C) => piece(p0, p1, v0, v1, (v) => (w > 1 ? 1 + (w - 1) * v : 1), (v, k, wd) => (C(v, k, wd))), end = (p0, p1, k) => [lerp(p0[0], p1[0], k), lerp(p0[1], p1[1], k)], K = (v, k, wd) => (old < 0 ? (k === F(wd / 2) ? '#ffffff' : '#e0405c') : n < 4 ? (k ? '#a01c38' : '#ff7488') : (F(v * 40) + n) % (n < 9 ? 5 : 3) < (n < 9 ? 4 : 1) ? (n < 9 ? '#c42a48' : '#7a1830') : null), w = old < 0 ? 3 : n < 4 ? 2 : 1;
+      draw(q.O, end(q.O, q.S, Math.min(1, u * 2)), 0, .5, w, K); if (u > .5) draw(q.S, end(q.S, q.E, u * 2 - 1), .5, 1, w, K); } });
+    for (const q of L) { if (q.t < 0 || q.t > go + .045) continue; const u = clamp(q.t / go, 0, 1), one = u < .5, p0 = one ? q.O : q.S, p1 = one ? q.S : q.E, k = one ? u * 2 : u * 2 - 1, X = lerp(p0[0], p1[0], k), Y = lerp(p0[1], p1[1], k), an = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]); if (q.t >= go) star(g, X, Y, an, q.t - go < .02 ? 1 : .6); fist(g, X, Y, an, 16, false); }
+  }
+  // a small white light with four points where a fist lands
+  function star(g, x, y, a, k) { sheet(g, x, y, 0, () => { for (let i = 0; i < 8; i++) { const b = a + i * PI / 4, l = (i % 2 ? 7 : 13) * k; for (let j = 0; j < l; j++) { const X = x / 2 + Math.cos(b) * j, Y = y / 2 + Math.sin(b) * j, w = j < l * .4 ? 1 : 0; for (let e = 0; e <= w; e++) put(F(X) + e, F(Y), j > l * .7 ? '#ff7488' : '#ffffff'); } } }); }
+  // his arms while they are too fast to be seen: at every moment other fists around the shoulders, and thin broken lines to the enemies. A, B = shoulders, T = where the enemies are
+  function blur(g, A, B, T, now, armed) {
+    const f = F(now / 34), H = iron(armed), rnd = (i) => { const v = Math.sin((f * 13 + i) * 127.1) * 43758.5; return v - F(v); }, P = []; for (let i = 0; i < 8; i++) { const s = i % 2 ? B : A, t = T[i % T.length], a = Math.atan2(t[1] - s[1], t[0] - s[0]) + (rnd(i) - .5) * 2.2, l = 14 + rnd(i + 20) * 30; P.push([s, [s[0] + Math.cos(a) * l, s[1] + Math.sin(a) * l], a]); }
+    sheet(g, A[0], A[1], 0, () => { T.forEach((t, i) => { for (const [s, e] of [[A, 1], [B, -1]]) { const dx = t[0] - s[0], dy = t[1] - s[1], h = (rnd(i + 40 + e) - .5) * .9 + e * .25, c = [s[0] + dx * .55 - dy * h, s[1] + dy * .55 + dx * h]; for (const [p, q] of [[s, c], [c, t]]) piece(p, q, 0, 1, () => 1, (v) => ((F(v * 26) + f + i) % 4 < 2 ? (e > 0 ? H.h : H.d) : null)); } });
+      for (const [s, e] of P) piece(s, e, 0, 1, () => 2, (v, q) => (q ? H.b : v > .35 ? H.l : H.h)); });
+    P.forEach(([, e, a], i) => { if (i < 6) fist(g, e[0], e[1], a, i % 3 ? 9.5 : 14, armed); });
+  }
   // too fast to be seen: only the lines of his colours are left between where he was and where he is. v = the whole step, k = how much of it is done
   function rush(g, x, y, v, k, look, now) { const C = [look.boot, look.pants, look.pants, RED.l, look.skin, look.skin, RED.h, look.hair, look.hair, look.hair, '#ffffff'], d = Math.hypot(v[0], v[1]) || 1, c = v[0] / d, s = v[1] / d; C.forEach((q, i) => { const h = 3 + i * 4, l0 = ((i * 7) % 5) * 3, l = d * clamp(k * 1.3, .3, 1) + 14 - ((i * 11) % 13), u = Math.abs(s) > .7 ? ((i * 5) % 11 - 5) * 2.4 : 0; g.fillStyle = q; for (let j = 0; j < l; j += 2) if (j < l * .6 || (F(j / 2) + i) % 3) g.fillRect(x + u - c * (l0 + j), y - h - s * (l0 + j), 2, 2); }); }
   // the blow of Jet Culverin: a white cross of light, a star of black iron, a ring torn along the blow and the lines that come out on the other side
@@ -114,5 +131,5 @@ window.SNAKEART = (() => {
     for (let i = 0; i < 9; i++) { const b = i * 2.4 + a, l = r * .7 + n * (6 + i % 4 * 2), z = Math.max(0, 6 - n * .6); g.fillStyle = INK; g.fillRect(x + Math.cos(b) * l - z / 2 - 2, y + Math.sin(b) * l - z / 2 - 2, z + 4, z + 4); g.fillStyle = i % 2 ? '#a83450' : '#2a1c26'; g.fillRect(x + Math.cos(b) * l - z / 2, y + Math.sin(b) * l - z / 2, z, z); } }
   // speed behind a fast fist: long thin strokes of light
   function streaks(g, e, a, n, room, armed, now) { const c = Math.cos(a), s = Math.sin(a), H = iron(armed), t = F(now / 30); for (let i = 0; i < 5; i++) { const w = (i - 2) * n * .34, st = n * .55 + Math.abs(i - 2) * 4, len = Math.min(room, 14 + (i * 13 + t * 7) % 22); g.fillStyle = i % 2 ? H.h : '#ffffff'; for (let j = 0; j < len; j += 2) g.fillRect(e[0] - c * (st + j) - s * w, e[1] - s * (st + j) + c * w, 2, 2); } }
-  return { trunk, leg, arm: arm0, fist, palm, pose, ghosts, rush, jet, hair, steam, cord, streaks, iron };
+  return { trunk, leg, arm: arm0, fist, palm, pose, rain, blur, ghosts, rush, jet, hair, steam, cord, streaks, iron };
 })();
