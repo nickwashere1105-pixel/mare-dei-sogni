@@ -6,6 +6,8 @@
 
 **Built**
 - M1, Venom Claws (bare hands): two raking swipes, a rising claw, both palms (a gush with a venom skull). With a weapon, the weapon's own combo soaked in venom. Every blow poisons: 12% of the blow (at least 3) a second for 4 s, not stacking. The Admiral is poisoned too (Nick), through his own damage rules, so poison cannot pass a phase gate.
+- Z, Hydra (approved): one venom dragon pours out of the arm, in the liquid style of Nick's examples (own pixels). 200 damage, poisons, 7 s.
+- X, Chloro Ball: thrown about 190 px; bursts on the first enemy, wall or at the end (120 damage, 46 px). The cloud stays 5 s, 52 px round, hits every 0.7 s and poisons. 12 s. In two-player, each screen works out where the ball bursts.
 
 **Plan Nick approved (2026-12-26), one move at a time, each shown first**
 - Z, Hydra: a huge venom dragon lunges forward.

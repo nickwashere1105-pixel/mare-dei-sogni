@@ -52,6 +52,18 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   check('it misses who stands aside or too far', !all[2].d && !all[3].d, JSON.stringify(all));
   check('one bite is inside the budget of a Z', all[0].d >= 100 && all[0].d <= 300, JSON.stringify(all));
   await run(1200);
+  // X, Chloro Ball
+  await fight('brute'); await page.evaluate(() => { const G = window.__game, p = G.player; p.fcd = [0, 0, 0]; G.enemies[0].x = p.x + 130; const e = window.GAME.DEV.spawn('brute', p.x + 40, p.y + 150); e.cd = 999; e.def = { ...e.def, detect: 0 }; e.hp = e.maxHp = 9000; });
+  await run(100); const st2 = await page.evaluate(() => window.__game.player.st);
+  await page.keyboard.down('KeyX'); await run(60); await page.keyboard.up('KeyX');
+  check('X is Chloro Ball, takes stamina and starts its cooldown', await page.evaluate((st) => { const p = window.__game.player; return p.move && p.move.clip === 'cast:doku_ball' && p.st < st && p.fcd[1] > 9; }, st2));
+  await run(1100); const b1 = await look();
+  check('the ball bursts on the enemy and poisons it', b1.hp < 9000 && !!b1.v, JSON.stringify(b1));
+  await run(2500); const b2 = await look(); check('the cloud stays and keeps hurting', b2.hp < b1.hp - 30, `${b1.hp} then ${b2.hp}`);
+  await run(7000); const b3 = await look(); await run(1000); const b4 = await look();
+  check('the cloud and the poison end', b3.hp === b4.hp, `${b3.hp} then ${b4.hp}`);
+  check('one Chloro Ball is inside the budget of an X', 9000 - b4.hp >= 100 && 9000 - b4.hp <= 340, `${9000 - b4.hp}`);
+  check('it misses who stands outside the cloud', await page.evaluate(() => window.__game.enemies[1].hp === 9000));
   check('no errors', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(`${passed} passed, ${failed} failed`);
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);

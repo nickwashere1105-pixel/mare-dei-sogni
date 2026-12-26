@@ -29,6 +29,11 @@
   casts.doku_hydra = [[0, {}], [.35, { r: [2, 2], l: [0, 3], lean: -2, crouch: 3, wide: 4 }], [.75, { r: [5, -3], l: [-3, 2], lean: -4, crouch: 4, wide: 5 }], [1, { r: [4, -2], l: [-4, 2], lean: -5, crouch: 5, wide: 6 }], [1.2, { r: [14, -1], l: [-5, 3], lean: 6, crouch: 2, wide: 6 }], [2.2, { r: [15, -1], l: [-6, 3], lean: 7, crouch: 3, wide: 6 }], [2.7, { r: [8, 4], l: [1, 4], lean: 2, crouch: 1, wide: 3 }], [3, {}]];
   const hydra = K.move('Hydra', 'A great dragon of venom pours out of your arm and lunges. It bites everything in its way and poisons it.', 'doku_hydra', Z.dmg, [.4, .2, .4], 22, Z.stag, 7, { short: 'Hydra' });
 
+  // X, Chloro Ball: a ball of venom is thrown. Where it lands it bursts into a cloud that stays, and whoever stands in it is hurt and poisoned
+  const CL = { dmg: 120, stag: 40, speed: 330, far: 190, burst: 46, life: 5, cloud: 52, every: .7, tick: 16 };
+  casts.doku_ball = [[0, {}], [.4, { r: [-3, -8], l: [5, 1], lean: -3, crouch: 2, wide: 4 }], [.8, { r: [-6, -10], l: [6, 1], lean: -5, crouch: 3, wide: 5 }], [1, { r: [-7, -9], l: [7, 1], lean: -6, crouch: 3, wide: 5 }], [1.25, { r: [13, -3], l: [-3, 3], lean: 6, crouch: 2, wide: 6 }], [2.2, { r: [11, 7], l: [-4, 3], lean: 7, crouch: 3, wide: 6 }], [2.7, { r: [6, 4], l: [1, 4], lean: 2, crouch: 1, wide: 3 }], [3, {}]];
+  const chloro = K.move('Chloro Ball', 'A thrown ball of venom that bursts into a poison cloud. The cloud stays, and hurts whoever stands in it.', 'doku_ball', CL.dmg, [.35, .15, .35], 32, CL.stag, 12, { short: 'Chloro' });
+
   // ================= pictures: chunky pixels (2x2), own colours. The outline of the venom is a darker purple, not black (Nick) =================
   const C = { k: '#3d0f5c', d: '#6e1f9c', m: '#a43bd0', l: '#d46cf0', w: '#f6d0ff', g: '#a6ee52', G: '#4d8a1e' };
   const even = (v) => Math.round(v / 2) * 2;
@@ -291,6 +296,86 @@
   }
   // the venom the dragon drips along its way
   function trail(g, q, k) { const c = Math.cos(q.a), s = Math.sin(q.a), run = Math.min(1, k * 7); for (let i = 1; i <= 9; i++) { const f = i / 9; if (f > run) break; const off = (rnd(q.x + i * 3.7) - .5) * 34, x = Math.round(q.x + c * (20 + f * Z.far) - s * off), y = Math.round(q.y + s * (20 + f * Z.far) + c * off * .6); pool(g, { x, y, n: 1 + (i % 3) }, k, H); } }
+  // ---------- Chloro Ball ----------
+  const BALLS = [], CLOUDS = [], PUFFS = new Map(), BALLART = new Map();
+  // a ball of venom r pixels round, or a puff of its cloud: painted once
+  function orb(r, puff) {
+    const map = puff ? PUFFS : BALLART; let c = map.get(r); if (c) return c;
+    const S = (r + 3) * 2; c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d'); g.translate(S, S);
+    const set = new Map(); fill(set, 0, 0, r);
+    if (!puff) { gloss(g, set); for (let a = 3.5; a < 4.7; a += .12) dot(g, H.w, Math.cos(a) * (r - 6), Math.sin(a) * (r - 6), 4, 2); }
+    else { // a billow of gas: deep inside, a lit rim on top and a curl
+      const has = (x, y) => set.has(x + ',' + y), cells = new Map();
+      for (const [key, [x, y]] of set) cells.set(key, [x, y, !(has(x, y - 2) && has(x - 2, y) && has(x + 2, y)) && y < r * .4 ? H.l : !has(x - 4, y - 4) ? H.m : H.d]);
+      inked(g, cells, H.k);
+      for (let a = 1.6; a < 6.2; a += .16) { const d = r * .55 * (1 - (a - 1.6) / 8); dot(g, a > 4.6 ? H.l : H.m, Math.cos(a) * d, Math.sin(a) * d, 2, 2); }
+    }
+    map.set(r, c); return c;
+  }
+  const paintOrb = (g, x, y, r, puff) => { const c = orb(Math.max(4, even(r)), puff); g.drawImage(c, even(x) - c.width / 2, even(y) - c.height / 2); };
+  function ballCast(c, m, mine, W) {
+    BALLS.push({ x: Math.round(c.x), y: Math.round(c.y), a: c.a, m, mine, t: 0, d: 14 });
+    if (near(c, W)) { W.noise(.18, .1, 1300); W.tone(300, .2, 'sine', .05, -160); }
+  }
+  const ballAt = (b) => { const f = Math.min(1, (b.d - 14) / (CL.far - 14)); return { x: b.x + Math.cos(b.a) * b.d, y: b.y + Math.sin(b.a) * b.d, h: 26 * (1 - f * f * f) + Math.sin(f * Math.PI) * 22 + 6 }; };
+  // the ball bursts here: the one who threw it hurts what is close, everyone gets the cloud
+  function burst(W, q, m, mine) {
+    const t0 = performance.now(); CLOUDS.push({ x: q.x, y: q.y, m, mine, t: 0, next: CL.every });
+    add({ kind: 'crest', x: q.x, y: q.y - 18, a: q.a, t0 }); add({ kind: 'hit', x: q.x, y: q.y - 18, n: 3, t0 }); add({ kind: 'pool', x: q.x, y: q.y, n: 8, venom: H, t0 });
+    if (mine) for (const t of W.targets()) if (Math.hypot(t.x - q.x, t.y - q.y) < CL.burst + t.r) W.damage(t, { ...m, m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_ball', cloud: 1, stag: CL.stag, knock: 20 }, Math.atan2(t.y - q.y, t.x - q.x));
+    if (near(q, W)) { W.shake(6); W.noise(.35, .2, 900); W.noise(.6, .1, 300); W.tone(95, .4, 'sawtooth', .08, -40); }
+  }
+  function balls(W, dt) {
+    for (let n = BALLS.length - 1; n >= 0; n--) {
+      const b = BALLS[n]; b.t += dt; const was = ballAt(b); b.d = Math.min(CL.far, b.d + CL.speed * dt); const q = ballAt(b);
+      if (!W.clear(was.x, was.y, q.x, q.y)) { BALLS.splice(n, 1); burst(W, { x: Math.round(was.x), y: Math.round(was.y), a: b.a }, b.m, b.mine); continue; }
+      if (b.d >= CL.far || W.targets().some((t) => Math.hypot(t.x - q.x, t.y - q.y) < t.r + 10)) { BALLS.splice(n, 1); burst(W, { x: Math.round(q.x), y: Math.round(q.y), a: b.a }, b.m, b.mine); }
+    }
+    for (let n = CLOUDS.length - 1; n >= 0; n--) {
+      const q = CLOUDS[n]; q.t += dt;
+      if (q.mine && q.t >= q.next && q.t < CL.life) { q.next += CL.every; for (const t of W.targets()) if (Math.hypot(t.x - q.x, (t.y - q.y) / .65) < CL.cloud + t.r) W.damage(t, { ...q.m, atk: Math.round((q.m.atk || 0) * CL.tick / CL.dmg), m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_ball', cloud: 1, stag: 0, knock: 0 }, Math.atan2(t.y - q.y, t.x - q.x)); }
+      if (q.t > CL.life + .5) CLOUDS.splice(n, 1);
+    }
+  }
+  function ballDraw(g, b) {
+    const q = ballAt(b), r = 11 + Math.sin(b.t * 30);
+    dot(g, 'rgba(20,0,60,.35)', q.x - 8, q.y - 2, 16, 4);
+    for (let i = 1; i <= 7; i++) { const back = i * 9; if (b.d - back < 16) break; const x = q.x - Math.cos(b.a) * back, y = q.y - q.h - Math.sin(b.a) * back + i * i * .4 + Math.sin(i * 2 + b.t * 40) * 3; paintOrb(g, x, y, 9 - i, false); }
+    paintOrb(g, q.x, q.y - q.h, r, false);
+    for (let i = 0; i < 5; i++) { const a = b.t * 17 + i * 1.26; dot(g, i % 2 ? H.w : H.l, q.x + Math.cos(a) * 17, q.y - q.h + Math.sin(a) * 9, 4, 4); }
+  }
+  // the cloud: billows heaped like a hill, boiling slowly. Its back half is behind whoever stands in it, its front half thin and low
+  const BILLOWS = Array.from({ length: 30 }, (_, i) => { const high = i < 14 ? 0 : i < 23 ? 1 : i < 28 ? 2 : 3, a = i * 2.39996, d = Math.sqrt(rnd(i * 3.7) * .7 + .3) * [1, .7, .42, .12][high]; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * .55, up: [8, 24, 40, 54][high], r: [15, 15, 13, 11][high] + Math.round(rnd(i * 9.1) * 3), ph: rnd(i * 5.3) * 6.28 }; }).sort((a, b) => a.dy - b.dy || a.up - b.up);
+  function cloudDraw(g, q, front) {
+    const grow = Math.min(1, q.t / .45), end = Math.max(0, (q.t - CL.life + .6) / 1.1), was = g.globalAlpha;
+    g.globalAlpha = was * (front ? .55 : .92) * Math.max(0, 1 - end);
+    for (const p of BILLOWS) {
+      if ((p.dy > .12) !== front) continue;
+      const k = Math.min(1, Math.max(0, grow * 1.5 - p.up / 110)); if (!k) continue;
+      paintOrb(g, q.x + p.dx * CL.cloud * grow + Math.sin(q.t * 2.3 + p.ph) * 3, q.y + p.dy * CL.cloud * grow - p.up * k * (front ? .45 : 1) + Math.sin(q.t * 3.1 + p.ph * 2) * 3 - end * end * 26, p.r * k * (1 + .08 * Math.sin(q.t * 4 + p.ph)), true);
+    }
+    g.globalAlpha = was * Math.max(0, 1 - end);
+    if (front) for (let i = 0; i < 14; i++) { const u = (q.t * .7 + rnd(i * 4.4)) % 1, x = q.x + (rnd(i * 2.1) - .5) * CL.cloud * 2.3 * grow, y = q.y + (rnd(i * 6.6) - .5) * 26 - u * 60; dot(g, i % 3 ? H.l : H.w, x, y, u < .5 ? 4 : 2, u < .5 ? 4 : 2); }
+    g.globalAlpha = was;
+  }
+
+  // the pirate as they throw: the ball swells over the raised hand
+  function thrower(g, p, s, o, fx) {
+    const m = p.move, t = p.t, { R, hand } = painted(s, o), X0 = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu), c = Math.cos(p.face), sn = Math.sin(p.face);
+    const at = (h) => [X0 + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big], l = at(hand.l), r = at(hand.r), [hx, hy] = l[1] < r[1] ? l : r, behind = sn < -.5;
+    const grow = () => {
+      if (t < m.wu) sheath(g, X0, Y - 19, hx, hy, Math.min(1, k * 1.6), t);
+      if (t >= m.wu) return;
+      const bx = hx - c * 6, by = hy - 16 - 6 * k;
+      for (let i = 0; i < 26; i++) { const b = rnd(i * 2.3) * 6.283 + t * 8, d = (1 - ((t * 3 + rnd(i * 7.7)) % 1)) * 30 + 6; dot(g, i % 5 === 0 ? H.w : i % 2 ? H.m : H.l, bx + Math.cos(b) * d, by + Math.sin(b) * d, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
+      paintOrb(g, bx, by, 4 + 10 * k + Math.sin(t * 34) * k, false);
+    };
+    if (behind) grow();
+    if (!window.PX.stand(g, R, X0, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X0 - 24, y: Y - 61 });
+    if (!behind) offFace(g, X0, Y, grow);
+    return true;
+  }
+
   // the pirate while the dragon is out: venom climbs the arm, and in the wind-up a head grows out of the fist
   function arm(g, p, s, o, fx) {
     const m = p.move, t = p.t, { R, hand } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu);
@@ -317,6 +402,7 @@
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     if (p.state !== 'attack' || !p.move) return false;
     if (clip === 'cast:doku_hydra') return arm(ctx, p, s, o, fx);
+    if (clip === 'cast:doku_ball') return thrower(ctx, p, s, o, fx);
     const armed = !bareKind(p.wb.kind), n = armed ? stepOfWeapon(p, clip) : nOf(clip); if (n < 0 || (armed && !K.armed(p, W.player))) return false;
     const m = p.move, t = p.t, hit = t - m.wu, dir = o.dir, X = Math.round(p.x), Y = Math.round(p.y);
     const fine = armed && !window.CHUNK ? steel(s, o) : null, look = armed ? s : { ...s, weapon: 'unarmed', stow: bareKind(s.weapon) ? s.stow : s.weapon }, { R, L, hand } = painted(look, o), big = R.big || 1;
@@ -344,22 +430,25 @@
   K.add({
     id: 'doku',
     fruit: {
-      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', off: true, moves: [hydra],
+      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', off: true, moves: [hydra, chloro],
       passive: 'Your blows poison.', desc: 'A dark purple fruit that sweats something you should not touch.',
     },
     icons: { fruit_doku: window.PX && window.PX.ICONS.fruit },
     casts,
     status: { doku_venom: { light: true, max: POISON.time, draw: venomed, tick: (W, e, dt, mark) => { mark.acc = (mark.acc || 0) + dt; if (mark.acc >= POISON.tick) { mark.acc -= POISON.tick; W.drain(e, mark.v * POISON.tick, mark.by, C.l); } } } },
-    cast: (F, move, c, mine, W) => { if (move.cast !== 'doku_hydra') return false; hydraCast(c, move, mine, W); return true; },
+    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else return false; return true; },
     sound: () => true,
-    world: (W, dt) => hydras(W, dt),
-    things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q); },
+    world: (W, dt) => { hydras(W, dt); balls(W, dt); },
+    things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q);
+      for (const b of BALLS) add(ballAt(b).y + 4, () => ballDraw(ctx, b), b);
+      for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'doku' + (n + 1), mv: M1[n] }; },
     tick: (p, dt, W) => { const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.dokuSwung && p.t >= m.wu * .85) { m.dokuSwung = 1; swingSound(n, W); } },
     // every blow of the combo poisons
     hit: (t, m, ang, dmg, W) => {
       if (m.hydra) { add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 2, t0: performance.now() }); return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * Z.venom)) }; }
+      if (m.cloud) { add({ kind: 'hit', x: Math.round(t.x), y: Math.round(t.y - 20), n: 1, t0: performance.now() }); return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * POISON.share)) }; }
       const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return;
       const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n };
       if (spark(q, W)) { if (W.keeps()) W.send('doku', 'spark', q); else W.request('doku', 'spark', q); }
@@ -369,7 +458,7 @@
     body,
     under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
     over: (ctx, now) => { for (const q of FX) if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
-    leave: () => { FX.length = 0; HYDRAS.length = 0; },
-    reset: () => { FX.length = 0; HYDRAS.length = 0; },
+    leave: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; },
+    reset: () => { FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; },
   });
 })();
