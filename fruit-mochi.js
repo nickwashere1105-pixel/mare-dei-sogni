@@ -180,6 +180,32 @@
     if (D.burst) for (const [side, far, rise, big] of [[-1, 1.05, 16, 1], [-1, 1.35, 4, 0], [-1, .8, 26, 0], [1, 1.1, 14, 1], [1, 1.4, 2, 0], [1, .75, 28, 1]]) lump(g, gx + side * D.splat * (far + k * .25), gy - rise - k * 8, big);
     g.flush(); ctx.globalAlpha = was;
   }
+  // ---------- the light of a special move: gold and white, in even pixels, over everybody ----------
+  const GLOW = ['#ffffff', '#ffe27a', '#ffb02a'];
+  const dot = (g, x, y, col, big) => { g.fillStyle = col; g.fillRect(even(x), even(y), big ? 4 : 2, big ? 4 : 2); };
+  const twinkle = (g, x, y, r) => { for (let d = 2; d <= r; d += 2) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(g, x + dx * d, y + dy * d, d > r / 2 ? GLOW[1] : GLOW[0]); dot(g, x, y, GLOW[0]); };
+  // a line of pixels out from a point, thick near its root
+  const ray = (g, x, y, a, from, to) => { for (let d = from; d <= to; d += 2) { const k = (d - from) / (to - from); dot(g, x + Math.cos(a) * d, y + Math.sin(a) * d, GLOW[k < .35 ? 0 : k < .7 ? 1 : 2], k < .4); } };
+  // Mochi Tsuki: sparks are drawn into the fist while it winds; then rings screw down the arm, the air is torn beside it and a star breaks at the tip
+  function thrustLight(g, sx, sy, ex, ey, a, D, u) {
+    const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy);
+    if (u < 1) { // gathering
+      for (let i = 0; i < 9; i++) { const k = (u * 2.6 + i / 9) % 1, b = i * 2.4, r = 34 * (1 - k) + 8; dot(g, ex + Math.cos(b) * r, ey + Math.sin(b) * r, GLOW[k > .6 ? 0 : 1], k > .4); dot(g, ex + Math.cos(b) * (r + 4), ey + Math.sin(b) * (r + 4), GLOW[2]); }
+      if (u > .68) twinkle(g, ex + 6, ey - 8, 10);
+      return;
+    }
+    if (u > 2.35) return;
+    const t = u - 1, fade = Math.max(0, u - 1.7);
+    // three rings, seen edge on, running out along the arm and widening
+    for (let n = 0; n < 3; n++) { const at = (t * 1.1 + n / 3) % 1, cx = sx + c * len * at, cy = sy + s * len * at, rr = 13 + at * 13 - fade * 6; for (let q = 0; q < 6.28; q += .16) { if (fade && Math.sin(q * 5 + n) < fade - .2) continue; const u1 = Math.cos(q) * rr * .34, v = Math.sin(q) * rr; dot(g, cx + u1 * c - v * s, cy + u1 * s + v * c, u1 > 0 ? GLOW[0] : GLOW[1], u1 > 0); } }
+    // the torn air, on both sides
+    for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, off = side * (20 + (i * 7) % 16), from = (t * 260 + i * 37) % Math.max(20, len), long = 22 - fade * 18; for (let d = 0; d < long; d += 2) dot(g, sx + c * (from + d) - s * off, sy + s * (from + d) + c * off, d > long * .6 ? GLOW[0] : GLOW[1]); }
+    // the star at the tip and the ring that goes out from it
+    const x = ex + c * D.fist * .9, y = ey + s * D.fist * .9;
+    if (t < .9) for (let i = -4; i <= 4; i++) { const long = (i % 2 ? 26 : 42) * Math.min(1, .5 + t * 1.6); ray(g, x, y, a + i * .4, 10 + t * 26, 10 + long); }
+    const rr = 12 + t * 34; if (t < 1.1) for (let q = -2; q <= 2; q += .09) dot(g, x + Math.cos(a + q) * rr, y + Math.sin(a + q) * rr, GLOW[Math.abs(q) < 1 ? 0 : 2], t < .5);
+    for (let i = 0; i < 5; i++) if ((Math.floor(u * 9) + i) % 3) twinkle(g, x + Math.cos(a + i * 1.9 - 3.8) * (18 + i * 6 + t * 14), y + Math.sin(a + i * 1.9 - 3.8) * (18 + i * 6 + t * 14), i % 2 ? 6 : 10);
+  }
   // what is over everybody this frame: body() leaves it here and over() draws them
   const ON_TOP = [];
   const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; };
@@ -257,6 +283,7 @@
       if (gun && D.burst) { const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy); for (let d = tip + 6; d < reach - len; d += 4) { g.fillStyle = d < tip + 18 ? '#fff4b0' : '#ffb02a'; g.fillRect(even(ex + c * d), even(ey + s * d), 2, 2); if (d < tip + 16) { g.fillRect(even(ex + c * d - s * 4), even(ey + s * d + c * 4), 2, 2); g.fillRect(even(ex + c * d + s * 4), even(ey + s * d - c * 4), 2, 2); } } }
       g.flush(); ctx.globalAlpha = was;
     };
+    if (thrust) ON_TOP.push(() => { const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha; thrustLight(g, sx, sy, ex, ey, a, D, u); g.flush(); ctx.globalAlpha = was; });
     if (behind) { arm(); pirate(); } else { pirate(); arm(); }
     return true;
   }
