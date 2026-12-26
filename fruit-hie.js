@@ -29,7 +29,7 @@
   const partisan = K.move('Ice Block: Partisan', 'Three spears of ice form over your shoulders and fly. Whoever they hit is slowed.', 'hie_partisan', Z.each, [.38, .2, .34], 22, Z.stag, 7, { short: 'Partisan', hits: 3 });
 
 // X, Ice Time: a wave of frost runs along the ground to one enemy, and ice closes round them in steps. It holds for 2 s at most
-  const X = { reach: 96, run: .14, hold: 2 };
+  const X = { reach: 140, run: .18, hold: 2 };
   casts.hie_icetime = [[0, {}], [.35, { r: [-2, 2], l: [6, 2], lean: -1, crouch: 1, wide: 2 }], [.7, { r: [-6, 1], l: [8, 1], lean: -3, crouch: 3, wide: 4 }], [1, { r: [-7, 0], l: [9, 1], lean: -4, crouch: 3, wide: 4 }], [1.2, { r: [13, 1], l: [0, 4], lean: 5, crouch: 2, wide: 5 }], [1.9, { r: [13, 1], l: [-1, 4], lean: 5, crouch: 2, wide: 5 }], [2.5, { r: [8, 3], l: [2, 4], lean: 2, wide: 3 }], [3, {}]];
   const iceTime = K.move('Ice Time', 'Frost runs along the ground and ice closes round one enemy. Captains break out sooner, and a boss only loses its guard.', 'hie_icetime', 160, [.42, .16, .4], 30, 80, 12, { short: 'Ice Time' });
 
