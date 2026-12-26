@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, a jab, a hook, a heavy cross and a blow from above. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, a jab, a hook, a heavy cross and a slam from above. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, CLIP = 'cast:mochijab';
@@ -10,7 +10,7 @@
   const HOOK = { wu: .16, act: .12, rec: .24, m: .95, stag: 12, stam: 11, knock: 20, lunge: 10, arc: 150, sweep: 1, jetBlow: 1 }, HOOK_REACH = 46;
   // the heavy cross: the longest wind-up, one straight blow from the other shoulder that lands on whoever you are after and throws them back
   const CROSS = { wu: .24, act: .12, rec: .32, m: 1.3, stag: 22, stam: 14, knock: 46, lunge: 16, arc: 44, jetBlow: 1 }, CROSS_MORE = 8;
-  // the blow from above, last of the four: the fist swells high over the head and drops on them
+  // the slam, last of the four: no arm goes out. A big lump of hardened mochi falls on them from above
   const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
@@ -84,16 +84,16 @@
     { until: 2.7, at: .6, root: 8, neck: 4, fist: 9, sag: 11, crust: 1, strands: 2 },
     { until: 3.1, at: .2, root: 6, neck: 5, fist: 6, sag: 4, crust: 0, strands: 1 },
   ];
-  // the eight drawings of the blow from above. go = how far from the shoulder to the ground they stand on · up = how high over that · top = drawn over everybody
+  // the eight drawings of the slam. z = how high the lump is over the ground they stand on · rx, ry = half its width and height · splat = the dough on the ground
   const DROPS = [
-    { until: .3, go: 0, up: 20, root: 7, neck: 6, fist: 8, sag: 0, crust: 0 },
-    { until: .55, go: -.1, up: 36, root: 8, neck: 5, fist: 11, sag: 0, crust: 1 },
-    { until: .86, go: 0, up: 52, root: 9, neck: 5, fist: 15, sag: 0, crust: 2 },
-    { until: 1, go: .6, up: 52, root: 9, neck: 4, fist: 16, sag: 0, crust: 2, top: 1 },
-    { until: 1.6, go: 1, up: 19, root: 9, neck: 5, fist: 17, sag: 0, crust: 2, flat: .55, burst: 1, heavy: 1, top: 1 },
-    { until: 2.3, go: 1, up: 15, root: 8, neck: 4, fist: 16, sag: 3, crust: 2, flat: .48, burst: 1, heavy: 1, top: 1, strands: 1 },
-    { until: 2.7, go: .7, up: 16, root: 8, neck: 4, fist: 10, sag: 6, crust: 1, top: 1, strands: 2 },
-    { until: 3.1, go: .2, up: 8, root: 6, neck: 5, fist: 6, sag: 3, crust: 0 },
+    { until: .3, z: 56, rx: 11, ry: 11 },
+    { until: .58, z: 60, rx: 20, ry: 19 },
+    { until: .84, z: 62, rx: 28, ry: 26 },
+    { until: 1, z: 30, rx: 24, ry: 31, drops: 1 },
+    { until: 1.6, z: 0, rx: 37, ry: 21, splat: 44, burst: 1 },
+    { until: 2.3, z: 0, rx: 41, ry: 15, splat: 50, burst: 1, crack: 1 },
+    { until: 2.7, z: 0, rx: 40, ry: 10, splat: 48, crack: 1 },
+    { until: 3.1, z: 0, rx: 27, ry: 5, splat: 38 },
   ];
   const even = (v) => Math.round(v / 2) * 2;
   // the arm and the fist, as cells of 2x2: what they cover, then three tones by where the light falls, then the black line of a body
@@ -139,7 +139,31 @@
       g.fillStyle = !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1) ? TONE[3] : !inside(i, j + 2) ? TONE[2] : TONE[1]; g.fillRect(i * 2, j * 2, 2, 2);
     }
   }
-  // arms that are over everybody this frame: body() leaves them here and over() draws them
+  // the lump: something the fruit makes, so its edge is in its own colour. Round on top, flat underneath once it lands, the underside toasted hard
+  function boulder(g, x, y, D) { // x, y = the ground under it
+    const { rx, ry } = D, cy = y - D.z - ry * .8, low = D.splat ? .7 : 1;
+    const inside = (i, j) => { const dx = i * 2 + 1 - x, dy = j * 2 + 1 - cy, a = Math.atan2(dy / ry, dx / rx), w = 1 + Math.sin(a * 5 + 1) * .06 + Math.sin(a * 9) * .03; return dy <= ry * low && (dx / rx) ** 2 + (dy / ry) ** 2 <= w * w; };
+    for (let j = Math.floor((cy - ry * 1.2) / 2); j <= Math.ceil((cy + ry * 1.2) / 2); j++) for (let i = Math.floor((x - rx * 1.2) / 2); i <= Math.ceil((x + rx * 1.2) / 2); i++) {
+      if (!inside(i, j)) continue;
+      const dx = (i * 2 + 1 - x) / rx, dy = (j * 2 + 1 - cy) / ry, edge = !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1), toast = dy > .12 + Math.sin(dx * 9) * .1;
+      let col = dy < -.55 && dx < .15 && dx > -.65 ? TONE[0] : dx > .62 || dy > 0 ? TONE[2] : TONE[1];
+      if (toast) col = (i * 3 + j * 5) % 11 === 0 ? CRUST[0] : (i + j * 3) % 7 === 0 ? CRUST[2] : CRUST[1];
+      if (edge) col = toast ? CRUST[2] : TONE[3];
+      g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+    // it splits where it hit
+    if (D.crack) for (const [at, lean] of [[-.45, -1], [.1, 1], [.55, 1]]) for (let k = 0; k < ry * .9; k += 2) { g.fillStyle = TONE[3]; g.fillRect(even(x + at * rx + lean * (k % 6 < 3 ? k * .3 : k * .6)), even(cy - ry * .75 + k), 2, 2); }
+  }
+  // the slam: nothing of it hangs on the pirate, so it is all drawn over everybody
+  function slamDown(ctx, gx, gy, D, k, alpha) {
+    const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (alpha != null) ctx.globalAlpha = alpha;
+    if (D.splat) splat(g, even(gx), even(gy), D.splat);
+    boulder(g, gx, gy, D);
+    if (D.drops) for (const [dx, up, big] of [[-13, 24, 1], [11, 31, 0], [2, 40, 1]]) lump(g, gx + dx, gy - D.z - D.ry - up, big); // what trails behind it as it falls
+    if (D.burst) for (const [side, far, rise, big] of [[-1, 1.05, 16, 1], [-1, 1.35, 4, 0], [-1, .8, 26, 0], [1, 1.1, 14, 1], [1, 1.4, 2, 0], [1, .75, 28, 1]]) lump(g, gx + side * D.splat * (far + k * .25), gy - rise - k * 8, big);
+    g.flush(); ctx.globalAlpha = was;
+  }
+  // what is over everybody this frame: body() leaves it here and over() draws them
   const ON_TOP = [];
   const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
@@ -180,6 +204,10 @@
     m.jetBlow = 1; // no drawn swoosh of the weapon over this arm, for a friend either (trail() in game.js)
     const drop = clip === 'cast:mochidrop', cross = clip === 'cast:mochicross', hook = !drop && !cross && clip !== CLIP, side = clip === 'cast:mochihookl' ? 'l' : 'r', list = drop ? DROPS : cross ? CROSSES : hook ? SWINGS : DRAWINGS;
     const u = p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : Math.min(3, 2 + (p.t - m.wu - m.act) / m.rec), n = list.findIndex((d) => u < d.until), D = list[n < 0 ? list.length - 1 : n];
+    if (drop) {
+      const x = m.x || [], far = (m.x && m.x[0]) || REACH, gx = p.x + (x[1] ?? Math.cos(p.face) * far * .85), gy = p.y + (x[2] ?? Math.sin(p.face) * far * .85) + 2;
+      ON_TOP.push(() => slamDown(ctx, gx, gy, D, Math.min(1, Math.max(0, u - 1) * 1.5), fx.alpha)); return false;
+    }
     const reach = (m.x && m.x[0]) || REACH, gun = !hook && !!(p.wb.prof && p.wb.prof.ranged), holds = !bare(look.weapon), face = p.face;
     const X = even(p.x), Y = even(p.y), C = window.CHUNK, pulled = { ...o, pull: { [side.toUpperCase()]: 1 } }; // pull = chunk.js leaves this arm out: it is drawn here
     const toScreen = (R, x, y) => [X + ((R.flip ? 48 - x : x) - 24) * R.big, Y + (y - 61) * R.big];
@@ -188,12 +216,8 @@
     if (holds && C) { const R = window.PX.paint(look, pulled), L = C.last; if (L) { const dual = /katana2|katana3|daggers/.test(look.weapon), near = (q) => !dual || !L.l || Math.hypot(q[0] - L.r[0], q[1] - L.r[1]) <= Math.hypot(q[0] - L.l[0], q[1] - L.l[1]) + 2; grip = toScreen(R, L.r[0], L.r[1]); held = L.held.filter(near).map(([x, y, col]) => { const [sx, sy] = toScreen(R, R.flip ? x + 2 : x, y); return [sx, sy, col]; }); } }
     const R = window.PX.paint(holds ? emptyHanded(look) : look, pulled), shoulder = C && C.last ? C.last[side] : R.hand[side], [sx, sy] = toScreen(R, shoulder[0], shoulder[1]);
     // where the fist is, where the arm bends and which way the fist points
-    let ex, ey, bx, by, a, ground = null;
-    if (drop) {
-      const x = m.x || [], gx = X + (x[1] ?? Math.cos(face) * reach * .85), gy = Y + (x[2] ?? Math.sin(face) * reach * .85); ground = [gx, gy];
-      ex = sx + (gx - sx) * D.go; ey = sy + (gy - sy) * D.go - D.up; bx = (sx + ex) / 2; by = Math.min(sy, ey) - D.up * .45; // over the top in an arch
-      a = D.go < .5 ? -Math.PI / 2 : D.flat ? Math.PI / 2 : Math.atan2(ey - by, ex - bx); // knuckles up while it grows, down when it lands
-    } else if (hook) {
+    let ex, ey, bx, by, a;
+    if (hook) {
       const x = m.x || [], tx = X + (x[1] ?? Math.cos(face) * reach), ty = Y + (x[2] ?? Math.sin(face) * reach) - 18; // the chest of who is there
       const sign = HOOK.sweep * (Math.cos(face) < -.1 ? -1 : 1), to = Math.atan2(ty - sy, tx - sx), far = Math.max(18, Math.hypot(tx - sx, ty - sy)), at = to + sign * D.off, len = D.at * far;
       a = to + sign * (D.off * .4 + (D.until > 1 ? 1.15 : .4)); // at the end of the way the knuckles come in from the side
@@ -205,11 +229,10 @@
       const len = D.back ? -D.back : D.at * (aimed ? Math.max(18, Math.hypot(tx, ty) - D.fist * .8) : reach); ex = sx + Math.cos(a) * len; ey = sy + Math.sin(a) * len * .9; bx = (sx + ex) / 2; by = (sy + ey) / 2;
       if (cross && D.back) { ey -= D.back * .35; by -= D.back * .5; } // cocked high behind the shoulder, so that it is seen
     }
-    const behind = drop ? Math.sin(face) < .3 || D.go <= 0 : ey < sy - 14 || (!hook && Math.sin(a) < -.3) || (cross && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
+    const behind = ey < sy - 14 || (!hook && Math.sin(a) < -.3) || (cross && D.back && Math.sin(a) < .3); // a blow toward the far side is behind the body
     const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
     const arm = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
-      if (ground && D.burst) splat(g, even(ground[0]), even(ground[1]), 18 + Math.min(1, Math.max(0, u - 1)) * 12);
       mochiArm(g, sx, sy, ex, ey, bx, by, a, D); let tip = D.fist;
       if (holds) { const front = D.fist * (D.long || D.flat || 1), hx = ex + Math.cos(a) * front, hy = ey + Math.sin(a) * front; tip = held.length ? carried(g, held, grip[0], grip[1], hx, hy, a) : plain(g, look.weapon, gun, hx, hy, a); }
       extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2));
@@ -217,7 +240,7 @@
       if (gun && D.burst) { const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy); for (let d = tip + 6; d < reach - len; d += 4) { g.fillStyle = d < tip + 18 ? '#fff4b0' : '#ffb02a'; g.fillRect(even(ex + c * d), even(ey + s * d), 2, 2); if (d < tip + 16) { g.fillRect(even(ex + c * d - s * 4), even(ey + s * d + c * 4), 2, 2); g.fillRect(even(ex + c * d + s * 4), even(ey + s * d - c * 4), 2, 2); } } }
       g.flush(); ctx.globalAlpha = was;
     };
-    if (D.top) { pirate(); ON_TOP.push(arm); } else if (behind) { arm(); pirate(); } else { pirate(); arm(); }
+    if (behind) { arm(); pirate(); } else { pirate(); arm(); }
     return true;
   }
 
@@ -230,8 +253,8 @@
   // the cross: the whole weight goes back, then over the front leg
   const back = { r, l: [6, 2] }, through = { r, l: [-6, 6] }, straight = [[0, { r, l: [2, 8] }], [.6, { ...back, lean: -5, crouch: 3, wide: 5 }], [1, { ...back, lean: -5, crouch: 3, wide: 6 }], [1.3, { ...through, lean: 7, crouch: 3, wide: 7 }], [2.3, { ...through, lean: 6, crouch: 2, wide: 6 }], [3, { r, l: [2, 8] }]];
 
-  // the drop: up on the toes with the arm high, then the whole body comes down with it
-  const down = { r, l: [-5, 6] }, slam = [[0, { r, l: [2, 8] }], [.55, { r, l: [5, 3], lean: -4, crouch: 0, wide: 4 }], [.86, { r, l: [5, 2], lean: -5, crouch: 0, wide: 4 }], [1, { r, l: [2, 4], lean: 1, crouch: 1, wide: 5 }], [1.3, { ...down, lean: 7, crouch: 6, wide: 7 }], [2.3, { ...down, lean: 6, crouch: 6, wide: 7 }], [3, { r, l: [2, 8] }]];
+  // the slam: both arms up with whatever they hold, then down hard as the lump lands
+  const up = { r: [3, -9], l: [-3, -9], ang: -100, angL: -80 }, down = { r: [7, 9], l: [2, 9], ang: 55, angL: 75 }, slam = [[0, { r, l: [2, 8] }], [.58, { ...up, lean: -3, wide: 4 }], [.86, { ...up, lean: -4, wide: 4 }], [1.3, { ...down, lean: 7, crouch: 6, wide: 7 }], [2.3, { ...down, lean: 6, crouch: 5, wide: 6 }], [3, { r, l: [2, 8] }]];
 
   K.add({
     id: 'mochi',
