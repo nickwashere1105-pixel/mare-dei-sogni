@@ -4,7 +4,7 @@
 'use strict';
 window.FRUITKIT = (() => {
   // the number a friend is told for each fruit. Never reuse or change one
-  const CODES = { bara: 1, gomu: 2, neko: 3, gura: 4, seiryu: 5, ope: 6, jiki: 7, hana: 8, zushi: 9, mochi: 10, hie: 11, nikyu: 12 };
+  const CODES = { bara: 1, gomu: 2, neko: 3, gura: 4, seiryu: 5, ope: 6, jiki: 7, hana: 8, zushi: 9, mochi: 10, hie: 11, nikyu: 12, ito: 13, doku: 14, magu: 15, ya: 17, bakotsu: 18, abyss: 19, tori: 20 };
   const BY_CODE = Object.fromEntries(Object.entries(CODES).map(([id, n]) => [n, id]));
   // STATUS = what a fruit can leave on an enemy, by name · RUN = the moves that run by themselves, by clip
   const KITS = {}, LIST = [], STATUS = {}, RUN = {};
@@ -52,6 +52,7 @@ window.FRUITKIT = (() => {
     for (const k in M) { const m = M[k], S = STATUS[k]; m.t -= dt; if (run && S.tick && e.alive) S.tick(W, e, dt, m); if (m.t <= 0 || !e.alive) delete M[k]; }
     for (const k in M) return; e.marks = null;
   }
+  const onLight = (k) => !!(STATUS[k] && STATUS[k].light); // does this status hold on to the Admiral's body of light?
   const slowOf = (e) => { let v = 1; const M = e.marks; if (M) for (const k in M) v = Math.min(v, STATUS[k].slow ?? 1); return v; };
   const tintOf = (e) => { const M = e.marks; if (M) for (const k in M) if (STATUS[k].tint) return STATUS[k].tint; return null; };
   // how a status changes the shape of the body it is on: { sx, sy, lift, rot }, as drawChar takes them
@@ -64,7 +65,7 @@ window.FRUITKIT = (() => {
   const forFigure = (st) => (st && st.k && STATUS[st.k] && STATUS[st.k].hold && !st.stun ? { ...st, stun: st.time || 1 } : st);
 
   return {
-    CODES, move, add, of, ask, each, armed, stat, mark, marksTick, slowOf, tintOf, shapeOf, drawMarks, packMarks, readMarks, cleanSt, forFigure,
+    CODES, move, add, of, ask, each, armed, stat, onLight, mark, marksTick, slowOf, tintOf, shapeOf, drawMarks, packMarks, readMarks, cleanSt, forFigure,
     code: (id) => CODES[id] || 0, byCode: (n) => BY_CODE[n] || null, mover: (clip) => RUN[clip] || null, has: (id) => !!KITS[id],
     get ids() { return LIST.map((K) => K.id); },
   };
