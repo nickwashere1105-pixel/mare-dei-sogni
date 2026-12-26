@@ -220,6 +220,27 @@ window.NEKO = (() => {
       }
   }
 
+  // Rankyaku: Gaicho. The kick: air sucked to the foot, then one huge crescent from the ground to over the head
+  function gaichoFx(g, st, R, S, pal) { const { t, wu } = st, T = t - wu, c = Math.cos(st.a), s = Math.sin(st.a), Z = S * 1.2, at = (f, r, z) => { const w = R.W(f, r, z); return [R.X + w[0], R.Y + w[1]]; };
+    if (T < 0) { const k = t / wu, h = at(-17, 6, 6); for (let i = 0; i < 14; i++) { const q = (k * 2.4 + rnd(i)) % 1, b = i / 14 * PI * 2 + rnd(i + 5), d = (46 - q * 40) * Z, len = (6 + 12 * k) * Z; for (let j = 0; j < len; j += 2) dot(g, h[0] + Math.cos(b) * (d + j), h[1] + Math.sin(b) * (d + j) * .7, j < len * .4 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a', 2); } if (k > .7) glint(g, h[0], h[1], Math.round(14 * Math.sin((k - .7) / .3 * PI) * Z), pal[2]); return; }
+    const q = T - .04; if (q < 0) return;
+    if (q < .34) { const P = [[2, 8, -2], [58, 0, 8], [6, -6, 66]].map(([f, r, z]) => at(f, r, z)), u = (v, i) => (1 - v) * (1 - v) * P[0][i] + 2 * v * (1 - v) * P[1][i] + v * v * P[2][i], mid = at(0, 0, 24); fury(g, (v) => [u(v, 0), u(v, 1)], Math.min(.99, .2 + q * 2.6), pal, mid[0], mid[1], 5.5 * S, true); }
+    if (q < .4) boom(g, R, st.a, q / .4, pal, Z); }
+
+  // ...and what flies: a bird of cut air seen from above, wings swept back, outlined in a darker shade of itself
+  function bird(g, pr, now) { const age = (now - pr.born) / 1000, a = Math.atan2(pr.vy, pr.vx), c = Math.cos(a), s = Math.sin(a), grow = Math.min(1, .45 + age * 5), fade = pr.left < 40 ? Math.max(0, pr.left / 40) : 1, W = (48 + Math.sin(age * 18) * 6) * grow, pal = palette(false, 3);
+    const inside = (x, y) => { const u = (x * c + y * s / .85) / grow, w = (-x * s + y * c / .85) / grow, v = Math.abs(w), r = v / (W / grow);
+      if ((u - 24) ** 2 / 100 + v * v / 56 <= 1) return (u - 29) ** 2 + (v - 3.5) ** 2 < 4 ? 2 : .18; // head, with two eyes
+      if (u > 32 && u < 45 && v < (45 - u) * .32) return .8; // beak
+      if (u <= 20 && u > -16 && v < 9 - Math.max(0, -u) * .25) return .3 + (20 - u) / 90; // body
+      if (r <= 1) { const front = 14 - r * r * 34, feather = ((v / 9) % 1) * 11 * Math.min(1, r * 2), th = 30 * (1 - r) + 8 + feather - 5; if (u <= front && u >= front - th) return (front - u) / th + .01; } // wings, their back edge cut into feathers
+      if (u <= -12 && u > -44) { const half = 4 + (-12 - u) * .5; if (v < half && u > -44 + ((v / 7) % 1) * 12) return v % 7 < 1.6 ? .85 : .55; } // tail, a fan
+      return 0; };
+    const x0 = Math.round(pr.x / 2) * 2, y0 = Math.round(pr.y / 2) * 2; g.globalAlpha = fade;
+    for (let i = 0; i < 22; i++) { const q = (age * 3.2 + rnd(i)) % 1, v = (rnd(i + 20) - .5) * 2 * W * .9, u = -30 - q * 64 - Math.abs(v) * .6, len = 18 * (1 - q); if (Math.hypot(u, v) > pr.gone + 14) continue; for (let j = 0; j < len; j += 2) dot(g, pr.x + c * (u - j) - s * v, pr.y + (s * (u - j) + c * v) * .85, q < .35 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a', q < .5 ? 4 : 2); }
+    for (let y = -60; y <= 60; y += 2) for (let x = -60; x <= 60; x += 2) { const d = inside(x, y); let col = null; if (d) col = d === 2 ? '#5a1606' : d < .22 ? '#ffffff' : d < .42 ? pal[2] : d < .75 ? pal[1] : '#d8401a'; else if (inside(x + 2, y) || inside(x - 2, y) || inside(x, y + 2) || inside(x, y - 2)) col = '#5a1606'; if (col) { g.fillStyle = col; g.fillRect(x0 + x, y0 + y, 2, 2); } }
+    g.globalAlpha = 1; }
+
   // the barrage: a storm of blows, each with its own swipe and burst, the air rushing forward, the crossings, and the last one that splits the ground
   function barrageFx(g, st, R, S, pal, huge, BA) { const t = st.t, wu = st.wu, T = t - wu, c = Math.cos(st.a), s = Math.sin(st.a), Z = S * (huge ? 1.2 : 1);
     const at3 = (f, r, z) => { const w = R.W(f, r, z); return [R.X + w[0], R.Y + w[1]]; }, mid = at3(0, 0, 22);
@@ -287,5 +308,5 @@ window.NEKO = (() => {
     if (m.parts === 'nbite') { once('low', () => g.growl(2)); if (p.t < m.wu * .68) { m.tg = aim(R.range, 1.4); return; } if (p.t < m.wu) { once('dash', () => { g.dust(p.x, p.y, 8); g.leapSnd(); }); const t = m.tg, [a, b] = c(), v = R.dash / (m.wu * .32) * dt; if (!t || Math.hypot(t.x - p.x, t.y - p.y) > t.r + 21) g.walk(p, a * v, b * v); return; }
       if (T >= BI.one + .03) once('one', () => { m.one = front(R.reach, .8, { m: R.first, stag: R.firstStag, knock: 3 }, 'body'); g.thump(); }); if (T >= BI.two - .16) once('wind', () => g.growl(0)); if (T >= BI.two + .09) once('two', () => { let best = null, bd = 1e9; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y), q = Math.abs(turn(Math.atan2(t.y - p.y, t.x - p.x) - p.face)); if (d < (R.reach + 6) * S + t.r && q < .85 && d < bd) { bd = d; best = t; } } g.snapJaw(); if (best) { const weak = best.state === 'stagger' || best.state === 'parried'; g.hit(best, { ...m, m: weak ? R.weak : 1 }, p.face); g.clawHit(best, p.face, 'bite'); if (weak) g.say(best, 'EXECUTED'); g.momentum(10); m.n = (m.n || 0) + 1; } }); }
   }
-  return { marks, fury, blast, boom, pounceFx, shiganFx, barrageFx, biteFx, changeFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
+  return { marks, fury, blast, boom, pounceFx, shiganFx, gaichoFx, bird, barrageFx, biteFx, changeFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
 })();
