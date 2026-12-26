@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Jiki Jiki no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-jiki-), through FRUITKIT.add: see docs/fruits/jiki.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Punk Gibson) and C (Damned Punk). The passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Punk Gibson) and C (Damned Punk) and the passive (scrap armour). The passive are not there yet
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, hypot, floor, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -25,8 +25,32 @@
     if (kind === 'light' && !bare(p.wb.kind) && p.claw !== 0 && p.combo % 4 === 3) { mv.jk4 = 1; mv.stag *= FOURTH.stag; mv.knock = (mv.knock || p.wb.prof.knock || 20) * FOURTH.knock; }
     return null;
   }
-  const deal = (t, mv) => (mv.jk4 ? FOURTH.dmg : 1);
+  // the passive, scrap armour: metal torn off crates, barrels and armed enemies clings to the body as plates.
+  // Each plate takes a little off what hits and adds a little to Z, X and C; a blow that lands knocks one off
+  const ARMOUR = { max: 5, cut: .03, boost: .02, reach: 90, every: 1.2, stay: 25, shed: 3 };
+  const METAL = /cutlass|katana|greatsword|daggers|pistol|rifle/, IRONWARE = ['crate', 'barrel', 'stack'];
+  const deal = (t, mv, p) => (mv.jk4 ? FOURTH.dmg : 1) * (mv.fruit === 'jiki' ? 1 + ARMOUR.boost * ((p && p.jikiN) | 0) : 1);
+  function gain(p, from, W) {
+    if ((p.jikiN | 0) >= ARMOUR.max || p.jikiWait > 0) return;
+    p.jikiWait = ARMOUR.every; p.jikiIdle = 0; p.jikiN = (p.jikiN | 0) + 1; p.jikiFrom = from;
+    W.tone(520, .12, 'triangle', .04, 500); W.noise(.08, .07, 3200);
+  }
+  function tick(p, dt, W) {
+    p.jikiWait = max(0, (p.jikiWait || 0) - dt); if (p.state === 'dead') { p.jikiN = 0; return; }
+    if ((p.jikiN | 0) < ARMOUR.max && !p.jikiWait) { const q = W.obstacles().find((o) => IRONWARE.includes(o.kind) && hypot(o.x - p.x, o.y - p.y) < ARMOUR.reach); if (q) gain(p, [q.x, q.y - 8], W); }
+    // left alone, the plates drop off one by one
+    if (p.jikiN > 0) { p.jikiIdle = (p.jikiIdle || 0) + dt; if (p.jikiIdle > ARMOUR.stay) { p.jikiIdle -= ARMOUR.shed; p.jikiN--; } }
+  }
+  function hurt(e, dmg, poise, p) {
+    const n = p.jikiN | 0; if (!n) return null;
+    // a blow that is parried or blocked takes no plate with it
+    let a = Math.atan2(e.y - p.y, e.x - p.x) - p.face; a = Math.atan2(sin(a), cos(a));
+    if (!((p.parryT > 0 || p.blocking) && Math.abs(a) < 1.2)) { p.jikiN = n - 1; p.jikiWait = ARMOUR.every * 2; } // and it is a moment before another comes
+    return { dmg: dmg * (1 - ARMOUR.cut * n), poise };
+  }
+  const pack = (p) => [p.jikiN | 0];
   function hit(t, mv, ang, dmg, W) {
+    const look = t.def && t.def.sprite; if (look && METAL.test(look.weapon || '')) gain(W.player, [t.x, t.y - 16], W);
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0) return;
     const big = mv.jk4 || mv.fx === 'smash';
     W.noise(big ? .2 : .08, big ? .16 : .09, big ? 700 : 2200); W.tone(big ? 130 : 340, big ? .22 : .1, 'square', big ? .07 : .045, big ? -60 : -120); W.tone(big ? 900 : 1500, .09, 'triangle', .03, -300);
@@ -168,8 +192,43 @@
 
   // ================= what each pirate is wearing =================
   const MEM = new Map(), STAY = 1500, BUILD = 200, FALL = 420; // ms: how long the scrap stays after the last blow, how long it takes to come together and to fall apart
+  // the plates: chest, one shoulder, the other, the forearm, the shin. Dark iron, a bright edge, a rivet
+  const PLATES = [['IIII', 'itii', '.dd.'], ['.II.', 'IiiI', 'd..d'], ['.II.', 'IiiI', 'd..d'], ['II', 'it', 'dd'], ['II', 'it', 'dd']];
+  const WORN = new Map();
+  // where each plate sits, from the feet, by the way the pirate faces (0 down, 1 right, 2 up, 3 left)
+  const SEATS = [
+    [[0, -18], [-9, -24], [9, -24], null, [5, -6]],
+    [[2, -18], [-3, -24], [5, -23], null, [2, -6]],
+    [[0, -19], [9, -24], [-9, -24], null, [-5, -6]],
+    [[-2, -18], [3, -24], [-5, -23], null, [-2, -6]],
+  ];
+  function wearing(p, s, o, fx, now, S, me) {
+    const n = p.fruit === 'jiki' && p.state !== 'dead' ? (me ? p.jikiN | 0 : (p.fk && p.fk[0]) | 0) : 0;
+    let A = WORN.get(p); if (!n && !A) return;
+    if (!A) WORN.set(p, A = { n: 0, got: [], off: [] });
+    const lift = (fx && fx.lift) || 0;
+    if (n > A.n) for (let i = A.n; i < n; i++) A.got[i] = { t: now, from: (me && p.jikiFrom) || [p.x + (i % 2 ? 30 : -30), p.y] };
+    for (let i = n; i < A.n; i++) A.off.push({ i, t: now, x: A.at ? A.at[i][0] : p.x, y: A.at ? A.at[i][1] : p.y - 18, floor: p.y });
+    A.n = n; A.off = A.off.filter((q) => now - q.t < 450);
+    if (!n && !A.off.length) { WORN.delete(p); return; }
+    const R = window.PX.paint(s, o), H = (window.CHUNK && window.CHUNK.last) || R.hand, f = o.dir === 3 ? -1 : 1;
+    const hand = [p.x + (H.r[0] - 24) * S * f - f * 3, p.y + (H.r[1] - 61) * S - lift - 2];
+    A.x = p.x; A.y = p.y; A.dir = o.dir; A.hide = p.state === 'dodge';
+    A.at = SEATS[o.dir].map((q) => (q ? [p.x + q[0], p.y + q[1] - lift] : hand));
+  }
+  function plates(g, A, now) {
+    for (let i = 0; i < A.n && !A.hide; i++) {
+      let [x, y] = A.at[i]; const q = A.got[i], u = q ? clamp((now - q.t) / 320, 0, 1) : 1;
+      if (u < 1) { const e = u * u, X = q.from[0] + (x - q.from[0]) * e, Y = q.from[1] + (y - q.from[1]) * e - sin(u * PI) * 14; thread(g, X, Y, x, y, floor(now / 60)); x = X; y = Y; }
+      put(g, pic(PLATES[i], 'w' + i, A.dir === 3), x, y);
+      if (u >= 1 && q && now - q.t < 460) spark(g, x, y, 6);
+    }
+    for (const q of A.off) { const u = (now - q.t) / 450, side = q.i % 2 ? 1 : -1; if (u > .65 && floor(now / 40) % 2) continue; put(g, pic(PLATES[q.i], 'w' + q.i), q.x + side * 24 * u, min(q.floor, q.y - 22 * u + 60 * u * u)); }
+  }
+
   // called while the body is being drawn: where the hands are in this very picture. It never draws the body itself
   function body(ctx, p, s, o, fx, clip, now, S, W) {
+    wearing(p, s, o, fx, now, S, p === W.player);
     const me = p === W.player, on = p.fruit === 'jiki' && (me ? p.claw !== 0 : !!p.claws), blow = on && p.state === 'attack' && p.move && (/^cast:jikim/.test(clip || '') || /^light\d/.test(clip || ''));
     const throwing = p.fruit === 'jiki' && p.state === 'attack' && p.move && (clip === 'cast:jikiz' || clip === 'cast:jikix' || clip === 'cast:jikic');
     let M = MEM.get(p);
@@ -629,6 +688,7 @@
     if (B.clip === 'cast:jikim4') { const R0 = 8 + d * 5, gy = M.y + s * 26, gx = M.x + c * 26; if (d >= 1) for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(gx + cos(b) * R0), ev(gy + sin(b) * R0 * .5), d < 4 ? 4 : 2, 2); } }
   }
   function things(add, g, now, W) {
+    for (const p of [W.player, ...W.mates.values()]) { const A = WORN.get(p); if (A && A.at) add(p.y + .6, () => plates(g, A, now)); }
     for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : M.z && M.z.kind === 'x' ? (sin(armAt(M.z)) > .2 ? 90 : -.5) : M.z && M.z.kind === 'c' ? (sin(M.z.a) > -.2 ? 90 : -.5) : .5), () => worn(g, M, now, W)); }
   }
 
@@ -636,15 +696,16 @@
     id: 'jiki',
     fruit: {
       name: 'Jiki Jiki no Mi', type: 'Paramecia', rarity: 'epic', color: '#3fd8c8', dark: '#1d5a66', role: 'Metal and magnetism', off: true,
-      passive: 'Magnetism: scrap answers to your hands and to whatever you hold.', desc: 'A grey-green fruit that nails and coins cling to. Metal comes when you call it.',
+      passive: 'Scrap armour: metal torn from crates, barrels and armed foes clings to you as up to 5 plates. Each takes 3% off what hits you and adds 2% to Z, X and C. A blow knocks one off.', desc: 'A grey-green fruit that nails and coins cling to. Metal comes when you call it.',
       moves: [K.move('Repel', 'You drag the metal around you in front of your hand and throw it all out in a fan. It pushes back whoever it reaches.', 'jikiz', 200, [.4, .25, .35], 22, 60, 7, { parts: 'jikirepel', short: 'Repel', icon: 'jiki_repel', knock: 100, radius: 0 }),
         K.move('Punk Gibson', 'Scrap builds itself into a great arm that swipes across in front of you. It hits everyone it passes over and carries the weak ones off with it.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Gibson', icon: 'jiki_arm', knock: 40, radius: 0 }),
         K.move('Damned Punk', 'Every scrap of metal around builds a huge blaster in your hands. It fills with violet light and fires one great ray that burns everything in its line.', 'jikic', 460, [.8, .9, .6], 46, 150, 22, { parts: 'jikidamned', short: 'Damned', icon: 'jiki_beam', knock: 20, radius: 0 })],
     },
     icons: { jiki_beam: ['.........', 'ss.......', 'sSss.....', 'sSsgttttt', 'sSsggggtt', 'sSsgttttt', 'sSss.....', 'ss.......', '.........'], jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
-    casts, attack, veto, cast, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things,
+    casts, attack, veto, cast, tick, hurt, pack,
+    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap plates ${p.jikiN} / ${ARMOUR.max}</span>` : ''), hudKey: (p) => p.jikiN | 0, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things,
     style: 'Scrap Fist',
-    reset: (p) => { MEM.delete(p); }, leave: () => { MEM.clear(); },
-    _: { MEM },
+    reset: (p) => { MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
+    _: { MEM, WORN, ARMOUR },
   });
 })();

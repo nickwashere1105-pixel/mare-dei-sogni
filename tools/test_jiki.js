@@ -96,6 +96,26 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   }
   for (const [name, d, o] of [['beside the ray', 200, 90], ['past its end', 520, 0]]) { const r = await beam('unarmed', d, o); check('the ray misses one ' + name, !r.hits.length, JSON.stringify(r)); }
   await wait(600); check('nothing of the blaster stays', (await K()) === 0);
+  // the passive: scrap armour
+  await ev(() => window.__game.equip('unarmed')); await wait(300); await fresh();
+  await ev(() => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.jikiN = 0; });
+  const plates = () => ev(() => window.__game.player.jikiN | 0);
+  check('no plates out of nothing', (await plates()) === 0, await plates());
+  await ev(() => { const p = window.__game.player; window.__crate = { x: p.x + 40, y: p.y + 20, r: 8, kind: 'crate', gone: 0 }; window.GAME.obstacles().push(window.__crate); });
+  await wait(700); const one = await plates(); check('a crate near by gives a plate', one >= 1 && one < 5, one);
+  await wait(7500); check('five at the most', (await plates()) === 5, await plates());
+  await ev(() => { const O = window.GAME.obstacles(); O.splice(O.indexOf(window.__crate), 1); });
+  const sums = await ev(() => { const p = window.__game.player, K = window.FRUITKIT, e = { x: p.x + Math.cos(p.face + 3) * 20, y: p.y + Math.sin(p.face + 3) * 20 }; const dmg = K.ask(p, 'deal', {}, { fruit: 'jiki' }, p); const h = K.ask(p, 'hurt', e, 100, 10, p); return { dmg, taken: h.dmg, left: p.jikiN }; });
+  check('five plates: 15% off a blow and 10% more on a move', Math.abs(sums.taken - 85) < .01 && Math.abs(sums.dmg - 1.1) < .001, JSON.stringify(sums));
+  check('the blow knocks one plate off', sums.left === 4, sums.left);
+  await ev(() => { const G = window.__game, p = G.player; p.jikiN = 3; p.hp = p.maxHp; p.invuln = 0; const e = window.GAME.DEV.spawn('marine', p.x + 24, p.y); e.hp = e.maxHp = 9000; });
+  for (let i = 0; i < 60 && (await plates()) === 3; i++) await wait(200);
+  check('a real enemy blow takes a plate', (await plates()) < 3, await plates());
+  await ev(() => { window.GAME.DEV.clear(); const p = window.__game.player; p.jikiN = 4; p.jikiIdle = 24.8; }); await wait(600);
+  check('left alone, they drop off', (await plates()) === 3, await plates());
+  await ev(() => { const p = window.__game.player; p.jikiN = 0; p.jikiWait = 0; p.st = p.maxSt; p.state = 'move'; p.hp = p.maxHp; const e = window.GAME.DEV.spawn('marine', p.x + Math.cos(p.face) * 30, p.y + Math.sin(p.face) * 30); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000, speed: 0 }; e.hp = e.maxHp = 9000; });
+  await page.keyboard.down('KeyZ'); await wait(80); await page.keyboard.up('KeyZ'); await wait(1200);
+  check('striking an armed enemy tears a plate off it', (await plates()) >= 1, await plates());
   check('no errors in the page', !errors.length, errors.join(' | '));
   console.log(passed, 'passed,', failed, 'failed'); await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
