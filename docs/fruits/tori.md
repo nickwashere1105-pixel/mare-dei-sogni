@@ -24,4 +24,4 @@ Each move is shown to Nick as a film before the next.
 - X, Phoenix Pyreapple: 0.55 s wind-up, then 1.3 s spinning in the air while 90 flame drops fall around him. 100 damage and a strong push to enemies within 120 px, heals 25% of max health over 4 s (friends within 120 px get 17.5% through the game's own heal message), 45 s cooldown.
 - C, Blue Transmigration Flame (combo, Nick asked 19:08Z): 0.45 s wind-up, 2.1 s rush of eleven blows (two talon kicks, two wing cuts, a launcher, a four-kick flurry, crossed wings, a turning heel slam), 0.55 s recovery. 420 damage in all, the slam reaches 80 px, 22 s cooldown. Small movable enemies are held and lifted (status tori_rush, under 2 s); captains and bosses are not.
 
-C legs: two-part legs with knees; each foot follows its own smooth path (FEET in fruit-tori.js).
+C legs: the pirate's own legs with knees, under a thin see-through coat of blue fire with small talons; each foot follows its own smooth path (FEET in fruit-tori.js).

@@ -194,6 +194,12 @@
   // the pirate in the middle of the change: the arms ARE the wings, from the shoulder, and below the knee the legs are a bird's.
   // Everything is one drawing, so nothing floats beside the body
   let SHEET = null;
+  // the colour the pirate wears at a spot under the middle of the body, and its shade
+  function worn(c, y) {
+    const d = c.getImageData(70, y, 20, 1).data; let q = [58, 66, 96];
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 90) { q = [d[i], d[i + 1], d[i + 2]]; break; }
+    return [1, .68].map((k) => 'rgb(' + q.map((n) => Math.round(n * k)).join() + ')');
+  }
   // own = what a move other than the Brand says about its pose: height, wings, no striking talons
   function hybrid(g, p, s, o, m, now, own = {}) {
     const A = window.TORIART, u = moment(p, m), h = own.h ?? height(p, m), t = now / 1000;
@@ -203,7 +209,7 @@
     if (!SHEET) { SHEET = document.createElement('canvas'); SHEET.width = 160; SHEET.height = 140; }
     const c = SHEET.getContext('2d'); c.clearRect(0, 0, 160, 140); c.imageSmoothingEnabled = false; window.PX.place(c, R, { x: 56, y: 40 });
     const x0 = round(p.x / 2) * 2, y0 = round((p.y - h) / 2) * 2, f = R.flip ? -1 : 1, side = o.dir === 1 || o.dir === 3, back = o.dir === 2;
-    const tall = meet.R && change > .35 ? 2 * round(5 * ease((change - .35) / .45)) : 0; // bird legs are longer than a man's: they stand him taller
+    const tall = meet.R && change > .35 && !own.legs ? 2 * round(5 * ease((change - .35) / .45)) : 0; // bird legs are longer than a man's: they stand him taller
     const at = (q) => [x0 + (q[0] * 2 - 24) * f, y0 + q[1] * 2 + 1 - 61 - tall];
     const paste = (rows) => g.drawImage(SHEET, 0, 0, 160, rows, x0 - 24 - 56, y0 - 61 - 40 - tall, 160, rows);
     if (change <= .05 || !meet.R) { paste(140); return; }
@@ -236,25 +242,35 @@
     if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
     // the wings behind the body and the sleeves over their roots; seen from behind it is the other way round
     if (!back && winged) for (const W of arms) wingOf(W);
-    // the combo's own legs: thigh and shank from the hip, the knee bending wherever the foot goes
+    // the combo's own legs: the pirate's own, hip to shoe, with a knee that bends, and only a coat of blue fire and small talons over them
     const jointed = () => {
-      const hx = x0, hy = y0 + hipY - 61 - 1 - tall, L1 = 17, L2 = 20;
-      const c0 = cos(a), s0 = sin(a);
-      const footAt = (e, q) => [hx + e * (side ? 6 : 8) + c0 * q[0] * 1.55, hy + s0 * .8 * q[0] + q[1] * 1.3];
+      const len = 61 - hipY, L1 = len * .53, L2 = len * .55, k = len / 21, hx = x0, hy = y0 + hipY - 61 - 1 - tall;
+      const c0 = cos(a), s0 = sin(a), cloth = worn(c, 40 + hipY + 5), shoe = worn(c, 40 + 58);
+      const footAt = (e, q) => [hx + e * (side ? 2 : 3) + c0 * q[0] * k * 1.25, hy + s0 * .6 * q[0] * k + q[1] * k];
       for (const e of [-1, 1]) {
-        const H = [hx + e * (side ? 3 : 4), hy], F = footAt(e, own.legs(e, 0)), dx = F[0] - H[0], dy = F[1] - H[1];
-        const d = clamp(hypot(dx, dy), 5, L1 + L2 - .5), base = atan2(dy, dx), bend = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+        const H = [hx + e * (side ? 1 : 3), hy - 1], F = footAt(e, own.legs(e, 0)), dx = F[0] - H[0], dy = F[1] - H[1];
+        const d = clamp(hypot(dx, dy), 3, L1 + L2 - .3), base = atan2(dy, dx), bend = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
         const out = abs(c0) > .35 ? (c0 > 0 ? 1 : -1) : -e, K = [H[0] + cos(base - bend * out) * L1, H[1] + sin(base - bend * out) * L1];
-        const E = [H[0] + cos(base) * d, H[1] + sin(base) * d], shank = atan2(E[1] - K[1], E[0] - K[0]), reach = clamp((d - 18) / 12, 0, 1) * clamp((31 - (E[1] - H[1])) / 15, 0, 1);
-        const far = e < 0 && side ? 1 : 0;
+        const E = [H[0] + cos(base) * d, H[1] + sin(base) * d], shin = atan2(E[1] - K[1], E[0] - K[0]), far = e < 0 && side ? 1 : 0;
+        // the foot points along the ground when he stands, and along the leg in a kick
+        const kick = clamp((d - len * .8) / (len * .2), 0, 1) * clamp((len - (E[1] - H[1])) / (len * .5), 0, 1), toe = kick > .5 ? shin : side ? (f > 0 ? 0 : PI) : PI / 2 - e * .7;
+        const T = [E[0] + cos(toe) * 4, E[1] + sin(toe) * 4];
         // the sweep of a talon that is moving fast
         const was = [2, 1].map((n) => footAt(e, own.legs(e, n))), sweep = hypot(F[0] - was[0][0], F[1] - was[0][1]);
-        if (sweep > 13) pale(g, .55, () => { const S = A.sheet(); S.band([was[0], was[1], E], [1, 6, 11], A.C.cyan, A.C.blue); S.band([was[0], was[1], E], [1, 2, 4], A.C.white); S.lay(g, null); });
+        if (sweep > 9) pale(g, .5, () => { const S = A.sheet(); S.band([was[0], was[1], E], [1, 3, 6], A.C.cyan, A.C.blue); S.band([was[0], was[1], E], [1, 1, 2], A.C.white); S.lay(g, null); });
         const S = A.sheet();
-        // a thigh of blue feathers, so that the bend of the leg reads at a glance
-        S.band([H, [(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K], [9, 8, 4], far ? A.C.blue : A.C.cyan);
-        if (!far) S.band([H, [(H[0] + K[0]) / 2, (H[1] + K[1]) / 2]], [4, 2], A.C.light); S.lay(g, A.C.deep);
-        const T = A.sheet(); A.leg(T, K[0], K[1], E[0], E[1], shank - out * (1.25 - .9 * reach), .7 + .3 * reach, 1.2 + .15 * reach, far, .45 + .12 * reach); T.lay(g);
+        S.band([H, K, E], [6, 5.2, 4.6], cloth[far ? 1 : 0], cloth[1]);
+        S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g);
+        // the coat: thin enough to see the leg through, with tongues of fire trailing from the shin
+        pale(g, .5, () => {
+          const G = A.sheet();
+          G.band([[(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K, E], [6, 6.4, 6], A.C.cyan, A.C.light);
+          for (let i = 0; i < 4; i++) { const q = (i + .5) / 4, x = K[0] + (E[0] - K[0]) * q, y = K[1] + (E[1] - K[1]) * q; A.feather(G, x - out * 2, y, shin + PI + out * (.5 + .15 * sin(t * 14 + i * 2 + e)), 4 + 2 * rnd(i + e + 3), 2.4, [A.C.light, A.C.white, 0]); }
+          G.lay(g, null);
+        });
+        const C = A.sheet();
+        for (const n of [-1, 0, 1]) { const b = toe + n * .55, m = [T[0] + cos(b) * 2.5, T[1] + sin(b) * 2.5]; C.band([T, m, [m[0] + cos(b + .8 * out) * 2, m[1] + sin(b + .8 * out) * 2]], [2, 1.6, .6], far ? A.C.goldD : A.C.gold, A.C.goldD); }
+        C.lay(g);
       }
     };
     if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
