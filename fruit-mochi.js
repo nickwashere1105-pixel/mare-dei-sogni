@@ -12,7 +12,7 @@
   const CROSS = { wu: .24, act: .12, rec: .32, m: 1.3, stag: 22, stam: 14, knock: 46, lunge: 16, arc: 44, jetBlow: 1 }, CROSS_MORE = 8;
   // the slam, last of the four: no arm goes out. A big lump of hardened mochi falls on them from above
   const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
-  // Z, Yaki Mochi: the forearm swells into a huge block, is pressed small and hard under Haki, and fires as a fist that goes a long way through everybody on the line
+  // Z, Yaki Mochi: the forearm turns to liquid mochi; thrown, it sets hard under Haki into a row of blocks with a fist at the end, a long way through everybody on the line
   const YAKI = 180;
   // X, Sticky Mochi: a lump thrown at them (or ahead). Where it lands it hits, holds who is there for a moment and stays as a patch that slows
   const STICKY = { fly: .3, far: 150, ahead: 100, r: 44, ry: .62, stay: 5, hold: 1.6, slow: .5, strong: .72 };
@@ -133,16 +133,16 @@
     { until: 2.7, z: 0, rx: 40, ry: 10, splat: 48, crack: 1 },
     { until: 3.1, z: 0, rx: 27, ry: 5, splat: 38 },
   ];
-  // the eight drawings of Yaki Mochi. size = half the side of the fist block · back = drawn back (pixels) · at = how far out, in shares of the reach · haki = how much of it has turned black
+  // the eight drawings of Yaki Mochi. size = half the size of what is at the end · back = drawn back (pixels) · at = how far out, in shares of the reach · liquid = still soft; without it, set hard under Haki
   const YAKIS = [
-    { until: .28, size: 9, back: 4, haki: 0 },
-    { until: .55, size: 21, back: 20, haki: 0 },
-    { until: .78, size: 15, back: 17, haki: 1, press: 1 },
-    { until: 1, size: 12, back: 24, haki: 2, press: 1 },
-    { until: 1.5, size: 23, at: 1, haki: 2, blast: 1 },
-    { until: 2.15, size: 22, at: 1, haki: 2, blast: 1 },
-    { until: 2.55, size: 15, at: .55, haki: 1 },
-    { until: 3.1, size: 9, at: .14, haki: 0 },
+    { until: .28, size: 10, back: 8, liquid: 1 },
+    { until: .55, size: 19, back: 28, liquid: 1 },
+    { until: .78, size: 21, back: 30, liquid: 1 },
+    { until: 1, size: 17, back: 36, liquid: 1, press: 1 },
+    { until: 1.5, size: 18, at: 1, blast: 1 },
+    { until: 2.15, size: 18, at: 1, blast: 1 },
+    { until: 2.55, size: 14, at: .55 },
+    { until: 3.1, size: 10, at: .16, liquid: 1 },
   ];
   const even = (v) => Math.round(v / 2) * 2;
   // the arm and the fist, as cells of 2x2: what they cover, then three tones by where the light falls, then the black line of a body
@@ -218,9 +218,9 @@
   const twinkle = (g, x, y, r) => { for (let d = 2; d <= r; d += 2) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(g, x + dx * d, y + dy * d, d > r / 2 ? GLOW[1] : GLOW[0]); dot(g, x, y, GLOW[0]); };
   // a line of pixels out from a point, thick near its root
   const ray = (g, x, y, a, from, to) => { for (let d = from; d <= to; d += 2) { const k = (d - from) / (to - from); dot(g, x + Math.cos(a) * d, y + Math.sin(a) * d, GLOW[k < .35 ? 0 : k < .7 ? 1 : 2], k < .4); } };
-  // ---------- Yaki Mochi: a square beam and a block of a fist. haki 0 dough, 1 turning, 2 black and glossy with the heat of the grill in its seams ----------
-  const HAKI = [[TONE[0], TONE[1], TONE[2]], ['#b9a8c4', '#776682', '#4a3d58'], ['#8d7ab0', '#2a2036', '#140e1c']]; // lit top · face · shade
-  // a box on the screen: cells picked by inside(), lit from above, black line round it (it is the pirate's own body)
+  // ---------- Yaki Mochi: liquid while it loads; thrown, it sets into blocks of Haki with a fist at the end ----------
+  const HAKI = ['#8d7ab0', '#2a2036', '#140e1c']; // lit top · face · shade
+  // a shape on the screen: the cells that inside() picks, a black line round them (it is the pirate's own body)
   function slab(g, x0, y0, x1, y1, inside, shade) {
     const I = Math.floor(x0 / 2) - 1, J = Math.floor(y0 / 2) - 1, K1 = Math.ceil(x1 / 2) + 1, L = Math.ceil(y1 / 2) + 1, has = (i, j) => inside(i * 2 + 1, j * 2 + 1);
     for (let j = J; j <= L; j++) for (let i = I; i <= K1; i++) {
@@ -228,32 +228,55 @@
       else if (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1)) { g.fillStyle = INK; g.fillRect(i * 2, j * 2, 2, 2); }
     }
   }
-  // the arm: a square bar, the fist's block drawn out long. Its lit top face and its front face meet in a hard edge, and it is squared off at joints as it stretches
-  function beam(g, sx, sy, ex, ey, w, haki) {
-    const len = Math.hypot(ex - sx, ey - sy); if (len < 4) return; const c = (ex - sx) / len, s = (ey - sy) / len, T = HAKI[haki], up = c >= 0 ? 1 : -1; // v below 0 = the side of it that faces the sky
-    const at = (x, y) => [(x - sx) * c + (y - sy) * s, ((y - sy) * c - (x - sx) * s) * up];
-    slab(g, Math.min(sx, ex) - w - 3, Math.min(sy, ey) - w - 3, Math.max(sx, ex) + w + 3, Math.max(sy, ey) + w + 3,
-      (x, y) => { const [u, v] = at(x, y); return u >= 0 && u <= len && Math.abs(v) <= w; },
-      (x, y) => {
-        const [u, v] = at(x, y), edge = -w * .3, joint = (u + 8) % 28 < 2.2;
-        if (Math.abs(v - edge) < 1.2) return haki === 2 ? '#c9b8e8' : TONE[3];
-        if (v < edge) return joint ? T[1] : T[0];
-        if (joint) return haki === 2 ? '#ff7a1a' : T[2];
-        return v > w * .6 ? T[2] : T[1];
-      });
-  }
-  // the fist: a block seen a little from above and from the side, so that it has a top and a flank
-  function cube(g, x, y, r, haki) {
-    x = even(x); y = even(y); const d = even(r * .55), T = HAKI[haki];
-    const front = (px, py) => Math.abs(px - x) <= r && Math.abs(py - y) <= r && !(Math.abs(px - x) > r - 2 && Math.abs(py - y) > r - 2);
+  // one block, seen a little from above and from the side: a face, a top and a flank, with heat in a seam
+  function block(g, x, y, r) {
+    x = even(x); y = even(y); const d = even(r * .55);
+    const front = (px, py) => Math.abs(px - x) <= r && Math.abs(py - y) <= r;
     const top = (px, py) => { const k = y - r - py; return k > 0 && k <= d && px - x >= -r + k && px - x <= r + k; };
     const flank = (px, py) => { const k = px - x - r; return k > 0 && k <= d && py - y >= -r - k && py - y <= r - k; };
     slab(g, x - r - 2, y - r - d - 2, x + r + d + 2, y + r + 2, (px, py) => front(px, py) || top(px, py) || flank(px, py), (px, py) => {
-      if (top(px, py) && !front(px, py)) return T[0]; if (flank(px, py) && !front(px, py)) return T[2];
-      const dx = px - x, dy = py - y; if (dy < -r + 3 || dx < -r + 3) return haki === 2 ? '#8d7ab0' : T[0]; return dy > r - 4 ? T[2] : T[1];
+      if (!front(px, py)) return top(px, py) ? HAKI[0] : HAKI[2];
+      const dx = px - x, dy = py - y; if (dy < -r + 2) return '#c9b8e8'; if (dx < -r + 2) return HAKI[0]; return dy > r - 4 ? HAKI[2] : HAKI[1];
     });
-    if (haki === 2) { g.fillStyle = '#ffffff'; g.fillRect(x - r + 4, y - r + 4, 6, 2); g.fillRect(x - r + 4, y - r + 4, 2, 6); g.fillStyle = '#ff7a1a'; for (const [dx, dy, n] of [[-.3, .35, 4], [.3, -.1, 3], [.45, .5, 2]]) for (let k = 0; k < n; k++) g.fillRect(even(x + dx * r + k * 2), even(y + dy * r + (k % 2) * 2), 2, 2); }
-    else { g.fillStyle = TONE[3]; g.fillRect(even(x - r * .2), even(y - r * .1), 4, 2); g.fillStyle = CRUST[1]; g.fillRect(even(x - r * .4), even(y + r * .4), even(r * .7), 2); }
+    g.fillStyle = '#ff7a1a'; g.fillRect(even(x - r * .5), even(y + r * .45), even(r * .5), 2); g.fillRect(even(x), even(y + r * .45) - 2, even(r * .35), 2);
+  }
+  // the arm once it has set: blocks one after another from the shoulder to the hand, the further ones painted first
+  function blocks(g, sx, sy, ex, ey, r) {
+    const len = Math.hypot(ex - sx, ey - sy), n = Math.max(1, Math.ceil(len / (r * 1.75))), list = [];
+    for (let i = 0; i < n; i++) { const t = (i + .5) / n; list.push([sx + (ex - sx) * t, sy + (ey - sy) * t]); }
+    list.sort((p, q) => p[1] - q[1] || q[0] - p[0]); for (const [x, y] of list) block(g, x, y, r);
+  }
+  // the hand at the end: an ordinary clenched fist, wrist, four fingers and a thumb across them, black with Haki
+  function hand(g, x, y, a, r) {
+    const c = Math.cos(a), s = Math.sin(a), up = c >= 0 ? 1 : -1, at = (px, py) => [((px - x) * c + (py - y) * s) / r, ((py - y) * c - (px - x) * s) * up / r]; // u to the front, v below 0 to the sky
+    const palm = (u, v) => Math.abs(u) <= .9 && Math.abs(v) <= .95 && !(Math.abs(u) > .6 && Math.abs(v) > .68);
+    const knuckle = (u, v) => [-.68, -.23, .23, .68].some((k) => Math.hypot(u - .9, v - k) <= .26);
+    const thumb = (u, v) => ((u - .28) / .58) ** 2 + ((v - .62) / .34) ** 2 <= 1;
+    const all = (u, v) => palm(u, v) || knuckle(u, v) || thumb(u, v) || (u >= -1.45 && u <= -.85 && Math.abs(v) <= .62);
+    slab(g, x - r * 1.9, y - r * 1.9, x + r * 1.9, y + r * 1.9, (px, py) => all(...at(px, py)), (px, py) => {
+      const [u, v] = at(px, py), px1 = 2.2 / r;
+      if (thumb(u, v)) return !thumb(u, v - px1) ? '#c9b8e8' : !thumb(u - px1, v) || !thumb(u + px1, v) || !thumb(u, v + px1) ? INK : HAKI[1];
+      if (u > .2 && [-.45, 0, .45].some((k) => Math.abs(v - k) < px1 * .6)) return INK; // between the fingers
+      if (u > .12 && u < .12 + px1) return HAKI[0];
+      if (!all(u, v - px1 * 1.5)) return '#c9b8e8';
+      return v < -.45 ? HAKI[0] : v > .45 ? HAKI[2] : HAKI[1];
+    });
+  }
+  // the mochi while it is liquid: a heavy slopping mass on the end of a sagging rope of itself, running and dripping to the ground
+  function liquid(g, sx, sy, ex, ey, r, t, floor) {
+    const blobs = [[ex, ey, r * .78]];
+    for (let i = 0; i < 6; i++) { const b = i * 1.05 + t * 7 * (i % 2 ? 1 : -.7), far = r * (.5 + .22 * Math.sin(t * 11 + i * 2)); blobs.push([ex + Math.cos(b) * far, ey + Math.sin(b) * far * .72, r * (.34 + .1 * Math.sin(t * 9 + i))]); }
+    for (let i = 0; i <= 8; i++) { const k = i / 8; blobs.push([sx + (ex - sx) * k, sy + (ey - sy) * k + Math.sin(k * Math.PI) * (5 + 3 * Math.sin(t * 13 + i)), 5 + (i % 2) + k * 3]); }
+    // what runs off it: threads stretching down, each with a drop at its end
+    for (const [dx, long, phase] of [[-.55, 20, 0], [.1, 28, .4], [.6, 16, .7]]) { const k = (t * 1.6 + phase) % 1, x = ex + dx * r, y0 = ey + r * .45, y = Math.min(floor, y0 + k * long); for (let yy = y0; yy <= y; yy += 2) blobs.push([x, yy, 1.8]); blobs.push([x, y + 2, 3.6]); }
+    splat(g, even(ex), even(floor), r * (.7 + .25 * Math.sin(t * 8)), .4);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y, q] of blobs) { x0 = Math.min(x0, x - q); y0 = Math.min(y0, y - q); x1 = Math.max(x1, x + q); y1 = Math.max(y1, y + q); }
+    const inside = (px, py) => blobs.some(([x, y, q]) => (px - x) ** 2 + (py - y) ** 2 <= q * q);
+    slab(g, x0, y0, x1, y1, inside, (px, py) => (!inside(px, py - 3) ? TONE[0] : !inside(px, py + 3) ? TONE[2] : !inside(px, py + 6) ? TONE[2] : TONE[1]));
+    // wet: shine that slides round it, and a swirl inside
+    for (let i = 0; i < 14; i++) { const b = t * 9 + i * .22, q = r * (.25 + i * .028); g.fillStyle = i < 5 ? TONE[0] : TONE[2]; g.fillRect(even(ex + Math.cos(b) * q), even(ey + Math.sin(b) * q * .7), 4, 2); }
+    g.fillStyle = '#ffffff'; g.fillRect(even(ex - r * .45), even(ey - r * .45), 6, 2); g.fillRect(even(ex - r * .55), even(ey - r * .3), 2, 4);
+    for (let i = 0; i < 6; i++) { const k = (t * 2 + i / 6) % 1, b = i * 1.9; lump(g, ex + Math.cos(b) * r * (.9 + k), ey + Math.sin(b) * r * (.6 + k * .5) + k * k * 14, i % 3 === 0); }
   }
   // Haki crackles: a short jagged stroke, black with a red edge
   function bolt(g, x, y, a, len, seed) {
@@ -264,22 +287,20 @@
   function yakiLight(g, sx, sy, ex, ey, a, D, u) {
     const beat = Math.floor(u * 16);
     if (u < 1) {
-      if (!D.press) return;
-      for (let i = 0; i < 3; i++) bolt(g, ex, ey, i * 2.1 + beat * .9, D.size + 16, beat + i);
-      // it is being squeezed: lines rush in from all round
-      for (let i = 0; i < 8; i++) { const b = i * .785 + .3, k = (u * 7 + i * .13) % 1, r = D.size + 30 - k * 20; ray(g, ex + Math.cos(b) * r, ey + Math.sin(b) * r, b + Math.PI, 0, 9); }
-      if (u > .86) twinkle(g, ex - D.size * .5, ey - D.size * .5, 12);
+      if (!D.press) return; // about to be thrown: the Haki takes hold
+      for (let i = 0; i < 3; i++) bolt(g, ex, ey, i * 2.1 + beat * .9, D.size + 14, beat + i);
+      if (u > .9) twinkle(g, ex - D.size * .5, ey - D.size * .5, 12);
       return;
     }
     if (u > 2.4) return;
-    const t = u - 1, c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy), x = ex + c * D.size, y = ey + s * D.size;
+    const t = u - 1, c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy), x = ex + c * (D.size + 10), y = ey + s * (D.size + 10); // just past the knuckles, so that the hand stays in sight
     if (t < 1.1) for (let i = 0; i < 4; i++) bolt(g, sx + c * len * ((i * .27 + t * .4) % 1), sy + s * len * ((i * .27 + t * .4) % 1), a + (i % 2 ? 1.5 : -1.5) + ((beat + i) % 3 - 1) * .4, 16 + (i % 3) * 5, beat + i * 3);
     // speed torn off both sides
     if (t < .6) for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1, off = side * (14 + (i * 7) % 14), from = (i * 41 + t * 300) % Math.max(24, len); ray(g, sx + c * from - s * off, sy + s * from + c * off, a, 0, 24); }
     if (D.blast) {
       // the burst: a white heart, two rings of fire running out, long spikes, blocks and smoke thrown off
       const k = Math.min(1, t / 1.1);
-      if (t < .3) { const r = 14 + t * 40; for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(r * r - j * j); g.fillStyle = Math.abs(j) < r * .45 ? GLOW[0] : GLOW[1]; g.fillRect(even(x + c * 8 - w), even(y + s * 8 + j), even(w * 2), 2); } }
+      if (t < .2) { const r = 9 + t * 40; for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(r * r - j * j); g.fillStyle = Math.abs(j) < r * .45 ? GLOW[0] : GLOW[1]; g.fillRect(even(x + c * 8 - w), even(y + s * 8 + j), even(w * 2), 2); } }
       for (const [start, col, big] of [[0, '#ffb02a', 1], [.18, '#ff5a1a', 1], [.36, '#d01c3c', 0]]) { const q = t - start; if (q < 0 || q > .7) continue; const r = 16 + q * 70; for (let b = 0; b < 6.28; b += 3 / r) { if (q > .4 && Math.sin(b * 11) < 0) continue; dot(g, x + Math.cos(b) * r, y + Math.sin(b) * r, q < .15 ? GLOW[0] : col, big && q < .45); } }
       if (t < .55) for (let i = 0; i < 12; i++) ray(g, x, y, a + i * .524, 18 + t * 70, 18 + t * 70 + (i % 2 ? 16 : 32) * (1 - t));
       for (let i = 0; i < 9; i++) { const b = i * .7 + .2, r = 12 + k * (34 + (i % 3) * 12), px = even(x + Math.cos(b) * r), py = even(y + Math.sin(b) * r * .8 - Math.sin(k * Math.PI) * 14), z = i % 3 ? 4 : 6; if (k < 1) { g.fillStyle = INK; g.fillRect(px - 2, py - 2, z + 4, z + 4); g.fillStyle = i % 2 ? TONE[1] : '#2a2036'; g.fillRect(px, py, z, z); g.fillStyle = i % 2 ? TONE[0] : '#8d7ab0'; g.fillRect(px, py, z, 2); } }
@@ -394,7 +415,7 @@
     const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
     const arm = () => {
       const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
-      if (thrust) { beam(g, sx, sy, ex, ey, D.back ? D.size * .55 : D.at > .5 ? 11 : 8, D.haki); cube(g, ex, ey, D.size, D.haki); } else mochiArm(g, sx, sy, ex, ey, bx, by, a, D);
+      if (thrust && D.liquid) liquid(g, sx, sy, ex, ey, D.size, p.t, p.y - 2); else if (thrust) { blocks(g, sx, sy, ex - Math.cos(a) * D.size, ey - Math.sin(a) * D.size, D.at > .5 ? 10 : 8); hand(g, ex, ey, a, D.size); } else mochiArm(g, sx, sy, ex, ey, bx, by, a, D);
       let tip = thrust ? D.size : D.fist;
       if (holds) { const front = thrust ? D.size + 2 : D.fist * (D.long || D.flat || 1), hx = ex + Math.cos(a) * front, hy = ey + Math.sin(a) * front; tip = held.length ? carried(g, held, grip[0], grip[1], hx, hy, a) : plain(g, look.weapon, gun, hx, hy, a); }
       if (!thrust) extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2));
@@ -402,7 +423,7 @@
       if (gun && !thrust && D.burst) { const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy); for (let d = tip + 6; d < reach - len; d += 4) { g.fillStyle = d < tip + 18 ? '#fff4b0' : '#ffb02a'; g.fillRect(even(ex + c * d), even(ey + s * d), 2, 2); if (d < tip + 16) { g.fillRect(even(ex + c * d - s * 4), even(ey + s * d + c * 4), 2, 2); g.fillRect(even(ex + c * d + s * 4), even(ey + s * d - c * 4), 2, 2); } } }
       g.flush(); ctx.globalAlpha = was;
     };
-    if (thrust) ON_TOP.push(() => { const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha; yakiLight(g, sx, sy, ex, ey, a, D, u); g.flush(); ctx.globalAlpha = was; });
+    if (thrust) ON_TOP.push(() => { const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha; yakiLight(g, sx, sy, ex, ey, a, D, u); if (!D.liquid) hand(g, ex, ey, a, D.size); g.flush(); ctx.globalAlpha = was; });
     if (behind) { arm(); pirate(); } else { pirate(); arm(); }
     return true;
   }
@@ -428,7 +449,7 @@
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
-      moves: [K.move('Yaki Mochi', 'Your forearm swells into a huge block, is pressed hard under Haki and fires: a fast fist that goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
+      moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into blocks with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
         K.move('Sticky Mochi', 'Throw a heavy lump of mochi. It hits where it lands, holds who is there for a moment and stays on the ground, slowing everybody who walks in it.', 'mochisticky', 120, [.32, .12, .34], 30, 60, 12, { knock: 0, jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     status: { mochistuck: stuck, mochislow: { slow: STICKY.slow }, mochidrag: { slow: STICKY.strong } }, // the second two: who walks in the patch, ordinary and strong
