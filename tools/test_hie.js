@@ -28,7 +28,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await page.evaluate(() => window.__game.player.x -= 60);
   await fight([['brute', 70]]);
   const F = await page.evaluate(() => { const f = window.COMBAT.FRUITS.hie; return { name: f.name, off: f.off, move: f.moves[0].name }; });
-  check('it is the Hie Hie, with Ice Block: Partisan, and only in the test chest', F.name === 'Hie Hie no Mi' && F.move === 'Ice Block: Partisan' && F.off, JSON.stringify(F));
+  check('it is the Hie Hie, with Ice Block: Partisan, and it drops in the normal game', F.name === 'Hie Hie no Mi' && F.move === 'Ice Block: Partisan' && !F.off, JSON.stringify(F));
   const st = (await look()).st; await press('KeyZ');
   let q = await look(); check('Z takes stamina and starts its cooldown', q.st < st && q.cd > 5 && q.clip === 'cast:hie_partisan', JSON.stringify(q));
   await run(900); q = await look();
@@ -85,6 +85,36 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   const big = 9000 - q.e[0].hp; check('its damage is inside the budget of a C', big >= 250 && big <= 500, String(big));
   await run(2500); check('all of the ice breaks by itself', (await holds()).every((t) => !t));
   await fight([['admiral', 80]]); await press('KeyC'); await run(1400); check('admiral: Ice Age hurts and never freezes', (await look()).e[0].hp < 9000 && !(await holds())[0]);
+
+  // passives: the chill round you
+  await fight([['brute', 30], ['brute', 130]]); await run(600);
+  const near = await page.evaluate(() => window.__game.enemies.map((e) => !!(e.marks && e.marks.hie_frost)));
+  check('whoever stands close is chilled, whoever stands off is not', near[0] && !near[1], JSON.stringify(near));
+  await fight([['brute', 30]], null); await run(600);
+  check('without the fruit nobody is chilled', await page.evaluate(() => !window.__game.enemies[0].marks));
+
+  // walking on the sea, on flat Dawn Island and on the platforms of Sabaody, then back to land
+  for (const place of ['dawn', 'grove13']) {
+    for (const fruit of ['hie', 'gomu']) {
+      await fight([], fruit);
+      if (place !== 'dawn') { await page.evaluate(() => window.GAME.travel(window.GROVE13.ID)); await run(2500); await page.evaluate(() => window.GAME.DEV.clear()); }
+      const shore = await page.evaluate((place) => {
+        const L = window.PLACES, P = L.get(place === 'dawn' ? 'dawn' : window.GROVE13.ID), T = L.TS, p = window.__game.player, at = (x, y) => L.TILES[P.tiles[y * P.w + x]];
+        for (let y = 3; y < P.h - 3; y++) for (let x = 3; x < P.w - 9; x++) {
+          if (![0, 1, 2].every((i) => at(x + i, y).walk && at(x + i, y - 1).walk && at(x + i, y + 1).walk) || ![3, 4, 5, 6, 7].every((i) => at(x + i, y).water && at(x + i, y - 1).water && at(x + i, y + 1).water)) continue;
+          const X = x * T + T / 2, Y = y * T + T / 2; if (P.obstacles.some((o) => Math.abs(o.y - Y) < o.r + 12 && o.x > X - 20 && o.x < X + 9 * T)) continue;
+          p.x = X; p.y = Y; p.vx = p.vy = 0; p.safe = null; return { x: X, edge: (x + 3) * T };
+        }
+        return null;
+      }, place);
+      if (!shore) { check(`${place}: found a shore to walk from`, false); continue; }
+      const walk = async (key) => { await page.evaluate(() => { const p = window.__game.player; p.st = p.maxSt; p.hp = p.maxHp; p.state = 'move'; }); await page.keyboard.down(key); await run(1100); await page.keyboard.up(key); await run(150); return page.evaluate(() => window.__game.player.x); };
+      const out = await walk('KeyD');
+      if (fruit === 'hie') { check(`${place}: with the Hie Hie you walk out on the sea`, out > shore.edge + 16, `${out} shore ${shore.edge}`); const back = await walk('KeyA'); check(`${place}: and walk back to land`, back < shore.edge - 8, `${back} shore ${shore.edge}`); }
+      else check(`${place}: with another fruit the sea still stops you`, out <= shore.edge + 1, `${out} shore ${shore.edge}`);
+    }
+    if (place !== 'dawn') { await page.evaluate(() => window.GAME.travel('dawn')); await run(2500); }
+  }
 
   // M1: bare hands and with a weapon
   for (const w of ['unarmed', 'cutlass']) {

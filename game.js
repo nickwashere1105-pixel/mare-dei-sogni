@@ -330,7 +330,7 @@
   function groveTick(dt) { GROVE.wait -= dt; if (GROVE.wait > 0) return; GROVE.wait = .3; const L = PLACE.art && !PLACE.room ? grovesOf(PLACE) : []; let b = null, bd = 1e9; for (const g of L) { const d = Math.hypot(g.x - player.x, (g.y - player.y) * 1.2) - (g === GROVE.at ? 40 : 0); if (d < bd) { bd = d; b = g; } } if (b === GROVE.at) return; GROVE.at = b; renderQuest(); $('#grove').className = ''; if (!b || ADMIRAL.running) return; const t = performance.now(), k = PLACE.id + b.n; if (t - (GROVE.told.get(k) ?? -1e9) < 60000) return; GROVE.told.set(k, t); const e = $('#grove'); e.innerHTML = `<b>Grove ${b.n}</b>${b.name ? `<span>${esc(b.name)}</span>` : ''}`; e.className = 'on'; clearTimeout(GROVE.t); GROVE.t = setTimeout(() => (e.className = ''), 2600); }
   function doorTick() { const L = PLACES.doorsOf(PLACE.id).filter((d) => d.walk && d.open), d = L.find((q) => PLACES.inside(q, player.x, player.y)); if (!d) TRAVEL.armed = true; else if (TRAVEL.armed) useDoor(d); } // you must step off a road before it can take you again
   // Walls and levels hold for everything that moves a body, attacks and leaps included. On flat open ground (Dawn Island) this does nothing
-  function keepIn(e) { if (!PLACE.rough) return; const s = e.safe, w = e === player && !player.fruit; if (s && (s.x !== e.x || s.y !== e.y)) { const k = PLACES.reach(PLACE, s.x, s.y, e.x, e.y, w); if (k < 1) { e.x = s.x + (e.x - s.x) * k; e.y = s.y + (e.y - s.y) * k; e.vx = e.vy = 0; } } if (!s) e.safe = { x: e.x, y: e.y }; else { s.x = e.x; s.y = e.y; } }
+  function keepIn(e) { if (!PLACE.rough) return; if (e === player && FK.of(player) && FK.of(player).floor && FK.of(player).floor(e.x, e.y, KW)) { e.safe = null; return; } const s = e.safe, w = e === player && !player.fruit; if (s && (s.x !== e.x || s.y !== e.y)) { const k = PLACES.reach(PLACE, s.x, s.y, e.x, e.y, w); if (k < 1) { e.x = s.x + (e.x - s.x) * k; e.y = s.y + (e.y - s.y) * k; e.vx = e.vy = 0; } } if (!s) e.safe = { x: e.x, y: e.y }; else { s.x = e.x; s.y = e.y; } }
 
   // =============== SHOPS ===============
   // shops.js knows what is sold; here are the purse, the save and the room. Alone, or as the host, this machine keeps the counters. A guest only sees what the host shows, and asks before taking
@@ -384,13 +384,13 @@
   // =============== MOVEMENT ===============
   // can the body of e stand there? swims = the shallows can be swum, unless you ate a Devil Fruit
   const wadable = (a, b) => { const t = TILE[tileAt(a, b)]; return t.walk || t.swim; };
-  function fits(e, x, y, swims, floor) { const land = swims ? wadable : walkable, free = floor ? (a, b) => land(a, b) || floor(a, b) : land, r = e.r; return free(x - r, y) && free(x + r, y) && free(x, y - r * 0.6) && free(x, y + r * 0.4) && (!PLACE.rough || PLACES.body(PLACE, e.x, e.y, x, y, r, swims)); }
+  function fits(e, x, y, swims, floor) { const land = swims ? wadable : walkable, free = floor ? (a, b) => land(a, b) || floor(a, b) : land, r = e.r; return free(x - r, y) && free(x + r, y) && free(x, y - r * 0.6) && free(x, y + r * 0.4) && (!PLACE.rough || (floor && [[x, y], [e.x, e.y]].some(([a, b]) => floor(a - r, b) || floor(a + r, b) || floor(a, b - r * 0.6) || floor(a, b + r * 0.4))) || PLACES.body(PLACE, e.x, e.y, x, y, r, swims)); }
   // keep two bodies apart. In narrow streets enemies squeeze past each other
   function apart(e, b) { if (b === e) return; const dx = e.x - b.x, dy = e.y - b.y, min = e.r + b.r - 2; if (dx * dx + dy * dy > min * min + 1) return; const d = Math.hypot(dx, dy); if (d < min && d > 0.001) { const k = PLACE.rough && e.def && b.def ? .12 : 1; e.x += (b.x + (dx / d) * min - e.x) * k; e.y += (b.y + (dy / d) * min - e.y) * k; } }
   function collide(e, nx, ny) {
     const me = e === player, swims = me && !player.fruit && (player.state === 'move' || player.state === 'hurt' || player.state === 'stagger');
-    if (me && !player.zPad && player.fruit && !fits(e, nx, ny, swims) && tileAt(nx + Math.sign(e.vx) * e.r, ny + Math.sign(e.vy) * e.r) === 1 && performance.now() - (player.seaT || 0) > 6000) { player.seaT = performance.now(); floater(e.x, e.y - 60, 'The sea would drown you', '#8ac8f0'); }
-    const floor = me && FK.of(player) && FK.of(player).floor ? (x, y) => FK.of(player).floor(x, y, KW) : null;
+    const floor = me && FK.of(player) && FK.of(player).floor ? (x, y) => FK.of(player).floor(x, y, KW) : null; // a fruit may walk where others cannot
+    if (me && !player.zPad && player.fruit && !fits(e, nx, ny, swims, floor) && tileAt(nx + Math.sign(e.vx) * e.r, ny + Math.sign(e.vy) * e.r) === 1 && performance.now() - (player.seaT || 0) > 6000) { player.seaT = performance.now(); floater(e.x, e.y - 60, 'The sea would drown you', '#8ac8f0'); }
     if (fits(e, nx, e.y, swims, floor)) e.x = nx; else e.vx = 0;
     if (fits(e, e.x, ny, swims, floor)) e.y = ny; else e.vy = 0;
     const over = (e.z || 0) > N5.air.over && (e.gear === 'gear5' || e.zPad || e.fruit === 'neko' || e.fruit === 'gura' || e.fruit === 'seiryu' || FK.has(e.fruit)); // high enough: over the rocks
