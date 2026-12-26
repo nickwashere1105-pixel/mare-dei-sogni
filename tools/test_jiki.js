@@ -82,6 +82,20 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check('the swipe ' + (hit ? 'reaches ' : 'does not reach ') + name, (r.now.hp < r.was.hp) === hit, JSON.stringify(r));
   }
   await wait(600); check('nothing of the arm stays', (await K()) === 0);
+  // C, Damned Punk: a ray that bites six times, far down a straight line
+  const beam = async (weapon, dist, off = 0) => {
+    await ev((w) => window.__game.equip(w), weapon); await wait(300); await fresh();
+    await ev(([d, o]) => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn('brute', p.x + d, p.y + o); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000, speed: 0 }; e.hp = e.maxHp = 9000; window.__hits = []; let last = 9000; window.__iv = setInterval(() => { if (e.hp < last) { window.__hits.push(last - e.hp); last = e.hp; } }, 20); }, [dist, off]);
+    await page.keyboard.down('KeyC'); await wait(80); await page.keyboard.up('KeyC'); await wait(3400);
+    return ev(() => { clearInterval(window.__iv); const p = window.__game.player; return { hits: window.__hits, cd: p.fcd[2], state: p.state }; });
+  };
+  for (const weapon of ['unarmed', 'cutlass']) {
+    const r = await beam(weapon, 220);
+    check(weapon + ': Damned Punk bites several times far away', r.hits.length >= 4, JSON.stringify(r));
+    check(weapon + ': and has to cool down', r.cd > 15 && r.state === 'move', JSON.stringify(r));
+  }
+  for (const [name, d, o] of [['beside the ray', 200, 90], ['past its end', 460, 0]]) { const r = await beam('unarmed', d, o); check('the ray misses one ' + name, !r.hits.length, JSON.stringify(r)); }
+  await wait(600); check('nothing of the blaster stays', (await K()) === 0);
   check('no errors in the page', !errors.length, errors.join(' | '));
   console.log(passed, 'passed,', failed, 'failed'); await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

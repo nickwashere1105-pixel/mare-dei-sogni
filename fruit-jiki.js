@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Jiki Jiki no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-jiki-), through FRUITKIT.add: see docs/fruits/jiki.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel) and X (Punk Gibson). C and the passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Punk Gibson) and C (Damned Punk). The passive are not there yet
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, hypot, floor, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -93,7 +93,26 @@
       e.vx = cos(a) * GIB.fling; e.vy = sin(a) * GIB.fling;
     }
   }
+  // C, Damned Punk: every piece of metal around builds one huge blaster, it drinks in a violet light and lets it out as one ray.
+  // The ray bites six times while it lasts; all six together are the move's damage
+  const BEAM = { len: 360, half: 24, bites: 6 };
+  // how far the ray gets before a wall stands in it
+  const reachOf = (W, x, y, a) => { let d = 30; while (d < BEAM.len && W.clear(x, y, x + cos(a) * (d + 30), y + sin(a) * (d + 30))) d += 30; return d; };
+  function damned(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(50, .8, 'sawtooth', .07, 260); W.noise(.7, .05, 700); }
+    if (p.t >= mv.wu * .55 && !mv.whine) { mv.whine = 1; W.tone(300, .4, 'square', .05, 1100); }
+    const t = p.t - mv.wu; if (t < 0 || t >= mv.act) return;
+    const bite = floor(t / mv.act * BEAM.bites); if (bite < (mv.bit || 0)) return; mv.bit = bite + 1; p.hitSet = new Set();
+    const c = cos(p.face), sn = sin(p.face);
+    W.shake(5); W.noise(.12, .12, 2400); W.tone(90, .14, 'sawtooth', .08, -20);
+    for (const e of W.targets()) {
+      const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn, off = Math.abs(dy * c - dx * sn);
+      if (along < -e.r || along > BEAM.len + e.r || off > BEAM.half + e.r) continue;
+      p.hitSet.add(e); W.damage(e, { ...mv, atk: mv.atk / BEAM.bites, stag: mv.stag / BEAM.bites }, p.face); if (!bite) W.freeze(.1);
+    }
+  }
   function cast(F, mv, c, mine, W) {
+    if (mv.parts === 'jikidamned') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 500) { W.noise(.9, .3, 260); W.noise(.3, .2, 3400); W.tone(55, .9, 'sawtooth', .14, -10); W.tone(900, .7, 'square', .07, -600); W.shake(12); } return true; }
     if (mv.parts === 'jikigibson') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.4, .24, 380); W.noise(.14, .14, 3000); W.tone(70, .45, 'square', .12, -30); W.tone(800, .2, 'triangle', .05, -500); W.shake(7); } return true; }
     if (mv.parts !== 'jikirepel') return false;
     if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.28, .2, 900); W.noise(.12, .12, 3200); W.tone(220, .3, 'square', .09, -170); W.tone(1300, .18, 'triangle', .04, -700); W.shake(5); }
@@ -108,6 +127,7 @@
     jikim3: [[0, {}], [.5, { r: [-4, 1], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [-6, -5], l: [5, 4], lean: -4, crouch: 3, wide: 5 }], [1.3, { r: [4, -6], l: [1, 6], lean: 2, crouch: 2, wide: 6 }], [1.65, { r: [13, 0], l: [-4, 6], lean: 7, crouch: 2, wide: 6 }], [2.2, { r: [9, 7], l: [-4, 5], lean: 5, crouch: 3, wide: 5 }], [2.6, { r: [4, 8], l: [-1, 8], lean: 2, crouch: 1, wide: 3 }], [3, {}]],
     jikiz: [[0, {}], [.3, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.65, { r: [11, 1], l: [8, 3], lean: -1, crouch: 3, wide: 5 }], [1, { r: [3, 2], l: [1, 4], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [13, 1], l: [11, 3], lean: 7, crouch: 2, wide: 7 }], [2, { r: [13, 2], l: [11, 4], lean: 4, crouch: 2, wide: 6 }], [2.5, { r: [8, 5], l: [4, 7], lean: 1, wide: 4 }], [3, {}]],
     jikix: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.25, { r: [7, -7], l: [2, 4], lean: 2, crouch: 1, wide: 9, hop: 2 }], [1.5, { r: [14, 2], l: [-5, 6], lean: 10, crouch: 3, wide: 10 }], [1.8, { r: [9, 9], l: [-6, 5], lean: 9, crouch: 6, wide: 9 }], [2.3, { r: [5, 10], l: [-4, 7], lean: 6, crouch: 5, wide: 7 }], [2.65, { r: [3, 8], l: [0, 8], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
+    jikic: [[0, {}], [.3, { r: [6, 8], l: [-2, 8], lean: 2, crouch: 3, wide: 5 }], [.65, { r: [10, 3], l: [6, 4], lean: -1, crouch: 4, wide: 7 }], [1, { r: [11, 1], l: [7, 2], lean: 2, crouch: 5, wide: 9 }], [1.15, { r: [7, 0], l: [3, 1], lean: -8, crouch: 4, wide: 10 }], [2, { r: [9, 1], l: [5, 2], lean: -5, crouch: 5, wide: 10 }], [2.5, { r: [8, 6], l: [3, 7], lean: -1, crouch: 2, wide: 5 }], [3, {}]],
     jikim4: [[0, {}], [.35, { r: [2, 7], l: [2, 7], crouch: 3, lean: 1, wide: 4 }], [.7, { r: [0, -8], l: [0, -8], lean: -3, wide: 4, hop: 2 }], [1, { r: [-2, -11], l: [-2, -11], lean: -5, wide: 5, hop: 5 }], [1.4, { r: [10, -3], l: [9, -3], lean: 3, wide: 6, hop: 3 }], [1.8, { r: [10, 10], l: [8, 10], lean: 8, crouch: 7, wide: 7, hop: 0 }], [2.5, { r: [9, 10], l: [7, 10], lean: 6, crouch: 6, wide: 6 }], [3, {}]],
   };
 
@@ -151,12 +171,12 @@
   // called while the body is being drawn: where the hands are in this very picture. It never draws the body itself
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'jiki' && (me ? p.claw !== 0 : !!p.claws), blow = on && p.state === 'attack' && p.move && (/^cast:jikim/.test(clip || '') || /^light\d/.test(clip || ''));
-    const throwing = p.fruit === 'jiki' && p.state === 'attack' && p.move && (clip === 'cast:jikiz' || clip === 'cast:jikix');
+    const throwing = p.fruit === 'jiki' && p.state === 'attack' && p.move && (clip === 'cast:jikiz' || clip === 'cast:jikix' || clip === 'cast:jikic');
     let M = MEM.get(p);
     if (p.state === 'dead') { MEM.delete(p); return false; }
     if (throwing) { if (!M || !M.z) MEM.set(p, M = { born: now, last: now, z: {} }); M.last = now; hands(); M.z = { kind: clip.slice(-1), t: p.t, wu: p.move.wu, act: p.move.act, rec: p.move.rec, a: p.face }; return false; }
     // a technique broken off too soon: what had been gathered falls to the ground
-    if (M && M.z) { if (M.z.t < M.z.wu + (M.z.kind === 'x' ? M.z.act + M.z.rec * .5 : 0)) { if (!M.drop) M.drop = now; if (now - M.drop > FALL) MEM.delete(p); } else MEM.delete(p); M = MEM.get(p); if (M && !blow) return false; }
+    if (M && M.z) { if (M.z.t < M.z.wu + (M.z.kind !== 'z' ? M.z.act + M.z.rec * .5 : 0)) { if (!M.drop) M.drop = now; if (now - M.drop > FALL) MEM.delete(p); } else MEM.delete(p); M = MEM.get(p); if (M && !blow) return false; }
     if (!on) { MEM.delete(p); return false; }
     if (!M && !blow) return false;
     if (!M || (blow && now - M.last > STAY)) MEM.set(p, M = { born: now, last: now });
@@ -261,9 +281,9 @@
   }
   // one part painted on pixels of 2 x 2 at this angle: no finished picture is ever turned. Every part has its own edge, a darker shade of what it closes
   const PARTS = new Map(), STEPS = 48;
-  function paintPart(L, i, k, flip) {
-    const id = L + '|' + i + '|' + k + '|' + flip; let q = PARTS.get(id); if (q) return q; if (PARTS.size > 6000) PARTS.clear();
-    const [shape, mat, details] = machine(L)[i], a = k / STEPS * PI * 2, c = cos(a), sn = sin(a), [u0, u1, v0, v1] = shape.b;
+  function paintPart(L, i, k, flip, of = machine) {
+    const id = (of === machine ? '' : 'b') + L + '|' + i + '|' + k + '|' + flip; let q = PARTS.get(id); if (q) return q; if (PARTS.size > 6000) PARTS.clear();
+    const [shape, mat, details] = of(L)[i], a = k / STEPS * PI * 2, c = cos(a), sn = sin(a), [u0, u1, v0, v1] = shape.b;
     const corners = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => [u * c - v * flip * sn, u * sn + v * flip * c]);
     const x0 = floor(min(...corners.map((q) => q[0]))) - 1, y0 = floor(min(...corners.map((q) => q[1]))) - 1, w = Math.ceil(max(...corners.map((q) => q[0]))) - x0 + 2, h = Math.ceil(max(...corners.map((q) => q[1]))) - y0 + 2;
     const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const g = cv.getContext('2d');
@@ -380,6 +400,137 @@
     }
   }
 
+  // ================= Damned Punk: the blaster and the ray =================
+  // [white, light, violet, deep violet, edge]: the edge is a darker shade of the light itself
+  const RAY = ['#ffffff', '#f0c8ff', '#b455ff', '#7320cc', '#33085e'], PLASMA = ['#ffffff', '#d99cff', '#8a35e0', '#2c0752'];
+  // the parts of the blaster, u from the grip toward the muzzle. `open` is how far the two prongs are spread (0-3)
+  function blaster(open) {
+    const P = [], add = (...q) => P.push(q), bolts = (pts, M = SHINE) => pts.map(([u, v]) => [disc(u, v, 1), M]), ribs = (u0, u1, v0, v1, step = 3) => { const r = []; for (let u = u0; u < u1; u += step) r.push([box(u, u + 1.2, v0, v1, 0), DARK]); return r; };
+    // the grip and the exhaust behind
+    add(poly([[9, 10], [17, 10], [15, 22], [8, 21]]), DARK, bolts([[12, 18]]));
+    add(box(-2, 8, -8, 8, 2), DARK, [...ribs(0, 7, -8, 8, 2.6), [box(-2, 0, -8, 8, 0), SHINE]]);
+    // two tanks, above and below, with the light showing through
+    for (const v of [-20, 12]) add(box(13, 36, v, v + 8, 4), GUN, [[box(17, 32, v + 2.4, v + 5.6, 1), PLASMA], [box(20, 21.4, v, v + 8, 0), DARK], [box(27, 28.4, v, v + 8, 0), DARK]]);
+    // the barrel
+    add(box(14, 48, -11, 11, 2), GUN, [...ribs(20, 46, 3, 9, 3), [box(14, 48, -7, -5.4, 0), SHINE]]);
+    // the breech: a fat drum with a porthole on the core
+    add(box(5, 19, -14, 14, 6), GUN, bolts([[8, -10], [8, 10], [16, -10], [16, 10]]));
+    add(disc(12, 0, 6.5), SHINE, [[disc(12, 0, 4.4), PLASMA]]);
+    // three collars, each wider than the last
+    for (const [u, h, M] of [[23, 13, DARK], [32, 14, SHINE], [41, 15, DARK]]) add(box(u, u + 4, -h, h, 1.5), M, M === DARK ? [[box(u, u + 4, -h + 2, -h + 3.6, 0), SHINE], [box(u + 1.4, u + 2.8, -4, 4, 0), PLASMA]] : bolts([[u + 2, -h + 3], [u + 2, 0], [u + 2, h - 3]], DARK));
+    // a cog on the side that turns
+    add({ b: [16, 30, 3, 17], in: (u, v) => { const du = u - 23, dv = v - 10, d = hypot(du, dv); return d <= 5 || (d <= 7 && cos(Math.atan2(dv, du) * 8) > .25); } }, SHINE, [[disc(23, 10, 3), DARK], [disc(23, 10, 1.2), SHINE]], { spin: [23, 10] });
+    // the mouth, flaring, with a bright lip
+    add(poly([[45, -11], [56, -17], [56, 17], [45, 11]]), GUN, [[box(49, 50.4, -17, 17, 0), DARK], ...bolts([[52.5, -10], [52.5, 10]])]);
+    add(box(55, 59, -18, 18, 1.5), SHINE, [[box(56.6, 59, -12, 12, 0), PLASMA]]);
+    // the two prongs round the mouth
+    for (const d of [-1, 1]) add(poly([[52, d * 15], [57, d * 21], [68 + open, d * (15 + open * 2)], [70 + open, d * (8 + open * 2)], [65, d * (14 + open)], [58, d * 15]]), DARK, [[box(57, 66, d * 18.4 - .8, d * 18.4 + .8, 0), SHINE]]);
+    return P;
+  }
+  // where the muzzle is, from the grip: art pixels
+  const MUZZLE = 62;
+  // one picture for the ray, redrawn pixel by pixel each frame: cheap, and clean at every angle
+  const RAYCV = document.createElement('canvas'), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const RGB = RAY.map(rgb);
+  // from (x, y) along angle a: `len` long and `wide` half wide (screen pixels), at time t
+  function ray(g, x, y, a, len, wide, t) {
+    const L = len / 2, H = wide / 2, c = cos(a), sn = sin(a), pad = H * 2.3 + 2;
+    const xs = [0, c * L], ys = [0, sn * L], x0 = floor(min(...xs) - pad), y0 = floor(min(...ys) - pad), w = Math.ceil(max(...xs) + pad) - x0, h = Math.ceil(max(...ys) + pad) - y0;
+    if (w < 2 || h < 2) return;
+    RAYCV.width = w; RAYCV.height = h; const q = RAYCV.getContext('2d'), img = q.createImageData(w, h), D = img.data;
+    const set = (k, col, al = 255) => { D[k] = col[0]; D[k + 1] = col[1]; D[k + 2] = col[2]; D[k + 3] = al; };
+    const ring = floor(t * 260) % 30;
+    for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+      const X = x0 + px + .5, Y = y0 + py + .5, u = X * c + Y * sn, v = -X * sn + Y * c; if (u < -2 || u > L + H) continue;
+      const swell = H * (1 + .16 * sin(u * .33 - t * 46) + .08 * sin(u * .91 - t * 71)) * min(1, .35 + u / 26), r = (u > L - swell ? hypot(u - (L - swell), v) : Math.abs(v)) / swell, k = (py * w + px) * 4;
+      const s1 = swell * 1.45 * sin(u * .16 - t * 34), s2 = -s1;
+      if (r < .3) set(k, RGB[0]); else if (r < .52) set(k, RGB[1]); else if (r < .78) set(k, RGB[2]); else if (r < 1) set(k, RGB[3]); else if (r < 1.14) set(k, RGB[4]);
+      else if (r < 1.9) { if ((px + py) % 2) set(k, RGB[r < 1.5 ? 2 : 3], r < 1.5 ? 215 : 150); } // the glow round it, checkered
+      // two strands of light twisting round the ray
+      if (u > 6 && u < L - 6 && (Math.abs(v - s1) < 1.3 || Math.abs(v - s2) < 1.3)) set(k, RGB[cos(u * .16 - t * 34) > 0 ? 1 : 3]);
+      // rings thrown down its length
+      const du = ((u - ring) % 30 + 30) % 30 - 15, e = hypot(du / 4, v / (swell * 1.75));
+      if (u > 12 && u < L - 8 && e > .84 && e < 1.06 && Math.abs(v) > swell * .9) set(k, RGB[du > 0 ? 1 : 2]);
+    }
+    q.putImageData(img, 0, 0); g.drawImage(RAYCV, ev(x) + x0 * 2, ev(y) + y0 * 2, w * 2, h * 2);
+  }
+  // a crooked spark of the violet light from one point to another, different every few frames
+  function bolt(g, x0, y0, x1, y1, seed, amp) {
+    const n = 6; let ax = x0, ay = y0; const L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+    for (let i = 1; i <= n; i++) {
+      const j = i < n ? (rnd(seed + i * 7) - .5) * amp * 2 : 0, bx = x0 + (x1 - x0) * i / n + nx * j, by = y0 + (y1 - y0) * i / n + ny * j, m = max(1, round(hypot(bx - ax, by - ay) / 2));
+      for (let k = 0; k <= m; k++) { const X = ev(ax + (bx - ax) * k / m), Y = ev(ay + (by - ay) * k / m); g.fillStyle = RAY[2]; g.fillRect(X, Y, 4, 4); g.fillStyle = RAY[0]; g.fillRect(X, Y, 2, 2); }
+      ax = bx; ay = by;
+    }
+  }
+  // the ball of light at the mouth
+  function orb(g, x, y, r, t) {
+    for (const [k, col] of [[1.35, RAY[4]], [1.15, RAY[3]], [.9, RAY[2]], [.62, RAY[1]], [.36, RAY[0]]]) { const R = ev(r * k * (1 + .08 * sin(t * 60 + k * 9))); g.fillStyle = col; for (let dy = -R; dy <= R; dy += 2) { const dx = ev(Math.sqrt(max(0, R * R - dy * dy))); g.fillRect(ev(x) - dx, ev(y) + dy, dx * 2, 2); } }
+  }
+  function cannon(g, M, now, W) {
+    const z = M.z, t = z.t - z.wu, k = angleStep(z.a), a = k / STEPS * PI * 2, c = cos(a), sn = sin(a), dir = side(z.a);
+    const fall = M.drop ? clamp((now - M.drop) / FALL, 0, 1) : clamp((t - z.act - z.rec * .3) / (z.rec * .65), 0, 1);
+    if (fall >= 1) return;
+    const firing = !M.drop && t >= 0 && t < z.act, charge = clamp((z.t - z.wu * .5) / (z.wu * .5), 0, 1), step = floor(now / 45);
+    // the kick of the shot throws it back; it trembles while it fills and while it fires
+    const kick = t >= 0 ? max(0, 14 - t * 60) + (firing ? 4 : 0) : 0, jx = firing || charge > .6 ? (step % 2) * 2 - 1 : 0, jy = firing || charge > .6 ? (step % 3 === 0 ? 2 : 0) : 0;
+    const gx = M.x + c * (24 - kick) + jx, gy = M.y - 18 + sn * (20 - kick) + jy;
+    const R = (u, v) => [(u * c - v * dir * sn) * 2, (u * sn + v * dir * c) * 2], at = (u, v) => { const o = R(u, v); return [gx + o[0], gy + o[1]]; };
+    const open = firing ? 3 : round(charge * 3), P = blaster(open), n = P.length, build = clamp(z.t / (z.wu * .6), 0, 1), [mx, my] = at(MUZZLE, 0);
+    // while it fills: the ground shakes loose, stones rise, light runs in from all round
+    if (t < 0 && !M.drop) {
+      for (let i = 0; i < 16; i++) { const u = (z.t * (1.1 + rnd(i) * .8) + rnd(i + 20)) % 1, a0 = rnd(i + 40) * PI * 2, r0 = 20 + 46 * rnd(i + 60), x = M.x + cos(a0) * r0, y = M.y + sin(a0) * r0 * .45 - u * u * 46 * clamp(z.t / z.wu, 0, 1); g.fillStyle = i % 3 ? DARK[1] : RAY[2]; g.fillRect(ev(x), ev(y), i % 4 ? 2 : 4, i % 4 ? 2 : 4); }
+      if (charge > 0) for (let i = 0; i < 22; i++) { const u = (z.t * 2.6 + rnd(i + 5)) % 1, a0 = rnd(i + 7) * PI * 2, r0 = (1 - u) * (40 + 40 * rnd(i)); for (let j = 0; j < 4; j++) { const rr = r0 + j * 4; g.fillStyle = j ? RAY[j < 2 ? 2 : 3] : RAY[1]; g.fillRect(ev(mx + cos(a0) * rr), ev(my + sin(a0) * rr), 2, 2); } }
+    }
+    if (fall === 0 && build >= 1) { cable(g, at(8, -12), at(46, -13), [sin(now / 70) * 4, -20 + sin(now / 53) * 3], 4, GUN, true); cable(g, at(2, 8), at(34, 18), [sin(now / 61) * 3, 16], 2, SHINE); }
+    const rank = P.map((q, i) => [q[0].b[0] + q[0].b[1], i]).sort((x, y) => x[0] - y[0]).reduce((o, q, j) => (o[q[1]] = j, o), []);
+    for (let i = 0; i < n; i++) {
+      const [shape, , , tag = {}] = P[i]; let pu = 0, pv = 0, ang = a, W0 = [gx, gy];
+      if (tag.spin) { [pu, pv] = tag.spin; W0 = at(pu, pv); ang = a + z.t * z.t * 14 * dir; }
+      const q = paintPart(open, i, angleStep(ang), dir, blaster), aa = angleStep(ang) / STEPS * PI * 2;
+      const o = [(pu * cos(aa) - pv * dir * sin(aa)) * 2, (pu * sin(aa) + pv * dir * cos(aa)) * 2];
+      let x = ev(W0[0] - o[0]) + q.x, y = ev(W0[1] - o[1]) + q.y; const mid = [ev(W0[0] - o[0]) + q.mid[0], ev(W0[1] - o[1]) + q.mid[1]];
+      if (build < 1 && !M.drop) {
+        const late = rank[i] / n * .62, u = clamp((build - late) / .36, 0, 1); if (u <= 0) continue;
+        if (u < 1) {
+          const src = M.metal && M.metal.length && i % 3 === 0 ? M.metal[i % M.metal.length] : null, a0 = rnd(i + 15) * PI * 2, x0 = src ? src[0] : M.x + cos(a0) * 70, y0 = src ? src[1] : M.y + sin(a0) * 30 + 4, e = u * u, X = x0 + (mid[0] - x0) * e, Y = y0 + (mid[1] - y0) * e - sin(u * PI) * 22;
+          thread(g, X, Y, mid[0], mid[1], step + i); x += ev(X - mid[0]); y += ev(Y - mid[1]);
+        }
+        g.drawImage(q.cv, x, y); if (u >= 1 && build - late < .45) spark(g, mid[0], mid[1], 6); continue;
+      }
+      if (fall > 0) { x += ev((rnd(i + 9) - .5) * 40 * fall); y += ev(fall * fall * (M.y - mid[1] + 6) - sin(fall * PI) * 10 * rnd(i)); if (fall > .6 && (i + floor(now / 50)) % 2) continue; }
+      g.drawImage(q.cv, x, y);
+    }
+    if (M.drop) return;
+    if (t < 0) {
+      if (charge > 0) {
+        orb(g, mx, my, 4 + charge * charge * 22, z.t);
+        for (let i = 0; i < 2 + floor(charge * 4); i++) { const s0 = step * 13 + i * 31, a0 = rnd(s0) * PI * 2, r0 = 24 + 30 * rnd(s0 + 1); bolt(g, mx, my, mx + cos(a0) * r0 * charge, my + sin(a0) * r0 * charge, s0, 7); }
+        // the collars light one after another, and the light arcs between the prongs
+        for (let i = 0; i < floor(charge * 3.9); i++) { const [x, y] = at(25 + i * 9, -13 - i); spark(g, x, y, 6); }
+        const p1 = at(69, -13), p2 = at(69, 13); if (charge > .4) bolt(g, p1[0], p1[1], p2[0], p2[1], step, 9);
+      }
+      return;
+    }
+    const after = t - z.act;
+    if (after < .18) {
+      const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half + 6 + max(0, 16 - t * 90)) * env * (1 + .07 * sin(now / 28));
+      // the ray leaves from the mouth and ends where the rule ends
+      if (len > MUZZLE * 2 + 30 && wide > 2) ray(g, mx, my, a, len - MUZZLE * 2 - 24, wide, t);
+      orb(g, mx, my, (20 + max(0, 20 - t * 120)) * env, z.t);
+      for (let i = 0; i < 7; i++) { const s0 = step * 17 + i * 43, along = rnd(s0) * (len - 140), sd = i % 2 ? 1 : -1, x0 = mx + c * along, y0 = my + sn * along, out = wide * (1.3 + rnd(s0 + 2)); bolt(g, x0, y0, x0 + c * 24 - sn * sd * out, y0 + sn * 24 + c * sd * out, s0 + 3, 8); }
+      // the flash and the two rings at the mouth as it goes off
+      if (t < .22) { const d = floor(t / .045), R0 = 16 + d * 16; spark(g, mx, my, max(8, 52 - d * 9)); g.fillStyle = d < 2 ? RAY[0] : RAY[1]; for (let i = 0; i < 36; i++) { const b = i / 36 * PI * 2; g.fillRect(ev(mx + cos(b) * R0 * (.55 + .45 * Math.abs(sin(b - a)))), ev(my + sin(b) * R0 * (.55 + .45 * Math.abs(cos(b - a)))), d < 2 ? 4 : 2, d < 2 ? 4 : 2); } }
+      // the ground torn up under it, and dust thrown out behind
+      for (let i = 0; i < 26; i++) { const u = (t * (1.6 + rnd(i)) + rnd(i + 3)) % 1, along = rnd(i + 11) * (len - 130), sd = i % 2 ? 1 : -1, x = mx + c * along - sn * sd * (wide + u * 30), y = M.y + sn * along + c * sd * (wide * .5 + u * 16) - sin(u * PI) * 20; g.fillStyle = i % 3 === 0 ? RAY[2] : DARK[i % 2]; g.fillRect(ev(x), ev(y), u < .5 ? 4 : 2, u < .5 ? 4 : 2); }
+      // where it strikes: a burst on everyone it bites
+      for (const e of W.enemies()) { const dx = e.x - M.x, dy = e.y - M.y, along = dx * c + dy * sn, off = Math.abs(dy * c - dx * sn); if (!e.alive || along < 0 || along > len || off > BEAM.half + e.r) continue; spark(g, e.x, e.y - 14, 14 + (step % 3) * 6); for (let i = 0; i < 3; i++) { const s0 = step * 29 + i * 11 + floor(e.x), a0 = rnd(s0) * PI * 2; bolt(g, e.x, e.y - 14, e.x + cos(a0) * 34, e.y - 14 + sin(a0) * 34, s0, 7); } }
+    } else {
+      // spent: the mouth smokes
+      for (let i = 0; i < 9; i++) { const u = ((after - .18) * 2.4 + rnd(i)) % 1; if (after > z.rec * .7) break; g.fillStyle = i % 2 ? '#c9c3d6' : '#8d86a0'; const s0 = u < .5 ? 6 : 4; g.fillRect(ev(mx + (rnd(i + 4) - .5) * 30 + c * u * 16), ev(my - u * 34 + (rnd(i + 8) - .5) * 10), s0, s0); }
+    }
+  }
+
   // the pieces come out of the ground around the feet and fly to their place: nine drawings
   function gather(g, M, to, k, seed, n) {
     const step = floor(k * 8) / 8;
@@ -400,8 +551,8 @@
       put(g, bit(i), x, y);
     }
   }
-  function worn(g, M, now) {
-    if (M.z) { (M.z.kind === 'x' ? arm : volley)(g, M, now); return; }
+  function worn(g, M, now, W) {
+    if (M.z) { ({ x: arm, z: volley, c: cannon })[M.z.kind](g, M, now, W); return; }
     const age = now - M.born, gone = (now - M.last - STAY) / FALL, k = clamp(age / BUILD, 0, 1), B = M.blow, dir = M.dir, hands = bare(M.kind);
     const fx = dir === 1 ? 1 : dir === 3 ? -1 : 0, fy = dir === 0 ? 1 : dir === 2 ? -1 : 0; // where the fist looks
     const smash = B && B.clip === 'cast:jikim4', heavy = B && (smash || B.fourth);
@@ -446,7 +597,7 @@
     if (B.clip === 'cast:jikim4') { const R0 = 8 + d * 5, gy = M.y + s * 26, gx = M.x + c * 26; if (d >= 1) for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2; g.fillStyle = i % 2 ? INK.d : INK.i; g.fillRect(ev(gx + cos(b) * R0), ev(gy + sin(b) * R0 * .5), d < 4 ? 4 : 2, 2); } }
   }
   function things(add, g, now, W) {
-    for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : M.z && M.z.kind === 'x' && sin(armAt(M.z)) > .2 ? 90 : M.z && M.z.kind === 'x' ? -.5 : .5), () => worn(g, M, now)); }
+    for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : M.z && M.z.kind === 'x' ? (sin(armAt(M.z)) > .2 ? 90 : -.5) : M.z && M.z.kind === 'c' ? (sin(M.z.a) > -.2 ? 90 : -.5) : .5), () => worn(g, M, now, W)); }
   }
 
   K.add({
@@ -455,10 +606,11 @@
       name: 'Jiki Jiki no Mi', type: 'Paramecia', rarity: 'epic', color: '#3fd8c8', dark: '#1d5a66', role: 'Metal and magnetism', off: true,
       passive: 'Magnetism: scrap answers to your hands and to whatever you hold.', desc: 'A grey-green fruit that nails and coins cling to. Metal comes when you call it.',
       moves: [K.move('Repel', 'You drag the metal around you in front of your hand and throw it all out in a fan. It pushes back whoever it reaches.', 'jikiz', 200, [.4, .25, .35], 22, 60, 7, { parts: 'jikirepel', short: 'Repel', icon: 'jiki_repel', knock: 100, radius: 0 }),
-        K.move('Punk Gibson', 'Scrap builds itself into a great arm that swipes across in front of you. It hits everyone it passes over and carries the weak ones off with it.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Gibson', icon: 'jiki_arm', knock: 40, radius: 0 })],
+        K.move('Punk Gibson', 'Scrap builds itself into a great arm that swipes across in front of you. It hits everyone it passes over and carries the weak ones off with it.', 'jikix', 300, [.5, .3, .45], 32, 100, 12, { parts: 'jikigibson', short: 'Gibson', icon: 'jiki_arm', knock: 40, radius: 0 }),
+        K.move('Damned Punk', 'Every scrap of metal around builds a huge blaster in your hands. It fills with violet light and fires one great ray that burns everything in its line.', 'jikic', 460, [.8, .9, .6], 46, 150, 22, { parts: 'jikidamned', short: 'Damned', icon: 'jiki_beam', knock: 20, radius: 0 })],
     },
-    icons: { jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
-    casts, attack, veto, cast, run: { 'cast:jikiz': repel, 'cast:jikix': gibson }, net, deal, hit, body, things,
+    icons: { jiki_beam: ['.........', 'ss.......', 'sSss.....', 'sSsgttttt', 'sSsggggtt', 'sSsgttttt', 'sSss.....', 'ss.......', '.........'], jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
+    casts, attack, veto, cast, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things,
     style: 'Scrap Fist',
     reset: (p) => { MEM.delete(p); }, leave: () => { MEM.clear(); },
     _: { MEM },
