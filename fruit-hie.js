@@ -342,7 +342,7 @@
   // rings of ice that come out of the ground as the cold passes: [how far, how many, wide, low, high]
   const RINGS = [[46, 8, 16, 16, 28], [92, 14, 20, 26, 46], [146, 24, 26, 44, 88]];
   const PEAKS = [];
-  RINGS.forEach(([d, many, w, lo, hi], r) => { for (let i = 0; i < many; i++) { const a = i * 6.283 / many + r * .4 + (rnd(r * 40 + i) - .5) * .22, sn = Math.sin(a), far = d + (rnd(r * 9 + i * 3) - .5) * 10; PEAKS.push({ d: far, dx: Math.cos(a) * far, dy: sn * far * .8, w: w + rnd(i * 2.7 + r) * 8, h: (lo + rnd(i * 5.3 + r) * (hi - lo)) * (sn > .3 ? .45 : sn < -.5 ? 1.35 : 1), lean: Math.cos(a) * .42, seed: r * 40 + i }); } });
+  RINGS.forEach(([d, many, w, lo, hi], r) => { for (let i = 0; i < many; i++) { const a = i * 6.283 / many + r * .4 + (rnd(r * 40 + i) - .5) * .22, sn = Math.sin(a), far = d + (rnd(r * 9 + i * 3) - .5) * 10; PEAKS.push({ d: far, dx: Math.cos(a) * far, dy: sn * far * .8, w: w + rnd(i * 2.7 + r) * 8, h: (lo + rnd(i * 5.3 + r) * (hi - lo)) * (sn > .3 ? .45 : sn < -.5 ? .82 : 1), lean: Math.cos(a) * .42, seed: r * 40 + i }); } });
   const spread = (age) => Math.min(1, age / (AGE.grow * 1000)); // how far the cold has run, of the whole reach
   function fieldArt() {
     const W = AGE.reach * 2 + 24, H = even(W * .8);

@@ -1,4 +1,4 @@
-// node tools/test_hie.js — the Hie Hie no Mi in a headless browser: the four blows of M1, the spears of Z and Ice Time on X. Needs Node, and Playwright with Chromium.
+// node tools/test_hie.js — the Hie Hie no Mi in a headless browser: the four blows of M1, the spears of Z, Ice Time on X and Ice Age on C. Needs Node, and Playwright with Chromium.
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');

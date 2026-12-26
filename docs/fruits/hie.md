@@ -9,9 +9,10 @@
 - Z, Ice Block: Partisan: three ice spears, 70 base damage each, 7 s, 22 stamina, 210 px reach. They slow to 55% for 3 s and never freeze.
 
 - X, Ice Time: frost runs to one enemy (140 px) and ice closes round them in steps, then cracks. 160 base damage, 12 s, 30 stamina. Holds 2 s (strong enemies 55%), never a boss.
+- C, Ice Age (waiting for Nick's yes): the ground freezes all round you (150 px), rings of ice rise and everyone reached is frozen. 360 base damage, 21 s, 45 stamina. Holds 2 s (strong enemies 55%), never a boss.
 
-**To build, one at a time, each shown to Nick first**
-- C Ice Age: the ground freezes over a wide area. Walking on water with `floor`; close attackers slowed.
+**To build, shown to Nick first**
+- Passives: walking on water with `floor`; close attackers slowed.
 
 **Freezing:** visible steps (frost, ice climbing, solid, cracking), never a sudden blue enemy. A freeze is a `hold`.
 **Old version** (`a976371`): use it only for ideas.
