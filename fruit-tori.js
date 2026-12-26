@@ -27,7 +27,8 @@
     if (mv.rush && t.def && !W.strong(t) && W.movable(t)) return { k: 'tori_rush', time: RUSH.hold, v: 0 };
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0 || mv.trc) return;
     const big = mv.fx === 'smash';
-    MARKS.push({ x: t.x, y: t.y - 20, a: ang, big, t0: performance.now(), floor: t.y });
+    if (risen(W.player)) BLOWS.push({ x: t.x, y: t.y - 20, a: ang, n: 6, r: 30, t0: performance.now() });
+    else MARKS.push({ x: t.x, y: t.y - 20, a: ang, big, t0: performance.now(), floor: t.y });
     W.tone(big ? 90 : 160, big ? .26 : .12, 'sawtooth', big ? .08 : .05, -60); W.noise(big ? .28 : .1, big ? .13 : .08, big ? 800 : 2600); W.tone(big ? 660 : 990, .16, 'triangle', .04, 500);
     if (big) { W.shake(6); W.freeze(.09); }
   }
@@ -782,35 +783,71 @@
     if (n && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
   }
   // the fire a blow of the form leaves behind it, one shape for each: 1 a low crescent, 2 a rising one, 3 a whole ring, 4 the ground going up, 5 behind the weapon
-  const BLOWS = [], BLOW = [0, 300, 320, 420, 620, 260];
+  const BLOWS = [], BLOW = [0, 420, 460, 560, 950, 340, 300];
+  // a pool of light on the air, three steps soft, that adds to whatever is under it
+  function glow(g, x, y, rx, ry, col, a) {
+    if (a <= 0 || rx < 2) return; const was = g.globalAlpha, mode = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.fillStyle = col;
+    for (const k of [1, .68, .4]) { g.globalAlpha = was * a * .2; g.beginPath(); g.ellipse(x, y, rx * k, ry * k, 0, 0, PI * 2); g.fill(); }
+    g.globalAlpha = was; g.globalCompositeOperation = mode;
+  }
+  // embers thrown off: little squares with a tail, slowing, then rising as fire does
+  function embers(g, x, y, k, n, seed, reach, squash = .7) {
+    for (let i = 0; i < n; i++) { const b = rnd(seed + i) * PI * 2, d = reach * (.4 + rnd(seed + i + 9)) * ease(k * 1.3), px = x + cos(b) * d, py = y + sin(b) * d * squash - 30 * k * k * rnd(seed + i + 3), size = k < .6 ? 4 : 2; if (rnd(seed + i + 5) < (k - .5) * 2) continue;
+      g.fillStyle = ['#ffd23c', '#fff8c4', '#7fdcff', '#2596ec'][i % 4]; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, size, size); g.fillRect(round((px - cos(b) * 5) / 2) * 2, round((py - sin(b) * 4) / 2) * 2, 2, 2); }
+  }
+  // a star of light where something lands
+  function star(g, x, y, r, turn) {
+    const A = window.TORIART; for (const [col, k] of [['#2596ec', 1], ['#ffd23c', .66], ['#ffffff', .4]]) { const S = A.sheet(); for (let i = 0; i < 8; i++) { const b = turn + i / 8 * PI * 2, L = r * (i % 2 ? .55 : 1) * (.55 + .45 * k); S.band([[x, y], [x + cos(b) * L, y + sin(b) * L]], [r * .34 * k, 1], col); } S.disc(x, y, r * .3 * k, r * .3 * k, col); S.lay(g, k === 1 ? '#17406e' : null); }
+  }
+  // a shockwave: a broken ring that runs out and thins
+  function ring(g, x, y, r, w, squash) {
+    if (w < .6) return; const A = window.TORIART; for (const [col, k] of [['#2596ec', 1], ['#7fdcff', .6], ['#ffffff', .25]]) { const S = A.sheet(); for (let q = 0; q < 6; q++) { const pts = []; for (let i = 0; i <= 6; i++) { const b = q / 6 * PI * 2 + i / 6 * .85; pts.push([x + cos(b) * r, y + sin(b) * r * squash]); } S.band(pts, [1, w * k * .7, w * k, w * k, w * k, w * k * .7, 1], col); } S.lay(g, null); }
+  }
+  // the fire a blow leaves: a crescent with a white-hot heart, two thinner ones chasing it, tongues peeling off, sparks and a star where it ends
+  function crescentFire(g, q, now, k, r, wide, path, f) {
+    const A = window.TORIART, t = now / 1000, head = ease(k * 2.6), tail = clamp(k * 1.7 - .55, 0, 1), thin = 1 - k * k * .75;
+    const arc = (v0, v1, off, w, col, edge, licks) => {
+      if (v1 - v0 < .03 || w * thin < .6) return; const S = A.sheet(), pts = [], ws = [];
+      for (let i = 0; i <= 18; i++) { const u = i / 18, [x, y, b] = path(v0 + (v1 - v0) * u), px = x + cos(b) * off, py = y + sin(b) * off * .65; pts.push([px, py]); ws.push(max(.5, w * thin * sin(PI * clamp(u * .8 + .1, 0, 1)) ** 1.3 * (.55 + .65 * u)));
+        if (licks && i % 2 === 0 && i > 1) A.tongue(S, px, py, b - f * (.75 + .3 * rnd(i)), w * (.9 + rnd(i + q.n)) * thin, w * .42 * thin, t, i + q.n * 11, col, edge); }
+      S.band(pts, ws, col, edge); S.lay(g, edge);
+    };
+    const mid = path(tail + (head - tail) * .7); glow(g, mid[0], mid[1], r * 1.15, r * .8, '#1f7fd8', .5 * thin);
+    arc(max(0, tail - .12), head - .18, wide * .95, wide * .3, '#2596ec', null); arc(max(0, tail - .2), head - .3, -wide * .9, wide * .24, '#7fdcff', null);
+    for (const [col, w, edge] of [['#1c6fd0', 1.25, '#12335a'], ['#35b4f5', .98, null], ['#9ae8ff', .72, null], ['#ffd23c', .46, null], ['#ffffff', .2, null]]) arc(tail, head, 0, wide * w, col, edge, w > .7);
+    const [hx, hy] = path(head); if (k > .12 && k < .55) star(g, hx, hy, wide * 1.35 * sin((k - .12) / .43 * PI), t * 6);
+    const [ex, ey] = path(.6); embers(g, ex, ey, k, 14 + q.n * 3, q.n * 31 + floor(q.t0) % 97, r * .9);
+  }
   function blowFire(g, q, now) {
     const k = (now - q.t0) / BLOW[q.n]; if (k < 0 || k >= 1) return; const A = window.TORIART, t = now / 1000, c = cos(q.a), s = sin(q.a), f = c >= 0 ? 1 : -1;
-    const head = ease(k * 2.4), tail = clamp(k * 1.5 - .5, 0, 1), thin = 1 - k * k * .7;
-    // the path of each blow, v = 0..1 along it: where the fire is and which way it licks
-    const path = (v) => {
-      if (q.n === 2) { const b = -1.25 + 2.7 * v, x = q.x + c * cos(b) * q.r, y = q.y - 20 + s * cos(b) * q.r * .5 - sin(b) * q.r; return [x, y, atan2(-sin(b), cos(b) * f)]; }
-      const b = q.n === 3 ? q.a + f * (-2.4 + 6.1 * v) : q.a + (q.n === 5 ? q.side : 1) * f * (-1.3 + 2.3 * v), y = q.y - (q.n === 1 ? 12 : 20);
-      return [q.x + cos(b) * q.r, y + sin(b) * q.r * .62, b];
-    };
-    const coats = [['#2596ec', 1, '#17406e'], ['#7fdcff', .66, null], ['#ffd23c', .42, null], ['#fff8c4', .2, null]]; // brighter than the wings, so that a blow reads against them
-    if (q.n === 4) {
-      const out = 16 + (q.r + 12) * ease(k * 1.8), tall = (1 - k) * (k < .16 ? k / .16 : 1);
-      for (const [col, w, edge] of coats) {
-        const S = A.sheet();
-        for (let i = 0; i < 18; i++) { const b = i / 18 * PI * 2 + .15, x = q.x + cos(b) * out, y = q.y + sin(b) * out * .5; A.tongue(S, x, y, -PI / 2 + cos(b) * .55, (26 + 16 * rnd(i)) * tall * (.45 + .55 * w), 11 * w * thin, t, i, col, edge); }
-        for (let i = 0; i < 6; i++) A.tongue(S, q.x + (i - 2.5) * 6, q.y, -PI / 2 + (i - 2.5) * .12, (78 - abs(i - 2.5) * 16) * tall * (.5 + .5 * w), 15 * w * thin, t * 1.3, i + 40, col, edge);
-        S.lay(g, edge);
-      }
+    if (q.n === 6) { // on whoever was struck
+      glow(g, q.x, q.y, 34, 30, '#2596ec', .7 * (1 - k)); if (k < .6) star(g, q.x, q.y, 24 * sin((k / .6) * PI * .8 + .4), q.a); ring(g, q.x, q.y, 8 + 30 * ease(k), 6 * (1 - k), .8); embers(g, q.x, q.y, k, 16, floor(q.t0) % 89, 46);
       return;
     }
-    const wide = [0, 11, 12, 17, 0, 9][q.n];
-    for (const [col, w, edge] of coats) {
-      const S = A.sheet(), pts = [], ws = [];
-      for (let i = 0; i <= 14; i++) { const u = i / 14, v = tail + (head - tail) * u, [x, y, b] = path(v); pts.push([x, y]); ws.push(max(.5, wide * w * thin * sin(PI * clamp(u * .85 + .08, 0, 1))));
-        if (i % 2 && i > 2) A.tongue(S, x, y, b - f * (q.n === 3 ? .9 : .5), wide * 1.25 * w * thin * (.6 + rnd(i)), wide * .5 * w * thin, t, i + q.n * 11, col, edge); }
-      if (head - tail > .03) S.band(pts, ws, col, edge);
+    // the path of each blow, v = 0..1 along it: where the fire is and which way it faces
+    const path = (v) => {
+      if (q.n === 2) { const b = -1.25 + 2.7 * v; return [q.x + c * cos(b) * q.r, q.y - 20 + s * cos(b) * q.r * .5 - sin(b) * q.r, atan2(-sin(b), cos(b) * f)]; }
+      const b = q.n === 3 ? q.a + f * (-2.4 + 6.1 * v) : q.a + (q.n === 5 ? q.side : 1) * f * (-1.3 + 2.3 * v);
+      return [q.x + cos(b) * q.r, q.y - (q.n === 1 ? 12 : 20) + sin(b) * q.r * .62, b];
+    };
+    if (q.n === 3) { glow(g, q.x, q.y - 4, q.r * 1.2, q.r * .65, '#1f7fd8', .55 * (1 - k)); ring(g, q.x, q.y - 4, q.r * (.45 + .95 * ease(k)), 9 * (1 - k), .55); }
+    if (q.n !== 4) return crescentFire(g, q, now, k, q.r, [0, 13, 14, 19, 0, 10][q.n], path, f);
+    // he lands: a white burst, the ground thrown open in gold, two waves, a column of fire and what is left burning
+    const out = 14 + (q.r + 10) * ease(k * 2.2), tall = k < .1 ? k / .1 : max(0, 1 - (k - .1) / .7);
+    glow(g, q.x, q.y - 14, q.r * 1.5, q.r, '#2596ec', .75 * (1 - k)); glow(g, q.x, q.y - 40, 36, 80, '#ffd23c', .45 * tall);
+    const cracks = A.sheet(); for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = out * (.75 + .35 * rnd(i)), mx = q.x + cos(b + .14) * L * .55, my = q.y + sin(b + .14) * L * .28; cracks.band([[q.x, q.y], [mx, my], [q.x + cos(b) * L, q.y + sin(b) * L * .5]], [5 * (1 - k), 3.4 * (1 - k), 1], k < .25 ? '#fff8c4' : '#ffd23c'); } if (k < .75) cracks.lay(g, '#a86a14');
+    ring(g, q.x, q.y, 12 + q.r * 1.35 * ease(k * 1.7), 11 * (1 - k * 1.5), .5); ring(g, q.x, q.y, 6 + q.r * ease((k - .12) * 1.8), 7 * (1 - k * 1.3), .5);
+    for (const [col, w, edge] of [['#1c6fd0', 1, '#12335a'], ['#35b4f5', .75, null], ['#ffd23c', .46, null], ['#ffffff', .22, null]]) {
+      const S = A.sheet(); if (tall > .03) {
+        for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .15; A.tongue(S, q.x + cos(b) * out * .85, q.y + sin(b) * out * .42, -PI / 2 + cos(b) * .6, (28 + 24 * rnd(i)) * tall * (.45 + .55 * w), 12 * w * tall, t, i, col, edge); }
+        for (let i = 0; i < 7; i++) A.tongue(S, q.x + (i - 3) * 6, q.y, -PI / 2 + (i - 3) * .09, (100 - abs(i - 3) * 20) * tall * (.5 + .5 * w), 18 * w * tall, t * 1.3, i + 40, col, edge);
+      }
+      // little fires left on the ground
+      for (let i = 0; i < 9; i++) { const b = rnd(i + 70) * PI * 2, d = q.r * (.35 + .65 * rnd(i + 80)), left = clamp((1 - k) * 2.2, 0, 1); if (k > .2) A.tongue(S, q.x + cos(b) * d, q.y + sin(b) * d * .5, -PI / 2, 15 * w * left, 7 * w * left, t * 1.2, i + 90, col, edge); }
       S.lay(g, edge);
     }
+    if (k < .12) star(g, q.x, q.y - 8, 56 * (1 - k * 4), .3);
+    embers(g, q.x, q.y - 6, k, 48, floor(q.t0) % 83, q.r * 1.3, .55);
   }
   // the whole of him leans, flips and lands with each blow
   const TILT = { 1: [[0, 0], [.8, .25], [1.2, -.55], [2, -.4], [3, 0]], 2: [[0, 0], [.85, .35], [1.05, -.2], [3, 0]], 3: [[0, 0], [.9, -.4], [1.25, .5], [2, .35], [3, 0]], 4: [[0, 0], [.35, -.2], [3, 0]], 5: [[0, 0], [.9, -.2], [1.3, .3], [2.2, .15], [3, 0]] };
@@ -851,8 +888,8 @@
     const thin = (q, draw) => (q.pale ? pale(g, .65, draw) : draw());
     for (const q of STRIKES.flash) add(q.y + 220, () => thin(q, () => change(g, q, now)));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
-    old(BLOWS, 700);
-    for (const q of BLOWS) add(q.y + (q.n === 4 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
+    old(BLOWS, 960);
+    for (const q of BLOWS) add(q.y + (q.n === 4 || q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));

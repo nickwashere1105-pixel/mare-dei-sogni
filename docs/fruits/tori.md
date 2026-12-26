@@ -31,3 +31,4 @@ G look (Nick 20:25Z): wings, leg coat and talons are living blue flame with yell
 G wings and leg coat are solid (not see-through) in muted blues and golds (Nick 20:34Z).
 G side view (Nick 20:38Z): both wings sweep back, the far one higher and smaller, the near one over the body; they come forward in a blow.
 G blows (Nick 20:40Z): low crescent, back flip with a rising crescent, whirl with a ring of fire, somersault into an eruption of flame; a flame arc behind weapon blows. Damage and timing unchanged.
+G strike effects (Nick 20:43Z): crescents with a white-hot heart and chasing arcs, sparks, stars, shockwaves, an eruption with gold cracks, a burst on each enemy struck. About 3 ms of drawing at its heaviest.
