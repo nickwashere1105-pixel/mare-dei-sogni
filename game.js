@@ -1312,7 +1312,7 @@
   function kingFx(x, y) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r: HK.kingRadius, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
-    FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || F.room.title + ' (' + keyOf('gear') + ')'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+    FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || (F.room ? F.room.title + ' (' + keyOf('gear') + ')' : 'new basic attacks')}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
   }
   // the test chest: any fruit, as often as you like. The one-fruit rule still holds for fruits found in the world
   function testFruit(id) {
