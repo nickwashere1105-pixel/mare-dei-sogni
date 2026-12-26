@@ -94,7 +94,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check(weapon + ': Damned Punk bites several times far away', r.hits.length >= 4, JSON.stringify(r));
     check(weapon + ': and has to cool down', r.cd > 15 && r.state === 'move', JSON.stringify(r));
   }
-  for (const [name, d, o] of [['beside the ray', 200, 90], ['past its end', 460, 0]]) { const r = await beam('unarmed', d, o); check('the ray misses one ' + name, !r.hits.length, JSON.stringify(r)); }
+  for (const [name, d, o] of [['beside the ray', 200, 90], ['past its end', 520, 0]]) { const r = await beam('unarmed', d, o); check('the ray misses one ' + name, !r.hits.length, JSON.stringify(r)); }
   await wait(600); check('nothing of the blaster stays', (await K()) === 0);
   check('no errors in the page', !errors.length, errors.join(' | '));
   console.log(passed, 'passed,', failed, 'failed'); await browser.close(); S.close(); process.exit(failed ? 1 : 0);

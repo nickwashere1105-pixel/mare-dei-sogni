@@ -95,7 +95,7 @@
   }
   // C, Damned Punk: every piece of metal around builds one huge blaster, it drinks in a violet light and lets it out as one ray.
   // The ray bites six times while it lasts; all six together are the move's damage
-  const BEAM = { len: 360, half: 24, bites: 6 };
+  const BEAM = { len: 420, half: 26, bites: 6 };
   // how far the ray gets before a wall stands in it
   const reachOf = (W, x, y, a) => { let d = 30; while (d < BEAM.len && W.clear(x, y, x + cos(a) * (d + 30), y + sin(a) * (d + 30))) d += 30; return d; };
   function damned(p, mv, dt, W) {
@@ -335,7 +335,7 @@
     g.fillStyle = mat[3]; for (const [x, y] of pts) g.fillRect(x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4);
     g.fillStyle = mat[1]; for (const [x, y] of pts) g.fillRect(x - r, y - r, r * 2, r * 2);
     g.fillStyle = mat[0]; for (const [x, y] of pts) g.fillRect(x - r, y - r, 2, 2);
-    if (rings) { g.fillStyle = mat[3]; for (let i = 4; i < n - 1; i += 5) g.fillRect(pts[i][0] - r, pts[i][1] - r, r * 2, r * 2); }
+    if (rings) { g.fillStyle = mat[3]; for (let i = 5; i < n - 3; i += 8) { const dx = pts[i + 1][0] - pts[i - 1][0], dy = pts[i + 1][1] - pts[i - 1][1], l = hypot(dx, dy) || 1; for (let j = -r; j < r; j += 2) g.fillRect(ev(pts[i][0] - dy / l * j), ev(pts[i][1] + dx / l * j), 2, 2); } }
   }
   // the rods that pump as the elbow bends, and the loose hoses
   function lines(g, K, t, back) {
@@ -401,34 +401,46 @@
   }
 
   // ================= Damned Punk: the blaster and the ray =================
-  // [white, light, violet, deep violet, edge]: the edge is a darker shade of the light itself
-  const RAY = ['#ffffff', '#f0c8ff', '#b455ff', '#7320cc', '#33085e'], PLASMA = ['#ffffff', '#d99cff', '#8a35e0', '#2c0752'];
-  // the parts of the blaster, u from the grip toward the muzzle. `open` is how far the two prongs are spread (0-3)
+  // [white, light, pink-violet, deep violet, edge]: the edge is a darker shade of the light itself
+  const RAY = ['#ffffff', '#ffd0fb', '#e457f0', '#9a22c4', '#43085c'], PLASMA = ['#ffffff', '#ffa8f4', '#d535dd', '#4a0a62'];
+  // grey metal with a touch of lilac, and the yellow of an old brass wheel
+  const PLATE = ['#e6e0ec', '#a9a0b6', '#776e86', '#2d2739'], DEEP = ['#9d94ab', '#655d74', '#474053', '#1d1927'], GOLD = ['#fff0a6', '#d9b63e', '#98761c', '#4a3606'], PIPE2 = ['#f1ecf6', '#bdb3c9', '#857b95', '#2d2739'];
+  // the parts of the blaster, u from where the pirate holds it toward the mouth: a thin ringed tail, a riveted engine, a yellow wheel,
+  // and at the front a great square head with one round eye of light. `open` lifts the flaps of the head (0-3)
   function blaster(open) {
-    const P = [], add = (...q) => P.push(q), bolts = (pts, M = SHINE) => pts.map(([u, v]) => [disc(u, v, 1), M]), ribs = (u0, u1, v0, v1, step = 3) => { const r = []; for (let u = u0; u < u1; u += step) r.push([box(u, u + 1.2, v0, v1, 0), DARK]); return r; };
-    // the grip and the exhaust behind
-    add(poly([[9, 10], [17, 10], [15, 22], [8, 21]]), DARK, bolts([[12, 18]]));
-    add(box(-2, 8, -8, 8, 2), DARK, [...ribs(0, 7, -8, 8, 2.6), [box(-2, 0, -8, 8, 0), SHINE]]);
-    // two tanks, above and below, with the light showing through
-    for (const v of [-20, 12]) add(box(13, 36, v, v + 8, 4), GUN, [[box(17, 32, v + 2.4, v + 5.6, 1), PLASMA], [box(20, 21.4, v, v + 8, 0), DARK], [box(27, 28.4, v, v + 8, 0), DARK]]);
-    // the barrel
-    add(box(14, 48, -11, 11, 2), GUN, [...ribs(20, 46, 3, 9, 3), [box(14, 48, -7, -5.4, 0), SHINE]]);
-    // the breech: a fat drum with a porthole on the core
-    add(box(5, 19, -14, 14, 6), GUN, bolts([[8, -10], [8, 10], [16, -10], [16, 10]]));
-    add(disc(12, 0, 6.5), SHINE, [[disc(12, 0, 4.4), PLASMA]]);
-    // three collars, each wider than the last
-    for (const [u, h, M] of [[23, 13, DARK], [32, 14, SHINE], [41, 15, DARK]]) add(box(u, u + 4, -h, h, 1.5), M, M === DARK ? [[box(u, u + 4, -h + 2, -h + 3.6, 0), SHINE], [box(u + 1.4, u + 2.8, -4, 4, 0), PLASMA]] : bolts([[u + 2, -h + 3], [u + 2, 0], [u + 2, h - 3]], DARK));
-    // a cog on the side that turns
-    add({ b: [16, 30, 3, 17], in: (u, v) => { const du = u - 23, dv = v - 10, d = hypot(du, dv); return d <= 5 || (d <= 7 && cos(Math.atan2(dv, du) * 8) > .25); } }, SHINE, [[disc(23, 10, 3), DARK], [disc(23, 10, 1.2), SHINE]], { spin: [23, 10] });
-    // the mouth, flaring, with a bright lip
-    add(poly([[45, -11], [56, -17], [56, 17], [45, 11]]), GUN, [[box(49, 50.4, -17, 17, 0), DARK], ...bolts([[52.5, -10], [52.5, 10]])]);
-    add(box(55, 59, -18, 18, 1.5), SHINE, [[box(56.6, 59, -12, 12, 0), PLASMA]]);
-    // the two prongs round the mouth
-    for (const d of [-1, 1]) add(poly([[52, d * 15], [57, d * 21], [68 + open, d * (15 + open * 2)], [70 + open, d * (8 + open * 2)], [65, d * (14 + open)], [58, d * 15]]), DARK, [[box(57, 66, d * 18.4 - .8, d * 18.4 + .8, 0), SHINE]]);
+    const P = [], add = (...q) => P.push(q), bolts = (pts, M = PLATE) => pts.map(([u, v]) => [disc(u, v, 1.1), M]), slots = (u0, u1, v0, v1, step = 3, M = DEEP) => { const r = []; for (let v = v0; v < v1; v += step) r.push([box(u0, u1, v, v + 1.3, 0), M]); return r; };
+    // the tail: the grip and a stack of rings
+    add(poly([[5, 7], [12, 7], [9, 20], [3, 18]]), DEEP, bolts([[7, 15]]));
+    add(box(-2, 6, -6, 6, 2), DEEP, slots(0, 4, -4, 5, 3, PLATE));
+    for (const [u, h] of [[5, 9], [9, 11], [13, 9]]) add(box(u, u + 4.4, -h, h, 1.5), u === 9 ? PLATE : DEEP, [[box(u + 1.4, u + 2.8, -h + 2, h - 2, 0), u === 9 ? DEEP : PLASMA]]);
+    // a little pressure dome and a horn on top of the engine
+    add(disc(27, -15, 7), DEEP, [[disc(27, -15, 4.5), PLATE], [box(26, 28, -22, -8, 0), DEEP]]);
+    add(box(15, 25, -19, -15, 1.5), PLATE, slots(16, 17.5, -19, -15, 1, DEEP));
+    // the engine: a riveted block
+    add(box(16, 44, -14, 14, 3), PLATE, [[box(16, 44, 6, 14, 0), DEEP], ...bolts([[19, -11], [24, -11], [19, 11], [24, 11], [30, 11], [36, 11]], PIPE2), [box(30, 38, -11, -4, 0), DEEP], [box(32, 36, -9.5, -5.5, 0), PLASMA]]);
+    add(box(17, 26, -9, 9, 4), DEEP, [[disc(21.5, 0, 3.4), PLATE], [disc(21.5, 0, 1.4), DEEP]]);
+    // the yellow wheel behind the head
+    add({ b: [34, 52, -21, -3], in: (u, v) => { const du = u - 43, dv = v + 12, d = hypot(du, dv); return d <= 7.6 || (d <= 9.4 && cos(Math.atan2(dv, du) * 12) > .1); } }, GOLD, [[disc(43, -12, 6, 4.8), DEEP], [disc(43, -12, 3), DEEP], [disc(43, -12, 1.2), GOLD], ...bolts([[43, -16.6], [43, -7.4], [38.4, -12], [47.6, -12]], DEEP)], { spin: [43, -12] });
+    // the neck of the head
+    add(box(43, 51, -17, 17, 1), DEEP, slots(44, 50, -14, 15, 4, PLATE));
+    // the great square head: two slabs, then the face that looks down the ray
+    add(box(49, 58, -22, 21, 1.5), PLATE, [[box(52, 53.4, -22, 21, 0), DEEP], ...bolts([[50.6, 10], [55.6, 16]], DEEP), [disc(55.5, 8, 2.6), DEEP], [disc(55.5, 8, 1.1), GOLD]]);
+    add(box(57, 72, -24, 23, 2), PLATE, [
+      // four pointed vents, one over the other, glowing
+      ...[0, 1, 2, 3].flatMap((i) => [[poly([[59, -18 + i * 5], [62, -20 + i * 5], [65, -18 + i * 5], [65, -16 + i * 5], [62, -18 + i * 5], [59, -16 + i * 5]]), PLASMA]]),
+      [poly([[60, 14], [63.5, 7], [67, 14]]), GOLD], [poly([[62.3, 13], [63.5, 10.5], [64.7, 13]]), DEEP], ...bolts([[60, -22], [60, 20]], DEEP)]);
+    // the face, seen a little from the front, with the round eye
+    add(poly([[70, -24], [84, -19 - open], [84, 19 + open], [70, 23]]), PLATE, [[{ b: [70, 84, -14, 14], in: (u, v) => hypot((u - 77) / 6.6, v / 14) <= 1 }, DEEP], [{ b: [72, 83, -10, 10], in: (u, v) => hypot((u - 77.8) / 4.8, v / 10) <= 1 }, PLASMA], [{ b: [75, 82, -5, 5], in: (u, v) => hypot((u - 78.6) / 2.8, v / 5) <= 1 }, ['#ffffff', '#ffffff', '#ffffff', '#ffa8f4']], ...bolts([[73, -19], [81, -16], [73, 18], [81, 15]], DEEP)]);
+    // the bumper and the grill under the chin
+    add(box(58, 74, 20, 30, 1.5), DEEP, [...slots(60, 68, 22, 29, 2.6, PIPE2)]);
+    add(box(56, 80, 18, 21.6, 1.5), PLATE, bolts([[59, 19.8], [77, 19.8]], DEEP));
+    // flaps on the crown that lift as it fills
+    add(box(62, 68, -28 - open * 1.5, -23, 1), DEEP, [[box(63, 67, -26.6 - open * 1.5, -25.2 - open * 1.5, 0), PLASMA]]);
+    add(box(51, 56, -27, -21, 2), PIPE2, slots(51, 56, -25.5, -22, 2.4, DEEP));
     return P;
   }
-  // where the muzzle is, from the grip: art pixels
-  const MUZZLE = 62;
+  // where the mouth is, from the grip: art pixels
+  const MUZZLE = 83;
   // one picture for the ray, redrawn pixel by pixel each frame: cheap, and clean at every angle
   const RAYCV = document.createElement('canvas'), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const RGB = RAY.map(rgb);
@@ -463,6 +475,19 @@
       ax = bx; ay = by;
     }
   }
+  // pink lightning crawling over the top and under the belly of the blaster, and curls of light smoke coming off it
+  function crackle(g, at, step, k) {
+    for (let i = 0; i < 1 + floor(k * 5); i++) {
+      const s0 = step * 7 + i * 53, top = i % 2 === 0, u = 12 + rnd(s0) * 58, a = at(u, top ? -18 - rnd(s0 + 1) * 8 : 18 + rnd(s0 + 1) * 8), b = at(u - 8 - rnd(s0 + 2) * 16, top ? -30 - rnd(s0 + 3) * 14 : 28 + rnd(s0 + 3) * 12);
+      bolt(g, a[0], a[1], b[0], b[1], s0 + 5, 9);
+    }
+    for (let i = 0; i < 6; i++) {
+      const u = (step * .07 + rnd(i + 90)) % 1, [x, y] = at(58 - u * 44, -26), R = ev((3 + 8 * sin(u * PI)) * k), cy = ev(y - u * 30), cx = ev(x + sin(u * 6 + i) * 6);
+      if (R < 2) continue;
+      g.globalAlpha = .6 * (1 - u * .6); for (const [r, col] of [[R + 2, RAY[2]], [R, RAY[1]]]) { g.fillStyle = col; for (let dy = -r; dy <= r; dy += 2) { const dx = ev(Math.sqrt(max(0, r * r - dy * dy))); g.fillRect(cx - dx, cy + dy, dx * 2, 2); } }
+      g.globalAlpha = 1;
+    }
+  }
   // the ball of light at the mouth
   function orb(g, x, y, r, t) {
     for (const [k, col] of [[1.35, RAY[4]], [1.15, RAY[3]], [.9, RAY[2]], [.62, RAY[1]], [.36, RAY[0]]]) { const R = ev(r * k * (1 + .08 * sin(t * 60 + k * 9))); g.fillStyle = col; for (let dy = -R; dy <= R; dy += 2) { const dx = ev(Math.sqrt(max(0, R * R - dy * dy))); g.fillRect(ev(x) - dx, ev(y) + dy, dx * 2, 2); } }
@@ -474,7 +499,7 @@
     const firing = !M.drop && t >= 0 && t < z.act, charge = clamp((z.t - z.wu * .5) / (z.wu * .5), 0, 1), step = floor(now / 45);
     // the kick of the shot throws it back; it trembles while it fills and while it fires
     const kick = t >= 0 ? max(0, 14 - t * 60) + (firing ? 4 : 0) : 0, jx = firing || charge > .6 ? (step % 2) * 2 - 1 : 0, jy = firing || charge > .6 ? (step % 3 === 0 ? 2 : 0) : 0;
-    const gx = M.x + c * (24 - kick) + jx, gy = M.y - 18 + sn * (20 - kick) + jy;
+    const gx = M.x + c * (22 - kick) + jx, gy = M.y - 18 + sn * (20 - kick) + jy;
     const R = (u, v) => [(u * c - v * dir * sn) * 2, (u * sn + v * dir * c) * 2], at = (u, v) => { const o = R(u, v); return [gx + o[0], gy + o[1]]; };
     const open = firing ? 3 : round(charge * 3), P = blaster(open), n = P.length, build = clamp(z.t / (z.wu * .6), 0, 1), [mx, my] = at(MUZZLE, 0);
     // while it fills: the ground shakes loose, stones rise, light runs in from all round
@@ -482,11 +507,10 @@
       for (let i = 0; i < 16; i++) { const u = (z.t * (1.1 + rnd(i) * .8) + rnd(i + 20)) % 1, a0 = rnd(i + 40) * PI * 2, r0 = 20 + 46 * rnd(i + 60), x = M.x + cos(a0) * r0, y = M.y + sin(a0) * r0 * .45 - u * u * 46 * clamp(z.t / z.wu, 0, 1); g.fillStyle = i % 3 ? DARK[1] : RAY[2]; g.fillRect(ev(x), ev(y), i % 4 ? 2 : 4, i % 4 ? 2 : 4); }
       if (charge > 0) for (let i = 0; i < 22; i++) { const u = (z.t * 2.6 + rnd(i + 5)) % 1, a0 = rnd(i + 7) * PI * 2, r0 = (1 - u) * (40 + 40 * rnd(i)); for (let j = 0; j < 4; j++) { const rr = r0 + j * 4; g.fillStyle = j ? RAY[j < 2 ? 2 : 3] : RAY[1]; g.fillRect(ev(mx + cos(a0) * rr), ev(my + sin(a0) * rr), 2, 2); } }
     }
-    if (fall === 0 && build >= 1) { cable(g, at(8, -12), at(46, -13), [sin(now / 70) * 4, -20 + sin(now / 53) * 3], 4, GUN, true); cable(g, at(2, 8), at(34, 18), [sin(now / 61) * 3, 16], 2, SHINE); }
     const rank = P.map((q, i) => [q[0].b[0] + q[0].b[1], i]).sort((x, y) => x[0] - y[0]).reduce((o, q, j) => (o[q[1]] = j, o), []);
     for (let i = 0; i < n; i++) {
       const [shape, , , tag = {}] = P[i]; let pu = 0, pv = 0, ang = a, W0 = [gx, gy];
-      if (tag.spin) { [pu, pv] = tag.spin; W0 = at(pu, pv); ang = a + z.t * z.t * 14 * dir; }
+      if (tag.spin) { [pu, pv] = tag.spin; W0 = at(pu, pv); ang = a + z.t * z.t * 10 * dir; }
       const q = paintPart(open, i, angleStep(ang), dir, blaster), aa = angleStep(ang) / STEPS * PI * 2;
       const o = [(pu * cos(aa) - pv * dir * sin(aa)) * 2, (pu * sin(aa) + pv * dir * cos(aa)) * 2];
       let x = ev(W0[0] - o[0]) + q.x, y = ev(W0[1] - o[1]) + q.y; const mid = [ev(W0[0] - o[0]) + q.mid[0], ev(W0[1] - o[1]) + q.mid[1]];
@@ -501,14 +525,20 @@
       if (fall > 0) { x += ev((rnd(i + 9) - .5) * 40 * fall); y += ev(fall * fall * (M.y - mid[1] + 6) - sin(fall * PI) * 10 * rnd(i)); if (fall > .6 && (i + floor(now / 50)) % 2) continue; }
       g.drawImage(q.cv, x, y);
     }
+    // the hoses lie over the body and swing: a fat one from the neck down to the tail, a yellow one over the top
+    if (fall === 0 && build >= 1 && !M.drop) {
+      cable(g, at(47, 8), at(29, 8), [sin(now / 67) * 4, 30 + sin(now / 51) * 3], 7, PIPE2, true);
+      cable(g, at(29, 8), at(10, 7), [sin(now / 59) * 3, -12], 5, PIPE2, true);
+      cable(g, at(24, -12), at(37, -2), [10 + sin(now / 73) * 3, -20], 3, GOLD, false);
+    }
     if (M.drop) return;
     if (t < 0) {
       if (charge > 0) {
-        orb(g, mx, my, 4 + charge * charge * 22, z.t);
+        orb(g, mx, my, 3 + charge * charge * 19, z.t);
         for (let i = 0; i < 2 + floor(charge * 4); i++) { const s0 = step * 13 + i * 31, a0 = rnd(s0) * PI * 2, r0 = 24 + 30 * rnd(s0 + 1); bolt(g, mx, my, mx + cos(a0) * r0 * charge, my + sin(a0) * r0 * charge, s0, 7); }
         // the collars light one after another, and the light arcs between the prongs
         for (let i = 0; i < floor(charge * 3.9); i++) { const [x, y] = at(25 + i * 9, -13 - i); spark(g, x, y, 6); }
-        const p1 = at(69, -13), p2 = at(69, 13); if (charge > .4) bolt(g, p1[0], p1[1], p2[0], p2[1], step, 9);
+        if (charge > .3) crackle(g, at, step, charge);
       }
       return;
     }
@@ -516,8 +546,8 @@
     if (after < .18) {
       const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half + 6 + max(0, 16 - t * 90)) * env * (1 + .07 * sin(now / 28));
       // the ray leaves from the mouth and ends where the rule ends
-      if (len > MUZZLE * 2 + 30 && wide > 2) ray(g, mx, my, a, len - MUZZLE * 2 - 24, wide, t);
-      orb(g, mx, my, (20 + max(0, 20 - t * 120)) * env, z.t);
+      if (len > MUZZLE * 2 + 30 && wide > 2) ray(g, mx, my, a, len - MUZZLE * 2 - 22, wide, t);
+      orb(g, mx, my, (26 + max(0, 24 - t * 140)) * env, z.t); crackle(g, at, step, env);
       for (let i = 0; i < 7; i++) { const s0 = step * 17 + i * 43, along = rnd(s0) * (len - 140), sd = i % 2 ? 1 : -1, x0 = mx + c * along, y0 = my + sn * along, out = wide * (1.3 + rnd(s0 + 2)); bolt(g, x0, y0, x0 + c * 24 - sn * sd * out, y0 + sn * 24 + c * sd * out, s0 + 3, 8); }
       // the flash and the two rings at the mouth as it goes off
       if (t < .22) { const d = floor(t / .045), R0 = 16 + d * 16; spark(g, mx, my, max(8, 52 - d * 9)); g.fillStyle = d < 2 ? RAY[0] : RAY[1]; for (let i = 0; i < 36; i++) { const b = i / 36 * PI * 2; g.fillRect(ev(mx + cos(b) * R0 * (.55 + .45 * Math.abs(sin(b - a)))), ev(my + sin(b) * R0 * (.55 + .45 * Math.abs(cos(b - a)))), d < 2 ? 4 : 2, d < 2 ? 4 : 2); } }
