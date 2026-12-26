@@ -18,6 +18,7 @@ Each move is shown to Nick as a film before the next.
 - M1 (bare hands). With a weapon, every fourth blow lets out a paw of air (30% more damage, double knockback).
 - Z, Repel: a raised palm from 0.08 s to 0.65 s. A blow that meets it does nothing and goes back as a greater paw (40% more damage, further and wider); otherwise a paw flies ahead. 190 damage, 7 s.
 - X, Paw Launch: after 0.4 s the pirate shoots 200 px in 0.28 s, unhittable in flight, striking once everything passed and again around where they land. 240 damage, 11 s.
-
 - C, Ursus Shock: a small paw of air floats from the palm to the enemy in 1.15 s, following them, then blows up at 1.35 s (radius 130), with two impact frames, a pillar of air and eight smaller blasts.
-Not yet tested: the friend's view online.
+- Passive: every dodge goes 15% further.
+
+Tests: `node tools/test_nikyu.js` (20 checks). Checked by hand with two players in two local browsers: M1, Z, X and C show and do damage from both sides. Not tried: sound, real internet delay, bosses.

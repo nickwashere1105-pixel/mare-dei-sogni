@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Nikyu Nikyu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-nikyu-), through FRUITKIT.add: see docs/fruits/nikyu.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Paw Launch) and C (Ursus Shock). The passive are not there yet
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Paw Launch) and C (Ursus Shock) and the passive (a longer dodge)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -110,9 +110,14 @@
       for (const e of W.targets()) if (hypot(e.x - B.x, e.y - B.y) < URSUS.radius + e.r) W.damage(e, B.mv, atan2(e.y - B.y, e.x - B.x));
     }
   }
+  const PASSIVE = { dodge: 1.15 };
   const down = (p) => { if (p.nkFly) { p.nkFly = 0; p.ghost = false; } };
   // a flight broken off some other way must not leave the pirate passing through bodies
-  function tick(p) { if (p.nkFly && !(p.state === 'attack' && p.move && p.move.parts === 'nikyulaunch')) down(p); }
+  function tick(p) {
+    if (p.nkFly && !(p.state === 'attack' && p.move && p.move.parts === 'nikyulaunch')) down(p);
+    // passive: the pads push off the ground itself, so a dodge goes further (once for each dodge)
+    if (p.state === 'dodge' && p.nkStep !== p.dodgeDist) p.nkStep = p.dodgeDist *= PASSIVE.dodge;
+  }
   function cast(F, mv) { return mv.parts === 'nikyurepel' || mv.parts === 'nikyulaunch' || mv.parts === 'nikyushock'; }
 
   // the body: a palm drawn back, then pushed out flat
@@ -465,7 +470,7 @@
       moves: [K.move('Repel', 'You raise a palm. A blow that meets it does nothing to you and goes back as a great paw of air. If nothing meets it, a paw of air flies ahead.', 'nikyuz', 190, [.2, .45, .4], 22, 60, 7, { parts: 'nikyurepel', short: 'Repel', icon: 'nikyu_repel', knock: 100, radius: 0 }),
         K.move('Paw Launch', 'You push yourself off with your own paws and shoot forward through whoever is in the way, bursting the air where you arrive. Nothing can touch you in flight.', 'nikyux', 240, [.4, .28, .4], 30, 90, 11, { parts: 'nikyulaunch', short: 'Launch', icon: 'nikyu_launch', knock: 110, radius: 0 }),
         K.move('Ursus Shock', 'A small paw of air leaves your palm and floats slowly to the enemy. Then it blows up over everything around.', 'nikyuc', 460, [.5, .2, .6], 45, 140, 20, { parts: 'nikyushock', short: 'Ursus', icon: 'nikyu_shock', knock: 140, radius: 0 })],
-      passive: 'Paw pads grow on your palms: what they touch is pushed away.', desc: 'A rose-coloured fruit that nothing seems able to rest on.',
+      passive: 'Paw pads push off the ground itself: your dodge goes 15% further.', desc: 'A rose-coloured fruit that nothing seems able to rest on.',
     },
     icons: { nikyu_shock: ['s...s...s', '.s..s..s.', '..sssss..', '..sSSSs..', 'sssSSSsss', '..sSSSs..', '..sssss..', '.s..s..s.', 's...s...s'], nikyu_launch: ['.........', '.ss......', 's.s..sss.', '....sSSSs', 'ssssSSSSs', '....sSSSs', 's.s..sss.', '.ss......', '.........'], nikyu_repel: ['.ss.s.ss.', 'ss.sss.ss', '.........', '..sssss..', '.sSSSSSs.', 'sSSSSSSSs', 'sSSSSSSSs', '.sSSSSSs.', '..sssss..'], fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     casts, attack, veto, deal, hit, hurt, cast, tick, over: (g, now, W) => { impact(g, now, W); flash(g, now, W); }, under: (g, now, W) => dim(g, now, W), run: { 'cast:nikyuz': repel, 'cast:nikyux': launch, 'cast:nikyuc': shock }, world, pack: (p) => [p.nkC | 0, p.nkX | 0, p.nkY | 0], body, things,
