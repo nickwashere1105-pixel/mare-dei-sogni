@@ -31,7 +31,7 @@ function build(F, a, joints, o) {
   // one lock: starts along d, bends down the wind, its tip licks up
   const wind = x.wind ?? 1, lock = (P0, d, l, r, side, sd, bend = [0, 0, 0], N) => { const pts = [P0]; let p = P0, dd = d; const n = 6; for (let i = 0; i < n; i++) { const q = i / n, w = S_(t * TAU * (o.f || 1) - q * 3.4 + sd * 1.13) * (.1 + .5 * q) * wind; dd = nrm(add([dd, 1], [side, w * .75], [bend, .34 * q], [UP, (q > .55 ? .32 : -.05) + .16 * S_(sd * 5.1)])); p = go(p, dd, l / n); pts.push(p); } ribbon(pts, r, 'mane', N || nrm(cross(d, side)), .62, .8); };
   // ---- the crest along the back: long flames on the shoulders, lower toward the tail ----
-  for (let i = NN - 1; i < M - 2; i += 3) { const q = R[i], s = clamp((i - NN) / NB, 0, 1), big = i % 3 === 0 ? 1.28 : i % 3 === 1 ? .82 : 1.02, l = lerp(31, 12, s ** .7) * big * kr, r = lerp(8.6, 4.2, s ** .8) * kr; lock(go(q.p, q.N, q.r * .8), nrm(add([q.N, .85], [q.T, -.8])), l, r, q.B, i * .9, [0, 0, 0], q.B); }
+  for (let i = NN - 1; i < M - 2; i += 2) { const q = R[i], s = clamp((i - NN) / NB, 0, 1), big = i % 3 === 0 ? 1.28 : i % 3 === 1 ? .82 : 1.02, l = lerp(40, 19, s ** .7) * big * kr, r = lerp(9, 4.6, s ** .8) * kr; lock(go(q.p, q.N, q.r * .8), nrm(add([q.N, .55], [q.T, -1])), l, r, q.B, i * .9, [0, 0, 0], q.B); }
   { const q = R[M - 1], P0 = go(q.p, q.T, 3); for (const [b, h, l, r] of [[0, 0, 44, 5.4], [.7, .3, 34, 4.6], [-.7, .3, 34, 4.6], [.3, .8, 36, 4.4], [-.35, -.7, 30, 4], [.9, -.4, 24, 3.4], [-1, -.3, 22, 3.4]]) lock(P0, nrm(add([q.T, -1], [q.B, b * .55], [q.N, h * .6])), l * kr, r * kr, q.B, b * 3 + h * 5, [0, 0, 0], q.N); }
   // T points from the tail to the head here
   return finish();
