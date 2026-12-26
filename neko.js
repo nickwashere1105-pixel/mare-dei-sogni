@@ -232,6 +232,29 @@ window.NEKO = (() => {
       ring(bx, by, q, 10, 62, .8); ring(bx, by, q * 1.4 - .25, 8, 44, .8); if (q < .16) glint(g, bx, by, Math.round(36 * Z * (1 - q * 3)), '#ffe27a'); }
     if (o.toss != null) { const k = (T - o.toss) / .36; if (k > 0) { sweep([[-8, 14, 66], [58, 2, 40], [40, -10, -4]], k, 10, true); boom(g, R, st.a, (T - o.toss - .04) / .46, pal, Z * 1.6); boom(g, { X: R.X + c * 24 * Z, Y: R.Y + s * 18 * Z }, st.a, (T - o.toss - .12) / .42, pal, Z * 1.1); } } }
 
+  // the change of form: power pulled out of the air and the ground breaking, a pillar of light when the beast bursts out, then the roar. Going back is quiet
+  function changeFx(g, x, y, u, a, S, pal, off) { if (u <= 0 || u >= 1) return; const Y = y - 20 * S;
+    const ring = (cy, q, r0, r1, flat) => { if (q <= 0 || q >= 1) return; const r = (r0 + out(q) * (r1 - r0)) * S, n = Math.ceil(r * 3); for (let i = 0; i < n; i++) { const b = i / n * PI * 2; if (q > .6 && i % 4 < 2) continue; dot(g, x + Math.cos(b) * r, cy + Math.sin(b) * r * flat, q < .3 ? '#ffffff' : q < .65 ? pal[1] : '#d8401a', q < .5 ? 4 : 2); } };
+    const embers = (k, n, spread) => { for (let i = 0; i < n; i++) { const q = (k + rnd(i)) % 1, b = rnd(i + 40) * PI * 2, d = (8 + rnd(i + 7) * spread) * S, X = x + Math.cos(b) * d, Yy = y - q * (30 + rnd(i + 3) * 46) * S + Math.sin(b) * d * .4; dot(g, X, Yy, i % 4 === 0 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a', q < .5 ? 4 : 2); } };
+    if (off) { if (u > .15 && u < .85) embers((u - .15) * 1.6, 22, 22); ring(y, (u - .2) / .5, 10, 40, .45); return; }
+    if (u < .5) { const k = u / .5;
+      // cracks crawl out from the feet
+      for (let i = 0; i < 9; i++) { let t = i / 9 * PI * 2 + rnd(i), X = x, Yy = y; const len = (10 + rnd(i + 3) * 34) * S * k; for (let d = 0; d < len; d += 2) { if (d % 8 === 0) t += (rnd(i * 13 + d) - .5) * .9; X += Math.cos(t) * 2; Yy += Math.sin(t) * .9; dot(g, X, Yy, d < len * .4 && k > .55 ? pal[1] : '#5a3410'); } }
+      for (let i = 0; i < 20; i++) { const q = (k * 3.2 + rnd(i)) % 1, b = i / 20 * PI * 2 + rnd(i + 5), d = (72 - q * 52) * S, len = (8 + 18 * k) * S; for (let j = 0; j < len; j += 2) dot(g, x + Math.cos(b) * (d + j), Y + Math.sin(b) * (d + j) * .75, j < len * .35 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a', j < len * .5 ? 4 : 2); }
+      for (let j = 0; j < 2; j++) ring(y, 1 - ((k * 2.5 + j * .5) % 1), 14, 56, .45);
+      // flames lick up round the body, higher and higher
+      for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2; if (Math.sin(b) > .15 && Math.abs(Math.cos(b)) < .8) continue; const X = x + Math.cos(b) * 24 * S, Yy = y + Math.sin(b) * 7 * S, h = (6 + rnd(i + Math.floor(u * 40)) * 34 * k) * S * k; for (const [col, f, top] of [['#d8401a', 1.5, 1], [pal[1], 1, .82], ['#ffffff', .4, .5]]) for (let d = 0; d < h * top; d += 2) { const w = Math.max(2, Math.round(3.4 * f * S * (1 - d / (h * top))) * 2); g.fillStyle = col; g.fillRect(Math.round((X + Math.sin(d * .25 + u * 60 + i) * 2 - w / 2) / 2) * 2, Math.round((Yy - d) / 2) * 2, w, 2); } }
+      embers(k * 2, 18, 30); return; }
+    const k = (u - .5) / .5;
+    // the pillar: white at the heart, closing to nothing
+    if (k < .34) { const w = (k < .08 ? 26 * (k / .08) : 26 * (1 - (k - .08) / .26)) * S; for (const [col, f] of [['#d8401a', 1.5], [pal[1], 1.15], ['#ffffff', .75]]) { g.fillStyle = col; for (let d = -2; d < 150; d += 2) { const W = Math.round((w * f + Math.sin(d * .2 + u * 90) * 2) / 2) * 2; if (W > 0) g.fillRect(Math.round((x - W) / 2) * 2, Math.round((y - d) / 2) * 2, W * 2, 2); } } }
+    const back = { X: x - Math.cos(a) * 30 * S * 1.6, Y: y - Math.sin(a) * 22 * S * 1.6 }; boom(g, back, a, k / .7, pal, S * 1.6);
+    if (k < .4) for (let i = 0; i < 24; i++) { const b = i / 24 * PI * 2 + .1, d0 = (20 + k * 150) * S, len = (16 + rnd(i) * 36) * S * (1 - k * 2.2); for (let j = 0; j < len; j += 2) dot(g, x + Math.cos(b) * (d0 + j), Y + Math.sin(b) * (d0 + j) * .8, j < len * .5 ? '#ffffff' : i % 2 ? pal[1] : '#d8401a', j < len * .6 ? 4 : 2); }
+    ring(y, k / .55, 12, 100, .45); ring(y, (k - .08) / .55, 10, 74, .45);
+    // the roar, in rings from the head
+    for (let j = 0; j < 3; j++) ring(y - 40 * S, (k - .6 - j * .08) / .26, 8, 64, .7);
+    embers(k * 1.5, k < .7 ? 34 : 16, 40); }
+
   // ================= the rules of the abilities (only for your own pirate) =================
   function tick(p, m, dt, g) {
     m.sn = m.sn || {}; const once = (k, f) => { if (!m.sn[k]) { m.sn[k] = 1; f(); } }, R = m.rig, S = p.scale || 1, T = p.t - m.wu, end = m.wu + m.act, near = (rng, cone) => { let b = p.lock && p.lock.alive !== false && Math.hypot(p.lock.x - p.x, p.lock.y - p.y) < rng * 1.2 ? p.lock : null, bd = 1e9; if (b) return b; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y), q = Math.abs(turn(Math.atan2(t.y - p.y, t.x - p.x) - p.face)); if (d < rng && q < cone && d * (1 + q) + (t.kind === 'dummy' ? 60 : 0) < bd) { bd = d * (1 + q); b = t; } } return b; }, aim = (rng, cone) => { const t = near(rng, cone); if (t) p.face = Math.atan2(t.y - p.y, t.x - p.x); else { const v = g.stick(); if (v != null) p.face = v; } return t; }, c = () => [Math.cos(p.face), Math.sin(p.face)];
@@ -244,5 +267,5 @@ window.NEKO = (() => {
     if (m.parts === 'nbite') { once('low', () => g.growl(2)); if (p.t < m.wu * .68) { m.tg = aim(R.range, 1.4); return; } if (p.t < m.wu) { once('dash', () => { g.dust(p.x, p.y, 8); g.leapSnd(); }); const t = m.tg, [a, b] = c(), v = R.dash / (m.wu * .32) * dt; if (!t || Math.hypot(t.x - p.x, t.y - p.y) > t.r + 21) g.walk(p, a * v, b * v); return; }
       if (T >= BI.one + .03) once('one', () => { m.one = front(R.reach, .8, { m: R.first, stag: R.firstStag, knock: 3 }, 'body'); g.thump(); }); if (T >= BI.two - .16) once('wind', () => g.growl(0)); if (T >= BI.two + .09) once('two', () => { let best = null, bd = 1e9; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y), q = Math.abs(turn(Math.atan2(t.y - p.y, t.x - p.x) - p.face)); if (d < (R.reach + 6) * S + t.r && q < .85 && d < bd) { bd = d; best = t; } } g.snapJaw(); if (best) { const weak = best.state === 'stagger' || best.state === 'parried'; g.hit(best, { ...m, m: weak ? R.weak : 1 }, p.face); g.clawHit(best, p.face, 'bite'); if (weak) g.say(best, 'EXECUTED'); g.momentum(10); m.n = (m.n || 0) + 1; } }); }
   }
-  return { marks, fury, blast, boom, pounceFx, barrageFx, biteFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
+  return { marks, fury, blast, boom, pounceFx, barrageFx, biteFx, changeFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
 })();
