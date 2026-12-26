@@ -1229,6 +1229,7 @@
   // a fruit of its own file asks these things of the game. It also has everything BG has (KW.hit, KW.walk, KW.swish, KW.cry…)
   Object.setPrototypeOf(KW, BG); Object.assign(KW, {
     player, mates, num: (v, a, b, d) => num(v, a, b, d), keeps: () => keeps(), enemies: () => enemies, crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)],
+    drain: (e, d, by, color) => { if (!keeps() || !e.alive || !e.def || e.def.figure || e.kind === 'dummy' || (e.sh && !e.sh.done)) return; d = Math.max(1, Math.round(d)); const T = e.tally = e.tally || {}; T[by || 0] = (T[by || 0] || 0) + Math.min(d, Math.max(0, e.hp)); e.hp -= d; floater(e.x + 6, e.y - 48, d, color || '#c867e6'); tell({ k: 'hurt', i: e.id, d }); if (e.hp <= 0) killEnemy(e); }, // poison of a fruit: damage with no blow (not the Admiral, whose body of light has its own rules)
     damage: damageTarget, abilityDamage, cooldownOf, spend, canAct, startMove, save, input: IN,
     handAtk: (mul) => Math.round(Math.max(bareHands() ? player.wb.atk : 0, weaponBuild(DB.unarmed, A0).atk) * mul * (1 + mastOf(player.fruit).dmg * masteryLv(player.fruit))), mastery: () => masteryLv(player.fruit),
     strong: (t) => !!t.def && !t.def.weak, movable: (t) => !!t.def && t.alive && !t.def.still && (!t.def.figure || MINDOF(t).movable(t)),
@@ -1307,7 +1308,7 @@
   function kingFx(x, y) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r: HK.kingRadius, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
-    FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || F.room.title + ' (' + keyOf('gear') + ')'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+    FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || (F.room ? F.room.title + ' (' + keyOf('gear') + ')' : 'its venom strikes')}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
   }
   // the test chest: any fruit, as often as you like. The one-fruit rule still holds for fruits found in the world
   function testFruit(id) {
