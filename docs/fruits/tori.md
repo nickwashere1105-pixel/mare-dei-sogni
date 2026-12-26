@@ -19,3 +19,4 @@ Each move is shown to Nick as a film before the next.
 
 ## Built
 - M1 (bare hands): kick, rising kick, wing sweep, double talon drop. With a weapon the fourth blow throws a crescent (55% of the blow, 130 px).
+- Nick 2026-12-26: the bare-handed blows play at half the speed first built (the crescent flies at half speed too).

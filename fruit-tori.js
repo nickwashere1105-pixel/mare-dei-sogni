@@ -8,13 +8,14 @@
   // ================= rules =================
   // bare hands: a talon kick, a rising talon, a sweep of a flaming wing, both talons from above. With a weapon: its own blows, and every fourth one throws a crescent of blue fire.
   // The flames of the phoenix burn nobody: what hurts is the talon, the wing and the wind of it
+  // half the speed they were first built at (Nick, 2026-12-26)
   const M1 = [
-    { m: .85, wu: .11, act: .1, rec: .18, stam: 10, stag: 12, range: 44, arc: 80, knock: 40, lunge: 10 },
-    { m: .9, wu: .11, act: .1, rec: .18, stam: 10, stag: 12, range: 44, arc: 90, knock: 45, lunge: 10 },
-    { m: 1.05, wu: .15, act: .12, rec: .22, stam: 12, stag: 18, range: 56, arc: 170, knock: 75, lunge: 8 },
-    { m: 1.4, wu: .22, act: .13, rec: .36, stam: 16, stag: 34, range: 52, arc: 110, knock: 140, lunge: 22, fx: 'smash' },
+    { m: .85, wu: .22, act: .2, rec: .36, stam: 10, stag: 12, range: 44, arc: 80, knock: 40, lunge: 10 },
+    { m: .9, wu: .22, act: .2, rec: .36, stam: 10, stag: 12, range: 44, arc: 90, knock: 45, lunge: 10 },
+    { m: 1.05, wu: .3, act: .24, rec: .44, stam: 12, stag: 18, range: 56, arc: 170, knock: 75, lunge: 8 },
+    { m: 1.4, wu: .44, act: .26, rec: .72, stam: 16, stag: 34, range: 52, arc: 110, knock: 140, lunge: 22, fx: 'smash' },
   ];
-  const CRESCENT = { speed: 320, reach: 130, half: 22, dmg: .55 };
+  const CRESCENT = { speed: 160, reach: 130, half: 22, dmg: .55 };
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
     if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
@@ -115,13 +116,13 @@
   function feather(g, x, y, a, c) { const S = sheet(); S.line(x - cos(a) * 3, y - sin(a) * 2, x + cos(a) * 3, y + sin(a) * 2, 1, 3, (v) => (v < .3 ? GOLD.m : c)); S.lay(g, BLUE.d); }
   const DRIFT = [];
   const shed = (x, y, n, seed, now, floorY) => { for (let i = 0; i < n; i++) DRIFT.push({ x, y, vx: (rnd(seed + i) - .5) * 90, vy: -20 - rnd(seed + i + 9) * 60, a: rnd(seed + i + 3) * 6, t0: now, floor: floorY, c: i % 2 ? BLUE.a : BLUE.b }); };
-  function drift(g, q, now) { const t = (now - q.t0) / 1000, x = q.x + q.vx * t * (1 - t * .5) + sin(t * 9 + q.a) * 5, y = min(q.floor, q.y + q.vy * t + 90 * t * t); feather(g, x, y, q.a + sin(t * 8 + q.a) * .9, q.c); }
+  function drift(g, q, now) { const t = (now - q.t0) / 2000, x = q.x + q.vx * t * (1 - t * .5) + sin(t * 9 + q.a) * 5, y = min(q.floor, q.y + q.vy * t + 90 * t * t); feather(g, x, y, q.a + sin(t * 8 + q.a) * .9, q.c); }
 
   // where a foot or a wing is at each moment of a blow. u: 0..1 drawing back, 1..2 striking, 2..3 coming back
   const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
   const ease = (v) => 1 - (1 - clamp(v, 0, 1)) ** 3;
   function limbs(g, p, A, now) {
-    const m = A.m, u = moment(p, m), a = A.a, c = cos(a), s = sin(a), n = A.n, step = floor(now / 70), face = c >= 0 ? 1 : -1;
+    const m = A.m, u = moment(p, m), a = A.a, c = cos(a), s = sin(a), n = A.n, step = floor(now / 140), face = c >= 0 ? 1 : -1;
     const lift = (n === 4 ? (u < .9 ? 14 * ease(u / .9) : u < 1.5 ? 14 * (1 - (u - .9) / .6) : 0) : (u > .6 && u < 2.5 ? 3 : 0));
     const hx = p.x + c * 2, hy = p.y - 14 - lift;
     if (n === 1 || n === 2) {
@@ -148,7 +149,7 @@
   }
 
   // one blow of fire in the air: born at the contact, gone a moment later
-  const BURSTS = [], LIFE = 360, MARKS = [], FLY = [];
+  const BURSTS = [], LIFE = 720, MARKS = [], FLY = [];
   function burst(g, q, now) {
     const k = (now - q.t0) / LIFE, a = q.a, x = q.x, y = q.y, face = cos(a) >= 0 ? 1 : -1;
     if (q.n === 1) swipe(g, x + cos(a) * 6, y - 14 + sin(a) * 4, 34, a - 1.05 * face, a + .6 * face, k, 13);
@@ -165,7 +166,7 @@
   }
   // what a talon leaves where it lands: three claw strokes and sparks
   function claws(g, q, now) {
-    const k = (now - q.t0) / 240; if (k >= 1) return; const S = sheet(), L = q.big ? 22 : 15, b = q.a + PI / 2 + .5;
+    const k = (now - q.t0) / 480; if (k >= 1) return; const S = sheet(), L = q.big ? 22 : 15, b = q.a + PI / 2 + .5;
     for (let i = -1; i <= 1; i++) { const ox = q.x + cos(q.a) * i * 9, oy = q.y + sin(q.a) * i * 6, h = min(1, k * 4), t = clamp((k - .35) * 1.6, 0, 1); if (t >= h) continue; S.line(ox - cos(b) * L * (1 - 2 * t), oy - sin(b) * L * (1 - 2 * t), ox - cos(b) * L * (1 - 2 * h), oy - sin(b) * L * (1 - 2 * h), 1, 3, (v) => (v > .5 ? BLUE.w : BLUE.a)); }
     for (let i = 0; i < 7; i++) { const c = rnd(i + 4) * PI * 2, d = 6 + k * (q.big ? 34 : 22); S.dot(q.x + cos(c) * d, q.y + sin(c) * d, k < .5 ? 3 : 2, i % 2 ? BLUE.a : GOLD.l); }
     S.lay(g);
@@ -175,7 +176,7 @@
     const k = clamp((d - CRESCENT.reach) / 50, 0, .99);
     // one great arc of fire, two thin echoes of it behind, and sparks torn off its tips
     for (const [back, r, wide, age] of [[34, 17, 4, .62], [20, 23, 7, .5], [0, 31, 17, .34]]) swipe(g, x - cos(q.a) * (back + 26), y - sin(q.a) * (back + 26), r, q.a - 1.2, q.a + 1.2, age + k * .6, wide, 1);
-    const S = sheet(), step = floor(now / 50); for (let i = 0; i < 10; i++) { const e = i % 2 ? 1 : -1, far = 8 + 30 * rnd(i + step), side = e * (22 + 8 * rnd(i * 3 + step)); S.dot(x - cos(q.a) * far - sin(q.a) * side, y - sin(q.a) * far + cos(q.a) * side, i % 3 ? 2 : 5, i % 2 ? BLUE.a : BLUE.w); } if (k < .6) S.lay(g, BLUE.d);
+    const S = sheet(), step = floor(now / 100); for (let i = 0; i < 10; i++) { const e = i % 2 ? 1 : -1, far = 8 + 30 * rnd(i + step), side = e * (22 + 8 * rnd(i * 3 + step)); S.dot(x - cos(q.a) * far - sin(q.a) * side, y - sin(q.a) * far + cos(q.a) * side, i % 3 ? 2 : 5, i % 2 ? BLUE.a : BLUE.w); } if (k < .6) S.lay(g, BLUE.d);
   }
 
   // ================= what everybody sees =================
@@ -197,7 +198,7 @@
   function things(add, g, now) {
     for (const [p, A] of ACT) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { ACT.delete(p); continue; } const back = sin(A.a) < -.5; add(p.y + (back ? -1 : 1), () => limbs(g, p, A, now)); }
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
-    old(BURSTS, LIFE); old(MARKS, 240); old(FLY, 560); old(DRIFT, 520);
+    old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040);
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
