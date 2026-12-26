@@ -752,14 +752,23 @@
     for (const q of p.trMend) { const h = min(q.left, q.rate * dt); q.left -= h; p.hp = min(p.maxHp, p.hp + h); }
     p.trMend = p.trMend.filter((q) => q.left > 1e-6); if (!p.trMend.length) p.trMend = null;
   }
-  // while a wound closes: blue fire stands up behind him, and small gold crosses rise beside him, never over his face (friends see it too)
-  function mending(g, p, now, front) {
-    const A = window.TORIART, S = A.sheet(), x = p.x, y = p.y - (p.z || 0), t = now / 1000;
-    if (!front) for (let i = 0; i < 7; i++) { const v = i / 6 * 2 - 1, len = (68 - 22 * v * v) * (.75 + .25 * sin(t * 9 + i * 2.3));
-      A.tongue(S, x + v * 15, y - 4 - 8 * (1 - abs(v)), -PI / 2 + v * .5 + sin(t * 7 + i) * .12, len, 13 - 3 * abs(v), t, i, i % 3 === 1 ? G2 : F3, i % 3 === 1 ? G1 : F1); }
-    else for (let i = 0; i < 5; i++) { const v = (t * .9 + rnd(i)) % 1, cx = x + (i % 2 ? 1 : -1) * (15 + 8 * rnd(i + 5)), cy = y - 6 - 44 * v, k = (1 - v) * 3 + 2;
-      S.band([[cx - k, cy], [cx + k, cy]], [2.4, 2.4], G3, G1); S.band([[cx, cy - k], [cx, cy + k]], [2.4, 2.4], G3, G1); }
-    S.lay(g, null);
+  // while a wound closes a small fire burns round him, behind the body: sharp tongues that shoot up, curl and let go of a
+  // spark, blue with a yellow heart and a dark rim, in the game's own 2x2 pixels. It runs off the clock, so friends see the same
+  const TONGUES = [[-7, 14], [-4, 19], [-1, 15], [2, 22], [5, 17], [7, 11]]; // [aside, height], in cells
+  function mending(g, p, now) {
+    const x = round(p.x / 2), y = round((p.y - (p.z || 0)) / 2), t = floor(now / 70) * .07, F = new Map(), put = (c, r, v) => { const k = c * 100 + r; if (!(F.get(k)?.v >= v)) F.set(k, { c, r, v }); };
+    TONGUES.forEach(([at, high], i) => {
+      const ph = (t * 1.7 + rnd(i + 3)) % 1, H = high * (.6 + .4 * sin(PI * ph)), lean = (at / 7) * 3;
+      for (let r = 0; r < H; r++) {
+        const q = r / H, mid = at + lean * q * q + sin(r * .42 - t * 9 + i * 2) * 1.7 * q, half = 2.3 * (1 - q) ** .8 * min(1, .25 + r / 5);
+        for (let c = Math.ceil(mid - half); c <= floor(mid + half); c++) put(c, r, (1 - abs(c - mid) / (half + .5)) * (1 - q) - max(0, abs(c) - 5 - r) * .2);
+        if (half < .5) put(round(mid), r, .02);
+      }
+      if (ph > .55) put(round(at + lean + sin(t * 6 + i) * 2), round(H + 1 + (ph - .55) * 16), .3); // the spark it lets go of
+    });
+    const dot = (c, r, col) => { g.fillStyle = col; g.fillRect((x + c) * 2, (y - r - 1) * 2, 2, 2); };
+    for (const { c, r } of F.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1]]) if (!F.has((c + a) * 100 + r + b)) dot(c + a, r + b, F1);
+    for (const { c, r, v } of F.values()) dot(c, r, v > .64 ? G3 : v > .5 ? G2 : v > .38 ? F4 : v > .14 ? F3 : F2);
   }
   // him in the form, standing, gliding or striking. The wings never stop: slow beats at rest, fast ones on the move
   const FORMS = new Map();
@@ -893,7 +902,7 @@
     }
   }
   function things(add, g, now, W) {
-    for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) { add(q.y - 2, () => mending(g, q, now)); add(q.y + 4, () => mending(g, q, now, true)); }
+    for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) add(q.y - 2, () => mending(g, q, now));
     pyreThings(add, g, now);
     galeThings(add, g, now);
     for (const [p, A] of BRANDS) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { BRANDS.delete(p); continue; } if (whole(p, A.m)) add(p.y + 130, () => soar(g, p, A, now)); }

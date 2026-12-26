@@ -37,4 +37,4 @@ G fourth blow (Nick 20:55Z): no effects at all, not even a crack.
 
 G wings (Nick 22:39Z): about a fifth smaller, in the hover and in every blow.
 
-Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took grows back over 4 s; poison runs out twice as fast (same damage per second, so half in all); death clears what was still to heal; flasks are untouched. Blue fire stands behind him while a wound closes, seen by friends through `pack` (second number). Filmed with real enemy blows: 4 x 18 taken, 10.8 healed; 8 s of poison ended after 4 s.
+Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took grows back over 4 s; poison runs out twice as fast (same damage per second, so half in all); death clears what was still to heal; flasks are untouched. A small fire of sharp pixel tongues burns behind the body while a wound closes (redrawn, Nick 22:46Z: cooler and smaller), seen by friends through `pack` (second number). Filmed with real enemy blows: 4 x 18 taken, 10.8 healed; 8 s of poison ended after 4 s.
