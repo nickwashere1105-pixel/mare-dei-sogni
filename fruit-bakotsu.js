@@ -7,7 +7,7 @@
   const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
 
   // ================= rules =================
-  // bare hands: two hoof blows, a rearing stamp and a hand cut that freezes. With a weapon: the weapon's own blows, trailing cold; every fourth one freezes
+  // bare hands: two cold blows, a two-handed ground slam and a hand cut that freezes. With a weapon: the weapon's own blows, trailing cold; every fourth one freezes
   const M1 = [
     { m: .85, wu: .12, act: .1, rec: .17, stam: 10, stag: 12, range: 46, arc: 90, knock: 40, lunge: 9 },
     { m: .85, wu: .12, act: .1, rec: .17, stam: 10, stag: 12, range: 46, arc: 90, knock: 40, lunge: 9 },
@@ -207,7 +207,7 @@
   const casts = {
     bakom1: [[0, {}], [.5, { r: [-4, 3], l: [5, 4], lean: -3, crouch: 2, wide: 3 }], [1, { r: [-7, 2], l: [6, 3], lean: -5, crouch: 3, wide: 4 }], [1.3, { r: [13, 3], l: [-3, 6], lean: 7, crouch: 2, wide: 6 }], [2.2, { r: [12, 3], l: [-3, 6], lean: 5, crouch: 2, wide: 5 }], [3, {}]],
     bakom2: [[0, {}], [.5, { l: [-4, 3], r: [5, 4], lean: -3, crouch: 2, wide: 3 }], [1, { l: [-7, 2], r: [6, 3], lean: -5, crouch: 3, wide: 4 }], [1.3, { l: [13, 3], r: [-3, 6], lean: 7, crouch: 2, wide: 6 }], [2.2, { l: [12, 3], r: [-3, 6], lean: 5, crouch: 2, wide: 5 }], [3, {}]],
-    // up like a rearing horse, then both hands come down
+    // up, then both hands come down
     bakom3: [[0, {}], [.45, { r: [2, -3], l: [1, -2], lean: -3, crouch: 4, wide: 4 }], [1, { r: [3, -10], l: [2, -9], lean: -6, hop: 9, wide: 3 }], [1.3, { r: [8, 10], l: [7, 10], lean: 8, crouch: 6, wide: 6, hop: 0 }], [2.3, { r: [8, 10], l: [7, 10], lean: 7, crouch: 5, wide: 6 }], [3, {}]],
     // the hand, flat as a blade, from behind the far shoulder across everything
     // low, the hand at the hip as on a hilt, gone, the arm thrown wide, and only then slowly upright
@@ -223,7 +223,7 @@
 
   // ================= pictures =================
   // old bone, outlined in its own dark brown; the flames of the dead; grey-white frost. No blue and no crystals: that is the ice fruit's
-  const BONE = { o: '#4a3a4e', d: '#a8998c', m: '#dccfb4', l: '#fff8e6' }, PAL = BONE;
+  const BONE = { o: '#4a3a4e', d: '#a8998c', m: '#dccfb4', l: '#fff8e6' };
   const FIRE = ['#ffffff', '#e6fff0', '#a4f0cc', '#55c2a4', '#2a7a78'];
   const FROST = ['#ffffff', '#e4eae8', '#b4bfc0', '#7d8a90'];
   const EARTH = ['#e8d3a0', '#b08a58', '#6e5034'];
@@ -232,25 +232,8 @@
   function disc(g, x, y, r, col) { g.fillStyle = col; for (let j = -r; j <= r; j += 2) { const w = sqrt(max(0, r * r - j * j)) + 1; g.fillRect(ev(x - w), ev(y + j), max(2, ev(w * 2)), 2); } }
   // a bar of constant or changing thickness
   function bar(g, x0, y0, x1, y1, r0, r1, col) { const n = max(1, ceil(hypot(x1 - x0, y1 - y0) / 2)); for (let i = 0; i <= n; i++) { const u = i / n; disc(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, r0 + (r1 - r0) * u, col); } }
-  // one bone: a thin shaft that flares into a double knuckle at each end, with a dark groove along it
-  function bone(g, x0, y0, x1, y1, r, pass, BONE = PAL) {
-    const d = max(1, hypot(x1 - x0, y1 - y0)), ux = (x1 - x0) / d, uy = (y1 - y0) / d, nx = -uy * (r + .2), ny = ux * (r + .2), ends = [[x0 + ux * 2, y0 + uy * 2], [x1 - ux * 2, y1 - uy * 2]];
-    const knuckles = (grow, col, dx = 0, dy = 0) => { for (const [x, y] of ends) for (const k of [-1, 1]) disc(g, x + nx * k + dx, y + ny * k + dy, r + grow, col); };
-    if (pass === 0) { bar(g, x0, y0, x1, y1, r + 2, r + 2, BONE.o); knuckles(2, BONE.o); return; }
-    bar(g, x0, y0, x1, y1, r, r, BONE.d); bar(g, x0, y0 - 1, x1, y1 - 1, max(1, r - 1), max(1, r - 1), BONE.m); knuckles(0, BONE.d); knuckles(-1, BONE.m, 0, -1);
-    for (let t = d * .28; t < d * .74; t += 2) dot(g, x0 + ux * t, y0 + uy * t + 1, 2, BONE.d);
-    for (const [x, y] of ends) { dot(g, x + nx - 2, y + ny - 2, 2, BONE.l); dot(g, x - 1, y - 1, 2, BONE.o); }
-  }
   // the far side of the body is drawn in older, darker bone
   const FAR = { o: '#3a2c40', d: '#77687a', m: '#9d8f92', l: '#c2b6b0' };
-  // the hoof: a wedge of dark horn cut flat at the front, pointing along a
-  function hoof(g, x, y, a, size) {
-    const c = cos(a), s = sin(a), at = (f, u) => [x + c * f - s * u, y + s * f + c * u];
-    const wedge = (grow, col) => { for (let f = -grow; f <= size + grow; f += 2) { const h = size * .26 + size * .3 * clamp(f / size, 0, 1) + grow; const [x0, y0] = at(f, -h), [x1, y1] = at(f, h); bar(g, x0, y0, x1, y1, 1, 1, col); } };
-    wedge(2, BONE.o); wedge(0, '#6b5866');
-    for (let u = -size * .5; u <= size * .5; u += 2) { const [X, Y] = at(size - 2, u); dot(g, X, Y, 2, FIRE[1]); }
-    for (let f = 2; f < size - 2; f += 2) { const [X, Y] = at(f, -size * .3); dot(g, X, Y, 2, '#a08c96'); }
-  }
   // tongues of ghost flame: born at a place, they lick upward and thin away
   function flames(g, x, y, n, spread, h, now, seed, fade = 1) {
     for (let i = 0; i < n; i++) {
@@ -258,46 +241,6 @@
       const X = x + (rnd(i + seed + 2) - .5) * spread + sin(q * 7 + i) * 3, Y = y - q * h * (.6 + .6 * rnd(i + seed + 9)), w = q < .3 ? 6 : q < .65 ? 4 : 2;
       dot(g, X - w / 2, Y, w, FIRE[q < .18 ? 1 : q < .45 ? 2 : q < .72 ? 3 : 4]); if (w > 4) dot(g, X - 1, Y + 1, 2, FIRE[0]);
     }
-  }
-  // a whole foreleg of bone: shoulder, knee bent upward, shin and hoof. reach 0..1 = from folded to thrust out
-  function foreleg(g, x, y, a, reach, len, lift, now, seed, big = 1) {
-    const c = cos(a), s = sin(a), tx = x + c * len * reach, ty = y + s * len * reach * .8;
-    const L = len * .56, dx = tx - x, dy = ty - y, d = max(1, hypot(dx, dy)), h = sqrt(max(0, L * L - d * d / 4)) * lift;
-    let nx = -dy / d, ny = dx / d; if (ny > 0) { nx = -nx; ny = -ny; } if (abs(dx) < 2) { nx = -.9; ny = -.4; }
-    const kx = x + dx / 2 + nx * h, ky = y + dy / 2 + ny * h, r = 1, ha = atan2(ty - ky, tx - kx);
-    flames(g, x, y + 4, ceil(7 * big), 16 * big, 24 * big, now, seed); flames(g, kx, ky + 2, ceil(6 * big), 12 * big, 20 * big, now, seed + 11);
-    const cx = tx - cos(ha) * 6, cy = ty - sin(ha) * 6; // where the short pastern begins
-    for (const pass of [0, 1]) { bone(g, x, y, kx, ky, r + (big > 1 ? 2 : 1), pass); bone(g, kx, ky, cx, cy, r + (big > 1 ? 1 : 0), pass); }
-    hoof(g, cx + cos(ha) * 4, cy + sin(ha) * 4, ha, ev(10 * big));
-    flames(g, tx - cos(ha) * 4, ty - 2, ceil(5 * big), 10 * big, 18 * big, now, seed + 23);
-  }
-  // the skull of the horse, seen from the side, looking right. . empty, o outline, d shade, m bone, l light, k hole, g ghost light
-  const SKULL = [
-    '....oo..................',
-    '...olmo.oo..............',
-    '...omlooldo.............',
-    '....ommmmmdoo...........',
-    '...ollllmmmmmoo.........',
-    '..ollmmmmmmmmmmoo.......',
-    '..odddddddmmmmmmmoo.....',
-    '.olmkkkkddddmmmmmmmoo...',
-    '.olmmkggkkmmmmmmmmmmmo..',
-    '.ommmmkkkmmmmmmmmmmkkmo.',
-    '.odmmmmmmmmdddmmmmmkkmo.',
-    '..oddmmmmddooodddmmmmdo.',
-    '..odddmmddo....ooddmddo.',
-    '...odddddmo......ooooo..',
-    '....ooddmmmoo...........',
-    '......oommmmmololololo..',
-    '.......ooddmmmmlklklklo.',
-    '.........ooddddddddddo..',
-    '...........oooooooooo...',
-  ];
-  const HUE = { o: BONE.o, d: BONE.d, m: BONE.m, l: BONE.l, k: '#241a2c', g: '#c8ffe4' }, SKULLS = new Map();
-  function skull(g, x, y, px, flip) {
-    const key = px + ':' + flip; let c = SKULLS.get(key);
-    if (!c) { c = document.createElement('canvas'); c.width = 24 * px; c.height = SKULL.length * px; const q = c.getContext('2d'); SKULL.forEach((row, j) => [...row].forEach((ch, i) => { if (HUE[ch]) { q.fillStyle = HUE[ch]; q.fillRect((flip ? 23 - i : i) * px, j * px, px, px); } })); SKULLS.set(key, c); }
-    g.drawImage(c, ev(x - c.width / 2), ev(y - c.height / 2));
   }
   // a horseshoe of light where a hoof lands: a ring with its back open, leaning with the blow
   function shoe(g, x, y, r, a, col, w = 2) { const n = max(10, round(r)); for (let i = 0; i <= n; i++) { const b = a - 2.25 + i / n * 4.5, u = cos(b - a) * r * .55, v = sin(b - a) * r; dot(g, x + u * cos(a) - v * sin(a), y + u * sin(a) + v * cos(a), w, col); } }
@@ -313,39 +256,20 @@
 
   // ---------- the blows ----------
   const BLOWS = [], MARKS = [], STEP = 40;
-  // one and two: a foreleg of bone bursts out past the striking hand. Eight drawings: out, out, hit, held, held, draws back, fading, gone
   function kick(g, q, now) {
     const f = floor((now - q.t0) / STEP); if (f > 7) return;
-    const c = cos(q.a), s = sin(q.a), reach = [.42, .78, 1.06, 1, .98, .72, .45, .2][f], x = q.x - c * 14, y = q.y + 6 - s * 10;
-    const tx = x + c * 54, ty = y + s * 43;
-    if (f < 3) for (let i = -2; i <= 2; i++) { const off = i * 6, L = 34 - abs(i) * 8 + f * 6; for (let j = 0; j < L; j += 2) dot(g, x + c * (j - 8) - s * off, y + s * (j - 8) + c * off, 2, j > L - 12 ? FIRE[1] : FIRE[3]); }
-    if (f < 6) foreleg(g, x, y, q.a, reach, 52, f < 2 ? 1 : .7, now, q.seed, 1);
-    else flames(g, x + c * 52 * reach, y + s * 40 * reach, 10, 30, 22, now, q.seed, f === 6 ? .7 : .35);
-    if (f >= 2 && f <= 6) { const n = f - 2; shoe(g, tx + c * (12 + n * 4), ty + s * (12 + n * 3), 12 + n * 6, q.a, n < 2 ? FIRE[0] : FIRE[2], n < 2 ? 4 : 2); if (n < 3) shoe(g, tx + c * (6 + n * 3), ty + s * (6 + n * 2), 7 + n * 4, q.a, FIRE[1]); spray(g, tx + c * 14, ty + s * 10, n, 12, 6, 7, q.seed + 3, [FROST[0], FROST[1], BONE.l, FROST[3]], q.a, 1.5); }
+    const c = cos(q.a), s = sin(q.a), x = q.x - c * 14, y = q.y + 6 - s * 10, tx = x + c * 54, ty = y + s * 43;
+    if (f < 3) for (let i = -2; i <= 2; i++) { const off = i * 6, L = 34 - abs(i) * 8 + f * 8; needle(g, x - c * 8 - s * off, y - s * 8 + c * off, x + c * L - s * off * .4, y + s * L + c * off * .4, 5 - abs(i), i ? FIRE[2] : FIRE[0], .8); }
+    if (f >= 2 && f <= 6) { const n = f - 2; if (n < 3) { burst(g, tx, ty, 9, 3 + n * 9, 22 - n * 6, 7 - n * 2, q.seed, FIRE[3]); burst(g, tx, ty, 9, 4 + n * 9, 18 - n * 5, 4 - n, q.seed, n ? FIRE[2] : FIRE[0]); } spray(g, tx, ty, n, 12, 6, 7, q.seed + 3, [FROST[0], FROST[1], BONE.l, FROST[3]], q.a, 1.5); }
+    if (f >= 4) flames(g, tx, ty + 4, 8, 24, 18, now, q.seed, (8 - f) / 5);
   }
-  // the neck: a curve of vertebrae, each smaller than the one below, each with its spur
-  function neck(g, x0, y0, x1, y1, side) {
-    const mx = x0 + side * 20, my = (y0 + y1) / 2 - 6;
-    for (let i = 0; i <= 4; i++) { const u = i / 4, v = 1 - u, X = v * v * x0 + 2 * v * u * mx + u * u * x1, Y = v * v * y0 + 2 * v * u * my + u * u * y1, r = 4 - floor(i / 2); bar(g, X, Y, X + side * (r + 6), Y - 4, 3, 1, BONE.o); disc(g, X, Y, r + 2, BONE.o); bar(g, X, Y, X + side * (r + 5), Y - 4, 1, 1, BONE.d); disc(g, X, Y, r, BONE.d); disc(g, X - 1, Y - 1, r - 2, BONE.m); dot(g, X - 2, Y - r + 2, 2, BONE.l); }
-  }
-  // three: the dead horse rears over the pirate and stamps with both legs. Ten drawings
+  // three: both hands come down and the ground answers
   function stamp(g, q, now, front) {
     const f = floor((now - q.t0) / STEP); if (f > 13) return;
-    const c = cos(q.a), s = sin(q.a), flip = c < -.2, ix = q.px + c * 46, iy = q.py + s * 36;
-    if (!front) { // behind the pirate: the head rears up, then drives down
-      if (f < 8) { const up = [0, 6, 4, -12, -14, -12, -8, -4][f], fx = [-22, -20, -16, -4, -2, -2, -4, -6][f], x = q.px + (flip ? -fx : fx) + c * 6, y = q.py - 72 - up; flames(g, x - (flip ? -14 : 14), y + 22, 22, 46, 44, now, q.seed + 40, f < 6 ? 1 : .5); if (f < 7 || f % 2) neck(g, q.px + (flip ? 8 : -8), q.py - 24, x + (flip ? 16 : -16), y + 6, flip ? 1 : -1); if (f < 7 || f % 2) skull(g, x, y, 2, flip); }
-      if (f >= 2) { cracks(g, ix, iy, (f - 1) / 6, 11, 40, q.seed, f < 8); }
-      return;
-    }
-    for (const side of [-1, 1]) {
-      const sx = q.px - s * side * 13 + c * 2, sy = q.py - 36 + c * side * 6, ox = ix - s * side * 14, oy = iy + c * side * 10;
-      if (f < 2) { const dx = (flip ? -1 : 1) * (30 + side * 7), dy = -12 + side * 14 - f * 4; foreleg(g, sx + side * 4, sy, atan2(dy / .8, dx), 1, hypot(dx, dy / .8), .9, now, q.seed + side, 1.15); } // pawing the air, one higher than the other
-      else if (f < 8) { const a = atan2((oy - sy) / .8, ox - sx), d = hypot(ox - sx, (oy - sy) / .8); foreleg(g, sx, sy, a, f === 2 ? .72 : 1, d, f === 2 ? 1 : .45, now, q.seed + side, 1.15); }
-      else flames(g, ox, oy, 14, 26, 36, now, q.seed + side * 7, 1 - (f - 7) / 7);
-      if (f >= 3 && f <= 9) { const n = f - 3; flat(g, ox, oy + 2, 8 + n * 4, n < 3 ? FIRE[0] : FIRE[3], n > 2 ? 3 : 0, f); }
-    }
+    const c = cos(q.a), s = sin(q.a), ix = q.px + c * 46, iy = q.py + s * 36;
+    if (!front) { if (f >= 2) cracks(g, ix, iy, (f - 1) / 6, 11, 40, q.seed, f < 8); return; }
     if (f >= 3 && f <= 11) { const n = f - 3; flat(g, ix, iy + 4, 18 + n * 11, n < 2 ? FROST[0] : n < 5 ? FROST[1] : FROST[2], n > 3 ? 3 : 0, f); if (n < 6) flat(g, ix, iy + 4, 10 + n * 9, FIRE[n < 3 ? 2 : 3], 4, f); spray(g, ix, iy - 4, n, 22, 12, 8, q.seed + 8, [BONE.l, FROST[1], EARTH[1], EARTH[2]], -PI / 2, 1.7); }
-    if (f >= 3 && f <= 8) for (let i = 0; i < 9; i++) { const u = i / 8 - .5, h = (34 - abs(u) * 40) * (1 - (f - 3) / 6); for (let j = 0; j < h; j += 2) dot(g, ix + u * 56, iy - j, j < h * .4 ? 4 : 2, j < h * .35 ? FIRE[0] : j < h * .7 ? FIRE[2] : FIRE[3]); }
+    if (f >= 3 && f <= 8) for (let i = 0; i < 9; i++) { const u = i / 8 - .5, h = (44 - abs(u) * 50) * (1 - (f - 3) / 6); if (h > 2) needle(g, ix + u * 56, iy, ix + u * 66, iy - h, 6, i % 2 ? FIRE[2] : FIRE[0], .2); }
   }
   // the sweep of a cold edge: a crescent from one side to the other, white heart, ghost fire on the outside. u = how far it has gone, w = how thick
   function crescent(g, x, y, a, r, u0, u1, w, now) {
@@ -728,17 +652,19 @@
     q.go = p.state === 'move' && v > PACE.moving && v < 600 && dt < .25 ? q.go + dt : 0; q.x = p.x; q.y = p.y; q.t = now;
     // (only a jump across the map doesn't count: a charge is very fast, so its legs gallop at their quickest rather than stop)
     const moving = d > .4 && d < 320; q.run = v > 400 && moving ? 1 : q.run + ((moving ? 1 : 0) - q.run) * .3; if (moving) q.ph = (q.ph + min(d / 80, dt * 6)) % 1;
-    // the same second as the speed itself, then a hoofprint and torn air every few steps
-    if (q.go >= PACE.after && now - q.step > 95 && HOOVES.length < 40) { q.step = now; q.n++; HOOVES.push({ x: p.x, y: p.y, a, t0: now, side: q.n % 2 ? 1 : -1 }); }
+    // the same second as the speed itself, then a faint print and a line of torn air every few steps
+    if (q.go >= PACE.after && now - q.step > 150 && HOOVES.length < 40) { q.step = now; q.n++; HOOVES.push({ x: p.x, y: p.y, a, t0: now, side: q.n % 2 ? 1 : -1 }); }
     return q;
   }
   function hooves(g, q, now) {
     const k = (now - q.t0) / 340; if (k >= 1) return;
-    const c = cos(q.a), s = sin(q.a), x = q.x - s * q.side * 6, y = q.y + c * q.side * 6;
-    // hard shapes with a dark rim, so they read on pale sand as well as on grass
-    shoe(g, x, y + 2, 9, q.a, FIRE[4], 4); shoe(g, x, y, 9, q.a, k < .35 ? FIRE[0] : k < .65 ? FIRE[2] : FIRE[3]);
-    if (k < .65) for (let i = 0; i < 4; i++) { const h = 6 + i * 11 + rnd(i + q.t0 % 97) * 6, o = (rnd(i * 3 + q.t0 % 89) - .5) * 18, l = (44 + i * 8) * (1 - k), x1 = q.x - c * 9 - s * o, y1 = q.y - h - s * 9 + c * o; needle(g, x1 - c * l, y1 - s * l, x1, y1, 8 * (1 - k), FIRE[4], .8); needle(g, x1 - c * l * .85, y1 - s * l * .85, x1, y1, 4 * (1 - k) + 1, i % 2 ? FIRE[0] : FIRE[2], .8); }
-    if (k < .6) { const up = 22 * (1 - k); needle(g, x, y + 2, x - c * 12, y - up - s * 12, 10 * (1 - k), FIRE[4], .3); needle(g, x, y, x - c * 9, y - up * .8 - s * 9, 6 * (1 - k), FIRE[1], .3); }
+    // faint on purpose: a small print and one thin line of torn air
+    const c = cos(q.a), s = sin(q.a), x = q.x - s * q.side * 6, y = q.y + c * q.side * 6, was = g.globalAlpha;
+    g.globalAlpha = was * .65 * (1 - k * .6);
+    shoe(g, x, y, 6, q.a, FIRE[2]);
+    const o = q.side * 7, h = 14 + rnd(q.t0 % 97) * 16, x1 = q.x - c * 12 - s * o, y1 = q.y - h - s * 12 + c * o, l = 30 * (1 - k);
+    needle(g, x1 - c * l, y1 - s * l, x1, y1, 3, FIRE[1], .8);
+    g.globalAlpha = was;
   }
   function snap(g, q, now) { const k = (now - q.t0) / 280; if (k < 0 || k >= 1) return; burst(g, q.t.x, q.t.y - 22, 9, 10 + k * 30, 46 * (1 - k), 13 * (1 - k), q.seed, FIRE[4]); burst(g, q.t.x, q.t.y - 22, 9, 12 + k * 30, 40 * (1 - k), 7 * (1 - k), q.seed, k < .5 ? FIRE[0] : FIRE[2]); }
 

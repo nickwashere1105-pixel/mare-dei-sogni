@@ -34,3 +34,4 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - Nick: "make the hair of the horse better". Mane and tail are now separate pointed locks (dark edge, two reds, a lit line), swaying slowly and streaming when moving.
 - Nick: "remove the hair". The horse has no mane or tail now: bare bones only.
 - Nick: "the legs should move when the horse moves". They stood still while the horse charged (Passing Slash), because movement that fast was ignored. Now they gallop during any charge.
+- Nick: "remove the horse effect from m1s" and make the running passive less visible. M1 bare-handed: cold speed lines and a sharp burst, the third a ground slam (no foreleg, horse head or horseshoe). Running: one small faint print and one thin line.
