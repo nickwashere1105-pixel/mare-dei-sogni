@@ -53,17 +53,12 @@ def man():
         '.kHGLLLHLHHk.',
         'kHLLHHLLHHHDk',
         'kHHHHDHHHDHDk',
-        '.kHDkDHkDHDk.',
-        '.k...k....k..',
-        '.kDk.....kDk.',
+        '.kHDHDHHHDHk.',
+        '.kD.......Dk.',
+        '.kD.......Dk.',
         '..k.......k..'], hk)
-    fk = {'k': INK, 'w': hx('#ffffff'), 'e': hx('#2c6ad0'), 'b': hx('#6e3a1e'), 'n': SKIN['m'], 'r': hx('#9e3a3a')}
-    face = stamp(11, 5, [
-        '.bb.bb.',
-        '.we.ew.',
-        '.......',
-        '..rrr..'
-    ], fk)
+    fk = {'k': hx('#2a1410'), 'w': hx('#ffffff'), 'E': hx('#173a72'), 'e': hx('#3f8ae0'), 'b': hx('#5a2e18'), 'l': SKIN['l'], 'm': SKIN['m'], 'r': hx('#c26a4a')}
+    face = stamp(11, 4, ['lllllll', 'lbblbbl', 'lwklwkl', 'lEelEel', 'lllllll', 'llrrrll'], fk)
     return b, [('body', layer_body(b)), ('trousers', legs), ('boots', boots), ('shirt', top), ('belt', belt), ('face', face), ('hair', hair)]
 
 def woman():
@@ -107,29 +102,23 @@ def woman():
         '.kLGGLLLLLLk.',
         'kLGLLLLLLGLLk',
         'kLLLLHLLLLGHk',
-        'kHLHLHLHLHLHk',
-        'kHHkHkHkHkHHk',
-        'kHk.......kHk',
-        'kHk.......kHk',
-        'kHk.......kHk',
-        'kHk.......kHk',
-        'kHHk.....kHHk',
-        'kHLk.....kLHk',
-        'kHLk.....kLHk',
-        'kHHk.....kHHk',
-        'kHLk.....kLHk',
+        'kHLLLLHLLLHHk',
+        'kHHHHD...DHHk',
+        'kHD.......DHk',
+        'kHD.......DHk',
+        'kHD.......DHk',
+        'kHD.......DHk',
+        'kHHD.....DHHk',
+        'kHLD.....DLHk',
+        'kHLD.....DLHk',
+        'kHHD.....DHHk',
+        'kHLD.....DLHk',
         'kHLLk...kLLHk',
         '.kHLk...kLHk.',
         '.kHHk...kHHk.',
         '..kk.....kk..'], hk)
-    fk = {'k': INK, 'w': hx('#ffffff'), 'e': hx('#1ca45c'), 'b': hx('#e87a70'), 'r': hx('#d83c5c'), 'p': hx('#ff8a96')}
-    face = stamp(9, 5, [
-        '.kk.kk.',
-        '.we.ew.',
-        '.ke.ek.',
-        'b.....b',
-        '..rrr..',
-        '...p...'], fk)
+    fk = {'k': hx('#3a0c22'), 'w': hx('#ffffff'), 'E': hx('#0c5c3c'), 'e': hx('#35d080'), 'b': hx('#ff9c90'), 'l': SKIN['l'], 'r': hx('#e0486a'), 's': hx('#f08a82')}
+    face = stamp(9, 5, ['lkklkkl', 'lwklwkl', 'lEelEel', 'blllllb', 'llsrsll'], fk)
     return b, [('hair_back', back), ('body', layer_body(b)), ('trousers', legs), ('boots', boots), ('top', top), ('sash', sash), ('face', face), ('hair_front', front)]
 
 PAD = 4
