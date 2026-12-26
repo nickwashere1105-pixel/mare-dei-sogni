@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Hana Hana no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-hana-), through FRUITKIT.add: see docs/fruits/hana.md
-// Built so far: the four hits of M1 and the right click. Then Z, Seis Fleur: Clutch, X, Gigante Fleur, and C, Mil Fleur. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
+// Built so far: the four hits of M1 and the right click. Then Z, Seis Fleur: Clutch, X, Gigante Fleur, and C, Mil Fleur. And the passive. Each part was shown to Nick and approved before the next. The arms are Nick's own pictures (fruit-hana-art.js)
 'use strict';
 (() => {
   const K = window.FRUITKIT;
@@ -66,6 +66,12 @@
     const q = t - wu; if (q >= C.last) { const k = q - C.last; return k < .1 ? 8 : k < .34 ? 9 : k < .46 ? 4 : k < .58 ? 10 : 11; }
     if (q >= C.last - .14) return 7; const age = t - born * wu * .8; if (age < 0) return -1; if (age < .28) return Math.floor(age / .07); // 0..3
     return [4, 5, 6, 7, 8, 9][Math.floor((age - .28) / .09) % 6];
+  }
+  // passive: eyes can bloom anywhere, so nothing comes from behind unseen. take = the share of such a blow that still lands
+  const EYES = { take: .85, behind: -.3 };
+  function eyes(e, dmg, poise, p) {
+    if (!e || !Number.isFinite(e.x)) return undefined; const d = Math.hypot(e.x - p.x, e.y - p.y); if (!d || ((e.x - p.x) * Math.cos(p.face) + (e.y - p.y) * Math.sin(p.face)) / d > EYES.behind) return undefined;
+    BOOM.push({ x: p.x - Math.cos(p.face) * 10, y: p.y, at: performance.now(), eyes: 1 }); return { dmg: dmg * EYES.take, poise };
   }
   // where the arm comes out: under the nearest enemy the blow can reach, otherwise a little way ahead
   function spot(p, n, W) {
@@ -188,6 +194,7 @@
       petal(g, i + Math.floor(age * 9), x + Math.cos(a) * r * C.rx + Math.sin(age * 6 + i) * 6, y + Math.sin(a) * r * C.ry - Math.max(0, up), i % 4 ? 1 : 1.5);
     }
   }
+  function glance(g, b, age) { if (age < .4) for (let i = 0; i < 10; i++) petal(g, i, b.x + Math.cos(i * .63) * (6 + age * 44), b.y - 24 + Math.sin(i * .63) * (6 + age * 30) + age * age * 60); }
   function sounds(p, mine, W) {
     const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, blow = { 'cast:hana_z': Z.wrench, 'cast:hana_x': X.fall, 'cast:hana_c': C.last }[p.move.clip], at = p.t < p.move.wu ? 1 : blow && p.t >= p.move.wu + blow ? 3 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
     if (near && at > (p.hanaT || 0)) { if (at === 1) { W.tone(520, .09, 'triangle', .05, 300); W.tone(780, .1, 'triangle', .035, 300, .05); W.noise(.12, .05, 3200); } else if (at === 2) { W.noise(.07, .09, 900); W.tone(150, .09, 'square', .05, -60); } else { W.noise(.12, .14, 500); W.tone(90, .22, 'square', .09, -40); W.tone(1400, .04, 'square', .05, -700); if (p.move.clip === 'cast:hana_x') { W.noise(.5, .2, 110); W.noise(.25, .14, 900); W.tone(56, .5, 'sine', .22, -30); } if (p.move.clip === 'cast:hana_c') { W.noise(.7, .22, 100); W.noise(.4, .14, 700); W.tone(48, .7, 'sine', .24, -20); W.tone(330, .4, 'triangle', .06, 500); } } p.hanaT = at; }
@@ -197,15 +204,16 @@
   K.add({
     id: 'hana',
     fruit: {
-      name: 'Hana Hana no Mi', type: 'Paramecia', rarity: 'epic', color: '#e83090', dark: '#80104c', role: 'Control', off: true,
-      passive: 'Still being built.', desc: 'Parts of your body bloom wherever you can see.',
+      name: 'Hana Hana no Mi', type: 'Paramecia', rarity: 'epic', color: '#e83090', dark: '#80104c', role: 'Control',
+      passive: 'Eyes everywhere: blows from behind you hurt 15% less.', desc: 'Parts of your body bloom wherever you can see.',
       moves: [K.move('Seis Fleur: Clutch', 'Six arms bloom round one enemy you can see, hold them and wrench. Captains break out sooner, and a boss only loses its guard.', 'hana_z', 200, [.3, .55, .35], 22, 60, 7, { parts: 'hana_z', short: 'Clutch', icon: 'fruit_hana', knock: 1 }), K.move('Gigante Fleur', 'A giant arm rises and falls on the one you aim at and on everything along its length.', 'hana_x', 280, [.5, .35, .5], 32, 100, 12, { parts: 'hana_x', short: 'Gigante', icon: 'fruit_hana', knock: 34 }), K.move('Mil Fleur', 'A field of arms blooms round the one you aim at. It grabs again and again, slows everyone in it, and then all of it strikes at once.', 'hana_c', 420, [.7, 1.1, .6], 44, 120, 21, { parts: 'hana_c', short: 'Mil Fleur', icon: 'fruit_hana', knock: 1 })],
     },
     icons: { fruit_hana: window.PX && window.PX.ICONS.fruit },
     casts,
+    hurt: eyes,
     status: { hana_clutch: { hold: true, max: Z.hold }, hana_mil: { slow: .5, max: C.slow } },
     run: { 'cast:hana_z': clutch, 'cast:hana_x': gigante, 'cast:hana_c': milFleur },
-    veto: (kind, m, p, W) => (m.clip === 'cast:hana_z' && !prey(W) ? 'No one in sight' : undefined),
+    veto: (kind, m, p, W) => (m.cast === 'hana_z' && !prey(W) ? 'No one in sight' : undefined),
     cast: () => true, sound: () => true,
     hit: (t, m) => (m.grab ? { k: 'hana_clutch', time: Z.hold } : m.mil ? { k: 'hana_mil', time: C.slow } : undefined),
     style: 'Hana Hana',
@@ -217,7 +225,7 @@
     things: (add, g, now, W) => {
       // the burst lives on after the move, on its own clock
       while (BOOM.length && now - BOOM[0].at > 1300) BOOM.shift();
-      for (const b of BOOM) if (now >= b.at) add(b.field ? b.y + C.ry + 30 : b.y + 6, () => (b.field ? burst : b.side ? slam : boom)(g, b, (now - b.at) / 1000));
+      for (const b of BOOM) if (now >= b.at) add(b.field ? b.y + C.ry + 30 : b.y + 6, () => (b.eyes ? glance : b.field ? burst : b.side ? slam : boom)(g, b, (now - b.at) / 1000));
       for (const p of [W.player, ...W.mates.values()]) {
         if (p.away || p.fruit !== 'hana' || nOf(p) < 0) continue;
         const mine = p === W.player, at = mine ? p.hanaAt : Array.isArray(p.fk) && p.fk.length === 2 ? p.fk : null; if (!at) continue;
