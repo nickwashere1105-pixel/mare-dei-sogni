@@ -39,8 +39,8 @@ window.KIZUNA = (() => {
   // where that hand is, from his feet: [x, y, angle]
   function hand(name, k, left) { const f = frame(name, k), q = HAND[f]; if (!q) return null; const c = CELL[f], x = q[0] - c[4]; return [left ? -x : x, q[1] - c[3] + 2, left ? PI - q[2] : q[2]]; }
 
-  // ----- drawing light: whole pixels, one layer inside the other, no blur -----
-  function rod(g, x0, y0, x1, y1, w, alpha = 1) { const n = max(1, round(hypot(x1 - x0, y1 - y0))), dx = (x1 - x0) / n, dy = (y1 - y0) / n; g.save(); for (const [k, c, a] of [[1, L3, .35], [.72, L2, .8], [.45, L1, 1], [.2, L0, 1]]) { const q = max(1, round(w * k)), h = q >> 1; g.globalAlpha = alpha * a; g.fillStyle = c; for (let i = 0; i <= n; i += max(1, q >> 1)) g.fillRect(round(x0 + dx * i) - h, round(y0 + dy * i) - h, q, q); } g.restore(); }
+  // ----- drawing light: one layer inside the other -----
+  function rod(g, x0, y0, x1, y1, w, alpha = 1) { g.save(); LIGHTFX.line(g, x0, y0, x1, y1, max(1.6, w * .42), alpha); g.restore(); } // the same thin light as his attacks (kizaru-fx.js)
   function glint(g, x, y, r) { x = round(x); y = round(y); r = round(r); g.fillStyle = L2; g.fillRect(x - r, y, r * 2 + 1, 1); g.fillRect(x, y - r, 1, r * 2 + 1); g.fillStyle = L0; const q = r >> 1; g.fillRect(x - q, y, q * 2 + 1, 1); g.fillRect(x, y - q, 1, q * 2 + 1); }
   function disc(g, x, y, r, c, a) { g.save(); g.globalAlpha *= a; g.fillStyle = c; g.beginPath(); g.ellipse(round(x), round(y), max(0, r), max(0, r * .8), 0, 0, TAU); g.fill(); g.restore(); }
   // the light that falls on the arena: noted while he is drawn, laid over the picture by the place (arena.js), after the colour of the hour
