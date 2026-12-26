@@ -61,7 +61,7 @@
 
   // ---------- X, Jigoku Tabi (Hell's Journey): a circle of ground where the weight is many times what it should be ----------
   // rx, ry = the circle on the ground · reach = as far as it is thrown after a locked enemy · ahead = without one · beats = when the weight comes down, and share of the damage each time · pin = seconds flat · slow = seconds heavy after that
-  const X = { wu: .55, act: .25, rec: .4, rx: 72, ry: 40, reach: 180, ahead: 108, beats: [[0, .4], [.35, .2], [.7, .2], [1.05, .2]], pin: 1.25, slow: 3 };
+  const X = { wu: .55, act: .25, rec: .4, rx: 100, ry: 56, reach: 200, ahead: 138, beats: [[0, .4], [.35, .2], [.7, .2], [1.05, .2]], pin: 1.25, slow: 3 };
   const FIELDS = []; // the circles of this pirate that are still pressing: only the owner strikes with them
   const centre = (p) => (p.move && p.move.x ? [p.x + p.move.x[0], p.y + p.move.x[1]] : [p.x + cos(p.face) * X.ahead, p.y + sin(p.face) * X.ahead * .8]);
   function tabi(p, m, dt, W) {
@@ -483,7 +483,7 @@
   }
 
   // --- X, Jigoku Tabi: a pillar of weight from the sky to the ground ---
-  const SKY = 118; // how high above the ground the weight gathers
+  const SKY = 140; // how high above the ground the weight gathers
   const ring = (g, x, y, rx, ry, col, o = {}) => { const n = o.n || round(rx * 2.4); for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + (o.turn || 0), sn = sin(a); if ((o.back && sn > 0) || (o.front && sn <= 0) || (o.dash && i % o.dash === 0)) continue; B(g, x + cos(a) * rx, y + sn * ry, o.w || 1, o.h || o.w || 1, col); } };
   // while the arm is up: the circle burns itself into the ground, stones leave it, and something very heavy opens in the sky
   function doom(g, q) {
@@ -492,19 +492,62 @@
     ring(g, x, y, X.rx * .62, X.ry * .62, C.violet, { turn: q.u * 2, dash: 2 });
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + q.u * 1.3; for (let j = 4; j < 30; j += 2) B(g, x + cos(a) * X.rx * j / 32, y + sin(a) * X.ry * j / 32, 1, 1, j % 6 ? C.violet : C.white); } // spokes
     for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + .2, u = clamp((k - rnd(i) * .4) / .6, 0, 1); if (!u) continue; const X0 = x + cos(a) * X.rx * (.35 + .65 * rnd(i + 2)), Y0 = y + sin(a) * X.ry * (.35 + .65 * rnd(i + 2)), h = u * (14 + 40 * rnd(i + 5)); pebble(g, X0, Y0 - h, i % 5 === 0 ? 3 : i % 2 ? 2 : 1); for (let j = 8; j < min(h, 24); j += 4) B(g, X0, Y0 - h + j, 1, 1, j < 14 ? C.pale : C.violet); }
-    // the weight in the sky: a dark disc that swells, rimmed with light
-    const R = k * X.rx * .9, sy = y - SKY;
-    for (let j = -round(R * .3 / 2) * 2; j <= R * .3; j += 2) { const w = round(R * Math.sqrt(max(0, 1 - (j / (R * .3 + 1)) ** 2)) / 2) * 2; if (w) B(g, x - w, sy + j, w, 1, abs(j) < R * .1 ? C.violet : C.deep); }
-    if (R > 8) { ring(g, x, sy, R + 4, R * .3 + 4, C.white, { turn: q.u * 3, dash: 4 }); ring(g, x, sy, R + 10, R * .3 + 7, C.violet, { turn: -q.u * 2, dash: 2 }); for (let i = 0; i < 4; i++) { const a = rnd(i + beat) * PI * 2; bolt(g, x + cos(a) * R * .7, sy + sin(a) * R * .2, x + cos(a) * (R + 22), sy + sin(a) * R * .3 + 16 * rnd(beat + i), beat * 7 + i); } }
+    vortex(g, x, y - SKY, k * X.rx * .95, q.u * 5);
+    // bolts from the sky to the edge of the circle, more of them as it fills
+    for (let i = 0; i < round(k * 4); i++) { const a = rnd(beat * 3 + i) * PI * 2; if ((beat + i) % 2) bolt(g, x + cos(a) * k * X.rx * .7, y - SKY + sin(a) * k * X.rx * .2, x + cos(a) * X.rx, y + sin(a) * X.ry, beat * 7 + i); }
   }
+  // the weight in the sky: a whirlpool of dark, four arms of light turning into a white eye
+  function vortex(g, x, y, R, turn) {
+    if (R < 4) return;
+    for (let j = -round(R * .34 / 2) * 2; j <= R * .34; j += 2) { const w = round(R * Math.sqrt(max(0, 1 - (j / (R * .34 + 1)) ** 2)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1, abs(j) < R * .16 ? C.deep : C.violet); }
+    for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 26; i++) { const u = i / 26, a = arm * PI / 2 + turn + u * 3.6, r = R * (1.05 - u); B(g, x + cos(a) * r, y + sin(a) * r * .34, u > .5 ? 2 : 1, u > .7 ? 2 : 1, u > .6 ? C.white : u > .3 ? C.pale : C.violet); }
+    for (let i = 0; i < 14; i++) { const a = rnd(i) * PI * 2 + turn * .4, r = R * (1.2 + .3 * rnd(i + 1)); if ((round(turn * 4) + i) % 3) B(g, x + cos(a) * r, y + sin(a) * r * .4, 1, 1, i % 2 ? C.white : C.pale); }
+    ring(g, x, y, R + 4, R * .34 + 4, C.white, { turn, dash: 4 }); ring(g, x, y, R + 12, R * .34 + 8, C.violet, { turn: -turn, dash: 2, w: 2, h: 1 });
+    disc(g, x, y, max(2, round(R * .09)), C.white);
+  }
+  // the sky turns to night while the weight is here (drawn under the bodies, so they stay bright)
+  function night(g, W, a) { if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(18,8,44,${a})`; g.fillRect(x - 8, y - 8, 656, 376); }
+  function dusk(W) {
+    let a = 0;
+    for (const q of blows(W)) if (q.n === 8 && q.u < 1) a = max(a, .5 * clamp(q.u / .7, 0, 1));
+    for (const L of LAND) if (L.n === 8) a = max(a, .5 * clamp((L.life - L.t) / .5, 0, 1));
+    return a;
+  }
+  // the instant it lands: the picture turns white with black lines, then black with white ones
+  function impact(g, W, L) {
+    const age = (performance.now() - L.born) / 1000; // by the real clock: the world holds its breath on impact, and a long white screen hurts the eyes
+    if (age >= .09) return; const [cx, cy] = W.camera(), white = age < .05; // two short frames, no more: a long white screen hurts the eyes
+    g.fillStyle = white ? '#f4f0ff' : '#160a30'; g.fillRect(cx - 8, cy - 8, 656, 376);
+    for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2 + rnd(i) * .1, from = 60 + 80 * rnd(i + 5); for (let d = from; d < 460; d += 4) { const w = 1 + round((d - from) / 90); B(g, L.x + cos(a) * d, L.y + sin(a) * d * .8, w, w, white ? C.deep : i % 3 ? C.white : C.violet); } }
+  }
+  // the beam: the whole circle, from above the screen to the ground, when the weight comes down
+  function beam(g, L) {
+    for (const [at, share] of X.beats) {
+      const t = L.t - at, long = share > .3 ? .34 : .16; if (t < 0 || t > long) continue;
+      const k = 1 - t / long;
+      for (const [w, col] of [[1, `rgba(122,90,200,${.5 * k})`], [.66, `rgba(201,184,244,${.55 * k})`], [.3 * k, `rgba(255,255,255,${.85 * k})`]]) { const hw = round(X.rx * w / 2) * 2; g.fillStyle = col; g.fillRect(round((L.x - hw) / 2) * 2, round((L.y - 400) / 2) * 2, hw * 2, 400); for (let j = -round(X.ry * w / 2) * 2; j <= X.ry * w; j += 2) { const run = round(hw * Math.sqrt(max(0, 1 - (j / (X.ry * w + 1)) ** 2)) / 2) * 2; if (j >= 0 && run) g.fillRect(round((L.x - run) / 2) * 2, round((L.y + j) / 2) * 2, run * 2, 2); } }
+    }
+  }
+  // slabs of ground torn up all round the edge, leaning outward; when the weight lets go they float off
+  function spires(g, L, front) {
+    if (L.t > L.life * .9 && (round(L.t * 30) & 1)) return;
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * PI * 2 + .12; if ((sin(a) > .1) !== !!front) continue;
+      const up = clamp((L.t - .02 * (i % 3)) / .12, 0, 1), off = clamp((L.t - 1.3) / .6, 0, 1), H = (front ? 12 + 12 * rnd(i) : 24 + 34 * rnd(i)) * (1 - (1 - up) ** 3), W0 = 5 + (i % 3) * 2;
+      const x = L.x + cos(a) * (X.rx + 10 + 26 * off), y = L.y + sin(a) * (X.ry + 7 + 12 * off) - off * off * (30 + 40 * rnd(i + 2)), lean = cos(a) * .45;
+      for (let h = 0; h < H; h += 2) { const v = h / max(1, H), w = max(1, round(W0 * (1 - v * .85))), X0 = x + lean * h + (rnd(i * 13 + round(h / 6)) - .5) * 3; B(g, X0 - w - 2, y - h, w + 2, 1, C.rockD); B(g, X0 - w, y - h, w, 1, C.rock); B(g, X0 - w, y - h, max(1, round(w * .4)), 1, C.rockL); if (L.t < 1.3 && i % 3 === 0 && h < H * .7) B(g, X0 - 2 + (round(h / 4) & 1) * 2, y - h, 1, 1, C.violet); }
+      if (off) for (let j = 4; j < 16; j += 4) B(g, x, y + j, 1, 1, j < 9 ? C.pale : C.violet);
+    }
+  }
+
   const fading = (L, from) => L.t > from && (round(L.t * 30) & 1);
   // the sides of the pillar: streaks that run downward, the thick end leading. Half behind the bodies, half in front
   function pillar(g, L, front) {
     const k = min(1, L.t / .12), out = clamp((L.t - 1.3) / .35, 0, 1); if (out >= 1) return;
-    const n = front ? 7 : 18;
+    const n = front ? 8 : 26;
     for (let i = 0; i < n; i++) {
       const a = (i + .5) / n * PI + (front ? 0 : PI); if (front && abs(cos(a)) < .55) continue; // the middle stays open: whoever is pinned there must be seen
-      const x = L.x + cos(a) * X.rx, floor = L.y + sin(a) * X.ry, len = 26 + 26 * rnd(i + 2);
+      const x = L.x + cos(a) * X.rx, floor = L.y + sin(a) * X.ry, len = 34 + 40 * rnd(i + 2);
       for (let j = 0; j < 2; j++) {
         const u = (L.t * (2.6 + rnd(i)) + rnd(i * 3 + j) + j * .5) % 1, head = floor - SKY + SKY * min(1, u * 1.15) * k, tail = max(floor - SKY + SKY * out, head - len); if (head - tail < 6) continue;
         const w = (i + j) % 3 === 0 && !front ? 2 : 1, h = head - tail;
@@ -530,12 +573,20 @@
     }
   }
   function hell(g, L) {
-    pillar(g, L, 1); hoops(g, L, 1);
-    if (L.t < .2) { star(g, L.x, L.y - 6, 84 * (1 - L.t * 3)); }
+    spires(g, L, 1); pillar(g, L, 1); hoops(g, L, 1);
+    if (L.t < .26) star(g, L.x, L.y - 8, 150 * (1 - L.t * 2.6));
+    // two shockwaves that run far past the circle
+    for (const [late, far, col] of [[0, 2.5, C.white], [.1, 2, C.violet]]) { const u = (L.t - late) / .5; if (u < 0 || u > 1) continue; const e = 1 - (1 - u) ** 2, m = 1 + (far - 1) * e; if (u > .6 && (round(L.t * 30) & 1)) continue; ring(g, L.x, L.y, X.rx * m, X.ry * m, col, { w: u < .4 ? 3 : u < .7 ? 2 : 1, n: 220 }); ring(g, L.x, L.y - 5, X.rx * m * .93, X.ry * m * .93, C.pale, { dash: 3, n: 200 }); }
+    if (L.t > .1 && L.t < .42) for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2 + rnd(i), u = (L.t - .1) / .32, d0 = X.rx * (1 + 1.2 * u), len = 18 + 30 * rnd(i + 2); for (let d = d0; d < d0 + len * (1 - u); d += 4) B(g, L.x + cos(a) * d, L.y + sin(a) * d * .58, 2, 1, d - d0 < len * .4 ? C.white : C.violet); }
+    // the whirlpool stays open above while it presses, and boulders circle the pillar
+    if (L.t < 1.45) vortex(g, L.x, L.y - SKY, X.rx * .95 * (1 - clamp((L.t - 1.15) / .3, 0, 1)), L.t * 9);
+    if (L.t > .1 && L.t < 1.5) for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + L.t * 5, sn = sin(a), h = 62 + 26 * sin(L.t * 3 + i * 2); if (sn > .3) continue; pebble(g, L.x + cos(a) * X.rx * 1.08, L.y + sn * X.ry * 1.08 - h, i % 3 === 0 ? 4 : 2); }
+    // a bolt from the sky on every beat
+    for (const [at] of X.beats) { const t = L.t - at; if (t < 0 || t > .14) continue; const sd = round(at * 90) + round(t * 30) * 3; for (let i = 0; i < 4; i++) { const a = PI * (.7 + i * .53) + rnd(sd + i); bolt(g, L.x + cos(a) * X.rx * .3, L.y - SKY, L.x + cos(a) * X.rx * 1.15, L.y + sin(a) * X.ry, sd + i * 11); } }
     for (let b = 0; b < X.beats.length; b++) {
       const t = L.t - X.beats[b][0]; if (t < 0 || t > .34) continue; const k = t / .34, s = k < .35 ? 4 : k < .65 ? 3 : k < .85 ? 2 : 1;
-      for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + b, R = .9 + .45 * k, x = L.x + cos(a) * X.rx * R, y = L.y + sin(a) * X.ry * R; B(g, x - s, y - s + 2, s, s, C.dustD); B(g, x - s, y - s, s, max(1, s - 1), C.dust); }
-      for (let i = 0; i < 8; i++) { const a = i * .785 + b * .4 + L.sd, R = 1.02 + .3 * k, h = sin(k * PI) * (10 + 14 * rnd(i + b)); pebble(g, L.x + cos(a) * X.rx * R, L.y + sin(a) * X.ry * R - h, i % 3 === 0 ? 2 : 1); }
+      for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2 + b, R = .9 + .45 * k, x = L.x + cos(a) * X.rx * R, y = L.y + sin(a) * X.ry * R; B(g, x - s, y - s + 2, s, s, C.dustD); B(g, x - s, y - s, s, max(1, s - 1), C.dust); }
+      for (let i = 0; i < 16; i++) { const a = i * .393 + b * .4 + L.sd, R = 1.02 + .4 * k, h = sin(k * PI) * (16 + 30 * rnd(i + b)); pebble(g, L.x + cos(a) * X.rx * R, L.y + sin(a) * X.ry * R - h, i % 4 === 0 ? 4 : i % 2 ? 2 : 1); }
     }
     // lightning runs round the rim
     if (L.t < 1.3) { const beat = round(L.t * 14); for (let i = 0; i < 2; i++) { const a = PI * (1 + rnd(beat + i * 7)), b = a + .5 + rnd(beat + i) * .5; bolt(g, L.x + cos(a) * X.rx, L.y + sin(a) * X.ry - 2, L.x + cos(b) * X.rx * 1.08, L.y + sin(b) * X.ry * 1.08 - 6 - 20 * rnd(beat + i + 4), beat * 13 + i); } }
@@ -553,21 +604,23 @@
   function world(W, dt) {
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
     press(W, dt);
-    for (const L of LAND) if (L.n === 8) { const b = X.beats.filter(([at]) => L.t >= at).length; if (b > (L.beat || 1) && hypot(L.x - W.player.x, L.y - W.player.y) < 320) { W.noise(.3, .18, 160); W.tone(56, .35, 'sine', .18, -26); W.shake(4); } L.beat = max(1, b); }
+    for (const L of LAND) if (L.n === 8) { const b = X.beats.filter(([at]) => L.t >= at).length; if (b > (L.beat || 1) && hypot(L.x - W.player.x, L.y - W.player.y) < 320) { W.noise(.35, .24, 160); W.noise(.15, .12, 2400); W.tone(52, .45, 'sine', .22, -26); W.shake(5); } L.beat = max(1, b); }
     const now = new Set();
-    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = q.c || spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, mine: q.p === W.player, life: q.n === 8 ? 1.9 : q.n >= 4 ? 1.3 : LIFE, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n === 8) { W.noise(.6, .24, 120); W.noise(.3, .14, 1600); W.tone(48, 1.2, 'sine', .24, -20); W.tone(96, .7, 'sawtooth', .06, -60); W.freeze(q.p === W.player ? .09 : 0); } else if (q.n >= 6) { W.noise(.18, .14, 3200); W.tone(q.n === 6 ? 900 : 300, .25, 'sawtooth', .05, q.n === 6 ? -700 : 900); W.noise(.4, .16, q.n === 6 ? 900 : 500); W.tone(q.n === 6 ? 180 : 60, .35, 'sine', .18, q.n === 6 ? -110 : 140); W.tone(330, .2, 'square', .04, q.n === 6 ? -200 : 200); } else if (q.n === 5) { W.noise(.4, .12, 700); W.tone(70, .45, 'sine', .18, 120); W.tone(220, .5, 'triangle', .06, 260); } else if (q.n === 4) { W.noise(.45, .2, 110); W.noise(.25, .12, 900); W.tone(64, .5, 'sine', .22, -40); W.tone(120, .18, 'square', .05, -80); } else if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(q.n === 8 ? 8 : q.n === 4 || q.n >= 6 ? 6 : q.n === 5 ? 4 : 2); if (q.n >= 6 && q.n < 8 && q.p === W.player) W.freeze(.07); } } }
+    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = q.c || spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, born: performance.now(), mine: q.p === W.player, life: q.n === 8 ? 1.9 : q.n >= 4 ? 1.3 : LIFE, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n === 8) { W.noise(.6, .24, 120); W.noise(.3, .14, 1600); W.tone(48, 1.2, 'sine', .24, -20); W.tone(96, .7, 'sawtooth', .06, -60); W.freeze(q.p === W.player ? .07 : 0); W.noise(.12, .2, 4200); } else if (q.n >= 6) { W.noise(.18, .14, 3200); W.tone(q.n === 6 ? 900 : 300, .25, 'sawtooth', .05, q.n === 6 ? -700 : 900); W.noise(.4, .16, q.n === 6 ? 900 : 500); W.tone(q.n === 6 ? 180 : 60, .35, 'sine', .18, q.n === 6 ? -110 : 140); W.tone(330, .2, 'square', .04, q.n === 6 ? -200 : 200); } else if (q.n === 5) { W.noise(.4, .12, 700); W.tone(70, .45, 'sine', .18, 120); W.tone(220, .5, 'triangle', .06, 260); } else if (q.n === 4) { W.noise(.45, .2, 110); W.noise(.25, .12, 900); W.tone(64, .5, 'sine', .22, -40); W.tone(120, .18, 'square', .05, -80); } else if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(q.n === 8 ? 9 : q.n === 4 || q.n >= 6 ? 6 : q.n === 5 ? 4 : 2); if (q.n >= 6 && q.n < 8 && q.p === W.player) W.freeze(.07); } } }
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.zsLanded = 0;
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   const under = (g, now, W) => {
     const up = W.enemies().filter((e) => e.alive && e.marks && e.marks.zs_lift), flats = W.enemies().some((e) => e.alive && e.marks && e.marks.zs_pinned);
+    night(g, W, dusk(W));
+    for (const L of LAND) if (L.n === 8) { impact(g, W, L); beam(g, L); }
     if (LAND.length || up.length || flats) paint(g, (P) => {
-      for (const L of LAND) { [dent, furrows, furrows, crater, hollow, trench, trench, abyss][L.n - 1](P, L); if (L.n === 8) { pillar(P, L, 0); hoops(P, L, 0); } if (L.n === 4) rubble(P, L); if (L.n === 5) updraft(P, L); }
+      for (const L of LAND) { [dent, furrows, furrows, crater, hollow, trench, trench, abyss][L.n - 1](P, L); if (L.n === 8) { spires(P, L, 0); pillar(P, L, 0); hoops(P, L, 0); } if (L.n === 4) rubble(P, L); if (L.n === 5) updraft(P, L); }
       for (const e of W.enemies()) if (e.alive && e.marks && e.marks.zs_pinned) { for (const [k, c] of [[1, C.deep], [.72, C.violet]]) for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2; B(P, e.x + cos(a) * 22 * k, e.y + sin(a) * 9 * k, 2, 1, c); } }
       for (const e of up) { const q = liftAt(e, e.marks.zs_lift); if (q.u < .84) for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2 + q.t * 2; if (i % 4 !== 3) B(P, e.x + cos(a) * 15, e.y + sin(a) * 7, 1, 1, i % 4 ? C.violet : C.pale); } } // the ring of ground that has let go of them
     });
   };
-  const over = (g, now, W) => { const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell][l.n - 1]?.(P, l); for (const q of L) { if (q.u < .85) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom][q.n - 1](P, q); if (q.n === 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
+  const over = (g, now, W) => { const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom][q.n - 1](P, q); if (q.n === 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
   const reset = () => { FIELDS.length = 0; }, leave = () => { LAND.length = 0; FIELDS.length = 0; };
 
   K.add({
@@ -575,7 +628,7 @@
     fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Your blows carry weight.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.', off: true,
       // Z, X and C come one at a time
       moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi', knock: 1 }),
-        K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 290, [X.wu, X.act, X.rec], 32, 90, 13, { parts: 'zs_tabi', icon: 'fruit_zushi', knock: 1 })] },
+        K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi', knock: 1 })] },
     casts: {
       // M1, first hit, eight drawings: draw back, weightless at the top, over, contact as the wind-up ends, driven down, held there, settle, stance
       zs_m1: [[0, {}], [.35, { r: [0, 0], l: [3, 5], ang: -40, lean: -1, crouch: 2, wide: 2 }], [.68, { r: [-3, -10], l: [7, 0], ang: -120, lean: -3, crouch: 0, wide: 2, hop: 3 }], [.86, { r: [6, -7], l: [4, 3], ang: -65, lean: 1, crouch: 1, wide: 3, hop: 1 }], [1, { r: [12, 2], l: [-3, 5], ang: 15, lean: 5, crouch: 4, wide: 5 }], [1.3, { r: [9, 10], l: [-5, 4], ang: 68, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [8, 10], l: [-4, 5], ang: 72, lean: 4, crouch: 4, wide: 4 }], [3, {}]],
