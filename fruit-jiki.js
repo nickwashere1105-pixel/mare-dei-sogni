@@ -95,7 +95,7 @@
   }
   // C, Damned Punk: every piece of metal around builds one huge blaster, it drinks in a violet light and lets it out as one ray.
   // The ray bites six times while it lasts; all six together are the move's damage
-  const BEAM = { len: 420, half: 26, bites: 6 };
+  const BEAM = { len: 420, half: 16, bites: 6 };
   // how far the ray gets before a wall stands in it
   const reachOf = (W, x, y, a) => { let d = 30; while (d < BEAM.len && W.clear(x, y, x + cos(a) * (d + 30), y + sin(a) * (d + 30))) d += 30; return d; };
   function damned(p, mv, dt, W) {
@@ -545,7 +545,7 @@
     }
     const after = t - z.act;
     if (after < .18) {
-      const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half + 6 + max(0, 16 - t * 90)) * env * (1 + .03 * sin(now / 40));
+      const env = after > 0 ? 1 - after / .18 : min(1, .4 + t / .1), len = min(reachOf(W, M.x, M.y, a), 300 + t * 3000), wide = (BEAM.half - 1 + max(0, 6 - t * 40)) * env * (1 + .03 * sin(now / 40));
       // the ray leaves from the mouth and ends where the rule ends
       const near = hypot(mx - M.x, my - (M.y - 18)); if (len > near + 30 && wide > 2) ray(g, mx, my, a, len - near, wide, t);
       orb(g, mx + c * 18, my + sn * 18, (24 + max(0, 24 - t * 140)) * env, z.t); crackle(g, at, step, env);
