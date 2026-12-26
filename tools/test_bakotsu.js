@@ -1,4 +1,4 @@
-// node tools/test_bakotsu.js — Uma Uma no Mi, Model: Bakotsu in a headless browser: the basic attacks and Z. Needs Node, and Playwright with Chromium.
+// node tools/test_bakotsu.js — Uma Uma no Mi, Model: Bakotsu in a headless browser: the basic attacks, Z and X. Needs Node, and Playwright with Chromium.
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -87,6 +87,22 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   check('the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
   await set([]); const a = await state(); await press('KeyZ'); await run(1200); const b = await state();
   check('with nobody there it is a short run', b.x - a.x > 60 && b.x - a.x <= 141 && !b.ghost, JSON.stringify([a, b]));
+
+  // X, Bone Gallop
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await set([['marine', 80], ['marine', 110, 60], ['marine', 40, -70], ['brute', 150, -10], ['marine', 330]], weapon);
+    const a = await state(); await press('KeyX'); await run(700); let b = await state();
+    check(weapon + ': X takes stamina and starts its cooldown', b.st < a.st && b.cd >= 0 && await page.evaluate(() => window.__game.player.fcd[1] > 11), JSON.stringify([a, b]));
+    check(weapon + ': nothing is hurt while it gallops', b.e.every((e) => e.hp === 9000), JSON.stringify(b.e));
+    await run(1100); b = await state();
+    check(weapon + ': then everyone in reach is hurt and frozen together', b.e.slice(0, 4).every((e) => e.hp < 9000 && e.marks.includes('bako_grave')), JSON.stringify(b.e));
+    check(weapon + ': the far one is untouched and the pirate is solid', b.e[4].hp === 9000 && !b.ghost, JSON.stringify(b));
+    await run(2400); check(weapon + ': the freeze ends by itself', (await state()).e.every((e) => !e.marks.length));
+  }
+  await set([['admiral', 90]]); await press('KeyX'); await run(1800); q = await state();
+  check('X: the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
+  await set([]); { const a = await state(); await press('KeyX'); await run(1800); const b = await state();
+    check('X with nobody there is one short gallop', b.x - a.x > 60 && b.x - a.x <= 161 && !b.ghost, JSON.stringify([a, b])); }
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
