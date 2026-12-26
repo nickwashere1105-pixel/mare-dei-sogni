@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ito Ito no Mi (String-String). Everything of this fruit goes in this file (and in files whose names begin with fruit-ito-), through FRUITKIT.add: see docs/fruits/ito.md
-// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, X, Parasite, C, Birdcage, and G, Sky Path. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the basic attack, Z, Bullet Thread, X, Parasite, C, Birdcage, G, Sky Path, and the passive. Original drawings on the player's own pirate.
 //
 // The basic attack: strings from the fingers, with whatever you hold or nothing. Two slashes, a cross, and the claw of five strings.
 // The technique key puts the plain weapon back.
@@ -71,6 +71,7 @@
   function drop(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const [x, y] = m.spot || spotOf(p); p.itoCage = { x, y, t: 0, n: 0, m, caught: new Set() }; } // nobody who was once inside gets out: the next slice takes them again and drags them back
   function cageTick(p, dt, W) {
     if (p.itoG > 0) p.itoG = max(0, p.itoG - dt);
+    if (p.itoT > 0 && (p.itoT -= dt) <= 0) { p.itoLink = 0; p.itoLast = null; } // too long without a blow: the chain comes apart
     const c = p.itoCage; if (!c) return; c.t += dt;
     while (c.n < CAGE.slices.length && c.t >= CAGE.slices[c.n][0]) {
       const [at, dmg, stag] = CAGE.slices[c.n], last = c.n === CAGE.slices.length - 1, r = cageR(at); c.n++;
@@ -79,7 +80,26 @@
     }
     if (c.t >= CAGE.life + CAGE.after) p.itoCage = null;
   }
-  function reset(p) { p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
+  // the passive: blows that follow one another are tied together. Every technique or swing that lands adds a thread (one, however many it hits), and each thread makes the next hurt more
+  const CHAIN = { per: .03, max: 5, time: 3 };
+  function deal(t, m, p, W) {
+    if (!t.def) return 1; const n = p.itoLink || 0, v = 1 + CHAIN.per * n;
+    if (p.itoLast !== m) { p.itoLast = m; if (n < CHAIN.max) { p.itoLink = n + 1; W.floater(p.x, p.y - 66, p.itoLink === CHAIN.max ? 'CHAIN MAX!' : `CHAIN ${p.itoLink}`, p.itoLink === CHAIN.max ? '#ffffff' : '#ffa8cc', p.itoLink === CHAIN.max); if (p.itoLink === CHAIN.max) { W.tone(1400, .3, 'triangle', .06, 900); W.spark(p.x, p.y - 22, '#ffa8cc', 18, 90); } else W.tone(700 + p.itoLink * 140, .09, 'sine', .05, 200); } }
+    p.itoT = CHAIN.time; return v;
+  }
+  const chainOf = (q, W) => (q === W.player ? q.itoLink || 0 : Array.isArray(q.fk) ? max(0, min(CHAIN.max, floor(q.fk[3] || 0))) : 0);
+  // one loop of thread round you for each link, turning; at the full chain they shine and throw off light
+  function chain(g, q, n, now, front) {
+    const x = q.x, y = q.y - (q.z || 0), full = n >= CHAIN.max;
+    for (let i = 0; i < n; i++) {
+      const h = 3 + i * 4, rx = 17 + (i % 2) * 3, tilt = sin(now / 420 + i * 1.9) * 4, spin = now / (full ? 150 : 260) * (i % 2 ? -1 : 1) + i * 1.3;
+      for (let b = 0; b < 2 * PI; b += .09) { if ((sin(b) > 0) !== front) continue; const lag = ((b - spin) % (2 * PI) + 2 * PI) % (2 * PI); if (!full && lag > 4.2) continue; const X = x + cos(b) * rx, Y = y - h + sin(b) * 5 + cos(b) * tilt * .6; dot(g, X, Y, lag < .5 ? C.white : front ? (full ? C.pale : C.pink) : C.rose); if (front && full) dot(g, X, Y + 2, C.rose); }
+      const b = spin; if ((sin(b) > 0) === front) star(g, x + cos(b) * rx, y - h + sin(b) * 5 + cos(b) * tilt * .6, full ? 5 : 3);
+    }
+    if (full && front) for (let j = 0; j < 6; j++) { const k = (now / 600 + j / 6) % 1; dot(g, x + cos(j * 2.4) * 16, y - 4 - k * 46, k < .5 ? C.white : C.pink, 2, 4); }
+  }
+
+  function reset(p) { p.itoLink = 0; p.itoT = 0; p.itoLast = null; p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
   function zoom(Z, W) {
     const now = performance.now(), me = W.player; let v = 1;
     for (const q of crewOf(W)) {
@@ -93,7 +113,7 @@
   // the cage of any pirate on this screen: your own from its state, a friend's from what travels with them
   function cageOf(q, W, now) {
     if (q === W.player) return q.itoCage || null;
-    const f = q.fk; if (!Array.isArray(f) || f.length < 3) return null; if (q.itoFk !== f) { q.itoFk = f; q.itoAt = now; }
+    const f = q.fk; if (!Array.isArray(f) || f.length < 3 || f[2] < 0) return null; if (q.itoFk !== f) { q.itoFk = f; q.itoAt = now; }
     const t = f[2] + min(.3, (now - q.itoAt) / 1000); return t < CAGE.life + CAGE.after ? { x: f[0], y: f[1], t } : null;
   }
   const cagingOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itocage';
@@ -504,10 +524,11 @@
   }
 
   function under(g, now, W) {
-    for (const q of crewOf(W)) { if (skyOf(q)) q.move.jetBlow = 1; const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
+    for (const q of crewOf(W)) { const links = chainOf(q, W); if (links) chain(g, q, links, now, false); if (skyOf(q)) q.move.jetBlow = 1; const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
     for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
+      const links = chainOf(q, W); if (links) chain(g, q, links, now, true);
       const c = cageOf(q, W, now); if (c) cageShot(g, c, now, true);
       if (cagingOf(q)) { if (q.t < q.move.wu) throwUp(g, q, now, W, true); continue; }
       if (skyOf(q)) { skyShot(g, q, now, W); continue; }
@@ -564,11 +585,12 @@
 
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
-    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Strings from your fingers: they cut, pull and bind.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage], off: true }, // off = not found in chests until it is finished
+    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Chain: every blow that lands makes the next 3% stronger, up to 15%. It comes apart after 3 seconds without one.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage], off: true }, // off = not found in chests until it is finished
     casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
     tick: cageTick, zoom, reset, gear, air, body,
-    hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}</div>`, hudKey: (p) => Math.ceil(p.itoG || 0),
-    sheet: (F, W) => (F.id !== 'ito' ? '' : `<div class="fr"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd><div><b>Sky Path</b><small>${W.abilityDamage(F, { dmg: SKY.dmg })} damage · ${SKY.stam} stamina · ${SKY.cd}s cooldown</small><p>Strings catch a cloud: you swing over your enemies, out of their reach, and dive on them.</p></div></div>`), leave: (W) => reset(W.player), pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100] : 0),
+    hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}${p.itoLink ? ` · Chain +${Math.round(p.itoLink * CHAIN.per * 100)}%` : ''}</div>`, hudKey: (p) => Math.ceil(p.itoG || 0) * 10 + (p.itoLink || 0),
+    sheet: (F, W) => (F.id !== 'ito' ? '' : `<div class="fr"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd><div><b>Sky Path</b><small>${W.abilityDamage(F, { dmg: SKY.dmg })} damage · ${SKY.stam} stamina · ${SKY.cd}s cooldown</small><p>Strings catch a cloud: you swing over your enemies, out of their reach, and dive on them.</p></div></div>`), leave: (W) => reset(W.player), deal,
+    pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100, p.itoLink || 0] : p.itoLink ? [0, 0, -1, p.itoLink] : 0),
     status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank }, ito_para: { hold: true, max: PARA.hold, shape: hung, draw: dangle } },
     icons: { ito_cage: ['....k....', '..kkwkk..', '.kwkwkwk.', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk'], ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });

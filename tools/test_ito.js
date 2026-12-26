@@ -88,6 +88,13 @@ async function main() {
     await T.key('KeyG', 50); await run(200); const again = await sky(); check(`${w}: it has a cooldown and costs stamina`, !again.clip && again.cd > 4 && up.st <= 90, JSON.stringify([up, again]));
     await ev(() => { window.__game.player.itoG = 0; });
   }
+  // the passive: the chain
+  { await T.hold('katana'); await run(1500); await ev(() => { const p = window.__game.player; p.itoLink = 0; p.itoT = 0; }); await T.foes([['brute', 50, 0], ['marine', 52, 22]]); const got = [], n = [];
+    for (let i = 0; i < 7; i++) { await ev(() => { const p = window.__game.player, E = window.__game.enemies; p.combo = 0; p.st = p.maxSt; p.face = 0; E.forEach((e, k) => { e.x = p.x + 50 + k * 2; e.y = p.y + k * 22; }); }); const a = await ev(() => window.__game.enemies[0].hp); await T.click(); await run(500); got.push(a - (await ev(() => window.__game.enemies[0].hp))); n.push(await ev(() => window.__game.player.itoLink)); }
+    check(`each swing adds one link however many it hits (${n.join(' ')})`, n.join() === '1,2,3,4,5,5,5', JSON.stringify(n));
+    const one = async (links) => { await ev((k) => { const p = window.__game.player, E = window.__game.enemies; p.itoLink = k; p.itoT = 3; p.itoLast = null; p.combo = 0; p.st = p.maxSt; p.face = 0; E.forEach((e, i) => { e.x = p.x + 50 + i * 2; e.y = p.y + i * 22; }); }, links); const a = await ev(() => window.__game.enemies[0].hp); await T.click(); await run(500); return a - (await ev(() => window.__game.enemies[0].hp)); };
+    const weak = await one(0), strong = await one(5); check(`a full chain makes the same swing 15% stronger (${weak} to ${strong})`, Math.abs(strong / weak - 1.15) < .025, JSON.stringify([weak, strong, got]));
+    await run(3600); const gone = await ev(() => window.__game.player.itoLink); check('it comes apart after 3 seconds without a blow', gone === 0, String(gone)); }
   await ev((h) => { window.__home = h; }, home);
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
   const boss = () => ev(() => { const e = window.__game.enemies.find((q) => q.def.boss), p = window.__game.player; return e && { hp: e.hp, poise: e.poise, d: Math.hypot(e.x - p.x, e.y - p.y) }; });
@@ -130,7 +137,7 @@ async function online() {
   check('the guest sees the strings on them', seen.length === 2 && seen.every(Boolean), JSON.stringify(seen));
   await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); for (const [dx, dy] of [[90, 0], [150, 25]]) { const e = window.GAME.DEV.spawn('marine', q.x + dx, q.y + dy); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; } }); await wait(900);
   await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; }); await J.page.keyboard.down('KeyC'); await wait(90); await J.page.keyboard.up('KeyC'); await wait(1300);
-  const c0 = await two(), friend = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) && f.length === 3; }); await wait(5500); const c1 = await two();
+  const c0 = await two(), friend = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) && f.length >= 3 && f[2] >= 0; }); await wait(5500); const c1 = await two();
   check(`a guest's Birdcage cuts on the host (${9000 - c0.hp[0]} then ${9000 - c1.hp[0]}) and drags them together`, c0.hp.every((h) => h < 9000) && c1.hp.every((h, i) => h < c0.hp[i] - 150), JSON.stringify([c0, c1]));
   check('the host is told where the guest\'s cage stands', friend);
   await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('marine', q.x + 210, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }); await wait(900);
@@ -138,6 +145,10 @@ async function online() {
   let high = 0; for (let i = 0; i < 12; i++) { await wait(80); high = Math.max(high, await H.page.evaluate(() => [...window.__game.mates.values()][0].z || 0)); } await wait(900);
   const hp1 = await H.page.evaluate(() => window.__game.enemies[0].hp);
   check(`a guest's Sky Path is seen in the air by the host (${high.toFixed(0)}) and its dive hurts`, high > 40 && hp1 < 9000, JSON.stringify([high, hp1]));
+  await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 46, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }); await wait(3800);
+  await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.combo = 0; p.st = p.maxSt; p.state = 'move'; p.move = null; }); await J.page.mouse.down(); await wait(80); await J.page.mouse.up(); await wait(600);
+  const link = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) ? [f[2], f[3]] : f; });
+  check('the host sees the guest\'s chain', Array.isArray(link) && link[1] >= 1, JSON.stringify(link));
   check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
   await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
 }
