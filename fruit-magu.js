@@ -1,0 +1,234 @@
+// Mare dei Sogni: the Magu Magu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-magu-), through FRUITKIT.add: see docs/fruits/magu.md
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1. Original drawings on the player's own pirate.
+'use strict';
+(() => {
+  const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math;
+  const ev = (v) => round(v / 2) * 2; // the world is drawn on pixels of 2 x 2
+  const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
+
+  // ================= rules =================
+  // two heavy magma punches, a rising uppercut, then the fist swells and comes down. Slow for an M1, and everything they touch burns
+  const M1 = [
+    { m: .85, wu: .16, act: .1, rec: .24, stam: 10, stag: 12, range: 48, arc: 80, knock: 40, lunge: 9, st: { burn: 6, time: 2 } },
+    { m: .95, wu: .16, act: .1, rec: .24, stam: 11, stag: 14, range: 48, arc: 80, knock: 40, lunge: 9, st: { burn: 6, time: 2 } },
+    { m: 1.1, wu: .2, act: .11, rec: .28, stam: 13, stag: 20, range: 50, arc: 100, knock: 70, lunge: 10, st: { burn: 7, time: 2 } },
+    { m: 1.6, wu: .36, act: .13, rec: .46, stam: 18, stag: 38, range: 72, arc: 100, knock: 160, lunge: 12, st: { burn: 10, time: 3 } },
+  ];
+  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam'];
+  const mine = (clip) => !!clip && CLIPS.includes(clip.slice(5));
+
+  // who the punch is after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
+  function quarry(p, reach, W) {
+    const gets = (t) => hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
+    let best = null, near = 1e9; for (const t of list) { const off = abs(atan2(sin(atan2(t.y - p.y, t.x - p.x) - p.face), cos(atan2(t.y - p.y, t.x - p.x) - p.face))), d = hypot(t.x - p.x, t.y - p.y); if (gets(t) && off < 1.75 && d + off * 16 < near) { near = d + off * 16; best = t; } }
+    return best;
+  }
+  function attack(kind, p, W) {
+    if (kind !== 'light') return null; // the other blows are still to be shown: they stay as the weapon has them
+    const n = p.combo % 4, bare = p.wb.kind === 'unarmed' || p.wb.kind === 'knuckles', more = bare ? 0 : max(0, p.wb.range - 20), reach = M1[n].range + more;
+    const foe = quarry(p, reach, W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x);
+    // x travels with the pirate, so that a friend draws the arm just as long
+    return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.atk * 1.1)) };
+  }
+  function hit(t, mv, ang, dmg, W) {
+    if (!mv.kit || !mine(W.player.move && W.player.move.clip)) return;
+    const big = mv.lunge === M1[3].lunge && mv.stag >= M1[3].stag; W.freeze(big ? .12 : .06);
+    W.noise(.18, big ? .14 : .09, 3200); W.tone(big ? 70 : 130, big ? .3 : .16, 'sine', big ? .16 : .1, -50);
+  }
+
+  // ================= pictures: magma =================
+  const MAG = { line: '#2e0703', deep: '#7a1608', crust: '#b32a0a', red: '#e8480c', orange: '#ff8416', gold: '#ffc42e', white: '#fff2b0' };
+  // smooth noise, for magma that flows: slow dark rafts of crust on a bright body
+  function noise2(x, y) {
+    const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), q = i * 31 + j * 57;
+    return (rnd(q) * (1 - u) + rnd(q + 31) * u) * (1 - v) + (rnd(q + 57) * (1 - u) + rnd(q + 88) * u) * v;
+  }
+  // any solid shape of magma: inside(x, y) says how deep a point is (0 at the edge, under 0 outside). flow = [dir x, dir y], heat 0..1 = how molten
+  function magma(g, box, inside, flow, t, heat) {
+    const [x0, y0, x1, y1] = box.map(ev), W = ((x1 - x0) >> 1) + 1, H = ((y1 - y0) >> 1) + 1; if (W < 2 || H < 2 || W > 160 || H > 160) return;
+    const d = new Float32Array((W + 4) * (H + 4)), at = (i, j) => d[(j + 2) * (W + 4) + i + 2];
+    for (let j = -2; j < H + 2; j++) for (let i = -2; i < W + 2; i++) d[(j + 2) * (W + 4) + i + 2] = inside(x0 + i * 2 + 1, y0 + j * 2 + 1);
+    const [fx, fy] = flow;
+    for (let j = -1; j <= H; j++) for (let i = -1; i <= W; i++) {
+      const v = at(i, j), X = x0 + i * 2, Y = y0 + j * 2;
+      if (v <= 0) {
+        if (at(i - 1, j) > 0 || at(i + 1, j) > 0 || at(i, j - 1) > 0 || at(i, j + 1) > 0) { g.fillStyle = MAG.line; g.fillRect(X, Y, 2, 2); }
+        else if (v > -7 && (i + j) % 2 === 0) { g.fillStyle = 'rgba(255,110,20,.38)'; g.fillRect(X, Y, 2, 2); } // the glow of it on the air
+        continue;
+      }
+      const x = X - x0 - W, y = Y - y0 - H, u = x * fx + y * fy - t * 30, w = y * fx - x * fy;
+      const warp = noise2(u / 13 + 7, w / 13) * 9;
+      const n = noise2((u + warp) / 11, (w - warp) / 8) * .7 + noise2((u - warp) / 5 + 9, w / 5) * .3; // high = a raft of crust
+      const hot = n - min(v, 9) * .018 - heat * .2; // the depth of the shape shines through
+      let c = hot < .1 ? MAG.white : hot < .22 ? MAG.gold : hot < .36 ? MAG.orange : hot < .45 ? MAG.red : hot < .52 ? MAG.crust : MAG.deep;
+      const top = at(i, j - 1) <= 0 || at(i, j - 2) <= 0, low = at(i, j + 1) <= 0 || at(i, j + 2) <= 0;
+      if (top && (c === MAG.deep || c === MAG.crust)) c = MAG.red; if (low && c !== MAG.deep) c = c === MAG.white || c === MAG.gold ? MAG.orange : MAG.crust;
+      g.fillStyle = c; g.fillRect(X, Y, 2, 2);
+    }
+  }
+  // the arm from the shoulder to the swollen fist. S, F = shoulder and middle of the fist, a = the way the knuckles point, s = half size of the fist
+  function arm(g, sx, sy, fx, fy, a, s, t, heat) {
+    const c = cos(a), n = sin(a), bx = fx - c * s * .55, by = fy - n * s * .55, L = hypot(bx - sx, by - sy) || 1, ux = (bx - sx) / L, uy = (by - sy) / L;
+    const r0 = 4.5, r1 = max(5, s * .62), beat = floor(t * 14);
+    const inside = (x, y) => {
+      const dx = x - sx, dy = y - sy, along = max(0, min(L, dx * ux + dy * uy)), k = along / L;
+      const tube = r0 + (r1 - r0) * k * k + sin(along * .55 - t * 20) * 1.1 - hypot(dx - ux * along, dy - uy * along);
+      const u = (x - fx) * c + (y - fy) * n, v = (y - fy) * c - (x - fx) * n;
+      let fist = (1 - (abs(u / (s * .92)) ** 3 + abs(v / s) ** 3) ** (1 / 3)) * s;
+      for (let i = -1; i <= 1; i++) fist = max(fist, s * .4 - hypot(u - s * .72, v - i * s * .56)); // three knuckles
+      const thumb = s * .36 - hypot(u - s * .1, v - s * .92); fist = max(fist, thumb);
+      const lick = (rnd(floor(x / 4) * 7 + floor(y / 4) * 13 + beat) - .5) * 1.8; // the edge never sits still
+      return max(tube, fist) + lick;
+    };
+    const m = s * 1.5 + 8;
+    magma(g, [min(sx - 10, fx - m), min(sy - 10, fy - m), max(sx + 10, fx + m), max(sy + 10, fy + m)], inside, [ux, uy], t, heat);
+    // the knuckle grooves
+    if (s >= 9) for (const i of [-.3, .3]) for (let u = s * .45; u < s * 1.02; u += 2) { g.fillStyle = MAG.line; g.fillRect(ev(fx + c * u - n * s * i), ev(fy + n * u + c * s * i), 2, 2); }
+  }
+  // drops falling off it, sparks going up, a little smoke
+  function drips(g, fx, fy, s, t, seed) {
+    for (let i = 0; i < 6; i++) { const q = (t * 2.2 + rnd(i + seed)) % 1, x = fx + (rnd(i + seed + 3) - .5) * s * 1.6, y = fy + s * .6 + q * q * 22; g.fillStyle = MAG.line; g.fillRect(ev(x) - 2, ev(y), 6, q < .6 ? 4 : 2); g.fillStyle = q < .4 ? MAG.gold : MAG.orange; g.fillRect(ev(x), ev(y), 2, q < .6 ? 4 : 2); }
+    for (let i = 0; i < 9; i++) { const q = (t * 1.7 + rnd(i + seed + 11)) % 1, x = fx + (rnd(i + seed + 17) - .5) * s * 2.4 + sin(t * 9 + i) * 2, y = fy - s * .4 - q * 30; g.fillStyle = q < .35 ? MAG.white : q < .7 ? MAG.gold : MAG.red; g.fillRect(ev(x), ev(y), 2, q < .3 ? 4 : 2); }
+  }
+  function smoke(g, x, y, r, a) {
+    g.fillStyle = `rgba(48,34,38,${a})`; const R = ev(r);
+    for (let j = -R; j < R; j += 2) { const w = ev(Math.sqrt(max(0, R * R - (j + 1) * (j + 1)))); if (w) g.fillRect(ev(x) - w, ev(y) + j, w * 2, 2); }
+  }
+
+  // ================= the four hits =================
+  // eight drawings each. until = the moment (0 wind-up 1 active 2 recovery 3) · x = how far out the fist is, share of the reach · y = up (-) or down from the shoulder · s = half size of the fist · tilt = turn of the knuckles · heat
+  const D = (until, x, y, s, tilt, heat, more) => ({ until, x, y, s, tilt, heat, ...more });
+  const PUNCH = [
+    D(.35, -.1, 1, 7, 0, .9), D(.68, -.24, 1, 10, 0, .75), D(1, -.3, 0, 12, 0, .55), D(1.3, .75, 0, 15, 0, .5, { trail: 1 }),
+    D(1.75, 1, 0, 16, 0, .75), D(2.2, .92, 1, 13, 0, .5), D(2.6, .55, 3, 9, 0, .35), D(3.1, .2, 4, 6, 0, .2),
+  ];
+  const UPPER = [
+    D(.35, -.1, 9, 8, .5, .9), D(.68, -.26, 14, 11, .8, .7), D(1, -.18, 17, 14, .55, .5), D(1.3, .7, 2, 17, -.35, .55, { trail: 1 }),
+    D(1.75, .86, -20, 18, -1.05, .8), D(2.2, .7, -28, 15, -1.3, .5), D(2.6, .42, -14, 10, -.8, .35), D(3.1, .16, 0, 6, -.2, .2),
+  ];
+  const SLAM = [
+    D(.3, -.2, -12, 10, -1.6, 1), D(.58, -.34, -30, 17, -1.9, .85), D(.86, -.2, -40, 23, -1.7, .6), D(1, .18, -46, 25, -1, .5, { trail: 1 }),
+    D(1.4, .86, 8, 27, 1.25, .9), D(2.1, .86, 10, 25, 1.35, .55), D(2.6, .72, 8, 17, 1, .35), D(3.1, .25, 5, 8, .3, .2),
+  ];
+  const LIST = { 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
+  const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
+
+  // what is held goes to the end of the fist, pointed the way of the blow. cells = [x, y, colour], hx, hy = the hand they were painted in
+  function carried(g, cells, hx, hy, ex, ey, a) {
+    if (!cells.length) return;
+    let far = 0, base = 0; const at = new Map();
+    for (const [x, y, col] of cells) { const dx = x + 1 - hx, dy = y + 1 - hy, d = hypot(dx, dy); if (d > far) { far = d; base = atan2(dy, dx); } at.set(round(dx / 2) * 4096 + round(dy / 2), col); }
+    const turn = a - base, c = cos(turn), s = sin(turn), R = ceil(far / 2) + 1, out = [];
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const x = i * 2, y = j * 2, col = at.get(round((x * c + y * s) / 2) * 4096 + round((y * c - x * s) / 2)); if (col) out.push([ev(ex + x - 1), ev(ey + y - 1), col]); }
+    g.fillStyle = '#08060a'; for (const [x, y] of out) { g.fillRect(x - 2, y, 6, 2); g.fillRect(x, y - 2, 2, 6); }
+    for (const [x, y, col] of out) { g.fillStyle = col; g.fillRect(x, y, 2, 2); }
+  }
+  const emptyHanded = (s) => { const w = s.look && s.look.wear; return { ...s, weapon: 'unarmed', stow: null, look: w ? { ...s.look, wear: w.map((v, i) => (i < 3 ? 0 : v)) } : s.look }; };
+
+  const TIPS = new WeakMap(); // where each pirate's fist was last drawn: the burst of the blow starts there
+  function body(ctx, p, look, o, fx, clip, now, S, W) {
+    const m = p.move; if (p.state !== 'attack' || !m || !mine(clip) || p.swim || p.gear) return false;
+    m.jetBlow = 1; // no drawn swoosh of the weapon over this arm, for a friend either
+    const [list, side] = LIST[clip], u = moment(p, m), k = list.findIndex((q) => u < q.until), n = k < 0 ? list.length - 1 : k, d = list[n];
+    const reach = (m.x && m.x[0]) || 46, face = p.face, c = cos(face), s = sin(face), X = ev(p.x), Y = ev(p.y), C = window.CHUNK;
+    const holds = look.weapon !== 'unarmed' && look.weapon !== 'knuckles', pulled = { ...o, pull: { [side.toUpperCase()]: 1 } }; // pull = chunk.js leaves this arm out: it is drawn here
+    const toScreen = (R, x, y) => [X + ((R.flip ? 48 - x : x) - 24) * R.big, Y + (y - 61) * R.big];
+    let held = [], grip = null;
+    if (holds && C) { const R = window.PX.paint(look, pulled), L = C.last; if (L) { const dual = /katana2|katana3|daggers/.test(look.weapon), near = (q) => !dual || !L.l || hypot(q[0] - L.r[0], q[1] - L.r[1]) <= hypot(q[0] - L.l[0], q[1] - L.l[1]) + 2; grip = toScreen(R, L.r[0], L.r[1]); held = L.held.filter(near).map(([x, y, col]) => { const [hx, hy] = toScreen(R, R.flip ? x + 2 : x, y); return [hx, hy, col]; }); } }
+    const R = window.PX.paint(holds ? emptyHanded(look) : look, pulled), sh = C && C.last ? C.last[side] : R.hand[side], [sx, sy] = toScreen(R, sh[0], sh[1]);
+    const ex = sx + c * d.x * reach, ey = sy + s * d.x * reach * .9 + d.y;
+    // the knuckles lead: tilt turns them down toward the ground (+) or up to the sky (-), whichever side the pirate faces
+    const a = atan2(s * cos(d.tilt) + sin(d.tilt), c * cos(d.tilt));
+    TIPS.set(p, { x: ex + cos(a) * d.s, y: ey + sin(a) * d.s, a });
+    const behind = ey < sy - 14 && s < .3 ? d.x < 0 : s < -.3;
+    const t = now / 1000;
+    const pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
+    const limb = () => {
+      const was = ctx.globalAlpha; if (fx.alpha != null) ctx.globalAlpha = fx.alpha;
+      if (d.trail) { const q = list[n - 1], qx = sx + c * q.x * reach, qy = sy + s * q.x * reach * .9 + q.y; // fire left along the way it came
+        for (let i = 0; i < 40; i++) { const v = rnd(i + 3), side_ = (rnd(i + 41) - .5) * d.s * 1.8, x = qx + (ex - qx) * v + side_ * -sin(a), y = qy + (ey - qy) * v + side_ * cos(a); for (let j = 0; j < 5 - (i % 3); j++) { ctx.fillStyle = [MAG.white, MAG.gold, MAG.orange, MAG.red, MAG.deep][j]; ctx.fillRect(ev(x - cos(a) * j * 4), ev(y - sin(a) * j * 4), 2 + (j < 2 ? 2 : 0), 2); } } }
+      arm(ctx, sx, sy, ex, ey, a, d.s, t, d.heat);
+      drips(ctx, ex, ey, d.s, t, n);
+      if (holds && grip) carried(ctx, held, grip[0], grip[1], ex + cos(a) * d.s, ey + sin(a) * d.s, a);
+      ctx.globalAlpha = was;
+    };
+    if (behind) { limb(); pirate(); } else { pirate(); limb(); }
+    return true;
+  }
+
+  // ================= what a blow leaves: the burst, and after the slam a pool of magma on the ground =================
+  const BURSTS = [], SEEN = new WeakMap();
+  function world(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip)) { SEEN.delete(p); continue; }
+      let q = SEEN.get(p); if (!q || q.m !== m || p.t < q.t - .1) SEEN.set(p, q = { m, t: p.t, said: 0, done: 0 }); q.t = p.t;
+      const own = p === W.player, near = own || hypot(p.x - W.player.x, p.y - W.player.y) < 340, big = m.clip === 'cast:maguslam';
+      if (!q.said) { q.said = 1; if (near) { W.noise(m.wu + .1, .05, 260); W.tone(big ? 48 : 64, m.wu + .15, 'sawtooth', big ? .08 : .05, 30); } }
+      if (q.done || p.t < m.wu + m.act * (big ? .45 : .35)) continue; q.done = 1;
+      const tip = TIPS.get(p), reach = (m.x && m.x[0]) || 46, c = cos(p.face), s = sin(p.face);
+      const x = big ? p.x + c * reach * .9 : tip ? tip.x : p.x + c * reach, y = big ? p.y + s * reach * .8 + 2 : tip ? tip.y : p.y - 24 + s * reach;
+      BURSTS.push({ x, y, a: tip ? tip.a : p.face, t: 0, kind: big ? 2 : m.clip === 'cast:maguupper' ? 1 : 0, seed: (x * 7 + y * 3) % 97 });
+      if (near) { W.noise(big ? .9 : .3, big ? .24 : .12, big ? 240 : 700); W.tone(big ? 44 : 95, big ? .7 : .25, 'sine', big ? .24 : .13, -30); W.noise(big ? .5 : .16, big ? .12 : .07, 3600); if (own) W.shake(big ? 14 : m.clip === 'cast:maguupper' ? 6 : 3); }
+    }
+    for (let i = BURSTS.length - 1; i >= 0; i--) { const B = BURSTS[i]; B.t += dt; if (B.t > (B.kind === 2 ? 2 : .6)) BURSTS.splice(i, 1); }
+  }
+  // lumps of magma thrown out, that fall
+  function blobs(g, B, n, speed, up, spread) {
+    const t = B.t; if (t > .55) return;
+    for (let i = 0; i < n; i++) {
+      const a = spread >= PI ? rnd(i + B.seed) * PI * 2 : B.a + (rnd(i + B.seed) - .5) * spread * 2, v = speed * (.35 + .65 * rnd(i + B.seed + 5)), h = up * (.4 + rnd(i + B.seed + 9));
+      const x = B.x + cos(a) * v * t, y = B.y + sin(a) * v * t * (B.kind === 2 ? .5 : .8) - h * t + 320 * t * t, w = t > .4 ? 2 : i % 3 ? 4 : 6;
+      g.fillStyle = MAG.line; g.fillRect(ev(x) - 2, ev(y), w + 4, w); g.fillRect(ev(x), ev(y) - 2, w, w + 4);
+      g.fillStyle = t < .15 ? MAG.gold : t < .35 ? MAG.orange : MAG.red; g.fillRect(ev(x), ev(y), w, w);
+      if (w > 4 && t < .2) { g.fillStyle = MAG.white; g.fillRect(ev(x), ev(y), 2, 2); }
+    }
+  }
+  function ring(g, x, y, r, col, squash, gap) { const n = max(16, round(r * 1.6)); g.fillStyle = col; for (let i = 0; i < n; i++) { if (gap && (i + gap) % 4 === 0) continue; const b = i / n * PI * 2; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r * squash), r > 30 ? 4 : 2, 2); } }
+  function star(g, x, y, r, t) {
+    for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = r * (i % 2 ? 1 : .62); for (let d = r * .2 + t * 120; d < L + t * 120; d += 2) { const w = d < L * .55 ? 4 : 2; g.fillStyle = d < L * .4 ? MAG.white : d < L * .75 ? MAG.gold : MAG.orange; g.fillRect(ev(x + cos(b) * d), ev(y + sin(b) * d), w, w); } }
+    if (t < .06) { smoke(g, x, y, 0, 0); g.fillStyle = MAG.white; const R = ev(r * .42); for (let j = -R; j < R; j += 2) { const w = ev(Math.sqrt(max(0, R * R - j * j))); g.fillRect(ev(x) - w, ev(y) + j, w * 2, 2); } }
+  }
+  // the ground after the slam: a pool that cools, and burning cracks running out of it
+  function pool(ctx, B) {
+    const t = B.t, grow = min(1, t / .12), cool = max(0, min(1, (t - .9) / 1)), R = 40 * grow * (1 - cool * .25);
+    ctx.save(); ctx.globalAlpha *= 1 - max(0, (t - 1.5) / .5);
+    for (let i = 0; i < 11; i++) { let a = i / 11 * PI * 2 + rnd(i + B.seed) * .5, x = B.x + cos(a) * R * .7, y = B.y + sin(a) * R * .35; const L = (8 + rnd(i + 4) * 20) * grow;
+      for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7) - .5) * 1.1; x += cos(a) * 2; y += sin(a) * 1; ctx.fillStyle = MAG.line; ctx.fillRect(ev(x), ev(y), 2, 4); ctx.fillStyle = cool > .5 || d > L * .7 ? MAG.deep : d < L * .3 && t < .5 ? MAG.gold : MAG.orange; ctx.fillRect(ev(x), ev(y), 2, 2); } }
+    if (cool < 1) magma(ctx, [B.x - R - 8, B.y - R * .5 - 8, B.x + R + 8, B.y + R * .5 + 8], (x, y) => (1 - hypot((x - B.x) / R, (y - B.y) / (R * .48))) * R * .5 + (rnd(floor(x / 6) * 5 + floor(y / 4) * 11) - .5) * 3.5, [1, 0], t * .4, max(0, .55 - cool));
+    ctx.restore();
+  }
+  function under(ctx) { for (const B of BURSTS) if (B.kind === 2) pool(ctx, B); }
+  function over(ctx) {
+    for (const B of BURSTS) {
+      const t = B.t;
+      if (B.kind === 2) { // the slam: a column of fire, two rings on the ground, a shower of lumps, smoke
+        if (t < .5) {
+          const h = 90 * min(1, t / .1) * (1 - max(0, t - .2) / .3), w = 20 * (1 - t / .55);
+          if (h > 4) magma(ctx, [B.x - w - 14, B.y - h - 14, B.x + w + 14, B.y + 8], (x, y) => { const up = (B.y - y) / h; if (up < -.05 || up > 1.15) return -9; return w * (1.15 - up * .75) + sin(y * .22 + t * 40) * 3 + (rnd(floor(x / 4) * 3 + floor(y / 6) * 7 + floor(t * 20)) - .5) * 4 - abs(x - B.x); }, [0, -1], t * 5, .85);
+          ring(ctx, B.x, B.y, 16 + t * 190, t < .2 ? MAG.gold : MAG.red, .45, t > .25 ? 1 : 0); ring(ctx, B.x, B.y, 6 + t * 130, t < .25 ? MAG.white : MAG.orange, .45, 0);
+        }
+        if (t < .18) star(ctx, B.x, B.y - 10, 46, t);
+        blobs(ctx, B, 30, 210, 190, PI);
+      } else {
+        if (t < .14) star(ctx, B.x, B.y, B.kind ? 30 : 24, t);
+        if (t < .28) ring(ctx, B.x + cos(B.a) * 4, B.y + sin(B.a) * 4, 10 + t * 120, t < .1 ? MAG.white : t < .18 ? MAG.gold : MAG.red, 1, t > .14 ? 1 : 0);
+        blobs(ctx, B, B.kind ? 18 : 13, B.kind ? 170 : 150, B.kind ? 150 : 70, B.kind ? 1.2 : 1);
+      }
+      for (let i = 0; i < (B.kind === 2 ? 9 : 3); i++) { const born = .1 + i * .02, q = (t - born) / (B.kind === 2 ? 1.2 : .45); if (q <= 0 || q >= 1) continue; const a = rnd(i + B.seed + 20) * PI * 2, r = B.kind === 2 ? 30 : 9; smoke(ctx, B.x + cos(a) * r * (.5 + q), B.y + sin(a) * r * .4 - q * (B.kind === 2 ? 44 : 20), (B.kind === 2 ? 9 : 5) * (.5 + q), .42 * (1 - q)); }
+    }
+  }
+
+  // ================= the poses under the arm =================
+  const r = [0, 1], jab = (arm, other) => { const at = (o, rest) => ({ [arm]: r, [other]: o, ...rest }); return [[0, at([2, 8])], [.7, at([6, 2], { lean: -4, crouch: 2, wide: 4 })], [1, at([5, 2], { lean: -5, crouch: 3, wide: 5 })], [1.3, at([-6, 6], { lean: 6, crouch: 2, wide: 7 })], [2.2, at([-4, 6], { lean: 5, crouch: 1, wide: 6 })], [3, at([2, 8])]]; };
+  const upper = [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 3], lean: 0, crouch: 5, wide: 6 }], [1, { r, l: [5, 2], lean: -1, crouch: 7, wide: 7 }], [1.35, { r, l: [-5, 7], lean: 4, wide: 5 }], [2.2, { r, l: [-4, 7], lean: -3, wide: 4 }], [3, { r, l: [2, 8] }]];
+  const slam = [[0, { r, l: [2, 8] }], [.6, { r, l: [7, 1], lean: -5, crouch: 1, wide: 5 }], [.86, { r, l: [8, 0], lean: -7, wide: 6 }], [1.4, { r, l: [-6, 6], lean: 9, crouch: 7, wide: 8 }], [2.3, { r, l: [-5, 6], lean: 7, crouch: 5, wide: 7 }], [3, { r, l: [2, 8] }]];
+
+  K.add({
+    id: 'magu',
+    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: '', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true, moves: [] },
+    icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
+    casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam },
+    attack, hit, world, body, under, over,
+    reset: () => {}, leave: () => { BURSTS.length = 0; },
+  });
+})();
