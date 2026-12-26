@@ -77,13 +77,13 @@
   }
   // ---------- Z on horseback, Passing Slash ----------
   // a charge straight through, the blade held out: everyone within `half` of the line is cut, and every cut opens together
-  const PASS = { dist: 230, half: 42, back: .3, click: .66, len: 50 }; // `back` = how long the blade is held out, `click` = when it is home again, both after the charge
+  const PASS = { dist: 230, half: 42, back: .3, click: .66 }; // `back` = how long the arm is held out, `click` = when the hand is home again, both after the charge
   function pass(p, mv, dt, W) {
     if (!mv.hum) { mv.hum = 1; mv.ran = 0; mv.caught = new Set(); W.tone(55, mv.wu, 'sawtooth', .06, 60); W.noise(.12, .07, 6000); W.tone(2000, .04, 'square', .04, -400); }
     if (p.t < mv.wu) { const e = pick(p, W); if (e && p.t < mv.wu - .12) p.face = atan2(e.y - p.y, e.x - p.x); return; }
     const t = p.t - mv.wu;
     if (mv.done) return;
-    if (mv.rode) { // the blade goes home, and only its click lets the cuts open
+    if (mv.rode) { // the hand comes home, and only the click lets the cuts open
       if (!mv.noto && t > mv.act + PASS.back) { mv.noto = 1; W.noise(PASS.click - PASS.back, .05, 6500); W.tone(900, PASS.click - PASS.back, 'sine', .02, 700); }
       if (t >= mv.act + PASS.click) { mv.done = 1; W.tone(2400, .05, 'square', .11, -500); W.tone(3600, .12, 'triangle', .08, -150); W.freeze(.14); W.shake(4); }
       return;
@@ -744,45 +744,9 @@
   // ---------- Passing Slash in pictures ----------
   const CHARGES = new Map(), WAKE = [];
   const DRAWS = [];
-  // the sheath at the hip: black lacquer, a red cord, running back and a little down
-  function saya(g, x, y, k) {
-    const ex = x - k * 46, ey = y + 13;
-    needle(g, x + k * 2, y - 1, ex - k * 4, ey + 1, 9, '#171018', .25); needle(g, x, y - 2, ex, ey - 1, 3, '#5a4a62', .3);
-    for (let i = 0; i < 3; i++) dot(g, x - k * (9 + i * 3) - 1, y + 1 + i, 2, HAIR[1], 6);
-  }
-  // the katana, its guard at (x, y), the blade going out at `a`: `len` of it shows, the rest is in the sheath
-  function katana(g, x, y, a, len, shine) {
-    const ux = cos(a), uy = sin(a), nx = -uy, ny = ux, hx = x - ux * 15, hy = y - uy * 15;
-    bar(g, x, y, hx, hy, 3, 2, '#171018'); for (let i = 1; i <= 3; i++) dot(g, x - ux * i * 4 - 1, y - uy * i * 4 - 1, 2, '#efe6d0');
-    if (len > 3) {
-      // a long single edge with a slight curve, thick at the spine, running to a slanted point
-      const spineSide = [], edge = [], n = 8; for (let i = 0; i <= n; i++) { const u = i / n, bend = -sin(u * PI / 2) * u * len * .11, w = 3.4 * (1 - u * u * u); spineSide.push([x + ux * len * u + nx * (bend - w), y + uy * len * u + ny * (bend - w)]); edge.push([x + ux * len * u + nx * (bend + w), y + uy * len * u + ny * (bend + w)]); }
-      const whole = spineSide.concat(edge.reverse());
-      poly(g, whole.map(([px, py]) => [px, py + 2]), '#171018'); poly(g, whole.map(([px, py]) => [px, py - 2]), '#171018'); poly(g, whole, shine ? '#ffffff' : '#dfe6ee');
-      for (let i = 1; i < n; i++) { const u = i / n, bend = -sin(u * PI / 2) * u * len * .11; dot(g, x + ux * len * u + nx * bend, y + uy * len * u + ny * bend, 2, shine ? FIRE[2] : '#8d98a8'); }
-    }
-    disc(g, x, y, 4, '#171018'); disc(g, x, y, 3, '#d8b04a'); dot(g, x - 2, y - 2, 2, '#fff1b0');
-  }
-  // where the blade is, through the whole of the move
-  function iai(g, p, m, k, hand, waist, now) {
-    const mx = p.x + k * (HYB.ahead + 3), my = waist - 3, side = (deg) => (k > 0 ? deg : 180 - deg) * PI / 180, home = side(-17);
-    const t = p.t - m.wu, mix = (a, b, u) => a + (b - a) * clamp(u, 0, 1);
-    saya(g, mx, my, k);
-    if (t < 0) { // the thumb pushes the guard: a finger's breadth of steel, and a glint
-      const u = p.t / m.wu, out = u > .72 ? 7 : 0;
-      katana(g, mx + k * (2 + out), my - out * .2, home, out, true);
-      if (out) { const L = 12 * sin(PI * clamp((u - .72) / .28, 0, 1)); needle(g, mx - L, my, mx + L, my, 4, FIRE[0]); needle(g, mx, my - L * .8, mx, my + L * .8, 4, FIRE[0]); }
-    } else if (t < m.act + PASS.back) { // out: swung from under, to held wide
-      const u = t / (m.act * .5), e = 1 - (1 - clamp(u, 0, 1)) ** 3;
-      katana(g, hand[0], hand[1], side(mix(150, -12, e)), PASS.len * min(1, .4 + u), t < m.act || floor(now / 60) % 6 === 0);
-    } else if (t < m.act + PASS.click) { // back in: the guard travels to the mouth of the sheath
-      const u = (t - m.act - PASS.back) / (PASS.click - PASS.back), turn = clamp(u * 2.4, 0, 1), slide = clamp((u - .42) / .58, 0, 1);
-      const L = PASS.len * (1 - slide), gx = mix(hand[0], mx + k * (2 + L * .95), turn), gy = mix(hand[1], my - L * .3, turn), a = side(mix(-12, 163, turn));
-      katana(g, gx, gy, a, slide > 0 ? hypot(gx - mx, gy - my) : PASS.len, false);
-    } else {
-      katana(g, mx + k * 2, my, home, 0, false);
-      const u = (t - m.act - PASS.click) / .18; if (u < 1) burst(g, mx, my, 8, 4 + u * 16, 24 * (1 - u), 6 * (1 - u), 7, FIRE[0]);
-    }
+  // no sword of its own: the rider's hand does it. What shows is the click at the hip that lets the cuts open
+  function click(g, p, m, k, waist) {
+    const u = (p.t - m.wu - m.act - PASS.click) / .18; if (u >= 0 && u < 1) burst(g, p.x + k * (HYB.ahead + 3), waist - 3, 8, 4 + u * 16, 24 * (1 - u), 6 * (1 - u), 7, FIRE[0]);
   }
   // the draw itself: one enormous flat arc of steel light round the rider, gone almost before it is seen
   function arc(g, q, now) {
@@ -864,14 +828,22 @@
     };
     // a trot: the near fore and the far hind go together, then the other two
     leg(12, .5, far); leg(-24, 0, far);
-    // the tail: one smooth fall of red hair that swings slowly, lifting behind as the horse gets going
-    const sway = sin(now / 520), flow = (x0, y0, x1, y1, w, droop, c) => {
-      const up = [], down = [];
-      for (let i = 0; i <= 10; i++) { const u = i / 10, cx = x0 + (x1 - x0) * u, cy = y0 + (y1 - y0) * u + sin(u * PI) * droop + sin(u * 3.2 - now / 420) * 1.6 * u, h = w * (1 - u * u) * .5 + .5; up.push([cx, cy - h]); down.push([cx, cy + h]); }
-      poly(g, up.concat(down.reverse()), c);
+    // hair in locks, the way it is drawn in anime: each thick at the root, bowed, running out to a fine point, lit along its back. They sway slowly, each in its own time
+    const lock = (x0, y0, cx, cy, x1, y1, w, n) => {
+      const ex = x1 + k * sin(now / 620 + n * 1.3) * 1.5, ey = y1 + sin(now / 520 + n * 1.9) * 2.2, pts = [];
+      for (let i = 0; i <= 12; i++) { const u = i / 12, v = 1 - u; pts.push([v * v * x0 + 2 * v * u * cx + u * u * ex, v * v * y0 + 2 * v * u * cy + u * u * ey]); }
+      const shape = (grow, from, to, size, off, col) => {
+        const up = [], down = [];
+        for (let i = from; i <= to; i++) { const u = i / 12, [px, py] = pts[i], [ax, ay] = pts[max(0, i - 1)], [bx, by] = pts[min(12, i + 1)], L = hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * -k, ny = (bx - ax) / L * -k, h = w * size * .5 * (1 - u ** 1.7) + grow; up.push([px + nx * (h + off * (1 - u)), py + ny * (h + off * (1 - u))]); down.push([px - nx * (h - off * (1 - u)), py - ny * (h - off * (1 - u))]); }
+        poly(g, up.concat(down.reverse()), col);
+      };
+      shape(1.3, 0, 12, 1, 0, hair[3]); shape(0, 0, 12, 1, 0, hair[2]); shape(0, 0, 11, .62, w * .14, hair[1]); shape(0, 1, 8, .24, w * .3, hair[0]);
     };
-    const tx = X(-45 - go * 12), ty = top + 24 - go * 16 + sway * 2;
-    flow(X(-30), top + 4, tx, ty + 2, 11, -6, hair[3]); flow(X(-30), top + 3, tx + k * 2, ty, 8, -6, hair[2]); flow(X(-30), top + 2, tx + k * 6, ty - 2, 4, -6, hair[1]);
+    const drag = go * 11, rise = go * 13;
+    // the tail: three locks that lift from the rump and fall
+    lock(X(-29), top + 4, X(-40 - drag * .5), top + 2 - rise * .3, X(-40 - drag), top + 30 - rise, 8, 1);
+    lock(X(-29), top + 2, X(-48 - drag * .5), top - 6, X(-50 - drag), top + 24 - rise, 10, 2);
+    lock(X(-28), top, X(-48 - drag * .6), top - 13 + go * 3, X(-57 - drag), top + 11 - rise * .7, 9, 3);
     // four ribs with clear gaps between them, then the backbone over them
     for (let i = 0; i < 4; i++) {
       const [rx, ry] = spine(.2 + i * .18), len = 15 - abs(i - 1.5) * 2, at = (u) => [rx + k * (sin(u * PI) * 4 - u * 3), ry + u * len];
@@ -881,9 +853,8 @@
     for (let i = 0; i <= 8; i++) { const [vx, vy] = spine(i / 8); knob(vx, vy, col); }
     for (const [hx, r] of [[-25, 6], [11, 5]]) { disc(g, X(hx), top + 4, r, col.o); disc(g, X(hx), top + 4, r - 2, col.m); disc(g, X(hx) + 1, top + 5, 1, col.o); }
     leg(-27, .5, col); leg(10, 0, col);
-    // the mane: lying along the back from the waist, one long wave, streaming a little further at speed
-    const [wx, wy] = spine(.94), [rx, ry] = spine(.08), mx = rx - k * (6 + go * 12), my = ry - 7 + go * 2 + sway;
-    flow(wx, wy - 3, mx, my, 12, -5, hair[3]); flow(wx, wy - 4, mx + k * 2, my - 1, 9, -5, hair[2]); flow(wx, wy - 5, mx + k * 7, my - 2, 5, -5, hair[1]); flow(wx, wy - 6, mx + k * 20, my - 1, 2, -4, hair[0]);
+    // the mane: locks laid over one another from the hips forward to the waist, sweeping back and curling up at their ends
+    for (let n = 0; n < 6; n++) { const [rx, ry] = spine(.08 + n * .18), len = 17 + (n % 2) * 5 + go * 7; lock(rx + k * 3, ry - 2, rx - k * len * .45, ry - 12 + go * 3, rx - k * len, ry - 5 - (n % 2) * 3 + go * 2 + sin(now / 520) * .5, 9, n + 4); }
   }
   // horse and rider. false = this pirate's picture can't be drawn in two, so leave them as they are
   function mounted(g, s, o, x, y, k, ph, go, now, tint, alpha) {
@@ -936,15 +907,11 @@
     const me = p === W.player, h = me ? p.bkH | 0 : (p.fk && p.fk[4]) | 0, q = pace(p, now);
     if (h !== q.h) { q.h = h; if (SHIFTS.length < 8) SHIFTS.push({ p, t0: now }); }
     const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
-    const draw = seat && clip === 'cast:bakohz' && p.state === 'attack' && p.move; if (draw) s = { ...s, weapon: 'unarmed', stow: null };
     if (blows(ctx, p, s, seat ? { ...o, dir: seat.k > 0 ? 1 : 3, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
     if (!seat) return false;
     const y = p.y - ((fx && fx.lift) || 0);
     mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x, y, seat.k, seat.ph, seat.go, now);
-    if (draw) { // the hand of the rider just painted
-      const h = ((window.CHUNK && window.CHUNK.last) || { r: [30, 34] }).r, waist = y - HYB.back - seat.go * abs(sin(seat.ph * PI * 2)) * 3 + 1;
-      iai(ctx, p, p.move, seat.k, [p.x + seat.k * (HYB.ahead + h[0] - 24), waist + HYB.waist + h[1] - 61], waist, now);
-    }
+    if (clip === 'cast:bakohz' && p.state === 'attack' && p.move) click(ctx, p, p.move, seat.k, y - HYB.back - seat.go * abs(sin(seat.ph * PI * 2)) * 3 + 1);
     return true;
   }
   function blows(ctx, p, s, o, fx, clip, now, S, W, seat) {
@@ -1003,5 +970,5 @@
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS },
   });
   ON_FOOT = window.COMBAT.FRUITS.bakotsu.moves.slice();
-  MOUNTED = [K.move('Passing Slash', 'Your katana leaves its sheath once as you flash straight through. As it clicks home, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 })];
+  MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 })];
 })();
