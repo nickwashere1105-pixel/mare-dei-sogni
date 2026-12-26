@@ -10,8 +10,43 @@ const { serve, open } = new Function('require', 'chromium', 'path', 'fs', 'HERE'
 let passed = 0, failed = 0;
 const check = (name, ok, more = '') => { if (ok) passed++; else failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + more)); };
 
+// two browsers in one room: what a guest's moves do on the host, and what the host is shown
+async function together(browser, S) {
+  let PeerServer; try { ({ PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] }))); } catch { console.log('two players: skipped, the npm package peer is not installed'); return; }
+  PeerServer({ port: 9126, host: '127.0.0.1', path: '/' });
+  const init = () => { window.MDS_BROKER = { host: '127.0.0.1', port: 9126, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; };
+  const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  const H = await open(browser, S.url, false, init), J = await open(browser, S.url, false, init);
+  await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await H.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 60000 }); await wait(1500);
+  await J.page.evaluate(() => { window.__game.equip('unarmed'); const p = window.__game.player; p.fruit = 'bakotsu'; p.claw = 1; });
+  const form = () => J.page.evaluate(() => window.__game.player.bkH | 0);
+  const tap = async (k) => { await J.page.keyboard.down(k); await wait(80); await J.page.keyboard.up(k); };
+  for (const [name, horse, key, clip, time, shot] of [['M1', 0, 'm', 'cast:bakom1', 1200, 200], ['Z Grave Cut', 0, 'KeyZ', 'cast:bakoz', 2400, 700], ['X Bone Gallop', 0, 'KeyX', 'cast:bakox', 2600, 700], ['C Thousand Graves', 0, 'KeyC', 'cast:bakoc', 4200, 1300],
+    ['half-horse Z', 1, 'KeyZ', 'cast:bakohz', 3200, 850], ['half-horse X', 1, 'KeyX', 'cast:bakohx', 3800, 1500], ['half-horse C', 1, 'KeyC', 'cast:bakohc', 5600, 1500]]) {
+    if (await form() !== horse) { await wait(700); await tap('KeyG'); await wait(700); }
+    // most of these moves carry the guest off: bring them back beside the host each time
+    const home = await H.page.evaluate(() => [window.__game.player.x, window.__game.player.y]);
+    await J.page.evaluate(([x, y]) => window.GAME.DEV.put(window.__game.player, x - 110, y + 30), home);
+    await J.page.evaluate(() => { const p = window.__game.player; p.hp = p.maxHp; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.face = 0; p.combo = 0; p.state = 'move'; p.move = null; });
+    await H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 34, q.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; e.wm = false; e.wander = 999; }); await wait(900);
+    if (key === 'm') { await J.page.mouse.move(900, 360); await J.page.mouse.down(); await wait(80); await J.page.mouse.up(); } else await tap(key);
+    let seen = false, shown = false, pic = false; const clips = new Set();
+    for (let t = 0; t < time; t += 80) {
+      await wait(80);
+      const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return { clip: q.move && q.move.clip, fk: q.fk }; });
+      clips.add(v.clip); if (v.clip === clip) { seen = true; if (Array.isArray(v.fk) && (v.fk[4] | 0) === horse) shown = true; }
+      if (!pic && t >= shot && process.env.SHOTS) { pic = true; await H.page.screenshot({ path: path.join(process.env.SHOTS, clip.slice(5) + '.png') }); }
+    }
+    const hp = await H.page.evaluate(() => window.__game.enemies[0].hp);
+    check(`two players, ${name}: the guest's blow hurts on the host`, hp < 9000, String(hp)); check(`two players, ${name}: the host sees the move, in the right form`, seen && shown, `${seen} ${shown} ${[...clips]}`);
+  }
+  check('two players: no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
+}
+
 (async () => {
-  const browser = await chromium.launch(), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
   await run(1500);
   await page.evaluate(() => window.__game.player.x -= 60);
   const fight = async (kind, weapon) => {
@@ -188,6 +223,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   }
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
+  await together(browser, S);
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); if (S.close) S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
