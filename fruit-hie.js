@@ -323,14 +323,14 @@
   // the glacier behind and beside a frozen enemy: [across, down, wide, high, lean]
   const BACK = [[-40, -4, 30, 66, -.28], [-24, -9, 34, 100, -.14], [0, -13, 40, 128, .02], [23, -9, 34, 92, .16], [41, -3, 28, 60, .3]], FRONT = [[-44, 7, 22, 36, -.4], [-29, 11, 16, 22, -.25], [30, 11, 16, 24, .26], [45, 7, 22, 40, .42]];
   function glacier(g, e, list, age, crew) { const size = (e.def && e.def.scale) || 1; list.forEach(([dx, dy, w, h, lean], n) => placed(g, e.x + dx * size, e.y + dy, w * size, h * size, lean, (age - 60 - n * 35) / 170, crew)); }
-  // the wave: a crest of ice that runs from you to the enemy, higher and higher
+  // the wave: a low crest of ice that runs from you to the enemy, the same height all the way (Nick)
   function crest(add, ctx, q, age, crew) {
     const dx = q.tx - q.x, dy = q.ty - q.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, many = Math.max(3, Math.round(len / 12));
     for (let i = 1; i <= many; i++) {
       const f = i / many, along = len * f; if (len - along < 20) continue;
       const grow = Math.min((age - f * 190) / 90, (1750 + f * 200 - age) / 260);
       if (grow <= 0) continue;
-      for (const side of [-1, 1]) { const off = side * (7 + f * 9 + rnd(i * 3 + side) * 4), x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6, h = 14 + f * 44 + rnd(i * 7 + side * 2) * 14, lean = Math.max(-.5, Math.min(.5, -uy * side * .34 + ux * .22)); add(y, () => placed(ctx, x, y, 12 + f * 12, h, lean, grow, crew), q); }
+      for (const side of [-1, 1]) { const off = side * (8 + rnd(i * 3 + side) * 3), x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6, lean = Math.max(-.5, Math.min(.5, -uy * side * .34 + ux * .22)); add(y, () => placed(ctx, x, y, 12, 20, lean, grow, crew), q); }
     }
   }
   // snow that falls where the great ice stands
