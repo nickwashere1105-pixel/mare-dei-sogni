@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Zushi Zushi no Mi, gravity. Everything of this fruit goes in this file (and in files whose names begin with fruit-zushi-), through FRUITKIT.add: see docs/fruits/zushi.md
-// Built one move at a time, each one shown to Nick before the next. So far: M1, four hits, the heavy attack (Gravity Lift), and Z (Gravity Blade).
+// Built one move at a time, each one shown to Nick before the next. So far: M1, four hits, the heavy attack (Gravity Lift), Z (Gravity Blade), X (Jigoku Tabi), and C (Meteor).
 // 1 = the weight falls on the enemy · 2 = "down" turns sideways, and the enemy falls away from you · 3 = "down" is where you stand: the enemy is dragged to you · 4 = everything at once: a wide ring of ground is pressed in, and whoever stands in it is flattened
 // No weapon of its own: the strike is made with whatever is in the hand, or with the bare hand. Rules first, drawing below.
 'use strict';
@@ -59,7 +59,112 @@
     return k < 1.35 ? { sx: 1.3, sy: .7 } : null;
   }
 
+  // ---------- X, Jigoku Tabi (Hell's Journey): a circle of ground where the weight is many times what it should be ----------
+  // rx, ry = the circle on the ground · reach = as far as it is thrown after a locked enemy · ahead = without one · beats = when the weight comes down, and share of the damage each time · pin = seconds flat · slow = seconds heavy after that
+  const X = { wu: .55, act: .25, rec: .4, rx: 100, ry: 56, reach: 200, ahead: 138, beats: [[0, .4], [.35, .2], [.7, .2], [1.05, .2]], pin: 1.25, slow: 3 };
+  const FIELDS = []; // the circles of this pirate that are still pressing: only the owner strikes with them
+  const centre = (p) => (p.move && p.move.x ? [p.x + p.move.x[0], p.y + p.move.x[1]] : [p.x + cos(p.face) * X.ahead, p.y + sin(p.face) * X.ahead * .8]);
+  function tabi(p, m, dt, W) {
+    if (p.t < m.wu) { // aiming: the circle follows a locked enemy until the weight comes down
+      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < X.reach ? p.lock : null;
+      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * X.ahead), round(sin(p.face) * X.ahead * .8)];
+    } else if (!m.sent) { m.sent = 1; const [x, y] = centre(p); FIELDS.push({ x, y, t: 0, n: 0, m: { ...m } }); }
+  }
+  function press(W, dt) {
+    for (let i = FIELDS.length - 1; i >= 0; i--) {
+      const f = FIELDS[i]; f.t += dt;
+      while (f.n < X.beats.length && f.t >= X.beats[f.n][0]) {
+        const share = X.beats[f.n][1], m = { ...f.m, m: share, stag: f.n ? 0 : f.m.stag, // one stagger, when it first comes down
+           zx: f.n === X.beats.length - 1 ? 2 : 1 }; f.n++;
+        for (const t of W.targets()) if (((t.x - f.x) / (X.rx + t.r)) ** 2 + ((t.y - f.y) / (X.ry + t.r * .6)) ** 2 <= 1) { W.damage(t, m, Math.atan2(t.y - f.y, t.x - f.x)); if (f.n > 1) t.flash = min(t.flash || 0, .04); } // the later beats only blink them: they must be seen lying there
+      }
+      if (f.n >= X.beats.length) FIELDS.splice(i, 1);
+    }
+  }
+  // under each pinned body its own dent, and arrows that keep pushing down on it
+  function held(g, e, now, mark) {
+    paint(g, (P) => { if (mark.t < .08) return; for (const s of [-1, 1]) { const x = e.x + s * 17, y = e.y - 30 + (Math.floor(now / 80 + (s > 0 ? 2 : 0)) % 4) * 4; B(P, x, y - 10, 2, 5, C.deep); B(P, x, y - 8, 2, 4, C.violet); for (let j = 0; j < 4; j++) B(P, x - (3 - j) * 2 + 1, y + j * 2, 7 - j * 2, 1, j ? C.violet : C.white); } });
+  }
+  // pinned: flat on the ground, shaking under it, and a spring up when it lets go
+  function pinned(e, now, mark) {
+    const t = since(e, mark); if (t < 0) return null; if (mark.t < .1) return { sx: .9, sy: 1.14 }; // the spring up
+    // thrown down full length. A quarter turn keeps every big pixel sharp, which squeezing does not
+    return { rot: PI / 2 * (e.id % 2 ? 1 : -1), lift: Math.floor(t * 14) & 1 ? -12 : -14 };
+  }
+  const heavied = (e) => (e.def.weak ? { sx: 1.08, sy: .9 } : { sx: 1.05, sy: .95 });
+  // still heavy: two arrows over the head, pointing down
+  function weighed(g, e, now) {
+    paint(g, (P) => { for (const s of [-1, 1]) { const x = e.x + s * 13, y = e.y - 40 + (Math.floor(now / 110 + (s > 0 ? 2 : 0)) % 4) * 3; B(P, x, y - 8, 1, 4, C.deep); B(P, x, y - 6, 1, 3, C.violet); for (let j = 0; j < 3; j++) B(P, x - (2 - j) * 2, y + j * 2, 5 - j * 2, 1, j ? C.violet : C.pale); } });
+  }
+
+  // ---------- C, Meteor: the ground is marked, and then a rock from the sky lands on the mark ----------
+  // fall = seconds from the end of the gesture to the ground · rx, ry = the blast · core = the inner share that takes it all, further out takes edge · push = pixels thrown · down = seconds off their feet
+  const M9 = { wu: .55, act: .25, rec: .45, rx: 105, ry: 60, reach: 230, ahead: 165, fall: 1.25, core: .55, edge: .7, push: 70, down: 1.3 };
+  const METEORS = []; // this pirate's rocks that are still in the air
+  function meteor(p, m, dt, W) {
+    if (p.t < m.wu) {
+      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < M9.reach ? p.lock : null;
+      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * M9.ahead), round(sin(p.face) * M9.ahead * .8)];
+    } else if (!m.sent) { m.sent = 1; const [x, y] = centre(p); METEORS.push({ x, y, t: -.02, m: { ...m } }); /* a frame behind: the picture lands first */ }
+  }
+  function falling(W, dt) {
+    for (let i = METEORS.length - 1; i >= 0; i--) {
+      const f = METEORS[i]; if ((f.t += dt) < M9.fall) continue; METEORS.splice(i, 1);
+      for (const t of W.targets()) {
+        const d = hypot((t.x - f.x) / (M9.rx + t.r), (t.y - f.y) / (M9.ry + t.r * .6)); if (d > 1) continue;
+        const share = d < M9.core ? 1 : M9.edge; W.damage(t, { ...f.m, m: share, zc: 1 }, Math.atan2(t.y - f.y, t.x - f.x));
+      }
+      W.smash(f.x, f.y, M9.rx * .6, 2);
+    }
+  }
+  // thrown outward through the air, lands on the back, gets up
+  function blasted(e, now, mark) {
+    const dur = M9.down * (e.def.weak ? 1 : .55), t = dur - mark.t, u = clamp(t / dur, 0, 1), side = cos(moveOf(mark.v).a) < 0 ? -1 : 1;
+    if (u < .34) return { lift: round(sin(u / .34 * PI) * (e.def.weak ? 40 : 20) / 2) * 2, rot: u > .1 && u < .24 ? side * PI / 2 : 0 };
+    if (u < .88) return { rot: side * PI / 2, lift: -12 };
+    return { sx: .9, sy: 1.12 };
+  }
+
+  // The two passives. Gravity's prey: whoever your gravity has hold of takes more. Rooted: stand your ground and you are harder to hurt and to shove
+  const PASSIVE = { prey: 1.12, held: ['zs_tug', 'zs_flat', 'zs_lift', 'zs_shoved', 'zs_drawn', 'zs_pinned', 'zs_heavy', 'zs_blasted'], after: .5, take: .9, poise: .7, push: .7 };
+  const rooted = (p) => (p.zsStill || 0) >= PASSIVE.after;
+  function deal(t, m) {
+    if (m.zx || !t.marks || !PASSIVE.held.some((k) => t.marks[k])) return 1; // Jigoku Tabi's own beats do not feed on themselves
+    t.zsPrey = performance.now(); return PASSIVE.prey;
+  }
+  const hurt = (e, dmg, poise, p) => (rooted(p) ? { dmg: dmg * PASSIVE.take, poise: poise * PASSIVE.poise } : undefined);
+  const stat = (k, p) => (k === 'push' && rooted(p) ? PASSIVE.push : 1);
+  // how long each gravity pirate has not moved (friends too: it is seen on them)
+  function root(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const still = p.fruit === 'zushi' && !p.away && !['dodge', 'dead', 'hurt', 'stagger'].includes(p.state) && hypot(p.x - (p.zsX ?? p.x), p.y - (p.zsY ?? p.y)) < 12 * dt;
+      p.zsStill = still ? (p.zsStill || 0) + dt : 0; p.zsX = p.x; p.zsY = p.y;
+    }
+  }
+  // rooted: a ring of weight closes on the feet, then grains of dust are held down round them
+  function anchor(g, p) {
+    const t = p.zsStill - PASSIVE.after, beat = round(t * 10);
+    if (t < .3) ring(g, p.x, p.y, 40 - 76 * t, 18 - 34 * t, t < .15 ? C.violet : C.pale, { w: 2, h: 1 });
+    ring(g, p.x, p.y, 17, 8, C.deep, { dash: 2, turn: t * .8, w: 2, h: 1 }); ring(g, p.x, p.y, 17, 8, C.violet, { dash: 5, turn: t * .8 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .4, u = (t * .9 + rnd(i)) % 1, x = p.x + cos(a) * 19, y = p.y + sin(a) * 9 - 16 * (1 - u * u); B(g, x, y, 1, u > .5 && (beat + i) % 2 ? 2 : 1, u > .7 ? C.pale : C.violet); }
+  }
+  // the bonus seen: two violet arrowheads driven down onto them
+  function prey(g, e, now) {
+    const u = (now - e.zsPrey) / 360; if (u >= 1) return;
+    for (let n = 0; n < 2; n++) { const y = e.y - 84 + 14 * min(1, u * 2.5) + n * 10; for (let i = -6; i <= 6; i++) { const x = e.x + i * 2 - 1, v = y - abs(i) * 2; B(g, x, v + 4, 1, 1, C.deep); B(g, x, v + 2, 1, 1, C.violet); B(g, x, v, 1, 1, abs(i) < 3 ? C.white : C.pale); } }
+  }
+
   function hit(t, m, ang, dmg, W) {
+    if (m.zc) {
+      if (t.def && (t.def.figure || t.def.king)) return; // the Admiral only takes the blow
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, px = round(M9.push * (t.def && t.def.weak ? 1 : .4));
+      return { k: 'zs_blasted', time: M9.down, v: px * 100 + round((ang + PI * 2) % (PI * 2) * 100) / 100, ...(burn ? { burn } : {}) };
+    }
+    if (m.zx) {
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zx === 2 || (t.def && (t.def.figure || t.def.king))) return { k: 'zs_heavy', time: X.slow, v: X.slow, ...more }; // nothing pins the Admiral: it only slows
+      return { k: 'zs_pinned', time: X.pin, v: X.pin, ...more };
+    }
     if (m.zb) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, a = round((ang + PI * 2) % (PI * 2) * 100) / 100;
       const half = t.def && t.def.weak ? 1 : .5, d = hypot(t.x - W.player.x, t.y - W.player.y), px = round((m.zb === 'pull' ? clamp(d - Z.near, 0, Z.drag) : Z.shove) * half);
@@ -439,35 +544,261 @@
     }
   }
 
+  // --- X, Jigoku Tabi: a pillar of weight from the sky to the ground ---
+  const SKY = 140; // how high above the ground the weight gathers
+  const ring = (g, x, y, rx, ry, col, o = {}) => { const n = o.n || round(rx * 2.4); for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + (o.turn || 0), sn = sin(a); if ((o.back && sn > 0) || (o.front && sn <= 0) || (o.dash && i % o.dash === 0)) continue; B(g, x + cos(a) * rx, y + sn * ry, o.w || 1, o.h || o.w || 1, col); } };
+  // while the arm is up: the circle burns itself into the ground, stones leave it, and something very heavy opens in the sky
+  function doom(g, q) {
+    const k = clamp(q.u / .85, 0, 1), [x, y] = q.c, beat = round(q.u * 20);
+    ring(g, x, y, X.rx * (1.5 - .5 * k), X.ry * (1.5 - .5 * k), C.pale, { turn: q.u, dash: 3 }); ring(g, x, y, X.rx, X.ry, C.violet, { turn: -q.u, w: 2, h: 1 });
+    ring(g, x, y, X.rx * .62, X.ry * .62, C.violet, { turn: q.u * 2, dash: 2 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + q.u * 1.3; for (let j = 4; j < 30; j += 2) B(g, x + cos(a) * X.rx * j / 32, y + sin(a) * X.ry * j / 32, 1, 1, j % 6 ? C.violet : C.white); } // spokes
+    for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + .2, u = clamp((k - rnd(i) * .4) / .6, 0, 1); if (!u) continue; const X0 = x + cos(a) * X.rx * (.35 + .65 * rnd(i + 2)), Y0 = y + sin(a) * X.ry * (.35 + .65 * rnd(i + 2)), h = u * (14 + 40 * rnd(i + 5)); pebble(g, X0, Y0 - h, i % 5 === 0 ? 3 : i % 2 ? 2 : 1); for (let j = 8; j < min(h, 24); j += 4) B(g, X0, Y0 - h + j, 1, 1, j < 14 ? C.pale : C.violet); }
+  }
+  // the sky turns to night while the weight is here (drawn under the bodies, so they stay bright)
+  function night(g, W, a) {
+    if (a <= 0) return; const [x, y] = W.camera(), rock = LAND.some((L) => L.n === 9) || blows(W).some((q) => q.n === 9);
+    g.fillStyle = rock ? `rgba(52,8,98,${a * 1.05})` : `rgba(18,8,44,${a})`; g.fillRect(x - 8, y - 8, 656, 376);
+    if (rock) { const now = performance.now() / 1000; for (let i = 0; i < 90; i++) { if ((round(now * 8) + i) % 5 === 0) continue; B(g, x + rnd(i) * 640, y + ((rnd(i + 7) * 360 - now * (14 + 40 * rnd(i + 3))) % 360 + 360) % 360, i % 11 ? 1 : 2, i % 11 ? 1 : 2, i % 3 ? C.violet : i % 2 ? C.pale : C.white); } }
+  }
+  function dusk(W) {
+    let a = 0;
+    for (const q of blows(W)) if (q.n >= 8 && q.u < 1) a = max(a, .5 * clamp(q.u / .7, 0, 1));
+    for (const L of LAND) if (L.n >= 8) a = max(a, .5 * clamp((L.life - L.t) / .5, 0, 1));
+    return a;
+  }
+  // the instant it lands: the picture turns white with black lines, then black with white ones
+  function impact(g, W, L) {
+    const age = (performance.now() - L.born) / 1000; // by the real clock: the world holds its breath on impact, and a long white screen hurts the eyes
+    if (age >= .09) { if (L.n === 9 && age > .2 && age < .25) { const [x0, y0] = W.camera(); g.fillStyle = 'rgba(190,120,255,.6)'; g.fillRect(x0 - 8, y0 - 8, 656, 376); } return; } const [cx, cy] = W.camera(), white = age < .05; // two short frames, no more: a long white screen hurts the eyes
+    g.fillStyle = white ? '#f4f0ff' : '#160a30'; g.fillRect(cx - 8, cy - 8, 656, 376);
+    for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2 + rnd(i) * .1, from = 60 + 80 * rnd(i + 5); for (let d = from; d < 460; d += 4) { const w = 1 + round((d - from) / 90); B(g, L.x + cos(a) * d, L.y + sin(a) * d * .8, w, w, white ? C.deep : i % 3 ? C.white : C.violet); } }
+  }
+  // slabs of ground torn up all round the edge, leaning outward; when the weight lets go they float off
+  function spires(g, L, front) {
+    if (L.t > L.life * .9 && (round(L.t * 30) & 1)) return;
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * PI * 2 + .12; if ((sin(a) > .1) !== !!front) continue;
+      const up = clamp((L.t - .02 * (i % 3)) / .12, 0, 1), off = clamp((L.t - 1.3) / .6, 0, 1), H = (front ? 12 + 12 * rnd(i) : 24 + 34 * rnd(i)) * (1 - (1 - up) ** 3), W0 = 5 + (i % 3) * 2;
+      const x = L.x + cos(a) * (X.rx + 10 + 26 * off), y = L.y + sin(a) * (X.ry + 7 + 12 * off) - off * off * (30 + 40 * rnd(i + 2)), lean = cos(a) * .45;
+      for (let h = 0; h < H; h += 2) { const v = h / max(1, H), w = max(1, round(W0 * (1 - v * .85))), X0 = x + lean * h + (rnd(i * 13 + round(h / 6)) - .5) * 3; B(g, X0 - w - 2, y - h, w + 2, 1, C.rockD); B(g, X0 - w, y - h, w, 1, C.rock); B(g, X0 - w, y - h, max(1, round(w * .4)), 1, C.rockL); if (L.t < 1.3 && i % 3 === 0 && h < H * .7) B(g, X0 - 2 + (round(h / 4) & 1) * 2, y - h, 1, 1, C.violet); }
+      if (off) for (let j = 4; j < 16; j += 4) B(g, x, y + j, 1, 1, j < 9 ? C.pale : C.violet);
+    }
+  }
+
+  const fading = (L, from) => L.t > from && (round(L.t * 30) & 1);
+  // the sides of the pillar: streaks that run downward, the thick end leading. Half behind the bodies, half in front
+  function pillar(g, L, front) {
+    const k = min(1, L.t / .12), out = clamp((L.t - 1.3) / .35, 0, 1); if (out >= 1) return;
+    const n = front ? 8 : 26;
+    for (let i = 0; i < n; i++) {
+      const a = (i + .5) / n * PI + (front ? 0 : PI); if (front && abs(cos(a)) < .55) continue; // the middle stays open: whoever is pinned there must be seen
+      const x = L.x + cos(a) * X.rx, floor = L.y + sin(a) * X.ry, len = 34 + 40 * rnd(i + 2);
+      for (let j = 0; j < 2; j++) {
+        const u = (L.t * (2.6 + rnd(i)) + rnd(i * 3 + j) + j * .5) % 1, head = floor - SKY + SKY * min(1, u * 1.15) * k, tail = max(floor - SKY + SKY * out, head - len); if (head - tail < 6) continue;
+        const w = (i + j) % 3 === 0 && !front ? 2 : 1, h = head - tail;
+        B(g, x, tail, 1, round(h * .22), C.deep); B(g, x, tail + h * .45, w, round(h * .2), C.violet); B(g, x, head - h * .16, w, max(1, round(h * .08)), C.pale); B(g, x - 2, head - 4, w + 2, 2, front ? C.violet : C.pale); B(g, x, head - 2, w, 1, C.white);
+      }
+    }
+  }
+  // one beat: a great ring falls out of the sky and slams into the circle
+  function hoops(g, L, front) {
+    for (const [at] of X.beats) {
+      const t = L.t - at + .14; if (t < 0 || t > .5) continue;
+      if (t < .14) { const u = (t / .14) ** 2, y = L.y - SKY * (1 - u), grow = .72 + .28 * u, o = front ? { front: 1 } : { back: 1 }; ring(g, L.x, y, X.rx * grow, X.ry * grow, C.white, { ...o, w: 2, h: 1 }); ring(g, L.x, y - 4, X.rx * grow, X.ry * grow, C.violet, { ...o, w: 2 }); ring(g, L.x, y - 10, X.rx * grow, X.ry * grow, C.deep, { ...o, dash: 2 }); }
+      else { const u = (t - .14) / .36, o = front ? { front: 1 } : { back: 1 }; if (u > .6 && (round(t * 30) & 1)) continue; ring(g, L.x, L.y, X.rx * (1 + .42 * u), X.ry * (1 + .42 * u), u < .3 ? C.white : C.violet, { ...o, w: u < .5 ? 2 : 1 }); ring(g, L.x, L.y - 6 * (1 - u), X.rx * (1 + .2 * u), X.ry * (1 + .2 * u), C.pale, { ...o, dash: 3 }); }
+    }
+  }
+  // the ground sinks in two steps and breaks, light in the cracks while the weight is on it
+  function abyss(g, L) {
+    if (L.t > L.life * .82 && (round(L.t * 30) & 1)) return; const grow = min(1, L.t / .1), on = L.t < 1.3;
+    for (const [s, w] of [[1.04, 2], [.7, 2], [.38, 1]]) { const rx = X.rx * s * grow, ry = X.ry * s * grow; ring(g, L.x, L.y, rx, ry, C.rockD, { back: 1, w, h: w }); ring(g, L.x, L.y - 2 * w, rx, ry, C.dustD, { back: 1 }); ring(g, L.x, L.y, rx, ry, C.dust, { front: 1 }); ring(g, L.x, L.y - 2, rx, ry, C.rockD, { front: 1, dash: 3 }); }
+    for (let j = 0; j < 9; j++) {
+      const a = j * .7 + L.sd, l = .85 + rnd(j + L.sd) * .5; let lx = L.x + cos(a) * 6, ly = L.y + sin(a) * 3;
+      for (let s = 1; s <= 8; s++) { const u = s / 8 * l * grow, x = L.x + cos(a) * (6 + X.rx * 1.2 * u) + (rnd(j * 9 + s) - .5) * 9, y = L.y + sin(a) * (3 + X.ry * 1.2 * u) + (rnd(j * 5 + s) - .5) * 5; for (let k = 0; k < 4; k++) { const cx = lx + (x - lx) * k / 4, cy = ly + (y - ly) * k / 4; B(g, cx, cy, s < 4 ? 2 : 1, 1, C.rockD); if (on && s < 4) B(g, cx, cy + 2, 1, 1, (s + round(L.t * 18)) % 4 ? C.violet : C.white); } lx = x; ly = y; }
+    }
+  }
+  function hell(g, L) {
+    spires(g, L, 1); pillar(g, L, 1); hoops(g, L, 1);
+    if (L.t < .2) star(g, L.x, L.y - 4, 60 * (1 - L.t * 3)); // small: a long ray upward would read as a beam
+    // two shockwaves that run far past the circle
+    for (const [late, far, col] of [[0, 2.5, C.white], [.1, 2, C.violet]]) { const u = (L.t - late) / .5; if (u < 0 || u > 1) continue; const e = 1 - (1 - u) ** 2, m = 1 + (far - 1) * e; if (u > .6 && (round(L.t * 30) & 1)) continue; ring(g, L.x, L.y, X.rx * m, X.ry * m, col, { w: u < .4 ? 3 : u < .7 ? 2 : 1, n: 220 }); ring(g, L.x, L.y - 5, X.rx * m * .93, X.ry * m * .93, C.pale, { dash: 3, n: 200 }); }
+    if (L.t > .1 && L.t < .42) for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2 + rnd(i), u = (L.t - .1) / .32, d0 = X.rx * (1 + 1.2 * u), len = 18 + 30 * rnd(i + 2); for (let d = d0; d < d0 + len * (1 - u); d += 4) B(g, L.x + cos(a) * d, L.y + sin(a) * d * .58, 2, 1, d - d0 < len * .4 ? C.white : C.violet); }
+    // boulders circle the circle
+    if (L.t > .1 && L.t < 1.5) for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + L.t * 5, sn = sin(a), h = 62 + 26 * sin(L.t * 3 + i * 2); if (sn > .3) continue; pebble(g, L.x + cos(a) * X.rx * 1.08, L.y + sn * X.ry * 1.08 - h, i % 3 === 0 ? 4 : 2); }
+    for (let b = 0; b < X.beats.length; b++) {
+      const t = L.t - X.beats[b][0]; if (t < 0 || t > .34) continue; const k = t / .34, s = k < .35 ? 4 : k < .65 ? 3 : k < .85 ? 2 : 1;
+      for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2 + b, R = .9 + .45 * k, x = L.x + cos(a) * X.rx * R, y = L.y + sin(a) * X.ry * R; B(g, x - s, y - s + 2, s, s, C.dustD); B(g, x - s, y - s, s, max(1, s - 1), C.dust); }
+      for (let i = 0; i < 16; i++) { const a = i * .393 + b * .4 + L.sd, R = 1.02 + .4 * k, h = sin(k * PI) * (16 + 30 * rnd(i + b)); pebble(g, L.x + cos(a) * X.rx * R, L.y + sin(a) * X.ry * R - h, i % 4 === 0 ? 4 : i % 2 ? 2 : 1); }
+    }
+    // lightning runs round the rim
+    if (L.t < 1.3) { const beat = round(L.t * 14); for (let i = 0; i < 2; i++) { const a = PI * (1 + rnd(beat + i * 7)), b = a + .5 + rnd(beat + i) * .5; bolt(g, L.x + cos(a) * X.rx, L.y + sin(a) * X.ry - 2, L.x + cos(b) * X.rx * 1.08, L.y + sin(b) * X.ry * 1.08 - 6 - 20 * rnd(beat + i + 4), beat * 13 + i); } }
+    // it lets go: the broken ground jumps up once
+    if (L.t > 1.3 && L.t < 1.85) { const u = (L.t - 1.3) / .55; if (!(u > .75 && (round(L.t * 30) & 1))) for (let i = 0; i < 20; i++) { const a = i / 20 * PI * 2 + .2, R = .3 + .75 * rnd(i), h = sin(u * PI) * (10 + 34 * rnd(i + 3)); pebble(g, L.x + cos(a) * X.rx * R, L.y + sin(a) * X.ry * R - h, i % 5 === 0 ? 3 : i % 2 ? 2 : 1); } }
+  }
+
+  // --- C, Meteor ---
+  const FIRE = ['#fff6ff', '#ffd35a', '#ff7a3a', '#d0407a', '#6a2aa8'], SMOKE = ['#2e1a54', '#4c3478', '#76609c']; // a fire from outside the world: gold at the heart, purple at the edge
+  // the mark on the ground: it closes in and beats faster as the rock comes
+  function mark9(g, x, y, k, t) {
+    const beat = round(t * (8 + 14 * k)) & 1;
+    ring(g, x, y, M9.rx, M9.ry, beat ? FIRE[1] : FIRE[3], { w: 2, h: 1, n: 260 }); ring(g, x, y, M9.rx * M9.core, M9.ry * M9.core, C.violet, { turn: t * 2, dash: 3 });
+    const c = 1.6 - ((t * 1.8) % 1) * .9; ring(g, x, y, M9.rx * c, M9.ry * c, C.pale, { dash: 2 });
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; for (let j = 0; j < 9; j++) { const r = .98 - j * .035 - .2 * ((t * 2.5) % 1); B(g, x + cos(a) * M9.rx * r, y + sin(a) * M9.ry * r, 2, 1, j < 3 ? FIRE[1] : FIRE[3]); } }
+    disc(g, x, y, 4 + 4 * beat, FIRE[2], 0);
+  }
+  function call(g, q) { // while the hand is up
+    const [x, y] = q.c, k = clamp(q.u / .9, 0, 1); mark9(g, x, y, k * .3, q.u * M9.wu);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, u = clamp((k - rnd(i) * .4) / .6, 0, 1); if (!u) continue; pebble(g, x + cos(a) * M9.rx * (.3 + .7 * rnd(i + 2)), y + sin(a) * M9.ry * (.3 + .7 * rnd(i + 3)) - u * (8 + 26 * rnd(i + 5)), i % 4 === 0 ? 2 : 1); }
+  }
+  // where the rock is: it comes in from high up, on the side behind the pirate, faster and faster
+  const rockAt = (L, k) => { const side = cos(L.a) < 0 ? 1 : -1, u = 1 - k ** 1.7; return [L.x + side * 260 * u, L.y - 24 - 390 * u, side]; };
+  function boulder(g, x, y, R, spin) {
+    const edge = (a) => R * (1 + .16 * sin(a * 3 + spin) + .09 * sin(a * 7 - spin * 2));
+    for (let j = -R - 6; j <= R + 6; j += 2) for (let i = -R - 6; i <= R + 6; i += 2) {
+      const d = hypot(i, j), a = Math.atan2(j, i), e = edge(a); if (d > e) continue;
+      const lit = (i + j) / R, crack = abs(sin(a * 4 + spin * 1.3 + d * .11)) < .13 && d > R * .25;
+      B(g, x + i, y + j, 1, 1, d > e - 4 ? (lit > 0 ? FIRE[2] : FIRE[4]) : crack ? (d > R * .7 ? FIRE[0] : d > R * .45 ? '#d8a0ff' : C.violet) : lit < -.55 ? '#b49ab8' : lit < .25 ? '#7a6280' : '#3e2c52');
+    }
+  }
+  function descend(g, L) {
+    const k = L.t / M9.fall; if (k >= 1) return; const [x, y, side] = rockAt(L, k), R = 40 + 40 * k, beat = round(L.t * 30);
+    // the fire it drags behind: thick and white at the rock, red and smoke far away
+    const [px, py] = rockAt(L, max(0, k - .22)), dx = px - x, dy = py - y, len = hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, tail = 130 + 250 * k;
+    // a halo of bent space round the rock, and the tears it left in the sky
+    for (let i = 0; i < 3; i++) { const r = R * (1.35 + .22 * i + .06 * sin(beat + i)); ring(g, x, y, r, r, i ? C.violet : C.pale, { turn: L.t * (i & 1 ? -3 : 3), dash: 2 + i }); }
+    for (let i = 0; i < 4; i++) { const v = .25 + .24 * i, X0 = x + ux * v * tail, Y0 = y + uy * v * tail, s2 = i & 1 ? 1 : -1; if ((beat + i) % 4) bolt(g, X0, Y0, X0 - uy * s2 * (R + 30 + 30 * rnd(i + beat)) + ux * 30, Y0 + ux * s2 * (R + 30 + 30 * rnd(i + beat)) + uy * 30, beat * 5 + i * 13); }
+    // ragged tongues, not rings: every flame is small and jumps every frame, the hottest colours last
+    for (const [from, to, col, wide] of [[.5, 1.25, SMOKE[1], 1.5], [.4, 1.05, FIRE[4], 1.35], [.22, .82, FIRE[3], 1.1], [.08, .6, FIRE[2], .9], [0, .36, FIRE[1], .7], [0, .16, FIRE[0], .5]]) {
+      for (let i = 0; i < 34; i++) { const v = from + (to - from) * rnd(i * 7 + beat + wide * 10), off = (rnd(i * 3 + beat * 2 + wide * 30) - .5) * R * wide * 1.7 * (1 - v * .45), X = x + ux * v * tail - uy * off, Y = y + uy * v * tail + ux * off; disc(g, X, Y, round(R * wide * (.34 - .18 * min(1, v)) * (.6 + .8 * rnd(i + beat))), col, v > .9); }
+    }
+    for (let i = 0; i < 14; i++) { const v = (rnd(i) + L.t * 2.5) % 1, off = (rnd(i + 4) - .5) * R * 2.6; pebble(g, x + ux * v * tail - uy * off, y + uy * v * tail + ux * off, i % 3 ? 1 : 2); }
+    boulder(g, x, y, round(R), L.t * 7);
+    // the air burns in front of it
+    for (let i = 0; i < 22; i++) { const a = Math.atan2(-uy, -ux) + (i / 21 - .5) * 2.4, r = R * (1.02 + .2 * rnd(i + beat)), c = abs(i / 21 - .5); disc(g, x + cos(a) * r, y + sin(a) * r, round(R * (.2 - .22 * c) * (.6 + .7 * rnd(i + beat * 3))), c < .16 ? FIRE[0] : c < .32 ? FIRE[1] : FIRE[2]); }
+    for (let i = 0; i < 6; i++) { const a = rnd(beat + i) * PI * 2; bolt(g, x + cos(a) * R * .8, y + sin(a) * R * .8, x + cos(a) * (R + 50), y + sin(a) * (R + 50), beat * 9 + i); }
+    // pieces of it in orbit
+    for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2 + L.t * 6, X0 = x + cos(a) * R * 1.55, Y0 = y + sin(a) * R * .5 + cos(a) * R * .4; pebble(g, X0, Y0, i % 3 === 0 ? 4 : 2); }
+  }
+  // under it the ground knows: a purple shadow grows, cracks open, everything loose floats up
+  function dread(g, L) {
+    const k = L.t / M9.fall; if (k >= 1) return;
+    disc2(g, L.x, L.y, M9.rx * (.25 + .75 * k), M9.ry * (.25 + .75 * k), C.deep);
+    for (let j = 0; j < 9; j++) { const a = j * .7 + L.sd; for (let n = 1; n <= round(8 * k); n++) { const u = n / 9; B(g, L.x + cos(a) * M9.rx * u + (rnd(j * 9 + n) - .5) * 10, L.y + sin(a) * M9.ry * u + (rnd(j + n * 3) - .5) * 6, 2, 1, (n + round(L.t * 20)) % 4 ? C.violet : C.white); } }
+    for (let i = 0; i < 34; i++) { const a = i * 2.4 + L.sd, r = .25 + 1.2 * rnd(i), up = clamp(k * 1.6 - rnd(i + 1) * .6, 0, 1), h = up * up * (20 + 90 * rnd(i + 2)); if (!up) continue; const X0 = L.x + cos(a) * M9.rx * r, Y0 = L.y + sin(a) * M9.ry * r; pebble(g, X0, Y0 - h, i % 6 === 0 ? 4 : i % 2 ? 2 : 1); for (let n = 6; n < min(h, 20); n += 4) B(g, X0, Y0 - h + n, 1, 1, n < 12 ? C.pale : C.violet); }
+  }
+  // a dithered oval
+  function disc2(g, x, y, rx, ry, col) { for (let j = -round(ry / 2) * 2; j <= ry; j += 2) { const w = round(rx * Math.sqrt(max(0, 1 - (j / (ry + 1)) ** 2)) / 2) * 2; for (let i = -w; i < w; i += 4) B(g, x + i + (j & 2), y + j, 1, 1, col); } }
+  // a rain of small ones round the great one (only to be seen)
+  function shower(g, L) {
+    for (let i = 0; i < 11; i++) {
+      const at = .15 + i * .1, a = i * 2.4 + L.sd, x = L.x + cos(a) * M9.rx * (1.35 + .6 * rnd(i)), y = L.y + sin(a) * M9.ry * (1.35 + .6 * rnd(i)), t = L.t - at, side = cos(L.a) < 0 ? 1 : -1;
+      if (t >= 0 && t < .34) { const u = 1 - t / .34, X0 = x + side * 130 * u, Y0 = y - 200 * u; for (let n = 9; n >= 1; n--) disc(g, X0 + side * n * 5, Y0 - n * 8, max(2, 8 - n), FIRE[min(4, 1 + (n >> 1))], n > 6); disc(g, X0, Y0, 7, '#3e2c52'); disc(g, X0 - side * 2, Y0 + 3, 4, FIRE[1]); }
+      else if (t >= .34 && t < .7) { const u = (t - .34) / .36; if (u < .35) star(g, x, y - 6, 26 * (1 - u)); ring(g, x, y, 8 + 30 * u, 4 + 15 * u, u < .4 ? C.white : C.violet, { w: u < .5 ? 2 : 1 }); for (let n = 0; n < 6; n++) pebble(g, x + cos(n) * 26 * u, y + sin(n) * 12 * u - sin(u * PI) * 22, 2); }
+    }
+  }
+
+  // the ground after: a bowl with fire in its cracks
+  function hole(g, L) {
+    const t = L.t - M9.fall; if (t < 0 || (L.t > L.life * .85 && (round(L.t * 30) & 1))) return;
+    for (const [s, w] of [[.86, 3], [.6, 2], [.34, 1]]) { const rx = M9.rx * s, ry = M9.ry * s; ring(g, L.x, L.y, rx, ry, C.rockD, { back: 1, w, h: w }); ring(g, L.x, L.y - 2 * w, rx, ry, C.dustD, { back: 1 }); ring(g, L.x, L.y, rx, ry, C.dust, { front: 1, w: 2, h: 1 }); ring(g, L.x, L.y - 2, rx, ry, C.rockD, { front: 1, dash: 3 }); }
+    for (let j = 0; j < 11; j++) { const a = j * .571 + L.sd, l = .8 + rnd(j + L.sd) * .6; let lx = L.x, ly = L.y; for (let n = 1; n <= 9; n++) { const u = n / 9 * l, X = L.x + cos(a) * M9.rx * 1.15 * u + (rnd(j * 9 + n) - .5) * 10, Y = L.y + sin(a) * M9.ry * 1.15 * u + (rnd(j * 5 + n) - .5) * 6; for (let q = 0; q < 4; q++) { const cx = lx + (X - lx) * q / 4, cy = ly + (Y - ly) * q / 4; B(g, cx, cy, n < 5 ? 2 : 1, 1, C.rockD); if (t < 1.3 && n < 6) B(g, cx, cy + 2, 1, 1, t < .5 ? FIRE[(n + round(t * 20)) % 3] : C.violet); } lx = X; ly = Y; } }
+    if (t < 1.5) { const beat = round(L.t * 14); for (let i = 0; i < 4; i++) { const a = rnd(beat + i * 7) * PI * 2, b = a + .4 + rnd(beat + i) * .5; bolt(g, L.x + cos(a) * M9.rx * .8, L.y + sin(a) * M9.ry * .8, L.x + cos(b) * M9.rx, L.y + sin(b) * M9.ry - 10 - 26 * rnd(beat + i + 4), beat * 13 + i); } }
+  }
+  // a filled burst with sharp points, scanned in big pixels · hole eats it from the middle · free hangs in the air, else its foot is on the ground
+  function burstShape(g, x, y, R, n, col, seed, hole, free) {
+    const P = [];
+    for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * PI * 2 + rnd(seed) * .5, r = R * (i & 1 ? .56 + .16 * rnd(seed + i) : .86 + .4 * rnd(seed * 3 + i)); P.push([x + cos(a) * r, y + sin(a) * r * (free ? .72 : sin(a) < 0 ? .95 : .46)]); }
+    let top = 1e9, bot = -1e9; for (const p of P) { top = min(top, p[1]); bot = max(bot, p[1]); }
+    const in2 = R * hole * .8;
+    for (let j = round(top / 2) * 2; j <= bot; j += 2) {
+      const X = [];
+      for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length]; if ((ay <= j + 1) !== (by <= j + 1)) X.push(ax + (bx - ax) * (j + 1 - ay) / (by - ay)); }
+      X.sort((a, b) => a - b);
+      const dy = (j - y) / .72, cut = abs(dy) < in2 ? Math.sqrt(in2 * in2 - dy * dy) : 0;
+      for (let i = 0; i + 1 < X.length; i += 2) for (const [a, b] of cut ? [[X[i], min(X[i + 1], x - cut)], [max(X[i], x + cut), X[i + 1]]] : [[X[i], X[i + 1]]]) if (b - a >= 2) B(g, a, j, round((b - a) / 2), 1, col);
+    }
+  }
+
+  // the explosion
+  function blast(g, L) {
+    const t = L.t - M9.fall; if (t < 0) return; const beat = round(L.t * 30);
+    // first burst: a ragged crown of fire, tall above the ground and squat below it
+    if (t < .34) {
+      const u = t / .34, R = M9.rx * 1.35 * (.45 + .55 * (1 - (1 - min(1, u * 2)) ** 3));
+      for (const [k, col, n] of [[1.12, FIRE[4], 17], [.92, FIRE[3], 15], [.72, FIRE[2], 13], [.5, FIRE[1], 11], [.3, FIRE[0], 9]]) burstShape(g, L.x, L.y, R * k, n, col, beat + n, u > .7 ? (u - .7) * 2.6 : 0);
+    }
+    // then gravity takes the fire back: it is dragged into a black heart, smaller and heavier
+    if (t >= .24 && t < .66) {
+      const u = clamp((t - .24) / .4, 0, 1), y = L.y - 34 - 14 * sin(u * PI), core = round(16 + 20 * sin(min(1, u * 1.5) * PI / 2) - 26 * clamp((u - .8) / .2, 0, 1));
+      for (let i = 0; i < 46; i++) { const a = i * 2.4 + u * 2.6, v = (rnd(i) + u * 2.2) % 1, far = (1 - v) * (M9.rx * 1.7) + core, len = 12 + 36 * v; for (let d = 0; d < len; d += 3) { const r = far + d, w = a + r * .012; B(g, L.x + cos(w) * r, y + sin(w) * r * .66, d < len * .3 ? 2 : 1, d < len * .3 ? 2 : 1, d < len * .25 ? FIRE[0] : d < len * .55 ? FIRE[1 + i % 3] : C.violet); } }
+      burstShape(g, L.x, y, core * 2.1, 14, FIRE[3], beat, 0, 1); burstShape(g, L.x, y, core * 1.6, 12, FIRE[1], beat + 3, 0, 1);
+      disc(g, L.x, y, core + 5, C.white); disc(g, L.x, y, core + 2, C.violet); disc(g, L.x, y, core, '#12061f'); disc(g, L.x - core * .2, y - core * .2, round(core * .45), '#2a0e48');
+      for (let i = 0; i < 6; i++) { const a = rnd(beat + i) * PI * 2, r = core + 24 + 40 * rnd(beat + i + 2); bolt(g, L.x + cos(a) * core, y + sin(a) * core, L.x + cos(a) * r, y + sin(a) * r * .8, beat * 11 + i); }
+    }
+    // and lets go of all of it at once
+    if (t >= .64 && t < 1.15) {
+      const u = (t - .64) / .51, R = M9.rx * (.5 + 1.5 * (1 - (1 - u) ** 3)), y = L.y - 30;
+      burstShape(g, L.x, y, R, 22, FIRE[4], beat, u * 1.05, 1); burstShape(g, L.x, y, R * .78, 18, FIRE[3], beat + 5, u * 1.2, 1); if (u < .6) burstShape(g, L.x, y, R * .55, 14, FIRE[1], beat + 9, u * 1.5, 1); if (u < .35) burstShape(g, L.x, y, R * .36, 10, FIRE[0], beat + 2, 0, 1);
+      // splinters of white hot stone, long and pointed
+      for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2 + rnd(i + 3) * .3, d0 = 24 + (150 + 110 * rnd(i)) * (1 - (1 - u) ** 2), len = (18 + 26 * rnd(i + 1)) * (1 - u); for (let d = 0; d < len; d += 2) { const v = d / len, w = max(1, round(3 * sin(v * PI))); B(g, L.x + cos(a) * (d0 + d) - w, y + sin(a) * (d0 + d) * .7 - w, w, w, v > .6 ? C.white : v > .3 ? FIRE[1] : i % 2 ? C.violet : FIRE[3]); } }
+      if (u < .3) star(g, L.x, y, 190 * (1 - u * 2));
+    }
+    // the nova: lines of light thrown to the edges of the world
+    if (t < .55) for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2 + rnd(i) * .2, u = t / .55, d0 = 40 + 320 * (1 - (1 - u) ** 2), len = (40 + 70 * rnd(i + 2)) * (1 - u); for (let d = d0; d < d0 + len; d += 4) B(g, L.x + cos(a) * d, L.y + sin(a) * d * .62, d - d0 < len * .35 ? 2 : 1, 1, d - d0 < len * .35 ? C.white : i % 2 ? C.violet : FIRE[3]); }
+    for (const [late, far, col] of [[0, 3.6, C.white], [.08, 2.9, C.violet], [.16, 2.2, FIRE[1]], [.64, 3.9, C.white], [.7, 3, C.violet], [.78, 2.1, FIRE[1]]]) { const u = (t - late) / .6; if (u < 0 || u > 1 || (u > .6 && beat & 1)) continue; const m = .5 + (far - .5) * (1 - (1 - u) ** 2); ring(g, L.x, L.y, M9.rx * m, M9.ry * m, col, { w: u < .4 ? 4 : u < .7 ? 2 : 1, n: 420 }); }
+    // the rock in pieces: thrown in arcs, burning, bouncing once, lying still
+    for (let i = 0; i < 48; i++) {
+      const a = i * 2.4 + L.sd, far = M9.rx * (.35 + 1.7 * rnd(i + 2)), dur = .6 + .45 * rnd(i + 3), u = min(1, t / dur), h = sin(u * PI) * (30 + 110 * rnd(i + 5)) + (u >= 1 && t < dur + .22 ? sin((t - dur) / .22 * PI) * 10 : 0);
+      if (L.t > L.life * .8 && (beat + i) & 1) continue;
+      const x = L.x + cos(a) * far * (1 - (1 - u) ** 1.6), y = L.y + sin(a) * far * .56 * (1 - (1 - u) ** 1.6) - h, sz = i % 7 === 0 ? 8 : i % 3 === 0 ? 5 : 2;
+      if (u < .8 && i % 2 === 0) for (let j = 1; j < 5; j++) { const U = max(0, u - j * .045), X = L.x + cos(a) * far * (1 - (1 - U) ** 1.6), Y = L.y + sin(a) * far * .56 * (1 - (1 - U) ** 1.6) - sin(U * PI) * (30 + 110 * rnd(i + 5)); B(g, X, Y, max(1, 3 - j), max(1, 3 - j), FIRE[min(4, j)]); }
+      pebble(g, x, y, sz);
+    }
+    // embers that hang in the air
+    if (t > .15 && t < 2) for (let i = 0; i < 60; i++) { if ((beat + i) % 3 === 0) continue; const x = L.x + (rnd(i) - .5) * M9.rx * 2.2, y = L.y + (rnd(i + 1) - .5) * M9.ry * 1.6 - t * (16 + 40 * rnd(i + 2)); B(g, x, y, i % 5 ? 1 : 2, i % 5 ? 1 : 2, i % 2 ? FIRE[1 + i % 3] : i % 4 ? C.violet : C.white); }
+  }
+
   // every pirate who is in the middle of this blow, mine and the friends'
   const moment = (m, t) => (t < m.wu ? t / m.wu : t < m.wu + m.act ? 1 + (t - m.wu) / m.act : min(3, 2 + (t - m.wu - m.act) / m.rec));
   function blows(W) {
     const L = [];
-    for (const p of [W.player, ...W.mates.values()]) { const m = p.state === 'attack' && p.move; const n = m && /^cast:zs_(m[1-4]|h|z|zp)$/.exec(m.clip); if (!n || p.away) continue; const k = { h: 5, z: 6, zp: 7 }[n[1]] || +n[1][1]; L.push({ p, n: k, x: p.x, y: p.y, face: p.face, u: moment(m, p.t), d: k === 4 ? 52 : k === 5 ? 34 : k > 5 ? 0 : 26 }); }
+    for (const p of [W.player, ...W.mates.values()]) { const m = p.state === 'attack' && p.move; const n = m && /^cast:zs_(m[1-4]|h|z|zp|x|c)$/.exec(m.clip); if (!n || p.away) continue; const k = { h: 5, z: 6, zp: 7, x: 8, c: 9 }[n[1]] || +n[1][1]; L.push({ p, n: k, c: k >= 8 ? centre(p) : null, x: p.x, y: p.y, face: p.face, u: moment(m, p.t), d: k === 4 ? 52 : k === 5 ? 34 : k > 5 ? 0 : 26 }); }
     return L;
   }
   function world(W, dt) {
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
+    root(W, dt); press(W, dt); falling(W, dt);
+    for (const L of LAND) if (L.n === 9 && !L.boom && L.t >= M9.fall) { L.boom = 1; L.born = performance.now(); if (hypot(L.x - W.player.x, L.y - W.player.y) < 340) { W.noise(1, .3, 90); W.noise(.4, .22, 900); W.noise(.15, .2, 4000); W.tone(40, 1.3, 'sine', .28, -14); W.tone(90, .6, 'sawtooth', .09, -60); W.shake(12); W.noise(1.6, .16, 60); if (L.mine) W.freeze(.1); } }
+    for (const L of LAND) if (L.n === 9 && !L.again && L.t >= M9.fall + .64) { L.again = 1; if (hypot(L.x - W.player.x, L.y - W.player.y) < 340) { W.noise(.6, .24, 140); W.noise(.3, .14, 2600); W.tone(46, .8, 'sine', .22, -20); W.shake(9); } } // the second burst
+    for (const L of LAND) if (L.n === 9 && !L.boom && hypot(L.x - W.player.x, L.y - W.player.y) < 340) W.shake(1 + round(3 * L.t / M9.fall)); // the ground trembles more the nearer it is
+    for (const L of LAND) if (L.n === 8) { const b = X.beats.filter(([at]) => L.t >= at).length; if (b > (L.beat || 1) && hypot(L.x - W.player.x, L.y - W.player.y) < 320) { W.noise(.35, .24, 160); W.noise(.15, .12, 2400); W.tone(52, .45, 'sine', .22, -26); W.shake(5); } L.beat = max(1, b); }
     const now = new Set();
-    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, life: q.n >= 4 ? 1.3 : LIFE, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n >= 6) { W.noise(.18, .14, 3200); W.tone(q.n === 6 ? 900 : 300, .25, 'sawtooth', .05, q.n === 6 ? -700 : 900); W.noise(.4, .16, q.n === 6 ? 900 : 500); W.tone(q.n === 6 ? 180 : 60, .35, 'sine', .18, q.n === 6 ? -110 : 140); W.tone(330, .2, 'square', .04, q.n === 6 ? -200 : 200); } else if (q.n === 5) { W.noise(.4, .12, 700); W.tone(70, .45, 'sine', .18, 120); W.tone(220, .5, 'triangle', .06, 260); } else if (q.n === 4) { W.noise(.45, .2, 110); W.noise(.25, .12, 900); W.tone(64, .5, 'sine', .22, -40); W.tone(120, .18, 'square', .05, -80); } else if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(q.n === 4 || q.n >= 6 ? 6 : q.n === 5 ? 4 : 2); if (q.n >= 6 && q.p === W.player) W.freeze(.07); } } }
+    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = q.c || spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, born: performance.now(), mine: q.p === W.player, life: q.n === 9 ? 3.6 : q.n === 8 ? 1.9 : q.n >= 4 ? 1.3 : LIFE, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n === 9) { W.noise(M9.fall, .1, 500); W.tone(420, M9.fall, 'sawtooth', .05, -330); } else if (q.n === 8) { W.noise(.6, .24, 120); W.noise(.3, .14, 1600); W.tone(48, 1.2, 'sine', .24, -20); W.tone(96, .7, 'sawtooth', .06, -60); W.freeze(q.p === W.player ? .07 : 0); W.noise(.12, .2, 4200); } else if (q.n >= 6) { W.noise(.18, .14, 3200); W.tone(q.n === 6 ? 900 : 300, .25, 'sawtooth', .05, q.n === 6 ? -700 : 900); W.noise(.4, .16, q.n === 6 ? 900 : 500); W.tone(q.n === 6 ? 180 : 60, .35, 'sine', .18, q.n === 6 ? -110 : 140); W.tone(330, .2, 'square', .04, q.n === 6 ? -200 : 200); } else if (q.n === 5) { W.noise(.4, .12, 700); W.tone(70, .45, 'sine', .18, 120); W.tone(220, .5, 'triangle', .06, 260); } else if (q.n === 4) { W.noise(.45, .2, 110); W.noise(.25, .12, 900); W.tone(64, .5, 'sine', .22, -40); W.tone(120, .18, 'square', .05, -80); } else if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(q.n === 9 ? 1 : q.n === 8 ? 9 : q.n === 4 || q.n >= 6 ? 6 : q.n === 5 ? 4 : 2); if (q.n >= 6 && q.n < 8 && q.p === W.player) W.freeze(.07); } } }
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.zsLanded = 0;
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   const under = (g, now, W) => {
-    const up = W.enemies().filter((e) => e.alive && e.marks && e.marks.zs_lift);
-    if (LAND.length || up.length) paint(g, (P) => {
-      for (const L of LAND) { [dent, furrows, furrows, crater, hollow, trench, trench][L.n - 1](P, L); if (L.n === 4) rubble(P, L); if (L.n === 5) updraft(P, L); }
+    const up = W.enemies().filter((e) => e.alive && e.marks && e.marks.zs_lift), flats = W.enemies().some((e) => e.alive && e.marks && e.marks.zs_pinned);
+    night(g, W, dusk(W));
+    const still = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'zushi' && rooted(p));
+    if (still.length) paint(g, (P) => { for (const p of still) anchor(P, p); });
+    for (const L of LAND) if (L.n === 8 || L.boom) impact(g, W, L);
+    if (LAND.length || up.length || flats) paint(g, (P) => {
+      for (const L of LAND) { [dent, furrows, furrows, crater, hollow, trench, trench, abyss, hole][L.n - 1](P, L); if (L.n === 9 && !L.boom) { dread(P, L); mark9(P, L.x, L.y, L.t / M9.fall, M9.wu + L.t); } if (L.n === 8) { spires(P, L, 0); pillar(P, L, 0); hoops(P, L, 0); } if (L.n === 4) rubble(P, L); if (L.n === 5) updraft(P, L); }
+      for (const e of W.enemies()) if (e.alive && e.marks && e.marks.zs_pinned) { for (const [k, c] of [[1, C.deep], [.72, C.violet]]) for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2; B(P, e.x + cos(a) * 22 * k, e.y + sin(a) * 9 * k, 2, 1, c); } }
       for (const e of up) { const q = liftAt(e, e.marks.zs_lift); if (q.u < .84) for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2 + q.t * 2; if (i % 4 !== 3) B(P, e.x + cos(a) * 15, e.y + sin(a) * 7, 1, 1, i % 4 ? C.violet : C.pale); } } // the ring of ground that has let go of them
     });
   };
-  const over = (g, now, W) => { const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave][l.n - 1]?.(P, l); for (const q of L) { if (q.u < .85) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1)][q.n - 1](P, q); if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
-  const reset = () => {}, leave = () => { LAND.length = 0; };
+  const over = (g, now, W) => { const pr = W.enemies().filter((e) => e.alive && now - (e.zsPrey || -1e9) < 360); if (pr.length) paint(g, (P) => { for (const e of pr) prey(P, e, now); }); if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
+  const reset = () => { FIELDS.length = 0; METEORS.length = 0; }, leave = () => { LAND.length = 0; reset(); };
 
   K.add({
     id: 'zushi',
-    fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Your blows carry weight.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.', off: true,
-      // Z, X and C come one at a time
-      moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi', knock: 1 })] },
+    fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Whoever your gravity holds takes 12% more from you. Stand still and you are rooted: 10% less damage, harder to stagger and to push.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.',
+      moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi_z', knock: 1 }),
+        K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi_x', knock: 1 }),
+        K.move('Meteor', 'The ground is marked, and a burning rock as wide as a house comes down on the mark. Whoever is under it is thrown.', 'zs_c', 560, [M9.wu, M9.act, M9.rec], 46, 150, 22, { parts: 'zs_meteor', icon: 'fruit_zushi_c', knock: 1 })] },
     casts: {
       // M1, first hit, eight drawings: draw back, weightless at the top, over, contact as the wind-up ends, driven down, held there, settle, stance
       zs_m1: [[0, {}], [.35, { r: [0, 0], l: [3, 5], ang: -40, lean: -1, crouch: 2, wide: 2 }], [.68, { r: [-3, -10], l: [7, 0], ang: -120, lean: -3, crouch: 0, wide: 2, hop: 3 }], [.86, { r: [6, -7], l: [4, 3], ang: -65, lean: 1, crouch: 1, wide: 3, hop: 1 }], [1, { r: [12, 2], l: [-3, 5], ang: 15, lean: 5, crouch: 4, wide: 5 }], [1.3, { r: [9, 10], l: [-5, 4], ang: 68, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [8, 10], l: [-4, 5], ang: 72, lean: 4, crouch: 4, wide: 4 }], [3, {}]],
@@ -485,13 +816,25 @@
       // Z, the pull, eight drawings: (already drawing back) reach out, reach far, hold on, strain, haul it home as the wind-up ends, lean back, held, stance
       zs_zp: [[0, {}], [.3, { r: [6, 1], l: [3, 3], ang: 0, lean: 2, crouch: 3, wide: 4 }], [.55, { r: [13, -1], l: [6, 1], ang: -4, lean: 5, crouch: 4, wide: 6 }], [.82, { r: [14, -2], l: [9, 0], ang: -8, lean: 6, crouch: 6, wide: 7 }], [1, { r: [-4, 3], l: [-1, 2], ang: -30, lean: -6, crouch: 6, wide: 7 }], [1.3, { r: [-9, 2], l: [-4, 2], ang: -48, lean: -8, crouch: 5, wide: 7 }], [2.35, { r: [-8, 3], l: [-3, 3], ang: -52, lean: -5, crouch: 4, wide: 5 }], [3, {}]],
 
+      // X, eight drawings: gather, both hands rise, held high off the ground, coming down, driven at the ground as the wind-up ends, leaning the whole weight on it, held, stance
+      zs_x: [[0, {}], [.3, { r: [4, 1], l: [5, 2], ang: -65, lean: -1, crouch: 4, wide: 4 }], [.62, { r: [1, -12], l: [3, -11], ang: -92, lean: -3, crouch: 0, wide: 4, hop: 5 }], [.86, { r: [6, -9], l: [6, -8], ang: -40, lean: 0, crouch: 1, wide: 5, hop: 3 }], [1, { r: [13, 4], l: [9, 4], ang: 45, lean: 6, crouch: 5, wide: 8 }], [1.35, { r: [12, 9], l: [9, 9], ang: 75, lean: 7, crouch: 9, wide: 8 }], [2.45, { r: [12, 8], l: [9, 8], ang: 72, lean: 6, crouch: 8, wide: 7 }], [3, {}]],
+
+      // C, eight drawings: look up, the hand rises, high over the head, held on tiptoe calling, starts down, points at the mark as the wind-up ends, held, stance
+      zs_c: [[0, {}], [.28, { r: [3, -4], l: [3, 4], ang: -70, lean: -1, crouch: 2, wide: 3 }], [.55, { r: [2, -13], l: [-3, 4], ang: -90, lean: -3, crouch: 0, wide: 4, hop: 2 }], [.82, { r: [0, -14], l: [-4, 3], ang: -100, lean: -4, crouch: 0, wide: 5, hop: 4 }], [1, { r: [13, -1], l: [-5, 4], ang: -5, lean: 5, crouch: 3, wide: 6 }], [1.35, { r: [14, 3], l: [-6, 4], ang: 20, lean: 6, crouch: 4, wide: 6 }], [2.4, { r: [12, 3], l: [-5, 4], ang: 20, lean: 4, crouch: 3, wide: 5 }], [3, {}]],
+
       // Gravity Lift, eight drawings: down, lower, all the way down behind, coming under, up through them as the wind-up ends, high above the head, held, stance
       zs_h: [[0, {}], [.35, { r: [-2, 6], l: [4, 5], ang: 120, lean: 0, crouch: 4, wide: 4 }], [.68, { r: [-7, 8], l: [7, 4], ang: 152, lean: 1, crouch: 7, wide: 6 }], [.86, { r: [3, 10], l: [4, 5], ang: 80, lean: 4, crouch: 7, wide: 6 }], [1, { r: [12, -1], l: [-3, 4], ang: -30, lean: 2, crouch: 2, wide: 5 }], [1.3, { r: [5, -12], l: [3, -9], ang: -95, lean: -3, crouch: 0, wide: 4, hop: 4 }], [2.35, { r: [4, -11], l: [2, -8], ang: -100, lean: -2, crouch: 0, wide: 4, hop: 1 }], [3, {}]],
 
       zs_m4: [[0, {}], [.3, { r: [4, 2], l: [6, 3], ang: -50, lean: -1, crouch: 4, wide: 3 }], [.62, { r: [0, -11], l: [3, -10], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 7 }], [.85, { r: [3, -10], l: [5, -9], ang: -70, lean: -1, crouch: 0, wide: 4, hop: 5 }], [1, { r: [10, 8], l: [8, 8], ang: 45, lean: 6, crouch: 6, wide: 7 }], [1.35, { r: [8, 12], l: [6, 12], ang: 80, lean: 7, crouch: 8, wide: 7 }], [2.4, { r: [7, 11], l: [5, 11], ang: 78, lean: 5, crouch: 6, wide: 6 }], [3, {}]],
     },
-    status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut } },
-    run: { 'cast:zs_z': blade, 'cast:zs_zp': blade }, cast: () => true, sound: () => true,
-    attack, hit, world, under, over, reset, leave, style: 'Gravity', icons: { fruit_zushi: window.PX && window.PX.ICONS.fruit },
+    status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut }, zs_pinned: { hold: true, max: 2, slow: .45, shape: pinned, draw: held }, zs_heavy: { slow: .45, shape: heavied, draw: weighed }, zs_blasted: { hold: true, max: 2, slow: .5, shape: blasted, tick: slid(1) } },
+    run: { 'cast:zs_z': blade, 'cast:zs_zp': blade, 'cast:zs_x': tabi, 'cast:zs_c': meteor }, cast: () => true, sound: () => true,
+    attack, hit, deal, hurt, stat, world, under, over, reset, leave, style: 'Gravity', // names that start with fruit_ are shown as written: on the fruit c and d are its own two purples (dark purple outline, not black); in the move bar k is the fruit's colour
+    icons: {
+      fruit_zushi: ['....dd...', '...de.ee.', '..ddddd..', '.dccwccd.', 'dcwdddccd', 'dcwdwcdcd', 'dccddddcd', '.dccccdd.', '..ddddd..'], // a heavy purple fruit with its swirl
+      fruit_zushi_z: ['..kkw....', '....kkw..', 'kkk..kww.', '......kww', '.kkkk.kww', '......kww', 'kkk..kww.', '....kkw..', '..kkw....'], // the blade of weight, running
+      fruit_zushi_x: ['k...w...k', 'kk.kwk.kk', '.kkkwkkk.', '..k.w.k..', '..kwwwk..', '...kwk...', '.k..w..k.', 'wwkkkkkkw', '.kkkkkkk.'], // everything pressed to the ground
+      fruit_zushi_c: ['w........', '.w..w....', '..kwk....', '.w.kwkk..', '..kwwwkk.', '...kwkkkk', '...kkkkkk', '....kkkk.', '.....kk..'], // the stone coming down
+    },
   });
 })();
