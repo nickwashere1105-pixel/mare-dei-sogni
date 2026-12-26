@@ -161,8 +161,8 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
 
   // X on horseback, Six Riders
   for (const weapon of ['unarmed', 'cutlass']) {
-    const spots = [[90, 0], [170, -20], [140, 50], [90, 190]];
-    await set([['marine', 90], ['brute', 170, -20], ['marine', 140, 50], ['marine', 90, 190]], weapon); await press('KeyG'); await run(600);
+    const spots = [[90, 0], [170, -20], [140, 50], [490, 0]];
+    await set([['marine', 90], ['brute', 170, -20], ['marine', 140, 50], ['marine', 490, 0]], weapon); await press('KeyG'); await run(600);
     await page.evaluate((spots) => { const G = window.__game, p = G.player; spots.forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); }, spots);
     const a = await state(); await press('KeyX'); await run(800); let b = await state();
     check(weapon + ': mounted X is Six Riders, and nothing is hurt while they cross', b.clip === 'cast:bakohx' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
