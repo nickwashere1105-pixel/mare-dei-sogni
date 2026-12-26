@@ -99,47 +99,24 @@
   // ---------------- preview scene ----------------
   const scene = $('#scene'), sx = scene.getContext('2d');
   sx.imageSmoothingEnabled = false;
-  const SW = 60, SH = 72;
-  const dust = Array.from({ length: 14 }, () => ({ x: Math.random() * SW, y: Math.random() * 48 + 4, p: Math.random() * 6 }));
+  // the cabin and the big pirate, in fine pixels (bust.js). The small one on the barrel is the same pirate as the island will show it: it turns, walks and fights
+  const SW = 160, SH = 192, cabin = document.createElement('canvas'); cabin.width = SW; cabin.height = SH;
+  { const g = cabin.getContext('2d'), R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, INK = '#0c0812', disc = (x, y, r, c) => { g.fillStyle = c; for (let j = -r; j <= r; j++) { const l = Math.round(Math.sqrt(r * r - j * j + r * .6)); g.fillRect(x - l, y + j, l * 2, 1); } };
+    R(0, 0, SW, SH, '#1c7468'); for (let y = 12; y < 150; y += 23) { R(0, y, SW, 1, '#0e4a4a'); R(0, y + 1, SW, 1, '#2c9080'); for (let x = (y * 7) % 61; x < SW; x += 61) R(x, y - 22, 1, 22, '#0e4a4a'); }
+    R(0, 146, SW, 46, '#a85434'); R(0, 144, SW, 3, INK); R(0, 147, SW, 2, '#d8844c'); for (const y of [160, 176]) R(0, y, SW, 1, '#6a2c28');
+    disc(130, 42, 27, INK); disc(130, 42, 25, '#e0a040'); disc(130, 42, 22, INK); disc(130, 42, 20, '#3c78d8'); g.save(); g.beginPath(); g.rect(109, 44, 42, 20); g.clip(); disc(130, 42, 20, '#20308c'); g.restore(); disc(138, 34, 5, '#fff4d0'); for (const [x, y, w] of [[114, 49, 9], [128, 47, 12], [120, 54, 14], [138, 55, 7], [127, 59, 8]]) R(x, y, w, 1, '#58b0f0'); for (const [x, y] of [[106, 42], [154, 42], [130, 18], [130, 66]]) R(x - 1, y - 1, 3, 3, '#fff0b0');
+    R(6, 22, 26, 3, INK); R(6, 25, 26, 1, '#d8844c'); for (const [x, h, c] of [[8, 13, '#a83048'], [14, 10, '#e0a040'], [19, 14, '#3c50a8'], [25, 11, '#e8dcc0']]) { R(x - 1, 21 - h, 7, h + 1, INK); R(x, 22 - h, 5, h, c); }
+  }
+  let big = null, bigOf = '';
   function drawScene(t) {
-    // wall
-    sx.fillStyle = '#6a4426'; sx.fillRect(0, 0, SW, SH);
-    for (let y = 0; y < 54; y += 4) for (let x = (y / 4) % 2 ? -3 : 0; x < SW; x += 8) { sx.fillStyle = (x * 7 + y * 3) % 5 ? '#7c5230' : '#84592f'; sx.fillRect(x + 1, y + 1, 6, 2); }
-    // porthole
-    const pcx = 30, pcy = 13, r = 9;
-    sx.fillStyle = '#6b4e2c'; circle(pcx, pcy, r + 2); sx.fillStyle = '#d2a94e'; circle(pcx, pcy, r + 1);
-    sx.save(); sx.beginPath(); sx.arc(pcx, pcy, r, 0, Math.PI * 2); sx.clip();
-    sx.fillStyle = '#3aa4d4'; sx.fillRect(pcx - r, pcy - r, r * 2, r * 2); sx.fillStyle = '#8fd4f2'; sx.fillRect(pcx - r, pcy - r, r * 2, r);
-    sx.fillStyle = '#e8e4c8'; circle(pcx + 4, pcy - 4, 2); 
-    for (let i = 0; i < 4; i++) { sx.fillStyle = i % 2 ? '#2a8ac4' : '#1f74b0'; const wy = pcy + 1 + i * 2; for (let x = pcx - r; x < pcx + r; x += 3) sx.fillRect(Math.round(x + ((t / 260 + i * 2) % 3)), Math.round(wy), 1, 1); }
-    sx.restore();
-    sx.fillStyle = '#4a3420'; sx.fillRect(pcx, pcy - r, 1, r * 2); sx.fillRect(pcx - r, pcy, r * 2, 1);
-    // floor
-    sx.fillStyle = '#2a1d12'; sx.fillRect(0, 54, SW, 18);
-    for (let y = 54; y < SH; y += 4) { sx.fillStyle = '#20160d'; sx.fillRect(0, y, SW, 1); for (let x = (y / 4) % 2 ? 5 : 15; x < SW; x += 20) sx.fillRect(x, y, 1, 4); }
-    // pedestal
-    sx.fillStyle = '#3a2a1a'; ellipse(30, 66, 16, 4); sx.fillStyle = '#8f6d2e'; ellipse(30, 64, 16, 4); sx.fillStyle = '#d2a94e'; ellipse(30, 63, 15, 3.4); sx.fillStyle = '#4a3a2a'; ellipse(30, 62.5, 13.5, 2.8);
-    // candles
-    for (const cxp of [5, 55]) {
-      sx.fillStyle = '#3a2a1a'; sx.fillRect(cxp - 2, 60, 5, 2); sx.fillRect(cxp, 44, 1, 17); sx.fillStyle = '#d2a94e'; sx.fillRect(cxp - 2, 43, 5, 1);
-      sx.fillStyle = '#e8dcc0'; sx.fillRect(cxp - 1, 38, 3, 5);
-      const fl = Math.sin(t / 90 + cxp) + Math.sin(t / 37 + cxp * 2) * 0.5;
-      const g = sx.createRadialGradient(cxp, 35, 1, cxp, 35, 14 + fl); g.addColorStop(0, 'rgba(255,190,90,.35)'); g.addColorStop(1, 'rgba(255,150,60,0)');
-      sx.fillStyle = g; sx.fillRect(cxp - 16, 18, 32, 36);
-      sx.fillStyle = '#ffd36a'; sx.fillRect(cxp, 35 - (fl > 0.6 ? 1 : 0), 1, 3); sx.fillStyle = '#fff4c8'; sx.fillRect(cxp, 37, 1, 1);
-    }
-    // shadow + character
-    sx.fillStyle = 'rgba(0,0,0,.45)'; ellipse(30, 63, 9, 2);
     let pose = view.pose; let clip, u; if (t < view.attackUntil) pose = 'attack';
     if (pose === 'attack') { const set = ANIMS.setOf(S.style, kindOf(S.style, S.weapon)), list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], q = t / 620; clip = list[Math.floor(q) % list.length]; u = Math.min(3, (q % 1) * 3.2); }
-    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
-    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 6, y: 63 - 61 });
-    // dust motes
-    for (const d of dust) { d.y -= 0.02; if (d.y < 3) d.y = 52; const a = 0.25 + 0.25 * Math.sin(t / 500 + d.p); sx.fillStyle = `rgba(255,230,180,${a})`; sx.fillRect(Math.round(d.x + Math.sin(t / 2000 + d.p) * 2), Math.round(d.y), 1, 1); }
-    const v = sx.createRadialGradient(30, 38, 18, 30, 38, 48); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.3)'); sx.fillStyle = v; sx.fillRect(0, 0, SW, SH);
+    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true }, key = [S.gender, S.age, S.body, S.race, JSON.stringify(fs.look)].join(); if (bigOf !== key) { bigOf = key; big = BUST.paint({ ...S, look: fs.look }); }
+    sx.drawImage(cabin, 0, 0); sx.drawImage(big, -14, SH - BUST.H + Math.round(Math.sin(t / 900)));
+    // the barrel and the small pirate
+    const R = (x, y, w, h, c) => { sx.fillStyle = c; sx.fillRect(x, y, w, h); }; R(117, 176, 36, 16, '#0c0812'); R(115, 174, 40, 4, '#0c0812'); R(116, 175, 38, 2, '#e09858'); R(118, 178, 34, 14, '#a85434'); R(118, 183, 34, 2, '#e0a040'); for (const x of [126, 134, 143]) R(x, 178, 1, 14, '#6a2c28');
+    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 112, y: 176 - 62 });
   }
-  function circle(x, y, r) { sx.beginPath(); sx.arc(x, y, r, 0, Math.PI * 2); sx.fill(); }
-  function ellipse(x, y, rx, ry) { sx.beginPath(); sx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); sx.fill(); }
   const showAttack = () => { view.attackUntil = performance.now() + 2000; };
 
   // ---------------- nav ----------------

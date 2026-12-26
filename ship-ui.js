@@ -80,7 +80,7 @@ window.SHIPUI = (() => {
 
   // ================= the window =================
   const el = document.createElement('style'); el.textContent = `
-  #sw{position:fixed;inset:0;z-index:20;display:none;background:rgba(13,11,16,.9);font-family:var(--body),'Jersey 15',sans-serif;color:#3a2420}#sw.on{display:block;animation:ivf .18s}
+  #sw{position:fixed;inset:0;z-index:20;display:none;background:#5c3329 url(ui/planks-dark.png);image-rendering:pixelated;font-family:var(--body),'Jersey 15',sans-serif;color:#3a2420}#sw.on{display:block;animation:ivf .18s}
   #sw .stg{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center;font-size:24px;line-height:1.12}#sw>.stg>canvas{position:absolute;inset:0;width:1600px;height:900px;image-rendering:pixelated}#sw>.stg>canvas.hand{cursor:pointer}
   #sw .sign{position:absolute;left:48px;top:34px;width:640px;color:#f4dcb4;font-size:34px;line-height:1;text-shadow:0 3px 0 #2a181c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sw .sign small{font-size:23px;color:#f0cc9c;margin-left:16px}
   #sw .keys{position:absolute;right:42px;top:38px;font-size:20px;color:#c89a74;text-shadow:0 2px 0 #2a181c}

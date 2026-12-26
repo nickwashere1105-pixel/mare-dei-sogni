@@ -7,3 +7,5 @@
 **To design:** M1 of stretched punches; Z Mochi Tsuki (thrust); X sticky mochi on the ground that traps (slow, short hold); C Zan Giri Mochi (Buzz Cut Mochi), a spinning ring; a passive about reach or a short softening of blows.
 **Must not be:** rubber or slime. Thick white mochi that drags, sticks and sets hard, with its own sounds.
 **Watch:** ground patches end by themselves and on `leave`; a friend sees them through `pack` or `send`.
+
+**Status (2026-12-26):** Nick approves one move at a time. Approved: M1 jab, hook and heavy cross. Built, all four M1 hits (the last is a falling lump with no hand, as he asked). Approved: Z Mochi Tsuki, fired out of a mochi donut high behind the pirate (220 damage, 22 stamina, 7 s). X Sticky Mochi built, waiting (120 damage, 30 stamina, 12 s, holds 1.6 s, patch slows for 5 s). Still to do: C, passive, tools/test_mochi.js, online test.

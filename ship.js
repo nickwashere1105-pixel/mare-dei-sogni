@@ -78,7 +78,6 @@ window.CREWSHIP = (() => {
       if (o.t === 'ok' && typeof o.r === 'string' && C.heard(doc, w.pid, o.r)) { if (using) saveCopies(); else saveMine(); }
       if (o.t === 'copy' && o.id === doc.id && C.compare(doc, o.tip, o.trail) === 'newer') post(from, { t: 'send' }); // this friend sailed with our ship on another evening, and their page of the diary is the later one
       if (o.t === 'diary' && o.d) { const d = C.clean(o.d); if (d && d.id === doc.id && C.compare(doc, d.tip, d.trail) === 'newer') { d.owed = { ...d.owed, ...doc.owed }; const seen = new Set(d.done.map((v) => v[0])); d.done = [...doc.done.filter((v) => !seen.has(v[0])), ...d.done].slice(-160); C.join(d, me, Date.now()); adopt(d, PART); G.toast(`${w.name} brought the latest news of your ship.`); } }
-      if (o.t === 'king' && ABOARD.has(G.placeOf(from))) kingSays({ bite: o.bite ? 1 : 0, s: o.s === 2 ? 2 : 0, won: o.won ? 1 : 0 }); // who runs the fight on the deck says how it goes
       return;
     }
     if (Number.isFinite(o.now)) { const k = o.now - Date.now(); skew = guest && abs(k - skew) < 1500 ? max(k, skew) : k; } // a message can only be late, never early: the earliest one is the right one
@@ -101,15 +100,12 @@ window.CREWSHIP = (() => {
   // ================= at sea =================
   const sea = () => !!doc.trip, left1 = () => (doc.trip ? max(0, doc.trip.dur - C.elapsed(doc.trip, clock())) : 0);
   // the voyage ends: only on the machine that keeps the record. first = the game has just been opened, so whatever happened at sea is over
-  function settleTrip(first) { if (guest || !doc.trip) return false; const t = doc.trip, k = t.king, over = C.elapsed(t, Date.now()) >= t.dur; if (!first && (!over || (k && k.s < 2))) return false; if (first && !over && !k) return false; const d = C.land(doc, Date.now()); if (first) { doc = mine = d; return true; } adopt(d, ['meta'], { land: 1, all: 1 }); return true; }
-  function kingSays(o) { if (guest) return post(0, { t: 'king', ...o }); const d = C.king(doc, o, Date.now()); if (d !== doc) adopt(d, ['meta'], { quiet: 1 }); }
-  // twice a second, where the record is kept: the Sea King comes when its moment has come; if nobody goes up to meet it, it eats what it finds and leaves; and the voyage ends when it is over
-  let idle = 0; function watch() {
-    if (guest || !doc.trip) { idle = 0; return; } const k = doc.trip.king, t = C.elapsed(doc.trip, Date.now()); if (k && k.s === 0 && t >= k.at) { idle = 0; return kingSays({ s: 1 }); }
-    if (k && k.s === 1) { const V = S.VOYAGE, long = (Date.now() - k.t1) / 1000; idle = G.places().includes('ship-deck') ? 0 : idle + .5; if (idle >= V.hungry) { idle = 0; kingSays({ bite: 1 }); if ((doc.trip.king.bites || 0) >= V.full) return kingSays({ s: 2 }); } if (long > V.patience) kingSays({ s: 2 }); return; }
-    settleTrip();
+  function settleTrip(first) { if (guest || !doc.trip) return false; const t = doc.trip, over = C.elapsed(t, Date.now()) >= t.dur; if (!first && !over) return false; if (first && !over) return false; const d = C.land(doc, Date.now()); if (first) { doc = mine = d; return true; } adopt(d, ['meta'], { land: 1, all: 1 }); return true; }
+  // twice a second, where the record is kept: the voyage ends when it is over
+  function watch() {
+    if (!guest && doc.trip) settleTrip();
   }
 
-  return { begin, init, toJSON, on, ask, message, joined, left, moved, opened, alone, fleet, choose, chestPut, chestTake, countOf, gain, settleTrip, kingSays, mem, ABOARD, BERTH,
+  return { begin, init, toJSON, on, ask, message, joined, left, moved, opened, alone, fleet, choose, chestPut, chestTake, countOf, gain, settleTrip, mem, ABOARD, BERTH,
     get me() { return me; }, get doc() { return doc; }, get guest() { return guest; }, get sea() { return sea(); }, get secs() { return left1(); }, clock, get stats() { return C.stats(doc); }, slots, can: (perm) => C.can(doc, me.pid, perm), get role() { return C.role(doc, me.pid); }, isAboard: (pl) => ABOARD.has(pl), get sleeping() { return mem.pend.length; }, get using() { return using; }, get stamp() { return stamp; } };
 })();

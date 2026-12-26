@@ -14,7 +14,7 @@ Written from the code of `main` after pull requests 73 and 74. The numbers below
 | Damage | `dmg × (0.72 + willpower × 0.022 + level × 0.006) × (1 + mastery bonus)`, then `100 / (100 + enemy defense)` |
 | Cooldown | `cd × (1 − mastery bonus)`. Mastery: 5 levels by default (+6% damage, −4% cooldown each), 10 for some fruits |
 | Targeting | Lock-on or the facing direction; `range` + `arc`, `radius`, shots, zones. Walled places need a clear line |
-| Bosses | Strong enemies (not `weak`) are stunned 55% as long. The Admiral and the Sea Kings are never frozen or held: stun costs them posture, burns and stuns hit their light body |
+| Bosses | Strong enemies (not `weak`) are stunned 55% as long. The Admiral is never frozen or held: stun costs them posture, burns and stuns hit their light body |
 | Players | **There is no damage between players.** Only enemies hit pirates |
 | Online | Each machine runs its own pirate. A guest's hit goes to the keeper of the place, who checks it (`cleanSt`). Friends see abilities from the `ab` message and each pirate's picture (`packMe`) |
 | Saving | `mds.save.v1` keeps the fruit and its mastery. Old saves may name fruits that no longer exist: read `(COMBAT.FRUITS[p.fruit] \|\| {})` |
@@ -65,7 +65,7 @@ For scale: Gomu 140 dmg / 4.2 s and 300 / 20 s, Neko 215 / 5.5 s and 400 / 20 s,
 
 - A **hold** (frozen, pinned, stuck, lifted) lasts at most 2 s on ordinary enemies and 55% of that on strong ones. After it, nobody can be held again for 3 s. `fruits.js` does this for every status with `hold: true`.
 - **Slow**: never below 0.45 of normal speed. Pulls and pushes: at most 120.
-- **Bosses**: nothing holds the Admiral or a Sea King. A hold costs them posture. No ability kills a boss outright or skips a phase. Haki's once-a-fight rule is its own.
+- **Bosses**: nothing holds the Admiral. A hold costs them posture. No ability kills a boss outright or skips a phase. Haki's once-a-fight rule is its own.
 - **Players**: abilities do not harm friends. Where the request says "players", there is nothing to apply it to until Nick asks for fighting between players. Do not add it in a fruit.
 - Level cap 100. Ordinary enemies grow with the crew's level, so budgets are not tuned for level 1.
 
@@ -124,6 +124,6 @@ FRUITKIT.add({
 | `hud(p, F, W)`, `hudKey(p)`, `sheet(F, W)` | HTML under the abilities, what makes it redraw, HTML on the fruit page |
 | `style`, `skill` | Name of the M1 style, label of the skill key |
 
-A status: `{ hold, max, boss, slow, tint, draw(ctx, enemy, now, mark), tick(W, enemy, dt, mark) }`.
+A status: `{ hold, max, boss, slow, tint, draw(ctx, enemy, now, mark), tick(W, enemy, dt, mark), shape(enemy, now, mark) }`. `shape` changes how the body is drawn: `{ sx, sy, lift, rot }`, or nothing.
 
 `node tools/test_fruits.js hooks` checks every hook with the test fruit in `tools/fixtures/`.

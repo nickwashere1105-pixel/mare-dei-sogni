@@ -65,7 +65,7 @@ window.COMBAT = (() => {
 
   // ordinary enemies grow with the average level of the pirates who face them (bosses have their own numbers): share added per level above 1
   const FOE = { hp: 0.03, dmg: 0.01, kinds: ['brute', 'marine', 'scamp', 'rogue', 'thug', 'hunter'] };
-  const BOSS_FLASKS = 2; // healing flasks given back when a phase of a quest boss or a Sea King begins (the Admiral's number is in admiral-data.js)
+  const BOSS_FLASKS = 2; // healing flasks given back when a phase of a quest boss begins (the Admiral's number is in admiral-data.js)
   const ENEMIES = {
     brute: {
       loot: 'brute', name: 'Marine Captain', bounty: 3000000, hp: 600, dmg: 70, poise: 40, poiseRegen: 2.2, speed: 46, detect: 170, attackRange: 30, windup: 0.65, active: 0.14, recover: 0.7, cooldown: 1.1, defense: 30, reach: 34, arc: 120,

@@ -1,4 +1,4 @@
-// The Marine port: a stone quay between warehouses and warships, where the Admiral of Light can be called back with the alarm bell (admiral.js). She arrives in grove 13 (grove13.js).
+// The Marine port: a stone quay between warehouses and warships, where the Admiral of Light can be called back with the alarm bell (admiral.js). He arrives in grove 13 (grove13.js).
 // PORT is all the encounter needs: the box nobody leaves while the fight is on, the gate, where everybody stands, the surfaces that reflect light, the crane.
 // The port gets worse with the phase of the encounter: 1 whole, 2 broken windows and fire on the wood, 3 smoke, more fire, the crane on the ground. ENCOUNTER.phase and ADMIRAL.crane decide, so everybody sees the same port.
 'use strict';

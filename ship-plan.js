@@ -64,7 +64,7 @@ Object.assign(SHIP, (() => {
     R('mk', 'meds', 1, 'medkit', 2, 'sailcloth 1 herbs 2', { group: 'supply' }), R('ant', 'meds', 1, 'antidote', 2, 'herbs 2 salt 1', { group: 'supply' }), R('tea', 'meds', 1, 'herbtea', 1, 'herbs 3 spice 1', { group: 'supply' }), R('bmk', 'meds', 2, 'bigmedkit', 1, 'medkit 2 herbs 3 leather 1', { group: 'supply' }),
     R('onigiri', 'stove', 0, 'riceball', 3, 'rice 2 salt 1', { group: 'meal' }), R('dry', 'stove', 0, 'driedfish', 2, 'seafish 2 salt 1', { group: 'meal' }), R('roast', 'stove', 0, 'bonemeat', 1, 'rawmeat 3 salt 1', { group: 'meal' }), R('cola', 'stove', 0, 'stamtonic', 2, 'spice 2 herbs 1', { group: 'meal' }),
     R('stew', 'stove', 0, 'stew', 1, 'rawmeat 1 greens 2 salt 1', { group: 'meal' }), R('grill', 'stove', 0, 'grillfish', 1, 'seafish 2 herbs 1', { group: 'meal' }), R('skew', 'stove', 0, 'skewers', 1, 'rawmeat 2 spice 1', { group: 'meal' }), R('soup', 'stove', 0, 'greensoup', 1, 'greens 3 herbs 1 salt 1', { group: 'meal' }), R('lunch', 'stove', 0, 'lunchbox', 1, 'rice 2 seafish 1 greens 1', { group: 'meal' }),
-    R('curry', 'stove', 0, 'curry', 1, 'rice 2 rawmeat 1 greens 1 spice 2', { group: 'meal', level: 3 }), R('kroast', 'stove', 0, 'kingroast', 1, 'skmeat 2 spice 2 herbs 1', { group: 'meal', level: 5 }),
+    R('curry', 'stove', 0, 'curry', 1, 'rice 2 rawmeat 1 greens 1 spice 2', { group: 'meal', level: 3 }),
   ];
   // a weapon grows at the forge: +6% damage for each step. coin = Berry
   const FORGE = { gain: .06, steps: [{ cost: K('ironingot 2'), coin: 120 }, { cost: K('ironingot 4 steelplate 1'), coin: 300 }, { cost: K('steelplate 3 leather 1'), coin: 800 }, { cost: K('steelplate 5 skbone 1'), coin: 1800 }, { cost: K('steelplate 8 skbone 2'), coin: 4000 }, { cost: K('steelplate 10 skfang 1 wapometal 1'), coin: 9000 }] };
@@ -82,17 +82,7 @@ Object.assign(SHIP, (() => {
   // ================= voyages =================
   // the harbours the ship can lie in. A new island = one more line and a berth in its map
   const PORTS = { 'sab-yard': { name: 'Sabaody, the Shipyard', short: 'Sabaody', island: 'Sabaody Archipelago', way: 'The Log Pose keeps pointing here: the archipelago has no magnetic field of its own, so the needle was set in the yard.', pose: 'Eternal Pose of the yard' }, 'dawn-cove': { name: 'Dawn Island, the west cove', short: 'Dawn Island', island: 'Dawn Island', way: 'You know this road by heart. The needle agrees.', pose: 'Eternal Pose of Dawn Island', known: 'dawn' } }; // known = the place that makes it known, when it is not the harbour itself
-  // bite: what one bite of a Sea King costs the hull · hungry: every so many seconds without anybody on the deck the Sea King takes a bite · full: after so many bites it leaves · patience: it never stays longer than this
-  const VOYAGE = { time: 60, cruise: 75, wear: 8, king: .45, seek: .95, avoid: .08, unfit: .2, min: 14, hungry: 9, full: 4, patience: 240, bite: 4 };
-
-  // the three ages of a Sea King (ship-king.js). hp, poise (what it takes to stun it), def, dmg as for every enemy · r: how big its head is · in seconds: wait between two attacks, rear before a bite, stuck in the deck after it, tail before it falls, burst before the water opens
-  // KINGSIZE: how much stronger it gets with every level of the pirates on the deck (health, damage), up to so many levels
-  // tails: how often it uses the tail · rounds, spouts: how often the water opens, and in how many more places · bite: how wide · loot: for every pirate on the deck · luck: small extra chances. One fang more with the harpoon, one hide more if the hull has hardly been bitten
-  const KINGSIZE = { hp: .03, dmg: .01, levels: 40 }, KINGS = {
-    1: { name: 'Young Sea King', hp: 1900, poise: 170, def: 18, dmg: 105, r: 30, wait: 1.25, rear: 1, stuck: 2.1, tail: 1.05, tails: .14, rounds: 2, spouts: 1, burst: 1, bite: 32, coins: 240, loot: K('skscale 4 skhide 2 skbone 1 skmeat 2'), luck: { skfang: .15 } },
-    2: { name: 'Sea King', hp: 2900, poise: 260, def: 28, dmg: 150, r: 35, wait: 1.05, rear: .86, stuck: 1.8, tail: .95, tails: .2, rounds: 2, spouts: 2, burst: .92, bite: 37, coins: 560, loot: K('skscale 7 skhide 3 skbone 2 skfang 1 skmeat 3'), luck: { skfang: .3, skbone: .4 } },
-    3: { name: 'Old Sea King', hp: 5200, poise: 380, def: 38, dmg: 200, r: 40, wait: .85, rear: .74, stuck: 1.6, tail: .85, tails: .24, rounds: 3, spouts: 3, burst: .84, bite: 42, coins: 1300, loot: K('skscale 12 skhide 5 skbone 3 skfang 2 skmeat 4'), luck: { skfang: .5, skbone: .5, seaprism: .04 } },
-  };
+  const VOYAGE = { time: 60, cruise: 75, wear: 8, unfit: .2, min: 14 };
 
   // ================= contracts of the yard =================
   // small ones change with the hours, like the shops. The three great ones are signed once by each pirate, one after the other
@@ -105,8 +95,8 @@ Object.assign(SHIP, (() => {
   const FINDS = [
     { id: 'find-keel', place: 'sab-yard', x: 127, y: 100, label: 'Pull at the pale beam', say: 'Under the rotten ribs there is a beam that never rotted. Pale, straight, and so hard that your knife slides off it.', give: K('adamlog 1'), look: 'beam' },
     { id: 'find-plate', place: 'sab-bar', x: 8, y: 61, label: 'Unfold the bent plate', say: 'You bend it straight. It thinks about it for a moment, and folds itself again.', give: K('wapometal 1'), look: 'plate' },
-    { id: 'find-light', place: 'sab-grove13', x: 97, y: 90, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'Her light has cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
+    { id: 'find-light', place: 'sab-grove13', x: 97, y: 90, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'His light has cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
   ];
   const LEVEL = { up: 1, room: 1 }; // the level of the ship: 1, and one more for every upgrade and every room built
-  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, KINGS, KINGSIZE, SMALL, GREAT, FINDS, LEVEL };
+  return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, SMALL, GREAT, FINDS, LEVEL };
 })());
