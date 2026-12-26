@@ -442,7 +442,7 @@
   const VPAL = [V.k, V.d, V.m, V.l, V.w, V.f].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
   // the demon is Nick's own sprite, exactly as sent: 18 frames cut out of their picture into doku-demon.png, facing right.
   // Each is [x, y, width, height, the middle of its foot]
-  const SPRITE = new Image(); SPRITE.src = 'doku-demon.png';
+  const SPRITE = typeof Image === 'undefined' ? {} : new Image(); SPRITE.src = 'doku-demon.png';
   const FRAMES = [[0, 0, 61, 118, 32], [62, 0, 62, 120, 29], [125, 0, 64, 120, 30], [190, 0, 70, 95, 34], [261, 0, 77, 85, 33], [339, 0, 87, 90, 36], [427, 0, 109, 106, 55], [537, 0, 120, 110, 55], [658, 0, 158, 140, 56], [817, 0, 158, 139, 56], [0, 141, 157, 139, 58], [158, 141, 156, 140, 55], [315, 141, 150, 140, 57], [466, 141, 137, 139, 57], [604, 141, 137, 148, 57], [742, 141, 170, 141, 60], [913, 141, 170, 139, 58], [0, 290, 170, 139, 57]];
   // which frame shows when: it takes shape (0 to 7), reaches out (8 to 11), rears up (12 to 14), strikes as the flood breaks out (15 to 17), then goes back the way it came
   const SINK = 1.7, BACK = [8, 7, 6, 5, 4, 3, 2, 1];
