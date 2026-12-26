@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Ya Ya no Mi, an arrow fruit of our own (ya = arrow). Everything of this fruit goes in this file, through FRUITKIT.add: see docs/fruits/ya.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Snare Shaft) and X (Turnabout)
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Snare Shaft), X (Turnabout) and C (Thousand Fletchings)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -123,11 +123,40 @@
     if (hypot(e.x - p.x, e.y - p.y) > TURNA.far) loose(p, 'loose', to, { ...mv, atk: mv.atk * TURNA.back, knock: 40, stag: 20 }, W, mv.clip, false);
     p.invuln = max(p.invuln, .15); return 'dodged';
   }
+  // C, Thousand Fletchings: arrows leave the feet for the sky, marks show where they will fall, a rain comes down and one great arrow lands last
+  // seconds after they are loosed; shares of the move's damage (four volleys and the great one come to all of it)
+  const RAIN = { reach: 230, ahead: 130, r: 92, volleys: [.75, .95, 1.15, 1.35], each: .125, great: 1.85, last: .5, end: 3 };
+  const inRain = (R, e) => hypot(e.x - R.x, (e.y - R.y) / .75) < RAIN.r + e.r;
+  function place(p, W) {
+    let T = p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < RAIN.reach ? p.lock : null, best = RAIN.reach;
+    if (!T) for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y); if (d < best && abs(wrapped(atan2(e.y - p.y, e.x - p.x) - p.face)) < .9) { best = d; T = e; } }
+    if (T) return [T.x, T.y];
+    let d = RAIN.ahead; while (d > 20 && !W.clear(p.x, p.y, p.x + cos(p.face) * d, p.y + sin(p.face) * d)) d -= 10;
+    return [p.x + cos(p.face) * d, p.y + sin(p.face) * d];
+  }
+  const RAINS = [];
+  const pour = (p, mv, x, y, ghost) => RAINS.push({ p, mv, x, y, ghost, t: 0, n: 0, t0: performance.now(), px: p.x, py: p.y });
+  function fletch(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(220, mv.wu, 'sine', .08, 700); W.noise(mv.wu, .06, 3000); }
+    if (p.t < mv.wu || mv.loosed) return;
+    mv.loosed = 1; const [x, y] = place(p, W); p.yaX = round(x); p.yaY = round(y); pour(p, mv, x, y, false);
+    twang(W, 'bolt'); W.tone(900, .35, 'sine', .06, 900); W.noise(.45, .14, 4200);
+  }
+  function storm(W, dt) {
+    for (let i = RAINS.length - 1; i >= 0; i--) {
+      const R = RAINS[i]; R.t += dt;
+      const mine = !R.ghost && R.p.state !== 'dead', strike = (share, stag, knock) => { if (mine) for (const e of W.targets()) if (inRain(R, e)) W.damage(e, { ...R.mv, atk: R.mv.atk * share, stag, knock }, atan2(e.y - R.y, e.x - R.x)); };
+      while (R.n < RAIN.volleys.length && R.t >= RAIN.volleys[R.n]) { R.n++; strike(RAIN.each, 12, 0); W.noise(.16, .14, 1500 + 300 * R.n); W.tone(180 - R.n * 12, .12, 'square', .07, -70); W.shake(5); }
+      if (R.n === RAIN.volleys.length && R.t >= RAIN.great) { R.n++; strike(RAIN.last, 110, 120); W.noise(.8, .3, 420); W.tone(52, .9, 'sine', .25, -20); W.tone(110, .4, 'square', .12, -60); W.shake(16); W.freeze(.18); }
+      if (R.t > RAIN.end) RAINS.splice(i, 1);
+    }
+  }
   // the hold it leaves (FRUITKIT shortens it for the strong and turns it into lost posture on the Admiral)
   const hit = (t, mv) => (mv.ya === 'wind' ? { k: 'ya_snare', time: SNARE.weak.hold } : undefined);
   // a burst where an arrow ends, and (stuck) the arrow left standing for a moment
   const end = (A, how, x, y) => { BURSTS.push({ p: A.p, T: A.T.slice(), ex: A.x, ey: A.y, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
   function world(W, dt) {
+    storm(W, dt);
     for (let i = SNARES.length - 1; i >= 0; i--) {
       const q = SNARES[i]; q.t += dt;
       while (q.n < q.at.length && q.t >= q.at[q.n]) squeeze(q, W);
@@ -165,6 +194,8 @@
     yaz: [[0, {}], [.6, { r: [-5, 2], l: [4, 5], lean: -4, crouch: 3, wide: 6 }], [1, { r: [12, 0], l: [-3, 5], lean: 5, crouch: 2, wide: 7 }], [1.7, { r: [12, 0], l: [-3, 5], lean: 4, crouch: 2, wide: 7 }], [2.1, { r: [2, -2], l: [-5, 4], lean: -5, crouch: 4, wide: 8 }], [2.6, { r: [2, -1], l: [-4, 4], lean: -4, crouch: 3, wide: 7 }], [3, {}]],
     // both palms drive it round and forward
     yax: [[0, {}], [.5, { r: [-4, 6], l: [-4, 6], lean: -4, crouch: 5, wide: 8 }], [.95, { r: [-6, 2], l: [-6, 3], lean: -6, crouch: 6, wide: 9 }], [1.2, { r: [12, 1], l: [11, 4], lean: 8, crouch: 3, wide: 9 }], [2.2, { r: [11, 1], l: [10, 4], lean: 6, crouch: 3, wide: 8 }], [3, {}]],
+    // both arms thrown to the sky, then brought down on the mark
+    yac: [[0, {}], [.55, { r: [1, 6], l: [1, 6], lean: -2, crouch: 6, wide: 8 }], [1, { r: [2, -11], l: [0, -11], lean: -4, crouch: 1, wide: 7 }], [1.6, { r: [3, -11], l: [1, -11], lean: -4, crouch: 1, wide: 7 }], [2, { r: [12, 4], l: [10, 5], lean: 7, crouch: 5, wide: 9 }], [2.6, { r: [10, 4], l: [8, 5], lean: 4, crouch: 3, wide: 7 }], [3, {}]],
     // an archer with no bow: one arm held out, the other drawn back to the cheek
     yam4: [[0, {}], [.3, { l: [11, 0], r: [8, 0], lean: 0, crouch: 2, wide: 6 }], [.75, { l: [12, -1], r: [-3, -1], lean: -3, crouch: 4, wide: 8 }], [1, { l: [12, -1], r: [-6, -1], lean: -4, crouch: 4, wide: 8 }], [1.15, { l: [11, 0], r: [-9, -2], lean: -8, crouch: 3, wide: 9 }], [2.2, { l: [10, 1], r: [-8, 0], lean: -5, crouch: 3, wide: 8 }], [3, {}]],
   };
@@ -234,7 +265,7 @@
 
   const HIGH = 14; // how high above the ground a point flies
   // for each kind: how wide the rectangle is, and how wide and long the triangle
-  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22], turn: [22, 72, 46] };
+  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26], snare: [9, 24, 22], turn: [22, 72, 46], fall: [6, 18, 14], great: [38, 112, 84] };
   // the whole way of an arrow: up from the feet of p, round its corners, to the tip
   function way(p, T, x, y, a, kind) {
     const head = LOOK[kind][2] * .6;
@@ -329,11 +360,60 @@
     for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2 + .4, R = (i % 2 ? 18 : 30) * (.7 + f * .2); for (let d = 4 + f * 5; d < R; d += 2) dot(g, q.x + cos(b) * d, q.y + sin(b) * d, f < 2 ? 4 : 2, C.white); }
     ring(g, q.x, q.y, 10 + f * 7, 0, C.fold, f > 2 ? 3 : 0);
   }
+  // ---------- Thousand Fletchings ----------
+  // a flat arrow drawn on the ground, pointing the way a: where one is going to land
+  function mark(g, x, y, a, len, col, rim) {
+    const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + (s * u + c * v) * .62], h = len / 2, w = len * .14, W2 = len * .34;
+    fill(g, [at(-h, -w), at(0, -w), at(0, -W2), at(h, 0), at(0, W2), at(0, w), at(-h, w)], col, rim);
+  }
+  // the ground shows the path before anything falls
+  function marks(g, R, now) {
+    const t = R.t, k = clamp(t / .5, 0, 1), fade = t > RAIN.great + .5; if (fade) return;
+    const n = 36, step = floor(now / 70);
+    for (let i = 0; i < n; i++) { if ((i + step) % 3 === 0 || i / n > k) continue; const b = i / n * PI * 2; g.fillStyle = C.white; g.fillRect(ev(R.x + cos(b) * RAIN.r), ev(R.y + sin(b) * RAIN.r * .72), 4, 2); }
+    for (let i = 0; i < 8; i++) { if (i / 8 > k) continue; const b = i / 8 * PI * 2, d = RAIN.r * (.78 - .12 * ((t * 2.4) % 1)); mark(g, R.x + cos(b) * d, R.y + sin(b) * d * .72, atan2(-sin(b) * .72, -cos(b)), 22, (floor(now / 110) + i) % 4 ? C.paper : C.white, C.edge); }
+    // the great one's own mark, growing
+    if (t > 1.3 && t < RAIN.great) mark(g, R.x, R.y, -PI / 2, 30 + 40 * (t - 1.3) / (RAIN.great - 1.3), floor(now / 60) % 2 ? C.white : C.fold, C.edge);
+  }
+  // the arrows that climb from the feet into the sky
+  function climb(g, R, now) {
+    for (let i = 0; i < 7; i++) {
+      const u = (R.t - i * .045) / .34; if (u <= 0 || u >= 1) continue;
+      const side = (i - 3) * 13, tipY = R.py - 20 - 260 * u * u - 26 * min(1, u * 3), tailY = R.py - 20 - 260 * max(0, u - .35) ** 2 * 2;
+      paper(g, [[R.px + side * .2, u < .35 ? R.py - 2 : tailY], [R.px + side, min(R.py - 24, tipY + 46)], [R.px + side * 1.25, tipY]], ...LOOK.fall);
+    }
+  }
+  // where and when each of the small ones comes down
+  const DROPS = Array.from({ length: 22 }, (_, i) => { const b = i * 2.39996, d = Math.sqrt((i % 11 + .5) / 11); return [cos(b) * d * RAIN.r * .95, sin(b) * d * RAIN.r * .68, .6 + floor(i / 6) * .2 + rnd(i + 4) * .14]; });
+  function drop1(g, R, i, now) {
+    const [dx, dy, at] = DROPS[i], x = R.x + dx, y = R.y + dy, t = R.t - at, lean = 34;
+    if (t < 0) { // falling
+      if (t < -.17) return; const u = 1 + t / .17, tx = x - lean * (1 - u), ty = y - 250 * (1 - u);
+      paper(g, [[tx - lean * .22, ty - 60], [tx, ty]], ...LOOK.fall);
+      for (let d = 46; d < 90; d += 4) dot(g, tx - d * .135, ty - d, 2, C.white); return;
+    }
+    if (t < .34) paper(g, [[x - 6 - (t < .1 ? sin(t * 90) * 3 : 0), y - 40], [x, y - 3]], ...LOOK.fall); // stuck, quivering
+    else if (t < .54) for (let k = 0; k < 4; k++) scrap(g, x + (rnd(i + k) - .5) * 26 * (t - .3), y - 18 + k * 5 + (t - .34) * 60, i + k + floor(now / 60));
+    if (t < .16) { const f = floor(t / .04); for (let k = 0; k < 6; k++) { const b = k / 6 * PI * 2; dot(g, x + cos(b) * (6 + f * 5), y + sin(b) * (3 + f * 2.4), 2, C.white); } }
+  }
+  function great(g, R, now) {
+    const t = R.t - RAIN.great, L = LOOK.great;
+    if (t < -.22) return;
+    if (t < 0) { const u = 1 + t / .22, ty = R.y - 260 * (1 - u * u); paper(g, [[R.x, ty - 170], [R.x, ty]], ...L); for (const o of [-70, -52, 52, 70]) for (let d = 70; d < 190; d += 2) dot(g, R.x + o, ty - d - abs(o), 2, C.white); return; }
+    const sink = clamp((t - .6) / .35, 0, 1);
+    if (sink < 1) paper(g, [[R.x, R.y - 150 + 130 * sink - (t < .12 ? sin(t * 110) * 4 : 0)], [R.x, R.y - 2]], L[0] * (1 - sink * .7), L[1] * (1 - sink), L[2] * (1 - sink * .6));
+    const f = floor(t / .045);
+    for (const [late, col] of [[0, C.white], [.08, C.fold], [.18, C.white]]) { const u = (t - late) / .4; if (u <= 0 || u >= 1) continue; const r = 20 + (RAIN.r * 1.5) * (1 - (1 - u) ** 3); for (let i = 0; i < 72; i++) { if (u > .55 && i % 3 === 0) continue; const b = i / 72 * PI * 2; dot(g, R.x + cos(b) * r, R.y + sin(b) * r * .72, u < .35 ? 4 : 2, col); } }
+    if (f < 6) for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, near = 30 + f * 16; for (let d = near; d < near + 50 - f * 6; d += 2) dot(g, R.x + cos(b) * d, R.y - 8 + sin(b) * d * .72, f < 3 ? 4 : 2, C.white); }
+    if (t < .9) for (let i = 0; i < 40; i++) { const b = rnd(i + 8) * PI * 2, v = 80 + 170 * rnd(i + 21), d = v * t * (1 - t * .45); scrap(g, R.x + cos(b) * d, R.y - 14 + sin(b) * d * .6 - 90 * t * rnd(i) + 110 * t * t, i + floor(now / 70), i % 3 === 0); }
+  }
   const SPROUTS = new Map(), SEEN = new WeakMap();
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'ya' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (!on || p.state !== 'attack' || !m) return false;
     if (clip === 'cast:yax') { TURNS.set(p, { p, m: { ...m, wu: m.wu || .35, act: m.act || .5, rec: m.rec || .35 }, a: p.face, seen: now }); return false; }
+    if (clip === 'cast:yac') { // a friend's rain is only a picture, where their machine says it falls
+      const was = SEEN.get(p); if (!me && p.t >= m.wu && p.fk && (p.fk[0] || p.fk[1]) && (!was || was.m !== m)) { pour(p, m, p.fk[0], p.fk[1], true); SEEN.set(p, { m, t: p.t }); } return false; }
     const z = clip === 'cast:yaz', own = z || /^cast:yam/.test(clip || ''), fourth = !own && /^light\d/.test(clip || '') && (m.ya4 || (!me && m.c > 0 && m.c % 4 === 0));
     if (!own && !fourth) return false;
     // a friend's arrows: our own picture of them, loosed when theirs would be
@@ -353,6 +433,7 @@
     for (const [p, G] of TURNS) { if (p.state !== 'attack' || now - G.seen > 200) { TURNS.delete(p); continue; } add(p.y - 1, () => giant(g, G, now)); }
     for (let i = CLASHES.length - 1; i >= 0; i--) if (now - CLASHES[i].t0 > 300 || now < CLASHES[i].t0) CLASHES.splice(i, 1);
     for (const q of CLASHES) add(q.y + 200, () => clash(g, q, now));
+    for (const R of RAINS) { add(R.py + 1, () => climb(g, R, now)); for (let i = 0; i < DROPS.length; i++) add(R.y + DROPS[i][1], () => drop1(g, R, i, now)); add(R.y + 6, () => great(g, R, now)); }
     for (const q of SNARES) { add(q.p.y - 1, () => tether(g, q)); add(q.e.y - 1, () => coil(g, q, now, true)); add(q.e.y + 2, () => coil(g, q, now, false)); }
     for (const A of ARROWS) { add(A.p.y - 1, () => tail(g, A, now)); add(A.y + 8, () => flight(g, A, now)); }
     for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > 500 || now < BURSTS[i].t0) BURSTS.splice(i, 1);
@@ -365,12 +446,13 @@
     fruit: {
       name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control', off: true,
       moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 }),
-        K.move('Turnabout', 'A giant paper arrow swings round in front of you and drives forward, shoving everyone back. What strikes at you from the front while it stands is turned away.', 'yax', 180, [.35, .5, .35], 30, 90, 12, { parts: 'yaturn', short: 'Turn', icon: 'ya_turn', knock: 220, radius: 0 })],
+        K.move('Turnabout', 'A giant paper arrow swings round in front of you and drives forward, shoving everyone back. What strikes at you from the front while it stands is turned away.', 'yax', 180, [.35, .5, .35], 30, 90, 12, { parts: 'yaturn', short: 'Turn', icon: 'ya_turn', knock: 220, radius: 0 }),
+        K.move('Thousand Fletchings', 'Paper arrows climb from your feet into the sky. Marks show where they will come down: a rain of them, then one great arrow in the middle.', 'yac', 440, [.65, .4, .6], 45, 150, 22, { parts: 'yarain', short: 'Rain', icon: 'ya_rain', knock: 0, radius: 0 })],
       passive: '', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
-    icons: { ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout }, world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
-    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
-    _: { SNARES, ARROWS, BURSTS, SPROUTS },
+    icons: { ya_rain: ['s...s...s', 's...s...s', 's...s...s', 'sss.s.sss', '.s.sss.s.', '....s....', '.........', '.sssssss.', 's.......s'], ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch }, under: (g, now) => { for (const R of RAINS) marks(g, R, now); }, pack: (p) => [p.yaX | 0, p.yaY | 0], world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
+    _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS },
   });
 })();

@@ -53,6 +53,13 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   const bite = async (dx) => { await fresh(); await ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.invuln = 0; }); await pressX(); await wait(200); return ev((d) => { const p = window.__game.player; p.invuln = 0; const e = window.GAME.DEV.spawn('brute', p.x + d, p.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; const r = window.__game.hitPlayer(e, 40, 10); return [r, p.maxHp - p.hp]; }, dx); };
   const ahead = await bite(150), behind = await bite(-40); check('a blow from the front is turned away, one from behind lands', ahead[0] === 'dodged' && ahead[1] === 0 && behind[0] === 'hit' && behind[1] > 0, JSON.stringify([ahead, behind]));
   await bite(150); await wait(900); check('a shot from far off is sent back', (await took())[0] > 0, JSON.stringify(await took()));
+  // C: nothing at once, then the rain and the great arrow on everyone inside, and nothing left
+  const pressC = async () => { await page.keyboard.down('KeyC'); await wait(70); await page.keyboard.up('KeyC'); };
+  await fresh([130, 180]); await ev(() => { window.__game.player.fcd = [0, 0, 0]; }); await pressC(); await wait(900);
+  check('C does not hurt while the marks show', (await took()).every((d) => d === 0), JSON.stringify(await took()));
+  await wait(900); const r1 = await took(); await wait(2500); const r2 = await took();
+  check('the rain hurts both, and the great arrow more', r1.every((d) => d > 0) && r2.every((d, i) => d > r1[i] * 1.5), JSON.stringify([r1, r2]));
+  check('C waits for its cooldown and leaves nothing behind', await ev(() => window.__game.player.fcd[2] > 10));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
