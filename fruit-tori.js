@@ -225,7 +225,8 @@
         const hits = struck && (!own.leg || own.leg === e), reach = own.leg ? 21 : 13;
         const kx = x0 + (side ? (e * 4 + 1) * f : e * 6), ky = y0 + kneeY - 61 - 1 - tall, air = h > 2;
         let ax, ay, toe, wide = .65, size = 1.05;
-        if (hits) { ax = kx + cos(a) * reach + (side || own.leg ? 0 : e * 7); ay = y0 + sin(a) * reach * .5 + (side ? e * 2 : 0) - (own.leg ? 9 + h : 1); toe = atan2(sin(a) * .7 + .35, cos(a) + (side ? 0 : e * .5)); wide = .9; size = own.leg ? 1.55 : 1.3; }
+        if (hits && own.leg) { ax = kx + cos(own.ang) * own.reach; ay = ky + sin(own.ang) * own.reach; toe = own.ang; wide = 1; size = 1.55; }
+        else if (hits) { ax = kx + cos(a) * reach + (side ? 0 : e * 7); ay = y0 + sin(a) * reach * .5 + (side ? e * 2 : 0) - 1; toe = atan2(sin(a) * .7 + .35, cos(a) + (side ? 0 : e * .5)); wide = .9; size = 1.3; }
         else if (air) { ax = kx - (side ? 5 * f : -e * 4); ay = ky + 17; toe = side ? (f > 0 ? .7 : PI - .7) : PI / 2 - e * .35; wide = .8; size = 1.1; }
         else { ax = kx + (side ? f * 2 : e * 3); ay = y0 - 2; toe = side ? (f > 0 ? .08 : PI - .08) : PI / 2 - e * .6; }
         A.leg(S, kx, ky, ax, ay, toe, wide, size, far);
@@ -440,7 +441,7 @@
     const B = RUSH.beats; if (v < B[0].v) return 6 * sin(clamp(v / B[0].v, 0, 1) * PI);
     if (v >= .84) return v < .9 ? 30 + 46 * ease((v - .84) / .06) : 76 * (1 - clamp((v - .9) / .03, 0, 1) ** 2);
     let i = B.length - 1; while (i > 0 && v < B[i].v) i--; const a = B[i], b = B[i + 1] || a;
-    return a.h + (b.h - a.h) * ease(clamp((v - a.v) / max(.01, b.v - a.v), 0, 1));
+    const f = clamp((v - a.v) / max(.01, b.v - a.v), 0, 1); return a.h + (b.h - a.h) * ease(f) + (b !== a ? 9 * sin(f * PI) : 0);
   }
   // to the place he strikes from: in short steps, never through a wall or into the sea
   function goTo(p, x, y, part, W) {
@@ -484,7 +485,7 @@
   // what each blow leaves in the air
   function cut(g, q, now) {
     const A = window.TORIART, k = (now - q.t0) / q.life; if (k >= 1) return;
-    pale(g, .9 * (1 - clamp((k - .55) / .45, 0, 1)), () => {
+    pale(g, (q.kind === 'kick' ? .7 : .85) * (1 - clamp((k - .5) / .5, 0, 1)), () => {
       const S = A.sheet(), X = q.x, Y = q.y, c = cos(q.a), sn = sin(q.a);
       // a great curved stroke of feathers: from = where it starts, turn = how far round, r = how wide
       const sweep = (from, turn, r, w, flat) => { const n = 18, lead = ease(k * 2.4); for (let i = 0; i < n; i++) { const f = i / n; if (f > lead) break; const b = from + turn * f, x = X + cos(b) * r, y = Y + sin(b) * r * flat; A.feather(S, x, y, atan2(cos(b) * flat, -sin(b)) * 1 + (turn < 0 ? PI : 0), w * 2.2 * (.35 + f), w * (.3 + .7 * f), [f > .75 ? A.C.white : f > .4 ? A.C.light : A.C.cyan, A.C.white, 0]); } };
@@ -492,7 +493,7 @@
       const claws = (dx, dy, a, len) => { for (const o of [-9, 0, 9]) { const nx = -sin(a) * o, ny = cos(a) * o, l = len * (o ? .8 : 1), h = ease(k * 3), x0 = X + dx + nx - cos(a) * l / 2, y0 = Y + dy + ny - sin(a) * l / 2; S.band([[x0, y0], [x0 + cos(a) * l * h * .6, y0 + sin(a) * l * h * .6], [x0 + cos(a) * l * h, y0 + sin(a) * l * h]], [1, 7 * (1 - k * .5), 1], A.C.light, A.C.cyan); } };
       const pop = (r) => { for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + q.n, d = r * (.35 + ease(k * 1.8)); S.band([[X + cos(b) * d * .4, Y + sin(b) * d * .4], [X + cos(b) * d, Y + sin(b) * d]], [6 * (1 - k), 1], i % 3 ? A.C.white : A.C.gold); } };
       const dirA = atan2(sn, c || .01);
-      if (q.kind === 'kick') { claws((q.n % 2 ? 6 : -6), (q.n % 3 - 1) * 8, dirA + (q.n % 2 ? .9 : -.9), 62); pop(30); }
+      if (q.kind === 'kick') { const e = q.n % 2 ? 1 : -1; sweep(dirA - e * 1.3, e * 2.4, 28, 7, .85); claws(8 + e * 4, (q.n % 3 - 1) * 8, dirA + e * .9, 40); pop(17); }
       else if (q.kind === 'wing') sweep(dirA - q.side * 2.1, q.side * 3.6, 46, 12, .72);
       else if (q.kind === 'rise') { sweep(PI * .85, -PI * 1.15 * (c >= 0 ? 1 : -1), 40, 11, 1.3); claws(0, -14, -PI / 2, 60); pop(34); }
       else { sweep(dirA - 2.3, 4, 62, 14, .8); sweep(dirA + 2.3, -4, 62, 14, .8); claws(0, 0, PI / 4, 70); claws(0, 0, PI * .75, 70); pop(40); }
@@ -511,36 +512,63 @@
     });
   }
   const PILLARS = [];
+  // nothing about it holds still: these say, moment by moment, how far he leans (+ = into the blow) and where his wings are
+  const LEAN = [[0, 0], [.06, .25], [.105, .42], [.125, -.62], [.165, .1], [.185, .2], [.235, .2], [.27, -.42], [.305, .55], [.35, -.38], [.395, -.55], [.45, .4], [.475, .55], [.505, -.85], [.545, -.15], [.572, -.65], [.598, -.1], [.627, -.75], [.653, -.15], [.682, -.6], [.708, -.05], [.737, -.8], [.785, -.45], [.825, .6], [.85, 0], [.925, 0], [.935, .5], [.97, .15], [1, 0]];
+  const FLAP = [[0, 1.1], [.09, .1], [.12, 1], [.17, .2], [.21, .9], [.265, 1.2], [.31, -.75], [.355, 1.2], [.40, -.75], [.45, 1], [.50, -.65], [.545, 1], [.572, -.1], [.598, .95], [.627, -.1], [.653, .95], [.682, -.1], [.708, .95], [.737, -.1], [.79, 1.25], [.825, -.8], [.86, .2], [.9, 1.2], [.935, -.75], [1, .1]];
+  function curve(K, v) { if (v <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (v < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i], f = (v - a) / (b - a); return x + (y - x) * f * f * (3 - 2 * f); } return K[K.length - 1][1]; }
+  // the whole turns: a cartwheel into the second kick, head over heels before the heel comes down
+  const roll = (v) => [[.175, .235], [.85, .925]].reduce((a, [f, t]) => a + (v > f && v < t ? PI * 2 * ((v - f) / (t - f)) : 0), 0);
+  // the leg that is kicking: which way it points and how far it is out
+  function swing(v) {
+    for (let n = 0; n < RUSH.beats.length; n++) {
+      const q = RUSH.beats[n]; if (q.kind === 'wing' || q.kind === 'cross') continue;
+      const early = q.kind === 'axe' ? .055 : .033, s = (v - q.v + early) / (early + .022); if (s < 0 || s > 1) continue;
+      const [from, to] = q.kind === 'rise' ? [1.4, -1.45] : q.kind === 'axe' ? [-1.7, 1.15] : n % 2 ? [1.1, -.75] : [-.9, .65];
+      return { leg: n % 2 ? 1 : -1, ang: from + (to - from) * s * s * (3 - 2 * s), reach: 11 + 14 * sin(min(1, s * 1.15) * PI * .8) };
+    }
+    return null;
+  }
+  const OW = 440, OH = 340, OX = 220, OY = 250, SPARE = [];
+  const canvas = () => { const c = SPARE.pop() || document.createElement('canvas'); c.width = OW; c.height = OH; return c; };
+  // him, drawn aside first, so that all of him can lean, turn and stretch
+  function place(g, c, q) {
+    const cx = q.x, cy = q.y - 24 - q.h; g.save(); g.imageSmoothingEnabled = false;
+    g.translate(cx, cy); g.rotate(q.turn); g.scale(q.sx, q.sy); g.translate(-cx, -cy);
+    g.drawImage(c, q.ox, q.oy); g.restore();
+  }
   function galeBody(g, p, s, o, m, now, W) {
-    let B = RUSHES.get(p); if (!B || B.m !== m) RUSHES.set(p, B = { m, n: 0, trail: [] });
+    let B = RUSHES.get(p); if (!B || B.m !== m) RUSHES.set(p, B = { m, n: 0, trail: [], ghosts: [], off: null });
     B.seen = now;
     const v = gv(p, m), loose = (...a) => { const n = DRIFT.length; shed(...a); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; };
-    if (v < 0) { hybrid(g, p, s, o, m, now, { h: 0, up: -.5 + 1.6 * ease(p.t / m.wu), calm: true, pale: true }); return; }
+    if (v < 0) { const u = p.t / m.wu; hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: -.6 + 1.8 * ease(u), calm: true, pale: true }); return; }
     // each blow leaves its mark where it falls, on every machine
     while (B.n < RUSH.beats.length && v >= RUSH.beats[B.n].v) {
       const q = RUSH.beats[B.n++], x = p.x + cos(p.face) * RUSH.stand, y = p.y + sin(p.face) * RUSH.stand * .75;
       if (q.kind === 'axe') { STRIKES.push({ x, y, a: p.face, f: 1, t0: now, pale: 1 }); PILLARS.push({ x, y, t0: now }); loose(x, y - 24, 22, floor(now) % 89, now, y + 6); }
-      else { const high = q.h + (q.kind === 'rise' || q.kind === 'cross' || q.kind === 'kick' && q.h ? 6 : 0); CUTS.push({ x, y: y - 20 - high, floor: y, a: p.face, kind: q.kind, side: q.side, n: B.n, t0: now, life: q.kind === 'kick' ? 240 : 360 }); if (q.kind !== 'kick') loose(x, y - 20 - high, 5, B.n * 13, now, y + 4); }
+      else { const high = q.h + (q.h ? 6 : 0); CUTS.push({ x, y: y - 20 - high, floor: y, a: p.face, kind: q.kind, side: q.side, n: B.n, t0: now, life: q.kind === 'kick' ? 190 : 340 }); if (q.kind !== 'kick') loose(x, y - 20 - high, 5, B.n * 13, now, y + 4); }
     }
-    const h = rise(v), i = nextBeat(v), b = RUSH.beats[i < 0 ? RUSH.beats.length - 1 : i], since = v - b.v;
-    // the wings: drawn back before a cut and thrown through it, beating hard otherwise
-    const near = abs(since) < .035, up = b.kind === 'wing' || b.kind === 'cross' ? (since < 0 ? 1.05 : -.55) : v > .84 && v < .93 ? 1.1 : .35 + .55 * sin(v * 70);
-    const kick = near && (b.kind === 'kick' || b.kind === 'rise') && since > -.02 || v >= .9 && v < .97;
-    // the second kick is a whole turn, and before the last one he goes heels over head
-    const dir = v > .18 && v < .215 ? [0, 1, 2, 3][floor((v - .18) / .009) % 4] : o.dir;
-    const flip = v > .845 && v < .905 ? floor((v - .845) / .015) % 4 : 0, turn = flip * PI / 2 * (cos(p.face) >= 0 ? 1 : -1);
-    const moved = !B.trail.length || hypot(p.x - B.trail[B.trail.length - 1].x, p.y - B.trail[B.trail.length - 1].y) > 6;
-    if (moved) B.trail.push({ x: p.x, y: p.y - h, t: now });
-    while (B.trail.length && now - B.trail[0].t > 200) B.trail.shift();
-    const kicking = b.kind === 'kick' && kick, leg = kicking ? (B.n % 2 ? 1 : -1) : 0, size = b.kind === 'kick' && Math.abs(since) < .05 ? .72 : 1;
-    g.save(); if (turn) { const cy = p.y - 22 - h; g.translate(p.x, cy); g.rotate(turn); g.translate(-p.x, -cy); }
-    hybrid(g, p, s, { ...o, dir }, m, now, { h, up, calm: !kick, kick, leg, size, pale: true });
-    g.restore();
+    const f = cos(p.face) >= 0 ? 1 : -1, h = rise(v), k = swing(v), turn = (curve(LEAN, v) + roll(v)) * f;
+    // he stretches as he darts and flattens as the heel lands
+    const last = B.trail[B.trail.length - 1], fast = last ? clamp(hypot(p.x - last.x, p.y - h - last.y) / 30, 0, .22) : 0, flat = v > .93 && v < .975 ? .24 * sin((v - .93) / .045 * PI) : 0;
+    B.trail.push({ x: p.x, y: p.y - h, t: now }); while (B.trail.length > 1 && now - B.trail[0].t > 160) B.trail.shift();
+    const flip = v > .18 && v < .23 ? [0, 1, 2, 3][floor((v - .18) / .0125) % 4] : o.dir;
+    const c = B.off || (B.off = canvas()), c2 = c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
+    c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy);
+    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: curve(FLAP, v), calm: !k, kick: !!k, leg: k ? k.leg : 0, ang: k ? (f > 0 ? k.ang : PI - k.ang) : 0, reach: k ? k.reach : 0, size: k ? .7 : 1, pale: true });
+    const q = { x: p.x, y: p.y, h, turn, sx: 1 + fast + flat, sy: 1 - fast * .5 - flat, ox, oy, t: now };
+    // where he was a moment ago he can still be seen, fainter the longer ago
+    while (B.ghosts.length && now - B.ghosts[0].t > 190) SPARE.push(B.ghosts.shift().c);
+    const was = g.globalAlpha;
+    for (const gh of B.ghosts) { if (now - gh.t < 45) continue; g.globalAlpha = was * .34 * (1 - (now - gh.t) / 190); place(g, gh.c, gh); }
+    g.globalAlpha = was;
+    place(g, c, q);
+    const prev = B.ghosts[B.ghosts.length - 1];
+    if (!prev || now - prev.t >= 45) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); B.ghosts.push({ ...q, c: keep }); }
   }
   // the light left where he was a moment ago
   function streak(g, p, B, now) {
     const A = window.TORIART, T = B.trail; if (T.length < 2) return;
-    pale(g, .42, () => { const S = A.sheet(), pts = T.map((q) => [q.x, q.y - 22]); pts.push([p.x, p.y - 22 - rise(gv(p, B.m))]); S.band(pts, pts.map((_, i) => 1 + 17 * i / pts.length), A.C.cyan, A.C.blue); S.band(pts, pts.map((_, i) => 1 + 6 * i / pts.length), A.C.white); S.lay(g, null); });
+    pale(g, .34, () => { const S = A.sheet(), pts = T.map((q) => [q.x, q.y - 22]); S.band(pts, pts.map((_, i) => 1 + 17 * i / pts.length), A.C.cyan, A.C.blue); S.band(pts, pts.map((_, i) => 1 + 6 * i / pts.length), A.C.white); S.lay(g, null); });
   }
   function galeThings(add, g, now) {
     for (const [p, B] of RUSHES) {
