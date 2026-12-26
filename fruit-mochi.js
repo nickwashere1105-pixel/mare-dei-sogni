@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Mochi Mochi no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-mochi-), through FRUITKIT.add: see docs/fruits/mochi.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 (a jab, a hook, a heavy cross and a slam from above) and Z, Mochi Tsuki. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 (a jab, a hook, a heavy cross and a slam from above) Z, Mochi Tsuki, and X, Sticky Mochi. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, CLIP = 'cast:mochijab';
@@ -14,6 +14,10 @@
   const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
   // Z, Mochi Tsuki: a donut of mochi opens in the air behind you and a fist twisted into a screw shoots out of its hole, a long way in a straight line. Everybody on the line is hit
   const TSUKI = 130;
+  // X, Sticky Mochi: a lump thrown at them (or ahead). Where it lands it hits, holds who is there for a moment and stays as a patch that slows
+  const STICKY = { fly: .3, far: 150, ahead: 100, r: 44, ry: .62, stay: 5, hold: 1.6, slow: .5, strong: .72 };
+  const PATCHES = []; // what lies or flies in the world, the friends' too
+  const inPatch = (q, t) => ((t.x - q.x) / (STICKY.r + t.r * .5)) ** 2 + ((t.y - q.y) / (STICKY.r * STICKY.ry + t.r * .5)) ** 2 < 1;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
 
@@ -42,7 +46,7 @@
   }
 
   // Z goes down the line to the locked enemy, or to the nearest one on the side you are facing
-  function use(i, a, W) { const p = W.player; if (i === 0 && !(p.fcd[0] > 0) && W.canAct()) { const foe = quarry(p, TSUKI, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 2 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, i ? STICKY.far : TSUKI, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
   // who the hook, the cross and the drop are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
@@ -52,8 +56,37 @@
   // while the arm is out it stays on them, though they move and you step in (x goes to the friends too)
   function tick(p) { const m = p.move; if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
+  // the moment the lump leaves the hand, here and on a friend's screen. Where it is going travels in tx, ty
+  function cast(F, m, c, mine, W) {
+    if (m.cast !== 'mochisticky') return false;
+    if (mine) {
+      const p = W.player, foe = quarry(p, STICKY.far, W); let x = foe ? foe.x : c.x + Math.cos(c.a) * STICKY.ahead, y = foe ? foe.y : c.y + Math.sin(c.a) * STICKY.ahead;
+      for (let i = 0; i < 12 && !W.walkable(x, y); i++) { x += (c.x - x) * .2; y += (c.y - y) * .2; } // not into the sea, not into a wall
+      c.tx = Math.round(x); c.ty = Math.round(y);
+    }
+    PATCHES.push({ x: c.tx, y: c.ty, fx: c.x, fy: c.y, t: 0, m, mine, down: false });
+    if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.1, .07, 700); W.tone(170, .14, 'sine', .08, 90); }
+    return true;
+  }
+  // every step: the lump lands; its owner deals the blow, whoever runs the enemies keeps them slow while they stand in it
+  function patches(W, dt) {
+    for (let i = PATCHES.length - 1; i >= 0; i--) {
+      const q = PATCHES[i]; q.t += dt; if (q.t < STICKY.fly) continue;
+      if (!q.down) {
+        q.down = true;
+        if (Math.hypot(q.x - W.player.x, q.y - W.player.y) < 340) { W.noise(.3, .13, 260); W.tone(66, .3, 'sine', .15, -28); W.shake(q.mine ? 4 : 2); }
+        if (q.mine) for (const t of W.targets()) if (inPatch(q, t)) W.damage(t, q.m, Math.atan2(t.y - q.y, t.x - q.x));
+      }
+      if (q.t > STICKY.fly + STICKY.stay) { PATCHES.splice(i, 1); continue; }
+      if (W.keeps()) for (const e of W.enemies()) if (e.alive && inPatch(q, e) && !(e.def && e.def.figure)) (e.marks || (e.marks = {}))[W.strong(e) ? 'mochidrag' : 'mochislow'] = { t: .12, v: 0, by: 0 }; // a status of its own, not slowT: that one paints them the blue of ice
+    }
+  }
+  const reset = (p) => { for (let i = PATCHES.length - 1; i >= 0; i--) if (PATCHES[i].mine) PATCHES.splice(i, 1); };
+  const leave = () => { PATCHES.length = 0; };
+
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
-  function world(W) {
+  function world(W, dt) {
+    patches(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid) continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
@@ -63,7 +96,7 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.clip === 'cast:mochidrop' || m.clip === 'cast:mochitsuki') W.freeze(.1); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
+  const hit = (t, m, a, d, W) => { if (m.cast === 'mochisticky') return { k: 'mochistuck', time: STICKY.hold }; if (m.clip === 'cast:mochidrop' || m.clip === 'cast:mochitsuki') W.freeze(.1); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
   const INK = '#08060a', TONE = ['#fffdf4', '#f3e8d2', '#cdb6c2', '#9c7f98'], CRUST = ['#f4c878', '#d99a48', '#a4642e']; // cream that turns violet in the shade · the toasted crust where it has set hard
@@ -149,11 +182,11 @@
     for (const [turn, far, big] of [[-1.25, 1, 1], [-.6, 1.3, 0], [.7, 1.2, 1], [1.35, .9, 0], ...(D.heavy ? [[-2, 1.1, 1], [2.05, 1.2, 1], [-.2, 1.5, 0], [.25, 1.7, 0]] : [])]) lump(g, ex + Math.cos(a + turn) * out * far, ey + Math.sin(a + turn) * out * far, big);
   }
   // the dough that splashes out flat on the ground under the drop: it has left the arm, so its edge is its own colour
-  function splat(g, x, y, r) {
-    const ry = r * .45, inside = (i, j) => { const dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, a = Math.atan2(dy / ry, dx / r), w = 1 + Math.sin(a * 7) * .16; return (dx / r) ** 2 + (dy / ry) ** 2 <= w * w; };
+  function splat(g, x, y, r, flat = .45, rim = TONE[3]) {
+    const ry = r * flat, inside = (i, j) => { const dx = i * 2 + 1 - x, dy = j * 2 + 1 - y, a = Math.atan2(dy / ry, dx / r), w = 1 + Math.sin(a * 7) * .16; return (dx / r) ** 2 + (dy / ry) ** 2 <= w * w; };
     for (let j = Math.floor((y - ry * 1.3) / 2); j <= Math.ceil((y + ry * 1.3) / 2); j++) for (let i = Math.floor((x - r * 1.3) / 2); i <= Math.ceil((x + r * 1.3) / 2); i++) {
       if (!inside(i, j)) continue;
-      g.fillStyle = !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1) ? TONE[3] : !inside(i, j + 2) ? TONE[2] : TONE[1]; g.fillRect(i * 2, j * 2, 2, 2);
+      g.fillStyle = !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1) ? rim : !inside(i, j + 2) ? TONE[2] : TONE[1]; g.fillRect(i * 2, j * 2, 2, 2);
     }
   }
   // the lump: something the fruit makes, so its edge is in its own colour. Round on top, flat underneath once it lands, the underside toasted hard
@@ -235,9 +268,42 @@
     const rr = 12 + t * 34; if (t < 1.1) for (let q = -2; q <= 2; q += .09) dot(g, x + Math.cos(a + q) * rr, y + Math.sin(a + q) * rr, GLOW[Math.abs(q) < 1 ? 0 : 2], t < .5);
     for (let i = 0; i < 5; i++) if ((Math.floor(u * 9) + i) % 3) twinkle(g, x + Math.cos(a + i * 1.9 - 3.8) * (18 + i * 6 + t * 14), y + Math.sin(a + i * 1.9 - 3.8) * (18 + i * 6 + t * 14), i % 2 ? 6 : 10);
   }
+  // the patch on the ground, under everybody: a wide skin of dough, toasted heaps in it, bubbles that swell and burst, a shine that runs over it
+  function under(ctx) {
+    if (!PATCHES.length) return; const g = window.PX.pen(ctx);
+    for (const q of PATCHES) {
+      if (!q.down) continue; const age = q.t - STICKY.fly, grow = Math.min(1, .45 + age * 4), end = Math.min(1, (STICKY.stay - age) / .6), r = STICKY.r * grow * (.4 + .6 * end);
+      splat(g, even(q.x), even(q.y), r * 1.06, STICKY.ry, CRUST[2]);
+      for (const [dx, dy, size] of [[-.45, -.14, .34], [.4, .18, .4], [.12, -.34, .24], [-.18, .34, .28]]) splat(g, even(q.x + dx * r), even(q.y + dy * r), r * size, .55, CRUST[1]);
+      for (const [dx, dy] of [[-.52, -.2], [.36, .08], [.05, -.4], [-.22, .3], [.62, .22]]) { g.fillStyle = CRUST[1]; g.fillRect(even(q.x + dx * r), even(q.y + dy * r), 4, 2); g.fillStyle = CRUST[0]; g.fillRect(even(q.x + dx * r), even(q.y + dy * r) - 2, 2, 2); }
+      for (let i = 0; i < 4; i++) { const k = (age * .9 + i * .29) % 1, x = q.x + Math.cos(i * 2.3) * r * .55, y = q.y + Math.sin(i * 2.3) * r * STICKY.ry * .55; if (end < 1) continue; if (k < .8) boulder(g, even(x), even(y), { rx: 3 + k * 7, ry: 3 + k * 5, z: -2, splat: 1 }); else twinkle(g, x, y - 6, 4 + (k - .8) * 20); }
+      if (end >= 1) { const k = (age * .7) % 1; for (let i = -3; i <= 3; i++) dot(g, q.x + (k * 1.4 - .7) * r + i * 3, q.y - i * 2, GLOW[0]); }
+    }
+    g.flush();
+  }
+  // the lump in the air and the burst where it comes down, over everybody
+  function flights(ctx) {
+    if (!PATCHES.length) return; const g = window.PX.pen(ctx);
+    for (const q of PATCHES) {
+      if (!q.down) {
+        const k = Math.min(1, q.t / STICKY.fly), at = (j) => [q.fx + (q.x - q.fx) * j, q.fy + (q.y - q.fy) * j, 26 * (1 - j) + Math.sin(j * Math.PI) * 46];
+        for (let n = 4; n > 0; n--) { const [x, y, z] = at(Math.max(0, k - n * .09)); lump(g, x, y - z - 8, n < 3); if (n % 2) twinkle(g, x + n * 4, y - z - 14, 6); }
+        const [x, y, z] = at(k), turn = Math.sin(q.t * 40) * 2; boulder(g, even(x), even(y), { rx: 18 + turn, ry: 18 - turn, z, splat: 0 });
+        continue;
+      }
+      const t = q.t - STICKY.fly; if (t > .5) continue;
+      for (let i = 0; i < 12; i++) { const b = i * .524, far = STICKY.r * (.6 + t * 2.2) * (i % 2 ? 1 : .8); lump(g, q.x + Math.cos(b) * far, q.y + Math.sin(b) * far * STICKY.ry - Math.sin(Math.min(1, t * 2.4) * Math.PI) * (i % 2 ? 22 : 36), i % 3 === 0); }
+      const rr = STICKY.r * (.5 + t * 2.4); for (let b = 0; b < 6.28; b += .07) { if (t > .3 && Math.sin(b * 9) < 0) continue; dot(g, q.x + Math.cos(b) * rr, q.y + Math.sin(b) * rr * STICKY.ry, GLOW[t < .2 ? 0 : 1], t < .25); }
+      if (t < .26) for (let i = 0; i < 9; i++) ray(g, q.x, q.y - 8, -Math.PI + i * Math.PI / 8, 12 + t * 80, 12 + t * 80 + (i % 2 ? 22 : 38));
+      for (let i = 0; i < 6; i++) if ((Math.floor(t * 20) + i) % 3) twinkle(g, q.x + Math.cos(i * 1.7) * (24 + t * 70), q.y - 14 + Math.sin(i * 1.7) * (16 + t * 40), i % 2 ? 6 : 10);
+    }
+    g.flush();
+  }
+  // who it holds has a heap of it round their feet and threads up their legs
+  const stuck = { hold: true, max: 2, draw(ctx, e, now) { const g = window.PX.pen(ctx), x = even(e.x), y = even(e.y); boulder(g, x, y + 4, { rx: 13, ry: 7, z: -2, splat: 1 }); for (const [dx, up] of [[-8, 11], [8, 8]]) { for (let d = 0; d <= up; d += 2) { const px = even(x + dx * (1 - d / up * .4)); g.fillStyle = TONE[3]; g.fillRect(px - 2, y - d, 2, 2); g.fillStyle = TONE[1]; g.fillRect(px, y - d, 2, 2); } lump(g, x + dx * .6, y - up - 2, 0); } if (Math.floor(now / 160) % 3 === 0) twinkle(g, x + 11, y - 10, 6); g.flush(); } };
   // what is over everybody this frame: body() leaves it here and over() draws them
   const ON_TOP = [];
-  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; };
+  const over = (ctx) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; flights(ctx); };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
     if (!cells.length) return 0;
@@ -332,12 +398,17 @@
   // Z: the striking side is drawn back, then thrown forward at the donut's moment, with whatever it holds
   const coil = { r: [-7, -2], l: [6, 1], ang: -20, angL: 0 }, punch = { r: [11, -3], l: [-5, 6], ang: 0, angL: 0 }, thrustPose = [[0, { r: [3, 6], l: [2, 8] }], [.68, { ...coil, lean: -4, crouch: 3, wide: 5 }], [1, { ...coil, lean: -4, crouch: 3, wide: 6 }], [1.3, { ...punch, lean: 6, crouch: 3, wide: 7 }], [2.3, { ...punch, lean: 5, crouch: 2, wide: 6 }], [3, { r: [3, 6], l: [2, 8] }]];
 
+  // X: an overhand throw
+  const throwPose = [[0, { r: [3, 6], l: [2, 8] }], [.7, { r: [-6, -6], l: [6, 1], ang: -120, lean: -4, crouch: 2, wide: 4 }], [1, { r: [-7, -7], l: [6, 1], ang: -130, lean: -5, crouch: 2, wide: 5 }], [1.4, { r: [10, 2], l: [-5, 6], ang: 20, lean: 6, crouch: 4, wide: 7 }], [2.3, { r: [8, 6], l: [-4, 6], ang: 40, lean: 5, crouch: 3, wide: 6 }], [3, { r: [3, 6], l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
-      moves: [K.move('Mochi Tsuki', 'A donut of mochi opens high behind you and a fist twisted into a screw shoots out of it, a long way straight ahead, through everybody on the line.', 'mochitsuki', 220, [.36, .18, .38], 22, 60, 7, { range: TSUKI, arc: 26, knock: 90, lunge: 10, x: [TSUKI], jetBlow: 1 })] },
+      moves: [K.move('Mochi Tsuki', 'A donut of mochi opens high behind you and a fist twisted into a screw shoots out of it, a long way straight ahead, through everybody on the line.', 'mochitsuki', 220, [.36, .18, .38], 22, 60, 7, { range: TSUKI, arc: 26, knock: 90, lunge: 10, x: [TSUKI], jetBlow: 1 }),
+        K.move('Sticky Mochi', 'Throw a heavy lump of mochi. It hits where it lands, holds who is there for a moment and stays on the ground, slowing everybody who walks in it.', 'mochisticky', 120, [.32, .12, .34], 30, 60, 12, { knock: 0, jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochitsuki: thrustPose },
-    attack, use, tick, world, hit, body, over,
+    status: { mochistuck: stuck, mochislow: { slow: STICKY.slow }, mochidrag: { slow: STICKY.strong } }, // the second two: who walks in the patch, ordinary and strong
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochitsuki: thrustPose, mochisticky: throwPose },
+    attack, use, cast, tick, world, hit, body, under, over, reset, leave,
   });
 })();
