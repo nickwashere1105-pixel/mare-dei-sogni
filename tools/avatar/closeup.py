@@ -98,9 +98,24 @@ eye(False); eye(True)
 
 # ---------- nose: hardly more than a dot. Mouth: small, a little above halfway to the chin ----------
 line([(80, 98), (81, 100)], SKIN_D); line([(78, 101), (79, 101)], INK2)
-shape([(72, 109), (76, 110), (83, 110), (87, 109), (84, 113), (81, 115), (78, 115), (75, 113)], WHITE, INK)
-fill([(77, 114), (82, 114), (81, 115), (78, 115)], RED)
-pair(line, [(70, 108), (72, 109)], INK)
+# full soft lips, pixel by pixel: a bow on top, a rounder lower lip with its shine, corners lifted
+def stamp(x, y, rows, key):
+    q = im.load()
+    for j, r in enumerate(rows):
+        for i, ch in enumerate(r):
+            if ch != '.': q[x + i + OX, y + j] = key[ch]
+stamp(72, 106, [
+    'k..............k',
+    '.k..DDD..DDD..k.',
+    '..kDUUUDDUUUDk..',
+    '...kkUUUUUUkk...',
+    '...MMkkkkkkMM...',
+    '...LLLLLLLLLL...',
+    '...LLHHLLLLLL...',
+    '....LLLLLLLL....',
+    '.....MMMMMM.....',
+    '......ssss......'],
+    {'k': hx('#8c2c46'), 'D': hx('#b8485c'), 'U': hx('#dc5c70'), 'M': hx('#c84c62'), 'L': hx('#f27888'), 'H': hx('#ffd0d0'), 's': SKIN_S})
 
 # ---------- brows ----------
 pair(shape, [(48, 61), (58, 57), (68, 59), (72, 62), (66, 61), (58, 60), (49, 63)], HAIR_D, HAIR_D)
