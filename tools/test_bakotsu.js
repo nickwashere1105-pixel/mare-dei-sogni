@@ -133,6 +133,18 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
     const plain = await hitOne(false), cold = await hitOne(true);
     check('passive: a frozen enemy takes 15% more', plain > 0 && cold / plain > 1.1 && cold / plain < 1.2, JSON.stringify([plain, cold])); }
 
+  // G, the half-horse
+  { const me = () => page.evaluate(() => { const p = window.__game.player; return { x: p.x, z: p.z || 0, h: p.bkH | 0 }; });
+    const walk = async () => { await page.keyboard.down('KeyD'); await run(100); const a = (await me()).x; await run(500); const b = (await me()).x; await page.keyboard.up('KeyD'); await run(500); return b - a; };
+    await set([]); const foot = await walk();
+    await set([]); await press('KeyG'); await run(600); const on = await me(), horse = await walk();
+    check('G: the half-horse form, 30% faster', on.h === 1 && horse / foot > 1.2 && horse / foot < 1.4, JSON.stringify([on, foot, horse]));
+    await press('Space'); let top = 0; for (let i = 0; i < 12; i++) { await run(50); top = Math.max(top, (await me()).z); } await run(600);
+    check('G: the dodge is a high leap that comes down', top > 30 && (await me()).z === 0, JSON.stringify([top, await me()]));
+    for (const [key, ms, slot] of [['KeyZ', 1600, 0], ['KeyX', 2200, 1], ['KeyC', 3800, 2]]) { await set([['brute', 80]]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press(key); await run(ms); check('G: ' + key.slice(3) + ' works from the half-horse, and the form stays', (await state()).e[0].hp < 9000 && (await me()).h === 1, JSON.stringify(await state())); }
+    await set([]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press('KeyG'); await run(600);
+    check('G again: back on two legs', (await me()).h === 0); }
+
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); if (S.close) S.close(); process.exit(failed ? 1 : 0);
