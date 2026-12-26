@@ -253,7 +253,7 @@
       S.lay(g);
     };
     // fire pouring off the change
-    if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; if (own.fire) A.tongue(S, px, py, -PI / 2 + .4 * cos(b), 8 + 10 * q, 4 + 3 * q, t, i, q > .6 ? A.C.light : A.C.cyan); else A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
+    if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; if (own.fire) A.tongue(S, px, py, -PI / 2 + .4 * cos(b), 8 + 10 * q, 4 + 3 * q, t, i, q > .6 ? A.FIRE[2] : A.FIRE[1]); else A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
     // the wings behind the body and the sleeves over their roots; seen from behind it is the other way round
     if (!back && winged) for (const W of arms) if (!(own.hold && side && !W.far)) wingOf(W);
     // the combo's own legs: the pirate's own, hip to shoe, with a knee that bends, and only a coat of blue fire and small talons over them
@@ -338,7 +338,7 @@
       }
     }
     // the last of the wings coming off him as they close
-    if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) - (own.fire ? 16 * q : -22 * q * q); if (rnd(i + 9) > q - .25) if (own.fire) A.tongue(S, px, py, -PI / 2, 11 * (1 - q * .6), 6 * (1 - q * .5), t, i, A.C.cyan); else A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
+    if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) - (own.fire ? 16 * q : -22 * q * q); if (rnd(i + 9) > q - .25) if (own.fire) A.tongue(S, px, py, -PI / 2, 11 * (1 - q * .6), 6 * (1 - q * .5), t, i, A.FIRE[1]); else A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
   }
   // the whole bird in the dive
   const whole = (p, m) => { const u = (p.t - m.wu) / m.act; return p.t >= m.wu && u >= BRAND.turn && u < BRAND.back; };
@@ -712,7 +712,7 @@
     const seed = floor(now) % 97;
     if (F && own) return flying();
     if (own) { const n = +own[1]; BURSTS.push({ x: p.x, y: p.y, a: p.face, n, t0: now }); shed(p.x + cos(p.face) * 26, p.y - (n === 4 ? 8 : 20) + sin(p.face) * 18, n >= 3 ? 5 : 2, seed, now, p.y + 2); }
-    else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
+    else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now, fire: !!F }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
     return flying();
   }
   // ================= G, the hybrid form =================
@@ -783,25 +783,33 @@
     if (n && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
   }
   // the fire a blow of the form leaves behind it, one shape for each: 1 a low crescent, 2 a rising one, 3 a whole ring, 4 the ground going up, 5 behind the weapon
+  // every effect of the form is painted in the wings' own blues and golds (Nick)
+  const F1 = '#1b4674', F2 = '#2f6ea6', F3 = '#4d9ac2', F4 = '#8cc0d4', G1 = '#a87c34', G2 = '#c9a44e', G3 = '#dcc682';
+  // a drawing made for another move, repainted in them
+  function inWingColours(draw) {
+    const C = window.TORIART.C, was = { ...C }, blue = { ...BLUE };
+    Object.assign(C, { ink: F1, deep: F1, blue: F2, cyan: F3, light: F4, white: G3, gold: G2, goldL: G3, goldD: G1 }); Object.assign(BLUE, { w: G3, a: F4, b: F3, c: F2, d: F1 });
+    try { draw(); } finally { Object.assign(C, was); Object.assign(BLUE, blue); }
+  }
   const BLOWS = [], BLOW = [0, 420, 460, 560, 950, 340, 300];
   // a pool of light on the air, three steps soft, that adds to whatever is under it
   function glow(g, x, y, rx, ry, col, a) {
-    if (a <= 0 || rx < 2) return; const was = g.globalAlpha, mode = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.fillStyle = col;
+    if (a <= 0 || rx < 2) return; const was = g.globalAlpha; g.fillStyle = col;
     for (const k of [1, .68, .4]) { g.globalAlpha = was * a * .2; g.beginPath(); g.ellipse(x, y, rx * k, ry * k, 0, 0, PI * 2); g.fill(); }
-    g.globalAlpha = was; g.globalCompositeOperation = mode;
+    g.globalAlpha = was;
   }
   // embers thrown off: little squares with a tail, slowing, then rising as fire does
   function embers(g, x, y, k, n, seed, reach, squash = .7) {
     for (let i = 0; i < n; i++) { const b = rnd(seed + i) * PI * 2, d = reach * (.4 + rnd(seed + i + 9)) * ease(k * 1.3), px = x + cos(b) * d, py = y + sin(b) * d * squash - 30 * k * k * rnd(seed + i + 3), size = k < .6 ? 4 : 2; if (rnd(seed + i + 5) < (k - .5) * 2) continue;
-      g.fillStyle = ['#ffd23c', '#fff8c4', '#7fdcff', '#2596ec'][i % 4]; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, size, size); g.fillRect(round((px - cos(b) * 5) / 2) * 2, round((py - sin(b) * 4) / 2) * 2, 2, 2); }
+      g.fillStyle = [G2, G3, F3, F2][i % 4]; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, size, size); g.fillRect(round((px - cos(b) * 5) / 2) * 2, round((py - sin(b) * 4) / 2) * 2, 2, 2); }
   }
   // a star of light where something lands
   function star(g, x, y, r, turn) {
-    const A = window.TORIART; for (const [col, k] of [['#2596ec', 1], ['#ffd23c', .66], ['#ffffff', .4]]) { const S = A.sheet(); for (let i = 0; i < 8; i++) { const b = turn + i / 8 * PI * 2, L = r * (i % 2 ? .55 : 1) * (.55 + .45 * k); S.band([[x, y], [x + cos(b) * L, y + sin(b) * L]], [r * .34 * k, 1], col); } S.disc(x, y, r * .3 * k, r * .3 * k, col); S.lay(g, k === 1 ? '#17406e' : null); }
+    const A = window.TORIART; for (const [col, k] of [[F2, 1], [G2, .66], [G3, .4]]) { const S = A.sheet(); for (let i = 0; i < 8; i++) { const b = turn + i / 8 * PI * 2, L = r * (i % 2 ? .55 : 1) * (.55 + .45 * k); S.band([[x, y], [x + cos(b) * L, y + sin(b) * L]], [r * .34 * k, 1], col); } S.disc(x, y, r * .3 * k, r * .3 * k, col); S.lay(g, k === 1 ? F1 : null); }
   }
   // a shockwave: a broken ring that runs out and thins
   function ring(g, x, y, r, w, squash) {
-    if (w < .6) return; const A = window.TORIART; for (const [col, k] of [['#2596ec', 1], ['#7fdcff', .6], ['#ffffff', .25]]) { const S = A.sheet(); for (let q = 0; q < 6; q++) { const pts = []; for (let i = 0; i <= 6; i++) { const b = q / 6 * PI * 2 + i / 6 * .85; pts.push([x + cos(b) * r, y + sin(b) * r * squash]); } S.band(pts, [1, w * k * .7, w * k, w * k, w * k, w * k * .7, 1], col); } S.lay(g, null); }
+    if (w < .6) return; const A = window.TORIART; for (const [col, k] of [[F2, 1], [F3, .6], [F4, .25]]) { const S = A.sheet(); for (let q = 0; q < 6; q++) { const pts = []; for (let i = 0; i <= 6; i++) { const b = q / 6 * PI * 2 + i / 6 * .85; pts.push([x + cos(b) * r, y + sin(b) * r * squash]); } S.band(pts, [1, w * k * .7, w * k, w * k, w * k, w * k * .7, 1], col); } S.lay(g, null); }
   }
   // the fire a blow leaves: a crescent with a white-hot heart, two thinner ones chasing it, tongues peeling off, sparks and a star where it ends
   function crescentFire(g, q, now, k, r, wide, path, f) {
@@ -812,16 +820,16 @@
         if (licks && i % 2 === 0 && i > 1) A.tongue(S, px, py, b - f * (.75 + .3 * rnd(i)), w * (.9 + rnd(i + q.n)) * thin, w * .42 * thin, t, i + q.n * 11, col, edge); }
       S.band(pts, ws, col, edge); S.lay(g, edge);
     };
-    const mid = path(tail + (head - tail) * .7); glow(g, mid[0], mid[1], r * 1.15, r * .8, '#1f7fd8', .5 * thin);
-    arc(max(0, tail - .12), head - .18, wide * .95, wide * .3, '#2596ec', null); arc(max(0, tail - .2), head - .3, -wide * .9, wide * .24, '#7fdcff', null);
-    for (const [col, w, edge] of [['#1c6fd0', 1.25, '#12335a'], ['#35b4f5', .98, null], ['#9ae8ff', .72, null], ['#ffd23c', .46, null], ['#ffffff', .2, null]]) arc(tail, head, 0, wide * w, col, edge, w > .7);
+    const mid = path(tail + (head - tail) * .7); glow(g, mid[0], mid[1], r * 1.15, r * .8, F2, .5 * thin);
+    arc(max(0, tail - .12), head - .18, wide * .95, wide * .3, F2, null); arc(max(0, tail - .2), head - .3, -wide * .9, wide * .24, F3, null);
+    for (const [col, w, edge] of [[F2, 1.25, F1], [F3, .9, null], [G1, .52, null], [G2, .36, null], [G3, .14, null]]) arc(tail, head, 0, wide * w, col, edge, w > .7);
     const [hx, hy] = path(head); if (k > .12 && k < .55) star(g, hx, hy, wide * 1.35 * sin((k - .12) / .43 * PI), t * 6);
     const [ex, ey] = path(.6); embers(g, ex, ey, k, 14 + q.n * 3, q.n * 31 + floor(q.t0) % 97, r * .9);
   }
   function blowFire(g, q, now) {
     const k = (now - q.t0) / BLOW[q.n]; if (k < 0 || k >= 1) return; const A = window.TORIART, t = now / 1000, c = cos(q.a), s = sin(q.a), f = c >= 0 ? 1 : -1;
     if (q.n === 6) { // on whoever was struck
-      glow(g, q.x, q.y, 34, 30, '#2596ec', .7 * (1 - k)); if (k < .6) star(g, q.x, q.y, 24 * sin((k / .6) * PI * .8 + .4), q.a); ring(g, q.x, q.y, 8 + 30 * ease(k), 6 * (1 - k), .8); embers(g, q.x, q.y, k, 16, floor(q.t0) % 89, 46);
+      glow(g, q.x, q.y, 34, 30, F2, .7 * (1 - k)); if (k < .6) star(g, q.x, q.y, 24 * sin((k / .6) * PI * .8 + .4), q.a); ring(g, q.x, q.y, 8 + 30 * ease(k), 6 * (1 - k), .8); embers(g, q.x, q.y, k, 16, floor(q.t0) % 89, 46);
       return;
     }
     // the path of each blow, v = 0..1 along it: where the fire is and which way it faces
@@ -830,14 +838,14 @@
       const b = q.n === 3 ? q.a + f * (-2.4 + 6.1 * v) : q.a + (q.n === 5 ? q.side : 1) * f * (-1.3 + 2.3 * v);
       return [q.x + cos(b) * q.r, q.y - (q.n === 1 ? 12 : 20) + sin(b) * q.r * .62, b];
     };
-    if (q.n === 3) { glow(g, q.x, q.y - 4, q.r * 1.2, q.r * .65, '#1f7fd8', .55 * (1 - k)); ring(g, q.x, q.y - 4, q.r * (.45 + .95 * ease(k)), 9 * (1 - k), .55); }
+    if (q.n === 3) { glow(g, q.x, q.y - 4, q.r * 1.2, q.r * .65, F2, .55 * (1 - k)); ring(g, q.x, q.y - 4, q.r * (.45 + .95 * ease(k)), 9 * (1 - k), .55); }
     if (q.n !== 4) return crescentFire(g, q, now, k, q.r, [0, 13, 14, 19, 0, 10][q.n], path, f);
     // he lands: a white burst, the ground thrown open in gold, two waves, a column of fire and what is left burning
     const out = 14 + (q.r + 10) * ease(k * 2.2), tall = k < .1 ? k / .1 : max(0, 1 - (k - .1) / .7);
-    glow(g, q.x, q.y - 14, q.r * 1.5, q.r, '#2596ec', .75 * (1 - k)); glow(g, q.x, q.y - 40, 36, 80, '#ffd23c', .45 * tall);
-    const cracks = A.sheet(); for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = out * (.75 + .35 * rnd(i)), mx = q.x + cos(b + .14) * L * .55, my = q.y + sin(b + .14) * L * .28; cracks.band([[q.x, q.y], [mx, my], [q.x + cos(b) * L, q.y + sin(b) * L * .5]], [5 * (1 - k), 3.4 * (1 - k), 1], k < .25 ? '#fff8c4' : '#ffd23c'); } if (k < .75) cracks.lay(g, '#a86a14');
+    glow(g, q.x, q.y - 14, q.r * 1.5, q.r, F2, .75 * (1 - k)); glow(g, q.x, q.y - 40, 36, 80, G1, .45 * tall);
+    const cracks = A.sheet(); for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + .3, L = out * (.75 + .35 * rnd(i)), mx = q.x + cos(b + .14) * L * .55, my = q.y + sin(b + .14) * L * .28; cracks.band([[q.x, q.y], [mx, my], [q.x + cos(b) * L, q.y + sin(b) * L * .5]], [5 * (1 - k), 3.4 * (1 - k), 1], k < .25 ? G3 : G2); } if (k < .75) cracks.lay(g, G1);
     ring(g, q.x, q.y, 12 + q.r * 1.35 * ease(k * 1.7), 11 * (1 - k * 1.5), .5); ring(g, q.x, q.y, 6 + q.r * ease((k - .12) * 1.8), 7 * (1 - k * 1.3), .5);
-    for (const [col, w, edge] of [['#1c6fd0', 1, '#12335a'], ['#35b4f5', .75, null], ['#ffd23c', .46, null], ['#ffffff', .22, null]]) {
+    for (const [col, w, edge] of [[F2, 1, F1], [F3, .75, null], [G1, .5, null], [G2, .36, null], [G3, .16, null]]) {
       const S = A.sheet(); if (tall > .03) {
         for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .15; A.tongue(S, q.x + cos(b) * out * .85, q.y + sin(b) * out * .42, -PI / 2 + cos(b) * .6, (28 + 24 * rnd(i)) * tall * (.45 + .55 * w), 12 * w * tall, t, i, col, edge); }
         for (let i = 0; i < 7; i++) A.tongue(S, q.x + (i - 3) * 6, q.y, -PI / 2 + (i - 3) * .09, (100 - abs(i - 3) * 20) * tall * (.5 + .5 * w), 18 * w * tall, t * 1.3, i + 40, col, edge);
@@ -886,13 +894,13 @@
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
     old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040); old(STRIKES, 1500); old(STRIKES.flash, 260);
     const thin = (q, draw) => (q.pale ? pale(g, .65, draw) : draw());
-    for (const q of STRIKES.flash) add(q.y + 220, () => thin(q, () => change(g, q, now)));
+    for (const q of STRIKES.flash) add(q.y + 220, () => (q.fire ? inWingColours(() => change(g, q, now)) : thin(q, () => change(g, q, now))));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
     old(BLOWS, 960);
     for (const q of BLOWS) add(q.y + (q.n === 4 || q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
-    for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
+    for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? inWingColours(() => crescent(g, q, now)) : crescent(g, q, now)));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
   const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; };
