@@ -16,7 +16,7 @@
     const fallback = { name: 'Nameless', identity: { gender: 'masc', body: 'avg', age: 'adult' }, race: 'human', origin: 'dawn', background: 'wander', profession: 'sword', style: 'oneblade',
       look: { skin: 1, hair: 'short', hairColor: 1, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'shirt', clothColor: 0, acc: 'none' },
       attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 }, derived: { hp: 540, stamina: 110, defense: 60, poise: 15, regen: 42 },
-      equipment: { weapon: 'katana', body: 'shirt', gift: null }, inventory: ['Basic Katana', 'Striped Shirt'], coin: 100 };
+      equipment: { weapon: 'unarmed', body: 'shirt', gift: null }, inventory: ['Striped Shirt'], coin: 100 };
     if (!p || !p.attributes) return { ...fallback, missing: true };
     p.identity = p.identity || fallback.identity; p.look = { ...fallback.look, ...(p.look || {}) };
     p.derived = { ...fallback.derived, ...(p.derived || {}) }; p.equipment = { ...fallback.equipment, ...(p.equipment || {}) };
@@ -85,7 +85,6 @@
   const props = []; // interactables
   const spawnPoint = { x: 30 * TS, y: 31 * TS };
   props.push({ kind: 'beacon', x: 28 * TS, y: 29 * TS, r: 7, label: 'Rest at the campfire' });
-  props.push({ kind: 'rack', x: 33 * TS, y: 26 * TS, r: 9, label: 'Take weapons from the rack' });
   props.push({ kind: 'dummy', x: 38 * TS, y: 33 * TS, r: 6, label: null });
   props.push({ kind: 'bell', x: 52 * TS, y: 24 * TS, r: 6, label: 'Ring the bell (call the Marines)' });
   props.push({ kind: 'trainer', x: 25 * TS, y: 33 * TS, r: 8, label: 'Train at the post (level up)' });
@@ -96,7 +95,7 @@
   const SPOTS = [
     ['w-jacket', 'jacket', 1, 40, 22], ['w-boots', 'boots', 1, 24, 25], ['w-helm', 'ironhelm', 1, 57, 37], ['w-iron', 'ironarmor', 1, 50, 19], ['w-stam', 'stamtonic', 2, 36, 37],
     ['w-smoke', 'smoke', 2, 26, 37], ['w-anti', 'antidote', 1, 44, 41], ['w-wood', 'driftwood', 3, 61, 42], ['w-feather', 'gullfeather', 1, 67, 24], ['w-medal', 'medal', 1, 14, 30],
-    ['w-guard', 'guardcoat', 1, 74, 34], ['w-bigkit', 'bigmedkit', 1, 58, 17], ['w-brass', 'brass', 1, 42, 17], ['w-reinf', 'reinforced', 1, 29, 18], ['w-greaves', 'greaves', 1, 48, 39],
+    ['w-guard', 'guardcoat', 1, 74, 34], ['w-bigkit', 'bigmedkit', 1, 58, 17], ['w-reinf', 'reinforced', 1, 29, 18], ['w-greaves', 'greaves', 1, 48, 39],
     ['w-tricorn', 'tricorn', 1, 64, 44], ['w-goggles', 'goggles', 1, 21, 20], ['w-ring', 'ironring', 1, 54, 45], ['w-repair', 'repairkit', 1, 33, 40], ['w-salt', 'salt', 2, 72, 26], ['w-scrap', 'scrap', 2, 46, 15],
   ].map(([wid, id, qty, x, y]) => { let px = x * TS, py = y * TS; for (let k = 0; k < 20 && !walkable(px, py); k++) { px += (45 * TS - px) * 0.15; py += (30 * TS - py) * 0.15; } return { wid, id, qty, x: px, y: py }; });
   for (const s of SPOTS) TREASURECORE.learn({ id: s.wid, place: 'dawn', X: s.x, Y: s.y, give: { [s.id]: s.qty } }); // found once by every pirate, by the same rules as everything else that is found once (treasure-core.js)
@@ -136,7 +135,7 @@
     const body = inv.add(WEAR.START[PC.look.clothes] || 'shirt');
     const legs = inv.add('trousers');
     const skip = new Set([w && DB[w.id].name, DB[body.id].name, 'Striped Shirt', 'Open Vest', 'Short Jacket', 'Long Coat', 'Belted Tunic', 'Cloth Wraps', 'Ragged Clothes', 'Unarmed', byId(CC.WEAPONS, PC.equipment.weapon)?.name]);
-    for (const n of PC.inventory || []) { if (skip.has(n)) continue; const m = /^(.*) x(\d+)$/.exec(n); const name = m ? m[1] : n, q = m ? +m[2] : 1; if (/Coin Purse/.test(name)) continue; const id = ITEMS.NAME_TO_ID[name] || ITEMS.miscItem(name); inv.add(id, q); }
+    for (const n of PC.inventory || []) { if (skip.has(n)) continue; const m = /^(.*) x(\d+)$/.exec(n); const name = m ? m[1] : n, q = m ? +m[2] : 1; if (/Coin Purse/.test(name) || ITEMS.GONE.has(name)) continue; const id = ITEMS.NAME_TO_ID[name] || ITEMS.miscItem(name); inv.add(id, q); }
     if (PC.equipment.gift) { const gid = { medkit: 'medkit', compass: 'compass', repair: 'repairkit', needle: 'tideneedle', shell: 'shell', map: 'mapfrag' }[PC.equipment.gift]; if (gid) inv.add(gid, PC.equipment.gift === 'medkit' || PC.equipment.gift === 'repair' ? 3 : 1); }
     const cr = inv.add('crimson', CRIMSON_MAX);
     if (w) inv.equip.main = w.uid; inv.equip.body = body.uid; inv.equip.legs = legs.uid; inv.equip.q1 = cr.uid;
@@ -247,7 +246,7 @@
   const QUESTS = [
     { id: 'move', text: 'Sprint and roll around the island' }, { id: 'combo', text: 'Land a 3-hit light combo' }, { id: 'heavy', text: 'Land a heavy attack' },
     { id: 'block', text: 'Block an attack' }, { id: 'parry', text: 'Parry an attack, then riposte' }, { id: 'skill', text: 'Hit with your weapon skill' },
-    { id: 'heal', text: 'Drink a tonic' }, { id: 'rack', text: 'Try a weapon from the rack' }, { id: 'brute', text: 'Defeat the Marine Captain' }, { id: 'rest', text: 'Rest at the campfire' },
+    { id: 'heal', text: 'Drink a tonic' }, { id: 'brute', text: 'Defeat the Marine Captain' }, { id: 'rest', text: 'Rest at the campfire' },
     { id: 'loot', text: 'Pick up loot from a defeated enemy' }, { id: 'chest', text: 'Open a chest' }, { id: 'armor', text: 'Equip a piece of armor' }, { id: 'quickset', text: 'Put an item in a quick slot' },
     { id: 'useitem', text: 'Use a consumable from a quick slot' }, { id: 'heavyload', text: 'Get to a Heavy equip load and feel the difference' }, { id: 'antidote', text: 'Cure poison with an Antidote' },
     { id: 'levelup', text: 'Spend Berry to level up at the Training Post' }, { id: 'fruit', text: 'Find and eat a Devil Fruit (north of the island)' }, { id: 'gear', text: 'Gomu Gomu no Mi: enter Gear 2 (mastery tier 1)' }, { id: 'gear3', text: 'Gomu Gomu no Mi: enter Gear 3 (mastery tier 2)' }, { id: 'bounceman', text: 'Gomu Gomu no Mi: enter Gear 4 Bounceman (Old Morrow knows how)' }, { id: 'snakeman', text: 'Gomu Gomu no Mi: enter Gear 4 Snakeman (Sister Wren knows how)' }, { id: 'gear5', text: 'Gomu Gomu no Mi: awaken Gear 5 (Mama Dunbo knows the rhythm)' }, { id: 'power', text: 'Hit with your Devil Fruit power' },
@@ -1366,12 +1365,11 @@
     const p = player; if (!inv.equip.off) { floater(p.x, p.y - 54, 'No off-hand weapon (Equipment ' + IN.name(IN.binds.equipment.kb) + ')', '#aaa'); return; }
     const m = inv.equip.main; inv.equip.main = inv.equip.off; inv.equip.off = m; inv.changed(); floater(p.x, p.y - 54, player.wb.w.name, '#e2cf9f');
   }
-  // equip by item id (finds or adds an inventory copy) — used by the rack and tests
+  // equip by item id (finds or adds an inventory copy) — used by tests
   function equip(id) { let e = inv.items.find((x) => x.id === id); if (!e && id !== 'unarmed') e = inv.add(id); equipSlot('main', e ? e.uid : null); floater(player.x, player.y - 54, player.wb.w.name, '#e2cf9f'); }
   function equipSlot(slot, uid) {
     const e = inv.get(uid), d = inv.def(e);
     if (uid && !inv.setSlot(slot, uid)) return false; if (!uid) inv.setSlot(slot, null);
-    if (d && d.cat === 'weapon' && slot === 'main' && d.id !== PC.equipment.weapon) complete('rack');
     if (d && d.cat === 'armor') complete('armor');
     if (slot.startsWith('q') && uid) complete('quickset');
     if (d && d.cat === 'weapon' && !styleCompat(d)) toast(`${d.name} doesn't suit ${styleDef.name}: −15% damage, +20% stamina per attack.`);
@@ -1444,7 +1442,6 @@
     if (pr.lines) { const n = pr.n = ((pr.n ?? -1) + 1) % pr.lines.length; toast(`${pr.name[0].toUpperCase() + pr.name.slice(1)}: ${pr.lines[n]}`); pr.turn = { a: Math.atan2(player.y - pr.y, player.x - pr.x), t: performance.now() + 5000 }; tone(300, .07, 'triangle', .04, 50); tone(250, .09, 'triangle', .035, 30, .09); return; } // everybody hears only what they asked themselves
     if (pr.say) { toast(pr.say); SFX.block(); return; }
     if (pr.kind === 'pickup') return pr.pk.wid ? TREASURE.pick(pr.pk.wid).then((a) => { if (!a.ok) return toast(a.why); const i = pickups.indexOf(pr.pk); if (i >= 0) pickups.splice(i, 1); }) : takePickup(pr.pk);
-    if (pr.kind === 'rack') { const base = ['cutlass', 'katana', 'daggers', 'greatsword', 'staff', 'spear', 'knuckles', 'pistol', 'rifle', 'slingshot']; let n = 0; for (const id of base) if (!inv.count(id)) { inv.add(id); n++; } n += ensureBlades(inv); if (!inv.equip.off) { const o = inv.items.find((e) => DB[e.id].cat === 'weapon' && e.uid !== inv.equip.main); if (o) inv.setSlot('off', o.uid); } toast(n ? `You take ${n} test weapons from the rack. Equip them in Equipment (${IN.name(IN.binds.equipment.kb)}).` : 'You already have every rack weapon.'); }
     if (pr.kind === 'bell') { if (!enemies.some((e) => e.alive)) { if (NET.online) askKeeper({ k: 'bell' }); else spawnAll(); toast('The bell tolls. The Marines and the agents are back.'); } else toast('Enemies are still out there.'); tone(330, 0.8, 'triangle', 0.06); tone(495, 0.8, 'triangle', 0.04, 0, 0.02); }
     if (pr.kind === 'fruitchest') { SFX.block(); openMenu('fruits'); }
     if (pr.kind === 'hermit') openMenu('hermit'); if (pr.kind === 'wren') openMenu('wren'); if (pr.kind === 'dunbo') openMenu('dunbo'); if (pr.kind === 'stele') { TRIAL.stone = pr.st; openMenu('stele'); if (player.nq.s === 1 && !(player.nq.k & (1 << pr.st.i))) { player.nq.k |= 1 << pr.st.i; [0, .24, .36].forEach((d, i) => tone(i ? 90 : 66, .2, 'sine', .22, -20, d)); if (player.nq.k === 7) toast('You have read all three. Go back to Mama Dunbo.'); renderQuest(); saveNow(); } }

@@ -13,7 +13,7 @@ const KIND = { weapon: () => 'weapon', armor: (d) => d.part, accessory: () => 'a
 
 // ---------- the list: whoever can be worn has a look, and it belongs to the right place ----------
 for (const d of all) ok(L[d.id] && L[d.id].slot === KIND[d.cat](d), `${d.id} (${d.name}) can be worn and has no look for its place`);
-for (const id in L) ok(DB[id], `the look "${id}" belongs to no item`);
+for (const id in L) ok(DB[id] || L[id].art, `the look "${id}" belongs to no item`); // the drawings of weapons stay for the new ones
 { const seen = new Map(); for (const id in L) { const { id: _, ...q } = L[id], k = JSON.stringify(q); ok(!seen.has(k), `${id} and ${seen.get(k)} look the same`); seen.set(k, id); } }
 ok(JSON.stringify(WEAR.SLOTS) === JSON.stringify(SL.filter((s) => s.quick == null).map((s) => s.id)), 'the slots of wear.js are not the slots of items.js');
 

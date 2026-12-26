@@ -26,6 +26,7 @@ async function alone() {
   const ev = (f, a) => page.evaluate(f, a), run = (ms) => ev((t) => window.__run(t), ms);
   for (let i = 0; i < 300 && !(await ev(() => !!window.__game && document.fonts.status === 'loaded')); i++) { await run(100); await new Promise((q) => setTimeout(q, 100)); }
   await run(1500);
+  await require('./fixtures/test-weapons.js')(page);
   await ev(() => { window.GAME.DEV.clear(); window.__game.eatFruit('zushi'); }); await run(4000);
   const home = await ev(() => [window.__game.player.x, window.__game.player.y]);
   // a fresh fight: marines that stand still and cannot die, at these places ahead of the pirate

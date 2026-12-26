@@ -12,6 +12,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort());
   await page.goto(`http://127.0.0.1:${S.address().port}/game.html`);
   await page.waitForFunction(() => window.__game && document.fonts.status === 'loaded', null, { timeout: 60000 });
+  await require('./fixtures/test-weapons.js')(page);
   const ev = (f, a) => page.evaluate(f, a), wait = (ms) => page.waitForTimeout(ms);
   await wait(1500);
   const fresh = () => ev(() => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.fruit = 'jiki'; p.claw = 1; p.state = 'move'; p.move = null; p.combo = 0; p.face = 0; p.st = p.maxSt; p.hp = p.maxHp; const e = window.GAME.DEV.spawn('brute', p.x + 30, p.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; });

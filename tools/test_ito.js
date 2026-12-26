@@ -17,6 +17,7 @@ async function start() {
   const run = (ms) => page.evaluate((t) => window.__run(t), ms);
   for (let i = 0; !(await page.evaluate(() => !!window.__game && document.fonts.status === 'loaded')); i++) { if (i > 300) throw new Error('the game did not start: ' + errors.join(' | ')); await run(100); await new Promise((q) => setTimeout(q, 50)); }
   await run(1500);
+  await require('./fixtures/test-weapons.js')(page);
   // the fruit, and a weapon in the hand ('unarmed' = none)
   const hold = async (id) => { await page.evaluate((w) => { if (w === 'unarmed') window.GAME.equipSlot('main', null); else { const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); } window.__game.player.face = 0; }, id); await run(300); };
   await page.evaluate(() => { const G = window.__game, p = G.player; G.openMenu('fruits'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Ito Ito')).click(); document.activeElement.blur(); window.__home = [p.x - 40, p.y + 110]; window.GAME.DEV.put(p, ...window.__home); }); // open ground, where nothing is in the way
@@ -114,11 +115,13 @@ async function main() {
 async function online() {
   const { PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] })); PeerServer({ port: 9125, host: '127.0.0.1', path: '/' });
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), S = await serve(), wait = (ms) => new Promise((q) => setTimeout(q, ms));
-  const open = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort()); await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9125, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; }); await page.goto(S.url); await page.waitForFunction(() => window.__game); return { page, errors }; };
+  const open = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort()); await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9125, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; }); await page.goto(S.url); await page.waitForFunction(() => window.__game); await require('./fixtures/test-weapons.js')(page); return { page, errors }; };
   const H = await open(), J = await open();
   await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
   const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
   await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await require('./fixtures/test-weapons.js')(J.page);
+  await require('./fixtures/test-weapons.js')(H.page);
   await J.page.evaluate(() => { window.__game.openMenu('fruits'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Ito Ito')).click(); document.activeElement.blur(); }); await wait(800);
   await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 46, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }); await wait(900);
   await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.combo = 0; });

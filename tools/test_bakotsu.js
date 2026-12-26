@@ -13,6 +13,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
 (async () => {
   const browser = await chromium.launch(), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
   await run(1500);
+  await require('./fixtures/test-weapons.js')(page);
   await page.evaluate(() => window.__game.player.x -= 60);
   const fight = async (kind, weapon) => {
     await page.evaluate(([kind, weapon]) => {

@@ -28,10 +28,10 @@ window.SHOPS = (() => {
   // always = on the counter at every restock · rotate = what changes · slots = how many of the second · legends: true = the weapons of LEGENDS with this category can appear
   // An item is only written here; its rarity, its numbers and its text are in items.js. The price is in PRICE
   const CATEGORIES = {
-    sword: { name: 'Sword Shop', sells: 'Blades of every length', icon: 'sword', slots: 5, always: ['katana'], legends: true,
-      rotate: ['cutlass', 'daggers', 'greatsword', 'saber', 'officercutlass', 'finekatana', 'temperedgreat', 'fangs', 'masterkatana'] },
-    weapon: { name: 'Weapon Shop', sells: 'Guns, polearms and fists', icon: 'bomb', slots: 5, always: ['pistol'], legends: true,
-      rotate: ['rifle', 'slingshot', 'staff', 'spear', 'knuckles', 'cutlass', 'brass', 'ironstaff', 'steelspear', 'finepistol', 'gauntlets', 'longrifle'] },
+    sword: { name: 'Sword Shop', sells: 'New blades are being forged', icon: 'sword', slots: 5, always: [], legends: true,
+      rotate: [] },
+    weapon: { name: 'Weapon Shop', sells: 'New arms are on the way', icon: 'bomb', slots: 5, always: [], legends: true,
+      rotate: [] },
     medical: { name: 'Medical Shop', sells: 'Remedies and bandages', icon: 'medkit', slots: 2, always: ['medkit', 'antidote', 'herbs'], rotate: ['stamtonic', 'herbtea', 'bigmedkit', 'medal'] },
     general: { name: 'General Store', sells: 'Food and supplies', icon: 'bag', slots: 8, always: ['riceball', 'stamtonic', 'rice'], rotate: ['seafish', 'rawmeat', 'greens', 'spice', 'biscuit', 'bonemeat', 'smoke', 'repairkit', 'driedfish', 'salt', 'goggles', 'ironring', 'compass', 'shell'] },
     materials: { name: 'Materials Dealer', sells: 'Wood, iron and salt', icon: 'wood', slots: 4, always: ['scrap', 'driftwood'], rotate: ['plank', 'nails', 'rope', 'ironingot', 'copper', 'salt', 'repairkit', 'seaglass'] },
@@ -53,10 +53,6 @@ window.SHOPS = (() => {
     skhide: 720, skbone: 780, skscale: 640, skfang: 2100, wapometal: 9800, adamplank: 12800, adamlog: 36000, seaprism: 23000,
     // ingredients
     rice: 10, seafish: 18, rawmeat: 28, greens: 12, herbs: 24, spice: 34,
-    // blades
-    cutlass: 220, katana: 240, daggers: 200, greatsword: 320, saber: 780, officercutlass: 720, fangs: 2200, finekatana: 2600, temperedgreat: 2800, masterkatana: 9500,
-    // other weapons
-    slingshot: 120, knuckles: 120, staff: 180, spear: 240, pistol: 280, rifle: 420, brass: 560, ironstaff: 640, steelspear: 760, gauntlets: 2100, finepistol: 2700, longrifle: 9000,
     // clothes, armour, accessories
     tee: 70, shorts: 50, spectacles: 160, ropegloves: 180, hoodie: 420, darkglasses: 560, grinmask: 620,
     trousers: 60, bandana: 70, shirt: 80, vest: 60, tunic: 140, greaves: 190, goggles: 170, ironring: 150, compass: 90, shell: 380, jacket: 520, boots: 620, ironhelm: 600, gullfeather: 640, irongreaves: 740, tricorn: 880, seaglass: 760, piratecoat: 900, medal: 2300, reinforced: 2400, ironarmor: 3600,
@@ -66,15 +62,7 @@ window.SHOPS = (() => {
   // They are in the pool from the first day, and locked: each belongs to somebody. `need` lists the story flags that must be true (GAME.setFlag('…')) before one can ever be offered.
   // A later chapter that takes a blade from its owner sets the flag; nothing here decides it. owner and why are for the writer: the player never sees them.
   // They are unique: one piece, and never again once somebody in this world has it.
-  const LEGENDS = {
-    yoru:         { item: 'yoru', category: 'sword', price: 480000, need: ['canon.yoru.free'], owner: 'Dracule Mihawk', why: 'The black blade of the greatest swordsman in the world. It can only be for sale if he has given it up.' },
-    murakumogiri: { item: 'murakumogiri', category: 'weapon', price: 420000, need: ['canon.murakumogiri.free'], owner: 'Edward Newgate', why: 'Whitebeard carries it. After his death it stands at his grave.' },
-    enma:         { item: 'enma', category: 'sword', price: 190000, need: ['canon.enma.free'], owner: 'The Kozuki family, later Roronoa Zoro', why: 'A blade of Kozuki Oden, kept in Wano for his heirs.' },
-    habakiri:     { item: 'habakiri', category: 'sword', price: 180000, need: ['canon.habakiri.free'], owner: 'The Kozuki family', why: 'The other blade of Kozuki Oden, meant for his son.' },
-    shusui:       { item: 'shusui', category: 'sword', price: 170000, need: ['canon.shusui.free'], owner: 'Ryuma, then Roronoa Zoro, then Wano', why: 'A national treasure of Wano, taken from the grave of Ryuma.' },
-    wado:         { item: 'wado', category: 'sword', price: 160000, need: ['canon.wado.free'], owner: 'Roronoa Zoro', why: 'The sword of Kuina. He would not sell it for the whole sea.' },
-    nidai:        { item: 'tidecaller', category: 'sword', price: 120000, need: ['canon.nidai.free'], chest: 'c-north', owner: 'Tenguyama Hitetsu, in Wano', why: 'Kept by its smith. A copy of this item already lies in a chest of Dawn Island: whoever took it will never see it here.' },
-  };
+  const LEGENDS = {};
 
   // ================= lots that everybody draws the same way =================
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = imul(h, 16777619); } h ^= h >>> 15; h = imul(h, 2246822507); h ^= h >>> 13; h = imul(h, 3266489909); return (h ^ (h >>> 16)) >>> 0; }
