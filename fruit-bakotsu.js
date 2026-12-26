@@ -1176,7 +1176,7 @@
     hudKey: (p) => p.bkH | 0,
     id: 'bakotsu',
     fruit: {
-      name: 'Uma Uma no Mi, Model: Bakotsu', type: 'Mythical Zoan', rarity: 'legendary', color: '#e6dcc2', dark: '#4a3a4e', role: 'Speed and a killing cold', off: true,
+      name: 'Uma Uma no Mi, Model: Bakotsu', type: 'Mythical Zoan', rarity: 'legendary', color: '#e6dcc2', dark: '#4a3a4e', role: 'Speed and a killing cold',
       moves: [K.move('Grave Cut', 'You go past one enemy faster than it can see, with the speed of the dead horse. A beat later the cut opens and the cold stops them where they stand.', 'bakoz', 230, [.34, .16, .42], 24, 70, 8, { parts: 'bakocut', short: 'Grave Cut', icon: 'bako_cut', knock: 30, radius: 0 }),
         K.move('Bone Gallop', 'You gallop from one enemy to the next, cutting each as you pass. Nothing seems to happen. Then every cut opens at once and the cold takes them all.', 'bakox', 260, [.4, .11, .5], 32, 100, 13, { parts: 'bakogallop', short: 'Gallop', icon: 'bako_gallop', knock: 30, radius: 0 }),
         K.move('Thousand Graves', 'You flash across the whole ground ahead, cutting. Then you are back, the blade goes home, and at the click every cut opens at once and freezes.', 'bakoc', 480, [.6, +(REAP.dashes * REAP.dash + REAP.wind).toFixed(2), .7], 46, 140, 22, { parts: 'bakoreap', short: 'Graves', icon: 'bako_graves', knock: 90, radius: 0 })], passive: 'After a second of running you move 15% faster. Enemies your cold has frozen take 15% more damage. The fourth blow of a combo freezes. G: the lower half of you becomes the dead horse, faster, with a higher leap.', desc: 'A pale, ridged fruit as cold as a grave. It smells of old ash.',

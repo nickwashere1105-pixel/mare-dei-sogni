@@ -43,3 +43,4 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - Nick: "make the main cut slicker, not that detailed, the cuts coming afterwards should be crazy". The parting is now a clean dark gap with one line of light; after it shuts, 56 cuts come ever faster over 0.85 s, a beat, then all open at once and the damage lands. Mounted Z test pins enemies (it failed when they wandered).
 - Nick: "thinner main cut". The parting and the swing arc are about a third as wide.
 - 2026-12-26 finished: all moves approved by Nick. Two-browser check (guest does each move, host sees damage, move and form) passes in tools/test_bakotsu.js (96/96 with PEER_DIR). Full film: bakotsu-full.mp4. The fruit is still `off` (Test Chest only).
+- 2026-12-26 22:50Z: Nick chose "Publish, drops in game". `off` removed: rare drop like the others.
