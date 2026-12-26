@@ -525,7 +525,7 @@
   K.add({
     id: 'ya',
     fruit: {
-      name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control', off: true,
+      name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control',
       moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 }),
         K.move('Turnabout', 'A giant paper arrow swings round in front of you and drives forward, shoving everyone back. What strikes at you from the front while it stands is turned away.', 'yax', 180, [.35, .5, .35], 30, 90, 12, { parts: 'yaturn', short: 'Turn', icon: 'ya_turn', knock: 220, radius: 0 }),
         K.move('Thousand Fletchings', 'Paper arrows climb from your feet into the sky. Marks show where they will come down: a rain of them, then one great arrow in the middle.', 'yac', 440, [.65, .4, .6], 45, 150, 22, { parts: 'yarain', short: 'Rain', icon: 'ya_rain', knock: 0, radius: 0 })],
