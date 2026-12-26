@@ -58,7 +58,7 @@ def fine(fn, hair=True):
     K = {'K': hx('#2a0c18'), 'S': hx('#e8e0f4'), 'w': hx('#ffffff')}
     if who == 'woman':
         K.update(G=hx('#0f6e48'), L=hx('#4ee08c'))
-        eye = ['KKKK', 'SwGS', 'SKKS', '.LL.']
+        eye = ['KKKK', 'SwGS', 'SGKS', '.LL.']
         for x in (cx - 6, cx + 2): grid(head, x, 11, eye, K)
         put(7, 11, K['K']); put(7, 10, K['K'])                                  # the flick of the lashes
         for dx in (7, 6): put(dx, 15, hx('#ff9c90'))
@@ -67,7 +67,7 @@ def fine(fn, hair=True):
         put(1, 18, hx('#ff7c94'))
     else:
         K.update(G=hx('#2c6ad0'), L=hx('#6cb0f4'), B=hx('#4a2210'))
-        eye = ['KKKK', 'SwKS', '.LL.']
+        eye = ['KKKK', 'SwKS', '.GG.']
         for x in (cx - 6, cx + 2): grid(head, x, 12, eye, K)
         for dx in (6, 5, 4, 3): put(dx, 10, K['B'])
         put(1, 14, SKIN['m'], (True,)); put(1, 15, SKIN['d'], (True,))
