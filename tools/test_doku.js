@@ -71,7 +71,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   check('C is Venom Demon, takes stamina and starts its cooldown', await page.evaluate((st) => { const p = window.__game.player; return p.move && p.move.clip === 'cast:doku_demon' && p.st < st && p.fcd[2] > 18; }, st3));
   const hps = () => page.evaluate(() => window.__game.enemies.map((e) => ({ d: 9000 - e.hp, v: !!(e.marks && e.marks.doku_venom) })));
   await run(400); check('nothing is hurt before the fists land', (await hps()).every((e) => !e.d));
-  await run(900); const d1 = await hps(); check('the flood reaches all sides and poisons', d1[0].d > 0 && d1[1].d > 0 && d1[0].v && d1[1].v, JSON.stringify(d1));
+  await run(1100); const d1 = await hps(); check('the flood reaches all sides and poisons', d1[0].d > 0 && d1[1].d > 0 && d1[0].v && d1[1].v, JSON.stringify(d1));
   check('not past its reach', !d1[2].d, JSON.stringify(d1));
   await run(2000); const d2 = await hps(); check('the venom on the ground keeps hurting', d2[0].d > d1[0].d + 30, `${d1[0].d} then ${d2[0].d}`);
   await run(9000); const d3 = await hps(); await run(1000); const d4 = await hps();

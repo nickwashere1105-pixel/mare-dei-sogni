@@ -35,9 +35,9 @@
   const chloro = K.move('Chloro Ball', 'A thrown ball of venom that bursts into a poison cloud. The cloud stays, and hurts whoever stands in it.', 'doku_ball', CL.dmg, [.35, .15, .35], 32, CL.stag, 12, { short: 'Chloro' });
 
   // C, Venom Demon, Hell's Judgment: a giant demon of venom rises behind you, slams the ground and floods it. Columns of venom erupt under whoever it reaches
-  const DM = { dmg: 280, stag: 80, slam: .34, spread: .42, reach: 170, life: 4.4, every: .7, tick: 30 };
+  const DM = { dmg: 280, stag: 80, slam: .74, spread: .42, reach: 170, life: 4.9, every: .7, tick: 30 };
   casts.doku_demon = [[0, {}], [.4, { r: [3, -6], l: [3, -6], lean: -2, crouch: 3, wide: 5 }], [.8, { r: [1, -13], l: [1, -13], lean: -5, crouch: 1, wide: 6 }], [1, { r: [0, -14], l: [0, -14], lean: -6, crouch: 1, wide: 7 }], [1.7, { r: [0, -15], l: [0, -15], lean: -7, crouch: 1, wide: 7 }], [2, { r: [10, 9], l: [10, 9], lean: 6, crouch: 7, wide: 8 }], [2.3, { r: [10, 10], l: [10, 10], lean: 6, crouch: 7, wide: 8 }], [2.7, { r: [6, 5], l: [4, 5], lean: 2, crouch: 2, wide: 4 }], [3, {}]];
-  const demon = K.move('Venom Demon', 'Hell\'s Judgment: a giant demon of venom rises behind you, slams the ground and floods it with venom.', 'doku_demon', DM.dmg, [.62, .25, .55], 44, DM.stag, 22, { short: 'Demon' });
+  const demon = K.move('Venom Demon', 'Hell\'s Judgment: a giant demon of venom rises behind you, slams the ground and floods it with venom.', 'doku_demon', DM.dmg, [.45, .25, .55], 44, DM.stag, 22, { short: 'Demon' });
 
   // ================= pictures: chunky pixels (2x2), own colours. The outline of the venom is a darker purple, not black (Nick) =================
   const C = { k: '#3d0f5c', d: '#6e1f9c', m: '#a43bd0', l: '#d46cf0', w: '#f6d0ff', g: '#a6ee52', G: '#4d8a1e' };
@@ -438,58 +438,20 @@
   // ---------- Venom Demon ----------
   const DEMONS = [], FIEND = new Map();
   // the demon's colours: crimson venom with a deep plum line (Nick's picture)
-  const V = { k: '#3a0034', d: '#72085c', m: '#ab1150', l: '#da3b56', w: '#ffb0bc', f: '#740014' };
+  const V = { k: '#3a0034', d: '#52004a', m: '#8c0052', l: '#c6314a', w: '#ff9aa8', f: '#840021' };
   const VPAL = [V.k, V.d, V.m, V.l, V.w, V.f].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
-  // the demon in profile, facing right: a heap of running venom, a bat wing, a dragon's head and two clawed arms.
-  // strike 0: the near arm is raised, 1: driven into the ground. drip 0 / 1: the venom runs
-  function fiendArt(strike, drip) {
-    const key = strike + ',' + drip; let c = FIEND.get(key); if (c) return c;
-    const W0 = 112, H0 = 90; c = document.createElement('canvas'); c.width = W0; c.height = H0; const g = c.getContext('2d', { willReadFrequently: true });
-    g.translate(W0 / 2, H0); g.scale(.82, .82);
-    const poly = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
-    const stroke = (col, w, pts) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
-    const ball = (col, x, y, r) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); };
-    // a clawed arm: shoulder, elbow, hand, three hooked talons pointing `aim`
-    const limb = (col, lit, sh, el, ha, aim) => {
-      stroke(col, 15, [sh, el]); stroke(col, 11, [el, ha]); ball(col, el[0], el[1], 7); ball(col, ha[0], ha[1], 8); stroke(lit, 2.6, [[sh[0], sh[1] - 5], [el[0], el[1] - 5], [ha[0], ha[1] - 4]]);
-      for (const f of [-1, 0, 1]) { const a = aim + f * .6, mx = ha[0] + Math.cos(a) * 11, my = ha[1] + Math.sin(a) * 9; stroke(col, 5, [ha, [mx, my]]); stroke(col, 2.6, [[mx, my], [mx + Math.cos(a + .8) * 7, my + Math.sin(a + .8) * 7]]); }
-    };
-    // the far wing and the far arm, in shadow
-    poly(V.f, [[-4, -60], [-22, -96], [-2, -108], [26, -100], [12, -96], [14, -86], [2, -92], [2, -78]]);
-    if (!strike) limb(V.f, V.m, [8, -54], [34, -42], [52, -46], .2); else limb(V.f, V.m, [8, -50], [34, -34], [50, -26], .6);
-    // the near wing: an arched bone and a scalloped web
-    const wing = [[-16, -54], [-38, -74], [-62, -90], [-50, -100], [-28, -106], [-2, -100], [14, -90], [-2, -92], [-6, -82], [-16, -90], [-19, -76], [-30, -82], [-28, -68]];
-    poly(V.d, wing); stroke(V.l, 4, [[-16, -56], [-30, -84], [-28, -106]]); stroke(V.l, 3.4, [[-62, -90], [-50, -100], [-28, -106], [-2, -100], [14, -90]]); stroke(V.m, 2.4, [[-30, -84], [-60, -90]]); stroke(V.m, 2.4, [[-30, -84], [-6, -82]]);
-    // the body: a hunched heap that pools at its foot
-    poly(V.m, [[-56, 0], [-52, -9], [-42, -13], [-45, -24], [-35, -28], [-39, -39], [-27, -42], [-29, -54], [-16, -56], [-13, -66], [2, -70], [16, -66], [23, -52], [17, -38], [25, -27], [22, -16], [34, -8], [40, 0]]);
-    // tongues of venom running down it
-    for (let i = 0; i < 26; i++) {
-      const u = rnd(i * 4.7), x = -40 + rnd(i * 2.3) * 58, top = -62 + u * 46 + Math.abs(x + 8) * .35, len = 8 + rnd(i * 6.1) * 18 + drip * (i % 3) * 3, y1 = Math.min(-3, top + len), bend = (x + 8) * .12;
-      const col = i % 3 === 0 ? V.l : i % 3 === 1 ? V.d : V.l, w = 2.6 + rnd(i) * 3;
-      stroke(col, w, [[x, top], [x + bend * .4, (top + y1) / 2], [x + bend, y1]]); ball(col, x + bend, y1 + drip * 2, w * .72);
-      if (i % 3 === 0) stroke(V.w, 1.3, [[x - 1, top + 2], [x + bend * .4 - 1, (top + y1) / 2]]);
-    }
-    stroke(V.l, 3, [[-52, -5], [-36, -2], [-14, -6], [8, -2], [34, -4]]);
-    for (const [x, y] of [[-29, -55], [-38, -40], [-44, -25], [-20, -62]]) poly(V.d, [[x, y], [x - 13, y - 7], [x + 2, y - 9]]); // spines down the back
-    runs(g, 40, -48, 22, -66, -18, 2, drip); runs(g, 14, -52, 4, -104, -82, 31, drip);
-    // drips hanging off the wing, the jaw and the neck
-    for (const [x, y, n] of [[-60, -89, 9], [-30, -81, 12], [-17, -89, 7], [30, -58, 8], [40, -52, 6], [-42, -39, 8]]) { const len = n + drip * 3; stroke(V.m, 3, [[x, y], [x, y + len]]); ball(V.l, x, y + len, 2.4); }
-    // the neck and the head, lined so the face stands clear of the body
-    const rimmed = (col, pts) => { stroke(V.k, 4.5, pts.concat([pts[0]])); poly(col, pts); };
-    poly(V.m, [[-10, -62], [2, -80], [18, -84], [30, -76], [20, -52]]); stroke(V.d, 3, [[2, -60], [14, -74]]); stroke(V.d, 3, [[8, -54], [20, -68]]); stroke(V.l, 3, [[-6, -66], [6, -80], [18, -83]]);
-    rimmed(V.d, [[16, -86], [0, -104], [-10, -106], [2, -96], [8, -82]]); rimmed(V.l, [[24, -90], [16, -108], [7, -114], [15, -100], [18, -86]]); // horns
-    rimmed(V.d, [[14, -76], [-6, -80], [6, -74], [-4, -68], [16, -68]]); // frill
-    poly(V.k, [[22, -76], [52, -72], [44, -54], [24, -66]]); // the open mouth
-    rimmed(V.d, [[16, -68], [28, -66], [42, -56], [46, -55], [38, -50], [26, -56], [14, -64]]); stroke(V.l, 2.4, [[18, -66], [28, -63], [42, -55]]); // lower jaw
-    rimmed(V.m, [[10, -84], [20, -93], [33, -91], [46, -82], [55, -76], [53, -70], [42, -72], [30, -74], [20, -70], [10, -74]]); stroke(V.l, 3.4, [[14, -87], [24, -91], [33, -88], [46, -80], [54, -74]]); stroke(V.d, 2, [[20, -76], [36, -76], [50, -72]]);
-    for (let x = 27; x < 52; x += 7) poly(V.w, [[x, -73], [x + 5, -73], [x + 3, -64]]); for (let x = 25; x < 42; x += 7) poly(V.w, [[x, -60 + (x - 26) * .35], [x + 5, -58 + (x - 26) * .35], [x + 3.5, -68 + (x - 26) * .4]]);
-    poly(V.k, [[23, -86], [35, -85], [31, -79], [25, -81]]); poly('#ffffff', [[25, -84.5], [33, -83.5], [30, -81]]); // the eye
-    // the near arm, its hand dark with venom
-    if (!strike) limb(V.m, V.l, [0, -52], [30, -46], [44, -64], -.9); else limb(V.m, V.l, [0, -50], [26, -26], [47, -12], .5);
-    const hand = strike ? [47, -12] : [44, -64];
-    for (const f of [-1, 0, 1]) { const a = (strike ? .5 : -.9) + f * .6, mx = hand[0] + Math.cos(a) * 11, my = hand[1] + Math.sin(a) * 9; stroke(V.f, 5, [hand, [mx, my]]); stroke(V.f, 2.6, [[mx, my], [mx + Math.cos(a + .8) * 7, my + Math.sin(a + .8) * 7]]); }
-    ball(V.f, hand[0], hand[1], 7);
-    hardV(g, W0, H0); FIEND.set(key, c); return c;
+  // the demon is Nick's own sprite, exactly as sent: 18 frames cut out of their picture into doku-demon.png, facing right.
+  // Each is [x, y, width, height, the middle of its foot]
+  const SPRITE = new Image(); SPRITE.src = 'doku-demon.png';
+  const FRAMES = [[0, 0, 61, 118, 32], [62, 0, 62, 120, 29], [125, 0, 64, 120, 30], [190, 0, 70, 95, 34], [261, 0, 77, 85, 33], [339, 0, 87, 90, 36], [427, 0, 109, 106, 55], [537, 0, 120, 110, 55], [658, 0, 158, 140, 56], [817, 0, 158, 139, 56], [0, 141, 157, 139, 58], [158, 141, 156, 140, 55], [315, 141, 150, 140, 57], [466, 141, 137, 139, 57], [604, 141, 137, 148, 57], [742, 141, 170, 141, 60], [913, 141, 170, 139, 58], [0, 290, 170, 139, 57]];
+  // which frame shows when: it takes shape (0 to 7), reaches out (8 to 11), rears up (12 to 14), strikes as the flood breaks out (15 to 17), then goes back the way it came
+  const SINK = 1.7, BACK = [8, 7, 6, 5, 4, 3, 2, 1];
+  function frameAt(t) {
+    if (t < .36) return Math.floor(t / .045);
+    if (t < .58) return 8 + Math.min(3, Math.floor((t - .36) / .055));
+    if (t < DM.slam) return 12 + Math.min(2, Math.floor((t - .58) / .0534));
+    if (t < SINK) return 15 + (Math.floor((t - DM.slam) / .09) % 3);
+    return BACK[Math.floor((t - SINK) / .05)] ?? -1;
   }
   // hard pixels in the crimson colours, a lit edge above, a dark rim below, and the line round it
   function hardV(g, W0, H0) {
@@ -513,17 +475,6 @@
       if (i % 5 === 0) line(V.w, 1.3, x - .6, y + 1, x + bend * .5 - .6, y + len * .5);
     }
     g.restore();
-  }
-  // before it has a shape: stage 0 a standing pillar of venom, stage 1 a slumped heap with something stirring in it
-  function heapArt(stage, drip) {
-    const key = 'heap' + stage + drip; let c = FIEND.get(key); if (c) return c;
-    const W0 = 112, H0 = 90; c = document.createElement('canvas'); c.width = W0; c.height = H0; const g = c.getContext('2d', { willReadFrequently: true });
-    g.translate(W0 / 2, H0); g.scale(.82, .82);
-    const poly = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
-    if (!stage) poly(V.m, [[-30, 0], [-22, -10], [-20, -48], [-24, -66], [-18, -86], [-12, -82], [-8, -100], [0, -96], [6, -106], [12, -92], [20, -94], [22, -74], [18, -52], [23, -30], [21, -10], [32, 0]]);
-    else poly(V.m, [[-44, 0], [-36, -12], [-33, -28], [-22, -34], [-20, -52], [-10, -50], [-4, -64], [6, -56], [20, -66], [24, -50], [34, -48], [30, -32], [38, -18], [36, -8], [46, 0]]);
-    runs(g, stage ? 46 : 54, stage ? -38 : -26, stage ? 40 : 26, stage ? -60 : -104, -14, 11 + stage, drip);
-    hardV(g, W0, H0); FIEND.set(key, c); return c;
   }
   // one spout of the eruption: a ragged tongue of venom with drops flung off its crown
   function spoutArt(n) {
@@ -561,7 +512,7 @@
   }
   // the ground: the light goes out of it, then the flood
   function flood(g, q) {
-    const was = g.globalAlpha, dusk = Math.min(1, q.t / .3) * Math.min(1, Math.max(0, (1.9 - q.t) / .5));
+    const was = g.globalAlpha, dusk = Math.min(1, q.t / .3) * Math.min(1, Math.max(0, (2.3 - q.t) / .5));
     if (dusk > 0) { g.globalAlpha = was * .42 * dusk; dot(g, '#22000e', q.x - 700, q.y - 500, 1400, 1000); }
     const end = Math.max(0, (q.t - DM.life) / .6), fade = Math.max(0, 1 - end), ring = (r, col, from, len, w, ry = r * .65, y = q.y) => hoop(g, q.x, y, r, ry, col, from, len, w, V.k);
     const R = q.t < DM.slam ? 46 * Math.min(1, q.t / .5) : Math.max(46, reachOf(q.t));
@@ -576,28 +527,11 @@
     if (q.slammed) { const k = q.t - DM.slam; if (k < .09) { for (let y = -90; y <= 90; y += 4) { const w = Math.sqrt(8100 - y * y) * 2; dot(g, '#ffe4e8', q.x - w, q.y + y * .6, even(w * 2), 4); } }
       for (const [delay, max] of [[0, 220], [.1, 180], [.22, 140]]) { const u = (k - delay) / .5; if (u > 0 && u < 1) { const r = 20 + max * Math.sqrt(u); g.globalAlpha = was * (1 - u * .8); ring(r, u < .4 ? V.w : V.l, 0, 6.3, 6, r * .6); } } g.globalAlpha = was; }
   }
-  // the demon itself: a pillar of venom stands up behind the pirate and takes its shape
+  // the demon stands behind the pirate, clear of them. Drawn after the world has been made into big pixels, so every pixel of the sprite stays as it was sent
   function fiend(g, q) {
-    const rise = Math.min(1, Math.max(0, (q.t - .06) / .24)), sink = Math.max(0, (q.t - 1.5) / .55), up = (1 - (1 - rise) ** 2) * (1 - sink * sink), was = g.globalAlpha;
-    const base = q.y - 12, x = even(q.x - q.dir * 8 + (sink ? Math.sin(q.t * 40) * 3 * sink : 0)), alpha = Math.min(1, (1 - sink) * 1.6);
-    g.globalAlpha = was * alpha;
-    const drip = Math.floor(q.t * 7) % 2, put = (art, sx, sy, dy) => { const w = art.width * 2, h = art.height * 2; g.save(); g.translate(x, 0); g.scale(q.dir, 1); g.drawImage(art, even(-w * sx / 2), even(base - h * sy + dy), even(w * sx), even(h * sy)); g.restore(); };
-    // out of the pool: a pillar shoots up, slumps into a heap and the heap grows into the demon; it goes back the same way
-    const born = q.t < .19 || sink > .7, stirring = !born && (q.t < .28 || sink > .4);
-    if (born) { const k = sink ? 1 - (sink - .7) / .3 : Math.min(1, q.t / .11), melt = sink ? 0 : Math.max(0, (q.t - .12) / .07); if (k > 0) put(heapArt(melt > .5 || sink > .85 ? 1 : 0, drip), 1.3 - k * .3 + melt * .2, (.25 + k * .75) * (1 - melt * .3), 0); }
-    else if (stirring) put(heapArt(1, drip), 1.04, 1, 0);
-    else {
-      const strike = q.t >= DM.slam - .04 ? 1 : 0, grow = Math.min(1, (q.t - .28) / .08), sy = (.84 + grow * .16) * (1 - sink * .4);
-      put(fiendArt(strike, drip), 1.08 - grow * .08 + sink * .2, sy, (strike && q.t < DM.slam + .12 ? 6 : 0) + Math.sin(q.t * 7) * 2);
-    }
-    if (up > 0) {
-      // venom streams off it
-      for (let i = 0; i < 14; i++) { const u = (q.t * 1.3 + rnd(i * 4.1)) % 1, yy = base - (20 + rnd(i * 2.7) * 110) * up + u * 70; if (yy < base) bead(g, x + (rnd(i * 9.3) - .5) * 150, yy, 7 - u * 4, i % 3 ? V.m : V.l, V.k); }
-      if (!born && !stirring && up > .9) { const ex = x + q.dir * 47, ey = base - 122 + Math.sin(q.t * 7) * 2; for (let i = 0; i < 7; i++) { const th = 8 - i; dot(g, i < 2 ? '#ffffff' : V.w, ex - q.dir * i * 5 + Math.sin(q.t * 24 + i) * 2, ey - i * 2.4, th, th > 3 ? 4 : 2); } }
-    }
-    for (let i = 0; i < 7; i++) { const art = spoutArt(i % 2), h = (18 + rnd(i * 3.7) * 18 + Math.sin(q.t * 8 + i * 1.7) * 6) * Math.min(1, q.t * 8) * (1 - sink * sink); if (h > 4) g.drawImage(art, even(x + (i - 3) * 17 - 22 + rnd(i * 5.3) * 8), even(base + 8 - h + rnd(i * 8.1) * 6), 44, even(h)); }
-    if (rise < 1 || sink) for (let i = 0; i < 40; i++) { const u = Math.sin((rnd(i * 2.9) * .5 + .5 * (sink || rise)) * Math.PI); bead(g, x + (rnd(i * 6.7) - .5) * 230, base - u * (8 + rnd(i * 4.4) * 46), 4 + rnd(i) * 8, i % 3 ? V.m : V.l, V.k); }
-    g.globalAlpha = was;
+    const n = frameAt(q.t); if (n < 0 || !SPRITE.complete || !SPRITE.naturalWidth) return;
+    const [sx, sy, w, h, ax] = FRAMES[n];
+    g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(q.x - q.dir * 125), Math.round(q.y + 8)); g.scale(q.dir, 1); g.drawImage(SPRITE, sx, sy, w, h, -ax, -h, w, h); g.restore();
   }
   // a column of venom that bursts up and falls apart
   function column(g, q, c) {
@@ -685,8 +619,9 @@
     cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else if (move.cast === 'doku_demon') demonCast(c, move, mine, W); else return false; return true; },
     sound: () => true,
     world: (W, dt) => { hydras(W, dt); balls(W, dt); demons(W, dt); },
+    fine: (ctx) => { for (const q of DEMONS) fiend(ctx, q); },
     things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q);
-      for (const q of DEMONS) { add(q.y - 8, () => fiend(ctx, q), q); for (const c of q.spouts) add(c.y + 2, () => column(ctx, q, c), c); }
+      for (const q of DEMONS) { for (const c of q.spouts) add(c.y + 2, () => column(ctx, q, c), c); }
       for (const b of BALLS) add(ballAt(b).y + 4, () => ballDraw(ctx, b), b);
       for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom

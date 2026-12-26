@@ -8,7 +8,7 @@
 - M1, Venom Claws (bare hands): two raking swipes, a rising claw, both palms (a gush with a venom skull). With a weapon, the weapon's own combo soaked in venom. Every blow poisons: 12% of the blow (at least 3) a second for 4 s, not stacking. The Admiral is poisoned too (Nick), through his own damage rules, so poison cannot pass a phase gate.
 - Z, Hydra (approved): one venom dragon pours out of the arm, in the liquid style of Nick's examples (own pixels). 200 damage, poisons, 7 s.
 - X, Chloro Ball: thrown about 190 px; bursts on the first enemy, wall or at the end (120 damage, 46 px). The cloud stays 5 s, 52 px round, hits every 0.7 s and poisons. 12 s. In two-player, each screen works out where the ball bursts.
-- C, Venom Demon, Hell's Judgment: a pillar of venom shoots up behind the pirate, slumps into a heap and grows into a crimson winged demon with a dragon's head (after Nick's picture, drawn as own pixels), which drives its claw down (about 0.9 s after the press). Venom floods 170 px round; whoever it reaches is hit once (280) and stands in a column; the ground hurts for 4.4 s (30 every 0.7 s). 22 s, 44 stamina.
+- C, Venom Demon, Hell's Judgment: a demon grows out of a pillar of venom behind the pirate and strikes the ground (Nick's own sprite, 18 frames in doku-demon.png, drawn pixel for pixel after CHUNK.whole through the fruit's `fine` hook; about 1.2 s after the press). Venom floods 170 px round; whoever it reaches is hit once (280) and stands in a column; the ground hurts until 4.9 s (30 every 0.7 s). 22 s, 44 stamina.
 
 **Plan Nick approved (2026-12-26), one move at a time, each shown first**
 - Z, Hydra: a huge venom dragon lunges forward.

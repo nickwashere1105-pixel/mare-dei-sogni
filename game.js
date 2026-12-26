@@ -2453,6 +2453,7 @@
     // particles + floaters
     for (const q of particles) STRIKE.bit(ctx, q);
     ctx.globalAlpha = 1; ctx.textAlign = 'center'; CHUNK.whole(ctx, cv, VW, VH); // the world is made of big pixels; words and scenes stay fine
+    FK.each('fine', ctx, now, KW); // a fruit's own pictures that must keep every pixel
     for (const f of floaters) { if (f.text === '!') { if (f.t < .9 || Math.floor(f.t * 20) % 2) STRIKE.warn(ctx, f.x, f.y + 10 - Math.max(0, f.t) * 18); ctx.globalAlpha = 1; continue; } ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
     ctx.globalAlpha = 1;
     // dummy dps
