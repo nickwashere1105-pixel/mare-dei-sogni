@@ -12,7 +12,7 @@
   const CROSS = { wu: .24, act: .12, rec: .32, m: 1.3, stag: 22, stam: 14, knock: 46, lunge: 16, arc: 44, jetBlow: 1 }, CROSS_MORE = 8;
   // the slam, last of the four: no arm goes out. A big lump of hardened mochi falls on them from above
   const DROP = { wu: .34, act: .12, rec: .4, m: 1.7, stag: 32, stam: 18, knock: 30, lunge: 8, arc: 70, jetBlow: 1 }, DROP_MORE = 4;
-  // Z, Mochi Tsuki: a donut of mochi opens in the air and a fist twisted into a screw shoots out of its hole, a long way in a straight line. Everybody on the line is hit
+  // Z, Mochi Tsuki: a donut of mochi opens in the air behind you and a fist twisted into a screw shoots out of its hole, a long way in a straight line. Everybody on the line is hit
   const TSUKI = 130;
   const REACH = 56, GUN_REACH = 100, HAND = 20; // how far the bare fist goes · a gun fires from the end of the arm · the range of empty hands
   const bare = (w) => w === 'unarmed' || w === 'knuckles';
@@ -195,15 +195,18 @@
       g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
     }
   }
-  // Z: nothing of it hangs on the pirate. The donut floats in the air in front of them, on the line of the blow
+  // Z: nothing of it hangs on the pirate. The donut floats high behind them; the fist comes out of it, swoops down past their shoulder and runs level along the line of the blow
   function fromDonut(ctx, X, Y, face, m, D, u, alpha) {
-    const c = Math.cos(face), s = Math.sin(face), out = 34 + Math.max(0, s) * 18, sx = even(X + c * out), sy = even(Y + s * out - 34);
-    const reach = (m.x && m.x[0]) || TSUKI, endX = X + c * reach, endY = Y + s * reach - 18, a = Math.atan2(endY - sy, endX - sx), far = Math.max(20, Math.hypot(endX - sx, endY - sy) - 14);
-    const len = D.at ? D.at * far : D.out || 0, ex = sx + Math.cos(a) * len, ey = sy + Math.sin(a) * len;
+    const c = Math.cos(face), s = Math.sin(face), sx = even(X - c * 26), sy = even(Y - s * 26 - 64 - Math.max(0, -s) * 22); // higher when you blow away from the screen, so that it does not hide your head
+    const reach = ((m.x && m.x[0]) || TSUKI) - 14, endX = X + c * reach, endY = Y + s * reach - 18, midX = X + c * 26, midY = Y + s * 26 - 20;
+    // how far along its way the fist is: the first t of the curve from the donut to the end, bent at mid
+    const off = Math.atan2(midY - sy, midX - sx), t = D.at || 0;
+    const ex = t ? (1 - t) * (1 - t) * sx + 2 * t * (1 - t) * midX + t * t * endX : sx + Math.cos(off) * (D.out || 0), ey = t ? (1 - t) * (1 - t) * sy + 2 * t * (1 - t) * midY + t * t * endY : sy + Math.sin(off) * (D.out || 0);
+    const bx = t ? sx + (midX - sx) * t : (sx + ex) / 2, by = t ? sy + (midY - sy) * t : (sy + ey) / 2, a = t ? Math.atan2(ey - by, ex - bx) : off;
     const g = window.PX.pen(ctx), was = ctx.globalAlpha; if (alpha != null) ctx.globalAlpha = alpha;
-    donut(g, sx, sy, a, D.ring);
-    if (len > 0) { mochiArm(g, sx, sy, ex, ey, (sx + ex) / 2, (sy + ey) / 2, a, D); donut(g, sx, sy, a, D.ring, true); extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2)); }
-    thrustLight(g, sx, sy, ex, ey, a, D, u);
+    donut(g, sx, sy, off, D.ring);
+    if (t || D.out) { mochiArm(g, sx, sy, ex, ey, bx, by, a, D); donut(g, sx, sy, off, D.ring, true); extras(g, ex, ey, a, D, Math.min(1, Math.max(0, u - 1) * 2)); }
+    thrustLight(g, sx, sy, ex, ey, a, D, u, bx, by);
     g.flush(); ctx.globalAlpha = was;
   }
   // ---------- the light of a special move: gold and white, in even pixels, over everybody ----------
@@ -213,7 +216,7 @@
   // a line of pixels out from a point, thick near its root
   const ray = (g, x, y, a, from, to) => { for (let d = from; d <= to; d += 2) { const k = (d - from) / (to - from); dot(g, x + Math.cos(a) * d, y + Math.sin(a) * d, GLOW[k < .35 ? 0 : k < .7 ? 1 : 2], k < .4); } };
   // Mochi Tsuki: sparks are drawn into the fist while it winds; then rings screw down the arm, the air is torn beside it and a star breaks at the tip
-  function thrustLight(g, sx, sy, ex, ey, a, D, u) {
+  function thrustLight(g, sx, sy, ex, ey, a, D, u, bx, by) { // the arm runs from s to e, bent toward b
     const c = Math.cos(a), s = Math.sin(a), len = Math.hypot(ex - sx, ey - sy);
     if (u < 1) { // gathering
       for (let i = 0; i < 9; i++) { const k = (u * 2.6 + i / 9) % 1, b = i * 2.4, r = 34 * (1 - k) + 8; dot(g, ex + Math.cos(b) * r, ey + Math.sin(b) * r, GLOW[k > .6 ? 0 : 1], k > .4); dot(g, ex + Math.cos(b) * (r + 4), ey + Math.sin(b) * (r + 4), GLOW[2]); }
@@ -223,9 +226,9 @@
     if (u > 2.35) return;
     const t = u - 1, fade = Math.max(0, u - 1.7);
     // three rings, seen edge on, running out along the arm and widening
-    for (let n = 0; n < 3; n++) { const at = (t * 1.1 + n / 3) % 1, cx = sx + c * len * at, cy = sy + s * len * at, rr = 13 + at * 13 - fade * 6; for (let q = 0; q < 6.28; q += .16) { if (fade && Math.sin(q * 5 + n) < fade - .2) continue; const u1 = Math.cos(q) * rr * .34, v = Math.sin(q) * rr; dot(g, cx + u1 * c - v * s, cy + u1 * s + v * c, u1 > 0 ? GLOW[0] : GLOW[1], u1 > 0); } }
+    for (let n = 0; n < 3; n++) { const at = (t * 1.1 + n / 3) % 1, rest = 1 - at, cx = rest * rest * sx + 2 * at * rest * bx + at * at * ex, cy = rest * rest * sy + 2 * at * rest * by + at * at * ey, turn = Math.atan2(rest * (by - sy) + at * (ey - by), rest * (bx - sx) + at * (ex - bx)), tc = Math.cos(turn), ts = Math.sin(turn), rr = 13 + at * 13 - fade * 6; for (let q = 0; q < 6.28; q += .16) { if (fade && Math.sin(q * 5 + n) < fade - .2) continue; const u1 = Math.cos(q) * rr * .34, v = Math.sin(q) * rr; dot(g, cx + u1 * tc - v * ts, cy + u1 * ts + v * tc, u1 > 0 ? GLOW[0] : GLOW[1], u1 > 0); } }
     // the torn air, on both sides
-    for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, off = side * (20 + (i * 7) % 16), from = (t * 260 + i * 37) % Math.max(20, len), long = 22 - fade * 18; for (let d = 0; d < long; d += 2) dot(g, sx + c * (from + d) - s * off, sy + s * (from + d) + c * off, d > long * .6 ? GLOW[0] : GLOW[1]); }
+    for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, off = side * (20 + (i * 7) % 16), run = Math.hypot(ex - bx, ey - by), from = (t * 260 + i * 37) % Math.max(20, run), long = 22 - fade * 18; for (let d = 0; d < long; d += 2) dot(g, bx + c * (from + d) - s * off, by + s * (from + d) + c * off, d > long * .6 ? GLOW[0] : GLOW[1]); }
     // the star at the tip and the ring that goes out from it
     const x = ex + c * D.fist * .9, y = ey + s * D.fist * .9;
     if (t < .9) for (let i = -4; i <= 4; i++) { const long = (i % 2 ? 26 : 42) * Math.min(1, .5 + t * 1.6); ray(g, x, y, a + i * .4, 10 + t * 26, 10 + long); }
@@ -332,7 +335,7 @@
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: '', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.', off: true,
-      moves: [K.move('Mochi Tsuki', 'A donut of mochi opens in the air and a fist twisted into a screw shoots out of it, a long way straight ahead, through everybody on the line.', 'mochitsuki', 220, [.36, .18, .38], 22, 60, 7, { range: TSUKI, arc: 26, knock: 90, lunge: 10, x: [TSUKI], jetBlow: 1 })] },
+      moves: [K.move('Mochi Tsuki', 'A donut of mochi opens high behind you and a fist twisted into a screw shoots out of it, a long way straight ahead, through everybody on the line.', 'mochitsuki', 220, [.36, .18, .38], 22, 60, 7, { range: TSUKI, arc: 26, knock: 90, lunge: 10, x: [TSUKI], jetBlow: 1 })] },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochitsuki: thrustPose },
     attack, use, tick, world, hit, body, over,
