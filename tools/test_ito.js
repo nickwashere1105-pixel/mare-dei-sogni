@@ -48,7 +48,7 @@ async function main() {
   const ready = () => ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; });
   const where = () => ev(() => { const p = window.__game.player; return { e: window.__game.enemies.map((q) => ({ hp: q.hp, d: Math.hypot(q.x - p.x, q.y - p.y), state: q.state })), cd: p.fcd[0], st: p.st, clip: p.state === 'attack' && p.move.clip }; });
   for (const w of ['katana', 'unarmed']) {
-    await T.hold(w); await run(1500); await T.foes([['marine', 150, 0], ['marine', -80, 0]]); await ready(); await T.key('KeyZ', 50); const early = await where(); await run(900); let z = await where();
+    await T.hold(w); await run(1500); await T.foes([['marine', 150, 0], ['marine', -80, 0]]); await ready(); await T.key('KeyZ', 50); const early = await where(); await run(1300); let z = await where();
     check(`${w}: the thread hits far and yanks them in (${early.e[0].d.toFixed(0)} to ${z.e[0].d.toFixed(0)})`, z.e[0].hp < 9000 && z.e[0].d < 50 && z.e[1].hp === 9000 && !z.clip, JSON.stringify([early, z]));
     check(`${w}: cooldown ${early.cd.toFixed(1)}s and stamina`, early.cd > 5 && early.st <= 91, JSON.stringify(early));
   }

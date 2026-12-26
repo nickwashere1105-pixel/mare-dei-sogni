@@ -22,7 +22,7 @@
   }
   // Z, Bullet Thread: a bullet of wound thread from the fingertip. Whoever it hits is yanked to you. The greatest are not moved: they lose balance
   const BULLET = { range: 180, half: .5, fly: .08, pull: 120, stop: 30, strong: .55, time: .22 };
-  const bullet = window.FRUITKIT.move('Bullet Thread', 'A bullet of wound thread from your fingertip, with whatever you hold. Whoever it hits is yanked to your feet. Captains are dragged only part of the way; the greatest do not move, but lose balance.', 'itobullet', 190, [.3, .18, .34], 20, 50, 6, { parts: 'itobullet', icon: 'ito_bullet', knock: 1 });
+  const bullet = window.FRUITKIT.move('Bullet Thread', 'A bullet of wound thread from your fingertip, with whatever you hold. Whoever it hits is yanked to your feet. Captains are dragged only part of the way; the greatest do not move, but lose balance.', 'itobullet', 190, [.3, .18, .46], 20, 50, 6, { parts: 'itobullet', icon: 'ito_bullet', knock: 1 });
   const great = (t) => !!(t.def && (t.def.boss || t.def.figure));
   // the one it goes for: who you are locked on, otherwise the nearest enemy in front; a crate or a barrel only when there is nobody
   const aim = (p, list) => { let best = null, bd = 1e9; for (const t of list) { if (t.alive === false) continue; const dx = t.x - p.x, dy = t.y - p.y, d = hypot(dx, dy); if (d > BULLET.range + t.r) continue; let a = atan2(dy, dx) - p.face; a = atan2(sin(a), cos(a)); if (Math.abs(a) > BULLET.half + atan2(t.r, max(6, d))) continue; const v = t === p.lock ? 0 : d + (t.def ? 0 : 1000); if (v < bd) { bd = v; best = t; } } return best; };
@@ -142,33 +142,75 @@
     });
     if (i === 3) for (let t = 0; t < 2 * PI; t += .09) { const [x, y] = G(range * .6, 0); dot(g, x + cos(t) * 40, y + sin(t) * 40 * .5, round(t * 11) % 3 ? C.pale : C.pink); } // the blow shakes the ground
   }
-  // the bullet thread. It winds into a glowing ball at the fingertip, flies as a drill with two threads twisting round it, bursts into rings that bind, then the line snaps taut and drags them in
-  function shot(g, q, now, W) {
-    const m = q.move, t = q.t, a = q.face, ux = cos(a), uy = sin(a), nx = -uy, ny = ux, hx = q.x + ux * 14, hy = q.y - 19 - (q.z || 0) + uy * 9;
-    if (t < m.wu) {
-      const k = t / m.wu, i = floor(k * 4), R = [3, 4, 6, 8][i];
-      for (let j = 0; j < 4; j++) for (let u = 0; u < 1; u += .06) { const b = u * 5 + j * PI / 2 + k * 9, r = R + (1 - u) * (30 - k * 14); if (u < k * 1.6) dot(g, hx + cos(b) * r, hy + sin(b) * r * .8, u > .7 ? C.white : u > .4 ? C.pale : C.pink); } // threads wound out of the air
-      for (let y = -R; y <= R; y += 2) for (let x = -R; x <= R; x += 2) if (x * x + y * y <= R * R) dot(g, hx + x, hy + y, x * x + y * y < R * R * .3 ? C.white : ((x + y + floor(now / 40) * 2) & 4) ? C.pale : C.pink);
-      if (i >= 2) star(g, hx, hy, 10 + i * 2); return;
-    }
+  // the bullet thread, in even pixels. A web of thread opens on the ground while a great ball winds itself; it leaves as a drill inside rings of torn air,
+  // bursts into a web behind whoever it hits, drags them in along a taut line and slams them down at your feet
+  const ring = (g, x, y, rx, ry, c, gap = 0, turn = 0) => { const n = max(14, round((rx + ry) * 1.7)); for (let i = 0; i < n; i++) { if (gap && (i + turn) % gap === 0) continue; const b = i / n * 2 * PI; dot(g, x + cos(b) * rx, y + sin(b) * ry, c); } };
+  // a ring seen nearly edge on, standing across the line of flight
+  const hoop = (g, x, y, a, r, c, thin = .32) => { const tc = cos(a), ts = sin(a), n = max(16, round(r * 4)); for (let i = 0; i < n; i++) { const b = i / n * 2 * PI, u = cos(b) * r * thin, v = sin(b) * r; dot(g, x + u * tc - v * ts, y + u * ts + v * tc, c, u > 0 ? 4 : 2, 2); } };
+  // a spider's web: spokes and sagging rings. flat = how far it lies down
+  function web(g, x, y, r, flat, turn, c, c2, broken) {
+    const N = 10, at = (k, rr) => { const b = k / N * 2 * PI + turn; return [x + cos(b) * rr, y + sin(b) * rr * flat]; };
+    for (let k = 0; k < N; k++) { if (broken && k % 3 === 0) continue; line(g, x, y, ...at(k, r), c); }
+    for (const [f, col] of [[.38, c], [.66, c2], [.94, c]]) for (let k = 0; k < N; k++) { if (broken && (k + round(f * 7)) % 2) continue; const [x0, y0] = at(k, r * f), [x1, y1] = at(k + 1, r * f), [mx, my] = at(k + .5, r * f * .82); line(g, x0, y0, mx, my, col); line(g, mx, my, x1, y1, col); }
+  }
+  const afterOf = (q) => q.t - q.move.wu;
+  // where it is going, the same on every screen
+  function path(g, q, W) {
+    const m = q.move, a = q.face, ux = cos(a), uy = sin(a), hx = q.x + ux * 14, hy = q.y - 19 - (q.z || 0) + uy * 9;
     if (m.seen === undefined) m.seen = m.at !== undefined ? m.at : aim(q, W.enemies());
-    const to = m.seen, ex = to ? to.x : q.x + ux * BULLET.range, ey = to ? to.y - 18 - (to.z || 0) : q.y - 19 + uy * BULLET.range, len = hypot(ex - hx, ey - hy) || 1, dx = (ex - hx) / len, dy = (ey - hy) / len, after = t - m.wu;
-    if (after < BULLET.fly) { // in flight: a bright drill and two threads twisting round the line
-      const head = len * min(1, after / BULLET.fly + .25);
-      for (let d = 0; d < head; d += 2) { const w = sin(d * .28 - now / 22) * 6 * min(1, d / 30); dot(g, hx + dx * d - dy * w, hy + dy * d + dx * w, C.pink); dot(g, hx + dx * d + dy * w, hy + dy * d - dx * w, C.rose); dot(g, hx + dx * d, hy + dy * d, C.white, 2, 2); }
-      for (let d = 0; d < 26; d += 2) for (let o = -6; o <= 6; o += 2) if (Math.abs(o) <= 6 * (1 - d / 26)) dot(g, hx + dx * (head - d) - dy * o, hy + dy * (head - d) + dx * o, Math.abs(o) < 3 ? C.white : C.pink);
-      star(g, hx, hy, 14); return;
+    const to = m.seen, ex = to ? to.x : q.x + ux * BULLET.range, ey = to ? to.y - 18 - (to.z || 0) : q.y - 19 + uy * BULLET.range, len = hypot(ex - hx, ey - hy) || 1;
+    return { m, a, ux, uy, hx, hy, to, ex, ey, len, dx: (ex - hx) / len, dy: (ey - hy) / len };
+  }
+  // what lies on the ground, under everybody
+  function floorShot(g, q, now, W) {
+    const m = q.move, t = q.t, turn = now / 500;
+    if (t < m.wu + .06) { const k = min(1, t / m.wu); web(g, q.x, q.y - 2, 12 + k * 40, .46, turn, C.rose, C.pink, false); ring(g, q.x, q.y - 2, 16 + k * 44, (16 + k * 44) * .46, C.pale, 3, floor(now / 60)); return; }
+    if (afterOf(q) < BULLET.fly) return;
+    const P = path(g, q, W), to = P.to; if (!to) return; const after = afterOf(q) - BULLET.fly;
+    if (after < BULLET.time + .05) { if (m.from === undefined) m.from = [to.x, to.y]; for (let d = 0; d < 1; d += .04) { const x = m.from[0] + (to.x - m.from[0]) * d, y = m.from[1] + (to.y - m.from[1]) * d; dot(g, x, y, '#8a7a58', 4, 2); dot(g, x, y + 6, '#8a7a58'); } return; } // the scrape of the drag
+    const k = (after - BULLET.time - .05) / .3; if (k >= 1 || great(to)) return; // the slam
+    ring(g, to.x, to.y, 10 + k * 40, (10 + k * 40) * .46, k < .4 ? C.white : C.pink, k > .5 ? 2 : 0); ring(g, to.x, to.y, 6 + k * 28, (6 + k * 28) * .46, C.rose, 3);
+    for (let j = 0; j < 9; j++) { const b = j * 2 * PI / 9 + .2, r0 = 8, r1 = 18 + (j % 3) * 9; let x = to.x + cos(b) * r0, y = to.y + sin(b) * r0 * .46; for (let d = r0; d < r1 * min(1, k * 3); d += 4) { const nx = to.x + cos(b + (d % 8 ? .12 : -.12)) * (d + 4), ny = to.y + sin(b + (d % 8 ? .12 : -.12)) * (d + 4) * .46; if (k < .8 || j % 2) line(g, x, y, nx, ny, '#5a4a38'); x = nx; y = ny; } }
+  }
+  function shot(g, q, now, W) {
+    const m = q.move, t = q.t, a = q.face, ux = cos(a), uy = sin(a), hx = q.x + ux * 14, hy = q.y - 19 - (q.z || 0) + uy * 9;
+    if (t < m.wu) {
+      const k = t / m.wu, i = floor(k * 4), R = [4, 7, 9, 13][i];
+      for (let j = 0; j < 8; j++) { const b = j * PI / 4 + now / 300, far = 70 - k * 30; for (let u = 0; u < 1; u += .035) { const h = (u + k * 2 + j * .13) % 1, r = R + (1 - h) * far, bb = b + h * 2.6; dot(g, hx + cos(bb) * r, hy + sin(bb) * r * .8, h > .75 ? C.white : h > .45 ? C.pale : h > .2 ? C.pink : C.rose, h > .75 ? 4 : 2, 2); } } // thread torn in from all round
+      for (let y = -R - 2; y <= R + 2; y += 2) for (let x = -R - 2; x <= R + 2; x += 2) { const d = x * x + y * y; if (d > (R + 2) * (R + 2)) continue; dot(g, hx + x, hy + y, d > R * R ? C.dark : d < R * R * .25 ? C.white : ((x + y + floor(now / 30) * 2) & 4) ? C.pale : (x - y + floor(now / 45) * 2) & 4 ? C.pink : C.rose); }
+      if (i >= 1) { hoop(g, hx, hy, now / 90, R + 7, C.white, .34); hoop(g, hx, hy, -now / 70 + 1.3, R + 11, C.pink, .28); }
+      if (i >= 2) { star(g, hx, hy, 14 + i * 5); for (let j = 0; j < 5; j++) { let x = hx, y = hy, b = j * 1.26 + floor(now / 60) * 2.1; for (let d = 0; d < 4; d++) { const nx = hx + cos(b + (d % 2 ? .35 : -.35)) * (R + 6 + d * 7), ny = hy + sin(b + (d % 2 ? .35 : -.35)) * (R + 6 + d * 7) * .8; line(g, x, y, nx, ny, d < 2 ? C.white : C.pink); x = nx; y = ny; } } }
+      return;
     }
-    const k = (after - BULLET.fly) / (m.act + m.rec - BULLET.fly), i = min(7, floor(k * 8));
-    // the line: taut at first and trembling, then it breaks up
-    for (let d = 0; d < len; d += 2) { if (i >= 5 && floor(d / 6) % (i - 3)) continue; const w = i < 4 ? sin(d * .5 + now / 18) * (3 - i * .6) * sin(d / len * PI) : sin(d * .12) * (i - 3) * 3 * sin(d / len * PI); const x = hx + dx * d - dy * w, y = hy + dy * d + dx * w; dot(g, x, y, i >= 6 ? C.rose : C.white); if (i < 3) dot(g, x, y + 2, C.pink); }
+    const P = path(g, q, W), { to, ex, ey, len, dx, dy } = P, nx = -dy, ny = dx, after = t - m.wu, fa = atan2(dy, dx);
+    if (after < BULLET.fly + .03) { // the drill
+      const head = len * min(1, after / BULLET.fly + .2), tail = max(0, head - 120);
+      for (let d = tail; d < head; d += 2) { const u = (d - tail) / max(1, head - tail); for (let j = 0; j < 3; j++) { const w = sin(d * .2 - now / 18 + j * 2.1) * 14 * u; dot(g, P.hx + dx * d + nx * w, P.hy + dy * d + ny * w, [C.white, C.pink, C.rose][j], 4, 2); } }
+      for (let d = 0; d < 46; d += 2) { const half = d < 14 ? d * 1.1 : 15 * (1 - (d - 14) / 32); for (let o = -half; o <= half; o += 2) { const e = Math.abs(o) / (half || 1); dot(g, P.hx + dx * (head - d) + nx * o, P.hy + dy * (head - d) + ny * o, e > .8 ? C.dark : e > .5 ? (((d + floor(now / 20) * 4) & 8) ? C.rose : C.pink) : e > .2 ? C.pale : C.white); } }
+      star(g, P.hx + dx * head, P.hy + dy * head, 18);
+    }
+    if (after < .22) { const k = after / .22; hoop(g, P.hx, P.hy, fa, 10 + k * 30, k < .5 ? C.white : C.pink, .3); hoop(g, P.hx - dx * 8, P.hy - dy * 8, fa, 6 + k * 18, C.rose, .3); for (let j = 0; j < 7; j++) { const o = (j - 3) * 7, L = 30 - Math.abs(j - 3) * 4; line(g, P.hx - dx * (14 + k * 30) + nx * o, P.hy - dy * (14 + k * 30) + ny * o, P.hx - dx * (14 + k * 30 + L * (1 - k)) + nx * o, P.hy - dy * (14 + k * 30 + L * (1 - k)) + ny * o, j % 2 ? C.pale : C.white); } } // the kick of the shot
+    for (let j = 0; j < 3; j++) { const at = 40 + j * (len - 40) / 3, age = after - BULLET.fly * (j / 3); if (age > 0 && age < .26 && at < len) hoop(g, P.hx + dx * at, P.hy + dy * at, fa, 8 + age * 90, age < .12 ? C.white : C.pink); } // torn air left along the way
+    if (after < BULLET.fly) return;
+    const s = after - BULLET.fly, k = s / (m.act + m.rec - BULLET.fly);
+    // the line: thick and taut while it drags, with beads of light running back to you; then it breaks up
+    for (let d = 0; d < len; d += 2) {
+      const drag = s < BULLET.time + .05; if (!drag && floor(d / 6) % max(2, round(k * 6))) continue;
+      const w = drag ? sin(d * .5 + now / 14) * 2 * sin(d / len * PI) : sin(d * .12) * k * 12 * sin(d / len * PI), x = P.hx + dx * d + nx * w, y = P.hy + dy * d + ny * w;
+      if (drag) { dot(g, x, y - 2, C.pink); dot(g, x, y + 2, C.dark); } dot(g, x, y, drag && ((d + floor(now / 16) * 4) % 24 < 6) ? C.pale : C.white);
+    }
     if (!to) return;
-    if (i < 2) { // the burst where it lands
-      for (let j = 0; j < 10; j++) { const b = j * PI / 5 + .3, r0 = 6 + i * 10, r1 = r0 + (j % 2 ? 14 : 24) - i * 6; line(g, ex + cos(b) * r0, ey + sin(b) * r0 * .8, ex + cos(b) * r1, ey + sin(b) * r1 * .8, j % 2 ? C.pink : C.white); }
-      star(g, ex, ey, 16 - i * 4);
+    if (s < BULLET.time + .05) for (let j = 0; j < 4; j++) { const d = len * (1 - ((s * 5 + j / 4) % 1)); for (const side of [-1, 1]) line(g, P.hx + dx * d, P.hy + dy * d, P.hx + dx * (d + 10) + nx * 9 * side, P.hy + dy * (d + 10) + ny * 9 * side, j % 2 ? C.pink : C.white); } // arrows of air, pointing home
+    const hy0 = to.y - 18 - (to.z || 0);
+    if (s < .34) { // the web that catches them
+      if (m.hitAt === undefined) m.hitAt = [ex, ey]; const [wx, wy] = m.hitAt, r = min(46, 14 + s * 300);
+      web(g, wx, wy, r, 1, .3, s < .12 ? C.white : C.pink, s < .2 ? C.pale : C.rose, s > .2);
+      if (s < .1) { for (let y = -14; y <= 14; y += 2) for (let x = -14; x <= 14; x += 2) if (x * x + y * y < 190) dot(g, wx + x, wy + y, x * x + y * y < 90 ? C.white : C.pale); }
+      if (s < .18) for (let j = 0; j < 14; j++) { const b = j * PI / 7 + .2, r0 = 16 + s * 160, r1 = r0 + (j % 2 ? 14 : 30) * (1 - s * 4); line(g, wx + cos(b) * r0, wy + sin(b) * r0, wx + cos(b) * r1, wy + sin(b) * r1, j % 2 ? C.pink : C.white); }
     }
-    if (i < 6) for (let j = 0; j < 3; j++) { const r = 11 + (i < 2 ? (2 - i) * 7 : 0), yy = ey - 6 + j * 8; for (let b = 0; b < 2 * PI; b += .22) { if (i >= 4 && sin(b * 4 + j) > .2) continue; dot(g, ex + cos(b) * r, yy + sin(b) * r * .34, sin(b) > 0 ? C.white : C.rose); } } // the thread winds round them
-    if (i >= 1 && i <= 5) for (let j = 0; j < 7; j++) { const d = 8 + j * 8 + i * 3; dot(g, ex + dx * d * .8 + nx * ((j % 3) - 1) * 7, to.y + dy * d * .6 - (j % 2) * 3, j % 2 ? C.pale : '#c8b890', 4, 2); } // what is torn up as they are dragged
+    if (s < BULLET.time + .2) for (let j = 0; j < 4; j++) { const yy = hy0 - 12 + j * 8, r = 12 + (s < .08 ? (.08 - s) * 130 : 0); for (let b = 0; b < 2 * PI; b += .2) { if (s > BULLET.time && sin(b * 5 + j) > 0) continue; dot(g, to.x + cos(b) * r, yy + sin(b) * r * .34, sin(b) > 0 ? C.white : C.rose); } } // wound round and round
+    if (s > .02 && s < BULLET.time + .1) for (let j = 0; j < 12; j++) { const d = 6 + j * 6; const x = to.x + dx * d + nx * ((j % 3) - 1) * 8, y = to.y - (j % 4) * 4 + ((j % 3) - 1) * 2; const c = j % 2 ? '#c8b890' : '#e8dcc0'; dot(g, x, y, c, 6, 4); dot(g, x + 2, y - 2, c, 2, 2); } // dust thrown up behind them
+    const slam = (s - BULLET.time - .05) / .3; if (slam >= 0 && slam < 1 && !great(to)) { if (slam < .4) star(g, to.x, to.y - 6, 30 - slam * 40); for (let j = 0; j < 8; j++) { const b = -PI * (j + .5) / 8, d = 14 + slam * 34; dot(g, to.x + cos(b) * d, to.y + sin(b) * d * .9 + slam * slam * 30, j % 2 ? '#8a7a58' : C.pink, 4, 4); line(g, to.x + cos(b) * (d - 8), hy0 + sin(b) * (d - 8), to.x + cos(b) * d, hy0 + sin(b) * d, C.white); } }
   }
   // on whoever the strings go through: thin clean lines across the body, that part and close
   function seam(g, e, n, k) {
@@ -184,7 +226,7 @@
     const M = CUTS[n], full = M.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > M.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
   }
 
-  function under(g, now, W) { for (const q of crewOf(W)) if (cutOf(q) >= 0 || shotOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const q of crewOf(W)) {
       if (shotOf(q)) { shot(g, q, now, W); continue; }
@@ -196,7 +238,14 @@
   // the whistle of the thread, once for each blow, for whoever is near enough to hear it
   function world(W) {
     for (const q of crewOf(W)) {
-      if (shotOf(q)) { const m = q.move; if (!m.itoHeard && q.t >= m.wu) { m.itoHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.noise(.1, .1, 6000); W.tone(2400, .12, 'sine', .06, -1600); W.tone(160, .2, 'sine', .1, -60); } } if (!m.itoYank && q.t >= m.wu + BULLET.fly + .04) { m.itoYank = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(700, .22, 'triangle', .06, 900); W.noise(.18, .08, 900, .02); if (q === W.player) W.shake(3); } } continue; }
+      if (shotOf(q)) {
+        const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
+        if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(300, .3, 'triangle', .05, 1500); W.noise(.3, .05, 3000); } }
+        if (!m.itoHeard && q.t >= m.wu) { m.itoHeard = 1; if (near) { W.noise(.16, .16, 5000); W.tone(2400, .16, 'sine', .08, -1900); W.tone(90, .3, 'sine', .16, -40); if (mine) W.shake(4); } }
+        if (!m.itoYank && q.t >= m.wu + BULLET.fly) { m.itoYank = 1; if (near) { W.noise(.2, .14, 1500); W.tone(600, .24, 'triangle', .08, 1100); if (mine && m.at) { W.shake(5); W.freeze(.09); } } }
+        if (!m.itoSlam && q.t >= m.wu + BULLET.fly + BULLET.time + .05) { m.itoSlam = 1; if (near && m.at && m.at.def && !great(m.at)) { W.noise(.3, .16, 300); W.tone(70, .4, 'sine', .18, -28); if (mine) W.shake(6); } }
+        continue;
+      }
       const n = cutOf(q); if (n < 0 || q.move.itoHeard || q.t < q.move.wu) continue; q.move.itoHeard = 1;
       if (hypot(q.x - W.player.x, q.y - W.player.y) > 340) continue;
       W.noise(.07, .07, 5200); W.tone([1500, 1750, 2000, 900][n], n === 3 ? .3 : .12, 'sine', .05, n === 3 ? -500 : -700);
