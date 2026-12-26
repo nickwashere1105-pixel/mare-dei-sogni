@@ -379,10 +379,8 @@
     const v = u - .72; if (v <= 0 || v > 1) return;
     const x = q.hx + co * BLOW.len, y = q.hy + si * BLOW.len, rise = min(1, v / .14), fade = 1 - max(0, v - .4) / .6, h = 150 * rise * fade;
     column(g, x, y, h, 34 * fade, v, q.seed);
-    if (h > 40) ball(g, x, y - h, 40 * fade * rise, v, q.seed, 0, 0, 0, .5); // the cloud of it rolling out on top
     if (v < .12) star(g, x, y - 20, 110, v);
     for (let i = 0; i < 3; i++) { const w = v - i * .08; if (w > 0 && w < .35) ring(g, x, y, 24 + w * 330, w < .1 ? MAG.white : w < .2 ? MAG.gold : MAG.red, .45, w > .22 ? 1 : 0); }
-    blobs(g, { x, y: y - h * .8, a: -PI / 2, t: v - .08, kind: 2, seed: q.seed + 41 }, 34, 260, 260, PI);
     for (let i = 0; i < 9; i++) { const k = (v - .25 - i * .03) / .7; if (k <= 0 || k >= 1) continue; smoke(g, x + (rnd(i + q.seed) - .5) * 90 * (.4 + k), y - 40 - k * 80 - rnd(i) * 30, 13 * (.6 + k), .4 * (1 - k)); }
   }
   // armament on the fist: black and hard, the magma still showing through its cracks
