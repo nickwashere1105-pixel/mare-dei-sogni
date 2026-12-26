@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Tori Tori no Mi, Model: Phoenix. Everything of this fruit goes in this file (and in files whose names begin with fruit-tori-), through FRUITKIT.add: see docs/fruits/tori.md
-// Built one move at a time, each one shown before the next. Done: the basic attacks
+// Built one move at a time, each one shown before the next. Done: the basic attacks and Z (Phoenix Brand)
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -45,6 +45,45 @@
     }
   }
 
+  // Z, Phoenix Brand: the wings open, the pirate leaps and comes down on the enemy with both talons
+  const BRAND = { reach: 190, ahead: 130, radius: 52, high: 56 };
+  function aim(p, W) {
+    let T = p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < BRAND.reach ? p.lock : null, best = BRAND.reach;
+    if (!T) for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y), off = atan2(sin(atan2(e.y - p.y, e.x - p.x) - p.face), cos(atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < best && abs(off) < .9) { best = d; T = e; } }
+    return T;
+  }
+  const down = (p) => { if (p.trFly) { p.trFly = 0; p.ghost = false; } };
+  function brand(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; mv.ran = 0; W.tone(220, mv.wu, 'triangle', .07, 520); W.noise(mv.wu, .05, 900); }
+    const t = p.t - mv.wu; if (t < 0) return;
+    if (!mv.off) {
+      mv.off = 1; const T = aim(p, W); if (T) p.face = atan2(T.y - p.y, T.x - p.x);
+      mv.far = T ? max(0, hypot(T.x - p.x, T.y - p.y) - T.r - 12) : BRAND.ahead;
+      W.tone(330, .4, 'sawtooth', .05, 700); W.noise(.45, .16, 1500);
+    }
+    if (mv.landed) return;
+    p.invuln = max(p.invuln, .08); p.ghost = true; p.trFly = 1;
+    // it hangs for a moment, then drops like a stone
+    const u = min(1, t / mv.act), c = cos(p.face), sn = sin(p.face);
+    let left = mv.far * u ** 1.7 - mv.ran;
+    while (left > 0 && !mv.stop) {
+      const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
+      if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r)) { mv.stop = 1; break; }
+      p.x = x; p.y = y; mv.ran += d;
+    }
+    if (u >= 1) {
+      mv.landed = 1; down(p); const X = p.x + c * 14, Y = p.y + sn * 11; let struck = 0;
+      for (const e of W.targets()) if (hypot(e.x - X, e.y - Y) < BRAND.radius + e.r) { W.damage(e, mv, atan2(e.y - p.y, e.x - p.x)); struck++; }
+      W.noise(.7, .3, 500); W.tone(55, .8, 'sine', .25, -30); W.tone(880, .4, 'triangle', .07, 660); W.shake(struck ? 14 : 8); W.freeze(struck ? .16 : .06);
+    }
+  }
+  // how high the pirate is at each moment of it
+  function height(p, m) {
+    if (p.t < m.wu) return 34 * clamp((p.t / m.wu - .65) / .35, 0, 1) ** .6;
+    const u = (p.t - m.wu) / m.act; if (u >= 1) return 0;
+    return u < .4 ? 34 + (BRAND.high - 34) * sin(u / .4 * PI / 2) : BRAND.high * (1 - ((u - .4) / .6) ** 2);
+  }
+
   // ================= the body: the poses =================
   // a kick is drawn with a leg when seen from the side; from the front and the back the pirate dips and rises, and the talon does the rest
   const kick = (ka, hop) => ({
@@ -53,6 +92,10 @@
   });
   const sided = (c) => { c.side.held = c.side.bare; c.flat.held = c.flat.bare; return c; };
   const casts = {
+    toriz: {
+      side: { bare: [[0, {}], [.35, { r: [-6, 5], l: [-4, 6], lean: -2, crouch: 6, wide: 6 }], [.65, { r: [-8, -6], l: [-7, -5], lean: -3, crouch: 6, wide: 7 }], [1, { r: [-8, -9], l: [-6, -8], lean: -4, hop: 0, crouch: 2 }], [1.35, { r: [-9, -8], l: [-7, -7], lean: -6, ka: 20, kl: 10 }], [1.7, { r: [-10, -6], l: [-8, -5], lean: -8, ka: 45, kl: 17 }], [2.15, { r: [-6, 3], l: [6, 4], lean: 6, crouch: 6, wide: 7 }], [2.5, { r: [-5, 4], l: [5, 5], lean: 3, crouch: 4, wide: 6 }], [3, {}]] },
+      flat: { bare: [[0, {}], [.35, { r: [-6, 6], l: [6, 6], crouch: 6, wide: 6 }], [.65, { r: [-9, -5], l: [9, -5], crouch: 6, wide: 7 }], [1, { r: [-9, -9], l: [9, -9], crouch: 2 }], [1.7, { r: [-10, -4], l: [10, -4], crouch: 3, wide: 3 }], [2.15, { r: [-8, 3], l: [8, 3], crouch: 6, wide: 8 }], [2.5, { r: [-6, 4], l: [6, 4], crouch: 4, wide: 6 }], [3, {}]] },
+    },
     torim1: sided(kick(12, 2)),
     torim2: sided(kick(-32, 4)),
     torim3: [[0, {}], [.6, { r: [-9, -2], l: [5, 4], lean: -3, crouch: 3, wide: 5 }], [1, { r: [-8, -6], l: [6, 3], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [12, 0], l: [-6, 3], lean: 4, crouch: 2, wide: 7 }], [1.8, { r: [9, 6], l: [-8, 0], lean: 6, crouch: 3, wide: 7 }], [2.4, { r: [3, 8], l: [-7, 2], lean: 4, crouch: 2, wide: 5 }], [3, {}]],
@@ -77,11 +120,11 @@
     return { dot, line, lay };
   }
   // the leg of a phoenix: a tuft of blue feathers at the hip, a slim golden shank, three long toes ahead and one behind, each with a pale hooked claw. The fire trails off behind the knee
-  function talon(g, hx, hy, fx, fy, a, open, step, behind) {
+  function talon(g, hx, hy, fx, fy, a, open, step, behind, size = 1) {
     const L = sheet(), F = sheet(), dx = fx - hx, dy = fy - hy, kx = hx + dx * .45 - dy * .12, ky = hy + dy * .45 + abs(dx) * .12;
-    L.line(hx, hy, kx, ky, 8, 6, (v) => (v < .6 ? BLUE.b : BLUE.a));
-    L.line(kx, ky, fx, fy, 5, 5, (v) => (floor(v * 8) % 2 ? GOLD.m : GOLD.l));
-    const toe = (turn, len) => { const b = a + turn * open, mx = fx + cos(b) * len, my = fy + sin(b) * len * .85; L.line(fx, fy, mx, my, 5, 3, GOLD.m); const c = b + (turn > 0 && turn < 2 ? -1 : 1) * 1.1; L.line(mx, my, mx + cos(c) * 6, my + sin(c) * 6, 3, 1, '#fffbea'); L.dot(fx, fy, 6, GOLD.l); };
+    L.line(hx, hy, kx, ky, 8 * size, 6 * size, (v) => (v < .6 ? BLUE.b : BLUE.a));
+    L.line(kx, ky, fx, fy, 5 * size, 5 * size, (v) => (floor(v * 8) % 2 ? GOLD.m : GOLD.l));
+    const toe = (turn, far) => { const len = far * size, b = a + turn * open, mx = fx + cos(b) * len, my = fy + sin(b) * len * .85; L.line(fx, fy, mx, my, 5 * size, 3 * size, GOLD.m); const c = b + (turn > 0 && turn < 2 ? -1 : 1) * 1.1; L.line(mx, my, mx + cos(c) * 6 * size, my + sin(c) * 6 * size, 3 * size, 1, '#fffbea'); L.dot(fx, fy, 6 * size, GOLD.l); };
     toe(2.6, 7); toe(-.8, 10); toe(.8, 10); toe(0, 12);
     for (let i = 0; i < 4; i++) { const u = i / 4, x = hx + (kx - hx) * u, y = hy + (ky - hy) * u, r = rnd(i + step * 3); F.line(x, y, x - cos(a) * (8 + 9 * r), y - 3 - 6 * r, 5, 1, (v) => (v < .35 ? BLUE.a : v < .7 ? BLUE.b : BLUE.c)); }
     F.lay(g, BLUE.d); L.lay(g, INK);
@@ -148,6 +191,73 @@
     }
   }
 
+  sided(casts.toriz);
+
+  // ---------- Phoenix Brand in pictures ----------
+  // the long tail of the bird, drawn along the way the pirate has just flown: three ribbons of fire that wave
+  function tail(g, pts, now) {
+    if (pts.length < 2) return; const S = sheet(), n = pts.length;
+    for (const k of [-1, 1, 0]) {
+      let px = null, py = 0;
+      for (let i = n - 1; i >= 0; i--) {
+        const q = pts[i], u = (n - 1 - i) / (n - 1), w = sin(u * 7 - now / 60 + k * 2) * 6 * u, x = q.x + w * .5 + k * 11 * u, y = q.y - 20 - q.h + w + k * 5 * u;
+        if (px !== null) S.line(px, py, x, y, (k ? 7 : 13) * (1 - u) + 1, (k ? 7 : 13) * (1 - u - 1 / n) + 1, u < .25 ? BLUE.a : u < .6 ? BLUE.b : BLUE.c);
+        px = x; py = y; if (!k && i % 3 === 0 && u > .1) S.dot(x + (rnd(i) - .5) * 16, y + (rnd(i + 7) - .5) * 16, 4, BLUE.a);
+      }
+      if (px !== null) { S.dot(px, py, 8, BLUE.b); S.dot(px, py, 4, GOLD.l); }
+    }
+    S.lay(g, BLUE.d);
+  }
+  // behind the pirate: the wings open, then beat
+  function mantle(g, p, A, now) {
+    const m = A.m, u = moment(p, m), h = height(p, m), step = floor(now / 80), x = p.x, y = p.y - 25 - h;
+    if (u > 2.45) return;
+    const open = u < 1 ? ease(u / .75) : u < 2 ? 1 : 1 - (u - 2) * 2.1;
+    const flap = u < .75 ? (1 - ease(u / .75)) * .9 : u < 1 ? -.35 : u < 1.4 ? -.35 + (u - 1) * 2.8 : u < 2 ? .75 - (u - 1.4) * 1.9 : -.4;
+    const len = 20 + 40 * clamp(open, 0, 1);
+    tail(g, A.pts, now);
+    for (const e of [-1, 1]) wing(g, x + e * 4, y, e > 0 ? -.5 + flap : PI + .5 - flap, -e, len, clamp(.45 + .55 * open, .1, 1), step + (e > 0 ? 0 : 5), .9);
+    // fire drawn in to the feet before the leap
+    if (u < 1) { const S = sheet(); for (let i = 0; i < 22; i++) { const b = rnd(i) * PI * 2, k = (u * 2.2 + rnd(i + 30)) % 1, d = 44 * (1 - k); S.dot(p.x + cos(b) * d, p.y + sin(b) * d * .45 - k * 10, k > .5 ? 5 : 3, k > .6 ? BLUE.a : BLUE.b); } for (let i = 0; i < 40; i++) { const b = i / 40 * PI * 2 + now / 300, r = 30 - 8 * u; if (i % 5) S.dot(p.x + cos(b) * r, p.y + sin(b) * r * .45, 2, i % 2 ? BLUE.a : BLUE.w); } S.lay(g, BLUE.d); }
+  }
+  // in front: both talons, grown great, reaching for the enemy
+  function claws2(g, p, A, now) {
+    const m = A.m, u = moment(p, m); if (u < 1.05 || u > 2.3) return;
+    const h = height(p, m), a = A.a, c = cos(a), s = sin(a), step = floor(now / 70), out = u < 2 ? ease((u - 1.05) / .55) : 1;
+    for (const e of [-1, 1]) {
+      const hx = p.x - s * 3 * e + c * 2, hy = p.y - 14 - h;
+      const fx = p.x + c * (10 + 22 * out) - s * 10 * e, fy = p.y - h - 8 + s * (4 + 16 * out) + c * 7 * e + 10 * out * (u < 2 ? 1 : .4);
+      talon(g, hx, hy, fx, fy, atan2(fy - hy + 4, fx - hx), .8 + .35 * out, step + e, s < -.5, 1 + .45 * out);
+    }
+  }
+  // the blow: the bird of fire that bursts up out of it, the brand it leaves on the ground
+  const STRIKES = [];
+  function sigil(g, q, k) { // two wings and a tail burnt on the ground
+    const S = sheet(), R = 30 + 34 * ease(k * 3.5), fade = clamp((k - .55) / .45, 0, 1), col = (v) => (k < .12 ? BLUE.w : v < .5 ? BLUE.a : BLUE.b);
+    const at = (x, y) => [q.x + x * R, q.y + y * R * .5];
+    const stroke = (pts, w) => { for (let i = 0; i < pts.length - 1; i++) { if (rnd(i * 7 + pts[0][0] * 31) < fade * 1.2) continue; const [a, b] = at(...pts[i]), [c, d] = at(...pts[i + 1]); S.line(a, b, c, d, w, w, col); } };
+    for (const e of [-1, 1]) for (let f = 0; f < 4; f++) stroke([[e * .08, .1 + f * .04], [e * (.45 + f * .02), -.15 + f * .2], [e * (1 - f * .14), -.6 + f * .32]], 5 - f * .5);
+    stroke([[0, -.75], [0, .1]], 6); stroke([[0, -.75], [.14, -.9]], 4); for (const e of [-1, 0, 1]) stroke([[0, .2], [e * .18, .65], [e * .42, 1]], 4);
+    for (let i = 0; i < 46; i++) { const b = i / 46 * PI * 2; if (rnd(i + 3) < fade || i % 6 === 5) continue; S.dot(q.x + cos(b) * R * 1.12, q.y + sin(b) * R * .58, 3, col(.7)); }
+    S.lay(g, k < .5 ? BLUE.d : null);
+  }
+  function strike(g, q, now) {
+    const k = (now - q.t0) / 750; if (k >= 1) return; const X = q.x, Y = q.y, step = floor(now / 60);
+    // rings racing outward
+    { const S = sheet(); for (const [late, col] of [[0, BLUE.w], [.07, BLUE.a], [.16, BLUE.b]]) { const u = (k - late) / .42; if (u <= 0 || u >= 1) continue; const r = 14 + 92 * ease(u); for (let i = 0; i < 90; i++) { if (rnd(i + late * 100) < (u - .45) * 1.8) continue; const b = i / 90 * PI * 2; S.dot(X + cos(b) * r, Y + sin(b) * r * .5, 7 * (1 - u) + 2, col); } } S.lay(g, BLUE.d); }
+    // the bird rises out of the blow
+    if (k > .04 && k < .7) {
+      const u = (k - .04) / .66, rise = 14 + 62 * ease(u), y = Y - rise, grow = ease(u * 3.5) * (1 - clamp((u - .65) / .35, 0, 1)), flap = -.55 + 1.25 * ease(u * 1.6);
+      for (const e of [-1, 1]) wing(g, X + e * 5, y, e > 0 ? -.75 + flap : PI + .75 - flap, -e, 62 * grow + 4, clamp(grow, .2, 1), step + e, 1);
+      const S = sheet(); S.line(X, y + 8, X, y - 12, 14 * grow + 2, 8 * grow + 2, BLUE.a); S.dot(X, y - 17, 11 * grow + 2, BLUE.w); S.line(X + 4, y - 18, X + 12, y - 16, 4, 2, GOLD.m); for (const e of [-1, 0, 1]) S.line(X, y - 21, X - 8 + e * 3, y - 30 - abs(e) * -4, 4, 1, BLUE.a);
+      for (const e of [-1, 0, 1]) S.line(X, y + 8, X + e * 16 * grow + sin(now / 70 + e) * 4, y + 8 + (38 - abs(e) * 8) * grow, 7, 1, (v) => (v < .5 ? BLUE.b : v < .85 ? BLUE.c : GOLD.l)); S.lay(g, BLUE.d);
+    }
+    // tongues of fire all round
+    if (k < .5) { const S = sheet(); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2, d = 14 + 52 * ease(k * 2.4), x0 = X + cos(b) * d, y0 = Y + sin(b) * d * .5, h = max(3, (34 - 70 * abs(k - .14)) * (.5 + .8 * rnd(i))), w = sin(k * 30 + i * 2.1) * 5; S.line(x0, y0, x0 + w, y0 - h * .55, 10, 5, BLUE.b); S.line(x0 + w, y0 - h * .55, x0 - w * .4 + cos(b) * 4, y0 - h, 5, 1, BLUE.c); S.line(x0, y0, x0 + w * .6, y0 - h * .35, 5, 2, BLUE.a); } S.lay(g, BLUE.d); }
+    if (k < .12) { const F = sheet(); F.dot(X, Y - 10, 66 - k * 320, BLUE.w); for (let i = 0; i < 12; i++) { const b = i / 12 * PI * 2 + .2, L = 46 + 40 * (i % 2) + k * 200; F.line(X + cos(b) * 24, Y - 10 + sin(b) * 17, X + cos(b) * L, Y - 10 + sin(b) * L * .7, 6, 1, BLUE.w); } F.lay(g, BLUE.a); }
+    if (k < .6) { const S = sheet(); for (let i = 0; i < 24; i++) { const b = rnd(i + 8) * PI * 2, d = 16 + k * (120 + 90 * rnd(i)), x = X + cos(b) * d, y = Y - 8 + sin(b) * d * .5 - sin(k * PI) * 28 * rnd(i + 2); S.line(x, y, x - cos(b) * 7, y - sin(b) * 4, 3, 1, i % 4 ? BLUE.a : GOLD.l); } S.lay(g, BLUE.d); }
+  }
+
   // one blow of fire in the air: born at the contact, gone a moment later
   const BURSTS = [], LIFE = 720, MARKS = [], FLY = [];
   function burst(g, q, now) {
@@ -183,6 +293,7 @@
   const ACT = new Map(), SEEN = new WeakMap();
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'tori' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
+    if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toriz') { flight(p, m, fx, now); return false; } // an ability works whatever is in the hand
     if (!on || p.state !== 'attack' || !m) return false;
     const own = /^cast:torim(\d)/.exec(clip || '');
     if (own) ACT.set(p, { m, n: +own[1], a: p.face, seen: now });
@@ -195,25 +306,38 @@
     else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
     return false;
   }
+  const BRANDS = new Map();
+  function flight(p, m, fx, now) {
+    let A = BRANDS.get(p); if (!A || A.m !== m) BRANDS.set(p, A = { m, pts: [], hit: 0 });
+    A.seen = now; A.a = p.face; const h = height(p, m); fx.lift = (fx.lift || 0) + h;
+    if (p.t >= m.wu * .7 && p.t < m.wu + m.act) { const q = A.pts[A.pts.length - 1]; if (!q || now - q.t > 18) A.pts.push({ x: p.x, y: p.y, h, t: now }); }
+    while (A.pts.length && now - A.pts[0].t > 230) A.pts.shift();
+    if (p.t >= m.wu + m.act && !A.hit) { A.hit = 1; const x = p.x + cos(p.face) * 14, y = p.y + sin(p.face) * 11; STRIKES.push({ x, y, t0: now }); shed(x, y - 24, 12, floor(now) % 89, now, y + 6); }
+  }
   function things(add, g, now) {
+    for (const [p, A] of BRANDS) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { BRANDS.delete(p); continue; } add(p.y - 1, () => mantle(g, p, A, now)); add(p.y + (sin(A.a) < -.5 ? -.5 : 2), () => claws2(g, p, A, now)); }
     for (const [p, A] of ACT) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { ACT.delete(p); continue; } const back = sin(A.a) < -.5; add(p.y + (back ? -1 : 1), () => limbs(g, p, A, now)); }
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
-    old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040);
+    old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040); old(STRIKES, 1500);
+    for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) sigil(g, q, k); }); add(q.y + 46, () => strike(g, q, now)); }
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
     for (const q of DRIFT) add(q.floor + 2, () => drift(g, q, now));
   }
-  const clear = () => { ACT.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS]) L.length = 0; };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES]) L.length = 0; };
 
   K.add({
     id: 'tori',
     fruit: {
-      name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support', off: true, moves: [],
+      name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support', off: true,
+      moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.55, .55, .55], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 })],
       passive: 'Blue flames that burn nobody.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
-    casts, attack, veto, hit, tick, world, body, things, style: 'Talons and Wings',
-    reset: (p) => { ACT.delete(p); SHOTS.length = 0; }, leave: clear,
+    icons: { tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
+    casts, attack, veto, hit, world, body, things, style: 'Talons and Wings', run: { 'cast:toriz': brand }, cast: (F, mv) => mv.parts === 'toribrand',
+    tick: (p, dt, W) => { if (p.trFly && !(p.state === 'attack' && p.move && p.move.parts === 'toribrand')) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
+    reset: (p) => { down(p); ACT.delete(p); BRANDS.delete(p); SHOTS.length = 0; }, leave: clear,
     _: { BURSTS, SHOTS, FLY },
   });
 })();
