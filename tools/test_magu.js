@@ -44,7 +44,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check(weapon + ': it hits going in and again from inside, harder', seen.length === 2 && seen[1] > seen[0] * 1.8, JSON.stringify(seen));
     check(weapon + ': and leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
   }
-  // Z: the giant fist flies through them and bursts, once per cooldown
+  // Z: the magma runs under the ground and punches up from below, once per cooldown
   await ev(() => window.__game.equip('unarmed')); await wait(300); await fresh();
   await ev(() => { const p = window.__game.player, e = window.__game.enemies[0]; e.x = p.x + 90; window.__st = p.st; p.fcd = [0, 0, 0]; });
   const press = async () => { await page.keyboard.down('KeyZ'); await wait(70); await page.keyboard.up('KeyZ'); };
@@ -52,10 +52,14 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   const [cd, st] = await ev(() => [window.__game.player.fcd[0], window.__st - window.__game.player.st]);
   check('Z costs stamina and starts its cooldown', cd > 5 && st > 15, JSON.stringify([cd, st]));
   await wait(2200);
-  check('Z: the fist hits a far enemy', (await ev(() => 9000 - window.__game.enemies[0].hp)) > 80);
+  check('Z: a fist comes up under a far enemy', (await ev(() => 9000 - window.__game.enemies[0].hp)) > 80);
   check('Z: and leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
   const after = await ev(() => window.__game.enemies[0].hp); await press(); await wait(1500);
   check('Z does nothing while it cools down', (await ev((h) => h - window.__game.enemies[0].hp, after)) < 60);
+  const three = await ev((h) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; const L = [[110, 0], [60, -90], [20, 110], [-170, 0]].map(([dx, dy]) => { const e = window.GAME.DEV.spawn('brute', p.x + dx, p.y + dy); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000, poise: 9000 }; e.hp = e.maxHp = 9000; return e; }); window.__L = L; return L.length; }, home);
+  await press(); await wait(2500);
+  const took = await ev(() => window.__L.map((e) => 9000 - e.hp));
+  check('Z goes after the three closest, not the fourth', took.slice(0, 3).every((d) => d > 80) && took[3] === 0, JSON.stringify(took));
   for (const [kind, what] of [['brute', 'a captain'], ['admiral', 'the Admiral']]) {
     const ok = await ev(([k, h]) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; const e = window.GAME.DEV.spawn(k, p.x + 80, p.y); if (!e) return false; e.cd = 99; window.__e = e; window.__hp = e.hp; return true; }, [kind, home]);
     if (!ok) { console.log('skip ' + what + ': cannot be spawned here'); continue; }
