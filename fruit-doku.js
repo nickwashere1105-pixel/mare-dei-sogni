@@ -642,7 +642,7 @@
   K.add({
     id: 'doku',
     fruit: {
-      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', off: true, moves: [hydra, chloro, demon],
+      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', moves: [hydra, chloro, demon],
       passive: 'Your blows poison. Poison can’t hurt you, and whoever stays close to you is poisoned.', desc: 'A dark purple fruit that sweats something you should not touch.',
     },
     icons: { fruit_doku: window.PX && window.PX.ICONS.fruit },

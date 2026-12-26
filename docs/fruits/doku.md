@@ -1,6 +1,6 @@
 # Doku Doku no Mi (Magellan)
 
-**Files:** `fruit-doku.js`, `tools/test_doku.js`. **Registered with** `fruit:`, `off: true` until finished. Nick: drops in the normal game once finished, as rare as the others. Network code 14.
+**Files:** `fruit-doku.js`, `tools/test_doku.js`. **Registered with** `fruit:`. Finished and approved by Nick 2026-12-26; `off` removed, so it drops in the normal game, as rare as the others. Network code 14.
 
 **Identity:** venom. Damage over time and area denial: punishes whoever stays close or stands in the same place.
 
