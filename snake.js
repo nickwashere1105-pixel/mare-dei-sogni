@@ -123,12 +123,25 @@ window.SNAKE = (() => {
     if (t < end) { const u = (t - wu) / act, s = Math.sin(t * lerp(26, 46, u)); planted(g, F, 1); F.tilt = (g.side ? 20 : 8) + s * 4; F.sq = .55 + .1 * s; both(1, .75); flying(st, g, F); F.power = .6 + .6 * u; return F; }
     const q = t - end, k = inOut(q / .4), w = spring(q, 13, 4); planted(g, F, 1 - k); F.tilt = (g.side ? 11 : 4) + 14 * (1 - k) - 5 * w; F.sq = .3 + .35 * (1 - k); both(1 - k, Math.max(0, .9 - q / .3)); if (k > .98) { F.R = { h: { ...g.hR }, n: g.n }; F.L = { h: { ...g.hL }, n: g.n }; } return F;
   }
+  // the way of one King Cobra: corners by lot, as [ahead, to the side] with the pirate at 0, 0 and the enemy straight ahead, d away. The last one is where the fist grows. Kept only if the arm zigzags (left and right turns), crosses itself in flight, and once or twice in all with the blow, and no two lines lie on each other
+  function lot(d = 130) {
+    const end = [Math.round(d / (clamp(d, 105, 200) / 130)), 0];
+    const any = (a, b) => a + Math.random() * (b - a), side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), cross = (a, b, c, d) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+    const near = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], k = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dy * k); };
+    // how often a new line to q crosses the arm so far, or -1 when it can't go there
+    const add = (P, q) => { const n = P.length, p = P[n - 1]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 80) return -1; if (n > 1 && Math.abs(turn(Math.atan2(q[1] - p[1], q[0] - p[0]) - Math.atan2(P[n - 2][1] - p[1], P[n - 2][0] - p[0]))) < .5) return -1; let c = 0; for (let i = 0; i < n - 1; i++) { if (near(P[i], p, q) < 24 || near(q, P[i], P[i + 1]) < 24) return -1; if (i < n - 2 && cross(P[i], P[i + 1], p, q)) c++; } return c; };
+    let spare = null; for (let n = 0; n < 1500; n++) {
+      const N = 4 + (Math.random() < .4 ? 1 : 0), P = [[0, 0]]; let c = 0, f = 0, z = 0, ok = 1;
+      for (let i = 0; i <= N + 1 && ok; i++) { ok = 0; for (let t = 0; t < 10 && !ok; t++) { const q = i > N ? end : (i === N ? [any(-105, -40), any(25, 95) * (Math.random() < .5 ? 1 : -1)] : [any(-100, 240), any(-122, 122)]).map(Math.round), k = add(P, q); if (k < 0 || c + k > 2) continue; c += k; if (i <= N) f += k; P.push(q); ok = 1; } }
+      if (!ok || !f) continue; spare = P; for (let i = 3; i < P.length; i++) if (side(P[i - 3], P[i - 2], P[i - 1]) * side(P[i - 2], P[i - 1], P[i]) < 0) z++;
+      const span = (k) => Math.max(...P.map((p) => p[k])) - Math.min(...P.map((p) => p[k])); if (z < (n < 400 ? 2 : 1) || span(0) < 210 || span(1) < 130) continue; return P.slice(1, -1).flat();
+    }
+    if (spare) return spare.slice(1, -1).flat(); const w = Math.random() < .5 ? 1 : -1; return [150, -100 * w, 190, 60 * w, 40, 90 * w, 80, -90 * w, -80, 50 * w];
+  }
   // the arm of King Cobra at moment T, from the pirate's feet. First a wide loop around the whole fight, with sharp corners, always faster; at its end the fist grows; then one straight line at the enemy.
   // W = the points so far, n = how many corners are behind it, size = the fist, a = where it flies
   function body(x, T, D) {
-    const s = x[1], e = [x[2], x[3]], d = Math.hypot(e[0], e[1]) || 1, u = [e[0] / d, e[1] / d], m = Math.min(1, 170 / d), M = [e[0] * .62 * m, e[1] * .62 * m - 22], rx = Math.min(186, d * .35 + 116), ry = Math.min(118, d * .2 + 84), back = [-u[0] * 80 - u[1] * 46 * s, (-u[1] * 80 + u[0] * 46 * s) * .86 - 34], sd = x[4] || 0, rnd = (i) => { const v = Math.sin((sd * 3 + i + 1) * 78.233) * 43758.5453; return v - Math.floor(v); }, N = 5 + (rnd(0) > .55 ? 1 : 0), a1 = Math.atan2((back[1] - M[1]) / ry, (back[0] - M[0]) / rx);
-    // every line goes to another side of the fight, so the arm crosses itself. The corners are drawn by lot every time (sd, the same number for everybody who watches)
-    const W = [[0, -26]], C = [], U = [a1]; for (let i = 0; i < N; i++) { let a = 0, best = -1; for (let j = 0; j < 9 && best < .62; j++) { const c = U[i] + (rnd(i * 31 + j * 2 + 1) < .5 ? -1 : 1) * lerp(1.95, 2.75, rnd(i * 31 + j * 2 + 2)), far = Math.min(...U.map((v) => Math.abs(turn(c - v)))); if (far > best) { best = far; a = c; } } U.push(a); const r = lerp(.74, 1.12, rnd(i * 31 + 30)); C.unshift([M[0] + Math.cos(a) * rx * r, M[1] + Math.sin(a) * ry * r]); } /* never close to an earlier corner */ W.push(...C); W.push(back);
+    const e = [x[2], x[3]], d = Math.hypot(e[0], e[1]) || 1, u = [e[0] / d, e[1] / d], wide = clamp(d, 105, 200) / 130, W = [[0, -26]]; for (let i = 4; i + 1 < x.length; i += 2) W.push([u[0] * x[i] * wide - u[1] * x[i + 1], (u[1] * x[i] * wide + u[0] * x[i + 1] * .82) - 26]); const back = W[W.length - 1], N = W.length - 2;
     const grow = clamp((T - D.loop) / (D.strike - D.loop), 0, 1), v = clamp((T - D.strike) / (D.land - D.strike), 0, 1), home = (T - D.home) / D.back; if (home >= 1) return null; const aim = [e[0], e[1] - 20], l = Math.hypot(aim[0] - back[0], aim[1] - back[1]) || 1, dir = [(aim[0] - back[0]) / l, (aim[1] - back[1]) / l], a = Math.atan2(dir[1], dir[0]), beat = [.3, .22, .62, .52, 1.12, 1][Math.min(5, Math.floor(grow * 6.5))], size = Math.round(lerp(22, D.size, grow ? beat : 0) / 4) * 4;
     if (T < D.loop) { const k = (T / D.loop) ** 1.6, P = along(W, Math.max(.02, k)), L = [0]; for (let i = 1; i < W.length; i++) L.push(L[i - 1] + Math.hypot(W[i][0] - W[i - 1][0], W[i][1] - W[i - 1][1])); return { W: [W[0], ...P], n: P.length - 1, size: 22, fast: k > .1 ? 1 : 0, giant: 0, dim: k, lit: P.slice(0, -1).map((p, i) => [p[0], p[1], T - D.loop * (L[i + 1] / L[W.length - 1]) ** (1 / 1.6), i]).filter((q) => q[2] < .12) }; }
     if (home > 0) { const P = along([...W, aim], (1 - home) ** 1.3); return { W: [W[0], ...P], n: 99, size: Math.round(lerp(D.size, 20, Math.min(1, home * 2)) / 4) * 4, giant: 0 }; }
@@ -186,8 +199,8 @@ window.SNAKE = (() => {
   }
   // King Cobra: it follows the enemy while the arm flies its loop and the fist grows; when the fist leaves, the place is fixed
   function serpent(p, m, T, g, once) {
-    const R = m.rig; once('go', () => { m.L = prey(p, g, m.python.range); m.s = Math.random() < .5 ? 1 : -1; m.sd = Math.floor(Math.random() * 999); m.c = 0; if (m.L[0]) p.face = Math.atan2(m.L[0].y - p.y, m.L[0].x - p.x); g.fling(6); g.dust(p.x, p.y, 10); }); const t = m.L[0] && m.L[0].alive !== false ? m.L[0] : null; if (!m.at || (T < R.strike && t)) m.at = t ? [t.x, t.y] : m.at || [p.x + Math.cos(p.face) * 140, p.y + Math.sin(p.face) * 140];
-    if (T < R.strike && Math.hypot(m.at[0] - p.x, m.at[1] - p.y) > 8) p.face = Math.atan2(m.at[1] - p.y, m.at[0] - p.x); m.x = [-2, m.s, Math.round(m.at[0] - p.x), Math.round(m.at[1] - p.y), m.sd];
+    const R = m.rig; once('go', () => { m.L = prey(p, g, m.python.range); m.s = Math.random() < .5 ? 1 : -1; m.way = lot(m.L[0] ? Math.hypot(m.L[0].x - p.x, m.L[0].y - p.y) : 140); m.c = 0; if (m.L[0]) p.face = Math.atan2(m.L[0].y - p.y, m.L[0].x - p.x); g.fling(6); g.dust(p.x, p.y, 10); }); const t = m.L[0] && m.L[0].alive !== false ? m.L[0] : null; if (!m.at || (T < R.strike && t)) m.at = t ? [t.x, t.y] : m.at || [p.x + Math.cos(p.face) * 140, p.y + Math.sin(p.face) * 140];
+    if (T < R.strike && Math.hypot(m.at[0] - p.x, m.at[1] - p.y) > 8) p.face = Math.atan2(m.at[1] - p.y, m.at[0] - p.x); m.x = [-2, m.s, Math.round(m.at[0] - p.x), Math.round(m.at[1] - p.y), ...m.way];
     if (T < R.loop) { const B = body(m.x, T, R), i = B.n; if (i > m.c) { m.c = i; const q = B.W[i], z = B.W[i + 1] || q; g.corner({ x: p.x + q[0], y: p.y + q[1], z: 0, a: Math.atan2(z[1] - q[1], z[0] - q[0]), n: i, P: m.python }); } }
     if (T > R.loop) once('grow', () => g.coil(1)); if (T > R.strike) once('fly', () => { g.coil(2); g.fling(7); }); if (T > R.land) once('hit', () => { g.crush(m.at[0], m.at[1], p.face); if (t && !(t.evD > 0) && Math.hypot(t.x - m.at[0], t.y - m.at[1]) < t.r + R.reach) g.hit(t, { ...m, m: 1.1, turns: 13, fast: 1 }, p.face); }); if (T > R.home) once('back', () => g.snap());
   }
@@ -207,5 +220,5 @@ window.SNAKE = (() => {
   }
   // an attack cut short: what was in the air runs back along its own path in a moment
   function recoil(p, now) { const L = p.pyLast; if (!L) return null; const k = (now - L.t) / 170; if (k < 0 || k >= 1) { p.pyLast = null; return null; } return unpack(L.x).map((o) => { const n = Math.max(1, Math.ceil(o.pts.length * (1 - k))), pts = o.pts.slice(0, n), e = pts[n - 1], b = pts[n - 2] || [0, -26], u = 1 - (o.pts.length * k) % 1; pts[n - 1] = [lerp(b[0], e[0], u), lerp(b[1], e[1], u)]; return { ...o, pts, fast: 0 }; }); }
-  return { prey, torso, hair, scarf, geo, stance, cord, tick, prep, before, inflate, START, MOVES, unpack, recoil, tuned, frame: (clip, st, g) => MOVES[clip](st, g) };
+  return { lot, prey, torso, hair, scarf, geo, stance, cord, tick, prep, before, inflate, START, MOVES, unpack, recoil, tuned, frame: (clip, st, g) => MOVES[clip](st, g) };
 })();
