@@ -1543,7 +1543,7 @@
   // enemies that dodge: they see a fist in the air, or a blow about to land, and leave sideways. Never while they attack or stagger, never twice in a row
   function evade(e, V, dt) {
     e.evT = Math.max(0, (e.evT || 0) - dt); if (!(e.evT > 0) && player.state !== 'attack') e.evC = 0; e.evD = Math.max(0, (e.evD || 0) - dt); if (e.evT > 0 || !['chase', 'idle'].includes(e.state)) return; const p = player, m = p.state === 'attack' ? p.move : null; if (!m) return; let a = null;
-    if (m.py) { for (const f of m.py) if (f.ph === 'out' && Math.hypot(f.x - e.x, f.y - e.y) < V.see) a = f.a; } else if ((m.parts === 'kong' ? m.x && (m.x[0] === 1 || m.x[0] === 2) : p.t < m.wu + m.act && p.t > m.wu * .6) /* Kong Gun: when he comes flying, not while he loads */ && Math.hypot(p.x - e.x, p.y - e.y) < 120 && angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < .7) a = p.face; if (a == null) return;
+    if (m.py) { for (const f of m.py) if (f.ph === 'out' && Math.hypot(f.x - e.x, f.y - e.y) < V.see) a = f.a; } else if ((m.parts === 'kong' || m.parts === 'king' ? m.x && (m.x[0] === 1 || m.x[0] === 2) : p.t < m.wu + m.act && p.t > m.wu * .6) /* Kong Gun: when he comes flying, not while he loads */ && Math.hypot(p.x - e.x, p.y - e.y) < 120 && angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < .7) a = p.face; if (a == null) return;
     const s = Math.random() < .5 ? 1 : -1, b = a + s * (1.35 + Math.random() * .4); e.evC = (e.evC || 0) + 1; if (e.evC >= (V.chain || 1) || Math.random() > (V.again || 0)) { e.evC = 0; e.evT = V.cd; } else e.evT = V.t * .9; e.evD = V.t; e.vx += Math.cos(b) * V.v; e.vy += Math.sin(b) * V.v; if (V.counter) e.cd = Math.min(e.cd, .15); STEAM.dust(e.x, e.y, 4, .6); noise(.08, .06, 1900);
   }
 

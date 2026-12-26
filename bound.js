@@ -91,16 +91,6 @@ window.BOUND = (() => {
   }
 
   const wide = (g, F, k) => { F.fR = mix(g.fR, go(g.fR, g.side ? -g.c * 4 * g.G : g.sgn * 3, 0), k); F.fL = mix(g.fL, go(g.fL, g.side ? g.c * 3 * g.G : -g.sgn * 3, 0), k); };
-  // the arm folded beside the body: elbow far behind, forearm pointing at the enemy
-  const cocked = (g, a, el, fi, z) => (g.side ? { e: { x: -g.c * el * g.G, y: 2, z: z - 3 }, h: { x: -g.c * fi * g.G, y: 2, z } } : g.up ? { e: { x: g.sgn * 27 * g.G, y: 0, z: z - 9 }, h: { x: g.sgn * 23 * g.G, y: 1, z: z - 2 } } : { e: { x: g.sgn * 27 * g.G, y: 0, z: z - 1 }, h: { x: g.sgn * 22 * g.G, y: 2, z: z - 8 } });
-  // ----- King Kong Gun: one arm takes in all the air it can hold, sinks into itself, and is let go -----
-  const KING = { n: 78, lead: 31, fill: .58 };
-  function king(st, g) {
-    const { t, wu, act, rec, a } = st, d = (st.x && st.x[0]) || 0, ph = (st.x && st.x[1]) || 0, end = wu + act, F = fists(g), N = KING.n * g.G, over = g.side ? { x: -g.c * 17 * g.G, y: 1, z: g.sh + 28 * g.G } : { x: g.sgn * 27 * g.G, y: 0, z: g.sh + 22 * g.G }, back = g.side ? { x: -g.c * 29 * g.G, y: 1, z: g.sh + 7 } : { x: g.sgn * 34 * g.G, y: 0, z: g.sh + 4 }, aim = g.side ? { x: g.c * 22 * g.G, y: -1, z: g.sh + 1 } : go(g.hL, g.sgn * 7, 9);
-    if (t < wu) { const u = t / wu, k = inOut(u / .3), f = clamp(u / KING.fill, 0, 1), gulp = clamp((Math.floor(f * 4) + inOut(clamp((f * 4) % 1 * 1.7, 0, 1))) / 4, 0, 1), p = inOut((u - .64) / .22), sh = u > .6 ? Math.sin(t * 80) * lerp(.4, 1.6, p) : 0, n = lerp(g.n, N, gulp); wide(g, F, k); F.tilt = lerp(-6 * k, -17, p); F.sq = .18 * k + .4 * p + .1 * Math.sin(f * 4 * PI * 2) * (f < 1 ? 1 : 0); F.R = { h: go(mix(mix(g.hR, over, k), back, p), sh, sh * .5), n: n * (1 - .06 * p), comp: p, cuff: .58, a: g.side ? a : PI / 2, behind: g.side ? 1 : 0, back: g.up ? 0 : 1, fat: lerp(1, 2.05, gulp), tense: p, bulge: f < 1 ? (f * 4) % 1 : null, king: gulp }; F.L = { h: mix(g.hL, aim, k), n: g.n }; F.power = u; return F; }
-    if (t < end) { const b = ph === 2, h = at(a, d + KING.lead * g.G, lerp(g.sh, N * .42, clamp(d / 60, 0, 1))); wide(g, F, 1); F.tilt = b ? 2 : 22; F.sq = b ? .1 : -.4; F.R = { h, n: ph === 1 ? N * 1.08 : N, a, wave: b ? 7 * clamp(d / 70, 0, 1) : ph === 1 ? 4 : 0, phase: t * 38, wind: b || window.KINGGUN ? 0 : 1, fat: 1.9, king: 1 }; if (!b) F.road = { d: d + KING.lead * g.G, a, n: N }; F.L = { h: g.side ? { x: -g.c * 15 * g.G, y: -1, z: g.sh - 8 } : go(g.hL, -g.sgn * 4, 7), n: g.n }; return F; }
-    const q = t - end, k = clamp(q / (rec * .62), 0, 1), e = inOut(k), w = spring(q, 11, 3.2), rest = g.side ? { x: g.c * 26 * g.G, y: 2, z: 0 } : { x: g.sgn * 25 * g.G, y: 3, z: 0 }, n = lerp(N * .92, g.n, e); F.tilt = 15 * (1 - e) - 6 * w; F.sq = .45 * (1 - e) + .3 * w; wide(g, F, 1 - e); F.R = { h: mix({ ...rest, z: n * .5 }, g.hR, into(k)), n, a: g.side ? a : PI / 2, fat: lerp(1.9, 1, e), wave: 4 * (1 - e), phase: t * 40, king: 1 - e }; F.L = { h: go(g.hL, g.side ? g.c * 5 * (1 - e) : 0, -6 * (1 - e)), n: g.n }; F.out = 1 - e; return F;
-  }
   // ----- the transformation. Before START the normal pirate is drawn (prep), then the body fills up in three breaths -----
   const START = .56, SWELL = .78;
   const inflate = (t, m) => { const f = clamp((t - START) / SWELL, 0, 1); return t < START ? 0 : clamp((Math.floor(f * 3) + inOut(clamp((f * 3) % 1 * 1.5, 0, 1))) / 3 + .05 * Math.sin(f * PI * 6), .05, 1); };
@@ -110,7 +100,8 @@ window.BOUND = (() => {
     const mouth = g.side ? { x: g.c * lerp(9, 19, g.k) * g.G, y: 2, z: g.sh + 7 - 6 * g.k } : { x: g.sgn * 5 * g.G, y: 5, z: g.sh + 3 - 8 * g.k }, k = t < wu ? 1 - inOut((f - .72) / .28) : 0, roar = t > wu - .1 ? Math.sin(clamp((t - wu + .1) / .5, 0, 1) * PI) : 0; F.R.h = mix(go(g.hR, g.side ? -g.c * 13 * roar : g.sgn * 6 * roar, 15 * roar), mouth, k); F.L.h = go(g.hL, g.side ? g.c * 5 * roar : -g.sgn * 6 * roar, 15 * roar + 2 * blow); F.hk = clamp(.35 + f * .75, 0, 1); F.puff = f > 0 && f < .75 ? 1 : 0; return F;
   }
   function let_go(st, g) { const T = st.wu + st.act + st.rec, F = fists(g), s = Math.sin(st.t * 42) * (1 - st.t / T); F.sq = .25 + .15 * s; F.tilt = 6; F.R.h = go(g.hR, s * 2, -3); F.L.h = go(g.hL, -s * 2, -3); F.hk = 1 - inOut((st.t - st.wu) / (st.rec * .8)); return F; }
-  const MOVES = { 'cast:konggun': (st, g) => KONG.frame(st, g), 'cast:kongorgan': (st, g) => ORGAN.frame(st, g), 'cast:kingkong': king, 'cast:bouncemanon': change, 'cast:bouncemanoff': let_go };
+  const MOVES = { 'cast:konggun': (st, g) => KONG.frame(st, g), 'cast:kongorgan': (st, g) => ORGAN.frame(st, g), 'cast:kingkong': (st, g) => KONG.frame(st, g, 1), // the same movement, with a forearm twice as big
+    'cast:bouncemanon': change, 'cast:bouncemanoff': let_go };
 
   // ================= drawing =================
   const BW = 380, BH = 330, BX = 190, BY = 270; let buf = null, bx = null;
@@ -185,7 +176,7 @@ window.BOUND = (() => {
     else if (fly) { if (side) hang('front', -c * W * .45, H * .79, c < 0); else for (const s of [-1, 1]) hang(up ? 'back' : 'front', s * W * .44, H * .79, s > 0, s > 0 ? (F.fly + 3) % 6 : F.fly); }
     else if (rest) { if (up) pic('guardBack'); else { if (!side) pic('punch'); pic('guard'); } } else { if (!side && !up) { if (F.L && !inFront(F.L) && !F.back) arm('L', b, F.L); } if (F.R && !back(F.R) && !up && !inFront(F.R) && !(!side && F.R.back)) arm('R', b, F.R); }
     if (E.tint) { b0.setTransform(1, 0, 0, 1, 0, 0); b0.globalCompositeOperation = 'source-atop'; b0.fillStyle = E.tint; b0.fillRect(0, 0, BW, BH); b0.globalCompositeOperation = 'source-over'; }
-    b.flush(); const X = big ? Math.round(p.x / 2) * 2 : Math.round(p.x), Y = big ? Math.round(p.y / 2) * 2 : Math.round(p.y), zz = hip + H * .75 + Z; const smoke = g.neo ? () => {} : E.steam || ribbons; if (rest && F.still > 3 && k > .9) B4.dust(ctx, X, Y, F.still - 4, G); smoke(ctx, p, zz, G, false, k * (F.hk ?? 1), now, F.power || 0, g); if (E.alpha != null) ctx.globalAlpha = E.alpha; const kf = F.power ? F.R.h : null; if (kf) KINGGUN.charge(E.ctx, X, Y, X + kf.x, Y + kf.y - kf.z - Z, F.power, now, 0); ctx.drawImage(buf, X - BX, Y - BY); ctx.globalAlpha = 1; if (kf) KINGGUN.charge(E.ctx, X, Y, X + kf.x, Y + kf.y - kf.z - Z, F.power, now, 1); if (F.road) KINGGUN.flight(E.ctx, X, Y - g.sh, F.road.a, F.road.d, F.road.n); smoke(ctx, p, zz, G, true, k * (F.hk ?? 1), now, F.power || 0, g);
+    b.flush(); const X = big ? Math.round(p.x / 2) * 2 : Math.round(p.x), Y = big ? Math.round(p.y / 2) * 2 : Math.round(p.y), zz = hip + H * .75 + Z; const smoke = g.neo ? () => {} : E.steam || ribbons; if (rest && F.still > 3 && k > .9) B4.dust(ctx, X, Y, F.still - 4, G); smoke(ctx, p, zz, G, false, k * (F.hk ?? 1), now, F.power || 0, g); if (E.alpha != null) ctx.globalAlpha = E.alpha; const kf = F.power ? F.gun : null; if (kf) KINGGUN.charge(E.ctx, X, Y, X + kf[0], Y + kf[1], F.power, now, 0); ctx.drawImage(buf, X - BX, Y - BY); ctx.globalAlpha = 1; if (kf) KINGGUN.charge(E.ctx, X, Y, X + kf[0], Y + kf[1], F.power, now, 1); if (F.road) KINGGUN.flight(E.ctx, X, Y - F.road.h, F.road.a, F.road.d, F.road.n); smoke(ctx, p, zz, G, true, k * (F.hk ?? 1), now, F.power || 0, g);
     if (KP && KP.out && !up) top((d) => { d.save(); d.translate(X, Y); KA.paint('far', KP, { ...KO, b: d }); d.restore(); });
     if (!KP) for (const n of ['L', 'R']) if (inFront(F[n])) top((d) => { d.save(); d.translate(X, Y); arm(n, d, F[n]); d.restore(); });
     if (F.polys) top((d) => { d.save(); d.translate(X, Y); for (const o of F.polys) SNAKE.cord(d, scr(SH[o.n]), o, { ra, rf, G, q, PAL, armed, S }); d.restore(); });
@@ -224,16 +215,12 @@ window.BOUND = (() => {
   function tick(p, m, dt, g) {
     const S = p.scale || 1, G = gs(S), c = Math.cos(p.face), s = Math.sin(p.face); m.sn = m.sn || {}; const once = (k, f) => { if (!m.sn[k]) { m.sn[k] = 1; f(); } };
     if (m.parts === 'gear') { if (!m.on) { once('s', () => g.sigh(p)); if (p.t >= m.wu) once('now', () => g.gearOff()); return; } once('s', () => g.breath()); if (p.t > .16) once('coat', () => g.harden()); for (let i = 0; i < 3; i++) if (p.t > START + SWELL * i / 3) once('g' + i, () => { g.gulp(i, p); g.whiff(p.x, p.y, 16 + i * 10, 5 + i * 3); }); if (p.t >= m.wu) once('now', () => g.gearOn(m.on)); if (p.t > m.wu + .44) once('land', () => g.bounce(p.x, p.y, 1)); return; }
-    if (m.parts === 'kong') return KONG.tick(p, m, dt, g); if (m.parts === 'organ') return ORGAN.tick(p, m, dt, g);
-    if (m.parts === 'king') { const K = 1;
-      once('pull', () => (K ? g.breath() : g.stretch(.3))); if (K) for (let i = 0; i < 4; i++) if (p.t > m.wu * KING.fill * i / 4) once('g' + i, () => { g.gulp(i, p); g.whiff(p.x - c * 14, p.y, 40, 4); }); if (p.t > m.wu * (K ? .64 : .38)) once('comp', () => g.squeeze(K ? .45 : .25, K)); if (m.ph === 'out') once('go', () => { g.fling(K ? 7 : 6); g.dust(p.x - c * 10, p.y, K ? 12 : 7); g.whiff(p.x - c * 8, p.y, 30 * G, K ? 12 : 6); g.walk(p, -c * (K ? 6 : 3), -s * (K ? 6 : 3)); });
-      BARA.reach(p, m, dt, { ...g, swish() {}, pop() {}, clack: () => g.snap(), impact: (x, y, b) => { if (!K) return b ? g.kongHit(x, y, p.face) : g.giantWall(x, y, p.face); g.kingHit(x, y, p.face); const R = m.rig.wave * G; for (const t of g.targets()) if (!(p.hitSet && p.hitSet.has(t)) && Math.hypot(t.x - x, t.y - y - 22) < R + t.r) g.hit(t, { ...m, m: m.rig.share, stag: m.stag * .4, knock: m.knock * .5 }, Math.atan2(t.y - y - 22, t.x - x)); }, hit: (t, mm, a) => { p.hitSet && p.hitSet.add(t); g.hit(t, mm, a); } });
-      if (m.x) m.x[1] = m.ph === 'back' ? 2 : m.ph === 'hit' ? 1 : 0; if (p.t > m.wu + m.act + (K ? .12 : .2)) once('drop', () => (K ? (g.thud(p.x + c * 24 * G, p.y), g.sigh(p)) : g.bounce(p.x, p.y, 0))); return; }
+    if (m.parts === 'kong' || m.parts === 'king') return KONG.tick(p, m, dt, g); if (m.parts === 'organ') return ORGAN.tick(p, m, dt, g);
   }
   // height, bounces in the air and landings. p.z = height, p.zv = vertical speed, p.airN = rebounds left
   function air(p, dt, on, B, g) {
     if (p.airN == null) p.airN = B.bounces; p.landT = (p.landT ?? 9) + dt; if (!(p.z > 0) && !(p.zv > 0)) { p.z = p.zv = 0; p.fall = false; if (p.landT > B.refill && p.airN < B.bounces) p.airN = B.bounces; return; }
     p.zv -= B.gravity * dt; p.z += p.zv * dt; if (p.z > 0) return; p.z = p.zv = 0; p.fall = false; p.landT = 0; if (on) g.bounce(p.x, p.y, 1);
   }
-  return { sleeve, hand, atone, feathers, hopOf, bufs: () => [buf, BX, BY], HAND, torso, limb, bend, geo, fists, stance, draw, tick, air, prep, inflate, START, MOVES, KING, BEAT, gs, frame: (clip, st, g) => MOVES[clip](st, g) };
+  return { sleeve, hand, atone, feathers, hopOf, bufs: () => [buf, BX, BY], HAND, torso, limb, bend, geo, fists, stance, draw, tick, air, prep, inflate, START, MOVES, BEAT, gs, frame: (clip, st, g) => MOVES[clip](st, g) };
 })();

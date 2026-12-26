@@ -1,4 +1,4 @@
-// Mare dei Sogni — what the air and the ground do around King Kong Gun, the third move of Gear 4 Bounceman. Only pictures: the arm and the poses are in bound.js, the numbers in combat-data.js.
+// Mare dei Sogni — what the air and the ground do around King Kong Gun, the third move of Gear 4 Bounceman. Only pictures: the arm and the poses are in kong.js (it is Kong Gun with a bigger forearm), the numbers in combat-data.js.
 // charge() while the arm fills up · flight() while the fist is on its way · blast() when it lands (an EFX of game.js), with two still pictures in black and crimson first · trench() the furrow it leaves in the ground.
 // Everything stands on big pixels: one cell = 2x2.
 'use strict';
@@ -26,7 +26,7 @@ window.KINGGUN = (() => {
     // the air: long streaks that turn as they fall into the fist, whiter and faster the closer it is to going off
     for (let i = 0; i < 22; i++) { const k = (now / (late ? 230 : 380) + rnd(i)) % 1, a = i * 2.399 + k * 1.3, r = 34 + (1 - k) * 92, l = 8 + 16 * k; if (f < .05) break; for (let j = 0; j < l; j += 2) { const b = a - j * .012, q = r + j; dot(g, hx + cos(b) * q, hy + sin(b) * q * .86, i % 3 ? WHITE : HOT, j < 6 && k > .4 ? 4 : 2, 2); } }
     if (late > 0) { const tick = floor(now / 60); for (let i = 0; i < 2 + round(4 * late); i++) { const s = tick * 7 + i * 13, a = rnd(s) * TAU; bolt(g, hx + cos(a) * 26, hy + sin(a) * 26, a + (rnd(s + 2) - .5), 26 + 40 * late * rnd(s + 1), s, i % 2 ? 4 : 6); } }
-    if (late > .45) for (let i = 0; i < 2; i++) { const k = ((late - .45) / .55 * 2.5 + i * .5) % 1; JETBODY.hard(g, hx, hy, 100, (q) => { q.lineWidth = 6 * k + 1; q.strokeStyle = i ? HOT : WHITE; q.beginPath(); q.arc(hx, hy, 84 * (1 - k) + 8, 0, TAU); q.stroke(); }); } // the last moment: everything closes on the fist
+    if (late > .45) for (let i = 0; i < 2; i++) { const k = ((late - .45) / .55 * 2.5 + i * .5) % 1; if (k > .7) continue; JETBODY.hard(g, hx, hy, 100, (q) => { q.lineWidth = 6 * k + 1; q.strokeStyle = i ? HOT : WHITE; q.beginPath(); q.arc(hx, hy, 84 * (1 - k) + 8, 0, TAU); q.stroke(); }); } // the last moment: everything closes on the fist
   }
 
   // ----- the fist is on its way. x, y = the shoulder, d = how far it is: rings of broken air stay behind it, on the road -----
