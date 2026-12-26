@@ -95,7 +95,7 @@ Object.assign(SHIP, (() => {
   const FINDS = [
     { id: 'find-keel', place: 'sab-yard', x: 127, y: 100, label: 'Pull at the pale beam', say: 'Under the rotten ribs there is a beam that never rotted. Pale, straight, and so hard that your knife slides off it.', give: K('adamlog 1'), look: 'beam' },
     { id: 'find-plate', place: 'sab-bar', x: 8, y: 61, label: 'Unfold the bent plate', say: 'You bend it straight. It thinks about it for a moment, and folds itself again.', give: K('wapometal 1'), look: 'plate' },
-    { id: 'find-light', place: 'sab-grove13', x: 97, y: 90, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'Her light has cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
+    { id: 'find-light', place: 'sab-grove13', x: 97, y: 90, need: { flag: 'admiral' }, label: 'Search the broken crates', say: 'His light has cut the crates of the Marines like paper. One thing inside is not even scratched.', give: K('adamlog 1 seaprism 1'), look: 'crate' },
   ];
   const LEVEL = { up: 1, room: 1 }; // the level of the ship: 1, and one more for every upgrade and every room built
   return { PLACES, DECK, onDeck, ROOMS, NOOK, KINDS, VEARTH, RECIPES, FORGE, MEND, PERMS, ROLES, RULES, COAT, PORTS, VOYAGE, SMALL, GREAT, FINDS, LEVEL };

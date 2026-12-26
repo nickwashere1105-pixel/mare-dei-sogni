@@ -13,7 +13,7 @@ window.ADMIRAL = (() => {
   const S = { strikes: [], fx: [], scars: [], cine: null, cam: null, crane: 0, falling: false, hush: 0, hushTo: 0, warn: null, say: null, card: null, blind: 0, blindMax: 1, thrown: null, shown: 1, quiet: 0, hint: 0, white: 0 }; let seq = 0, saidAt = -9, clock = 0, out = [];
 
   const base = COMBAT.ENEMIES.brute;
-  COMBAT.ENEMIES.admiral = { ...base, name: 'Marine Admiral Kizuna', figure: true, boss: true, bounty: 0, loot: { coins: [0, 0] }, hp: C.hp, poise: C.poise, detect: 1e5, speed: 50, r: 9, mass: 9, noHeavy: true, arc: 120, reach: 60, attackRange: 46 };
+  COMBAT.ENEMIES.admiral = { ...base, name: 'Marine Admiral Kizaru', figure: true, boss: true, bounty: 0, loot: { coins: [0, 0] }, hp: C.hp, poise: C.poise, detect: 1e5, speed: 50, r: 9, mass: 9, noHeavy: true, arc: 120, reach: 60, attackRange: 46 };
   COMBAT.ENEMIES.lightclone = { ...base, name: 'Light clone', figure: true, clone: true, weak: true, bounty: 0, loot: { coins: [0, 0] }, hp: 1, defense: 0, poise: 1, detect: 1e5, r: 8 };
 
   // ================= small helpers =================
@@ -82,7 +82,7 @@ window.ADMIRAL = (() => {
   function soften(t, m, dmg, stag) {
     if (t.def.clone) return [1, 0]; const b = t.b || {}; if (b.guard || b.hid) return null; const p = G.player, armed = p.haki > 0 || m.type === 'king';
     if (armed) { if (b.lit !== false && !S.felt) { S.felt = 1; if (G.host()) say(D.LINES[phase()].haki); else G.tell({ k: 'adm', q: 'felt' }); } return [round(dmg * (1 + clamp((G.wil() - HK.armament) * C.prof, 0, C.profMax))), stag * 1.2]; }
-    if (b.lit === false) return [dmg, stag]; if (!(S.thruT > clock)) { S.thruT = clock + .5; G.floater(t.x, t.y - 88, 'passes through light', '#ffe9a8'); S.fx.push({ f: 'thru', x: t.x, y: t.y - 30, t: 0 }); if (S.hint++ === 1) G.toast(G.wil() >= HK.armament ? 'Her body is light. Use Armament Haki, or strike when she turns solid after an attack.' : 'Her body is light. Strike when she turns solid, right after her attacks.'); if (G.host() && S.hint % 6 === 5) talk('light'); } return [max(1, round(dmg * C.body)), 0];
+    if (b.lit === false) return [dmg, stag]; if (!(S.thruT > clock)) { S.thruT = clock + .5; G.floater(t.x, t.y - 88, 'passes through light', '#ffe9a8'); S.fx.push({ f: 'thru', x: t.x, y: t.y - 30, t: 0 }); if (S.hint++ === 1) G.toast(G.wil() >= HK.armament ? 'His body is light. Use Armament Haki, or strike when he turns solid after an attack.' : 'His body is light. Strike when he turns solid, right after his attacks.'); if (G.host() && S.hint % 6 === 5) talk('light'); } return [max(1, round(dmg * C.body)), 0];
   }
   // the blow arrives (only where the enemies are run). No blow can carry her past a gate
   function wound(e, n) { const lim = e.maxHp * C.gates[e.b.gate]; const was = e.hp; e.hp = max(lim, e.hp - n, C.gates[e.b.gate] ? 0 : 1); if (was > e.maxHp * .1 && e.hp <= e.maxHp * .1) say(D.LINES[3].low); return was - e.hp; }

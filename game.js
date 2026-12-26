@@ -1399,7 +1399,7 @@
     if (u.kind !== 'fruit') complete('useitem');
     inv.remove(uid, 1);
   }
-  function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && !en.def.figure && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } } // the Admiral has her own mind: the smoke only used to wake her up when she was staggered
+  function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && !en.def.figure && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } } // the Admiral has his own mind: the smoke only used to wake her up when she was staggered
   function useFromMenu(uid) { const ok = startUse(uid); return ok; }
   function dropItem(uid, qty = 1) {
     const e = inv.get(uid), d = inv.def(e); if (!d) return false;
@@ -1498,7 +1498,7 @@
   function walkHome(e, dt) { if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 14) { e.back = false; e.wm = false; e.wander = 1; return null; } const w = route(e, e.homeX, e.homeY, dt); if (!w) { e.back = false; e.homeX = e.x; e.homeY = e.y; return null; } e.wm = true; e.face = Math.atan2(w.y - e.y, w.x - e.x); return [Math.cos(e.face), Math.sin(e.face)]; }
   function updateEnemy(e, dt) {
     if (e.sh && !e.sh.done && e.alive) { e.vx = e.vy = 0; e.flash = Math.max(0, e.flash - dt); return; } // the ROOM holds them still for a moment
-    if (e.def.figure) return MINDOF(e).think(e, dt); // the Admiral (admiral.js) has a mind of her own
+    if (e.def.figure) return MINDOF(e).think(e, dt); // the Admiral (admiral.js) has a mind of his own
     const E = e.def; FK.marksTick(e, dt, true, KW); if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt; if (e.sore > 0) e.sore -= dt;
     e.flinch = Math.max(0, e.flinch - dt); e.iceT = Math.max(0, e.iceT - dt); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 1; }

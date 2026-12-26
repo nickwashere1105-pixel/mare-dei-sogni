@@ -103,7 +103,7 @@ window.ITEMS = (() => {
     AC('gullfeather', 'News Coo Feather', 'uncommon', 'A feather from the birds that deliver the newspaper. Light on your feet, light in your head.', 'Rolling costs 15% less stamina.', { dodgeCostMul: 0.85 }, ['feather']),
     AC('medal', 'Drum Island Medal', 'rare', 'The medal of a doctor of Drum Island, the cherry blossom kingdom.', 'Healing items restore 20% more.', { healMul: 1.2 }, ['charm', { c: '#c0392b' }]),
     AC('shell', 'Baby Den Den Mushi', 'uncommon', 'A small snail that carries voices to its paired snail. Purupurupuru…', 'A keepsake: it does nothing yet.', {}, ['shell']),
-    AC('lightinsignia', 'Light-Scarred Insignia', 'rare', 'A piece of gold braid from the coat of Admiral Kizuna, half melted by her own light. She did not come back for it.', 'You move 3% faster, rolling costs 10% less stamina, and light hurts you 10% less.', { speedMul: 1.03, dodgeCostMul: 0.9, lightMul: 0.9 }, ['star']),
+    AC('lightinsignia', 'Light-Scarred Insignia', 'rare', 'A piece of gold braid from the coat of Admiral Kizaru, half melted by his own light. He did not come back for it.', 'You move 3% faster, rolling costs 10% less stamina, and light hurts you 10% less.', { speedMul: 1.03, dodgeCostMul: 0.9, lightMul: 0.9 }, ['star']),
     AC('compass', 'Vivre Card', 'common', 'A piece of paper made from someone’s nail. It moves on its own toward that person.', 'A keepsake: it does nothing yet.', {}, ['scroll']),
     // worn on the face and on the hands: they go together with any hat
     AC('spectacles', 'Round Spectacles', 'common', 'Thin brass and two clean circles of glass. The far end of the street has edges again.', 'Lock-on range +10%.', { lockMul: 1.1 }, ['glasses', { g: '#e8c04a', b: '#dff4fa' }]),
