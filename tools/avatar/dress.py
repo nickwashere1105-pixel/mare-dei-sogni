@@ -54,12 +54,12 @@ def man():
         'kHLLHHLLHHHDk',
         'kHHHHDHHHDHDk',
         '.kHDkDHkDHDk.',
-        '.kk..k...kk..',
+        '.k...k....k..',
         '.kDk.....kDk.',
         '..k.......k..'], hk)
     fk = {'k': INK, 'w': hx('#ffffff'), 'e': hx('#2c6ad0'), 'b': hx('#6e3a1e'), 'n': SKIN['m'], 'r': hx('#9e3a3a')}
     face = stamp(11, 5, [
-        '.kk.kk.',
+        '.bb.bb.',
         '.we.ew.',
         '.......',
         '..rrr..'
