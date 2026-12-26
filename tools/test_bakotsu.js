@@ -28,7 +28,7 @@ async function together(browser, S) {
     if (await form() !== horse) { await wait(700); await tap('KeyG'); await wait(700); }
     // most of these moves carry the guest off: bring them back beside the host each time
     const home = await H.page.evaluate(() => [window.__game.player.x, window.__game.player.y]);
-    await J.page.evaluate(([x, y]) => window.GAME.DEV.put(window.__game.player, x - 110, y + 30), home);
+    await J.page.evaluate(([x, y]) => window.GAME.DEV.put(window.__game.player, x - 110, y + 30), home); await wait(700); // let the host see where the guest now stands
     await J.page.evaluate(() => { const p = window.__game.player; p.hp = p.maxHp; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.face = 0; p.combo = 0; p.state = 'move'; p.move = null; });
     await H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 34, q.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; e.wm = false; e.wander = 999; }); await wait(900);
     if (key === 'm') { await J.page.mouse.move(900, 360); await J.page.mouse.down(); await wait(80); await J.page.mouse.up(); } else await tap(key);
