@@ -1,6 +1,6 @@
 // Mare dei Sogni: the Abyss Abyss Fruit, a darkness of our own that takes things in. Everything of this fruit goes in this file (and in files whose names begin with fruit-abyss-), through FRUITKIT.add: see docs/fruits/abyss.md
 // Built one move at a time, each one shown to Nick before the next. So far: the basic attack, four hits.
-// 1 = a dark-wrapped blow from above · 2 = the same back the other way · 3 = a shadow lash along the ground that tugs them in · 4 = the ground opens under them and throws up spines of dark
+// 1 = a dark-wrapped blow from above · 2 = the same back the other way · 3 = a black lash that tugs them in · 4 = the ground turns into a hole and a great black one opens over it
 // No weapon of its own: the strike is made with whatever is in the hand, or with the bare hand. Rules first, drawing below.
 'use strict';
 (() => {
@@ -37,7 +37,7 @@
     const step = min(left, px / CFG.drag * dt), x = e.x - cos(a) * step, y = e.y - sin(a) * step; mark.gone = (mark.gone || 0) + step;
     if (W.walkable(x, y) && W.clear(e.x, e.y, x, y) && !W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + (e.r || 6))) { e.x = x; e.y = y; }
   }
-  // thrown up by the spines, lands, settles. Even steps and no turning in the air, so the big pixels stay sharp
+  // drawn up into the hole, dropped, settles. Even steps and no turning in the air, so the big pixels stay sharp
   function thrown(e, now, mark) {
     const dur = mark.v * (e.def.weak ? 1 : .55), u = clamp((dur - mark.t) / dur, 0, 1), H = e.def.weak ? 24 : 12;
     if (u < .7) return { lift: round(sin(u / .7 * PI) * H / 2) * 2 };
@@ -45,41 +45,44 @@
   }
 
   // ================= drawing: big pixels (2x2), on even places =================
-  // black at the heart, edged in deep sea green, never purple (that is gravity's colour)
-  const C = { void: '#05070c', deep: '#0f3038', sea: '#1d6e70', pale: '#7fe0c8', white: '#f0fff8', rock: '#8a7a66', rockD: '#4a3e34' };
-  const B = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(round(x / 2) * 2, round(y / 2) * 2, w * 2, h * 2); };
-  const disc = (g, x, y, r, col) => { for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1, col); } };
-  // many round blots that flow into one body of dark: all the edges first, then all the hearts, so no edge is left inside it
-  function ink(g, L) {
-    for (const [x, y, r] of L) if (r >= 2) disc(g, x, y, r + 2, r >= 4 ? C.sea : C.deep);
-    for (const [x, y, r] of L) if (r >= 4) disc(g, x, y, r, C.deep);
-    for (const [x, y, r] of L) if (r >= 3) disc(g, x, y + 1, r - 1, C.void);
-  }
+  // (Nick) completely black, like a black hole: no coloured edge and no light in it at all
+  const BLACK = '#000000';
+  const B = (g, x, y, w, h) => { g.fillStyle = BLACK; g.fillRect(round(x / 2) * 2, round(y / 2) * 2, w * 2, h * 2); };
+  const disc = (g, x, y, r) => { for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1); } };
+  // many round blots that flow into one body of black
+  const ink = (g, L) => { for (const [x, y, r] of L) disc(g, x, y, max(2, r)); };
   // the points of one stroke, set close enough that it reads as a single body and not a string of beads
   const dense = (P) => { const L = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay, ar] = P[i - 1], [bx, by, br] = P[i], n = max(1, Math.ceil(hypot(bx - ax, by - ay) / 2)); for (let j = 1; j <= n; j++) L.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, round(ar + (br - ar) * j / n)]); } return L; };
-  const ring = (g, x, y, rx, ry, col, o = {}) => { const n = o.n || round(rx * 2.4); for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + (o.turn || 0); if (o.dash && i % o.dash === 0) continue; B(g, x + cos(a) * rx, y + sin(a) * ry, o.w || 1, 1, col); } };
   const way = (x, y, a, along, across = 0) => [x + cos(a) * along - sin(a) * across, y + (sin(a) * along + cos(a) * across) * .7];
-  // a little flame of dark that rises and thins
-  const wisp = (g, x, y, t, sd) => ink(g, [[x + sin(t * 9 + sd) * 2, y - t * 18, round(5 * (1 - t))], [x + sin(t * 9 + sd + 1) * 2, y - t * 18 + 5, round(3 * (1 - t))]]);
-  // stars of pale light: the only bright thing in it
-  const spark = (g, x, y, s) => { B(g, x, y, 1, 1, C.white); if (s > 1) { for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) B(g, x + dx, y + dy, 1, 1, C.pale); } if (s > 2) { for (const [dx, dy] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) B(g, x + dx, y + dy, 1, 1, C.sea); } };
+  // round a hole the light thins out: every other pixel black near the edge, fewer further away
+  function halo(g, x, y, r, R, flat = 1) {
+    for (let j = -round(R * flat / 2) * 2; j <= R * flat; j += 2) for (let i = -round(R / 2) * 2; i <= R; i += 2) {
+      const d = hypot(i, j / flat); if (d <= r || d > R) continue; const u = (d - r) / (R - r), odd = (i + j) / 2 & 1, sparse = !(i / 2 & 1) && !(j / 2 & 1);
+      if (u < .45 ? odd : sparse) B(g, x + i, y + j, 1, 1);
+    }
+  }
+  // matter on its way in: curved streaks that turn round the hole, thin far out and thick where they arrive
+  function spiral(g, x, y, r, R, n, t, flat = 1) {
+    for (let i = 0; i < n; i++) {
+      const u = (t * (1.6 + rnd(i) * .7) + rnd(i + 3)) % 1, from = i / n * PI * 2 + rnd(i + 9);
+      for (let j = 0; j < 16; j++) { const v = u - j * .022; if (v < 0) break; const d = R - (R - r * .6) * v * v, a = from + v * 3.6 + t * 2, s = v > .7 && j < 9 ? 2 : 1; B(g, x + cos(a) * d, y + sin(a) * d * flat, s, s); }
+    }
+  }
+  const hole = (g, x, y, r, t, R = r * 2.2, n = 9) => { if (r < 2) return; halo(g, x, y, r, r + 8); spiral(g, x, y, r, R, n, t); disc(g, x, y, r); };
+  // a little flame of black that rises and thins
+  const wisp = (g, x, y, t, sd) => ink(g, [[x + sin(t * 9 + sd) * 2, y - t * 18, round(4 * (1 - t))], [x + sin(t * 9 + sd + 1) * 2, y - t * 18 + 5, round(3 * (1 - t))]]);
 
-  // the hand: dark runs INTO it while the blow is drawn back
+  // the hand: a small black hole grows in it while the blow is drawn back, pulling threads out of the air
   function gather(g, q) {
     const k = clamp(q.u / .85, 0, 1), c = cos(q.face), s = sin(q.face), hx = q.x - c * 12, hy = q.y - 28 - s * 6;
-    for (let i = 0; i < 4; i++) { // four curling streams, each running in along its own spiral
-      const u = (q.u * 1.9 + i * .25) % 1, P = []; for (let j = 0; j < 7; j++) { const R = 28 * (1 - u) + j * 3 + 4, a = i * PI / 2 + q.u * 5 - j * .2 + u * 2; P.push([hx + cos(a) * R, hy + sin(a) * R * .7, max(2, round(4 - j * .4))]); }
-      ink(g, dense(P));
-    }
-    ink(g, [[hx, hy, round(3 + 4 * k)]]); spark(g, hx, hy, k > .8 ? 3 : k > .5 ? 2 : 1);
+    hole(g, hx, hy, round(2 + 6 * k), q.u * .9, 14 + 22 * k, 7);
   }
   // a crescent of dark: it rushes to its end, then its tail catches up and breaks into drops
   function crescent(g, q, at) {
     const t = q.u - .82; if (t < 0 || t > 1.35) return; const head = min(1, t / .3), tail = clamp((t - .28) / .8, 0, 1); if (head - tail < .03) return;
     const L = []; for (let i = 0; i <= 26; i++) { const v = i / 26, u = tail + (head - tail) * v, [x, y] = at(u); L.push([x, y, round((2 + 9 * sin(min(1, v * 1.05) * PI * .72)) * (1 - tail * .65))]); }
     ink(g, dense(L));
-    for (let i = 2; i <= 24; i += 2) { const v = i / 26, u = tail + (head - tail) * v, [x, y] = at(u), [X, Y] = at(min(1, u + .03)), n = hypot(X - x, Y - y) || 1; if (v > .4) B(g, x + (Y - y) / n * 4, y - (X - x) / n * 4, 1, 1, v > .8 ? C.white : C.pale); } // one bright line inside the edge
-    for (let i = 0; i < 7; i++) { const u = tail * rnd(i + 1), [x, y] = at(u), a = (t - .3) * (1 + rnd(i)); if (t > .35 && a < .8) disc(g, x + (rnd(i + 5) - .5) * 14, y + a * 18, max(1, round(3 * (1 - a))), C.void); }
+    for (let i = 0; i < 9; i++) { const u = tail + (head - tail) * rnd(i + 1), [x, y] = at(u), k = (t * 2.2 + rnd(i)) % 1; for (let j = 0; j < 7; j++) { const d = 26 * (1 - k) + j * 3, b = i * .7 + k * 2 - j * .12; B(g, x + cos(b) * d, y + sin(b) * d * .8, 1, 1); } } // the air runs into the cut
   }
   const over1 = (g, q) => { const fx = cos(q.face), fy = sin(q.face), side = fx < -.1 ? -1 : 1; crescent(g, q, (u) => { const a = -PI * .66 + u * PI * .92, reach = cos(a) * 42, high = sin(a) * 36; return abs(fx) > .45 ? [q.x + fx * reach, q.y - 26 + high + fy * reach * .6] : [q.x + side * (8 + cos(a) * 18), q.y - 26 + high + fy * reach * .6]; }); };
   const over2 = (g, q) => { const s = cos(q.face) < -.1 ? -1 : 1; crescent(g, q, (u) => { const a = q.face + s * (2.4 - 3.3 * u); return [q.x + cos(a) * 44, q.y - 24 + sin(a) * 20 + 6 * sin(u * PI)]; }); };
@@ -93,51 +96,44 @@
     const [ex, ey] = L[L.length - 1], open = clamp(1 - (t - .45) / .3, 0, 1);
     for (const s of [-1, 0, 1]) for (let j = 1; j <= 4; j++) { const a = q.face + s * (.35 + .8 * open) - s * j * .16 * (1 - open) * 2; L.push([ex + cos(a) * j * 4, ey + sin(a) * j * 3, max(1, 5 - j)]); }
     ink(g, dense(L));
-    for (let i = 3; i < 32; i += 3) { const [x, y, r] = L[i]; B(g, x, y - r + 2, 1, 1, (i + round(q.u * 14)) % 9 < 3 ? C.white : C.pale); }
+    hole(g, ex, ey, 5, q.u, 18, 6);
   }
 
-  // --- where a blow lands: the dark swallows the light round it, then spits pale sparks ---
+  // --- where a blow lands: a black hole opens on them, drinks, and shuts to nothing. Nothing flies out ---
   const LAND = [];
+  const swell = (t, grow, shut, end) => (t < grow ? sin(t / grow * PI / 2) : t < shut ? 1 + .08 * sin(t * 40) : max(0, 1 - ((t - shut) / (end - shut)) ** 2));
+  // thin lines that snap into the point where the hole shut
+  const snap = (g, x, y, u, n, R, sd) => { for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + sd, far = R * (1 - u), len = R * .6 * (1 - u) + 4; for (let d = far; d < far + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d, 1, 1); } };
   function swallow(g, L) {
-    const t = L.t, [x, y] = [L.x, L.y - 24];
-    if (t < .14) { const k = t / .14; ink(g, [[x, y, round(8 * sin(k * PI * .9) + 2)]]); for (let i = 0; i < 8; i++) { const a = i * .785 + L.sd, R = 24 * (1 - k) + 10; for (let d = R; d < R + 10; d += 2) B(g, x + cos(a) * d, y + sin(a) * d * .8, 1, 1, d < R + 4 ? C.white : C.pale); } spark(g, x, y, 3); }
-    else if (t < .42) { const k = (t - .14) / .28, R = 8 + 24 * (1 - (1 - k) ** 2); for (let i = 0; i < 7; i++) { const a = i * .9 + L.sd, P = [0, 1, 2].map((j) => [x + cos(a) * (R - j * 5), y + sin(a) * (R - j * 5) * .8, max(1, round((4 - j * 1.3) * (1 - k)))]); ink(g, dense(P)); } ring(g, x, y, R, R * .8, k < .5 ? C.pale : C.sea, { dash: 3 }); if (k < .6) for (let i = 0; i < 4; i++) { const a = i * 1.57 + L.sd + .5; spark(g, x + cos(a) * (R + 6), y + sin(a) * (R + 6) * .8, k < .35 ? 2 : 1); } }
+    const t = L.t, [x, y] = [L.x, L.y - 24], k = swell(t, .09, .26, .38);
+    if (k > 0) hole(g, x, y, round(13 * k), t * 1.6 + L.sd, 16 + 20 * k, 10);
+    else if (t < .5) snap(g, x, y, (t - .38) / .12, 8, 26, L.sd);
   }
-  // --- the fourth hit: the ground opens, spines of dark come up through it ---
-  const RX = 40, RY = 20, LIFE4 = 1.25;
+  // --- the fourth hit: the ground turns into a hole, and a great black one opens over it ---
+  const RX = 40, RY = 20, LIFE4 = 1.3, SHUT = .72, GONE = .95;
   const spot = (q) => [q.x + cos(q.face) * 56, q.y + sin(q.face) * 42];
   function maw(g, x, y, grow, t) {
-    const rx = RX * grow, ry = RY * grow; if (rx < 3) return;
-    for (const [s, col] of [[1.18, C.deep], [1.08, C.sea], [1, C.void]]) for (let j = -round(ry * s); j <= ry * s; j += 2) { const w = round(rx * s * sqrt(max(0, 1 - (j / (ry * s)) ** 2)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1, col); }
-    for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 18; i++) { const v = i / 18, a = arm * PI / 2 + v * 3.4 - t * 7; B(g, x + cos(a) * rx * (1 - v), y + sin(a) * ry * (1 - v), v < .4 ? 2 : 1, 1, v < .25 ? C.sea : v < .6 ? C.deep : C.pale); } // it turns, everything going in
+    const rx = RX * grow, ry = RY * grow; if (rx < 4) return;
+    halo(g, x, y, rx, rx + 12, .5);
+    for (let j = -round(ry / 2) * 2; j <= ry; j += 2) { const w = round(rx * sqrt(max(0, 1 - (j / ry) ** 2)) / 2) * 2; if (w) B(g, x - w, y + j, w, 1); }
+    spiral(g, x, y, rx, rx * 1.9, 12, t, .5);
   }
-  // while the arm is up: it opens under them and loose things run into it
+  // loose stones drawn in from all round, stretched as they fall
+  function debris(g, x, y, t, R, flat) {
+    for (let i = 0; i < 16; i++) { const u = (t * 1.5 + rnd(i)) % 1, a = i * 2.4 + u * 2.5, d = R * (1 - u * u); for (let j = 0; j < 1 + round(u * 3); j++) B(g, x + cos(a - j * .07) * (d + j * 2), y + sin(a - j * .07) * (d + j * 2) * flat, u > .6 || i % 3 ? 1 : 2, u > .6 || i % 3 ? 1 : 2); }
+  }
+  // while the arm is up: it opens under them
   function open4(g, q) {
     const k = clamp((q.u - .1) / .9, 0, 1); if (!k || q.u >= 1) return; const [x, y] = spot(q);
-    maw(g, x, y, k, q.u);
-    for (let i = 0; i < 10; i++) { const a = i * .63 + q.u * 3, u = (q.u * 1.8 + rnd(i)) % 1, R = 1.9 - 1.5 * u; B(g, x + cos(a) * RX * R, y + sin(a) * RY * R, u > .5 ? 1 : 2, u > .5 ? 1 : 2, i % 3 ? C.rockD : C.rock); }
+    maw(g, x, y, k, q.u); debris(g, x, y, q.u, 70, .5);
   }
-  // a blade of dark: flat black with one lit edge, narrowing to a point
-  function spine(g, x, y, H, w, lean) {
-    const at = (h) => { const v = h / max(1, H); return [x + lean * v * v * H * .5, max(0, round(w * (1 - v)))]; };
-    for (let h = 0; h <= H; h += 2) { const [X, r] = at(h); B(g, X - r - 2, y - h, r * 1 + 2, 1, C.sea); B(g, X - 2, y - h, round(r / 2) + 2, 1, C.deep); }
-    for (let h = 0; h <= H - 4; h += 2) { const [X, r] = at(h); if (r > 1) B(g, X - r, y - h, r, 1, C.void); }
-    for (let h = 4; h < H * .7; h += 2) { const [X, r] = at(h); if (r > 2) B(g, X - r, y - h, 1, 1, h > H * .4 ? C.pale : C.sea); }
-    const [tx] = at(H); B(g, tx, y - H - 2, 1, 2, C.pale);
-  }
-  const SPINES = [[-1, -.1, 30, 6, -.6], [-.6, -.75, 48, 7, -.35], [.05, -1, 62, 8, .05], [.66, -.7, 46, 7, .4], [1.02, -.05, 34, 6, .6], [-.85, .55, 14, 4, -.6], [.88, .5, 16, 4, .6], [.05, 1, 8, 3, 0]];
   function erupt(g, L, front) {
     const t = L.t; if (t > LIFE4) return;
-    if (!front) maw(g, L.x, L.y, t < .7 ? 1 : 1 - (t - .7) / (LIFE4 - .7), 1 + t);
-    SPINES.forEach(([a, b, H, w, lean], i) => {
-      if ((b > 0) !== !!front) return; const due = i * .012, up = clamp((t - due) / .1, 0, 1), down = clamp((t - .42 - due * 3) / .34, 0, 1), h = H * (1 - (1 - up) ** 3) * (1 + .18 * sin(min(1, up) * PI)) * (1 - down * down); if (h < 4) return;
-      spine(g, L.x + a * RX * .9, L.y + b * RY * .8, round(h), max(1, round(w * (1 - down * .6))), lean);
-    });
-    if (!front) return;
-    if (t < .09) { spark(g, L.x, L.y - 8, 3); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; for (let d = 36; d < 56 + 14 * rnd(i); d += 4) B(g, L.x + cos(a) * d, L.y + sin(a) * d * .55, 1, 1, d < 46 ? C.white : C.pale); } }
-    if (t < .45) { const k = t / .45, e = 1 - (1 - k) ** 2; ring(g, L.x, L.y, RX * (1 + 1.1 * e), RY * (1 + 1.1 * e), k < .3 ? C.white : k < .6 ? C.pale : C.sea, { w: k < .4 ? 2 : 1, dash: k > .6 ? 2 : 0 }); }
-    for (let i = 0; i < 14; i++) { const u = t / (.55 + .2 * rnd(i)); if (u >= 1) continue; const a = i * .449 + L.sd, R = .5 + 1.2 * u, h = sin(u * PI) * (20 + 34 * rnd(i + 2)), x = L.x + cos(a) * RX * R, y = L.y + sin(a) * RY * R - h; if (i % 3) disc(g, x, y, max(1, round(4 * (1 - u))), C.void); else { B(g, x, y, 2, 2, C.rockD); B(g, x, y, 1, 1, C.rock); } }
-    if (t > .5 && t < 1.15) for (let i = 0; i < 6; i++) { const u = (t - .5) / .65; wisp(g, L.x + (i - 2.5) * 12, L.y + sin(i * 2) * 8, clamp(u + rnd(i) * .2 - .1, 0, 1), i); }
+    if (!front) { maw(g, L.x, L.y, t < SHUT ? 1 : 1 - clamp((t - SHUT) / (LIFE4 - SHUT), 0, 1), 1 + t); return; }
+    const x = L.x, y = L.y - 24, k = swell(t, .14, SHUT, GONE);
+    if (k > 0) { const r = round(26 * k); hole(g, x, y, r, t * 1.8 + L.sd, 30 + 40 * k, 18); debris(g, x, y, t, 30 + 44 * k, .8); }
+    else if (t < GONE + .16) snap(g, x, y, (t - GONE) / .16, 14, 56, L.sd);
+    if (t < .3) { const u = 1 - t / .3; for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2; B(g, x + cos(a) * (18 + 52 * u), y + sin(a) * (18 + 52 * u) * .8, 1, 1); } } // a ring that closes instead of spreading
   }
 
   // --- on the enemy: the dark clings to them for a moment ---
@@ -170,12 +166,12 @@
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.abLanded = 0;
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
-  // below the bodies: the opening in the ground, the spines behind, the lash on the floor
+  // below the bodies: the hole in the ground
   function under(g, now, W) {
     const L = blows(W); if (!L.length && !LAND.length) return;
     paint(g, (P) => { for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
-  // above them: what is in the hand, the crescents, the spines in front, the burst where it lands
+  // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
     const L = blows(W); if (!L.length && !LAND.length) return;
     paint(g, (P) => { for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
@@ -184,7 +180,7 @@
 
   K.add({
     id: 'abyss',
-    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#3fbfa8', dark: '#0f3038', role: 'Darkness', off: true, passive: 'Your blows are wrapped in a dark that takes things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#9a9aa6', dark: '#000000', role: 'Darkness', off: true, passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
