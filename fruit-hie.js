@@ -562,10 +562,15 @@
 
 // ---------- the passives ----------
   const FLOES = [], STEP = new Map(); // ice on the sea where somebody with this fruit has walked · where each of them last left some
+  // a floe: a ragged slab of ice with a thick edge in the water, cracks across it and broken bits round it
   function floeArt(seed) {
-    return art('floe' + seed, 44, 26, (g) => {
-      const cells = new Set(); for (let y = 2; y < 24; y += 2) for (let x = 2; x < 42; x += 2) if (Math.hypot((x - 21) / 19, (y - 12) / 10) + (rnd(seed * 31 + Math.floor(x / 6) * 7 + Math.floor(y / 4)) - .5) * .34 < .96) cells.add(x + ',' + y);
-      for (const key of cells) { const [x, y] = key.split(',').map(Number), edge = [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => !cells.has((x + a) + ',' + (y + b))); g.fillStyle = edge ? C.k : !cells.has(x + ',' + (y - 4)) ? C.w : rnd(seed + x * 1.3 + y * 5.1) > .88 ? C.w : !cells.has(x + ',' + (y + 4)) ? '#62b4e6' : '#c4eef8'; g.fillRect(x, y, 2, 2); }
+    return art('floe' + seed, 76, 46, (g) => {
+      const cells = new Set(); for (let y = 2; y < 40; y += 2) for (let x = 2; x < 74; x += 2) { const a = Math.atan2((y - 20) / 14, (x - 38) / 28), jag = rnd(seed * 31 + Math.floor((a + 3.15) * 2.6)); if (Math.hypot((x - 38) / 28, (y - 20) / 14) < .82 + jag * .36) cells.add(x + ',' + y); }
+      const put = (c, x, y, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, has = (x, y) => cells.has(x + ',' + y);
+      for (const key of cells) { const [x, y] = key.split(',').map(Number); if (!has(x, y + 2)) { put('#3b8fd0', x, y + 2); put(C.k, x, y + 4); } } // the side that shows above the water
+      for (const key of cells) { const [x, y] = key.split(',').map(Number), edge = !has(x + 2, y) || !has(x - 2, y) || !has(x, y - 2); put(edge ? C.k : !has(x, y - 4) || !has(x - 4, y) ? C.w : !has(x, y + 4) ? C.a : rnd(seed + x * 1.3 + y * 5.1) > .9 ? C.w : rnd(seed + Math.floor((x + y) / 14)) > .5 ? '#d6fbf4' : '#aee4f4', x, y); }
+      for (let n = 0; n < 3; n++) { let x = 20 + rnd(seed + n) * 36, y = 10 + rnd(seed * 3 + n) * 18; for (let i = 0; i < 12; i++) { x += rnd(seed * 7 + n * 13 + i) * 5 - 1; y += rnd(seed * 5 + n * 11 + i) * 4 - 2; if (!has(even(x), even(y) + 2)) break; put('#62b4e6', even(x), even(y)); put(C.w, even(x), even(y) - 2); } }
+      for (let n = 0; n < 7; n++) { const x = even(4 + rnd(seed * 11 + n) * 66), y = even(4 + rnd(seed * 17 + n) * 36); if (!has(x, y)) { put(C.k, x, y + 2, 4, 2); put(C.w, x, y, 4, 2); } }
     });
   }
   function passives(W, dt) {
@@ -573,20 +578,28 @@
     for (let i = FLOES.length - 1; i >= 0; i--) if (now - FLOES[i].seen > 1600) FLOES.splice(i, 1);
     const mine = W.crew().filter(([, q]) => q.fruit === 'hie' && q.state !== 'dead');
     for (const [id, q] of mine) {
-      if (water(q.x, q.y, W)) { const last = STEP.get(id); if (!last || !FLOES.includes(last) || Math.hypot(q.x - last.x, q.y - last.y) > 12) { const f = { x: Math.round(q.x), y: Math.round(q.y), seed: (Math.abs(Math.round(q.x * 3 + q.y)) % 6) + 1, born: now, seen: now }; FLOES.push(f); STEP.set(id, f); } else last.seen = now; }
+      if (water(q.x, q.y, W)) { const last = STEP.get(id); if (!last || !FLOES.includes(last) || Math.hypot(q.x - last.x, q.y - last.y) > 17) { const r = (i) => rnd(q.x * 1.7 + q.y * 2.3 + i), f = { x: Math.round(q.x + (r(1) - .5) * 10), y: Math.round(q.y + (r(2) - .5) * 6), seed: 1 + Math.floor(r(3) * 6), size: .8 + r(4) * .4, born: now, seen: now }; FLOES.push(f); STEP.set(id, f); } else last.seen = now; }
       if (W.keeps()) for (const e of W.enemies()) if (e.alive && Math.hypot(e.x - q.x, e.y - q.y) < NEAR.reach + (e.r || 7)) K.mark(e, { k: 'hie_frost', time: .5 }, id);
     }
   }
   function floes(g, now) {
     const was = g.globalAlpha;
-    for (const f of FLOES) { const c = floeArt(f.seed), grow = Math.min(1, .5 + (now - f.born) / 240), w = even(c.width * grow), h = even(c.height * grow); g.globalAlpha = was * Math.min(1, Math.max(0, (1600 - (now - f.seen)) / 600)); g.drawImage(c, even(f.x - w / 2), even(f.y - h / 2 + 2), w, h); if ((now - f.born) % 1100 < 160) star(g, even(f.x + (f.seed - 3) * 5), even(f.y - 2), 5); }
+    for (const f of FLOES) {
+      const c = floeArt(f.seed), age = now - f.born, pop = age < 160 ? .5 + age / 160 * .65 : age < 260 ? 1.15 - (age - 160) / 100 * .15 : 1, w = even(c.width * pop * f.size), h = even(c.height * pop * f.size), fade = Math.min(1, Math.max(0, (1600 - (now - f.seen)) / 600));
+      g.globalAlpha = was * fade; g.drawImage(c, even(f.x - w / 2), even(f.y - h / 2 + 2), w, h);
+      if (age < 320) for (let i = 0; i < 10; i++) { const k = age / 320, a = i * .628 + f.seed; dot(g, i % 2 ? C.w : C.a, f.x + Math.cos(a) * (16 + k * 26), f.y + 2 + Math.sin(a) * (8 + k * 12) - 14 * k * (1 - k), i < 4 ? 4 : 2, i < 4 ? 4 : 2); } // water thrown up as it freezes
+      puff(g, f.x + (f.seed - 3) * 8 + Math.sin(now / 300 + f.seed) * 4, f.y - 2 - (age % 900) / 90, 12, .4 * fade * (1 - (age % 900) / 900));
+      if (age % 1100 < 220) star(g, even(f.x + (f.seed - 3) * 7), even(f.y - 2), Math.round(10 * Math.sin((age % 1100) / 220 * Math.PI)));
+    }
     g.globalAlpha = was;
   }
   // the chill on somebody who stands close: a little rime at the feet and flakes around them
   function frosted(g, e, now) {
-    const x = Math.round(e.x), y = Math.round(e.y), r = (e.r || 7) + 2;
-    for (let i = 0; i < 9; i++) { const a = i * .698; dot(g, i % 2 ? C.w : C.a, x + Math.cos(a) * (r + rnd(i * 3.1) * 4), y + 1 + Math.sin(a) * r * .45, 4, 2); }
-    for (let i = 0; i < 6; i++) { const u = (now / 1100 + rnd(i * 4.3)) % 1; dot(g, i % 2 ? C.w : C.a, x + (rnd(i * 7.9) - .5) * r * 3 + Math.sin(u * 6 + i) * 3, y - 34 + u * 32); }
+    const x = Math.round(e.x), y = Math.round(e.y), r = (e.r || 7) + 6, born = since(e, 'hieRime', now), grow = Math.min(1, born / 220);
+    for (let i = 0; i < 26; i++) { const a = i * .2416; dot(g, i % 3 ? C.a : C.w, x + Math.cos(a) * (r + rnd(i * 3.1) * 6) * grow, y + 2 + Math.sin(a) * (r * .45) * grow, 4, 2); } // rime on the ground
+    for (const [dx, dy, t, lean] of [[-r, 1, 12, -.4], [-r + 7, 5, 8, -.2], [r - 6, 5, 9, .25], [r + 1, 0, 13, .4]]) crystal(g, x + dx, y + dy, even(t * grow), lean);
+    for (let i = 0; i < 4; i++) { const u = (now / 800 + i / 4) % 1; puff(g, x + (i % 2 ? 1 : -1) * (6 + u * 10), y - 2 - u * 16, 8 + u * 8, .45 * Math.sin(u * Math.PI)); }
+    for (let i = 0; i < 9; i++) { const u = (now / 1100 + rnd(i * 4.3)) % 1; dot(g, i % 2 ? C.w : C.a, x + (rnd(i * 7.9) - .5) * r * 2.6 + Math.sin(u * 6 + i) * 3, y - 42 + u * 40, i % 4 ? 2 : 4, i % 4 ? 2 : 4); }
   }
 
   // ================= sounds =================
