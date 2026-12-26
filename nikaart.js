@@ -122,5 +122,13 @@ window.NIKAART = (() => {
   // the soul of the fallen: it leaves with a halo and two small wings
   function soul(g, x, y, t, C) { const Y = y - t * 14, X = x + Math.sin(t * 4) * 3, f = F(t * 8) % 2; g.globalAlpha = clamp(1.6 - t * .5, 0, .85); for (const s of [-1, 1]) { eye(g, R(X + s * 7 - 2), R(Y - 1 - f), 4, 3, '#ffffff'); } eye(g, R(X - 4), R(Y - 5), 8, 10, '#eef4ff'); g.fillStyle = INK; g.fillRect(R(X - 2), R(Y - 2), 1, 2); g.fillRect(R(X + 1), R(Y - 2), 1, 2); g.fillRect(R(X - 1), R(Y + 1), 2, 1); g.fillStyle = '#ffd84a'; g.fillRect(R(X - 3), R(Y - 9), 6, 1); g.fillRect(R(X - 4), R(Y - 8), 1, 1); g.fillRect(R(X + 3), R(Y - 8), 1, 1); g.globalAlpha = 1; }
 
-  return { face, word, cloudlet, birds, brawl, sign, soul, wing, half, pose, measures, pirate, fewer, head, trunk, shoe };
+  // the whole pirate rolled up into one rubber ball: hair, face, sash. b = { a: how far it has rolled, k: how flat it is against something, d: in which direction }
+  function roll(g, x, y, b, C, tint) {
+    const r = 9.5, sx = 1 - .45 * b.k, sy = 1 + .35 * b.k, cd = Math.cos(b.d), sd = Math.sin(b.d), t = R(b.a / (Math.PI / 6)) * Math.PI / 6, ca = Math.cos(-t), sa = Math.sin(-t), X = R(x), Y = R(y), n = 15, dk = PX.shade(C.skin, -.22), px = (i, j, c) => { g.fillStyle = tint || c; g.fillRect(X + i, Y + j, 1, 1); };
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const p = (i * cd + j * sd) / sx, q = (-i * sd + j * cd) / sy, d = Math.hypot(p, q); if (d > r + 1.1) continue; if (d > r) { px(i, j, INK); continue; } const U = p * cd - q * sd, V = p * sd + q * cd, u = U * ca - V * sa, v = U * sa + V * ca, low = U * .6 + V > r * .72; let c;
+      if (v < -3.2 - Math.abs(Math.sin(u * 1.1)) * 1.6) c = low ? '#c4cbe6' : C.hair; else if (v > 7) c = C.acc; else { c = low ? dk : C.skin; for (const s of [-1, 1]) { const e = Math.hypot(u - s * 2.9, (v + .4) * .8); if (e < 3.3) c = e > 2.5 ? INK : e < 1 ? '#c02744' : '#ffffff'; } if (v > 3.6 && Math.abs(u) < 5.2) c = v > 6.2 || v < 4.2 || Math.abs(u) > 4.4 ? INK : '#ffffff'; }
+      px(i, j, c); }
+    px(-5, -6, '#ffffff'); px(-4, -7, '#ffffff');
+  }
+  return { roll, face, word, cloudlet, birds, brawl, sign, soul, wing, half, pose, measures, pirate, fewer, head, trunk, shoe };
 })();
