@@ -16,9 +16,9 @@
   ];
   // how each arrow flies: speed, how far, half width of what it hits, length and thickness of the picture, does it go through
   const SHOT = {
-    dart: { speed: 620, range: 130, half: 9, len: 26, fat: 1, pierce: false },
-    bolt: { speed: 700, range: 190, half: 16, len: 56, fat: 2, pierce: true },
-    loose: { speed: 660, range: 160, half: 11, len: 36, fat: 1.4, pierce: true },
+    dart: { speed: 620, range: 160, half: 9, leg: 26, kick: .85, len: 26, fat: 1, pierce: false },
+    bolt: { speed: 700, range: 220, half: 16, leg: 42, kick: .6, len: 56, fat: 2, pierce: true },
+    loose: { speed: 660, range: 190, half: 11, leg: 34, kick: .7, len: 36, fat: 1.4, pierce: true },
   };
   const LOOSE = .6; // the arrow of a weapon's fourth blow: this share of the blow
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
@@ -38,10 +38,24 @@
   }
   // the darts of the two hands start a little to either side
   const side = (clip) => (clip === 'cast:yam2' ? -5 : clip === 'cast:yam4' ? 0 : 5);
+  // an arrow does not fly straight: it leaves to one side, and at every corner turns toward the nearest enemy still ahead of it
+  const TURN = 1.3, wrap = (a) => atan2(sin(a), cos(a));
+  function prey(A, W) {
+    let T = null, best = A.left + 40;
+    for (const e of W.targets()) { const d = hypot(e.x - A.x, e.y - A.y); if (!A.hit.has(e) && d < best && abs(wrap(atan2(e.y - A.y, e.x - A.x) - A.home)) < 1.5) { best = d; T = e; } }
+    return T;
+  }
   function loose(p, kind, a, mv, W, clip, ghost) {
-    const S = SHOT[kind], c = cos(a), s = sin(a), o = side(clip);
-    const A = { p, mv, W, kind, a, x: p.x + c * 14 - s * o, y: p.y + s * 10 + c * o * .6, left: S.range, gone: 0, hit: new Set(), ghost, born: performance.now() };
-    A.x0 = A.x; A.y0 = A.y; ARROWS.push(A); return A;
+    const S = SHOT[kind], c = cos(a), s = sin(a), o = side(clip), way = clip === 'cast:yam2' ? -1 : 1;
+    const A = { p, mv, W, kind, home: a, a, x: p.x + c * 14 - s * o, y: p.y + s * 10 + c * o * .6, left: S.range, gone: 0, hit: new Set(), ghost, born: performance.now() };
+    const T = prey(A, W), near = T ? min(1, hypot(T.x - p.x, T.y - p.y) / 90) : 1;
+    A.a = a + way * S.kick * near; A.leg = S.leg * (.4 + .6 * near); A.way = way; A.T = [[A.x, A.y]]; ARROWS.push(A); return A;
+  }
+  // a corner: toward the enemy if there is one, otherwise back and forth about the way it was sent
+  function corner(A, W) {
+    const S = SHOT[A.kind], T = prey(A, W); A.T.push([A.x, A.y]); A.way = -A.way; A.leg = S.leg;
+    const want = T ? atan2(T.y - A.y, T.x - A.x) : A.home + A.way * S.kick * .6;
+    A.a += clamp(wrap(want - A.a), -TURN, TURN);
   }
   function twang(W, kind) {
     if (kind === 'bolt') { W.tone(150, .3, 'sawtooth', .09, -90); W.tone(520, .12, 'triangle', .07, -300); W.noise(.28, .12, 1800); }
@@ -61,12 +75,13 @@
     if (mv.clip === 'cast:yam3' && !mv.snap && p.t >= mv.wu) { mv.snap = 1; W.tone(130, .16, 'square', .07, -70); W.noise(.12, .08, 1100); }
   }
   // a burst where an arrow ends, and (stuck) the arrow left standing for a moment
-  const end = (A, how, x, y) => { BURSTS.push({ p: A.p, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
+  const end = (A, how, x, y) => { BURSTS.push({ p: A.p, T: A.T.slice(), ex: A.x, ey: A.y, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
   function world(W, dt) {
     for (let i = ARROWS.length - 1; i >= 0; i--) {
-      const A = ARROWS[i], S = SHOT[A.kind], c = cos(A.a), s = sin(A.a); let move = min(S.speed * dt, A.left), done = false;
+      const A = ARROWS[i], S = SHOT[A.kind]; let move = min(S.speed * dt, A.left), done = false;
       while (move > 0 && !done) {
-        const d = min(6, move), x = A.x + c * d, y = A.y + s * d; move -= d;
+        if (A.leg <= 0) corner(A, W);
+        const c = cos(A.a), s = sin(A.a), d = min(6, move), x = A.x + c * d, y = A.y + s * d; move -= d; A.leg -= d;
         if (!W.clear(A.x, A.y, x, y) || W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r)) { end(A, 'stick', A.x, A.y); done = true; break; }
         A.x = x; A.y = y; A.left -= d; A.gone += d;
         for (const e of W.targets()) {
@@ -74,6 +89,7 @@
           A.hit.add(e); end(A, 'hit', e.x - c * e.r * .5, e.y - s * e.r * .5);
           if (!A.ghost && A.p.state !== 'dead') { W.damage(e, A.mv, A.a); W.freeze(A.kind === 'dart' ? .035 : .09); if (A.kind === 'bolt') { W.shake(8); W.tone(90, .25, 'square', .12, -50); W.noise(.2, .14, 700); } }
           if (!S.pierce) { done = true; break; }
+          A.leg = 0; // through: round the next corner toward whoever is left
         }
       }
       if (!done && A.left <= 0) { end(A, 'stick', A.x, A.y); done = true; }
@@ -117,17 +133,38 @@
       if (c !== was) { if (was) { g.fillStyle = was; g.fillRect((x0 + from) * 2, (y0 + j) * 2, (i - from) * 2, 2); } was = c; from = i; }
     }
   }
-  // one arrow: a long flat rectangle from (bx, by), ending in a triangle whose tip is at (tx, ty). wide = the rectangle, hw and hl = the triangle
-  function paper(g, bx, by, tx, ty, wide, hw, hl) {
-    const L = hypot(tx - bx, ty - by); if (L < 4) return;
-    const c = (tx - bx) / L, s = (ty - by) / L, H = min(hl, L), W2 = hw * min(1, L / hl) / 2, w = min(wide, W2 * 2) / 2;
-    const at = (d, o) => [bx + c * d - s * o, by + s * d + c * o];
-    fill(g, [at(0, -w), at(L - H, -w), at(L - H, -W2), at(L, 0), at(L - H, W2), at(L - H, w), at(0, w)], C.white, C.edge);
-    // the side turned from the light (whichever lies lower), folded along the middle
-    const k = c >= 0 ? 1 : -1;
-    fill(g, [at(0, 0), at(L - H, 0), at(L - H, k * w), at(0, k * w)], C.paper);
-    fill(g, [at(L - H, 0), at(L - 3, 0), at(L - H, k * (W2 - 2))], C.fold);
+  // one arrow: a long flat band of one width along the points P (it turns sharply at each), ending in a triangle. wide = the band, hw and hl = the triangle
+  function paper(g, P, wide, hw, hl) {
+    const Q = [P[0]]; for (const q of P.slice(1)) if (hypot(q[0] - Q[Q.length - 1][0], q[1] - Q[Q.length - 1][1]) > 3) Q.push(q);
+    let L = 0; for (let i = 1; i < Q.length; i++) L += hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
+    if (L < 4) return;
+    const tip = Q[Q.length - 1], H = min(hl, L), W2 = hw * min(1, L / hl) / 2, w = min(wide, W2 * 2) / 2;
+    const B = cutAt(Q, L - H), neck = B[B.length - 1], u = atan2(tip[1] - neck[1], tip[0] - neck[0]), nx = -sin(u), ny = cos(u);
+    // each side of the band, with a sharp point at every turn
+    const left = [], right = [];
+    for (let i = 0; i < B.length; i++) {
+      const d = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+      const m = i ? d(B[i - 1], B[i]) : d(B[0], B[1] || tip), n = i < B.length - 1 ? d(B[i], B[i + 1]) : [nx, ny];
+      const k = w / max(.5, 1 + m[0] * n[0] + m[1] * n[1]), ox = (m[0] + n[0]) * k, oy = (m[1] + n[1]) * k;
+      left.push([B[i][0] + ox, B[i][1] + oy]); right.push([B[i][0] - ox, B[i][1] - oy]);
+    }
+    fill(g, [...left, [neck[0] + nx * W2, neck[1] + ny * W2], tip, [neck[0] - nx * W2, neck[1] - ny * W2], ...right.reverse()], C.white, C.edge);
+    // the side turned from the light, along every length
+    right.reverse();
+    for (let i = 0; i + 1 < B.length; i++) { const low = right[i][1] + right[i + 1][1] > left[i][1] + left[i + 1][1] ? right : left; fill(g, [B[i], B[i + 1], low[i + 1], low[i]], C.paper); }
+    const k = ny >= 0 ? 1 : -1; fill(g, [neck, [tip[0] - cos(u) * 3, tip[1] - sin(u) * 3], [neck[0] + nx * k * (W2 - 2), neck[1] + ny * k * (W2 - 2)]], C.fold);
   }
+  // the first len of the way along P
+  function cutAt(P, len) {
+    const Q = [P[0]];
+    for (let i = 1; i < P.length; i++) {
+      const [ax, ay] = P[i - 1], [bx, by] = P[i], l = hypot(bx - ax, by - ay);
+      if (l >= len) { const t = l ? max(0, len) / l : 0; Q.push([ax + (bx - ax) * t, ay + (by - ay) * t]); break; }
+      Q.push(P[i]); len -= l;
+    }
+    return Q;
+  }
+  const lengthOf = (P) => { let L = 0; for (let i = 1; i < P.length; i++) L += hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; };
   // where the paper comes out of the ground: a torn ring round the feet
   function base(g, x, y, now, k, big) {
     const R = (big ? 18 : 12) * min(1, k * 2.2), step = floor(now / 55);
@@ -137,10 +174,12 @@
   const HIGH = 14; // how high above the ground a point flies
   // for each kind: how wide the rectangle is, and how wide and long the triangle
   const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26] };
-  // the arrow from the feet of p to a tip at x, y
-  const reach = (g, p, x, y, L) => paper(g, p.x, p.y - 2, x, y, ...L);
-  const tipOf = (A) => [A.x + cos(A.a) * LOOK[A.kind][2] * .5, A.y - HIGH + sin(A.a) * LOOK[A.kind][2] * .5];
-  function tail(g, A, now) { reach(g, A.p, ...tipOf(A), LOOK[A.kind]); base(g, A.p.x, A.p.y, now, 1, A.kind === 'bolt'); }
+  // the whole way of an arrow: up from the feet of p, round its corners, to the tip
+  function way(p, T, x, y, a, kind) {
+    const head = LOOK[kind][2] * .6;
+    return [[p.x, p.y - 2], ...T.map(([X, Y]) => [X, Y - HIGH]), [x + cos(a) * head, y - HIGH + sin(a) * head]];
+  }
+  function tail(g, A, now) { paper(g, way(A.p, A.T, A.x, A.y, A.a, A.kind), ...LOOK[A.kind]); base(g, A.p.x, A.p.y, now, 1, A.kind === 'bolt'); }
   function flight(g, A, now) {
     const c = cos(A.a), s = sin(A.a), x = A.x, y = A.y - HIGH, step = floor(now / 40);
     for (let i = 0; i < (A.kind === 'bolt' ? 9 : 4); i++) { const d = 8 + rnd(i + step) * min(A.gone, 60), o = (rnd(i + step + 7) - .5) * (A.kind === 'bolt' ? 30 : 16); scrap(g, x - c * d - s * o, y - s * d + c * o, i + step, A.kind === 'bolt' && i % 3 === 0); }
@@ -150,7 +189,7 @@
   function burst(g, q, now) {
     const age = now - q.t0, f = floor(age / 45), L = LOOK[q.kind], big = q.kind === 'bolt', x = q.x, y = q.y - HIGH;
     // the arrow is drawn back down into the ground
-    if (age < 200 && !(q.how === 'hit' && SHOT[q.kind].pierce)) { const u = 1 - age / 200, tx = x + cos(q.a) * L[2] * .5, ty = y + sin(q.a) * L[2] * .5; reach(g, q.p, q.p.x + (tx - q.p.x) * u, q.p.y - 2 + (ty - q.p.y + 2) * u, L); }
+    if (age < 200 && !(q.how === 'hit' && SHOT[q.kind].pierce)) { const P = way(q.p, q.T, q.ex, q.ey, q.a, q.kind); paper(g, cutAt(P, lengthOf(P) * (1 - age / 200)), ...L); }
     if (q.how === 'hit') {
       if (f < 4) for (let i = 0; i < (big ? 8 : 5); i++) { const b = i / (big ? 8 : 5) * PI * 2 + q.a + .3, R = (big ? 40 : 22) * (.7 + f * .2); for (let d = 4 + f * 6; d < R; d += 2) dot(g, x + cos(b) * d, y + sin(b) * d, d < R * .55 && f < 2 ? 4 : 2, d < R * .6 ? C.white : C.fold); }
       if (f < 6) ring(g, x, y, (big ? 14 : 8) + f * (big ? 7 : 4), q.a, C.white, f > 2 ? 3 : 0);
@@ -162,7 +201,9 @@
     const { m, p, a } = G, u = clamp(p.t / m.wu, 0, 1), L = LOOK[m.shot], big = m.shot === 'bolt', c = cos(a), s = sin(a);
     const front = atan2(s * 8 - HIGH + 2, c * 20), turn = atan2(sin(front + PI / 2), cos(front + PI / 2)), k = clamp((u - .45) / .5, 0, 1), d = -PI / 2 + turn * k * k * (3 - 2 * k);
     const len = (big ? 52 : 34) * min(1, u * 2) * (1 - .25 * k);
-    base(g, p.x, p.y, now, u, big); paper(g, p.x, p.y - 2, p.x + cos(d) * len, p.y - 2 + sin(d) * len, ...L);
+    // it keeps a corner: straight up first, then over
+    const up = len * .5, P = [[p.x, p.y - 2], [p.x - c * 8 * k, p.y - 2 - up], [p.x - c * 8 * k + cos(d) * (len - up), p.y - 2 - up + sin(d) * (len - up)]];
+    base(g, p.x, p.y, now, u, big); paper(g, P, ...L);
     for (let n = 0; n < (big ? 10 : 4); n++) { const q = (now / 260 + rnd(n)) % 1; scrap(g, p.x + (rnd(n + 9) - .5) * (big ? 52 : 34), p.y - q * (big ? 46 : 28), floor(now / 70) + n); }
   }
   // the thick arrow of the third blow: it shoots out of the ground to its full length, holds, and draws back down
@@ -171,7 +212,7 @@
     const back = clamp((t - m.act) / (m.rec * .7), 0, 1), far = (t < 0 ? 8 + 14 * (1 + t / m.wu) : [44, 62, 68, 64][min(3, floor(t / .025))]) * (1 - back * back);
     const x = p.x + c * far, y = p.y + s * far * .8 - HIGH + back * 10;
     base(g, p.x, p.y, now, clamp(1 + t / m.wu, 0, 1) * (1 - back), true);
-    reach(g, p, x, y, L);
+    paper(g, [[p.x, p.y - 2], [p.x + c * far * .2 - s * 18, p.y + s * far * .2 + c * 12 - HIGH], [p.x + c * far * .55 - s * 4, p.y + s * far * .5 - HIGH], [x, y]], ...L);
     if (t < 0) return;
     const f = floor(t / .04); if (f < 5) { ring(g, x - c * 8, y - s * 8, 10 + f * 5, a, C.white, f > 2 ? 3 : 0); for (let i = 0; i < 8; i++) { const b = a + (i - 3.5) * .5, d = 8 + f * 7; scrap(g, x + cos(b) * d, y + sin(b) * d, i + f); } }
   }
