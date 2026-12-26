@@ -191,12 +191,12 @@
   // how far the lunge has come (0..1) at this age in seconds
   const reachAt = (t) => { const k = Math.min(1, Math.max(0, (t - .06) / Z.lunge)); return 1 - (1 - k) * (1 - k); };
   // one neck and its head, from just ahead of the pirate to `far` pixels out, swung `off` to one side and `lift` above the ground
-  function serpent(g, q, far, off, lift, big, phase) {
+  function serpent(g, q, far, off, lift, big, phase, from) {
     const c = Math.cos(q.a), s = Math.sin(q.a), px = -s, py = c, t = q.t, gone = Math.max(0, (t - Z.melt) / .4);
     if (gone >= 1) return;
-    const len = 14 + far, pts = [], N = Math.max(3, Math.round(len / 16));
+    const len = from + far, pts = [], N = Math.max(3, Math.round(len / 16));
     for (let i = 0; i <= N; i++) {
-      const f = i / N, along = 14 + far * f, wave = Math.sin(f * 7 - t * 16 + phase) * 9 * Math.sin(f * Math.PI), side = off * Math.sin(f * Math.PI * .5) + wave;
+      const f = i / N, along = from + far * f, wave = Math.sin(f * 7 - t * 16 + phase) * 9 * Math.sin(f * Math.PI), side = off * Math.sin(f * Math.PI * .5) + wave;
       pts.push([q.x + c * along + px * side, q.y + s * along + py * side * .7 - 22 - lift * Math.sin(f * Math.PI * .8), (5 + f * 6) * big / 100]);
     }
     neck(g, pts, t, gone);
@@ -204,8 +204,10 @@
   }
   function dragon(g, q) {
     const k = reachAt(q.t), far = Z.far * k, grow = Math.min(1, q.t / .14);
-    const side = [() => serpent(g, q, far * .72, -34, 20, 66, 2.1), () => serpent(g, q, far * .72, 34, 4, 66, 4.2)];
-    side[0](); serpent(g, q, far, 0, 26, Math.round(80 + 40 * grow), 0); side[1]();
+    // they burst out ahead of the pirate, never on their face; up and down the screen the three fan wider and stagger, or they pile into one
+    const up = Math.abs(Math.sin(q.a)), from = 44 - 30 * k, wide = 34 + 34 * up, short = .72 - .2 * up;
+    const side = [() => serpent(g, q, far * short, -wide, 20, 66, 2.1, from), () => serpent(g, q, far * short, wide, 4, 66, 4.2, from)];
+    side[0](); serpent(g, q, far, 0, 26, Math.round(80 + 40 * grow), 0, from); side[1]();
   }
   function hydraCast(c, m, mine, W) {
     HYDRAS.push({ x: Math.round(c.x), y: Math.round(c.y), a: c.a, m, mine, t: 0, done: new Set(), bit: 0 });
@@ -231,8 +233,8 @@
     const m = p.move, t = p.t, { R, hand } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu);
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
     for (let i = 0; i < 46; i++) { const a = rnd(i * 2.3) * 6.283 + t * 3, u = (t * 1.8 + rnd(i * 7.7)) % 1, d = 14 + rnd(i * 5.1) * 26 * k; if (rnd(i * 8.9) < k) dot(g, i % 7 === 0 ? C.g : i % 2 ? C.m : C.l, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .45 - u * 26 * k, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
-    // two necks rise behind the shoulders
-    for (const side of [-1, 1]) { const pts = [], h = 62 * k; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (6 + 26 * f * k) + Math.sin(f * 5 + t * 12) * 4, p.y - 14 - h * f, 3 + 3 * f]); } neck(g, pts, t, 0); if (k > .35) { const [hx, hy] = pts[5]; head(g, hx, hy, Math.atan2(Math.sin(p.face), Math.cos(p.face)), k > .8 ? 2 : 1, 66); } }
+    // two necks rise wide of the shoulders, their heads looking out so the pirate stays in plain sight
+    for (const side of [-1, 1]) { const pts = [], h = 74 * k; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (10 + 46 * Math.sin(f * 1.57) * k) + Math.sin(f * 5 + t * 12) * 3, p.y - 10 - h * f, 3 + 3 * f]); } neck(g, pts, t, 0); if (k > .35) { const [hx, hy] = pts[5]; head(g, hx + side * 6, hy, side < 0 ? Math.PI : 0, k > .8 ? 2 : 1, 54); } }
     if (!window.PX.stand(g, R, X, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X - 24, y: Y - 61 });
     for (const h of [hand.l, hand.r]) { const [x, y] = at(h); glove(g, x, y, t, 5, Math.round(k * 4)); }
     return true;
