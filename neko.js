@@ -183,12 +183,13 @@ window.NEKO = (() => {
     if (k < .18) glint(g, x, y - 10 * S, Math.round(30 * S * (1 - k * 3)), '#ffe27a'); }
 
   // the pounce: power drawn in while crouched, the ground bursting where it took off, the air torn into lines behind, and both claws coming down at once
-  const FROM = { x: 0, y: 0 };
-  function pounceFx(g, st, R, S, pal, huge) { const { t, wu, x } = st, ph = (x && x[0]) || 0, T = (x && x[1]) || 0, c = Math.cos(st.a), s = Math.sin(st.a), Z = S * (huge ? 1.2 : 1), cx = R.X, cy = R.Y - 16 * S;
-    if (t < wu) { FROM.x = R.X; FROM.y = R.Y; const k = t / wu;
+  const TOOK = new WeakMap(); // where each pirate left the ground
+  function pounceFx(g, st, R, S, pal, huge) { const { t, wu, x } = st, ph = (x && x[0]) || 0, T = (x && x[1]) || 0, c = Math.cos(st.a), s = Math.sin(st.a), Z = S * (huge ? 1.2 : 1), cx = R.X, cy = R.Y - 16 * S, who = st.who || TOOK;
+    if (t < wu) { TOOK.set(who, { x: R.X, y: R.Y }); const k = t / wu;
       for (let i = 0; i < 16; i++) { const q = (k * 2.6 + rnd(i)) % 1, b = i / 16 * PI * 2 + rnd(i + 5), d = (58 - q * 46) * Z, len = (8 + 14 * k) * Z; for (let j = 0; j < len; j += 2) dot(g, cx + Math.cos(b) * (d + j), cy + Math.sin(b) * (d + j) * .7, j < len * .35 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a', j < len * .5 ? 4 : 2); }
       for (let j = 0; j < 2; j++) { const q = (k * 2 + j * .5) % 1, r = (52 - q * 28) * Z, n = Math.ceil(r * 3); for (let i = 0; i < n; i++) { const b = i / n * PI * 2; if (Math.sin(b) < 0 && r < 40 * Z) continue; dot(g, R.X + Math.cos(b) * r, R.Y + Math.sin(b) * r * .45, q > .6 ? '#ffffff' : pal[1], q > .4 ? 4 : 2); } }
       if (k > .72) glint(g, R.X + c * 12 * S, R.Y - 22 * S, Math.round(18 * Math.sin((k - .72) / .28 * PI)) , pal[2]); return; }
+    const FROM = TOOK.get(who) || { x: R.X, y: R.Y };
     const since = ph === 0 ? t - wu : t - T + Math.max(.12, T - wu);
     if (since < .34) boom(g, { X: FROM.x - c * 30 * Z, Y: FROM.y - s * 22 * Z }, st.a, since / .34, pal, Z);
     const gone = Math.hypot(R.X - FROM.x, R.Y - FROM.y), fade = ph === 0 ? 1 : 1 - (t - T) / .16;
