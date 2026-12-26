@@ -18,8 +18,8 @@ def heads(who):
             '.kDblllllbDk.',
             '.kDcclllccDk.',
             '..kwElllEwk..',
-            '..kllqrqllk..',
-            '..kmlllllmk..']
+            '..klllmlllk..',
+            '..kmlqrqlmk..']
         return (8, -3), art, K
     K.update(D=hx('#5c1240'), H=hx('#b8243e'), L=hx('#ee4a50'), G=hx('#ff9a72'), c=hx('#2a0c18'), E=hx('#14905c'), r=hx('#c83058'), q=hx('#e8788c'), p=hx('#ff9c90'))
     art = [ # x = 6..18, y = -2..8
