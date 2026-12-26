@@ -232,6 +232,14 @@
       else if (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1)) { g.fillStyle = INK; g.fillRect(i * 2, j * 2, 2, 2); }
     }
   }
+  // the arm is mochi where it leaves the shoulder and turns into Haki on the way to the hand: top, hard edge, side and underside, in five steps from one to the other
+  const FADE = (() => {
+    const from = [TONE[0], '#ffffff', TONE[1], TONE[2]], to = [HAKI[0], '#c9b8e8', HAKI[1], HAKI[2]], mix = (a, b, k) => '#' + [1, 3, 5].map((n) => Math.round(parseInt(a.slice(n, n + 2), 16) * (1 - k) + parseInt(b.slice(n, n + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+    return [0, .25, .5, .75, 1].map((k) => from.map((c, i) => mix(c, to[i], k)));
+  })();
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  // the step of the fade at a share of the way along the arm, the seams between steps broken up cell by cell (i, j)
+  const fade = (share, i, j) => Math.max(0, Math.min(4, Math.floor((share - .1) / .55 * 4 + (BAYER[(i & 3) + (j & 3) * 4] + .5) / 16)));
   // the arm once it has set: ONE square block stretched from the shoulder to the hand, with its top lit and its underside in shade
   function stretched(g, sx, sy, ex, ey, r) {
     const dx = ex - sx, dy = ey - sy, len = Math.hypot(dx, dy) || 1, c = dx / len, s = dy / len, up = c >= 0 ? 1 : -1, d = even(r * .7);
@@ -239,14 +247,14 @@
     // the near end is the block's face; behind it, the long top edge and the far end stand d pixels back (up, or aside when it points up or down)
     const flat = Math.abs(c) >= Math.abs(s), inside = (px, py) => { const [u, v] = at(px, py); return u >= -2 && u <= len && v >= -r - d && v <= r; };
     slab(g, Math.min(sx, ex) - r - d, Math.min(sy, ey) - r - d, Math.max(sx, ex) + r + d, Math.max(sy, ey) + r + d, inside, (px, py) => {
-      const [u, v] = at(px, py);
-      if (v < -r) return !inside(px, py - 4) && flat ? '#c9b8e8' : HAKI[0]; // the top face
-      if (v < -r + 2) return '#c9b8e8'; // the hard edge between the top and the side
-      if (u > len - 3) return HAKI[2];
-      return v > r * .45 ? HAKI[2] : HAKI[1];
+      const [u, v] = at(px, py), P = FADE[fade(u / len, px >> 1, py >> 1)];
+      if (v < -r) return !inside(px, py - 4) && flat ? P[1] : P[0]; // the top face
+      if (v < -r + 2) return P[1]; // the hard edge between the top and the side
+      if (u > len - 3) return P[3];
+      return v > r * .45 ? P[3] : P[2];
     });
     // heat in one long seam
-    g.fillStyle = '#ff7a1a'; for (let u = 14; u < len - 10; u += 14) g.fillRect(even(sx + c * u + s * up * -r * .5), even(sy + s * u + c * up * r * .5), 6, 2);
+    g.fillStyle = '#ff7a1a'; for (let u = Math.max(14, len * .55); u < len - 10; u += 14) g.fillRect(even(sx + c * u + s * up * -r * .5), even(sy + s * u + c * up * r * .5), 6, 2);
   }
   // the same arm while it whips: the one block bent along a curve (bx, by pulls it), the heat in its seam running toward the hand
   function whip(g, sx, sy, bx, by, ex, ey, r, t) {
@@ -268,9 +276,9 @@
     for (let j = 0; j < H; j++) for (let c = 0; c < W; c++) {
       let col = null;
       if (has(c, j)) {
-        const k = j * W + c, v = V[k];
-        col = v < -r ? (v < -r - d + 2 ? '#c9b8e8' : HAKI[0]) : v < -r + 2 ? '#c9b8e8' : v > r * .45 ? HAKI[2] : HAKI[1];
-        if (Math.abs(v + r * .4) < 1.3 && ((U[k] - t * 260) % 18 + 18) % 18 < 7 && U[k] > 8 && U[k] < len - 6) col = '#ff7a1a';
+        const k = j * W + c, v = V[k], P = FADE[fade(U[k] / len, c + I, j + J)];
+        col = v < -r ? (v < -r - d + 2 ? P[1] : P[0]) : v < -r + 2 ? P[1] : v > r * .45 ? P[3] : P[2];
+        if (Math.abs(v + r * .4) < 1.3 && ((U[k] - t * 260) % 18 + 18) % 18 < 7 && U[k] > len * .55 && U[k] < len - 6) col = '#ff7a1a';
       } else if (has(c - 1, j) || has(c + 1, j) || has(c, j - 1) || has(c, j + 1)) col = INK;
       if (col) { g.fillStyle = col; g.fillRect((c + I) * 2, (j + J) * 2, 2, 2); }
     }
