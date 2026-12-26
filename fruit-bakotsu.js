@@ -936,7 +936,7 @@
   const ease = (u) => 1 - (1 - clamp(u, 0, 1)) ** 3;
   // how high the horse is, and how far the world stands open, at t seconds after the leap
   const height = (t) => (t < 0 ? 0 : t < SPLIT.rise ? SPLIT.high * ease(t / SPLIT.rise) : t < LAND - SPLIT.fall ? SPLIT.high + sin((t - SPLIT.rise) * 3) * 4 : SPLIT.high * (1 - clamp((t - LAND + SPLIT.fall) / SPLIT.fall, 0, 1) ** 2));
-  const gape = (t) => (t < SWING || t >= LAND ? 0 : t < LAND - SPLIT.fall ? 30 * ease((t - SWING) / .09) + 10 * (t - SWING) / SPLIT.apart : 40 * (1 - clamp((t - LAND + SPLIT.fall) / SPLIT.fall, 0, 1) ** 3));
+  const gape = (t) => (t < SWING || t >= LAND ? 0 : t < LAND - SPLIT.fall ? 9 * ease((t - SWING) / .09) + 3 * (t - SWING) / SPLIT.apart : 12 * (1 - clamp((t - LAND + SPLIT.fall) / SPLIT.fall, 0, 1) ** 3));
   // the storm's cuts: the same on every screen, from their number and where the rider came down
   function stormCut(R, k) { const x = R.x + (rnd(k * 3 + 1) - .5) * 540, y = R.y - 20 + (rnd(k * 5 + 2) - .5) * 270, a = rnd(k * 7 + 3) * PI, L = 70 + rnd(k * 11 + 4) * 230; return [x - cos(a) * L, y - sin(a) * L, x + cos(a) * L, y + sin(a) * L]; }
   function sundering(p, m, s, o, now, W) {
@@ -1007,15 +1007,15 @@
     for (const [p, R] of SPLITS) {
       const t = p.t - R.m.wu; if (t >= SWING && !R.swung) R.swung = now;
       // the parting goes by the clock, so it flies open even while the blow holds everything still
-      const gap = t >= SWING && t < LAND - SPLIT.fall ? 30 * ease((now - R.swung) / 120) + 10 * (t - SWING) / SPLIT.apart : gape(t); if (gap < 1 || hypot(R.cx - W.player.x, R.cy - W.player.y) > 700) continue;
+      const gap = t >= SWING && t < LAND - SPLIT.fall ? 9 * ease((now - R.swung) / 120) + 3 * (t - SWING) / SPLIT.apart : gape(t); if (gap < 1 || hypot(R.cx - W.player.x, R.cy - W.player.y) > 700) continue;
       const m = g.getTransform(), C = g.canvas; if (!SHEET) SHEET = document.createElement('canvas');
       if (SHEET.width !== C.width || SHEET.height !== C.height) { SHEET.width = C.width; SHEET.height = C.height; }
       const S = SHEET.getContext('2d'); S.clearRect(0, 0, C.width, C.height); S.drawImage(C, 0, 0);
       const c = cos(R.ang), sn = sin(R.ang), nx = -sn, ny = c, [cx, cy] = W.camera(), seed = floor(now / 40);
       g.fillStyle = '#0a0812'; g.fillRect(cx - 40, cy - 40, 720, 440);
       // inside the gap: nothing but one clean line of light
-      needle(g, R.cx - c * 520, R.cy - sn * 520, R.cx + c * 520, R.cy + sn * 520, gap * .24, FIRE[2]); needle(g, R.cx - c * 460, R.cy - sn * 460, R.cx + c * 460, R.cy + sn * 460, gap * .1, FIRE[0]);
-      const scale = m.a, slide = min(1, gap / 46) * 30;
+      needle(g, R.cx - c * 520, R.cy - sn * 520, R.cx + c * 520, R.cy + sn * 520, gap * .5, FIRE[2]); needle(g, R.cx - c * 460, R.cy - sn * 460, R.cx + c * 460, R.cy + sn * 460, gap * .22, FIRE[0]);
+      const scale = m.a, slide = min(1, gap / 10) * 14;
       const px = m.a * R.cx + m.c * R.cy + m.e, py = m.b * R.cx + m.d * R.cy + m.f, far = 3 * (C.width + C.height);
       for (const side of [-1, 1]) {
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1024,13 +1024,13 @@
         g.drawImage(SHEET, 0, 0); g.restore();
         // a clean bright edge on each half
         const ex = R.cx + (nx * gap + c * slide) * side, ey = R.cy + (ny * gap + sn * slide) * side;
-        needle(g, ex - c * 560, ey - sn * 560, ex + c * 560, ey + sn * 560, 5, FIRE[0]);
+        needle(g, ex - c * 560, ey - sn * 560, ex + c * 560, ey + sn * 560, 3, FIRE[0]);
       }
       // the swing itself, one arc the size of the screen, over both halves
       const q = (now - R.swung) / 300;
       if (q < 1) {
         const k = cos(R.a) < 0 ? -1 : 1, thin = 1 - clamp((q - .45) / .55, 0, 1), to = min(1, .35 + q * 4), x = R.x, cy2 = R.y - height(t) - 20;
-        for (const [Rr, T, col] of [[190, 46, FIRE[2]], [186, 28, FIRE[0]]]) {
+        for (const [Rr, T, col] of [[190, 24, FIRE[2]], [187, 12, FIRE[0]]]) {
           const out = [], inn = [];
           for (let i = 0; i <= 22; i++) { const u = i / 22 * to, b = -2.3 + u * 3.6, w = T * thin * sin(PI * clamp(i / 22, .02, .98)); out.push([x + k * cos(b) * Rr, cy2 + sin(b) * Rr * .8]); inn.push([x + k * cos(b) * (Rr - w), cy2 + sin(b) * (Rr - w) * .8]); }
           poly(g, out.concat(inn.reverse()), col);
