@@ -35,8 +35,8 @@
   const dot = (g, c, x, y, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(even(x), even(y), w, h); };
   const rnd = (s) => { const v = Math.sin(s * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
   // a set of 2x2 cells ('x,y' -> colour) with the outline round it
-  function inked(g, cells) {
-    for (const [x, y] of cells.values()) for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!cells.has(x + a + ',' + (y + b))) dot(g, C.k, x + a, y + b);
+  function inked(g, cells, line = C.k) {
+    for (const [x, y] of cells.values()) for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!cells.has(x + a + ',' + (y + b))) dot(g, line, x + a, y + b);
     for (const [x, y, c] of cells.values()) dot(g, c, x, y);
   }
   // a drop or lump of venom, r pixels round, lit from above
@@ -86,7 +86,7 @@
   // ---------- what stays for a moment after a blow: seen by everybody ----------
   const FX = [];
   const add = (q) => { if (FX.some((o) => o.kind === q.kind && o.x === q.x && o.y === q.y && q.t0 - o.t0 < 200)) return false; FX.push(q); if (FX.length > 40) FX.shift(); return true; };
-  const LIFE = { hit: 420, pool: 1600, trail: 2200 };
+  const LIFE = { hit: 420, pool: 1600, trail: 2200, crest: 380 };
   // where a blow lands: a burst of venom, drops that fall
   function splat(g, q, k) {
     const s = 1 + q.n * .22;
@@ -94,12 +94,12 @@
     for (let i = 0; i < 12 + q.n * 3; i++) { const a = rnd(q.y + i * 3.1) * 6.283, v = (10 + rnd(i * 5.3) * 26) * s, x = q.x + Math.cos(a) * v * k, y = q.y + Math.sin(a) * v * k * .6 - 30 * k + 60 * k * k; if (k > .75 && i % 2) continue; dot(g, i % 4 === 0 ? C.g : i % 2 ? C.l : C.m, x, y, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
   }
   // and the stain it leaves on the ground, with bubbles that rise from it
-  function pool(g, q, k) {
+  function pool(g, q, k, C_ = C) {
     const R = (9 + q.n * 3) * Math.min(1, .4 + k * 4), fade = Math.min(1, (1 - k) * 2.5), was = g.globalAlpha;
     g.globalAlpha = was * .75 * fade;
-    for (let y = -R; y <= R; y += 2) for (let x = -R * 1.5; x <= R * 1.5; x += 2) { const d = Math.hypot(x / 1.5, y) / R + (rnd(Math.floor(x / 4) * 3.1 + Math.floor(y / 4) * 7.7 + q.x) - .5) * .4; if (d < 1) dot(g, d > .72 ? C.d : rnd(x * 2.3 + y) > .9 ? C.l : C.m, q.x + x, q.y + y * .55); }
+    for (let y = -R; y <= R; y += 2) for (let x = -R * 1.5; x <= R * 1.5; x += 2) { const d = Math.hypot(x / 1.5, y) / R + (rnd(Math.floor(x / 4) * 3.1 + Math.floor(y / 4) * 7.7 + q.x) - .5) * .4; if (d < 1) dot(g, d > .72 ? C_.d : rnd(x * 2.3 + y) > .9 ? C_.l : C_.m, q.x + x, q.y + y * .55); }
     g.globalAlpha = was * fade;
-    for (let i = 0; i < 4; i++) { const u = (k * 3 + rnd(q.x + i)) % 1; if (u < .7) dot(g, i % 2 ? C.g : C.l, q.x + (rnd(q.y + i * 5) - .5) * R * 2, q.y - u * 8, u < .4 ? 4 : 2, u < .4 ? 4 : 2); }
+    for (let i = 0; i < 4; i++) { const u = (k * 3 + rnd(q.x + i)) % 1; if (u < .7) dot(g, i % 2 ? C_.g : C_.l, q.x + (rnd(q.y + i * 5) - .5) * R * 2, q.y - u * 8, u < .4 ? 4 : 2, u < .4 ? 4 : 2); }
     g.globalAlpha = was;
   }
   // poisoned: bubbles and drops that run off the body, a sick tint at the feet
@@ -137,77 +137,117 @@
   }
 // ---------- Hydra ----------
   const HYDRAS = [], HEADS = new Map();
-  const PAL = [C.k, C.d, C.m, C.l, C.w, C.g, C.G];
+  // the Hydra is liquid venom, drawn from Nick's examples: a glossy blue-violet, a darker rim inside, a near-black violet line round it
+  const H = { k: '#1b0060', d: '#3f10c8', m: '#7b3dff', l: '#a97eff', w: '#eee4ff', g: '#eee4ff' };
+  const PAL = [H.k, H.d, H.m, H.l, H.w];
   const RGB = PAL.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
   // a dragon's head, painted once for each way it points and each gape of its jaws, one canvas pixel to one art pixel
   function headArt(turn, gape, big) {
     const key = turn + ',' + gape + ',' + big; let c = HEADS.get(key); if (c) return c;
-    const S = 96, a = turn / 48 * Math.PI * 2; c = document.createElement('canvas'); c.width = c.height = S;
+    const S = 112, a = turn / 48 * Math.PI * 2; c = document.createElement('canvas'); c.width = c.height = S;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.translate(S / 2, S / 2); g.rotate(a); if (Math.cos(a) < -.01) g.scale(1, -1); g.scale(big / 100, big / 100);
     const poly = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
-    const open = [.08, .38, .68][gape];
-    // the horns and the frill behind the skull
-    poly(C.d, [[-2, -6], [-20, -20], [-6, -13], [-15, -28], [4, -11]]); poly(C.d, [[-2, 6], [-18, 14], [-6, 12], [-12, 21], [4, 9]]);
-    // the mouth seen inside
-    poly(C.k, [[0, 0], [30, -2], [28 * Math.cos(open), 28 * Math.sin(open) + 3], [0, 8]]);
-    // the lower jaw, swung open
-    g.save(); g.translate(2, 3); g.rotate(open);
-    poly(C.d, [[-3, -1], [24, 1], [27, 4], [18, 9], [6, 10], [-4, 7]]); poly(C.m, [[0, 1], [23, 2], [24, 4], [8, 4]]);
-    for (let x = 7; x < 24; x += 5) poly(C.w, [[x, 1], [x + 3, 1], [x + 2, -4]]);
-    poly(C.g, [[6, -1], [20, -2], [26, -5], [22, 0], [8, 1]]); // the tongue
+    const stroke = (col, w, pts) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+    const open = [.1, .55, .95][gape];
+    // the crest swept back off the skull
+    for (const [mid, tip] of [[[-10, -18], [-24, -21]], [[-15, -9], [-30, -7]], [[-13, 4], [-24, 10]]]) { poly(H.m, [[4, -9], mid, tip, [mid[0] + 8, mid[1] + 8], [-2, 5]]); stroke(H.l, 1.6, [[2, -8], mid, tip]); }
+    poly(H.k, [[0, 0], [30 * Math.cos(open * .45), -30 * Math.sin(open * .45)], [28 * Math.cos(open * .8), 28 * Math.sin(open * .8) + 3], [0, 8]]); // inside the mouth
+    // the lower jaw: a long bar with a comb of round fangs
+    g.save(); g.translate(1, 4); g.rotate(open * .8);
+    for (let x = 12; x < 34; x += 6) stroke(H.l, 3.4, [[x, 3], [x + 2.5, -5 - (x > 26 ? 3 : 0)]]);
+    poly(H.m, [[-5, -2], [32, 1], [35, 4], [30, 8], [6, 10], [-6, 7]]); stroke(H.l, 1.6, [[2, 2], [30, 3]]);
     g.restore();
-    // the upper skull
-    g.save(); g.rotate(-open * .35);
-    poly(C.m, [[-6, -9], [4, -14], [13, -13], [18, -9], [30, -7], [34, -3], [32, 2], [14, 2], [4, 4], [-6, 6]]);
-    poly(C.l, [[-4, -9], [4, -13], [12, -12], [17, -8], [29, -6], [31, -4], [16, -5], [6, -8]]);
-    poly(C.d, [[-6, 0], [14, -1], [31, 0], [32, 2], [14, 3], [-6, 6]]);
-    for (let x = 12; x < 31; x += 5) poly(C.w, [[x, 2], [x + 3.4, 2], [x + 2, 8]]); poly(C.w, [[28, 2], [33, 2], [32, 11]]); // fangs
-    poly(C.k, [[6, -10], [17, -8], [14, -3], [7, -5]]); poly(C.g, [[8, -8], [15, -7], [13, -4], [9, -5]]); // the eye
-    poly(C.k, [[29, -5], [32, -4], [30, -2]]); // the nostril
+    // the upper skull and its comb
+    g.save(); g.rotate(-open * .45);
+    for (let x = 14; x < 38; x += 6) stroke(H.l, 3.4, [[x, -3], [x + 2.5, 5 + (x > 30 ? 4 : 0)]]);
+    poly(H.m, [[-8, -7], [-2, -13], [9, -14], [18, -10], [36, -10], [41, -6], [39, -2], [14, -1], [6, 3], [-8, 8]]);
+    stroke(H.l, 2.6, [[-2, -10], [9, -11], [18, -7.5], [36, -7.5]]);
+    poly(H.k, [[5, -9], [16, -7], [12, -3], [6, -5]]); poly(H.w, [[7, -7.5], [14.5, -6.5], [11.5, -4.5]]); // the eye
     g.restore();
-    // hard pixels, and the outline round them
+    // hard pixels, a dark rim just inside the edge, and the line round them
     const img = g.getImageData(0, 0, S, S), d = img.data, on = new Uint8Array(S * S);
-    for (let i = 0; i < S * S; i++) { if (d[i * 4 + 3] < 120) { d[i * 4 + 3] = 0; continue; } on[i] = 1; let best = 0, far = 1e9; RGB.forEach((q, n) => { const e = (d[i * 4] - q[0]) ** 2 + (d[i * 4 + 1] - q[1]) ** 2 + (d[i * 4 + 2] - q[2]) ** 2; if (e < far) { far = e; best = n; } }); [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[best]; d[i * 4 + 3] = 255; }
-    for (let i = 0; i < S * S; i++) if (!on[i] && (on[i - 1] || on[i + 1] || on[i - S] || on[i + S])) { [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[0]; d[i * 4 + 3] = 255; }
+    for (let i = 0; i < S * S; i++) { if (d[i * 4 + 3] < 120) { d[i * 4 + 3] = 0; continue; } on[i] = 1; let best = 0, far = 1e9; RGB.forEach((q, n) => { const e = (d[i * 4] - q[0]) ** 2 + (d[i * 4 + 1] - q[1]) ** 2 + (d[i * 4 + 2] - q[2]) ** 2; if (e < far) { far = e; best = n; } }); [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[best]; d[i * 4 + 3] = 255; on[i] = 1 + best; }
+    for (let i = 0; i < S * S; i++) {
+      const by = on[i - 1] && on[i + 1] && on[i - S] && on[i + S];
+      if (on[i] === 3 && !by) [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[1];
+      if (!on[i] && (on[i - 1] || on[i + 1] || on[i - S] || on[i + S])) { [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = RGB[0]; d[i * 4 + 3] = 255; }
+    }
     g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0); HEADS.set(key, c); return c;
   }
   function head(g, x, y, a, gape, big = 100) { const c = headArt(((Math.round(a / (Math.PI * 2) * 48) % 48) + 48) % 48, gape, big); g.drawImage(c, even(x) - c.width, even(y) - c.height, c.width * 2, c.height * 2); }
-  // a neck of venom through these points [x, y, half]: thick at the root or at the head as they say, lit from above, with spines
+  // cells of liquid venom -> glossy: a dark rim, a bright streak up and to the left, the line round it
+  function gloss(g, set) {
+    const has = (x, y) => set.has(x + ',' + y), cells = new Map();
+    for (const [key, [x, y]] of set) cells.set(key, [x, y, !(has(x - 2, y) && has(x + 2, y) && has(x, y - 2) && has(x, y + 2)) ? H.d : !has(x - 6, y - 6) ? H.l : !has(x + 6, y + 6) ? H.d : H.m]);
+    inked(g, cells, H.k);
+  }
+  const fill = (set, x, y, r) => { for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) { if (dx * dx + dy * dy > r * r + 2) continue; const X = even(x + dx), Y = even(y + dy); set.set(X + ',' + Y, [X, Y]); } };
+  // a neck of venom through these points [x, y, half]: lumps flow up it, curled fins stand along its back and drops fall from it
   function neck(g, pts, t, gone) {
-    const cells = new Map();
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay, ar] = pts[i - 1], [bx, by, br] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 4));
-      for (let j = 0; j <= n; j++) {
-        const f = j / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, r = ar + (br - ar) * f;
-        if (gone && rnd(i * 17 + j * 5) < gone * 1.2) continue;
-        for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) { if (dx * dx + dy * dy > r * r + 2) continue; const X = even(x + dx), Y = even(y + dy + gone * gone * 26), lit = (dy + dx * .4) / r, col = lit < -.55 ? C.l : lit > .5 ? C.d : ((i + j) % 5 === 0 && lit > 0) ? C.d : C.m; const key = X + ',' + Y, old = cells.get(key); if (!old || col !== C.d) cells.set(key, [X, Y, col]); }
-      }
+    const set = new Map(), shine = []; let run = 0;
+    if (gone) { // it comes apart into drops that sag, fall and shrink
+      for (let i = 0; i < pts.length; i++) { const [x, y, r] = pts[i], R = even(r * (1.15 - gone)); if (R >= 2) fill(set, x + (rnd(i * 3.3) - .5) * 14 * gone, y + gone * gone * (14 + rnd(i * 5.7) * 34), R); if (gone < .7) fill(set, x + (rnd(i * 9.1) - .5) * 20, y + gone * (20 + rnd(i) * 30), 2); }
+      gloss(g, set); return;
     }
-    inked(g, cells);
-    if (!gone) for (let i = 1; i < pts.length - 1; i += 2) { const [x, y, r] = pts[i]; dot(g, C.k, x - 2, y - r - 6, 6, 6); dot(g, C.l, x, y - r - 4, 2, 4); }
-    for (let i = 1; i < pts.length; i += 2) { const [x, y, r] = pts[i], u = (t * 1.6 + rnd(i * 3.7)) % 1; dot(g, i % 4 === 1 ? C.g : C.m, x + (rnd(i) - .5) * r, y + r + u * 20, u < .5 ? 4 : 2, 4); }
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay, ar] = pts[i - 1], [bx, by, br] = pts[i], len = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(1, Math.ceil(len / 3)), tx = (bx - ax) / len, ty = (by - ay) / len, up = tx >= 0 ? 1 : -1;
+      for (let j = 0; j <= n; j++) {
+        const f = j / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, r = (ar + (br - ar) * f) * (1 + .2 * Math.sin((run + len * f) * .3 - t * 18));
+        fill(set, x, y, r); if (j === 0 && i % 2 === 0) shine.push([x - r * .35, y - r * .45]);
+      }
+      if (i % 3 === 1) { const r = br, nx = ty * up, ny = -tx * up; for (let v = 0; v <= r + 5; v += 2) fill(set, bx + nx * (r + v * .8) - tx * v * v * .09, by + ny * (r + v * .8) - ty * v * v * .09, Math.max(1, 4 - v / 3)); }
+      run += len;
+    }
+    gloss(g, set);
+    for (const [x, y] of shine) { dot(g, H.w, x, y, 4, 2); dot(g, H.w, x - 2, y + 2, 2, 2); }
+    for (let i = 1; i < pts.length; i += 2) { const [x, y, r] = pts[i], u = (t * 1.6 + rnd(i * 3.7)) % 1, X = x + (rnd(i) - .5) * r, Y = y + r + u * 22; dot(g, H.k, X - 2, Y - 2, 6, u < .5 ? 8 : 6); dot(g, H.m, X, Y, 2, u < .5 ? 4 : 2); }
+  }
+  // a glossy ball of venom sitting in its own ring
+  function bulb(g, x, y, r, floor, t) {
+    if (r < 3) return;
+    const ring = new Map(); for (let a = 0; a < 6.3; a += .08) fill(ring, x + Math.cos(a) * r * 1.15, floor + Math.sin(a) * r * .34, 3); gloss(g, ring);
+    const set = new Map(); fill(set, x, y + Math.sin(t * 16) * 2, r); gloss(g, set);
+    for (let a = 3.5; a < 4.7; a += .09) dot(g, H.w, x + Math.cos(a) * (r - 7), y + Math.sin(a) * (r - 7), 4, 2);
+    dot(g, H.w, x + r * .4, y + r * .35, 4, 4);
+  }
+  // the splash of a bite: two curled waves of venom with round fingers
+  function crest(g, q, k) {
+    if (k >= 1) return;
+    for (const side of [-1, 1]) {
+      const set = new Map(), R = 16 + 34 * Math.sqrt(k), thick = 7 * (1 - k) + 1;
+      for (let u = 0; u <= 1; u += .03) { const a = q.a + side * (.25 + u * 1.7); fill(set, q.x + Math.cos(a) * R, q.y + Math.sin(a) * R * .85, thick * Math.sin(.4 + u * 2.3)); }
+      for (let i = 0; i < 5; i++) { const a = q.a + side * (.4 + i * .34), len = (12 + rnd(i + side) * 10) * Math.min(1, k * 3); for (let v = 0; v <= len; v += 2) { const b = a + side * v * .012; fill(set, q.x + Math.cos(b) * (R + v), q.y + Math.sin(b) * (R + v) * .85 + k * k * v * 1.4, (v > len - 3 ? 4 : 2) * (1 - k * .6)); } }
+      gloss(g, set);
+    }
   }
   // how far the lunge has come (0..1) at this age in seconds
   const reachAt = (t) => { const k = Math.min(1, Math.max(0, (t - .06) / Z.lunge)); return 1 - (1 - k) * (1 - k); };
-  // one neck and its head, from just ahead of the pirate to `far` pixels out, swung `off` to one side and `lift` above the ground
-  function serpent(g, q, far, off, lift, big, phase, from) {
+  // one neck and its head, from the pirate's back to `far` pixels out, swung `off` to one side and `lift` above the ground
+  function serpent(q, far, off, lift, big, phase, from) {
     const c = Math.cos(q.a), s = Math.sin(q.a), px = -s, py = c, t = q.t, gone = Math.max(0, (t - Z.melt) / .4);
-    if (gone >= 1) return;
-    const len = from + far, pts = [], N = Math.max(3, Math.round(len / 16));
+    if (gone >= 1) return null;
+    const len = from + far, pts = [], N = Math.max(4, Math.round(len / 18));
     for (let i = 0; i <= N; i++) {
-      const f = i / N, along = from + far * f, wave = Math.sin(f * 7 - t * 16 + phase) * 9 * Math.sin(f * Math.PI), side = off * Math.sin(f * Math.PI * .5) + wave;
-      pts.push([q.x + c * along + px * side, q.y + s * along + py * side * .7 - 22 - lift * Math.sin(f * Math.PI * .8), (5 + f * 6) * big / 100]);
+      const f = i / N, along = -6 + (len + 6) * f, wave = Math.sin(f * 7 - t * 16 + phase) * 10 * Math.sin(f * Math.PI), side = off * Math.sin(f * Math.PI * .5) + wave;
+      pts.push([q.x + c * along + px * side, q.y + s * along + py * side * .7 - 30 + 8 * f - lift * Math.sin(f * Math.PI * .8), (6 + f * 5) * big / 100]);
     }
-    neck(g, pts, t, gone);
-    if (gone < .6) { const [hx, hy] = pts[N], [bx, by] = pts[N - 1], aim = Math.atan2(hy - by, hx - bx) * .35 + q.a * .65 + Math.atan2(Math.sin(Math.atan2(hy - by, hx - bx) - q.a), 1) * .1, a = Math.cos(q.a - aim) > .5 ? aim : q.a, gape = t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2; head(g, hx, hy + gone * gone * 26, a, gape, big); }
+    const [hx, hy] = pts[N], [bx, by] = pts[N - 1], turn = Math.atan2(hy - by, hx - bx), a = Math.cos(q.a - turn) > .8 ? turn : q.a;
+    return { pts, t, gone, big, a, x: hx, y: hy, gape: t > Z.lunge + .06 && t < Z.lunge + .06 + Z.bite + .12 ? 0 : t < .1 ? 1 : 2 };
   }
-  function dragon(g, q) {
+  function shape(q) {
     const k = reachAt(q.t), far = Z.far * k, grow = Math.min(1, q.t / .14);
     // they burst out ahead of the pirate, never on their face; up and down the screen the three fan wider and stagger, or they pile into one
     const up = Math.abs(Math.sin(q.a)), from = 44 - 30 * k, wide = 34 + 34 * up, short = .72 - .2 * up;
-    const side = [() => serpent(g, q, far * short, -wide, 20, 66, 2.1, from), () => serpent(g, q, far * short, wide, 4, 66, 4.2, from)];
-    side[0](); serpent(g, q, far, 0, 26, Math.round(80 + 40 * grow), 0, from); side[1]();
+    return [serpent(q, far * short, -wide, 20, 66, 2.1, from), serpent(q, far, 0, 26, Math.round(80 + 40 * grow), 0, from), serpent(q, far * short, wide, 4, 66, 4.2, from)].filter(Boolean);
+  }
+  // the necks and the ball they grow from go behind the pirate, the heads in front
+  function necks(g, q) { if (q.t < Z.melt) bulb(g, q.x - Math.cos(q.a) * 8, q.y - 28 - Math.sin(q.a) * 6, 26 - 12 * reachAt(q.t), q.y + 2, q.t); for (const n of shape(q)) neck(g, n.pts, n.t, n.gone); }
+  function heads(g, q) {
+    for (const n of shape(q)) {
+      if (n.gone < .35) head(g, n.x, n.y + n.gone * n.gone * 30, n.a, n.gape, n.big);
+      else { const set = new Map(); for (let i = 0; i < 6; i++) fill(set, n.x + (rnd(i * 2.7) - .5) * 44 * n.big / 100, n.y + (rnd(i * 4.9) - .5) * 30 * n.big / 100 + n.gone * n.gone * (16 + rnd(i) * 30), even(8 * (1 - n.gone)) + 2); gloss(g, set); }
+    }
   }
   function hydraCast(c, m, mine, W) {
     HYDRAS.push({ x: Math.round(c.x), y: Math.round(c.y), a: c.a, m, mine, t: 0, done: new Set(), bit: 0 });
@@ -222,19 +262,20 @@
         if (q.done.has(t) || along < -4 || along - t.r > far + 20 || off > Z.wide + t.r + along * .06 || !W.clear(q.x, q.y, t.x, t.y)) continue;
         q.done.add(t); W.damage(t, { ...q.m, m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_hydra', hydra: 1, stag: q.m.stag, knock: 26 }, q.a);
       }
-      if (!q.bit && q.t > Z.lunge + .06) { q.bit = 1; const x = Math.round(q.x + c * (Z.far + 30)), y = Math.round(q.y + s * (Z.far + 30) - 22), t0 = performance.now(); add({ kind: 'hit', x, y, n: 3, t0 }); add({ kind: 'pool', x, y: y + 24, n: 5, t0 }); if (near(q, W)) { W.shake(6); W.noise(.2, .2, 1800); W.tone(80, .25, 'square', .09, -30); } }
+      if (!q.bit && q.t > Z.lunge + .06) { q.bit = 1; const x = Math.round(q.x + c * (Z.far + 30)), y = Math.round(q.y + s * (Z.far + 30) - 22), t0 = performance.now(); add({ kind: 'crest', x, y, a: q.a, t0 }); add({ kind: 'hit', x, y, n: 3, t0 }); add({ kind: 'pool', x, y: y + 24, n: 5, venom: H, t0 }); if (near(q, W)) { W.shake(6); W.noise(.2, .2, 1800); W.tone(80, .25, 'square', .09, -30); } }
       if (q.t > Z.melt + .45) HYDRAS.splice(n, 1);
     }
   }
   // the venom the dragon drips along its way
-  function trail(g, q, k) { const c = Math.cos(q.a), s = Math.sin(q.a), run = Math.min(1, k * 7); for (let i = 1; i <= 9; i++) { const f = i / 9; if (f > run) break; const off = (rnd(q.x + i * 3.7) - .5) * 34, x = Math.round(q.x + c * (20 + f * Z.far) - s * off), y = Math.round(q.y + s * (20 + f * Z.far) + c * off * .6); pool(g, { x, y, n: 1 + (i % 3) }, k); } }
+  function trail(g, q, k) { const c = Math.cos(q.a), s = Math.sin(q.a), run = Math.min(1, k * 7); for (let i = 1; i <= 9; i++) { const f = i / 9; if (f > run) break; const off = (rnd(q.x + i * 3.7) - .5) * 34, x = Math.round(q.x + c * (20 + f * Z.far) - s * off), y = Math.round(q.y + s * (20 + f * Z.far) + c * off * .6); pool(g, { x, y, n: 1 + (i % 3) }, k, H); } }
   // the pirate while the venom gathers: it boils up round the arms and two eyes open behind them
   function coiling(g, p, s, o, fx) {
     const m = p.move, t = p.t, { R, hand } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), big = R.big || 1, k = Math.min(1, t / m.wu);
     const at = (h) => [X + ((R.flip ? 23 - h[0] : h[0] - 24) * big), Y + (h[1] - 61) * big];
     for (let i = 0; i < 46; i++) { const a = rnd(i * 2.3) * 6.283 + t * 3, u = (t * 1.8 + rnd(i * 7.7)) % 1, d = 14 + rnd(i * 5.1) * 26 * k; if (rnd(i * 8.9) < k) dot(g, i % 7 === 0 ? C.g : i % 2 ? C.m : C.l, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .45 - u * 26 * k, i % 3 ? 2 : 4, i % 3 ? 2 : 4); }
-    // two necks rise wide of the shoulders, their heads looking out so the pirate stays in plain sight
-    for (const side of [-1, 1]) { const pts = [], h = 74 * k; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (10 + 46 * Math.sin(f * 1.57) * k) + Math.sin(f * 5 + t * 12) * 3, p.y - 10 - h * f, 3 + 3 * f]); } neck(g, pts, t, 0); if (k > .35) { const [hx, hy] = pts[5]; head(g, hx + side * 6, hy, side < 0 ? Math.PI : 0, k > .8 ? 2 : 1, 54); } }
+    // a ball of venom swells behind the back; heads push out of it, up and wide, so the pirate stays in plain sight
+    bulb(g, p.x, p.y - 28, even(30 * Math.sin(Math.min(1, k * 1.3) * 1.57)), p.y + 2, t);
+    if (k > .3) for (const side of [0, -1, 1]) { const pts = [], u = (k - .3) / .7, h = (side ? 26 : 88) * u; for (let i = 0; i <= 5; i++) { const f = i / 5; pts.push([p.x + side * (22 + 66 * Math.sin(f * 1.57)) * u + Math.sin(f * 5 + t * 12) * 3, p.y - (side ? 24 : 40) - h * f, 4 + (side ? 3 : 5) * f]); } neck(g, pts, t, 0); const [hx, hy] = pts[5]; head(g, hx + side * 4, hy, side ? (side < 0 ? Math.PI : 0) : (Math.cos(p.face) < 0 ? Math.PI : 0), k > .8 ? 2 : 1, side ? 46 : 80); }
     if (!window.PX.stand(g, R, X, Y, fx.tint, fx.alpha)) window.PX.place(g, R, { x: X - 24, y: Y - 61 });
     for (const h of [hand.l, hand.r]) { const [x, y] = at(h); glove(g, x, y, t, 5, Math.round(k * 4)); }
     return true;
@@ -280,7 +321,7 @@
     cast: (F, move, c, mine, W) => { if (move.cast !== 'doku_hydra') return false; hydraCast(c, move, mine, W); return true; },
     sound: () => true,
     world: (W, dt) => hydras(W, dt),
-    things: (add, ctx) => { for (const q of HYDRAS) add(q.y + Math.sin(q.a) * Z.far * reachAt(q.t) + 6, () => dragon(ctx, q), q); },
+    things: (add, ctx) => { for (const q of HYDRAS) { add(q.y - 1, () => necks(ctx, q), q); add(q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => heads(ctx, q), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'doku' + (n + 1), mv: M1[n] }; },
     tick: (p, dt, W) => { const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.dokuSwung && p.t >= m.wu * .85) { m.dokuSwung = 1; swingSound(n, W); } },
@@ -294,8 +335,8 @@
     },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('doku', 'spark', q); },
     body,
-    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
-    over: (ctx, now) => { for (const q of FX) if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
+    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
+    over: (ctx, now) => { for (const q of FX) if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
     leave: () => { FX.length = 0; HYDRAS.length = 0; },
     reset: () => { FX.length = 0; HYDRAS.length = 0; },
   });
