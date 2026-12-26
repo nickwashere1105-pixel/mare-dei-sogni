@@ -1578,7 +1578,7 @@
   const book = CREW.book(), ZONE = { keep: 0, n: 1, fed: false }; // keep = who runs the enemies of my place: 0 me, a number a friend, null = I have just arrived and nobody has told me yet
   const keeps = () => !NET.online || ZONE.keep === 0;
   // to everybody in my place (not = all but this one) · to its keeper · to one of them
-  const tell = (m, not) => { if (!NET.online || ZONE.n < 2 || TRAVEL.on) return; const q = { ...m, z: PLACE.id }; if (NET.isHost) { q.id = 0; for (const id of book.here(PLACE.id)) if (id && id !== not) NET.send(id, q); } else { if (not != null) q.x = wire(not); NET.send(0, q); } };
+  const tell = (m, not) => { if (!NET.online || ZONE.n < 2 || TRAVEL.on) return; const q = { ...m, z: PLACE.id }; if (NET.isHost) { q.id = 0; for (const id of book.here(PLACE.id)) if (id && id !== not) NET.send(id, q); } else { if (not != null) q.nt = wire(not); /* not x: that is where an effect happens */ NET.send(0, q); } };
   const askKeeper = (m) => { if (keeps()) return local(0, m); if (ZONE.keep == null || TRAVEL.on) return; if (NET.isHost) NET.send(ZONE.keep, { ...m, z: PLACE.id, id: 0 }); else NET.send(0, { ...m, z: PLACE.id, up: 1 }); };
   const whisper = (id, m) => { if (NET.isHost) NET.send(id, { ...m, z: PLACE.id, id: 0 }); else NET.send(0, { ...m, z: PLACE.id, to: wire(id) }); };
   const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
@@ -1765,8 +1765,8 @@
   }
   // the host passes on what is said in a place: up = to its keeper, to = to one pirate, otherwise to everybody there. Whoever is not in that place is not heard
   function passOn(from, m) {
-    const z = m.z; if (book.at(from) !== z) return; const q = { ...m, id: from }; delete q.up; delete q.to; delete q.x; const give = (id) => { if (id) NET.send(id, q); else if (!TRAVEL.on) local(from, q); };
-    if (m.up) { const k = book.keeper(z); if (m.k === 'shb') { const c = crewmates.get(from); if (!c || !c.rm || !c.raw || c.raw.fr !== 6 || performance.now() < (SHCD.get(shKey(c)) || 0)) { NET.send(from, { k: 'shno', t: 'Not yet', z, id: 0 }); return; } } /* the host knows how long ago it was, wherever that was */ if (k != null && k !== from) give(k); return; } if (m.to != null) { if (m.to !== from && book.at(m.to) === z) give(m.to); return; } if (m.k === 'shgo') { if (book.keeper(z) !== from) return; if (book.at(0) !== z || TRAVEL.on) shRest(crewmates.get(m.by)); } for (const id of book.here(z)) if (id !== from && id !== m.x) give(id);
+    const z = m.z; if (book.at(from) !== z) return; const q = { ...m, id: from }; delete q.up; delete q.to; delete q.nt; const give = (id) => { if (id) NET.send(id, q); else if (!TRAVEL.on) local(from, q); };
+    if (m.up) { const k = book.keeper(z); if (m.k === 'shb') { const c = crewmates.get(from); if (!c || !c.rm || !c.raw || c.raw.fr !== 6 || performance.now() < (SHCD.get(shKey(c)) || 0)) { NET.send(from, { k: 'shno', t: 'Not yet', z, id: 0 }); return; } } /* the host knows how long ago it was, wherever that was */ if (k != null && k !== from) give(k); return; } if (m.to != null) { if (m.to !== from && book.at(m.to) === z) give(m.to); return; } if (m.k === 'shgo') { if (book.keeper(z) !== from) return; if (book.at(0) !== z || TRAVEL.on) shRest(crewmates.get(m.by)); } for (const id of book.here(z)) if (id !== from && id !== m.nt) give(id);
   }
   // a new friend starts next to the host. Whoever was in this room a moment ago goes on from where they were
   const bare = (q) => ({ ...q, look: WEAR.born(q.look) });
