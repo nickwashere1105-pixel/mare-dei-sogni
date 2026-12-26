@@ -310,17 +310,22 @@
     });
   }
   function ground(g, x, y, size, alpha) { if (alpha <= .02 || size <= .05) return; const c = sheetArt(), was = g.globalAlpha, w = even(c.width * size), h = even(c.height * size); g.globalAlpha = was * alpha; g.drawImage(c, even(x - w / 2), even(y - h / 2), w, h); g.globalAlpha = was; }
+  // great ice that stands in front of a pirate turns clear, so that nobody is lost behind it
+  function placed(g, x, y, w, h, lean, grow, crew) {
+    const hides = crew.some(([, q]) => y >= q.y - 2 && q.y > y - h - 8 && Math.abs(x + lean * h * .4 - q.x) < w / 2 + 12 + Math.abs(lean) * h * .4), was = g.globalAlpha;
+    if (hides) g.globalAlpha = was * .28; prism(g, x, y, w, h, lean, grow); g.globalAlpha = was;
+  }
   // the glacier behind and beside a frozen enemy: [across, down, wide, high, lean]
   const BACK = [[-40, -4, 30, 66, -.28], [-24, -9, 34, 100, -.14], [0, -13, 40, 128, .02], [23, -9, 34, 92, .16], [41, -3, 28, 60, .3]], FRONT = [[-44, 7, 22, 36, -.4], [-29, 11, 16, 22, -.25], [30, 11, 16, 24, .26], [45, 7, 22, 40, .42]];
-  function glacier(g, e, list, age) { const size = (e.def && e.def.scale) || 1; list.forEach(([dx, dy, w, h, lean], n) => prism(g, e.x + dx * size, e.y + dy, w * size, h * size, lean, (age - 60 - n * 35) / 170)); }
+  function glacier(g, e, list, age, crew) { const size = (e.def && e.def.scale) || 1; list.forEach(([dx, dy, w, h, lean], n) => placed(g, e.x + dx * size, e.y + dy, w * size, h * size, lean, (age - 60 - n * 35) / 170, crew)); }
   // the wave: a crest of ice that runs from you to the enemy, higher and higher
-  function crest(add, ctx, q, age) {
+  function crest(add, ctx, q, age, crew) {
     const dx = q.tx - q.x, dy = q.ty - q.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, many = Math.max(3, Math.round(len / 12));
     for (let i = 1; i <= many; i++) {
       const f = i / many, along = len * f; if (len - along < 20) continue;
       const grow = Math.min((age - f * 190) / 90, (1750 + f * 200 - age) / 260);
       if (grow <= 0) continue;
-      for (const side of [-1, 1]) { const off = side * (7 + f * 9 + rnd(i * 3 + side) * 4), x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6, h = 14 + f * 44 + rnd(i * 7 + side * 2) * 14, lean = Math.max(-.5, Math.min(.5, -uy * side * .34 + ux * .22)); add(y, () => prism(ctx, x, y, 12 + f * 12, h, lean, grow), q); }
+      for (const side of [-1, 1]) { const off = side * (7 + f * 9 + rnd(i * 3 + side) * 4), x = q.x + dx * f - uy * off, y = q.y + dy * f + ux * off * .6, h = 14 + f * 44 + rnd(i * 7 + side * 2) * 14, lean = Math.max(-.5, Math.min(.5, -uy * side * .34 + ux * .22)); add(y, () => placed(ctx, x, y, 12 + f * 12, h, lean, grow, crew), q); }
     }
   }
   // snow that falls where the great ice stands
@@ -359,7 +364,7 @@
   function block(g, e, now, mark) {
     const age = since(e, 'hieIce', now), size = (e.def && e.def.scale) || 1, half = even(((e.r || 7) + 18) * size), high = even(88 * size);
     const up = age < 90 ? .12 : age < 210 ? .38 : age < 340 ? .66 : 1, ending = mark.t < .45, shake = ending && Math.floor(now / 45) % 2 ? 2 : 0;
-    const x = even(e.x) + shake, y = even(e.y) + 4, cells = new Map(), was = g.globalAlpha;
+    const x = even(e.x) + shake, y = even(e.y) + 4, cells = new Map(), full = g.globalAlpha, was = full * (e.hieIce.veil ? .4 : 1); // clear when a pirate stands against it
     for (let dx = -half; dx <= half; dx += 2) {
       const u = dx / half, jag = rnd(Math.floor(dx / 6) * 3.3 + 2), top = even(high * (1 - Math.abs(u) * .34 + jag * .16) * up);
       for (let dy = Math.abs(u) > .8 ? 2 : 0; dy < top; dy += 2) cells.set(dx + ',' + dy, [dx, dy, top]);
@@ -375,7 +380,7 @@
     if (up === 1) { const k = (now / 700 % 1) * 1.8 - .4; for (const [dx, dy] of cells.values()) if (Math.abs((dx / half + dy / high) - (k * 2 - .8)) < .09) dot(g, '#ffffff', x + dx, y - dy); const s1 = now / 330 % 1, n1 = Math.floor(now / 330); star(g, x + even((rnd(n1) - .5) * half * 1.6), y - even(8 + rnd(n1 * 3) * high * .8), Math.round(8 * Math.sin(s1 * Math.PI))); }
     if (ending) { const many = mark.t < .22 ? 5 : 3; for (let n = 0; n < many; n++) { let cx = even((rnd(n * 4.1) - .5) * half), cy = even(10 + rnd(n * 7.7) * high * .6); for (let i = 0; i < 9; i++) { dot(g, C.k, x + cx, y - cy); dot(g, C.w, x + cx + 2, y - cy); cx += rnd(n * 13 + i) > .5 ? 2 : -2; cy += n % 2 ? 2 : -2; } } }
     for (let i = 0; i < 8; i++) { const u = (now / 900 + rnd(i * 2.9)) % 1; dot(g, i % 2 ? C.w : C.a, x + (rnd(i * 6.1) - .5) * half * 3, y - u * high); }
-    puff(g, x - half, y - 2, 16, .35); puff(g, x + half, y, 14, .3);
+    puff(g, x - half, y - 2, 16, .35); puff(g, x + half, y, 14, .3); g.globalAlpha = full;
   }
   // the ring of ice round you while you call the cold: high behind, low in front, so that you are always seen
   function stockade(g, x, y, front, k, sink = 1) { for (let n = 0; n < 12; n++) { const a = n * .5236 + .26, back = Math.sin(a) < 0; if (back === front) continue; const h = (back ? 40 + rnd(n * 4.4) * 30 : 14 + rnd(n * 4.4) * 8) * (Math.abs(Math.cos(a)) < .4 && back ? .7 : 1); prism(g, x + Math.cos(a) * 44, y + Math.sin(a) * 22, back ? 18 : 12, h, Math.cos(a) * .4, Math.min((k - (n % 4) * .1) / .55, sink)); } }
@@ -425,7 +430,7 @@
     cast: (F, move, c, mine, W) => { if (move.cast === 'hie_partisan') loose(c, move, mine); else if (move.cast === 'hie_icetime') freeze(c, move, mine, W); else return false; return true; },
     sound: () => true,
     world: (W, dt) => { fly(W, dt); waves(W, dt); },
-    things: (add, ctx, now, W) => { for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born; add(e.y - 7, () => glacier(ctx, e, BACK, age), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
+    things: (add, ctx, now, W) => { for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born, size = (e.def && e.def.scale) || 1; e.hieIce.veil = W.crew().some(([, q]) => Math.abs(q.x - e.x) < ((e.r || 7) + 30) * size && q.y - e.y < 8 && e.y - q.y < 40); add(e.y - 7, () => glacier(ctx, e, BACK, age, W.crew()), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age, W.crew()), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age, W.crew()); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
     // bare hands: the four punches of the fruit. A weapon keeps its own combo, numbers and reach, and the ice grows on it
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'hie' + (n + 1), mv: M1[n] }; },
     // the hammer turns to the enemy who has been pushed or has slipped to one side, so that the last blow lands (not with a lock: then you already face your enemy)
