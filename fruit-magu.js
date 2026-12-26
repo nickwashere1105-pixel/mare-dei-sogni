@@ -747,7 +747,7 @@
 
   K.add({
     id: 'magu',
-    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true,
+    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.',
       moves: [K.move('Chitei Funka', 'You touch the earth and it melts. The magma runs under the ground after the three closest enemies and punches up from below them. Slow to wind up.', 'magufunka', 260, [.45, .5, .35], 26, 80, 8, { knock: 0, jetBlow: 1 }),
         K.move('Dai Funka', 'You dash in and land one punch, and a volcano goes off out of their back: a huge cone of magma that sweeps everyone behind them.', 'maguimpact', 280, [.5, .24, .5], 32, 100, 13, { knock: 0, jetBlow: 1 }),
         K.move('Ryusei Kazan', 'You hurl a mass of lava into the sky and it comes back down as a shower of meteors over a wide ring, a giant one last.', 'magurain', 500, [.62, .25, .6], 44, 120, 22, { knock: 0, jetBlow: 1 })] },

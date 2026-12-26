@@ -148,7 +148,7 @@ async function together(browser) {
   await ev(() => { window.__game.player.claw = 0; }); await fresh(); await ev(() => { window.__game.player.claw = 0; });
   await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(90);
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));
-  check('it never drops while unfinished', await ev(() => window.COMBAT.FRUITS.magu.off === true));
+  check('it can drop in the normal game', await ev(() => !window.COMBAT.FRUITS.magu.off));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   await together(browser);
   console.log(passed + ' passed, ' + failed + ' failed');

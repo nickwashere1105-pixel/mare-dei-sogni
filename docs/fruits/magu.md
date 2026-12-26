@@ -1,6 +1,6 @@
 # Magu Magu no Mi (Akainu)
 
-**Files:** `fruit-magu.js`, `tools/test_magu.js`. **Register with** `fruit:`. Code 15. `off: true` (Test Chest only) until Nick wants it to drop.
+**Files:** `fruit-magu.js`, `tools/test_magu.js`. **Register with** `fruit:`. Code 15. It drops in the normal game, rarity epic (Nick, 2026-12-26 20:16Z).
 
 **Identity:** magma. The heaviest damage and burns, slow to start, little mobility.
 
@@ -13,3 +13,5 @@
 Same day 19:58Z, Nick: cooler punch, bigger shower. Punch: rocks and fire columns while winding up, a chain of geysers and a volcano at the far end after. Shower: ring 250, 56 meteors, giant r 68, two circles of eruptions round it (look only; it hurts within 220). Repeated magma shapes are painted once and kept (`kept`); headless frame time C 6 ms typical / 19 worst, X 7 / 20.
 
 20:07Z: Nick approved the big meteor shower. Dai Funka again ("make it cooler"): black armament fist with crimson lightning, ground fissures, red sky, the view draws back 1.4 times (`zoom`, Dawn Island only). Shown to Nick, waiting. Headless frame time 8 ms typical, about 25 worst.
+
+20:15Z: Dai Funka approved (no fireball on the volcano). 20:16Z: drop turned on; not published yet.
