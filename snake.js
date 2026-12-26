@@ -101,7 +101,7 @@ window.SNAKE = (() => {
   const mix2 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
   // the rain of Black Mamba at moment T: every blow is two real arms, from the shoulder around the enemy to the fist. An arm that has hit leaves its own path in the air as a crimson line (F.trails)
   // the part of the way W that is done, 0-1, without its first point (the shoulder)
-  function along(W, k) { const L = W.slice(1).map((p, j) => Math.hypot(p[0] - W[j][0], p[1] - W[j][1])), o = []; let l = L.reduce((p, v) => p + v, 0) * Math.max(k, .02); for (let j = 0; j < L.length && l > 0; j++) { o.push(l >= L[j] ? W[j + 1] : mix2(W[j], W[j + 1], l / L[j])); l -= L[j]; } return o; }
+  function along(W, k) { const L = W.slice(1).map((p, j) => Math.hypot(p[0] - W[j][0], p[1] - W[j][1])), o = []; let l = L.reduce((p, v) => p + v, 0) * Math.max(k, .02); for (let j = 0; j < L.length && l > 0; j++) { o.push(l >= L[j] ? W[j + 1] : [...mix2(W[j], W[j + 1], l / L[j]), W[j + 1][2]]); l -= L[j]; } return o; }
   // corners between the last point of P and b, one side and then the other, never twice the same
   function zigzag(P, b, w, seed, amp = 34) { const a = P[P.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, n = d > 105 ? 4 : 3; for (let i = 1; i <= n; i++) { const q = (i - .35) / (n + .3), h = amp * (.8 + ((seed * 7 + i * 5) % 6) / 11) * (i === 1 ? .8 : 1) * w; w = -w; P.push([a[0] + dx * q - dy / d * h, a[1] + dy * q + dx / d * h * .9]); } }
   function volley(F, x, T) {
@@ -123,8 +123,17 @@ window.SNAKE = (() => {
     if (t < end) { const u = (t - wu) / act, s = Math.sin(t * lerp(26, 46, u)); planted(g, F, 1); F.tilt = (g.side ? 20 : 8) + s * 4; F.sq = .55 + .1 * s; both(1, .75); flying(st, g, F); F.power = .6 + .6 * u; return F; }
     const q = t - end, k = inOut(q / .4), w = spring(q, 13, 4); planted(g, F, 1 - k); F.tilt = (g.side ? 11 : 4) + 14 * (1 - k) - 5 * w; F.sq = .3 + .35 * (1 - k); both(1 - k, Math.max(0, .9 - q / .3)); if (k > .98) { F.R = { h: { ...g.hR }, n: g.n }; F.L = { h: { ...g.hL }, n: g.n }; } return F;
   }
+  // the arm of King Cobra at moment T, from the pirate's feet: points [x, y, kind]. Kind 0 = corners, 1 = coil in front of the enemy, 2 = coil behind it, 3 = the neck above
+  function body(x, T, D) {
+    const s = x[1], e = [x[2], x[3]], rx = Math.max(26, (x[4] || 9) + 17), a0 = Math.atan2(-e[1], -e[0]), len = (W) => W.reduce((v, p, i) => (i ? v + Math.hypot(p[0] - W[i - 1][0], p[1] - W[i - 1][1]) : 0), 0), ring = (q) => { const a = a0 + s * q * PI * 4.7; return [e[0] + Math.cos(a) * rx * (1 - .14 * q), e[1] - 6 + Math.sin(a) * rx * .36 - q * 34, Math.sin(a) < 0 ? 2 : 1]; };
+    const W = [[0, -26]]; zigzag(W, ring(0), s, 2, 38); W.push(ring(0).slice(0, 2)); for (const p of W) p[2] = 0; const l1 = len(W); for (let i = 1; i <= 26; i++) W.push(ring(i / 26)); const l2 = len(W), end = W[W.length - 1], done = (k, open = 0) => ({ W: [W[0], ...along(W, k)], open, e, rx }), ease = (k) => k * k * (3 - 2 * k);
+    if (T < D.near) return done(clamp(T / D.near, .1, 1) * l1 / l2); if (T < D.coil) return done((l1 + (l2 - l1) * ease((T - D.near) / (D.coil - D.near))) / l2);
+    const u = ease(clamp((T - D.coil) / (D.up - D.coil), 0, 1)), v = clamp((T - D.strike) / (D.land - D.strike), 0, 1) ** 2, sway = Math.sin(T * 24) * 2 * u * (1 - v), draw = clamp((T - D.up) / (D.strike - D.up), 0, 1) * (1 - v), y1 = lerp(end[1] - 4, Math.min(e[1] - 98, Math.max(e[1] - 140, -160)) - draw * 8, u) + v * 66, head = lerp(20, 54, u), f = [lerp(e[0] + sway, e[0], v), lerp(y1 + head, e[1] - 8, v)]; // an S like a real cobra: out to the side, up, and the head hangs over the enemy
+    W.push([e[0] - s * 30 * u, lerp(end[1], y1 + head, .45), 3], [e[0] - s * 26 * u + sway * .5, y1 + 14 * (1 - u) + 10, 3], [e[0] + sway, y1, 3], [...f, 4]); const back = (T - D.home) / D.back; if (back >= 1) return null; return { ...done(back > 0 ? 1 - back : 1, back > 0 ? 0 : clamp((T - D.coil - .1) / (D.up - D.coil), 0, 1)), fall: v > 0 && v < 1 ? 1 : 0, shut: T > D.land ? 1 : 0 };
+  }
   function cobra(st, g) {
     const { t, wu, act, rec } = st, F = base(g), end = wu + act, C = cocked(g, g.sh + 2, 8), ang = g.side ? (g.c > 0 ? 0 : PI) : g.up ? -PI / 2 : PI / 2, N = 30 * g.G; if (t < wu) { const k = inOut(t / (wu * .35)), p = inOut((t - wu * .25) / (wu * .55)), sh = p > .7 ? Math.sin(t * 85) * p : 0; planted(g, F, k); F.tilt = (g.side ? 11 : 4) - 27 * k; F.sq = .3 + .45 * p; F.R = { h: go(mix(g.hR, C.h, k), sh * .6, sh), e: mix(mix(g.R, g.hR, .5), C.e, k), n: lerp(g.n, N, p), comp: p, cuff: .6, fat: lerp(1, 1.7, p), a: ang, back: g.up ? 0 : 1 }; F.L.h = go(g.hL, g.side ? g.c * 4 * k : 0, 5 * k); F.tense = p; F.power = 1.2 * p; return F; }
+    if (t < end && st.x && st.x[0] === -2) { const D = COMBAT.GEARS.find((q) => q.id === 'snakeman').moves.find((q) => q.parts === 'cobra').rig, T = t - wu, hit = clamp((T - D.strike) / (D.land - D.strike), 0, 1); planted(g, F, 1); F.tilt = (g.side ? 20 : 8) - (T > D.coil && T < D.strike ? 22 : 0) + 10 * hit; F.sq = .5 + .2 * hit; F.R = null; F.L.h = go(g.hL, g.side ? -g.c * 18 * g.G : -g.sgn * 3, -2); F.power = 1.4; F.cobra = body(st.x, T, D); if (!F.cobra) F.R = { h: C.h, n: N * .8, comp: .6, a: ang }; return F; }
     if (t < end) { planted(g, F, 1); F.tilt = g.side ? 22 : 9; F.sq = .5; if (!flying(st, g, F)) F.R = { h: C.h, n: N * .8, comp: .6, a: ang }; if (F.L) F.L.h = go(g.hL, g.side ? -g.c * 18 * g.G : -g.sgn * 3, -2); F.power = 1.4; return F; }
     const q = t - end, k = inOut(q / (rec * .6)), w = spring(q, 10, 3); planted(g, F, 1 - k); F.tilt = (g.side ? 11 : 4) - 16 * w * (1 - k); F.sq = .3 + .3 * (1 - k); F.R = { h: mix(C.h, g.hR, k), n: lerp(N * .9, g.n, k), comp: 1 - k, cuff: .6, fat: lerp(1.6, 1, k), a: ang }; F.L.h = go(g.hL, 0, -5 * (1 - k)); return F;
   }
@@ -172,6 +181,12 @@ window.SNAKE = (() => {
     while (m.fly.length && T >= m.fly[0][0]) { const [, t, a, k] = m.fly.shift(), q = spot(t); g.rain(q[0], q[1] - 20, a, k); if (t && t.alive !== false && !(t.evD > 0)) g.hit(t, { ...m, turns: 2, fast: 1 }, a); }
     if (T > R.throw && !m.fin) { m.fin = 1; g.fling(7); g.dust(p.x, p.y, 8); } if (T > R.throw + R.land && !m.end) { m.end = 1; const t = L[0]; if (t && !(t.evD > 0)) { for (let i = 0; i < 2 && t.alive !== false; i++) g.hit(t, { ...m, m: R.last, stag: R.lastStag, knock: R.lastKnock, turns: 2, fast: 1 }, p.face); g.bite({ a: p.face, jet: 1, mul: 2 }, m, t); } }
   }
+  // King Cobra: the arm goes to the enemy, coils around it and rises; it follows the enemy until the hood is open, then the place is fixed and the fist falls there
+  function serpent(p, m, T, g, once) {
+    const R = m.rig; once('go', () => { m.L = prey(p, g, m.python.range); m.s = Math.random() < .5 ? 1 : -1; if (m.L[0]) p.face = Math.atan2(m.L[0].y - p.y, m.L[0].x - p.x); g.fling(6); g.dust(p.x, p.y, 10); }); const t = m.L[0] && m.L[0].alive !== false ? m.L[0] : null; if (!m.at || (T < R.strike && t)) m.at = t ? [t.x, t.y] : m.at || [p.x + Math.cos(p.face) * 130, p.y + Math.sin(p.face) * 130];
+    if (T < R.strike && Math.hypot(m.at[0] - p.x, m.at[1] - p.y) > 8) p.face = Math.atan2(m.at[1] - p.y, m.at[0] - p.x); m.x = [-2, m.s, Math.round(m.at[0] - p.x), Math.round(m.at[1] - p.y), Math.round(t ? t.r : m.wide || 9)]; if (t) m.wide = t.r;
+    if (T > R.near) once('coil', () => g.coil(0)); if (T > R.coil) once('rise', () => g.coil(1)); if (T > R.up) once('hood', () => g.coil(2)); if (T > R.land) once('hit', () => { g.crush(m.at[0], m.at[1], p.face); if (t && !(t.evD > 0) && Math.hypot(t.x - m.at[0], t.y - m.at[1]) < t.r + R.reach) g.hit(t, { ...m, m: 1.1, turns: 4, fast: 1 }, p.face); }); if (T > R.home) once('back', () => g.snap());
+  }
   function tick(p, m, dt, g) {
     m.sn = m.sn || {}; const once = (k, f) => { if (!m.sn[k]) { m.sn[k] = 1; f(); } }, S = p.scale || 1;
     if (m.parts === 'gear') { if (!m.on) { once('s', () => g.sigh(p)); if (p.t >= m.wu) once('now', () => g.gearOff()); return; } if (p.t > .14) once('coat', () => g.harden()); if (p.t > START) once('up', () => { g.fling(6); g.whiff(p.x, p.y, 20, 9); }); if (p.t > START + .25) once('up2', () => g.whiff(p.x, p.y, 34, 7)); if (p.t >= m.wu) once('now', () => g.gearOn(m.on)); return; }
@@ -182,8 +197,7 @@ window.SNAKE = (() => {
     const T = p.t - m.wu, shoot = (o) => { F.push(launch(p, P, { a: p.face, side: 1, ...o })); g.fling(6, F.length); };
     if (m.parts === 'culverin') once('go', () => { m.x = [0]; m.L = prey(p, g, P.range); if (m.L[0]) p.face = Math.atan2(m.L[0].y - p.y, m.L[0].x - p.x); shoot({ arm: 'R', tgt: m.L[0], side: Math.random() < .5 ? 1 : -1, size: m.rig.size, around: 1, jet: 1 }); F[F.length - 1].chain = m.rig.near; g.dust(p.x, p.y, 5); });
     if (m.parts === 'mamba') return rain(p, m, T, g);
-    if (m.parts === 'cobra') once('go', () => { m.L = prey(p, g, P.range); const t = m.L[0], a = t ? Math.atan2(t.y - p.y, t.x - p.x) : p.face, d = t ? Math.hypot(t.x - p.x, t.y - p.y) : 130, x = Math.cos(a), y = Math.sin(a), s = Math.random() < .5 ? 1 : -1, W = (u, v, z) => [p.x + x * u - y * v * s, p.y + (y * u + x * v * s) * .86, z * S]; p.face = a; m.aim = W(d, 0, 23); // a big angular loop around the prey, above every rock, before it falls on it
-      shoot({ arm: 'R', tgt: t || { x: m.aim[0], y: m.aim[1], alive: true, ghost: 1 }, size: m.rig.size, hood: 1, way: [W(Math.max(26, d * .34), -62, 52), W(d + 34, -84, 58), W(d + 84, 10, 54), W(d + 26, 80, 60), W(d - 62, 66, 62), W(d - 30, -30, 66)] }); g.dust(p.x, p.y, 10); });
+    if (m.parts === 'cobra') return serpent(p, m, T, g, once);
     for (const f of F) fly(f, dt, p, m, g); m.x = pack(p, F); p.pyLast = { x: m.x, t: performance.now() };
     const busy = F.some((f) => f.ph !== 'done'); if (busy && p.t < m.wu + P.max) p.t = Math.min(p.t, end - .02); else if (!m.home) { m.home = 1; p.t = Math.max(p.t, end); m.x = [0]; p.pyLast = null; g.snap(); }
   }
