@@ -57,7 +57,7 @@
   // ---------- what stays for a moment after a blow: seen by everybody ----------
   const FX = [];
   const add = (q) => { if (FX.some((o) => o.kind === q.kind && o.x === q.x && o.y === q.y && q.t0 - o.t0 < 200)) return false; FX.push(q); if (FX.length > 40) FX.shift(); return true; };
-  const LIFE = { hit: 320, shatter: 1100, break: 380 };
+  const LIFE = { hit: 320, shatter: 1100, break: 380, burst: 420, spikes: 950 };
   function shards(g, q, k, count, far, seed) {
     for (let i = 0; i < count; i++) { const a = rnd(seed + i) * 6.283, v = (.45 + rnd(seed + i * 3)) * far, x = q.x + Math.cos(a) * v * k, y = q.y + Math.sin(a) * v * k * .6 + 26 * k * k, big = i % 3 === 0 && k < .6; if (k > .7 && i % 2) continue; dot(g, C.v, x, y + 2, big ? 4 : 2, 2); dot(g, i % 4 === 0 ? C.w : i % 4 === 1 ? C.t : C.a, x, y, big ? 4 : 2, 2); if (big) dot(g, C.w, x, y - 2); }
   }
@@ -148,26 +148,38 @@
   // ---------- the spears ----------
   // where spear i waits before it flies: behind the shoulders, on the ground plan (h = its height above the ground)
   const side = (a) => (Math.cos(a) < -.7 ? -1 : 1); // looking left, the same picture as looking right, mirrored
-  const post = (x, y, a, i) => { const c = Math.cos(a), sn = Math.sin(a), off = (i - 1) * 15 * side(a); return { x: x - c * 14 - sn * off, y: y - sn * 14 + c * off, h: 40 + i * 4 + (sn < -.7 ? 10 : 0) }; };
-  // one spear, pointing along (dx, dy) on the screen, its middle at (x, y). grow 0..1 = how far it has formed, from the tail to the point
+  const post = (x, y, a, i) => { const c = Math.cos(a), sn = Math.sin(a), off = (i - 1) * 15 * side(a); return { x: x - c * 14 - sn * off, y: y - sn * 14 + c * off, h: [62, 52, 46][i] + (sn < -.7 ? 12 : 0) }; };
+  // one great spear of faceted ice, pointing along (dx, dy) on the screen, its middle at (x, y). grow 0..1 = how far it has formed, from the tail to the point
+  const TAIL = -26, TIP = 28;
   function spear(g, x, y, dx, dy, grow, seed, cut = 99) {
-    const l = Math.hypot(dx, dy) || 1, c = dx / l, sn = dy / l, cells = new Map(), put = (u, v, col) => { const X = even(x + c * u - sn * v), Y = even(y + sn * u + c * v); cells.set(X + ',' + Y, [X, Y, col]); };
-    const end = Math.min(cut, -17 + 34 * grow);
-    for (let u = -17; u <= end; u++) {
-      put(u, 0, u > 2 ? C.w : C.t); // the shaft, then the ridge of the blade
-      if (u >= 3) { const w = u < 9 ? (u - 3) * .75 + 1 : (17 - u) * .55; for (let v = 1; v <= w; v++) { put(u, -v, v > 2.5 ? C.w : C.a); put(u, v, C.t); } }
-      if (u >= 0 && u < 3) for (let v = 1; v <= 6 - u; v++) { put(u, -v, C.a); put(u, v, C.t); } // the two wings of a partisan
+    const l = Math.hypot(dx, dy) || 1, c = dx / l, sn = dy / l, up = c < 0 ? -1 : 1, cells = new Map(), now = performance.now();
+    const at = (u, v) => [even(x + c * u - sn * v * up), even(y + sn * u + c * v * up)], put = (u, v, col) => { const [X, Y] = at(u, v); cells.set(X + ',' + Y, [X, Y, col]); };
+    const end = Math.min(cut, TAIL + (TIP - TAIL) * grow);
+    // half steps, so that a slanted spear has no holes
+    for (let u = TAIL; u <= end; u += 1) {
+      for (let v = -1; v <= 2; v++) if (u < 4) put(u, v, v < 0 ? C.w : v < 1 ? C.a : v < 2 ? C.t : C.v); // the thick shaft, lit from above
+      if (u < TAIL + 6) { const w = 3 - Math.abs(u - TAIL - 3); for (let v = 2; v <= w + 1; v++) { put(u, -v, C.a); put(u, v + 1, C.v); } } // the crystal at its end
+      if (u >= 4) { const w = u < 12 ? (u - 4) * .85 + 3 : (TIP - u) * .62 + .5; for (let v = 0; v <= w; v++) { const facet = ((u + v) % 9 + 9) % 9 < 2; put(u, -v, v < 1 ? C.w : v > w - 1.5 ? C.a : facet ? C.w : C.a); put(u, v + 1, v < 1 ? C.a : facet ? C.a : v > w - 1.5 ? C.v : C.t); } } // the blade: a bright ridge and cut faces
+      if (u >= -3 && u < 5) { const w = 11 - (u + 3); for (let v = 2; v <= w; v++) { put(u - (v - 2) * .6, -v, v > w - 2 ? C.w : C.a); put(u - (v - 2) * .6, v + 1, v > w - 2 ? C.t : C.v); } } // the two swept wings of a partisan
     }
     for (const [X, Y] of cells.values()) for (const [ex, ey] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!cells.has(X + ex + ',' + (Y + ey))) dot(g, C.k, X + ex, Y + ey);
     for (const [X, Y, col] of cells.values()) dot(g, col, X, Y);
+    if (grow < 1) return;
+    // a glint runs from the tail to the point, and the point flashes like a star when it gets there
+    const k = ((now / 520 + seed * .31) % 1 + 1) % 1;
+    if (k < .7 && cut > TIP) { const u = TAIL + (TIP - TAIL) * (k / .7); for (let d = -3; d <= 3; d++) { const [X, Y] = at(u + d, -d * .5); if (cells.has(X + ',' + Y)) dot(g, '#ffffff', X, Y, 4, 2); } }
+    else if (k >= .7 && cut > TIP) star(g, ...at(TIP - 3, -1), Math.round(10 * Math.sin((k - .7) / .3 * Math.PI)));
   }
+  function star(g, x, y, r) { if (r < 2) return; for (let d = 2; d <= r; d += 2) for (const [a, b] of [[d, 0], [-d, 0], [0, d], [0, -d]]) dot(g, d > r * .6 ? C.a : '#ffffff', x + a, y + b); dot(g, '#ffffff', x - 2, y - 2, 6, 6); }
+  // cold mist: soft square puffs, the only see-through thing
+  function puff(g, x, y, size, alpha) { if (alpha <= .02) return; const was = g.globalAlpha, w = even(size); g.globalAlpha = was * alpha; g.fillStyle = C.a; g.fillRect(even(x - w / 2), even(y - w / 4), w, even(w / 2)); g.fillRect(even(x - w / 4), even(y - w / 2), even(w / 2), w); g.fillStyle = C.w; g.fillRect(even(x - w / 4), even(y - w / 4), even(w / 2), even(w / 2)); g.globalAlpha = was; }
   const SPEARS = [];
   const chips = (x, y, now, seed) => add({ kind: 'break', x: Math.round(x), y: Math.round(y), t0: now, seed });
   function loose(c, m, mine) {
     const cs = Math.cos(c.a), sn = Math.sin(c.a);
     for (let i = 0; i < 3; i++) {
       const q = post(c.x, c.y, c.a, i), off = (i - 1) * 7 * side(c.a), tx = c.x + cs * 130 - sn * off, ty = c.y + sn * 130 + cs * off, a = Math.atan2(ty - q.y, tx - q.x);
-      SPEARS.push({ ...q, h0: q.h, a, i, wait: i * Z.gap, gone: 0, stuck: 0, mine, m, hit: new Set() });
+      SPEARS.push({ ...q, h0: q.h, a, i, trail: [], wait: i * Z.gap, gone: 0, stuck: 0, mine, m, hit: new Set() });
     }
   }
   // every step: they fly, hit the first enemy in their way, stop at walls, and the ones that hit nothing stand in the ground for a moment
@@ -181,25 +193,57 @@
       if (!W.clear(x0, y0, x1, y1)) { chips(x0, y0 - q.h, now, q.i); if (near(q, W)) W.noise(.1, .08, 4200); SPEARS.splice(n, 1); continue; }
       let best = null, first = 2;
       for (const t of W.targets()) { if (q.hit.has(t)) continue; const k = Math.max(0, Math.min(1, ((t.x - x0) * (x1 - x0) + (t.y - y0) * (y1 - y0)) / (step * step))); if (k < first && Math.hypot(x0 + (x1 - x0) * k - t.x, y0 + (y1 - y0) * k - t.y) < t.r + 6) { first = k; best = t; } }
+      q.trail.unshift([q.x, q.y - q.h]); if (q.trail.length > 9) q.trail.pop();
       q.x = x1; q.y = y1; q.gone += step;
-      q.h = q.gone < 60 ? q.h0 + (18 - q.h0) * (q.gone / 60) : q.gone > Z.far - 50 ? Math.max(0, 18 * (Z.far - q.gone) / 50) : 18;
+      const level = 18 + (1 - q.i) * 10 * Math.abs(Math.cos(q.a)); // seen from the side they fly one above the other, so that all three are seen
+      q.h = q.gone < 60 ? q.h0 + (level - q.h0) * (q.gone / 60) : q.gone > Z.far - 50 ? Math.max(0, level * (Z.far - q.gone) / 50) : level;
       if (best) {
-        chips(best.x - Math.cos(q.a) * 4, best.y - 18, now, q.i);
-        if (near(q, W)) hitSound(1, W);
+        chips(best.x - Math.cos(q.a) * 4 + (q.i - 1) * 6, best.y - 18, now, q.i);
+        add({ kind: 'burst', x: Math.round(best.x + (q.i - 1) * 7), y: Math.round(best.y - 20 - (q.i % 2) * 8), t0: now });
+        add({ kind: 'spikes', x: Math.round(best.x), y: Math.round(best.y), t0: now });
+        if (near(q, W)) { hitSound(1, W); W.noise(.28, .13, 1500); W.tone(2600 - q.i * 300, .22, 'triangle', .03, -700); }
         if (q.mine) W.damage(best, { ...q.m, m: 1, lunge: 0, type: 'fruit', fruit: 'hie', clip: 'cast:hie_partisan', spear: 1, stag: Z.stag, knock: 8 }, q.a);
         SPEARS.splice(n, 1); continue;
       }
-      if (q.gone >= Z.far) { q.stuck = now; if (near(q, W)) W.noise(.08, .08, 1400); }
+      if (q.gone >= Z.far) { q.stuck = now; add({ kind: 'spikes', x: Math.round(q.x), y: Math.round(q.y), t0: now }); if (near(q, W)) W.noise(.08, .08, 1400); }
     }
   }
-  const flying = (g, q) => { if (q.wait > 0) spear(g, q.x, q.y - q.h, Math.cos(q.a), Math.sin(q.a), 1, q.i); else if (q.stuck) spear(g, q.x - Math.cos(q.a) * 9, q.y - 9, Math.cos(q.a) * .6, .8, 1, q.i, 6); else spear(g, q.x, q.y - q.h, Math.cos(q.a) * Z.speed, Math.sin(q.a) * Z.speed + (q.gone > Z.far - 50 ? 150 : q.gone < 60 ? (q.h0 - 18) * 5 : 0), 1, q.i); };
+  function flying(g, q) {
+    if (q.wait > 0) return spear(g, q.x, q.y - q.h, Math.cos(q.a), Math.sin(q.a), 1, q.i);
+    if (q.stuck) return spear(g, q.x - Math.cos(q.a) * 14, q.y - 14, Math.cos(q.a) * .6, .8, 1, q.i, 12);
+    const cs = Math.cos(q.a), sn = Math.sin(q.a), now = performance.now();
+    q.trail.forEach(([tx, ty], n) => { const h = rnd(n * 7.7 + q.i + Math.floor(now / 60)); puff(g, tx - cs * 16 + (h - .5) * 8, ty - sn * 16 + (rnd(h * 91) - .5) * 8, 16 - n, .55 - n * .055); dot(g, n % 2 ? C.w : C.a, tx - cs * 22 + (h - .5) * 18, ty - sn * 22 + (rnd(h * 37) - .5) * 18 + n, n < 3 ? 4 : 2, 2); });
+    for (const side of [-1, 1]) for (let d = 30; d < Math.min(56, q.gone + 8); d += 2) dot(g, d < 40 ? C.w : C.a, q.x - cs * d - sn * side * 8, q.y - q.h - sn * d + cs * side * 8); // two lines of cold air
+    spear(g, q.x, q.y - q.h, cs * Z.speed, sn * Z.speed + (q.gone > Z.far - 50 ? 150 : q.gone < 60 ? (q.h0 - 18) * 3 : 0), 1, q.i);
+  }
+  // ice that bursts out of the ground around the feet, stands, and breaks
+  function spikes(g, q, k, front) {
+    for (let n = 0; n < 9; n++) {
+      const a = n * .698 + rnd(q.x + n) * .5, back = Math.sin(a) < 0; if (back === front) continue;
+      const d = 9 + rnd(q.y + n * 3) * 9, bx = q.x + Math.cos(a) * d, by = q.y + Math.sin(a) * d * .5, grown = Math.min(1, Math.max(0, (k - n * .008) / .09)), gone = Math.max(0, (k - .7) / .3);
+      const tall = even((10 + rnd(q.x * 3 + n) * 16) * (back ? 1.15 : .75) * grown * (1 - gone)), lean = Math.cos(a) * .45, cells = new Map(); if (tall < 4) continue;
+      for (let h = 0; h < tall; h += 2) { const w = h > tall - 5 ? 0 : h > tall * .5 ? 1 : 2; for (let i = -w; i <= w; i++) { const X = even(bx + lean * h) + i * 2, Y = even(by) - h; cells.set(X + ',' + Y, [X, Y, i < 0 ? C.w : i === 0 ? (h > tall - 7 ? C.w : C.a) : C.t]); } }
+      for (const [X, Y] of cells.values()) for (const [ex, ey] of [[2, 0], [-2, 0], [0, -2]]) if (!cells.has(X + ex + ',' + (Y + ey))) dot(g, C.k, X + ex, Y + ey);
+      for (const [X, Y, col] of cells.values()) dot(g, col, X, Y);
+    }
+  }
+  // the flash of a spear that strikes: a star, a ring of cold and flakes thrown out
+  function burst(g, q, k) {
+    puff(g, q.x, q.y, 18 + k * 34, .7 * (1 - k));
+    if (k < .35) star(g, even(q.x), even(q.y), Math.round(22 * (1 - k / .35)));
+    const R = 8 + k * 30; for (let i = 0; i < 16; i++) { const a = i * .3927, d = R + (i % 2) * 4; if (k < .7 || i % 2) dot(g, i % 3 ? C.a : C.w, q.x + Math.cos(a) * d, q.y + Math.sin(a) * d * .7, k < .4 ? 4 : 2, 2); }
+    shards(g, q, k, 14, 40, q.x * 1.3 + q.y);
+  }
 
   // the pirate while the spears form: one after the other, out of frost
   function forming(ctx, p, s, o, fx) {
     const m = p.move, t = p.t, { R } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y);
     const list = [0, 1, 2].map((i) => ({ i, ...post(p.x, p.y, p.face, i), k: Math.max(0, Math.min(1, (t - i * .07) / .2)) })).filter((q) => t > q.i * .07);
-    const show = (q) => { spear(ctx, q.x, q.y - q.h, Math.cos(p.face), Math.sin(p.face), q.k, q.i); if (q.k < 1) gather(ctx, q.x + Math.cos(p.face) * (-17 + 34 * q.k), q.y - q.h + Math.sin(p.face) * (-17 + 34 * q.k), q.k, q.i * 9 + 3); else if (t > m.wu - .08) dot(ctx, C.w, q.x + Math.cos(p.face) * 16, q.y - q.h + Math.sin(p.face) * 16, 4, 4); };
+    const show = (q) => { const c = Math.cos(p.face), sn = Math.sin(p.face), u = TAIL + (TIP - TAIL) * q.k; spear(ctx, q.x, q.y - q.h, c, sn, q.k, q.i); if (q.k < 1) { gather(ctx, q.x + c * u, q.y - q.h + sn * u, q.k, q.i * 9 + 3); gather(ctx, q.x + c * u * .4, q.y - q.h + sn * u * .4, q.k, q.i * 5 + 11); star(ctx, even(q.x + c * u), even(q.y - q.h + sn * u), 6); } };
     const across = Math.abs(Math.cos(p.face)) > .7, behind = (q) => across || q.y <= p.y; // seen from the side they all wait behind you
+    const grow = Math.min(1, t / m.wu);
+    for (let i = 0; i < 44; i++) { const a = rnd(i * 2.3) * 6.283, d = (6 + rnd(i * 5.1) * 24) * grow; if (rnd(i * 8.9) < grow) dot(ctx, i % 5 === 0 ? C.w : i % 2 ? C.a : C.t, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .5, i % 3 ? 2 : 4, 2); } // frost spreads under your feet
+    for (const q of list) for (let i = 0; i < 4; i++) { const k = (t * 2.4 + i * .25 + q.i * .1) % 1, a = i * 1.7 + q.i; puff(ctx, q.x + Math.cos(a) * 20 * (1 - k), q.y - q.h + Math.sin(a) * 12 * (1 - k) - 4 * k, 8 + k * 8, .4 * Math.sin(k * Math.PI)); }
     list.filter(behind).forEach(show);
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
     list.filter((q) => !behind(q)).forEach(show);
@@ -236,7 +280,7 @@
     cast: (F, move, c, mine) => { if (move.cast !== 'hie_partisan') return false; loose(c, move, mine); return true; },
     sound: () => true,
     world: (W, dt) => fly(W, dt),
-    things: (add, ctx) => { for (const q of SPEARS) add(q.y, () => flying(ctx, q), q); },
+    things: (add, ctx, now) => { for (const q of SPEARS) add(q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
     // bare hands: the four punches of the fruit. A weapon keeps its own combo, numbers and reach, and the ice grows on it
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'hie' + (n + 1), mv: M1[n] }; },
     // the hammer turns to the enemy who has been pushed or has slipped to one side, so that the last blow lands (not with a lock: then you already face your enemy)
@@ -244,8 +288,8 @@
     hit: (t, m, ang, dmg, W) => { if (m.spear) return { k: 'hie_chill', time: Z.chill }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
-    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'shatter') frost(ctx, q, Math.max(0, now - q.t0) / LIFE.shatter); },
-    over: (ctx, now) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } },
+    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
+    over: (ctx, now) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes') continue; if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } },
     leave: () => { FX.length = 0; SPEARS.length = 0; },
     reset: () => { FX.length = 0; SPEARS.length = 0; },
   });
