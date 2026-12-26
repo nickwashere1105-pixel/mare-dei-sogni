@@ -23,6 +23,7 @@
   }
   function veto(kind, mv, p) { if (kind === 'light' && !bare(p.wb.kind) && p.claw !== 0 && p.combo % 4 === 3) mv.tr4 = 1; return null; }
   function hit(t, mv, ang, dmg, W) {
+    if (mv.gale && t.def && !W.strong(t) && W.movable(t)) return { k: 'tori_gale', time: 1.5, v: galeV(t, mv.cx, mv.cy) };
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0 || mv.trc) return;
     const big = mv.fx === 'smash';
     MARKS.push({ x: t.x, y: t.y - 20, a: ang, big, t0: performance.now(), floor: t.y });
@@ -415,12 +416,123 @@
     for (const e of W.targets()) if (hypot(e.x - p.x, e.y - p.y) < PYRE.reach + e.r && W.clear(p.x, p.y, e.x, e.y)) W.damage(e, mv, atan2(e.y - p.y, e.x - p.x));
   }
 
+  // C, Blue Transmigration Flame: he takes off as the whole phoenix and flies a closing spiral round a spot ahead. The wind of it
+  // lifts the small ones and winds them in together; then he climbs, dives into the middle of them, and stands there a man again
+  const GALE = { ahead: 105, reach: 125, high: 24, up: .12, turns: 2.25, climb: .68, dive: .84, hit: .92, ticks: 6, tick: 30, slam: 240, all: 420, blast: 80, pull: 1.1 };
+  const GALES = new Map();
+  const gv = (p, m) => (p.t - m.wu) / m.act;
+  // the spot he circles: ahead of him, as far as the ground goes. Everybody's machine finds the same one
+  function centre(p, W) {
+    let d = GALE.ahead; const at = (d) => [p.x + cos(p.face) * d, p.y + sin(p.face) * d];
+    for (; d > 0; d -= 8) { const [x, y] = at(d); if (W.walkable(x, y) && W.clear(p.x, p.y, x, y)) break; }
+    return at(max(0, d));
+  }
+  function gale(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(200, mv.wu, 'triangle', .08, 560); W.noise(mv.wu, .06, 800); }
+    if (p.t < mv.wu) return;
+    if (!mv.off) {
+      mv.off = 1; const T = aim(p, W); if (T) p.face = atan2(T.y - p.y, T.x - p.x);
+      [mv.cx, mv.cy] = centre(p, W); mv.x0 = p.x; mv.y0 = p.y; mv.n = 0; mv.pulled = new Set();
+      W.tone(330, .5, 'sawtooth', .05, 700); W.noise(1.3, .14, 600);
+    }
+    if (mv.landed) return;
+    const v = gv(p, mv), X = mv.cx, Y = mv.cy;
+    p.invuln = max(p.invuln, .08); p.ghost = true; p.trFly = 1;
+    while (mv.n < GALE.ticks && v >= .2 + mv.n * .08) {
+      mv.n++; W.tone(260 + mv.n * 50, .18, 'triangle', .05, 300); W.noise(.18, .08, 1500);
+      for (const e of W.targets()) {
+        if (hypot(e.x - X, e.y - Y) > GALE.reach + e.r) continue;
+        const first = !mv.pulled.has(e); mv.pulled.add(e);
+        W.damage(e, { ...mv, atk: mv.atk * GALE.tick / GALE.all, knock: 0, stag: 8, gale: first ? 1 : 0 }, atan2(Y - e.y, X - e.x));
+      }
+    }
+    // he comes down on the middle of it
+    if (v >= GALE.dive) { const k = clamp((v - GALE.dive) / (GALE.hit - GALE.dive), 0, 1), x = mv.x0 + (X - mv.x0) * k, y = mv.y0 + (Y - mv.y0) * k; if (W.walkable(x, y) && W.clear(p.x, p.y, x, y)) { p.x = x; p.y = y; } }
+    if (v >= GALE.hit) {
+      mv.landed = 1; down(p); let struck = 0;
+      for (const e of W.targets()) if (hypot(e.x - X, e.y - Y) < GALE.blast + e.r) { W.damage(e, { ...mv, atk: mv.atk * GALE.slam / GALE.all }, atan2(e.y - Y, e.x - X)); struck++; }
+      W.noise(.9, .32, 450); W.tone(48, 1, 'sine', .26, -28); W.tone(880, .5, 'triangle', .07, 660); W.shake(struck ? 16 : 9); W.freeze(struck ? .18 : .07);
+    }
+  }
+  // the wind of it on an enemy: v = how far the middle is, x 100 + which way
+  const galeV = (e, x, y) => round(min(120, hypot(x - e.x, y - e.y))) * 100 + round(((atan2(y - e.y, x - e.x) + PI * 2) % (PI * 2)) * 10) / 10;
+  function galeDrag(W, e, dt, mark) {
+    if (!W.movable(e)) return; const d = floor(mark.v / 100), a = mark.v - d * 100, t0 = mark.gone || 0, t1 = mark.gone = min(GALE.pull, t0 + dt); if (t1 <= t0) return;
+    const at = (t) => { const f = t / GALE.pull, r = d * (1 - .82 * f), b = a + PI + 3.4 * f; return [cos(b) * r, sin(b) * r]; };
+    const [x0, y0] = at(t0), [x1, y1] = at(t1), x = e.x + x1 - x0, y = e.y + y1 - y0;
+    if (W.walkable(x, y) && W.clear(e.x, e.y, x, y) && !W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + (e.r || 6))) { e.x = x; e.y = y; }
+  }
+  const galeLift = (e, now, mark) => ({ lift: 2 * round(10 * clamp((1.5 - mark.t) * 3, 0, 1) * clamp(mark.t * 4, 0, 1) + 2 * sin(now / 90 + e.x)) });
+
+  // where the bird is, at v of the flight
+  function bird(B, p, v) {
+    const [X, Y] = [B.cx, B.cy], a0 = B.a + PI;
+    const orbit = (v) => { const f = clamp((v - GALE.up) / (GALE.climb - GALE.up), 0, 1), r = 112 - 80 * f, b = a0 + PI * 2 * GALE.turns * f ** 1.15; return { x: X + cos(b) * r, y: Y + sin(b) * r * .42, h: GALE.high - 6 * sin(f * PI * 3), r, b }; };
+    if (v < GALE.climb) return orbit(v);
+    const o = orbit(GALE.climb), top = { x: X, y: Y, h: 96 };
+    if (v < GALE.dive) { const k = ease((v - GALE.climb) / (GALE.dive - GALE.climb)); return { x: o.x + (top.x - o.x) * k, y: o.y + (top.y - o.y) * k, h: o.h + (top.h - o.h) * k, r: 0, b: 0 }; }
+    const k = clamp((v - GALE.dive) / (GALE.hit - GALE.dive), 0, 1) ** 2; return { x: X, y: Y, h: 96 * (1 - k) + 4, r: 0, b: 0 };
+  }
+  function galeSoar(g, p, B, now) {
+    const A = window.TORIART, m = B.m, v = gv(p, m), t = now / 1000, q = bird(B, p, v), was = g.globalAlpha;
+    const w = bird(B, p, v + .012), vx = w.x - q.x, vy = (w.y - w.h) - (q.y - q.h), dir = v < GALE.dive ? heading(atan2(vy, vx || .01)) : PI / 2 + cos(B.a) * -.18;
+    const k = (.42 + .2 * ease((v - GALE.up) / .12)) * (v > GALE.dive ? 1.2 : 1), flap = cos(v * 30), x = q.x, y = q.y - 20 - q.h;
+    for (let i = B.ghosts.length - 1; i >= 0; i--) { const gh = B.ghosts[i], age = (now - gh.t) / 260; if (age >= 1) { B.ghosts.splice(i, 1); continue; } g.globalAlpha = was * .3 * (1 - age); A.phoenix(gh.x, gh.y, gh.dir, gh.flap, gh.t / 1000, gh.k).lay(g, null, age < .5 ? A.C.cyan : A.C.blue); g.globalAlpha = was; }
+    const last = B.ghosts[B.ghosts.length - 1]; if (!last || now - last.t > 55) B.ghosts.push({ x, y, dir, flap, k, t: now });
+    A.phoenix(x, y, dir, flap, t, k).lay(g);
+  }
+  // the whirl under it: arms of see-through fire turning in to the middle, and feathers carried round and up
+  function whirl(g, p, B, now) {
+    const A = window.TORIART, v = gv(p, B.m), t = now / 1000, X = B.cx, Y = B.cy, k = ease((v - GALE.up) / .15) * clamp((GALE.hit - v) / .05, 0, 1); if (k <= 0) return;
+    const R = GALE.reach * (1 - .55 * clamp((v - .2) / (GALE.dive - .2), 0, 1));
+    pale(g, .72, () => {
+      const S = A.sheet();
+      for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 26; i++) { const f = i / 26, b = arm * PI / 2 + t * 6.5 - f * 3.1, r = R * (1 - f * .85), x = X + cos(b) * r, y = Y + sin(b) * r * .55; if (rnd(i * 5 + arm) > k + .1) continue; A.feather(S, x, y - f * 26, atan2(cos(b) * .55, -sin(b)), (20 - 8 * f) * k, 8 - 3 * f, [f < .35 ? A.C.blue : f < .7 ? A.C.cyan : A.C.light, A.C.white, 0]); }
+      for (let i = 0; i < 40; i++) { const u = (t * 1.3 + rnd(i)) % 1, b = rnd(i + 7) * PI * 2 + t * 8, r = R * (.25 + .5 * rnd(i + 3)) * (1 - u * .5), x = X + cos(b) * r, y = Y + sin(b) * r * .55 - 90 * u; if (sin(b) > .3 && u < .25) continue; S.band([[x - cos(b + 1.6) * 7, y - sin(b + 1.6) * 4], [x, y]], [1, 4.5 * (1 - u) + 1], i % 5 ? A.C.light : A.C.gold); }
+      S.lay(g, A.C.deep);
+    });
+  }
+  // the fire that stands up out of the ground where he lands
+  function pillar(g, q, now) {
+    const A = window.TORIART, k = (now - q.t0) / 900; if (k >= 1) return;
+    pale(g, .7 * (1 - clamp((k - .55) / .45, 0, 1)), () => {
+      const S = A.sheet(), H = 190 * ease(k * 3), W = 36 * (1 - k * .5);
+      for (let i = 0; i < 9; i++) { const e = i / 8 * 2 - 1, x = q.x + e * W, h = H * (1 - e * e * .55) * (.75 + .25 * sin(now / 45 + i * 2)), sway = sin(now / 60 + i * 1.7) * 7; S.band([[x, q.y], [x + sway, q.y - h * .5], [x + sway * .3 + e * 12 * k, q.y - h]], [18 * (1 - k * .4), 12 * (1 - k * .4), 1], abs(e) > .6 ? A.C.blue : A.C.cyan); S.band([[x, q.y], [x + sway * .6, q.y - h * .4]], [7 * (1 - k), 1], A.C.white); }
+      for (let i = 0; i < 26; i++) { const b = rnd(i) * PI * 2, d = 20 + 150 * k * (.5 + rnd(i + 3) * .5), x = q.x + cos(b) * d, y = q.y + sin(b) * d * .55 - 60 * sin(k * PI) * rnd(i + 9); A.feather(S, x, y, b, 14 * (1 - k) + 4, 6 * (1 - k) + 2, [i % 3 ? A.C.light : A.C.gold, A.C.white, 0]); }
+      S.lay(g, A.C.deep);
+    });
+  }
+  const PILLARS = [];
+  function galeBody(g, p, s, o, m, now, W) {
+    let B = GALES.get(p); if (!B || B.m !== m) GALES.set(p, B = { m, ghosts: [], phase: 0, cx: null });
+    B.seen = now;
+    const v = gv(p, m);
+    if (v < 0) { hybrid(g, p, s, o, m, now, { h: 34 * ease((p.t / m.wu - .5) / .5), up: -.5 + 1.6 * ease(p.t / m.wu), calm: true }); return; }
+    if (B.cx === null) { B.a = p.face; [B.cx, B.cy] = centre(p, W); }
+    const burst = (x, y) => { STRIKES.flash.push({ x, y, t0: now }); shed(x, y, 12, floor(now) % 71, now, y + 30); };
+    if (v < GALE.up) { hybrid(g, p, s, o, m, now, { h: 34 + (GALE.high - 34) * ease(v / GALE.up), up: 1.1 - 1.6 * ease(v / GALE.up), calm: true }); return; }
+    if (!B.phase) { B.phase = 1; burst(p.x, p.y - 20 - GALE.high); }
+    if (v < GALE.hit) return; // the bird is drawn with the things of the island
+    if (B.phase === 1) { B.phase = 2; const X = B.cx, Y = B.cy; STRIKES.push({ x: X, y: Y, a: B.a, f: 1, t0: now }); PILLARS.push({ x: X, y: Y, t0: now }); shed(X, Y - 24, 22, floor(now) % 89, now, Y + 6); }
+    hybrid(g, p, s, o, m, now, { h: 0, up: .7 - 1.1 * ease((p.t - m.wu - m.act * GALE.hit) / .4), calm: true });
+  }
+  function galeThings(add, g, now) {
+    for (const [p, B] of GALES) {
+      if (p.state !== 'attack' || p.move !== B.m || now - B.seen > 200) { GALES.delete(p); continue; }
+      const v = gv(p, B.m); if (B.cx === null || v < GALE.up || v >= GALE.hit) continue;
+      add(B.cy - 40, () => whirl(g, p, B, now)); add(bird(B, p, v).y + 90, () => galeSoar(g, p, B, now));
+    }
+    for (let i = PILLARS.length - 1; i >= 0; i--) if (now - PILLARS[i].t0 > 900 || now < PILLARS[i].t0) PILLARS.splice(i, 1);
+    for (const q of PILLARS) add(q.y + 30, () => pillar(g, q, now));
+  }
+
   // ================= what everybody sees =================
   const ACT = new Map(), SEEN = new WeakMap();
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'tori' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toriz') { // an ability works whatever is in the hand
       flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now); return true; }
+    if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toric') { galeBody(ctx, p, s, o, m, now, W); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
     if (!on || p.state !== 'attack' || !m) return false;
     const own = /^cast:torim(\d)/.exec(clip || '');
@@ -451,6 +563,7 @@
   // the world darkens while the phoenix is over it
   function under(g, now, W) {
     let a = 0; for (const [p, B] of BRANDS) { if (p.state !== 'attack' || p.move !== B.m) continue; const u = moment(p, B.m); a = max(a, .4 * clamp((u - 1) / .25, 0, 1) * clamp((2.3 - u) / .3, 0, 1)); }
+    for (const [p, B] of GALES) { if (p.state !== 'attack' || p.move !== B.m) continue; const v = gv(p, B.m); a = max(a, .36 * clamp((v - .1) / .15, 0, 1) * clamp((1.05 - v) / .12, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#041233'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
   // the two frames of the blow itself: a burst white on the dark, then dark on the light
@@ -463,6 +576,7 @@
   }
   function things(add, g, now) {
     pyreThings(add, g, now);
+    galeThings(add, g, now);
     for (const [p, A] of BRANDS) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { BRANDS.delete(p); continue; } if (whole(p, A.m)) add(p.y + 130, () => soar(g, p, A, now)); }
     for (const [p, A] of ACT) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { ACT.delete(p); continue; } const back = sin(A.a) < -.5; add(p.y + (back ? -1 : 1), () => limbs(g, p, A, now)); }
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
@@ -474,20 +588,22 @@
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
     for (const q of DRIFT) add(q.floor + 2, () => drift(g, q, now));
   }
-  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); GALES.clear(); PILLARS.length = 0; };
 
   K.add({
     id: 'tori',
     fruit: {
       name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support', off: true,
       moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 }),
-        K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } })],
+        K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } }),
+        K.move('Blue Transmigration Flame', 'You take off as the whole phoenix, wind small enemies together with the wind of your circles, and dive into the middle of them.', 'toric', GALE.all, [.6, 2, .7], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 })],
       passive: 'Blue flames that burn nobody.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
-    icons: { tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
-    casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand'; },
-    tick: (p, dt, W) => { if (p.trFly && !(p.state === 'attack' && p.move && p.move.parts === 'toribrand')) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
-    reset: (p) => { down(p); ACT.delete(p); BRANDS.delete(p); SHOTS.length = 0; }, leave: clear,
+    status: { tori_gale: { hold: true, max: 2, slow: .45, shape: galeLift, tick: galeDrag } },
+    icons: { tori_gale: ['..ccccc..', '.c.....c.', 'c..ccc..c', 'c.c.y.c.c', 'c.c.yy.cc', 'c..c...c.', '.c..ccc..', '..c......', '...cccc..'], tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
+    casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'torigale'; },
+    tick: (p, dt, W) => { if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
+    reset: (p) => { down(p); ACT.delete(p); BRANDS.delete(p); GALES.delete(p); SHOTS.length = 0; }, leave: clear,
     _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();
