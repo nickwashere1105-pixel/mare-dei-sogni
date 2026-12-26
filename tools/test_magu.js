@@ -66,6 +66,22 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     await press(); await wait(2200);
     check('Z hurts ' + what, (await ev(() => window.__hp - window.__e.hp)) > 0);
   }
+  // X: the hound turns after them, bites, and goes off
+  const pressX = async () => { await page.keyboard.down('KeyX'); await wait(70); await page.keyboard.up('KeyX'); };
+  await fresh(); await ev(() => { const p = window.__game.player, e = window.__game.enemies[0]; e.x = p.x + 130; e.y = p.y - 50; p.fcd = [0, 0, 0]; window.__st = p.st; });
+  await pressX(); await wait(150);
+  const [xcd, xst] = await ev(() => [window.__game.player.fcd[1], window.__st - window.__game.player.st]);
+  check('X costs stamina and starts its cooldown', xcd > 8 && xst > 20, JSON.stringify([xcd, xst]));
+  const blows = []; let was = 9000, held = false;
+  for (let i = 0; i < 120; i++) { const [hp, h] = await ev(() => [window.__game.enemies[0].hp, window.__game.enemies[0].holdT > 0]); if (hp < was - 40) blows.push(was - hp); was = hp; held = held || h; await wait(20); }
+  check('X bites them, then goes off', blows.length === 2 && blows[1] > blows[0], JSON.stringify(blows));
+  check('X holds them in its jaws', held);
+  check('X leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
+  for (const kind of ['brute', 'admiral']) {
+    await ev(([k, h]) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; const e = window.GAME.DEV.spawn(k, p.x + 100, p.y); e.cd = 99; window.__e = e; window.__hp = e.hp; }, [kind, home]);
+    await pressX(); await wait(2200);
+    check('X hurts ' + kind, (await ev(() => window.__hp - window.__e.hp)) > 0);
+  }
   await ev(() => { window.__game.player.claw = 0; }); await fresh(); await ev(() => { window.__game.player.claw = 0; });
   await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(90);
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));
