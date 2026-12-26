@@ -145,7 +145,8 @@ async function online() {
   let high = 0; for (let i = 0; i < 12; i++) { await wait(80); high = Math.max(high, await H.page.evaluate(() => [...window.__game.mates.values()][0].z || 0)); } await wait(900);
   const hp1 = await H.page.evaluate(() => window.__game.enemies[0].hp);
   check(`a guest's Sky Path is seen in the air by the host (${high.toFixed(0)}) and its dive hurts`, high > 40 && hp1 < 9000, JSON.stringify([high, hp1]));
-  await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 46, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }); await wait(3800);
+  await wait(3800); const at = await J.page.evaluate(() => [window.__game.player.x, window.__game.player.y]); // where the guest really stands: the host's picture of them lags
+  await H.page.evaluate(([x, y]) => { window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', x + 46, y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; }, at); await wait(900);
   await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.combo = 0; p.st = p.maxSt; p.state = 'move'; p.move = null; }); await J.page.mouse.down(); await wait(80); await J.page.mouse.up(); await wait(600);
   const link = await H.page.evaluate(() => { const f = [...window.__game.mates.values()][0].fk; return Array.isArray(f) ? [f[2], f[3]] : f; });
   check('the host sees the guest\'s chain', Array.isArray(link) && link[1] >= 1, JSON.stringify(link));

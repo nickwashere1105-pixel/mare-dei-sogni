@@ -585,7 +585,7 @@
 
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
-    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Chain: every blow that lands makes the next 3% stronger, up to 15%. It comes apart after 3 seconds without one.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage], off: true }, // off = not found in chests until it is finished
+    fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Chain: every blow that lands makes the next 3% stronger, up to 15%. It comes apart after 3 seconds without one.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage] },
     casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
     tick: cageTick, zoom, reset, gear, air, body,
     hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}${p.itoLink ? ` · Chain +${Math.round(p.itoLink * CHAIN.per * 100)}%` : ''}</div>`, hudKey: (p) => Math.ceil(p.itoG || 0) * 10 + (p.itoLink || 0),
