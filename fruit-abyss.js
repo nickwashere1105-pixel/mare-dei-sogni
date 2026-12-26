@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Abyss Abyss Fruit, a darkness of our own that takes things in. Everything of this fruit goes in this file (and in files whose names begin with fruit-abyss-), through FRUITKIT.add: see docs/fruits/abyss.md
-// Built one move at a time, each one shown to Nick before the next. So far: the basic attack, four hits, and Z (Void Grip).
+// Built one move at a time, each one shown to Nick before the next. So far: the basic attack, four hits, Z (Void Grip) and X (Event Horizon).
 // 1 = a dark-wrapped blow from above · 2 = the same back the other way · 3 = a black lash that tugs them in · 4 = the ground turns into a hole and a great black one opens over it
 // No weapon of its own: the strike is made with whatever is in the hand, or with the bare hand. Rules first, drawing below.
 'use strict';
@@ -40,7 +40,36 @@
     if (!m.done && p.t >= m.wu + Z.crush) { m.done = 1; if (t && t.alive) W.damage(t, { ...m, m: 1 - Z.first, knock: 70, zg: 2 }, Math.atan2(t.y - p.y, t.x - p.x)); }
   }
 
+  // ---------- X, Event Horizon: the ground becomes one wide hole. They sink, are drawn to the middle, and it shuts on them ----------
+  // rx, ry = the pool · reach / ahead = after a locked enemy, or without one · shut = seconds it stays open · first = share of the damage on stepping in, the rest when it shuts · tug = most pixels drawn inward
+  const X = { wu: .5, act: .25, rec: .4, rx: 92, ry: 52, reach: 190, ahead: 100, shut: 1.5, first: .15, tug: 60 };
+  const FIELDS = []; // the pools of this pirate that are still open: only the owner strikes with them
+  const inside = (f, t) => ((t.x - f.x) / (X.rx + t.r)) ** 2 + ((t.y - f.y) / (X.ry + t.r * .6)) ** 2 <= 1;
+  function horizon(p, m, dt, W) {
+    if (p.t < m.wu) { // the mark follows a locked enemy until the palm hits the ground
+      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < X.reach ? p.lock : null;
+      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * X.ahead), round(sin(p.face) * X.ahead * .8)];
+    } else if (!m.sent) { m.sent = 1; FIELDS.push({ x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), m: { ...m } }); }
+  }
+  function drink(W, dt) {
+    for (let i = FIELDS.length - 1; i >= 0; i--) {
+      const f = FIELDS[i]; f.t += dt; const shut = f.t >= X.shut;
+      for (const t of W.targets()) {
+        if (!inside(f, t)) continue; const ang = Math.atan2(t.y - f.y, t.x - f.x);
+        if (shut) W.damage(t, { ...f.m, m: 1 - X.first, knock: 1, zx: 2 }, ang);
+        else if (!f.got.has(t)) { f.got.add(t); W.damage(t, { ...f.m, m: X.first, stag: 0, knock: 1, zx: 1, pool: [f.x, f.y, X.shut - f.t] }, ang); }
+      }
+      if (shut) FIELDS.splice(i, 1);
+    }
+  }
+
   function hit(t, m, ang, dmg, W) {
+    if (m.zx) {
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zx === 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      const [cx, cy, left] = m.pool, d = hypot(t.x - cx, t.y - cy), pull = round(clamp(d - 10, 0, X.tug) * (t.def && t.def.weak ? 1 : .5)), a = (Math.atan2(t.y - cy, t.x - cx) + PI * 2) % (PI * 2);
+      return { k: 'ab_sunk', time: left, v: pull * 100 + round(a * 100) / 100, ...more };
+    }
     if (m.zg) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
       if (m.zg === 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
@@ -145,14 +174,34 @@
   }
   const grips = (W) => [W.player, ...W.mates.values()].filter((p) => p.state === 'attack' && p.move && p.move.clip === 'cast:ab_z' && !p.away);
 
+  // --- X: the pool. It opens fast, turns, drinks, and at the end closes on its middle ---
+  const POOLS = [], OPEN = .22;
+  const lake = (g, x, y, rx, ry) => { for (const [more, c] of [[4, EDGE[0]], [2, EDGE[1]], [0, BLACK]]) for (let j = -round((ry + more) / 2) * 2; j <= ry + more; j += 2) { const v = j / (ry + more), lip = sin(Math.atan2(v, sqrt(max(0, 1 - v * v))) * 9) * 2, w = round((rx + more + lip) * sqrt(max(0, 1 - v * v)) / 2) * 2; if (w > 0) B(g, x - w, y + j, w, 1, c); } };
+  function pool(g, f) {
+    const t = f.t, grow = t < OPEN ? sin(t / OPEN * PI / 2) : t < X.shut ? 1 + .03 * sin(t * 14) : max(0, 1 - ((t - X.shut) / .16) ** 2), rx = X.rx * grow, ry = X.ry * grow; if (rx < 6) return;
+    halo(g, f.x, f.y, rx, rx + 14, X.ry / X.rx); lake(g, f.x, f.y, rx, ry);
+    // the current: faint purple arms turning into the middle
+    for (let arm = 0; arm < 5; arm++) for (let i = 0; i < 40; i++) { const v = i / 40, a = arm * PI * .4 + v * 4.2 - t * 5, k = 1 - v * .92; if ((i + round(t * 24)) % 7 < 3) continue; B(g, f.x + cos(a) * rx * k * .94, f.y + sin(a) * ry * k * .94, 1, 1, v < .3 ? EDGE[1] : EDGE[0]); }
+    shine(g, f.x, f.y, rx + 1, ry + 1, t * .5);
+    if (t < X.shut) debris(g, f.x, f.y, t, rx * 1.5, X.ry / X.rx);
+    for (let i = 0; i < 9; i++) { const u = (t * 1.1 + rnd(i)) % 1, x = f.x + (rnd(i + 3) - .5) * rx * 1.4, y = f.y + (rnd(i + 7) - .5) * ry * 1.2; if (t > OPEN && t < X.shut) disc(g, x, y - u * 22, max(1, round(4 * (1 - u))), BLACK); } // drops that leave it and fall back
+  }
+  // over whoever stands in it: black up to the ankles, climbing
+  function sunk(g, f, W) {
+    if (f.t < OPEN || f.t >= X.shut) return;
+    for (const e of W.enemies()) { if (!e.alive || still(e) || !inside(f, e)) continue; const h = round(4 + 6 * clamp((f.t - OPEN) / 1, 0, 1)), w = e.r + 4;
+      for (let j = 0; j <= h; j += 2) B(g, e.x - w, e.y - h + j + 2, w, 1); // black over the feet, no rim of its own: it is the same black as the pool
+      for (let i = -w - 2; i <= w + 2; i += 2) { const v = i / (w + 2), y = e.y - h + 2 + 2 * sqrt(max(0, 1 - v * v)) + (((i / 2 + round(f.t * 12)) & 3) === 0 ? 2 : 0); B(g, e.x + i, y, 1, 1, EDGE[1]); } } // one ripple where they go under
+  }
+
   // --- where a blow lands: a black hole opens on them, drinks, and shuts to nothing. Nothing flies out ---
   const LAND = [];
   const swell = (t, grow, shut, end) => (t < grow ? sin(t / grow * PI / 2) : t < shut ? 1 + .08 * sin(t * 40) : max(0, 1 - ((t - shut) / (end - shut)) ** 2));
   // thin lines that snap into the point where the hole shut
   const snap = (g, x, y, u, n, R, sd) => { for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + sd, far = R * (1 - u), len = R * .6 * (1 - u) + 4; for (let d = far; d < far + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d, 1, 1); } };
   function swallow(g, L) {
-    const t = L.t, [x, y] = [L.x, L.y - 24], big = L.n === 5, k = swell(t, .09, .26, .38);
-    if (k > 0) hole(g, x, y, round((big ? 20 : 13) * k), t * 1.6 + L.sd, 16 + (big ? 40 : 20) * k, big ? 16 : 10);
+    const t = L.t, [x, y] = [L.x, L.y - 24], big = L.n >= 5, k = swell(t, .09, .26, .38);
+    if (k > 0) hole(g, x, y, round((L.n === 6 ? 30 : big ? 20 : 13) * k), t * 1.6 + L.sd, 16 + (big ? 40 : 20) * k, big ? 16 : 10);
     else if (t < .5) snap(g, x, y, (t - .38) / .12, big ? 14 : 8, big ? 48 : 26, L.sd);
   }
   // --- the fourth hit: the ground turns into a hole, and a great black one opens over it ---
@@ -211,6 +260,18 @@
       else { W.noise(.14, .14, 340); W.tone(q.n === 1 ? 110 : 140, .24, 'sine', .15, -60); W.tone(420, .12, 'sawtooth', .03, -320); W.shake(2); }
     }
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.abLanded = 0;
+    // X: a pool opens where each palm came down (friends see it too), turns, and shuts
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_x' && !p.away ? p.move : null, on = m && p.t >= m.wu && m.x;
+      if (on && !p.abPool) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], t: 0, mine: p === W.player }; POOLS.push(f); if (hypot(f.x - W.player.x, f.y - W.player.y) < 340) { W.noise(.7, .2, 120); W.noise(.4, .12, 700); W.tone(70, 1.4, 'sine', .22, -30); W.tone(220, .6, 'sawtooth', .05, -180); W.shake(5); } }
+      p.abPool = on ? 1 : 0;
+    }
+    drink(W, dt);
+    for (let i = POOLS.length - 1; i >= 0; i--) {
+      const f = POOLS[i], was = f.t; f.t += dt;
+      if (was < X.shut && f.t >= X.shut) { LAND.push({ x: f.x, y: f.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(f.x - W.player.x, f.y - W.player.y) < 340) { W.noise(.6, .26, 130); W.noise(.3, .14, 1800); W.tone(42, .9, 'sine', .27, -16); W.shake(10); if (f.mine) W.freeze(.09); } }
+      if (f.t > X.shut + .2) POOLS.splice(i, 1);
+    }
     // Z: heard when the hole opens, seen and heard again when it crushes
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_z' && !p.away ? p.move : null, at = !m ? 0 : p.t >= m.wu + Z.crush ? 2 : p.t >= m.wu ? 1 : 0, was = p.abGrip || 0; p.abGrip = at; if (at <= was) continue;
@@ -222,19 +283,20 @@
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   // below the bodies: the hole in the ground
   function under(g, now, W) {
-    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length) return;
-    paint(g, (P) => { for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
+    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length) return;
+    paint(g, (P) => { for (const f of POOLS) pool(P, f); for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
-    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length) return;
-    paint(g, (P) => { for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length) return;
+    paint(g, (P) => { for (const f of POOLS) sunk(P, f, W); for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
-  const reset = () => {}, leave = () => { LAND.length = 0; };
+  const reset = () => { FIELDS.length = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; reset(); };
 
   K.add({
     id: 'abyss',
-    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 })], passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 }),
+      K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 })], passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -244,14 +306,18 @@
       ab_m3: [[0, {}], [.3, { r: [-3, 7], l: [4, 3], ang: 100, lean: -1, crouch: 5, wide: 4 }], [.66, { r: [-7, 9], l: [8, 1], ang: 120, lean: -3, crouch: 7, wide: 5 }], [.86, { r: [5, 9], l: [2, 3], ang: 40, lean: 4, crouch: 6, wide: 6 }], [1, { r: [15, 4], l: [-6, 3], ang: 5, lean: 8, crouch: 5, wide: 6 }], [1.4, { r: [14, 2], l: [-6, 3], ang: -5, lean: 7, crouch: 4, wide: 6 }], [2.35, { r: [-5, 0], l: [6, 1], ang: -45, lean: -5, crouch: 3, wide: 4 }], [3, {}]],
       // Z: the open palm goes out, held as the hole grows, out as it takes hold, hauled back to the hip, cocked, driven in, held, stance
       ab_z: [[0, {}], [.4, { r: [6, -2], l: [-2, 4], ang: -10, lean: 1, crouch: 3, wide: 4 }], [1, { r: [15, -3], l: [-6, 3], ang: -5, lean: 5, crouch: 3, wide: 6 }], [1.45, { r: [4, 1], l: [-3, 3], ang: 0, lean: -3, crouch: 4, wide: 6 }], [1.6, { r: [-5, 2], l: [8, 1], ang: -20, lean: -5, crouch: 5, wide: 6 }], [1.73, { r: [15, 1], l: [-7, 4], ang: 0, lean: 8, crouch: 4, wide: 7 }], [2.4, { r: [12, 3], l: [-5, 4], ang: 15, lean: 5, crouch: 4, wide: 5 }], [3, {}]],
+      // X: rise on the toes, both arms high, held, down, palm to the ground as the wind-up ends, pressed there, rising, stance
+      ab_x: [[0, {}], [.35, { r: [-2, -10], l: [3, -9], ang: -100, lean: -2, crouch: 0, wide: 3, hop: 3 }], [.7, { r: [-3, -15], l: [4, -14], ang: -95, lean: -5, crouch: 0, wide: 3, hop: 8 }], [.88, { r: [6, -2], l: [2, 2], ang: 20, lean: 3, crouch: 4, wide: 5, hop: 2 }], [1, { r: [11, 11], l: [-3, 6], ang: 90, lean: 8, crouch: 10, wide: 8 }], [2, { r: [11, 12], l: [-4, 6], ang: 90, lean: 9, crouch: 11, wide: 8 }], [2.5, { r: [6, 5], l: [-2, 4], ang: 50, lean: 4, crouch: 5, wide: 5 }], [3, {}]],
       // 4: both arms rise slowly over the head, a little hop, and everything comes down as the wind-up ends
       ab_m4: [[0, {}], [.25, { r: [0, 0], l: [2, 0], ang: -60, lean: -1, crouch: 4, wide: 4 }], [.6, { r: [-2, -13], l: [2, -13], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 4 }], [.86, { r: [1, -15], l: [4, -14], ang: -90, lean: -4, crouch: 0, wide: 3, hop: 9 }], [1, { r: [11, 8], l: [6, 8], ang: 70, lean: 7, crouch: 9, wide: 7 }], [1.5, { r: [10, 10], l: [5, 10], ang: 80, lean: 6, crouch: 10, wide: 7 }], [2.45, { r: [7, 6], l: [3, 7], ang: 60, lean: 3, crouch: 5, wide: 5 }], [3, {}]],
     },
-    run: { 'cast:ab_z': grip }, cast: () => true, sound: () => true,
-    status: { ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
+    run: { 'cast:ab_z': grip, 'cast:ab_x': horizon }, cast: () => true, sound: () => true,
+    status: { ab_sunk: { slow: .45, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, .9), draw: clings },
+      ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
       ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
     attack, hit, world, under, over, reset, leave, style: 'Darkness',
     icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'],
+      fruit_abyss_x: ['.........', '.........', '...kkk...', '.kkwwwkk.', 'kwwwkwwwk', 'kwwkkkwwk', 'kwwwwwwwk', '.kkwwwkk.', '...kkk...'],
       fruit_abyss_z: ['..kkk....', '.kwwwk...', 'kw...wk..', 'kw...wkkk', 'kw...wk.k', '.kwwwk..k', '..kkk..kk', '.......k.', '......kk.'] },
   });
 })();
