@@ -223,7 +223,7 @@
     const k = 1.4 * (.35 + .65 * ease(change)) * (own.size ?? 1), open = .25 + .75 * ease(change);
     const arms = side ? [{ sh: meet.L, dir: f, far: 1, up: min(.95, up + .5) }, { sh: meet.R, dir: -f, far: 0, up: min(.7, up + .25) }] : [meet.L, meet.R].map((sh) => ({ sh, dir: (sh[0] - 12) >= 0 ? 1 : -1, far: 0, up }));
     const faint = (draw) => (own.pale ? pale(g, .7, draw) : draw());
-    const wingOf = (W) => faint(() => { const S = A.sheet(), q = at(W.sh); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
+    const wingOf = (W) => faint(() => { const S = A.sheet(), q = at(W.sh); if (own.fire) return A.flameWing(g, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t, 1.3, .9, W.flex); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
     // a wing that beats like a bird's: the elbow comes after the shoulder and the hand after the elbow, it half folds on the way up and the feathers stream behind
     if (own.flap) for (const W of arms) {
       const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return side ? x * .8 + (W.far ? .4 : .12) : x; };
@@ -249,7 +249,7 @@
       S.lay(g);
     };
     // fire pouring off the change
-    if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
+    if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; if (own.fire) A.tongue(S, px, py, -PI / 2 + .4 * cos(b), 8 + 10 * q, 4 + 3 * q, t, i, q > .6 ? A.C.light : A.C.cyan); else A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
     // the wings behind the body and the sleeves over their roots; seen from behind it is the other way round
     if (!back && winged) for (const W of arms) if (!(own.hold && side && !W.far)) wingOf(W);
     // the combo's own legs: the pirate's own, hip to shoe, with a knee that bends, and only a coat of blue fire and small talons over them
@@ -271,6 +271,19 @@
         const S = A.sheet();
         S.band([H, K, E], [6, 5.2, 4.6], cloth[far ? 1 : 0], cloth[1]);
         S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g);
+        // in the form coat and talons are fire too: tongues that climb the leg, and three hooks of blue-white flame at the toe
+        if (own.fire) {
+          pale(g, .72, () => {
+            for (const [col, len, wid] of [[A.FIRE[1], 1.15, 1], [A.FIRE[2], .8, .66], [A.FIRE[3], .42, .34]]) {
+              const G = A.sheet();
+              G.band([[(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K, E], [5 * wid, 6 * wid, 6 * wid], col);
+              for (let i = 0; i < 6; i++) { const v = i / 5, x = v < .4 ? H[0] + (K[0] - H[0]) * (.4 + v * 1.5) : K[0] + (E[0] - K[0]) * (v - .4) / .6, y = v < .4 ? H[1] + (K[1] - H[1]) * (.4 + v * 1.5) : K[1] + (E[1] - K[1]) * (v - .4) / .6; A.tongue(G, x + (i % 2 ? 2 : -2), y + 1, -PI / 2 + (i % 2 ? .45 : -.45) - .3 * out, (7 + 4 * v) * len, 4.4 * wid, t * 1.2, i + e * 5, col); }
+              for (const n of [-1, 0, 1]) { const b = toe + n * .55; A.tongue(G, E[0], E[1], b, 9 * len, 3.6 * wid, t, n + e * 3 + 9, col); }
+              G.lay(g, null);
+            }
+          });
+          continue;
+        }
         // the coat: thin enough to see the leg through, with tongues of fire trailing from the shin
         pale(g, .5, () => {
           const G = A.sheet();
@@ -294,11 +307,15 @@
       for (const { W, q, elbow, wrist } of J) {
         if (side && W.far && !back) continue;
         faint(() => {
-          const F = A.sheet(); F.band([q, elbow, wrist], [9, 7, 2.6], A.C.cyan, A.C.blue); F.band([q, elbow, wrist], [3.6, 3.4, 1.6], A.C.light);
-          for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.feather(F, x, y + 1, PI / 2 - W.dir * (.25 + .55 * v) + .12 * sin(t * 9 + i), 8 + 5 * sin(v * PI), 4.2, [i % 2 ? A.C.cyan : A.C.blue, A.C.light, 0]); }
-          F.lay(g, null);
+          for (const [col, len, wid] of [[A.FIRE[1], 1.1, 1.15], [A.FIRE[2], .78, .8], [A.FIRE[3], .42, .45]]) {
+            const F = A.sheet(); F.band([q, elbow, wrist], [9 * wid, 7 * wid, 2.6 * wid], col);
+            for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.tongue(F, x, y, PI / 2 - W.dir * (.3 + .6 * v), (9 + 6 * sin(v * PI)) * len, 5.4 * wid, t, i + W.dir * 7, col); if (i % 2) A.tongue(F, x, y - 2, -PI / 2 - W.dir * .7, 9 * len, 4 * wid, t * 1.3, i, col); }
+            F.lay(g, null);
+          }
         });
       }
+      // his face stays clear of his own fire
+      if (meet.top) paste(40 + 2 * meet.top + 1);
       if (grip) {
         // each thing goes with the hand it was in: seen from the side, the hand that leads goes to the wing that reaches forward
         const lead = (W) => (side ? W.dir === f : null), wingFor = (hand) => (side ? J.find((j) => lead(j.W) === (hand === 'r')) : J.find((j) => j.W.dir === (((grip[hand][0] - 24) * f) >= 0 ? 1 : -1))) || J[0];
@@ -316,7 +333,7 @@
       }
     }
     // the last of the wings coming off him as they close
-    if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) + 22 * q * q; if (rnd(i + 9) > q - .25) A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
+    if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) - (own.fire ? 16 * q : -22 * q * q); if (rnd(i + 9) > q - .25) if (own.fire) A.tongue(S, px, py, -PI / 2, 11 * (1 - q * .6), 6 * (1 - q * .5), t, i, A.C.cyan); else A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
   }
   // the whole bird in the dive
   const whole = (p, m) => { const u = (p.t - m.wu) / m.act; return p.t >= m.wu && u >= BRAND.turn && u < BRAND.back; };
@@ -699,7 +716,7 @@
   const HY = { dur: 15, cd: 45, speed: 1.15, reach: 1.35, over: 3 }; // over = how long past its time the form lasts above water before it carries him back
   const water = (x, y, W) => { const P = W.place(), L = window.PLACES; return !!P && L.cell(P, x, y) >= 0 && x > L.TS && y > L.TS && x < (P.w - 1) * L.TS && y < (P.h - 1) * L.TS && !!L.tile(P, x, y).water; };
   const risen = (p) => p.hyT > 0;
-  function burstAt(p) { const now = performance.now(); STRIKES.flash.push({ x: p.x, y: p.y - 28, t0: now, pale: 1 }); const n = DRIFT.length; shed(p.x, p.y - 30, 14, floor(now) % 67, now, p.y + 6); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; }
+  function burstAt(p) { STRIKES.flash.push({ x: p.x, y: p.y - 28, t0: performance.now(), pale: 1, fire: 1 }); }
   function fold(p, W) { p.hyT = 0; p.hyCd = HY.cd; burstAt(p); W.noise(.35, .07, 900); W.tone(520, .3, 'triangle', .05, -260); }
   function gear(p, W) {
     if (risen(p)) { if (water(p.x, p.y, W)) W.floater(p.x, p.y - 60, 'Not over water', '#aaa'); else fold(p, W); return true; }
@@ -739,7 +756,7 @@
       return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
     };
     const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut);
-    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true });
+    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true, fire: true });
   }
   const BRANDS = new Map();
   function flight(p, m, now) {
@@ -752,7 +769,7 @@
   // the burst of light where the body changes
   function change(g, q, now) {
     const k = (now - q.t0) / 260; if (k >= 1) return; const A = window.TORIART, S = A.sheet();
-    for (let i = 0; i < 18; i++) { const b = i / 18 * PI * 2 + .1, d = 8 + 64 * ease(k); A.feather(S, q.x + cos(b) * d, q.y + sin(b) * d * .8, b, (26 + 14 * (i % 2)) * (1 - k), 8 * (1 - k) + 2, [i % 2 ? A.C.light : A.C.cyan, A.C.white, 0]); }
+    for (let i = 0; i < 18; i++) { const b = i / 18 * PI * 2 + .1, d = 8 + 64 * ease(k); if (q.fire) A.tongue(S, q.x + cos(b) * d, q.y + sin(b) * d * .8, b, (30 + 16 * (i % 2)) * (1 - k), 10 * (1 - k) + 2, now / 1000, i, i % 2 ? A.C.light : A.C.cyan); else A.feather(S, q.x + cos(b) * d, q.y + sin(b) * d * .8, b, (26 + 14 * (i % 2)) * (1 - k), 8 * (1 - k) + 2, [i % 2 ? A.C.light : A.C.cyan, A.C.white, 0]); }
     if (k < .4) S.disc(q.x, q.y, 30 * (1 - k), 28 * (1 - k), A.C.white, A.C.light); S.lay(g, A.C.deep);
   }
   // the world darkens while the phoenix is over it

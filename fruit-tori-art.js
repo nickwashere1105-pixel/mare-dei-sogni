@@ -75,6 +75,37 @@ window.TORIART = (() => {
     S.band([[0, -k * .7], [U[0], U[1] - k * .9], [W[0], W[1] - k * .7]].map(at), [1.6 * k, 1.4 * k, k], far ? C.light : C.white);
   }
 
+  // ---------- the same, as living fire ----------
+  // one tongue of flame from (x, y) toward a: it sways along its length and its reach leaps and sinks
+  function tongue(S, x, y, a, len, wid, t, seed, col, edge) {
+    const leap = .82 + .22 * sin(t * 13 + seed * 2.3) + .12 * sin(t * 23 + seed * 5.1), L = len * leap, nx = -sin(a), ny = cos(a), sway = (v) => sin(t * 10 - v * 4 + seed * 1.7) * len * .13 * v;
+    const pts = [0, .34, .68, 1].map((v) => [x + cos(a) * L * v + nx * sway(v), y + sin(a) * L * v + ny * sway(v) - v * v * len * .12]); // fire leans upward
+    S.band(pts, [wid, wid * .92, wid * .55, .5], col, edge);
+  }
+  // its own blues, so that fire stays blue whatever is paled round it: rim, outer, middle, heart
+  const FIRE = ['#1668c8', '#2596ec', '#52cbfa', '#d4fbff'];
+  // a wing of fire on the same bones as the feathered one. Three coats, the outer the faintest, and sparks leaving it
+  function flameWing(g, x, y, side, up, open, k, far, t, span = 1, fan = 1, flex = null) {
+    const elbow = flex ? flex.elbow : up, hand = flex ? flex.hand : up, drag = flex ? flex.drag : 0, o = max(.12, min(1, open)), a1 = k * span, ang = (a) => (side > 0 ? a : PI - a), at = (p) => [x + p[0] * side, y + p[1]];
+    const U = [cos(up) * 11 * a1, -sin(up) * 11 * a1], W = [U[0] + cos(elbow + .45 * o) * 14 * a1, U[1] - sin(elbow + .45 * o) * 14 * a1], H = [W[0] + cos(hand - .1) * 11 * a1, W[1] - sin(hand - .1) * 11 * a1];
+    const hang = 1.28 - hand * .42 + (1 - o) * .5 + drag * .5, licks = [];
+    for (let i = 5; i >= 0; i--) { const v = i / 5; licks.push([mix(W, H, v), lerp(hang - .15, -(hand - .1) + .06, v * v * o) + drag * (.35 + .65 * v), (22 + 17 * sin(min(1, v * .82 + .12) * PI)) * (.55 + .45 * o), 8]); }
+    for (let i = 0; i < 5; i++) { const v = i / 4; licks.push([mix(U, W, v), hang + .24 - v * .3 + drag * .4, 15 + 8 * v, 7.6]); }
+    for (let i = 0; i < 3; i++) licks.push([mix([0, 0], U, i / 2), hang + .5 - i * .12, 9 + i * 3, 7]);
+    const was = g.globalAlpha;
+    for (const [coat, len, wid, alpha] of [[FIRE[far ? 0 : 1], 1.12, 1.15, .8], [FIRE[far ? 1 : 2], .76, .76, .9], [FIRE[far ? 2 : 3], .4, .42, .95]]) {
+      const S = sheet();
+      licks.forEach(([p, a, l, w], i) => { const b = at(p); tongue(S, b[0], b[1], ang(a), l * k * fan * len, w * k * wid, t, i + side * 3, coat); });
+      // the top edge burns upward
+      for (let i = 0; i < 6; i++) { const v = i / 5, p = v < .5 ? mix([0, 0], U, v * 2) : mix(U, W, v * 2 - 1), b = at(p); tongue(S, b[0], b[1], -PI / 2 - side * (.35 + .5 * v), (9 + 8 * sin(v * PI)) * k * len, 5 * k * wid, t * 1.3, i * 2 + 1, coat); }
+      S.band([[0, 0], U, W, mix(W, H, .85)].map(at), [6 * k * wid, 5.4 * k * wid, 3.8 * k * wid, 1.5], coat);
+      g.globalAlpha = was * alpha; S.lay(g, len > 1 ? FIRE[0] : null);
+    }
+    const S = sheet(); S.band([[0, 0], U, W].map(at), [2.4 * k, 2.2 * k, 1.2], FIRE[3]);
+    for (let i = 0; i < 9; i++) { const v = (t * 1.6 + i * .37) % 1, p = at(mix(U, H, (i * .61) % 1)); if (v < .85) S.disc(p[0] - side * v * 6 + sin(t * 7 + i) * 3, p[1] + 8 - v * 30, 1.8 - v, 1.8 - v, i % 3 ? FIRE[2] : FIRE[3]); }
+    g.globalAlpha = was * .9; S.lay(g, null); g.globalAlpha = was;
+  }
+
   // where that wing's elbow and wrist are: what it holds is carried at the wrist
   function joints(x, y, side, up, open, k, span = 1, flex = null) {
     const o = max(.12, min(1, open)), a1 = k * span, elbow = flex ? flex.elbow : up, U = [x + cos(up) * 11 * a1 * side, y - sin(up) * 11 * a1];
@@ -134,5 +165,5 @@ window.TORIART = (() => {
     const f = cos(dir) >= 0 ? 1 : -1, tilt = max(-1.1, min(1.1, atan2(sin(dir), abs(cos(dir))))), c = cos(tilt), s = sin(tilt);
     const S = sheet((u, v) => [x + (u * c - v * s) * f, y + u * s + v * c]); bird(S, flap, t, k); return S;
   }
-  return { C, sheet, feather, wing, joints, leg, bird, phoenix };
+  return { C, sheet, feather, wing, joints, flameWing, tongue, FIRE, leg, bird, phoenix };
 })();
