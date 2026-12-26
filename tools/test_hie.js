@@ -75,6 +75,17 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await fight([['brute', 340]]); await press('KeyX'); await run(900); q = await look();
   check('with nobody in reach the frost is spent on the ground', q.e[0].hp === 9000 && !q.e[0].marks.length);
 
+  // C, Ice Age
+  const holds = () => page.evaluate(() => window.__game.enemies.map((e) => (e.marks && e.marks.hie_age ? e.marks.hie_age.t : 0)));
+  await fight([['marine', 70], ['marine', -90, 20], ['marine', 0, -130], ['marine', 260]]); const st3 = (await look()).st; await press('KeyC'); q = await look();
+  check('C is Ice Age, takes stamina and starts its cooldown', q.clip === 'cast:hie_iceage' && q.st < st3 && await page.evaluate(() => window.__game.player.fcd[2] > 18), JSON.stringify(q));
+  await run(1500); q = await look(); const all = await holds();
+  check('it freezes everyone near, on every side', all.slice(0, 3).every((t) => t > .5) && q.e.slice(0, 3).every((e) => e.hp < 9000), `${all} ${JSON.stringify(q.e)}`);
+  check('it does not reach far off', q.e[3].hp === 9000 && !all[3], JSON.stringify(q.e[3]));
+  const big = 9000 - q.e[0].hp; check('its damage is inside the budget of a C', big >= 250 && big <= 500, String(big));
+  await run(2500); check('all of the ice breaks by itself', (await holds()).every((t) => !t));
+  await fight([['admiral', 80]]); await press('KeyC'); await run(1400); check('admiral: Ice Age hurts and never freezes', (await look()).e[0].hp < 9000 && !(await holds())[0]);
+
   // M1: bare hands and with a weapon
   for (const w of ['unarmed', 'cutlass']) {
     await fight([['brute', 28]]); await page.evaluate((k) => window.__game.equip(k), w); await run(200);
