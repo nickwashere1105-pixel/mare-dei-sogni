@@ -2305,7 +2305,7 @@
   }
   const stars = (x, y, now) => STRIKE.dizzy(ctx, x, y, now);
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); } return; }
+    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); } return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
     { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }

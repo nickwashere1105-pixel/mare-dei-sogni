@@ -13,7 +13,7 @@ window.KIZUNA = (() => {
   const frame = (name, k) => { const L = POSES[name] || POSES.idle; return L[SPEED[name] ? floor(((k % 1) + 1) % 1 * L.length) : min(L.length - 1, floor(max(0, k) * L.length))]; };
   // the hand (or, in aim and coil, the foot) that holds the light, inside a frame: [x, y, angle of the blade]. The frames with the sword drawn in them have none
   const HAND = { stand0: [35, 43, .95], stand1: [33, 29, .95], stand2: [35, 28, .95], calm: [32, 42, .95], step0: [50, 42, .7], step1: [25, 43, 1.05], step2: [27, 43, 1.05], step3: [28, 43, 1.05], step4: [25, 43, 1.05], wind: [56, 12, -1.9], aim1: [64, 28, 0], coil0: [36, 57, 0], coil1: [45, 51, 0], coil2: [46, 50, 0], star0: [56, 15, 0], star1: [61, 14, 0] };
-  // In the world he stands on big pixels like everybody: each 2x2 of the sheet becomes one point, in the flat colours of the sheet itself, with a black line around him (never around light). The sheet is not touched, and scenes can still ask for it with fine: 1
+  // In the world he is shown as he was drawn, point by point (CHUNK.sharp keeps the big pixels off him). fine: 0 = the version on big pixels, for Shambles, where he comes apart in squares: each 2x2 of the sheet becomes one point, in the flat colours of the sheet itself, with a black line around him (never around light).
   const TONES = ['#f7f7f7', '#9ca5b5', '#636363', '#3a3a3a', '#b58410', '#846b00', '#ffe6ce', '#632100', '#efce00', '#fff700', '#080808', '#ffc500', '#e6ad7b', '#9c5a4a', '#005a6b', '#b573bd', '#ffffff', '#e6b422'].map((c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)));
   let BIG = null; function bigger() {
     if (BIG) return BIG; const w = SHEET.naturalWidth, h = SHEET.naturalHeight, a = document.createElement('canvas'), o = document.createElement('canvas'); a.width = o.width = w; a.height = o.height = h; const g = a.getContext('2d', { willReadFrequently: true }), q = o.getContext('2d'); g.drawImage(SHEET, 0, 0); let D; try { D = g.getImageData(0, 0, w, h).data; } catch (e) { return (BIG = { c: SHEET, at: {}, plain: 1 }); }
@@ -26,10 +26,10 @@ window.KIZUNA = (() => {
     return (BIG = { c: o, at });
   }
   let TINT = null;
-  function draw(g, x, y, { pose: p = 'idle', k = 0, t = 0, left = false, tint = null, alpha = 1, fine = 0 } = {}) {
+  function draw(g, x, y, { pose: p = 'idle', k = 0, t = 0, left = false, tint = null, alpha = 1, fine = 1 } = {}) {
     if (!SHEET.complete || !SHEET.naturalWidth) return; const f = frame(p, SPEED[p] ? t / SPEED[p] : k), B = fine ? null : bigger(), whole = !B || B.plain, [sx, sy, w, h, ax, foot] = whole ? CELL[f] : B.at[f], from = whole ? SHEET : B.c; let c = from, u = sx, v = sy; if (!whole) { x = round(x / 2) * 2; y = round(y / 2) * 2; }
     if (tint) { if (!TINT) { TINT = document.createElement('canvas'); TINT.width = TINT.height = 160; } const q = TINT.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 160, 160); q.drawImage(from, sx, sy, w, h, 0, 0, w, h); q.globalCompositeOperation = 'source-atop'; q.fillStyle = tint; q.fillRect(0, 0, 160, 160); c = TINT; u = v = 0; }
-    g.save(); g.globalAlpha *= alpha; g.translate(round(x), round(y)); if (left) g.scale(-1, 1); g.drawImage(c, u, v, w, h, -ax, 2 - (foot || h), w, h); g.restore();
+    g.save(); g.globalAlpha *= alpha; g.translate(round(x), round(y)); if (left) g.scale(-1, 1); g.drawImage(c, u, v, w, h, -ax, 2 - (foot || h), w, h); if (whole && alpha > .5 && window.CHUNK && g.canvas.id === 'game') CHUNK.sharp(g, from, sx, sy, w, h, -ax, 2 - h); g.restore();
   }
   // where that hand is, from his feet: [x, y, angle]
   function hand(name, k, left) { const f = frame(name, k), q = HAND[f]; if (!q) return null; const c = CELL[f], x = q[0] - c[4]; return [left ? -x : x, q[1] - c[3] + 2, left ? PI - q[2] : q[2]]; }
