@@ -112,11 +112,6 @@ int main(int argc,char**argv){
     // lone pixels are mistakes of the brush
     for(int y=2;y<H-2;y++)for(int x=2;x<W-2;x++){int o=o2[y][x];if(!o)continue;int same=0;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)if((i||j)&&o2[y+j][x+i]==o)same++;out[y][x]=o;if(!same&&o!=PUP&&o!=EY&&o!=EB&&o>2){int cnt[64]={0},b=o,bn=2;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)if(i||j){int q=o2[y+j][x+i];if(q>2&&++cnt[q]>bn){bn=cnt[q];b=q;}}out[y][x]=b;}}
     for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(!o2[y][x])out[y][x]=0;
-    // the eyes: a black rim all round and a second black row above, the frown that makes them bite
-    {static unsigned char o3[H][W];memcpy(o3,out,sizeof out);
-    for(int y=2;y<H-2;y++)for(int x=2;x<W-2;x++){int o=o3[y][x];if(!o||o==EY||o==EB||o==PUP)continue;
-      #define EYE(a,b) (o3[a][b]==EY||o3[a][b]==EB)
-      if(EYE(y-1,x)||EYE(y+1,x)||EYE(y,x-1)||EYE(y,x+1)||EYE(y+2,x)||EYE(y+1,x-1)||EYE(y+1,x+1))out[y][x]=INK;}}
     int x0=W,y0=H,x1=-1,y1=-1;for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(out[y][x]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
     if(x1<0){x0=y0=x1=y1=0;}short h[4]={x0-OX,y0-OY,x1-x0+1,y1-y0+1};fwrite(h,2,4,stdout);for(int y=y0;y<=y1;y++)fwrite(out[y]+x0,1,x1-x0+1,stdout);fflush(stdout);
   }
