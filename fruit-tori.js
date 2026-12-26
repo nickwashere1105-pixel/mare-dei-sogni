@@ -249,7 +249,7 @@
     const S = A.sheet(); for (let i = 0; i < 22; i++) { const q = (t * 3 + rnd(i)) % 1, back = 30 + 130 * q, sw = (rnd(i + 7) - .5) * 90 * (.4 + q), px = x - cos(dir) * back - sin(dir) * sw, py = y - sin(dir) * back + cos(dir) * sw; A.feather(S, px, py, dir + PI, 4 + 9 * (1 - q), 3 + 2 * (1 - q), [i % 3 ? A.C.cyan : A.C.gold, A.C.light, 0]); } S.lay(g, A.C.deep);
   }
 
-  // the blow: the bird of fire that bursts up out of it, the brand it leaves on the ground
+  // the blow: rings and tongues of fire, the brand it leaves on the ground
   const STRIKES = []; STRIKES.flash = [];
   function sigil(g, q, k) { // two wings and a tail burnt on the ground
     const S = sheet(), R = 30 + 34 * ease(k * 3.5), fade = clamp((k - .55) / .45, 0, 1), col = (v) => (k < .12 ? BLUE.w : v < .5 ? BLUE.a : BLUE.b);
@@ -265,7 +265,6 @@
     // rings racing outward
     { const S = sheet(); for (const [late, col] of [[0, BLUE.w], [.07, BLUE.a], [.16, BLUE.b]]) { const u = (k - late) / .42; if (u <= 0 || u >= 1) continue; const r = 14 + 92 * ease(u); for (let i = 0; i < 90; i++) { if (rnd(i + late * 100) < (u - .45) * 1.8) continue; const b = i / 90 * PI * 2; S.dot(X + cos(b) * r, Y + sin(b) * r * .5, 7 * (1 - u) + 2, col); } } S.lay(g, BLUE.d); }
     // tongues of fire all round
-    if (k > .06 && k < .75) { const v = (k - .06) / .69, was = g.globalAlpha; g.globalAlpha = was * (1 - clamp((v - .55) / .45, 0, 1)); window.TORIART.phoenix(X + q.f * 40 * v, Y - 26 - 170 * ease(v), -PI / 2 + q.f * .5, cos(v * 12), now / 1000, .42 + .2 * ease(v * 3)).lay(g); g.globalAlpha = was; }
     if (k < .5) { const S = sheet(); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2, d = 14 + 52 * ease(k * 2.4), x0 = X + cos(b) * d, y0 = Y + sin(b) * d * .5, h = max(3, (34 - 70 * abs(k - .14)) * (.5 + .8 * rnd(i))), w = sin(k * 30 + i * 2.1) * 5; S.line(x0, y0, x0 + w, y0 - h * .55, 10, 5, BLUE.b); S.line(x0 + w, y0 - h * .55, x0 - w * .4 + cos(b) * 4, y0 - h, 5, 1, BLUE.c); S.line(x0, y0, x0 + w * .6, y0 - h * .35, 5, 2, BLUE.a); } S.lay(g, BLUE.d); }
     if (k < .12) { const F = sheet(); F.dot(X, Y - 10, 66 - k * 320, BLUE.w); for (let i = 0; i < 12; i++) { const b = i / 12 * PI * 2 + .2, L = 46 + 40 * (i % 2) + k * 200; F.line(X + cos(b) * 24, Y - 10 + sin(b) * 17, X + cos(b) * L, Y - 10 + sin(b) * L * .7, 6, 1, BLUE.w); } F.lay(g, BLUE.a); }
     if (k < .6) { const S = sheet(); for (let i = 0; i < 24; i++) { const b = rnd(i + 8) * PI * 2, d = 16 + k * (120 + 90 * rnd(i)), x = X + cos(b) * d, y = Y - 8 + sin(b) * d * .5 - sin(k * PI) * 28 * rnd(i + 2); S.line(x, y, x - cos(b) * 7, y - sin(b) * 4, 3, 1, i % 4 ? BLUE.a : GOLD.l); } S.lay(g, BLUE.d); }
@@ -339,11 +338,11 @@
     let a = 0; for (const [p, B] of BRANDS) { if (p.state !== 'attack' || p.move !== B.m) continue; const u = moment(p, B.m); a = max(a, .4 * clamp((u - 1) / .25, 0, 1) * clamp((2.3 - u) / .3, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#041233'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
   }
-  // the two frames of the blow itself: the bird white on the dark, then dark on the light
+  // the two frames of the blow itself: a burst white on the dark, then dark on the light
   function over(g, now, W) {
     for (const q of STRIKES) { const d = now - q.t0; if (d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
       const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#061040' : '#e8fdff'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
-      const col = dark ? '#ffffff' : '#10245e'; A.phoenix(q.x, q.y - 24, heading(q.a), .8, now / 1000, 1.05).lay(g, null, col, dark ? '#061040' : '#e8fdff');
+      const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null);
       const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null);
     }
   }
