@@ -59,7 +59,7 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
       await run(24000);
       await ev(([home, fed]) => { const G = window.__game, p = G.player; window.GAME.DEV.clear(); p.x = home[0]; p.y = home[1]; p.face = 0; p.state = 'move'; p.move = null; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.abFed = fed; const e = window.GAME.DEV.spawn('brute', p.x + 160, p.y + 20); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0 }; e.hp = e.maxHp = 9000; }, [home, fed]);
       await run(100); const x = await ev(() => window.__game.enemies[0].x);
-      await page.keyboard.down('KeyC'); await run(60); await page.keyboard.up('KeyC'); await run(2000); const mid = await ev(() => [window.__game.enemies[0].hp, window.__game.enemies[0].x, window.__game.player.abFed]); await run(3000);
+      await page.keyboard.down('KeyC'); await run(60); await page.keyboard.up('KeyC'); await run(2300); const mid = await ev(() => [window.__game.enemies[0].hp, window.__game.enemies[0].x, window.__game.player.abFed]); await run(3000);
       return { x, mid, took: 9000 - (await ev(() => window.__game.enemies[0].hp)), marks: await ev(() => Object.keys(window.__game.enemies[0].marks || {})) };
     };
     const empty = await cast(0), full = await cast(5);

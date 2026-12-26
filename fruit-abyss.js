@@ -65,15 +65,16 @@
 
   // ---------- C, Supernova: a great black hole gathers them up, then throws back everything it has taken ----------
   // pull = seconds it draws in before it bursts · rx, ry = the blast · tug = most pixels drawn in · first = share of the damage on being caught · fed = the most swallows kept, each = more damage for each
-  const N = { wu: .7, act: .3, rec: .7, reach: 210, ahead: 120, pull: 1.7, rx: 125, ry: 72, tug: 90, first: .1, push: 90, down: 1, fed: 5, each: .08 };
+  const N = { wu: 1.5, act: .3, rec: .8, reach: 210, ahead: 120, pull: .7, rx: 125, ry: 72, tug: 90, first: .1, push: 90, down: 1, fed: 5, each: .08 };
   const STARS = [];
   const within = (f, t) => ((t.x - f.x) / (N.rx + t.r)) ** 2 + ((t.y - f.y) / (N.ry + t.r * .6)) ** 2 <= 1;
   const feed = (p) => { p.abFed = min(N.fed, (p.abFed || 0) + 1); };
   function nova(p, m, dt, W) {
+    if (p === W.player) { const k = clamp(p.t / 1.1, 0, 1); p.cmy = -200 * k * k * (3 - 2 * k); } // the camera looks up at what is growing over the head
     if (p.t < m.wu) {
       const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < N.reach ? p.lock : null;
       m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * N.ahead), round(sin(p.face) * N.ahead * .8)];
-    } else if (!m.sent) { m.sent = 1; STARS.push({ x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), fed: p.abFed || 0, m: { ...m } }); p.abFed = 0; }
+    } else if (!m.sent && p.t >= m.wu + m.act) { m.sent = 1; STARS.push({ x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), fed: p.abFed || 0, m: { ...m } }); p.abFed = 0; }
   }
   function collapse(W, dt) {
     for (let i = STARS.length - 1; i >= 0; i--) {
@@ -223,8 +224,9 @@
   const AFTER = .75;
   function dusk(g, W) {
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
-    for (const f of NOVAS) a = max(a, .72 * clamp(f.t / .5, 0, 1) * (1 - clamp((f.t - N.pull - .4) / .7, 0, 1)));
-    if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 656, 376);
+    for (const f of NOVAS) a = max(a, .72 * (1 - clamp((f.t - boomAt(f) - .4) / .7, 0, 1)));
+    for (const p of growing(W)) a = max(a, .72 * clamp(p.t / p.move.wu * 1.4, 0, 1));
+    if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 1300, 740);
   }
   function bolt(g, x0, y0, x1, y1, sd) {
     const P = []; for (let i = 0; i <= 5; i++) { const u = i / 5, k = i % 5 ? 14 : 0; P.push([x0 + (x1 - x0) * u + (rnd(sd + i * 3) - .5) * k, y0 + (y1 - y0) * u + (rnd(sd + i * 5) - .5) * k]); }
@@ -259,53 +261,73 @@
   }
 
   // --- C: the grand one (Nick: a huge black hole). Night falls, the whole screen runs into it, the ground is torn up, it shrinks to a point and gives everything back ---
-  const NOVAS = [], GONE_C = 1.3, UP = 70, BIG = 108; // how high it hangs over the spot, and how wide it grows
-  const swellC = (t) => { const k = clamp(t / 1.05, 0, 1), squeeze = clamp((t - N.pull + .22) / .2, 0, 1); return (6 + BIG * (1 - (1 - k) ** 3) + sin(t * 34) * 2.5 * k) * (1 - .93 * squeeze * squeeze); };
+  const NOVAS = [], GONE_C = 1.3, UP = 70, BIG = 220, HANG = 210, WIDE = 1.5; // where it bursts over the spot, how big it grows, how high it hangs once thrown, how far the view draws back
+  const boomAt = (f) => f.throw + N.pull;
+  // over the head: a marble at first, then bigger and faster until it is enormous
+  const heldR = (u) => 5 + (BIG - 5) * clamp((u - .08) / .9, 0, 1) ** 2.2;
+  // where the thrown one is: it falls from over the head to the spot, hangs there, and shrinks to a point before it bursts
+  function orbAt(f) {
+    if (f.t < f.throw) { const k = (f.t / f.throw) ** 2; return { x: f.ox + (f.x - f.ox) * k, y: (f.oy - 48 - BIG) + (f.y - HANG - f.oy + 48 + BIG) * k, r: BIG }; }
+    const q = clamp((f.t - boomAt(f) + .24) / .22, 0, 1); return { x: f.x, y: f.y - HANG + (HANG - UP) * q * q, r: BIG * (1 - .96 * q * q) };
+  }
   // the whole sky falls into it: long streaks from the edges of the screen
   function sky(g, x, y, t) {
-    for (let i = 0; i < 90; i++) { const u = (t * (.7 + rnd(i) * .8) + rnd(i + 2)) % 1, a = i * 2.4 + u * 1.3, d = 420 * (1 - u * u) + 20, len = 4 + u * 30; for (let k = 0; k < len; k += 3) { const R = d + k, A = a - k * .004; B(g, x + cos(A) * R, y + sin(A) * R * .7, u > .6 ? 2 : 1, 1, k < 6 ? (i % 4 ? EDGE[2] : '#ffffff') : i % 3 ? EDGE[1] : BLACK); } }
+    for (let i = 0; i < 90; i++) { const u = (t * (.7 + rnd(i) * .8) + rnd(i + 2)) % 1, a = i * 2.4 + u * 1.3, d = 720 * (1 - u * u) + 20, len = 4 + u * 30; for (let k = 0; k < len; k += 3) { const R = d + k, A = a - k * .004; B(g, x + cos(A) * R, y + sin(A) * R * .7, u > .6 ? 2 : 1, 1, k < 6 ? (i % 4 ? EDGE[2] : '#ffffff') : i % 3 ? EDGE[1] : BLACK); } }
   }
   // slabs of ground torn loose, turning as they rise into it
   function slabs(g, f, x, y, r) {
     for (let i = 0; i < 22; i++) {
-      const u = clamp((f.t - .15 - rnd(i) * .7) / .8, 0, 1); if (u <= 0 || u >= 1) continue; const a = i * 2.4 + u * 2.2, far = 1 - u * u, X = x + cos(a) * (N.rx * (.5 + .7 * rnd(i + 3))) * far, Y = f.y + sin(a) * N.ry * (.5 + .6 * rnd(i + 5)) * far + (y - f.y) * u * u, w = round(3 + 5 * rnd(i + 1)) * (1 - u * .6);
+      const u = clamp((f.t - .25 - rnd(i) * .9) / .8, 0, 1); if (u <= 0 || u >= 1) continue; const a = i * 2.4 + u * 2.2, far = 1 - u * u, X = x + cos(a) * (N.rx * (.5 + .7 * rnd(i + 3))) * far, Y = f.y + sin(a) * N.ry * (.5 + .6 * rnd(i + 5)) * far + (y - f.y) * u * u, w = round(3 + 5 * rnd(i + 1)) * (1 - u * .6);
       B(g, X - w, Y - w / 2, w + 1, w / 2 + 2, BLACK); B(g, X - w + 2, Y - w / 2, max(1, w - 1), 1, '#8a7a66'); B(g, X - w + 2, Y - w / 2 + 2, max(1, w - 1), max(1, w / 2), '#4a3e34');
     }
   }
   function star(g, f) { // on the ground, under the bodies
-    const t = f.t;
+    const t = f.t - f.throw; if (t < 0) return;
     if (t < N.pull) {
       const k = sin(min(1, t / .35) * PI / 2), rx = N.rx * k, ry = N.ry * k; if (rx < 8) return;
       lake(g, f.x, f.y, rx * .5, ry * .5); spiral(g, f.x, f.y, 14, rx * 1.3, 30, t * 1.3, N.ry / N.rx);
       cracks(g, { x: f.x, y: f.y, t });
     } else if (t < N.pull + .7) { cracks(g, { x: f.x, y: f.y, t: X.shut + .1 + (t - N.pull) * .7 }); }
   }
-  function orb(g, f) { // the hole itself
-    const t = f.t, x = f.x, y = f.y - UP; if (t >= N.pull) return;
-    const r = round(swellC(t) / 2) * 2, beat = round(t * 16), calm = t < N.pull - .22;
-    sky(g, x, y, t);
-    disc(g, x, y, r + 6, EDGE[0]); disc(g, x, y, r + 4, EDGE[1]); disc(g, x, y, r + 2, EDGE[2]); disc(g, x, y, r);
-    shine(g, x, y, r + 3, r + 3, t);
-    slabs(g, f, x, y, r);
-    for (let i = 0; i < 7; i++) { const a = rnd(beat * 7 + i) * PI * 2, R = r * 1.5 + 50 * rnd(beat + i); bolt(g, x + cos(a) * r, y + sin(a) * r, x + cos(a) * R, y + sin(a) * R * .85, beat * 13 + i); }
-    for (let i = 0; i < f.fed; i++) { const u = clamp(t / .8 - i * .1, 0, 1), a = i * PI * 2 / f.fed + t * 8, R = 90 * (1 - u); if (u < 1) dot(g, x + cos(a) * R, y + sin(a) * R * .6); }
-    if (!calm) { const u = clamp((t - N.pull + .22) / .22, 0, 1); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2 + rnd(i), R = r + 130 * (1 - u); for (let d = R; d < R + 26; d += 2) B(g, x + cos(a) * d, y + sin(a) * d, 1, 1, i % 2 ? '#ffffff' : EDGE[2]); } } // everything left snaps in
+  // the hole itself, wherever it is
+  function body(g, x, y, r, t) {
+    r = round(r / 2) * 2; const beat = round(t * 16), rim = r > 90 ? 2 : 1;
+    disc(g, x, y, r + 6 * rim, EDGE[0]); disc(g, x, y, r + 4 * rim, EDGE[1]); disc(g, x, y, r + 2 * rim, EDGE[2]); disc(g, x, y, r);
+    shine(g, x, y, r + 3 * rim, r + 3 * rim, t);
+    for (let i = 0; i < 4 + round(r / 30); i++) { const a = rnd(beat * 7 + i) * PI * 2, R = r * 1.25 + 40 * rnd(beat + i); bolt(g, x + cos(a) * r, y + sin(a) * r, x + cos(a) * R, y + sin(a) * R, beat * 13 + i); }
+  }
+  // being made: the pirate holds it up while it grows
+  function held(g, p, u) {
+    const t = u * p.move.wu, r = heldR(u), x = p.x, y = p.y - 48 - r;
+    if (u > .25) sky(g, x, y, t);
+    body(g, x, y, r + sin(t * 34) * 2.5 * u, t);
+    for (let i = 0; i < 16; i++) { const v = (t * 1.8 + rnd(i)) % 1, a = i * 2.4, R = (r + 90) * (1 - v); if (R > r * .4) for (let d = 0; d < 10; d += 2) B(g, x + cos(a) * (R + d), y + sin(a) * (R + d), 1, 1, i % 3 ? EDGE[1] : '#ffffff'); }
+    wisp(g, p.x - 8, p.y - 40, (t * 2) % 1, 1); wisp(g, p.x + 8, p.y - 40, (t * 2 + .5) % 1, 2); // it pours up out of both hands
+    slabs(g, { t, y: p.y }, x, y, r);
+  }
+  function orb(g, f) { // thrown, then pulling
+    const t = f.t, B0 = boomAt(f); if (t >= B0) return;
+    const { x, y, r } = orbAt(f);
+    sky(g, x, y, t + 1.5);
+    body(g, x, y, r + sin(t * 34) * 2.5, t + 1.5);
+    if (t >= f.throw) slabs(g, { t: (t - f.throw) * 2, y: f.y }, x, y, r);
+    if (t > B0 - .24) { const u = clamp((t - B0 + .24) / .24, 0, 1); for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2 + rnd(i), R = r + 200 * (1 - u); for (let d = R; d < R + 40; d += 2) B(g, x + cos(a) * d, y + sin(a) * d, 1, 1, i % 2 ? '#ffffff' : EDGE[2]); } } // everything left snaps in
   }
   // the instant it bursts: two very short frames, white with black lines and then black with white ones
   function impact(g, W, f) {
-    const t = f.t - N.pull; if (t < 0 || t >= .1) return; const [cx, cy] = W.camera(), white = t < .05, x = f.x, y = f.y - UP;
-    g.fillStyle = white ? '#f4eaff' : BLACK; g.fillRect(cx - 8, cy - 8, 656, 376);
-    for (let i = 0; i < 52; i++) { const a = i / 52 * PI * 2 + rnd(i) * .1, from = 50 + 70 * rnd(i + 5); for (let d = from; d < 460; d += 4) { const w = 1 + round((d - from) / 80); B(g, x + cos(a) * d, y + sin(a) * d * .8, w, w, white ? BLACK : i % 3 ? '#ffffff' : EDGE[1]); } }
+    const t = f.t - boomAt(f); if (t < 0 || t >= .1) return; const [cx, cy] = W.camera(), white = t < .05, x = f.x, y = f.y - UP;
+    g.fillStyle = white ? '#f4eaff' : BLACK; g.fillRect(cx - 8, cy - 8, 1300, 740);
+    for (let i = 0; i < 52; i++) { const a = i / 52 * PI * 2 + rnd(i) * .1, from = 50 + 70 * rnd(i + 5); for (let d = from; d < 900; d += 4) { const w = 1 + round((d - from) / 110); B(g, x + cos(a) * d, y + sin(a) * d * .8, w, w, white ? BLACK : i % 3 ? '#ffffff' : EDGE[1]); } }
     disc(g, x, y, 34, white ? BLACK : '#ffffff'); disc(g, x, y, 24, white ? '#f4eaff' : BLACK);
   }
   function shatter(g, f) { // it gives everything back
-    const t = f.t - N.pull - .1; if (t < 0 || t > GONE_C - .1) return; const x = f.x, y = f.y - UP, big = 1 + .06 * f.fed;
+    const t = f.t - boomAt(f) - .1; if (t < 0 || t > GONE_C - .1) return; const x = f.x, y = f.y - UP, big = 1 + .06 * f.fed;
     blast(g, f, t * .8);
-    if (t < .5) { const u = t / .5, r = round((40 + 130 * (1 - (1 - u) ** 3)) * big / 2) * 2, open = u > .12 ? (u - .12) * 1.14 : 0; // a shell that swells across the screen and opens from the middle
+    if (t < .5) { const u = t / .5, r = round((60 + 230 * (1 - (1 - u) ** 3)) * big / 2) * 2, open = u > .12 ? (u - .12) * 1.14 : 0; // a shell that swells across the screen and opens from the middle
       for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2, h = round(sqrt(max(0, (r * open) ** 2 - j * j)) / 2) * 2; if (!w) continue; for (const [a, b] of h ? [[-w, -h], [h, w]] : [[-w, w]]) if (b > a) { const n = (b - a) / 2; B(g, x + a - 6, y + j, n + 6, 1, u < .3 ? '#ffffff' : EDGE[2]); B(g, x + a - 2, y + j, n + 2, 1, EDGE[1]); B(g, x + a, y + j, n, 1); } } }
-    for (const [late, far, c, w] of [[0, 330, '#ffffff', 3], [.08, 280, EDGE[2], 2], [.18, 240, EDGE[1], 2], [.3, 200, BLACK, 2]]) { const u = (t - late) / .65; if (u < 0 || u >= 1) continue; const R = 20 + far * (1 - (1 - u) ** 2), n = round(R * 2); for (let i = 0; i < n; i++) { if (u > .6 && i % 2) continue; const a = i / n * PI * 2; B(g, x + cos(a) * R, y + sin(a) * R * .62, u < .4 ? w : 1, u < .4 ? 2 : 1, c); } }
-    for (let i = 0; i < 40; i++) { const u = t / (.55 + .2 * rnd(i)); if (u >= 1) continue; const a = i / 40 * PI * 2 + rnd(i), R = 30 + 320 * (1 - (1 - u) ** 2) * (.7 + .5 * rnd(i + 1)), len = 44 * (1 - u) + 4; for (let d = R; d < R + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d * .72, u < .3 ? 2 : 1, 1, i % 3 ? BLACK : d > R + len * .6 ? '#ffffff' : EDGE[1]); }
-    for (let i = 0; i < 30 + 6 * f.fed; i++) { const v = t / (.7 + .4 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + 1, R = 24 + 210 * v, X = x + cos(a) * R, Y = y + sin(a) * R * .7 - sin(v * PI) * 46 * rnd(i + 2) + 60 * v * v; if (i % 3 === 0 && v < .75) dot(g, X, Y); else { B(g, X, Y, v < .5 ? 4 : 2, v < .5 ? 3 : 1); if (i % 2) B(g, X, Y, 2, 1, '#8a7a66'); } }
+    for (const [late, far, c, w] of [[0, 560, '#ffffff', 3], [.08, 480, EDGE[2], 2], [.18, 400, EDGE[1], 2], [.3, 320, BLACK, 2]]) { const u = (t - late) / .65; if (u < 0 || u >= 1) continue; const R = 20 + far * (1 - (1 - u) ** 2), n = round(R * 2); for (let i = 0; i < n; i++) { if (u > .6 && i % 2) continue; const a = i / n * PI * 2; B(g, x + cos(a) * R, y + sin(a) * R * .62, u < .4 ? w : 1, u < .4 ? 2 : 1, c); } }
+    for (let i = 0; i < 40; i++) { const u = t / (.55 + .2 * rnd(i)); if (u >= 1) continue; const a = i / 40 * PI * 2 + rnd(i), R = 30 + 540 * (1 - (1 - u) ** 2) * (.7 + .5 * rnd(i + 1)), len = 44 * (1 - u) + 4; for (let d = R; d < R + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d * .72, u < .3 ? 2 : 1, 1, i % 3 ? BLACK : d > R + len * .6 ? '#ffffff' : EDGE[1]); }
+    for (let i = 0; i < 30 + 6 * f.fed; i++) { const v = t / (.7 + .4 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + 1, R = 24 + 340 * v, X = x + cos(a) * R, Y = y + sin(a) * R * .7 - sin(v * PI) * 46 * rnd(i + 2) + 60 * v * v; if (i % 3 === 0 && v < .75) dot(g, X, Y); else { B(g, X, Y, v < .5 ? 4 : 2, v < .5 ? 3 : 1); if (i % 2) B(g, X, Y, 2, 1, '#8a7a66'); } }
     if (t > .35 && t < 1.1) for (let i = 0; i < 16; i++) { const u = (t - .35) / .75; wisp(g, x + (rnd(i) - .5) * 180, f.y + (rnd(i + 4) - .5) * 90, clamp(u + rnd(i + 8) * .3 - .15, 0, 1), i); }
   }
 
@@ -399,16 +421,19 @@
     }
     drink(W, dt); collapse(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
-      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_c' && !p.away ? p.move : null, on = m && p.t >= m.wu && m.x;
-      if (on && !p.abStar) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], t: 0, fed: p === W.player ? (STARS[STARS.length - 1] || {}).fed || 0 : p.abHad || 0, mine: p === W.player }; NOVAS.push(f); if (hypot(f.x - W.player.x, f.y - W.player.y) < 360) { W.noise(N.pull, .18, 400); W.tone(48, N.pull, 'sawtooth', .08, 300); W.tone(420, N.pull, 'sine', .09, -380); W.tone(30, N.pull, 'sine', .2, 10); W.shake(5); } }
+      const m = casting(p), near = hypot(p.x - W.player.x, p.y - W.player.y) < 420;
+      if (m && p.t < m.wu) { if (near) { if (!p.abGrow) { W.noise(m.wu, .16, 200); W.tone(30, m.wu, 'sine', .2, 50); W.tone(60, m.wu, 'sawtooth', .07, 260); } W.shake(1 + round(5 * p.t / m.wu)); } p.abGrow = 1; } else p.abGrow = 0;
+      const on = m && p.t >= m.wu && m.x;
+      if (on && !p.abStar) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], ox: p.x, oy: p.y, throw: m.act, who: p, t: 0, fed: p === W.player ? p.abFed || 0 : p.abHad || 0, mine: p === W.player }; NOVAS.push(f); if (near) { W.noise(N.pull + m.act, .18, 400); W.tone(420, N.pull + m.act, 'sine', .09, -380); } }
       p.abStar = on ? 1 : 0; if (p !== W.player && p.fk && p.fk[0]) p.abHad = p.fk[0];
     }
     for (let i = NOVAS.length - 1; i >= 0; i--) {
-      const f = NOVAS[i], was = f.t; f.t += dt; const near = hypot(f.x - W.player.x, f.y - W.player.y) < 360;
-      if (near && f.t < N.pull - .22) W.shake(2 + round(5 * f.t / N.pull));
-      if (near && was < .8 && f.t >= .8) { W.noise(.9, .2, 200); W.tone(45, .9, 'sine', .22, 60); }
-      if (near && was < N.pull && f.t >= N.pull) { W.noise(1.4, .3, 80); W.noise(.5, .2, 1200); W.noise(.2, .2, 4000); W.tone(36, 1.5, 'sine', .3, -14); W.tone(110, .7, 'sawtooth', .1, -80); W.shake(22); W.noise(2, .2, 50); W.tone(70, 1.8, 'triangle', .12, -40); if (f.mine) W.freeze(.2); }
-      if (f.t > N.pull + GONE_C) NOVAS.splice(i, 1);
+      const f = NOVAS[i], was = f.t, B0 = boomAt(f); f.t += dt; const near = hypot(f.x - W.player.x, f.y - W.player.y) < 420;
+      if (f.t < f.throw && !casting(f.who)) { NOVAS.splice(i, 1); continue; } // struck out of it before it left the hands
+      if (near && was < f.throw && f.t >= f.throw) { W.noise(.8, .25, 110); W.tone(45, .9, 'sine', .25, -15); W.shake(14); }
+      if (near && f.t < B0 - .22) W.shake(5);
+      if (near && was < B0 && f.t >= B0) { W.noise(1.4, .3, 80); W.noise(.5, .2, 1200); W.noise(.2, .2, 4000); W.tone(36, 1.5, 'sine', .3, -14); W.tone(110, .7, 'sawtooth', .1, -80); W.shake(22); W.noise(2, .2, 50); W.tone(70, 1.8, 'triangle', .12, -40); if (f.mine) W.freeze(.2); }
+      if (f.t > B0 + GONE_C) NOVAS.splice(i, 1);
     }
     for (let i = POOLS.length - 1; i >= 0; i--) {
       const f = POOLS[i], was = f.t; f.t += dt;
@@ -423,16 +448,25 @@
       else if (m.x) { LAND.push({ x: p.x + m.x[0], y: p.y + m.x[1], n: 5, t: 0, life: .5, sd: Math.random() * 9 }); W.noise(.4, .22, 160); W.noise(.2, .12, 1800); W.tone(46, .6, 'sine', .24, -18); W.shake(6); if (p === W.player) W.freeze(.07); }
     }
   }
+  const casting = (p) => (p && p.state === 'attack' && p.move && p.move.clip === 'cast:ab_c' && !p.away ? p.move : null);
+  const growing = (W) => [W.player, ...W.mates.values()].filter((p) => casting(p) && p.t < p.move.wu);
+  // the view draws back while one grows or hangs on this screen
+  function zoom(Z, W) {
+    const me = W.player, soft = (k) => k * k * (3 - 2 * k); let v = 0;
+    for (const p of growing(W)) if (hypot(p.x - me.x, p.y - me.y) < 420) v = max(v, soft(clamp(p.t / 1.1, 0, 1)));
+    for (const f of NOVAS) if (hypot(f.x - me.x, f.y - me.y) < 420) v = max(v, soft(1 - clamp((f.t - boomAt(f) - .7) / .55, 0, 1)));
+    if (v > 0) Z.v = max(Z.v, round((1 + (WIDE - 1) * v) * 16) / 16);
+  }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   // below the bodies: the hole in the ground
   function under(g, now, W) {
-    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length) return;
+    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length) return;
     dusk(g, W); paint(g, (P) => { for (const f of NOVAS) star(P, f); for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
     const L = blows(W), G = grips(W), fed = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !fed.length) return;
-    paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const f of NOVAS) { orb(P, f); impact(P, W, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const p of growing(W)) held(P, p, clamp(p.t / p.move.wu, 0, 1)); for (const f of NOVAS) { orb(P, f); impact(P, W, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
   const reset = (p) => { FIELDS.length = 0; STARS.length = 0; if (p) p.abFed = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
 
@@ -440,7 +474,7 @@
     id: 'abyss',
     fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 }),
       K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 }),
-      K.move('Supernova', 'A great black hole gathers everyone in, then bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 })], passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+      K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 })], passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -452,8 +486,8 @@
       ab_z: [[0, {}], [.4, { r: [6, -2], l: [-2, 4], ang: -10, lean: 1, crouch: 3, wide: 4 }], [1, { r: [15, -3], l: [-6, 3], ang: -5, lean: 5, crouch: 3, wide: 6 }], [1.45, { r: [4, 1], l: [-3, 3], ang: 0, lean: -3, crouch: 4, wide: 6 }], [1.6, { r: [-5, 2], l: [8, 1], ang: -20, lean: -5, crouch: 5, wide: 6 }], [1.73, { r: [15, 1], l: [-7, 4], ang: 0, lean: 8, crouch: 4, wide: 7 }], [2.4, { r: [12, 3], l: [-5, 4], ang: 15, lean: 5, crouch: 4, wide: 5 }], [3, {}]],
       // X: rise on the toes, both arms high, held, down, palm to the ground as the wind-up ends, pressed there, rising, stance
       ab_x: [[0, {}], [.35, { r: [-2, -10], l: [3, -9], ang: -100, lean: -2, crouch: 0, wide: 3, hop: 3 }], [.7, { r: [-3, -15], l: [4, -14], ang: -95, lean: -5, crouch: 0, wide: 3, hop: 8 }], [.88, { r: [6, -2], l: [2, 2], ang: 20, lean: 3, crouch: 4, wide: 5, hop: 2 }], [1, { r: [11, 11], l: [-3, 6], ang: 90, lean: 8, crouch: 10, wide: 8 }], [2, { r: [11, 12], l: [-4, 6], ang: 90, lean: 9, crouch: 11, wide: 8 }], [2.5, { r: [6, 5], l: [-2, 4], ang: 50, lean: 4, crouch: 5, wide: 5 }], [3, {}]],
-      // C: arms flung wide, gathering, held high and shaking, both hands driven forward as the wind-up ends, held against the pull, the throw open, stance
-      ab_c: [[0, {}], [.3, { r: [-10, -2], l: [10, -2], ang: 180, lean: -2, crouch: 4, wide: 7 }], [.65, { r: [-4, -14], l: [5, -14], ang: -90, lean: -5, crouch: 1, wide: 6, hop: 6 }], [.86, { r: [-6, -9], l: [2, -10], ang: -110, lean: -7, crouch: 2, wide: 6, hop: 3 }], [1, { r: [14, -4], l: [8, -3], ang: -10, lean: 6, crouch: 7, wide: 8 }], [2.3, { r: [15, -3], l: [9, -2], ang: -5, lean: 7, crouch: 8, wide: 8 }], [2.6, { r: [2, -12], l: [12, -8], ang: -80, lean: -4, crouch: 2, wide: 7 }], [3, {}]],
+      // C: hands together at the chest, raised, both arms high as it swells, straining under it, leaning back, hurled down, held there, stance
+      ab_c: [[0, {}], [.16, { r: [1, 1], l: [3, 1], ang: -80, lean: 1, crouch: 4, wide: 4 }], [.38, { r: [-3, -13], l: [4, -13], ang: -90, lean: -2, crouch: 1, wide: 5, hop: 2 }], [.75, { r: [-5, -15], l: [6, -15], ang: -95, lean: -5, crouch: 4, wide: 7 }], [1, { r: [-9, -12], l: [2, -14], ang: -125, lean: -8, crouch: 6, wide: 8 }], [1.75, { r: [14, 4], l: [10, 5], ang: 30, lean: 9, crouch: 9, wide: 8 }], [2.5, { r: [13, 5], l: [9, 6], ang: 40, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
       // 4: both arms rise slowly over the head, a little hop, and everything comes down as the wind-up ends
       ab_m4: [[0, {}], [.25, { r: [0, 0], l: [2, 0], ang: -60, lean: -1, crouch: 4, wide: 4 }], [.6, { r: [-2, -13], l: [2, -13], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 4 }], [.86, { r: [1, -15], l: [4, -14], ang: -90, lean: -4, crouch: 0, wide: 3, hop: 9 }], [1, { r: [11, 8], l: [6, 8], ang: 70, lean: 7, crouch: 9, wide: 7 }], [1.5, { r: [10, 10], l: [5, 10], ang: 80, lean: 6, crouch: 10, wide: 7 }], [2.45, { r: [7, 6], l: [3, 7], ang: 60, lean: 3, crouch: 5, wide: 5 }], [3, {}]],
     },
@@ -461,7 +495,7 @@
     status: { ab_sunk: { slow: .45, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, .9), draw: clings },
       ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
       ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
-    attack, hit, pack, world, under, over, reset, leave, style: 'Darkness',
+    attack, hit, pack, world, zoom, under, over, reset, leave, style: 'Darkness',
     icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'],
       fruit_abyss_x: ['.........', '.........', '...kkk...', '.kkwwwkk.', 'kwwwkwwwk', 'kwwkkkwwk', 'kwwwwwwwk', '.kkwwwkk.', '...kkk...'],
       fruit_abyss_c: ['w...w...w', '.w..w..w.', '..wkkkw..', '..kkkkk..', 'wwkkkkkww', '..kkkkk..', '..wkkkw..', '.w..w..w.', 'w...w...w'],
