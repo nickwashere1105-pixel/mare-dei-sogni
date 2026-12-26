@@ -89,6 +89,10 @@
   }
   const pack = (p) => [p.abFed || 0];
 
+  // ---------- passives ----------
+  // Snuffed: whoever your grip takes loses their power for a while (the Admiral's body of light turns solid). The price: you deal and take a tenth more
+  const P = { deal: 1.1, hurt: 1.1, snuff: 3 };
+  const deal = () => P.deal, hurt = (e, dmg, poise) => ({ dmg: round(dmg * P.hurt), poise });
   function hit(t, m, ang, dmg, W) {
     if (m.zg === 1 || m.zx === 1 || m.ab === 4) feed(W.player); // what the dark has had a taste of, it keeps for the burst
     if (m.zc) {
@@ -106,6 +110,7 @@
     }
     if (m.zg) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zg === 1 && t.def && t.def.figure) { if (!(t.marks && t.marks.ab_snuff)) W.floater(t.x, t.y - 100, 'LIGHT SNUFFED', '#b45cf0', true); return { k: 'ab_snuff', time: P.snuff, v: P.snuff, ...more }; }
       if (m.zg === 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
       const d = hypot(t.x - W.player.x, t.y - W.player.y), pull = round(clamp(d - Z.near, 0, Z.drag) * (t.def && t.def.weak ? 1 : .5));
       return { k: 'ab_held', time: Z.held, v: pull * 100 + round((ang + PI * 2) % (PI * 2) * 100) / 100, ...more };
@@ -474,7 +479,7 @@
     id: 'abyss',
     fruit: { name: 'Abyss Abyss Fruit', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', off: true, moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 }),
       K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 }),
-      K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 })], passive: 'Your blows open black holes that take things in.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+      K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 })], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -494,8 +499,8 @@
     run: { 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
     status: { ab_sunk: { slow: .45, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, .9), draw: clings },
       ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
-      ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
-    attack, hit, pack, world, zoom, under, over, reset, leave, style: 'Darkness',
+      ab_snuff: { snuff: true, light: true, boss: 1, max: P.snuff, draw: clings }, ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
+    attack, hit, deal, hurt, pack, world, zoom, under, over, reset, leave, style: 'Darkness',
     icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'],
       fruit_abyss_x: ['.........', '.........', '...kkk...', '.kkwwwkk.', 'kwwwkwwwk', 'kwwkkkwwk', 'kwwwwwwwk', '.kkwwwkk.', '...kkk...'],
       fruit_abyss_c: ['w...w...w', '.w..w..w.', '..wkkkw..', '..kkkkk..', 'wwkkkkkww', '..kkkkk..', '..wkkkw..', '.w..w..w.', 'w...w...w'],
