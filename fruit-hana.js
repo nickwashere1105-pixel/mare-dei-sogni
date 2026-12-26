@@ -1,22 +1,27 @@
 // Mare dei Sogni: the Hana Hana no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-hana-), through FRUITKIT.add: see docs/fruits/hana.md
-// Built so far: the four hits of M1. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
+// Built so far: the four hits of M1 and the right click. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
 'use strict';
 (() => {
   const K = window.FRUITKIT;
 
   // ================= rules =================
   // M1. 1: an arm blooms out of the ground before whoever stands in front of you and strikes upwards. 2: a second one blooms halfway to them, stands up and snaps forward at head height. 3: a long one blooms behind them and shoots back into them. 4: two big ones grow under them and close
+  // right click: one slow heavy blow, a pillar of braided arms that shoots up under them
+  const HEAVY = { wu: .42, act: .12, rec: .44, m: 2.2, stam: 26, stag: 40, knock: 34, range: 62, arc: 70, lunge: 0 };
   const M1 = [{ wu: .16, act: .08, rec: .26, m: .9, stam: 8, stag: 8, knock: 3, range: 58, arc: 80, lunge: 0 }, { wu: .2, act: .08, rec: .28, m: 1.0, stam: 9, stag: 12, knock: 6, range: 58, arc: 80, lunge: 0 }, { wu: .18, act: .1, rec: .3, m: 1.1, stam: 10, stag: 16, knock: 4, range: 58, arc: 90, lunge: 0 }, { wu: .26, act: .1, rec: .36, m: 1.35, stam: 14, stag: 28, knock: 40, range: 58, arc: 110, lunge: 0, last: true }];
-  const ART = ['arm', 'hook', 'palm', 'clasp']; // the picture of each hit
-  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana[1-4]$/.test(p.move.clip || '') ? +p.move.clip.slice(-1) - 1 : -1);
+  const ART = ['arm', 'hook', 'palm', 'clasp', 'braid']; // the picture of each hit, then of the right click (number 4)
+  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana[1-5]$/.test(p.move.clip || '') ? +p.move.clip.slice(-1) - 1 : -1);
   const casts = { hana1: [[0, {}], [.6, { r: [2, 0], l: [6, 1], lean: -1, crouch: 1, wide: 2 }], [1, { r: [5, -2], l: [7, -1], lean: -1, crouch: 1, wide: 2 }], [1.5, { r: [6, -3], l: [7, -2], wide: 2 }], [2.3, { r: [6, -3], l: [7, -2], wide: 2 }], [3, {}]] };
   casts.hana3 = [[0, {}], [.6, { r: [1, -1], l: [3, -1], lean: -2, crouch: 2, wide: 3 }], [1, { r: [-1, 0], l: [2, 0], lean: -3, crouch: 2, wide: 3 }], [1.25, { r: [10, 1], l: [11, 2], lean: 4, wide: 4 }], [2.3, { r: [10, 2], l: [11, 3], lean: 4, wide: 4 }], [3, {}]];
   casts.hana4 = [[0, {}], [.6, { r: [2, -6], l: [4, -6], lean: -2, crouch: 2, wide: 3 }], [1, { r: [1, -10], l: [3, -10], lean: -3, crouch: 1, wide: 4 }], [1.3, { r: [8, -2], l: [5, -2], lean: 2, crouch: 3, wide: 4 }], [2.4, { r: [8, -1], l: [5, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
+  casts.hana5 = [[0, {}], [.55, { r: [3, 2], l: [6, 3], lean: 1, crouch: 2, wide: 3 }], [1, { r: [2, 3], l: [5, 4], lean: 2, crouch: 4, wide: 4 }], [1.2, { r: [4, -11], l: [6, -11], lean: -3, wide: 4 }], [2.3, { r: [4, -10], l: [6, -10], lean: -2, wide: 4 }], [3, {}]];
   casts.hana2 = [[0, {}], [.6, { r: [3, -5], l: [5, -4], lean: -2, crouch: 1, wide: 2 }], [1, { r: [2, -8], l: [4, -7], lean: -3, crouch: 1, wide: 3 }], [1.3, { r: [8, 3], l: [9, 4], lean: 3, crouch: 2, wide: 3 }], [2.3, { r: [8, 4], l: [9, 5], lean: 3, crouch: 2, wide: 3 }], [3, {}]];
   // where the arm comes out: under the nearest enemy the blow can reach, otherwise a little way ahead
   function spot(p, n, W) {
     let best = null, bd = 1e9; const c = Math.cos(p.face), s = Math.sin(p.face);
     for (const t of W.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < M1[0].range + t.r && ((t.x - p.x) * c + (t.y - p.y) * s) > d * .65 && d < bd) { bd = d; best = t; } }
+    // the pillar comes up right under them
+    if (n === 4) return best ? [best.x - (c < 0 ? -1 : 1) * 6, best.y + 4] : [p.x + c * 42, p.y + s * 42 + 4];
     // the first arm comes out just before them, the second halfway, so that it does not cover you
     if (n === 0) return best ? [best.x - (c < 0 ? -1 : 1) * 15, best.y + 3] : [p.x + c * 38, p.y + s * 38];
     // the third comes from the far side and points back at you: nothing of it stands between you and them
@@ -41,13 +46,16 @@
     const k = (t - m.wu - m.act) / m.rec; if (k >= 1) return -1;
     if (n === 1) { if (t < m.wu) return t < m.wu * .3 ? 0 : t < m.wu * .55 ? 1 : 2; if (t < m.wu + m.act) return 3; return k < .4 ? 4 : k < .6 ? 3 : k < .8 ? 2 : 1; }
     if (n === 2) { if (t < m.wu) return t < m.wu * .55 ? 0 : 1; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 2 : 3; return k < .4 ? 4 : k < .65 ? 5 : k < .85 ? 1 : 0; }
+    if (n === 4) { if (t < m.wu) return t < m.wu * .55 ? 0 : t < m.wu * .8 ? 1 : 2; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 3 : 4; return k < .4 ? 4 : k < .6 ? 5 : k < .8 ? 6 : 7; }
     if (n === 3) { if (t < m.wu) return t < m.wu * .3 ? 0 : t < m.wu * .6 ? 1 : 2; if (t < m.wu + m.act) return t < m.wu + m.act * .5 ? 3 : 4; return k < .45 ? 5 : k < .65 ? 2 : k < .85 ? 1 : 0; }
     if (t < m.wu) return Math.min(2, Math.floor(t / m.wu * 3)); if (t < m.wu + m.act) return 3; return k < .3 ? 4 : k < .65 ? 5 : 6;
   }
   function draw(g, p, at, W) {
     const h = nOf(p), n = frameOf(h, p.move, p.t), img = arms(ART[h], p.hanaSkin || '#e9b98f'), A = window.HANAART[ART[h]]; if (n < 0 || !img) return;
     const even = (v) => Math.round(v / 2) * 2, x = even(at[0]), y = even(at[1]), rise = h === 0 && p.t > p.move.wu - .05 && p.t < p.move.wu + .08 ? 4 : 0;
-    g.save(); g.imageSmoothingEnabled = false; g.translate(x, y); if (h === 2 ? Math.cos(p.face) >= -.01 : Math.cos(p.face) < 0) g.scale(-1, 1); const put = (i, up = 0) => g.drawImage(img, i * A.w, 0, A.w, A.h, -A.w, -A.h * 2 - up, A.w * 2, A.h * 2); if (h === 1) put(5); put(n, rise); // petals stay at the root of the second arm g.restore();
+    g.save(); g.imageSmoothingEnabled = false; g.translate(x, y); if (h === 2 ? Math.cos(p.face) >= -.01 : Math.cos(p.face) < 0) g.scale(-1, 1); const put = (i, up = 0) => g.drawImage(img, i * A.w, 0, A.w, A.h, -A.w, -A.h * 2 - up, A.w * 2, A.h * 2); if (h === 1) put(5); put(n, rise); // petals stay at the root of the second arm
+    if (h === 4 && p.t >= p.move.wu) { const k = (p.t - p.move.wu - p.move.act) / p.move.rec; if (k < .7) put(p.t < p.move.wu + p.move.act ? 8 : k < .35 ? 9 : 10, k < .35 ? 0 : 6); }
+    g.restore();
   }
   function sounds(p, mine, W) {
     const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, at = p.t < p.move.wu ? 1 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
@@ -65,7 +73,7 @@
     icons: { fruit_hana: window.PX && window.PX.ICONS.fruit },
     casts,
     style: 'Hana Hana',
-    attack: (kind, p, W) => { if (kind !== 'light') return null; const n = p.combo % M1.length; return { cast: 'hana' + (n + 1), mv: { ...M1[n] } }; },
+    attack: (kind, p, W) => { if (kind === 'heavy') return { cast: 'hana5', mv: { ...HEAVY } }; if (kind !== 'light') return null; const n = p.combo % M1.length; return { cast: 'hana' + (n + 1), mv: { ...M1[n] } }; },
     use: (i, a, W) => { W.floater(W.player.x, W.player.y - 54, 'Clutch is not built yet', '#aaa'); return true; },
     tick: (p, dt, W) => { if (nOf(p) >= 0 && p.t < p.move.wu) p.hanaAt = spot(p, nOf(p), W); },
     pack: (p) => (nOf(p) >= 0 && p.hanaAt ? [Math.round(p.hanaAt[0]), Math.round(p.hanaAt[1])] : 0),
