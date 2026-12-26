@@ -1,4 +1,4 @@
-// node tools/test_hie.js — the Hie Hie no Mi in a headless browser: the four blows of M1 and the spears of Z. Needs Node, and Playwright with Chromium.
+// node tools/test_hie.js — the Hie Hie no Mi in a headless browser: the four blows of M1, the spears of Z and Ice Time on X. Needs Node, and Playwright with Chromium.
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -48,6 +48,32 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
     await fight([[boss, 80]]); await press('KeyZ'); await run(900); q = await look();
     check(`${boss}: the spears do not stop the game and nothing holds it`, q.e.length > 0 && !q.e[0].marks.some((k) => k !== 'hie_chill'), JSON.stringify(q.e[0]));
   }
+
+  // X, Ice Time
+  const frozen = () => page.evaluate(() => { const e = window.__game.enemies[0]; return e.marks && e.marks.hie_freeze ? e.marks.hie_freeze.t : 0; });
+  await fight([['marine', 70]]); const st2 = (await look()).st; await press('KeyX'); q = await look();
+  check('X is Ice Time, takes stamina and starts its cooldown', q.clip === 'cast:hie_icetime' && q.st < st2 && await page.evaluate(() => window.__game.player.fcd[1] > 9), JSON.stringify(q));
+  await run(800); q = await look(); const at = q.e[0].x, held = await frozen();
+  check('it hurts and freezes the enemy in front', q.e[0].hp < 9000 && held > 1.3 && q.e[0].state === 'stagger', `${held} ${JSON.stringify(q.e[0])}`);
+  await run(800); check('a frozen enemy does not move', Math.abs((await look()).e[0].x - at) < 2);
+  await run(1400); q = await look(); check('the ice breaks by itself within two seconds', !q.e[0].marks.includes('hie_freeze') && q.e[0].state !== 'stagger', JSON.stringify(q.e[0]));
+  await page.evaluate(() => { const p = window.__game.player, e = window.__game.enemies[0]; p.fcd = [0, 0, 0]; p.st = p.maxSt; e.x = p.x + 60; e.y = p.y; p.face = 0; }); const hp0 = (await look()).e[0].hp; await press('KeyX'); await run(700); q = await look();
+  check('nobody is frozen again straight after', q.e[0].hp < hp0 && !(await frozen()), JSON.stringify(q.e[0]));
+
+  await fight([['rogue', 70]]); await page.evaluate(() => { const e = window.__game.enemies[0]; e.def = { ...e.def, weak: false }; }); await press('KeyX'); await run(620);
+  const strong = await frozen(); check('a strong enemy is held for about half the time', strong > .5 && strong < 1.11, String(strong));
+
+  for (const boss of ['admiral', 'seaking1']) {
+    await fight([[boss, 80]]); await press('KeyX'); await run(700);
+    check(`${boss}: never frozen`, !(await frozen()));
+  }
+
+  await fight([['marine', 80, 4], ['marine', 40]]); await press('KeyX'); await run(700);
+  const two = await page.evaluate(() => window.__game.enemies.map((e) => !!(e.marks && e.marks.hie_freeze)));
+  check('of two in front, only the nearer one is frozen', !two[0] && two[1], JSON.stringify(two));
+
+  await fight([['brute', 340]]); await press('KeyX'); await run(900); q = await look();
+  check('with nobody in reach the frost is spent on the ground', q.e[0].hp === 9000 && !q.e[0].marks.length);
 
   // M1: bare hands and with a weapon
   for (const w of ['unarmed', 'cutlass']) {

@@ -8,8 +8,10 @@
 - M1: with bare hands, four ice punches (the last breaks the ice). With a weapon, the weapon's own combo with ice on it. The ice keeps one size and has a dark blue outline.
 - Z, Ice Block: Partisan: three ice spears, 70 base damage each, 7 s, 22 stamina, 210 px reach. They slow to 55% for 3 s and never freeze.
 
+- X, Ice Time: frost runs to one enemy (96 px) and ice closes round them in steps, then cracks. 160 base damage, 12 s, 30 stamina. Holds 2 s (strong enemies 55%), never a boss.
+
 **To build, one at a time, each shown to Nick first**
-- X Ice Time: a short freeze on one enemy. C Ice Age: the ground freezes over a wide area. Walking on water with `floor`; close attackers slowed.
+- C Ice Age: the ground freezes over a wide area. Walking on water with `floor`; close attackers slowed.
 
 **Freezing:** visible steps (frost, ice climbing, solid, cracking), never a sudden blue enemy. A freeze is a `hold`.
 **Old version** (`a976371`): use it only for ideas.
