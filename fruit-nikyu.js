@@ -1,0 +1,481 @@
+// Mare dei Sogni: the Nikyu Nikyu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-nikyu-), through FRUITKIT.add: see docs/fruits/nikyu.md
+// Built one move at a time, each one shown before the next. Done: the basic attacks, Z (Repel), X (Paw Launch) and C (Ursus Shock) and the passive (a longer dodge)
+'use strict';
+(() => {
+  const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math, clamp = (v, a, b) => max(a, min(b, v));
+  const ev = (v) => round(v / 2) * 2; // the world is drawn on pixels of 2 x 2
+  const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
+
+  // ================= rules =================
+  // bare hands: three palm strikes and a double palm that throws back. With a weapon: the weapon's own blows, and every fourth one lets out a paw of air
+  const M1 = [
+    { m: .8, wu: .11, act: .1, rec: .17, stam: 10, stag: 12, range: 40, arc: 90, knock: 40, lunge: 8 },
+    { m: .9, wu: .11, act: .1, rec: .17, stam: 10, stag: 12, range: 40, arc: 90, knock: 40, lunge: 8 },
+    { m: 1, wu: .14, act: .1, rec: .22, stam: 11, stag: 16, range: 44, arc: 100, knock: 60, lunge: 9 },
+    { m: 1.3, wu: .24, act: .13, rec: .38, stam: 16, stag: 34, range: 64, arc: 90, knock: 140, lunge: 12, fx: 'smash' },
+  ];
+  const FOURTH = { dmg: 1.3, stag: 1.6, knock: 2 };
+  const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
+  function attack(kind, p) {
+    if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
+    const n = p.combo % M1.length; return { cast: 'nikyum' + (n + 1), mv: { ...M1[n] } };
+  }
+  // called while the blow is being prepared: the move is still the game's own copy, so the fourth blow of a weapon can be made heavier here
+  function veto(kind, mv, p) {
+    if (kind === 'light' && !bare(p.wb.kind) && p.claw !== 0 && p.combo % 4 === 3) { mv.nk4 = 1; mv.stag *= FOURTH.stag; mv.knock = (mv.knock || p.wb.prof.knock || 20) * FOURTH.knock; }
+    return null;
+  }
+  const deal = (t, mv) => (mv.nk4 ? FOURTH.dmg : 1);
+  function hit(t, mv, ang, dmg, W) {
+    if (mv.fruit || mv.type !== 'light' || W.player.claw === 0) return;
+    const big = mv.nk4 || mv.fx === 'smash';
+    W.tone(big ? 110 : 190, big ? .28 : .14, 'sine', big ? .16 : .1, big ? -60 : -90); W.noise(big ? .24 : .09, big ? .12 : .06, big ? 600 : 1400); W.tone(big ? 620 : 880, .12, 'sine', .035, 260);
+    if (big) { W.shake(5); W.freeze(.09); }
+  }
+
+  // Z, Repel: a palm held up. Whatever strikes it meanwhile is thrown back as a greater paw of air; if nothing does, the palm lets a paw fly ahead
+  const REPEL = { open: .08, speed: 700, range: 170, half: 24, great: { range: 220, half: 36, dmg: 1.4, knock: 1.4 } };
+  function repel(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(240, .35, 'sine', .07, 420); W.noise(.3, .04, 2600); }
+    const t = p.t - mv.wu - mv.act; if (t < 0) return;
+    if (!mv.gone) { mv.gone = 1; p.hitSet = new Set(); W.tone(mv.caught ? 80 : 130, .4, 'sine', .18, -50); W.noise(.3, .16, 700); W.tone(700, .2, 'sine', .05, 500); W.shake(mv.caught ? 8 : 5); }
+    const G = mv.caught ? REPEL.great : null, range = G ? G.range : REPEL.range, half = G ? G.half : REPEL.half, front = min(range, t * REPEL.speed), c = cos(p.face), sn = sin(p.face);
+    for (const e of W.targets()) {
+      if (p.hitSet.has(e)) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * sn, off = abs(dy * c - dx * sn);
+      if (along < -e.r || along > front + e.r || off > half + e.r) continue;
+      p.hitSet.add(e); W.damage(e, G ? { ...mv, atk: mv.atk * G.dmg, knock: mv.knock * G.knock } : mv, p.face); W.freeze(G ? .12 : .08);
+    }
+  }
+  // a blow that lands on the raised palm: it does nothing, and goes straight back
+  function hurt(e, dmg, poise, p, W) {
+    const mv = p.move; if (p.state !== 'attack' || !mv || mv.parts !== 'nikyurepel' || mv.caught || p.t < REPEL.open || p.t > mv.wu + mv.act) return undefined;
+    mv.caught = 1; p.nkC = ((p.nkC | 0) + 1) % 1000; if (e && Number.isFinite(e.x)) p.face = atan2(e.y - p.y, e.x - p.x);
+    p.t = max(p.t, mv.wu + mv.act - .06); p.invuln = max(p.invuln, .3); // the answer comes at once
+    W.floater(p.x, p.y - 62, 'REPELLED', AIR.b, true); W.tone(1100, .18, 'square', .09, 500); W.noise(.1, .14, 3400); W.freeze(.12);
+    return 'dodged';
+  }
+  // X, Paw Launch: the pirate pushes themself off with their own paws and crosses the ground like a shot, through whoever stands in the way
+  const DASH = { dist: 200, half: 22, land: 42 };
+  function launch(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; p.hitSet = new Set(); mv.ran = 0; W.tone(110, .35, 'sine', .08, 500); W.noise(.3, .04, 1800); }
+    const t = p.t - mv.wu; if (t < 0) return;
+    if (!mv.off) { mv.off = 1; W.tone(90, .45, 'sine', .2, -40); W.noise(.4, .18, 900); W.tone(620, .25, 'sawtooth', .04, 900); W.shake(11); W.freeze(.07); }
+    const c = cos(p.face), sn = sin(p.face), strike = (e) => { if (!p.hitSet.has(e)) { p.hitSet.add(e); W.damage(e, mv, p.face); W.freeze(.06); } };
+    if (mv.ran < DASH.dist && !mv.stop) {
+      p.invuln = max(p.invuln, .08); // nobody catches them in flight
+      p.ghost = true; p.nkFly = 1; // nor do bodies stand in the way
+      let left = min(DASH.dist * min(1, t / mv.act) - mv.ran, DASH.dist - mv.ran);
+      while (left > 0 && !mv.stop) {
+        const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
+        if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r)) { mv.stop = 1; break; }
+        p.x = x; p.y = y; mv.ran += d;
+        for (const e of W.targets()) if (hypot(e.x - p.x, e.y - p.y) < DASH.half + e.r) strike(e);
+      }
+    }
+    // arriving: the air that was carried along bursts around them
+    if (!mv.landed && (t >= mv.act || mv.stop)) { mv.landed = 1; down(p); W.tone(70, .35, 'sine', .15, -30); W.noise(.4, .2, 500); W.tone(400, .2, 'square', .06, -250); W.shake(10); W.freeze(.08); for (const e of W.targets()) if (hypot(e.x - p.x, e.y - p.y) < DASH.land + e.r) strike(e); }
+  }
+  // C, Ursus Shock: a small paw of air leaves the palm, floats slowly to the enemy and blows up
+  const URSUS = { reach: 220, ahead: 130, radius: 130, drift: 1.15, fuse: 1.35 };
+  const BOMBS = [];
+  // where the pearl goes: the locked enemy, else the nearest one in front, else straight ahead; never through a wall
+  function aim(p, W) {
+    let T = p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < URSUS.reach ? p.lock : null, best = URSUS.reach;
+    if (!T) for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y), off = atan2(sin(atan2(e.y - p.y, e.x - p.x) - p.face), cos(atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < best && abs(off) < .8) { best = d; T = e; } }
+    if (T) return [T.x, T.y, T];
+    let d = URSUS.ahead; while (d > 20 && !W.clear(p.x, p.y, p.x + cos(p.face) * d, p.y + sin(p.face) * d)) d -= 10;
+    return [p.x + cos(p.face) * d, p.y + sin(p.face) * d, null];
+  }
+  function shock(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; p.nkX = 0; p.nkY = 0; W.tone(520, mv.wu, 'sine', .07, 240); }
+    if (p.t < mv.wu || mv.loosed) return;
+    mv.loosed = 1; const [x, y, e] = aim(p, W); p.nkX = Math.round(x); p.nkY = Math.round(y);
+    W.tone(880, .12, 'sine', .08, -200); BOMBS.push({ p, mv, x, y, e, t: URSUS.fuse, pip: 0 });
+  }
+  // the paw goes on by itself, whatever the pirate does next
+  function world(W, dt) {
+    for (let i = BOMBS.length - 1; i >= 0; i--) {
+      const B = BOMBS[i]; B.t -= dt;
+      if (B.blown) { // the small blasts that follow the great one, to be heard and felt
+        const k = -B.t; if (k > .2 + B.blown * .14) { W.noise(.25, .14, 500 + 200 * B.blown); W.tone(120 - B.blown * 14, .3, 'square', .06, -60); W.shake(11 - B.blown * 2); B.blown++; }
+        if (B.blown > 3) BOMBS.splice(i, 1); continue;
+      }
+      if (B.e && B.e.alive !== false && B.t > URSUS.fuse - URSUS.drift) { B.x = B.e.x; B.y = B.e.y; B.p.nkX = Math.round(B.x); B.p.nkY = Math.round(B.y); }
+      B.pip -= dt; if (B.pip <= 0 && B.t > 0) { B.pip = B.t > .35 ? .22 : .07; W.tone(B.t > .35 ? 700 : 1300, .05, 'sine', .05, 100); }
+      if (B.t > 0) continue;
+      if (B.p !== W.player || B.p.state === 'dead') { BOMBS.splice(i, 1); continue; }
+      B.blown = 1;
+      W.noise(1.1, .34, 260); W.tone(42, 1.3, 'sine', .28, -18); W.tone(90, .7, 'square', .12, -50); W.noise(.35, .2, 2600); W.shake(20); W.freeze(.22);
+      for (const e of W.targets()) if (hypot(e.x - B.x, e.y - B.y) < URSUS.radius + e.r) W.damage(e, B.mv, atan2(e.y - B.y, e.x - B.x));
+    }
+  }
+  const PASSIVE = { dodge: 1.15 };
+  const down = (p) => { if (p.nkFly) { p.nkFly = 0; p.ghost = false; } };
+  // a flight broken off some other way must not leave the pirate passing through bodies
+  function tick(p) {
+    if (p.nkFly && !(p.state === 'attack' && p.move && p.move.parts === 'nikyulaunch')) down(p);
+    // passive: the pads push off the ground itself, so a dodge goes further (once for each dodge)
+    if (p.state === 'dodge' && p.nkStep !== p.dodgeDist) p.nkStep = p.dodgeDist *= PASSIVE.dodge;
+  }
+  function cast(F, mv) { return mv.parts === 'nikyurepel' || mv.parts === 'nikyulaunch' || mv.parts === 'nikyushock'; }
+
+  // the body: a palm drawn back, then pushed out flat
+  const out = (a, b, x, y, lean) => ({ [a]: [x, y], [b]: [1, 5], lean, crouch: 2, wide: 5 });
+  const palm = (a, b, x, y) => [[0, {}], [.55, { [a]: [-2, y + 2], [b]: [5, 4], lean: -1, crouch: 1, wide: 3 }], [1, { [a]: [-6, y], [b]: [6, 3], lean: -4, crouch: 3, wide: 4 }], [1.25, out(a, b, x, y, 5)], [2.2, out(a, b, x - 1, y, 4)], [3, {}]];
+  const casts = {
+    nikyum1: palm('r', 'l', 12, 3),
+    nikyum2: palm('l', 'r', 12, 3),
+    nikyum3: palm('r', 'l', 12, 0),
+    nikyuz: [[0, {}], [.55, { r: [1, 5], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -1], l: [-3, 6], lean: -2, crouch: 3, wide: 6 }], [1.85, { r: [9, -1], l: [-4, 6], lean: -4, crouch: 4, wide: 6 }], [2.1, { r: [13, 2], l: [-6, 5], lean: 7, crouch: 3, wide: 8 }], [2.7, { r: [12, 2], l: [-5, 5], lean: 5, crouch: 2, wide: 7 }], [3, {}]],
+    nikyux: [[0, {}], [.5, { r: [-6, 5], l: [-6, 6], lean: -3, crouch: 4, wide: 6 }], [1, { r: [-8, 3], l: [-8, 5], lean: -6, crouch: 6, wide: 8 }], [1.1, { r: [-9, 0], l: [-9, 2], lean: 9, crouch: 3, wide: 6 }], [1.95, { r: [-9, 1], l: [-9, 3], lean: 8, crouch: 3, wide: 6 }], [2.25, { r: [6, 3], l: [-6, 5], lean: -5, crouch: 6, wide: 10 }], [3, {}]],
+    nikyuc: [[0, {}], [.7, { r: [10, -2], lean: 1, crouch: 1, wide: 5 }], [1.3, { r: [12, -2], lean: 3, crouch: 2, wide: 6 }], [2.4, { r: [11, -1], lean: 2, crouch: 1, wide: 5 }], [3, {}]],
+    nikyum4: [[0, {}], [.5, { r: [-3, 4], l: [-3, 6], lean: -3, crouch: 3, wide: 5 }], [1, { r: [-6, 2], l: [-6, 5], lean: -6, crouch: 4, wide: 7 }], [1.2, { r: [12, 2], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.4, { r: [11, 2], l: [10, 5], lean: 5, crouch: 2, wide: 6 }], [3, {}]],
+  };
+
+  // ================= pictures: paws of pressed air =================
+  // pale rose air with a darker edge of its own colour
+  const AIR = { w: '#ffffff', a: '#ffe1ee', b: '#f7a8cc', d: '#b9598f' };
+  // a paw print, always upright: one broad pad below, three toes above it. Drawn here lying toward +x, then stood up: [x, y, radius along, radius across]
+  const PADS = [[-.24, 0, .46, .62], [.42, -.56, .26, .23], [.62, 0, .28, .25], [.42, .56, .26, .23]];
+  const UP = -PI / 2;
+  const STEPS = 32, CACHE = new Map();
+  // one picture of it, painted for this size and this direction (never a finished picture turned round)
+  function paw(size, step, hollow) {
+    const key = size + ':' + step + ':' + (hollow ? 1 : 0); let c = CACHE.get(key); if (c) return c;
+    const a = step / STEPS * PI * 2, ca = cos(a), sa = sin(a), n = ceil(size / 2 * 1.15) + 2, w = n * 2 + 1;
+    const inside = (cx, cy) => { const x = (cx * ca + cy * sa) / (size / 2), y = (-cx * sa + cy * ca) / (size / 2); for (const [px, py, rx, ry] of PADS) { const q = hypot((x - px) / rx, (y - py) / ry); if (q <= 1) return q; } return 9; };
+    c = document.createElement('canvas'); c.width = c.height = w * 2; const g = c.getContext('2d');
+    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+      const X = (i - n) * 2, Y = (j - n) * 2, q = inside(X, Y);
+      if (q > 1) { if (inside(X + 2, Y) <= 1 || inside(X - 2, Y) <= 1 || inside(X, Y + 2) <= 1 || inside(X, Y - 2) <= 1) { g.fillStyle = AIR.d; g.fillRect(i * 2, j * 2, 2, 2); } continue; }
+      if (hollow && q < .55) continue;
+      g.fillStyle = q > .74 ? AIR.b : q > .38 ? AIR.a : AIR.w; g.fillRect(i * 2, j * 2, 2, 2);
+    }
+    if (CACHE.size > 500) CACHE.clear(); CACHE.set(key, c); return c;
+  }
+  const angleStep = (a) => ((round(a / (PI * 2) * STEPS) % STEPS) + STEPS) % STEPS;
+  const stamp = (g, x, y, size, a, hollow) => { const c = paw(size, angleStep(a), hollow); g.drawImage(c, ev(x - c.width / 2), ev(y - c.height / 2)); };
+  // a ring of pushed air, seen leaning: broken into arcs
+  function ring(g, x, y, r, a, col) {
+    const c = cos(a), s = sin(a), n = max(10, round(r));
+    g.fillStyle = col; for (let i = 0; i < n; i++) { if (i % 5 === 4) continue; const b = i / n * PI * 2, u = cos(b) * r * .42, v = sin(b) * r; g.fillRect(ev(x + u * c - v * s), ev(y + u * s + v * c), 2, 2); }
+  }
+
+  // one strike of air from a hand: born at the contact, flies a little way, swells, breaks into puffs. About eight drawings
+  const BURSTS = [], LIFE = 340, DRAW = 40;
+  function burst(g, q, now) {
+    const f = floor((now - q.t0) / DRAW), c = cos(q.a), s = sin(q.a), big = q.big;
+    const size = (big ? [20, 36, 48, 56, 60, 62, 62, 62] : [10, 18, 24, 28, 30, 30, 30, 30])[min(7, f)], far = (big ? [2, 10, 20, 28, 34, 38, 41, 43] : [0, 6, 12, 17, 21, 23, 25, 26])[min(7, f)];
+    const x = q.x + c * far, y = q.y + s * far;
+    if (f < 6) stamp(g, x, y, size, UP, f >= 4);
+    if (f <= 1) { g.fillStyle = AIR.w; for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2, r = (big ? 16 : 9) + f * 5; g.fillRect(ev(q.x + cos(b) * r), ev(q.y + sin(b) * r), 2, 2); g.fillRect(ev(q.x + cos(b) * (r - 3)), ev(q.y + sin(b) * (r - 3)), 2, 2); } }
+    if (f >= 1 && f <= 6) ring(g, q.x + c * (far * .4), q.y + s * (far * .4), size * .55 + f * (big ? 4 : 2), q.a, f < 4 ? AIR.a : AIR.b);
+    if (big && f >= 2 && f <= 7) ring(g, x + c * 8, y + s * 8, size * .4 + f * 4, q.a, f < 5 ? AIR.w : AIR.b);
+    // streaks of air left behind
+    if (f < 5) { g.fillStyle = f < 2 ? AIR.w : AIR.a; for (let i = -2; i <= 2; i++) { if (!big && (i === -2 || i === 2)) continue; const off = i * size * .2, L = (big ? 7 : 4) - abs(i), back = size * .55 + f * 2; for (let j = 0; j < L; j++) g.fillRect(ev(x - c * (back + j * 2) - s * off), ev(y - s * (back + j * 2) + c * off), 2, 2); } }
+    // puffs thrown off to the sides
+    if (f >= 3) for (let i = 0; i < (big ? 14 : 7); i++) { const b = q.a + (rnd(i + q.seed) - .5) * 3.2, r = size * .4 + (f - 3) * (3 + 4 * rnd(i + q.seed + 9)), w = f < 5 && i % 3 === 0 ? 4 : 2; g.fillStyle = AIR.d; g.fillRect(ev(x + cos(b) * r) + 2, ev(y + sin(b) * r) + 2, w, w); g.fillStyle = i % 2 ? AIR.a : AIR.b; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r), w, w); }
+  }
+  
+  // ---------- Repel in pictures ----------
+  const motes = (g, x, y, n, r, col, k) => { g.fillStyle = col; for (let i = 0; i < n; i++) { const b = rnd(i + 5) * PI * 2, u = (k * (.8 + rnd(i)) + rnd(i + 31)) % 1, d = r * (1 - u); g.fillRect(ev(x + cos(b) * d), ev(y + sin(b) * d * .8), u > .5 ? 4 : 2, u > .5 ? 4 : 2); } };
+  const circle = (g, x, y, r, col, gap, turn) => { const n = max(12, round(r * 1.6)); g.fillStyle = col; for (let i = 0; i < n; i++) { if (gap && (i + turn) % gap === 0) continue; const b = i / n * PI * 2; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r), 2, 2); } };
+  // the raised palm: a great paw stands up in front of it, breathing, while the air is drawn in around it
+  function guard(g, q, now) {
+    const age = now - q.t0, k = floor(age / DRAW), pulse = k % 4 < 2 ? 0 : 2;
+    const size = [12, 22, 32, 44, 40][min(4, k)] + (k > 4 ? pulse * 2 : 0);
+    circle(g, q.x, q.y, size * .72 + 3, AIR.b, 5, k); circle(g, q.x, q.y, size * .72 + 9 - (k % 3) * 3, AIR.a, 3, k);
+    motes(g, q.x, q.y, 16, 46, AIR.d, age / 240); motes(g, q.x + 1, q.y, 12, 38, AIR.w, age / 200);
+    stamp(g, q.x, q.y, size, UP, true); stamp(g, q.x, q.y, size * .5, UP, false);
+    if (k % 5 === 0) { g.fillStyle = AIR.w; for (let i = 3; i < 10; i++) { const d = size * .4 + i * 2; g.fillRect(ev(q.x - d), ev(q.y - d), 2, 2); g.fillRect(ev(q.x + d), ev(q.y - d), 2, 2); } }
+  }
+  // the flash of a blow turned away: a star and two rings that rush outward
+  function clash(g, q, now) {
+    const f = floor((now - q.t0) / 35); if (f > 7) return;
+    if (f < 4) { const L = 18 + f * 9; for (let i = 0; i < 8; i++) { const b = i / 8 * PI * 2, long = i % 2 ? .6 : 1; for (let d = 6 + f * 5; d < L * long; d += 2) { g.fillStyle = d > L * long - 8 ? AIR.b : AIR.w; g.fillRect(ev(q.x + cos(b) * d), ev(q.y + sin(b) * d), f < 2 ? 4 : 2, f < 2 ? 4 : 2); } } }
+    circle(g, q.x, q.y, 10 + f * 9, f < 4 ? AIR.w : AIR.b, f > 3 ? 3 : 0, f); circle(g, q.x, q.y, 6 + f * 7, AIR.a, 4, f);
+  }
+  // the paw let fly: it grows as it goes, leaves rings and fainter paws behind, and bursts where it ends
+  function flight(g, q, now) {
+    const t = (now - q.t0) / 1000, range = q.great ? REPEL.great.range : REPEL.range, end = range / REPEL.speed, c = cos(q.a), s = sin(q.a), big = q.great ? 84 : 58;
+    const front = min(range, t * REPEL.speed), x = q.x + c * front, y = q.y + s * front, size = round(big * (.55 + .45 * min(1, front / 90)) / 2) * 2;
+    // rings left standing in the air along the way
+    for (let d = 30, i = 0; d < front; d += 36, i++) { const old = t - d / REPEL.speed; if (old > .2) continue; ring(g, q.x + c * d, q.y + s * d, (q.great ? 22 : 15) + old * 130, q.a, old < .07 ? AIR.w : old < .13 ? AIR.a : AIR.b); }
+    if (t < end + .06) {
+      // the air torn open behind it
+      for (let i = -3; i <= 3; i++) { const off = i * size * .15, L = min(front, 80 - abs(i) * 14 + rnd(i + floor(now / 50)) * 24); g.fillStyle = i % 2 ? AIR.a : AIR.w; for (let j = size * .45; j < size * .45 + L; j += 2) if ((floor(j / 2) + i + floor(now / 40)) % 6) g.fillRect(ev(x - c * j - s * off), ev(y - s * j + c * off), 2, 2); }
+      for (const [back, k] of [[64, .42], [36, .66]]) if (front > back) stamp(g, x - c * back, y - s * back, round(size * k / 2) * 2, UP, true);
+      stamp(g, x, y, size, UP, false);
+      circle(g, x, y, size * .68 + (floor(now / 40) % 2) * 3, AIR.a, 3, floor(now / 40));
+    } else {
+      const f = floor((t - end - .06) / .045); if (f > 6) return;
+      if (f < 4) stamp(g, x, y, size + f * 8, UP, true);
+      circle(g, x, y, size * .7 + f * 10, f < 3 ? AIR.w : AIR.b, f > 2 ? 3 : 0, f);
+      for (let i = 0; i < (q.great ? 30 : 18); i++) { const b = rnd(i + 3) * PI * 2, r = size * .4 + f * (5 + 6 * rnd(i + 17)), w = f < 3 && i % 3 === 0 ? 4 : 2; g.fillStyle = AIR.d; g.fillRect(ev(x + cos(b) * r) + 2, ev(y + sin(b) * r) + 2, w, w); g.fillStyle = i % 2 ? AIR.a : AIR.b; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r), w, w); }
+    }
+  }
+  const GUARDS = new Map(), SHOTS = [], CLASHES = [];
+  function stance(p, m, o, now, me) {
+    let G = GUARDS.get(p);
+    if (!G || G.m !== m || p.t < G.t - .1) GUARDS.set(p, G = { m, t0: now, fk: me ? p.nkC | 0 : (p.fk && p.fk[0]) | 0, great: false, shot: false, x: 0, y: 0 });
+    G.t = p.t; G.seen = now; G.o = o;
+    const c = cos(p.face), s = sin(p.face); G.x = p.x + c * 24; G.y = p.y - 24 + s * 18;
+    const n = me ? p.nkC | 0 : (p.fk && p.fk[0]) | 0;
+    if (n !== G.fk) { G.fk = n; G.great = true; CLASHES.push({ x: G.x, y: G.y, t0: now }); }
+    if (!G.shot && p.t >= m.wu + m.act) { G.shot = true; SHOTS.push({ p, x: p.x + c * 18, y: p.y - 24 + s * 12, a: p.face, great: G.great, t0: now, floor: p.y }); }
+  }
+
+  // ---------- Paw Launch in pictures ----------
+  const RUSHES = new Map(), TRAILS = [];
+  // a ring lying on the ground, broken into arcs
+  function flat(g, x, y, r, col, gap, turn) { const n = max(12, round(r * 1.5)); g.fillStyle = col; for (let i = 0; i < n; i++) { if (gap && (i + turn) % gap === 0) continue; const b = i / n * PI * 2; g.fillRect(ev(x + cos(b) * r), ev(y + sin(b) * r * .45), r < 30 ? 2 : 4, 2); } }
+  const puffs = (g, x, y, f, n, seed, up) => { for (let i = 0; i < n; i++) { const b = rnd(i + seed) * PI * 2, r = 8 + f * (4 + 5 * rnd(i + seed + 7)), w = f < 3 ? 4 : 2; const X = ev(x + cos(b) * r), Y = ev(y + sin(b) * r * .45 - (up ? f * 2 * rnd(i + 2) : 0)); g.fillStyle = AIR.d; g.fillRect(X + 2, Y + 2, w, w); g.fillStyle = i % 3 ? AIR.a : AIR.w; g.fillRect(X, Y, w, w); } };
+  const EARTH = ['#e8d3a0', '#b08a58', '#6e5034'];
+  const dot = (g, x, y, w, col) => { g.fillStyle = col; g.fillRect(ev(x), ev(y), w, w); };
+  // the ground broken open: jagged lines running out from one point
+  function cracks(g, x, y, k, n, len, seed) {
+    for (let i = 0; i < n; i++) { let a = i / n * PI * 2 + rnd(i + seed) * .7, X = x, Y = y; const L = len * (.5 + rnd(i + seed + 3)) * min(1, k * 5);
+      for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7 + seed) - .5) * 1.1; X += cos(a) * 2; Y += sin(a) * 1; if (k > .7 && (d + i) % 6 < 2) continue; dot(g, X, Y + 2, 2, EARTH[0]); dot(g, X, Y, d < L * .5 ? 4 : 2, EARTH[2]); } }
+  }
+  // lumps of earth thrown up, that fall back
+  function rocks(g, x, y, age, n, seed, r0 = 0) {
+    const t = age / 1000; if (t > .6) return;
+    for (let i = 0; i < n; i++) { const b = rnd(i + seed) * PI * 2, v = 40 + 110 * rnd(i + seed + 11), up = 120 + 130 * rnd(i + seed + 23), h = up * t - 420 * t * t; if (h < 0) continue; const d = v * t + r0 * (.5 + rnd(i + seed + 31)), X = x + cos(b) * d, Y = y + sin(b) * d * .45 - h, w = i % 3 ? 4 : 6; dot(g, X - 2, Y - 2, w + 4, EARTH[2]); dot(g, X, Y, w, EARTH[1]); dot(g, X, Y, 2, EARTH[0]); }
+  }
+  // long points of light flung out of a blow
+  function rays(g, x, y, f, n, r0, len, seed) {
+    for (let i = 0; i < n; i++) { const b = i / n * PI * 2 + rnd(i + seed) * .4, near = r0 + f * 13, far = near + len * (.4 + rnd(i + seed + 5)) * (1 - f / 7); for (let d = near; d < far; d += 2) { const u = (d - near) / (far - near || 1); dot(g, x + cos(b) * d, y + sin(b) * d * .8, u < .5 && f < 3 ? 4 : 2, u < .55 ? AIR.w : AIR.b); } }
+  }
+  // getting ready: rings of air crash inward, the ground cracks, and a great paw is squeezed small and white behind the pirate's back
+  function wind(g, R, now) {
+    const age = now - R.t0, k = floor(age / DRAW), u = clamp(age / ((R.m.wu || .38) * 1000), 0, 1), x = R.x - cos(R.a) * 26, y = R.y - 22 - sin(R.a) * 18;
+    const size = u < .72 ? [20, 40, 58, 72, 80, 84, 84][min(6, k)] : [70, 52, 38, 28][min(3, floor((u - .72) / .07))];
+    cracks(g, R.x, R.y, u * .6, 9, 34, 3);
+    for (let i = 0; i < 3; i++) { const q = (age / 210 + i / 3) % 1; circle(g, x, y, 82 * (1 - q) + 12, q > .6 ? AIR.w : AIR.b, q > .6 ? 0 : 4, k); flat(g, R.x, R.y, 62 * (1 - q) + 8, q > .5 ? AIR.a : AIR.b, 3, k + i); }
+    motes(g, x, y, 36, 88, AIR.d, age / 170); motes(g, x, y, 24, 70, AIR.w, age / 140); motes(g, x + 3, y, 14, 60, AIR.b, age / 120);
+    stamp(g, x, y, size, UP, false);
+    // the air catching light as it is crushed
+    if (u > .45) for (let i = 0; i < 7; i++) { let b = rnd(i + floor(now / 60) * 5) * PI * 2, d = size * .45, X = x + cos(b) * d, Y = y + sin(b) * d; for (let n = 0; n < 4; n++) { b += (rnd(n + i + floor(now / 60)) - .5) * 1.8; for (let m = 0; m < 4; m++) { X += cos(b) * 2; Y += sin(b) * 2; dot(g, X, Y, 2, n < 2 ? AIR.w : AIR.b); } } }
+    if (u > .86) rays(g, x, y, 1, 14, size * .3, 30, 9);
+    for (let i = 0; i < 12; i++) { const q = (age / 300 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, r = 30 - q * 14; dot(g, R.x + cos(b) * r, R.y + sin(b) * r * .4 - q * 34, i % 3 ? 2 : 4, i % 2 ? EARTH[1] : AIR.a); }
+  }
+  // the air the pirate drags behind: a comet's tail, edge outward to a white heart, eaten away from where it started
+  function tail(g, q, age, ran, now) {
+    const c = cos(q.a), s = sin(q.a), from = ran * clamp((age - 260) / 400, 0, 1), y0 = q.y - 22, fade = 1 - clamp((age - 340) / 320, 0, 1);
+    if (ran - from < 4 || fade <= 0) return;
+    for (const [k, col] of [[1.25, AIR.d], [1, AIR.b], [.66, AIR.a], [.32, AIR.w]]) {
+      g.fillStyle = col;
+      for (let j = from; j < ran; j += 2) { const u = (j - from) / (ran - from), h = (4 + 22 * u ** .6) * k * fade * (1 + .22 * sin(j / 9 - now / 40)); for (let o = -h; o <= h; o += 2) g.fillRect(ev(q.x + c * j - s * o), ev(y0 + s * j + c * o), 3, 3); }
+    }
+    // two threads of air wound round it
+    for (const side of [0, PI]) for (let j = from; j < ran; j += 4) { const o = sin(j / 15 - now / 55 + side) * 30 * fade; dot(g, q.x + c * j - s * o, y0 + s * j + c * o, o > 0 ? 4 : 2, side ? AIR.w : AIR.b); }
+    // splinters of speed far out to the sides
+    for (let i = 0; i < 18; i++) { const o = (i % 2 ? 1 : -1) * (24 + rnd(i + q.seed) * 26), a0 = from + rnd(i + q.seed + 4) * max(1, ran - from), L = 14 + rnd(i + q.seed + 8) * 30; for (let j = a0; j < min(ran, a0 + L * fade); j += 2) dot(g, q.x + c * j - s * o, y0 + s * j + c * o, 2, i % 3 ? AIR.w : AIR.a); }
+  }
+  // the wall of pushed air in front of the pirate while they fly
+  function bow(g, q, now) {
+    const x = q.tx, y = q.ty - 22, step = floor(now / 35);
+    for (const [r, w, col, span] of [[20, 4, AIR.w, 1.5], [28, 4, AIR.a, 1.35], [36, 2, AIR.b, 1.15]]) for (let i = -16; i <= 16; i++) { const b = i / 16 * span, d = r - abs(b) * 5 + (step % 2) * 2; if (abs(i) > 12 && (i + step) % 2) continue; dot(g, x + cos(q.a + b) * d, y + sin(q.a + b) * d, w, col); }
+  }
+  // left behind: the takeoff, the tail, the furrow in the ground
+  function trail(g, q, now) {
+    const age = now - q.t0, f = floor(age / 45), c = cos(q.a), s = sin(q.a), ran = hypot(q.tx - q.x, q.ty - q.y);
+    cracks(g, q.x, q.y, .1 + age / 1300, 11, 46, q.seed);
+    for (let d = 16; d < ran; d += 12) { if (age > 500 + d * 2) continue; const o = (rnd(d + q.seed) - .5) * 14, X = q.x + c * d - s * o, Y = q.y + s * d + c * o * .5; dot(g, X, Y, 6, EARTH[2]); dot(g, X, Y - 2, 4, EARTH[1]); if (age < 320) { const h = 6 + rnd(d) * 14 + age * .04; dot(g, X - s * 10, Y - h * .5, 4, AIR.a); dot(g, X + s * 10, Y - h, 2, EARTH[0]); } }
+    if (f < 11) { const x = q.x - c * 26, y = q.y - 22 - s * 18; if (f < 6) stamp(g, x, y, 76 + f * 16, UP, f > 1); circle(g, x, y, 30 + f * 15, f < 3 ? AIR.w : AIR.b, f > 3 ? 3 : 0, f); circle(g, x, y, 22 + f * 12, AIR.a, 4, f); if (f < 7) { ring(g, x + c * f * 9, y + s * f * 9, 36 + f * 10, q.a, f < 3 ? AIR.w : AIR.b); rays(g, x, y, f, 18, 26, 56, q.seed + 2); } puffs(g, q.x, q.y, f, 22, q.seed, true); flat(g, q.x, q.y, 18 + f * 12, f < 4 ? AIR.w : AIR.b, f > 3 ? 3 : 0, f); }
+    rocks(g, q.x, q.y, age, 14, q.seed);
+    if (age < 420) for (let d = 36, i = 0; d < ran; d += 40, i++) ring(g, q.x + c * d, q.y - 22 + s * d, 24 + age * .11 - i, q.a, age < 140 ? AIR.w : age < 280 ? AIR.a : AIR.b);
+    if (q.t1 === 1e12) bow(g, q, now);
+  }
+  // the pirate as they were a moment ago, fading away
+  function ghost(g, G, now) {
+    const age = now - G.t0; if (age > 300) return;
+    const R = window.PX.paint(G.s, G.o); window.PX.stand(g, R, G.x, G.y, age < 100 ? AIR.w : age < 200 ? AIR.b : AIR.d, .85 * (1 - age / 300));
+  }
+  // a paw stamped on whoever was flown through: it sits a moment, then goes off
+  function mark(g, M, now) {
+    const age = now - M.t0, x = M.e.x, y = M.e.y - 20;
+    if (age < 190) { stamp(g, x, y, [18, 30, 24, 24][min(3, floor(age / DRAW))], UP, false); circle(g, x, y, 30 - age / 12, AIR.w, 3, floor(age / DRAW)); return; }
+    const f = floor((age - 190) / 45); if (f > 6) return;
+    if (f < 4) stamp(g, x, y, 34 + f * 10, UP, f > 0);
+    rays(g, x, y, f, 12, 10, 36, floor(M.t0) % 31); circle(g, x, y, 14 + f * 9, f < 3 ? AIR.w : AIR.b, f > 2 ? 3 : 0, f);
+  }
+  // the landing: the air carried along comes down all at once
+  function arrive(g, q, now) {
+    const age = now - q.t1, f = floor(age / 45); if (f < 0 || age > 900) return;
+    cracks(g, q.tx, q.ty, .1 + age / 1100, 13, 52, q.seed + 17);
+    if (f <= 9) {
+      if (f < 7) stamp(g, q.tx, q.ty - 24, 62 + f * 18, UP, true);
+      for (const [k, col] of [[1, f < 4 ? AIR.w : AIR.b], [.72, AIR.a], [.46, AIR.b]]) flat(g, q.tx, q.ty, (18 + f * 12) * k, col, f > 4 ? 3 : 0, f);
+      if (f < 6) { circle(g, q.tx, q.ty - 20, 18 + f * 11, f < 3 ? AIR.w : AIR.b, f > 2 ? 4 : 0, f); rays(g, q.tx, q.ty - 20, f, 20, 22, 60, q.seed + 40); }
+      puffs(g, q.tx, q.ty, f, 26, q.seed + 31, true);
+    }
+    rocks(g, q.tx, q.ty, age, 18, q.seed + 50);
+  }
+  // the whole screen blinks at the takeoff and at the landing
+  function flash(g, now, W) {
+    let a = 0; for (const q of TRAILS) { if (hypot(q.tx - W.player.x, q.ty - W.player.y) > 420) continue; if (now - q.t0 < 90) a = max(a, .4 * (1 - (now - q.t0) / 90)); if (now >= q.t1 && now - q.t1 < 70) a = max(a, .28 * (1 - (now - q.t1) / 70)); }
+    for (const q of PEARLS) { const d = now - q.t0 - URSUS.fuse * 1000; if (d >= 130 && d < 320 && hypot(q.tx - W.player.x, q.ty - W.player.y) < 420) a = max(a, .7 * (1 - (d - 130) / 190)); }
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#ffe9f4'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+  function rush(p, m, s, o, fx, now) {
+    let R = RUSHES.get(p);
+    if (!R || R.m !== m || p.t < R.t - .1) RUSHES.set(p, R = { m, t0: now, a: p.face, x: p.x, y: p.y, q: null, last: null });
+    R.t = p.t; R.seen = now; R.a = p.face;
+    if (p.t < m.wu) { R.x = p.x; R.y = p.y; return; }
+    if (!R.q) TRAILS.push(R.q = { p, x: R.x, y: R.y, tx: p.x, ty: p.y, a: R.a, t0: now, t1: 1e12, seed: floor(now) % 89, ghosts: [], marks: [], done: new Set() });
+    const q = R.q;
+    if (p.t < m.wu + m.act + .05) {
+      q.tx = p.x; q.ty = p.y;
+      if (!R.last || hypot(p.x - R.last.x, p.y - R.last.y) > 24) q.ghosts.push(R.last = { x: p.x, y: p.y - ((fx && fx.lift) || 0), s: { ...s }, o: { ...o }, t0: now });
+    } else if (q.t1 === 1e12) q.t1 = now;
+  }
+  // whoever stands on the path gets a paw stamped on them
+  function stampMarks(q, now, W) {
+    if (now - q.t0 > 420) return;
+    const c = cos(q.a), s = sin(q.a), ran = hypot(q.tx - q.x, q.ty - q.y);
+    for (const e of W.enemies()) { if (!e.alive || q.done.has(e)) continue; const dx = e.x - q.x, dy = e.y - q.y, along = dx * c + dy * s; if (along < -e.r || along > ran + e.r || abs(dy * c - dx * s) > DASH.half + e.r + 4) continue; q.done.add(e); q.marks.push({ e, t0: now }); }
+  }
+
+  // ---------- Ursus Shock in pictures ----------
+  const SHOCKS = new Map(), PEARLS = [];
+  // a ball of pressed air: a faint body, a hard rim, a shine high on one side and streaks running round it
+  function sphere(g, x, y, r, now, faint) {
+    const was = g.globalAlpha; g.globalAlpha = was * faint; g.fillStyle = AIR.a;
+    for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(max(0, r * r - j * j)); g.fillRect(ev(x - w), ev(y + j), ev(w * 2), 2); }
+    g.globalAlpha = was;
+    circle(g, x, y, r + 2, AIR.d, 0, 0); circle(g, x, y, r, AIR.b, 0, 0); if (r > 14) circle(g, x, y, r - 3, AIR.a, 6, floor(now / 40));
+    for (let i = 0; i < 10; i++) { const a = -2.5 + i * .09; dot(g, x + cos(a) * r * .76, y + sin(a) * r * .76, i > 2 && i < 8 && r > 20 ? 4 : 2, AIR.w); }
+    for (let k = 0; k < 5; k++) { const a0 = now / (150 + k * 30) * (k % 2 ? 1 : -1) + k * 1.3, rr = r * (.5 + .13 * k) + 4, tilt = k * .7; for (let i = 0; i < 16; i++) { const a = a0 + i * .08, u = cos(a) * rr, v = sin(a) * rr * .38; dot(g, x + u * cos(tilt) - v * sin(tilt), y + u * sin(tilt) + v * cos(tilt), i > 10 ? 4 : 2, i > 10 ? AIR.w : AIR.b); } }
+  }
+  // the small paw: born on the palm, then bobbing slowly over to the enemy with a soft halo
+  function charge(g, q, now) {
+    const u = clamp((now - q.t0) / 1000 / q.m.wu, 0, 1), x = q.x + cos(q.a) * 30, y = q.y - 30 + sin(q.a) * 20, step = floor(now / 70);
+    const size = round((6 + 20 * u) / 2) * 2;
+    motes(g, x, y, 8, 34, AIR.w, u * 2); circle(g, x, y, 26 - 12 * u, AIR.b, 4, step);
+    stamp(g, x, y, size, UP, false);
+  }
+  const where = (q, k) => { const u = clamp(k / URSUS.drift, 0, 1), e = u * u * (3 - 2 * u) * .5 + u * .5, x0 = q.x + cos(q.a) * 30, y0 = q.y - 30 + sin(q.a) * 20; return [x0 + (q.tx - x0) * e, y0 + (q.ty - 28 - y0) * e + sin(k * 7) * 4 * (1 - u)]; };
+  function pearl(g, q, k, now) {
+    const [x, y] = where(q, k), step = floor(now / 70), last = k > URSUS.drift;
+    flat(g, x, y + 30, 9, AIR.d, 3, step);
+    for (let i = 1; i < 7; i++) { if (k - i * .09 < 0) break; const [a, b] = where(q, k - i * .09); dot(g, a, b + (i % 2) * 4 - 2, i < 3 ? 4 : 2, i % 2 ? AIR.w : AIR.b); }
+    circle(g, x, y, 17 + (step % 3) * 2, AIR.b, 4, step);
+    stamp(g, x, y, last ? [24, 18, 14, 30][floor(now / 50) % 4] : 26 + (step % 2) * 2, UP, false);
+    // the breath before it goes: everything is drawn into the paw
+    if (last) { motes(g, x, y, 20, 90, AIR.w, (k - URSUS.drift) * 5); for (let i = 0; i < 2; i++) { const u = ((k - URSUS.drift) * 5 + i / 2) % 1; circle(g, x, y, 80 * (1 - u) + 12, AIR.w, 0, 0); } }
+  }
+  // a jagged bolt running out from the middle
+  function bolt(g, x, y, a, r0, r1, seed, col) {
+    let X = x + cos(a) * r0, Y = y + sin(a) * r0 * .75;
+    for (let d = r0, n = 0; d < r1; d += 10, n++) { const t = a + (rnd(seed + n) - .5) * 2; for (let m = 0; m < 5; m++) { X += (cos(a) + cos(t)) * 1.1; Y += (sin(a) + sin(t)) * .8; dot(g, X, Y, d < r0 + (r1 - r0) * .6 ? 4 : 2, col); dot(g, X + 2, Y + 2, 2, AIR.b); } }
+  }
+  // the ground takes the shape of the paw
+  function print(g, x, y, size, step) {
+    for (const [px, py, rx, ry] of PADS) { const cx = x + py * size, cy = y - px * size * .55, a = rx * size * .95, b = ry * size * .55; g.fillStyle = step % 2 ? EARTH[2] : '#5a3f2c';
+      for (let j = -b; j <= b; j += 2) { const w = a * Math.sqrt(max(0, 1 - (j * j) / (b * b || 1))); g.fillRect(ev(cx - w), ev(cy + j), ev(w * 2), 2); } }
+  }
+  const SMALL = [[-96, -14, .14], [88, 22, .2], [-30, 56, .28], [46, -52, .34], [-78, 40, .42], [104, -30, .46], [6, 70, .52], [-52, -58, .58]];
+  // the burst: all of it at once, then smaller ones going off all round
+  function boom(g, q, k, now) {
+    const f = floor(k / .05), x = q.tx, y = q.ty - 28, R = URSUS.radius, step = floor(now / 45);
+    if (k > .25) { const was = g.globalAlpha; g.globalAlpha = was * .6 * (1 - clamp((k - 1.1) / .6, 0, 1)); print(g, q.tx, q.ty + 8, 74, 0); g.globalAlpha = was; }
+    cracks(g, q.tx, q.ty, .1 + k / 1.6, 13, R * .95, q.seed);
+    for (const [late, col] of [[0, AIR.w], [.05, AIR.a], [.11, AIR.b], [.2, AIR.w], [.32, AIR.b], [.5, AIR.a]]) { const u = (k - late) / .65; if (u > 0 && u < 1) { const rr = 24 + (R * 2.3 - 24) * (1 - (1 - u) ** 3); flat(g, q.tx, q.ty, rr, col, u > .6 ? 3 : 0, f); flat(g, q.tx, q.ty, rr - 5, col, u > .35 ? 4 : 0, f); flat(g, q.tx, q.ty, rr - 10, col, u > .2 ? 5 : 2, f); } }
+    if (f < 16) { const rr = [46, 98, 134, 152, 162, 170, 176, 180, 184, 188, 190, 192, 194, 196, 198, 200][f]; if (f < 10) sphere(g, x, y, rr, now, [.95, .8, .62, .5, .4, .3, .22, .15, .1, .06][f]); else circle(g, x, y, rr, AIR.b, 3, f); if (f < 11) stamp(g, x, y, [100, 210, 270, 290, 300, 306, 310, 312, 314, 316, 318][f], UP, f > 2); }
+    if (f < 6) rays(g, x, y, f, 44, 60, 190, q.seed + 3);
+    if (f < 7) { circle(g, x, y, 46 + f * 16, AIR.w, 0, 0); circle(g, x, y, 40 + f * 16, AIR.w, 0, 0); }
+    if (k < .55 && !(f > 5 && step % 3 === 0)) for (let i = 0; i < 9; i++) bolt(g, x, y, i / 9 * PI * 2 + rnd(i + step) * .6, 30 + f * 10, 90 + f * 20 + 40 * rnd(i + step + 5), i * 31 + step * 7, i % 2 ? AIR.w : '#fff3a8');
+    // a pillar of air thrown straight up
+    if (k > .16 && k < 1) { const w = 96 * (1 - (k - .16) / .84) * (step % 2 ? 1 : .86), top = 320 * min(1, (k - .16) * 8), was = g.globalAlpha; for (const [m, col, al] of [[1, AIR.b, .5], [.68, AIR.a, .75], [.34, AIR.w, 1]]) { g.globalAlpha = was * al; g.fillStyle = col; for (let j = 0; j < top; j += 4) { const half = w * m / 2 * (1 + .25 * sin(j / 17 - k * 40)); g.fillRect(ev(x - half), ev(y - j), ev(half * 2), 4); } } g.globalAlpha = was; for (let i = 0; i < 26; i++) dot(g, x + (rnd(i + 3) - .5) * w * 2.4, y - ((rnd(i + 9) * 300 + k * 700) % 300), i % 3 ? 2 : 4, AIR.w); }
+    // smaller blasts, one after another
+    SMALL.forEach(([dx, dy, late], i) => { const t = k - late; if (t < 0 || t > .5) return; const n = floor(t / .05), X = x + dx, Y = y + dy;
+      if (n < 6) { sphere(g, X, Y, [18, 34, 44, 50, 54, 56][n], now, [.9, .65, .45, .3, .2, .1][n]); circle(g, X, Y, [8, 18, 26, 32, 36, 38][n], AIR.w, 0, 0); }
+      if (n < 4) rays(g, X, Y, n, 14, 14, 56, q.seed + i);
+      circle(g, X, Y, 14 + 70 * (1 - (1 - t / .5) ** 2), t < .2 ? AIR.w : AIR.b, t > .25 ? 3 : 0, n);
+      puffs(g, X, Y + 14, n, 14, q.seed + i * 9, true); });
+    // splinters of air thrown far
+    for (let i = 0; i < 14; i++) { const u = (k - .06) / .8; if (u <= 0 || u >= 1) continue; const a = i / 14 * PI * 2 + .3, d = 50 + (170 + 40 * (i % 2)) * (1 - (1 - u) ** 2), X = x + cos(a) * d, Y = y + sin(a) * d * .7; for (let n = 0; n < (u < .6 ? 9 : 5); n++) dot(g, X - cos(a) * n * 5, Y - sin(a) * n * 3.5, n < 4 ? 4 : 2, n < 4 ? AIR.w : AIR.b); }
+    if (f < 18) puffs(g, q.tx, q.ty, f, 70, q.seed + 5, true);
+    if (k > .12) rocks(g, q.tx, q.ty, k * 1000, 34, q.seed + 21, 60);
+    if (k > .3) rocks(g, q.tx, q.ty, (k - .3) * 1000, 18, q.seed + 57, 90);
+    // what is left of the air, sinking
+    if (k > .5 && k < 1.7) for (let i = 0; i < 70; i++) { const a = rnd(i + 2) * PI * 2, d = rnd(i + 50) * R * 1.3, Y = y + sin(a) * d * .6 - 50 + (k - .5) * (30 + 40 * rnd(i)); if (k > 1.2 && (i + floor(now / 60)) % 2) continue; dot(g, q.tx + cos(a) * d, min(q.ty + sin(a) * d * .4, Y), i % 4 ? 2 : 4, i % 3 ? AIR.a : AIR.b); }
+  }
+  // the two frames of the blow itself: the world black with the paw white, then the other way round
+  function impact(g, now, W) {
+    for (const q of PEARLS) { const d = now - q.t0 - URSUS.fuse * 1000; if (d < 0 || d >= 130 || hypot(q.tx - W.player.x, q.ty - W.player.y) >= 420) continue;
+      const [cx, cy] = W.camera(), x = q.tx, y = q.ty - 28, black = d < 70, was = g.globalAlpha; g.globalAlpha = was * .92; g.fillStyle = black ? '#120614' : '#fff4fa'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+      const col = black ? '#ffffff' : '#4a1c48';
+      for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2 + rnd(i) * .1; for (let r = 70 + rnd(i + 4) * 50; r < 420; r += 4) dot(g, x + cos(a) * r, y + sin(a) * r, r > 200 ? 4 : 2, col); }
+      for (const [px, py, rx, ry] of PADS) { g.fillStyle = col; const X = x + py * 120, Y = y - px * 120; for (let j = -rx * 120; j <= rx * 120; j += 2) { const w = ry * 120 * Math.sqrt(max(0, 1 - (j / (rx * 120)) ** 2)); g.fillRect(ev(X - w), ev(Y + j), ev(w * 2), 2); } }
+    }
+  }
+  function ursus(p, m, now, me) {
+    let G = SHOCKS.get(p);
+    if (!G || G.m !== m || p.t < G.t - .1) SHOCKS.set(p, G = { m, t0: now - p.t * 1000, a: p.face, x: p.x, y: p.y, q: null });
+    G.t = p.t; G.seen = now; G.a = p.face;
+    if (p.t >= m.wu && !G.q) { const tx = me ? p.nkX : p.fk && p.fk[1], ty = me ? p.nkY : p.fk && p.fk[2]; if (tx || ty) PEARLS.push(G.q = { p, me, x: p.x, y: p.y, a: p.face, tx, ty, t0: now, seed: floor(now) % 83 }); }
+  }
+  // the world darkens while the paw holds its breath
+  function dim(g, now, W) {
+    let a = 0;
+    for (const q of PEARLS) { const k = (now - q.t0) / 1000; if (hypot(q.tx - W.player.x, q.ty - W.player.y) >= 420) continue; a = max(a, k < URSUS.fuse ? .42 * clamp((k - URSUS.drift + .2) / .3, 0, 1) : .42 * (1 - clamp((k - URSUS.fuse - .5) / .6, 0, 1))); }
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#1a0a1c'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+
+  // ================= the body: where the hands are, and when a blow lets go =================
+  const SEEN = new WeakMap(); // pirate -> the blow last answered
+  function body(ctx, p, s, o, fx, clip, now, S, W) {
+    const me = p === W.player, on = p.fruit === 'nikyu' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
+    if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuz') { stance(p, m, o, now, me); return false; }
+    if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyux') { rush(p, m, s, o, fx, now); return false; }
+    if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuc') { ursus(p, m, now, me); return false; }
+    if (!on || p.state !== 'attack' || !m || !(/^cast:nikyum/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
+    if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
+    const weapon = !/^cast:nikyum/.test(clip), big = weapon ? m.nk4 || (!me && m.c > 0 && m.c % 4 === 0) : clip === 'cast:nikyum4';
+    if (weapon && !big) return false;
+    const id = SEEN.get(p); if (id && id.m === m && p.t >= id.t) { id.t = p.t; return false; }
+    SEEN.set(p, { m, t: p.t });
+    const R = window.PX.paint(s, o), H = (window.CHUNK && window.CHUNK.last) || R.hand, f = o.dir === 3 ? -1 : 1, lift = (fx && fx.lift) || 0;
+    const at = (h) => [p.x + (h[0] - 24) * S * f, p.y + (h[1] - 61) * S - lift];
+    const r = at(H.r), l = at(H.l), from = clip === 'cast:nikyum2' ? l : clip === 'cast:nikyum4' ? [(r[0] + l[0]) / 2, (r[1] + l[1]) / 2] : r;
+    BURSTS.push({ p, x: from[0] + cos(p.face) * (big ? 14 : 8), y: from[1] + sin(p.face) * (big ? 10 : 6), a: p.face, big: !!big, t0: now, floor: p.y, seed: floor(now) % 97 });
+    return false;
+  }
+  function things(add, g, now, W) {
+    // the paw follows its enemy while it floats (a friend's comes over the network)
+    for (const q of PEARLS) { if ((now - q.t0) / 1000 > URSUS.drift) continue; const tx = q.me ? q.p.nkX : q.p.fk && q.p.fk[1], ty = q.me ? q.p.nkY : q.p.fk && q.p.fk[2]; if (tx || ty) { q.tx = tx; q.ty = ty; } }
+    for (const [p, G] of SHOCKS) { if (p.state !== 'attack' || now - G.seen > 200) { SHOCKS.delete(p); continue; } if (!G.q) add(p.y + (sin(G.a) > -.3 ? 50 : -1), () => charge(g, G, now)); }
+    for (let i = PEARLS.length - 1; i >= 0; i--) { const k = (now - PEARLS[i].t0) / 1000; if (k > URSUS.fuse + 1.8 || k < 0) PEARLS.splice(i, 1); }
+    for (const q of PEARLS) { const k = (now - q.t0) / 1000; if (k < URSUS.fuse) add(q.ty + 60, () => pearl(g, q, k, now)); else add(q.ty + 90, () => boom(g, q, k - URSUS.fuse, now)); }
+    for (let i = BURSTS.length - 1; i >= 0; i--) if (now - BURSTS[i].t0 > LIFE || now < BURSTS[i].t0) BURSTS.splice(i, 1);
+    for (const q of BURSTS) add(q.floor + (sin(q.a) > -.3 ? 64 : -1), () => burst(g, q, now));
+    // the palm's guard lasts while the gesture does
+    for (const [p, G] of GUARDS) { if (p.state !== 'attack' || now - G.seen > 200) { GUARDS.delete(p); continue; } if (!G.shot) add(p.y + (sin(p.face) > -.3 ? 40 : -1), () => guard(g, G, now)); }
+    for (let i = SHOTS.length - 1; i >= 0; i--) if (now - SHOTS[i].t0 > 700 || now < SHOTS[i].t0) SHOTS.splice(i, 1);
+    for (const q of SHOTS) add(q.floor + (sin(q.a) > -.3 ? 90 : -1), () => flight(g, q, now));
+    for (let i = CLASHES.length - 1; i >= 0; i--) if (now - CLASHES[i].t0 > 300 || now < CLASHES[i].t0) CLASHES.splice(i, 1);
+    for (const q of CLASHES) add(q.y + 200, () => clash(g, q, now));
+    for (const [p, R] of RUSHES) { if (p.state !== 'attack' || now - R.seen > 200) { if (R.q && R.q.t1 === 1e12) R.q.t1 = now; RUSHES.delete(p); continue; } if (!R.q) add(R.y - 1, () => wind(g, R, now)); }
+    for (let i = TRAILS.length - 1; i >= 0; i--) if (now - TRAILS[i].t0 > 1500 || now < TRAILS[i].t0) TRAILS.splice(i, 1);
+    for (const q of TRAILS) { stampMarks(q, now, W); for (const M of q.marks) add(M.e.y + 60, () => mark(g, M, now)); add(min(q.y, q.ty) - 6, () => trail(g, q, now)); add(max(q.y, q.ty) + 4, () => tail(g, q, now - q.t0, hypot(q.tx - q.x, q.ty - q.y), now)); for (const G of q.ghosts) add(G.y - 1, () => ghost(g, G, now)); add(q.ty - 2, () => arrive(g, q, now)); }
+  }
+
+  K.add({
+    id: 'nikyu',
+    fruit: {
+      name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility',
+      moves: [K.move('Repel', 'You raise a palm. A blow that meets it does nothing to you and goes back as a great paw of air. If nothing meets it, a paw of air flies ahead.', 'nikyuz', 190, [.2, .45, .4], 22, 60, 7, { parts: 'nikyurepel', short: 'Repel', icon: 'nikyu_repel', knock: 100, radius: 0 }),
+        K.move('Paw Launch', 'You push yourself off with your own paws and shoot forward through whoever is in the way, bursting the air where you arrive. Nothing can touch you in flight.', 'nikyux', 240, [.4, .28, .4], 30, 90, 11, { parts: 'nikyulaunch', short: 'Launch', icon: 'nikyu_launch', knock: 110, radius: 0 }),
+        K.move('Ursus Shock', 'A small paw of air leaves your palm and floats slowly to the enemy. Then it blows up over everything around.', 'nikyuc', 460, [.5, .2, .6], 45, 140, 20, { parts: 'nikyushock', short: 'Ursus', icon: 'nikyu_shock', knock: 140, radius: 0 })],
+      passive: 'Paw pads push off the ground itself: your dodge goes 15% further.', desc: 'A rose-coloured fruit that nothing seems able to rest on.',
+    },
+    icons: { nikyu_shock: ['s...s...s', '.s..s..s.', '..sssss..', '..sSSSs..', 'sssSSSsss', '..sSSSs..', '..sssss..', '.s..s..s.', 's...s...s'], nikyu_launch: ['.........', '.ss......', 's.s..sss.', '....sSSSs', 'ssssSSSSs', '....sSSSs', 's.s..sss.', '.ss......', '.........'], nikyu_repel: ['.ss.s.ss.', 'ss.sss.ss', '.........', '..sssss..', '.sSSSSSs.', 'sSSSSSSSs', 'sSSSSSSSs', '.sSSSSSs.', '..sssss..'], fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
+    casts, attack, veto, deal, hit, hurt, cast, tick, over: (g, now, W) => { impact(g, now, W); flash(g, now, W); }, under: (g, now, W) => dim(g, now, W), run: { 'cast:nikyuz': repel, 'cast:nikyux': launch, 'cast:nikyuc': shock }, world, pack: (p) => [p.nkC | 0, p.nkX | 0, p.nkY | 0], body, things,
+    style: 'Paw Strikes',
+    reset: (p) => { down(p); GUARDS.delete(p); RUSHES.delete(p); SHOCKS.delete(p); for (const L of [BOMBS, PEARLS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); for (const L of [BURSTS, SHOTS, TRAILS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); }, leave: () => { SHOCKS.clear(); PEARLS.length = 0; BOMBS.length = 0; GUARDS.clear(); RUSHES.clear(); TRAILS.length = 0; BURSTS.length = 0; SHOTS.length = 0; CLASHES.length = 0; },
+    _: { BURSTS, SHOTS, GUARDS, CLASHES, TRAILS, BOMBS, PEARLS },
+  });
+})();
