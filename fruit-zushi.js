@@ -125,6 +125,35 @@
     return { sx: .9, sy: 1.12 };
   }
 
+  // The two passives. Gravity's prey: whoever your gravity has hold of takes more. Rooted: stand your ground and you are harder to hurt and to shove
+  const PASSIVE = { prey: 1.12, held: ['zs_tug', 'zs_flat', 'zs_lift', 'zs_shoved', 'zs_drawn', 'zs_pinned', 'zs_heavy', 'zs_blasted'], after: .5, take: .9, poise: .7, push: .7 };
+  const rooted = (p) => (p.zsStill || 0) >= PASSIVE.after;
+  function deal(t, m) {
+    if (m.zx || !t.marks || !PASSIVE.held.some((k) => t.marks[k])) return 1; // Jigoku Tabi's own beats do not feed on themselves
+    t.zsPrey = performance.now(); return PASSIVE.prey;
+  }
+  const hurt = (e, dmg, poise, p) => (rooted(p) ? { dmg: dmg * PASSIVE.take, poise: poise * PASSIVE.poise } : undefined);
+  const stat = (k, p) => (k === 'push' && rooted(p) ? PASSIVE.push : 1);
+  // how long each gravity pirate has not moved (friends too: it is seen on them)
+  function root(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const still = p.fruit === 'zushi' && !p.away && !['dodge', 'dead', 'hurt', 'stagger'].includes(p.state) && hypot(p.x - (p.zsX ?? p.x), p.y - (p.zsY ?? p.y)) < 12 * dt;
+      p.zsStill = still ? (p.zsStill || 0) + dt : 0; p.zsX = p.x; p.zsY = p.y;
+    }
+  }
+  // rooted: a ring of weight closes on the feet, then grains of dust are held down round them
+  function anchor(g, p) {
+    const t = p.zsStill - PASSIVE.after, beat = round(t * 10);
+    if (t < .3) ring(g, p.x, p.y, 40 - 76 * t, 18 - 34 * t, t < .15 ? C.violet : C.pale, { w: 2, h: 1 });
+    ring(g, p.x, p.y, 17, 8, C.deep, { dash: 2, turn: t * .8, w: 2, h: 1 }); ring(g, p.x, p.y, 17, 8, C.violet, { dash: 5, turn: t * .8 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .4, u = (t * .9 + rnd(i)) % 1, x = p.x + cos(a) * 19, y = p.y + sin(a) * 9 - 16 * (1 - u * u); B(g, x, y, 1, u > .5 && (beat + i) % 2 ? 2 : 1, u > .7 ? C.pale : C.violet); }
+  }
+  // the bonus seen: two violet arrowheads driven down onto them
+  function prey(g, e, now) {
+    const u = (now - e.zsPrey) / 360; if (u >= 1) return;
+    for (let n = 0; n < 2; n++) { const y = e.y - 84 + 14 * min(1, u * 2.5) + n * 10; for (let i = -6; i <= 6; i++) { const x = e.x + i * 2 - 1, v = y - abs(i) * 2; B(g, x, v + 4, 1, 1, C.deep); B(g, x, v + 2, 1, 1, C.violet); B(g, x, v, 1, 1, abs(i) < 3 ? C.white : C.pale); } }
+  }
+
   function hit(t, m, ang, dmg, W) {
     if (m.zc) {
       if (t.def && (t.def.figure || t.def.king)) return; // the Admiral only takes the blow
@@ -739,7 +768,7 @@
   }
   function world(W, dt) {
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
-    press(W, dt); falling(W, dt);
+    root(W, dt); press(W, dt); falling(W, dt);
     for (const L of LAND) if (L.n === 9 && !L.boom && L.t >= M9.fall) { L.boom = 1; L.born = performance.now(); if (hypot(L.x - W.player.x, L.y - W.player.y) < 340) { W.noise(1, .3, 90); W.noise(.4, .22, 900); W.noise(.15, .2, 4000); W.tone(40, 1.3, 'sine', .28, -14); W.tone(90, .6, 'sawtooth', .09, -60); W.shake(12); W.noise(1.6, .16, 60); if (L.mine) W.freeze(.1); } }
     for (const L of LAND) if (L.n === 9 && !L.again && L.t >= M9.fall + .64) { L.again = 1; if (hypot(L.x - W.player.x, L.y - W.player.y) < 340) { W.noise(.6, .24, 140); W.noise(.3, .14, 2600); W.tone(46, .8, 'sine', .22, -20); W.shake(9); } } // the second burst
     for (const L of LAND) if (L.n === 9 && !L.boom && hypot(L.x - W.player.x, L.y - W.player.y) < 340) W.shake(1 + round(3 * L.t / M9.fall)); // the ground trembles more the nearer it is
@@ -752,6 +781,8 @@
   const under = (g, now, W) => {
     const up = W.enemies().filter((e) => e.alive && e.marks && e.marks.zs_lift), flats = W.enemies().some((e) => e.alive && e.marks && e.marks.zs_pinned);
     night(g, W, dusk(W));
+    const still = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'zushi' && rooted(p));
+    if (still.length) paint(g, (P) => { for (const p of still) anchor(P, p); });
     for (const L of LAND) if (L.n === 8 || L.boom) impact(g, W, L);
     if (LAND.length || up.length || flats) paint(g, (P) => {
       for (const L of LAND) { [dent, furrows, furrows, crater, hollow, trench, trench, abyss, hole][L.n - 1](P, L); if (L.n === 9 && !L.boom) { dread(P, L); mark9(P, L.x, L.y, L.t / M9.fall, M9.wu + L.t); } if (L.n === 8) { spires(P, L, 0); pillar(P, L, 0); hoops(P, L, 0); } if (L.n === 4) rubble(P, L); if (L.n === 5) updraft(P, L); }
@@ -759,12 +790,12 @@
       for (const e of up) { const q = liftAt(e, e.marks.zs_lift); if (q.u < .84) for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2 + q.t * 2; if (i % 4 !== 3) B(P, e.x + cos(a) * 15, e.y + sin(a) * 7, 1, 1, i % 4 ? C.violet : C.pale); } } // the ring of ground that has let go of them
     });
   };
-  const over = (g, now, W) => { if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
+  const over = (g, now, W) => { const pr = W.enemies().filter((e) => e.alive && now - (e.zsPrey || -1e9) < 360); if (pr.length) paint(g, (P) => { for (const e of pr) prey(P, e, now); }); if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
   const reset = () => { FIELDS.length = 0; METEORS.length = 0; }, leave = () => { LAND.length = 0; reset(); };
 
   K.add({
     id: 'zushi',
-    fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Your blows carry weight.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.', off: true,
+    fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Whoever your gravity holds takes 12% more from you. Stand still and you are rooted: 10% less damage, harder to stagger and to push.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.', off: true,
       // Z, X and C come one at a time
       moves: [K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi', knock: 1 }),
         K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi', knock: 1 }),
@@ -799,6 +830,6 @@
     },
     status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut }, zs_pinned: { hold: true, max: 2, slow: .45, shape: pinned, draw: held }, zs_heavy: { slow: .45, shape: heavied, draw: weighed }, zs_blasted: { hold: true, max: 2, slow: .5, shape: blasted, tick: slid(1) } },
     run: { 'cast:zs_z': blade, 'cast:zs_zp': blade, 'cast:zs_x': tabi, 'cast:zs_c': meteor }, cast: () => true, sound: () => true,
-    attack, hit, world, under, over, reset, leave, style: 'Gravity', icons: { fruit_zushi: window.PX && window.PX.ICONS.fruit },
+    attack, hit, deal, hurt, stat, world, under, over, reset, leave, style: 'Gravity', icons: { fruit_zushi: window.PX && window.PX.ICONS.fruit },
   });
 })();
