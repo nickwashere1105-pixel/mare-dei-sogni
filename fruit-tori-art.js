@@ -55,15 +55,17 @@ window.TORIART = (() => {
   // ---------- a wing that is an arm ----------
   // it grows from the shoulder (x, y). side = which way it opens (1 right, -1 left) · up = how high the arm is lifted (radians) · open 0..1 · k = its size · far = the one behind the body
   // span = how long the arm is, fan = how long its feathers are, sweep = how late along the hand they turn outward
-  function wing(S, x, y, side, up, open, k, far = 0, wave = 0, span = 1, fan = 1, sweep = 1.35) {
+  // flex = a wing that bends: elbow and hand = where the outer two parts have got to (they come after the shoulder), drag = how hard the air pulls the feathers back
+  function wing(S, x, y, side, up, open, k, far = 0, wave = 0, span = 1, fan = 1, sweep = 1.35, flex = null) {
+    const elbow = flex ? flex.elbow : up, hand = flex ? flex.hand : up, drag = flex ? flex.drag : 0;
     const o = max(.12, min(1, open)), at = (p) => [x + p[0] * side, y + p[1]], ang = (a) => (side > 0 ? a : PI - a);
-    const a1 = k * span, U = [cos(up) * 11 * a1, -sin(up) * 11 * a1], W = [U[0] + cos(up + .45 * o) * 14 * a1, U[1] - sin(up + .45 * o) * 14 * a1], tipUp = up - .1, H = [W[0] + cos(tipUp) * 11 * a1, W[1] - sin(tipUp) * 11 * a1];
+    const a1 = k * span, U = [cos(up) * 11 * a1, -sin(up) * 11 * a1], W = [U[0] + cos(elbow + .45 * o) * 14 * a1, U[1] - sin(elbow + .45 * o) * 14 * a1], tipUp = hand - .1, H = [W[0] + cos(tipUp) * 11 * a1, W[1] - sin(tipUp) * 11 * a1];
     const P = far ? [C.deep, C.blue, C.cyan] : [C.blue, C.cyan, C.light], Q = far ? [C.blue, C.cyan, C.blue] : [C.cyan, C.light, C.white], G = far ? [C.goldD, C.gold] : [C.gold, C.goldL];
-    const hang = 1.28 - up * .42 + (1 - o) * .5; // the way the long feathers hang
+    const hang = 1.28 - hand * .42 + (1 - o) * .5 + drag * .5; // the way the long feathers hang
     const put = (base, a, len, wid, tones, bend) => { const b = at(base); feather(S, b[0], b[1], ang(a), len * k * fan, wid * k, tones, bend * side); };
     // the long ones of the hand, the outermost along the arm's own line
-    for (let i = 7; i >= 0; i--) { const t = i / 7, a = lerp(hang - .15, -tipUp + .06, t ** sweep * o); put(mix(W, H, t), a + sin(wave * 6 + i) * .04, (17 + 13 * sin(min(1, t * .82 + .12) * PI)) * (.55 + .45 * o), 6.4, [P[0], P[1], i % 2 ? Q[0] : P[1]], -.07); }
-    for (let i = 0; i < 7; i++) { const t = i / 6; put(mix(U, W, t), hang + .28 - t * .3 + sin(wave * 5 + i * 1.7) * .05, (13 + 6 * t) * (.6 + .4 * o), 6, [i % 2 ? P[0] : P[1], i % 2 ? P[1] : P[2], Q[0]], -.06); }
+    for (let i = 7; i >= 0; i--) { const t = i / 7, a = lerp(hang - .15, -tipUp + .06, t ** sweep * o); put(mix(W, H, t), a + sin(wave * 6 + i) * .04 + drag * (.35 + .65 * t) + (flex ? sin(wave * 9 - i * .8) * .09 : 0), (17 + 13 * sin(min(1, t * .82 + .12) * PI)) * (.55 + .45 * o), 6.4, [P[0], P[1], i % 2 ? Q[0] : P[1]], -.07); }
+    for (let i = 0; i < 7; i++) { const t = i / 6; put(mix(U, W, t), hang + .28 - t * .3 + sin(wave * 5 + i * 1.7) * .05 + drag * .4 + (flex ? sin(wave * 9 + i * .8) * .07 : 0), (13 + 6 * t) * (.6 + .4 * o), 6, [i % 2 ? P[0] : P[1], i % 2 ? P[1] : P[2], Q[0]], -.06); }
     for (let i = 0; i < 3; i++) put(mix([0, 0], U, i / 2), hang + .55 - i * .12, 7 + i * 3, 5.5, [P[1], P[2], 0], -.05);
     // the short ones over them: cyan, then gold, as on the bird itself
     for (let i = 0; i < 9; i++) { const t = i / 8, base = t < .6 ? mix(U, W, t / .6) : mix(W, H, (t - .6) / .4); put(base, hang - .05 - t * t * (hang + tipUp - .2) * .75, 11 - abs(t - .55) * 6, 4.6, [Q[0], Q[1], 0], -.04); }
@@ -75,7 +77,7 @@ window.TORIART = (() => {
 
   // ---------- the leg of the bird, from the knee down ----------
   // knee -> ankle (the foot's root). a = the way the foot points · open = how wide the toes are · k = size
-  function leg(S, kx, ky, ax, ay, a, open, k, far = 0) {
+  function leg(S, kx, ky, ax, ay, a, open, k, far = 0, toes = .72) { // toes = how big the foot is against the shank
     const gold = far ? C.goldD : C.gold, lite = far ? C.gold : C.goldL, mid = [lerp(kx, ax, .5), lerp(ky, ay, .5)];
     const toe = (turn, len, thick) => {
       const b = a + turn * open, b2 = b + .5 * (turn < 0 ? -1 : 1) * (abs(turn) > 2 ? -1 : .7);
@@ -83,11 +85,11 @@ window.TORIART = (() => {
       S.hair(c1, tip, C.claw); S.band([e, c1, tip], [2.8 * k, 2 * k, .6], C.horn, C.claw);
       S.band([[ax, ay], j, e], [thick * k, thick * k * .85, thick * k * .65], gold, C.goldD); S.hair([ax, ay], j, lite); S.disc(j[0], j[1], thick * k * .42, thick * k * .42, lite);
     };
-    const whole_k = k; k = whole_k * .72; toe(2.75, 5.5, 3.6); k = whole_k;
+    const whole_k = k; k = whole_k * toes; toe(2.75, 5.5, 3.6); k = whole_k;
     S.band([[kx, ky], mid, [ax, ay]], [5 * k, 3.6 * k, 4.2 * k], gold, C.goldD);
     for (let i = 1; i < 6; i++) { const t = i / 6, x = lerp(kx, ax, t), y = lerp(ky, ay, t), d = hypot(ax - kx, ay - ky) || 1, nx = -(ay - ky) / d, ny = (ax - kx) / d; S.hair([x + nx * k * 1.4, y + ny * k * 1.4], [x - nx * k * .2, y - ny * k * .2], i % 2 ? lite : C.goldD); }
-    k = whole_k * .72; toe(-1, 7.5, 3.8); toe(1, 7.5, 3.8); toe(0, 9, 4.2); k = whole_k;
-    S.disc(ax, ay, 2.6 * k, 2.4 * k, gold); S.disc(ax - k * .6, ay - k * .6, 1.2 * k, 1.1 * k, lite);
+    k = whole_k * toes; toe(-1, 7.5, 3.8); toe(1, 7.5, 3.8); toe(0, 9, 4.2); k = whole_k;
+    const t = toes / .72; S.disc(ax, ay, 2.6 * k * t, 2.4 * k * t, gold); S.disc(ax - k * .6 * t, ay - k * .6 * t, 1.2 * k * t, 1.1 * k * t, lite);
     // the trousers end in a ruff of blue fire
     const down = atan2(ay - ky, ax - kx);
     for (let i = -2; i <= 2; i++) feather(S, kx - cos(down) * 2 * k + i * 1.2 * k, ky - sin(down) * 2 * k, down + i * .4, (5 - abs(i)) * k, 3.4 * k, [i % 2 ? C.blue : C.cyan, C.light, 0]);
