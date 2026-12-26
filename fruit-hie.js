@@ -150,7 +150,7 @@
   const side = (a) => (Math.cos(a) < -.7 ? -1 : 1); // looking left, the same picture as looking right, mirrored
   const post = (x, y, a, i) => { const c = Math.cos(a), sn = Math.sin(a), off = (i - 1) * 15 * side(a); return { x: x - c * 14 - sn * off, y: y - sn * 14 + c * off, h: [62, 52, 46][i] + (sn < -.7 ? 12 : 0) }; };
   // one great spear of faceted ice, pointing along (dx, dy) on the screen, its middle at (x, y). grow 0..1 = how far it has formed, from the tail to the point
-  const TAIL = -26, TIP = 28;
+  const TAIL = -53, TIP = 28; // a long shaft behind the head (Nick)
   function spear(g, x, y, dx, dy, grow, seed, cut = 99) {
     const l = Math.hypot(dx, dy) || 1, c = dx / l, sn = dy / l, up = c < 0 ? -1 : 1, cells = new Map(), now = performance.now();
     const at = (u, v) => [even(x + c * u - sn * v * up), even(y + sn * u + c * v * up)], put = (u, v, col) => { const [X, Y] = at(u, v); cells.set(X + ',' + Y, [X, Y, col]); };
@@ -212,8 +212,8 @@
     if (q.wait > 0) return spear(g, q.x, q.y - q.h, Math.cos(q.a), Math.sin(q.a), 1, q.i);
     if (q.stuck) return spear(g, q.x - Math.cos(q.a) * 14, q.y - 14, Math.cos(q.a) * .6, .8, 1, q.i, 12);
     const cs = Math.cos(q.a), sn = Math.sin(q.a), now = performance.now();
-    q.trail.forEach(([tx, ty], n) => { const h = rnd(n * 7.7 + q.i + Math.floor(now / 60)); puff(g, tx - cs * 16 + (h - .5) * 8, ty - sn * 16 + (rnd(h * 91) - .5) * 8, 16 - n, .55 - n * .055); dot(g, n % 2 ? C.w : C.a, tx - cs * 22 + (h - .5) * 18, ty - sn * 22 + (rnd(h * 37) - .5) * 18 + n, n < 3 ? 4 : 2, 2); });
-    for (const side of [-1, 1]) for (let d = 30; d < Math.min(56, q.gone + 8); d += 2) dot(g, d < 40 ? C.w : C.a, q.x - cs * d - sn * side * 8, q.y - q.h - sn * d + cs * side * 8); // two lines of cold air
+    q.trail.forEach(([tx, ty], n) => { const h = rnd(n * 7.7 + q.i + Math.floor(now / 60)); puff(g, tx - cs * 34 + (h - .5) * 8, ty - sn * 34 + (rnd(h * 91) - .5) * 8, 16 - n, .55 - n * .055); dot(g, n % 2 ? C.w : C.a, tx - cs * 46 + (h - .5) * 18, ty - sn * 46 + (rnd(h * 37) - .5) * 18 + n, n < 3 ? 4 : 2, 2); });
+    for (const side of [-1, 1]) for (let d = 56; d < Math.min(84, q.gone + 34); d += 2) dot(g, d < 66 ? C.w : C.a, q.x - cs * d - sn * side * 8, q.y - q.h - sn * d + cs * side * 8); // two lines of cold air
     spear(g, q.x, q.y - q.h, cs * Z.speed, sn * Z.speed + (q.gone > Z.far - 50 ? 150 : q.gone < 60 ? (q.h0 - 18) * 3 : 0), 1, q.i);
   }
   // ice that bursts out of the ground around the feet, stands, and breaks
