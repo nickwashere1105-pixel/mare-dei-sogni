@@ -259,19 +259,8 @@
   }
 
   // --- C: the grand one (Nick: a huge black hole). Night falls, the whole screen runs into it, the ground is torn up, it shrinks to a point and gives everything back ---
-  const NOVAS = [], GONE_C = 1.3, UP = 62, BIG = 78; // how high it hangs over the spot, and how wide it grows
+  const NOVAS = [], GONE_C = 1.3, UP = 70, BIG = 108; // how high it hangs over the spot, and how wide it grows
   const swellC = (t) => { const k = clamp(t / 1.05, 0, 1), squeeze = clamp((t - N.pull + .22) / .2, 0, 1); return (6 + BIG * (1 - (1 - k) ** 3) + sin(t * 34) * 2.5 * k) * (1 - .93 * squeeze * squeeze); };
-  // the disk of matter round it, seen at a slant: bands of colour that race, the hottest inside. front = the half that passes before the hole
-  function disk(g, x, y, r, t, front) {
-    for (let band = 0; band < 9; band++) {
-      const R = r * (1.22 + band * .11), c = band < 1 ? '#ffffff' : band < 3 ? EDGE[2] : band < 6 ? EDGE[1] : band < 8 ? EDGE[0] : BLACK, n = round(R * 2.2), turn = t * (7 - band * .55);
-      for (let i = 0; i < n; i++) { const a = i / n * PI * 2; if ((sin(a) > 0) !== front) continue; const gap = (i * 7 + band * 13 + round(turn * n / 6.28)) % 23; if (gap < (band > 5 ? 11 : 4)) continue; const X = x + cos(a) * R, Y = y + sin(a) * R * .3 + cos(a) * R * .1; B(g, X, Y, 2, band < 6 ? 2 : 1, c); }
-    }
-  }
-  // light bent round it: thin bright rings, the upper one standing higher
-  function lens(g, x, y, r, t) {
-    for (const [k, c, lift, w] of [[1.06, '#ffffff', 0, 1], [1.12, EDGE[2], 0, 2], [1.3, EDGE[1], 1, 1], [1.48, EDGE[0], 1, 1]]) { const R = r * k, n = round(R * 3); for (let i = 0; i < n; i++) { const a = i / n * PI * 2; if (lift && sin(a) > -.1) continue; if (k > 1.2 && (i + round(t * 60)) % 9 < 3) continue; B(g, x + cos(a) * R, y + sin(a) * R, w, 1, c); } }
-  }
   // the whole sky falls into it: long streaks from the edges of the screen
   function sky(g, x, y, t) {
     for (let i = 0; i < 90; i++) { const u = (t * (.7 + rnd(i) * .8) + rnd(i + 2)) % 1, a = i * 2.4 + u * 1.3, d = 420 * (1 - u * u) + 20, len = 4 + u * 30; for (let k = 0; k < len; k += 3) { const R = d + k, A = a - k * .004; B(g, x + cos(A) * R, y + sin(A) * R * .7, u > .6 ? 2 : 1, 1, k < 6 ? (i % 4 ? EDGE[2] : '#ffffff') : i % 3 ? EDGE[1] : BLACK); } }
@@ -287,8 +276,7 @@
     const t = f.t;
     if (t < N.pull) {
       const k = sin(min(1, t / .35) * PI / 2), rx = N.rx * k, ry = N.ry * k; if (rx < 8) return;
-      halo(g, f.x, f.y, rx * .8, rx, N.ry / N.rx); lake(g, f.x, f.y, rx * .5, ry * .5); spiral(g, f.x, f.y, 14, rx * 1.3, 30, t * 1.3, N.ry / N.rx);
-      for (let j = 0; j < 4; j++) { const u = 1 - (t * 1.7 + j / 4) % 1; for (let i = 0; i < 120; i++) { if (i % 3 === 2) continue; const a = i / 120 * PI * 2 + t * 2; B(g, f.x + cos(a) * rx * 1.4 * u, f.y + sin(a) * ry * 1.4 * u, u < .5 ? 2 : 1, 1, u < .3 ? EDGE[2] : u < .65 ? EDGE[1] : EDGE[0]); } }
+      lake(g, f.x, f.y, rx * .5, ry * .5); spiral(g, f.x, f.y, 14, rx * 1.3, 30, t * 1.3, N.ry / N.rx);
       cracks(g, { x: f.x, y: f.y, t });
     } else if (t < N.pull + .7) { cracks(g, { x: f.x, y: f.y, t: X.shut + .1 + (t - N.pull) * .7 }); }
   }
@@ -296,10 +284,8 @@
     const t = f.t, x = f.x, y = f.y - UP; if (t >= N.pull) return;
     const r = round(swellC(t) / 2) * 2, beat = round(t * 16), calm = t < N.pull - .22;
     sky(g, x, y, t);
-    halo(g, x, y, r + 6, r + 26);
-    disk(g, x, y, r, t, false);
     disc(g, x, y, r + 6, EDGE[0]); disc(g, x, y, r + 4, EDGE[1]); disc(g, x, y, r + 2, EDGE[2]); disc(g, x, y, r);
-    lens(g, x, y, r, t); disk(g, x, y, r, t, true); shine(g, x, y, r + 3, r + 3, t);
+    shine(g, x, y, r + 3, r + 3, t);
     slabs(g, f, x, y, r);
     for (let i = 0; i < 7; i++) { const a = rnd(beat * 7 + i) * PI * 2, R = r * 1.5 + 50 * rnd(beat + i); bolt(g, x + cos(a) * r, y + sin(a) * r, x + cos(a) * R, y + sin(a) * R * .85, beat * 13 + i); }
     for (let i = 0; i < f.fed; i++) { const u = clamp(t / .8 - i * .1, 0, 1), a = i * PI * 2 / f.fed + t * 8, R = 90 * (1 - u); if (u < 1) dot(g, x + cos(a) * R, y + sin(a) * R * .6); }
