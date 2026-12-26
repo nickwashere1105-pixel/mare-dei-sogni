@@ -1,9 +1,9 @@
-# Abyss Abyss Fruit (our own darkness fruit)
+# Yami Yami no Mi (id `abyss`)
 
 **Files:** `fruit-abyss.js`, `tools/test_abyss.js`. Number 19 in `fruits.js`.
 **State:** basic attack approved by Nick; Z (Void Grip) approved; X (Event Horizon) approved; C (Supernova) approved; passives built. Finished; drops in the normal game like the other fruits (Nick, 2026-12-26).
 
-Its own name, look and move names (not a copy of any published fruit). Black with the feel of a black hole, a purple shine round its edge, everything running inward (Nick).
+Called the Yami Yami no Mi (Nick); its look and move names are our own. Black with the feel of a black hole, a purple shine round its edge, everything running inward (Nick).
 
 ## Plan (approved by Nick 2026-12-26)
 - M1: two dark-wrapped blows, a shadow lash, a burst from the ground. Bare-handed or with any weapon.

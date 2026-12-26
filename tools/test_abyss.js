@@ -1,4 +1,4 @@
-// node tools/test_abyss.js [online] — the Abyss Abyss Fruit in a headless browser, on a clock that only moves when this script says so
+// node tools/test_abyss.js [online] — the Yami Yami no Mi (id abyss) in a headless browser, on a clock that only moves when this script says so
 //   online   two browsers in one room: a friend's dark on the host. Also needs the npm package `peer`: PEER_DIR=/path/with/node_modules
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
