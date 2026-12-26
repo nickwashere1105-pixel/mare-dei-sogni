@@ -193,7 +193,7 @@
   // ================= what each pirate is wearing =================
   const MEM = new Map(), STAY = 1500, BUILD = 200, FALL = 420; // ms: how long the scrap stays after the last blow, how long it takes to come together and to fall apart
   // the scraps hover behind the pirate in a slow turning ring: a plate, a cog, a pipe, a bracket, a nut
-  const RING = [0, 2, 3, 5, 6], ORBIT = { r: 24, turn: 2600 };
+  const RING = [0, 2, 3, 5, 6], ORBIT = { r: 16, turn: 2600 };
   const WORN = new Map();
   function wearing(p, o, fx, now, me) {
     const n = p.fruit === 'jiki' && p.state !== 'dead' ? (me ? p.jikiN | 0 : (p.fk && p.fk[0]) | 0) : 0;
