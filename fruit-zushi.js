@@ -676,6 +676,46 @@
     for (let j = 0; j < 11; j++) { const a = j * .571 + L.sd, l = .8 + rnd(j + L.sd) * .6; let lx = L.x, ly = L.y; for (let n = 1; n <= 9; n++) { const u = n / 9 * l, X = L.x + cos(a) * M9.rx * 1.15 * u + (rnd(j * 9 + n) - .5) * 10, Y = L.y + sin(a) * M9.ry * 1.15 * u + (rnd(j * 5 + n) - .5) * 6; for (let q = 0; q < 4; q++) { const cx = lx + (X - lx) * q / 4, cy = ly + (Y - ly) * q / 4; B(g, cx, cy, n < 5 ? 2 : 1, 1, C.rockD); if (t < 1.3 && n < 6) B(g, cx, cy + 2, 1, 1, t < .5 ? FIRE[(n + round(t * 20)) % 3] : C.violet); } lx = X; ly = Y; } }
     if (t < 1.5) { const beat = round(L.t * 14); for (let i = 0; i < 4; i++) { const a = rnd(beat + i * 7) * PI * 2, b = a + .4 + rnd(beat + i) * .5; bolt(g, L.x + cos(a) * M9.rx * .8, L.y + sin(a) * M9.ry * .8, L.x + cos(b) * M9.rx, L.y + sin(b) * M9.ry - 10 - 26 * rnd(beat + i + 4), beat * 13 + i); } }
   }
+  // a mass of billows drawn as one cloud: every edge first, then every body, then the light on top and the fire underneath,
+  // so the circles melt into one lumpy shape instead of a heap of balls
+  function mass(g, L, list) {
+    const l = list.filter((p) => p[2] >= 3);
+    for (const [x, y, R] of l) disc(g, x, y, R + 2, '#1c0e38');
+    for (const [x, y, R, hot] of l) { if (hot > 0) { disc(g, x, y + 1, R, FIRE[3]); disc(g, x, y, R - 1, FIRE[2]); disc(g, x, y - 5 * hot, R - 2, SMOKE[0]); } else disc(g, x, y, R, SMOKE[0]); }
+    for (const [x, y, R] of l) disc(g, x - R * .12, y - R * .24, R * .74, SMOKE[1]);
+    for (const [x, y, R] of l) { disc(g, x - R * .28, y - R * .48, R * .36, SMOKE[2]); disc(g, x + R * .1, y - R * .56, R * .2, SMOKE[2]); }
+    // curls on the billows, so the whole thing is seen to roll
+    for (let i = 0; i < l.length; i += 2) { const [x, y, R] = l[i]; if (R > 7) for (let j = 0; j < 9; j++) { const a = L.t * 5 + i + j * .34; B(g, x + cos(a) * R * .56, y + sin(a) * R * .46, 2, 1, j > 5 ? '#c4a8ea' : SMOKE[2]); } }
+  }
+  // the cloud that stays: a surge along the ground, a twisting stem, a head that rolls over on itself, rings, lightning, stars caught in it
+  function cloud(g, L, t) {
+    const u = clamp((t - .22) / 2.1, 0, 1), H = 46 + 150 * (1 - (1 - min(1, u * 1.5)) ** 2) + 22 * u, thin = clamp((u - .62) / .38, 0, 1), k = 1 - thin * .55, beat = round(L.t * 20), hot = clamp(1.2 - u * 1.9, 0, 1), top = L.y - H;
+    if (k <= 0) return;
+    g.save(); g.globalAlpha = 1 - thin * .75;
+    // the surge: billows rolling outward along the ground
+    const out = 26 + 92 * (1 - (1 - u) ** 2);
+    const surge = (front) => { const l = []; for (let i = 0; i < 34; i++) { const a = i / 34 * PI * 2 + L.sd; if ((sin(a) > 0) !== front) continue; const far = out * (.82 + .36 * rnd(i + 4)); l.push([L.x + cos(a) * far, L.y + sin(a) * far * .5 - thin * 30 * rnd(i) - 9 * rnd(i + 6) * u, (5 + 17 * rnd(i + 2) ** 2 + 2 * sin(t * 9 + i)) * k * min(1, u * 5), i % 3 ? 0 : hot]); } l.sort((p, q) => p[1] - q[1]); mass(g, L, l); };
+    // rings of pressed air round the stem
+    const hoop = (front) => { for (let n = 0; n < 2; n++) { const v = (t * .55 + n * .5) % 1, r = 20 + 40 * sin(v * PI); if (thin < .5) ring(g, L.x, L.y - H * (.18 + .55 * v), r, r * .3, n ? C.pale : C.violet, { ...(front ? { front: 1 } : { back: 1 }), w: 2, h: 1, dash: 5, turn: t * 4 }); } };
+    surge(false); hoop(false);
+    // the stem: two strands of billows winding round each other on the way up
+    const stem = [];
+    for (let i = 0; i < 26; i++) { const v = ((i / 26 + t * .5) % 1), a = v * 9 + t * 5 + (i & 1) * PI, w = 5 + 14 * (1 - v) ** 2 + 6 * v * v; if (v * H < 4) continue; stem.push([L.x + cos(a) * w * .7, L.y - v * H * .94, (8 + 8 * (1 - v) + 9 * rnd(i) * (i % 3 ? .5 : 1)) * k, i % 4 === 0 ? hot : 0]); }
+    stem.sort((p, q) => q[1] - p[1]); mass(g, L, stem);
+    hoop(true);
+    // the head: a dome, and under it a ring of billows that rolls from the middle out and under
+    const W = (34 + 52 * (1 - (1 - u) ** 2)), grow = min(1, .35 + u * 4), head = [];
+    for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2 + t * .7, roll = t * 4 + i * 1.3; head.push([L.x + cos(a) * (W + cos(roll) * 8), top + sin(a) * W * .26 + sin(roll) * 8 - thin * 40 * rnd(i), (19 + 9 * rnd(i + 5)) * k * grow, i % 2 ? hot : hot * .4]); }
+    for (let i = 0; i < 9; i++) head.push([L.x + (i - 4) * W * .2 + sin(t * 5 + i) * 4, top - 8 - 24 * (1 - abs(i - 4) / 4) - thin * 30 * rnd(i + 9), (21 + 11 * rnd(i + 8)) * k * grow, 0]);
+    head.sort((p, q) => p[1] - q[1]); mass(g, L, head);
+    surge(true);
+    // lightning inside it, purple and white
+    if (thin < .6) for (let i = 0; i < 3; i++) if ((beat + i * 2) % 5 < 2) { const sd = beat * 7 + i * 31, x = L.x + (rnd(sd) - .5) * W * 1.7, y = top + (rnd(sd + 1) - .5) * 34; bolt(g, x, y, x + (rnd(sd + 2) - .5) * 60, y + 12 + 40 * rnd(sd + 3), sd); }
+    // stars it dragged down with it, climbing in a spiral
+    for (let i = 0; i < 30; i++) { const v = (rnd(i) + t * (.25 + .3 * rnd(i + 1))) % 1, a = i * 1.7 + t * (2 + 2 * rnd(i + 2)), r = 14 + (W + 18) * v * v; if ((beat + i) % 4 === 0) continue; const x = L.x + cos(a) * r, y = L.y - v * (H + 30) + sin(a) * r * .24; if (i % 6 === 0 && thin < .7) { B(g, x - 2, y, 3, 1, C.pale); B(g, x, y - 2, 1, 3, C.pale); B(g, x, y, 1, 1, C.white); } else B(g, x, y, 1, 1, i % 3 ? C.violet : i % 2 ? C.white : FIRE[3]); }
+    g.restore();
+  }
+
   // the explosion
   function blast(g, L) {
     const t = L.t - M9.fall; if (t < 0) return; const beat = round(L.t * 30);
@@ -689,12 +729,7 @@
         disc(g, L.x, L.y - R * s * .3, round(R * s * .55), col, hollow > .5);
       }
     }
-    // smoke: a tall head of it climbs out of the hole
-    if (t > .25 && t < 1.9) {
-      const u = (t - .25) / 1.65, H = 40 + 190 * (1 - (1 - u) ** 2), thin = u > .6;
-      for (let i = 0; i < 9; i++) { const v = i / 9; disc(g, L.x + (rnd(i) - .5) * 18, L.y - H * v, round(15 + 10 * rnd(i + 3)) * (thin ? .7 : 1), SMOKE[i % 2], thin); }
-      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + u, r = 40 + 44 * u; disc(g, L.x + cos(a) * r, L.y - H + sin(a) * r * .4, round((24 - 12 * u) * (.8 + .4 * rnd(i))), SMOKE[1 + (sin(a) < 0 ? 1 : -1)], thin); }
-    }
+    if (t > .22) cloud(g, L, t);
     if (t < .2) star(g, L.x, L.y - 12, 130 * (1 - t * 3.4));
     // the nova: lines of light thrown to the edges of the world
     if (t < .55) for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2 + rnd(i) * .2, u = t / .55, d0 = 40 + 320 * (1 - (1 - u) ** 2), len = (40 + 70 * rnd(i + 2)) * (1 - u); for (let d = d0; d < d0 + len; d += 4) B(g, L.x + cos(a) * d, L.y + sin(a) * d * .62, d - d0 < len * .35 ? 2 : 1, 1, d - d0 < len * .35 ? C.white : i % 2 ? C.violet : FIRE[3]); }
