@@ -38,6 +38,11 @@
   casts.hie_iceage = [[0, {}], [.4, { r: [2, -10], l: [3, -10], lean: -3, wide: 3 }], [.8, { r: [1, -12], l: [2, -12], lean: -4, hop: 4, wide: 4 }], [1, { r: [6, -6], l: [5, -6], crouch: 2, wide: 4, hop: 0 }], [1.2, { r: [9, 11], l: [6, 11], lean: 6, crouch: 6, wide: 6 }], [2.4, { r: [9, 11], l: [6, 11], lean: 5, crouch: 6, wide: 6 }], [2.7, { r: [6, 7], l: [5, 7], lean: 2, crouch: 3, wide: 3 }], [3, {}]];
   const iceAge = K.move('Ice Age', 'The ground freezes all round you, far and wide. Every enemy it reaches is frozen. Captains break out sooner, and a boss only loses its guard.', 'hie_iceage', 360, [.7, .25, .6], 45, 120, 21, { short: 'Ice Age' });
 
+// Passives: the sea freezes under your feet, so you can walk on it. Enemies who come close are chilled and move 15% slower
+  const NEAR = { reach: 40, slow: .85 };
+  // is there water at this spot of this place? (never outside the map)
+  const water = (x, y, W) => { const P = W.place(), L = window.PLACES; return !!P && L.cell(P, x, y) >= 0 && x > L.TS && y > L.TS && x < (P.w - 1) * L.TS && y < (P.h - 1) * L.TS && !!L.tile(P, x, y).water; };
+
   // ================= pictures: chunky pixels (2x2), own colours =================
   const C = { k: '#1f4a86', w: '#f6ffff', a: '#aef2e2', t: '#4fc0b4', v: '#3b5f93' };
   // k is the outline of the ice: dark blue, not the black of the pirate (Nick)
@@ -555,6 +560,48 @@
     for (const [X, Y, col] of cells.values()) dot(g, col, X, Y);
   }
 
+// ---------- the passives ----------
+  const FLOES = [], STEP = new Map(); // ice on the sea where somebody with this fruit has walked · where each of them last left some
+  // a floe: a ragged slab of ice with a thick edge in the water, cracks across it and broken bits round it
+  function floeArt(seed) {
+    return art('floe' + seed, 76, 46, (g) => {
+      const cells = new Set(); for (let y = 2; y < 40; y += 2) for (let x = 2; x < 74; x += 2) { const a = Math.atan2((y - 20) / 14, (x - 38) / 28), jag = rnd(seed * 31 + Math.floor((a + 3.15) * 2.6)); if (Math.hypot((x - 38) / 28, (y - 20) / 14) < .82 + jag * .36) cells.add(x + ',' + y); }
+      const put = (c, x, y, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, has = (x, y) => cells.has(x + ',' + y);
+      for (const key of cells) { const [x, y] = key.split(',').map(Number); if (!has(x, y + 2)) { put('#3b8fd0', x, y + 2); put(C.k, x, y + 4); } } // the side that shows above the water
+      for (const key of cells) { const [x, y] = key.split(',').map(Number), edge = !has(x + 2, y) || !has(x - 2, y) || !has(x, y - 2); put(edge ? C.k : !has(x, y - 4) || !has(x - 4, y) ? C.w : !has(x, y + 4) ? C.a : rnd(seed + x * 1.3 + y * 5.1) > .9 ? C.w : rnd(seed + Math.floor((x + y) / 14)) > .5 ? '#d6fbf4' : '#aee4f4', x, y); }
+      for (let n = 0; n < 3; n++) { let x = 20 + rnd(seed + n) * 36, y = 10 + rnd(seed * 3 + n) * 18; for (let i = 0; i < 12; i++) { x += rnd(seed * 7 + n * 13 + i) * 5 - 1; y += rnd(seed * 5 + n * 11 + i) * 4 - 2; if (!has(even(x), even(y) + 2)) break; put('#62b4e6', even(x), even(y)); put(C.w, even(x), even(y) - 2); } }
+      for (let n = 0; n < 7; n++) { const x = even(4 + rnd(seed * 11 + n) * 66), y = even(4 + rnd(seed * 17 + n) * 36); if (!has(x, y)) { put(C.k, x, y + 2, 4, 2); put(C.w, x, y, 4, 2); } }
+    });
+  }
+  function passives(W, dt) {
+    const now = performance.now();
+    for (let i = FLOES.length - 1; i >= 0; i--) if (now - FLOES[i].seen > 1600) FLOES.splice(i, 1);
+    const mine = W.crew().filter(([, q]) => q.fruit === 'hie' && q.state !== 'dead');
+    for (const [id, q] of mine) {
+      if (water(q.x, q.y, W)) { const last = STEP.get(id); if (!last || !FLOES.includes(last) || Math.hypot(q.x - last.x, q.y - last.y) > 17) { const r = (i) => rnd(q.x * 1.7 + q.y * 2.3 + i), f = { x: Math.round(q.x + (r(1) - .5) * 10), y: Math.round(q.y + (r(2) - .5) * 6), seed: 1 + Math.floor(r(3) * 6), size: .8 + r(4) * .4, born: now, seen: now }; FLOES.push(f); STEP.set(id, f); } else last.seen = now; }
+      if (W.keeps()) for (const e of W.enemies()) if (e.alive && Math.hypot(e.x - q.x, e.y - q.y) < NEAR.reach + (e.r || 7)) K.mark(e, { k: 'hie_frost', time: .5 }, id);
+    }
+  }
+  function floes(g, now) {
+    const was = g.globalAlpha;
+    for (const f of FLOES) {
+      const c = floeArt(f.seed), age = now - f.born, pop = age < 160 ? .5 + age / 160 * .65 : age < 260 ? 1.15 - (age - 160) / 100 * .15 : 1, w = even(c.width * pop * f.size), h = even(c.height * pop * f.size), fade = Math.min(1, Math.max(0, (1600 - (now - f.seen)) / 600));
+      g.globalAlpha = was * fade; g.drawImage(c, even(f.x - w / 2), even(f.y - h / 2 + 2), w, h);
+      if (age < 320) for (let i = 0; i < 10; i++) { const k = age / 320, a = i * .628 + f.seed; dot(g, i % 2 ? C.w : C.a, f.x + Math.cos(a) * (16 + k * 26), f.y + 2 + Math.sin(a) * (8 + k * 12) - 14 * k * (1 - k), i < 4 ? 4 : 2, i < 4 ? 4 : 2); } // water thrown up as it freezes
+      puff(g, f.x + (f.seed - 3) * 8 + Math.sin(now / 300 + f.seed) * 4, f.y - 2 - (age % 900) / 90, 12, .4 * fade * (1 - (age % 900) / 900));
+      if (age % 1100 < 220) star(g, even(f.x + (f.seed - 3) * 7), even(f.y - 2), Math.round(10 * Math.sin((age % 1100) / 220 * Math.PI)));
+    }
+    g.globalAlpha = was;
+  }
+  // the chill on somebody who stands close: a little rime at the feet and flakes around them
+  function frosted(g, e, now) {
+    const x = Math.round(e.x), y = Math.round(e.y), r = (e.r || 7) + 6, born = since(e, 'hieRime', now), grow = Math.min(1, born / 220);
+    for (let i = 0; i < 26; i++) { const a = i * .2416; dot(g, i % 3 ? C.a : C.w, x + Math.cos(a) * (r + rnd(i * 3.1) * 6) * grow, y + 2 + Math.sin(a) * (r * .45) * grow, 4, 2); } // rime on the ground
+    for (const [dx, dy, t, lean] of [[-r, 1, 12, -.4], [-r + 7, 5, 8, -.2], [r - 6, 5, 9, .25], [r + 1, 0, 13, .4]]) crystal(g, x + dx, y + dy, even(t * grow), lean);
+    for (let i = 0; i < 4; i++) { const u = (now / 800 + i / 4) % 1; puff(g, x + (i % 2 ? 1 : -1) * (6 + u * 10), y - 2 - u * 16, 8 + u * 8, .45 * Math.sin(u * Math.PI)); }
+    for (let i = 0; i < 9; i++) { const u = (now / 1100 + rnd(i * 4.3)) % 1; dot(g, i % 2 ? C.w : C.a, x + (rnd(i * 7.9) - .5) * r * 2.6 + Math.sin(u * 6 + i) * 3, y - 42 + u * 40, i % 4 ? 2 : 4, i % 4 ? 2 : 4); }
+  }
+
   // ================= sounds =================
   const near = (q, W) => Math.hypot(q.x - W.player.x, q.y - W.player.y) < 340;
   const swingSound = (n, W) => { W.noise(.09 + n * .02, .07, 3800 - n * 500); W.tone(1500 - n * 220, .07, 'triangle', .035, -500); };
@@ -564,15 +611,16 @@
   K.add({
     id: 'hie',
     fruit: {
-      name: 'Hie Hie no Mi', type: 'Logia', rarity: 'epic', color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', off: true, moves: [partisan, iceTime, iceAge],
-      passive: 'Ice forms on your fists and weapon.', desc: 'A pale fruit covered in hoarfrost that never melts.',
+      name: 'Hie Hie no Mi', type: 'Logia', rarity: 'epic', color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', moves: [partisan, iceTime, iceAge],
+      passive: 'The sea freezes under your feet, so you can walk on it. Enemies who come close move slower.', desc: 'A pale fruit covered in hoarfrost that never melts.',
     },
     icons: { fruit_hie: window.PX && window.PX.ICONS.fruit },
     casts,
-    status: { hie_chill: { slow: Z.slow, max: Z.chill, draw: chill }, hie_freeze: { hold: true, max: X.hold, draw: block }, hie_age: { hold: true, max: AGE.hold, draw: block } },
+    status: { hie_chill: { slow: Z.slow, max: Z.chill, draw: chill }, hie_freeze: { hold: true, max: X.hold, draw: block }, hie_age: { hold: true, max: AGE.hold, draw: block }, hie_frost: { slow: NEAR.slow, max: .6, draw: frosted } },
+    floor: water,
     cast: (F, move, c, mine, W) => { if (move.cast === 'hie_partisan') loose(c, move, mine); else if (move.cast === 'hie_icetime') freeze(c, move, mine, W); else if (move.cast === 'hie_iceage') age(c, move, mine, W); else return false; return true; },
     sound: () => true,
-    world: (W, dt) => { fly(W, dt); waves(W, dt); ages(W, dt); },
+    world: (W, dt) => { fly(W, dt); waves(W, dt); ages(W, dt); passives(W, dt); },
     things: (add, ctx, now, W) => { for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born, size = (e.def && e.def.scale) || 1; e.hieIce.veil = W.crew().some(([, q]) => Math.abs(q.x - e.x) < ((e.r || 7) + 30) * size && q.y - e.y < 8 && e.y - q.y < 40); if (e.marks && e.marks.hie_age) continue; add(e.y - 7, () => glacier(ctx, e, BACK, age, W.crew()), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age, W.crew()), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age, W.crew()); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of FX) if (q.kind === 'age') peaks(add, ctx, q, Math.max(0, now - q.t0), [...W.crew(), ...W.enemies().map((e) => [0, e])]); for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
     // bare hands: the four punches of the fruit. A weapon keeps its own combo, numbers and reach, and the ice grows on it
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'hie' + (n + 1), mv: M1[n] }; },
@@ -581,9 +629,9 @@
     hit: (t, m, ang, dmg, W) => { if (m.spear) return { k: 'hie_chill', time: Z.chill }; if (m.age) return { k: 'hie_age', time: AGE.hold }; if (m.freeze) return { k: 'hie_freeze', time: X.hold }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
-    under: (ctx, now) => { for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
+    under: (ctx, now) => { floes(ctx, now); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
     over: (ctx, now, W) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 720, 440); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
-    leave: () => { FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
-    reset: () => { FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
+    leave: () => { FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
+    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
   });
 })();

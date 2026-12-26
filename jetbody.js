@@ -13,7 +13,8 @@ window.JETBODY = (() => {
   const joint = (a, b, l, s) => { const dx = b[0] - a[0], dy = b[1] - a[1], d0 = Math.hypot(dx, dy) || .01, d = clamp(d0, 1, 2 * l - .05), h = Math.sqrt(Math.max(0, l * l - d * d / 4)), ux = dx / d0, uy = dy / d0; return [a[0] + ux * d / 2 - uy * h * s, a[1] + uy * d / 2 + ux * h * s]; };
 
   // s = the pirate, P = the pose of jet.js
-  function paint(g, s, P) {
+  function paint(g, s, P, n = 0) {
+    if (s.snake) return SNAKEART.pose(g, s, P, n); // Snakeman moves like Gear 2, in his own body
     const view = P.view, side = view === 'side', back = view === 'back', heat = P.heat || 0, skinHex = CHUNK.skinOf(s), skin = red(skinHex, heat, P.flush ?? 1), LY = {}, dir = side ? (s.nr ? 3 : 1) : back ? 2 : 0;
     const bow = P.bow && !side; // seen from above: only hair
     PX.paint({ ...s, gear: null, weapon: 'unarmed' }, { dir, pose: 'idle', t: 0, layer: LY, pull: { R: 1, L: 1 }, flesh: skin });

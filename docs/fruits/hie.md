@@ -1,6 +1,6 @@
 # Hie Hie no Mi (Aokiji)
 
-**Files:** `fruit-hie.js`, `tools/test_hie.js`. **Registered with** `fruit:`, `off: true` until finished.
+**Files:** `fruit-hie.js`, `tools/test_hie.js`. **Registered with** `fruit:`, drops like the other fruits.
 
 **Identity:** ice. Control first, damage second; can cross water; weak to being rushed during long casts.
 
@@ -12,7 +12,7 @@
 - C, Ice Age (waiting for Nick's yes): the ground freezes all round you (150 px), rings of ice rise and everyone reached is frozen. Impact frames, the whole screen freezes (looks only), blizzard, great shatter. 360 base damage, 21 s, 45 stamina. Holds 2 s (strong enemies 55%), never a boss.
 
 **To build, shown to Nick first**
-- Passives: walking on water with `floor`; close attackers slowed.
+- Passives: the sea freezes under your feet (walk on water, with `floor`); enemies within 40 px move 15% slower (`hie_frost`).
 
 **Freezing:** visible steps (frost, ice climbing, solid, cracking), never a sudden blue enemy. A freeze is a `hold`.
 **Old version** (`a976371`): use it only for ideas.
