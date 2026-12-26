@@ -228,7 +228,7 @@ window.NEKO = (() => {
     if (q < .4) boom(g, R, st.a, q / .4, pal, Z); }
 
   // ...and what flies: a bird of cut air seen from above, wings swept back, outlined in a darker shade of itself
-  function bird(g, pr, now) { const age = (now - pr.born) / 1000, a = Math.atan2(pr.vy, pr.vx), c = Math.cos(a), s = Math.sin(a), grow = Math.min(1, .45 + age * 5), fade = pr.left < 40 ? Math.max(0, pr.left / 40) : 1, W = (48 + Math.sin(age * 18) * 6) * grow, pal = palette(false, 3);
+  function bird(g, pr, now) { const age = (now - pr.born) / 1000, a = Math.atan2(pr.vy, pr.vx), c = Math.cos(a), s = Math.sin(a), grow = Math.min(1, .45 + age * 5), fade = pr.left < 40 ? Math.max(0, pr.left / 40) : 1, W = (48 + Math.sin(age * 18) * 6) * grow, pal = ['#1d4f7a', '#8fd6ff', '#e4f7ff'], deep = '#4fa8e0'; // light blue, its own darker blue round it
     const inside = (x, y) => { const u = (x * c + y * s / .85) / grow, w = (-x * s + y * c / .85) / grow, v = Math.abs(w), r = v / (W / grow);
       if ((u - 24) ** 2 / 100 + v * v / 56 <= 1) return (u - 29) ** 2 + (v - 3.5) ** 2 < 4 ? 2 : .18; // head, with two eyes
       if (u > 32 && u < 45 && v < (45 - u) * .32) return .8; // beak
@@ -237,8 +237,8 @@ window.NEKO = (() => {
       if (u <= -12 && u > -44) { const half = 4 + (-12 - u) * .5; if (v < half && u > -44 + ((v / 7) % 1) * 12) return v % 7 < 1.6 ? .85 : .55; } // tail, a fan
       return 0; };
     const x0 = Math.round(pr.x / 2) * 2, y0 = Math.round(pr.y / 2) * 2; g.globalAlpha = fade;
-    for (let i = 0; i < 22; i++) { const q = (age * 3.2 + rnd(i)) % 1, v = (rnd(i + 20) - .5) * 2 * W * .9, u = -30 - q * 64 - Math.abs(v) * .6, len = 18 * (1 - q); if (Math.hypot(u, v) > pr.gone + 14) continue; for (let j = 0; j < len; j += 2) dot(g, pr.x + c * (u - j) - s * v, pr.y + (s * (u - j) + c * v) * .85, q < .35 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a', q < .5 ? 4 : 2); }
-    for (let y = -60; y <= 60; y += 2) for (let x = -60; x <= 60; x += 2) { const d = inside(x, y); let col = null; if (d) col = d === 2 ? '#5a1606' : d < .22 ? '#ffffff' : d < .42 ? pal[2] : d < .75 ? pal[1] : '#d8401a'; else if (inside(x + 2, y) || inside(x - 2, y) || inside(x, y + 2) || inside(x, y - 2)) col = '#5a1606'; if (col) { g.fillStyle = col; g.fillRect(x0 + x, y0 + y, 2, 2); } }
+    for (let i = 0; i < 22; i++) { const q = (age * 3.2 + rnd(i)) % 1, v = (rnd(i + 20) - .5) * 2 * W * .9, u = -30 - q * 64 - Math.abs(v) * .6, len = 18 * (1 - q); if (Math.hypot(u, v) > pr.gone + 14) continue; for (let j = 0; j < len; j += 2) dot(g, pr.x + c * (u - j) - s * v, pr.y + (s * (u - j) + c * v) * .85, q < .35 ? '#ffffff' : i % 3 ? pal[1] : deep, q < .5 ? 4 : 2); }
+    for (let y = -60; y <= 60; y += 2) for (let x = -60; x <= 60; x += 2) { const d = inside(x, y); let col = null; if (d) col = d === 2 ? pal[0] : d < .22 ? '#ffffff' : d < .42 ? pal[2] : d < .75 ? pal[1] : deep; else if (inside(x + 2, y) || inside(x - 2, y) || inside(x, y + 2) || inside(x, y - 2)) col = pal[0]; if (col) { g.fillStyle = col; g.fillRect(x0 + x, y0 + y, 2, 2); } }
     g.globalAlpha = 1; }
 
   // the barrage: a storm of blows, each with its own swipe and burst, the air rushing forward, the crossings, and the last one that splits the ground
