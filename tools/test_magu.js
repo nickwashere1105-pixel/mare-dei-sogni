@@ -44,6 +44,24 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     check(weapon + ': it hits going in and again from inside, harder', seen.length === 2 && seen[1] > seen[0] * 1.8, JSON.stringify(seen));
     check(weapon + ': and leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
   }
+  // Z: the giant fist flies through them and bursts, once per cooldown
+  await ev(() => window.__game.equip('unarmed')); await wait(300); await fresh();
+  await ev(() => { const p = window.__game.player, e = window.__game.enemies[0]; e.x = p.x + 90; window.__st = p.st; p.fcd = [0, 0, 0]; });
+  const press = async () => { await page.keyboard.down('KeyZ'); await wait(70); await page.keyboard.up('KeyZ'); };
+  await press(); await wait(150);
+  const [cd, st] = await ev(() => [window.__game.player.fcd[0], window.__st - window.__game.player.st]);
+  check('Z costs stamina and starts its cooldown', cd > 5 && st > 15, JSON.stringify([cd, st]));
+  await wait(2200);
+  check('Z: the fist hits a far enemy', (await ev(() => 9000 - window.__game.enemies[0].hp)) > 80);
+  check('Z: and leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
+  const after = await ev(() => window.__game.enemies[0].hp); await press(); await wait(1500);
+  check('Z does nothing while it cools down', (await ev((h) => h - window.__game.enemies[0].hp, after)) < 60);
+  for (const [kind, what] of [['brute', 'a captain'], ['admiral', 'the Admiral']]) {
+    const ok = await ev(([k, h]) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; const e = window.GAME.DEV.spawn(k, p.x + 80, p.y); if (!e) return false; e.cd = 99; window.__e = e; window.__hp = e.hp; return true; }, [kind, home]);
+    if (!ok) { console.log('skip ' + what + ': cannot be spawned here'); continue; }
+    await press(); await wait(2200);
+    check('Z hurts ' + what, (await ev(() => window.__hp - window.__e.hp)) > 0);
+  }
   await ev(() => { window.__game.player.claw = 0; }); await fresh(); await ev(() => { window.__game.player.claw = 0; });
   await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(90);
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));

@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Magu Magu no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-magu-), through FRUITKIT.add: see docs/fruits/magu.md
-// Built one move at a time, each one shown to Nick first. So far: the four hits of M1 and the right click, Meigo. Original drawings on the player's own pirate.
+// Built one move at a time, each one shown to Nick first. So far: the four hits of M1, the right click, Meigo, and Z, Dai Funka. Original drawings on the player's own pirate.
 'use strict';
 (() => {
   const K = window.FRUITKIT, { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math;
@@ -14,7 +14,10 @@
     { m: 1.1, wu: .2, act: .11, rec: .28, stam: 13, stag: 20, range: 50, arc: 100, knock: 70, lunge: 10, st: { burn: 7, time: 2 } },
     { m: 1.6, wu: .36, act: .13, rec: .46, stam: 18, stag: 38, range: 72, arc: 100, knock: 160, lunge: 12, st: { burn: 10, time: 3 } },
   ];
-  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo'];
+  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka'];
+  // Z, Dai Funka (Great Eruption): the arm swells into a giant fist of magma and the fist is let fly. It goes through everybody and breaks into burning rocks where it ends
+  const FUNKA = { speed: 430, range: 200, half: 26, size: 25, fist: .7, burst: .3, radius: 70, st: { burn: 14, time: 3 } };
+  const FISTS = [];
   // the right click, Meigo (Dark Hound): the hand turns to magma, the pirate lunges, sinks it into them, and a moment later it goes off inside
   const MEIGO = { m: .7, wu: .34, act: .16, rec: .5, stam: 24, stag: 20, range: 42, arc: 70, knock: 10, lunge: 0, st: { burn: 8, time: 2 } };
   const BURST = { m: 1.7, stag: 55, knock: 190, wait: .3, r: 34, st: { burn: 12, time: 3 } };
@@ -40,6 +43,8 @@
     // x travels with the pirate, so that a friend draws the arm just as long
     return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.atk * 1.1)) };
   }
+  // Z goes down the line to the locked enemy, or to the nearest one on the side you are facing
+  function use(i, a, W) { const p = W.player; if (i === 0 && !(p.fcd[0] > 0) && W.canAct()) { const foe = quarry(p, FUNKA.range, W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
   function hit(t, mv, ang, dmg, W) {
     if (mv.meigoBurst) return;
     const p = W.player, clip = p.move && p.move.clip; if (!mv.kit || !mine(clip)) return;
@@ -81,6 +86,22 @@
       g.fillStyle = c; g.fillRect(X, Y, 2, 2);
     }
   }
+  // how deep a point is inside a fist of half size s. u = along the way the knuckles point, v = across
+  function knuckles(u, v, s, claw) {
+    let fist = (1 - (abs(u / (s * .92)) ** 3 + abs(v / s) ** 3) ** (1 / 3)) * s;
+    if (claw) { // an open hand, fingers hooked like the jaws of a hound
+      fist = s * .6 - hypot(u + s * .2, v);
+      for (const [v0, v1, u1] of [[-.4, -1.05, 1], [-.14, -.4, 1.4], [.14, .34, 1.45], [.4, 1.02, .95], [.5, .9, .1]]) {
+        const k = max(0, min(1, (u / s + .1) / (u1 + .1))), bow = sin(k * PI) * v1 * .28; // where along the finger
+        const du = u - (-.1 + (u1 + .1) * k) * s, dv = v - (v0 + (v1 - v0) * k * claw + bow) * s;
+        fist = max(fist, s * (.23 - .15 * k) - hypot(du, dv));
+      }
+    } else {
+      for (let i = -1; i <= 1; i++) fist = max(fist, s * .4 - hypot(u - s * .72, v - i * s * .56)); // three knuckles
+      fist = max(fist, s * .36 - hypot(u - s * .1, v - s * .92)); // the thumb
+    }
+    return fist;
+  }
   // the arm from the shoulder to the swollen fist. S, F = shoulder and middle of the fist, a = the way the knuckles point, s = half size of the fist
   function arm(g, sx, sy, fx, fy, a, s, t, heat, claw) {
     const c = cos(a), n = sin(a), bx = fx - c * s * .55, by = fy - n * s * .55, L = hypot(bx - sx, by - sy) || 1, ux = (bx - sx) / L, uy = (by - sy) / L;
@@ -88,19 +109,7 @@
     const inside = (x, y) => {
       const dx = x - sx, dy = y - sy, along = max(0, min(L, dx * ux + dy * uy)), k = along / L;
       const tube = r0 + (r1 - r0) * k * k + sin(along * .55 - t * 20) * 1.1 - hypot(dx - ux * along, dy - uy * along);
-      const u = (x - fx) * c + (y - fy) * n, v = (y - fy) * c - (x - fx) * n;
-      let fist = (1 - (abs(u / (s * .92)) ** 3 + abs(v / s) ** 3) ** (1 / 3)) * s;
-      if (claw) { // an open hand, fingers hooked like the jaws of a hound
-        fist = s * .6 - hypot(u + s * .2, v);
-        for (const [v0, v1, u1] of [[-.4, -1.05, 1], [-.14, -.4, 1.4], [.14, .34, 1.45], [.4, 1.02, .95], [.5, .9, .1]]) {
-          const k = max(0, min(1, (u / s + .1) / (u1 + .1))), bow = sin(k * PI) * v1 * .28; // where along the finger
-          const du = u - (-.1 + (u1 + .1) * k) * s, dv = v - (v0 + (v1 - v0) * k * claw + bow) * s;
-          fist = max(fist, s * (.23 - .15 * k) - hypot(du, dv));
-        }
-      } else {
-        for (let i = -1; i <= 1; i++) fist = max(fist, s * .4 - hypot(u - s * .72, v - i * s * .56)); // three knuckles
-        fist = max(fist, s * .36 - hypot(u - s * .1, v - s * .92)); // the thumb
-      }
+      const fist = knuckles((x - fx) * c + (y - fy) * n, (y - fy) * c - (x - fx) * n, s, claw);
       const lick = (rnd(floor(x / 4) * 7 + floor(y / 4) * 13 + beat) - .5) * 1.8; // the edge never sits still
       return max(tube, fist) + lick;
     };
@@ -139,7 +148,12 @@
     D(.3, -.05, 0, 9, 0, .95, { claw: .5 }), D(.65, -.3, -2, 13, -.2, .7, { claw: .9 }), D(1, -.4, -3, 15, -.2, .45, { claw: 1 }), D(1.35, .62, 0, 15, 0, .6, { claw: .9, trail: 1 }),
     D(1.7, 1, 0, 15, 0, .9, { claw: .5 }), D(2.45, 1, 0, 14, 0, 1, { claw: .3 }), D(2.75, .65, 3, 10, 0, .4, { claw: .6 }), D(3.1, .2, 4, 6, 0, .2),
   ];
-  const LIST = { 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
+  // Z: the arm is drawn back while the fist grows huge, then the fist leaves it
+  const LOAD = [
+    D(.3, -.2, -6, 11, 0, 1), D(.6, -.45, -14, 18, -.15, .8), D(.82, -.62, -20, 23, -.15, .55), D(1, -.72, -22, 26, -.15, .4),
+    D(1.5, .72, 0, 8, 0, 1), D(2.2, .66, 1, 8, 0, .8), D(2.6, .45, 2, 7, 0, .5), D(3.1, .2, 4, 6, 0, .25),
+  ];
+  const LIST = { 'cast:magufunka': [LOAD, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
   const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
 
   // what is held goes to the end of the fist, pointed the way of the blow. cells = [x, y, colour], hx, hy = the hand they were painted in
@@ -180,7 +194,7 @@
         for (let i = 0; i < 40; i++) { const v = rnd(i + 3), side_ = (rnd(i + 41) - .5) * d.s * 1.8, x = qx + (ex - qx) * v + side_ * -sin(a), y = qy + (ey - qy) * v + side_ * cos(a); for (let j = 0; j < 5 - (i % 3); j++) { ctx.fillStyle = [MAG.white, MAG.gold, MAG.orange, MAG.red, MAG.deep][j]; ctx.fillRect(ev(x - cos(a) * j * 4), ev(y - sin(a) * j * 4), 2 + (j < 2 ? 2 : 0), 2); } } }
       arm(ctx, sx, sy, ex, ey, a, d.s, t, d.heat, d.claw);
       drips(ctx, ex, ey, d.s, t, n);
-      if (hand && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
+      if ((hand || clip === 'cast:magufunka') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
       if (holds && grip) carried(ctx, held, grip[0], grip[1], ex + cos(a) * d.s, ey + sin(a) * d.s, a);
       ctx.globalAlpha = was;
     };
@@ -206,7 +220,55 @@
     BURSTS.push({ x, y, a: atan2(m.x[2], m.x[1]), t: 0, kind: 3, seed: abs(round(x * 7 + y * 3)) % 97, floor: p.y + m.x[2] });
     BURSTS.push({ x, y, a: atan2(m.x[2], m.x[1]), t: -BURST.wait, kind: 4, seed: abs(round(x * 5 + y)) % 97, floor: p.y + m.x[2], near: p === W.player || hypot(x - W.player.x, y - W.player.y) < 340, own: p === W.player });
   }
+  // ---------- Z ----------
+  function cast(F, m, c, mine_, W) {
+    if (m.cast !== 'magufunka') return false;
+    const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 420;
+    FISTS.push({ x0: c.x, y0: c.y, x: c.x + cos(c.a) * 18, y: c.y + sin(c.a) * 18, a: c.a, d: 0, t: 0, m, mine: mine_, near, hit: new Set(), mark: 0, seed: abs(round(c.x * 3 + c.y)) % 97 });
+    if (near) { W.noise(.7, .24, 420); W.tone(60, .6, 'sawtooth', .16, -30); W.tone(180, .3, 'sine', .08, 200); if (mine_) { W.shake(9); W.freeze(.07); } }
+    return true;
+  }
+  function fists(W, dt) {
+    for (let i = FISTS.length - 1; i >= 0; i--) {
+      const q = FISTS[i], c = cos(q.a), s = sin(q.a); q.t += dt;
+      let step = min(FUNKA.speed * dt, FUNKA.range - q.d), end = false;
+      if (!W.clear(q.x, q.y, q.x + c * step, q.y + s * step)) { step = 0; end = true; }
+      q.x += c * step; q.y += s * step; q.d += step;
+      const strike = (e, k) => { W.damage(e, { ...q.m, atk: q.m.atk * k, st: FUNKA.st }, q.a); };
+      if (q.mine) for (const e of W.targets()) if (!q.hit.has(e) && hypot(e.x - q.x, e.y - q.y) < FUNKA.half + e.r) { q.hit.add(e); strike(e, FUNKA.fist); W.freeze(.06); W.shake(6); }
+      if (q.d > q.mark) { q.mark += 26; BURSTS.push({ x: q.x, y: q.y, a: q.a, t: 0, kind: 5, seed: (q.seed + q.mark) % 97 }); } // the ground it passed over burns
+      if (!(end || q.d >= FUNKA.range)) continue;
+      FISTS.splice(i, 1);
+      BURSTS.push({ x: q.x, y: q.y - 20, a: q.a, t: 0, kind: 6, seed: q.seed, floor: q.y });
+      for (let k = 0; k < 8; k++) { // rocks of magma thrown on ahead
+        const b = q.a + (k / 7 - .5) * 3.6 + (rnd(k + q.seed) - .5) * .3, far = 34 + rnd(k + q.seed + 5) * 46;
+        BURSTS.push({ x: q.x, y: q.y, a: b, t: 0, kind: 7, far, fly: .3 + rnd(k + q.seed + 9) * .22, r: 4 + rnd(k + 3) * 3.5, seed: (q.seed + k * 13) % 97, near: q.near && k % 3 === 0 });
+      }
+      if (q.near) { W.noise(1, .28, 260); W.noise(.4, .14, 2600); W.tone(46, .75, 'sine', .26, -28); if (q.mine) { W.shake(13); W.freeze(.1); } }
+      if (q.mine) for (const e of W.targets()) if (hypot(e.x - q.x, e.y - q.y) < FUNKA.radius + e.r) strike(e, FUNKA.burst);
+    }
+  }
+  // the fist in flight, a comet of its own magma behind it
+  function flying(g, q) {
+    const c = cos(q.a), s = sin(q.a), S = FUNKA.size * min(1.08, .85 + q.t * 2), x = q.x, y = q.y - 22, long = min(q.d + 10, 84), pad = S * 1.5 + 8;
+    magma(g, [min(x, x - c * long) - pad, min(y, y - s * long) - pad, max(x, x - c * long) + pad, max(y, y - s * long) + pad], (px, py) => {
+      const u = (px - x) * c + (py - y) * s, v = (py - y) * c - (px - x) * s;
+      let tail = -9; if (u < 0 && u > -long) { const k = -u / long; tail = S * .72 * (1 - k * .85) - abs(v + sin(u * .13 + q.t * 50) * 4 * k) + (rnd(floor(u / 7 + q.t * 60) * 7 + floor(v / 5) * 13) - .5) * (4 + k * 14); }
+      return max(tail, knuckles(u, v, S) + (rnd(floor(px / 4) * 7 + floor(py / 4) * 13 + floor(q.t * 14)) - .5) * 1.8);
+    }, [c, s], q.t * 4, .5);
+    for (const i of [-.3, .3]) for (let u = S * .45; u < S * 1.02; u += 2) { g.fillStyle = MAG.line; g.fillRect(ev(x + c * u - s * S * i), ev(y + s * u + c * S * i), 2, 2); }
+    drips(g, x, y, S, q.t, q.seed);
+    for (let i = 0; i < 22; i++) { const k = (q.t * 5 + rnd(i + 4)) % 1, off = (rnd(i + 30) - .5) * S * 2.6, back = k * 100; if (back > q.d + 20) continue; g.fillStyle = k < .3 ? MAG.white : k < .65 ? MAG.gold : MAG.red; g.fillRect(ev(x - c * back - s * off), ev(y - s * back + c * off), k < .4 ? 4 : 2, 2); }
+  }
+  // a rock of magma in the air, and the splash where it comes down
+  function rock(g, B) {
+    const k = B.t / B.fly, x = B.x + cos(B.a) * B.far * min(1, k), y = B.y + sin(B.a) * B.far * .7 * min(1, k); if (k < .18) return; // still inside the burst
+    if (k < 1) { const h = 20 * (1 - k) + sin(k * PI) * (26 + B.far * .4), r = B.r; smoke(g, x - cos(B.a) * 8, y - h - sin(B.a) * 8 + 2, r * .8, .35);
+      magma(g, [x - r - 6, y - h - r - 6, x + r + 6, y - h + r + 6], (px, py) => r - hypot(px - x, py - y + h) + (rnd(floor(px / 4) * 3 + floor(py / 4) * 11 + B.seed) - .5) * 3, [1, 0], B.t * 6, .2); return; }
+    const after = B.t - B.fly; if (after < .12) star(g, x, y - 4, 16, after); if (after < .25) ring(g, x, y, 5 + after * 80, after < .1 ? MAG.gold : MAG.red, .45, after > .12 ? 1 : 0);
+  }
   function world(W, dt) {
+    fists(W, dt);
     for (let i = PEND.length - 1; i >= 0; i--) {
       const q = PEND[i]; if ((q.t -= dt) > 0) continue; PEND.splice(i, 1);
       if (W.player.state === 'dead') continue;
@@ -219,6 +281,7 @@
       const own = p === W.player, near = own || hypot(p.x - W.player.x, p.y - W.player.y) < 340, big = m.clip === 'cast:maguslam';
       if (!q.said) { q.said = 1; if (near) { W.noise(m.wu + .1, .05, 260); W.tone(big ? 48 : 64, m.wu + .15, 'sawtooth', big ? .08 : .05, 30); } }
       if (m.clip === 'cast:magumeigo') { if (!q.done && m.x && m.x[3]) { q.done = 1; inside(W, p, m); } continue; }
+      if (m.clip === 'cast:magufunka') continue; // the fist that flies says for itself
       if (q.done || p.t < m.wu + m.act * (big ? .45 : .35)) continue; q.done = 1;
       const tip = TIPS.get(p), reach = (m.x && m.x[0]) || 46, c = cos(p.face), s = sin(p.face);
       const x = big ? p.x + c * reach * .9 : tip ? tip.x : p.x + c * reach, y = big ? p.y + s * reach * .8 + 2 : tip ? tip.y : p.y - 24 + s * reach;
@@ -227,6 +290,8 @@
     }
     for (let i = BURSTS.length - 1; i >= 0; i--) {
       const B = BURSTS[i], was = B.t; B.t += dt;
+      if (B.kind === 7 && was < B.fly && B.t >= B.fly && B.near) { W.noise(.2, .09, 600); W.tone(85, .18, 'sine', .08, -40); }
+      if (B.kind >= 5) { if (B.t > (B.kind === 5 ? 1.2 : B.kind === 6 ? 1.2 : B.fly + 1.3)) BURSTS.splice(i, 1); continue; }
       if (B.kind === 4 && was < 0 && B.t >= 0 && B.near) { W.noise(.8, .26, 320); W.noise(.4, .14, 3000); W.tone(52, .6, 'sine', .24, -30); W.tone(150, .25, 'square', .07, -90); if (B.own) { W.shake(12); W.freeze(.14); } }
       if (B.t > (B.kind === 2 || B.kind === 4 ? 2 : B.kind === 3 ? BURST.wait : .6)) BURSTS.splice(i, 1);
     }
@@ -251,13 +316,17 @@
   function pool(ctx, B, size = 1) {
     const t = B.t, grow = min(1, t / .12), cool = max(0, min(1, (t - .9) / 1)), R = 40 * size * grow * (1 - cool * .25);
     ctx.save(); ctx.globalAlpha *= 1 - max(0, (t - 1.5) / .5);
-    for (let i = 0; i < 11; i++) { let a = i / 11 * PI * 2 + rnd(i + B.seed) * .5, x = B.x + cos(a) * R * .7, y = B.y + sin(a) * R * .35; const L = (8 + rnd(i + 4) * 20) * grow;
+    for (let i = 0; i < (size < .5 ? 0 : 11); i++) { let a = i / 11 * PI * 2 + rnd(i + B.seed) * .5, x = B.x + cos(a) * R * .7, y = B.y + sin(a) * R * .35; const L = (8 + rnd(i + 4) * 20) * grow;
       for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7) - .5) * 1.1; x += cos(a) * 2; y += sin(a) * 1; ctx.fillStyle = MAG.line; ctx.fillRect(ev(x), ev(y), 2, 4); ctx.fillStyle = cool > .5 || d > L * .7 ? MAG.deep : d < L * .3 && t < .5 ? MAG.gold : MAG.orange; ctx.fillRect(ev(x), ev(y), 2, 2); } }
     if (cool < 1) magma(ctx, [B.x - R - 8, B.y - R * .5 - 8, B.x + R + 8, B.y + R * .5 + 8], (x, y) => (1 - hypot((x - B.x) / R, (y - B.y) / (R * .48))) * R * .5 + (rnd(floor(x / 6) * 5 + floor(y / 4) * 11) - .5) * 3.5, [1, 0], t * .4, max(0, .55 - cool));
     ctx.restore();
   }
   function under(ctx) {
-    for (const B of BURSTS) { if (B.kind === 2) pool(ctx, B); else if (B.kind === 4 && B.t > .05) pool(ctx, { x: B.x + cos(B.a) * 34, y: B.floor + sin(B.a) * 30, t: B.t, seed: B.seed }, .6); }
+    for (const B of BURSTS) {
+      if (B.kind === 5) pool(ctx, { x: B.x, y: B.y, t: B.t + .8, seed: B.seed }, .42);
+      else if (B.kind === 6) pool(ctx, { x: B.x, y: B.floor, t: B.t, seed: B.seed }, 1);
+      else if (B.kind === 7 && B.t > B.fly) pool(ctx, { x: B.x + cos(B.a) * B.far, y: B.y + sin(B.a) * B.far * .7, t: B.t - B.fly + .7, seed: B.seed }, .32);
+      else if (B.kind === 2) pool(ctx, B); else if (B.kind === 4 && B.t > .05) pool(ctx, { x: B.x + cos(B.a) * 34, y: B.floor + sin(B.a) * 30, t: B.t, seed: B.seed }, .6); }
   }
   // the light that grows inside them: a white heart, seams of it breaking through
   function swell(g, B) {
@@ -283,11 +352,21 @@
     for (let i = 0; i < 8; i++) { const q = (t - .12 - i * .025) / .9; if (q <= 0 || q >= 1) continue; const d = 14 + i * 11; smoke(g, B.x + c * d + (rnd(i + B.seed) - .5) * 24, B.y + s * d - q * 34, 7 * (.6 + q), .4 * (1 - q)); }
   }
   function over(ctx) {
+    for (const q of FISTS) flying(ctx, q);
     for (const B of BURSTS) {
       const t = B.t;
       if (t < 0) continue;
       if (B.kind === 3) { swell(ctx, B); continue; }
       if (B.kind === 4) { erupt(ctx, B); continue; }
+      if (B.kind === 5) continue;
+      if (B.kind === 7) { if (B.t < B.fly + .3) rock(ctx, B); continue; }
+      if (B.kind === 6) { // where the fist ends: it goes to pieces
+        if (t < .16) star(ctx, B.x, B.y, 66, t);
+        if (t < .34) { const R = 16 + t * 90, thin = max(0, t - .1) * 150; magma(ctx, [B.x - R - 8, B.y - R - 8, B.x + R + 8, B.y + R + 8], (px, py) => { const d = hypot(px - B.x, py - B.y); return min(R - d, d - thin) + (rnd(floor(px / 6) * 5 + floor(py / 6) * 11 + floor(t * 18)) - .5) * 9; }, [0, -1], t * 6, .75 - t); ring(ctx, B.x, B.floor, 24 + t * 220, t < .12 ? MAG.white : t < .22 ? MAG.gold : MAG.red, .45, t > .18 ? 1 : 0); }
+        blobs(ctx, B, 34, 250, 180, PI);
+        for (let i = 0; i < 10; i++) { const k = (t - .15 - i * .02) / .9; if (k <= 0 || k >= 1) continue; const b = rnd(i + B.seed) * PI * 2; smoke(ctx, B.x + cos(b) * 34 * (.5 + k), B.y + sin(b) * 20 - k * 40, 10 * (.5 + k), .42 * (1 - k)); }
+        continue;
+      }
       if (B.kind === 2) { // the slam: a column of fire, two rings on the ground, a shower of lumps, smoke
         if (t < .5) {
           const h = 90 * min(1, t / .1) * (1 - max(0, t - .2) / .3), w = 20 * (1 - t / .55);
@@ -309,14 +388,16 @@
   const r = [0, 1], jab = (arm, other) => { const at = (o, rest) => ({ [arm]: r, [other]: o, ...rest }); return [[0, at([2, 8])], [.7, at([6, 2], { lean: -4, crouch: 2, wide: 4 })], [1, at([5, 2], { lean: -5, crouch: 3, wide: 5 })], [1.3, at([-6, 6], { lean: 6, crouch: 2, wide: 7 })], [2.2, at([-4, 6], { lean: 5, crouch: 1, wide: 6 })], [3, at([2, 8])]]; };
   const upper = [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 3], lean: 0, crouch: 5, wide: 6 }], [1, { r, l: [5, 2], lean: -1, crouch: 7, wide: 7 }], [1.35, { r, l: [-5, 7], lean: 4, wide: 5 }], [2.2, { r, l: [-4, 7], lean: -3, wide: 4 }], [3, { r, l: [2, 8] }]];
   const meigo = [[0, { r, l: [2, 8] }], [.65, { r, l: [8, 2], lean: -6, crouch: 4, wide: 6 }], [1, { r, l: [8, 1], lean: -7, crouch: 5, wide: 7 }], [1.3, { r, l: [-7, 6], lean: 10, crouch: 4, wide: 9 }], [2.45, { r, l: [-7, 6], lean: 9, crouch: 4, wide: 9 }], [3, { r, l: [2, 8] }]];
+  const funka = [[0, { r, l: [2, 8] }], [.6, { r, l: [8, 1], lean: -6, crouch: 4, wide: 7 }], [1, { r, l: [8, 0], lean: -9, crouch: 6, wide: 8 }], [1.2, { r, l: [-8, 6], lean: 10, crouch: 4, wide: 9 }], [2.3, { r, l: [-7, 6], lean: 8, crouch: 3, wide: 8 }], [3, { r, l: [2, 8] }]];
   const slam = [[0, { r, l: [2, 8] }], [.6, { r, l: [7, 1], lean: -5, crouch: 1, wide: 5 }], [.86, { r, l: [8, 0], lean: -7, wide: 6 }], [1.4, { r, l: [-6, 6], lean: 9, crouch: 7, wide: 8 }], [2.3, { r, l: [-5, 6], lean: 7, crouch: 5, wide: 7 }], [3, { r, l: [2, 8] }]];
 
   K.add({
     id: 'magu',
-    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: '', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true, moves: [] },
+    fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: '', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.', off: true,
+      moves: [K.move('Dai Funka', 'Your arm swells into a giant fist of magma and you let it fly. It goes through everybody and breaks into burning rocks where it ends. Slow to wind up.', 'magufunka', 270, [.42, .18, .45], 26, 80, 8, { knock: 120, jetBlow: 1 })] },
     icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
-    casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo },
-    attack, hit, tick, world, body, under, over,
-    reset: () => { PEND.length = 0; }, leave: () => { PEND.length = 0; BURSTS.length = 0; },
+    casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka },
+    attack, use, cast, sound: () => true, hit, tick, world, body, under, over,
+    reset: () => { PEND.length = 0; }, leave: () => { PEND.length = 0; BURSTS.length = 0; FISTS.length = 0; },
   });
 })();
