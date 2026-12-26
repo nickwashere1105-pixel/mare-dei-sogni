@@ -259,7 +259,7 @@ window.HYB = (() => {
     const pal = palette(armed, lv, king), W = (f, r, z) => { const q = R.W(f, r, z); return [R.X + q[0], R.Y + q[1]]; }, one = (q, k) => claws(g, { ...q, w: q.w * .74, n: q.n + (lv > 2 ? 1 : 0) }, W, k, pal, S), T = st.t - (st.wu || 0);
     if (clip === 'cast:hybbarrage') { NEKO.barrageFx(g, st, R, S, pal, true, BA); return; }
     if (clip === 'cast:hybpounce') { NEKO.pounceFx(g, st, R, S, pal, true); return; }
-    if (clip === 'cast:hybsavage') { const k = (T - SV.one) / .28; if (k > 0 && k < 1) for (const s of [1, -1]) one(T1([[4, s * 18, 38], [38, s * 4, 28], [22, -s * 12, 10]], 0, 4, 4.6, 1.6), k); const j = (T - SV.bite + .06) / .34; if (j > 0 && j < 1) fangs(g, W, j, pal, S, st.a); const q = (T - SV.toss) / .3; if (q > 0 && q < 1) one(T1([[-4, 12, 50], [40, 2, 36], [34, -8, 6]], 0, 5, 5, 1.9), q); return; }
+    if (clip === 'cast:hybsavage') { NEKO.biteFx(g, st, R, S, pal, { huge: true, one: SV.one, snap: SV.bite + .01, toss: SV.toss }); return; }
     if (MOVES[clip]) return; const D2 = TR[clip.slice(4)]; if (D2 === 'jaws') { const k = (beat(u) - 1) / .95; if (k > 0 && k < 1) fangs(g, W, k, pal, S, st.a); return; }
     if (D2 === 'wheel') { if (u > 1 && u < 2.3) { NEKO.wheel(g, R, u - 1, pal, 41, S); } return; }
     if (D2) { u = beat(u); const big = SET[clip.slice(4)].big; for (const q of D2) NEKO.slash(g, { ...q, big }, W, (u - q.u[0]) / (q.u[1] - q.u[0] + .35), pal, S); if (big) NEKO.boom(g, R, st.a, (u - 1.1) / 1.1, pal, S * 1.2); }
