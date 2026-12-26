@@ -380,18 +380,18 @@
     for (const [late, col] of [[0, AIR.w], [.05, AIR.a], [.11, AIR.b], [.2, AIR.w], [.32, AIR.b], [.5, AIR.a]]) { const u = (k - late) / .65; if (u > 0 && u < 1) { const rr = 24 + (R * 2.3 - 24) * (1 - (1 - u) ** 3); flat(g, q.tx, q.ty, rr, col, u > .6 ? 3 : 0, f); flat(g, q.tx, q.ty, rr - 5, col, u > .35 ? 4 : 0, f); flat(g, q.tx, q.ty, rr - 10, col, u > .2 ? 5 : 2, f); } }
     if (f < 16) { const rr = [46, 98, 134, 152, 162, 170, 176, 180, 184, 188, 190, 192, 194, 196, 198, 200][f]; if (f < 10) sphere(g, x, y, rr, now, [.95, .8, .62, .5, .4, .3, .22, .15, .1, .06][f]); else circle(g, x, y, rr, AIR.b, 3, f); if (f < 11) stamp(g, x, y, [100, 210, 270, 290, 300, 306, 310, 312, 314, 316, 318][f], UP, f > 2); }
     if (f < 6) rays(g, x, y, f, 44, 60, 190, q.seed + 3);
-    if (f < 7) { stamp(g, x, y, 80 + f * 14, UP, false); circle(g, x, y, 46 + f * 16, AIR.w, 0, 0); circle(g, x, y, 40 + f * 16, AIR.w, 0, 0); }
+    if (f < 7) { circle(g, x, y, 46 + f * 16, AIR.w, 0, 0); circle(g, x, y, 40 + f * 16, AIR.w, 0, 0); }
     if (k < .55 && !(f > 5 && step % 3 === 0)) for (let i = 0; i < 9; i++) bolt(g, x, y, i / 9 * PI * 2 + rnd(i + step) * .6, 30 + f * 10, 90 + f * 20 + 40 * rnd(i + step + 5), i * 31 + step * 7, i % 2 ? AIR.w : '#fff3a8');
     // a pillar of air thrown straight up
     if (k > .16 && k < 1) { const w = 96 * (1 - (k - .16) / .84) * (step % 2 ? 1 : .86), top = 320 * min(1, (k - .16) * 8), was = g.globalAlpha; for (const [m, col, al] of [[1, AIR.b, .5], [.68, AIR.a, .75], [.34, AIR.w, 1]]) { g.globalAlpha = was * al; g.fillStyle = col; for (let j = 0; j < top; j += 4) { const half = w * m / 2 * (1 + .25 * sin(j / 17 - k * 40)); g.fillRect(ev(x - half), ev(y - j), ev(half * 2), 4); } } g.globalAlpha = was; for (let i = 0; i < 26; i++) dot(g, x + (rnd(i + 3) - .5) * w * 2.4, y - ((rnd(i + 9) * 300 + k * 700) % 300), i % 3 ? 2 : 4, AIR.w); }
     // smaller blasts, one after another
     SMALL.forEach(([dx, dy, late], i) => { const t = k - late; if (t < 0 || t > .5) return; const n = floor(t / .05), X = x + dx, Y = y + dy;
-      if (n < 6) { sphere(g, X, Y, [18, 34, 44, 50, 54, 56][n], now, [.9, .65, .45, .3, .2, .1][n]); stamp(g, X, Y, [30, 56, 66, 70, 72, 74][n], UP, n > 2); }
+      if (n < 6) { sphere(g, X, Y, [18, 34, 44, 50, 54, 56][n], now, [.9, .65, .45, .3, .2, .1][n]); circle(g, X, Y, [8, 18, 26, 32, 36, 38][n], AIR.w, 0, 0); }
       if (n < 4) rays(g, X, Y, n, 14, 14, 56, q.seed + i);
       circle(g, X, Y, 14 + 70 * (1 - (1 - t / .5) ** 2), t < .2 ? AIR.w : AIR.b, t > .25 ? 3 : 0, n);
       puffs(g, X, Y + 14, n, 14, q.seed + i * 9, true); });
-    // little paws of air thrown far
-    for (let i = 0; i < 14; i++) { const u = (k - .06) / .8; if (u <= 0 || u >= 1) continue; const a = i / 14 * PI * 2 + .3, d = 50 + (170 + 40 * (i % 2)) * (1 - (1 - u) ** 2), X = x + cos(a) * d, Y = y + sin(a) * d * .7; stamp(g, X, Y, u < .5 ? 30 : u < .75 ? 22 : 14, UP, u > .6); for (let n = 1; n < 9; n++) dot(g, X - cos(a) * n * 5, Y - sin(a) * n * 3.5, n < 4 ? 4 : 2, n < 4 ? AIR.w : AIR.b); }
+    // splinters of air thrown far
+    for (let i = 0; i < 14; i++) { const u = (k - .06) / .8; if (u <= 0 || u >= 1) continue; const a = i / 14 * PI * 2 + .3, d = 50 + (170 + 40 * (i % 2)) * (1 - (1 - u) ** 2), X = x + cos(a) * d, Y = y + sin(a) * d * .7; for (let n = 0; n < (u < .6 ? 9 : 5); n++) dot(g, X - cos(a) * n * 5, Y - sin(a) * n * 3.5, n < 4 ? 4 : 2, n < 4 ? AIR.w : AIR.b); }
     if (f < 18) puffs(g, q.tx, q.ty, f, 70, q.seed + 5, true);
     if (k > .12) rocks(g, q.tx, q.ty, k * 1000, 34, q.seed + 21, 60);
     if (k > .3) rocks(g, q.tx, q.ty, (k - .3) * 1000, 18, q.seed + 57, 90);
