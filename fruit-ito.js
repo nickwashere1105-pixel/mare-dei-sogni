@@ -87,7 +87,7 @@
     if (p.itoLast !== m) { p.itoLast = m; if (n < CHAIN.max) { p.itoLink = n + 1; W.floater(p.x, p.y - 66, p.itoLink === CHAIN.max ? 'CHAIN MAX!' : `CHAIN ${p.itoLink}`, p.itoLink === CHAIN.max ? '#ffffff' : '#ffa8cc', p.itoLink === CHAIN.max); if (p.itoLink === CHAIN.max) { W.tone(1400, .3, 'triangle', .06, 900); W.spark(p.x, p.y - 22, '#ffa8cc', 18, 90); } else W.tone(700 + p.itoLink * 140, .09, 'sine', .05, 200); } }
     p.itoT = CHAIN.time; return v;
   }
-  const chainOf = (q, W) => (q === W.player ? q.itoLink || 0 : Array.isArray(q.fk) ? max(0, min(CHAIN.max, floor(q.fk[3] || 0))) : 0);
+  const chainOf = (q, W) => (q === W.player ? q.itoLink || 0 : q.fruit === 'ito' && Array.isArray(q.fk) ? max(0, min(CHAIN.max, floor(q.fk[3] || 0))) : 0);
   // one loop of thread round you for each link, turning; at the full chain they shine and throw off light
   function chain(g, q, n, now, front) {
     const x = q.x, y = q.y - (q.z || 0), full = n >= CHAIN.max;
@@ -113,7 +113,7 @@
   // the cage of any pirate on this screen: your own from its state, a friend's from what travels with them
   function cageOf(q, W, now) {
     if (q === W.player) return q.itoCage || null;
-    const f = q.fk; if (!Array.isArray(f) || f.length < 3 || f[2] < 0) return null; if (q.itoFk !== f) { q.itoFk = f; q.itoAt = now; }
+    const f = q.fk; if (q.fruit !== 'ito' || !Array.isArray(f) || f.length < 3 || f[2] < 0) return null; if (q.itoFk !== f) { q.itoFk = f; q.itoAt = now; }
     const t = f[2] + min(.3, (now - q.itoAt) / 1000); return t < CAGE.life + CAGE.after ? { x: f[0], y: f[1], t } : null;
   }
   const cagingOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itocage';
@@ -477,7 +477,6 @@
         else for (let u = -1; u <= 1; u += .045) dot(g, x + ox + c0 * u, y + oy + s0 * u, Math.abs(u) < .5 ? C.pale : C.pink);
         if (late < .05) { star(g, x + ox + c0, y + oy + s0, 10); star(g, x + ox - c0, y + oy - s0, 10); }
       }
-      if (s < .05) veil(g, x, y, 'rgba(255,224,238,.22)');
     }
     if (over >= 0 && over < .8) { // the end
       const cy = y - 30, w = 120 * max(0, 1 - over / .55) * min(1, over * 18);
@@ -488,9 +487,7 @@
       for (let w2 = 0; w2 < 3; w2++) { const s = over - w2 * .09; if (s < 0 || s > .4) continue; const R = 24 + s * 1500; ring(g, x, y, R, R * flat, s < .15 ? C.white : C.pink, s > .22 ? 2 : 0); ring(g, x, y, R - 8, (R - 8) * flat, C.rose, 3); }
       for (let j = 0; j < 20; j++) { const b = j * 1.3, d = 26 + over * (300 + (j % 4) * 150), up = sin(min(1, over * 1.4) * PI) * (40 + j % 5 * 14); dot(g, x + cos(b) * d, y + sin(b) * d * flat - up, j % 2 ? '#8a7a58' : '#c8b890', 8, 6); }
       for (let j = 0; j < 70; j++) { const X = x + ((j * 197) % 1120) - 560, Y = y - 420 + ((j * 53) % 150) + over * over * 340 + over * 60; if (over > .25) string(g, X, Y, X + 6, Y + 8, X + sin(now / 90 + j) * 6, Y + 18, over > .6 ? 2 : 1, C.pale); } // thread raining down
-      if (over < .14) veil(g, x, y, `rgba(255,240,248,${(.85 * (1 - over / .14)).toFixed(2)})`);
     }
-    if (t < .14) veil(g, x, y, `rgba(255,240,248,${(.75 * (1 - t / .14)).toFixed(2)})`);
   }
 
   // Sky Path in pictures: a cloud gathers where the strings bite, the strings stay taut as you swing, pink thread streams behind, and you land in a burst of web

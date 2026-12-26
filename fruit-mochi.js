@@ -77,7 +77,7 @@
   }
   const pack = (p) => (p.mochiHole && p.mochiHole.t > 0 ? [Math.round(p.mochiHole.t * 100) / 100, Math.round(p.mochiHole.a * 100) / 100] : 0);
   // the hole that opens where the blow comes: the ground seen through the pirate, the mochi pushed out round it, and the blow going on out the other side
-  const holeOf = (p, W) => (p === W.player ? p.mochiHole : p.fk && { t: p.fk[0], a: p.fk[1] });
+  const holeOf = (p, W) => (p === W.player ? p.mochiHole : p.fruit === 'mochi' && p.fk && { t: p.fk[0], a: p.fk[1] });
   const open = (h) => (h && h.t > 0 ? Math.max(0, Math.min(1, (SOFT.show - h.t) / .08, h.t / .18)) : 0);
   const SEEN = new Map(); // what lies behind each pirate with a hole, taken before the pirates are drawn
   function behind(ctx, W) {

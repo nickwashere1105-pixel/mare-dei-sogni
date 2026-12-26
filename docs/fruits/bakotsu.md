@@ -8,7 +8,8 @@ Canon (manga chapter 1110): a skeleton horse and a half-human form, great speed,
 - M1: two hoof blows, a rearing kick and a freezing hand cut. With a weapon, its own swings trail cold.
 - Z, Grave Cut: a flash past one enemy; a beat later the cut freezes.
 - X, Bone Gallop: gallop through a crowd cutting everyone, then they all freeze at once.
-- C, Underworld Stampede: the giant skeleton horse tramples a wide path.
+- C first build, Underworld Stampede (the giant skeleton horse), was dropped by Nick ("don't use the horse for now", 2026-12-26); the code is in commit 04c0788.
+- C now, Thousand Graves (Nick: a mix of the giant frost slash and the hundred cuts, "big as hell"; 480 damage, 46 stamina, 22 s): 26 fast flashes across an ellipse 300 px to each side (most of the screen), then from where they started the pirate raises a great blade and sends a crescent 660 px (200 to each side), made bigger at Nick's request; effects hard-edged and the flashes random each cast (the friend is sent the number in pack[3]). Every enemy caught is hit once, when all cuts open together, and frozen 1.6 s. Untouchable throughout; the flashes are only drawn, the pirate never moves.
 - G, hybrid: the pirate's upper body on the horse's body. Much faster, higher leap, same Z X C, usable from the start.
 - Passives: faster after running for a second; 15% more damage to frozen enemies.
 - The cold: grey-white frost and pale ghost flames. No crystals, no blue (that is Hie Hie).
@@ -19,3 +20,7 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - M1 (bare hands): hoof, hoof, rearing stamp, cold cut. The first three chill (frost only, no slow), the fourth freezes for 0.9 s. With a weapon: the weapon's own blows with a cold trail; every fourth one freezes.
 - Z, Grave Cut (230 damage, 24 stamina, 8 s): 0.34 s of gathering, a 0.16 s flash past the locked or nearest enemy (180 reach; 140 with nobody there), untouchable while running. The cut opens 0.42 s after passing and freezes for 1.6 s. One enemy only.
 - Nick, 2026-12-26: no horse figure in Grave Cut (the skull, the galloping skeleton and the head in the impact frame were removed). Hoofprints and the trail of ghost fire stay.
+- X, Bone Gallop (260 damage, 32 stamina, 13 s): 0.4 s of hoofbeats, then from one enemy to the next (up to 6 within 200; 0.11 s each; 160 straight ahead with nobody there), untouchable while running. 0.46 s after the last, every cut opens together and freezes for 1.6 s. No horse figure. Grave Cut approved by Nick 2026-12-26.
+- X approved by Nick ("sick", 2026-12-26).
+- C, Underworld Stampede (480 damage, 46 stamina, 22 s): 0.75 s in which bones fly in and the pirate rises as the giant skeleton horse, then a 0.9 s charge of 290 px (44 to each side), untouchable, freezing for 1.6 s. The horse is drawn from the side only (turned left or right).
+- Nick on that film: "remove the last big slash, make it cooler". The crescent and its frozen road are gone: after the flashes comes 0.65 s of silence (blade sheathed, cuts lighting one by one), a click, then every cut opens in turn and parts down the middle while the screen splits along the three longest and slides. Only the flashed ground is hit now.
