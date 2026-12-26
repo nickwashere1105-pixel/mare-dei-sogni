@@ -19,7 +19,7 @@
   const YANAGI = { hits: [.2, .56, 1.02], r: 135, half: .82, near: 14, last: 1.8, stag: [16, 16, 46], knock: [6, 6, 60], down: 1.3 };
   // the rain: where each punch goes, as a share of half and of r, one after the other: right arm, left arm, right arm ...
   const KICKS = [[-.5, .78], [.5, .98], [-.9, .62], [.82, .74], [0, 1], [-.66, .93], [-.3, .66], [.3, .84], [-.82, .9], [.96, .66], [-.16, .97], [.62, .88], [-.46, .76], [.16, .7], [-.95, .95], [.72, .62], [-.2, .98], [.42, .8], [-.6, .66], [.9, .94], [-.02, .6], [.12, .9], [-.74, .84], [.24, .78], [-.36, .96], [.56, .72]].map(([off, far], i) => ({ off, far, side: i % 2 ? -1 : 1, at: .02 + i * .029 }));
-  const OUT = .06, HELD = .06, HOME = .08; // a fist flies out, stays a moment, is drawn back
+  const OUT = .08, HELD = .03, HOME = .13; // a fist whips out, shivers a moment, flows back: long enough that they run into each other
   const BIG = { rise: .8, go: .93, at: YANAGI.hits[2], held: .2, far: .82 }; // the finish: both arms drawn back, thrown, and both fists land
   const STOMPS = []; // the stomping going on, the friends' too
   const inFan = (q, t) => { const dx = t.x - q.x, dy = t.y - q.y, d = Math.hypot(dx, dy), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - q.a), Math.cos(Math.atan2(dy, dx) - q.a))); return d <= YANAGI.r + t.r && (d <= YANAGI.near + t.r || off <= YANAGI.half + Math.asin(Math.min(1, t.r / d))); };
@@ -99,7 +99,8 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi') { W.freeze(m.down ? .13 : .04); return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
+  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi') { if (m.down) W.freeze(.1); // no freeze in the rain: it would make the barrage stutter
+    return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
   const INK = '#08060a', TONE = ['#fffdf4', '#f3e8d2', '#cdb6c2', '#9c7f98'], CRUST = ['#f4c878', '#d99a48', '#a4642e']; // cream that turns violet in the shade · the toasted crust where it has set hard
@@ -247,6 +248,33 @@
     // heat in one long seam
     g.fillStyle = '#ff7a1a'; for (let u = 14; u < len - 10; u += 14) g.fillRect(even(sx + c * u + s * up * -r * .5), even(sy + s * u + c * up * r * .5), 6, 2);
   }
+  // the same arm while it whips: the one block bent along a curve (bx, by pulls it), the heat in its seam running toward the hand
+  function whip(g, sx, sy, bx, by, ex, ey, r, t) {
+    const N = 9, P = [], up = ex >= sx ? 1 : -1, d = even(r * .7);
+    for (let i = 0; i <= N; i++) { const k = i / N, j = 1 - k; P.push([j * j * sx + 2 * j * k * bx + k * k * ex, j * j * sy + 2 * j * k * by + k * k * ey]); }
+    const segs = []; let len = 0; for (let i = 0; i < N; i++) { const [x, y] = P[i], dx = P[i + 1][0] - x, dy = P[i + 1][1] - y, n = Math.hypot(dx, dy) || .01; segs.push([x, y, dx / n, dy / n, n, len]); len += n; }
+    const reach = r + d, I = Math.floor((Math.min(sx, bx, ex) - reach) / 2) - 1, J = Math.floor((Math.min(sy, by, ey) - reach) / 2) - 1, W = Math.ceil((Math.max(sx, bx, ex) + reach) / 2) + 2 - I, H = Math.ceil((Math.max(sy, by, ey) + reach) / 2) + 2 - J;
+    // only the cells beside a piece of the curve are looked at: each keeps how far along (u) and how far off (v, below 0 to the sky) it is
+    const best = new Float32Array(W * H).fill(1e9), U = new Float32Array(W * H), V = new Float32Array(W * H);
+    segs.forEach(([x, y, cx, cy, n, from], i) => {
+      const x0 = Math.floor((Math.min(x, x + cx * n) - reach) / 2) - I, x1 = Math.ceil((Math.max(x, x + cx * n) + reach) / 2) - I, y0 = Math.floor((Math.min(y, y + cy * n) - reach) / 2) - J, y1 = Math.ceil((Math.max(y, y + cy * n) + reach) / 2) - J;
+      for (let j = Math.max(0, y0); j <= Math.min(H - 1, y1); j++) for (let c = Math.max(0, x0); c <= Math.min(W - 1, x1); c++) {
+        const px = (c + I) * 2 + 1 - x, py = (j + J) * 2 + 1 - y, a = px * cx + py * cy; if ((i === 0 && a < -2) || (i === N - 1 && a > n)) continue;
+        const q = Math.max(0, Math.min(n, a)), ox = px - cx * q, oy = py - cy * q, dist = ox * ox + oy * oy, k = j * W + c;
+        if (dist < best[k]) { best[k] = dist; U[k] = from + q; V[k] = ((py * cx - px * cy) < 0 ? -1 : 1) * up * Math.sqrt(dist); }
+      }
+    });
+    const has = (c, j) => { if (c < 0 || j < 0 || c >= W || j >= H) return false; const k = j * W + c; return best[k] < 1e9 && V[k] >= -r - d && V[k] <= r; };
+    for (let j = 0; j < H; j++) for (let c = 0; c < W; c++) {
+      let col = null;
+      if (has(c, j)) {
+        const k = j * W + c, v = V[k];
+        col = v < -r ? (v < -r - d + 2 ? '#c9b8e8' : HAKI[0]) : v < -r + 2 ? '#c9b8e8' : v > r * .45 ? HAKI[2] : HAKI[1];
+        if (Math.abs(v + r * .4) < 1.3 && ((U[k] - t * 260) % 18 + 18) % 18 < 7 && U[k] > 8 && U[k] < len - 6) col = '#ff7a1a';
+      } else if (has(c - 1, j) || has(c + 1, j) || has(c, j - 1) || has(c, j + 1)) col = INK;
+      if (col) { g.fillStyle = col; g.fillRect((c + I) * 2, (j + J) * 2, 2, 2); }
+    }
+  }
   // the hand at the end: an ordinary clenched fist, wrist, four fingers and a thumb across them, black with Haki
   function hand(g, x, y, a, r) {
     const c = Math.cos(a), s = Math.sin(a), up = c >= 0 ? 1 : -1, at = (px, py) => [((px - x) * c + (py - y) * s) / r, ((py - y) * c - (px - x) * s) * up / r]; // u to the front, v below 0 to the sky
@@ -354,9 +382,10 @@
     const to = (side, off, far, d) => { const [sx, sy] = sh[side], [x, y] = footAt(q, off, far); return [sx + (x - sn * side * 6 - sx) * d, sy + (y - CHEST + c * side * 6 - sy) * d]; };
     // one arm: a block of Haki from the shoulder to the fist, size = half the fist
     // part: 'block' = the arm, 'fist' = the hand and what it holds; without one, both
-    const arm = (g, side, ex, ey, size, r, fly, part) => {
-      const [sx, sy] = sh[side], a = Math.atan2(ey - sy, ex - sx);
-      if (part !== 'fist') stretched(g, sx, sy, ex - Math.cos(a) * size, ey - Math.sin(a) * size, r);
+    // bend = how far the middle of the arm is thrown to the side, sag = how far it hangs
+    const arm = (g, side, ex, ey, size, r, fly, part, bend = 0, sag = 0) => {
+      const [sx, sy] = sh[side], way = Math.atan2(ey - sy, ex - sx), bx = (sx + ex) / 2 - Math.sin(way) * bend, by = (sy + ey) / 2 + Math.cos(way) * bend + sag, a = Math.atan2(ey - by, ex - bx);
+      if (part !== 'fist') whip(g, sx, sy, bx, by, ex - Math.cos(a) * size, ey - Math.sin(a) * size, r, p.t);
       if (part === 'block') return;
       hand(g, ex, ey, a, size);
       if (holds && side === 1) { const hx = ex + Math.cos(a) * (size + 2), hy = ey + Math.sin(a) * (size + 2); if (held.length) carried(g, held, grip[0], grip[1], hx, hy, a); else plain(g, look.weapon, gun, hx, hy, a); }
@@ -373,18 +402,24 @@
         }
       } else if (T < BIG.rise) {
         const list = [];
-        for (const k of KICKS) {
+        for (const [n, k] of KICKS.entries()) {
           const u = T - k.at; if (u < 0 || u > OUT + HELD + HOME) continue;
-          const grow = u < OUT ? u / OUT : u < OUT + HELD ? 1 : 1 - (u - OUT - HELD) / HOME, [ex, ey] = to(k.side, k.off, k.far, .15 + .85 * grow);
-          list.push({ side: k.side, ex, ey, fly: u < OUT });
+          const curl = (n % 4 < 2 ? 1 : -1) * (18 + (n % 3) * 9);
+          let grow, bend, sag = 0, size = 10, fly = false;
+          if (u < OUT) { const x = u / OUT; grow = 1 - (1 - x) ** 3 + Math.sin(x * Math.PI) * .08; bend = curl * (1 - x) ** .6; fly = x < .8; if (x > .8) size = 12; }
+          else if (u < OUT + HELD) { const x = (u - OUT) / HELD; grow = 1; bend = Math.sin(x * Math.PI * 2) * 7; size = 12 - x * 2; }
+          else { const x = (u - OUT - HELD) / HOME; grow = 1 - x * x; bend = -curl * .8 * Math.sin(x * Math.PI); sag = 16 * Math.sin(x * Math.PI); size = 10 - x * 3; }
+          const [ex, ey] = to(k.side, k.off + Math.sin(u * 30) * .04, k.far, .12 + .88 * grow);
+          list.push({ side: k.side, ex, ey, fly, bend, sag, size, drip: u > OUT + HELD });
         }
-        for (const side of [-1, 1]) if (!list.some((L) => L.side === side)) { const [ex, ey] = to(side, side * .4, .3, .5); list.push({ side, ex, ey }); } // never without an arm
-        list.sort((u, v) => u.ey - v.ey); for (const part of ['block', 'fist']) for (const L of list) arm(g, L.side, L.ex, L.ey, 10, 4, L.fly, part); // the far ones first, every hand over every arm
+        for (const side of [-1, 1]) if (!list.some((L) => L.side === side)) { const [ex, ey] = to(side, side * .4, .3, .5); list.push({ side, ex, ey, size: 9, bend: Math.sin(p.t * 24) * 10 }); } // never without an arm
+        list.sort((u, v) => u.ey - v.ey); for (const part of ['block', 'fist']) for (const L of list) arm(g, L.side, L.ex, L.ey, L.size, 4, L.fly, part, L.bend, L.sag); // the far ones first, every hand over every arm
+        for (const L of list) if (L.drip) lump(g, L.ex + Math.cos(face) * 8, L.ey + 8, false); // mochi flung off as a fist is snatched back
       } else { // the finish: both cocked far back, then both at once
         for (const side of sn < 0 ? [1, -1] : [-1, 1]) {
           const [sx, sy] = sh[side];
-          if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / .1), ex = sx - c * 24 * k - sn * side * 18 * k, ey = sy - 10 * k - sn * 12 * k + c * side * 6 * k; arm(g, side, ex, ey, 9 + 6 * k, 7); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
-          else { const d = Math.min(1, (T - BIG.go) / (BIG.at - BIG.go)) * (1 - back), [ex, ey] = to(side, side * .2, BIG.far, .15 + .85 * d); arm(g, side, ex, ey, 15 - back * 6, 8, T < BIG.at); }
+          if (T < BIG.go) { const k = Math.min(1, (T - BIG.rise) / (BIG.go - BIG.rise)), e = Math.sin(k * Math.PI / 2), ex = sx - c * 26 * e - sn * side * 18 * e, ey = sy - 12 * e - sn * 12 * e + c * side * 6 * e; arm(g, side, ex, ey, 9 + 7 * e, 7, false, null, side * 22 * Math.sin(k * Math.PI), -10 * e); for (let i = 0; i < 2; i++) bolt(g, ex, ey, i * 3 + side + p.t * 16, 30, Math.floor(p.t * 16) + i); }
+          else { const x = Math.min(1, (T - BIG.go) / (BIG.at - BIG.go)), after = Math.max(0, T - BIG.at), d = (x * x + Math.sin(after * 40) * .05 * Math.exp(-after * 14)) * (1 - back * back), [ex, ey] = to(side, side * .2, BIG.far, .15 + .85 * d); arm(g, side, ex, ey, 15 - back * 6 + (after && after < .06 ? 3 : 0), 8, T < BIG.at, null, side * (30 * (1 - x) ** .7 + Math.sin(after * 45) * 12 * Math.exp(-after * 12)), back * 18); }
         }
       }
       g.flush(); ctx.globalAlpha = was;
