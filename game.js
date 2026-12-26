@@ -553,7 +553,7 @@
   function applyHit(t, dmg, stag, kb, ang, by, st) {
     if (t.sh && !t.sh.done) { stag = kb = 0; st = null; dmg = Math.min(dmg, Math.max(0, t.hp - 1)); if (!t.def.figure) { const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + dmg; t.hp -= dmg; return; } } // between two places nobody falls
     if (st && st.king && (t.def.boss || t.def.chief)) { if (t.kinged) stag = 0; else if (t.state !== 'stagger' && t.state !== 'parried') t.kinged = true; } // the Supreme King's shakes a boss once a fight
-    if (t.def.figure) return MINDOF(t).hit(t, dmg, stag, kb, ang, by, FK.forFigure(st));
+    if (t.def.figure) { if (st && FK.onLight(st.k)) FK.mark(t, st, by); return MINDOF(t).hit(t, dmg, stag, kb, ang, by, FK.forFigure(st)); } // a status with `light` (poison) stays on the body of light too
     const T = t.tally = t.tally || {}; T[by] = (T[by] || 0) + Math.min(dmg, Math.max(0, t.hp)); t.hp -= dmg; t.flinch = 0.16; t.flinchA = ang; applyStatus(t, st, by);
     if (by !== t.tg && (t.state === 'idle' || Math.random() < COMBAT.ONLINE.aggroOnHit)) { t.tg = by; t.tgT = 0; } t.sore = t.def.detect ? MIND.sore : 0; // whoever was at peace turns to the one who hurt them (not who notices nobody at all, like the Hanging Drum)
     kb /= t.def.mass || 1; t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
@@ -1234,6 +1234,7 @@
   // a fruit of its own file asks these things of the game. It also has everything BG has (KW.hit, KW.walk, KW.swish, KW.cry…)
   Object.setPrototypeOf(KW, BG); Object.assign(KW, {
     player, mates, num: (v, a, b, d) => num(v, a, b, d), keeps: () => keeps(), enemies: () => enemies, crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)],
+    drain: (e, d, by, color) => { if (!keeps() || !e.alive || !e.def || e.kind === 'dummy' || (e.sh && !e.sh.done)) return; d = Math.max(1, Math.round(d)); if (e.def.figure) { const was = e.hp; MINDOF(e).hit(e, d, 0, 0, 0, by || 0, null); if (e.hp < was) { floater(e.x + 6, e.y - 60, Math.round(was - e.hp), color || '#c867e6'); tell({ k: 'hurt', i: e.id, d: Math.round(was - e.hp) }); } return; } const T = e.tally = e.tally || {}; T[by || 0] = (T[by || 0] || 0) + Math.min(d, Math.max(0, e.hp)); e.hp -= d; floater(e.x + 6, e.y - 48, d, color || '#c867e6'); tell({ k: 'hurt', i: e.id, d }); if (e.hp <= 0) killEnemy(e); }, // poison of a fruit: damage with no blow (the Admiral takes it through his own rules)
     damage: damageTarget, abilityDamage, cooldownOf, spend, canAct, startMove, save, input: IN,
     handAtk: (mul) => Math.round(Math.max(bareHands() ? player.wb.atk : 0, weaponBuild(DB.unarmed, A0).atk) * mul * (1 + mastOf(player.fruit).dmg * masteryLv(player.fruit))), mastery: () => masteryLv(player.fruit),
     strong: (t) => !!t.def && !t.def.weak, movable: (t) => !!t.def && t.alive && !t.def.still && (!t.def.figure || MINDOF(t).movable(t)),
@@ -1503,7 +1504,7 @@
   function walkHome(e, dt) { if (Math.hypot(e.x - e.homeX, e.y - e.homeY) < 14) { e.back = false; e.wm = false; e.wander = 1; return null; } const w = route(e, e.homeX, e.homeY, dt); if (!w) { e.back = false; e.homeX = e.x; e.homeY = e.y; return null; } e.wm = true; e.face = Math.atan2(w.y - e.y, w.x - e.x); return [Math.cos(e.face), Math.sin(e.face)]; }
   function updateEnemy(e, dt) {
     if (e.sh && !e.sh.done && e.alive) { e.vx = e.vy = 0; e.flash = Math.max(0, e.flash - dt); return; } // the ROOM holds them still for a moment
-    if (e.def.figure) return MINDOF(e).think(e, dt); // the Admiral (admiral.js) has a mind of his own
+    if (e.def.figure) { FK.marksTick(e, dt, true, KW); return MINDOF(e).think(e, dt); } // the Admiral (admiral.js) has a mind of his own
     const E = e.def; FK.marksTick(e, dt, true, KW); if (e.state !== 'windup' && e.state !== 'attack') pickTarget(e, dt); const p = actor(e.tg);
     e.t += dt; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.poiseT += dt; if (e.sore > 0) e.sore -= dt;
     e.flinch = Math.max(0, e.flinch - dt); e.iceT = Math.max(0, e.iceT - dt); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 1; }
@@ -2317,7 +2318,7 @@
   }
   const stars = (x, y, now) => STRIKE.dizzy(ctx, x, y, now);
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); } return; }
+    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); } return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
     { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
@@ -2465,6 +2466,7 @@
     // particles + floaters
     for (const q of particles) STRIKE.bit(ctx, q);
     ctx.globalAlpha = 1; ctx.textAlign = 'center'; CHUNK.whole(ctx, cv, VW, VH); // the world is made of big pixels; words and scenes stay fine
+    FK.each('fine', ctx, now, KW); // a fruit's own pictures that must keep every pixel
     for (const f of floaters) { if (f.text === '!') { if (f.t < .9 || Math.floor(f.t * 20) % 2) STRIKE.warn(ctx, f.x, f.y + 10 - Math.max(0, f.t) * 18); ctx.globalAlpha = 1; continue; } ctx.font = `${f.big ? 'bold 13px' : '10px'} "Jersey 15"`; ctx.globalAlpha = clamp(1 - f.t / 1.1, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y - Math.max(0, f.t) * 18) + 1); ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y - Math.max(0, f.t) * 18)); }
     ctx.globalAlpha = 1;
     // dummy dps
