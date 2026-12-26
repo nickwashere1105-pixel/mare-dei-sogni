@@ -200,6 +200,26 @@ window.NEKO = (() => {
     for (const [side, big, late] of [[1, true, 0], [-1, false, .03]]) { const P = [[4, side * 17, side > 0 ? 58 : -4], [50, side * 2, 28], [20, -side * 22, side > 0 ? -4 : 58]].map(([f, r, z]) => { const w = R.W(f * (huge ? 1.15 : 1), r, z); return [R.X + w[0], R.Y + w[1]]; }), at = (u) => [(1 - u) * (1 - u) * P[0][0] + 2 * u * (1 - u) * P[1][0] + u * u * P[2][0], (1 - u) * (1 - u) * P[0][1] + 2 * u * (1 - u) * P[1][1] + u * u * P[2][1]], m = R.W(0, 0, 22); fury(g, at, (q - late) / .32, pal, R.X + m[0], R.Y + m[1], (huge ? 8 : 6.2) * S, big); }
   }
 
+  // Shigan: light gathers in one fingertip, the body is gone, and one needle of light goes through. x = how far you jumped
+  function shiganFx(g, st, R, S, pal) { const { t, wu, x } = st, T = t - wu, c = Math.cos(st.a), s = Math.sin(st.a), Z = S * 1.2, at = (f, r, z) => { const w = R.W(f, r, z); return [R.X + w[0], R.Y + w[1]]; };
+    const line = (x0, y0, x1, y1, w, col) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i <= n; i++) dot(g, lerp(x0, x1, i / n), lerp(y0, y1, i / n), col, w); };
+    if (T < .09) { const h = at(-7, 9, 24), k = clamp(t / wu, 0, 1); if (T < 0) { for (let i = 0; i < 14; i++) { const q = (k * 2.4 + rnd(i)) % 1, b = i / 14 * PI * 2 + rnd(i + 5), d = (44 - q * 40) * Z; line(h[0] + Math.cos(b) * d, h[1] + Math.sin(b) * d, h[0] + Math.cos(b) * (d + 10 * k * Z), h[1] + Math.sin(b) * (d + 10 * k * Z), q > .5 ? 4 : 2, q > .6 ? '#ffffff' : i % 3 ? pal[1] : '#d8401a'); } glint(g, h[0], h[1], Math.round((6 + 12 * k) * Z), pal[2]); } }
+    if (T < 0) return;
+    const dx = (x && x[0]) || 0, dy = (x && x[1]) || 0, O = [R.X - dx, R.Y - dy];
+    if (T < .3) { const k = T / .3; // where you were: the air snaps shut, and the streaks of where you went
+      for (let i = 0; i < 9; i++) { if (rnd(i + 40) < k * .9) continue; const X = O[0] + (i - 4) * 4 * S, h = (18 + rnd(i) * 34) * S * (1 - k * .5), y = O[1] - 4 - rnd(i + 3) * 16 * S - k * 14; line(X, y, X, y - h, k < .15 ? 4 : 2, i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? pal[1] : '#d8401a'); }
+      for (let i = 0; i < 40; i++) { const b = i / 40 * PI * 2, r = (8 + out(k) * 34) * Z; if (k > .5 && i % 3 === 0) continue; dot(g, O[0] + Math.cos(b) * r, O[1] + Math.sin(b) * r * .45, k < .3 ? '#ffffff' : pal[1], k < .5 ? 4 : 2); }
+      if (Math.hypot(dx, dy) > 12) for (let i = 0; i < 7; i++) { const off = (i - 3) * 6 * S, h = (8 + rnd(i + 11) * 30) * S, a0 = clamp(k * 1.7 - rnd(i) * .25, 0, 1), a1 = clamp(.45 + k * 2.2, 0, 1); if (a1 <= a0) continue; const P0 = [O[0] - s * off, O[1] + c * off * .5 - h], P1 = [R.X - s * off, R.Y + c * off * .5 - h]; line(lerp(P0[0], P1[0], a0), lerp(P0[1], P1[1], a0), lerp(P0[0], P1[0], a1), lerp(P0[1], P1[1], a1), k < .4 ? 4 : 2, i === 3 ? '#ffffff' : i % 2 ? pal[1] : '#d8401a'); } }
+    const q = T - .09; if (q < 0) return;
+    if (q < .3) { const e = out(q / .06), fade = clamp((q - .1) / .2, 0, 1), A = at(14 + 40 * fade, 2, 27), B = at(30 + 52 * e, 1, 27);
+      for (const [off, w, col] of [[6, 2, '#d8401a'], [-6, 2, '#d8401a'], [3, 2, pal[1]], [-3, 2, pal[1]], [0, 4, '#ffffff']]) { if (fade > .6 && off) continue; const k = 1 - fade * .8; line(A[0] - s * off * k, A[1] + c * off * k, B[0], B[1], w, col); }
+      for (let j = 0; j < 3; j++) { const u = q * 4.2 - j * .22; if (u <= 0 || u >= 1) continue; const m = at(32 + j * 15, 1, 27), r = (6 + out(u) * (22 - j * 3)) * Z, n = Math.ceil(r * 3); for (let i = 0; i < n; i++) { const b = i / n * PI * 2, ex = Math.cos(b) * r * .34, ey = Math.sin(b) * r; if (u > .6 && i % 4 < 2) continue; dot(g, m[0] + ex * c - ey * s, m[1] + ex * s * .8 + ey * c, u < .35 ? '#ffffff' : u < .65 ? pal[1] : '#d8401a', u < .5 ? 4 : 2); } } // rings round the thrust
+      if (q < .1) glint(g, B[0], B[1], Math.round(22 * (1 - q * 6) * Z), pal[2]); }
+    if (q < .38) { const m = at(46, 1, 27); if (x && x[2] && q < .2) glint(g, m[0], m[1], Math.round(14 * (1 - q * 4) * Z), pal[2]); // and out of the other side
+      const u = q / .38; for (let i = 0; i < 14; i++) { const b = st.a + (rnd(i + 60) - .5) * .8, d = (30 + out(u) * (40 + rnd(i) * 60)) * Z, len = (16 * (1 - u)) * Z, y = R.Y - 24 * S + (rnd(i + 2) - .5) * 14; line(R.X + Math.cos(b) * d, y + Math.sin(b) * d * .8, R.X + Math.cos(b) * (d + len), y + Math.sin(b) * (d + len) * .8, u < .4 ? 4 : 2, i % 4 ? pal[1] : '#ffffff'); }
+      }
+  }
+
   // the barrage: a storm of blows, each with its own swipe and burst, the air rushing forward, the crossings, and the last one that splits the ground
   function barrageFx(g, st, R, S, pal, huge, BA) { const t = st.t, wu = st.wu, T = t - wu, c = Math.cos(st.a), s = Math.sin(st.a), Z = S * (huge ? 1.2 : 1);
     const at3 = (f, r, z) => { const w = R.W(f, r, z); return [R.X + w[0], R.Y + w[1]]; }, mid = at3(0, 0, 22);
@@ -267,5 +287,5 @@ window.NEKO = (() => {
     if (m.parts === 'nbite') { once('low', () => g.growl(2)); if (p.t < m.wu * .68) { m.tg = aim(R.range, 1.4); return; } if (p.t < m.wu) { once('dash', () => { g.dust(p.x, p.y, 8); g.leapSnd(); }); const t = m.tg, [a, b] = c(), v = R.dash / (m.wu * .32) * dt; if (!t || Math.hypot(t.x - p.x, t.y - p.y) > t.r + 21) g.walk(p, a * v, b * v); return; }
       if (T >= BI.one + .03) once('one', () => { m.one = front(R.reach, .8, { m: R.first, stag: R.firstStag, knock: 3 }, 'body'); g.thump(); }); if (T >= BI.two - .16) once('wind', () => g.growl(0)); if (T >= BI.two + .09) once('two', () => { let best = null, bd = 1e9; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y), q = Math.abs(turn(Math.atan2(t.y - p.y, t.x - p.x) - p.face)); if (d < (R.reach + 6) * S + t.r && q < .85 && d < bd) { bd = d; best = t; } } g.snapJaw(); if (best) { const weak = best.state === 'stagger' || best.state === 'parried'; g.hit(best, { ...m, m: weak ? R.weak : 1 }, p.face); g.clawHit(best, p.face, 'bite'); if (weak) g.say(best, 'EXECUTED'); g.momentum(10); m.n = (m.n || 0) + 1; } }); }
   }
-  return { marks, fury, blast, boom, pounceFx, barrageFx, biteFx, changeFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
+  return { marks, fury, blast, boom, pounceFx, shiganFx, barrageFx, biteFx, changeFx, slash, wheel, ST, POSE, SET, MOVES, BA, BI, PO, pick, sample, stance, frame, draw, echoes, trails, impact, claws, palette, tick, out, kit: { full, mixP, sample, inOut, into, lerp, clamp, rnd, turn, joint, beat, claws } };
 })();
