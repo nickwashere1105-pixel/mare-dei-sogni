@@ -68,6 +68,7 @@
   // while the arm is out it stays on them, though they move and you step in (x goes to the friends too)
   function tick(p, dt, W) { const m = p.move; rush(p, m, dt, W); if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
+  const smooth = (v) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
   // the donut rolls at them: it goes through bodies, stops short of the one it is after and never through a wall
   function rush(p, m, dt, W) {
     if (p.state !== 'attack' || !m || m.cast !== 'mochizangiri') return;
@@ -77,7 +78,7 @@
     if (T > BUZZ.rush) { if (!m.landed) { m.landed = 1; if (m.open && !free(p.x, p.y)) [p.x, p.y] = m.open; } return; }
     p.ghost = true; p.invuln = Math.max(p.invuln || 0, .05); if (!m.open) m.open = [p.x, p.y];
     const c = Math.cos(p.face), s = Math.sin(p.face), foe = p.lock && W.targets().includes(p.lock) ? p.lock : quarry(p, BUZZ.far + BUZZ.out, W);
-    let step = BUZZ.speed * dt; if (foe) step = Math.min(step, Math.max(0, (foe.x - p.x) * c + (foe.y - p.y) * s - BUZZ.short));
+    let step = BUZZ.speed * dt * smooth(.2 + T / .11) * (.3 + .7 * smooth((BUZZ.far - (m.gone || 0)) / 50)); if (foe) step = Math.min(step, Math.max(0, (foe.x - p.x) * c + (foe.y - p.y) * s - BUZZ.short) * Math.min(1, dt * 16));
     step = Math.min(step, BUZZ.far - (m.gone || 0)); if (!(step > 0)) return;
     const x = p.x + c * step, y = p.y + s * step;
     if (W.walkable(x, y) && W.walkable(x + c * 6, y + s * 6) && W.clear(p.x, p.y, x, y)) { p.x = x; p.y = y; m.gone = (m.gone || 0) + step; if (free(x, y)) m.open = [x, y]; }
@@ -568,28 +569,34 @@
     const m = p.move, T = p.t - m.wu, X = even(p.x), Y = even(p.y), a = p.face, c = Math.cos(a), s = Math.sin(a), left = c < 0 ? -1 : 1;
     const start = () => { const g = window.PX.pen(ctx), was = g.globalAlpha; if (fx.alpha != null) g.globalAlpha = fx.alpha; return [g, () => { g.flush(); g.globalAlpha = was; }]; };
     const ghost = (g, faint, paint) => { const was = g.globalAlpha; g.globalAlpha = was * faint; paint(); g.globalAlpha = was; };
-    const R = window.PX.paint(look, o), pirate = () => { if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 }); };
-    if (T < 0) { // the body softens, heaps up and rounds into the donut
-      const k = Math.min(1, p.t / m.wu); if (k < .55) pirate();
+    const R = window.PX.paint(look, o), whole = fx.alpha == null ? 1 : fx.alpha;
+    // the pirate, part gone over to dough: paler as it goes, then see-through
+    const dough = (Q, pale, faint) => { if (faint <= .02) return; const tint = pale > .02 ? `rgba(243,232,210,${pale.toFixed(2)})` : fx.tint; if (!window.PX.stand(ctx, Q, X, Y, tint, whole * faint)) { const was = ctx.globalAlpha; ctx.globalAlpha = whole * faint; window.PX.place(ctx, Q, { x: X - 24, y: Y - 61 }); ctx.globalAlpha = was; } };
+    // one spin from first to last: it winds up from still and never jumps
+    const turn = (p.t < m.wu ? 19 * p.t * p.t / m.wu : 19 * m.wu + 38 * T) * left;
+    if (T < 0) { // the body pales and softens, the dough swirls up round it and closes into the donut
+      const k = Math.min(1, p.t / m.wu), round = smooth((k - .3) / .7);
+      dough(R, smooth(k / .5), 1 - smooth((k - .38) / .35));
       const [g, end] = start();
-      if (k < .7) for (let i = 0; i < 4; i++) { const b = i * 1.57 + p.t * 14 * k; liquid(g, X, Y - 20, X + Math.cos(b) * 16 * (1 - k * .5), Y - 10 - k * 18 + Math.sin(b) * 8, 4 + 12 * k, p.t + i, p.y - 2); }
-      if (k >= .5) wheel(g, X, Y - 26, 12 + 24 * (k - .5) * 2, p.t * p.t * 60 * left);
-      if (k > .7) { ghost(g, .55, () => { for (let i = 0; i < 2; i++) spark(g, X, Y - 26, i * 3.1 + p.t * 16, 44, Math.floor(p.t * 16) + i); }); twinkle(g, X + 22, Y - 46, 12); }
+      const wet = smooth(k / .18) * (1 - smooth((k - .62) / .38));
+      if (wet > 0) ghost(g, wet, () => { for (let i = 0; i < 4; i++) { const b = i * 1.57 + turn * .8 + k * 4, far = 18 * (1 - round * .5); liquid(g, X, Y - 20 - 6 * round, X + Math.cos(b) * far, Y - 14 - 12 * k + Math.sin(b) * far * .6, 3 + 10 * Math.sin(Math.min(1, k * 1.2) * Math.PI), p.t + i, p.y - 2); } });
+      if (round > 0) ghost(g, smooth(round * 2.2), () => wheel(g, X, even(Y - 20 - 8 * round), 9 + 27 * round + Math.sin(round * Math.PI) * 5, turn));
+      if (k > .6) { ghost(g, .55 * smooth((k - .6) / .3), () => { for (let i = 0; i < 2; i++) spark(g, X, Y - 28, i * 3.1 + p.t * 16, 44, Math.floor(p.t * 16) + i); }); if (k > .82) twinkle(g, X + 22, Y - 48, 12); }
       end(); return true;
     }
     if (T < BUZZ.rush) { // the rush: the donut, what is left of where it was, torn air
-      const q = BUZZES.find((b) => b.m === m), back = q ? Math.min(m.gone == null && !q.mine ? 60 : Math.hypot(q.x - (q.trail[0] || [q.x])[0], q.y - (q.trail[0] || [0, q.y])[1]), 90) : 0, [g, end] = start(), turn = p.t * 34 * left, hop = Math.abs(Math.sin(T * 24)) * 4;
-      if (back > 12) for (const [k, faint] of [[1, .22], [.66, .4], [.33, .62]]) ghost(g, faint, () => wheel(g, even(X - c * back * k), even(Y - 26 - s * back * k), 34, turn - k * 1.6));
+      const q = BUZZES.find((b) => b.m === m), from = q && q.trail[0], back = from ? Math.min(Math.hypot(q.x - from[0], q.y - from[1]), 90) : 0, [g, end] = start(), going = smooth(T / .12) * (1 - smooth((T - BUZZ.rush + .1) / .1)), hop = Math.abs(Math.sin(T * 24)) * 4 * going;
+      if (back > 6) for (const [k, faint] of [[1, .22], [.66, .4], [.33, .62]]) ghost(g, faint * (.3 + .7 * going), () => wheel(g, even(X - c * back * k * (.3 + .7 * going)), even(Y - 28 - s * back * k * (.3 + .7 * going)), 34, turn - k * 1.6));
       wheel(g, X, even(Y - 28 - hop), 36, turn);
-      for (let n = 0; n < 3; n++) { const from = turn * .7 + n * 2.09; for (let b = 0; b < 1; b += .05) { g.fillStyle = b < .4 ? GLOW[0] : TONE[2]; g.fillRect(even(X + Math.cos(from - b * left) * 43), even(Y - 28 - hop + Math.sin(from - b * left) * 43), 2, 2); } } // the spin
-      for (let n = 0; n < 7; n++) { const off = (n - 3) * 11, d = 40 + (n * 29 + Math.floor(p.t * 30) * 17) % 38; for (let k = 0; k < 24; k += 2) { g.fillStyle = k < 10 ? GLOW[0] : TONE[2]; g.fillRect(even(X - c * (d + k) - s * off), even(Y - 28 - s * (d + k) + c * off), 2, 2); } } // speed lines
-      ghost(g, .55, () => spark(g, even(X - c * 38), even(Y - 28 - s * 38), a + Math.PI + (Math.floor(p.t * 12) % 2 ? .6 : -.6), 36, Math.floor(p.t * 16)));
+      for (let n = 0; n < 3; n++) { const a0 = turn * .7 + n * 2.09; for (let b = 0; b < 1; b += .05) { g.fillStyle = b < .4 ? GLOW[0] : TONE[2]; g.fillRect(even(X + Math.cos(a0 - b * left) * 43), even(Y - 28 - hop + Math.sin(a0 - b * left) * 43), 2, 2); } } // the spin
+      ghost(g, going, () => { for (let n = 0; n < 7; n++) { const off = (n - 3) * 11, d = 40 + (n * 29 + Math.floor(p.t * 30) * 17) % 38; for (let k = 0; k < 24 * going; k += 2) { g.fillStyle = k < 10 ? GLOW[0] : TONE[2]; g.fillRect(even(X - c * (d + k) - s * off), even(Y - 28 - s * (d + k) + c * off), 2, 2); } } }); // speed lines
+      ghost(g, .55 * going, () => spark(g, even(X - c * 38), even(Y - 28 - s * 38), a + Math.PI + (Math.floor(p.t * 12) % 2 ? .6 : -.6), 36, Math.floor(p.t * 16)));
       end(); return true;
     }
     // out of the donut: the arm goes up and back, hangs, falls
     const C = window.CHUNK, pulled = window.PX.paint(look, { ...o, pull: { L: 1 } }), sh = C && C.last ? C.last.l : pulled.hand.l;
     const sx = X + ((pulled.flip ? 48 - sh[0] : sh[0]) - 24) * pulled.big, sy = Y + (sh[1] - 61) * pulled.big;
-    const me = () => { if (!window.PX.stand(ctx, pulled, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, pulled, { x: X - 24, y: Y - 61 }); };
+    const born = smooth((T - BUZZ.rush) / .12), me = () => dough(pulled, 1 - born, born); // the pirate comes back out of the dough
     const down = [X + c * BUZZ.out, Y + s * BUZZ.out - 12];
     // the swing, in the upright plane of the blow: [time, angle (0 = ahead, a quarter turn = straight up), how long the arm is]. It never stops between them
     const SWING = [[BUZZ.rush, -.5, 16], [.49, 1.15, 50], [.555, 2.25, 78], [.61, 2.0, 96], [.648, .95, 106], [BUZZ.slam, -.25, BUZZ.out]];
@@ -602,7 +609,7 @@
     };
     // the bulge of the arm: its middle lags behind the fist
     const bend = (t, x, y) => { const [ox, oy] = spot(Math.max(BUZZ.rush, t - .045)); return [2 * (sx + (ox - sx) * .55) - (sx + x) / 2, 2 * (sy + (oy - sy) * .55) - (sy + y) / 2]; };
-    const open = clamp01((T - BUZZ.rush) / .1), after = T - BUZZ.slam, soft = clamp01((after - .24) / (m.act + m.rec - BUZZ.slam - .24));
+    const open = clamp01((T - BUZZ.rush) / .1), after = T - BUZZ.slam, soft = smooth((after - .2) / (m.act + m.rec - BUZZ.slam - .2));
     const wob = after < 0 ? 0 : Math.exp(-after * 9), size = after < 0 ? 10 + 12 * open : 22 * (1 + .28 * wob * Math.cos(after * 38)) * (1 - soft * .6);
     const arm = () => {
       const [g, end] = start();
@@ -615,14 +622,17 @@
         ghost(g, .6, () => { for (let i = 0; i < 2; i++) spark(g, even(x + Math.cos(i * 3.1 + Math.floor(p.t * 14)) * size), even(y + Math.sin(i * 3.1 + Math.floor(p.t * 14)) * size), i * 3.1 + Math.floor(p.t * 14), 28, Math.floor(p.t * 14) + i); });
       } else {
         // it lands, bounces, ripples and only then slumps back into dough
-        const hop = 22 * Math.exp(-after * 8) * Math.abs(Math.sin(after * 21)), ex = down[0], ey = down[1] - hop, ripple = 34 * Math.exp(-after * 7) * Math.cos(after * 30);
-        if (soft > .5) liquid(g, sx, sy, sx + (ex - sx) * (1 - soft), sy + (ey - sy) * (1 - soft), size, p.t, p.y - 2);
-        else buzzArm(g, sx, sy, ex, ey, size, p.t, (sx + ex) / 2, (sy + ey) / 2 - ripple - 46 * Math.exp(-after * 16) + soft * 30);
+        const hop = 22 * Math.exp(-after * 8) * Math.abs(Math.sin(after * 21)), home = smooth((soft - .25) / .75), ex = down[0] + (sx - down[0]) * home, ey = down[1] - hop + (sy - down[1]) * home, ripple = 34 * Math.exp(-after * 7) * Math.cos(after * 30);
+        const firm = 1 - smooth((soft - .2) / .45);
+        if (soft > .15) ghost(g, smooth((soft - .15) / .2) * (1 - smooth((soft - .85) / .15)), () => liquid(g, sx, sy, ex, ey, size * (1.1 - soft * .5), p.t, p.y - 2));
+        if (firm > .02) ghost(g, firm, () => buzzArm(g, sx, sy, ex, ey, size, p.t, (sx + ex) / 2, (sy + ey) / 2 - ripple - 46 * Math.exp(-after * 16) + soft * 30));
       }
       end();
     };
-    // the unwinding: crumbs of the donut fly off
-    const crumbs = () => { const t = T - BUZZ.rush; if (t > .2) return; const [g, end] = start(); for (let i = 0; i < 10; i++) lump(g, X + Math.cos(i * .63) * (16 + t * 220), Y - 28 + Math.sin(i * .63) * (16 + t * 220), i % 3 === 0); ghost(g, 1 - t * 5, () => wheel(g, X, Y - 28, 36 + t * 90, p.t * 34)); end(); };
+    // the unwinding: the donut spins down into the shoulder, crumbs of it swirl away
+    const crumbs = () => { const t = T - BUZZ.rush; if (t > .2) return; const [g, end] = start(), k = smooth(t / .15), wx = X + (sx - X) * k, wy = Y - 28 + (sy - Y + 28) * k;
+      if (k < 1) ghost(g, 1 - k, () => wheel(g, even(wx), even(wy), 36 - 26 * k, turn));
+      ghost(g, 1 - smooth(t / .2), () => { for (let i = 0; i < 10; i++) { const b = i * .63 + t * 9 * left, far = 34 + t * 120; lump(g, X + Math.cos(b) * far, Y - 28 + Math.sin(b) * far, i % 3 === 0); } }); end(); };
     const behind = s < -.3 || T < .57; // cocked back or thrown to the far side, it is behind the body
     if (behind) { arm(); me(); } else { me(); ON_TOP.push(arm); }
     ON_TOP.push(crumbs);
