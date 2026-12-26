@@ -82,6 +82,23 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
     await pressX(); await wait(2200);
     check('X hurts ' + kind, (await ev(() => window.__hp - window.__e.hp)) > 0);
   }
+  // C: the lava goes up, the meteors come down, the giant one last
+  const pressC = async () => { await page.keyboard.down('KeyC'); await wait(70); await page.keyboard.up('KeyC'); };
+  await fresh(); await ev(() => { const p = window.__game.player, e = window.__game.enemies[0]; e.x = p.x + 110; e.y = p.y - 30; p.fcd = [0, 0, 0]; p.st = p.maxSt; window.__st = p.st; });
+  await pressC(); await wait(150);
+  const [ccd, cst] = await ev(() => [window.__game.player.fcd[2], window.__st - window.__game.player.st]);
+  check('C costs stamina and starts its cooldown', ccd > 18 && cst > 30, JSON.stringify([ccd, cst]));
+  const falls = []; let prev = await ev(() => window.__game.enemies[0].hp); const full = prev;
+  for (let i = 0; i < 260; i++) { const hp = await ev(() => window.__game.enemies[0].hp); if (hp < prev - 25) falls.push(prev - hp); prev = hp; await wait(20); }
+  const sum = full - prev;
+  check('C rains meteors on them, and the last is the biggest', falls.length >= 3 && falls[falls.length - 1] > falls[0] * 3, JSON.stringify(falls));
+  check('C never does more than its 500 and the burning', sum > 250 && sum < 620, String(sum));
+  check('C leaves them burning', (await ev(() => window.__game.enemies[0].burnT)) > 0);
+  for (const kind of ['brute', 'admiral']) {
+    await ev(([k, h]) => { const p = window.__game.player; window.GAME.DEV.clear(); window.GAME.DEV.put(p, h[0], h[1]); p.face = 0; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; const e = window.GAME.DEV.spawn(k, p.x + 110, p.y); e.cd = 99; window.__e = e; window.__hp = e.hp; }, [kind, home]);
+    await pressC(); await wait(5200);
+    check('C hurts ' + kind, (await ev(() => window.__hp - window.__e.hp)) > 0);
+  }
   await ev(() => { window.__game.player.claw = 0; }); await fresh(); await ev(() => { window.__game.player.claw = 0; });
   await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(90);
   check('with the technique key the weapon attacks', !/magu/.test(await ev(() => (window.__game.player.move || {}).clip || '')));
