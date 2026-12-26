@@ -117,6 +117,7 @@ FRUITKIT.add({
 | `dodge(p, W)`, `gear(p, W)` | `true` = replaces the dodge, or the G key |
 | `floor(x, y, W)` | `true` = can walk there although the ground says no |
 | `body(ctx, p, pirate, opts, fx, clip, now, S, W)` | `true` = the kit drew the pirate (owner and friends) |
+| `zoom(Z, W)` | Every frame on Dawn Island, for every kit: raise `Z.v` (at most 2) to draw the view back |
 | `under(ctx, now, W)`, `things(add, ctx, now, W)`, `over(ctx, now, W)` | Drawing below, sorted with bodies, above. Called for every kit, whoever holds the fruit |
 | `world(W, dt)` | Every step, for every kit: what stays in the world |
 | `reset(p, W)`, `leave(W)` | Fruit gone, changed or death; place changed or room lost |
@@ -124,6 +125,6 @@ FRUITKIT.add({
 | `hud(p, F, W)`, `hudKey(p)`, `sheet(F, W)` | HTML under the abilities, what makes it redraw, HTML on the fruit page |
 | `style`, `skill` | Name of the M1 style, label of the skill key |
 
-A status: `{ hold, max, boss, slow, tint, draw(ctx, enemy, now, mark), tick(W, enemy, dt, mark), shape(enemy, now, mark) }`. `shape` changes how the body is drawn: `{ sx, sy, lift, rot }`, or nothing.
+A status: `{ hold, max, boss, slow, tint, draw(ctx, enemy, now, mark), tick(W, enemy, dt, mark), shape(enemy, now, mark) }`. `light: true` also stays on the Admiral's body of light; `snuff: true` shuts that light down while it lasts. `shape` changes how the body is drawn: `{ sx, sy, lift, rot }`, or nothing.
 
 `node tools/test_fruits.js hooks` checks every hook with the test fruit in `tools/fixtures/`.

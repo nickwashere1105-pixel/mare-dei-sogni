@@ -268,7 +268,7 @@
     for (const e of W.enemies()) if (e.opeDeep) deeper(g, e, now);
     for (const q of crewOf(W)) {
       if (mesOf(q)) { mesArt(g, q, now); continue; }
-      if (q === W.player ? q.opeHeart : q.fk && q.fk[0]) cube(g, ...held(q, now), now, 0);
+      if (q === W.player ? q.opeHeart : q.fruit === 'ope' && q.fk && q.fk[0]) cube(g, ...held(q, now), now, 0);
       if (ampOf(q)) { const i = drawing(q.move, q.t); if (i >= 0) fan(g, q, i); continue; }
       if (gammaOf(q)) {
         const m = q.move; knife(g, q, now);
