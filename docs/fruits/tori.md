@@ -29,3 +29,4 @@ C wings: they bend as they beat (shoulder leads, elbow and hand follow), half fo
 - G, Hybrid form (built): 15 s, 45 s cooldown counted from when it ends. Hover, walks over water, speed x1.15, bare-handed wing blows (3rd and 4th) and the weapon crescent reach x1.35. The arms turn into the wings from the shoulder, none of the arm shows; a held weapon is carried at the wing wrist and swings with the wing (Nick 20:16Z). Cannot be closed over water; if time runs out there the form lasts 3 s more, then carries him back to the last dry ground.
 G look (Nick 20:25Z): wings, leg coat and talons are living blue flame with yellow burning inside (Nick 20:31Z) (flameWing and tongue in fruit-tori-art.js), not feathers. Z, X and C unchanged.
 G wings and leg coat are solid (not see-through) in muted blues and golds (Nick 20:34Z).
+G side view (Nick 20:38Z): both wings sweep back, the far one higher and smaller, the near one over the body; they come forward in a blow.

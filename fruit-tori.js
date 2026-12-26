@@ -222,11 +222,14 @@
     const up = own.up ?? (u < .68 ? -.5 + 1.55 * ease(u / .68) : u < 1 ? 1.05 - 1.6 * ease((u - .68) / .32) : u < 1.3 ? -.55 + 1.6 * ease((u - 1) / .3) : u < 2 ? .75 : u < 2.25 ? .75 - 1.2 * ease((u - 2) / .25) : -.45 + .25 * sin(u * 6));
     const k = 1.4 * (.35 + .65 * ease(change)) * (own.size ?? 1), open = .25 + .75 * ease(change);
     const arms = side ? [{ sh: meet.L, dir: f, far: 1, up: min(.95, up + .5) }, { sh: meet.R, dir: -f, far: 0, up: min(.7, up + .25) }] : [meet.L, meet.R].map((sh) => ({ sh, dir: (sh[0] - 12) >= 0 ? 1 : -1, far: 0, up }));
+    // the form seen from the side, in perspective: both wings sweep back behind him, the far one higher and smaller, the near one bigger and lower, over his body.
+    // In a blow they come round to the front
+    const turned = own.fire && side; if (turned) for (const W of arms) { W.dir = own.forward ? f : -f; W.size = W.far ? .7 : .94; W.up = W.far ? up * .65 + .85 : up * .8 - .08; }
     const faint = (draw) => (own.pale ? pale(g, .7, draw) : draw());
-    const wingOf = (W) => (own.fire ? (draw) => draw() : faint)(() => { const S = A.sheet(), q = at(W.sh); if (own.fire) return A.flameWing(g, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t, 1.3, .9, W.flex); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
+    const wingOf = (W) => (own.fire ? (draw) => draw() : faint)(() => { const S = A.sheet(), q = at(W.sh); if (own.fire) return A.flameWing(g, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k * (W.size || 1), W.far, t, 1.3, .9, W.flex); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
     // a wing that beats like a bird's: the elbow comes after the shoulder and the hand after the elbow, it half folds on the way up and the feathers stream behind
     if (own.flap) for (const W of arms) {
-      const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return side ? x * .8 + (W.far ? .4 : .12) : x; };
+      const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return turned ? x * (W.far ? .65 : .8) + (W.far ? .85 : -.08) : side ? x * .8 + (W.far ? .4 : .12) : x; };
       const vel = own.flap(0) - own.flap(.016);
       W.up = to(0, 0); W.flex = { elbow: to(.024, 1), hand: to(.05, 2), drag: clamp(vel * 1.1, -.55, .55), open: 1 - clamp(vel * .9, 0, .38) };
     }
@@ -302,7 +305,7 @@
     // in the form the wings ARE the arms, from the shoulder: the near one lies over the body
     if (own.hold && winged) {
       if (side && !back) for (const W of arms) if (!W.far) wingOf(W);
-      const J = arms.map((W) => { const q = at(W.sh); return { W, q, ...A.joints(q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, 1.3, W.flex) }; });
+      const J = arms.map((W) => { const q = at(W.sh); return { W, q, ...A.joints(q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k * (W.size || 1), 1.3, W.flex) }; });
       // no arm is left to see: feathers start right at the shoulder and lie over the root of each wing
       for (const { W, q, elbow, wrist } of J) {
         if (side && W.far && !back) continue;
@@ -318,7 +321,8 @@
       if (meet.top) paste(40 + 2 * meet.top + 1);
       if (grip) {
         // each thing goes with the hand it was in: seen from the side, the hand that leads goes to the wing that reaches forward
-        const lead = (W) => (side ? W.dir === f : null), wingFor = (hand) => (side ? J.find((j) => lead(j.W) === (hand === 'r')) : J.find((j) => j.W.dir === (((grip[hand][0] - 24) * f) >= 0 ? 1 : -1))) || J[0];
+        // seen from the side the right hand goes to the near wing
+        const wingFor = (hand) => (side ? J.find((j) => !j.W.far === (hand === 'r')) : J.find((j) => j.W.dir === (((grip[hand][0] - 24) * f) >= 0 ? 1 : -1))) || J[0];
         const cells = grip.cells, at2 = new Map(cells.map((v, i) => [v[0] + ',' + v[1], i])), done = new Set();
         for (let i = 0; i < cells.length; i++) {
           if (done.has(i)) continue; const part = [i]; done.add(i);
@@ -756,7 +760,7 @@
       return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
     };
     const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut);
-    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true, fire: true });
+    hybrid(g, p, s, o, m, now, { u, h: h + (n === 4 && q < 1.3 ? 8 * sin(clamp(q / 1.3, 0, 1) * PI) : 0), up: flap(0), flap, calm: true, size: n >= 3 ? 1.15 : .85, pale: true, legs, hold: true, fire: true, forward: n >= 3 && q > .9 && q < 2.4 });
   }
   const BRANDS = new Map();
   function flight(p, m, now) {
