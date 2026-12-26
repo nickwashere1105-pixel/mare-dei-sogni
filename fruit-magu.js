@@ -255,24 +255,24 @@
       q.path.push([hx + cos(a) * step, hy + sin(a) * step]);
     }
   }
-  // the seam: the earth split and molten behind a bulge that runs ahead under it
-  function seamLine(g, q) {
-    const age = q.up >= 0 ? q.up : 0, cool = max(0, (age - .5) / 1), n = q.path.length; if (cool >= 1) return;
-    const dots = [];
-    for (let i = 1; i < n; i++) { const [ax, ay] = q.path[i - 1], [bx, by] = q.path[i], L = hypot(bx - ax, by - ay); for (let d = 0; d < L; d += 2) dots.push([ax + (bx - ax) * d / L, ay + (by - ay) * d / L]); }
-    const was = g.globalAlpha; g.globalAlpha = was * (1 - max(0, cool - .5) * 2);
-    for (const [w, col] of [[7, MAG.line], [4, cool > .4 ? MAG.deep : MAG.red], [2, cool > .2 ? MAG.red : MAG.gold]]) {
-      g.fillStyle = col;
-      dots.forEach(([x, y], i) => { const W2 = w + (w > 1 ? round(rnd(floor(i / 3) + q.seed) * 2 - .5) : 0); g.fillRect(ev(x - W2), ev(y - W2 / 2), W2 * 2, max(2, ev(W2))); });
+  // under the earth nothing is seen: the ground only lights up a little where the magma is passing, and more under their feet
+  function glow(g, q) {
+    const fade = q.up >= 0 ? 1 - q.up / .35 : 1; if (fade <= 0) return;
+    const cells = new Map();
+    // one light for every patch of ground, the strongest that reaches it
+    const light = (x, y, R, k) => { for (let j = -R * .6; j <= R * .6; j += 4) for (let i = -R; i <= R; i += 4) { const d = hypot(i / R, j / (R * .6)); if (d > 1) continue; const X = round((x + i) / 4), Y = round((y + j) / 4), key = X * 8192 + Y, v = k * (d < .5 ? 1 : .5); if (!(cells.get(key)?.[2] >= v)) cells.set(key, [X * 4, Y * 4, v]); } };
+    let along = 0; // from the head of it backwards: the light dies away behind
+    for (let i = q.path.length - 1; i > 0 && along < 110; i--) {
+      const [ax, ay] = q.path[i], [bx, by] = q.path[i - 1], L = hypot(bx - ax, by - ay);
+      for (let d = 0; d < L; d += 6) { const k = 1 - (along + d) / 110; if (k > 0) light(ax + (bx - ax) * d / L, ay + (by - ay) * d / L, 7 + 8 * k, k); }
+      along += L;
     }
-    // side cracks, and the bright pulse that runs along it
-    for (let i = 8; i < dots.length; i += 13) { let [x, y] = dots[i], a = rnd(i + q.seed) * PI * 2; for (let d = 0; d < 5 + rnd(i) * 9; d += 2) { a += (rnd(i + d * 3) - .5) * 1.2; x += cos(a) * 2; y += sin(a); g.fillStyle = MAG.line; g.fillRect(ev(x), ev(y) + 2, 2, 2); g.fillStyle = cool > .2 ? MAG.deep : MAG.orange; g.fillRect(ev(x), ev(y), 2, 2); } }
-    if (cool < .2) { g.fillStyle = MAG.white; for (let i = floor(q.t * 240) % 22; i < dots.length; i += 22) g.fillRect(ev(dots[i][0]), ev(dots[i][1]), 4, 2); }
-    g.globalAlpha = was;
-  }
-  // the bulge running under the earth, and the swelling under their feet
-  function mound(g, x, y, R, H, t) {
-    magma(g, [x - R - 8, y - H - 8, x + R + 8, y + 8], (px, py) => { if (py > y + 3) return -9; return (1 - hypot((px - x) / R, (py - y) / max(2, H))) * min(R, H) + (rnd(floor(px / 4) * 5 + floor(py / 4) * 11 + floor(t * 16)) - .5) * 3; }, [1, 0], t * 5, .35);
+    const [hx, hy] = q.path[q.path.length - 1], warn = q.warn >= 0 ? min(1, q.warn / FUNKA.warn) : 0;
+    light(hx, hy, 17 + warn * 14, 1 + warn * .5);
+    const beat = .9 + .1 * sin(q.t * 30);
+    const was = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; // light added to the ground, so that its grass and stones still show
+    for (const [x, y, v] of cells.values()) { g.fillStyle = `rgba(255,${v > .75 ? 70 : 40},0,${round(min(.55, v * .4 * beat) * fade * 16) / 16})`; g.fillRect(x, y, 4, 4); }
+    g.globalCompositeOperation = was;
   }
   // the fist out of the ground: it shoots up, stands a moment and sinks back
   function punch(g, q) {
@@ -350,16 +350,10 @@
       if (B.kind === 5) pool(ctx, { x: B.x, y: B.y, t: B.t * .8, seed: B.seed }, .6);
       else if (B.kind === 2) pool(ctx, B); else if (B.kind === 4 && B.t > .05) pool(ctx, { x: B.x + cos(B.a) * 34, y: B.floor + sin(B.a) * 30, t: B.t, seed: B.seed }, .6);
     }
-    for (const q of VEINS) { if (q.t < 0) continue; seamLine(ctx, q); if (q.up >= 0) pool(ctx, { x: q.tx, y: q.ty + 2, t: q.up, seed: q.seed }, .75); }
+    for (const q of VEINS) { if (q.t < 0) continue; glow(ctx, q); if (q.up >= 0) pool(ctx, { x: q.tx, y: q.ty + 2, t: q.up, seed: q.seed }, .75); }
   }
   // what stands up out of the ground is sorted with the bodies
-  function things(add, ctx) {
-    for (const q of VEINS) {
-      if (q.t < 0) continue;
-      if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q)); // behind whoever it throws, so that they are seen on top of it
-      else { const [x, y] = q.path[q.path.length - 1]; add(y, () => (q.warn >= 0 ? mound(ctx, x, y, 14 + q.warn * 70, 7 + q.warn * 55, q.t) : mound(ctx, x, y, 10, 8, q.t))); }
-    }
-  }
+  function things(add, ctx) { for (const q of VEINS) if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q)); } // behind whoever it throws, so that they are seen on top of it
   // the light that grows inside them: a white heart, seams of it breaking through
   function swell(g, B) {
     const k = B.t / BURST.wait, beat = floor(B.t * 24) % 2, R = 4 + k * 11 + beat * 2;
