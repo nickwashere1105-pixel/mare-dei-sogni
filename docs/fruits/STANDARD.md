@@ -124,6 +124,6 @@ FRUITKIT.add({
 | `hud(p, F, W)`, `hudKey(p)`, `sheet(F, W)` | HTML under the abilities, what makes it redraw, HTML on the fruit page |
 | `style`, `skill` | Name of the M1 style, label of the skill key |
 
-A status: `{ hold, max, boss, slow, tint, draw(ctx, enemy, now, mark), tick(W, enemy, dt, mark) }`.
+A status: `{ hold, max, boss, slow, tint, draw(ctx, enemy, now, mark), tick(W, enemy, dt, mark), shape(enemy, now, mark) }`. `shape` changes how the body is drawn: `{ sx, sy, lift, rot }`, or nothing.
 
 `node tools/test_fruits.js hooks` checks every hook with the test fruit in `tools/fixtures/`.

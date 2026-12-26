@@ -2317,6 +2317,7 @@
     if (e.iceT > 0) { pose = 'idle'; t = 0; fx.tint = 'rgba(150,220,250,.65)'; } else if (e.burnT > 0) fx.tint = fx.tint || `rgba(255,110,30,${0.22 + 0.12 * Math.sin(now / 70)})`; else if (e.slowT > 0) fx.tint = fx.tint || 'rgba(120,190,230,.25)';
     if (e.flinch > 0 && e.alive) { fx.squash = -0.1 * e.flinch / 0.16; fx.rot = (Math.cos(e.flinchA || 0) >= 0 ? 1 : -1) * 0.22 * e.flinch / 0.16; }
     if (e.alive) fx.tint = FK.tintOf(e) || fx.tint;
+    if (e.alive) Object.assign(fx, FK.shapeOf(e, now));
     if (e.flash > 0) fx.tint = 'rgba(255,255,255,.85)';
     if (INKED) { if (e.alive) drawChar({ ...E.sprite, anim: 'slash' }, e.x + 4 * Math.cos(IMPACT.a), e.y + 3 * Math.sin(IMPACT.a), { dir, pose: 'idle', t: 0, m: M }, { rot: (Math.cos(IMPACT.a) >= 0 ? 1 : -1) * .3 }); return; } // in the frames of the impact: the bare enemy, bent by the blow
     const T5 = NIKA.toon(e, now); if (T5) { fx.sx = T5.sx; fx.sy = T5.sy; if (T5.rot) fx.rot = T5.rot; }
@@ -2329,9 +2330,10 @@
     if (e.iceT > 0) STRIKE.frozen(ctx, e.x, e.y);
     if (e.burnT > 0) STRIKE.burning(ctx, e.x, e.y, now);
     FK.drawMarks(ctx, e, now);
-    if (e.state === 'windup') STRIKE.warn(ctx, e.x, e.y - (e.hp < e.maxHp || player.lock === e ? 66 : 50), e.atk.name === 'slam');
-    if (e.state === 'stagger' || e.state === 'parried') stars(e.x, e.y - 52, now);
-    if (e.hp < e.maxHp || player.lock === e) STRIKE.life(ctx, e.x, e.y - 62, 34, e.hp / e.maxHp, Math.max(0, e.poise) / E.poise);
+    const up = e.alive && FK.shapeOf(e, now)?.lift || 0; // the marks over the head go up with a body a status holds off the ground
+    if (e.state === 'windup') STRIKE.warn(ctx, e.x, e.y - (e.hp < e.maxHp || player.lock === e ? 66 : 50) - up, e.atk.name === 'slam');
+    if (e.state === 'stagger' || e.state === 'parried') stars(e.x, e.y - 52 - up, now);
+    if (e.hp < e.maxHp || player.lock === e) STRIKE.life(ctx, e.x, e.y - 62 - up, 34, e.hp / e.maxHp, Math.max(0, e.poise) / E.poise);
   }
   const GUARD = { marine: COMBAT.ENEMIES.marine.sprite, officer: COMBAT.ENEMIES.brute.sprite }; // Marines who only stand and talk
   let barkT = 5; function barks(dt) { const L = props.filter((q) => q.bark); if (!L.length || ADMIRAL.running || ADMIRAL.frozen) return; barkT -= dt; if (barkT > 0) return; barkT = 7 + Math.random() * 8; const near = L.filter((q) => { const d = Math.hypot(q.x - player.x, q.y - player.y); return d > 60 && d < 330; }); if (near.length) { const q = near[Math.floor(Math.random() * near.length)]; floater(q.x, q.y - 58, q.bark, '#e6eefc'); floaters[floaters.length - 1].t = -1.5; } } // a voice from down the street
