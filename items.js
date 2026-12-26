@@ -35,7 +35,8 @@ window.ITEMS = (() => {
   // ---------- weapons (base = creator weapon id, used for fighting-style compatibility; kind = combat profile + sprite) ----------
   const W = (id, name, base, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, extra = {}) => ({ id, name, cat: 'weapon', base, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, upgrade: 0, ...extra });
   const LIST = [
-    // the old weapons are gone: the new ones are written here (W above)
+    // the old weapons are gone: the new ones are written here (W above), and their two signature moves in swords.js
+    W('wado', 'Wado Ichimonji', 'katana', 'katana', 'Sword', 142, 'Fast', 17, 3.8, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords. White scabbard, white hilt, a straight and honest edge. Zoro carries it for a promise.', { skill: { name: 'Shishi Sonson' }, skill2: '36 Pound Phoenix' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------

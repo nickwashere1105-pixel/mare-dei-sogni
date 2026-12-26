@@ -18,6 +18,7 @@ window.INPUT = (() => {
     { id: 'targetNext', label: 'Switch Target (next)', group: 'Combat', kb: 'WheelDown', share: 'cycleNext', note: 'Shared with Cycle Weapon: switches target while locked on.' },
     { id: 'targetPrev', label: 'Switch Target (previous)', group: 'Combat', kb: 'WheelUp', share: 'cyclePrev', note: 'Shared with Cycle Weapon: switches target while locked on.' },
     { id: 'skill', label: 'Weapon Skill', group: 'Combat', kb: 'KeyF', pad: 'Pad7' },
+    { id: 'skill2', label: 'Weapon Skill 2 (named swords)', group: 'Combat', kb: 'KeyY', pad: '' },
     { id: 'fruit1', label: 'Devil Fruit: ability 1', group: 'Combat', kb: 'KeyZ', pad: 'PadFn2' },
     { id: 'fruit2', label: 'Devil Fruit: ability 2', group: 'Combat', kb: 'KeyX', pad: 'PadFn3' },
     { id: 'fruit3', label: 'Devil Fruit: ability 3', group: 'Combat', kb: 'KeyC', pad: 'PadFn1' },
