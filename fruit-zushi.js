@@ -1,6 +1,6 @@
 // Mare dei Sogni: the Zushi Zushi no Mi, gravity. Everything of this fruit goes in this file (and in files whose names begin with fruit-zushi-), through FRUITKIT.add: see docs/fruits/zushi.md
-// Built one move at a time, each one shown to Nick before the next. So far: the first two hits of M1 (they take turns until the third is built).
-// 1 = the weight falls on the enemy · 2 = "down" turns sideways, and the enemy falls away from you
+// Built one move at a time, each one shown to Nick before the next. So far: the first three hits of M1 (they take turns until the heavy last one is built).
+// 1 = the weight falls on the enemy · 2 = "down" turns sideways, and the enemy falls away from you · 3 = "down" is where you stand: the enemy is dragged to you
 // No weapon of its own: the strike is made with whatever is in the hand, or with the bare hand. Rules first, drawing below.
 'use strict';
 (() => {
@@ -9,12 +9,13 @@
 
   // ================= rules =================
   // the first hit takes the numbers of the weapon's own first hit (strength, reach, and its speed made heavier): gravity changes how it looks and how the enemy takes it
-  const CFG = { slow: 1.4, built: 2, shove: 36, gunReach: 36, thud: .42, burning: 2 }; // slow = (Nick) heavier than the weapon's own: the whole blow, and the moment it lands, take this many times as long · gunReach = a gun or a sling strikes up close · thud = seconds an enemy takes the weight · built = hits of the chain made so far · shove = how hard the second hit pushes
+  const CFG = { slow: 1.4, built: 3, shove: 36, tugReach: 44, tug: 40, near: 16, drag: .18, gunReach: 36, thud: .42, burning: 2 }; // slow = (Nick) heavier than the weapon's own: the whole blow, and the moment it lands, take this many times as long · gunReach = a gun or a sling strikes up close · thud = seconds an enemy takes the weight · built = hits of the chain made so far · shove = how hard the second hit pushes · the third reaches at least tugReach, drags by tug pixels at most, never closer than near, in drag seconds
   function attack(kind, p) {
     if (kind !== 'light') return; // the other attacks of the chain are not built yet: the weapon's own
     const n = p.combo % CFG.built, L = p.wb.prof.light, A = p.wb.set.light, base = { ...L[n % L.length], ...A[n % A.length].mv }, q = (p.wb.set.tempo || 1) * CFG.slow; // the weapon's own first, second... hit
     const mv = { ...base, m: base.m ?? 1, wu: base.wu * q, act: base.act * q, rec: base.rec * q, stam: (base.stam || 0) * (p.wb.stamMul || 1), arc: max(90, base.arc || p.wb.prof.arc || 100), sweep: 1, zs: n + 1, jetBlow: 1 }; // jetBlow: the common white trail stays away, this blow leaves its own
     if (p.wb.prof.ranged) mv.range = CFG.gunReach;
+    if (n === 2) { mv.range = max(CFG.tugReach, mv.range || p.wb.range || 0); mv.knock = 1; } // no push at all: the drag is the only movement (0 would mean "the weapon's own")
     if (n === 1) mv.knock = max(CFG.shove, base.knock || p.wb.prof.knock || 0);
     return { cast: 'zs_m' + (n + 1), mv, atk: p.wb.atk };
   }
@@ -23,6 +24,10 @@
     // a status replaces the burn of a lit back (Lunarians): keep it, and let the mark last as long as the fire
     const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, time = burn ? CFG.burning : CFG.thud;
     // v = how long the mark lasts; for the sideways hit its sign is the way the body tips
+    if (m.zs === 3) { // v = burning x 100000 + pixels to drag x 100 + the angle the blow went (0 to 2 pi)
+      const d = hypot(t.x - W.player.x, t.y - W.player.y), pull = round(clamp(d - CFG.near, 0, CFG.tug) * (t.def && t.def.weak ? 1 : .5)), a = (ang + PI * 2) % (PI * 2);
+      return { k: 'zs_tug', time, v: (burn ? 100000 : 0) + pull * 100 + round(a * 100) / 100, ...(burn ? { burn } : {}) };
+    }
     return m.zs === 2 ? { k: 'zs_tip', time, v: cos(ang) < 0 ? -time : time, ...(burn ? { burn } : {}) } : { k: 'zs_thud', time, v: time, ...(burn ? { burn } : {}) };
   }
 
@@ -40,6 +45,20 @@
   function tip(e, now, mark) {
     const t = since(e, mark); let q = TIP[0]; for (const s of TIP) if (t >= s[0]) q = s; const k = e.def.weak ? 1 : .55;
     return t < 0 || !q[1] ? null : { rot: q[1] * k * (mark.v < 0 ? -1 : 1), sx: 1 + (q[2] - 1) * k };
+  }
+
+  // the third hit: dragged by the middle of the body, head and feet lag behind
+  const tugOf = (v) => ({ time: v >= 100000 ? CFG.burning : CFG.thud, pull: Math.floor((v % 100000) / 100), a: v % 100 });
+  // only the machine that runs the enemies moves them
+  function drag3(W, e, dt, mark) {
+    const q = tugOf(mark.v), left = q.pull - (mark.gone || 0); if (left <= 0 || !W.movable(e)) return;
+    const step = min(left, q.pull / CFG.drag * dt), x = e.x - cos(q.a) * step, y = e.y - sin(q.a) * step; mark.gone = (mark.gone || 0) + step;
+    if (W.walkable(x, y) && W.clear(e.x, e.y, x, y) && !W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + (e.r || 6))) { e.x = x; e.y = y; }
+  }
+  const YANK = [[0, -.22, 1.2], [.08, -.46, 1.3], [.2, -.24, 1.1], [.3, .1, 1], [.37, 0, 1]];
+  function yank(e, now, mark) {
+    const m = tugOf(mark.v), t = m.time * (e.def.weak ? 1 : .55) - mark.t; let q = YANK[0]; for (const s of YANK) if (t >= s[0]) q = s; const k = e.def.weak ? 1 : .55;
+    return t < 0 || !q[1] ? null : { rot: q[1] * k * (cos(m.a) < 0 ? -1 : 1), sx: 1 + (q[2] - 1) * k };
   }
 
   // ================= drawing: big pixels (2x2), on even places =================
@@ -124,7 +143,7 @@
   }
   function furrows(g, L) {
     const k = L.t / LIFE, grow = min(1, L.t / .12); if (k > .8 && (round(L.t * 30) & 1)) return;
-    for (let i = 0; i < 2; i++) { const across = i ? 7 : -5, len = (24 + 10 * rnd(i + L.sd)) * grow; for (let j = 0; j * 2 < len; j++) { if (j < 5 && (j & 1)) continue; const [x, y] = way(L.x, L.y, L.a, j * 2 - 8 + i * 4, across); B(g, x, y, 1, 1, C.rockD); } }
+    for (let i = 0; i < 2; i++) { const across = i ? 7 : -5, len = (24 + 10 * rnd(i + L.sd)) * grow; for (let j = 0; j * 2 < len; j++) { if (j < 5 && (j & 1)) continue; const [x, y] = way(L.x, L.y, L.a, j * 2 - 8 + i * 4 - (L.n === 3 ? 8 : 0), across); B(g, x, y, 1, 1, C.rockD); } }
   }
   function slide(g, L) {
     for (let i = 0; i < 6; i++) { // stones skid along the ground the same way, and stop
@@ -134,22 +153,50 @@
     if (L.t < .34) { const k = L.t / .34, s = k < .4 ? 3 : k < .75 ? 2 : 1; for (let i = 0; i < 8; i++) { const [x, y] = way(L.x, L.y, L.a, 4 + 30 * k - rnd(i) * 16, (i - 3.5) * 5); B(g, x - s, y - s + 2, s, s, C.dustD); B(g, x - s, y - s, s, max(1, s - 1), C.dust); } }
   }
 
+  // --- the third hit: everything runs toward you ---
+  // loose things ahead of you start to creep in while the arm goes back
+  function lure(g, q) {
+    const k = clamp(q.u / .75, 0, 1);
+    for (let i = 0; i < 6; i++) {
+      if (k < i * .05) continue; const along = 52 + rnd(i) * 8 - 18 * clamp((k - i * .05) / .7, 0, 1), [x, y] = way(q.x, q.y, q.face, along, (i - 2.5) * 6);
+      pebble(g, x, y, i % 3 === 0 ? 2 : 1); for (let j = 1; j < 3; j++) { const [X, Y] = way(q.x, q.y, q.face, along + 5 * j, (i - 2.5) * 6); B(g, X, Y, 1, 1, j === 1 ? C.pale : C.violet); }
+    }
+  }
+  // arrows of force: the point leads, and it comes to you
+  function inward(g, q) {
+    if (q.u < 1.05 || q.u > 2.1) return;
+    for (let i = 0; i < 3; i++) {
+      const k = clamp((q.u - 1.05 - abs(i - 1) * .06) / .6, 0, 1), head = 60 - 52 * k, tail = head + 26 * (1 - max(0, q.u - 1.6) * 2), across = (i - 1) * 11, high = [34, 20, 6][i];
+      for (let a = head; a <= tail; a += 2) { const v = (tail - a) / max(1, tail - head), [x, y] = way(q.x, q.y, q.face, a, across); B(g, x, y - high, 1, 1, v > .9 ? C.white : v > .45 ? C.violet : C.deep); }
+      for (const s of [-1, 1]) for (let j = 1; j < 3; j++) { const [x, y] = way(q.x, q.y, q.face, head + j * 3, across); B(g, x, y - high + s * j * 2, 1, 1, C.pale); } // the point of the arrow
+    }
+  }
+  // out to take hold, then back
+  function hook(g, q) { ribbon(g, q, (u) => [q.x + cos(q.face) * (6 + u * q.d * 1.15), q.y - 24 + sin(q.face) * u * q.d * .7]); }
+  function reel(g, L) {
+    for (let i = 0; i < 6; i++) {
+      const u = min(1, L.t / (.24 + .1 * rnd(i + 2))), along = 44 + 14 * rnd(i + L.sd) - (30 + 14 * rnd(i + 1)) * u * u, [x, y] = way(L.x, L.y, L.a, along - 26, (rnd(i + 5) - .5) * 28); if (L.t > .6 && (round(L.t * 30 + i) & 1)) continue;
+      pebble(g, x, y, i % 3 === 0 ? 2 : 1);
+    }
+    if (L.t > .08 && L.t < .42) { const k = (L.t - .08) / .34, s = k < .4 ? 3 : k < .75 ? 2 : 1; for (let i = 0; i < 6; i++) { const [x, y] = way(L.x, L.y, L.a, 16 - 30 * k + rnd(i + L.sd) * 30 - 10, (i % 2 ? 1 : -1) * (6 + 3 * i)); B(g, x - s, y - s + 2, s, s, C.dustD); B(g, x - s, y - s, s, max(1, s - 1), C.dust); } }
+  }
+
   // every pirate who is in the middle of this blow, mine and the friends'
   const moment = (m, t) => (t < m.wu ? t / m.wu : t < m.wu + m.act ? 1 + (t - m.wu) / m.act : min(3, 2 + (t - m.wu - m.act) / m.rec));
   function blows(W) {
     const L = [];
-    for (const p of [W.player, ...W.mates.values()]) { const m = p.state === 'attack' && p.move; if (!m || (m.clip !== 'cast:zs_m1' && m.clip !== 'cast:zs_m2') || p.away) continue; L.push({ p, n: m.clip === 'cast:zs_m2' ? 2 : 1, x: p.x, y: p.y, face: p.face, u: moment(m, p.t), d: 26 }); }
+    for (const p of [W.player, ...W.mates.values()]) { const m = p.state === 'attack' && p.move; const n = m && /^cast:zs_m([123])$/.exec(m.clip); if (!n || p.away) continue; L.push({ p, n: +n[1], x: p.x, y: p.y, face: p.face, u: moment(m, p.t), d: 26 }); }
     return L;
   }
   function world(W, dt) {
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LIFE) LAND.splice(i, 1);
     const now = new Set();
-    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(2); } } }
+    for (const q of blows(W)) if (q.u >= 1) { now.add(q.p); if (!q.p.zsLanded) { q.p.zsLanded = 1; const [x, y] = spot(q); LAND.push({ x, y, a: q.face, n: q.n, t: 0, sd: Math.random() * 9 }); if (hypot(x - W.player.x, y - W.player.y) < 320) { if (q.n === 3) { W.noise(.16, .1, 300); W.tone(58, .28, 'sine', .14, 70); } else if (q.n === 2) { W.noise(.2, .12, 420); W.tone(130, .2, 'sine', .11, -50); } else { W.noise(.12, .14, 170); W.tone(92, .22, 'sine', .14, -46); } W.shake(2); } } }
     for (const p of [W.player, ...W.mates.values()]) if (!now.has(p)) p.zsLanded = 0;
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
-  const under = (g, now, W) => { if (LAND.length) paint(g, (P) => { for (const L of LAND) (L.n === 2 ? furrows : dent)(P, L); }); };
-  const over = (g, now, W) => { const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) (l.n === 2 ? slide : burst)(P, l); for (const q of L) { if (q.u < .85) (q.n === 2 ? drag : gather)(P, q); if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
+  const under = (g, now, W) => { if (LAND.length) paint(g, (P) => { for (const L of LAND) (L.n > 1 ? furrows : dent)(P, L); }); };
+  const over = (g, now, W) => { const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel][l.n - 1](P, l); for (const q of L) { if (q.u < .85) [gather, drag, lure][q.n - 1](P, q); if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
   const reset = () => {}, leave = () => { LAND.length = 0; };
 
   K.add({
@@ -162,8 +209,11 @@
 
       // M1, second hit, eight drawings: the arm goes across, far back, low past the knees, out as the wind-up ends, through and up, held, settle, stance
       zs_m2: [[0, {}], [.35, { r: [-2, 4], l: [4, 4], ang: 150, lean: -2, crouch: 3, wide: 3 }], [.68, { r: [-7, 2], l: [7, 2], ang: 182, lean: -4, crouch: 4, wide: 4 }], [.86, { r: [0, 8], l: [3, 4], ang: 100, lean: 0, crouch: 5, wide: 5 }], [1, { r: [11, 3], l: [-4, 4], ang: 8, lean: 4, crouch: 3, wide: 5 }], [1.3, { r: [12, -2], l: [-7, 3], ang: -32, lean: 6, crouch: 2, wide: 5 }], [2.35, { r: [11, -3], l: [-6, 4], ang: -42, lean: 4, crouch: 2, wide: 4 }], [3, {}]],
+
+      // M1, third hit, eight drawings: the arm comes back, cocked at the hip, shoots out, takes hold as the wind-up ends, is yanked home, held, settle, stance
+      zs_m3: [[0, {}], [.35, { r: [-3, 4], l: [5, 3], ang: -5, lean: -2, crouch: 2, wide: 3 }], [.68, { r: [-6, 3], l: [8, 2], ang: 0, lean: -4, crouch: 4, wide: 4 }], [.86, { r: [8, 1], l: [2, 4], ang: 0, lean: 3, crouch: 3, wide: 5 }], [1, { r: [14, 0], l: [-5, 4], ang: -4, lean: 7, crouch: 3, wide: 6 }], [1.3, { r: [-4, 3], l: [6, 1], ang: -35, lean: -6, crouch: 5, wide: 6 }], [2.35, { r: [-5, 4], l: [5, 2], ang: -40, lean: -4, crouch: 4, wide: 5 }], [3, {}]],
     },
-    status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip } },
+    status: { zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 } },
     attack, hit, world, under, over, reset, leave, style: 'Gravity', icons: { fruit_zushi: window.PX && window.PX.ICONS.fruit },
   });
 })();
