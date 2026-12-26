@@ -20,4 +20,4 @@ Each move is shown to Nick as a film before the next.
 ## Built
 - M1 (bare hands): kick, rising kick, wing sweep, double talon drop. With a weapon the fourth blow throws a crescent (55% of the blow, 130 px).
 - Nick 2026-12-26: the bare-handed blows play at half the speed first built (the crescent flies at half speed too).
-- Z, Phoenix Brand: 0.55 s of opening wings, then a leap and dive of up to 190 px onto the enemy in front (or 130 px ahead). Lands in a 52 px circle, 200 damage, knockback 190, unhittable while diving, 7 s. Stops at walls and obstacles.
+- Z, Phoenix Brand (second version): 0.65 s where the arms turn into wings and the legs into bird legs, then a 0.85 s leap of up to 190 px onto the enemy in front (or 130 px ahead), a whole giant phoenix in the middle of the dive, 0.7 s recovery. Lands in a 58 px circle, 200 damage, knockback 190, unhittable while diving, 7 s. Stops at walls and obstacles. Art in fruit-tori-art.js.
