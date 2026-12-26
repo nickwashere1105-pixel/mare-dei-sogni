@@ -10,8 +10,8 @@ window.KINGGUN = (() => {
   function stroke(g, x, y, a, l, w, c) { const n = max(1, round(l / 2)); for (let i = 0; i < n; i++) { const s = max(2, even(w * (1 - i / n))); dot(g, x + cos(a) * i * 2 - s / 2, y + sin(a) * i * 2 - s / 2, c, s); } }
   // an ellipse of cells on the ground
   function hoop(g, x, y, rx, ry, w, c) { const n = max(10, round(rx * 2.2)); for (let i = 0; i < n; i++) { const a = i / n * TAU; dot(g, x + cos(a) * rx - w / 2, y + sin(a) * ry - w / 2, c, w); } }
-  // Haki lightning: a broken road, black outside, crimson, white in the heart
-  function bolt(g, x, y, a, l, seed, w = 6) { const P = [[x, y]]; let b = a; for (let d = 0, i = 0; d < l; d += 9, i++) { b = a + (rnd(seed + i * 3.7) - .5) * 2; const q = P[P.length - 1]; P.push([q[0] + cos(b) * 9, q[1] + sin(b) * 9]); } for (const [s, c] of [[w, INK], [w - 2, RED], [2, WHITE]]) { if (s < 2) continue; for (let i = 1; i < P.length; i++) for (let k = 0; k < 5; k++) { const u = k / 5; dot(g, P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u - s / 2, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u - s / 2, c, s); } } }
+  // lightning: a broken road, dark outside, white in the heart. C = its three colours (Haki: black, crimson, white)
+  function bolt(g, x, y, a, l, seed, w = 6, C = [INK, RED, WHITE]) { const P = [[x, y]]; let b = a; for (let d = 0, i = 0; d < l; d += 9, i++) { b = a + (rnd(seed + i * 3.7) - .5) * 2; const q = P[P.length - 1]; P.push([q[0] + cos(b) * 9, q[1] + sin(b) * 9]); } for (const [s, c] of [[w, C[0]], [w - 2, C[1]], [2, C[2]]]) { if (s < 2) continue; for (let i = 1; i < P.length; i++) for (let k = 0; k < 5; k++) { const u = k / 5; dot(g, P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u - s / 2, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u - s / 2, c, s); } } }
   // a star of flat colours, one inside the other. long = how much further it reaches toward a
   function star(g, x, y, r, a, turn, long, tones, points = 17) { const reach = r * (1 + long) * 1.25; JETBODY.hard(g, x, y, reach, (q) => tones.forEach(([f, c]) => { q.fillStyle = c; q.beginPath(); for (let i = 0; i < points * 2; i++) { const b = i * PI / points + turn, t = 1 + long * max(0, cos(b - a)) ** 3, l = r * f * t * (i % 2 ? .52 : .82 + .3 * rnd(i + turn * 10)); q[i ? 'lineTo' : 'moveTo'](x + cos(b) * l, y + sin(b) * l * .9); } q.fill(); })); }
 
@@ -35,12 +35,12 @@ window.KINGGUN = (() => {
     for (let i = 0; i < 15; i++) { const v = (i - 7) * n * .085, l = 26 + rnd(i + floor(performance.now() / 40)) * 60; stroke(g, x + c * (d - 14) - s * v, y + s * (d - 14) + c * v, a + PI, min(d + 26, l), i % 4 ? 2 : 4, i % 3 === 0 ? WHITE : i % 3 === 1 ? HOT : DEEP); }
   }
 
-  // ----- it lands. q = { x, y, a, t, dur } in the middle of the blow. cam = the corner of the picture -----
+  // ----- it lands. q = { x, y, a, t, dur } in the middle of the blow. -----
   const STILL = 75; // milliseconds of each of the two still pictures
-  function stills(g, q, cam) {
+  function stills(g, q, C = ['#ffe4e6', '#ff4a5c', RED]) {
     const age = performance.now() - q.t0, n = age < STILL ? 0 : age < STILL * 2 ? 1 : -1; if (n < 0 || !q.still) return; const cv = g.canvas, m = g.getTransform(), px = q.x + m.e, py = q.y + m.f; if (px < -60 || py < -60 || px > cv.width + 60 || py > cv.height + 60) return;
-    const z = n ? 1.04 : 1.1; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.filter = n ? 'grayscale(1) contrast(3.4)' : 'grayscale(1) contrast(4) invert(1)'; g.drawImage(cv, px - px * z, py - py * z, cv.width * z, cv.height * z); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = n ? '#ff4a5c' : '#ffe4e6'; g.fillRect(0, 0, cv.width, cv.height); g.restore();
-    for (let i = 0; i < 60; i++) { const b = i * TAU / 60 + rnd(i + n * 50) * .1, from = 96 + rnd(i * 3 + n) * 90, w = 4 + rnd(i) * 6; for (let d = from; d < 460; d += 4) { const s = even(min(12, 2 + (d - from) / 90 * w)); dot(g, q.x + cos(q.a) * 30 + cos(b) * d, q.y + sin(q.a) * 30 + sin(b) * d, n ? (i % 3 ? INK : WHITE) : i % 3 ? INK : RED, s); } }
+    const z = n ? 1.04 : 1.1; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.filter = n ? 'grayscale(1) contrast(3.4)' : 'grayscale(1) contrast(4) invert(1)'; g.drawImage(cv, px - px * z, py - py * z, cv.width * z, cv.height * z); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = n ? C[1] : C[0]; g.fillRect(0, 0, cv.width, cv.height); g.restore();
+    for (let i = 0; i < 60; i++) { const b = i * TAU / 60 + rnd(i + n * 50) * .1, from = 96 + rnd(i * 3 + n) * 90, w = 4 + rnd(i) * 6; for (let d = from; d < 460; d += 4) { const s = even(min(12, 2 + (d - from) / 90 * w)); dot(g, q.x + cos(q.a) * 30 + cos(b) * d, q.y + sin(q.a) * 30 + sin(b) * d, n ? (i % 3 ? INK : WHITE) : i % 3 ? INK : C[2], s); } }
   }
   const TONES = [[1.14, INK], [1, DEEP], [.86, RED], [.66, HOT], [.46, WHITE]];
   function blast(g, q) {
@@ -62,5 +62,5 @@ window.KINGGUN = (() => {
   // the furrow in the ground: z = { x, y, a, t, dur }
   function trench(g, z) { const k = out(z.t / .22), end = clamp((z.dur - z.t) / .6, 0, 1), L = 170 * k, c = cos(z.a), s = sin(z.a); g.globalAlpha = end; for (const [grow, col] of [[4, '#6e5a3a'], [0, '#3c3020'], [-6, '#241a12']]) for (let d = -14; d < L; d += 2) { const w = (17 * (1 - d / 190) + 5 * sin(d * .31) * rnd(floor(d / 10))) + grow; if (w < 2) continue; const X = z.x + c * d, Y = z.y + s * d * .9; g.fillStyle = col; g.fillRect(even(X - (abs(s) > .7 ? w : 2)), even(Y - (abs(s) > .7 ? 1 : w * .5)), abs(s) > .7 ? even(w * 2) : 4, abs(s) > .7 ? 2 : even(w)); }
     for (let i = 0; i < 14; i++) { const d = 10 + i * 12, v = i % 2 ? 1 : -1; if (d > L) break; let X = z.x + c * d - s * v * 9, Y = z.y + s * d * .9 + c * v * 7, b = z.a + v * (.8 + rnd(i) * .6); for (let j = 0; j < 6 + 9 * rnd(i + 4); j++) { X += cos(b) * 3; Y += sin(b) * 2; b += (rnd(i * 7 + j) - .5) * .9; dot(g, X, Y, '#3c3020', j < 4 ? 4 : 2, 2); } } }
-  return { charge, flight, blast, trench };
+  return { charge, flight, blast, trench, stroke, hoop, bolt, star, stills, dot, rnd, out, even, STILL }; // the tools are shared with kizaru-fx.js, where the same air breaks in gold
 })();

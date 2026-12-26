@@ -1,5 +1,5 @@
 // The Admiral of Light: every number, every ability and every word of the fight. How it works is in admiral.js, how it looks in admiral-view.js, how it sounds in admiral-sound.js.
-// Canon names kept on purpose: Pika Pika no Mi, Yata no Kagami, Ama no Murakumo, Yasakani no Magatama. All the other names (Light Bullet, Cross Light Slash, Heavenly Thrust, Accelerated Kick, Clone Sword Assault, Golden Flash, Eightfold Light Execution …) are names of this game, not of the manga.
+// Canon names kept on purpose: Pika Pika no Mi, Yata no Kagami, Ama no Murakumo, Yasakani no Magatama. All the other names (Light Bullet, Three-Cut Sword, Heavenly Thrust, Accelerated Kick, Clone Sword Assault, Golden Flash, Eightfold Light Execution …) are names of this game, not of the manga.
 'use strict';
 window.ADMIRAL_DATA = (() => {
   const CFG = {
@@ -24,12 +24,14 @@ window.ADMIRAL_DATA = (() => {
   // stop = an armed blow (Armament Haki) that breaks her posture stops it halfway · what each one does is written in SCRIPT, admiral.js
   const MOVES = {
     bullet:   { name: 'Light Bullet', phase: [1, 2, 3], cd: 1.6, warn: 'Laser' },
-    barrage:  { name: 'Light Barrage', phase: [1, 2], cd: 6, warn: 'Three lasers' },
+    rkick:    { name: 'Rising Kick', phase: [1, 2, 3], cd: 4, warn: 'Too close: roll away', stop: 1 },
+    ring:     { name: 'Ring of Light', phase: [1, 2], cd: 8, warn: 'Roll through the ring' },
     kick:     { name: 'Light-Speed Kick', phase: [1, 2], cd: 7, warn: 'Kick', stop: 1 },
     yata:     { name: 'Yata no Kagami', phase: [1, 2], cd: 11, warn: 'Reflected light', canon: 1 },
     flash:    { name: 'Blinding Flash', phase: [1, 2], cd: 15, warn: 'Look away: take cover', area: 1, stop: 1 },
     slash:    { name: 'Light Sword Slash', phase: [2, 3], cd: 2.2, warn: 'Sword', stop: 1 },
-    cross:    { name: 'Cross Light Slash', phase: [2, 3], cd: 6, warn: 'Two cuts', stop: 1 },
+    triple:   { name: 'Three-Cut Sword', phase: [2, 3], cd: 6, warn: 'Three cuts, the last one is the worst', stop: 1 },
+    fall:     { name: 'Falling Sword', phase: [2, 3], cd: 9, warn: 'From above: leave the circle' },
     thrust:   { name: 'Heavenly Thrust', phase: [2, 3], cd: 7, warn: 'Thrust, then the ground bursts', stop: 1 },
     akick:    { name: 'Accelerated Kick', phase: [2, 3], cd: 13, warn: 'He comes back from afar' },
     yasakani: { name: 'Yasakani no Magatama', phase: [2], cd: 15, warn: 'Find the gaps', area: 1, canon: 1 },
@@ -40,6 +42,7 @@ window.ADMIRAL_DATA = (() => {
     army:     { name: 'Light Clone Army', phase: [3], cd: 28, warn: 'Which one is real?' },
     execution:{ name: 'Clone Execution', phase: [3], cd: 24, warn: 'Five cuts, then he is behind you', stop: 1 },
     rush:     { name: 'Light-Speed Assault', phase: [3], cd: 15, warn: 'Six kicks: keep moving' },
+    heel:     { name: 'Heel Drop', phase: [3], cd: 10, warn: 'Roll away, then strike back' },
     rain:     { name: 'Explosive Light Rain', phase: [3], cd: 18, warn: 'Leave this side of the port', area: 1 },
     gflash:   { name: 'Golden Flash', phase: [3], cd: 20, warn: 'Get out, or take cover', area: 1 },
     eightfold:{ name: 'Eightfold Light Execution', phase: [], cd: 1e9, warn: 'Eight cuts, then the sky falls' },
@@ -50,7 +53,7 @@ window.ADMIRAL_DATA = (() => {
     { name: 'The Crossfire', phase: [2], L: ['clones', 'assault', 'yasakani'] },
     { name: 'The Punishment', phase: [2, 3], L: ['bullet', 'akick', 'slash'] },
     { name: 'The Net', phase: [3], L: ['army', 'rush'] },
-    { name: 'The Closing Hand', phase: [3], L: ['rain', 'yata2', 'cross'] },
+    { name: 'The Closing Hand', phase: [3], L: ['rain', 'yata2', 'triple'] },
   ];
 
   // what she says. Never more than one line every few seconds
