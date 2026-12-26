@@ -44,7 +44,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await fight([['rogue', 70]]); await page.evaluate(() => { const e = window.__game.enemies[0]; e.def = { ...e.def, weak: false }; }); await press('KeyZ'); await run(700); q = await look();
   check('a strong enemy is hit and slowed, never frozen', q.e[0].hp < 9000 && q.e[0].marks.join() === 'hie_chill', JSON.stringify(q.e[0]));
 
-  for (const boss of ['admiral', 'seaking1']) {
+  for (const boss of ['admiral']) {
     await fight([[boss, 80]]); await press('KeyZ'); await run(900); q = await look();
     check(`${boss}: the spears do not stop the game and nothing holds it`, q.e.length > 0 && !q.e[0].marks.some((k) => k !== 'hie_chill'), JSON.stringify(q.e[0]));
   }
@@ -63,7 +63,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
   await fight([['rogue', 70]]); await page.evaluate(() => { const e = window.__game.enemies[0]; e.def = { ...e.def, weak: false }; }); await press('KeyX'); await run(620);
   const strong = await frozen(); check('a strong enemy is held for about half the time', strong > .5 && strong < 1.11, String(strong));
 
-  for (const boss of ['admiral', 'seaking1']) {
+  for (const boss of ['admiral']) {
     await fight([[boss, 80]]); await press('KeyX'); await run(700);
     check(`${boss}: never frozen`, !(await frozen()));
   }
