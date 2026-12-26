@@ -324,6 +324,11 @@
     let px = x, py = y; for (let n = 1; n <= 4; n++) { const off = ((seed * 7 + n * 13) % 5 - 2) * 3, qx = x + Math.cos(a) * len * n / 4 - Math.sin(a) * off, qy = y + Math.sin(a) * len * n / 4 + Math.cos(a) * off;
       for (let k = 0; k <= 1; k += .2) { const bx = even(px + (qx - px) * k), by = even(py + (qy - py) * k); g.fillStyle = '#d01c3c'; g.fillRect(bx - 2, by, 6, 2); g.fillStyle = INK; g.fillRect(bx, by, 2, 2); } px = qx; py = qy; }
   }
+  // a faint Haki spark: one thin jagged line, black with a red edge, much finer than bolt()
+  function spark(g, x, y, a, len, seed) {
+    let px = x, py = y; for (let n = 1; n <= 5; n++) { const off = n === 5 ? 0 : (n % 2 ? 1 : -1) * (4 + (seed + n * 3) % 5), qx = x + Math.cos(a) * len * n / 5 - Math.sin(a) * off, qy = y + Math.sin(a) * len * n / 5 + Math.cos(a) * off, m = Math.ceil(Math.max(Math.abs(qx - px), Math.abs(qy - py)) / 2) || 1;
+      for (let k = 0; k <= m; k++) { const bx = even(px + (qx - px) * k / m), by = even(py + (qy - py) * k / m); g.fillStyle = '#e0234a'; g.fillRect(bx, by - 2, 2, 2); g.fillStyle = INK; g.fillRect(bx, by, 2, 2); } px = qx; py = qy; }
+  }
   // over everybody: the press before the shot, then the grill-fire burst where the fist lands, and embers
   function yakiLight(g, sx, sy, ex, ey, a, D, u) {
     const beat = Math.floor(u * 16);
@@ -442,6 +447,14 @@
         }
         ghosts.sort((u, v) => u.a - v.a); for (const G of ghosts) after(g, G.a, () => arm(g, G.side, G.ex, G.ey, SIZE, THICK, false, null, G.bend));
         list.sort((u, v) => u.ey - v.ey); for (const L of list) arm(g, L.side, L.ex, L.ey, SIZE, THICK, L.fly, null, L.bend, L.sag); // the far one first
+        // Haki crackle, only just there: now and then a thin black and red spark jumps off a fist or along an arm
+        const beat = Math.floor(p.t * 14), was = g.globalAlpha; g.globalAlpha = was * .7;
+        list.forEach((L, i) => {
+          const [sx, sy] = sh[L.side], way = Math.atan2(L.ey - sy, L.ex - sx), j = beat + i * 2;
+          if (j % 3 === 0) spark(g, L.ex, L.ey, way + (j % 2 ? 1.9 : -1.9) + (j % 5 - 2) * .3, 34, j);
+          else if (j % 3 === 1) { const at = .55 + (j % 4) * .1; spark(g, sx + (L.ex - sx) * at, sy + (L.ey - sy) * at, way + (j % 2 ? 1.1 : -1.1), 30, j + 3); }
+        });
+        g.globalAlpha = was;
       } else { // the finish: both cocked far back, then both at once
         for (const side of sn < 0 ? [1, -1] : [-1, 1]) {
           const [sx, sy] = sh[side];
