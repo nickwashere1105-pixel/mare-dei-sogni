@@ -14,11 +14,12 @@ window.BMAN = (() => {
   // L = [x, y, radius, k (place along the limb 0-1), direction x, y]. col(ball, across, nx, ny, how near the edge, x, y, fold) gives the colour of a pixel; fold = where two round muscles meet
   const Q = { n: 0 }; function room(n) { if (n <= Q.n) return; n = Math.ceil(n / 64) * 64; Q.n = n; Q.c = mk(n, n); Q.g = Q.c.getContext('2d'); Q.im = Q.g.createImageData(n, n); Q.px = new Int32Array(Q.im.data.buffer); Q.z = new Float32Array(n * n); Q.j = new Int16Array(n * n); }
   function solid(g, L, col, line = LINE) {
+    const bz = JETBODY.on ? 2 : 1; if (bz > 1) L = L.map((q) => [q[0] / 2, q[1] / 2, Math.max(.9, q[2] / 2), q[3], q[4], q[5]]); // on big pixels: painted for half the size, then doubled
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y, r] of L) { if (x - r < x0) x0 = x - r; if (x + r > x1) x1 = x + r; if (y - r < y0) y0 = y - r; if (y + r > y1) y1 = y + r; } x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const W = Math.ceil(x1) - x0 + 3, H = Math.ceil(y1) - y0 + 3; if (!(W > 0 && H > 0 && W < 900 && H < 900)) return; room(Math.max(W, H));
     const N = Q.n, { px, z, j: J } = Q; for (let y = 0; y < H; y++) { const i = y * N; px.fill(0, i, i + W); z.fill(0, i, i + W); J.fill(0, i, i + W); }
     for (let n = 0; n < L.length; n++) { const q = L[n], cx = q[0] - x0, cy = q[1] - y0, r2 = q[2] * q[2]; for (let y = Math.ceil(cy - q[2]); y <= cy + q[2]; y++) { const h2 = r2 - (y - cy) * (y - cy); if (h2 < 0) continue; const w = Math.sqrt(h2); for (let x = Math.ceil(cx - w), i = y * N + x; x <= cx + w; x++, i++) { const h = Math.sqrt(Math.max(0, h2 - (x - cx) * (x - cx))) + .01; if (h > z[i]) { z[i] = h; J[i] = n + 1; } } } }
-    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * N + 1; x < W - 1; x++, i++) { const n = J[i]; if (!n) { if (line && (J[i - 1] || J[i + 1] || J[i - N] || J[i + N])) px[i] = line; continue; } const q = L[n - 1], nx = (x + x0 - q[0]) / q[2], ny = (y + y0 - q[1]) / q[2]; px[i] = col(q, nx * -q[5] + ny * q[4], nx, ny, Math.sqrt(nx * nx + ny * ny), x + x0, y + y0, Math.max(J[i + 1] ? Math.abs(L[J[i + 1] - 1][3] - q[3]) : 0, J[i + N] ? Math.abs(L[J[i + N] - 1][3] - q[3]) : 0)); }
-    Q.g.putImageData(Q.im, 0, 0, 0, 0, W, H); g.drawImage(Q.c, 0, 0, W, H, x0, y0, W, H);
+    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * N + 1; x < W - 1; x++, i++) { const n = J[i]; if (!n) { if (line && (J[i - 1] || J[i + 1] || J[i - N] || J[i + N])) px[i] = line; continue; } const q = L[n - 1], nx = (x + x0 - q[0]) / q[2], ny = (y + y0 - q[1]) / q[2]; px[i] = col(q, nx * -q[5] + ny * q[4], nx, ny, Math.sqrt(nx * nx + ny * ny), (x + x0) * bz, (y + y0) * bz, Math.max(J[i + 1] ? Math.abs(L[J[i + 1] - 1][3] - q[3]) : 0, J[i + N] ? Math.abs(L[J[i + N] - 1][3] - q[3]) : 0)); }
+    Q.g.putImageData(Q.im, 0, 0, 0, 0, W, H); g.drawImage(Q.c, 0, 0, W, H, x0 * bz, y0 * bz, W * bz, H * bz);
   }
   // points of a curve → balls, r(k) = radius
   const row = (P, r) => { const st = Math.max(1, Math.floor(P.length / 110)), L = []; for (let i = 0; ; i += st) { const e = i >= P.length - 1, j = e ? P.length - 1 : i, a = P[Math.max(0, j - 2)], b = P[Math.min(P.length - 1, j + 2)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; L.push([P[j][0], P[j][1], Math.max(.8, r(P[j][2])), P[j][2], (b[0] - a[0]) / d, (b[1] - a[1]) / d]); if (e) return L; } };
@@ -58,5 +59,5 @@ window.BMAN = (() => {
   // ----- feet: only the toes touch the ground. up = how much the heel is lifted (0-1) -----
   function foot(g, x, y, f, view, z, o, up = 1) { const T = four(o.tone, o.shoe), L = [], n = 8, side = view === 'side'; for (let i = 0; i <= n; i++) { const k = i / n; L.push(side ? [x + f * lerp(-1.4, 5.6, k) * z, y - lerp(2.2 + 2.6 * up, 1.7, k ** .8) * z, lerp(2.5, 1.75, k) * z, k, f, 0] : [x + (k - .5) * 2.6 * z, y - 2.5 * z, 2.6 * z, k, 1, 0]); } if (!side) L.push([x, y - 4.4 * z, 2.3 * z, .5, 1, 0]); solid(g, L, (q, a, nx, ny, e, X, Y) => (Y > y - 1.6 * z ? T[0] : flat(T, lit(nx, ny)))); }
 
-  return { solid, row, hex, arm, leg, seat, foot, fist, armShape, legShape, IRON, VIOLET };
+  return { solid, row, hex, arm, leg, seat, foot, fist: (n, ...a) => (JETBODY.on ? JETBODY.twice(n > 31 ? GRAND.fist(Math.round(n / 2), ...a) : fist(n / 2, ...a)) : fist(n, ...a)), armShape, legShape, IRON, VIOLET };
 })();

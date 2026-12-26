@@ -103,7 +103,7 @@ window.ITEMS = (() => {
     AC('gullfeather', 'News Coo Feather', 'uncommon', 'A feather from the birds that deliver the newspaper. Light on your feet, light in your head.', 'Rolling costs 15% less stamina.', { dodgeCostMul: 0.85 }, ['feather']),
     AC('medal', 'Drum Island Medal', 'rare', 'The medal of a doctor of Drum Island, the cherry blossom kingdom.', 'Healing items restore 20% more.', { healMul: 1.2 }, ['charm', { c: '#c0392b' }]),
     AC('shell', 'Baby Den Den Mushi', 'uncommon', 'A small snail that carries voices to its paired snail. Purupurupuru…', 'A keepsake: it does nothing yet.', {}, ['shell']),
-    AC('lightinsignia', 'Light-Scarred Insignia', 'rare', 'A piece of gold braid from the coat of Admiral Kizuna, half melted by her own light. She did not come back for it.', 'You move 3% faster, rolling costs 10% less stamina, and light hurts you 10% less.', { speedMul: 1.03, dodgeCostMul: 0.9, lightMul: 0.9 }, ['star']),
+    AC('lightinsignia', 'Light-Scarred Insignia', 'rare', 'A piece of gold braid from the coat of Admiral Kizaru, half melted by his own light. He did not come back for it.', 'You move 3% faster, rolling costs 10% less stamina, and light hurts you 10% less.', { speedMul: 1.03, dodgeCostMul: 0.9, lightMul: 0.9 }, ['star']),
     AC('compass', 'Vivre Card', 'common', 'A piece of paper made from someone’s nail. It moves on its own toward that person.', 'A keepsake: it does nothing yet.', {}, ['scroll']),
     // worn on the face and on the hands: they go together with any hat
     AC('spectacles', 'Round Spectacles', 'common', 'Thin brass and two clean circles of glass. The far end of the street has edges again.', 'Lock-on range +10%.', { lockMul: 1.1 }, ['glasses', { g: '#e8c04a', b: '#dff4fa' }]),
@@ -218,5 +218,7 @@ window.ITEMS = (() => {
   }
   // items written in other files (materials.js). One that exists already keeps its id and takes the new name, text and picture; its old name still finds it
   function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
-  return { RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
+  // the same colour, dark enough to be read on parchment
+  const ink = (c) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], l = v[0] * .3 + v[1] * .59 + v[2] * .11, m = Math.min(...v) * .6, k = Math.min(1, 88 / l); return '#' + v.map((q) => Math.round(Math.max(0, Math.min(255, (q - m) * k * 1.25))).toString(16).padStart(2, '0')).join(''); };
+  return { ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
 })();

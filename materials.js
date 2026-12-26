@@ -4,7 +4,7 @@
 'use strict';
 window.MATERIALS = (() => {
   // the five rarities of a material, with the names of the game: epic is what the shipwrights call “very rare”
-  const SKY = 'Skypiea, the island in the sky. Nobody in your crew has been there yet', GROUPS = { wood: 'Wood', metal: 'Metal and fittings', cloth: 'Cloth, rope and leather', build: 'Building supplies', rare: 'Rare materials', dial: 'Dials', beast: 'From the Sea Kings', food: 'Ingredients', fuel: 'Fuel' };
+  const SKY = 'Skypiea, the island in the sky. Nobody in your crew has been there yet', GROUPS = { wood: 'Wood', metal: 'Metal and fittings', cloth: 'Cloth, rope and leather', build: 'Building supplies', rare: 'Rare materials', dial: 'Dials', beast: 'From the deep sea', food: 'Ingredients', fuel: 'Fuel' };
   // small pictures, 9 × 9, in the colours of the item: c body · d shade · l light · e a second colour. The other letters are the usual ones (see PAL in sprite.js)
   const ICONS = {
     m_plank: ['.........', 'llllllll.', 'cccccccc.', 'dddddddd.', '.llllllll', '.cccccccc', '.dddddddd', '.........', '.........'], m_ingot: ['.........', '...lllll.', '..lcccccd', '.lcccccdd', 'lllllldd.', 'cccccdd..', 'ccccdd...', 'ddddd....', '.........'],
@@ -36,7 +36,7 @@ window.MATERIALS = (() => {
   add('nails', 'Nails and Bolts', 'metal', 'common', 10, 'By the handful. Nobody has ever had too many.', ['m_nails', pal('#9aa6b8', '#5a667c', '#dce4ee')], ['The Ship Chandler', 'Scrap heaps', 'Made from scrap in the workshop']);
   add('rope', 'Rope', 'cloth', 'common', 22, 'Three strands, twisted backwards by Nell Twine or by somebody who learned from her.', ['m_rope', pal('#d8bc84', '#8a6a44', '#f6e4b8')], ['Nets hung up to dry', 'The Ship Chandler', 'Thieves and smugglers']);
   add('sailcloth', 'Sailcloth', 'cloth', 'common', 34, 'Heavy canvas from the loft of grove 55. It smells of sun and starch.', ['m_cloth', pal('#efe3c6', '#b8a68a', '#fffaf0', '#c8b490')], ['Sails drying in grove 55', 'The Ship Chandler']);
-  add('leather', 'Leather', 'cloth', 'common', 38, 'Tanned with mangrove bark. Seats, straps, hinges, boots.', ['m_hide', pal('#a8683c', '#6a3e2a', '#d89a64')], ['The Ship Chandler', 'Bruisers of the lawless groves', 'Cut from Sea King hide in the workshop']);
+  add('leather', 'Leather', 'cloth', 'common', 38, 'Tanned with mangrove bark. Seats, straps, hinges, boots.', ['m_hide', pal('#a8683c', '#6a3e2a', '#d89a64')], ['The Ship Chandler', 'Bruisers of the lawless groves', 'Cut from Abyss Hide in the workshop']);
   add('glass', 'Glass', 'build', 'uncommon', 60, 'Clear panes, wrapped in straw. Windows, lanterns and instruments.', ['m_glass', pal('#bfeaf4', '#6ab0c8', '#ffffff', '#8a6a4a')], ['The Ship Chandler, now and then', 'Scrap heaps, rarely']);
   add('pitch', 'Pitch and Sealant', 'build', 'common', 24, 'Black, sticky and faithful. Between two planks it is the difference between a ship and a raft.', ['m_bucket', pal('#3a3444', '#2a2430', '#6a6078', '#8a7a5a')], ['Barrels in the Shipyard', 'The Ship Chandler']);
   // ---------- rare ----------
@@ -51,10 +51,10 @@ window.MATERIALS = (() => {
     add('dial_' + k, n + ' Dial', 'dial', r, p, `${t} A shell from the White Sea, worked by the people of the sky.`, ['m_dial', pal(c, d, l, '#d8a0a8')], [], { later: SKY });
   add('vearth', 'Vearth', 'rare', 'rare', 300, 'Soil. In the sky there is none of it, and there they call it Vearth and fight wars over it. Things grow in it that grow nowhere else.', ['m_earth', pal('#8a5a3a', '#5a3626', '#c08a5a', '#6ab04a')], [], { later: SKY });
   // ---------- creatures of the deep ----------
-  add('skscale', 'Sea King Scales', 'beast', 'rare', 420, 'Each as big as a shield, and it was the smallest part of him.', ['m_scale', pal('#4a9ab0', '#2a5a78', '#a8e8f0')], ['Sea Kings that attack your ship', 'The black market']);
-  add('skhide', 'Sea King Hide', 'beast', 'rare', 480, 'Thick, oily, and still a little angry.', ['m_hide', pal('#4a7a8a', '#2a4a5e', '#8ac0c8')], ['Sea Kings that attack your ship', 'The Ship Chandler, rarely']);
-  add('skbone', 'Sea King Bone', 'beast', 'rare', 520, 'Light and hard, full of small tunnels. A shipwright knocks on it and smiles.', ['m_bone', pal('#eae0cc', '#a89a84', '#fffdf4')], ['Sea Kings that attack your ship', 'The Ship Chandler, rarely']);
-  add('skfang', 'Sea King Fangs', 'beast', 'epic', 1400, 'As long as your arm. The gum is not included.', ['m_fang', pal('#f0e8d4', '#b0a088', '#ffffff')], ['The bigger Sea Kings', 'The black market']);
+  add('skscale', 'Abyss Scales', 'beast', 'rare', 420, 'Each as big as a shield, and it was the smallest part of him.', ['m_scale', pal('#4a9ab0', '#2a5a78', '#a8e8f0')], ['The black market']);
+  add('skhide', 'Abyss Hide', 'beast', 'rare', 480, 'Thick, oily, and still a little angry.', ['m_hide', pal('#4a7a8a', '#2a4a5e', '#8ac0c8')], ['The Ship Chandler, rarely']);
+  add('skbone', 'Abyss Bone', 'beast', 'rare', 520, 'Light and hard, full of small tunnels. A shipwright knocks on it and smiles.', ['m_bone', pal('#eae0cc', '#a89a84', '#fffdf4')], ['The Ship Chandler, rarely']);
+  add('skfang', 'Abyss Fangs', 'beast', 'epic', 1400, 'As long as your arm. The gum is not included.', ['m_fang', pal('#f0e8d4', '#b0a088', '#ffffff')], ['The black market']);
   // ---------- ingredients ----------
   add('rice', 'Rice', 'food', 'common', 8, 'A small sack. Whoever fights for a dream eats a lot of it.', ['m_sack', pal('#f0e8d0', '#b0a080', '#fffdf4', '#d8c8a0')], ['General stores']);
   add('seafish', 'Fresh Fish', 'food', 'common', 14, 'Caught this morning between the roots. It still looks offended.', ['fish'], ['Nets of the harbours', 'General stores']);
@@ -62,7 +62,7 @@ window.MATERIALS = (() => {
   add('greens', 'Mangrove Greens', 'food', 'common', 9, 'Young leaves from between the roots. A little salty by themselves.', ['m_leafs', pal('#6ab84a', '#3a7a3a', '#b8e88a', '#d8b04a')], ['Vegetable beds and wild plants of the groves', 'General stores']);
   add('herbs', 'Medicinal Herbs', 'food', 'common', 18, 'A doctor sees medicine, a cook sees dinner. On a ship they learn to share.', ['m_herb', pal('#4a9a5a', '#2a6a4a', '#a0e0a0')], ['Wild plants of the groves', 'Medical shops']);
   add('spice', 'Spices', 'food', 'common', 26, 'A pinch of six different islands.', ['m_spice', pal('#e08a3a', '#a84a2a', '#ffc86a')], ['General stores', 'Smugglers and hunters']);
-  add('skmeat', 'Sea King Meat', 'food', 'rare', 260, 'One slice feeds a crew. The rest of him feeds the sea.', ['m_rawmeat', pal('#c86a9a', '#7a3a6a', '#f0b0d0')], ['Sea Kings that attack your ship']);
+  add('skmeat', 'Abyss Meat', 'food', 'rare', 260, 'One slice feeds a crew. The rest of him feeds the sea.', ['m_rawmeat', pal('#c86a9a', '#7a3a6a', '#f0b0d0')], [], { old: 1 }); // old = nobody can find it any more, only old saves still have some
   // ---------- meals: consumables that use the same strengths and weaknesses as everything else in the game. One meal at a time ----------
   const meal = (id, name, rarity, desc, effect, buff, dur, icon, heal = 0) => L.push({ id, name, cat: 'consumable', meal: true, rarity, desc, effect: effect + ` for ${dur / 60} minutes. One meal at a time.`, stack: 20, weight: .3, use: { kind: 'meal', time: 1.5, dur, buff, heal }, icon });
   meal('stew', 'Sailor’s Stew', 'common', 'Everything that was left, for a long time, on a low flame.', 'You take 8% less damage', { take: .92 }, 240, ['m_bowl', { c: '#b8643a', e: '#e0a04a', l: '#f0e0c0', b: '#8a5a3a', d: '#5a3626' }], .2);
@@ -71,10 +71,10 @@ window.MATERIALS = (() => {
   meal('greensoup', 'Mangrove Soup', 'common', 'Green, hot and honest. No snake has ever finished a bowl.', 'Poison lasts 60% less on you', { venom: .4 }, 360, ['m_bowl', { c: '#5aa84a', e: '#a8e07a', l: '#f4f0e0', b: '#4a7a8a', d: '#2a4a5a' }], .1);
   meal('lunchbox', 'Explorer’s Lunch Box', 'common', 'Made to be opened on top of something high.', 'You often find one piece more when you gather materials', { gather: .5 }, 600, ['m_box', { c: '#e08a5a', e: '#6ab84a', d: '#d8b04a', l: '#fff0c0' }], .1);
   meal('curry', 'Captain’s Curry', 'uncommon', 'Nobody knows what is in it. The captain says that this is what being captain means.', 'You deal 7% more damage and stamina comes back 15% faster', { atk: 1.07, stRegen: 1.15 }, 300, ['m_bowl', { c: '#d8902a', e: '#fff4d8', l: '#f4f0e0', b: '#3a5a9a', d: '#22386a' }], .3);
-  meal('kingroast', 'Sea King Roast', 'rare', 'He wanted to eat the ship. It went the other way.', 'You deal 12% more damage and take 10% less', { atk: 1.12, take: .9 }, 360, ['m_roast', { c: '#a85a3a', l: '#e09a6a', d: '#6a2f2a', e: '#5aa84a' }], .5);
+  meal('kingroast', 'Abyss Roast', 'rare', 'He wanted to eat the ship. It went the other way.', 'You deal 12% more damage and take 10% less', { atk: 1.12, take: .9 }, 360, ['m_roast', { c: '#a85a3a', l: '#e09a6a', d: '#6a2f2a', e: '#5aa84a' }], .5);
   // ---------- gear that only a ship’s workshop can make ----------
-  L.push({ id: 'scalecoat', name: 'Sea King Scale Coat', cat: 'armor', part: 'body', def: 24, weight: 8.5, poise: 10, rarity: 'epic', desc: 'Scales sewn over leather, each one overlapping the next as they did on him.', sprite: { clothes: 'leather', clothHex: '#2f7a8c' }, icon: ['m_vest', { c: '#3f90a4', d: '#1f4a5e', l: '#9ae0ea' }], passive: '+40 max HP.', hpAdd: 40 });
-  L.push({ id: 'fangcharm', name: 'Sea King Fang Pendant', cat: 'accessory', rarity: 'rare', desc: 'A splinter of a fang on a tarred string. It makes you stand a little straighter.', passive: '+4 defense, +2 poise.', weight: .2, defAdd: 4, poiseAdd: 2, icon: ['m_fang', { c: '#f0e8d4', d: '#8a7a9a', l: '#ffffff' }] });
+  L.push({ id: 'scalecoat', name: 'Abyss Scale Coat', cat: 'armor', part: 'body', def: 24, weight: 8.5, poise: 10, rarity: 'epic', desc: 'Scales sewn over leather, each one overlapping the next as they did on him.', sprite: { clothes: 'leather', clothHex: '#2f7a8c' }, icon: ['m_vest', { c: '#3f90a4', d: '#1f4a5e', l: '#9ae0ea' }], passive: '+40 max HP.', hpAdd: 40 });
+  L.push({ id: 'fangcharm', name: 'Abyss Fang Pendant', cat: 'accessory', rarity: 'rare', desc: 'A splinter of a fang on a tarred string. It makes you stand a little straighter.', passive: '+4 defense, +2 poise.', weight: .2, defAdd: 4, poiseAdd: 2, icon: ['m_fang', { c: '#f0e8d4', d: '#8a7a9a', l: '#ffffff' }] });
   for (const [k, v] of Object.entries(ICONS)) PX.ICONS[k] = v; ITEMS.add(L);
   // Cola is an old friend with a second job
   Object.assign(ITEMS.DB.stamtonic, { group: 'fuel', from: ['General stores', 'Hunters', 'Home-made in the galley'] }); Object.assign(ITEMS.DB.salt, { group: 'food', price: 8, from: ['Rocks on the shore', 'Materials shops and general stores'] }); Object.assign(ITEMS.DB.scrap, { group: 'metal', price: 12, from: ['Scrap heaps', 'Almost everybody who attacks you', 'Materials shops'] });

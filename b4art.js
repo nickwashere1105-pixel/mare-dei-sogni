@@ -236,5 +236,7 @@ window.B4 = (() => {
   // the shirt is open: its two tails fly behind him
   function tails(f, view, G, C) { G = Math.round(G * 20) / 20; const key = ['tails', f, view, G, C.key].join('|'); let c = KEEP.get(key); if (c) return c; const K = five(C.tone, C.cloth), Z = C.stripes ? five(C.tone, C.stripes) : null, s = new Sheet(-40, -26, 40, 12, G), t = BOUNCE[f].tail, L = [[-16, -22], [-22.8, -14], [-26.6, -7 - t * .4], [-30, -3 - t * .9], [-24, -2.6 - t * .4], [-16, -3]], R = [[16, -20], [23, -12], [27.4, -5 - t * .4], [31.4, -.6 - t * .9], [25, -.8 - t * .4], [16, -2]], kind = (P, m) => { s.body(P, K[3]); s.tint((x, y) => { const T = Z && Math.floor((y - m * x * .5 + 90) / 1.9) % 2 ? Z : K; return T[m < 0 ? (y > -8 ? 2 : 3) : 2]; }, P); s.streak(K[1], 1.2, m < 0 ? [[-20, -14], [-24, -7.6], [-28, -3.6 - t * .8]] : [[20, -13], [24.6, -6], [29, -1.6 - t * .8]]); };
     kind(L, -1); kind(R, 1); s.line(pack(16, 11, 16)); c = s.canvas(); KEEP.set(key, c); return c; }
-  return { arm, hang, trunk, legs, shorts, jet, tails, dust, plate, pick, tones5, Sheet, PACE, BOUNCE, KICK, DRAW, HAKI, VIOLET };
+  // on big pixels (jetbody.js) every picture is drawn for half the size and then doubled. n = which of its arguments are sizes
+  const big = (f, ...n) => (...a) => { if (!JETBODY.on) return f(...a); for (const i of n) a[i] /= 2; return JETBODY.twice(f(...a)); };
+  return { arm: big(arm, 2), hang: big(hang, 2), trunk: big(trunk, 0, 1), legs: big(legs, 2), shorts: big(shorts, 1), jet: big(jet, 1), tails: big(tails, 2), dust: (g, ...a) => dust(JETBODY.on ? JETBODY.cells(g) : g, ...a), plate, pick, tones5, Sheet, PACE, BOUNCE, KICK, DRAW, HAKI, VIOLET };
 })();

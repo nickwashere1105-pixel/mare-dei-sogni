@@ -128,5 +128,8 @@ window.KONG = (() => {
         g.cannonHit(p.x + c * m.to, p.y + s * m.to, set.length ? 1 : 0, m.wall); } if (q > T.shot + T.hold) { next(4); g.stretch(.1); } return; }
     if (ph === 4) { m.ahead = 16; if (q > T.home * .42) once('home', () => { g.snap(); g.clack(); }); if (q > T.home) { next(5); m.ahead = 0; m.act = p.t - m.wu; g.bounce(p.x, p.y, 0); } } }
 
-  return { forearm, fist, head, upper, pulled, swept, frame, paint, blast, launch, lines, tick, T, bin, rad, longOf };
+  // on big pixels (jetbody.js): the pictures are drawn for half the size and doubled, stars and rings have hard edges
+  const big = (f, n) => (...a) => { if (!JETBODY.on) return f(...a); a[n] /= 2; return JETBODY.twice(f(...a)); }, hard = (f, r) => (g, x, y, ...a) => (JETBODY.on ? JETBODY.hard(g, x, y, r, (q) => f(q, x, y, ...a)) : f(g, x, y, ...a));
+  forearm = big(forearm, 3); fist = big(fist, 2); upper = big(upper, 2); pulled = big(pulled, 2); head = big(head, 1); swept = big(swept, 1);
+  return { forearm, fist, head, upper, pulled, swept, frame, paint, blast: hard(blast, 230), launch: hard(launch, 90), lines, tick, T, bin, rad, longOf };
 })();

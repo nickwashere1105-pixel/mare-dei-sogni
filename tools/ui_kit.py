@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Draws the interface kit of Mare dei Sogni into ui/*.png (run it from the repository root: python3 tools/ui_kit.py).
-Everything is original pixel art made here: worn bronze lines, wave scrolls in the corners, a compass star as crest, rope knots on the bars.
+Everything is original pixel art made here, for a pirate ship: planks, brass corners, rope, parchment, a ship's wheel as crest, small anchors.
 Every image is painted once at 1x and saved at 3x, because CSS border-image does not keep pixels sharp in every browser."""
 from PIL import Image
-T = {'1': '#2f2826', '2': '#51423d', '3': '#7d6457', '4': '#ab8f72', '5': '#d6c7a0', '0': '#121113', 'r': '#a52c32', 'k': '#1b191b'}
+import glob, math, os, random
+T = {'0': '#2a181c', '1': '#4a2a26', '2': '#744331', '3': '#985c3e', '4': '#b2724c', '5': '#d2905e', '6': '#f2c088',       # wood, the same as in the windows of the ship
+     'g': '#7a4a1c', 'G': '#c08428', 'y': '#f0c44c', 'Y': '#fff0a8',                                                          # brass
+     'q': '#8a6238', 'Q': '#c49a5c', 'P': '#ecd09a',                                                                          # rope
+     's': '#c8a468', 'S': '#dcc08a', 'p': '#efdfb8', 'w': '#fbf0d0', 'r': '#a8302c', 'R': '#d85040'}                          # paper, wax
 rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 def art(rows, w=None):
     w = w or max(map(len, rows)); im = Image.new('RGBA', (w, len(rows)))
@@ -14,72 +18,99 @@ def art(rows, w=None):
 def save(im, n, z=3): im.resize((im.width * z, im.height * z), 0).save(f'ui/{n}.png')
 mirror = lambda rows: [r + r[::-1][1:] for r in rows]          # left half + the same half turned around, with one shared column
 
-def frame(corner, c, top, inner=None, crest=None):
-    """nine-slice: corner = ascii c x c (top left), top = the c pixels that repeat along the sides, inner = a second line further in"""
-    n = 3 * c; im = Image.new('RGBA', (n, n)); co = art(corner, c)
-    side = art(top + [''] * (c - len(top)), c)
-    im.paste(co, (0, 0)); im.paste(side, (c, 0)); im.paste(side.transpose(Image.ROTATE_90), (0, c))
-    im.paste(im.crop((0, 0, 2 * c, 2 * c)), (0, 0))
-    q = im.crop((0, 0, c, c)); im.paste(q.transpose(Image.FLIP_LEFT_RIGHT), (2 * c, 0)); im.paste(q.transpose(Image.FLIP_TOP_BOTTOM), (0, 2 * c)); im.paste(q.transpose(Image.ROTATE_180), (2 * c, 2 * c))
-    im.paste(side.transpose(Image.FLIP_TOP_BOTTOM), (c, 2 * c)); im.paste(side.transpose(Image.ROTATE_90).transpose(Image.FLIP_LEFT_RIGHT), (2 * c, c))
+def frame(c, side, corner, dark=()):
+    """nine-slice. side = the colours of the border from the outside in, corner = drawn over the joint at the top left. dark = {row: colour} for the two sides in the shade"""
+    n = 3 * c; im = Image.new('RGBA', (n, n)); lo = dict(dark)
+    for y in range(n):
+        for x in range(n):
+            d = min(x, y, n - 1 - x, n - 1 - y)
+            if d < len(side):
+                shade = min(n - 1 - x, n - 1 - y) == d and min(x, y) != d; k = lo.get(d, side[d]) if shade else side[d]
+                if k in T: im.putpixel((x, y), rgb(T[k]))
+    co = art(corner, c); W, H = n, n
+    for f, at in ((None, (0, 0)), (Image.FLIP_LEFT_RIGHT, (n - c, 0)), (Image.FLIP_TOP_BOTTOM, (0, n - c)), (Image.ROTATE_180, (n - c, n - c))):
+        q = co.transpose(f) if f is not None else co; im.paste(q, at, q)
+    for x, y in ((0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)): im.putpixel((x, y), (0, 0, 0, 0))
     return im
 
-# ---- windows: a wave curls in every corner, a thin second line runs inside
-WAVE = ['5554444333332222',
-        '5444343.........',
-        '54.....3443.....',
-        '44...44...43.111',
-        '43..4..44..4....',
-        '4..43.4..4.4....',
-        '34.4..4.44.3....',
-        '4..4..43..4.....',
-        '3..34....43.....',
-        '3...434443......',
-        '3...............',
-        '3...............',
-        '2..1............',
-        '2..1............',
-        '2..1............',
-        '2..1............']
-WAVE = ['5554444333332222', '5444433.........', '54.....444......', '44....4...4..111', '44...4..4..4....', '43..4..4.4.4....', '43..4..4..4.....', '3...4...44......', '3....4..........', '3.....444.......', '3...............', '3...............', '2...............', '2..1............', '2..1............', '2..1............']
-save(frame(WAVE, 16, ['2222222222222222', '', '', '1111111111111111']), 'window')
-# ---- boxes of the HUD: bright corners, the middle of the line is worn away
-BOX = ['555443322', '54443....', '544......', '44.......', '43.......', '3........', '3........', '2........', '2........']
-save(frame(BOX, 9, ['111111111']), 'box')
-# ---- slots: the line opens in the middle, a little wave above
-SLOT = ['.4554433', '45......', '5.......', '5.......', '4.......', '4.......', '3.......', '3.......']
-save(frame(SLOT, 8, ['11111111']), 'slot')
-save(frame([r.replace('4', '5').replace('3', '4') for r in SLOT], 8, ['33333333']), 'slot-on')
+# ---- windows: a thick frame of wood, brass on the corners
+BRASS = ['.0000000000', '0GyyyyyyyG0', '0yYyyyyyGg0', '0yyy0yyGg0.', '0yy0000000.', '0yyy0333321', '0yyG0......', '0yGg0......', '0yg00......', '0Gg0.......', '000........']
+save(frame(16, '0543210s', BRASS, {1: '3', 2: '2', 3: '2'}), 'window')
+# ---- boxes: the same, thinner
+save(frame(9, '05320', ['.00000', '0yyyG0', '0yYG0.', '0yG0..', '0G0...', '00....'], {1: '3', 2: '2'}), 'box')
+# ---- slots: a square of wood with a nail in each corner
+save(frame(8, '0420', ['.000', '0555', '05Y0', '05G0'], {1: '2'}), 'slot')
+save(frame(8, '0yG0', ['.000', '0YYY', '0YwY', '0YYr'], {1: 'G', 2: 'g'}), 'slot-on')
 # ---- rows and buttons
-THIN = ['44332', '4....', '3....', '3....', '2....']
-save(frame(THIN, 5, ['22222']), 'thin')
-save(frame([r.replace('4', '5').replace('3', '4').replace('2', '3') for r in THIN], 5, ['33333']), 'thin-on')
-save(frame([r.translate(str.maketrans('4321', '3211')) for r in THIN], 5, ['11111']), 'thin-off')
+save(frame(5, '0420', ['.00', '05'], {1: '1', 2: '1'}), 'thin')
+save(frame(5, '0yG', ['.00', '0Y'], {1: 'G', 2: 'g'}), 'thin-on')
+save(frame(5, 's', ['.s'], {}), 'thin-off')
 
-# ---- crest: a compass star that rises from two waves (centre of titles and windows)
-CREST = mirror(['..............4', '..............5', '.............45', '.............35', '....333.....345', '...34443....345', '..34...43..3455', '..4..3..4444455', '.34.343..433345', '.4..4334...4345', '34..43.34444445', '4443343333333334'[:15]])
-save(art(CREST), 'crest'); save(art(CREST).transpose(Image.FLIP_TOP_BOTTOM), 'crest-down')
-# small one: for slots, bars and thin plates
-MINI = mirror(['......4', '.....45', '.33.345', '3443455', '4334445'])
+# ---- planks and parchment, to repeat
+def planks(seed, tones, n=4, h=9, w=96):
+    a, b, c, d = tones; R = random.Random(seed); im = Image.new('RGBA', (w, n * h), rgb(T[b]))
+    for j in range(n):
+        for x in range(w): im.putpixel((x, j * h + h - 1), rgb(T[a])); im.putpixel((x, j * h), rgb(T[c]))
+        for _ in range(17):
+            x, y, l, k = R.randrange(w), j * h + R.randrange(2, h - 2), R.randrange(3, 10), T[R.choice([a, a, c])]
+            for i in range(l): im.putpixel(((x + i) % w, y), rgb(k))
+        x = (j * 41 + 13) % w
+        for y in range(j * h, j * h + h): im.putpixel((x, y), rgb(T[a]))
+        for q in (x - 3, x + 3):
+            for y in (2, h - 4): im.putpixel((q % w, j * h + y), rgb(T[d]))
+    return im
+save(planks(3, '2345'), 'planks'); T['7'] = '#5c3329'; T['8'] = '#6a3c2e'; save(planks(8, '1782'), 'planks-dark')
+R = random.Random(5); paper = Image.new('RGBA', (64, 64), rgb('#efdfb8'))
+for _ in range(34):
+    x, y, l = R.randrange(64), R.randrange(64), R.randrange(1, 4)
+    for i in range(l): paper.putpixel(((x + i) % 64, y), rgb('#e5d2a6'))
+save(paper, 'paper')
+# ---- a rope: along the titles
+save(art(['.0000000', '0PPQ0PPQ'[:8], 'PQQ0PQQ0', 'QQq0QQq0', 'Qq0QQq0Q', '00000000']), 'rope')
+
+# ---- crest: the upper half of a ship's wheel (centre of titles and windows)
+def wheel():
+    im = Image.new('RGBA', (29, 13)); cx, cy = 14, 13
+    def dot(x, y, c):
+        if 0 <= x < 29 and 0 <= y < 13: im.putpixel((x, y), rgb(T[c]))
+    for a in (0, 45, 90, 135, 180):
+        for i in range(2, 28):
+            r = i / 2; x, y = round(cx + math.cos(math.radians(a)) * r), round(cy - math.sin(math.radians(a)) * r)
+            for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                if 0 <= x + ox < 29 and 0 <= y + oy < 13 and im.getpixel((x + ox, y + oy))[3] == 0: dot(x + ox, y + oy, '0')
+    for y in range(13):
+        for x in range(29):
+            d = math.hypot(x - cx, y - cy)
+            if 6.2 < d < 10.4: dot(x, y, '0' if d < 7 or d > 9.6 else '5' if x + y < 16 else '3')
+    for a in (0, 45, 90, 135, 180):
+        for i in range(4, 26):
+            r = i / 2; dot(round(cx + math.cos(math.radians(a)) * r), round(cy - math.sin(math.radians(a)) * r), 'y' if r > 10.5 else '4')
+    for y in range(13):
+        for x in range(29):
+            d = math.hypot(x - cx, y - cy)
+            if d < 4.3: dot(x, y, '0' if d > 3.4 else 'y' if d > 1.5 else 'Y')
+    return im
+W = wheel().crop((0, 1, 29, 13)); save(W, 'crest'); save(W.transpose(Image.FLIP_TOP_BOTTOM), 'crest-down')
+# small one: for slots, bars and thin plates: a brass plate with a nail
+MINI = mirror(['..00000', '.0yyyyy', '0yYy000', '0GGG0Y0'[:7], '.000000'])
 save(art(MINI), 'mini'); save(art(MINI).transpose(Image.FLIP_TOP_BOTTOM), 'mini-down')
-# ---- the ends of a title plate: a scallop shell
-SHELL = ['.....44', '...4434', '..43343', '.443434', '4343345', '3434335', '4343345', '3434335', '4343345', '.443434', '..43343', '...4434', '.....44']
-save(art(SHELL), 'shell-l'); save(art(SHELL).transpose(Image.FLIP_LEFT_RIGHT), 'shell-r')
-# ---- bars: a rope knot on the left, on the right a cut end that runs out along the lower lip
-KNOT = ['.4554.', '453354', '534435', '543345', '453354', '.4334.', '3.44.3'][:6]
-save(art(['344443', '453354', '434434', '445544', '434434', '453354', '333333']), 'bar-l')
-save(art(['4443.........', '45543........', '434453.......', '4435443......', '43443443.....', '4543345443...', '3333333334433']), 'bar-r')
-# ---- arrow head of the messages, selection mark, diamond, knob of the scroll bar
-save(art(['.....44', '...4435', '.443453', '4345345', '.443453', '...4435', '.....44']), 'arrow')
-save(art(['4......', '544....', '35544..', '4345544', '35544..', '544....', '4......']), 'mark')
-save(art(['...4...', '..454..', '.45354.', '4531354', '.43534.', '..434..', '...3...']), 'gem')
-save(art(['...4...', '..454..', '.45554.', '4555554', '.45554.', '..454..', '...4...']), 'gem-on')
-save(art(['...4...', '..434..', '.45354.', '.43534.', '4353534', '4535354', '4353534', '4535354', '4353534', '.43534.', '.45354.', '..434..', '...4...']), 'knob')
+# ---- beside a title plate: a small anchor
+ANCHOR = ['..000..', '.0yYy0.', '.0y0y0.', '.00y00.', '0yyyyy0', '.00y00.', '..0y0..', '00.0y00'[:7], '0y00y00', '0yy0y0y', '0Gyyyyy', '.0GGGG0', '..0000.']
+ANCHOR = ['..000..', '.0yYy0.', '.0y0G0.', '000y000', '0yyyyG0', '000y000', '..0y0..', '00.y.00', '0y0y0G0', '0yyyyG0', '.0yyG0.', '..0G0..', '...0...']
+save(art(ANCHOR), 'shell-l'); save(art(ANCHOR).transpose(Image.FLIP_LEFT_RIGHT), 'shell-r')
+# ---- bars: a brass cap on the left, on the right the end of a rope
+save(art(['.00000', '0yyyG0', '0yYyG0', '0yy0G0', '0yyyG0', '0GGGg0', '.00000']), 'bar-l')
+save(art(['0000.........', '0yG000.......', '0yG0PQ00.....', '0yG0QQPQ00...', '0yG0QqQQPQ0..', '0GG000QqQQ0..', '0000..0000...']), 'bar-r')
+# ---- arrow head of the messages, selection mark, coin, knot of the scroll bar
+save(art(['....00.', '..00y0.', '00yyY0.', '0yYYG0.', '00yGG0.', '..00G0.', '....00.']), 'arrow')
+save(art(['00.....', '0R000..', '0RRRR00', '0RrrrrR'[:7], '0rrrr00', '0r000..', '00.....']), 'mark')
+save(art(['..000..', '.0sSs0.', '0sssss0', '0sssss0', '0sssss0', '.0sss0.', '..000..']), 'gem')
+save(art(['..000..', '.0Yyy0.', '0YyyyG0', '0yygyG0', '0yyyGG0', '.0GGG0.', '..000..']), 'gem-on')
+save(art(['..000..', '.0PQ00.', '0PQQQ00', '0QQq0P0', '00q0PQ0', '0P0PQQ0', '0QPQQq0', '0QQQq00', '0Qq00Q0', '00PQQQ0', '0PQQq00', '.0Qq00.', '..000..']), 'knob')
 # ---- sheet to look at everything together
-import glob, os
 F = sorted(f for f in glob.glob('ui/*.png'))
 if os.environ.get('SHEET'):
-    W = Image.new('RGBA', (900, 700), rgb(T['k'])); x = y = 10; h = 0
+    W = Image.new('RGBA', (900, 700), rgb('#7aa85a')); x = y = 10; h = 0
     for f in F:
         i = Image.open(f)
         if x + i.width > 890: x, y, h = 10, y + h + 14, 0

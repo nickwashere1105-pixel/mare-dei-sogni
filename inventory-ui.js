@@ -117,14 +117,14 @@ window.INVUI = (() => {
     }
     row('Defense', now.def, nx.def); row('Poise', now.poise, nx.poise); row('Max HP', now.maxHp, nx.maxHp);
     row('Equip load', now.load, nx.load, false);
-    rows.push(`<tr><td>Load band</td><td style="color:${now.band.color}">${now.band.name}</td><td style="color:${nx.band.color}">${nx.band.name}</td><td></td></tr>`);
+    rows.push(`<tr><td>Load band</td><td style="color:${ITEMS.ink(now.band.color)}">${now.band.name}</td><td style="color:${ITEMS.ink(nx.band.color)}">${nx.band.name}</td><td></td></tr>`);
     const pasB = only || nx.passives;
     return `<table class="cmp"><tr><td></td><td style="color:var(--dim)">Now</td><td style="color:var(--dim)">After</td><td></td></tr>${rows.join('')}</table>${pasB.length ? `<div class="pas">${pasB.map(esc).join('<br>')}</div>` : ''}`;
   }
   const scal = (w) => Object.entries(w.scale || {}).map(([k, g]) => k.toUpperCase() + ' ' + g).join(' ') || '—';
   function loadBar(s) {
     const pct = Math.min(1, s.load / s.maxLoad) * 100;
-    return `<div style="display:flex;justify-content:space-between;font-size:18px"><span style="color:var(--dim)">Equip load</span><b style="color:${s.band.color}">${s.load.toFixed(1)} / ${s.maxLoad.toFixed(1)} · ${s.band.name}</b></div>
+    return `<div style="display:flex;justify-content:space-between;font-size:18px"><span style="color:var(--dim)">Equip load</span><b style="color:${ITEMS.ink(s.band.color)}">${s.load.toFixed(1)} / ${s.maxLoad.toFixed(1)} · ${s.band.name}</b></div>
       <div class="loadb"><i style="width:${pct}%;background:${s.band.color}"></i>${G().ITEMS.LOAD.slice(0, 3).map((b) => `<s style="left:${b.max * 100}%"></s>`).join('')}</div>
       <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:2px"><span>Light: faster, longer roll</span><span>30%</span><span>70%</span><span>100%: overloaded</span></div>`;
   }
@@ -139,7 +139,7 @@ window.INVUI = (() => {
   // the thing itself: icon, name, rarity, what it is worth, and whether you are wearing it
   function itemHead(e, d, slot) {
     const g = G(), R = g.ITEMS.RARITY[d.rarity], at = e && g.inv.slotOf(e.uid), on = at && !at.startsWith('q'), b = d.cat === 'weapon' ? g.weaponBuild(d) : null, st = d.cat === 'weapon' ? [`Damage ${d.dmg}`, d.speed, `Reach ${b.range}`] : d.cat === 'armor' ? [`Defense +${d.def}`, `Poise +${d.poise}`] : [];
-    const q = el('div', 'it', `<span class="ic"></span><div><div class="nm">${esc(d.name)}</div><div class="rar" style="color:${R.color}">${R.name} · ${esc(catName(d))}</div><div class="st">${[...st, d.weight != null && `Weight ${d.weight}`].filter(Boolean).join(' · ')}</div><div class="st">${on ? `<b>Equipped</b>${at !== slot ? ' · ' + esc(slotName(at)) : ''}` : 'In your bag'}</div></div>`); q.querySelector('.ic').appendChild(icon(d, 60)); return q; }
+    const q = el('div', 'it', `<span class="ic"></span><div><div class="nm">${esc(d.name)}</div><div class="rar" style="color:${shadeR(R.color)}">${R.name} · ${esc(catName(d))}</div><div class="st">${[...st, d.weight != null && `Weight ${d.weight}`].filter(Boolean).join(' · ')}</div><div class="st">${on ? `<b>Equipped</b>${at !== slot ? ' · ' + esc(slotName(at)) : ''}` : 'In your bag'}</div></div>`); q.querySelector('.ic').appendChild(icon(d, 60)); return q; }
 
   // ---------- detail panel ----------
   function detail(e, d) {
@@ -156,13 +156,13 @@ window.INVUI = (() => {
     }
     if (d.cat === 'armor') h += `<table><tr><td>Slot</td><td>${d.part[0].toUpperCase() + d.part.slice(1)}</td></tr><tr><td>Defense</td><td>+${d.def}</td></tr><tr><td>Poise</td><td>+${d.poise}</td></tr><tr><td>Weight</td><td>${d.weight}</td></tr></table>`;
     if (d.passive) h += `<p class="eff"><b>Passive.</b> ${esc(d.passive)}</p>`;
-    if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at campfires)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:#9a887b">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
+    if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at campfires)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:var(--dim)">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
     { const U = MATERIALS.uses(d.id); if (d.cat === 'material' || U.length) { const from = d.from || []; h += `<table>${d.group ? `<tr><td>Kind</td><td>${esc(MATERIALS.GROUPS[d.group])}</td></tr>` : ''}${MATERIALS.worth(d.id) ? `<tr><td>Worth</td><td>about ${MATERIALS.worth(d.id).toLocaleString('en-US')} Berry</td></tr>` : ''}${U.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`; if (d.later) h += `<p class="eff"><b>Not yet.</b> ${esc(d.later)}.</p>`; else if (from.length) h += `<p class="eff"><b>Where to find it.</b> ${from.map(esc).join('. ')}.</p>`; else if (!U.length) h += '<p class="eff">A curiosity. Nobody on your ship knows what to do with it yet.</p>'; } }
     if (d.cat === 'quest') h += `<p class="eff">Quest item. It can't be dropped.</p>`;
-    if (S.inspect) h += `<p style="font-size:15px;color:#9a887b;border-top:1px dashed rgba(58,33,14,.4);padding-top:6px">Item id: ${esc(d.id)} · ${g.ITEMS.isStack(d) ? 'stacks up to ' + d.stack : 'does not stack'}${d.noDrop ? ' · cannot be dropped' : ''}${e && g.inv.slotOf(e.uid) ? ' · equipped in ' + g.inv.slotOf(e.uid) : ''}</p>`;
+    if (S.inspect) h += `<p style="font-size:15px;color:var(--dim);border-top:1px dashed rgba(58,33,14,.4);padding-top:6px">Item id: ${esc(d.id)} · ${g.ITEMS.isStack(d) ? 'stacks up to ' + d.stack : 'does not stack'}${d.noDrop ? ' · cannot be dropped' : ''}${e && g.inv.slotOf(e.uid) ? ' · equipped in ' + g.inv.slotOf(e.uid) : ''}</p>`;
     return h + '</div>';
   }
-  const shadeR = (c) => c; // the page is dark: the colour of the rarity can stay as it is
+  const shadeR = ITEMS.ink; // the page is parchment
   const catName = (d) => ({ weapon: 'Weapon · ' + (d.cls || ''), armor: 'Armor · ' + (d.part || ''), accessory: 'Accessory', consumable: 'Consumable', material: 'Material', quest: 'Quest item', misc: 'Miscellaneous' }[d.cat]);
   function quickOf(e) { if (!e) return ''; const g = G(); return ['q1', 'q2', 'q3', 'q4'].filter((s) => g.inv.equip[s] === e.uid).map((s) => 'Slot ' + s[1]).join(', '); }
   function primaryLabel(e, d) {
@@ -229,7 +229,7 @@ window.INVUI = (() => {
       const e = g.inv.get(g.inv.equip[s.id]), d = g.inv.def(e);
       const r = el('div', 'row slotrow' + (i === S.slot ? ' cur' : '')); r.style.setProperty('--rc', d ? g.ITEMS.RARITY[d.rarity].color : '#333');
       const ic = el('span', 'ic'); if (d) ic.appendChild(icon(d)); r.appendChild(ic);
-      r.appendChild(el('div', 'nm', `<b>${esc(s.name)}${s.quick != null && g.quick() === s.quick ? ' · active' : ''}</b>${d ? esc(d.name) : '<span style="color:#5a5242">— empty —</span>'}`));
+      r.appendChild(el('div', 'nm', `<b>${esc(s.name)}${s.quick != null && g.quick() === s.quick ? ' · active' : ''}</b>${d ? esc(d.name) : '<span style="color:var(--off)">— empty —</span>'}`));
       r.appendChild(el('span', 'q', d && (s.quick != null) ? '×' + e.qty : ''));
       r.onclick = () => { S.slot = i; S.col = 'cands'; S.cand = 0; render(); };
       box.appendChild(r);
