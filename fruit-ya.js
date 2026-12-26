@@ -36,11 +36,11 @@
     for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y), to = atan2(e.y - p.y, e.x - p.x), off = abs(atan2(sin(to - p.face), cos(to - p.face))); if ((e === p.lock || off < best) && d < range + e.r && off < .8) { best = e === p.lock ? 0 : off; a = to; } }
     return a;
   }
-  // the strips of the two hands swing round opposite sides
+  // the darts of the two hands start a little to either side
   const side = (clip) => (clip === 'cast:yam2' ? -5 : clip === 'cast:yam4' ? 0 : 5);
   function loose(p, kind, a, mv, W, clip, ghost) {
-    const S = SHOT[kind], c = cos(a), s = sin(a), o = side(clip), bend = clip === 'cast:yam2' ? -18 : 18;
-    const A = { p, mv, W, kind, a, bend, x: p.x + c * 14 - s * o, y: p.y + s * 10 + c * o * .6, left: S.range, gone: 0, hit: new Set(), ghost, born: performance.now() };
+    const S = SHOT[kind], c = cos(a), s = sin(a), o = side(clip);
+    const A = { p, mv, W, kind, a, x: p.x + c * 14 - s * o, y: p.y + s * 10 + c * o * .6, left: S.range, gone: 0, hit: new Set(), ghost, born: performance.now() };
     A.x0 = A.x; A.y0 = A.y; ARROWS.push(A); return A;
   }
   function twang(W, kind) {
@@ -61,7 +61,7 @@
     if (mv.clip === 'cast:yam3' && !mv.snap && p.t >= mv.wu) { mv.snap = 1; W.tone(130, .16, 'square', .07, -70); W.noise(.12, .08, 1100); }
   }
   // a burst where an arrow ends, and (stuck) the arrow left standing for a moment
-  const end = (A, how, x, y) => { BURSTS.push({ p: A.p, bend: A.bend, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
+  const end = (A, how, x, y) => { BURSTS.push({ p: A.p, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
   function world(W, dt) {
     for (let i = ARROWS.length - 1; i >= 0; i--) {
       const A = ARROWS[i], S = SHOT[A.kind], c = cos(A.a), s = sin(A.a); let move = min(S.speed * dt, A.left), done = false;
@@ -93,7 +93,7 @@
   };
 
   // ================= pictures: white paper =================
-  // strips of folded paper that rise from the ground at the pirate's feet and end in a flat point. Outlined in a darker shade of their own colour
+  // flat arrows of white paper: a long rectangle out of the ground at the pirate's feet, a triangle at its end. Outlined in a darker shade of their own colour
   const C = { edge: '#5d668a', white: '#ffffff', paper: '#eef0f6', fold: '#c3cade', deep: '#9aa4c2' };
   const dot = (g, x, y, w, col) => { g.fillStyle = col; g.fillRect(ev(x), ev(y), w, w); };
   const ring = (g, x, y, r, a, col, gap) => { const c = cos(a), s = sin(a), n = max(10, round(r * 1.4)); g.fillStyle = col; for (let i = 0; i < n; i++) { if (gap && i % gap === 0) continue; const b = i / n * PI * 2, u = cos(b) * r * .4, v = sin(b) * r; g.fillRect(ev(x + u * c - v * s), ev(y + u * s + v * c), 2, 2); } };
@@ -102,104 +102,78 @@
     const q = ((k % 4) + 4) % 4, w = big ? 6 : 4, W2 = q === 1 || q === 3 ? 2 : w, H = q === 2 || q === 0 ? 2 : w;
     g.fillStyle = C.edge; g.fillRect(ev(x) + 2, ev(y) + 2, W2, H); g.fillStyle = q === 0 ? C.white : q === 2 ? C.fold : C.paper; g.fillRect(ev(x), ev(y), W2, H);
   }
-  // the way of a strip: out of the ground, round behind, and on to where its point is. A few straight lengths with sharp folds, never a smooth tube
-  function path(bx, by, hx, hy, a, bend, wave, n) {
-    const c = cos(a), s = sin(a), x1 = bx - c * 20 - s * bend, y1 = by - 2 - s * 10 + c * bend * .5, x2 = hx - c * 34, y2 = hy - s * 34 + bend * .9, P = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, m = 1 - t, x = m * m * m * bx + 3 * m * m * t * x1 + 3 * m * t * t * x2 + t * t * t * hx, y = m * m * m * by + 3 * m * m * t * y1 + 3 * m * t * t * y2 + t * t * t * hy;
-      const w = i === 0 || i === n ? 0 : (i % 2 ? 1 : -1) * wave; P.push([x - s * w, y + c * w]);
+  // cells of 2 x 2 whose middle lies inside the outline P, then a rim of the darker colour round them
+  function fill(g, P, col, rim) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }
+    x0 = floor(x0 / 2) - 1; y0 = floor(y0 / 2) - 1; const w = ceil(x1 / 2) + 2 - x0, h = ceil(y1 / 2) + 2 - y0, M = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) {
+      const y = (y0 + j) * 2 + 1, X = [];
+      for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length]; if ((ay > y) !== (by > y)) X.push(ax + (bx - ax) * (y - ay) / (by - ay)); }
+      X.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < X.length; k += 2) for (let i = max(0, round(X[k] / 2) - x0); i < min(w, round(X[k + 1] / 2) - x0); i++) M[j * w + i] = 1;
     }
-    return P;
-  }
-  // the strip itself, from one share of its way to another. Each length shows the other face of the paper
-  function ribbon(g, P, w0, w1, from = 0, to = 1) {
-    const n = P.length - 1;
-    for (const pass of [0, 1]) for (let i = floor(from * n); i < ceil(to * n); i++) {
-      const [ax, ay] = P[i], [bx, by] = P[i + 1], L = max(1, ceil(hypot(bx - ax, by - ay) / 2));
-      for (let j = 0; j <= L; j++) {
-        const t = (i + j / L) / n; if (t < from || t > to) continue;
-        const w = max(2, ev(w0 + (w1 - w0) * t)), x = ax + (bx - ax) * j / L, y = ay + (by - ay) * j / L;
-        if (!pass) { g.fillStyle = C.edge; g.fillRect(ev(x - w / 2) - 2, ev(y - w / 2) - 2, w + 4, w + 4); continue; }
-        g.fillStyle = i % 2 ? C.paper : C.white; g.fillRect(ev(x - w / 2), ev(y - w / 2), w, w);
-        if (w > 3) { g.fillStyle = i % 2 ? C.deep : C.fold; g.fillRect(ev(x - w / 2), ev(y + w / 2) - 2, w, 2); }
-      }
+    for (let j = 0; j < h; j++) for (let i = 0, from = 0, was = null; i <= w; i++) { // runs of one colour, not single cells
+      const k = j * w + i, c = i === w ? null : M[k] ? col : rim && ((i && M[k - 1]) || (i < w - 1 && M[k + 1]) || (j && M[k - w]) || (j < h - 1 && M[k + w])) ? rim : null;
+      if (c !== was) { if (was) { g.fillStyle = was; g.fillRect((x0 + from) * 2, (y0 + j) * 2, (i - from) * 2, 2); } was = c; from = i; }
     }
   }
-  // the point: a flat paper head with two barbs and a crease down the middle
-  const STEPS = 48, CACHE = new Map();
-  const angleStep = (a) => ((round(a / (PI * 2) * STEPS) % STEPS) + STEPS) % STEPS;
-  function shade(u, v, len) {
-    const h = len / 2, av = abs(v); if (u > h || u < -h) return null;
-    const w = (h - u) * .52; if (av > w || u + h < (len * .34 - av) * .9) return null; // the notch at the back
-    return av < 1 ? C.deep : v < 0 ? (av > w - 2.5 ? C.paper : C.white) : C.fold;
+  // one arrow: a long flat rectangle from (bx, by), ending in a triangle whose tip is at (tx, ty). wide = the rectangle, hw and hl = the triangle
+  function paper(g, bx, by, tx, ty, wide, hw, hl) {
+    const L = hypot(tx - bx, ty - by); if (L < 4) return;
+    const c = (tx - bx) / L, s = (ty - by) / L, H = min(hl, L), W2 = hw * min(1, L / hl) / 2, w = min(wide, W2 * 2) / 2;
+    const at = (d, o) => [bx + c * d - s * o, by + s * d + c * o];
+    fill(g, [at(0, -w), at(L - H, -w), at(L - H, -W2), at(L, 0), at(L - H, W2), at(L - H, w), at(0, w)], C.white, C.edge);
+    // the side turned from the light (whichever lies lower), folded along the middle
+    const k = c >= 0 ? 1 : -1;
+    fill(g, [at(0, 0), at(L - H, 0), at(L - H, k * w), at(0, k * w)], C.paper);
+    fill(g, [at(L - H, 0), at(L - 3, 0), at(L - H, k * (W2 - 2))], C.fold);
   }
-  function headPic(len, step) {
-    const key = len + ':' + step; let c = CACHE.get(key); if (c) return c;
-    const a = step / STEPS * PI * 2, ca = cos(a), sa = sin(a), n = ceil((len / 2 + 8) / 2), w = n * 2 + 1;
-    const at = (i, j) => { const X = (i - n) * 2, Y = (j - n) * 2; return shade(X * ca + Y * sa, -X * sa + Y * ca, len); };
-    c = document.createElement('canvas'); c.width = c.height = w * 2; const g = c.getContext('2d');
-    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-      let col = at(i, j);
-      if (!col) { if (at(i + 1, j) || at(i - 1, j) || at(i, j + 1) || at(i, j - 1)) col = C.edge; else continue; }
-      g.fillStyle = col; g.fillRect(i * 2, j * 2, 2, 2);
-    }
-    if (CACHE.size > 400) CACHE.clear(); CACHE.set(key, c); return c;
-  }
-  // its tip lands len / 2 ahead of x, y
-  const head = (g, x, y, len, a) => { const c = headPic(max(10, round(len / 2) * 2), angleStep(a)); g.drawImage(c, ev(x - c.width / 2), ev(y - c.height / 2)); };
-  // where the paper comes out of the ground: a torn ring and short points standing up round the feet
+  // where the paper comes out of the ground: a torn ring round the feet
   function base(g, x, y, now, k, big) {
     const R = (big ? 18 : 12) * min(1, k * 2.2), step = floor(now / 55);
     g.fillStyle = C.edge; for (let i = 0; i < 24; i++) { if ((i + step) % 6 === 0) continue; const b = i / 24 * PI * 2; g.fillRect(ev(x + cos(b) * R), ev(y + sin(b) * R * .42), 4, 2); }
-    for (let i = 0; i < (big ? 9 : 5); i++) {
-      const b = i / (big ? 9 : 5) * PI * 2 + .6, X = x + cos(b) * R, Y = y + sin(b) * R * .42, h = (big ? 12 : 8) * min(1, k * 1.8) * (.6 + .4 * rnd(i + step));
-      for (let j = 0; j < h; j += 2) { const w = max(2, ev((1 - j / h) * (big ? 6 : 4))); g.fillStyle = C.edge; g.fillRect(ev(X - w / 2) - 2, ev(Y - j) - 2, w + 4, 4); g.fillStyle = j < h * .5 ? C.fold : C.white; g.fillRect(ev(X - w / 2), ev(Y - j), w, 2); }
-    }
   }
 
-  const HIGH = 24; // how high above the ground an arrow flies
-  // how wide the strip is at the ground and at the point, and how hard it is folded
-  const LOOK = { dart: { w0: 6, w1: 4, wave: 3, head: 18 }, bolt: { w0: 10, w1: 8, wave: 6, head: 40 }, loose: { w0: 8, w1: 6, wave: 4, head: 26 }, shaft: { w0: 10, w1: 10, wave: 5, head: 34 } };
-  const bendOf = (clip) => (clip === 'cast:yam2' ? -18 : 18);
-  // the whole strip for a point standing at x, y (on the ground) high h
-  const strip = (p, x, y, a, bend, wave, now) => path(p.x, p.y - 1, x - cos(a) * 6, y - sin(a) * 6, a, bend, wave + sin(now / 45) * 1.5, 8);
-  function tail(g, A, now) { const L = LOOK[A.kind]; ribbon(g, strip(A.p, A.x, A.y - HIGH, A.a, A.bend, L.wave, now), L.w0, L.w1); base(g, A.p.x, A.p.y, now, 1, A.kind === 'bolt'); }
+  const HIGH = 14; // how high above the ground a point flies
+  // for each kind: how wide the rectangle is, and how wide and long the triangle
+  const LOOK = { dart: [6, 16, 14], bolt: [14, 36, 30], loose: [8, 22, 20], shaft: [12, 30, 26] };
+  // the arrow from the feet of p to a tip at x, y
+  const reach = (g, p, x, y, L) => paper(g, p.x, p.y - 2, x, y, ...L);
+  const tipOf = (A) => [A.x + cos(A.a) * LOOK[A.kind][2] * .5, A.y - HIGH + sin(A.a) * LOOK[A.kind][2] * .5];
+  function tail(g, A, now) { reach(g, A.p, ...tipOf(A), LOOK[A.kind]); base(g, A.p.x, A.p.y, now, 1, A.kind === 'bolt'); }
   function flight(g, A, now) {
-    const L = LOOK[A.kind], c = cos(A.a), s = sin(A.a), x = A.x, y = A.y - HIGH, step = floor(now / 40);
-    head(g, x, y, L.head, A.a);
+    const c = cos(A.a), s = sin(A.a), x = A.x, y = A.y - HIGH, step = floor(now / 40);
     for (let i = 0; i < (A.kind === 'bolt' ? 9 : 4); i++) { const d = 8 + rnd(i + step) * min(A.gone, 60), o = (rnd(i + step + 7) - .5) * (A.kind === 'bolt' ? 30 : 16); scrap(g, x - c * d - s * o, y - s * d + c * o, i + step, A.kind === 'bolt' && i % 3 === 0); }
     if (A.kind === 'bolt') ring(g, x + c * 8, y + s * 8, 20 + (step % 2) * 3, A.a, C.white, 3);
   }
   // the end of a flight: the paper bursts into scraps and the strip is pulled back down into the ground
   function burst(g, q, now) {
     const age = now - q.t0, f = floor(age / 45), L = LOOK[q.kind], big = q.kind === 'bolt', x = q.x, y = q.y - HIGH;
-    if (age < 200) { const left = 1 - age / 200; ribbon(g, strip(q.p, q.x, y, q.a, q.bend, L.wave * left, now), L.w0 * (.4 + .6 * left), L.w1 * left + 2, 0, left); }
-    if (q.how === 'stick' && age < 120) head(g, x, y, L.head * (1 - age / 200), q.a);
+    // the arrow is drawn back down into the ground
+    if (age < 200 && !(q.how === 'hit' && SHOT[q.kind].pierce)) { const u = 1 - age / 200, tx = x + cos(q.a) * L[2] * .5, ty = y + sin(q.a) * L[2] * .5; reach(g, q.p, q.p.x + (tx - q.p.x) * u, q.p.y - 2 + (ty - q.p.y + 2) * u, L); }
     if (q.how === 'hit') {
       if (f < 4) for (let i = 0; i < (big ? 8 : 5); i++) { const b = i / (big ? 8 : 5) * PI * 2 + q.a + .3, R = (big ? 40 : 22) * (.7 + f * .2); for (let d = 4 + f * 6; d < R; d += 2) dot(g, x + cos(b) * d, y + sin(b) * d, d < R * .55 && f < 2 ? 4 : 2, d < R * .6 ? C.white : C.fold); }
       if (f < 6) ring(g, x, y, (big ? 14 : 8) + f * (big ? 7 : 4), q.a, C.white, f > 2 ? 3 : 0);
     }
     for (let i = 0; i < (big ? 18 : 8) && age < 500; i++) { const b = q.a + (rnd(i + q.seed) - .5) * (q.how === 'hit' ? 2.8 : 6), t = age / 1000, v = (50 + 110 * rnd(i + q.seed + 3)) * (big ? 1.4 : 1), d = v * t * (1 - t * .8); scrap(g, x + cos(b) * d + sin(t * 18 + i) * 4, y + sin(b) * d + t * t * 90, i + floor(age / 60), big && i % 3 === 0); }
   }
-  // before it is loosed: the paper breaks out of the ground, climbs round the pirate and its point swings to the front
+  // before it is loosed: the arrow pushes straight up out of the ground, then lays itself over to the front
   function sprout(g, G, now) {
     const { m, p, a } = G, u = clamp(p.t / m.wu, 0, 1), L = LOOK[m.shot], big = m.shot === 'bolt', c = cos(a), s = sin(a);
-    const P = path(p.x, p.y - 1, p.x + c * 10, p.y + s * 8 - HIGH, a, G.bend * 1.6, L.wave, 8), k = min(1, u * 1.2), i = min(P.length - 2, floor(k * 8)), j = k * 8 - i;
-    base(g, p.x, p.y, now, u, big); ribbon(g, P, L.w0, L.w1, 0, k);
-    const [ax, ay] = P[i], [bx, by] = P[i + 1];
-    if (u > .12) head(g, ax + (bx - ax) * j, ay + (by - ay) * j, L.head * (.5 + .5 * u), u > .85 ? a : atan2(by - ay, bx - ax));
+    const front = atan2(s * 8 - HIGH + 2, c * 20), turn = atan2(sin(front + PI / 2), cos(front + PI / 2)), k = clamp((u - .45) / .5, 0, 1), d = -PI / 2 + turn * k * k * (3 - 2 * k);
+    const len = (big ? 52 : 34) * min(1, u * 2) * (1 - .25 * k);
+    base(g, p.x, p.y, now, u, big); paper(g, p.x, p.y - 2, p.x + cos(d) * len, p.y - 2 + sin(d) * len, ...L);
     for (let n = 0; n < (big ? 10 : 4); n++) { const q = (now / 260 + rnd(n)) % 1; scrap(g, p.x + (rnd(n + 9) - .5) * (big ? 52 : 34), p.y - q * (big ? 46 : 28), floor(now / 70) + n); }
   }
-  // the thick arrow of the third blow: it whips out of the ground to its full length, holds, and draws back down
+  // the thick arrow of the third blow: it shoots out of the ground to its full length, holds, and draws back down
   function thrust(g, G, now) {
     const { m, p, a } = G, t = p.t - m.wu, c = cos(a), s = sin(a), L = LOOK.shaft; if (t < -m.wu || t > m.act + m.rec * .7) return;
-    const back = clamp((t - m.act) / (m.rec * .7), 0, 1), reach = (t < 0 ? 8 + 10 * (1 + t / m.wu) : [36, 52, 58, 54][min(3, floor(t / .025))]) * (1 - back * back);
-    const x = p.x + c * reach, y = p.y + s * reach * .8 - HIGH + back * 16;
+    const back = clamp((t - m.act) / (m.rec * .7), 0, 1), far = (t < 0 ? 8 + 14 * (1 + t / m.wu) : [44, 62, 68, 64][min(3, floor(t / .025))]) * (1 - back * back);
+    const x = p.x + c * far, y = p.y + s * far * .8 - HIGH + back * 10;
     base(g, p.x, p.y, now, clamp(1 + t / m.wu, 0, 1) * (1 - back), true);
-    const P = strip(p, x, y, a, 22, t < 0 ? 2 : L.wave * (1 - back), now); ribbon(g, P, L.w0, L.w1, 0, t < 0 ? clamp(1 + t / m.wu, 0, 1) : 1);
+    reach(g, p, x, y, L);
     if (t < 0) return;
-    head(g, x, y, L.head, a);
-    const f = floor(t / .04); if (f < 5) { const tx = x + c * L.head * .5, ty = y + s * L.head * .5; ring(g, tx - c * 6, ty - s * 6, 10 + f * 5, a, C.white, f > 2 ? 3 : 0); for (let i = 0; i < 8; i++) { const b = a + (i - 3.5) * .5, d = 8 + f * 7; scrap(g, tx + cos(b) * d, ty + sin(b) * d, i + f); } }
+    const f = floor(t / .04); if (f < 5) { ring(g, x - c * 8, y - s * 8, 10 + f * 5, a, C.white, f > 2 ? 3 : 0); for (let i = 0; i < 8; i++) { const b = a + (i - 3.5) * .5, d = 8 + f * 7; scrap(g, x + cos(b) * d, y + sin(b) * d, i + f); } }
   }
 
   const SPROUTS = new Map(), SEEN = new WeakMap();
@@ -212,7 +186,7 @@
     if (!me && (fourth || (own && clip !== 'cast:yam3')) && p.t >= m.wu) { const was = SEEN.get(p); if (!was || was.m !== m || p.t < was.t - .1) loose(p, fourth ? 'loose' : M1[+clip.slice(8) - 1].shot, p.face, m, W, clip, true); SEEN.set(p, { m, t: p.t }); }
     if (!own) return false;
     const n = +clip.slice(8), mv = M1[n - 1];
-    SPROUTS.set(p, { p, m: { ...m, wu: m.wu || mv.wu, act: m.act || mv.act, rec: m.rec || mv.rec, shot: mv.shot }, n, bend: bendOf(clip), a: p.face, seen: now });
+    SPROUTS.set(p, { p, m: { ...m, wu: m.wu || mv.wu, act: m.act || mv.act, rec: m.rec || mv.rec, shot: mv.shot }, n, a: p.face, seen: now });
     return false;
   }
   // the strips are behind the pirate, their points in front

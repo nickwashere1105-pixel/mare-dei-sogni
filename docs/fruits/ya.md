@@ -6,6 +6,6 @@
 **Plan (waits for Nick's yes move by move):** M1; Z Snare Shaft (wrap and squeeze); X Turnabout (giant arrow that sends shots back and shoves); C Thousand Fletchings (marked ground, arrow rain, one great arrow); passives: a shot now and then bends away, a bound enemy takes a bit more from the next arrow.
 
 ## Built
-- Look (Nick, 2026-12-26): white folded-paper arrows rising from the ground at the feet.
+- Look (Nick, 2026-12-26): each arrow is a long flat white rectangle with a triangle at its end, out of the ground at the feet.
 - M1 bare hands: dart, dart, thick arrow point-blank, great bolt that pierces. With a weapon: its own blows, every fourth looses an arrow (60% of the blow).
 - Not yet: online check, frame time. While `moves` is empty, eating the fruit through `eatFruit` fails in `game.js`; it ends once Z exists.
