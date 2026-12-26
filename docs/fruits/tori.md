@@ -1,0 +1,21 @@
+# Tori Tori no Mi, Model: Phoenix
+
+**Files:** `fruit-tori.js`. Number 20 in `fruits.js`. Unfinished: `off`, Test Chest only.
+
+Asked by Nick 2026-12-26: Marco's fruit. Support and healing.
+
+## Plan (approved by Nick 2026-12-26)
+- M1: two talon kicks, a wing sweep, a double-talon slam. Holding a weapon, every 4th hit throws a crescent of blue fire.
+- Z, Phoenix Brand: leap and two-footed talon dive. 200 damage, 7 s.
+- X, Phoenix Pyreapple: swirling wings rain blue flames. Pushes enemies (100 damage), heals the pirate 25% and friends 18% of max health over 4 s. 45 s.
+- C, Blue Transmigration Flame: soar as a full phoenix, spiral small enemies together, dive. 420 damage, 22 s.
+- G, Hybrid form: wings for 15 s, 45 s cooldown. Hover, cross water, 15% faster, longer wing strikes.
+- Passives: 15% of every hit taken heals back over 4 s. Poison wears off twice as fast.
+- No coming back from death. Healing never adds flasks.
+
+Canon: the blue flames, Phoenix Brand, Phoenix Pyreapple, the hybrid form. Blue Transmigration Flame is from the Pirate Warriors games. Made up: the M1 combo, the passive rules, all numbers, the push on X, the speed in hybrid.
+
+Each move is shown to Nick as a film before the next.
+
+## Built
+- M1 (bare hands): kick, rising kick, wing sweep, double talon drop. With a weapon the fourth blow throws a crescent (55% of the blow, 130 px).
