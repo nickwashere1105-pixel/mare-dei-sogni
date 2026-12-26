@@ -104,18 +104,20 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   await set([]); { const a = await state(); await press('KeyX'); await run(1800); const b = await state();
     check('X with nobody there is one short gallop', b.x - a.x > 60 && b.x - a.x <= 161 && !b.ghost, JSON.stringify([a, b])); }
 
-  // C, Underworld Stampede
+  // C, Thousand Graves
   for (const weapon of ['unarmed', 'cutlass']) {
-    await set([['marine', 90], ['brute', 190, 20], ['marine', 250, -25], ['marine', 120, 150]], weapon);
-    const a = await state(); await press('KeyC'); await run(500); let b = await state();
-    check(weapon + ': C takes stamina and starts its cooldown; nothing happens while the horse rises', b.st < a.st && b.e.every((e) => e.hp === 9000) && Math.abs(b.x - a.x) < 2 && await page.evaluate(() => window.__game.player.fcd[2] > 20), JSON.stringify([a, b]));
-    await run(1900); b = await state();
-    check(weapon + ': it tramples everyone on the road and freezes them', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[2].marks.includes('bako_grave'), JSON.stringify(b.e));
-    check(weapon + ': not the one off to the side', b.e[3].hp === 9000, JSON.stringify(b.e));
-    await run(900); b = await state();
-    check(weapon + ': about 290 px further on, and solid again', b.x - a.x > 260 && b.x - a.x < 300 && !b.ghost && b.clip === null, JSON.stringify([a, b]));
+    await set([['marine', 90], ['brute', 190, 90], ['marine', 400, -40], ['marine', -90, 0]], weapon);
+    const a = await state(); await press('KeyC'); await run(400); let b = await state();
+    check(weapon + ': C takes stamina and starts its cooldown', b.st < a.st && b.e.every((e) => e.hp === 9000) && await page.evaluate(() => window.__game.player.fcd[2] > 20), JSON.stringify([a, b]));
+    await run(1400); b = await state();
+    check(weapon + ': nothing is hurt while the cuts are made', b.e.every((e) => e.hp === 9000) && Math.abs(b.x - a.x) < 12, JSON.stringify(b.e));
+    await run(1800); b = await state();
+    check(weapon + ': then everyone in the ground or the slash is hurt and frozen together', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave'), JSON.stringify(b.e));
+    check(weapon + ': not the one behind', b.e[3].hp === 9000, JSON.stringify(b.e));
+    await run(1500); b = await state();
+    check(weapon + ': the pirate is where they stood, and solid again', Math.abs(b.x - a.x) < 12 && !b.ghost && b.clip === null, JSON.stringify([a, b]));
   }
-  await set([['admiral', 120]]); await press('KeyC'); await run(2400); q = await state();
+  await set([['admiral', 120]]); await press('KeyC'); await run(3200); q = await state();
   check('C: the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
 
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));

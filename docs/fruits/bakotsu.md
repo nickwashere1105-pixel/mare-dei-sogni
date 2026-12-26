@@ -8,7 +8,8 @@ Canon (manga chapter 1110): a skeleton horse and a half-human form, great speed,
 - M1: two hoof blows, a rearing kick and a freezing hand cut. With a weapon, its own swings trail cold.
 - Z, Grave Cut: a flash past one enemy; a beat later the cut freezes.
 - X, Bone Gallop: gallop through a crowd cutting everyone, then they all freeze at once.
-- C, Underworld Stampede: the giant skeleton horse tramples a wide path.
+- C first build, Underworld Stampede (the giant skeleton horse), was dropped by Nick ("don't use the horse for now", 2026-12-26); the code is in commit 04c0788.
+- C now, Thousand Graves (Nick: a mix of the giant frost slash and the hundred cuts, "big as hell"; 480 damage, 46 stamina, 22 s): 12 flashes across an ellipse 185 px wide, then from where they started the pirate raises a great blade and sends a crescent 440 px (140 to each side). Every enemy caught is hit once, when all cuts open together, and frozen 1.6 s. Untouchable throughout; the flashes are only drawn, the pirate never moves.
 - G, hybrid: the pirate's upper body on the horse's body. Much faster, higher leap, same Z X C, usable from the start.
 - Passives: faster after running for a second; 15% more damage to frozen enemies.
 - The cold: grey-white frost and pale ghost flames. No crystals, no blue (that is Hie Hie).
