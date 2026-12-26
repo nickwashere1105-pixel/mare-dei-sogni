@@ -269,7 +269,7 @@ window.PX = (() => {
     flameRace = s.race; flameT = o.t || 0;
     // s: { gender, body, age, race, look, weapon(kind), anim }
     const L = layout(s), lk = s.look, p = o.pose || 'idle', going = p === 'walk' || p === 'run', mo0 = !going ? null : o.m || { c: (o.t || 0) / (p === 'run' ? 400 : 640), v: p === 'run' ? 118 : 62, lean: 0 }; let mo = mo0, t = o.t || 0; if (going && o.m && ANIMS.CLOCK[s.gear]) t = (((o.m.c % 1) + 1) % 1) * ANIMS.CLOCK[s.gear][p]; let dir = o.dir || 0;
-    let face = null; const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && (!s.gear || (s.gear === 'gear2' && !!window.JETBODY && JETBODY.on)) && !s.form && !!window.CHUNK;
+    let face = null; const kind = s.weapon || 'unarmed', small = !PB && !o.limbs && !o.fine && (!s.gear || ((s.gear === 'gear2' || s.gear === 'gear3') && !!window.JETBODY && JETBODY.on)) && !s.form && !!window.CHUNK;
     if (small && mo) mo = { ...mo, c: Math.floor((((mo.c % 1) + 1) % 1) * 8 + .001) / 8 }; // a stride is eight whole drawings
     const styled = !!(s.style && window.ANIMS); let ps = styled ? ANIMS.pose(s.style, kind, p, t, o.clip, o.u, dir) : pose(s.anim, kind, p === 'run' ? 'walk' : ['aim', 'reload', 'hurt', 'roll', 'jump', 'fall', 'land'].includes(p) ? 'idle' : p, t); if (going && !(styled && (s.gear === 'gear2' || s.gear === 'gear3'))) ANIMS.gait(ps, mo, p === 'run', dir === 1 || dir === 3, dir === 2, kind);
     if (o.limbs) { Object.assign(ps, { r: [L.armLen + 1, 0], l: [L.armLen + 1, 0], ang: 0, angL: 0, ka: 0, kl: L.legLen + 1, lean: 0, wide: 0, crouch: 0, hop: 0, turn: 0 }); } // arms and legs straight ahead: the pieces that fly
