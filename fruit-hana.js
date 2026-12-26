@@ -1,5 +1,5 @@
 // Mare dei Sogni: the Hana Hana no Mi. Everything of this fruit goes in this file (and in files whose names begin with fruit-hana-), through FRUITKIT.add: see docs/fruits/hana.md
-// Built so far: the four hits of M1 and the right click. Then Z, Seis Fleur: Clutch, and X, Gigante Fleur. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
+// Built so far: the four hits of M1 and the right click. Then Z, Seis Fleur: Clutch, X, Gigante Fleur, and C, Mil Fleur. Every other part waits for Nick to see the one before it. The arms are Nick's own pictures (fruit-hana-art.js)
 'use strict';
 (() => {
   const K = window.FRUITKIT;
@@ -10,13 +10,14 @@
   const HEAVY = { wu: .42, act: .12, rec: .44, m: 2.2, stam: 26, stag: 40, knock: 34, range: 62, arc: 70, lunge: 0 };
   const M1 = [{ wu: .16, act: .08, rec: .26, m: .9, stam: 8, stag: 8, knock: 3, range: 58, arc: 80, lunge: 0 }, { wu: .2, act: .08, rec: .28, m: 1.0, stam: 9, stag: 12, knock: 6, range: 58, arc: 80, lunge: 0 }, { wu: .18, act: .1, rec: .3, m: 1.1, stam: 10, stag: 16, knock: 4, range: 58, arc: 90, lunge: 0 }, { wu: .26, act: .1, rec: .36, m: 1.35, stam: 14, stag: 28, knock: 40, range: 58, arc: 110, lunge: 0, last: true }];
   const ART = ['arm', 'hook', 'palm', 'clasp', 'braid', 'linked', 'giant']; // the picture of each hit, then of the right click (number 4), of Z (5) and of X (6)
-  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana([1-5]|_[zx])$/.test(p.move.clip || '') ? ({ z: 5, x: 6 }[p.move.clip.slice(-1)] ?? +p.move.clip.slice(-1) - 1) : -1);
+  const nOf = (p) => (p.state === 'attack' && p.move && /^cast:hana([1-5]|_[zxc])$/.test(p.move.clip || '') ? ({ z: 5, x: 6, c: 7 }[p.move.clip.slice(-1)] ?? +p.move.clip.slice(-1) - 1) : -1);
   const casts = { hana1: [[0, {}], [.6, { r: [2, 0], l: [6, 1], lean: -1, crouch: 1, wide: 2 }], [1, { r: [5, -2], l: [7, -1], lean: -1, crouch: 1, wide: 2 }], [1.5, { r: [6, -3], l: [7, -2], wide: 2 }], [2.3, { r: [6, -3], l: [7, -2], wide: 2 }], [3, {}]] };
   casts.hana3 = [[0, {}], [.6, { r: [1, -1], l: [3, -1], lean: -2, crouch: 2, wide: 3 }], [1, { r: [-1, 0], l: [2, 0], lean: -3, crouch: 2, wide: 3 }], [1.25, { r: [10, 1], l: [11, 2], lean: 4, wide: 4 }], [2.3, { r: [10, 2], l: [11, 3], lean: 4, wide: 4 }], [3, {}]];
   casts.hana4 = [[0, {}], [.6, { r: [2, -6], l: [4, -6], lean: -2, crouch: 2, wide: 3 }], [1, { r: [1, -10], l: [3, -10], lean: -3, crouch: 1, wide: 4 }], [1.3, { r: [8, -2], l: [5, -2], lean: 2, crouch: 3, wide: 4 }], [2.4, { r: [8, -1], l: [5, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana5 = [[0, {}], [.55, { r: [3, 2], l: [6, 3], lean: 1, crouch: 2, wide: 3 }], [1, { r: [2, 3], l: [5, 4], lean: 2, crouch: 4, wide: 4 }], [1.2, { r: [4, -11], l: [6, -11], lean: -3, wide: 4 }], [2.3, { r: [4, -10], l: [6, -10], lean: -2, wide: 4 }], [3, {}]];
   casts.hana_z = [[0, {}], [.6, { r: [-1, -4], l: [8, -4], lean: -1, crouch: 1, wide: 2 }], [1, { r: [-2, -5], l: [9, -5], lean: -1, crouch: 1, wide: 3 }], [1.55, { r: [-2, -5], l: [9, -5], crouch: 1, wide: 3 }], [1.75, { r: [-4, -1], l: [11, -1], lean: 2, crouch: 3, wide: 4 }], [2.3, { r: [-4, -1], l: [11, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana_x = [[0, {}], [.5, { r: [0, -7], l: [8, -7], lean: -1, crouch: 2, wide: 3 }], [1, { r: [-2, -12], l: [10, -12], lean: -3, wide: 4 }], [1.3, { r: [-2, -12], l: [10, -12], lean: -3, wide: 4 }], [1.6, { r: [8, 3], l: [11, 4], lean: 4, crouch: 4, wide: 5 }], [2.4, { r: [8, 3], l: [11, 4], lean: 3, crouch: 3, wide: 4 }], [3, {}]];
+  casts.hana_c = [[0, {}], [.5, { r: [2, -3], l: [6, -3], crouch: 2, wide: 3 }], [1, { r: [-1, -6], l: [9, -6], lean: -2, crouch: 1, wide: 4 }], [1.8, { r: [-1, -6], l: [9, -6], lean: -2, crouch: 1, wide: 4 }], [1.95, { r: [0, 2], l: [8, 2], lean: 2, crouch: 4, wide: 5 }], [2.4, { r: [0, 2], l: [8, 2], lean: 2, crouch: 4, wide: 5 }], [3, {}]];
   casts.hana2 = [[0, {}], [.6, { r: [3, -5], l: [5, -4], lean: -2, crouch: 1, wide: 2 }], [1, { r: [2, -8], l: [4, -7], lean: -3, crouch: 1, wide: 3 }], [1.3, { r: [8, 3], l: [9, 4], lean: 3, crouch: 2, wide: 3 }], [2.3, { r: [8, 4], l: [9, 5], lean: 3, crouch: 2, wide: 3 }], [3, {}]];
   // Z, Seis Fleur: Clutch: six arms bloom round one enemy you can see, hold them, then bend them over and wrench
   // reach = how far away they may stand · wrench = seconds from the catch to the wrench · grab = the share of the damage and of the posture that the catch takes
@@ -44,6 +45,27 @@
     if (m.done || p.t < m.wu + X.fall) return; m.done = 1; const [x, y] = p.hanaAt, side = Math.cos(p.face) < 0 ? -1 : 1;
     for (const t of W.targets()) { const along = (t.x - x) * side, r = t.r || 6; if (along < -r || along > X.span + r || Math.abs(t.y + 4 - y) > X.half + r) continue; W.damage(t, { ...m, m: 1 }, side > 0 ? 0 : Math.PI); }
     W.shake(10); W.freeze(.1);
+  }
+  // C, Mil Fleur: a whole field of arms round whoever you aim at. It grabs at everyone in it again and again, slows them, and then all of it strikes at once
+  // reach = how far away its middle may be · rx, ry = half the width and depth of the field · ticks = seconds (after it has grown) of the small blows · tick = the share of each · last = the second of the great one
+  const C = { reach: 240, ahead: 90, rx: 140, ry: 80, ticks: [.12, .3, .48, .66], tick: .1, last: .86, slow: 1.5 };
+  function milFleur(p, m, dt, W) {
+    if (p.t < m.wu) {
+      const t = m.prey && m.prey.alive !== false ? m.prey : (m.prey = prey(W, C.reach)); if (t) p.face = Math.atan2(t.y - p.y, t.x - p.x);
+      p.hanaAt = t ? [t.x, t.y + 4] : [p.x + Math.cos(p.face) * C.ahead, p.y + Math.sin(p.face) * C.ahead + 4]; return;
+    }
+    const q = p.t - m.wu, [x, y] = p.hanaAt, inside = (t) => ((t.x - x) / (C.rx + (t.r || 6))) ** 2 + ((t.y + 4 - y) / (C.ry + (t.r || 6))) ** 2 <= 1;
+    const blowAt = (share, last) => { for (const t of W.targets()) if (inside(t)) W.damage(t, { ...m, m: share, stag: m.stag * share, knock: last ? 24 : .1, mil: 1 }, Math.atan2(t.y + 4 - y, t.x - x)); };
+    m.n = m.n || 0; if (m.n < C.ticks.length && q >= C.ticks[m.n]) { m.n++; blowAt(C.tick, false); W.shake(2); }
+    if (!m.done && q >= C.last) { m.done = 1; blowAt(1 - C.tick * C.ticks.length, true); W.shake(12); W.freeze(.12); }
+  }
+  // the clusters of the field: where each stands (from the middle, in halves of the width and depth) and when it comes up
+  const FIELD = [[0, 0, 0], [-.42, -.6, .1], [.46, -.62, .18], [-.92, -.06, .28], [.92, .04, .36], [-.46, .66, .46], [.44, .68, .56]];
+  // which drawing a cluster shows: it sprouts, then grabs and pounds on its own beat until all of them strike together and sink
+  function beat(t, wu, born) {
+    const q = t - wu; if (q >= C.last) { const k = q - C.last; return k < .1 ? 8 : k < .34 ? 9 : k < .46 ? 4 : k < .58 ? 10 : 11; }
+    if (q >= C.last - .14) return 7; const age = t - born * wu * .8; if (age < 0) return -1; if (age < .28) return Math.floor(age / .07); // 0..3
+    return [4, 5, 6, 7, 8, 9][Math.floor((age - .28) / .09) % 6];
   }
   // where the arm comes out: under the nearest enemy the blow can reach, otherwise a little way ahead
   function spot(p, n, W) {
@@ -139,9 +161,36 @@
     const k = p.t / p.move.wu, [x, y] = at; if (!front) { ring(g, x, y - 2, 50 - 24 * k, '#e83090', 4); if (k > .4) ring(g, x, y - 2, 36 - 14 * k, '#ffb0d8'); }
     for (let i = 0; i < 24; i++) { const a = rnd(i) * 7 + p.t * (8 + rnd(i + 40) * 3); if ((Math.sin(a) > 0) !== front) continue; const r = 14 + (1 - k) * 40 + rnd(i + 9) * 20; petal(g, i, x + Math.cos(a) * r, y + Math.sin(a) * r * .4 - rnd(i + 20) * 100 * k, i % 5 ? 1 : 1.5); }
   }
+  // the field: rings on the ground, the clusters sorted among the bodies, petals raining over all of it
+  function field(add, g, p, at) {
+    const [x, y] = at, t = p.t, wu = p.move.wu, q = t - wu, img = arms('crowd', p.hanaSkin || '#e9b98f'), A = window.HANAART.crowd; if (!img) return;
+    add(y - C.ry - 20, () => { // on the ground, under everyone
+      const k = Math.min(1, t / wu); if (q >= C.last + .4) return; ring(g, x, y, C.rx * k, '#e83090', 4); if (k > .5) ring(g, x, y, C.rx * (k - .18), '#ffb0d8');
+      if (q >= 0 && q < C.last) ring(g, x, y, C.rx * ((q * 2.2) % 1), '#ff70b8');
+    });
+    FIELD.forEach(([fx, fy, born], i) => {
+      const n = beat(t, wu, born); if (n < 0) return; const cx = even(x + fx * C.rx * .82), cy = even(y + fy * C.ry * .9), flip = i % 2 ? -1 : 1, white = q >= C.last && q < C.last + .08;
+      add(Math.abs(cx - p.x) < 52 && cy > p.y - 4 && cy < p.y + 56 ? p.y - 2 : cy, () => { g.save(); // never in front of the one who calls them g.imageSmoothingEnabled = false; g.translate(cx, cy); g.scale(flip, 1); const put = () => g.drawImage(img, n * A.w, 0, A.w, A.h, -A.w, -A.h * 2, A.w * 2, A.h * 2); put(); if (white) { g.globalCompositeOperation = 'lighter'; put(); } g.restore(); });
+    });
+    add(y + C.ry + 30, () => { // over everyone: the petals
+      if (q >= C.last) return; const k = Math.min(1, t / wu);
+      for (let i = 0; i < 64; i++) { const a = rnd(i) * 7 + t * (1.5 + rnd(i + 3) * 2), r = Math.sqrt(rnd(i + 5)), fall = (rnd(i + 7) * 90 + t * (40 + rnd(i + 2) * 40)) % 90; if (rnd(i + 1) > k) continue; petal(g, i, x + Math.cos(a) * r * C.rx * 1.05, y + Math.sin(a) * r * C.ry - 90 + fall, i % 5 ? 1 : 1.5); }
+    });
+  }
+  // and its last blow: a flash at every cluster, rings that run out to the edge, and petals thrown up everywhere
+  function burst(g, b, age) {
+    const { x, y } = b;
+    if (age < .34) { const k = age / .34; ring(g, x, y, 20 + k * C.rx * 1.15, '#ffffff', 6); ring(g, x, y, 10 + k * C.rx * .85, '#e83090', 4); ring(g, x, y, 6 + k * C.rx * .55, '#ffb0d8', 4); }
+    FIELD.forEach(([fx, fy], i) => { const cx = x + fx * C.rx * .82, cy = y + fy * C.ry * .9; if (age < .14) { g.fillStyle = age < .07 ? '#ffffff' : '#ffb0d8'; for (let j = 0; j < 5; j++) { const h = 26 + rnd(i * 7 + j) * 34; for (let d = 0; d < h; d += 4) g.fillRect(even(cx - 24 + j * 12), even(cy - 6 - d - age * 120), 4, 4); } } });
+    for (let i = 0; i < 90; i++) {
+      if (age > .7 + rnd(i + 60) * .7) continue;
+      const a = rnd(i) * Math.PI * 2, r = Math.sqrt(rnd(i + 5)) * (1 + age * .5), up = 18 + (24 + rnd(i + 22) * 70) * (1 - Math.exp(-age * 5)) - age * age * 36;
+      petal(g, i + Math.floor(age * 9), x + Math.cos(a) * r * C.rx + Math.sin(age * 6 + i) * 6, y + Math.sin(a) * r * C.ry - Math.max(0, up), i % 4 ? 1 : 1.5);
+    }
+  }
   function sounds(p, mine, W) {
-    const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, blow = { 'cast:hana_z': Z.wrench, 'cast:hana_x': X.fall }[p.move.clip], at = p.t < p.move.wu ? 1 : blow && p.t >= p.move.wu + blow ? 3 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
-    if (near && at > (p.hanaT || 0)) { if (at === 1) { W.tone(520, .09, 'triangle', .05, 300); W.tone(780, .1, 'triangle', .035, 300, .05); W.noise(.12, .05, 3200); } else if (at === 2) { W.noise(.07, .09, 900); W.tone(150, .09, 'square', .05, -60); } else { W.noise(.12, .14, 500); W.tone(90, .22, 'square', .09, -40); W.tone(1400, .04, 'square', .05, -700); if (p.move.clip === 'cast:hana_x') { W.noise(.5, .2, 110); W.noise(.25, .14, 900); W.tone(56, .5, 'sine', .22, -30); } } p.hanaT = at; }
+    const near = mine || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 300, blow = { 'cast:hana_z': Z.wrench, 'cast:hana_x': X.fall, 'cast:hana_c': C.last }[p.move.clip], at = p.t < p.move.wu ? 1 : blow && p.t >= p.move.wu + blow ? 3 : 2, was = p.hanaT || 0; if (p.t < (p.hanaLast ?? 9)) p.hanaT = 0; p.hanaLast = p.t;
+    if (near && at > (p.hanaT || 0)) { if (at === 1) { W.tone(520, .09, 'triangle', .05, 300); W.tone(780, .1, 'triangle', .035, 300, .05); W.noise(.12, .05, 3200); } else if (at === 2) { W.noise(.07, .09, 900); W.tone(150, .09, 'square', .05, -60); } else { W.noise(.12, .14, 500); W.tone(90, .22, 'square', .09, -40); W.tone(1400, .04, 'square', .05, -700); if (p.move.clip === 'cast:hana_x') { W.noise(.5, .2, 110); W.noise(.25, .14, 900); W.tone(56, .5, 'sine', .22, -30); } if (p.move.clip === 'cast:hana_c') { W.noise(.7, .22, 100); W.noise(.4, .14, 700); W.tone(48, .7, 'sine', .24, -20); W.tone(330, .4, 'triangle', .06, 500); } } p.hanaT = at; }
     return was;
   }
 
@@ -150,15 +199,15 @@
     fruit: {
       name: 'Hana Hana no Mi', type: 'Paramecia', rarity: 'epic', color: '#e83090', dark: '#80104c', role: 'Control', off: true,
       passive: 'Still being built.', desc: 'Parts of your body bloom wherever you can see.',
-      moves: [K.move('Seis Fleur: Clutch', 'Six arms bloom round one enemy you can see, hold them and wrench. Captains break out sooner, and a boss only loses its guard.', 'hana_z', 200, [.3, .55, .35], 22, 60, 7, { parts: 'hana_z', short: 'Clutch', icon: 'fruit_hana', knock: 1 }), K.move('Gigante Fleur', 'A giant arm rises and falls on the one you aim at and on everything along its length.', 'hana_x', 280, [.5, .35, .5], 32, 100, 12, { parts: 'hana_x', short: 'Gigante', icon: 'fruit_hana', knock: 34 })],
+      moves: [K.move('Seis Fleur: Clutch', 'Six arms bloom round one enemy you can see, hold them and wrench. Captains break out sooner, and a boss only loses its guard.', 'hana_z', 200, [.3, .55, .35], 22, 60, 7, { parts: 'hana_z', short: 'Clutch', icon: 'fruit_hana', knock: 1 }), K.move('Gigante Fleur', 'A giant arm rises and falls on the one you aim at and on everything along its length.', 'hana_x', 280, [.5, .35, .5], 32, 100, 12, { parts: 'hana_x', short: 'Gigante', icon: 'fruit_hana', knock: 34 }), K.move('Mil Fleur', 'A field of arms blooms round the one you aim at. It grabs again and again, slows everyone in it, and then all of it strikes at once.', 'hana_c', 420, [.7, 1.1, .6], 44, 120, 21, { parts: 'hana_c', short: 'Mil Fleur', icon: 'fruit_hana', knock: 1 })],
     },
     icons: { fruit_hana: window.PX && window.PX.ICONS.fruit },
     casts,
-    status: { hana_clutch: { hold: true, max: Z.hold } },
-    run: { 'cast:hana_z': clutch, 'cast:hana_x': gigante },
+    status: { hana_clutch: { hold: true, max: Z.hold }, hana_mil: { slow: .5, max: C.slow } },
+    run: { 'cast:hana_z': clutch, 'cast:hana_x': gigante, 'cast:hana_c': milFleur },
     veto: (kind, m, p, W) => (m.clip === 'cast:hana_z' && !prey(W) ? 'No one in sight' : undefined),
     cast: () => true, sound: () => true,
-    hit: (t, m) => (m.grab ? { k: 'hana_clutch', time: Z.hold } : undefined),
+    hit: (t, m) => (m.grab ? { k: 'hana_clutch', time: Z.hold } : m.mil ? { k: 'hana_mil', time: C.slow } : undefined),
     style: 'Hana Hana',
     attack: (kind, p, W) => { if (kind === 'heavy') return { cast: 'hana5', mv: { ...HEAVY } }; if (kind !== 'light') return null; const n = p.combo % M1.length; return { cast: 'hana' + (n + 1), mv: { ...M1[n] } }; },
     tick: (p, dt, W) => { if (nOf(p) >= 0 && nOf(p) < 5 && p.t < p.move.wu) p.hanaAt = spot(p, nOf(p), W); },
@@ -168,7 +217,7 @@
     things: (add, g, now, W) => {
       // the burst lives on after the move, on its own clock
       while (BOOM.length && now - BOOM[0].at > 1300) BOOM.shift();
-      for (const b of BOOM) if (now >= b.at) add(b.y + 6, () => (b.side ? slam : boom)(g, b, (now - b.at) / 1000));
+      for (const b of BOOM) if (now >= b.at) add(b.field ? b.y + C.ry + 30 : b.y + 6, () => (b.field ? burst : b.side ? slam : boom)(g, b, (now - b.at) / 1000));
       for (const p of [W.player, ...W.mates.values()]) {
         if (p.away || p.fruit !== 'hana' || nOf(p) < 0) continue;
         const mine = p === W.player, at = mine ? p.hanaAt : Array.isArray(p.fk) && p.fk.length === 2 ? p.fk : null; if (!at) continue;
@@ -179,6 +228,10 @@
         if (p.move.clip === 'cast:hana_x') {
           if (p.t < p.move.wu) { add(at[1] - 7, () => grow(g, p, at, false)); add(at[1] + 2, () => grow(g, p, at, true)); }
           if (p.t < p.move.wu + X.fall) p.hanaBoom = 0; else if (!p.hanaBoom) { p.hanaBoom = 1; BOOM.push({ x: at[0], y: at[1], at: now, side: Math.cos(p.face) < 0 ? -1 : 1 }); }
+        }
+        if (p.move.clip === 'cast:hana_c') {
+          sounds(p, mine, W); if (p.t < p.move.wu + C.last) p.hanaBoom = 0; else if (!p.hanaBoom) { p.hanaBoom = 1; BOOM.push({ x: at[0], y: at[1], at: now, field: 1 }); }
+          if (p.t < p.move.wu + p.move.act + p.move.rec) field(add, g, p, at); continue;
         }
         sounds(p, mine, W); const back = p.move.clip === 'cast:hana_z' && p.t < p.move.wu + Z.wrench; // the six rise behind whoever they catch, and come over to the front to wrench
         add(at[1] + (back ? -6 : 1), () => draw(g, p, at, W));
