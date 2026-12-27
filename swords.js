@@ -424,7 +424,6 @@ window.SWORDS = (() => {
     // the blow lands and the shock goes on: black blades bursting out of the floor one after another, far ahead
     shu1: {
       dim(e) { return .66 * (1 - ramp(e.t, e.far + .35, e.far + .75)); },
-      flash(e) { return e.t >= .07 ? .8 * (1 - ramp(e.t, .07, .2)) : 0; },
       ground(g, e) {
         const c = cos(e.a), s = sin(e.a), gone = min(e.d, MOVES.shu1.speed * e.t), fade = 1 - ramp(e.t, e.far + .4, e.dur); if (gone < 8) return;
         blade(g, e.x - c * 8, e.y - s * 8, e.x + c * gone, e.y + s * gone, 34 * fade, V.ink, V.edge, null);
@@ -432,13 +431,6 @@ window.SWORDS = (() => {
       },
       over(g, e, now) {
         const M = MOVES.shu1, c = cos(e.a), s = sin(e.a), t = e.t, gone = min(e.d, M.speed * t), bx = e.x, by = e.y - HIP;
-        if (t < .07 && !e.calm) {
-          // white world, black blade
-          g.fillStyle = V.pale; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900);
-          dark(g, bx - c * 40, by - 430, bx + c * 70, by + 200, 66);
-          for (let i = 0; i < 14; i++) darkCut(g, bx + c * 80 + (rnd(i + 930) - .5) * 340, by + (rnd(i + 931) - .5) * 150, e.a + (rnd(i + 932) - .5) * 1.3, 180 + 420 * rnd(i + 933), 3 + 9 * rnd(i + 934));
-          return;
-        }
         // the swing itself, and the ring of the blow
         if (t < .28) { const k = out(ramp(t, 0, .09)); crescent(g, bx + c * 14, by - 18, e.a + .55 * (c < 0 ? -1 : 1), 60 + 70 * k, 24 * (1 - ramp(t, .05, .28)), V.ink, V.edge, 1.7, .72); ring(g, e.x, e.y, 20 + 150 * out(ramp(t, 0, .28)), 9 * (1 - ramp(t, .05, .28)), V.pale, t * 5); }
         // the shock: walls of black edges rising where it has got to, taller the farther it runs
