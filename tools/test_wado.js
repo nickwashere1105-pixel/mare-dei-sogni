@@ -1,4 +1,4 @@
-// node tools/test_wado.js — Wado Ichimonji and its two moves, in a headless browser with a clock of its own. Needs Node and Playwright with Chromium.
+// node tools/test_wado.js — the named swords (Wado Ichimonji, Sandai Kitetsu) and their moves, in a headless browser with a clock of its own. Needs Node and Playwright with Chromium.
 // node tools/test_wado.js online — two browsers in one room: a guest's sword moves on the host. Needs the npm package `peer`: PEER_DIR=/path/with/node_modules
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -33,9 +33,21 @@ async function main() {
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyF', 50); await run(250); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(1500); check('broken off mid-way, nothing stays', !(await state()).clip);
   await T.hold('unarmed'); await T.foes([['brute', 40, 0]]); await ready(); await press('KeyY', 400); s = await state(); check('bare-handed, Y does nothing and F is the style skill', !s.clip && s.hp[0] === 9000, JSON.stringify(s));
   await T.hold('katana'); await ready(); await T.key('KeyF', 50); s = await state(); check('another blade keeps the style skill', s.clip === 'skill', JSON.stringify(s)); await run(1500);
+  // Sandai Kitetsu
+  await T.hold('kitetsu'); await run(1500); check('Sandai Kitetsu is in the hand', (await state()).w === 'kitetsu' && (await state()).skill === 'Yakkodori');
+  await T.foes([['brute', 180, 0], ['marine', 280, 8], ['marine', -100, 0], ['marine', 390, 0]]); await ready(); await press('KeyF'); s = await state();
+  check(`Yakkodori flies through both, far, once each (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] < 700, JSON.stringify(s));
+  check('not behind, not past its range, and a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && !s.clip && s.wcd.kite1 > 3, JSON.stringify(s));
+  await T.foes([['brute', 70, 0], ['marine', 150, 10], ['marine', -70, 0], ['marine', 70, 90], ['marine', 250, 0]]); await ready(); const k0 = (await state()).st; await T.key('KeyY', 50); await run(300);
+  check('Baki lands only when the blade comes down', (await state()).hp[0] === 9000 && (await state()).clip === 'cast:kite2'); await run(1700); s = await state();
+  check(`Baki splits everyone on its line (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
+  check('not behind, beside or past it; stamina and a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.hp[4] === 9000 && s.wcd.kite2 > 8 && s.st < k0 && !s.clip, JSON.stringify(s));
   // obtaining it: the Test Chest
   await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('fruits'); }); await run(300);
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Wado Ichimonji')).click()); await run(300); check('the Test Chest hands it over', (await state()).w === 'wado');
+  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('fruits'); }); await run(300);
+  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Sandai Kitetsu')).click()); await run(300); check('and the other one', (await state()).w === 'kitetsu');
+  await T.hold('wado');
   // the Admiral of Light, in her own grove
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
   for (const [k, name, dx] of [['KeyF', 'Shishi Sonson', 80], ['KeyY', '36 Pound Phoenix', 140]]) {
@@ -63,6 +75,12 @@ async function online() {
   // the host's copy of the guest, and what the host draws of the move
   await H.page.evaluate(() => { window.__clips = []; setInterval(() => { const q = [...window.__game.mates.values()][0]; if (q && q.move) window.__clips.push(q.move.clip); }, 30); });
   for (const [k, clip, dx] of [['KeyF', 'cast:wado1', 70], ['KeyY', 'cast:wado2', 150]]) {
+    await foes(dx); await H.page.evaluate(() => { window.__clips.length = 0; }); await press(k); await wait(2500);
+    const r = await H.page.evaluate(() => ({ hp: window.__game.enemies[0].hp, clips: [...new Set(window.__clips)] }));
+    check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));
+  }
+  await J.page.evaluate(() => window.GAME.equipSlot('main', window.GAME.inv.add('kitetsu', 1).uid ?? null)); await wait(900);
+  for (const [k, clip, dx] of [['KeyF', 'cast:kite1', 180], ['KeyY', 'cast:kite2', 70]]) {
     await foes(dx); await H.page.evaluate(() => { window.__clips.length = 0; }); await press(k); await wait(2500);
     const r = await H.page.evaluate(() => ({ hp: window.__game.enemies[0].hp, clips: [...new Set(window.__clips)] }));
     check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));

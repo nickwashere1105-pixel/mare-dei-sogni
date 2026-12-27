@@ -14,8 +14,12 @@ window.SWORDS = (() => {
     wado1: { name: 'Shishi Sonson', m: 3, wu: .34, act: .12, rec: .55, stam: 30, stag: 70, knock: 120, cd: 7, dash: 132, half: 24, click: .45 },
     // Sanjuroku Pound Ho: a cut that flies
     wado2: { name: '36 Pound Phoenix', m: 2.5, wu: .42, act: .1, rec: .44, stam: 32, stag: 55, knock: 160, cd: 9, range: 250, speed: 460, half: 34 },
+    // Sandai Kitetsu, the cursed blade. Yakkodori: a lean, very fast cut of pressed air that carries far
+    kite1: { name: 'Yakkodori', m: 2.1, wu: .28, act: .08, rec: .34, stam: 26, stag: 40, knock: 110, cd: 6, range: 310, speed: 780, half: 22 },
+    // Baki: from overhead, one cut straight down that splits the ground
+    kite2: { name: 'Baki', m: 3.5, wu: .56, act: .1, rec: .52, stam: 36, stag: 95, knock: 150, cd: 11, range: 160, half: 26 },
   };
-  const BY = { wado: ['wado1', 'wado2'] };
+  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'] };
   const of = (id) => BY[id] || null;
   const idOf = (clip) => (clip && clip.startsWith('cast:') && MOVES[clip.slice(5)] ? clip.slice(5) : null);
 
@@ -23,6 +27,8 @@ window.SWORDS = (() => {
   const CASTS = {
     wado1: [[0, {}], [.45, { r: [-4, 7], ang: 168, l: [-3, 8], lean: 3, crouch: 4, wide: 6 }], [1, { r: [-6, 7], ang: 178, l: [-4, 8], lean: 7, crouch: 6, wide: 9 }], [1.2, { r: [12, 3], ang: 4, l: [-7, 6], lean: 10, crouch: 4, wide: 10 }], [2, { r: [12, 0], ang: -38, l: [-7, 4], lean: 8, crouch: 4, wide: 9 }], [2.3, { r: [6, 5], ang: 95, l: [-3, 7], lean: 3, crouch: 4, wide: 7 }], [2.55, { r: [-3, 7], ang: 172, l: [-3, 8], lean: 2, crouch: 3, wide: 6 }], [3, {}]],
     wado2: [[0, {}], [.4, { r: [-5, 2], ang: 196, l: [-2, 4], lean: -3, crouch: 3, wide: 6 }], [1, { r: [-7, -1], ang: 222, l: [2, 3], lean: -6, crouch: 5, wide: 8 }], [1.3, { r: [5, 3], ang: 60, l: [-4, 5], lean: 3, crouch: 4, wide: 9 }], [1.7, { r: [12, 1], ang: -12, l: [-6, 5], lean: 8, crouch: 3, wide: 9 }], [2.2, { r: [8, -5], ang: -82, l: [-5, 5], lean: 4, crouch: 2, wide: 7 }], [2.6, { r: [8, -3], ang: -70, l: [-3, 6], lean: 2, crouch: 1, wide: 5 }], [3, {}]],
+    kite1: [[0, {}], [.5, { r: [-5, 5], ang: 182, l: [-2, 6], lean: -3, crouch: 4, wide: 7 }], [1, { r: [-8, 4], ang: 204, l: [2, 4], lean: -5, crouch: 6, wide: 9 }], [1.25, { r: [12, 4], ang: -4, l: [-7, 4], lean: 9, crouch: 5, wide: 10 }], [2, { r: [10, -2], ang: -66, l: [-6, 5], lean: 6, crouch: 3, wide: 9 }], [2.5, { r: [8, -1], ang: -52, l: [-4, 6], lean: 3, crouch: 2, wide: 6 }], [3, {}]],
+    kite2: [[0, {}], [.3, { r: [3, -4], ang: -86, l: [4, -3], lean: -1, crouch: 4, wide: 6 }], [.75, { r: [-2, -10], ang: -140, l: [0, -9], lean: -5, crouch: 0, wide: 6, hop: 6 }], [1, { r: [-4, -11], ang: -168, l: [-2, -10], lean: -7, wide: 7, hop: 9 }], [1.2, { r: [12, 7], ang: 40, l: [9, 6], lean: 10, crouch: 7, wide: 11 }], [2.3, { r: [11, 9], ang: 52, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
   };
   if (window.ANIMS) Object.assign(window.ANIMS.CASTS, CASTS);
 
@@ -38,8 +44,10 @@ window.SWORDS = (() => {
     while (d < far) { const n = min(far, d + 6), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < o.r + 4)) break; d = n; }
     return d;
   }
-  const onPath = (S, e) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), along = clamp(dx * c + dy * s, -4, S.d + 26); return hypot(dx - c * along, dy - s * along) < MOVES.wado1.half + (e.r || 8); };
+  const onPath = (S, e, half = MOVES.wado1.half) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), along = clamp(dx * c + dy * s, -4, S.d + 26); return hypot(dx - c * along, dy - s * along) < half + (e.r || 8); };
   const FLYING = [], CUTS = []; // flying slashes and draw-cuts that will harm (the owner's only)
+
+  function split(W, x, y, a, far) { let d = 0; while (d < far) { const n = min(far, d + 6); if (!W.clear(x, y, x + cos(a) * n, y + sin(a) * n)) break; d = n; } return d; }
 
   // ---------- every step of the move, on the owner's machine ----------
   function tick(p, mv, dt, W) {
@@ -49,6 +57,13 @@ window.SWORDS = (() => {
       if (!mv.go) { mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 }; CUTS.push({ p, mv, ...mv.go, at: M.click }); }
       const G = mv.go; if (G.t >= 1) return;
       G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12);
+      return;
+    }
+    if (mv.id === 'kite2') {
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const S = { x: p.x, y: p.y, a: p.face, d: split(W, p.x, p.y, p.face, M.range) }; let n = 0;
+      for (const e of W.targets()) if (onPath(S, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, S.a); n++; }
+      if (n) { W.freeze(.16); W.shake(10); }
       return;
     }
     if (p.t >= mv.wu && !mv.loosed) { mv.loosed = 1; FLYING.push({ p, mv, x: p.x + cos(p.face) * 16, y: p.y + sin(p.face) * 12, a: p.face, left: M.range, hit: new Set() }); }
@@ -61,7 +76,7 @@ window.SWORDS = (() => {
       if (n) { W.freeze(.14); W.shake(8); }
     }
     for (let i = FLYING.length - 1; i >= 0; i--) {
-      const F = FLYING[i], M = MOVES.wado2, d = min(M.speed * dt, F.left), x = F.x + cos(F.a) * d, y = F.y + sin(F.a) * d;
+      const F = FLYING[i], M = MOVES[F.mv.id], d = min(M.speed * dt, F.left), x = F.x + cos(F.a) * d, y = F.y + sin(F.a) * d;
       if (F.p.state === 'dead' || !W.clear(F.x, F.y, x, y)) { FLYING.splice(i, 1); continue; }
       F.x = x; F.y = y; F.left -= d;
       // wide across the way it flies, shallow along it
@@ -73,11 +88,12 @@ window.SWORDS = (() => {
   // ================= what everybody sees and hears =================
   const FX = [], SEEN = new WeakMap();
   let place = null;
+  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330] };
   function watch(W, q) {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
     let S = SEEN.get(q);
-    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); near(W, q, () => { W.tone(id === 'wado1' ? 190 : 150, MOVES[id].wu, 'sine', .08, id === 'wado1' ? 500 : 240); W.noise(MOVES[id].wu, .05, 2800); }); }
+    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); near(W, q, () => { W.tone(TONE[id][0], MOVES[id].wu, 'sine', .08, TONE[id][1]); W.noise(MOVES[id].wu, .05, 2800); }); }
     S.t = q.t; if (S.out || q.t < MOVES[id].wu) return;
     S.out = true; const M = MOVES[id], a = q.face, seen = { near: isNear(W, q), calm: W.calm() };
     if (id === 'wado1') {
@@ -86,6 +102,15 @@ window.SWORDS = (() => {
       const d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
       FX.push({ k: 'wado1', x, y, a, d, t: 0, at: M.click, dur: M.click + .66, q, ...seen });
       near(W, q, () => { W.noise(.22, .2, 5200); W.tone(1500, .16, 'sawtooth', .07, -1100); W.shake(4); });
+    } else if (id === 'kite1') {
+      const x = q.x + cos(a) * 16, y = q.y + sin(a) * 12, far = M.range / M.speed, d = split(W, x, y, a, M.range);
+      // who it will pass: the curse opens on each a moment after
+      const on = W.enemies().filter((n) => n.alive !== false && onPath({ x, y, a, d }, n, M.half)).map((n) => ({ x: n.x, y: n.y, at: hypot(n.x - x, n.y - y) / M.speed + .2 }));
+      FX.push({ k: 'kite1', x, y, a, d, on, t: 0, far: d / M.speed, dur: far + .75, ...seen });
+      near(W, q, () => { W.noise(.3, .22, 4600); W.tone(1100, .2, 'sawtooth', .08, -900); W.shake(6); W.later(.24, () => { W.noise(.25, on.length ? .2 : .06, 5200); W.tone(80, .3, 'sawtooth', .11, -40); }); });
+    } else if (id === 'kite2') {
+      FX.push({ k: 'kite2', x: q.x, y: q.y, a, d: split(W, q.x, q.y, a, M.range), t: 0, dur: 1.15, ...seen });
+      near(W, q, () => { W.tone(55, .8, 'sawtooth', .18, -30); W.noise(.3, .3, 1800); W.noise(.8, .2, 320); W.shake(12); W.later(.24, () => { W.noise(.45, .22, 3800); W.tone(95, .45, 'square', .12, -55); W.shake(8); }); });
     } else {
       const far = M.range / M.speed;
       FX.push({ k: 'wado2', x: q.x + cos(a) * 16, y: q.y + sin(a) * 12, a, t: 0, far, dur: far + .72, seed: floor(q.x) % 97, ...seen });
@@ -133,20 +158,20 @@ window.SWORDS = (() => {
     for (let i = 0; i <= n; i++) { const b = (i / n * 2 - 1) * sweep, u = cos(b) * r * flat, v = sin(b) * r, k = cos(b / sweep * PI / 2); A.push([x + c * u - s * v, y + s * u + c * v]); B.push([x + c * (u - thick * k) - s * v, y + s * (u - thick * k) + c * v]); }
     poly(g, [...A, ...B.reverse()], col, rim);
   }
-  function star(g, x, y, r, col = C.white, turn = 0) { const P = []; for (let i = 0; i < 8; i++) { const a = turn + i * PI / 4, R = i % 2 ? r * .16 : i % 4 ? r * .55 : r; P.push([x + cos(a) * R, y + sin(a) * R]); } poly(g, P, col, C.rim, 2); }
+  function star(g, x, y, r, col = C.white, turn = 0, rim = C.rim) { const P = []; for (let i = 0; i < 8; i++) { const a = turn + i * PI / 4, R = i % 2 ? r * .16 : i % 4 ? r * .55 : r; P.push([x + cos(a) * R, y + sin(a) * R]); } poly(g, P, col, rim, 2); }
   // a ring of dashes opening on the ground
   function ring(g, x, y, r, w, col, turn = 0) { if (w < .8) return; g.lineWidth = w; g.strokeStyle = col; for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse(x, y, r, r * .45, 0, turn + i * TAU / 14, turn + i * TAU / 14 + .3); g.stroke(); } }
   // pieces of the world coming off, t seconds after the break
-  function shards(g, x, y, t, n, seed, speed, life) {
+  function shards(g, x, y, t, n, seed, speed, life, col = C.ice, rim = C.rim) {
     if (t < 0 || t > life) return; const left = 1 - t / life;
     for (let i = 0; i < n; i++) {
       const a = rnd(seed + i) * TAU, v = speed * (.35 + rnd(seed + i + 40)), px = x + cos(a) * v * out(min(1, t / life)) * life, py = y + sin(a) * v * .6 * out(min(1, t / life)) * life + 150 * t * t - 60 * t, z = (3 + 7 * rnd(seed + i + 80)) * left, turn = a + t * (6 + 9 * rnd(seed + i + 9));
-      poly(g, [[px + cos(turn) * z * 1.7, py + sin(turn) * z * 1.7], [px + cos(turn + 2.4) * z, py + sin(turn + 2.4) * z], [px + cos(turn - 2.4) * z * .7, py + sin(turn - 2.4) * z * .7]], i % 3 ? C.ice : C.white, C.rim, 2);
+      poly(g, [[px + cos(turn) * z * 1.7, py + sin(turn) * z * 1.7], [px + cos(turn + 2.4) * z, py + sin(turn + 2.4) * z], [px + cos(turn - 2.4) * z * .7, py + sin(turn - 2.4) * z * .7]], i % 3 ? col : C.white, rim, 2);
     }
   }
   // needles rushing into a point while power gathers
-  function inward(g, x, y, t, u, seed, n = 28) {
-    for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (2.6 + rnd(seed + i + 3) * 2)) % 1, a = rnd(seed + i + 7) * TAU, R = 150 * (1 - k) + 16, len = 16 + 46 * k * u; blade(g, x + cos(a) * (R + len), y + sin(a) * (R + len) * .65, x + cos(a) * R, y + sin(a) * R * .65, 1 + 5 * k * u, C.ice, null); }
+  function inward(g, x, y, t, u, seed, n = 28, col = C.ice) {
+    for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (2.6 + rnd(seed + i + 3) * 2)) % 1, a = rnd(seed + i + 7) * TAU, R = 150 * (1 - k) + 16, len = 16 + 46 * k * u; blade(g, x + cos(a) * (R + len), y + sin(a) * (R + len) * .65, x + cos(a) * R, y + sin(a) * R * .65, 1 + 5 * k * u, col, null); }
   }
 
   const HIP = 16; // how high the hands are above the feet
@@ -261,6 +286,104 @@ window.SWORDS = (() => {
       },
     },
   };
+
+  // the cursed blade: white heart, blood red, black rim
+  const K = { ink: '#14040a', rim: '#4a0622', deep: '#b0143c', hot: '#ff4a68', white: '#fff2f4' };
+  // a jagged red crackle from one point to another
+  function crackle(g, x0, y0, x1, y1, seed, w, col = K.hot) {
+    const P = [[x0, y0]]; for (let i = 1; i < 6; i++) P.push([x0 + (x1 - x0) * i / 6 + (rnd(seed + i) - .5) * 18, y0 + (y1 - y0) * i / 6 + (rnd(seed + i + 9) - .5) * 18]); P.push([x1, y1]);
+    g.lineJoin = 'miter'; for (const [lw, c] of [[w + 2, K.ink], [w, col]]) { g.lineWidth = lw; g.strokeStyle = c; g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+  }
+  // the curse standing up off the steel
+  function curse(g, x, y, t, u, seed, n = 14, tall = 40) {
+    for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (1.8 + rnd(seed + i + 2))) % 1, px = x + (rnd(seed + i + 4) - .5) * 30, py = y + 6 - k * tall * u; blade(g, px + (rnd(seed + i + 6) - .5) * 10, py + 8, px, py - 10 - 24 * u * (1 - k), (7 * (1 - k) + 1) * u, i % 3 ? K.deep : K.ink, i % 3 ? K.ink : K.deep, i % 4 ? null : K.hot); }
+  }
+  Object.assign(DRAW, {
+    kite1charge: {
+      dim: (e) => .55 * ramp(e.t, 0, MOVES.kite1.wu * .8),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.kite1.wu), c = cos(q.face), s = sin(q.face), x = q.x - c * 14, y = q.y - HIP + 1 - s * 10;
+        inward(g, x, y, e.t, u, 500, 24, K.hot); curse(g, x, y, e.t, u, 520);
+        ring(g, q.x, q.y, 56 - 34 * u, 3, K.hot, e.t * -6);
+        for (let i = 0; i < 4; i++) { const a = rnd(i + floor(now / 50) * 3) * TAU, R = 18 + 26 * u; crackle(g, x, y, x + cos(a) * R, y + sin(a) * R * .7, i + floor(now / 50), 2); }
+        if (u > .55) star(g, x, y, 8 + 26 * ramp(u, .55, 1) * (floor(now / 40) % 2 ? 1 : .7), K.white, .2, K.deep);
+      },
+    },
+    // one lean red-edged cut, faster than the eye; a breath later the curse opens on everything it went through
+    kite1: {
+      dim(e) { return .55 * (1 - ramp(e.t, e.far + .28, e.far + .6)); },
+      flash(e) { return .7 * (1 - ramp(e.t, 0, .09)); },
+      ground(g, e) {
+        const c = cos(e.a), s = sin(e.a), gone = min(e.d, MOVES.kite1.speed * e.t), fade = 1 - ramp(e.t, .5, e.dur); if (gone < 8) return;
+        blade(g, e.x, e.y, e.x + c * gone, e.y + s * gone, 8 * fade, K.ink, K.deep, null);
+      },
+      over(g, e, now) {
+        const M = MOVES.kite1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, f = floor(now / 40), die = ramp(e.t, e.far, e.far + .16);
+        if (die < 1) {
+          const R = (46 + 34 * ramp(e.t, 0, .12)) * (1 + die * .4);
+          // the air it drags: long needles back to the hand
+          for (let i = 0; i < 16; i++) { const off = (rnd(i + 540) - .5) * R * 1.5, len = min(gone, 60 + 200 * rnd(i + f + 541)) * (1 - die), px = x - s * off - c * abs(off) * .3, py = hy + c * off - s * abs(off) * .3; blade(g, px - c * len + s * (rnd(i + f + 543) - .5) * len * .35, py - s * len - c * (rnd(i + f + 543) - .5) * len * .35, px, py, 2 + 5 * rnd(i + 542) * (1 - die), i % 3 === 0 ? K.hot : i % 3 === 1 ? K.white : K.deep, i % 3 === 2 ? K.ink : null, i % 4 ? null : K.white); }
+          crescent(g, x, hy, e.a, R * 1.18, 11 * (1 - die), K.deep, K.ink, 1.5, .62);
+          crescent(g, x + c * 2, hy + s * 2, e.a, R * 1.12, 6 * (1 - die), K.hot, null, 1.45, .62);
+          crescent(g, x + c * 3, hy + s * 3, e.a, R * 1.06, 3 * (1 - die), K.white, null, 1.4, .62);
+          if (!die) for (const side of [-1, 1]) crackle(g, x - s * side * R, hy + c * side * R, x - c * 46 - s * side * R * .7, hy - s * 46 + c * side * R * .7, f + side * 7, 2);
+        }
+        // the line it leaves hangs a moment
+        if (e.t > e.far * .5 && e.t < .42) blade(g, e.x - c * 30, y - s * 30, e.x + c * (e.d + 40), y + s * (e.d + 40), 5 * (1 - ramp(e.t, .25, .42)), K.white, K.deep, null);
+        (e.on || []).forEach((n, j) => {
+          const q = e.t - n.at; if (q < 0 || q > .45) return; const nx = n.x, ny = n.y - HIP, k = out(ramp(q, 0, .05)), w = 20 * (1 - ramp(q, .14, .4));
+          for (const [b, lag, len] of [[e.a + 1.05, 0, 170], [e.a - .6, .04, 130], [e.a + .25, .07, 100]]) if (q >= lag) cut(g, nx, ny, b, len * k, w * (len / 170), K.white, K.deep, null);
+          for (let i = 0; i < 10; i++) { const a = rnd(j * 17 + i + 560) * PI, born = .1 * rnd(i + 561), life = ramp(q, born, born + .2); if (q >= born && life < 1) cut(g, nx + (rnd(i + 562) - .5) * 50, ny + (rnd(i + 563) - .5) * 34, a, 40 + 80 * rnd(i + j), 5 * (1 - life), i % 2 ? K.hot : K.white, i % 3 ? null : K.ink); }
+          if (q < .12) star(g, nx, ny, 14 + 260 * q, K.white, .3, K.deep);
+          shards(g, nx, ny, q, 12, 600 + j * 23, 200, .42, K.hot, K.ink);
+        });
+      },
+    },
+    // the blade goes up and the whole light with it
+    kite2charge: {
+      dim: (e) => .7 * ramp(e.t, 0, MOVES.kite2.wu * .7),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.kite2.wu), x = q.x - cos(q.face) * 4, y = q.y - HIP - 18 - 8 * u;
+        inward(g, x, y, e.t, u, 700, 30, K.hot); curse(g, q.x, q.y, e.t, u, 720, 22, 70);
+        ring(g, q.x, q.y, 80 - 52 * u, 4 * u + 1, K.hot, e.t * 4); ring(g, q.x, q.y, 120 - 84 * u, 2, K.deep, -e.t * 5);
+        if (u > .35) { const h = 260 * out(ramp(u, .35, .95)), w = 16 * ramp(u, .35, 1) * (floor(now / 45) % 2 ? 1 : .8); blade(g, x, y + 8, x, y - h, w, K.deep, K.ink, K.white); for (let i = 0; i < 5; i++) { const a = rnd(i + floor(now / 50)) * h; crackle(g, x, y - a, x + (rnd(i + floor(now / 50) + 3) - .5) * 60, y - a - 14, i * 9 + floor(now / 50), 2); } }
+        if (u > .7) star(g, x, y, 10 + 30 * ramp(u, .7, 1), K.white, e.t * 5, K.deep);
+      },
+    },
+    // it comes down: black and white for an instant, a blade as tall as the sky, the ground opens, then the curse erupts out of the crack
+    kite2: {
+      dim(e) { return .68 * (1 - ramp(e.t, .55, .95)); },
+      flash(e) { return max(e.t >= .07 ? .85 * (1 - ramp(e.t, .07, .2)) : 0, e.t >= .24 ? .5 * (1 - ramp(e.t, .24, .36)) : 0); },
+      ground(g, e) {
+        const c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, .02, .12)), fade = 1 - ramp(e.t, .8, e.dur), far = (e.d + 30) * k; if (far < 6) return;
+        for (let i = 1; i * 20 < far; i++) { const px = e.x + c * i * 20, py = e.y + s * i * 20, side = i % 2 ? 1 : -1, len = (16 + 30 * rnd(i + 800)) * fade, tx = px + c * len * .7 - s * side * len, ty = py + s * len * .7 + c * side * len * .55; blade(g, px, py, tx, ty, 8 * fade, K.ink, K.deep, null); blade(g, (px + tx) / 2, (py + ty) / 2, tx + c * len * .6, ty + s * len * .6 - side * len * .2, 5 * fade, K.ink, K.deep, null); }
+        blade(g, e.x - c * 4, e.y - s * 4, e.x + c * far, e.y + s * far, 26 * fade, K.ink, K.hot, null);
+        blade(g, e.x + c * 10, e.y + s * 10, e.x + c * far * .92, e.y + s * far * .92, 8 * fade * (.7 + .3 * rnd(floor(e.t * 20))), K.deep, null, K.hot);
+      },
+      over(g, e, now) {
+        const c = cos(e.a), s = sin(e.a), t = e.t, mx = e.x + c * e.d * .5, my = e.y + s * e.d * .5;
+        if (t < .07 && !e.calm) {
+          g.fillStyle = K.ink; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900);
+          blade(g, mx - c * 90, my - 520, mx + c * 60, my + 260, 74, K.white, K.deep, null);
+          for (let i = 0; i < 12; i++) { const side = i % 2 ? 1 : -1; cut(g, mx + (rnd(i + 810) - .5) * 200, my + (rnd(i + 811) - .5) * 100, side * (.15 + .5 * rnd(i + 812)), 180 + 380 * rnd(i + 813), 2 + 6 * rnd(i + 814), i % 3 ? K.white : K.hot, null, null); }
+          return;
+        }
+        // the falling edge: a wall of steel light standing on the whole crack
+        const w = 1 - ramp(t, .1, .42);
+        if (w > 0) for (let i = 0; i <= 6; i++) { const f = i / 6, px = e.x + c * (14 + e.d * f), py = e.y + s * (14 + e.d * f), h = (150 + 190 * sin(f * PI * .9 + .2)) * out(ramp(t, 0, .1)); blade(g, px - 16, py - h, px + 3, py + 8, (i % 2 ? 9 : 22) * w, i % 2 ? K.hot : K.white, K.deep, i % 2 ? K.white : null); }
+        if (t < .3) { crescent(g, e.x + c * 34, e.y + s * 34 - 34, e.a + .5 * (c < 0 ? -1 : 1), 70 + 60 * out(ramp(t, 0, .1)), 14 * (1 - ramp(t, .06, .3)), K.white, K.deep, 1.6, .7); ring(g, e.x + c * e.d * .6, e.y + s * e.d * .6, 20 + 180 * out(ramp(t, 0, .3)), 8 * (1 - ramp(t, .05, .3)), K.white, t * 5); }
+        // the eruption out of the crack
+        const q = t - .24;
+        if (q >= 0) {
+          for (let i = 0; i < 34; i++) { const born = .14 * rnd(i + 820), life = ramp(q, born, born + .28); if (q < born || life >= 1) continue; const f = rnd(i + 821), px = e.x + c * e.d * f + (rnd(i + 822) - .5) * 26, py = e.y + s * e.d * f, h = (60 + 150 * rnd(i + 823)) * out(ramp(q, born, born + .06)), lean = (rnd(i + 824) - .5) * h * .9, big = i % 7 === 0; blade(g, px, py + 6, px + lean, py - h, (big ? 20 : 4 + 6 * rnd(i + 825)) * (1 - life), big ? K.deep : i % 3 ? K.white : K.hot, big || i % 3 === 0 ? K.ink : null, i % 2 ? K.white : null); }
+          for (let i = 0; i < 14; i++) { const a = rnd(i + 830) * PI, born = .1 * rnd(i + 831), life = ramp(q, born, born + .24); if (q >= born && life < 1) cut(g, mx + (rnd(i + 832) - .5) * e.d, my - 20 + (rnd(i + 833) - .5) * 70, a, 90 + 200 * rnd(i + 834), 6 * (1 - life), i % 3 ? K.white : K.hot, i % 2 ? K.ink : null); }
+          for (let i = 0; i < 4; i++) shards(g, e.x + c * e.d * (.2 + .27 * i), e.y + s * e.d * (.2 + .27 * i) - 8, q, 10, 840 + i * 13, 190, .5, K.hot, K.ink);
+        }
+        // slabs of ground thrown up
+        for (let i = 0; i < 18; i++) { const age = t - .02 - .1 * rnd(i + 850); if (age < 0 || age > .6) continue; const f = rnd(i + 851), side = i % 2 ? 1 : -1, off = side * (10 + 110 * age * (.5 + rnd(i + 852))), px = e.x + c * e.d * f - s * off, py = e.y + s * e.d * f + c * off * .6 - (170 + 90 * rnd(i + 853)) * age + 380 * age * age, z = (4 + 7 * rnd(i + 854)) * (1 - age / .6), r = age * (5 + 6 * rnd(i)); poly(g, [0, 1, 2, 3].map((j) => [px + cos(r + j * PI / 2) * z * (j % 2 ? .7 : 1.3), py + sin(r + j * PI / 2) * z * (j % 2 ? .7 : 1)]), i % 3 ? '#8a7458' : '#c8b088', K.ink, 2); }
+      },
+    },
+  });
 
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
   function over(g, now, W) {

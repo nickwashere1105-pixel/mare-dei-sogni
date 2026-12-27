@@ -96,6 +96,7 @@
     masterkatana: sword('#cfd8f4', '#7c86ba', '#7a1e2a', '#f0cc6a', '#f0c850', '#1e1a24', { band: '#f0c850', len: 16 }),
     tidecaller: sword('#b8e0d0', '#549a86', '#8a2424', '#f0d0a8', '#a8b0b8', '#9a2a26', { wave: '#ffffff' }),
     wado: sword('#ffffff', '#bcc8d4', '#f0f0ec', '#b8bcc4', '#e8c040', '#f6f6f2'),
+    kitetsu: sword('#e8e2ee', '#9a86a8', '#8a1626', '#f0c8b8', '#c89c40', '#a8182c', { wave: '#ffffff' }),
     shusui: sword('#4a4258', '#1c1822', '#24666c', '#0f2c30', '#d8a838', '#1a161e', { edge: '#c06a9a', band: '#a02a3a', thick: 1 }),
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
     enma: sword('#9a78dc', '#3e2a78', '#1c1426', '#8a56c8', '#e8c86a', '#46296e', { edge: '#ecd8ff', band: '#c080ff' }),
