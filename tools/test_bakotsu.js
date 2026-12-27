@@ -10,8 +10,43 @@ const { serve, open } = new Function('require', 'chromium', 'path', 'fs', 'HERE'
 let passed = 0, failed = 0;
 const check = (name, ok, more = '') => { if (ok) passed++; else failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + more)); };
 
+// two browsers in one room: what a guest's moves do on the host, and what the host is shown
+async function together(browser, S) {
+  let PeerServer; try { ({ PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] }))); } catch { console.log('two players: skipped, the npm package peer is not installed'); return; }
+  PeerServer({ port: 9126, host: '127.0.0.1', path: '/' });
+  const init = () => { window.MDS_BROKER = { host: '127.0.0.1', port: 9126, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; };
+  const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  const H = await open(browser, S.url, false, init), J = await open(browser, S.url, false, init);
+  await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await H.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 60000 }); await wait(1500);
+  await J.page.evaluate(() => { window.__game.equip('unarmed'); const p = window.__game.player; p.fruit = 'bakotsu'; p.claw = 1; });
+  const form = () => J.page.evaluate(() => window.__game.player.bkH | 0);
+  const tap = async (k) => { await J.page.keyboard.down(k); await wait(80); await J.page.keyboard.up(k); };
+  for (const [name, horse, key, clip, time, shot] of [['M1', 0, 'm', 'cast:bakom1', 1200, 200], ['Z Grave Cut', 0, 'KeyZ', 'cast:bakoz', 2400, 700], ['X Bone Gallop', 0, 'KeyX', 'cast:bakox', 2600, 700], ['C Thousand Graves', 0, 'KeyC', 'cast:bakoc', 4200, 1300],
+    ['half-horse Z', 1, 'KeyZ', 'cast:bakohz', 3200, 850], ['half-horse X', 1, 'KeyX', 'cast:bakohx', 3800, 1500], ['half-horse C', 1, 'KeyC', 'cast:bakohc', 5600, 1500]]) {
+    if (await form() !== horse) { await wait(700); await tap('KeyG'); await wait(700); }
+    // most of these moves carry the guest off: bring them back beside the host each time
+    const home = await H.page.evaluate(() => [window.__game.player.x, window.__game.player.y]);
+    await J.page.evaluate(([x, y]) => window.GAME.DEV.put(window.__game.player, x - 110, y + 30), home); await wait(700); // let the host see where the guest now stands
+    await J.page.evaluate(() => { const p = window.__game.player; p.hp = p.maxHp; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.face = 0; p.combo = 0; p.state = 'move'; p.move = null; });
+    await H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 34, q.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; e.wm = false; e.wander = 999; }); await wait(900);
+    if (key === 'm') { await J.page.mouse.move(900, 360); await J.page.mouse.down(); await wait(80); await J.page.mouse.up(); } else await tap(key);
+    let seen = false, shown = false, pic = false; const clips = new Set();
+    for (let t = 0; t < time; t += 80) {
+      await wait(80);
+      const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return { clip: q.move && q.move.clip, fk: q.fk }; });
+      clips.add(v.clip); if (v.clip === clip) { seen = true; if (Array.isArray(v.fk) && (v.fk[4] | 0) === horse) shown = true; }
+      if (!pic && t >= shot && process.env.SHOTS) { pic = true; await H.page.screenshot({ path: path.join(process.env.SHOTS, clip.slice(5) + '.png') }); }
+    }
+    const hp = await H.page.evaluate(() => window.__game.enemies[0].hp);
+    check(`two players, ${name}: the guest's blow hurts on the host`, hp < 9000, String(hp)); check(`two players, ${name}: the host sees the move, in the right form`, seen && shown, `${seen} ${shown} ${[...clips]}`);
+  }
+  check('two players: no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
+}
+
 (async () => {
-  const browser = await chromium.launch(), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
   await run(1500);
   await page.evaluate(() => window.__game.player.x -= 60);
   const fight = async (kind, weapon) => {
@@ -59,7 +94,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
 
   // Z, Grave Cut
   const press = async (code) => { await page.keyboard.down(code); await run(60); await page.keyboard.up(code); };
-  const state = () => page.evaluate(() => { const G = window.__game, p = G.player; return { x: p.x, st: p.st, cd: p.fcd[0], ghost: !!p.ghost, clip: p.move && p.move.clip, e: G.enemies.map((e) => ({ hp: e.hp, marks: Object.keys(e.marks || {}) })) }; });
+  const state = () => page.evaluate(() => { const G = window.__game, p = G.player; return { x: p.x, y: p.y, st: p.st, cd: p.fcd[0], ghost: !!p.ghost, clip: p.move && p.move.clip, e: G.enemies.map((e) => ({ hp: e.hp, marks: Object.keys(e.marks || {}) })) }; });
   const set = async (list, weapon = 'unarmed') => {
     await run(2500);
     await page.evaluate(([list, weapon, home]) => {
@@ -123,7 +158,72 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
   await set([['admiral', 120]]); await press('KeyC'); await run(3800); q = await state();
   check('C: the Admiral is hurt and never held', q.e[0].hp < 9000 && !q.e[0].marks.includes('bako_grave'), JSON.stringify(q.e));
 
+  // the passives
+  { const walk = async (ms) => { const a = (await state()).x; await run(ms); return (await state()).x - a; };
+    await set([]); await page.keyboard.down('KeyD'); await run(150); const early = await walk(500); await run(800); const late = await walk(500);
+    const hoof = await page.evaluate(() => window.__game.player.bkGo); await page.keyboard.up('KeyD'); await run(400);
+    check('passive: 15% faster after a second of running', early > 20 && late / early > 1.1 && late / early < 1.2 && hoof >= 1, JSON.stringify([early, late, hoof]));
+    check('passive: stopping ends it', await page.evaluate(() => window.__game.player.bkGo === 0));
+    const hitOne = async (frozen) => { await set([['brute', 30]]); if (frozen) await page.evaluate(() => { window.__game.enemies[0].marks = { bako_freeze: { t: 5, v: 0 } }; }); await page.mouse.down(); await run(60); await page.mouse.up(); await run(600); return 9000 - (await state()).e[0].hp; };
+    const plain = await hitOne(false), cold = await hitOne(true);
+    check('passive: a frozen enemy takes 15% more', plain > 0 && cold / plain > 1.1 && cold / plain < 1.2, JSON.stringify([plain, cold])); }
+
+  // G, the half-horse
+  { const me = () => page.evaluate(() => { const p = window.__game.player; return { x: p.x, z: p.z || 0, h: p.bkH | 0 }; });
+    const walk = async () => { await page.keyboard.down('KeyD'); await run(100); const a = (await me()).x; await run(500); const b = (await me()).x; await page.keyboard.up('KeyD'); await run(500); return b - a; };
+    await set([]); const foot = await walk();
+    await set([]); await press('KeyG'); await run(600); const on = await me(), horse = await walk();
+    check('G: the half-horse form, 30% faster', on.h === 1 && horse / foot > 1.2 && horse / foot < 1.4, JSON.stringify([on, foot, horse]));
+    await press('Space'); let top = 0; for (let i = 0; i < 12; i++) { await run(50); top = Math.max(top, (await me()).z); } await run(600);
+    check('G: the dodge is a high leap that comes down', top > 30 && (await me()).z === 0, JSON.stringify([top, await me()]));
+    for (const [key, ms, slot] of [['KeyZ', 2000, 0], ['KeyX', 2200, 1], ['KeyC', 3800, 2]]) { await set([['brute', 80]]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press(key); await run(ms); check('G: ' + key.slice(3) + ' works from the half-horse, and the form stays', (await state()).e[0].hp < 9000 && (await me()).h === 1, JSON.stringify(await state())); }
+    await set([]); await page.evaluate(() => { window.__game.player.bkH = 1; }); await press('KeyG'); await run(600);
+    check('G again: back on two legs', (await me()).h === 0); }
+
+  // Z on horseback, Passing Slash
+  for (const weapon of ['unarmed', 'cutlass']) {
+    await set([['marine', 70], ['brute', 150, 25], ['marine', 210, -20], ['marine', 120, 130]], weapon); await press('KeyG'); await run(600);
+    // they wander while the pirate changes form: put them back on their marks
+    await page.evaluate(() => { const G = window.__game, p = G.player; [[70, 0], [150, 25], [210, -20], [120, 130]].forEach(([x, y], i) => { const e = G.enemies[i]; e.x = p.x + x; e.y = p.y + y; e.def = { ...e.def, speed: 0 }; }); });
+    const a = await state(); await press('KeyZ'); await run(250); let b = await state();
+    check(weapon + ': mounted Z is Passing Slash, and nothing is hurt while it gathers', b.clip === 'cast:bakohz' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
+    await run(2000); b = await state();
+    check(weapon + ': everyone along the charge is cut and frozen, the one aside is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
+    check(weapon + ': the rider ends well past them, solid', b.x - a.x > 180 && b.x - a.x <= 232 && !b.ghost, JSON.stringify([a.x, b.x]));
+    await press('KeyG'); await run(600);
+    check(weapon + ': back on foot, Z is Grave Cut again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[0].name === 'Grave Cut'));
+  }
+
+  // X on horseback, Six Riders
+  for (const weapon of ['unarmed', 'cutlass']) {
+    const spots = [[90, 0], [170, -20], [140, 50], [490, 0]];
+    await set([['marine', 90], ['brute', 170, -20], ['marine', 140, 50], ['marine', 490, 0]], weapon); await press('KeyG'); await run(600);
+    await page.evaluate((spots) => { const G = window.__game, p = G.player; spots.forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); }, spots);
+    const a = await state(); await press('KeyX'); await run(800); let b = await state();
+    check(weapon + ': mounted X is Six Riders, and nothing is hurt while they cross', b.clip === 'cast:bakohx' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
+    await run(1900); b = await state();
+    check(weapon + ': everyone in the ring is cut and frozen, the one outside is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
+    check(weapon + ': the rider is one again, where he started, solid', Math.abs(b.x - a.x) < 20 && Math.abs(b.y - a.y) < 20 && !b.ghost && !b.clip, JSON.stringify([a, b]));
+    await press('KeyG'); await run(600);
+    check(weapon + ': back on foot, X is Bone Gallop again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[1].name === 'Bone Gallop'));
+  }
+
+  // C on horseback, World Split
+  for (const weapon of ['unarmed', 'cutlass']) {
+    const spots = [[90, 0], [-150, 60], [280, -120], [600, 0]];
+    await set([['marine', 90], ['brute', -150, 60], ['marine', 280, -120], ['marine', 600, 0]], weapon); await press('KeyG'); await run(600);
+    await page.evaluate((spots) => { const G = window.__game, p = G.player; spots.forEach(([x, y], i) => { G.enemies[i].x = p.x + x; G.enemies[i].y = p.y + y; }); }, spots);
+    const a = await state(); await press('KeyC'); await run(900); let b = await state();
+    check(weapon + ': mounted C is World Split, and nothing is hurt while it hangs', b.clip === 'cast:bakohc' && b.e.every((e) => e.hp === 9000), JSON.stringify(b));
+    await run(3600); b = await state();
+    check(weapon + ': everyone on the screen is cut and frozen, the one far off is not', b.e.slice(0, 3).every((e) => e.hp < 9000) && b.e[0].marks.includes('bako_grave') && b.e[3].hp === 9000, JSON.stringify(b.e));
+    check(weapon + ': the horse lands ahead, solid', b.x - a.x > 100 && b.x - a.x <= 152 && !b.ghost && !b.clip, JSON.stringify([a, b]));
+    await press('KeyG'); await run(600);
+    check(weapon + ': back on foot, C is Thousand Graves again', await page.evaluate(() => window.COMBAT.FRUITS.bakotsu.moves[2].name === 'Thousand Graves'));
+  }
+
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
+  await together(browser, S);
   console.log(passed + ' passed, ' + failed + ' failed');
   await browser.close(); if (S.close) S.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
