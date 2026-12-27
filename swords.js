@@ -557,6 +557,30 @@ window.SWORDS = (() => {
     const shape = (ku, kv) => [at(0, .12 * kv), at((.22 + j(1)) * ku, .55 * kv), at((.3 + j(2)) * ku, .24 * kv), at((.6 + j(3)) * ku, .48 * kv), at((.55 + j(4)) * ku, .12 * kv), at(ku, tip * kv), at((.42 + j(5)) * ku, -.16 * kv), at((.5 + j(6)) * ku, -.56 * kv), at((.18 + j(7)) * ku, -.3 * kv), at(.12 * ku, -.46 * kv), at(0, -.12 * kv)];
     poly(g, shape(1, 1), E.deep, E.ink); if (layers > 1) poly(g, shape(.76, .6), E.hot); if (layers > 2 && w > 6) poly(g, shape(.5, .28), E.pale);
   }
+  // one body of fire: a single shape whose edge breaks into many points, never a row of separate strands.
+  // base = points along the root; up(i) = how the point over stretch i reaches; down(i) = the same for the other side, when the fire stands off both
+  function blaze(g, base, up, t, seed, down) {
+    const n = base.length - 1; if (n < 1) return; const f = floor(t * 24) * 13 + seed;
+    const edge = (reach, k, s0) => { const P = []; for (let i = 0; i < n; i++) {
+      const [x0, y0] = base[i], [x1, y1] = base[i + 1], [dx, dy] = reach(i), j = .7 + .55 * rnd(f + i + s0), sway = sin(t * 17 + i * 1.9 + seed) * .16, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      // the valley stays high, so neighbours are one flame; then a barb, then the point
+      P.push([x0 + dx * k * .34, y0 + dy * k * .34], [mx + dx * k * j * .66 - (x1 - x0) * .42, my + dy * k * j * .66 - (y1 - y0) * .42], [mx + dx * k * j * .58 - (x1 - x0) * .1, my + dy * k * j * .58 - (y1 - y0) * .1], [mx + dx * k * j - dy * k * sway, my + dy * k * j + dx * k * sway]);
+    } const [ex, ey] = base[n], [dx, dy] = reach(n - 1); P.push([ex + dx * k * .25, ey + dy * k * .25]); return P; };
+    for (const [k, col, ink, s0] of [[1, E.deep, E.ink, 0], [.68, E.hot, null, 3], [.24, E.pale, null, 7]]) poly(g, [...edge(up, k, s0), ...(down ? edge(down, k, s0 + 40).reverse() : [...base].reverse())], col, ink);
+  }
+  // fire standing along a path on the ground: tall points upward and a ragged skirt, joined from end to end whichever way the path runs
+  function wall(g, x, y, a, from, to, high, t, seed) {
+    const L = to - from; if (L < 8) return; const n = max(2, round(L / 17)), c = cos(a), s = sin(a), base = [];
+    for (let i = 0; i <= n; i++) { const d = from + L * i / n; base.push([x + c * d, y + s * d]); }
+    const taper = (i) => high(from + L * (i + .5) / n) * (.5 + .5 * sin(PI * (i + .6) / (n + .2))), flip = c < 0 ? -1 : 1;
+    blaze(g, base, (i) => { const h = taper(i) * (i % 2 ? .72 : 1); return [s * flip * h * .4, -c * flip * h * .4 - h * .75]; }, t, seed, (i) => { const h = taper(i); return [-s * flip * h * .32, c * flip * h * .32]; });
+  }
+  // a turning wheel of fire: one band, its outer edge all points leaning with the turn
+  function wheel(g, x, y, R, tall, turn, way, t, seed) {
+    const n = 14, base = [], rim = (i) => turn + way * i / n * TAU;
+    for (let i = 0; i <= n; i++) base.push([x + cos(rim(i)) * R, y + sin(rim(i)) * R * .45]);
+    blaze(g, base, (i) => { const b = rim(i + .5) - way * .55; return [cos(b) * tall, sin(b) * tall * .55 - tall * .35]; }, t, seed);
+  }
   const haki = (g, x, y, r, f, n = 4) => { for (let i = 0; i < n; i++) crackle(g, x, y, x + (rnd(i + f) - .5) * r * 2, y + (rnd(i + f + 7) - .5) * r * 1.5, i * 13 + f, 2, '#7a2ab8'); };
   Object.assign(DRAW, {
     // the blade drinks: fire climbs it, dark Haki snaps round it, and the swordsman leaves the ground
@@ -565,10 +589,10 @@ window.SWORDS = (() => {
       over(g, e, now) {
         const q = e.q, u = ramp(e.t, 0, MOVES.enma1.wu), up = 36 * sin(min(1, u * 1.1) * PI / 2) * ramp(u, .12, .4), x = q.x, y = q.y - HIP - up, f = floor(now / 45);
         ring(g, q.x, q.y, 20 + 50 * u, 3 + 2 * u, E.hot, e.t * 6);
-        for (let i = 0; i < 12; i++) flame(g, q.x + (rnd(i + 1100) - .5) * 50, q.y + 4, -PI / 2 + (rnd(i + 1101) - .5) * .4, (16 + 40 * rnd(i + f + 1102)) * (1 - ramp(u, .3, .8)), 9, e.t, i);
-        for (let i = 0; i < 9; i++) flame(g, x + (rnd(i + 1110) - .5) * 14, y - 4, -PI / 2 + (rnd(i + 1111) - .5) * 1.5, (20 + 80 * rnd(i + 1112)) * u, 5 + 11 * u * rnd(i + 1113), e.t, i * 3);
+        const low = (1 - ramp(u, .3, .8)); if (low > .05) wall(g, q.x, q.y + 6, 0, -30, 30, () => 48 * low, e.t, 1100);
+        blaze(g, [[x - 14, y + 4], [x - 7, y - 2], [x, y - 4], [x + 7, y - 2], [x + 14, y + 4]], (i) => [(i - 1.5) * 9 * u, -(34 + 52 * (i === 1 || i === 2 ? 1 : .2)) * u - 8], e.t, 1110);
         // the trail of the leap
-        for (let i = 1; i < 7; i++) if (u > .2) flame(g, x - cos(q.face) * i * 7, y + 10 + i * 4, PI - (PI - q.face) - PI + .5 * (cos(q.face) < 0 ? -1 : 1), 20 + i * 5, 10 - i, e.t, i, 2);
+        if (u > .2) wall(g, x, y + 16, q.face + PI, 6, 52, (d) => 24 * (1 - d / 60), e.t, 1115);
         haki(g, x, y - 16, 20 + 50 * u, f, 5);
         if (u > .6) star(g, x, y - 26, 8 + 30 * ramp(u, .6, 1) * (f % 2 ? 1 : .75), E.pale, e.t * 6, E.dark);
       },
@@ -591,7 +615,10 @@ window.SWORDS = (() => {
           const hubs = [[x, y, 1.35], ...(e.on || []).map((n) => [n.x, n.y, .9])], rise = out(ramp(q, 0, .18)), die = ramp(q, .95, 1.5);
           hubs.forEach(([hx, hy, size], j) => {
             const h = size * (120 - 40 * ramp(q, .25, .9)) * rise * (1 - die);
-            for (let i = 0; i < 11; i++) { const off = (i - 5) * 6 * size, lift = (1 - abs(i - 5) / 7) * (.65 + .5 * rnd(i + f + j * 17)); flame(g, hx + off, hy + 4 - abs(off) * .12, -PI / 2 + off / 130, h * lift, (17 - abs(i - 5)) * size * (1 - die), t, i + j * 5, i % 2 ? 3 : 2); }
+            if (die < 1 && h > 6) {
+              const w = 34 * size * (1 - die * .5), base = []; for (let i = 0; i <= 6; i++) { const off = (i / 3 - 1) * w; base.push([hx + off, hy + 5 - abs(off) * .16 + 3 * sin(PI * i / 6)]); }
+              blaze(g, base, (i) => { const off = (i - 2.5) / 3; return [off * 30 * size + sin(t * 9 + i + j) * 7, -h * (1 - abs(off) * .6) * (i % 2 ? .8 : 1.08)]; }, t, i0(j));
+            }
             for (let i = 0; i < 10; i++) { const k = (rnd(i + j * 31 + 1130) + q * 1.4) % 1; if (die < 1) cut(g, hx + (rnd(i + 1131) - .5) * 60 * size, hy - k * 150 * size, -PI / 2, 8 + 14 * (1 - k), 3 * (1 - die), i % 2 ? E.hot : E.pale, null, null); }
           });
           for (let i = 0; i < 16; i++) { const born = .06 * rnd(i + 1140), life = ramp(q, born, born + .26); if (q >= born && life < 1) cut(g, x + (rnd(i + 1141) - .5) * 80, y - 30 + (rnd(i + 1142) - .5) * 70, rnd(i + 1143) * PI, (60 + 180 * rnd(i + 1144)) * out(ramp(q, born, born + .05)), 8 * (1 - life), i % 3 ? E.pale : E.hot, i % 2 ? E.dark : null); }
@@ -607,7 +634,7 @@ window.SWORDS = (() => {
         const q = e.q, u = ramp(e.t, 0, MOVES.enma2.wu), x = q.x, y = q.y - HIP, f = floor(now / 45), turns = 1 + floor(u * 2.999);
         inward(g, x, y, e.t, u, 1160, 36, E.hot);
         // one ring of fire more with every turn
-        for (let k = 0; k < turns; k++) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + e.t * (9 - k * 2) * (k % 2 ? -1 : 1), R = (24 + k * 20) * (.7 + .3 * u), px = x + cos(a) * R, py = q.y - 4 + sin(a) * R * .45; flame(g, px, py, a + PI / 2 * (k % 2 ? -1 : 1) - .35, 22 + 10 * k, 9 + 2 * k, e.t, i + k * 7, 2); }
+        for (let k = turns - 1; k >= 0; k--) wheel(g, x, q.y - 4, (22 + k * 20) * (.7 + .3 * u), 18 + 7 * k, e.t * (9 - k * 2) * (k % 2 ? -1 : 1), k % 2 ? -1 : 1, e.t, 1160 + k * 31);
         for (let i = 0; i < 4; i++) { const b = e.t * (16 + i * 2) + i * 1.7; crescent(g, x, y, b, (16 + i * 9) * (.5 + .6 * u), 5 * u, i % 2 ? E.hot : E.pale, E.dark, 1.2, 1); }
         haki(g, x, y - 6, 40 + 70 * u, f, 3 + turns);
         if (u > .7) star(g, x, y - 8, 10 + 36 * ramp(u, .7, 1) * (f % 2 ? 1 : .75), E.pale, e.t * 8, E.dark);
@@ -627,11 +654,13 @@ window.SWORDS = (() => {
           const age = t - w.born; if (age < 0) return; const M = MOVES.enma2, c = cos(w.a), s = sin(w.a), gone = min(w.d, M.speed * age), y = w.y - HIP, x = w.x + c * gone, hy = y + s * gone, die = ramp(age, w.far, w.far + .18);
           if (age < .2) ring(g, w.x, w.y, 20 + 110 * out(ramp(age, 0, .2)), 8 * (1 - ramp(age, .05, .2)), E.pale, age * 6 + j);
           // the fire burning on where it has passed
-          for (let i = 1; i * 26 < gone; i++) { const along = i * 26, since = age - along / M.speed, life = ramp(since, .05, .55); if (life >= 1) continue; const px = w.x + c * along, py = w.y + s * along; flame(g, px + (rnd(i + j * 9) - .5) * 12, py + 4, -PI / 2 + (rnd(i * 3 + j) - .5) * .7, (26 + 30 * rnd(i + j + 1170)) * (1 - life), 13 * (1 - life), t, i + j, 2); }
+          const burnt = max(0, (age - .42) * M.speed); if (gone - burnt > 12) wall(g, w.x, w.y + 3, w.a, burnt, gone, (d) => 34 * (1 - ramp(age - d / M.speed, .05, .42)), t, 1170 + j * 19);
           if (die >= 1) return;
           const R = (52 + 26 * ramp(age, 0, .14)) * (1 + die * .5);
           // flames dragged behind the edge
-          for (let i = 0; i < 13; i++) { const off = (i / 12 - .5) * R * 2, lead = sqrt(max(0, 1 - (off / R) ** 2)) * R * .55, len = min(gone, 30 + 90 * rnd(i + f + j * 5 + 1180)) * (1 - die); flame(g, x + c * (lead - 10) - s * off, hy + s * (lead - 10) + c * off, w.a + PI + off / R * .25, len, 15 * (1 - die) * (1 - abs(off) / R * .4), t, i + j * 11, i % 2 ? 3 : 2); }
+          const long = min(gone, 105) * (1 - die);
+          if (long > 6) { const base = []; for (let i = 0; i <= 8; i++) { const off = (i / 8 - .5) * R * 2.1, lead = sqrt(max(0, 1 - (off / (R * 1.1)) ** 2)) * R * .62; base.push([x + c * (lead - 6) - s * off, hy + s * (lead - 6) + c * off]); }
+            blaze(g, base, (i) => { const off = (i - 3.5) / 4, len = long * (1 - abs(off) * .35) * (i % 2 ? .7 : 1.1); return [-c * len - s * off * 20, -s * len + c * off * 20]; }, t, 1180 + j * 29); }
           // the edge: tall and thin, black behind, pale in front
           crescent(g, x, hy, w.a, R * 1.2, 16 * (1 - die), E.dark, E.ink, 1.5, .62);
           crescent(g, x + c * 2, hy + s * 2, w.a, R * 1.14, 10 * (1 - die), E.hot, null, 1.45, .62);
@@ -642,7 +671,7 @@ window.SWORDS = (() => {
         // all three paths go up at once
         e.waves.forEach((w, j) => {
           const c = cos(w.a), s = sin(w.a), rise = out(ramp(q, 0, .14)), die = ramp(q, .3, .68);
-          for (let i = 0; i < 7; i++) { const along = w.d * (.2 + .13 * i), px = w.x + c * along, py = w.y + s * along; flame(g, px, py + 4, -PI / 2 + (rnd(i + j * 7 + 1190) - .5) * .5, (70 + 90 * rnd(i + j + 1191)) * rise * (1 - die), 24 * (1 - die), t, i + j * 3); }
+          if (die < 1) wall(g, w.x, w.y + 4, w.a, w.d * .14, w.d + 8, (d) => (80 + 60 * sin(d * .045 + j * 2)) * rise * (1 - die), t, 1190 + j * 23);
           for (let i = 0; i < 12; i++) { const born = .12 * rnd(i + j * 41 + 1200), life = ramp(q, born, born + .28); if (q < born || life >= 1) continue; const along = w.d * (.3 + .75 * rnd(i + j + 1201)); cut(g, w.x + c * along, w.y - HIP + s * along + (rnd(i + 1202) - .5) * 40, rnd(i + j + 1203) * PI, (80 + 200 * rnd(i + 1204)) * out(ramp(q, born, born + .05)), (i % 5 ? 6 : 20) * (1 - life), i % 3 ? E.pale : E.hot, i % 2 ? E.dark : null); }
           shards(g, w.x + c * w.d, w.y - HIP + s * w.d, q, 18, 1210 + j * 19, 280, .55, E.hot, E.ink);
           ring(g, w.x + c * w.d, w.y + s * w.d, 20 + 130 * out(ramp(q, 0, .4)), 9 * (1 - ramp(q, .08, .4)), E.pale, q * 4 + j);
@@ -650,6 +679,8 @@ window.SWORDS = (() => {
       },
     },
   });
+
+  const i0 = (j) => 1120 + j * 17;
 
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
   function over(g, now, W) {
