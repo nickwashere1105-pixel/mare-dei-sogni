@@ -104,7 +104,9 @@
   };
 
   // ================= pictures =================
-  const BLUE = { w: '#f2feff', a: '#8ef2ff', b: '#2fc4f2', c: '#1c7fd8', d: '#143a8c' }, GOLD = { l: '#ffe98a', m: '#f4b92c', d: '#b46a14' }, INK = '#10101c';
+  // every move is painted in the hybrid form's own blues and golds (Nick)
+  const F1 = '#1b4674', F2 = '#2f6ea6', F3 = '#4d9ac2', F4 = '#8cc0d4', G1 = '#a87c34', G2 = '#c9a44e', G3 = '#dcc682';
+  const BLUE = { w: G3, a: F4, b: F3, c: F2, d: F1 }, GOLD = { l: G3, m: G2, d: G1 }, INK = '#10101c';
   // a sheet of cells of 2 x 2: paint into it, then it is laid down with a line round everything
   function sheet() {
     const M = new Map(), key = (i, j) => (i + 4096) * 8192 + (j + 4096);
@@ -120,41 +122,42 @@
     };
     return { dot, line, lay };
   }
+  // fire, painted as on the form's wings: a blue coat with a dark rim, a lighter one in it, and yellow at the heart
+  const COATS = [[F2, 1.15, 1, F1], [F3, .8, .66], [G1, .55, .42], [G2, .34, .24]];
+  function coats(g, paint) { const A = window.TORIART; for (const [col, len, wid, edge] of COATS) { const S = A.sheet(); paint(S, col, len, wid, A); S.lay(g, edge || null); } }
+  // a leg in that fire, from the hip to the foot, with three or four tongues for talons
+  function burning(g, pts, a, open, size, toes = [-.8, .8, 0]) {
+    const t = performance.now() / 1000, [F, E] = [pts[pts.length - 1], pts[pts.length - 2]], back = atan2(E[1] - F[1], E[0] - F[0]);
+    coats(g, (S, col, len, wid, A) => {
+      S.band(pts, pts.map(() => 7 * wid * size), col);
+      for (let i = 0; i < 5; i++) { const v = (i + .5) / 5, n = min(pts.length - 2, floor(v * (pts.length - 1))), f = v * (pts.length - 1) - n, x = pts[n][0] + (pts[n + 1][0] - pts[n][0]) * f, y = pts[n][1] + (pts[n + 1][1] - pts[n][1]) * f;
+        A.tongue(S, x, y, back + (i % 2 ? .55 : -.55), (9 + 4 * v) * len * size, 6 * wid * size, t, i + floor(F[0]), col); }
+      for (const [i, n] of toes.entries()) A.tongue(S, F[0], F[1], a + n * open, 13 * len * size, 5 * wid * size, t, i + 9, col);
+    });
+  }
   // the leg of a phoenix: a tuft of blue feathers at the hip, a slim golden shank, three long toes ahead and one behind, each with a pale hooked claw. The fire trails off behind the knee
   function talon(g, hx, hy, fx, fy, a, open, step, behind, size = 1) {
-    const L = sheet(), F = sheet(), dx = fx - hx, dy = fy - hy, kx = hx + dx * .45 - dy * .12, ky = hy + dy * .45 + abs(dx) * .12;
-    L.line(hx, hy, kx, ky, 8 * size, 6 * size, (v) => (v < .6 ? BLUE.b : BLUE.a));
-    L.line(kx, ky, fx, fy, 5 * size, 5 * size, (v) => (floor(v * 8) % 2 ? GOLD.m : GOLD.l));
-    const toe = (turn, far) => { const len = far * size, b = a + turn * open, mx = fx + cos(b) * len, my = fy + sin(b) * len * .85; L.line(fx, fy, mx, my, 5 * size, 3 * size, GOLD.m); const c = b + (turn > 0 && turn < 2 ? -1 : 1) * 1.1; L.line(mx, my, mx + cos(c) * 6 * size, my + sin(c) * 6 * size, 3 * size, 1, '#fffbea'); L.dot(fx, fy, 6 * size, GOLD.l); };
-    toe(2.6, 7); toe(-.8, 10); toe(.8, 10); toe(0, 12);
-    for (let i = 0; i < 4; i++) { const u = i / 4, x = hx + (kx - hx) * u, y = hy + (ky - hy) * u, r = rnd(i + step * 3); F.line(x, y, x - cos(a) * (8 + 9 * r), y - 3 - 6 * r, 5, 1, (v) => (v < .35 ? BLUE.a : v < .7 ? BLUE.b : BLUE.c)); }
-    F.lay(g, BLUE.d); L.lay(g, INK);
+    const dx = fx - hx, dy = fy - hy, kx = hx + dx * .45 - dy * .12, ky = hy + dy * .45 + abs(dx) * .12;
+    burning(g, [[hx, hy], [kx, ky], [fx, fy]], a, open, size * 1.1, [2.6, -.8, .8, 0]);
   }
   // an arm become a wing: long feathers fanned from the shoulder, the outer ones longest. spread 0..1
   function wing(g, x, y, a, turn, len, spread, step, flat = .72) {
-    const F = sheet(), N = 9;
-    const at = (b, d) => [x + cos(b) * d, y + sin(b) * d * flat];
-    for (let i = N - 1; i >= 0; i--) {
-      const u = i / (N - 1), b = a - turn * u * 1.25 * spread, d = len * (1 - .52 * u) + (rnd(i + step) - .5) * 3;
-      const [ex, ey] = at(b, d), [mx, my] = at(b + turn * .1, d * .55);
-      const tip = i % 2 ? BLUE.b : BLUE.c;
-      F.line(x, y, mx, my, 6, 7, i % 2 ? BLUE.a : BLUE.b); F.line(mx, my, ex, ey, 7, 1.5, (v) => (v < .45 ? (i % 2 ? BLUE.a : BLUE.b) : v < .85 ? tip : BLUE.a));
-    }
-    // the arm itself along the leading edge, with its golden coverts
-    const [ax, ay] = at(a + turn * .06, len * .5); F.line(x, y, ax, ay, 7, 4, BLUE.w);
-    for (let i = 0; i < 5; i++) { const b = a - turn * (i * .16 + .08) * spread, [gx, gy] = at(b, len * .3 - i); F.line(x, y, gx, gy, 5, 2, i % 2 ? GOLD.m : GOLD.l); }
-    F.lay(g, BLUE.d);
-    const E = sheet(); for (let i = 0; i < 9; i++) { const b = a - turn * rnd(i + step * 3) * 1.7, d = len * (.7 + .55 * rnd(i * 5 + step)), [px, py] = at(b, d); E.dot(px, py - rnd(i) * 7, i % 3 ? 3 : 5, i % 2 ? BLUE.a : BLUE.b); } E.lay(g);
+    const t = performance.now() / 1000, way = (b) => atan2(sin(b) * flat, cos(b));
+    coats(g, (S, col, l, w, A) => {
+      for (let i = 8; i >= 0; i--) { const u = i / 8; A.tongue(S, x, y, way(a - turn * u * 1.25 * spread), len * (1.12 - .5 * u) * (.35 + .65 * l), 13 * w, t, i + step, col); }
+      // the arm itself along the leading edge
+      const b = way(a + turn * .06); S.band([[x, y], [x + cos(b) * len * .55, y + sin(b) * len * .55]], [9 * w, 4 * w], col);
+    });
   }
   // the path a talon or a wing has just cut: a crescent, thick in the middle of its youth, breaking up as it fades. k = 0..1 of its life
   function swipe(g, x, y, r, from, to, k, wide, flat = .72) {
-    if (k >= 1) return; const n = max(14, round(r * abs(to - from) / 2)), head = min(1, k * 2.6), tail = clamp((k - .25) * 1.5, 0, 1); const S = sheet();
-    for (let i = 0; i <= n; i++) {
-      const u = i / n; if (u > head || u < tail) continue; if (k > .6 && rnd(i + 2) < (k - .6) * 2.2) continue;
-      const a = from + (to - from) * u, w = wide * sin(PI * clamp((u - tail) / max(.05, head - tail), .04, .96)) * (1 - k * .5);
-      for (let d = 0; d < w; d += 2) { const q = d / max(2, w); S.dot(x + cos(a) * (r - d), y + sin(a) * (r - d) * flat, 3, q < .2 ? BLUE.w : q < .45 ? BLUE.a : q < .75 ? BLUE.b : BLUE.c); }
-    }
-    S.lay(g, BLUE.d);
+    if (k >= 1 || k < 0) return; const way = to > from ? 1 : -1;
+    crescentFire(g, { n: 1, t0: from * 100 }, performance.now(), k, r, wide, (v) => { const a = from + (to - from) * v; return [x + cos(a) * r, y + sin(a) * r * flat, a]; }, way);
+  }
+  // one flame on a sheet, along a: blue outside, lighter in it, yellow at the heart
+  function flame(S, x, y, a, len, wid, t, seed) {
+    const A = window.TORIART;
+    for (const [col, l, w, edge] of COATS) { A.tongue(S, x, y, a, len * l, wid * w, t, seed, col, edge); S.disc(x, y, wid * w * .45, wid * w * .45, col, edge); }
   }
   // a feather shaken loose, turning as it sinks
   function feather(g, x, y, a, c) { const S = sheet(); S.line(x - cos(a) * 3, y - sin(a) * 2, x + cos(a) * 3, y + sin(a) * 2, 1, 3, (v) => (v < .3 ? GOLD.m : c)); S.lay(g, BLUE.d); }
@@ -248,7 +251,7 @@
         if (hits) { ax = kx + cos(a) * reach + (side ? 0 : e * 7); ay = y0 + sin(a) * reach * .5 + (side ? e * 2 : 0) - 1; toe = atan2(sin(a) * .7 + .35, cos(a) + (side ? 0 : e * .5)); wide = .9; size = 1.3; }
         else if (air) { ax = kx - (side ? 5 * f : -e * 4); ay = ky + 17; toe = side ? (f > 0 ? .7 : PI - .7) : PI / 2 - e * .35; wide = .8; size = 1.1; }
         else { ax = kx + (side ? f * 2 : e * 3); ay = y0 - 2; toe = side ? (f > 0 ? .08 : PI - .08) : PI / 2 - e * .6; }
-        A.leg(S, kx, ky, ax, ay, toe, wide, size, far);
+        if (own.fire) burning(g, [[kx, ky - 6], [kx, ky], [ax, ay]], toe, wide, size); else A.leg(S, kx, ky, ax, ay, toe, wide, size, far);
       }
       S.lay(g);
     };
@@ -349,6 +352,8 @@
     // the light it leaves behind it
     for (let i = B.ghosts.length - 1; i >= 0; i--) { const q = B.ghosts[i], age = (now - q.t) / 200; if (age >= 1) { B.ghosts.splice(i, 1); continue; } const was = g.globalAlpha; g.globalAlpha = was * .34 * (1 - age); A.phoenix(q.x, q.y, dir, q.flap, q.t / 1000, q.k).lay(g, null, age < .5 ? A.C.cyan : A.C.blue); g.globalAlpha = was; }
     const last = B.ghosts[B.ghosts.length - 1]; if (!last || now - last.t > 55) B.ghosts.push({ x, y, flap, k, t: now });
+    // the fire streaming off its back and wings
+    coats(g, (F, col, len, wid) => { for (let i = 0; i < 13; i++) { const v = i / 12 * 2 - 1, back = 8 + 22 * abs(v), px = x - cos(dir) * back * k - sin(dir) * v * 74 * k, py = y - sin(dir) * back * k + cos(dir) * v * 74 * k; A.tongue(F, px, py, dir + PI + v * .35, (62 - 20 * abs(v)) * len * k, 19 * wid * k, t, i, col); } });
     A.phoenix(x, y, dir, flap, t, k).lay(g);
     const S = A.sheet(); for (let i = 0; i < 22; i++) { const q = (t * 3 + rnd(i)) % 1, back = 30 + 130 * q, sw = (rnd(i + 7) - .5) * 90 * (.4 + q), px = x - cos(dir) * back - sin(dir) * sw, py = y - sin(dir) * back + cos(dir) * sw; A.feather(S, px, py, dir + PI, 4 + 9 * (1 - q), 3 + 2 * (1 - q), [i % 3 ? A.C.cyan : A.C.gold, A.C.light, 0]); } S.lay(g, A.C.deep);
   }
@@ -383,10 +388,10 @@
     if (q.n === 3) { swipe(g, x + cos(a) * 3, y - 21, 54, a - 1.9 * face, a + 1.4 * face, k, 17); swipe(g, x + cos(a) * 3, y - 17, 40, a - 1.6 * face, a + 1.2 * face, k + .1, 8); }
     if (q.n === 4) {
       const X = x + cos(a) * 30, Y = y + sin(a) * 22, S = sheet(), r = 10 + 40 * ease(k);
-      if (k < .85) for (let i = 0; i < 44; i++) { const b = i / 44 * PI * 2; if (rnd(i) < (k - .4) * 2) continue; S.dot(X + cos(b) * r, Y + sin(b) * r * .5, k < .3 ? 6 : 4, k < .18 ? BLUE.w : i % 2 ? BLUE.a : BLUE.b); }
-      // tongues of fire that stand up round the blow, each one bending its own way and shrinking
-      if (k < .65) for (let i = 0; i < 11; i++) { const b = i / 11 * PI * 2 + .2, d = r * .6, x0 = X + cos(b) * d, y0 = Y + sin(b) * d * .5, h = max(3, (26 - 36 * abs(k - .22)) * (.45 + .8 * rnd(i))), w = sin(k * 26 + i * 2.1) * 5, mx = x0 + cos(b) * h * .2 + w, my = y0 - h * .55; S.line(x0, y0, mx, my, 9, 5, (v) => (v < .5 ? BLUE.a : BLUE.b)); S.line(mx, my, mx - w * 1.4 + cos(b) * 3, my - h * .5, 5, 1, (v) => (v < .5 ? BLUE.b : BLUE.c)); }
-      S.lay(g, BLUE.d);
+      // a ring of flames that stands up round the blow and runs outward, each flickering its own way
+      const F = window.TORIART.sheet();
+      if (k < .85) for (let i = 0; i < 13; i++) { const b = i / 13 * PI * 2 + .2, x0 = X + cos(b) * r, y0 = Y + sin(b) * r * .5, h = (34 - 24 * abs(k - .25)) * (.55 + .7 * rnd(i)) * (1 - k * .7); flame(F, x0, y0, -PI / 2 + cos(b) * .5, max(5, h), 13 * (1 - k * .6), now / 1000, i); }
+      F.lay(g, null);
       if (k < .2) { const F = sheet(); F.dot(X, Y - 4, 22 - k * 60, BLUE.w); F.lay(g, BLUE.a); }
     }
   }
@@ -400,9 +405,8 @@
   function crescent(g, q, now) {
     const d = (now - q.t0) / 1000 * CRESCENT.speed + 14; const x = q.x + cos(q.a) * min(d, CRESCENT.reach), y = q.y - 18 + sin(q.a) * min(d, CRESCENT.reach);
     const k = clamp((d - CRESCENT.reach) / 50, 0, .99);
-    // one great arc of fire, two thin echoes of it behind, and sparks torn off its tips
+    // one great arc of fire, two thin echoes of it behind
     for (const [back, r, wide, age] of [[34, 17, 4, .62], [20, 23, 7, .5], [0, 31, 17, .34]]) swipe(g, x - cos(q.a) * (back + 26), y - sin(q.a) * (back + 26), r, q.a - 1.2, q.a + 1.2, age + k * .6, wide, 1);
-    const S = sheet(), step = floor(now / 100); for (let i = 0; i < 10; i++) { const e = i % 2 ? 1 : -1, far = 8 + 30 * rnd(i + step), side = e * (22 + 8 * rnd(i * 3 + step)); S.dot(x - cos(q.a) * far - sin(q.a) * side, y - sin(q.a) * far + cos(q.a) * side, i % 3 ? 2 : 5, i % 2 ? BLUE.a : BLUE.w); } if (k < .6) S.lay(g, BLUE.d);
   }
 
   // X, Phoenix Pyreapple: he hangs in the air, spins with both wings out and throws blue fire high; it comes down all round him.
@@ -410,13 +414,8 @@
   const PYRE = { reach: 120, rise: 30, drops: 90, spin: .11, friends: 120 };
   const PYRES = new Map(), DROPS = [], SPLASH = [], WAVES = [], MEND = [];
   // all of this move is pale fire that can be seen through: the same drawings in lighter blues, thinned
-  const PALE = { ink: '#3f9fd4', deep: '#62bce6', blue: '#86d4f4', cyan: '#ade8ff', light: '#d8f8ff', white: '#ffffff', gold: '#fff0ac', goldL: '#fffbe2', goldD: '#ecd07a' };
-  const PALE_BLUE = { w: '#ffffff', a: '#d8f8ff', b: '#ade8ff', c: '#86d4f4', d: '#62bce6' };
-  function pale(g, alpha, draw) {
-    const C = window.TORIART.C, was = { ...C }, blue = { ...BLUE }, a = g.globalAlpha;
-    Object.assign(C, PALE); Object.assign(BLUE, PALE_BLUE); g.globalAlpha = a * alpha;
-    try { draw(); } finally { Object.assign(C, was); Object.assign(BLUE, blue); g.globalAlpha = a; }
-  }
+  // solid, like the form (Nick): the number only fades a thing as it dies away
+  function pale(g, alpha, draw) { const was = g.globalAlpha; g.globalAlpha = was * min(1, alpha / .6); try { draw(); } finally { g.globalAlpha = was; } }
   const hover = (p, m, now) => (p.t < m.wu ? PYRE.rise * ease((p.t / m.wu - .45) / .55) : p.t < m.wu + m.act ? PYRE.rise + 4 * sin(now / 90) : PYRE.rise * (1 - clamp((p.t - m.wu - m.act) / m.rec, 0, 1) ** 2));
   function pyreBody(g, p, s, o, m, now, W) {
     let B = PYRES.get(p); if (!B || B.m !== m) PYRES.set(p, B = { m, n: 0, fired: 0 });
@@ -434,24 +433,17 @@
       const i = B.n, b = i * 2.399, d = 22 + (PYRE.reach - 16) * Math.sqrt(rnd(i + 3));
       DROPS.push({ x0: p.x + cos(b) * 26, y0: p.y - 34 - h, x: p.x + cos(b) * d, y: p.y + sin(b) * d * .62, t0: now, dur: 560 + 220 * rnd(i), high: 62 + 56 * rnd(i + 9), i });
     }
-    hybrid(g, p, s, { ...o, dir }, m, now, { h, up, calm: true, pale: true });
-  }
-  // a pear of blue fire, its tail behind it
-  function pear(S, A, x, y, a, k) {
-    const c = cos(a), n = sin(a);
-    S.band([[x - c * 20 * k, y - n * 20 * k], [x - c * 9 * k, y - n * 9 * k], [x, y]], [1, 5 * k, 9 * k], A.C.blue, A.C.deep);
-    S.disc(x, y, 6.5 * k, 6.5 * k, A.C.cyan, A.C.deep); S.disc(x + c * k, y + n * k, 3.6 * k, 3.6 * k, A.C.light); S.disc(x + c * 2 * k, y + n * 2 * k, 1.6 * k, 1.6 * k, A.C.white);
+    hybrid(g, p, s, { ...o, dir }, m, now, { h, up, calm: true, fire: true, hold: true });
   }
   function drop(g, q, now) {
     const A = window.TORIART, k = (now - q.t0) / q.dur; if (k >= 1) { SPLASH.push({ x: q.x, y: q.y, t0: now, i: q.i }); return true; }
     const at = (v) => [q.x0 + (q.x - q.x0) * v, q.y0 + (q.y - q.y0) * v - sin(v * PI) * q.high];
     const [x, y] = at(k), [px, py] = at(max(0, k - .05)), S = A.sheet();
-    pear(S, A, x, y, atan2(y - py, x - px), q.i % 4 ? .85 : 1.15); S.lay(g);
+    const size = q.i % 4 ? .85 : 1.15; flame(S, x, y, atan2(y - py, x - px) + PI, 30 * size, 13 * size, now / 1000, q.i); S.lay(g, null);
   }
   function splash(g, q, now) {
     const A = window.TORIART, k = (now - q.t0) / 340; if (k >= 1) return; const S = A.sheet(), h = 24 * sin(min(1, k * 1.4) * PI);
-    for (const [dx, tall, w] of [[-7, .55, 7], [0, 1, 10], [7, .65, 7]]) { const sway = sin(k * 9 + dx) * 3; S.band([[q.x + dx * (1 + k), q.y], [q.x + dx * (1 + k) + sway, q.y - h * tall * .55], [q.x + dx * (1 + k) - sway, q.y - h * tall - 1]], [w * (1 - k * .6), w * .6 * (1 - k * .6), 1], dx ? A.C.blue : A.C.cyan, A.C.deep); }
-    S.band([[q.x, q.y], [q.x, q.y - h * .6]], [5 * (1 - k), 1], A.C.light);
+    for (const [dx, tall, w] of [[-7, .55, 9], [7, .65, 9], [0, 1, 12]]) flame(S, q.x + dx * (1 + k), q.y, -PI / 2 + dx * .03, 6 + h * tall, w * (1 - k * .6), now / 1000, q.i + dx);
     for (let i = 0; i < 6; i++) { const b = rnd(q.i * 6 + i) * PI * 2, d = 6 + 22 * k; S.disc(q.x + cos(b) * d, q.y + sin(b) * d * .5 - sin(k * PI) * 10, 2.4 * (1 - k) + .6, 2.4 * (1 - k) + .6, i % 3 ? A.C.light : A.C.gold); }
     S.lay(g, null);
   }
@@ -477,19 +469,6 @@
     const beat = t % 1; if (beat < .6) { const r = R * (.3 + 1.2 * beat / .6); for (let i = 0; i < 56; i++) { const b = i / 56 * PI * 2; if (rnd(i + floor(t)) < beat * 1.3 - .2) continue; S.disc(X + cos(b) * r, Y + sin(b) * r * .46, 2.4 * (1 - beat) + .8, 1.8 * (1 - beat) + .6, A.C.light); } }
     S.lay(g, null); g.globalAlpha = was;
   }
-  function auraBack(g, M, now) {
-    const { t, q, in: a, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, was = g.globalAlpha, X = q.x, Y = q.y, H = 66 * a;
-    // a soft shaft of light, then tongues of fire licking up all round him
-    for (const [w, h, alpha] of [[26, 1.5, .07], [18, 1.2, .09], [11, .95, .12]]) { g.globalAlpha = was * alpha * (1 - out) * (.85 + .15 * sin(t * 9)); g.fillStyle = '#8ff0ff'; g.beginPath(); g.moveTo(X - w, Y); g.quadraticCurveTo(X - w * 1.25, Y - H * h * .6, X, Y - H * h); g.quadraticCurveTo(X + w * 1.25, Y - H * h * .6, X + w, Y); g.closePath(); g.fill(); }
-    g.globalAlpha = was * .34 * (1 - out);
-    const S = A.sheet();
-    for (let i = 0; i < 13; i++) {
-      const v = i / 12 * 2 - 1, x = X + v * 19, base = Y - 2 + (1 - abs(v)) * 2, h = H * (1 - v * v * .62) * (.72 + .28 * sin(t * 11 + i * 2.3)), sway = sin(t * 8 + i * 1.7) * 4 + v * 5;
-      S.band([[x, base], [x + sway * .7, base - h * .5], [x + sway * .2, base - h]], [9, 6, 1], abs(v) > .55 ? A.C.blue : A.C.cyan, abs(v) > .55 ? A.C.deep : A.C.blue);
-      S.band([[x, base], [x + sway * .5, base - h * .42]], [4, 1], A.C.light);
-    }
-    S.lay(g, null); g.globalAlpha = was;
-  }
   function auraFront(g, M, now) {
     const { t, q, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, S = A.sheet(), was = g.globalAlpha;
     for (let i = 0; i < 9; i++) { const v = (t * .85 + rnd(i)) % 1, x = q.x + (rnd(i + 5) < .5 ? -1 : 1) * (14 + 20 * rnd(i + 11)) + sin(t * 4 + i) * 3, y = q.y - 4 - 68 * v, k = (1 - v) * 3.4 + 2; if (rnd(i + 40) < out) continue;
@@ -505,7 +484,7 @@
     old(SPLASH, 340); old(WAVES, 1400); old(MEND, 4000);
     for (const q of SPLASH) add(q.y + 4, () => pale(g, .72, () => splash(g, q, now)));
     for (const q of WAVES) add(q.y - 30, () => pale(g, .55, () => wave(g, q, now)));
-    for (const q of MEND) { add(q.q.y - 34, () => pale(g, 1, () => auraFloor(g, q, now))); add(q.q.y - 14, () => pale(g, 1, () => auraBack(g, q, now))); add(q.q.y + 3, () => pale(g, 1, () => auraFront(g, q, now))); }
+    for (const q of MEND) { add(q.q.y - 34, () => pale(g, 1, () => auraFloor(g, q, now))); add(q.q.y - 14, () => { if (now - q.t0 < 3700) mending(g, q.q, now); }); add(q.q.y + 3, () => pale(g, 1, () => auraFront(g, q, now))); }
   }
   const pyreClear = () => { PYRES.clear(); for (const L of [DROPS, SPLASH, WAVES, MEND]) L.length = 0; };
   // the moment it goes off: enemies round him are thrown back (its owner's machine says who), and everybody hears it
@@ -585,9 +564,9 @@
     pale(g, (q.kind === 'kick' ? .7 : .85) * (1 - clamp((k - .5) / .5, 0, 1)), () => {
       const S = A.sheet(), X = q.x, Y = q.y, c = cos(q.a), sn = sin(q.a);
       // a great curved stroke of feathers: from = where it starts, turn = how far round, r = how wide
-      const sweep = (from, turn, r, w, flat) => { const n = 18, lead = ease(k * 2.4); for (let i = 0; i < n; i++) { const f = i / n; if (f > lead) break; const b = from + turn * f, x = X + cos(b) * r, y = Y + sin(b) * r * flat; A.feather(S, x, y, atan2(cos(b) * flat, -sin(b)) * 1 + (turn < 0 ? PI : 0), w * 2.2 * (.35 + f), w * (.3 + .7 * f), [f > .75 ? A.C.white : f > .4 ? A.C.light : A.C.cyan, A.C.white, 0]); } };
+      const sweep = (from, turn, r, w, flat) => swipe(g, X, Y, r, from, from + turn, k, w * 1.25, flat);
       // the three claws of a talon
-      const claws = (dx, dy, a, len) => { for (const o of [-9, 0, 9]) { const nx = -sin(a) * o, ny = cos(a) * o, l = len * (o ? .8 : 1), h = ease(k * 3), x0 = X + dx + nx - cos(a) * l / 2, y0 = Y + dy + ny - sin(a) * l / 2; S.band([[x0, y0], [x0 + cos(a) * l * h * .6, y0 + sin(a) * l * h * .6], [x0 + cos(a) * l * h, y0 + sin(a) * l * h]], [1, 7 * (1 - k * .5), 1], A.C.light, A.C.cyan); } };
+      const claws = (dx, dy, a, len) => { for (const o of [-10, 0, 10]) { const nx = -sin(a) * o, ny = cos(a) * o, l = len * (o ? .8 : 1) * ease(k * 3), x0 = X + dx + nx - cos(a) * len / 2, y0 = Y + dy + ny - sin(a) * len / 2; flame(S, x0 + cos(a) * l, y0 + sin(a) * l, a + PI, max(4, l), 11 * (1 - k * .6), now / 1000, o + q.n); } };
       const pop = (r) => { for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + q.n, d = r * (.35 + ease(k * 1.8)); S.band([[X + cos(b) * d * .4, Y + sin(b) * d * .4], [X + cos(b) * d, Y + sin(b) * d]], [6 * (1 - k), 1], i % 3 ? A.C.white : A.C.gold); } };
       const dirA = atan2(sn, c || .01);
       if (q.kind === 'kick') { const e = q.n % 2 ? 1 : -1; sweep(dirA - e * 1.3, e * 2.4, 28, 7, .85); claws(8 + e * 4, (q.n % 3 - 1) * 8, dirA + e * .9, 40); pop(17); }
@@ -603,7 +582,7 @@
     const A = window.TORIART, k = (now - q.t0) / 900; if (k >= 1) return;
     pale(g, .6 * (1 - clamp((k - .55) / .45, 0, 1)), () => {
       const S = A.sheet(), H = 190 * ease(k * 3), W = 36 * (1 - k * .5);
-      for (let i = 0; i < 9; i++) { const e = i / 8 * 2 - 1, x = q.x + e * W, h = H * (1 - e * e * .55) * (.75 + .25 * sin(now / 45 + i * 2)), sway = sin(now / 60 + i * 1.7) * 7; S.band([[x, q.y], [x + sway, q.y - h * .5], [x + sway * .3 + e * 12 * k, q.y - h]], [18 * (1 - k * .4), 12 * (1 - k * .4), 1], abs(e) > .6 ? A.C.blue : A.C.cyan); S.band([[x, q.y], [x + sway * .6, q.y - h * .4]], [7 * (1 - k), 1], A.C.white); }
+      for (const i of [0, 8, 1, 7, 2, 6, 3, 5, 4]) { const e = i / 8 * 2 - 1, x = q.x + e * W, h = H * (1 - e * e * .55) * (.75 + .25 * sin(now / 45 + i * 2)); flame(S, x, q.y, -PI / 2 + e * .12, max(6, h), 24 - 9 * abs(e), now / 1000, i); }
       for (let i = 0; i < 26; i++) { const b = rnd(i) * PI * 2, d = 20 + 150 * k * (.5 + rnd(i + 3) * .5), x = q.x + cos(b) * d, y = q.y + sin(b) * d * .55 - 60 * sin(k * PI) * rnd(i + 9); A.feather(S, x, y, b, 14 * (1 - k) + 4, 6 * (1 - k) + 2, [i % 3 ? A.C.light : A.C.gold, A.C.white, 0]); }
       S.lay(g, A.C.deep);
     });
@@ -647,7 +626,7 @@
     B.seen = now;
     const v = gv(p, m), loose = (...a) => { const n = DRIFT.length; shed(...a); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; };
     const legsAt = (e, back) => foot(e, max(0, v - back * .013));
-    if (v < 0) { const u = p.t / m.wu, rise0 = (x) => -.6 + 1.7 * ease(x); hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: rise0(u), flap: (lag) => rise0(u - lag * 4.6), calm: true, pale: true, legs: (e) => foot(e, 0) }); return; }
+    if (v < 0) { const u = p.t / m.wu, rise0 = (x) => -.6 + 1.7 * ease(x); hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: rise0(u), flap: (lag) => rise0(u - lag * 4.6), calm: true, fire: true, hold: true, legs: (e) => foot(e, 0) }); return; }
     // each blow leaves its mark where it falls, on every machine
     while (B.n < RUSH.beats.length && v >= RUSH.beats[B.n].v) {
       const q = RUSH.beats[B.n++], x = p.x + cos(p.face) * RUSH.stand, y = p.y + sin(p.face) * RUSH.stand * .75;
@@ -661,7 +640,7 @@
     const flip = v > .18 && v < .23 ? [0, 1, 2, 3][floor((v - .18) / .0125) % 4] : o.dir;
     const c = B.off || (B.off = canvas()), c2 = c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
     c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy);
-    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: beat(v), flap: (lag) => beat(v - lag), calm: true, size: .85, pale: true, legs: legsAt });
+    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: beat(v), flap: (lag) => beat(v - lag), calm: true, size: .85, fire: true, hold: true, legs: legsAt });
     const q = { x: p.x, y: p.y, h, turn, sx: 1 + fast + flat, sy: 1 - fast * .5 - flat, ox, oy, t: now };
     // where he was a moment ago he can still be seen, fainter the longer ago
     while (B.ghosts.length && now - B.ghosts[0].t > 190) SPARE.push(B.ghosts.shift().c);
@@ -693,7 +672,7 @@
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'tori' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toriz') { // an ability works whatever is in the hand
-      flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now); return true; }
+      flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now, { fire: true, hold: true }); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toric') { galeBody(ctx, p, s, o, m, now, W); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
     // the hybrid form: his own picture for as long as it lasts, and a moment more while the wings close
@@ -825,14 +804,6 @@
     if (n && n !== 4 && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
   }
   // the fire a blow of the form leaves behind it, one shape for each: 1 a low crescent, 2 a rising one, 3 a whole ring, 4 the ground going up, 5 behind the weapon
-  // every effect of the form is painted in the wings' own blues and golds (Nick)
-  const F1 = '#1b4674', F2 = '#2f6ea6', F3 = '#4d9ac2', F4 = '#8cc0d4', G1 = '#a87c34', G2 = '#c9a44e', G3 = '#dcc682';
-  // a drawing made for another move, repainted in them
-  function inWingColours(draw) {
-    const C = window.TORIART.C, was = { ...C }, blue = { ...BLUE };
-    Object.assign(C, { ink: F1, deep: F1, blue: F2, cyan: F3, light: F4, white: G3, gold: G2, goldL: G3, goldD: G1 }); Object.assign(BLUE, { w: G3, a: F4, b: F3, c: F2, d: F1 });
-    try { draw(); } finally { Object.assign(C, was); Object.assign(BLUE, blue); }
-  }
   const BLOWS = [], BLOW = [0, 420, 460, 560, 0, 340, 300];
   // a pool of light on the air, three steps soft, that adds to whatever is under it
   function glow(g, x, y, rx, ry, col, a) {
@@ -908,7 +879,7 @@
   // the two frames of the blow itself: a burst white on the dark, then dark on the light
   function over(g, now, W) {
     for (const q of STRIKES) { const d = now - q.t0; if (q.pale || d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
-      const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#061040' : '#e8fdff'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+      const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#0d2038' : F4; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
       const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null);
       const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null);
     }
@@ -922,13 +893,13 @@
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
     old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040); old(STRIKES, 1500); old(STRIKES.flash, 260);
     const thin = (q, draw) => (q.pale ? pale(g, .65, draw) : draw());
-    for (const q of STRIKES.flash) add(q.y + 220, () => (q.fire ? inWingColours(() => change(g, q, now)) : thin(q, () => change(g, q, now))));
+    for (const q of STRIKES.flash) add(q.y + 220, () => (q.fire ? change(g, q, now) : thin(q, () => change(g, q, now))));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
     old(BLOWS, 960);
     for (const q of BLOWS) add(q.y + (q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
-    for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? inWingColours(() => crescent(g, q, now)) : crescent(g, q, now)));
+    for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? crescent(g, q, now) : crescent(g, q, now)));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
   const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; };

@@ -45,3 +45,5 @@ Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took gr
 - `test_fruits.js compare` against main: every other fruit identical. `online` against main: two "did it hurt" flags differed (Leopard M1, Seiryu Z and X), the known unsteady ones.
 - Kit drawing time per frame in headless Chromium (no graphics card): C, the form and the healing fire under 6 ms. Z averages 4.8 ms but its dive peaks at 14 to 22 ms, over the 16.7 ms limit in the worst frames. X peaks at 10.5 ms.
 - Not tried by hand on a real computer.
+
+Colours and flames (Nick 2026-12-27 09:37Z): every move, the two healing auras and the great bird of Z now use the hybrid form's muted blues with yellow inside, its flame wings, coat, talons and cuts. Nothing is see-through any more (this replaces the pale X and C). Damage and timing unchanged. Draw time: Z 17.7 ms and X 16 ms in the worst frames, headless.

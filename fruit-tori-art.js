@@ -2,7 +2,8 @@
 'use strict';
 window.TORIART = (() => {
   const { sin, cos, round, min, max, floor, ceil, hypot, atan2, abs, PI } = Math;
-  const C = { ink: '#0b1240', deep: '#173f9e', blue: '#1f74d8', cyan: '#31bdf0', light: '#8fecff', white: '#f2feff', gold: '#ffc93a', goldL: '#ffee9a', goldD: '#b9741a', claw: '#2a1a22', horn: '#fff6d8' };
+  // one set of colours for every move: those of the hybrid form's fire (Nick). Muted blues, yellow inside
+  const C = { ink: '#1b4674', deep: '#1b4674', blue: '#2f6ea6', cyan: '#4d9ac2', light: '#8cc0d4', white: '#dcc682', gold: '#c9a44e', goldL: '#dcc682', goldD: '#a87c34', claw: '#2a1a22', horn: '#dcc682' };
   const lerp = (a, b, t) => a + (b - a) * t, mix = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
 
   // ---------- a sheet of cells of 2 x 2 ----------
