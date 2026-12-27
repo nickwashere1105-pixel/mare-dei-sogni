@@ -38,3 +38,10 @@ G fourth blow (Nick 20:55Z): no effects at all, not even a crack.
 G wings (Nick 22:39Z): about a fifth smaller, in the hover and in every blow.
 
 Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took grows back over 4 s; poison runs out twice as fast (same damage per second, so half in all); death clears what was still to heal; flasks are untouched. An aura of fire wraps the whole body while a wound closes (Nick 22:55Z: around the player, not on the floor), seen by friends through `pack` (second number). Filmed with real enemy blows: 4 x 18 taken, 10.8 healed; 8 s of poison ended after 4 s.
+
+## Checked before publishing (2026-12-27)
+
+- `tools/test_tori.js`: 53 passed, 0 failed, two players included (needs the npm package `peer`, `PEER_DIR=...`).
+- `test_fruits.js compare` against main: every other fruit identical. `online` against main: two "did it hurt" flags differed (Leopard M1, Seiryu Z and X), the known unsteady ones.
+- Kit drawing time per frame in headless Chromium (no graphics card): C, the form and the healing fire under 6 ms. Z averages 4.8 ms but its dive peaks at 14 to 22 ms, over the 16.7 ms limit in the worst frames. X peaks at 10.5 ms.
+- Not tried by hand on a real computer.
