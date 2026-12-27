@@ -22,8 +22,12 @@ window.SWORDS = (() => {
     shu1: { name: 'Daishinkan', m: 3.3, wu: .62, act: .1, rec: .52, stam: 36, stag: 90, knock: 170, cd: 10, dash: 90, range: 230, speed: 620, half: 30 },
     // Sanbyakurokuju Pound Ho: a full turn of the blade, and a spiral of pressed air that bores through everything
     shu2: { name: '360 Pound Phoenix', m: 4.2, wu: .72, act: .12, rec: .85, stam: 44, stag: 110, knock: 220, cd: 15, range: 290, speed: 400, half: 46, ahead: 150 },
+    // Enma, the blade that drinks your Haki. Hiryu Kaen: a leap, one cut from above, and whoever it opens goes up in flames
+    enma1: { name: 'Hiryu Kaen', m: 2.6, wu: .66, act: .1, rec: .5, stam: 40, stag: 85, knock: 150, cd: 11, dash: 130, radius: 52, burn: .4, burns: 3 },
+    // Sen Hachiju Pound Ho: three full turns, three cuts of fire one after another
+    enma2: { name: '1080 Pound Phoenix', m: 2.1, wu: .9, act: .34, rec: .7, stam: 52, stag: 60, knock: 120, cd: 20, range: 340, speed: 520, half: 34, waves: 3, fan: .2, every: .15, ahead: 140 },
   };
-  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'] };
+  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'], enma: ['enma1', 'enma2'] };
   const of = (id) => BY[id] || null;
   const idOf = (clip) => (clip && clip.startsWith('cast:') && MOVES[clip.slice(5)] ? clip.slice(5) : null);
 
@@ -35,6 +39,8 @@ window.SWORDS = (() => {
     kite2: [[0, {}], [.3, { r: [3, -4], ang: -86, l: [4, -3], lean: -1, crouch: 4, wide: 6 }], [.75, { r: [-2, -10], ang: -140, l: [0, -9], lean: -5, crouch: 0, wide: 6, hop: 6 }], [1, { r: [-4, -11], ang: -168, l: [-2, -10], lean: -7, wide: 7, hop: 9 }], [1.2, { r: [12, 7], ang: 40, l: [9, 6], lean: 10, crouch: 7, wide: 11 }], [2.3, { r: [11, 9], ang: 52, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
     shu1: [[0, {}], [.3, { r: [-5, 4], ang: 186, l: [0, 6], lean: 7, crouch: 4, wide: 9 }], [.68, { r: [-7, 3], ang: 192, l: [1, 5], lean: 10, crouch: 2, wide: 11 }], [.86, { r: [0, -10], ang: -125, l: [2, -9], lean: -4, wide: 7, hop: 9 }], [1, { r: [-4, -11], ang: -170, l: [-2, -10], lean: -8, wide: 7, hop: 10 }], [1.2, { r: [12, 7], ang: 36, l: [9, 6], lean: 11, crouch: 7, wide: 11 }], [2.35, { r: [11, 9], ang: 52, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
     shu2: [[0, {}], [.22, { r: [9, -1], ang: -30, l: [6, 2], lean: 2, crouch: 2, wide: 7 }], [.45, { r: [0, -9], ang: -120, l: [-1, -7], lean: -3, crouch: 3, wide: 8 }], [.68, { r: [-7, 1], ang: -210, l: [-4, 4], lean: -5, crouch: 5, wide: 9 }], [.9, { r: [-1, 9], ang: -290, l: [2, 8], lean: 1, crouch: 6, wide: 10 }], [1, { r: [-5, 3], ang: -205, l: [0, 5], lean: -6, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -362, l: [-7, 4], lean: 10, crouch: 4, wide: 11 }], [2.2, { r: [10, -3], ang: -420, l: [-6, 4], lean: 7, crouch: 3, wide: 9 }], [2.75, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
+    enma1: [[0, {}], [.2, { r: [-4, 7], ang: 172, l: [-3, 8], lean: 6, crouch: 7, wide: 9 }], [.55, { r: [-2, -9], ang: -125, l: [0, -8], lean: -2, wide: 6, hop: 30 }], [1, { r: [-5, -11], ang: -172, l: [-3, -10], lean: -8, wide: 6, hop: 36 }], [1.18, { r: [12, 8], ang: 52, l: [9, 7], lean: 11, crouch: 8, wide: 11, hop: 0 }], [2.35, { r: [11, 9], ang: 58, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
+    enma2: [[0, {}], [.14, { r: [9, -1], ang: -30, l: [5, 2], crouch: 3, wide: 8 }], [.34, { r: [-7, 2], ang: -360, l: [-3, 4], lean: -4, crouch: 4, wide: 9 }], [.6, { r: [8, -3], ang: -720, l: [4, 0], lean: 3, crouch: 5, wide: 10 }], [1, { r: [-8, 0], ang: -930, l: [2, 4], lean: -8, crouch: 7, wide: 11 }], [1.25, { r: [12, 1], ang: -1085, l: [-7, 4], lean: 11, crouch: 4, wide: 11 }], [1.55, { r: [0, -9], ang: -1210, l: [-4, 4], lean: -2, crouch: 4, wide: 10 }], [1.85, { r: [12, 5], ang: -1050, l: [-6, 5], lean: 10, crouch: 6, wide: 11 }], [2.4, { r: [8, -2], ang: -1125, l: [-5, 5], lean: 5, crouch: 3, wide: 8 }], [2.8, { r: [-3, 9], ang: -912, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -912, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
   };
   if (window.ANIMS) Object.assign(window.ANIMS.CASTS, CASTS);
 
@@ -51,7 +57,7 @@ window.SWORDS = (() => {
     return d;
   }
   const onPath = (S, e, half = MOVES.wado1.half) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), along = clamp(dx * c + dy * s, -4, S.d + 26); return hypot(dx - c * along, dy - s * along) < half + (e.r || 8); };
-  const FLYING = [], CUTS = []; // flying slashes and draw-cuts that will harm (the owner's only)
+  const FLYING = [], CUTS = [], FIRES = []; // flying slashes and draw-cuts that will harm (the owner's only)
 
   function split(W, x, y, a, far) { let d = 0; while (d < far) { const n = min(far, d + 6); if (!W.clear(x, y, x + cos(a) * n, y + sin(a) * n)) break; d = n; } return d; }
 
@@ -77,6 +83,22 @@ window.SWORDS = (() => {
       if (!mv.go && p.t >= .14) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
       const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .24)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
     }
+    if (mv.id === 'enma1') {
+      // up and across to where the cut will fall
+      if (!mv.go && p.t >= .14) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+      const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .14)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const x = p.x + cos(p.face) * 26, y = p.y + sin(p.face) * 18; let n = 0;
+      for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8)) { W.damage(e, { ...mv, type: 'skill' }, p.face); n++; FIRES.push({ p, e, mv: { ...mv, m: M.burn, stag: 0, knock: 0 }, left: M.burns, wait: .4 }); }
+      if (n) { W.freeze(.14); W.shake(10); }
+      return;
+    }
+    if (mv.id === 'enma2') {
+      // one cut for each turn of the blade
+      mv.sent = mv.sent || 0;
+      while (mv.sent < M.waves && p.t >= mv.wu + mv.sent * M.every) { const a = p.face + [0, -M.fan, M.fan][mv.sent++]; FLYING.push({ p, mv, x: p.x + cos(a) * 16, y: p.y + sin(a) * 12, a, left: M.range, hit: new Set() }); }
+      return;
+    }
     if (p.t >= mv.wu && !mv.loosed) { mv.loosed = 1; FLYING.push({ p, mv, x: p.x + cos(p.face) * 16, y: p.y + sin(p.face) * 12, a: p.face, left: M.range, hit: new Set() }); }
   }
   function harm(W, dt) {
@@ -85,6 +107,11 @@ window.SWORDS = (() => {
       if (C.p.state === 'dead') continue;
       let n = 0; for (const e of W.targets()) if (onPath(C, e)) { W.damage(e, { ...C.mv, type: 'skill' }, C.a); n++; }
       if (n) { W.freeze(.14); W.shake(8); }
+    }
+    for (let i = FIRES.length - 1; i >= 0; i--) {
+      const F = FIRES[i]; F.wait -= dt; if (F.wait > 0) continue; F.wait = .4;
+      if (F.p.state === 'dead' || F.e.alive === false || !W.targets().includes(F.e)) { FIRES.splice(i, 1); continue; }
+      W.damage(F.e, { ...F.mv, type: 'skill' }, 0); if (--F.left <= 0) FIRES.splice(i, 1);
     }
     for (let i = FLYING.length - 1; i >= 0; i--) {
       const F = FLYING[i], M = MOVES[F.mv.id], d = min(M.speed * dt, F.left), x = F.x + cos(F.a) * d, y = F.y + sin(F.a) * d;
@@ -99,7 +126,7 @@ window.SWORDS = (() => {
   // ================= what everybody sees and hears =================
   const FX = [], SEEN = new WeakMap();
   let place = null;
-  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380] };
+  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380], enma1: [90, 520], enma2: [50, 600] };
   function watch(W, q) {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
@@ -130,6 +157,17 @@ window.SWORDS = (() => {
       const x = q.x + cos(a) * 18, y = q.y + sin(a) * 12, d = split(W, x, y, a, M.range), far = d / M.speed;
       FX.push({ k: 'shu2', x, y, a, d, t: 0, far, dur: far + .9, ...seen });
       near(W, q, () => { W.noise(far + .2, .24, 1500); W.tone(300, .7, 'sawtooth', .1, -220); W.tone(52, .9, 'square', .15, -20); W.shake(11); W.later(far * .5, () => W.shake(8)); W.later(far + .08, () => { W.noise(.6, .3, 3000); W.tone(70, .7, 'sawtooth', .18, -40); W.shake(14); }); });
+    } else if (id === 'enma1') {
+      const x = q.x + cos(a) * 26, y = q.y + sin(a) * 18;
+      // whoever it opens burns: followed on every screen
+      const on = W.enemies().filter((n) => n.alive !== false && hypot(n.x - x, n.y - y) < M.radius + (n.r || 8));
+      FX.push({ k: 'enma1', x, y, a, on, t: 0, dur: 1.75, ...seen });
+      near(W, q, () => { W.noise(.7, .28, 700); W.tone(70, .7, 'sawtooth', .18, -35); W.noise(1.5, .12, 1500); W.shake(12); W.later(.15, () => W.noise(.8, .2, 2400)); });
+    } else if (id === 'enma2') {
+      const waves = [0, -M.fan, M.fan].map((turn, i) => { const b = a + turn, x = q.x + cos(b) * 16, y = q.y + sin(b) * 12, d = split(W, x, y, b, M.range); return { x, y, a: b, d, born: i * M.every, far: d / M.speed }; });
+      const end = waves[2].born + waves[2].far;
+      FX.push({ k: 'enma2', x: q.x, y: q.y, a, waves, end, t: 0, dur: end + .8, ...seen });
+      near(W, q, () => { for (const w of waves) W.later(w.born, () => { W.noise(.4, .26, 1900); W.tone(520 - w.born * 800, .35, 'sawtooth', .09, -360); W.tone(60, .35, 'square', .12, -25); W.shake(9); }); W.later(end + .06, () => { W.noise(.8, .3, 1100); W.tone(55, .8, 'sawtooth', .2, -30); W.shake(14); }); });
     } else {
       const far = M.range / M.speed;
       FX.push({ k: 'wado2', x: q.x + cos(a) * 16, y: q.y + sin(a) * 12, a, t: 0, far, dur: far + .72, seed: floor(q.x) % 97, ...seen });
@@ -140,7 +178,7 @@ window.SWORDS = (() => {
 
   function world(W, dt) {
     const P = W.player;
-    if (W.place().id !== place) { place = W.place().id; FX.length = FLYING.length = CUTS.length = 0; }
+    if (W.place().id !== place) { place = W.place().id; FX.length = FLYING.length = CUTS.length = FIRES.length = 0; }
     if (P.wcd) for (const k in P.wcd) P.wcd[k] = max(0, P.wcd[k] - dt);
     harm(W, dt);
     watch(W, P); for (const q of W.mates.values()) if (q.seen) watch(W, q);
@@ -508,6 +546,110 @@ window.SWORDS = (() => {
   });
   // black wisps standing off the blade as it is carried in
   function curse2(g, x, y, t, u) { for (let i = 0; i < 10; i++) { const k = (rnd(i + 915) + t * 2.4) % 1, px = x + (rnd(i + 916) - .5) * 24, py = y + 4 - k * 30; blade(g, px, py + 6, px, py - 10 - 20 * u * (1 - k), 5 * (1 - k) + 1, V.ink, V.edge, null); } }
+
+  // Enma's fire: black outline, deep and bright green, a pale heart
+  const E = { ink: '#02060e', dark: '#07404a', deep: '#0a8f98', hot: '#3ef5d0', pale: '#f0fffa' };
+  // a tongue of fire from (x, y) the way a: hard edges, barbs that jump from frame to frame, a needle point
+  function flame(g, x, y, a, len, w, t, seed, layers = 3) {
+    if (len < 4 || w < 1.5) return; const c = cos(a), s = sin(a), f = floor(t * 24) * 7 + seed;
+    const at = (u, v) => [x + c * len * u - s * v * w, y + s * len * u + c * v * w];
+    const tip = (rnd(f) - .5) * .8, j = (i) => (rnd(f + i) - .5) * .12;
+    const shape = (ku, kv) => [at(0, .12 * kv), at((.22 + j(1)) * ku, .55 * kv), at((.3 + j(2)) * ku, .24 * kv), at((.6 + j(3)) * ku, .48 * kv), at((.55 + j(4)) * ku, .12 * kv), at(ku, tip * kv), at((.42 + j(5)) * ku, -.16 * kv), at((.5 + j(6)) * ku, -.56 * kv), at((.18 + j(7)) * ku, -.3 * kv), at(.12 * ku, -.46 * kv), at(0, -.12 * kv)];
+    poly(g, shape(1, 1), E.deep, E.ink); if (layers > 1) poly(g, shape(.76, .6), E.hot); if (layers > 2 && w > 6) poly(g, shape(.5, .28), E.pale);
+  }
+  const haki = (g, x, y, r, f, n = 4) => { for (let i = 0; i < n; i++) crackle(g, x, y, x + (rnd(i + f) - .5) * r * 2, y + (rnd(i + f + 7) - .5) * r * 1.5, i * 13 + f, 2, '#7a2ab8'); };
+  Object.assign(DRAW, {
+    // the blade drinks: fire climbs it, dark Haki snaps round it, and the swordsman leaves the ground
+    enma1charge: {
+      dim: (e) => .68 * ramp(e.t, 0, MOVES.enma1.wu * .6),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.enma1.wu), up = 36 * sin(min(1, u * 1.1) * PI / 2) * ramp(u, .12, .4), x = q.x, y = q.y - HIP - up, f = floor(now / 45);
+        ring(g, q.x, q.y, 20 + 50 * u, 3 + 2 * u, E.hot, e.t * 6);
+        for (let i = 0; i < 12; i++) flame(g, q.x + (rnd(i + 1100) - .5) * 50, q.y + 4, -PI / 2 + (rnd(i + 1101) - .5) * .4, (16 + 40 * rnd(i + f + 1102)) * (1 - ramp(u, .3, .8)), 9, e.t, i);
+        for (let i = 0; i < 9; i++) flame(g, x + (rnd(i + 1110) - .5) * 14, y - 4, -PI / 2 + (rnd(i + 1111) - .5) * 1.5, (20 + 80 * rnd(i + 1112)) * u, 5 + 11 * u * rnd(i + 1113), e.t, i * 3);
+        // the trail of the leap
+        for (let i = 1; i < 7; i++) if (u > .2) flame(g, x - cos(q.face) * i * 7, y + 10 + i * 4, PI - (PI - q.face) - PI + .5 * (cos(q.face) < 0 ? -1 : 1), 20 + i * 5, 10 - i, e.t, i, 2);
+        haki(g, x, y - 16, 20 + 50 * u, f, 5);
+        if (u > .6) star(g, x, y - 26, 8 + 30 * ramp(u, .6, 1) * (f % 2 ? 1 : .75), E.pale, e.t * 6, E.dark);
+      },
+    },
+    // one cut from the sky to the ground; then everything it touched goes up
+    enma1: {
+      dim(e) { return .68 * (1 - ramp(e.t, 1.1, 1.6)); },
+      flash(e) { return .45 * (1 - ramp(e.t, 0, .14)); },
+      ground(g, e) {
+        const k = out(ramp(e.t, 0, .14)), fade = 1 - ramp(e.t, 1.2, e.dur);
+        for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + rnd(i + 1120) * .4, len = (40 + 40 * rnd(i + 1121)) * k; blade(g, e.x, e.y, e.x + cos(a) * len, e.y + sin(a) * len * .5, 9 * fade, E.ink, E.deep, null); }
+      },
+      over(g, e, now) {
+        const t = e.t, x = e.x, y = e.y, side = cos(e.a) < 0 ? -1 : 1, f = floor(now / 45);
+        // the cut itself: one tall burning edge from high above
+        if (t < .34) { const w = 1 - ramp(t, .08, .34); blade(g, x - side * 90, y - 190, x + side * 24, y + 14, 34 * w, E.deep, E.ink, E.pale); blade(g, x - side * 70, y - 165, x + side * 18, y + 6, 12 * w, E.hot, null, E.pale); crescent(g, x - side * 8, y - 40, side > 0 ? .5 : PI - .5, 40 + 50 * out(ramp(t, 0, .1)), 16 * w, E.pale, E.dark, 1.6, .7); ring(g, x, y, 16 + 130 * out(ramp(t, 0, .34)), 9 * (1 - ramp(t, .08, .34)), E.pale, t * 5); }
+        // the fire that comes out of it: a column where it fell, and one on everyone it opened
+        const q = t - .1;
+        if (q >= 0) {
+          const hubs = [[x, y, 1.35], ...(e.on || []).map((n) => [n.x, n.y, .9])], rise = out(ramp(q, 0, .18)), die = ramp(q, .95, 1.5);
+          hubs.forEach(([hx, hy, size], j) => {
+            const h = size * (120 - 40 * ramp(q, .25, .9)) * rise * (1 - die);
+            for (let i = 0; i < 11; i++) { const off = (i - 5) * 6 * size, lift = (1 - abs(i - 5) / 7) * (.65 + .5 * rnd(i + f + j * 17)); flame(g, hx + off, hy + 4 - abs(off) * .12, -PI / 2 + off / 130, h * lift, (17 - abs(i - 5)) * size * (1 - die), t, i + j * 5, i % 2 ? 3 : 2); }
+            for (let i = 0; i < 10; i++) { const k = (rnd(i + j * 31 + 1130) + q * 1.4) % 1; if (die < 1) cut(g, hx + (rnd(i + 1131) - .5) * 60 * size, hy - k * 150 * size, -PI / 2, 8 + 14 * (1 - k), 3 * (1 - die), i % 2 ? E.hot : E.pale, null, null); }
+          });
+          for (let i = 0; i < 16; i++) { const born = .06 * rnd(i + 1140), life = ramp(q, born, born + .26); if (q >= born && life < 1) cut(g, x + (rnd(i + 1141) - .5) * 80, y - 30 + (rnd(i + 1142) - .5) * 70, rnd(i + 1143) * PI, (60 + 180 * rnd(i + 1144)) * out(ramp(q, born, born + .05)), 8 * (1 - life), i % 3 ? E.pale : E.hot, i % 2 ? E.dark : null); }
+          shards(g, x, y - 10, q, 26, 1150, 240, .55, E.hot, E.ink);
+          if (q < .3) haki(g, x, y - 40, 110, f, 6);
+        }
+      },
+    },
+    // three turns: the fire is wound up round the swordsman
+    enma2charge: {
+      dim: (e) => .75 * ramp(e.t, 0, MOVES.enma2.wu * .6),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.enma2.wu), x = q.x, y = q.y - HIP, f = floor(now / 45), turns = 1 + floor(u * 2.999);
+        inward(g, x, y, e.t, u, 1160, 36, E.hot);
+        // one ring of fire more with every turn
+        for (let k = 0; k < turns; k++) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + e.t * (9 - k * 2) * (k % 2 ? -1 : 1), R = (24 + k * 20) * (.7 + .3 * u), px = x + cos(a) * R, py = q.y - 4 + sin(a) * R * .45; flame(g, px, py, a + PI / 2 * (k % 2 ? -1 : 1) - .35, 22 + 10 * k, 9 + 2 * k, e.t, i + k * 7, 2); }
+        for (let i = 0; i < 4; i++) { const b = e.t * (16 + i * 2) + i * 1.7; crescent(g, x, y, b, (16 + i * 9) * (.5 + .6 * u), 5 * u, i % 2 ? E.hot : E.pale, E.dark, 1.2, 1); }
+        haki(g, x, y - 6, 40 + 70 * u, f, 3 + turns);
+        if (u > .7) star(g, x, y - 8, 10 + 36 * ramp(u, .7, 1) * (f % 2 ? 1 : .75), E.pale, e.t * 8, E.dark);
+      },
+    },
+    // three cuts of fire, each on its own line, and when the last one dies all three paths go up
+    enma2: {
+      dim(e) { return .75 * (1 - ramp(e.t, e.end + .35, e.end + .75)); },
+      flash(e) { return max(...e.waves.map((w) => (e.t >= w.born ? .4 * (1 - ramp(e.t, w.born, w.born + .1)) : 0)), e.t >= e.end + .08 ? .6 * (1 - ramp(e.t, e.end + .08, e.end + .26)) : 0); },
+      ground(g, e) {
+        const fade = 1 - ramp(e.t, e.end + .4, e.dur);
+        for (const w of e.waves) { const gone = min(w.d, MOVES.enma2.speed * (e.t - w.born)); if (gone > 8) blade(g, w.x, w.y, w.x + cos(w.a) * gone, w.y + sin(w.a) * gone, 18 * fade, E.ink, E.deep, null); }
+      },
+      over(g, e, now) {
+        const f = floor(now / 45), t = e.t;
+        e.waves.forEach((w, j) => {
+          const age = t - w.born; if (age < 0) return; const M = MOVES.enma2, c = cos(w.a), s = sin(w.a), gone = min(w.d, M.speed * age), y = w.y - HIP, x = w.x + c * gone, hy = y + s * gone, die = ramp(age, w.far, w.far + .18);
+          if (age < .2) ring(g, w.x, w.y, 20 + 110 * out(ramp(age, 0, .2)), 8 * (1 - ramp(age, .05, .2)), E.pale, age * 6 + j);
+          // the fire burning on where it has passed
+          for (let i = 1; i * 26 < gone; i++) { const along = i * 26, since = age - along / M.speed, life = ramp(since, .05, .55); if (life >= 1) continue; const px = w.x + c * along, py = w.y + s * along; flame(g, px + (rnd(i + j * 9) - .5) * 12, py + 4, -PI / 2 + (rnd(i * 3 + j) - .5) * .7, (26 + 30 * rnd(i + j + 1170)) * (1 - life), 13 * (1 - life), t, i + j, 2); }
+          if (die >= 1) return;
+          const R = (52 + 26 * ramp(age, 0, .14)) * (1 + die * .5);
+          // flames dragged behind the edge
+          for (let i = 0; i < 13; i++) { const off = (i / 12 - .5) * R * 2, lead = sqrt(max(0, 1 - (off / R) ** 2)) * R * .55, len = min(gone, 30 + 90 * rnd(i + f + j * 5 + 1180)) * (1 - die); flame(g, x + c * (lead - 10) - s * off, hy + s * (lead - 10) + c * off, w.a + PI + off / R * .25, len, 15 * (1 - die) * (1 - abs(off) / R * .4), t, i + j * 11, i % 2 ? 3 : 2); }
+          // the edge: tall and thin, black behind, pale in front
+          crescent(g, x, hy, w.a, R * 1.2, 16 * (1 - die), E.dark, E.ink, 1.5, .62);
+          crescent(g, x + c * 2, hy + s * 2, w.a, R * 1.14, 10 * (1 - die), E.hot, null, 1.45, .62);
+          crescent(g, x + c * 4, hy + s * 4, w.a, R * 1.08, 4 * (1 - die), E.pale, null, 1.4, .62);
+          if (!die) { for (const side of [-1, 1]) crackle(g, x - s * side * R, hy + c * side * R, x - c * 55 - s * side * R * .6, hy - s * 55 + c * side * R * .6, f + side * 9 + j, 2, '#7a2ab8'); }
+        });
+        const q = t - e.end - .08; if (q < 0) return;
+        // all three paths go up at once
+        e.waves.forEach((w, j) => {
+          const c = cos(w.a), s = sin(w.a), rise = out(ramp(q, 0, .14)), die = ramp(q, .3, .68);
+          for (let i = 0; i < 7; i++) { const along = w.d * (.2 + .13 * i), px = w.x + c * along, py = w.y + s * along; flame(g, px, py + 4, -PI / 2 + (rnd(i + j * 7 + 1190) - .5) * .5, (70 + 90 * rnd(i + j + 1191)) * rise * (1 - die), 24 * (1 - die), t, i + j * 3); }
+          for (let i = 0; i < 12; i++) { const born = .12 * rnd(i + j * 41 + 1200), life = ramp(q, born, born + .28); if (q < born || life >= 1) continue; const along = w.d * (.3 + .75 * rnd(i + j + 1201)); cut(g, w.x + c * along, w.y - HIP + s * along + (rnd(i + 1202) - .5) * 40, rnd(i + j + 1203) * PI, (80 + 200 * rnd(i + 1204)) * out(ramp(q, born, born + .05)), (i % 5 ? 6 : 20) * (1 - life), i % 3 ? E.pale : E.hot, i % 2 ? E.dark : null); }
+          shards(g, w.x + c * w.d, w.y - HIP + s * w.d, q, 18, 1210 + j * 19, 280, .55, E.hot, E.ink);
+          ring(g, w.x + c * w.d, w.y + s * w.d, 20 + 130 * out(ramp(q, 0, .4)), 9 * (1 - ramp(q, .08, .4)), E.pale, q * 4 + j);
+        });
+      },
+    },
+  });
 
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
   function over(g, now, W) {
