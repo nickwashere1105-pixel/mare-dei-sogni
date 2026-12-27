@@ -1,6 +1,6 @@
 # Tori Tori no Mi, Model: Phoenix
 
-**Files:** `fruit-tori.js`. Number 20 in `fruits.js`. Unfinished: `off`, Test Chest only.
+**Files:** `fruit-tori.js`. Number 20 in `fruits.js`. Finished: drops in the normal game, as rare as the others.
 
 Asked by Nick 2026-12-26: Marco's fruit. Support and healing.
 
@@ -47,3 +47,5 @@ Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took gr
 - Not tried by hand on a real computer.
 
 Colours and flames (Nick 2026-12-27 09:37Z): every move, the two healing auras and the great bird of Z now use the hybrid form's muted blues with yellow inside, its flame wings, coat, talons and cuts. Nothing is see-through any more (this replaces the pale X and C). Damage and timing unchanged. Draw time: Z 17.7 ms and X 16 ms in the worst frames, headless.
+
+See-through (Nick 2026-12-27 10:03Z): all the fire is drawn at 0.7, each shape on one sheet so coats do not pile up solid. The pirate, the weapon and the impact frames stay solid. Drop in the normal game turned on 10:05Z (coordinator's pick, easy to change).

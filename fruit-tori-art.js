@@ -8,6 +8,7 @@ window.TORIART = (() => {
 
   // ---------- a sheet of cells of 2 x 2 ----------
   // at(x, y) turns the drawing's own coordinates into the island's: move, mirror and tilt it whole
+  const SEE = .7;
   function sheet(at = (x, y) => [x, y]) {
     const M = new Map(), key = (i, j) => (j + 8192) * 16384 + (i + 8192);
     function poly(pts, fill, edge) {
@@ -35,9 +36,11 @@ window.TORIART = (() => {
       poly(L.concat(R.reverse()), fill, edge);
     }
     const disc = (x, y, rx, ry, fill, edge, turn = 0) => { const P = []; for (let i = 0; i < 20; i++) { const b = i / 20 * PI * 2, u = cos(b) * rx, v = sin(b) * ry; P.push([x + u * cos(turn) - v * sin(turn), y + u * sin(turn) + v * cos(turn)]); } poly(P, fill, edge); };
-    function lay(g, outline = C.ink, mono = null, gap = null) { // mono: the whole shape in one colour (the frames of a great blow)
+    function lay(g, outline = C.ink, mono = null, gap = null, solid = false) { // mono: the whole shape in one colour (the frames of a great blow)
+      const was = g.globalAlpha; if (!solid && !mono) g.globalAlpha = was * SEE; // fire is a bit see-through (Nick)
       if (outline) { const O = new Set(); for (const k of M.keys()) for (const d of [1, -1, 16384, -16384]) if (!M.has(k + d)) O.add(k + d); g.fillStyle = outline; for (const k of O) g.fillRect((k % 16384 - 8192) * 2, (floor(k / 16384) - 8192) * 2, 2, 2); }
       let last = null; for (const [k, v] of M) { const c = mono ? (gap && v === C.deep ? gap : mono) : v; if (c !== last) g.fillStyle = last = c; g.fillRect((k % 16384 - 8192) * 2, (floor(k / 16384) - 8192) * 2, 2, 2); }
+      g.globalAlpha = was;
     }
     return { poly, band, disc, hair, lay };
   }
@@ -93,15 +96,15 @@ window.TORIART = (() => {
     for (let i = 5; i >= 0; i--) { const v = i / 5; licks.push([mix(W, H, v), lerp(hang - .15, -(hand - .1) + .06, v * v * o) + drag * (.35 + .65 * v), (22 + 17 * sin(min(1, v * .82 + .12) * PI)) * (.55 + .45 * o), 8]); }
     for (let i = 0; i < 5; i++) { const v = i / 4; licks.push([mix(U, W, v), hang + .24 - v * .3 + drag * .4, 15 + 8 * v, 7.6]); }
     for (let i = 0; i < 3; i++) licks.push([mix([0, 0], U, i / 2), hang + .5 - i * .12, 9 + i * 3, 7]);
-    const was = g.globalAlpha;
-    for (const [coat, len, wid, alpha] of [[FIRE[far ? 0 : 1], 1.12, 1.15, 1], [FIRE[far ? 1 : 2], .76, .76, 1], [GLOW[0], .52, .56, 1], [GLOW[far ? 0 : 1], .34, .34, 1]]) {
-      const S = sheet();
+    const was = g.globalAlpha, C1 = sheet(); // every coat on one sheet: stacked sheets would turn solid again
+    for (const [coat, len, wid] of [[FIRE[far ? 0 : 1], 1.12, 1.15], [FIRE[far ? 1 : 2], .76, .76], [GLOW[0], .52, .56], [GLOW[far ? 0 : 1], .34, .34]]) {
+      const S = C1;
       licks.forEach(([p, a, l, w], i) => { const b = at(p); tongue(S, b[0], b[1], ang(a), l * k * fan * len, w * k * wid, t, i + side * 3, coat); });
       // the top edge burns upward
       for (let i = 0; i < 6; i++) { const v = i / 5, p = v < .5 ? mix([0, 0], U, v * 2) : mix(U, W, v * 2 - 1), b = at(p); tongue(S, b[0], b[1], -PI / 2 - side * (.35 + .5 * v), (9 + 8 * sin(v * PI)) * k * len, 5 * k * wid, t * 1.3, i * 2 + 1, coat); }
       S.band([[0, 0], U, W, mix(W, H, .85)].map(at), [6 * k * wid, 5.4 * k * wid, 3.8 * k * wid, 1.5], coat);
-      g.globalAlpha = was * alpha; S.lay(g, len > 1 ? FIRE[0] : null);
     }
+    C1.lay(g, FIRE[0]);
     const S = sheet(); S.band([[0, 0], U, W].map(at), [2.4 * k, 2.2 * k, 1.2], GLOW[2]);
     for (let i = 0; i < 9; i++) { const v = (t * 1.6 + i * .37) % 1, p = at(mix(U, H, (i * .61) % 1)); if (v < .85) S.disc(p[0] - side * v * 6 + sin(t * 7 + i) * 3, p[1] + 8 - v * 30, 1.8 - v, 1.8 - v, i % 3 ? FIRE[2] : GLOW[1]); }
     S.lay(g, null); g.globalAlpha = was;

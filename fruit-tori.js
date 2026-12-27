@@ -108,6 +108,7 @@
   const F1 = '#1b4674', F2 = '#2f6ea6', F3 = '#4d9ac2', F4 = '#8cc0d4', G1 = '#a87c34', G2 = '#c9a44e', G3 = '#dcc682';
   const BLUE = { w: G3, a: F4, b: F3, c: F2, d: F1 }, GOLD = { l: G3, m: G2, d: G1 }, INK = '#10101c';
   // a sheet of cells of 2 x 2: paint into it, then it is laid down with a line round everything
+  const SEE = .7; // how solid the fire is (Nick: a bit see-through)
   function sheet() {
     const M = new Map(), key = (i, j) => (i + 4096) * 8192 + (j + 4096);
     const put = (i, j, c) => M.set(key(i, j), c);
@@ -117,14 +118,16 @@
     // a tapering stroke from one point to another
     const line = (x0, y0, x1, y1, r0, r1, c) => { const n = max(1, Math.ceil(hypot(x1 - x0, y1 - y0))); for (let s = 0; s <= n; s++) { const v = s / n; dot(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, r0 + (r1 - r0) * v, typeof c === 'function' ? c(v) : c); } };
     const lay = (g, edge) => {
+      const was = g.globalAlpha; g.globalAlpha = was * SEE;
       if (edge) { g.fillStyle = edge; for (const k of M.keys()) { const i = floor(k / 8192) - 4096, j = (k % 8192) - 4096; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!M.has(key(i + a, j + b))) g.fillRect((i + a) * 2, (j + b) * 2, 2, 2); } }
       for (const [k, c] of M) { g.fillStyle = c; g.fillRect((floor(k / 8192) - 4096) * 2, ((k % 8192) - 4096) * 2, 2, 2); }
+      g.globalAlpha = was;
     };
     return { dot, line, lay };
   }
   // fire, painted as on the form's wings: a blue coat with a dark rim, a lighter one in it, and yellow at the heart
   const COATS = [[F2, 1.15, 1, F1], [F3, .8, .66], [G1, .55, .42], [G2, .34, .24]];
-  function coats(g, paint) { const A = window.TORIART; for (const [col, len, wid, edge] of COATS) { const S = A.sheet(); paint(S, col, len, wid, A); S.lay(g, edge || null); } }
+  function coats(g, paint) { const A = window.TORIART; const S = A.sheet(); for (const [col, len, wid] of COATS) paint(S, col, len, wid, A); S.lay(g, F1); }
   // a leg in that fire, from the hip to the foot, with three or four tongues for talons
   function burning(g, pts, a, open, size, toes = [-.8, .8, 0]) {
     const t = performance.now() / 1000, [F, E] = [pts[pts.length - 1], pts[pts.length - 2]], back = atan2(E[1] - F[1], E[0] - F[0]);
@@ -239,7 +242,7 @@
     }
     const winged = change > .42;
     // the shoulder of the shirt goes on over the root of the wing: that is where the arm leaves the body
-    const sleeve = (W) => { if (own.hold) return; const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
+    const sleeve = (W) => { if (own.hold) return; const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null, null, null, true); };
     // the legs
     const struck = !own.calm && u >= 1.93 && u < 2.55, a = p.face, legs = () => {
       const S = A.sheet();
@@ -277,17 +280,17 @@
         if (sweep > 9) pale(g, .5, () => { const S = A.sheet(); S.band([was[0], was[1], E], [1, 3, 6], A.C.cyan, A.C.blue); S.band([was[0], was[1], E], [1, 1, 2], A.C.white); S.lay(g, null); });
         const S = A.sheet();
         S.band([H, K, E], [6, 5.2, 4.6], cloth[far ? 1 : 0], cloth[1]);
-        S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g);
+        S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g, A.C.ink, null, null, true);
         // in the form coat and talons are fire too: tongues that climb the leg, and three hooks of blue-white flame at the toe
         if (own.fire) {
           {
+            const G = A.sheet();
             for (const [col, len, wid] of [[A.FIRE[1], 1.15, 1], [A.FIRE[2], .8, .66], [A.GLOW[0], .55, .42], [A.GLOW[1], .34, .24]]) {
-              const G = A.sheet();
               G.band([[(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K, E], [5 * wid, 6 * wid, 6 * wid], col);
               for (let i = 0; i < 6; i++) { const v = i / 5, x = v < .4 ? H[0] + (K[0] - H[0]) * (.4 + v * 1.5) : K[0] + (E[0] - K[0]) * (v - .4) / .6, y = v < .4 ? H[1] + (K[1] - H[1]) * (.4 + v * 1.5) : K[1] + (E[1] - K[1]) * (v - .4) / .6; A.tongue(G, x + (i % 2 ? 2 : -2), y + 1, -PI / 2 + (i % 2 ? .45 : -.45) - .3 * out, (7 + 4 * v) * len, 4.4 * wid, t * 1.2, i + e * 5, col); }
               for (const n of [-1, 0, 1]) { const b = toe + n * .55; A.tongue(G, E[0], E[1], b, 9 * len, 3.6 * wid, t, n + e * 3 + 9, col); }
-              G.lay(g, col === A.FIRE[1] ? A.FIRE[0] : null);
             }
+            G.lay(g, A.FIRE[0]);
           }
           continue;
         }
@@ -314,11 +317,12 @@
       for (const { W, q, elbow, wrist } of J) {
         if (side && W.far && !back) continue;
         {
+          const F = A.sheet();
           for (const [col, len, wid] of [[A.FIRE[1], 1.1, 1.15], [A.FIRE[2], .78, .8], [A.GLOW[0], .55, .55], [A.GLOW[1], .34, .34]]) {
-            const F = A.sheet(); F.band([q, elbow, wrist], [9 * wid, 7 * wid, 2.6 * wid], col);
+            F.band([q, elbow, wrist], [9 * wid, 7 * wid, 2.6 * wid], col);
             for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.tongue(F, x, y, PI / 2 - W.dir * (.3 + .6 * v), (9 + 6 * sin(v * PI)) * len, 5.4 * wid, t, i + W.dir * 7, col); if (i % 2) A.tongue(F, x, y - 2, -PI / 2 - W.dir * .7, 9 * len, 4 * wid, t * 1.3, i, col); }
-            F.lay(g, col === A.FIRE[1] ? A.FIRE[0] : null);
           }
+          F.lay(g, A.FIRE[0]);
         }
       }
       // his face stays clear of his own fire
@@ -756,9 +760,9 @@
       for (let k = 0; k < 4 && r0 + k < HALF.length; k++) put(round(at + sin((r0 + k) * .5 - t * 8) * .7), r0 + k, k < 2 ? .6 : .48);
     }
     const dot = (c, r, col) => { g.fillStyle = col; g.fillRect((x + c) * 2, (y - r - 1) * 2, 2, 2); };
+    const was = g.globalAlpha; g.globalAlpha = was * SEE;
     for (const { c, r } of F.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!F.has((c + a) * 100 + r + b) && r + b >= -1) dot(c + a, r + b, F1);
-    const was = g.globalAlpha;
-    for (const { c, r, v } of F.values()) { g.globalAlpha = was * (v < .01 ? .36 : 1); dot(c, r, v > .55 ? G3 : v > .4 ? G2 : v > .3 ? F4 : v > .13 ? F3 : v > .01 ? F2 : F4); }
+    for (const { c, r, v } of F.values()) { g.globalAlpha = was * SEE * (v < .01 ? .36 : 1); dot(c, r, v > .55 ? G3 : v > .4 ? G2 : v > .3 ? F4 : v > .13 ? F3 : v > .01 ? F2 : F4); }
     g.globalAlpha = was;
   }
   // him in the form, standing, gliding or striking. The wings never stop: slow beats at rest, fast ones on the move
@@ -822,20 +826,22 @@
   }
   // a shockwave: a broken ring that runs out and thins
   function ring(g, x, y, r, w, squash) {
-    if (w < .6) return; const A = window.TORIART; for (const [col, k] of [[F2, 1], [F3, .6], [F4, .25]]) { const S = A.sheet(); for (let q = 0; q < 6; q++) { const pts = []; for (let i = 0; i <= 6; i++) { const b = q / 6 * PI * 2 + i / 6 * .85; pts.push([x + cos(b) * r, y + sin(b) * r * squash]); } S.band(pts, [1, w * k * .7, w * k, w * k, w * k, w * k * .7, 1], col); } S.lay(g, null); }
+    if (w < .6) return; const A = window.TORIART; const S = A.sheet(); for (const [col, k] of [[F2, 1], [F3, .6], [F4, .25]]) { for (let q = 0; q < 6; q++) { const pts = []; for (let i = 0; i <= 6; i++) { const b = q / 6 * PI * 2 + i / 6 * .85; pts.push([x + cos(b) * r, y + sin(b) * r * squash]); } S.band(pts, [1, w * k * .7, w * k, w * k, w * k, w * k * .7, 1], col); } } S.lay(g, null);
   }
   // the fire a blow leaves: a crescent with a white-hot heart, two thinner ones chasing it, tongues peeling off, sparks and a star where it ends
   function crescentFire(g, q, now, k, r, wide, path, f) {
     const A = window.TORIART, t = now / 1000, head = ease(k * 2.6), tail = clamp(k * 1.7 - .55, 0, 1), thin = 1 - k * k * .75;
-    const arc = (v0, v1, off, w, col, edge, licks) => {
-      if (v1 - v0 < .03 || w * thin < .6) return; const S = A.sheet(), pts = [], ws = [];
+    const arc = (S, v0, v1, off, w, col, edge, licks) => {
+      if (v1 - v0 < .03 || w * thin < .6) return; const pts = [], ws = [];
       for (let i = 0; i <= 18; i++) { const u = i / 18, [x, y, b] = path(v0 + (v1 - v0) * u), px = x + cos(b) * off, py = y + sin(b) * off * .65; pts.push([px, py]); ws.push(max(.5, w * thin * sin(PI * clamp(u * .8 + .1, 0, 1)) ** 1.3 * (.55 + .65 * u)));
         if (licks && i % 2 === 0 && i > 1) A.tongue(S, px, py, b - f * (.75 + .3 * rnd(i)), w * (.9 + rnd(i + q.n)) * thin, w * .42 * thin, t, i + q.n * 11, col, edge); }
-      S.band(pts, ws, col, edge); S.lay(g, edge);
+      S.band(pts, ws, col, edge);
     };
     const mid = path(tail + (head - tail) * .7); glow(g, mid[0], mid[1], r * 1.15, r * .8, F2, .5 * thin);
-    arc(max(0, tail - .12), head - .18, wide * .95, wide * .3, F2, null); arc(max(0, tail - .2), head - .3, -wide * .9, wide * .24, F3, null);
-    for (const [col, w, edge] of [[F2, 1.25, F1], [F3, .9, null], [G1, .52, null], [G2, .36, null], [G3, .14, null]]) arc(tail, head, 0, wide * w, col, edge, w > .7);
+    const S = A.sheet();
+    arc(S, max(0, tail - .12), head - .18, wide * .95, wide * .3, F2, null); arc(S, max(0, tail - .2), head - .3, -wide * .9, wide * .24, F3, null);
+    for (const [col, w, edge] of [[F2, 1.25, F1], [F3, .9, null], [G1, .52, null], [G2, .36, null], [G3, .14, null]]) arc(S, tail, head, 0, wide * w, col, edge, w > .7);
+    S.lay(g, F1);
     const [hx, hy] = path(head); if (k > .12 && k < .55) star(g, hx, hy, wide * 1.35 * sin((k - .12) / .43 * PI), t * 6);
     const [ex, ey] = path(.6); embers(g, ex, ey, k, 14 + q.n * 3, q.n * 31 + floor(q.t0) % 97, r * .9);
   }
@@ -880,8 +886,8 @@
   function over(g, now, W) {
     for (const q of STRIKES) { const d = now - q.t0; if (q.pale || d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
       const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#0d2038' : F4; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
-      const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null);
-      const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null);
+      const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null, null, null, true);
+      const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null, null, null, true);
     }
   }
   function things(add, g, now, W) {
@@ -907,7 +913,7 @@
   K.add({
     id: 'tori',
     fruit: {
-      name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support', off: true,
+      name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support',
       moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 }),
         K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } }),
         K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 })],
