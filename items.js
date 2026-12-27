@@ -38,6 +38,7 @@ window.ITEMS = (() => {
     // the old weapons are gone: the new ones are written here (W above), and their two signature moves in swords.js
     W('wado', 'Wado Ichimonji', 'katana', 'katana', 'Sword', 142, 'Fast', 17, 3.8, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords. White scabbard, white hilt, a straight and honest edge. Zoro carries it for a promise.', { skill: { name: 'Shishi Sonson' }, skill2: '36 Pound Phoenix' }),
     W('kitetsu', 'Sandai Kitetsu', 'katana', 'katana', 'Sword', 130, 'Fast', 17, 3.9, { str: 'B', dex: 'B', tec: 'B' }, 'epic', 'The third Kitetsu, a cursed blade with a wild wave along its edge. It bought Zoro\'s trust by failing to take his arm.', { skill: { name: 'Yakkodori' }, skill2: 'Baki' }),
+    W('shusui', 'Shusui', 'katana', 'katana', 'Sword', 150, 'Fast', 20, 5.2, { str: 'B', dex: 'C', tec: 'B' }, 'legendary', 'A black blade, one of the 21 Great Grade swords. The samurai Ryuma wielded it, and it is heavy in the hand.', { skill: { name: 'Daishinkan' }, skill2: '360 Pound Phoenix' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------

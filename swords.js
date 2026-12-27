@@ -18,8 +18,12 @@ window.SWORDS = (() => {
     kite1: { name: 'Yakkodori', m: 2.1, wu: .28, act: .08, rec: .34, stam: 26, stag: 40, knock: 110, cd: 6, range: 310, speed: 780, half: 22 },
     // Baki: from overhead, one cut straight down that splits the ground
     kite2: { name: 'Baki', m: 3.5, wu: .56, act: .1, rec: .52, stam: 36, stag: 95, knock: 150, cd: 11, range: 160, half: 26 },
+    // Shusui, the black blade. Daishinkan: a run, a two-handed blow from overhead, and the shock runs on through the floor
+    shu1: { name: 'Daishinkan', m: 3.3, wu: .62, act: .1, rec: .52, stam: 36, stag: 90, knock: 170, cd: 10, dash: 90, range: 230, speed: 620, half: 30 },
+    // Sanbyakurokuju Pound Ho: a full turn of the blade, and a spiral of pressed air that bores through everything
+    shu2: { name: '360 Pound Phoenix', m: 4.2, wu: .72, act: .12, rec: .85, stam: 44, stag: 110, knock: 220, cd: 15, range: 290, speed: 400, half: 46, ahead: 150 },
   };
-  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'] };
+  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'] };
   const of = (id) => BY[id] || null;
   const idOf = (clip) => (clip && clip.startsWith('cast:') && MOVES[clip.slice(5)] ? clip.slice(5) : null);
 
@@ -29,13 +33,15 @@ window.SWORDS = (() => {
     wado2: [[0, {}], [.4, { r: [-5, 2], ang: 196, l: [-2, 4], lean: -3, crouch: 3, wide: 6 }], [1, { r: [-7, -1], ang: 222, l: [2, 3], lean: -6, crouch: 5, wide: 8 }], [1.3, { r: [5, 3], ang: 60, l: [-4, 5], lean: 3, crouch: 4, wide: 9 }], [1.7, { r: [12, 1], ang: -12, l: [-6, 5], lean: 8, crouch: 3, wide: 9 }], [2.2, { r: [8, -5], ang: -82, l: [-5, 5], lean: 4, crouch: 2, wide: 7 }], [2.6, { r: [8, -3], ang: -70, l: [-3, 6], lean: 2, crouch: 1, wide: 5 }], [3, {}]],
     kite1: [[0, {}], [.5, { r: [-5, 5], ang: 182, l: [-2, 6], lean: -3, crouch: 4, wide: 7 }], [1, { r: [-8, 4], ang: 204, l: [2, 4], lean: -5, crouch: 6, wide: 9 }], [1.25, { r: [12, 4], ang: -4, l: [-7, 4], lean: 9, crouch: 5, wide: 10 }], [2, { r: [10, -2], ang: -66, l: [-6, 5], lean: 6, crouch: 3, wide: 9 }], [2.5, { r: [8, -1], ang: -52, l: [-4, 6], lean: 3, crouch: 2, wide: 6 }], [3, {}]],
     kite2: [[0, {}], [.3, { r: [3, -4], ang: -86, l: [4, -3], lean: -1, crouch: 4, wide: 6 }], [.75, { r: [-2, -10], ang: -140, l: [0, -9], lean: -5, crouch: 0, wide: 6, hop: 6 }], [1, { r: [-4, -11], ang: -168, l: [-2, -10], lean: -7, wide: 7, hop: 9 }], [1.2, { r: [12, 7], ang: 40, l: [9, 6], lean: 10, crouch: 7, wide: 11 }], [2.3, { r: [11, 9], ang: 52, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
+    shu1: [[0, {}], [.3, { r: [-5, 4], ang: 186, l: [0, 6], lean: 7, crouch: 4, wide: 9 }], [.68, { r: [-7, 3], ang: 192, l: [1, 5], lean: 10, crouch: 2, wide: 11 }], [.86, { r: [0, -10], ang: -125, l: [2, -9], lean: -4, wide: 7, hop: 9 }], [1, { r: [-4, -11], ang: -170, l: [-2, -10], lean: -8, wide: 7, hop: 10 }], [1.2, { r: [12, 7], ang: 36, l: [9, 6], lean: 11, crouch: 7, wide: 11 }], [2.35, { r: [11, 9], ang: 52, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
+    shu2: [[0, {}], [.22, { r: [9, -1], ang: -30, l: [6, 2], lean: 2, crouch: 2, wide: 7 }], [.45, { r: [0, -9], ang: -120, l: [-1, -7], lean: -3, crouch: 3, wide: 8 }], [.68, { r: [-7, 1], ang: -210, l: [-4, 4], lean: -5, crouch: 5, wide: 9 }], [.9, { r: [-1, 9], ang: -290, l: [2, 8], lean: 1, crouch: 6, wide: 10 }], [1, { r: [-5, 3], ang: -205, l: [0, 5], lean: -6, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -362, l: [-7, 4], lean: 10, crouch: 4, wide: 11 }], [2.2, { r: [10, -3], ang: -420, l: [-6, 4], lean: 7, crouch: 3, wide: 9 }], [2.75, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
   };
   if (window.ANIMS) Object.assign(window.ANIMS.CASTS, CASTS);
 
   // may it start? a text says why not
   const veto = (p, id) => { const left = (p.wcd && p.wcd[id]) || 0; return left > 0 ? `${MOVES[id].name}: ${ceil(left)}s` : null; };
   // what game.js needs to start it
-  const move = (p, id) => { const M = MOVES[id]; return { m: M.m, wu: M.wu, act: M.act, rec: M.rec, stam: M.stam, stag: M.stag, knock: M.knock, lunge: 0, parts: 'sword', id, atk: p.wb.atk }; };
+  const move = (p, id) => { const M = MOVES[id]; return { m: M.m, wu: M.wu, act: M.act, rec: M.rec, stam: M.stam, stag: M.stag, knock: M.knock, lunge: 0, parts: 'sword', id, atk: p.wb.atk, ...(M.ahead ? { ahead: M.ahead } : {}) }; };
   const used = (p, id) => { (p.wcd || (p.wcd = {}))[id] = MOVES[id].cd; };
 
   // how far the draw-cut carries: up to the first wall or thing that stands
@@ -66,6 +72,11 @@ window.SWORDS = (() => {
       if (n) { W.freeze(.16); W.shake(10); }
       return;
     }
+    if (mv.id === 'shu1') {
+      // the run in, blade held out behind
+      if (!mv.go && p.t >= .14) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+      const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .24)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
+    }
     if (p.t >= mv.wu && !mv.loosed) { mv.loosed = 1; FLYING.push({ p, mv, x: p.x + cos(p.face) * 16, y: p.y + sin(p.face) * 12, a: p.face, left: M.range, hit: new Set() }); }
   }
   function harm(W, dt) {
@@ -88,7 +99,7 @@ window.SWORDS = (() => {
   // ================= what everybody sees and hears =================
   const FX = [], SEEN = new WeakMap();
   let place = null;
-  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330] };
+  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380] };
   function watch(W, q) {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
@@ -111,6 +122,14 @@ window.SWORDS = (() => {
     } else if (id === 'kite2') {
       FX.push({ k: 'kite2', x: q.x, y: q.y, a, d: split(W, q.x, q.y, a, M.range), t: 0, dur: 1.15, ...seen });
       near(W, q, () => { W.tone(55, .8, 'sawtooth', .18, -30); W.noise(.3, .3, 1800); W.noise(.8, .2, 320); W.shake(12); W.later(.24, () => { W.noise(.45, .22, 3800); W.tone(95, .45, 'square', .12, -55); W.shake(8); }); });
+    } else if (id === 'shu1') {
+      const x = q.x + cos(a) * 16, y = q.y + sin(a) * 10, d = split(W, x, y, a, M.range);
+      FX.push({ k: 'shu1', x, y, a, d, t: 0, far: d / M.speed, dur: d / M.speed + .8, ...seen });
+      near(W, q, () => { W.tone(48, .9, 'sawtooth', .2, -26); W.noise(.9, .28, 260); W.noise(.3, .25, 2600); W.shake(13); W.later(.18, () => { W.noise(.6, .2, 600); W.shake(9); }); });
+    } else if (id === 'shu2') {
+      const x = q.x + cos(a) * 18, y = q.y + sin(a) * 12, d = split(W, x, y, a, M.range), far = d / M.speed;
+      FX.push({ k: 'shu2', x, y, a, d, t: 0, far, dur: far + .9, ...seen });
+      near(W, q, () => { W.noise(far + .2, .24, 1500); W.tone(300, .7, 'sawtooth', .1, -220); W.tone(52, .9, 'square', .15, -20); W.shake(11); W.later(far * .5, () => W.shake(8)); W.later(far + .08, () => { W.noise(.6, .3, 3000); W.tone(70, .7, 'sawtooth', .18, -40); W.shake(14); }); });
     } else {
       const far = M.range / M.speed;
       FX.push({ k: 'wado2', x: q.x + cos(a) * 16, y: q.y + sin(a) * 12, a, t: 0, far, dur: far + .72, seed: floor(q.x) % 97, ...seen });
@@ -384,6 +403,119 @@ window.SWORDS = (() => {
       },
     },
   });
+
+  // the black blade: black steel with a violet edge and a white spark in it
+  const V = { ink: '#07030f', edge: '#b46cff', deep: '#4a1c82', pale: '#e6ccff', white: '#ffffff' };
+  // a black cut: violet rim, black body, a thread of white
+  const dark = (g, x0, y0, x1, y1, w, core = V.white) => blade(g, x0, y0, x1, y1, w, V.ink, V.edge, w > 7 ? core : null);
+  const darkCut = (g, x, y, a, len, w, core) => dark(g, x - cos(a) * len / 2, y - sin(a) * len / 2, x + cos(a) * len / 2, y + sin(a) * len / 2, w, core);
+  function slab(g, px, py, z, r, i) { poly(g, [0, 1, 2, 3].map((j) => [px + cos(r + j * PI / 2) * z * (j % 2 ? .7 : 1.3), py + sin(r + j * PI / 2) * z * (j % 2 ? .7 : 1)]), i % 3 ? '#6e5c50' : '#a8927a', V.ink, 2); }
+  Object.assign(DRAW, {
+    // the run: the light drains, black wind tears off the blade
+    shu1charge: {
+      dim: (e) => .62 * ramp(e.t, 0, MOVES.shu1.wu * .6),
+      over(g, e, now) {
+        const q = e.q, c = cos(q.face), s = sin(q.face), u = ramp(e.t, 0, MOVES.shu1.wu), x = q.x, y = q.y - HIP, run = ramp(e.t, .14, .24) * (1 - ramp(e.t, .46, .56)), f = floor(now / 40);
+        for (let i = 0; i < 22; i++) { const off = (rnd(i + 900) - .5) * 54, len = (40 + 130 * rnd(i + f + 901)) * run; if (len > 8) blade(g, x - c * (18 + len) - s * off, y - s * (18 + len) + c * off, x - c * 10 - s * off * .7, y - s * 10 + c * off * .7, 2 + 6 * rnd(i + 902), i % 3 ? V.ink : V.pale, i % 3 ? V.edge : null, null); }
+        if (e.t > .42) { const k = ramp(e.t, .42, MOVES.shu1.wu); inward(g, x, y - 30, e.t, k, 910, 26, V.edge); ring(g, q.x, q.y, 64 - 40 * k, 3 + 2 * k, V.edge, e.t * 6); dark(g, x, y - 16, x - c * 6, y - 40 - 130 * k, 12 * k * (f % 2 ? 1 : .8)); for (let i = 0; i < 4; i++) crackle(g, x, y - 26, x + (rnd(i + f) - .5) * 80, y - 26 - 80 * rnd(i + f + 3) * k, i * 5 + f, 2, V.edge); if (k > .5) star(g, x, y - 30 - 10 * k, 8 + 30 * ramp(k, .5, 1), V.white, e.t * 6, V.deep); }
+        else curse2(g, q.x - c * 16, q.y - 8, e.t, u);
+      },
+    },
+    // the blow lands and the shock goes on: black blades bursting out of the floor one after another, far ahead
+    shu1: {
+      dim(e) { return .66 * (1 - ramp(e.t, e.far + .35, e.far + .75)); },
+      flash(e) { return e.t >= .07 ? .8 * (1 - ramp(e.t, .07, .2)) : 0; },
+      ground(g, e) {
+        const c = cos(e.a), s = sin(e.a), gone = min(e.d, MOVES.shu1.speed * e.t), fade = 1 - ramp(e.t, e.far + .4, e.dur); if (gone < 8) return;
+        blade(g, e.x - c * 8, e.y - s * 8, e.x + c * gone, e.y + s * gone, 34 * fade, V.ink, V.edge, null);
+        for (let i = 1; i * 22 < gone; i++) for (const side of [-1, 1]) { const px = e.x + c * i * 22, py = e.y + s * i * 22, len = (22 + 30 * rnd(i * 3 + side + 920)) * fade; blade(g, px, py, px + c * len * .5 - s * side * len, py + s * len * .5 + c * side * len * .55, 8 * fade, V.ink, V.edge, null); }
+      },
+      over(g, e, now) {
+        const M = MOVES.shu1, c = cos(e.a), s = sin(e.a), t = e.t, gone = min(e.d, M.speed * t), bx = e.x, by = e.y - HIP;
+        if (t < .07 && !e.calm) {
+          // white world, black blade
+          g.fillStyle = V.pale; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900);
+          dark(g, bx - c * 40, by - 430, bx + c * 70, by + 200, 66);
+          for (let i = 0; i < 14; i++) darkCut(g, bx + c * 80 + (rnd(i + 930) - .5) * 340, by + (rnd(i + 931) - .5) * 150, e.a + (rnd(i + 932) - .5) * 1.3, 180 + 420 * rnd(i + 933), 3 + 9 * rnd(i + 934));
+          return;
+        }
+        // the swing itself, and the ring of the blow
+        if (t < .28) { const k = out(ramp(t, 0, .09)); crescent(g, bx + c * 14, by - 18, e.a + .55 * (c < 0 ? -1 : 1), 60 + 70 * k, 24 * (1 - ramp(t, .05, .28)), V.ink, V.edge, 1.7, .72); ring(g, e.x, e.y, 20 + 150 * out(ramp(t, 0, .28)), 9 * (1 - ramp(t, .05, .28)), V.pale, t * 5); }
+        // the shock: walls of black edges rising where it has got to, taller the farther it runs
+        for (let i = 0; i * 26 < e.d; i++) {
+          const along = 10 + i * 26; if (along > gone) break; const age = t - along / M.speed, life = ramp(age, .02, .42); if (life >= 1) continue;
+          const px = e.x + c * along, py = e.y + s * along, h = (55 + 95 * along / e.d) * (.6 + .8 * rnd(i + 940)) * out(ramp(age, 0, .06));
+          // never two alike: each burst leans its own way, and they cross one another
+          for (let j = 0; j < 4; j++) { const r = rnd(i * 7 + j + 941), lean = (r - .5) * 1.7 + (j % 2 ? .25 : -.25) * (i % 2 ? 1 : -1), hh = h * (j ? .4 + .5 * rnd(i + j * 13) : 1.1), w = (j ? 8 + 6 * r : 24) * (1 - life), ox = (rnd(i + j + 948) - .5) * 26; dark(g, px + ox - sin(lean) * 8, py + 8, px + ox + sin(lean) * hh, py - cos(lean) * hh, w, j % 2 ? V.pale : V.white); }
+          if (age < .12) star(g, px, py - 4, 10 + 140 * age, V.white, i, V.deep);
+          for (let j = 0; j < 3; j++) { if (age > .4) break; const side = j % 2 ? 1 : -1, off = side * (8 + 100 * age * (.4 + rnd(i + j + 942))); slab(g, px - s * off, py + c * off * .6 - (150 + 80 * rnd(i * j + 943)) * age + 380 * age * age, (4 + 7 * rnd(i + j + 944)) * (1 - age / .4), age * 9 + j, i + j); }
+        }
+        // where it dies out, it all lets go
+        const q = t - e.far - .1;
+        if (q >= 0) {
+          const ex = e.x + c * e.d, ey = e.y + s * e.d - HIP;
+          for (let i = 0; i < 24; i++) { const born = .1 * rnd(i + 950), life = ramp(q, born, born + .3); if (q < born || life >= 1) continue; darkCut(g, ex - c * e.d * .4 * rnd(i + 951), ey - s * e.d * .4 * rnd(i + 951) + (rnd(i + 952) - .5) * 60, rnd(i + 953) * PI, (80 + 220 * rnd(i + 954)) * out(ramp(q, born, born + .05)), (i % 6 ? 6 : 20) * (1 - life)); }
+          shards(g, ex, ey, q, 24, 960, 260, .5, V.edge, V.ink);
+        }
+      },
+    },
+    // the full turn: the air is dragged round and round the black blade
+    shu2charge: {
+      dim: (e) => .72 * ramp(e.t, 0, MOVES.shu2.wu * .7),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.shu2.wu), x = q.x, y = q.y - HIP - 4, f = floor(now / 40);
+        inward(g, x, y, e.t, u, 970, 40, V.edge); inward(g, x, y, e.t + .4, u, 975, 18, V.pale);
+        // the circle the blade draws, drawn again and again, wider each turn
+        for (let i = 0; i < 7; i++) { const b = e.t * (13 + i * 1.3) + i * 1.9, r = (14 + i * 9) * (.35 + .8 * u); crescent(g, x, y + 4, b, r, (3 + 9 * u) * (1 - i / 9), i % 2 ? V.ink : V.deep, V.edge, 1.25, 1); }
+        ring(g, q.x, q.y, 34 + 70 * u, 4 + 3 * u, V.edge, e.t * 8); ring(g, q.x, q.y, 130 - 80 * u, 2, V.pale, -e.t * 5);
+        for (let i = 0; i < 22; i++) { const k = (rnd(i + 980) + e.t * 1.5) % 1, a = rnd(i + 981) * TAU + e.t * 7, R = 26 + 56 * rnd(i + 982); slab(g, q.x + cos(a) * R, q.y + sin(a) * R * .45 - k * 70 * u, (2 + 5 * rnd(i + 983)) * u * (1 - k * .6), a, i); }
+        if (u > .5) { for (let i = 0; i < 5; i++) crackle(g, x, y, x + (rnd(i + f) - .5) * 190 * u, y + (rnd(i + f + 7) - .5) * 130 * u, i * 11 + f, 2, V.edge); star(g, x, y, 10 + 34 * ramp(u, .5, 1) * (f % 2 ? 1 : .75), V.white, e.t * 7, V.deep); }
+      },
+    },
+    // three hundred and sixty pounds: a drill of spiralling edges, rings of cut air round it, the floor ploughed under it, and a burst where it ends
+    shu2: {
+      dim(e) { return .7 * (1 - ramp(e.t, e.far + .4, e.far + .85)); },
+      flash(e) { return max(.85 * (1 - ramp(e.t, 0, .12)), e.t >= e.far + .14 ? .9 * (1 - ramp(e.t, e.far + .14, e.far + .32)) : 0); },
+      ground(g, e) {
+        const c = cos(e.a), s = sin(e.a), gone = min(e.d, MOVES.shu2.speed * e.t), fade = 1 - ramp(e.t, e.far + .45, e.dur); if (gone < 10) return;
+        blade(g, e.x - c * 6, e.y - s * 6, e.x + c * gone, e.y + s * gone, 44 * fade, V.ink, V.deep, null);
+        for (const side of [-1, 1]) blade(g, e.x - s * side * 26, e.y + c * side * 16, e.x + c * gone - s * side * 34, e.y + s * gone + c * side * 20, 8 * fade, V.ink, V.edge, null);
+      },
+      over(g, e, now) {
+        const M = MOVES.shu2, c = cos(e.a), s = sin(e.a), t = min(e.t, e.far), gone = min(e.d, M.speed * t), y = e.y - HIP, x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .14), f = floor(now / 40);
+        const at = (along, off) => [x - c * along - s * off, hy - s * along + c * off];
+        if (e.t < .3) ring(g, e.x - c * 14, e.y, 24 + 150 * out(ramp(e.t, 0, .3)), 10 * (1 - ramp(e.t, .06, .3)), V.pale, e.t * 6);
+        if (die < 1) {
+          const R = 56 * out(ramp(t, 0, .16)) * (1 + die * .6), len = min(gone, 170), turn = e.t * 26;
+          // rings round the drill: thin ovals, one behind the other, turning
+          for (let i = 5; i >= 0; i--) { const along = i * len / 6, r = R * (1 - i * .09) * (1 + .08 * sin(turn + i)); g.lineWidth = 7 * (1 - die) * (1 - i / 9); g.strokeStyle = V.ink; g.beginPath(); g.ellipse(...at(along, 0), r * .26, r, e.a, turn * .5 + i, turn * .5 + i + 4.4); g.stroke(); g.lineWidth = 3 * (1 - die) * (1 - i / 9); g.strokeStyle = i % 2 ? V.edge : V.pale; g.stroke(); }
+          // the spiral: four edges wound round the way it flies
+          for (let h = 0; h < 4; h++) for (let i = 0; i < 9; i++) { const k0 = i / 9, k1 = (i + 1.6) / 9, p0 = turn + h * PI / 2 - k0 * 7, p1 = turn + h * PI / 2 - k1 * 7; const [x0, y0] = at(k0 * len, sin(p0) * R * (1 - k0 * .5)), [x1, y1] = at(k1 * len, sin(p1) * R * (1 - k1 * .5)); if (len > 20) (h % 2 ? dark : (g2, a, b, cc, d, w) => blade(g2, a, b, cc, d, w, h ? V.edge : V.white, V.deep, null))(g, x1, y1, x0, y0, (15 - i) * (.55 + .45 * cos(p0)) * (1 - die)); }
+          // loose edges flung off it
+          for (let i = 0; i < 24; i++) { const back = rnd(i + f * 3 + 990) * min(gone, 200), off = (rnd(i + f * 3 + 991) - .5) * R * 2.8; const [px, py] = at(back, off); if (i % 2) darkCut(g, px, py, e.a + (rnd(i + f) - .5) * 1.4, (20 + 70 * rnd(i + f + 992)) * (1 - die), 6); else cut(g, px, py, e.a + (rnd(i + f) - .5) * .7, (30 + 90 * rnd(i + f + 993)) * (1 - die), 3, V.white, null); }
+          // the point of the drill
+          if (!die) { darkCut(g, x + c * 6, hy + s * 6, e.a + PI / 2, R * 2.5, 9); darkCut(g, x + c * 10, hy + s * 10, e.a, 78, 22); star(g, x + c * 22, hy + s * 22, 16 + 8 * (f % 2), V.white, turn, V.deep); }
+        }
+        // what it ploughs up
+        for (let i = 0; i < 44; i++) { const along = i / 44 * M.range; if (along > gone) break; const age = e.t - along / M.speed; if (age > .55) continue; const side = i % 2 ? 1 : -1, off = side * (10 + 130 * age * (.4 + rnd(i + 994))); slab(g, e.x + c * along - s * off, e.y + s * along + c * off * .6 - (190 + 110 * rnd(i + 995)) * age + 400 * age * age, (4 + 8 * rnd(i + 996)) * (1 - age / .55), age * 8 + i, i); }
+        // and the burst
+        const q = e.t - e.far - .08, ex = e.x + c * e.d, ey = y + s * e.d;
+        if (q >= 0) {
+          if (q >= .0 && q < .07 && !e.calm) {
+            g.fillStyle = V.ink; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900);
+            for (let i = 0; i < 22; i++) cut(g, ex, ey, i * PI / 11 + rnd(i + 997) * .2, 300 + 700 * rnd(i + 998), i % 4 ? 6 : 26, i % 3 ? V.white : V.edge, null, null);
+            star(g, ex, ey, 90, V.white, .2, V.deep); return;
+          }
+          for (let i = 0; i < 46; i++) { const born = .06 + .14 * rnd(i + 1000), life = ramp(q, born, born + .3); if (q < born || life >= 1) continue; const big = i % 7 === 0; darkCut(g, ex + (rnd(i + 1001) - .5) * 130, ey + (rnd(i + 1002) - .5) * 90, rnd(i + 1003) * PI, (100 + 300 * rnd(i + 1004)) * out(ramp(q, born, born + .05)), (big ? 26 : 5 + 7 * rnd(i + 1005)) * (1 - life)); }
+          for (let i = 0; i < 3; i++) ring(g, ex, ey + HIP, 20 + (200 - i * 50) * out(ramp(q, i * .05, .45)), 10 * (1 - ramp(q, .08, .45)), i === 1 ? V.edge : V.white, q * 4 + i);
+          if (q < .2) star(g, ex, ey, 70 * (1 - q * 4), V.white, q * 6, V.deep);
+          shards(g, ex, ey, q, 40, 1010, 300, .6, V.edge, V.ink);
+        }
+      },
+    },
+  });
+  // black wisps standing off the blade as it is carried in
+  function curse2(g, x, y, t, u) { for (let i = 0; i < 10; i++) { const k = (rnd(i + 915) + t * 2.4) % 1, px = x + (rnd(i + 916) - .5) * 24, py = y + 4 - k * 30; blade(g, px, py + 6, px, py - 10 - 20 * u * (1 - k), 5 * (1 - k) + 1, V.ink, V.edge, null); } }
 
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
   function over(g, now, W) {
