@@ -64,7 +64,7 @@ window.AZURE = (() => {
     return base; }
 
   // ----- the techniques and the transformation. The clock is t (seconds) -----
-  const BO = { open: .06, speed: 760 }, KA = { at: [.06, .18, .3, .42, .54], n: 32, t0: .06, gap: .018, cone: 1.35, cuts: 5 } /* at = the sounds; n razors, one every gap, inside cone radians */, TA = { rise: .55, dive: .85, hit: 1.1, top: 340, at: [1.18, 1.28, 1.38, 1.48, 1.58, 1.68, 1.78] } /* Shoryu Kaen Hakke: up, out of sight, down; then the ground burns */;
+  const BO = { open: .06, speed: 760 }, KA = { at: [.06, .18, .3, .42, .54], n: 32, t0: .06, gap: .018, cone: 1.35, cuts: 5 } /* at = the sounds; n razors, one every gap, inside cone radians */, TA = { rise: .5, fire: .8, dive: .98, hit: 1.42, top: 330, back: 300, at: [1.47, 1.53, 1.59, 1.65, 1.71, 1.77, 1.83] } /* Shoryu Kaen Hakke: up, out of sight, it catches fire there and comes down as a meteor; then the ground burns */;
   // Boro Breath: it gathers itself low, rises high and far back with its claws spread, and fires with the whole neck stretched out like the barrel of a cannon. No turning
   const boro = ({ t, wu, act, rec }) => { const T = t - wu, low = P({ head: [34, 0, 14], hp: -.3, A: .9, B: .5, FR: [34, 22, -14], FL: [34, -22, -14], low: .5, grip: 1, cloud: 1.3 }), high = P({ head: [-4, 0, 58], hp: .12, jaw: 1, A: 1.45, B: .9, FR: [24, 30, 2], FL: [24, -30, 2], grip: 1, fire: 1, cloud: 2.1 }), go = P({ head: [50, 0, 24], hp: -.16, jaw: 1, A: .45, B: .25, tp: .8, FR: [40, 28, -16], FL: [40, -28, -16], grip: 1, fire: 1, cloud: 2.2 });
     if (t < wu) { const a = inOut(t / (wu * .3)), b = inOut((t - wu * .32) / (wu * .5)), j = b * S_(t * 70) * .9; const o = mix(mix(P({}), low, a), high, b); o.head = [o.head[0] + j, o.head[1], o.head[2] + j * .5]; o.fire = clamp((t / wu - .25) / .65, 0, 1); return o; }
@@ -156,7 +156,7 @@ window.AZURE = (() => {
   // Boro Breath is made of light: it adds itself to what is behind it, has no dark edge anywhere, and the island goes dim around it
   const LIT = { at: -1e9, k: 0, road: null };
   // under everybody: the dusk that the light brings, and what it throws on the ground
-  function dim(g, camX, camY, W, H) { { const on = performance.now() - KAEN.at < 90; KAEN.k += ((on ? 1 : 0) - KAEN.k) * (on ? .2 : .08); if (KAEN.k > .02) { g.fillStyle = `rgba(20,4,10,${.4 * KAEN.k})`; g.fillRect(camX - 20, camY - 20, W + 40, H + 40); } } WIND.k += ((BL.length ? 1 : 0) - WIND.k) * (BL.length ? .2 : .08); if (WIND.k > .02) { g.fillStyle = `rgba(6,10,40,${.42 * WIND.k})`; g.fillRect(camX - 20, camY - 20, W + 40, H + 40); } const on = performance.now() - LIT.at < 90; LIT.k += ((on ? 1 : 0) - LIT.k) * (on ? .22 : .08); if (LIT.k < .02) { LIT.road = null; return; } g.save(); g.fillStyle = `rgba(10,4,26,${.5 * LIT.k})`; g.fillRect(camX - 20, camY - 20, W + 40, H + 40);
+  function dim(g, camX, camY, W, H) { { const on = performance.now() - KAEN.at < 90; KAEN.k += ((on ? 1 : 0) - KAEN.k) * (on ? .2 : .08); if (KAEN.k > .02) { g.fillStyle = `rgba(20,4,10,${.52 * KAEN.k})`; g.fillRect(camX - 20, camY - 20, W + 40, H + 40); } } WIND.k += ((BL.length ? 1 : 0) - WIND.k) * (BL.length ? .2 : .08); if (WIND.k > .02) { g.fillStyle = `rgba(6,10,40,${.42 * WIND.k})`; g.fillRect(camX - 20, camY - 20, W + 40, H + 40); } const on = performance.now() - LIT.at < 90; LIT.k += ((on ? 1 : 0) - LIT.k) * (on ? .22 : .08); if (LIT.k < .02) { LIT.road = null; return; } g.save(); g.fillStyle = `rgba(10,4,26,${.5 * LIT.k})`; g.fillRect(camX - 20, camY - 20, W + 40, H + 40);
     if (LIT.road && on) { g.globalCompositeOperation = 'lighter'; for (const [c, m] of [['rgba(255,70,30,.10)', 2.4], ['rgba(255,150,50,.10)', 1.3]]) { g.strokeStyle = c; g.lineCap = 'round'; g.lineWidth = LIT.road.w * m; g.beginPath(); g.moveTo(LIT.road.a[0], LIT.road.a[1]); g.lineTo(LIT.road.b[0], LIT.road.b[1]); g.stroke(); } } g.restore(); }
   const lamp = (g, x, y, r, c, a) => { if (r < 1 || a <= 0) return; const G = g.createRadialGradient(x, y, 0, x, y, r); G.addColorStop(0, `rgba(${c},${Math.min(1, a)})`); G.addColorStop(.45, `rgba(${c},${a * .45})`); G.addColorStop(1, `rgba(${c},0)`); g.fillStyle = G; g.fillRect(x - r, y - r, r * 2, r * 2); };
   const bolt = (g, pts, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
@@ -275,33 +275,62 @@ window.AZURE = (() => {
     // Shoryu Kaen Hakke. It catches fire, climbs out of sight and comes down on the nearest foe ahead; the burning ground then licks everybody there seven times
     if (m.parts === 'aztatsu') { once('w', () => play('roll')); if (p.t < m.wu * .9) { aim(260); return; }
       once('aim', () => { let best = null, near = 270; for (const t of g.targets()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < near && Math.abs(turn(Math.atan2(t.y - p.y, t.x - p.x) - p.face)) < 1.1) { near = d; best = t; } } if (best) p.face = Math.atan2(best.y - p.y, best.x - p.x); const d = best ? Math.max(0, near - 26) : 170; m.from = [p.x, p.y]; m.to = [p.x + C_(p.face) * d, p.y + S_(p.face) * d]; });
-      if (T < 0) return; once('up', () => { play('boro'); g.shake(6); g.dust(p.x, p.y, 14); });
+      if (T < 0) return; once('up', () => { play('boro'); g.shake(7); g.dust(p.x, p.y, 20); }); if (T >= TA.fire) once('fire', () => { play('charge'); g.shake(4); }); if (T >= TA.dive) once('fall', () => { play('boro'); g.shake(6); });
       if (T < TA.hit) { const q = inOut(clamp(T / TA.hit, 0, 1)); g.walk(p, lerp(m.from[0], m.to[0], q) - p.x, lerp(m.from[1], m.to[1], q) - p.y); return; }
       const seen = () => g.targets().filter((t) => Math.hypot(t.x - p.x, t.y - p.y) < R.radius * S + t.r && g.open(t));
-      once('boom', () => { play('azgust'); g.shake(14); g.dust(p.x, p.y, 18); for (let i = 0; i < 16; i++) { const a = i * TAU / 16, r = i % 2 ? 62 : 34; g.burn(p.x + C_(a) * r, p.y + S_(a) * r * .6); } for (const t of seen()) g.touch(t, m, { m: R.last, stag: R.lastStag, knock: R.lastKnock, big: 1 }, 'azbeam', lv); g.things(p.x, p.y, R.radius * S, 2); });
-      TA.at.forEach((q, i) => { if (T >= q) once('t' + i, () => { play('scorch'); for (const t of seen()) g.touch(t, m, { m: 1, stag: R.stag, pull: R.pull }, 'azbeam', lv); }); }); }
+      once('boom', () => { play('azgust'); play('spent'); g.shake(22); g.dust(p.x, p.y, 34); for (let i = 0; i < 24; i++) { const a = i * TAU / 24, r = [76, 40, 58][i % 3]; g.burn(p.x + C_(a) * r, p.y + S_(a) * r * .6); } for (const t of seen()) g.touch(t, m, { m: R.last, stag: R.lastStag, knock: R.lastKnock, big: 1 }, 'azbeam', lv); g.things(p.x, p.y, R.radius * S, 2); });
+      TA.at.forEach((q, i) => { if (T >= q) once('t' + i, () => { play('scorch'); g.shake(5); for (const t of seen()) g.touch(t, m, { m: 1, stag: R.stag, pull: R.pull }, 'azbeam', lv); }); }); }
   }
   // ---- the pictures of it: everything comes from the clock of the move, so a friend's dragon shows the same ----
-  function kaen(t, wu, act, rec) { const T = t - wu, k = T < act ? clamp(t / wu * 1.35 - .25, 0, 1) : clamp(1 - (T - act) / (rec * .65), 0, 1);
-    const z = T < 0 ? 0 : T < TA.rise ? TA.top * (T / TA.rise) ** 2 : T < TA.dive ? TA.top : T < TA.hit ? TA.top * (1 - ((T - TA.dive) / (TA.hit - TA.dive)) ** 2) : 0;
-    const tilt = T < -.15 ? 0 : T < TA.rise ? -Math.round(5 * clamp((T + .15) / .3, 0, 1)) : T < TA.hit ? 5 : Math.round(5 * clamp(1 - (T - TA.hit) / .15, 0, 1));
-    return { T, k, z, tilt, flick: Math.floor(t * 14) % 3 }; }
+  function kaen(t, wu, act, rec) { const T = t - wu, u = T - TA.hit;
+    // blue on the way up; fire from the moment it is lit up there; blue again as the smoke clears
+    const k = T < TA.fire ? 0 : T < act ? 1 : clamp(1 - (T - act) / (rec * .6), 0, 1);
+    const fall = clamp((T - TA.dive) / (TA.hit - TA.dive), 0, 1), z = T < 0 ? 0 : T < TA.rise ? TA.top * (T / TA.rise) ** 2.2 : T < TA.hit ? TA.top * (1 - fall ** 1.35) : 0;
+    const back = T >= TA.fire && T < TA.hit ? TA.back * (1 - fall ** 1.35) : 0;
+    const tilt = T < -.15 ? 0 : T < TA.fire ? -Math.round(5 * clamp((T + .15) / .28, 0, 1)) : T < TA.hit ? 5 : 0;
+    return { T, k, z, back, tilt, aim: T >= TA.fire && T < TA.hit, hide: (T > TA.rise && T < TA.dive) || (u >= 0 && u < .42), flick: Math.floor(t * 16) % 3 }; }
   // hard-edged shapes in the world's big pixels
   function pfill(g, pts, col) { let lo = 1e9, hi = -1e9; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } g.fillStyle = col; for (let y = 2 * Math.round(lo / 2); y <= hi; y += 2) { const xs = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y + 1) !== (b[1] <= y + 1)) xs.push(a[0] + (b[0] - a[0]) * (y + 1 - a[1]) / (b[1] - a[1])); } xs.sort((m, n) => m - n); for (let i = 0; i + 1 < xs.length; i += 2) g.fillRect(2 * Math.round(xs[i] / 2), y, Math.max(2, 2 * Math.round((xs[i + 1] - xs[i]) / 2)), 2); } }
   const star = (x, y, r, squash, seed, lift) => Array.from({ length: 36 }, (_, i) => { const a = i / 36 * TAU, k = r * (i % 2 ? 1.12 + .42 * rnd(seed + i) : .86 + .12 * rnd(seed + i * 3)); return [x + C_(a) * k, y + S_(a) * k * squash - (i % 2 && S_(a) < .3 ? rnd(seed + i * 7) * r * lift : 0)]; });
-  // under the dragon: the mark where it will land, then the blast
+  // under the dragon: the shadow and the mark where it will land, then the scorched, split ground
   function kaenGround(g, p, t, wu) { const T = t - wu; if (T < 0) return; KAEN.at = performance.now(); const x = p.x, y = p.y;
-    if (T < TA.hit) { const k = clamp(T / TA.hit, 0, 1), r = 22 + 46 * k; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU + T * 3; g.fillStyle = i % 4 < 2 ? '#ff7a1a' : '#ffc83c'; g.fillRect(ev(x + C_(a) * r), ev(y + S_(a) * r * .45), 4, 2); } pfill(g, star(x, y, 34 * k * k, .42, 3, 0), 'rgba(20,6,4,.55)'); return; }
-    const u = T - TA.hit; if (u > .75) return; const grow = out(clamp(u / .14, 0, 1)), fade = clamp(1 - (u - .3) / .45, 0, 1); g.globalAlpha = fade;
-    pfill(g, star(x, y, 92 * grow, .42, 5, 0), 'rgba(30,12,8,.75)'); for (const [r, c, s] of [[80, '#c22f10', 11], [66, '#ff7a1a', 17], [47, '#ffc83c', 23], [26, '#fff3b0', 29]]) pfill(g, star(x, y, r * grow * (.55 + .45 * fade), .46, s + Math.floor(u * 12), .7), c);
-    // the ground splits under it
-    for (let i = 0; i < 9; i++) { let X = x + C_(i * .7) * 40, Y = y + S_(i * .7) * 18, A = i * .7; for (let j = 0; j < 4; j++) { A += (rnd(i * 7 + j) - .5) * 1.1; const nx = X + C_(A) * 19 * grow, ny = Y + S_(A) * 9 * grow; pline(g, X, Y, nx, ny, '#2a0d06', fade, j < 2 ? 4 : 2); if (j < 2 && u < .4) pline(g, X, Y, nx, ny, '#ff7a1a', fade); X = nx; Y = ny; } } g.globalAlpha = 1; }
-  // over everything: the flash and the sparks that fly out of the blast
-  function kaenOver(g, p, t, wu) { const u = t - wu - TA.hit; if (u < 0 || u > .7) return; const x = p.x, y = p.y - 10, k = u / .7, e = out(k);
-    if (u < .2) { const q = u / .2; halo(g, x, y + 10, 0, 30 + 110 * out(q), 14 + 50 * out(q), '#fff3b0', 1 - q); }
-    for (let i = 0; i < 46; i++) { const a = rnd(i) * TAU, d = (30 + 110 * rnd(i + 5)) * e, X = x + C_(a) * d, Y = y + S_(a) * d * .5 - (60 * rnd(i + 9)) * S_(PI * k) ; shard(g, X, Y, k < .4 && i % 5 === 0 ? 2 : i % 3 ? 0 : 1, ['#fff3b0', '#ffc83c', '#ff7a1a', '#c22f10'][i % 4], 1 - k * k); } }
+    if (T < TA.rise) { const k = T / TA.rise; halo(g, x, y, 0, 20 + 120 * out(k), 9 + 52 * out(k), '#d4f4ff', 1 - k); }
+    if (T < TA.hit) { const k = clamp((T - TA.rise * .5) / (TA.hit - TA.rise * .5), 0, 1); if (k <= 0) return; const r = 96 - 40 * k; pfill(g, star(x, y, 74 * k * k, .42, 3, 0), 'rgba(16,4,2,.6)');
+      for (let i = 0; i < 48; i++) { const a = i / 48 * TAU + T * (2 + 6 * k); g.fillStyle = i % 4 < 2 ? '#ff5a14' : '#ffc83c'; if (i % 2 === 0 || k > .5) g.fillRect(ev(x + C_(a) * r), ev(y + S_(a) * r * .45), 4, 2); }
+      if (T > TA.dive) lamp(g, x, y, 110 * k, '255,120,40', .5 * k); return; }
+    const u = T - TA.hit; if (u > 1.25) return; const grow = out(clamp(u / .12, 0, 1)), fade = clamp(1 - (u - .75) / .5, 0, 1); g.globalAlpha = fade;
+    pfill(g, star(x, y, 112 * grow, .44, 5, 0), 'rgba(26,10,6,.82)'); if (u < .55) pfill(g, star(x, y, 64 * grow * (1 - u), .44, 41 + Math.floor(u * 14), .3), '#c22f10');
+    for (let i = 0; i < 13; i++) { let X = x + C_(i * .49) * 46, Y = y + S_(i * .49) * 21, A = i * .49; for (let j = 0; j < 5; j++) { A += (rnd(i * 7 + j) - .5) * 1.1; const nx = X + C_(A) * 21 * grow, ny = Y + S_(A) * 10 * grow; pline(g, X, Y, nx, ny, '#1c0803', fade, j < 3 ? 4 : 2); if (j < 3 && u < .7) pline(g, X, Y, nx, ny, u < .3 ? '#ffc83c' : '#ff5a14', fade); X = nx; Y = ny; } } g.globalAlpha = 1; }
+  // a ball of fire in bands, its rim ragged and boiling
+  function ball(g, x, y, r, seed, squash = 1) { if (r < 3) return; for (const [m, c, n] of [[1, '#5a0f08', 0], [.92, '#c22f10', 3], [.74, '#ff7a1a', 9], [.52, '#ffc83c', 15], [.3, '#fff3b0', 21]]) pfill(g, star(x + rnd(seed + n) * r * .1 - r * .05, y - (1 - m) * r * .2, r * m * .8, squash, seed + n, .25), c); }
+  // over everything: the meteor, the flash, the fireball, the smoke and what flies out of it
+  function kaenOver(g, p, t, wu, R, cam, mine) { const T = t - wu; if (T < -.2) return; const x = p.x, y = p.y, u = T - TA.hit, W = cam[0], H = cam[1];
+    if (T >= TA.rise * .1 && T < TA.rise) for (let i = 0; i < 14; i++) { const q = mod(T * 7 + rnd(i), 1); pline(g, x + (rnd(i + 3) - .5) * 120, y - 40 - q * 190, x + (rnd(i + 3) - .5) * 120, y - 70 - q * 190 - 30 * rnd(i), '#d4f4ff', 1 - q); }
+    // up there, where it cannot be seen, it catches fire: a new sun at the top of the sky
+    if (T >= TA.fire - .12 && T < TA.dive + .06) { const k = clamp((T - TA.fire + .12) / .34, 0, 1), sx = x - C_(p.face) * TA.back * .62, sy = Math.max(H + 34, y - 205), r = 8 + 34 * out(k); lamp(g, sx, sy, r * 3.4, '255,150,60', .75 * k); ball(g, sx, sy, r, 60 + Math.floor(T * 14)); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + T * 1.6, L = r + 16 + 60 * k * (i % 2 ? .5 : 1); pline(g, sx + C_(a) * r * .8, sy + S_(a) * r * .8, sx + C_(a) * L, sy + S_(a) * L, i % 2 ? '#ffc83c' : '#fff3b0', 1, 2); }
+      for (let i = 0; i < 22; i++) { const q = mod(T * 3 + rnd(i), 1), a = rnd(i + 7) * TAU, d = (1 - q) * 110 + 12; shard(g, sx + C_(a) * d, sy + S_(a) * d, q > .6 ? 1 : 0, '#ffc83c', q); } }
+    if (u >= 0 && u < 1.3) { const e = out(clamp(u / .16, 0, 1));
+      // smoke climbs behind the fire
+      if (u > .22) for (let i = 0; i < 17; i++) { const q = clamp((u - .22 - rnd(i) * .2) / .85, 0, 1); if (q <= 0 || q >= 1) continue; const col = i < 8, sx = x + (rnd(i + 4) - .5) * (col ? 34 : 130) * (.5 + q), sy = y - (col ? 20 + 150 * out(q) * (i / 8) : 96 + 74 * out(q) + (rnd(i + 9) - .5) * 44), r = (col ? 24 : 36) * (.6 + q * .7); g.globalAlpha = .8 * (1 - q * q); pfill(g, star(sx, sy, r, .8, 90 + i, .1), '#2a1a18'); pfill(g, star(sx - 3, sy - 4, r * .66, .8, 120 + i, .1), '#4c322c'); if (u < .65) pfill(g, star(sx, sy + 4, r * .34, .8, 140 + i, .1), '#a8481c'); g.globalAlpha = 1; }
+      // the fireball: it swells off the ground, then lifts and burns out
+      if (u < .62) { const lift = 70 * clamp((u - .14) / .48, 0, 1), die = clamp(1 - (u - .34) / .28, 0, 1), s = Math.floor(u * 18); g.globalAlpha = die; for (const [dx, dy, r] of [[-62, -16, 44], [66, -20, 48], [-30, -58, 46], [36, -66, 42], [0, -34, 92]]) ball(g, x + dx * e * (1 + u * .5), y + dy * e - lift, r * e * (.6 + .4 * die), s + Math.round(dx) + 200); g.globalAlpha = 1; lamp(g, x, y - 40 - lift, 250, '255,160,60', .7 * die); }
+      // the blast wave, twice
+      for (const [at, far, c] of [[0, 250, '#fff3b0'], [.14, 190, '#ff7a1a']]) { const q = (u - at) / .5; if (q > 0 && q < 1) { halo(g, x, y, 0, far * out(q), far * .46 * out(q), c, 1 - q); halo(g, x, y, 0, far * out(q) - 5, far * .46 * out(q) - 3, c, (1 - q) * .7); } }
+      // rock and ember thrown out
+      for (let i = 0; i < 70; i++) { const a = rnd(i) * TAU, v = 60 + 210 * rnd(i + 5), q = clamp(u / (.55 + .5 * rnd(i + 8)), 0, 1); if (q >= 1) continue; const d = v * out(q), X = x + C_(a) * d, Y = y + S_(a) * d * .5 - (50 + 130 * rnd(i + 9)) * S_(PI * q); if (i % 3 === 0) { g.fillStyle = '#1c0803'; g.fillRect(ev(X) - 2, ev(Y) - 2, i % 2 ? 8 : 6, i % 2 ? 8 : 6); g.fillStyle = '#7a4a2c'; g.fillRect(ev(X), ev(Y), i % 2 ? 4 : 2, i % 2 ? 4 : 2); } else shard(g, X, Y, q < .4 && i % 5 === 1 ? 2 : i % 2, ['#fff3b0', '#ffc83c', '#ff7a1a'][i % 3], 1 - q * q); }
+      if (u < .16) { g.fillStyle = u < .012 ? '#fff8d8' : `rgba(255,214,140,${.55 * (1 - u / .16)})`; g.fillRect(W - 20, H - 20, 680, 400); } }
+    // the picture narrows while it happens, on the screen of the one who does it
+    if (mine) { const k = clamp((T + .2) / .25, 0, 1) * clamp(1 - (u - .85) / .3, 0, 1), h = ev(30 * k); if (h > 0) { g.fillStyle = '#05030a'; g.fillRect(W - 20, H - 20, 680, h + 20); g.fillRect(W - 20, H + 360 - h, 680, h + 20); } } }
+  // behind the dragon: the comet it rides in
+  function kaenSky(g, p, t, wu) { const T = t - wu, x = p.x, y = p.y;
+    // the meteor: a great head of fire round the jaws and a long burning tail back up the way it came
+    if (T >= TA.dive && T < TA.hit) { const q0 = kaen(t, wu, 9, 1), hx = x - C_(p.face) * q0.back, hy = y - q0.z, an = Math.atan2(TA.top, C_(p.face) * TA.back || .001), bx = -C_(an), by = -S_(an), px = -by, py = bx, f = Math.floor(t * 20);
+      for (const [w, len, c] of [[62, 330, 'rgba(194,47,16,.8)'], [44, 270, 'rgba(255,122,26,.85)'], [24, 200, '#ffc83c']]) { const pts = [[hx + px * w, hy + py * w]]; for (let i = 1; i <= 8; i++) { const q = i / 8, j = (i % 2 ? 1.25 : .7) + .3 * rnd(f + i + w); pts.push([hx + bx * len * q + px * w * (1 - q) * j, hy + by * len * q + py * w * (1 - q) * j]); } for (let i = 7; i >= 0; i--) { const q = i / 8, j = (i % 2 ? 1.25 : .7) + .3 * rnd(f + i + w + 5); pts.push([hx + bx * len * q - px * w * (1 - q) * j, hy + by * len * q - py * w * (1 - q) * j]); } pfill(g, pts, c); }
+      lamp(g, hx, hy, 130, '255,150,60', .55); ball(g, hx - bx * 6, hy - by * 6, 40, 80 + f);
+      for (let i = 0; i < 26; i++) { const q = mod(t * 5 + rnd(i), 1), o = (rnd(i + 2) - .5) * (60 + 120 * q); shard(g, hx + bx * 330 * q + px * o, hy + by * 330 * q + py * o, q < .4 ? 1 : 0, i % 3 ? '#ffc83c' : '#ff7a1a', 1 - q); } }
+  }
   const KAEN = { at: -1e9, k: 0 };
   // from one pose to the next, without a jump
   function live(p, F, key, now, dur = 170) { const G = p.azG = p.azG || { at: -1e9 }; if (now - G.at > 260) { G.key = key; G.from = null; } else if (key !== G.key) { G.key = key; G.from = { ...G.out, ts: turn(G.out.ts), roll: turn(G.out.roll) }; G.t0 = now; } G.at = now; if (G.from) { const k = (now - G.t0) / dur; if (k >= 1) G.from = null; else { const q = mix(G.from, F, inOut(k)); q.step = F.step; F = q; } } G.out = F; return F; }
-  return { ST, SET, POSE, MOVES, BO, KA, TA, BL, pick, stance, frame, lowOf, birth, draw, shadow, live, beam, dim, charge, kaen, kaenGround, kaenOver, blades, step, drawBlades, vortex, impact, trails, aura, tick, play, SND, init };
+  return { ST, SET, POSE, MOVES, BO, KA, TA, BL, pick, stance, frame, lowOf, birth, draw, shadow, live, beam, dim, charge, kaen, kaenGround, kaenSky, kaenOver, blades, step, drawBlades, vortex, impact, trails, aura, tick, play, SND, init };
 })();
