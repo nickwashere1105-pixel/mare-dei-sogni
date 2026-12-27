@@ -19,6 +19,25 @@ window.AZART = (() => {
   // the canvas of a picture. The last ones are kept: a loop is coloured once
   const seen = new Map(), KEEP = 110; function canvas(f, P, key) { const k = f.id + key; let c = seen.get(k); if (c) { seen.delete(k); seen.set(k, c); return c; } if (seen.size >= KEEP) { const [k0, c0] = seen.entries().next().value; seen.delete(k0); c = c0; } else c = document.createElement('canvas'); c.width = f.w; c.height = f.h; const g = c.getContext('2d'), im = g.createImageData(f.w, f.h), px = new Uint32Array(im.data.buffer), s = f.px; for (let i = 0; i < s.length; i++) px[i] = P[s[i]]; g.putImageData(im, 0, 0); seen.set(k, c); return c; }
   const tintC = document.createElement('canvas'); let tg = null;
+  // ----- the dragon as a living flame: the same picture, turned nose up or down, filled with fire from its rim to its core and torn into tongues behind -----
+  const flames = new Map(), FIRE = [[90, 15, 8], [194, 47, 16], [255, 122, 26], [255, 200, 60], [255, 243, 176]];
+  function flame(src, f, k, tilt, flick, whole) {
+    const id = f.id + k + '|' + tilt + '|' + flick + (whole ? 'w' : 'r'); let q = flames.get(id); if (q) return q;
+    const PAD = 22, N = Math.ceil(Math.hypot(f.w, f.h)) + PAD * 2, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.translate(N / 2, N / 2); g.rotate(tilt * .2); g.drawImage(src, 0, 0, f.w, f.h, -f.w / 2, -f.h / 2, f.w, f.h);
+    const img = g.getImageData(0, 0, N, N), d = img.data, M = N * N, dist = new Uint8Array(M), edge = [];
+    for (let i = 0; i < M; i++) dist[i] = d[i * 4 + 3] > 127 ? 30 : 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (dist[i]) dist[i] = Math.min(dist[i], dist[i - 1] + 1, dist[i - N] + 1); }
+    for (let y = N - 2; y > 0; y--) for (let x = N - 2; x > 0; x--) { const i = y * N + x; if (dist[i]) { dist[i] = Math.min(dist[i], dist[i + 1] + 1, dist[i + N] + 1); if (dist[i] === 1) edge.push(i); } }
+    const put = (i, col, al = 255) => { d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = al; };
+    for (let i = 0; i < M; i++) { if (!dist[i]) { d[i * 4 + 3] = 0; continue; } const eye = d[i * 4] > 190 && d[i * 4 + 1] > 150 && d[i * 4 + 2] < 110; if (!whole) continue; if (eye) put(i, [255, 255, 255]); else { const n = dist[i], w = ((i % N) * 7 + ((i / N) | 0) * 3 + flick * 5) % 11 < 3 ? 1 : 0; put(i, FIRE[n <= 1 ? 0 : n <= 2 + w ? 1 : n <= 4 + w ? 2 : n <= 7 + w ? 3 : 4]); } }
+    // the tongues: they stream back from the rim, against the way it goes, and lick upward
+    const th = tilt * .2, ux0 = -Math.cos(th), uy0 = -Math.sin(th) - .3, len = Math.hypot(ux0, uy0); let h = 7 + flick * 131;
+    const rnd = () => (h = (h * 16807) % 2147483647) / 2147483647;
+    for (let e = 0; e < edge.length; e += whole ? 5 : 9) { const i = edge[(e + flick * 2) % edge.length], x = i % N, y = (i / N) | 0, L = 4 + rnd() * rnd() * (whole ? 24 : 14), bend = (rnd() - .5) * .7, ux = (ux0 - uy0 * bend) / len, uy = (uy0 + ux0 * bend) / len;
+      for (let n = 1; n < L; n++) { const t = n / L, wid = t < .35 ? 2 : t < .65 ? 1 : 0; for (let j = -wid; j <= wid; j++) { const X = Math.round(x + ux * n - uy * j), Y = Math.round(y + uy * n + ux * j); if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const p = Y * N + X; if (dist[p]) continue; const col = FIRE[t < .25 ? 3 : t < .6 ? 2 : 1]; if (!d[p * 4 + 3] || d[p * 4 + 1] < col[1]) put(p, col); } } }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0);
+    if (flames.size >= 90) flames.delete(flames.keys().next().value); q = { c, N }; flames.set(id, q); return q;
+  }
 
   // ================= which picture =================
   // st (from game.js): v speed 0-1, up -1…1, brake, turn, air, walk. The loops share one clock, so going from one to the other does not restart the wave of the body
@@ -34,7 +53,10 @@ window.AZART = (() => {
     let L = side(n, A.dirs.indexOf(s)), fl = flip; if (!L) { if (!p.azF) return null; L = [p.azF[0]]; fl = p.azF[1]; i = 0; } const f = L[Math.min(i, L.length - 1)]; p.azF = [f, fl];
     const I = f.I, off = I[4] / 10, low = I[5] / 100, z = lerp(o.z || 0, Math.min(o.z || 0, 3), low), rise = PX * Math.round((z - off) / PX), S = o.S || 1, X = PX * Math.round(p.x / PX), Y = PX * Math.round(p.y / PX), sg = fl ? -1 : 1, key = '|' + o.hair + (o.armed ? 1 : 0) + (o.lv > 1 ? 1 : 0); let c = canvas(f, pal(o.hair, o.armed, o.lv), key); const T = o.light > 0 ? `rgba(196,238,255,${Math.min(1, o.light).toFixed(2)})` : o.tint;
     if (T) { if (tintC.width < f.w || tintC.height < f.h) { tintC.width = Math.max(tintC.width, f.w); tintC.height = Math.max(tintC.height, f.h); tg = null; } tg = tg || tintC.getContext('2d'); tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tintC.width, tintC.height); tg.drawImage(c, 0, 0); tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = T; tg.fillRect(0, 0, f.w, f.h); c = tintC; }
-    const sm = ctx.imageSmoothingEnabled; ctx.save(); ctx.imageSmoothingEnabled = false; if (o.alpha != null) ctx.globalAlpha = o.alpha; ctx.translate(X, Y); if (fl) ctx.scale(-1, 1); ctx.drawImage(c, 0, 0, f.w, f.h, PX * Math.round(I[0] * S), PX * Math.round(I[1] * S) - Math.round(rise * S), PX * Math.round(f.w * S), PX * Math.round(f.h * S)); ctx.restore(); ctx.imageSmoothingEnabled = sm;
+    const sm = ctx.imageSmoothingEnabled; ctx.save(); ctx.imageSmoothingEnabled = false; if (o.alpha != null) ctx.globalAlpha = o.alpha; ctx.translate(X, Y); if (fl) ctx.scale(-1, 1);
+    if (o.flame) { const F = o.flame, whole = F.k >= .5, Q = flame(c, f, key, F.tilt, F.flick, whole), x = PX * Math.round((I[0] + f.w / 2 - Q.N / 2) * S), y = PX * Math.round((I[1] + f.h / 2 - Q.N / 2) * S) - Math.round(rise * S), w = PX * Math.round(Q.N * S);
+      if (!whole) ctx.drawImage(c, 0, 0, f.w, f.h, PX * Math.round(I[0] * S), PX * Math.round(I[1] * S) - Math.round(rise * S), PX * Math.round(f.w * S), PX * Math.round(f.h * S)); ctx.drawImage(Q.c, x, y, w, w); }
+    else ctx.drawImage(c, 0, 0, f.w, f.h, PX * Math.round(I[0] * S), PX * Math.round(I[1] * S) - Math.round(rise * S), PX * Math.round(f.w * S), PX * Math.round(f.h * S)); ctx.restore(); ctx.imageSmoothingEnabled = sm;
     // where head, claws and body are in this picture: the blows touch where you see them
     const D = p.az = p.az || {}, G = (j) => [p.x + I[j] / 10 * sg * S, p.y + I[j + 1] / 10 * S, (I[j + 2] / 10 + rise) * S], P2 = (j) => [X + I[j] * sg * S, Y + (I[j + 1] - rise) * S], nodes = []; for (let j = 0; j < 64; j++) nodes.push([...G(6 + j * 4), I[9 + j * 4] / 10 * S]); D.nodes = nodes; D.head = G(262); D.mouth = G(265); D.cR = G(268); D.cL = G(271); D.ride = P2(274); const eyes = [P2(276), P2(278)]; D.face = eyes[1]; D.at = now; D.x = p.x; D.y = p.y; D.box = [fl ? -(I[0] + f.w) * PX : I[0] * PX, I[1] * PX - rise, fl ? -I[0] * PX : (I[0] + f.w) * PX, (I[1] + f.h) * PX - rise]; D.pic = f.id + (fl ? '-' : '+');
     const sc = (q) => [X + (q[0] - p.x), Y + (q[1] - p.y) - q[2]]; return { X, Y, mouth: sc(D.mouth), eyes, head: P2(280), claws: [sc(D.cR), sc(D.cL)], nodes: nodes.map(sc) };
