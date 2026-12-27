@@ -241,6 +241,9 @@ window.SWORDS = (() => {
           for (let i = 0; i < 22; i++) { const off = (rnd(i + 40) - .5) * R * 2, lead = sqrt(max(0, 1 - (off / R) ** 2)) * R * .5, len = min(gone, 30 + 190 * rnd(i + f * 3 + 41)) * (1 - die), px = x + c * (lead - 12) - s * off, py = hy + s * (lead - 12) + c * off; blade(g, px - c * len - s * jit(i) * 22, py - s * len + c * jit(i) * 22, px, py, 3 + 9 * rnd(i + f + 42) * (1 - abs(off) / R), i % 4 === 0 ? C.deep : i % 4 === 1 ? C.white : C.ice, i % 4 ? null : C.rim); }
           // the storm riding with it
           for (let i = 0; i < 34; i++) { const back = rnd(i + f * 3) * min(gone, 130), off = (rnd(i + f * 3 + 7) - .5) * R * 2.3; cut(g, x - c * back - s * off, hy - s * back + c * off, rnd(i + f + 11) * PI, (30 + 70 * rnd(i + f + 5)) * (1 - die), 2 + 4 * rnd(i + 17), i % 3 ? C.white : C.ice, i % 4 ? null : C.rim); }
+          // the big cut itself: very tall, very thin, sharp at both tips, leading the storm
+          crescent(g, x + c * 4, hy + s * 4, e.a, R * 1.35, 9 * (1 - die), C.ice, C.rim, 1.5, .6);
+          crescent(g, x + c * 5, hy + s * 5, e.a, R * 1.3, 4 * (1 - die), C.white, null, 1.45, .6);
         }
         // and then the whole way it came opens
         const q = e.t - e.far - .08;
