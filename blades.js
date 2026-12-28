@@ -2,8 +2,8 @@
 // Each one is written here whole: the item, its two moves (F, Y), the body, what strikes and what is seen.
 'use strict';
 (() => {
-  const { sin, cos, round, min, max, floor, hypot, atan2, abs, PI } = Math, TAU = PI * 2;
-  const { poly, blade, cut, crescent, star, ring, shards, inward, stroke, ramp, out, rnd, HIP } = SWORDS.pix;
+  const { sin, cos, round, min, max, floor, hypot, atan2, abs, sqrt, PI } = Math, TAU = PI * 2;
+  const { poly, blade, stroke, ramp, out, rnd, HIP } = SWORDS.pix;
   // how far a lunge or a blast gets: up to the first wall (a lunge also stops at things that stand)
   function split(W, x, y, a, far) { let d = 0; while (d < far) { const n = min(far, d + 6); if (!W.clear(x, y, x + cos(a) * n, y + sin(a) * n)) break; d = n; } return d; }
   function reach(W, x, y, a, far) { let d = 0; while (d < far) { const n = min(far, d + 6), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < o.r + 4)) break; d = n; } return d; }
@@ -14,25 +14,17 @@
 
   // Haki: black lightning with a red edge
   const H = { ink: '#0c0206', deep: '#5a0416', red: '#e8142e', hot: '#ff6a5a', white: '#fff4ee' };
-  // one clean zigzag, fat where it starts and sharp where it ends: a single black shape with a red edge
-  function zap(g, x0, y0, x1, y1, seed, w, n = 4) {
-    const L = hypot(x1 - x0, y1 - y0); if (L < 10 || w < 2) return; const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, A = [], B = [], M = [];
-    for (let i = 0; i <= n; i++) {
-      const k = i && i < n ? (i % 2 ? 1 : -1) * L * (.07 + .07 * rnd(seed + i)) : 0, px = x0 + (x1 - x0) * i / n + nx * k, py = y0 + (y1 - y0) * i / n + ny * k, h = w / 2 * (1 - i / n);
-      A.push([px + nx * h, py + ny * h]); B.push([px - nx * h, py - ny * h]); M.push([px, py]);
-    }
-    poly(g, [...A, ...B.slice(0, n).reverse()], H.ink, H.red); if (w >= 9) stroke(g, M.slice(0, n), 2, H.white);
+  // A rule of Nick's: an effect is ONE connected shape, clean. Nothing loose flying beside it, nothing stuck on.
+  // the colours of Haki, laid one inside the other: every layer is the same silhouette drawn in towards one point
+  function layered(g, P, fx, fy) {
+    const inside = (k) => P.map(([x, y]) => [fx + (x - fx) * k, fy + (y - fy) * k]);
+    poly(g, P, H.red, H.ink); poly(g, inside(.74), H.ink, null);
   }
-  // a crescent thrown on a slant: the diagonal of the cut stays in it
-  function slant(g, x, y, a, r, thick, col, rim, tilt) {
-    const n = 30, A = [], B = [], c = cos(a), s = sin(a), ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, y + px * st + py * ct]; };
-    for (let i = 0; i <= n; i++) { const b = (i / n * 2 - 1) * 1.45, u = cos(b) * r * .6, v = sin(b) * r, k = cos(b / 1.45 * PI / 2); A.push(turn(u, v)); B.push(turn(u - thick * k, v)); }
-    poly(g, [...A, ...B.reverse()], col, rim);
-  }
-  // the dome of an explosion: smooth over the top, flat along the floor
-  function dome(g, x, y, rx, ry, col, rim) { if (rx < 6 || ry < 4) return; poly(g, Array.from({ length: 33 }, (_, i) => { const a = i * TAU / 32; return [x + cos(a) * rx, y + sin(a) * ry * (sin(a) > 0 ? .45 : 1)]; }), col, rim); }
-  // a whole ring on the floor
-  function hoop(g, x, y, r, w, col) { if (w < 1.5 || r < 8) return; stroke(g, SWORDS.pix.arc(x, y, r, r * .5, 0, 0, PI), w, col); stroke(g, SWORDS.pix.arc(x, y, r, r * .5, 0, PI, TAU), w, col); }
+  // a serrated edge from a to b, bowed through c: the lightning is in the outline itself, not beside it
+  const edge = (a, c, b, n, amp, seed) => Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n, u = 1 - t, x = u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], y = u * u * a[1] + 2 * u * t * c[1] + t * t * b[1], L = hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const k = i && i < n ? (i % 2 ? 1 : -.35) * amp * (.5 + rnd(seed + i)) * sin(PI * t) : 0; return [x - (b[1] - a[1]) / L * k, y + (b[0] - a[0]) / L * k];
+  });
   const tint = (g, e, col, a) => { if (a <= .01 || !e.cam) return; const was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = col; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900); g.globalAlpha = was; };
 
   const ACE = {
@@ -88,94 +80,83 @@
       ace1: [[0, {}], [.3, { r: [-2, 6], ang: 165, l: [-2, 7], lean: -1, crouch: 3, wide: 6 }], [.75, { r: [-6, 1], ang: 205, l: [1, 4], lean: -5, crouch: 5, wide: 8 }], [1, { r: [-8, -5], ang: 232, l: [3, 3], lean: -7, crouch: 6, wide: 9 }], [1.2, { r: [12, 6], ang: 34, l: [-8, 4], lean: 12, crouch: 6, wide: 13 }], [2.3, { r: [11, 8], ang: 46, l: [-7, 4], lean: 9, crouch: 5, wide: 12 }], [3, {}]],
       ace2: [[0, {}], [.4, { r: [4, -6], ang: -90, l: [2, -5], crouch: 2, wide: 6 }], [.65, { r: [2, -11], ang: -90, l: [0, -10], lean: -1, wide: 6 }], [1, { r: [2, -11], ang: -90, l: [0, -10], lean: -1, wide: 6 }], [1.15, { r: [12, 7], ang: 46, l: [9, 6], lean: 11, crouch: 8, wide: 12 }], [2.45, { r: [11, 9], ang: 56, l: [8, 8], lean: 10, crouch: 8, wide: 12 }], [3, {}]],
     },
-    // ---------- the pictures: few shapes, each one whole and sharp, placed evenly ----------
+    // ---------- the pictures: each one whole ----------
     draw: {
-      // three threads of lightning climb the drawn blade, and one glint at its point
+      // the Haki climbs the drawn blade: one jagged flame of it, from the hand to past the point
       ace1charge: {
         dim: (e) => .55 * ramp(e.t, 0, ACE.ace1.wu * .8),
         over(g, e, now) {
-          const q = e.q, u = ramp(e.t, 0, ACE.ace1.wu), c = cos(q.face), s = sin(q.face), hx = q.x - c * 6, hy = q.y - HIP - s * 4, f = floor(now / 90);
-          const grow = out(ramp(u, .1, .85)), tx = hx - c * 34 * grow, ty = hy - s * 20 * grow - 24 * grow;
-          if (grow > .2) for (let i = 0; i < 3; i++) { const lift = (i - 1) * 13; zap(g, hx, hy, tx - s * lift * grow - c * (i === 1 ? 16 : 0), ty + c * lift * grow - (i === 1 ? 12 : 0), f * 3 + i * 17, 5 + 4 * u, 4); }
-          if (u > .8) { const k = ramp(u, .8, 1); star(g, tx, ty, 8 + 20 * k, H.white, .4 + k * .4, H.red); }
+          const q = e.q, u = ramp(e.t, 0, ACE.ace1.wu), c = cos(q.face), s = sin(q.face), h = [q.x - c * 4, q.y - HIP - s * 3], f = floor(now / 90), grow = out(ramp(u, .1, .9));
+          if (grow < .15) return;
+          const tip = [h[0] - c * 52 * grow, h[1] - s * 30 * grow - 38 * grow], mx = (h[0] + tip[0]) / 2, my = (h[1] + tip[1]) / 2, w = 26 * grow, nx = -(tip[1] - h[1]), ny = tip[0] - h[0], L = hypot(nx, ny) || 1;
+          layered(g, [...edge(h, [mx + nx / L * w, my + ny / L * w], tip, 8, 9 * grow, f), ...edge(tip, [mx - nx / L * w, my - ny / L * w], h, 8, 9 * grow, f + 40).slice(1, -1)], mx, my);
+          blade(g, h[0], h[1], h[0] + (tip[0] - h[0]) * .8, h[1] + (tip[1] - h[1]) * .8, 3 + 2 * u, H.white, null, null);
         },
       },
-      // the step is one white line; the verdict is one great crescent with two echoes of itself behind it
+      // the verdict: one shape, a great slanted crescent that pours back to where the cut began; then the one dark seam it left
       ace1: {
         dim(e) { return .66 * (1 - ramp(e.t, e.far + .5, e.far + 1)); },
         flash(e) { return .3 * (1 - ramp(e.t, 0, .07)); },
+        // the seam: a single line of black lightning along the whole cut, taken back from its start
         ground(g, e) {
-          const c = cos(e.a), s = sin(e.a), gone = min(e.d, ACE.ace1.speed * e.t), fade = 1 - ramp(e.t, e.far + .55, e.dur); if (gone < 8) return;
-          blade(g, e.x - c * 50, e.y - s * 50, e.x + c * (gone + 40), e.y + s * (gone + 40), 14 * fade, H.ink, H.red, null);
-          if (e.t < .3) hoop(g, e.x - c * 34, e.y, 14 + 100 * out(ramp(e.t, 0, .3)), 6 * (1 - ramp(e.t, .08, .3)), H.white);
+          const c = cos(e.a), s = sin(e.a), y = e.y - HIP, len = min(e.d, ACE.ace1.speed * e.t) + 40, from = out(ramp(e.t, e.far + .5, e.dur - .05)) * len; if (len - from < 24) return;
+          const n = max(3, floor(len / 34)), mid = [], A = [], B = [];
+          for (let i = 0; i <= n; i++) { const d = len * i / n - 40, k = i && i < n ? (i % 2 ? 1 : -1) * (9 + 9 * rnd(i + 970)) : 0; if (d + 40 >= from) mid.push([e.x + c * d - s * k, y + s * d + c * k]); }
+          if (mid.length < 2) return;
+          mid.forEach(([x, py], i) => { const h = 9 * sin(PI * (i + .5) / mid.length); A.push([x - s * h, py + c * h]); B.push([x + s * h, py - c * h]); });
+          poly(g, [...A, ...B.reverse()], H.ink, H.red);
         },
         over(g, e, now) {
-          const M = ACE.ace1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .26), tilt = (c < 0 ? -1 : 1) * .55;
+          const M = ACE.ace1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .3), tilt = (c < 0 ? -1 : 1) * .55;
           tint(g, e, '#3a0008', .6 * (1 - ramp(e.t, .14, .46)));
-          // the cut of the step, right across the view
-          if (e.t < .18) { const w = 1 - ramp(e.t, .05, .18); blade(g, e.x - c * 330 + s * 190, y - s * 330 - c * 190, e.x + c * 330 - s * 190, y + s * 330 + c * 190, 12 * w, H.white, H.red, null); }
-          if (die < .75) {
-            const R = (64 + 66 * out(ramp(e.t, 0, .14))) * (1 + die * .25), thin = 1 - die / .9;
-            // five straight lines of speed, evenly apart
-            for (let i = -2; i <= 2; i++) { const off = i * R * .3, len = min(gone + 40, 170 - 26 * abs(i)) * thin, back = R * (.1 + .16 * abs(i)), px = x - s * off - c * back, py = hy + c * off - s * back; blade(g, px - c * len, py - s * len, px, py, (i ? 5 : 9) * thin, i % 2 ? H.ink : H.red, i % 2 ? H.red : null, null); }
-            // the echoes, then the blade of Haki itself: red edge, black body, a white line along the front
-            for (const [back, size, w] of [[84, .62, 13], [44, .82, 22]]) if (gone > back) slant(g, x - c * back, hy - s * back, e.a, R * size, w * thin, H.deep, H.red, tilt);
-            slant(g, x + c * 8, hy + s * 8, e.a, R * 1.14, 48 * thin, H.red, H.ink, tilt);
-            slant(g, x + c * 7, hy + s * 7, e.a, R * 1.06, 34 * thin, H.ink, null, tilt);
-            slant(g, x + c * 11, hy + s * 11, e.a, R * 1.05, 6 * thin, H.white, null, tilt);
-          }
-          // what hangs in the air after it: seven strokes of lightning in a row, gone one after another
-          const q = e.t - e.far - .14;
-          if (q >= 0) for (let i = 0; i < 7; i++) {
-            const end = .5 + i * .06; if (q > end || (q > end - .08 && floor(now / 40) % 2)) continue;
-            const k = .06 + .15 * i, side = i % 2 ? 1 : -1, px = e.x + c * e.d * k - s * side * 22, py = y + s * e.d * k + c * side * 22, b = e.a + side * 1.05, l = 30 + 9 * (3 - abs(i - 3));
-            zap(g, px - cos(b) * l * .6, py - sin(b) * l * .6, px + cos(b) * l, py + sin(b) * l, i * 23 + 7, 8, 4);
-          }
-          if (e.t > e.far && e.t < e.far + .3) shards(g, x, hy, e.t - e.far, 9, 980, 200, .3, H.red, H.ink);
+          if (die >= 1) return;
+          const R = (62 + 62 * out(ramp(e.t, 0, .14))) * (1 + die * .2), ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, hy + px * st + py * ct]; };
+          const front = Array.from({ length: 25 }, (_, i) => { const b = (i / 24 * 2 - 1) * 1.45; return turn(cos(b) * R * .62, sin(b) * R); });
+          const len = min(gone + 70, 270) * (1 - die * .8), tail = [x - c * len, hy - s * len], f = floor(now / 90), in1 = turn(R * .5, R * .3), in2 = turn(R * .5, -R * .3);
+          const shape = [...front, ...edge(front[24], in1, tail, 10, 13, f).slice(1), ...edge(tail, in2, front[0], 10, 13, f + 20).slice(1, -1)], heart = turn(R * .56, 0), was = g.globalAlpha;
+          g.globalAlpha = was * (1 - die);
+          layered(g, shape, heart[0], heart[1]);
+          // the edge of the blade inside it, white
+          stroke(g, front.slice(3, 22).map(([px, py]) => [px - c * 3, py - s * 3]), 5, H.white);
+          g.globalAlpha = was;
         },
       },
-      // silence: the light drains, sparks stand still in two rings, the blade stands in its own dark
+      // silence: the light drains and a single spear of Haki stands up from the raised blade
       ace2charge: {
         dim: (e) => .82 * ramp(e.t, 0, ACE.ace2.wu * .45),
-        over(g, e) {
-          const q = e.q, u = ramp(e.t, 0, ACE.ace2.wu), x = q.x + cos(q.face) * 2, y = q.y - HIP - 22;
-          for (const [n, R, from] of [[10, 74, .1], [16, 138, .35]]) for (let i = 0; i < n; i++) { if (u < from + .3 * i / n) continue; const a = i * TAU / n, px = q.x + cos(a) * R, py = q.y - 18 + sin(a) * R * .5, z = i % 2 ? 3 : 5; poly(g, [[px - z * .6, py], [px, py - z], [px + z * .6, py], [px, py + z]], i % 2 ? H.red : H.white, H.ink); }
-          if (u > .35) { const h = 120 * out(ramp(u, .35, .8)); blade(g, x, y + 12, x, y - h, 10 + 4 * ramp(u, .6, 1), H.ink, H.red, null); if (u > .6) blade(g, x, y + 4, x, y - h * .8, 3, H.white, null, null); }
-          if (u > .75) star(g, x, y - 4, 8 + 20 * ramp(u, .75, 1), H.white, 0, H.red);
+        over(g, e, now) {
+          const q = e.q, u = ramp(e.t, 0, ACE.ace2.wu), x = q.x + cos(q.face) * 2, y = q.y - HIP - 14, h = 150 * out(ramp(u, .3, .95)); if (h < 8) return;
+          const w = 9 + 11 * ramp(u, .5, 1), tip = [x, y - h];
+          layered(g, [...edge([x, y + 8], [x + w * 2, y - h * .3], tip, 8, 5, 11), ...edge(tip, [x - w * 2, y - h * .3], [x, y + 8], 8, 5, 31).slice(1, -1)], x, y - h * .35);
+          blade(g, x, y + 4, x, y - h * .82, 4, H.white, null, null);
         },
       },
-      // the weight comes down as a cage of even lines, breaks into one dome and one pillar, and leaves as two rings
+      // one body from first to last: a column falls, swells into a dome where it lands, and sinks into the wave that leaves it
       ace2: {
         dim(e) { return .84 * (1 - ramp(e.t, 1.05, 1.5)); },
         flash(e) { const d = e.t - ACE.ace2.press; return d >= 0 ? .14 * (1 - ramp(d, 0, .09)) : 0; },
+        // the floor under it: one disc with a torn edge, that opens into one ring and runs outwards
         ground(g, e) {
-          const M = ACE.ace2, k = out(ramp(e.t, 0, M.press)), d = e.t - M.press, fade = 1 - ramp(e.t, 1.1, e.dur);
-          dome(g, e.x, e.y, M.radius * k * fade, M.radius * .5 * k * fade, H.ink, H.deep);
-          if (d < 0) return;
-          for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + .13, R = (i % 2 ? 126 : 184) * out(ramp(d, 0, .14)); blade(g, e.x, e.y, e.x + cos(a) * R, e.y + sin(a) * R * .5, 14 * fade, H.ink, H.red, null); }
+          const M = ACE.ace2, d = e.t - M.press; if (d < 0) return;
+          const R = M.radius * 1.25 * out(ramp(d, 0, .14)) + 240 * out(ramp(d, .16, .85)), thick = 34 * (1 - ramp(d, .3, .85)), open = ramp(d, .24, .42);
+          if (thick < 2) return;
+          if (open <= 0) return poly(g, Array.from({ length: 40 }, (_, i) => { const a = i * TAU / 40, k = i % 2 ? 1 : 1.2; return [e.x + cos(a) * R * k, e.y + sin(a) * R * .5 * k]; }), H.ink, H.red);
+          for (const [dr, w, col] of [[0, thick, H.red], [-thick * .2, thick * .4, H.ink]]) for (const half of [0, PI]) stroke(g, SWORDS.pix.arc(e.x, e.y, R + dr, (R + dr) * .5, 0, half, half + PI), w, col);
         },
         over(g, e, now) {
-          const M = ACE.ace2, x = e.x, y = e.y - HIP, d = e.t - M.press, f = floor(now / 90);
+          const M = ACE.ace2, x = e.x, d = e.t - M.press, fall = ramp(e.t, 0, M.press), y = e.y;
           tint(g, e, '#2a0006', .42 * ramp(d, 0, .05) * (1 - ramp(d, .15, .5)));
-          if (d < 0) {
-            // nothing touches them: the air itself comes down on the spot
-            const k = out(ramp(e.t, 0, M.press));
-            for (let i = 0; i < 12; i++) { const a = i * TAU / 12, px = x + cos(a) * M.radius, py = e.y + sin(a) * M.radius * .5, low = py - 250 * (1 - k); blade(g, px, low - 150, px, low, 5, H.red, H.ink, null); }
-            hoop(g, x, e.y, M.radius * (2.1 - 1.1 * k), 5, H.white); hoop(g, x, e.y, M.radius * (1.6 - .6 * k), 4, H.red);
-            return;
-          }
-          // the pressure wave along the floor
-          for (const [born, w] of [[.1, 14], [.3, 8]]) { const age = d - born; if (age < 0 || age > .72) continue; const R = 60 + 250 * out(ramp(age, 0, .72)), t = w * (1 - ramp(age, .2, .72)); hoop(g, x, e.y, R, t + 5, H.red); hoop(g, x, e.y, R - 3, t * .5, born < .2 ? H.white : H.ink); }
-          // the pillar: straight up, narrowing until it is gone
-          const up = out(ramp(d, 0, .1)), slim = 1 - ramp(d, .2, .72);
-          if (slim > .03) { const H0 = 420 * up, w = 46 * slim; for (const [k, col, rim] of [[1, H.red, H.ink], [.66, H.ink, null], [.24, H.white, null]]) poly(g, [[x - w * k, e.y], [x - w * k * .55, e.y - H0 * .55], [x, e.y - H0 * (k === 1 ? 1 : .94)], [x + w * k * .55, e.y - H0 * .55], [x + w * k, e.y]], col, rim); }
-          // ten strokes of lightning, long and short by turns
-          const gone = ramp(d, .2, .55);
-          if (gone < 1) for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + .31, far = (i % 2 ? 130 : 200) * out(ramp(d, 0, .12)), from = 24 + far * gone * .7; zap(g, x + cos(a) * from, y + sin(a) * from * .6, x + cos(a) * far, y + sin(a) * far * .6, i * 17 + f * 3, (i % 2 ? 9 : 14) * (1 - gone), 4); }
-          // the dome
-          const grow = out(ramp(d, 0, .13)), die = ramp(d, .18, .5), R = M.radius * grow * (1 + die * .25);
-          if (die < 1) { dome(g, x, e.y - 6, R * (1 - die * .35), R * .78 * (1 - die), H.ink, H.red); dome(g, x, e.y - 6, R * .72 * (1 - die), R * .56 * (1 - die), H.red, null); dome(g, x, e.y - 6, R * .42 * (1 - ramp(d, .05, .3)), R * .34 * (1 - ramp(d, .05, .3)), H.white, null); }
-          shards(g, x, y, d - .02, 12, 1140, 320, .6, H.red, H.ink);
+          const grow = out(ramp(d, 0, .13)), sink = ramp(d, .18, .55), slim = 1 - ramp(d, .22, .68); if (slim <= .03 && sink >= 1) return;
+          // its outline: how wide it is at every height
+          const low = y - 330 * (1 - fall * fall), neck = max(3, 30 * (.35 + .65 * fall) * slim), R = max(neck, M.radius * grow * (1 + sink * .2)), dh = M.radius * .85 * grow * (1 - sink), top = y - 470;
+          const side = [[neck * .5, top]];
+          for (let i = 0; i <= 14; i++) { const k = 1 - i / 14, w = neck + (R - neck) * sqrt(max(0, 1 - k * k)); side.push([w, low - dh * k - (i ? 0 : 6)]); }
+          const base = Array.from({ length: 13 }, (_, i) => { const a = i * PI / 12; return [x + cos(a) * R, low + sin(a) * R * max(.3 * grow, 1.8 * (1 - grow))]; });
+          const shape = [...side.map(([w, py]) => [x + w, py]), ...base.slice(1, -1), ...side.slice().reverse().map(([w, py]) => [x - w, py])];
+          poly(g, shape, H.red, H.ink);
+          poly(g, shape.map(([px, py]) => [x + (px - x) * .68, low + (py - low) * .82]), H.ink, null);
+          const core = (1 - ramp(d, .06, .4));
+          if (core > .05) poly(g, shape.map(([px, py]) => [x + (px - x) * .34 * core, low + (py - low) * (d < 0 ? .96 : .5 * core + .1)]), H.white, null);
         },
       },
     },
