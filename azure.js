@@ -64,7 +64,7 @@ window.AZURE = (() => {
     return base; }
 
   // ----- the techniques and the transformation. The clock is t (seconds) -----
-  const BO = { open: .06, speed: 760 }, KA = { at: [.06, .18, .3, .42, .54], n: 32, t0: .06, gap: .018, cone: 1.35, cuts: 5 } /* at = the sounds; n razors, one every gap, inside cone radians */, TA = { rise: .5, fire: .8, dive: .98, hit: 1.42, top: 330, back: 300, at: [1.47, 1.53, 1.59, 1.65, 1.71, 1.77, 1.83] } /* Shoryu Kaen Hakke: up, out of sight, it catches fire there and comes down as a meteor; then the ground burns */;
+  const BO = { open: .06, speed: 760 }, KA = { at: [.06, .18, .3, .42, .54], n: 32, t0: .06, gap: .018, cone: 1.35, cuts: 5 } /* at = the sounds; n razors, one every gap, inside cone radians */, TA = { spin: .14, rise: .62, fire: .8, dive: .94, hit: 1.46, top: 300, back: 300, at: [1.5, 1.56, 1.62, 1.68, 1.74, 1.8, 1.86], hot: 2.5, cool: 2.6 } /* hot = seconds after the landing it still burns, cool = seconds the fire takes to go out */ /* Shoryu Kaen Hakke: up, out of sight, it catches fire there and comes down as a meteor; then the ground burns */;
   // Boro Breath: it gathers itself low, rises high and far back with its claws spread, and fires with the whole neck stretched out like the barrel of a cannon. No turning
   const boro = ({ t, wu, act, rec }) => { const T = t - wu, low = P({ head: [34, 0, 14], hp: -.3, A: .9, B: .5, FR: [34, 22, -14], FL: [34, -22, -14], low: .5, grip: 1, cloud: 1.3 }), high = P({ head: [-4, 0, 58], hp: .12, jaw: 1, A: 1.45, B: .9, FR: [24, 30, 2], FL: [24, -30, 2], grip: 1, fire: 1, cloud: 2.1 }), go = P({ head: [50, 0, 24], hp: -.16, jaw: 1, A: .45, B: .25, tp: .8, FR: [40, 28, -16], FL: [40, -28, -16], grip: 1, fire: 1, cloud: 2.2 });
     if (t < wu) { const a = inOut(t / (wu * .3)), b = inOut((t - wu * .32) / (wu * .5)), j = b * S_(t * 70) * .9; const o = mix(mix(P({}), low, a), high, b); o.head = [o.head[0] + j, o.head[1], o.head[2] + j * .5]; o.fire = clamp((t / wu - .25) / .65, 0, 1); return o; }
@@ -283,12 +283,16 @@ window.AZURE = (() => {
   }
   // ---- the pictures of it: everything comes from the clock of the move, so a friend's dragon shows the same ----
   function kaen(t, wu, act, rec) { const T = t - wu, u = T - TA.hit;
-    // blue on the way up; fire from the moment it is lit up there; blue again as the smoke clears
-    const k = T < TA.fire ? 0 : T < act ? 1 : clamp(1 - (T - act) / (rec * .6), 0, 1);
-    const fall = clamp((T - TA.dive) / (TA.hit - TA.dive), 0, 1), z = T < 0 ? 0 : T < TA.rise ? TA.top * (T / TA.rise) ** 2.2 : T < TA.hit ? TA.top * (1 - fall ** 1.35) : 0;
-    const back = T >= TA.fire && T < TA.hit ? TA.back * (1 - fall ** 1.35) : 0;
-    const tilt = T < -.15 ? 0 : T < TA.fire ? -Math.round(5 * clamp((T + .15) / .28, 0, 1)) : T < TA.hit ? 5 : 0;
-    return { T, k, z, back, tilt, aim: T >= TA.fire && T < TA.hit, hide: (T > TA.rise && T < TA.dive) || (u >= 0 && u < .42), flick: Math.floor(t * 16) % 3 }; }
+    // blue on the way up; fire from the moment it is lit up there, and it stays lit (see kaenCool for after the move)
+    const k = T < TA.fire ? 0 : 1, up = clamp((T - TA.spin) / (TA.rise - TA.spin), 0, 1), fall = clamp((T - TA.dive) / (TA.hit - TA.dive), 0, 1);
+    const z = T < TA.spin ? 0 : T < TA.rise ? TA.top * 1.5 * up ** 1.7 : T < TA.hit ? TA.top * (1 - fall ** 1.15) : 0;
+    const back = T >= TA.fire && T < TA.hit ? TA.back * (1 - fall ** 1.15) : 0;
+    // first it turns on itself where it is, then it points at the sky and goes; nose down on the way back
+    const coil = T < TA.spin ? 1 + clamp((T + .5) / (.5 + TA.spin), 0, 1) * .92 : null;
+    const tilt = T < TA.spin ? 0 : T < TA.fire ? -Math.min(8, 3 + Math.floor((T - TA.spin) / .025)) : T < TA.hit ? 4 : 0;
+    return { T, k, z, back, tilt, coil, aim: T >= TA.fire && T < TA.hit, hide: T > TA.rise && T < TA.dive, flick: Math.floor(t * 16) % 3 }; }
+  // after the landing: how much fire is left on it, 1 → 0 (u = seconds since it came down)
+  const kaenCool = (u) => (u < TA.hot ? 1 : clamp(1 - (u - TA.hot) / TA.cool, 0, 1));
   // hard-edged shapes in the world's big pixels
   function pfill(g, pts, col) { let lo = 1e9, hi = -1e9; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } g.fillStyle = col; for (let y = 2 * Math.round(lo / 2); y <= hi; y += 2) { const xs = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y + 1) !== (b[1] <= y + 1)) xs.push(a[0] + (b[0] - a[0]) * (y + 1 - a[1]) / (b[1] - a[1])); } xs.sort((m, n) => m - n); for (let i = 0; i + 1 < xs.length; i += 2) g.fillRect(2 * Math.round(xs[i] / 2), y, Math.max(2, 2 * Math.round((xs[i + 1] - xs[i]) / 2)), 2); } }
   const star = (x, y, r, squash, seed, lift) => Array.from({ length: 36 }, (_, i) => { const a = i / 36 * TAU, k = r * (i % 2 ? 1.12 + .42 * rnd(seed + i) : .86 + .12 * rnd(seed + i * 3)); return [x + C_(a) * k, y + S_(a) * k * squash - (i % 2 && S_(a) < .3 ? rnd(seed + i * 7) * r * lift : 0)]; });
@@ -305,22 +309,29 @@ window.AZURE = (() => {
   function ball(g, x, y, r, seed, squash = 1) { if (r < 3) return; for (const [m, c, n] of [[1, '#5a0f08', 0], [.92, '#c22f10', 3], [.74, '#ff7a1a', 9], [.52, '#ffc83c', 15], [.3, '#fff3b0', 21]]) pfill(g, star(x + rnd(seed + n) * r * .1 - r * .05, y - (1 - m) * r * .2, r * m * .8, squash, seed + n, .25), c); }
   // over everything: the meteor, the flash, the fireball, the smoke and what flies out of it
   function kaenOver(g, p, t, wu, R, cam, mine) { const T = t - wu; if (T < -.2) return; const x = p.x, y = p.y, u = T - TA.hit, W = cam[0], H = cam[1];
-    if (T >= TA.rise * .1 && T < TA.rise) for (let i = 0; i < 14; i++) { const q = mod(T * 7 + rnd(i), 1); pline(g, x + (rnd(i + 3) - .5) * 120, y - 40 - q * 190, x + (rnd(i + 3) - .5) * 120, y - 70 - q * 190 - 30 * rnd(i), '#d4f4ff', 1 - q); }
+    if (T > -.45 && T < TA.rise * .7) { const q = clamp((T + .45) / .45, 0, 1), lift = kaen(t, wu, 9, 1).z; for (let i = 0; i < 5; i++) { const a0 = t * 15 + i * 1.3, rr = (34 + 17 * i) * q, yy = y - 18 - i * 26 - lift * .6; for (let n = 0; n < 16; n++) { const A = a0 + n * .17; g.fillStyle = n > 10 ? '#ffffff' : '#bfeaff'; g.fillRect(ev(x + C_(A) * rr), ev(yy + S_(A) * rr * .34), 4, 2); } } }
+    if (T >= TA.spin && T < TA.rise) for (let i = 0; i < 14; i++) { const q = mod(T * 7 + rnd(i), 1); pline(g, x + (rnd(i + 3) - .5) * 120, y - 40 - q * 190, x + (rnd(i + 3) - .5) * 120, y - 70 - q * 190 - 30 * rnd(i), '#d4f4ff', 1 - q); }
     // up there, where it cannot be seen, it catches fire: a new sun at the top of the sky
     if (T >= TA.fire - .12 && T < TA.dive + .06) { const k = clamp((T - TA.fire + .12) / .34, 0, 1), sx = x - C_(p.face) * TA.back * .62, sy = Math.max(H + 34, y - 205), r = 8 + 34 * out(k); lamp(g, sx, sy, r * 3.4, '255,150,60', .75 * k); ball(g, sx, sy, r, 60 + Math.floor(T * 14)); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + T * 1.6, L = r + 16 + 60 * k * (i % 2 ? .5 : 1); pline(g, sx + C_(a) * r * .8, sy + S_(a) * r * .8, sx + C_(a) * L, sy + S_(a) * L, i % 2 ? '#ffc83c' : '#fff3b0', 1, 2); }
       for (let i = 0; i < 22; i++) { const q = mod(T * 3 + rnd(i), 1), a = rnd(i + 7) * TAU, d = (1 - q) * 110 + 12; shard(g, sx + C_(a) * d, sy + S_(a) * d, q > .6 ? 1 : 0, '#ffc83c', q); } }
-    if (u >= 0 && u < 1.3) { const e = out(clamp(u / .16, 0, 1));
-      // smoke climbs behind the fire
-      if (u > .22) for (let i = 0; i < 17; i++) { const q = clamp((u - .22 - rnd(i) * .2) / .85, 0, 1); if (q <= 0 || q >= 1) continue; const col = i < 8, sx = x + (rnd(i + 4) - .5) * (col ? 34 : 130) * (.5 + q), sy = y - (col ? 20 + 150 * out(q) * (i / 8) : 96 + 74 * out(q) + (rnd(i + 9) - .5) * 44), r = (col ? 24 : 36) * (.6 + q * .7); g.globalAlpha = .8 * (1 - q * q); pfill(g, star(sx, sy, r, .8, 90 + i, .1), '#2a1a18'); pfill(g, star(sx - 3, sy - 4, r * .66, .8, 120 + i, .1), '#4c322c'); if (u < .65) pfill(g, star(sx, sy + 4, r * .34, .8, 140 + i, .1), '#a8481c'); g.globalAlpha = 1; }
-      // the fireball: it swells off the ground, then lifts and burns out
-      if (u < .62) { const lift = 70 * clamp((u - .14) / .48, 0, 1), die = clamp(1 - (u - .34) / .28, 0, 1), s = Math.floor(u * 18); g.globalAlpha = die; for (const [dx, dy, r] of [[-62, -16, 44], [66, -20, 48], [-30, -58, 46], [36, -66, 42], [0, -34, 92]]) ball(g, x + dx * e * (1 + u * .5), y + dy * e - lift, r * e * (.6 + .4 * die), s + Math.round(dx) + 200); g.globalAlpha = 1; lamp(g, x, y - 40 - lift, 250, '255,160,60', .7 * die); }
-      // the blast wave, twice
-      for (const [at, far, c] of [[0, 250, '#fff3b0'], [.14, 190, '#ff7a1a']]) { const q = (u - at) / .5; if (q > 0 && q < 1) { halo(g, x, y, 0, far * out(q), far * .46 * out(q), c, 1 - q); halo(g, x, y, 0, far * out(q) - 5, far * .46 * out(q) - 3, c, (1 - q) * .7); } }
+    if (u >= 0 && u < 1.7) { const e = out(clamp(u / .14, 0, 1)), f = Math.floor(u * 18);
+      // smoke: a tall stem, a broad head and a low skirt rolling out, behind the fire
+      if (u > .3) for (let i = 0; i < 34; i++) { const q = clamp((u - .3 - rnd(i) * .25) / 1.05, 0, 1); if (q <= 0 || q >= 1) continue; const kind = i < 9 ? 0 : i < 20 ? 1 : 2; const sx = x + (kind === 0 ? (rnd(i + 4) - .5) * 60 : kind === 1 ? (rnd(i + 4) - .5) * 240 * (.6 + q) : C_(i * 1.7) * (110 + 150 * out(q))), sy = y + (kind === 0 ? -(20 + 210 * out(q) * (i / 9)) : kind === 1 ? -(150 + 90 * out(q)) + (rnd(i + 9) - .5) * 70 : S_(i * 1.7) * (50 + 66 * out(q)) - 10), r = (kind === 1 ? 52 : kind === 0 ? 34 : 28) * (.6 + q * .7); g.globalAlpha = .85 * (1 - q * q); pfill(g, star(sx, sy, r, .8, 90 + i, .1), '#2a1a18'); pfill(g, star(sx - 3, sy - 4, r * .66, .8, 130 + i, .1), '#4c322c'); if (u < .85) pfill(g, star(sx, sy + 4, r * .34, .8, 170 + i, .1), '#a8481c'); g.globalAlpha = 1; }
+      // the fireball: wide enough to swallow the whole dragon, then it lifts and burns out
+      if (u < .95) { const lift = 90 * clamp((u - .3) / .65, 0, 1), die = clamp(1 - (u - .6) / .35, 0, 1), s = 200 + f; g.globalAlpha = die;
+        for (const [dx, dy, r, late] of [[-200, -12, 58, .05], [196, -18, 56, .06], [-134, -44, 80, .02], [132, -50, 84, .03], [-66, -92, 82, .02], [70, -100, 78, .04], [0, -130, 84, .05], [-74, -20, 96, 0], [78, -24, 92, 0], [0, -48, 150, 0]]) { const g1 = out(clamp((u - late) / .14, 0, 1)); if (g1 > 0) ball(g, x + dx * g1 * (1 + u * .25), y + dy * g1 - lift, r * g1 * (.7 + .3 * die), s + Math.round(dx)); }
+        // the column of fire that stands up out of the middle
+        const h = 380 * out(clamp(u / .22, 0, 1)), w = 62 * (1 - clamp((u - .45) / .5, 0, 1)); if (w > 3) for (const [m, c] of [[1, '#c22f10'], [.72, '#ff7a1a'], [.45, '#ffc83c'], [.2, '#fff3b0']]) { const pts = []; for (let i = 0; i <= 10; i++) pts.push([x - w * m * (1 + .5 * rnd(f + i) - (i / 10) * .4), y - h * i / 10]); for (let i = 10; i >= 0; i--) pts.push([x + w * m * (1 + .5 * rnd(f + i + 20) - (i / 10) * .4), y - h * i / 10]); pfill(g, pts, c); }
+        g.globalAlpha = 1; lamp(g, x, y - 60 - lift, 420, '255,160,60', .75 * die); }
+      // more blasts going off round it, one after another
+      for (let i = 0; i < 12; i++) { const q = (u - .2 - i * .065) / .3; if (q <= 0 || q >= 1) continue; const a = i * 2.4, d = 110 + 130 * rnd(i + 31), bx = x + C_(a) * d, by = y + S_(a) * d * .45 - 14; g.globalAlpha = 1 - q * q; ball(g, bx, by, (16 + 30 * rnd(i + 17)) * out(q), 400 + i + f); g.globalAlpha = 1; halo(g, bx, by, 0, 60 * out(q), 28 * out(q), '#fff3b0', 1 - q); lamp(g, bx, by, 70, '255,190,90', .6 * (1 - q)); }
+      // the blast wave, three times
+      for (const [at, far, c] of [[0, 380, '#fff3b0'], [.12, 300, '#ff7a1a'], [.3, 340, '#ffc83c']]) { const q = (u - at) / .55; if (q > 0 && q < 1) { const R1 = far * out(q); halo(g, x, y, 0, R1, R1 * .46, c, 1 - q); halo(g, x, y, 0, R1 - 5, R1 * .46 - 3, c, 1 - q); halo(g, x, y, 0, R1 - 11, R1 * .46 - 6, '#c22f10', (1 - q) * .7); } }
       // rock and ember thrown out
-      for (let i = 0; i < 70; i++) { const a = rnd(i) * TAU, v = 60 + 210 * rnd(i + 5), q = clamp(u / (.55 + .5 * rnd(i + 8)), 0, 1); if (q >= 1) continue; const d = v * out(q), X = x + C_(a) * d, Y = y + S_(a) * d * .5 - (50 + 130 * rnd(i + 9)) * S_(PI * q); if (i % 3 === 0) { g.fillStyle = '#1c0803'; g.fillRect(ev(X) - 2, ev(Y) - 2, i % 2 ? 8 : 6, i % 2 ? 8 : 6); g.fillStyle = '#7a4a2c'; g.fillRect(ev(X), ev(Y), i % 2 ? 4 : 2, i % 2 ? 4 : 2); } else shard(g, X, Y, q < .4 && i % 5 === 1 ? 2 : i % 2, ['#fff3b0', '#ffc83c', '#ff7a1a'][i % 3], 1 - q * q); }
-      if (u < .16) { g.fillStyle = u < .012 ? '#fff8d8' : `rgba(255,214,140,${.55 * (1 - u / .16)})`; g.fillRect(W - 20, H - 20, 680, 400); } }
+      for (let i = 0; i < 150; i++) { const a = rnd(i) * TAU, v = 80 + 300 * rnd(i + 5), q = clamp(u / (.65 + .7 * rnd(i + 8)), 0, 1); if (q >= 1) continue; const d = v * out(q), X = x + C_(a) * d, Y = y + S_(a) * d * .5 - (60 + 210 * rnd(i + 9)) * S_(PI * q); if (i % 3 === 0) { g.fillStyle = '#1c0803'; g.fillRect(ev(X) - 2, ev(Y) - 2, i % 2 ? 10 : 6, i % 2 ? 8 : 6); g.fillStyle = '#7a4a2c'; g.fillRect(ev(X), ev(Y), i % 2 ? 6 : 2, i % 2 ? 4 : 2); } else { shard(g, X, Y, q < .4 && i % 5 === 1 ? 2 : i % 2, ['#fff3b0', '#ffc83c', '#ff7a1a'][i % 3], 1 - q * q); if (i % 7 === 1) pline(g, X, Y, X - C_(a) * 16 * (1 - q), Y - S_(a) * 8 * (1 - q), '#ff7a1a', 1 - q); } }
+      if (u < .2) { g.fillStyle = u < .012 ? '#fff8d8' : `rgba(255,214,140,${.65 * (1 - u / .2)})`; g.fillRect(W - 20, H - 20, 680, 400); } }
     // the picture narrows while it happens, on the screen of the one who does it
-    if (mine) { const k = clamp((T + .2) / .25, 0, 1) * clamp(1 - (u - .85) / .3, 0, 1), h = ev(30 * k); if (h > 0) { g.fillStyle = '#05030a'; g.fillRect(W - 20, H - 20, 680, h + 20); g.fillRect(W - 20, H + 360 - h, 680, h + 20); } } }
+    if (mine) { const k = clamp((T + .2) / .25, 0, 1) * clamp(1 - (u - 1.1) / .25, 0, 1), h = ev(30 * k); if (h > 0) { g.fillStyle = '#05030a'; g.fillRect(W - 20, H - 20, 680, h + 20); g.fillRect(W - 20, H + 360 - h, 680, h + 20); } } }
   // behind the dragon: the comet it rides in
   function kaenSky(g, p, t, wu) { const T = t - wu, x = p.x, y = p.y;
     // the meteor: a great head of fire round the jaws and a long burning tail back up the way it came
@@ -332,5 +343,5 @@ window.AZURE = (() => {
   const KAEN = { at: -1e9, k: 0 };
   // from one pose to the next, without a jump
   function live(p, F, key, now, dur = 170) { const G = p.azG = p.azG || { at: -1e9 }; if (now - G.at > 260) { G.key = key; G.from = null; } else if (key !== G.key) { G.key = key; G.from = { ...G.out, ts: turn(G.out.ts), roll: turn(G.out.roll) }; G.t0 = now; } G.at = now; if (G.from) { const k = (now - G.t0) / dur; if (k >= 1) G.from = null; else { const q = mix(G.from, F, inOut(k)); q.step = F.step; F = q; } } G.out = F; return F; }
-  return { ST, SET, POSE, MOVES, BO, KA, TA, BL, pick, stance, frame, lowOf, birth, draw, shadow, live, beam, dim, charge, kaen, kaenGround, kaenSky, kaenOver, blades, step, drawBlades, vortex, impact, trails, aura, tick, play, SND, init };
+  return { ST, SET, POSE, MOVES, BO, KA, TA, BL, pick, stance, frame, lowOf, birth, draw, shadow, live, beam, dim, charge, kaen, kaenCool, kaenGround, kaenSky, kaenOver, blades, step, drawBlades, vortex, impact, trails, aura, tick, play, SND, init };
 })();
