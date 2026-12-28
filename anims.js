@@ -91,6 +91,11 @@ window.ANIMS = (() => {
 
   // powers: poses shared by abilities that move the same way
   const CASTS = {
+    // Seiryu, normal form: a clawed swipe with the right hand, with the left, with both
+    seistomp: [[0, {}], [1, { ka: 15, kl: 9, r: [-5, 3], l: [6, 2], lean: -3, hop: 2 }], [1.15, { r: [8, 8], l: [-5, 7], lean: 4, crouch: 6, wide: 7 }], [2.3, { r: [7, 8], l: [-5, 7], lean: 3, crouch: 5, wide: 6 }], [3, {}]],
+    seiraimei: [[0, {}], [1, { r: [-7, 3], l: [5, 3], lean: -2, crouch: 4, wide: 5 }], [1.08, { r: [12, 2], l: [-6, 5], lean: 6, crouch: 3, wide: 7 }], [2.4, { r: [12, 2], l: [-6, 5], lean: 5, crouch: 3, wide: 6 }], [3, {}]],
+    seihorai: [[0, {}], [.25, { r: [-5, 8], l: [-5, 8], lean: 2, crouch: 6, wide: 6 }], [.6, { r: [5, -8], l: [-4, -8], lean: -2, crouch: 2, wide: 2 }], [.95, { r: [3, -7], l: [-2, -7], lean: 1, crouch: 3 }], [1.05, { r: [9, 8], l: [-6, 8], lean: 4, crouch: 7, wide: 8 }], [2.3, { r: [8, 8], l: [-6, 8], lean: 3, crouch: 5, wide: 7 }], [3, {}]],
+    seiclawr: P('r', 'claw').keys, seiclawl: P('l', 'claw').keys, seiclaw2: P('r', 'claw', { both: 1 }).keys,
     push: [[0, {}], [1, { r: [-4, 5], l: [-3, 6], lean: -3, crouch: 2, wide: 3 }], [1.3, { r: [11, 3], l: [9, 4], lean: 5, wide: 4 }], [2.4, { r: [11, 3], l: [9, 4], lean: 5, wide: 4 }], [3, {}]],
     fist: [[0, {}], [1, { r: [-6, 3], l: [5, 3], lean: -4, crouch: 2, wide: 4 }], [1.25, { r: [12, 3], l: [-3, 6], lean: 6, wide: 5 }], [2.3, { r: [12, 3], l: [-3, 6], lean: 6, wide: 5 }], [3, {}]],
     slam: [[0, {}], [1, { r: [1, -10], l: [1, -10], lean: -2, hop: 5 }], [1.3, { r: [5, 11], l: [4, 11], lean: 5, crouch: 6, wide: 4, hop: 0 }], [2.4, { r: [5, 11], l: [4, 11], lean: 5, crouch: 6, wide: 4 }], [3, {}]],
