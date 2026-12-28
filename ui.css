@@ -169,6 +169,15 @@ html #mapc{width:auto;max-width:100%;height:min(52vh,560px);display:block;margin
 /* the interface grows and shrinks with the window (--z is set in game.js: 1 = 1280 x 720) */
 html #hud,html #menu{zoom:var(--z,1)}html #menu .panel{max-height:calc(84vh / var(--z,1));width:min(1000px,calc(94vw / var(--z,1)))}html #menu[data-id=pause] .panel{width:min(720px,calc(94vw / var(--z,1)))}html #mapc{height:340px}html #poster{height:380px}
 html #fruits:not([style*=none])~#prompts{transform:scale(.72)}
+/* the moves of your weapon, left of the fruit panel. The boss's name and bar move over to make room */
+html #wmoves{position:absolute;right:332px;bottom:18px;width:268px;padding:0 4px 1px;font-size:17px}html #wmoves.solo{right:18px;width:304px}
+html #wmoves>b{display:block;font-weight:400;font-size:18px;line-height:18px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
+html #wmoves .wab{display:grid;gap:3px;margin-top:2px}html #wmoves .ab{position:relative;display:flex;align-items:center;gap:7px;overflow:hidden;background:var(--well);border:0 solid;border-width:5px;border-image:url(ui/thin.png) 15 / 15px / 0 stretch;padding:0 3px;min-height:29px}
+html #wmoves .ab>i{position:absolute;left:-5px;top:-5px;bottom:-5px;background:rgba(255,230,170,.28)}html #wmoves .ab kbd{position:relative;font:inherit;font-weight:700;min-width:20px;text-align:center;color:#120c06;background:var(--gold);padding:0 4px}
+html #wmoves .ab span{position:relative;flex:1;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html #wmoves .ab small{position:relative;color:var(--dim);font-size:16px;white-space:nowrap}
+html #wmoves .ab.cd span,html #wmoves .ab.low span,html #wmoves .ab.off span{opacity:.5}html #wmoves .ab.cd kbd,html #wmoves .ab.off kbd{background:#6a6252;color:var(--dim)}html #wmoves .ab.cd small{color:#fff}
+html #wmoves:not([style*=none]):not(.solo)~#boss{left:calc(50% - 170px)}
+html #wmoves.solo:not([style*=none])~#prompts{bottom:132px;transform:scale(.8)}
 html #party .pm{border:0;border-image:none;background:none!important;font-size:17px;margin-bottom:5px}
 
 /* the panel of the Seiryu: azure instead of gold */

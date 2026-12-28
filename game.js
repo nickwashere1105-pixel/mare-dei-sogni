@@ -2538,7 +2538,7 @@
     write('ex', !!p.exhausted, (on) => stEl.classList.toggle('ex', on)); write('poison', p.poison > 0, (on) => hpEl.classList.toggle('poison', on));
     write('lbl', p.exhausted ? 'EXHAUSTED — let your stamina recover' : `${Math.ceil(Math.max(0, p.hp))} / ${p.maxHp} HP`, (v) => { lblEl.textContent = v; });
     const qe = inv.get(inv.equip['q' + (p.quick + 1)]); write('count', qe ? '×' + qe.qty : '', (v) => { countEl.textContent = v; });
-    write('coins', lv + '|' + inv.coins + '|' + p.bounty, () => { coinEl.innerHTML = `<span class="lv">Lv ${lv}</span> ${inv.coins} ${ITEMS.CURRENCY.name} <span class="bty">Bounty ${berry(p.bounty)}</span>`; }); renderPowers();
+    write('coins', lv + '|' + inv.coins + '|' + p.bounty, () => { coinEl.innerHTML = `<span class="lv">Lv ${lv}</span> ${inv.coins} ${ITEMS.CURRENCY.name} <span class="bty">Bounty ${berry(p.bounty)}</span>`; }); renderPowers(); renderWeaponMoves();
     let sts = ''; if (p.poison > 0) sts += `<span class="stat" style="color:#8ae07a">☠ Poison ${Math.ceil(p.poison)}s</span>`; if (p.stamBuff > 0) sts += `<span class="stat" style="color:#8ac86a">⚡ ${Math.ceil(p.stamBuff)}s</span>`; if (p.hone > 0) sts += `<span class="stat" style="color:#e2cf9f">⚔ +10% ${Math.ceil(p.hone)}s</span>`; if (p.poisonImm > 0) sts += `<span class="stat" style="color:#8ad0ff">✚ ${Math.ceil(p.poisonImm)}s</span>`;
     write('sts', sts, (v) => { statEl.innerHTML = v; });
     renderBoss();
@@ -2580,6 +2580,29 @@
     if (F) kitPanel(fs, p, F);
     if (RF) { const sera = PC.race === 'seraphim'; fl.className = 'box ' + (p.flame ? 'on' : 'offf') + (sera ? ' sera' : ''); fl.innerHTML = `<b>${esc(RF.name)}: ${p.flame ? 'ON' : p.buffs.burst ? 'BURST' : 'OFF'}</b><small>${keyOf('flame')}${p.flameCd > 0 ? ' · ' + Math.ceil(p.flameCd) + 's' : ''}</small><div><i style="width:${p.heat}%"></i></div>`; }
     if (armed) { hs.innerHTML = `<small>${keyOf('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && p.hakiCd > 0); hs.classList.toggle('lit', p.haki > 0); }
+  }
+  // the two moves of the weapon in your hand (F and Y, swords.js): their own panel, beside the fruit's. A weapon without moves of its own shows nothing
+  const wmEl = $('#wmoves'); let WROWS = [];
+  // F is sometimes the fruit's own for as long as you fight its way (Y always stays the weapon's)
+  const fTaken = () => (isFull() ? 'Flying' : isHyb() && clawOn() && hybLv() >= 8 ? 'Predator Dash' : fistOn() ? 'Tremor Guard' : isDrg() && seiOn() ? 'Dragon Dash' : '');
+  const boundKey = (a) => (IN.binds[a][IN.device === 'pad' ? 'pad' : 'kb'] ? keyOf(a) : '—'); // Y has no button of its own on a controller
+  function renderWeaponMoves() {
+    const p = player, w = p.wb.w, ids = SWORDS.of(w.id);
+    write('wmOn', !!ids, (on) => { wmEl.style.display = on ? '' : 'none'; });
+    write('wmSolo', !!ids && !COMBAT.FRUITS[p.fruit], (on) => wmEl.classList.toggle('solo', on)); // with no fruit it takes the corner
+    if (!ids) return;
+    const keys = ['skill', 'skill2'].map(boundKey), taken = fTaken();
+    write('wmRows', w.id + '|' + keys.join('|'), () => {
+      wmEl.querySelector('b').textContent = w.name;
+      const box = wmEl.querySelector('.wab'); box.innerHTML = ids.map((id, i) => `<div><i></i><kbd>${esc(keys[i])}</kbd><span>${esc(SWORDS.MOVES[id].name)}</span><small></small></div>`).join('');
+      WROWS = [...box.children].map((e) => ({ e, bar: e.firstChild, says: e.lastChild })); for (const k of ['c', 'w', 't']) for (let i = 0; i < 2; i++) was['wm' + k + i] = null;
+    });
+    ids.forEach((id, i) => {
+      const M = SWORDS.MOVES[id], cd = (p.wcd && p.wcd[id]) || 0, cost = Math.round(M.stam * p.wb.stamMul), off = i === 0 && taken, R = WROWS[i];
+      write('wmc' + i, `ab ${off ? 'off' : cd > 0 ? 'cd' : ''} ${p.st < cost * 0.5 || p.exhausted ? 'low' : ''}`, (v) => { R.e.className = v; });
+      wide('wmw' + i, R.bar, !off && cd > 0 ? Math.min(100, (cd / M.cd) * 100) : 0);
+      write('wmt' + i, off || (cd > 0 ? Math.ceil(cd) + 's' : cost + ' ST'), (v) => { R.says.textContent = v; });
+    });
   }
   // what a fruit of its own file adds under the three abilities
   function kitPanel(fs, p, F) { const html = FK.ask(p, 'hud', p, F, KW) || ''; let el = fs.querySelector('.fkit'); if (!el) { if (!html) return; el = document.createElement('div'); el.className = 'fkit'; el.style.gridColumn = '1/-1'; fs.append(el); was.fkit = ''; } write('fkit', html, (v) => { el.innerHTML = v; }); }
