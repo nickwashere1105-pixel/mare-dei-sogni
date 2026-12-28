@@ -245,7 +245,13 @@ window.CHUNK = (() => {
         p(0, w.wrap); p(0, w.wrap, -up); p(0, w.wrap, -up * 2); way(-3, n, (d) => (d < -2 ? w.blade : w.spine), up); way(-2, n - 1, w.lo, 0.01 * up);
         for (let h = -2; h <= 2; h += .5) for (let e = -2; e <= 2; e += .5) if (h * h + e * e <= 5) p(n + 1 + h, e * up > .6 && h < 1 ? w.hi : e * up < -.8 ? w.lo : w.blade, e + up);
         break; } p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
-      case 'great': if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
+      case 'great': if (w.end === 'maul') { // Dosun's: a long wooden haft and a great iron drum across the end, banded, both faces flat
+        for (const e of [0, .8]) way(-5, n - 3, (d) => (d < -3 ? w.lo2 : R(d) % 5 === 0 ? w.wrap : w.hilt), e * up);
+        const pts = []; for (let h = -3.5; h <= 3.5; h += .5) for (let e = -6; e <= 6; e += .5) pts.push([h, e]);
+        for (const [h, e] of pts) if (Math.abs(h) === 3.5 || Math.abs(e) === 6) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p(n + h + x * ca + y * sa, '#1a1a1e', e - x * sa + y * ca);
+        for (const [h, e] of pts) { const E = Math.abs(e); p(n + h, E > 3 && E < 4.5 ? w.guard : h >= 2 || e * up >= 5 ? w.hi : h <= -2 || e * up <= -5 ? w.lo : w.blade, e); }
+        break; }
+        if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
         const pts = []; for (let h = -4; h <= 4; h += .5) for (let e = -7; e <= 7; e += .5) pts.push([h, e]);
         for (const [h, e] of pts) if (Math.abs(h) === 4 || Math.abs(e) === 7) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p(n + h + x * ca + y * sa, '#1a1a1e', e - x * sa + y * ca);

@@ -32,6 +32,9 @@ window.WEARART = (() => {
       line(x + sa * 1.5, y - ca * 1.5, a + Math.PI / 2, 3, q.guard); if (q.basket) { line(x - sa * 1.6 * side, y + ca * 1.6 * side, a + Math.PI, 3, q.guard); } return t; },
     dagger(x, y, a, q) { const sd = -turned; if (q.tonfa) { line(x, y, a + Math.PI / 2 * turned, 3, q.wrap, 2); line(x, y, a + Math.PI, 4, q.spine, 2); line(x, y, a, q.len, q.spine, 2); const [bx, by] = tipOf(x, y, a, q.len + 2); P(bx - 2, by - 1, 5, 3, q.blade); P(bx - 1, by - 2, 3, 5, q.blade); P(bx - 1, by - 1, 2, 1, q.hi); P(bx, by + 1, 2, 1, q.lo); return tipOf(x, y, a, q.len + 4); } line(x, y, a + Math.PI, 2, q.hilt); if (q.bend) curved(x, y, a, q, q.bend * sd, 1, () => q.spine), curved(x + S(a) * .8 * sd, y - C(a) * .8 * sd, a, q, q.bend * sd, 1, (i) => (i < q.len ? q.blade : null)); else { line(x + S(a) * .8, y - C(a) * .8, a, q.len - 2, q.spine, 1, 1); line(x, y, a, q.len, q.blade, 1, 1); } if (q.guard) line(x + S(a), y - C(a), a + Math.PI / 2, 2, q.guard); return tipOf(x, y, a, q.len + 1); },
     great(x, y, a, q) {
+      if (q.end === 'maul') { const n = q.len; line(x, y, a + Math.PI, 7, q.hilt, 2); line(x, y, a, n - 3, q.hilt, 3);
+        line(x, y, a, n + 5, q.blade, 14, n - 4); line(x, y, a, n + 5, q.guard, 14, n - 2); line(x, y, a, n + 3, q.blade, 14, n); line(x, y, a, n + 5, q.hi, 3, n + 3); line(x, y, a, n - 2, q.lo, 14, n - 4);
+        return tipOf(x, y, a, n + 5); }
       if (q.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         const n = q.len; run(x, y, a + Math.PI, 7, () => q.hilt, 2); line(x, y, a, n - 2, q.hilt, 3);
         line(x, y, a, n + 7, q.blade, 17, n - 5); line(x, y, a, n + 7, q.hi, 2, n + 5); line(x, y, a, n - 3, q.lo, 17, n - 5);

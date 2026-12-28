@@ -101,6 +101,7 @@
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
     hassaikai: { art: 'great', end: 'kanabo', carry: 'back', len: 24, wide: 5, blade: '#423a52', hi: '#5c5474', lo: '#282234', stud: '#c4c0d8', guard: '#b08a3a', hilt: '#5a2a26', wrap: '#2a1418' },
     takeru: { art: 'great', end: 'kanabo', carry: 'back', len: 25, wide: 5, blade: '#3c5062', hi: '#5a7488', lo: '#24303e', stud: '#e4f2f4', guard: '#c04858', hilt: '#e8e0d8', wrap: '#a83848' },
+    dosunhammer: { art: 'great', end: 'maul', carry: 'back', len: 18, wide: 5, blade: '#585c66', hi: '#9298a4', lo: '#34363e', guard: '#a8743c', hilt: '#8a5a30', wrap: '#4a2c14', lo2: '#3a2410' },
     ragnir: { art: 'great', end: 'hammer', carry: 'back', len: 22, wide: 5, blade: '#8a8d93', hi: '#b7bac0', lo: '#5c5f66', hilt: '#7a4a28', wrap: '#5a3218', lo2: '#4a2a14', guard: '#8a8d93' },
     enma: sword('#9a78dc', '#3e2a78', '#1c1426', '#8a56c8', '#e8c86a', '#46296e', { edge: '#ecd8ff', band: '#c080ff' }),
     cutlass: { art: 'cutlass', carry: 'hip', len: 12, bend: .35, blade: '#b0a294', spine: '#8a7a6a', spots: '#8a4a2a', guard: '#a07c30', hilt: '#6a3a1e', saya: '#5a3a22' },
