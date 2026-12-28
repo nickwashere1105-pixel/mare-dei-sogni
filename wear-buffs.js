@@ -38,6 +38,7 @@
     kizaru_glasses: 'A lock', kizaru_coat: 'A hp def', kizaru_jacket: 'A light', kizaru_trousers: 'A speed speed', kizaru_tie: 'A roll',
     akainu_cap: 'A def', akainu_coat: 'A hp def', akainu_jacket: 'A hp poise', akainu_trousers: 'A poise', akainu_gloves: 'A def block',
     aokiji_mask: 'A heal', aokiji_coat: 'A hp def', aokiji_vest: 'A def block', aokiji_trousers: 'A speed', aokiji_tie: 'A sprint',
+    teach_hat: 'S coin poise', teach_coat: 'S hp def', teach_trousers: 'S block', teach_belt: 'S def poise',
     // ---------- hats and masks ----------
     strawhat: 'S heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
     acehat: 'B hp', sabohat: 'A poise', lawcap: 'A heal', zorobandana: 'A poise', killermask: 'B def', yamatohorns: 'B hp', kidgoggles: 'A block', sleepmask: 'A light',

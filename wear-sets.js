@@ -575,6 +575,47 @@
   L.aokiji_trousers = { id: 'aokiji_trousers', slot: 'legs', pants: '#e4eaf6', hem: 1, seam: '#aab4cc', boot: '#2c2430', top: .85, sole: '#0e0a10' };
   L.aokiji_tie = tieLook('aokiji_tie', '#f8cc30', '#c08c14');
 
+  // ================= Marshall D. Teach, Blackbeard =================
+  const BB_C = '#1e1a22', BB_CD = '#100d14', BB_CL = '#342e3c', BB_FUR = '#eca024', BB_FURD = '#b86c10', BB_FURL = '#fcc44c', BB_RED = '#a81c38', BB_REDD = '#6e1024', BB_PANT = '#3c3060', BB_FLOW = '#8c80cc', BB_LEATH = '#7a4c28', BB_LEATHD = '#4c2c14', BB_GOLD = '#f4c838', BB_PURP = '#4c2c84';
+  const BBCOAT = [BB_C, BB_CD, BB_CL, BB_PURP, BB_RED, BB_REDD];
+  // orange fur round the whole coat, shaggy
+  const fur = (k) => { const top = k.ty, n = k.floor - 2 - top; for (let y = 0; y <= n; y++) { const g = R(y * 2 / n), b = k.side ? k.blow(y, n) : 0, x0 = (k.side ? k.cx - 5 - b : k.cx - 7) - g, x1 = k.cx + 6 + g;
+      k.put(x0, top + y, y % 2 ? BB_FUR : BB_FURD); if (y % 3 === 0) k.put(x0 - 1, top + y, BB_FUR); if (!k.side) { k.put(x1, top + y, y % 2 ? BB_FUR : BB_FURD); if (y % 3 === 1) k.put(x1 + 1, top + y, BB_FUR); } }
+    for (let x = k.side ? k.cx - 6 : k.cx - 8; x <= (k.side ? k.cx - 1 : k.cx + 7); x++) if (k.side || k.back || x < k.cx - 4 || x > k.cx + 3) k.put(x, k.floor - 1, x % 2 ? BB_FUR : BB_FURD); };
+  const furCollar = (k) => { const y = k.ty - 1; const tu = (x, j, w) => { for (let i = 0; i < w; i++) { k.put(x + i, j, (x + i) % 2 ? BB_FURL : BB_FUR); k.put(x + i, j + 1, (x + i) % 3 ? BB_FUR : BB_FURD); if ((x + i) % 2 === 0) k.put(x + i, j - 1, BB_FUR); } };
+    if (k.side) { tu(k.cx - 6, y, 4); return; } if (k.back) { tu(k.cx - 7, y, 14); return; } tu(k.cx - 8, y, 4); tu(k.cx + 4, y, 4); };
+  D.teach_coat = {
+    rear(k) { if (!k.back) { long(k, BBCOAT); fur(k); } },
+    body(k) { if (k.back) { long(k, BBCOAT); fur(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? BB_CD : BB_C) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over(k) { if (!k.back) for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r); if (k.side) k.put(i, k.ty + r, BB_RED); else { k.put(i, k.ty + r, r % 2 ? '#f0ecdc' : BB_RED); k.put(i + w - 1, k.ty + r, r % 2 ? '#f0ecdc' : BB_RED); } } furCollar(k); },
+  };
+  // the belts, a great buckle, two pistols stuck in them
+  D.teach_belt = { body(k) { if (hidden(k)) return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
+    for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 2, BB_LEATH); k.put(i + x, k.hipJ - 1, x % 2 ? BB_LEATHD : BB_LEATH); k.put(i + x, k.hipJ, BB_LEATHD); }
+    if (k.back) return; const bx = k.side ? i + w - 2 : k.cx - 1; for (let j = -2; j <= -1; j++) { k.put(bx, k.hipJ + j, BB_GOLD); k.put(bx + 1, k.hipJ + j, '#b8881c'); }
+    for (const [x, s] of k.side ? [[k.cx, 1]] : [[k.cx - 3, -1], [k.cx + 2, 1]]) { k.put(x, k.hipJ - 4, '#a86c34'); k.put(x + (s < 0 ? 1 : 0), k.hipJ - 3, '#a86c34'); k.put(x, k.hipJ - 3, '#c8ccd8'); k.put(x, k.hipJ + 1, '#8c909c'); } } };
+  // flowered trousers, striped stockings, brown shoes
+  D.teach_trousers = { legs(k) { if (!k.legCells) return; const p = k.ramp(BB_PANT); k.legCells((x, y, c) => { if (c !== p.m && c !== p.d && c !== p.l) return; if (y >= k.floor - 3) { k.put(x, y, y % 2 ? '#f0e8ec' : '#b83058'); return; } if ((x + y * 2 + 60) % 5 === 0) k.put(x, y, BB_FLOW); }); } };
+  // the black captain's hat: three skulls, a red plume and an orange one
+  const bbhat = (put, hx, hy, side, back) => {
+    for (let y = -4; y <= 1; y++) { const a = y === -4 ? 2 : y === -3 ? 1 : 0; for (let x = a; x <= 7 - a; x++) put(hx + x, hy + y, x === a ? BB_CL : x >= 6 - a ? BB_CD : BB_C); }
+    for (let x = -3; x <= 10; x++) { put(hx + x, hy + 1, BB_C); put(hx + x, hy + 2, x < -1 || x > 8 ? BB_CL : BB_CD); }
+    for (const [x, y] of [[-4, 1], [-4, 0], [-3, 0], [11, 1], [11, 0], [10, 0]]) put(hx + x, hy + y, BB_C);
+    const at = side || back ? (x) => hx + 7 - x : (x) => hx + x;
+    for (const [x, y, c] of [[8, -4, '#d8283c'], [9, -5, '#d8283c'], [9, -4, '#f4f0e8'], [8, -3, '#d8283c'], [9, -3, BB_FUR], [10, -3, BB_FUR], [9, -2, BB_FUR], [10, -2, BB_FURD], [11, -2, BB_FUR], [9, -1, BB_FURD], [10, -1, BB_FUR], [10, -4, BB_FUR]]) put(at(x), hy + y, c);
+    if (back) return; const o = side ? 4 : 0, W = '#f4f0e8';
+    for (const x of side ? [o] : [1, 5]) { put(hx + x, hy - 1, W); put(hx + x + 1, hy - 1, W); put(hx + x, hy, W); }
+    for (let x = 0; x < 2; x++) { put(hx + (side ? 5 : 3) + x, hy - 2, W); put(hx + (side ? 5 : 3) + x, hy - 1, W); } put(hx + (side ? 5 : 3), hy, W);
+  };
+  if (window.CHUNK) CHUNK.HATS.teachhat = ({ hx, hy, side, back }) => bbhat(CHUNK.brush.put, hx, hy, side, back);
+
+  L.teach_hat = { id: 'teach_hat', slot: 'head', cut: 'teachhat', c: BB_C, flat: 1 };
+  L.teach_coat = { id: 'teach_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: BB_C, sleeve: 99, arm: BB_C, cuff: BB_RED, under: '#d89c6c', trim: BB_FUR, button: BB_FUR, deco: 'teach_coat' };
+  L.teach_trousers = { id: 'teach_trousers', slot: 'legs', pants: BB_PANT, hem: 1, seam: '#261c44', boot: '#6c3c1c', top: .95, sole: '#341a0a', deco: 'teach_trousers' };
+  L.teach_belt = { id: 'teach_belt', slot: 'acc', at: 'waist', side: 'o', kind: 'teachbelt', z: 1, deco: 'teach_belt', c: BB_LEATH, d: BB_LEATHD, buckle: BB_GOLD, pic: ['aaaaa', 'abcba', 'aaaaa'], ink: { a: BB_LEATH, b: BB_GOLD, c: BB_LEATHD } };
+  if (window.WEARART) WEARART.HAT.teachhat = (k) => { const s = k.hw / 8; bbhat((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -803,5 +844,18 @@
     akainu_cap: ['.........', '..aaaaa..', '.aaaaaaa.', '.aaaaaaa.', '.aaaaaaa.', 'aaaaaaaaa', '.........', '.........', '.........'],
     aokiji_mask: ['.........', '.........', '.aaaaaaa.', 'aaaaaaaaa', 'aaaaaaaaa', '.aaa.aaa.', '.........', '.........', '.........'],
     kizaru_jacket: JACKET, akainu_jacket: JACKET, aokiji_vest: JACKET, kizaru_trousers: TROUSERS, akainu_trousers: TROUSERS, aokiji_trousers: TROUSERS, kizaru_tie: TIE, aokiji_tie: TIE,
+  });
+
+  const teach = [
+    { id: 'teach_hat', name: 'Blackbeard’s Skull Hat', cat: 'armor', part: 'head', def: 5, weight: 1, poise: 3, desc: 'A black captain’s hat with three skulls and a bright plume.', sprite: { acc: 'teachhat' }, icon: ['teach_hat', { a: '#342e3c', b: '#f4f0e8', c: '#eca024' }] },
+    { id: 'teach_coat', name: 'Blackbeard’s Great Coat', cat: 'accessory', def: 18, weight: 7, poise: 7, desc: 'A black coat with red edges, buried in orange fur.', sprite: { clothes: 'coat', clothHex: '#1e1a22', trimHex: '#eca024' }, icon: ['coat', { c: '#1e1a22', d: '#100d14', w: '#a81c38', g: '#eca024' }] },
+    { id: 'teach_trousers', name: 'Blackbeard’s Flowered Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 2, desc: 'Flowered trousers, striped stockings and brown shoes.', sprite: { pantsHex: '#3c3060' }, icon: ['teach_trousers', { a: '#3c3060', b: '#8c80cc', c: '#6c3c1c' }] },
+    { id: 'teach_belt', name: 'Blackbeard’s Belts and Pistols', cat: 'accessory', weight: 1, desc: 'Heavy belts with a great buckle and pistols stuck in them.', icon: ['teach_belt', { a: '#7a4c28', b: '#f4c838', c: '#c8ccd8' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(teach.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Blackbeard', ...d })));
+  Object.assign(PX.ICONS, {
+    teach_hat: ['.......cc', '..aaaaacc', '.aabbbaac', '.abababaa', '.aabbbaaa', 'aaaaaaaaa', '.aaaaaaa.', '.........', '.........'],
+    teach_trousers: ['.aaaaaaa.', '.abaaaba.', '.aaabaaa.', '.aba.aab.', '.aa...aa.', '.ab...ba.', '.aa...aa.', 'ccc...ccc', '.........'],
+    teach_belt: ['.........', '..c...c..', '..cc.cc..', 'aaaaaaaaa', 'aaabbbaaa', 'aaabbbaaa', 'aaaaaaaaa', '.........', '.........'],
   });
 })();
