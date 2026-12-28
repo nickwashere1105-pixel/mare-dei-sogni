@@ -1,4 +1,5 @@
 // node tools/test_arms.js — the weapons of arms.js (Hassaikai) and their moves, in a headless browser with a clock of its own. Needs Node and Playwright with Chromium.
+// node tools/test_arms.js online — two browsers in one room: a guest's moves on the host. Needs the npm package `peer`: PEER_DIR=/path/with/node_modules
 'use strict';
 const { start } = require('./test_ope.js');
 let passed = 0, failed = 0;
@@ -59,4 +60,29 @@ async function main() {
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));
   await T.close(); console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+async function online() {
+  const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+  const HERE = path.join(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const S = await new Promise((ok) => { const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); fs.readFile(path.join(HERE, u), (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream' }); r.end(d); }); }); s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/game.html`, close: () => s.close() })); });
+  const { PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] })); PeerServer({ port: 9137, host: '127.0.0.1', path: '/' });
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  const open = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort()); await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9137, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; }); await page.goto(S.url); await page.waitForFunction(() => window.__game); return { page, errors }; };
+  const H = await open(), J = await open();
+  await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await H.page.evaluate(() => { window.__clips = []; setInterval(() => { const q = [...window.__game.mates.values()][0]; if (q && q.move) window.__clips.push(q.move.clip); }, 30); });
+  for (const [weapon, moves] of [['hassaikai', [['KeyF', 'cast:hass1', 70, 3500], ['KeyY', 'cast:hass2', 45, 4500]]], ['takeru', [['KeyF', 'cast:take1', 110, 3500], ['KeyY', 'cast:take2', 70, 4000]]], ['ragnir', [['KeyF', 'cast:thor', 60, 4500], ['KeyY', 'cast:izuchi', 200, 4000]]]]) {
+    await J.page.evaluate((w) => { window.__game.player.fruit = null; const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); }, weapon); await wait(1200);
+    for (const [k, clip, dx, ms] of moves) {
+      await H.page.evaluate((d) => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + d, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; window.__clips.length = 0; }, dx); await wait(900);
+      await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.lock = null; p.st = p.maxSt; p.wcd = {}; p.state = 'move'; p.move = null; });
+      await J.page.keyboard.down(k); await wait(90); await J.page.keyboard.up(k); await wait(ms);
+      const r = await H.page.evaluate(() => ({ hp: window.__game.enemies[0].hp, clips: [...new Set(window.__clips)] }));
+      check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));
+    }
+  }
+  check('no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
+  await browser.close(); S.close(); console.log(passed, 'passed,', failed, 'failed'); process.exit(failed ? 1 : 0);
+}
+(process.argv[2] === 'online' ? online() : main()).catch((e) => { console.error(e); process.exit(1); });
