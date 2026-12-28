@@ -117,8 +117,8 @@ window.CHUNK = (() => {
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
     // famous clothes (wear-outfits.js) add their own drawing to the cut they are sewn from: behind the body, on the legs, on the chest, and last over the arms
     // a piece on the head, on the body, on the legs or an accessory may each bring one. Stages: rear (behind the body), legs, waist, body, over. The trousers only have the legs and the waist
-    const worn = O ? [O.head && !s.hatOff && O.head, B, O.legs, ...O.extra.map((e) => e.q)].filter((q) => q && q.deco && WEAR.DECO[q.deco]) : [], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco];
-    const K = worn.length ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan } : null;
+    const worn = O ? [O.head && !s.hatOff && O.head, B, O.legs, ...O.extra.map((e) => e.q)].filter((q) => q && q.deco && WEAR.DECO[q.deco]).sort((a, b) => (a.z || 0) - (b.z || 0)) : [], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco];
+    const K = worn.length ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan, O } : null;
     const deco = (stage) => { for (const q of worn) { const f = WEAR.DECO[q.deco][stage]; if (f && (q === O.legs) === (stage === 'legs' || stage === 'waist')) f(K, q); } };
     if (K) deco('rear');
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');

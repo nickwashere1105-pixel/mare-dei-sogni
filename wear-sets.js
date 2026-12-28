@@ -121,7 +121,7 @@
   const CRIM = '#a81e34', CRIMD = '#70121f', CRIML = '#cc3a48', INSIDE = '#423a50', INSIDED = '#2a2436', BRAID = '#f4c838', BRAIDD = '#b4821e', PINK = '#dc7890', PINKD = '#9c5064', PINKL = '#f098ac', GEM = '#8cc83c';
 
   // ---------- the captain's coat: red, dark inside, gold along every edge, fringed gold on the shoulders, a chain of gold across the chest ----------
-  const long = (k) => { const top = k.ty, bottom = k.floor - 2, n = bottom - top;
+  const long = (k, P = [CRIM, CRIMD, CRIML, INSIDE]) => { const [CRIM, CRIMD, CRIML, INSIDE] = P, top = k.ty, bottom = k.floor - 2, n = bottom - top;
     for (let y = 0; y <= n; y++) { const g = R(y * 2 / n);
       const x0 = k.side ? k.cx - 4 - g - k.blow(y, n) : k.cx - 6 - g, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 5 + g;
       for (let x = x0; x <= x1; x++) { if (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3) continue;
@@ -156,6 +156,35 @@
   L.roger_trousers = { id: 'roger_trousers', slot: 'legs', pants: '#eaa428', hem: 1, seam: '#b87418', boot: '#502c1e', top: .8, sole: '#24120c' };
   L.roger_shirt = { id: 'roger_shirt', slot: 'acc', at: 'shirt', side: 'o', both: 1, kind: 'shirtsleeves', deco: 'roger_shirt', c: PINK, d: PINKD, pic: ['aa.aa', 'aa.aa', 'bbbbb'], ink: { a: PINK, b: PINKD } };
   L.roger_sash = { id: 'roger_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'obi', deco: 'roger_sash', c: BRAID, d: BRAIDD, pic: ['aaaaa', 'bbbbb', 'a....'], ink: { a: BRAID, b: BRAIDD } };
+
+  // ================= Monkey D. Garp, in his prime =================
+  const SNOW = '#f2f3f7', SNOWD = '#b6bccc', SNOWL = '#ffffff', NAVY = '#2c58a8', NAVYD = '#1c3870', NIGHT = '#17151e';
+  const WHITECOAT = [SNOW, SNOWD, SNOWL, NIGHT];
+  // the word on the back of a Marine's coat, in two small signs
+  const JUSTICE = [['#####', '..#..', '#.###', '#.#..', '#####'], ['.#.#.', '#####', '.###.', '#####', '.#.##']];
+  const word = (k) => JUSTICE.forEach((sign, n) => sign.forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '#') k.put(k.cx - 6 + n * 6 + i, k.ty + 4 + j, NIGHT); }));
+  D.garp_coat = {
+    rear(k) { if (!k.back) long(k, WHITECOAT); },
+    body(k) { if (k.back) { long(k, WHITECOAT); word(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? SNOWD : SNOW) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over: shoulders,
+  };
+  // the white double-breasted jacket, its gold buttons (the sleeves: wear-acc.js)
+  D.garp_jacket = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 2 ? SNOWD : SNOW); } }
+    if (!k.back) for (let r = 2; r < k.torN; r += 2) { if (k.side) k.put(k.cx + 1, k.ty + r, BRAID); else { k.put(k.cx - 2, k.ty + r, BRAID); k.put(k.cx + 1, k.ty + r, BRAID); } } } };
+  // the striped shirt: all of it on its own, only the open collar above a jacket (the cuffs: wear-acc.js)
+  const stripe = (x) => (((x % 2) + 2) % 2 ? NAVY : SNOW);
+  D.garp_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return; const jacket = k.O.extra.some((e) => e.q.id === 'garp_jacket');
+    if (!jacket) for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 2 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 1 ? NAVYD : stripe(x)); } }
+    if (k.back) return;
+    if (k.side) { k.put(k.cx + 1, k.ty, NAVY); k.put(k.cx + 2, k.ty, SNOW); k.put(k.cx + 2, k.ty + 1, NAVY); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(2), k.ty, NAVY); k.put(x(1), k.ty, SNOW); k.put(x(1), k.ty + 1, NAVY); k.put(x(0), k.ty + 2, NAVY); if (!jacket) continue; k.put(x(3), k.ty, NAVYD); } } };
+
+  L.garp_coat = { id: 'garp_coat', slot: 'body', cut: 'cape', c: SNOW, sleeve: 0, under: '#d89c6c', trim: NAVY, deco: 'garp_coat' };
+  L.garp_trousers = { id: 'garp_trousers', slot: 'legs', pants: '#eceef4', hem: 1, seam: SNOWD, boot: '#24222c', top: .85, sole: '#0e0d12' };
+  L.garp_jacket = { id: 'garp_jacket', slot: 'acc', at: 'jacket', side: 'o', both: 1, kind: 'jacketsleeves', deco: 'garp_jacket', c: SNOW, d: SNOWD, pic: ['aa.aa', 'ababa', 'aaaaa'], ink: { a: SNOW, b: BRAID } };
+  L.garp_shirt = { id: 'garp_shirt', slot: 'acc', at: 'shirt', side: 'o', both: 1, kind: 'stripedcuffs', z: 1, deco: 'garp_shirt', c: NAVY, d: SNOW, pic: ['ab.ba', 'ababa', 'ababa'], ink: { a: NAVY, b: SNOW } };
 
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
@@ -207,5 +236,18 @@
     roger_trousers: ['.aaaaaaa.', '.abaaaba.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.ab...ba.', '.cc...cc.', 'ccc...ccc', '.........'],
     roger_shirt: ['.aa...aa.', 'aaaa.aaaa', 'aaaa.aaaa', 'bbaa.aabb', '.baa.aab.', '..aaaaa..', '..aaaaa..', '..bbbbb..', '.........'],
     roger_sash: ['.........', '.........', 'aaaaaaaaa', 'aacaaaaaa', 'bbbbcbbbb', 'aaaaaacaa', '.a.......', '.b.......', '.........'],
+  });
+
+  const garp = [
+    { id: 'garp_coat', name: 'Garp’s Marine Coat', cat: 'armor', part: 'body', def: 16, weight: 5.5, poise: 6, desc: 'The white coat of a Marine hero, black inside, gold on the shoulders and Justice on the back.', sprite: { clothes: 'coat', clothHex: '#f2f3f7', trimHex: '#f4c838' }, icon: ['coat', { c: '#f2f3f7', d: '#b6bccc', w: '#17151e', g: '#f4c838' }] },
+    { id: 'garp_trousers', name: 'Garp’s White Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.1, poise: 0, desc: 'Plain white uniform trousers over black boots.', sprite: { pantsHex: '#eceef4' }, icon: ['garp_trousers', { a: '#eceef4', b: '#b6bccc', c: '#24222c' }] },
+    { id: 'garp_jacket', name: 'Garp’s Buttoned Jacket', cat: 'accessory', weight: .5, desc: 'A white double-breasted officer’s jacket with gold buttons.', icon: ['garp_jacket', { a: '#f2f3f7', b: '#b6bccc', c: '#f4c838' }] },
+    { id: 'garp_shirt', name: 'Garp’s Striped Shirt', cat: 'accessory', weight: .3, desc: 'A blue and white striped shirt, collar open, the cuffs showing.', icon: ['garp_shirt', { a: '#2c58a8', b: '#f2f3f7' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(garp.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Garp', ...d })));
+  Object.assign(PX.ICONS, {
+    garp_trousers: ['.aaaaaaa.', '.abaaaba.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.ab...ba.', '.cc...cc.', 'ccc...ccc', '.........'],
+    garp_jacket: ['.aa...aa.', 'aaaa.aaaa', 'aaaaaaaaa', 'abacacaba', 'abaaaaaba', '..acacb..', '..aaaab..', '..bbbbb..', '.........'],
+    garp_shirt: ['.ba...ab.', 'abab.baba', 'ababababa', 'ab.bab.ba', '..ababa..', '..ababa..', '..ababa..', '.........', '.........'],
   });
 })();
