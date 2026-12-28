@@ -1730,8 +1730,8 @@
     const MOVE = {
       // both sickle wheels leave his fists side by side and saw through whoever is in the lane, two bites each at most
       punish1: { name: 'Beheading Claw', tone: [300, 900], m: 1.45, wu: .4, act: .12, rec: .6, stam: 32, stag: 45, knock: 40, cd: 8, far: 170, fly: .36, steps: 6, lane: 26, r: 27, ahead: 90 },
-      // the blades ring, the sound runs ahead unseen and breaks out from inside whoever it reaches
-      punish2: { name: 'Scyther Sonic', tone: [700, 1800], m: 3.8, wu: .8, act: .14, rec: .85, stam: 52, stag: 130, knock: 200, cd: 18, far: 210, seek: 240, radius: 72, ahead: 130 },
+      // the blades ring, the sound breaks out on whoever it reaches and ricochets on to the next, each bounce weaker
+      punish2: { name: 'Scyther Sonic', tone: [700, 1800], m: 3.8, wu: .8, act: .14, rec: .85, stam: 52, stag: 130, knock: 200, cd: 18, far: 210, seek: 240, radius: 50, hop: 190, bounces: 3, gap: .14, fade: .75, ahead: 130 },
     };
     const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
     const sliver = (g, f, w, col = HOT) => { const m = 16, L = [], R = []; for (let i = 1; i < m; i++) { const u = i / m, [X, Y] = f(u), [X0, Y0] = f(u - .03), [X1, Y1] = f(u + .03), d = hypot(X1 - X0, Y1 - Y0) || 1, nx = -(Y1 - Y0) / d, ny = (X1 - X0) / d, h = w * .5 * sin(PI * u) + 1; L.push([X + nx * h, Y + ny * h]); R.unshift([X - nx * h, Y - ny * h]); } poly(g, [f(0), ...L, f(1), ...R], col, null); };
@@ -1754,15 +1754,25 @@
       if (S.near) { W.noise(.4, .3, 2400); W.tone(340, .45, 'sawtooth', .09, 620); W.shake(4); for (let i = 1; i < 5; i++) W.later(M.fly * i / 4, () => { W.noise(.09, .24, 3200); W.tone(900 - i * 60, .09, 'square', .05, -300); }); }
       return { ...S, k: 'punish1', x: q.x, y: q.y, d, dur: M.fly + .4 };
     };
+    // where it breaks out, then each place it bounces to: the nearest enemy not yet struck, with a clear line from the last
+    function path(W, x, y, a) {
+      const M = MOVE.punish2, P = [mark(W, x, y, a)], near = (n, q) => hypot(n.x - q[0], n.y - q[1]);
+      while (P.length <= M.bounces) {
+        const last = P[P.length - 1]; let best = null, d = M.hop;
+        for (const n of W.enemies()) if (n.alive !== false && near(n, last) < d && P.every((q) => near(n, q) >= M.radius) && W.clear(last[0], last[1], n.x, n.y)) { d = near(n, last); best = n; }
+        if (!best) break; P.push([best.x, best.y]);
+      }
+      return P;
+    }
     MOVE.punish2.tick = (p, mv, dt, W) => {
       const M = MOVE.punish2; if (p.t < mv.wu || mv.go) return; mv.go = true;
-      const [X, Y] = mark(W, p.x, p.y, p.face);
-      SWORDS.after(.14, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W2.freeze(.14); W2.shake(9); } });
+      const P = path(W, p.x, p.y, p.face), struck = new Set();
+      P.forEach(([X, Y], i) => SWORDS.after(.14 + i * M.gap, (W2) => { if (p.state === 'dead') return; const k = Math.pow(M.fade, i), from = i ? P[i - 1] : [p.x, p.y]; let n = 0; for (const e of W2.targets()) if (!struck.has(e) && hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, m: mv.m * k, stag: mv.stag * k, type: 'skill' }, atan2(e.y - from[1], e.x - from[0])); n++; } if (n) { W2.freeze(i ? .05 : .12); W2.shake(i ? 5 : 9); } }));
     };
     MOVE.punish2.see = (W, q, S) => {
-      const [X, Y] = mark(W, q.x, q.y, S.a);
-      if (S.near) { W.tone(1500, .2, 'sine', .14, 500); W.noise(.12, .14, 5200); W.later(.14, () => { W.noise(.45, .34, 3400); W.tone(2100, .4, 'square', .08, -1500); W.tone(70, .5, 'sine', .26, -24); W.shake(9); }); }
-      return { ...S, k: 'punish2', x: q.x, y: q.y, tx: X, ty: Y, dur: .8 };
+      const M = MOVE.punish2, P = path(W, q.x, q.y, S.a);
+      if (S.near) { W.tone(1500, .2, 'sine', .14, 500); W.noise(.12, .14, 5200); P.forEach((_, i) => W.later(.14 + i * M.gap, () => { W.noise(i ? .2 : .45, i ? .22 : .34, 3400 + 500 * i); W.tone(2100 + 260 * i, i ? .18 : .4, 'square', .08, -1500); if (!i) W.tone(70, .5, 'sine', .26, -24); W.shake(i ? 5 : 9); })); }
+      return { ...S, k: 'punish2', x: q.x, y: q.y, P, dur: .14 + (P.length - 1) * M.gap + .6 };
     };
     // one sickle wheel: a ring of sound with three hooked blades round it
     const wheel = (g, X, Y, R, spin, die) => { for (let j = 0; j < 3; j++) { const a = j * TAU / 3 + spin; sliver(g, curve([X + cos(a) * 6, Y + sin(a) * 6], [X + cos(a + .5) * R * 1.25, Y + sin(a + .5) * R * 1.25], [X + cos(a + 1.7) * R * 1.1, Y + sin(a + 1.7) * R * 1.1]), R * .34 * (1 - die)); } };
@@ -1808,25 +1818,35 @@
             for (let i = 0; i < 50; i++) { const born = rnd(i + 60) * M.fly, age = e.t - born; if (age < 0 || age > .2 + .25 * rnd(i + 61)) continue; const [X, Y] = at(20 + max(0, e.d - 20) * out(born / M.fly), (rnd(i + 62) < .5 ? -1 : 1) * (M.lane + 20 * rnd(i + 63))); dot(g, X + (rnd(i + 64) - .5) * 90 * age - c * 40 * age, Y + (rnd(i + 65) - .5) * 90 * age, i % 3 ? '#90f0ff' : '#ffffff', rnd(i + 66) < .3 ? 4 : 2); }
           },
         },
-        // the shatter: jagged rings and cracks burst out of one point, one body from the thread of sound that reached it
+        // the ricochet: one thread of sound from his blades through every place it bounces, shattering at each
         punish2: {
-          dim: (e) => .65 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .45, .8)),
+          dim: (e) => .65 * ramp(e.t, 0, .08) * (1 - ramp(e.t, e.dur - .35, e.dur)),
           over(g, e, now) {
-            const M = MOVE.punish2, T = now / 1000, x = e.x, y = e.y - HIP, X = e.tx, Y = e.ty - HIP, reachK = ramp(e.t, 0, .14), d = e.t - .14, die = ramp(d, .2, .5); if (die >= 1) return;
-            const hx = x + (X - x) * reachK, hy = y + (Y - y) * reachK;
-            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, Y, '#04121a', '#90f0ff', e.cam[0], e.cam[1], 103); g.globalAlpha = 1; }
-            if (E.field(e.cam, Math.min(x, X) - 130, Math.min(y, Y) - 120, Math.max(x, X) + 130, Math.max(y, Y) + 120, T)) {
-              if (die < .3) for (let i = 0; i <= 30; i++) { const k = i / 30, w = (4 + 6 * abs(sin(k * 19 + e.t * 40))) * (1 - die * 3); E.blob(x + (hx - x) * k, y + (hy - y) * k, w + 2, w + 2, .52, 1.4); }
-              if (d >= 0) {
-                const open = out(ramp(d, 0, .14));
-                for (let r = 1; r <= 3 && die < .7; r++) { const R = M.radius * r / 3 * open * (1 + .25 * die); for (let i = 0; i <= 48; i++) { const a = i * TAU / 48, q = R * (1 + (i % 4 < 2 ? .16 : -.1)); E.blob(X + cos(a) * q, Y + sin(a) * q * .85, (9 - r) * (1 - die) + 2, (9 - r) * (1 - die) + 2, .94 - .13 * r, .9 * (1 - die)); } }
-                for (let j = 0; j < 8 && die < .35; j++) { const a = j * TAU / 8 + .2; E.arc(E.bolt([X, Y], [X + cos(a) * (M.radius + 8) * open, Y + sin(a) * M.radius * .9 * open], T, j + 9, 9, 9 * (1 - die) + 1, 2), .98); }
-                E.blob(X, Y, 24 * open * (1 - die) + 2, 22 * open * (1 - die) + 2, 1.16 - .3 * die, 1.2 * (1 - die));
+            const M = MOVE.punish2, T = now / 1000, P = [[e.x, e.y - HIP], ...e.P.map(([x, y]) => [x, y - HIP])], n = e.P.length, gone = ramp(e.t, e.dur - .4, e.dur - .05); if (gone >= 1) return;
+            const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), at = (i) => .14 + i * M.gap;
+            const d0 = e.t - at(0);
+            if (d0 >= 0 && d0 < .08) { g.globalAlpha = .86; E.burst(g, ...P[1], '#04121a', '#90f0ff', e.cam[0], e.cam[1], 103); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(...xs) - 100, Math.min(...ys) - 100, Math.max(...xs) + 100, Math.max(...ys) + 100, T)) {
+              // the thread: it runs out to each place in turn
+              for (let j = 0; j < n; j++) {
+                const k = ramp(e.t, j ? at(j - 1) : 0, at(j)); if (k <= 0 || gone >= .6) break; const [ax, ay] = P[j], [bx, by] = P[j + 1], L = hypot(bx - ax, by - ay), m = Math.ceil(L / 8) + 1;
+                for (let i = 0; i <= m; i++) { const u = k * i / m, w = (4 + 5 * abs(sin(u * L / 11 + e.t * 40))) * (1 - gone) + 1; E.blob(ax + (bx - ax) * u, ay + (by - ay) * u, w + 2, w + 2, .6, 1.2 * (1 - gone)); }
+                if (gone < .6) E.arc(E.bolt([ax, ay], [ax + (bx - ax) * k, ay + (by - ay) * k], T, j + 31, 9, 7, 6 * (1 - gone) + 1), .96);
               }
+              e.P.forEach((_, i) => {
+                const d = e.t - at(i), die = ramp(d, .2, .5); if (d < 0 || die >= 1) return;
+                const [X, Y] = P[i + 1], open = out(ramp(d, 0, .12)), R0 = M.radius * (i ? .85 : 1.2);
+                for (let r = 1; r <= 3 && die < .7; r++) { const R = R0 * r / 3 * open * (1 + .25 * die); for (let j = 0; j <= 40; j++) { const a = j * TAU / 40, q = R * (1 + (j % 4 < 2 ? .16 : -.1)); E.blob(X + cos(a) * q, Y + sin(a) * q * .85, (8 - r) * (1 - die) + 2, (8 - r) * (1 - die) + 2, .94 - .13 * r, .9 * (1 - die)); } }
+                for (let j = 0; j < 7 && die < .35; j++) { const a = j * TAU / 7 + i; E.arc(E.bolt([X, Y], [X + cos(a) * (R0 + 8) * open, Y + sin(a) * R0 * .9 * open], T, j + 9 + i * 8, 9, 8 * (1 - die) + 1, 2), .98); }
+                E.blob(X, Y, R0 * .34 * open * (1 - die) + 2, R0 * .3 * open * (1 - die) + 2, 1.16 - .3 * die, 1.2 * (1 - die));
+              });
               E.paint(g, SONIC);
             }
-            if (d >= 0 && die < .4) SWORDS.pix.star(g, X, Y, 26 * (1 - die * 2), '#ffffff', .3, INK);
-            if (d >= 0) for (let i = 0; i < 70; i++) { const life = .2 + .35 * rnd(i + 70); if (d > life) continue; const a = rnd(i + 71) * TAU, v = 120 + 240 * rnd(i + 72); dot(g, X + cos(a) * (20 + v * d), Y + sin(a) * (20 + v * d) * .85, i % 3 ? '#90f0ff' : '#ffffff', rnd(i + 73) < .3 ? 4 : 2); }
+            e.P.forEach((_, i) => {
+              const d = e.t - at(i); if (d < 0) return; const [X, Y] = P[i + 1];
+              if (d < .28) SWORDS.pix.star(g, X, Y, (i ? 17 : 26) * (1 - ramp(d, .2, .28)), '#ffffff', .3, INK);
+              for (let j = 0; j < (i ? 24 : 50); j++) { const life = .2 + .3 * rnd(j + i * 80 + 70); if (d > life) continue; const a = rnd(j + i * 80 + 71) * TAU, v = 100 + 220 * rnd(j + i * 80 + 72); dot(g, X + cos(a) * (14 + v * d), Y + sin(a) * (14 + v * d) * .85, j % 3 ? '#90f0ff' : '#ffffff', rnd(j + 73) < .3 ? 4 : 2); }
+            });
           },
         },
       },
