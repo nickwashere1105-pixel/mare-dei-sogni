@@ -1678,6 +1678,36 @@
       return { k: 'cage', ...S, d, t: 0, dur: .76 };
     },
   };
+  // ---------- Sadi's red whip ----------
+  // Red Storm: so many strokes so fast that five lashes seem to fly from one hand at once
+  const SADI = {
+    flurry: {
+      name: 'Red Storm', m: 2.5, wu: .4, act: .3, rec: .44, stam: 32, stag: 100, knock: 220, cd: 10, wide: 14, tip: 28, open: .15, tone: [700, 2400],
+      // where each lash cracks: forward and to the side, and which way it bellies on the way
+      spread: [[172, -66, -30], [208, -30, 30], [190, 4, -30], [212, 34, 30], [162, 62, -30]],
+      tick(p, mv, dt, W) {
+        const M = SADI.flurry; if (p.t < mv.wu + M.open * .8 || mv.loosed) return; mv.loosed = 1;
+        const roads = redStorm(W, p.x, p.y, p.face); let n = 0;
+        for (const e of W.targets()) {
+          const touched = roads.some((road) => close(e, ...road(1), M.tip) || [.15, .25, .35, .45, .55, .65, .75, .85, .95].some((t) => close(e, ...road(t), M.wide)));
+          if (!touched || !W.clear(p.x, p.y, e.x, e.y)) continue;
+          W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++;
+        }
+        if (n) { W.freeze(.09); W.shake(8); }
+      },
+      see(W, q, S) {
+        const M = SADI.flurry, far = M.spread.map(([f, sd]) => { const a = S.a + atan2(sd, f - 22); return min(1, reach(W, q.x, q.y, a, hypot(f, sd)) / hypot(f, sd)); });
+        loud(W, S.near, () => { for (let k = 0; k < 5; k++) W.later(k * .03, () => { W.noise(.09, .3, 3000 + k * 500); W.later(M.open, () => { W.noise(.05, .45, 6000); W.tone(1500 + k * 180, .08, 'square', .1, -1000); }); }); });
+        return { k: 'flurry', ...S, far, t: 0, dur: .78 };
+      },
+    },
+  };
+  // the path of lash number k on the ground, from the hand (t = 0) to its crack (t = 1), for someone at (x, y) facing a
+  function lashRoad(x, y, a, k, far = 1) {
+    const [f, sd, belly] = SADI.flurry.spread[k], c = cos(a), s = sin(a);
+    return (t) => { const along = 22 + (f - 22) * far * t, side = sd * far * t + sin(t * PI) * belly * far; return [x + c * along - s * side, y + s * along + c * side]; };
+  }
+  function redStorm(W, x, y, a) { return SADI.flurry.spread.map(([f, sd], k) => lashRoad(x, y, a, k, min(1, reach(W, x, y, a + atan2(sd, f - 22), hypot(f, sd)) / hypot(f, sd)))); }
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1719,6 +1749,8 @@
   CASTS.whirl.bare = true;
   CASTS.cage = [[0, {}], [.6, JAB(-6, -150, -5, -5)], [1, JAB(-8, -172, -6, -8)], [1.3, JAB(14, -25, 8, 10)], [1.6, JAB(16, 5, 9, 12)], [2.5, JAB(10, 40, 6, 7)], [3, {}]];
   CASTS.cage.bare = true;
+  CASTS.flurry = [[0, {}], [.6, JAB(-6, -150, -5, -5)], [1, JAB(-8, -172, -6, -8)], [1.2, JAB(14, -50, 8, 9)], [1.35, JAB(-2, -140, 0, 0)], [1.5, JAB(16, 30, 9, 12)], [1.65, JAB(-2, -120, 0, 0)], [1.8, JAB(16, -10, 9, 12)], [2.5, JAB(10, 40, 6, 7)], [3, {}]];
+  CASTS.flurry.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2286,5 +2318,39 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP }, casts: CASTS, draw: DRAW });
+  const SADIRED = ENERGY.palette(['#2a0206', '#70080e', '#b81c24', '#ee4438', '#ff9a78', '#fff0dc']);
+  // one smooth lash along path(t) from the hand as far as t = b
+  function cord(path, b, w0, w1) { for (let t = 0; t <= b; t += .004) { const [x, y] = path(t), w = (w0 + (w1 - w0) * t) * 1.25; blob(x, y - HIP, w, w, .6 + .35 * t, .6); } }
+  DRAW.flurrycharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, SADI.flurry.wu); if (!casting(q, 'flurry') || u < .2) return;
+      // the lash whipping about behind, faster and faster
+      const x = q.x - cos(q.face) * 16, y = q.y - sin(q.face) * 16, back = q.face + PI, beat = e.t * (14 + 26 * u);
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 60, y - HIP - 60, x + 60, y - HIP + 60, e.t)) return;
+        for (const s of [-1, 1]) cord((t) => { const d = 38 * t * u, a = back + s * .45, o = sin(t * 8 - beat + s) * 9 * t; return [x + cos(a) * d - sin(a) * o, y + sin(a) * d + cos(a) * o]; }, 1, 3.2, 1.4);
+        paint(g, SADIRED);
+      });
+    },
+  };
+  DRAW.flurry = {
+    over(g, e) {
+      const M = SADI.flurry, gone = ramp(e.t, .48, .76); if (gone >= .98) return;
+      const x = e.x, y = e.y - HIP;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, x - 280, y - 270, x + 280, y + 270, e.t)) return;
+        M.spread.forEach((v, k) => {
+          const start = [2, 0, 4, 1, 3].indexOf(k) * .025, go = out(ramp(e.t - start, 0, M.open)), b = go * (1 - gone); if (b <= .02) return;
+          const road = lashRoad(e.x, e.y, e.a, k, e.far[k]), wave = (t) => { const [px, py] = road(t), o = sin(t * 11 - e.t * 26 + k) * 9 * sin(t * PI) * (1 - ramp(e.t, .14, .34)); return [px - sin(e.a) * o, py + cos(e.a) * o]; };
+          cord(wave, b, 3, 4.6 * (1 - .4 * gone));
+          const t = e.t - start - M.open + .02, r = t < 0 ? 0 : 13 * ramp(t, 0, .04) * (1 - ramp(t, .1, .32));
+          if (r > 2) { const [px, py] = wave(1); blob(px, py - HIP, r, r * .9, 1.25, 1); for (let j = 0; j < 7; j++) streak(px, py - HIP, j / 7 * TAU + k, 0, r * 2.4, r * .4, 1); }
+        });
+        const [mx, my] = lashRoad(e.x, e.y, e.a, 2)(0), flash = 14 * (1 - ramp(e.t, .08, .4)); if (flash > 2) blob(mx, my - HIP, flash, flash * .85, 1.2, .8);
+        paint(g, SADIRED);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI }, casts: CASTS, draw: DRAW });
 })();
