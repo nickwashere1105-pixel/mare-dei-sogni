@@ -88,8 +88,8 @@ window.CHUNK = (() => {
     const sg = back ? -1 : 1, SR = side ? [shX + .2, ty + 1] : [cx + sg * wideS, ty + 1], SL = side ? [shX - .2, ty + 1] : [cx - sg * wideS, ty + 1], HR = handOf(q.rh, sg), HL = handOf(q.lh, -sg);
 
     // ---------- arms ----------
-    const slen = B.sleeve >= 90 ? 1 : B.sleeve / 11, cuff = B.cuff && ramp(B.cuff), slv = ramp(B.arm || (B.cut === 'shirt' || B.cut === 'rags' ? B.base : B.c)), glove = O && O.gloves[0], fist = O && WA.armed(O, kind) && O.arms[0].art === 'fist' ? O.arms[0] : null;
-    const sleeveOf = (right, far, n) => { const f = (e) => (far ? [e.d, e.k] : [e.l, e.d]), g = (e) => (far ? [e.d, e.k] : [e.m, e.d]); return (v) => { if (glove && v > .72) return g(ramp(glove.c)); if (fist && v > 1 - (fist.arm || 1) / 9) return g(ramp(fist.c)); if (cuff && slen === 1 && v > .7 && v < .92) return g(cuff); if (v <= slen && slen) return B.cut === 'shirt' && R(v * n) % 2 ? g(c) : g(slv); if (B.wrist && v > .6 && v < .9) return g(ramp(B.wrist)); if (!far && lk.tattoo === 'bands' && v > .55 && v < .7) return ['#2a3a4a', '#1a2430']; if (!far && !right && lk.tattoo === 'anchor' && v > .4 && v < .55) return ['#2a4a6a', '#2a4a6a']; return f(skin); }; }; // the colours along an arm, from the shoulder (0) to the hand (1)
+    const U = O && O.under, AB = U && !B.sleeve ? U : B; /* a coat without sleeves shows the sleeves of what is under it */ const slen = AB.sleeve >= 90 ? 1 : AB.sleeve / 11, cuff = AB.cuff && ramp(AB.cuff), slv = ramp(AB.arm || (AB.cut === 'shirt' || AB.cut === 'rags' ? AB.base : AB.c || B.c)), glove = O && O.gloves[0], fist = O && WA.armed(O, kind) && O.arms[0].art === 'fist' ? O.arms[0] : null;
+    const sleeveOf = (right, far, n) => { const f = (e) => (far ? [e.d, e.k] : [e.l, e.d]), g = (e) => (far ? [e.d, e.k] : [e.m, e.d]); return (v) => { if (glove && v > .72) return g(ramp(glove.c)); if (fist && v > 1 - (fist.arm || 1) / 9) return g(ramp(fist.c)); if (cuff && slen === 1 && v > .7 && v < .92) return g(cuff); if (v <= slen && slen) return AB.cut === 'shirt' && R(v * n) % 2 ? g(ramp(AB.c)) : g(slv); if (AB.wrist && v > .6 && v < .9) return g(ramp(AB.wrist)); if (!far && lk.tattoo === 'bands' && v > .55 && v < .7) return ['#2a3a4a', '#1a2430']; if (!far && !right && lk.tattoo === 'anchor' && v > .4 && v < .55) return ['#2a4a6a', '#2a4a6a']; return f(skin); }; }; // the colours along an arm, from the shoulder (0) to the hand (1)
     const arm = (sh, hd, right, far) => { if (o.pull && o.pull[right ? 'R' : 'L']) return; /* stretched: gumart.js draws it */ const dx = hd[0] - sh[0], dy = hd[1] - sh[1], n = Math.hypot(dx, dy), g = (e) => (far ? [e.d, e.k] : [e.m, e.d]);
       const tone = sleeveOf(right, far, n);
       // when the hand is near the shoulder the elbow goes out: nobody has rubber arms
@@ -117,9 +117,9 @@ window.CHUNK = (() => {
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
     // famous clothes (wear-outfits.js) add their own drawing to the cut they are sewn from: behind the body, on the legs, on the chest, and last over the arms
     // a piece on the head, on the body, on the legs or an accessory may each bring one. Stages: rear (behind the body), legs, waist, body, over. The trousers only have the legs and the waist
-    const worn = O ? [O.head && !s.hatOff && O.head, B, O.legs, ...O.extra.map((e) => e.q)].filter((q) => q && q.deco && WEAR.DECO[q.deco]).sort((a, b) => (a.z || 0) - (b.z || 0)) : [], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco];
+    const worn = O ? [O.head && !s.hatOff && O.head, O.under, B, O.legs, ...O.extra.map((e) => e.q)].filter((q) => q && q.deco && WEAR.DECO[q.deco]).sort((a, b) => (a.z || 0) - (b.z || 0)) : [], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco];
     const K = worn.length ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan, O } : null;
-    const deco = (stage) => { for (const q of worn) { const f = WEAR.DECO[q.deco][stage]; if (f && (q === O.legs) === (stage === 'legs' || stage === 'waist')) f(K, q); } };
+    const deco = (stage) => { for (const q of worn) { const f = WEAR.DECO[q.deco][stage]; if (f && (q === O.legs) === (stage === 'legs' || stage === 'waist') && !(stage === 'body' && O.under && (q === O.under || (q === B && !back)))) f(K, q); } };
     if (K) deco('rear');
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');
     if (side && !ps.l) arm(SL, HL, false, true);
@@ -153,7 +153,7 @@ window.CHUNK = (() => {
     const skirt = (n, e, hem) => { for (let j = 0; j < n; j++) { const w = side ? 5 : (lady ? 8 : W0 >= 7 ? 8 : 6) + (j > 1 ? 2 : 0), i = side ? cx - 2 - (j ? 1 : 0) : 12 - w / 2; for (let x = 0; x < w; x++) put(i + x, hipJ + j, j === n - 1 && hem ? hem : x === 0 ? e.l : x > w - 3 ? e.d : e.m); } };
     const tails = (e, hem) => { for (let j = 0; j < tailN; j++) { const last = j === tailN - 1 && hem, w = j > 2 ? 1 : 0; if (side) { const b = blow(j, tailN); box(cx - 3 - b, hipJ + j, 3, 1, last ? hem : e.m); put(cx - 3 - b, hipJ + j, last ? hem : e.d); } else if (back) { for (let x = -4 - w; x < 4 + w; x++) put(12 + x + w * sway, hipJ + j, last ? hem : x === -1 && j > 0 ? e.k : x < -3 ? e.l : x > 1 ? e.d : e.m); } else { box(12 - 4 - w + w * sway, hipJ + j, 2 + w, 1, last ? hem : e.m); put(12 - 4 - w + w * sway, hipJ + j, last ? hem : e.l); box(14 + w * sway, hipJ + j, 2 + w, 1, last ? hem : e.d); } } };
     const V = (n = 1) => { if (!back) for (let r = 0; r < n; r++) mid(r, r ? skin.d : skin.m, 2); };
-    switch (B.cut) {
+    const garment = (B, c) => { switch (B.cut) {
       case 'bare': chest(); break;
       case 'shirt': { const e = ramp(B.base); fill(e); for (let r = 1; r < torN - 1; r += 2) { const [i, w] = rowOf(r); for (let x = 0; x < w; x++) put(i + x, ty + r, x >= w - 1 ? c.d : c.m); } V(1); belt(); break; }
       case 'tee': fill(c); V(1); if (O && !back) { put(side ? cx + 1 : cx - 1, ty + 2, B.print); if (!side) { put(cx, ty + 2, B.print); put(cx, ty + 3, B.print); } } break;
@@ -171,9 +171,13 @@ window.CHUNK = (() => {
       case 'plate': fill(c); band(0, c.l, c.m); if (!side) { box(cx - 2, ty + 1, 1, 2, '#e8ecf4'); for (let r = 1; r < torN - 1; r++) put(cx, ty + r, c.d); } else put(cx + 1, ty + 1, '#e8ecf4'); belt('#4a2e1a'); skirt(2, c, c.d); break;
       case 'scale': fill(c); each((r, i, w) => { for (let x = 0; x < w; x++) { const v = (x + (r & 1) * 2) % 4; if (v === 0) put(i + x, ty + r, B.hi); else if (v === 2) put(i + x, ty + r, B.lo); } }); if (!side) for (let r = 0; r < torN; r += 2) put(cx - (r & 2 ? 1 : 0), ty + r, B.fin); tails(c, B.fin); break;
     }
-    if (lady && !back && !['bare', 'vest', 'plate', 'scale'].includes(B.cut)) { const [i, w] = rowOf(2); if (side) put(i + w - 1, ty + 2, dim(get(i + w - 1, ty + 1), .35)); else { put(i + 1, ty + 2, dim(get(i + 1, ty + 2), .3)); put(i + w - 2, ty + 2, dim(get(i + w - 2, ty + 2), .3)); } } // a soft shadow under the chest
+    if (lady && !back && !['bare', 'vest', 'plate', 'scale'].includes(B.cut)) { const [i, w] = rowOf(2); if (side) put(i + w - 1, ty + 2, dim(get(i + w - 1, ty + 1), .35)); else { put(i + 1, ty + 2, dim(get(i + 1, ty + 2), .3)); put(i + w - 2, ty + 2, dim(get(i + w - 2, ty + 2), .3)); } } }; // a soft shadow under the chest
+    const layered = U && !back; // a coat over other clothes: from the front they are what you see, between the edges of the coat
+    if (layered) garment(U, ramp(U.c || B.c)); else garment(B, c);
     if (s.body === 'heavy' && !side && !back) { const [i, w] = rowOf(3); put(i, ty + 3, get(i + 1, ty + 3)); }
-    if (K) { K.rowOf = rowOf; deco('body'); deco('waist'); }
+    if (K) { K.rowOf = rowOf; const f = layered && U.deco && WEAR.DECO[U.deco] && WEAR.DECO[U.deco].body; if (f) f(K, U); }
+    if (layered) for (let r = 0; r < torN; r++) { const [i, w] = rowOf(r); put(i, ty + r, c.m); if (!side) put(i + w - 1, ty + r, c.d); }
+    if (K) { deco('body'); deco('waist'); }
     // what hangs on the chest and on the belt
     const bit = (i, j, e) => { const p = e.pic, w = p[0].length, h = p.length; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const v = [p[y][x], p[y][x + 1], p[y + 1] && p[y + 1][x], p[y + 1] && p[y + 1][x + 1]].map((a) => e.ink[a]).filter(Boolean); if (v.length > 1 || (v.length && w < 3)) put(i + (x >> 1), j + (y >> 1), v[0]); } };
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');

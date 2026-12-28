@@ -93,9 +93,11 @@
     cape: [14, 5.5, 5], coat: [12, 5, 5], double: [13, 4.5, 5], jacket: [9, 3, 3], vest: [3, .8, 0], tunic: [5, 2, 2], tee: [3, .7, 0],
   };
   const items = [];
-  for (const id in BODY) { const [name, desc, look] = BODY[id]; L[id] = { id, slot: 'body', ...look };
+  // the coats go on the shoulders, in a place for accessories, over whatever is on the body (wear.js)
+  const COATS = ['op_whitebeard', 'op_shanks', 'op_mihawk', 'op_doflamingo', 'op_crocodile', 'op_law', 'op_buggy', 'op_roger', 'op_blackbeard', 'op_dragon', 'op_sabo', 'op_corazon', 'op_kizaru', 'op_akainu'];
+  for (const id in BODY) { const [name, desc, look] = BODY[id], coat = COATS.includes(id); L[id] = { id, ...(coat ? { slot: 'acc', at: 'coat', coat: 1 } : { slot: 'body' }), ...look };
     if (window.ITEMS) { const [def, weight, poise] = STATS[look.cut], clothes = { coat: 'coat', cape: 'coat', double: 'coat', jacket: 'jacket', vest: 'vest', tunic: 'tunic', tee: 'tunic' }[look.cut];
-      items.push({ id, name, cat: 'armor', part: 'body', def, weight, poise, rarity: def >= 12 ? 'rare' : 'uncommon', desc, sprite: { clothes, clothHex: look.c, trimHex: look.trim || look.edge2 }, icon: [look.cut === 'vest' ? 'vest' : 'coat', { c: look.c, d: look.trim || look.edge2 || look.belt || look.collar2 || '#2a2028', w: look.under || '#f0ead8', g: look.cuff || GOLD }], wardrobe: true }); } }
+      items.push({ id, name, ...(coat ? { cat: 'accessory' } : { cat: 'armor', part: 'body' }), def, weight, poise, rarity: def >= 12 ? 'rare' : 'uncommon', desc, sprite: { clothes, clothHex: look.c, trimHex: look.trim || look.edge2 }, icon: [look.cut === 'vest' ? 'vest' : 'coat', { c: look.c, d: look.trim || look.edge2 || look.belt || look.collar2 || '#2a2028', w: look.under || '#f0ead8', g: look.cuff || GOLD }], wardrobe: true }); } }
   for (const id in LEGS) { const [name, desc, look] = LEGS[id]; L[id] = { id, slot: 'legs', ...look };
     if (window.ITEMS) items.push({ id, name, cat: 'armor', part: 'legs', def: 2, weight: 1, poise: 0, rarity: 'uncommon', desc, sprite: { pantsHex: look.pants }, icon: [look.hem < .7 ? 'shorts' : 'legs', { c: look.pants, d: look.roll || look.seam || look.sole }], wardrobe: true }); }
   if (window.ITEMS) ITEMS.add(items);
