@@ -32,30 +32,10 @@ window.WEARART = (() => {
       line(x + sa * 1.5, y - ca * 1.5, a + Math.PI / 2, 3, q.guard); if (q.basket) { line(x - sa * 1.6 * side, y + ca * 1.6 * side, a + Math.PI, 3, q.guard); } return t; },
     dagger(x, y, a, q) { const sd = -turned; line(x, y, a + Math.PI, 2, q.hilt); if (q.bend) curved(x, y, a, q, q.bend * sd, 1, () => q.spine), curved(x + S(a) * .8 * sd, y - C(a) * .8 * sd, a, q, q.bend * sd, 1, (i) => (i < q.len ? q.blade : null)); else { line(x + S(a) * .8, y - C(a) * .8, a, q.len - 2, q.spine, 1, 1); line(x, y, a, q.len, q.blade, 1, 1); } if (q.guard) line(x + S(a), y - C(a), a + Math.PI / 2, 2, q.guard); return tipOf(x, y, a, q.len + 1); },
     great(x, y, a, q) {
-      if (q.end === 'hammer') { // Ragnir: a wrapped haft, then a great head of black iron across it, gold bound, its faces flaring, a scowling face carved in the middle
-        const n = q.len, c = n + 1, ca = C(a), sa = S(a), up = ca < 0 ? -1 : 1, g = sheet();
-        run(x, y, a + Math.PI, 7, (i) => (R(i) % 2 ? q.wrap : q.hilt), 2); const [kx, ky] = tipOf(x, y, a + Math.PI, 8); P(R(kx) - 1, R(ky) - 1, 3, 3, q.guard); P(R(kx), R(ky), 1, 1, q.eye);
-        run(x, y, a, c - 6, (i) => (i > c - 9 ? q.guard : i < 5 ? (R(i) % 2 ? q.wrap : q.hilt) : q.hilt), 3);
-        // d = how far along the haft from the middle of the head, e = how far across it
-        const half = (e) => (Math.abs(e) > 7.5 ? 6.5 : Math.abs(e) > 5.5 ? 5.5 : 4.8), inside = (d, e) => Math.abs(e) <= 11 && Math.abs(d) <= half(e) && Math.abs(d) + Math.abs(e) <= 15.5;
-        const paint = (d, e) => {
-          const lit = e * up > 0, A = Math.abs(e);
-          if (A > 9.5) return d > 2 ? q.hi : d < -2.5 ? q.lo : lit ? q.hi : q.blade;
-          if (A > 8) return q.lo;
-          if (A > 6 && A <= 7.5) return d > 2.5 ? '#ffe9a0' : d < -2.5 ? '#8a6a24' : q.stud;
-          if (A <= 4.5 && d > 1.2 && d <= 3.2 && d > 3.4 - A * .75) return '#15131c'; // the brow, down to the nose
-          if (A >= 1.3 && A <= 3.6 && d > -.3 && d <= 1.2) return A > 2.4 ? q.eye : '#ffffff';
-          if (A <= .8 && d > -2 && d <= 1) return q.hi; // nose
-          if (A <= 3.8 && d > -4 && d <= -2.2) return d > -3 && R(e + 8) % 2 ? '#e8e4d8' : '#15131c'; // teeth
-          if (d > 3.6) return q.hi;
-          if (d < -3.6) return q.lo;
-          return A <= 4.5 ? '#a9a3c0' : q.blade; // the face stands out in pale iron
-        };
-        const at = (d, e) => [R(x + ca * (c + d) - sa * e - .5), R(y + sa * (c + d) + ca * e - .5)], pts = [];
-        for (let d = -7.5; d <= 7.5; d += .5) for (let e = -12; e <= 12; e += .5) if (inside(d, e)) pts.push([d, e]);
-        g.fillStyle = '#15131c'; for (const [d, e] of pts) { const [px, py] = at(d, e); g.fillRect(px - 1, py, 3, 1); g.fillRect(px, py - 1, 1, 3); }
-        for (const [d, e] of pts) { const [px, py] = at(d, e); g.fillStyle = paint(d, e); g.fillRect(px, py, 1, 1); }
-        return tipOf(x, y, a, c + 7); }
+      if (q.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
+        const n = q.len; run(x, y, a + Math.PI, 7, () => q.hilt, 2); line(x, y, a, n - 2, q.hilt, 3);
+        line(x, y, a, n + 7, q.blade, 17, n - 5); line(x, y, a, n + 7, q.hi, 2, n + 5); line(x, y, a, n - 3, q.lo, 17, n - 5);
+        return tipOf(x, y, a, n + 7); }
       if (q.end === 'kanabo') { // the iron club: thin grip, a shaft that thickens to a studded head
         const n = q.len; run(x, y, a + Math.PI, 6, (i) => (i > 5.4 ? q.guard : R(i) % 2 ? q.wrap : q.hilt), 2); line(x, y, a, n * .45, q.blade, 2); line(x, y, a, n + 3, q.blade, q.wide, n * .45); line(x, y, a, n + 2, q.hi, 1, 2);
         line(x + S(a) * 2.5, y - C(a) * 2.5, a + Math.PI / 2, 5, q.guard);

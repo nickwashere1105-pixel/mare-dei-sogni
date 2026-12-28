@@ -40,14 +40,14 @@ async function main() {
   await T.key('KeyY', 50); await run(500); s = await state(); check('the serpent waits for the wind-up', s.hp.every((v) => v === 9000) && s.clip === 'cast:take2', JSON.stringify(s));
   await run(2600); s = await state();
   check(`it takes the three in front (${s.hp.slice(0, 3).map((v) => 9000 - v)}), not behind, not past`, s.hp.slice(0, 3).every((v) => v < 9000 && 9000 - v < 1500) && s.hp[3] === 9000 && s.hp[4] === 9000 && s.wcd.take2 > 15 && !s.clip, JSON.stringify(s));
-  // Ragnir: Frostfall takes everyone round the crater, the near one hardest; nobody far off
+  // Ragnir: Thorheim takes everyone round the crater, the near one hardest; nobody far off
   await ev(() => window.GAME.DEV.clear()); await T.hold('ragnir'); await run(1500);
-  s = await state(); check('Ragnir is in the hand', s.w === 'ragnir' && s.skill === 'Frostfall', JSON.stringify(s));
+  s = await state(); check('Ragnir is in the hand', s.w === 'ragnir' && s.skill === 'Thorheim', JSON.stringify(s));
   await T.foes([['brute', 60, 0], ['marine', 160, 50], ['marine', -90, 0], ['marine', 420, 0]]); await ready();
-  await T.key('KeyF', 50); await run(900); s = await state(); check('Frostfall waits while the hammer goes up', s.hp.every((v) => v === 9000) && s.clip === 'cast:frost', JSON.stringify(s));
-  let ice = false; for (let i = 0; i < 12; i++) { await run(100); ice = ice || await ev(() => window.__game.enemies.some((e) => e.iceT > 0)); } check('an ordinary enemy is frozen', ice); await run(2100); s = await state();
+  await T.key('KeyF', 50); await run(900); s = await state(); check('Thorheim waits while the hammer goes up', s.hp.every((v) => v === 9000) && s.clip === 'cast:thor', JSON.stringify(s));
+  let stunned = false; for (let i = 0; i < 12; i++) { await run(100); stunned = stunned || await ev(() => window.__game.enemies.some((e) => e.state === 'stagger' && e.stunFor > .5) && !window.__game.enemies.some((e) => e.iceT > 0)); } check('an ordinary enemy is stunned, none turned to ice', stunned); await run(2100); s = await state();
   const near = 9000 - s.hp[0], out2 = 9000 - s.hp[1];
-  check(`the crater hits hardest (${near}), the wave reaches round (${out2}, ${9000 - s.hp[2]})`, near > out2 && out2 > 0 && s.hp[2] < 9000 && s.hp[3] === 9000 && s.wcd.frost > 24 && !s.clip, JSON.stringify(s));
+  check(`the crater hits hardest (${near}), the wave reaches round (${out2}, ${9000 - s.hp[2]})`, near > out2 && out2 > 0 && s.hp[2] < 9000 && s.hp[3] === 9000 && s.wcd.thor > 24 && !s.clip, JSON.stringify(s));
   await T.key('KeyY', 50); await run(500); check('Y waits for its move', !(await state()).clip);
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
