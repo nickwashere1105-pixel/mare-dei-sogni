@@ -1420,6 +1420,20 @@
         return { k: 'onisweep', ...S, t: 0, dur: M.act + .42 };
       },
     },
+    // Crushing Blow: the pole comes down from overhead with everything behind it
+    onicrush: {
+      name: 'Crushing Blow', m: 4.6, wu: .62, act: .14, rec: .58, stam: 46, stag: 220, knock: 270, cd: 15, far: 96, radius: 104, tone: [90, 400],
+      tick(p, mv, dt, W) {
+        const M = ONI.onicrush; if (p.t < mv.wu + .08 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.far, y = p.y + sin(p.face) * M.far; let n = 0;
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .14 : .06); W.shake(14);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.16, .3, 1800); W.later(.08, () => { W.noise(.5, .55, 900); W.noise(.9, .34, 320); W.tone(120, .5, 'square', .16, -70); W.tone(46, 1.0, 'sawtooth', .28, -16); }); });
+        const M = ONI.onicrush; return { k: 'onicrush', ...S, x: q.x + cos(S.a) * M.far, y: q.y + sin(S.a) * M.far, t: 0, dur: 1.0 };
+      },
+    },
   };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
@@ -1439,6 +1453,8 @@
   // wound far back behind the shoulder, then dragged the whole way round
   CASTS.onisweep = [[0, {}], [.6, JAB(-4, -135, -5, -6)], [1, JAB(-6, -160, -7, -8)], [1.3, JAB(12, -30, 8, 8)], [1.6, JAB(12, 40, 8, 11)], [2, JAB(7, 80, 6, 10)], [2.55, JAB(6, 70, 5, 8)], [3, {}]];
   CASTS.onisweep.bare = true;
+  CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
+  CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
   // one thrust of the storm: a stab that never thins to nothing at the root, so every one stays joined to the knot
   function jab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(min(4.5, h), h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8)); if (r >= 2 && (u < .96 || r < 5)) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.45 + .6 * min(1, u * 1.6)), .5); } }
@@ -1579,5 +1595,36 @@
     over(g, e) { around(g, e.q, e.cam, () => demon(g, e, e.cam)); },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI }, casts: CASTS, draw: DRAW });
+  DRAW.onicrushcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, wu = ONI.onicrush.wu, u = ramp(e.t, 0, wu); if (!casting(q, 'onicrush') || u < .15) return;
+      // the Haki boils off the raised pole
+      const C = club(q, CASTS.onicrush), f = floor(e.t * 16);
+      if (field(camOf(g), C.hx - 70, C.hy - 80, C.hx + 70, C.hy + 60, e.t)) { for (let d = -12; d <= 46; d += 4) { const r = (3 + 8 * u) * (.7 + .5 * rnd(f + d)); blob(C.hx + C.dx * d, C.hy + C.dy * d - 3 * u, r, r, .45 + .45 * u, 1); } paint(g, DEMON); }
+    },
+  };
+  // the weight of the blow: a column that falls, thickening as it comes, into one burst on the ground
+  DRAW.onicrush = {
+    dim: (e) => .32 * (1 - ramp(e.t, .45, .9)),
+    over(g, e) {
+      const { x, y } = e, f = floor(e.t * 14), fall = ramp(e.t, 0, .08), grow = out(ramp(e.t, .05, .14)), die = ramp(e.t, .36, .82), life = 1 - ramp(e.t, .55, .96); if (life <= 0) return;
+      const top = y - 210, low = top + (y - top) * fall, L = [];
+      around(g, e.q, e.cam, () => {
+        if (life > .05 && field(e.cam, x - 140, top - 10, x + 140, y + 70, e.t)) {
+          for (let h = top; h <= low; h += 3) { const u = (h - top) / 210, r = (3 + 32 * u ** 1.6) * (1 - die); if (r > 1.6) blob(x, h, r, 8, .3 + .7 * u, .8); }
+          if (fall >= 1) {
+            blob(x, y, 68 * grow * (1 - die * .55), 29 * grow * (1 - die * .55), 1.15 * (1 - die * .45), 1);
+            const R = 40 + 76 * out(ramp(e.t, .08, .4)); for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = max(1.6, 6.5 * life); blob(x + cos(a) * R, y + sin(a) * R * .45, r, r * .7, .75 * life, .7); }
+          }
+          paint(g, DEMON);
+        }
+        if (fall >= 1) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, r = 56 + 58 * out(ramp(e.t, .08, .34)); tree(L, x, y, x + cos(a) * r, y + sin(a) * r * .46, (e.t < .36 ? 23 : 23 + f * 19) + i * 23, 4 * life, 2); }
+        demonBolts(g, L);
+      });
+      if (!e.calm && e.t >= .08 && e.t < .17) { g.fillStyle = `rgba(190,140,255,${.24 * (1 - (e.t - .08) / .09)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI }, casts: CASTS, draw: DRAW });
 })();
