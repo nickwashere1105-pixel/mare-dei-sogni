@@ -95,7 +95,7 @@ window.CHUNK = (() => {
       // when the hand is near the shoulder the elbow goes out: nobody has rubber arms
       const full = 5.2 * (s.race === 'reach' ? 1.5 : 1), bend = n < full - .6 ? Math.sqrt(Math.max(0, full * full - n * n)) / 2 * .8 : 0, m = [(sh[0] + hd[0]) / 2, (sh[1] + hd[1]) / 2], away = side ? -1 : sh[0] < cx ? -1 : 1; let e = null; if (bend > .5 && n > .5) { const nx = -dy / n, ny = dx / n, z = (Math.abs(nx) > .25 ? Math.sign(nx) === away : ny > 0) ? 1 : -1; e = [m[0] + nx * z * bend, m[1] + ny * z * bend]; }
       const w = Math.max(1, AW - (side && AW > 1 && far ? 1 : 0)); if (e) { limb(sh, e, w, tone, 0, .5); limb(e, hd, w, tone, .5, 1); } else limb(sh, hd, w, tone);
-      const hc = glove ? ramp(glove.c) : fist ? ramp(fist.c) : B.sleeve > 90 && false ? slv : skin, hi = F(hd[0] - AW / 2 + .5), hh = F(hd[1]); put(hi, hh, far ? hc.d : hc.l); if (AW > 1) put(hi + 1, hh, far ? hc.k : hc.d); const ring = O && O.hand[right ? 'R' : 'L']; if (ring) put(hi, hh, ring.band[0]);
+      const hc = glove ? ramp(glove.c) : fist ? ramp(fist.c) : B.sleeve > 90 && false ? slv : skin, hi = F(hd[0] - AW / 2 + .5), hh = F(hd[1]); put(hi, hh, far ? hc.d : hc.l); if (AW > 1) put(hi + 1, hh, far ? hc.k : hc.d); const ring = O && O.hand[right ? 'R' : 'L']; if (ring) put(hi, hh, ring.band[0]); if (O && window.WEARACC) WEARACC.chunkArm({ put, sh, e, hd, w, right, far, O, t });
       if (B.epaulet && !far) { const i = F(sh[0] - AW / 2), g2 = ramp(B.epaulet); box(i, ty, AW, 1, g2.m); put(i + (sh[0] < cx ? 0 : AW - 1), ty + 1, g2.d); } if (B.pad && !far) { const i = F(sh[0] - AW / 2), p2 = ramp(B.pad); box(i, ty, AW + (side ? 1 : 0), 1, p2.l); box(i, ty + 1, AW + (side ? 1 : 0), 1, p2.d); } };
 
     const LY = o.layer; if (LY) for (const n of ['back', 'mane', 'legs', 'trunk', 'head']) LY[n] = new Array(CW * CH); const sheet = (n) => { if (LY) page = LY[n]; }; sheet('back'); // the body in pieces, for whoever moves them alone (jetbody.js)
@@ -175,6 +175,7 @@ window.CHUNK = (() => {
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
       for (const { q: e, side: sd } of O.hip) { if (side && nearS !== sd) continue; const w = rowOf(torN - 1); bit(side ? cx - 1 : left(sd) ? w[0] - 1 : w[0] + w[1] - 1, hipJ, e); }
       for (const { q: e, side: sd } of O.shoulder) { if (side && nearS !== sd) continue; const l = left(sd), x = side ? cx - 2 : l ? cx - F(wideS) - 1 : cx + F(wideS) - 1; put(x, ty - 1, e.ink.b); put(x + 1, ty - 1, e.ink.p); put(x, ty - 2, e.ink.e); } }
+    if (O && window.WEARACC) WEARACC.chunkBody({ put, box, rowOf, cx, ty, torN, hipJ, side, back, front, near: dir === 3 ? 'w' : 'o', O, t });
     // ---------- head ----------
     sheet('head'); const f0 = [cx - 4 + (side ? 0 : 0), hj + (q.stoop ? 1 : 0)], hx = f0[0], hy = f0[1]; // the corner of the face
     if (!back) mid(-1, skin.d, 2); if (lk.tattoo === 'wave') mid(0, '#2a5a7a');
@@ -203,6 +204,7 @@ window.CHUNK = (() => {
     if (O && !back) { O.eyes.forEach((e, n) => { const y = hy + 4 - n * 3, m = e.cut === 'dark'; if (HATS[e.cut]) return HATS[e.cut]({ q: e, hx, hy: y - 4, side, back, t }); if (side) { box(hx + 3, y, 2, 1, e.rim); box(hx + 5, y, 3, m ? 2 : 1, m ? e.lens : e.rim); if (m) put(hx + 6, y, e.shine); else { put(hx + 7, y + 1, e.rim); } } else { box(hx, y, 8, 1, e.rim); if (m) { box(hx + 1, y + 1, 2, 1, e.lens); box(hx + 5, y + 1, 2, 1, e.lens); put(hx + 1, y, e.shine); put(hx + 5, y, e.shine); } else { put(hx, y + 1, e.rim); put(hx + 3, y + 1, e.rim); put(hx + 4, y + 1, e.rim); put(hx + 7, y + 1, e.rim); put(hx + 3, y, skin.m); put(hx + 4, y, skin.m); } } }); O.mouth.forEach((e, n) => { const y = hy + 6 + n * 2, x = side ? 4 : 1, w = side ? 4 : 6; box(hx + x, y, w, 1, e.c); box(hx + x + (side ? 0 : 1), y + 1, w - (side ? 0 : 2), 1, e.lo); for (let i = 1; i < w - 1; i += 2) put(hx + x + i, y, e.teeth); }); }
     if (hat) (HATS[hat.cut] || (() => {}))({ q: hat, e: ramp(hat.c), hx, hy, side, back, t });
     if (O) for (const { q: e, side: sd } of O.ear) { if (side && (dir === 3 ? 'w' : 'o') !== sd) continue; const l = (back ? sd === 'w' : sd === 'o') && !side; const x = side ? hx + 1 : l ? hx - 1 : hx + 8, g = side ? -1 : l ? -1 : 1; put(x, hy + 3, e.plume[0]); put(x + g, hy + 2, e.plume[0]); put(x + g, hy + 1, e.plume[1]); put(x + g * 2, hy, e.plume[2]); }
+    if (O && window.WEARACC) WEARACC.chunkHead({ put, hx, hy, side, back, near: dir === 3 ? 'w' : 'o', O });
     // ---------- arms in front ----------
     if (front) { arm(SL, HL, false, false); arm(SR, HR, true, false); hold(); } if (side) { arm(SR, HR, true, false); if (ps.l) arm(SL, HL, false, false); hold(); }
     if (kind === 'katana3') { page = arms; const m = O && O.arms[2] || PLAIN.katana, a = ps.angM || 0; if (side) held(m, hx + 8, hy + 6, (8 + a) * D, 1); else held(m, cx + (back ? -3 : 3), hy + 6, ((back ? 0 : 180) + (back ? -a : a)) * D, back ? -1 : 1); page = cells; }
