@@ -278,7 +278,12 @@ window.CHUNK = (() => {
         break; } else { const h = R(w.head / 2); way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
       case 'pistol': p(.4, w.wood, turn); p(0, w.wood); way(1, n, (d) => (d > n - .6 && w.ring ? w.brass : w.barrel)); if (n > 3) p(2, w.hi); p(1, w.brass, 0); break;
       case 'rifle': way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
-      case 'sling': p(0, w.wood); p(1, w.wood); p(2, w.hi, 1); p(2, w.wood, -1); p(3, w.hi, 1); p(3, w.wood, -1); p(3, w.gem || w.band, 0); break;
+      case 'sling': if (w.big) { // Kuro Kabuto: a long black staff that opens into a great fork
+        way(-5, 5, (d) => (d < -4 ? w.hi : d >= -1 && d <= 1 ? w.lo : w.wood)); way(-4, 5, w.lo, -up);
+        for (let k = 0; k <= 4; k += .5) for (const s of [-1, 1]) { p(5 + k * .8, w.wood, s * k); p(4.5 + k * .8, w.hi, s * k); }
+        for (let d = 8; d <= 11; d += .5) for (const s of [-1, 1]) p(d, d > 10.4 ? w.gem : w.wood, s * 4);
+        for (let e = -4; e <= 4; e += .5) p(10 - (4 - Math.abs(e)) * .7, w.band, e); p(5, w.gem, 0); break; }
+      p(0, w.wood); p(1, w.wood); p(2, w.hi, 1); p(2, w.wood, -1); p(3, w.hi, 1); p(3, w.wood, -1); p(3, w.gem || w.band, 0); break;
     } }
   // everything else that moves (sparks, waves, smoke, the forms that still have finer pixels): the whole picture goes through a paper of half the size. What already stands on big pixels comes out exactly as it was
   // Kizaru keeps the fine points of his own sheet: whoever draws a picture like that says so with sharp(), and where it stands the finished frame is put back over the big pixels, with whatever is in front of it

@@ -2,7 +2,7 @@
 // They come in through SWORDS.add (swords.js), which gives them the keys, the cooldowns, the friends' screens and the drawing tools.
 'use strict';
 (() => {
-  const { sin, cos, min, max, floor, hypot, atan2, abs, PI } = Math, TAU = PI * 2;
+  const { sin, cos, min, max, floor, ceil, round, hypot, atan2, abs, PI } = Math, TAU = PI * 2;
   const { poly, stroke, blade, rnd, ramp, out, HIP } = SWORDS.pix;
 
   // ---------- reach ----------
@@ -12,6 +12,7 @@
     while (d < far) { const n = min(far, d + 6), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < o.r + 4)) break; d = n; }
     return d;
   }
+  const round2 = (v) => Math.round(v / 2) * 2;
   const close = (e, x, y, r) => hypot(e.x - x, e.y - y) < r + (e.r || 8);
   const loud = (W, near, f) => { if (near) f(); };
 
@@ -794,5 +795,171 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA }, casts: CASTS, draw: DRAW });
+
+  // ================= Usopp's seeds =================
+  // Devil: a seed for every enemy near; where it lands a man-eating plant shoots up beside them and bites (arms-plant.js paints it)
+  const DEVIL = { tall: 40, fly: .34, stay: 1.5, gone: .5 };
+  const KABUTO = {
+    devil: {
+      name: 'Devil', m: 2.4, wu: .6, act: .72, rec: .4, stam: 40, stag: 120, knock: 0, cd: 14, far: 150, seek: 240, most: 5, burst: 34, tone: [200, 300],
+      tick(p, mv, dt, W) {
+        const M = KABUTO.devil; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+        const hit = new Set(); let n = 0;
+        for (const [x, y] of mv.seeds || beds(W, p, p.face)) for (const e of W.targets()) if (!hit.has(e) && close(e, x, y, M.burst)) { hit.add(e); W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1.2 } }) }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.1); W.shake(8); }
+      },
+      see(W, q, S) {
+        const M = KABUTO.devil, T = beds(W, q, S.a); if (q.move) q.move.seeds = T; // the bite comes down where the plant came up
+        loud(W, S.near, () => { W.noise(.12, .25, 2400); W.tone(420, .18, 'triangle', .14, -200); W.later(DEVIL.fly, () => { W.noise(.45, .3, 700); W.tone(90, .5, 'sawtooth', .16, 60); }); W.later(M.act, () => { W.noise(.14, .45, 1500); W.tone(70, .35, 'square', .18, -30); W.shake(7); }); });
+        return { k: 'devil', ...S, T, t: 0, dur: M.act + DEVIL.stay + DEVIL.gone };
+      },
+    },
+  };
+  // where the seeds come down
+  function beds(W, p, a) {
+    const M = KABUTO.devil, near = W.targets().filter((e) => hypot(e.x - p.x, e.y - p.y) < M.seek && W.clear(p.x, p.y, e.x, e.y)).sort((u, v) => hypot(u.x - p.x, u.y - p.y) - hypot(v.x - p.x, v.y - p.y)).slice(0, M.most);
+    if (near.length) return near.map((e) => [e.x, e.y]);
+    const far = reach(W, p.x, p.y, a, M.far); return [[p.x + cos(a) * far, p.y + sin(a) * far]];
+  }
+  // the fork is held out, the seed drawn back to the cheek and let go
+  const AIM = { r: [12, -3], ang: -90, l: [6, -3], lean: 3, crouch: 4, wide: 12 };
+  CASTS.devil = [[0, {}], [.35, { r: [11, -3], ang: -90, l: [5, -3], lean: 1, crouch: 3, wide: 11 }], [.85, { r: [12, -3], ang: -90, l: [-6, -3], lean: -4, crouch: 5, wide: 13 }], [1, AIM], [2.5, AIM], [3, {}]];
+  const seedAt = (g, x, y, r) => { poly(g, ball(x, y, r, 41, 1), '#4a2c14', '#140a04'); g.fillStyle = '#b4dc6c'; g.fillRect(x - 1, y - r - 2, 4, 2); };
+  DRAW.devilcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KABUTO.devil.wu); if (!casting(q, 'devil') || u < .2 || q.t >= q.move.wu) return;
+      const C = club(q, CASTS.devil); seedAt(g, round2(C.hx - C.c * (2 + 16 * ramp(u, .35, .9))), round2(C.hy - 8), 3 + 2 * u);
+      motes(g, C.hx, C.hy - 8, u * .5, e.t, 610, 7, 14);
+    },
+  };
+  // one plant through its life: it shoots up, opens, snaps shut on whoever is there, chews and sinks back
+  function sprout(g, p, P, i, over) {
+    const [x, y] = P.T[i], t = P.t - DEVIL.fly - i * .03, snap = P.act - DEVIL.fly - i * .03, sink = ramp(P.t, P.dur - DEVIL.gone, P.dur); if (t < 0) return;
+    const lunge = t > snap - .09 && t < snap + .28; if (lunge !== over) return;
+    const side = x >= P.x ? 1 : -1, grow = out(ramp(t, 0, .26)) * (1 - .6 * sink), H = max(12, Math.round(DEVIL.tall * grow / 4) * 4 + 2);
+    const gape = t < snap - .09 ? .8 + .3 * ramp(t, .18, snap - .1) : t < snap ? .4 : lunge ? 0 : t < snap + .75 ? .4 + .5 * (floor((t - snap) * 6) % 2) : .9;
+    const reachIn = lunge ? 12 : 0, bx = x + side * (20 - reachIn), by = y + (over ? 3 : -3);
+    g.save(); g.globalAlpha *= 1 - sink * sink; PLANTS.put(g, bx, by, PLANTS.plant(H, -side, Math.round(gape * 10) / 10, 3 + i * 7)); g.restore();
+  }
+  const clods = (g, x, y, t, seed) => { const k = ramp(t, 0, .45); if (k <= 0 || k >= 1) return; for (let i = 0; i < 9; i++) { const a = -PI + (i + rnd(seed + i)) * PI / 9, l = 8 + 22 * rnd(seed + i + 9); g.fillStyle = ['#362012', '#6e4a28', '#8c6438'][i % 3]; g.fillRect(round2(x + cos(a) * l * out(k)), round2(y + sin(a) * l * out(k) + 26 * k * k), 4, 4); } };
+  DRAW.devil = {
+    dim: (e) => .2 * (1 - ramp(e.t, e.dur - .7, e.dur)),
+    ground(g, e) {
+      const P = { ...e, act: KABUTO.devil.act };
+      for (const i of e.T.map((_, n) => n).sort((a, b) => e.T[a][1] - e.T[b][1])) sprout(g, e.q, P, i, false);
+    },
+    over(g, e) {
+      const M = KABUTO.devil, P = { ...e, act: M.act }, C = [e.x + (cos(e.a) < -.2 ? -14 : 14), e.y - 34];
+      around(g, e.q, e.cam, () => {
+        for (const i of e.T.map((_, n) => n).sort((a, b) => e.T[a][1] - e.T[b][1])) sprout(g, e.q, P, i, true);
+        for (const [i, [x, y]] of e.T.entries()) {
+          if (e.t < DEVIL.fly) { // the seeds fly in an arc, one to each
+            for (let n = 0; n < 4; n++) { const k = max(0, ramp(e.t, 0, DEVIL.fly) - n * .05), sx = round2(C[0] + (x - C[0]) * k), sy = round2(C[1] + (y - C[1]) * k - sin(k * PI) * 46); if (n) { g.fillStyle = `rgba(180,220,108,${.7 - n * .18})`; g.fillRect(sx - 1, sy - 1, 4, 4); } else seedAt(g, sx, sy, 5); }
+          }
+          clods(g, x, y, e.t - DEVIL.fly - i * .03, 70 + i * 13);
+        }
+      });
+    },
+  };
+
+  // Firebird Star: the seed leaves the fork as a great bird of fire that goes straight through everything in its road (arms-bird.js paints it)
+  const BIRDF = { size: .56, lead: 115, fade: .65, burnt: 2.1 };
+  const birdAt = (t) => { const M = KABUTO.firebird, k = ramp(t, 0, M.act); return BIRDF.lead + M.far * (.55 * k + .45 * out(k)) + 20 * ramp(t, M.act, M.act + BIRDF.fade); };
+  KABUTO.firebird = {
+    name: 'Firebird Star', m: 4.4, wu: 1, act: .9, rec: .45, stam: 60, stag: 220, knock: 260, cd: 24, far: 110, half: 56, tone: [90, 500],
+    tick(p, mv, dt, W) {
+      const M = KABUTO.firebird; if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), hit = new Set(), blow = { ...mv, type: 'skill' };
+      // it burns each one once, as the bird reaches them
+      for (let i = 1; i <= 14; i++) SWORDS.after(M.act * i / 14, (W) => {
+        const head = birdAt(M.act * i / 14) + 80; let n = 0;
+        for (const e of W.targets()) { const dx = e.x - x, dy = e.y - y, along = dx * c + dy * s; if (hit.has(e) || along < -10 || along > head || abs(dy * c - dx * s) > M.half + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; hit.add(e); W.damage(e, { ...blow, st: { burn: 12, time: 3 } }, a); n++; }
+        if (n) { W.freeze(.08); W.shake(10); }
+      });
+    },
+    see(W, q, S) {
+      const M = KABUTO.firebird;
+      loud(W, S.near, () => { W.noise(M.act + .5, .45, 800); W.noise(.3, .3, 3200); W.tone(1500, .5, 'sawtooth', .1, -900); W.tone(70, 1.1, 'sawtooth', .24, 30); W.shake(13); W.later(M.act, () => { W.noise(.7, .4, 500); W.tone(48, .8, 'square', .16, -20); W.shake(14); }); });
+      const C = club(q, CASTS.firebird);
+      const c = cos(S.a), sn = sin(S.a), along = (e) => (e.x - q.x) * c + (e.y - q.y) * sn;
+      // whoever stands in its road: a pillar of flame goes up under each as the bird reaches them
+      const T = W.targets().filter((e) => along(e) > 0 && along(e) < birdAt(M.act) + 80 && abs((e.y - q.y) * c - (e.x - q.x) * sn) < M.half + (e.r || 8) && W.clear(q.x, q.y, e.x, e.y)).slice(0, 6).map((e) => [e.x, e.y, along(e)]);
+      return { k: 'firebird', ...S, T, sx: C.hx + C.dx * 14, sy: C.hy - 8, t: 0, dur: M.act + BIRDF.burnt };
+    },
+  };
+  CASTS.firebird = [[0, {}], [.3, { r: [11, -3], ang: -90, l: [3, -3], lean: 1, crouch: 4, wide: 12 }], [.9, { r: [12, -3], ang: -90, l: [-8, -3], lean: -6, crouch: 7, wide: 15 }], [1, AIM], [2.5, AIM], [3, {}]];
+  // which way the flames are pulled: back the way it came, and up
+  const pull = (c, s) => { const x = -c * .95, y = -s * .95 - .31, l = hypot(x, y); return [x / l, y / l]; };
+  DRAW.firebirdcharge = {
+    dim: (e) => .35 * ramp(e.t, 0, KABUTO.firebird.wu),
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KABUTO.firebird.wu); if (!casting(q, 'firebird') || q.t >= q.move.wu) return;
+      const C = club(q, CASTS.firebird), x = C.hx - C.c * (2 + 18 * ramp(u, .3, .9)), y = C.hy - 8, fx = C.hx + C.dx * 14;
+      // a flame gathering in the pouch, licking up, joined to the fork
+      PLUMES.fire(g, e.cam, [x - 70, y - 110, x + 70, y + 30], e.t, [-C.c * .25, -.97], 6 + 30 * u, (m) => {
+        PLUMES.line(m, [x, y, (x + fx) / 2, y, fx, y], 3, .7);
+        m.beginPath(); m.arc(x, y, 3 + 9 * u, 0, TAU); m.fillStyle = PLUMES.grey(.7 + .3 * u); m.fill();
+      });
+    },
+  };
+  // a ring thrown out over the ground: one unbroken band, white inside, red at its rim
+  function shock(g, x, y, k, R) {
+    if (k <= 0 || k >= 1) return; const r = R * out(k), w = 26 * (1 - k) + 5; g.save(); g.globalAlpha *= 1 - k * k;
+    for (const [d, col] of [[0, '#b02408'], [w * .3, '#ff8214'], [w * .62, '#ffe05c']]) { g.fillStyle = col; const a = r - d, b = a - w * .4, n = ceil(a); for (let j = -ceil(a * .5); j <= a * .5; j += 2) { const v = j / (a * .5), u = j / (b * .5), o = a * Math.sqrt(max(0, 1 - v * v)), i = abs(u) < 1 ? b * Math.sqrt(1 - u * u) : 0; if (i > 0) { g.fillRect(round2(x - o), round2(y + j), max(2, round2(o - i)), 2); g.fillRect(round2(x + i), round2(y + j), max(2, round2(o - i)), 2); } else g.fillRect(round2(x - o), round2(y + j), round2(o * 2), 2); } }
+    g.restore();
+  }
+  const oval = (g, x, y, rx, ry, col) => { g.fillStyle = col; for (let j = -round2(ry); j <= ry; j += 2) { const o = rx * Math.sqrt(max(0, 1 - (j / ry) ** 2)); g.fillRect(round2(x - o), round2(y + j), round2(o * 2), 2); } };
+  DRAW.firebird = {
+    dim: (e) => .42 * (1 - ramp(e.t, KABUTO.firebird.act, KABUTO.firebird.act + BIRDF.fade)),
+    // the road it leaves burning, and a pillar under everyone it goes through: one fire along the ground
+    ground(g, e) {
+      const M = KABUTO.firebird, t = e.t, c = cos(e.a), s = sin(e.a), head = birdAt(min(t, M.act)) + 30, die = ramp(t, M.act + 1, e.dur), on = (d) => [e.x + c * d, e.y + 4 + s * d];
+      const A = on(34), B = on(max(36, head));
+      g.save(); g.globalAlpha *= 1 - ramp(t, e.dur - .5, e.dur);
+      for (let d = 40; d < head; d += 8) { const [x, y] = on(d); oval(g, x, y + 2, 16 + 7 * rnd(d), 7 + 3 * rnd(d + 1), 'rgba(28,10,4,.5)'); }
+      // the light it throws on the ground as it passes over
+      if (t < M.act + .3) { const [x, y] = on(birdAt(t)); oval(g, x, y, 130, 52, 'rgba(255,130,30,.13)'); oval(g, x, y, 80, 32, 'rgba(255,170,60,.16)'); }
+      const m0 = g.getTransform(), cam = [-m0.e / m0.a, -m0.f / m0.d];
+      PLUMES.fire(g, cam, [min(A[0], B[0]) - 70, min(A[1], B[1]) - 150, max(A[0], B[0]) + 70, max(A[1], B[1]) + 40], t, [0, -1], 22, (m) => {
+        m.globalCompositeOperation = 'lighten';
+        PLUMES.line(m, [A[0], A[1], (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, B[0], B[1]], 9 * (1 - .6 * die), .62 * (1 - die));
+        for (const [x, y, d] of e.T) {
+          const since = t - M.act * ramp(d - 60, 0, birdAt(M.act) - 60), up = out(ramp(since, 0, .16)) * (1 - ramp(since, 1.05, 1.6)); if (since < 0 || up <= .02) continue;
+          const H = 150 * up, W = 30 * up + 5;
+          PLUMES.blade(m, [x - W, y + 6, x - W * .35, y - H * .4, x, y - H, x + W * .35, y - H * .4, x + W, y + 6, x, y + 14, x - W, y + 6], .78);
+          PLUMES.line(m, [x, y + 4, x - 3, y - H * .3, x, y - H * .62], W * .55, 1);
+        }
+      });
+      g.restore();
+      shock(g, e.x, e.y + 2, ramp(t, 0, .34), 74);
+      for (const [x, y, d] of e.T) shock(g, x, y + 4, ramp(t - M.act * ramp(d - 60, 0, birdAt(M.act) - 60), 0, .36), 62);
+      const [hx, hy] = on(birdAt(M.act) + 10); shock(g, hx, hy, ramp(t, M.act + .08, M.act + .55), 150);
+    },
+    over(g, e) {
+      const M = KABUTO.firebird, t = e.t, c = cos(e.a), s = sin(e.a), d = birdAt(t), x = e.x + c * d, y = e.y - 30 + s * d, end = ramp(t, M.act, M.act + BIRDF.fade), grow = out(ramp(t, 0, .18));
+      const size = .25 + (BIRDF.size - .25) * grow, beat = sin(t * 17), flap = .78 + .3 * beat, body = t < M.act + .14 ? 1 : 0, bx = x - c * 30 * size, by = y - s * 30 * size;
+      if (t >= M.act + BIRDF.fade) return;
+      g.save(); g.globalAlpha *= 1 - ramp(t, M.act + BIRDF.fade * .45, M.act + BIRDF.fade);
+      // one fire: the trail from the fork, the bird and, at the end, the blaze it breaks into
+      PLUMES.fire(g, e.cam, [e.cam[0], e.cam[1], e.cam[0] + 660, e.cam[1] + 380], t, pull(c, s), 30, (m) => {
+        m.globalCompositeOperation = 'lighten';
+        const from = ramp(t, M.act * .7, M.act + BIRDF.fade), k = (v) => [e.sx + (bx - e.sx) * v, e.sy + (by - e.sy) * v];
+        for (let i = 0; i < 12; i++) { const v0 = from + (1 - from) * i / 12, v1 = from + (1 - from) * (i + 1) / 12, A = k(v0), B = k(v1); PLUMES.line(m, [...A, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + sin(i * 1.7 - t * 20) * 3, ...B], 6 + 14 * v1, .62 + .3 * v1); }
+        if (body) PLUMES.bird(m, x, y, e.a, size, flap, t);
+        if (end > 0) {
+          const hx = x, hy = y, R = 40 + 60 * out(end), heat = 1 - .25 * end;
+          m.beginPath(); for (let i = 0; i <= 36; i++) { const an = i * TAU / 36, l = R * (i % 2 ? .45 : .75 + .5 * rnd(660 + i)); m.lineTo(hx + cos(an) * l, hy + sin(an) * l * .7); }
+          m.fillStyle = PLUMES.grey(.8 * heat); m.fill();
+          m.beginPath(); m.arc(hx, hy, R * .36, 0, TAU); m.fillStyle = PLUMES.grey(1.05 * heat); m.fill();
+        }
+      }, [e.q.x - c * 5, e.q.y - 18, 13, 24, c, s]);
+      if (body) PLUMES.eye(g, x, y, e.a, size);
+      g.restore();
+      // the whole screen lights up as it leaves the fork and as it breaks
+      const lit = max(.3 * (1 - ramp(t, 0, .14)), t > M.act + .06 ? .34 * (1 - ramp(t, M.act + .06, M.act + .24)) : 0);
+      if (lit > 0 && !e.calm) { g.fillStyle = `rgba(255,190,90,${lit})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO }, casts: CASTS, draw: DRAW });
 })();
