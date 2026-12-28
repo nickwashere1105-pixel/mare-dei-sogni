@@ -1145,7 +1145,7 @@
   // ================= Kazemachi, the sword of the Dark King, Silvers Rayleigh =================
   ITEMS.add([sword('kazemachi', 'Kazemachi', 'katana', 146, 3.4, { str: 'B', dex: 'A', tec: 'A' }, 'epic', 'The blade of the Roger Pirates\' first mate. It waits, quietly, until the wind is right.', 'Waiting Wind', 'Dark King')]);
   {
-    const E = ENERGY, WIND = E.palette(['#161c26', '#3c4c60', '#718a9e', '#b4cad6', '#eaf6f8', '#ffffff']), KING = E.palette(['#040206', '#120818', '#2a1030', '#6a3418', '#e0a830', '#fff2c8']), PALE = '#eef8fa', INK = '#1a2230', GOLD = '#ffd468', BLACK = '#08040c';
+    const E = ENERGY, WIND = E.palette(['#161c26', '#3c4c60', '#718a9e', '#b4cad6', '#eaf6f8', '#ffffff']), KING = E.palette(['#05060a', '#141824', '#343c4e', '#76839a', '#c4cfde', '#ffffff']), PALE = '#eef8fa', INK = '#1a2230', SILVER = '#e4ecf8', BLACK = '#08040c';
     const MOVE = {
       wind1: { name: 'Waiting Wind', tone: [900, 500], hush: true, m: 2.8, wu: .6, act: .14, rec: .55, stam: 30, stag: 70, knock: 200, cd: 7, reach: 200, half: 30, ahead: 130 },
       wind2: { name: 'Dark King', tone: [90, 200], m: 4.6, wu: .85, act: .15, rec: .85, stam: 48, stag: 170, knock: 300, cd: 16, dome: 114, ahead: 0 },
@@ -1172,8 +1172,8 @@
       return { ...S, k: 'wind2', x: q.x, y: q.y, dur: 1.25 };
     };
     const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
-    // black lightning with a gold heart
-    const zap = (g, x0, y0, x1, y1, seed) => { const P = [[x0, y0]]; for (let i = 1; i < 6; i++) { const k = i / 6; P.push([x0 + (x1 - x0) * k + (rnd(i + seed) - .5) * 22, y0 + (y1 - y0) * k + (rnd(i + seed + 9) - .5) * 22]); } P.push([x1, y1]); stroke(g, P, 4, BLACK); stroke(g, P, 2, GOLD); };
+    // black lightning with a silver heart
+    const zap = (g, x0, y0, x1, y1, seed) => { const P = [[x0, y0]]; for (let i = 1; i < 6; i++) { const k = i / 6; P.push([x0 + (x1 - x0) * k + (rnd(i + seed) - .5) * 22, y0 + (y1 - y0) * k + (rnd(i + seed + 9) - .5) * 22]); } P.push([x1, y1]); stroke(g, P, 4, BLACK); stroke(g, P, 2, SILVER); };
     SWORDS.add({
       moves: MOVE, by: { kazemachi: ['wind1', 'wind2'] },
       casts: {
@@ -1192,14 +1192,14 @@
             if (u > .75) SWORDS.pix.star(g, x + cos(q.face) * 14, y, 5 + 8 * ramp(u, .75, 1), '#ffffff', .1, '#3c4c60');
           },
         },
-        // black and gold gathering on the raised blade
+        // black and silver gathering on the raised blade
         wind2charge: {
           dim: (e) => .52 * ramp(e.t, 0, MOVE.wind2.wu * .8),
           over(g, e, now) {
             const q = e.q, u = ramp(e.t, 0, MOVE.wind2.wu), c = cos(q.face), x = q.x - c * 9, y = q.y - HIP - 16, T = now / 1000;
             if (E.field(e.cam, x - 90, y - 90, x + 90, y + 80, T)) { for (let i = 0; i < 24; i++) { const k = (rnd(i + 30) + e.t * 1.5) % 1, a = rnd(i + 31) * TAU, r = 66 * (1 - k) * (.5 + u * .5); E.blob(x + cos(a) * r, y + sin(a) * r * .8, 2 + 6 * k * u, 2 + 6 * k * u, .36 + .3 * k, 1.3); } E.blob(x, y, 14 * u + 2, 14 * u + 2, .5 + .55 * u, 1.6); E.paint(g, KING); }
             if (u > .45) for (let i = 0; i < 3; i++) { const a = rnd(i + floor(T * 14)) * TAU, r = 20 + 30 * u; zap(g, x, y, x + cos(a) * r, y + sin(a) * r, i + floor(T * 14)); }
-            if (u > .8) SWORDS.pix.star(g, x - c * 8, y - 10, 6 + 12 * ramp(u, .8, 1), '#ffffff', .1, '#e0a830');
+            if (u > .8) SWORDS.pix.star(g, x - c * 8, y - 10, 6 + 12 * ramp(u, .8, 1), '#ffffff', .1, '#c4cfde');
           },
         },
         // the wind lance: one gust driven straight out, thickest at its head
@@ -1233,13 +1233,13 @@
                 for (let i = 0; i < 64; i++) { const a = i * TAU / 64; E.blob(...foot(a), 8 * (1 - die * .6), 5 * (1 - die * .5), .68 - .28 * die, 1.2 + die); }
                 E.blob(x, y - 6, 22 * (1 - die) + 2, 14 * (1 - die) + 2, .9 - .3 * die, 1.5); E.paint(g, KING);
               }
-              g.globalAlpha = 1 - die; stroke(g, Array.from({ length: 41 }, (_, i) => cap(PI + i * PI / 40, 1.04)), 2, GOLD); g.globalAlpha = 1;
+              g.globalAlpha = 1 - die; stroke(g, Array.from({ length: 41 }, (_, i) => cap(PI + i * PI / 40, 1.04)), 2, SILVER); g.globalAlpha = 1;
               // every bolt starts at him and ends on the dome
               if (e.t < .8) { const f = floor(T * 14); for (let i = 0; i < 6; i++) { const front = i % 3 === 2, a = front ? rnd(i + f) * PI : PI + (i + rnd(i + f + 4)) * PI / 6, [px, py] = front ? foot(a) : cap(a); zap(g, x, y - HIP, px, py, i + f); } }
             }
-            if (e.t < .12) SWORDS.pix.star(g, x + cos(e.a) * 8, y - 8, 44 * (1 - e.t * 6), '#ffffff', .25, '#e0a830');
-            const rr = M.dome * (.3 + 1.25 * out(ramp(e.t, 0, .45))); if (e.t < .5) { g.globalAlpha = 1 - ramp(e.t, .15, .5); stroke(g, Array.from({ length: 49 }, (_, i) => [x + cos(i * TAU / 48) * rr, y + sin(i * TAU / 48) * rr * RY]), 2, GOLD); g.globalAlpha = 1; }
-            for (let i = 0; i < 70; i++) { const age = e.t - .4 * rnd(i + 11); if (age < 0 || age > .45 + .5 * rnd(i + 12)) continue; const a = rnd(i + 13) * TAU, r = R * (.75 + .45 * rnd(i + 14)); dot(g, x + cos(a) * r, y + sin(a) * r * RY - 10 - 80 * age * rnd(i + 15), i % 3 ? '#e0a830' : '#fff2c8', rnd(i + 16) < .3 ? 4 : 2); }
+            if (e.t < .12) SWORDS.pix.star(g, x + cos(e.a) * 8, y - 8, 44 * (1 - e.t * 6), '#ffffff', .25, '#c4cfde');
+            const rr = M.dome * (.3 + 1.25 * out(ramp(e.t, 0, .45))); if (e.t < .5) { g.globalAlpha = 1 - ramp(e.t, .15, .5); stroke(g, Array.from({ length: 49 }, (_, i) => [x + cos(i * TAU / 48) * rr, y + sin(i * TAU / 48) * rr * RY]), 2, SILVER); g.globalAlpha = 1; }
+            for (let i = 0; i < 70; i++) { const age = e.t - .4 * rnd(i + 11); if (age < 0 || age > .45 + .5 * rnd(i + 12)) continue; const a = rnd(i + 13) * TAU, r = R * (.75 + .45 * rnd(i + 14)); dot(g, x + cos(a) * r, y + sin(a) * r * RY - 10 - 80 * age * rnd(i + 15), i % 3 ? '#c4cfde' : '#ffffff', rnd(i + 16) < .3 ? 4 : 2); }
           },
         },
       },
