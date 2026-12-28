@@ -107,6 +107,7 @@
     for (const { q } of O.extra) {
       if (q.kind === 'hawkcross') { if (!back) { const x = side ? cx + 1 : cx - 1; for (let n = 0; n < 5; n++) { P(x - 4 + n, ty + n, 1, 1, q.d); if (!side) P(x + 5 - n, ty + n, 1, 1, q.d); } P(x, ty + 4, 2, 9, q.c); P(x - 3, ty + 6, 8, 2, q.c); P(x, ty + 12, 2, 2, q.d); } }
       if (q.kind === 'stie') { if (!back) { const x = side ? cx + 2 : cx - 2; for (let n = 0; n < 16; n++) P(x - (n > 8 && n < 14 ? 1 : 0), ty + n, n > 8 && n < 14 ? 6 : 4, 1, n < 7 ? q.c : n % 3 === 0 ? '#fff4e0' : q.d); } }
+      if (q.kind === 'admtie') { if (!back) { const x = side ? cx + 2 : cx - 2; for (let n = 0; n < 14; n++) P(x - (n > 8 && n < 12 ? 1 : 0), ty + n, n > 8 && n < 12 ? 6 : 4, 1, n === 3 ? q.d : q.c); } }
       if (q.kind === 'dscarf') { const x = side ? cx - 3 : cx - 5; P(x, ty - 2, side ? 7 : 10, 3, q.c); P(x, ty, side ? 7 : 10, 1, q.d); if (front) for (let n = 0; n < 6; n++) P(cx - 3 + (n >> 1), ty + 1 + n, 6 - (n >> 1) * 2, 1, n % 2 ? q.d : q.c); }
       if (q.at === 'tail') { const y = ty + th - 2, d = side ? -1 : back ? -1 : 1, x = side ? tx : cx; for (let n = 0; n < 11; n++) P(x + d * n, y + Math.min(n, 4), 2, 2, q.c); for (let n = 0; n < 10; n++) P(x + d * 11, y + 4 - n, 2, 1, q.c); for (let r = 0; r < 4; r++) P(x + d * 11 - r, y - 10 + r, 2 + r * 2, 1, q.c); }
       if (q.at === 'waist') {
