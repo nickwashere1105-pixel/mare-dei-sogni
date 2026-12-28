@@ -320,3 +320,108 @@
     draw: gathering,
   });
 })();
+
+// Durandal, Cavendish's saber. Blue Bird (F): a dash that leaves one long blue trail with the cut at its end.
+// Round Table (Y): a whirl that climbs round the swordsman. Both looks picked by Nick.
+(() => {
+  const { cos, sin, min, max, abs, hypot, atan2, PI } = Math, TAU = PI * 2;
+  const { poly, stroke, ramp, out, HIP } = SWORDS.pix;
+  ITEMS.add([{ id: 'durandal', name: 'Durandal', cat: 'weapon', base: 'cutlass', kind: 'cutlass', cls: 'Sword', dmg: 154, speed: 'Fast', stam: 18, weight: 4.2, scale: { str: 'C', dex: 'A', tec: 'B' }, rarity: 'legendary',
+    desc: 'The saber of Cavendish, captain of the Beautiful Pirates. Light, golden-hilted and very quick.', upgrade: 0, skill: { name: 'Blue Bird' }, skill2: 'Round Table' }]);
+
+  const MOVES = {
+    dur1: { name: 'Blue Bird', m: 3, wu: .34, act: .16, rec: .5, stam: 32, stag: 70, knock: 120, cd: 8, dash: 200, half: 30, tone: [240, 620] },
+    // three cuts as the whirl climbs; the last one throws
+    dur2: { name: 'Round Table', m: 1.7, wu: .55, act: .7, rec: .6, stam: 52, stag: 55, knock: 220, cd: 18, radius: 108, gap: .24, tone: [110, 480] },
+  };
+
+  // how far the dash carries: up to the first wall or thing that stands
+  const reach = (W, x, y, a, far) => { let d = 0; while (d < far) { const n = min(far, d + 6), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < o.r + 4)) break; d = n; } return d; };
+  const onPath = (S, e) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), along = max(-4, min(S.d + 34, dx * c + dy * s)); return hypot(dx - c * along, dy - s * along) < MOVES.dur1.half + (e.r || 8); };
+
+  MOVES.dur1.tick = (p, mv, dt, W) => {
+    const M = MOVES.dur1; if (p.t < mv.wu) return;
+    if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12);
+    if (G.t < 1) return;
+    let n = 0; for (const e of W.targets()) if (onPath(G, e)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; }
+    if (n) { W.freeze(.12); W.shake(9); }
+  };
+  MOVES.dur2.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const M = MOVES.dur2, x = p.x, y = p.y;
+    for (let k = 0; k < 3; k++) SWORDS.after(.08 + k * M.gap, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill', knock: k < 2 ? 30 : M.knock }, atan2(e.y - y, e.x - x)); n++; }
+      if (n) { W.freeze(k < 2 ? .05 : .14); W.shake(k < 2 ? 5 : 11); }
+    });
+  };
+
+  // ================= pictures =================
+  const BLUE = ENERGY.palette(['#081a3a', '#123a86', '#2a6ad8', '#6cb4ff', '#c4e8ff', '#ffffff']);
+  const open = (g, x0, y0, x1, y1, t) => { const m = g.getTransform(); return ENERGY.field([-m.e, -m.f], x0, y0, x1, y1, t); };
+  // one ribbon of light along a bent path, u from `from` to `to`, hottest at its head, with a white core
+  function ribbon(g, path, from, to, w0, w1, t) {
+    if (to - from < .02) return; let len = 0, was = path(from); for (let i = 1; i <= 24; i++) { const q = path(from + (to - from) * i / 24); len += hypot(q[0] - was[0], q[1] - was[1]); was = q; }
+    const N = max(30, Math.ceil(len / 4)), P = []; for (let i = 0; i <= N; i++) { const u = from + (to - from) * i / N; P.push([...path(u), i / N]); }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y); }
+    const pad = max(w0, w1) * 3; if (!open(g, x0 - pad, y0 - pad, x1 + pad, y1 + pad, t)) return;
+    for (const [x, y, k] of P) { const w = w0 + (w1 - w0) * k; if (w < 1) continue; ENERGY.blob(x, y, w * 2.2, w * 1.7, .34 + .22 * k, 1.6); ENERGY.blob(x, y, w * 1.45, w * 1.2, .55 + .35 * k, .8); if (k > .4) ENERGY.blob(x, y, w * .85, w * .7, .7 + .4 * k, .3); }
+    ENERGY.paint(g, BLUE);
+    const core = P.filter((q) => q[2] > .55).filter((q, i) => i % 3 === 0); if (core.length > 1 && w1 > 6) stroke(g, core, 2, '#ffffff');
+  }
+
+  const bird = {
+    dur1charge: { over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.dur1.wu), bx = q.x - cos(q.face) * 14, by = q.y - HIP + 2 - sin(q.face) * 10;
+      if (open(g, bx - 30, by - 30, bx + 30, by + 30, e.t)) { ENERGY.blob(bx, by, 4 + 9 * k, 3 + 7 * k, .5 + .5 * k, 1); ENERGY.paint(g, BLUE); } } },
+    dur1: {
+      dim: (e) => .34 * (1 - ramp(e.t, .45, .85)),
+      over(g, e) {
+        const M = MOVES.dur1, t = e.t, head = out(ramp(t, 0, M.act)), tail = ramp(t, .34, .82), thin = 1 - ramp(t, .4, .86), c = cos(e.a), s = sin(e.a), flip = c < 0 ? -1 : 1;
+        const at = (along, side) => [e.x + c * along - s * side * flip, e.y - HIP + 4 + s * along + c * side * flip];
+        const path = (u) => at((e.d + 24) * u, -30 * sin(u * PI * 1.5) * (1 - u * .5) * min(1, e.d / 120));
+        ribbon(g, path, tail * .96, head, 2, 15 * thin, t);
+        // the cut at the end of it
+        const k = t - M.act * .8; if (k < 0 || k > .42) return; const open_ = out(ramp(k, 0, .08)), fade = 1 - ramp(k, .18, .42), A = [], B = [];
+        for (let i = 0; i <= 30; i++) { const u = i / 30, th = (u - .5) * 2.6 * open_, w = sin(u * PI) * 16 * fade;
+          A.push(at(e.d - 6 + cos(th) * 36, sin(th) * 62)); B.push(at(e.d - 6 + cos(th) * (36 - w), sin(th) * (62 - w))); }
+        if (fade > .3) poly(g, [...A, ...B.reverse()], '#ffffff', '#123a86');
+      },
+    },
+    dur2charge: { dim: (e) => .2 * ramp(e.t, 0, MOVES.dur2.wu), over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.dur2.wu);
+      ribbon(g, (u) => [q.x + cos(u * TAU * .7 + e.t * 9) * 34, q.y - 4 + sin(u * TAU * .7 + e.t * 9) * 14], 1 - k, 1, 1, 6 * k, e.t); } },
+    dur2: {
+      dim: (e) => .2 + .16 * ramp(e.t, 0, .15) - .36 * ramp(e.t, .8, 1.2),
+      over(g, e) {
+        // one spiral: it starts wide round the feet and climbs, narrowing, then lets go from below
+        const t = e.t, M = MOVES.dur2, head = out(ramp(t, 0, M.gap * 3 + .1)) * .7 + ramp(t, 0, M.gap * 3 + .1) * .3, tail = ramp(t, .6, 1.2), thin = 1 - ramp(t, .85, 1.22), spin = t * 5;
+        const path = (u) => { const a = u * TAU * 2.75 + spin, r = M.radius + 6 - 56 * u; return [e.x + cos(a) * r, e.y + 4 - 100 * u + sin(a) * r * .42]; };
+        ribbon(g, path, tail, max(tail, head), 3, 14 * thin, t);
+      },
+    },
+  };
+
+  const see = (W, q, S, k, extra) => ({ ...S, k, t: 0, ...extra });
+  MOVES.dur1.see = (W, q, S) => {
+    const M = MOVES.dur1, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(S.a) * M.dash * gone, y = q.y - sin(S.a) * M.dash * gone;
+    if (S.near) { W.noise(.22, .22, 5200); W.tone(1700, .2, 'sine', .09, -900); W.shake(4); W.later(M.act, () => { W.noise(.3, .22, 3800); W.tone(95, .4, 'sawtooth', .11, -40); W.shake(8); }); }
+    return see(W, q, S, 'dur1', { x, y, d: q === W.player ? reach(W, q.x, q.y, S.a, M.dash) : M.dash, dur: .9 });
+  };
+  MOVES.dur2.see = (W, q, S) => {
+    const M = MOVES.dur2;
+    if (S.near) for (let k = 0; k < 3; k++) W.later(.01 + k * M.gap, () => { W.noise(.28, .22, 2400 + k * 900); W.tone(330 + k * 130, .3, 'sawtooth', .08, 260); W.shake(k < 2 ? 4 : 9); });
+    return see(W, q, S, 'dur2', { x: q.x, y: q.y, dur: 1.24 });
+  };
+
+  SWORDS.add({
+    moves: MOVES, by: { durandal: ['dur1', 'dur2'] },
+    casts: {
+      // the blade drawn back low, then carried out ahead through the dash and held there a moment
+      dur1: [[0, {}], [.5, { r: [-5, 5], ang: 170, l: [2, 3], lean: -2, crouch: 4, wide: 8 }], [1, { r: [-7, 4], ang: 186, l: [3, 3], lean: 2, crouch: 6, wide: 10 }], [1.3, { r: [13, 2], ang: -4, l: [-6, 5], lean: 11, crouch: 4, wide: 11 }], [2.2, { r: [12, 0], ang: -40, l: [-6, 4], lean: 7, crouch: 3, wide: 9 }], [3, {}]],
+      // low, then three turns of the arm on the way up
+      dur2: [[0, {}], [.7, { r: [-5, 6], ang: 180, l: [2, 4], crouch: 6, wide: 10 }], [1, { r: [-6, 6], ang: 190, l: [3, 4], crouch: 7, wide: 11 }], [1.17, { r: [11, 3], ang: 20, l: [-4, 4], crouch: 5, wide: 10 }], [1.33, { r: [-8, 1], ang: -180, l: [4, 4], crouch: 4, wide: 9 }], [1.5, { r: [11, 0], ang: -360, l: [-4, 3], crouch: 3, wide: 9 }], [1.67, { r: [-8, -3], ang: -540, l: [4, 2], crouch: 2, wide: 8 }], [1.85, { r: [6, -10], ang: -640, l: [-2, 2], crouch: 0, wide: 8 }], [2.4, { r: [6, -10], ang: -645, l: [-2, 2], wide: 7 }], [3, { r: [6, 3], ang: -700, l: [0, 5] }]],
+    },
+    draw: bird,
+  });
+})();
