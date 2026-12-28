@@ -242,7 +242,13 @@ window.CHUNK = (() => {
       case 'katana': way(-2, 0, (d) => (R(d) % 2 ? w.wrap : w.hilt)); if (w.tassel) { p(-2.5, w.tassel, 1); p(-3, w.tassel, 1); p(-3, w.tassel, 2); } way(1.5, n + 1, (d) => (d > n + .4 ? '#ffffff' : w.edge && R(d) % 3 === 0 ? w.edge : w.blade)); if (Math.abs(ca) > .85) way(2, n - 1, w.spine, up); p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); break;
       case 'cutlass': { way(-1, 0, w.hilt); let x = i, y = j; for (let d = .5; d <= n + 1; d += .5) { const b = a + w.bend * (d / (n + 1)) ** 1.4 * .9 * up; x += Math.cos(b) * .5; y += Math.sin(b) * .5; if (d < 1.5) continue; put(F(x), F(y), w.spots && R(d) % 3 === 0 ? w.spots : d > n + .4 ? '#ffffff' : w.blade); if (d < n) put(F(x - Math.sin(b) * up), F(y + Math.cos(b) * up), w.spine); } p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); if (w.basket) p(0, w.guard, -up); break; }
       case 'daggers': p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
-      case 'great': if (w.end === 'kanabo') { // an iron club: a wrapped grip, then a shaft that thickens to the head, studded on both sides
+      case 'great': if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
+        way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
+        const pts = []; for (let h = -4; h <= 4; h += .5) for (let e = -7; e <= 7; e += .5) pts.push([h, e]);
+        for (const [h, e] of pts) if (Math.abs(h) === 4 || Math.abs(e) === 7) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p(n + h + x * ca + y * sa, '#1a1a1e', e - x * sa + y * ca);
+        for (const [h, e] of pts) { const H = R(h), E = R(e) * up; p(n + h, H >= 3 || E >= 6 ? w.hi : H <= -3 || E <= -6 ? w.lo : w.blade, e); }
+        break;
+      } else if (w.end === 'kanabo') { // an iron club: a wrapped grip, then a shaft that thickens to the head, studded on both sides
         way(-3, 1.5, (d) => (d < -2.5 ? w.guard : R(d) % 2 ? w.wrap : w.hilt)); p(2, w.guard); p(2, w.guard, 1); p(2, w.guard, -1);
         const z = n + 2; for (let d = 2.5; d <= z; d += .5) { if (d < n * .4) { p(d, w.blade); p(d, w.hi, up); continue; } p(d, w.blade); p(d, w.blade, up); p(d, w.lo, -up); }
         for (let d = Math.ceil(n * .45); d <= z; d += 3) for (const e of [-2, 2]) { p(d, w.stud, e); p(d, w.hi, e / 2); }

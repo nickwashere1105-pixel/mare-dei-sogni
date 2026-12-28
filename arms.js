@@ -473,5 +473,183 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'] }, moves: { ...HASS, ...TAKE }, casts: CASTS, draw: DRAW });
+  // ================= Loki's hammer =================
+  const RAG = {
+    // Thorheim: the hammer raised slowly over the shoulder and brought down; a crown of purple Haki lightning bursts out of the blow
+    thor: {
+      name: 'Thorheim', m: 5.6, wu: 1.15, act: .14, rec: 1.45, stam: 70, stag: 210, knock: 260, cd: 30, radius: 80, wave: 172, share: .55, tone: [38, 260],
+      tick(p, mv, dt, W) {
+        const M = RAG.thor; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * 46, y = p.y + 8 + sin(p.face) * 30, hit = new Set();
+        // ordinary enemies are stunned, captains only slowed, bosses never held
+        const shock = (e) => (e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .5, time: 2 } : { stun: 1.4 } });
+        const strike = (V, r, share, stag) => { let n = 0; for (const e of V.targets()) if (!hit.has(e) && close(e, x, y, r)) { hit.add(e); V.damage(e, { ...mv, m: mv.m * share, stag: mv.stag * stag, type: 'skill', ...shock(e) }, atan2(e.y - y, e.x - x)); n++; } return n; };
+        if (strike(W, M.radius, 1, 1)) { W.freeze(.2); W.shake(16); }
+        SWORDS.after(.2, (V) => { if (p.state !== 'dead') strike(V, M.wave, M.share, .7); });
+      },
+      see(W, q, S) {
+        const M = RAG.thor, x = q.x + cos(S.a) * 46, y = q.y + 8 + sin(S.a) * 30;
+        loud(W, S.near, () => { for (let i = 0; i < 5; i++) W.later(i * .2, () => { W.noise(.07, .1 + i * .04, 5200); W.tone(900 + i * 240, .08, 'sawtooth', .05, -600); }); W.later(M.act, () => { W.noise(1.1, .45, 600); W.noise(.5, .4, 5200); W.tone(34, 1.5, 'sawtooth', .3, -16); W.tone(2100, .35, 'square', .1, -1600); W.shake(24); W.later(.18, () => { W.noise(.5, .3, 3000); W.shake(12); }); for (let i = 0; i < 4; i++) W.later(.45 + i * .22, () => W.noise(.06, .14 - i * .025, 6000)); }); });
+        return { k: 'thor', ...S, x: q.x, y: q.y, cx: x, cy: y, t: 0, dur: M.act + 2.1 };
+      },
+    },
+  };
+  // the hammer goes up slowly, leans him back, and comes down with the knees
+  const DOWN = { r: [12, 9], ang: 52, l: [9, 8], lean: 12, crouch: 11, wide: 15 };
+  CASTS.thor = [[0, {}], [.3, { r: [7, 2], ang: -38, l: [5, 3], lean: 0, crouch: 5, wide: 12 }], [.72, { r: [0, -9], ang: -118, l: [2, -8], lean: -6, crouch: 3, wide: 14 }], [1, { r: [-6, -10], ang: -168, l: [-3, -9], lean: -11, crouch: 3, wide: 15 }], [1.95, DOWN], [2.55, DOWN], [2.82, { r: [7, 0], ang: -30, l: [5, 1], lean: -3, crouch: 5, wide: 12 }], [3, {}]];
+
+  // ---------- purple Haki lightning ----------
+  const PUR = ENERGY.palette(['#1c0636', '#3d0f70', '#6a1fb8', '#9b45ee', '#d3a0ff', '#ffffff']);
+  // one bolt, the way lightning breaks: the line is halved again and again, each new point pushed a little aside
+  function fork(x0, y0, x1, y1, seed, rough = .2) {
+    let P = [[x0, y0], [x1, y1]], k = 0;
+    for (let off = hypot(x1 - x0, y1 - y0) * rough; off > 1.6 && P.length < 40; off *= .52) { const Q = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], L = hypot(bx - ax, by - ay) || 1, d = (rnd(seed + ++k * 3.7) - .5) * 2 * off; Q.push([(ax + bx) / 2 - (by - ay) / L * d, (ay + by) / 2 + (bx - ax) / L * d], P[i]); } P = Q; }
+    return P;
+  }
+  // a bolt with a few fine branches leaving it, each going on the way the bolt was going
+  function tree(list, x0, y0, x1, y1, seed, w, forks = 2) {
+    if (w < .5 || hypot(x1 - x0, y1 - y0) < 6) return; const P = fork(x0, y0, x1, y1, seed); list.push([P, w]);
+    for (let f = 0; f < forks; f++) { const i = floor(P.length * (.2 + .55 * (f + rnd(seed + f * 7)) / forks)), [bx, by] = P[i], a = atan2(y1 - by, x1 - bx) + (rnd(seed + f * 11) < .5 ? -1 : 1) * (.45 + .4 * rnd(seed + f * 13)), L = hypot(x1 - x0, y1 - y0) * (.18 + .2 * rnd(seed + f * 5)); list.push([fork(bx, by, bx + cos(a) * L, by + sin(a) * L, seed + 90 + f * 17, .26), w * .42]); }
+  }
+  // thin white-violet channels with a faint violet light round them, finer towards the point
+  function lightning(g, list) {
+    for (const [extra, col, alpha, k] of [[7, '#6d1fd0', .22, 1], [3, '#9b45ee', .6, 1], [0, '#f1e0ff', 1, .6]]) {
+      g.save(); g.globalAlpha *= alpha;
+      for (const [P, w] of list) for (let i = 0; i < P.length - 1; i++) { const t = 1 - i / (P.length - 1) * .75; stroke(g, [P[i], P[i + 1]], Math.max(1, Math.round(w * t * k + extra * min(1, w / 3))), col); }
+      g.restore();
+    }
+  }
+  // the pirate is never covered
+  const around = (g, p, cam, f) => { g.save(); g.beginPath(); g.rect(cam[0] - 40, cam[1] - 40, 1400, 900); g.rect(p.x - 13, p.y - 42, 28, 45); g.clip('evenodd'); f(); g.restore(); };
+  // the middle of the head of the hammer
+  const headOf = (q) => { const C = club(q, CASTS.thor); return [C.hx + C.dx * 22, C.hy + C.dy * 22]; };
+  // how far each bolt of the crown reaches from the blow, how thick it is at the root
+  const CROWN = [[-128, -78, 4], [-52, -142, 4], [16, -186, 6], [86, -118, 4], [146, -52, 3.5]];
+
+  // the Haki wakes: threads of it over the ground from his feet, bolts growing out of the head of the hammer
+  DRAW.thorcharge = {
+    dim: (e) => .4 * ramp(e.t, 0, RAG.thor.wu * .85),
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, RAG.thor.wu); if (u < .08) return;
+      if (field(e.cam, q.x - 100, q.y - 60, q.x + 100, q.y + 60, e.t)) { blob(q.x, q.y + 3, 34 * out(u), 16 * out(u), .3, 1.6); paint(g, PUR); }
+      const L = [], f = floor(e.t * 8); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + .9 + rnd(f + i) * .9, R = (28 + 34 * rnd(6100 + f + i)) * out(ramp(u, .2 + .2 * i, 1)); if (R > 12) tree(L, q.x + cos(a) * 12, q.y + 3 + sin(a) * 6, q.x + cos(a) * R, q.y + 3 + sin(a) * R * .52, f * 13 + i * 31, 1.6, 1); }
+      lightning(g, L);
+    },
+    over(g, e, now) {
+      const q = e.q, u = ramp(e.t, 0, RAG.thor.wu); if (!casting(q, 'thor') || u < .15) return;
+      const [hx, hy] = headOf(q), L = [], f = floor(e.t * 10);
+      // a few fine arcs off the head of the hammer, more as it goes up
+      for (let i = 0; i < 4; i++) { if (rnd(f * 3 + i) > .25 + .7 * u) continue; const a = i * TAU / 4 + rnd(f * 5 + i) * 1.4, l = 8 + 22 * rnd(6200 + f + i) * u; tree(L, hx + cos(a) * 12, hy + sin(a) * 10, hx + cos(a) * (13 + l), hy + sin(a) * (11 + l), f * 17 + i * 23, 1 + 1.4 * u, 1); }
+      around(g, q, e.cam, () => lightning(g, L));
+    },
+  };
+  DRAW.thor = {
+    dim: (e) => .42 * (1 - ramp(e.t, 1, 1.7)),
+    ground(g, e) {
+      const M = RAG.thor, q = e.t - M.act, x = e.cx, y = e.cy; if (q < 0) return; const fade = 1 - ramp(e.t, e.dur - .5, e.dur), spread = out(ramp(q, 0, .4)), hot = 1 - ramp(q, .3, 1.3);
+      g.save(); g.globalAlpha *= fade;
+      if (hot > 0 && field(e.cam, x - 190, y - 110, x + 190, y + 110, q)) { blob(x, y, 84 * spread * hot, 42 * spread * hot, .32, 1.4); blob(x, y, 40 * spread * hot, 21 * spread * hot, .48, 1.1); g.save(); g.globalAlpha *= .45; paint(g, PUR); g.restore(); }
+      poly(g, ball(x, y + 2, 26 * out(ramp(q, 0, .08)), 4300, .46), '#1d0d30', null); poly(g, ball(x, y + 3, 15 * out(ramp(q, 0, .08)), 4301, .42), '#2b0d4a', null);
+      for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + .3; let p = [x, y + 2]; const P = [p]; for (let j = 1; j <= 4; j++) { const an = a + (rnd(4310 + i * 7 + j) - .5) * .4, R = 24 * j * spread; p = [x + cos(an) * R, y + 2 + sin(an) * R * .52]; P.push(p); } stroke(g, P, 2, '#1d0d30'); if (q < .9) stroke(g, P.slice(0, 3), 1, q < .45 ? '#b46cff' : '#5c1fa0'); }
+      g.restore();
+    },
+    over(g, e, now) {
+      const M = RAG.thor, t = e.t, q = t - M.act, x = e.cx, y = e.cy, P = e.q;
+      // the trail of the head of the hammer on its way down
+      const gone = ramp(t, M.act, M.act + .2);
+      if (gone < 1 && casting(P, 'thor')) { const side = cos(P.face) < -.2 ? -1 : 1, ox = P.x + side * 3, oy = P.y - HIP - 2, from = -2.4 + 3.4 * gone, to = -2.4 + 3.4 * out(ramp(t, 0, M.act)); if (to > from + .1 && field(e.cam, ox - 90, oy - 90, ox + 90, oy + 90, t)) { for (let i = 0; i <= 24; i++) { const u = i / 24, a = from + (to - from) * u, r = 2 + 8 * u ** 1.3, bx = ox + side * cos(a) * 40, by = oy + sin(a) * 40; blob(bx, by, r * 1.2, r, .4 + .25 * u, .9); if (u > .4) blob(bx, by, r * .5, r * .45, .7 + .45 * u, .5); } paint(g, PUR); } }
+      if (q < 0) return;
+      // it strikes, goes almost dark, strikes again along new paths, then dies away
+      const L = [], again = q > .2, f = floor(q * 12);
+      const life = q < .14 ? 1 : q < .2 ? .35 : q < .42 ? .9 : 1 - ramp(q, .42, 1);
+      const reach = out(ramp(q, 0, .07));
+      if (life > 0) for (const [n, [dx, dy, w]] of CROWN.entries()) { const s = (again ? 911 : 17) + n * 37 + (q > .42 ? f * 19 : 0); tree(L, x, y, x + dx * reach, y + dy * reach, s, w * (.35 + .65 * life), q < .6 ? 3 : 1); }
+      // a few fine threads running out over the ground
+      const run = out(ramp(q, .04, .45)), thin = 1 - ramp(q, .4, .95);
+      if (run > 0 && thin > 0) for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .5 + (rnd(6300 + i) - .5) * .7, R = 40 + (105 + 40 * rnd(6310 + i)) * run; tree(L, x, y, x + cos(a) * R, y + sin(a) * R * .54, (again ? 500 : 41) + i * 53, 2.6 * thin, 1); }
+      // now and then one last spark on the ground
+      if (q > .8 && q < 1.6) for (let i = 0; i < 3; i++) { const s = floor(q * 8) * 31 + i * 71; if (rnd(s) < .55) continue; const a = rnd(s + 2) * TAU, R = 24 + 80 * rnd(s + 3), bx = x + cos(a) * R, by = y + sin(a) * R * .53; tree(L, bx, by, bx + (rnd(s + 4) - .5) * 36, by - 6 - 16 * rnd(s + 5), s, 1.6, 0); }
+      // and a fine arc or two on the head of the hammer until he draws it back
+      if (q < 1.2 && casting(P, 'thor')) { const [hx, hy] = headOf(P); for (let i = 0; i < 2; i++) { const s = floor(q * 10) * 11 + i * 17, a = rnd(s) * TAU; tree(L, hx + cos(a) * 10, hy + sin(a) * 9, hx + cos(a) * 26, hy + sin(a) * 22, s, 1.4, 0); } }
+      around(g, P, e.cam, () => {
+        lightning(g, L);
+        const core = 1 - ramp(q, .06, .4); if (core > 0 && field(e.cam, x - 70, y - 50, x + 70, y + 50, t)) { blob(x, y - 2, 17 * core, 11 * core, .55, 1.1); blob(x, y - 2, 8 * core, 6 * core, 1.1, .5); paint(g, PUR); }
+      });
+      // the instant the hammer touches the ground, the whole air lights violet
+      if (!e.calm && q < .07) { g.fillStyle = `rgba(190,140,255,${.16 * (1 - q / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  // Ragna Izuchi: the hammer swung level, and one long bolt thrown off it straight ahead
+  RAG.izuchi = {
+    name: 'Ragna Izuchi', m: 4.4, wu: .9, act: .12, rec: 1.1, stam: 60, stag: 160, knock: 300, cd: 20, far: 430, half: 54, tone: [52, 420],
+    tick(p, mv, dt, W) {
+      const M = RAG.izuchi; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+      const S = { x: p.x, y: p.y, a: p.face }, far = reach(W, p.x, p.y, p.face, M.far); let n = 0;
+      for (const e of W.targets()) if (lane(S, e, { far, half: M.half })) { W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1 } }) }, p.face); n++; }
+      if (n) { W.freeze(.18); W.shake(14); }
+    },
+    see(W, q, S) {
+      const M = RAG.izuchi;
+      loud(W, S.near, () => { for (let i = 0; i < 4; i++) W.later(i * .15, () => W.noise(.06, .1 + i * .04, 5600)); W.later(M.wu * .45, () => { W.noise(.4, .3, 5200); W.tone(70, .4, 'sawtooth', .18, -30); W.shake(7); }); W.later(M.act, () => { W.noise(.7, .46, 4800); W.noise(1.3, .36, 600); W.tone(2400, .4, 'square', .11, -1900); W.tone(38, 1.4, 'sawtooth', .3, -16); W.shake(20); W.later(.18, () => { W.noise(.45, .34, 3600); W.shake(13); }); }); });
+      return { k: 'izuchi', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + 1.35 };
+    },
+  };
+  CASTS.izuchi = [[0, {}], [.6, { r: [-9, 1], ang: 188, l: [-4, 2], lean: -5, crouch: 7, wide: 13 }], [1, { r: [-11, 0], ang: 196, l: [-6, 2], lean: -7, crouch: 8, wide: 14 }], [1.6, { r: [13, 0], ang: -2, l: [8, 1], lean: 10, crouch: 8, wide: 14 }], [2.5, { r: [13, 1], ang: 6, l: [8, 2], lean: 9, crouch: 8, wide: 14 }], [3, {}]];
+  DRAW.izuchicharge = {
+    dim: (e) => .46 * ramp(e.t, 0, RAG.izuchi.wu * .8),
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, RAG.izuchi.wu); if (u < .45) return;
+      if (field(e.cam, q.x - 90, q.y - 50, q.x + 90, q.y + 50, e.t)) { blob(q.x, q.y + 3, 46, 22, .34, 1.6); g.save(); g.globalAlpha *= .7; paint(g, PUR); g.restore(); }
+      const L = [], f = floor(e.t * 10); for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + .5 + rnd(f + i) * .8, R = 34 + 46 * rnd(7100 + f + i); tree(L, q.x + cos(a) * 12, q.y + 3 + sin(a) * 6, q.x + cos(a) * R, q.y + 3 + sin(a) * R * .52, f * 13 + i * 31, 2, 1); }
+      lightning(g, L);
+    },
+    over(g, e, now) {
+      const q = e.q, u = ramp(e.t, 0, RAG.izuchi.wu); if (!casting(q, 'izuchi') || u < .12) return;
+      const C = club(q, CASTS.izuchi), hx = C.hx + C.dx * 22, hy = C.hy + C.dy * 22, L = [], f = floor(e.t * 12);
+      // the sky answers: a bolt comes down into the head of the hammer, again and again until he swings
+      if (u > .45 && (u < .6 || rnd(f) > .25)) tree(L, hx + (rnd(f + 3) - .5) * 90, hy - 300, hx, hy, f * 29, u < .6 ? 9 : 5 + 2 * rnd(f + 1), 4);
+      for (let i = 0; i < 6; i++) { if (rnd(f * 3 + i) > .3 + .65 * u) continue; const a = i * TAU / 6 + rnd(f * 5 + i) * 1.1, l = 10 + 36 * rnd(7200 + f + i) * u; tree(L, hx + cos(a) * 11, hy + sin(a) * 9, hx + cos(a) * (12 + l), hy + sin(a) * (10 + l), f * 17 + i * 23, 1 + 2 * u, 1); }
+      around(g, q, e.cam, () => {
+        lightning(g, L);
+        if (field(e.cam, hx - 40, hy - 40, hx + 40, hy + 40, e.t)) { blob(hx, hy, 6 + 8 * u, 5 + 6 * u, .34 + .2 * u, 1.3); g.save(); g.globalAlpha *= .55; paint(g, PUR); g.restore(); }
+      });
+      if (!e.calm && u > .45 && u < .52) { g.fillStyle = 'rgba(190,140,255,.14)'; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+  DRAW.izuchi = {
+    dim: (e) => .5 * (1 - ramp(e.t, .8, 1.35)),
+    ground(g, e) {
+      const q = e.t - RAG.izuchi.act; if (q < 0) return; const c = cos(e.a), s = sin(e.a), k = 1 - ramp(q, .5, 1.2); if (k <= 0) return;
+      const d = e.d * out(ramp(q, 0, .1)), L = [], f = floor(q * 11);
+      // the ground under it is lit, and threads crawl away from the path
+      if (field(e.cam, min(e.x, e.x + c * d) - 60, min(e.y, e.y + s * d) - 60, max(e.x, e.x + c * d) + 60, max(e.y, e.y + s * d) + 60, e.t)) { for (let i = 0; i <= 14; i++) { const at = 30 + (d - 30) * i / 14; if (at > 0) blob(e.x + c * at, e.y + 5 + s * at, 30 * k, 15 * k, .34, 1.4); } g.save(); g.globalAlpha *= .6 * k; paint(g, PUR); g.restore(); }
+      for (let i = 0; i < 8; i++) { const at = d * (.14 + .11 * i), side = i % 2 ? 1 : -1, bx = e.x + c * at, by = e.y + 5 + s * at, l = (26 + 34 * rnd(7400 + f + i)) * k; if (rnd(f * 5 + i) > .35) tree(L, bx, by, bx - s * side * l + c * l * .6, by + (c * side * l + s * l * .6) * .6, f * 37 + i * 41, 2 * k, 1); }
+      lightning(g, L);
+    },
+    over(g, e, now) {
+      const M = RAG.izuchi, q = e.t - M.act, P = e.q; if (q < 0) return;
+      const c = cos(e.a), s = sin(e.a), sx = e.x + c * 30, sy = e.y - 16 + s * 22, d = max(30, e.d * out(ramp(q, 0, .08))), ex = e.x + c * d, ey = e.y - 12 + s * d;
+      // one huge trunk: it strikes, goes almost dark, strikes twice more, then breaks up
+      const L = [], f = floor(q * 14), strikeNo = q < .2 ? 0 : q < .42 ? 1 : 2, life = q < .15 ? 1 : q < .2 ? .35 : q < .37 ? .95 : q < .42 ? .35 : q < .62 ? .85 : 1 - ramp(q, .62, 1.05);
+      const seed = 29 + strikeNo * 704 + (q > .62 ? f * 19 : 0), at = (u, off) => [sx + (ex - sx) * u - s * off, sy + (ey - sy) * u + c * off];
+      if (life > 0) {
+        tree(L, sx, sy, ex, ey, seed, 15 * (.3 + .7 * life), q < .65 ? 4 : 2);
+        for (const [i, side] of [-1, 1].entries()) { const [mx, my] = at(.3 + .1 * i, side * 24), [tx, ty] = at(.86 + .1 * i, side * (58 + 16 * rnd(seed + i))); tree(L, sx, sy, mx, my, seed + 61 * (i + 1), 5 * life, 1); tree(L, mx, my, tx, ty, seed + 133 * (i + 1), 4 * life, 2); }
+        // where it ends it bursts
+        if (d > e.d * .95) for (let i = 0; i < 6; i++) { const a = e.a + (i - 2.5) * .55, l = 40 + 50 * rnd(seed + 7 + i); tree(L, ex, ey, ex + cos(a) * l, ey + sin(a) * l, seed + 300 + i * 29, 3.4 * life, 1); }
+        // and one more out of the sky into the far end
+        if (strikeNo === 1) tree(L, ex - 30, ey - 300, ex, ey, seed + 5, 8 * life, 3);
+      }
+      if (q > .7 && q < 1.2) for (let i = 0; i < 5; i++) { const k = floor(q * 10) * 31 + i * 71; if (rnd(k) < .4) continue; const u = .15 + .8 * rnd(k + 1), bx = e.x + c * e.d * u, by = e.y + s * e.d * u; tree(L, bx, by, bx + (rnd(k + 2) - .5) * 44, by - 10 - 22 * rnd(k + 3), k, 2, 0); }
+      around(g, P, e.cam, () => {
+        lightning(g, L);
+        const core = 1 - ramp(q, .08, .65);
+        if (core > 0) for (const [x, y, R] of [[sx, sy, 24], [ex, ey, d > e.d * .95 ? 20 : 0]]) if (R && field(e.cam, x - 70, y - 50, x + 70, y + 50, e.t)) { blob(x, y, R * core, R * .72 * core, .6, 1.2); blob(x, y, R * .5 * core, R * .4 * core, 1.15, .5); paint(g, PUR); }
+      });
+      if (!e.calm && q < .07) { g.fillStyle = `rgba(190,140,255,${.22 * (1 - q / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'] }, moves: { ...HASS, ...TAKE, ...RAG }, casts: CASTS, draw: DRAW });
 })();
