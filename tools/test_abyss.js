@@ -17,6 +17,7 @@ async function online() {
     page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort());
     await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9126, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; });
     await page.goto(`http://127.0.0.1:${S.address().port}/game.html`); await page.waitForFunction(() => window.__game && document.fonts.status === 'loaded', null, { timeout: 60000 });
+    await require('./fixtures/test-weapons.js')(page);
     return { page, errors };
   };
   const H = await open(), J = await open();

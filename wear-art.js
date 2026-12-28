@@ -32,6 +32,15 @@ window.WEARART = (() => {
       line(x + sa * 1.5, y - ca * 1.5, a + Math.PI / 2, 3, q.guard); if (q.basket) { line(x - sa * 1.6 * side, y + ca * 1.6 * side, a + Math.PI, 3, q.guard); } return t; },
     dagger(x, y, a, q) { const sd = -turned; line(x, y, a + Math.PI, 2, q.hilt); if (q.bend) curved(x, y, a, q, q.bend * sd, 1, () => q.spine), curved(x + S(a) * .8 * sd, y - C(a) * .8 * sd, a, q, q.bend * sd, 1, (i) => (i < q.len ? q.blade : null)); else { line(x + S(a) * .8, y - C(a) * .8, a, q.len - 2, q.spine, 1, 1); line(x, y, a, q.len, q.blade, 1, 1); } if (q.guard) line(x + S(a), y - C(a), a + Math.PI / 2, 2, q.guard); return tipOf(x, y, a, q.len + 1); },
     great(x, y, a, q) {
+      if (q.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
+        const n = q.len; run(x, y, a + Math.PI, 7, () => q.hilt, 2); line(x, y, a, n - 2, q.hilt, 3);
+        line(x, y, a, n + 7, q.blade, 17, n - 5); line(x, y, a, n + 7, q.hi, 2, n + 5); line(x, y, a, n - 3, q.lo, 17, n - 5);
+        return tipOf(x, y, a, n + 7); }
+      if (q.end === 'kanabo') { // the iron club: thin grip, a shaft that thickens to a studded head
+        const n = q.len; run(x, y, a + Math.PI, 6, (i) => (i > 5.4 ? q.guard : R(i) % 2 ? q.wrap : q.hilt), 2); line(x, y, a, n * .45, q.blade, 2); line(x, y, a, n + 3, q.blade, q.wide, n * .45); line(x, y, a, n + 2, q.hi, 1, 2);
+        line(x + S(a) * 2.5, y - C(a) * 2.5, a + Math.PI / 2, 5, q.guard);
+        for (let d = n * .5; d <= n + 2; d += 3) for (const s of [-1, 1]) { const [px, py] = tipOf(x - S(a) * s * (q.wide / 2 + .5), y + C(a) * s * (q.wide / 2 + .5), a, d); P(R(px), R(py), 1, 1, q.stud); }
+        return tipOf(x, y, a, n + 4); }
       const ca = C(a), sa = S(a), w = q.wide, n = q.len, off = (d) => [x - sa * d, y + ca * d], W = q.guardW || 6; run(x, y, a + Math.PI, 5, (i) => (i > 4.4 ? q.guard : R(i) % 2 ? shade(q.hilt, .18) : q.hilt), 2);
       line(x, y, a, n - (q.end === 'point' ? 2 : q.end === 'slant' ? 3 : 0), q.blade, w, 2); if (q.end === 'point') line(x, y, a, n, q.blade, 1, n - 2);
       if (q.end === 'slant') { line(...off(turned * (w / 2 - 1)), a, n, q.blade, 2, n - 4); line(x, y, a, n - 1, q.blade, 2, n - 4); }
@@ -77,7 +86,7 @@ window.WEARART = (() => {
   function saya(k, q, side, n, full) {
     const { tx, ty, tw, th, legTop, front, back, near } = k, y = legTop - 1 - n * 1.6, L = q.len > 12 ? 13 : q.len + 1; let x, a;
     if (front) { const s = side === 'o' ? -1 : 1; x = s < 0 ? tx + 1 : tx + tw - 2; a = (90 - s * (38 + n * 12)) * D; } else if (back) { const s = side === 'o' ? 1 : -1; x = s > 0 ? tx + tw - 2 : tx + 1; a = (90 - s * (34 + n * 12)) * D; } else { x = tx + 2 - (near === side ? 0 : 1); a = (138 + n * 11 - (k.trail || 0) * 3) * D; }
-    const c = !front && !back && near !== side ? shade(q.saya, -.25) : q.saya, hi = shade(c, .28); line(x, y, a, L, c, q.art === 'great' ? 3 : 2); line(x, y, a, L - 1, hi, 1); if (q.band) for (const v of [2, 5]) line(x, y, a, v + .5, q.band, 2, v); line(x, y, a, L, q.guard || BRASS, 2, L - .5); line(x, y, a, .5, q.guard || BRASS, 2);
+    const c = !front && !back && near !== side ? shade(q.saya, -.25) : q.saya, hi = shade(c, .28); line(x, y, a, L, c, q.art === 'great' ? 3 : 2); line(x, y, a, L - 1, hi, 1); if (q.cross) for (const v of [3, 6, 9]) line(x, y, a, v + .5, q.cross, 2, v); if (q.band) for (const v of [2, 5]) line(x, y, a, v + .5, q.band, 2, v); line(x, y, a, L, q.guard || BRASS, 2, L - .5); line(x, y, a, .5, q.guard || BRASS, 2);
     if (full && !back) { const b = a + Math.PI; if (q.art === 'daggers') line(x, y, b, 2.5, q.hilt, 1, 1); else { line(x + S(b) * 1.5, y - C(b) * 1.5, b + Math.PI / 2, 3, q.guard); run(x, y, b, 5, (i) => (q.wrap && R(i) % 2 ? q.wrap : q.hilt), 1, 1.5); } } }
   // a pistol, a slingshot, iron for the fists: hooked to the belt
   function belted(k, q, side) {

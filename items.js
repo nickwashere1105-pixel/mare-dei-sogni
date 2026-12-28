@@ -35,39 +35,17 @@ window.ITEMS = (() => {
   // ---------- weapons (base = creator weapon id, used for fighting-style compatibility; kind = combat profile + sprite) ----------
   const W = (id, name, base, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, extra = {}) => ({ id, name, cat: 'weapon', base, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, upgrade: 0, ...extra });
   const LIST = [
-    W('cutlass', 'Rusty Cutlass', 'cutlass', 'cutlass', 'Sword', 100, 'Medium', 20, 4, { str: 'C', dex: 'D' }, 'common', 'A curved ship\'s blade, flaked with rust. Heavier than it looks.'),
-    W('katana', 'Basic Katana', 'katana', 'katana', 'Sword', 95, 'Fast', 18, 3.5, { str: 'D', dex: 'C', tec: 'C' }, 'common', 'A plain, well-balanced single-edged blade. Nothing special, but it will not betray you.'),
-    W('ironkatana', 'Yubashiri', 'katana', 'katana', 'Sword', 112, 'Fast', 19, 4, { str: 'D', dex: 'C', tec: 'B' }, 'uncommon', 'A light, sharp Wazamono. Rewards a practiced hand more than a strong one.', { upgrade: 1, blade: '#c8d4ee' }),
-    W('daggers', 'Dual Daggers', 'daggers', 'daggers', 'Sword', 68, 'Very fast', 12, 2.5, { dex: 'B', tec: 'D' }, 'common', 'A matched pair of short blades. Each hit is small; there are many hits.'),
-    W('saber', 'Zanbato', 'greatsword', 'greatsword', 'Heavy Sword', 128, 'Slow', 26, 7, { str: 'B', dex: 'E' }, 'uncommon', 'A blade made to cut the horse and the rider together. Marines use it on doors.'),
-    W('greatsword', 'Chipped Greatsword', 'greatsword', 'greatsword', 'Heavy Sword', 138, 'Slow', 30, 9, { str: 'B', end: 'E' }, 'common', 'A slab of notched iron taken from a wreck. More club than sword.'),
-    W('tidecaller', 'Nidai Kitetsu', 'katana', 'katana', 'Sword', 118, 'Fast', 18, 4.5, { dex: 'C', tec: 'C', wil: 'C' }, 'legendary', 'A cursed blade of the Kitetsu line. It drinks a little of everything it cuts, and gives some of it back to you.',
-      { blade: '#b8e0d0', passive: 'Heals 6 HP on every hit.', lifeOnHit: 6, skill: { name: 'Cursed Moon Slash', kind: 'spin', m: 2.4, wu: .28, act: .2, rec: .42, stam: 30, stag: 50, lunge: 0, radius: 40 } }),
-    W('staff', 'Wooden Staff', 'staff', 'staff', 'Polearm', 80, 'Medium', 16, 3, { str: 'D', dex: 'D', tec: 'C' }, 'common', 'A long oak staff, polished by years of hands.'),
-    W('spear', 'Iron Spear', 'spear', 'spear', 'Polearm', 98, 'Medium', 20, 5, { str: 'C', dex: 'C' }, 'common', 'An iron head on an ash shaft. Simple and deadly at range.'),
-    W('brass', 'Brass Knuckles', 'knuckles', 'knuckles', 'Fist', 74, 'Very fast', 11, 1, { str: 'C', dex: 'C' }, 'uncommon', 'Heavy brass rings for each finger. Every punch lands like a hammer.'),
-    W('knuckles', 'Knuckle Wraps', 'knuckles', 'knuckles', 'Fist', 62, 'Very fast', 10, 0.5, { str: 'C', dex: 'C' }, 'common', 'Tight cloth wraps around the fists, stiffened with tar.'),
-    W('pistol', 'Flintlock Pistol', 'pistol', 'pistol', 'Ranged', 110, 'Slow reload', 10, 2, { dex: 'C', tec: 'C' }, 'common', 'One shot, then a long reload. Loud enough to make anyone duck.'),
-    W('rifle', 'Basic Rifle', 'rifle', 'rifle', 'Ranged', 135, 'Very slow reload', 14, 5.5, { dex: 'B', tec: 'D' }, 'common', 'A long musket with a scratched stock. Accurate, if you are patient.'),
-    W('slingshot', 'Slingshot', 'slingshot', 'slingshot', 'Ranged', 55, 'Fast', 8, 0.5, { dex: 'C', tec: 'C' }, 'common', 'A forked branch and a leather band. Takes stones, pepper or anything else.'),
-    // sold in shops: better work, without a name
-    W('officercutlass', 'Officer’s Cutlass', 'cutlass', 'cutlass', 'Sword', 114, 'Medium', 20, 4, { str: 'C', dex: 'C' }, 'uncommon', 'Good steel with a clean edge. Somebody kept it oiled for years.'),
-    W('fangs', 'Tempered Dual Daggers', 'daggers', 'daggers', 'Sword', 82, 'Very fast', 12, 2.6, { dex: 'B', tec: 'C' }, 'rare', 'Two short blades from the same bar of steel. They weigh exactly the same.'),
-    W('finekatana', 'Fine Katana', 'katana', 'katana', 'Sword', 120, 'Fast', 18, 3.8, { str: 'D', dex: 'C', tec: 'B' }, 'rare', 'The work of a patient smith. No signature, no famous name: only a very good sword.', { blade: '#d6e6ee' }),
-    W('temperedgreat', 'Tempered Greatsword', 'greatsword', 'greatsword', 'Heavy Sword', 158, 'Slow', 29, 8.5, { str: 'B', end: 'D' }, 'rare', 'Folded, tempered and straight. A greatsword that is really a sword.', { blade: '#c2ccd8' }),
-    W('masterkatana', 'Master-Forged Katana', 'katana', 'katana', 'Sword', 130, 'Fast', 18, 4, { str: 'C', dex: 'B', tec: 'B' }, 'epic', 'The best blade of a master who never signed his work. Sword dealers go quiet when they draw it.', { blade: '#cfd8f4' }),
-    W('ironstaff', 'Iron-Shod Staff', 'staff', 'staff', 'Polearm', 94, 'Medium', 16, 3.6, { str: 'C', dex: 'D', tec: 'C' }, 'uncommon', 'Oak with an iron ring at each end. It hums when it turns.'),
-    W('steelspear', 'Steel Spear', 'spear', 'spear', 'Polearm', 114, 'Medium', 20, 5, { str: 'C', dex: 'B' }, 'uncommon', 'A long steel head, sharp on both sides.'),
-    W('gauntlets', 'Steel Gauntlets', 'knuckles', 'knuckles', 'Fist', 88, 'Very fast', 11, 1.8, { str: 'B', dex: 'C' }, 'rare', 'Jointed plates over leather gloves. The knuckles are already dented.'),
-    W('finepistol', 'Rifled Pistol', 'pistol', 'pistol', 'Ranged', 128, 'Slow reload', 10, 2, { dex: 'B', tec: 'C' }, 'rare', 'Grooves inside the barrel keep the ball straight. Loud, and for once accurate.'),
-    W('longrifle', 'Marksman’s Rifle', 'rifle', 'rifle', 'Ranged', 160, 'Very slow reload', 14, 5.8, { dex: 'B', tec: 'C' }, 'epic', 'A long barrel, a perfect balance, a stock worn smooth by one cheek.'),
-    // the weapons with a name. Who owns them, and when one could ever be sold, is in LEGENDS (shops.js)
-    W('wado', 'Wado Ichimonji', 'katana', 'katana', 'Sword', 142, 'Fast', 17, 3.8, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords. White scabbard, white hilt, a straight and honest edge: the sword of a promise between two children.', { blade: '#f4f8fc' }),
-    W('shusui', 'Shusui', 'katana', 'katana', 'Sword', 150, 'Fast', 20, 5.5, { str: 'B', dex: 'C', tec: 'B' }, 'legendary', 'One of the 21 Great Grade swords, turned into a black blade by the samurai Ryuma. Heavy, and very hard to break. Wano calls it a national treasure.', { blade: '#3a3444' }),
-    W('habakiri', 'Ame no Habakiri', 'katana', 'katana', 'Sword', 146, 'Fast', 18, 4, { str: 'B', dex: 'B', tec: 'B' }, 'legendary', 'One of the 21 Great Grade swords. They say it can cut the heavens. Kozuki Oden carried it at his side.', { blade: '#eadcff' }),
-    W('enma', 'Enma', 'katana', 'katana', 'Sword', 154, 'Fast', 21, 4.4, { str: 'B', dex: 'C', wil: 'A' }, 'legendary', 'One of the 21 Great Grade swords. They say it can cut to the bottom of hell. It draws out the Haki of whoever holds it, and does not ask how much is left.', { blade: '#8a6ac8' }),
-    W('murakumogiri', 'Murakumogiri', 'spear', 'spear', 'Polearm', 178, 'Medium', 26, 11, { str: 'A', end: 'C', wil: 'C' }, 'mythical', 'One of the 12 Supreme Grade blades. A naginata taller than a man, carried by the strongest man in the world.', { blade: '#e8eef8' }),
-    W('yoru', 'Yoru', 'greatsword', 'greatsword', 'Heavy Sword', 196, 'Slow', 28, 10, { str: 'A', dex: 'B', tec: 'A' }, 'mythical', 'One of the 12 Supreme Grade blades: the black blade called Night, shaped like a cross. The strongest sword in the world, for the strongest swordsman.', { blade: '#2c2c3a' }),
+    // the old weapons are gone: the new ones are written here (W above), and their two signature moves in swords.js
+    W('wado', 'Wado Ichimonji', 'katana', 'katana', 'Sword', 142, 'Fast', 17, 3.8, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords. White scabbard, white hilt, a straight and honest edge. Zoro carries it for a promise.', { skill: { name: 'Shishi Sonson' }, skill2: '36 Pound Phoenix' }),
+    W('kitetsu', 'Sandai Kitetsu', 'katana', 'katana', 'Sword', 130, 'Fast', 17, 3.9, { str: 'B', dex: 'B', tec: 'B' }, 'epic', 'The third Kitetsu, a cursed blade with a wild wave along its edge. It bought Zoro\'s trust by failing to take his arm.', { skill: { name: 'Yakkodori' }, skill2: 'Baki' }),
+    W('shusui', 'Shusui', 'katana', 'katana', 'Sword', 150, 'Fast', 20, 5.2, { str: 'B', dex: 'C', tec: 'B' }, 'legendary', 'A black blade, one of the 21 Great Grade swords. The samurai Ryuma wielded it, and it is heavy in the hand.', { skill: { name: 'Daishinkan' }, skill2: '360 Pound Phoenix' }),
+    W('enma', 'Enma', 'katana', 'katana', 'Sword', 156, 'Fast', 20, 4.4, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords, once Kozuki Oden\'s. It draws the Haki out of whoever swings it and cuts deeper than asked.', { skill: { name: 'Hiryu Kaen' }, skill2: '1080 Pound Phoenix' }),
+    W('habakiri', 'Ame no Habakiri', 'katana', 'katana', 'Sword', 158, 'Fast', 20, 4.6, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords, the other of Kozuki Oden\'s two blades. Its name says it can cut the heavens.', { skill: { name: 'Heavenly Severance' }, skill2: 'Ama no Ryu' }),
+    W('yoru', 'Yoru', 'greatsword', 'greatsword', 'Sword', 172, 'Slow', 28, 9, { str: 'A', dex: 'C', tec: 'B' }, 'legendary', 'The black blade of Dracule Mihawk, one of the twelve Supreme Grade swords. A cross as long as its bearer, and it cuts whatever he asks of it.', { skill: { name: "World's Edge" }, skill2: 'Black Horizon' }),
+    // clubs, staffs and the rest: their moves are in arms.js
+    W('hassaikai', 'Hassaikai', 'greatsword', 'greatsword', 'Club', 188, 'Slow', 26, 14, { str: 'A', dex: 'D', tec: 'C' }, 'mythical', 'Kaido\'s iron club, studded from the middle to the head. Heavier than a man, and he swings it with one hand.', { skill: { name: 'Thunder Bagua' }, skill2: 'Ragnaraku' }),
+    W('takeru', 'Takeru', 'greatsword', 'greatsword', 'Club', 174, 'Slow', 24, 12, { str: 'B', dex: 'C', tec: 'C' }, 'mythical', 'The iron club Yamato swings in Wano. Long, studded and as cold to the touch as snow.', { skill: { name: 'Raimei Hakke' }, skill2: 'Shinsoku Hakujaku' }),
+    W('ragnir', 'Ragnir', 'greatsword', 'greatsword', 'Hammer', 196, 'Slow', 28, 16, { str: 'S', dex: 'D', tec: 'C' }, 'mythical', 'The hammer of Elbaph that Loki carries. Purple lightning wakes when it lands.', { skill: { name: 'Thorheim' }, skill2: 'Ragna Izuchi' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------
@@ -155,12 +133,12 @@ window.ITEMS = (() => {
 
   // ---------- loot tables of the enemies (simple and configurable: guaranteed coins + independent chances). What is in the chests: treasure-data.js ----------
   const LOOT = {
-    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['saber', 'piratecoat', 'irongreaves'], chance: 0.35 }, { pick: Object.keys(window.COMBAT.FRUITS).filter((k) => !window.COMBAT.FRUITS[k].off).map((k) => 'fruit_' + k), chance: 0.01 }] },
-    marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { id: 'nails', chance: 0.25, qty: [2, 5] }, { id: 'ironingot', chance: 0.18 }, { pick: ['cutlass', 'rifle'], chance: 0.08 }] },
+    brute: { coins: [150, 220], drops: [{ id: 'brutetooth', chance: 1 }, { id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.5 }, { id: 'steelplate', chance: 0.6, qty: [1, 2] }, { id: 'leather', chance: 0.6, qty: [1, 3] }, { pick: ['piratecoat', 'irongreaves'], chance: 0.23 }, { pick: Object.keys(window.COMBAT.FRUITS).filter((k) => !window.COMBAT.FRUITS[k].off).map((k) => 'fruit_' + k), chance: 0.01 }] },
+    marine: { coins: [20, 35], drops: [{ id: 'medkit', chance: 0.2 }, { id: 'scrap', chance: 0.4 }, { id: 'nails', chance: 0.25, qty: [2, 5] }, { id: 'ironingot', chance: 0.18 }] },
     scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'spice', chance: 0.18 }] },
-    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['cutlass', 'bandana', 'daggers'], chance: 0.08 }] },
-    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { id: 'leather', chance: 0.4, qty: [1, 2] }, { id: 'rawmeat', chance: 0.35, qty: [1, 2] }, { pick: ['brass', 'greatsword', 'vest'], chance: 0.12 }] },
-    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { id: 'ironingot', chance: 0.3, qty: [1, 2] }, { id: 'spice', chance: 0.25 }, { pick: ['katana', 'goggles', 'finepistol'], chance: 0.1 }] },
+    rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['bandana'], chance: 0.027 }] },
+    thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { id: 'leather', chance: 0.4, qty: [1, 2] }, { id: 'rawmeat', chance: 0.35, qty: [1, 2] }, { pick: ['vest'], chance: 0.04 }] },
+    hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { id: 'ironingot', chance: 0.3, qty: [1, 2] }, { id: 'spice', chance: 0.25 }, { pick: ['goggles'], chance: 0.033 }] },
   };
   function roll(table) {
     const t = LOOT[table]; if (!t) return { coins: 0, items: [] };
@@ -220,5 +198,7 @@ window.ITEMS = (() => {
   function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
   // the same colour, dark enough to be read on parchment
   const ink = (c) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], l = v[0] * .3 + v[1] * .59 + v[2] * .11, m = Math.min(...v) * .6, k = Math.min(1, 88 / l); return '#' + v.map((q) => Math.round(Math.max(0, Math.min(255, (q - m) * k * 1.25))).toString(16).padStart(2, '0')).join(''); };
-  return { ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
+  // pirates made before the weapons were taken out still list theirs by name: it must not come back as a loose thing
+  const GONE = new Set(['Basic Katana', 'Iron Katana', 'Rusty Cutlass', 'Chipped Greatsword', 'Twin Daggers', 'Wooden Staff', 'Iron Spear', 'Flintlock Pistol', 'Basic Rifle', 'Leather Slingshot', 'Slingshot', 'Knuckle Wraps']);
+  return { GONE, ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
 })();
