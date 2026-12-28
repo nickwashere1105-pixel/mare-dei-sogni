@@ -12,9 +12,9 @@
     // a heavy horizontal swing; a broad front of broken air that carries far
     mura1: { name: 'Quakebreaker', m: 3.6, wu: .72, act: .14, rec: .75, stam: 48, stag: 130, knock: 280, cd: 12, range: 390, speed: 640, spread: .8, freeze: .14, shake: 11, ahead: 130, tone: [52, 30] },
     // the ultimate: the blow into the ground, the ground breaking outward in two waves, and the last ring
-    mura2: { name: "World's Collapse", m: 3.4, wu: 1.9, act: .2, rec: 1.5, stam: 85, stag: 140, knock: 220, cd: 50, radius: 110, ahead: 90, tone: [34, 22],
+    mura2: { name: "World's Collapse", m: 3.4, wu: 1.9, act: .2, rec: 1.5, stam: 85, stag: 140, knock: 220, cd: 50, radius: 180, ahead: 90, tone: [34, 22],
       // when after the blow, how far it reaches, and its share of the blow's harm, poise and throw
-      stages: [{ at: 0, r: 110, m: 1, stag: 1, knock: 1, freeze: .2, shake: 16 }, { at: .4, r: 185, m: .45, stag: .45, knock: .4, freeze: .05, shake: 9 }, { at: .75, r: 255, m: .45, stag: .45, knock: .4, freeze: .05, shake: 9 }, { at: 1.3, r: 330, m: .9, stag: .9, knock: 1.5, freeze: .14, shake: 16 }] },
+      stages: [{ at: 0, r: 180, m: 1, stag: 1, knock: 1, freeze: .2, shake: 22 }, { at: .4, r: 320, m: .45, stag: .45, knock: .4, freeze: .05, shake: 15 }, { at: .75, r: 440, m: .45, stag: .45, knock: .4, freeze: .05, shake: 15 }, { at: 1.3, r: 560, m: .9, stag: .9, knock: 1.5, freeze: .18, shake: 24 }] },
   };
 
   // how far the front has got, t seconds after the swing
@@ -77,6 +77,64 @@
   function slab(g, x, y, z, lean, grass) {
     if (z < 3) return; const top = [[x - z, y - z * .35 - lean], [x - z * .2, y - z * .8], [x + z, y - z * .3 + lean], [x + z * .15, y + z * .25]], low = top.map(([u, v]) => [u, v + z * .6]);
     poly(g, [top[0], top[3], low[3], low[0]], '#4a3a26', '#1c0f08'); poly(g, [top[3], top[2], low[2], low[3]], '#6e5638', '#1c0f08'); poly(g, top, grass ? '#5fae4e' : '#8a7050', '#1c0f08');
+  }
+  // the field cut into great plates round the blow, neighbours sharing their corners and their broken edges
+  const RAD = [58, 118, 192, 276, 372, 476, 590], K = 13, FLAT = .62;
+  function plates(x, y) {
+    const corner = (j, i) => { const n = (j * K + ((i % K) + K) % K), a = (i + (j % 2) * .5 + (rnd(n + 900) - .5) * .7) / K * TAU, r = RAD[j] * (1 + (rnd(n + 901) - .5) * .26); return [x + cos(a) * r, y + sin(a) * r * FLAT]; };
+    // the break between two corners is never straight, and is the same seen from both sides
+    const mid = (p, q, seed) => { const k = (rnd(seed) - .5) * .34; return [(p[0] + q[0]) / 2 - (q[1] - p[1]) * k, (p[1] + q[1]) / 2 + (q[0] - p[0]) * k]; };
+    const out_ = [];
+    for (let j = 0; j + 1 < RAD.length; j++) for (let i = 0; i < K; i++) { const a = corner(j, i), b = corner(j + 1, i), c = corner(j + 1, i + 1), d = corner(j, i + 1), id = j * K + i, left = j * K + (i % K), right = j * K + ((i + 1) % K);
+      out_.push({ Q: [a, mid(a, b, left + 1200), b, mid(b, c, id + 1500 + K), c, mid(d, c, right + 1200), d, mid(a, d, id + 1500)], n: id, j, r: (RAD[j] + RAD[j + 1]) / 2 }); }
+    return out_;
+  }
+  // one plate as it now lies: its torn sides going down into the dark, and on top the very ground that was there
+  function plate(g, P, mx, my, up, thick, tx, ty, lit) {
+    const cx = P.Q.reduce((v, p) => v + p[0], 0) / 8, cy = P.Q.reduce((v, p) => v + p[1], 0) / 8;
+    const Q = P.Q.map(([u, v]) => [u + mx, v + my - up - ((u - cx) * tx + (v - cy) * ty)]);
+    for (let i = 0; i < 8; i++) { const a = Q[i], b = Q[(i + 1) % 8]; let nx = b[1] - a[1], ny = a[0] - b[0]; const out2 = (a[0] + b[0]) / 2 - (cx + mx), oy2 = (a[1] + b[1]) / 2 - (cy + my - up); if (nx * out2 + ny * oy2 < 0) { nx = -nx; ny = -ny; } if (ny <= 0) continue;
+      const side = nx / (hypot(nx, ny) || 1), rock = side > .45 ? '#8a6e4c' : side < -.45 ? '#3f2e1e' : '#614a31';
+      poly(g, [a, b, [b[0], b[1] + thick], [a[0], a[1] + thick]], rock, '#1c0f08');
+      if (thick > 16) stroke(g, [[a[0], a[1] + thick * .5], [b[0], b[1] + thick * (.45 + .2 * rnd(P.n + i))]], 2, side < -.45 ? '#2a1d12' : '#4a3723'); }
+    blit(g, Q, -round(mx / 2) * 2, round(up / 2) * 2 - round(my / 2) * 2, lit);
+    stroke(g, [...Q, Q[0]], 2, '#2a1a0c');
+  }
+  // copy the ground (as snapped) into a shape, from dx, dy away; lit > 0 paler, < 0 in shadow
+  function blit(g, P, dx, dy, lit) {
+    const m = g.getTransform(), Q = P.map(([x, y]) => [x + m.e, y + m.f]); let lo = 1e9, hi = -1e9; for (const q of Q) { lo = min(lo, q[1]); hi = max(hi, q[1]); }
+    lo = max(0, floor(lo / 2) * 2); hi = min(g.canvas.height, hi); if (hi <= lo) return;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = lit > 0 ? '#fff4cc' : '#0c1a06'; const was = g.globalAlpha, W = g.canvas.width;
+    for (let r = lo; r < hi; r += 2) { const X = []; for (let i = 0; i < Q.length; i++) { const [x0, y0] = Q[i], [x1, y1] = Q[(i + 1) % Q.length]; if ((y0 <= r + 1) !== (y1 <= r + 1)) X.push(x0 + (x1 - x0) * (r + 1 - y0) / (y1 - y0)); } X.sort((u, v) => u - v);
+      for (let i = 0; i + 1 < X.length; i += 2) { const l = max(0, round(X[i] / 2) * 2), w = min(W, round(X[i + 1] / 2) * 2) - l; if (w <= 0) continue; g.globalAlpha = was; g.drawImage(SNAP, max(0, min(W - w, l + dx)), max(0, min(g.canvas.height - 2, r + dy)), w, 2, l, r, w, 2); if (lit) { g.globalAlpha = was * abs(lit); g.fillRect(l, r, w, 2); } } }
+    g.restore();
+  }
+  // how far the breaking has got, t seconds after the blow
+  const broke = (t) => { let reach = 0, was = 0; for (const s of MOVES.mura2.stages) { if (t < s.at) break; reach = was + (s.r - was) * out(ramp(t, s.at, s.at + .24)); was = s.r; } return reach; };
+  function collapse(g, e) {
+    const t = e.t, x = e.x, y = e.y, reach = broke(t), heal = ramp(t, e.dur - 1.1, e.dur); if (reach < 30) return;
+    snap(g);
+    const L = plates(x, y).filter((P) => P.r - 40 < reach);
+    // the dark under the world, with light running deep in it
+    const was = g.globalAlpha; g.globalAlpha = was * (1 - heal);
+    for (const P of L) poly(g, P.Q, '#0d0805', '#0d0805');
+    const hole = rough(oval(x, y, RAD[0] * 1.1, RAD[0] * 1.1 * FLAT, 16), 14, 2); poly(g, hole, '#0d0805', '#3a2616');
+    const fire = 1 - ramp(t, 1.5, 2.6);
+    if (fire > 0) { g.globalAlpha = was * fire; for (const P of L) if (P.n % 2 === 0) { stroke(g, P.Q.slice(0, 5), 6, '#3f78c8'); stroke(g, P.Q.slice(0, 5), 2, '#ffffff'); }
+    }
+    g.globalAlpha = was;
+    // the plates, the far ones first
+    const order = L.map((P) => { const cx = P.Q.reduce((v, p) => v + p[0], 0) / 8, cy = P.Q.reduce((v, p) => v + p[1], 0) / 8; return { P, cx, cy }; }).sort((a, b) => a.cy - b.cy);
+    for (const { P, cx, cy } of order) {
+      const born = MOVES.mura2.stages.find((s) => s.r >= P.r - 40) || MOVES.mura2.stages[3], age = t - born.at - .22 * min(1, P.r / born.r); if (age < 0) continue;
+      const d = hypot(cx - x, (cy - y) / FLAT) || 1, ux = (cx - x) / d, uy = (cy - y) / d, n = P.n;
+      // thrown high, comes down hard, and lies broken; every later stage jolts it again
+      const jump = sin(min(1, age / .75) * PI) * (26 + 44 * rnd(n + 50)) * (P.j < 2 ? 1.2 : 1), rest = 4 + 20 * rnd(n + 51) * (rnd(n + 52) < .3 ? 1.9 : 1);
+      let jolt = 0; for (const s of MOVES.mura2.stages) { const q = t - s.at; if (q > 0 && q < .3 && s.at > born.at) jolt = sin(q / .3 * PI) * 14 * rnd(n + 53); }
+      const open = out(min(1, age / .18)) * (1 - heal), up = (jump + rest * min(1, age / .3) + jolt) * (1 - heal), gap = (3 + 13 * rnd(n + 54) + 8 * max(0, 1 - P.j / 3)) * open;
+      const tx = (rnd(n + 55) - .5) * .34 * open - ux * .12 * open, ty = (rnd(n + 56) - .5) * .3 * open - uy * .1 * open;
+      plate(g, P, ux * gap, uy * gap * FLAT, up, (12 + 16 * rnd(n + 57)) * open + up * .5, tx, ty, (tx * .9 - ty * .5) * .7);
+    }
   }
   const rings = (g, x, y, t, col, n = 3) => { for (let i = 0; i < n; i++) { const k = (t * 1.6 + i / n) % 1, r = 12 + 46 * (1 - k); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, 0, PI), 2, col); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, PI, TAU), 2, col); } };
 
@@ -217,34 +275,20 @@
       },
     },
     mura2: {
-      dim: (e) => .4 * (1 - ramp(e.t, 1.8, 3)),
+      dim: (e) => .36 * (1 - ramp(e.t, 2, 3.4)),
       flash: (e) => max(.8 * (1 - ramp(e.t, 0, .16)), e.t > MOVES.mura2.stages[3].at ? .4 * (1 - ramp(e.t, 1.3, 1.45)) : 0),
-      // the ground: crater, fissures that race outward stage by stage, slabs that rise and fall back
-      ground(g, e) {
-        const M = MOVES.mura2, t = e.t, x = e.x, y = e.y, fade = 1 - ramp(t, e.dur - .9, e.dur), S = M.stages;
-        let reach = 0, was = 0; for (const s of S) { if (t < s.at) break; reach = was + (s.r - was) * out(ramp(t, s.at, s.at + .2)); was = s.r; }
-        for (let i = 0; i < 12; i++) fissure(g, x, y, i / 12 * TAU + .2, reach * (.82 + .25 * rnd(i)), 10 * fade, i * 23, t < 2);
-        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + .2, len = reach * (.82 + .25 * rnd(i)); for (const [f, turn, k] of [[.38, .55, 1], [.66, -.5, 2], [.86, .7, 3]]) { const d = len * f; if (d < 30 || rnd(i * 5 + k) < .2) continue; fissure(g, x + cos(a) * d, y + sin(a) * d * .6, a + turn * (i % 2 ? 1 : -1), min(70, len - d + 24), 4 * fade, i * 31 + k, false); } }
-        // white light runs outwards through the cracks as each stage breaks
-        S.forEach((s, k) => { const age = t - s.at; if (age < 0 || age > .45) return; const head = s.r * out(age / .45); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + .2, d0 = max(0, head - 50), d1 = min(head, reach * (.82 + .25 * rnd(i))); if (d1 <= d0) continue; const n = max(3, round(reach * (.82 + .25 * rnd(i)) / 30)), at = (d) => { const j = min(n - 1, floor(d / 30)), u = d / 30 - j, off = (m) => (m && m < n ? (rnd(i * 23 + m) - .5) * 24 : 0), o = off(j) * (1 - u) + off(j + 1) * u; return [x + cos(a) * d - sin(a) * o, y + (sin(a) * d + cos(a) * o) * .6]; }; stroke(g, [at(d0), at((d0 + d1) / 2), at(d1)], 4, '#ffffff'); } });
-        // cross cracks between them, each stage adding its own
-        S.slice(0, 3).forEach((s, k) => { if (t < s.at + .12) return; const R = s.r * .8, grown = ramp(t, s.at + .12, s.at + .34); for (let i = k; i < 12; i += 2) { const a0 = i / 12 * TAU + .2, a1 = a0 + TAU / 12 * grown; stroke(g, [[x + cos(a0) * R, y + sin(a0) * R * .6], [x + cos((a0 + a1) / 2) * R * 1.12, y + sin((a0 + a1) / 2) * R * .66], [x + cos(a1) * R, y + sin(a1) * R * .6]], fade > .5 ? 4 : 2, '#1c0f08'); } });
-        poly(g, rough(oval(x, y, 48 * fade + 4, 29 * fade + 2, 16), 9, 2), '#1c0f08', '#a08660');
-        const L = [];
-        [[0, 6, 76], [1, 8, 146], [2, 10, 226]].forEach(([k, n, r]) => { const age = t - S[k].at - .05; if (age < 0) return; const rise = out(min(1, age / .22)), fall = ramp(t, 1.9 + k * .12, 2.3 + k * .12);
-          for (let i = 0; i < n; i++) { const a = i / n * TAU + .45 + k * .3, rr = r + 24 * (rnd(i + k * 20) - .5), z = (15 + 13 * rnd(i + k * 31)) * rise * fade; L.push([x + cos(a) * rr, y + sin(a) * rr * .6 - (6 + 34 * rnd(i + k * 7)) * rise * (1 - fall * fall), z, (rnd(i + k * 13) - .5) * 14 * (1 - fall), i % 3 !== 0]); } });
-        L.sort((u, v) => u[1] - v[1]).forEach((s) => slab(g, ...s));
-      },
+      // the ground: it breaks into great plates stage by stage, far out past the screen
+      ground(g, e) { collapse(g, e); },
       over(g, e) {
-        const M = MOVES.mura2, t = e.t, x = e.x, y = e.y, S = M.stages, fade = 1 - ramp(t, 1.8, 2.5);
-        // the cloud along the floor, thicker with every stage
-        const D = []; S.forEach((s, k) => { const age = t - s.at; if (age < 0 || age > 2.4) return; const n = 8 + k * 3; for (let i = 0; i < n; i++) { const a = i / n * TAU + k, rr = s.r * (.95 + .3 * out(min(1, age / .8))), size = (10 + 18 * out(min(1, age / .5)) * (.5 + rnd(i + k * 50))) * (1 - ramp(age, .7, 1.8)); if (size > 4) D.push([x + cos(a) * rr, y + sin(a) * rr * .6 - 14 * age, size, .44 - .12 * age]); } });
-        if (t > S[3].at) { const age = t - S[3].at; for (let i = 0; i < 26; i++) D.push([x - 380 + i * 30, y + 170 - 26 * rnd(i) - 20 * out(min(1, age / .6)), (50 + 30 * rnd(i + 9)) * (1 - ramp(age, .8, 2)) + 2, .46]); }
-        dust(g, D, t);
-        // rocks thrown out of each rupture
-        S.forEach((s, k) => { const age = t - s.at; if (age < 0 || age > 1.1) return; for (let i = 0; i < 34; i++) { const a = rnd(i + k * 90) * TAU, d = s.r * (.3 + .7 * rnd(i + k * 91)) + 70 * age, px = x + cos(a) * d, py = y + sin(a) * d * .6 - (170 + 140 * rnd(i + k * 92)) * age + 300 * age * age, z = 2 + (k === 3 ? 8 : 5) * rnd(i + k * 93); g.fillStyle = i % 3 ? '#6e5638' : i % 2 ? '#c9b48c' : '#4a3a26'; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, round(z / 2) * 2, round(z / 2) * 2); } });
+        const M = MOVES.mura2, t = e.t, x = e.x, y = e.y, S = M.stages, fade = 0;
+        // great banks of dust bursting up along the edge of each break
+        const D = []; S.forEach((s, k) => { const age = t - s.at - .1; if (age < 0 || age > 1.9) return; const n = 12 + k * 5; for (let i = 0; i < n; i++) { const a = i / n * TAU + k * 1.3 + (rnd(i + k * 40) - .5) * .2, rr = s.r * (.9 + .24 * out(min(1, age / .9))) * (.93 + .16 * rnd(i + k * 41)), size = (10 + 22 * out(min(1, age / .45)) * (.55 + .7 * rnd(i + k * 50))) * (1 - ramp(age, .7, 1.9)); if (size > 5) D.push([x + cos(a) * rr, y + sin(a) * rr * FLAT - 26 * age, size]); } });
+        if (t > S[3].at) { const age = t - S[3].at; for (let i = 0; i < 22; i++) D.push([x - 390 + i * 37, y + 180 - 30 * rnd(i) - 40 * out(min(1, age / .7)), (60 + 36 * rnd(i + 9)) * (1 - ramp(age, .9, 2.4)) + 2]); }
+        billow(g, D, t, .68);
+        // boulders torn loose by each rupture
+        for (const shade of [true, false]) S.forEach((s, k) => { const age = t - s.at; if (age < 0 || age > 1.7) return; for (let i = 0; i < 22; i++) { const n = i + k * 90, a = rnd(n) * TAU, d = s.r * (.2 + .7 * rnd(n + 1)), v = 40 + 90 * rnd(n + 2); stone(g, x + cos(a) * d, y + sin(a) * d * FLAT, cos(a) * v, sin(a) * v * FLAT, 190 + 230 * rnd(n + 3), age, (3 + (k === 3 ? 12 : 8) * rnd(n + 4) ** 2) * (1 - ramp(age, 1.35, 1.7)), n * 3 + 1, shade); } });
         // the circles of pressure
-        S.forEach((s, k) => { const age = t - s.at, life = k === 3 ? .7 : .4; if (age < 0 || age > life) return; const r = s.r * (k === 3 ? .5 + .75 * out(age / life) : out(age / life)); if (!e.calm && k % 3 === 0) { snap(g); const n = 24; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, at = (a, rr) => [x + cos(a) * rr, y + sin(a) * rr * .6]; pane(g, [at(a0, r), at(a1, r), at(a1, r * .84), at(a0, r * .84)], round(cos((a0 + a1) / 2) * 5) * 2, round(sin((a0 + a1) / 2) * 3) * 2, .2 * (1 - age / life)); } }
+        S.forEach((s, k) => { const age = t - s.at, life = k === 3 ? .8 : .45; if (age < 0 || age > life) return; const r = s.r * (k === 3 ? .5 + .75 * out(age / life) : out(age / life)); if (!e.calm && k % 3 === 0) { snap(g); const n = 24; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, at = (a, rr) => [x + cos(a) * rr, y + sin(a) * rr * .6]; pane(g, [at(a0, r), at(a1, r), at(a1, r * .84), at(a0, r * .84)], round(cos((a0 + a1) / 2) * 5) * 2, round(sin((a0 + a1) / 2) * 3) * 2, .2 * (1 - age / life)); } }
           line(g, [...oval(x, y, r, r * .6, 48), [x + r, y]], age < life * .5 ? 4 : 2); });
         if (t < .14) poly(g, rough(oval(x, y - 8, 30, 18, 12), 15, 4), '#ffffff', '#3a5a8c');
       },
@@ -259,7 +303,7 @@
   };
   MOVES.mura2.see = (W, q, S) => {
     if (S.near) { const boom = [[0, 14, 40], [.4, 8, 55], [.75, 9, 50], [1.3, 16, 34]]; for (const [at, sh, hz] of boom) W.later(at + .001, () => { W.tone(hz, 1.3, 'sine', .32, -16); W.noise(1, .3, at ? 500 : 2400); W.shake(sh); }); W.noise(.25, .3, 6000); }
-    return { ...S, k: 'mura2', t: 0, x: q.x + cos(S.a) * 34, y: q.y + sin(S.a) * 24, dur: 3.8 };
+    return { ...S, k: 'mura2', t: 0, x: q.x + cos(S.a) * 34, y: q.y + sin(S.a) * 24, dur: 4.6 };
   };
 
   SWORDS.add({
