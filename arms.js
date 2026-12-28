@@ -1902,6 +1902,31 @@
       },
     },
   };
+  // everyone within reach of (x, y), in the order one bullet would visit them: always on to the nearest not yet struck
+  function round200(W, x, y) {
+    const left = W.targets(true).filter((e) => hypot(e.x - x, e.y - y) <= AUGUR.thousand.radius + (e.r || 8)), path = [];
+    for (let px = x, py = y; left.length;) { let b = 0; for (let i = 1; i < left.length; i++) if (hypot(left[i].x - px, left[i].y - py) < hypot(left[b].x - px, left[b].y - py)) b = i; const [e] = left.splice(b, 1); path.push(e); px = e.x; py = e.y; }
+    return path;
+  }
+  // the whole flight takes under a second however many it has to visit
+  const legTime = (n) => min(.09, .8 / max(1, n));
+  // Thousand-Mile Shot: one bullet that does not stop until it has found everyone within 200 m (20 units to the metre)
+  AUGUR.thousand = {
+    name: 'Thousand-Mile Shot', m: 2.8, wu: .9, act: .3, rec: .6, stam: 60, stag: 130, knock: 200, cd: 25, radius: 4000, tone: [500, 3400],
+    tick(p, mv, dt, W) {
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const path = round200(W, p.x, p.y), step = legTime(path.length); W.shake(11);
+      path.forEach((e, i) => {
+        const [fx, fy] = i ? [path[i - 1].x, path[i - 1].y] : [p.x, p.y], a = atan2(e.y - fy, e.x - fx);
+        SWORDS.after(i * step, (V) => { if (p.state === 'dead' || !V.targets(true).includes(e)) return; V.damage(e, { ...mv, type: 'skill' }, a); V.freeze(.03); V.shake(4); });
+      });
+    },
+    see(W, q, S) {
+      const pts = round200(W, q.x, q.y).map((e) => [e.x, e.y - HIP]), step = legTime(pts.length);
+      loud(W, S.near, () => { W.noise(.08, .65, 7000); W.noise(.8, .25, 1400); W.tone(700, .3, 'square', .16, -600); W.tone(60, .7, 'sawtooth', .2, -24); pts.forEach((v, i) => W.later(i * step, () => W.tone(1600 + (i % 6) * 180, .08, 'square', .07, -700))); });
+      return { k: 'thousand', ...S, pts, step, t: 0, dur: pts.length * step + .6 };
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1965,6 +1990,8 @@
   CASTS.tripleshell.bare = true;
   CASTS.snipe = [[0, {}], [.3, JAB(6, 0, 6, -1)], [1, JAB(6, 0, 6, -2)], [1.12, JAB(-3, -10, 1, -8)], [2.4, JAB(3, -4, 4, -3)], [3, {}]];
   CASTS.snipe.bare = true;
+  CASTS.thousand = [[0, {}], [.3, JAB(6, 0, 6, -1)], [1, JAB(5, 0, 6, -3)], [1.2, JAB(-7, -16, -3, -11)], [2.4, JAB(2, -6, 3, -5)], [3, {}]];
+  CASTS.thousand.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2860,5 +2887,39 @@
       if (!e.calm && e.t < .06) { g.fillStyle = `rgba(200,170,255,${.2 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
     },
   };
-  SWORDS.add({ by: { senriku: ['snipe'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR }, casts: CASTS, draw: DRAW });
+  DRAW.thousandcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, AUGUR.thousand.wu); if (!casting(q, 'thousand') || u < .15) return;
+      // the light is drawn in to the muzzle from all round, and a sighting ring closes on it
+      const [x, y] = muzzle(q, 'thousand', q.face), r = 2 + 9 * u * (.85 + .15 * sin(e.t * 34)), R = 34 * (1 - u) + 12;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 60, y - 60, x + 60, y + 60, e.t)) { blob(x, y, r, r, 1.2, .7); for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU; blob(x + cos(a) * R, y + sin(a) * R, 2, 2, .85, .7); } for (let i = 0; i < 4; i++) streak(x, y, i * PI / 2, R - 6, R + 12 * u, 2.5, 1); paint(g, VOIDSHOT); } });
+    },
+  };
+  // one unbroken line from the muzzle through every one of them, drawn as fast as the bullet goes, then taken up from behind
+  DRAW.thousand = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'thousand', e.a), flown = e.pts.length * e.step, gone = ramp(e.t, flown + .2, e.dur); if (gone >= .98) return;
+      const pts = [[mx, my], ...(e.pts.length ? e.pts : [[mx + cos(e.a) * 420, my + sin(e.a) * 420]])], legs = pts.length - 1, at = e.pts.length ? min(legs, e.t / e.step + .4) : min(1, e.t / .08), tail = legs * gone;
+      const [cx, cy] = e.cam, seen = (x, y, m) => x > cx - m && x < cx + 640 + m && y > cy - m && y < cy + 360 + m;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, cx - 8, cy - 8, cx + 648, cy + 368, e.t)) return;
+        for (let k = floor(tail); k < at && k < legs; k++) {
+          const [ax, ay] = pts[k], [bx, by] = pts[k + 1], L = hypot(bx - ax, by - ay) || 1;
+          for (let d = max(0, tail - k) * L, end = min(1, at - k) * L; d <= end; d += 2.5) { const x = ax + (bx - ax) * d / L, y = ay + (by - ay) * d / L; if (!seen(x, y, 12)) continue; const r = max(1.8, (2.8 + 2.7 * d / L) * (1 - .6 * gone)); blob(x, y, r, r, .8 + .4 * d / L, .65); }
+        }
+        // the bullet itself
+        if (at < legs) { const k = floor(at), f = at - k, [ax, ay] = pts[k], [bx, by] = pts[k + 1]; blob(ax + (bx - ax) * f, ay + (by - ay) * f, 9, 9, 1.3, 1); }
+        e.pts.forEach(([x, y], i) => {
+          const t = e.t - i * e.step; if (t < 0 || i + 1 < tail || !seen(x, y, 60)) return;
+          const h = 15 * ramp(t, 0, .05) * (1 - ramp(t, .12, .45)), R = 30 * out(ramp(t, 0, .2)), w = 3.2 * (1 - gone);
+          if (h > 2) { blob(x, y, h, h * .9, 1.3, 1); for (const a of [-PI / 2, PI / 2, 0, PI]) streak(x, y, a, 0, h * 2.3, h * .4, 1); }
+          if (w > 1.5) for (let j = 0; j <= 80; j++) { const a = j / 80 * TAU; blob(x + cos(a) * R, y + 15 + sin(a) * R * .37, w, w * .9, .85, .7); }
+        });
+        const m = 13 * (1 - ramp(e.t, .1, .35)); if (m > 2) blob(mx + cos(e.a) * 4, my + sin(e.a) * 4, m, m * .85, 1.2, .8);
+        paint(g, VOIDSHOT);
+      });
+      if (!e.calm && e.t < .07) { g.fillStyle = `rgba(200,170,255,${.24 * (1 - e.t / .07)})`; g.fillRect(cx - 20, cy - 20, 1300, 800); }
+    },
+  };
+  SWORDS.add({ by: { senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR }, casts: CASTS, draw: DRAW });
 })();
