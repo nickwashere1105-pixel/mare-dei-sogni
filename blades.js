@@ -220,4 +220,90 @@
       },
     },
   });
+  // ================= Gryphon, the sword of Red-Haired Shanks =================
+  ITEMS.add([sword('gryphon', 'Gryphon', 'cutlass', 156, 4.6, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The saber of an Emperor, plain to look at and never drawn lightly. Its name is all the warning anyone gets.', 'Kamusari', 'Haki Draw Cut')]);
+
+  const GRY = {
+    // one level swing with all the Haki behind it: a long flat wave that goes far and fast
+    gry1: { name: 'Kamusari', tone: [60, 240], m: 3.4, wu: .56, act: .1, rec: .55, stam: 44, stag: 100, knock: 220, cd: 12, range: 310, speed: 720, half: 58, ahead: 150 },
+    // from the hip: through them before they see it, and a moment later the line he drew opens
+    gry2: { name: 'Haki Draw Cut', tone: [200, 500], m: 3.9, wu: .6, act: .1, rec: .6, stam: 46, stag: 130, knock: 150, cd: 16, dash: 140, half: 28, open: .34, ahead: 110 },
+  };
+  const along = (S, e, half) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), k = max(-4, min(S.d + 26, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+  GRY.gry1.tick = (p, mv) => { if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1; SWORDS.fly(p, mv); };
+  GRY.gry2.tick = (p, mv, dt, W) => {
+    const M = GRY.gry2; if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+      SWORDS.after(M.open, (W2) => { let n = 0; for (const e of W2.targets()) if (along(G, e, M.half)) { W2.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(.14); W2.shake(8); } });
+    }
+    const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12); }
+  };
+  GRY.gry1.see = (W, q, S) => {
+    const M = GRY.gry1, a = S.a, x = q.x + cos(a) * 18, y = q.y + sin(a) * 12, d = split(W, x, y, a, M.range), far = d / M.speed;
+    if (S.near) { W.tone(50, .8, 'sawtooth', .2, -28); W.noise(.5, .28, 500); W.noise(.25, .24, 4200); W.shake(8); }
+    return { ...S, k: 'gry1', x, y, d, far, dur: far + .7 };
+  };
+  GRY.gry2.see = (W, q, S) => {
+    const M = GRY.gry2, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
+    if (S.near) { W.noise(.18, .2, 5600); W.tone(1600, .14, 'sawtooth', .06, -1200); W.later(M.open, () => { W.tone(70, .6, 'sawtooth', .18, -34); W.noise(.45, .24, 2600); W.shake(8); }); }
+    return { ...S, k: 'gry2', x, y, d, dur: M.open + .75 };
+  };
+
+  SWORDS.add({
+    moves: GRY, by: { gryphon: ['gry1', 'gry2'] },
+    casts: {
+      gry1: [[0, {}], [.4, { r: [-6, 3], ang: 188, l: [-1, 5], lean: -3, crouch: 4, wide: 8 }], [1, { r: [-8, 2], ang: 208, l: [3, 4], lean: -6, crouch: 6, wide: 10 }], [1.25, { r: [12, 2], ang: 4, l: [-7, 5], lean: 9, crouch: 5, wide: 11 }], [2.2, { r: [9, -3], ang: -55, l: [-6, 5], lean: 5, crouch: 3, wide: 9 }], [3, {}]],
+      gry2: [[0, {}], [.45, { r: [-4, 7], ang: 168, l: [-3, 8], lean: 3, crouch: 4, wide: 7 }], [1, { r: [-6, 7], ang: 178, l: [-4, 8], lean: 7, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -10, l: [-7, 6], lean: 11, crouch: 4, wide: 11 }], [2.3, { r: [12, -1], ang: -40, l: [-7, 4], lean: 7, crouch: 3, wide: 9 }], [3, {}]],
+    },
+    draw: {
+      // the Haki wakes along the blade: a few short strokes and embers lifting from it
+      gry1charge: { dim: (e) => .24 * ramp(e.t, 0, GRY.gry1.wu * .8), over: (g, e, now) => gather(g, e, now, ramp(e.t, 0, GRY.gry1.wu), 1) },
+      gry2charge: { dim: (e) => .34 * ramp(e.t, 0, GRY.gry2.wu * .8), over: (g, e, now) => gather(g, e, now, ramp(e.t, 0, GRY.gry2.wu), 2) },
+      // Kamusari: a long flat wave of white-hot Haki with a red edge, black lightning growing from its two ends
+      gry1: {
+        dim(e) { return .26 * (1 - ramp(e.t, e.far + .2, e.far + .6)); },
+        flash(e) { return .08 * (1 - ramp(e.t, 0, .07)); },
+        over(g, e, now) {
+          const M = GRY.gry1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .24), f = floor(now / 70);
+          // embers left all along its road
+          for (let i = 0; i < 30; i++) { const d = e.d * rnd(i + 300), age = e.t - d / M.speed; if (age < 0) continue; const k = age / (.3 + .4 * rnd(i + 301)), off = (rnd(i + 302) - .5) * 110 * (1 + .4 * min(1, k)); ember(g, e.x + c * d - s * off, y + s * d + c * off - 24 * k, 4, k); }
+          if (die >= 1) return;
+          const R = (46 + 46 * out(ramp(e.t, 0, .12))) * (1 + die * .25), thin = 1 - die, at = (u, v) => [x + c * u - s * v, hy + s * u + c * v];
+          // a shallow bow: nearly straight across, its points swept back
+          const front = (v) => (1 - (v / R) ** 2) * R * .26, span = Array.from({ length: 25 }, (_, i) => (i / 12 - 1) * R);
+          const lens = (wide, back) => [...span.map((v) => at(front(v) - back * (1 - (v / R) ** 2), v)), ...span.slice().reverse().map((v) => at(front(v) - (back + wide) * (1 - (v / R) ** 2), v))];
+          const bolts = [];
+          for (const side of [-1, 1]) { bolts.push(...fork(at(front(R * .92 * side), R * .92 * side), at(-46 * thin - 8 * rnd(f + side), side * R * (1.12 + .12 * rnd(f * 3 + side))), 7 * thin, f * 17 + side)); bolts.push(...fork(at(front(R * .5 * side) - 12, R * .5 * side), at(-30 - 26 * rnd(f * 5 + side), side * R * (.55 + .2 * rnd(f + side * 3))), 5 * thin, f * 29 + side)); }
+          const was = g.globalAlpha; g.globalAlpha = was * (1 - die * die);
+          body(g, [{ red: lens(20 * thin, 0), white: lens(8 * thin, 3 * thin) }], bolts);
+          g.globalAlpha = was;
+        },
+      },
+      // the draw cut: one hair of a line, then it opens like an eye, and closes
+      gry2: {
+        dim(e) { const M = GRY.gry2; return .34 * (1 - ramp(e.t, M.open + .25, M.open + .6)); },
+        flash(e) { const d = e.t - GRY.gry2.open; return d >= 0 ? .08 * (1 - ramp(d, 0, .08)) : 0; },
+        over(g, e, now) {
+          const M = GRY.gry2, c = cos(e.a), s = sin(e.a), y = e.y - HIP, d = e.t - M.open, k = out(ramp(e.t, 0, .08)), len = (e.d + 90) * k, f = floor(now / 70), at = (u, v) => [e.x + c * u - s * v, y + s * u + c * v];
+          const open = d < 0 ? 0 : out(ramp(d, 0, .08)) * (1 - ramp(d, .18, .5)), fade = 1 - ramp(d, .45, .7), wide = 2 + 26 * open;
+          if (fade <= 0 || len < 20) return;
+          const lips = (w) => { const top = [], low = []; for (let i = 0; i <= 24; i++) { const t = i / 24, u = -30 + len * t, h = w * sin(PI * t) ** .8 / 2; top.push(at(u, -h)); low.push(at(u, h)); } return [...top, ...low.reverse()]; };
+          const bolts = [];
+          if (open > .1) for (let i = 0; i < 6; i++) { const t = .14 + .72 * i / 5, side = i % 2 ? 1 : -1, u = -30 + len * t; bolts.push(...fork(at(u, side * wide * .3), at(u + (rnd(i + f) - .5) * 44, side * (wide * .5 + (18 + 24 * rnd(i * 3 + f)) * open)), 6 * open, i * 13 + f * 7)); }
+          const was = g.globalAlpha; g.globalAlpha = was * fade;
+          body(g, [{ red: lips(wide + 5), ink: lips(wide * .66), white: lips(d < 0 ? 3 : wide * .14 + 2) }], bolts);
+          g.globalAlpha = was;
+          if (d >= 0) for (let i = 0; i < 26; i++) { const k2 = d / (.3 + .4 * rnd(i + 410)), t = rnd(i + 411), side = i % 2 ? 1 : -1, v = side * (8 + 60 * rnd(i + 412) * out(min(1, k2))), [px, py] = at(-30 + len * t, v); ember(g, px, py - 18 * k2, 4, k2); }
+        },
+      },
+    },
+  });
+
+  // the wind-up of both: short strokes of lightning along the drawn blade, embers lifting from it
+  function gather(g, e, now, u, kind) {
+    const q = e.q, c = cos(q.face), s = sin(q.face), h = [q.x - c * 4, q.y - HIP - s * 3], tip = [h[0] - c * 30, h[1] - s * 18 - (kind === 1 ? 6 : -4)], f = floor(now / 90);
+    body(g, [], Array.from({ length: 1 + floor(3 * u) }, (_, i) => { const k = .2 + .8 * rnd(i + kind * 7), from = [h[0] + (tip[0] - h[0]) * k, h[1] + (tip[1] - h[1]) * k], a = rnd(i * 7 + f * 3) * TAU, r = (10 + 22 * rnd(i + f)) * u; return fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], 5, i * 13 + f); }).flat());
+    for (let i = 0; i < 10; i++) { const k = (rnd(i + 60) + e.t * 1.3) % 1; if (u > .2) ember(g, h[0] + (tip[0] - h[0]) * rnd(i + 61) + (rnd(i + 62) - .5) * 24, h[1] - 28 * k, 4, k); }
+  }
 })();
