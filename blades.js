@@ -3047,38 +3047,65 @@
     function gild(f, w, n, thin = 1, t = 0, every = 0, tall = 0) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, .9, .4); if (every && i % every === 0) lick(X, Y, tall * (.6 + .4 * sin(i * 2.3 + t * 9)) * min(1, r / 6), r * .8, i * 1.3 - t * 11, thin); } }
     const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 34 }, (_, i) => f(a + (b - a) * i / 33)), max(2, round(w)), HOT); };
     const motes = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (ry * rnd(i + seed + 3) + v * d) + 90 * d * d, i % 3 ? '#b478ff' : '#f0dcff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
-    // the hound: dark red fur, black muzzles, purple tongues, spiked collars, standing in the same purple fire
-    const FUR = '#8a1c22', DEEP = '#57101a', LIT = '#a82c2a', NIGHT = '#120a14', TONGUE = '#9a62d8', IVORY = '#f4ecd0';
-    function head(g, X, Y, z, d, open, tilt) {
-      if (z < .12) return;
-      const c = cos(tilt), sn = sin(tilt), P = (f, u) => [X + d * (f * c + u * sn) * z, Y + (f * sn - u * c) * z];
-      const sh = (pts, col, ed = NIGHT) => poly(g, pts.map(([f, u]) => P(f, u)), col, ed);
-      const o = min(1.5, max(0, open));
-      // the far ear, then the shaggy ruff
-      sh([[-6, 18], [-4, 44], [10, 16]], NIGHT, null);
-      sh([[-34, 6], [-44, 16], [-30, 14], [-36, 28], [-20, 20], [-20, 34], [-6, 22], [8, 20], [4, -6], [-4, -26], [-14, -18], [-18, -34], [-26, -20], [-40, -26], [-34, -10], [-46, -6]], FUR);
-      sh([[-22, 16], [-18, 46], [-4, 18]], NIGHT, null); sh([[-18, 20], [-16, 36], [-9, 19]], DEEP, null);
-      // the open mouth, then the lower jaw with its purple lip
-      sh([[2, 2], [44, 6 + 8 * o], [36, -12 - 18 * o], [4, -12]], '#1a0610', null);
-      sh([[-4, -8], [10, -12 - 4 * o], [34, -14 - 18 * o], [40, -12 - 20 * o], [34, -22 - 19 * o], [10, -22 - 8 * o], [-10, -18]], DEEP);
-      stroke(g, [P(2, -10), P(20, -12 - 9 * o), P(36, -13 - 19 * o)], 2, TONGUE);
-      // the tongue, lolling over the lower teeth
-      sh([[6, -9], [22, -7 - 6 * o], [38, -8 - 12 * o], [46, -18 - 18 * o], [42, -27 - 22 * o], [35, -23 - 20 * o], [34, -14 - 14 * o], [18, -15 - 8 * o]], TONGUE);
-      stroke(g, [P(14, -11 - 4 * o), P(32, -12 - 11 * o), P(40, -21 - 18 * o)], 2, '#7a44b8');
-      for (const [f, h] of [[16, 6], [24, 8], [33, 11]]) sh([[f - 3, -13 - 18 * o * (f / 40)], [f, -13 - 18 * o * (f / 40) + h + 2 * o], [f + 3, -13 - 18 * o * (f / 40)]], IVORY, null);
-      // skull and upper muzzle
-      sh([[-20, 8], [-10, 18], [6, 19], [16, 12], [30, 14 + 6 * o], [46, 15 + 9 * o], [50, 8 + 9 * o], [44, 4 + 8 * o], [20, 0], [6, -3], [-8, -6], [-22, -4]], FUR);
-      sh([[18, 9], [32, 14 + 6 * o], [46, 15 + 9 * o], [50, 8 + 9 * o], [44, 4 + 8 * o], [24, 2]], NIGHT, null);
-      sh([[45, 16 + 9 * o], [52, 13 + 9 * o], [50, 8 + 9 * o], [44, 10 + 9 * o]], '#b06a6a', null);
-      stroke(g, [P(4, -2), P(24, 1 + 2 * o), P(45, 4 + 8 * o)], 2, TONGUE);
-      for (const [f, h] of [[14, 7], [22, 10], [30, 6], [40, 12]]) sh([[f - 3, 1 + 7 * o * (f / 46)], [f, 1 + 7 * o * (f / 46) - h - 1.5 * o], [f + 3, 2 + 7 * o * (f / 46)]], IVORY, null);
-      sh([[-14, 6], [-2, 12], [6, 6], [-4, 2]], LIT, null); sh([[-20, -2], [-6, 0], [-12, -12]], DEEP, null);
-      // the eye under a black brow
-      sh([[-1, 13], [13, 14], [16, 9], [6, 7]], '#5a2a80', null); sh([[5, 12], [12, 12], [10, 9]], '#ffd23a', null); sh([[8, 12], [10, 12], [9, 9]], NIGHT, null);
-      stroke(g, [P(-3, 16), P(16, 12)], 3, NIGHT);
-      // the spiked collar
-      sh([[-30, 14], [-22, 16], [-10, -24], [-19, -27]], '#1a1a24');
-      for (const [f, u] of [[-28, 9], [-25, -1], [-22, -11], [-19, -20]]) sh([[f, u + 4], [f - 13, u - 2], [f + 1, u - 4]], '#dfe4ee');
+    // the hound is one drawing: a single sprite with a single outline, painted on the character's own pixel grid (shown at 2x)
+    const SPR = {}, K = .66;
+    function hound(gape) {
+      const key = round(gape * 20); if (SPR[key]) return SPR[key];
+      const W = round(190 * K), H = round(160 * K), px = new Array(W * H).fill(null), put = (x, y, col, inside) => { x = round(x); y = round(y); if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return; if (inside && !px[y * W + x]) return; px[y * W + x] = col; };
+      const fill = (raw, col, inside) => { const pts = raw.map(([x, y]) => [x * K, y * K]), ys = pts.map((p) => p[1]); for (let y = floor(min(...ys)); y <= max(...ys); y++) { const xs = []; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length], v = y + .5; if ((y1 <= v) !== (y2 <= v)) xs.push(x1 + (x2 - x1) * (v - y1) / (y2 - y1)); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) for (let x = round(xs[i]); x < round(xs[i + 1]); x++) put(x, y, col, inside); } };
+      const disc = (ax, ay, ar, col, inside) => { const cx = ax * K, cy = ay * K, r = round(ar * K); for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) put(cx + x, cy + y, col, inside); };
+      const FUR = '#8a1c22', DEEP = '#5a1019', DARK = '#3a0a14', LIT = '#b22e2a', NIGHT = '#120a14', TONGUE = '#9a62d8', TDARK = '#6c3aa8', IVORY = '#f6efd8', GUM = '#2a0712';
+      const q = (a, c, b, k) => { const u = 1 - k; return [u * u * a[0] + 2 * u * k * c[0] + k * k * b[0], u * u * a[1] + 2 * u * k * c[1] + k * k * b[1]]; };
+      // ragged fur: small locks standing off a point, pointing the way the coat lies
+      const lock = (x, y, dx, dy, w, col, inside) => fill([[x - dy * w, y + dx * w], [x + dx * 7, y + dy * 7], [x + dy * w, y - dx * w]], col, inside);
+      // heads: [where, tilt, size]; necks run into them from one chest
+      const HEADS = [[88, 36, -.42, 1.18], [100, 122, .26, 1.14], [134, 76, -.02, 1.3]], ROOT = [56, 112];
+      const NECKS = [[ROOT, [46, 44], HEADS[0]], [[60, 122], [74, 140], HEADS[1]], [ROOT, [78, 62], HEADS[2]]];
+      // the one mass: chest and shoulders, then the three necks swelling out of it
+      fill([[20, 159], [18, 132], [24, 108], [36, 92], [56, 86], [78, 94], [92, 112], [90, 134], [96, 159]], FUR);
+      for (const [a, c, h] of NECKS) for (let i = 0; i <= 40; i++) { const k = i / 40, [x, y] = q(a, c, [h[0] - 8, h[1] + 2], k); disc(x, y, round(22 - 9 * k), FUR); }
+      // the mane along the outer edges
+      for (let i = 0; i < 26; i++) { const k = i / 25, [x, y] = q([18, 140], [14, 40], [74, 24], k), [x2, y2] = q([18, 140], [14, 40], [74, 24], min(1, k + .04)), L = hypot(x2 - x, y2 - y) || 1; let X = x, Y = y; const nx = (y2 - y) / L, ny = -(x2 - x) / L; for (let n = 0; n < 40 && !px[round(Y * K) * W + round(X * K)]; n++) { X -= nx; Y -= ny; } lock(X + nx * -2, Y + ny * -2, nx * .5 - .8, ny * .5 - .2, 4 + (i % 3), FUR); }
+      // light from above, shadow underneath, laid across the joins so the coat flows from chest to neck
+      for (const [a, c, h] of NECKS) for (let i = 2; i <= 36; i++) { const k = i / 40, [x, y] = q(a, c, [h[0] - 8, h[1] + 2], k), r = 22 - 9 * k; disc(x + 3, y + r * .55, round(r * .42), DEEP, true); }
+      for (const [a, c, h] of NECKS) for (let i = 4; i <= 34; i++) { const k = i / 40, [x, y] = q(a, c, [h[0] - 8, h[1] + 2], k), r = 22 - 9 * k; disc(x - 2, y - r * .5, round(r * .24), LIT, true); }
+      fill([[44, 104], [64, 100], [82, 116], [76, 140], [70, 130], [66, 150], [58, 134], [50, 146], [48, 126], [38, 132], [40, 116]], FUR, true);
+      fill([[50, 108], [66, 108], [72, 120], [64, 118], [62, 132], [56, 120], [48, 124]], LIT, true);
+      // coat: short strokes following the fur
+      for (let i = 0; i < 520; i++) { const x = 16 + rnd(i) * 110, y = 30 + rnd(i + 700) * 128; if (!px[round(y * K) * W + round(x * K)]) continue; const col = i % 3 ? DEEP : LIT, dx = -.6 - .3 * rnd(i + 3), dy = .7; for (let n = 0; n < 3 + (i % 3); n++) put(x * K + dx * n, y * K + dy * n, col, true); }
+      // the heads, the far ones first
+      HEADS.forEach(([hx, hy, tilt, s]) => {
+        const T = (x, y) => [hx + (x * cos(tilt) - y * sin(tilt)) * s, hy + (x * sin(tilt) + y * cos(tilt)) * s], P = (pts, col, inside) => fill(pts.map(([x, y]) => T(x, y)), col, inside);
+        const J = (x, y) => [-4 + (x * cos(gape) - y * sin(gape)), 3 + (x * sin(gape) + y * cos(gape))];
+        // shade this head throws on what is behind it
+        P([[-20, -6], [-2, 16], [24, 26], [10, 30], [-14, 18]], DARK, true);
+        // collar round the neck, spikes and all
+        P([[-19, -13], [-11, -14], [-7, 17], [-15, 19]], NIGHT); P([[-18, -12], [-15, -12], [-11, 17], [-14, 18]], '#343042');
+        for (const [x, y] of [[-16, -9], [-15, -1], [-13, 7], [-12, 14]]) P([[x, y - 3], [x - 10, y + 1], [x, y + 3]], '#e4e8f2');
+        // ears
+        P([[-9, -9], [-17, -27], [1, -12]], NIGHT); P([[-8, -12], [-13, -22], [-3, -13]], DEEP); P([[0, -11], [1, -24], [9, -9]], DARK);
+        // mouth, lower jaw, lower teeth, tongue
+        P([[-4, 1], [30, -1], J(33, 3), J(0, 0)], GUM);
+        P([J(-6, -2), J(10, 1), J(30, 2), J(34, 5), J(28, 10), J(6, 11), J(-10, 5)], FUR); P([J(12, 1), J(30, 2), J(34, 5), J(28, 7), J(16, 5)], NIGHT); P([J(-4, 7), J(8, 9), J(24, 9), J(6, 12), J(-8, 6)], DEEP);
+        for (const [x, h] of [[13, 4], [19, 4], [30, 7]]) P([J(x - 2, 2), J(x, 2 - h), J(x + 2, 2)], IVORY);
+        P([J(2, 0), J(18, -3), J(30, -1), J(39, 6), J(38, 13), J(33, 12), J(29, 4), J(14, 2)], TONGUE); P([J(8, 0), J(28, 0), J(35, 8), J(33, 9), J(26, 2)], TDARK);
+        // skull, brow, muzzle
+        P([[-15, -7], [-7, -13], [4, -13], [10, -8], [22, -8], [33, -7], [36, -2], [28, 1], [8, 2], [1, 7], [-9, 10], [-17, 2]], FUR);
+        P([[-12, -8], [-5, -11], [3, -11], [8, -7], [-2, -6]], LIT); P([[-16, 2], [-4, 3], [2, 6], [-9, 10]], DEEP);
+        for (const [x, y] of [[-12, 8], [-7, 9], [-2, 7]]) P([[x - 3, y - 2], [x - 4, y + 7], [x + 3, y - 1]], FUR);
+        P([[11, -8], [22, -8], [33, -7], [36, -2], [28, 1], [12, 1], [16, -3]], NIGHT); P([[31, -8], [36, -6], [37, -2], [32, -3]], '#b86a70');
+        P([[11, -7], [28, -6], [28, -5], [12, -5]], '#4a2232');
+        // upper teeth
+        for (const [x, h] of [[9, 5], [15, 4], [20, 3], [28, 8]]) P([[x - 2.2, 0], [x, h + 1], [x + 2.2, 0]], IVORY);
+        // eye under a heavy brow
+        P([[-1, -7], [9, -6], [7, -2], [1, -3]], '#4a2268'); P([[2, -6], [8, -5], [6, -3], [3, -3]], '#ffd23a'); { const [ex, ey] = T(5, -4); put(ex * K, ey * K, NIGHT); put(ex * K, ey * K - 1, NIGHT); }
+        P([[-4, -10], [10, -7], [10, -5], [-3, -7]], NIGHT);
+      });
+      // one outline, round the whole animal
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const o = cv.getContext('2d');
+      const at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[y * W + x];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const col = px[y * W + x] || (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) ? NIGHT : null); if (col) { o.fillStyle = col; o.fillRect(x, y, 1, 1); } }
+      return (SPR[key] = cv);
     }
     // where the three mouths are: one straight ahead, one to either side and a little behind it
     const mouths = (x, y, a, d) => [-1, 1, 0].map((k) => { const M = MOVE.cerb2, u = k ? max(30, d - M.back) : d; return [x + cos(a) * u - sin(a) * k * M.side, y + sin(a) * u + cos(a) * k * M.side, k]; });
@@ -3140,52 +3167,37 @@
             for (const q of cuts) { line(g, q.f, .05, .95, (3 + q.i) * (1 - q.die)); motes(g, ...q.tip, q.d - .05, 30, 900 + q.i * 50, 20, 40); }
           },
         },
-        // the whole hound leaps out of the blade on a wave of purple fire: one body, three heads, three mouths that shut together
+        // the hound leaps out of the blade on a wave of purple fire, rising out of it, and its three mouths shut together
         cerb2: {
           dim: (e) => .66 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .9, 1.3)),
           over(g, e, now) {
             const M = MOVE.cerb2, c = cos(e.a), sn = sin(e.a), side = c < -.01 ? -1 : 1, die = ramp(e.t, .78, 1.25); if (die >= 1) return;
-            const thin = 1 - die, go = out(ramp(e.t, 0, M.bite * .85)), d = e.t - M.bite, snap = ramp(e.t, M.bite - .06, M.bite), open = 1.35 - 1.2 * snap + .9 * ramp(e.t, M.bite + .2, M.bite + .4);
-            const x0 = e.x + c * 16, y0 = e.y + sn * 16, lunge = max(20, e.d - 26);
-            // where the chest of the beast is, and the ground under it
-            const X = x0 + (e.x + c * lunge - x0) * go, G = y0 + (e.y + sn * lunge - y0) * go + 18, z = (.45 + .55 * go + (d >= 0 ? .08 * (1 - ramp(d, 0, .2)) : 0)) * (1 - die * .35);
-            const Y = G - (58 + sin(e.t * 15) * 3 * (1 - snap)) * z, P = (x, y) => [X + side * x * z, Y + y * z];
-            const sh = (pts, col, ed = NIGHT) => poly(g, pts.map(([x, y]) => P(x, y)), col, ed);
+            const thin = 1 - die, go = out(ramp(e.t, 0, M.bite * .85)), d = e.t - M.bite, snap = ramp(e.t, M.bite - .06, M.bite);
+            const gape = .6 - .52 * snap + .57 * ramp(e.t, M.bite + .2, M.bite + .4), x0 = e.x + c * 16, y0 = e.y + sn * 16, lunge = max(20, e.d - 8);
+            const X = x0 + (e.x + c * lunge - x0) * go, G = y0 + (e.y + sn * lunge - y0) * go + 18;
+            // a point of the drawing (in its own 190 x 160 sheet) out in the world
+            const P = (x, y) => [X + side * (x - 118) * 1.32, G + (y - 156) * 1.32];
             if (e.t < .07) { g.globalAlpha = .82; E.burst(g, x0, y0 - HIP, INK, '#7c3ce8', e.cam[0], e.cam[1], 223); g.globalAlpha = 1; }
-            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, Y - 20, INK, '#d8a8ff', e.cam[0], e.cam[1], 225); g.globalAlpha = 1; }
-            const box = () => E.field(e.cam, min(x0, X) - 210, min(y0, Y) - 230, max(x0, X) + 210, max(y0, Y) + 160, now / 1000);
-            // behind it: the fire that carries it along the ground, and the great curl rising over its heads
+            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, G - 80, INK, '#d8a8ff', e.cam[0], e.cam[1], 225); g.globalAlpha = 1; }
+            const box = () => E.field(e.cam, min(x0, X) - 230, min(y0, G) - 300, max(x0, X) + 230, max(y0, G) + 90, now / 1000);
+            // behind it: the fire that carries it along the ground, and the great curl rising round its heads
             if (box()) {
               gild((k) => [x0 + (X - x0) * k, y0 + 6 + (G - y0 - 6) * k + sin(k * 9 - e.t * 12) * 5], (k) => (6 + 12 * k) * thin, 60, 1, e.t, 4, 46);
-              gild((k) => { const a = 2.2 + k * 5.02, R = 92 + 14 * sin(k * 9 - e.t * 10) * sin(PI * k); return [X + cos(a) * R * z * 1.12, min(G + 2, Y - 6 * z + sin(a) * R * z)]; }, (k) => (8 + 8 * sin(PI * k)) * go * thin, 130, 1, e.t, 6, 40 * z);
-              E.blob(X, Y, 56 * z * thin + 2, 52 * z * thin + 2, .72, 1.3);
+              gild((k) => { const a = 2.2 + k * 5.02, R = 100 + 12 * sin(k * 9 - e.t * 10) * sin(PI * k); return [X - side * 6 + cos(a) * R * 1.6 * go, min(G + 2, G - 104 * go + sin(a) * R * 1.3 * go)]; }, (k) => (8 + 8 * sin(PI * k)) * go * thin, 130, 1, e.t, 6, 40);
+              E.blob(X, G - 60 * go, 60 * go * thin + 2, 60 * go * thin + 2, .72, 1.3);
               E.paint(g, FLAME);
             }
-            if (die < .66) {
-              // hind quarters and tail
-              sh([[-30, 0], [-58, 10], [-74, -6], [-92, -26], [-80, 0], [-66, 24], [-62, 56], [-42, 58], [-40, 30], [-20, 26]], DEEP);
-              // the chest: one shaggy mass
-              sh([[-30, -26], [-12, -34], [16, -32], [34, -18], [42, 4], [34, 16], [38, 24], [24, 26], [22, 36], [8, 30], [2, 40], [-10, 30], [-24, 38], [-26, 24], [-40, 24], [-34, 12], [-46, 2], [-38, -8]], FUR);
-              sh([[-6, -12], [12, -8], [18, 8], [8, 6], [12, 20], [0, 12], [-4, 24], [-10, 6]], LIT, null);
-              sh([[-34, -6], [-22, 8], [-30, 10], [-18, 20], [-34, 18]], DEEP, null);
-              // fore legs and paws
-              for (const [x, col] of [[-22, DEEP], [20, FUR]]) {
-                sh([[x - 12, 14], [x + 10, 16], [x + 7, 34], [x + 9, 50], [x + 16, 54], [x + 16, 60], [x - 10, 60], [x - 8, 40]], col);
-                for (const k of [-4, 4, 12]) sh([[x + k - 2, 58], [x + k + 4, 58], [x + k + 4, 63]], IVORY, null);
-              }
-            }
-            // three necks, then the heads: one looking back, one forward, one reared up in the middle
-            const heads = [[-52, -34, -1, .16, .9], [6, -76, 1, .5, 1], [54, -30, 1, -.08, 1.04]];
-            if (die < .66) for (const [hx, hy, f] of heads) { sh([[hx - 26 * f, hy - 4], [hx - 4 * f, hy - 12], [hx + 8 * f, hy + 12], [f < 0 ? -2 : 12, -8], [f < 0 ? -34 : -18, -4], [hx - 24 * f, hy + 12]], FUR); }
-            for (const [hx, hy, f, tilt, s] of heads) { if (die >= .7) break; const jit = sin(e.t * 17 + hx) * 2 * (1 - snap), [a, b] = P(hx, hy); head(g, a, b + jit, s * z * 1.12, f * side, open, tilt); }
-            // in front: fire curling up round its legs, and the flames it goes out in
+            // the one drawing, coming up out of the flames
+            const img = hound(gape), rows = max(1, round(img.height * min(1, go * 1.15))), jit = d < 0 ? round(sin(e.t * 40)) * 2 : 0;
+            g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = thin; g.translate(round(X / 2) * 2 + jit, round(G / 2) * 2); g.scale(side, 1); g.drawImage(img, 0, 0, img.width, rows, -round(118 * 1.32 / 2) * 2, 4 - rows * 2, img.width * 2, rows * 2); g.restore();
+            // in front: fire curling round the chest, and the flames it goes out in
             if (box()) {
-              gild((k) => [X - 92 * z + 184 * z * k, G + 4 + sin(k * 11 - e.t * 13) * 4], (k) => (3 + 8 * sin(PI * k)) * go * (1 - die * .6), 44, 1, e.t, 4, 30 + 60 * die);
-                            E.paint(g, FLAME);
+              gild((k) => [P(6 + 108 * k, 156)[0], G + 4 + sin(k * 11 - e.t * 13) * 4], (k) => (5 + 9 * sin(PI * k)) * go * (1 - die * .6), 44, 1, e.t, 4, 30 + 70 * die);
+              E.paint(g, FLAME);
             }
             if (d >= 0) {
-              for (const [hx, hy, f] of heads) if (d < .24) SWORDS.pix.star(g, ...P(hx + 46 * f, hy), 22 * (1 - d * 4), '#ffffff', .3, INK);
-              motes(g, X, Y - 20 * z, d, 130, 940, 90, 60);
+              for (const [x, y] of [[134, 38], [180, 76], [140, 122]]) if (d < .24) SWORDS.pix.star(g, ...P(x, y), 22 * (1 - d * 4), '#ffffff', .3, INK);
+              motes(g, X, G - 80, d, 80, 940, 190, 130);
             }
           },
         },
