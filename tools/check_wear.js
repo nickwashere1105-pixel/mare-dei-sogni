@@ -8,6 +8,7 @@ let film = null; const mk = () => ({ width: 0, height: 0, style: {}, getContext(
 global.ImageData = class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } };
 global.document = { createElement: mk }; global.window = global; global.addEventListener = () => {};
 for (const [f, k] of [['data', 'CC'], ['combat-data', 'COMBAT'], ['anims', 'ANIMS'], ['wear', 'WEAR'], ['sprite', 'PX'], ['wear-art', 'WEARART'], ['items', 'ITEMS'], ['materials', 'MATERIALS'], ['treasure-data', null], ['neko', 'NEKO'], ['leopard', 'HYB'], ['quake', 'QUAKE'], ['seiryu', 'SEIRYU'], ['dragon', 'DRAGON']]) { require(at(f + '.js')); if (k && !global[k]) global[k] = global.window[k]; }
+for (const f of ['wear-hats']) require(at(f + '.js'));
 const DB = ITEMS.DB, L = WEAR.LOOKS, SL = ITEMS.SLOTS; let bad = 0, n = 0; const ok = (v, m) => { n++; if (!v) { bad++; if (bad < 40) console.log('  ✗ ' + m); } };
 const KIND = { weapon: () => 'weapon', armor: (d) => d.part, accessory: () => 'acc' }, all = Object.values(DB).filter((d) => KIND[d.cat] && d.id !== 'unarmed');
 
@@ -34,7 +35,7 @@ const pics = {}; for (const d of all) {
 
 // ---------- the bodies of Neko, Gura and Seiryu ----------
 // claws and fists: the human forms while they move (NEKO.draw). leopard, dragon: the hybrids, with painters of their own: clothes tear, but nothing that is worn disappears. Weapons wait on the back and at the hip, or are in the hand; the iron of a boxer is on the fists of Gura and Seiryu, at the belt of the others (game.js)
-require(at('chunk.js')); global.CHUNK = global.window.CHUNK; // the big pixels: the leopard is painted on them. Loaded only here, so the ordinary drawing above is measured as before
+require(at('chunk.js')); global.CHUNK = global.window.CHUNK; delete require.cache[require.resolve(at('wear-hats.js'))]; require(at('wear-hats.js')); // the clothes files again, now with big pixels to paint on // the big pixels: the leopard is painted on them. Loaded only here, so the ordinary drawing above is measured as before
 const FORMS = { claws: [NEKO, {}], fists: [NEKO, { fist: 1 }], leopard: [HYB, { k: 1 }], dragon: [DRAGON, { part: DRAGON.PART(1) }] };
 const body = (form, row, dir, kind, held, more, mode = 'alert', t = 0) => { film = null; const [F, x] = FORMS[form], st = { S: 1, t, a: 0, fer: 0, acc: 0 }, bare = kind === 'unarmed' || kind === 'knuckles', s = who(row, held && !bare ? kind : 'unarmed', { ...more, ...(F === NEKO ? {} : { form: 'hybrid', hung: true }), stow: held || bare ? null : kind, iron: form === 'fists' && kind === 'knuckles' }); F.draw(mk().getContext('2d'), { x: 0, y: 0, z: 0, vx: 0, vy: 0 }, F.stance(mode, t, st), PX.parts(s, { dir, pose: 'idle', t: 0 }, 0), { dir, a: [Math.PI / 2, 0, -Math.PI / 2, Math.PI][dir], S: 1, lv: 0, now: 1000, weapon: held && !bare, ...x }); return new Uint32Array(film.data.slice().buffer); };
 for (const form in FORMS) { const few = {}, shot = (row, kind = 'unarmed', held = false) => [0, 1, 2, 3].map((d) => body(form, row, d, kind, held)), P0 = shot(base), all2 = {};

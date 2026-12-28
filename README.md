@@ -142,6 +142,8 @@ Chests of six kinds, keys, maps, papers, glass animals, puzzles, hidden places, 
 ## Equipment you can see
 Everything that can be put on or held is seen on the pirate: in the world, in every form, in the menus and on the screens of the friends. An outfit is a **row of eight item ids** (`main, off, third, head, body, legs, acc1, acc2`) and nothing else: clothes only ever come from that row, so what you see is always what is equipped.
 
+**Famous pieces** (`wear-hats.js`): hats, bands, masks, horns and two pairs of shades of well-known pirates and Marines. One small drawing per view serves the world, the menus and the forms. They are found in the Clothing Chest beside the weapon chest on Dawn Island (every item with `wardrobe: true`); where they are found in the adventure is not decided yet. `PEER_DIR=… node tools/test_clothes.js` puts each on and off with a friend watching
+
 **One list for everything: `wear.js` (`WEAR`)**
 - `LOOKS[id]`: one line for each item, with its slot, its cut, its colours, how long the sleeves and tails are, where an accessory sits (`at`: neck, chest, shoulder, ear, hip, hand, eyes, mouth, gloves) and how a weapon is carried when it is not in the hand. A colour of `null` is the colour the pirate chose in the creator. `OWNHAT` is what somebody has on the head from the day they were made: it shows when the head slot is empty
 - `of(look)` puts an outfit together once and keeps it: every slot by itself, so a change in one never touches another. Two accessories that belong to the same place share it (short and long cord, one hip and the other, one hand and the other). `LAYERS` is the order from back to front
