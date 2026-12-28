@@ -1844,6 +1844,30 @@
       return { k: 'demonsmash', ...S, d, t: 0, dur: .72 };
     },
   };
+  // where Wyper's shell goes off: on the first enemy far enough out along the line, or at the end of its flight
+  function burstAt(W, x, y, a) {
+    const M = BAZ.burstshell, c = cos(a), s = sin(a); let d = reach(W, x, y, a, M.far);
+    for (const e of W.targets()) { const dx = e.x - x, dy = e.y - y, along = dx * c + dy * s; if (along < M.near || along >= d || abs(dy * c - dx * s) > M.half + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; d = along; }
+    return d;
+  }
+  const BAZ = {
+    burstshell: {
+      name: 'Burn Shell', m: 3.1, wu: .5, act: .18, rec: .55, stam: 36, stag: 140, knock: 300, cd: 10, far: 230, near: 80, half: 20, radius: 64, fly: .13, tone: [90, 700],
+      tick(p, mv, dt, W) {
+        const M = BAZ.burstshell; if (p.t < mv.wu) return;
+        if (mv.d === undefined) mv.d = burstAt(W, p.x, p.y, p.face);
+        if (p.t < mv.wu + M.fly || mv.burst) return; mv.burst = 1;
+        const x = p.x + cos(p.face) * mv.d, y = p.y + sin(p.face) * mv.d; let n = 0;
+        for (const e of W.targets()) { if (hypot(e.x - x, e.y - y) > M.radius + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x) || p.face); n++; }
+        if (n) W.freeze(.12); W.shake(n ? 13 : 9);
+      },
+      see(W, q, S) {
+        const M = BAZ.burstshell, d = burstAt(W, q.x, q.y, S.a);
+        loud(W, S.near, () => { W.noise(.1, .5, 2600); W.tone(150, .2, 'square', .2, -100); W.later(M.fly, () => { W.noise(.6, .55, 600); W.tone(50, .65, 'sawtooth', .24, -22); }); });
+        return { k: 'burstshell', ...S, d, t: 0, dur: .7 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1901,6 +1925,8 @@
   CASTS.whirlballs.bare = true;
   CASTS.demonsmash = [[0, {}], [.7, JAB(-6, -100, -6, -6)], [1, JAB(-7, -122, -8, -8)], [1.35, JAB(13, 32, 8, 11)], [2.4, JAB(11, 30, 6, 9)], [3, {}]];
   CASTS.demonsmash.bare = true;
+  CASTS.burstshell = [[0, {}], [.4, JAB(5, 0, 5, -1)], [1, JAB(5, 0, 5, -2)], [1.2, JAB(-5, -14, -2, -10)], [2.4, JAB(2, -6, 3, -5)], [3, {}]];
+  CASTS.burstshell.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2731,5 +2757,32 @@
       const q = e.q; g.save(); g.beginPath(); g.rect(e.cam[0] - 40, e.cam[1] - 40, 720, 440); g.ellipse(q.x, q.y - 17, 15, 24, 0, 0, TAU); g.clip('evenodd'); smash2(g, e, e.cam); g.restore();
     },
   };
-  SWORDS.add({ by: { gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA }, casts: CASTS, draw: DRAW });
+  DRAW.burstshellcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BAZ.burstshell.wu); if (!casting(q, 'burstshell') || u < .35) return;
+      const [x, y] = muzzle(q, 'burstshell', q.face), r = 2 + 7 * u * (.8 + .2 * sin(e.t * 40));
+      around(g, q, e.cam, () => { if (field(e.cam, x - 24, y - 24, x + 24, y + 24, e.t)) { blob(x, y, r, r, 1.15, .7); paint(g, DEMONFIRE); } });
+    },
+  };
+  // the shell and its burning tail run out in one stroke and swell into the burst where it lands
+  DRAW.burstshell = {
+    over(g, e) {
+      const M = BAZ.burstshell, [mx, my] = muzzle(e.q, 'burstshell', e.a), ex = e.x + cos(e.a) * e.d, ey = e.y - HIP + sin(e.a) * e.d, gone = ramp(e.t, .32, e.dur); if (gone >= .98) return;
+      const go = ramp(e.t, 0, M.fly), from = ramp(e.t, M.fly, .42), L = hypot(ex - mx, ey - my), a = atan2(ey - my, ex - mx), t = e.t - M.fly;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, ex) - 120, min(my, ey) - 120, max(mx, ex) + 120, max(my, ey) + 120, e.t)) return;
+        // the tail is drawn up into the burst
+        for (let u = from; u <= go; u += 2.5 / max(20, L)) { const k = (u - from) / max(.05, go - from), r = max(1.6, (2 + 9 * k * k) * (1 - .6 * from)); blob(mx + cos(a) * L * u, my + sin(a) * L * u, r, r, .4 + .8 * k, .65); }
+        if (t < 0) { blob(mx + cos(a) * L * go, my + sin(a) * L * go, 12, 11, 1.25, 1); }
+        else {
+          const r = 42 * out(ramp(t, 0, .1)) * (1 - .75 * gone) + 2, spike = out(ramp(t, 0, .12)) * (1 - gone);
+          blob(ex, ey, r, r * .9, 1.3 * (1 - .35 * gone), 1);
+          if (spike > .05) for (let i = 0; i < 13; i++) streak(ex, ey, i / 13 * TAU + .2, 0, (66 + (i % 3) * 14) * spike * (1 + .25 * gone), 13 * spike, 1);
+        }
+        paint(g, DEMONFIRE);
+      });
+      if (!e.calm && t >= 0 && t < .06) { g.fillStyle = `rgba(255,224,150,${.18 * (1 - t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+  SWORDS.add({ by: { burnbazooka: ['burstshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ }, casts: CASTS, draw: DRAW });
 })();
