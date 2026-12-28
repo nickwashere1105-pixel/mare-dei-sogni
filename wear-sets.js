@@ -472,6 +472,43 @@
   L.sengoku_tie = { id: 'sengoku_tie', slot: 'acc', at: 'collar', side: 'o', kind: 'stie', z: 2, deco: 'sengoku_tie', c: SG_TIE, d: SG_TIE2, pic: ['.a.', 'aaa', 'bbb', '.b.'], ink: { a: SG_TIE, b: SG_TIE2 } };
   if (window.WEARART) WEARART.HAT.sengokuspecs = (k) => { const s = k.hw / 8; specs((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
+  // ================= Charlotte Linlin, Big Mom =================
+  const BM_COAT = '#f6dcec', BM_COATD = '#c8a0c0', BM_COATL = '#fff4fc', BM_LINE = '#b84880', BM_GOLD = '#f4cc48', BM_GOLDD = '#b8881c', BM_PINK = '#e4649c', BM_PINKD = '#ac3c70', BM_DOT = '#781c48', BM_HAT = '#a82464', BM_HATD = '#6c123e', BM_HATL = '#d0447c', BM_PANT = '#eee2ee', BM_SKULL = '#f8f4ec';
+  const BMCOAT = [BM_COAT, BM_COATD, BM_COATL, BM_LINE, BM_GOLD, BM_GOLDD];
+  const bmCollar = (k) => { const y = k.ty; if (k.side) { for (let j = -2; j <= 0; j++) k.put(k.cx - 4, y + j, BM_COATL); return; }
+    if (k.back) { k.box(k.cx - 5, y - 1, 10, 2, BM_COAT); for (let x = k.cx - 5; x < k.cx + 5; x++) k.put(x, y - 1, BM_GOLD); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(5), y - 3, BM_GOLD); k.put(x(4), y - 2, BM_GOLD); k.put(x(5), y - 2, BM_COATL); k.put(x(4), y - 1, BM_COATL); k.put(x(5), y - 1, BM_COAT); k.put(x(3), y - 1, BM_GOLDD); } };
+  D.bigmom_coat = {
+    rear(k) { if (!k.back) long(k, BMCOAT); },
+    body(k) { if (k.back) { long(k, BMCOAT); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? BM_PINKD : BM_PINK) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over(k) { shoulders(k); bmCollar(k); },
+  };
+  // the dotted pink blouse, its frill flaring over the hips
+  D.bigmom_blouse = { body(k) { if (k.back && k.B.cut === 'cape') return; const dot = (x, y) => (x * 2 + y * 3 + 60) % 7 === 0 || (x * 2 + y * 3 + 60) % 7 === 1 && y % 2 === 0;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, dot(x, r) ? BM_DOT : x >= i + w - 1 ? BM_PINKD : BM_PINK); } }
+    const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = -1; x <= w; x++) { k.put(i + x, k.hipJ, x % 2 ? BM_PINK : BM_PINKD); if (x % 2 === 0) k.put(i + x, k.hipJ + 1, BM_PINK); } } };
+  // the great captain's hat, curled up at the sides, a skull and crossed bandages on the front
+  const bmhat = (put, hx, hy, side, back) => {
+    for (let y = -5; y <= 1; y++) { const a = y === -5 ? 2 : y === -4 ? 1 : 0; for (let x = a; x <= 7 - a; x++) put(hx + x, hy + y, x === a ? BM_HATL : x >= 6 - a ? BM_HATD : BM_HAT); }
+    for (let x = -3; x <= 10; x++) { put(hx + x, hy + 1, BM_HAT); put(hx + x, hy + 2, x < -1 || x > 8 ? BM_HATD : BM_GOLD); }
+    for (const [x, y] of [[-4, 1], [-5, 0], [-5, -1], [-4, -2], [11, 1], [12, 0], [12, -1], [11, -2]]) put(hx + x, hy + y, BM_GOLD);
+    for (const [x, y] of [[-4, 0], [-4, -1], [-3, 0], [11, 0], [11, -1], [10, 0]]) put(hx + x, hy + y, BM_HAT);
+    for (let x = 0; x <= 7; x++) put(hx + x, hy + 3, '#7c4cac');
+    if (back) return;
+    const o = side ? 3 : 2;
+    for (let x = 0; x < 4; x++) { put(hx + o + x, hy - 3, BM_SKULL); put(hx + o + x, hy - 2, x === 1 || x === 2 ? BM_SKULL : BM_GOLDD); } put(hx + o + 1, hy - 1, BM_SKULL); put(hx + o + 2, hy - 1, BM_SKULL);
+    for (const x of [-2, -1, 4, 5]) put(hx + o + x, hy - (x === -2 || x === 5 ? 1 : 0), '#e8d8b0');
+  };
+  if (window.CHUNK) CHUNK.HATS.bigmomhat = ({ hx, hy, side, back }) => bmhat(CHUNK.brush.put, hx, hy, side, back);
+
+  L.bigmom_hat = { id: 'bigmom_hat', slot: 'head', cut: 'bigmomhat', c: BM_HAT, flat: 1 };
+  L.bigmom_coat = { id: 'bigmom_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: BM_COAT, sleeve: 0, under: '#d89c6c', trim: BM_GOLD, button: BM_LINE, deco: 'bigmom_coat' };
+  L.bigmom_blouse = { id: 'bigmom_blouse', slot: 'body', cut: 'vest', c: BM_PINK, sleeve: 99, arm: BM_PINK, cuff: BM_PINKD, deco: 'bigmom_blouse' };
+  L.bigmom_trousers = { id: 'bigmom_trousers', slot: 'legs', pants: BM_PANT, hem: 1, seam: BM_COATD, boot: '#d8488c', top: .95, sole: '#8c2058' };
+  L.bigmom_sash = { id: 'bigmom_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'sash', wide: 1, c: '#f0a030', d: '#b86810', pic: ['aaaaa', 'bbbbb', '...ab'], ink: { a: '#f0a030', b: '#b86810' } };
+  if (window.WEARART) WEARART.HAT.bigmomhat = (k) => { const s = k.hw / 8; bmhat((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -649,5 +686,20 @@
     sengoku_shirt: ['.aa...aa.', 'aaaa.aaaa', 'aaaa.aaaa', 'aaaaaaaaa', '..aaaaa..', '..baaab..', '..bbabb..', '..abbba..', '.........'],
     sengoku_shorts: ['.aaaaaaa.', '.abaabaa.', '.aaaaaaa.', '.baa.aab.', '.aab.baa.', '.ba...ab.', '.........', '.........', '.........'],
     sengoku_tie: ['...aaa...', '...aaa...', '....a....', '...aaa...', '...cbc...', '..bcbcb..', '..cbbbc..', '...bbb...', '....b....'],
+  });
+
+  const bigmom = [
+    { id: 'bigmom_hat', name: 'Big Mom’s Captain Hat', cat: 'armor', part: 'head', def: 6, weight: 1.5, poise: 3, desc: 'A great rose captain’s hat with a skull on the front.', sprite: { acc: 'bigmomhat' }, icon: ['bigmom_hat', { a: '#a82464', b: '#f4cc48', c: '#f8f4ec' }] },
+    { id: 'bigmom_coat', name: 'Big Mom’s Captain Coat', cat: 'accessory', def: 18, weight: 7, poise: 8, desc: 'A pale pink captain’s coat with gold on the shoulders, worn like a throne.', sprite: { clothes: 'coat', clothHex: '#f6dcec', trimHex: '#f4cc48' }, icon: ['coat', { c: '#f6dcec', d: '#c8a0c0', w: '#b84880', g: '#f4cc48' }] },
+    { id: 'bigmom_blouse', name: 'Big Mom’s Dotted Blouse', cat: 'armor', part: 'body', def: 7, weight: 2, poise: 4, desc: 'A pink blouse with dark dots and a frill over the hips.', sprite: { clothes: 'jacket', clothHex: '#e4649c' }, icon: ['bigmom_blouse', { a: '#e4649c', b: '#781c48' }] },
+    { id: 'bigmom_trousers', name: 'Big Mom’s Pale Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 2, desc: 'Pale loose trousers and pink shoes.', sprite: { pantsHex: '#eee2ee' }, icon: ['bigmom_trousers', { a: '#eee2ee', b: '#c8a0c0', c: '#d8488c' }] },
+    { id: 'bigmom_sash', name: 'Big Mom’s Orange Sash', cat: 'accessory', weight: .3, desc: 'A broad orange sash, tied after a very large meal.', icon: ['bigmom_sash', { a: '#f0a030', b: '#b86810' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(bigmom.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Big Mom', ...d })));
+  Object.assign(PX.ICONS, {
+    bigmom_hat: ['...aaa...', '..aaaaa..', 'b.accca.b', 'baacacaab', 'baaacaaab', '.aaaaaaa.', '.bbbbbbb.', '.........', '.........'],
+    bigmom_blouse: ['.aa...aa.', 'aaaa.aaaa', 'aabaaabaa', 'aaaabaaaa', '..abaaa..', '..aaaba..', '.abaaaaa.', '.a.a.a.a.', '.........'],
+    bigmom_trousers: ['.bbbbbbb.', '.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.aa...aa.', 'ccc...ccc', '.........'],
+    bigmom_sash: ['.........', 'aaaaaaaaa', 'bbbbbbbbb', 'aaaaaaaaa', '.....aa..', '.....ab..', '......a..', '.........', '.........'],
   });
 })();
