@@ -121,6 +121,7 @@
     kingsword: { art: 'katana', carry: 'hip', len: 22, comb: 1, blade: '#e4e8f4', edge: '#ffffff', hilt: '#b84a14', wrap: '#ffa040', guard: '#f0c040', saya: '#e8741c', band: '#c02020' },
     smoothiesword: { art: 'great', carry: 'back', len: 28, wide: 3, claymore: 1, blade: '#dce4f0', hi: '#ffffff', spine: '#8a96b0', guard: '#e8b840', hilt: '#3a1430', wrap: '#9a2a60', end: 'point' },
     bamboo: { art: 'great', carry: 'back', len: 28, wide: 2, bastard: 1, blade: '#d4dce8', hi: '#ffffff', spine: '#8a96a8', guard: '#c8ccd8', hilt: '#5a8a3a', wrap: '#2a4a1c', end: 'point' },
+    haraldsword: { art: 'great', carry: 'back', len: 30, wide: 4, viking: 1, blade: '#c6ced8', hi: '#ffffff', spine: '#5a6478', guard: '#b08a3a', hilt: '#4a2a1a', wrap: '#8a5a30', end: 'point' },
     sotomuso: { art: 'katana', carry: 'hip', len: 20, blade: '#dfe8ee', edge: '#ffffff', hilt: '#1a5a4a', wrap: '#e8e0c8', guard: '#c8a040', saya: '#14483c', band: '#e8e0c8' },
     shirauo: { art: 'katana', carry: 'hip', len: 28, long: true, grip: 5, fish: true, fin: '#6a9ad0', blade: '#e4edf4', edge: '#ffffff', hilt: '#5a3a7a', wrap: '#b8c8e0', guard: '#ffffff', saya: '#d8d4e4', band: '#5a3a7a' },
     funkfreed: { art: 'cutlass', carry: 'hip', len: 22, long: true, bend: .7, tusks: true, blade: '#d4dae2', spine: '#8c96a2', hilt: '#8f959e', guard: '#a8aeb6', saya: '#7c828c', band: '#f4ecd0' },

@@ -3138,6 +3138,9 @@
     });
   }
 
+  // ================= King Harald's broadsword =================
+  ITEMS.add([sword('haraldsword', 'Harald\'s Sword', 'greatsword', 168, 6.4, { str: 'S', dex: 'D', tec: 'B' }, 'legendary', 'The massive broadsword of King Harald of Elbaf, who fought with his Haki poured along the steel.', 'King\'s Sweep', 'Fall of Elbaf')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
