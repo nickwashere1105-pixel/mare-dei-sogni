@@ -63,11 +63,11 @@ How the game keeps 60 pictures a second. Nothing here changes what you see: ever
 
 ## The story (Sabaody campaign)
 
-- Starts when a pirate first lands on the Arrival Shore. Written so far: Act I, quests A1-01 to A1-07 (ids `M01`–`M07` inside the code) and three side stories: Pappag’s Eye, the Bubble Ride, the Price of a Drink. Kizaru’s walk-in trigger is left alone until the story has a quest M25.
-- `story-data.js`: every quest, objective, person, thing, flag, scene and line. `story-core.js`: the rules (pure, shared with the checker). `story.js`: the game side (who stands where, talking, side stories, the one who follows you, scenes, area sounds, journal, save, crew). `story-art.js`: the drawings and moving pictures. `story-ui.js`: the talking window.
+- Starts when a pirate first lands on the Arrival Shore. Written so far: Act I, quests A1-01 to A1-10 (ids `M01`–`M10` inside the code) and five side stories: Pappag’s Eye, the Bubble Ride, A Missing Shipment, the Quiet Table, Beneath the Walkways. It ends with Rayleigh starting the three-day coating. Kizaru’s walk-in trigger is left alone until the story has a quest M25.
+- `story-data.js`: every quest, objective, person, thing, flag, scene and line. `story-core.js`: the rules (pure, shared with the checker). `story.js`: the game side (who stands where, talking, side stories, the one who follows you, scenes, area sounds, journal, save, crew). `story-art.js`: the drawings and moving pictures. `story-fights.js`: the story’s pirates, the gunner’s aim line and who fights how many (by crew size; opened side ways take one away). `story-places.js`: the bubble walk and the maintenance passage, with bubble platforms and valves timed from the clock so every screen agrees. `story-ui.js`: the talking window.
 - Portraits and the arrival picture are Nick’s drawings in `art/story/`. A person with `pic` in `CAST` uses one; the others are painted by `bust.js`.
 - Scenes (`SCENES.kind`): `arrival`, `pan` (the camera looks around the place), `talk` (a conversation in front of a picture), `movie` (a drawn moving picture).
-- One record for the whole crew. The host keeps it; a friend sends what they did (`{k:'st'}` messages) and is sent the record back. Saved in `mds.story.v1:<pirate>`. There is no crew vote: whoever answers a question first answers it for the crew.
+- One record for the whole crew. The host keeps it; a friend sends what they did (`{k:'st'}` messages) and is sent the record back. Saved in `mds.story.v1:<pirate>`. There is no crew vote: whoever answers a question first answers it for the crew. Rayleigh walks behind whoever opened the room, so only that pirate can bring him somewhere. Rewards are paid once to each pirate.
 - Checks: `node tools/check_story.js` (data and every step through the rules), `node tools/test_story.js` (played in a browser), `PEER_DIR=... node tools/test_story.js online` (four pirates in one room).
 
 ## Shops

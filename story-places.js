@@ -70,7 +70,11 @@ window.STORYPLACES = (() => {
     const put = (x, y) => [round((x - V.x) * k / 2) * 2, round((y - V.y) * k / 2) * 2];
     for (const r of M.rides) {
       const off = r.need && !S.flags[r.need], q = at(r, off ? 0 - r.off : clock()), [x, y] = put(q.x, q.y + 4), s = k, p = H.player, under = hypot(p.x - q.x, p.y - q.y) < 6;
-      ctx.globalAlpha = under ? .55 : 1; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 13 * s, 7 * s, 0, 0, PI * 2); ctx.stroke(); ctx.fillStyle = off ? 'rgba(120,130,140,.45)' : 'rgba(190,240,255,.35)'; ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 8 * s, y - 3 * s, 4 * s, 2 * s); ctx.fillStyle = '#c8905a'; ctx.fillRect(x - 7 * s, y - 1 * s, 14 * s, 3 * s); ctx.globalAlpha = 1;
+      // a plank raft carried by three great bubbles: the raft sits under your feet, the bubbles beside it
+      const bub = window.STORYART.bubble, bob = round(sin(now / 320 + r.off) * 1.5) * 2;
+      for (const [dx, dy, br] of [[-15, -2, 7], [15, -2, 7], [0, 7, 5]]) bub(ctx, round(x / 2) * 2 + dx * k, y + dy * k + bob, br * k, off ? .35 : .95);
+      if (!under) { ctx.fillStyle = '#2a181c'; ctx.fillRect(x - 14 * k, y - 4 * k, 28 * k, 8 * k); ctx.fillStyle = off ? '#8a8a8a' : '#c8905a'; ctx.fillRect(x - 13 * k, y - 3 * k, 26 * k, 5 * k); ctx.fillStyle = '#8a5636'; for (let i = -8; i <= 8; i += 8) ctx.fillRect(x + i * k, y - 3 * k, k, 5 * k); }
+      ctx.fillStyle = '#2a181c'; ctx.fillRect(x - 14 * k, y + 2 * k, 28 * k, 3 * k); ctx.fillStyle = off ? '#777' : '#f4cc64'; ctx.fillRect(x - 13 * k, y + 2 * k, 26 * k, 2 * k);
     }
     for (const T of Object.values(D.THINGS)) if (T.valve != null && T.place === H.place()) { const [x, y] = put(T.x * TS + 8, T.y * TS - 26), on = !S.flags[T.flag] && passing(T); ctx.fillStyle = '#2a181c'; ctx.fillRect(x - 10, y - 10, 20, 20); ctx.fillStyle = '#efdfb8'; ctx.fillRect(x - 8, y - 8, 16, 16); if (S.flags[T.flag]) { ctx.fillStyle = '#5ac878'; ctx.fillRect(x - 5, y - 5, 10, 10); } else if (on) { ctx.fillStyle = '#4fb8e8'; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 3, 3, 3); } }
   }

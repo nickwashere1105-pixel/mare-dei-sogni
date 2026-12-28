@@ -117,45 +117,80 @@ async function online() {
   let PeerServer; try { ({ PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] }))); } catch (e) { console.log('skipped: the package `peer` is not here (PEER_DIR)'); return; }
   PeerServer({ port: 9137, host: '127.0.0.1', path: '/' });
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), S = await serve(), wait = (ms) => new Promise((q) => setTimeout(q, ms));
-  const open = async () => { const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort()); await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9137, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; }); await page.goto(S.url); await page.waitForFunction(() => window.__game && window.STORY); return { page, errors, ev: (f, a) => page.evaluate(f, a) }; };
+  const open = async () => { const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort()); await page.addInitScript(() => { window.MDS_BROKER = { host: '127.0.0.1', port: 9137, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; }); await page.goto(S.url); await page.waitForFunction(() => window.__game && window.STORY); await page.evaluate(() => setInterval(() => { if (STORY.cine) window.__saw = true; }, 100)); return { page, errors, ev: (f, a) => page.evaluate(f, a) }; };
   const until = async (P, f, a, ms = 40000) => { try { await P.page.waitForFunction(f, a, { timeout: ms, polling: 200 }); return true; } catch (e) { return false; } };
-  const at = (P, q, s) => until(P, ([q, s]) => STORY.state.q === q && STORY.state.s === s, [q, s]);
-  const all = async (crew, name, q, s) => { const got = []; for (const P of crew) got.push(await at(P, q, s)); const now = []; for (const P of crew) now.push(await P.ev(() => STORY.state.q + '.' + STORY.state.s)); check(`${name}: everybody is at ${q}.${s + 1}`, got.every(Boolean), now.join(' ')); };
-  const key = async (P, k) => { await P.page.keyboard.down(k); await wait(90); await P.page.keyboard.up(k); };
+  const key = async (P, k, ms = 90) => { await P.page.keyboard.down(k); await wait(ms); await P.page.keyboard.up(k); };
   const H = await open(); await H.ev(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
   const code = await H.ev(() => document.querySelector('.roomcode').textContent); await key(H, 'Escape');
-  const join = async () => { const J = await open(); await J.ev((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size > 0, null, { timeout: 40000 }); await J.ev(() => window.__game.openMenu && document.querySelector('#menu.on') && null); await key(J, 'Escape'); return J; };
+  const join = async () => { const J = await open(); await J.ev((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size > 0, null, { timeout: 40000 }); await key(J, 'Escape'); return J; };
   const A = await join(), B = await join(), C = await join(), crew = [H, A, B, C];
   check('four pirates in one room', await until(H, () => window.__game.mates.size === 3));
+
+  const where = async () => (await Promise.all(crew.map((P) => P.ev(() => `${STORY.state.q}.${STORY.state.s + 1}@${window.GAME.place().id}${STORY.cine ? ' cine' : ''}${STORYUI.isOpen ? ' talk' : ''}`)))).join(' | ');
+  const all = async (name, q, s) => { const got = await Promise.all(crew.map((P) => until(P, ([q, s]) => STORY.state.q === q && STORY.state.s === s, [q, s], 25000))); check(`${name}: everybody is at ${q}.${s + 1}`, got.every(Boolean), await where()); };
+  const read = async (P, pick = 0) => { for (let n = 0; n < 90 && (await P.ev(() => STORYUI.isOpen)); n++) { if (await P.ev(() => !!document.querySelector('#talk .opt'))) { await wait(350); for (let i = 0; i < pick; i++) await key(P, 'ArrowDown'); await key(P, 'Enter'); } else await key(P, 'KeyE'); await wait(260); } };
+  // every screen with a talk box open is read to its end
+  const readAll = async () => { await wait(1500); for (const P of crew) await read(P); };
+  // a scene: it must start for everybody who is in that place (each page notes that it saw one), and then every screen skips it
+  const scene = async (name, who = crew) => { const seen = await Promise.all(who.map((P) => until(P, () => !!window.__saw, null, 20000))); check(`${name}: ${who.length} of them see the scene`, seen.every(Boolean), JSON.stringify(seen) + ' ' + await where()); await wait(800); for (let n = 0; n < 30; n++) { let busy = false; for (const P of crew) if (await P.ev(() => !!STORY.cine)) { busy = true; await key(P, 'Enter'); } await wait(400); if (!busy) break; } for (const P of crew) await P.ev(() => { window.__saw = false; }); };
+  // everybody sets off together, as a crew would
+  const go = async (who, id, door) => { await Promise.all(who.map(async (P) => { if (await P.ev((i) => window.GAME.place().id !== i, id)) { await P.ev(([i, d]) => window.GAME.travel(i, d), [id, door || null]); await until(P, (i) => window.GAME.place().id === i, id); } })); await wait(1500); };
+  const stand = async (P, x, y) => { await P.ev(([tx, ty]) => { const p = window.__game.player, c = PLACES.settle(window.GAME.place(), tx * 16 + 8 + Math.random() * 8 - 4, ty * 16 + 8, 6); window.GAME.DEV.put(p, c.x, c.y); p.state = 'move'; p.hp = p.maxHp; }, [x, y]); await wait(700); };
+  const meet = async (P, id) => { const ok = await until(P, (i) => STORY.built.some((q) => q.story.id === i), id, 15000) && await P.ev((i) => { const pr = STORY.built.find((q) => q.story.id === i), p = window.__game.player; for (const [dx, dy] of [[0, 22], [0, 18], [-22, 0], [22, 0], [0, -20], [0, 26], [-16, 16], [16, 16]]) { const c = PLACES.settle(window.GAME.place(), pr.x + dx, pr.y + dy, 6); if (c && Math.hypot(c.x - pr.x, c.y - pr.y) < 29) { window.GAME.DEV.put(p, c.x, c.y); p.state = 'move'; return true; } } return false; }, id); if (!ok) return false; await wait(900); for (let i = 0; i < 4; i++) { await key(P, 'KeyE', 150); if (await until(P, () => STORYUI.isOpen, null, 3000)) return true; } return false; };
+  const talk = async (P, id, pick = 0) => { await read(P); check(`talking to ${id}`, await meet(P, id), await where()); await read(P, pick); await wait(500); };
+  const foes = (P) => P.ev(() => STORY.host.enemies.filter((e) => e.def.story && e.alive).map((e) => e.kind));
+  const fight = async (name, id, who) => {
+    let seen = false; for (let i = 0; i < 30 && !seen; i++) { await wait(500); seen = (await foes(who[0])).length > 0; }
+    await wait(1500); const want = await who[0].ev((i) => { const F = STORY_DATA.FIGHTS[i], L = F.who[F.who.length - 1].length; return { full: L, less: (F.less || []).filter((f) => STORY.state.flags[f]).length }; }, id);
+    const lists = await Promise.all(who.map(foes)); check(`${name}: ${want.full - want.less} pirates for four, the same on every screen`, lists.every((L) => L.length === want.full - want.less), JSON.stringify(lists));
+    for (let t = 0; t < 4; t++) { for (const P of who) await P.ev(() => { if (STORY.host.keeps()) for (const e of STORY.host.enemies) if (e.def.story) { e.alive = false; e.state = 'dead'; e.deadT = 0; e.hp = 0; } }); await wait(1500); if (await H.ev((i) => !!STORY.state.flags[STORY_DATA.FIGHTS[i].flag], id)) break; }
+    for (const P of who) await P.ev(() => { window.__game.player.hp = window.__game.player.maxHp; });
+  };
+
   // the host sails to Sabaody: everybody comes, and everybody sees the arrival
   await H.ev(() => window.GAME.travel('sab-shore', 'shore-ship'));
-  const cines = []; for (const P of crew) cines.push(await until(P, () => !!STORY.cine && window.GAME.place().id === 'sab-shore'));
-  check('all four are brought to the landing and see the arrival', cines.every(Boolean), JSON.stringify(cines));
-  await wait(1500); for (const P of [A, B, C, H]) { let n = 0; while (n++ < 20 && (await P.ev(() => !!STORY.cine))) { await key(P, 'Enter'); await wait(400); } console.log('    skipped after', n - 1, 'presses:', JSON.stringify(await P.ev(() => [!!STORY.cine, STORY.cine && STORY.cine.t, !!document.querySelector('#menu.on')]))); }
-  await all(crew, 'the arrival is over', 'M01', 1);
-  // one of the friends looks at something: it counts for all
-  const meet = async (P, id) => { const ok = await P.ev((i) => { const pr = STORY.built.find((q) => q.story.id === i); if (!pr) return false; const p = window.__game.player; for (const [dx, dy] of [[0, 22], [0, 18], [-22, 0], [22, 0], [0, -20], [0, 26], [-16, 16], [16, 16]]) { const c = PLACES.settle(window.GAME.place(), pr.x + dx, pr.y + dy, 6); if (c && Math.hypot(c.x - pr.x, c.y - pr.y) < 29) { window.GAME.DEV.put(p, c.x, c.y); p.state = 'move'; return true; } } return false; }, id); if (!ok) return false; await wait(900); await key(P, 'KeyE'); await wait(500); return true; };
-  const read = async (P, pick = 0) => { for (let n = 0; n < 80 && (await P.ev(() => STORYUI.isOpen)); n++) { if (await P.ev(() => !!document.querySelector('#talk .opt'))) { await wait(350); for (let i = 0; i < pick; i++) await key(P, 'ArrowDown'); await key(P, 'Enter'); } else await key(P, 'KeyE'); await wait(260); } };
-  const talk = async (P, id, pick) => { check(`talking to ${id}`, await meet(P, id)); await read(P, pick); };
-  const go = async (P, id, door) => { await P.ev(([i, d]) => window.GAME.travel(i, d), [id, door || null]); await until(P, (i) => window.GAME.place().id === i, id); await wait(900); };
-  await talk(A, 'bubbles'); const seenIt = [await until(H, () => STORY.state.got.bubbles === 1), await until(B, () => STORY.state.got.bubbles === 1)]; check('a friend’s look is counted for the whole crew', seenIt.every(Boolean), JSON.stringify(seenIt));
-  for (const P of crew) await P.ev(() => { const p = window.__game.player, c = PLACES.settle(window.GAME.place(), 75 * 16 + 8, 52 * 16 + 8, 6); window.GAME.DEV.put(p, c.x + Math.random() * 20 - 10, c.y); p.state = 'move'; });
-  await all(crew, 'all four stand on the platform', 'M01', 3);
-  await go(B, 'sab-tourist'); await all(crew, 'one friend finds the shopping district', 'M01', 4);
-  for (let n = 0; n < 20 && (await B.ev(() => !!STORY.cine)); n++) { await key(B, 'Enter'); await wait(400); }
-  await all(crew, 'the friend’s look at the district counts for all', 'M02', 0);
-  await talk(C, 'hull'); await all(crew, 'a friend inspects the ship', 'M02', 1);
-  await go(H, 'sab-tourist'); await go(A, 'sab-tourist');
-  await B.ev(() => { window.__subs = []; new MutationObserver(() => window.__subs.push(document.querySelector('#sub').textContent)).observe(document.querySelector('#sub'), { childList: true, subtree: true }); });
-  await talk(A, 'pappag', 2); check('a friend’s answer is kept by the host', await until(H, () => STORY.state.ch.pappag_hello === 2));
-  check('a friend in the same place reads along', await B.ev(() => window.__subs.some((t) => t.includes('Pappag'))), await B.ev(() => JSON.stringify(window.__subs.slice(0, 3))));
-  // somebody leaves and comes back: the story is handed to them
+  await scene('arrival'); await all('the arrival is over', 'M01', 1);
+  for (const P of [H, A, B]) await stand(P, 75, 52);
+  await wait(1500); check('three of four on the platform is not a regroup', await H.ev(() => STORY.state.s === 1), await where());
+  await stand(C, 75, 52); await all('all four stand on the platform', 'M01', 2);
+  await talk(A, 'root'); check('a friend’s discovery is counted for the crew', await until(B, () => !!STORY.state.got.root), await where());
+  await go([B], 'sab-tourist'); await scene('commerce', [B]); await all('one friend finds the shopping district', 'M02', 0);
+  await talk(C, 'hull'); await all('a friend inspects the ship', 'M02', 1);
+  await go(crew, 'sab-yard'); await scene('yardview'); await readAll(); await all('at the Shipyard', 'M02', 3);
+  await talk(A, 'wright'); await scene('demo'); await readAll(); await all('the coating is explained', 'M03', 0);
+  await stand(B, 94, 40); await scene('patrol', [B]); await readAll(); await all('a friend finds the closed docks', 'M03', 2);
+  const looks = { dockhand: H, notice: A, ledger: B, gate: C, route: A }; for (const [id, P] of Object.entries(looks)) await talk(P, id); await all('the restrictions are pieced together by four', 'M04', 0);
+  for (const P of crew) await stand(P, 84, 76); await readAll(); await fight('the shipyard thieves', 'thieves', crew); await all('the pirates are beaten', 'M04', 3);
+  await readAll(); await talk(B, 'victim'); await all('the worker is saved', 'M05', 0);
+  await go(crew, 'sab-tourist'); await talk(A, 'pappag'); await all('a friend hears about Shakky', 'M06', 0);
+  await readAll();
   await C.page.reload(); await C.page.waitForFunction(() => window.__game); let back = await until(C, () => window.__game.mates.size === 3, null, 30000);
-  if (!back) { console.log('    the page did not get back by itself: ' + JSON.stringify(await C.ev(() => [!!document.querySelector('#menu.on'), document.querySelector('#mbody') && document.querySelector('#mbody').textContent.slice(0, 160)]))); await C.ev((c) => { window.__game.openMenu('online'); const i = document.querySelector('#roomin'); if (i) { i.value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); } }, code); back = await until(C, () => window.__game.mates.size === 3, null, 40000); await key(C, 'Escape'); }
-  check('a friend who loads the page again is told the story', back && await at(C, 'M02', 1), JSON.stringify([back, await C.ev(() => [STORY.state.q, STORY.state.s, location.search, window.__game.mates.size, window.GAME.ONLINE, sessionStorage.getItem('mds.was'), sessionStorage.getItem('mds.host')])]));
-  await go(C, 'sab-yard'); await all(crew, 'at the Shipyard', 'M02', 2);
-  await H.ev(() => window.GAME.save());
-  check('the host and the friends have it saved', (await Promise.all(crew.map((P) => P.ev(() => Object.keys(localStorage).some((k) => k.startsWith('mds.story.v1:') && JSON.parse(localStorage.getItem(k)).q === 'M02'))))).every(Boolean));
+  if (!back) { await C.ev((c) => { window.__game.openMenu('online'); const i = document.querySelector('#roomin'); if (i) { i.value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); } }, code); back = await until(C, () => window.__game.mates.size === 3, null, 40000); await key(C, 'Escape'); }
+  check('a friend who loads the page again is told the story', back && await until(C, () => STORY.state.q === 'M06', null, 20000), await where());
+  await C.ev(() => setInterval(() => { if (window.STORY && STORY.cine) window.__saw = true; }, 100));
+  // the game may come back with its menu up: close it, as the player would
+  await wait(1500); if (await C.ev(() => !!document.querySelector('#menu.on'))) await key(C, 'Escape');
+  await go(crew, 'sab-grove13'); await go(crew, 'shakky'); await scene('barintro'); await readAll(); await all('the bill is settled', 'M06', 3);
+  await talk(C, 'shakky'); await all('Shakky gives the lead', 'M07', 0);
+  await go(crew, 'sab-park'); await all('at the park', 'M07', 1);
+  await go([B], 'skywalk'); await stand(B, 6, 11); let rode = false; for (let i = 0; i < 100 && !rode; i++) { await wait(200); rode = await B.ev(() => !STORYPLACES.riding && Math.hypot(window.__game.player.x - 200, window.__game.player.y - 184) < 16); } check('a friend rides a bubble platform', rode, JSON.stringify(await B.ev(() => [window.__game.player.x, window.__game.player.y])));
+  await talk(B, 'lookout'); await all('a friend looks over the park', 'M07', 2);
+  await go(crew, 'sab-park'); await stand(A, 99, 54); await scene('found', [A]); await readAll();
+  await talk(A, 'rayleigh'); await all('Rayleigh is found', 'M08', 0);
+  await talk(B, 'rayleigh'); await all('he will look at the ship', 'M08', 1);
+  await go(crew, 'sab-yard'); await stand(H, 36, 108); await H.page.keyboard.down('KeyA'); await wait(500); await H.page.keyboard.up('KeyA'); await readAll(); await all('he agrees to coat her', 'M09', 0);
+  await talk(C, 'rayleigh'); await all('a quieter berth', 'M09', 1);
+  await stand(A, 52, 93); check('only the one Rayleigh walks behind can bring him to the overlook', await H.ev(() => STORY.state.s === 1), await where()); await stand(H, 52, 93); await readAll(); await all('the berth is occupied', 'M09', 3);
+  await talk(B, 'walkway'); await talk(C, 'lever'); for (const id of ['gear', 'tools', 'damage', 'empty', 'crane']) await talk(A, id);
+  await go([H], 'sab-tourist'); for (const P of [A, B, C]) await stand(P, 40, 94); await readAll(); await fight('the berth, without the host there', 'berth', [A, B, C]); await all('the berth is clear', 'M09', 4);
+  await go(crew, 'sab-yard'); await talk(A, 'rayleigh'); await all('the berth is secured', 'M10', 0);
+  await scene('relocate'); await readAll(); await all('the ship is moved', 'M10', 1);
+  await talk(B, 'rayleigh'); await scene('coat'); await readAll(); await scene('ending'); await readAll();
+  await all('Act I is complete', 'M11', 0);
+  await H.ev(() => window.GAME.save()); await wait(1000);
+  const saved = await Promise.all(crew.map((P) => P.ev(() => { const keys = Object.keys(localStorage), k = keys.find((q) => q.startsWith('mds.story.v1:') && !/:(eye|paid)$/.test(q)), S = k && JSON.parse(localStorage.getItem(k)), pk = keys.find((q) => q.endsWith(':paid')), L = pk ? JSON.parse(localStorage.getItem(pk)) : []; return { q: S && S.q, done: S && !!S.flags.ACT1_COMPLETED, paid: L.length, twice: L.length - new Set(L).size }; })));
+  check('all four have the finished act saved', saved.every((s) => s.q === 'M11' && s.done), JSON.stringify(saved));
+  check('no reward is paid twice to anybody', saved.every((s) => s.paid > 0 && !s.twice), JSON.stringify(saved));
   const errors = crew.flatMap((P) => P.errors); check('no errors on any side', !errors.length, errors.slice(0, 4).join(' | '));
   await browser.close(); S.close();
 }
