@@ -254,7 +254,7 @@
   };
 
   L.harald_cape = { id: 'harald_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: KRED, sleeve: 0, under: '#d89c6c', trim: KREDD, deco: 'harald_cape' };
-  L.harald_armor = { id: 'harald_armor', slot: 'body', cut: 'vest', c: SCALE, sleeve: 0, deco: 'harald_armor' };
+  L.harald_armor = { id: 'harald_armor', slot: 'body', cut: 'vest', c: SCALE, sleeve: 0, trim: EDGEK, stud: SCALEL, deco: 'harald_armor' };
   L.harald_trousers = { id: 'harald_trousers', slot: 'legs', pants: NAVYK, hem: 1, boot: '#6a2c1c', top: .72, sole: '#2a100a', deco: 'harald_trousers' };
   L.harald_gauntlets = { id: 'harald_gauntlets', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'gauntlet', c: '#7a4022', d: '#4a2414', pic: ['.aaa.', 'acaca', 'aaaaa'], ink: { a: '#7a4022', c: SCALE } };
 
