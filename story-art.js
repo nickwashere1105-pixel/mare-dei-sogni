@@ -209,7 +209,10 @@ window.STORYART = (() => {
 
   // ================= along the hull =================
   const [hc, hg] = mk(520, 344), [bc, bg] = mk(320, 180);
-  function hull(ctx, k, doc, figure, rayleigh, now, coating) { // k = 0 at the first word, 1 at the last. coating: he has started work
+  // the look over the ship: the view glides after the words, and he walks the length of her at one steady pace, turning at the ends
+  const LOOK = { last: -1e9, t0: 0, k: 0 };
+  function hull(ctx, word, doc, figure, rayleigh, now, coating) { // word = 0 at the first line, 1 at the last. coating: he has started work
+    if (now - LOOK.last > 500) { LOOK.t0 = now; LOOK.k = word; } LOOK.k += (word - LOOK.k) * min(1, max(0, now - LOOK.last) / 450); LOOK.last = now; const k = LOOK.k;
     try { SHIPSIDE.preview(hg, 520, 344, doc, now); } catch (e) {}
     const g = bg, sx = round(-20 - k * 170), t = now / 1000;
     cove(ctx, -k * 220, -190, 1120, 238, t);
@@ -219,7 +222,7 @@ window.STORYART = (() => {
     for (let i = 0; i < 14; i++) { const u = (now / 6000 + rnd(i)) % 1; bubble(g, rnd(i * 5) * 320, 160 - u * 150, 2 + rnd(i * 9) * 5, (1 - u) * .8); }
     ctx.drawImage(bc, 0, 0, 640, 360);
     if (coating) return working(ctx, k, figure, rayleigh, now);
-    if (rayleigh) { const x = 130 + round(k * 190) * 2, moving = now % 2600 < 1500; big(ctx, figure, rayleigh, x, 340, { dir: moving ? 1 : 2, pose: moving ? 'walk' : 'idle', t: now }); }
+    if (rayleigh) { const SPAN = 300, gone = (now - LOOK.t0) * .055, u = gone % (SPAN * 2), x = 140 + round(u < SPAN ? u : SPAN * 2 - u); big(ctx, figure, rayleigh, x, 340, { dir: u < SPAN ? 1 : 3, pose: 'walk', t: gone * 4 }); }
   }
 
   const big = (ctx, figure, sprite, x, y, o) => { ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); const H = figure(sprite, 0, 0, o); ctx.restore(); return H; };
