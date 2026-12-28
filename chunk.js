@@ -240,7 +240,7 @@ window.CHUNK = (() => {
     const ca = Math.cos(a), sa = Math.sin(a), n = Math.max(2, R(w.len / 2)), p = (d, c, o = 0) => put(F(i + ca * d - sa * o), F(j + sa * d + ca * o), c), way = (d0, d1, c, o) => { for (let d = d0; d <= d1; d += .5) { const v = typeof c === 'function' ? c(d) : c; if (v) p(d, v, o); } }, up = -turn; // up = the side of the back of the blade
     switch (w.art) {
       case 'katana': way(-2, 0, (d) => (R(d) % 2 ? w.wrap : w.hilt)); if (w.tassel) { p(-2.5, w.tassel, 1); p(-3, w.tassel, 1); p(-3, w.tassel, 2); } way(1.5, n + 1, (d) => (d > n + .4 ? '#ffffff' : w.edge && R(d) % 3 === 0 ? w.edge : w.blade)); if (Math.abs(ca) > .85) way(2, n - 1, w.spine, up); p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); break;
-      case 'cutlass': { way(-1, 0, w.hilt); let x = i, y = j; for (let d = .5; d <= n + 1; d += .5) { const b = a + w.bend * (d / (n + 1)) ** 1.4 * .9 * up; x += Math.cos(b) * .5; y += Math.sin(b) * .5; if (d < 1.5) continue; put(F(x), F(y), w.spots && R(d) % 3 === 0 ? w.spots : d > n + .4 ? '#ffffff' : w.blade); if (d < n) put(F(x - Math.sin(b) * up), F(y + Math.cos(b) * up), w.spine); } p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); if (w.basket) p(0, w.guard, -up); break; }
+      case 'cutlass': { way(-1, 0, w.hilt); let x = i, y = j; for (let d = .5; d <= n + 1; d += .5) { const b = a + w.bend * (d / (n + 1)) ** 1.4 * .9 * up; x += Math.cos(b) * .5; y += Math.sin(b) * .5; if (d < 1.5) continue; put(F(x), F(y), w.spots && R(d) % 3 === 0 ? w.spots : d > n + .4 ? '#ffffff' : w.blade); if (d < n) put(F(x - Math.sin(b) * up), F(y + Math.cos(b) * up), w.spine); } p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); if (w.basket) p(0, w.guard, -up); if (w.bicorne) { const up1 = up; for (let o = -4; o <= 4; o += .5) { const a1 = Math.abs(o); p(.5, '#1c1a26', o); if (a1 <= 3) p(1.5, '#1c1a26', o); if (a1 <= 1.5) p(2.5, '#1c1a26', o); if (a1 >= 3.5) p(-.5, '#1c1a26', o); } for (let o = -2.5; o <= 2.5; o += .5) p(0, w.bicorne, o); p(1.5, '#ffffff', -1.5); p(1.5, '#ffffff', 1.5); p(.5, '#d83c34', 0); p(.5, '#d83c34', .5 * up1); } break; }
       // a war axe: a long haft, a broad half moon of steel on one side and a spike on the other
       case 'axes': { way(-2.5, n + 1.5, (d) => (d < -2 ? w.guard : d < .5 && R(d) % 2 ? w.wrap : w.hilt));
         const HEAD = [[-3.5, 2], [-3, 3], [-2, 3.5], [-1.5, 2.5], [-1, 2], [-.5, 2.5], [.5, 3.5], [1.5, 4], [2, 2.5]], INK = '#14141c';
@@ -259,7 +259,12 @@ window.CHUNK = (() => {
           for (let d = 1.5; d <= n + 1.5; d += .5) { p(d, d > n + .5 ? w.edge || '#ffffff' : w.blade, bow(d)); if (d < n + .5) p(d, w.spine, bow(d) + up); }
           way(-2, 0, (d) => (R(d) % 2 ? w.wrap || w.guard : w.hilt)); for (const e of [-1.5, -.5, .5, 1.5]) p(1, w.guard, e); p(-2.5, w.guard); break; }
         p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
-      case 'great': if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
+      case 'great': if (w.biscuit) { const INK = '#14141c', z = n + 3;
+          const wide = (d) => (d > z - 4 ? (z - d) * .45 : 1.8);
+          for (let d = 3; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : o * up > .8 ? w.hi : Math.abs(o) < .4 ? w.spine : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
+          way(-4, 0, (d) => (d < -3 ? w.guard : R(d * 2) % 2 ? w.wrap : w.hilt));
+          for (let d = -.5; d <= 4.5; d += .5) for (let o = -4; o <= 4; o += .5) { const r = Math.hypot((d - 2) * 1.35, o), edge = 3 + .5 * Math.cos(Math.atan2(o, d - 2) * 8); if (r > edge + 1) continue; p(d, r > edge ? INK : r > edge - 1 ? w.crust : w.guard, o); }
+          for (const [d, o] of [[2, 0], [2, 2], [2, -2], [1, 1], [3, -1]]) p(d, w.crust, o); break; } else if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
         const pts = []; for (let h = -4; h <= 4; h += .5) for (let e = -7; e <= 7; e += .5) pts.push([h, e]);
         for (const [h, e] of pts) if (Math.abs(h) === 4 || Math.abs(e) === 7) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p(n + h + x * ca + y * sa, '#1a1a1e', e - x * sa + y * ca);
@@ -271,7 +276,9 @@ window.CHUNK = (() => {
         for (let d = Math.ceil(n * .45); d <= z; d += 3) for (const e of [-2, 2]) { p(d, w.stud, e); p(d, w.hi, e / 2); }
         p(z + .5, w.lo); p(z + .5, w.blade, up); p(z + .5, w.lo, -up); break;
       } else { const z = n + (w.end === 'bulb' ? 0 : 1); way(-2.5, 0, (d) => (d < -2 ? w.guard : R(d) % 2 ? mix(w.hilt, '#ffffff', .18) : w.hilt)); way(1.5, z - (w.end === 'flat' ? 0 : 1), w.blade); way(1.5, z, w.hi, up); if (w.wide > 3) way(2, z - 1, w.blade, -up); if (w.end === 'bulb') for (const e of [-1, 0, 1]) way(z - 1, z + 1, e === up ? w.hi : w.blade, e); for (const e of [-2, -1, 0, 1]) p(1, w.guard, e * -up); if (w.mark) for (let d = 3; d < z - 3; d += 2.5) p(d, w.mark); break; }
-      case 'staff': way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
+      case 'staff': if (w.jitte) { // Smoker's jitte: a long steel rod, one hook above a wrapped grip, the end of Seastone
+        way(-w.tail / 2, n, (d) => (d > n - 4 ? w.stone : d < 2 && d > -w.tail / 2 + 1 ? (R(d) % 2 ? w.wrap : w.lo) : w.wood)); way(5, n - 4, w.hi, up); way(n - 4, n, w.stone, up); p(n + .5, w.glint); p(n, w.glint, up);
+        for (const e of [1, 2, 3]) p(3, w.lo, e * up); way(3, 8, w.wood, 3 * up); p(8.5, w.hi, 3 * up); break; } way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
       case 'spear': if (w.tip === 'bisento') { // Murakumogiri: a striped pole with a ball on its end, a brass bolster with its straps, and a straight blade
         const h = R(w.head / 2), t0 = -w.tail / 2;
         for (let d = t0; d <= n; d += .5) { const band = Math.floor((d - t0) / 1.5) % 2; p(d, band ? w.stripe : w.wood); p(d, band ? w.stripeLo : w.lo, -up); }

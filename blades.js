@@ -1853,6 +1853,122 @@
     });
   }
 
+  // ================= Pretzel, Cracker's great sword =================
+  ITEMS.add([sword('pretzel', 'Pretzel', 'greatsword', 164, 7.2, { str: 'A', dex: 'C', tec: 'B' }, 'legendary', 'The huge double-edged sword of Sweet Commander Charlotte Cracker, its guard shaped like a biscuit.', 'Roll Pretzel', 'Pretzel Thrust')]);
+
+  {
+    const E = ENERGY, BIS = E.palette(['#1c0c04', '#4a220a', '#9a5418', '#e09432', '#ffd878', '#fff8e4']), HOT = '#fff8e4';
+    const MOVE = {
+      // the blade rolls ahead of him and draws one pretzel there: everyone inside it is cut twice, going and coming
+      pretzel1: { name: 'Roll Pretzel', tone: [110, 380], m: 1.6, wu: .5, act: .3, rec: .6, stam: 36, stag: 60, knock: 50, cd: 9, reach: 62, radius: 76, ahead: 100 },
+      // one heavy thrust: what the point reaches cracks like a biscuit, and the crack takes whoever stands close
+      pretzel2: { name: 'Pretzel Thrust', tone: [80, 260], m: 4.2, wu: .85, act: .14, rec: .95, stam: 54, stag: 170, knock: 300, cd: 18, far: 105, wide: 24, radius: 64, ahead: 110 },
+    };
+    // the knot, one line: from the lower left across to the right loop, round the whole bottom, up the left loop and across again
+    const KNOT = (() => {
+      const B = (a, b, c, d) => Array.from({ length: 18 }, (_, i) => { const k = i / 18, u = 1 - k; return [0, 1].map((j) => u * u * u * a[j] + 3 * u * u * k * b[j] + 3 * u * k * k * c[j] + k * k * k * d[j]); });
+      return [...B([-26, 44], [0, 14], [2, -20], [22, -38]), ...B([22, -38], [52, -66], [84, -24], [62, 14]), ...B([62, 14], [40, 60], [-40, 60], [-62, 14]), ...B([-62, 14], [-84, -24], [-52, -66], [-22, -38]), ...B([-22, -38], [-2, -20], [0, 14], [26, 44]), [26, 44]];
+    })();
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    MOVE.pretzel1.tick = (p, mv, dt, W) => {
+      const M = MOVE.pretzel1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, d = split(W, x, y, p.face, M.reach), X = x + cos(p.face) * d, Y = y + sin(p.face) * d;
+      for (const t of [.08, .26]) SWORDS.after(t, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - X, (e.y - Y) / .85) < M.radius + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(.09); W2.shake(7); } });
+    };
+    MOVE.pretzel1.see = (W, q, S) => {
+      const M = MOVE.pretzel1;
+      if (S.near) { W.noise(.35, .3, 1500); W.tone(160, .34, 'sawtooth', .1, 260); for (const t of [.08, .26]) W.later(t, () => { W.noise(.2, .3, 2400); W.tone(520, .16, 'square', .07, -300); W.shake(5); }); }
+      return { ...S, k: 'pretzel1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.reach), dur: .8 };
+    };
+    // where the point stops: on the first one in its way, else at full stretch
+    function point(W, x, y, a) {
+      const M = MOVE.pretzel2, c = cos(a), s = sin(a); let d = split(W, x, y, a, M.far);
+      for (const n of W.enemies()) { if (n.alive === false) continue; const along = (n.x - x) * c + (n.y - y) * s; if (along > 0 && along < d && abs((n.y - y) * c - (n.x - x) * s) < M.wide + 8 && W.clear(x, y, n.x, n.y)) d = along; }
+      return [x + c * d, y + s * d];
+    }
+    MOVE.pretzel2.tick = (p, mv, dt, W) => {
+      const M = MOVE.pretzel2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), [X, Y] = point(W, x, y, p.face), d = hypot(X - x, Y - y);
+      SWORDS.after(.07, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((along > -8 && along < d + (e.r || 8) && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, atan2(s, c)); n++; } } if (n) { W2.freeze(.15); W2.shake(10); } });
+    };
+    MOVE.pretzel2.see = (W, q, S) => {
+      const [X, Y] = point(W, q.x, q.y, S.a);
+      if (S.near) { W.noise(.2, .28, 1200); W.tone(220, .14, 'sawtooth', .12, -100); W.later(.07, () => { W.noise(.5, .36, 1900); W.tone(58, .55, 'sine', .3, -20); W.tone(300, .12, 'square', .1, -200); W.shake(10); for (let i = 1; i < 4; i++) W.later(.06 * i, () => W.noise(.06, .2, 3000 + i * 500)); }); }
+      return { ...S, k: 'pretzel2', x: q.x, y: q.y, tx: X, ty: Y, dur: .85 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { pretzel: ['pretzel1', 'pretzel2'] },
+      casts: {
+        // the great sword hauled back over the shoulder, then rolled round in one turn of the wrists
+        pretzel1: [[0, {}], [.5, { r: [-5, -6], ang: -130, l: [-4, -5], lean: -4, crouch: 4, wide: 11 }], [1, { r: [-8, -9], ang: -160, l: [-7, -8], lean: -7, crouch: 6, wide: 13 }], [1.3, { r: [13, -3], ang: -20, l: [10, -2], lean: 11, crouch: 7, wide: 14 }], [1.9, { r: [11, 3], ang: 150, l: [8, 3], lean: 9, crouch: 6, wide: 14 }], [2.4, { r: [13, 0], ang: 20, l: [9, 0], lean: 8, crouch: 5, wide: 12 }], [3, {}]],
+        // both hands draw it back level at the hip, then the whole body goes in behind the point
+        pretzel2: [[0, {}], [.5, { r: [-6, 0], ang: 2, l: [-5, 1], lean: -4, crouch: 5, wide: 11 }], [1, { r: [-13, 0], ang: 0, l: [-11, 1], lean: -8, crouch: 8, wide: 14 }], [1.2, { r: [18, -1], ang: 0, l: [15, 0], lean: 16, crouch: 7, wide: 16 }], [2.4, { r: [17, 0], ang: 2, l: [14, 1], lean: 13, crouch: 6, wide: 14 }], [3, {}]],
+      },
+      draw: {
+        pretzel1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.pretzel1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.pretzel1.wu), x = q.x - cos(q.face) * 14, y = q.y - HIP - 14;
+            if (E.field(e.cam, x - 70, y - 60, x + 70, y + 60, now / 1000)) { for (let i = 0; i < 26; i++) { const k = (rnd(i + 80) + e.t * 2) % 1, a = rnd(i + 81) * TAU, r = 46 * (1 - k); E.blob(x + cos(a) * r, y + sin(a) * r * .75, 2 + 6 * k * u, 2 + 6 * k * u, .4 + .42 * k, 1.2); } E.blob(x, y, 5 + 11 * u, 5 + 11 * u, .5 + .6 * u, 1.5); E.paint(g, BIS); }
+          },
+        },
+        pretzel2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.pretzel2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.pretzel2.wu), c = cos(q.face), s = sin(q.face), x = q.x, y = q.y - HIP;
+            if (E.field(e.cam, x - 80, y - 70, x + 80, y + 60, now / 1000)) { for (let i = 0; i <= 20; i++) { const v = -16 + 40 * i / 20, w = (3 + 7 * sin(PI * i / 20)) * u + 2; E.blob(x + c * v, y + s * v, w, w, .42 + .5 * u, 1.3); } for (let i = 0; i < 18; i++) { const k = (rnd(i + 130) + e.t * 2.2) % 1, a = rnd(i + 131) * TAU, r = 44 * (1 - k); E.blob(x + c * 8 + cos(a) * r, y + s * 8 + sin(a) * r * .75, 2 + 5 * k * u, 2 + 5 * k * u, .4 + .4 * k, 1.2); } E.paint(g, BIS); }
+            if (u > .7) SWORDS.pix.star(g, x + c * 30, y + s * 30, 5 + 12 * ramp(u, .7, 1), '#ffffff', .3, '#4a220a');
+          },
+        },
+        // the thrust and the crack: a round biscuit of light breaks open at the point, one body with the blade that made it
+        pretzel2: {
+          dim: (e) => .65 * ramp(e.t, 0, .06) * (1 - ramp(e.t, .5, .85)),
+          over(g, e, now) {
+            const M = MOVE.pretzel2, T = now / 1000, x = e.x, y = e.y - HIP, X = e.tx, Y = e.ty - HIP, a = e.a, c = cos(a), s = sin(a), L = hypot(X - x, Y - y), go = ramp(e.t, 0, .07), d = e.t - .07, die = ramp(d, .24, .55); if (die >= 1) return;
+            const at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
+            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, Y, '#1c0c04', '#ffd878', e.cam[0], e.cam[1], 113); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(x, X) - 120, Math.min(y, Y) - 120, Math.max(x, X) + 120, Math.max(y, Y) + 120, T)) {
+              if (die < .5) for (let i = 0; i <= 24; i++) { const k = i / 24, w = (6 + 9 * k) * (1 - die * 2) + 1, [bx, by] = at(12 + (L * go - 12) * k, 0); E.blob(bx, by, w + 2, w + 2, .66, 1.2); }
+              if (d >= 0) {
+                const open = out(ramp(d, 0, .1)), R = M.radius * open * (1 + .2 * die);
+                // the crust: a scalloped round rim
+                if (die < .7) for (let i = 0; i <= 64; i++) { const t = i * TAU / 64, q = R * (1 + .11 * cos(t * 12)); E.blob(X + cos(t) * q * .9, Y + sin(t) * q * .9, 10 * (1 - die) + 2, 10 * (1 - die) + 2, .66, .9 * (1 - die)); }
+                for (let j = 0; j < 7 && die < .4; j++) { const t = j * TAU / 7 + .3; E.arc(E.bolt([X, Y], [X + cos(t) * R * .92, Y + sin(t) * R * .92], 0, j + 17, 9, 10 * (1 - die) + 1, 2), 1); }
+                E.blob(X, Y, 24 * open * (1 - die) + 2, 24 * open * (1 - die) + 2, 1.16 - .3 * die, 1.2 * (1 - die));
+              }
+              E.paint(g, BIS);
+            }
+            if (die < .4) { const k = 1 - die * 2.5, w = 8 * k, tip = L * go + 4; poly(g, [at(14, -w * .6), at(tip - w * 2.4, -w), at(tip, 0), at(tip - w * 2.4, w), at(14, w * .6)], HOT, '#4a220a'); }
+            if (d >= 0 && die < .4) SWORDS.pix.star(g, X, Y, 24 * (1 - die * 2), '#ffffff', .3, '#4a220a');
+            // the pieces of crust that fly off
+            if (d >= 0) for (let i = 0; i < 70; i++) { const life = .2 + .35 * rnd(i + 140); if (d > life) continue; const t = rnd(i + 141) * TAU, v = 90 + 230 * rnd(i + 142); dot(g, X + cos(t) * (30 + v * d), Y + sin(t) * (30 + v * d) + 220 * d * d, i % 3 ? '#e09432' : '#ffd878', rnd(i + 143) < .35 ? 6 : rnd(i + 143) < .7 ? 4 : 2); }
+          },
+        },
+        // one huge pretzel of light, drawn as fast as the blade can go
+        pretzel1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .5, .8)),
+          over(g, e, now) {
+            const M = MOVE.pretzel1, T = now / 1000, X = e.x + cos(e.a) * e.d, Y = e.y + sin(e.a) * e.d - HIP, go = ramp(e.t, 0, M.act - .04), d = e.t - .26, die = ramp(d, .14, .5); if (die >= 1) return;
+            const grow = 1.04 + .16 * out(die), n = max(2, round((KNOT.length - 1) * go) + 1), P = KNOT.slice(0, n).map(([x, y]) => [X + x * grow, Y + y * grow]), head = P[P.length - 1];
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#1c0c04', '#ffd878', e.cam[0], e.cam[1], 109); g.globalAlpha = 1; }
+            if (E.field(e.cam, X - 130, Y - 110, X + 130, Y + 110, T)) {
+              // the thread from his blade to where the drawing starts
+              if (go < .6) for (let i = 0; i <= 14; i++) { const k = i / 14; E.blob(e.x + (P[0][0] - e.x) * k, e.y - HIP + (P[0][1] - e.y + HIP) * k, 9, 9, .55, 1.2); }
+              if (die < .5) for (const [x, y] of P) { E.blob(x, y, 15 * (1 - die) + 2, 15 * (1 - die) + 2, .6, 1.1); E.blob(x, y, 8 * (1 - die) + 1, 8 * (1 - die) + 1, .95, .5); }
+              if (go < 1) E.blob(...head, 20, 20, 1.15, 1.3);
+              E.paint(g, BIS);
+            }
+            if (die < .5 && P.length > 1) stroke(g, P, max(2, round(6 * (1 - die * 1.6))), HOT);
+            if (go < 1) SWORDS.pix.star(g, ...head, 13, '#ffffff', .3, '#4a220a');
+            if (d >= 0 && d < .2) SWORDS.pix.star(g, X, Y, 24 * (1 - ramp(d, .1, .2)), '#ffffff', .3, '#4a220a');
+            // crumbs
+            for (let i = 0; i < 80; i++) { const born = i < 40 ? rnd(i + 90) * M.act : .26, age = e.t - born; if (age < 0 || age > .2 + .3 * rnd(i + 91)) continue; const [kx, ky] = KNOT[Math.floor(rnd(i + 92) * KNOT.length)], a = atan2(ky, kx), v = 40 + 150 * rnd(i + 93); dot(g, X + kx * grow + cos(a) * v * age, Y + ky * grow + sin(a) * v * age + 140 * age * age, i % 3 ? '#ffd878' : '#e09432', rnd(i + 94) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
