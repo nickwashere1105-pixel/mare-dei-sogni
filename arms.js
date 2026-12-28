@@ -1326,5 +1326,56 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO }, casts: CASTS, draw: DRAW });
+  // ---------- Sabo's pipe ----------
+  // Pipe Storm: thrusts too fast to count, fanned out in front of him
+  const PIPE = {
+    pipestorm: {
+      name: 'Pipe Storm', m: .5, wu: .28, act: .62, rec: .32, stam: 28, stag: 22, knock: 25, cd: 8, far: 140, hits: 7, gap: .085, tone: [420, 800],
+      tick(p, mv, dt, W) {
+        const M = PIPE.pipestorm; if (p.t < mv.wu) return;
+        if (mv.n === undefined) mv.n = 0;
+        while (mv.n < M.hits && p.t >= mv.wu + .03 + mv.n * M.gap) {
+          const k = mv.n++, last = k === M.hits - 1, c = cos(p.face), s = sin(p.face); let hit = 0;
+          for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > M.far + r || abs(dy * c - dx * s) > 14 + along * .36 + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill', m: last ? mv.m * 2 : mv.m, stag: last ? 80 : mv.stag, knock: last ? 210 : mv.knock }, p.face); hit++; }
+          if (hit) { W.freeze(last ? .09 : .02); W.shake(last ? 7 : 2); }
+        }
+      },
+      see(W, q, S) {
+        const M = PIPE.pipestorm;
+        loud(W, S.near, () => { for (let k = 0; k < M.hits; k++) W.later(.03 + k * M.gap, () => { W.noise(.07, .18 + k * .02, 5200 - k * 300); W.tone(1100 - k * 60, .06, 'sawtooth', .06, -600); }); W.later(.03 + (M.hits - 1) * M.gap, () => W.tone(80, .3, 'sawtooth', .16, -30)); });
+        return { k: 'pipestorm', ...S, t: 0, dur: .98 };
+      },
+    },
+  };
+  // the arms pump in and out, a little high and a little low, then one hardest thrust
+  CASTS.pipestorm = [[0, {}], [.8, JAB(-6, 0, -9, -3)], [1, JAB(-7, 0, -10, -4)], ...Array.from({ length: 12 }, (_, i) => [1.04 + i * .076, i % 2 ? JAB(1, 0, -5, 3) : JAB(14, [-13, 9, -4, 13, -9, 4][i / 2], 6, 9)]), [1.97, JAB(18, 0, 9, 13)], [2.5, JAB(16, 0, 8, 11)], [3, {}]];
+  CASTS.pipestorm.bare = true;
+  const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
+  // one thrust of the storm: a stab that never thins to nothing at the root, so every one stays joined to the knot
+  function jab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(min(4.5, h), h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8)); if (r >= 2 && (u < .96 || r < 5)) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.45 + .6 * min(1, u * 1.6)), .5); } }
+  // one fan of force, every thrust rooted in the same knot at his hands
+  function gale(g, e, cam) {
+    const M = PIPE.pipestorm, q = e.q, [hx, hy] = casting(q, 'pipestorm') ? (({ hx, hy }) => [hx, hy])(club(q, CASTS.pipestorm)) : [q.x, q.y - HIP];
+    const rx = hx + cos(e.a) * 22, ry = hy + sin(e.a) * 22;
+    const grow = out(ramp(e.t, 0, .08)), end = .03 + (M.hits - 1) * M.gap, fade = 1 - ramp(e.t, end + .1, e.dur), big = ramp(e.t, end - .02, end + .04), f = floor(e.t * 24);
+    if (fade <= .03 || !field(cam, hx - 190, hy - 160, hx + 190, hy + 160, e.t)) return;
+    for (let i = 0; i < 9; i++) { const a = e.a + (i - 4) * .09 * (1 - .5 * big) + (rnd(f * 13 + i) - .5) * .07, len = (78 + 62 * rnd(f * 7 + i * 3)) * grow * (.55 + .45 * fade); jab(rx, ry, a, len, 7 * fade, .45 + .6 * fade); }
+    if (big > 0) jab(rx, ry, e.a, (M.far + 12) * out(big), 17 * fade, .5 + .65 * fade);
+    blob(rx + cos(e.a) * 4, ry + sin(e.a) * 4, 10 * fade, 11 * fade, 1.05, .8); paint(g, GALE);
+  }
+  DRAW.pipestormcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, PIPE.pipestorm.wu); if (!casting(q, 'pipestorm') || u < .3) return;
+      const C = club(q, CASTS.pipestorm), x = C.hx + cos(q.face) * 30, y = C.hy + sin(q.face) * 30;
+      if (field(camOf(g), x - 40, y - 30, x + 40, y + 30, e.t)) { blob(x, y, 24 * u, 10 * u, .95, .6); paint(g, GALE); }
+    },
+  };
+  // whole under the pirate so the pipe lies on top of it, and again over everything only past the end of the pipe
+  DRAW.pipestorm = {
+    ground(g, e) { gale(g, e, camOf(g)); },
+    over(g, e) { const q = e.q, C = casting(q, 'pipestorm') ? club(q, CASTS.pipestorm) : { hx: q.x, hy: q.y - HIP }; beyond(g, C.hx, C.hy, e.a, () => gale(g, e, e.cam)); },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE }, casts: CASTS, draw: DRAW });
 })();
