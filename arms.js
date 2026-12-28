@@ -1065,5 +1065,49 @@
   DRAW.drillcharge = { ground(g, e) { winding(g, e, camOf(g), false); }, over(g, e) { winding(g, e, e.cam, true); } };
   DRAW.drill = { ground(g, e) { drilling(g, e, camOf(g), false); }, over(g, e) { drilling(g, e, e.cam, true); } };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE }, casts: CASTS, draw: DRAW });
+  // ---------- Smoker's jitte ----------
+  // Seastone Thrust: one quick stab, the sea opening in rings past its Seastone end
+  const JITTE = {
+    seastone: {
+      name: 'Seastone Thrust', m: 2.7, wu: .32, act: .14, rec: .42, stam: 30, stag: 90, knock: 200, cd: 8, far: 140, half: 20, tone: [180, 300],
+      tick(p, mv, dt, W) {
+        const M = JITTE.seastone; if (p.t < mv.wu + .04 || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face); let n = 0;
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > M.far + r || abs(dy * c - dx * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.08); W.shake(6); }
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.1, .24, 4200); W.tone(700, .12, 'sawtooth', .08, -420); W.later(.05, () => { W.noise(.5, .24, 900); W.tone(130, .4, 'sine', .18, -60); }); });
+        return { k: 'seastone', ...S, t: 0, dur: .62 };
+      },
+    },
+  };
+  CASTS.seastone = [[0, {}], [.8, JAB(-6, 0, -9, -4)], [1, JAB(-8, 0, -10, -5)], [1.3, JAB(17, 0, 8, 12)], [2.5, JAB(16, 0, 7, 10)], [3, {}]];
+  CASTS.seastone.bare = true;   // the thrust is its own picture: no swing trail from the game over it
+  const SEA = ENERGY.palette(['#0c3a52', '#14707e', '#22a8a4', '#6fe0cc', '#cffaf0', '#ffffff']);
+  // a ring of water standing across the line of the thrust at (x, y), rx deep and ry tall
+  function ring3(x, y, a, rx, ry, r, heat) { const c = cos(a), s = sin(a); for (let i = 0; i < 64; i++) { const t = i / 64 * TAU, u = cos(t) * rx, v = sin(t) * ry; blob(x + c * u - s * v, y + s * u + c * v, r, r, heat, .45); } }
+  function seaThrust(g, e, cam, front) {
+    const q = e.q, P = casting(q, 'seastone'), C = P ? club(q, CASTS.seastone) : null, [hx, hy] = C ? [C.hx, C.hy] : [q.x, q.y - HIP], a = e.a, c = cos(a), s = sin(a);
+    const grow = out(ramp(e.t, 0, .08)), thin = 1 - ramp(e.t, .2, .46);
+    const paintIt = () => {
+      if (!field(cam, hx - 160, hy - 160, hx + 160, hy + 160, e.t)) return;
+      if (thin > .1) for (let d = 0; d <= 96 * grow; d += 3) { const u = d / 96, r = thin * (u < .65 ? 3 + 9 * u / .65 : 12 * (max(0, 1 - u) / .35) ** .8); if (r > 2) blob(hx + c * (18 + d), hy + s * (18 + d), r, r, .6 + .45 * u, .4); }
+      // the rings open one after another, each wider than the last, then run thin
+      for (const [i, d, rx, ry, w, heat] of [[0, 52, 9, 24, 4.5, .95], [1, 74, 11, 36, 4, .75], [2, 96, 10, 46, 3.6, .58]]) { const t = e.t - .03 - i * .055; if (t <= 0) continue; const k = out(ramp(t, 0, .2)), gone = ramp(t, .2, .42); if (gone < 1) ring3(hx + c * (d + 10 * gone), hy + s * (d + 10 * gone), a, rx * (.5 + .5 * k), ry * (.3 + .7 * k + .15 * gone), w * (1 - .55 * gone), heat * (1 - .4 * gone)); }
+      paint(g, SEA);
+    };
+    if (front) beyond(g, hx, hy, a, paintIt); else paintIt();
+  }
+  DRAW.seastonecharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, JITTE.seastone.wu); if (!casting(q, 'seastone') || u < .3) return;
+      const C = club(q, CASTS.seastone), x = C.hx + cos(q.face) * 50, y = C.hy + sin(q.face) * 50;
+      if (field(camOf(g), x - 40, y - 40, x + 40, y + 40, e.t)) { ring3(x, y, q.face, 7 * u, 18 * (1.3 - u), 3 * u, .85); paint(g, SEA); }
+    },
+  };
+  DRAW.seastone = { ground(g, e) { seaThrust(g, e, camOf(g), false); }, over(g, e) { seaThrust(g, e, e.cam, true); } };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE }, casts: CASTS, draw: DRAW });
 })();

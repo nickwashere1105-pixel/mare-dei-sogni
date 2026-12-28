@@ -2219,7 +2219,7 @@
   }
   // the trail a weapon leaves: exactly the area that hits, so what you see is what lands
   function trail(p, front) {
-    const m = p.move, k = (p.t - m.wu) / m.act; if (!m || m.jetBlow || m.fruit || /^(neko|hyb|quake|sei|drg|az):/.test(m.clip) || m.none || m.ranged || k < 0 || k > 1.6 || (Math.sin(p.face) > -0.3) !== !!front) return; const own = p === player, set = p.wb.prof;
+    const m = p.move, k = (p.t - m.wu) / m.act; if (!m || m.jetBlow || m.fruit || /^(neko|hyb|quake|sei|drg|az):/.test(m.clip) || m.none || m.ranged || (m.clip.startsWith('cast:') && ANIMS.CASTS[m.clip.slice(5)]?.bare) || k < 0 || k > 1.6 || (Math.sin(p.face) > -0.3) !== !!front) return; const own = p === player, set = p.wb.prof;
     const mm = own ? m : { ...m, ...((ANIMS.clipOf(ANIMS.setOf(p.sprite.style, p.wb.kind), m.clip) || {}).mv || {}) }, blunt = ['unarmed', 'knuckles', 'staff'].includes(p.wb.kind), r = mm.radius || mm.range || p.wb.range || set.range, cx = p.x, cy = p.y - 14 * (p.scale || 1);
     const [lo, hi] = mm.radius ? [0, 6.28] : swept({ ...mm, arc: mm.arc || set.arc }, Math.min(1, k), p.face), n = Math.max(1, Math.min(3, p.wb.kind === 'katana3' ? 3 : p.wb.kind === 'katana2' ? 2 : 1)), fade = k > 1 ? Math.max(0, 1 - (k - 1) / 0.6) : 1; if (hi - lo < 0.05) return;
     const col = (i) => (p.haki > 0 ? '#5a3a9a' : p.form === 'leopard' ? '#f0c04a' : p.wb.blades[i] || (blunt ? '#ffe8b0' : ['#f4f8ff', '#cfe0ff', '#ffe9c0'][i]));
