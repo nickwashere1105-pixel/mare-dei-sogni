@@ -680,6 +680,42 @@
   L.shamrock_breeches = { id: 'shamrock_breeches', slot: 'legs', pants: SR_WHITE, hem: 1, seam: SR_WHITED, boot: '#141218', top: .9, sole: '#060608', deco: 'shamrock_breeches' };
   L.shamrock_gloves = { id: 'shamrock_gloves', slot: 'acc', at: 'gloves', c: '#a42c44', lo: '#681428', cuff: '#f0c038' };
 
+  // ================= Gunko =================
+  const GK_PINK = '#f49890', GK_PINKD = '#c46a68', GK_PINKL = '#ffb8b0', GK_RED = '#d83c30', GK_REDD = '#a8261e', GK_BLK = '#1e1e28', GK_BLKD = '#0f0f16', GK_BLKL = '#32323e', GK_GOLD = '#f0c040', GK_LENS = '#48c0c8', GK_WRAP = '#f0eee8', GK_WRAPD = '#bcb8b0', GK_BOOT = '#4c2868';
+  // the pink cape hanging open, its red inside behind the legs
+  const gkInside = (k) => { const top = k.ty, n = k.floor - 2 - top; for (let y = 0; y <= n; y++) { const g = R(y * 2 / n), b = k.side ? k.blow(y, n) : 0;
+      const x0 = k.side ? k.cx - 4 - g - b : k.cx - 6 - g, x1 = k.side ? k.cx - 1 - (b >> 1) : k.cx + 5 + g;
+      for (let x = x0; x <= x1; x++) { const out = k.side ? x < x0 + 2 : x === x0 || x === x1; k.put(x, top + y, y === n ? GK_PINKD : out ? GK_PINK : (x + 40) % 4 === 0 ? GK_REDD : GK_RED); } } };
+  D.gunko_cape = {
+    rear(k) { if (!k.back) gkInside(k); },
+    body(k) { if (k.back) { long(k, [GK_PINK, GK_PINKD, GK_PINKL, GK_RED, GK_PINK, GK_PINKD]); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: GK_BLK, d: GK_BLKD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over(k) { const y = k.ty; if (k.side) { k.box(k.cx - 5, y, 5, 2, GK_PINK); return; } if (k.back) { k.box(k.cx - 5, y - 1, 10, 3, GK_PINK); for (let x = k.cx - 5; x < k.cx + 5; x++) k.put(x, y + 1, GK_PINKD); return; }
+      for (let x = k.cx - 5; x < k.cx + 5; x++) { const mid = x >= k.cx - 2 && x < k.cx + 2; k.put(x, y + (mid ? 1 : 0), GK_PINKL); k.put(x, y + (mid ? 2 : 1), GK_PINK); } } };
+  // the long black jacket, two rows of gold buttons, a high zipped collar
+  D.gunko_jacket = {
+    body(k) { if (hidden(k)) return; for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r); for (let x = i; x < i + w; x++) k.put(x, k.ty + r, x >= i + w - 2 ? GK_BLKD : GK_BLK); }
+      const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) for (let j = 0; j < 2; j++) k.put(i + x, k.hipJ + j, x >= w - 2 || j ? GK_BLKD : GK_BLK);
+      if (k.back) return; for (let r = 1; r <= k.torN; r += 2) { if (k.side) k.put(k.cx + 1, k.ty + r, GK_GOLD); else { k.put(k.cx - 2, k.ty + r, GK_GOLD); k.put(k.cx + 1, k.ty + r, GK_GOLD); } } },
+    over(k) { if (hidden(k)) return; const y = k.ty - 1; if (k.side) { k.box(k.cx - 2, y, 5, 1, GK_BLK); return; } k.box(k.cx - 3, y, 6, 1, GK_BLK); k.put(k.cx - 1, y, GK_BLKL); } };
+  // short black shorts, bare legs, bandaged shins, tall purple boots
+  D.gunko_boots = { legs(k) { if (!k.legCells) return; const p = k.ramp(GK_BLK); k.legCells((x, y, c) => { if (c !== p.m && c !== p.d && c !== p.l) return; if (y <= k.hipJ) return;
+    if (y >= k.floor - 4) k.put(x, y, y % 2 ? GK_WRAPD : GK_WRAP); else k.put(x, y, c === p.d ? k.skin.d : k.skin.m); }); } };
+  // the black cap, gold goggles pushed up on it
+  const gkcap = (put, hx, hy, side, back) => {
+    for (let y = -4; y <= 1; y++) { const a = y === -4 ? 1 : y === 1 ? 0 : -1; for (let x = a; x <= 7 - a; x++) put(hx + x, hy + y, x === a ? GK_BLKL : x >= 6 - a ? GK_BLKD : GK_BLK); }
+    for (let x = 0; x <= 7; x++) put(hx + x, hy + 2, back ? GK_BLKD : GK_GOLD);
+    if (back) return;
+    for (let x = side ? 4 : 0; x <= (side ? 9 : 5); x++) put(hx + x, hy + 3, '#3a3a48');
+    for (const o of side ? [4] : [0, 4]) { for (let x = 0; x < 4; x++) for (let y = -2; y <= 0; y++) { if ((x === 0 || x === 3) && y !== -1) continue; put(hx + o + x, hy + y, x === 0 || x === 3 || y !== -1 ? GK_GOLD : x === 1 ? '#c0f0f0' : GK_LENS); } } };
+  if (window.CHUNK) CHUNK.HATS.gunkocap = ({ hx, hy, side, back }) => gkcap(CHUNK.brush.put, hx, hy, side, back);
+  L.gunko_cap = { id: 'gunko_cap', slot: 'head', cut: 'gunkocap', c: GK_BLK, flat: 1 };
+  L.gunko_cape = { id: 'gunko_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: GK_PINK, sleeve: 0, under: '#d89c6c', trim: GK_RED, button: GK_PINKD, deco: 'gunko_cape' };
+  L.gunko_jacket = { id: 'gunko_jacket', slot: 'body', cut: 'vest', c: GK_BLK, sleeve: 99, arm: GK_BLK, cuff: GK_BLKL, deco: 'gunko_jacket' };
+  L.gunko_boots = { id: 'gunko_boots', slot: 'legs', pants: GK_BLK, hem: 1, boot: GK_BOOT, top: .75, sole: '#1c0c28', deco: 'gunko_boots' };
+  L.gunko_wrap = { id: 'gunko_wrap', slot: 'acc', at: 'mouth', c: GK_WRAP, lo: GK_WRAPD, teeth: '#d8d4cc', strap: GK_WRAPD };
+  if (window.WEARART) WEARART.HAT.gunkocap = (k) => { const s = k.hw / 8; gkcap((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -946,5 +982,20 @@
   Object.assign(PX.ICONS, {
     shamrock_jacket: ['.bb...bb.', 'aaab.baaa', 'aaaaaaaaa', 'aabbbbbaa', 'aa.aaaa.a', 'aabbbbbaa', 'bb.aaaa.b', '...bbbb..', '.........'],
     shamrock_breeches: ['.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.bb...bb.', '.cc...cc.', '.cc...cc.', 'ccc...ccc', '.........'],
+  });
+
+  const gunko = [
+    { id: 'gunko_cap', name: 'Gunko’s Goggled Cap', cat: 'armor', part: 'head', def: 3, weight: .5, poise: 1, desc: 'A black cap with gold goggles pushed up on it.', sprite: { acc: 'gunkocap' }, icon: ['gunko_cap', { a: '#2c2c38', b: '#f0c040', c: '#48c0c8' }] },
+    { id: 'gunko_cape', name: 'Gunko’s Pink Cape', cat: 'accessory', def: 12, weight: 3, poise: 4, desc: 'A long pink cape, red inside, folded round the shoulders.', sprite: { clothes: 'coat', clothHex: '#f49890', trimHex: '#d83c30' }, icon: ['coat', { c: '#f49890', d: '#c46a68', w: '#d83c30', g: '#ffb8b0' }] },
+    { id: 'gunko_jacket', name: 'Gunko’s Long Jacket', cat: 'armor', part: 'body', def: 6, weight: 1.5, poise: 2, desc: 'A long black jacket with two rows of gold buttons and sleeves too long for any arm.', sprite: { clothes: 'jacket', clothHex: '#1e1e28' }, icon: ['gunko_jacket', { a: '#2c2c38', b: '#f0c040' }] },
+    { id: 'gunko_boots', name: 'Gunko’s Wraps and Boots', cat: 'armor', part: 'legs', def: 3, weight: 1.5, poise: 1, desc: 'Short black shorts, bandaged shins and tall purple boots.', sprite: { pantsHex: '#1e1e28' }, icon: ['gunko_boots', { a: '#f0eee8', b: '#4c2868' }] },
+    { id: 'gunko_wrap', name: 'Gunko’s Face Bandage', cat: 'accessory', weight: .1, desc: 'White bandages wound over nose and mouth.', icon: ['gunko_wrap', { a: '#f0eee8', b: '#bcb8b0' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(gunko.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Gunko', ...d })));
+  Object.assign(PX.ICONS, {
+    gunko_cap: ['.........', '..aaaaa..', '.aaaaaaa.', '.bbbabbb.', '.bcbabcb.', '.bbbbbbb.', '..aaaaa..', '.........', '.........'],
+    gunko_jacket: ['...aaa...', '.aaaaaaa.', 'aaabababa', 'aaaaaaaaa', 'aaabaabaa', 'aaaaaaaaa', 'aaabaabaa', 'aa.aaaa.a', '.........'],
+    gunko_boots: ['.aa...aa.', '.aa...aa.', '.aa...aa.', '.bb...bb.', '.bb...bb.', '.bb...bb.', 'bbb...bbb', 'b.b...b.b', '.........'],
+    gunko_wrap: ['.........', '.........', 'aaaaaaaaa', 'bbaabbaab', 'aaaaaaaaa', '.bbaabba.', '..aaaaa..', '.........', '.........'],
   });
 })();
