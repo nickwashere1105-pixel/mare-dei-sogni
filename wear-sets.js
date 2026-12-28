@@ -71,16 +71,16 @@
 
   // ---------- the great black coat: ragged, spread wide, a thick collar of fur on both shoulders ----------
   const RAG = [0, 1, 2, 1, 0, 2, 1];
-  const coat = (k) => { const top = k.ty - 1, bottom = k.floor - 2, n = bottom - top, flap = F(k.t / 260);
+  const coat = (k, P = [COAT, COATL, COATD]) => { const [COAT, COATL, COATD] = P, top = k.ty - 1, bottom = k.floor - 2, n = bottom - top, flap = F(k.t / 260);
     for (let y = 0; y <= n; y++) { const g = R(Math.min(1, y / (n * .6)) * 2), jag = RAG[(y + flap) % 7] >> 1;
       const x0 = k.side ? k.cx - 4 - (g >> 1) - jag - k.blow(y, n) : k.cx - 6 - g - jag, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 5 + g + jag;
       for (let x = x0; x <= x1; x++) { if (y > n - RAG[(x + 70) % 7] || (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3)) continue; const u = x + 70, edge = x === x0 || (!k.side && x === x1);
         k.put(x, top + y, edge ? COATD : (u * 2 + y * 3) % 11 === 0 || (u * 2 + y * 3) % 11 === 1 && y % 3 === 0 ? COATL : (u + y) % 5 === 0 ? COATD : COAT); } } };
   // the fur on the shoulders, in tufts
-  const tuft = (k, x, y, w) => { for (let i = 0; i < w; i++) { k.put(x + i, y, (i % 3 === 1) ? COATL : COAT); k.put(x + i, y + 1, COAT); if (i % 2 === 0) { k.put(x + i, y - 1, COAT); k.put(x + i, y + 2, COATD); } } };
-  const collar = (k) => { const y = k.ty; if (k.side) { tuft(k, k.cx - 5, y - 1, 5); tuft(k, k.cx - 4, y + 1, 3); return; }
-    if (k.back) { tuft(k, k.cx - 6, y - 1, 12); tuft(k, k.cx - 6, y + 1, 4); tuft(k, k.cx + 2, y + 1, 4); return; }
-    tuft(k, k.cx - 7, y - 1, 3); tuft(k, k.cx + 4, y - 1, 3); };
+  const tuft = (k, x, y, w, P = [COAT, COATL, COATD]) => { const [COAT, COATL, COATD] = P; for (let i = 0; i < w; i++) { k.put(x + i, y, (i % 3 === 1) ? COATL : COAT); k.put(x + i, y + 1, COAT); if (i % 2 === 0) { k.put(x + i, y - 1, COAT); k.put(x + i, y + 2, COATD); } } };
+  const collar = (k, P) => { const y = k.ty, tu = (x, j, w) => tuft(k, x, j, w, Array.isArray(P) ? P : undefined); if (k.side) { tu(k.cx - 5, y - 1, 5); tu(k.cx - 4, y + 1, 3); return; }
+    if (k.back) { tu(k.cx - 6, y - 1, 12); tu(k.cx - 6, y + 1, 4); tu(k.cx + 2, y + 1, 4); return; }
+    tu(k.cx - 7, y - 1, 3); tu(k.cx + 4, y - 1, 3); };
   D.rocks_coat = {
     rear(k) { if (!k.back) coat(k); },
     body(k) { if (k.back) { coat(k); return; }
@@ -258,6 +258,38 @@
   L.harald_trousers = { id: 'harald_trousers', slot: 'legs', pants: NAVYK, hem: 1, boot: '#6a2c1c', top: .72, sole: '#2a100a', deco: 'harald_trousers' };
   L.harald_gauntlets = { id: 'harald_gauntlets', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'gauntlet', c: '#7a4022', d: '#4a2414', pic: ['.aaa.', 'acaca', 'aaaaa'], ink: { a: '#7a4022', c: SCALE } };
 
+  // ================= Prince Loki of Elbaf =================
+  const VIO = ['#7c4c9c', '#a878c4', '#4c2868'], HELM = '#1e1a24', HELML = '#453c52', HORNW = '#ece8dc', HORND = '#a8a294', RIM = '#c8a44c', WRAP = '#f2f0ea', ROYAL = '#3c3496', ROYALD = '#241e62', OLIVE = '#a89c54', OLIVED = '#6c6030', BLK = '#15141c';
+  D.loki_coat = {
+    rear(k) { if (!k.back) coat(k, VIO); },
+    body(k) { if (k.back) { coat(k, VIO); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: VIO[0], d: VIO[2] } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over(k) { collar(k, VIO); },
+  };
+  // the black helmet with its two long curved horns, and the white cloth bound over his eyes
+  const HORNS = [[-1, 0], [-2, -1], [-3, -2], [-3, -3], [-3, -4], [-2, -5], [-1, -6]];
+  const helm = (put, hx, hy, side, back) => {
+    const horn = (x0, s) => HORNS.forEach(([x, y], n) => { const c = n < 2 ? HELML : HORNW; put(x0 + s * x, hy + y, c); if (n > 0 && n < 5) put(x0 + s * (x + 1), hy + y, n < 2 ? HELM : HORND); });
+    if (side) { horn(hx + 2, 1); horn(hx + 7, -1); } else { horn(hx, 1); horn(hx + 7, -1); }
+    for (let x = 1; x <= 6; x++) put(hx + x, hy - 2, HELM); for (let y = -1; y <= 1; y++) for (let x = 0; x <= 7; x++) put(hx + x, hy + y, x === 1 ? HELML : HELM); for (let x = 0; x <= 7; x++) put(hx + x, hy + 2, x % 3 === 1 ? HORNW : RIM);
+    put(hx + 3, hy - 3, HORNW); put(hx + 4, hy - 3, HORND); put(hx + 3, hy - 4, HORNW);
+    for (let x = side ? 3 : 0; x <= 7; x++) put(hx + x, hy + 5, WRAP); };
+  if (window.CHUNK) CHUNK.HATS.lokihelm = ({ hx, hy, side, back }) => helm(CHUNK.brush.put, hx, hy, side, back);
+  // black trousers into black boots with pale fur, a broad belt with a great buckle, the blue cloth hanging in front
+  const cloth = (k) => { const x = k.side ? k.cx + 1 : k.cx - 2, w = k.side ? 2 : 4; for (let j = 0; j < 5; j++) for (let n = 0; n < w; n++) { if (j === 4 && (n === 0 || n === w - 1)) continue; k.put(x + n, k.hipJ + j, j === 3 ? RIM : n === w - 1 ? ROYALD : ROYAL); } };
+  const lbelt = (k) => { const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 3, OLIVE); k.put(i + x, k.hipJ - 2, x % 2 ? OLIVED : OLIVE); k.put(i + x, k.hipJ - 1, OLIVED); }
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 2; k.box(x, k.hipJ - 3, k.side ? 2 : 4, 3, RIM); k.put(x + 1, k.hipJ - 2, BLK); if (!k.side) k.put(x + 2, k.hipJ - 2, BLK); } };
+  D.loki_trousers = {
+    legs(k) { if (k.legCells) k.legCells((x, y) => { const d = k.floor - y; if (d === 3) k.put(x, y, x % 2 ? '#e8dcb4' : '#b8a878'); else if (d === 4 && x % 2 === 0) k.put(x, y, '#e8dcb4'); }); },
+    waist(k) { if (k.back && k.B.cut === 'cape') return; cloth(k); lbelt(k); },
+  };
+
+  L.loki_helm = { id: 'loki_helm', slot: 'head', cut: 'lokihelm', c: HELM, flat: 1 };
+  L.loki_coat = { id: 'loki_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: VIO[0], sleeve: 0, under: '#d89c6c', trim: VIO[1], deco: 'loki_coat' };
+  L.loki_trousers = { id: 'loki_trousers', slot: 'legs', pants: BLK, hem: 1, boot: '#0c0b10', top: .72, sole: '#050407', deco: 'loki_trousers' };
+  L.loki_gloves = { id: 'loki_gloves', slot: 'acc', at: 'gloves', c: '#1c1a24', lo: '#0c0b10', cuff: '#4c4458' };
+  if (window.WEARART) WEARART.HAT.lokihelm = (k) => { const s = k.hw / 8; helm((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -346,5 +378,17 @@
     harald_armor: ['.cc...cc.', 'caac.caac', 'ababcbaba', '.abababa.', '.bababab.', '.abababa.', '.bbbbbbb.', '.........', '.........'],
     harald_trousers: ['.ddddddd.', '.aaacaaa.', '.dddcddd.', 'bbbbbbbbb', '.bbbbbbb.', '.aa...aa.', '.aa...aa.', '.dd...dd.', '.........'],
     harald_gauntlets: ['.bb......', '.........', '.aaa.....', 'acaca.bb.', 'aaaaa....', '.aaa.aaa.', '....acaca', '....aaaaa', '.........'],
+  });
+
+  const loki = [
+    { id: 'loki_helm', name: 'Loki’s Horned Helm', cat: 'armor', part: 'head', def: 7, weight: 1.5, poise: 3, desc: 'A black helm with two long curved horns, and a white cloth bound over the eyes.', sprite: { acc: 'lokihelm' }, icon: ['loki_helm', { a: '#1e1a24', b: '#ece8dc', c: '#c8a44c' }] },
+    { id: 'loki_coat', name: 'Loki’s Violet Fur Cloak', cat: 'accessory', def: 16, weight: 6, poise: 6, desc: 'A great ragged cloak of violet fur, thrown over a bare chest.', sprite: { clothes: 'coat', clothHex: '#7c4c9c', trimHex: '#a878c4' }, icon: ['coat', { c: '#7c4c9c', d: '#4c2868', w: '#4c2868', g: '#a878c4' }] },
+    { id: 'loki_trousers', name: 'Loki’s Belt and Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 1, desc: 'A broad belt with a great buckle, a blue cloth hanging in front, black trousers and fur-topped boots.', sprite: { pantsHex: '#15141c' }, icon: ['loki_trousers', { a: '#15141c', b: '#3c3496', c: '#c8a44c', d: '#e8dcb4' }] },
+    { id: 'loki_gloves', name: 'Loki’s Black Gloves', cat: 'accessory', weight: .4, desc: 'Heavy black gloves, made to hold a very heavy hammer.', icon: ['glove', { c: '#2c2838', d: '#0c0b10', l: '#4c4458' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(loki.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Loki', ...d })));
+  Object.assign(PX.ICONS, {
+    loki_helm: ['b.......b', 'b.......b', 'bb..b..bb', '.b.aaa.b.', '..aaaaa..', '.aaaaaaa.', '.ccccccc.', '.bbbbbbb.', '.........'],
+    loki_trousers: ['.ccccccc.', '.aacccaa.', '.aabbbaa.', '.aabbbaa.', '.aa.b.aa.', '.aa...aa.', '.dd...dd.', '.aa...aa.', '.........'],
   });
 })();
