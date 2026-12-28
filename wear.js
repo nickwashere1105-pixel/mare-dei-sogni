@@ -131,6 +131,7 @@
     shirauo: { art: 'katana', carry: 'hip', len: 28, long: true, grip: 5, fish: true, fin: '#6a9ad0', blade: '#e4edf4', edge: '#ffffff', hilt: '#5a3a7a', wrap: '#b8c8e0', guard: '#ffffff', saya: '#d8d4e4', band: '#5a3a7a' },
     funkfreed: { art: 'cutlass', carry: 'hip', len: 22, long: true, bend: .7, tusks: true, blade: '#d4dae2', spine: '#8c96a2', hilt: '#8f959e', guard: '#a8aeb6', saya: '#7c828c', band: '#f4ecd0' },
     tsujishibai: { art: 'katana', carry: 'hip', len: 24, long: true, brush: true, blade: '#b8823a', edge: '#e8c070', hilt: '#7a1c22', wrap: '#e8e0c8', guard: '#d8ac3c', ink: '#14141c', sheen: '#4a4a6a', tassel: '#d8303a', saya: '#14141c', band: '#d8ac3c' },
+    kogatana: { art: 'cutlass', carry: 'hip', len: 7, bend: 0, pendant: true, blade: '#eef3f8', spine: '#9aa8bc', hilt: '#d8ac3c', guard: '#ffd76a', gem: '#2ab070', saya: '#8a6a24', band: '#2ab070' },
     greatsword: { art: 'great', carry: 'back', len: 16, wide: 3, blade: '#7e828c', hi: '#acb0ba', notch: 1, guard: '#8a6a32', hilt: '#4a2e1a', end: 'flat' },
     saber: { art: 'great', carry: 'back', len: 19, wide: 4, blade: '#8f99a8', hi: '#e4eaf2', cutting: 1, guard: '#33333d', hilt: '#8a2a24', end: 'slant' },
     temperedgreat: { art: 'great', carry: 'back', len: 18, wide: 3, blade: '#b4c0d0', hi: '#f6fbff', guard: '#e0b84c', hilt: '#23304e', end: 'point' },
