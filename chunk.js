@@ -245,11 +245,15 @@ window.CHUNK = (() => {
         p(0, w.wrap); p(0, w.wrap, -up); p(0, w.wrap, -up * 2); way(-3, n, (d) => (d < -2 ? w.blade : w.spine), up); way(-2, n - 1, w.lo, 0.01 * up);
         for (let h = -2; h <= 2; h += .5) for (let e = -2; e <= 2; e += .5) if (h * h + e * e <= 5) p(n + 1 + h, e * up > .6 && h < 1 ? w.hi : e * up < -.8 ? w.lo : w.blade, e + up);
         break; } p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
-      case 'great': if (w.end === 'maul') { // Dosun's: a long wooden haft and a great iron drum across the end, banded, both faces flat
-        for (const e of [0, .8]) way(-5, n - 3, (d) => (d < -3 ? w.lo2 : R(d) % 5 === 0 ? w.wrap : w.hilt), e * up);
-        const pts = []; for (let h = -3.5; h <= 3.5; h += .5) for (let e = -6; e <= 6; e += .5) pts.push([h, e]);
-        for (const [h, e] of pts) if (Math.abs(h) === 3.5 || Math.abs(e) === 6) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p(n + h + x * ca + y * sa, '#1a1a1e', e - x * sa + y * ca);
-        for (const [h, e] of pts) { const E = Math.abs(e); p(n + h, E > 3 && E < 4.5 ? w.guard : h >= 2 || e * up >= 5 ? w.hi : h <= -2 || e * up <= -5 ? w.lo : w.blade, e); }
+      case 'great': if (w.end === 'maul') { // Dosun's: a crooked wooden haft swelling into a knob, a ridged collar, and a long dark head, flat and flared at one end, curving to a split point at the other
+        for (let d = -9; d <= n - 4; d += .5) { const k = Math.min(1, (d + 9) / (n + 3)), bend = Math.sin(d * .42) * .9 * (1 - k * .6), t = d > n - 8 ? 2 : .2 + k * 1.1; for (let e = -t; e <= t; e += .5) p(d, e * up > t * .4 ? w.wrap : e * up < -t * .5 ? w.lo2 : w.hilt, (bend + e) * up); }
+        for (let d = n - 6; d <= n - 3; d += .5) for (let e = -3.5; e <= 3.5; e += .5) p(d, d > n - 5 && d < n - 4 ? w.shine : Math.abs(e) > 2.8 ? '#141418' : w.guard, e * up);
+        const at = (e, h) => { e /= .82; h /= .82; if (e > 7 || e < -11) return false; const mid = e < 0 ? -.032 * e * e : 0, half = e > 0 ? 3.6 + 2 * Math.pow(e / 7, 2) : e > -7 ? 3.6 + e * .14 : 2.6 + (e + 7) * .3; if (Math.abs(h - mid) > half) return false; return !(e < -8.5 && Math.abs(h - mid) < (-8.5 - e) * .45); };
+        for (let e = -11; e <= 7; e += .5) for (let h = -9; h <= 6; h += .5) {
+          const E = -e * up, m = e < 0 ? -.04 * e * e : 0;
+          if (at(e, h)) p(n + h, e >= 4.5 ? w.hi : e >= 3.5 ? w.lo : h > m + 1.4 ? w.shine : h < m - 1.4 ? w.lo : w.blade, E);
+          else if (at(e - 1, h) || at(e + 1, h) || at(e, h - 1) || at(e, h + 1)) p(n + h, '#141418', E);
+        }
         break; }
         if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
