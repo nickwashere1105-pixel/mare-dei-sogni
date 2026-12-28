@@ -1,81 +1,99 @@
-// Mare dei Sogni: the bird of fire of Usopp's Firebird Star, painted pixel by pixel: feather over feather, a hawk's head, talons and long tail plumes.
-// One pixel of its canvas is one big pixel of the world (2 units). arms.js flies it and wraps it in the fire.
+// Mare dei Sogni: the bird of Usopp's Firebird Star. It is nothing but fire: a stylized phoenix drawn as heat (bright = hot),
+// and the flames are then pulled off it, backwards and upwards, through rolling noise. One cell = one big pixel of the world (2 units).
 'use strict';
 const PLUMES = (() => {
-  const { sin, cos, PI, hypot, max, min, round, floor, atan2, abs } = Math, rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
-  const F = ['#4e0a04', '#8c1606', '#c4300a', '#ec5c10', '#ff8c1c', '#ffb82e', '#ffdc58', '#fff09c', '#fffbe4'], EDGE = '#a82c06';
-  const made = new Map();
-  // a = the way it flies, s = size
-  function paint(a, s, flap = 1) {
-    const key = [a.toFixed(2), s, flap].join(); if (made.has(key)) return made.get(key);
-    const W = round(430 * s) + 8, A = new Array(W * W).fill(null), C = W / 2, flip = cos(a) < -.01 ? -1 : 1, ca = cos(a), sa = sin(a);
-    let to = (u, v) => [C + (u * ca - v * flip * sa) * s, C + (u * sa + v * flip * ca) * s];
-    const set = (x, y, c) => { x = round(x); y = round(y); if (x >= 0 && y >= 0 && x < W && y < W) A[y * W + x] = c; };
-    const col = (l, x, y) => { const f = max(0, min(.999, l)) * (F.length - 1), i = floor(f), d = [[0, .5], [.75, .25]][y & 1][x & 1]; return F[min(F.length - 1, i + (f - i > d + .12 ? 1 : 0))]; };
-    const disc = (x, y, r, f) => { for (let j = floor(y - r); j <= y + r; j++) for (let i = floor(x - r); i <= x + r; i++) { const nx = (i - x) / (r + .3), ny = (j - y) / (r + .3); if (nx * nx + ny * ny <= 1) set(i, j, f(nx, ny, i, j)); } };
-    const bez = (p, t) => { const q = 1 - t; return [0, 1].map((k) => q * q * q * p[0][k] + 3 * q * q * t * p[1][k] + 3 * q * t * t * p[2][k] + t * t * t * p[3][k]); };
-    // one feather along a curve: dark rim, a vane shaded from root to tip, barbs, a bright quill
-    function quill(p, wid, root, tip, seed, sharp = .8) {
-      const P = p.map((q) => to(...q)), L = hypot(P[3][0] - P[0][0], P[3][1] - P[0][1]) + 4, N = max(8, round(L * 1.6)), w = max(.9, wid * s);
-      const rad = (t) => max(.45, w * (t < .25 ? .6 + 1.6 * t : 1) * (t > .55 ? max(0, 1 - ((t - .55) / .45) ** (1 / sharp)) : 1));
-      for (let i = 0; i <= N; i++) { const t = i / N, [x, y] = bez(P, t); disc(x, y, rad(t) + .9, () => EDGE); }
-      for (let i = 0; i <= N; i++) { const t = i / N, [x, y] = bez(P, t), r = rad(t); disc(x, y, r, (nx, ny, px, py) => col(.08 + root + (tip - root) * t - .1 * (nx + ny) + (((i * .62 + abs(nx * 2 + ny * 2)) % 3) < 1 ? -.09 : 0) + (rnd(px * 3 + py * 7 + seed) - .5) * .06, px, py)); }
-      for (let i = 0; i <= N * .72; i++) { const [x, y] = bez(P, i / N); set(x, y, col(root + .3, round(x), round(y))); }
+  const { sin, cos, PI, min, max, round, floor, ceil, hypot } = Math, TAU = PI * 2;
+  const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); };
+  const NT = Float32Array.from({ length: 4096 }, (_, i) => rnd(i * 1.37 + 5.1));
+  const vn = (x, y) => { const X = floor(x), Y = floor(y), fx = x - X, fy = y - Y, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = NT[(Y & 63) * 64 + (X & 63)], b = NT[(Y & 63) * 64 + (X + 1 & 63)], c = NT[(Y + 1 & 63) * 64 + (X & 63)], d = NT[(Y + 1 & 63) * 64 + (X + 1 & 63)]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  const C32 = (h) => (255 << 24 | parseInt(h.slice(5, 7), 16) << 16 | parseInt(h.slice(3, 5), 16) << 8 | parseInt(h.slice(1, 3), 16)) >>> 0;
+  const RAMP = ['#4a0c06', '#7e1606', '#b02408', '#da3c0a', '#f55c0e', '#ff8214', '#ffa620', '#ffc636', '#ffe05c', '#fff098', '#fffacc', '#fffef4'].map(C32), BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const mask = document.createElement('canvas'), out = document.createElement('canvas');
+
+  // fire over whatever the painter draws. box = [x0, y0, x1, y1] in the world; the painter draws in the world's own measures, in greys (the lighter, the hotter)
+  // flow = which way the flames are pulled (a unit way), reach = how long the longest tongues are, in big pixels
+  // keep = [x, y, rx, ry, wayx, wayy] in the world: somebody the fire leaves to be seen
+  function fire(g, cam, box, t, flow, reach, paint, keep) {
+    const x0 = floor(max(box[0], cam[0] - 8) / 2), y0 = floor(max(box[1], cam[1] - 8) / 2), x1 = ceil(min(box[2], cam[0] + 648) / 2), y1 = ceil(min(box[3], cam[1] + 368) / 2), w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
+    if (mask.width < w || mask.height < h) { mask.width = out.width = max(mask.width, w); mask.height = out.height = max(mask.height, h); }
+    const m = mask.getContext('2d', { willReadFrequently: true }); m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, mask.width, mask.height); m.setTransform(.5, 0, 0, .5, -x0, -y0); paint(m);
+    const d = m.getImageData(0, 0, w, h).data, src = new Float32Array(w * h); let lx = w, ly = h, hx = 0, hy = 0; for (let j = 0, i = 0; j < h; j++) for (let x = 0; x < w; x++, i++) if (d[i * 4 + 3]) { src[i] = d[i * 4] * d[i * 4 + 3] / 65025; if (x < lx) lx = x; if (x > hx) hx = x; if (j < ly) ly = j; if (j > hy) hy = j; }
+    const o = out.getContext('2d'), im = o.createImageData(w, h), px = new Uint32Array(im.data.buffer), [fx, fy] = flow, step = 3, n = max(1, round(reach / step)), drift = t * 62;
+    // flames only ever lie near what was painted: look nowhere else
+    const far0 = reach + 30, ax0 = max(0, lx + floor(min(0, fx * far0)) - 8), ax1 = min(w, hx + ceil(max(0, fx * far0)) + 8), ay0 = max(0, ly + floor(min(0, fy * far0)) - 8), ay1 = min(h, hy + ceil(max(0, fy * far0)) + 8);
+    for (let j = ay0; j < ay1; j++) for (let i = ax0; i < ax1; i++) {
+      const X = x0 + i, Y = y0 + j, ax = X - fx * drift, ay = Y - fy * drift;
+      // two slow rolls bend the flames, a quick one tears their edges
+      const r1 = vn(ax * .055, ay * .055) - .5, r2 = vn(ax * .055 + 31, ay * .055 + 17) - .5, fine = vn(ax * .19 + 7, ay * .19 + 3) - .5;
+      let heat = 0, far = 0;
+      // (and, with a way given in keep[4], keep[5], nothing at all behind them, so no scrap of flame is cut off on their far side)
+      if (keep && (hypot((X * 2 - keep[0]) / keep[2], (Y * 2 - keep[1]) / keep[3]) < 1 + fine * .7 || (X * 2 - keep[0]) * keep[4] + (Y * 2 - keep[1]) * keep[5] < fine * 14)) continue;
+      for (let k = 0; k <= n; k++) {
+        const s = k * step, q = s / (reach + step), bend = 1.5 + s * .55;
+        const u = round(i - fx * s + r1 * bend + fine * 3), v = round(j - fy * s + r2 * bend + fine * 3); if (u < 0 || v < 0 || u >= w || v >= h) continue;
+        const a = src[v * w + u] * (k ? (1 - q) * (1 - q * .35) * .8 : 1); if (a > heat) { heat = a; far = q; }
+      }
+      if (heat <= 0) continue;
+      heat += fine * (.16 + .36 * far) + r1 * .3 * far;
+      heat += (BAY[((Y & 3) * 4) + (X & 3)] / 16 - .47) * .055;
+      if (heat < .13) continue;
+      px[j * w + i] = RAMP[min(11, floor((heat - .13) / .87 * 11.99))];
     }
-    // a straight-ish feather from (x, y) going at angle d for len, curling by c
-    const feather = (x, y, d, len, wid, root, tip, seed, c = 0) => quill([[x, y], [x + cos(d) * len * .35, y + sin(d) * len * .35], [x + cos(d + c * .5) * len * .7, y + sin(d + c * .5) * len * .7], [x + cos(d + c) * len, y + sin(d + c) * len]], wid, root, tip, seed);
-    const lerp = (P, k) => { const n = min(P.length - 2, floor(k)), f = k - n; return [P[n][0] + (P[n + 1][0] - P[n][0]) * f, P[n][1] + (P[n + 1][1] - P[n][1]) * f]; };
-    const rad = (d) => d * PI / 180;
-    // a whole wing: long primaries at the hand, secondaries on the forearm, two rows of short coverts over the arm
-    function wing(J, k, dim, seed) {
-      const was = to; to = (u, v) => was(u, -4 + (v + 4) * flap);
-      for (let i = 0; i < 9; i++) { const q = i / 8, [x, y] = lerp(J, 3 - q * 1.15); feather(x, y, rad(-112 - q * 52), (66 - q * 14 - (i === 0 ? 8 : 0)) * k, 4.6 * k, .56 - dim, .2 - dim * .5, seed + i, -.3 + q * .1); }
-      for (let i = 0; i < 10; i++) { const q = i / 9, [x, y] = lerp(J, 1.85 - q * 1.7); feather(x, y, rad(-168 - q * 16), (46 - q * 12) * k, 4.8 * k, .66 - dim, .3 - dim * .5, seed + 20 + i, -.22); }
-      for (let i = 0; i < 12; i++) { const q = i / 11, [x, y] = lerp(J, 2.75 - q * 2.6); feather(x, y, rad(-138 - q * 40), (27 - q * 7) * k, 4.2 * k, .8 - dim, .48 - dim, seed + 40 + i, -.2); }
-      for (let i = 0; i < 12; i++) { const q = i / 11, [x, y] = lerp(J, 2.8 - q * 2.7); feather(x + 1, y, rad(-135 - q * 40), (13 - q * 3) * k, 3.2 * k, .95 - dim, .68 - dim, seed + 60 + i); }
-      for (let i = 0; i < 30; i++) { const q = i / 29 * 2.9, [x, y] = to(...lerp(J, q)); disc(x, y, max(.8, (5.4 - q * 1.3) * k * s), (nx, ny, px, py) => col(.82 - dim - .2 * (nx * .4 - ny), px, py)); }
-      to = was;
-    }
-    // the far wing, behind and in shadow
-    wing([[14, -8], [30, -32], [42, -62], [34, -88]], .82, .22, 300);
-    // tail: a fan of long plumes streaming in S curves, thin wisps peeling off them
-    for (const [n, [dy, b1, b2, len, w]] of [[-34, -26, 14, 118, 4], [36, 30, -12, 112, 4], [-14, 16, -30, 156, 5], [18, -18, 30, 146, 5], [2, 12, -12, 182, 6]].entries()) {
-      const p = [[-22, 3], [-22 - len * .34, 3 + b1], [-22 - len * .66, 3 + dy + b2], [-22 - len, 3 + dy]];
-      quill(p, w, .72, .16, 500 + n, 1.5);
-      for (const [t, side, l] of [[.3, -1, 34], [.45, 1, 30], [.62, -1, 26], [.76, 1, 22]]) { const [x, y] = bez(p, t), [x2, y2] = bez(p, t + .03), d = atan2(y2 - y, x2 - x); feather(x, y, d + side * .34, l * (.8 + .4 * rnd(n * 7 + t * 10)), 1.9, .6, .14, 520 + n * 11 + t * 9, -side * .5); }
-    }
-    // legs tucked under, talons open
-    for (const [x, d] of [[-8, 0], [2, 3]]) { quill([[x, 8], [x - 2, 21], [x - 9, 25], [x - 18, 25 + d]], 3, .76, .68, 40); for (const t of [-.6, -.05, .5]) feather(x - 17, 25 + d, rad(160) + t, 13, 1.3, .95, .7, 41, -.7); }
-    // body, neck and head in one outline, then the breast covered in pointed feathers
-    const spine = [[-30, 4], [0, 21], [52, 18], [62, -20]], thick = (t) => (t < .45 ? 4 + 14 * sin(PI / 2 * t / .45) : 18 - 8 * min(1, (t - .45) / .5));
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i <= 140; i++) { const t = i / 140, [x, y] = to(...bez(spine, t)), r = s * thick(t); disc(x, y, pass ? r : r + .9, pass ? (nx, ny, px, py) => col(.64 + .2 * ny - .1 * nx + (rnd(px * 5 + py * 11) - .5) * .05, px, py) : () => EDGE); }
-      const [x, y] = to(40, -1); disc(x, y, 16 * s + (pass ? 0 : .9), pass ? (nx, ny, px, py) => col(.76 - .2 * ny + .08 * nx, px, py) : () => EDGE);
-    }
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 9 - row; i++) { const t = .14 + i * .085 + row * .03, [x, y] = bez(spine, t), [x2, y2] = bez(spine, t + .02), d = atan2(y2 - y, x2 - x), off = thick(t) * (.62 - row * .48); feather(x - sin(d) * off, y + cos(d) * off, d + PI + .12 - row * .1, 12 - row, 2.6, .9 - row * .07, .56 - row * .04, 620 + row * 20 + i); }
-    // the near wing, in front
-    wing([[8, -4], [-8, -34], [-4, -68], [-22, -92]], 1, 0, 100);
-    { const was = to, H = [34, -16], to2 = (u, v) => was(65 + (u - H[0]) * 1.45, -25 + (v - H[1]) * 1.45); to = to2;
-    // the head comes last, in front of both wings
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) feather(50 - i * 9 - row * 3, -13 + row * 8 + i * 2, rad(172 - row * 6), 17, 2.8, .82 - row * .06 - i * .03, .46 - i * .03, 800 + row * 9 + i, -.2);
-    for (let row = 0; row < 4; row++) for (let i = 0; i < 4; i++) { const x = 56 - i * 9 - row * 2, y = -23 + row * 6 + i * 6; feather(x, y, rad(166 - row * 7 - i * 4), 19 - row, 2.5, .86 - row * .05 - i * .02, .42 - i * .03, 700 + row * 9 + i, -.25); }
-    // crest: long plumes swept back from the head
-    feather(30, -23, rad(-158), 34, 2.6, .88, .2, 600, -.45); feather(32, -25, rad(-138), 26, 2.4, .92, .26, 601, -.4); feather(27, -17, rad(-176), 28, 2.2, .84, .18, 602, -.25);
-    // hooked beak and a hard eye under a dark brow
-    const poly = (pts, c) => { const P = pts.map((q) => to(...q)), xs = P.map((q) => q[0]), ys = P.map((q) => q[1]); for (let y = floor(min(...ys)); y <= max(...ys); y++) for (let x = floor(min(...xs)); x <= max(...xs); x++) { let hit = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) hit = !hit; if (hit) set(x, y, c); } };
-    poly([[40, -25], [55, -23], [64, -17], [65, -5], [59, -11], [52, -13], [41, -12]], '#3a0702'); poly([[42, -23.5], [54, -21.5], [62, -16], [63, -8.5], [58, -13.5], [43, -15.5]], '#ffe14a'); poly([[43, -23], [54, -21], [59, -17.5], [44, -19.5]], '#fff6c0');
-    poly([[41, -13], [52, -12], [46, -7], [40, -8]], EDGE); poly([[42, -12], [49, -11.4], [45, -9]], '#e89c18');
-    poly([[30, -23], [43, -20], [41, -17.5], [31, -19]], EDGE); poly([[34, -19], [40, -18], [38.5, -14.5], [35, -15]], '#fffbe4'); poly([[20, -19], [34, -20.5], [40, -17], [35, -14.5]], '#8c1606');
-    poly([[34, -19.5], [42, -18.5], [40.5, -15], [36, -15.5]], '#2a0400'); poly([[35.5, -18.5], [40.5, -17.8], [39.5, -16], [37, -16.3]], '#fff6b0'); { const [x, y] = to(39, -17.2); disc(x, y, max(.5, 1 * s), () => '#100000'); }
-    poly([[29, -25], [44, -20.5], [43, -18.5], [31, -21]], '#3a0702');
-    to = was; }
-    const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
-    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const v = A[y * W + x]; if (v) { g.fillStyle = v; g.fillRect(x, y, 1, 1); } }
-    const on = (i, j) => i >= 0 && j >= 0 && i < W && j < W && A[j * W + i] !== null, ux = -ca * .9, uy = -sa * .9 - .5, ul = hypot(ux, uy), pts = [];
-    for (let j = 0; j < W; j += 3) for (let i = 0; i < W; i += 3) if (on(i, j)) pts.push([i - C, j - C, rnd(i * 7 + j * 13), !on(i + round(ux / ul * 5), j + round(uy / ul * 5)), rnd(i + j * 3)]);
-    const out = { c, C, pts, ux: ux / ul, uy: uy / ul }; made.set(key, out); return out;
+    o.clearRect(0, 0, out.width, out.height); o.putImageData(im, 0, 0);
+    const was = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(out, 0, 0, w, h, x0 * 2, y0 * 2, w * 2, h * 2); g.imageSmoothingEnabled = was;
   }
-  // its middle at (x, y) of the world
-  const put = (g, x, y, b) => { const was = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(b.c, round((x - b.C * 2) / 2) * 2, round((y - b.C * 2) / 2) * 2, b.c.width * 2, b.c.height * 2); g.imageSmoothingEnabled = was; };
-  return { paint, put };
+
+  const grey = (v) => { const c = round(max(0, min(1, v)) * 255); return `rgb(${c},${c},${c})`; };
+  // put a painter into the bird's own frame: nose to +x, size 1 = about 200 big pixels from tail to beak
+  function frame(m, x, y, a, size) { m.translate(x, y); m.rotate(a); m.scale(size * 2, size * 2 * (cos(a) < -.01 ? -1 : 1)); }
+  const path = (m, list) => { m.beginPath(); m.moveTo(list[0], list[1]); for (let i = 2; i + 3 < list.length; i += 4) m.quadraticCurveTo(list[i], list[i + 1], list[i + 2], list[i + 3]); m.closePath(); };
+  const blade = (m, list, v) => { path(m, list); m.fillStyle = grey(v); m.fill(); };
+  const line = (m, list, wid, v) => { m.beginPath(); m.moveTo(list[0], list[1]); for (let i = 2; i + 3 < list.length; i += 4) m.quadraticCurveTo(list[i], list[i + 1], list[i + 2], list[i + 3]); m.lineWidth = wid; m.lineCap = 'round'; m.strokeStyle = grey(v); m.stroke(); };
+  // one great sickle of a wing: the leading edge sweeps up and back to a point, the back of it is a row of long curved blades
+  function wing(m, flap, dim) {
+    m.save(); m.translate(6, -4); m.scale(1, flap);
+    // long curved blades with clear air between their points, the longest at the tip
+    const tips = [[-86, -124], [-98, -98], [-100, -72], [-90, -48], [-70, -28]], roots = [[-18, -86], [-6, -68], [0, -50], [0, -34], [-4, -20]];
+    for (let i = 0; i < 5; i++) { const [tx, ty] = tips[i], [rx, ry] = roots[i]; blade(m, [rx + 8, ry - 9, (rx + tx) / 2, ry - 16, tx, ty, (rx + tx) / 2 + 2, ry - 3, rx - 2, ry + 7], .6 - dim); line(m, [rx + 6, ry - 3, (rx + tx) / 2 + 2, (ry + ty) / 2 - 8, tx + 10, ty + 3], 2.4, .9 - dim); }
+    blade(m, [14, 0, 36, -58, -46, -126, -4, -84, -2, -48, 2, -26, -10, -2], .56 - dim);
+    line(m, [14, -2, 33, -58, -42, -122], 6, 1 - dim);
+    m.restore();
+  }
+  // the whole phoenix, as heat
+  function bird(m, x, y, a, size, flap, t) {
+    m.save(); frame(m, x, y, a, size);
+    // far wing, a little forward and cooler
+    m.save(); m.translate(42, -2); m.scale(.7, .8); m.rotate(.12); wing(m, flap, .2); m.restore();
+    // tail: three long ribbons in S curves, each ending in a curl
+    for (const [n, [dy, bend, len, wid]] of [[-30, -24, 118, 9], [30, 24, 112, 9], [2, -14, 158, 12]].entries()) {
+      const s = sin(t * 7 + n * 2.1) * 7, ex = -20 - len, ey = 4 + dy + s;
+      blade(m, [-12, -6, -20 - len * .3, -8 + bend, -20 - len * .55, 2 + dy * .55, -20 - len * .8, 6 + dy - bend * .5, ex, ey, -20 - len * .72, 8 + dy - bend * .4 + wid, -20 - len * .48, 6 + dy * .5 + wid, -20 - len * .25, 6 + bend * .5 + wid, -12, 10], .5);
+      line(m, [-14, 2, -20 - len * .32, 2 + bend * .75, -20 - len * .55, 5 + dy * .52, -20 - len * .78, 8 + dy - bend * .4, ex + 10, ey], 3, .93);
+      line(m, [ex + 2, ey, ex - 16, ey + (dy < 0 ? -2 : 2), ex - 14, ey + (dy < 0 ? -15 : 13)], 4, .7);
+    }
+    // body and the S of the neck
+    blade(m, [-26, 3, -4, -18, 20, -9, 34, -8, 38, -22, 44, -36, 56, -31, 62, -24, 52, -20, 48, -16, 46, -6, 40, 10, 16, 13, -4, 17, -26, 3], .7);
+    line(m, [-14, 3, 8, -1, 24, 0, 38, -4, 42, -18, 46, -28, 53, -27], 6, .98);
+    // head: hooked beak
+    m.save(); m.translate(50, -28); m.scale(1.35, 1.35); m.translate(-50, 28);
+    blade(m, [50, -33, 66, -36, 78, -17, 72, -19, 70, -14, 68, -24, 56, -21, 52, -26, 50, -33], 1);
+    // crest: three flames combed back
+    for (const [n, [ex, ey, b]] of [[2, -58, -12], [-10, -40, -6], [6, -70, -8]].entries()) { const s = sin(t * 9 + n * 1.7) * 4; blade(m, [52, -33, 34, -46 + b, ex, ey + s, 30, -38 + b, 44, -27], .74 - n * .03); }
+    m.restore();
+    // talons tucked under
+    for (const k of [0, 9]) line(m, [6 + k, 12, 2 + k, 24, -10 + k, 24], 3.6, .78);
+    line(m, [-10, 24, -16, 24, -17, 31], 2.4, .7); line(m, [-1, 24, -7, 25, -7, 32], 2.4, .7);
+    // the near wing over all of it, with a dark seam so it stands off the body
+    m.save(); m.translate(-2, 2); line(m, [16, -4, 24, -30, 12, -52], 3, .3); wing(m, flap, 0); m.restore();
+    m.restore();
+  }
+  // its eye, painted over the flames so that the head reads
+  function eye(g, x, y, a, size) {
+    const k = size * 2, f = cos(a) < -.01 ? -1 : 1, to = (u, v) => [round((x + (u * cos(a) - v * f * sin(a)) * k) / 2) * 2, round((y + (u * sin(a) + v * f * cos(a)) * k) / 2) * 2];
+    // a slanted slit under a brow, one white spark in it
+    const at = (u, v, col) => { const [px, py] = to(50 + (u - 50) * 1.35, -28 + (v + 28) * 1.35); g.fillStyle = col; g.fillRect(px, py, 2, 2); };
+    for (let u = 53; u <= 63; u += .7) { at(u, -31.6 + (u - 53) * .34, '#3a0802'); if (u > 55 && u < 61) at(u, -29.6 + (u - 53) * .22, '#3a0802'); }
+    at(58, -29.6, '#ffffff');
+  }
+  return { fire, bird, eye, grey, line, blade };
 })();
