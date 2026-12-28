@@ -1,6 +1,6 @@
 // Mare dei Sogni: more of the canon blades, apart from blades.js (another thread's) and swords.js.
 // Murakumogiri, Whitebeard's naginata, with Nick's two moves: Quakebreaker (F) and World's Collapse (Y).
-// Looks Nick picked: a fan of great shards of broken air (F), and the ground and air breaking all round one crater (Y).
+// Nick's looks: space itself shattering in a fan ahead (F), and the ground breaking all round one crater (Y).
 'use strict';
 (() => {
   const { cos, sin, min, max, abs, floor, round, hypot, atan2, sqrt, PI } = Math, TAU = PI * 2;
@@ -81,6 +81,29 @@
   const rings = (g, x, y, t, col, n = 3) => { for (let i = 0; i < n; i++) { const k = (t * 1.6 + i / n) % 1, r = 12 + 46 * (1 - k); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, 0, PI), 2, col); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, PI, TAU), 2, col); } };
 
   // ---------- Quakebreaker ----------
+  // the fan of the blow cut into pieces that share their corners, so that space breaks like one pane
+  function broken(x, y, a, A, R) {
+    const RING = [0, .24, .47, .72, 1], K = 6, V = RING.map((f, j) => Array.from({ length: K + 1 }, (_, i) => {
+      const edge = i === 0 || i === K, ja = edge ? (rnd(j * 9 + i) - .5) * .12 : (rnd(j * 17 + i) - .5) * .17, jr = j === 4 ? (i % 2 ? 1.08 : .9) + .08 * rnd(i + 3) : 1 + (rnd(j * 23 + i) - .5) * .28;
+      const b = a - A + 2 * A * i / K + ja, r = max(6, R * f * jr); return j ? [x + cos(b) * r, y + sin(b) * r] : [x, y]; }));
+    const cells = []; for (let j = 0; j < 4; j++) for (let i = 0; i < K; i++) cells.push({ Q: j ? [V[j][i], V[j + 1][i], V[j + 1][i + 1], V[j][i + 1]] : [V[0][0], V[1][i], V[1][i + 1]], n: j * K + i });
+    return { cells, rim: [V[0][0], ...[1, 2, 3, 4].map((j) => V[j][0]), ...V[4].slice(1), ...[3, 2, 1].map((j) => V[j][K])] };
+  }
+  function shatter(g, B, open, x, y, calm) {
+    if (!calm) snap(g);
+    // what is behind space: nothing
+    poly(g, B.rim, '#070a1e', '#2a3f7a');
+    for (let i = 0; i < 40; i++) { const c = B.cells[i % B.cells.length].Q, [px, py] = c[i % c.length]; g.fillStyle = i % 4 ? '#3a5a9c' : '#dff0ff'; g.fillRect(round((px + (rnd(i) - .5) * 26) / 2) * 2, round((py + (rnd(i + 1) - .5) * 26) / 2) * 2, 2, 2); }
+    for (const C of B.cells) {
+      const mx = C.Q.reduce((v, p) => v + p[0], 0) / C.Q.length, my = C.Q.reduce((v, p) => v + p[1], 0) / C.Q.length, d = hypot(mx - x, my - y) || 1;
+      // each piece slips out from the blow, sideways a little, and draws in on itself: the dark shows between
+      const slip = open * (3 + 16 * rnd(C.n + 11)), ox = round(((mx - x) / d * slip + (rnd(C.n + 12) - .5) * 14 * open) / 2) * 2, oy = round(((my - y) / d * slip + (rnd(C.n + 13) - .5) * 14 * open) / 2) * 2, shrink = 1 - open * (.1 + .14 * rnd(C.n + 14));
+      if (open > .9 && C.n % 7 === 3) continue; // and here and there a piece is simply gone
+      const Q = C.Q.map(([u, v]) => [mx + (u - mx) * shrink + ox, my + (v - my) * shrink + oy]);
+      if (!calm) pane(g, Q, -ox, -oy, .06 + .2 * (C.n % 3) / 2 * open);
+      line(g, [...Q, Q[0]]);
+    }
+  }
   const bladeAt = (q, u) => { const f = cos(q.face) < 0 ? -1 : 1; return [q.x - f * (26 + 10 * u), q.y - HIP + 2]; };
   const gathering = {
     mura1charge: {
@@ -97,7 +120,7 @@
       },
     },
     mura1: {
-      dim: (e) => .3 * (1 - ramp(e.t, .5, 1.1)),
+      dim: (e) => .42 * (1 - ramp(e.t, .9, 1.5)),
       flash: (e) => .35 * (1 - ramp(e.t, 0, .1)),
       ground(g, e) {
         const M = MOVES.mura1, r = front(e.t), fade = 1 - ramp(e.t, e.dur - .9, e.dur);
@@ -108,19 +131,15 @@
         // the dust it lifts, following the front and settling
         const D = []; for (let i = 0; i < 24; i++) { const a = e.a + (rnd(i + 40) - .5) * 2 * A, d = 60 + rnd(i + 41) * (M.range - 60), age = t - (d - 70) / M.speed; if (age < 0 || age > 1.2) continue; D.push([e.x + cos(a) * d, e.y + sin(a) * d + 8 - 14 * age, (14 + 22 * out(min(1, age / .5))) * (1 - ramp(age, .6, 1.2)) + 2, .5 - .2 * age]); } dust(g, D, t);
         for (let i = 0; i < 34; i++) { const a = e.a + (rnd(i + 60) - .5) * 2 * A, d = 50 + rnd(i + 61) * (M.range - 50), age = t - (d - 70) / M.speed; if (age < 0 || age > .9) continue; const px = e.x + cos(a) * d, py = e.y + sin(a) * d - (90 + 60 * rnd(i + 62)) * age + 160 * age * age, z = 2 + 4 * rnd(i + 63); g.fillStyle = i % 3 ? '#6e5638' : '#c9b48c'; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, round(z / 2) * 2, round(z / 2) * 2); }
-        if (gone < 1) {
-          if (!e.calm) snap(g);
-          const at = (a, rr) => [x + cos(e.a + a) * rr, y + sin(e.a + a) * rr];
-          for (let i = 0; i < N; i++) {
-            const a0 = -A + 2 * A * i / N, a1 = a0 + 2 * A / N, am = (a0 + a1) / 2, R = r + (i % 2 ? 22 : -12) - 30, inner = max(14, R - 200), span = R - inner; if (span < 20) continue;
-            // as it dies the shards drift apart and shrink towards their own middles
-            const push = 46 * gone, shrink = 1 - gone, [mx, my] = at(am, inner + span * .65);
-            const Q = rough([at(a0, inner), at(a0 + .01, inner + span * .6), at(a0, R), at(am, R + 22), at(a1, R - 8), at(a1 - .01, inner + span * .55), at(a1, inner)], 5, i * 11).map(([u, v]) => [mx + (u - mx) * shrink + cos(e.a + am) * push, my + (v - my) * shrink + sin(e.a + am) * push]);
-            pane(g, Q, i % 2 ? -10 : 9, i % 2 ? 6 : -7, (.16 + .07 * (i % 3)) * shrink, !e.calm); line(g, [...Q, Q[0]]);
-            if (!gone) line(g, [at(a0, R), at(am, R + 22), at(a1, R - 8)], 6);
-          }
-          if (!gone) { for (let i = 0; i < 3; i++) crack(g, x, y, e.a - A * .55 + i * A * .55, (r - 30) * (.8 + .25 * rnd(i)), i * 53 + 2, 4, 1);
-            if (t < .16) poly(g, rough(oval(x, y, 17, 17, 10), 9, 4), '#ffffff', '#3a5a8c'); }
+        // space breaks in front of the blade, the pieces slip apart over the dark, and then it pulls itself shut
+        const shut = ramp(t, arrive + .5, arrive + .85);
+        if (shut < 1) {
+          const B = broken(x, y, e.a, A * 1.05, r * (1 - shut * shut)), open = out(ramp(t, .03, .2)) * (1 - shut);
+          shatter(g, B, open, x, y, e.calm);
+          line(g, [...B.rim, B.rim[0]], shut ? 2 : 4);
+          // the break runs on past its own edge
+          if (!shut) for (let i = 0; i < 5; i++) { const b = e.a - A * .9 + i * A * .45; crack(g, x + cos(b) * r * .95, y + sin(b) * r * .95, b, 34 + 40 * rnd(i + 8), i * 53 + 2, 2, 1); }
+          if (t < .16) poly(g, rough(oval(x, y, 17, 17, 10), 9, 4), '#ffffff', '#3a5a8c');
         }
         // broken-off pieces hanging in the air behind the front
         for (let i = 0; i < 22; i++) { const a = e.a + (rnd(i + 90) - .5) * 2.4 * A, d = 60 + rnd(i + 91) * (M.range - 40), age = t - (d - 70) / M.speed; if (age < 0 || age > .8) continue; chip(g, x + cos(a) * (d + 40 * age), y + sin(a) * (d + 40 * age) + 30 * age * age, (4 + 6 * rnd(i + 92)) * (1 - age / .8), rnd(i) * 6 + age * 4, !e.calm); }
@@ -147,8 +166,6 @@
         if (u < .3) return; const k = out(ramp(u, .3, 1));
         if (!e.calm) snap(g); pane(g, rough(oval(bx, by, 62 * k, 54 * k, 18), 8, 3 + floor(e.t * 8)), 7, -5, .18, !e.calm);
         rings(g, bx, by, e.t * 1.3, '#c8e4ff', 4);
-        for (let i = 0; i < 9; i++) crack(g, bx, by, i / 9 * TAU + .3, (44 + 66 * rnd(i + 2)) * k, i * 41, i % 2 ? 2 : 4, 1);
-        for (let i = 0; i < 9; i++) chip(g, bx + cos(i * 1.7) * (30 + 8 * i) * k, by + sin(i * 2.3) * (26 + 5 * i) * k, 6 * k, i + e.t, !e.calm);
       },
     },
     mura2: {
@@ -159,6 +176,9 @@
         const M = MOVES.mura2, t = e.t, x = e.x, y = e.y, fade = 1 - ramp(t, e.dur - .9, e.dur), S = M.stages;
         let reach = 0, was = 0; for (const s of S) { if (t < s.at) break; reach = was + (s.r - was) * out(ramp(t, s.at, s.at + .2)); was = s.r; }
         for (let i = 0; i < 12; i++) fissure(g, x, y, i / 12 * TAU + .2, reach * (.82 + .25 * rnd(i)), 10 * fade, i * 23, t < 2);
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + .2, len = reach * (.82 + .25 * rnd(i)); for (const [f, turn, k] of [[.38, .55, 1], [.66, -.5, 2], [.86, .7, 3]]) { const d = len * f; if (d < 30 || rnd(i * 5 + k) < .2) continue; fissure(g, x + cos(a) * d, y + sin(a) * d * .6, a + turn * (i % 2 ? 1 : -1), min(70, len - d + 24), 4 * fade, i * 31 + k, false); } }
+        // white light runs outwards through the cracks as each stage breaks
+        S.forEach((s, k) => { const age = t - s.at; if (age < 0 || age > .45) return; const head = s.r * out(age / .45); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + .2, d0 = max(0, head - 50), d1 = min(head, reach * (.82 + .25 * rnd(i))); if (d1 <= d0) continue; const n = max(3, round(reach * (.82 + .25 * rnd(i)) / 30)), at = (d) => { const j = min(n - 1, floor(d / 30)), u = d / 30 - j, off = (m) => (m && m < n ? (rnd(i * 23 + m) - .5) * 24 : 0), o = off(j) * (1 - u) + off(j + 1) * u; return [x + cos(a) * d - sin(a) * o, y + (sin(a) * d + cos(a) * o) * .6]; }; stroke(g, [at(d0), at((d0 + d1) / 2), at(d1)], 4, '#ffffff'); } });
         // cross cracks between them, each stage adding its own
         S.slice(0, 3).forEach((s, k) => { if (t < s.at + .12) return; const R = s.r * .8, grown = ramp(t, s.at + .12, s.at + .34); for (let i = k; i < 12; i += 2) { const a0 = i / 12 * TAU + .2, a1 = a0 + TAU / 12 * grown; stroke(g, [[x + cos(a0) * R, y + sin(a0) * R * .6], [x + cos((a0 + a1) / 2) * R * 1.12, y + sin((a0 + a1) / 2) * R * .66], [x + cos(a1) * R, y + sin(a1) * R * .6]], fade > .5 ? 4 : 2, '#1c0f08'); } });
         poly(g, rough(oval(x, y, 48 * fade + 4, 29 * fade + 2, 16), 9, 2), '#1c0f08', '#a08660');
@@ -178,15 +198,6 @@
         // the circles of pressure
         S.forEach((s, k) => { const age = t - s.at, life = k === 3 ? .7 : .4; if (age < 0 || age > life) return; const r = s.r * (k === 3 ? .5 + .75 * out(age / life) : out(age / life)); if (!e.calm && k % 3 === 0) { snap(g); const n = 24; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, at = (a, rr) => [x + cos(a) * rr, y + sin(a) * rr * .6]; pane(g, [at(a0, r), at(a1, r), at(a1, r * .84), at(a0, r * .84)], round(cos((a0 + a1) / 2) * 5) * 2, round(sin((a0 + a1) / 2) * 3) * 2, .2 * (1 - age / life)); } }
           line(g, [...oval(x, y, r, r * .6, 48), [x + r, y]], age < life * .5 ? 4 : 2); });
-        // the air breaking: up and out from the blow, growing with each stage, light running along it
-        if (fade > 0) {
-          const cy = y - 40, grow = .45 * out(ramp(t, 0, .12)) + .2 * ramp(t, S[1].at, S[1].at + .15) + .15 * ramp(t, S[2].at, S[2].at + .15) + .2 * ramp(t, S[3].at, S[3].at + .12);
-          g.save(); g.globalAlpha *= fade;
-          if (!e.calm && t < 1.9) { snap(g); for (let i = 0; i < 9; i++) { const a0 = -PI + i * PI / 8 - .2, a1 = a0 + .24, rr = 210 * grow; pane(g, [[x, cy], [x + cos(a0) * rr, cy + sin(a0) * rr], [x + cos(a1) * rr * .8, cy + sin(a1) * rr * .8]], i % 2 ? 7 : -7, i % 3 ? -4 : 4, .1); } }
-          for (let i = 0; i < 11; i++) { const a = -PI / 2 + (i - 5) * .4; crack(g, x, cy, a, (170 + 130 * rnd(i + 5)) * grow, i * 61, 4, 1); const k = (t * 2.2 + rnd(i)) % 1, d = (170 + 130 * rnd(i + 5)) * grow * k; if (t < 1.8 && i % 2 === floor(t * 8) % 2) star(g, x + cos(a) * d, cy + sin(a) * d, 9, '#ffffff', 0, '#9ac4f0'); }
-          g.restore();
-          for (let i = 0; i < 30; i++) { const born = S[i % 4].at, age = t - born; if (age < 0 || age > .8) continue; const a = rnd(i + 200) * TAU, d = 40 + rnd(i + 201) * S[i % 4].r + 40 * age; chip(g, x + cos(a) * d, cy + sin(a) * d * .6 - 30 * age, (5 + 7 * rnd(i + 202)) * (1 - age / .8), i + age * 4, !e.calm); }
-        }
         if (t < .14) poly(g, rough(oval(x, y - 8, 30, 18, 12), 15, 4), '#ffffff', '#3a5a8c');
       },
     },
