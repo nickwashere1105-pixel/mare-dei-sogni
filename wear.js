@@ -127,6 +127,7 @@
     lastword: { art: 'pistol', carry: 'hip', len: 8, wood: '#f4f0e4', barrel: '#dfe8f2', hi: '#ffffff', brass: '#6478a8', ring: 1, word: '#7486b0' },
     rifle: { art: 'rifle', carry: 'back', len: 13, wood: '#7a4422', lo: '#5a2f16', barrel: '#3e3e48' },
     longrifle: { art: 'rifle', carry: 'back', len: 17, wood: '#4e2218', lo: '#33140e', barrel: '#66707e', brass: '#e8c050', scope: 1 },
+    kurokabuto: { art: 'sling', big: 1, carry: 'back', len: 9, tail: 10, wood: '#2c2c36', hi: '#55556a', lo: '#17171e', band: '#d8c098', gem: '#6fd04a' },
     slingshot: { art: 'sling', carry: 'hip', len: 3, wood: '#7a4a22', hi: '#a06a38', band: '#e0d0b0' },
     starling: { art: 'sling', carry: 'hip', len: 4, wood: '#eee6d4', hi: '#ffffff', band: '#3fc4dc', gem: '#ffd84a' },
     knuckles: { art: 'fist', carry: 'hip', style: 'wraps', c: '#efe4cc', lo: '#b8a88a', arm: 4 },

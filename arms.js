@@ -12,6 +12,7 @@
     while (d < far) { const n = min(far, d + 6), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < o.r + 4)) break; d = n; }
     return d;
   }
+  const round2 = (v) => Math.round(v / 2) * 2;
   const close = (e, x, y, r) => hypot(e.x - x, e.y - y) < r + (e.r || 8);
   const loud = (W, near, f) => { if (near) f(); };
 
@@ -794,5 +795,72 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA }, casts: CASTS, draw: DRAW });
+
+  // ================= Usopp's seeds =================
+  // Devil: a seed for every enemy near; where it lands a man-eating plant shoots up beside them and bites (arms-plant.js paints it)
+  const DEVIL = { tall: 34, fly: .34, stay: 1.5, gone: .5 };
+  const KABUTO = {
+    devil: {
+      name: 'Devil', m: 2.4, wu: .6, act: .72, rec: .4, stam: 40, stag: 120, knock: 0, cd: 14, far: 150, seek: 240, most: 5, burst: 34, tone: [200, 300],
+      tick(p, mv, dt, W) {
+        const M = KABUTO.devil; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+        const hit = new Set(); let n = 0;
+        for (const [x, y] of mv.seeds || beds(W, p, p.face)) for (const e of W.targets()) if (!hit.has(e) && close(e, x, y, M.burst)) { hit.add(e); W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1.2 } }) }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.1); W.shake(8); }
+      },
+      see(W, q, S) {
+        const M = KABUTO.devil, T = beds(W, q, S.a); if (q.move) q.move.seeds = T; // the bite comes down where the plant came up
+        loud(W, S.near, () => { W.noise(.12, .25, 2400); W.tone(420, .18, 'triangle', .14, -200); W.later(DEVIL.fly, () => { W.noise(.45, .3, 700); W.tone(90, .5, 'sawtooth', .16, 60); }); W.later(M.act, () => { W.noise(.14, .45, 1500); W.tone(70, .35, 'square', .18, -30); W.shake(7); }); });
+        return { k: 'devil', ...S, T, t: 0, dur: M.act + DEVIL.stay + DEVIL.gone };
+      },
+    },
+  };
+  // where the seeds come down
+  function beds(W, p, a) {
+    const M = KABUTO.devil, near = W.targets().filter((e) => hypot(e.x - p.x, e.y - p.y) < M.seek && W.clear(p.x, p.y, e.x, e.y)).sort((u, v) => hypot(u.x - p.x, u.y - p.y) - hypot(v.x - p.x, v.y - p.y)).slice(0, M.most);
+    if (near.length) return near.map((e) => [e.x, e.y]);
+    const far = reach(W, p.x, p.y, a, M.far); return [[p.x + cos(a) * far, p.y + sin(a) * far]];
+  }
+  // the fork is held out, the seed drawn back to the cheek and let go
+  const AIM = { r: [12, -3], ang: -90, l: [6, -3], lean: 3, crouch: 4, wide: 12 };
+  CASTS.devil = [[0, {}], [.35, { r: [11, -3], ang: -90, l: [5, -3], lean: 1, crouch: 3, wide: 11 }], [.85, { r: [12, -3], ang: -90, l: [-6, -3], lean: -4, crouch: 5, wide: 13 }], [1, AIM], [2.5, AIM], [3, {}]];
+  const seedAt = (g, x, y, r) => { poly(g, ball(x, y, r, 41, 1), '#4a2c14', '#140a04'); g.fillStyle = '#b4dc6c'; g.fillRect(x - 1, y - r - 2, 4, 2); };
+  DRAW.devilcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KABUTO.devil.wu); if (!casting(q, 'devil') || u < .2 || q.t >= q.move.wu) return;
+      const C = club(q, CASTS.devil); seedAt(g, round2(C.hx - C.c * (2 + 16 * ramp(u, .35, .9))), round2(C.hy - 8), 3 + 2 * u);
+      motes(g, C.hx, C.hy - 8, u * .5, e.t, 610, 7, 14);
+    },
+  };
+  // one plant through its life: it shoots up, opens, snaps shut on whoever is there, chews and sinks back
+  function sprout(g, p, P, i, over) {
+    const [x, y] = P.T[i], t = P.t - DEVIL.fly - i * .03, snap = P.act - DEVIL.fly - i * .03, sink = ramp(P.t, P.dur - DEVIL.gone, P.dur); if (t < 0) return;
+    const lunge = t > snap - .09 && t < snap + .28; if (lunge !== over) return;
+    const side = x >= P.x ? 1 : -1, grow = out(ramp(t, 0, .26)) * (1 - .6 * sink), H = max(12, Math.round(DEVIL.tall * grow / 4) * 4 + 2);
+    const gape = t < snap - .09 ? .5 + .4 * ramp(t, .18, snap - .1) : t < snap ? .3 : lunge ? 0 : .12 + .2 * (floor((t - snap) * 6) % 2);
+    const reachIn = lunge ? 12 : 0, bx = x + side * (20 - reachIn), by = y + (over ? 3 : -3);
+    g.save(); g.globalAlpha *= 1 - sink * sink; PLANTS.put(g, bx, by, PLANTS.plant(H, -side, Math.round(gape * 10) / 10, 3 + i * 7)); g.restore();
+  }
+  const clods = (g, x, y, t, seed) => { const k = ramp(t, 0, .45); if (k <= 0 || k >= 1) return; for (let i = 0; i < 9; i++) { const a = -PI + (i + rnd(seed + i)) * PI / 9, l = 8 + 22 * rnd(seed + i + 9); g.fillStyle = ['#362012', '#6e4a28', '#8c6438'][i % 3]; g.fillRect(round2(x + cos(a) * l * out(k)), round2(y + sin(a) * l * out(k) + 26 * k * k), 4, 4); } };
+  DRAW.devil = {
+    dim: (e) => .2 * (1 - ramp(e.t, e.dur - .7, e.dur)),
+    ground(g, e) {
+      const P = { ...e, act: KABUTO.devil.act };
+      for (const i of e.T.map((_, n) => n).sort((a, b) => e.T[a][1] - e.T[b][1])) sprout(g, e.q, P, i, false);
+    },
+    over(g, e) {
+      const M = KABUTO.devil, P = { ...e, act: M.act }, C = [e.x + (cos(e.a) < -.2 ? -14 : 14), e.y - 34];
+      around(g, e.q, e.cam, () => {
+        for (const i of e.T.map((_, n) => n).sort((a, b) => e.T[a][1] - e.T[b][1])) sprout(g, e.q, P, i, true);
+        for (const [i, [x, y]] of e.T.entries()) {
+          if (e.t < DEVIL.fly) { // the seeds fly in an arc, one to each
+            for (let n = 0; n < 4; n++) { const k = max(0, ramp(e.t, 0, DEVIL.fly) - n * .05), sx = round2(C[0] + (x - C[0]) * k), sy = round2(C[1] + (y - C[1]) * k - sin(k * PI) * 46); if (n) { g.fillStyle = `rgba(180,220,108,${.7 - n * .18})`; g.fillRect(sx - 1, sy - 1, 4, 4); } else seedAt(g, sx, sy, 5); }
+          }
+          clods(g, x, y, e.t - DEVIL.fly - i * .03, 70 + i * 13);
+        }
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO }, casts: CASTS, draw: DRAW });
 })();

@@ -46,6 +46,7 @@ window.ITEMS = (() => {
     W('takeru', 'Takeru', 'greatsword', 'greatsword', 'Club', 174, 'Slow', 24, 12, { str: 'B', dex: 'C', tec: 'C' }, 'mythical', 'The iron club Yamato swings in Wano. Long, studded and as cold to the touch as snow.', { skill: { name: 'Raimei Hakke' }, skill2: 'Shinsoku Hakujaku' }),
     W('ragnir', 'Ragnir', 'greatsword', 'greatsword', 'Hammer', 196, 'Slow', 28, 16, { str: 'S', dex: 'D', tec: 'C' }, 'mythical', 'The hammer of Elbaph that Loki carries. Purple lightning wakes when it lands.', { skill: { name: 'Thorheim' }, skill2: 'Ragna Izuchi' }),
     W('climatact', 'Clima-Tact', 'staff', 'staff', 'Staff', 104, 'Fast', 12, 2.2, { str: 'D', dex: 'B', tec: 'S' }, 'legendary', 'Nami\'s weather staff. It gathers cloud and lets the thunder out.', { skill: { name: 'Thunder Lance Tempo' }, skill2: 'Thunderbolt Tempo' }),
+    W('kurokabuto', 'Kuro Kabuto', 'slingshot', 'slingshot', 'Slingshot', 112, 'Normal', 11, 2.4, { str: 'D', dex: 'S', tec: 'B' }, 'legendary', 'Usopp\'s great black slingshot. The seeds it fires grow where they land.', { skill: { name: 'Devil' }, skill2: 'Firebird Star' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------
