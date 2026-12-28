@@ -29,8 +29,8 @@ window.SWORDS = (() => {
     // Ame no Habakiri, Oden's other blade. Nick's two moves.
     // Heavenly Severance: from the hip to the sky, one crescent that goes on past the edge of the view
     hab1: { name: 'Heavenly Severance', m: 3.8, wu: .9, act: .1, rec: .7, stam: 44, stag: 90, knock: 160, cd: 12, dash: 34, range: 460, speed: 950, half: 48, ahead: 90 },
-    // Ama no Ryu: the dragon of heaven comes down with the blade, and the blow runs out in a circle
-    hab2: { name: 'Ama no Ryu', m: 4.6, wu: 1.45, act: .2, rec: .9, stam: 58, stag: 130, knock: 210, cd: 24, range: 150, radius: 82, ring: 230, weak: .28, drop: .34, ahead: 70 },
+    // Ama no Ryu: the blade comes down from high, heaven's light bursts where it lands, and the blow runs out in a circle
+    hab2: { name: 'Ama no Ryu', m: 4.6, wu: 1.1, act: .2, rec: .9, stam: 58, stag: 130, knock: 210, cd: 24, range: 150, radius: 82, ring: 230, weak: .28, drop: .14, ahead: 70 },
   };
   const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'], enma: ['enma1', 'enma2'], habakiri: ['hab1', 'hab2'] };
   const of = (id) => BY[id] || null;
@@ -194,7 +194,7 @@ window.SWORDS = (() => {
       near(W, q, () => { W.noise(.18, .2, 6000); W.tone(1600, .45, 'sine', .12, -500); W.tone(2400, .7, 'sine', .05, -300); W.shake(4); W.later(.5, () => { W.noise(.5, .1, 7000); W.tone(60, .7, 'sine', .16, -25); W.tone(3100, .35, 'sine', .04, -1400); W.shake(6); }); });
     } else if (id === 'hab2') {
       const d = split(W, q.x, q.y, a, M.range);
-      FX.push({ k: 'hab2', x: q.x, y: q.y, a, tx: q.x + cos(a) * d, ty: q.y + sin(a) * d, hit: M.drop, t: 0, dur: 2.6, ...seen });
+      FX.push({ k: 'hab2', x: q.x, y: q.y, a, tx: q.x + cos(a) * d, ty: q.y + sin(a) * d, hit: M.drop, t: 0, dur: 2.1, ...seen });
       near(W, q, () => { W.noise(.5, .2, 1500); W.tone(300, .4, 'sawtooth', .08, -220); W.later(M.drop, () => { W.noise(1.1, .32, 1200); W.tone(52, 1.1, 'sine', .28, -28); W.tone(880, .9, 'sine', .08, -200); W.shake(16); }); W.later(M.drop + .9, () => { W.tone(1800, .8, 'sine', .06, 700); W.tone(2700, .7, 'sine', .035, 500); }); });
     } else if (id === 'enma2') {
       const waves = [0, -M.fan, M.fan].map((turn, i) => { const b = a + turn, x = q.x + cos(b) * 16, y = q.y + sin(b) * 12, d = split(W, x, y, b, M.range); return { x, y, a: b, d, born: i * M.every, far: d / M.speed }; });
@@ -778,6 +778,7 @@ window.SWORDS = (() => {
   // small white motes going up
   function motes(g, x, y, t, n, seed, wide, tall, u = 1) { for (let i = 0; i < n * u; i++) { const k = (rnd(seed + i) + t * (.35 + .5 * rnd(seed + i + 1))) % 1; dot(g, x + (rnd(seed + i + 2) - .5) * wide * 2 + sin(t * 3 + i) * 3, y + 14 - k * tall - rnd(seed + i + 3) * 26, i % 5 ? H.white : i % 10 ? H.blue : H.gold, rnd(seed + i + 4) > .86 && k < .6 ? 2 : 1); } }
 
+  const facing = (a) => (cos(a) < -.05 ? -1 : 1);
   // Heavenly Severance: where the crescent is, so long after the stroke. It climbs as it goes, across the whole view
   const RISE = .42;
   const flight = (e, d) => [e.x + cos(e.a) * d, e.y - HIP + sin(e.a) * d - abs(cos(e.a)) * d * RISE];
@@ -788,7 +789,7 @@ window.SWORDS = (() => {
     if (X > -R && X < cv.width + R && end > top) {
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
       for (let row = top; row < end; row += 6) {
-        const shift = round(open * (7 + 5 * sin(row * .11 + t * 30))) * CELL;
+        const shift = round(open * 9 * sin(PI * (row - top) / (end - top))) * CELL;
         if (X - R >= 0 && X <= cv.width) g.drawImage(cv, X - R, row, R, 6, X - R, row - shift, R, 6);
         if (X >= 0 && X + R <= cv.width) g.drawImage(cv, X, row, R, 6, X, row + shift, R, 6);
       }
@@ -796,86 +797,16 @@ window.SWORDS = (() => {
     }
     const h = 1 - abs(1 - open * 2) * .15;
     blade(g, x, y - 340 * h, x, y + 200 * h, 16 * open, H.blue, H.deep, H.white);
-    for (let i = 0; i < 14; i++) { const py = y - 300 + rnd(i + 2000) * 470, len = (6 + 22 * rnd(i + 2001)) * open, side = i % 2 ? 1 : -1; stroke(g, [[x, py], [x + side * len, py - len * .3], [x + side * len * 1.5, py - len * .1]], 2, i % 3 ? H.white : H.blue); }
   }
 
-  // ---------- the dragon of heaven ----------
-  // its way through the air, as one line: 0..1 round the raised blade, 1..1.5 up and back, 1.5..2.5 over and down on to the enemy
+  // a body of light along a line of points, w(k) thick: one shape from end to end. grow = how much wider than itself (its outline)
+  function ribbon(g, P, w, col, grow = 0) {
+    const side = P.map((p, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], L = hypot(b[0] - a[0], b[1] - a[1]) || 1, h = w(i / (P.length - 1)) / 2 + grow; return [-(b[1] - a[1]) / L * h, (b[0] - a[0]) / L * h]; });
+    for (let i = 0; i + 1 < P.length; i++) poly(g, [[P[i][0] + side[i][0], P[i][1] + side[i][1]], [P[i + 1][0] + side[i + 1][0], P[i + 1][1] + side[i + 1][1]], [P[i + 1][0] - side[i + 1][0], P[i + 1][1] - side[i + 1][1]], [P[i][0] - side[i][0], P[i][1] - side[i][1]]], col, null);
+  }
   const bez = (A, B, C3, D, k) => { const j = 1 - k; return [j * j * j * A[0] + 3 * j * j * k * B[0] + 3 * j * k * k * C3[0] + k * k * k * D[0], j * j * j * A[1] + 3 * j * j * k * B[1] + 3 * j * k * k * C3[1] + k * k * k * D[1]]; };
-  function way(O, T, f, s) {
-    const coil = (k) => { const b = k * TAU * 1.6 + 2.2, R = 30 + 40 * sin(k * PI * .8); return [O.x + sin(b) * R * f, O.y - 4 - k * 84 + cos(b) * R * .34]; };
-    if (s <= 1) return coil(max(0, s));
-    const top = coil(1), H0 = [O.x - f * 6, O.y - 128];
-    if (s <= 1.5) return bez(top, [top[0] - f * 76, top[1] - 14], [O.x - f * 92, O.y - 134], H0, (s - 1) * 2);
-    return bez(H0, [O.x + f * 80, O.y - 134], [T[0] - f * 8, T[1] - 150], T, min(1, s - 1.5));
-  }
-  // the head, drawn facing forward and then turned the way it goes. f = -1 keeps it upright when it looks to the left
-  function head(g, x, y, dir, f, size, t = 0) {
-    const c = cos(dir), s = sin(dir), P = (L) => L.map(([u, v]) => [x + (u * c - v * s * f) * size, y + (u * s + v * c * f) * size]);
-    const shape = (L, col, rim) => poly(g, P(L), col, rim), line = (L, w, col) => stroke(g, P(L), w, col), wave = sin(t * 9) * 3;
-    // the mane, long and sharp, then the far horn
-    for (const [a, b, d] of [[[6, -14], [-40, -34 + wave], [-4, -4]], [[2, -4], [-52, -8 - wave], [-6, 6]], [[0, 6], [-46, 18 + wave], [-2, 14]], [[6, 12], [-28, 36 - wave], [14, 16]]]) shape([a, b, d], H.blue, H.ink);
-    shape([[20, -18], [-6, -44], [-34, -50], [-12, -38], [-20, -34], [8, -22], [14, -14]], H.deep, H.ink);
-    // the lower jaw, open
-    shape([[6, 6], [30, 14], [52, 24], [66, 26], [62, 33], [44, 33], [24, 27], [4, 18]], H.pale, H.ink);
-    shape([[14, 10], [34, 17], [54, 25], [32, 22]], H.deep, null);
-    for (const u of [34, 44, 54]) shape([[u, 20 + (u - 34) * .3], [u + 4, 14 + (u - 34) * .3], [u + 7, 22 + (u - 34) * .3]], H.white, H.ink);
-    // the skull and the long snout
-    shape([[-6, -8], [8, -20], [24, -23], [34, -17], [48, -13], [62, -17], [74, -12], [78, -4], [70, 2], [56, 3], [40, 6], [24, 9], [10, 12], [-2, 9]], H.white, H.ink);
-    shape([[2, 4], [24, 4], [42, 1], [68, -1], [56, 3], [40, 6], [24, 9], [10, 12]], H.blue, null);
-    for (const u of [34, 45, 56, 66]) shape([[u, 4 - (u - 34) * .12], [u + 4, 12 - (u - 34) * .16], [u + 7, 3 - (u - 34) * .12]], H.white, H.ink);
-    // brow, eye, nostril
-    shape([[16, -16], [30, -19], [40, -11], [28, -13]], H.blue, H.ink);
-    shape([[24, -11], [33, -10], [35, -6], [27, -5]], H.gold, H.ink); line([[30, -10], [31, -6]], 2, H.ink);
-    shape([[66, -12], [72, -10], [68, -7]], H.deep, null);
-    // the near horn, branched like an antler
-    shape([[14, -19], [-8, -34], [-30, -36], [-52, -46], [-34, -29], [-10, -27], [4, -14]], H.pale, H.ink);
-    shape([[-18, -34], [-28, -52], [-22, -34]], H.pale, H.ink);
-    // whiskers streaming back
-    line([[70, -4], [82, 8 + wave], [72, 22], [50, 36 - wave], [20, 46 + wave], [-12, 46]], 2, H.pale);
-    line([[66, -14], [80, -28 - wave], [66, -40], [40, -46 + wave], [12, -60 - wave]], 2, H.pale);
-    // a beard under the chin
-    for (const u of [8, 20, 32]) shape([[u, 22], [u - 16, 40 + wave], [u + 10, 28]], H.blue, H.ink);
-  }
-  // the whole dragon, its head at s along the way, the body coming after it
-  function dragon(g, O, T, f, s, t, grow = 1) {
-    const long = 1.55, n = 76, P = [];
-    for (let i = 0; i <= n; i++) { const at = s - long * (1 - i / n); if (at >= 0) P.push([...way(O, T, f, at), i / n]); }
-    if (P.length < 3) return;
-    const wide = (k) => (3 + 17 * min(1, k * 1.5) - 5 * ramp(k, .86, 1)) * grow;
-    const side = P.map((p, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], L = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
-    const at = (i, v) => [P[i][0] + side[i][0] * wide(P[i][2]) * v * f, P[i][1] + side[i][1] * wide(P[i][2]) * v * f];
-    // the tail ends in a plume
-    const e0 = P[0], e1 = P[1], ta = atan2(e0[1] - e1[1], e0[0] - e1[0]);
-    for (const b of [-.6, -.2, .25, .65]) blade(g, e0[0], e0[1], e0[0] + cos(ta + b) * 46 * grow, e0[1] + sin(ta + b) * 46 * grow, 9 * grow, H.blue, H.ink, H.white);
-    for (let i = 0; i < P.length - 1; i++) {
-      const k = P[i][2];
-      // the ridge of its back
-      if (i % 3 === 0 && i > 2) poly(g, [at(i, -.7), [at(i, -2)[0] - (P[i + 1][0] - P[i][0]) * 1.6, at(i, -2)[1] - (P[i + 1][1] - P[i][1]) * 1.6], at(i + 1, -.8)], H.blue, H.ink);
-      poly(g, [at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1)], H.white, null);
-      poly(g, [at(i, .25), at(i + 1, .25), at(i + 1, 1), at(i, 1)], H.blue, null);
-      if (i % 2 === 0) stroke(g, [at(i, .25), at(i + 1, .66), at(i, 1)], 2, H.deep);
-      if (i % 3 === 1) stroke(g, [at(i, -.7), at(i + 1, -.34), at(i, .02)], 2, H.blue);
-      stroke(g, [at(i, -1), at(i + 1, -1)], 2, H.ink); stroke(g, [at(i, 1), at(i + 1, 1)], 2, H.ink);
-      // two pairs of claws
-      if ((i === round(P.length * .42) || i === round(P.length * .76)) && k > .1) {
-        const hip = at(i, .8), knee = [hip[0] + side[i][0] * 20 * f * grow - (P[i + 1][0] - P[i][0]) * 2, hip[1] + side[i][1] * 20 * f * grow + 6], paw = [knee[0] + (P[i + 1][0] - P[i][0]) * 4, knee[1] + 12 * grow];
-        stroke(g, [hip, knee, paw], 9 * grow, H.ink); stroke(g, [hip, knee, paw], 5 * grow, H.pale);
-        for (const b of [.3, 1.1, 1.9]) blade(g, paw[0], paw[1], paw[0] + cos(b) * 17 * grow * f, paw[1] + sin(b) * 15 * grow, 5 * grow, H.white, H.ink, null);
-      }
-    }
-    const p = P[P.length - 1], before = P[max(0, P.length - 6)], dir = atan2(p[1] - before[1], p[0] - before[0]);
-    head(g, p[0], p[1], dir, cos(dir) < 0 ? -1 : 1, .95 * grow, t);
-  }
-  // the head's own cells, kept once, so that it can come apart into them
-  let CELLS = null;
-  function headCells() {
-    if (CELLS) return CELLS; const c = document.createElement('canvas'); c.width = c.height = 320; const g = c.getContext('2d', { willReadFrequently: true });
-    head(g, 130, 160, .5, 1, 1.25); const d = g.getImageData(0, 0, 320, 320).data; CELLS = [];
-    for (let y = 0; y < 320; y += 4) for (let x = 0; x < 320; x += 4) { const i = (y * 320 + x + 1) * 4; if (d[i + 3] > 200) CELLS.push([x - 160, y - 160, `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`]); }
-    return CELLS;
-  }
-  const facing = (a) => (cos(a) < -.05 ? -1 : 1);
+  // the light that bursts where the blade's stroke lands: one dome that flares out into long rays
+  const dome = (x, y, wide, tall, sway) => Array.from({ length: 65 }, (_, i) => { const u = i / 64, b = PI + u * PI, m = .82 + (.5 + .07 * sin(sway + u * 20)) * abs(sin(u * PI * 8)) ** 4 * (.4 + .6 * sin(u * PI)); return [x + cos(b) * wide * m, y + 8 + sin(b) * tall * m]; });
 
   Object.assign(DRAW, {
     // the blade level at the hip. Only a faint light on it; the colour drains out of everything else
@@ -883,98 +814,64 @@ window.SWORDS = (() => {
       grey: (e) => .92 * ramp(e.t, 0, MOVES.hab1.wu * .75),
       dim: (e) => .38 * ramp(e.t, 0, MOVES.hab1.wu * .8),
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, MOVES.hab1.wu), c = cos(q.face), x = q.x - c * 6, y = q.y - HIP + 5;
-        motes(g, q.x, q.y, e.t, 46, 1500, 60, 76, u);
-        const tip = x - facing(q.face) * (26 + 16 * u);
-        blade(g, x + facing(q.face) * 8, y, tip, y, 3 + 6 * u, H.pale, H.deep, H.white);
-        if (u > .55) blade(g, x + facing(q.face) * 16, y, tip - facing(q.face) * 20, y, 2 + 2 * (floor(now / 80) % 2), H.white, null, null);
-        if (u > .82) star(g, tip + facing(q.face) * 6, y, 6 + 14 * ramp(u, .82, 1), H.white, 0, H.deep);
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab1.wu), f = facing(q.face), x = q.x - cos(q.face) * 6, y = q.y - HIP + 5;
+        motes(g, q.x, q.y, e.t, 34, 1500, 44, 70, u);
+        blade(g, x + f * 12, y, x - f * (26 + 20 * u), y, 3 + 7 * u, H.pale, H.deep, H.white);
       },
     },
-    // one stroke from the hip to the sky. A crescent as tall as a house crosses the view, and then the sky opens where it went
+    // one stroke from the hip to the sky. A single crescent as tall as a house crosses the view, and then the sky opens where it went
     hab1: {
       grey: (e) => .92 * (1 - ramp(e.t, .85, e.dur - .1)),
       dim: (e) => .42 * (1 - ramp(e.t, .85, e.dur - .05)),
       flash: (e) => .45 * (1 - ramp(e.t, 0, .1)),
-      ground(g, e) {
-        const gone = min(e.d, MOVES.hab1.speed * e.t), fade = 1 - ramp(e.t, .7, e.dur); if (gone < 8) return;
-        blade(g, e.x, e.y, e.x + cos(e.a) * gone, e.y + sin(e.a) * gone, 5 * fade, H.pale, H.deep, null);
-      },
       over(g, e, now) {
         const t = e.t, dir = heading(e), d = MOVES.hab1.speed * t;
         // the split: it comes after the light has passed
         const open = ramp(t, .5, .6) * (1 - ramp(t, 1.05, 1.4));
         if (open > 0) { const [sx, sy] = flight(e, 150); split_sky(g, sx, sy, open, t); }
-        // the stroke itself, hip to sky
-        if (t < .2) { const [x0, y0] = flight(e, -40), [x1, y1] = flight(e, 40 + 500 * out(ramp(t, 0, .12))); blade(g, x0, y0 + 16, x1, y1, 10 * (1 - ramp(t, .06, .2)), H.white, H.blue, null); }
-        if (d < 1100) {
-          const [x, y] = flight(e, 20 + d), R = 96 + 78 * out(ramp(t, 0, .16));
-          // thin light it leaves behind
-          for (let i = 0; i < 9; i++) { const off = (i - 4) / 4 * R * .9, len = min(d, 90 + 220 * rnd(i + 1520)), back = 24 + 30 * abs(i - 4) / 4, nx = -sin(dir), ny = cos(dir); blade(g, x - cos(dir) * (back + len) + nx * off, y - sin(dir) * (back + len) + ny * off, x - cos(dir) * back + nx * off, y - sin(dir) * back + ny * off, i % 2 ? 3 : 5, i % 2 ? H.blue : H.pale, null, null); }
-          crescent(g, x + cos(dir) * 4, y + sin(dir) * 4, dir, R * 1.02, 60, H.gold, null, 1.52, .66);
-          crescent(g, x, y, dir, R, 52, H.blue, H.gold, 1.5, .66);
-          crescent(g, x - cos(dir) * 3, y - sin(dir) * 3, dir, R * .93, 40, H.pale, null, 1.46, .66);
-          crescent(g, x - cos(dir) * 6, y - sin(dir) * 6, dir, R * .85, 27, H.white, null, 1.42, .66);
-          motes(g, x - cos(dir) * 60, y, t, 30, 1530, 60, 70);
-        }
-        // afterwards: motes where it passed
-        if (t > .3) for (let i = 0; i < 40; i++) { const [px, py] = flight(e, rnd(i + 1540) * 320), age = t - .3, k = 1 - ramp(t, .9, e.dur); if (rnd(i + 1541) < k) dot(g, px + (rnd(i + 1542) - .5) * 40, py - age * (14 + 26 * rnd(i + 1543)), i % 4 ? H.white : H.blue); }
+        if (d >= 1100) return;
+        const [x, y] = flight(e, 20 + d), R = 96 + 78 * out(ramp(t, 0, .16)), c = cos(dir), s = sin(dir);
+        crescent(g, x + c * 4, y + s * 4, dir, R * 1.02, 60, H.gold, null, 1.52, .66);
+        crescent(g, x, y, dir, R, 52, H.blue, H.gold, 1.5, .66);
+        crescent(g, x - c * 3, y - s * 3, dir, R * .93, 40, H.pale, null, 1.46, .66);
+        crescent(g, x - c * 6, y - s * 6, dir, R * .85, 27, H.white, null, 1.42, .66);
       },
     },
-    // the blade goes slowly up, the wind gets up, and the dragon comes out of the air and winds about the sword
+    // the blade goes slowly up, and one wind winds up round it
     hab2charge: {
       grey: (e) => .7 * ramp(e.t, 0, MOVES.hab2.wu * .7),
       dim: (e) => .6 * ramp(e.t, 0, MOVES.hab2.wu * .7),
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu);
-        // wind: long thin lines bending round the swordsman
-        for (let i = 0; i < 24 * u; i++) { const k = (rnd(i + 1600) + e.t * (1.1 + rnd(i + 1601))) % 1, b = rnd(i + 1602) * TAU + k * 5, R = 110 - 70 * k + 30 * rnd(i + 1603), py = q.y + 8 - 70 * rnd(i + 1604) - 30 * k; stroke(g, Array.from({ length: 6 }, (_, j) => [q.x + cos(b + j * .14) * R, py + sin(b + j * .14) * R * .3 - j * 2]), 2, i % 3 ? H.pale : H.white); }
-        motes(g, q.x, q.y, e.t, 50, 1610, 80, 120, u);
-        ring(g, q.x, q.y, 30 + 50 * ((e.t * 1.6) % 1), 3 * (1 - ((e.t * 1.6) % 1)), H.pale, e.t * 3);
-        blade(g, q.x, q.y - HIP - 8, q.x, q.y - HIP - 30 - 66 * out(ramp(u, .1, .6)), 4 + 5 * u, H.blue, H.deep, H.white);
-        if (u > .75) star(g, q.x, q.y - HIP - 96, 8 + 16 * ramp(u, .75, 1), H.white, e.t * 4, H.deep);
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu), grow = out(ramp(u, .1, .8));
+        const P = Array.from({ length: 72 }, (_, i) => { const k = i / 71 * grow, b = k * TAU * 2.3 - e.t * 9, R = 48 - 24 * k; return [q.x + cos(b) * R, q.y + 2 - k * 130 + sin(b) * R * .28]; });
+        if (grow > .05) { ribbon(g, P, (k) => 9 * sin(k * PI) + 1, H.deep, 2); ribbon(g, P, (k) => 9 * sin(k * PI) + 1, H.pale); }
+        blade(g, q.x, q.y - HIP - 8, q.x, q.y - HIP - 30 - 76 * out(ramp(u, .1, .6)), 5 + 9 * u, H.blue, H.deep, H.white);
       },
-      ghost(g, e) { const q = e.q, u = ramp(e.t, MOVES.hab2.wu * .18, MOVES.hab2.wu); if (u > 0) dragon(g, q, [q.x, q.y], facing(q.face), 1.5 * out(u) * .45 + 1.5 * u * .55, e.t, .75 + .25 * u); },
     },
-    // it follows the blade down
+    // the stroke comes down as one long body of light, and where it lands it swells into the burst
     hab2: {
-      grey: (e) => .7 * (1 - ramp(e.t, 1.5, e.dur - .2)),
-      dim: (e) => .62 * (1 - ramp(e.t, 1.5, e.dur - .1)),
-      flash(e) { const q = e.t - e.hit; return q >= 0 ? .9 * (1 - ramp(q, 0, .16)) : 0; },
+      grey: (e) => .7 * (1 - ramp(e.t, 1, e.dur - .2)),
+      dim: (e) => .62 * (1 - ramp(e.t, 1, e.dur - .1)),
+      flash(e) { const q = e.t - e.hit; return q >= 0 ? .8 * (1 - ramp(q, 0, .16)) : 0; },
       ground(g, e) {
-        const q = e.t - e.hit, fade = 1 - ramp(e.t, 1.7, e.dur); if (q < 0) return; const k = out(ramp(q, 0, .12));
-        poly(g, Array.from({ length: 26 }, (_, i) => { const b = i / 26 * TAU, R = (i % 2 ? 42 : 66 + 24 * rnd(i + 1620)) * k * fade; return [e.tx + cos(b) * R, e.ty + sin(b) * R * .5]; }), H.ink, H.deep);
-        for (let i = 0; i < 11; i++) { const b = i / 11 * TAU + .3, R = (90 + 70 * rnd(i + 1621)) * k; blade(g, e.tx + cos(b) * 30, e.ty + sin(b) * 15, e.tx + cos(b) * R, e.ty + sin(b) * R * .5, 5 * fade, H.pale, H.deep, null); }
+        const q = e.t - e.hit; if (q < 0) return; const k = out(ramp(q, 0, .12)) * (1 - ramp(e.t, 1.2, e.dur));
+        if (k > 0) { const was = g.globalAlpha; g.globalAlpha = was * .32; poly(g, Array.from({ length: 28 }, (_, i) => { const b = i / 28 * TAU; return [e.tx + cos(b) * 90 * k, e.ty + 6 + sin(b) * 40 * k]; }), H.blue, null); g.globalAlpha = was; }
       },
       over(g, e, now) {
-        const q = e.t - e.hit; if (q < 0) return;
-        const x = e.tx, y = e.ty;
+        const q = e.t - e.hit, x = e.tx, y = e.ty, f = facing(e.a), O = [e.x, e.y - HIP - 90];
         // the circle of the blow, out across the whole ground
-        for (const [lag, w, col] of [[0, 15, H.white], [.07, 9, H.blue], [.17, 5, H.pale]]) { const k = ramp(q - lag, 0, .55); if (k > 0 && k < 1) { const R = 30 + 300 * out(k); stroke(g, arc(x, y, R, R * .5, 0, 0, PI), w * (1 - k) + 2, col); stroke(g, arc(x, y, R, R * .5, 0, PI, TAU), w * (1 - k) + 2, col); } }
-        // white-blue light bursting up from where it went in
-        const die = ramp(q, .18, .75);
-        if (die < 1) {
-          const burst = (R, tall, col, rim, seed) => poly(g, Array.from({ length: 31 }, (_, i) => { const b = PI + i / 30 * PI, spike = i % 2 ? .55 + .2 * rnd(i + seed) : 1 + .45 * rnd(i + seed + floor(e.t * 14)); return [x + cos(b) * R * spike, y + 8 + sin(b) * tall * spike]; }), col, rim);
-          const k = out(ramp(q, 0, .1));
-          burst(128 * k * (1 - die * .5), 146 * k * (1 - die), H.blue, H.deep, 1630); burst(92 * k * (1 - die * .6), 106 * k * (1 - die), H.pale, null, 1660); burst(56 * k * (1 - die), 66 * k * (1 - die), H.white, null, 1690);
-          blade(g, x, y - 330 * k, x, y + 22, 58 * (1 - die) * k, H.pale, H.blue, H.white);
-          shards(g, x, y - 20, q, 26, 1700, 280, .7, H.blue, H.ink);
+        const k = ramp(q, 0, .55);
+        if (q >= 0 && k < 1) { const R = 40 + 290 * out(k), w = 14 * (1 - k) + 2; for (const [col, lw] of [[H.deep, w + 4], [H.white, w]]) { stroke(g, arc(x, y, R, R * .5, 0, 0, PI), lw, col); stroke(g, arc(x, y, R, R * .5, 0, PI, TAU), lw, col); } }
+        const head = out(ramp(e.t, 0, e.hit)), tail = ramp(q, .02, .28), die = ramp(q, .25, .75);
+        const P = Array.from({ length: 26 }, (_, i) => bez(O, [e.x + f * 40, e.y - 190], [x - f * 10, y - 170], [x, y], tail + (head - tail) * i / 25));
+        const thick = (u) => 3 + 33 * u, up = out(ramp(q, 0, .1)), wide = 104 * up * (1 - die * .35), tall = 132 * up * (1 - die);
+        // outline first, then each colour over both, so stroke and burst are one body
+        for (const [col, share, grow] of [[H.deep, 1, 2], [H.blue, 1, 0], [H.pale, .66, 0], [H.white, .34, 0]]) {
+          if (tail < .98 && head - tail > .02) ribbon(g, P, (u) => thick(u) * share, col, grow);
+          if (q >= 0 && die < 1) poly(g, dome(x, y, wide * (share * .8 + .2) + grow, tall * (share * .75 + .25) + grow, e.t * 6), col, null);
         }
-        // hundreds of points of light
-        for (let i = 0; i < 90; i++) { const age = q - rnd(i + 1710) * .5; if (age < 0 || age > 1.3) continue; const b = rnd(i + 1711) * TAU, R = 30 + 190 * rnd(i + 1712) * out(ramp(age, 0, .8)); dot(g, x + cos(b) * R, y + sin(b) * R * .5 - age * (20 + 70 * rnd(i + 1713)), i % 3 ? H.white : H.blue, age < .5 && i % 4 === 0 ? 2 : 1); }
-      },
-      ghost(g, e) {
-        const f = facing(e.a), q = e.t - e.hit, hx = e.tx, hy = e.ty - 70;
-        if (q < .1) return dragon(g, e, [e.tx, e.ty - 8], f, 1.5 + ramp(e.t, 0, e.hit) ** 1.6, e.t + 2);
-        const dir = f > 0 ? .5 : PI - .5, gone = ramp(q, .65, 1.6);
-        // its head stays a moment over the place
-        if (gone <= 0) return head(g, hx - cos(dir) * 36, hy - sin(dir) * 36, dir, f, 1.25, e.t);
-        // and comes apart into light
-        headCells().forEach(([dx, dy, col], i) => {
-          const born = rnd(i + 1800) * .6 + (dx * f + 100) / 900, age = gone - born, px = hx - cos(dir) * 36 + dx * f, py = hy - sin(dir) * 36 + dy;
-          if (age <= 0) return dot(g, px, py, col, 2);
-          if (age > .45) return; dot(g, px + (rnd(i + 1801) - .5) * 90 * age, py - (30 + 130 * rnd(i + 1802)) * age, age < .12 ? H.white : i % 3 ? H.pale : H.blue, age < .2 ? 2 : 1);
-        });
+        // what is left of the light goes up in points
+        if (q > .3) for (let i = 0; i < 220; i++) { const age = q - .3 - rnd(i + 1710) * .35; if (age < 0 || age > .7) continue; const b = rnd(i + 1711) * 2 - 1, up2 = rnd(i + 1712); dot(g, x + b * 96 * (1 - up2 * .4), y - up2 * 96 * sqrt(max(0, 1 - b * b)) - age * (50 + 90 * rnd(i + 1713)), age < .15 ? H.white : i % 3 ? H.pale : H.blue, age < .25 ? 2 : 1); }
       },
     },
   });
