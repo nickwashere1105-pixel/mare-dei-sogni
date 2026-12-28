@@ -1154,5 +1154,46 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE }, casts: CASTS, draw: DRAW });
+  // ---------- Alvida's iron mace ----------
+  // Iron Swing: one wide swing from over the back shoulder down across everything in front
+  const MACE = {
+    ironswing: {
+      name: 'Iron Swing', m: 2.8, wu: .42, act: .18, rec: .5, stam: 32, stag: 120, knock: 250, cd: 8, radius: 108, from: -2.1, turn: 3.6, tone: [80, 260],
+      tick(p, mv, dt, W) {
+        const M = MACE.ironswing; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        const side = cos(p.face) < -.2 ? -1 : 1, gone = out(ramp(p.t - mv.wu, 0, M.act)) * M.turn; let n = 0;
+        // each one in front, once, as the head of the mace comes past them
+        for (const e of W.targets()) {
+          if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, r = e.r || 8; if (hypot(dx, dy) > M.radius + r || !W.clear(p.x, p.y, e.x, e.y)) continue;
+          let at = side * (atan2(dy, dx) - p.face); at = atan2(sin(at), cos(at)) - M.from; if (at < -.25 || at > M.turn + .25 || (at > gone && gone < M.turn * .99)) continue;
+          mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++;
+        }
+        if (n) { W.freeze(.1); W.shake(10); }
+      },
+      see(W, q, S) {
+        const M = MACE.ironswing;
+        loud(W, S.near, () => { W.noise(M.act + .12, .28, 1600); W.tone(160, M.act, 'sawtooth', .1, 220); W.later(M.act * .6, () => { W.noise(.3, .3, 800); W.tone(58, .45, 'square', .16, -22); }); });
+        return { k: 'ironswing', ...S, t: 0, dur: M.act + .34 };
+      },
+    },
+  };
+  CASTS.ironswing = [[0, {}], [.6, JAB(-6, -150, -4, -5)], [1, JAB(-8, -165, -6, -8)], [1.45, JAB(8, -60, 2, 2)], [1.9, JAB(15, 45, 8, 12)], [2.5, JAB(14, 55, 7, 10)], [3, {}]];
+  CASTS.ironswing.bare = true;
+  const ROSE = ENERGY.palette(['#5a1434', '#b0306a', '#f06aa0', '#ffb0d0', '#ffe4f0', '#ffffff']);
+  DRAW.ironswing = {
+    over(g, e) {
+      const M = MACE.ironswing, q = e.q, side = cos(e.a) < -.2 ? -1 : 1, x = q.x + side * 6, y = q.y - 10;
+      const head = out(ramp(e.t, 0, M.act)), tail = out(ramp(e.t, M.act * .65, e.dur)), gone = ramp(e.t, M.act + .1, e.dur);
+      if (head - tail < .02 || !field(e.cam, x - 150, y - 130, x + 150, y + 130, e.t)) return;
+      for (let i = 0; i <= 80; i++) {
+        const u = i / 80, a = e.a + side * (M.from + M.turn * (tail + (head - tail) * u)), r = (2 + 22 * u ** 1.2) * (1 - .55 * gone), rx = 82 + 8 * gone, ry = 66 + 8 * gone;
+        blob(x + cos(a) * rx, y + sin(a) * ry, max(3, r), max(2.5, r * .8), (.35 + .75 * u) * (1 - .3 * gone), .5);
+        blob(x + cos(a) * (rx - r * .7), y + sin(a) * (ry - r * .6), max(2.5, r * .45), max(2.5, r * .4), .3 + .4 * u, .3);
+      }
+      paint(g, ROSE);
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE }, casts: CASTS, draw: DRAW });
 })();
