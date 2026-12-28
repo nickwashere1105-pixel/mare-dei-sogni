@@ -8,7 +8,7 @@ let failed = 0;
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + extra)); };
 const serve = () => new Promise((done) => { const s = http.createServer((q, r) => { const p = path.join(HERE, q.url.split('?')[0]); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); }); s.listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${s.address().port}/game.html`, close: () => s.close() })); });
 const wait = (ms) => new Promise((q) => setTimeout(q, ms));
-const SETS = { Imu: ['imu_crown', 'imu_cape', 'imu_skirt', 'imu_bands', 'imu_tail'], Rocks: ['rocks_earring', 'rocks_coat', 'rocks_trousers', 'rocks_belt', 'rocks_cuffs'] };
+const SETS = { Imu: ['imu_crown', 'imu_cape', 'imu_skirt', 'imu_bands', 'imu_tail'], Rocks: ['rocks_earring', 'rocks_coat', 'rocks_trousers', 'rocks_belt', 'rocks_cuffs'], Roger: ['roger_coat', 'roger_trousers', 'roger_shirt', 'roger_sash'] };
 const whole = (page, set) => page.evaluate((n) => { window.__game.openMenu('clothingchest'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes(`whole ${n} set`)).click(); }, set);
 // pick a piece in the open Clothing Chest by its name
 const pick = (page, id) => page.evaluate((i) => { window.__game.openMenu('clothingchest'); const name = window.ITEMS.DB[i].name, e = [...document.querySelectorAll('.mi')].find((b) => b.querySelector('b') && b.querySelector('b').textContent === name); if (e) e.click(); return !!e; }, id);
@@ -30,9 +30,9 @@ async function main() {
     for (const [set, ids] of Object.entries(SETS)) {
       await whole(H.page, set); await wait(200);
       const all = await H.page.evaluate(() => { const v = window.GAME.inv; return ['head', 'body', 'legs', 'acc1', 'acc2'].map((s) => (v.get(v.equip[s]) || {}).id); });
-      check(`the ${set} set goes on whole`, all.join() === ids.join(), all.join());
+      check(`the ${set} set goes on whole`, ids.every((i) => all.includes(i)), all.join());
       for (const id of ids) { await pick(H.page, id); await wait(60); const off = await H.page.evaluate((i) => !['head', 'body', 'legs', 'acc1', 'acc2'].some((s) => (window.GAME.inv.get(window.GAME.inv.equip[s]) || {}).id === i), id); await pick(H.page, id); await wait(60); if (!off) check(`${id} comes off on its own`, false); }
-      const drawn = await H.page.evaluate((ids) => { const out = [], rows = [[null, null, null, ...ids], ...ids.map((id, n) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i === 3 + n ? id : null)))]; for (const row of rows) for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(window.WEAR.born({}), row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(e.message); } return out; }, ids);
+      const drawn = await H.page.evaluate((ids) => { const rowOf = (list) => { const row = [null, null, null, null, null, null, null, null]; let acc = 6; for (const id of list) { const q = window.WEAR.LOOKS[id]; row[q.slot === 'acc' ? acc++ : { head: 3, body: 4, legs: 5 }[q.slot]] = id; } return row; }; const out = [], rows = [rowOf(ids), ...ids.map((id) => rowOf([id]))]; for (const row of rows) for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(window.WEAR.born({}), row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(e.message); } return out; }, ids);
       check(`and is drawn whole and piece by piece, from every side, in every stance`, !drawn.length, drawn[0]);
     }
     await H.page.evaluate(() => window.__game.openMenu('equipment')); await wait(800);
@@ -44,7 +44,7 @@ async function main() {
     for (const [who, other, b, l, name] of [[J, H, 'op_whitebeard', 'op_redhakama', 'a guest'], [H, J, 'op_doflamingo', 'op_stripetrousers', 'the host']]) { await pick(who.page, b); await pick(who.page, l); await who.page.evaluate(() => window.__game.closeMenu && window.__game.closeMenu()); await wait(1500); const s = await seen(other.page); check(`${name} dresses, the friend sees it`, s[0] === b && s[1] === l, JSON.stringify(s)); check(`and ${name} keeps it on`, (await worn(who.page)).join() === [b, l].join()); }
     for (const [set, ids] of Object.entries(SETS)) {
       await whole(J.page, set); await J.page.evaluate(() => window.__game.closeMenu && window.__game.closeMenu()); await wait(2000);
-      const got = await H.page.evaluate(() => ([...window.__game.mates.values()][0].sprite.look.wear || []).slice(3).join()); check(`the friend sees the whole ${set} set`, got === ids.join(), got);
+      const got = await H.page.evaluate(() => ([...window.__game.mates.values()][0].sprite.look.wear || []).slice(3)); check(`the friend sees the whole ${set} set`, ids.every((i) => got.includes(i)), got.join());
     }
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
