@@ -813,8 +813,8 @@
   {
     const E = ENERGY, ICE = E.palette(['#0c0a2c', '#24346c', '#3a86b4', '#72d6dc', '#caf8f2', '#ffffff']), PALE = '#caf8f2', DK = '#24346c';
     const MOVE = {
-      frost1: { name: 'Frost Cut', tone: [900, 600], m: 2.6, wu: .42, act: .16, rec: .5, stam: 26, stag: 70, knock: 90, cd: 6, reach: 170, half: 36, ahead: 110 },
-      frost2: { name: 'Ghost Charge', tone: [160, 420], m: 4.4, wu: .7, act: .22, rec: .7, stam: 42, stag: 130, knock: 260, cd: 14, dash: 210, half: 46, blast: 74, ahead: 170 },
+      frost1: { name: 'Frost Cut', tone: [900, 600], m: 2.6, wu: .42, act: .16, rec: .5, stam: 26, stag: 70, knock: 90, cd: 6, reach: 150, half: 34, ahead: 110 },
+      frost2: { name: 'Ghost Charge', tone: [160, 420], m: 4.4, wu: .7, act: .22, rec: .7, stam: 42, stag: 130, knock: 260, cd: 14, dash: 200, half: 32, ahead: 150 },
     };
     const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d + 24, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
     const bits = (g, x, y, i, z = rnd(i * 7) < .3 ? 4 : 2) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], i % 3 ? '#ffffff' : '#72d6dc', null);
@@ -826,27 +826,21 @@
     MOVE.frost1.see = (W, q, S) => {
       const d = split(W, q.x, q.y, S.a, MOVE.frost1.reach);
       if (S.near) { W.noise(.22, .2, 7200); W.tone(2600, .18, 'triangle', .09, -1200); W.tone(1760, .5, 'sine', .05, 300); W.tone(100, .3, 'sine', .16, -40); W.shake(4); }
-      const G = { x: q.x, y: q.y, a: S.a, d }, on = W.enemies().filter((n) => n.alive !== false && along(G, n, MOVE.frost1.half)).map((n) => ({ n, x: n.x, y: n.y }));
-      return { ...S, k: 'frost1', ...G, on, dur: 1.2 };
+      return { ...S, k: 'frost1', x: q.x, y: q.y, d, dur: .95 };
     };
     MOVE.frost2.tick = (p, mv, dt, W) => {
       const M = MOVE.frost2; if (p.t < mv.wu) return;
       if (!mv.go) {
         const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
-        const ex = G.x + cos(G.a) * G.d, ey = G.y + sin(G.a) * G.d;
-        let n = 0; for (const e of W.targets()) if (along(G, e, M.half) || (hypot(e.x - ex, e.y - ey) < M.blast + (e.r || 8) && W.clear(ex, ey, e.x, e.y))) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.2); W.shake(11); }
+        let n = 0; for (const e of W.targets()) if (along(G, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.18); W.shake(9); }
       }
       const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .15); }
     };
     MOVE.frost2.see = (W, q, S) => {
       const M = MOVE.frost2, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
       if (S.near) { W.noise(.6, .26, 2200); W.tone(220, .7, 'sawtooth', .09, 260); W.tone(58, .6, 'sine', .26, -24); W.tone(1480, .6, 'triangle', .06, -500); W.shake(8); }
-      if (S.near) W.later(M.act, () => { W.noise(.55, .34, 4200); W.tone(48, .7, 'sine', .3, -18); W.tone(2093, .5, 'triangle', .07, -900); W.shake(10); });
-      return { ...S, k: 'frost2', x, y, d, dur: 1.5 };
+      return { ...S, k: 'frost2', x, y, d, dur: 1.05 };
     };
-    // a spike of ice: a dark rim, a cold face and a white one
-    const spike = (g, bx, by, tx, ty, w) => { const dx = tx - bx, dy = ty - by, L = hypot(dx, dy); if (L < 4 || w < 1) return; const nx = -dy / L * w, ny = dx / L * w, mx = bx + dx * .3, my = by + dy * .3;
-      poly(g, [[bx + nx * .4, by + ny * .4], [mx + nx, my + ny], [tx, ty], [mx - nx, my - ny], [bx - nx * .4, by - ny * .4]], '#72d6dc', DK); poly(g, [[bx + nx * .2, by + ny * .2], [mx + nx * .45, my + ny * .45], [tx, ty], [mx - nx * .5, my - ny * .5]], PALE, null); };
     SWORDS.add({
       moves: MOVE, by: { shodaikitetsu: ['frost1', 'frost2'] },
       casts: {
@@ -865,101 +859,49 @@
             if (u > .65) SWORDS.pix.star(g, x - c * 8, y - 1, 5 + 8 * ramp(u, .65, 1), '#ffffff', .2, DK);
           },
         },
-        // the ghost fire towers over him and ice breaks out of the ground all round
+        // the ghost fire gathers round him
         frost2charge: {
-          dim: (e) => .5 * ramp(e.t, 0, MOVE.frost2.wu * .7),
+          dim: (e) => .42 * ramp(e.t, 0, MOVE.frost2.wu),
           over(g, e, now) {
-            const q = e.q, u = ramp(e.t, 0, MOVE.frost2.wu), x = q.x, y = q.y, T = now / 1000;
-            if (E.field(e.cam, x - 110, y - 160, x + 110, y + 50, T)) {
-              for (let i = 0; i < 40; i++) { const k = (rnd(i + 30) + e.t * 1.6) % 1, sx = (rnd(i + 31) - .5) * 84; E.blob(x + sx * (1 - k * .65), y + 6 - 120 * k * u, (12 - 8 * k) * u + 1, (22 - 13 * k) * u + 1, .66 - .38 * k, 1.6); }
-              for (let i = 0; i < 40; i++) { const a = i * TAU / 40, r = 46 * out(ramp(u, 0, .6)); E.blob(x + cos(a) * r, y + 3 + sin(a) * r * .42, 6, 4, .5 * u + .2, 1.2); }
-              E.blob(x, y - 4, 26 * u + 2, 12 * u + 2, .9, 1.4); E.paint(g, ICE);
-            }
-            for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + .2, h = (14 + 22 * rnd(i + 3)) * out(ramp(u, .2 + .4 * rnd(i), .75 + .25 * rnd(i))), bx = x + cos(a) * 44, by = y + 3 + sin(a) * 19; spike(g, bx, by, bx + cos(a) * h * .6, by - h, 2 + h * .12); }
-            if (u > .7) SWORDS.pix.star(g, x - cos(q.face) * 8, y - HIP - 3, 8 + 20 * ramp(u, .7, 1), '#ffffff', .1, '#3a86b4');
+            const q = e.q, u = ramp(e.t, 0, MOVE.frost2.wu), x = q.x, y = q.y;
+            if (E.field(e.cam, x - 60, y - 100, x + 60, y + 24, now / 1000)) { for (let i = 0; i < 22; i++) { const k = (rnd(i + 30) + e.t * 1.4) % 1, sx = (rnd(i + 31) - .5) * 52; E.blob(x + sx * (1 - k * .5), y + 4 - 62 * k * u, (9 - 6 * k) * u + 1, (15 - 9 * k) * u + 1, .66 - .4 * k, 1.5); } E.paint(g, ICE); }
+            if (u > .75) SWORDS.pix.star(g, x - cos(q.face) * 8, y - HIP - 3, 5 + 10 * ramp(u, .75, 1), '#ffffff', .1, DK);
           },
         },
-        // the frozen crescent: thin and keen, its wake drawn out behind it, ice rising where it has passed
+        // the frozen crescent: it flies out and leaves its frost hanging behind it
         frost1: {
-          dim: (e) => .4 * (1 - ramp(e.t, .6, 1.15)),
-          flash: (e) => .14 * (1 - ramp(e.t, 0, .09)),
+          dim: (e) => .34 * (1 - ramp(e.t, .35, .9)),
+          flash: (e) => .1 * (1 - ramp(e.t, 0, .08)),
           over(g, e, now) {
-            const T = now / 1000, FLY = .22, k = out(ramp(e.t, 0, FLY)), die = ramp(e.t, .38, .8), melt = ramp(e.t, .75, 1.15), run = 24 + (e.d - 24) * k, c = cos(e.a), s = sin(e.a);
-            const at = (u, side = 0, up = HIP) => [e.x + c * u - s * side, e.y - up + s * u + c * side];
-            // the frozen road: one band of rime on the ground with its ice standing in it
-            if (melt < 1 && run > 30) {
-              const [ax, ay] = at(0, 0, 0), [bx, by] = at(run, 0, 0);
-              if (E.field(e.cam, min(ax, bx) - 40, min(ay, by) - 30, max(ax, bx) + 40, max(ay, by) + 30, T)) { for (let i = 0; i <= 40; i++) { const q = i / 40, [px, py] = at(run * q, 0, 0); E.blob(px, py + 2, 8, (3 + 8 * q) * (1 - melt) + 1, .55 - .3 * melt, 1.2); } E.paint(g, ICE); }
-              for (let i = 0; i < 20; i++) { const q = i / 19, u = 22 + (e.d - 22) * q; if (u > run - 6) continue; const h = (8 + 34 * q * (.6 + .7 * rnd(i))) * out(ramp(e.t - FLY * q * .7, 0, .16)) * (1 - melt), side = i % 2 ? 7 : -7, [px, py] = at(u, side, 0); spike(g, px, py + 2, px + c * h * .55 - s * side * h * .03, py - h + s * h * .55, 2 + h * .11); }
+            const T = now / 1000, k = out(ramp(e.t, 0, .24)), die = ramp(e.t, .4, .9), run = 26 + (e.d - 26) * k, c = cos(e.a), s = sin(e.a); if (die >= 1) return;
+            const ox = e.x + c * (run - 40), oy = e.y - HIP + s * (run - 40), at = (a, r) => [ox + cos(e.a + a) * r, oy + sin(e.a + a) * r], R = 48 * (1 - .15 * die);
+            if (E.field(e.cam, ox - 150, oy - 150, ox + 150, oy + 150, T)) {
+              const tail = 11 * min(1, run / 90);
+              for (let i = 0; i <= 34; i++) { const q = i / 34, a = -1.25 + 2.5 * q, t = sin(PI * q); E.blob(...at(a, R), 4 + 10 * t * (1 - die), 4 + 10 * t * (1 - die), .85 - .45 * die, .8 + 2 * die); for (let j = 1; j <= 7; j++) E.blob(...at(a, R - j * tail), 10 - j, 7 - j * .6, (.62 - .06 * j) * (t * .5 + .5) * (1 - die * .3), 1.6 + die); }
+              E.paint(g, ICE);
             }
-            if (die < 1) {
-              const R = 56, ox = e.x + c * (run - 46), oy = e.y - HIP + s * (run - 46), arc = (a, r) => [ox + cos(e.a + a) * r, oy + sin(e.a + a) * r];
-              if (E.field(e.cam, min(e.x, ox) - 90, min(e.y, oy) - 90, max(e.x, ox) + 90, max(e.y, oy) + 90, T)) {
-                // the wake: one tapering streak from his hand into the heart of the crescent, and the two horns drawn back
-                for (let i = 0; i <= 36; i++) { const q = i / 36, [px, py] = at((run - 6) * q); E.blob(px, py, 9, (1 + 11 * q * q) * (1 - die * .7), .3 + .4 * q - .2 * die, 1.4 + 2 * die); }
-                for (let i = 0; i <= 34; i++) { const q = i / 34, a = -1.3 + 2.6 * q, t = sin(PI * q); E.blob(...arc(a, R), 3 + 7 * t * (1 - die), 3 + 7 * t * (1 - die), .86 - .4 * die, .7 + 2 * die); E.blob(...arc(a, R - 9), 2 + 6 * t, 2 + 6 * t, .46 - .2 * die, 1.4 + die); }
-                for (const d of [-1.3, 1.3]) for (let j = 1; j <= 9; j++) E.blob(...at(run - 46 + cos(d) * R - j * 9 * min(1, run / 90), sin(d) * R * (1 - j * .025)), 7 - j * .6, 4 - j * .3, .62 - .05 * j - .2 * die, 1 + die);
-                E.paint(g, ICE);
-              }
-              const w = 13 * (1 - die); if (w >= 1) { const tip = R + 5; blade(g, ...arc(-1.36, R), ...arc(-.55, tip + 1), w * .7, PALE, DK, '#ffffff'); blade(g, ...arc(1.36, R), ...arc(.55, tip + 1), w * .7, PALE, DK, '#ffffff'); blade(g, ...arc(-.72, tip - 1), ...arc(0, tip + 4), w, PALE, DK, '#ffffff'); blade(g, ...arc(0, tip + 4), ...arc(.72, tip - 1), w, PALE, DK, '#ffffff'); }
-              if (e.t < .2) SWORDS.pix.star(g, ...at(run + 10), 20 * (1 - e.t * 4) + 3, '#ffffff', .2, '#3a86b4');
-            }
-            // the cold closes on each one it passed, then breaks
-            for (const o of e.on) {
-              if (o.n.alive !== false) { o.x = o.n.x; o.y = o.n.y; }
-              const dist = max(0, (o.x - e.x) * c + (o.y - e.y) * s), age = e.t - FLY * min(1, dist / (e.d || 1)) * .6; if (age < 0) continue;
-              const grow = out(ramp(age, 0, .1)), brk = ramp(age, .55, .72), x = o.x, y = o.y - 14;
-              if (brk < 1) {
-                if (E.field(e.cam, x - 50, y - 60, x + 50, y + 40, T)) { E.blob(x, y + 12, 22 * grow * (1 - brk) + 2, 9 * grow * (1 - brk) + 2, .72, 1.2); E.paint(g, ICE); }
-                for (let i = 0; i < 9; i++) { const a = -PI + (i / 8) * PI, L = (24 + 20 * rnd(i + 70) + (i === 4 ? 12 : 0)) * grow, bx = x + cos(a) * 9, by = y + 13; spike(g, bx + cos(a) * brk * 30, by + sin(a) * brk * 30, bx + cos(a) * (L * .7 + brk * 34), by + sin(a) * L + brk * 10, (3.5 + 2 * rnd(i)) * (1 - brk)); }
-              }
-              if (age < .08) SWORDS.pix.star(g, x, y, 24 * (1 - age * 8), '#ffffff', .2, '#3a86b4');
-              for (let i = 0; i < 16; i++) { const j = age - .55; if (j < 0 || j > .25 + .3 * rnd(i + 80)) continue; const a = rnd(i + 81) * TAU, v = 40 + 110 * rnd(i + 82); bits(g, x + cos(a) * (16 + v * j), y + sin(a) * (12 + v * j * .6) + 160 * j * j, i); }
-            }
-            for (let i = 0; i < 46; i++) { const u = rnd(i + 5), age = e.t - FLY * u; if (age < 0 || age > .4 + .5 * rnd(i + 6)) continue; const [px, py] = at(20 + (e.d - 20) * u, (rnd(i + 7) - .5) * 100); bits(g, px, py - 20 * age + 40 * age * age, i); }
+            const w = 10 * (1 - die); if (w >= 1) { blade(g, ...at(-1.25, R), ...at(0, R + 4), w, PALE, DK, '#ffffff'); blade(g, ...at(0, R + 4), ...at(1.25, R), w, PALE, DK, '#ffffff'); }
+            for (let i = 0; i < 40; i++) { const u = rnd(i + 5), age = e.t - .24 * u; if (age < 0 || age > .35 + .45 * rnd(i + 6)) continue; const far = 20 + (e.d - 20) * u, side = (rnd(i + 7) - .5) * 80; bits(g, e.x + c * far - s * side, e.y - HIP + s * far + c * side + 30 * age * age, i); }
           },
         },
-        // the ghost comet: huge, over a road of ice, and it bursts into a flower of ice where he stops
+        // the ghost comet: he charges wrapped in cold fire
         frost2: {
-          dim: (e) => .55 * (1 - ramp(e.t, .9, 1.45)),
-          flash: (e) => { const d = e.t - MOVE.frost2.act; return .2 * (d >= 0 ? 1 - ramp(d, 0, .14) : .5 * (1 - ramp(e.t, 0, .08))); },
+          dim: (e) => .42 * (1 - ramp(e.t, .4, 1)),
+          flash: (e) => .12 * (1 - ramp(e.t, 0, .1)),
           over(g, e, now) {
-            const M = MOVE.frost2, T = now / 1000, k = ramp(e.t, 0, M.act), c = cos(e.a), s = sin(e.a), die = ramp(e.t, .34, .8), melt = ramp(e.t, 1, 1.45);
-            const at = (u, side = 0, up = HIP) => [e.x + c * u - s * side, e.y - up + s * u + c * side];
-            const head = e.d * k + 40 * out(ramp(e.t, 0, .1));
-            // the road: rime under him and two ranks of ice leaning out of it
-            if (melt < 1 && head > 30) {
-              const [ax, ay] = at(0, 0, 0), [bx, by] = at(min(head, e.d), 0, 0);
-              if (E.field(e.cam, min(ax, bx) - 60, min(ay, by) - 50, max(ax, bx) + 60, max(ay, by) + 50, T)) { for (let i = 0; i <= 44; i++) { const q = i / 44, u = min(head, e.d) * q, w = 6 + 26 * q; for (let j = -1; j <= 1; j += .5) { const [px, py] = at(u, j * w, 0); E.blob(px, py + 2, 9, (5 + 3 * q) * (1 - melt) + 1, (abs(j) === 1 ? .5 : .34) * (1 - melt * .5), 1.3); } } E.paint(g, ICE); }
-              for (const side of [-1, 1]) for (let i = 0; i < 13; i++) { const q = i / 12, u = 14 + (e.d - 26) * q; if (u > head - 10) continue; const h = (10 + 40 * q * (.55 + .8 * rnd(i + side + 9))) * out(ramp(e.t - M.act * q * .8, 0, .18)) * (1 - melt), [px, py] = at(u, side * (10 + 26 * q), 0); spike(g, px, py + 3, px + c * h * .6 - s * side * h * .55, py + 3 - h * .85 + s * h * .6 + c * side * h * .35, 2 + h * .12); }
+            const M = MOVE.frost2, T = now / 1000, k = ramp(e.t, 0, M.act), die = ramp(e.t, .4, 1), c = cos(e.a), s = sin(e.a); if (die >= 1) return;
+            const head = e.d * k + 34 * out(ramp(e.t, 0, .1)), tail = -20 + (head - 40) * die * .8, at = (u, side = 0) => [e.x + c * u - s * side, e.y - HIP + s * u + c * side];
+            const [ax, ay] = at(tail), [bx, by] = at(head);
+            if (E.field(e.cam, min(ax, bx) - 80, min(ay, by) - 80, max(ax, bx) + 80, max(ay, by) + 80, T)) {
+              for (let i = 0; i <= 50; i++) { const q = i / 50, u = tail + (head - tail) * q, r = (3 + 31 * q * q) * (1 - die * .55), [px, py] = at(u, sin(q * 13 - e.t * 14) * 6 * (1 - q));
+                E.blob(px, py, r * 1.15, r * .9, .38 + .45 * q - .2 * die, 1.6 + die); if (q > .62) E.blob(px, py, r * .6, r * .45, 1.12 - .6 * die, 1);
+                // tongues streaming back off both flanks
+                if (i % 4 === 0) { const d = i % 8 ? 1 : -1; for (let j = 1; j <= 7; j++) E.blob(...at(u - j * 6, d * (r * .55 + j * 3)), (12 - j * 1.3) * (1 - die * .5), (9 - j * .9) * (1 - die * .5), .56 - j * .035, .8 + die); } }
+              E.paint(g, ICE);
             }
-            if (die < 1) {
-              const tail = -34 + (head - 60) * die * .8, [ax, ay] = at(tail), [bx, by] = at(head);
-              if (E.field(e.cam, min(ax, bx) - 150, min(ay, by) - 150, max(ax, bx) + 150, max(ay, by) + 150, T)) {
-                for (let i = 0; i <= 56; i++) { const q = i / 56, u = tail + (head - tail) * q, r = (4 + 58 * q * q) * (1 - die * .55), [px, py] = at(u, sin(q * 14 - e.t * 16) * 9 * (1 - q));
-                  E.blob(px, py, r * 1.1, r * .92, .38 + .46 * q - .2 * die, 1.8 + die); if (q > .6) E.blob(px, py, r * .62, r * .46, 1.14 - .6 * die, 1.1);
-                  // long ragged tongues streaming back off both flanks
-                  if (i % 4 === 0) { const d = i % 8 ? 1 : -1, len = 8 + (i % 12 ? 0 : 4); for (let j = 1; j <= len; j++) E.blob(...at(u - j * 8, d * (r * .6 + j * 3.6 + sin(j * .9 - e.t * 18) * 3)), (17 - j * 1.3) * (1 - die * .5), (13 - j) * (1 - die * .5), .58 - j * .028, 1 + die); } }
-                E.paint(g, ICE);
-              }
-              const w = 13 * (1 - ramp(e.t, .24, .6)); if (w >= 1) blade(g, ...at(head - 76), ...at(head + 30), w, PALE, DK, '#ffffff');
-            }
-            // where he stops, the cold blooms
-            const d = e.t - M.act;
-            if (d >= 0) {
-              const [x, y] = at(e.d + 26, 0, 0), grow = out(ramp(d, 0, .13)), brk = ramp(d, .6, .95);
-              if (brk < 1) {
-                if (E.field(e.cam, x - 140, y - 130, x + 140, y + 70, T)) { const R = M.blast * grow; for (let i = 0; i < 48; i++) { const a = i * TAU / 48; E.blob(x + cos(a) * R, y + sin(a) * R * .46, 9 * (1 - brk) + 2, 6 * (1 - brk) + 2, .6 - .3 * brk, 1.2); } E.blob(x, y - 6, 46 * grow * (1 - brk) + 2, 24 * grow * (1 - brk) + 2, 1.0 - .4 * ramp(d, .1, .5), 1.6); E.paint(g, ICE); }
-                // tallest at the back first, so the ones in front overlap them
-                const P = Array.from({ length: 19 }, (_, i) => { const a = i * TAU / 19 + .15; return { a, i }; }).sort((p, q) => sin(p.a) - sin(q.a));
-                for (const { a, i } of P) { const L = (44 + 40 * rnd(i + 90)) * grow * (1 - brk * .5), bx = x + cos(a) * 22, by = y + sin(a) * 9, up = sin(a) < 0 ? 1.15 : .7; spike(g, bx + cos(a) * brk * 40, by, bx + cos(a) * (L * .85 + brk * 40), by - L * up + sin(a) * L * .35 + brk * 20, (7 + 3 * rnd(i)) * (1 - brk)); }
-                spike(g, x, y + 2, x + c * 10, y - 118 * grow * (1 - brk * .4), 13 * (1 - brk));
-              }
-              if (d < .12) SWORDS.pix.star(g, x, y - HIP, 56 * (1 - d * 6), '#ffffff', .2, '#3a86b4');
-              const rr = M.blast * (.4 + 1.3 * out(ramp(d, 0, .35))); if (d < .4) { g.globalAlpha = 1 - ramp(d, .1, .4); stroke(g, Array.from({ length: 49 }, (_, i) => [x + cos(i * TAU / 48) * rr, y + sin(i * TAU / 48) * rr * .46]), 4, PALE); g.globalAlpha = 1; }
-              for (let i = 0; i < 70; i++) { const j = d - .5 * rnd(i + 95) * (i % 2); if (j < 0 || j > .3 + .45 * rnd(i + 96)) continue; const a = rnd(i + 97) * TAU, v = 70 + 190 * rnd(i + 98); bits(g, x + cos(a) * (24 + v * j), y - 14 + sin(a) * (16 + v * j * .55) - 60 * j + 170 * j * j, i, rnd(i) < .4 ? 4 : 2); }
-            }
-            for (let i = 0; i < 44; i++) { const u = rnd(i + 11), age = e.t - M.act * u; if (age < 0 || age > .4 + .5 * rnd(i + 12)) continue; const [px, py] = at(e.d * u, (rnd(i + 13) - .5) * 100); bits(g, px, py - 34 * age * rnd(i + 14), i); }
+            const w = 8 * (1 - ramp(e.t, .25, .65)); if (w >= 1) blade(g, ...at(head - 46), ...at(head + 14), w, PALE, DK, '#ffffff');
+            if (e.t > M.act && e.t < .45) SWORDS.pix.star(g, ...at(head + 14), 18 * (1 - ramp(e.t, M.act, .45)) + 3, '#ffffff', .2, '#3a86b4');
+            for (let i = 0; i < 44; i++) { const u = rnd(i + 11), age = e.t - M.act * u; if (age < 0 || age > .4 + .5 * rnd(i + 12)) continue; const [px, py] = at(e.d * u, (rnd(i + 13) - .5) * 70); bits(g, px, py - 26 * age * rnd(i + 14), i); }
           },
         },
       },
