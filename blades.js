@@ -3335,7 +3335,7 @@
     const MOVE = {
       // the champion's stroke: one cut that starts low behind him and finishes high over the enemy
       garl1: { name: "Champion's Cut", tone: [420, 1100], m: 3.1, wu: .55, act: .14, rec: .7, stam: 40, stag: 110, knock: 220, cd: 9, far: 150, wide: 44, run: .16, ahead: 110 },
-      // the verdict: a sword of light as tall as the sky comes down on the condemned, and the ground answers
+      // the verdict: a pillar of light comes down out of the sky on the condemned, and the ground answers
       garl2: { name: 'God Valley Verdict', tone: [90, 330], m: 4.2, wu: .95, act: .2, rec: .95, stam: 58, stag: 165, knock: 320, cd: 22, far: 170, area: 112, fall: .2, ahead: 150 },
     };
     const RY = .5;
@@ -3416,21 +3416,18 @@
             for (let i = 0; i < 3; i++) motes(g, ...path(.35 + .3 * i), e.t - .06 - .03 * i, 34, 990 + i * 40, 14, 14);
           },
         },
-        // the sword from the sky: blade, guard, ring and the light on the ground are all one piece
+        // judgement from the sky: one pillar of light, its ring and the seams in the ground all one piece
         garl2: {
           dim: (e) => .76 * ramp(e.t, 0, .04) * (1 - ramp(e.t, 1.05, 1.4)),
           over(g, e, now) {
             const M = MOVE.garl2, X = e.x + cos(e.a) * e.d, Y = e.y + sin(e.a) * e.d + 6, die = ramp(e.t, .9, 1.38); if (die >= 1) return;
-            const thin = 1 - die, fall = ramp(e.t, 0, M.fall), hit = e.t - M.fall, grow = out(ramp(hit, 0, .2)), H = 100;
+            const thin = 1 - die, fall = ramp(e.t, 0, M.fall), hit = e.t - M.fall, grow = out(ramp(hit, 0, .2)), H = 460, wide = (hit < 0 ? 9 : 9 + 25 * out(ramp(hit, 0, .1)) - 8 * ramp(hit, .2, .6)) * thin;
             const tip = Y - 300 * (1 - fall * fall), R = M.area * grow * (1 + .2 * die);
             const ring = (k) => [X + cos(k * TAU) * R, Y + sin(k * TAU) * R * RY];
             if (hit >= 0 && hit < .09) { g.globalAlpha = .86; E.burst(g, X, Y - 20, INK, '#f0d070', e.cam[0], e.cam[1], 243); g.globalAlpha = 1; }
-            if (E.field(e.cam, X - M.area * 1.5, Y - H - 180, X + M.area * 1.5, Y + M.area + 40, now / 1000)) {
-              // the blade: narrow at the point, broad at the shoulders
-              holy((t) => [X, tip - H * t], (t) => (t < .34 ? 2 + 56 * t : 21 - 5 * (t - .34)) * thin, 70);
-              // the guard, its ends turned down like wings, then the grip and pommel
-              for (const sg of [-1, 1]) holy(curve([X, tip - H], [X + sg * 44, tip - H - 8], [X + sg * 54, tip - H + 18]), (t) => (12 - 9 * t) * thin, 34);
-              holy((t) => [X, tip - H - 32 * t], () => 7 * thin, 16); E.blob(X, tip - H - 38, 13 * thin, 13 * thin, 1.05, 1.2 * thin);
+            if (E.field(e.cam, X - M.area * 1.5, Y - 420, X + M.area * 1.5, Y + M.area + 40, now / 1000)) {
+              // the beam: it drops out of the sky, swells as it lands and then thins away
+              holy((t) => [X + sin(t * 23 - e.t * 40) * 2, tip - H * t], (t) => wide * (1 + .12 * sin(t * 31 - e.t * 34)) * (t < .04 ? .7 : 1), 150);
               if (hit >= 0) {
                 // the ring the blow drives out, tied to the sword by eight seams of light in the ground
                 holy(ring, (k) => 6 + 5 * max(0, sin(k * TAU)), 130, thin);
@@ -3441,7 +3438,7 @@
               }
               E.paint(g, HOLY);
             }
-            if (die < .7) { const w = 14 * thin; poly(g, [[X, tip], [X - w, tip - 34], [X - w + 2, tip - H], [X + w - 2, tip - H], [X + w, tip - 34]], '#fff4c8', '#a8803a'); poly(g, [[X, tip - 6], [X + w - 3, tip - 34], [X + w - 5, tip - H + 2], [X, tip - H + 2]], '#f0d070', null); stroke(g, [[X, tip - 10], [X, tip - H - 32]], max(2, round(5 * thin)), HOT); stroke(g, [[X - 50, tip - H + 14], [X - 28, tip - H - 2], [X, tip - H - 4], [X + 28, tip - H - 2], [X + 50, tip - H + 14]], max(2, round(4 * thin)), HOT); if (hit >= 0) stroke(g, Array.from({ length: 65 }, (_, i) => ring(i / 64)), max(2, round(4 * thin)), HOT); }
+            if (die < .7) { const w = wide * .5; poly(g, [[X - w, tip - H], [X + w, tip - H], [X + w, tip - 6], [X, tip], [X - w, tip - 6]], '#fff4c8', null); poly(g, [[X - w * .5, tip - H], [X + w * .5, tip - H], [X + w * .5, tip - 8], [X - w * .5, tip - 8]], HOT, null); if (hit >= 0) stroke(g, Array.from({ length: 65 }, (_, i) => ring(i / 64)), max(2, round(4 * thin)), HOT); }
             if (hit >= 0) { if (hit < .24) SWORDS.pix.star(g, X, Y, 36 * (1 - hit * 3.5), HOT, .3, INK); motes(g, X, Y, hit, 110, 1900, M.area * .8, M.area * .4, 60); for (let i = 0; i < 90; i++) { const born = M.fall + rnd(i + 2100) * .7, age = e.t - born, life = .3 + .4 * rnd(i + 2101); if (age < 0 || age > life) continue; const a = rnd(i + 2102) * TAU, r = sqrt(rnd(i + 2103)); dot(g, X + cos(a) * R * r, Y + sin(a) * R * RY * r - age * (60 + 120 * rnd(i + 2104)), i % 3 ? '#f0d070' : HOT, i % 5 === 0 ? 4 : 2); } }
           },
         },
