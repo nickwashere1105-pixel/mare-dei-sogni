@@ -29,7 +29,7 @@ window.SWORDS = (() => {
     // Ame no Habakiri, Oden's other blade. Nick's two moves.
     // Heavenly Severance: one stroke, one line across the whole view, and a breath later it cuts
     hab1: { name: 'Heavenly Severance', m: 3.8, wu: .9, act: .1, rec: .7, stam: 44, stag: 90, knock: 160, cd: 12, dash: 34, range: 460, half: 48, delay: .3, ahead: 90 },
-    // Ama no Ryu: the blade comes down from high, heaven's light bursts where it lands, and the blow runs out in a circle
+    // Ama no Ryu: the stroke comes down, a column of heaven's light stands on the place, and the blow runs out in a circle
     hab2: { name: 'Ama no Ryu', m: 4.6, wu: 1.2, act: .2, rec: .9, stam: 58, stag: 130, knock: 210, cd: 24, range: 150, radius: 82, ring: 230, weak: .28, drop: .2, ahead: 70 },
   };
   const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'], enma: ['enma1', 'enma2'], habakiri: ['hab1', 'hab2'] };
@@ -199,7 +199,7 @@ window.SWORDS = (() => {
     } else if (id === 'hab2') {
       const d = split(W, q.x, q.y, a, M.range);
       FX.push({ k: 'hab2', x: q.x, y: q.y, a, tx: q.x + cos(a) * d, ty: q.y + sin(a) * d, hit: M.drop, t: 0, dur: 2.2, ...seen });
-      near(W, q, () => { W.noise(.5, .2, 1500); W.tone(300, .4, 'sawtooth', .08, -220); W.later(M.drop, () => { W.noise(1.1, .32, 1200); W.tone(52, 1.1, 'sine', .28, -28); W.tone(880, .9, 'sine', .08, -200); W.shake(16); }); W.later(M.drop + .9, () => { W.tone(1800, .8, 'sine', .06, 700); W.tone(2700, .7, 'sine', .035, 500); }); });
+      near(W, q, () => { W.noise(.5, .2, 1500); W.tone(300, .4, 'sawtooth', .08, -220); W.later(M.drop, () => { W.tone(523, 1.2, 'sine', .09, 20); W.tone(784, 1.2, 'sine', .07, 30); W.noise(1.1, .32, 1200); W.tone(52, 1.1, 'sine', .28, -28); W.tone(880, .9, 'sine', .08, -200); W.shake(16); }); W.later(M.drop + .9, () => { W.tone(1800, .8, 'sine', .06, 700); W.tone(2700, .7, 'sine', .035, 500); }); });
     } else if (id === 'enma2') {
       const waves = [0, -M.fan, M.fan].map((turn, i) => { const b = a + turn, x = q.x + cos(b) * 16, y = q.y + sin(b) * 12, d = split(W, x, y, b, M.range); return { x, y, a: b, d, born: i * M.every, far: d / M.speed }; });
       const end = waves[2].born + waves[2].far;
@@ -794,22 +794,6 @@ window.SWORDS = (() => {
       g.drawImage(SNAP, dx * side, dy * side); g.restore();
     }
   }
-  // a body of light along a line of points, w(k) thick: one shape from end to end. grow = how much wider than itself (its outline)
-  function ribbon(g, P, w, col, grow = 0) {
-    const side = P.map((p, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], L = hypot(b[0] - a[0], b[1] - a[1]) || 1, h = w(i / (P.length - 1)) / 2 + grow; return [-(b[1] - a[1]) / L * h, (b[0] - a[0]) / L * h]; });
-    for (let i = 0; i + 1 < P.length; i++) poly(g, [[P[i][0] + side[i][0], P[i][1] + side[i][1]], [P[i + 1][0] + side[i + 1][0], P[i + 1][1] + side[i + 1][1]], [P[i + 1][0] - side[i + 1][0], P[i + 1][1] - side[i + 1][1]], [P[i][0] - side[i][0], P[i][1] - side[i][1]]], col, null);
-  }
-  const bez = (A, B, C3, D, k) => { const j = 1 - k; return [j * j * j * A[0] + 3 * j * j * k * B[0] + 3 * j * k * k * C3[0] + k * k * k * D[0], j * j * j * A[1] + 3 * j * j * k * B[1] + 3 * j * k * k * C3[1] + k * k * k * D[1]]; };
-  // the light that bursts where the blade's stroke lands: one dome that flares out into long rays
-  const dome = (x, y, wide, tall, sway) => Array.from({ length: 65 }, (_, i) => { const u = i / 64, b = PI + u * PI, m = .82 + (.5 + .07 * sin(sway + u * 20)) * abs(sin(u * PI * 8)) ** 4 * (.4 + .6 * sin(u * PI)); return [x + cos(b) * wide * m, y + 8 + sin(b) * tall * m]; });
-
-  function giant(g, x, y, th, len, w, col, grow = 0) {
-    if (w < 1) return; const c = cos(th), s = sin(th), at = (d, o) => [x + c * d - s * o, y + s * d + c * o];
-    const shape = (h, extra, colour) => poly(g, [at(-extra, h * .3), at(len * .12, h / 2), at(len * .8, h * .42), at(len + extra * 3, 0), at(len * .8, -h * .42), at(len * .12, -h / 2), at(-extra, -h * .3)], colour, null);
-    if (col) return shape(w + grow * 2, grow, col);
-    shape(w + 6, 3, H.gold); shape(w, 0, H.blue); shape(w * .66, 0, H.pale); shape(w * .34, 0, H.white);
-  }
-
   Object.assign(DRAW, {
     // the blade level at the hip. Only a faint light on it; the colour drains out of everything else
     hab1charge: {
@@ -836,53 +820,45 @@ window.SWORDS = (() => {
         line(3 * (1 - ramp(d, .6, .95)), H.white, null, null);
       },
     },
-    // the blade goes up, its light grows into a sword as tall as the sky, and one whirlwind climbs it
+    // the blade goes up and a thread of light climbs from it into the sky
     hab2charge: {
       grey: (e) => .7 * ramp(e.t, 0, MOVES.hab2.wu * .7),
-      dim: (e) => .72 * ramp(e.t, 0, MOVES.hab2.wu * .7),
+      dim: (e) => .7 * ramp(e.t, 0, MOVES.hab2.wu * .7),
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu), tall = 40 + 250 * out(ramp(u, .2, .92)), x = q.x, y = q.y - HIP - 6;
-        const P = Array.from({ length: 110 }, (_, i) => { const k = i / 109, b = k * TAU * 3.2 - e.t * 11, R = (66 - 44 * k) * out(ramp(u, .05, .5)); return [x + cos(b) * R, q.y + 2 - k * tall * .85 + sin(b) * R * .28]; });
-        const thick = (k) => 13 * sin(k * PI) + 1;
-        if (u > .08) { ribbon(g, P, thick, H.deep, 2); ribbon(g, P, thick, H.blue); ribbon(g, P, (k) => thick(k) * .45, H.white); }
-        const beat = 1 + .08 * sin(e.t * 40);
-        giant(g, x, y, -PI / 2, tall, (8 + 26 * ramp(u, .2, .9)) * beat);
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu), x = q.x, y = q.y - HIP - 6, up = 60 + 420 * out(ramp(u, .15, .9)), w = 4 + 12 * ramp(u, .3, 1) + (floor(now / 70) % 2);
+        for (const [col, share] of [[H.gold, 1.5], [H.blue, 1.15], [H.pale, .75], [H.white, .4]]) poly(g, [[x - w * share / 2, y], [x - w * share / 4, y - up], [x + w * share / 4, y - up], [x + w * share / 2, y], [x, y + 6 * share]], col, null);
+        motes(g, q.x, q.y, e.t, 26, 1600, 34, 90, u);
       },
     },
-    // the great blade falls, one sweep of light behind it, and where it lands the sky answers
+    // the stroke comes down; heaven answers with one clear round column of light on the place
     hab2: {
-      grey: (e) => .7 * (1 - ramp(e.t, 1.1, e.dur - .2)),
-      dim: (e) => .72 * (1 - ramp(e.t, 1.1, e.dur - .1)),
-      flash(e) { const q = e.t - e.hit; return q >= 0 ? .55 * (1 - ramp(q, 0, .2)) : 0; },
-      ground(g, e) {
-        const q = e.t - e.hit; if (q < 0) return; const k = out(ramp(q, 0, .12)) * (1 - ramp(e.t, 1.4, e.dur));
-        if (k > 0) { const was = g.globalAlpha; g.globalAlpha = was * .32; poly(g, Array.from({ length: 28 }, (_, i) => { const b = i / 28 * TAU; return [e.tx + cos(b) * 120 * k, e.ty + 6 + sin(b) * 52 * k]; }), H.blue, null); g.globalAlpha = was; }
-      },
+      grey: (e) => .7 * (1 - ramp(e.t, 1.35, e.dur - .15)),
+      dim: (e) => .7 * (1 - ramp(e.t, 1.3, e.dur - .1)),
+      flash(e) { const q = e.t - e.hit; return q >= 0 ? .5 * (1 - ramp(q, 0, .18)) : 0; },
       over(g, e, now) {
-        const q = e.t - e.hit, x = e.tx, y = e.ty, f = facing(e.a), hx = e.x, hy = e.y - HIP - 6;
-        // the circle of the blow, out across the whole ground
-        const k = ramp(q, 0, .6);
-        if (q >= 0 && k < 1) { const R = 40 + 330 * out(k), w = 20 * (1 - k) + 2; for (const [col, lw] of [[H.gold, w + 6], [H.blue, w + 2], [H.white, w * .6]]) { stroke(g, arc(x, y, R, R * .5, 0, 0, PI), lw, col); stroke(g, arc(x, y, R, R * .5, 0, PI, TAU), lw, col); } }
-        // from straight up, over, and down on to the place
-        const from = -PI / 2, end = atan2(y - hy, x - hx), turn = wrap(end - from) || f * PI / 2, swing = ramp(e.t, 0, e.hit) ** 1.7, th = from + turn * swing;
-        const len = 290 + (hypot(x - hx, y - hy) + 50 - 290) * swing, left = 1 - ramp(q, .02, .3), die = ramp(q, .3, .85);
-        const up = out(ramp(q, 0, .1)), wide = 140 * up * (1 - die * .3), rise = 170 * up * (1 - die);
-        // outline first, then each colour over everything: blade, sweep, burst and pillar are one body
-        for (const [col, share, grow] of [[H.gold, 1, 3], [H.blue, 1, 0], [H.pale, .66, 0], [H.white, .36, 0]]) {
-          if (left > 0 && swing > .02) {
-            const back = from + turn * swing * (1 - left), A = [], B = [];
-            for (let i = 0; i <= 18; i++) { const j = i / 18, b = back + (th - back) * j, inner = len * (1 - (.62 * share * j * j + .02)); A.push([hx + cos(b) * (len + grow), hy + sin(b) * (len + grow)]); B.push([hx + cos(b) * (inner - grow), hy + sin(b) * (inner - grow)]); }
-            poly(g, [...A, ...B.reverse()], col, null);
-          }
-          if (q < .2) giant(g, hx, hy, th, len, 34 * share * (1 - ramp(q, .02, .2)), col, grow);
-          if (q >= 0 && die < 1) {
-            poly(g, dome(x, y, wide * (share * .8 + .2) + grow, rise * (share * .75 + .25) + grow, e.t * 6), col, null);
-            const w = (54 * share + grow) * (1 - ramp(q, .2, .7)) * up;
-            if (w > 1) poly(g, [[x - w / 2, y + 8], [x - w * .32, y - 200], [x, y - 380 * up], [x + w * .32, y - 200], [x + w / 2, y + 8]], col, null);
-          }
+        const q = e.t - e.hit, x = e.tx, y = e.ty + 6, top = y - 520, was = g.globalAlpha;
+        const flat = (rx, w, col) => { stroke(g, arc(x, y, rx, rx * .34, 0, 0, PI), w, col); stroke(g, arc(x, y, rx, rx * .34, 0, PI, TAU), w, col); };
+        if (q < 0) { // first only a hair of light, falling on to the place
+          const k = out(ramp(e.t, 0, e.hit)); blade(g, x, top, x, top + (y - top) * k, 6, H.white, H.gold, null); return;
         }
+        // it opens from the line, a little past its width, breathes, and draws shut again
+        const open = out(ramp(q, 0, .12)), over = 1 + .16 * sin(ramp(q, .06, .3) * PI), shut = 1 - ramp(q, .85, 1.2) ** 2;
+        const R = 80 * open * over * shut * (1 + .025 * sin(e.t * 26));
+        if (R > 1) {
+          const column = (rx, col, al) => { const Q = [[x - rx, top], [x + rx, top]]; for (let i = 0; i <= 18; i++) { const b = i / 18 * PI; Q.push([x + cos(b) * rx, y + sin(b) * rx * .34]); } g.globalAlpha = was * al; poly(g, Q, col, null); };
+          column(R, H.deep, .5); column(R * .78, H.blue, .62); column(R * .5, H.pale, .78); column(R * .22, H.white, 1);
+          // light running up inside it
+          for (let i = 0; i < 34; i++) { const b = rnd(i + 1700) * 2 - 1, k = (rnd(i + 1701) + e.t * (1.4 + rnd(i + 1702))) % 1, px = x + b * R * .9, py = y + 10 - k * 420, len = 24 + 60 * rnd(i + 1703); g.globalAlpha = was * (.9 - .5 * k); stroke(g, [[px, py], [px, py - len]], 2, H.white); }
+          g.globalAlpha = was;
+          for (const side of [-1, 1]) stroke(g, [[x + side * R, top], [x + side * R, y]], 2, H.gold);
+          stroke(g, arc(x, y, R, R * .34, 0, 0, PI), 4, H.gold);
+        }
+        g.globalAlpha = was;
+        // the circle of the blow, out across the whole ground
+        const k = ramp(q, 0, .65);
+        if (k < 1) { const r = 80 + 290 * out(k), w = 12 * (1 - k) + 2; flat(r, w + 4, H.blue); flat(r, w, H.white); }
         // what is left of the light goes up in points
-        if (q > .32) for (let i = 0; i < 260; i++) { const age = q - .32 - rnd(i + 1710) * .4; if (age < 0 || age > .75) continue; const b = rnd(i + 1711) * 2 - 1, v = rnd(i + 1712); dot(g, x + b * 126 * (1 - v * .4), y - v * 120 * sqrt(max(0, 1 - b * b)) - age * (60 + 110 * rnd(i + 1713)), age < .15 ? H.white : i % 7 === 0 ? H.gold : i % 3 ? H.pale : H.blue, age < .25 ? 2 : 1); }
+        if (q > .85) for (let i = 0; i < 240; i++) { const age = q - .85 - rnd(i + 1710) * .35; if (age < 0 || age > .75) continue; const b = rnd(i + 1711) * 2 - 1; dot(g, x + b * 80, y - rnd(i + 1712) * 220 - age * (80 + 150 * rnd(i + 1713)), age < .15 ? H.white : i % 7 === 0 ? H.gold : i % 3 ? H.pale : H.blue, age < .25 ? 2 : 1); }
       },
     },
   });
