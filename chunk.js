@@ -248,9 +248,9 @@ window.CHUNK = (() => {
         const h = R(w.head / 2), t0 = -w.tail / 2;
         for (let d = t0; d <= n; d += .5) { const band = Math.floor((d - t0) / 1.5) % 2; p(d, band ? w.stripe : w.wood); p(d, band ? w.stripeLo : w.lo, -up); }
         for (const [d, o] of [[t0 - 1, 0], [t0 - 2, 0], [t0 - 1.5, 1], [t0 - 1.5, -1]]) p(d, w.collar, o); p(t0 - 2, w.hi, up);
-        for (let d = 0; d <= h; d += .5) { const u = d / h, half = u < .72 ? 1.05 : 1.05 * (1 - u) / .28; // straight, coming to a point on the line of the pole
+        for (let d = 0; d <= h; d += .5) { const u = d / h, half = u < .75 ? .55 : .55 * (1 - u) / .25; // straight, coming to a point on the line of the pole
           p(n + 1.5 + d, '#1a1420', -(half + 1)); p(n + 1.5 + d, '#1a1420', half + 1);
-          for (let o = -half; o <= half; o += .5) p(n + 1.5 + d, o * up > .6 ? w.spine : o * up < -.6 ? '#ffffff' : w.blade, o); }
+          for (let o = -half; o <= half; o += .5) p(n + 1.5 + d, o * up > .2 ? w.spine : o * up < -.2 ? '#ffffff' : w.blade, o); }
         for (const d of [n, n + .5, n + 1]) for (const o of [-2, -1, 0, 1, 2]) p(d, o === up ? w.hi : w.collar, o * (d > n + .5 ? .5 : 1)); // the bolster
         p(n + 2.5, w.collar); p(n + 3.5, w.collar); p(n + 1.5, w.hi, up);
         break; } else { const h = R(w.head / 2); way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
