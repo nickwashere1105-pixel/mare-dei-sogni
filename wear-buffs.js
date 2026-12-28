@@ -41,6 +41,7 @@
     teach_hat: 'S coin poise', teach_coat: 'S hp def', teach_trousers: 'S block', teach_belt: 'S def poise',
     shiki_mantle: 'S hp def', shiki_kimono: 'S poise', shiki_hakama: 'S speed', shiki_sash: 'S roll sprint',
     shamrock_cloak: 'S hp def', shamrock_jacket: 'S poise', shamrock_breeches: 'S speed', shamrock_gloves: 'S block',
+    gunko_cap: 'A lock', gunko_cape: 'A hp def', gunko_jacket: 'A poise', gunko_boots: 'A speed', gunko_wrap: 'A light',
     // ---------- hats and masks ----------
     strawhat: 'S heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
     acehat: 'B hp', sabohat: 'A poise', lawcap: 'A heal', zorobandana: 'A poise', killermask: 'B def', yamatohorns: 'B hp', kidgoggles: 'A block', sleepmask: 'A light',
