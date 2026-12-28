@@ -48,6 +48,7 @@ async function together(browser, S) {
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
   await run(1500);
+  await require('./fixtures/test-weapons.js')(page);
   await page.evaluate(() => window.__game.player.x -= 60);
   const fight = async (kind, weapon) => {
     await page.evaluate(([kind, weapon]) => {

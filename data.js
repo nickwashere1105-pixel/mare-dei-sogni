@@ -102,7 +102,7 @@ window.CC = (() => {
     { id: 'fight',  name: 'Fighter',      item: 'Tonic of Grit',           desc: 'Lives for a good fight. The crew\'s wall when things go wrong.' },
   ];
 
-  // Fighting styles: category -> specializations. weapons = compatible starting weapons.
+  // Fighting styles: category -> specializations. weapons = the kinds of weapon each one is made for.
   const STYLE_GROUPS = [
     { id: 'swords', name: 'Swordsmanship', styles: [
       { id: 'oneblade', name: 'Ittoryu', diff: 2, mods: { str: 1, tec: 1 }, weapons: ['katana', 'cutlass'], anim: 'slash',
@@ -164,16 +164,6 @@ window.CC = (() => {
   ];
 
   const WEAPONS = [
-    { id: 'katana',     name: 'Basic Katana',       kind: 'katana',     type: 'Slash',        dmg: 95,  speed: 'Fast',      stam: 18, weight: 3.5, scale: { str: 'D', dex: 'C', tec: 'C' }, desc: 'A plain, well-balanced single-edged blade. Nothing special, but it will not betray you.' },
-    { id: 'cutlass',    name: 'Rusty Cutlass',      kind: 'cutlass',    type: 'Slash',        dmg: 100, speed: 'Medium',    stam: 20, weight: 4,   scale: { str: 'C', dex: 'D' },           desc: 'A curved ship\'s blade, flaked with rust. Heavier than it looks.' },
-    { id: 'greatsword', name: 'Chipped Greatsword', kind: 'greatsword', type: 'Strike/Slash', dmg: 138, speed: 'Slow',      stam: 30, weight: 9,   scale: { str: 'B', end: 'E' },           desc: 'A slab of notched iron taken from a wreck. More club than sword.' },
-    { id: 'daggers',    name: 'Twin Daggers',       kind: 'daggers',    type: 'Pierce',       dmg: 68,  speed: 'Very fast', stam: 12, weight: 2.5, scale: { dex: 'B', tec: 'D' },           desc: 'A matched pair of short blades. Each hit is small; there are many hits.' },
-    { id: 'staff',      name: 'Wooden Staff',       kind: 'staff',      type: 'Strike',       dmg: 80,  speed: 'Medium',    stam: 16, weight: 3,   scale: { str: 'D', dex: 'D', tec: 'C' }, desc: 'A long oak staff, polished by years of hands.' },
-    { id: 'spear',      name: 'Iron Spear',         kind: 'spear',      type: 'Thrust',       dmg: 98,  speed: 'Medium',    stam: 20, weight: 5,   scale: { str: 'C', dex: 'C' },           desc: 'An iron head on an ash shaft. Simple and deadly at range.' },
-    { id: 'pistol',     name: 'Flintlock Pistol',   kind: 'pistol',     type: 'Ranged',       dmg: 110, speed: 'Slow reload', stam: 10, weight: 2, scale: { dex: 'C', tec: 'C' },          desc: 'One shot, then a long reload. Loud enough to make anyone duck.' },
-    { id: 'rifle',      name: 'Basic Rifle',        kind: 'rifle',      type: 'Ranged',       dmg: 135, speed: 'Very slow reload', stam: 14, weight: 5.5, scale: { dex: 'B', tec: 'D' },    desc: 'A long musket with a scratched stock. Accurate, if you are patient.' },
-    { id: 'slingshot',  name: 'Leather Slingshot',  kind: 'slingshot',  type: 'Ranged',       dmg: 55,  speed: 'Fast',      stam: 8,  weight: 0.5, scale: { dex: 'C', tec: 'C' },           desc: 'A forked branch and a leather band. Takes stones, pepper or anything else.' },
-    { id: 'knuckles',   name: 'Knuckle Wraps',      kind: 'knuckles',   type: 'Strike',       dmg: 62,  speed: 'Very fast', stam: 10, weight: 0.5, scale: { str: 'C', dex: 'C' },           desc: 'Tight cloth wraps around the fists, stiffened with tar.' },
     { id: 'unarmed',    name: 'Unarmed',            kind: 'unarmed',    type: 'Strike',       dmg: 50,  speed: 'Very fast', stam: 9,  weight: 0,   scale: { str: 'D', dex: 'D', tec: 'D' }, desc: 'Your own fists and feet. The style decides the rest.' },
   ];
 
@@ -223,7 +213,6 @@ window.CC = (() => {
     { id: 'origin',     name: 'Origin',         icon: 'anchor' },
     { id: 'profession', name: 'Profession',     icon: 'wheel' },
     { id: 'style',      name: 'Fighting Style', icon: 'fistI' },
-    { id: 'weapon',     name: 'Weapon',         icon: 'sword' },
     { id: 'attributes', name: 'Attributes',     icon: 'scroll' },
     { id: 'appearance', name: 'Appearance',     icon: 'mirror' },
     { id: 'gift',       name: 'Starting Gift',  icon: 'chest' },

@@ -50,7 +50,7 @@ window.DAWNART = (() => {
     if (k === 'sign' || k === 'post') { const q = A.thing(pr.text === 'CLOSED' ? 'shut' : 'post', x, y); g.drawImage(q.c, round(x) - q.ox, round(y) - q.oy); return true; }
     if (k === 'stele') { put(g, once('stele' + !!o.lit, () => still(STONE, { ...INK, '*': o.lit ? '#ffd860' : INK.s })), x, y + 2); if (o.near) { g.globalAlpha = .5 + .3 * sin(now / 300); g.fillStyle = '#ffe080'; for (const [a, b] of [[-18, -10], [16, -18], [-14, -34], [12, -38]]) g.fillRect(even(x + a), even(y + b), 2, 2); g.globalAlpha = 1; } return true; }
     if (k === 'dummy') { const q = once('doll' + (o.flash ? 1 : 0), () => still(DOLL, o.flash ? Object.fromEntries(Object.keys(INK).map((c) => [c, '#ffffff'])) : INK)); put(g, q, x + (o.shake || 0), y + 2); return true; }
-    if (k === 'fruitchest') { put(g, once('chest', () => still(CHEST)), x, y + 2); return true; }
+    if (k === 'fruitchest' || k === 'weaponchest') { put(g, once('chest', () => still(CHEST)), x, y + 2); return true; }
     if (k !== 'door') return false;
     if (L === 'boat') { put(g, once('boat', () => still(BOAT)), x - 34, y + 6 + (floor(now / 700) & 1) * 2); return true; }
     if (L === 'plank') { put(g, once('plank', () => still(PLANK)), x, y + 10); return true; }

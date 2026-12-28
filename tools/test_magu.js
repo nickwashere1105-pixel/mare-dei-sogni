@@ -42,6 +42,7 @@ async function together(browser) {
   await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort());
   await page.goto(`http://127.0.0.1:${S.address().port}/game.html`);
   await page.waitForFunction(() => window.__game && document.fonts.status === 'loaded', null, { timeout: 60000 });
+  await require('./fixtures/test-weapons.js')(page);
   const ev = (f, a) => page.evaluate(f, a), wait = (ms) => page.waitForTimeout(ms);
   await wait(1500);
   const home = await ev(() => [window.__game.player.x, window.__game.player.y]);

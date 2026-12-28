@@ -39,12 +39,12 @@ window.TREASURES = (() => {
     trinkets: [[10, 'bandana', 1, 1], [8, 'ironring', 1, 1], [8, 'festival', 1, 1], [6, 'featherhat', 1, 1], [6, 'soapglass', 1, 1]],
     remedies: [[20, 'medkit', 1, 2], [12, 'bonemeat', 1, 1], [12, 'herbtea', 1, 1], [12, 'stamtonic', 1, 2], [10, 'repairkit', 1, 1], [8, 'smoke', 2, 2], [8, 'antidote', 2, 2]],
     goods: [[14, 'ironingot', 2, 4], [12, 'bronzefit', 2, 3], [12, 'copper', 2, 4], [12, 'plank', 6, 10], [12, 'nails', 15, 25], [10, 'sailcloth', 2, 4], [10, 'rope', 3, 6], [10, 'leather', 2, 3], [8, 'pitch', 3, 5], [8, 'glass', 1, 2], [6, 'steelplate', 1, 1]],
-    gear1: [[10, 'officercutlass', 1, 1], [10, 'ironstaff', 1, 1], [10, 'steelspear', 1, 1], [8, 'brass', 1, 1], [8, 'jacket', 1, 1], [8, 'boots', 1, 1], [8, 'irongreaves', 1, 1], [8, 'ironhelm', 1, 1], [8, 'gullfeather', 1, 1], [6, 'seaglass', 1, 1], [8, 'soapglass', 1, 1], [8, 'dockpants', 1, 1], [8, 'festival', 1, 1], [6, 'featherhat', 1, 1]],
+    gear1: [[8, 'jacket', 1, 1], [8, 'boots', 1, 1], [8, 'irongreaves', 1, 1], [8, 'ironhelm', 1, 1], [8, 'gullfeather', 1, 1], [6, 'seaglass', 1, 1], [8, 'soapglass', 1, 1], [8, 'dockpants', 1, 1], [8, 'festival', 1, 1], [6, 'featherhat', 1, 1]],
     remedies2: [[14, 'bigmedkit', 1, 1], [12, 'herbtea', 1, 2], [12, 'bonemeat', 1, 2], [10, 'repairkit', 1, 2], [6, 'stamtonic', 2, 3]],
     valuables: [[14, 'steelplate', 2, 4], [12, 'glass', 3, 5], [12, 'resin', 2, 3], [10, 'leather', 4, 6], [10, 'bronzefit', 5, 8], [10, 'copper', 5, 8], [6, 'skscale', 1, 1], [4, 'skhide', 1, 1]],
-    gear2: [[8, 'fangs', 1, 1], [8, 'gauntlets', 1, 1], [8, 'finepistol', 1, 1], [8, 'finekatana', 1, 1], [8, 'temperedgreat', 1, 1], [8, 'medal', 1, 1], [8, 'reinforced', 1, 1], [10, 'luckycoin', 1, 1], [10, 'nightbell', 1, 1], [10, 'lanternhat', 1, 1], [10, 'harbourcoat', 1, 1]],
+    gear2: [[8, 'medal', 1, 1], [8, 'reinforced', 1, 1], [10, 'luckycoin', 1, 1], [10, 'nightbell', 1, 1], [10, 'lanternhat', 1, 1], [10, 'harbourcoat', 1, 1]],
     treasure: [[12, 'steelplate', 8, 12], [12, 'glass', 7, 10], [10, 'resin', 5, 8], [10, 'skscale', 2, 4], [10, 'skhide', 2, 3], [8, 'skbone', 1, 3], [4, 'skfang', 1, 1], [2, 'wapometal', 1, 1]],
-    gear3: [[10, 'twinterns', 1, 1], [10, 'crescentsabre', 1, 1], [10, 'coralcrown', 1, 1], [10, 'bubblecoat', 1, 1], [10, 'rootboots', 1, 1], [4, 'longrifle', 1, 1], [4, 'masterkatana', 1, 1]],
+    gear3: [[10, 'coralcrown', 1, 1], [10, 'bubblecoat', 1, 1], [10, 'rootboots', 1, 1]],
     hoard: [[10, 'skfang', 1, 2], [8, 'wapometal', 1, 1], [8, 'adamplank', 1, 1], [8, 'skbone', 3, 5], [6, 'steelplate', 14, 18]],
   };
   const TABLES = {
@@ -58,19 +58,10 @@ window.TREASURES = (() => {
   };
 
   // ================= the things that only treasures give =================
-  const W = (id, name, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, more = {}) => ({ id, name, cat: 'weapon', base: kind, kind, cls, dmg, speed, stam, weight, scale, rarity, desc, upgrade: 0, ...more });
   const A = (id, name, part, def, weight, poise, rarity, desc, sprite, icon, more = {}) => ({ id, name, cat: 'armor', part, def, weight, poise, rarity, desc, sprite, icon, ...more });
   const AC = (id, name, rarity, desc, passive, fx, icon) => ({ id, name, cat: 'accessory', rarity, desc, passive, weight: .2, ...fx, icon });
   const Q = (id, name, rarity, desc, icon, more = {}) => ({ id, name, cat: 'quest', rarity, desc, icon, stack: 1, weight: 0, noDrop: true, ...more });
   const GEAR = [
-    W('twinterns', 'Two Terns', 'daggers', 'Sword', 94, 'Very fast', 12, 2.4, { dex: 'B', tec: 'B' }, 'epic', 'Two curved blades as thin as wings. One of them always arrives a little before the other.', { blade: '#dff2f6' }),
-    W('crescentsabre', 'Crescent Sabre', 'cutlass', 'Sword', 130, 'Medium', 20, 4.2, { str: 'C', dex: 'B' }, 'epic', 'The blade bends like the moon on its third night. Whoever made it had looked at the moon for a long time.', { blade: '#f0e2b0' }),
-    W('dockfists', 'Stevedore’s Fists', 'knuckles', 'Fist', 104, 'Very fast', 11, 1.6, { str: 'B', dex: 'B' }, 'legendary', 'Once they were hooks for lifting crates. Somebody bent them into something more personal.', { blade: '#e0a24a' }),
-    W('starling', 'Starling', 'slingshot', 'Ranged', 88, 'Fast', 8, .5, { dex: 'B', tec: 'B' }, 'legendary', 'The toymaker built it for a daughter who could ring a bell from the other end of the park.', { blade: '#5fc8d8' }),
-    W('rootstaff', 'Rootwood Staff', 'staff', 'Polearm', 116, 'Medium', 16, 3.4, { str: 'C', dex: 'C', tec: 'B' }, 'legendary', 'Cut from a root that was already dead when the archipelago was young. It still carries one green leaf.', { blade: '#9adbcd' }),
-    W('bellbreaker', 'Bellbreaker', 'greatsword', 'Heavy Sword', 176, 'Slow', 29, 9.2, { str: 'A', end: 'C' }, 'legendary', 'The clapper of a bell that was never hung, sharpened on one side. It hums before it hits.', { blade: '#d8b870' }),
-    W('tidefork', 'Tidefork', 'spear', 'Polearm', 144, 'Medium', 20, 5.2, { str: 'B', dex: 'B', tec: 'C' }, 'legendary', 'It lay in the hold of a sunken ship, and there was not one speck of rust on it.', { blade: '#6fd8e0', skill: { name: 'Ebb and Flood', kind: 'spin', m: 2.3, wu: .3, act: .22, rec: .44, stam: 32, stag: 52, lunge: 0, radius: 50 } }),
-    W('lastword', 'The Last Word', 'pistol', 'Ranged', 148, 'Slow reload', 10, 2.1, { dex: 'B', tec: 'B' }, 'legendary', 'Lot twelve of an auction that nobody likes to remember. One word is engraved on the silver: “Sold.”', { blade: '#e8eef4' }),
     A('featherhat', 'Hat with a Long Feather', 'head', 3, .5, 0, 'uncommon', 'The hat is ordinary. The feather has seen things.', { acc: 'wide' }, ['plumed', { c: '#4a663c', d: '#5a7a4a', g: '#33261a', o: '#ffc070', p: '#e8743a' }], { passive: '+5% Berry found.', coinMul: 1.05 }),
     A('lanternhat', 'Lamplighter’s Hat', 'head', 5, .8, 1, 'rare', 'Stiff black felt with a brim against the drops of hot oil. It belonged to somebody who knew every corner at night.', { acc: 'wide' }, ['lamphat', { c: '#3a3a52', d: '#4a4a66', g: '#8a5a20', y: '#ffe08a' }], { passive: '+5% Berry found. Lock-on range +15%.', coinMul: 1.05, lockMul: 1.15 }),
     A('coralcrown', 'Coral Circlet', 'head', 6, .6, 2, 'epic', 'It was not carved. It grew like this, around a head that is not there any more.', { acc: 'headband' }, ['tr_crown', { c: '#f0806a', d: '#a83a4a', l: '#ffc8b0' }], { passive: '+50 max HP.', hpAdd: 50 }),
@@ -138,10 +129,11 @@ window.TREASURES = (() => {
   // The id is what a save remembers. A chest can move, change category or contents: its id never changes, and is never used again for another chest
   // more: key = the key it needs · solve = the puzzle that makes it appear or opens it · hidden: nobody sees it before that · dig = it lies under the ground: only a map leads to it
   //       give = { coins, items: [[id, how many]], fruit: a Devil Fruit up to this rarity } always, besides the table · table = another table · old: it was already there before the six kinds existed
+  // bare = its piece of its own was a weapon: it waits for one of the new ones
   const L = [], chest = (place, grove, rows) => { for (const [id, x, y, cat, where, more] of rows) L.push({ id, place, grove, x, y, cat, where, ...more }); };
   chest('dawn', 0, [
-    ['c-rack', 35, 24, 'common', 'Next to the weapon rack of the camp.', { give: { coins: 100, items: [['ironkatana', 1]] }, table: 'none', old: 1 }],
-    ['c-north', 70, 16, 'legendary', 'In the north-east of Dawn Island, where the grass meets the rocks.', { give: { coins: 150, items: [['tidecaller', 1], ['seaglass', 1]] }, table: 'none', old: 1 }],
+    ['c-rack', 35, 24, 'common', 'In the middle of the camp.', { give: { coins: 100, items: [] }, table: 'none', old: 1 }],
+    ['c-north', 70, 16, 'legendary', 'In the north-east of Dawn Island, where the grass meets the rocks.', { give: { coins: 150, items: [['seaglass', 1]] }, table: 'none', old: 1 }],
     ['c-west', 18, 40, 'common', 'In the south-west, close to the beach.', { old: 1 }],
     ['c-fruit', 45, 13, 'epic', 'In the north of the island. This is the one everybody whispers about.', { give: { coins: 60, fruit: 'epic' }, table: 'none', old: 1 }], // the first Devil Fruit of every pirate: it is always there, and it is never one of the legendary ones
   ]);
@@ -226,14 +218,14 @@ window.TREASURES = (() => {
   chest('sab-port', 28, [['sab-c28', 11, 15, 'reinforced', 'Between the stones, next to the old lighthouse.', { give: { coins: 130, items: [['medkit', 2]] }, old: 1 }], ['po-twenty8', 27, 8, 'common', 'Behind the trunk of grove 28.']]);
   chest('sab-port', 29, [['sab-c29', 142, 101, 'rare', 'Behind the leaves in the far south-east of grove 29.', { give: { coins: 220, items: [['bigmedkit', 1], ['stamtonic', 2]] }, old: 1 }], ['po-roots', 125, 96, 'reinforced', 'In the ring of roots of grove 29.']]);
   // the hidden places (treasure-dens.js)
-  chest('den-vault', 1, [['dv-twelve', 15, 5, 'legendary', 'In the vault of the auction house, on shelf twelve.', { give: { items: [['lastword', 1]] } }]]);
-  chest('den-tunnel', 25, [['dn-wall', 26, 4, 'secret', 'In the tunnel between grove 25 and grove 7, behind a wall that is not a wall.', { give: { items: [['dockfists', 1]] } }]]);
-  chest('den-crypt', 17, [['dc-bell', 13, 11, 'secret', 'Under the white pavilion of grove 17.', { give: { items: [['bellbreaker', 1]] } }]]);
+  chest('den-vault', 1, [['dv-twelve', 15, 5, 'legendary', 'In the vault of the auction house, on shelf twelve.', { give: { items: [] }, bare: 1 }]]);
+  chest('den-tunnel', 25, [['dn-wall', 26, 4, 'secret', 'In the tunnel between grove 25 and grove 7, behind a wall that is not a wall.', { give: { items: [] }, bare: 1 }]]);
+  chest('den-crypt', 17, [['dc-bell', 13, 11, 'secret', 'Under the white pavilion of grove 17.', { give: { items: [] }, bare: 1 }]]);
   chest('den-clock', 63, [['dk-gears', 14, 8, 'secret', 'Behind the face of the great clock.', { give: { items: [['rattle', 1]] } }]]);
-  chest('den-toys', 33, [['dt-toys', 13, 6, 'secret', 'In the cellar behind the puppet stage.', { give: { items: [['starling', 1]] } }]]);
+  chest('den-toys', 33, [['dt-toys', 13, 6, 'secret', 'In the cellar behind the puppet stage.', { give: { items: [] }, bare: 1 }]]);
   chest('den-roof', 70, [['dr-sky', 20, 9, 'legendary', 'On the roof of the Grand Hotel, which does not exist.', { key: 'key_roof', give: { items: [['skycoat', 1]] } }]]);
-  chest('den-hollow', 29, [['dh-heart', 14, 8, 'secret', 'In the heart of the great tree of grove 29.', { give: { items: [['rootstaff', 1]] } }]]);
-  chest('den-wreck', 59, [['dw-hold', 23, 6, 'legendary', 'In the drowned hold, where the sea never quite left.', { give: { items: [['tidefork', 1]] } }]]);
+  chest('den-hollow', 29, [['dh-heart', 14, 8, 'secret', 'In the heart of the great tree of grove 29.', { give: { items: [] }, bare: 1 }]]);
+  chest('den-wreck', 59, [['dw-hold', 23, 6, 'legendary', 'In the drowned hold, where the sea never quite left.', { give: { items: [] }, bare: 1 }]]);
 
   // ================= found once: keys, papers, glass animals =================
   // [id, place, x, y, item, picture]. The picture is how it lies there: key, paper, glass

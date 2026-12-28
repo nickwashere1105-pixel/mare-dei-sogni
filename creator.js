@@ -8,14 +8,14 @@
   const byId = (list, id) => list.find((x) => x.id === id);
   const STYLES = CC.STYLE_GROUPS.flatMap((g) => g.styles.map((s) => ({ ...s, group: g.name })));
   const styleOf = (id) => STYLES.find((s) => s.id === id);
-  const weaponOf = (id) => byId(CC.WEAPONS, id);
+  const weaponOf = (id) => byId(CC.WEAPONS, id) || byId(CC.WEAPONS, 'unarmed');
   const lookOpt = (cat, id) => CC.LOOK[cat].find((o) => o[0] === id);
   const DRAFT = 'mds.draft.v2', ROSTER = 'mds.pirates.v2';
 
   // ---------------- state ----------------
   const DEFAULT = () => ({
     name: '', epithet: '', dream: 'king', gender: 'masc', body: 'avg', age: 'adult', race: 'human', origin: 'dawn', bg: 'wander', prof: 'sword',
-    style: 'oneblade', weapon: 'katana', gift: 'none', alloc: { vit: 0, end: 0, str: 0, dex: 0, tec: 0, wil: 0 },
+    style: 'oneblade', weapon: 'unarmed', gift: 'none', alloc: { vit: 0, end: 0, str: 0, dex: 0, tec: 0, wil: 0 },
     look: { skin: 1, hair: 'short', hairColor: 1, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'shirt', clothColor: 0, acc: 'none' },
   });
   let S = DEFAULT();
@@ -48,9 +48,7 @@
   function enforce() {
     // fighting style requirements
     if (!styleAllowed(styleOf(S.style))) { toast(`${styleOf(S.style).name} needs Fish-Man blood or dojo training. Switched to Pirate Brawler.`); S.style = 'bare'; }
-    // weapon compatibility
-    const st = styleOf(S.style);
-    if (!st.weapons.includes(S.weapon)) { const w = weaponOf(st.weapons[0]); toast(`${weaponOf(S.weapon).name} doesn't fit ${st.name}. Equipped ${w.name}.`); S.weapon = w.id; }
+    S.weapon = 'unarmed'; // a draft saved before the weapons were taken out
     // every race has its own skin tones
     if (locked(byId(CC.RACES, S.race))) S.race = 'human';
     if (!skinsOf(S.race).includes(S.look.skin)) S.look.skin = skinsOf(S.race)[0];
@@ -128,7 +126,6 @@
       case 'origin': return byId(CC.ORIGINS, S.origin).name + ' · ' + byId(CC.BACKGROUNDS, S.bg).name;
       case 'profession': return byId(CC.PROFESSIONS, S.prof).name;
       case 'style': return styleOf(S.style).name;
-      case 'weapon': return weaponOf(S.weapon).name;
       case 'attributes': { const l = budget() - spent(); return l ? `${l} point${l > 1 ? 's' : ''} left` : 'All points spent'; }
       case 'appearance': return lookOpt('hair', S.look.hair)[1] + ' · ' + lookOpt('clothes', S.look.clothes)[1];
       case 'gift': return byId(CC.GIFTS, S.gift).name;
@@ -215,20 +212,9 @@
         f.appendChild(grp(g.name));
         for (const st of g.styles) {
           const ok = styleAllowed(st);
-          f.appendChild(opt('style:' + st.id, `<div style="flex:1"><div class="nm">${esc(st.name)}</div><div class="sub">${ok ? esc(st.weapons.map((w) => weaponOf(w).name).join(' / ')) : '🔒 ' + esc(st.req.text)}</div></div><span class="stars" title="Difficulty">${stars(st.diff)}</span>`,
+          f.appendChild(opt('style:' + st.id, `<div style="flex:1"><div class="nm">${esc(st.name)}</div><div class="sub">${ok ? esc(st.skill) : '🔒 ' + esc(st.req.text)}</div></div><span class="stars" title="Difficulty">${stars(st.diff)}</span>`,
             { sel: S.style === st.id, off: !ok, info: { type: 'style', id: st.id }, onPick: ok ? set(() => (S.style = st.id), showAttack) : () => toast(st.req.text) }));
         }
-      }
-      return f;
-    },
-    weapon() {
-      const f = el('div'); const st = styleOf(S.style);
-      f.appendChild(el('div', 'note', `Your style <b style="color:var(--gold)">${esc(st.name)}</b> can start with: ${esc(st.weapons.map((w) => weaponOf(w).name).join(', '))}.`));
-      for (const w of CC.WEAPONS) {
-        const ok = st.weapons.includes(w.id);
-        const c = el('div'); c.style.display = 'contents'; const ic = el('span', 'ic'); ic.appendChild(PX.weaponIcon(w.kind, 2)); c.appendChild(ic);
-        c.appendChild(el('div', null, `<div class="nm">${esc(w.name)}</div><div class="sub">${ok ? `${esc(w.type)} · ${w.dmg} dmg · ${esc(w.speed)}` : '✕ Needs ' + esc(stylesFor(w.id))}</div>`));
-        f.appendChild(opt('weapon:' + w.id, c, { sel: S.weapon === w.id, off: !ok, info: { type: 'weapon', id: w.id }, onPick: ok ? set(() => (S.weapon = w.id), showAttack) : () => toast(`${w.name} needs a different fighting style: ${stylesFor(w.id)}.`) }));
       }
       return f;
     },
@@ -249,7 +235,7 @@
       }
       const row = el('div', 'chips'); row.style.marginTop = '10px';
       row.appendChild(opt('attr:clear', '<span class="nm">Clear points</span>', { onPick: set(() => { for (const k in S.alloc) S.alloc[k] = 0; }), info: { kind: 'Attributes', title: 'Clear points', body: '<p>Take back every point you placed.</p>' } }));
-      row.appendChild(opt('attr:auto', '<span class="nm">Suggest for my weapon</span>', { onPick: set(autoAssign), info: { kind: 'Attributes', title: 'Suggest', body: '<p>Spends your free points on the attributes your weapon scales with, plus Vitality and Endurance.</p>' } }));
+      row.appendChild(opt('attr:auto', '<span class="nm">Suggest points</span>', { onPick: set(autoAssign), info: { kind: 'Attributes', title: 'Suggest', body: '<p>Spends your free points on the attributes your attacks scale with, plus Vitality and Endurance.</p>' } }));
       f.appendChild(row);
       f.appendChild(el('div', 'note', '←/→ on a row (or the − / + buttons) moves points. Race, homeland, background and fighting style set your base values.'));
       return f;
@@ -310,7 +296,6 @@
       f.appendChild(row('Background', esc(byId(CC.BACKGROUNDS, S.bg).name)));
       f.appendChild(row('Profession', esc(byId(CC.PROFESSIONS, S.prof).name)));
       f.appendChild(row('Fighting style', esc(styleOf(S.style).name)));
-      f.appendChild(row('Starting weapon', esc(weaponOf(S.weapon).name)));
       f.appendChild(row('Attributes', CC.ATTRS.map((a) => `${a.short} ${A[a.id]}`).join(' · ')));
       f.appendChild(row('Equipment', esc(startingItems().slice(0, 4).join(', ') + (startingItems().length > 4 ? '…' : ''))));
       f.appendChild(row('Starting gift', esc(byId(CC.GIFTS, S.gift).name)));
@@ -322,7 +307,6 @@
       return f;
     },
   };
-  function stylesFor(wid) { return STYLES.filter((s) => s.weapons.includes(wid)).map((s) => s.name).join(', '); }
 
   function renderOpts(anim = true) {
     const sec = CC.SECTIONS[section];
@@ -341,7 +325,7 @@
   const info = $('#info');
   function defaultInfo() {
     const id = CC.SECTIONS[section].id;
-    const m = { race: { type: 'race', id: S.race }, origin: { type: 'bg', id: S.bg }, profession: { type: 'prof', id: S.prof }, style: { type: 'style', id: S.style }, weapon: { type: 'weapon', id: S.weapon }, gift: { type: 'gift', id: S.gift }, attributes: { type: 'attr', id: 'vit' } }[id];
+    const m = { race: { type: 'race', id: S.race }, origin: { type: 'bg', id: S.bg }, profession: { type: 'prof', id: S.prof }, style: { type: 'style', id: S.style }, gift: { type: 'gift', id: S.gift }, attributes: { type: 'attr', id: 'vit' } }[id];
     showInfo(m || { kind: CC.SECTIONS[section].name, title: CC.SECTIONS[section].name, body: '<p>Make your choices on the left. Everything updates instantly.</p>' });
   }
   function pc(pros = [], cons = []) { return `<div class="pc"><div>${pros.map((p) => `<div class="pro">${esc(p)}</div>`).join('')}</div><div>${cons.map((p) => `<div class="con">${esc(p)}</div>`).join('')}</div></div>`; }
@@ -354,11 +338,7 @@
     if (x.type === 'prof') { const o = byId(CC.PROFESSIONS, x.id); kind = 'Profession'; title = o.name; h = `<p>${esc(o.desc)}</p>${o.passive ? `<p><b>Passive.</b> ${esc(o.passive)}</p>` : ''}<p><b>Starts with.</b> ${esc(o.item)}</p>`; }
     if (x.type === 'style') {
       const s = styleOf(x.id); kind = s.group; title = s.name;
-      h = `<p>${esc(s.desc)}</p><table><tr><td>Difficulty</td><td class="stars" style="color:#7a5a1a">${stars(s.diff)}</td></tr><tr><td>Weapons</td><td>${esc(s.weapons.map((w) => weaponOf(w).name).join(', '))}</td></tr><tr><td>Weapon skill</td><td>${esc(s.skill)}</td></tr></table>${chips(s.mods)}${pc(s.pros, s.cons)}${s.req ? `<p style="color:#8a2a1a">${esc(s.req.text)}</p>` : ''}`;
-    }
-    if (x.type === 'weapon') {
-      const w = weaponOf(x.id); kind = 'Starting weapon'; title = w.name; icon = PX.weaponIcon(w.kind, 4); const ok = styleOf(S.style).weapons.includes(w.id);
-      h = `<p>${esc(w.desc)}</p><table><tr><td>Attack type</td><td>${esc(w.type)}</td></tr><tr><td>Damage</td><td>${w.dmg}${w.id === 'daggers' ? ' ×2' : ''}</td></tr><tr><td>Attack speed</td><td>${esc(w.speed)}</td></tr><tr><td>Stamina per attack</td><td>${w.stam}</td></tr><tr><td>Weight</td><td>${w.weight}</td></tr><tr><td>Scaling</td><td>${Object.entries(w.scale).map(([k, g]) => `${k.toUpperCase()} ${g}`).join(' · ')}</td></tr></table>${ok ? '' : `<p style="color:#8a2a1a">Not usable with ${esc(styleOf(S.style).name)}. Fits: ${esc(stylesFor(w.id))}.</p>`}`;
+      h = `<p>${esc(s.desc)}</p><table><tr><td>Difficulty</td><td class="stars" style="color:#7a5a1a">${stars(s.diff)}</td></tr><tr><td>Weapon skill</td><td>${esc(s.skill)}</td></tr></table>${chips(s.mods)}${pc(s.pros, s.cons)}${s.req ? `<p style="color:#8a2a1a">${esc(s.req.text)}</p>` : ''}`;
     }
     if (x.type === 'attr') { const a = CC.ATTRS.find((q) => q.id === x.id); kind = 'Attribute'; title = a.name; icon = PX.icon(a.icon, 6); h = `<p>${esc(a.tip)}</p><table><tr><td>Base</td><td>${baseAttrs()[a.id]}</td></tr><tr><td>Your points</td><td>+${S.alloc[a.id]}</td></tr><tr><td>Total</td><td>${attrs()[a.id]}</td></tr><tr><td>Cap at creation</td><td>${CC.ATTR_CAP}</td></tr></table>`; }
     if (x.type === 'gift') { const g = byId(CC.GIFTS, x.id); kind = 'Starting gift'; title = g.name; icon = PX.icon(g.icon, 6); h = `<p>${esc(g.desc)}</p><p><b>Effect.</b> ${esc(g.effect)}</p><p style="font-size:16px;color:#6a4a2a">A small help, nothing more. Weight ${g.weight}.</p>`; }
@@ -377,7 +357,7 @@
       <div class="statgrid">
         ${cell('hp', 'HP', d.hp, 'Health. Grows with Vitality.')}
         ${cell('stamina', 'Stamina', d.stamina, 'Spent on attacks, dodges and blocks. Grows with Endurance.')}
-        ${cell('atk', 'Phys. Attack', d.atk + (S.weapon === 'daggers' ? ' ×2' : ''), 'Weapon damage plus attribute scaling.')}
+        ${cell('atk', 'Phys. Attack', d.atk, 'Weapon damage plus attribute scaling.')}
         ${cell('def', 'Defense', d.def, 'Reduces physical damage. Vitality, Strength, clothing.')}
         ${cell('poise', 'Poise', d.poise, 'How hard it is to stagger you mid-attack.')}
         ${cell('cost', 'Stamina / hit', d.cost, 'Average stamina per attack for your style and weapon.')}
@@ -396,7 +376,7 @@
 
   function renderCenter() {
     const n = $('#pname'); n.textContent = S.name.trim() || 'Unknown Pirate'; n.classList.toggle('empty', !S.name.trim());
-    $('#ptitle').textContent = `${styleOf(S.style).name} · ${weaponOf(S.weapon).name}`;
+    $('#ptitle').textContent = styleOf(S.style).name;
     $('#poseB').textContent = 'Pose: ' + view.pose[0].toUpperCase() + view.pose.slice(1);
   }
   function refresh() { renderNav(); renderOpts(false); renderStats(); renderCenter(); }
@@ -426,7 +406,7 @@
     S.name = keepName || pick(CC.NAMES);
     S.dream = pick(CC.DREAMS).id; S.gender = pick(CC.IDENTITY.gender).id; S.body = pick(CC.IDENTITY.body).id; S.age = pick(CC.IDENTITY.age).id;
     S.race = pick(CC.RACES.filter((r) => !locked(r))).id; S.origin = pick(CC.ORIGINS).id; S.bg = pick(CC.BACKGROUNDS).id; S.prof = pick(CC.PROFESSIONS).id;
-    S.style = pick(STYLES.filter(styleAllowed)).id; S.weapon = pick(styleOf(S.style).weapons); S.gift = pick(CC.GIFTS).id;
+    S.style = pick(STYLES.filter(styleAllowed)).id; S.weapon = 'unarmed'; S.gift = pick(CC.GIFTS).id;
     randomLook(); enforce(); autoAssign(); saveDraft(); refresh(); showAttack(); toast('A new stranger washes ashore.');
   }
   function resetAll() { S = DEFAULT(); saveDraft(); section = 0; focusKey = null; prev = null; refresh(); renderOpts(true); defaultInfo(); toast('Everything reset.'); }

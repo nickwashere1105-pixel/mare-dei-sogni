@@ -13,6 +13,7 @@ const check = (name, ok, more = '') => { if (ok) passed++; else { failed++; cons
 (async () => {
   const browser = await chromium.launch(), S = await serve(HERE), { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms);
   await run(1500);
+  await require('./fixtures/test-weapons.js')(page);
   // a fresh fight: these enemies, this far in front, and a pirate with a full bar
   const fight = async (list, fruit = 'hie') => {
     await page.evaluate(([list, fruit]) => {
