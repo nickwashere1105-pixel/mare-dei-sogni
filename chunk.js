@@ -117,7 +117,7 @@ window.CHUNK = (() => {
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');
     if (side && !ps.l) arm(SL, HL, false, true);
-    const hold = () => { if (LY && !o.grip) return; page = LY ? LY.arms = new Array(CW * CH) : arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
+    const hold = () => { if (LY && !o.grip) return; page = LY ? LY.arms = new Array(CW * CH) : arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers' || g[0].art === 'axes') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
 
     // ---------- legs ----------
     const LW = lady || W0 >= 7 ? 3 : 2, foot = (i, j, w, far, d) => { const b = far ? [boot.d, boot.k] : [boot.m, boot.d]; box(i, j, w, 1, b[0]); put(d < 0 ? i : i + w - 1, j, b[d === 0 ? 1 : 0]); if (O && O.legs.sole) box(i, j, w, 1, far ? b[1] : b[0]); };
@@ -241,6 +241,12 @@ window.CHUNK = (() => {
     switch (w.art) {
       case 'katana': way(-2, 0, (d) => (R(d) % 2 ? w.wrap : w.hilt)); if (w.tassel) { p(-2.5, w.tassel, 1); p(-3, w.tassel, 1); p(-3, w.tassel, 2); } way(1.5, n + 1, (d) => (d > n + .4 ? '#ffffff' : w.edge && R(d) % 3 === 0 ? w.edge : w.blade)); if (Math.abs(ca) > .85) way(2, n - 1, w.spine, up); p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); break;
       case 'cutlass': { way(-1, 0, w.hilt); let x = i, y = j; for (let d = .5; d <= n + 1; d += .5) { const b = a + w.bend * (d / (n + 1)) ** 1.4 * .9 * up; x += Math.cos(b) * .5; y += Math.sin(b) * .5; if (d < 1.5) continue; put(F(x), F(y), w.spots && R(d) % 3 === 0 ? w.spots : d > n + .4 ? '#ffffff' : w.blade); if (d < n) put(F(x - Math.sin(b) * up), F(y + Math.cos(b) * up), w.spine); } p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); if (w.basket) p(0, w.guard, -up); break; }
+      // a war axe: a long haft, a broad half moon of steel on one side and a spike on the other
+      case 'axes': { way(-2.5, n + 1.5, (d) => (d < -2 ? w.guard : d < .5 && R(d) % 2 ? w.wrap : w.hilt));
+        const HEAD = [[-3.5, 2], [-3, 3], [-2, 3.5], [-1.5, 2.5], [-1, 2], [-.5, 2.5], [.5, 3.5], [1.5, 4], [2, 2.5]], INK = '#14141c';
+        for (const [dd, reach] of HEAD) p(n + dd, INK, (reach + 1) * up); for (let o = .5; o <= 3; o += .5) { p(n - 4.5, INK, o * up); p(n + 3, INK, o * up); }
+        for (const [dd, reach] of HEAD) for (let o = .5; o <= reach; o += .5) p(n + dd, o > reach - 1 ? w.edge : o > reach - 2.5 ? w.blade : w.spine, o * up);
+        p(n - 1.5, w.blade, -up); p(n - 1.5, w.spine, -up * 2); p(n - .5, w.spine, -up); p(n - 1, w.guard); break; }
       case 'daggers': p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
       case 'great': if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
