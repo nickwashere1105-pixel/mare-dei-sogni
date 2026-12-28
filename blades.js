@@ -1725,6 +1725,114 @@
   // ================= the Punishers, the sickle gauntlets of Killer =================
   ITEMS.add([sword('punishers', 'Punishers', 'daggers', 150, 4.4, { str: 'C', dex: 'A', tec: 'B' }, 'legendary', 'The spinning sickles strapped to both arms of the Massacre Soldier.', 'Beheading Claw', 'Scyther Sonic')]);
 
+  {
+    const E = ENERGY, SONIC = E.palette(['#04121a', '#0a3044', '#14607a', '#2aa8c0', '#90f0ff', '#f4ffff']), INK = '#0a3044', HOT = '#f4ffff';
+    const MOVE = {
+      // both sickle wheels leave his fists side by side and saw through whoever is in the lane, two bites each at most
+      punish1: { name: 'Beheading Claw', tone: [300, 900], m: 1.45, wu: .4, act: .12, rec: .6, stam: 32, stag: 45, knock: 40, cd: 8, far: 170, fly: .36, steps: 6, lane: 26, r: 27, ahead: 90 },
+      // the blades ring, the sound runs ahead unseen and breaks out from inside whoever it reaches
+      punish2: { name: 'Scyther Sonic', tone: [700, 1800], m: 3.8, wu: .8, act: .14, rec: .85, stam: 52, stag: 130, knock: 200, cd: 18, far: 210, seek: 240, radius: 72, ahead: 130 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const sliver = (g, f, w, col = HOT) => { const m = 16, L = [], R = []; for (let i = 1; i < m; i++) { const u = i / m, [X, Y] = f(u), [X0, Y0] = f(u - .03), [X1, Y1] = f(u + .03), d = hypot(X1 - X0, Y1 - Y0) || 1, nx = -(Y1 - Y0) / d, ny = (X1 - X0) / d, h = w * .5 * sin(PI * u) + 1; L.push([X + nx * h, Y + ny * h]); R.unshift([X - nx * h, Y - ny * h]); } poly(g, [f(0), ...L, f(1), ...R], col, null); };
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    // where the sound breaks out: on the nearest enemy in front, or ahead as far as it carries. Every screen works it out alike
+    function mark(W, x, y, a) {
+      const M = MOVE.punish2; let best = null, near = M.seek;
+      for (const n of W.enemies()) { if (n.alive === false) continue; const d = hypot(n.x - x, n.y - y), off = abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))); if (d < near && off < .6 && W.clear(x, y, n.x, n.y)) { near = d; best = n; } }
+      if (best) return [best.x, best.y];
+      const d = split(W, x, y, a, M.far * .7); return [x + cos(a) * d, y + sin(a) * d];
+    }
+    MOVE.punish1.tick = (p, mv, dt, W) => {
+      const M = MOVE.punish1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), d = split(W, x, y, p.face, M.far), bites = new Map();
+      const hit = (W2, at) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (abs(along - at) < M.r + (e.r || 8) && off < M.lane + M.r + (e.r || 8) && (bites.get(e) || 0) < 2 && W2.clear(x, y, e.x, e.y)) { bites.set(e, (bites.get(e) || 0) + 1); W2.damage(e, { ...mv, type: 'skill' }, atan2(s, c)); n++; } } if (n) { W2.freeze(.05); W2.shake(5); } };
+      hit(W, 20); for (let i = 1; i <= M.steps; i++) SWORDS.after(M.fly * i / M.steps, (W2) => hit(W2, 20 + max(0, d - 20) * i / M.steps));
+    };
+    MOVE.punish1.see = (W, q, S) => {
+      const M = MOVE.punish1, d = split(W, q.x, q.y, S.a, M.far);
+      if (S.near) { W.noise(.4, .3, 2400); W.tone(340, .45, 'sawtooth', .09, 620); W.shake(4); for (let i = 1; i < 5; i++) W.later(M.fly * i / 4, () => { W.noise(.09, .24, 3200); W.tone(900 - i * 60, .09, 'square', .05, -300); }); }
+      return { ...S, k: 'punish1', x: q.x, y: q.y, d, dur: M.fly + .4 };
+    };
+    MOVE.punish2.tick = (p, mv, dt, W) => {
+      const M = MOVE.punish2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const [X, Y] = mark(W, p.x, p.y, p.face);
+      SWORDS.after(.14, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W2.freeze(.14); W2.shake(9); } });
+    };
+    MOVE.punish2.see = (W, q, S) => {
+      const [X, Y] = mark(W, q.x, q.y, S.a);
+      if (S.near) { W.tone(1500, .2, 'sine', .14, 500); W.noise(.12, .14, 5200); W.later(.14, () => { W.noise(.45, .34, 3400); W.tone(2100, .4, 'square', .08, -1500); W.tone(70, .5, 'sine', .26, -24); W.shake(9); }); }
+      return { ...S, k: 'punish2', x: q.x, y: q.y, tx: X, ty: Y, dur: .8 };
+    };
+    // one sickle wheel: a ring of sound with three hooked blades round it
+    const wheel = (g, X, Y, R, spin, die) => { for (let j = 0; j < 3; j++) { const a = j * TAU / 3 + spin; sliver(g, curve([X + cos(a) * 6, Y + sin(a) * 6], [X + cos(a + .5) * R * 1.25, Y + sin(a + .5) * R * 1.25], [X + cos(a + 1.7) * R * 1.1, Y + sin(a + 1.7) * R * 1.1]), R * .34 * (1 - die)); } };
+    SWORDS.add({
+      moves: MOVE, by: { punishers: ['punish1', 'punish2'] },
+      casts: {
+        // both fists drawn back, then thrust out together and held while the wheels fly
+        punish1: [[0, {}], [.5, { r: [-8, 2], ang: 150, l: [-6, 2], lean: -4, crouch: 5, wide: 11 }], [1, { r: [-11, 0], ang: 160, l: [-9, 0], lean: -6, crouch: 7, wide: 13 }], [1.2, { r: [15, -2], ang: -20, l: [13, 2], lean: 13, crouch: 6, wide: 14 }], [2.4, { r: [13, -1], ang: 0, l: [11, 2], lean: 9, crouch: 5, wide: 12 }], [3, {}]],
+        // blades raised and crossed to set them ringing, then swept down
+        punish2: [[0, {}], [.5, { r: [2, -8], ang: -70, l: [1, -7], crouch: 3, wide: 11 }], [1, { r: [-2, -12], ang: -100, l: [-3, -11], lean: -4, crouch: 4, wide: 12 }], [1.2, { r: [12, -4], ang: 20, l: [10, -4], lean: 10, crouch: 7, wide: 14 }], [2.4, { r: [11, -2], ang: 30, l: [9, -2], lean: 8, crouch: 6, wide: 12 }], [3, {}]],
+      },
+      draw: {
+        punish1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.punish1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.punish1.wu), x = q.x, y = q.y - HIP, c = cos(q.face), s = sin(q.face), hx = x - c * 14, hy = y - s * 14;
+            if (E.field(e.cam, hx - 50, hy - 50, hx + 50, hy + 50, now / 1000)) { for (let i = 0; i <= 30; i++) { const a = i * TAU / 30; E.blob(hx + cos(a) * 22 * u, hy + sin(a) * 22 * u, 3 + 4 * u, 3 + 4 * u, .5 + .3 * u, 1.3); } E.paint(g, SONIC); }
+            if (u > .3) wheel(g, hx, hy, 24 * u, e.t * 26, 0);
+          },
+        },
+        punish2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.punish2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.punish2.wu), x = q.x, y = q.y - HIP - 14;
+            if (E.field(e.cam, x - 70, y - 60, x + 70, y + 60, now / 1000)) { for (let r = 0; r < 3; r++) { const k = (e.t * 2.4 + r / 3) % 1, R = 46 * (1 - k) + 6; for (let i = 0; i <= 36; i++) { const a = i * TAU / 36; E.blob(x + cos(a) * R, y + sin(a) * R * .75, 2 + 3 * k * u, 2 + 3 * k * u, .38 + .45 * k * u, 1.1); } } E.blob(x, y, 6 + 10 * u, 6 + 10 * u, .5 + .6 * u, 1.5); E.paint(g, SONIC); }
+            if (u > .7) SWORDS.pix.star(g, x, y, 5 + 11 * ramp(u, .7, 1), '#ffffff', .3, INK);
+          },
+        },
+        // the twin saws: two wheels side by side, joined to his fists by the wake they cut
+        punish1: {
+          dim: (e) => .5 * (1 - ramp(e.t, MOVE.punish1.fly + .1, MOVE.punish1.fly + .4)),
+          over(g, e, now) {
+            const M = MOVE.punish1, T = now / 1000, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, M.fly)), d = e.t - M.fly, die = ramp(d, .06, .4); if (die >= 1) return;
+            const at = (u, v) => [e.x + c * u - s * v, e.y - HIP + s * u + c * v], u = 20 + max(0, e.d - 20) * go, R = 27 * (.5 + .5 * ramp(e.t, 0, .1)) * (1 - die * .5), V = M.lane * ramp(e.t, 0, .12);
+            const [mx, my] = at(u / 2, 0), B = u / 2 + 90;
+            if (E.field(e.cam, mx - B, my - B, mx + B, my + B, T)) {
+              const tail = 8 + u * die * .9;
+              for (let i = 0; i <= 34; i++) { const k = i / 34, v = tail + (u - tail) * k, [X, Y] = at(v, 0); E.blob(X, Y, 7 + 4 * k, (8 + 30 * k * k) * (1 - die) + 3, .34 + .14 * k - .1 * die, 1.7); }
+              for (const side of [-1, 1]) { const [X, Y] = at(u, side * V); for (let i = 0; i <= 32; i++) { const a = i * TAU / 32; E.blob(X + cos(a) * R, Y + sin(a) * R, R * .3 * (1 - die) + 3, R * .3 * (1 - die) + 3, .6, 1.4); } E.blob(X, Y, R, R, .42 - .1 * die, 1.3); E.arc(E.bolt(at(tail, side * 5), [X, Y], T, side + 4, 9, 2, 6 * (1 - die) + 1), .9 - .35 * die); }
+              E.paint(g, SONIC);
+            }
+            if (die < .7) for (const side of [-1, 1]) wheel(g, ...at(u, side * V), R, side * e.t * 30, die);
+            for (let i = 0; i < 50; i++) { const born = rnd(i + 60) * M.fly, age = e.t - born; if (age < 0 || age > .2 + .25 * rnd(i + 61)) continue; const [X, Y] = at(20 + max(0, e.d - 20) * out(born / M.fly), (rnd(i + 62) < .5 ? -1 : 1) * (M.lane + 20 * rnd(i + 63))); dot(g, X + (rnd(i + 64) - .5) * 90 * age - c * 40 * age, Y + (rnd(i + 65) - .5) * 90 * age, i % 3 ? '#90f0ff' : '#ffffff', rnd(i + 66) < .3 ? 4 : 2); }
+          },
+        },
+        // the shatter: jagged rings and cracks burst out of one point, one body from the thread of sound that reached it
+        punish2: {
+          dim: (e) => .65 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .45, .8)),
+          over(g, e, now) {
+            const M = MOVE.punish2, T = now / 1000, x = e.x, y = e.y - HIP, X = e.tx, Y = e.ty - HIP, reachK = ramp(e.t, 0, .14), d = e.t - .14, die = ramp(d, .2, .5); if (die >= 1) return;
+            const hx = x + (X - x) * reachK, hy = y + (Y - y) * reachK;
+            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, Y, '#04121a', '#90f0ff', e.cam[0], e.cam[1], 103); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(x, X) - 130, Math.min(y, Y) - 120, Math.max(x, X) + 130, Math.max(y, Y) + 120, T)) {
+              if (die < .3) for (let i = 0; i <= 30; i++) { const k = i / 30, w = (4 + 6 * abs(sin(k * 19 + e.t * 40))) * (1 - die * 3); E.blob(x + (hx - x) * k, y + (hy - y) * k, w + 2, w + 2, .52, 1.4); }
+              if (d >= 0) {
+                const open = out(ramp(d, 0, .14));
+                for (let r = 1; r <= 3 && die < .7; r++) { const R = M.radius * r / 3 * open * (1 + .25 * die); for (let i = 0; i <= 48; i++) { const a = i * TAU / 48, q = R * (1 + (i % 4 < 2 ? .16 : -.1)); E.blob(X + cos(a) * q, Y + sin(a) * q * .85, (9 - r) * (1 - die) + 2, (9 - r) * (1 - die) + 2, .94 - .13 * r, .9 * (1 - die)); } }
+                for (let j = 0; j < 8 && die < .35; j++) { const a = j * TAU / 8 + .2; E.arc(E.bolt([X, Y], [X + cos(a) * (M.radius + 8) * open, Y + sin(a) * M.radius * .9 * open], T, j + 9, 9, 9 * (1 - die) + 1, 2), .98); }
+                E.blob(X, Y, 24 * open * (1 - die) + 2, 22 * open * (1 - die) + 2, 1.16 - .3 * die, 1.2 * (1 - die));
+              }
+              E.paint(g, SONIC);
+            }
+            if (d >= 0 && die < .4) SWORDS.pix.star(g, X, Y, 26 * (1 - die * 2), '#ffffff', .3, INK);
+            if (d >= 0) for (let i = 0; i < 70; i++) { const life = .2 + .35 * rnd(i + 70); if (d > life) continue; const a = rnd(i + 71) * TAU, v = 120 + 240 * rnd(i + 72); dot(g, X + cos(a) * (20 + v * d), Y + sin(a) * (20 + v * d) * .85, i % 3 ? '#90f0ff' : '#ffffff', rnd(i + 73) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
