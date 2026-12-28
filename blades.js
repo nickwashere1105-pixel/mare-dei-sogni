@@ -1722,6 +1722,9 @@
     });
   }
 
+  // ================= the Punishers, the sickle gauntlets of Killer =================
+  ITEMS.add([sword('punishers', 'Punishers', 'daggers', 150, 4.4, { str: 'C', dex: 'A', tec: 'B' }, 'legendary', 'The spinning sickles strapped to both arms of the Massacre Soldier.', 'Beheading Claw', 'Scyther Sonic')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);

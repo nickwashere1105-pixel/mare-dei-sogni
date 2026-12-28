@@ -113,6 +113,7 @@
     gabanaxes: { art: 'axes', carry: 'belt', len: 15, blade: '#aab6c8', spine: '#5e6a82', edge: '#f4f8ff', hilt: '#4a2c14', wrap: '#9a6a34', guard: '#d8a838' },
     shikiswords: { art: 'daggers', carry: 'hip', len: 17, long: 1, bend: .3, blade: '#dfe8f8', spine: '#6a7692', edge: '#ffffff', wrap: '#c8a048', hilt: '#5a1420', guard: '#f0c040', saya: '#8a1a24' },
     vistaswords: { art: 'daggers', carry: 'hip', len: 18, long: 1, bend: .15, blade: '#e8eef8', spine: '#7a86a0', edge: '#ffffff', wrap: '#d8d0c0', hilt: '#2a2430', guard: '#d8a838', saya: '#2a3a2a' },
+    punishers: { art: 'daggers', carry: 'hip', len: 12, sickle: 1, bend: 1.6, blade: '#cfd8e8', spine: '#6a7692', edge: '#f4f8ff', hilt: '#2a3048', guard: '#8a94a8', saya: '#2a3048' },
     daggers: { art: 'daggers', carry: 'hip', len: 7, bend: 0, blade: '#d8dee8', spine: '#98a0ae', hilt: '#5a3820', saya: '#5a3820' },
     fangs: { art: 'daggers', carry: 'hip', len: 8, bend: 0, blade: '#f6faff', spine: '#7f8ea8', hilt: '#1c1c26', guard: '#b4bcca', saya: '#1c1c26' },
     twinterns: { art: 'daggers', carry: 'hip', len: 9, bend: 1.1, blade: '#eafcff', spine: '#62b8cc', hilt: '#f6f0e0', guard: '#62b8cc', saya: '#c8e8ee' },
