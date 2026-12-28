@@ -116,7 +116,10 @@ window.CHUNK = (() => {
     if (O && B.cut === 'cape' && !back) for (let n = 0; n < torN + tailN; n++) if (side) box(cx - 3 - blow(n, torN + tailN), ty + n, 3, 1, c.m); else box(cx - 5 - (n > 4 ? 1 : 0), ty + n, 10 + (n > 4 ? 2 : 0), 1, n > torN ? c.d : c.m);
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
     // famous clothes (wear-outfits.js) add their own drawing to the cut they are sewn from: behind the body, on the legs, on the chest, and last over the arms
-    const DK = O && B.deco && WEAR.DECO[B.deco], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco], K = DK || DL ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan } : null, deco = (stage) => { const d = stage === 'legs' ? DL : DK; if (d && d[stage]) d[stage](K, stage === 'legs' ? O.legs : B); }; // legs belong to the trousers, the rest to the coat
+    // a piece on the head, on the body, on the legs or an accessory may each bring one. Stages: rear (behind the body), legs, waist, body, over. The trousers only have the legs and the waist
+    const worn = O ? [O.head && !s.hatOff && O.head, B, O.legs, ...O.extra.map((e) => e.q)].filter((q) => q && q.deco && WEAR.DECO[q.deco]) : [], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco];
+    const K = worn.length ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan } : null;
+    const deco = (stage) => { for (const q of worn) { const f = WEAR.DECO[q.deco][stage]; if (f && (q === O.legs) === (stage === 'legs' || stage === 'waist')) f(K, q); } };
     if (K) deco('rear');
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');
     if (side && !ps.l) arm(SL, HL, false, true);
@@ -170,7 +173,7 @@ window.CHUNK = (() => {
     }
     if (lady && !back && !['bare', 'vest', 'plate', 'scale'].includes(B.cut)) { const [i, w] = rowOf(2); if (side) put(i + w - 1, ty + 2, dim(get(i + w - 1, ty + 1), .35)); else { put(i + 1, ty + 2, dim(get(i + 1, ty + 2), .3)); put(i + w - 2, ty + 2, dim(get(i + w - 2, ty + 2), .3)); } } // a soft shadow under the chest
     if (s.body === 'heavy' && !side && !back) { const [i, w] = rowOf(3); put(i, ty + 3, get(i + 1, ty + 3)); }
-    if (K) { K.rowOf = rowOf; deco('body'); }
+    if (K) { K.rowOf = rowOf; deco('body'); deco('waist'); }
     // what hangs on the chest and on the belt
     const bit = (i, j, e) => { const p = e.pic, w = p[0].length, h = p.length; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const v = [p[y][x], p[y][x + 1], p[y + 1] && p[y + 1][x], p[y + 1] && p[y + 1][x + 1]].map((a) => e.ink[a]).filter(Boolean); if (v.length > 1 || (v.length && w < 3)) put(i + (x >> 1), j + (y >> 1), v[0]); } };
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');

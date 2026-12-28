@@ -24,6 +24,12 @@ async function main() {
     // every piece, on both bodies, from every side, in every stance
     const bad = await H.page.evaluate(() => { const out = [], born = window.WEAR.born({}), O = window.OUTFITS; for (const id of [...O.body, ...O.legs]) for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) { const row = [null, null, null, null, O.body.includes(id) ? id : 'vest', O.legs.includes(id) ? id : 'trousers', null, null]; try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(born, row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(`${id} ${gender} ${dir} ${pose}: ${e.message}`); break; } } return out; });
     check('every piece is drawn on both bodies, every side and stance', !bad.length, bad.slice(0, 4).join(' | '));
+    // a whole set of one character, with one button
+    await H.page.evaluate(() => { window.__game.openMenu('clothingchest'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('whole Imu set')).click(); }); await wait(200);
+    const all = await H.page.evaluate(() => { const v = window.GAME.inv; return ['head', 'body', 'legs', 'acc1', 'acc2'].map((s) => (v.get(v.equip[s]) || {}).id); });
+    check('the Imu set goes on whole', all.join() === 'imu_crown,imu_cape,imu_skirt,imu_bands,imu_tail', all.join());
+    const drawn = await H.page.evaluate(() => { const out = [], row = [null, null, null, 'imu_crown', 'imu_cape', 'imu_skirt', 'imu_bands', 'imu_tail']; for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(window.WEAR.born({}), row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(e.message); } return out; });
+    check('and is drawn from every side, in every stance', !drawn.length, drawn[0]);
     await H.page.evaluate(() => window.__game.openMenu('equipment')); await wait(800);
   } else {
     await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
@@ -31,6 +37,8 @@ async function main() {
     await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
     const seen = (page) => page.evaluate(() => { const q = [...window.__game.mates.values()][0], w = q.sprite.look.wear || []; return [w[4], w[5]]; });
     for (const [who, other, b, l, name] of [[J, H, 'op_whitebeard', 'op_redhakama', 'a guest'], [H, J, 'op_doflamingo', 'op_stripetrousers', 'the host']]) { await pick(who.page, b); await pick(who.page, l); await who.page.evaluate(() => window.__game.closeMenu && window.__game.closeMenu()); await wait(1500); const s = await seen(other.page); check(`${name} dresses, the friend sees it`, s[0] === b && s[1] === l, JSON.stringify(s)); check(`and ${name} keeps it on`, (await worn(who.page)).join() === [b, l].join()); }
+    await J.page.evaluate(() => { window.__game.openMenu('clothingchest'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('whole Imu set')).click(); window.__game.closeMenu && window.__game.closeMenu(); }); await wait(2000);
+    const set = await H.page.evaluate(() => ([...window.__game.mates.values()][0].sprite.look.wear || []).slice(3).join()); check('the friend sees the whole Imu set', set === 'imu_crown,imu_cape,imu_skirt,imu_bands,imu_tail', set);
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
   check('no errors in the game', !H.errors.length, H.errors.join(' | '));

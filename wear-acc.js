@@ -88,7 +88,8 @@
     const flat = Math.abs(hd[0] - sh[0]) > Math.abs(hd[1] - sh[1]), dim = (c) => (far ? shade(c, -.25) : c);
     const ring = (v, c, c2 = c) => { const [x, y] = along(v), i = flat ? F(x) : R(x - w / 2), j = flat ? R(y - w / 2) : F(y); for (let n = 0; n < w; n++) put(flat ? i : i + n, flat ? j + n : j, dim(n === w - 1 && w > 1 ? c2 : c)); return [i, j]; };
     for (const { q, side: sd } of O.extra) {
-      if (sd !== me) continue;
+      if (sd !== me && !q.both) continue;
+      if (q.kind === 'spikes') { ring(.7, q.c); const [i, j] = ring(.84, q.c, q.d), x = i + (right ? w : -1); put(x, j, dim('#c8ccd8')); put(x, j - 2, dim('#c8ccd8')); put(x, j - 1, dim(q.c)); continue; }
       if (q.at === 'armband') { ring(.3, q.c); const [i, j] = ring(.42, q.d, q.c); put(i + (right ? w : -1), j + (F(t / 260) % 2), dim(q.c)); }
       if (q.at === 'wrist') { if (q.kind === 'pose') { ring(.68, q.d); const [i, j] = ring(.82, q.d), x = i + (right ? w : -1); put(x, j, dim(q.needle)); put(x, j - 1, dim(q.c)); } else { ring(.72, q.c, q.d); ring(.86, q.d); } }
       if (q.at === 'hook') { ring(.8, '#3a2a3a'); ring(.92, q.d); const x = R(hd[0] - .5), y = F(hd[1]), o = right ? 1 : -1; for (const [dx, dy, c] of [[0, 0, q.c], [0, 1, q.c], [0, 2, q.c], [o, 3, q.c], [o * 2, 3, q.d], [o * 3, 2, q.c], [o * 3, 1, GLINT]]) put(x + dx, y + dy, dim(c)); }
@@ -101,6 +102,7 @@
     const { tx, ty, tw, th, cx, side, back, front, near, O, t, hung } = k;
     if (hung) return; // a beast: the pieces hang from its belt (hang() in wear-art.js)
     for (const { q } of O.extra) {
+      if (q.at === 'tail') { const y = ty + th - 2, d = side ? -1 : back ? -1 : 1, x = side ? tx : cx; for (let n = 0; n < 11; n++) P(x + d * n, y + Math.min(n, 4), 2, 2, q.c); for (let n = 0; n < 10; n++) P(x + d * 11, y + 4 - n, 2, 1, q.c); for (let r = 0; r < 4; r++) P(x + d * 11 - r, y - 10 + r, 2 + r * 2, 1, q.c); }
       if (q.at === 'waist') {
         const y = ty + th - 3, left = front || near === 'o', sway = R(S(t / 300));
         if (q.kind === 'wrap') for (let n = 0; n < 6; n++) P(tx, y + 2 - n, tw, 1, n % 2 ? q.d : q.c);
@@ -136,7 +138,7 @@
     const { O, armW: w, t } = k, me = right ? 'w' : 'o', f = (c) => (dark ? shade(c, -.2) : c), at = (i) => [R(sh[0] + C(ang) * i - (w - 1) / 2), R(sh[1] + S(ang) * i - (w - 1) / 2)];
     const ring = (i, c) => { if (i > end) return; const [x, y] = at(i); P(x, y, w, w, f(c)); };
     for (const { q, side: sd } of O.extra) {
-      if (sd !== me || len < 4) continue;
+      if ((sd !== me && !q.both) || len < 4) continue;
       if (q.at === 'armband') { for (let i = len * .2; i <= len * .5; i++) ring(i, q.c); ring(len * .34, q.d); const [x, y] = at(len * .4), o = right ? 1 : -1, w2 = R(S(t / 260)); if (len * .4 <= end) { P(x + (o > 0 ? w : -3), y + w2, 3, 1, f(q.c)); P(x + (o > 0 ? w + 2 : -4), y + 1 + w2, 2, 2, f(q.c)); } }
       if (q.at === 'wrist') { if (q.kind === 'pose') { ring(len * .62, q.d); ring(len * .75, q.d); const [x, y] = at(Math.min(end, len * .7)), X = x + (right ? w : -3); P(X, y - 1, 3, 3, f(q.c)); P(X + 1, y - 2, 1, 1, f(q.c)); P(X, y - 1, 1, 1, '#ffffff'); P(X + 1, y, 2, 1, f(q.needle)); } else { ring(len * .55, q.c); ring(len * .65, q.c); ring(len * .82, q.d); } }
     }
@@ -148,7 +150,7 @@
   // on a body that paints its own arms (neko.js): the colour at t (0 shoulder, 1 wrist) of the arm of the weapon (right) or of the other. null = nothing here
   function armAt(O, t, right) {
     const me = right === undefined ? null : right ? 'w' : 'o';
-    for (const { q, side: sd } of O.extra) { if (me && sd !== me) continue; if (q.at === 'armband' && t > .24 && t < .46) return t > .32 && t < .39 ? q.d : q.c; if (q.at === 'wrist' && t > .68 && t < .9) return q.kind === 'pose' ? (t > .8 ? q.c : q.d) : q.c; if (q.at === 'hook' && t > .55) return t > .66 ? q.c : '#3a2a3a'; }
+    for (const { q, side: sd } of O.extra) { if (me && sd !== me && !q.both) continue; if (q.at === 'armband' && t > .24 && t < .46) return t > .32 && t < .39 ? q.d : q.c; if (q.at === 'wrist' && t > .68 && t < .9) return q.kind === 'pose' ? (t > .8 ? q.c : q.d) : q.c; if (q.at === 'hook' && t > .55) return t > .66 ? q.c : '#3a2a3a'; }
     return null;
   }
 
