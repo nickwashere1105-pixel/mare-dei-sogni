@@ -72,15 +72,15 @@
   // ---------- the great black coat: ragged, spread wide, a thick collar of fur on both shoulders ----------
   const RAG = [0, 1, 2, 1, 0, 2, 1];
   const coat = (k) => { const top = k.ty - 1, bottom = k.floor - 2, n = bottom - top, flap = F(k.t / 260);
-    for (let y = 0; y <= n; y++) { const g = R(Math.min(1, y / (n * .6)) * 4), jag = RAG[(y + flap) % 7];
-      const x0 = k.side ? k.cx - 5 - (g >> 1) - jag - k.blow(y, n) : k.cx - 7 - g - jag, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 6 + g + jag;
+    for (let y = 0; y <= n; y++) { const g = R(Math.min(1, y / (n * .6)) * 2), jag = RAG[(y + flap) % 7] >> 1;
+      const x0 = k.side ? k.cx - 4 - (g >> 1) - jag - k.blow(y, n) : k.cx - 6 - g - jag, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 5 + g + jag;
       for (let x = x0; x <= x1; x++) { if (y > n - RAG[(x + 70) % 7] || (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3)) continue; const u = x + 70, edge = x === x0 || (!k.side && x === x1);
         k.put(x, top + y, edge ? COATD : (u * 2 + y * 3) % 11 === 0 || (u * 2 + y * 3) % 11 === 1 && y % 3 === 0 ? COATL : (u + y) % 5 === 0 ? COATD : COAT); } } };
   // the fur on the shoulders, in tufts
   const tuft = (k, x, y, w) => { for (let i = 0; i < w; i++) { k.put(x + i, y, (i % 3 === 1) ? COATL : COAT); k.put(x + i, y + 1, COAT); if (i % 2 === 0) { k.put(x + i, y - 1, COAT); k.put(x + i, y + 2, COATD); } } };
   const collar = (k) => { const y = k.ty; if (k.side) { tuft(k, k.cx - 5, y - 1, 5); tuft(k, k.cx - 4, y + 1, 3); return; }
-    if (k.back) { tuft(k, k.cx - 7, y - 1, 14); tuft(k, k.cx - 8, y + 1, 5); tuft(k, k.cx + 3, y + 1, 5); return; }
-    tuft(k, k.cx - 8, y - 1, 4); tuft(k, k.cx + 4, y - 1, 4); };
+    if (k.back) { tuft(k, k.cx - 6, y - 1, 12); tuft(k, k.cx - 6, y + 1, 4); tuft(k, k.cx + 2, y + 1, 4); return; }
+    tuft(k, k.cx - 7, y - 1, 3); tuft(k, k.cx + 4, y - 1, 3); };
   D.rocks_coat = {
     rear(k) { if (!k.back) coat(k); },
     body(k) { if (k.back) { coat(k); return; }
