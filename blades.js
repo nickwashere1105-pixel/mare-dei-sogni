@@ -2996,6 +2996,148 @@
   // ================= Cerberus, Shamrock's saber =================
   ITEMS.add([sword('cerberus', 'Cerberus', 'cutlass', 164, 5.2, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The golden saber of Figarland Shamrock. The sword itself carries the fruit of the three-headed hound.', 'Triple Fang', 'Hellhound')]);
 
+  {
+    const E = ENERGY, GOLD = E.palette(['#140a02', '#4a2a04', '#a86a0c', '#f0b428', '#ffe890', '#ffffff']), INK = '#140a02', HOT = '#ffffff';
+    const MOVE = {
+      // one swing, three edges: they go out one behind the other like the fangs of three mouths
+      cerb1: { name: 'Triple Fang', tone: [300, 900], m: 1.1, wu: .42, act: .2, rec: .68, stam: 38, stag: 40, knock: 30, cd: 9, far: 105, wide: 46, gap: .1, ahead: 100 },
+      // the hound in the sword comes out: three necks from the blade, three mouths shut together
+      cerb2: { name: 'Hellhound', tone: [80, 70], m: 4.1, wu: .9, act: .2, rec: .9, stam: 56, stag: 145, knock: 260, cd: 21, far: 165, side: 96, back: 62, radius: 52, neck: 26, bite: .3, ahead: 130 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const oval = (g, X, Y, rx, ry, col) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 14 }, (_, i) => [round((X + cos(i * TAU / 14) * rx) / 2) * 2, round((Y + sin(i * TAU / 14) * ry) / 2) * 2]), col, null); };
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function gild(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 34 }, (_, i) => f(a + (b - a) * i / 33)), max(2, round(w)), HOT); };
+    const motes = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (ry * rnd(i + seed + 3) + v * d) + 90 * d * d, i % 3 ? '#ffe890' : '#ffffff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    // the hound itself is not gold: dark red fur, black muzzles, purple tongues, spiked collars, and black smoke edged in blue
+    const SMOKE = E.palette(['#6a8aff', '#2a3aa0', '#14163a', '#0a0a1a', '#060610', '#04040a']);
+    const FUR = '#8a1c22', DEEP = '#57101a', LIT = '#a82c2a', NIGHT = '#120a14', TONGUE = '#9a62d8', IVORY = '#f4ecd0';
+    function head(g, X, Y, z, d, open, tilt) {
+      if (z < .12) return;
+      const c = cos(tilt), sn = sin(tilt), P = (f, u) => [X + d * (f * c + u * sn) * z, Y + (f * sn - u * c) * z];
+      const sh = (pts, col, ed = NIGHT) => poly(g, pts.map(([f, u]) => P(f, u)), col, ed);
+      const o = min(1.5, max(0, open));
+      // the far ear, then the shaggy ruff
+      sh([[-6, 18], [-4, 44], [10, 16]], NIGHT, null);
+      sh([[-34, 6], [-44, 16], [-30, 14], [-36, 28], [-20, 20], [-20, 34], [-6, 22], [8, 20], [4, -6], [-4, -26], [-14, -18], [-18, -34], [-26, -20], [-40, -26], [-34, -10], [-46, -6]], FUR);
+      sh([[-22, 16], [-18, 46], [-4, 18]], NIGHT, null); sh([[-18, 20], [-16, 36], [-9, 19]], DEEP, null);
+      // the open mouth, then the lower jaw with its purple lip
+      sh([[2, 2], [44, 6 + 8 * o], [36, -12 - 18 * o], [4, -12]], '#1a0610', null);
+      sh([[-4, -8], [10, -12 - 4 * o], [34, -14 - 18 * o], [40, -12 - 20 * o], [34, -22 - 19 * o], [10, -22 - 8 * o], [-10, -18]], DEEP);
+      stroke(g, [P(2, -10), P(20, -12 - 9 * o), P(36, -13 - 19 * o)], 2, TONGUE);
+      // the tongue, lolling over the lower teeth
+      sh([[6, -9], [22, -7 - 6 * o], [38, -8 - 12 * o], [46, -18 - 18 * o], [42, -27 - 22 * o], [35, -23 - 20 * o], [34, -14 - 14 * o], [18, -15 - 8 * o]], TONGUE);
+      stroke(g, [P(14, -11 - 4 * o), P(32, -12 - 11 * o), P(40, -21 - 18 * o)], 2, '#7a44b8');
+      for (const [f, h] of [[16, 6], [24, 8], [33, 11]]) sh([[f - 3, -13 - 18 * o * (f / 40)], [f, -13 - 18 * o * (f / 40) + h + 2 * o], [f + 3, -13 - 18 * o * (f / 40)]], IVORY, null);
+      // skull and upper muzzle
+      sh([[-20, 8], [-10, 18], [6, 19], [16, 12], [30, 14 + 6 * o], [46, 15 + 9 * o], [50, 8 + 9 * o], [44, 4 + 8 * o], [20, 0], [6, -3], [-8, -6], [-22, -4]], FUR);
+      sh([[18, 9], [32, 14 + 6 * o], [46, 15 + 9 * o], [50, 8 + 9 * o], [44, 4 + 8 * o], [24, 2]], NIGHT, null);
+      sh([[45, 16 + 9 * o], [52, 13 + 9 * o], [50, 8 + 9 * o], [44, 10 + 9 * o]], '#b06a6a', null);
+      stroke(g, [P(4, -2), P(24, 1 + 2 * o), P(45, 4 + 8 * o)], 2, TONGUE);
+      for (const [f, h] of [[14, 7], [22, 10], [30, 6], [40, 12]]) sh([[f - 3, 1 + 7 * o * (f / 46)], [f, 1 + 7 * o * (f / 46) - h - 1.5 * o], [f + 3, 2 + 7 * o * (f / 46)]], IVORY, null);
+      sh([[-14, 6], [-2, 12], [6, 6], [-4, 2]], LIT, null); sh([[-20, -2], [-6, 0], [-12, -12]], DEEP, null);
+      // the eye under a black brow
+      sh([[-1, 13], [13, 14], [16, 9], [6, 7]], '#5a2a80', null); sh([[5, 12], [12, 12], [10, 9]], '#ffd23a', null); sh([[8, 12], [10, 12], [9, 9]], NIGHT, null);
+      stroke(g, [P(-3, 16), P(16, 12)], 3, NIGHT);
+      // the spiked collar
+      sh([[-30, 14], [-22, 16], [-10, -24], [-19, -27]], '#1a1a24');
+      for (const [f, u] of [[-28, 9], [-25, -1], [-22, -11], [-19, -20]]) sh([[f, u + 4], [f - 13, u - 2], [f + 1, u - 4]], '#dfe4ee');
+    }
+    // where the three mouths are: one straight ahead, one to either side and a little behind it
+    const mouths = (x, y, a, d) => [-1, 1, 0].map((k) => { const M = MOVE.cerb2, u = k ? max(30, d - M.back) : d; return [x + cos(a) * u - sin(a) * k * M.side, y + sin(a) * u + cos(a) * k * M.side, k]; });
+    MOVE.cerb1.tick = (p, mv, dt, W) => {
+      const M = MOVE.cerb1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far);
+      const hit = (W2, i) => { if (p.state === 'dead') return; const last = i === 2; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -12 && u < d + 26 + (e.r || 8) && off < M.wide * min(1, .5 + u / 110) + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill', stag: last ? 90 : mv.stag, knock: last ? 180 : mv.knock }, a); n++; } } if (n) { W2.freeze(last ? .1 : .04); W2.shake(last ? 8 : 4); } };
+      for (let i = 0; i < 3; i++) SWORDS.after(.06 + M.gap * i, (W2) => hit(W2, i));
+    };
+    MOVE.cerb1.see = (W, q, S) => {
+      const M = MOVE.cerb1;
+      if (S.near) for (let i = 0; i < 3; i++) W.later(.04 + M.gap * i, () => { W.noise(.18, .3, 3000 - i * 500); W.tone(700 - i * 110, .2, 'sawtooth', .07, -300); W.shake(3 + i * 2); });
+      return { ...S, k: 'cerb1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .9 };
+    };
+    MOVE.cerb2.tick = (p, mv, dt, W) => {
+      const M = MOVE.cerb2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, P = mouths(x, y, a, split(W, x, y, a, M.far));
+      SWORDS.after(M.bite, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const near = P.some(([X, Y]) => { if (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8)) return true; const dx = X - x, dy = Y - y, k = max(0, min(1, ((e.x - x) * dx + (e.y - y) * dy) / (dx * dx + dy * dy || 1))); return k > .05 && hypot(e.x - x - dx * k, e.y - y - dy * k) < M.neck + (e.r || 8); }); if (near && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } } if (n) { W2.freeze(.17); W2.shake(13); } });
+    };
+    MOVE.cerb2.see = (W, q, S) => {
+      const M = MOVE.cerb2;
+      if (S.near) { for (let i = 0; i < 3; i++) W.later(i * .06, () => W.tone(110 - i * 22, .6, 'sawtooth', .13, -34)); W.noise(.5, .3, 500); W.later(M.bite, () => { W.noise(.4, .5, 1500); W.tone(52, .7, 'sine', .34, -22); W.shake(12); }); }
+      return { ...S, k: 'cerb2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.3 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { cerberus: ['cerb1', 'cerb2'] },
+      casts: {
+        cerb1: [[0, {}], [.55, { r: [-5, -8], ang: -150, l: [5, -2], lean: -4, crouch: 4, wide: 11 }], [1, { r: [-7, -9], ang: -160, l: [7, -2], lean: -6, crouch: 6, wide: 12 }], [1.3, { r: [15, -1], ang: 5, l: [-7, 2], lean: 11, crouch: 7, wide: 15 }], [1.6, { r: [10, 6], ang: 70, l: [-7, 2], lean: 9, crouch: 8, wide: 15 }], [2.4, { r: [9, 6], ang: 75, l: [-6, 2], lean: 7, crouch: 7, wide: 14 }], [3, {}]],
+        // the saber drawn back by the hip and driven out ahead, point first
+        cerb2: [[0, {}], [.6, { r: [-8, 2], ang: 0, l: [7, -4], lean: -6, crouch: 9, wide: 15 }], [1, { r: [-11, 2], ang: 0, l: [9, -5], lean: -8, crouch: 11, wide: 16 }], [1.2, { r: [16, -3], ang: -4, l: [-9, 0], lean: 14, crouch: 9, wide: 18 }], [2.6, { r: [15, -3], ang: -8, l: [-8, 0], lean: 12, crouch: 8, wide: 17 }], [3, {}]],
+      },
+      draw: {
+        cerb1charge: {
+          dim: (e) => .5 * ramp(e.t, 0, MOVE.cerb1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.cerb1.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 14;
+            if (E.field(e.cam, x - 90, y - 70, x + 90, y + 50, now / 1000)) { for (let i = 0; i < 3; i++) gild(curve([x - c * (6 + i * 9), y - 18 + i * 6], [x - c * (38 + i * 6), y - 4 + i * 4], [x - c * (16 + i * 9), y + 24 - i * 2]), (k) => 6 * sin(PI * k) * ramp(u, i * .2, i * .2 + .5), 36); E.paint(g, GOLD); }
+            if (u > .7) SWORDS.pix.star(g, x - c * 8, y - 14, 5 + 10 * ramp(u, .7, 1), '#ffffff', .3, INK);
+          },
+        },
+        cerb2charge: {
+          dim: (e) => .65 * ramp(e.t, 0, MOVE.cerb2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.cerb2.wu), c = cos(q.face), x = q.x - c * 14, y = q.y - HIP + 4;
+            const tips = [0, 1, 2].map((i) => { const a = -PI / 2 + (i - 1) * .9; return [x + cos(a) * 62 * u + sin(e.t * 9 + i) * 6, y + sin(a) * 62 * u]; });
+            if (E.field(e.cam, x - 110, y - 120, x + 110, y + 60, now / 1000)) { tips.forEach(([X, Y], i) => gild(curve([x, y], [x + (X - x) * .2 + sin(e.t * 7 + i * 2) * 18, y + (Y - y) * .6], [X, Y]), (k) => (3 + 13 * k) * u, 34)); E.blob(x, y, 10 + 24 * u, 8 + 18 * u, .55 + .4 * u, 1.3); E.paint(g, SMOKE); }
+            if (u > .45) for (const [X, Y] of tips) for (const k of [-6, 6]) { poly(g, [[X + k - 4, Y - 3], [X + k + 4, Y - 1], [X + k - 1, Y + 3]], '#ffd23a', '#120a14'); }
+          },
+        },
+        // the three edges, one behind another
+        cerb1: {
+          dim: (e) => .55 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .55, .9)),
+          over(g, e, now) {
+            const M = MOVE.cerb1, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, x = e.x, y = e.y - HIP + 6, reach = e.d;
+            const at = (f, v) => [x + c * f + s * side * v, y + s * f - c * side * v];
+            if (e.t >= .26 && e.t < .33) { g.globalAlpha = .82; E.burst(g, ...at(reach, 0), INK, '#f0b428', e.cam[0], e.cam[1], 221); g.globalAlpha = 1; }
+            const cuts = [0, 1, 2].map((i) => { const d = e.t - M.gap * i; if (d < 0) return null; const die = ramp(d, .24, .6); if (die >= 1) return null; const go = out(ramp(d, 0, .16)), u = 24 + (reach - 6 - i * 14) * go, v = (i - 1) * 24, H = (48 + i * 9) * (.5 + .5 * go); return { f: curve(at(u - 34, v + H), at(u + 46, v), at(u - 34, v - H)), tail: curve(at(14, v * .2), at(u * .5, v), at(u + 4, v)), die, d, i, tip: at(u + 4, v) }; }).filter(Boolean);
+            if (cuts.length && E.field(e.cam, x - 210, y - 200, x + 210, y + 200, now / 1000)) { for (const q of cuts) { gild(q.f, (k) => (1 + 12 * sin(PI * k)) * (1 - q.die), 56); gild(q.tail, (k) => (1 + 4 * k) * (1 - q.die) * (k < q.die * 2 ? 0 : 1), 30); } E.paint(g, GOLD); }
+            for (const q of cuts) { line(g, q.f, .05, .95, (3 + q.i) * (1 - q.die)); motes(g, ...q.tip, q.d - .05, 30, 900 + q.i * 50, 20, 40); }
+          },
+        },
+        // three necks out of the blade in a coil of black smoke, and three mouths that shut together
+        cerb2: {
+          dim: (e) => .65 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .9, 1.3)),
+          over(g, e, now) {
+            const M = MOVE.cerb2, T = now / 1000, c = cos(e.a), side = c < -.01 ? -1 : 1, x0 = e.x + c * 16, y0 = e.y - HIP + 4 + sin(e.a) * 16, die = ramp(e.t, .76, 1.25); if (die >= 1) return;
+            const go = out(ramp(e.t, 0, M.bite * .85)), snap = ramp(e.t, M.bite - .06, M.bite), open = 1.35 - 1.2 * snap + .9 * ramp(e.t, M.bite + .2, M.bite + .4);
+            const P = mouths(e.x, e.y, e.a, e.d).map(([X, Y, k]) => { const bob = sin(e.t * 16 + k * 2) * 5 * (1 - snap), hx = x0 + (X - x0) * go - side * 14, hy = y0 + (Y - HIP - y0) * go + bob; return { hx, hy, k }; }).sort((a, b) => a.hy - b.hy);
+            const necks = P.map(({ hx, hy, k }) => curve([x0, y0], [(x0 + hx) / 2, (y0 + hy) / 2 - 24 - k * 10], [hx - side * 24, hy + 4]));
+            const d = e.t - M.bite, thin = 1 - die;
+            if (e.t < .07) { g.globalAlpha = .82; E.burst(g, x0, y0, '#04040a', '#8a1c22', e.cam[0], e.cam[1], 223); g.globalAlpha = 1; }
+            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, e.x + c * e.d, e.y - HIP + sin(e.a) * e.d, '#04040a', '#9ab4ff', e.cam[0], e.cam[1], 225); g.globalAlpha = 1; }
+            // the smoke: round the necks, and curling off the whole beast
+            if (E.field(e.cam, x0 - 290, y0 - 270, x0 + 290, y0 + 270, T)) {
+              for (const f of necks) gild(f, (k) => (9 + 17 * k) * (1 + .25 * sin(k * 17 - e.t * 14)), 60, 1 - die * .7);
+              P.forEach(({ hx, hy, k }) => { for (let j = 0; j < 2; j++) { const a0 = k * 2 + j * 2.6 - e.t * 3, f = curve([hx - side * 30, hy], [hx - side * 30 + cos(a0) * 66, hy + sin(a0) * 58], [hx - side * 30 + cos(a0 + 1.1) * 74, hy + sin(a0 + 1.1) * 64]); gild(f, (q) => (1 + 9 * (1 - q)) * go, 30, thin); } });
+              E.blob(x0, y0, 24 * thin + 3, 20 * thin + 3, .9, 1.2 * thin);
+              E.paint(g, SMOKE);
+            }
+            // the necks in dark red fur, shaggy along the top
+            if (die < .6) for (const f of necks) {
+              for (let i = 0; i <= 26; i++) { const k = i / 26, [X, Y] = f(k), r = (5 + 12 * k) * go * (1 - die); oval(g, X, Y, r, r, FUR); }
+              for (let i = 3; i < 26; i += 3) { const k = i / 26, [X, Y] = f(k), r = (5 + 12 * k) * go * (1 - die); poly(g, [[X - 6, Y - r + 4], [X - side * 9, Y - r - 8], [X + 6, Y - r + 3]], FUR, '#120a14'); poly(g, [[X - 5, Y + 2], [X + side * 3, Y + r * .8], [X + 4, Y]], DEEP, null); }
+            }
+            for (const { hx, hy, k } of P) {
+              const tilt = max(-.7, min(.7, atan2(sin(e.a) + cos(e.a) * k * .35, abs(c - sin(e.a) * k * .35)))), z = (.5 + .75 * go + (d >= 0 ? .14 * (1 - ramp(d, 0, .2)) : 0)) * (1 - die * .7) * (k ? .94 : 1.12);
+              if (die < .7) head(g, hx, hy, z, side, open, tilt);
+              if (d >= 0) { if (d < .24) SWORDS.pix.star(g, hx + side * 46, hy, 26 * (1 - d * 4), '#ffffff', .3, '#120a14'); motes(g, hx + side * 20, hy, d, 40, 940 + (k + 1) * 60, 40, 30); }
+            }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
