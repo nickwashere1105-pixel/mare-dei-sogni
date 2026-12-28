@@ -1472,6 +1472,29 @@
   };
   // where the point of the spear goes off: in the first one in its way, or at the end of the thrust
   const strikes = (W, x, y, a, M) => { const F = first(W, x, y, a, M.far, M.half); return F.foe ? min(M.far, max(40, F.d + 24)) : F.d; };
+  // ---------- Fukaboshi's golden trident ----------
+  // Maelstrom: the trident spun overhead drags a whirlpool up all round him
+  const FUKA = {
+    maelstrom: {
+      name: 'Maelstrom', m: 3.0, wu: .44, act: .4, rec: .42, stam: 38, stag: 120, knock: 90, cd: 11, wide: 130, tone: [200, 700],
+      tick(p, mv, dt, W) {
+        const M = FUKA.maelstrom; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), R = whirlReach(u); let n = 0; if (u >= 1) mv.done = 1;
+        // the water takes each one as it opens out to them
+        for (const e of W.targets()) { if (mv.hit.has(e) || hypot(e.x - p.x, (e.y - p.y) / .6) > R + (e.r || 8) || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.06); W.shake(7); }
+      },
+      see(W, q, S) {
+        const M = FUKA.maelstrom;
+        loud(W, S.near, () => { W.noise(.8, .46, 900); W.noise(.4, .2, 2600); W.later(.12, () => W.noise(.6, .3, 600)); W.tone(75, .7, 'sawtooth', .14, -28); W.tone(420, .5, 'sine', .1, -250); });
+        return { k: 'maelstrom', ...S, t: 0, dur: M.act + .55 };
+      },
+    },
+  };
+  // how far out the whirlpool has opened, u of the way through
+  const whirlReach = (u) => 34 + 96 * (1 - (1 - u) * (1 - u));
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1495,6 +1518,9 @@
   CASTS.blastwheel.bare = true;
   CASTS.pointblank = [[0, {}], [.5, JAB(-6, 0, -9, -4)], [1, JAB(-10, 0, -12, -7)], [1.25, JAB(18, 0, 10, 14)], [1.7, JAB(12, 0, 4, 2)], [2.5, JAB(9, 5, -2, -3)], [3, {}]];
   CASTS.pointblank.bare = true;
+  // raised over his head and spun twice round
+  CASTS.maelstrom = [[0, {}], [.6, JAB(0, -90, 4, -3)], [1, JAB(0, -90, 5, -4)], [1.2, JAB(2, 0, 6, -2)], [1.4, JAB(0, 90, 5, 0)], [1.6, JAB(-2, 180, 5, -2)], [1.8, JAB(0, 270, 6, -3)], [2.05, JAB(10, 360, 7, 8)], [2.5, JAB(9, 370, 6, 7)], [3, {}]];
+  CASTS.maelstrom.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1736,5 +1762,36 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG }, casts: CASTS, draw: DRAW });
+  const DEEP = ENERGY.palette(['#061c3a', '#0c4274', '#1478b4', '#34b4dc', '#a0ecf4', '#ffffff']);
+  // three arms of water wound round an inner ring, turning, opening out as they go and thinning away
+  function whirl(g, e, cam) {
+    const M = FUKA.maelstrom, cx = e.x, cy = e.y - 4, u = ramp(e.t, 0, M.act), R = whirlReach(u), after = ramp(e.t, M.act, e.dur), fade = 1 - ramp(e.t, M.act + .15, e.dur), spin = e.t * 11, wide = 1 + .1 * out(after);
+    if (fade <= .03 || !field(cam, cx - 180, cy - 130, cx + 180, cy + 130, e.t)) return;
+    for (let arm = 0; arm < 3; arm++) for (let i = 0; i <= 90; i++) {
+      const d = i / 90, a = arm / 3 * TAU + d * 3.6 - spin, r = (30 + (R - 30) * d) * wide, w = (15 - 10 * d) * fade * min(1, e.t / .08 + .3);
+      if (w > 1.5) blob(cx + cos(a) * r, cy + sin(a) * r * .55, w, w * .8, (1.1 - .55 * d) * (.55 + .45 * fade), .8);
+    }
+    for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = 58 * min(1, R / 60) * wide, w = (6 + 2.5 * sin(a * 3 + spin * 2)) * fade; if (w > 1.5) blob(cx + cos(a) * r, cy + sin(a) * r * .55, w * 1.3, w, .85 * (.55 + .45 * fade), .8); }
+    paint(g, DEEP);
+    // spray thrown off the rim
+    g.fillStyle = '#c8f4fa'; for (let i = 0; i < 22; i++) { const v = (e.t * 2.2 + rnd(9100 + i)) % 1, a = rnd(9200 + i) * TAU - spin * .5, r = (R * .75 + 40 * v) * wide, x = cx + cos(a) * r, y = cy + sin(a) * r * .55 - 26 * sin(v * PI); if (v < fade && e.t > .1) g.fillRect(2 * floor(x / 2), 2 * floor(y / 2), v < .5 ? 4 : 2, v < .5 ? 4 : 2); }
+  }
+  DRAW.maelstromcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, FUKA.maelstrom.wu); if (!casting(q, 'maelstrom') || u < .2) return;
+      // water is drawn in to his feet
+      const x = q.x, y = q.y - 4;
+      if (field(camOf(g), x - 80, y - 60, x + 80, y + 60, e.t)) { for (let arm = 0; arm < 3; arm++) for (let i = 0; i <= 30; i++) { const d = i / 30, a = arm / 3 * TAU + d * 3 - e.t * 14, r = 18 + 44 * d * (1.3 - .5 * u), w = (2 + 5 * (1 - d)) * u; if (w > 1.5) blob(x + cos(a) * r, y + sin(a) * r * .55, w, w * .8, .5 + .5 * (1 - d), .7); } paint(g, DEEP); }
+    },
+  };
+  DRAW.maelstrom = {
+    ground(g, e) { whirl(g, e, camOf(g)); },
+    over(g, e) {
+      // the near half of the water passes in front of anyone standing in it, never over him
+      around(g, e.q, e.cam, () => { g.beginPath(); g.rect(e.cam[0] - 40, e.y - 2, 1400, 900); g.clip(); whirl(g, e, e.cam); });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA }, casts: CASTS, draw: DRAW });
 })();
