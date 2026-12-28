@@ -27,17 +27,19 @@ async function main() {
   const under = 9000 - s.hp[0], far = 9000 - s.hp[1];
   check(`the club crushes who is under it (${under}) and the shock reaches farther, weaker (${far})`, under > 0 && far > 0 && far < under * .8 && s.hp[2] < 9000, JSON.stringify(s));
   check('not past the shock; a long cooldown; it ends by itself', s.hp[3] === 9000 && s.wcd.hass2 > 18 && !s.clip, JSON.stringify(s));
-  // Takeru: Narikabura flies through everyone in its line, and not past its range
+  // Takeru: Raimei Hakke charges into the first one in the way and strikes that one alone
   await ev(() => window.GAME.DEV.clear()); await T.hold('takeru'); await run(1500);
-  s = await state(); check('Takeru is in the hand', s.w === 'takeru' && s.skill === 'Narikabura', JSON.stringify(s));
-  await T.foes([['marine', 90, 0], ['marine', 220, 8], ['marine', 140, 110], ['marine', 440, 0]]); await ready(); const z0 = (await state()).x;
-  await T.key('KeyF', 50); await run(400); s = await state(); check('Narikabura waits for its wind-up', s.hp.every((v) => v === 9000) && s.clip === 'cast:take1', JSON.stringify(s));
-  await run(1700); s = await state();
-  check(`the arrow goes through both in line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), the pirate stays`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && Math.abs(s.x - z0) < 30 && s.wcd.take1 > 6 && !s.clip, JSON.stringify(s));
-  // White Snake Dash
-  await T.foes([['marine', 70, 0], ['marine', 160, 14], ['marine', -90, 0], ['marine', 380, 0]]); await ready(); const d0 = (await state()).x;
-  await T.key('KeyY', 50); await run(590); check('the pirate is gone while dashing', await ev(() => ARMS.gone(window.__game.player))); await run(1600); s = await state();
-  check(`the dash carries across (${(s.x - d0).toFixed(0)}) and strikes those passed, once`, s.x - d0 > 140 && s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] < 1500 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.take2 > 14 && !s.clip, JSON.stringify(s));
+  s = await state(); check('Takeru is in the hand', s.w === 'takeru' && s.skill === 'Raimei Hakke', JSON.stringify(s));
+  await T.foes([['brute', 110, 0], ['marine', 190, 0], ['marine', 100, 110]]); await ready(); const z0 = (await state()).x;
+  await T.key('KeyF', 50); await run(350); s = await state(); check('Raimei Hakke waits for its wind-up', s.hp.every((v) => v === 9000) && s.clip === 'cast:take1', JSON.stringify(s));
+  await run(2200); s = await state();
+  check(`one heavy blow on the first only (${9000 - s.hp[0]}), the charge stops there (${(s.x - z0).toFixed(0)})`, 9000 - s.hp[0] > 600 && s.hp[1] === 9000 && s.hp[2] === 9000 && s.x - z0 > 50 && s.x - z0 < 140 && s.wcd.take1 > 8 && !s.clip, JSON.stringify(s));
+  await T.foes([['marine', -200, 0]]); await ready(); await T.key('KeyF', 50); await run(1700); check('a miss leaves the pirate open for longer', (await state()).clip === 'cast:take1'); await run(900); check('and then it ends', !(await state()).clip);
+  // Shinsoku Hakujaku: everyone round the front and along the lane, once; nobody behind or past it
+  await T.foes([['marine', 70, 0], ['marine', 40, 80], ['marine', 225, 0], ['marine', -100, 0], ['marine', 380, 0]]); await ready();
+  await T.key('KeyY', 50); await run(500); s = await state(); check('the serpent waits for the wind-up', s.hp.every((v) => v === 9000) && s.clip === 'cast:take2', JSON.stringify(s));
+  await run(2600); s = await state();
+  check(`it takes the three in front (${s.hp.slice(0, 3).map((v) => 9000 - v)}), not behind, not past`, s.hp.slice(0, 3).every((v) => v < 9000 && 9000 - v < 1500) && s.hp[3] === 9000 && s.hp[4] === 9000 && s.wcd.take2 > 15 && !s.clip, JSON.stringify(s));
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));

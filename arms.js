@@ -19,8 +19,6 @@
   // Nick's rule: one effect is ONE body. Every part of it is a shape in a list, and the list is painted layer by layer
   // (one black line round the whole of it, then deep blue, blue, ice, white), so the parts melt into each other.
   const H = { ink: '#050e22', deep: '#1a43a8', hot: '#3296ff', ice: '#9fdcff', white: '#ffffff', stone: '#8a7a6a', dust: '#c8b89a' };
-  // Takeru's light: cold white and pale sea green
-  const F = { ink: '#0b1f2a', deep: '#2f7f92', hot: '#72d0d4', ice: '#d4fbf6', white: '#ffffff' };
   // shapes(k) = the polygons of the body, k of their full thickness
   function body(g, shapes, P = H) {
     for (const Q of shapes(1)) poly(g, Q, P.ink, P.ink);
@@ -130,43 +128,62 @@
   };
 
   // ================= Yamato's club =================
-  // how far something flies before a wall takes it
-  const open = (W, x, y, a, far) => { let d = 0; while (d < far && W.clear(x, y, x + cos(a) * (d + 8), y + sin(a) * (d + 8))) d += 8; return min(far, d); };
+  // who Raimei Hakke runs into first: the nearest one standing in its lane, and how far the charge goes before it gets there
+  function first(W, x, y, a, far, half) {
+    const c = cos(a), s = sin(a), d = reach(W, x, y, a, far); let foe = null, at = d;
+    for (const e of W.targets()) { const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (along < -6 || off > half + (e.r || 8) || along > d + 34) continue; const stop = max(0, along - 24); if (!foe || stop < at) { foe = e; at = min(d, stop); } }
+    return { foe, d: at };
+  }
+  // the ground the sweep of the White Snake covers: all round the front, and the lane it rushes out along
+  const swept = (S, e, M) => { const dx = e.x - S.x, dy = e.y - S.y, d = hypot(dx, dy), turn = abs(atan2(sin(atan2(dy, dx) - S.a), cos(atan2(dy, dx) - S.a))); return d < M.wide + (e.r || 8) && turn < M.arc; };
+  const lane = (S, e, M) => { const c = cos(S.a), s = sin(S.a), along = (e.x - S.x) * c + (e.y - S.y) * s; return along > 0 && along < M.far + (e.r || 8) && abs((e.y - S.y) * c - (e.x - S.x) * s) < M.half + (e.r || 8); };
   const TAKE = {
-    // Narikabura: the club swung through the air, and what it pushes flies on like a whistling arrow, through everyone
+    // Raimei Hakke: a charge, and one blow of the whole club into the first one in the way
     take1: {
-      name: 'Narikabura', m: 3, wu: .6, act: .1, rec: .55, stam: 30, stag: 80, knock: 210, cd: 9, speed: 540, half: 24, range: 300, tone: [220, 700],
-      tick(p, mv, dt, W) { if (p.t >= mv.wu && !mv.loosed) { mv.loosed = 1; SWORDS.fly(p, mv); } },
+      name: 'Raimei Hakke', m: 4.8, wu: .55, act: .18, rec: .85, miss: .45, stam: 46, stag: 170, knock: 340, cd: 13, dash: 170, half: 22, tone: [70, 420],
+      tick(p, mv, dt, W) {
+        const M = TAKE.take1; if (p.t < mv.wu) return;
+        if (!mv.go) { const F = first(W, p.x, p.y, p.face, M.dash, M.half); mv.go = { x: p.x, y: p.y, a: p.face, d: F.d, foe: F.foe, t: 0 }; }
+        const G = mv.go; if (G.t >= 1) return;
+        G.t = min(1, G.t + dt / mv.act); const k = G.t * G.t; p.x = G.x + cos(G.a) * G.d * k; p.y = G.y + sin(G.a) * G.d * k;
+        if (G.t < 1) return;
+        const e = G.foe;
+        if (e && W.targets().includes(e) && close(e, p.x + cos(G.a) * 24, p.y + sin(G.a) * 24, 30)) { W.damage(e, { ...mv, type: 'skill' }, G.a); W.freeze(.22); W.shake(16); }
+        else mv.rec += M.miss; // swung at nothing: open for longer
+      },
       see(W, q, S) {
-        const M = TAKE.take1, x = q.x + cos(S.a) * 16, y = q.y + sin(S.a) * 12, d = open(W, x, y, S.a, M.range);
-        loud(W, S.near, () => { W.noise(.18, .3, 2600); W.tone(1900, .5, 'sine', .14, -900); W.tone(120, .35, 'sawtooth', .18, -70); W.shake(9); });
-        return { k: 'take1', ...S, x, y, d, t: 0, dur: d / M.speed + .22 };
+        const M = TAKE.take1, x = q.x, y = q.y, F = first(W, x, y, S.a, M.dash, M.half), hit = !!F.foe;
+        loud(W, S.near, () => { W.noise(.2, .22, 1400); W.tone(150, .2, 'sawtooth', .12, 260); W.later(M.act, () => { if (!hit) { W.noise(.25, .25, 900); return; } W.noise(.7, .42, 700); W.noise(.35, .3, 4800); W.tone(42, 1, 'sawtooth', .28, -20); W.tone(1300, .18, 'square', .1, -900); W.shake(20); W.later(.1, () => W.shake(10)); }); });
+        return { k: 'take1', ...S, x, y, d: F.d, hit, t: 0, dur: M.act + .8 };
       },
     },
-    // Shinsoku Hakujaku: a winding white streak, faster than the eye, that ends behind everyone it passed
+    // Shinsoku Hakujaku: one level sweep of the club, and a white serpent rushes out of it
     take2: {
-      name: 'White Snake Dash', m: 3.8, wu: .5, act: .24, rec: .7, stam: 48, stag: 110, knock: 200, cd: 18, dash: 200, half: 40, sway: 26, tone: [300, 800],
+      name: 'Shinsoku Hakujaku', m: 4, wu: .6, act: .28, rec: 1, stam: 60, stag: 140, knock: 300, cd: 22, wide: 125, arc: 1.9, far: 255, half: 34, tone: [200, 700],
       tick(p, mv, dt, W) {
-        const M = TAKE.take2; if (p.t < mv.wu) return;
-        if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0, hit: new Set() };
-        const G = mv.go; if (G.t >= 1) return;
-        G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12);
-        const c = cos(G.a), s = sin(G.a);
-        for (const e of W.targets()) { if (G.hit.has(e)) continue; const along = max(0, min(G.d * G.t, (e.x - G.x) * c + (e.y - G.y) * s)); if (!close(e, G.x + c * along, G.y + s * along, M.half)) continue; G.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, G.a); W.freeze(.06); W.shake(6); }
+        const M = TAKE.take2;
+        if (p.t < mv.wu + mv.act * .6 || mv.loosed) return; mv.loosed = 1;
+        const S = { x: p.x, y: p.y, a: p.face }, hit = new Set();
+        const strike = (V, inside) => { let n = 0; for (const e of V.targets()) { if (hit.has(e) || !inside(S, e, M)) continue; hit.add(e); const boss = e.def && (e.def.boss || e.def.chief); V.damage(e, { ...mv, type: 'skill', ...(boss ? {} : { st: { slow: .5, time: 2 } }) }, atan2(e.y - S.y, e.x - S.x)); n++; } if (n) { V.freeze(.14); V.shake(12); } };
+        strike(W, swept);
+        SWORDS.after(.14, (V) => { if (p.state !== 'dead') strike(V, lane); });
       },
       see(W, q, S) {
-        const M = TAKE.take2, gone = max(0, min(1, (q.t - M.wu) / M.act)); let { x, y } = S; if (gone > 0) { x -= cos(S.a) * M.dash * gone; y -= sin(S.a) * M.dash * gone; }
-        const d = q === W.player ? reach(W, q.x, q.y, S.a, M.dash) : M.dash;
-        loud(W, S.near, () => { W.noise(.3, .24, 6400); W.tone(700, .28, 'sine', .14, 900); W.later(M.act, () => { W.noise(.35, .3, 1800); W.tone(90, .5, 'sawtooth', .18, -50); W.shake(11); }); });
-        return { k: 'take2', ...S, x, y, d, t: 0, dur: M.act + .55 };
+        const M = TAKE.take2, at = { x: q.x, y: q.y, a: S.a }, foes = W.targets().filter((e) => swept(at, e, M) || lane(at, e, M));
+        loud(W, S.near, () => { W.noise(.5, .3, 2400); W.tone(320, .5, 'sawtooth', .14, 500); W.later(M.act * .6, () => { W.noise(.8, .4, 800); W.tone(48, .9, 'sawtooth', .24, -22); W.shake(15); }); W.later(M.act + .3, () => { W.noise(.45, .22, 6800); W.tone(2100, .3, 'sine', .07, -900); }); });
+        return { k: 'take2', ...S, x: q.x, y: q.y, foes, t: 0, dur: 1.5 };
       },
     },
   };
 
   // the pirate is not there while running: only the trail of it
-  const DASH = { 'cast:hass1': HASS.hass1, 'cast:take2': TAKE.take2 };
+  const DASH = { 'cast:hass1': HASS.hass1 };
   const gone = (p) => { const M = p.state === 'attack' && p.move && DASH[p.move.clip]; return !!M && p.t >= M.wu && p.t < M.wu + M.act; };
-  window.ARMS = { gone };
+  // the pictures left behind by the charge of Raimei Hakke, and the black coating on Takeru while its moves run
+  const rush = (p) => !!(p.state === 'attack' && p.move && p.move.clip === 'cast:take1' && p.t >= p.move.wu && p.t < p.move.wu + p.move.act);
+  WEAR.LOOKS.takeru_haki = { ...WEAR.LOOKS.takeru, id: 'takeru_haki', blade: '#17141f', hi: '#a8dcff', lo: '#07060a', stud: '#57546e' };
+  function dress(p, s) { if (!s.wear || p.state !== 'attack' || !p.move || !/^cast:take/.test(p.move.clip) || p.t < .1 || p.t > p.move.wu + p.move.act + p.move.rec * .6) return; s.wear = s.wear.map((id) => (id === 'takeru' ? 'takeru_haki' : id)); }
+  window.ARMS = { gone, rush, dress };
 
   // the body: r / l = hands, ang = the club (0 forward, -90 up, 180 behind). Times: 0-1 wind-up, 1-2 the blow, 2-3 after
   const LOW = { r: [9, 7], ang: 28, l: [-8, 6], lean: 9, crouch: 10, wide: 13 }, IN = { r: [12, 9], ang: 46, l: [9, 8], lean: 11, crouch: 9, wide: 12 };
@@ -177,56 +194,150 @@
     hass2: [[0, {}], [.3, { r: [6, 0], ang: -40, l: [5, 2], lean: 1, crouch: 5, wide: 9 }], [.66, { r: [0, -10], ang: -125, l: [2, -9], lean: -5, crouch: 1, wide: 10 }], [1, { r: [-5, -11], ang: -188, l: [-2, -10], lean: -10, crouch: 2, wide: 10 }], [1.35, IN], [2.6, IN], [2.72, { r: [9, 8], ang: 44, l: [7, 8], lean: -4, crouch: 8, wide: 13 }], [2.86, { r: [7, -4], ang: -52, l: [5, -2], lean: -7, crouch: 2, wide: 10 }], [3, {}]],
   };
 
-  // Narikabura: a flick of the whole club from over the shoulder through to the front
-  CASTS.take1 = [[0, {}], [.45, { r: [-6, -4], ang: 214, l: [6, 2], lean: -3, crouch: 4, wide: 10 }], [1, { r: [-9, -5], ang: 224, l: [8, 1], lean: -5, crouch: 6, wide: 12 }], [1.6, { r: [13, 1], ang: -4, l: [-7, 5], lean: 9, crouch: 8, wide: 13 }], [2.55, { r: [9, 8], ang: 34, l: [-8, 6], lean: 8, crouch: 7, wide: 12 }], [3, {}]];
-  // the dash: coiled low, gone, and standing at the far end with the club swung out
-  CASTS.take2 = [[0, {}], [.5, { r: [-9, 6], ang: 170, l: [6, 6], lean: 9, crouch: 11, wide: 13 }], [1, { r: [-11, 6], ang: 176, l: [8, 6], lean: 13, crouch: 12, wide: 14 }], [2, { r: [12, 2], ang: -10, l: [-8, 5], lean: 10, crouch: 8, wide: 13 }], [2.7, { r: [10, -4], ang: -48, l: [-7, 5], lean: 5, crouch: 6, wide: 12 }], [3, {}]];
+  // Raimei Hakke: the club drawn back low behind, carried up as the charge goes, brought down across in front
+  CASTS.take1 = [[0, {}], [.6, { r: [-9, 5], ang: 152, l: [-4, 6], lean: 3, crouch: 9, wide: 13 }], [1, { r: [-11, 5], ang: 148, l: [-6, 6], lean: 5, crouch: 11, wide: 14 }], [1.6, { r: [-6, -9], ang: -122, l: [-3, -8], lean: 6, crouch: 5, wide: 13 }], [2, { r: [13, 6], ang: 32, l: [10, 5], lean: 13, crouch: 10, wide: 15 }], [2.6, { r: [12, 8], ang: 42, l: [9, 7], lean: 11, crouch: 9, wide: 14 }], [3, {}]];
+  // Shinsoku Hakujaku: wound right back, then one level sweep from behind to the front
+  CASTS.take2 = [[0, {}], [.55, { r: [-9, 2], ang: 190, l: [-4, 3], lean: -2, crouch: 7, wide: 13 }], [1, { r: [-11, 2], ang: 198, l: [-6, 3], lean: -4, crouch: 9, wide: 14 }], [1.5, { r: [3, 7], ang: 90, l: [1, 6], lean: 6, crouch: 9, wide: 14 }], [2, { r: [13, 0], ang: -4, l: [9, 1], lean: 11, crouch: 8, wide: 14 }], [2.55, { r: [6, -3], ang: -55, l: [3, -2], lean: 6, crouch: 6, wide: 13 }], [3, {}]];
 
-  // the frost that gathers round the head of the club while it is drawn back
-  function frost(g, e, M, ang, now) {
-    const q = e.q, u = ramp(e.t, 0, M.wu), c = cos(q.face) < -.2 ? -1 : 1, a = ang * PI / 180, x = q.x + c * (-9 + cos(a) * 24), y = q.y - HIP - 4 + sin(a) * 24, f = floor(now / 60);
-    g.save(); g.globalAlpha *= .35; body(g, (k) => aura(q.x, q.y, u, e.t, 34, k), F); g.restore();
-    if (u > .25) body(g, (k) => [ball(x, y, 11 * u * k, 3000 + f, .85, 16), ...[0, 1, 2, 3].map((i) => plume(x, y, cos(i * TAU / 4 + e.t * 7), sin(i * TAU / 4 + e.t * 7), (10 + 12 * u) * u, 3.5 * u * k, e.t, i))], F);
+  // ---------- Conqueror's Haki: black lightning with a crimson skin ----------
+  const K = { ink: '#a01234', deep: '#0c0308', hot: '#16050a', ice: '#4a0c1a', white: '#eaf7ff' };
+  const SNAKE = { ink: '#153452', deep: '#62a8d8', hot: '#a8dcf6', ice: '#e4f7ff', white: '#ffffff' };
+  const RED = '#c0183c', BLACK = '#0c0308';
+  function zap(g, pts, w = 3, heart = false) { stroke(g, pts, w + 3, '#640a1c'); stroke(g, pts, w + 1, BLACK); if (heart) stroke(g, pts.slice(0, 1 + floor(pts.length * .6)), 2, RED); }
+  const jag = (x0, y0, x1, y1, seed, amp = 9, n = 6) => { const L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L; return Array.from({ length: n + 1 }, (_, i) => { const k = (i && i < n ? rnd(seed + i) - .5 : 0) * amp * 2; return [x0 + (x1 - x0) * i / n + nx * k, y0 + (y1 - y0) * i / n + ny * k]; }); };
+  const dot = (g, x, y, z, col) => poly(g, [[x - z, y], [x, y - z], [x + z, y], [x, y + z]], col, null);
+  // where the hand and the head of the club are at this very moment, from the keys of the cast
+  function club(q, keys) {
+    const mv = q.move, T = q.t < mv.wu ? q.t / mv.wu : q.t < mv.wu + mv.act ? 1 + (q.t - mv.wu) / mv.act : min(3, 2 + (q.t - mv.wu - mv.act) / mv.rec), i = max(1, keys.findIndex((k) => k[0] >= T)), [t0, A] = keys[i - 1], [t1, B] = keys[i], m = ramp(T, t0, t1), r0 = A.r || [4, 8], r1 = B.r || [4, 8], a0 = A.ang ?? 20, a1 = B.ang ?? 20;
+    const c = cos(q.face) < -.2 ? -1 : 1, an = (a0 + (a1 - a0) * m) * PI / 180, hx = q.x + c * (r0[0] + (r1[0] - r0[0]) * m), hy = q.y - HIP + r0[1] + (r1[1] - r0[1]) * m, dx = c * cos(an), dy = sin(an);
+    return { hx, hy, tx: hx + dx * 26, ty: hy + dy * 26, dx, dy, c };
+  }
+  const casting = (q, id) => q.state === 'attack' && q.move && q.move.clip === 'cast:' + id;
+  // the lightning that lives on the club: from the studs towards the hands, and now and then a spark past its outline
+  function haki(g, C, u, now) {
+    if (u <= .05) return; const f = floor(now / 65), { hx, hy, tx, ty, dx, dy } = C;
+    for (let i = 0; i < 3; i++) zap(g, jag(tx - dy * (rnd(3000 + i + f) - .5) * 9, ty + dx * (rnd(3000 + i + f) - .5) * 9, hx + dx * 6 * i, hy + dy * 6 * i, 3010 + i * 11 + f, 6 * u), i ? 1 : 3, i === 0);
+    const n = floor(1 + 3 * u); for (let i = 0; i < n; i++) { const at = .5 + .5 * rnd(3040 + i + f), px = hx + (tx - hx) * at, py = hy + (ty - hy) * at, an = rnd(3050 + i + f * 3) * TAU, R = (9 + 17 * rnd(3060 + i + f)) * u; zap(g, jag(px, py, px + cos(an) * R, py + sin(an) * R, 3070 + i + f * 7, 5, 4), 1); }
+  }
+  // cold motes thrown off the head of the club
+  const motes = (g, x, y, u, t, seed, n = 14, far = 26) => { for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * 2.2) % 1, a = rnd(seed + i + 20) * TAU, R = 6 + far * k; if (rnd(seed + i + 40) < u) dot(g, x + cos(a) * R, y + sin(a) * R * .8 - 5 * k, 3.4 * (1 - k) + .8, i % 3 ? '#d4f2ff' : '#ffffff'); } };
+  const crack = (g, x, y, a, l, w, seed) => poly(g, band(x, y, x + cos(a) * l, y + sin(a) * l * .5, (i) => w * (1 - i) + .4, seed, l * .22, 7, .2), H.ink, null);
+  // a ring of pressed air, lying as flat as asked
+  function hoop(g, x, y, rx, ry, w, col) { if (w < .8 || rx < 4) return; const pts = Array.from({ length: 33 }, (_, i) => [x + cos(i * TAU / 32) * rx, y + sin(i * TAU / 32) * ry]); stroke(g, pts, w + 3, '#2a5a80'); stroke(g, pts, w, col); }
+  const spark = (x, y, R, seed, n = 8) => Array.from({ length: n * 2 }, (_, i) => { const a = i * PI / n + rnd(seed) , r = i % 2 ? R * .28 : R * (.6 + .5 * rnd(seed + i)); return [x + cos(a) * r, y + sin(a) * r * .85]; });
+
+  // ---------- the White Serpent ----------
+  // the way it goes: round from behind the club, past the side nearest to us, out to the front, and straight on
+  function course(e) {
+    const g = cos(e.a) >= -.2 ? 1 : -1, P = [[2.9, 34], [2.6, 56], [1.55, 90], [.6, 100], [-.1, 128], [-.12, 185], [0, 250], [0, 280]].map(([an, r]) => [e.x + cos(e.a + g * an) * r, e.y + sin(e.a + g * an) * r * .66]);
+    return (u) => { const n = P.length - 3, k = min(n - .001, max(0, u * n)), i = floor(k), t = k - i; return [0, 1].map((d) => { const a = P[i][d], b = P[i + 1][d], c = P[i + 2][d], f = P[i + 3][d]; return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - f) * t * t + (3 * b - a - 3 * c + f) * t * t * t); }); };
+  }
+  // its head in profile, always the right way up. u forward, v down; k thins it for the layers of body()
+  function head(x, y, dx, dy, size, gape) {
+    const f = dx >= 0 ? 1 : -1, at = (u, v) => [x + (dx * u - dy * v * f) * size, y + (dy * u + dx * v * f) * size];
+    const upper = [[-12, -9], [0, -16], [11, -15], [25, -12], [39, -7], [45, -2], [40, 1], [26, 0], [12, 0], [6, 4], [-12, 9]], lower = [[4, 2], [16, 6 + gape * .5], [31, 8 + gape], [34, 12 + gape], [21, 13 + gape], [6, 13], [-10, 9]], crest = [[4, -12], [-8, -21], [-30, -25], [-14, -14], [-33, -9], [-12, -6], [-26, 4], [-6, 2]];
+    return { at, shapes: (k) => [crest, lower, upper].map((Q, j) => { const [mu, mv] = [[-12, -10], [16, 9 + gape * .5], [12, -5]][j], z = .35 + .65 * k; return Q.map(([u, v]) => at(mu + (u - mu) * z, mv + (v - mv) * z)); }) };
   }
 
+  const F_LIGHT = { ink: '#1a4a7a', deep: '#4aa8ee', hot: '#a8dcff', ice: '#e8f8ff', white: '#ffffff' };
+  // how far along its course the head and the tail of the serpent are
+  const serpent = (t) => { const M = TAKE.take2; return { head: t < M.act ? .68 * ramp(t, 0, M.act) ** 1.4 : .68 + .32 * out(ramp(t, M.act, M.act + .26)), tail: .62 * ramp(t, M.act * .7, M.act + .5) }; };
+
   const DRAW = {
+    // weight going back: cold gathers, black lightning crawls up the club, the ground gives under the feet
     take1charge: {
       dim: (e) => .3 * ramp(e.t, 0, TAKE.take1.wu * .8),
-      over(g, e, now) { frost(g, e, TAKE.take1, 224, now); },
-    },
-    // one arrow of pressed air: a swept head, the tail streaming out of its notch
-    take1: {
-      dim: (e) => .3 * (1 - ramp(e.t, e.dur - .25, e.dur)),
+      ground(g, e) { const q = e.q, u = ramp(e.t, .08, TAKE.take1.wu); for (let i = 0; i < 6; i++) crack(g, q.x, q.y + 2, i * TAU / 6 + .5, 30 * out(u) * (.6 + rnd(3100 + i)), 3, 3110 + i * 9); },
       over(g, e, now) {
-        const M = TAKE.take1, c = cos(e.a), s = sin(e.a), far = min(e.d, M.speed * e.t), die = ramp(e.t, e.d / M.speed, e.dur), thin = 1 - die, x = e.x + c * (far + 10), y = e.y - HIP + s * (far + 10), t = e.t;
-        if (thin <= .03) return;
-        const grow = out(ramp(t, 0, .09)), w = 26 * grow * (1 + .5 * die) * thin, at = (u, v) => [x + c * u - s * v, y + s * u + c * v], len = min(far + 16, 110);
-        body(g, (k) => [
-          [at(20 * k, 0), at(4, -w * .45 * k), at(-20 * grow, -w * k - 2), at(-8, -w * .3 * k), at(-12, 0), at(-8, w * .3 * k), at(-20 * grow, w * k + 2), at(4, w * .45 * k)],
-          plume(...at(2, 0), -c, -s, len, 10 * thin * k, t, 1),
-          ...[-1, 1].map((v) => plume(...at(-6 * grow, v * w * .42), -c, -s, len * .6, 7 * thin * k, t, 2 + v)),
-        ], F);
+        const q = e.q; if (!casting(q, 'take1')) return; const C = club(q, CASTS.take1), u = ramp(e.t, 0, TAKE.take1.wu);
+        motes(g, C.tx, C.ty, u, e.t, 3200); haki(g, C, u, now);
+        const r = 30 - 14 * ((e.t * 3) % 1); if (u > .3) for (const side of [0, PI]) stroke(g, Array.from({ length: 7 }, (_, i) => { const a = side + floor(now / 90) * .7 + i * .2; return [C.tx + cos(a) * r, C.ty + sin(a) * r * .8]; }), 2, '#bfe6ff');
       },
     },
+    // the charge, the diagonal swing with its black trail, and where it lands: flash, black lightning, rings, broken ground
+    take1: {
+      dim: (e) => .4 * (1 - ramp(e.t, .5, .9)),
+      ground(g, e) {
+        const M = TAKE.take1, t = e.t - M.act; if (!e.hit || t < 0) return; const fade = 1 - ramp(e.t, .75, e.dur), c = cos(e.a), s = sin(e.a), x = e.x + c * (e.d + 28), y = e.y + s * (e.d + 28), grow = out(ramp(t, 0, .1));
+        poly(g, pool(x, y + 2, 34 * grow * fade, 15 * grow * fade), H.ink, null);
+        for (let i = 0; i < 9; i++) crack(g, x, y + 2, i * TAU / 9 + rnd(3300 + i), (50 + 48 * rnd(3310 + i)) * grow * fade, 5 * fade, 3320 + i * 9);
+        for (let i = 0; i < 12; i++) { const a = i * TAU / 12, R = 22 + 56 * out(ramp(t, 0, .35)), z = (11 + 4 * rnd(3330 + i)) * (1 - ramp(t, .15, .55)); if (z > 1) poly(g, pool(x + cos(a) * R, y + 3 + sin(a) * R * .5, z * 1.4, z * .8), H.dust, null); }
+      },
+      over(g, e, now) {
+        const M = TAKE.take1, c = cos(e.a), s = sin(e.a), t = e.t, q = t - M.act, P = e.q, f = floor(now / 55);
+        // the trail of the swing: a thick black crescent behind the head of the club, gone almost at once
+        const sw = out(ramp(t, M.act * .5, M.act + .03)), gone = ramp(t, M.act + .03, M.act + .2);
+        if (sw > 0 && gone < 1 && casting(P, 'take1')) {
+          const side = cos(P.face) < -.2 ? -1 : 1, ox = P.x + side * 4, oy = P.y - HIP - 2, from = -2.25 + 2.9 * gone, to = -2.25 + 2.9 * sw;
+          body(g, (k) => { const A = [], B = []; for (let i = 0; i <= 16; i++) { const u = i / 16, an = from + (to - from) * u, w = (3 + 19 * u ** 1.4) * k, R = 38; A.push([ox + side * cos(an) * (R + w * .5), oy + sin(an) * (R + w * .5)]); B.push([ox + side * cos(an) * (R - w * .6), oy + sin(an) * (R - w * .6)]); } return Array.from({ length: 5 }, (_, j) => [...A.slice(j * 3, j * 3 + 5), ...B.slice(j * 3, j * 3 + 5).reverse()]); }, K);
+        }
+        if (casting(P, 'take1')) haki(g, club(P, CASTS.take1), 1 - ramp(t, .4, .75), now);
+        if (!e.hit || q < 0) return;
+        const x = e.x + c * (e.d + 28), y = e.y + s * (e.d + 28) - HIP + 4, burst = .7 + .3 * out(ramp(q, 0, .08)), thin = 1 - ramp(q, .06, .36);
+        hoop(g, x, y, 16 + 100 * out(ramp(q, 0, .3)), 16 + 100 * out(ramp(q, 0, .3)), 7 * (1 - ramp(q, .04, .3)), '#eaf8ff');
+        hoop(g, x, y + HIP - 4, 20 + 130 * out(ramp(q, .03, .4)), (20 + 130 * out(ramp(q, .03, .4))) * .45, 6 * (1 - ramp(q, .1, .4)), '#9fd4f4');
+        // black lightning first, the white heart of the blow over its root
+        const bolts = 1 - ramp(q, .2, .55); if (bolts > 0) for (let i = 0; i < 7; i++) { const an = e.a + i * TAU / 7 + rnd(3400 + i) * .5, R = (60 + 70 * rnd(3410 + i)) * out(ramp(q, 0, .1)), pts = jag(x, y, x + cos(an) * R, y + sin(an) * R * .8, 3420 + i * 13 + f, 13); zap(g, pts, max(1, 8 * bolts), i % 2 === 0); zap(g, jag(pts[3][0], pts[3][1], pts[3][0] + cos(an + .8) * R * .35, pts[3][1] + sin(an + .8) * R * .3, 3440 + i + f, 6, 4), 3); }
+        if (thin > 0) body(g, (k) => [spark(x, y, 86 * burst * thin * k, 3450, 11), ball(x, y, 30 * burst * thin * k, 3460 + f, .85, 18)], F_LIGHT);
+        stones(g, x, y + HIP, q, 16, 3470, 84, 58);
+      },
+    },
+    // the club wound back: frost and ice on the studs, black lightning, mist at the feet
     take2charge: {
       dim: (e) => .35 * ramp(e.t, 0, TAKE.take2.wu * .8),
-      over(g, e, now) { frost(g, e, TAKE.take2, 176, now); },
-    },
-    // one winding ribbon from where he stood to where he stands; its tail runs after its head
-    take2: {
-      dim: (e) => .35 * (1 - ramp(e.t, .45, e.dur)),
       over(g, e, now) {
-        const M = TAKE.take2, c = cos(e.a), s = sin(e.a), t = e.t, head = ramp(t, 0, M.act), tail = ramp(t, M.act * .7, e.dur - .05), die = ramp(t, M.act + .2, e.dur);
-        if (tail >= head || die >= 1) return;
-        const at = (u) => { const v = sin(u * PI * 3) * M.sway * min(1, (1 - u) * 4, u * 6); return [e.x + c * e.d * u - s * v, e.y - HIP + s * e.d * u + c * v]; };
-        const ribbon = (k) => { const A = [], B = [], n = 34; for (let i = 0; i <= n; i++) { const m = i / n, u = tail + (head - tail) * m, [x, y] = at(u), [x2, y2] = at(u + .012), [x1, y1] = at(u - .012), L = hypot(x2 - x1, y2 - y1) || 1, w = (2 + 11 * m ** 1.3 * (m > .93 ? 1 - (m - .93) * 9 : 1)) * (1 - die * .7) * k; A.push([x - (y2 - y1) / L * w, y + (x2 - x1) / L * w]); B.push([x + (y2 - y1) / L * w, y - (x2 - x1) / L * w]); } return Array.from({ length: 11 }, (_, j) => [...A.slice(j * 3, j * 3 + 5), ...B.slice(j * 3, j * 3 + 5).reverse()]); }; // in pieces: poly() reads one long thin winding shape as a needle and joins its tips
-        const [hx, hy] = at(head), q = t - M.act;
-        body(g, (k) => {
-          const list = ribbon(k);
-          // the blow at the end of the run breaks out of the head of the ribbon
-          if (q > 0 && q < .3) { const r = out(ramp(q, 0, .12)), thin = 1 - ramp(q, .1, .3); list.push(ball(hx, hy, 16 * r * thin * k, 3100, .85, 16)); for (let i = 0; i < 6; i++) { const an = e.a + (i - 2.5) * .62; list.push(plume(hx, hy, cos(an), sin(an), (26 + 30 * rnd(3110 + i)) * r * thin, 9 * (.4 + .6 * thin) * k, t, i)); } }
-          return list;
-        }, F);
+        const q = e.q; if (!casting(q, 'take2')) return; const C = club(q, CASTS.take2), u = ramp(e.t, 0, TAKE.take2.wu), { hx, hy, tx, ty, dx, dy } = C;
+        if (u > .15) body(g, (k) => [0, 1, 2, 3, 4].map((i) => { const at = .45 + i * .15, px = hx + (tx - hx) * at, py = hy + (ty - hy) * at, side = i % 2 ? 1 : -1, l = (7 + 8 * rnd(3500 + i)) * ramp(u, .15 + i * .08, .8); return horn(px, py, px - dy * side * l * .5, py + dx * side * l * .5, px - dy * side * l + dx * l * .5, py + dx * side * l + dy * l * .5, 3.5 * k); }), SNAKE);
+        for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + e.t * 5, at = .4 + .7 * rnd(3510 + i), R = 12 + 7 * rnd(3520 + i); if (rnd(3530 + i) < u) dot(g, hx + (tx - hx) * at + cos(a) * R, hy + (ty - hy) * at + sin(a) * R * .5, 3, i % 2 ? '#e4f7ff' : '#8fd0f4'); }
+        haki(g, C, u, now);
+        g.save(); g.globalAlpha *= .3 * u; for (let i = 0; i < 6; i++) { const k = (rnd(3540 + i) + e.t * .9) % 1, side = i % 2 ? 1 : -1; poly(g, pool(q.x + side * (8 + 30 * k), q.y + 2 - 8 * k, 13 * (1 - k * .5), 6 * (1 - k * .5)), '#d4f2ff', null); } g.restore();
+      },
+    },
+    // the serpent: it grows out of the sweep, rushes on ahead, breaks into ice
+    take2: {
+      dim: (e) => .45 * (1 - ramp(e.t, .7, 1.2)),
+      ground(g, e) {
+        const at = course(e), M = TAKE.take2, t = e.t, fade = 1 - ramp(t, 1, e.dur), lead = serpent(t).head;
+        g.save(); g.globalAlpha *= .5 * fade;
+        for (let i = 1; i <= 22; i++) { const u = i / 22; if (u > lead) break; const [x, y] = at(u); poly(g, pool(x, y + 3, 11 + 8 * rnd(3600 + i), 5 + 3 * rnd(3600 + i)), '#cfeeff', null); }
+        g.restore();
+        const spikes = (x, y, seed, z) => { if (z > .1) body(g, (k) => [-1, 0, 1].map((i) => { const h = (8 + 8 * rnd(seed + i + 1)) * z * (i ? .7 : 1); return [[x + i * 6 - 3 * k, y], [x + i * 8, y - h * (.4 + .6 * k)], [x + i * 6 + 3 * k, y]]; }), SNAKE); };
+        for (let i = 2; i <= 22; i += 3) { const u = i / 22; if (u > lead) break; const [x, y] = at(u); spikes(x, y + 6, 3620 + i, out(ramp(lead, u, u + .1)) * fade); }
+        if (t > M.act * .6) for (const [n, o] of e.foes.entries()) { if (o.alive === false) continue; g.save(); g.globalAlpha *= .7 * fade; poly(g, pool(o.x, o.y + 2, 17, 7), '#d8f4ff', null); g.restore(); spikes(o.x, o.y + 6, 3650 + n * 5, fade * out(ramp(t, M.act * .6, M.act + .15))); }
+      },
+      over(g, e, now) {
+        const M = TAKE.take2, at = course(e), t = e.t, f = floor(now / 60), P = e.q, lift = 16, S = serpent(t), pos = (u) => { const [x, y] = at(u); return [x, y - lift - 4 * sin(u * 9 - t * 16)]; };
+        const solid = 1 - ramp(t, M.act + .3, M.act + .5);
+        if (casting(P, 'take2')) haki(g, club(P, CASTS.take2), 1 - ramp(t, .25, .6), now);
+        // the shock of the sweep running out over the ground
+        const shock = ramp(t, M.act * .6, M.act + .25); if (shock > 0 && shock < 1) { const R = 60 + 100 * out(shock), w = 13 * (1 - shock); body(g, (k) => { const A = [], B = []; for (let i = 0; i <= 18; i++) { const u = i / 18, an = e.a - 1.7 + 3.4 * u, th = (w * sin(u * PI) + .5) * k; A.push([e.x + cos(an) * R, e.y - 8 + sin(an) * R * .55]); B.push([e.x + cos(an) * (R - th), e.y - 8 + sin(an) * (R - th) * .55]); } return [0, 1, 2, 3, 4, 5].map((j) => [...A.slice(j * 3, j * 3 + 4), ...B.slice(j * 3, j * 3 + 4).reverse()]); }, F_LIGHT); }
+        if (solid > 0 && S.head > S.tail + .02) {
+          const [x, y] = pos(S.head), [bx, by] = pos(S.head - .025), L = hypot(x - bx, y - by) || 1, H0 = head(x, y, (x - bx) / L, (y - by) / L, 1.6 * (.5 + .5 * out(ramp(t, .02, M.act))) * (.55 + .45 * solid), 5 + 6 * ramp(t, M.act * .5, M.act + .1));
+          const N = 40, spine = Array.from({ length: N + 1 }, (_, i) => pos(S.tail + (S.head - .012 - S.tail) * i / N)), width = (m) => (2 + 21 * min(1, m * 1.5) ** .9) * (1 + .13 * sin(m * 46 - t * 22)) * solid;
+          const side = (i) => { const [x1, y1] = spine[max(0, i - 1)], [x2, y2] = spine[min(N, i + 1)], l = hypot(x2 - x1, y2 - y1) || 1; return [-(y2 - y1) / l, (x2 - x1) / l]; };
+          body(g, (k) => {
+            const A = [], B = []; for (let i = 0; i <= N; i++) { const [x0, y0] = spine[i], [nx, ny] = side(i), w = width(i / N) * k; A.push([x0 + nx * w, y0 + ny * w]); B.push([x0 - nx * w, y0 - ny * w]); }
+            const list = Array.from({ length: 10 }, (_, j) => [...A.slice(j * 4, j * 4 + 6), ...B.slice(j * 4, j * 4 + 6).reverse()]);
+            // blades of frost standing out of its back
+            for (let i = 6; i < N - 3; i += 4) { const [x0, y0] = spine[i], [nx, ny] = side(i), up = ny > 0 ? -1 : 1, w = width(i / N), [px, py] = spine[i - 3]; list.push(horn(x0 + nx * up * w * .6, y0 + ny * up * w * .6, x0 + nx * up * w * 1.5, y0 + ny * up * w * 1.5, px + nx * up * w * 1.9, py + ny * up * w * 1.9, w * .4 * k)); }
+            return [...list, ...H0.shapes(k)];
+          }, SNAKE);
+          // black lightning running through it and breaking out of it
+          const run = spine.filter((_, i) => i % 3 === 0).map(([x0, y0], i) => [x0 + (rnd(3700 + i + f) - .5) * 30, y0 + (rnd(3720 + i + f) - .5) * 30]);
+          if (run.length > 3) zap(g, run, 1);
+          for (let i = 0; i < 5; i++) { const j = 5 + floor(rnd(3740 + i + f) * (N - 8)), [x0, y0] = spine[j], [nx, ny] = side(j), v = i % 2 ? 1 : -1, l = 24 + 24 * rnd(3750 + i + f); zap(g, jag(x0, y0, x0 + nx * v * l, y0 + ny * v * l, 3760 + i * 7 + f, 8, 4), 1); }
+          // the eye and the fangs
+          const [ex, ey] = H0.at(14, -7); dot(g, ex, ey, 6 * solid, '#0c2438'); dot(g, ex, ey, 4 * solid, '#38b8ff'); dot(g, ex + 1, ey - 1, 1.6, '#ffffff');
+          for (const u of [30, 38]) poly(g, [H0.at(u - 3, 0), H0.at(u, 7), H0.at(u + 2, 0)], '#ffffff', '#153452');
+        }
+        // where it struck: a white-blue flash with black lightning, once on each
+        const q = t - M.act * .6; if (q > 0 && q < .34) for (const [n, o] of e.foes.entries()) { const r = out(ramp(q, 0, .08)) * (1 - ramp(q, .08, .34)), x = o.x, y = o.y - HIP; for (let i = 0; i < 4; i++) { const an = i * TAU / 4 + rnd(3800 + n + i), R = 44 * out(ramp(q, 0, .1)) * (1 - ramp(q, .15, .34)); if (R > 6) zap(g, jag(x, y, x + cos(an) * R, y + sin(an) * R * .8, 3810 + n * 9 + i + f, 8, 4), 2); } body(g, (k) => [spark(x, y, 30 * r * k, 3820 + n, 6)], F_LIGHT); }
+        // broken: the head bursts forward into ice, the body crumbles where it lay, the pieces fall
+        const b = t - (M.act + .34); if (b > 0) {
+          for (let i = 0; i < 46; i++) { const lead = i < 18, u = lead ? 1 - .04 * rnd(3900 + i) : .2 + .75 * rnd(3900 + i), [x0, y0] = pos(u), [x1, y1] = pos(min(1, u + .03)), l = hypot(x1 - x0, y1 - y0) || 1, life = .35 + .3 * rnd(3910 + i), k = b / life; if (k >= 1) continue; const go = (lead ? 75 : 16) * out(k), an = rnd(3920 + i) * TAU, x = x0 + (x1 - x0) / l * (lead ? go : 0) + cos(an) * (lead ? go * .6 : go), y = y0 + (y1 - y0) / l * (lead ? go : 0) + sin(an) * go * .6 + 30 * k * k, z = (lead ? 9 : 6) * (1 - k); poly(g, [[x - z * .5, y], [x, y - z], [x + z * .5, y], [x, y + z]], i % 3 ? '#d4f2ff' : '#8fd0f4', k < .6 ? '#153452' : null); }
+          g.save(); g.globalAlpha *= .28 * (1 - ramp(b, .1, .6)); for (let i = 0; i < 9; i++) { const [x, y] = pos(.2 + .09 * i); poly(g, pool(x, y - 10 * b, 16 + 20 * b, 9 + 9 * b), '#d4f2ff', null); } g.restore();
+          if (b < .18) zap(g, jag(...pos(.55), ...pos(1), 3950 + f, 22, 9), 2, true);
+        }
       },
     },
     // the world dims and blue lightning wraps the spikes, more and more of it
