@@ -828,7 +828,7 @@ window.PX = (() => {
     const n = 20, c = mk(n * scale, n * scale), x = c.getContext('2d');
     const t = mk(n, n), tx = t.getContext('2d');
     const prev = C; C = tx;
-    const own = id && window.WEARART && WEAR.LOOKS[id]; if (own) { WEARART.lend({ P, part, sheet: () => C }); const at = { katana: [4, 16, -45], cutlass: [4, 14, -45], great: [5, 15, -45], daggers: [5, 14, -55], staff: [9, 11, -45], spear: [6, 14, -45], pistol: [6, 10, 0], rifle: [6, 13, -30], sling: [10, 15, -90], fist: [10, 10, 0] }[own.art]; WEARART.alone(id, at[0], at[1], at[2], [10, 16, -35]); }
+    const own = id && window.WEARART && WEAR.LOOKS[id]; if (own) { WEARART.lend({ P, part, sheet: () => C }); const at = { katana: [4, 16, -45], cutlass: [4, 14, -45], whip: [5, 13, -45], great: [5, 15, -45], daggers: [5, 14, -55], staff: [9, 11, -45], spear: [6, 14, -45], pistol: [6, 10, 0], rifle: [6, 13, -30], sling: [10, 15, -90], fist: [10, 10, 0] }[own.art]; WEARART.alone(id, at[0], at[1], at[2], [10, 16, -35]); }
     else if (kind === 'katana2' || kind === 'katana3') { blade(4, 16, -45, 14); blade(16, 16, -135, 14, BLADES[1], HILTS[1]); if (kind === 'katana3') blade(16, 9, 180, 12, BLADES[2], HILTS[2]); }
     const k = { katana: [4, 16, -45], cutlass: [5, 15, -45], greatsword: [4, 16, -45], daggers: [5, 14, -45], staff: [9, 11, -45], spear: [8, 12, -45], pistol: [6, 10, 0], rifle: [6, 13, -30], slingshot: [10, 15, -90], knuckles: [10, 10, 0], unarmed: [10, 10, 0] }[kind] || [10, 10, 0];
     if (own) { /* painted above */ } else if (kind === 'unarmed') { tx.fillStyle = '#e9b98f'; tx.fillRect(7, 7, 6, 6); tx.fillStyle = '#c8986a'; tx.fillRect(7, 9, 6, 1); tx.fillRect(9, 7, 1, 2); tx.fillRect(11, 7, 1, 2); }

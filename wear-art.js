@@ -49,6 +49,9 @@ window.WEARART = (() => {
       if (q.end === 'bulb' || q.end === 'mace') { const [ex, ey] = tipOf(x, y, a, n); P(ex - 2, ey - 2, 5, 5, q.blade); P(ex - 1, ey - 3, 3, 1, q.blade); P(ex - 1, ey + 3, 3, 1, shade(q.blade, -.3)); P(ex - 3, ey - 1, 1, 3, q.blade); P(ex + 3, ey - 1, 1, 3, shade(q.blade, -.3)); P(ex - 1, ey - 1, 2, 2, q.hi); }
       if (q.notch) for (const [d, s] of [[7, 1], [12, -1]]) { const [nx, ny] = tipOf(...off(s * 1.6), a, d); clear(nx, ny); }
       line(...off(-W / 2), a + Math.PI / 2, W, q.guard); return tipOf(x, y, a, n + (q.end === 'bulb' || q.end === 'mace' ? 3 : 1)); },
+    whip(x, y, a, q) { run(x, y, a + Math.PI, 4, (i) => (i > 3.4 ? q.cap : R(i) % 2 ? q.wrap : q.hilt), 2); const [cx, cy] = tipOf(x, y, a, 4);
+      for (const [r, dy] of [[4, 1], [3, 2]]) for (let t = 0; t < 6.3; t += .25) P(cx + Math.cos(t) * r - .5, cy + Math.sin(t) * r * .8 + dy - .5, 1, 1, q.cord);
+      for (let t = .4; t < 6.3; t += 1.26) P(cx + Math.cos(t) * 5 - .5, cy + Math.sin(t) * 4 + .5, 1, 1, q.thorn); return tipOf(x, y, a, 9); },
     staff(x, y, a, q) {
       const b = a + Math.PI; if (q.jitte) { const sa = S(a), ca = C(a), at = (d, e) => [x + ca * d - sa * e, y + sa * d + ca * e]; line(x, y, b, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); line(x, y, a, q.len - 6, q.hi, 1); line(x, y, a, q.len, q.stone, 2, q.len - 6); line(x, y, b, q.tail - 1, q.wrap, 2); line(...at(3, 0), a - Math.PI / 2 * -turned, 4, q.lo); line(...at(3, 3.5 * turned), a, 6, q.wood); return tipOf(x, y, a, q.len + 1); }
       if (q.khakkhara) { line(x, y, b, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); line(x, y, a, q.len - 1, q.hi, 1); line(x, y, a, q.len, q.gold, 2, q.len - 2); const [cx, cy] = tipOf(x, y, a, q.len + 3); for (let t = 0; t < 6.3; t += .35) P(cx + Math.cos(t) * 3 - .5, cy + Math.sin(t) * 3 - .5, 1, 1, q.gold); const sa = S(a), ca = C(a); for (const d of [-4, 4]) P(cx - sa * d - .5, cy + ca * d, 2, 2, q.ring); line(x, y, a, q.len + 7, q.gold, 1, q.len + 5); return tipOf(x, y, a, q.len + 4); }
@@ -84,7 +87,7 @@ window.WEARART = (() => {
     else { if (other && L[1] && kind !== 'katana') { part('handL'); ART.katana(other[0], other[1], other[2] * D, L[1]); part('handR'); } t = ART[q.art](x, y, a, q); }
     turned = 1; return t; }
   // the kind that a look belongs to: when they do not match (a pirate who fights with bare hands in a transformation), nothing is held
-  const KIND = { katana: 'katana', cutlass: 'cutlass', daggers: 'daggers', great: 'greatsword', staff: 'staff', spear: 'spear', pistol: 'pistol', rifle: 'rifle', sling: 'slingshot', fist: 'knuckles' };
+  const KIND = { katana: 'katana', cutlass: 'cutlass', whip: 'cutlass', daggers: 'daggers', great: 'greatsword', staff: 'staff', spear: 'spear', pistol: 'pistol', rifle: 'rifle', sling: 'slingshot', fist: 'knuckles' };
   const armed = (O, kind) => (O.arms[0] && KIND[O.arms[0].art] === kind.replace(/[23]$/, '') ? O.arms : null);
 
   // ================= weapons that wait =================
@@ -99,6 +102,7 @@ window.WEARART = (() => {
     const { tx, tw, legTop, front, back, near } = k, s = front ? (side === 'o' ? -1 : 1) : side === 'o' ? 1 : -1, x = front || back ? (s < 0 ? tx : tx + tw - 1) : tx + (near === side ? 1 : -1), y = legTop - 1;
     if (q.art === 'pistol') { P(x - 1, y, 3, 5, '#4a2e1a'); P(x - 1, y, 3, 1, '#7a5432'); P(x - (front || back ? s < 0 ? 0 : 1 : 0), y - 2, 2, 2, q.wood); P(x, y - 2, 1, 1, q.brass); P(x - 1, y + 4, 2, 1, q.barrel); }
     if (q.art === 'sling') { P(x, y, 1, 4, q.wood); P(x - 1, y - 2, 1, 2, q.hi); P(x + 1, y - 2, 1, 2, q.hi); P(x, y - 1, 1, 1, q.gem || q.wood); P(x - 1, y + 1, 1, 2, q.band); }
+    if (q.art === 'whip') { P(x, y - 2, 1, 3, q.wrap); P(x, y - 2, 1, 1, q.cap); P(x - 2, y + 1, 5, 1, q.cord); P(x - 2, y + 4, 5, 1, q.cord); P(x - 3, y + 2, 1, 2, q.cord); P(x + 3, y + 2, 1, 2, q.cord); P(x - 1, y + 2, 3, 1, q.hi); P(x - 3, y + 1, 1, 1, q.thorn); P(x + 3, y + 4, 1, 1, q.thorn); }
     if (q.art === 'fist') { P(x - 1, y, 3, 3, q.c); P(x - 1, y + 2, 3, 1, q.lo); P(x - 1, y, 2, 1, q.hi || q.c); } }
   // long things cross the back, held by a strap over the chest
   const rests = (q, x, y, a) => { if (q.art !== 'daggers') return ART[q.art](x, y, a, q); ART.dagger(x, y, a, q); ART.dagger(x + 3, y + 1, a + (C(a) < 0 ? -.45 : .45), q); }; // a pair of daggers is two things
