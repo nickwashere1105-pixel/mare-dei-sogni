@@ -163,21 +163,10 @@ html :is(#iv,#sv,#cv) .C .parch,html #lv .Rt .parch{border:0;border-image:none;b
 html #info{border-image-source:url(ui/slot.png);border-image-slice:24}
 html .mi b,html .fsheet b,html :is(#iv,#sv,#cv) b,html #lv b,html #stage b{font-weight:400}
 html #scene{width:468px;height:562px}html #bg{filter:brightness(.42) saturate(.55) sepia(.25)}html #top .game small{font-family:var(--body);font-size:20px!important;color:var(--dim)!important}
-html #fruits:not([style*=none])~#prompts{bottom:var(--fh,206px);transform:scale(.8)}
 html .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html .grid .opt{padding:2px}html .grid .opt canvas{max-width:100%;height:auto}
 html #mapc{width:auto;max-width:100%;height:min(52vh,560px);display:block;margin:0 auto}
 /* the interface grows and shrinks with the window (--z is set in game.js: 1 = 1280 x 720) */
 html #hud,html #menu{zoom:var(--z,1)}html #menu .panel{max-height:calc(84vh / var(--z,1));width:min(1000px,calc(94vw / var(--z,1)))}html #menu[data-id=pause] .panel{width:min(720px,calc(94vw / var(--z,1)))}html #mapc{height:340px}html #poster{height:380px}
-html #fruits:not([style*=none])~#prompts{transform:scale(.72)}
-/* the moves of your weapon, left of the fruit panel. The boss's name and bar move over to make room */
-html #wmoves{position:absolute;right:332px;bottom:18px;width:268px;padding:0 4px 1px;font-size:17px}html #wmoves.solo{right:18px;width:304px}
-html #wmoves>b{display:block;font-weight:400;font-size:18px;line-height:18px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
-html #wmoves .wab{display:grid;gap:3px;margin-top:2px}html #wmoves .ab{position:relative;display:flex;align-items:center;gap:7px;overflow:hidden;background:var(--well);border:0 solid;border-width:5px;border-image:url(ui/thin.png) 15 / 15px / 0 stretch;padding:0 3px;min-height:29px}
-html #wmoves .ab>i{position:absolute;left:-5px;top:-5px;bottom:-5px;background:rgba(255,230,170,.28)}html #wmoves .ab kbd{position:relative;font:inherit;font-weight:700;min-width:20px;text-align:center;color:#120c06;background:var(--gold);padding:0 4px}
-html #wmoves .ab span{position:relative;flex:1;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html #wmoves .ab small{position:relative;color:var(--dim);font-size:16px;white-space:nowrap}
-html #wmoves .ab.cd span,html #wmoves .ab.low span,html #wmoves .ab.off span{opacity:.5}html #wmoves .ab.cd kbd,html #wmoves .ab.off kbd{background:#6a6252;color:var(--dim)}html #wmoves .ab.cd small{color:#fff}
-html #wmoves:not([style*=none]):not(.solo)~#boss{left:calc(50% - 170px)}
-html #wmoves.solo:not([style*=none])~#prompts{bottom:132px;transform:scale(.8)}
 html #party .pm{border:0;border-image:none;background:none!important;font-size:17px;margin-bottom:5px}
 
 /* the panel of the Seiryu: azure instead of gold */
@@ -221,3 +210,18 @@ html #fruits .gn,html #fruits .fnm b{color:color-mix(in srgb,var(--fc) 45%,#fff0
 html #bars .nm{text-shadow:2px 0 0 #2a181c,-2px 0 0 #2a181c,0 2px 0 #2a181c,0 -2px 0 #2a181c,0 4px 0 #2a181c}
 html .opt.sel{border-image-source:url(ui/thin-off.png);background:var(--sel);padding-right:30px}html :is(.grid,.sw) .opt.sel{padding-right:2px}html .chips .opt.sel{padding-right:12px}html .opt:is(:focus-visible,.cur){border-image-source:url(ui/thin-on.png)}html #bottom .hints{font-size:18px}
 html .fsheet h4{color:color-mix(in srgb,var(--fc,var(--gold)) 45%,#4a1a14)}
+/* the moves of your weapon, on top of the fruit panel (--fb is set in game.js) */
+html #wmoves{position:absolute;right:18px;bottom:var(--fb,18px);width:304px;padding:0 4px 1px;font-size:17px}
+html #wmoves>b{display:block;font-weight:400;font-size:18px;line-height:18px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
+html #wmoves .wab{display:grid;gap:3px;margin-top:2px}html #wmoves .ab{position:relative;display:flex;align-items:center;gap:7px;overflow:hidden;background:var(--well);border:0 solid;border-width:5px;border-image:url(ui/thin.png) 15 / 15px / 0 stretch;padding:0 3px;min-height:29px}
+html #wmoves .ab>i{position:absolute;left:-5px;top:-5px;bottom:-5px;background:rgba(255,230,170,.28)}html #wmoves .ab kbd{position:relative;font:inherit;font-weight:700;min-width:20px;text-align:center;color:#120c06;background:var(--gold);padding:0 4px}
+html #wmoves .ab span{position:relative;flex:1;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html #wmoves .ab small{position:relative;color:var(--dim);font-size:16px;white-space:nowrap}
+html #wmoves .ab.cd span,html #wmoves .ab.low span,html #wmoves .ab.off span{opacity:.5}html #wmoves .ab.cd kbd,html #wmoves .ab.off kbd{background:#6a6252;color:var(--dim)}html #wmoves .ab.cd small{color:#fff}
+/* the key hints: down the left side, over the weapon and item slots (higher while a racial flame has its own box there). Messages start beside them */
+html #prompts{left:22px;right:auto;bottom:118px;align-items:flex-start;transform:scale(.8);transform-origin:0 100%}
+html #flame:not([style*=none])~#prompts{bottom:184px}
+html #feed{left:250px}
+/* the quest box: one quest, small, straight on the picture with no panel behind it */
+html #quest{background:none;border:0;border-image:none;box-shadow:none;right:16px;top:14px;padding:0;min-width:0;max-width:230px;font-size:14px;line-height:1.15;text-align:right;text-shadow:1px 0 0 #2a181c,-1px 0 0 #2a181c,0 1px 0 #2a181c,0 -1px 0 #2a181c,1px 2px 0 #2a181c,-1px 2px 0 #2a181c}
+html #quest h4{font-size:19px;line-height:19px;margin:0 0 2px;padding:0;background:none;text-shadow:inherit}html #quest small{font-size:13px;color:var(--parch2)}
+html #quest .gr{margin:0 0 2px;font-size:14px}html #quest div{color:var(--parch)}html #quest div::before{width:10px;height:10px;margin-right:5px;background-size:10px 10px;vertical-align:-1px}
