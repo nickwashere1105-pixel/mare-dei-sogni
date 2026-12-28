@@ -1489,6 +1489,130 @@
   // ================= the twin swords of Vista, Flower Sword =================
   ITEMS.add([sword('vistaswords', 'Twin Swords of Vista', 'daggers', 148, 4.6, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The two long blades of the Whitebeard Pirates\' fifth commander, the swordsman of flowers.', 'Flower Cut', 'Rose Storm')]);
 
+  {
+    const E = ENERGY, ROSE = E.palette(['#16030a', '#4a0a1c', '#8a1230', '#d42a4a', '#ff8a9a', '#fff0f2']), INK = '#4a0a1c', HOT = '#fff0f2';
+    const MOVE = {
+      // one blade and then the other, so two hits that land almost as one
+      vista1: { name: 'Flower Cut', tone: [520, 1100], m: 1.5, wu: .36, act: .12, rec: .48, stam: 28, stag: 45, knock: 26, cd: 7, lunge: 40, reach: 40, half: 48, ahead: 70 },
+      vista2: { name: 'Rose Storm', tone: [220, 640], m: .55, wu: .75, act: .14, rec: .85, stam: 50, stag: 22, knock: 0, cd: 16, far: 84, r: 70, cuts: 6, gap: .13, last: 1.8, ahead: 84, hush: 1 },
+    };
+    const RY = .7;
+    MOVE.vista1.tick = (p, mv, dt, W) => {
+      const M = MOVE.vista1; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.lunge), t: 0 };
+        const hit = (W2, last) => { if (p.state === 'dead') return; const x = G.x + cos(G.a) * (G.d + M.reach), y = G.y + sin(G.a) * (G.d + M.reach); let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, e.y - y) < M.half + (e.r || 8) && W2.clear(G.x, G.y, e.x, e.y)) { W2.damage(e, { ...mv, knock: last ? mv.knock : 6, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(last ? .12 : .05); W2.shake(last ? 7 : 4); } };
+        SWORDS.after(M.act, (W2) => hit(W2, false)); SWORDS.after(M.act + .1, (W2) => hit(W2, true));
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; }
+    };
+    MOVE.vista1.see = (W, q, S) => {
+      const M = MOVE.vista1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.lunge * gone, y = q.y - sin(a) * M.lunge * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.lunge) : M.lunge;
+      if (S.near) for (const at of [M.act, M.act + .1]) W.later(at, () => { W.noise(.14, .26, 3400); W.tone(1500, .1, 'square', .07, -900); W.tone(95, .25, 'sine', .18, -34); W.shake(4); });
+      return { ...S, k: 'vista1', x: x + cos(a) * (d + M.reach), y: y + sin(a) * (d + M.reach), dur: .95 };
+    };
+    MOVE.vista2.tick = (p, mv, dt, W) => {
+      const M = MOVE.vista2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const d = reach(W, p.x, p.y, p.face, M.far), x = p.x + cos(p.face) * d, y = p.y + sin(p.face) * d;
+      const hit = (W2, m, last) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.r + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, m, stag: last ? 110 : mv.stag, knock: last ? 70 : 0, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(last ? .13 : .02); W2.shake(last ? 9 : 2); } };
+      hit(W, mv.m, false); for (let i = 1; i < M.cuts; i++) SWORDS.after(M.gap * i, (W2) => hit(W2, mv.m, false)); SWORDS.after(M.gap * M.cuts + .14, (W2) => hit(W2, M.last, true));
+    };
+    MOVE.vista2.see = (W, q, S) => {
+      const M = MOVE.vista2, d = reach(W, q.x, q.y, S.a, M.far), end = M.gap * M.cuts + .14;
+      if (S.near) { for (let i = 0; i < M.cuts; i++) { const cut = () => { W.noise(.16, .18, 2200 + i * 300); W.tone(700 + i * 110, .1, 'triangle', .06, -300); W.shake(2); }; if (i) W.later(M.gap * i, cut); else cut(); } W.later(end, () => { W.noise(.5, .32, 1400); W.tone(75, .5, 'sine', .28, -28); W.shake(9); }); }
+      return { ...S, k: 'vista2', x: q.x + cos(S.a) * d, y: q.y + sin(S.a) * d, d, dur: end + .6 };
+    };
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    const body = (f, w, h, n = 34, upto = 1) => { for (let i = 0; i <= n; i++) { const t = sin(PI * i / n), [X, Y] = f(i / n * upto); E.blob(X, Y, 3 + w * t, 3 + w * t, h, 1.1); } };
+    const sliver = (g, f, w, col = HOT, upto = 1) => { const m = 18, L = [], R = []; for (let i = 1; i < m; i++) { const u = i / m * upto, [X, Y] = f(u), [X0, Y0] = f(u - .03), [X1, Y1] = f(u + .03), d = hypot(X1 - X0, Y1 - Y0) || 1, nx = -(Y1 - Y0) / d, ny = (X1 - X0) / d, h = w * .5 * sin(PI * i / m) + 1; L.push([X + nx * h, Y + ny * h]); R.unshift([X - nx * h, Y - ny * h]); } poly(g, [f(0), ...L, f(upto), ...R], col, null); };
+    // a rose petal, turning as it goes
+    const petal = (g, X, Y, a, z, i) => { const c = cos(a), q = sin(a); poly(g, [[X - c * z, Y - q * z], [X - q * z * .6, Y + c * z * .6], [X + c * z, Y + q * z], [X + q * z * .6, Y - c * z * .6]], ['#d42a4a', '#ff8a9a', '#8a1230'][i % 3], z > 5 ? INK : null); };
+    // one rose: cups of petals laid over one another, from the dark outer ones to the bright heart
+    const rose = (g, X, Y, R, turn) => {
+      const cup = (r, a0, half, col, line) => { const P = [[X + cos(a0) * r * .15, Y + sin(a0) * r * .15]]; for (let i = 0; i <= 8; i++) { const a = a0 - half + 2 * half * i / 8, rr = r * (1 - .13 * ((i - 4) / 4) ** 2 - (i === 4 ? .09 : 0)); P.push([X + cos(a) * rr, Y + sin(a) * rr]); } poly(g, P, col, INK); stroke(g, P.slice(2, 9), R > 30 ? 4 : 2, line); };
+      for (const [n, r, half, col, line, off] of [[5, 1.05, .85, '#8a1230', '#d42a4a', 0], [5, .78, .85, '#b81c3e', '#ff8a9a', .63], [4, .55, .98, '#d42a4a', '#ffc0c8', .2], [3, .34, 1.25, '#ff8a9a', '#fff0f2', 1.1]]) for (let j = 0; j < n; j++) cup(R * r, turn + off + j * TAU / n, half, col, line);
+      poly(g, Array.from({ length: 10 }, (_, i) => [X + cos(i * TAU / 10) * R * .13, Y + sin(i * TAU / 10) * R * .13]), '#8a1230', INK);
+      stroke(g, Array.from({ length: 14 }, (_, i) => { const a = turn + i * .48, r = R * .13 * (i / 14); return [X + cos(a) * r, Y + sin(a) * r]; }), 2, '#fff0f2');
+    };
+    SWORDS.add({
+      moves: MOVE, by: { vistaswords: ['vista1', 'vista2'] },
+      casts: {
+        // one sword high on each side, then crossed through
+        vista1: [[0, {}], [.5, { r: [2, -8], ang: -55, l: [-9, -7], lean: -3, wide: 10 }], [1, { r: [1, -10], ang: -72, l: [-11, -9], lean: -5, crouch: 3, wide: 12 }], [1.2, { r: [13, 6], ang: 58, l: [9, -1], lean: 11, crouch: 6, wide: 13 }], [2.3, { r: [11, 7], ang: 70, l: [8, 1], lean: 7, crouch: 5, wide: 11 }], [3, {}]],
+        vista2: [[0, {}], [.5, { r: [6, -6], ang: -30, l: [-9, -5], lean: -2, wide: 10 }], [1, { r: [-4, -11], ang: 250, l: [8, -10], lean: -5, crouch: 3, wide: 12 }], [1.15, { r: [15, -1], ang: 6, l: [-9, 1], lean: 9, crouch: 6, wide: 14 }], [2.5, { r: [13, 1], ang: 18, l: [-8, 2], lean: 6, crouch: 5, wide: 12 }], [3, {}]],
+      },
+      draw: {
+        vista1charge: {
+          dim: (e) => .4 * ramp(e.t, 0, MOVE.vista1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.vista1.wu), x = q.x, y = q.y - HIP - 14;
+            if (E.field(e.cam, x - 60, y - 50, x + 60, y + 50, now / 1000)) { for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const k = (rnd(i + 5 + m) + e.t * 1.6) % 1; E.blob(x + m * 20 + (rnd(i + m) - .5) * 12, y + 8 - 24 * k, (6 - 3 * k) * u + 1, (9 - 5 * k) * u + 1, .66 - .38 * k, 1.4); } E.paint(g, ROSE); }
+            for (let i = 0; i < 12; i++) { const k = (rnd(i + 3) + e.t * 1.3) % 1, a = rnd(i + 4) * TAU + e.t * 4, r = 36 * (1 - k); petal(g, x + cos(a) * r, y + 8 + sin(a) * r * .6, a * 2, 3 + 3 * u, i); }
+          },
+        },
+        vista2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.vista2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.vista2.wu), x = q.x, y = q.y - HIP;
+            if (E.field(e.cam, x - 80, y - 90, x + 80, y + 50, now / 1000)) { for (let i = 0; i <= 50; i++) { const k = i / 50, a = k * 11 - e.t * 9, r = 34 - 14 * k; if (k > u) continue; E.blob(x + cos(a) * r, y + 14 - 58 * k + sin(a) * r * .32, 3 + 7 * sin(PI * k), 3 + 6 * sin(PI * k), .55 + .4 * k, 1.1); } E.paint(g, ROSE); }
+            for (let i = 0; i < 28; i++) { const k = (rnd(i + 30) + e.t * .9) % 1, a = rnd(i + 31) * TAU - e.t * 8, r = 20 + 34 * rnd(i + 32); petal(g, x + cos(a) * r, y + 16 - 64 * k + sin(a) * r * .35, a, (2 + 4 * rnd(i + 33)) * u + 1, i); }
+          },
+        },
+        // two long cuts crossed on them, and the petals they leave
+        vista1: {
+          dim: (e) => .45 * (1 - ramp(e.t, .5, .95)),
+          over(g, e, now) {
+            const M = MOVE.vista1, T = now / 1000, c = cos(e.a), s = sin(e.a), x = e.x, y = e.y - HIP + 2, die = ramp(e.t, .45, .9), d = e.t - M.act - .1; if (die >= 1) return;
+            const at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
+            const A = curve(at(-52, -58), at(10, -5), at(54, 56)), B = curve(at(-52, 58), at(10, 5), at(54, -56)), ka = out(ramp(e.t, M.act - .1, M.act)), kb = out(ramp(e.t, M.act, M.act + .1));
+            if (d >= 0 && d < .06) { g.globalAlpha = .82; E.burst(g, x, y, '#1a040a', '#ff8a9a', e.cam[0], e.cam[1], 71); g.globalAlpha = 1; }
+            if (E.field(e.cam, x - 120, y - 120, x + 120, y + 120, T)) {
+              if (ka > 0) body(A, 22 * (1 - die * .7), .72 - .25 * die, 36, ka); if (kb > 0) body(B, 22 * (1 - die * .7), .72 - .25 * die, 36, kb);
+              if (d >= 0 && die < .5) { E.blob(x, y, 30 * (1 - die) + 2, 30 * (1 - die) + 2, 1.15 - .6 * die, 1.4 + die); for (const m of [-1, 1]) E.arc(E.bolt(A(.5 - m * .4), B(.5 + m * .4), T, m + 6, 11, 4, 4), .8); }
+              E.paint(g, ROSE);
+            }
+            if (die < .7) { if (ka > 0) sliver(g, A, 15 * (1 - die), HOT, ka); if (kb > 0) sliver(g, B, 15 * (1 - die), HOT, kb); }
+            if (d < 0) return;
+            if (d >= .06 && d < .15) SWORDS.pix.star(g, x, y, 34 * (1 - (d - .06) * 8), '#ffffff', .8, INK);
+            for (let i = 0; i < 64; i++) { const life = .35 + .4 * rnd(i + 40); if (d > life) continue; const a = rnd(i + 41) * TAU, v = 60 + 150 * rnd(i + 42), dr = (1 - Math.exp(-d * 5)) / 5; petal(g, x + cos(a) * v * dr * 1.6 + sin(d * 12 + i) * 5 * d, y + sin(a) * v * dr + 70 * d * d, a + d * (6 + 8 * rnd(i + 43)), (rnd(i + 44) < .25 ? 7 : 4) * (1 - d / life * .5), i); }
+          },
+        },
+        // thorned vines race out from the root to where they stand, a great rose opens on each end, and all of it bursts
+        vista2: {
+          dim: (e) => { const end = MOVE.vista2.gap * MOVE.vista2.cuts + .14; return .62 * ramp(e.t, 0, .08) * (1 - ramp(e.t, end + .2, end + .6)); },
+          over(g, e, now) {
+            const M = MOVE.vista2, T = now / 1000, x = e.x, y = e.y + 4, c = cos(e.a), s = sin(e.a), end = M.gap * M.cuts + .14, d = e.t - end, die = ramp(d, .05, .55); if (die >= 1) return;
+            const root = [x - c * max(0, e.d - 16), y - s * max(0, e.d - 16)];
+            // the three ends: far side, near side and straight on, with the middle rose the last and the largest
+            const TIPS = [[-34, -52, 24, .1], [56, -10, 23, .22], [-6, 46, 24, .34], [10, -4, 30, .5]].map(([dx, dy, R, born], i) => ({ X: x + dx, Y: y + dy - 8, R, born, i }));
+            const vines = TIPS.slice(0, 3).map(({ X, Y, born, i }) => { const mx = (root[0] + X) / 2 + (i - 1) * -s * 58, my = (root[1] + Y + 8) / 2 + (i - 1) * c * 58 - (i === 1 ? 30 : 0); return { f: curve(root, [mx, my], [X, Y]), k: out(ramp(e.t, 0, born + .12)), i }; });
+            // where the vine is at u, pushed into a wave so it twists like a briar
+            const briar = (v) => (u) => { const [X, Y] = v.f(u), [X1, Y1] = v.f(min(1, u + .03)), [X0, Y0] = v.f(max(0, u - .03)), l = hypot(X1 - X0, Y1 - Y0) || 1, w = sin(u * 13 + v.i * 2 + T * 3) * 9 * sin(PI * u); return [X - (Y1 - Y0) / l * w, Y + (X1 - X0) / l * w]; };
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, x, y - 12, '#1a040a', '#ff8a9a', e.cam[0], e.cam[1], 83); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(root[0], x - 120), Math.min(root[1], y - 130), Math.max(root[0], x + 120), Math.max(root[1], y + 100), T)) {
+              if (die < .5) for (const v of vines) { const f = briar(v); for (let i = 0; i <= 44; i++) { const u = i / 44 * v.k, [X, Y] = f(u), r = (11 - 4 * u) * (1 - die); E.blob(X, Y, r + 3, r + 3, .42, 1.1); } E.blob(...f(v.k), 18 * (1 - die) + 2, 18 * (1 - die) + 2, 1.1, 1.3); }
+              for (const t of TIPS) { const k = out(ramp(e.t, t.born, t.born + .2)); if (k > 0 && die < .5) E.blob(t.X, t.Y, t.R * 1.35 * k * (1 - die), t.R * 1.2 * k * (1 - die), .5, 1.2); }
+              if (die < .45) E.blob(...root, 30, 18, .95, 1.4);
+              if (d >= 0 && die < .5) E.blob(x, y - 14, 110 * out(ramp(d, 0, .12)) * (1 - die) + 2, 84 * out(ramp(d, 0, .12)) * (1 - die) + 2, 1.2 - .9 * ramp(d, 0, .3), 1.3);
+              E.paint(g, ROSE);
+            }
+            // the bright edge of each vine and its thorns, little blades that flash in turn
+            if (die < .4) for (const v of vines) { const f = briar(v), part = (a, b2) => Array.from({ length: 9 }, (_, i) => f((a + (b2 - a) * i / 8) * v.k));
+              // a thick stem at the root, thinner to the rose
+              for (const [a, b2, w] of [[0, .4, 12], [.38, .72, 10], [.7, 1, 8]]) stroke(g, part(a, b2), w, INK); for (const [a, b2, w] of [[0, .4, 8], [.38, .72, 6], [.7, 1, 4]]) stroke(g, part(a, b2), w, '#d42a4a'); stroke(g, part(0, 1), 2, '#ffc0c8');
+              for (let j = 1; j < 9; j++) { const u = j / 9; if (u > v.k) break; const [X, Y] = f(u), [X1, Y1] = f(u + .02), l = hypot(X1 - X, Y1 - Y) || 1, tx = (X1 - X) / l, ty = (Y1 - Y) / l, m = j % 2 ? 1 : -1, lit = (j + v.i + floor(e.t / M.gap)) % 3 === 0, L = lit ? 20 : 15; poly(g, [[X - tx * 4, Y - ty * 4], [X + (-ty * m + tx * .7) * L, Y + (tx * m + ty * .7) * L], [X + tx * 5, Y + ty * 5]], lit ? '#ffffff' : '#ff8a9a', INK); } }
+            // the roses, opening petal over petal
+            for (const t of TIPS) { const k = out(ramp(e.t, t.born, t.born + .2)); if (k <= 0 || die >= .35) continue; rose(g, t.X, t.Y, t.R * (.3 + .7 * k) * (1 + .2 * ramp(d, -.1, .1)), (1 - k) * 2.4 + t.i + e.t * .5); }
+            for (let i = 0; i < 46; i++) { const t = TIPS[i % 4], age = e.t - t.born - rnd(i + 50) * .4; if (age < 0 || age > .5 || d >= 0) continue; const a = rnd(i + 51) * TAU, v = 24 + 50 * rnd(i + 52); petal(g, t.X + cos(a) * (t.R * .7 + v * age), t.Y + sin(a) * (t.R * .7 + v * age) * .7 + 40 * age * age, a + age * 9, rnd(i + 53) < .25 ? 7 : 4, i); }
+            if (d < 0) return;
+            if (d >= .07 && d < .17) SWORDS.pix.star(g, x, y - 14, 52 * (1 - (d - .07) * 8), '#ffffff', .4, INK);
+            for (let i = 0; i < 160; i++) { const t = TIPS[i % 4], life = .3 + .25 * rnd(i + 110); if (d > life) continue; const a = rnd(i + 111) * TAU, v = 80 + 240 * rnd(i + 112), dr = (1 - Math.exp(-d * 4)) / 4; petal(g, t.X + cos(a) * (t.R * .5 + v * dr * 1.7), t.Y + sin(a) * (t.R * .4 + v * dr) + 130 * d * d, a + d * 10, (rnd(i + 114) < .25 ? 7 : 4) * (1 - d / life * .5), i); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
