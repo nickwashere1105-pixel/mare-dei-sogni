@@ -140,6 +140,7 @@
     spear: { art: 'spear', carry: 'back', len: 13, tail: 8, wood: '#8e5a2a', lo: '#7a4a22', head: 6, blade: '#e8ecf2', spine: '#a8aeb8', tip: 'leaf' },
     steelspear: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#40323a', lo: '#2c2028', head: 8, blade: '#ffffff', spine: '#8d9ab0', tip: 'leaf', wide: 1, tassel: '#d0342c' },
     murakumogiri: { art: 'spear', carry: 'back', len: 12, tail: 10, wood: '#6a2438', lo: '#481624', head: 12, blade: '#f0f5fc', spine: '#8c9cc0', tip: 'glaive', collar: '#f0c850' },
+    neptunetrident: { art: 'spear', big: 1, royal: 1, tip: 'fork', carry: 'back', len: 18, tail: 12, head: 11, wood: '#d89a18', hi: '#ffe680', lo: '#9a6a0c', collar: '#fff0a0', spine: '#c8880c', blade: '#ffd040' },
     heatjavelin: { art: 'spear', joust: 1, carry: 'back', len: 18, tail: 9, head: 13, wood: '#7a3a1c', hi: '#ff9a30', lo: '#3a1c0c', collar: '#c0341c', spine: '#d8461c', blade: '#ffd090' },
     tidefork: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#2f6f7c', lo: '#1f4e5a', head: 7, blade: '#8ff0f4', spine: '#34a4b4', tip: 'fork', collar: '#eafcff' },
     pistol: { art: 'pistol', carry: 'hip', len: 6, wood: '#6a3a1e', barrel: '#4a4a54', hi: '#6e6e7c', brass: '#c8a030' },
