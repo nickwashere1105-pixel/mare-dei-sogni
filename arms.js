@@ -226,6 +226,11 @@
   function hoop(g, x, y, rx, ry, w, col) { if (w < .8 || rx < 4) return; const pts = Array.from({ length: 33 }, (_, i) => [x + cos(i * TAU / 32) * rx, y + sin(i * TAU / 32) * ry]); stroke(g, pts, w + 3, '#2a5a80'); stroke(g, pts, w, col); }
   const spark = (x, y, R, seed, n = 8) => Array.from({ length: n * 2 }, (_, i) => { const a = i * PI / n + rnd(seed) , r = i % 2 ? R * .28 : R * (.6 + .5 * rnd(seed + i)); return [x + cos(a) * r, y + sin(a) * r * .85]; });
 
+  // ---------- energy in the world's own big pixels, the way of the Seiryu dragon's effects (energy.js) ----------
+  const { field, blob, paint } = ENERGY;
+  const HAKI = ENERGY.palette(['#0b0206', '#3a0614', '#8c0f2c', '#e0344e', '#bfe6ff', '#ffffff']), ICE = ENERGY.palette(['#123a66', '#2572b8', '#4fb0ee', '#9fdcfa', '#dcf4ff', '#ffffff']), DUST = ENERGY.palette(['#3a2c20', '#5c4836', '#8a7256', '#b49c78', '#d4c29c', '#e8dcc0']);
+  const page = (g, x, y, bg, ray, cam, seed) => ENERGY.burst(g, x, y, bg, ray, cam[0], cam[1], seed);
+
   // ---------- the White Serpent ----------
   // the way it goes: round from behind the club, past the side nearest to us, out to the front, and straight on
   function course(e) {
@@ -250,6 +255,12 @@
       ground(g, e) { const q = e.q, u = ramp(e.t, .08, TAKE.take1.wu); for (let i = 0; i < 6; i++) crack(g, q.x, q.y + 2, i * TAU / 6 + .5, 30 * out(u) * (.6 + rnd(3100 + i)), 3, 3110 + i * 9); },
       over(g, e, now) {
         const q = e.q; if (!casting(q, 'take1')) return; const C = club(q, CASTS.take1), u = ramp(e.t, 0, TAKE.take1.wu);
+        if (u > .12 && field(e.cam, C.tx - 90, C.ty - 90, C.tx + 90, C.ty + 90, e.t)) {
+          const R = 6 + 15 * u; blob(C.tx, C.ty, R * 1.5, R * 1.3, .3 * u + .12, 1.5); blob(C.tx, C.ty, R, R * .9, .55 * u + .1, 1.1);
+          for (let i = 0; i < 9; i++) { const k = 1 - (rnd(3210 + i) + e.t * 2.4) % 1, a = rnd(3220 + i) * TAU, d = R + 34 * k; blob(C.tx + cos(a) * d, C.ty + sin(a) * d * .8, 4 + 6 * (1 - k), 4 + 6 * (1 - k), (.25 + .5 * (1 - k)) * u, .9); }
+          for (let i = 1; i < 4; i++) blob(C.tx + (C.hx - C.tx) * i / 4, C.ty + (C.hy - C.ty) * i / 4, 9 - i, 8 - i, .5 * u, 1.3);
+          paint(g, HAKI);
+        }
         motes(g, C.tx, C.ty, u, e.t, 3200); haki(g, C, u, now);
         const r = 30 - 14 * ((e.t * 3) % 1); if (u > .3) for (const side of [0, PI]) stroke(g, Array.from({ length: 7 }, (_, i) => { const a = side + floor(now / 90) * .7 + i * .2; return [C.tx + cos(a) * r, C.ty + sin(a) * r * .8]; }), 2, '#bfe6ff');
       },
@@ -265,21 +276,32 @@
       },
       over(g, e, now) {
         const M = TAKE.take1, c = cos(e.a), s = sin(e.a), t = e.t, q = t - M.act, P = e.q, f = floor(now / 55);
-        // the trail of the swing: a thick black crescent behind the head of the club, gone almost at once
-        const sw = out(ramp(t, M.act * .5, M.act + .03)), gone = ramp(t, M.act + .03, M.act + .2);
+        // the trail of the swing: black and red fire torn off the head of the club, gone almost at once
+        const sw = out(ramp(t, M.act * .5, M.act + .03)), gone = ramp(t, M.act + .02, M.act + .2);
         if (sw > 0 && gone < 1 && casting(P, 'take1')) {
           const side = cos(P.face) < -.2 ? -1 : 1, ox = P.x + side * 4, oy = P.y - HIP - 2, from = -2.25 + 2.9 * gone, to = -2.25 + 2.9 * sw;
-          body(g, (k) => { const A = [], B = []; for (let i = 0; i <= 16; i++) { const u = i / 16, an = from + (to - from) * u, w = (3 + 19 * u ** 1.4) * k, R = 38; A.push([ox + side * cos(an) * (R + w * .5), oy + sin(an) * (R + w * .5)]); B.push([ox + side * cos(an) * (R - w * .6), oy + sin(an) * (R - w * .6)]); } return Array.from({ length: 5 }, (_, j) => [...A.slice(j * 3, j * 3 + 5), ...B.slice(j * 3, j * 3 + 5).reverse()]); }, K);
+          if (field(e.cam, ox - 90, oy - 90, ox + 90, oy + 90, t)) { for (let i = 0; i <= 22; i++) { const u = i / 22, an = from + (to - from) * u, R = 40, r = 3 + 15 * u ** 1.3, x = ox + side * cos(an) * R, y = oy + sin(an) * R; blob(x, y, r * 1.2, r, .34 + .2 * u, 1); if (u > .45) blob(x + side * cos(an) * r * .5, y + sin(an) * r * .5, r * .35, r * .35, .5 + .55 * u, .6); } paint(g, HAKI); }
         }
         if (casting(P, 'take1')) haki(g, club(P, CASTS.take1), 1 - ramp(t, .4, .75), now);
         if (!e.hit || q < 0) return;
-        const x = e.x + c * (e.d + 28), y = e.y + s * (e.d + 28) - HIP + 4, burst = .7 + .3 * out(ramp(q, 0, .08)), thin = 1 - ramp(q, .06, .36);
-        hoop(g, x, y, 16 + 100 * out(ramp(q, 0, .3)), 16 + 100 * out(ramp(q, 0, .3)), 7 * (1 - ramp(q, .04, .3)), '#eaf8ff');
-        hoop(g, x, y + HIP - 4, 20 + 130 * out(ramp(q, .03, .4)), (20 + 130 * out(ramp(q, .03, .4))) * .45, 6 * (1 - ramp(q, .1, .4)), '#9fd4f4');
-        // black lightning first, the white heart of the blow over its root
-        const bolts = 1 - ramp(q, .2, .55); if (bolts > 0) for (let i = 0; i < 7; i++) { const an = e.a + i * TAU / 7 + rnd(3400 + i) * .5, R = (60 + 70 * rnd(3410 + i)) * out(ramp(q, 0, .1)), pts = jag(x, y, x + cos(an) * R, y + sin(an) * R * .8, 3420 + i * 13 + f, 13); zap(g, pts, max(1, 8 * bolts), i % 2 === 0); zap(g, jag(pts[3][0], pts[3][1], pts[3][0] + cos(an + .8) * R * .35, pts[3][1] + sin(an + .8) * R * .3, 3440 + i + f, 6, 4), 3); }
-        if (thin > 0) body(g, (k) => [spark(x, y, 86 * burst * thin * k, 3450, 11), ball(x, y, 30 * burst * thin * k, 3460 + f, .85, 18)], F_LIGHT);
-        stones(g, x, y + HIP, q, 16, 3470, 84, 58);
+        const x = e.x + c * (e.d + 28), y = e.y + s * (e.d + 28) - HIP + 4, gy = y + HIP, grow = out(ramp(q, 0, .12)), die = ramp(q, .18, .62);
+        // dust rolls out over the ground, under the blast
+        const roll = ramp(q, 0, .5); if (roll < 1 && field(e.cam, x - 190, gy - 100, x + 190, gy + 100, t)) { const R = 30 + 120 * out(roll); for (let i = 0; i < 30; i++) { const a = i * TAU / 30 + rnd(3480 + i) * .2, r = (17 + 9 * rnd(3490 + i)) * (1 - roll * .55); blob(x + cos(a) * R, gy + sin(a) * R * .46, r, r * .62, .62 - .45 * roll, 1.2 + roll * 1.6); } paint(g, DUST); }
+        // the blast: a boiling ball of Haki with a white-blue heart, throwing lumps of itself out, tearing into holes as it dies
+        if (die < 1 && field(e.cam, x - 210, y - 180, x + 210, y + 180, t)) {
+          const k = 1 - die, torn = 1 + 2.4 * die, R = 66 * grow;
+          for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + rnd(3400 + i) * .4, d = R * (.7 + .6 * rnd(3410 + i)) * (1 + die * .5), r = R * (.34 + .22 * rnd(3420 + i)) * (1 - die * .4); blob(x + cos(a) * d, y + sin(a) * d * .78, r, r * .86, .17 + .2 * k, torn); blob(x + cos(a) * d * .55, y + sin(a) * d * .45, r, r * .85, .4 + .25 * k, torn * .8); }
+          blob(x, y, R * 1.05, R * .86, .55 * k + .12, torn); blob(x, y, R * .66, R * .55, .82 * k + .05, torn * .7); blob(x, y, R * .36, R * .31, 1.15 * k, .7);
+          paint(g, HAKI);
+        }
+        // the shock running out, a ring of the same stuff
+        const run = ramp(q, .02, .36); if (run > 0 && run < 1 && field(e.cam, x - 200, gy - 100, x + 200, gy + 100, t)) { const R = 40 + 140 * out(run); for (let i = 0; i < 120; i++) { const a = i * TAU / 120; blob(x + cos(a) * R, gy + sin(a) * R * .46, 9, 6, (.86 - .55 * run), 1); } paint(g, ICE); }
+        // black lightning out of the heart of it
+        const bolts = 1 - ramp(q, .22, .55); if (bolts > 0) for (let i = 0; i < 7; i++) { const an = e.a + i * TAU / 7 + rnd(3430 + i) * .5, R = (80 + 80 * rnd(3440 + i)) * out(ramp(q, 0, .1)), pts = jag(x, y, x + cos(an) * R, y + sin(an) * R * .8, 3450 + i * 13 + f, 14); zap(g, pts, max(1, 7 * bolts), i % 2 === 0); zap(g, jag(pts[3][0], pts[3][1], pts[3][0] + cos(an + .8) * R * .35, pts[3][1] + sin(an + .8) * R * .3, 3440 + i + f, 6, 4), 2); }
+        const heart = (1 - ramp(q, .1, .42)) * (.6 + .4 * grow); if (heart > .05 && field(e.cam, x - 90, y - 80, x + 90, y + 80, t)) { const R = 34 * heart; for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + rnd(3465 + i); blob(x + cos(a) * R * .8, y + sin(a) * R * .65, R * .55, R * .48, .62, 1.3); } blob(x, y, R * 1.25, R * 1.05, .8, 1); blob(x, y, R * .8, R * .68, 1.15, .7); paint(g, ICE); }
+        stones(g, x, gy, q, 16, 3470, 92, 60);
+        // the instant of the blow: black page, white page
+        if (!e.calm) { if (q < .03) page(g, x, y, '#10030a', '#cfeeff', e.cam, 7); else if (q < .055) page(g, x, y, '#eef8ff', '#3a0614', e.cam, 19); }
       },
     },
     // the club wound back: frost and ice on the studs, black lightning, mist at the feet
@@ -309,29 +331,36 @@
         const M = TAKE.take2, at = course(e), t = e.t, f = floor(now / 60), P = e.q, lift = 16, S = serpent(t), pos = (u) => { const [x, y] = at(u); return [x, y - lift - 4 * sin(u * 9 - t * 16)]; };
         const solid = 1 - ramp(t, M.act + .3, M.act + .5);
         if (casting(P, 'take2')) haki(g, club(P, CASTS.take2), 1 - ramp(t, .25, .6), now);
-        // the shock of the sweep running out over the ground
-        const shock = ramp(t, M.act * .6, M.act + .25); if (shock > 0 && shock < 1) { const R = 60 + 100 * out(shock), w = 13 * (1 - shock); body(g, (k) => { const A = [], B = []; for (let i = 0; i <= 18; i++) { const u = i / 18, an = e.a - 1.7 + 3.4 * u, th = (w * sin(u * PI) + .5) * k; A.push([e.x + cos(an) * R, e.y - 8 + sin(an) * R * .55]); B.push([e.x + cos(an) * (R - th), e.y - 8 + sin(an) * (R - th) * .55]); } return [0, 1, 2, 3, 4, 5].map((j) => [...A.slice(j * 3, j * 3 + 4), ...B.slice(j * 3, j * 3 + 4).reverse()]); }, F_LIGHT); }
-        if (solid > 0 && S.head > S.tail + .02) {
-          const [x, y] = pos(S.head), [bx, by] = pos(S.head - .025), L = hypot(x - bx, y - by) || 1, H0 = head(x, y, (x - bx) / L, (y - by) / L, 1.6 * (.5 + .5 * out(ramp(t, .02, M.act))) * (.55 + .45 * solid), 5 + 6 * ramp(t, M.act * .5, M.act + .1));
-          const N = 40, spine = Array.from({ length: N + 1 }, (_, i) => pos(S.tail + (S.head - .012 - S.tail) * i / N)), width = (m) => (2 + 21 * min(1, m * 1.5) ** .9) * (1 + .13 * sin(m * 46 - t * 22)) * solid;
-          const side = (i) => { const [x1, y1] = spine[max(0, i - 1)], [x2, y2] = spine[min(N, i + 1)], l = hypot(x2 - x1, y2 - y1) || 1; return [-(y2 - y1) / l, (x2 - x1) / l]; };
-          body(g, (k) => {
-            const A = [], B = []; for (let i = 0; i <= N; i++) { const [x0, y0] = spine[i], [nx, ny] = side(i), w = width(i / N) * k; A.push([x0 + nx * w, y0 + ny * w]); B.push([x0 - nx * w, y0 - ny * w]); }
-            const list = Array.from({ length: 10 }, (_, j) => [...A.slice(j * 4, j * 4 + 6), ...B.slice(j * 4, j * 4 + 6).reverse()]);
-            // blades of frost standing out of its back
-            for (let i = 6; i < N - 3; i += 4) { const [x0, y0] = spine[i], [nx, ny] = side(i), up = ny > 0 ? -1 : 1, w = width(i / N), [px, py] = spine[i - 3]; list.push(horn(x0 + nx * up * w * .6, y0 + ny * up * w * .6, x0 + nx * up * w * 1.5, y0 + ny * up * w * 1.5, px + nx * up * w * 1.9, py + ny * up * w * 1.9, w * .4 * k)); }
-            return [...list, ...H0.shapes(k)];
-          }, SNAKE);
-          // black lightning running through it and breaking out of it
-          const run = spine.filter((_, i) => i % 3 === 0).map(([x0, y0], i) => [x0 + (rnd(3700 + i + f) - .5) * 30, y0 + (rnd(3720 + i + f) - .5) * 30]);
-          if (run.length > 3) zap(g, run, 1);
-          for (let i = 0; i < 5; i++) { const j = 5 + floor(rnd(3740 + i + f) * (N - 8)), [x0, y0] = spine[j], [nx, ny] = side(j), v = i % 2 ? 1 : -1, l = 24 + 24 * rnd(3750 + i + f); zap(g, jag(x0, y0, x0 + nx * v * l, y0 + ny * v * l, 3760 + i * 7 + f, 8, 4), 1); }
+        // the shock of the sweep running out across the front
+        const shock = ramp(t, M.act * .6, M.act + .28); if (shock > 0 && shock < 1 && field(e.cam, e.x - 200, e.y - 130, e.x + 200, e.y + 120, t)) { const R = 55 + 120 * out(shock); for (let i = 0; i <= 80; i++) { const u = i / 80, an = e.a - 1.8 + 3.6 * u, r = (2 + 8 * sin(u * PI)) * (1 - shock * .6); blob(e.x + cos(an) * R, e.y - 8 + sin(an) * R * .55, r, r * .75, .7 - .45 * shock, 1); } paint(g, ICE); }
+        const [hx, hy] = pos(S.head), [bx, by] = pos(S.head - .025), L = hypot(hx - bx, hy - by) || 1, dx = (hx - bx) / L, dy = (hy - by) / L, size = 1.5 * (.45 + .55 * out(ramp(t, .02, M.act))), gape = 7 + 9 * ramp(t, M.act * .5, M.act + .1), H0 = head(hx, hy, dx, dy, size, gape);
+        const N = 56, spine = Array.from({ length: N + 1 }, (_, i) => pos(S.tail + max(0, S.head - .012 - S.tail) * i / N)), width = (m) => (3 + 20 * min(1, m * 1.5) ** .9) * (1 + .16 * sin(m * 40 - t * 22));
+        const side = (i) => { const [x1, y1] = spine[max(0, i - 1)], [x2, y2] = spine[min(N, i + 1)], l = hypot(x2 - x1, y2 - y1) || 1; return [-(y2 - y1) / l, (x2 - x1) / l]; };
+        const torn = 1 - solid, on = solid > 0 && S.head > S.tail + .02;
+        if (on) {
+          const xs = [...spine.map((v) => v[0]), hx], ys = [...spine.map((v) => v[1]), hy];
+          if (field(e.cam, min(...xs) - 90, min(...ys) - 90, max(...xs) + 90, max(...ys) + 90, t)) {
+            const wob = .55 + 2.6 * torn, hot = 1 - .5 * torn;
+            // a line of lumps from one point of the head to another, in its own space
+            const limb = (A, B, ra, rb, heat, w = wob) => { const n = Math.ceil(hypot(B[0] - A[0], B[1] - A[1]) / 3) + 1; for (let i = 0; i <= n; i++) { const u = i / n, [x, y] = H0.at(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u), r = (ra + (rb - ra) * u) * size; blob(x, y, r, r, heat * hot, w); } };
+            // the body: a skin of blue, a pale inside, a white line down the middle, frost flames off its back
+            for (let i = 0; i <= N; i++) { const m = i / N, [x, y] = spine[i], [nx, ny] = side(i), w = width(m) * (1 - .5 * torn); blob(x, y, w, w, .5 * hot, wob); blob(x, y, w * .7, w * .7, .7 * hot, wob * .7); blob(x, y, w * .36, w * .36, 1.02 * hot, .5);
+              if (i % 5 === 2 && i < N - 4) { const up = ny > 0 ? -1 : 1, [px, py] = spine[max(0, i - 5)], lick = .8 + .5 * rnd(3660 + i + f); for (let j = 1; j <= 5; j++) { const v = j / 5; blob(x + nx * up * (w * .5 + w * lick * v) + (px - x) * v * v, y + ny * up * (w * .5 + w * lick * v) + (py - y) * v * v, w * .36 * (1 - v) + 2, w * .36 * (1 - v) + 2, (.62 - .3 * v) * hot, .8); } } }
+            // the head: neck, long upper jaw, lower jaw dropped open, a mane swept back
+            limb([-10, 0], [10, -6], 15, 13, .55); limb([10, -7], [42, -3], 12, 5, .55); limb([-8, 6], [32, 12 + gape], 9, 4, .55);
+            limb([-8, -2], [12, -7], 10, 9, .8); limb([12, -7], [38, -4], 8, 3, .8); limb([4, 8], [30, 11 + gape], 5, 2, .8);
+            limb([-6, 0], [20, -7], 5, 3, 1.05, .5);
+            for (const [a, b] of [[[0, -12], [-34, -28]], [[-6, -8], [-44, -10]], [[-8, 6], [-36, 14]]]) { limb(a, b, 8, 2, .55, wob + .5); limb(a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 4, 2, .85); }
+            paint(g, ICE);
+          }
+          // black lightning jumping through it and out of it
+          for (let i = 0; i < 4; i++) { const j = 6 + floor(rnd(3740 + i + f) * (N - 10)), [x0, y0] = spine[j], [nx, ny] = side(j), v = i % 2 ? 1 : -1, l = 24 + 26 * rnd(3750 + i + f); zap(g, jag(x0, y0, x0 + nx * v * l, y0 + ny * v * l, 3760 + i * 7 + f, 8, 4), 2, i < 2); }
           // the eye and the fangs
-          const [ex, ey] = H0.at(14, -7); dot(g, ex, ey, 6 * solid, '#0c2438'); dot(g, ex, ey, 4 * solid, '#38b8ff'); dot(g, ex + 1, ey - 1, 1.6, '#ffffff');
-          for (const u of [30, 38]) poly(g, [H0.at(u - 3, 0), H0.at(u, 7), H0.at(u + 2, 0)], '#ffffff', '#153452');
+          const [ex, ey] = H0.at(14, -7); dot(g, ex, ey, 7 * solid, '#0c2438'); dot(g, ex, ey, 5 * solid, '#38b8ff'); dot(g, ex + 1, ey - 1, 1.8, '#ffffff');
+          for (const u of [28, 37]) { poly(g, [H0.at(u - 3, 0), H0.at(u, 8), H0.at(u + 2, 0)], '#ffffff', '#153452'); poly(g, [H0.at(u - 6, 12 + gape * .85), H0.at(u - 4, 5 + gape * .7), H0.at(u - 1, 12 + gape * .9)], '#ffffff', '#153452'); }
         }
         // where it struck: a white-blue flash with black lightning, once on each
-        const q = t - M.act * .6; if (q > 0 && q < .34) for (const [n, o] of e.foes.entries()) { const r = out(ramp(q, 0, .08)) * (1 - ramp(q, .08, .34)), x = o.x, y = o.y - HIP; for (let i = 0; i < 4; i++) { const an = i * TAU / 4 + rnd(3800 + n + i), R = 44 * out(ramp(q, 0, .1)) * (1 - ramp(q, .15, .34)); if (R > 6) zap(g, jag(x, y, x + cos(an) * R, y + sin(an) * R * .8, 3810 + n * 9 + i + f, 8, 4), 2); } body(g, (k) => [spark(x, y, 30 * r * k, 3820 + n, 6)], F_LIGHT); }
+        const q = t - M.act * .6; if (q > 0 && q < .34) for (const [n, o] of e.foes.entries()) { const r = out(ramp(q, 0, .08)) * (1 - ramp(q, .08, .34)), x = o.x, y = o.y - HIP; for (let i = 0; i < 4; i++) { const an = i * TAU / 4 + rnd(3800 + n + i), R = 44 * out(ramp(q, 0, .1)) * (1 - ramp(q, .15, .34)); if (R > 6) zap(g, jag(x, y, x + cos(an) * R, y + sin(an) * R * .8, 3810 + n * 9 + i + f, 8, 4), 2); } if (r > .05 && field(e.cam, x - 50, y - 50, x + 50, y + 50, t)) { blob(x, y, 19 * r, 16 * r, .55, 1.7); blob(x, y, 11 * r, 10 * r, .95, 1); paint(g, ICE); } body(g, (k) => [spark(x, y, 22 * r * k, 3820 + n, 6)], F_LIGHT); }
         // broken: the head bursts forward into ice, the body crumbles where it lay, the pieces fall
         const b = t - (M.act + .34); if (b > 0) {
           for (let i = 0; i < 46; i++) { const lead = i < 18, u = lead ? 1 - .04 * rnd(3900 + i) : .2 + .75 * rnd(3900 + i), [x0, y0] = pos(u), [x1, y1] = pos(min(1, u + .03)), l = hypot(x1 - x0, y1 - y0) || 1, life = .35 + .3 * rnd(3910 + i), k = b / life; if (k >= 1) continue; const go = (lead ? 75 : 16) * out(k), an = rnd(3920 + i) * TAU, x = x0 + (x1 - x0) / l * (lead ? go : 0) + cos(an) * (lead ? go * .6 : go), y = y0 + (y1 - y0) / l * (lead ? go : 0) + sin(an) * go * .6 + 30 * k * k, z = (lead ? 9 : 6) * (1 - k); poly(g, [[x - z * .5, y], [x, y - z], [x + z * .5, y], [x, y + z]], i % 3 ? '#d4f2ff' : '#8fd0f4', k < .6 ? '#153452' : null); }
