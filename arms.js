@@ -1844,6 +1844,123 @@
       return { k: 'demonsmash', ...S, d, t: 0, dur: .72 };
     },
   };
+  // where Wyper's shell goes off: on the first enemy far enough out along the line, or at the end of its flight
+  function burstAt(W, x, y, a, M = BAZ.burstshell) {
+    const c = cos(a), s = sin(a); let d = reach(W, x, y, a, M.far);
+    for (const e of W.targets()) { const dx = e.x - x, dy = e.y - y, along = dx * c + dy * s; if (along < M.near || along >= d || abs(dy * c - dx * s) > M.half + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; d = along; }
+    return d;
+  }
+  const BAZ = {
+    burstshell: {
+      name: 'Burn Shell', m: 3.1, wu: .5, act: .18, rec: .55, stam: 36, stag: 140, knock: 300, cd: 10, far: 230, near: 80, half: 20, radius: 64, fly: .13, tone: [90, 700],
+      tick(p, mv, dt, W) {
+        const M = BAZ.burstshell; if (p.t < mv.wu) return;
+        if (mv.d === undefined) mv.d = burstAt(W, p.x, p.y, p.face);
+        if (p.t < mv.wu + M.fly || mv.burst) return; mv.burst = 1;
+        const x = p.x + cos(p.face) * mv.d, y = p.y + sin(p.face) * mv.d; let n = 0;
+        for (const e of W.targets()) { if (hypot(e.x - x, e.y - y) > M.radius + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x) || p.face); n++; }
+        if (n) W.freeze(.12); W.shake(n ? 13 : 9);
+      },
+      see(W, q, S) {
+        const M = BAZ.burstshell, d = burstAt(W, q.x, q.y, S.a);
+        loud(W, S.near, () => { W.noise(.1, .5, 2600); W.tone(150, .2, 'square', .2, -100); W.later(M.fly, () => { W.noise(.6, .55, 600); W.tone(50, .65, 'sawtooth', .24, -22); }); });
+        return { k: 'burstshell', ...S, d, t: 0, dur: .7 };
+      },
+    },
+  };
+  // three shells at once, fanned out, each going off like the one
+  BAZ.tripleshell = {
+    name: 'Triple Shell', m: 2.8, wu: .6, act: .2, rec: .6, stam: 44, stag: 150, knock: 300, cd: 13, far: 175, near: 80, half: 18, radius: 46, fly: .13, spread: .42, tone: [80, 800],
+    tick(p, mv, dt, W) {
+      const M = BAZ.tripleshell; if (p.t < mv.wu) return;
+      if (!mv.d) mv.d = [-1, 0, 1].map((j) => burstAt(W, p.x, p.y, p.face + j * M.spread, M));
+      if (p.t < mv.wu + M.fly || mv.burst) return; mv.burst = 1;
+      const at = mv.d.map((d, i) => { const a = p.face + (i - 1) * M.spread; return [p.x + cos(a) * d, p.y + sin(a) * d]; }); let n = 0;
+      // one caught between two bursts is hurt once
+      for (const e of W.targets()) { const hit = at.find(([x, y]) => hypot(e.x - x, e.y - y) <= M.radius + (e.r || 8) && W.clear(x, y, e.x, e.y)); if (!hit) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - hit[1], e.x - hit[0]) || p.face); n++; }
+      if (n) W.freeze(.12); W.shake(n ? 14 : 10);
+    },
+    see(W, q, S) {
+      const M = BAZ.tripleshell, d = [-1, 0, 1].map((j) => burstAt(W, q.x, q.y, S.a + j * M.spread, M));
+      loud(W, S.near, () => { W.noise(.14, .55, 2600); W.tone(130, .25, 'square', .22, -90); W.later(M.fly, () => { for (let i = 0; i < 3; i++) W.later(i * .05, () => { W.noise(.5, .42, 600 + i * 200); W.tone(50 + i * 8, .55, 'sawtooth', .18, -22); }); }); });
+      return { k: 'tripleshell', ...S, d, t: 0, dur: .7 };
+    },
+  };
+  const AUGUR = {
+    // Perfect Shot: one needle of light down a very long, very narrow line, through everyone on it
+    snipe: {
+      name: 'Perfect Shot', m: 3.4, wu: .7, act: .1, rec: .5, stam: 36, stag: 130, knock: 220, cd: 11, far: 420, half: 10, tone: [1400, 3200],
+      tick(p, mv, dt, W) {
+        const M = AUGUR.snipe; if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face), d = reach(W, p.x, p.y, p.face, M.far); let n = 0;
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > d + r || abs(dy * c - dx * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        W.freeze(n ? .12 : .03); W.shake(10);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.07, .6, 6800); W.noise(.55, .28, 1400); W.tone(900, .22, 'square', .16, -760); W.tone(70, .45, 'sawtooth', .18, -26); });
+        return { k: 'snipe', ...S, d: reach(W, q.x, q.y, S.a, AUGUR.snipe.far), t: 0, dur: .55 };
+      },
+    },
+  };
+  // everyone within reach of (x, y), in the order one bullet would visit them: always on to the nearest not yet struck
+  function round200(W, x, y) {
+    const left = W.targets(true).filter((e) => hypot(e.x - x, e.y - y) <= AUGUR.thousand.radius + (e.r || 8)), path = [];
+    for (let px = x, py = y; left.length;) { let b = 0; for (let i = 1; i < left.length; i++) if (hypot(left[i].x - px, left[i].y - py) < hypot(left[b].x - px, left[b].y - py)) b = i; const [e] = left.splice(b, 1); path.push(e); px = e.x; py = e.y; }
+    return path;
+  }
+  // the whole flight takes under a second however many it has to visit
+  const legTime = (n) => min(.09, .8 / max(1, n));
+  // Thousand-Mile Shot: one bullet that does not stop until it has found everyone within 200 m (20 units to the metre)
+  AUGUR.thousand = {
+    name: 'Thousand-Mile Shot', m: 2.8, wu: .9, act: .3, rec: .6, stam: 60, stag: 130, knock: 200, cd: 25, radius: 4000, tone: [500, 3400],
+    tick(p, mv, dt, W) {
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const path = round200(W, p.x, p.y), step = legTime(path.length); W.shake(11);
+      path.forEach((e, i) => {
+        const [fx, fy] = i ? [path[i - 1].x, path[i - 1].y] : [p.x, p.y], a = atan2(e.y - fy, e.x - fx);
+        SWORDS.after(i * step, (V) => { if (p.state === 'dead' || !V.targets(true).includes(e)) return; V.damage(e, { ...mv, type: 'skill' }, a); V.freeze(.03); V.shake(4); });
+      });
+    },
+    see(W, q, S) {
+      const pts = round200(W, q.x, q.y).map((e) => [e.x, e.y - HIP]), step = legTime(pts.length);
+      loud(W, S.near, () => { W.noise(.08, .65, 7000); W.noise(.8, .25, 1400); W.tone(700, .3, 'square', .16, -600); W.tone(60, .7, 'sawtooth', .2, -24); pts.forEach((v, i) => W.later(i * step, () => W.tone(1600 + (i % 6) * 180, .08, 'square', .07, -700))); });
+      return { k: 'thousand', ...S, pts, step, t: 0, dur: pts.length * step + .6 };
+    },
+  };
+  // which way round a sweep goes: over the top and down, whichever side is faced
+  const swung = (a) => (cos(a) < -.2 ? -1 : 1);
+  const SHURA = {
+    // Heat Sweep: the red-hot lance swung right across the front, the flame it leaves burning what it passes
+    heatsweep: {
+      name: 'Heat Sweep', m: 2.7, wu: .45, act: .24, rec: .45, stam: 34, stag: 120, knock: 240, cd: 9, rx: 116, ry: 82, span: 1.5, open: .18, tone: [160, 500],
+      tick(p, mv, dt, W) {
+        const M = SHURA.heatsweep; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        const dir = swung(p.face), at = -M.span + 2 * M.span * min(1, (p.t - mv.wu) / M.open); let n = 0;
+        // each one once, as the flame comes round to them
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, r = e.r || 8, off = dir * atan2(sin(atan2(dy, dx) - p.face), cos(atan2(dy, dx) - p.face)); if (mv.hit.has(e) || hypot(dx / (M.rx + r), dy / (M.ry + r)) > 1 || abs(off) > M.span + .15 || off > at + .15 || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++; }
+        if (n) { W.freeze(.08); W.shake(8); }
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.55, .38, 1300); W.tone(180, .35, 'sawtooth', .14, 260); W.tone(70, .45, 'sawtooth', .16, -30); });
+        return { k: 'heatsweep', ...S, t: 0, dur: .72 };
+      },
+    },
+  };
+  // Burning Pierce: the heated point driven home, one long lance of fire that burns through everyone in line
+  SHURA.heatpierce = {
+    name: 'Burning Pierce', m: 3.4, wu: .55, act: .22, rec: .5, stam: 40, stag: 150, knock: 300, cd: 12, far: 240, half: 24, open: .14, tone: [120, 900],
+    tick(p, mv, dt, W) {
+      const M = SHURA.heatpierce; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+      const L = reach(W, p.x, p.y, p.face, M.far), front = L * min(1, (p.t - mv.wu) / M.open), c = cos(p.face), s = sin(p.face); let n = 0;
+      for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (mv.hit.has(e) || along < -4 || along > front + r + 8 || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+      if (n) { W.freeze(.1); W.shake(10); }
+    },
+    see(W, q, S) {
+      const d = reach(W, q.x, q.y, S.a, SHURA.heatpierce.far);
+      loud(W, S.near, () => { W.noise(.6, .42, 1100); W.tone(150, .4, 'sawtooth', .16, 500); W.tone(60, .55, 'sawtooth', .2, -24); W.tone(900, .15, 'square', .1, -500); });
+      return { k: 'heatpierce', ...S, d, t: 0, dur: .74 };
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1901,6 +2018,18 @@
   CASTS.whirlballs.bare = true;
   CASTS.demonsmash = [[0, {}], [.7, JAB(-6, -100, -6, -6)], [1, JAB(-7, -122, -8, -8)], [1.35, JAB(13, 32, 8, 11)], [2.4, JAB(11, 30, 6, 9)], [3, {}]];
   CASTS.demonsmash.bare = true;
+  CASTS.burstshell = [[0, {}], [.4, JAB(5, 0, 5, -1)], [1, JAB(5, 0, 5, -2)], [1.2, JAB(-5, -14, -2, -10)], [2.4, JAB(2, -6, 3, -5)], [3, {}]];
+  CASTS.burstshell.bare = true;
+  CASTS.tripleshell = [[0, {}], [.4, JAB(5, 0, 5, -1)], [1, JAB(4, 0, 5, -3)], [1.2, JAB(-8, -20, -4, -12)], [2.4, JAB(1, -8, 3, -6)], [3, {}]];
+  CASTS.tripleshell.bare = true;
+  CASTS.snipe = [[0, {}], [.3, JAB(6, 0, 6, -1)], [1, JAB(6, 0, 6, -2)], [1.12, JAB(-3, -10, 1, -8)], [2.4, JAB(3, -4, 4, -3)], [3, {}]];
+  CASTS.snipe.bare = true;
+  CASTS.thousand = [[0, {}], [.3, JAB(6, 0, 6, -1)], [1, JAB(5, 0, 6, -3)], [1.2, JAB(-7, -16, -3, -11)], [2.4, JAB(2, -6, 3, -5)], [3, {}]];
+  CASTS.thousand.bare = true;
+  CASTS.heatsweep = [[0, {}], [.7, JAB(-6, -105, -6, -5)], [1, JAB(-7, -118, -7, -6)], [1.4, JAB(14, -5, 8, 9)], [1.8, JAB(7, 78, 6, 10)], [2.4, JAB(6, 70, 5, 8)], [3, {}]];
+  CASTS.heatsweep.bare = true;
+  CASTS.heatpierce = [[0, {}], [.65, JAB(-8, -4, -7, -6)], [1, JAB(-12, 0, -10, -9)], [1.3, JAB(20, 0, 10, 14)], [2.4, JAB(17, 0, 8, 11)], [3, {}]];
+  CASTS.heatpierce.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2731,5 +2860,151 @@
       const q = e.q; g.save(); g.beginPath(); g.rect(e.cam[0] - 40, e.cam[1] - 40, 720, 440); g.ellipse(q.x, q.y - 17, 15, 24, 0, 0, TAU); g.clip('evenodd'); smash2(g, e, e.cam); g.restore();
     },
   };
-  SWORDS.add({ by: { gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA }, casts: CASTS, draw: DRAW });
+  DRAW.burstshellcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BAZ.burstshell.wu); if (!casting(q, 'burstshell') || u < .35) return;
+      const [x, y] = muzzle(q, 'burstshell', q.face), r = 2 + 7 * u * (.8 + .2 * sin(e.t * 40));
+      around(g, q, e.cam, () => { if (field(e.cam, x - 24, y - 24, x + 24, y + 24, e.t)) { blob(x, y, r, r, 1.15, .7); paint(g, DEMONFIRE); } });
+    },
+  };
+  // one shell and its burning tail run out in one stroke and swell into the burst where it lands
+  function shell(e, mx, my, a, d, M, size) {
+    const ex = e.x + cos(a) * d, ey = e.y - HIP + sin(a) * d, gone = ramp(e.t, .32, e.dur), go = ramp(e.t, 0, M.fly), from = ramp(e.t, .36, .6), L = hypot(ex - mx, ey - my), an = atan2(ey - my, ex - mx), t = e.t - M.fly;
+    // the tail is drawn up into the burst
+    for (let u = from; u <= go; u += 2.5 / max(20, L)) { const k = (u - from) / max(.05, go - from), r = max(2.5, (4.5 + 6.5 * k * k) * (1 - .6 * from) * (.4 + .6 * size)); blob(mx + cos(an) * L * u, my + sin(an) * L * u, r, r, .75 + .45 * k, .65); }
+    if (t < 0) { blob(mx + cos(an) * L * go, my + sin(an) * L * go, 12 * size, 11 * size, 1.25, 1); return; }
+    const r = 42 * size * out(ramp(t, 0, .1)) * (1 - .75 * gone) + 2, spike = out(ramp(t, 0, .12)) * (1 - gone), n = size < 1 ? 9 : 13;
+    blob(ex, ey, r, r * .9, 1.3 * (1 - .35 * gone), 1);
+    if (spike > .05) for (let i = 0; i < n; i++) streak(ex, ey, i / n * TAU + .2, 0, (66 + (i % 3) * 14) * size * spike * (1 + .25 * gone), 13 * size * spike, 1);
+  }
+  function shells(g, e, id, ds, size) {
+    const M = BAZ[id], [mx, my] = muzzle(e.q, id, e.a), t = e.t - M.fly, R = Math.max(...ds) + 120; if (ramp(e.t, .32, e.dur) >= .98) return;
+    around(g, e.q, e.cam, () => {
+      if (!field(e.cam, e.x - R, e.y - HIP - R, e.x + R, e.y - HIP + R, e.t)) return;
+      ds.forEach((d, i) => shell(e, mx, my, e.a + (i - (ds.length - 1) / 2) * (M.spread || 0), d, M, size));
+      paint(g, DEMONFIRE);
+    });
+    if (!e.calm && t >= 0 && t < .06) { g.fillStyle = `rgba(255,224,150,${.18 * (1 - t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+  }
+  DRAW.burstshell = { over(g, e) { shells(g, e, 'burstshell', [e.d], 1); } };
+  DRAW.tripleshell = { over(g, e) { shells(g, e, 'tripleshell', e.d, .56); } };
+  DRAW.tripleshellcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BAZ.tripleshell.wu); if (!casting(q, 'tripleshell') || u < .3) return;
+      const [x, y] = muzzle(q, 'tripleshell', q.face), r = 2 + 10 * u * (.8 + .2 * sin(e.t * 40));
+      around(g, q, e.cam, () => { if (field(e.cam, x - 30, y - 30, x + 30, y + 30, e.t)) { blob(x, y, r, r, 1.15, .7); paint(g, DEMONFIRE); } });
+    },
+  };
+  const VOIDSHOT = ENERGY.palette(['#0a0614', '#2a1450', '#5c2ca8', '#9c6cec', '#dcc8ff', '#ffffff']);
+  DRAW.snipecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, AUGUR.snipe.wu); if (!casting(q, 'snipe') || u < .25) return;
+      // one point of light drawn in tight at the muzzle as they take aim
+      const [x, y] = muzzle(q, 'snipe', q.face), r = 2 + 6 * u * (.85 + .15 * sin(e.t * 30)), L = 26 * (1 - u) + 8;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 40, y - 40, x + 40, y + 40, e.t)) { blob(x, y, r, r, 1.15, .7); for (let i = 0; i < 4; i++) streak(x, y, i * PI / 2, 0, L, 2.5, 1); paint(g, VOIDSHOT); } });
+    },
+  };
+  // the shot is there all at once, the air torn into rings along it; it thins to nothing from the muzzle outward
+  DRAW.snipe = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'snipe', e.a), c = cos(e.a), s = sin(e.a), far = max(20, e.d - 26), lead = far * out(ramp(e.t, 0, .05)), gone = ramp(e.t, .2, e.dur); if (gone >= .98) return;
+      const ex = mx + c * lead, ey = my + s * lead;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, mx + c * far) - 60, min(my, my + s * far) - 60, max(mx, mx + c * far) + 60, max(my, my + s * far) + 60, e.t)) return;
+        for (let d = 0; d <= lead; d += 2.5) { const u = d / far, r = max(1.6, (2.6 + 4.6 * u) * (1 - .7 * gone)); blob(mx + c * d, my + s * d, r, r, (.66 + .55 * u) * (1 - .25 * gone), .65); }
+        for (let n = 0; n < 4; n++) {
+          const at = 50 + n * (far - 90) / 3, t = e.t - .05 * n; if (at > lead || t < 0) continue;
+          const R = (22 - n * 3) + 16 * out(ramp(t, 0, .25)), w = 3.6 * (1 - ramp(t, .16, .4)); if (w < 1.5) continue;
+          for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, u = cos(a) * R * .34, v = sin(a) * R; blob(mx + c * at + c * u - s * v, my + s * at + s * u + c * v, w, w, .85, .7); }
+        }
+        const m = 14 * (1 - ramp(e.t, .08, .3)), h = 17 * ramp(e.t, .02, .08) * (1 - ramp(e.t, .16, .42));
+        if (m > 2) blob(mx + c * 4, my + s * 4, m, m * .85, 1.2, .8);
+        if (h > 2) { blob(ex, ey, h, h * .9, 1.3, 1); for (const a of [-PI / 2, PI / 2, 0, -.6, .6]) streak(ex, ey, e.a + a, 0, h * 2.8, h * .42, 1); }
+        paint(g, VOIDSHOT);
+      });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(200,170,255,${.2 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+  DRAW.thousandcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, AUGUR.thousand.wu); if (!casting(q, 'thousand') || u < .15) return;
+      // the light is drawn in to the muzzle from all round, and a sighting ring closes on it
+      const [x, y] = muzzle(q, 'thousand', q.face), r = 2 + 9 * u * (.85 + .15 * sin(e.t * 34)), R = 34 * (1 - u) + 12;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 60, y - 60, x + 60, y + 60, e.t)) { blob(x, y, r, r, 1.2, .7); for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU; blob(x + cos(a) * R, y + sin(a) * R, 2, 2, .85, .7); } for (let i = 0; i < 4; i++) streak(x, y, i * PI / 2, R - 6, R + 12 * u, 2.5, 1); paint(g, VOIDSHOT); } });
+    },
+  };
+  // one unbroken line from the muzzle through every one of them, drawn as fast as the bullet goes, then taken up from behind
+  DRAW.thousand = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'thousand', e.a), flown = e.pts.length * e.step, gone = ramp(e.t, flown + .2, e.dur); if (gone >= .98) return;
+      const pts = [[mx, my], ...(e.pts.length ? e.pts : [[mx + cos(e.a) * 420, my + sin(e.a) * 420]])], legs = pts.length - 1, at = e.pts.length ? min(legs, e.t / e.step + .4) : min(1, e.t / .08), tail = legs * gone;
+      const [cx, cy] = e.cam, seen = (x, y, m) => x > cx - m && x < cx + 640 + m && y > cy - m && y < cy + 360 + m;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, cx - 8, cy - 8, cx + 648, cy + 368, e.t)) return;
+        for (let k = floor(tail); k < at && k < legs; k++) {
+          const [ax, ay] = pts[k], [bx, by] = pts[k + 1], L = hypot(bx - ax, by - ay) || 1;
+          for (let d = max(0, tail - k) * L, end = min(1, at - k) * L; d <= end; d += 2.5) { const x = ax + (bx - ax) * d / L, y = ay + (by - ay) * d / L; if (!seen(x, y, 12)) continue; const r = max(1.8, (2.8 + 2.7 * d / L) * (1 - .6 * gone)); blob(x, y, r, r, .8 + .4 * d / L, .65); }
+        }
+        // the bullet itself
+        if (at < legs) { const k = floor(at), f = at - k, [ax, ay] = pts[k], [bx, by] = pts[k + 1]; blob(ax + (bx - ax) * f, ay + (by - ay) * f, 9, 9, 1.3, 1); }
+        e.pts.forEach(([x, y], i) => {
+          const t = e.t - i * e.step; if (t < 0 || i + 1 < tail || !seen(x, y, 60)) return;
+          const h = 15 * ramp(t, 0, .05) * (1 - ramp(t, .12, .45)), R = 30 * out(ramp(t, 0, .2)), w = 3.2 * (1 - gone);
+          if (h > 2) { blob(x, y, h, h * .9, 1.3, 1); for (const a of [-PI / 2, PI / 2, 0, PI]) streak(x, y, a, 0, h * 2.3, h * .4, 1); }
+          if (w > 1.5) for (let j = 0; j <= 80; j++) { const a = j / 80 * TAU; blob(x + cos(a) * R, y + 15 + sin(a) * R * .37, w, w * .9, .85, .7); }
+        });
+        const m = 13 * (1 - ramp(e.t, .1, .35)); if (m > 2) blob(mx + cos(e.a) * 4, my + sin(e.a) * 4, m, m * .85, 1.2, .8);
+        paint(g, VOIDSHOT);
+      });
+      if (!e.calm && e.t < .07) { g.fillStyle = `rgba(200,170,255,${.24 * (1 - e.t / .07)})`; g.fillRect(cx - 20, cy - 20, 1300, 800); }
+    },
+  };
+  DRAW.heatsweepcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, SHURA.heatsweep.wu); if (!casting(q, 'heatsweep') || u < .2) return;
+      // the head of the lance comes up to heat
+      const C = club(q, CASTS.heatsweep), x = C.hx + C.dx * 26, y = C.hy + C.dy * 26;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) { blob(x, y, 5 + 9 * u, 5 + 8 * u, .55 + .6 * u, 1.1); for (let i = 0; i < 3; i++) streak(x, y, -PI / 2 + (i - 1) * .5, 0, 10 + 18 * u * (.7 + .3 * sin(e.t * 22 + i * 2)), 5 * u + 1, .9); paint(g, DEMONFIRE); } });
+    },
+  };
+  // one crescent of flame laid down behind the swing and burning on, then taken up from its tail
+  function sweep2(g, e, cam) {
+    const M = SHURA.heatsweep, q = e.q, x = q.x + cos(e.a) * 6, y = q.y - 12, dir = swung(e.a), head = -M.span + 2 * M.span * out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .34, e.dur), tail = -M.span + 2 * M.span * gone * gone;
+    if (gone >= .98 || !field(cam, x - 180, y - 150, x + 180, y + 150, e.t)) return;
+    for (let off = tail; off <= head; off += .009) {
+      const u = (off + M.span) / (2 * M.span), a = e.a + dir * off, r = (3 + 17 * Math.pow(u, .8)) * (1 - .6 * gone), bx = x + cos(a) * (M.rx - 10), by = y + sin(a) * (M.ry - 10);
+      blob(bx, by, max(1.8, r), max(1.8, r), (.6 + .65 * u) * (1 - .3 * gone), .65);
+    }
+    for (let i = 1; i <= 9; i++) { const off = -M.span + i * M.span / 4.7; if (off < tail || off > head) continue; const u = (off + M.span) / (2 * M.span), a = e.a + dir * off; streak(x + cos(a) * (M.rx - 10), y + sin(a) * (M.ry - 10), a, 0, (20 + 28 * u) * (1 + .5 * ramp(e.t, M.open, .5)) * (1 - gone), (4 + 6 * u) * (1 - .6 * gone), 1); }
+    paint(g, DEMONFIRE);
+  }
+  DRAW.heatsweep = {
+    ground(g, e) { sweep2(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q; g.save(); g.beginPath(); g.rect(e.cam[0] - 40, e.cam[1] - 40, 720, 440); g.ellipse(q.x, q.y - 17, 15, 24, 0, 0, TAU); g.clip('evenodd'); sweep2(g, e, e.cam); g.restore();
+    },
+  };
+  DRAW.heatpiercecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, SHURA.heatpierce.wu); if (!casting(q, 'heatpierce') || u < .2) return;
+      // the lance heats from the guard to the point
+      const C = club(q, CASTS.heatpierce);
+      around(g, q, e.cam, () => { if (field(e.cam, C.hx - 60, C.hy - 60, C.hx + 60, C.hy + 60, e.t)) { for (let d = 8; d <= 8 + 26 * u; d += 3) { const r = 1.8 + 3.5 * u * (d / 34); blob(C.hx + C.dx * d, C.hy + C.dy * d, r, r, .55 + .55 * u, 1); } blob(C.hx + C.dx * (10 + 24 * u), C.hy + C.dy * (10 + 24 * u), 4 + 7 * u, 4 + 6 * u, .7 + .5 * u, 1.1); paint(g, DEMONFIRE); } });
+    },
+  };
+  DRAW.heatpierce = {
+    over(g, e) {
+      const M = SHURA.heatpierce, [mx, my] = muzzle(e.q, 'heatpierce', e.a), c = cos(e.a), s = sin(e.a), far = max(20, e.d - 26), go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .4, e.dur); if (gone >= .98) return;
+      const L = far * go * (1 - gone * gone), thin = 1 - .65 * gone, at = (f, side) => [mx + c * f - s * side, my + s * f + c * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, mx + c * far) - 80, min(my, my + s * far) - 80, max(mx, mx + c * far) + 80, max(my, my + s * far) + 80, e.t)) return;
+        for (let f = 0; f <= L; f += 2.5) { const u = f / far, r = (6 + 12 * sin(u * PI * .78)) * thin, [x, y] = at(f, sin(u * 26 - e.t * 30) * 3 * min(1, u * 5)); blob(x, y, max(2.4, r), max(2.2, r * .8), (.82 + .43 * u) * (1 - .25 * gone), .6); }
+        for (const side of [-1, 1]) for (let f = 0; f <= L * .76; f += 2.5) { const u = f / (far * .76), r = (2.2 + 4.8 * u) * thin, [x, y] = at(f, side * (34 * u * u + 3)); blob(x, y, max(1.8, r), max(1.6, r * .8), (.6 + .55 * u) * (1 - .25 * gone), .65); }
+        if (go > .9 && gone < .5) { const [x, y] = at(L - 4, 0); for (let i = -3; i <= 3; i++) streak(x, y, e.a + i * .4, 0, (52 - abs(i) * 8) * (1 - gone), 9 * thin, 1); }
+        paint(g, DEMONFIRE);
+      });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(255,200,120,${.18 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+  SWORDS.add({ by: { heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA }, casts: CASTS, draw: DRAW });
 })();
