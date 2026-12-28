@@ -1284,6 +1284,8 @@
       return { ...S, k: 'mantis2', x: q.x, y: q.y, dur: 1.55 };
     };
     const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    // a torn-off bit of ground: a stepped lump, never a plain square
+    const chip = (g, x, y, z, ink, col) => { dot(g, x - 2, y, ink, z + 2); dot(g, x + 2, y - 2, ink, z + 2); dot(g, x, y, col, z - 2); dot(g, x + 2, y - 2, col, z - 2); };
     SWORDS.add({
       moves: MOVE, by: { gabanaxes: ['mantis1', 'mantis2'] },
       casts: {
@@ -1309,49 +1311,65 @@
             if (u > .75) SWORDS.pix.star(g, x, y, 6 + 11 * ramp(u, .75, 1), '#ffffff', .1, '#76360e');
           },
         },
-        // the great wedge: both axes come down as one, and the ground is thrown up to both sides
+        // the great wedge: both axes come down as one blade of light, the ground splits ahead and is flung up in two wings
         mantis1: {
-          dim: (e) => .36 * (1 - ramp(e.t, .5, .95)),
-          flash: (e) => { const d = e.t - MOVE.mantis1.act; return d >= 0 ? .14 * (1 - ramp(d, 0, .09)) : 0; },
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .6, 1)),
           over(g, e, now) {
-            const M = MOVE.mantis1, T = now / 1000, x = e.x + cos(e.a) * M.reach, y = e.y + sin(e.a) * M.reach + 4, fall = ramp(e.t, 0, M.act), d = e.t - M.act, die = ramp(e.t, .42, .9);
+            const M = MOVE.mantis1, T = now / 1000, c = cos(e.a), s = sin(e.a), x = e.x + c * M.reach, y = e.y + s * M.reach + 4, fall = ramp(e.t, 0, M.act), d = e.t - M.act, die = ramp(e.t, .45, .95);
             if (die >= 1) return;
-            const foot = y - 98 * (1 - fall * fall), top = foot - 118, w = 19 * (1 - die);
-            if (E.field(e.cam, x - 110, y - 180, x + 110, y + 40, T)) {
-              for (let i = 0; i <= 30; i++) { const k = i / 30; E.blob(x, top + (foot - top) * k, (3 + 20 * k * k) * (1 - die) + 1, 7, .55 + .5 * k - .2 * die, 1.2 + 2 * die); }
-              if (d >= 0) { const spread = 72 * out(ramp(d, 0, .14)); for (let i = 0; i <= 40; i++) { const k = i / 40, side = abs(k - .5) * 2, h = (4 + 34 * (1 - side) * (.5 + rnd(i + floor(T * 10)))) * (1 - die); E.blob(x + (k - .5) * 2 * spread, y - h * .5, 6, h * .6 + 1, .6 - .15 * die, 1.5 + die); } }
+            if (d >= 0 && d < .07) { g.globalAlpha = .85; E.burst(g, x, y - 8, '#0a1c04', '#c0ec66', e.cam[0], e.cam[1], 7); g.globalAlpha = 1; }
+            const foot = y - 130 * (1 - fall * fall), top = foot - 190, thin = 1 - die;
+            if (E.field(e.cam, x - 190, y - 260, x + 190, y + 90, T)) {
+              // the wedge: widest near its head, a point where it bites
+              for (let i = 0; i <= 44; i++) { const k = i / 44, w = (34 * min(1, k * 5) * (1 - k * k * k) + 4) * thin, Y = top + (foot - top) * k; E.blob(x, Y, w * 1.18 + 2, 9, .52, 1 + 1.6 * die); E.blob(x, Y, w * .86 + 2, 9, .78 - .2 * die, .8 + die); E.blob(x, Y, w * .46 + 2, 9, 1.15 - .5 * die, .3); }
+              for (const m of [-1, 1]) E.arc(E.bolt([x + m * 30 * thin, top + 30], [x, foot], T, m + 3, 17 * thin, 5 * thin, 2), 1 - .4 * die);
+              if (d >= 0) {
+                const go = out(ramp(d, 0, .16));
+                // the ground split ahead of the blow, with two branches off it
+                for (const [turn, len, r] of [[0, 120, 10], [.62, 78, 6], [-.62, 78, 6]]) { const L = len * go; E.arc(E.bolt([x, y], [x + cos(e.a + turn) * L, y + sin(e.a + turn) * L * .7], 0, turn * 5 + 2, 9, r * thin + 1, 2), 1.05 - .4 * die); }
+                // two wings thrown up from the bite, one body with the wedge
+                for (const m of [-1, 1]) for (let i = 0; i <= 34; i++) { const q = i / 34 * go, X = x + m * 128 * q, Y = y - 70 * sin(q * PI * .62) * (.4 + .6 * q) - 16 * die * q, r = (22 * (1 - q) + 3) * thin; E.blob(X, Y, r * 1.5 + 2, r * 1.25 + 2, .55 - .1 * die, 1.5 + die); E.blob(X, Y, r * .8 + 2, r * .65 + 2, .86 - .35 * die - .2 * q, .7 + die); }
+                E.blob(x, y - 6, 40 * thin * (1 - ramp(d, 0, .3) * .5) + 2, 22 * thin + 2, 1.2 - .7 * ramp(d, .05, .4), 1);
+              }
               E.paint(g, MANTIS);
             }
-            if (w > 2) { poly(g, [[x - w, top], [x, foot], [x + w, top], [x, top + 36]], PALE, DK); poly(g, [[x - w * .34, top + 22], [x, foot - 12], [x + w * .34, top + 22]], '#ffffff', null); }
             if (d < 0) return;
-            if (d < .1) SWORDS.pix.star(g, x, y - 6, 34 * (1 - d * 6), '#ffffff', .2, '#346414');
-            const rr = 12 + 70 * out(ramp(d, 0, .25)); if (d < .35) { g.globalAlpha = 1 - ramp(d, .1, .35); stroke(g, Array.from({ length: 41 }, (_, i) => [x + cos(i * TAU / 40) * rr, y + sin(i * TAU / 40) * rr * .4]), 2, '#c0ec66'); g.globalAlpha = 1; }
-            for (let i = 0; i < 52; i++) { const life = .28 + .4 * rnd(i + 40); if (d > life) continue; const vx = (rnd(i + 41) - .5) * 260, vy = 60 + 170 * rnd(i + 42); dot(g, x + vx * d, y - vy * d + 260 * d * d, i % 4 === 0 ? '#7a5a30' : i % 3 ? '#c0ec66' : '#ffffff', rnd(i + 43) < .35 ? 4 : 2); }
+            if (d >= .07 && d < .16) SWORDS.pix.star(g, x, y - 8, 46 * (1 - (d - .07) * 8), '#ffffff', .2, '#346414');
+            // clods of earth and green sparks
+            for (let i = 0; i < 26; i++) { const life = .35 + .35 * rnd(i + 50); if (d > life) continue; const vx = (rnd(i + 51) - .5) * 300, vy = 110 + 150 * rnd(i + 52), X = x + vx * d, Y = y - vy * d + 330 * d * d, z = rnd(i + 53) < .3 ? 6 : 4; chip(g, X, Y, z, '#1c1206', i % 2 ? '#7a5a30' : '#a07c46'); }
+            for (let i = 0; i < 60; i++) { const life = .25 + .45 * rnd(i + 40); if (d > life) continue; const vx = (rnd(i + 41) - .5) * 380, vy = 40 + 240 * rnd(i + 42); dot(g, x + vx * d, y - vy * d + 250 * d * d, i % 3 ? '#c0ec66' : '#ffffff', rnd(i + 43) < .3 ? 4 : 2); }
           },
         },
-        // the ground echo: the blow, and the same ring coming back twice more, each one wider
+        // the ground echo: the blow, and the same wall of force coming back twice more, each one wider
         mantis2: {
-          dim: (e) => .45 * (1 - ramp(e.t, 1.05, 1.5)),
-          flash: (e) => { let f = 0; MOVE.mantis2.beats.forEach((at, i) => { const d = e.t - at; if (d >= 0) f = max(f, (.16 - i * .04) * (1 - ramp(d, 0, .1))); }); return f; },
+          dim: (e) => .6 * ramp(e.t, 0, .06) * (1 - ramp(e.t, 1.1, 1.55)),
+          flash: (e) => { let f = 0; MOVE.mantis2.beats.forEach((at, i) => { const d = e.t - at; if (i && d >= 0) f = max(f, .09 * (1 - ramp(d, 0, .08))); }); return f; },
           over(g, e, now) {
-            const M = MOVE.mantis2, T = now / 1000, x = e.x, y = e.y + 6, done = ramp(e.t, 1, 1.5); if (done >= 1) return;
-            const oval = (R) => Array.from({ length: 49 }, (_, i) => [x + cos(i * TAU / 48) * R, y + sin(i * TAU / 48) * R * RY]);
-            const R0 = M.rings[2];
-            if (E.field(e.cam, x - R0 - 30, y - R0 * RY - 120, x + R0 + 30, y + R0 * RY + 30, T)) {
+            const M = MOVE.mantis2, T = now / 1000, x = e.x, y = e.y + 6, done = ramp(e.t, 1.05, 1.55); if (done >= 1) return;
+            if (e.t < .07) { g.globalAlpha = .85; E.burst(g, x, y, '#1c0a02', '#ffc258', e.cam[0], e.cam[1], 23); g.globalAlpha = 1; }
+            const R0 = M.rings[2], at3 = (a, R) => [x + cos(a) * R, y + sin(a) * R * RY];
+            if (E.field(e.cam, x - R0 - 40, y - R0 * RY - 170, x + R0 + 40, y + R0 * RY + 40, T)) {
+              // the cracks: from where the axes went in, out as far as the ring has got
+              let far = 0; M.beats.forEach((at, i) => { const d = e.t - at; if (d >= 0) far = max(far, M.rings[i] * (.3 + .7 * out(ramp(d, 0, .18)))); });
+              for (let j = 0; j < 7; j++) { const a = j * TAU / 7 + .35; E.arc(E.bolt([x, y], at3(a, far * (.85 + .2 * rnd(j))), 0, j + 4, 10, 8 * (1 - done) + 1, 2), 1 - .25 * ramp(e.t, .5, 1.1) - .3 * done); }
               M.beats.forEach((at, i) => {
                 const d = e.t - at; if (d < 0) return;
-                const R = M.rings[i] * (.25 + .75 * out(ramp(d, 0, .16))), die = ramp(d, .4, .9); if (die >= 1) return;
-                for (let j = 0; j < 56; j++) { const a = j * TAU / 56, h = (8 + 20 * rnd(j + i * 7 + floor(T * 10))) * (1.2 - i * .2) * (1 - die); E.blob(x + cos(a) * R, y + sin(a) * R * RY - h * .4, 6 * (1 - die * .5), h * .6 + 1, .74 - .08 * i - .25 * die, 1.4 + die); }
+                const R = M.rings[i] * (.2 + .8 * out(ramp(d, 0, .18))), die = ramp(d, .3, .85); if (die >= 1) return;
+                for (let j = 0; j < 90; j++) {
+                  const a = j * TAU / 90, [X, Y] = at3(a, R), peak = rnd(floor(j / 3) * 7 + i * 31), h = (10 + 40 * peak * peak) * (1.25 - i * .15) * (1 - die) * min(1, .4 + d * 6);
+                  E.blob(X, Y - h * .45, 9 * (1 - die * .4), h * .62 + 2, .55 - .25 * die, 1.3 + die);
+                  E.blob(X, Y - h * .2, 7 * (1 - die * .5), h * .3 + 2, .82 - .5 * die, .8 + die);
+                  E.blob(X, Y, 7, 5, 1.2 - 1.3 * ramp(d, 0, .55), .4);
+                }
               });
-              // the heart of it, where the axes went in, with cracks out to the last ring
-              const open = out(ramp(e.t, 0, .2));
-              for (let i = 0; i < 16; i++) E.blob(x, y - i * 6 * open, (16 - i * .8) * (1 - done), 10 * (1 - done) + 1, .98 - i * .025 - .4 * ramp(e.t, .2, .8), 1.6);
-              for (let j = 0; j < 8; j++) { const a = j * TAU / 8 + .3, far = M.rings[2] * out(ramp(e.t, 0, .72)); for (let k = .12; k < 1; k += .09) E.blob(x + cos(a) * far * k + (rnd(j + k * 90) - .5) * 9, y + (sin(a) * far * k) * RY, 5 * (1 - done) + 1, 3 * (1 - done) + 1, .62, .8); }
+              // the heart: a column thrown straight up, that falls back into the ground
+              const up = out(ramp(e.t, 0, .14)) * (1 - ramp(e.t, .35, .95));
+              if (up > .03) for (let i = 0; i <= 24; i++) { const k = i / 24, Y = y - 150 * up * k, w = (26 * (1 - k * .85)) * up + 2; E.blob(x, Y, w * 1.5 + 2, 10, .55, 1.6); E.blob(x, Y, w + 2, 10, .82 - .2 * k, .9); E.blob(x, Y, w * .4 + 2, 10, 1.18 - .5 * k, .3); }
               E.paint(g, ECHO);
             }
-            M.beats.forEach((at, i) => { const d = e.t - at; if (d < 0 || d > .6) return; g.globalAlpha = 1 - ramp(d, .2, .6); stroke(g, oval(M.rings[i] * (.25 + .75 * out(ramp(d, 0, .16)))), 2, '#fff8e0'); g.globalAlpha = 1; });
-            if (e.t < .12) SWORDS.pix.star(g, x, y - 8, 40 * (1 - e.t * 6), '#ffffff', .2, '#c4661a');
-            for (let i = 0; i < 72; i++) { const b = i % 3, age = e.t - M.beats[b]; if (age < 0 || age > .35 + .35 * rnd(i + 12)) continue; const a = rnd(i + 13) * TAU, r = M.rings[b] * (.6 + .5 * rnd(i + 14)); dot(g, x + cos(a) * r, y + sin(a) * r * RY - (60 + 90 * rnd(i + 15)) * age + 210 * age * age, i % 4 ? '#ffc258' : '#fff8e0', rnd(i + 16) < .35 ? 4 : 2); }
+            // rocks torn loose as each ring passes, and embers
+            for (let i = 0; i < 36; i++) { const b = i % 3, age = e.t - M.beats[b], life = .4 + .25 * rnd(i + 12); if (age < 0 || age > life) continue; const [X, Y0] = at3(rnd(i + 13) * TAU, M.rings[b] * (.7 + .35 * rnd(i + 14))), Y = Y0 - (120 + 110 * rnd(i + 15)) * age + 330 * age * age, z = rnd(i + 16) < .3 ? 6 : 4; chip(g, X, Y, z, '#140804', i % 2 ? '#6e5a4a' : '#9a8070'); }
+            for (let i = 0; i < 90; i++) { const b = i % 3, age = e.t - M.beats[b]; if (age < 0 || age > .35 + .4 * rnd(i + 22)) continue; const [X, Y] = at3(rnd(i + 23) * TAU, M.rings[b] * (.5 + .6 * rnd(i + 24))); dot(g, X, Y - (70 + 120 * rnd(i + 25)) * age + 160 * age * age, i % 4 ? '#ffc258' : '#fff8e0', rnd(i + 26) < .3 ? 4 : 2); }
           },
         },
       },
