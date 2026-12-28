@@ -8,7 +8,7 @@
 window.DRAGON = (() => {
   const { mixP: mix0, full, inOut, into, lerp, clamp, rnd, turn, claws, beat } = NEKO.kit, { bones, c32, mul, INK32 } = HYB.kit, data = (q) => q.px;
   const PI = Math.PI, TAU = PI * 2, D = PI / 180, out = NEKO.out, S_ = Math.sin, C_ = Math.cos;
-  const MORE = ['ts', 'tp', 'tx', 'fire', 'sw', 'tw'], mixP = (a, b, k) => { const o = mix0(a, b, k); for (const n of MORE) o[n] = lerp(a[n] ?? 0, b[n] ?? 0, k); return o; }; // the same mixture, with the numbers of the tail
+  const MORE = ['ts', 'tp', 'tx', 'fire', 'sw', 'tw', 'spin', 'leap'], mixP = (a, b, k) => { const o = mix0(a, b, k); for (const n of MORE) o[n] = lerp(a[n] ?? 0, b[n] ?? 0, k); return o; }; // the same mixture, with the numbers of the tail
   const sample = (keys, u, S0) => { let i = 0; while (i < keys.length - 2 && u >= keys[i + 1][0]) i++; const [ta, a] = keys[i], [tb, b] = keys[i + 1], k = clamp((u - ta) / (tb - ta || 1), 0, 1); return mixP(full(a, S0), full(b, S0), u >= 1 && u < 2 ? out(k) : inOut(k)); };
   const SC = { f: '#3f97dd', d: '#2263ae', dd: '#143f7c', l: '#86cbf8' }, BEL = { f: '#d8eaf2', d: '#a3c0d4', dd: '#7a9ab8' }, HORN = ['#26304c', '#56688f', '#a9c3dc', '#eef6fb'], CLAW = ['#8d8470', '#efe8d2', '#ffffff'], FIN = '#1b56a4', FINL = '#5fb4f4', HAK = ['#2a2034', '#120c1a', '#8a62d8'];
 
@@ -75,9 +75,10 @@ window.DRAGON = (() => {
     if (T < TW.last - .12) { const q = T / .1, i = Math.floor(q), k = out((q - i) / .75); return i < 1 ? mixP(low, cutR, k) : mixP(i % 2 ? cutR : cutL, i % 2 ? cutL : cutR, k); }
     const up = P({ h: [-2, 12.4], ln: 4, R: [2, 8, 46], L: [2, -8, 46], A: [-10, 8, 0], B: [9, -8, 0], tl: 2, tp: .15, cl: 1, jaw: .5 }), wide = P({ h: [3, 9], ln: 34, R: [26, 19, 8], L: [26, -19, 8], A: [-12, 9, 0], B: [11, -9, 0], tl: 2, tp: .15, cl: 1, hd: 2, jaw: 1 });
     if (T < TW.last) return mixP(cutR, up, out((T - TW.last + .12) / .09)); if (T < TW.end + .06) return mixP(up, wide, out((T - TW.last) / .07)); return mixP(wide, P({}), inOut((T - TW.end - .06) / Math.max(.2, rec * .8))); };
-  const breath = ({ t, wu, act, rec }) => { const T = t - wu; if (t < wu) { const k = inOut(t / (wu * .4)), d = inOut((t - wu * .3) / (wu * .55)), j = t > wu * .6 ? S_(t * 60) * .4 : 0, o = mixP(mixP(P({}), P({ h: [0, 11], ln: 22, R: [11, 15, 14], L: [13, -14, 14], A: [-11, 8, 0], B: [10, -8, 0], tl: 0, hd: 1 }), k), P({ h: [-6, 11.4], ln: -16, R: [2, 19, 15], L: [4, -18, 15], A: [-12, 8, 0], B: [10, -8, 0], hd: -3, tl: -22, tp: .5 }), d); o.h = [o.h[0] + j, o.h[1]]; o.fire = clamp((t / wu - .3) / .6, 0, 1); o.jaw = clamp((t / wu - .55) / .4, 0, .45); return o; } // the chest fills, the light climbs up the throat
-    const go = P({ h: [6, 9.4], ln: 34, R: [2, 18, 8], L: [5, -17, 8], A: [-14, 8, 0], B: [13, -8, 0], hd: 4, tl: 26, tp: .8, cl: 1, jaw: 1, fire: 1 }); if (T < BR.end) { const o = mixP(P({ h: [-6, 11.4], ln: -16, R: [2, 19, 15], L: [4, -18, 15], A: [-12, 8, 0], B: [10, -8, 0], hd: -3, tl: -22, jaw: .45, fire: 1 }), go, out(T / BR.open)), s = S_(T * 95) * .5; o.h = [o.h[0] - T * 2 + s, o.h[1]]; return o; }
-    const q = T - BR.end, shut = mixP(go, P({ h: [2, 10], ln: 30, R: [9, 14, 11], L: [13, -12, 12], jaw: .3, hd: 1.4, tl: 10 }), inOut(q / .16)); shut.fire = Math.max(0, .8 - q * 2.4); return mixP(shut, P({}), inOut((q - .14) / Math.max(.2, rec * .75))); };
+  // Kosanze Ragnaraku: it sinks, leaps high, turns over once in the air and comes down with both claws into the ground, and stays there while the ground splits
+  const breath = ({ t, wu, rec }) => { const q = t / wu, T = t - wu; const low = P({ h: [-3, 7.8], ln: 40, R: [-6, 16, 10], L: [-2, -16, 12], A: [-9, 8, 0], B: [8, -8, 0], tl: -10, cl: 1, hd: 1.4 }), tuck = P({ h: [0, 13], ln: 30, R: [10, 10, 30], L: [10, -10, 30], A: [-2, 6, 8], B: [6, -6, 10], fly: 1, tl: 30, cl: 1, jaw: .6 }), high = P({ h: [-2, 15], ln: -14, R: [-4, 9, 49], L: [-4, -9, 49], A: [-9, 7, 4], B: [8, -7, 6], fly: 1, tl: -20, cl: 1, jaw: 1 }), slam = P({ h: [8, 7.4], ln: 54, R: [26, 8, 2], L: [27, -8, 2], A: [-13, 8, 0], B: [12, -8, 0], tl: 34, cl: 1, hd: 2.4, jaw: 1 });
+    if (q < .28) return mixP(P({}), low, inOut(q / .24)); if (q < 1) { const k = (q - .28) / .72; const o = k < .2 ? mixP(low, tuck, out(k / .2)) : k < .68 ? tuck : k < .86 ? mixP(tuck, high, out((k - .68) / .18)) : mixP(high, slam, into((k - .86) / .14)); o.leap = 62 * S_(PI * clamp(k, 0, 1) ** .9); o.spin = inOut(clamp((k - .08) / .62, 0, 1)); return o; }
+    if (T < BR.end + .1) { const o = mixP(slam, slam, 0); o.h = [o.h[0] + (T < .5 ? S_(T * 90) * .5 : 0), o.h[1]]; return o; } return mixP(slam, P({}), inOut((T - BR.end - .1) / Math.max(.2, rec * .7))); };
 
   // ----- the transformation. The same clock for the picture and for the rules -----
   const MAN = full({ h: [0, 12], ln: 2, R: [1, 7, 11], L: [2, -7, 11], A: [-2, 4, 0], B: [2, -4, 0], tn: 0, z: 0, hd: 0, jaw: 0, cl: 0, tl: 0, ts: 0, tp: 0, tx: 1, fire: 0 }, ST);
@@ -235,7 +236,7 @@ window.DRAGON = (() => {
     if (tfront) doTail();
     finish();
     paper.hang(o.tint);
-    const S = o.S * 2, X = Math.round(p.x / 2) * 2, Y = Math.round((p.y - (p.z || 0)) / 2) * 2, zr = Math.round((F.roll || 0) * (side ? 0 : u) / (PI / 12)) * PI / 12; if (o.alpha != null) ctx.globalAlpha = o.alpha; const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; if (zr) { const m = 6 * o.S; ctx.save(); ctx.translate(X, Y - m); ctx.rotate(zr); paper.show(ctx, -CX * S, -CY * S + m, S); ctx.restore(); } else paper.show(ctx, X - CX * S, Y - CY * S, S); ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = 1;
+    const S = o.S * 2, X = Math.round(p.x / 2) * 2, Y = Math.round((p.y - (p.z || 0) - (F.leap || 0) * o.S) / 2) * 2, turn4 = Math.round((F.spin || 0) * 4) % 4, zr = turn4 ? turn4 * PI / 2 * (Math.cos(p.face) < 0 ? -1 : 1) : Math.round((F.roll || 0) * (side ? 0 : u) / (PI / 12)) * PI / 12; if (o.alpha != null) ctx.globalAlpha = o.alpha; const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; if (zr) { const m = (turn4 ? 24 : 6) * o.S; ctx.save(); ctx.translate(X, Y - m); ctx.rotate(zr); paper.show(ctx, -CX * S, -CY * S + m, S); ctx.restore(); } else paper.show(ctx, X - CX * S, Y - CY * S, S); ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = 1;
     const rel = (q) => [X + (q[0] - CX) * S, Y + (q[1] - CY) * S]; return { X, Y, eye: rel(eye), mouth: rel(mouth), hands: Object.fromEntries(Object.entries(hands).map(([n, q]) => [n, rel(q)])), tail: tpts && tpts.map(rel) };
   }
   // copies of the last moments, from the same big pixels
@@ -261,10 +262,8 @@ window.DRAGON = (() => {
   function impact(g, look, x, y, a, k, r, cam, hak, big = 0) {
     const T = tone_(hak), o = 1 - k, e = out(k), ca = C_(a), sa = S_(a), at = (f, s) => [x + ca * f - sa * s, y + sa * f + ca * s]; r *= 1 + big * .2;
     // one blow, one shape: the swing itself is the mark, nothing is added on the enemy. Only the finisher opens a burst where the tail lands
-    if (look === 'dclaw' || look === 'dfang' || look === 'dtail' || look === 'dmaul' || look === 'dgreat' || look === 'dbagua' || look === 'dpass' || look === 'dlast') return;
+    if (look === 'dclaw' || look === 'dfang' || look === 'dtail' || look === 'dmaul' || look === 'dgreat' || look === 'dbagua' || look === 'dpass' || look === 'dlast' || look === 'dfire' || look === 'dwall') return;
     if (look === 'dend') { burst(g, x, y, r * (.75 + .85 * out(k / .4)) * (1 - into((k - .45) / .55)), 0, a, T); return; }
-    if (look === 'dfire') { for (let i = 0; i < 9; i++) { const b = i / 9 * TAU + rnd(i), q = clamp(k * 1.3 - rnd(i + 3) * .3, 0, 1), d = r * (.15 + .5 * q), h = r * 1.1 * q, w = (1 - q) * (4 + 3 * rnd(i + 7)); if (w < .8) continue; for (const [m, c] of [[1.5, FIRE[4]], [1.1, FIRE[3]], [.7, FIRE[2]], [.35, FIRE[1]]]) ray(g, x + C_(b) * d, y + S_(b) * d * .6 - h, -PI / 2 + (rnd(i) - .5) * .5, 0, w * 2.4 * m, w * m, 1, c); } return; }
-    if (look === 'dwall') { for (let i = 0; i < 16; i++) { const b = a + PI + (i / 15 - .5) * 2.9, l = r * (.3 + e * (.7 + .5 * rnd(i))), w = o * (3 + 3 * rnd(i + 2)); for (const [m, c] of [[1.4, FIRE[4]], [1, FIRE[3]], [.55, FIRE[1]]]) ray(g, x, y, b, l * .5, l, w * m, 1, c); } return; } // the fire opens on a rock
     if (look === 'dburst') { const R = r * (.3 + 1.1 * e); QUAKE.lens(g, x, y, R, 0, PI, cam, 6 * o, 9, .85); g.globalAlpha = o; arc(g, x, y, R, 0, TAU, 5 * o + 1, T[0], .85); arc(g, x, y, R * .84, 0, TAU, 3 * o + 1, T[2], .85); scales(g, x, y, R * .95, k, T, .85, .45); g.globalAlpha = 1; } // the body is not human any more
   }
   // Dragon Twister: air pressed into thin blades that lean against the body. You always see who is inside. T = seconds since the wind began
@@ -326,6 +325,32 @@ window.DRAGON = (() => {
       for (let i = 0; i < 9; i++) { const an = i / 9 * TAU + .3, d = (70 + 100 * rnd(i + 5)) * grow * (.55 + .45 * k); arc_(F, bolt_([x, y], [x + C_(an) * d * k, y + S_(an) * d * .7 * k], T, i * .41, 14, 9 * k, 1), .7 + .3 * k); }
       F.paint(g, BLUE_HOT); }
     if (u < .045) F.burst(g, x, y, '#050a24', '#bdeaff', cam[0], cam[1], 7); else if (u < .09) F.burst(g, x, y, '#e8f8ff', '#0a1650', cam[0], cam[1], 19); }
+  // the C: a glowing wheel round the leap, the blow of the landing, then the ground splitting forward along the reach of the move, crackling with blue
+  // under the bodies (no over): the crack and the lightning in it. Over them: the wheel of the leap, the flames, the blow
+  function fissure(g, p, clip, m, S, now, cam, over) {
+    const F = AZURE.FX, on = clip === 'cast:drgbreath' && m; let C = p.dgCk; const T = on ? p.t - m.wu : 0, a = p.face;
+    if (on && T < 0) { p.dgCk = null; if (!over) return; const k = (p.t / m.wu - .28) / .72; if (k <= .05 || k >= .9) return; const leap = 62 * S_(PI * k ** .9) * S, x = p.x, y = p.y - leap - 24 * S, die = Math.min(1, k * 5) * (1 - into((k - .7) / .2)); if (die < .1 || !F.field(cam, x - 80, y - 80, x + 80, y + 80, now / 1000)) return;
+      for (let i = 0; i < 4; i++) { const a0 = now / 1000 * 19 + i * TAU / 4, line = []; for (let j = 0; j <= 10; j++) { const an = a0 + j * .2; line.push([x + C_(an) * 40 * S, y + S_(an) * 40 * S, lerp(.8, 7, j / 10) * S * die]); } arc_(F, line, die); } F.paint(g, BLUE_HOT); return; }
+    if (on && m.x && T >= 0) { if (!C || C.done) { C = p.dgCk = { x: p.x, y: p.y, a, sd: Math.floor(now % 997) }; } C.len = m.x[0]; C.t0 = now - T * 1000; C.speed = (m.rig || { speed: 360 }).speed; }
+    if (!C) return; const t = (now - C.t0) / 1000; if (t > BR.end + 1.1) { p.dgCk = null; return; }
+    const ca = C_(C.a), sa = S_(C.a), d1 = Math.min(C.len, t * C.speed), die = 1 - into((t - BR.end) / .5), split = 1 - into((t - BR.end - .45) / .6), path = [];
+    for (let d = 0, i = 0; ; d += 11, i++) { const e = Math.min(d, d1), j = (i % 2 ? -1 : 1) * (3 + 5 * rnd(i + C.sd)) * (e < d1 ? 1 : 0) * Math.min(1, e / 24); path.push([C.x + ca * (16 + e) - sa * j, C.y + sa * (16 + e) + ca * j * .8 + 2, i]); if (d >= d1) break; }
+    if (!F.field(...room(cam, path, 90), now / 1000)) return;
+    // the crack itself: a jagged dark gash, wide at the pirate's end and thin where it is still opening, with little side splits
+    if (!over) { for (let i = 1; i < path.length; i++) { const [x0, y0] = path[i - 1], [x1, y1] = path[i], w = (10 - 5 * i / path.length) * split; for (let q = 0; q < 6; q++) { const X = lerp(x0, x1, q / 6), Y = lerp(y0, y1, q / 6); F.blob(X, Y, w * 1.5, w, 0, .5, 2); F.blob(X, Y, w, w * .7, 0, .25, 1); }
+        if (i % 3 === 0) { const d = (i % 2 ? 1 : -1), len = (12 + 16 * rnd(i + C.sd)) * split; for (let q = 0; q <= 6; q++) { const u = q / 6, r = 5 * (1 - u) * split + 1.5; F.blob(x1 + (-sa * d + ca * .7) * len * u + (q % 2) * 2, y1 + (ca * d * .8 + sa * .7) * len * u, r, r * .8, 0, .2, 2); } } } }
+    if (die > .06) { const flick = now / 1000;
+      if (over) {
+      // short flames of blue standing up out of it, and the lightning running along the bottom
+      for (let i = 3; i < path.length; i++) { const [X, Y, n] = path[i], age = t - (n * 11) / C.speed, up = out(age / .09) * (1 - .45 * clamp((age - .1) / .5, 0, 1)), h = (16 + 30 * rnd(n + 4 + Math.floor(flick * 9 + n) % 5)) * (1 - .3 * i / path.length) * up * die; F.blob(X, Y - h * .55 - 4, 9 * die, h * .9, .42 * die, 1.6); F.blob(X, Y - h * .45 - 4, 4.5 * die, h * .55, .64 * die, 1.1); } }
+      if (over)
+      arc_(F, path.map(([X, Y, n]) => [X + tri(flick * 11 + n * .37) * 2, Y + tri(flick * 13 + n * .61) * 3, lerp(5.4, 2.4, n / path.length) * die]), die);
+      if (over) {
+      // the tip that is still tearing the ground open, and the blow where the claws went in
+      if (d1 < C.len) { const [X, Y] = path[path.length - 1]; F.blob(X, Y - 8, 36, 30, .84, 1.2); F.blob(X, Y - 8, 18, 16, 1.15, .8); }
+      const u = t / .3; if (u < 1) { const k = 1 - into((u - .35) / .65), X = C.x + ca * 34, Y = C.y + sa * 26; F.blob(X, Y - 10, 92 * out(u * 2.4) * k, 60 * out(u * 2.4) * k, .6 * k, 1.5); F.blob(X, Y - 12, 46 * k, 32 * k, 1.1 * k, 1); } } }
+    F.paint(g, BLUE_HOT);
+    if (over && t < .2) { if (!C.flash) C.flash = now; const q = now - C.flash; if (q < 45) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#050a24', '#bdeaff', cam[0], cam[1], 57); else if (q < 90) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#e8f8ff', '#0a1650', cam[0], cam[1], 71); } }
   // where the hands cut: three points (forward, right, up) and how thick
   const CUTS = { light0: [[-4, 20, 48], [38, 8, 30], [18, -18, 7], 4], light1: [[-4, -20, 48], [38, -8, 30], [18, 18, 7], 4], light3: [[-4, 0, 66], [40, 0, 40], [28, 0, 2], 6], heavy: [[0, 24, 3], [46, 4, 22], [18, -12, 72], 8, 1.14, .3] };
   function trails(g, p, clip, u, st, R, S, hak, fer, now) {
@@ -368,10 +393,10 @@ window.DRAGON = (() => {
       if (p.t - m.x[1] >= .035) once('hit', () => { const t = find(R.reach * S, R.half), [a, b] = c(); if (t) { g.hit(t, m, 'dbagua', lv, p.face); m.n = 1; } else { m.rec *= R.whiff; play(m.end === 2 ? 'wall' : 'miss'); if (m.end === 2) g.fx('wall', p.x + a * 10, p.y + b * 8, p.face); } g.things(p.x + a * 22, p.y + b * 18, 26, 2); }); return; }
     // Dragon Twister: five passes and a last one, each of them touches each enemy once. Nobody can be hit more than R.passes + 1 times
     if (m.parts === 'dztwist') { once('coil', () => play('coil')); if (T < 0) return; const seen = () => g.targets().filter((t) => Math.hypot(t.x - p.x, t.y - p.y) < R.radius * S + t.r && g.open(t)); TW.at.forEach((q, i) => { if (T >= q) once('w' + i, () => { play('whirl', i); for (const t of seen()) g.touch(t, m, { m: 1, stag: R.stag, pull: R.pull }, 'dpass', lv); }); }); if (T >= TW.last) once('last', () => { play('dlast'); g.shake(7); for (const t of seen()) g.touch(t, m, { m: R.last, stag: R.lastStag, knock: R.lastKnock, big: 1 }, 'dlast', lv); g.things(p.x, p.y, R.radius * S, 1); }); return; }
-    // Blast Breath: a stream that runs forward from the mouth, and stops where something solid is
-    if (m.parts === 'dzbreath') { once('in', () => play('inhale')); if (p.t < m.wu * .82) { aim(R.range); return; } if (T < 0) return; once('go', () => { play('breath'); g.shake(3); m.hitN = new Map(); m.next = .05; m.x = [R.range]; }); const [a, b] = c(), far = (R.range + R.far[lv] + g.more()) * Math.min(1.12, S); m.x = [g.reach(p.x, p.y, p.face, far)]; if (m.x[0] < far - 4) once('wall', () => { m.sn.wallAt = 1; });
+    // Kosanze Ragnaraku: the split runs forward from where the claws went in, and stops where something solid is
+    if (m.parts === 'dzbreath') { once('in', () => play('wind')); if (p.t < m.wu * .82) { aim(R.range); return; } if (T < 0) return; once('go', () => { play('dbagua'); g.shake(9); m.hitN = new Map(); m.next = .05; m.x = [R.range]; }); const [a, b] = c(), far = (R.range + R.far[lv] + g.more()) * Math.min(1.12, S); m.x = [g.reach(p.x, p.y, p.face, far)]; if (m.x[0] < far - 4) once('wall', () => { m.sn.wallAt = 1; });
       const d1 = Math.min(m.x[0], T * R.speed), d0 = Math.max(0, (T - BR.end) * R.speed); if (m.sn.wallAt && d1 >= m.x[0] - 1 && d0 < d1) once('splash', () => { g.fx('dwall', p.x + a * d1, p.y + b * d1 - 12, p.face); g.things(p.x + a * d1, p.y + b * d1, 14, 1); });
       if (T >= m.next && d0 < d1) { m.next += R.every; for (const t of g.targets()) { const dx = t.x - p.x, dy = t.y - p.y, f = dx * a + dy * b, s = Math.abs(dy * a - dx * b); if (f < Math.max(4, d0 - t.r) || f > d1 + t.r || s > width(f) * S + t.r * .8 || (m.hitN.get(t) || 0) >= R.max) continue; m.hitN.set(t, (m.hitN.get(t) || 0) + 1); g.touch(t, m, { m: 1, stag: m.stag, knock: R.push, burn: 1, a: p.face }, 'dfire', lv); } } return; }
   }
-  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, charge, chargeOver, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
+  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, charge, chargeOver, fissure, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
 })();
