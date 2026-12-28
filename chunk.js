@@ -286,6 +286,16 @@ window.CHUNK = (() => {
       // a claymore: a long straight double-edged blade, the arms of the guard slanting up the blade with a knob at each end, a long grip
       // a bastard sword: long, straight and narrow, a plain straight crossbar, a jointed grip like bamboo
       // a northern broadsword: very wide, a dark groove down the middle, a heavy bar and a round pommel
+      case 'great': if (w.end === 'maul') { // Dosun's: a crooked wooden haft swelling into a knob, a ridged collar, and a long dark head, flat and flared at one end, curving to a split point at the other
+        for (let d = -9; d <= n - 4; d += .5) { const k = Math.min(1, (d + 9) / (n + 3)), bend = Math.sin(d * .42) * .9 * (1 - k * .6), t = d > n - 8 ? 2 : .2 + k * 1.1; for (let e = -t; e <= t; e += .5) p(d, e * up > t * .4 ? w.wrap : e * up < -t * .5 ? w.lo2 : w.hilt, (bend + e) * up); }
+        for (let d = n - 6; d <= n - 3; d += .5) for (let e = -3.5; e <= 3.5; e += .5) p(d, d > n - 5 && d < n - 4 ? w.shine : Math.abs(e) > 2.8 ? '#141418' : w.guard, e * up);
+        const at = (e, h) => { e /= .82; h /= .82; if (e > 7 || e < -11) return false; const mid = e < 0 ? -.032 * e * e : 0, half = e > 0 ? 3.6 + 2 * Math.pow(e / 7, 2) : e > -7 ? 3.6 + e * .14 : 2.6 + (e + 7) * .3; if (Math.abs(h - mid) > half) return false; return !(e < -8.5 && Math.abs(h - mid) < (-8.5 - e) * .45); };
+        for (let e = -11; e <= 7; e += .5) for (let h = -9; h <= 6; h += .5) {
+          const E = -e * up, m = e < 0 ? -.04 * e * e : 0;
+          if (at(e, h)) p(n + h, e >= 4.5 ? w.hi : e >= 3.5 ? w.lo : h > m + 1.4 ? w.shine : h < m - 1.4 ? w.lo : w.blade, E);
+          else if (at(e - 1, h) || at(e + 1, h) || at(e, h - 1) || at(e, h + 1)) p(n + h, '#141418', E);
+        }
+        break; }
       case 'great': if (w.viking) { const INK = '#14141c', z = n + 2, wide = (d) => (d > z - 3.5 ? (z - d) * .6 : 2.1);
           for (let d = 1.5; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : Math.abs(o) < .6 && d < z - 5 ? w.spine : o * up > 1 ? w.hi : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
           way(-4, 0, (d) => (R(d * 2) % 3 === 0 ? w.wrap : w.hilt)); for (let o = -1.5; o <= 1.5; o += .5) { p(-4.5, w.guard, o); p(-5, w.guard, o * .6); } p(-5.5, INK);
