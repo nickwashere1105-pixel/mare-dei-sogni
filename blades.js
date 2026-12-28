@@ -2441,6 +2441,9 @@
     });
   }
 
+  // ================= Shirauo, Amande's nodachi =================
+  ITEMS.add([sword('shirauo', 'Shirauo', 'katana', 158, 5.0, { str: 'C', dex: 'A', tec: 'A' }, 'legendary', 'The long nodachi of Charlotte Amande, Big Mom\'s third daughter. A white icefish guards the grip, and it cuts as slowly or as cleanly as she pleases.', 'Slow Ballad', 'Slow Waltz')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
