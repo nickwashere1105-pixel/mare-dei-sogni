@@ -1,0 +1,22 @@
+// node tools/test_nidai.js — Nidai Kitetsu and its two moves: Blue Flame (F) and Old Curse (Y)
+const R = require('path').join(__dirname, '..');
+const { start } = require(R+'/tools/test_ope.js');
+(async()=>{ const T=await start(), {page,run}=T, ev=(f,a)=>page.evaluate(f,a); let fail=0;
+ const check=(n,ok,x='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+n+(ok?'':' '+x))};
+ await ev(()=>{window.__game.player.fruit=null}); await T.hold('nidaikitetsu'); await run(1500);
+ const st=()=>ev(()=>{const p=window.__game.player;return{clip:p.state==='attack'&&p.move.clip,x:p.x,w:p.wb.w.id,wcd:{...(p.wcd||{})},hp:window.__game.enemies.map(e=>e.hp)}});
+ const ready=()=>ev(()=>{const p=window.__game.player;p.wcd={};p.st=p.maxSt;p.state='move';p.move=null;p.face=0;p.lock=null});
+ check('Nidai Kitetsu in hand',(await st()).w==='nidaikitetsu');
+ await T.foes([['brute',110,0],['marine',135,14],['marine',-90,0],['marine',320,0]]); await ready(); await T.key('KeyF',50); await run(300); let s=await st();
+ check('nothing is hurt during the wind-up',s.hp.every(h=>h===9000),JSON.stringify(s));
+ await run(1600); s=await st();
+ check(`Blue Flame burns the one in front and his neighbour (${9000-s.hp[0]}, ${9000-s.hp[1]})`,s.hp[0]<9000&&s.hp[1]<9000&&9000-s.hp[0]<1200,JSON.stringify(s));
+ check('not behind or far; cooldown; ends',s.hp[2]===9000&&s.hp[3]===9000&&s.wcd.nidai1>4&&!s.clip,JSON.stringify(s));
+ await T.foes([['brute',70,0],['marine',130,12],['marine',-90,0],['marine',260,0]]); await ready(); await T.key('KeyY',50); await run(550); s=await st();
+ check('Old Curse: nothing is hurt during the wind-up',s.hp.every(h=>h===9000),JSON.stringify(s));
+ await run(1800); s=await st();
+ check(`the curse strikes both in front (${9000-s.hp[0]}, ${9000-s.hp[1]})`,s.hp[0]<9000&&s.hp[1]<9000&&9000-s.hp[0]<1500,JSON.stringify(s));
+ check('not behind or far; cooldown; ends',s.hp[2]===9000&&s.hp[3]===9000&&s.wcd.nidai2>9&&!s.clip,JSON.stringify(s));
+ await ev(()=>{window.GAME.equipSlot('main',null);window.__game.openMenu('weaponchest')}); await run(300);
+ await ev(()=>[...document.querySelectorAll('.mi')].find(b=>/^Nidai Kitetsu/.test(b.textContent.trim())).click()); await run(300); check('weapon chest hands it over',(await st()).w==='nidaikitetsu');
+ check('no errors',!T.errors.length,T.errors.slice(0,4).join('|')); await T.close(); process.exit(fail?1:0); })();
