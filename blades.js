@@ -741,7 +741,7 @@
       // who was passed: the notch opens on each of them
       const on = W.enemies().filter((n) => n.alive !== false && along({ x, y, a, d }, n, M.half));
       if (S.near) { W.noise(.14, .16, 5600); W.later(M.click, () => { W.tone(2400, .05, 'square', .09, -900); W.later(.03, () => { W.noise(.3, on.length ? .26 : .08, 3400); W.tone(880, .7, 'triangle', .1, -300); W.tone(92, .4, 'sine', .2, -40); if (on.length) W.shake(6); }); }); }
-      return { ...S, k: 'soul1', x, y, d, on: on.map((n) => ({ n, x: n.x, y: n.y })), dur: M.click + .75 };
+      return { ...S, k: 'soul1', x, y, d, on: on.map((n) => ({ n, x: n.x, y: n.y })), dur: M.click + 1.2 };
     };
     SWORDS.add({
       moves: MOVE, by: { soulsolid: ['soul1', 'soul2'] },
@@ -795,13 +795,31 @@
             const d = e.t - M.click; if (d < 0) return;
             for (const o of e.on) {
               if (o.n.alive !== false) { o.x = o.n.x; o.y = o.n.y; }
-              const x = o.x, oy = o.y - 18, k = out(ramp(d, 0, .07)), die = ramp(d, .34, .7); if (die >= 1) continue;
-              // a small cold glow at the root of the notch
-              if (E.field(e.cam, x - 40, oy - 36, x + 40, oy + 36, T)) { E.blob(x, oy + 3, 16 * (1 - die) * k + 2, 14 * (1 - die) * k + 2, 1.05 - .6 * die, 1.4 + 2 * die); E.paint(g, SOUL); }
-              // the arrow notch: two strokes meeting low, opening upward
-              const w = 9 * (1 - die);
-              for (const side of [-1, 1]) blade(g, x - side * 4, oy + 5, x + side * (6 + 30 * k), oy - (6 + 28 * k), w, PALE, TEAL, '#ffffff');
-              for (let i = 0; i < 8; i++) { const j = d / (.4 + .35 * rnd(i + 21)); if (j >= 1) continue; const z = j < .5 ? 4 : 2, X = x + (rnd(i + 22) - .5) * 44, Y = oy - 6 - 30 * j - 14 * rnd(i + 23); poly(g, [[X, Y], [X + z, Y], [X + z, Y + z], [X, Y + z]], i % 3 ? '#5ee8c0' : '#ffffff', null); }
+              const x = o.x, oy = o.y - 18, k = out(ramp(d, 0, .07)), die = ramp(d, .34, .7); if (d >= 1.2) continue;
+              // one V: two arms out of one root, thick there and sharp at both ends, with cold soul fire all along it
+              const len = 1 - .25 * die, root = [x, oy + 12], tip = (side, m = 1) => [x + side * 42 * k * len * m, oy + 12 - 54 * k * len * m];
+              if (E.field(e.cam, x - 90, oy - 90, x + 90, oy + 46, T)) {
+                for (const side of [-1, 1]) { const [tx, ty] = tip(side); for (let i = 0; i <= 14; i++) { const q = i / 14, px = root[0] + (tx - root[0]) * q, py = root[1] + (ty - root[1]) * q, r = (11 - 8 * q) * (1 - die * .7); E.blob(px, py, r * 1.25, r * 1.25, .62 - .2 * die, 1.2 + 1.8 * die);
+                  // flames standing off the arms
+                  if (i % 3 === 1) { const h = (14 + 16 * rnd(i + side + floor(T * 14))) * k * (1 - die * .5); E.blob(px + side * 2, py - h * .45, r * .7, h * .6, .56 - .3 * die, 1.4); } } }
+                E.blob(root[0], root[1] - 2, 17 * k * (1 - die) + 2, 14 * k * (1 - die) + 2, 1.15 - .6 * die, 1.2 + 2 * die); E.paint(g, SOUL);
+              }
+              const w = 1 - die, V = [tip(-1, 1.12), [x, oy - 1 - 3 * (1 - w)], tip(1, 1.12), [x + 8 * w, oy + 7], [x, oy + 12 + 8 * w], [x - 8 * w, oy + 7]];
+              if (w > .12) { poly(g, V, PALE, TEAL); poly(g, V.map(([px, py]) => [x + (px - x) * .8, oy + 6 + (py - oy - 6) * .8]), '#ffffff', null); }
+              // the instant it opens: a white star at the root and a ring along the floor
+              if (d < .12) SWORDS.pix.star(g, x, oy + 8, 26 * (1 - d * 4), '#ffffff', .1, TEAL);
+              const rr = 10 + 42 * out(ramp(d, 0, .3)); g.globalAlpha = 1 - ramp(d, .1, .35);
+              if (d < .35) stroke(g, Array.from({ length: 33 }, (_, i) => [x + cos(i * TAU / 32) * rr, o.y + sin(i * TAU / 32) * rr * .5]), 2, '#5ee8c0');
+              g.globalAlpha = 1;
+              // blood: a spray of drops thrown on past the cut, falling, lying a moment on the ground
+              for (let i = 0; i < 34; i++) {
+                const t = d - .02 * rnd(i + 40); if (t < 0) continue;
+                const up = 40 + 150 * rnd(i + 41), vx = (c * (30 + 120 * rnd(i + 42)) + (rnd(i + 43) - .5) * 90), vy = s * (30 + 120 * rnd(i + 42)) + (rnd(i + 44) - .5) * 40;
+                const h0 = o.y - oy - 6 * rnd(i + 45), land = (up + sqrt(up * up + 1200 * h0)) / 600, tt = min(t, land), px = x + vx * tt, py = oy + vy * tt - up * tt + 300 * tt * tt;
+                if (t > land + .45) continue; const z = t > land ? 2 : rnd(i + 46) < .35 ? 4 : 2, col = i % 3 ? '#c4101c' : '#7a0810';
+                poly(g, [[px, py], [px + (t > land ? 4 : z), py], [px + (t > land ? 4 : z), py + z], [px, py + z]], col, null);
+              }
+              for (let i = 0; i < 12; i++) { const j = d / (.4 + .4 * rnd(i + 21)); if (j >= 1) continue; const z = j < .5 ? 4 : 2, X = x + (rnd(i + 22) - .5) * 60, Y = oy - 6 - 36 * j - 20 * rnd(i + 23); poly(g, [[X, Y], [X + z, Y], [X + z, Y + z], [X, Y + z]], i % 3 ? '#5ee8c0' : '#ffffff', null); }
             }
           },
         },
