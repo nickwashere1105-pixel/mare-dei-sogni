@@ -6,7 +6,7 @@ The internal ids (`tide`, `pelt`, `dawn`, `brute`…) are the old names on purpo
 
 - `data.js`: every race, homeland, background, profession, fighting style, weapon, gift and look option (add entries here to add content)
 - Weapons: taken out to be rebuilt. There is only Unarmed. The equip slots, combat profiles (`combat-data.js`), animations and drawings stay for the new ones; `tools/fixtures/test-weapons.js` adds stand-ins for the tests
-- `swords.js` / `arms.js`: the named weapons and their two moves (F, Y). Blades are in `swords.js`; clubs and the other non-blades are in `arms.js` (so far Kaido's Hassaikai: Thunder Bagua, Ragnaraku · Yamato's Takeru: Raimei Hakke, Shinsoku Hakujaku · Loki's Ragnir: Thorheim, Ragna Izuchi), added through `SWORDS.add`. Tests: `tools/test_wado.js`, `tools/test_arms.js`
+- `swords.js` / `arms.js`: the named weapons and their two moves (F, Y). Blades are in `swords.js`; clubs and the other non-blades are in `arms.js` (so far Kaido's Hassaikai: Thunder Bagua, Ragnaraku · Yamato's Takeru: Raimei Hakke, Shinsoku Hakujaku · Loki's Ragnir: Thorheim, Ragna Izuchi · Nami's Clima-Tact: Thunder Lance Tempo on F), added through `SWORDS.add`. Tests: `tools/test_wado.js`, `tools/test_arms.js`
 - `sprite.js`: procedural pixel character renderer (4 views, idle/walk/attack/guard poses per style) and icons
 - `anims.js`: combat animations, one set per fighting style (stance, walk, run, guard, combo, heavy, dodge attack, counter, skill) and the poses of the fruit abilities. Hitboxes read `arc`, `sweep`, `hits` and `radius` from the same clip that is drawn
 - `creator.js`: the menu (keyboard + controller navigation, stats, summary, saving)
