@@ -908,12 +908,33 @@ window.SWORDS = (() => {
   // what is in the way, so that each viewer sees it struck and sliced as the wave gets there
   const inPath = (L, e, half, speed) => L.filter((n) => n.alive !== false && !n.gone && onPath(e, n, half)).map((n) => ({ x: n.x, y: n.y, at: max(0, hypot(n.x - e.x, n.y - e.y)) / speed }));
 
+  const AIR = ENERGY.palette(['#04241a', '#0a5038', '#12875a', '#3cf09a', '#a8ffd6', '#f6fff9']), CLOUD = ENERGY.palette(['#4a3a26', '#6e5638', '#8a7050', '#a08660', '#c9b48c', '#e0cda8']);
+  // the shared energy (energy.js) wants the camera, which is where this canvas is looking
+  const flare = (g, x0, y0, x1, y1, t) => { const m = g.getTransform(); return ENERGY.field([-m.e, -m.f], x0, y0, x1, y1, t); };
+  // what the wave leaves along the ground: dust rolling off both sides of the cut, and energy standing up out of it
+  function wake(g, e, gone, speed, tall, push, life) {
+    const c = cos(e.a), s = sin(e.a), box = () => flare(g, min(e.x, e.x + c * gone) - push - 70, min(e.y, e.y + s * gone) - tall - 70, max(e.x, e.x + c * gone) + push + 70, max(e.y, e.y + s * gone) + push + 50, e.t);
+    const along = (step, f) => { for (let d = 14, i = 0; d < gone; d += step, i++) { const age = e.t - d / speed; if (age >= 0 && age < life * 1.7) f(e.x + c * d, e.y + s * d, age, i); } };
+    if (!box()) return;
+    along(22, (px, py, age, i) => { for (const side of [-1, 1]) { const off = side * (10 + push * out(min(1, age / .7)) * (.5 + rnd(i * 3 + side))), thin = 1 - ramp(age, .4, life * 1.7), r = (9 + 24 * out(min(1, age / .6)) * (.4 + rnd(i + side + 3200))) * thin; ENERGY.blob(px - s * off, py + c * off * .6 - 14 * age - 4, r, r * .66, .52 - .3 * min(1, age), 1.6); } });
+    ENERGY.paint(g, CLOUD);
+    if (!box()) return;
+    along(11, (px, py, age, i) => { const k = age / life; if (k >= 1) return; const h = tall * (.45 + .75 * rnd(i + 3100)) * (1 - k); ENERGY.blob(px, py - h * .42, 11 + 8 * (1 - k), h * .62, .86 - .5 * k, 1.7); ENERGY.blob(px, py, 13, 6, .95 - .45 * k, .9); });
+    ENERGY.paint(g, AIR);
+  }
+  // a knot of energy where something is struck
+  function knot(g, x, y, q, size, t) {
+    const k = out(ramp(q, 0, .1)), die = ramp(q, .1, .42); if (die >= 1 || !flare(g, x - size * 2.4, y - size * 2.4, x + size * 2.4, y + size * 2.4, t)) return;
+    for (let i = 0; i < 11; i++) { const b = i / 11 * TAU + rnd(i + 3300), r = size * k * (.5 + .9 * rnd(i + 3301)); ENERGY.blob(x + cos(b) * r, y + sin(b) * r * .7 - 24 * die, size * .65 * (1 - die), size * .5 * (1 - die), .72 - .3 * die, 1.7); }
+    ENERGY.blob(x, y, size * 1.3 * (1 - die), size * (1 - die), 1.05 - die * .5, 1.2); ENERGY.paint(g, AIR);
+  }
   Object.assign(DRAW, {
     // upright and unhurried: the blade beside the body, a thin line of green along its edge
     yoru1charge: {
       dim: (e) => .34 * ramp(e.t, 0, MOVES.yoru1.wu),
       over(g, e, now) {
         const q = e.q, u = ramp(e.t, 0, MOVES.yoru1.wu), f = facing(q.face), x0 = q.x - f * 12, y0 = q.y - HIP + 2, x1 = q.x - f * (30 + 26 * u), y1 = y0 - 5 - 4 * u;
+        if (u > .3 && flare(g, min(x0, x1) - 24, y0 - 34, max(x0, x1) + 24, y0 + 20, e.t)) { for (let i = 0; i < 9; i++) ENERGY.blob(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8 - 3, 12, 6 + 9 * u, .34 + .26 * u, 1.8); ENERGY.paint(g, AIR); }
         if (u > .2) blade(g, x0, y0, x1, y1, 2 + 3 * u, Y.edge, null, null);
         const k = (e.t * 2.6) % 1; if (u > .35) star(g, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 4 + 5 * sin(k * PI), Y.white, 0, Y.edge);
         for (let i = 0; i < 16 * u; i++) { const p = rnd(i + 2200), k2 = (rnd(i + 2201) + e.t * 1.8) % 1, r = 26 * (1 - k2); dot(g, x0 + (x1 - x0) * p + cos(i * 2.4) * r, y0 + (y1 - y0) * p + sin(i * 2.4) * r * .7, i % 3 ? Y.edge : Y.white); }
@@ -930,11 +951,16 @@ window.SWORDS = (() => {
       over(g, e, now) {
         const M = MOVES.yoru1, t = e.t, c = cos(e.a), s = sin(e.a), free = e.d >= M.range - 6, gone = free ? M.speed * t : min(e.d, M.speed * t), die = free ? ramp(gone, 1000, 1300) : ramp(t, e.far, e.far + .14), x = e.x + c * (24 + gone), y = e.y - HIP + s * (24 + gone);
         for (const o of e.cuts) slice(g, o, t - o.at, facing(e.a));
+        wake(g, e, min(e.d, M.speed * t), M.speed, 34, 40, .55);
         if (die < 1) {
           const R = (64 + 58 * out(ramp(t, 0, .12))) * (1 - die);
           // a band of air, bent a little along its length
           const band = (shift, size, thick, col) => { const A = [], B = []; for (let i = 0; i <= 28; i++) { const k = i / 28 * 2 - 1, b = k * 1.38, twist = sin(k * 4 + t * 26) * 3, u = (cos(b) - 1) * R * size * .62 + shift + twist, v = sin(b) * R * size, w = thick * cos(k * PI / 2) + 1; A.push([x + c * u - s * v, y + s * u + c * v * .85]); B.push([x + c * (u - w) - s * v, y + s * (u - w) + c * v * .85]); } poly(g, [...A, ...B.reverse()], col, null); };
           if (abs(c) > .7) ripple(g, x - c * 62, y, 46, R * 1.7, t);
+          if (flare(g, x - R * 1.6 - 180 * abs(c), y - R * 1.3 - 180 * abs(s), x + R * 1.6 + 180 * abs(c), y + R * 1.3 + 180 * abs(s), t)) {
+            for (let i = 0; i < 84; i++) { const k = rnd(i + 3400) * 2 - 1, q = (rnd(i + 3401) + t * (2.4 + rnd(i + 3402))) % 1, v = sin(k * 1.38) * R * (1 + .12 * q), u = (cos(k * 1.38) - 1) * R * .62 - 8 - q * (60 + 90 * rnd(i + 3403)) * min(1, gone / 90), z = (30 - 20 * q) * (1 - .55 * abs(k)) * (1 - die) + 6; ENERGY.blob(x + c * u - s * v, y + s * u + c * v * .85, z * 1.25, z * .8, .84 - .62 * q, 1.7); }
+            ENERGY.paint(g, AIR);
+          }
           const was = g.globalAlpha;
           g.globalAlpha = was * .34; band(-34, .94, 15, Y.pale); g.globalAlpha = was * .2; band(-60, .84, 12, Y.pale); g.globalAlpha = was;
           band(2, 1.04, 46, Y.dark); band(1, 1.02, 34, Y.deep); band(2, 1, 22, Y.edge); band(3, .98, 14, Y.pale); band(6, 1.02, 4, Y.white);
@@ -943,6 +969,7 @@ window.SWORDS = (() => {
         // on each one it meets
         for (const n of e.on) {
           const q = t - n.at; if (q < 0 || q > .5) continue; const nx = n.x, ny = n.y - HIP, k = out(ramp(q, 0, .1)), w = 1 - ramp(q, .14, .5);
+          knot(g, nx, ny, q, 20, t);
           crescent(g, nx + c * (20 + 26 * k), ny + s * (20 + 26 * k), e.a, 18 + 30 * k, 12 * w, Y.pale, Y.deep, 1.4, .6);
           if (q < .09) star(g, nx, ny, 26, Y.white, .3, Y.edge);
           for (let i = 0; i < 16; i++) { const b = e.a + (rnd(i + 2450) - .5) * 2.2, r = (24 + 70 * rnd(i + 2451)) * k; if (rnd(i + 2452) < w + .15) dot(g, nx + cos(b) * r, ny + sin(b) * r * .7 + 40 * q * q, i % 4 ? Y.edge : Y.dust, q < .2 ? 2 : 1); }
@@ -959,6 +986,7 @@ window.SWORDS = (() => {
         for (let i = 0; i < 34 * u; i++) { const k = (rnd(i + 2500) + e.t * (.5 + .5 * rnd(i + 2501))) % 1; dot(g, q.x + (rnd(i + 2502) - .5) * 130, q.y + 16 - k * 60 * rnd(i + 2503), i % 3 ? Y.dust : Y.edge, i % 7 === 0 ? 2 : 1); }
         if (raised <= 0) return;
         if (u > .4) ripple(g, (x0 + x1) / 2, (y0 + y1) / 2, 30, 60, e.t, .8);
+        if (u > .5 && flare(g, x1 - 46, y1 - 46, x1 + 46, y0 + 24, e.t)) { const w = ramp(u, .5, 1); for (let i = 0; i <= 8; i++) { const k = i / 8; ENERGY.blob(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 10 + 8 * k * w, 14 + 10 * k * w, .3 + .45 * k * w, 1.8); } ENERGY.blob(x1, y1, 22 * w + 6, 22 * w + 6, .5 + .45 * w, 1.6); ENERGY.paint(g, AIR); }
         blade(g, x0, y0 + 4, x1, y1 - 6, 2 + 4 * u, u > .7 ? Y.pale : Y.edge, u > .55 ? Y.deep : null, null);
         for (let i = 0; i < 24; i++) { const k = (rnd(i + 2510) + e.t * 2.1) % 1, p = rnd(i + 2511), b = rnd(i + 2512) * TAU, r = 40 * (1 - k); dot(g, x0 + (x1 - x0) * p + cos(b) * r, y0 + (y1 - y0) * p + sin(b) * r, k > .7 ? Y.white : Y.edge); }
         const k = (e.t * 3) % 1; star(g, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 4 + 6 * sin(k * PI), Y.white, 0, Y.edge);
@@ -979,6 +1007,7 @@ window.SWORDS = (() => {
         // the field slides apart along the cut, then settles
         if (!e.calm) { const open = 18 * out(ramp(t, .04, .2)) * (1 - ramp(t, .75, 1.15)); sunder(g, e.x + c * 60, e.y + s * 60, e.a, open); }
         for (const o of e.cuts) slice(g, o, t - o.at, facing(e.a));
+        wake(g, e, gone, M.speed, 110, 74, .8);
         // pieces of the ground lifted, and falling back
         const along = (i) => rnd(i + 2700) * e.d;
         for (let i = 0; i < 34; i++) { const d = along(i), age = t - d / M.speed; if (d > gone || age < 0 || age > .8) continue; const side = i % 2 ? 1 : -1, off = side * (12 + 40 * age * (.5 + rnd(i + 2701))), px = e.x + c * d - s * off, py = e.y + s * d + c * off * .6 - (110 + 70 * rnd(i + 2702)) * age + 270 * age * age, z = (3 + 5 * rnd(i + 2703)) * (1 - age / .8), r = age * 7 + i; poly(g, [0, 1, 2, 3].map((j) => [px + cos(r + j * PI / 2) * z * (j % 2 ? .7 : 1.3), py + sin(r + j * PI / 2) * z * (j % 2 ? .7 : 1)]), i % 3 ? Y.soil : Y.dust, Y.ink); }
@@ -989,6 +1018,10 @@ window.SWORDS = (() => {
             poly(g, [[fx, fy + 8], [fx + c * 10, fy - tall * .3], [fx + c * 4, fy - tall * .72], [x, y - tall], [x - c * long * .1 - 5 * open, y - tall * .8], [x - c * long * .22 - 8 * open, y - tall * .5], [bx + c * long * .45, by - tall * .24], [bx, by + 2]], col, null); };
           if (!e.calm) sunder(g, x, y - 60, -PI / 2, 16 * open);
           ripple(g, x - 58 * open, y - 110, 30, 240, t, 1.4); ripple(g, x + 58 * open, y - 110, 30, 240, t + 1, 1.4);
+          if (flare(g, x - 260, y - 460, x + 260, y + 40, t)) {
+            for (let i = 0; i < 90; i++) { const q = (rnd(i + 3500) + t * (1.8 + rnd(i + 3501))) % 1, h = rnd(i + 3502), back = (26 + 150 * (1 - h) ** 1.6 + 46 * q) * open, z = (34 - 22 * q) * open; ENERGY.blob(x - c * back, y - s * back - h * 330 - q * 50, z, z * 1.5, .8 - .55 * q, 1.8); }
+            ENERGY.paint(g, AIR);
+          }
           wall(190 * open, 440, Y.dark, 6 * open); wall(132 * open, 430, Y.deep, 5 * open); wall(84 * open, 425, Y.edge, 4 * open); wall(46 * open, 418, Y.pale, 3 * open); wall(18 * open, 410, Y.white, 1);
           // black flakes and green sparks peel off it
           for (let i = 0; i < 40; i++) { const k = (rnd(i + 2800) + t * (1.6 + rnd(i + 2801))) % 1, side = i % 2 ? 1 : -1, off = side * (20 + 60 * k) * open, py = y - 300 * rnd(i + 2802) - 40 * k, z = (2 + 4 * rnd(i + 2803)) * (1 - k) * open;
@@ -997,6 +1030,7 @@ window.SWORDS = (() => {
         // on each one it meets: a line straight up through them, and the air knocked out in a ring
         for (const n of e.on) {
           const q = t - n.at; if (q < 0 || q > .6) continue; const k = out(ramp(q, 0, .2)), w = 1 - ramp(q, .15, .55);
+          knot(g, n.x, n.y - HIP, q, 30, t);
           blade(g, n.x, n.y - HIP - 90, n.x, n.y + 16, 15 * w, Y.white, Y.edge, null);
           if (q < .4) { const R = 14 + 50 * out(ramp(q, 0, .4)); stroke(g, arc(n.x, n.y, R, R * .45, 0, 0, PI), 6 * (1 - q / .4), Y.pale); stroke(g, arc(n.x, n.y, R, R * .45, 0, PI, TAU), 6 * (1 - q / .4), Y.pale); }
           for (let i = 0; i < 18; i++) { const b = rnd(i + 2850) * TAU, r = (18 + 60 * rnd(i + 2851)) * k; if (rnd(i + 2852) < w + .15) dot(g, n.x + cos(b) * r, n.y - HIP + sin(b) * r * .6 + 60 * q * q, i % 3 ? Y.edge : Y.soil, q < .25 ? 2 : 1); }
