@@ -2788,7 +2788,7 @@
   function shell(e, mx, my, a, d, M, size) {
     const ex = e.x + cos(a) * d, ey = e.y - HIP + sin(a) * d, gone = ramp(e.t, .32, e.dur), go = ramp(e.t, 0, M.fly), from = ramp(e.t, .36, .6), L = hypot(ex - mx, ey - my), an = atan2(ey - my, ex - mx), t = e.t - M.fly;
     // the tail is drawn up into the burst
-    for (let u = from; u <= go; u += 2.5 / max(20, L)) { const k = (u - from) / max(.05, go - from), r = max(1.6, (2 + 9 * k * k) * (1 - .6 * from) * (.4 + .6 * size)); blob(mx + cos(an) * L * u, my + sin(an) * L * u, r, r, .4 + .8 * k, .65); }
+    for (let u = from; u <= go; u += 2.5 / max(20, L)) { const k = (u - from) / max(.05, go - from), r = max(2.5, (4.5 + 6.5 * k * k) * (1 - .6 * from) * (.4 + .6 * size)); blob(mx + cos(an) * L * u, my + sin(an) * L * u, r, r, .75 + .45 * k, .65); }
     if (t < 0) { blob(mx + cos(an) * L * go, my + sin(an) * L * go, 12 * size, 11 * size, 1.25, 1); return; }
     const r = 42 * size * out(ramp(t, 0, .1)) * (1 - .75 * gone) + 2, spike = out(ramp(t, 0, .12)) * (1 - gone), n = size < 1 ? 9 : 13;
     blob(ex, ey, r, r * .9, 1.3 * (1 - .35 * gone), 1);
