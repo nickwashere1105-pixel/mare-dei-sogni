@@ -2,7 +2,7 @@
 // Each one is written here whole: the item, its two moves (F, Y), the body, what strikes and what is seen.
 'use strict';
 (() => {
-  const { sin, cos, round, min, max, floor, hypot, atan2, abs, sqrt, PI } = Math, TAU = PI * 2;
+  const { sin, cos, sign, round, min, max, floor, hypot, atan2, abs, sqrt, PI } = Math, TAU = PI * 2;
   const { poly, blade, stroke, ramp, out, rnd, HIP } = SWORDS.pix;
   // how far a lunge or a blast gets: up to the first wall (a lunge also stops at things that stand)
   function split(W, x, y, a, far) { let d = 0; while (d < far) { const n = min(far, d + 6); if (!W.clear(x, y, x + cos(a) * n, y + sin(a) * n)) break; d = n; } return d; }
@@ -1977,8 +1977,8 @@
     const MOVE = {
       // a winding torrent of fire runs out from the blade and burns each one in its way once
       karyu1: { name: 'Karyudon', tone: [150, 520], m: 2.6, wu: .5, act: .14, rec: .65, stam: 36, stag: 85, knock: 140, cd: 9, far: 180, fly: .3, steps: 6, wide: 30, ahead: 100 },
-      // great rings of fire turn above him, and dragon-headed streams pour down out of them on everyone in front
-      karyu2: { name: 'Omori Karyudon', tone: [60, 340], m: 4.2, wu: 1.15, act: .2, rec: 1.1, stam: 66, stag: 180, knock: 240, cd: 26, seek: 250, short: 140, radius: 52, fall: .3, gap: .11, ahead: 130 },
+      // he leaps, draws two circles of fire one inside the other in the air, loops burst out of them, and dragon-headed streams pour down on everyone in front
+      karyu2: { name: 'Omori Karyudon', tone: [60, 340], m: 4.2, wu: 1.6, act: .2, rec: 1.25, stam: 66, stag: 180, knock: 240, cd: 26, seek: 300, short: 175, radius: 62, fall: .3, gap: .09, streams: 8, up: 54, ahead: 130 },
     };
     const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
     // Karyudon's torrent: a point u along the way, v to the side
@@ -1994,10 +1994,10 @@
       if (S.near) { W.noise(.6, .36, 800); W.tone(95, .5, 'sawtooth', .13, 120); W.shake(6); W.later(M.fly, () => { W.noise(.4, .3, 1500); W.tone(64, .45, 'sine', .24, -22); W.shake(6); }); }
       return { ...S, k: 'karyu1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .85 };
     };
-    // where the five streams come down: the nearest enemies in front first, the rest fanned over the ground ahead. Every screen works it out alike
+    // where the streams come down: the nearest enemies in front first, the rest fanned over the ground ahead. Every screen works it out alike
     function marks(W, x, y, a) {
-      const M = MOVE.karyu2, P = W.enemies().filter((n) => n.alive !== false && hypot(n.x - x, n.y - y) < M.seek && abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))) < 1.3 && W.clear(x, y, n.x, n.y)).sort((m, n) => hypot(m.x - x, m.y - y) - hypot(n.x - x, n.y - y)).slice(0, 5).map((n) => [n.x, n.y]);
-      for (const [turn, far] of [[0, 1], [-.6, 1.05], [.6, 1.05], [-1.1, .8], [1.1, .8]]) { if (P.length >= 5) break; const d = split(W, x, y, a + turn, M.short * far); P.push([x + cos(a + turn) * d, y + sin(a + turn) * d]); }
+      const M = MOVE.karyu2, P = W.enemies().filter((n) => n.alive !== false && hypot(n.x - x, n.y - y) < M.seek && abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))) < 1.3 && W.clear(x, y, n.x, n.y)).sort((m, n) => hypot(m.x - x, m.y - y) - hypot(n.x - x, n.y - y)).slice(0, M.streams).map((n) => [n.x, n.y]);
+      for (const [turn, far] of [[0, 1], [-.55, 1.1], [.55, 1.1], [-1.05, .85], [1.05, .85], [-.25, .65], [.25, .65], [0, 1.45]]) { if (P.length >= M.streams) break; const d = split(W, x, y, a + turn, M.short * far); P.push([x + cos(a + turn) * d, y + sin(a + turn) * d]); }
       return P;
     }
     MOVE.karyu2.tick = (p, mv, dt, W) => {
@@ -2007,17 +2007,30 @@
     };
     MOVE.karyu2.see = (W, q, S) => {
       const M = MOVE.karyu2, P = marks(W, q.x, q.y, S.a);
-      if (S.near) { W.noise(.8, .34, 700); W.tone(70, .8, 'sawtooth', .12, 90); P.forEach((_, i) => W.later(M.fall + i * M.gap, () => { W.noise(.4, .34, 1000 + 160 * i); W.tone(58 + 6 * i, .45, 'sine', .28, -20); W.shake(8); })); }
-      return { ...S, k: 'karyu2', x: q.x, y: q.y, P, dur: M.fall + 4 * M.gap + .75 };
+      if (S.near) { W.noise(.8, .34, 700); W.tone(70, .8, 'sawtooth', .12, 90); W.shake(9); P.forEach((_, i) => W.later(M.fall + i * M.gap, () => { W.noise(.4, .34, 1000 + 160 * i); W.tone(58 + 6 * i, .45, 'sine', .28, -20); W.shake(8); })); }
+      return { ...S, k: 'karyu2', x: q.x, y: q.y, P, dur: M.fall + (M.streams - 1) * M.gap + .8 };
     };
     // the rings above him: offset from their middle, radii, tilt, turning speed
-    const RINGS = [[-72, -4, 62, 40, .5, 3.2], [6, -34, 84, 36, -.3, -2.6], [74, -8, 56, 48, .8, 2.9], [-6, 12, 118, 30, .06, -2.2], [30, -30, 42, 56, -.8, 3.6]];
+    const RINGS = [[-118, -6, 80, 50, .5, 3.6], [8, -44, 118, 46, -.3, -3], [120, -10, 76, 62, .8, 3.3], [-10, 16, 178, 40, .06, -2.6], [50, -36, 58, 76, -.8, 4], [-60, -26, 64, 70, .9, -3.8], [20, 24, 140, 56, -.22, 2.4]];
+    // the two circles of flame, one inside the other, drawn as far round as k1 and k2, turning against each other
+    function twin(g, e, x, y, k1, k2, fade, T) {
+      if (fade >= .6 || k1 <= 0) return; const lines = [], thin = 1 - fade, C = [[50, k1, 4.2, 11], [96, k2, -3, 15]];
+      if (E.field(e.cam, x - 140, y - 140, x + 140, y + 140, T)) {
+        for (const [R, k, turn, n] of C) { if (k <= 0) continue; const a0 = -PI / 2 + e.t * turn, way = sign(turn), P = [], m = 80;
+          for (let j = 0; j <= m * k; j++) { const a = a0 + way * j / m * TAU, X = x + cos(a) * R, Y = y + sin(a) * R; P.push([X, Y]); E.blob(X, Y, 12 * thin, 12 * thin, .5, 1.6 * thin); E.blob(X, Y, 8 * thin + 1, 8 * thin + 1, .75, 1 * thin); E.blob(X, Y, 4 * thin + 1, 4 * thin + 1, 1.05, .4); }
+          for (let j = 0; j < n; j++) { if (j / n > k) continue; const a = a0 + way * j / n * TAU; for (let i = 1; i <= 4; i++) { const b = a - way * i * .07, r = R + i * 6; E.blob(x + cos(b) * r, y + sin(b) * r, (9 - i * 1.7) * thin, (9 - i * 1.7) * thin, .72 - .07 * i, 1.3); } }
+          lines.push(P); }
+        E.paint(g, FIRE);
+      }
+      if (fade < .4) for (const P of lines) if (P.length > 1) stroke(g, P, 4, HOT);
+    }
     const onRing = (x, y, [ox, oy, rx, ry, tilt], a, k = 1) => { const u = cos(a) * rx * k, v = sin(a) * ry * k; return [x + ox * k + u * cos(tilt) - v * sin(tilt), y + oy * k + u * sin(tilt) + v * cos(tilt)]; };
     function rings(g, e, x, y, u, fade, T) {
       const lines = [];
-      if (E.field(e.cam, x - 190, y - 120, x + 190, y + 110, T)) {
-        RINGS.forEach((R, i) => { const k = ramp(u, i * .12, i * .12 + .5); if (k <= 0 || fade >= .45) return; const P = []; for (let j = 0; j <= 56; j++) { const a = e.t * R[5] + i * 2 + j / 56 * TAU * k; P.push(onRing(x, y, R, a, .6 + .4 * out(k))); }
-          for (const [X, Y] of P) { E.blob(X, Y, 8 * (1 - fade) + 1, 8 * (1 - fade) + 1, .62, 1.3 * (1 - fade)); E.blob(X, Y, 4 * (1 - fade) + 1, 4 * (1 - fade) + 1, .9, .6); } lines.push(P); });
+      if (E.field(e.cam, x - 260, y - 150, x + 260, y + 130, T)) {
+        RINGS.forEach((R, i) => { const k = ramp(u, i * .08, i * .08 + .5); if (k <= 0 || fade >= .45) return; const P = []; for (let j = 0; j <= 56; j++) { const a = e.t * R[5] + i * 2 + j / 56 * TAU * k; P.push(onRing(x, y, R, a, .6 + .4 * out(k))); }
+          // the loops stay out of the inner circle, so that he is seen in it
+          let run = []; for (const [X, Y] of P) { if (hypot(X - x, Y - y - 14) < 46) { if (run.length > 1) lines.push(run); run = []; continue; } run.push([X, Y]); E.blob(X, Y, 8 * (1 - fade) + 1, 8 * (1 - fade) + 1, .62, 1.3 * (1 - fade)); E.blob(X, Y, 4 * (1 - fade) + 1, 4 * (1 - fade) + 1, .9, .6); } if (run.length > 1) lines.push(run); });
         E.paint(g, FIRE);
       }
       if (fade < .5) for (const P of lines) stroke(g, P, 2, HOT);
@@ -2040,7 +2053,7 @@
         // drawn back across the body, then cut level so the fire runs off the tip
         karyu1: [[0, {}], [.5, { r: [-6, -2], ang: 170, l: [-4, 0], lean: -4, crouch: 4, wide: 11 }], [1, { r: [-9, -3], ang: 190, l: [-7, -1], lean: -6, crouch: 6, wide: 13 }], [1.25, { r: [14, -2], ang: -10, l: [8, 0], lean: 11, crouch: 6, wide: 14 }], [2.4, { r: [13, 0], ang: 10, l: [7, 1], lean: 8, crouch: 5, wide: 12 }], [3, {}]],
         // held straight up over his head and turned, then brought down at them
-        karyu2: [[0, {}], [.5, { r: [1, -12], ang: -90, l: [-4, -6], crouch: 2, wide: 11 }], [1, { r: [0, -15], ang: -96, l: [-9, -8], lean: -5, crouch: 3, wide: 13 }], [1.3, { r: [13, -4], ang: 15, l: [6, -3], lean: 12, crouch: 7, wide: 15 }], [2.4, { r: [12, -1], ang: 30, l: [5, -1], lean: 9, crouch: 6, wide: 13 }], [3, {}]],
+        karyu2: [[0, {}], [.18, { r: [-4, 4], ang: 130, l: [-3, 6], crouch: 9, wide: 12 }], [.3, { r: [8, -8], ang: -30, l: [-8, -4], hop: 36, wide: 8 }], [.45, { r: [0, -14], ang: -90, l: [-9, -6], hop: 54, wide: 9 }], [.6, { r: [-11, -2], ang: 180, l: [7, -6], hop: 56, wide: 9 }], [.75, { r: [0, 6], ang: 90, l: [8, -4], hop: 54, wide: 9 }], [1, { r: [1, -15], ang: -96, l: [-9, -8], hop: 56, lean: -5, wide: 12 }], [1.3, { r: [13, -4], ang: 25, l: [6, -3], hop: 52, lean: 12, wide: 13 }], [2.25, { r: [12, -1], ang: 35, l: [5, -1], hop: 44, lean: 9, wide: 12 }], [2.65, { r: [9, 2], ang: 40, l: [4, 2], lean: 6, crouch: 9, wide: 14 }], [3, {}]],
       },
       draw: {
         karyu1charge: {
@@ -2051,11 +2064,11 @@
           },
         },
         karyu2charge: {
-          dim: (e) => .65 * ramp(e.t, 0, .5),
+          dim: (e) => .45 * ramp(e.t, 0, .5),
           over(g, e, now) {
-            const q = e.q, u = ramp(e.t, 0, MOVE.karyu2.wu);
-            rings(g, e, q.x, q.y - HIP - 92, u, 0, now / 1000);
-            if (u > .2) stroke(g, [[q.x, q.y - HIP - 20], [q.x + sin(e.t * 9) * 5, q.y - HIP - 50], [q.x, q.y - HIP - 82]], 4, HOT);
+            const q = e.q, u = ramp(e.t, 0, MOVE.karyu2.wu), x = q.x, y = q.y - HIP - MOVE.karyu2.up;
+            if (u > .68) rings(g, e, x, y - 14, ramp(u, .68, 1), 0, now / 1000);
+            twin(g, e, x, y, ramp(u, .27, .55), ramp(u, .45, .76), 0, now / 1000);
           },
         },
         // one torrent, thick and ragged, white down its middle, no head and no body
@@ -2080,19 +2093,19 @@
         },
         // the rings turn above; out of them the streams pour down, each with a molten head, and burst where they strike
         karyu2: {
-          dim: (e) => .65 * (1 - ramp(e.t, e.dur - .35, e.dur)),
+          dim: (e) => .45 * (1 - ramp(e.t, e.dur - .35, e.dur)),
           over(g, e, now) {
-            const M = MOVE.karyu2, T = now / 1000, x = e.x, y = e.y - HIP - 92, last = M.fall + 4 * M.gap, gone = ramp(e.t, e.dur - .4, e.dur - .05); if (gone >= 1) return;
+            const M = MOVE.karyu2, T = now / 1000, x = e.x, y = e.y - HIP - M.up, last = M.fall + (M.streams - 1) * M.gap, gone = ramp(e.t, e.dur - .4, e.dur - .05); if (gone >= 1) return;
             const first = e.t - M.fall; if (first >= 0 && first < .08) { g.globalAlpha = .86; E.burst(g, e.P[0][0], e.P[0][1] - HIP, '#1c0602', '#ffc23c', e.cam[0], e.cam[1], 131); g.globalAlpha = 1; }
-            rings(g, e, x, y, 1, ramp(e.t, last, e.dur - .1), T);
+            const out2 = ramp(e.t, last, e.dur - .1); rings(g, e, x, y - 14, 1, out2, T); twin(g, e, x, y, 1, 1, out2, T);
             const heads = [];
             e.P.forEach(([px, py], i) => {
               const hit = M.fall + i * M.gap, go = ramp(e.t, max(0, hit - M.fall), hit) ** 1.5, d = e.t - hit, die = ramp(d, .14, .36); if (go <= 0 || die >= .7) return;
-              const tx = px, ty = py - HIP, [sx, sy] = onRing(x, y, RINGS[i], i * 1.7 + 1), side = i % 2 ? 1 : -1;
+              const tx = px, ty = py - HIP, ang = -PI / 2 + (i % 2 ? 1 : -1) * (.25 + .28 * i), sx = x + cos(ang) * 96, sy = y + sin(ang) * 96, side = i % 2 ? 1 : -1;
               const path = (k) => { const v = 1 - k; return [v * v * v * sx + 3 * v * v * k * (sx + side * 90) + 3 * v * k * k * (tx - side * 50) + k * k * k * tx, v * v * v * sy + 3 * v * v * k * (sy - 30) + 3 * v * k * k * (ty - 120) + k * k * k * ty]; };
               const core = [], from = die;
               if (E.field(e.cam, Math.min(sx, tx) - 120, Math.min(sy, ty) - 140, Math.max(sx, tx) + 120, Math.max(sy, ty) + 90, T + i)) {
-                for (let j = 0; j <= 44; j++) { const k = from + (go - from) * j / 44, r = (4 + 9 * k) * (1 - die) + 1, [X, Y] = path(k); core.push([X, Y]); E.blob(X, Y, r * 1.25, r * 1.25, .52, 1.4 * (1 - die)); E.blob(X, Y, r * .75, r * .75, .8, .8 * (1 - die)); }
+                for (let j = 0; j <= 44; j++) { const k = from + (go - from) * j / 44, r = (5 + 13 * k) * (1 - die) + 1, [X, Y] = path(k); core.push([X, Y]); E.blob(X, Y, r * 1.25, r * 1.25, .52, 1.4 * (1 - die)); E.blob(X, Y, r * .75, r * .75, .8, .8 * (1 - die)); }
                 if (d >= 0) { const open = out(ramp(d, 0, .12)), R = M.radius * open * (1 - die * .7); E.blob(tx, ty + 8, R * 1.25, R * .8, .62, 1.8 * (1 - die)); E.blob(tx, ty, R * .7, R * .6, .95, 1.2 * (1 - die)); E.blob(tx, ty, R * .34, R * .3, 1.18, .8 * (1 - die)); if (die < .35) for (let j = 0; j < 5; j++) { const a = -PI * (j + .5) / 5; E.arc(E.bolt([tx, ty], [tx + cos(a) * R * 1.5, ty + sin(a) * R * 1.7], T, j + i * 9, 9, 8 * (1 - die) + 1, 2), .98); } }
                 E.paint(g, FIRE);
               }
@@ -2100,7 +2113,7 @@
               if (d < .06) { const [hx, hy] = path(go), [bx, by] = path(max(0, go - .05)); heads.push([hx, hy, atan2(hy - by, hx - bx)]); }
               if (d >= 0) for (let j = 0; j < 30; j++) { const life = .2 + .3 * rnd(j + i * 40 + 180); if (d > life) continue; const a = -rnd(j + i * 40 + 181) * PI, v = 90 + 200 * rnd(j + i * 40 + 182); dot(g, tx + cos(a) * (16 + v * d), ty + sin(a) * (16 + v * d) + 260 * d * d, j % 3 ? '#ffc23c' : '#fff6d0', rnd(j + 183) < .3 ? 4 : 2); }
             });
-            for (const h of heads) head(g, ...h, 27);
+            for (const h of heads) head(g, ...h, 36);
           },
         },
       },

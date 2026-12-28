@@ -14,7 +14,7 @@ const { start } = require(R+'/tools/test_ope.js');
  check('not behind or far; cooldown; ends',s.hp[2]===9000&&s.hp[3]===9000&&s.wcd.karyu1>4&&!s.clip,JSON.stringify(s));
  await T.foes([['brute',95,0],['marine',130,24],['marine',-90,0],['marine',420,0]]); await ready(); await T.key('KeyY',50); await run(600); s=await st();
  check('Omori Karyudon: nothing is hurt during the wind-up',s.hp.every(h=>h===9000),JSON.stringify(s));
- await run(2600); s=await st();
+ await run(3600); s=await st();
  check(`the streams take both (${9000-s.hp[0]}, ${9000-s.hp[1]})`,s.hp[0]<9000&&s.hp[1]<9000&&9000-s.hp[0]<1200,JSON.stringify(s));
  check('not behind or far; cooldown; ends',s.hp[2]===9000&&s.hp[3]===9000&&s.wcd.karyu2>9&&!s.clip,JSON.stringify(s));
  await ev(()=>{window.GAME.equipSlot('main',null);window.__game.openMenu('weaponchest')}); await run(300);
