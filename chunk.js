@@ -95,7 +95,7 @@ window.CHUNK = (() => {
       // when the hand is near the shoulder the elbow goes out: nobody has rubber arms
       const full = 5.2 * (s.race === 'reach' ? 1.5 : 1), bend = n < full - .6 ? Math.sqrt(Math.max(0, full * full - n * n)) / 2 * .8 : 0, m = [(sh[0] + hd[0]) / 2, (sh[1] + hd[1]) / 2], away = side ? -1 : sh[0] < cx ? -1 : 1; let e = null; if (bend > .5 && n > .5) { const nx = -dy / n, ny = dx / n, z = (Math.abs(nx) > .25 ? Math.sign(nx) === away : ny > 0) ? 1 : -1; e = [m[0] + nx * z * bend, m[1] + ny * z * bend]; }
       const w = Math.max(1, AW - (side && AW > 1 && far ? 1 : 0)); if (e) { limb(sh, e, w, tone, 0, .5); limb(e, hd, w, tone, .5, 1); } else limb(sh, hd, w, tone);
-      const hc = glove ? ramp(glove.c) : fist ? ramp(fist.c) : B.sleeve > 90 && false ? slv : skin, hi = F(hd[0] - AW / 2 + .5), hh = F(hd[1]); put(hi, hh, far ? hc.d : hc.l); if (AW > 1) put(hi + 1, hh, far ? hc.k : hc.d); const ring = O && O.hand[right ? 'R' : 'L']; if (ring) put(hi, hh, ring.band[0]);
+      const hc = glove ? ramp(glove.c) : fist ? ramp(fist.c) : B.sleeve > 90 && false ? slv : skin, hi = F(hd[0] - AW / 2 + .5), hh = F(hd[1]); put(hi, hh, far ? hc.d : hc.l); if (AW > 1) put(hi + 1, hh, far ? hc.k : hc.d); const ring = O && O.hand[right ? 'R' : 'L']; if (ring) put(hi, hh, ring.band[0]); if (O && window.WEARACC) WEARACC.chunkArm({ put, sh, e, hd, w, right, far, O, t });
       if (B.epaulet && !far) { const i = F(sh[0] - AW / 2), g2 = ramp(B.epaulet); box(i, ty, AW, 1, g2.m); put(i + (sh[0] < cx ? 0 : AW - 1), ty + 1, g2.d); } if (B.pad && !far) { const i = F(sh[0] - AW / 2), p2 = ramp(B.pad); box(i, ty, AW + (side ? 1 : 0), 1, p2.l); box(i, ty + 1, AW + (side ? 1 : 0), 1, p2.d); } };
 
     const LY = o.layer; if (LY) for (const n of ['back', 'mane', 'legs', 'trunk', 'head']) LY[n] = new Array(CW * CH); const sheet = (n) => { if (LY) page = LY[n]; }; sheet('back'); // the body in pieces, for whoever moves them alone (jetbody.js)
@@ -115,11 +115,18 @@ window.CHUNK = (() => {
     if (O && B.tail && !back) { for (let n = 0; n < tailN; n++) if (side) box(cx - 2 - blow(n, tailN), hipJ + n, 3, 1, c.k); else box(cx - 4 - (n > 2 ? 1 : 0) + (n > 2 ? sway : 0), hipJ + n, 8 + (n > 2 ? 2 : 0), 1, c.k); }
     if (O && B.cut === 'cape' && !back) for (let n = 0; n < torN + tailN; n++) if (side) box(cx - 3 - blow(n, torN + tailN), ty + n, 3, 1, c.m); else box(cx - 5 - (n > 4 ? 1 : 0), ty + n, 10 + (n > 4 ? 2 : 0), 1, n > torN ? c.d : c.m);
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
+    // famous clothes (wear-outfits.js) add their own drawing to the cut they are sewn from: behind the body, on the legs, on the chest, and last over the arms
+    // a piece on the head, on the body, on the legs or an accessory may each bring one. Stages: rear (behind the body), legs, waist, body, over. The trousers only have the legs and the waist
+    const worn = O ? [O.head && !s.hatOff && O.head, B, O.legs, ...O.extra.map((e) => e.q)].filter((q) => q && q.deco && WEAR.DECO[q.deco]) : [], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco];
+    const K = worn.length ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan } : null;
+    const deco = (stage) => { for (const q of worn) { const f = WEAR.DECO[q.deco][stage]; if (f && (q === O.legs) === (stage === 'legs' || stage === 'waist')) f(K, q); } };
+    if (K) deco('rear');
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');
     if (side && !ps.l) arm(SL, HL, false, true);
     const hold = () => { if (LY && !o.grip) return; page = LY ? LY.arms = new Array(CW * CH) : arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers' || g[0].art === 'axes') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
 
     // ---------- legs ----------
+    const bare = DL && DL.legs ? page.slice() : null;
     const LW = lady || W0 >= 7 ? 3 : 2, foot = (i, j, w, far, d) => { const b = far ? [boot.d, boot.k] : [boot.m, boot.d]; box(i, j, w, 1, b[0]); put(d < 0 ? i : i + w - 1, j, b[d === 0 ? 1 : 0]); if (O && O.legs.sole) box(i, j, w, 1, far ? b[1] : b[0]); };
     if (side) { const hip = [cx + (lady ? 0 : 0) - R(leanC) + R(leanC * .5) + .1, hipJ], n = legN - 1;
       for (const far of [true, false]) { const wh = far ? 'far' : 'near'; let a, b2;
@@ -135,6 +142,7 @@ window.CHUNK = (() => {
         const outX = hw + wide - (lady ? 1 : 0) - (hw > 3 && !lady ? 1 : 0); foot(e < 0 ? x0 - outX - 1 : x0 + outX - 2, G - 1 - up, 3, false, g ? 1 : 0); } }
 
     if (!side && ps.ka == null) for (let j = 0; j < 5 && j < legN - 2; j++) for (const i of [11, 12]) if (!get(i, hipJ + j)) put(i, hipJ + j, pan(j / legN, 'dim')[1]); // no holes between two strong legs
+    if (K) { K.legCells = bare && ((f) => { for (let n = 0; n < page.length; n++) if (page[n] && page[n] !== bare[n]) f(n % CW - OX, F(n / CW) - OY, page[n]); }); deco('legs'); }
     // ---------- chest and clothes ----------
     sheet('trunk'); const behindArms = back; if (behindArms) { arm(SL, HL, false, false); arm(SR, HR, true, false); if (HR[0] !== HL[0]) hold(); }
     const each = (f) => { for (let r = 0; r < torN; r++) { const [i, w] = rowOf(r); f(r, i, w); } }, fill = (e, from = 0) => each((r, i, w) => { if (r < from) return; for (let x = 0; x < w; x++) put(i + x, ty + r, x === 0 && !side ? e.l : x >= w - Math.max(1, F(w / 4)) ? e.d : e.m); }), mid = (r, col, w = 2) => { if (side) put(cx + 1, ty + r, col); else box(cx - w / 2, ty + r, w, 1, col); }, band = (r, a, b) => { const [i, w] = rowOf(r); box(i, ty + r, w, 1, a); put(i + w - 1, ty + r, b || a); };
@@ -165,6 +173,7 @@ window.CHUNK = (() => {
     }
     if (lady && !back && !['bare', 'vest', 'plate', 'scale'].includes(B.cut)) { const [i, w] = rowOf(2); if (side) put(i + w - 1, ty + 2, dim(get(i + w - 1, ty + 1), .35)); else { put(i + 1, ty + 2, dim(get(i + 1, ty + 2), .3)); put(i + w - 2, ty + 2, dim(get(i + w - 2, ty + 2), .3)); } } // a soft shadow under the chest
     if (s.body === 'heavy' && !side && !back) { const [i, w] = rowOf(3); put(i, ty + 3, get(i + 1, ty + 3)); }
+    if (K) { K.rowOf = rowOf; deco('body'); deco('waist'); }
     // what hangs on the chest and on the belt
     const bit = (i, j, e) => { const p = e.pic, w = p[0].length, h = p.length; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const v = [p[y][x], p[y][x + 1], p[y + 1] && p[y + 1][x], p[y + 1] && p[y + 1][x + 1]].map((a) => e.ink[a]).filter(Boolean); if (v.length > 1 || (v.length && w < 3)) put(i + (x >> 1), j + (y >> 1), v[0]); } };
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
@@ -175,6 +184,7 @@ window.CHUNK = (() => {
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
       for (const { q: e, side: sd } of O.hip) { if (side && nearS !== sd) continue; const w = rowOf(torN - 1); bit(side ? cx - 1 : left(sd) ? w[0] - 1 : w[0] + w[1] - 1, hipJ, e); }
       for (const { q: e, side: sd } of O.shoulder) { if (side && nearS !== sd) continue; const l = left(sd), x = side ? cx - 2 : l ? cx - F(wideS) - 1 : cx + F(wideS) - 1; put(x, ty - 1, e.ink.b); put(x + 1, ty - 1, e.ink.p); put(x, ty - 2, e.ink.e); } }
+    if (O && window.WEARACC) WEARACC.chunkBody({ put, box, rowOf, cx, ty, torN, hipJ, side, back, front, near: dir === 3 ? 'w' : 'o', O, t });
     // ---------- head ----------
     sheet('head'); const f0 = [cx - 4 + (side ? 0 : 0), hj + (q.stoop ? 1 : 0)], hx = f0[0], hy = f0[1]; // the corner of the face
     if (!back) mid(-1, skin.d, 2); if (lk.tattoo === 'wave') mid(0, '#2a5a7a');
@@ -200,11 +210,13 @@ window.CHUNK = (() => {
     if (s.race === 'seer' && !back) { put(hx + (side ? 6 : 3), hy + 2, '#1c0f18'); put(hx + (side ? 6 : 4), hy + 2, ec); }
     if (lk.acc === 'patch') { if (!back) { box(hx + (side ? 5 : 1), hy + 4, 2, 2, '#16101a'); } box(hx + (side ? 1 : 0), hy + 3, side ? 6 : 8, 1, '#2a1e28'); } if (lk.acc === 'earring' && !back) put(hx + (side ? 3 : 8), hy + 6, '#f4cc40');
     if (lk.acc === 'scarf') { box(cx - (side ? 2 : 3), ty - 1, side ? 5 : 6, 1, '#d83c34'); put(side ? cx - 3 : cx + 1, ty, '#a02830'); put(side ? cx - 3 : cx + 1, ty + 1, '#a02830'); }
-    if (O && !back) { O.eyes.forEach((e, n) => { const y = hy + 4 - n * 3, m = e.cut === 'dark'; if (side) { box(hx + 3, y, 2, 1, e.rim); box(hx + 5, y, 3, m ? 2 : 1, m ? e.lens : e.rim); if (m) put(hx + 6, y, e.shine); else { put(hx + 7, y + 1, e.rim); } } else { box(hx, y, 8, 1, e.rim); if (m) { box(hx + 1, y + 1, 2, 1, e.lens); box(hx + 5, y + 1, 2, 1, e.lens); put(hx + 1, y, e.shine); put(hx + 5, y, e.shine); } else { put(hx, y + 1, e.rim); put(hx + 3, y + 1, e.rim); put(hx + 4, y + 1, e.rim); put(hx + 7, y + 1, e.rim); put(hx + 3, y, skin.m); put(hx + 4, y, skin.m); } } }); O.mouth.forEach((e, n) => { const y = hy + 6 + n * 2, x = side ? 4 : 1, w = side ? 4 : 6; box(hx + x, y, w, 1, e.c); box(hx + x + (side ? 0 : 1), y + 1, w - (side ? 0 : 2), 1, e.lo); for (let i = 1; i < w - 1; i += 2) put(hx + x + i, y, e.teeth); }); }
+    if (O && !back) { O.eyes.forEach((e, n) => { const y = hy + 4 - n * 3, m = e.cut === 'dark'; if (HATS[e.cut]) return HATS[e.cut]({ q: e, hx, hy: y - 4, side, back, t }); if (side) { box(hx + 3, y, 2, 1, e.rim); box(hx + 5, y, 3, m ? 2 : 1, m ? e.lens : e.rim); if (m) put(hx + 6, y, e.shine); else { put(hx + 7, y + 1, e.rim); } } else { box(hx, y, 8, 1, e.rim); if (m) { box(hx + 1, y + 1, 2, 1, e.lens); box(hx + 5, y + 1, 2, 1, e.lens); put(hx + 1, y, e.shine); put(hx + 5, y, e.shine); } else { put(hx, y + 1, e.rim); put(hx + 3, y + 1, e.rim); put(hx + 4, y + 1, e.rim); put(hx + 7, y + 1, e.rim); put(hx + 3, y, skin.m); put(hx + 4, y, skin.m); } } }); O.mouth.forEach((e, n) => { const y = hy + 6 + n * 2, x = side ? 4 : 1, w = side ? 4 : 6; box(hx + x, y, w, 1, e.c); box(hx + x + (side ? 0 : 1), y + 1, w - (side ? 0 : 2), 1, e.lo); for (let i = 1; i < w - 1; i += 2) put(hx + x + i, y, e.teeth); }); }
     if (hat) (HATS[hat.cut] || (() => {}))({ q: hat, e: ramp(hat.c), hx, hy, side, back, t });
     if (O) for (const { q: e, side: sd } of O.ear) { if (side && (dir === 3 ? 'w' : 'o') !== sd) continue; const l = (back ? sd === 'w' : sd === 'o') && !side; const x = side ? hx + 1 : l ? hx - 1 : hx + 8, g = side ? -1 : l ? -1 : 1; put(x, hy + 3, e.plume[0]); put(x + g, hy + 2, e.plume[0]); put(x + g, hy + 1, e.plume[1]); put(x + g * 2, hy, e.plume[2]); }
+    if (O && window.WEARACC) WEARACC.chunkHead({ put, hx, hy, side, back, near: dir === 3 ? 'w' : 'o', O });
     // ---------- arms in front ----------
     if (front) { arm(SL, HL, false, false); arm(SR, HR, true, false); hold(); } if (side) { arm(SR, HR, true, false); if (ps.l) arm(SL, HL, false, false); hold(); }
+    if (K) { const was = page; page = cells; deco('over'); page = was; }
     if (kind === 'katana3') { page = arms; const m = O && O.arms[2] || PLAIN.katana, a = ps.angM || 0; if (side) held(m, hx + 8, hy + 6, (8 + a) * D, 1); else held(m, cx + (back ? -3 : 3), hy + 6, ((back ? 0 : 180) + (back ? -a : a)) * D, back ? -1 : 1); page = cells; }
     if (LY) { Object.assign(LY, { cx, ty, hipJ, torN, AW, LW: LW, wideS, skin, pan, boot, back, side, tone: sleeveOf, sole: O && O.legs.sole }); page = cells; return LAST; }
     // ---------- on the paper of sprite.js ----------
@@ -350,5 +362,5 @@ window.CHUNK = (() => {
     if (!half) { half = document.createElement('canvas'); half.width = w >> 1; half.height = h >> 1; } const g = half.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low'; g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0, w, h, 0, 0, w >> 1, h >> 1); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false; ctx.drawImage(half, 0, 0, w >> 1, h >> 1, 0, 0, w, h); if (n) ctx.drawImage(keep, 0, 0); ctx.restore(); }
   // a hat alone, for a head that is painted elsewhere (leopard.js): hx, hy = the corner of a head 8 cells wide, every cell of the hat goes to out(i, j, colour)
   const alone = new Array(CW * CH); function hatOnly(q, hx, hy, side, back, t, out) { const was = page; page = alone; alone.fill(null); (HATS[q.cut] || (() => {}))({ q, e: ramp(q.c), hx, hy, side, back, t }); page = was; for (let n = 0; n < alone.length; n++) if (alone[n]) out(n % CW - OX, F(n / CW) - OY, alone[n]); }
-  return { get last() { return LAST; }, hatOnly, skinOf, paint, whole, sharp, stamp, ramp, flesh, FRONT, SIDE, BACK };
+  return { get last() { return LAST; }, hatOnly, HATS, brush: { box, put, stamp, T: (s) => s.trim().split(/\s+/) }, skinOf, paint, whole, sharp, stamp, ramp, flesh, FRONT, SIDE, BACK };
 })();

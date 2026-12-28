@@ -151,6 +151,7 @@
     daisenso: { art: 'spear', war: 1, carry: 'back', len: 20, tail: 11, head: 12, wood: '#5a3a28', hi: '#8a6444', lo: '#341f14', collar: '#d8a838', spine: '#6a7080', blade: '#c4ccd8' },
     fukaboshi: { art: 'spear', big: 1, tip: 'fork', carry: 'back', len: 20, tail: 11, head: 11, wood: '#e0a81e', hi: '#ffe680', lo: '#a87410', collar: '#fff0a0', spine: '#c8900f', blade: '#ffd84a' },
     beckman: { art: 'rifle', carry: 'back', len: 17, wood: '#5a3018', lo: '#3a1c0c', barrel: '#8a94a8', brass: '#e8c050' },
+    izopistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a1c2c', barrel: '#8a94a8', hi: '#d8e0ee', brass: '#f0c850', ring: 1 },
     climatact: { art: 'staff', carry: 'back', len: 17, tail: 11, wood: '#3f9fd6', hi: '#a8e2f8', lo: '#2a6f9a', rings: ['#ffd24a', '#a8781e'] },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },
@@ -201,10 +202,11 @@
     if (!look || !look.wear) return null; let O = BY.get(look); if (O) return O; const w = row(look.wear), own = OWNC[look.clothColor] || OWNC[0], mine = OWNHAT[look.mine] || null, key = w.join() + '/' + (look.clothColor | 0) + (mine ? '/' + look.mine : ''); O = FITS.get(key); if (O) { BY.set(look, O); return O; }
     const see = (i) => { const q = LOOKS[w[i]]; return q && q.slot === slotKind(i) ? q : null; }, body = tones(see(4) || BARE, own), hat = see(3) || mine, head = hat && tones(hat, own);
     const top = see(4), second = top && (top.trim || top.lace || top.button || top.rope || top.stud || top.pad || top.hi) || null; // second = the other colour of what is on the chest: the edge that still tells one coat from another when a body has torn it or bleached it
-    O = { key, wear: w, own, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
+    O = { key, wear: w, own, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], extra: [], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
     const other = { o: 'w', w: 'o' }, swords = O.arms.some((q) => q && q.carry === 'hip' && q.saya), hips = swords ? ['w', 'o'] : ['o', 'w'];
     for (const i of [6, 7]) { const q = see(i); if (!q) continue; const L = O[q.at];
-      if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
+      if (!L) { const first = q.side || 'o'; O.extra.push({ q, side: O.extra.some((e) => e.q.at === q.at && e.side === first) ? (first === 'o' ? 'w' : 'o') : first, k: q.at === 'waist' ? .3 : .8 }); } // wear-acc.js
+      else if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
     if (FITS.size > 200) FITS.clear(); FITS.set(key, O); BY.set(look, O); return O; }
 
   // ================= who may wear what =================
@@ -218,5 +220,7 @@
   const same = (a, b) => row(a).every((v, i) => v === row(b)[i]);
   // which of the three swords are in the hands, from the way of fighting: katana3 = all of them, katana2 = the first two
   const held = (kind) => (kind === 'katana3' ? 3 : kind === 'katana2' ? 2 : 1);
-  return { SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
+  // drawings that a look adds on top of its cut (look.deco): filled by wear-outfits.js, called by chunk.js
+  const DECO = Object.create(null);
+  return { DECO, SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
 })();
