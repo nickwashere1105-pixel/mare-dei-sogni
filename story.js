@@ -14,7 +14,7 @@ window.STORY = (() => {
   const guest = () => H.NET.online && H.NET.isGuest, host = () => H.NET.online && H.NET.isHost;
 
   function init(api) { H = api; S = read(); shownRank = C.rank(S); }
-  function forget() { try { localStorage.removeItem(KEY + H.owner); } catch (e) {} S = C.fresh(); builtKey = ''; }
+  function forget() { try { localStorage.removeItem(KEY + H.owner); localStorage.removeItem(EYE()); } catch (e) {} S = C.fresh(); builtKey = ''; }
 
   // ---------- what happens ----------
   function emit(ev) {
@@ -36,7 +36,7 @@ window.STORY = (() => {
   function message(from, m) {
     if (!H) return;
     if (m.q === 'say') { if (typeof m.text !== 'string' || typeof m.who !== 'string') return; const pl = String(m.pl || ''); if (host()) for (const c of H.crew()) if (c.id && c.id !== from && c.place === pl) H.NET.send(c.id, m); if (pl === H.place() && !(cine && cine.on)) UI().overhear(speakerName(m.who, String(m.name || '')), m.text.slice(0, 400)); return; }
-    if (host()) { const e = m.q === 'ev' && m.ev; if (e && ['land', 'do', 'enter', 'choice'].includes(e.t)) emit({ t: e.t, id: String(e.id || '').slice(0, 24), key: String(e.key || '').slice(0, 24), i: e.i | 0 }); return; }
+    if (host()) { const e = m.q === 'ev' && m.ev; if (e && ['land', 'do', 'enter', 'choice', 'flag', 'scene'].includes(e.t) && !(e.t === 'scene' && e.id === 'arrival')) emit({ t: e.t, id: String(e.id || '').slice(0, 24), key: String(e.key || '').slice(0, 24), i: e.i | 0 }); return; }
     if (!guest()) return;
     if (m.q === 's') { const n = C.clean(m.s); if (!mirrored) { mirrored = true; shownRank = -1; } S = n; store(); announce(); builtKey = ''; }
     if (m.q === 'gather' && H.place() !== 'sab-shore') H.travel('sab-shore', 'shore-ship');
@@ -46,77 +46,170 @@ window.STORY = (() => {
   function said(who, text) { if (!H.NET.online) return; const m = { k: 'st', q: 'say', who, text, name: who === 'you' ? H.name : '', pl: H.place() }; if (host()) { for (const c of H.crew()) if (c.id && c.place === m.pl) H.NET.send(c.id, m); } else H.NET.send(0, m); }
 
   // ---------- who speaks ----------
-  const speakerName = (who, name) => (who === 'you' ? name || H.name : who === 'board' ? 'The board' : D.CAST[who] ? D.CAST[who].name : who);
-  const PIC = new Map();
-  const bigOf = (id) => { const s = spriteOf(id), o = D.CAST[id].marine ? { hair: 'buzz' } : D.CAST[id].big; return o ? { ...s, look: { ...s.look, ...o } } : s; }; // the big figure may differ: what is painted on it afterwards
+  const speakerName = (who, name) => (who === 'you' ? name || H.name : who === 'board' || who === 'act' ? '' : D.CAST[who] ? D.CAST[who].name : who);
+  const PIC = new Map(), DRAWN = {};
+  const drawnPic = (src) => { if (!DRAWN[src]) { const im = new Image(); im.src = src; DRAWN[src] = im; } return DRAWN[src]; };
   const spriteOf = (id) => (D.CAST[id].marine ? COMBAT.ENEMIES.marine.sprite : D.CAST[id].sprite);
-  function picture(who) { if (who === 'board') return null; if (!PIC.has(who)) { let p = null; try { p = who === 'pappag' ? A().portrait() : BUST.paint(who === 'you' ? H.sprite : bigOf(who)); const c = document.createElement('canvas'); c.width = 160; c.height = 192; const g = c.getContext('2d'); g.drawImage(p, 0, 0); if (D.CAST[who]) A().dress(g, who, D.CAST[who].marine); p = c; } catch (e) { p = null; console.error(e); } PIC.set(who, p); } return PIC.get(who); }
-  const speaker = (who) => ({ name: who === 'board' ? '' : speakerName(who), picture: picture(who) });
+  // the face in the talking window: Nick's drawing when there is one, otherwise the big figure of the menus
+  function picture(who) {
+    if (who === 'board' || who === 'act') return null; const c = D.CAST[who]; if (c && c.pic) return drawnPic(c.pic);
+    if (!PIC.has(who)) { let p = null; try { p = BUST.paint(who === 'you' ? H.sprite : spriteOf(who)); if (c && c.marine) { const q = document.createElement('canvas'); q.width = 160; q.height = 192; const g = q.getContext('2d'); g.drawImage(p, 0, 0); A().dress(g); p = q; } } catch (e) { p = null; console.error(e); } PIC.set(who, p); }
+    return PIC.get(who);
+  }
+  const speaker = (who) => ({ name: speakerName(who), picture: picture(who) });
 
   // ---------- talking and looking ----------
   const wants = (id) => { const st = C.step(S); return !!st && S.on && ((st.do || []).includes(id) || (st.also || []).includes(id)) && !S.got[id]; };
-  function talk(who, lines, after, scene) {
-    const I = H.IN; talking = { who, scene: scene || null, i: 0, n: lines.length };
-    UI().talk({ lines, speaker, said, top: !!scene, hint: () => (I.device === 'pad' ? 'A · next    B · step away' : 'E or click · next    Esc · step away'), choose: (key, i) => emit({ t: 'choice', key, i }), line: (i, n) => { if (talking) { talking.i = i; talking.n = n; } }, end: (done) => { talking = null; if (done && after) after(); } });
+  // o = { back: the picture behind a scene, deed(word) → the lines that follow, or nothing }
+  function talk(who, lines, after, o = {}) {
+    const I = H.IN; talking = { who, scene: o.back || null, i: 0, n: lines.length };
+    UI().talk({ lines, speaker, said, top: !!o.back, hint: () => (I.device === 'pad' ? 'A · next    B · step away' : 'E or click · next    Esc · step away'), choose: (key, i, deed) => { if (key[0] !== '_') emit({ t: 'choice', key, i }); return deed && o.deed ? o.deed(deed) : null; }, line: (i, n) => { if (talking) { talking.i = i; talking.n = n; } }, end: (done) => { talking = null; if (done && after) after(); } });
   }
+  const flag = (id) => emit({ t: 'flag', id });
+  const bark = (pr, id, L) => { pr.n = ((pr.n ?? -1) + 1) % L.length; H.toast(`${D.CAST[id].name}: ${L[pr.n].replace(/^“|”$/g, '')}`); H.tone(300, .07, 'triangle', .04, 50); H.tone(250, .09, 'triangle', .035, 30, .09); };
   function use(pr) {
-    const { kind, id } = pr.story; const q = S.q, st = C.step(S), doneIt = () => emit({ t: 'do', id });
-    if (kind === 'thing') { const T = D.THINGS[id]; if (T.scene) { if (wants(id)) talk(id, D.SCENES[T.scene], doneIt, T.scene); else H.toast('Not now.'); return; } talk(id, T.lines, wants(id) ? doneIt : null); return; }
-    const P = D.SCRIPTS[id] || {}; if (D.CAST[id].marine !== true) pr.turn = { a: Math.atan2(H.player.y - pr.y, H.player.x - pr.x), t: performance.now() + 60000 };
-    const asked = !!st && ((st.do || []).includes(id) || (st.also || []).includes(id));
-    if (asked && P[q]) { talk(id, P[q], wants(id) ? doneIt : null); return; }
-    if (!asked && P.first && S.ch[P.first.find((l) => l.ask).ask] == null) { talk(id, P.first, null); return; }
-    if (asked && wants(id)) { doneIt(); }
-    const idle = (P.idle || []).filter(([from]) => C.num(q) >= C.num(from)).pop(); const L = idle ? idle[1] : ['…']; pr.n = ((pr.n ?? -1) + 1) % L.length;
-    H.toast(`${D.CAST[id].name}: ${L[pr.n].replace(/^“|”$/g, '')}`); H.tone(300, .07, 'triangle', .04, 50); H.tone(250, .09, 'triangle', .035, 30, .09);
+    const { kind, id } = pr.story; const q = S.q, st = C.step(S), done = () => emit({ t: 'do', id });
+    if (kind === 'thing') { const T = D.THINGS[id]; if (T.stop) return stop(T.stop); talk(id, T.lines, wants(id) ? done : null); return; }
+    const P = D.SCRIPTS[id] || {}; if (D.CAST[id].marine !== true && pr.act !== 'sit') pr.turn = { a: Math.atan2(H.player.y - pr.y, H.player.x - pr.x), t: performance.now() + 60000 };
+    const asked = !!st && ((st.do || []).includes(id) || (st.also || []).includes(id)), key = P[q + '.' + S.s] ? q + '.' + S.s : q;
+    if (asked && P[key]) { talk(id, P[key], () => { if (id === 'pappag') flag('PAPPAG_FIRST_MET'); if (wants(id)) done(); }); return; }
+    if (id === 'pappag') { if (!S.flags.PAPPAG_FIRST_MET) { talk(id, P.first, () => flag('PAPPAG_FIRST_MET')); return; } if (pappagEye(pr)) return; }
+    const idle = (P.idle || []).filter((e) => (e.flag ? S.flags[e.flag] : C.num(q) >= C.num(e.from))).pop();
+    if (id === 'shakky' && S.flags.SHAKKY_MET) { pr.turns = (pr.turns || 0) + 1; if (pr.turns % 2 === 0 || !idle || !idle.talk) return drink(); }
+    if (!idle) { bark(pr, id, ['…']); return; }
+    if (idle.talk) talk(id, idle.talk, null); else bark(pr, id, idle.bark);
+  }
+
+  // ---------- the side stories ----------
+  // Pappag's Eye: what you wore when you said yes is remembered on this machine, and compared when you come back
+  const EYE = () => KEY + H.owner + ':eye';
+  const memo = { get: () => { try { return localStorage.getItem(EYE()); } catch (e) { return null; } }, set: (v) => { try { localStorage.setItem(EYE(), v); } catch (e) {} } };
+  function pappagEye(pr) {
+    const Q = D.SIDE.pappag;
+    if (S.flags.PAPPAG_QUEST_COMPLETED) { bark(pr, 'pappag', Q.after); return true; }
+    if (S.flags.PAPPAG_QUEST_STARTED) {
+      if (memo.get() == null) memo.set(H.outfit());
+      if (H.outfit() === memo.get()) talk('pappag', Q.again, null); else talk('pappag', Q.done, () => { if (S.flags.PAPPAG_QUEST_COMPLETED) return; flag('PAPPAG_QUEST_COMPLETED'); H.give(Q.reward); });
+      return true;
+    }
+    pr.turns = (pr.turns || 0) + 1; if (pr.turns % 2 === 0) return false;
+    talk('pappag', Q.offer, null, { deed: () => { memo.set(H.outfit()); flag('PAPPAG_QUEST_STARTED'); } }); return true;
+  }
+  function drink() {
+    const Q = D.SIDE.drink;
+    talk('shakky', S.flags.DRINK_PAID ? [...Q.after, ...Q.offer.slice(0)].slice(Q.after.length) : Q.offer, null, { deed: () => { if (!H.pay(Q.price)) return Q.short; flag('DRINK_PAID'); H.tone(880, .09, 'square', .04); H.tone(1320, .16, 'square', .035, 0, .08); return Q.paid; } });
+  }
+  // the bubble transport: choose where to, watch the ride, get off at the other post
+  function stop(from) {
+    const R = D.SIDE.ride; let to = null; const others = Object.entries(D.STOPS).filter(([k]) => k !== from);
+    const lines = [...(S.flags.BUBBLE_TRANSPORT_DISCOVERED ? [] : R.first), { ask: '_ride', say: [...others.map(([k, v]) => [`Ride to ${v.name}.`, [], k]), ['Stay here.', [['act', 'You stay on the ground.']]]] }];
+    flag('BUBBLE_TRANSPORT_DISCOVERED');
+    talk('stop' + from, lines, () => { if (to) startCine('ride', { to }); }, { deed: (k) => { to = k; return R.dry; } });
   }
 
   // ---------- who stands where ----------
-  const spotOf = (c) => c.spots.find((s) => C.within(S, s.from, s.to) && (s.step == null || S.s === s.step) && (s.after == null || S.s >= s.after));
+  const spotOf = (c) => c.spots.find((s) => C.within(S, s.from, s.to) && (s.step == null || S.s === s.step));
+  const follows = () => { const st = C.step(S); return S.on && st ? st.follow || null : null; };
   function cast() {
     const out = [], here = H.place(); if (!S.on) return out;
-    for (const [id, c] of Object.entries(D.CAST)) { const s = spotOf(c); if (!s || s.place !== here) continue; const p = at(s.x, s.y); out.push({ kind: 'story', story: { kind: 'person', id }, r: 0, x: p.x, y: p.y, face: s.face || 0, act: s.act || c.act, label: id === 'watch1' || id === 'watch2' ? 'Talk to the Marine' : `Talk to ${c.name}` }); }
-    for (const [id, t] of Object.entries(D.THINGS)) { if (t.place !== here || !C.within(S, t.from, t.to)) continue; const p = at(t.x, t.y); out.push({ kind: 'story', story: { kind: 'thing', id }, r: 0, x: p.x, y: p.y, look: t.kind, label: t.label }); }
+    for (const [id, c] of Object.entries(D.CAST)) { if (follows() === id) continue; const s = spotOf(c); if (!s || s.place !== here) continue; const p = at(s.x, s.y); out.push({ kind: 'story', story: { kind: 'person', id }, r: 0, x: p.x, y: p.y, face: s.face || 0, act: s.act || c.act, label: c.marine ? 'Talk to the Marine' : `Talk to ${c.name}` }); }
+    for (const [id, t] of Object.entries(D.THINGS)) { if (t.place !== here || !C.within(S, t.from, t.to) || (t.step != null && t.step !== S.s)) continue; const p = at(t.x, t.y); out.push({ kind: 'story', story: { kind: 'thing', id }, r: 0, x: p.x, y: p.y, look: t.kind, label: t.label }); }
     return out;
   }
   function place() {
     const L = H.props(), key = H.place() + ':' + S.on + ':' + S.q + ':' + S.s; if (key === builtKey && (!built.length || L.includes(built[0]))) return;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].story) L.splice(i, 1); built = cast(); L.push(...built); builtKey = key;
   }
+  // the one who walks with you: he treads where the leading pirate (the host of the room) has just trodden
+  let trail = null;
+  const leader = () => (guest() ? H.crew().slice(1).find((c) => c.id === 0) || H.crew()[0] : H.crew()[0]);
+  function follow(now) {
+    const id = follows(); if (!id) { if (trail) { drop(trail.pr); trail = null; } return; }
+    const L = leader(), here = H.place(), P = H.props();
+    if (!L || L.place !== here) { if (trail) { drop(trail.pr); trail = null; } return; }
+    if (!trail || trail.place !== here) {
+      if (trail) drop(trail.pr);
+      const c = D.CAST[id], first = c.spots[0], bench = first.place === here && !rose ? at(first.x, first.y) : null, from = bench || { x: L.x - 22, y: L.y + 4 };
+      trail = { place: here, path: [from], pr: { kind: 'story', story: { kind: 'person', id }, r: 0, x: from.x, y: from.y, face: 0, act: 'walk', label: `Talk to ${c.name}`, rise: bench ? now : 0 } }; rose = true;
+    }
+    if (!P.includes(trail.pr)) P.push(trail.pr);
+    const T = trail, pr = T.pr, end = T.path[T.path.length - 1]; if (Math.hypot(L.x - end.x, L.y - end.y) > 6) T.path.push({ x: L.x, y: L.y }); if (T.path.length > 400) T.path.shift();
+    if (pr.rise && now - pr.rise < RISE) return; pr.rise = 0;
+    let left = Math.hypot(L.x - pr.x, L.y - pr.y) - 30, stepped = 0; const pace = Math.min(6, Math.max(1.6, left / 30));
+    while (left > 0 && stepped < pace && T.path.length) { const n = T.path[0], d = Math.hypot(n.x - pr.x, n.y - pr.y); if (d < .5) { T.path.shift(); continue; } const k = Math.min(1, (pace - stepped) / d); pr.face = H.dirOf(Math.atan2(n.y - pr.y, n.x - pr.x)); pr.x += (n.x - pr.x) * k; pr.y += (n.y - pr.y) * k; stepped += d * k; left -= d * k; if (k >= 1) T.path.shift(); }
+    pr.walking = stepped > .4 ? now : pr.walking || 0;
+  }
+  const RISE = 1300; let rose = false;
+  const drop = (pr) => { const L = H.props(), i = L.indexOf(pr); if (i >= 0) L.splice(i, 1); };
   const inZone = (z, x, y, pl) => pl === z.place && (!z.at || Math.hypot(x / TS - z.at[0], y / TS - z.at[1]) <= z.at[2]);
   const zoneOf = (id) => D.ZONES[id];
 
   // ---------- every step of the game ----------
+  const retry = {}; let landing = null;
   function tick() {
     if (!H) return;
     if (mirrored && !H.NET.online) { mirrored = false; S = read(); shownRank = C.rank(S); builtKey = ''; H.renderQuest(); }
     if (H.travelling()) return;
     const here = H.place(), p = H.player, now = performance.now();
+    if (landing && here === landing.place) { const q = at(landing.x, landing.y + 2); p.x = q.x; p.y = q.y; p.safe = null; landing = null; }
     if (!S.on && here === 'sab-shore' && now - sentAt > 1500) { sentAt = now; emit({ t: 'land' }); }
     if (!S.on) { if (built.length) place(); return; }
-    place(); mirrorFlags();
-    const st = C.step(S); if (!st) return;
-    if (st.scene === 'arrival' && here === 'sab-shore' && !cine && !sceneDone.arrival && p.state === 'move') startArrival();
+    place(); mirrorFlags(); follow(now); ambient(here, now);
     if (cine) p.invuln = Math.max(p.invuln, .5);
+    const st = C.step(S); if (!st) return;
+    if (!cine && !talking && p.state === 'move') {
+      if (st.scene) { const sc = D.SCENES[st.scene]; if (sc.place === here && now > (retry[st.scene] || 0)) scenePlay(st.scene, sc, now); }
+      else if (S.q === 'M06' && S.s === 0 && here === 'sab-park' && !sceneDone.found) { const s = D.CAST.rayleigh.spots[0], q = at(s.x, s.y); if (Math.hypot(p.x - q.x, p.y - q.y) < 11 * TS) { sceneDone.found = true; startCine('pan', { id: 'found' }); H.tone(196, 1.8, 'sine', .03); H.tone(247, 1.8, 'sine', .025, 0, .3); } }
+    }
     if (now - sentAt < 1000) return;
-    if (st.go && inZone(zoneOf(st.go), p.x, p.y, here)) { sentAt = now; emit({ t: 'enter', id: st.go }); }
+    if (st.go && !(st.follow && guest()) && inZone(zoneOf(st.go), p.x, p.y, here)) { sentAt = now; emit({ t: 'enter', id: st.go }); }
     else if (st.regroup && !guest()) { const z = zoneOf(st.regroup), L = H.crew(); if (L.every((c) => inZone(z, c.x, c.y, c.place))) { sentAt = now; emit({ t: 'regroup' }); } }
   }
 
-  // ---------- the arrival ----------
-  function startArrival() { cine = { on: true, t0: null, t: 0 }; UI().close(); document.body.classList.add('cine'); }
-  function skip() { if (cine && cine.t > .8) endArrival(); }
-  function endArrival() { cine = null; sceneDone.arrival = true; document.body.classList.remove('cine'); if (!guest()) emit({ t: 'scene', id: 'arrival' }); }
-  const CAPTIONS = [[1.2, 5.5, 'The Grand Line, at the foot of the Red Line'], [7, 11.5, 'Sabaody Archipelago, a forest standing in the sea'], [13, 17.5, 'Two years after Wano. There are no Straw Hats any more'], [19.5, 24.5, 'Every ship bound for the New World stops here']];
+  // ---------- scenes: the arrival, a look around the place, a talk in front of a picture, a moving picture ----------
+  function scenePlay(id, sc, now) {
+    if (sc.kind === 'arrival') { if (!sceneDone.arrival) startCine('arrival', { id }); return; }
+    retry[id] = now + 12000;
+    if (sc.kind === 'talk') talk('rayleigh', sc.lines, () => { retry[id] = performance.now() + 20000; emit({ t: 'scene', id }); }, { back: sc.back }); else startCine(sc.kind, { id });
+  }
+  function startCine(kind, o = {}) { cine = { on: true, kind, t0: null, t: 0, ...o }; UI().close(); document.body.classList.add('cine'); if (kind === 'movie' && D.SCENES[o.id].draw === 'ending') for (const [i, f] of [392, 330, 294, 262, 330, 392, 523].entries()) H.tone(f, 1.6, 'triangle', .035, 0, 1 + i * 1.7); }
+  const lenOf = () => (cine.kind === 'arrival' ? A().LEN : cine.kind === 'ride' ? 5.5 : cine.kind === 'pan' ? D.SCENES[cine.id].path.reduce((n, v) => n + v[2], 0) : D.SCENES[cine.id].len);
+  function skip() { if (cine && cine.t > .8) endCine(); }
+  function endCine() {
+    const c = cine; cine = null; document.body.classList.remove('cine');
+    if (c.kind === 'ride') { const T = D.THINGS[D.STOPS[c.to].thing]; landing = { place: T.place, x: T.x, y: T.y }; if (H.place() !== T.place) H.travel(T.place); return; }
+    if (c.kind === 'arrival') { sceneDone.arrival = true; if (!guest()) emit({ t: 'scene', id: 'arrival' }); return; }
+    if (c.id !== 'found') { retry[c.id] = performance.now() + 20000; emit({ t: 'scene', id: c.id }); }
+  }
+  const CAPTIONS = [[1.2, 6, 'The Grand Line, at the foot of the Red Line'], [10, 14.5, 'Sabaody Archipelago, a forest standing in the sea'], [15.5, 19.5, 'Every ship bound for the New World stops here'], [23, 29, 'Two years after Wano. There are no Straw Hats any more']];
+  // where a look around is just now: the camera goes from one point of the path to the next
+  function panAt() { const P = D.SCENES[cine.id].path; let t = cine.t, i = 0; while (i < P.length - 1 && t >= P[i][2]) t -= P[i++][2]; const [x, y, secs, words] = P[i], from = i ? P[i - 1] : cine.from, k = Math.min(1, t / Math.min(1.2, secs)), e = k * k * (3 - 2 * k), q = at(x, y), f = from.x != null ? from : at(from[0], from[1]); return { x: f.x + (q.x - f.x) * e, y: f.y + (q.y - f.y) * e, words, t, secs }; }
+  function lens(x, y) { if (!cine || cine.kind !== 'pan') return null; if (!cine.from) cine.from = { x, y }; const q = panAt(); return [q.x, q.y]; }
   function scene(ctx, VW, VH, now) {
-    if (cine.t0 == null) cine.t0 = now; cine.t = (now - cine.t0) / 1000; const t = cine.t;
-    if (t >= A().LEN) { endArrival(); return; }
+    if (cine.t0 == null) cine.t0 = now; cine.t = (now - cine.t0) / 1000; const t = cine.t, len = lenOf();
+    if (t >= len) { endCine(); return; }
     const crew = H.crew().slice(0, 4).map((c) => ({ sprite: c.id ? c.sprite : H.sprite }));
-    A().arrival(ctx, t, H.ship(), H.figure, crew, now);
+    let words = null, fade = 1;
+    if (cine.kind === 'arrival') { A().arrival(ctx, t, H.ship(), H.figure, crew, now); const c = CAPTIONS.find(([a, b]) => t >= a && t < b); if (c) { words = c[2]; fade = Math.min(1, (t - c[0]) * 2, (c[1] - t) * 2); } }
+    else if (cine.kind === 'ride') { A().ride(ctx, t / len, H.figure, H.sprite, now); words = `On the way to ${D.STOPS[cine.to].name}`; }
+    else if (cine.kind === 'movie') { const sc = D.SCENES[cine.id]; A()[sc.draw](ctx, t / len, H.ship(), H.figure, D.CAST.rayleigh.sprite, now); const c = sc.captions.find(([a, b]) => t >= a && t < b); if (c) { words = c[2]; fade = Math.min(1, (t - c[0]) * 2, (c[1] - t) * 2); } }
+    else { const q = panAt(); words = q.words; fade = Math.min(1, q.t * 2.5, (q.secs - q.t) * 2.5); }
     ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, VW, 26); ctx.fillRect(0, VH - 40, VW, 40);
-    const c = CAPTIONS.find(([a, b]) => t >= a && t < b); if (c) { ctx.globalAlpha = Math.min(1, (t - c[0]) * 2, (c[1] - t) * 2); ctx.font = '18px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f8ecd4'; ctx.fillText(c[2], VW / 2, VH - 16); ctx.globalAlpha = 1; }
+    if (words) { ctx.globalAlpha = Math.max(0, fade); ctx.font = '18px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f8ecd4'; ctx.fillText(words, VW / 2, VH - 16); ctx.globalAlpha = 1; }
     ctx.font = '13px "Pixelify Sans", monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#8a8478'; ctx.fillText(`${H.IN.device === 'pad' ? 'A' : 'Enter or Space'}: skip`, VW - 8, 17); ctx.textAlign = 'left';
-    const edge = Math.min(1, t / .8, (A().LEN - t) / .8); if (edge < 1) { ctx.fillStyle = `rgba(5,7,11,${1 - edge})`; ctx.fillRect(0, 0, VW, VH); }
+    if (cine.kind !== 'pan') { const edge = Math.min(1, t / .8, (len - t) / .8); if (edge < 1) { ctx.fillStyle = `rgba(5,7,11,${1 - Math.max(0, edge)})`; ctx.fillRect(0, 0, VW, VH); } }
+  }
+
+  // ---------- the sound of each district, made of the game's two little instruments ----------
+  let soundAt = 0, beat = 0;
+  function ambient(here, now) {
+    if (cine || now < soundAt) return; beat++; const r = Math.random, T = H.tone, N = H.noise, pop = (d) => T(700 + r() * 500, .06, 'sine', .014, 600, d);
+    if (here === 'sab-shore') { soundAt = now + 2300 + r() * 900; N(1.6, .012, 380); if (beat % 2) N(1.1, .006, 900, .6); pop(.4); if (r() < .5) pop(.9); if (beat % 5 === 0) { T(1500, .18, 'sine', .008, -500); T(1650, .14, 'sine', .007, -500, .25); } }
+    else if (here === 'sab-tourist') { soundAt = now + 1500 + r() * 900; for (let i = 0; i < 4; i++) T(240 + r() * 220, .07, 'triangle', .008, r() * 60 - 30, i * .11); if (r() < .4) pop(.5); if (beat % 6 === 0) { T(1320, .2, 'sine', .012); T(1760, .3, 'sine', .01, 0, .16); } }
+    else if (here === 'sab-yard') { soundAt = now + 1100 + r() * 800; const k = beat % 4; if (k === 0) for (let i = 0; i < 3; i++) { N(.04, .03, 2400, i * .24); T(190, .05, 'square', .01, -60, i * .24); } else if (k === 1) for (let i = 0; i < 6; i++) N(.09, .012, i & 1 ? 1500 : 1100, i * .09); else if (k === 2) { N(1.2, .01, 420); } else if (C.num(S.q) >= 3) for (let i = 0; i < 4; i++) N(.035, .02, 260, i * .32); }
+    else if (here === 'shakky') { soundAt = now + 1700 + r() * 1600; N(.9, .004, 300); if (r() < .5) { T(2300 + r() * 500, .14, 'sine', .01); T(3100, .1, 'sine', .006, 0, .05); } else for (let i = 0; i < 3; i++) T(150 + r() * 80, .09, 'triangle', .008, 0, i * .13); }
+    else if (here === 'sab-park') { soundAt = now + 2600 + r() * 800; const tune = [523, 659, 784, 659, 587, 698, 880, 698]; for (let i = 0; i < 4; i++) T(tune[(beat * 4 + i) % 8], .22, 'triangle', .008, 0, i * .26); pop(1.2); }
+    else soundAt = now + 4000;
   }
 
   // ---------- where the journal points ----------
@@ -125,7 +218,7 @@ window.STORY = (() => {
   function goals() {
     const st = C.step(S); if (!S.on || !st) return []; const here = H.place(), out = [], doors = new Set();
     const toward = (pl) => { const d = doorToward(here, pl); if (d && !doors.has(d.id)) { doors.add(d.id); out.push({ x: d.x, y: d.y - 20 }); } };
-    if (st.do) for (const id of st.do) { if (S.got[id]) continue; const c = D.CAST[id], s = c ? spotOf(c) : D.THINGS[id]; if (!s) continue; if (s.place === here) { const p = at(s.x, s.y); out.push({ x: p.x, y: p.y - (c ? 58 : 46) }); } else toward(s.place); }
+    if (st.do && !st.hide) for (const id of st.do) { if (S.got[id]) continue; const c = D.CAST[id], s = c ? spotOf(c) : D.THINGS[id]; if (!s) continue; if (s.place === here) { const p = at(s.x, s.y); out.push({ x: p.x, y: p.y - (c ? 58 : 46) }); } else toward(s.place); }
     const z = st.go ? zoneOf(st.go) : st.regroup ? zoneOf(st.regroup) : st.at ? zoneOf(st.at) : null;
     if (z) { if (z.place !== here) toward(z.place); else if (z.at) { const p = at(z.at[0], z.at[1]); if (Math.hypot(H.player.x - p.x, H.player.y - p.y) > z.at[2] * TS * .8) out.push({ x: p.x, y: p.y - 30 }); } }
     return out;
@@ -135,15 +228,17 @@ window.STORY = (() => {
   function draw(ctx, pr, now) {
     const x = Math.round(pr.x), y = Math.round(pr.y), { kind, id } = pr.story;
     if (kind === 'thing') { A().thing(ctx, pr.look, x, y, now); if (wants(id)) A().glint(ctx, x + 6, y - 24, now); return; }
-    const c = D.CAST[id], me = talking && talking.who === id; if (pr.act === 'fish') A().fishing(ctx, x, y, now);
+    const c = D.CAST[id], me = talking && talking.who === id;
+    if (pr.act === 'sit') { A().seated(ctx, H.figure, spriteOf(id), x, y, 0, now, me); return; }
+    if (pr.act === 'walk') { if (pr.rise) { A().seated(ctx, H.figure, spriteOf(id), x, y, (now - pr.rise) / RISE, now); return; } H.figure(spriteOf(id), x, y, { dir: pr.face, pose: now - pr.walking < 140 ? 'walk' : 'idle', t: now }); return; }
     const dir = pr.turn && pr.turn.t > now ? H.dirOf(pr.turn.a) : pr.face; if (pr.turn && Math.hypot(H.player.x - pr.x, H.player.y - pr.y) > 70) pr.turn = null;
     A().person(ctx, H.figure, { id, act: pr.act, x, y, dir, sprite: spriteOf(id) }, now, me && !c.marine);
   }
-  // over the world: the arrows of the journal, the scene at the hull, the arrival
+  // over the world: the arrows of the journal, the picture behind a scene, the moving pictures
   function screen(ctx, VW, VH, now) {
     if (!H) return;
     if (cine) { scene(ctx, VW, VH, now); return; }
-    if (talking && talking.scene === 'hull') { A().hull(ctx, talking.n > 1 ? talking.i / (talking.n - 1) : 0, H.ship(), H.figure, D.CAST.rayleigh.sprite, now); return; }
+    if (talking && talking.scene) { A().hull(ctx, talking.n > 1 ? talking.i / (talking.n - 1) : 0, H.ship(), H.figure, D.CAST.rayleigh.sprite, now, talking.scene === 'coating'); return; }
     const V = H.view(); for (const g of goals()) { const sx = g.x - V.x, sy = g.y - V.y; if (sx > 10 && sx < V.w - 10 && sy > 16 && sy < V.h - 8) A().marker(ctx, sx * VW / V.w, sy * VH / V.h, now); else edge(ctx, sx - V.w / 2, sy - V.h / 2, VW, VH, now); }
   }
   // off the screen: a golden wedge at the rim, on the side where it is
@@ -160,13 +255,15 @@ window.STORY = (() => {
   }
   // the journal page: what is being done now and what lies behind. Nothing that has not happened yet
   function journal() {
-    if (!H || !S.on) return ''; const q = C.quest(S), row = (text, ok) => `<div style="font-size:18px;padding:2px 0 2px 14px;color:${ok ? 'var(--good)' : 'var(--txt)'}">${ok ? '◆' : '◇'} ${esc(text)}</div>`;
+    if (!H || !S.on) return ''; const q = C.quest(S), small = (t) => `<div style="font-size:15px;padding-left:14px;color:var(--dim)">${esc(t)}</div>`, row = (text, ok) => `<div style="font-size:18px;padding:2px 0 2px 14px;color:${ok ? 'var(--good)' : 'var(--txt)'}">${ok ? '◆' : '◇'} ${esc(text)}</div>`;
     let h = '';
-    if (q) { const st = C.step(S); h += `<p style="font-size:20px;color:var(--gold);margin:4px 0 0">${esc(D.ACTS[q.act])}</p><p style="font-size:22px;margin:2px 0">${esc(q.title)}</p>`; h += q.steps.slice(0, S.s).map((v) => row(v.text, true)).join('') + row(line().text, false); if (st.note) h += `<div style="font-size:15px;padding-left:14px;color:var(--dim)">${esc(st.note)}</div>`; if (st.also) h += `<div style="font-size:15px;padding-left:14px;color:var(--dim)">${esc(extraOf(st))}</div>`; }
+    if (q) { const st = C.step(S); h += `<p style="font-size:20px;color:var(--gold);margin:4px 0 0">${esc(D.ACTS[q.act])}</p><p style="font-size:22px;margin:2px 0">${esc(q.title)}</p><p style="font-size:16px;margin:2px 0 6px">${esc(q.steps.slice(0, S.s + 1).reduce((d, v) => v.desc || d, q.desc))}</p>`; h += q.steps.slice(0, S.s).map((v) => row(v.text, true)).join('') + row(line().text, false); if (st.note) h += small(st.note); if (st.also && st.extra) h += small(extraOf(st)); }
     else h += '<p style="font-size:18px">The story goes on in the next part.</p>';
+    if (C.num(S.q) <= 4) for (const [k, v] of Object.entries(D.NOTES)) if (S.flags[k]) h += `<p style="font-size:15px;margin:8px 0 0;color:var(--dim)">${esc(v)}</p>`;
+    if (S.flags.PAPPAG_QUEST_STARTED) h += `<p style="font-size:18px;margin:12px 0 2px">Pappag’s Eye</p>` + row(S.flags.PAPPAG_QUEST_COMPLETED ? 'Pappag has seen your new look' : 'Change something you wear, then show Pappag', !!S.flags.PAPPAG_QUEST_COMPLETED);
     const past = D.QUESTS.filter((v) => S.done[v.id]); if (past.length) h += `<p style="font-size:18px;color:var(--dim);margin:12px 0 2px">Done</p>` + past.reverse().map((v) => row(v.title, true)).join('');
     return h;
   }
 
-  return { init, forget, tick, use, draw, screen, message, joined, journal, line, skip, emit, get frozen() { return !!cine; }, get state() { return S; }, set state(v) { S = C.clean(v); builtKey = ''; shownRank = C.rank(S); mirrorFlags(); if (H) { store(); H.renderQuest(); } }, get talking() { return talking; }, get cine() { return cine; }, get built() { return built; }, goals, holdsAdmiral: () => S.on && !S.done.M25 && D.QUESTS.some((q) => q.id === 'M25') && C.num(S.q) < 25 };
+  return { init, forget, tick, use, draw, screen, lens, message, joined, journal, line, skip, emit, get frozen() { return !!cine; }, get state() { return S; }, set state(v) { S = C.clean(v); builtKey = ''; shownRank = C.rank(S); mirrorFlags(); if (H) { store(); H.renderQuest(); } }, get talking() { return talking; }, get cine() { return cine; }, get built() { return built; }, goals, holdsAdmiral: () => S.on && !S.done.M25 && D.QUESTS.some((q) => q.id === 'M25') && C.num(S.q) < 25 };
 })();

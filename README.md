@@ -63,9 +63,11 @@ How the game keeps 60 pictures a second. Nothing here changes what you see: ever
 
 ## The story (Sabaody campaign)
 
-- Starts when a pirate first lands on the Arrival Shore. Written so far: Act I, quests M01 to M07. Kizaru's walk-in trigger is left alone until the story has a quest M25.
-- `story-data.js`: every quest, objective, person, thing, flag and line. `story-core.js`: the rules (pure, shared with the checker). `story.js`: the game side (who stands where, talking, scenes, journal, save, crew). `story-art.js`: the drawings and scenes. `story-ui.js`: the talking window.
-- One record for the whole crew. The host keeps it; a friend sends what they did (`{k:'st'}` messages) and is sent the record back. Saved in `mds.story.v1:<pirate>`.
+- Starts when a pirate first lands on the Arrival Shore. Written so far: Act I, quests A1-01 to A1-07 (ids `M01`–`M07` inside the code) and three side stories: Pappag’s Eye, the Bubble Ride, the Price of a Drink. Kizaru’s walk-in trigger is left alone until the story has a quest M25.
+- `story-data.js`: every quest, objective, person, thing, flag, scene and line. `story-core.js`: the rules (pure, shared with the checker). `story.js`: the game side (who stands where, talking, side stories, the one who follows you, scenes, area sounds, journal, save, crew). `story-art.js`: the drawings and moving pictures. `story-ui.js`: the talking window.
+- Portraits and the arrival picture are Nick’s drawings in `art/story/`. A person with `pic` in `CAST` uses one; the others are painted by `bust.js`.
+- Scenes (`SCENES.kind`): `arrival`, `pan` (the camera looks around the place), `talk` (a conversation in front of a picture), `movie` (a drawn moving picture).
+- One record for the whole crew. The host keeps it; a friend sends what they did (`{k:'st'}` messages) and is sent the record back. Saved in `mds.story.v1:<pirate>`. There is no crew vote: whoever answers a question first answers it for the crew.
 - Checks: `node tools/check_story.js` (data and every step through the rules), `node tools/test_story.js` (played in a browser), `PEER_DIR=... node tools/test_story.js online` (four pirates in one room).
 
 ## Shops

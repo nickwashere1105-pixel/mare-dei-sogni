@@ -1,6 +1,6 @@
 // The rules of the story, without pictures, network or clock: what one event does to the record of a crew. tools/check_story.js plays the whole campaign through them.
 // The record: { v, on, q (the quest we are in), s (its step), got (targets done in this step), done, flags, ch (answers given), n (counts every change) }
-// Events: { t: 'land' } · { t: 'scene', id } · { t: 'regroup' } · { t: 'enter', id: zone } · { t: 'do', id: target } · { t: 'choice', key, i }
+// Events: { t: 'flag', id } (side stories) · { t: 'land' } · { t: 'scene', id } · { t: 'regroup' } · { t: 'enter', id: zone } · { t: 'do', id: target } · { t: 'choice', key, i }
 'use strict';
 (() => {
   const D = typeof window !== 'undefined' ? window.STORY_DATA : require('./story-data.js');
@@ -21,6 +21,7 @@
   function apply(S, ev) {
     const st = step(S); if (!ev || typeof ev !== 'object') return null;
     if (ev.t === 'choice') { if (typeof ev.key !== 'string' || !/^\w{1,24}$/.test(ev.key) || S.ch[ev.key] != null) return null; S.ch[ev.key] = Math.max(0, Math.min(9, ev.i | 0)); S.n++; return {}; }
+    if (ev.t === 'flag') { if (!D.SIDE_FLAGS.includes(ev.id) || S.flags[ev.id]) return null; S.flags[ev.id] = 1; S.n++; return {}; }
     if (!st) return null;
     if (ev.t === 'land') { if (S.on) return null; S.on = 1; S.n++; return { cue: st.scene || null }; }
     let ok = false, part = false;

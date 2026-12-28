@@ -5,12 +5,13 @@ window.STORYUI = (() => {
   const css = `
 #talk{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,96vw);display:none;z-index:9;pointer-events:auto;cursor:pointer}
 #talk.on{display:flex;align-items:flex-end;gap:0}
-#talk .face{width:170px;height:204px;flex:none;background:#2a1a1e;border:4px solid #744331;box-shadow:0 0 0 2px #120c06,inset 0 0 0 2px #d2905e;display:grid;place-items:end center;overflow:hidden;z-index:1;margin-right:-6px}
-#talk .face canvas{width:160px;height:192px;image-rendering:pixelated}
+#talk .face{width:208px;height:248px;flex:none;background:#2a1a1e;border:4px solid #744331;box-shadow:0 0 0 2px #120c06,inset 0 0 0 2px #d2905e;display:grid;place-items:end center;overflow:hidden;z-index:1;margin-right:-6px}
+#talk .face canvas{width:200px;height:240px}
 #talk .face.no{display:none}
 #talk .wood{flex:1;min-width:0;background:repeating-linear-gradient(180deg,#985c3e 0 17px,#744331 17px 19px);border:4px solid #4a2a26;box-shadow:0 0 0 2px #120c06,inset 0 0 0 2px #d2905e;padding:8px}
 #talk .who{display:inline-block;margin:0 0 6px 8px;padding:1px 14px;background:#f4cc64;border:3px solid #2a181c;box-shadow:inset 0 -3px 0 #a87a2a;color:#2a181c;font:400 26px/28px 'Bangers',sans-serif;letter-spacing:1px}
 #talk .paper{background:#efdfb8;border:3px solid #c8a878;color:#2a181c;padding:10px 14px;min-height:96px;font-size:21px;line-height:1.3}
+#talk .paper.act{background:#e4d0a4;font-style:italic;text-align:center}
 #talk .paper.board{background:#e4d0a4;text-align:center}
 #talk .opt{display:block;width:100%;text-align:left;margin:5px 0 0;padding:5px 10px;background:#c8a878;border:2px solid #80503a;color:#2a181c;font:inherit;font-size:19px}
 #talk .opt.cur{background:#f4cc64;border-color:#2a181c}
@@ -21,7 +22,7 @@ window.STORYUI = (() => {
 body.cine #hud,body.scene #hud{display:none}
 body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prompts,body.talking #interact,body.talking #flame,body.talking #feed{visibility:hidden}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
-  const root = document.createElement('div'); root.id = 'talk'; root.innerHTML = '<div class="face"><canvas width="160" height="192"></canvas></div><div class="wood"><div class="who"></div><div class="paper"></div><div class="next"></div></div>'; document.body.appendChild(root);
+  const root = document.createElement('div'); root.id = 'talk'; root.innerHTML = '<div class="face"><canvas width="400" height="480"></canvas></div><div class="wood"><div class="who"></div><div class="paper"></div><div class="next"></div></div>'; document.body.appendChild(root);
   const sub = document.createElement('div'); sub.id = 'sub'; document.body.appendChild(sub);
   const $ = (s) => root.querySelector(s), face = $('canvas'), fg = face.getContext('2d');
   const T = { open: false, lines: [], i: 0, sel: 0, at: 0, o: null, shown: 0 };
@@ -32,12 +33,12 @@ body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prom
   function show() {
     const l = line(); if (!l) return close(true); T.sel = 0; T.at = performance.now();
     if (l.ask) { const me = T.o.speaker('you'); portrait(me.picture); $('.who').textContent = me.name; $('.paper').className = 'paper'; $('.paper').innerHTML = ''; l.say.forEach(([text], k) => { const b = document.createElement('button'); b.className = 'opt' + (k ? '' : ' cur'); b.textContent = text; b.addEventListener('mouseenter', () => pick(k)); b.addEventListener('click', (e) => { e.stopPropagation(); answer(k); }); $('.paper').appendChild(b); }); $('.next').textContent = 'Choose what to say'; }
-    else { const [who, text] = l, S = T.o.speaker(who); portrait(S.picture); $('.who').textContent = S.name; $('.who').style.display = S.name ? '' : 'none'; $('.paper').className = 'paper' + (who === 'board' ? ' board' : ''); $('.paper').textContent = text; $('.next').textContent = T.o.hint ? T.o.hint() : 'Next'; if (T.o.said) T.o.said(who, text); }
+    else { const [who, text] = l, S = T.o.speaker(who); portrait(S.picture); $('.who').textContent = S.name; $('.who').style.display = S.name ? '' : 'none'; $('.paper').className = 'paper' + (who === 'board' || who === 'act' ? ' ' + who : ''); $('.paper').textContent = text; $('.next').textContent = T.o.hint ? T.o.hint() : 'Next'; if (T.o.said) T.o.said(who, text); }
     if (l.ask) $('.who').style.display = ''; if (T.o.line) T.o.line(T.i, T.lines.length);
   }
-  function portrait(pic) { const box = $('.face'); box.classList.toggle('no', !pic); if (!pic) return; fg.clearRect(0, 0, 160, 192); fg.drawImage(pic, 0, 0); }
+  function portrait(pic) { const box = $('.face'); box.classList.toggle('no', !pic); if (!pic) return; const put = () => { const drawing = pic.tagName === 'IMG'; face.style.imageRendering = drawing ? 'auto' : 'pixelated'; fg.imageSmoothingEnabled = drawing; fg.clearRect(0, 0, 400, 480); fg.drawImage(pic, 0, 0, 400, 480); }; if (pic.tagName === 'IMG' && !pic.complete) { fg.clearRect(0, 0, 400, 480); pic.addEventListener('load', put, { once: true }); } else put(); }
   function pick(k) { T.sel = k; [...$('.paper').children].forEach((b, i) => b.classList.toggle('cur', i === k)); }
-  function answer(k) { const l = line(); if (!l || !l.ask || !l.say[k] || performance.now() - T.at < 200) return; const [text, reply] = l.say[k]; T.o.choose(l.ask, k); T.lines.splice(T.i, 1, ['you', text.replace(/^“|”$/g, '')], ...reply); show(); }
+  function answer(k) { const l = line(); if (!l || !l.ask || !l.say[k] || performance.now() - T.at < 200) return; const [text, reply, deed] = l.say[k], then = T.o.choose(l.ask, k, deed) || reply; T.lines.splice(T.i, 1, ['you', text.replace(/^“|”$/g, '')], ...then); show(); }
   function next() { const l = line(); if (!l || l.ask || performance.now() - T.at < 160) return; T.i++; show(); }
   function close(done = false) { if (!T.open) return; T.open = false; root.classList.remove('on'); document.body.classList.remove('talking', 'scene'); const o = T.o; T.o = null; if (o && o.end) o.end(done); }
   root.addEventListener('click', () => next());

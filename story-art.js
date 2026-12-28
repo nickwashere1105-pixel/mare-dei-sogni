@@ -1,4 +1,4 @@
-// The pictures of the story: the people and their little habits, the things they stand by, the arrival, the look along the hull, and Pappag, who is no pirate shape at all.
+// The pictures of the story: the people and their little habits, the things they stand by, the arrival and the other moving pictures, and Pappag, who is no pirate shape at all.
 // The world is drawn on the same big pixels as everything else: one art pixel = 2x2 on the 640x360 screen.
 'use strict';
 window.STORYART = (() => {
@@ -14,7 +14,7 @@ window.STORYART = (() => {
 
   // ================= the people =================
   // Pappag: a small starfish with strong opinions and a better hat than yours
-  const STAR = { k: INK, o: '#f08a3a', O: '#c05a28', l: '#ffc070', w: '#fff8ec', h: '#3a2a5a', H: '#6a4a9a', y: '#f4cc64', r: '#dc4c6a' };
+  const STAR = { k: INK, o: '#ec6a34', O: '#b0402a', l: '#ffb070', w: '#fff8ec', h: '#c8343c', H: '#2f9a94', y: '#f4cc64', r: '#dc4c6a' };
   const STARPIX = [
     ['.....kkkk.....', '....khhhhk....', '....khHHhk....', '...kyyyyyyk...', '.kkhhhhhhhhkk.', '......kok.....', '.....kooOk....', 'kkkkkkwokwkkkk', 'koooookokoooOk', '.kkoooooooOkk.', '...kooorooOk..', '...koolooOOk..', '..koookkkoOOk.', '..kook...kOOk.', '.kkk......kkk.'],
     ['.....kkkk.....', '....khhhhk....', '....khHHhk.kk.', '...kyyyyyykoOk', '.kkhhhhhhhhoOk', '......kok.koOk', '.....kooOkoOk.', '....kkwokwoOk.', '...koookokoOk.', '..kooooooooOk.', '.koOkoorooOk..', '.kOk.kolooOk..', '..k.koookoOOk.', '...kook.kOOk..', '..kkk....kkk..'],
@@ -34,7 +34,10 @@ window.STORYART = (() => {
     if (act === 'wave') return { to: [6 + (floor(t / 180) % 2) * 2, -8], w: c(5000, 500, 1600), open: true };
     if (act === 'wipe') return { to: [2, -7], w: c(5600, 2000, 1100), open: true };
     if (act === 'hammer') { const u = t % 900; return { to: u < 560 ? [6, -5] : [9, 6], w: 1, open: false }; }
-    if (act === 'fish') return { to: [9, 3], w: 1, open: false };
+    if (act === 'read') return { to: [3, -1 + (floor(t / 700) % 2)], w: 1, open: false };
+    if (act === 'count') return { to: [2, 1 - (floor(t / 300) % 2) * 2], w: c(4200, 800, 2000), open: true };
+    if (act === 'nervous') return { to: [2, -9], w: c(3600, 1200, 900), open: true };
+    if (act === 'pose') return null;
     return null;
   }
   // figure = drawChar of the game, giving back where the hands are. n = { id, act, x, y, dir, marine, sprite }
@@ -42,25 +45,17 @@ window.STORYART = (() => {
     if (n.id === 'pappag') return starfish(g, n.x, n.y, now, talking);
     const t = now + (n.x * 37 + n.y * 13) % 4000; let act = n.act, dir = n.dir;
     if (act === 'watch' && !talking) dir = [0, 0, 1, 0, 0, 3][floor(t / 1300) % 6];
-    if ((act === 'fish' || act === 'hammer') && !talking) dir = 1;
+    if (act === 'hammer' && !talking) dir = 1;
+    if (act === 'nervous' && !talking) dir = floor(t / 900) % 5 === 4 ? 1 : n.dir; // he keeps looking over at the Marines
     const h = habit(act, t, talking), o = { dir, pose: 'idle', t }; if (h && h.w > 0) o.hold = { arm: 'r', to: h.to, w: h.w, open: h.open };
     const H = figure(n.sprite, n.x, n.y, o); if (!H || !H.r) return;
     const flip = dir === 3 ? -1 : 1, hx = round(n.x + (H.r[0] - 24) * flip), hy = round(n.y + H.r[1] - 61), bx = hx - (hx & 1), by = hy - (hy & 1);
-    if (act === 'drink' || (act === 'fish' && false)) { R(g, INK, bx - 2, by - 8, 6, 12); R(g, '#3f7a52', bx, by - 6, 2, 8); R(g, '#8ac89a', bx, by - 4, 2, 2); R(g, '#c8a05a', bx, by - 10, 2, 2); }
+    if (act === 'drink') { R(g, INK, bx - 2, by - 8, 6, 12); R(g, '#3f7a52', bx, by - 6, 2, 8); R(g, '#8ac89a', bx, by - 4, 2, 2); R(g, '#c8a05a', bx, by - 10, 2, 2); }
     if (act === 'smoke') { R(g, '#f8f4ea', bx, by - 2, 6, 2); R(g, '#ff8a3a', bx + 6, by - 2, 2, 2); for (let i = 0; i < 4; i++) { const u = ((t / 1400 + i / 4) % 1); g.globalAlpha = .6 * (1 - u); R(g, '#e8e4f0', round((bx + 8 + sin(u * 7 + i) * 4) / 2) * 2, round((by - 4 - u * 26) / 2) * 2, u > .5 ? 4 : 2, 2); } g.globalAlpha = 1; }
     if (act === 'hammer') { R(g, '#80503a', bx, by - 4, 2, 8); R(g, INK, bx - 4, by - 10, 10, 6); R(g, '#8a96aa', bx - 2, by - 8, 6, 2); if (t % 900 > 560 && t % 900 < 700) glint(g, bx + 4, by + 6, now); }
     if (act === 'wave') { R(g, '#80503a', bx, by - 10, 2, 12); bubble(g, bx + 1, by - 16, 7, .95); }
-    if (act === 'wipe' && n.id === 'splicer') { g.fillStyle = '#c8a878'; for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; g.fillRect(round((bx + cos(a) * 6) / 2) * 2, round((by + 4 + sin(a) * 4) / 2) * 2, 2, 2); } }
+    if (act === 'read') { R(g, INK, bx - 4, by - 8, 10, 12); R(g, '#efdfb8', bx - 2, by - 6, 6, 8); R(g, '#80503a', bx - 2, by - 4, 4, 1); R(g, '#80503a', bx - 2, by - 1, 6, 1); }
   }
-  // Rayleigh at the water: the rod, the line, the float that nothing ever pulls, and the bottle beside him
-  function fishing(g, x, y, now) {
-    const tip = [x + 40, y - 34], bob = [x + 52, y + 18 + round(sin(now / 600)) * 2];
-    for (let i = 0; i <= 16; i++) { const k = i / 16; R(g, i % 4 ? '#80503a' : '#c08a56', round((x + 10 + (tip[0] - x - 10) * k) / 2) * 2, round((y - 14 + (tip[1] - y + 14) * k - sin(k * PI) * 4) / 2) * 2, 2, 2); }
-    g.globalAlpha = .6; for (let i = 0; i <= 26; i++) { const k = i / 26; R(g, '#f8f4ea', round(tip[0] + (bob[0] - tip[0]) * k), round(tip[1] + (bob[1] - tip[1]) * k * k), 1, 1); } g.globalAlpha = 1;
-    R(g, '#dc4c4c', bob[0] - 2, bob[1] - 2, 4, 2); R(g, '#f8f4ea', bob[0] - 2, bob[1], 4, 2); const u = (now / 900) % 1; g.globalAlpha = 1 - u; R(g, '#dff8ff', bob[0] - 4 - round(u * 6) * 2, bob[1] + 2, 2, 1); R(g, '#dff8ff', bob[0] + 2 + round(u * 6) * 2, bob[1] + 2, 2, 1); g.globalAlpha = 1;
-    R(g, INK, x - 24, y - 12, 8, 12); R(g, '#3f7a52', x - 22, y - 10, 4, 8); R(g, '#c8a05a', x - 22, y - 14, 4, 4);
-  }
-
   // ================= the things =================
   function glint(g, x, y, now) { const u = (now / 140) % 8 | 0, s = [0, 2, 4, 2, 0, 0, 0, 0][u]; if (!s) return; x = round(x / 2) * 2; y = round(y / 2) * 2; R(g, '#fff6c8', x, y - s, 2, s * 2 + 2); R(g, '#fff6c8', x - s, y, s * 2 + 2, 2); }
   // the sign of what the journal asks for: a small golden arrow that bobs over it
@@ -70,12 +65,52 @@ window.STORYART = (() => {
     if (kind === 'gate') { for (const s of [-22, 20]) { R(g, INK, x + s - 2, y - 26, 8, 28); R(g, '#744331', x + s, y - 24, 4, 24); R(g, '#f4cc64', x + s, y - 26, 4, 2); } for (let i = 0; i <= 20; i++) { const u = i / 20, cx = x - 20 + u * 40, cy = y - 18 + sin(u * PI) * 8; R(g, i & 1 ? '#8a96aa' : '#ccd4de', round(cx / 2) * 2, round(cy / 2) * 2, 2, 2); } R(g, INK, x - 8, y - 14, 18, 14); R(g, '#efdfb8', x - 6, y - 12, 14, 10); R(g, '#2f4a8a', x - 4, y - 10, 10, 2); R(g, '#dc4c4c', x - 2, y - 6, 6, 4); }
     if (kind === 'spring') { g.globalAlpha = .5; R(g, '#bfeaff', x - 12, y - 2, 24, 2); R(g, '#bfeaff', x - 8, y - 4, 16, 2); g.globalAlpha = 1; for (let i = 0; i < 5; i++) { const u = (now / 2600 + i / 5) % 1; bubble(g, x + sin(u * 5 + i * 2) * 8, y - 4 - u * 70, 2 + (i % 3) * 2 + u * 3, 1 - u * .8); } }
     if (kind === 'carrier') { const f = round(sin(now / 700) * 3); R(g, 'rgba(0,0,0,.22)', x - 14, y - 2, 28, 4); bubble(g, x, y - 46 + f, 18, .95); R(g, INK, x - 1, y - 28 + f, 2, 14); R(g, INK, x - 14, y - 16 + f, 28, 8); R(g, '#c08a56', x - 12, y - 14 + f, 24, 4); R(g, '#744331', x - 12, y - 22 + f, 4, 8); }
+    if (kind === 'stop') { R(g, INK, x + 14, y - 30, 6, 30); R(g, '#985c3e', x + 16, y - 28, 2, 26); R(g, INK, x + 8, y - 44, 18, 14); R(g, '#efdfb8', x + 10, y - 42, 14, 10); bubble(g, x + 17, y - 37, 4, 1); const f = round(sin(now / 700 + x) * 3); R(g, 'rgba(0,0,0,.22)', x - 16, y - 2, 24, 4); bubble(g, x - 4, y - 32 + f, 14, .95); R(g, INK, x - 5, y - 18 + f, 2, 8); R(g, INK, x - 14, y - 12 + f, 20, 6); R(g, '#c08a56', x - 12, y - 10 + f, 16, 2); }
+    if (kind === 'demo') demo(g, x, y, now);
     if (kind === 'plank') { R(g, INK, x - 10, y - 10, 20, 10); R(g, '#c8a878', x - 8, y - 8, 16, 2); R(g, '#a8845c', x - 8, y - 6, 16, 2); R(g, '#c8a878', x - 8, y - 4, 16, 2); }
+  }
+
+  // the yard shows how it is done: a brush goes over a small boat and the bubble swells round it, lets go and starts again
+  function demo(g, x, y, now) {
+    const u = (now / 7000) % 1, k = ease(u / .72);
+    R(g, 'rgba(0,0,0,.25)', x - 22, y - 2, 44, 4); for (const s of [-14, 12]) { R(g, INK, x + s - 2, y - 10, 6, 10); R(g, '#744331', x + s, y - 8, 2, 8); }
+    poly(g, [[x - 22, y - 24], [x + 24, y - 26], [x + 16, y - 10], [x - 14, y - 10]], INK); poly(g, [[x - 19, y - 22], [x + 20, y - 24], [x + 14, y - 12], [x - 12, y - 12]], '#b2724c'); R(g, '#744331', x - 16, y - 18, 32, 2); R(g, INK, x, y - 46, 2, 22); poly(g, [[x + 2, y - 44], [x + 16, y - 34], [x + 2, y - 30]], '#efdfb8');
+    const bx = x - 18 + round(abs((now / 900) % 2 - 1) * 34), by = y - 20; if (u < .72) { R(g, INK, bx - 2, by - 14, 6, 16); R(g, '#80503a', bx, by - 12, 2, 10); R(g, '#f4cc64', bx - 2, by - 2, 6, 4); for (let i = 0; i < 6; i++) { const p = (now / 520 + i / 6) % 1; g.globalAlpha = 1 - p; R(g, i & 1 ? '#fff6c8' : '#a8ffe0', bx + round((rnd(i) - .5) * 24 * p / 2) * 2, by - round(p * 18 / 2) * 2, 2, 2); } g.globalAlpha = 1; }
+    if (k > .05) bubble(g, x, y - 26, 6 + k * 27, u > .94 ? (1 - u) / .06 : .95);
+  }
+
+  // Rayleigh on his bench. k = 0 sitting with his bottle … 1 on his feet: each height of the rise is a drawing of its own legs
+  function seated(g, figure, sprite, x, y, k, now, talking) {
+    const step = k <= 0 ? 0 : k < .25 ? 1 : k < .5 ? 2 : k < .75 ? 3 : 4; if (k >= 1) return figure(sprite, x, y, { dir: 0, pose: 'idle', t: now });
+    // the bench
+    R(g, INK, x - 26, y - 18, 52, 8); R(g, '#c08a56', x - 24, y - 16, 48, 2); R(g, '#985c3e', x - 24, y - 14, 48, 2); for (const s of [-22, 18]) { R(g, INK, x + s - 2, y - 10, 6, 10); R(g, '#744331', x + s, y - 10, 2, 8); R(g, INK, x + s - 2, y - 30, 6, 14); R(g, '#744331', x + s, y - 28, 2, 12); } R(g, INK, x - 26, y - 34, 52, 6); R(g, '#985c3e', x - 24, y - 32, 48, 2);
+    const down = [8, 8, 5, 3, 1][step], sip = !talking && !step && (now % 6400) > 3600 && (now % 6400) < 5200, breath = !step && (now % 2600) < 1300 ? 0 : 1;
+    const o = { dir: 0, pose: 'idle', t: now }; if (sip) o.hold = { arm: 'r', to: [3, -3], w: 1 }; else if (talking) o.hold = { arm: 'r', to: [6, 2 - (floor(now / 260) % 2) * 2], w: 1, open: true }; else if (!step) o.hold = { arm: 'r', to: [7, 5], w: 1 };
+    g.save(); g.beginPath(); g.rect(x - 40, y - 120, 80, 120 - 13 + down); g.clip(); const H = figure(sprite, x, y + down + (breath && !step ? 0 : 0), o); g.restore();
+    // trousers and boots: thighs towards us when seated, straighter at every drawing
+    const top = y - 15 + down, knee = [y - 3, y - 3, y - 5, y - 7, y - 8][step], spread = [9, 9, 7, 6, 5][step];
+    for (const s of [-1, 1]) { const hip = x + s * 4, kx = x + s * spread; poly(g, [[hip - 5, top], [hip + 5, top], [kx + 5, knee], [kx - 5, knee]], INK); poly(g, [[hip - 3, top], [hip + 3, top], [kx + 3, knee - 1], [kx - 3, knee - 1]], '#5a4a3a'); R(g, INK, kx - 5, knee - 1, 10, y - knee + 1); R(g, '#5a4a3a', kx - 3, knee - 1, 6, y - knee - 3); R(g, '#3a2a24', kx - 3, y - 4, 6, 3); }
+    // the bottle: in the hand when he drinks, on the plank when he does not
+    if (sip && H && H.r) { const bx = x + H.r[0] - 24, by = y + down + H.r[1] - 61; bottle(g, bx - (bx & 1), by - (by & 1) - 4); } else bottle(g, x + 18, y - 24);
+    return H;
+  }
+  const bottle = (g, x, y) => { R(g, INK, x - 2, y - 4, 6, 14); R(g, '#3f7a52', x, y - 2, 2, 10); R(g, '#c8a05a', x, y - 6, 2, 2); };
+
+  // ================= Nick's picture of Sabaody =================
+  const PICTURE = typeof Image === 'function' ? new Image() : null; if (PICTURE) PICTURE.src = 'art/story/arrival.webp';
+  // k from 0 to 1: from the roots and the water at the left, up the trunks, out to the whole grove
+  function picture(g, k, t) {
+    if (!PICTURE || !PICTURE.complete || !PICTURE.width) return false; const W = PICTURE.width, Hh = PICTURE.height;
+    const stops = [[0, .06, 1, .5], [.38, .1, .72, .5], [.72, .5, .02, .62], [1, 0, 0, 1]]; let i = 0; while (i < stops.length - 2 && k > stops[i + 1][0]) i++;
+    const [a, ax, ay, as] = stops[i], [b, bx, by, bs] = stops[i + 1], u = ease((k - a) / (b - a)), s = as + (bs - as) * u, sw = W * s, sh = Hh * s;
+    g.imageSmoothingEnabled = true; g.drawImage(PICTURE, (ax + (bx - ax) * u) * (W - sw), (ay + (by - ay) * u) * (Hh - sh), sw, sh, 0, 0, 640, 360); g.imageSmoothingEnabled = false;
+    for (let j = 0; j < 46; j++) { const v = (t / (6 + rnd(j) * 8) + rnd(j * 3)) % 1; bubble(g, rnd(j * 7) * 660 - 10 + sin(t * .8 + j) * 9, 370 - v * 400, 3 + rnd(j * 11) * (j % 8 === 0 ? 20 : 8), min(1, (1 - v) * 2) * .85); }
+    return true;
   }
 
   // ================= the arrival =================
   // drawn 320 x 180 and shown twice as big. u = seconds. The camera starts on the open sea and ends at the landing
-  const AW = 320, AH = 180, [ac, ag] = mk(AW, AH), LEN = 25;
+  const AW = 320, AH = 180, [ac, ag] = mk(AW, AH), LEN = 36;
   let shipPic = null, shipDoc = null;
   function ship(doc) { if (!shipPic || shipDoc !== doc) { const [c, g] = mk(130, 86); try { SHIPSIDE.preview(g, 130, 86, doc, 0, true); shipPic = c; shipDoc = doc; } catch (e) { shipPic = c; } } return shipPic; }
   function mangrove(g, x, base, w, c, s, hi) { // one of the great striped trunks, its roots standing in the sea
@@ -83,7 +118,10 @@ window.STORYART = (() => {
     for (const [k, l] of [[-1.5, 1], [-.75, .7], [0, .5], [.75, .75], [1.5, 1.05]]) { const tx = x + k * w; poly(g, [[x + k * w * .2 - w * .16, base - w * 1.5], [x + k * w * .2 + w * .16, base - w * 1.5], [tx + w * .14, base - w * .5 * l], [tx + w * .1, base], [tx - w * .1, base], [tx - w * .14, base - w * .5 * l]], c); R(g, s, round(tx - w * .1), base - 2, round(w * .2), 2); }
   }
   function otherShip(g, x, y, s, t) { poly(g, [[x - 16 * s, y - 6 * s], [x + 18 * s, y - 7 * s], [x + 11 * s, y + 2 * s], [x - 11 * s, y + 2 * s]], '#3a2a32'); R(g, '#3a2a32', x, y - 30 * s, 2, 24 * s); R(g, '#3a2a32', x - 10 * s, y - 24 * s, 1, 18 * s); poly(g, [[x + 2, y - 28 * s], [x + 13 * s, y - 24 * s], [x + 11 * s, y - 12 * s], [x + 2, y - 11 * s]], '#cfc8b8'); poly(g, [[x - 9 * s, y - 23 * s], [x - 2, y - 20 * s], [x - 3, y - 10 * s], [x - 9 * s, y - 9 * s]], '#cfc8b8'); g.globalAlpha = .9; R(g, '#e8f8ff', x - 18 * s, y + 2 * s + round(sin(t * 2 + x)), 36 * s, 1); g.globalAlpha = 1; }
-  function arrival(ctx, t, doc, figure, crew, now) {
+  // 0–9 the open sea · 9–20 Nick's picture · then back to the ship as she comes alongside
+  function arrival(ctx, real, doc, figure, crew, now) {
+    const t = real < 9 ? real : real < 20 ? 9 : real - 11;
+    if (real >= 9 && real < 20 && picture(ctx, (real - 9) / 11, real)) { const f = min(1, (real - 9) / .7, (20 - real) / .7); if (f < 1) { ctx.fillStyle = `rgba(5,7,11,${1 - max(0, f)})`; ctx.fillRect(0, 0, 640, 360); } return; }
     const g = ag, pan = ease((t - 4) / 14) * 420, sea = 112;
     // sky and sea
     const sky = ['#5aa8d8', '#70bce2', '#8ccfe8', '#aee0ea', '#d4efe6', '#f4f4da']; for (let i = 0; i < sky.length; i++) R(g, sky[i], 0, i * sea / 6 | 0, AW, (sea / 6 | 0) + 2);
@@ -106,19 +144,23 @@ window.STORYART = (() => {
     R(g, INK, land - 1, 146, 160, 8); R(g, '#b2724c', land, 147, 160, 4); R(g, '#744331', land, 151, 160, 3); for (let i = 0; i < 9; i++) { R(g, '#4a2a26', land + 6 + i * 17, 154, 4, 14); R(g, '#985c3e', land + 2 + i * 17, 147, 1, 4); }
     // our ship: on the open sea at first, then she comes alongside
     const sx = t < 8 ? 40 + t * 6 : 88 + ease((t - 8) / 9) * 74, sy = 152 + round(sin(t * 1.7) * (t < 18 ? 1.4 : .6));
-    const P = ship(doc), grow = 1; g.drawImage(P, round(sx - 34), sy - 78, P.width * grow, P.height * grow);
+    turned(g, ship(doc), round(sx - 34), sy - 78);
     g.globalAlpha = .85; R(g, '#2f7fae', sx - 40, sy + 2, 150, 5); for (let i = 0; i < 16; i++) { const u = (t * .9 + i / 16) % 1; if (t < 17.5) R(g, '#e8f8ff', sx - 20 - u * 56 + (i % 4) * 3, sy + 1 + (i % 3) * 2, 5, 1); R(g, '#bfe8f4', sx + (i * 7) % 66, sy + 2 + (i % 2), 3, 1); } g.globalAlpha = 1;
     if (t > 17) { const k = ease((t - 17) / 1), x0 = sx + 50; poly(g, [[x0, sy - 14], [x0 + 3, sy - 14], [x0 + 3 + (land + 6 - x0) * k, sy - 14 + (161 - sy) * k], [x0 + (land + 6 - x0) * k, sy - 13 + (161 - sy) * k]], '#985c3e'); }
     // bubbles rise from the roots, more of them the nearer we come
     const many = ease((t - 6) / 6) * 34; for (let i = 0; i < many; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1, x = ((rnd(i * 7) * 700 - pan * .9 + 130) % 420 + 420) % 420 - 50 + sin(t + i) * 5; bubble(g, x, 150 - u * 170, 2 + rnd(i * 11) * (i % 9 === 0 ? 11 : 5), min(1, (1 - u) * 2) * .9); }
     ctx.drawImage(ac, 0, 0, AW * 2, AH * 2);
+    if (real >= 20 && real < 20.7) { ctx.fillStyle = `rgba(5,7,11,${1 - (real - 20) / .7})`; ctx.fillRect(0, 0, 640, 360); }
     // the crew comes down the plank, one behind the other (drawn like everybody in the game)
     crew.forEach((c, i) => { const u = (t - 18.3 - i * .9) / 3.4; if (u <= 0) return; const x0 = sx + 50, path = u < .6 ? [x0 + (land + 8 - x0) * (u / .6), sy - 14 + (147 - sy + 14) * (u / .6)] : [land + 8 + min(1, (u - .6) / .4) * (44 - i * 10), 147]; figure(c.sprite, round(path[0]) * 2, round(path[1]) * 2 + 2, { dir: u < 1 ? 1 : 0, pose: u < 1 ? 'walk' : 'idle', t: now + i * 300 }); });
   }
 
+  // the preview draws her with the figurehead to the left: turned round, so that she goes bow first to the right
+  function turned(g, P, x, y) { g.save(); g.translate(x + P.width, y); g.scale(-1, 1); g.drawImage(P, 0, 0); g.restore(); }
+
   // ================= along the hull =================
   const [hc, hg] = mk(520, 344), [bc, bg] = mk(320, 180);
-  function hull(ctx, k, doc, figure, rayleigh, now) { // k = 0 at the first word, 1 at the last
+  function hull(ctx, k, doc, figure, rayleigh, now, coating) { // k = 0 at the first word, 1 at the last. coating: he has started work
     try { SHIPSIDE.preview(hg, 520, 344, doc, now); } catch (e) {}
     const g = bg; const sky = ['#70bce2', '#8ccfe8', '#aee0ea', '#d4efe6', '#f4f4da']; for (let i = 0; i < 5; i++) R(g, sky[i], 0, i * 24, 320, 26);
     for (let i = 0; i < 5; i++) mangrove(g, ((i * 90 - k * 60) % 420 + 420) % 420 - 40, 130, 16 + (i % 2) * 8, '#6f9aa8', '#88b2ba', '#98c0c4');
@@ -128,31 +170,66 @@ window.STORYART = (() => {
     R(g, INK, 0, 157, 320, 2); R(g, '#b2724c', 0, 159, 320, 6); R(g, '#744331', 0, 165, 320, 15); for (let x = -((k * 170) % 26); x < 320; x += 26) R(g, '#4a2a26', round(x), 159, 1, 21);
     for (let i = 0; i < 14; i++) { const u = (now / 6000 + rnd(i)) % 1; bubble(g, rnd(i * 5) * 320, 160 - u * 150, 2 + rnd(i * 9) * 5, (1 - u) * .8); }
     ctx.drawImage(bc, 0, 0, 640, 360);
-    if (rayleigh) { const x = 130 + round(k * 190) * 2, moving = now % 2600 < 1500; figure(rayleigh, x, 334, { dir: moving ? 1 : 2, pose: moving ? 'walk' : 'idle', t: now }); }
+    if (coating) return working(ctx, k, figure, rayleigh, now);
+    if (rayleigh) { const x = 130 + round(k * 190) * 2, moving = now % 2600 < 1500; big(ctx, figure, rayleigh, x, 340, { dir: moving ? 1 : 2, pose: moving ? 'walk' : 'idle', t: now }); }
   }
 
-  // ================= Pappag, big, for the talking window (160 x 192) =================
-  const [pc, pg] = mk(160, 192); let drawn = false;
-  function portrait() {
-    if (drawn) return pc; drawn = true; const g = pg;
-    const star = (cx, cy, ro, ri, c) => poly(g, Array.from({ length: 10 }, (_, i) => { const a = -PI / 2 + i * PI / 5, r = i % 2 ? ri : ro; return [cx + cos(a) * r, cy + sin(a) * r * 1.02]; }), c);
-    star(80, 124, 78, 37, INK); star(80, 124, 73, 34, '#c05a28'); star(77, 121, 67, 31, '#f08a3a'); star(73, 115, 36, 19, '#ffa650');
-    for (let i = 0; i < 40; i++) R(g, '#c05a28', 40 + floor(rnd(i) * 80), 92 + floor(rnd(i * 3) * 76), 2, 2);
-    // hat
-    poly(g, [[46, 70], [54, 30], [108, 26], [118, 68]], INK); poly(g, [[50, 68], [57, 33], [105, 30], [114, 66]], '#3a2a5a'); poly(g, [[58, 36], [72, 34], [68, 66], [52, 67]], '#6a4a9a'); poly(g, [[49, 58], [115, 55], [117, 67], [47, 70]], '#f4cc64'); poly(g, [[22, 70], [142, 64], [146, 76], [18, 82]], INK); poly(g, [[26, 72], [138, 67], [141, 73], [23, 78]], '#3a2a5a');
-    // eyes, lips, scarf
-    for (const x of [62, 96]) { disc(g, x, 100, 13, INK); disc(g, x, 100, 11, '#fff8ec'); disc(g, x + 2, 102, 5, INK); R(g, '#ffffff', x + 2, 99, 2, 2); R(g, '#c05a28', x - 12, 89, 24, 4); }
-    poly(g, [[66, 123], [80, 119], [94, 122], [88, 131], [72, 132]], INK); poly(g, [[69, 123], [80, 121], [91, 123], [86, 128], [74, 129]], '#dc4c6a');
-    poly(g, [[52, 142], [108, 140], [100, 154], [62, 156]], INK); poly(g, [[55, 143], [105, 142], [98, 151], [64, 153]], '#4ab0a8'); poly(g, [[90, 150], [104, 148], [110, 182], [96, 184]], INK); poly(g, [[93, 151], [101, 150], [107, 180], [98, 181]], '#4ab0a8');
-    return pc;
+  const big = (ctx, figure, sprite, x, y, o) => { ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); const H = figure(sprite, 0, 0, o); ctx.restore(); return H; };
+  // the brush, the resin, and the bubble that begins at one end of her: never all of her
+  function working(ctx, k, figure, rayleigh, now) {
+    const x = 196 + round(sin(now / 1100) * 14) * 2, stroke = (now / 800) % 2, lift = abs(stroke - 1);
+    ctx.save(); ctx.strokeStyle = '#dff8ff'; const grow = ease(k), cx = 130, cy = 214, r = 46 + grow * 86; ctx.globalAlpha = .18; ctx.fillStyle = '#bfeaff'; ctx.beginPath(); ctx.arc(cx, cy, r, PI * .72, PI * (1.28 + grow * .42)); ctx.fill(); ctx.globalAlpha = .85; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r, PI * .72, PI * (1.28 + grow * .42)); ctx.stroke(); ctx.globalAlpha = .7; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r - 10, PI * 1.02, PI * 1.2); ctx.stroke(); ctx.restore();
+    const H = big(ctx, figure, rayleigh, x, 340, { dir: 3, pose: 'idle', t: now, hold: { arm: 'r', to: [9, -6 + round(lift * 10)], w: 1 } });
+    const hx = x - 58, hy = 286 - round(lift * 12) * 2; R(ctx, INK, hx - 2, hy - 4, 26, 8); R(ctx, '#80503a', hx, hy - 2, 20, 4); R(ctx, INK, hx - 14, hy - 10, 14, 20); R(ctx, '#f4cc64', hx - 12, hy - 8, 10, 16);
+    for (let i = 0; i < 22; i++) { const p = (now / 900 + rnd(i)) % 1; ctx.globalAlpha = 1 - p; R(ctx, i % 3 ? '#fff6c8' : '#a8ffe0', round((hx - 12 - rnd(i * 5) * 50 * p) / 2) * 2, round((hy + (rnd(i * 9) - .5) * 70 * p) / 2) * 2, 4, 4); } ctx.globalAlpha = 1;
+    R(ctx, INK, x + 20, 320, 26, 18); R(ctx, '#80503a', x + 22, 322, 22, 14); R(ctx, '#f4cc64', x + 22, 318, 22, 4);
+    return H;
   }
 
-  // what the big figure of the menus cannot wear: a Marine’s cap, an old man’s spectacles. Painted on his finished portrait (160 x 192)
-  function dress(g, id, marine) {
-    if (marine) { poly(g, [[46, 36], [50, 17], [68, 8], [96, 8], [112, 18], [114, 36]], INK); poly(g, [[49, 34], [53, 19], [69, 11], [95, 11], [109, 20], [111, 34]], '#f4f6fa'); poly(g, [[49, 29], [111, 29], [111, 35], [49, 35]], '#2f5fae'); poly(g, [[68, 35], [116, 35], [120, 41], [72, 40]], INK); poly(g, [[72, 36], [114, 36], [117, 39], [74, 39]], '#24488a'); poly(g, [[74, 18], [90, 18], [87, 23], [77, 23]], '#2f5fae'); R(g, '#f4cc64', 80, 30, 4, 4); }
-    if (id === 'rayleigh') { const ring = (x, y) => { for (let i = 0; i < 48; i++) { const a = i / 48 * PI * 2; R(g, '#c8a05a', round(x + cos(a) * 9), round(y + sin(a) * 8), 2, 2); } R(g, '#e8f8ff', x - 5, y - 4, 3, 1); R(g, '#e8f8ff', x - 6, y - 3, 1, 3); }; ring(72, 57); ring(93, 57); R(g, '#c8a05a', 81, 55, 4, 2); R(g, '#c8a05a', 58, 55, 6, 2);
-      poly(g, [[66, 85], [72, 77], [82, 78], [92, 77], [99, 85], [92, 83], [82, 82], [73, 84]], INK); poly(g, [[68, 83], [73, 78], [82, 79], [91, 78], [96, 83], [90, 81], [82, 81], [74, 82]], '#f0ece0'); poly(g, [[74, 89], [92, 89], [89, 100], [83, 108], [77, 99]], INK); poly(g, [[76, 91], [90, 91], [87, 99], [83, 105], [79, 98]], '#f0ece0'); poly(g, [[76, 91], [80, 91], [83, 105], [79, 98]], '#c8c0b0'); }
+  // ================= the other moving pictures, drawn 320 x 180 =================
+  const [mc, mg] = mk(AW, AH);
+  function sea(g, pan, t) { const sky = ['#5aa8d8', '#70bce2', '#8ccfe8', '#aee0ea', '#d4efe6', '#f4f4da']; for (let i = 0; i < 6; i++) R(g, sky[i], 0, i * 18, AW, 20); for (let i = 0; i < 8; i++) mangrove(g, ((i * 67 - pan * .4) % 520 + 520) % 520 - 60, 108, 12 + (i % 3) * 3, '#6f9aa8', '#88b2ba', '#98c0c4'); R(g, '#2f7fae', 0, 108, AW, AH - 108); for (let j = 0; j < 14; j++) { const y = 110 + j * j * .34 + j * 1.4; for (let i = 0; i < 16; i++) { const x = ((i * 41 + j * 67 + t * (4 + j) - pan * (.3 + j * .05)) % 350 + 350) % 350 - 15; R(g, j < 4 ? '#8cc8d8' : (i + j) % 3 ? '#4a9cc4' : '#1f5f8c', x, round(y), 4 + j, 1); } } }
+  const rising = (g, n, t) => { for (let i = 0; i < n; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1; bubble(g, rnd(i * 7) * 340 - 10 + sin(t + i) * 5, 182 - u * 195, 2 + rnd(i * 11) * (i % 9 === 0 ? 10 : 5), min(1, (1 - u) * 2) * .85); } };
+  // she is taken round the roots to a quiet cove
+  function relocate(ctx, k, doc, figure, rayleigh, now) {
+    const g = mg, t = now / 1000, pan = ease(k) * 300; sea(g, pan, t);
+    mangrove(g, 330 - pan, 150, 46, '#6a5468', '#a8b86a', '#8a708a'); mangrove(g, 500 - pan, 160, 54, '#6a5468', '#a8b86a', '#8a708a');
+    const sx = round(20 + ease(k) * 130), sy = 140 + round(sin(t * 1.7)); turned(g, ship(doc), sx, sy - 66);
+    for (let i = 0; i < 14; i++) { const u = (t * .7 + i / 14) % 1; if (k < .92) R(g, '#e8f8ff', sx - u * 60 + (i % 4) * 3, sy + 14 + (i % 3) * 3, 6, 1); }
+    mangrove(g, 250 - pan * 1.6 + 220, 182, 34, '#4a3a4e', '#7a8a52', '#6a526a'); // a root passes in front of us
+    rising(g, 24, t); ctx.drawImage(mc, 0, 0, AW * 2, AH * 2);
+    figure(rayleigh, (sx + 30) * 2, (sy - 4) * 2, { dir: 1, pose: 'idle', t: now });
+  }
+  // the camera draws back: Rayleigh at work, the roots, the bubbles, and far off a patrol
+  const [ec, eg] = mk(AW, AH);
+  function ending(ctx, k, doc, figure, rayleigh, now) {
+    const g = mg, t = now / 1000; sea(g, 40 + k * 30, t);
+    mangrove(g, 36, 150, 40, '#6a5468', '#a8b86a', '#8a708a'); mangrove(g, 292, 144, 34, '#6a5468', '#a8b86a', '#8a708a');
+    // the far bridge and the patrol on it
+    R(g, '#4a3a4e', 196, 92, 124, 3); for (let x = 200; x < 320; x += 16) R(g, '#4a3a4e', x, 95, 2, 13); const lead = 322 - ((k * 120) % 130); for (let i = 0; i < 4; i++) { const x = round(lead + i * 7), b = floor(t * 4 + i) & 1; if (x < 196 || x > 318) continue; R(g, '#f4f6fa', x, 83 - b, 4, 7); R(g, '#2f5fae', x, 87 - b, 4, 2); R(g, '#e8b890', x + 1, 80 - b, 3, 3); R(g, '#f4f6fa', x + 1, 78 - b, 3, 2); R(g, '#2a2a3a', x + (b ? 0 : 2), 90, 2, 2); }
+    const sx = 108, sy = 142 + round(sin(t * 1.5)); turned(g, ship(doc), sx, sy - 66); for (let i = 0; i < 26; i++) R(g, i & 1 ? '#4a9cc4' : '#8cc8d8', sx - 6 + (i * 23 + floor(t * 6)) % 140, sy + 14 + (i % 3) * 2, 6, 1);
+    // the bubble has begun at her stern: an arc of it, and no more
+    g.globalAlpha = .9; for (let i = 0; i <= 90; i++) { const a = PI * (.62 + i / 90 * .8); R(g, '#dff8ff', round(sx + 44 + cos(a) * 46), round(sy - 20 + sin(a) * 46), 1, 1); } g.globalAlpha = 1;
+    // him, small at this distance, the brush going up and down
+    const rx = sx + 8, ry = sy + 12, up = floor(t * 2.4) & 1; R(g, '#6a4a38', sx - 16, ry, 34, 3); R(g, INK, rx - 3, ry - 13, 6, 13); R(g, '#b9bec8', rx - 2, ry - 9, 4, 6); R(g, '#e8b890', rx - 2, ry - 12, 4, 3); R(g, '#f0ece0', rx - 2, ry - 14, 4, 2); R(g, '#80503a', rx + 3, ry - 9 - up * 3, 5, 1); R(g, '#f4cc64', rx + 8, ry - 10 - up * 3, 2, 3); if (up) glint(g, rx + 10, ry - 14, now);
+    rising(g, 30, t);
+    // drawing back: from close on him to the whole cove
+    const z = 2.6 - 1.6 * ease(min(1, k / .75)), w = AW / z, h = AH / z, x0 = min(AW - w, max(0, rx + 20 - w / 2)), y0 = min(AH - h, max(0, ry - 20 - h / 2)); eg.clearRect(0, 0, AW, AH); eg.drawImage(mc, x0, y0, w, h, 0, 0, AW, AH); ctx.drawImage(ec, 0, 0, AW * 2, AH * 2);
+  }
+  // the bubble ride: the groves go by underneath, and the camera goes along
+  function ride(ctx, k, figure, sprite, now) {
+    const g = mg, t = now / 1000, pan = ease(k) * 560; sea(g, pan * .6, t);
+    for (let i = 0; i < 6; i++) { const x = i * 150 - pan; if (x > -80 && x < 400) { mangrove(g, x + 40, 168, 34, '#6a5468', '#a8b86a', '#8a708a'); R(g, '#8ab85a', x, 150, 110, 4); R(g, '#4a7a4a', x, 154, 110, 8); for (const [dx, roof] of [[62, '#d8645a'], [88, '#4a8ab8']]) { R(g, '#f4e4c4', x + dx, 134, 18, 16); poly(g, [[x + dx - 3, 134], [x + dx + 9, 124], [x + dx + 21, 134]], roof); } } }
+    rising(g, 30, t);
+    const x = round(120 + ease(k) * 60), y = round(72 + sin(t * 2.2) * 4 - sin(k * PI) * 26 + (k > .8 ? (k - .8) * 220 : 0) + (k < .2 ? (.2 - k) * 220 : 0));
+    ctx.drawImage(mc, 0, 0, AW * 2, AH * 2);
+    R(ctx, INK, x * 2 - 2, y * 2 - 2, 4, 34); R(ctx, INK, x * 2 - 30, y * 2 + 76, 60, 12); R(ctx, '#c08a56', x * 2 - 26, y * 2 + 78, 52, 6);
+    figure(sprite, x * 2, y * 2 + 78, { dir: 1, pose: 'idle', t: now });
+    ctx.save(); ctx.translate(x * 2, y * 2 - 46); const big = mg; ctx.globalAlpha = .9; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 48, 0, PI * 2); ctx.stroke(); ctx.globalAlpha = .14; ctx.fillStyle = '#dff8ff'; ctx.fill(); ctx.globalAlpha = 1; R(ctx, '#fff', -24, -26, 6, 6); ctx.restore();
   }
 
-  return { person, fishing, thing, marker, glint, bubble, arrival, hull, portrait, dress, LEN };
+  // what the big figure of the menus cannot wear: a Marine’s cap, painted on his finished portrait (160 x 192)
+  function dress(g) { poly(g, [[46, 36], [50, 17], [68, 8], [96, 8], [112, 18], [114, 36]], INK); poly(g, [[49, 34], [53, 19], [69, 11], [95, 11], [109, 20], [111, 34]], '#f4f6fa'); poly(g, [[49, 29], [111, 29], [111, 35], [49, 35]], '#2f5fae'); poly(g, [[68, 35], [116, 35], [120, 41], [72, 40]], INK); poly(g, [[72, 36], [114, 36], [117, 39], [74, 39]], '#24488a'); poly(g, [[74, 18], [90, 18], [87, 23], [77, 23]], '#2f5fae'); R(g, '#f4cc64', 80, 30, 4, 4); }
+
+  return { person, seated, thing, marker, glint, bubble, arrival, hull, relocate, ending, ride, dress, LEN };
 })();
