@@ -225,3 +225,21 @@ html #feed{left:250px}
 html #quest{background:none;border:0;border-image:none;box-shadow:none;right:16px;top:14px;padding:0;min-width:0;max-width:230px;font-size:14px;line-height:1.15;text-align:right;text-shadow:1px 0 0 #2a181c,-1px 0 0 #2a181c,0 1px 0 #2a181c,0 -1px 0 #2a181c,1px 2px 0 #2a181c,-1px 2px 0 #2a181c}
 html #quest h4{font-size:19px;line-height:19px;margin:0 0 2px;padding:0;background:none;text-shadow:inherit}html #quest small{font-size:13px;color:var(--parch2)}
 html #quest .gr{margin:0 0 2px;font-size:14px}html #quest div{color:var(--parch)}html #quest div::before{width:10px;height:10px;margin-right:5px;background-size:10px 10px;vertical-align:-1px}
+/* the fruit and weapon panels, slim: a flat dark glass with a brass edge instead of the thick wooden frame, narrow rows, the same letters */
+html #fruits,html #wmoves{width:256px;padding:4px 5px 5px;background:rgba(36,20,24,.88);border:2px solid #9a6a24;border-image:none;border-radius:4px;box-shadow:0 0 0 1px #1a0e10,0 2px 0 1px rgba(26,14,16,.55);font-size:16px;line-height:1}
+html #fruits{grid-template-columns:30px minmax(0,1fr);gap:2px 7px}html #fruits.nk .clw{flex-wrap:wrap}html #fruits .fnm{min-width:0}
+html #fruits .fic{width:30px;height:30px;border:0;border-image:none;background:rgba(0,0,0,.3);border-radius:3px}html #fruits .fic canvas{width:27px;height:27px}
+html #fruits .fnm b{font-size:17px;line-height:16px}html #fruits .fnm small{font-size:15px;line-height:15px}html #fruits .fnm em{font-size:15px}html #fruits .gn{font-size:21px!important;line-height:19px}html #fruits.g5 .gt{font-size:13px}
+html #fruits .fab,html #wmoves .wab{display:grid;gap:2px;margin-top:3px}
+html #fruits .ab,html #wmoves .ab{min-height:22px;gap:6px;padding:0 6px 0 3px;border:0;border-image:none;border-radius:3px;background:rgba(0,0,0,.34)}
+html #fruits .ab>i,html #wmoves .ab>i{left:0;top:0;bottom:0;background:rgba(255,230,170,.2)}
+html #fruits .ab.sig{box-shadow:inset 0 0 0 1px var(--fc)}
+html #fruits .ab canvas{width:16px;height:16px}
+html #fruits .ab kbd,html #wmoves .ab kbd{min-width:18px;line-height:16px;font-size:15px;padding:0 3px;border-width:0!important;border-radius:2px;background:#5a3a2e!important}
+html #fruits .ab small,html #wmoves .ab small{font-size:16px}
+html #wmoves>b{font-size:16px;line-height:15px;padding:0 1px;text-shadow:0 1px 0 #1a0e10}
+html #fruits.geared{background:rgba(36,20,24,.9);border-color:#b04038}html #fruits.g5{background:rgba(36,20,24,.9);border-color:#e8d9a8}html #fruits.sz{border-color:#2f6fb4}
+html #fruits .gbar,html #fruits .gbar i{height:5px}html #fruits .gbar{border-bottom-width:1px}html #fruits .sets{gap:4px;margin:2px 0}
+html #fruits .sets b,html #fruits.nk .clw b{font-size:15px;border-width:2px;border-image-width:6px;padding:0 4px}
+html #fruits.nk .mom{font-size:15px;margin:2px 0 0}html #fruits.nk .mom u{height:6px;border-bottom-width:1px}html #fruits.nk .mom b{font-size:15px}html #fruits.nk .clw{font-size:15px;margin-top:2px}
+html #fruits kbd,html #wmoves kbd{border:0!important;border-image:none!important;border-radius:2px;background:#5a3a2e!important;line-height:16px;padding:0 4px}
