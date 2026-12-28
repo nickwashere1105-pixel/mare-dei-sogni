@@ -8,6 +8,8 @@ let failed = 0;
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + extra)); };
 const serve = () => new Promise((done) => { const s = http.createServer((q, r) => { const p = path.join(HERE, q.url.split('?')[0]); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); }); s.listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${s.address().port}/game.html`, close: () => s.close() })); });
 const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+const SETS = { Imu: ['imu_crown', 'imu_cape', 'imu_skirt', 'imu_bands', 'imu_tail'], Rocks: ['rocks_earring', 'rocks_coat', 'rocks_trousers', 'rocks_belt', 'rocks_cuffs'] };
+const whole = (page, set) => page.evaluate((n) => { window.__game.openMenu('clothingchest'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes(`whole ${n} set`)).click(); }, set);
 // pick a piece in the open Clothing Chest by its name
 const pick = (page, id) => page.evaluate((i) => { window.__game.openMenu('clothingchest'); const name = window.ITEMS.DB[i].name, e = [...document.querySelectorAll('.mi')].find((b) => b.querySelector('b') && b.querySelector('b').textContent === name); if (e) e.click(); return !!e; }, id);
 const worn = (page) => page.evaluate(() => { const v = window.GAME.inv; return ['body', 'legs'].map((s) => (v.get(v.equip[s]) || {}).id || null); });
@@ -24,12 +26,15 @@ async function main() {
     // every piece, on both bodies, from every side, in every stance
     const bad = await H.page.evaluate(() => { const out = [], born = window.WEAR.born({}), O = window.OUTFITS; for (const id of [...O.body, ...O.legs]) for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) { const row = [null, null, null, null, O.body.includes(id) ? id : 'vest', O.legs.includes(id) ? id : 'trousers', null, null]; try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(born, row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(`${id} ${gender} ${dir} ${pose}: ${e.message}`); break; } } return out; });
     check('every piece is drawn on both bodies, every side and stance', !bad.length, bad.slice(0, 4).join(' | '));
-    // a whole set of one character, with one button
-    await H.page.evaluate(() => { window.__game.openMenu('clothingchest'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('whole Imu set')).click(); }); await wait(200);
-    const all = await H.page.evaluate(() => { const v = window.GAME.inv; return ['head', 'body', 'legs', 'acc1', 'acc2'].map((s) => (v.get(v.equip[s]) || {}).id); });
-    check('the Imu set goes on whole', all.join() === 'imu_crown,imu_cape,imu_skirt,imu_bands,imu_tail', all.join());
-    const drawn = await H.page.evaluate(() => { const out = [], row = [null, null, null, 'imu_crown', 'imu_cape', 'imu_skirt', 'imu_bands', 'imu_tail']; for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(window.WEAR.born({}), row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(e.message); } return out; });
-    check('and is drawn from every side, in every stance', !drawn.length, drawn[0]);
+    // a whole set of one character, with one button; each piece also on its own
+    for (const [set, ids] of Object.entries(SETS)) {
+      await whole(H.page, set); await wait(200);
+      const all = await H.page.evaluate(() => { const v = window.GAME.inv; return ['head', 'body', 'legs', 'acc1', 'acc2'].map((s) => (v.get(v.equip[s]) || {}).id); });
+      check(`the ${set} set goes on whole`, all.join() === ids.join(), all.join());
+      for (const id of ids) { await pick(H.page, id); await wait(60); const off = await H.page.evaluate((i) => !['head', 'body', 'legs', 'acc1', 'acc2'].some((s) => (window.GAME.inv.get(window.GAME.inv.equip[s]) || {}).id === i), id); await pick(H.page, id); await wait(60); if (!off) check(`${id} comes off on its own`, false); }
+      const drawn = await H.page.evaluate((ids) => { const out = [], rows = [[null, null, null, ...ids], ...ids.map((id, n) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i === 3 + n ? id : null)))]; for (const row of rows) for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(window.WEAR.born({}), row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(e.message); } return out; }, ids);
+      check(`and is drawn whole and piece by piece, from every side, in every stance`, !drawn.length, drawn[0]);
+    }
     await H.page.evaluate(() => window.__game.openMenu('equipment')); await wait(800);
   } else {
     await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
@@ -37,8 +42,10 @@ async function main() {
     await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
     const seen = (page) => page.evaluate(() => { const q = [...window.__game.mates.values()][0], w = q.sprite.look.wear || []; return [w[4], w[5]]; });
     for (const [who, other, b, l, name] of [[J, H, 'op_whitebeard', 'op_redhakama', 'a guest'], [H, J, 'op_doflamingo', 'op_stripetrousers', 'the host']]) { await pick(who.page, b); await pick(who.page, l); await who.page.evaluate(() => window.__game.closeMenu && window.__game.closeMenu()); await wait(1500); const s = await seen(other.page); check(`${name} dresses, the friend sees it`, s[0] === b && s[1] === l, JSON.stringify(s)); check(`and ${name} keeps it on`, (await worn(who.page)).join() === [b, l].join()); }
-    await J.page.evaluate(() => { window.__game.openMenu('clothingchest'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('whole Imu set')).click(); window.__game.closeMenu && window.__game.closeMenu(); }); await wait(2000);
-    const set = await H.page.evaluate(() => ([...window.__game.mates.values()][0].sprite.look.wear || []).slice(3).join()); check('the friend sees the whole Imu set', set === 'imu_crown,imu_cape,imu_skirt,imu_bands,imu_tail', set);
+    for (const [set, ids] of Object.entries(SETS)) {
+      await whole(J.page, set); await J.page.evaluate(() => window.__game.closeMenu && window.__game.closeMenu()); await wait(2000);
+      const got = await H.page.evaluate(() => ([...window.__game.mates.values()][0].sprite.look.wear || []).slice(3).join()); check(`the friend sees the whole ${set} set`, got === ids.join(), got);
+    }
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
   check('no errors in the game', !H.errors.length, H.errors.join(' | '));

@@ -66,6 +66,57 @@
     arrow(k, x + d * (far + s), k.ty - 1); };
   D.imu_tail = { rear(k) { if (!k.back) tail(k); }, over(k) { if (k.back) tail(k); } };
 
+  // ================= Rocks D. Xebec =================
+  const COAT = '#191520', COATL = '#3c3450', COATD = '#09070d', PANTS = '#4c3e74', BOOTS = '#131018', PELT = '#f2efe4', PELTD = '#b9b6c4', GOLD = '#f4c838', GOLDD = '#a8781c', SASH = '#f09a20', SASHD = '#b86410', LEATHER = '#121016';
+
+  // ---------- the great black coat: ragged, spread wide, a thick collar of fur on both shoulders ----------
+  const RAG = [0, 1, 2, 1, 0, 2, 1];
+  const coat = (k) => { const top = k.ty - 1, bottom = k.floor - 2, n = bottom - top, flap = F(k.t / 260);
+    for (let y = 0; y <= n; y++) { const g = R(Math.min(1, y / (n * .6)) * 4), jag = RAG[(y + flap) % 7];
+      const x0 = k.side ? k.cx - 5 - (g >> 1) - jag - k.blow(y, n) : k.cx - 7 - g - jag, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 6 + g + jag;
+      for (let x = x0; x <= x1; x++) { if (y > n - RAG[(x + 70) % 7] || (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3)) continue; const u = x + 70, edge = x === x0 || (!k.side && x === x1);
+        k.put(x, top + y, edge ? COATD : (u * 2 + y * 3) % 11 === 0 || (u * 2 + y * 3) % 11 === 1 && y % 3 === 0 ? COATL : (u + y) % 5 === 0 ? COATD : COAT); } } };
+  // the fur on the shoulders, in tufts
+  const tuft = (k, x, y, w) => { for (let i = 0; i < w; i++) { k.put(x + i, y, (i % 3 === 1) ? COATL : COAT); k.put(x + i, y + 1, COAT); if (i % 2 === 0) { k.put(x + i, y - 1, COAT); k.put(x + i, y + 2, COATD); } } };
+  const collar = (k) => { const y = k.ty; if (k.side) { tuft(k, k.cx - 5, y - 1, 5); tuft(k, k.cx - 4, y + 1, 3); return; }
+    if (k.back) { tuft(k, k.cx - 7, y - 1, 14); tuft(k, k.cx - 8, y + 1, 5); tuft(k, k.cx + 3, y + 1, 5); return; }
+    tuft(k, k.cx - 8, y - 1, 4); tuft(k, k.cx + 4, y - 1, 4); };
+  D.rocks_coat = {
+    rear(k) { if (!k.back) coat(k); },
+    body(k) { if (k.back) { coat(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: COAT, d: COATD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); }
+      if (!k.lady && !k.side) { k.box(k.cx - 2, k.ty + 2, 4, 1, k.skin.d); k.put(k.cx, k.ty + 4, k.skin.d); } },
+    over: collar,
+  };
+
+  // ---------- dark trousers: the orange sash hanging at both hips, a gold chain, white fur over the boots ----------
+  const flap = (k, x, y, lean) => { for (let j = 0; j < 5; j++) { const w = j < 3 ? 2 : 1, i = x + (j > 1 ? lean : 0); for (let n = 0; n < w; n++) k.put(i + n, y + j, n === w - 1 || j === 4 ? SASHD : SASH); } };
+  const sash = (k) => { const y = k.hipJ + 1; if (k.side) { flap(k, k.cx - 3, y, -1); return; }
+    flap(k, k.cx - 5, y, -1); flap(k, k.cx + 3, y, 1);
+    if (!k.back) [[0, 1], [1, 2], [2, 2], [3, 1], [4, 0]].forEach(([x, j], n) => k.put(k.cx + x, y + j, n % 2 ? GOLDD : GOLD)); };
+  D.rocks_trousers = {
+    legs(k) { if (k.legCells) k.legCells((x, y) => { const d = k.floor - y; if (d === 3) k.put(x, y, x % 2 ? PELT : PELTD); else if (d === 4 && x % 2 === 0) k.put(x, y, PELT); }); },
+    waist(k) { if (!(k.back && k.B.cut === 'cape')) sash(k); },
+  };
+
+  // ---------- the wide black belt with gold studs, white fur above and below ----------
+  const belt = (k) => { const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
+    for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 3, x % 2 ? PELTD : PELT); k.put(i + x, k.hipJ - 2, x % 3 === 0 ? GOLD : LEATHER); k.put(i + x, k.hipJ - 1, x % 3 === 2 ? GOLDD : LEATHER); k.put(i + x, k.hipJ, x % 2 ? PELT : PELTD); }
+    for (const x of [i - 1, i + w]) { k.put(x, k.hipJ - 3, PELT); k.put(x, k.hipJ, PELTD); }
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 1; k.box(x, k.hipJ - 2, 2, 2, GOLD); k.put(x + 1, k.hipJ - 1, LEATHER); } };
+  D.rocks_belt = { body(k) { if (!(k.back && k.B.cut === 'cape')) belt(k); } };
+
+  // ---------- the gold ring in the ear ----------
+  const hoop = (put, hx, hy, side, back) => { const x = side ? hx + 3 : back ? hx + 8 : hx - 1, g = back ? 1 : -1; put(x, hy + 5, GOLD); put(x + g, hy + 6, GOLD); put(x, hy + 7, GOLDD); };
+  if (window.CHUNK) CHUNK.HATS.rocksring = ({ hx, hy, side, back }) => hoop(CHUNK.brush.put, hx, hy, side, back);
+
+  L.rocks_coat = { id: 'rocks_coat', slot: 'body', cut: 'cape', c: COAT, sleeve: 0, under: '#d89c6c', trim: COATL, deco: 'rocks_coat' };
+  L.rocks_trousers = { id: 'rocks_trousers', slot: 'legs', pants: PANTS, hem: 1, boot: BOOTS, top: .8, sole: COATD, deco: 'rocks_trousers' };
+  L.rocks_belt = { id: 'rocks_belt', slot: 'acc', at: 'waist', side: 'o', kind: 'studbelt', deco: 'rocks_belt', c: LEATHER, d: GOLD, pic: ['aaaaa', 'babab', 'aaaaa'], ink: { a: PELT, b: GOLD } };
+  L.rocks_cuffs = { id: 'rocks_cuffs', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'cuffs', c: LEATHER, d: GOLD, pic: ['bbbb', 'aaaa', 'bbbb'], ink: { a: LEATHER, b: GOLD } };
+  L.rocks_earring = { id: 'rocks_earring', slot: 'head', cut: 'rocksring', c: GOLD };
+  if (window.WEARART) WEARART.HAT.rocksring = (k) => { const s = k.hw / 8; hoop((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'body', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -88,5 +139,20 @@
     imu_skirt: ['.ddddddd.', '.abababa.', '.aaaaaaa.', 'bbccbbccb', 'aaaaaaaaa', 'bbbbccbbb', 'aaaaaaaaa', '.........', '.........'],
     imu_bands: ['.........', '.b.b.b...', '.aaaaa...', '.b.b.b...', '...b.b.b.', '...aaaaa.', '...b.b.b.', '.........', '.........'],
     imu_tail: ['......a..', '.....aaa.', '....aaaaa', '......a..', '......a..', '.....a...', '....a....', '.aaa.....', 'a........'],
+  });
+
+  const rocks = [
+    { id: 'rocks_earring', name: 'Rocks’s Gold Earring', cat: 'armor', part: 'head', def: 1, weight: .1, poise: 0, desc: 'One gold ring, worn by a man who meant to be king of the world.', sprite: { acc: 'rocksring' }, icon: ['rocks_earring', { a: '#f4c838', b: '#a8781c' }] },
+    { id: 'rocks_coat', name: 'Rocks’s Black Coat', cat: 'armor', part: 'body', def: 16, weight: 6, poise: 6, desc: 'A huge ragged black coat with a thick collar, thrown over a bare chest.', sprite: { clothes: 'coat', clothHex: '#191520', trimHex: '#3c3450' }, icon: ['coat', { c: '#3c3450', d: '#191520', w: '#09070d', g: '#3c3450' }] },
+    { id: 'rocks_trousers', name: 'Rocks’s Sashed Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.2, poise: 0, desc: 'Dark trousers with an orange sash, a gold chain and white fur over the boots.', sprite: { pantsHex: '#4c3e74' }, icon: ['rocks_trousers', { a: '#3c3450', b: '#f09a20', c: '#f4c838', d: '#f2efe4' }] },
+    { id: 'rocks_belt', name: 'Rocks’s Studded Belt', cat: 'accessory', passive: 'Worn for the look.', weight: .4, desc: 'A very wide black belt with two rows of gold studs, edged in white fur.', icon: ['rocks_belt', { a: '#3c3450', b: '#f4c838', c: '#f2efe4' }] },
+    { id: 'rocks_cuffs', name: 'Rocks’s Wrist Cuffs', cat: 'accessory', passive: 'Worn for the look.', weight: .2, desc: 'A black cuff with gold edges for each wrist.', icon: ['rocks_cuffs', { a: '#3c3450', b: '#f4c838' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(rocks.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Rocks', ...d })));
+  Object.assign(PX.ICONS, {
+    rocks_earring: ['.........', '...aaa...', '..a...a..', '..a...a..', '..a...b..', '...abb...', '.........', '.........', '.........'],
+    rocks_trousers: ['.aaaaaaa.', 'bbacacabb', 'bbaacaabb', 'b.aa.aa.b', '..aa.aa..', '..dd.dd..', '..aa.aa..', '..aa.aa..', '.........'],
+    rocks_belt: ['.........', '.........', 'ccccccccc', 'abababaaa', 'aaabbbaaa', 'abababaaa', 'ccccccccc', '.........', '.........'],
+    rocks_cuffs: ['.........', 'bbbbb....', 'aaaaa....', 'aaaaa....', 'bbbbbbbb.', '...aaaaa.', '...aaaaa.', '...bbbbb.', '.........'],
   });
 })();
