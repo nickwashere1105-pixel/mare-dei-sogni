@@ -727,5 +727,72 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA }, casts: CASTS, draw: DRAW });
+  // Thunderbolt Tempo: a great storm cloud over her drops a ring of bolts all round, and the ground between them arcs
+  const RING = { rx: 150, ry: 82, n: 10 };
+  const ringAt = (x, y, i) => { const a = i * TAU / RING.n + .2; return [x + cos(a) * RING.rx, y + sin(a) * RING.ry]; };
+  CLIMA.ring = {
+    name: 'Thunderbolt Tempo', m: 4.6, wu: 1.1, act: .14, rec: 1.05, stam: 60, stag: 200, knock: 280, cd: 26, inner: .5, outer: 1.25, tone: [80, 520],
+    tick(p, mv, dt, W) {
+      const M = CLIMA.ring; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+      let n = 0;
+      // whoever stands on the ring or close to it; the middle is left alone
+      for (const e of W.targets()) { const d = hypot((e.x - p.x) / RING.rx, (e.y - p.y) / RING.ry), pad = (e.r || 8) / RING.ry; if (d < M.inner - pad || d > M.outer + pad) continue; W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .5, time: 2 } : { stun: 1.3 } }) }, atan2(e.y - p.y, e.x - p.x)); n++; }
+      if (n) { W.freeze(.18); W.shake(15); }
+    },
+    see(W, q, S) {
+      const M = CLIMA.ring;
+      loud(W, S.near, () => { W.noise(M.wu, .14, 260); for (let i = 0; i < 5; i++) W.later(.2 + i * .17, () => W.noise(.06, .08 + i * .04, 5600)); W.later(M.act, () => { W.noise(.6, .48, 5200); W.noise(1.5, .4, 420); W.tone(2500, .4, 'square', .11, -2000); W.tone(36, 1.5, 'sawtooth', .3, -14); W.shake(22); W.later(.2, () => { W.noise(.45, .36, 4200); W.shake(14); }); }); });
+      return { k: 'ring', ...S, t: 0, dur: M.act + 1.4 };
+    },
+  };
+  CASTS.ring = [[0, {}], [.45, { r: [3, -9], ang: -86, l: [1, -5], lean: -3, crouch: 3, wide: 12 }], [1, { r: [1, -11], ang: -94, l: [-1, -7], lean: -7, crouch: 4, wide: 14 }], [1.6, { r: [11, 7], ang: 66, l: [7, 6], lean: 9, crouch: 9, wide: 15 }], [2.45, { r: [11, 7], ang: 66, l: [7, 6], lean: 9, crouch: 9, wide: 15 }], [3, {}]];
+  const storm = (x, y) => [x, y - 138];
+  DRAW.ringcharge = {
+    dim: (e) => .48 * ramp(e.t, 0, CLIMA.ring.wu * .8),
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, CLIMA.ring.wu); if (u < .4) return; const L = [], f = floor(e.t * 10);
+      // where they will fall, the ground already crackles
+      for (let i = 0; i < RING.n; i++) { if (rnd(f * 7 + i) > (u - .4) * 1.4) continue; const [x, y] = ringAt(q.x, q.y, i); tree(L, x, y, x + (rnd(f + i) - .5) * 34, y - 6 - 12 * rnd(f + i + 3), f * 13 + i * 31, 1.4, 0); }
+      gold(g, L);
+    },
+    over(g, e, now) {
+      const q = e.q, u = ramp(e.t, 0, CLIMA.ring.wu); if (!casting(q, 'ring') || u < .06) return;
+      const [cx, cy] = storm(q.x, q.y), C = club(q, CASTS.ring), tx = C.hx + C.dx * 24, ty = C.hy + C.dy * 24, L = [], f = floor(e.t * 11);
+      if (u > .12 && u < .9) tree(L, tx, ty, cx + (rnd(f) - .5) * 50, cy + 12, f * 29, 2.2, 2);
+      if (u > .4) for (let i = 0; i < 3; i++) { if (rnd(f * 5 + i) < .45) continue; const bx = cx + (rnd(f + i) - .5) * 130, by = cy + 10; tree(L, bx, by, bx + (rnd(f + i + 2) - .5) * 60, by + 14 + 24 * rnd(f + i + 3), f * 41 + i * 7, 2.2, 1); }
+      around(g, q, e.cam, () => gold(g, L));
+      cloud(e.cam, g, cx, cy, 62 * out(u), e.t);
+      if (u > .45 && rnd(f + 9) > .4 && field(e.cam, cx - 80, cy - 40, cx + 80, cy + 40, e.t)) { blob(cx + (rnd(f) - .5) * 100, cy + 6, 20, 11, .5, 1.3); g.save(); g.globalAlpha *= .7; paint(g, GOLD); g.restore(); }
+    },
+  };
+  DRAW.ring = {
+    dim: (e) => .54 * (1 - ramp(e.t, .75, 1.4)),
+    ground(g, e) {
+      const q = e.t - CLIMA.ring.act; if (q < 0) return; const fade = 1 - ramp(e.t, e.dur - .5, e.dur);
+      g.save(); g.globalAlpha *= fade; for (let i = 0; i < RING.n; i++) { const [x, y] = ringAt(e.x, e.y, i); poly(g, ball(x, y + 2, 12 * out(ramp(q, 0, .1)), 8000 + i, .45), '#241804', null); } g.restore();
+    },
+    over(g, e, now) {
+      const M = CLIMA.ring, q = e.t - M.act, P = e.q, [cx, cy] = storm(e.x, e.y);
+      if (q >= 0) {
+        // they strike, go almost dark, strike again, then break up
+        const L = [], f = floor(q * 14), again = q > .22, life = q < .17 ? 1 : q < .22 ? .35 : q < .46 ? .9 : 1 - ramp(q, .46, .85), k = out(ramp(q, 0, .07)), feet = [];
+        for (let i = 0; i < RING.n; i++) {
+          const [x, y] = ringAt(e.x, e.y, i), sx = cx + cos(i * TAU / RING.n + .2) * 46, sy = cy + 12 + sin(i * TAU / RING.n + .2) * 8, seed = (again ? 911 : 31) + i * 137 + (q > .46 ? f * 19 : 0); feet.push([x, y]);
+          if (life > 0) { tree(L, sx, sy, sx + (x - sx) * k, sy + (y - sy) * k, seed, 8 * (.35 + .65 * life), q < .65 ? 2 : 0); if (k >= 1) for (let j = 0; j < 3; j++) { const an = j * TAU / 3 + rnd(seed + j) * 2, l = 16 + 24 * rnd(seed + j + 5); tree(L, x, y, x + cos(an) * l, y + sin(an) * l * .55, seed + 300 + j * 29, 2.2 * life, 0); } }
+        }
+        // then the current runs from one to the next, all the way round
+        const run = ramp(q, .08, .3), hold = 1 - ramp(q, .65, 1.05);
+        if (run > 0 && hold > 0) for (let i = 0; i < RING.n; i++) { if (i / RING.n > run) continue; const a = feet[i], b = feet[(i + 1) % RING.n]; L.push([fork(a[0], a[1], b[0], b[1], floor(q * 11) * 31 + i * 7, .18), 4.4 * hold]); }
+        around(g, P, e.cam, () => {
+          gold(g, L);
+          const core = 1 - ramp(q, .08, .6);
+          if (core > 0 && k >= 1) for (const [x, y] of feet) if (field(e.cam, x - 40, y - 30, x + 40, y + 30, e.t)) { blob(x, y, 17 * core, 11 * core, .6, 1.2); blob(x, y, 9 * core, 6 * core, 1.15, .5); paint(g, GOLD); }
+        });
+        if (!e.calm && q < .08) { g.fillStyle = `rgba(255,236,150,${.28 * (1 - q / .08)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+      }
+      const gone = ramp(q, .45, 1.2); g.save(); g.globalAlpha *= 1 - gone; cloud(e.cam, g, cx, cy, 62 * (1 - .35 * gone), e.t); g.restore();
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA }, casts: CASTS, draw: DRAW });
 })();

@@ -62,7 +62,12 @@ async function main() {
   await T.key('KeyF', 50); await run(500); s = await state(); check('the lance waits for the cloud', s.hp.every((v) => v === 9000) && s.clip === 'cast:lance', JSON.stringify(s));
   await run(1900); s = await state();
   check(`a lance on each of the three near (${s.hp.slice(0, 3).map((v) => 9000 - v)}), not the far one`, s.hp.slice(0, 3).every((v) => v < 9000 && 9000 - v < 700) && s.hp[3] === 9000 && s.wcd.lance > 8 && !s.clip, JSON.stringify(s));
-  await T.key('KeyY', 50); await run(500); check('Y waits for its move', !(await state()).clip);
+  // Thunderbolt Tempo: everyone on the ring round her, not the middle and not far off
+  await ev(() => window.GAME.DEV.clear()); await run(1000);
+  await T.foes([['brute', 150, 0], ['marine', -140, 20], ['marine', 0, -90], ['marine', 30, 0], ['marine', 330, 0]]); await ready();
+  await T.key('KeyY', 50); await run(600); s = await state(); check('Thunderbolt Tempo waits for the storm', s.hp.every((v) => v === 9000) && s.clip === 'cast:ring', JSON.stringify(s));
+  await run(2400); s = await state();
+  check(`the ring takes all round (${s.hp.slice(0, 3).map((v) => 9000 - v)}), not the middle, not far`, s.hp.slice(0, 3).every((v) => v < 9000) && s.hp[3] === 9000 && s.hp[4] === 9000 && s.wcd.ring > 20 && !s.clip, JSON.stringify(s));
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));
@@ -80,7 +85,7 @@ async function online() {
   const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
   await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
   await H.page.evaluate(() => { window.__clips = []; setInterval(() => { const q = [...window.__game.mates.values()][0]; if (q && q.move) window.__clips.push(q.move.clip); }, 30); });
-  for (const [weapon, moves] of [['hassaikai', [['KeyF', 'cast:hass1', 70, 3500], ['KeyY', 'cast:hass2', 45, 4500]]], ['takeru', [['KeyF', 'cast:take1', 110, 3500], ['KeyY', 'cast:take2', 70, 4000]]], ['ragnir', [['KeyF', 'cast:thor', 60, 4500], ['KeyY', 'cast:izuchi', 200, 4000]]]]) {
+  for (const [weapon, moves] of [['hassaikai', [['KeyF', 'cast:hass1', 70, 3500], ['KeyY', 'cast:hass2', 45, 4500]]], ['takeru', [['KeyF', 'cast:take1', 110, 3500], ['KeyY', 'cast:take2', 70, 4000]]], ['ragnir', [['KeyF', 'cast:thor', 60, 4500], ['KeyY', 'cast:izuchi', 200, 4000]]], ['climatact', [['KeyF', 'cast:lance', 120, 3800], ['KeyY', 'cast:ring', 150, 4200]]]]) {
     await J.page.evaluate((w) => { window.__game.player.fruit = null; const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); }, weapon); await wait(1200);
     for (const [k, clip, dx, ms] of moves) {
       await H.page.evaluate((d) => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + d, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; window.__clips.length = 0; }, dx); await wait(900);
