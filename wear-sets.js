@@ -291,7 +291,7 @@
   if (window.WEARART) WEARART.HAT.lokihelm = (k) => { const s = k.hw / 8; helm((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
   // ================= Kaido, King of the Beasts =================
-  const DUSK = ['#2e2660', '#4a3e8c', '#171232'], IVORY = '#e8e6da', IVORYD = '#a6a694', ROPE = '#f0eee6', ROPED = '#b4b2ac', STRAW = '#b8983c', PLEAT = '#8c2c5c', PLEATD = '#5c1a3e', WRAPP = '#7c589c', WRAPPD = '#54387a', DRAB = '#586250', DRABD = '#3c4436';
+  const DUSK = ['#2e2660', '#4a3e8c', '#171232'], ROPE = '#f0eee6', ROPED = '#b4b2ac', STRAW = '#b8983c', PLEAT = '#8c2c5c', PLEATD = '#5c1a3e', WRAPP = '#7c589c', WRAPPD = '#54387a', DRAB = '#586250', DRABD = '#3c4436';
   D.kaido_coat = {
     rear(k) { if (!k.back) coat(k, DUSK); },
     body(k) { if (k.back) { coat(k, DUSK); return; }
@@ -299,12 +299,6 @@
       if (!k.lady && !k.side) { k.box(k.cx - 2, k.ty + 2, 4, 1, k.skin.d); k.put(k.cx, k.ty + 4, k.skin.d); } },
     over(k) { collar(k, DUSK); },
   };
-  // the two great horns, out from the temples and up
-  const KHORN = [[-1, 2], [-2, 2], [-3, 2], [-4, 1], [-5, 0], [-5, -1], [-6, -2], [-6, -3], [-5, -4], [-5, -5]];
-  const KSIDE = [[5, 2], [6, 2], [7, 1], [8, 1], [9, 0], [9, -1], [10, -2], [10, -3], [9, -4], [9, -5]];
-  const khorns = (put, hx, hy, side) => { const horn = (P, at) => P.forEach(([x, y], n) => { put(at(x), hy + y, n > 7 ? IVORYD : IVORY); if (n < 7) put(at(x), hy + y + 1, IVORYD); });
-    if (side) horn(KSIDE, (x) => hx + x); else { horn(KHORN, (x) => hx + x); horn(KHORN, (x) => hx + 7 - x); } };
-  if (window.CHUNK) CHUNK.HATS.kaidohorns = ({ hx, hy, side }) => khorns(CHUNK.brush.put, hx, hy, side);
   // baggy grey-green trousers, the purple cloth tied round the hips, red pleats, the holy rope with its white papers, gold chains
   const rope = (k) => { if (k.back && k.B.cut === 'cape') return;
     for (let y = k.hipJ; y < k.floor - 3; y++) for (const x of k.side ? [k.cx - 3, k.cx + 2] : [k.cx - 5, k.cx + 4]) k.put(x, y, x > k.cx ? DRABD : DRAB);
@@ -316,11 +310,9 @@
     if (!k.back) for (const x of k.side ? [k.cx + 1] : [k.cx - 2, k.cx + 1]) { k.put(x, k.hipJ - 1, ROPE); k.put(x + 1, k.hipJ, ROPED); k.put(x, k.hipJ + 1, ROPE); k.put(x + 1, k.hipJ + 2, ROPE); } };
   D.kaido_trousers = { waist: rope };
 
-  L.kaido_horns = { id: 'kaido_horns', slot: 'head', cut: 'kaidohorns', c: IVORY };
   L.kaido_coat = { id: 'kaido_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: DUSK[0], sleeve: 0, under: '#d89c6c', trim: DUSK[1], deco: 'kaido_coat' };
   L.kaido_trousers = { id: 'kaido_trousers', slot: 'legs', pants: DRAB, hem: 1, boot: '#121014', top: .72, sole: '#050406', deco: 'kaido_trousers' };
   L.kaido_bands = { id: 'kaido_bands', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'spikes', c: '#1c1a22', d: '#5a5c6c', tip: '#d8d478', pic: ['b.b.b', 'aaaaa', 'b.b.b'], ink: { a: '#1c1a22', b: '#d8d478' } };
-  if (window.WEARART) WEARART.HAT.kaidohorns = (k) => { const s = k.hw / 8; khorns((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side); };
 
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
@@ -425,14 +417,12 @@
   });
 
   const kaido = [
-    { id: 'kaido_horns', name: 'Kaido’s Horns', cat: 'armor', part: 'head', def: 8, weight: 1.2, poise: 4, desc: 'Two great pale horns that sweep out and up.', sprite: { acc: 'kaidohorns' }, icon: ['kaido_horns', { a: '#e8e6da', b: '#a6a694' }] },
     { id: 'kaido_coat', name: 'Kaido’s Fur Cloak', cat: 'accessory', def: 16, weight: 6, poise: 6, desc: 'A great dark blue cloak of fur, worn open over a chest nothing could cut, until something did.', sprite: { clothes: 'coat', clothHex: '#2e2660', trimHex: '#4a3e8c' }, icon: ['coat', { c: '#2e2660', d: '#171232', w: '#171232', g: '#4a3e8c' }] },
     { id: 'kaido_trousers', name: 'Kaido’s Rope and Trousers', cat: 'armor', part: 'legs', def: 5, weight: 2, poise: 3, desc: 'A holy rope with white papers, gold chains, a purple sash over red pleats, and baggy trousers in black boots.', sprite: { pantsHex: '#586250' }, icon: ['kaido_trousers', { a: '#586250', b: '#f0eee6', c: '#8c2c5c', d: '#f4c838' }] },
     { id: 'kaido_bands', name: 'Kaido’s Spiked Wristbands', cat: 'accessory', weight: .5, desc: 'A thick black band with pale spikes for each wrist.', icon: ['kaido_bands', { a: '#3c3a48', b: '#d8d478' }] },
   ];
   if (window.ITEMS) ITEMS.add(kaido.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Kaido', ...d })));
   Object.assign(PX.ICONS, {
-    kaido_horns: ['a.......a', 'a.......a', 'aa.....aa', '.aa...aa.', '..aa.aa..', '...b.b...', '.........', '.........', '.........'],
     kaido_trousers: ['.bbbbbbb.', '.bbbbbbb.', '.cbcccbc.', 'dabaaabad', 'd.aa.aa.d', '.daa.aad.', '..aa.aa..', '..aa.aa..', '.........'],
     kaido_bands: ['.........', '.b.b.b...', '.aaaaa...', '.b.b.b...', '...b.b.b.', '...aaaaa.', '...b.b.b.', '.........', '.........'],
   });
