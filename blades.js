@@ -1630,7 +1630,7 @@
       const G = mv.go; if (G.t >= 1) return;
       G.t = min(1, G.t + dt / mv.act); const c = cos(G.a), s = sin(G.a); p.x = G.x + c * G.d * G.t; p.y = G.y + s * G.d * G.t;
       // the point runs ahead of him, and takes each one once
-      const tip = G.d * G.t + 34; let n = 0; for (const e of W.targets()) { if (G.done.has(e)) continue; const along = (e.x - G.x) * c + (e.y - G.y) * s, off = abs((e.y - G.y) * c - (e.x - G.x) * s); if (along > -10 && along < tip + (e.r || 8) && off < M.wide + (e.r || 8) && W.clear(G.x, G.y, e.x, e.y)) { G.done.add(e); W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } } if (n) { W.freeze(.1); W.shake(7); }
+      const tip = G.d * G.t + 34; let n = 0; for (const e of W.targets()) { if (G.done.has(e)) continue; const along = (e.x - G.x) * c + (e.y - G.y) * s, off = abs((e.y - G.y) * c - (e.x - G.x) * s); if (along > -10 && along < tip + (e.r || 8) && off < M.wide + (e.r || 8) && W.clear(G.x, G.y, e.x, e.y)) { G.done.add(e); W.damage(e, { ...mv, type: 'skill' }, G.a + ((e.y - G.y) * c - (e.x - G.x) * s < 0 ? -1.35 : 1.35)); n++; } } if (n) { W.freeze(.1); W.shake(7); }
     };
     MOVE.kessui1.see = (W, q, S) => {
       const M = MOVE.kessui1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.far * gone, y = q.y - sin(a) * M.far * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.far) : M.far;
