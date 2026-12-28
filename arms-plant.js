@@ -24,41 +24,42 @@ const PLANTS = (() => {
     for (let i = 4; i <= N - 4; i++) { const [x, y, r] = at(i); disc(S, x, y, r + 1, () => DARK); if (i > 7) { const [px, py, pr] = at(i - 6); disc(S, px, py, pr, (nx, ny, a, b) => pick(ramp, .52 - nx * .4 - ny * .3 + lift, a, b)); } }
     for (let i = 0; i <= N; i++) { const [x, y, r] = at(i); disc(S, x, y, r, (nx, ny, a, b) => pick(ramp, .52 - nx * .4 - ny * .3 + lift + (rnd(a * 7 + b * 13 + seed) - .5) * .08, a, b)); }
   }
-  // one shell of the head: a tilted oval. rim of fingers first, then its face. inside = the dotted yellow throat
-  function shell(S, cx, cy, rx, ry, tilt, inside, seed) {
-    const c = cos(tilt), sn = sin(tilt), at = (u, v) => [cx + u * c - v * sn, cy + u * sn + v * c], n = max(11, min(19, round(ry * .85))), w = max(.7, ry * .065), len = ry * .34;
-    for (let i = 0; i < n; i++) { const t = i / n * PI * 2 + (inside ? .1 : .27), [x, y] = at(cos(t) * rx * .94, sin(t) * ry * .94), ex = cos(t) / rx, ey = sin(t) / ry, m = hypot(ex, ey), dx = (ex * c - ey * sn) / m, dy = (ex * sn + ey * c) / m, l = len * (.8 + .35 * rnd(seed + i)), tx = x + dx * l, ty = y + dy * l;
-      for (let k = 0; k <= l; k += .5) disc(S, x + dx * k, y + dy * k, w + 1, () => DARK); disc(S, tx, ty, w * 1.6 + 1, () => DARK);
-      for (let k = 0; k <= l; k += .5) disc(S, x + dx * k, y + dy * k, w, (nx, ny, a, b) => pick(ROD, .42 + .35 * k / l - (nx + ny) * .3, a, b)); disc(S, tx, ty, w * 1.6, (nx, ny, a, b) => pick(ROD, .72 - (nx + ny) * .34, a, b)); }
-    const big = hypot(rx, ry) + 2;
-    for (let y = floor(cy - big); y <= cy + big; y++) for (let x = floor(cx - big); x <= cx + big; x++) {
-      const u = ((x - cx) * c + (y - cy) * sn) / rx, v = (-(x - cx) * sn + (y - cy) * c) / ry, d = u * u + v * v; if (d > 1.1) continue; if (d > 1) { S.set(x, y, DARK); continue; }
-      const nz = Math.sqrt(1 - d), light = -u * .45 - v * .55 + nz * .55;
-      if (inside) S.set(x, y, d > .76 ? pick(ROD, .6 - u * .2 - v * .3, x, y) : pick(IN, .3 + .5 * d - u * .18 - v * .14 + (rnd(x * 3 + y * 17 + seed) - .5) * .1, x, y));
-      else S.set(x, y, d > .86 ? pick(ROD, .66 - u * .2 - v * .3, x, y) : pick(SKIN, .12 + .66 * light + (rnd(x * 11 + y * 5 + seed) - .5) * .06 - (abs(sin((u * 5.5) / (1.25 + v * .7))) < .13 ? .12 : 0), x, y));
-    }
-    // lighter dots, scattered and following the curve of the shell
-    const nd = round(rx * ry / (inside ? 14 : 22));
-    for (let i = 0; i < nd; i++) { const t = i * 2.39996 + seed, q = Math.sqrt((i + .6) / nd) * (inside ? .68 : .8), [x, y] = at(cos(t) * rx * q, sin(t) * ry * q), r = max(.4, ry * (inside ? .03 : .055) * (.5 + rnd(seed * 3 + i)) * (1.1 - q * .4)); disc(S, x, y, r, (nx, ny) => (inside ? DOT[nx + ny < 0 ? 2 : 1] : DOT[nx + ny < 0 ? 2 : (ny > .4 ? 0 : 1)])); }
+  // one jaw, side on: a spotted bowl with its lip, the dotted inside seen a little, and knobbed fingers reaching into the mouth
+  // (hx, hy) = the hinge, side = -1 the upper one, 1 the lower one
+  function jaw(S, hx, hy, R, side, gape, seed) {
+    const a = side * (.1 + gape * .72), c = cos(a), sn = sin(a), L = R * 1.95, half = L / 2, T = R * .3, D = R * .78;
+    const at = (u, v) => [hx + u * c - v * side * sn, hy + u * sn + v * side * c];
+    const each = (f) => { for (let y = floor(hy - L - D); y <= hy + L + D; y++) for (let x = floor(hx - D); x <= hx + L + D; x++) { const dx = x - hx, dy = y - hy, u = dx * c + dy * sn, v = (-dx * sn + dy * c) * side; f(x, y, (u - half) / half, v); } };
+    const spots = (n, place, big, cols) => { for (let i = 0; i < n; i++) { const t = i * 2.39996 + seed, q = Math.sqrt((i + .6) / n), [x, y] = at(...place(cos(t) * q, sin(t) * q)), r = max(.4, R * big * (.55 + .7 * rnd(seed * 3 + i))); disc(S, x, y, r, (nx, ny) => cols[nx + ny < 0 ? 2 : 1]); } };
+    // the bowl, its edge dark
+    each((x, y, k, v) => { if (v < 0) return; const d = k * k + (v / D) ** 2; if (d > 1.14) return; if (d > 1) return S.set(x, y, DARK); const nz = Math.sqrt(1 - d), light = -k * .3 - (v / D) * side * .5 + nz * .6; S.set(x, y, pick(SKIN, .16 + .66 * light + (rnd(x * 11 + y * 5 + seed) - .5) * .06 - (abs(sin(k * 5 / (1.4 - v / D))) < .14 ? .12 : 0), x, y)); });
+    spots(round(R * .55), (p, q) => [half + p * half * .78, T * .9 + abs(q) * (D - T) * .8], .062, DOT);
+    // fingers all along the lip, leaning into the mouth
+    const n = max(8, min(15, round(R * .7))), w = max(.7, R * .058), edge = R < 16 ? .55 : 1;
+    for (let i = 0; i < n; i++) { const t = i / (n - 1) * PI * 1.04 - PI * 1.02, k = cos(t), u = half + k * half * .97, v = sin(t) * T * .9, mu = k * .75, mv = -.8 + sin(t) * .25, m = hypot(mu, mv), l = R * (.3 + .12 * rnd(seed + i)), [x, y] = at(u, v), [tx, ty] = at(u + mu / m * l, v + mv / m * l);
+      for (let s = 0; s <= 1; s += .1) disc(S, x + (tx - x) * s, y + (ty - y) * s, w + edge, () => DARK); disc(S, tx, ty, w * 1.6 + edge, () => DARK);
+      for (let s = 0; s <= 1; s += .1) disc(S, x + (tx - x) * s, y + (ty - y) * s, w, (nx, ny, p, q) => pick(ROD, .4 + .35 * s - (nx + ny) * .3, p, q)); disc(S, tx, ty, w * 1.6, (nx, ny, p, q) => pick(ROD, .74 - (nx + ny) * .34, p, q)); }
+    // the inside: a bright lip round a throat that darkens to the hinge
+    each((x, y, k, v) => { const d = k * k + (v / T) ** 2; if (d > 1.1) return; if (d > 1) { if (v < 0) S.set(x, y, DARK); return; } if (d > .72) return S.set(x, y, pick(ROD, .9 - k * .1, x, y)); S.set(x, y, pick(IN, .02 + (k + 1) * .42 + .14 * d + (rnd(x * 3 + y * 17 + seed) - .5) * .1, x, y)); });
+    spots(round(R * .7), (p, q) => [half + (p * .5 + .22) * half, q * T * .5], .036, DOT);
   }
   function sprig(S, x, y, a, len, wid, droop, shade, seed) { leaf(S, x, y, a, len, wid, droop, shade, seed); for (let i = 1; i < 4; i++) disc(S, x + cos(a) * len * i / 4.4, y + sin(a) * len * i / 4.4 + droop * (i / 4.4) ** 2 * len - wid * .35, max(.4, len * .018), () => DOT[1]); }
   const made = new Map();
   // H = how tall in pixels, face = 1 looks right, -1 looks left, gape = how wide the two shells are apart
   function plant(H, face, gape, seed = 1) {
     const key = [H, face, gape.toFixed(2), seed].join(); if (made.has(key)) return made.get(key);
-    const W = round(H * 2), Hh = round(H * 1.62), S = sheet(W, Hh), bx = W / 2, by = Hh - round(H * .16), R = H * .27, hx = bx + H * .08, hy = by - H * .94, P = (x, y) => [bx + x * H, by + y * H];
+    const W = round(H * 2), Hh = round(H * 1.62), S = sheet(W, Hh), bx = W / 2, by = Hh - round(H * .16), R = H * .3, hx = bx + H * .08, hy = by - H * .94, P = (x, y) => [bx + x * H, by + y * H];
     // curling tendril behind, then the back leaves
     let px = bx - H * .06, py = by - H * .3; for (let s = 0; s < 1; s += .008) { const a = PI * 1.08 + s * s * 7.4, st = H * .0075 * (1.25 - s); px += cos(a) * st; py += sin(a) * st; disc(S, px, py, max(.7, H * .022 * (1 - s)) , (nx, ny, i, j) => pick(STEM, .7 - (nx + ny) * .3, i, j)); }
     sprig(S, bx, by - H * .2, -.55, H * .36, H * .085, .2, .2, seed + 1); sprig(S, bx, by - H * .17, PI + .42, H * .34, H * .08, .24, .24, seed + 2);
     // the knotted stalk: up, round in a loop, then into the head
     limb(S, [P(.02, -.02), P(.24, -.08), P(.27, -.4), P(.03, -.41)], H * .07, H * .052, STEM, seed, -.04);
     limb(S, [P(.03, -.41), P(-.2, -.43), P(-.21, -.17), P(.0, -.18)], H * .052, H * .05, STEM, seed + 1);
-    limb(S, [P(.0, -.18), P(.26, -.2), P(-.2, -.55), [hx - R * .42, hy + R * .72]], H * .05, H * .062, STEM, seed + 2, .06);
+    limb(S, [P(.0, -.18), P(.26, -.2), P(-.2, -.55), [hx - R * .74, hy + R * .06]], H * .05, H * .062, STEM, seed + 2, .06);
     for (let i = 0; i < 7; i++) disc(S, ...P([.16, .17, .05, -.14, .06, -.01, -.06][i], [-.1, -.27, -.41, -.3, -.36, -.5, -.59][i]), max(.4, H * .011), () => DOT[1]);
-    // far shell shows its dotted inside, near shell shows its spotted back
-    const o = gape * R;
-    shell(S, hx + o * .9, hy - o * .5, R * .68, R * .95, .66, true, seed + 3);
-    shell(S, hx - o * .7, hy + o * .4, R * .52, R * .88, .5 - gape * .12, false, seed + 4);
+    // the mouth, side on: an upper and a lower jaw on one hinge at the top of the stalk
+    jaw(S, hx - R * .72, hy, R, -1, gape, seed + 3); jaw(S, hx - R * .72, hy, R, 1, gape, seed + 4);
+    disc(S, hx - R * .72, hy, R * .2, (nx, ny, i, j) => pick(STEM, .65 - (nx + ny) * .3, i, j));
     // front leaves and the roots that crawl over the ground
     sprig(S, bx - 1, by - H * .06, PI - .18, H * .3, H * .075, .2, .36, seed + 7); sprig(S, bx + 1, by - H * .05, .16, H * .27, H * .07, .18, .32, seed + 8);
     for (const [a, b, c, d, k] of [[[-.03, -.05], [-.2, -.16], [-.34, .02], [-.5, -.03], 0], [[.03, -.05], [.2, -.17], [.3, .04], [.5, -.02], 1], [[-.01, -.03], [-.06, .04], [-.2, .13], [-.3, .07], 2], [[.01, -.03], [.1, .02], [.14, .14], [.28, .09], 3]]) {

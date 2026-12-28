@@ -798,7 +798,7 @@
 
   // ================= Usopp's seeds =================
   // Devil: a seed for every enemy near; where it lands a man-eating plant shoots up beside them and bites (arms-plant.js paints it)
-  const DEVIL = { tall: 34, fly: .34, stay: 1.5, gone: .5 };
+  const DEVIL = { tall: 40, fly: .34, stay: 1.5, gone: .5 };
   const KABUTO = {
     devil: {
       name: 'Devil', m: 2.4, wu: .6, act: .72, rec: .4, stam: 40, stag: 120, knock: 0, cd: 14, far: 150, seek: 240, most: 5, burst: 34, tone: [200, 300],
@@ -837,7 +837,7 @@
     const [x, y] = P.T[i], t = P.t - DEVIL.fly - i * .03, snap = P.act - DEVIL.fly - i * .03, sink = ramp(P.t, P.dur - DEVIL.gone, P.dur); if (t < 0) return;
     const lunge = t > snap - .09 && t < snap + .28; if (lunge !== over) return;
     const side = x >= P.x ? 1 : -1, grow = out(ramp(t, 0, .26)) * (1 - .6 * sink), H = max(12, Math.round(DEVIL.tall * grow / 4) * 4 + 2);
-    const gape = t < snap - .09 ? .5 + .4 * ramp(t, .18, snap - .1) : t < snap ? .3 : lunge ? 0 : .12 + .2 * (floor((t - snap) * 6) % 2);
+    const gape = t < snap - .09 ? .8 + .3 * ramp(t, .18, snap - .1) : t < snap ? .4 : lunge ? 0 : t < snap + .75 ? .4 + .5 * (floor((t - snap) * 6) % 2) : .9;
     const reachIn = lunge ? 12 : 0, bx = x + side * (20 - reachIn), by = y + (over ? 3 : -3);
     g.save(); g.globalAlpha *= 1 - sink * sink; PLANTS.put(g, bx, by, PLANTS.plant(H, -side, Math.round(gape * 10) / 10, 3 + i * 7)); g.restore();
   }
