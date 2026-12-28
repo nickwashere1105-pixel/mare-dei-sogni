@@ -273,7 +273,7 @@
     if (side) { horn(hx + 2, 1); horn(hx + 7, -1); } else { horn(hx, 1); horn(hx + 7, -1); }
     for (let x = 1; x <= 6; x++) put(hx + x, hy - 2, HELM); for (let y = -1; y <= 1; y++) for (let x = 0; x <= 7; x++) put(hx + x, hy + y, x === 1 ? HELML : HELM); for (let x = 0; x <= 7; x++) put(hx + x, hy + 2, x % 3 === 1 ? HORNW : RIM);
     put(hx + 3, hy - 3, HORNW); put(hx + 4, hy - 3, HORND); put(hx + 3, hy - 4, HORNW);
-    for (let x = side ? 3 : 0; x <= 7; x++) put(hx + x, hy + 5, WRAP); };
+    for (let y = back ? 5 : 3; y <= 5; y++) for (let x = side ? 3 : 0; x <= 7; x++) put(hx + x, hy + y, y < 5 && x % 3 === 2 ? '#c8c4bc' : WRAP); };
   if (window.CHUNK) CHUNK.HATS.lokihelm = ({ hx, hy, side, back }) => helm(CHUNK.brush.put, hx, hy, side, back);
   // black trousers into black boots with pale fur, a broad belt with a great buckle, the blue cloth hanging in front
   const cloth = (k) => { const x = k.side ? k.cx + 1 : k.cx - 2, w = k.side ? 2 : 4; for (let j = 0; j < 5; j++) for (let n = 0; n < w; n++) { if (j === 4 && (n === 0 || n === w - 1)) continue; k.put(x + n, k.hipJ + j, j === 3 ? RIM : n === w - 1 ? ROYALD : ROYAL); } };
