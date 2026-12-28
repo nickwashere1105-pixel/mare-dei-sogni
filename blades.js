@@ -2549,6 +2549,108 @@
   // ================= Funkfreed, the sword that ate the elephant fruit =================
   ITEMS.add([sword('funkfreed', 'Funkfreed', 'cutlass', 156, 5.6, { str: 'A', dex: 'C', tec: 'B' }, 'legendary', 'Spandam\'s sword, which ate the Zou Zou fruit. Two tusks guard the grip and a tail swings from the pommel. It would much rather be an elephant.', 'Trunk Slash', 'Stampede')]);
 
+  {
+    const E = ENERGY, HIDE = E.palette(['#121418', '#3a3e46', '#6a707c', '#a4aab6', '#dde1e8', '#ffffff']), INK = '#23262c', HOT = '#ffffff';
+    const MOVE = {
+      // the blade stretches into a trunk that lashes out and curls round whatever is at the end of it
+      funk1: { name: 'Trunk Slash', tone: [180, 90], m: 2.9, wu: .46, act: .14, rec: .66, stam: 36, stag: 105, knock: 250, cd: 9, far: 115, wide: 24, radius: 46, ahead: 100 },
+      // the whole elephant's weight in one rush straight ahead, tusks first; it takes each one as the front reaches them
+      funk2: { name: 'Stampede', tone: [70, 55], m: 3.9, wu: .85, act: .3, rec: .85, stam: 54, stag: 145, knock: 380, cd: 19, far: 215, wide: 44, run: .36, ahead: 170 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function hide(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 46 }, (_, i) => f(a + (b - a) * i / 45)), max(2, round(w)), HOT); };
+    const dust = (g, X, Y, d, n, seed, rx, up) => { for (let i = 0; i < n; i++) { const life = .22 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const a = -PI * rnd(i + seed + 1), v = 50 + 170 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (up + v * d) + 320 * d * d, ['#8a7a5a', '#c8b484', '#efe0b4'][i % 3], rnd(i + seed + 4) < .3 ? 4 : 2); } };
+    MOVE.funk1.tick = (p, mv, dt, W) => {
+      const M = MOVE.funk1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(.12, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .85) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.13); W2.shake(9); } });
+    };
+    MOVE.funk1.see = (W, q, S) => {
+      const M = MOVE.funk1;
+      if (S.near) { W.noise(.3, .26, 800); W.tone(330, .35, 'sawtooth', .08, 220); W.later(.12, () => { W.noise(.45, .38, 700); W.tone(70, .45, 'sine', .28, -24); W.shake(7); }); }
+      return { ...S, k: 'funk1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .95 };
+    };
+    MOVE.funk2.tick = (p, mv, dt, W) => {
+      const M = MOVE.funk2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), struck = new Set();
+      for (let i = 1; i <= 8; i++) SWORDS.after(M.run * (i - 1) / 8 + .03, (W2) => { if (p.state === 'dead') return; const at = d * i / 8 + 30; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -14 && u < at + (e.r || 8) && off < M.wide * (.55 + .45 * min(1, u / d)) + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.09); W2.shake(8); } });
+    };
+    MOVE.funk2.see = (W, q, S) => {
+      const M = MOVE.funk2;
+      if (S.near) { W.tone(392, .6, 'sawtooth', .12, 260); W.noise(.8, .4, 500); W.tone(52, .8, 'sine', .3, -14); for (let i = 0; i < 5; i++) W.later(i * M.run / 5, () => { W.noise(.16, .3, 300 + i * 80); W.shake(5 + i); }); }
+      return { ...S, k: 'funk2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.15 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { funkfreed: ['funk1', 'funk2'] },
+      casts: {
+        // slung off the shoulder and thrown forward like a whip
+        funk1: [[0, {}], [.55, { r: [-4, -7], ang: -160, l: [3, -2], lean: -4, crouch: 3, wide: 10 }], [1, { r: [-6, -8], ang: -170, l: [6, -2], lean: -6, crouch: 5, wide: 11 }], [1.3, { r: [15, -1], ang: 5, l: [-7, 2], lean: 12, crouch: 7, wide: 15 }], [2.4, { r: [14, 1], ang: 15, l: [-6, 2], lean: 9, crouch: 6, wide: 14 }], [3, {}]],
+        // both hands drawn back, then the point driven out ahead
+        funk2: [[0, {}], [.6, { r: [-9, 0], ang: 0, l: [-2, 2], lean: -5, crouch: 10, wide: 15 }], [1, { r: [-11, 1], ang: 0, l: [-4, 2], lean: -7, crouch: 12, wide: 16 }], [1.25, { r: [16, -1], ang: 0, l: [12, 2], lean: 15, crouch: 8, wide: 18 }], [2.5, { r: [15, -1], ang: 0, l: [11, 2], lean: 12, crouch: 8, wide: 17 }], [3, {}]],
+      },
+      draw: {
+        funk1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.funk1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.funk1.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 8;
+            const f = curve([x - c * 8, y - 4], [x - c * 44, y - 30 * u], [x - c * (16 + 24 * u), y + 12]);
+            if (E.field(e.cam, x - 90, y - 60, x + 90, y + 40, now / 1000)) { hide(f, (k) => (2 + 7 * (1 - k)) * u, 44); E.paint(g, HIDE); }
+            line(g, f, 0, u * .9, 3);
+          },
+        },
+        funk2charge: {
+          dim: (e) => .6 * ramp(e.t, 0, MOVE.funk2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.funk2.wu), c = cos(q.face), s = sin(q.face), x = q.x, y = q.y - HIP + 6;
+            if (E.field(e.cam, x - 80, y - 60, x + 80, y + 50, now / 1000)) { E.blob(x - c * 10, y - s * 10, 8 + 24 * u, 6 + 18 * u, .5 + .5 * u, 1.3); E.blob(x - c * 10, y - s * 10, 6 + 8 * u, 5 + 6 * u, 1, .6 * u); E.paint(g, HIDE); }
+            dust(g, x, q.y + 8, (e.t % .4), 26, 400, 30, 4);
+            if (u > .7) SWORDS.pix.star(g, x + c * 12, y + s * 8, 5 + 11 * ramp(u, .7, 1), '#ffffff', .3, INK);
+          },
+        },
+        // the trunk: thick at the blade, lashing out and curling over at the tip
+        funk1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .6, .95)),
+          over(g, e, now) {
+            const M = MOVE.funk1, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, go = out(ramp(e.t, 0, .16)), d = e.t - .12, die = ramp(d, .22, .6); if (die >= 1) return;
+            const x0 = e.x + c * 14, y0 = e.y - HIP + 6 + s * 14, X = e.x + c * e.d, Y = e.y - HIP + s * e.d;
+            // the run out bows upward, then the end curls a turn and a half back on itself
+            const f = (k) => { if (k < .66) { const q = k / .66, lift = sin(q * PI) * 34 + sin(q * PI) * 8 * sin(e.t * 22); return [x0 + (X - x0) * q, y0 + (Y - y0) * q - lift]; } const t = (k - .66) / .34, a = PI * .5 - t * PI * 1.7, r = 25 * (1 - t * .25); return [X + side * cos(a) * r, Y - 25 + sin(a) * r]; };
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y - 16, '#121418', '#a4aab6', e.cam[0], e.cam[1], 181); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(x0, X) - 90, min(y0, Y) - 110, max(x0, X) + 90, max(y0, Y) + 80, T)) {
+              hide(f, (k) => k > go ? 0 : 5 + 13 * (1 - k), 120, 1 - die);
+              if (d >= 0) E.blob(X + side * 8, Y - 18, 30 * (1 - ramp(d, 0, .25)) + 2, 30 * (1 - ramp(d, 0, .25)) + 2, 1.1, .9 * (1 - die));
+              E.paint(g, HIDE);
+            }
+            line(g, f, ramp(die, 0, 1) * .8, go * .99, 5 * (1 - die * 1.3));
+            if (d >= 0 && d < .2) SWORDS.pix.star(g, X + side * 6, Y - 18, 24 * (1 - d * 5), '#ffffff', .3, INK);
+            dust(g, X, Y + HIP, d, 80, 420, 34, 16);
+          },
+        },
+        // the wedge: it grows from him to the far end, two tusks riding its front
+        funk2: {
+          dim: (e) => .6 * ramp(e.t, 0, .06) * (1 - ramp(e.t, .8, 1.15)),
+          over(g, e, now) {
+            const M = MOVE.funk2, T = now / 1000, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, M.run)), d = e.t - M.run, die = ramp(d, .24, .7); if (die >= 1) return;
+            const x0 = e.x - c * 18, y0 = e.y - HIP + 12 - s * 18, len = 30 + (e.d + 24) * go, X = e.x + c * len, Y = e.y - HIP + 12 + s * len;
+            const spine = (k) => [x0 + (X - x0) * k, y0 + (Y - y0) * k], nx = -s, ny = c, up = ny > .01 ? -1 : 1;
+            const tusk = (off, l, z) => { const bx = X - c * 14 + nx * off, by = Y - s * 14 + ny * off; return curve([bx, by], [bx + c * l, by + s * l], [bx + c * l * 1.12, by + s * l * 1.12 - 40 * z]); };
+            if (e.t < .07) { g.globalAlpha = .84; E.burst(g, e.x + c * 20, e.y - HIP, '#121418', '#a4aab6', e.cam[0], e.cam[1], 183); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(x0, X) - 130, min(y0, Y) - 120, max(x0, X) + 130, max(y0, Y) + 120, T)) {
+              hide(spine, (k) => (3 + (M.wide - 10) * Math.pow(k, 1.2)) * (k < die * .8 ? 0 : 1), 90, 1 - die * .85);
+              for (const [off, l, z] of [[26, 58, 1], [-22, 48, .8]]) hide(tusk(off, l, z), (k) => (2 + 11 * (1 - k)) * z, 44, 1 - die);
+              E.paint(g, HIDE);
+            }
+            line(g, spine, .04 + die * .8, .97, 8 * (1 - die * 1.3));
+            if (die < .5) for (const [off, l, z] of [[26, 58, 1], [-22, 48, .8]]) line(g, tusk(off, l, z), 0, .94, 4 * (1 - die * 2));
+            for (let i = 1; i <= 7; i++) { const k = i / 7; if (k > go) continue; const [a, b] = spine(k); dust(g, a, b + 18, e.t - M.run * k * .7, 26, 440 + i * 31, 40 * k + 8, 10); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
