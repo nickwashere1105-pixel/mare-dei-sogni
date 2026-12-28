@@ -31,8 +31,12 @@
     kaido_coat: 'S hp def', kaido_trousers: 'S poise speed', kaido_bands: 'S hp',
     dragon_cloak: 'S hp speed', dragon_jacket: 'S def poise', dragon_trousers: 'S speed', dragon_scarf: 'S roll sprint',
     mihawk_hat: 'S lock speed', mihawk_coat: 'S hp def', mihawk_trousers: 'S speed', mihawk_cross: 'S block',
+    shanks_cape: 'S hp poise', shanks_shirt: 'S roll', shanks_trousers: 'S speed', shanks_sash: 'S sprint',
+    luffy_shirt: 'S hp', luffy_shorts: 'S speed', luffy_sash: 'S sprint',
+    sengoku_glasses: 'S lock', sengoku_coat: 'S hp def', sengoku_shirt: 'S heal', sengoku_shorts: 'S speed', sengoku_tie: 'S poise',
+    bigmom_hat: 'S poise coin', bigmom_coat: 'S hp def', bigmom_blouse: 'S hp', bigmom_trousers: 'S block', bigmom_sash: 'S heal',
     // ---------- hats and masks ----------
-    strawhat: 'A heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
+    strawhat: 'S heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
     acehat: 'B hp', sabohat: 'A poise', lawcap: 'A heal', zorobandana: 'A poise', killermask: 'B def', yamatohorns: 'B hp', kidgoggles: 'A block', sleepmask: 'A light',
     choppercap: 'C heal', buggyhat: 'C coin', brookhat: 'C sprint', luccihat: 'B roll', kakucap: 'C speed', bonneycap: 'C hp', marinecap: 'C def', sogemask: 'C lock', kobyband: 'C lock',
     pinkshades: 'A coin', wideshades: 'B block',

@@ -220,7 +220,7 @@
   const items = [], views = (q) => ({ front: q.front, side: q.side, back: q.back }), LOOK = {};
   for (const [id, q] of Object.entries(H)) { items.push({ id, name: q.name, cat: 'armor', part: 'head', wardrobe: true, def: q.def, weight: q.weight, poise: 0, rarity: q.rarity, desc: q.desc, sprite: { acc: 'wide' }, icon: [id, q.ink] }); LOOK[id] = { id, slot: 'head', cut: id, c: Object.values(q.ink)[0], flat: q.flat }; }
   for (const [id, q] of Object.entries(E)) { items.push({ id, name: q.name, cat: 'accessory', wardrobe: true, rarity: q.rarity, desc: q.desc, passive: q.passive, weight: .2, ...q.fx, icon: [id, q.ink] }); LOOK[id] = { id, slot: 'acc', at: 'eyes', cut: id, rim: q.rim, lens: q.lens, shine: q.shine }; }
-  ITEMS.add(items); Object.assign(WEAR.LOOKS, LOOK);
+  ITEMS.add(items); Object.assign(WEAR.LOOKS, LOOK); ITEMS.DB.strawhat.set = 'Luffy'; /* part of Luffy’s set (wear-sets.js) */
   for (const [id, q] of Object.entries({ ...H, ...E })) PX.ICONS[id] = q.icon;
 
   // every cell of a drawing, as it is seen: from behind, from the side or from the front

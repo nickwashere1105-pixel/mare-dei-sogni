@@ -359,7 +359,11 @@ window.CHUNK = (() => {
             for (const o of [-1.5, -.5, .5, 1.5]) p(s * from, w.collar, o); }
           break; } way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
       case 'pistol': p(.4, w.wood, turn); p(0, w.wood); way(1, n, (d) => (d > n - .6 && w.ring ? w.brass : w.barrel)); if (n > 3) p(2, w.hi); p(1, w.brass, 0); break;
-      case 'rifle': way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
+      case 'rifle': if (w.bazooka) { // Wyper's: a fat grey tube, a flared exhaust behind, an engraved plate on its side, a grip below
+          for (let e = -1.5; e <= 1.5; e += .5) way(-4, n, e < -.5 ? w.lo : e > 1 ? w.hi : w.barrel, e * up);
+          for (let e = -3; e <= 3; e += .5) way(-6.5, -4, e < -1.5 ? w.lo : e > 1.5 ? w.hi : w.barrel, e * up);
+          for (let e = -2; e <= 2; e += .5) { way(n, n + 1.5, e > 1 ? w.hi : w.lo, e * up); way(n * .35, n * .6, Math.abs(e) > 1.5 ? w.lo : w.brass, e * up); }
+          p(0, w.wood, -up * 2.5); p(0, w.wood, -up * 3.5); p(n * .5, w.lo); break; } if (w.flare) { way(3, n, w.barrel, -up); for (let k = 0; k <= 2.5; k += .5) for (let e = -(.8 + k * .5); e <= .8 + k * .5; e += .5) way(n + k, n + k + .5, k > 1.5 ? w.brass : w.barrel, e * up); } way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
       case 'whip': { // Kalifa's: a short grip, then a long thorned lash that hangs and curls
         way(-3, 1.5, (d) => (d < -2 ? w.cap : R(d) % 2 ? w.wrap : w.hilt)); p(2, w.cap);
         const dot = (t) => { const d = 2 + n * t, o = Math.sin(t * 8) * 3.2 * t; return [i + ca * d - sa * o, j + sa * d + ca * o + 9 * t * t]; };
