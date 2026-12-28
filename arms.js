@@ -58,6 +58,33 @@
     if (r < 4) return; const n = 26;
     poly(g, Array.from({ length: n }, (_, i) => { const a = i * TAU / n, R = r * (i % 2 ? .62 + .12 * rnd(seed + i) : .9 + .45 * rnd(seed + i + 40)); return [x + cos(a) * R, y + sin(a) * R * flat]; }), col, rim);
   }
+  // a ring standing across the way of the runner: the air he has broken through
+  function hoop(g, x, y, a, r, w, col) { if (w < 1 || r < 5) return; const c = cos(a), s = sin(a), pts = []; for (let i = 0; i <= 20; i++) { const t = i * TAU / 20, u = sin(t) * r * .28, v = cos(t) * r; pts.push([x + c * u - s * v, y + s * u + c * v]); } stroke(g, pts, w + 4, H.ink); stroke(g, pts, w, col); }
+  // what is left standing for an instant where he was: the shape of a man with a club, all blue light
+  function ghost(g, x, y, a, col, z) { const c = cos(a) < -.2 ? -1 : 1, at = (L) => L.map(([px, py]) => [x + px * c * z, y + py * z]);
+    poly(g, at([[-4, -34], [3, -36], [7, -30], [4, -25], [-3, -26]]), col, H.ink); poly(g, at([[-6, -25], [6, -24], [5, -11], [-6, -11]]), col, H.ink); poly(g, at([[-6, -11], [0, -11], [-7, 1], [-12, 0]]), col, H.ink); poly(g, at([[0, -11], [6, -11], [12, -1], [7, 1]]), col, H.ink); poly(g, at([[-4, -19], [-24, -20], [-34, -25], [-36, -18], [-24, -15]]), col, H.ink); }
+  // a ball of thunder: hearts of light, arcs running round it
+  function orb(g, x, y, r, t, now, seed) { if (r < 5) return; const f = floor(now / 45);
+    for (const [k, col, rim] of [[1.25, H.deep, H.ink], [.95, H.hot, null], [.66, H.ice, null], [.38, H.white, null]]) burst(g, x, y, r * k, seed + f * 3 + floor(k * 40), col, rim, 1);
+    for (let i = 0; i < 6; i++) { const a = t * (6 + i) * (i % 2 ? 1 : -1) + i; stroke(g, arc(x, y, r * (1.35 + i * .12), r * (.5 + i * .07), i * .55, a, a + 1.9), i < 2 ? 5 : 3, i % 3 === 0 ? H.white : i % 3 === 1 ? H.ice : H.hot); }
+    for (let i = 0; i < 6; i++) { const a = rnd(seed + i + f) * TAU, R = r * (1.6 + rnd(seed + i + f * 2)); bolt(g, x, y, x + cos(a) * R, y + sin(a) * R, seed + i * 9 + f, 3 + r * .12, i % 2 ? H.hot : H.ice, 1); } }
+  // black storm cloud rolling over the top of the fight, lit from inside
+  function clouds(g, x, y, t, u, now) { if (u <= 0) return; const f = floor(now / 70);
+    for (let i = 0; i < 16; i++) { const k = i / 15 - .5, px = x + k * 520 * (.4 + .6 * u) + sin(t * 2 + i) * 14, py = y + (rnd(i + 1400) - .5) * 46 - (1 - u) * 60; burst(g, px, py, (38 + 34 * rnd(i + 1401)) * u, 1410 + i * 7 + floor(t * 9), i % 3 ? H.ink : '#0c1c46', i % 3 ? H.deep : null, .55); }
+    for (let i = 0; i < 4; i++) { const px = x + (rnd(i + f * 5) - .5) * 440 * u; bolt(g, px, y + (rnd(i + f) - .5) * 40, px + (rnd(i + f + 2) - .5) * 160, y + 10 + (rnd(i + f + 3) - .5) * 40, 1430 + i + f, 4 * u, i % 2 ? H.hot : H.ice, 2); } }
+  // a column of lightning standing out of the ground, streaks of light racing up it, two strands winding round
+  function column(g, x, y, w, h, t, seed, f, strands) { if (w < 4 || h < 20) return;
+    const wind = (front) => { for (let n = 0; n < strands; n++) { let run = []; const flush = () => { if (run.length > 1) { stroke(g, run, front ? 9 : 6, H.ink); stroke(g, run, front ? 5 : 3, front ? (n % 2 ? H.white : H.ice) : H.deep); } run = []; }; for (let i = 0; i <= 44; i++) { const k = i / 44, a = k * 15 - t * 17 + n * TAU / strands, near = cos(a) > 0; if (near !== front) { flush(); continue; } run.push([x + sin(a) * w * (1.5 + .35 * k), y - k * h + cos(a) * 9]); } flush(); } };
+    const layer = (ww, col, rim, sd) => { const L = [], R = []; for (let i = 0; i <= 12; i++) { const k = i / 12, py = y - h * k, j = ww * (i ? .78 + .44 * rnd(sd + i + f) : 1.3); L.push([x - j, py]); R.push([x + j, py]); } poly(g, [...L, ...R.reverse()], col, rim); };
+    wind(false);
+    layer(w, H.deep, H.ink, seed); layer(w * .72, H.hot, null, seed + 10); layer(w * .42, H.ice, null, seed + 20); layer(w * .18, H.white, null, seed + 30);
+    for (let i = 0; i < 16; i++) { const k = (rnd(seed + i + 40) + t * (2.4 + rnd(seed + i + 41))) % 1, px = x + (rnd(seed + i + 42) - .5) * w * 1.7, py = y - k * h; blade(g, px, py + 16, px, py - 26 - 30 * rnd(seed + i), 3 + 4 * rnd(seed + i + 43), i % 3 ? H.white : H.ice, null, null); }
+    wind(true); }
+  // slabs of the ground heaved up on edge round the hole
+  function slabs(g, x, y, t, fade) { const up = out(ramp(t, 0, .18)) * fade; if (up <= 0) return;
+    for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .2, R = 50 + 16 * rnd(i + 1500), px = x + cos(a) * R, py = y + sin(a) * R * .5, h = (16 + 20 * rnd(i + 1501)) * up, z = 8 + 6 * rnd(i + 1502), lean = cos(a) * h * .6;
+      poly(g, [[px - z, py + 3], [px - z * .4 + lean, py - h], [px + z * .7 + lean, py - h * .7], [px + z, py + 3]], H.stone, H.ink); poly(g, [[px + z * .7 + lean, py - h * .7], [px + z, py + 3], [px + z * .25, py + 3]], '#5a4c42', null); stroke(g, [[px - z * .4 + lean, py - h], [px + z * .7 + lean, py - h * .7]], 3, H.dust); } }
+
   // where the club is in the low stance, and behind the body before the run
   const low = (q) => { const c = cos(q.face), s = sin(q.face); return [q.x + c * 9, q.y - HIP + 7 + s * 4, q.x + c * 34, q.y + 2 + s * 18]; };
 
@@ -125,6 +152,10 @@
         const q = e.q, u = ramp(e.t, 0, HASS.hass1.wu), c = cos(q.face), s = sin(q.face), hx = q.x - c * 12, hy = q.y - HIP + 3 - s * 8, x = q.x - c * 36, y = q.y - HIP + 3 - s * 24;
         inward(g, x, y, e.t, u, 810, 18, H.hot);
         crackle(g, hx, hy, x, y, u, 820, now);
+        const f = floor(now / 55);
+        for (let i = 0; i < 7; i++) { const a = rnd(i + f * 3 + 860) * TAU, R = 26 + 50 * u, px = q.x + cos(a) * R, py = q.y + sin(a) * R * .5; bolt(g, px, py, q.x + (rnd(i + f) - .5) * 14, q.y - 6 - 30 * rnd(i + f + 1), 870 + i * 11 + f, 2 + 3 * u, i % 2 ? H.hot : H.deep, i % 3 ? 0 : 1); }
+        shock(g, q.x, q.y, 110 - 80 * ((e.t * 2.6) % 1), 5 * u, H.hot); shock(g, q.x, q.y, 110 - 80 * ((e.t * 2.6 + .5) % 1), 3 * u, H.ice);
+        if (u > .25) orb(g, x, y, 4 + 13 * ramp(u, .25, 1), e.t, now, 880);
         for (let i = 0; i < 12; i++) { const k = (rnd(i + 830) + e.t * 1.5) % 1, px = q.x + (rnd(i + 840) - .5) * 80, py = q.y + 8 - k * 40 * u, z = 2 + 3 * rnd(i + 850) * (1 - k); poly(g, [[px - z, py], [px, py - z * 1.3], [px + z, py + 1], [px, py + z * .7]], i % 2 ? H.stone : H.dust, H.ink); }
         if (u > .7) star(g, x, y, 6 + 26 * ramp(u, .7, 1) * (floor(now / 40) % 2 ? 1 : .7), H.white, e.t * 4, H.hot);
       },
@@ -148,7 +179,12 @@
           for (const [w, col, rim, back] of [[30, H.deep, H.ink, 30], [20, H.hot, null, 16], [11, H.ice, null, 4], [4, H.white, null, -8]]) poly(g, [[e.x - c * back, y - s * back], [hx - c * 26 - s * w * trail, hy - s * 26 + c * w * trail], [hx + c * 16, hy + s * 16], [hx - c * 26 + s * w * trail, hy - s * 26 - c * w * trail]], col, rim);
           for (let i = 0; i < 16; i++) { const off = (rnd(i + 940) - .5) * 66, a0 = rnd(i + 941) * .6, a1 = min(1, a0 + .2 + rnd(i + 942) * .5); blade(g, e.x + c * far * a0 - s * off, y + s * far * a0 + c * off, e.x + c * far * a1 - s * off, y + s * far * a1 + c * off, (2 + 6 * rnd(i + 943)) * trail, i % 3 ? H.hot : H.ice, i % 3 === 2 ? H.ink : null, null); }
           bolt(g, e.x - c * 20, y - s * 20, hx + c * 10, hy + s * 10, 950 + f, 6 * trail, H.ice, 3);
+          // two ribbons of thunder twisting round the way he went
+          for (const n of [0, 1]) { const pts = []; for (let i = 0; i <= 24; i++) { const k2 = i / 24, off = sin(k2 * 13 - e.t * 34 + n * PI) * 26 * trail * sin(k2 * PI * .92 + .1); pts.push([e.x + c * far * k2 - s * off, y + s * far * k2 + c * off]); } stroke(g, pts, 9, H.ink); stroke(g, pts, 5, n ? H.ice : H.hot); stroke(g, pts, 2, H.white); }
         }
+        // the rings of broken air, one after another, and the shapes left standing
+        for (let i = 0; i < 4; i++) { const at = (i + .5) / 4.4, age = e.t - M.act * at; if (age < 0 || age > .45 || e.d * at > far + 2) continue; hoop(g, e.x + c * e.d * at, y + s * e.d * at, e.a, 18 + 52 * out(age / .45), 9 * (1 - age / .45), i % 2 ? H.ice : H.hot); }
+        for (let i = 0; i < 3; i++) { const at = i / 3.2, age = e.t - M.act * at; if (age < 0 || age > .34) continue; if (floor(now / 34 + i) % 3) ghost(g, e.x + c * e.d * at, e.y + s * e.d * at, e.a, [H.deep, H.hot, H.ice][i], 1.15 * (1 - age * .5)); }
         if (q >= 0) {
           const x = e.x + c * (e.d + 40), ey = y + s * (e.d + 40);
           // the arc of the swing
@@ -157,12 +193,19 @@
             const A = [], B = []; for (let i = 0; i <= 18; i++) { const k2 = i / 18, a = e.a + 2.3 - 4.1 * sweep * k2, t = w * thin * sin(k2 * PI * .85 + .15); A.push([ax + cos(a) * r, ay + sin(a) * r * .72]); B.push([ax + cos(a) * (r - t), ay + sin(a) * (r - t) * .72]); }
             poly(g, [...A, ...B.reverse()], col, rim);
           }
+          // the sky answers: thunder straight down into the blast
+          const sky = 1 - ramp(q, .06, .38);
+          if (sky > 0) for (let i = 0; i < 3; i++) bolt(g, x + (i - 1) * 130 + (rnd(i + floor(now / 45)) - .5) * 60, ey - 330, x + (i - 1) * 14, ey - 6, 1460 + i * 9 + floor(now / 45), (i === 1 ? 15 : 8) * sky, i === 1 ? H.ice : H.hot, 3);
           const live = 1 - ramp(q, .25, .75);
           if (live > 0) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 980), l = (110 + 110 * rnd(i + 981)) * out(ramp(q, 0, .1)); bolt(g, x, ey, x + cos(a) * l, ey + sin(a) * l * .65, 990 + i * 17 + floor(now / 55), (i % 3 === 0 ? 10 : 5) * live, i % 3 === 1 ? H.ice : H.hot, i % 2 ? 2 : 1); }
           for (const [lag, size, col] of [[0, 150, H.white], [.07, 185, H.ice], [.15, 215, H.hot]]) if (q >= lag) shock(g, x, ey + HIP, 20 + size * out(ramp(q - lag, 0, .4)), 10 * (1 - ramp(q - lag, .05, .4)), col);
           // the explosion
           const grow = out(ramp(q, 0, .12)), die = ramp(q, .24, .52), R = 132 * grow * (1 - die * .55), jit = floor(now / 50);
           if (die < 1) for (const [sz, col, rim, lag] of [[1, H.deep, H.ink, 0], [.78, H.hot, null, 1], [.55, H.ice, null, 2], [.34, H.white, null, 3]]) if (die < 1 - lag * .12) burst(g, x, ey, R * sz * (1 - die * lag * .2), 960 + lag * 90 + jit, col, rim);
+          // the blast goes off again and again round itself
+          for (const [lag, dx, dy, sz] of [[.1, -66, -30, 40], [.17, 72, 8, 46], [.25, -30, 40, 34], [.32, 44, -52, 38]]) { const k2 = q - lag; if (k2 < 0 || k2 > .24) continue; const r = sz * out(ramp(k2, 0, .08)) * (1 - ramp(k2, .1, .24)), px = x + c * dx - s * dx * .2, py = ey + dy + s * dx; burst(g, px, py, r, 1470 + floor(now / 50) + dx, H.hot, H.ink, .85); burst(g, px, py, r * .55, 1480 + dx, H.white, null, .85); shock(g, px, py + HIP, 10 + 60 * out(k2 / .24), 6 * (1 - k2 / .24), H.ice); }
+          // and the air stays charged: sparks going up
+          if (q > .2) for (let i = 0; i < 22; i++) { const k2 = (rnd(i + 1490) + q * 1.7) % 1, px = x + (rnd(i + 1491) - .5) * 190, py = ey + 30 - k2 * 120 - rnd(i + 1492) * 30, z = (2 + 4 * rnd(i + 1493)) * (1 - k2) * (1 - ramp(q, .55, .95)); if (z > 1) star(g, px, py, z * 2.2, H.white, k2 * 5, H.hot); }
           shards(g, x, ey, q, 26, 1000, 300, .65, H.ice, H.ink);
           stones(g, x, ey + HIP, q, 24, 1010, 130, 80);
         }
@@ -179,7 +222,11 @@
       },
       over(g, e, now) {
         const q = e.q, u = ramp(e.t, 0, HASS.hass2.wu), c = cos(q.face), up = ramp(u, .15, .65), hx = q.x - c * 5 * up, hy = q.y - HIP - 11 * up, x = q.x - c * 29 * up, y = q.y - HIP - 9 * up - 4;
+        clouds(g, q.x, q.y - 190, e.t, ramp(u, .08, .6), now);
+        // thunder lifting off the floor into the iron
+        if (u > .45) for (let i = 0; i < 5; i++) { const f2 = floor(now / 55), a = i * TAU / 5 + e.t * 1.7, px = q.x + cos(a) * 86, py = q.y + sin(a) * 43; bolt(g, px, py, x, y, 1520 + i * 13 + f2, 2 + 4 * ramp(u, .45, 1), i % 2 ? H.hot : H.deep, 1); star(g, px, py, 7 + 6 * u, H.white, e.t * 6, H.hot); }
         if (u > .3) crackle(g, hx, hy, x, y, ramp(u, .3, 1), 1140, now);
+        if (u > .5) orb(g, x, y - 4, 6 + 24 * ramp(u, .5, 1), e.t, now, 1530);
         if (u > .35) for (let i = 0; i < 2; i++) bolt(g, x + (rnd(i + floor(now / 50)) - .5) * 200, y - 240, x, y, 1150 + i * 9 + floor(now / 50), 2 + 4 * ramp(u, .35, 1), H.hot, 2);
         for (let i = 0; i < 14; i++) { const a = rnd(i + 1160) * TAU, R = 40 + 90 * rnd(i + 1161), lift = ((rnd(i + 1162) + e.t * 1.1) % 1) * 46 * u, px = q.x + cos(a) * R, py = q.y + sin(a) * R * .45 - lift, z = 2 + 3 * rnd(i + 1163); poly(g, [[px - z, py], [px, py - z * 1.2], [px + z, py + 1], [px, py + z * .8]], i % 2 ? H.stone : H.dust, H.ink); }
         if (u > .75) star(g, x, y, 10 + 30 * ramp(u, .75, 1) * (floor(now / 45) % 2 ? 1 : .8), H.white, e.t * 5, H.hot);
@@ -196,19 +243,24 @@
       },
       over(g, e, now) {
         const M = HASS.hass2, t = e.t, x = e.x, y = e.y, f = floor(now / 45), P = e.q;
+        clouds(g, x, y - 250, t + 1, 1 - ramp(t, .25, .75), now);
         // the pillar, shooting up out of the point of impact
-        const pill = 1 - ramp(t, .34, .8), rise = out(ramp(t, 0, .1));
+        const pill = 1 - ramp(t, .42, .85), rise = out(ramp(t, 0, .1));
         if (pill > 0) {
-          const w = 42 * pill * (f % 2 ? 1 : .84), top = y - 460 * rise;
-          const column = (ww, col, rim, seed) => { const L = [], R = []; for (let i = 0; i <= 9; i++) { const k = i / 9, py = y + (top - y) * k, j = ww * (i ? .8 + .4 * rnd(seed + i + f) : 1.2); L.push([x - j, py]); R.push([x + j, py]); } poly(g, [...L, ...R.reverse()], col, rim); };
-          column(w * 1.5, H.deep, H.ink, 1230); column(w, H.hot, null, 1240); column(w * .55, H.ice, null, 1250); column(w * .24, H.white, null, 1260);
-          for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; bolt(g, x + side * w * .6, y - 20 - 50 * i, x + side * (w + 40 + 60 * rnd(i + f)), y - 60 - 55 * i - 30 * rnd(i + f + 4), 1270 + i * 7 + f, 7 * pill, i % 3 ? H.hot : H.ice, 1); }
-          burst(g, x, y - 4, 70 * rise * pill + 6, 1280 + f, H.hot, H.ink, .55); burst(g, x, y - 4, 44 * rise * pill + 4, 1290 + f, H.white, null, .55);
+          const w = 44 * pill * (f % 2 ? 1 : .88);
+          column(g, x, y, w, 470 * rise, t, 1230, f, 3);
+          for (let i = 0; i < 4; i++) { const k = (t * 2.6 + i / 4) % 1; shock(g, x, y - 320 * k, w * (1.5 + 1.2 * k), 8 * (1 - k) * pill, i % 2 ? H.ice : H.white); }
+          for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; bolt(g, x + side * w * .6, y - 20 - 50 * i, x + side * (w + 50 + 80 * rnd(i + f)), y - 60 - 55 * i - 30 * rnd(i + f + 4), 1270 + i * 7 + f, 7 * pill, i % 3 ? H.hot : H.ice, 1); }
+          burst(g, x, y - 4, 92 * rise * pill + 6, 1280 + f, H.hot, H.ink, .55); burst(g, x, y - 4, 58 * rise * pill + 4, 1290 + f, H.white, null, .55);
         }
+        // then the cracks themselves erupt: a ring of smaller pillars, one after the next, running outwards
+        for (let i = 0; i < 9; i++) { const lag = .14 + .045 * ((i * 4) % 9), q = t - lag; if (q < 0 || q > .42) continue; const a2 = i * TAU / 9 + .35, R = 105 + 40 * rnd(i + 1540), px = x + cos(a2) * R, py = y + sin(a2) * R * .55, k = 1 - ramp(q, .16, .42);
+          column(g, px, py, 14 * k, (110 + 90 * rnd(i + 1541)) * out(ramp(q, 0, .08)), t + i, 1550 + i * 11, f, q < .2 ? 1 : 0); shock(g, px, py, 8 + 40 * out(q / .42), 5 * k, H.ice); stones(g, px, py, q, 4, 1600 + i * 7, 30, 44); }
         for (const [lag, size, w, col] of [[0, 165, 14, H.white], [.08, 180, 11, H.ice], [.18, 195, 9, H.hot]]) if (t >= lag) shock(g, x, y, 20 + size * out(ramp(t - lag, 0, .45)), w * (1 - ramp(t - lag, .1, .45)), col);
         const live = 1 - ramp(t, .3, .9);
         if (live > 0) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 1300), l = (110 + 90 * rnd(i + 1301)) * out(ramp(t, 0, .2)); bolt(g, x, y - 6, x + cos(a) * l, y + sin(a) * l * .55 - 6, 1310 + i * 19 + floor(now / 60), (i % 3 === 0 ? 9 : 5) * live, i % 3 === 1 ? H.ice : H.hot, i % 2 ? 2 : 1); }
         // the ground thrown up
+        slabs(g, x, y, t, 1 - ramp(t, 1.0, 1.4));
         stones(g, x, y, t, 30, 1320, 180, 130);
         for (let i = 0; i < 18; i++) { const life = .8 + .4 * rnd(i + 1330), k = t / life; if (k >= 1) continue; const px = x + (rnd(i + 1331) - .5) * 260 * out(k), py = y - (150 + 230 * rnd(i + 1332)) * 4 * k * (1 - k) * .6, z = (5 + 9 * rnd(i + 1333)) * (1 - k * .4), turn = t * (5 + 6 * rnd(i + 1334)); poly(g, [0, 1.5, 3.1, 4.6].map((a) => [px + cos(turn + a) * z, py + sin(turn + a) * z]), i % 3 ? H.stone : H.dust, H.ink); }
         // the club in the hole: broken ground heaped round its head, until it is torn out
