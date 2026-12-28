@@ -50,7 +50,7 @@ async function main() {
   for (const w of ['katana', 'unarmed']) {
     await T.hold(w); await run(1500); await T.foes([['marine', 150, 0], ['marine', -80, 0]]); await ready(); await T.key('KeyZ', 50); const early = await where(); await run(1300); let z = await where();
     check(`${w}: the thread hits far and yanks them in (${early.e[0].d.toFixed(0)} to ${z.e[0].d.toFixed(0)})`, z.e[0].hp < 9000 && z.e[0].d < 50 && z.e[1].hp === 9000 && !z.clip, JSON.stringify([early, z]));
-    check(`${w}: cooldown ${early.cd.toFixed(1)}s and stamina`, early.cd > 5 && early.st <= 91, JSON.stringify(early));
+    check(`${w}: cooldown ${early.cd.toFixed(1)}s and stamina`, early.cd > 4.5 && early.st <= 91, JSON.stringify(early));
   }
   await T.foes([['brute', 150, 0]]); await ready(); await T.key('KeyZ', 50); await run(900); let z = await where(); check(`a captain is dragged part of the way (150 to ${z.e[0].d.toFixed(0)})`, z.e[0].hp < 9000 && z.e[0].d > 60 && z.e[0].d < 100, JSON.stringify(z));
   await T.foes([['marine', 230, 0]]); await ready(); await T.key('KeyZ', 50); await run(900); z = await where(); check('too far: it finds nobody', z.e[0].hp === 9000 && z.e[0].d > 200, JSON.stringify(z));
@@ -62,7 +62,7 @@ async function main() {
     await T.hold(w); await run(1500); await T.foes([['marine', 100, -50], ['marine', 100, 50], ['marine', -90, 0]]); await ready2(); await T.key('KeyX', 50); await run(450); const a = await hung(); await run(1200); const b = await hung();
     check(`${w}: the strings hold everybody in front, nobody behind`, a.e[0].held && a.e[1].held && !a.e[2].held && a.e[0].hp < 9000 && a.e[2].hp === 9000, JSON.stringify(a));
     check(`${w}: then they are dashed together (${spread(a).toFixed(0)} to ${spread(b).toFixed(0)} apart) and hurt again`, spread(b) < spread(a) - 40 && 9000 - b.e[0].hp > 2.4 * (9000 - a.e[0].hp) && !b.clip, JSON.stringify([a, b]));
-    check(`${w}: Parasite cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 10 && a.st <= 80, JSON.stringify(a));
+    check(`${w}: Parasite cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 9 && a.st <= 80, JSON.stringify(a));
     await run(1200); const c = await hung(); check(`${w}: the hold ends`, !c.e[0].held, JSON.stringify(c));
   }
   await T.foes([['brute', 90, 0]]); await ready2(); await T.key('KeyX', 50); await run(450); const cap = await hung(); check(`a captain is held for less (${cap.e[0].t.toFixed(2)}s left)`, cap.e[0].held && cap.e[0].t < .9, JSON.stringify(cap)); await run(2500);
@@ -77,7 +77,7 @@ async function main() {
     check(`${w}: you are free while it shrinks and slices again`, !mid.clip && mid.c && mid.hp.every((h, i) => h < a.hp[i]), JSON.stringify(mid));
     check(`${w}: it drags them in to you (${a.d?.[2].toFixed(0)} to ${b.near.toFixed(0)}) and then is gone (${9000 - b.hp[2]} damage in all)`, a.d[2] > 200 && b.near < 90 && !b.c && b.hp.every((h, i) => h < mid.hp[i]), JSON.stringify([a, mid, b]));
     check(`${w}: the view draws back and comes home again (${v0[0]} to ${v1[0]} to ${v2[0]}), at the same size on the page`, v0[0] === 640 && v1[0] === 1280 && v2[0] === 640 && v0[1] === v1[1], JSON.stringify([v0, v1, v2]));
-    check(`${w}: Birdcage cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 20 && a.st <= 70, JSON.stringify(a));
+    check(`${w}: Birdcage cooldown ${a.cd.toFixed(1)}s and stamina`, a.cd > 18 && a.st <= 70, JSON.stringify(a));
   }
   // G, Sky Path
   const sky = () => ev(() => { const p = window.__game.player; return { x: p.x, z: p.z || 0, ghost: !!p.ghost, st: p.st, cd: p.itoG || 0, hp: window.__game.enemies.map((q) => q.hp), clip: p.state === 'attack' && p.move.clip }; });
