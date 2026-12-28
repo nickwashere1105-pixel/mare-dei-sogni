@@ -244,13 +244,13 @@ window.CHUNK = (() => {
       case 'daggers': p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
       case 'great': { const z = n + (w.end === 'bulb' ? 0 : 1); way(-2.5, 0, (d) => (d < -2 ? w.guard : R(d) % 2 ? mix(w.hilt, '#ffffff', .18) : w.hilt)); way(1.5, z - (w.end === 'flat' ? 0 : 1), w.blade); way(1.5, z, w.hi, up); if (w.wide > 3) way(2, z - 1, w.blade, -up); if (w.end === 'bulb') for (const e of [-1, 0, 1]) way(z - 1, z + 1, e === up ? w.hi : w.blade, e); for (const e of [-2, -1, 0, 1]) p(1, w.guard, e * -up); if (w.mark) for (let d = 3; d < z - 3; d += 2.5) p(d, w.mark); break; }
       case 'staff': way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
-      case 'spear': if (w.tip === 'bisento') { // Murakumogiri: a striped pole with a ball on its end, a brass bolster with its straps, and a great curved blade
+      case 'spear': if (w.tip === 'bisento') { // Murakumogiri: a striped pole with a ball on its end, a brass bolster with its straps, and a straight blade
         const h = R(w.head / 2), t0 = -w.tail / 2;
         for (let d = t0; d <= n; d += .5) { const band = Math.floor((d - t0) / 1.5) % 2; p(d, band ? w.stripe : w.wood); p(d, band ? w.stripeLo : w.lo, -up); }
         for (const [d, o] of [[t0 - 1, 0], [t0 - 2, 0], [t0 - 1.5, 1], [t0 - 1.5, -1]]) p(d, w.collar, o); p(t0 - 2, w.hi, up);
-        for (let d = 0; d <= h; d += .5) { const u = d / h, sweep = 3.4 * u * u * up, wide = u < .62 ? 2.2 + u * 1.9 : 3.4 * (1 - u) / .38; // it swells towards the point and hooks back
-          p(n + 1.5 + d, '#1a1420', -2 * up + sweep); p(n + 1.5 + d, '#1a1420', Math.max(0, wide) * up + sweep);
-          for (let o = -1; o <= wide - 1; o += .5) p(n + 1.5 + d, o < -.4 ? '#ffffff' : o > wide - 1.8 ? w.spine : w.blade, o * up + sweep); }
+        for (let d = 0; d <= h; d += .5) { const u = d / h, wide = u < .7 ? 2.6 : 2.6 * (1 - u) / .3; // straight, the edge running up to the point
+          p(n + 1.5 + d, '#1a1420', -2 * up); p(n + 1.5 + d, '#1a1420', Math.max(0, wide) * up);
+          for (let o = -1; o <= wide - 1; o += .5) p(n + 1.5 + d, o < -.4 ? '#ffffff' : o > wide - 1.6 ? w.spine : w.blade, o * up); }
         for (const d of [n, n + .5, n + 1]) for (const o of [-2, -1, 0, 1, 2]) p(d, o === up ? w.hi : w.collar, o * (d > n + .5 ? .5 : 1)); // the bolster
         p(n + 2.5, w.collar); p(n + 3.5, w.collar); p(n + 1.5, w.hi, up);
         break; } else { const h = R(w.head / 2); way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }

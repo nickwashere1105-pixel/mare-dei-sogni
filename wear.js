@@ -116,7 +116,7 @@
     rootstaff: { art: 'staff', carry: 'back', len: 16, tail: 9, wood: '#5f9c8c', hi: '#a8e8d8', lo: '#3a6a5e', twist: 1, leaf: ['#7ae04a', '#3a8a2a'] },
     spear: { art: 'spear', carry: 'back', len: 13, tail: 8, wood: '#8e5a2a', lo: '#7a4a22', head: 6, blade: '#e8ecf2', spine: '#a8aeb8', tip: 'leaf' },
     steelspear: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#40323a', lo: '#2c2028', head: 8, blade: '#ffffff', spine: '#8d9ab0', tip: 'leaf', wide: 1, tassel: '#d0342c' },
-    murakumogiri: { art: 'spear', carry: 'back', len: 18, tail: 14, wood: '#c0392f', lo: '#8e2620', stripe: '#f0c040', stripeLo: '#b8862a', head: 24, blade: '#eef3fb', spine: '#8494ba', tip: 'bisento', collar: '#d99a34', hi: '#ffe08a' },
+    murakumogiri: { art: 'spear', carry: 'back', len: 18, tail: 14, wood: '#c0392f', lo: '#8e2620', stripe: '#f0c040', stripeLo: '#b8862a', head: 15, blade: '#eef3fb', spine: '#8494ba', tip: 'bisento', collar: '#d99a34', hi: '#ffe08a' },
     tidefork: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#2f6f7c', lo: '#1f4e5a', head: 7, blade: '#8ff0f4', spine: '#34a4b4', tip: 'fork', collar: '#eafcff' },
     pistol: { art: 'pistol', carry: 'hip', len: 6, wood: '#6a3a1e', barrel: '#4a4a54', hi: '#6e6e7c', brass: '#c8a030' },
     finepistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a3020', barrel: '#7f8a9c', hi: '#c4d0e0', brass: '#f0c850', ring: 1 },
