@@ -1809,6 +1809,26 @@
     if (foe) return [foe.x, foe.y];
     const d = reach(W, x, y, a, M.short); return [x + cos(a) * d, y + sin(a) * d];
   }
+  const TONFA = {
+    // Man-Demon Whirl: both balls whirled round him on their tonfas, each coming past twice
+    whirlballs: {
+      name: 'Man-Demon Whirl', m: 1.4, wu: .4, act: .6, rec: .4, stam: 34, stag: 80, knock: 60, cd: 9, rx: 104, ry: 76, at: [.14, .42], tone: [90, 260],
+      tick(p, mv, dt, W) {
+        const M = TONFA.whirlballs; if (p.t < mv.wu) return;
+        if (mv.n === undefined) mv.n = 0;
+        while (mv.n < 2 && p.t >= mv.wu + M.at[mv.n]) {
+          const last = mv.n++ === 1; let n = 0;
+          for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, r = e.r || 8; if (hypot(dx / (M.rx + r), dy / (M.ry + r)) > 1 || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill', stag: last ? 120 : mv.stag, knock: last ? 260 : mv.knock }, atan2(dy, dx)); n++; }
+          if (n) { W.freeze(last ? .09 : .04); W.shake(last ? 10 : 5); }
+        }
+      },
+      see(W, q, S) {
+        const M = TONFA.whirlballs;
+        loud(W, S.near, () => { W.noise(M.act + .2, .28, 900); for (let i = 0; i < 4; i++) W.later(i * .15, () => { W.noise(.12, .26, 500); W.tone(90, .14, 'sawtooth', .13, -30); }); });
+        return { k: 'whirlballs', ...S, t: 0, dur: M.act + .3 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1862,6 +1882,8 @@
   CASTS.gale.bare = true;
   CASTS.dive = [[0, {}], [.55, JAB(-3, -100, -4, -6)], [1, JAB(-2, -92, -3, -9)], [1.3, JAB(-1, -95, -2, -9)], [1.65, JAB(15, 40, 8, 12)], [2.45, JAB(13, 38, 6, 10)], [3, {}]];
   CASTS.dive.bare = true;
+  CASTS.whirlballs = [[0, {}], [.7, JAB(-9, 180, -7, -5)], [1, JAB(-9, 180, -7, -6)], [1.25, JAB(14, 360, -4, 6)], [1.5, JAB(-9, 540, 8, -4)], [1.75, JAB(14, 720, -4, 6)], [2, JAB(-9, 900, 8, -4)], [2.4, JAB(13, 1080, 6, 8)], [3, {}]];
+  CASTS.whirlballs.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2634,5 +2656,31 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE }, casts: CASTS, draw: DRAW });
+  const DEMONFIRE = ENERGY.palette(['#0c0806', '#3a1004', '#8a2408', '#e0500c', '#ffb040', '#fff4d0']);
+  // two balls of force opposite each other, each dragging its tail round, so head meets tail in one turning ring
+  function whirl2(g, e, cam) {
+    const M = TONFA.whirlballs, q = e.q, x = q.x, y = q.y - 12, up = out(ramp(e.t, 0, .16)), gone = ramp(e.t, M.act - .04, e.dur);
+    if (gone >= 1 || !field(cam, x - 130, y - 110, x + 130, y + 110, e.t)) return;
+    const head = -1.2 + TAU * 1.7 * ramp(e.t, 0, e.dur), k = (.35 + .65 * up) * (1 - .7 * gone), thin = 1 - .75 * gone;
+    for (const side of [0, PI]) {
+      const at = (u) => { const a = head + side - (1 - u) * 4.3 * up, f = (.86 + .14 * u) * k; return [x + cos(a) * 84 * f, y + sin(a) * 58 * f]; };
+      for (let u = 0; u <= 1; u += .005) { const r = (4 + 10.5 * u * u) * thin, [bx, by] = at(u); blob(bx, by, max(1.5, r), max(1.5, r * .85), (.62 + .58 * u) * (1 - .3 * gone), .65); }
+      const [hx, hy] = at(1); blob(hx, hy, 19 * thin, 17 * thin, 1.2 * (1 - .3 * gone), 1);
+    }
+    paint(g, DEMONFIRE);
+  }
+  DRAW.whirlballscharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, TONFA.whirlballs.wu); if (!casting(q, 'whirlballs') || u < .25) return;
+      const C = club(q, CASTS.whirlballs), x = C.hx + C.dx * 14, y = C.hy + C.dy * 14;
+      if (field(e.cam, x - 26, y - 26, x + 26, y + 26, e.t)) { blob(x, y, 5 + 7 * u, 5 + 6 * u, .6 + .5 * u, 1.1); paint(g, DEMONFIRE); }
+    },
+  };
+  DRAW.whirlballs = {
+    ground(g, e) { whirl2(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q; g.save(); g.beginPath(); g.rect(e.cam[0] - 40, e.cam[1] - 40, 720, 440); g.ellipse(q.x, q.y - 17, 15, 24, 0, 0, TAU); g.clip('evenodd'); whirl2(g, e, e.cam); g.restore();
+    },
+  };
+  SWORDS.add({ by: { gintonfa: ['whirlballs'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA }, casts: CASTS, draw: DRAW });
 })();
