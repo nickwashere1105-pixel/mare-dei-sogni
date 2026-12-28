@@ -1,0 +1,25 @@
+// node tools/test_kikoku.js — Kikoku, Law's nodachi, and its two moves: Spatial Dissection (F) and Shambles Execution (Y)
+const R = require('path').join(__dirname, '..');
+const { start } = require(R+'/tools/test_ope.js');
+(async()=>{ const T=await start(), {page,run}=T, ev=(f,a)=>page.evaluate(f,a); let fail=0;
+ const check=(n,ok,x='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+n+(ok?'':' '+x))};
+ await ev(()=>{window.__game.player.fruit=null}); await T.hold('kikoku'); await run(1500);
+ const st=()=>ev(()=>{const p=window.__game.player;return{clip:p.state==='attack'&&p.move.clip,st:p.st,x:p.x,w:p.wb.w.id,wcd:{...(p.wcd||{})},hidden:p.unseen>performance.now(),hp:window.__game.enemies.map(e=>e.hp),ex:window.__game.enemies.map(e=>e.x)}});
+ const ready=()=>ev(()=>{const p=window.__game.player;p.wcd={};p.st=p.maxSt;p.state='move';p.move=null;p.face=0;p.lock=null});
+ check('Kikoku in hand',(await st()).w==='kikoku');
+ await T.foes([['brute',120,0],['marine',170,20],['marine',-90,0],['marine',420,0]]); await ready(); await T.key('KeyF',50); await run(900); let s=await st();
+ check('nothing is hurt while the ROOM opens',s.hp.every(h=>h===9000),JSON.stringify(s));
+ await run(1700); s=await st();
+ check(`Spatial Dissection hurts only the one chosen (${9000-s.hp[0]})`,s.hp[0]<9000&&s.hp[1]===9000&&s.hp[2]===9000&&s.hp[3]===9000&&9000-s.hp[0]<1600,JSON.stringify(s));
+ check('cooldown; ends',s.wcd.kiko1>9&&!s.clip,JSON.stringify(s));
+ await T.foes([['brute',130,0],['marine',160,40],['marine',-90,0]]); await ready(); const x0=(await st()).x; await T.key('KeyY',50);
+ await run(800); s=await st(); check('he vanishes, and nothing is hurt yet',s.hidden&&s.hp[0]===9000,JSON.stringify(s));
+ await run(250); s=await st(); check('he is behind the target',!s.hidden&&s.x>s.ex[0]+20,JSON.stringify(s));
+ await run(600); s=await st(); check('then back on the near side, the two light cuts done',s.x<s.ex[0]&&s.hp[0]<9000,JSON.stringify(s));
+ const mid=9000-s.hp[0]; await run(1500); s=await st();
+ check(`the finisher is the heavy one (${mid} then ${9000-s.hp[0]-mid}); only the target`,9000-s.hp[0]-mid>mid&&s.hp[1]===9000&&s.hp[2]===9000,JSON.stringify(s));
+ check('seen again; cooldown; ends',!s.hidden&&s.wcd.kiko2>16&&!s.clip,JSON.stringify(s));
+ await T.foes([['marine',600,0]]); await ready(); await T.key('KeyY',50); await run(3000); s=await st(); check('with nobody in reach it still ends',!s.clip&&!s.hidden&&s.hp[0]===9000,JSON.stringify(s));
+ await ev(()=>{window.GAME.equipSlot('main',null);window.__game.openMenu('weaponchest')}); await run(300);
+ await ev(()=>[...document.querySelectorAll('.mi')].find(b=>/^Kikoku/.test(b.textContent.trim())).click()); await run(300); check('weapon chest hands it over',(await st()).w==='kikoku');
+ check('no errors',!T.errors.length,T.errors.slice(0,4).join('|')); await T.close(); process.exit(fail?1:0); })();
