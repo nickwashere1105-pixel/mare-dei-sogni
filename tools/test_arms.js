@@ -48,7 +48,12 @@ async function main() {
   let stunned = false; for (let i = 0; i < 12; i++) { await run(100); stunned = stunned || await ev(() => window.__game.enemies.some((e) => e.state === 'stagger' && e.stunFor > .5) && !window.__game.enemies.some((e) => e.iceT > 0)); } check('an ordinary enemy is stunned, none turned to ice', stunned); await run(2100); s = await state();
   const near = 9000 - s.hp[0], out2 = 9000 - s.hp[1];
   check(`the crater hits hardest (${near}), the wave reaches round (${out2}, ${9000 - s.hp[2]})`, near > out2 && out2 > 0 && s.hp[2] < 9000 && s.hp[3] === 9000 && s.wcd.thor > 24 && !s.clip, JSON.stringify(s));
-  await T.key('KeyY', 50); await run(500); check('Y waits for its move', !(await state()).clip);
+  // Ragna Izuchi: everyone in one straight line ahead, far too; nobody beside it or behind
+  await ev(() => window.GAME.DEV.clear()); await T.hold('ragnir'); await run(3000);
+  await T.foes([['brute', 80, 0], ['marine', 250, 0], ['marine', 120, 120], ['marine', -90, 0]]); await ready();
+  await T.key('KeyY', 50); await run(300); s = await state(); check('Ragna Izuchi waits for the swing', s.hp.every((v) => v === 9000) && s.clip === 'cast:izuchi', JSON.stringify(s));
+  await run(1800); s = await state();
+  check(`the bolt runs through the line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside or behind`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.izuchi > 12 && !s.clip, JSON.stringify(s));
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));

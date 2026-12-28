@@ -580,5 +580,50 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor'] }, moves: { ...HASS, ...TAKE, ...RAG }, casts: CASTS, draw: DRAW });
+  // Ragna Izuchi: the hammer swung level, and one long bolt thrown off it straight ahead
+  RAG.izuchi = {
+    name: 'Ragna Izuchi', m: 3.8, wu: .6, act: .12, rec: .9, stam: 50, stag: 130, knock: 240, cd: 16, far: 290, half: 30, tone: [52, 420],
+    tick(p, mv, dt, W) {
+      const M = RAG.izuchi; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+      const S = { x: p.x, y: p.y, a: p.face }, far = reach(W, p.x, p.y, p.face, M.far); let n = 0;
+      for (const e of W.targets()) if (lane(S, e, { far, half: M.half })) { W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1 } }) }, p.face); n++; }
+      if (n) { W.freeze(.1); W.shake(9); }
+    },
+    see(W, q, S) {
+      const M = RAG.izuchi;
+      loud(W, S.near, () => { for (let i = 0; i < 3; i++) W.later(i * .18, () => W.noise(.06, .1 + i * .04, 5600)); W.later(M.act, () => { W.noise(.5, .42, 4800); W.noise(.8, .28, 700); W.tone(2300, .3, 'square', .1, -1800); W.tone(46, .8, 'sawtooth', .24, -20); W.shake(12); }); });
+      return { k: 'izuchi', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + 1 };
+    },
+  };
+  CASTS.izuchi = [[0, {}], [.6, { r: [-9, 1], ang: 188, l: [-4, 2], lean: -5, crouch: 7, wide: 13 }], [1, { r: [-11, 0], ang: 196, l: [-6, 2], lean: -7, crouch: 8, wide: 14 }], [1.6, { r: [13, 0], ang: -2, l: [8, 1], lean: 10, crouch: 8, wide: 14 }], [2.5, { r: [13, 1], ang: 6, l: [8, 2], lean: 9, crouch: 8, wide: 14 }], [3, {}]];
+  DRAW.izuchicharge = {
+    dim: (e) => .3 * ramp(e.t, 0, RAG.izuchi.wu * .8),
+    over(g, e, now) {
+      const q = e.q, u = ramp(e.t, 0, RAG.izuchi.wu); if (!casting(q, 'izuchi') || u < .15) return;
+      const C = club(q, CASTS.izuchi), hx = C.hx + C.dx * 22, hy = C.hy + C.dy * 22, L = [], f = floor(e.t * 11);
+      for (let i = 0; i < 4; i++) { if (rnd(f * 3 + i) > .25 + .7 * u) continue; const a = i * TAU / 4 + rnd(f * 5 + i) * 1.4, l = 8 + 22 * rnd(7200 + f + i) * u; tree(L, hx + cos(a) * 11, hy + sin(a) * 9, hx + cos(a) * (12 + l), hy + sin(a) * (10 + l), f * 17 + i * 23, 1 + 1.4 * u, 1); }
+      around(g, q, e.cam, () => lightning(g, L));
+    },
+  };
+  DRAW.izuchi = {
+    dim: (e) => .34 * (1 - ramp(e.t, .5, 1)),
+    over(g, e, now) {
+      const M = RAG.izuchi, q = e.t - M.act, P = e.q; if (q < 0) return;
+      const c = cos(e.a), s = sin(e.a), sx = e.x + c * 30, sy = e.y - 16 + s * 22, reachNow = out(ramp(q, 0, .06)), d = max(30, e.d * reachNow), ex = e.x + c * d, ey = e.y - 12 + s * d;
+      // it strikes, goes almost dark, strikes again, then breaks up
+      const L = [], again = q > .17, f = floor(q * 14), life = q < .12 ? 1 : q < .17 ? .3 : q < .36 ? .9 : 1 - ramp(q, .36, .75), seed = (again ? 733 : 29) + (q > .36 ? f * 19 : 0);
+      if (life > 0) {
+        tree(L, sx, sy, ex, ey, seed, 6.5 * (.35 + .65 * life), q < .5 ? 2 : 1);
+        for (const [i, side] of [again ? 1 : -1].entries()) tree(L, sx, sy, sx + (ex - sx) * (.72 + .12 * i) - s * side * 22, sy + (ey - sy) * (.72 + .12 * i) + c * side * 22, seed + 61 * (i + 1), 1.8 * life, 0);
+      }
+      if (q > .55 && q < .95) for (let i = 0; i < 3; i++) { const k = floor(q * 10) * 31 + i * 71; if (rnd(k) < .45) continue; const at = .2 + .75 * rnd(k + 1), bx = e.x + c * e.d * at, by = e.y + s * e.d * at; tree(L, bx, by, bx + (rnd(k + 2) - .5) * 30, by - 8 - 14 * rnd(k + 3), k, 1.5, 0); }
+      around(g, P, e.cam, () => {
+        lightning(g, L);
+        const core = 1 - ramp(q, .05, .4); if (core > 0 && field(e.cam, sx - 50, sy - 40, sx + 50, sy + 40, e.t)) { blob(sx, sy, 15 * core, 11 * core, .55, 1.1); blob(sx, sy, 7 * core, 6 * core, 1.1, .5); paint(g, PUR); }
+      });
+      if (!e.calm && q < .06) { g.fillStyle = `rgba(190,140,255,${.12 * (1 - q / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'] }, moves: { ...HASS, ...TAKE, ...RAG }, casts: CASTS, draw: DRAW });
 })();
