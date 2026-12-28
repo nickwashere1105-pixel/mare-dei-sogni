@@ -248,7 +248,13 @@ window.CHUNK = (() => {
         for (const [dd, reach] of HEAD) for (let o = .5; o <= reach; o += .5) p(n + dd, o > reach - 1 ? w.edge : o > reach - 2.5 ? w.blade : w.spine, o * up);
         p(n - 1.5, w.blade, -up); p(n - 1.5, w.spine, -up * 2); p(n - .5, w.spine, -up); p(n - 1, w.guard); break; }
       // a pair of full swords held like daggers: a curved blade two cells wide with a dark line round it, a broad guard, a wrapped hilt
-      case 'daggers': if (w.long) { const INK = '#14141c', bow = (d) => -up * .9 * Math.sin(Math.PI * Math.min(1, d / (n + 2)));
+      // a gauntlet on the fist with a sickle on it: a steel cuff, a thick blade that runs out and hooks round, dark line all round
+      case 'daggers': if (w.sickle) { const INK = '#14141c', reach = n + 1, at = (k, o) => [1 + reach * Math.sin(k * 2.1) / Math.sin(1.55), (5.5 * (1 - Math.cos(k * 2.1)) - o) * up];
+          const dot = (k, o, c) => { const [d, s] = at(k, o); p(d, c, s); };
+          for (let k = 0; k <= 1; k += .04) { dot(k, 1.8 * (1 - k) + 1, INK); dot(k, -1, INK); }
+          for (let k = 0; k <= 1; k += .04) { for (let o = 0; o <= 1.8 * (1 - k); o += .5) dot(k, o, w.blade); dot(k, 0, k > .85 ? '#ffffff' : w.edge); if (k < .8) dot(k, 1.8 * (1 - k), w.spine); }
+          for (const e of [-1.5, -.5, .5, 1.5]) { p(0, w.guard, e); p(-1, w.hilt, e); p(1, INK, e); } break; }
+        if (w.long) { const INK = '#14141c', bow = (d) => -up * .9 * Math.sin(Math.PI * Math.min(1, d / (n + 2)));
           way(1.5, n + 2, INK, 0); for (let d = 1.5; d <= n + 1.5; d += .5) { p(d, INK, bow(d) + up * 2); p(d, INK, bow(d) - up); } p(n + 2.5, INK, 0);
           for (let d = 1.5; d <= n + 1.5; d += .5) { p(d, d > n + .5 ? w.edge || '#ffffff' : w.blade, bow(d)); if (d < n + .5) p(d, w.spine, bow(d) + up); }
           way(-2, 0, (d) => (R(d) % 2 ? w.wrap || w.guard : w.hilt)); for (const e of [-1.5, -.5, .5, 1.5]) p(1, w.guard, e); p(-2.5, w.guard); break; }
