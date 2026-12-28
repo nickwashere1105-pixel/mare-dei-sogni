@@ -30,6 +30,7 @@
     loki_helm: 'S poise lock', loki_coat: 'S hp def', loki_trousers: 'S speed', loki_gloves: 'S def',
     kaido_coat: 'S hp def', kaido_trousers: 'S poise speed', kaido_bands: 'S hp',
     dragon_cloak: 'S hp speed', dragon_jacket: 'S def poise', dragon_trousers: 'S speed', dragon_scarf: 'S roll sprint',
+    mihawk_hat: 'S lock speed', mihawk_coat: 'S hp def', mihawk_trousers: 'S speed', mihawk_cross: 'S block',
     // ---------- hats and masks ----------
     strawhat: 'A heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
     acehat: 'B hp', sabohat: 'A poise', lawcap: 'A heal', zorobandana: 'A poise', killermask: 'B def', yamatohorns: 'B hp', kidgoggles: 'A block', sleepmask: 'A light',
