@@ -1,6 +1,6 @@
 # Tori Tori no Mi, Model: Phoenix
 
-**Files:** `fruit-tori.js`. Number 20 in `fruits.js`. Unfinished: `off`, Test Chest only.
+**Files:** `fruit-tori.js`. Number 20 in `fruits.js`. Finished: drops in the normal game, as rare as the others.
 
 Asked by Nick 2026-12-26: Marco's fruit. Support and healing.
 
@@ -26,3 +26,26 @@ Each move is shown to Nick as a film before the next.
 
 C legs: the pirate's own legs with knees, under a thin see-through coat of blue fire with small talons; each foot follows its own smooth path (FEET in fruit-tori.js).
 C wings: they bend as they beat (shoulder leads, elbow and hand follow), half fold on the way up and the feathers trail (flap in hybrid).
+- G, Hybrid form (built): 15 s, 45 s cooldown counted from when it ends. Hover, walks over water, speed x1.15, bare-handed wing blows (3rd and 4th) and the weapon crescent reach x1.35. The arms turn into the wings from the shoulder, none of the arm shows; a held weapon is carried at the wing wrist and swings with the wing (Nick 20:16Z). Cannot be closed over water; if time runs out there the form lasts 3 s more, then carries him back to the last dry ground.
+G look (Nick 20:25Z): wings, leg coat and talons are living blue flame with yellow burning inside (Nick 20:31Z) (flameWing and tongue in fruit-tori-art.js), not feathers. Z, X and C unchanged.
+G wings and leg coat are solid (not see-through) in muted blues and golds (Nick 20:34Z).
+G side view (Nick 20:38Z): both wings sweep back, the far one higher and smaller, the near one over the body; they come forward in a blow.
+G blows (Nick 20:40Z): low crescent, back flip with a rising crescent, whirl with a ring of fire, somersault into an eruption of flame; a flame arc behind weapon blows. Damage and timing unchanged.
+G strike effects (Nick 20:43Z): crescents with a white-hot heart and chasing arcs, sparks, stars, shockwaves, an eruption with gold cracks, a burst on each enemy struck. About 3 ms of drawing at its heaviest.
+G effects use the wings' own blues and golds (Nick 20:47Z).
+G fourth blow (Nick 20:55Z): no effects at all, not even a crack.
+
+G wings (Nick 22:39Z): about a fifth smaller, in the hover and in every blow.
+
+Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took grows back over 4 s; poison runs out twice as fast (same damage per second, so half in all); death clears what was still to heal; flasks are untouched. An aura of fire wraps the whole body while a wound closes (Nick 22:55Z: around the player, not on the floor), seen by friends through `pack` (second number). Filmed with real enemy blows: 4 x 18 taken, 10.8 healed; 8 s of poison ended after 4 s.
+
+## Checked before publishing (2026-12-27)
+
+- `tools/test_tori.js`: 53 passed, 0 failed, two players included (needs the npm package `peer`, `PEER_DIR=...`).
+- `test_fruits.js compare` against main: every other fruit identical. `online` against main: two "did it hurt" flags differed (Leopard M1, Seiryu Z and X), the known unsteady ones.
+- Kit drawing time per frame in headless Chromium (no graphics card): C, the form and the healing fire under 6 ms. Z averages 4.8 ms but its dive peaks at 14 to 22 ms, over the 16.7 ms limit in the worst frames. X peaks at 10.5 ms.
+- Not tried by hand on a real computer.
+
+Colours and flames (Nick 2026-12-27 09:37Z): every move, the two healing auras and the great bird of Z now use the hybrid form's muted blues with yellow inside, its flame wings, coat, talons and cuts. Nothing is see-through any more (this replaces the pale X and C). Damage and timing unchanged. Draw time: Z 17.7 ms and X 16 ms in the worst frames, headless.
+
+See-through (Nick 2026-12-27 10:03Z): all the fire is drawn at 0.7, each shape on one sheet so coats do not pile up solid. The pirate, the weapon and the impact frames stay solid. Drop in the normal game turned on 10:05Z (coordinator's pick, easy to change).

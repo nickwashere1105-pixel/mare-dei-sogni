@@ -19,14 +19,16 @@
   const bare = (kind) => kind === 'unarmed' || kind === 'knuckles';
   function attack(kind, p) {
     if (kind !== 'light' || !bare(p.wb.kind)) return null; // a weapon keeps its own blows
-    const n = p.combo % M1.length; return { cast: 'torim' + (n + 1), mv: { ...M1[n] } };
+    const n = p.combo % M1.length, mv = { ...M1[n] }; if (risen(p) && n >= 2) mv.range = round(mv.range * HY.reach);
+    return { cast: 'torim' + (n + 1), mv };
   }
   function veto(kind, mv, p) { if (kind === 'light' && !bare(p.wb.kind) && p.claw !== 0 && p.combo % 4 === 3) mv.tr4 = 1; return null; }
   function hit(t, mv, ang, dmg, W) {
     if (mv.rush && t.def && !W.strong(t) && W.movable(t)) return { k: 'tori_rush', time: RUSH.hold, v: 0 };
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0 || mv.trc) return;
     const big = mv.fx === 'smash';
-    MARKS.push({ x: t.x, y: t.y - 20, a: ang, big, t0: performance.now(), floor: t.y });
+    if (risen(W.player)) { if (!big) BLOWS.push({ x: t.x, y: t.y - 20, a: ang, n: 6, r: 30, t0: performance.now() }); }
+    else MARKS.push({ x: t.x, y: t.y - 20, a: ang, big, t0: performance.now(), floor: t.y });
     W.tone(big ? 90 : 160, big ? .26 : .12, 'sawtooth', big ? .08 : .05, -60); W.noise(big ? .28 : .1, big ? .13 : .08, big ? 800 : 2600); W.tone(big ? 660 : 990, .16, 'triangle', .04, 500);
     if (big) { W.shake(6); W.freeze(.09); }
   }
@@ -34,7 +36,7 @@
   const SHOTS = [];
   function tick(p, dt, W) {
     const mv = p.move; if (p.state !== 'attack' || !mv || !mv.tr4 || mv.thrown || p.t < mv.wu) return;
-    mv.thrown = 1; SHOTS.push({ p, x: p.x, y: p.y, a: p.face, d: 14, seen: new Set(), mv: { ...mv, atk: mv.atk * CRESCENT.dmg, trc: 1, tr4: 0 } });
+    mv.thrown = 1; SHOTS.push({ p, x: p.x, y: p.y, a: p.face, d: 14, far: CRESCENT.reach * (risen(p) ? HY.reach : 1), seen: new Set(), mv: { ...mv, atk: mv.atk * CRESCENT.dmg, trc: 1, tr4: 0 } });
     W.noise(.3, .1, 1800); W.tone(520, .3, 'triangle', .06, 420);
   }
   function world(W, dt) {
@@ -42,7 +44,7 @@
       const q = SHOTS[i]; if (q.p !== W.player || q.p.state === 'dead') { SHOTS.splice(i, 1); continue; }
       q.d += CRESCENT.speed * dt; const x = q.x + cos(q.a) * q.d, y = q.y + sin(q.a) * q.d;
       for (const e of W.targets()) if (!q.seen.has(e) && hypot(e.x - x, e.y - y) < CRESCENT.half + e.r) { q.seen.add(e); W.damage(e, q.mv, q.a); }
-      if (q.d > CRESCENT.reach || !W.clear(q.x, q.y, x, y)) SHOTS.splice(i, 1);
+      if (q.d > q.far || !W.clear(q.x, q.y, x, y)) SHOTS.splice(i, 1);
     }
   }
 
@@ -102,8 +104,11 @@
   };
 
   // ================= pictures =================
-  const BLUE = { w: '#f2feff', a: '#8ef2ff', b: '#2fc4f2', c: '#1c7fd8', d: '#143a8c' }, GOLD = { l: '#ffe98a', m: '#f4b92c', d: '#b46a14' }, INK = '#10101c';
+  // every move is painted in the hybrid form's own blues and golds (Nick)
+  const F1 = '#1b4674', F2 = '#2f6ea6', F3 = '#4d9ac2', F4 = '#8cc0d4', G1 = '#a87c34', G2 = '#c9a44e', G3 = '#dcc682';
+  const BLUE = { w: G3, a: F4, b: F3, c: F2, d: F1 }, GOLD = { l: G3, m: G2, d: G1 }, INK = '#10101c';
   // a sheet of cells of 2 x 2: paint into it, then it is laid down with a line round everything
+  const SEE = .7; // how solid the fire is (Nick: a bit see-through)
   function sheet() {
     const M = new Map(), key = (i, j) => (i + 4096) * 8192 + (j + 4096);
     const put = (i, j, c) => M.set(key(i, j), c);
@@ -113,46 +118,49 @@
     // a tapering stroke from one point to another
     const line = (x0, y0, x1, y1, r0, r1, c) => { const n = max(1, Math.ceil(hypot(x1 - x0, y1 - y0))); for (let s = 0; s <= n; s++) { const v = s / n; dot(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, r0 + (r1 - r0) * v, typeof c === 'function' ? c(v) : c); } };
     const lay = (g, edge) => {
+      const was = g.globalAlpha; g.globalAlpha = was * SEE;
       if (edge) { g.fillStyle = edge; for (const k of M.keys()) { const i = floor(k / 8192) - 4096, j = (k % 8192) - 4096; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!M.has(key(i + a, j + b))) g.fillRect((i + a) * 2, (j + b) * 2, 2, 2); } }
       for (const [k, c] of M) { g.fillStyle = c; g.fillRect((floor(k / 8192) - 4096) * 2, ((k % 8192) - 4096) * 2, 2, 2); }
+      g.globalAlpha = was;
     };
     return { dot, line, lay };
   }
+  // fire, painted as on the form's wings: a blue coat with a dark rim, a lighter one in it, and yellow at the heart
+  const COATS = [[F2, 1.15, 1, F1], [F3, .8, .66], [G1, .55, .42], [G2, .34, .24]];
+  function coats(g, paint) { const A = window.TORIART; const S = A.sheet(); for (const [col, len, wid] of COATS) paint(S, col, len, wid, A); S.lay(g, F1); }
+  // a leg in that fire, from the hip to the foot, with three or four tongues for talons
+  function burning(g, pts, a, open, size, toes = [-.8, .8, 0]) {
+    const t = performance.now() / 1000, [F, E] = [pts[pts.length - 1], pts[pts.length - 2]], back = atan2(E[1] - F[1], E[0] - F[0]);
+    coats(g, (S, col, len, wid, A) => {
+      S.band(pts, pts.map(() => 7 * wid * size), col);
+      for (let i = 0; i < 5; i++) { const v = (i + .5) / 5, n = min(pts.length - 2, floor(v * (pts.length - 1))), f = v * (pts.length - 1) - n, x = pts[n][0] + (pts[n + 1][0] - pts[n][0]) * f, y = pts[n][1] + (pts[n + 1][1] - pts[n][1]) * f;
+        A.tongue(S, x, y, back + (i % 2 ? .55 : -.55), (9 + 4 * v) * len * size, 6 * wid * size, t, i + floor(F[0]), col); }
+      for (const [i, n] of toes.entries()) A.tongue(S, F[0], F[1], a + n * open, 13 * len * size, 5 * wid * size, t, i + 9, col);
+    });
+  }
   // the leg of a phoenix: a tuft of blue feathers at the hip, a slim golden shank, three long toes ahead and one behind, each with a pale hooked claw. The fire trails off behind the knee
   function talon(g, hx, hy, fx, fy, a, open, step, behind, size = 1) {
-    const L = sheet(), F = sheet(), dx = fx - hx, dy = fy - hy, kx = hx + dx * .45 - dy * .12, ky = hy + dy * .45 + abs(dx) * .12;
-    L.line(hx, hy, kx, ky, 8 * size, 6 * size, (v) => (v < .6 ? BLUE.b : BLUE.a));
-    L.line(kx, ky, fx, fy, 5 * size, 5 * size, (v) => (floor(v * 8) % 2 ? GOLD.m : GOLD.l));
-    const toe = (turn, far) => { const len = far * size, b = a + turn * open, mx = fx + cos(b) * len, my = fy + sin(b) * len * .85; L.line(fx, fy, mx, my, 5 * size, 3 * size, GOLD.m); const c = b + (turn > 0 && turn < 2 ? -1 : 1) * 1.1; L.line(mx, my, mx + cos(c) * 6 * size, my + sin(c) * 6 * size, 3 * size, 1, '#fffbea'); L.dot(fx, fy, 6 * size, GOLD.l); };
-    toe(2.6, 7); toe(-.8, 10); toe(.8, 10); toe(0, 12);
-    for (let i = 0; i < 4; i++) { const u = i / 4, x = hx + (kx - hx) * u, y = hy + (ky - hy) * u, r = rnd(i + step * 3); F.line(x, y, x - cos(a) * (8 + 9 * r), y - 3 - 6 * r, 5, 1, (v) => (v < .35 ? BLUE.a : v < .7 ? BLUE.b : BLUE.c)); }
-    F.lay(g, BLUE.d); L.lay(g, INK);
+    const dx = fx - hx, dy = fy - hy, kx = hx + dx * .45 - dy * .12, ky = hy + dy * .45 + abs(dx) * .12;
+    burning(g, [[hx, hy], [kx, ky], [fx, fy]], a, open, size * 1.1, [2.6, -.8, .8, 0]);
   }
   // an arm become a wing: long feathers fanned from the shoulder, the outer ones longest. spread 0..1
   function wing(g, x, y, a, turn, len, spread, step, flat = .72) {
-    const F = sheet(), N = 9;
-    const at = (b, d) => [x + cos(b) * d, y + sin(b) * d * flat];
-    for (let i = N - 1; i >= 0; i--) {
-      const u = i / (N - 1), b = a - turn * u * 1.25 * spread, d = len * (1 - .52 * u) + (rnd(i + step) - .5) * 3;
-      const [ex, ey] = at(b, d), [mx, my] = at(b + turn * .1, d * .55);
-      const tip = i % 2 ? BLUE.b : BLUE.c;
-      F.line(x, y, mx, my, 6, 7, i % 2 ? BLUE.a : BLUE.b); F.line(mx, my, ex, ey, 7, 1.5, (v) => (v < .45 ? (i % 2 ? BLUE.a : BLUE.b) : v < .85 ? tip : BLUE.a));
-    }
-    // the arm itself along the leading edge, with its golden coverts
-    const [ax, ay] = at(a + turn * .06, len * .5); F.line(x, y, ax, ay, 7, 4, BLUE.w);
-    for (let i = 0; i < 5; i++) { const b = a - turn * (i * .16 + .08) * spread, [gx, gy] = at(b, len * .3 - i); F.line(x, y, gx, gy, 5, 2, i % 2 ? GOLD.m : GOLD.l); }
-    F.lay(g, BLUE.d);
-    const E = sheet(); for (let i = 0; i < 9; i++) { const b = a - turn * rnd(i + step * 3) * 1.7, d = len * (.7 + .55 * rnd(i * 5 + step)), [px, py] = at(b, d); E.dot(px, py - rnd(i) * 7, i % 3 ? 3 : 5, i % 2 ? BLUE.a : BLUE.b); } E.lay(g);
+    const t = performance.now() / 1000, way = (b) => atan2(sin(b) * flat, cos(b));
+    coats(g, (S, col, l, w, A) => {
+      for (let i = 8; i >= 0; i--) { const u = i / 8; A.tongue(S, x, y, way(a - turn * u * 1.25 * spread), len * (1.12 - .5 * u) * (.35 + .65 * l), 13 * w, t, i + step, col); }
+      // the arm itself along the leading edge
+      const b = way(a + turn * .06); S.band([[x, y], [x + cos(b) * len * .55, y + sin(b) * len * .55]], [9 * w, 4 * w], col);
+    });
   }
   // the path a talon or a wing has just cut: a crescent, thick in the middle of its youth, breaking up as it fades. k = 0..1 of its life
   function swipe(g, x, y, r, from, to, k, wide, flat = .72) {
-    if (k >= 1) return; const n = max(14, round(r * abs(to - from) / 2)), head = min(1, k * 2.6), tail = clamp((k - .25) * 1.5, 0, 1); const S = sheet();
-    for (let i = 0; i <= n; i++) {
-      const u = i / n; if (u > head || u < tail) continue; if (k > .6 && rnd(i + 2) < (k - .6) * 2.2) continue;
-      const a = from + (to - from) * u, w = wide * sin(PI * clamp((u - tail) / max(.05, head - tail), .04, .96)) * (1 - k * .5);
-      for (let d = 0; d < w; d += 2) { const q = d / max(2, w); S.dot(x + cos(a) * (r - d), y + sin(a) * (r - d) * flat, 3, q < .2 ? BLUE.w : q < .45 ? BLUE.a : q < .75 ? BLUE.b : BLUE.c); }
-    }
-    S.lay(g, BLUE.d);
+    if (k >= 1 || k < 0) return; const way = to > from ? 1 : -1;
+    crescentFire(g, { n: 1, t0: from * 100 }, performance.now(), k, r, wide, (v) => { const a = from + (to - from) * v; return [x + cos(a) * r, y + sin(a) * r * flat, a]; }, way);
+  }
+  // one flame on a sheet, along a: blue outside, lighter in it, yellow at the heart
+  function flame(S, x, y, a, len, wid, t, seed) {
+    const A = window.TORIART;
+    for (const [col, l, w, edge] of COATS) { A.tongue(S, x, y, a, len * l, wid * w, t, seed, col, edge); S.disc(x, y, wid * w * .45, wid * w * .45, col, edge); }
   }
   // a feather shaken loose, turning as it sinks
   function feather(g, x, y, a, c) { const S = sheet(); S.line(x - cos(a) * 3, y - sin(a) * 2, x + cos(a) * 3, y + sin(a) * 2, 1, 3, (v) => (v < .3 ? GOLD.m : c)); S.lay(g, BLUE.d); }
@@ -202,10 +210,13 @@
   }
   // own = what a move other than the Brand says about its pose: height, wings, no striking talons
   function hybrid(g, p, s, o, m, now, own = {}) {
-    const A = window.TORIART, u = moment(p, m), h = own.h ?? height(p, m), t = now / 1000;
-    const bare = ['unarmed', 'knuckles'].includes(s.weapon), look = { ...s, weapon: 'unarmed', stow: bare ? s.stow : s.weapon };
+    const A = window.TORIART, u = own.u ?? moment(p, m), h = own.h ?? height(p, m), t = now / 1000;
+    const bare = ['unarmed', 'knuckles'].includes(s.weapon), look = { ...s, weapon: 'unarmed', stow: bare || own.hold ? s.stow : s.weapon };
     const change = u < 1 ? clamp((u - .08) / .42, 0, 1) : u < 2.5 ? 1 : clamp((3 - u) * 2, 0, 1); // how far the arms and legs have turned
-    const meet = {}, R = window.PX.paint(look, { ...o, meet, pull: change > .42 ? { R: 1, L: 1 } : null });
+    const meet = {}, pull = change > .42 ? { R: 1, L: 1 } : null;
+    // a weapon is painted first, on its own: what is in the hands is lifted off and carried by the wings
+    let grip = null; if (own.hold && !bare) { window.PX.paint(s, { ...o, meet: {}, pull: { R: 1, L: 1 } }); const L = window.CHUNK && window.CHUNK.last; if (L) grip = { r: L.r, l: L.l, cells: L.held }; }
+    const R = window.PX.paint(look, { ...o, meet, pull });
     if (!SHEET) { SHEET = document.createElement('canvas'); SHEET.width = 160; SHEET.height = 140; }
     const c = SHEET.getContext('2d'); c.clearRect(0, 0, 160, 140); c.imageSmoothingEnabled = false; window.PX.place(c, R, { x: 56, y: 40 });
     const x0 = round(p.x / 2) * 2, y0 = round((p.y - h) / 2) * 2, f = R.flip ? -1 : 1, side = o.dir === 1 || o.dir === 3, back = o.dir === 2;
@@ -218,17 +229,20 @@
     const up = own.up ?? (u < .68 ? -.5 + 1.55 * ease(u / .68) : u < 1 ? 1.05 - 1.6 * ease((u - .68) / .32) : u < 1.3 ? -.55 + 1.6 * ease((u - 1) / .3) : u < 2 ? .75 : u < 2.25 ? .75 - 1.2 * ease((u - 2) / .25) : -.45 + .25 * sin(u * 6));
     const k = 1.4 * (.35 + .65 * ease(change)) * (own.size ?? 1), open = .25 + .75 * ease(change);
     const arms = side ? [{ sh: meet.L, dir: f, far: 1, up: min(.95, up + .5) }, { sh: meet.R, dir: -f, far: 0, up: min(.7, up + .25) }] : [meet.L, meet.R].map((sh) => ({ sh, dir: (sh[0] - 12) >= 0 ? 1 : -1, far: 0, up }));
+    // the form seen from the side, in perspective: both wings sweep back behind him, the far one higher and smaller, the near one bigger and lower, over his body.
+    // In a blow they come round to the front
+    const turned = own.fire && side; if (turned) for (const W of arms) { W.dir = own.forward ? f : -f; W.size = W.far ? .7 : .94; W.up = W.far ? up * .65 + .85 : up * .8 - .08; }
     const faint = (draw) => (own.pale ? pale(g, .7, draw) : draw());
-    const wingOf = (W) => faint(() => { const S = A.sheet(), q = at(W.sh); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
+    const wingOf = (W) => (own.fire ? (draw) => draw() : faint)(() => { const S = A.sheet(), q = at(W.sh); if (own.fire) return A.flameWing(g, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k * (W.size || 1), W.far, t, 1.3, .9, W.flex); A.wing(S, q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k, W.far, t * 3, 1.3, .88, 2.0, W.flex); S.lay(g); });
     // a wing that beats like a bird's: the elbow comes after the shoulder and the hand after the elbow, it half folds on the way up and the feathers stream behind
     if (own.flap) for (const W of arms) {
-      const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return side ? x * .8 + (W.far ? .4 : .12) : x; };
+      const to = (lag, part) => { const x = own.flap(lag) + .07 * sin(t * 8 - part * 1.3 + W.dir); return turned ? x * (W.far ? .65 : .8) + (W.far ? .85 : -.08) : side ? x * .8 + (W.far ? .4 : .12) : x; };
       const vel = own.flap(0) - own.flap(.016);
       W.up = to(0, 0); W.flex = { elbow: to(.024, 1), hand: to(.05, 2), drag: clamp(vel * 1.1, -.55, .55), open: 1 - clamp(vel * .9, 0, .38) };
     }
     const winged = change > .42;
     // the shoulder of the shirt goes on over the root of the wing: that is where the arm leaves the body
-    const sleeve = (W) => { const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null); };
+    const sleeve = (W) => { if (own.hold) return; const q = at(W.sh), r = meet.sleeve || { m: '#3a5a9a', d: '#283c6a' }, S = A.sheet(); S.band([[q[0] - W.dir * 2, q[1]], [q[0] + W.dir * 4 * cos(W.up), q[1] - 4 * sin(W.up)]], [6, 5], r.m, r.d); S.lay(g, null, null, null, true); };
     // the legs
     const struck = !own.calm && u >= 1.93 && u < 2.55, a = p.face, legs = () => {
       const S = A.sheet();
@@ -240,14 +254,14 @@
         if (hits) { ax = kx + cos(a) * reach + (side ? 0 : e * 7); ay = y0 + sin(a) * reach * .5 + (side ? e * 2 : 0) - 1; toe = atan2(sin(a) * .7 + .35, cos(a) + (side ? 0 : e * .5)); wide = .9; size = 1.3; }
         else if (air) { ax = kx - (side ? 5 * f : -e * 4); ay = ky + 17; toe = side ? (f > 0 ? .7 : PI - .7) : PI / 2 - e * .35; wide = .8; size = 1.1; }
         else { ax = kx + (side ? f * 2 : e * 3); ay = y0 - 2; toe = side ? (f > 0 ? .08 : PI - .08) : PI / 2 - e * .6; }
-        A.leg(S, kx, ky, ax, ay, toe, wide, size, far);
+        if (own.fire) burning(g, [[kx, ky - 6], [kx, ky], [ax, ay]], toe, wide, size); else A.leg(S, kx, ky, ax, ay, toe, wide, size, far);
       }
       S.lay(g);
     };
     // fire pouring off the change
-    if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
+    if (u < 1) faint(() => { const S = A.sheet(); for (let i = 0; i < 18; i++) { const q = (u * 2.6 + rnd(i + 30)) % 1, b = rnd(i) * PI * 2, d = 30 + 40 * (1 - q), px = x0 + cos(b) * d, py = y0 - 20 + sin(b) * d * .6; if (own.fire) A.tongue(S, px, py, -PI / 2 + .4 * cos(b), 8 + 10 * q, 4 + 3 * q, t, i, q > .6 ? A.FIRE[2] : A.FIRE[1]); else A.feather(S, px, py, b, 4 + 5 * q, 2.5 + q, [q > .6 ? A.C.light : A.C.cyan, A.C.white, 0]); } S.lay(g, null); });
     // the wings behind the body and the sleeves over their roots; seen from behind it is the other way round
-    if (!back && winged) for (const W of arms) wingOf(W);
+    if (!back && winged) for (const W of arms) if (!(own.hold && side && !W.far)) wingOf(W);
     // the combo's own legs: the pirate's own, hip to shoe, with a knee that bends, and only a coat of blue fire and small talons over them
     const jointed = () => {
       const len = 61 - hipY, L1 = len * .53, L2 = len * .55, k = len / 21, hx = x0, hy = y0 + hipY - 61 - 1 - tall;
@@ -266,7 +280,20 @@
         if (sweep > 9) pale(g, .5, () => { const S = A.sheet(); S.band([was[0], was[1], E], [1, 3, 6], A.C.cyan, A.C.blue); S.band([was[0], was[1], E], [1, 1, 2], A.C.white); S.lay(g, null); });
         const S = A.sheet();
         S.band([H, K, E], [6, 5.2, 4.6], cloth[far ? 1 : 0], cloth[1]);
-        S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g);
+        S.band([E, T], [5, 3.6], shoe[far ? 1 : 0], shoe[1]); S.lay(g, A.C.ink, null, null, true);
+        // in the form coat and talons are fire too: tongues that climb the leg, and three hooks of blue-white flame at the toe
+        if (own.fire) {
+          {
+            const G = A.sheet();
+            for (const [col, len, wid] of [[A.FIRE[1], 1.15, 1], [A.FIRE[2], .8, .66], [A.GLOW[0], .55, .42], [A.GLOW[1], .34, .24]]) {
+              G.band([[(H[0] + K[0]) / 2, (H[1] + K[1]) / 2], K, E], [5 * wid, 6 * wid, 6 * wid], col);
+              for (let i = 0; i < 6; i++) { const v = i / 5, x = v < .4 ? H[0] + (K[0] - H[0]) * (.4 + v * 1.5) : K[0] + (E[0] - K[0]) * (v - .4) / .6, y = v < .4 ? H[1] + (K[1] - H[1]) * (.4 + v * 1.5) : K[1] + (E[1] - K[1]) * (v - .4) / .6; A.tongue(G, x + (i % 2 ? 2 : -2), y + 1, -PI / 2 + (i % 2 ? .45 : -.45) - .3 * out, (7 + 4 * v) * len, 4.4 * wid, t * 1.2, i + e * 5, col); }
+              for (const n of [-1, 0, 1]) { const b = toe + n * .55; A.tongue(G, E[0], E[1], b, 9 * len, 3.6 * wid, t, n + e * 3 + 9, col); }
+            }
+            G.lay(g, A.FIRE[0]);
+          }
+          continue;
+        }
         // the coat: thin enough to see the leg through, with tongues of fire trailing from the shin
         pale(g, .5, () => {
           const G = A.sheet();
@@ -282,8 +309,43 @@
     if (legsBird && own.legs) { paste(40 + hipY + 1); jointed(); } else if (legsBird) { paste(40 + kneeY - 1); legs(); } else paste(140);
     if (!back) for (const W of arms) { if (winged && !(side && W.far)) sleeve(W); }
     else if (winged) for (const W of arms) { wingOf(W); sleeve(W); }
+    // in the form the wings ARE the arms, from the shoulder: the near one lies over the body
+    if (own.hold && winged) {
+      if (side && !back) for (const W of arms) if (!W.far) wingOf(W);
+      const J = arms.map((W) => { const q = at(W.sh); return { W, q, ...A.joints(q[0], q[1], W.dir, W.up, W.flex ? open * W.flex.open : open, k * (W.size || 1), 1.3, W.flex) }; });
+      // no arm is left to see: feathers start right at the shoulder and lie over the root of each wing
+      for (const { W, q, elbow, wrist } of J) {
+        if (side && W.far && !back) continue;
+        {
+          const F = A.sheet();
+          for (const [col, len, wid] of [[A.FIRE[1], 1.1, 1.15], [A.FIRE[2], .78, .8], [A.GLOW[0], .55, .55], [A.GLOW[1], .34, .34]]) {
+            F.band([q, elbow, wrist], [9 * wid, 7 * wid, 2.6 * wid], col);
+            for (let i = 0; i < 7; i++) { const v = i / 6, a = v < .5 ? q : elbow, b = v < .5 ? elbow : wrist, w = v < .5 ? v * 2 : v * 2 - 1, x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w; A.tongue(F, x, y, PI / 2 - W.dir * (.3 + .6 * v), (9 + 6 * sin(v * PI)) * len, 5.4 * wid, t, i + W.dir * 7, col); if (i % 2) A.tongue(F, x, y - 2, -PI / 2 - W.dir * .7, 9 * len, 4 * wid, t * 1.3, i, col); }
+          }
+          F.lay(g, A.FIRE[0]);
+        }
+      }
+      // his face stays clear of his own fire
+      if (meet.top) paste(40 + 2 * meet.top + 1);
+      if (grip) {
+        // each thing goes with the hand it was in: seen from the side, the hand that leads goes to the wing that reaches forward
+        // seen from the side the right hand goes to the near wing
+        const wingFor = (hand) => (side ? J.find((j) => !j.W.far === (hand === 'r')) : J.find((j) => j.W.dir === (((grip[hand][0] - 24) * f) >= 0 ? 1 : -1))) || J[0];
+        const cells = grip.cells, at2 = new Map(cells.map((v, i) => [v[0] + ',' + v[1], i])), done = new Set();
+        for (let i = 0; i < cells.length; i++) {
+          if (done.has(i)) continue; const part = [i]; done.add(i);
+          for (let n = 0; n < part.length; n++) { const [cx, cy] = cells[part[n]]; for (let dx = -2; dx <= 2; dx += 2) for (let dy = -2; dy <= 2; dy += 2) { const j = at2.get((cx + dx) + ',' + (cy + dy)); if (j !== undefined && !done.has(j)) { done.add(j); part.push(j); } } }
+          let hand = null, near = 9; for (const h2 of ['r', 'l']) if (grip[h2]) for (const j of part) { const d = hypot(cells[j][0] + 1 - grip[h2][0], cells[j][1] - grip[h2][1]); if (d < near) { near = d; hand = h2; } }
+          let dx = 0, dy = 0; if (hand) { const w = wingFor(hand).wrist; dx = round((w[0] - (x0 + (grip[hand][0] - 24) * f)) / 2) * 2; dy = round((w[1] - (y0 + grip[hand][1] - 61 - tall)) / 2) * 2; }
+          // with a black line round it, so that it stands out from the pale wing
+          const at3 = (j) => [x0 + (f > 0 ? cells[j][0] - 24 : 22 - cells[j][0]) + dx, y0 + cells[j][1] - 61 - tall + dy - 1];
+          g.fillStyle = '#08060a'; for (const j of part) { const [px, py] = at3(j); g.fillRect(px - 2, py, 6, 2); g.fillRect(px, py - 2, 2, 6); }
+          for (const j of part) { const [px, py] = at3(j); g.fillStyle = cells[j][2]; g.fillRect(px, py, 2, 2); }
+        }
+      }
+    }
     // the last of the wings coming off him as they close
-    if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) + 22 * q * q; if (rnd(i + 9) > q - .25) A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
+    if (u > 2.5 && !winged) faint(() => { const S = A.sheet(); for (let i = 0; i < 12; i++) { const e = i % 2 ? 1 : -1, q = clamp((u - 2.5) * 2, 0, 1), px = x0 + e * (10 + 30 * rnd(i) * (.5 + q)), py = y0 - 44 + 26 * rnd(i + 5) - (own.fire ? 16 * q : -22 * q * q); if (rnd(i + 9) > q - .25) if (own.fire) A.tongue(S, px, py, -PI / 2, 11 * (1 - q * .6), 6 * (1 - q * .5), t, i, A.FIRE[1]); else A.feather(S, px, py, PI / 2 - e * (.9 - q * .5), 8, 3.5, [A.C.cyan, A.C.light, 0]); } S.lay(g, null); });
   }
   // the whole bird in the dive
   const whole = (p, m) => { const u = (p.t - m.wu) / m.act; return p.t >= m.wu && u >= BRAND.turn && u < BRAND.back; };
@@ -294,6 +356,8 @@
     // the light it leaves behind it
     for (let i = B.ghosts.length - 1; i >= 0; i--) { const q = B.ghosts[i], age = (now - q.t) / 200; if (age >= 1) { B.ghosts.splice(i, 1); continue; } const was = g.globalAlpha; g.globalAlpha = was * .34 * (1 - age); A.phoenix(q.x, q.y, dir, q.flap, q.t / 1000, q.k).lay(g, null, age < .5 ? A.C.cyan : A.C.blue); g.globalAlpha = was; }
     const last = B.ghosts[B.ghosts.length - 1]; if (!last || now - last.t > 55) B.ghosts.push({ x, y, flap, k, t: now });
+    // the fire streaming off its back and wings
+    coats(g, (F, col, len, wid) => { for (let i = 0; i < 13; i++) { const v = i / 12 * 2 - 1, back = 8 + 22 * abs(v), px = x - cos(dir) * back * k - sin(dir) * v * 74 * k, py = y - sin(dir) * back * k + cos(dir) * v * 74 * k; A.tongue(F, px, py, dir + PI + v * .35, (62 - 20 * abs(v)) * len * k, 19 * wid * k, t, i, col); } });
     A.phoenix(x, y, dir, flap, t, k).lay(g);
     const S = A.sheet(); for (let i = 0; i < 22; i++) { const q = (t * 3 + rnd(i)) % 1, back = 30 + 130 * q, sw = (rnd(i + 7) - .5) * 90 * (.4 + q), px = x - cos(dir) * back - sin(dir) * sw, py = y - sin(dir) * back + cos(dir) * sw; A.feather(S, px, py, dir + PI, 4 + 9 * (1 - q), 3 + 2 * (1 - q), [i % 3 ? A.C.cyan : A.C.gold, A.C.light, 0]); } S.lay(g, A.C.deep);
   }
@@ -328,10 +392,10 @@
     if (q.n === 3) { swipe(g, x + cos(a) * 3, y - 21, 54, a - 1.9 * face, a + 1.4 * face, k, 17); swipe(g, x + cos(a) * 3, y - 17, 40, a - 1.6 * face, a + 1.2 * face, k + .1, 8); }
     if (q.n === 4) {
       const X = x + cos(a) * 30, Y = y + sin(a) * 22, S = sheet(), r = 10 + 40 * ease(k);
-      if (k < .85) for (let i = 0; i < 44; i++) { const b = i / 44 * PI * 2; if (rnd(i) < (k - .4) * 2) continue; S.dot(X + cos(b) * r, Y + sin(b) * r * .5, k < .3 ? 6 : 4, k < .18 ? BLUE.w : i % 2 ? BLUE.a : BLUE.b); }
-      // tongues of fire that stand up round the blow, each one bending its own way and shrinking
-      if (k < .65) for (let i = 0; i < 11; i++) { const b = i / 11 * PI * 2 + .2, d = r * .6, x0 = X + cos(b) * d, y0 = Y + sin(b) * d * .5, h = max(3, (26 - 36 * abs(k - .22)) * (.45 + .8 * rnd(i))), w = sin(k * 26 + i * 2.1) * 5, mx = x0 + cos(b) * h * .2 + w, my = y0 - h * .55; S.line(x0, y0, mx, my, 9, 5, (v) => (v < .5 ? BLUE.a : BLUE.b)); S.line(mx, my, mx - w * 1.4 + cos(b) * 3, my - h * .5, 5, 1, (v) => (v < .5 ? BLUE.b : BLUE.c)); }
-      S.lay(g, BLUE.d);
+      // a ring of flames that stands up round the blow and runs outward, each flickering its own way
+      const F = window.TORIART.sheet();
+      if (k < .85) for (let i = 0; i < 13; i++) { const b = i / 13 * PI * 2 + .2, x0 = X + cos(b) * r, y0 = Y + sin(b) * r * .5, h = (34 - 24 * abs(k - .25)) * (.55 + .7 * rnd(i)) * (1 - k * .7); flame(F, x0, y0, -PI / 2 + cos(b) * .5, max(5, h), 13 * (1 - k * .6), now / 1000, i); }
+      F.lay(g, null);
       if (k < .2) { const F = sheet(); F.dot(X, Y - 4, 22 - k * 60, BLUE.w); F.lay(g, BLUE.a); }
     }
   }
@@ -345,9 +409,8 @@
   function crescent(g, q, now) {
     const d = (now - q.t0) / 1000 * CRESCENT.speed + 14; const x = q.x + cos(q.a) * min(d, CRESCENT.reach), y = q.y - 18 + sin(q.a) * min(d, CRESCENT.reach);
     const k = clamp((d - CRESCENT.reach) / 50, 0, .99);
-    // one great arc of fire, two thin echoes of it behind, and sparks torn off its tips
+    // one great arc of fire, two thin echoes of it behind
     for (const [back, r, wide, age] of [[34, 17, 4, .62], [20, 23, 7, .5], [0, 31, 17, .34]]) swipe(g, x - cos(q.a) * (back + 26), y - sin(q.a) * (back + 26), r, q.a - 1.2, q.a + 1.2, age + k * .6, wide, 1);
-    const S = sheet(), step = floor(now / 100); for (let i = 0; i < 10; i++) { const e = i % 2 ? 1 : -1, far = 8 + 30 * rnd(i + step), side = e * (22 + 8 * rnd(i * 3 + step)); S.dot(x - cos(q.a) * far - sin(q.a) * side, y - sin(q.a) * far + cos(q.a) * side, i % 3 ? 2 : 5, i % 2 ? BLUE.a : BLUE.w); } if (k < .6) S.lay(g, BLUE.d);
   }
 
   // X, Phoenix Pyreapple: he hangs in the air, spins with both wings out and throws blue fire high; it comes down all round him.
@@ -355,13 +418,8 @@
   const PYRE = { reach: 120, rise: 30, drops: 90, spin: .11, friends: 120 };
   const PYRES = new Map(), DROPS = [], SPLASH = [], WAVES = [], MEND = [];
   // all of this move is pale fire that can be seen through: the same drawings in lighter blues, thinned
-  const PALE = { ink: '#3f9fd4', deep: '#62bce6', blue: '#86d4f4', cyan: '#ade8ff', light: '#d8f8ff', white: '#ffffff', gold: '#fff0ac', goldL: '#fffbe2', goldD: '#ecd07a' };
-  const PALE_BLUE = { w: '#ffffff', a: '#d8f8ff', b: '#ade8ff', c: '#86d4f4', d: '#62bce6' };
-  function pale(g, alpha, draw) {
-    const C = window.TORIART.C, was = { ...C }, blue = { ...BLUE }, a = g.globalAlpha;
-    Object.assign(C, PALE); Object.assign(BLUE, PALE_BLUE); g.globalAlpha = a * alpha;
-    try { draw(); } finally { Object.assign(C, was); Object.assign(BLUE, blue); g.globalAlpha = a; }
-  }
+  // solid, like the form (Nick): the number only fades a thing as it dies away
+  function pale(g, alpha, draw) { const was = g.globalAlpha; g.globalAlpha = was * min(1, alpha / .6); try { draw(); } finally { g.globalAlpha = was; } }
   const hover = (p, m, now) => (p.t < m.wu ? PYRE.rise * ease((p.t / m.wu - .45) / .55) : p.t < m.wu + m.act ? PYRE.rise + 4 * sin(now / 90) : PYRE.rise * (1 - clamp((p.t - m.wu - m.act) / m.rec, 0, 1) ** 2));
   function pyreBody(g, p, s, o, m, now, W) {
     let B = PYRES.get(p); if (!B || B.m !== m) PYRES.set(p, B = { m, n: 0, fired: 0 });
@@ -379,24 +437,17 @@
       const i = B.n, b = i * 2.399, d = 22 + (PYRE.reach - 16) * Math.sqrt(rnd(i + 3));
       DROPS.push({ x0: p.x + cos(b) * 26, y0: p.y - 34 - h, x: p.x + cos(b) * d, y: p.y + sin(b) * d * .62, t0: now, dur: 560 + 220 * rnd(i), high: 62 + 56 * rnd(i + 9), i });
     }
-    hybrid(g, p, s, { ...o, dir }, m, now, { h, up, calm: true, pale: true });
-  }
-  // a pear of blue fire, its tail behind it
-  function pear(S, A, x, y, a, k) {
-    const c = cos(a), n = sin(a);
-    S.band([[x - c * 20 * k, y - n * 20 * k], [x - c * 9 * k, y - n * 9 * k], [x, y]], [1, 5 * k, 9 * k], A.C.blue, A.C.deep);
-    S.disc(x, y, 6.5 * k, 6.5 * k, A.C.cyan, A.C.deep); S.disc(x + c * k, y + n * k, 3.6 * k, 3.6 * k, A.C.light); S.disc(x + c * 2 * k, y + n * 2 * k, 1.6 * k, 1.6 * k, A.C.white);
+    hybrid(g, p, s, { ...o, dir }, m, now, { h, up, calm: true, fire: true, hold: true });
   }
   function drop(g, q, now) {
     const A = window.TORIART, k = (now - q.t0) / q.dur; if (k >= 1) { SPLASH.push({ x: q.x, y: q.y, t0: now, i: q.i }); return true; }
     const at = (v) => [q.x0 + (q.x - q.x0) * v, q.y0 + (q.y - q.y0) * v - sin(v * PI) * q.high];
     const [x, y] = at(k), [px, py] = at(max(0, k - .05)), S = A.sheet();
-    pear(S, A, x, y, atan2(y - py, x - px), q.i % 4 ? .85 : 1.15); S.lay(g);
+    const size = q.i % 4 ? .85 : 1.15; flame(S, x, y, atan2(y - py, x - px) + PI, 30 * size, 13 * size, now / 1000, q.i); S.lay(g, null);
   }
   function splash(g, q, now) {
     const A = window.TORIART, k = (now - q.t0) / 340; if (k >= 1) return; const S = A.sheet(), h = 24 * sin(min(1, k * 1.4) * PI);
-    for (const [dx, tall, w] of [[-7, .55, 7], [0, 1, 10], [7, .65, 7]]) { const sway = sin(k * 9 + dx) * 3; S.band([[q.x + dx * (1 + k), q.y], [q.x + dx * (1 + k) + sway, q.y - h * tall * .55], [q.x + dx * (1 + k) - sway, q.y - h * tall - 1]], [w * (1 - k * .6), w * .6 * (1 - k * .6), 1], dx ? A.C.blue : A.C.cyan, A.C.deep); }
-    S.band([[q.x, q.y], [q.x, q.y - h * .6]], [5 * (1 - k), 1], A.C.light);
+    for (const [dx, tall, w] of [[-7, .55, 9], [7, .65, 9], [0, 1, 12]]) flame(S, q.x + dx * (1 + k), q.y, -PI / 2 + dx * .03, 6 + h * tall, w * (1 - k * .6), now / 1000, q.i + dx);
     for (let i = 0; i < 6; i++) { const b = rnd(q.i * 6 + i) * PI * 2, d = 6 + 22 * k; S.disc(q.x + cos(b) * d, q.y + sin(b) * d * .5 - sin(k * PI) * 10, 2.4 * (1 - k) + .6, 2.4 * (1 - k) + .6, i % 3 ? A.C.light : A.C.gold); }
     S.lay(g, null);
   }
@@ -422,19 +473,6 @@
     const beat = t % 1; if (beat < .6) { const r = R * (.3 + 1.2 * beat / .6); for (let i = 0; i < 56; i++) { const b = i / 56 * PI * 2; if (rnd(i + floor(t)) < beat * 1.3 - .2) continue; S.disc(X + cos(b) * r, Y + sin(b) * r * .46, 2.4 * (1 - beat) + .8, 1.8 * (1 - beat) + .6, A.C.light); } }
     S.lay(g, null); g.globalAlpha = was;
   }
-  function auraBack(g, M, now) {
-    const { t, q, in: a, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, was = g.globalAlpha, X = q.x, Y = q.y, H = 66 * a;
-    // a soft shaft of light, then tongues of fire licking up all round him
-    for (const [w, h, alpha] of [[26, 1.5, .07], [18, 1.2, .09], [11, .95, .12]]) { g.globalAlpha = was * alpha * (1 - out) * (.85 + .15 * sin(t * 9)); g.fillStyle = '#8ff0ff'; g.beginPath(); g.moveTo(X - w, Y); g.quadraticCurveTo(X - w * 1.25, Y - H * h * .6, X, Y - H * h); g.quadraticCurveTo(X + w * 1.25, Y - H * h * .6, X + w, Y); g.closePath(); g.fill(); }
-    g.globalAlpha = was * .34 * (1 - out);
-    const S = A.sheet();
-    for (let i = 0; i < 13; i++) {
-      const v = i / 12 * 2 - 1, x = X + v * 19, base = Y - 2 + (1 - abs(v)) * 2, h = H * (1 - v * v * .62) * (.72 + .28 * sin(t * 11 + i * 2.3)), sway = sin(t * 8 + i * 1.7) * 4 + v * 5;
-      S.band([[x, base], [x + sway * .7, base - h * .5], [x + sway * .2, base - h]], [9, 6, 1], abs(v) > .55 ? A.C.blue : A.C.cyan, abs(v) > .55 ? A.C.deep : A.C.blue);
-      S.band([[x, base], [x + sway * .5, base - h * .42]], [4, 1], A.C.light);
-    }
-    S.lay(g, null); g.globalAlpha = was;
-  }
   function auraFront(g, M, now) {
     const { t, q, out } = auraK(M, now); if (t >= 4) return; const A = window.TORIART, S = A.sheet(), was = g.globalAlpha;
     for (let i = 0; i < 9; i++) { const v = (t * .85 + rnd(i)) % 1, x = q.x + (rnd(i + 5) < .5 ? -1 : 1) * (14 + 20 * rnd(i + 11)) + sin(t * 4 + i) * 3, y = q.y - 4 - 68 * v, k = (1 - v) * 3.4 + 2; if (rnd(i + 40) < out) continue;
@@ -450,7 +488,7 @@
     old(SPLASH, 340); old(WAVES, 1400); old(MEND, 4000);
     for (const q of SPLASH) add(q.y + 4, () => pale(g, .72, () => splash(g, q, now)));
     for (const q of WAVES) add(q.y - 30, () => pale(g, .55, () => wave(g, q, now)));
-    for (const q of MEND) { add(q.q.y - 34, () => pale(g, 1, () => auraFloor(g, q, now))); add(q.q.y - 14, () => pale(g, 1, () => auraBack(g, q, now))); add(q.q.y + 3, () => pale(g, 1, () => auraFront(g, q, now))); }
+    for (const q of MEND) { add(q.q.y - 34, () => pale(g, 1, () => auraFloor(g, q, now))); add(q.q.y - 14, () => { if (now - q.t0 < 3700) mending(g, q.q, now); }); add(q.q.y + 3, () => pale(g, 1, () => auraFront(g, q, now))); }
   }
   const pyreClear = () => { PYRES.clear(); for (const L of [DROPS, SPLASH, WAVES, MEND]) L.length = 0; };
   // the moment it goes off: enemies round him are thrown back (its owner's machine says who), and everybody hears it
@@ -530,9 +568,9 @@
     pale(g, (q.kind === 'kick' ? .7 : .85) * (1 - clamp((k - .5) / .5, 0, 1)), () => {
       const S = A.sheet(), X = q.x, Y = q.y, c = cos(q.a), sn = sin(q.a);
       // a great curved stroke of feathers: from = where it starts, turn = how far round, r = how wide
-      const sweep = (from, turn, r, w, flat) => { const n = 18, lead = ease(k * 2.4); for (let i = 0; i < n; i++) { const f = i / n; if (f > lead) break; const b = from + turn * f, x = X + cos(b) * r, y = Y + sin(b) * r * flat; A.feather(S, x, y, atan2(cos(b) * flat, -sin(b)) * 1 + (turn < 0 ? PI : 0), w * 2.2 * (.35 + f), w * (.3 + .7 * f), [f > .75 ? A.C.white : f > .4 ? A.C.light : A.C.cyan, A.C.white, 0]); } };
+      const sweep = (from, turn, r, w, flat) => swipe(g, X, Y, r, from, from + turn, k, w * 1.25, flat);
       // the three claws of a talon
-      const claws = (dx, dy, a, len) => { for (const o of [-9, 0, 9]) { const nx = -sin(a) * o, ny = cos(a) * o, l = len * (o ? .8 : 1), h = ease(k * 3), x0 = X + dx + nx - cos(a) * l / 2, y0 = Y + dy + ny - sin(a) * l / 2; S.band([[x0, y0], [x0 + cos(a) * l * h * .6, y0 + sin(a) * l * h * .6], [x0 + cos(a) * l * h, y0 + sin(a) * l * h]], [1, 7 * (1 - k * .5), 1], A.C.light, A.C.cyan); } };
+      const claws = (dx, dy, a, len) => { for (const o of [-10, 0, 10]) { const nx = -sin(a) * o, ny = cos(a) * o, l = len * (o ? .8 : 1) * ease(k * 3), x0 = X + dx + nx - cos(a) * len / 2, y0 = Y + dy + ny - sin(a) * len / 2; flame(S, x0 + cos(a) * l, y0 + sin(a) * l, a + PI, max(4, l), 11 * (1 - k * .6), now / 1000, o + q.n); } };
       const pop = (r) => { for (let i = 0; i < 9; i++) { const b = i / 9 * PI * 2 + q.n, d = r * (.35 + ease(k * 1.8)); S.band([[X + cos(b) * d * .4, Y + sin(b) * d * .4], [X + cos(b) * d, Y + sin(b) * d]], [6 * (1 - k), 1], i % 3 ? A.C.white : A.C.gold); } };
       const dirA = atan2(sn, c || .01);
       if (q.kind === 'kick') { const e = q.n % 2 ? 1 : -1; sweep(dirA - e * 1.3, e * 2.4, 28, 7, .85); claws(8 + e * 4, (q.n % 3 - 1) * 8, dirA + e * .9, 40); pop(17); }
@@ -548,7 +586,7 @@
     const A = window.TORIART, k = (now - q.t0) / 900; if (k >= 1) return;
     pale(g, .6 * (1 - clamp((k - .55) / .45, 0, 1)), () => {
       const S = A.sheet(), H = 190 * ease(k * 3), W = 36 * (1 - k * .5);
-      for (let i = 0; i < 9; i++) { const e = i / 8 * 2 - 1, x = q.x + e * W, h = H * (1 - e * e * .55) * (.75 + .25 * sin(now / 45 + i * 2)), sway = sin(now / 60 + i * 1.7) * 7; S.band([[x, q.y], [x + sway, q.y - h * .5], [x + sway * .3 + e * 12 * k, q.y - h]], [18 * (1 - k * .4), 12 * (1 - k * .4), 1], abs(e) > .6 ? A.C.blue : A.C.cyan); S.band([[x, q.y], [x + sway * .6, q.y - h * .4]], [7 * (1 - k), 1], A.C.white); }
+      for (const i of [0, 8, 1, 7, 2, 6, 3, 5, 4]) { const e = i / 8 * 2 - 1, x = q.x + e * W, h = H * (1 - e * e * .55) * (.75 + .25 * sin(now / 45 + i * 2)); flame(S, x, q.y, -PI / 2 + e * .12, max(6, h), 24 - 9 * abs(e), now / 1000, i); }
       for (let i = 0; i < 26; i++) { const b = rnd(i) * PI * 2, d = 20 + 150 * k * (.5 + rnd(i + 3) * .5), x = q.x + cos(b) * d, y = q.y + sin(b) * d * .55 - 60 * sin(k * PI) * rnd(i + 9); A.feather(S, x, y, b, 14 * (1 - k) + 4, 6 * (1 - k) + 2, [i % 3 ? A.C.light : A.C.gold, A.C.white, 0]); }
       S.lay(g, A.C.deep);
     });
@@ -592,7 +630,7 @@
     B.seen = now;
     const v = gv(p, m), loose = (...a) => { const n = DRIFT.length; shed(...a); for (let i = n; i < DRIFT.length; i++) DRIFT[i].pale = 1; };
     const legsAt = (e, back) => foot(e, max(0, v - back * .013));
-    if (v < 0) { const u = p.t / m.wu, rise0 = (x) => -.6 + 1.7 * ease(x); hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: rise0(u), flap: (lag) => rise0(u - lag * 4.6), calm: true, pale: true, legs: (e) => foot(e, 0) }); return; }
+    if (v < 0) { const u = p.t / m.wu, rise0 = (x) => -.6 + 1.7 * ease(x); hybrid(g, p, s, o, m, now, { h: -4 * sin(clamp(u * 1.6, 0, 1) * PI), up: rise0(u), flap: (lag) => rise0(u - lag * 4.6), calm: true, fire: true, hold: true, legs: (e) => foot(e, 0) }); return; }
     // each blow leaves its mark where it falls, on every machine
     while (B.n < RUSH.beats.length && v >= RUSH.beats[B.n].v) {
       const q = RUSH.beats[B.n++], x = p.x + cos(p.face) * RUSH.stand, y = p.y + sin(p.face) * RUSH.stand * .75;
@@ -606,7 +644,7 @@
     const flip = v > .18 && v < .23 ? [0, 1, 2, 3][floor((v - .18) / .0125) % 4] : o.dir;
     const c = B.off || (B.off = canvas()), c2 = c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
     c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy);
-    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: beat(v), flap: (lag) => beat(v - lag), calm: true, size: .85, pale: true, legs: legsAt });
+    hybrid(c2, p, s, { ...o, dir: flip }, m, now, { h, up: beat(v), flap: (lag) => beat(v - lag), calm: true, size: .85, fire: true, hold: true, legs: legsAt });
     const q = { x: p.x, y: p.y, h, turn, sx: 1 + fast + flat, sy: 1 - fast * .5 - flat, ox, oy, t: now };
     // where he was a moment ago he can still be seen, fainter the longer ago
     while (B.ghosts.length && now - B.ghosts[0].t > 190) SPARE.push(B.ghosts.shift().c);
@@ -638,21 +676,193 @@
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     const me = p === W.player, on = p.fruit === 'tori' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toriz') { // an ability works whatever is in the hand
-      flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now); return true; }
+      flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now, { fire: true, hold: true }); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toric') { galeBody(ctx, p, s, o, m, now, W); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
-    if (!on || p.state !== 'attack' || !m) return false;
+    // the hybrid form: his own picture for as long as it lasts, and a moment more while the wings close
+    const up = p.fruit === 'tori' && (me ? risen(p) : !!(p.fk && p.fk[0])); let F = FORMS.get(p);
+    if (up && (!F || F.off)) FORMS.set(p, F = { born: now, last: now, x: p.x, y: p.y, go: 0, ph: 0, ghosts: [] });
+    if (F && !up && !F.off) F.off = now;
+    if (F && (p.state === 'dead' || (F.off && now - F.off >= 300))) { FORMS.delete(p); F = null; }
+    const hand = bare(p.wb.kind) && (me ? p.claw !== 0 : !!p.claws), flying = () => { if (!F) return false; formBody(ctx, p, s, o, m, now, F, hand, clip); return true; };
+    if (!on || p.state !== 'attack' || !m) return flying();
     const own = /^cast:torim(\d)/.exec(clip || '');
-    if (own) ACT.set(p, { m, n: +own[1], a: p.face, seen: now });
-    else if (!/^light\d/.test(clip || '') || !(me ? m.tr4 : m.c > 0 && m.c % 4 === 0)) return false;
-    if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return false;
-    const id = SEEN.get(p); if (id && id.m === m && p.t >= id.t) { id.t = p.t; return false; }
+    if (own) { if (!F) ACT.set(p, { m, n: +own[1], a: p.face, seen: now }); }
+    else if (!/^light\d/.test(clip || '') || !(me ? m.tr4 : m.c > 0 && m.c % 4 === 0)) return flying();
+    if (p.t < m.wu || p.t > m.wu + m.act + m.rec * .5) return flying();
+    const id = SEEN.get(p); if (id && id.m === m && p.t >= id.t) { id.t = p.t; return flying(); }
     SEEN.set(p, { m, t: p.t });
     const seed = floor(now) % 97;
+    if (F && own) return flying();
     if (own) { const n = +own[1]; BURSTS.push({ x: p.x, y: p.y, a: p.face, n, t0: now }); shed(p.x + cos(p.face) * 26, p.y - (n === 4 ? 8 : 20) + sin(p.face) * 18, n >= 3 ? 5 : 2, seed, now, p.y + 2); }
-    else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
-    return false;
+    else { FLY.push({ x: p.x, y: p.y, a: p.face, t0: now, fire: !!F }); shed(p.x + cos(p.face) * 20, p.y - 20, 4, seed, now, p.y + 2); }
+    return flying();
   }
+  // ================= G, the hybrid form =================
+  // wings and a coat of blue fire for a while: he hovers, crosses water, is quicker, and the wings strike farther
+  const HY = { dur: 15, cd: 45, speed: 1.15, reach: 1.35, over: 3 }; // over = how long past its time the form lasts above water before it carries him back
+  const water = (x, y, W) => { const P = W.place(), L = window.PLACES; return !!P && L.cell(P, x, y) >= 0 && x > L.TS && y > L.TS && x < (P.w - 1) * L.TS && y < (P.h - 1) * L.TS && !!L.tile(P, x, y).water; };
+  const risen = (p) => p.hyT > 0;
+  function burstAt(p) { STRIKES.flash.push({ x: p.x, y: p.y - 28, t0: performance.now(), pale: 1, fire: 1 }); }
+  function fold(p, W) { p.hyT = 0; p.hyCd = HY.cd; burstAt(p); W.noise(.35, .07, 900); W.tone(520, .3, 'triangle', .05, -260); }
+  function gear(p, W) {
+    if (risen(p)) { if (water(p.x, p.y, W)) W.floater(p.x, p.y - 60, 'Not over water', '#aaa'); else fold(p, W); return true; }
+    if (p.hyCd > 0) { W.floater(p.x, p.y - 54, `Hybrid Form: ${Math.ceil(p.hyCd)}s`, '#aaa'); return true; }
+    if (p.state !== 'move' || p.z > 1) return true;
+    p.hyT = HY.dur; p.hyOver = 0; p.hyLand = [p.x, p.y]; burstAt(p); W.cry('Hybrid Form!');
+    W.tone(200, .5, 'triangle', .08, 500); W.noise(.55, .12, 1100); W.shake(4);
+    return true;
+  }
+  function form(p, dt, W) {
+    if (p.hyCd > 0) p.hyCd = max(0, p.hyCd - dt);
+    if (!risen(p)) return;
+    if (p.fruit !== 'tori') { p.hyT = 0; return; }
+    p.hyT = max(.001, p.hyT - dt);
+    const wet = water(p.x, p.y, W); if (!wet) { p.hyLand = [p.x, p.y]; p.hyOver = 0; }
+    if (p.hyT > .001 || p.state !== 'move') return;
+    // the time is up: on dry ground he folds his wings; over water they hold a moment longer, then bring him back
+    if (!wet) return fold(p, W);
+    p.hyOver += dt; if (p.hyOver > HY.over) { burstAt(p); p.x = p.hyLand[0]; p.y = p.hyLand[1]; p.vx = p.vy = 0; fold(p, W); }
+  }
+  // ================= the passives =================
+  // 15% of every hit taken grows back over 4 s, and poison wears off twice as fast. Death is death: nothing here brings him back
+  const HEAL = { share: .15, dur: 4 };
+  const hurt = (e, dmg, poise, p) => { if (p.trHp == null) p.trHp = p.hp; }; // what he had before the blow: the game takes its share after this
+  function mend(p, dt) {
+    if (p.trHp != null) { const lost = p.trHp - p.hp; p.trHp = null; if (lost > 0 && p.hp > 0) (p.trMend || (p.trMend = [])).push({ left: lost * HEAL.share, rate: lost * HEAL.share / HEAL.dur }); }
+    if (p.poison > 0) p.poison = max(0, p.poison - dt); // the game takes dt off as well: twice as fast
+    if (!p.trMend) return;
+    for (const q of p.trMend) { const h = min(q.left, q.rate * dt); q.left -= h; p.hp = min(p.maxHp, p.hp + h); }
+    p.trMend = p.trMend.filter((q) => q.left > 1e-6); if (!p.trMend.length) p.trMend = null;
+  }
+  // while a wound closes an aura of fire wraps him, behind the body: a skin of light round the whole figure up past the head,
+  // sharp tongues climbing its sides and tearing off the top, yellow streaks running up through it, a dark rim. In the game's
+  // own 2x2 pixels, off the clock, so friends see the same
+  const LICKS = [[-6, 3], [-7, 8], [-7, 13], [-6, 17], [-3, 20], [1, 21], [4, 19], [6, 17], [7, 13], [7, 8], [6, 3]]; // [aside, up]: where tongues start, in cells
+  const HALF = [4, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 7, 7, 6, 5, 3]; // half width of the skin, row by row from the feet
+  function mending(g, p, now) {
+    const x = round(p.x / 2), y = round((p.y - (p.z || 0)) / 2), t = floor(now / 70) * .07, F = new Map(), put = (c, r, v) => { const k = c * 100 + r; if (!(F.get(k)?.v >= v)) F.set(k, { c, r, v }); };
+    for (let r = 0; r < HALF.length; r++) { // the skin, its edge waving upward
+      const half = HALF[r] + sin(r * .75 - t * 11) * .8;
+      for (let c = Math.ceil(-half); c <= floor(half); c++) put(c, r, half - abs(c) > 1.7 ? .001 : .14); // the inside is thin light, seen through
+    }
+    LICKS.forEach(([cx, cr], i) => { // the tongues: each grows, climbs a little and dies away, again and again
+      const ph = (t * 1.9 + rnd(i + 3)) % 1, H = 6 * (.45 + .75 * sin(PI * ph)), out = cx / 8;
+      for (let k = 0; k < H; k++) {
+        const q = k / H, r = round(cr + ph * 3 + k), mid = cx + out * 3 * q + sin(k * .6 - t * 10 + i * 2) * 1.5 * q, half = 2.2 * (1 - q) ** .85;
+        for (let c = Math.ceil(mid - half); c <= floor(mid + half); c++) put(c, r, .12 + (1 - abs(c - mid) / (half + .5)) * (1 - q) * .3);
+        if (half < .5) put(round(mid), r, .08);
+      }
+      if (ph > .6) put(round(cx + out * 4 + sin(t * 6 + i) * 2), round(cr + H + 2 + (ph - .6) * 14), .2); // a spark torn off
+    });
+    for (let i = 0; i < 9; i++) { // yellow streaks running up through it, round the body
+      const v = (t * 1.5 + rnd(i + 20)) % 1, side = i % 2 ? 1 : -1, r0 = floor(v * 22), at = side * ((HALF[min(HALF.length - 1, r0)] || 2) - 1.6 - (i % 3));
+      for (let k = 0; k < 4 && r0 + k < HALF.length; k++) put(round(at + sin((r0 + k) * .5 - t * 8) * .7), r0 + k, k < 2 ? .6 : .48);
+    }
+    const dot = (c, r, col) => { g.fillStyle = col; g.fillRect((x + c) * 2, (y - r - 1) * 2, 2, 2); };
+    const was = g.globalAlpha; g.globalAlpha = was * SEE;
+    for (const { c, r } of F.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!F.has((c + a) * 100 + r + b) && r + b >= -1) dot(c + a, r + b, F1);
+    for (const { c, r, v } of F.values()) { g.globalAlpha = was * SEE * (v < .01 ? .36 : 1); dot(c, r, v > .55 ? G3 : v > .4 ? G2 : v > .3 ? F4 : v > .13 ? F3 : v > .01 ? F2 : F4); }
+    g.globalAlpha = was;
+  }
+  // him in the form, standing, gliding or striking. The wings never stop: slow beats at rest, fast ones on the move
+  const FORMS = new Map();
+  const curveAt = (K, u) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i], f = (u - a) / (b - a); return x + (y - x) * f * f * (3 - 2 * f); } return K[K.length - 1][1]; };
+  function formBody(g, p, s, o, m, now, F, hand, clip) {
+    const dt = clamp((now - F.last) / 1000, 0, .1), go = clamp(hypot(p.x - F.x, p.y - F.y) / max(dt, .001) / 80, 0, 1); F.last = now; F.x = p.x; F.y = p.y;
+    F.go += (go - F.go) * min(1, dt * 8); F.ph += dt * (5.5 + 5 * F.go);
+    const age = (now - F.born) / 1000, shut = F.off ? clamp((now - F.off) / 300, 0, 1) : 0;
+    const u = F.off ? 2.5 + .5 * shut : min(1.5, age * 2.2), own = /^cast:torim(\d)/.exec(clip || ''), n = !F.off && hand && p.state === 'attack' && m && own ? +own[1] : !F.off && p.state === 'attack' && m && !/^cast:/.test(clip || '') ? 5 : 0, q = n ? moment(p, m) : 0; // 5 = a blow of the weapon
+    // the wings: their own beat, or the line of the blow they are striking
+    const beatAt = (back) => .25 + .55 * sin(F.ph - back), sweepAt = (x) => curveAt([[0, .3], [.9, 1.25], [1.25, -.75], [2, -.6], [3, .25]], x);
+    const flap = n >= 3 ? (lag) => sweepAt(q - lag * 4) : n ? (lag) => curveAt([[0, .3], [1, .95], [1.4, .2], [3, .25]], q - lag * 4) : (lag) => beatAt(lag * 14);
+    // the legs hang loose and trail behind him as he goes; in a kick one snaps out
+    const legs = (e, back) => {
+      const rest = [e * 3 - 7 * F.go, 19.5 + 1.3 * sin(F.ph * .8 + e * 1.8 - back * .4) - 2 * F.go * (e > 0 ? 1 : .3)];
+      if (!n || n === 3 || n === 5 || (n === 1 && e < 0) || (n === 2 && e > 0)) return rest;
+      const x = max(0, q - back * .12), out = n === 2 ? [23, -3] : n === 4 ? [17 + e * 3, 9] : [24, 4], chamber = [-7, 9];
+      return [0, 1].map((j) => curveAt([[0, rest[j]], [.8, chamber[j]], [1.25, out[j]], [2, out[j] * .9 + rest[j] * .1], [3, rest[j]]], x));
+    };
+    const h = (8 + 2 * sin(F.ph - 1)) * ease(age * 3) * (1 - shut) + (n === 4 ? 34 * sin(clamp(q / 1.2, 0, 1) * PI) - 8 * clamp((q - 1) / .2, 0, 1) * clamp((2.6 - q) / .5, 0, 1) : n === 2 ? 16 * sin(clamp((q - .8) / 1.3, 0, 1) * PI) : 0);
+    if (n === 4) m.jetBlow = 1; // the game's own swing line stays off the slam too
+    // each blow leaves its fire once, on every machine
+    if (!n) F.hk = null; else if (q >= 1 && n !== 4 && !(F.hk === clip && p.t >= F.ht)) {
+      F.hk = clip; F.ht = p.t; F.side = -(F.side || -1);
+      const r = n === 1 ? 36 : n === 2 ? 32 : n === 3 ? m.range || 76 : n === 4 ? m.range || 70 : 30, ahead = n === 3 ? 0 : n === 4 ? 26 : 14;
+      BLOWS.push({ x: p.x + cos(p.face) * ahead, y: p.y + sin(p.face) * ahead * .7, a: p.face, n, r, side: F.side, t0: now });
+    } else if (n) F.ht = p.t;
+    const way = cos(p.face) >= 0 ? 1 : -1;
+    // 2 is a kick that carries him right over backwards, 4 a somersault into the ground, 3 a whirl with both wings out
+    const turn = n ? (curveAt(TILT[n], q) - (n === 2 ? PI * 2 * ease((q - .95) / 1.1) : 0) + (n === 4 ? PI * 2 * ease((q - .3) / .8) : 0)) * way : 0;
+    const dir = n === 3 && q > 1 && q < 1.9 ? [3, 0, 1, 2][floor((q - 1) / .225) % 4] : o.dir, flat = n === 4 && q > 1.2 && q < 1.8 ? .26 * sin((q - 1.2) / .6 * PI) : 0;
+    const c = n || F.ghosts.length ? F.cv || (F.cv = canvas()) : null, c2 = c && c.getContext('2d'), ox = round(p.x / 2) * 2 - OX, oy = round((p.y - h) / 2) * 2 - OY;
+    if (c) { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, OW, OH); c2.imageSmoothingEnabled = false; c2.translate(-ox, -oy); }
+    hybrid(c2 || g, p, s, { ...o, dir }, m, now, { u, h, up: flap(0), flap, calm: true, size: n >= 3 ? .92 : .68, pale: true, legs, hold: true, fire: true, forward: n >= 3 && q > .9 && q < 2.4 });
+    if (!c) return;
+    // where he was a moment ago he can still be seen
+    const here = { x: p.x, y: p.y, h, turn, sx: 1 + flat, sy: 1 - flat, ox, oy, t: now }, was = g.globalAlpha;
+    while (F.ghosts.length && now - F.ghosts[0].t > 150) SPARE.push(F.ghosts.shift().c);
+    for (const gh of F.ghosts) { if (now - gh.t < 40) continue; g.globalAlpha = was * .28 * (1 - (now - gh.t) / 150); place(g, gh.c, gh); }
+    g.globalAlpha = was; place(g, c, here);
+    const prev = F.ghosts[F.ghosts.length - 1];
+    if (n && n !== 4 && q > .8 && q < 2.2 && (!prev || now - prev.t >= 40)) { const keep = canvas(); keep.getContext('2d').drawImage(c, 0, 0); F.ghosts.push({ ...here, c: keep }); }
+  }
+  // the fire a blow of the form leaves behind it, one shape for each: 1 a low crescent, 2 a rising one, 3 a whole ring, 4 the ground going up, 5 behind the weapon
+  const BLOWS = [], BLOW = [0, 420, 460, 560, 0, 340, 300];
+  // a pool of light on the air, three steps soft, that adds to whatever is under it
+  function glow(g, x, y, rx, ry, col, a) {
+    if (a <= 0 || rx < 2) return; const was = g.globalAlpha; g.fillStyle = col;
+    for (const k of [1, .68, .4]) { g.globalAlpha = was * a * .2; g.beginPath(); g.ellipse(x, y, rx * k, ry * k, 0, 0, PI * 2); g.fill(); }
+    g.globalAlpha = was;
+  }
+  // embers thrown off: little squares with a tail, slowing, then rising as fire does
+  function embers(g, x, y, k, n, seed, reach, squash = .7) {
+    for (let i = 0; i < n; i++) { const b = rnd(seed + i) * PI * 2, d = reach * (.4 + rnd(seed + i + 9)) * ease(k * 1.3), px = x + cos(b) * d, py = y + sin(b) * d * squash - 30 * k * k * rnd(seed + i + 3), size = k < .6 ? 4 : 2; if (rnd(seed + i + 5) < (k - .5) * 2) continue;
+      g.fillStyle = [G2, G3, F3, F2][i % 4]; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, size, size); g.fillRect(round((px - cos(b) * 5) / 2) * 2, round((py - sin(b) * 4) / 2) * 2, 2, 2); }
+  }
+  // a star of light where something lands
+  function star(g, x, y, r, turn) {
+    const A = window.TORIART; for (const [col, k] of [[F2, 1], [G2, .66], [G3, .4]]) { const S = A.sheet(); for (let i = 0; i < 8; i++) { const b = turn + i / 8 * PI * 2, L = r * (i % 2 ? .55 : 1) * (.55 + .45 * k); S.band([[x, y], [x + cos(b) * L, y + sin(b) * L]], [r * .34 * k, 1], col); } S.disc(x, y, r * .3 * k, r * .3 * k, col); S.lay(g, k === 1 ? F1 : null); }
+  }
+  // a shockwave: a broken ring that runs out and thins
+  function ring(g, x, y, r, w, squash) {
+    if (w < .6) return; const A = window.TORIART; const S = A.sheet(); for (const [col, k] of [[F2, 1], [F3, .6], [F4, .25]]) { for (let q = 0; q < 6; q++) { const pts = []; for (let i = 0; i <= 6; i++) { const b = q / 6 * PI * 2 + i / 6 * .85; pts.push([x + cos(b) * r, y + sin(b) * r * squash]); } S.band(pts, [1, w * k * .7, w * k, w * k, w * k, w * k * .7, 1], col); } } S.lay(g, null);
+  }
+  // the fire a blow leaves: a crescent with a white-hot heart, two thinner ones chasing it, tongues peeling off, sparks and a star where it ends
+  function crescentFire(g, q, now, k, r, wide, path, f) {
+    const A = window.TORIART, t = now / 1000, head = ease(k * 2.6), tail = clamp(k * 1.7 - .55, 0, 1), thin = 1 - k * k * .75;
+    const arc = (S, v0, v1, off, w, col, edge, licks) => {
+      if (v1 - v0 < .03 || w * thin < .6) return; const pts = [], ws = [];
+      for (let i = 0; i <= 18; i++) { const u = i / 18, [x, y, b] = path(v0 + (v1 - v0) * u), px = x + cos(b) * off, py = y + sin(b) * off * .65; pts.push([px, py]); ws.push(max(.5, w * thin * sin(PI * clamp(u * .8 + .1, 0, 1)) ** 1.3 * (.55 + .65 * u)));
+        if (licks && i % 2 === 0 && i > 1) A.tongue(S, px, py, b - f * (.75 + .3 * rnd(i)), w * (.9 + rnd(i + q.n)) * thin, w * .42 * thin, t, i + q.n * 11, col, edge); }
+      S.band(pts, ws, col, edge);
+    };
+    const mid = path(tail + (head - tail) * .7); glow(g, mid[0], mid[1], r * 1.15, r * .8, F2, .5 * thin);
+    const S = A.sheet();
+    arc(S, max(0, tail - .12), head - .18, wide * .95, wide * .3, F2, null); arc(S, max(0, tail - .2), head - .3, -wide * .9, wide * .24, F3, null);
+    for (const [col, w, edge] of [[F2, 1.25, F1], [F3, .9, null], [G1, .52, null], [G2, .36, null], [G3, .14, null]]) arc(S, tail, head, 0, wide * w, col, edge, w > .7);
+    S.lay(g, F1);
+    const [hx, hy] = path(head); if (k > .12 && k < .55) star(g, hx, hy, wide * 1.35 * sin((k - .12) / .43 * PI), t * 6);
+    const [ex, ey] = path(.6); embers(g, ex, ey, k, 14 + q.n * 3, q.n * 31 + floor(q.t0) % 97, r * .9);
+  }
+  function blowFire(g, q, now) {
+    const k = (now - q.t0) / BLOW[q.n]; if (k < 0 || k >= 1) return; const A = window.TORIART, t = now / 1000, c = cos(q.a), s = sin(q.a), f = c >= 0 ? 1 : -1;
+    if (q.n === 6) { // on whoever was struck
+      glow(g, q.x, q.y, 34, 30, F2, .7 * (1 - k)); if (k < .6) star(g, q.x, q.y, 24 * sin((k / .6) * PI * .8 + .4), q.a); ring(g, q.x, q.y, 8 + 30 * ease(k), 6 * (1 - k), .8); embers(g, q.x, q.y, k, 16, floor(q.t0) % 89, 46);
+      return;
+    }
+    // the path of each blow, v = 0..1 along it: where the fire is and which way it faces
+    const path = (v) => {
+      if (q.n === 2) { const b = -1.25 + 2.7 * v; return [q.x + c * cos(b) * q.r, q.y - 20 + s * cos(b) * q.r * .5 - sin(b) * q.r, atan2(-sin(b), cos(b) * f)]; }
+      const b = q.n === 3 ? q.a + f * (-2.4 + 6.1 * v) : q.a + (q.n === 5 ? q.side : 1) * f * (-1.3 + 2.3 * v);
+      return [q.x + cos(b) * q.r, q.y - (q.n === 1 ? 12 : 20) + sin(b) * q.r * .62, b];
+    };
+    if (q.n === 3) { glow(g, q.x, q.y - 4, q.r * 1.2, q.r * .65, F2, .55 * (1 - k)); ring(g, q.x, q.y - 4, q.r * (.45 + .95 * ease(k)), 9 * (1 - k), .55); }
+    // there is no 4: the slam leaves nothing behind (Nick)
+    crescentFire(g, q, now, k, q.r, [0, 13, 14, 19, 0, 10][q.n], path, f);
+  }
+  // the whole of him leans, flips and lands with each blow
+  const TILT = { 1: [[0, 0], [.8, .25], [1.2, -.55], [2, -.4], [3, 0]], 2: [[0, 0], [.85, .35], [1.05, -.2], [3, 0]], 3: [[0, 0], [.9, -.4], [1.25, .5], [2, .35], [3, 0]], 4: [[0, 0], [.35, -.2], [3, 0]], 5: [[0, 0], [.9, -.2], [1.3, .3], [2.2, .15], [3, 0]] };
   const BRANDS = new Map();
   function flight(p, m, now) {
     let B = BRANDS.get(p); if (!B || B.m !== m) BRANDS.set(p, B = { m, ghosts: [], hit: 0, turned: 0 });
@@ -664,7 +874,7 @@
   // the burst of light where the body changes
   function change(g, q, now) {
     const k = (now - q.t0) / 260; if (k >= 1) return; const A = window.TORIART, S = A.sheet();
-    for (let i = 0; i < 18; i++) { const b = i / 18 * PI * 2 + .1, d = 8 + 64 * ease(k); A.feather(S, q.x + cos(b) * d, q.y + sin(b) * d * .8, b, (26 + 14 * (i % 2)) * (1 - k), 8 * (1 - k) + 2, [i % 2 ? A.C.light : A.C.cyan, A.C.white, 0]); }
+    for (let i = 0; i < 18; i++) { const b = i / 18 * PI * 2 + .1, d = 8 + 64 * ease(k); if (q.fire) A.tongue(S, q.x + cos(b) * d, q.y + sin(b) * d * .8, b, (30 + 16 * (i % 2)) * (1 - k), 10 * (1 - k) + 2, now / 1000, i, i % 2 ? A.C.light : A.C.cyan); else A.feather(S, q.x + cos(b) * d, q.y + sin(b) * d * .8, b, (26 + 14 * (i % 2)) * (1 - k), 8 * (1 - k) + 2, [i % 2 ? A.C.light : A.C.cyan, A.C.white, 0]); }
     if (k < .4) S.disc(q.x, q.y, 30 * (1 - k), 28 * (1 - k), A.C.white, A.C.light); S.lay(g, A.C.deep);
   }
   // the world darkens while the phoenix is over it
@@ -675,12 +885,13 @@
   // the two frames of the blow itself: a burst white on the dark, then dark on the light
   function over(g, now, W) {
     for (const q of STRIKES) { const d = now - q.t0; if (q.pale || d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
-      const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#061040' : '#e8fdff'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
-      const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null);
-      const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null);
+      const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#0d2038' : F4; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+      const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null, null, null, true);
+      const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null, null, null, true);
     }
   }
-  function things(add, g, now) {
+  function things(add, g, now, W) {
+    for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) add(q.y - 2, () => mending(g, q, now));
     pyreThings(add, g, now);
     galeThings(add, g, now);
     for (const [p, A] of BRANDS) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { BRANDS.delete(p); continue; } if (whole(p, A.m)) add(p.y + 130, () => soar(g, p, A, now)); }
@@ -688,29 +899,32 @@
     const old = (L, life) => { for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > life || now < L[i].t0) L.splice(i, 1); };
     old(BURSTS, LIFE); old(MARKS, 480); old(FLY, 1120); old(DRIFT, 1040); old(STRIKES, 1500); old(STRIKES.flash, 260);
     const thin = (q, draw) => (q.pale ? pale(g, .65, draw) : draw());
-    for (const q of STRIKES.flash) add(q.y + 220, () => thin(q, () => change(g, q, now)));
+    for (const q of STRIKES.flash) add(q.y + 220, () => (q.fire ? change(g, q, now) : thin(q, () => change(g, q, now))));
     for (const q of STRIKES) { add(q.y - 40, () => { const k = (now - q.t0) / 1500; if (k < 1) thin(q, () => sigil(g, q, k)); }); add(q.y + 46, () => thin(q, () => strike(g, q, now))); }
+    old(BLOWS, 960);
+    for (const q of BLOWS) add(q.y + (q.n === 6 ? 30 : sin(q.a) > -.3 ? 40 : -2), () => blowFire(g, q, now));
     for (const q of BURSTS) add(q.y + (sin(q.a) > -.3 ? 40 : -2), () => burst(g, q, now));
     for (const q of MARKS) add(q.floor + 50, () => claws(g, q, now));
-    for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => crescent(g, q, now));
+    for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? crescent(g, q, now) : crescent(g, q, now)));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
-  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); PILLARS.length = 0; CUTS.length = 0; };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; };
 
   K.add({
     id: 'tori',
     fruit: {
-      name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support', off: true,
+      name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support',
       moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 }),
         K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } }),
         K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 })],
-      passive: 'Blue flames that burn nobody.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
+      passive: 'G: Hybrid Form. Wings for 15 seconds: you hover, cross water, move 15% faster and your wings strike farther. Passive: 15% of every hit taken heals back over 4 seconds, and poison wears off twice as fast.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
     status: { tori_rush: { hold: true, max: 2, slow: .45, shape: caught } },
     icons: { tori_gale: ['c.......c', 'cc.y.y.cc', '.cc.y.cc.', '..cyycc..', '...ywy...', '..ccyyc..', '.cc.y.cc.', 'cc.y.y.cc', 'c.......c'], tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
     casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'torigale'; },
-    tick: (p, dt, W) => { if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
-    reset: (p) => { down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
+    hurt, gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) || p.trMend ? [risen(p) ? 1 : 0, p.trMend ? 1 : 0] : 0),
+    tick: (p, dt, W) => { mend(p, dt); form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
+    reset: (p) => { p.trHp = p.trMend = null; if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
     _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();
