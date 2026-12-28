@@ -285,7 +285,7 @@ window.CHUNK = (() => {
           for (let e = -1.5; e <= 1.5; e += .5) way(-4, n, e < -.5 ? w.lo : e > 1 ? w.hi : w.barrel, e * up);
           for (let e = -3; e <= 3; e += .5) way(-6.5, -4, e < -1.5 ? w.lo : e > 1.5 ? w.hi : w.barrel, e * up);
           for (let e = -2; e <= 2; e += .5) { way(n, n + 1.5, e > 1 ? w.hi : w.lo, e * up); way(n * .35, n * .6, Math.abs(e) > 1.5 ? w.lo : w.brass, e * up); }
-          p(0, w.wood, -up * 2.5); p(0, w.wood, -up * 3.5); p(n * .5, w.lo); break; } way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
+          p(0, w.wood, -up * 2.5); p(0, w.wood, -up * 3.5); p(n * .5, w.lo); break; } if (w.flare) { way(3, n, w.barrel, -up); for (let k = 0; k <= 2.5; k += .5) for (let e = -(.8 + k * .5); e <= .8 + k * .5; e += .5) way(n + k, n + k + .5, k > 1.5 ? w.brass : w.barrel, e * up); } way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
       case 'whip': { // Kalifa's: a short grip, then a long thorned lash that hangs and curls
         way(-3, 1.5, (d) => (d < -2 ? w.cap : R(d) % 2 ? w.wrap : w.hilt)); p(2, w.cap);
         const dot = (t) => { const d = 2 + n * t, o = Math.sin(t * 8) * 3.2 * t; return [i + ca * d - sa * o, j + sa * d + ca * o + 9 * t * t]; };
