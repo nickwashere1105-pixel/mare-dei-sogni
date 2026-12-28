@@ -26,10 +26,11 @@ window.SWORDS = (() => {
     enma1: { name: 'Hiryu Kaen', m: 2.6, wu: .66, act: .1, rec: .5, stam: 40, stag: 85, knock: 150, cd: 11, dash: 130, radius: 52, burn: .4, burns: 3 },
     // Sen Hachiju Pound Ho: three full turns, three cuts of fire one after another
     enma2: { name: '1080 Pound Phoenix', m: 2.1, wu: .9, act: .34, rec: .7, stam: 52, stag: 60, knock: 120, cd: 20, range: 340, speed: 520, half: 34, waves: 3, fan: .2, every: .15, ahead: 140 },
-    // Ame no Habakiri, Oden's other blade. Togen Totsuka: a great X cut through everything in front, that opens a breath later
-    hab1: { name: 'Paradise Totsuka', m: 3.4, wu: .64, act: .14, rec: .62, stam: 42, stag: 100, knock: 170, cd: 12, dash: 80, radius: 66, open: .42, first: .3 },
-    // Togen Shirataki: the blade goes up and the sky pours down in cuts
-    hab2: { name: 'Paradise Waterfall', m: .9, wu: .86, act: .16, rec: .72, stam: 52, stag: 40, knock: 50, cd: 20, range: 180, half: 64, hits: 4, every: .18, ahead: 70 },
+    // Ame no Habakiri, Oden's other blade. Nick's two moves.
+    // Heavenly Severance: from the hip to the sky, one crescent that goes on past the edge of the view
+    hab1: { name: 'Heavenly Severance', m: 3.8, wu: .9, act: .1, rec: .7, stam: 44, stag: 90, knock: 160, cd: 12, dash: 34, range: 460, speed: 950, half: 48, ahead: 90 },
+    // Ama no Ryu: the dragon of heaven comes down with the blade, and the blow runs out in a circle
+    hab2: { name: 'Ama no Ryu', m: 4.6, wu: 1.45, act: .2, rec: .9, stam: 58, stag: 130, knock: 210, cd: 24, range: 150, radius: 82, ring: 230, weak: .28, drop: .34, ahead: 70 },
   };
   const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'], enma: ['enma1', 'enma2'], habakiri: ['hab1', 'hab2'] };
   const of = (id) => BY[id] || null;
@@ -45,8 +46,8 @@ window.SWORDS = (() => {
     shu2: [[0, {}], [.22, { r: [9, -1], ang: -30, l: [6, 2], lean: 2, crouch: 2, wide: 7 }], [.45, { r: [0, -9], ang: -120, l: [-1, -7], lean: -3, crouch: 3, wide: 8 }], [.68, { r: [-7, 1], ang: -210, l: [-4, 4], lean: -5, crouch: 5, wide: 9 }], [.9, { r: [-1, 9], ang: -290, l: [2, 8], lean: 1, crouch: 6, wide: 10 }], [1, { r: [-5, 3], ang: -205, l: [0, 5], lean: -6, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -362, l: [-7, 4], lean: 10, crouch: 4, wide: 11 }], [2.2, { r: [10, -3], ang: -420, l: [-6, 4], lean: 7, crouch: 3, wide: 9 }], [2.75, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
     enma1: [[0, {}], [.2, { r: [-4, 7], ang: 172, l: [-3, 8], lean: 6, crouch: 7, wide: 9 }], [.55, { r: [-2, -9], ang: -125, l: [0, -8], lean: -2, wide: 6, hop: 30 }], [1, { r: [-5, -11], ang: -172, l: [-3, -10], lean: -8, wide: 6, hop: 36 }], [1.18, { r: [12, 8], ang: 52, l: [9, 7], lean: 11, crouch: 8, wide: 11, hop: 0 }], [2.35, { r: [11, 9], ang: 58, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
     enma2: [[0, {}], [.14, { r: [9, -1], ang: -30, l: [5, 2], crouch: 3, wide: 8 }], [.34, { r: [-7, 2], ang: -360, l: [-3, 4], lean: -4, crouch: 4, wide: 9 }], [.6, { r: [8, -3], ang: -720, l: [4, 0], lean: 3, crouch: 5, wide: 10 }], [1, { r: [-8, 0], ang: -930, l: [2, 4], lean: -8, crouch: 7, wide: 11 }], [1.25, { r: [12, 1], ang: -1085, l: [-7, 4], lean: 11, crouch: 4, wide: 11 }], [1.55, { r: [0, -9], ang: -1210, l: [-4, 4], lean: -2, crouch: 4, wide: 10 }], [1.85, { r: [12, 5], ang: -1050, l: [-6, 5], lean: 10, crouch: 6, wide: 11 }], [2.4, { r: [8, -2], ang: -1125, l: [-5, 5], lean: 5, crouch: 3, wide: 8 }], [2.8, { r: [-3, 9], ang: -912, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -912, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
-    hab1: [[0, {}], [.42, { r: [-6, 4], ang: 192, l: [-3, 5], lean: -4, crouch: 5, wide: 9 }], [.76, { r: [-3, -10], ang: -135, l: [-1, -9], lean: -2, wide: 7, hop: 16 }], [1.05, { r: [12, 8], ang: 50, l: [9, 7], lean: 12, crouch: 8, wide: 11, hop: 0 }], [1.35, { r: [1, -9], ang: -115, l: [-1, -8], lean: -2, crouch: 3, wide: 9 }], [1.62, { r: [12, 6], ang: 34, l: [8, 6], lean: 10, crouch: 6, wide: 11 }], [2.45, { r: [11, 8], ang: 52, l: [8, 7], lean: 8, crouch: 6, wide: 10 }], [3, {}]],
-    hab2: [[0, {}], [.3, { r: [1, -8], ang: -92, l: [0, -7], lean: -2, crouch: 3, wide: 8 }], [1, { r: [-2, -12], ang: -104, l: [-1, -11], lean: -6, wide: 9, hop: 5 }], [1.14, { r: [12, 8], ang: 56, l: [9, 7], lean: 13, crouch: 8, wide: 12, hop: 0 }], [2.4, { r: [12, 9], ang: 60, l: [9, 8], lean: 11, crouch: 7, wide: 12 }], [3, {}]],
+    hab1: [[0, {}], [.3, { r: [-6, 6], ang: 181, l: [-2, 7], lean: -2, crouch: 4, wide: 8 }], [1, { r: [-8, 6], ang: 180, l: [-3, 7], lean: -5, crouch: 7, wide: 11 }], [1.2, { r: [10, -6], ang: -46, l: [-8, 4], lean: 12, crouch: 2, wide: 13 }], [2.4, { r: [8, -9], ang: -58, l: [-8, 4], lean: 9, crouch: 2, wide: 12 }], [3, {}]],
+    hab2: [[0, {}], [.55, { r: [1, -9], ang: -90, l: [0, -8], lean: -2, crouch: 3, wide: 9 }], [1, { r: [-1, -12], ang: -97, l: [0, -11], lean: -5, crouch: 1, wide: 10 }], [1.6, { r: [12, 8], ang: 56, l: [9, 7], lean: 13, crouch: 8, wide: 12 }], [2.55, { r: [12, 9], ang: 60, l: [9, 8], lean: 11, crouch: 7, wide: 12 }], [3, {}]],
   };
   if (window.ANIMS) Object.assign(window.ANIMS.CASTS, CASTS);
 
@@ -100,22 +101,20 @@ window.SWORDS = (() => {
       if (n) { W.freeze(.14); W.shake(10); }
       return;
     }
-    if (mv.id === 'hab1') {
-      if (!mv.go && p.t >= .2) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
-      const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .2)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
-      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
-      const x = p.x + cos(p.face) * 42, y = p.y + sin(p.face) * 30, a = p.face, on = [];
-      for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8)) { W.damage(e, { ...mv, m: M.m * M.first, type: 'skill' }, a); on.push(e); }
-      if (!on.length) return; W.freeze(.08); W.shake(6);
-      // and then the X opens
-      after(M.open, (V) => { if (p.state === 'dead') return; let n = 0; for (const e of on) if (V.targets().includes(e)) { V.damage(e, { ...mv, m: M.m * (1 - M.first), type: 'skill' }, a); n++; } if (n) { V.freeze(.16); V.shake(12); } });
-      return;
+    if (mv.id === 'hab1') { // the step forward; the crescent itself is a flying cut like the others
+      if (!mv.go && p.t >= mv.wu - .06) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+      const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / .14); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; }
     }
     if (mv.id === 'hab2') {
       if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
-      const S = { x: p.x, y: p.y, a: p.face, d: split(W, p.x, p.y, p.face, M.range) };
-      const pour = (V) => { if (p.state === 'dead') return; let n = 0; for (const e of V.targets()) if (onPath(S, e, M.half)) { V.damage(e, { ...mv, type: 'skill' }, S.a); n++; } if (n) { V.freeze(.05); V.shake(6); } };
-      for (let i = 0; i < M.hits; i++) after(.1 + i * M.every, pour);
+      const d = split(W, p.x, p.y, p.face, M.range), x = p.x + cos(p.face) * d, y = p.y + sin(p.face) * d, a = p.face, struck = new Set();
+      after(M.drop, (V) => {
+        if (p.state === 'dead') return; let n = 0;
+        for (const e of V.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8)) { struck.add(e); V.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        V.freeze(n ? .18 : .06); V.shake(14);
+      });
+      // the circle of the blow reaches those farther off a moment later, much weaker
+      after(M.drop + .18, (V) => { if (p.state === 'dead') return; for (const e of V.targets()) if (!struck.has(e) && hypot(e.x - x, e.y - y) < M.ring + (e.r || 8)) V.damage(e, { ...mv, m: M.m * M.weak, stag: M.stag * M.weak, type: 'skill' }, atan2(e.y - y, e.x - x)); });
       return;
     }
     if (mv.id === 'enma2') {
@@ -152,7 +151,7 @@ window.SWORDS = (() => {
   // ================= what everybody sees and hears =================
   const FX = [], SEEN = new WeakMap();
   let place = null;
-  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380], enma1: [90, 520], enma2: [50, 600], hab1: [75, 480], hab2: [40, 700] };
+  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380], enma1: [90, 520], enma2: [50, 600], hab1: [220, 500], hab2: [48, 260] };
   function watch(W, q) {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
@@ -191,11 +190,12 @@ window.SWORDS = (() => {
       FX.push({ k: 'enma1', x, y, a, on, t: 0, dur: 1.75, ...seen });
       near(W, q, () => { W.noise(.7, .28, 700); W.tone(70, .7, 'sawtooth', .18, -35); W.noise(1.5, .12, 1500); W.shake(12); W.later(.15, () => W.noise(.8, .2, 2400)); });
     } else if (id === 'hab1') {
-      FX.push({ k: 'hab1', x: q.x + cos(a) * 42, y: q.y + sin(a) * 30, a, t: 0, at: M.open, dur: M.open + .85, ...seen });
-      near(W, q, () => { W.noise(.3, .24, 4200); W.tone(980, .3, 'sawtooth', .08, -700); W.shake(8); W.later(M.open, () => { W.noise(.6, .28, 2600); W.tone(70, .6, 'sawtooth', .18, -35); W.tone(1900, .1, 'square', .08, -900); W.shake(12); }); });
+      FX.push({ k: 'hab1', x: q.x, y: q.y, a, d: split(W, q.x, q.y, a, M.range), t: 0, dur: 1.55, ...seen });
+      near(W, q, () => { W.noise(.18, .2, 6000); W.tone(1600, .45, 'sine', .12, -500); W.tone(2400, .7, 'sine', .05, -300); W.shake(4); W.later(.5, () => { W.noise(.5, .1, 7000); W.tone(60, .7, 'sine', .16, -25); W.tone(3100, .35, 'sine', .04, -1400); W.shake(6); }); });
     } else if (id === 'hab2') {
-      FX.push({ k: 'hab2', x: q.x, y: q.y, a, d: split(W, q.x, q.y, a, M.range), t: 0, dur: 1.45, ...seen });
-      near(W, q, () => { W.noise(1.1, .26, 900); W.tone(58, 1, 'sawtooth', .17, -20); W.shake(9); for (let i = 0; i < M.hits; i++) W.later(.1 + i * M.every, () => { W.noise(.2, .2, 3400); W.shake(6); }); W.later(.95, () => { W.noise(.4, .26, 5000); W.tone(1400, .25, 'sawtooth', .08, -1000); }); });
+      const d = split(W, q.x, q.y, a, M.range);
+      FX.push({ k: 'hab2', x: q.x, y: q.y, a, tx: q.x + cos(a) * d, ty: q.y + sin(a) * d, hit: M.drop, t: 0, dur: 2.6, ...seen });
+      near(W, q, () => { W.noise(.5, .2, 1500); W.tone(300, .4, 'sawtooth', .08, -220); W.later(M.drop, () => { W.noise(1.1, .32, 1200); W.tone(52, 1.1, 'sine', .28, -28); W.tone(880, .9, 'sine', .08, -200); W.shake(16); }); W.later(M.drop + .9, () => { W.tone(1800, .8, 'sine', .06, 700); W.tone(2700, .7, 'sine', .035, 500); }); });
     } else if (id === 'enma2') {
       const waves = [0, -M.fan, M.fan].map((turn, i) => { const b = a + turn, x = q.x + cos(b) * 16, y = q.y + sin(b) * 12, d = split(W, x, y, b, M.range); return { x, y, a: b, d, born: i * M.every, far: d / M.speed }; });
       const end = waves[2].born + waves[2].far;
@@ -771,134 +771,233 @@ window.SWORDS = (() => {
 
   const i0 = (j) => 1120 + j * 17;
 
-  // Ame no Habakiri: peach blossom, the colour of the paradise Oden named his cuts after
-  const H = { ink: '#1a0614', dark: '#5a1440', deep: '#c8387c', hot: '#ff8ab8', pale: '#ffe4f0', white: '#ffffff', gold: '#ffe6a0' };
-  // sharp little petals, turning as they ride the air
-  function petals(g, x, y, t, n, seed, wide, tall, fade = 1) {
-    for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (.5 + rnd(seed + i + 1))) % 1, b = rnd(seed + i + 2) * TAU + t * (3 + 3 * rnd(seed + i + 3)), R = wide * (.25 + .75 * rnd(seed + i + 4)), px = x + cos(b) * R, py = y + sin(b) * R * .4 - k * tall, turn = b * 2 + t * 7, z = (3 + 4 * rnd(seed + i + 5)) * (1 - k) * fade;
-      if (z > 1) poly(g, [[px + cos(turn) * z * 1.6, py + sin(turn) * z * 1.6], [px - sin(turn) * z * .6, py + cos(turn) * z * .6], [px - cos(turn) * z, py - sin(turn) * z], [px + sin(turn) * z * .6, py - cos(turn) * z * .6]], i % 3 ? H.hot : H.pale, H.dark); }
+  // Ame no Habakiri: the light of heaven. White, a pale blue round it, a thread of gold
+  const H = { ink: '#14264a', deep: '#5a8fd8', blue: '#a6d4ff', pale: '#e2f3ff', white: '#ffffff', gold: '#ffd76a' };
+  // one cell of light on the pirate's grid
+  function dot(g, x, y, col, size = 1) { const m = g.getTransform(), X = floor((m.a * x + m.c * y + m.e) / CELL) * CELL, Y = floor((m.b * x + m.d * y + m.f) / CELL) * CELL; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col; g.fillRect(X, Y, CELL * size, CELL * size); g.restore(); }
+  // small white motes going up
+  function motes(g, x, y, t, n, seed, wide, tall, u = 1) { for (let i = 0; i < n * u; i++) { const k = (rnd(seed + i) + t * (.35 + .5 * rnd(seed + i + 1))) % 1; dot(g, x + (rnd(seed + i + 2) - .5) * wide * 2 + sin(t * 3 + i) * 3, y + 14 - k * tall - rnd(seed + i + 3) * 26, i % 5 ? H.white : i % 10 ? H.blue : H.gold, rnd(seed + i + 4) > .86 && k < .6 ? 2 : 1); } }
+
+  // Heavenly Severance: where the crescent is, so long after the stroke. It climbs as it goes, across the whole view
+  const RISE = .42;
+  const flight = (e, d) => [e.x + cos(e.a) * d, e.y - HIP + sin(e.a) * d - abs(cos(e.a)) * d * RISE];
+  const heading = (e) => atan2(sin(e.a) - abs(cos(e.a)) * RISE, cos(e.a));
+  // the sky split along one upright line: what is on either side of it slides apart
+  function split_sky(g, x, y, open, t) {
+    const m = g.getTransform(), X = round((x + m.e) / CELL) * CELL, cv = g.canvas, top = max(0, round((y - 330 + m.f) / CELL) * CELL), end = min(cv.height, round((y + 190 + m.f) / CELL) * CELL), R = 44;
+    if (X > -R && X < cv.width + R && end > top) {
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+      for (let row = top; row < end; row += 6) {
+        const shift = round(open * (7 + 5 * sin(row * .11 + t * 30))) * CELL;
+        if (X - R >= 0 && X <= cv.width) g.drawImage(cv, X - R, row, R, 6, X - R, row - shift, R, 6);
+        if (X >= 0 && X + R <= cv.width) g.drawImage(cv, X, row, R, 6, X, row + shift, R, 6);
+      }
+      g.restore();
+    }
+    const h = 1 - abs(1 - open * 2) * .15;
+    blade(g, x, y - 340 * h, x, y + 200 * h, 16 * open, H.blue, H.deep, H.white);
+    for (let i = 0; i < 14; i++) { const py = y - 300 + rnd(i + 2000) * 470, len = (6 + 22 * rnd(i + 2001)) * open, side = i % 2 ? 1 : -1; stroke(g, [[x, py], [x + side * len, py - len * .3], [x + side * len * 1.5, py - len * .1]], 2, i % 3 ? H.white : H.blue); }
   }
-  // where the two lines of the X run
-  const CROSS = [-.66, .66];
-  // the sheet of falling cuts: one body, ragged at the foot and the sides
-  function fall(g, cx, cy, w, ry, top, bottom, t, seed, col, rim) {
-    const P = [[cx - w * .94, top]], n = 14;
-    for (let i = 1; i <= 4; i++) P.push([cx - w * (.94 + .06 * i / 4) - 7 * rnd(seed + i + floor(t * 16)), top + (bottom - top) * i / 4]);
-    for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, jag = rnd(seed + i * 3 + floor(t * 18)); P.push([cx + u * w, bottom + ry * sqrt(max(0, 1 - u * u)) - (i % 2 ? 4 + 16 * jag : -6 * jag)]); }
-    for (let i = 4; i >= 1; i--) P.push([cx + w * (.94 + .06 * i / 4) + 7 * rnd(seed + i + 9 + floor(t * 16)), top + (bottom - top) * i / 4]);
-    P.push([cx + w * .94, top]); poly(g, P, col, rim);
+
+  // ---------- the dragon of heaven ----------
+  // its way through the air, as one line: 0..1 round the raised blade, 1..1.5 up and back, 1.5..2.5 over and down on to the enemy
+  const bez = (A, B, C3, D, k) => { const j = 1 - k; return [j * j * j * A[0] + 3 * j * j * k * B[0] + 3 * j * k * k * C3[0] + k * k * k * D[0], j * j * j * A[1] + 3 * j * j * k * B[1] + 3 * j * k * k * C3[1] + k * k * k * D[1]]; };
+  function way(O, T, f, s) {
+    const coil = (k) => { const b = k * TAU * 1.6 + 2.2, R = 30 + 40 * sin(k * PI * .8); return [O.x + sin(b) * R * f, O.y - 4 - k * 84 + cos(b) * R * .34]; };
+    if (s <= 1) return coil(max(0, s));
+    const top = coil(1), H0 = [O.x - f * 6, O.y - 128];
+    if (s <= 1.5) return bez(top, [top[0] - f * 76, top[1] - 14], [O.x - f * 92, O.y - 134], H0, (s - 1) * 2);
+    return bez(H0, [O.x + f * 80, O.y - 134], [T[0] - f * 8, T[1] - 150], T, min(1, s - 1.5));
   }
-  const area = (e) => { const c = cos(e.a), s = sin(e.a), mid = 20 + (e.d - 20) * .55; return { cx: e.x + c * mid, cy: e.y + s * mid, rx: 62 + 34 * abs(c), ry: (58 + 34 * abs(s)) * .55 }; };
+  // the head, drawn facing forward and then turned the way it goes. f = -1 keeps it upright when it looks to the left
+  function head(g, x, y, dir, f, size, t = 0) {
+    const c = cos(dir), s = sin(dir), P = (L) => L.map(([u, v]) => [x + (u * c - v * s * f) * size, y + (u * s + v * c * f) * size]);
+    const shape = (L, col, rim) => poly(g, P(L), col, rim), line = (L, w, col) => stroke(g, P(L), w, col), wave = sin(t * 9) * 3;
+    // the mane, long and sharp, then the far horn
+    for (const [a, b, d] of [[[6, -14], [-40, -34 + wave], [-4, -4]], [[2, -4], [-52, -8 - wave], [-6, 6]], [[0, 6], [-46, 18 + wave], [-2, 14]], [[6, 12], [-28, 36 - wave], [14, 16]]]) shape([a, b, d], H.blue, H.ink);
+    shape([[20, -18], [-6, -44], [-34, -50], [-12, -38], [-20, -34], [8, -22], [14, -14]], H.deep, H.ink);
+    // the lower jaw, open
+    shape([[6, 6], [30, 14], [52, 24], [66, 26], [62, 33], [44, 33], [24, 27], [4, 18]], H.pale, H.ink);
+    shape([[14, 10], [34, 17], [54, 25], [32, 22]], H.deep, null);
+    for (const u of [34, 44, 54]) shape([[u, 20 + (u - 34) * .3], [u + 4, 14 + (u - 34) * .3], [u + 7, 22 + (u - 34) * .3]], H.white, H.ink);
+    // the skull and the long snout
+    shape([[-6, -8], [8, -20], [24, -23], [34, -17], [48, -13], [62, -17], [74, -12], [78, -4], [70, 2], [56, 3], [40, 6], [24, 9], [10, 12], [-2, 9]], H.white, H.ink);
+    shape([[2, 4], [24, 4], [42, 1], [68, -1], [56, 3], [40, 6], [24, 9], [10, 12]], H.blue, null);
+    for (const u of [34, 45, 56, 66]) shape([[u, 4 - (u - 34) * .12], [u + 4, 12 - (u - 34) * .16], [u + 7, 3 - (u - 34) * .12]], H.white, H.ink);
+    // brow, eye, nostril
+    shape([[16, -16], [30, -19], [40, -11], [28, -13]], H.blue, H.ink);
+    shape([[24, -11], [33, -10], [35, -6], [27, -5]], H.gold, H.ink); line([[30, -10], [31, -6]], 2, H.ink);
+    shape([[66, -12], [72, -10], [68, -7]], H.deep, null);
+    // the near horn, branched like an antler
+    shape([[14, -19], [-8, -34], [-30, -36], [-52, -46], [-34, -29], [-10, -27], [4, -14]], H.pale, H.ink);
+    shape([[-18, -34], [-28, -52], [-22, -34]], H.pale, H.ink);
+    // whiskers streaming back
+    line([[70, -4], [82, 8 + wave], [72, 22], [50, 36 - wave], [20, 46 + wave], [-12, 46]], 2, H.pale);
+    line([[66, -14], [80, -28 - wave], [66, -40], [40, -46 + wave], [12, -60 - wave]], 2, H.pale);
+    // a beard under the chin
+    for (const u of [8, 20, 32]) shape([[u, 22], [u - 16, 40 + wave], [u + 10, 28]], H.blue, H.ink);
+  }
+  // the whole dragon, its head at s along the way, the body coming after it
+  function dragon(g, O, T, f, s, t, grow = 1) {
+    const long = 1.55, n = 76, P = [];
+    for (let i = 0; i <= n; i++) { const at = s - long * (1 - i / n); if (at >= 0) P.push([...way(O, T, f, at), i / n]); }
+    if (P.length < 3) return;
+    const wide = (k) => (3 + 17 * min(1, k * 1.5) - 5 * ramp(k, .86, 1)) * grow;
+    const side = P.map((p, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], L = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
+    const at = (i, v) => [P[i][0] + side[i][0] * wide(P[i][2]) * v * f, P[i][1] + side[i][1] * wide(P[i][2]) * v * f];
+    // the tail ends in a plume
+    const e0 = P[0], e1 = P[1], ta = atan2(e0[1] - e1[1], e0[0] - e1[0]);
+    for (const b of [-.6, -.2, .25, .65]) blade(g, e0[0], e0[1], e0[0] + cos(ta + b) * 46 * grow, e0[1] + sin(ta + b) * 46 * grow, 9 * grow, H.blue, H.ink, H.white);
+    for (let i = 0; i < P.length - 1; i++) {
+      const k = P[i][2];
+      // the ridge of its back
+      if (i % 3 === 0 && i > 2) poly(g, [at(i, -.7), [at(i, -2)[0] - (P[i + 1][0] - P[i][0]) * 1.6, at(i, -2)[1] - (P[i + 1][1] - P[i][1]) * 1.6], at(i + 1, -.8)], H.blue, H.ink);
+      poly(g, [at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1)], H.white, null);
+      poly(g, [at(i, .25), at(i + 1, .25), at(i + 1, 1), at(i, 1)], H.blue, null);
+      if (i % 2 === 0) stroke(g, [at(i, .25), at(i + 1, .66), at(i, 1)], 2, H.deep);
+      if (i % 3 === 1) stroke(g, [at(i, -.7), at(i + 1, -.34), at(i, .02)], 2, H.blue);
+      stroke(g, [at(i, -1), at(i + 1, -1)], 2, H.ink); stroke(g, [at(i, 1), at(i + 1, 1)], 2, H.ink);
+      // two pairs of claws
+      if ((i === round(P.length * .42) || i === round(P.length * .76)) && k > .1) {
+        const hip = at(i, .8), knee = [hip[0] + side[i][0] * 20 * f * grow - (P[i + 1][0] - P[i][0]) * 2, hip[1] + side[i][1] * 20 * f * grow + 6], paw = [knee[0] + (P[i + 1][0] - P[i][0]) * 4, knee[1] + 12 * grow];
+        stroke(g, [hip, knee, paw], 9 * grow, H.ink); stroke(g, [hip, knee, paw], 5 * grow, H.pale);
+        for (const b of [.3, 1.1, 1.9]) blade(g, paw[0], paw[1], paw[0] + cos(b) * 17 * grow * f, paw[1] + sin(b) * 15 * grow, 5 * grow, H.white, H.ink, null);
+      }
+    }
+    const p = P[P.length - 1], before = P[max(0, P.length - 6)], dir = atan2(p[1] - before[1], p[0] - before[0]);
+    head(g, p[0], p[1], dir, cos(dir) < 0 ? -1 : 1, .95 * grow, t);
+  }
+  // the head's own cells, kept once, so that it can come apart into them
+  let CELLS = null;
+  function headCells() {
+    if (CELLS) return CELLS; const c = document.createElement('canvas'); c.width = c.height = 320; const g = c.getContext('2d', { willReadFrequently: true });
+    head(g, 130, 160, .5, 1, 1.25); const d = g.getImageData(0, 0, 320, 320).data; CELLS = [];
+    for (let y = 0; y < 320; y += 4) for (let x = 0; x < 320; x += 4) { const i = (y * 320 + x + 1) * 4; if (d[i + 3] > 200) CELLS.push([x - 160, y - 160, `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`]); }
+    return CELLS;
+  }
+  const facing = (a) => (cos(a) < -.05 ? -1 : 1);
+
   Object.assign(DRAW, {
+    // the blade level at the hip. Only a faint light on it; the colour drains out of everything else
     hab1charge: {
-      dim: (e) => .66 * ramp(e.t, 0, MOVES.hab1.wu * .65),
+      grey: (e) => .92 * ramp(e.t, 0, MOVES.hab1.wu * .75),
+      dim: (e) => .38 * ramp(e.t, 0, MOVES.hab1.wu * .8),
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, MOVES.hab1.wu), c = cos(q.face), x = q.x - c * 8, y = q.y - HIP - 6, f = floor(now / 45);
-        inward(g, x, y - 8, e.t, u, 1500, 30, H.hot);
-        ring(g, q.x, q.y, 74 - 46 * u, 2 + 3 * u, H.hot, e.t * 5); ring(g, q.x, q.y, 112 - 76 * u, 2, H.deep, -e.t * 4);
-        petals(g, q.x, q.y + 4, e.t, 30, 1510, 46, 80 * u, u);
-        for (const b of CROSS) if (u > .3) cut(g, x, y - 14, b, 190 * out(ramp(u, .3, .95)), 7 * ramp(u, .3, 1) * (f % 2 ? 1 : .6), H.hot, H.dark, H.white);
-        if (u > .55) star(g, x, y - 14, 8 + 34 * ramp(u, .55, 1) * (f % 2 ? 1 : .7), H.white, e.t * 4, H.deep);
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab1.wu), c = cos(q.face), x = q.x - c * 6, y = q.y - HIP + 5;
+        motes(g, q.x, q.y, e.t, 46, 1500, 60, 76, u);
+        const tip = x - facing(q.face) * (26 + 16 * u);
+        blade(g, x + facing(q.face) * 8, y, tip, y, 3 + 6 * u, H.pale, H.deep, H.white);
+        if (u > .55) blade(g, x + facing(q.face) * 16, y, tip - facing(q.face) * 20, y, 2 + 2 * (floor(now / 80) % 2), H.white, null, null);
+        if (u > .82) star(g, tip + facing(q.face) * 6, y, 6 + 14 * ramp(u, .82, 1), H.white, 0, H.deep);
       },
     },
-    // two cuts crossing, a breath, and then the X tears open
+    // one stroke from the hip to the sky. A crescent as tall as a house crosses the view, and then the sky opens where it went
     hab1: {
-      dim(e) { return .72 * (1 - ramp(e.t, e.at + .4, e.dur - .05)); },
-      flash(e) { return max(.8 * (1 - ramp(e.t, 0, .1)), e.t >= e.at ? .85 * (1 - ramp(e.t, e.at, e.at + .14)) : 0); },
+      grey: (e) => .92 * (1 - ramp(e.t, .85, e.dur - .1)),
+      dim: (e) => .42 * (1 - ramp(e.t, .85, e.dur - .05)),
+      flash: (e) => .45 * (1 - ramp(e.t, 0, .1)),
       ground(g, e) {
-        const k = out(ramp(e.t, e.at, e.at + .08)), fade = 1 - ramp(e.t, e.at + .45, e.dur); if (k <= 0) return;
-        for (const b of CROSS) { cut(g, e.x, e.y, b * .75, 250 * k, 17 * fade, H.ink, H.deep, null); for (let i = -4; i <= 4; i++) if (i) { const px = e.x + cos(b * .75) * i * 26 * k, py = e.y + sin(b * .75) * i * 26 * k; blade(g, px, py, px + (rnd(i + b + 1520) - .5) * 40, py + (i % 2 ? 1 : -1) * 22 * rnd(i + 1521), 5 * fade, H.ink, H.deep, null); } }
+        const gone = min(e.d, MOVES.hab1.speed * e.t), fade = 1 - ramp(e.t, .7, e.dur); if (gone < 8) return;
+        blade(g, e.x, e.y, e.x + cos(e.a) * gone, e.y + sin(e.a) * gone, 5 * fade, H.pale, H.deep, null);
       },
       over(g, e, now) {
-        const t = e.t, x = e.x, y = e.y - HIP, d = t - e.at, f = floor(now / 50);
-        if (d < 0) {
-          // the two strokes, one after the other, far past the edges of the view; they hang there
-          CROSS.forEach((b, i) => { const k = out(ramp(t, i * .06, i * .06 + .07)); if (k <= 0) return; const w = t < .16 ? 24 - 90 * max(0, t - .07) : 8 + 3 * ((f + i) % 2);
-            blade(g, x - cos(b) * 270, y - sin(b) * 270 * (i ? 1 : 1), x - cos(b) * 270 + cos(b) * 540 * k, y - sin(b) * 270 + sin(b) * 540 * k, w, H.hot, H.dark, H.white); });
-          for (let i = 0; i < 30; i++) { const b = CROSS[i % 2], along = (rnd(i + 1530) - .5) * 380, off = (rnd(i + 1531) - .5) * 44, up = t * (14 + 22 * rnd(i + 1532)); cut(g, x + cos(b) * along - sin(b) * off, y + sin(b) * along + cos(b) * off - up, b, 6 + 10 * rnd(i + 1533), 3, i % 3 ? H.pale : H.gold, null, null); }
-          petals(g, x, e.y, t, 22, 1540, 90, 70);
-          return;
+        const t = e.t, dir = heading(e), d = MOVES.hab1.speed * t;
+        // the split: it comes after the light has passed
+        const open = ramp(t, .5, .6) * (1 - ramp(t, 1.05, 1.4));
+        if (open > 0) { const [sx, sy] = flight(e, 150); split_sky(g, sx, sy, open, t); }
+        // the stroke itself, hip to sky
+        if (t < .2) { const [x0, y0] = flight(e, -40), [x1, y1] = flight(e, 40 + 500 * out(ramp(t, 0, .12))); blade(g, x0, y0 + 16, x1, y1, 10 * (1 - ramp(t, .06, .2)), H.white, H.blue, null); }
+        if (d < 1100) {
+          const [x, y] = flight(e, 20 + d), R = 96 + 78 * out(ramp(t, 0, .16));
+          // thin light it leaves behind
+          for (let i = 0; i < 9; i++) { const off = (i - 4) / 4 * R * .9, len = min(d, 90 + 220 * rnd(i + 1520)), back = 24 + 30 * abs(i - 4) / 4, nx = -sin(dir), ny = cos(dir); blade(g, x - cos(dir) * (back + len) + nx * off, y - sin(dir) * (back + len) + ny * off, x - cos(dir) * back + nx * off, y - sin(dir) * back + ny * off, i % 2 ? 3 : 5, i % 2 ? H.blue : H.pale, null, null); }
+          crescent(g, x + cos(dir) * 4, y + sin(dir) * 4, dir, R * 1.02, 60, H.gold, null, 1.52, .66);
+          crescent(g, x, y, dir, R, 52, H.blue, H.gold, 1.5, .66);
+          crescent(g, x - cos(dir) * 3, y - sin(dir) * 3, dir, R * .93, 40, H.pale, null, 1.46, .66);
+          crescent(g, x - cos(dir) * 6, y - sin(dir) * 6, dir, R * .85, 27, H.white, null, 1.42, .66);
+          motes(g, x - cos(dir) * 60, y, t, 30, 1530, 60, 70);
         }
-        // it opens: both lines burst, thin cuts pour out along them
-        const grow = out(ramp(d, 0, .06)), shut = 1 - ramp(d, .14, .5);
-        for (const b of CROSS) {
-          blade(g, x - cos(b) * 310, y - sin(b) * 310, x + cos(b) * 310, y + sin(b) * 310, 58 * shut * grow, H.deep, H.ink, null);
-          blade(g, x - cos(b) * 290, y - sin(b) * 290, x + cos(b) * 290, y + sin(b) * 290, 32 * shut * grow, H.hot, null, H.white);
-          for (const side of [-1, 1]) cut(g, x - sin(b) * side * (16 + 90 * d), y + cos(b) * side * (16 + 90 * d), b, 420 * grow, 4 * (1 - ramp(d, .1, .42)), H.pale, H.deep, null);
-        }
-        for (let i = 0; i < 46; i++) { const born = .2 * rnd(i + 1550), life = ramp(d, born, born + .28); if (d < born || life >= 1) continue; const b = CROSS[i % 2] + (rnd(i + 1551) - .5) * .5, along = (rnd(i + 1552) - .5) * 260, big = i % 9 === 0;
-          cut(g, x + cos(CROSS[i % 2]) * along + (rnd(i + 1553) - .5) * 40, y + sin(CROSS[i % 2]) * along + (rnd(i + 1554) - .5) * 40, b, (70 + 220 * rnd(i + 1555)) * out(ramp(d, born, born + .05)), (big ? 18 : 3 + 5 * rnd(i + 1556)) * (1 - life), big ? H.deep : i % 3 ? H.white : H.hot, big || i % 3 === 0 ? H.ink : null, null); }
-        if (d < .16) star(g, x, y, 30 + 420 * d, H.white, .4, H.deep);
-        ring(g, e.x, e.y, 24 + 170 * out(ramp(d, 0, .34)), 9 * (1 - ramp(d, .06, .34)), H.white, d * 4); ring(g, e.x, e.y, 14 + 120 * out(ramp(d, .06, .42)), 6 * (1 - ramp(d, .1, .42)), H.hot, -d * 5);
-        shards(g, x, y, d, 30, 1560, 290, .6, H.hot, H.ink);
-        petals(g, x, e.y, t, 40, 1570, 60 + 130 * out(ramp(d, 0, .5)), 110, 1 - ramp(d, .45, .8));
+        // afterwards: motes where it passed
+        if (t > .3) for (let i = 0; i < 40; i++) { const [px, py] = flight(e, rnd(i + 1540) * 320), age = t - .3, k = 1 - ramp(t, .9, e.dur); if (rnd(i + 1541) < k) dot(g, px + (rnd(i + 1542) - .5) * 40, py - age * (14 + 26 * rnd(i + 1543)), i % 4 ? H.white : H.blue); }
       },
     },
-    // the blade goes up; high above the ground the air splits along a line
+    // the blade goes slowly up, the wind gets up, and the dragon comes out of the air and winds about the sword
     hab2charge: {
-      dim: (e) => .72 * ramp(e.t, 0, MOVES.hab2.wu * .6),
+      grey: (e) => .7 * ramp(e.t, 0, MOVES.hab2.wu * .7),
+      dim: (e) => .6 * ramp(e.t, 0, MOVES.hab2.wu * .7),
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu), c = cos(q.face), s = sin(q.face), x = q.x - c * 3, y = q.y - HIP - 20 - 8 * u, f = floor(now / 45), A = area({ x: q.x, y: q.y, a: q.face, d: MOVES.hab2.range });
-        inward(g, x, y, e.t, u, 1600, 30, H.hot); petals(g, q.x, q.y + 4, e.t, 26, 1610, 40, 110 * u, u);
-        ring(g, q.x, q.y, 76 - 48 * u, 2 + 3 * u, H.hot, e.t * 6);
-        if (u > .2) { const h = 230 * out(ramp(u, .2, .8)); blade(g, x, y + 8, x, y - h, 15 * ramp(u, .2, 1) * (f % 2 ? 1 : .75), H.hot, H.deep, H.white); }
-        if (u > .55) { const k = out(ramp(u, .55, 1)); ring(g, A.cx, A.cy, A.rx * (1.5 - .5 * k), 3, H.deep, e.t * 3); cut(g, A.cx, A.cy - 190, 0, A.rx * 2.9 * k, 13 * k * (f % 2 ? 1 : .7), H.hot, H.ink, H.white); }
-        if (u > .75) star(g, x, y, 10 + 30 * ramp(u, .75, 1), H.white, e.t * 5, H.deep);
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu);
+        // wind: long thin lines bending round the swordsman
+        for (let i = 0; i < 24 * u; i++) { const k = (rnd(i + 1600) + e.t * (1.1 + rnd(i + 1601))) % 1, b = rnd(i + 1602) * TAU + k * 5, R = 110 - 70 * k + 30 * rnd(i + 1603), py = q.y + 8 - 70 * rnd(i + 1604) - 30 * k; stroke(g, Array.from({ length: 6 }, (_, j) => [q.x + cos(b + j * .14) * R, py + sin(b + j * .14) * R * .3 - j * 2]), 2, i % 3 ? H.pale : H.white); }
+        motes(g, q.x, q.y, e.t, 50, 1610, 80, 120, u);
+        ring(g, q.x, q.y, 30 + 50 * ((e.t * 1.6) % 1), 3 * (1 - ((e.t * 1.6) % 1)), H.pale, e.t * 3);
+        blade(g, q.x, q.y - HIP - 8, q.x, q.y - HIP - 30 - 66 * out(ramp(u, .1, .6)), 4 + 5 * u, H.blue, H.deep, H.white);
+        if (u > .75) star(g, q.x, q.y - HIP - 96, 8 + 16 * ramp(u, .75, 1), H.white, e.t * 4, H.deep);
       },
+      ghost(g, e) { const q = e.q, u = ramp(e.t, MOVES.hab2.wu * .18, MOVES.hab2.wu); if (u > 0) dragon(g, q, [q.x, q.y], facing(q.face), 1.5 * out(u) * .45 + 1.5 * u * .55, e.t, .75 + .25 * u); },
     },
-    // and the sky pours down it
+    // it follows the blade down
     hab2: {
-      dim(e) { return .72 * (1 - ramp(e.t, 1.05, e.dur - .05)); },
-      flash(e) { return max(.6 * (1 - ramp(e.t, 0, .09)), e.t >= .95 ? .6 * (1 - ramp(e.t, .95, 1.07)) : 0); },
+      grey: (e) => .7 * (1 - ramp(e.t, 1.5, e.dur - .2)),
+      dim: (e) => .62 * (1 - ramp(e.t, 1.5, e.dur - .1)),
+      flash(e) { const q = e.t - e.hit; return q >= 0 ? .9 * (1 - ramp(q, 0, .16)) : 0; },
       ground(g, e) {
-        const A = area(e), k = out(ramp(e.t, .08, .2)), fade = 1 - ramp(e.t, 1.05, e.dur); if (k <= 0) return;
-        poly(g, Array.from({ length: 22 }, (_, i) => { const b = i / 22 * TAU, R = (i % 2 ? 1.04 : 1.3) * k * fade; return [A.cx + cos(b) * A.rx * R, A.cy + sin(b) * A.ry * R]; }), H.ink, H.deep);
+        const q = e.t - e.hit, fade = 1 - ramp(e.t, 1.7, e.dur); if (q < 0) return; const k = out(ramp(q, 0, .12));
+        poly(g, Array.from({ length: 26 }, (_, i) => { const b = i / 26 * TAU, R = (i % 2 ? 42 : 66 + 24 * rnd(i + 1620)) * k * fade; return [e.tx + cos(b) * R, e.ty + sin(b) * R * .5]; }), H.ink, H.deep);
+        for (let i = 0; i < 11; i++) { const b = i / 11 * TAU + .3, R = (90 + 70 * rnd(i + 1621)) * k; blade(g, e.tx + cos(b) * 30, e.ty + sin(b) * 15, e.tx + cos(b) * R, e.ty + sin(b) * R * .5, 5 * fade, H.pale, H.deep, null); }
       },
       over(g, e, now) {
-        const A = area(e), t = e.t, head = out(ramp(t, 0, .12)), thin = 1 - ramp(t, .78, .98), top = A.cy - 340, foot = top + 340 * head, f = floor(now / 45);
-        if (thin > .02) {
-          const w = A.rx * thin;
-          fall(g, A.cx, A.cy, w, A.ry * head, top, foot, t, 1620, H.deep, H.ink);
-          fall(g, A.cx, A.cy, w * .68, A.ry * head * .7, top, foot - 6, t, 1640, H.hot, null);
-          fall(g, A.cx, A.cy, w * .3, A.ry * head * .35, top, foot - 10, t, 1660, H.pale, null);
-          // the cuts inside it, running down
-          for (let i = 0; i < 46; i++) { const k = (rnd(i + 1670) + t * (2.2 + rnd(i + 1671))) % 1, px = A.cx + (rnd(i + 1672) - .5) * w * 1.8, py = top + 355 * k * head, len = 30 + 70 * rnd(i + 1673); blade(g, px, py - len, px + (rnd(i + 1674) - .5) * 6, py + 8, 3 + 4 * rnd(i + 1675), i % 4 ? H.white : H.deep, null, null); }
-          cut(g, A.cx, top, 0, A.rx * 2.9 * thin, 12 + 3 * (f % 2), H.pale, H.deep, H.white);
+        const q = e.t - e.hit; if (q < 0) return;
+        const x = e.tx, y = e.ty;
+        // the circle of the blow, out across the whole ground
+        for (const [lag, w, col] of [[0, 15, H.white], [.07, 9, H.blue], [.17, 5, H.pale]]) { const k = ramp(q - lag, 0, .55); if (k > 0 && k < 1) { const R = 30 + 300 * out(k); stroke(g, arc(x, y, R, R * .5, 0, 0, PI), w * (1 - k) + 2, col); stroke(g, arc(x, y, R, R * .5, 0, PI, TAU), w * (1 - k) + 2, col); } }
+        // white-blue light bursting up from where it went in
+        const die = ramp(q, .18, .75);
+        if (die < 1) {
+          const burst = (R, tall, col, rim, seed) => poly(g, Array.from({ length: 31 }, (_, i) => { const b = PI + i / 30 * PI, spike = i % 2 ? .55 + .2 * rnd(i + seed) : 1 + .45 * rnd(i + seed + floor(e.t * 14)); return [x + cos(b) * R * spike, y + 8 + sin(b) * tall * spike]; }), col, rim);
+          const k = out(ramp(q, 0, .1));
+          burst(128 * k * (1 - die * .5), 146 * k * (1 - die), H.blue, H.deep, 1630); burst(92 * k * (1 - die * .6), 106 * k * (1 - die), H.pale, null, 1660); burst(56 * k * (1 - die), 66 * k * (1 - die), H.white, null, 1690);
+          blade(g, x, y - 330 * k, x, y + 22, 58 * (1 - die) * k, H.pale, H.blue, H.white);
+          shards(g, x, y - 20, q, 26, 1700, 280, .7, H.blue, H.ink);
         }
-        // where it lands: blades thrown up and out, a ring for every blow
-        if (t > .1) {
-          for (let i = 0; i < 26; i++) { const k = (rnd(i + 1680) + t * 3.4) % 1, u = rnd(i + 1681) * 2 - 1, px = A.cx + u * A.rx, py = A.cy + A.ry * sqrt(1 - u * u) * rnd(i + 1682), h = (22 + 52 * rnd(i + 1683)) * sin(k * PI) * thin; blade(g, px, py, px + u * h * 1.1, py - h, 9 * (1 - k) * thin, i % 3 ? H.pale : H.hot, H.dark, null); }
-          for (let i = 0; i < MOVES.hab2.hits; i++) { const q = t - .1 - i * MOVES.hab2.every; if (q < 0 || q > .3) continue; ring(g, A.cx, A.cy, A.rx * (.6 + 1.3 * out(q / .3)), 8 * (1 - q / .3), H.white, i * 2);
-            for (let j = 0; j < 4; j++) cut(g, A.cx + (rnd(i * 5 + j + 1690) - .5) * A.rx * 1.6, A.cy - 90 * rnd(i * 5 + j + 1691), (rnd(i * 5 + j + 1692) - .5) * 1.4, 90 + 120 * rnd(j + i), 6 * (1 - q / .3), H.white, H.deep, null);
-            shards(g, A.cx + (rnd(i + 1700) - .5) * A.rx, A.cy, q, 8, 1710 + i * 11, 200, .3, H.hot, H.ink); }
-          petals(g, A.cx, A.cy, t, 34, 1720, A.rx * 1.35, 90, 1 - ramp(t, 1.05, 1.4));
-        }
-        // the last stroke: one line down the middle of it, and it all comes apart
-        const q = t - .95;
-        if (q >= 0) {
-          blade(g, A.cx, A.cy - 330, A.cx, A.cy + 90, 26 * (1 - ramp(q, .04, .3)), H.white, H.deep, null);
-          if (q < .14) star(g, A.cx, A.cy - 20, 20 + 300 * q, H.white, .2, H.deep);
-          for (let i = 0; i < 22; i++) { const born = .08 * rnd(i + 1730), life = ramp(q, born, born + .24); if (q < born || life >= 1) continue; cut(g, A.cx + (rnd(i + 1731) - .5) * A.rx, A.cy - 150 * rnd(i + 1732), (rnd(i + 1733) - .5) * 1.1, (60 + 160 * rnd(i + 1734)) * out(ramp(q, born, born + .05)), (3 + 6 * rnd(i + 1735)) * (1 - life), i % 3 ? H.white : H.hot, i % 2 ? H.ink : null, null); }
-          shards(g, A.cx, A.cy - 30, q, 26, 1740, 260, .45, H.hot, H.ink);
-        }
+        // hundreds of points of light
+        for (let i = 0; i < 90; i++) { const age = q - rnd(i + 1710) * .5; if (age < 0 || age > 1.3) continue; const b = rnd(i + 1711) * TAU, R = 30 + 190 * rnd(i + 1712) * out(ramp(age, 0, .8)); dot(g, x + cos(b) * R, y + sin(b) * R * .5 - age * (20 + 70 * rnd(i + 1713)), i % 3 ? H.white : H.blue, age < .5 && i % 4 === 0 ? 2 : 1); }
+      },
+      ghost(g, e) {
+        const f = facing(e.a), q = e.t - e.hit, hx = e.tx, hy = e.ty - 70;
+        if (q < .1) return dragon(g, e, [e.tx, e.ty - 8], f, 1.5 + ramp(e.t, 0, e.hit) ** 1.6, e.t + 2);
+        const dir = f > 0 ? .5 : PI - .5, gone = ramp(q, .65, 1.6);
+        // its head stays a moment over the place
+        if (gone <= 0) return head(g, hx - cos(dir) * 36, hy - sin(dir) * 36, dir, f, 1.25, e.t);
+        // and comes apart into light
+        headCells().forEach(([dx, dy, col], i) => {
+          const born = rnd(i + 1800) * .6 + (dx * f + 100) / 900, age = gone - born, px = hx - cos(dir) * 36 + dx * f, py = hy - sin(dir) * 36 + dy;
+          if (age <= 0) return dot(g, px, py, col, 2);
+          if (age > .45) return; dot(g, px + (rnd(i + 1801) - .5) * 90 * age, py - (30 + 130 * rnd(i + 1802)) * age, age < .12 ? H.white : i % 3 ? H.pale : H.blue, age < .2 ? 2 : 1);
+        });
       },
     },
   });
 
-  const SEE_THROUGH = new Set(['enma1charge', 'enma1', 'enma2charge', 'enma2', 'hab2']);
+  const SEE_THROUGH = new Set(['enma1charge', 'enma1', 'enma2charge', 'enma2']);
   let SHEET = null;
 
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
   function over(g, now, W) {
-    if (!FX.length) return; const [cx, cy] = W.camera(), was = g.globalAlpha; let dim = 0, flash = 0;
-    for (const e of FX) { if (!e.near) continue; const D = DRAW[e.k]; if (D.dim) dim = max(dim, D.dim(e)); if (D.flash && !e.calm) flash = max(flash, D.flash(e)); e.cam = [cx, cy]; }
+    if (!FX.length) return; const [cx, cy] = W.camera(), was = g.globalAlpha; let dim = 0, flash = 0, grey = 0;
+    for (const e of FX) { if (!e.near) continue; const D = DRAW[e.k]; if (D.dim) dim = max(dim, D.dim(e)); if (D.grey) grey = max(grey, D.grey(e)); if (D.flash && !e.calm) flash = max(flash, D.flash(e)); e.cam = [cx, cy]; }
     const wash = (col, a) => { if (a <= .01) return; g.globalAlpha = was * a; g.fillStyle = col; g.fillRect(cx - 60, cy - 60, 1500, 900); g.globalAlpha = was; };
+    if (grey > .01) { g.save(); g.globalCompositeOperation = 'saturation'; wash('#808080', grey); g.restore(); g.globalAlpha = was; } // the colour drains from the world
     wash(C.ink, dim);
     g.save(); let sheet = null;
-    for (const e of FX) {
-      e.cam = e.cam || [cx, cy]; if (!SEE_THROUGH.has(e.k)) { DRAW[e.k].over(g, e, now); continue; }
+    const thin = () => { // the see-through layer, laid over the world in one piece
       if (!sheet) { SHEET = SHEET || document.createElement('canvas'); if (SHEET.width !== g.canvas.width || SHEET.height !== g.canvas.height) { SHEET.width = g.canvas.width; SHEET.height = g.canvas.height; } sheet = SHEET.getContext('2d'); sheet.setTransform(1, 0, 0, 1, 0, 0); sheet.clearRect(0, 0, SHEET.width, SHEET.height); sheet.setTransform(1, 0, 0, 1, -cx, -cy); }
-      DRAW[e.k].over(sheet, e, now);
+      return sheet;
+    };
+    for (const e of FX) {
+      e.cam = e.cam || [cx, cy]; const D = DRAW[e.k];
+      if (D.ghost) D.ghost(thin(), e, now);
+      D.over(SEE_THROUGH.has(e.k) ? thin() : g, e, now);
     }
     if (sheet) { g.globalAlpha = was * .6; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(SHEET, 0, 0); g.globalAlpha = was; }
     g.restore();
@@ -910,7 +1009,7 @@ window.SWORDS = (() => {
   //  moves[id]: { name, m, wu, act, rec, stam, stag, knock, cd, ahead?, tone: [hz, rise], tick(p, mv, dt, W), see(W, q, { x, y, a, near, calm }) }
   //    tick = the owner's machine, every step of the move: do the harm here. Delayed harm: SWORDS.after(sec, (W) => ...); a flying cut: SWORDS.fly(...)
   //    see  = everybody, once, when the wind-up ends: return { k: id, t: 0, dur, x, y, a, near, calm } for draw[k] to paint
-  //  draw[id + 'charge'] (the wind-up) and draw[id]: { over(g, e, now), ground?(g, e), dim?(e), flash?(e) }
+  //  draw[id + 'charge'] (the wind-up) and draw[id]: { over(g, e, now), ghost?(g, e, now) see-through, ground?(g, e), dim?(e), grey?(e), flash?(e) }
   function add(set) {
     Object.assign(MOVES, set.moves); Object.assign(BY, set.by); Object.assign(DRAW, set.draw);
     for (const id in set.moves) TONE[id] = set.moves[id].tone || [120, 300];
@@ -920,7 +1019,7 @@ window.SWORDS = (() => {
   const after = (wait, f) => LATER.push({ wait, f });
   // needs speed, half and range in moves[id]
   const fly = (p, mv, a = p.face) => FLYING.push({ p, mv, x: p.x + cos(a) * 16, y: p.y + sin(a) * 12, a, left: MOVES[mv.id].range, hit: new Set() });
-  const pix = { poly, stroke, arc, ring, blade, cut, crescent, star, shards, inward, rnd, ramp, out, HIP };
+  const pix = { poly, stroke, arc, ring, blade, cut, crescent, star, shards, inward, dot, rnd, ramp, out, HIP };
 
   return { add, after, fly, pix, MOVES, CASTS, of, idOf, move, veto, used, tick, world, under, over };
 })();

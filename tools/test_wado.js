@@ -62,14 +62,14 @@ async function main() {
   check(`1080 Pound Phoenix: three cuts, the middle of them hurting most (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] > 9000 - s.hp[1], JSON.stringify(s));
   check('not behind, not past its range; the longest cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.enma2 > 15 && !s.clip, JSON.stringify(s));
   // Ame no Habakiri
-  await T.hold('habakiri'); await run(1500); check('Ame no Habakiri is in the hand', (await state()).w === 'habakiri' && (await state()).skill === 'Paradise Totsuka');
-  await T.foes([['brute', 120, 0], ['marine', 130, 30], ['marine', -90, 0], ['marine', 330, 0]]); await ready(); const hs = (await state()).st; await T.key('KeyF', 50); await run(720); const x1 = await state();
-  await run(1800); s = await state();
-  check(`Paradise Totsuka cuts (${9000 - x1.hp[0]}) and then the X opens (${x1.hp[0] - s.hp[0]})`, x1.hp[0] < 9000 && x1.hp[1] < 9000 && s.hp[0] < x1.hp[0] && s.hp[1] < x1.hp[1], JSON.stringify([x1.hp, s.hp]));
-  check('nobody else; stamina and a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.hab1 > 8 && s.st < hs + 1 && !s.clip, JSON.stringify(s));
-  await T.foes([['brute', 120, 0], ['marine', 150, 40], ['marine', -90, 0], ['marine', 340, 0]]); await ready(); await press('KeyY', 2900); s = await state();
-  check(`Paradise Waterfall pours on both (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
-  check('not behind, not past its range; a long cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.hab2 > 15 && !s.clip, JSON.stringify(s));
+  await T.hold('habakiri'); await run(1500); check('Ame no Habakiri is in the hand', (await state()).w === 'habakiri' && (await state()).skill === 'Heavenly Severance');
+  await T.foes([['brute', 120, 0], ['marine', 300, 20], ['marine', -90, 0], ['marine', 150, 120]]); await ready(); const hs = (await state()).st; await T.key('KeyF', 50); await run(2800); s = await state();
+  check(`Heavenly Severance cuts through both, far out (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
+  check('not behind or beside; stamina and a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.hab1 > 8 && s.st < hs + 1 && !s.clip, JSON.stringify(s));
+  await T.foes([['brute', 150, 0], ['marine', 150, 150], ['marine', -200, 0], ['marine', 340, 0]]); await ready(); await T.key('KeyY', 50); await run(1200); const calm = await state();
+  check('the dragon strikes only after it has risen', calm.hp[0] === 9000, JSON.stringify(calm.hp)); await run(2600); s = await state();
+  check(`Ama no Ryu lands hard, its circle reaches farther but weaker (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] > 2 * (9000 - s.hp[1]), JSON.stringify(s));
+  check('not past the circle; the longest cooldown', s.hp[2] === 9000 && s.wcd.hab2 > 19 && !s.clip, JSON.stringify(s));
   // obtaining it: the weapon chest
   await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Wado Ichimonji')).click()); await run(300); check('the weapon chest hands it over', (await state()).w === 'wado');
