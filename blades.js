@@ -2120,6 +2120,879 @@
     });
   }
 
+  // ================= Smoothie's claymore =================
+  ITEMS.add([sword('smoothiesword', 'Smoothie\'s Sword', 'greatsword', 162, 6.6, { str: 'A', dex: 'C', tec: 'B' }, 'legendary', 'The long claymore of Sweet Commander Charlotte Smoothie, the Minister of Juice.', 'Juice Slash', 'Giant Wring')]);
+
+  {
+    const E = ENERGY, JUICE = E.palette(['#1a0410', '#4a0a2c', '#96164e', '#e0386c', '#ff9a7a', '#fff0d8']), INK = '#4a0a2c', HOT = '#fff0d8';
+    const MOVE = {
+      // a crescent of juice flies off the blade, joined to it by its own wake, and cuts each one it crosses
+      smooth1: { name: 'Juice Slash', tone: [130, 420], m: 2.9, wu: .48, act: .14, rec: .65, stam: 34, stag: 80, knock: 130, cd: 8, far: 175, fly: .3, steps: 6, wide: 66, ahead: 100 },
+      // the juice she has wrung out swells the claymore into a giant's blade, and it comes down from overhead
+      smooth2: { name: 'Giant Wring', tone: [70, 240], m: 4.2, wu: 1, act: .16, rec: 1, stam: 56, stag: 170, knock: 260, cd: 18, far: 160, wide: 34, radius: 68, ahead: 120 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    // a body of juice along f, w(k) thick: smooth and glossy, beads hanging off its edge
+    function liquid(f, w, n, seed, T, thin = 1) {
+      for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; E.blob(X, Y, r * 1.2, r * 1.2, .5, .7 * thin); E.blob(X, Y, r * .82, r * .82, .68, .5); E.blob(X, Y, r * .3, r * .3, 1.08, .25);
+        if (i % 6 === 2 && k > .1 && k < .95) { const a = rnd(i + seed) * TAU + T * 2, d = r * (1.3 + .7 * rnd(i * 5 + seed)); E.blob(X + cos(a) * d, Y + sin(a) * d, r * .34 + 2, r * .42 + 2, .68, .3); } }
+    }
+    const streak = (g, f, w) => { if (w >= 2) stroke(g, Array.from({ length: 30 }, (_, i) => f(.08 + .84 * i / 29)), round(w), HOT); };
+    const drops = (g, X, Y, d, n, seed, spread) => { for (let i = 0; i < n; i++) { const life = .22 + .34 * rnd(i + seed); if (d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 80 + 210 * rnd(i + seed + 2); dot(g, X + cos(a) * (spread + v * d), Y + sin(a) * (spread * .7 + v * d) + 280 * d * d, i % 3 ? '#e0386c' : '#ff9a7a', rnd(i + seed + 3) < .3 ? 6 : 4); } };
+    MOVE.smooth1.tick = (p, mv, dt, W) => {
+      const M = MOVE.smooth1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), a = p.face, d = split(W, x, y, a, M.far), struck = new Set();
+      const hit = (W2, at) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (along > -8 && along < at + (e.r || 8) && off < (along > 40 ? M.wide : 26) + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.09); W2.shake(6); } };
+      for (let i = 1; i <= M.steps; i++) SWORDS.after(M.fly * i / M.steps, (W2) => hit(W2, d * i / M.steps + 12));
+    };
+    MOVE.smooth1.see = (W, q, S) => {
+      const M = MOVE.smooth1;
+      if (S.near) { W.noise(.4, .32, 1100); W.tone(240, .3, 'sine', .14, 380); W.shake(5); W.later(M.fly, () => { W.noise(.45, .26, 700); W.tone(180, .25, 'sine', .14, -120); W.shake(4); }); }
+      return { ...S, k: 'smooth1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .85 };
+    };
+    MOVE.smooth2.tick = (p, mv, dt, W) => {
+      const M = MOVE.smooth2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), d = split(W, x, y, p.face, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(.16, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((along > -8 && along < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .8) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, p.face); n++; } } if (n) W2.freeze(.16); W2.shake(12); });
+    };
+    MOVE.smooth2.see = (W, q, S) => {
+      const M = MOVE.smooth2;
+      if (S.near) { W.noise(.3, .3, 500); W.tone(300, .18, 'sawtooth', .1, -220); W.later(.16, () => { W.noise(.7, .42, 800); W.tone(52, .7, 'sine', .34, -18); W.tone(140, .3, 'sine', .16, -90); W.shake(12); }); }
+      return { ...S, k: 'smooth2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.1 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { smoothiesword: ['smooth1', 'smooth2'] },
+      casts: {
+        // the claymore wound back low, then one level sweep with the whole body
+        smooth1: [[0, {}], [.5, { r: [-6, 1], ang: 165, l: [-5, 2], lean: -4, crouch: 5, wide: 11 }], [1, { r: [-9, 0], ang: 190, l: [-8, 1], lean: -7, crouch: 7, wide: 13 }], [1.25, { r: [14, -2], ang: -15, l: [11, -1], lean: 12, crouch: 6, wide: 14 }], [2.4, { r: [12, -1], ang: -30, l: [9, 0], lean: 8, crouch: 5, wide: 12 }], [3, {}]],
+        // raised in both hands straight overhead, held while it swells, and brought all the way down
+        smooth2: [[0, {}], [.3, { r: [3, -12], ang: -90, l: [1, -11], crouch: 3, wide: 11 }], [1, { r: [-4, -15], ang: -112, l: [-6, -14], lean: -8, crouch: 2, wide: 14 }], [1.25, { r: [14, 2], ang: 35, l: [11, 2], lean: 15, crouch: 10, wide: 16 }], [2.4, { r: [13, 3], ang: 40, l: [10, 3], lean: 12, crouch: 9, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        smooth1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.smooth1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.smooth1.wu), x = q.x - cos(q.face) * 16, y = q.y - HIP;
+            if (E.field(e.cam, x - 70, y - 60, x + 70, y + 60, now / 1000)) { for (let i = 0; i < 20; i++) { const k = (rnd(i + 190) + e.t * 1.8) % 1, a = rnd(i + 191) * TAU, r = 46 * (1 - k); E.blob(x + cos(a) * r, y + sin(a) * r * .75, 2 + 6 * k * u, 3 + 6 * k * u, .5 + .3 * k, .4); } E.blob(x, y, 5 + 12 * u, 5 + 12 * u, .55 + .55 * u, .9); E.paint(g, JUICE); }
+          },
+        },
+        smooth2charge: {
+          dim: (e) => .6 * ramp(e.t, 0, MOVE.smooth2.wu),
+          over(g, e, now) {
+            const q = e.q, T = now / 1000, u = ramp(e.t, 0, MOVE.smooth2.wu), x = q.x - cos(q.face) * 6, y = q.y - HIP - 14, H = 24 + 112 * out(ramp(u, .15, .9)), B = (k) => [x - cos(q.face) * 14 * k * k + sin(k * 7 + e.t * 9) * 2, y - H * k];
+            if (E.field(e.cam, x - 90, y - 180, x + 90, y + 60, T)) { liquid(B, (k) => (4 + 17 * sin(PI * min(1, k * .8 + .1))) * (.35 + .65 * u), 50, 5, T); for (let i = 0; i < 22; i++) { const k = (rnd(i + 195) + e.t * 1.5) % 1, a = rnd(i + 196) * TAU, r = 58 * (1 - k); E.blob(x + cos(a) * r, y - H * .5 + sin(a) * r, 2 + 5 * k * u, 3 + 5 * k * u, .55 + .3 * k, .4); } E.paint(g, JUICE); }
+            streak(g, B, 7 * u);
+          },
+        },
+        // the thrown crescent
+        smooth1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .5, .85)),
+          over(g, e, now) {
+            const M = MOVE.smooth1, T = now / 1000, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, M.fly)), d = e.t - M.fly, die = ramp(d, .1, .42); if (die >= 1) return;
+            const at = (u, v) => [e.x + c * u - s * v, e.y - HIP + s * u + c * v], u = 30 + (e.d - 16) * go, open = .5 + .5 * go;
+            const C = curve(at(u - 46, -M.wide * open), at(u + 56, 0), at(u - 46, M.wide * open)), W0 = curve(at(12 + (u - 12) * die, 0), at((u + 12) / 2, 0), at(u + 4, 0)), cw = (k) => 3 + 19 * sin(PI * k);
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, ...at(u, 0), '#1a0410', '#ff9a7a', e.cam[0], e.cam[1], 137); g.globalAlpha = 1; }
+            const [mx, my] = at(u / 2, 0), B = u / 2 + 120;
+            if (E.field(e.cam, mx - B, my - B, mx + B, my + B, T)) { liquid(W0, (k) => 3 + 8 * k, 36, 3, T, 1 - die); liquid(C, cw, 64, 9, T, 1 - die * .85); E.paint(g, JUICE); }
+            if (die < .55) streak(g, C, 6 * (1 - die * 1.7));
+            if (d >= 0) drops(g, ...at(u, 0), d, 70, 200, 20);
+          },
+        },
+        // the giant's cut: one huge blade of juice from over her head down into the ground, and the splash it makes
+        smooth2: {
+          dim: (e) => .65 * (1 - ramp(e.t, .7, 1.1)),
+          over(g, e, now) {
+            const M = MOVE.smooth2, T = now / 1000, x = e.x, y = e.y - HIP - 14, X = e.x + cos(e.a) * (e.d + 14), Y = e.y + sin(e.a) * (e.d + 14), go = ramp(e.t, 0, .16) ** 1.6, d = e.t - .16, die = ramp(d, .2, .72); if (die >= 1) return;
+            const C = curve([x - cos(e.a) * 16, y - 140], [X, min(y, Y) - 150], [X, Y]), part = (k) => C(k * go), w = (k) => 4 + 40 * sin(PI * min(1, k * go * .85 + .06));
+            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, Y - 16, '#1a0410', '#ff9a7a', e.cam[0], e.cam[1], 139); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(x, X) - 160, Math.min(y, Y) - 200, Math.max(x, X) + 160, Math.max(y, Y) + 110, T)) {
+              liquid(part, w, 80, 7, T, 1 - die);
+              if (d >= 0) {
+                const open = out(ramp(d, 0, .16)), R = M.radius * open;
+                E.blob(X, Y, R * 1.45 * (1 - die * .5) + 2, R * .55 * (1 - die) + 2, .68, .9);
+                E.blob(X, Y - 6, R * .8 * (1 - die) + 2, R * .5 * (1 - die) + 2, 1.08, .6);
+                // the splash thrown up in a crown
+                for (let j = 0; j < 11; j++) { const a = -PI * (j + .5) / 11, L = (50 + 46 * rnd(j + 40)) * open, z = 1 - die; for (let i = 1; i <= 8; i++) { const k = i / 8; E.blob(X + cos(a) * L * k * 1.25, Y + sin(a) * L * k + 70 * die * k, (11 - 7 * k) * z, (13 - 8 * k) * z, .72, .5); } E.blob(X + cos(a) * L * 1.5, Y + sin(a) * L * 1.2 + 110 * die, 8 * z, 10 * z, .8, .3); }
+              }
+              E.paint(g, JUICE);
+            }
+            if (die < .45) streak(g, part, 12 * (1 - die * 2));
+            if (d >= 0 && die < .3) SWORDS.pix.star(g, X, Y - 6, 28 * (1 - die * 3), '#ffffff', .3, INK);
+            if (d >= 0) drops(g, X, Y - 10, d, 120, 240, 34);
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Bamboo, T-Bone's sword =================
+  ITEMS.add([sword('bamboo', 'Bamboo', 'greatsword', 156, 5.8, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'The long bastard sword of Vice Admiral T-Bone, the Ship Cutter. It cuts in straight lines and right angles.', 'Bone Soir', 'Bone Odori')]);
+
+  {
+    const E = ENERGY, BONE = E.palette(['#04140a', '#0c3620', '#1c6a3c', '#4ab86a', '#b8f4b0', '#fbfff4']), INK = '#0c3620', HOT = '#fbfff4';
+    const MOVE = {
+      // three squares are cut out of the air one inside the other, closing on the spot: the middle is cut three times
+      bamboo1: { name: 'Bone Soir', tone: [300, 700], m: 1.15, wu: .55, act: .14, rec: .7, stam: 36, stag: 40, knock: 20, cd: 10, far: 90, seek: 190, sizes: [72, 48, 26], gap: .13, ahead: 100 },
+      // one flying cut that only goes straight and turns at right angles, through whatever stands on its way
+      bamboo2: { name: 'Bone Odori', tone: [200, 900], m: 4.2, wu: .85, act: .14, rec: .9, stam: 52, stag: 150, knock: 220, cd: 17, far: 236, fly: .42, wide: 30, ahead: 140 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    // the flying cut's way, ahead of him (u) and to the side (v)
+    const WAY = [[14, 0], [56, 0], [56, -62], [118, -62], [118, 54], [180, 54], [180, 0], [236, 0]];
+    const way = (x, y, a, d) => { const k = d / MOVE.bamboo2.far, c = cos(a), s = sin(a); return WAY.map(([u, v]) => [x + c * u * k - s * v * k, y + s * u * k + c * v * k]); };
+    // the path as far as k (0..1) of its whole length
+    function upto(P, k) {
+      const L = P.slice(1).map((q, i) => hypot(q[0] - P[i][0], q[1] - P[i][1])); let left = L.reduce((m, n) => m + n, 0) * k; const out = [P[0]];
+      for (let i = 0; i < L.length && left > 0; i++) { const t = min(1, left / (L[i] || 1)); out.push([P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t]); left -= L[i]; }
+      return out;
+    }
+    // a thin body of light round a path, and the hard white edge of the cut down its middle
+    function glow(P, w) { for (let j = 0; j + 1 < P.length; j++) { const [a, b] = P[j], [c, d] = P[j + 1], m = Math.ceil(hypot(c - a, d - b) / 6) || 1; for (let i = 0; i <= m; i++) { const k = i / m; E.blob(a + (c - a) * k, b + (d - b) * k, w, w, .6, .7); E.blob(a + (c - a) * k, b + (d - b) * k, w * .5, w * .5, .95, .3); } } }
+    function edge(g, P, w) { if (w < 2) return; for (let j = 0; j + 1 < P.length; j++) { const [a, b] = P[j], [c, d] = P[j + 1], L = hypot(c - a, d - b) || 1, ux = (c - a) / L, uy = (d - b) / L, h = w / 2; poly(g, [[a - ux * h - uy * h, b - uy * h + ux * h], [c + ux * h - uy * h, d + uy * h + ux * h], [c + ux * h + uy * h, d + uy * h - ux * h], [a - ux * h + uy * h, b - uy * h - ux * h]], HOT, null); } }
+    // where the squares close: on the nearest enemy in front, or ahead. Every screen works it out alike
+    function mark(W, x, y, a) {
+      const M = MOVE.bamboo1; let best = null, near = M.seek;
+      for (const n of W.enemies()) { if (n.alive === false) continue; const d = hypot(n.x - x, n.y - y), off = abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))); if (d < near && off < .7 && W.clear(x, y, n.x, n.y)) { near = d; best = n; } }
+      if (best) return [best.x, best.y];
+      const d = split(W, x, y, a, M.far); return [x + cos(a) * d, y + sin(a) * d];
+    }
+    MOVE.bamboo1.tick = (p, mv, dt, W) => {
+      const M = MOVE.bamboo1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const [X, Y] = mark(W, p.x, p.y, p.face);
+      M.sizes.forEach((R, i) => SWORDS.after(.08 + i * M.gap, (W2) => { if (p.state === 'dead') return; const last = i === M.sizes.length - 1; let n = 0; for (const e of W2.targets()) if (abs(e.x - X) < R + (e.r || 8) && abs(e.y - Y) < R * .8 + (e.r || 8) && W2.clear(X, Y, e.x, e.y)) { W2.damage(e, { ...mv, stag: last ? 90 : mv.stag, knock: last ? 120 : mv.knock, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W2.freeze(last ? .12 : .05); W2.shake(last ? 9 : 4); } }));
+    };
+    MOVE.bamboo1.see = (W, q, S) => {
+      const M = MOVE.bamboo1, [X, Y] = mark(W, q.x, q.y, S.a);
+      if (S.near) M.sizes.forEach((_, i) => W.later(.08 + i * M.gap, () => { W.noise(.16, .3, 3200 + 900 * i); W.tone(900 + 300 * i, .14, 'square', .08, -500); W.shake(4 + 2 * i); if (i === 2) W.tone(70, .4, 'sine', .24, -24); }));
+      return { ...S, k: 'bamboo1', x: q.x, y: q.y, tx: X, ty: Y, dur: .9 };
+    };
+    MOVE.bamboo2.tick = (p, mv, dt, W) => {
+      const M = MOVE.bamboo2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, P = way(x, y, p.face, split(W, x, y, p.face, M.far)), struck = new Set(), steps = 10;
+      for (let i = 1; i <= steps; i++) SWORDS.after(M.fly * i / steps, (W2) => { if (p.state === 'dead') return; const Q = upto(P, i / steps); let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const near = Q.slice(1).some((b, j) => { const a = Q[j], dx = b[0] - a[0], dy = b[1] - a[1], k = max(0, min(1, ((e.x - a[0]) * dx + (e.y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(e.x - a[0] - dx * k, e.y - a[1] - dy * k) < M.wide + (e.r || 8); }); if (near && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, p.face); n++; } } if (n) { W2.freeze(.1); W2.shake(8); } });
+    };
+    MOVE.bamboo2.see = (W, q, S) => {
+      const M = MOVE.bamboo2;
+      if (S.near) { W.noise(.45, .3, 2600); for (let i = 0; i < 7; i++) W.later(M.fly * i / 7, () => { W.tone(500 + 130 * i, .08, 'square', .07, 200); W.noise(.07, .2, 4200); W.shake(3); }); W.later(M.fly, () => { W.noise(.45, .34, 1800); W.tone(62, .5, 'sine', .28, -20); W.shake(9); }); }
+      return { ...S, k: 'bamboo2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: M.fly + .55 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { bamboo: ['bamboo1', 'bamboo2'] },
+      casts: {
+        // the blade held upright before him, then three straight strokes, each at a right angle to the last
+        bamboo1: [[0, {}], [.6, { r: [4, -10], ang: -90, l: [2, -8], crouch: 3, wide: 10 }], [1, { r: [-4, -12], ang: -90, l: [-6, -10], lean: -4, crouch: 5, wide: 12 }], [1.3, { r: [12, -10], ang: 0, l: [8, -8], lean: 6, wide: 13 }], [1.7, { r: [12, 4], ang: 90, l: [8, 4], lean: 9, crouch: 7, wide: 14 }], [2.1, { r: [-4, 4], ang: 180, l: [-6, 4], crouch: 6, wide: 13 }], [2.6, { r: [8, -2], ang: 0, l: [5, -1], crouch: 4, wide: 11 }], [3, {}]],
+        // drawn back level beside his head, then shot out straight
+        bamboo2: [[0, {}], [.6, { r: [-7, -6], ang: 0, l: [-3, -5], lean: -4, crouch: 5, wide: 11 }], [1, { r: [-11, -6], ang: 0, l: [-6, -5], lean: -8, crouch: 7, wide: 14 }], [1.2, { r: [17, -3], ang: 0, l: [13, -2], lean: 14, crouch: 8, wide: 16 }], [2.4, { r: [15, -2], ang: 0, l: [11, -1], lean: 11, crouch: 6, wide: 14 }], [3, {}]],
+      },
+      draw: {
+        bamboo1charge: {
+          dim: (e) => .5 * ramp(e.t, 0, MOVE.bamboo1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.bamboo1.wu), x = q.x, y = q.y - HIP - 16, R = 34 * (1 - u) + 12, P = [[x - R, y - R], [x + R, y - R], [x + R, y + R], [x - R, y + R], [x - R, y - R]];
+            if (E.field(e.cam, x - 70, y - 70, x + 70, y + 70, now / 1000)) { glow(upto(P, u), 4 + 3 * u); E.paint(g, BONE); }
+            edge(g, upto(P, u), 2);
+            if (u > .75) SWORDS.pix.star(g, x, y, 5 + 11 * ramp(u, .75, 1), '#ffffff', .3, INK);
+          },
+        },
+        bamboo2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.bamboo2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.bamboo2.wu), c = cos(q.face), s = sin(q.face), x = q.x, y = q.y - HIP - 6, P = [[x - c * 16, y - s * 16], [x + c * (-16 + 52 * u), y + s * (-16 + 52 * u)]];
+            if (E.field(e.cam, x - 80, y - 70, x + 80, y + 60, now / 1000)) { glow(P, 4 + 7 * u); for (let i = 0; i < 16; i++) { const k = (rnd(i + 210) + e.t * 2) % 1, a = floor(rnd(i + 211) * 4) * PI / 2, r = 44 * (1 - k); E.blob(x + cos(a) * r + (rnd(i + 212) - .5) * 30, y + sin(a) * r, 2 + 5 * k * u, 2 + 5 * k * u, .5 + .3 * k, .4); } E.paint(g, BONE); }
+            edge(g, P, 3);
+          },
+        },
+        // the squares
+        bamboo1: {
+          dim: (e) => .6 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .55, .9)),
+          over(g, e, now) {
+            const M = MOVE.bamboo1, T = now / 1000, X = e.tx, Y = e.ty - HIP + 8, d = e.t - .08 - 2 * M.gap, die = ramp(d, .18, .5); if (die >= 1) return;
+            const paths = M.sizes.map((R, i) => { const k = ramp(e.t, i * M.gap, i * M.gap + .1), z = R * (1 + .12 * die); return k <= 0 ? null : upto([[X - z, Y - z * .8], [X + z, Y - z * .8], [X + z, Y + z * .8], [X - z, Y + z * .8], [X - z, Y - z * .8]], k); }).filter(Boolean);
+            const lead = [[e.x, e.y - HIP], [e.x, Y], [X - M.sizes[0], Y]];
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#04140a', '#b8f4b0', e.cam[0], e.cam[1], 149); g.globalAlpha = 1; }
+            if (die < .6 && E.field(e.cam, Math.min(e.x, X) - 110, Math.min(e.y, Y) - 110, Math.max(e.x, X) + 110, Math.max(e.y, Y) + 100, T)) {
+              paths.forEach((P, i) => glow(P, (9 - i) * (1 - die) + 1)); if (e.t < .2) glow(lead, 5);
+              if (d >= 0) E.blob(X, Y, 30 * (1 - die) * out(ramp(d, 0, .08)) + 2, 26 * (1 - die) * out(ramp(d, 0, .08)) + 2, 1.1, .7);
+              E.paint(g, BONE);
+            }
+            for (const P of paths) edge(g, P, round(5 * (1 - die))); if (e.t < .2) edge(g, lead, 3);
+            if (d >= 0 && die < .4) SWORDS.pix.star(g, X, Y, 26 * (1 - die * 2), '#ffffff', .3, INK);
+            if (d >= 0) for (let i = 0; i < 60; i++) { const life = .2 + .3 * rnd(i + 250); if (d > life) continue; const side = floor(rnd(i + 251) * 4) * PI / 2, v = 90 + 180 * rnd(i + 252), w = (rnd(i + 253) - .5) * 120; dot(g, X + cos(side) * (60 + v * d) - sin(side) * w, Y + sin(side) * (48 + v * d) + cos(side) * w * .8, i % 3 ? '#b8f4b0' : '#ffffff', rnd(i + 254) < .3 ? 4 : 2); }
+          },
+        },
+        // the flying cut, drawn as far as it has flown, its point at the head of it
+        bamboo2: {
+          dim: (e) => .65 * ramp(e.t, 0, .06) * (1 - ramp(e.t, e.dur - .3, e.dur)),
+          over(g, e, now) {
+            const M = MOVE.bamboo2, T = now / 1000, go = ramp(e.t, 0, M.fly), d = e.t - M.fly, die = ramp(d, .12, .5); if (die >= 1) return;
+            const full = way(e.x, e.y - HIP, e.a, e.d), P = upto(full, go), head = P[P.length - 1];
+            const xs = full.map((q) => q[0]), ys = full.map((q) => q[1]);
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, ...head, '#04140a', '#b8f4b0', e.cam[0], e.cam[1], 151); g.globalAlpha = 1; }
+            if (die < .6 && E.field(e.cam, Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60, T)) { glow(P, 13 * (1 - die) + 1); if (go >= 1) E.blob(...head, 30 * (1 - die) + 2, 30 * (1 - die) + 2, 1.05, .8); E.paint(g, BONE); }
+            edge(g, P, round(6 * (1 - die)));
+            for (let i = 0; i < 80; i++) { const born = rnd(i + 260) * M.fly, age = e.t - born; if (age < 0 || age > .2 + .3 * rnd(i + 261)) continue; const Q = upto(full, born / M.fly), [X, Y] = Q[Q.length - 1], a = floor(rnd(i + 262) * 4) * PI / 2, v = 60 + 130 * rnd(i + 263); dot(g, X + cos(a) * v * age, Y + sin(a) * v * age, i % 3 ? '#b8f4b0' : '#ffffff', rnd(i + 264) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Soto Muso, Kawamatsu's sword =================
+  ITEMS.add([sword('sotomuso', 'Soto Muso', 'katana', 155, 4.6, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'The sword of Kawamatsu the Kappa, one of the Nine Red Scabbards. A single swing blows men back.', 'Yorikiri', 'Amano-gawa')]);
+
+  {
+    const E = ENERGY, WATER = E.palette(['#040e22', '#0a2a5a', '#14569a', '#2a96d8', '#8ce0f8', '#f4fdff']), INK = '#0a2a5a', HOT = '#f4fdff';
+    const MOVE = {
+      // a great wave curls up out of the cut and throws whoever it breaks on
+      soto1: { name: 'Yorikiri', tone: [100, 340], m: 2.9, wu: .52, act: .14, rec: .7, stam: 36, stag: 110, knock: 340, cd: 9, far: 105, wide: 34, radius: 66, ahead: 100 },
+      // he leaps and cuts down: the river spreads out flat from under him in a circle, taking everyone as it reaches them
+      soto2: { name: 'Amano-gawa', tone: [160, 600], m: 3.8, wu: .9, act: .14, rec: .9, stam: 54, stag: 140, knock: 230, cd: 19, radius: 160, flat: .6, steps: 6, spread: .34, ahead: 130 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function water(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.4 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    const edge = (g, f, w) => { if (w >= 2) stroke(g, Array.from({ length: 40 }, (_, i) => f(.06 + .88 * i / 39)), round(w), HOT); };
+    const spray = (g, X, Y, d, n, seed, rx, up) => { for (let i = 0; i < n; i++) { const life = .2 + .36 * rnd(i + seed); if (d > life) continue; const a = -PI * rnd(i + seed + 1), v = 70 + 200 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (up + v * d) + 300 * d * d, i % 3 ? '#8ce0f8' : '#ffffff', rnd(i + seed + 4) < .3 ? 4 : 2); } };
+    MOVE.soto1.tick = (p, mv, dt, W) => {
+      const M = MOVE.soto1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), d = split(W, x, y, p.face, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(.14, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((along > -8 && along < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .8) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, p.face); n++; } } if (n) { W2.freeze(.12); W2.shake(9); } });
+    };
+    MOVE.soto1.see = (W, q, S) => {
+      const M = MOVE.soto1;
+      if (S.near) { W.noise(.6, .36, 500); W.tone(120, .4, 'sine', .14, 120); W.later(.14, () => { W.noise(.55, .38, 1000); W.tone(60, .5, 'sine', .28, -20); W.shake(8); }); }
+      return { ...S, k: 'soto1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1 };
+    };
+    MOVE.soto2.tick = (p, mv, dt, W) => {
+      const M = MOVE.soto2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, struck = new Set();
+      for (let i = 1; i <= M.steps; i++) SWORDS.after(.08 + M.spread * (i - 1) / M.steps, (W2) => { if (p.state === 'dead') return; const R = M.radius * i / M.steps; let n = 0; for (const e of W2.targets()) if (!struck.has(e) && hypot(e.x - x, (e.y - y) / M.flat) < R + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(.1); W2.shake(8); } });
+    };
+    MOVE.soto2.see = (W, q, S) => {
+      const M = MOVE.soto2;
+      if (S.near) { W.noise(.3, .28, 3000); W.tone(700, .2, 'sine', .12, -500); W.later(.08, () => { W.noise(.8, .4, 900); W.tone(56, .7, 'sine', .32, -18); W.shake(11); }); W.later(.08 + M.spread / 2, () => W.noise(.5, .26, 1600)); }
+      return { ...S, k: 'soto2', x: q.x, y: q.y, dur: 1.15 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { sotomuso: ['soto1', 'soto2'] },
+      casts: {
+        // drawn low behind the hip and heaved through with the shoulder, like forcing a man out of the ring
+        soto1: [[0, {}], [.5, { r: [-6, 3], ang: 155, l: [-4, 4], lean: -3, crouch: 8, wide: 13 }], [1, { r: [-9, 5], ang: 140, l: [-7, 6], lean: -5, crouch: 10, wide: 15 }], [1.3, { r: [15, -5], ang: -45, l: [11, -2], lean: 14, crouch: 6, wide: 15 }], [2.4, { r: [13, -6], ang: -60, l: [9, -3], lean: 10, crouch: 5, wide: 13 }], [3, {}]],
+        // a leap with the blade held back, one cut on the way down, and the landing
+        soto2: [[0, {}], [.2, { r: [-5, 3], ang: 160, l: [-3, 4], crouch: 9, wide: 12 }], [.55, { r: [-9, -6], ang: 180, l: [8, -4], hop: 40, lean: -5, wide: 8 }], [1, { r: [-10, -10], ang: 200, l: [9, -3], hop: 54, lean: -7, wide: 8 }], [1.3, { r: [13, 3], ang: 30, l: [-8, -2], hop: 6, lean: 13, crouch: 10, wide: 16 }], [2.4, { r: [12, 4], ang: 35, l: [-7, -1], lean: 10, crouch: 9, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        soto1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.soto1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.soto1.wu), x = q.x - cos(q.face) * 14, y = q.y - HIP + 6;
+            if (E.field(e.cam, x - 80, y - 60, x + 80, y + 50, now / 1000)) { for (let i = 0; i <= 30; i++) { const k = i / 30; if (k > u) break; const a = k * 9 + e.t * 10, r = 10 + 30 * k; E.blob(x + cos(a) * r, y + sin(a) * r * .4, 3 + 5 * k, 3 + 5 * k, .5 + .35 * k, 1); } E.blob(x, y, 6 + 10 * u, 5 + 8 * u, .55 + .5 * u, 1.2); E.paint(g, WATER); }
+          },
+        },
+        soto2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.soto2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.soto2.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 46 * ramp(u, .2, .9);
+            const tail = curve([x - c * 8, y], [x - c * 60, y - 26], [x - c * (30 + 60 * u), y + 24]);
+            if (E.field(e.cam, x - 130, y - 90, x + 130, q.y + 50, now / 1000)) { water(tail, (k) => (3 + 12 * sin(PI * k)) * u, 40); if (u > .15) water(curve([q.x, q.y + 6], [q.x + 10, q.y - 20], [x, y + 10]), (k) => 2 + 5 * (1 - k), 22, 1 - ramp(u, .5, 1)); E.paint(g, WATER); }
+            edge(g, tail, 4 * u);
+            if (u > .75) SWORDS.pix.star(g, x - c * 12, y - 4, 5 + 11 * ramp(u, .75, 1), '#ffffff', .3, INK);
+          },
+        },
+        // the wave that forces them out: it runs from the blade, rears up and curls over
+        soto1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .65, 1)),
+          over(g, e, now) {
+            const M = MOVE.soto1, T = now / 1000, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, .2)), d = e.t - .14, die = ramp(d, .24, .66); if (die >= 1) return;
+            const side = c < -.01 ? -1 : 1, X = e.x + c * (e.d + 14), Y = e.y + s * (e.d + 14);
+            const W0 = (k) => { const a = PI * .95 - k * PI * 1.55 * go; return [X + side * cos(a) * 58 * (1 + .25 * die), Y - 12 - sin(a) * 66 * (1 - die * .7)]; };
+            const root = curve([e.x, e.y - HIP + 10], [(e.x + X) / 2, (e.y + Y) / 2 + 34], W0(0));
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y - 30, '#040e22', '#8ce0f8', e.cam[0], e.cam[1], 157); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(e.x, X) - 130, Math.min(e.y, Y) - 140, Math.max(e.x, X) + 130, Math.max(e.y, Y) + 90, T)) {
+              water(root, (k) => 5 + 16 * k, 40, 1 - die); water(W0, (k) => 6 + 24 * (1 - k) * (.4 + k * 1.4), 70, 1 - die * .85);
+              E.blob(X, Y + 26, (30 + 90 * out(ramp(d, 0, .2))) * (1 - die * .6), 24 * (1 - die) + 2, .68, 1.3);
+              E.paint(g, WATER);
+            }
+            if (die < .5) edge(g, W0, 7 * (1 - die * 1.8));
+            if (d >= 0) spray(g, X + side * 20, Y - 20, d, 110, 270, 50, 30);
+          },
+        },
+        // the river of heaven: flat rings of water running out from under him
+        soto2: {
+          dim: (e) => .6 * ramp(e.t, 0, .06) * (1 - ramp(e.t, .75, 1.15)),
+          over(g, e, now) {
+            const M = MOVE.soto2, T = now / 1000, X = e.x, Y = e.y + 10, d = e.t - .08, die = ramp(d, .36, .8); if (die >= 1) return;
+            const open = out(ramp(d, 0, M.spread)), rings = [[M.radius, 15, 0], [M.radius * .57, 9, .08], [M.radius * .27, 7, .16]];
+            const at = (R) => (k) => [X + cos(k * TAU) * R, Y + sin(k * TAU) * R * M.flat * .8];
+            const fall = (k) => [X, e.y - HIP - 76 + k * (76 + HIP + 8)];
+            if (d >= 0 && d < .07) { g.globalAlpha = .86; E.burst(g, X, Y, '#040e22', '#8ce0f8', e.cam[0], e.cam[1], 163); g.globalAlpha = 1; }
+            if (E.field(e.cam, X - M.radius - 60, Y - 170, X + M.radius + 60, Y + M.radius * M.flat + 50, T)) {
+              if (e.t < .3) water(fall, (k) => 3 + 15 * k, 30, 1 - ramp(e.t, .1, .3));
+              if (d >= 0) { for (const [R, w, late] of rings) { const o = out(ramp(d, late, late + M.spread)); if (o <= 0) continue; water(at(R * o * (1 + .12 * die)), () => w, 90, 1 - die); }
+                E.blob(X, Y, 46 * (1 - ramp(d, .1, .45)) + 2, 22 * (1 - ramp(d, .1, .45)) + 2, 1.1, .9); }
+              E.paint(g, WATER);
+            }
+            if (d >= 0 && die < .45) for (const [R, , late] of rings) { const o = out(ramp(d, late, late + M.spread)); if (o > 0) stroke(g, Array.from({ length: 61 }, (_, i) => at(R * o * (1 + .12 * die))(i / 60)), max(2, round(3 * (1 - die * 2))), HOT); }
+            if (d >= 0) for (let i = 0; i < 110; i++) { const life = .2 + .36 * rnd(i + 290); if (d > life) continue; const a = rnd(i + 291) * TAU, R = M.radius * open * (.8 + .3 * rnd(i + 292)); dot(g, X + cos(a) * (R + 40 * d), Y + sin(a) * (R + 40 * d) * M.flat * .8 - (60 + 110 * rnd(i + 293)) * d + 300 * d * d, i % 3 ? '#8ce0f8' : '#ffffff', rnd(i + 294) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Shirauo, Amande's nodachi =================
+  ITEMS.add([sword('shirauo', 'Shirauo', 'katana', 158, 5.0, { str: 'C', dex: 'A', tec: 'A' }, 'legendary', 'The long nodachi of Charlotte Amande, Big Mom\'s third daughter. A white icefish guards the grip, and it cuts as slowly or as cleanly as she pleases.', 'Slow Ballad', 'Slow Waltz')]);
+
+  {
+    const E = ENERGY, ICE = E.palette(['#0c1020', '#2a2a5a', '#565a9a', '#96a8d8', '#dce8fa', '#ffffff']), INK = '#2a2a5a', HOT = '#ffffff';
+    const MOVE = {
+      // one long unhurried cut, thin as a thread; a moment later it opens where it was aimed
+      shira1: { name: 'Slow Ballad', tone: [520, 260], m: 3, wu: .62, act: .12, rec: .75, stam: 36, stag: 95, knock: 120, cd: 9, far: 190, past: 46, wide: 22, radius: 48, hold: .34, ahead: 140 },
+      // three turning beats, each one pushing the ring farther out
+      shira2: { name: 'Slow Waltz', tone: [440, 660], m: 1.5, wu: .6, act: .9, rec: .6, stam: 54, stag: 45, knock: 30, cd: 18, beats: [0, .34, .68], rings: [74, 108, 146], ahead: 110 },
+    };
+    const RY = .52;
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function silk(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .35, r * .35, 1.05, .45); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 40 }, (_, i) => f(a + (b - a) * i / 39)), max(2, round(w)), HOT); };
+    const motes = (g, f, d, n, seed) => { for (let i = 0; i < n; i++) { const life = .25 + .4 * rnd(i + seed); if (d > life) continue; const [X, Y] = f(rnd(i + seed + 1)), a = TAU * rnd(i + seed + 2), v = 16 + 70 * rnd(i + seed + 3); dot(g, X + cos(a) * v * d, Y + sin(a) * v * d * .7 + 40 * d * d, i % 3 ? '#dce8fa' : '#ffffff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    const along = (x, y, a, d, past) => [x + cos(a) * (d + past), y + sin(a) * (d + past)];
+    MOVE.shira1.tick = (p, mv, dt, W) => {
+      const M = MOVE.shira1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), [X, Y] = along(x, y, a, d, 0), [EX, EY] = along(x, y, a, d, M.past);
+      SWORDS.after(M.hold, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d + M.past && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.15); W2.shake(8); } });
+    };
+    MOVE.shira1.see = (W, q, S) => {
+      const M = MOVE.shira1;
+      if (S.near) { W.tone(1500, .4, 'sine', .1, -300); W.noise(.12, .2, 5000); W.later(M.hold, () => { W.noise(.4, .34, 2600); W.tone(90, .4, 'sine', .24, -30); W.shake(6); }); }
+      return { ...S, k: 'shira1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.05 };
+    };
+    MOVE.shira2.tick = (p, mv, dt, W) => {
+      const M = MOVE.shira2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y;
+      M.beats.forEach((at, i) => { const last = i === M.beats.length - 1; const hit = (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.rings[i] * 1.1 + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill', stag: last ? 110 : mv.stag, knock: last ? 180 : mv.knock }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(last ? .14 : .05); W2.shake(last ? 10 : 4); } }; if (at) SWORDS.after(at, hit); else hit(W); });
+    };
+    MOVE.shira2.see = (W, q, S) => {
+      const M = MOVE.shira2;
+      if (S.near) M.beats.forEach((at, i) => W.later(at, () => { W.tone([660, 784, 988][i], .3, 'sine', .14, -60); W.noise(.3, .24 + i * .06, 3200 - i * 500); W.shake(3 + i * 3); }));
+      return { ...S, k: 'shira2', x: q.x, y: q.y, dur: 1.45 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { shirauo: ['shira1', 'shira2'] },
+      casts: {
+        // the long blade taken slowly back over the shoulder, one level stroke, and held there
+        shira1: [[0, {}], [.55, { r: [-4, -5], ang: 190, l: [5, -2], lean: -3, crouch: 3, wide: 10 }], [1, { r: [-6, -5], ang: 200, l: [7, -2], lean: -4, crouch: 4, wide: 11 }], [1.25, { r: [15, -2], ang: -5, l: [-6, 2], lean: 9, crouch: 6, wide: 14 }], [2.6, { r: [15, -2], ang: -8, l: [-6, 2], lean: 7, crouch: 5, wide: 13 }], [3, {}]],
+        // a slow turn on each beat
+        shira2: [[0, {}], [.7, { r: [-7, 0], ang: 180, l: [6, -3], crouch: 6, wide: 12 }], [1, { r: [-8, 0], ang: 175, l: [7, -3], crouch: 7, wide: 12 }], [1.18, { r: [14, -1], ang: 0, l: [-7, -2], lean: 6, wide: 13 }], [1.45, { r: [-2, -12], ang: -95, l: [4, 1], hop: 4, wide: 8 }], [1.65, { r: [-13, -1], ang: -180, l: [8, -3], lean: -5, wide: 13 }], [1.85, { r: [0, 8], ang: 90, l: [-4, -6], crouch: 5, wide: 9 }], [2, { r: [15, -3], ang: -20, l: [-10, -4], lean: 9, crouch: 8, wide: 16 }], [2.6, { r: [14, -3], ang: -25, l: [-9, -4], lean: 7, crouch: 7, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        shira1charge: {
+          dim: (e) => .5 * ramp(e.t, 0, MOVE.shira1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.shira1.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 4;
+            const f = curve([x - c * 6, y], [x - c * 26, y - 8], [x - c * (18 + 34 * u), y - 12 - 8 * u]);
+            if (E.field(e.cam, x - 90, y - 60, x + 90, y + 30, now / 1000)) { silk(f, (k) => 1 + 4 * sin(PI * k) * u, 40); E.paint(g, ICE); }
+            line(g, f, 0, u, 3);
+            if (u > .7) SWORDS.pix.star(g, f(1)[0], f(1)[1], 4 + 9 * ramp(u, .7, 1), '#ffffff', .3, INK);
+          },
+        },
+        shira2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.shira2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.shira2.wu), X = q.x, Y = q.y + 8;
+            const f = (k) => { const a = k * TAU * u + e.t * 5; return [X + cos(a) * 30, Y + sin(a) * 30 * RY]; };
+            if (E.field(e.cam, X - 60, Y - 40, X + 60, Y + 40, now / 1000)) { silk(f, (k) => 1 + 4 * k, 60); E.paint(g, ICE); }
+            line(g, f, .5, 1, 2);
+          },
+        },
+        // the silver thread, and the cross where it opens
+        shira1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .7, 1.05)),
+          over(g, e, now) {
+            const M = MOVE.shira1, T = now / 1000, c = cos(e.a), s = sin(e.a), reach = e.d + M.past, x0 = e.x + c * 14, y0 = e.y - HIP + 4 + s * 14, x1 = e.x + c * reach, y1 = e.y - HIP + 4 + s * reach, go = out(ramp(e.t, 0, .1)), d = e.t - M.hold, die = ramp(d, .22, .66); if (die >= 1) return;
+            const thread = curve([x0, y0], [(x0 + x1) / 2 - s * 7, (y0 + y1) / 2 + c * 7], [x1, y1]), tail = ramp(die, 0, 1) * .8;
+            const X = e.x + c * e.d, Y = e.y - HIP + 4 + s * e.d, open = out(ramp(d, 0, .07)), H = 58 * open * (1 - die * .3);
+            const cross = curve([X + s * H + c * 2, Y - c * H], [X + c * 14, Y + s * 14], [X - s * H + c * 2, Y + c * H]);
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#0c1020', '#96a8d8', e.cam[0], e.cam[1], 171); g.globalAlpha = 1; }
+            const swell = d >= 0 ? 1 + 1.4 * (1 - ramp(d, 0, .3)) : 1;
+            if (E.field(e.cam, min(x0, x1) - 80, min(y0, y1) - 90, max(x0, x1) + 80, max(y0, y1) + 90, T)) {
+              silk(thread, (k) => k < tail || k > go ? 0 : (1 + 3.2 * sin(PI * k)) * swell, 110, 1 - die * .6);
+              if (d >= 0) { silk(cross, (k) => 1 + 10 * sin(PI * k), 60, 1 - die); E.blob(X, Y, 22 * (1 - ramp(d, 0, .3)) + 2, 22 * (1 - ramp(d, 0, .3)) + 2, 1.15, .8 * (1 - die)); }
+              E.paint(g, ICE);
+            }
+            line(g, thread, tail, go, 3 * (1 - die));
+            if (d >= 0 && die < .7) { line(g, cross, .04, .96, 5 * (1 - die)); SWORDS.pix.star(g, X, Y, 24 * (1 - die), '#ffffff', .3, INK); motes(g, thread, d, 46, 310); motes(g, cross, d, 34, 330); }
+          },
+        },
+        // one ring with three corners that steps outward on every beat
+        shira2: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, 1.1, 1.45)),
+          over(g, e, now) {
+            const M = MOVE.shira2, T = now / 1000, X = e.x, Y = e.y + 8, die = ramp(e.t, .98, 1.4); if (die >= 1) return;
+            let i = 0; while (i < M.beats.length - 1 && e.t >= M.beats[i + 1]) i++;
+            const d = e.t - M.beats[i], step = out(ramp(d, 0, .13)), from = i ? M.rings[i - 1] : 20, R = (from + (M.rings[i] - from) * step) * (1 + .1 * die);
+            const turn = -PI / 2 + e.t * 1.5 + (i - 1 + step) * TAU / 6;
+            const f = (k) => { const a = k * TAU + turn, r = R * (1 + .15 * cos((a - turn) * 3)); return [X + cos(a) * r, Y + sin(a) * r * RY]; };
+            if (i === M.beats.length - 1 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y - 8, '#0c1020', '#96a8d8', e.cam[0], e.cam[1], 173); g.globalAlpha = 1; }
+            const pulse = 1 - ramp(d, 0, .28), wide = 6 + i * 2.5 + 4 * pulse;
+            if (E.field(e.cam, X - 210, Y - 130, X + 210, Y + 130, T)) { silk(f, (k) => 2 + wide * (.5 + .5 * cos(k * TAU * 3)), 200, 1 - die); E.paint(g, ICE); }
+            if (die < .6) { line(g, (k) => f(k), 0, .5, 3 * (1 - die)); line(g, (k) => f(k), .5, 1, 3 * (1 - die)); for (let n = 0; n < 3; n++) { const [a, b] = f(n / 3); SWORDS.pix.star(g, a, b, (8 + i * 3 + 7 * pulse) * (1 - die), '#ffffff', .3, INK); } }
+            motes(g, f, d, 54 + i * 20, 350 + i * 40);
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Funkfreed, the sword that ate the elephant fruit =================
+  ITEMS.add([sword('funkfreed', 'Funkfreed', 'cutlass', 156, 5.6, { str: 'A', dex: 'C', tec: 'B' }, 'legendary', 'Spandam\'s sword, which ate the Zou Zou fruit. Two tusks guard the grip and a tail swings from the pommel. It would much rather be an elephant.', 'Trunk Slash', 'Stampede')]);
+
+  {
+    const E = ENERGY, HIDE = E.palette(['#121418', '#3a3e46', '#6a707c', '#a4aab6', '#dde1e8', '#ffffff']), INK = '#23262c', HOT = '#ffffff';
+    const MOVE = {
+      // the blade stretches into a trunk that lashes out and curls round whatever is at the end of it
+      funk1: { name: 'Trunk Slash', tone: [180, 90], m: 2.9, wu: .46, act: .14, rec: .66, stam: 36, stag: 105, knock: 250, cd: 9, far: 115, wide: 24, radius: 46, ahead: 100 },
+      // the whole elephant's weight in one rush straight ahead, tusks first; it takes each one as the front reaches them
+      funk2: { name: 'Stampede', tone: [70, 55], m: 3.9, wu: .85, act: .3, rec: .85, stam: 54, stag: 145, knock: 380, cd: 19, far: 215, wide: 44, run: .36, ahead: 170 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function hide(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 46 }, (_, i) => f(a + (b - a) * i / 45)), max(2, round(w)), HOT); };
+    const dust = (g, X, Y, d, n, seed, rx, up) => { for (let i = 0; i < n; i++) { const life = .22 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const a = -PI * rnd(i + seed + 1), v = 50 + 170 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (up + v * d) + 320 * d * d, ['#8a7a5a', '#c8b484', '#efe0b4'][i % 3], rnd(i + seed + 4) < .3 ? 4 : 2); } };
+    MOVE.funk1.tick = (p, mv, dt, W) => {
+      const M = MOVE.funk1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(.12, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .85) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.13); W2.shake(9); } });
+    };
+    MOVE.funk1.see = (W, q, S) => {
+      const M = MOVE.funk1;
+      if (S.near) { W.noise(.3, .26, 800); W.tone(330, .35, 'sawtooth', .08, 220); W.later(.12, () => { W.noise(.45, .38, 700); W.tone(70, .45, 'sine', .28, -24); W.shake(7); }); }
+      return { ...S, k: 'funk1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .95 };
+    };
+    MOVE.funk2.tick = (p, mv, dt, W) => {
+      const M = MOVE.funk2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), struck = new Set();
+      for (let i = 1; i <= 8; i++) SWORDS.after(M.run * (i - 1) / 8 + .03, (W2) => { if (p.state === 'dead') return; const at = d * i / 8 + 30; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -14 && u < at + (e.r || 8) && off < M.wide * (.55 + .45 * min(1, u / d)) + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.09); W2.shake(8); } });
+    };
+    MOVE.funk2.see = (W, q, S) => {
+      const M = MOVE.funk2;
+      if (S.near) { W.tone(392, .6, 'sawtooth', .12, 260); W.noise(.8, .4, 500); W.tone(52, .8, 'sine', .3, -14); for (let i = 0; i < 5; i++) W.later(i * M.run / 5, () => { W.noise(.16, .3, 300 + i * 80); W.shake(5 + i); }); }
+      return { ...S, k: 'funk2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.15 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { funkfreed: ['funk1', 'funk2'] },
+      casts: {
+        // slung off the shoulder and thrown forward like a whip
+        funk1: [[0, {}], [.55, { r: [-4, -7], ang: -160, l: [3, -2], lean: -4, crouch: 3, wide: 10 }], [1, { r: [-6, -8], ang: -170, l: [6, -2], lean: -6, crouch: 5, wide: 11 }], [1.3, { r: [15, -1], ang: 5, l: [-7, 2], lean: 12, crouch: 7, wide: 15 }], [2.4, { r: [14, 1], ang: 15, l: [-6, 2], lean: 9, crouch: 6, wide: 14 }], [3, {}]],
+        // both hands drawn back, then the point driven out ahead
+        funk2: [[0, {}], [.6, { r: [-9, 0], ang: 0, l: [-2, 2], lean: -5, crouch: 10, wide: 15 }], [1, { r: [-11, 1], ang: 0, l: [-4, 2], lean: -7, crouch: 12, wide: 16 }], [1.25, { r: [16, -1], ang: 0, l: [12, 2], lean: 15, crouch: 8, wide: 18 }], [2.5, { r: [15, -1], ang: 0, l: [11, 2], lean: 12, crouch: 8, wide: 17 }], [3, {}]],
+      },
+      draw: {
+        funk1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.funk1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.funk1.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 8;
+            const f = curve([x - c * 8, y - 4], [x - c * 44, y - 30 * u], [x - c * (16 + 24 * u), y + 12]);
+            if (E.field(e.cam, x - 90, y - 60, x + 90, y + 40, now / 1000)) { hide(f, (k) => (2 + 7 * (1 - k)) * u, 44); E.paint(g, HIDE); }
+            line(g, f, 0, u * .9, 3);
+          },
+        },
+        funk2charge: {
+          dim: (e) => .6 * ramp(e.t, 0, MOVE.funk2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.funk2.wu), c = cos(q.face), s = sin(q.face), x = q.x, y = q.y - HIP + 6;
+            if (E.field(e.cam, x - 80, y - 60, x + 80, y + 50, now / 1000)) { E.blob(x - c * 10, y - s * 10, 8 + 24 * u, 6 + 18 * u, .5 + .5 * u, 1.3); E.blob(x - c * 10, y - s * 10, 6 + 8 * u, 5 + 6 * u, 1, .6 * u); E.paint(g, HIDE); }
+            dust(g, x, q.y + 8, (e.t % .4), 26, 400, 30, 4);
+            if (u > .7) SWORDS.pix.star(g, x + c * 12, y + s * 8, 5 + 11 * ramp(u, .7, 1), '#ffffff', .3, INK);
+          },
+        },
+        // the trunk: thick at the blade, lashing out and curling over at the tip
+        funk1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .6, .95)),
+          over(g, e, now) {
+            const M = MOVE.funk1, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, go = out(ramp(e.t, 0, .16)), d = e.t - .12, die = ramp(d, .22, .6); if (die >= 1) return;
+            const x0 = e.x + c * 14, y0 = e.y - HIP + 6 + s * 14, X = e.x + c * e.d, Y = e.y - HIP + s * e.d;
+            // the run out bows upward, then the end curls a turn and a half back on itself
+            const f = (k) => { if (k < .66) { const q = k / .66, lift = sin(q * PI) * 34 + sin(q * PI) * 8 * sin(e.t * 22); return [x0 + (X - x0) * q, y0 + (Y - y0) * q - lift]; } const t = (k - .66) / .34, a = PI * .5 - t * PI * 1.7, r = 25 * (1 - t * .25); return [X + side * cos(a) * r, Y - 25 + sin(a) * r]; };
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y - 16, '#121418', '#a4aab6', e.cam[0], e.cam[1], 181); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(x0, X) - 90, min(y0, Y) - 110, max(x0, X) + 90, max(y0, Y) + 80, T)) {
+              hide(f, (k) => k > go ? 0 : 5 + 13 * (1 - k), 120, 1 - die);
+              if (d >= 0) E.blob(X + side * 8, Y - 18, 30 * (1 - ramp(d, 0, .25)) + 2, 30 * (1 - ramp(d, 0, .25)) + 2, 1.1, .9 * (1 - die));
+              E.paint(g, HIDE);
+            }
+            line(g, f, ramp(die, 0, 1) * .8, go * .99, 5 * (1 - die * 1.3));
+            if (d >= 0 && d < .2) SWORDS.pix.star(g, X + side * 6, Y - 18, 24 * (1 - d * 5), '#ffffff', .3, INK);
+            dust(g, X, Y + HIP, d, 80, 420, 34, 16);
+          },
+        },
+        // the wedge: it grows from him to the far end, two tusks riding its front
+        funk2: {
+          dim: (e) => .6 * ramp(e.t, 0, .06) * (1 - ramp(e.t, .8, 1.15)),
+          over(g, e, now) {
+            const M = MOVE.funk2, T = now / 1000, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, M.run)), d = e.t - M.run, die = ramp(d, .24, .7); if (die >= 1) return;
+            const x0 = e.x - c * 18, y0 = e.y - HIP + 12 - s * 18, len = 30 + (e.d + 24) * go, X = e.x + c * len, Y = e.y - HIP + 12 + s * len;
+            const spine = (k) => [x0 + (X - x0) * k, y0 + (Y - y0) * k], nx = -s, ny = c, up = ny > .01 ? -1 : 1;
+            const tusk = (off, l, z) => { const bx = X - c * 14 + nx * off, by = Y - s * 14 + ny * off; return curve([bx, by], [bx + c * l, by + s * l], [bx + c * l * 1.12, by + s * l * 1.12 - 40 * z]); };
+            if (e.t < .07) { g.globalAlpha = .84; E.burst(g, e.x + c * 20, e.y - HIP, '#121418', '#a4aab6', e.cam[0], e.cam[1], 183); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(x0, X) - 130, min(y0, Y) - 120, max(x0, X) + 130, max(y0, Y) + 120, T)) {
+              hide(spine, (k) => (3 + (M.wide - 10) * Math.pow(k, 1.2)) * (k < die * .8 ? 0 : 1), 90, 1 - die * .85);
+              for (const [off, l, z] of [[26, 58, 1], [-22, 48, .8]]) hide(tusk(off, l, z), (k) => (2 + 11 * (1 - k)) * z, 44, 1 - die);
+              E.paint(g, HIDE);
+            }
+            line(g, spine, .04 + die * .8, .97, 8 * (1 - die * 1.3));
+            if (die < .5) for (const [off, l, z] of [[26, 58, 1], [-22, 48, .8]]) line(g, tusk(off, l, z), 0, .94, 4 * (1 - die * 2));
+            for (let i = 1; i <= 7; i++) { const k = i / 7; if (k > go) continue; const [a, b] = spine(k); dust(g, a, b + 18, e.t - M.run * k * .7, 26, 440 + i * 31, 40 * k + 8, 10); }
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Tsuji Shibai, Kanjuro's brush =================
+  ITEMS.add([sword('tsujishibai', 'Tsuji Shibai', 'katana', 148, 5.2, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'The giant brush of Kurozumi Kanjuro, gripped like a sword. What it paints does not stay on the page.', 'Ink Cut', 'Ink Rain')]);
+
+  {
+    const E = ENERGY, INKP = E.palette(['#2a2a3a', '#14141c', '#101018', '#1c1c28', '#34344a', '#5a5a7a']), PAPER = '#e8dcc0', CREAM = '#f4f0e4', BK = '#14141c';
+    const MOVE = {
+      // one stroke: out from the brush and round whoever stands there, and the circle shuts on them
+      ink1: { name: 'Ink Cut', tone: [140, 220], m: 3, wu: .5, act: .14, rec: .68, stam: 36, stag: 110, knock: 160, cd: 9, far: 92, wide: 24, radius: 70, paint: .24, ahead: 100 },
+      // one great cut that flings ink everywhere, and then every drop that lands cuts again
+      ink2: { name: 'Ink Rain', tone: [90, 300], m: 1.6, wu: .8, act: .2, rec: .95, stam: 54, stag: 70, knock: 40, cd: 19, reach: 120, ahead: 110, area: 172, again: 1.2, waves: [.6, .84], drops: 18 },
+    };
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    const oval = (g, X, Y, rx, ry, col, edge = null) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 20 }, (_, i) => [round((X + cos(i * TAU / 20) * rx) / 2) * 2, round((Y + sin(i * TAU / 20) * ry) / 2) * 2]), col, edge); };
+    const splat = (g, X, Y, z, col = BK) => { if (z >= 1) oval(g, X, Y, z, z, col); };
+    // wet ink: a soft dark bleed round a solid body, with the bristle lines showing where the brush ran dry
+    function stroke2(g, e, f, w, to, T, dry = true) {
+      if (to <= 0) return;
+      const pts = Array.from({ length: 76 }, (_, i) => f(to * i / 75));
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      if (E.field(e.cam, min(...xs) - 50, min(...ys) - 50, max(...xs) + 50, max(...ys) + 50, T)) { pts.forEach(([X, Y], i) => { const r = w(to * i / 75); if (r >= 1) E.blob(X, Y, r * 1.22, r * 1.22, .6, 1.4); }); E.paint(g, INKP); }
+      pts.forEach(([X, Y], i) => { const r = w(to * i / 75) * .8; oval(g, X, Y, r, r, BK); });
+      if (dry) for (const o of [-.45, .1, .5]) { const line = []; for (let i = 0; i < 30; i++) { const k = .5 + .48 * i / 29; if (k > to) break; const [X, Y] = f(k), [X2, Y2] = f(min(1, k + .02)), dx = X2 - X, dy = Y2 - Y, l = hypot(dx, dy) || 1, r = w(k) * 1.1; if (r > 2) line.push([X - dy / l * o * r, Y + dx / l * o * r]); } if (line.length > 1) stroke(g, line, 2, o === .1 ? CREAM : '#8a8aa8'); }
+    }
+    const spill = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .45 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 40 + 150 * rnd(i + seed + 2), z = rnd(i + seed + 4); splat(g, X + cos(a) * (rx * (.6 + .5 * rnd(i + seed + 3)) + v * d), Y + sin(a) * (ry * (.6 + .5 * rnd(i + seed + 5)) + v * d * .6) + 190 * d * d, (z < .12 ? 5 : z < .45 ? 3 : 2) * (1 - d / life * .5)); } };
+    // the ground turns to paper; drawn under everyone, before the camera is handed to effects, so it is laid round the caster
+    const paper = (g, e, a) => { if (a <= 0 || !e.near) return; const o = e.q || e, was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = PAPER; g.fillRect(o.x - 1100, o.y - 700, 2200, 1400); g.globalAlpha = was; };
+    // where the drops land, spread evenly over the ground round the cut; the same on every screen
+    const RY = .72, drops = (x, y, a) => { const M = MOVE.ink2, X = x + cos(a) * 70, Y = y + sin(a) * 70; return Array.from({ length: M.drops }, (_, i) => { const t = i * 2.39996 + a, r = M.area * .94 * Math.sqrt((i + .6) / M.drops); return [X + cos(t) * r, Y + sin(t) * r * RY, rnd(i + 700) * PI]; }); };
+    MOVE.ink1.tick = (p, mv, dt, W) => {
+      const M = MOVE.ink1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(M.paint, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .87) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.14); W2.shake(9); } });
+    };
+    MOVE.ink1.see = (W, q, S) => {
+      const M = MOVE.ink1;
+      if (S.near) { W.noise(.28, .3, 1800); W.later(M.paint, () => { W.noise(.4, .36, 500); W.tone(80, .45, 'sine', .28, -24); W.shake(7); }); }
+      return { ...S, k: 'ink1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.15 };
+    };
+    MOVE.ink2.tick = (p, mv, dt, W) => {
+      const M = MOVE.ink2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), X = x + c * 70, Y = y + s * 70;
+      let n = 0; for (const e of W.targets()) { const u = (e.x - x) * c + (e.y - y) * s; if (u > -14 && hypot(e.x - x, e.y - y) < M.reach + (e.r || 8) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W.freeze(.1); W.shake(8); }
+      M.waves.forEach((at, i) => SWORDS.after(at, (W2) => { if (p.state === 'dead') return; const last = i === M.waves.length - 1; let k = 0; for (const e of W2.targets()) if (hypot(e.x - X, (e.y - Y) / RY) < M.area + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, m: M.again, type: 'skill', stag: last ? 110 : 30, knock: last ? 150 : 0 }, atan2(e.y - Y, e.x - X)); k++; } if (k) { W2.freeze(last ? .14 : .08); W2.shake(last ? 10 : 7); } }));
+    };
+    MOVE.ink2.see = (W, q, S) => {
+      const M = MOVE.ink2;
+      if (S.near) { W.noise(.4, .36, 900); W.tone(130, .4, 'sawtooth', .12, -40); W.shake(7); W.later(.14, () => W.noise(.3, .24, 2600)); M.waves.forEach((at, i) => W.later(at, () => { for (let k = 0; k < 4; k++) W.later(k * .03, () => W.noise(.12, .28, 3400 - k * 450)); W.tone(70 - i * 10, .4, 'sine', .28, -20); W.shake(8 + i * 3); })); }
+      return { ...S, k: 'ink2', x: q.x, y: q.y, dur: 1.45 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { tsujishibai: ['ink1', 'ink2'] },
+      casts: {
+        // the brush lifted high, then swept down and round in one go
+        ink1: [[0, {}], [.55, { r: [-2, -11], ang: -100, l: [6, -2], lean: -3, crouch: 3, wide: 11 }], [1, { r: [-4, -12], ang: -120, l: [7, -2], lean: -5, crouch: 4, wide: 12 }], [1.25, { r: [13, -6], ang: -40, l: [-6, 1], lean: 9, crouch: 6, wide: 14 }], [1.5, { r: [14, 4], ang: 50, l: [-7, 2], lean: 11, crouch: 8, wide: 15 }], [2.4, { r: [12, 5], ang: 60, l: [-6, 2], lean: 8, crouch: 7, wide: 14 }], [3, {}]],
+        // the loaded brush drawn far back and slung clean across, so that it throws its ink
+        ink2: [[0, {}], [.6, { r: [-9, -6], ang: -160, l: [7, -2], lean: -6, crouch: 7, wide: 14 }], [1, { r: [-11, -7], ang: -175, l: [9, -2], lean: -8, crouch: 9, wide: 15 }], [1.2, { r: [15, -3], ang: -15, l: [-8, 0], lean: 12, crouch: 8, wide: 17 }], [1.5, { r: [8, 7], ang: 80, l: [-9, 0], lean: 9, crouch: 9, wide: 16 }], [2.5, { r: [7, 7], ang: 85, l: [-8, 0], lean: 7, crouch: 8, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        ink1charge: {
+          ground(g, e) { paper(g, e, .42 * ramp(e.t, 0, MOVE.ink1.wu)); },
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ink1.wu), c = cos(q.face), x = q.x - c * 6, y = q.y - HIP - 20;
+            for (let i = 0; i < 16; i++) { const k = (rnd(i + 500) + e.t * 1.6) % 1, a = rnd(i + 501) * TAU, r = 34 * (1 - k); splat(g, x + cos(a) * r, y + sin(a) * r * .8, (1.5 + 3 * rnd(i + 502)) * u); }
+            splat(g, x, y, 3 + 6 * u);
+          },
+        },
+        ink2charge: {
+          ground(g, e) { paper(g, e, .55 * ramp(e.t, 0, MOVE.ink2.wu)); },
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ink2.wu), c = cos(q.face), x = q.x - c * 16, y = q.y - HIP - 14;
+            for (let i = 0; i < 30; i++) { const k = (rnd(i + 500) + e.t * 1.8) % 1, a = rnd(i + 501) * TAU, r = 58 * (1 - k); splat(g, x + cos(a) * r, y + sin(a) * r * .8, (1.5 + 4 * rnd(i + 502)) * u); }
+            splat(g, x, y, 4 + 11 * u);
+          },
+        },
+        // the painted circle
+        ink1: {
+          ground(g, e) { paper(g, e, .42 * (1 - ramp(e.t, .7, 1.15))); },
+          over(g, e, now) {
+            const M = MOVE.ink1, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, go = out(ramp(e.t, 0, M.paint)), d = e.t - M.paint, die = ramp(d, .34, .9); if (die >= 1) return;
+            const X = e.x + c * e.d, Y = e.y - HIP + 6 + s * e.d, thin = 1 - die;
+            const lead = curve([e.x + c * 14, e.y - HIP + 8 + s * 14], [(e.x + X) / 2 - s * side * 30, (e.y - HIP + Y) / 2 + c * side * 30], [X - side * 40, Y + 40]);
+            const ring = (k) => { const a = (side > 0 ? PI * .75 : PI * .25) + side * k * PI * 1.82; return [X + cos(a) * 60, Y + sin(a) * 52]; };
+            if (d >= 0 && d < .08) { g.globalAlpha = .82; E.burst(g, X, Y, BK, PAPER, e.cam[0], e.cam[1], 191); g.globalAlpha = 1; }
+            stroke2(g, e, lead, (k) => (2 + 6 * k) * thin, min(1, go * 3), T, false);
+            stroke2(g, e, ring, (k) => (2 + 16 * (1 - k * .82)) * thin, max(0, (go * 1.5 - .5)), T);
+            for (let i = 0; i < 26; i++) { const k = rnd(i + 510); if (k > go) continue; const [a, b] = ring(k); splat(g, a + (rnd(i + 511) - .5) * 52, b + (rnd(i + 512) - .5) * 44, (1.5 + 4 * rnd(i + 513) * rnd(i + 514)) * thin); }
+            if (d >= 0) spill(g, X, Y, d, 70, 520, 56, 48);
+          },
+        },
+        // the great cut, the ink it flings, and the cut that comes out of every drop
+        ink2: {
+          ground(g, e) { paper(g, e, .55 * (1 - ramp(e.t, 1.05, 1.45))); },
+          over(g, e, now) {
+            const M = MOVE.ink2, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, x = e.x, y = e.y - HIP + 6, P = drops(e.x, e.y, e.a);
+            const at = (u, v) => [x + c * u + s * side * v, y + s * u - c * side * v];
+            // the first cut: a heavy crescent swung across the front
+            const go = out(ramp(e.t, 0, .12)), die = ramp(e.t, .2, .5);
+            if (die < 1) stroke2(g, e, curve(at(8, 92), at(178, 8), at(14, -86)), (k) => (2 + 20 * sin(PI * min(1, k * .9 + .05))) * (1 - die), go, T);
+            if (e.t < .07) { g.globalAlpha = .82; E.burst(g, ...at(70, 0), BK, PAPER, e.cam[0], e.cam[1], 193); g.globalAlpha = 1; }
+            // the drops: flung out in arcs, then lying where they fell until they cut
+            const when = (i) => M.waves[i % M.waves.length] - .06 + (i >> 1) * .011;
+            P.forEach(([X, Y], i) => {
+              const fly = ramp(e.t, .03, .26 + .1 * rnd(i + 710)), born = when(i); if (e.t < .03 || e.t > born + .05) return;
+              const [sx, sy] = at(60 + 40 * rnd(i + 711), (rnd(i + 712) - .5) * 120), k = out(fly), hx = sx + (X - sx) * k, hy = sy + (Y - sy) * k - sin(PI * k) * (26 + 40 * rnd(i + 713));
+              const z = 4 + 4 * rnd(i + 714) + (fly >= 1 ? 2 + 4 * ramp(e.t, born - .14, born) : 0);
+              if (fly < 1) for (let t = 1; t < 4; t++) { const q = out(max(0, fly - t * .06)); splat(g, sx + (X - sx) * q, sy + (Y - sy) * q - sin(PI * q) * (26 + 40 * rnd(i + 713)), z - t * 1.5); }
+              oval(g, hx, hy, z * (fly >= 1 ? 1.3 : 1), z * (fly >= 1 ? .8 : 1), BK);
+              if (fly >= 1) for (let t = 0; t < 4; t++) { const a = rnd(i * 4 + t + 715) * TAU; splat(g, X + cos(a) * z * 2, Y + sin(a) * z * 1.2, 1.5 + rnd(i * 4 + t + 716) * 2); }
+            });
+            // and each one cuts: a long tapered stroke straight through where it lay
+            const slashes = P.map(([X, Y, a], i) => { const d = e.t - when(i); if (d < 0 || d > .42) return null; const L = 62 * out(ramp(d, 0, .06)), w = 9 * (1 - ramp(d, .14, .42)), dx = cos(a), dy = sin(a); return w < .8 ? null : { X, Y, dx, dy, L, w, d, i }; }).filter(Boolean);
+            const first = M.waves[M.waves.length - 1] - .06;
+            if (e.t >= first && e.t < first + .07) { g.globalAlpha = .7; E.burst(g, ...at(70, 0), BK, PAPER, e.cam[0], e.cam[1], 195); g.globalAlpha = 1; }
+            if (slashes.length && E.field(e.cam, x - 290, y - 210, x + 290, y + 210, T)) {
+              for (const q of slashes) for (let k = -4; k <= 4; k++) { const r = q.w * (1 - abs(k) / 5); E.blob(q.X + q.dx * q.L * k / 4, q.Y + q.dy * q.L * k / 4, r * 1.3, r * 1.3, .6, 1.3); }
+              E.paint(g, INKP);
+            }
+            for (const q of slashes) {
+              const pt = (u, v) => [q.X + q.dx * q.L * u - q.dy * v, q.Y + q.dy * q.L * u + q.dx * v];
+              poly(g, [pt(-1.15, 0), pt(-.3, q.w), pt(.25, q.w * .8), pt(1.15, 0), pt(.3, -q.w * .8), pt(-.25, -q.w)], BK, null);
+              if (q.d < .2) stroke(g, [pt(-.9, 0), pt(0, 1), pt(.9, 0)], q.d < .09 ? 3 : 2, CREAM);
+              for (let t = 0; t < 4; t++) { const u = (rnd(q.i * 5 + t + 720) - .5) * 2, v = (rnd(q.i * 5 + t + 721) - .5) * 2, [a, b] = pt(u + v * q.d, v * (14 + 90 * q.d)); splat(g, a, b + 120 * q.d * q.d, (2 + 2 * rnd(q.i * 5 + t + 722)) * (1 - ramp(q.d, .2, .42))); }
+            }
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Kogatana, the knife Mihawk wears round their neck =================
+  ITEMS.add([sword('kogatana', 'Kogatana', 'cutlass', 138, 1.4, { str: 'E', dex: 'S', tec: 'A' }, 'legendary', 'The little cross-shaped knife Dracule Mihawk wears on a chain. It once stopped three swords at a single point.', 'Little Blade', 'Hawk\'s Point')]);
+
+  {
+    const E = ENERGY, HAWK = E.palette(['#04140e', '#0a3a28', '#14704a', '#2ab070', '#a8f0c8', '#ffffff']), INK = '#0a3a28', HOT = '#ffffff';
+    const MOVE = {
+      // one quick thrust to one exact point
+      koga1: { name: 'Little Blade', tone: [900, 500], m: 2.8, wu: .34, act: .1, rec: .55, stam: 32, stag: 110, knock: 90, cd: 8, far: 66, wide: 20, radius: 36, ahead: 70 },
+      // the whole body behind the little knife: one line that goes through everything in front of it, a long way
+      koga2: { name: "Hawk's Point", tone: [700, 1100], m: 3.8, wu: .85, act: .14, rec: .8, stam: 54, stag: 135, knock: 200, cd: 18, far: 300, wide: 24, run: .16, ahead: 200 },
+    };
+    const RINGS = [[.3, 48], [.56, 37], [.82, 26]];
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const between = (a, b) => (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    function beam(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .35, r * .35, 1.05, .45); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 40 }, (_, i) => f(a + (b - a) * i / 39)), max(2, round(w)), HOT); };
+    const motes = (g, f, d, n, seed) => { for (let i = 0; i < n; i++) { const life = .2 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const [X, Y] = f(rnd(i + seed + 1)), a = TAU * rnd(i + seed + 2), v = 20 + 90 * rnd(i + seed + 3); dot(g, X + cos(a) * v * d, Y + sin(a) * v * d + 60 * d * d, i % 3 ? '#a8f0c8' : '#ffffff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    const aim = (p, W, far, f) => { const a = p.face; f(p.x, p.y, cos(a), sin(a), a, split(W, p.x, p.y, a, far)); };
+    MOVE.koga1.tick = (p, mv, dt, W) => {
+      const M = MOVE.koga1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      aim(p, W, M.far, (x, y, c, s, a, d) => { const X = x + c * d, Y = y + s * d; let n = 0; for (const e of W.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d && off < M.wide + (e.r || 8) && W.clear(x, y, e.x, e.y)) || (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W.clear(X, Y, e.x, e.y))) { W.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W.freeze(.14); W.shake(6); } });
+    };
+    MOVE.koga1.see = (W, q, S) => {
+      const M = MOVE.koga1;
+      if (S.near) { W.tone(1900, .18, 'sine', .14, -900); W.noise(.14, .3, 4200); W.tone(95, .3, 'sine', .22, -30); }
+      return { ...S, k: 'koga1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .75 };
+    };
+    MOVE.koga2.tick = (p, mv, dt, W) => {
+      const M = MOVE.koga2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      aim(p, W, M.far, (x, y, c, s, a, d) => { const struck = new Set(); for (let i = 1; i <= 6; i++) SWORDS.after(M.run * (i - 1) / 6 + .02, (W2) => { if (p.state === 'dead') return; const at = d * i / 6 + 20; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -10 && u < at + (e.r || 8) && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.09); W2.shake(8); } }); });
+    };
+    MOVE.koga2.see = (W, q, S) => {
+      const M = MOVE.koga2;
+      if (S.near) { W.tone(1400, .5, 'sine', .16, 500); W.noise(.6, .36, 3600); W.tone(70, .6, 'sine', .3, -22); W.later(M.run, () => W.shake(8)); }
+      return { ...S, k: 'koga2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.05 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { kogatana: ['koga1', 'koga2'] },
+      casts: {
+        // hardly any wind-up: the elbow drawn in and the point put where they want it
+        koga1: [[0, {}], [.6, { r: [-1, -2], ang: 0, l: [-4, 3], lean: -2, crouch: 3, wide: 9 }], [1, { r: [-3, -2], ang: 0, l: [-5, 3], lean: -3, crouch: 4, wide: 10 }], [1.2, { r: [15, -2], ang: 0, l: [-7, 2], lean: 9, crouch: 6, wide: 14 }], [2.4, { r: [14, -2], ang: 0, l: [-6, 2], lean: 7, crouch: 5, wide: 13 }], [3, {}]],
+        koga2: [[0, {}], [.6, { r: [-8, -3], ang: 0, l: [8, -3], lean: -6, crouch: 9, wide: 15 }], [1, { r: [-11, -3], ang: 0, l: [10, -3], lean: -8, crouch: 11, wide: 16 }], [1.2, { r: [17, -2], ang: 0, l: [-10, 0], lean: 16, crouch: 9, wide: 19 }], [2.6, { r: [16, -2], ang: 0, l: [-9, 0], lean: 13, crouch: 8, wide: 18 }], [3, {}]],
+      },
+      draw: {
+        koga1charge: {
+          dim: (e) => .4 * ramp(e.t, 0, MOVE.koga1.wu),
+          over(g, e) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.koga1.wu), c = cos(q.face), s = sin(q.face);
+            SWORDS.pix.star(g, q.x + c * 8, q.y - HIP - 4 + s * 8, 3 + 10 * u, '#ffffff', .3, INK);
+          },
+        },
+        koga2charge: {
+          dim: (e) => .6 * ramp(e.t, 0, MOVE.koga2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.koga2.wu), x = q.x - cos(q.face) * 8, y = q.y - HIP - 4 - sin(q.face) * 8;
+            if (E.field(e.cam, x - 80, y - 70, x + 80, y + 70, now / 1000)) { for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + e.t, k = (rnd(i + 600) + e.t * 1.8) % 1, r = 56 * (1 - k); beam(between([x + cos(a) * r, y + sin(a) * r], [x + cos(a) * r * .55, y + sin(a) * r * .55]), () => 1 + 3 * k * u, 8); } E.blob(x, y, 4 + 9 * u, 4 + 9 * u, .6 + .5 * u, 1.2); E.paint(g, HAWK); }
+            SWORDS.pix.star(g, x, y, 4 + 14 * u * (.85 + .15 * sin(e.t * 30)), '#ffffff', .3, INK);
+          },
+        },
+        // the needle, and the small cross where the point lands
+        koga1: {
+          dim: (e) => .5 * ramp(e.t, 0, .04) * (1 - ramp(e.t, .45, .75)),
+          over(g, e, now) {
+            const c = cos(e.a), s = sin(e.a), die = ramp(e.t, .26, .66); if (die >= 1) return;
+            const go = out(ramp(e.t, 0, .06)), y = e.y - HIP + 4, a = [e.x + c * 14, y + s * 14], X = e.x + c * e.d, Y = y + s * e.d, H = 34 * out(ramp(e.t, .02, .09)) * (1 - die * .3);
+            const needle = between(a, [X + c * 24, Y + s * 24]), up = between([X + s * H, Y - c * H], [X - s * H, Y + c * H]);
+            if (e.t < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#04140e', '#2ab070', e.cam[0], e.cam[1], 197); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(a[0], X) - 60, min(a[1], Y) - 60, max(a[0], X) + 60, max(a[1], Y) + 60, now / 1000)) {
+              beam(needle, (k) => k > go ? 0 : 1 + 7 * sin(PI * min(1, k * .8)), 50, 1 - die);
+              beam(up, (k) => 1 + 6 * sin(PI * k), 36, 1 - die);
+              E.blob(X, Y, 16 * (1 - ramp(e.t, 0, .25)) + 2, 16 * (1 - ramp(e.t, 0, .25)) + 2, 1.15, .8 * (1 - die));
+              E.paint(g, HAWK);
+            }
+            if (die < .7) { line(g, needle, die * .7, go * .97, 3 * (1 - die)); line(g, up, .04, .96, 3 * (1 - die)); SWORDS.pix.star(g, X, Y, 20 * (1 - die), '#ffffff', .3, INK); }
+            motes(g, needle, e.t - .06, 26, 610); motes(g, up, e.t - .06, 26, 630);
+          },
+        },
+        // one point of light that goes through the whole field, ringing the air where it passes
+        koga2: {
+          dim: (e) => .6 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .7, 1.05)),
+          over(g, e, now) {
+            const M = MOVE.koga2, c = cos(e.a), s = sin(e.a), die = ramp(e.t, .46, 1); if (die >= 1) return;
+            const go = out(ramp(e.t, 0, M.run)), y = e.y - HIP + 4, a = [e.x + c * 14, y + s * 14], b = [e.x + c * (e.d + 30), y + s * (e.d + 30)], spine = between(a, b), [hx, hy] = spine(go), nx = -s, ny = c;
+            const rings = RINGS.filter(([at]) => go >= at).map(([at, r]) => { const age = e.t - M.run * at * .6, R = r * out(ramp(age, 0, .16)) * (1 + .35 * die), [X, Y] = spine(at); return (k) => [X + nx * sin(k * TAU) * R + c * cos(k * TAU) * R * .32, Y + ny * sin(k * TAU) * R + s * cos(k * TAU) * R * .32]; });
+            if (e.t < .08) { g.globalAlpha = .84; E.burst(g, e.x + c * 30, y + s * 30, '#04140e', '#2ab070', e.cam[0], e.cam[1], 199); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(a[0], b[0]) - 90, min(a[1], b[1]) - 90, max(a[0], b[0]) + 90, max(a[1], b[1]) + 90, now / 1000)) {
+              beam(spine, (k) => k > go ? 0 : 2 + 9 * sin(PI * min(1, k * .85 + .05)), 110, 1 - die);
+              for (const f of rings) beam(f, () => 4.5, 60, 1 - die);
+              E.paint(g, HAWK);
+            }
+            line(g, spine, die * .8, go, 6 * (1 - die));
+            if (die < .7) for (const f of rings) line(g, f, 0, 1, 3 * (1 - die));
+            if (die < .8) SWORDS.pix.star(g, hx, hy, 26 * (1 - die), '#ffffff', .3, INK);
+            motes(g, spine, e.t - M.run, 110, 650);
+          },
+        },
+      },
+    });
+  }
+
+  // ================= Eclipse, the sword of Rocks D. Xebec =================
+  ITEMS.add([sword('eclipse', 'Eclipse', 'cutlass', 166, 5.8, { str: 'S', dex: 'C', tec: 'B' }, 'legendary', 'The great saber of Rocks D. Xebec, who wanted to be king of the world. It was last seen at God Valley.', 'Rift Slash', 'Pandemonium')]);
+
+  {
+    const E = ENERGY, DOOM = E.palette(['#14040a', '#4a0414', '#9a0c26', '#e8142e', '#ff8a5a', '#fff4ee']), INK = '#14040a', HOT = '#fff4ee', BK = '#0c0206', RED = '#e8142e';
+    const MOVE = {
+      // a great black cut thrown from the saber, that goes on across the field
+      ecli1: { name: 'Rift Slash', tone: [110, 420], m: 3.1, wu: .55, act: .14, rec: .72, stam: 38, stag: 115, knock: 260, cd: 10, far: 250, wide: 58, run: .34, ahead: 160 },
+      // one two-handed blow into the ground: it splits every way at once, and a moment later everything under it comes up
+      ecli2: { name: 'Pandemonium', tone: [55, 300], m: 2, wu: 1, act: .2, rec: .95, stam: 58, stag: 90, knock: 30, cd: 22, area: 182, then: 2.4, erupt: .4, ahead: 40 },
+    };
+    const RY = .56, RIFTS = [[0, 196], [2.3, 150], [3.7, 162], [5.45, 176]];
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    const oval = (g, X, Y, rx, ry, col) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 18 }, (_, i) => [round((X + cos(i * TAU / 18) * rx) / 2) * 2, round((Y + sin(i * TAU / 18) * ry) / 2) * 2]), col, null); };
+    function corona(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k); if (r < .8) continue; E.blob(X, Y, r * 1.3, r * 1.3, .55 * thin, 1.3 * thin); E.blob(X, Y, r * .85, r * .85, .75 * thin, .9 * thin); } }
+    const core = (g, f, w, n) => { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * .66; oval(g, X, Y, r, r, BK); } };
+    const bolt = (g, a, b, seed, amp, thick = 1) => { const P = Array.from({ length: 9 }, (_, i) => { const k = i / 8, j = i && i < 8 ? amp : 0; return [a[0] + (b[0] - a[0]) * k + (rnd(i + seed) - .5) * j, a[1] + (b[1] - a[1]) * k + (rnd(i * 3 + seed) - .5) * j]; }); stroke(g, P, 6 * thick, BK); stroke(g, P, 2, RED); };
+    const embers = (g, X, Y, d, n, seed, rx, ry, up) => { for (let i = 0; i < n; i++) { const life = .3 + .5 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (ry * rnd(i + seed + 3) + v * d * .5) - up * d * (1 + rnd(i + seed + 5)) + 120 * d * d, i % 3 ? RED : HOT, rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    MOVE.ecli1.tick = (p, mv, dt, W) => {
+      const M = MOVE.ecli1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), struck = new Set();
+      for (let i = 1; i <= 8; i++) SWORDS.after(M.run * (i - 1) / 8 + .02, (W2) => { if (p.state === 'dead') return; const at = d * i / 8 + 20; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -12 && u < at + (e.r || 8) && off < M.wide * min(1, .4 + u / 90) + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.1); W2.shake(8); } });
+    };
+    MOVE.ecli1.see = (W, q, S) => {
+      const M = MOVE.ecli1;
+      if (S.near) { W.noise(.6, .4, 1100); W.tone(90, .7, 'sawtooth', .16, 260); W.tone(48, .7, 'sine', .3, -12); W.shake(8); }
+      return { ...S, k: 'ecli1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.05 };
+    };
+    MOVE.ecli2.tick = (p, mv, dt, W) => {
+      const M = MOVE.ecli2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y;
+      const hit = (W2, m, last) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.area + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, m, type: 'skill', stag: last ? 150 : mv.stag, knock: last ? 260 : mv.knock }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(last ? .18 : .1); W2.shake(last ? 14 : 9); } };
+      hit(W, M.m, false); SWORDS.after(M.erupt, (W2) => hit(W2, M.then, true));
+    };
+    MOVE.ecli2.see = (W, q, S) => {
+      const M = MOVE.ecli2;
+      if (S.near) { W.noise(.5, .42, 500); W.tone(60, .6, 'sine', .34, -26); W.shake(12); W.later(M.erupt, () => { W.noise(.9, .5, 900); W.tone(40, 1, 'sine', .36, -14); W.tone(120, .7, 'sawtooth', .14, 320); W.shake(16); }); }
+      return { ...S, k: 'ecli2', x: q.x, y: q.y, dur: 1.6 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { eclipse: ['ecli1', 'ecli2'] },
+      casts: {
+        ecli1: [[0, {}], [.55, { r: [-8, -5], ang: -170, l: [6, -2], lean: -5, crouch: 6, wide: 13 }], [1, { r: [-10, -7], ang: -160, l: [8, -2], lean: -8, crouch: 8, wide: 14 }], [1.22, { r: [16, -2], ang: 10, l: [-8, 1], lean: 13, crouch: 8, wide: 17 }], [2.4, { r: [13, 4], ang: 55, l: [-7, 2], lean: 10, crouch: 8, wide: 15 }], [3, {}]],
+        // both hands on the hilt, high overhead, and brought down into the ground
+        ecli2: [[0, {}], [.55, { r: [1, -12], ang: -100, l: [8, -8], lean: -4, crouch: 4, wide: 13 }], [1, { r: [-4, -13], ang: -130, l: [5, -10], lean: -9, hop: 12, wide: 12 }], [1.18, { r: [12, 4], ang: 75, l: [8, 5], lean: 15, crouch: 13, wide: 19 }], [2.6, { r: [12, 5], ang: 80, l: [8, 6], lean: 13, crouch: 12, wide: 18 }], [3, {}]],
+      },
+      draw: {
+        ecli1charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.ecli1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ecli1.wu), c = cos(q.face), x = q.x - c * 12, y = q.y - HIP - 10;
+            if (E.field(e.cam, x - 70, y - 70, x + 70, y + 60, now / 1000)) { E.blob(x, y, 8 + 22 * u, 8 + 22 * u, .5 + .3 * u, 1.3); E.paint(g, DOOM); }
+            oval(g, x, y, 4 + 9 * u, 4 + 9 * u, BK);
+            if (u > .4) for (let i = 0; i < 3; i++) { const a = i * 2.1 + floor(e.t * 18) * 1.7; bolt(g, [x, y], [x + cos(a) * 36 * u, y + sin(a) * 30 * u], i * 9 + floor(e.t * 18), 14, .7); }
+          },
+        },
+        ecli2charge: {
+          dim: (e) => .7 * ramp(e.t, 0, MOVE.ecli2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ecli2.wu), x = q.x, y = q.y - HIP - 34;
+            if (E.field(e.cam, x - 100, y - 90, x + 100, q.y + 40, now / 1000)) { corona(curve([x, y + 14], [x - cos(q.face) * 14, y - 20], [x - cos(q.face) * 30, y - 46 * u]), (k) => (3 + 13 * (1 - k)) * u, 30); E.blob(x, q.y + 8, 20 + 60 * u, 8 + 18 * u, .5 + .25 * u, 1.2); E.paint(g, DOOM); }
+            core(g, curve([x, y + 14], [x - cos(q.face) * 14, y - 20], [x - cos(q.face) * 30, y - 46 * u]), (k) => (2 + 9 * (1 - k)) * u, 24);
+            for (let i = 0; i < 5; i++) { const t = floor(e.t * 16), a = i * 1.3 + t * 2.1; if (u > .3) bolt(g, [x, y], [x + cos(a) * 54 * u, y + sin(a) * 46 * u], i * 7 + t, 18, .7); }
+            embers(g, x, q.y + 8, e.t % .5, 30, 800, 60, 22, 90);
+          },
+        },
+        // the black crescent going out across the field
+        ecli1: {
+          dim: (e) => .6 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .7, 1.05)),
+          over(g, e, now) {
+            const M = MOVE.ecli1, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, go = out(ramp(e.t, 0, M.run)), die = ramp(e.t, .46, .98); if (die >= 1) return;
+            const x0 = e.x, y0 = e.y - HIP + 6, u = 30 + (e.d - 10) * go, grow = .45 + .55 * go, thin = 1 - die;
+            const at = (f, v) => [x0 + c * f + s * side * v, y0 + s * f - c * side * v];
+            const C = curve(at(u - 44 * grow, 76 * grow), at(u + 60 * grow, 0), at(u - 44 * grow, -72 * grow)), W0 = (k) => (2 + 21 * sin(PI * k)) * grow * thin;
+            const tail = curve(at(14, 0), at(u * .5, 7), at(u + 4, 0)), T0 = (k) => (1 + 11 * k) * thin * (k < die ? 0 : 1);
+            if (e.t < .08) { g.globalAlpha = .82; E.burst(g, ...at(40, 0), INK, RED, e.cam[0], e.cam[1], 211); g.globalAlpha = 1; }
+            const [hx, hy] = at(u, 0);
+            if (E.field(e.cam, min(x0, hx) - 130, min(y0, hy) - 130, max(x0, hx) + 130, max(y0, hy) + 130, now / 1000)) { corona(tail, T0, 60); corona(C, (k) => W0(k) * 1.1, 80, 1 - die * .5); E.paint(g, DOOM); }
+            core(g, C, W0, 80);
+            if (die < .6) stroke(g, Array.from({ length: 34 }, (_, i) => { const k = .06 + .88 * i / 33, [X, Y] = C(k), r = W0(k) * .62; return [X + c * r, Y + s * r]; }), max(2, round(3 * thin)), HOT);
+            const t = floor(e.t * 20); if (die < .5) for (let i = 0; i < 2; i++) bolt(g, at(20, (i - .5) * 14), at(u - 6, (rnd(t + i) - .5) * 60), t * 3 + i * 11, 30);
+            embers(g, hx, hy, e.t - .12, 90, 820, 50, 70, 30);
+          },
+        },
+        // the ground splits every way, then everything under it comes up
+        ecli2: {
+          dim: (e) => .7 * ramp(e.t, 0, .04) * (1 - ramp(e.t, 1.15, 1.6)),
+          over(g, e, now) {
+            const M = MOVE.ecli2, T = now / 1000, X = e.x, Y = e.y + 8, base = cos(e.a) < -.01 ? PI : 0, open = out(ramp(e.t, 0, .16)), d = e.t - M.erupt, die = ramp(e.t, 1, 1.55); if (die >= 1) return;
+            const thin = 1 - die, arms = RIFTS.map(([a, L]) => (k) => [X + cos(a + base) * L * k * open, Y + sin(a + base) * L * RY * k * open]), W0 = (k) => (3 + 17 * (1 - k)) * thin * (1 + .35 * out(ramp(d, 0, .1)));
+            if (e.t < .08) { g.globalAlpha = .85; E.burst(g, X, Y, INK, RED, e.cam[0], e.cam[1], 213); g.globalAlpha = 1; }
+            if (d >= 0 && d < .09) { g.globalAlpha = .85; E.burst(g, X, Y - 20, INK, '#ff8a5a', e.cam[0], e.cam[1], 215); g.globalAlpha = 1; }
+            // where the pillars stand: along the rifts and between them
+            const spikes = d < 0 ? [] : Array.from({ length: 15 }, (_, i) => { const a = i * 2.39996 + base, r = M.area * Math.sqrt((i + .8) / 15) * .95; return [X + cos(a) * r, Y + sin(a) * r * RY, (44 + 58 * rnd(i + 830)) * out(ramp(d, .02 * (i % 4), .12 + .02 * (i % 4))) * (1 - ramp(d, .4 + .03 * (i % 3), .85))]; }).sort((a, b) => a[1] - b[1]);
+            if (E.field(e.cam, X - M.area - 80, Y - M.area * RY - 140, X + M.area + 80, Y + M.area * RY + 60, T)) {
+              for (const f of arms) corona(f, W0, 56, 1 - die * .5);
+              E.blob(X, Y, (56 + 26 * out(ramp(d, 0, .15))) * thin + 2, (26 + 10 * out(ramp(d, 0, .15))) * thin + 2, .95, 1.2 * thin);
+              for (const [a, b, h] of spikes) if (h > 4) for (let k = 0; k <= 9; k++) { const v = k / 9, r = 2 + 12 * (1 - v); E.blob(a + sin(v * 5 + e.t * 14) * 3 * v, b - h * v, r, r * 1.3, .9 - .3 * v, 1.1); }
+              E.paint(g, DOOM);
+            }
+            for (const f of arms) core(g, f, (k) => W0(k) * .8, 56);
+            oval(g, X, Y, 30 * thin, 13 * thin, BK);
+            for (const [a, b, h] of spikes) if (h > 14) poly(g, [[a - 5, b], [a + sin(e.t * 14) * 2, b - h * .8], [a + 5, b]], BK, null);
+            const t = floor(e.t * 18); if (die < .6) RIFTS.forEach(([a, L], i) => { if (open > .3) bolt(g, [X, Y], [X + cos(a + base) * L * open, Y + sin(a + base) * L * RY * open], i * 13 + t, 34, thin); });
+            if (d >= 0 && d < .25) SWORDS.pix.star(g, X, Y - 8, 34 * (1 - d * 4), HOT, .3, INK);
+            embers(g, X, Y, e.t - .05, 70, 840, 150, 70, 60); embers(g, X, Y, d, 130, 860, M.area * .9, M.area * RY * .9, 130);
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
