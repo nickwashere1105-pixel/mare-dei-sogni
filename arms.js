@@ -1435,6 +1435,27 @@
       },
     },
   };
+  // ---------- Don Krieg's Great War Spear ----------
+  // Blast Wheel: the spear swung right round him, leaving a ring of fire that goes off as it closes
+  const KRIEG = {
+    blastwheel: {
+      name: 'Blast Wheel', m: 3.1, wu: .42, act: .34, rec: .42, stam: 38, stag: 130, knock: 240, cd: 11, wide: 118, tone: [110, 420],
+      tick(p, mv, dt, W) {
+        const M = KRIEG.blastwheel; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), from = p.face + PI; let n = 0; if (u >= 1) mv.done = 1;
+        // each one goes up as the head of the fire reaches them
+        for (const e of W.targets()) { if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = (e.y - p.y) / .6, d = hypot(dx, dy), r = e.r || 8, turn = ((atan2(dy, dx) - from) % TAU + TAU) % TAU; if (d > M.wide + r || (d > r + 14 && u < 1 && turn > TAU * u) || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.07); W.shake(9); }
+      },
+      see(W, q, S) {
+        const M = KRIEG.blastwheel;
+        loud(W, S.near, () => { W.noise(.4, .34, 1600); for (let k = 0; k < 6; k++) W.later(.05 + k * M.act / 6, () => { W.noise(.28, .32, 700 - k * 40); W.tone(130 - k * 8, .25, 'sawtooth', .13, -70); }); });
+        return { k: 'blastwheel', ...S, t: 0, dur: M.act + .62 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1453,6 +1474,9 @@
   // wound far back behind the shoulder, then dragged the whole way round
   CASTS.onisweep = [[0, {}], [.6, JAB(-4, -135, -5, -6)], [1, JAB(-6, -160, -7, -8)], [1.3, JAB(12, -30, 8, 8)], [1.6, JAB(12, 40, 8, 11)], [2, JAB(7, 80, 6, 10)], [2.55, JAB(6, 70, 5, 8)], [3, {}]];
   CASTS.onisweep.bare = true;
+  // drawn back, then swung the whole way round
+  CASTS.blastwheel = [[0, {}], [.7, JAB(-3, -150, -5, -6)], [1, JAB(-4, -180, -6, -7)], [1.25, JAB(10, -90, 7, 4)], [1.5, JAB(14, 0, 8, 9)], [1.75, JAB(10, 90, 7, 8)], [2.1, JAB(4, 180, 2, 2)], [2.5, JAB(6, 160, 3, 3)], [3, {}]];
+  CASTS.blastwheel.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1626,5 +1650,41 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI }, casts: CASTS, draw: DRAW });
+  const BLAST = ENERGY.palette(['#2a0a04', '#7a1c08', '#c84a0c', '#ff8a1c', '#ffd040', '#fff8d0']);
+  // one explosion: a ball with tongues torn out of it
+  function boom(x, y, R, n, seed, heat) {
+    if (R < 3) return; blob(x, y, R, R * .8, 1.25 * heat, 1);
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + seed, l = R * (1.25 + .55 * ((i * 7 + seed * 3) % 3) / 3); for (let d = .4; d <= 1; d += .1) blob(x + cos(a) * l * d, y + sin(a) * l * d * .8, R * .34 * (1.1 - d) + 1.5, R * .3 * (1.1 - d) + 1.5, (1.05 - .5 * d) * heat, .7); }
+  }
+  // the ring the spear head burns, and the six charges along it
+  function wheel(g, e, cam) {
+    const M = KRIEG.blastwheel, cx = e.x + cos(e.a) * 4, cy = e.y - 8, u = ramp(e.t, 0, M.act), after = ramp(e.t, M.act, e.dur), fade = 1 - ramp(e.t, M.act + .25, e.dur);
+    if (fade <= .03 || !field(cam, cx - 190, cy - 140, cx + 190, cy + 140, e.t)) return;
+    const from = e.a + PI, spread = 1 + .14 * out(after), at = (a) => [cx + cos(a) * 96 * spread, cy + sin(a) * 56 * spread], f = floor(e.t * 18);
+    for (let i = 0; i <= 130 * u; i++) { const a = from + i / 130 * TAU, k = u < 1 ? .45 + .55 * (i / 130) / u : 1, [x, y] = at(a), w = (10 + 4 * sin(a * 8 + f)) * k * fade; if (w > 1.6) blob(x, y, w, w * .8, (.5 + .45 * k) * (.55 + .45 * fade), .8); }
+    for (let i = 0; i < 6; i++) {
+      const at0 = (i + .5) / 6, t = e.t - at0 * M.act; if (t < 0) continue;
+      const [x, y] = at(from + at0 * TAU), R = (12 + 16 * out(ramp(t, 0, .1))) * (1 - ramp(t, .2, .55)); boom(x, y - 4 * ramp(t, 0, .4), R, 7, i, 1 - .35 * ramp(t, .12, .5));
+    }
+    if (u < 1) { const [x, y] = at(from + u * TAU); boom(x, y, 17, 6, f, 1); }
+    paint(g, BLAST);
+  }
+  DRAW.blastwheelcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KRIEG.blastwheel.wu); if (!casting(q, 'blastwheel') || u < .25) return;
+      // the charge in the head catches light
+      const C = club(q, CASTS.blastwheel), x = C.hx + C.dx * 30, y = C.hy + C.dy * 30;
+      if (field(camOf(g), x - 40, y - 40, x + 40, y + 40, e.t)) { boom(x, y, 5 + 9 * u, 6, floor(e.t * 14), .9); paint(g, BLAST); }
+    },
+  };
+  DRAW.blastwheel = {
+    ground(g, e) { wheel(g, e, camOf(g)); },
+    over(g, e) {
+      around(g, e.q, e.cam, () => wheel(g, e, e.cam));
+      if (!e.calm && e.t < .07) { g.fillStyle = `rgba(255,190,90,${.16 * (1 - e.t / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG }, casts: CASTS, draw: DRAW });
 })();
