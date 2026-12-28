@@ -2652,15 +2652,15 @@
   }
 
   // ================= Tsuji Shibai, Kanjuro's brush =================
-  ITEMS.add([sword('tsujishibai', 'Tsuji Shibai', 'katana', 148, 5.2, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'The giant brush of Kurozumi Kanjuro, gripped like a sword. What it paints does not stay on the page.', 'Ink Cut', 'Ink Beast')]);
+  ITEMS.add([sword('tsujishibai', 'Tsuji Shibai', 'katana', 148, 5.2, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'The giant brush of Kurozumi Kanjuro, gripped like a sword. What it paints does not stay on the page.', 'Ink Cut', 'Ink Rain')]);
 
   {
     const E = ENERGY, INKP = E.palette(['#2a2a3a', '#14141c', '#101018', '#1c1c28', '#34344a', '#5a5a7a']), PAPER = '#e8dcc0', CREAM = '#f4f0e4', BK = '#14141c';
     const MOVE = {
       // one stroke: out from the brush and round whoever stands there, and the circle shuts on them
       ink1: { name: 'Ink Cut', tone: [140, 220], m: 3, wu: .5, act: .14, rec: .68, stam: 36, stag: 110, knock: 160, cd: 9, far: 92, wide: 24, radius: 70, paint: .24, ahead: 100 },
-      // a dragon painted in the air comes alive and drives straight through them
-      ink2: { name: 'Ink Beast', tone: [90, 300], m: 3.9, wu: .9, act: .2, rec: .85, stam: 54, stag: 145, knock: 320, cd: 19, far: 225, wide: 46, run: .5, ahead: 170 },
+      // one great cut that flings ink everywhere, and then every drop that lands cuts again
+      ink2: { name: 'Ink Rain', tone: [90, 300], m: 1.6, wu: .8, act: .2, rec: .95, stam: 54, stag: 70, knock: 40, cd: 19, reach: 120, ahead: 110, area: 172, again: 1.2, waves: [.6, .84], drops: 18 },
     };
     const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
     const oval = (g, X, Y, rx, ry, col, edge = null) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 20 }, (_, i) => [round((X + cos(i * TAU / 20) * rx) / 2) * 2, round((Y + sin(i * TAU / 20) * ry) / 2) * 2]), col, edge); };
@@ -2677,6 +2677,8 @@
     const spill = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .45 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 40 + 150 * rnd(i + seed + 2), z = rnd(i + seed + 4); splat(g, X + cos(a) * (rx * (.6 + .5 * rnd(i + seed + 3)) + v * d), Y + sin(a) * (ry * (.6 + .5 * rnd(i + seed + 5)) + v * d * .6) + 190 * d * d, (z < .12 ? 5 : z < .45 ? 3 : 2) * (1 - d / life * .5)); } };
     // the ground turns to paper; drawn under everyone, before the camera is handed to effects, so it is laid round the caster
     const paper = (g, e, a) => { if (a <= 0 || !e.near) return; const o = e.q || e, was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = PAPER; g.fillRect(o.x - 1100, o.y - 700, 2200, 1400); g.globalAlpha = was; };
+    // where the drops land, spread evenly over the ground round the cut; the same on every screen
+    const RY = .72, drops = (x, y, a) => { const M = MOVE.ink2, X = x + cos(a) * 70, Y = y + sin(a) * 70; return Array.from({ length: M.drops }, (_, i) => { const t = i * 2.39996 + a, r = M.area * .94 * Math.sqrt((i + .6) / M.drops); return [X + cos(t) * r, Y + sin(t) * r * RY, rnd(i + 700) * PI]; }); };
     MOVE.ink1.tick = (p, mv, dt, W) => {
       const M = MOVE.ink1; if (p.t < mv.wu || mv.go) return; mv.go = true;
       const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), X = x + c * d, Y = y + s * d;
@@ -2689,21 +2691,22 @@
     };
     MOVE.ink2.tick = (p, mv, dt, W) => {
       const M = MOVE.ink2; if (p.t < mv.wu || mv.go) return; mv.go = true;
-      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), struck = new Set();
-      for (let i = 1; i <= 8; i++) SWORDS.after(M.run * (i - 1) / 8 + .04, (W2) => { if (p.state === 'dead') return; const at = d * i / 8 + 30; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -14 && u < at + (e.r || 8) && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.1); W2.shake(9); } });
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), X = x + c * 70, Y = y + s * 70;
+      let n = 0; for (const e of W.targets()) { const u = (e.x - x) * c + (e.y - y) * s; if (u > -14 && hypot(e.x - x, e.y - y) < M.reach + (e.r || 8) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W.freeze(.1); W.shake(8); }
+      M.waves.forEach((at, i) => SWORDS.after(at, (W2) => { if (p.state === 'dead') return; const last = i === M.waves.length - 1; let k = 0; for (const e of W2.targets()) if (hypot(e.x - X, (e.y - Y) / RY) < M.area + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, m: M.again, type: 'skill', stag: last ? 110 : 30, knock: last ? 150 : 0 }, atan2(e.y - Y, e.x - X)); k++; } if (k) { W2.freeze(last ? .14 : .08); W2.shake(last ? 10 : 7); } }));
     };
     MOVE.ink2.see = (W, q, S) => {
       const M = MOVE.ink2;
-      if (S.near) { W.noise(.7, .34, 900); W.tone(130, .9, 'sawtooth', .14, 180); W.tone(48, .9, 'sine', .3, -10); W.later(.06, () => W.shake(9)); W.later(M.run, () => { W.noise(.5, .3, 400); W.shake(7); }); }
-      return { ...S, k: 'ink2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.4 };
+      if (S.near) { W.noise(.4, .36, 900); W.tone(130, .4, 'sawtooth', .12, -40); W.shake(7); W.later(.14, () => W.noise(.3, .24, 2600)); M.waves.forEach((at, i) => W.later(at, () => { for (let k = 0; k < 4; k++) W.later(k * .03, () => W.noise(.12, .28, 3400 - k * 450)); W.tone(70 - i * 10, .4, 'sine', .28, -20); W.shake(8 + i * 3); })); }
+      return { ...S, k: 'ink2', x: q.x, y: q.y, dur: 1.45 };
     };
     SWORDS.add({
       moves: MOVE, by: { tsujishibai: ['ink1', 'ink2'] },
       casts: {
         // the brush lifted high, then swept down and round in one go
         ink1: [[0, {}], [.55, { r: [-2, -11], ang: -100, l: [6, -2], lean: -3, crouch: 3, wide: 11 }], [1, { r: [-4, -12], ang: -120, l: [7, -2], lean: -5, crouch: 4, wide: 12 }], [1.25, { r: [13, -6], ang: -40, l: [-6, 1], lean: 9, crouch: 6, wide: 14 }], [1.5, { r: [14, 4], ang: 50, l: [-7, 2], lean: 11, crouch: 8, wide: 15 }], [2.4, { r: [12, 5], ang: 60, l: [-6, 2], lean: 8, crouch: 7, wide: 14 }], [3, {}]],
-        // painting in the air: up, down, up, then thrust out
-        ink2: [[0, {}], [.25, { r: [12, -8], ang: -60, l: [-5, 0], wide: 11 }], [.45, { r: [6, 6], ang: 60, l: [-6, 0], crouch: 6, wide: 12 }], [.65, { r: [-2, -11], ang: -110, l: [7, -2], wide: 11 }], [1, { r: [-9, -3], ang: 180, l: [5, -2], lean: -6, crouch: 8, wide: 14 }], [1.25, { r: [16, -2], ang: 0, l: [-8, 0], lean: 14, crouch: 8, wide: 17 }], [2.5, { r: [15, -2], ang: -5, l: [-7, 0], lean: 11, crouch: 7, wide: 16 }], [3, {}]],
+        // the loaded brush drawn far back and slung clean across, so that it throws its ink
+        ink2: [[0, {}], [.6, { r: [-9, -6], ang: -160, l: [7, -2], lean: -6, crouch: 7, wide: 14 }], [1, { r: [-11, -7], ang: -175, l: [9, -2], lean: -8, crouch: 9, wide: 15 }], [1.2, { r: [15, -3], ang: -15, l: [-8, 0], lean: 12, crouch: 8, wide: 17 }], [1.5, { r: [8, 7], ang: 80, l: [-9, 0], lean: 9, crouch: 9, wide: 16 }], [2.5, { r: [7, 7], ang: 85, l: [-8, 0], lean: 7, crouch: 8, wide: 15 }], [3, {}]],
       },
       draw: {
         ink1charge: {
@@ -2717,10 +2720,9 @@
         ink2charge: {
           ground(g, e) { paper(g, e, .55 * ramp(e.t, 0, MOVE.ink2.wu)); },
           over(g, e, now) {
-            const q = e.q, u = ramp(e.t, 0, MOVE.ink2.wu), c = cos(q.face), side = c < -.01 ? -1 : 1, x = q.x, y = q.y - HIP - 8;
-            // the sweep of the brush hangs in the air before it wakes
-            const f = (k) => [x - side * (6 + 38 * k) + side * cos(k * TAU * 1.3) * 18, y - 18 * k + sin(k * TAU * 1.3) * 24];
-            stroke2(g, e, f, (k) => 2 + 6 * sin(PI * min(1, k / max(.05, u))), u, now / 1000, false);
+            const q = e.q, u = ramp(e.t, 0, MOVE.ink2.wu), c = cos(q.face), x = q.x - c * 16, y = q.y - HIP - 14;
+            for (let i = 0; i < 30; i++) { const k = (rnd(i + 500) + e.t * 1.8) % 1, a = rnd(i + 501) * TAU, r = 58 * (1 - k); splat(g, x + cos(a) * r, y + sin(a) * r * .8, (1.5 + 4 * rnd(i + 502)) * u); }
+            splat(g, x, y, 4 + 11 * u);
           },
         },
         // the painted circle
@@ -2738,31 +2740,40 @@
             if (d >= 0) spill(g, X, Y, d, 70, 520, 56, 48);
           },
         },
-        // the dragon: its body follows the head along the path it has already painted
+        // the great cut, the ink it flings, and the cut that comes out of every drop
         ink2: {
-          ground(g, e) { paper(g, e, .55 * (1 - ramp(e.t, .9, 1.4))); },
+          ground(g, e) { paper(g, e, .55 * (1 - ramp(e.t, 1.05, 1.45))); },
           over(g, e, now) {
-            const M = MOVE.ink2, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, nx = s * side, ny = -c * side, die = ramp(e.t, .85, 1.35); if (die >= 1) return;
-            const go = out(ramp(e.t, 0, M.run)), reach = 40 + (e.d + 6) * go, x0 = e.x - c * 16, y0 = e.y - HIP - s * 16, thin = 1 - die;
-            const at = (u, up) => [x0 + c * u + nx * up, y0 + s * u + ny * up];
-            const wave = (u) => sin(u / 34 - e.t * 15) * 26 * min(1, (reach - u) / 50) + 14 * u / (e.d + 46);
-            const body = (k) => { const u = reach * k; return at(u, wave(u)); };
-            const width = (k) => (2 + 15 * min(1, k * 1.5)) * (k < die * .9 ? 0 : 1) * (1 - die * .7);
-            if (e.t < .08) { g.globalAlpha = .82; E.burst(g, e.x + c * 24, e.y - HIP, BK, PAPER, e.cam[0], e.cam[1], 193); g.globalAlpha = 1; }
-            stroke2(g, e, body, width, 1, T);
-            for (let i = 2; i < 15; i++) { const k = i / 16; if (k < die) continue; const [a, b] = body(k), r = width(k) * .7; poly(g, [[a - c * 6 + nx * r, b - s * 6 + ny * r], [a - c * 8 + nx * (r + 15 * thin), b - s * 8 + ny * (r + 15 * thin)], [a + c * 7 + nx * r, b + s * 7 + ny * r]], BK, null); }
-            if (die < .55) {
-              const [hx, hy] = body(1), z = 1 - die, H = (f, up) => [hx + c * f * z + nx * up * z, hy + s * f * z + ny * up * z], shape = (pts, col, edge = CREAM) => poly(g, pts.map(([f, up]) => H(f, up)), col, edge);
-              shape([[10, -4], [46, -24], [40, -30], [8, -18]], BK);
-              oval(g, ...H(10, 4), 24 * z, 18 * z, BK, CREAM);
-              shape([[16, 10], [58, 14], [54, 0], [18, -2]], BK);
-              for (const k of [-6, 12]) shape([[k, 18], [k - 20, 44], [k + 9, 19]], BK);
-              for (const k of [28, 40, 52]) shape([[k - 4, 0], [k, -9], [k + 4, 0]], CREAM, null);
-              oval(g, ...H(18, 9), 6 * z, 6 * z, CREAM); splat(g, ...H(21, 9), 2.5 * z);
-              for (const [a, b, d2] of [[[46, 14], [72, 36], [66, 54]], [[48, 2], [78, 4], [92, 18]]]) stroke(g, [H(...a), H(...b), H(...d2)], 3, BK);
+            const M = MOVE.ink2, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, x = e.x, y = e.y - HIP + 6, P = drops(e.x, e.y, e.a);
+            const at = (u, v) => [x + c * u + s * side * v, y + s * u - c * side * v];
+            // the first cut: a heavy crescent swung across the front
+            const go = out(ramp(e.t, 0, .12)), die = ramp(e.t, .2, .5);
+            if (die < 1) stroke2(g, e, curve(at(8, 92), at(178, 8), at(14, -86)), (k) => (2 + 20 * sin(PI * min(1, k * .9 + .05))) * (1 - die), go, T);
+            if (e.t < .07) { g.globalAlpha = .82; E.burst(g, ...at(70, 0), BK, PAPER, e.cam[0], e.cam[1], 193); g.globalAlpha = 1; }
+            // the drops: flung out in arcs, then lying where they fell until they cut
+            const when = (i) => M.waves[i % M.waves.length] - .06 + (i >> 1) * .011;
+            P.forEach(([X, Y], i) => {
+              const fly = ramp(e.t, .03, .26 + .1 * rnd(i + 710)), born = when(i); if (e.t < .03 || e.t > born + .05) return;
+              const [sx, sy] = at(60 + 40 * rnd(i + 711), (rnd(i + 712) - .5) * 120), k = out(fly), hx = sx + (X - sx) * k, hy = sy + (Y - sy) * k - sin(PI * k) * (26 + 40 * rnd(i + 713));
+              const z = 4 + 4 * rnd(i + 714) + (fly >= 1 ? 2 + 4 * ramp(e.t, born - .14, born) : 0);
+              if (fly < 1) for (let t = 1; t < 4; t++) { const q = out(max(0, fly - t * .06)); splat(g, sx + (X - sx) * q, sy + (Y - sy) * q - sin(PI * q) * (26 + 40 * rnd(i + 713)), z - t * 1.5); }
+              oval(g, hx, hy, z * (fly >= 1 ? 1.3 : 1), z * (fly >= 1 ? .8 : 1), BK);
+              if (fly >= 1) for (let t = 0; t < 4; t++) { const a = rnd(i * 4 + t + 715) * TAU; splat(g, X + cos(a) * z * 2, Y + sin(a) * z * 1.2, 1.5 + rnd(i * 4 + t + 716) * 2); }
+            });
+            // and each one cuts: a long tapered stroke straight through where it lay
+            const slashes = P.map(([X, Y, a], i) => { const d = e.t - when(i); if (d < 0 || d > .42) return null; const L = 62 * out(ramp(d, 0, .06)), w = 9 * (1 - ramp(d, .14, .42)), dx = cos(a), dy = sin(a); return w < .8 ? null : { X, Y, dx, dy, L, w, d, i }; }).filter(Boolean);
+            const first = M.waves[M.waves.length - 1] - .06;
+            if (e.t >= first && e.t < first + .07) { g.globalAlpha = .7; E.burst(g, ...at(70, 0), BK, PAPER, e.cam[0], e.cam[1], 195); g.globalAlpha = 1; }
+            if (slashes.length && E.field(e.cam, x - 290, y - 210, x + 290, y + 210, T)) {
+              for (const q of slashes) for (let k = -4; k <= 4; k++) { const r = q.w * (1 - abs(k) / 5); E.blob(q.X + q.dx * q.L * k / 4, q.Y + q.dy * q.L * k / 4, r * 1.3, r * 1.3, .6, 1.3); }
+              E.paint(g, INKP);
             }
-            for (let i = 1; i <= 6; i++) { const k = i / 6; if (k > go) continue; const [a, b] = at((e.d + 46) * k, 0); spill(g, a, b, e.t - M.run * k * .6, 16, 540 + i * 29, 22, 26); }
-            if (die > 0) for (let i = 0; i < 40; i++) { const k = rnd(i + 560), [a, b] = body(k), d = e.t - .85; splat(g, a + (rnd(i + 561) - .5) * 40, b + (rnd(i + 562) - .5) * 30 + 260 * d * d, (2 + 4 * rnd(i + 563)) * thin); }
+            for (const q of slashes) {
+              const pt = (u, v) => [q.X + q.dx * q.L * u - q.dy * v, q.Y + q.dy * q.L * u + q.dx * v];
+              poly(g, [pt(-1.15, 0), pt(-.3, q.w), pt(.25, q.w * .8), pt(1.15, 0), pt(.3, -q.w * .8), pt(-.25, -q.w)], BK, null);
+              if (q.d < .2) stroke(g, [pt(-.9, 0), pt(0, 1), pt(.9, 0)], q.d < .09 ? 3 : 2, CREAM);
+              for (let t = 0; t < 4; t++) { const u = (rnd(q.i * 5 + t + 720) - .5) * 2, v = (rnd(q.i * 5 + t + 721) - .5) * 2, [a, b] = pt(u + v * q.d, v * (14 + 90 * q.d)); splat(g, a, b + 120 * q.d * q.d, (2 + 2 * rnd(q.i * 5 + t + 722)) * (1 - ramp(q.d, .2, .42))); }
+            }
           },
         },
       },
