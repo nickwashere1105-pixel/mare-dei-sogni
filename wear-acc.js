@@ -92,7 +92,7 @@
       if (q.kind === 'stripedcuffs') { ring(.8, q.c); ring(.87, q.d); ring(.94, q.c); continue; }
       if (q.kind === 'gauntlet') { ring(.28, '#b41c2c', '#6e0f1c'); for (let v = .62; v < .97; v += .07) ring(v, q.c, q.d); const [i, j] = ring(.64, '#f4c430'), x = F(hd[0] - w / 2 + .5), y = F(hd[1]); for (let n = 0; n < w; n++) put(x + n, y, dim(n ? q.d : q.c)); continue; }
       if (q.kind === 'cuffs') { ring(.68, q.d); ring(.78, q.c); ring(.88, q.d); continue; }
-      if (q.kind === 'spikes') { ring(.7, q.c); const [i, j] = ring(.84, q.c, q.d), x = i + (right ? w : -1); put(x, j, dim('#c8ccd8')); put(x, j - 2, dim('#c8ccd8')); put(x, j - 1, dim(q.c)); continue; }
+      if (q.kind === 'spikes') { ring(.7, q.c); const [i, j] = ring(.84, q.c, q.d), x = i + (right ? w : -1); put(x, j, dim(q.tip || '#c8ccd8')); put(x, j - 2, dim(q.tip || '#c8ccd8')); put(x, j - 1, dim(q.c)); continue; }
       if (q.at === 'armband') { ring(.3, q.c); const [i, j] = ring(.42, q.d, q.c); put(i + (right ? w : -1), j + (F(t / 260) % 2), dim(q.c)); }
       if (q.at === 'wrist') { if (q.kind === 'pose') { ring(.68, q.d); const [i, j] = ring(.82, q.d), x = i + (right ? w : -1); put(x, j, dim(q.needle)); put(x, j - 1, dim(q.c)); } else { ring(.72, q.c, q.d); ring(.86, q.d); } }
       if (q.at === 'hook') { ring(.8, '#3a2a3a'); ring(.92, q.d); const x = R(hd[0] - .5), y = F(hd[1]), o = right ? 1 : -1; for (const [dx, dy, c] of [[0, 0, q.c], [0, 1, q.c], [0, 2, q.c], [o, 3, q.c], [o * 2, 3, q.d], [o * 3, 2, q.c], [o * 3, 1, GLINT]]) put(x + dx, y + dy, dim(c)); }
