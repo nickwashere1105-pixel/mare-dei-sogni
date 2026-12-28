@@ -140,6 +140,7 @@
     spear: { art: 'spear', carry: 'back', len: 13, tail: 8, wood: '#8e5a2a', lo: '#7a4a22', head: 6, blade: '#e8ecf2', spine: '#a8aeb8', tip: 'leaf' },
     steelspear: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#40323a', lo: '#2c2028', head: 8, blade: '#ffffff', spine: '#8d9ab0', tip: 'leaf', wide: 1, tassel: '#d0342c' },
     murakumogiri: { art: 'spear', carry: 'back', len: 12, tail: 10, wood: '#6a2438', lo: '#481624', head: 12, blade: '#f0f5fc', spine: '#8c9cc0', tip: 'glaive', collar: '#f0c850' },
+    heatjavelin: { art: 'spear', carry: 'back', len: 16, tail: 9, wood: '#b0341c', lo: '#781c10', head: 11, blade: '#fff0d0', spine: '#f07020', tip: 'leaf', wide: 1 },
     tidefork: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#2f6f7c', lo: '#1f4e5a', head: 7, blade: '#8ff0f4', spine: '#34a4b4', tip: 'fork', collar: '#eafcff' },
     pistol: { art: 'pistol', carry: 'hip', len: 6, wood: '#6a3a1e', barrel: '#4a4a54', hi: '#6e6e7c', brass: '#c8a030' },
     finepistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a3020', barrel: '#7f8a9c', hi: '#c4d0e0', brass: '#f0c850', ring: 1 },
