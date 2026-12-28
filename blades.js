@@ -3310,6 +3310,9 @@
     });
   }
 
+  // ================= Garling's saber: unnamed in the story; a long saber, white from the hilt to the sheath, with a knuckle bow =================
+  ITEMS.add([sword('garlingsword', 'Garling\'s Sword', 'cutlass', 165, 5.3, { str: 'B', dex: 'S', tec: 'A' }, 'legendary', 'The white saber of Figarland Garling, supreme commander of the Knights of God. It took the head of the king of God Valley.', 'Champion\'s Cut', 'God Valley Verdict')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
