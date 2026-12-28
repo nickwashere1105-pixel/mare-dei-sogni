@@ -52,8 +52,8 @@ window.STORY = (() => {
   const spriteOf = (id) => (D.CAST[id].marine ? COMBAT.ENEMIES.marine.sprite : D.CAST[id].sprite);
   // the face in the talking window: Nick's drawing when there is one, otherwise the big figure of the menus
   function picture(who) {
-    if (who === 'board' || who === 'act') return null; const c = D.CAST[who]; if (c && c.pic) return drawnPic(c.pic);
-    if (!PIC.has(who)) { let p = null; try { p = BUST.paint(who === 'you' ? H.sprite : spriteOf(who)); if (c && c.marine) { const q = document.createElement('canvas'); q.width = 160; q.height = 192; const g = q.getContext('2d'); g.drawImage(p, 0, 0); A().dress(g); p = q; } } catch (e) { p = null; console.error(e); } PIC.set(who, p); }
+    if (who === 'board' || who === 'act' || who === 'you') return null; const c = D.CAST[who]; // the pirates speak by name alone: no face if (c && c.pic) return drawnPic(c.pic);
+    if (!PIC.has(who)) { let p = null; try { p = BUST.paint(spriteOf(who)); if (c && c.marine) { const q = document.createElement('canvas'); q.width = 160; q.height = 192; const g = q.getContext('2d'); g.drawImage(p, 0, 0); A().dress(g); p = q; } } catch (e) { p = null; console.error(e); } PIC.set(who, p); }
     return PIC.get(who);
   }
   const speaker = (who) => ({ name: speakerName(who), picture: picture(who) });

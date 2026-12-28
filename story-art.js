@@ -108,6 +108,52 @@ window.STORYART = (() => {
     return true;
   }
 
+  // ================= the port she comes to =================
+  // Nick's picture behind, and in front of it the archipelago as the map has it, painted by the same painters as the streets and shown half as big
+  // (their pixels are 2x2, so half is still crisp): grove 41, the shops, the coating dock, the carousel of the park
+  const PW = 720, [qc, qg] = mk(PW, 360); let jobs = null;
+  const half = (g, o, x, base) => { if (o) g.drawImage(o.c, round(x - o.ox / 2), round(base - o.oy / 2), o.c.width >> 1, o.c.height >> 1); };
+  const part = (name, x, base, v = 0) => () => half(qg, SABPARTS.PARTS[name].make(v), x, base);
+  function ground(g) {
+    R(g, '#66cfd8', 0, 250, PW, 110); R(g, '#4fb8cc', 0, 290, PW, 70); R(g, '#3a9fc0', 0, 326, PW, 34);
+    R(g, '#e4f8f4', 0, 265, PW, 3); R(g, '#8bdc6e', 0, 230, PW, 28); R(g, '#b4f08a', 0, 230, PW, 3); for (let i = 0; i < 260; i++) R(g, i & 1 ? '#6cc45c' : '#a4e87c', floor(rnd(i) * PW), 233 + floor(rnd(i * 3) * 22), 2, 2);
+    R(g, '#f0e0bc', 0, 240, PW, 13); for (let x = 0; x < PW; x += 12) { R(g, '#d8c498', x, 246, 1, 7); R(g, '#d8c498', x + 6, 240, 1, 6); } R(g, '#d8c498', 0, 246, PW, 1);
+    R(g, INK, 0, 256, PW, 1); R(g, '#b2724c', 0, 257, PW, 5); R(g, '#744331', 0, 262, PW, 3); for (let x = 6; x < PW; x += 22) R(g, '#4a2a26', x, 257, 2, 10);
+    // the pier, coming out to where she ties up
+    R(g, INK, 231, 256, 32, 58); R(g, '#b2724c', 233, 256, 28, 56); for (let y = 261; y < 312; y += 6) R(g, '#744331', 233, y, 28, 1); for (const x of [231, 259]) for (let y = 270; y <= 312; y += 21) { R(g, INK, x - 1, y - 6, 6, 9); R(g, '#985c3e', x, y - 5, 4, 7); }
+  }
+  function portJobs() {
+    const house = (i, x, w) => () => half(qg, SABAODYART.house({ x: 0, y: 0, w, h: 4, door: w >> 1 }, i), x + w * 4 - 2, 238);
+    return [
+      () => ground(qg),
+      () => half(qg, SABAODYART.trunk(40, 41, 7), 40, 240),
+      house(1, 68, 9), house(0, 142, 10), house(3, 270, 9), house(4, 345, 10),
+      () => { half(qg, SABAODYART.stall(0), 222, 244); half(qg, SABAODYART.stall(1), 280, 245); for (const x of [132, 210, 340, 428, 598]) half(qg, SABAODYART.lamp(), x, 248); },
+      part('coated', 520, 250), () => { part('coatsign', 442, 246)(); part('resin', 590, 248, 1)(); part('resin', 606, 252)(); },
+      () => half(qg, SABAODYART.trunk(34, 53, 3), 610, 238),
+    ];
+  }
+  const paintPort = (all) => { jobs = jobs || portJobs(); while (jobs.length) { const job = jobs.shift(); try { job(); } catch (e) { console.error(e); } if (!all) break; } };
+  let wheel = null;
+  function port(ctx, real, doc, figure, crew, now) {
+    paintPort(true); const t = real - 20, cam = round(ease(t / 14) * 40) * 2, k = ease(t / 8);
+    ctx.save(); ctx.imageSmoothingEnabled = true; if (PICTURE && PICTURE.complete && PICTURE.width) ctx.drawImage(PICTURE, -cam, -80, PW, 360); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(qc, -cam, 0);
+    if (!wheel) try { wheel = SABAODYART.finish(SABPARTS.PARTS.carousel.frames(0)); } catch (e) { wheel = {}; console.error(e); }
+    if (wheel.L) half(ctx, { c: wheel.L[floor(now / 130) % wheel.L.length], ox: wheel.ox, oy: wheel.oy }, 668 - cam, 252);
+    for (let i = 0; i < 26; i++) R(ctx, i % 3 ? '#8cdce4' : '#d8f6f4', ((i * 67 + floor(real * (6 + i % 5))) % 660) - 10, 270 + (i * 11) % 84, 10 + (i % 4) * 3, 2);
+    // she comes in from the left, bow first, and stops beside the pier
+    const sx = round(-190 + k * 194) - (cam - 80) * (1 - k), sy = 318 + round(sin(real * 1.7) * (k < 1 ? 1.5 : .8)), P = berth(doc);
+    for (let i = 0; i < 14; i++) { const u = (real * .8 + i / 14) % 1; if (k < .97) R(ctx, '#f0fcfc', round(sx + 20 - u * 80), sy - 3 + (i % 3) * 3, 8, 2); }
+    turned(ctx, P, round(sx), sy - P.height + 6); ctx.globalAlpha = .8; R(ctx, '#3a9fc0', round(sx) + 8, sy, P.width - 16, 4); ctx.globalAlpha = 1;
+    // ashore, one behind the other: along her rail to the pier, up it, and out on to the path
+    crew.forEach((c, i) => { const u = (t - 8.6 - i * .9) / 4.4; if (u <= 0) return; const px = 247 - cam, way = [[px - 26, 300, 0], [px, 303, .2], [px, 249, .7], [px + 60 - i * 26, 248, 1]]; let j = 0; while (j < 2 && u > way[j + 1][2]) j++; const [ax, ay, a] = way[j], [bx, by, b] = way[j + 1], v = min(1, (u - a) / (b - a)); figure(c.sprite, round((ax + (bx - ax) * v) / 2) * 2, round((ay + (by - ay) * v) / 2) * 2, { dir: u >= 1 ? 0 : j === 1 ? 2 : bx >= ax ? 1 : 3, pose: u < 1 ? 'walk' : 'idle', t: now + i * 300 }); });
+    for (let i = 0; i < 30; i++) { const u = (real / (7 + rnd(i) * 7) + rnd(i * 3)) % 1; bubble(ctx, rnd(i * 7) * 660 - 10 + sin(real + i) * 6, 320 - u * 320, 3 + rnd(i * 11) * (i % 8 === 0 ? 18 : 7), min(1, (1 - u) * 2) * .85); }
+    ctx.restore(); if (real < 20.7) { ctx.fillStyle = `rgba(5,7,11,${1 - (real - 20) / .7})`; ctx.fillRect(0, 0, 640, 360); }
+  }
+  let berthPic = null, berthDoc = null;
+  function berth(doc) { if (!berthPic || berthDoc !== doc) { const [c, g] = mk(150, 100); try { SHIPSIDE.preview(g, 150, 100, doc, 0, true); } catch (e) {} berthPic = c; berthDoc = doc; } return berthPic; }
+
   // ================= the arrival =================
   // drawn 320 x 180 and shown twice as big. u = seconds. The camera starts on the open sea and ends at the landing
   const AW = 320, AH = 180, [ac, ag] = mk(AW, AH), LEN = 36;
@@ -120,7 +166,9 @@ window.STORYART = (() => {
   function otherShip(g, x, y, s, t) { poly(g, [[x - 16 * s, y - 6 * s], [x + 18 * s, y - 7 * s], [x + 11 * s, y + 2 * s], [x - 11 * s, y + 2 * s]], '#3a2a32'); R(g, '#3a2a32', x, y - 30 * s, 2, 24 * s); R(g, '#3a2a32', x - 10 * s, y - 24 * s, 1, 18 * s); poly(g, [[x + 2, y - 28 * s], [x + 13 * s, y - 24 * s], [x + 11 * s, y - 12 * s], [x + 2, y - 11 * s]], '#cfc8b8'); poly(g, [[x - 9 * s, y - 23 * s], [x - 2, y - 20 * s], [x - 3, y - 10 * s], [x - 9 * s, y - 9 * s]], '#cfc8b8'); g.globalAlpha = .9; R(g, '#e8f8ff', x - 18 * s, y + 2 * s + round(sin(t * 2 + x)), 36 * s, 1); g.globalAlpha = 1; }
   // 0–9 the open sea · 9–20 Nick's picture · then back to the ship as she comes alongside
   function arrival(ctx, real, doc, figure, crew, now) {
-    const t = real < 9 ? real : real < 20 ? 9 : real - 11;
+    if (real >= 20) return port(ctx, real, doc, figure, crew, now);
+    paintPort(false); // the port is painted a piece at a time while we are still at sea
+    const t = min(real, 9);
     if (real >= 9 && real < 20 && picture(ctx, (real - 9) / 11, real)) { const f = min(1, (real - 9) / .7, (20 - real) / .7); if (f < 1) { ctx.fillStyle = `rgba(5,7,11,${1 - max(0, f)})`; ctx.fillRect(0, 0, 640, 360); } return; }
     const g = ag, pan = ease((t - 4) / 14) * 420, sea = 112;
     // sky and sea
@@ -139,20 +187,13 @@ window.STORYART = (() => {
     for (let i = 0; i < 3; i++) { const x = ((mid + 80 + i * 170 + t * (9 + i * 4)) % 620 + 620) % 620 - 60, y = 62 + i * 14 + round(sin(t * 1.6 + i) * 3); if (t < 7) break; bubble(g, x, y - 9, 8, .95); R(g, INK, x - 6, y + 2, 12, 3); R(g, '#c08a56', x - 5, y + 2, 10, 1); R(g, INK, x, y - 2, 1, 4); R(g, '#4a3a5a', x - 2, y - 2, 4, 4); R(g, '#e8b890', x - 1, y - 5, 3, 3); }
     // the other ships, waiting at their piers
     for (const [dx, s, y] of [[30, .8, 137], [150, 1, 143], [262, .7, 135]]) { const x = 500 - pan * 1.05 + dx; if (x > -30 && x < AW + 30) { otherShip(g, x, y, s, t); R(g, '#6a4a38', x + 20 * s, y - 2, 14, 3); R(g, '#3a2a28', x + 20 * s + 2, y + 1, 2, 7); R(g, '#3a2a28', x + 20 * s + 10, y + 1, 2, 7); } }
-    // our landing, at the end of the way
-    const land = 720 - pan * 1.1; // at the end: 258
-    R(g, INK, land - 1, 146, 160, 8); R(g, '#b2724c', land, 147, 160, 4); R(g, '#744331', land, 151, 160, 3); for (let i = 0; i < 9; i++) { R(g, '#4a2a26', land + 6 + i * 17, 154, 4, 14); R(g, '#985c3e', land + 2 + i * 17, 147, 1, 4); }
     // our ship: on the open sea at first, then she comes alongside
-    const sx = t < 8 ? 40 + t * 6 : 88 + ease((t - 8) / 9) * 74, sy = 152 + round(sin(t * 1.7) * (t < 18 ? 1.4 : .6));
+    const sx = t < 8 ? 40 + t * 6 : 88 + (t - 8) * 8, sy = 152 + round(sin(t * 1.7) * 1.4);
     turned(g, ship(doc), round(sx - 34), sy - 78);
-    g.globalAlpha = .85; R(g, '#2f7fae', sx - 40, sy + 2, 150, 5); for (let i = 0; i < 16; i++) { const u = (t * .9 + i / 16) % 1; if (t < 17.5) R(g, '#e8f8ff', sx - 20 - u * 56 + (i % 4) * 3, sy + 1 + (i % 3) * 2, 5, 1); R(g, '#bfe8f4', sx + (i * 7) % 66, sy + 2 + (i % 2), 3, 1); } g.globalAlpha = 1;
-    if (t > 17) { const k = ease((t - 17) / 1), x0 = sx + 50; poly(g, [[x0, sy - 14], [x0 + 3, sy - 14], [x0 + 3 + (land + 6 - x0) * k, sy - 14 + (161 - sy) * k], [x0 + (land + 6 - x0) * k, sy - 13 + (161 - sy) * k]], '#985c3e'); }
+    g.globalAlpha = .85; R(g, '#2f7fae', sx - 40, sy + 2, 150, 5); for (let i = 0; i < 16; i++) { const u = (t * .9 + i / 16) % 1; R(g, '#e8f8ff', sx - 20 - u * 56 + (i % 4) * 3, sy + 1 + (i % 3) * 2, 5, 1); R(g, '#bfe8f4', sx + (i * 7) % 66, sy + 2 + (i % 2), 3, 1); } g.globalAlpha = 1;
     // bubbles rise from the roots, more of them the nearer we come
     const many = ease((t - 6) / 6) * 34; for (let i = 0; i < many; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1, x = ((rnd(i * 7) * 700 - pan * .9 + 130) % 420 + 420) % 420 - 50 + sin(t + i) * 5; bubble(g, x, 150 - u * 170, 2 + rnd(i * 11) * (i % 9 === 0 ? 11 : 5), min(1, (1 - u) * 2) * .9); }
     ctx.drawImage(ac, 0, 0, AW * 2, AH * 2);
-    if (real >= 20 && real < 20.7) { ctx.fillStyle = `rgba(5,7,11,${1 - (real - 20) / .7})`; ctx.fillRect(0, 0, 640, 360); }
-    // the crew comes down the plank, one behind the other (drawn like everybody in the game)
-    crew.forEach((c, i) => { const u = (t - 18.3 - i * .9) / 3.4; if (u <= 0) return; const x0 = sx + 50, path = u < .6 ? [x0 + (land + 8 - x0) * (u / .6), sy - 14 + (147 - sy + 14) * (u / .6)] : [land + 8 + min(1, (u - .6) / .4) * (44 - i * 10), 147]; figure(c.sprite, round(path[0]) * 2, round(path[1]) * 2 + 2, { dir: u < 1 ? 1 : 0, pose: u < 1 ? 'walk' : 'idle', t: now + i * 300 }); });
   }
 
   // the preview draws her with the figurehead to the left: turned round, so that she goes bow first to the right
