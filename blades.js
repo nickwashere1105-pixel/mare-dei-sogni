@@ -510,4 +510,192 @@
       },
     },
   });
+
+  // ================= Kikoku, Trafalgar Law's nodachi =================
+  // Nick's own two moves and picks. Spatial Dissection (F): one cut that parts the whole ROOM. Shambles Execution (Y): around the target in the blink of an eye
+  ITEMS.add([sword('kikoku', 'Kikoku', 'katana', 152, 4.4, { str: 'C', dex: 'A', tec: 'A' }, 'legendary', 'A nodachi nearly as tall as the surgeon who carries it, black in its scabbard with white marks. They say it is cursed.', 'Spatial Dissection', 'Shambles Execution')]);
+  {
+    const E = ENERGY, BLUE = E.palette(['#0a1650', '#1a3fb4', '#2a78e8', '#5ec0ff', '#bdeaff', '#ffffff']);
+    const CUT = .36, AT = { gone: 0, back: .14, a: .26, b: .36, leave: .56, front: .7, last: .92, hit: 1.05 };
+    const MOVE = {
+      kiko1: { name: 'Spatial Dissection', tone: [300, 500], hush: true, m: 4.4, wu: 1, act: .1, rec: .85, stam: 48, stag: 160, knock: 40, cd: 14, range: 190, room: 150, ahead: 110,
+        prelude(W, q, S) { S.mark = mark(W, q.x, q.y, q.face, 190); W.tone(110, 1.1, 'sine', .12, 60); W.tone(220, 1.1, 'sine', .05, 120); } },
+      kiko2: { name: 'Shambles Execution', tone: [300, 500], hush: true, m: 3.2, cross: .9, wu: .75, act: 1.15, rec: .6, stam: 60, stag: 150, knock: 260, cd: 22, range: 210, room: 150, ahead: 80,
+        prelude(W, q, S) { S.mark = mark(W, q.x, q.y, q.face, 210); W.tone(90, .8, 'sine', .14, 90); W.tone(182, .8, 'sine', .06, 180); } },
+    };
+    // the one chosen: the nearest enemy in front, or the floor ahead. { e, x, y }
+    function mark(W, x, y, a, range) {
+      let best = null, near = range;
+      for (const n of W.enemies()) { if (n.alive === false) continue; const d = hypot(n.x - x, n.y - y), off = abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))); if (d < near && off < .8 && W.clear(x, y, n.x, n.y)) { near = d; best = n; } }
+      if (best) return { e: best, x: best.x, y: best.y };
+      const d = split(W, x, y, a, range * .6); return { e: null, x: x + cos(a) * d, y: y + sin(a) * d };
+    }
+    const strike = (W, e, mv, m, stag, knock, a) => { const t = e && W.targets().find((v) => v === e); if (t) W.damage(t, { ...mv, type: 'skill', m, stag, knock }, a); return !!t; };
+
+    MOVE.kiko1.tick = (p, mv, dt, W) => {
+      const M = MOVE.kiko1;
+      if (!mv.mark) mv.mark = mark(W, p.x, p.y, p.face, M.range);
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const T = mv.mark, e = T.e, a = p.face;
+      SWORDS.after(.1, (W2) => { if (p.state === 'dead') return; if (strike(W2, e, mv, M.m, M.stag, M.knock, a)) { W2.freeze(.18); W2.shake(9); } });
+    };
+    MOVE.kiko2.tick = (p, mv, dt, W) => {
+      const M = MOVE.kiko2;
+      if (!mv.mark) mv.mark = mark(W, p.x, p.y, p.face, M.range);
+      if (p.t < mv.wu - .3) return;
+      p.invuln = max(p.invuln, .15);
+      const T = mv.mark, t = p.t - mv.wu; if (t < 0) return;
+      if (T.e && T.e.alive !== false) { T.x = T.e.x; T.y = T.e.y; }
+      if (mv.from == null) mv.from = atan2(T.y - p.y, T.x - p.x);
+      // behind the target, then back on this side of it: never into a wall
+      const step = (a, far) => { const d = reach(W, T.x, T.y, a, far); p.x = T.x + cos(a) * d; p.y = T.y + sin(a) * d; p.face = a + PI; p.vx = p.vy = 0; };
+      const due = (k) => { mv.done = mv.done || {}; if (t < AT[k] || mv.done[k]) return false; mv.done[k] = 1; return true; };
+      if (due('back')) step(mv.from, 48);
+      if (due('a')) strike(W, T.e, mv, M.cross, 30, 0, p.face);
+      if (due('b') && strike(W, T.e, mv, M.cross, 30, 0, p.face)) W.freeze(.06);
+      if (due('front')) step(mv.from + PI, 46);
+      if (due('hit') && strike(W, T.e, mv, M.m, M.stag, M.knock, p.face)) { W.freeze(.2); W.shake(13); }
+    };
+
+    MOVE.kiko1.see = (W, q, S) => {
+      const M = MOVE.kiko1, T = (S.S && S.S.mark) || mark(W, q.x, q.y, S.a, M.range), x = (q.x + T.x) / 2, y = (q.y + T.y) / 2;
+      if (S.near) { W.noise(.1, .3, 7000); W.tone(2200, .25, 'sine', .08, -1400); W.tone(60, .7, 'sine', .28, -30); W.shake(7); W.later(CUT, () => { W.tone(1400, .2, 'square', .05, -700); W.noise(.2, .2, 3000); }); W.later(.95, () => W.tone(200, .4, 'sine', .08, 200)); }
+      return { ...S, k: 'kiko1', x, y, tx: T.x, ty: T.y, ang: (cos(S.a) < 0 ? 1 : -1) * .22, mine: q === W.player, dur: 1.55 };
+    };
+    MOVE.kiko2.see = (W, q, S) => {
+      const T = (S.S && S.S.mark) || mark(W, q.x, q.y, S.a, MOVE.kiko2.range), a = atan2(T.y - q.y, T.x - q.x);
+      if (S.near) {
+        for (const [at, f] of [[AT.gone, 900], [AT.leave, 1100]]) W.later(at, () => { W.tone(f, .14, 'sine', .1, -700); W.noise(.08, .14, 5200); });
+        for (const at of [AT.a, AT.b, AT.last]) W.later(at, () => { W.noise(.12, .26, 6400); W.tone(1700, .12, 'sawtooth', .05, -1200); });
+        W.later(AT.hit, () => { W.tone(50, .9, 'sine', .34, -26); W.noise(.5, .3, 1600); W.shake(12); });
+      }
+      return { ...S, k: 'kiko2', x: T.x, y: T.y, e: T.e, from: a, sx: q.x, sy: q.y, mine: q === W.player, dur: 2.1 };
+    };
+
+    // ---------- shared pieces ----------
+    const oval = (x, y, R, n = 72) => Array.from({ length: n + 1 }, (_, i) => [x + cos(i / n * TAU) * R, y + sin(i / n * TAU) * R * .6]);
+    // the ROOM: a cold tint, two thin circles and the marks round them, and the lines of a grid laid over the floor
+    function roomOf(g, x, y, R, al, grid) {
+      if (R < 8 || al <= .01) return; const was = g.globalAlpha;
+      g.globalAlpha = was * .13 * al; poly(g, oval(x, y, R, 48), '#2a78e8', null);
+      g.globalAlpha = was * al; stroke(g, oval(x, y, R), 2, '#8fd8ff'); g.globalAlpha = was * al * .5; stroke(g, oval(x, y, R * .94), 2, '#2a78e8');
+      g.globalAlpha = was * al; for (let i = 0; i < 24; i++) { const a = i * PI / 12, k = i % 3 ? 1.04 : 1.07; stroke(g, [[x + cos(a) * R, y + sin(a) * R * .6], [x + cos(a) * R * k, y + sin(a) * R * .6 * k]], 2, '#8fd8ff'); }
+      if (grid > .01) { g.globalAlpha = was * al * grid; for (let i = -4; i <= 4; i++) { const u = i / 5, h = sqrt(1 - u * u); stroke(g, [[x + u * R, y - h * R * .6], [x + u * R, y + h * R * .6]], 2, '#5ec0ff'); stroke(g, [[x - h * R, y + u * R * .6], [x + h * R, y + u * R * .6]], 2, '#5ec0ff'); } }
+      g.globalAlpha = was;
+    }
+    // a cut in space: a thin white blade with a little of the big-pixel light round it
+    function seam(g, cam, x, y, a, len, w, T, al = 1) {
+      if (len < 12 || al <= .01) return; const c = cos(a), s = sin(a), was = g.globalAlpha; g.globalAlpha = was * al;
+      if (E.field(cam, x - abs(c) * len / 2 - 20, y - abs(s) * len / 2 - 20, x + abs(c) * len / 2 + 20, y + abs(s) * len / 2 + 20, T)) { for (let i = 0; i <= 28; i++) { const u = (i / 28 - .5) * len, k = 1 - abs(u) / (len * .52); E.blob(x + c * u, y + s * u, 2 + w * k, 2 + w * k, .3 + .25 * k, .7); } E.paint(g, BLUE); }
+      blade(g, x - c * len / 2, y - s * len / 2, x + c * len / 2, y + s * len / 2, 3, '#bdeaff', '#2a78e8', '#ffffff'); g.globalAlpha = was;
+    }
+    let SNAP = null;
+    // everything inside the ROOM, the two sides of a straight line moved apart along it
+    function sunder(g, x, y, R, cx, cy, a, slide, gap) {
+      const cv = g.canvas; if (!SNAP || SNAP.width !== cv.width || SNAP.height !== cv.height) { SNAP = document.createElement('canvas'); SNAP.width = cv.width; SNAP.height = cv.height; }
+      const k = SNAP.getContext('2d'); k.clearRect(0, 0, cv.width, cv.height); k.drawImage(cv, 0, 0);
+      const dx = cos(a), dy = sin(a), L = 600, m = g.getTransform();
+      for (const side of [1, -1]) {
+        const nx = -dy * side, ny = dx * side; g.save();
+        g.beginPath(); g.ellipse(x, y, R - 3, (R - 3) * .6, 0, 0, TAU); g.clip();
+        g.beginPath(); g.moveTo(cx - dx * L, cy - dy * L); g.lineTo(cx + dx * L, cy + dy * L); g.lineTo(cx + dx * L + nx * L, cy + dy * L + ny * L); g.lineTo(cx - dx * L + nx * L, cy - dy * L + ny * L); g.closePath(); g.clip();
+        g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#0a1650'; g.fillRect(0, 0, cv.width, cv.height);
+        g.drawImage(SNAP, round((dx * slide * side + nx * gap) * m.a / 2) * 2, round((dy * slide * side + ny * gap) * m.d / 2) * 2); g.restore();
+      }
+    }
+    const motes = (g, x, y, a, len, wide, t, life, n, seed) => { const k = t / life; if (k < 0 || k >= 1) return; for (let i = 0; i < n; i++) { const u = (rnd(seed + i) - .5) * len, v = (rnd(seed + i + 7) - .5) * wide * (1 + 2 * out(k)), z = (rnd(seed + i + 13) < .3 ? 4 : 2), X = x + cos(a) * u - sin(a) * v, Y = y + sin(a) * u + cos(a) * v - 20 * k * rnd(seed + i + 3); if (rnd(seed + i + 19) > k) poly(g, [[X, Y], [X + z, Y], [X + z, Y + z], [X, Y + z]], i % 3 ? '#5ec0ff' : '#ffffff', null); } };
+    // a body taken apart into pixels that are drawn into one point, or come back out of it (k: 0 = whole, 1 = gone)
+    function shambles(g, x, y, k, t) {
+      if (k < 0 || k > 1) return;
+      for (let i = 0; i < 46; i++) { const u = (rnd(i + 3) - .5) * 20, v = -rnd(i + 9) * 38 - 2, j = min(1, k * (1 + .6 * rnd(i + 5))), X = x + u * (1 - j), Y = y - 18 + (v + 18) * (1 - j), z = j < .5 ? 4 : 2; if (j < 1) poly(g, [[X, Y], [X + z, Y], [X + z, Y + z], [X, Y + z]], i % 4 ? '#5ec0ff' : '#ffffff', i % 4 ? '#1a3fb4' : null); }
+      const r = 6 + 20 * (1 - k); stroke(g, oval(x, y, r, 24), 2, '#8fd8ff'); stroke(g, Array.from({ length: 25 }, (_, i) => [x + cos(i * TAU / 24) * r * .5, y - 18 + sin(i * TAU / 24) * r * .5]), 2, '#bdeaff');
+    }
+    const bars = (g, e, k) => { if (!e.mine || k <= .02) return; const h = round(26 * k / 2) * 2; g.fillStyle = '#05030a'; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 680, h + 20); g.fillRect(e.cam[0] - 20, e.cam[1] + 360 - h, 680, h + 20); };
+
+    SWORDS.add({
+      moves: MOVE, by: { kikoku: ['kiko1', 'kiko2'] },
+      casts: {
+        // relaxed, the long blade at his side and the free hand raised; then one diagonal cut from high to low
+        kiko1: [[0, {}], [.3, { r: [-4, 7], ang: 160, l: [9, -3], wide: 6 }], [.8, { r: [-4, 6], ang: 162, l: [12, -5], lean: 1, wide: 7 }], [1, { r: [-5, -6], ang: 228, l: [8, -2], lean: -3, crouch: 3, wide: 9 }], [1.2, { r: [12, 7], ang: 40, l: [-7, 4], lean: 10, crouch: 5, wide: 12 }], [2.3, { r: [11, 8], ang: 48, l: [-6, 4], lean: 7, crouch: 4, wide: 11 }], [3, {}]],
+        // hand up; appear ready, cross-cut; appear again, the long level finisher; stand with the blade held out to one side
+        kiko2: [[0, {}], [.4, { r: [-3, 7], ang: 150, l: [10, -5], wide: 6 }], [1, { r: [-4, 7], ang: 154, l: [12, -6], wide: 7 }], [1.14, { r: [-4, -7], ang: 225, l: [6, 0], lean: -2, crouch: 4, wide: 9 }], [1.24, { r: [12, 6], ang: 38, l: [-6, 4], lean: 9, crouch: 5, wide: 11 }], [1.33, { r: [11, -5], ang: -48, l: [-6, 4], lean: 7, crouch: 4, wide: 11 }], [1.6, { r: [-7, 2], ang: 190, l: [3, 3], lean: -5, crouch: 6, wide: 11 }], [1.76, { r: [-8, 2], ang: 205, l: [4, 3], lean: -7, crouch: 6, wide: 12 }], [1.84, { r: [13, 1], ang: 0, l: [-8, 4], lean: 11, crouch: 4, wide: 13 }], [2.5, { r: [11, 4], ang: 20, l: [-5, 6], lean: 3, crouch: 2, wide: 9 }], [3, {}]],
+      },
+      draw: {
+        // the ROOM spreads from him, and the one chosen is taken into it
+        kiko1charge: {
+          dim: (e) => .16 * ramp(e.t, 0, .5),
+          over(g, e, now) {
+            const q = e.q, M = MOVE.kiko1, u = ramp(e.t, 0, M.wu), c = cos(q.face), s = sin(q.face), T = e.S.mark || { x: q.x + c * 110, y: q.y + s * 110 }, x = (q.x + T.x) / 2, y = (q.y + T.y) / 2, k = out(ramp(u, 0, .5));
+            roomOf(g, q.x + (x - q.x) * k, q.y + (y - q.y) * k, M.room * k, 1, .34 * ramp(u, .35, .6));
+            const hx = q.x + c * 14, hy = q.y - HIP - 4 + s * 6, hr = 5 + 2 * sin(now / 90);
+            stroke(g, Array.from({ length: 17 }, (_, i) => [hx + cos(i * PI / 8) * hr, hy + sin(i * PI / 8) * hr]), 2, '#bdeaff');
+            motes(g, q.x - c * 16, q.y - HIP, q.face + PI, 40, 18, (e.t * 1.6) % 1, 1, 10, 40);
+            const aim = ramp(u, .45, .75); if (aim <= 0) return;
+            const ex = T.x, ey = T.y - 18;
+            g.globalAlpha = .75; stroke(g, [[hx, hy], [hx + (ex - hx) * aim, hy + (ey - hy) * aim]], 2, '#8fd8ff');
+            if (aim >= 1) { g.globalAlpha = .9; stroke(g, oval(T.x, T.y, 22 - 5 * ramp(u, .75, 1), 32), 2, '#8fd8ff'); g.globalAlpha = .45; for (let i = 0; i < 3; i++) { const a = i * PI / 3 + e.t * .8, r = 34 - 10 * ramp(u, .75, 1); stroke(g, [[ex - cos(a) * r, ey - sin(a) * r * .7], [ex + cos(a) * r, ey + sin(a) * r * .7]], 2, '#bdeaff'); } }
+            g.globalAlpha = 1;
+          },
+        },
+        // one cut, and the whole space inside the ROOM comes apart along it; then it is put back
+        kiko1: {
+          dim: (e) => .16 * (1 - ramp(e.t, 1, 1.5)),
+          flash: (e) => { const d = e.t - CUT; return .12 * (1 - ramp(e.t, 0, .07)) + (d >= 0 ? .1 * (1 - ramp(d, 0, .08)) : 0); },
+          over(g, e, now) {
+            const M = MOVE.kiko1, T = now / 1000, R = M.room * (1 - out(ramp(e.t, 1.15, 1.55))), al = 1 - ramp(e.t, 1.35, 1.55);
+            const open = out(ramp(e.t, .06, .16)) * (1 - ramp(e.t, .75, 1.0)), ex = e.tx, ey = e.ty - 18;
+            if (open > .05) sunder(g, e.x, e.y, M.room, ex, ey, e.ang, 20 * open, 9 * open);
+            roomOf(g, e.x, e.y, R, al, .34 * (1 - ramp(e.t, .9, 1.2)));
+            const k = out(ramp(e.t, 0, .07)), gone = 1 - ramp(e.t, .75, 1.1);
+            // the long line across the whole of the ROOM, and the short one through the one chosen
+            const mid = (e.x - ex) * cos(e.ang) + (e.y - 18 - ey) * sin(e.ang);
+            seam(g, e.cam, ex + cos(e.ang) * mid, ey + sin(e.ang) * mid, e.ang, M.room * 2.25 * k, 5, T, gone);
+            seam(g, e.cam, ex, ey, e.ang + 1.35, 60 * k, 2, T, gone);
+            // the second pulse, a moment later, runs through the one chosen
+            const d = e.t - CUT; if (d >= 0 && d < .4) { g.globalAlpha = 1 - ramp(d, .1, .4); stroke(g, oval(e.tx, e.ty, 10 + 50 * out(ramp(d, 0, .3)), 32), 2, '#bdeaff'); g.globalAlpha = 1; seam(g, e.cam, ex, ey, e.ang, 90 * (1 - ramp(d, 0, .35)), 7, T); }
+            motes(g, ex, ey, e.ang, M.room * 1.6, 16, e.t - .08, 1.1, 34, 300);
+          },
+        },
+        // the ROOM, the hand, the circle under the target
+        kiko2charge: {
+          dim: (e) => .2 * ramp(e.t, 0, .45),
+          over(g, e, now) {
+            const q = e.q, M = MOVE.kiko2, u = ramp(e.t, 0, M.wu), c = cos(q.face), s = sin(q.face), T = e.S.mark || { x: q.x + c * 120, y: q.y + s * 120 }, k = out(ramp(u, 0, .55));
+            roomOf(g, q.x + (T.x - q.x) * k, q.y + (T.y - q.y) * k, M.room * k, 1, .2 * ramp(u, .4, .8));
+            const hx = q.x + c * 14, hy = q.y - HIP - 5 + s * 6;
+            stroke(g, Array.from({ length: 17 }, (_, i) => [hx + cos(i * PI / 8) * 6, hy + sin(i * PI / 8) * 6]), 2, '#bdeaff');
+            const w = ramp(u, .45, 1); if (w > 0) { stroke(g, oval(T.x, T.y, 30 - 10 * w, 32), 2, '#8fd8ff'); stroke(g, oval(T.x, T.y, 16 - 6 * w, 24), 2, '#2a78e8'); }
+          },
+        },
+        // gone, behind, cross-cut, gone, in front, one long level cut; the three cuts hang there, then the space bursts
+        kiko2: {
+          dim: (e) => .2 * (1 - ramp(e.t, 1.7, 2.05)),
+          flash: (e) => { const d = e.t - AT.hit; return d >= 0 ? .2 * (1 - ramp(d, 0, .1)) : 0; },
+          over(g, e, now) {
+            const M = MOVE.kiko2, T = now / 1000, t = e.t; if (e.e && e.e.alive !== false && t < AT.hit) { e.x = e.e.x; e.y = e.e.y; }
+            const x = e.x, y = e.y, ex = x, ey = y - 18, back = [x + cos(e.from) * 48, y + sin(e.from) * 48], front = [x - cos(e.from) * 46, y - sin(e.from) * 46];
+            // while he is between two places, nobody sees him
+            if (t < AT.back || (t >= AT.leave && t < AT.front)) e.q.unseen = performance.now() + 40;
+            const R = M.room * (1 - out(ramp(t, 1.65, 2.05)));
+            roomOf(g, x, y, R, 1 - ramp(t, 1.85, 2.05), .2 * (1 - ramp(t, 1.2, 1.6)) + .4 * (1 - ramp(abs(t - AT.hit), 0, .12)));
+            shambles(g, e.sx, e.sy, ramp(t, AT.gone, AT.back), t); if (t < AT.back) shambles(g, back[0], back[1], 1 - ramp(t, .04, AT.back), t);
+            if (t >= AT.back && t < AT.back + .1) shambles(g, back[0], back[1], .5 - 5 * (t - AT.back), t);
+            if (t >= AT.leave && t < AT.front) { shambles(g, back[0], back[1], ramp(t, AT.leave, AT.front - .02), t); shambles(g, front[0], front[1], 1 - ramp(t, AT.leave + .04, AT.front), t); }
+            // the three cuts, each left hanging where it was made
+            const die = 1 - ramp(t, 1.3, 1.6), big = 1 + .5 * (1 - ramp(abs(t - AT.hit), 0, .12)), tilt = cos(e.from) < 0 ? -1 : 1;
+            for (const [at, a, len] of [[AT.a, .75, 118], [AT.b, -.75, 124], [AT.last, -.05, 244]]) { const d = t - at; if (d >= 0) seam(g, e.cam, ex, ey, a * tilt, len * out(ramp(d, 0, .06)), (at === AT.last ? 5 : 3) * big, T, die); }
+            bars(g, e, ramp(t, 0, .12) * (1 - ramp(t, 1.55, 1.85)));
+            const d = t - AT.hit; if (d < 0) return;
+            // space gives way round the target: a circle of bent air, straight lines meeting, the floor pushed out along it
+            if (d < .3) warp(g, Array.from({ length: 14 }, (_, i) => { const a = i * TAU / 14, r = 14 + 90 * out(ramp(d, 0, .3)); return [x + cos(a) * r - 9, ey + sin(a) * r * .6 - 4, 18, 8, i % 2 ? 4 : -4]; }));
+            const rr = 12 + 120 * out(ramp(d, 0, .4)), rw = 1 - ramp(d, .12, .45);
+            if (rw > .05) { if (E.field(e.cam, x - rr - 20, y - rr * .6 - 20, x + rr + 20, y + rr * .6 + 20, T)) { for (let i = 0; i < 60; i++) { const a = i * TAU / 60; E.blob(x + cos(a) * rr, y + sin(a) * rr * .6, 3 + 7 * rw, 3 + 5 * rw, .28 + .45 * rw, 1); } E.paint(g, BLUE); } stroke(g, oval(x, y, rr), 2, '#bdeaff'); }
+            g.globalAlpha = 1 - ramp(d, .1, .35); for (let i = 0; i < 4; i++) { const a = i * PI / 4 + .4, r = 30 + 60 * out(ramp(d, 0, .2)); stroke(g, [[ex - cos(a) * r, ey - sin(a) * r], [ex + cos(a) * r, ey + sin(a) * r]], 2, '#8fd8ff'); } g.globalAlpha = 1;
+            if (d < .07) SWORDS.pix.star(g, ex, ey, 24, '#ffffff', .25, '#5ec0ff');
+            motes(g, ex, ey, 0, 90 + 200 * out(ramp(d, 0, .4)), 60, d, .9, 44, 500);
+          },
+        },
+      },
+    });
+  }
 })();

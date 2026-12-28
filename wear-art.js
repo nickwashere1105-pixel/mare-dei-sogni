@@ -77,7 +77,7 @@ window.WEARART = (() => {
   function saya(k, q, side, n, full) {
     const { tx, ty, tw, th, legTop, front, back, near } = k, y = legTop - 1 - n * 1.6, L = q.len > 12 ? 13 : q.len + 1; let x, a;
     if (front) { const s = side === 'o' ? -1 : 1; x = s < 0 ? tx + 1 : tx + tw - 2; a = (90 - s * (38 + n * 12)) * D; } else if (back) { const s = side === 'o' ? 1 : -1; x = s > 0 ? tx + tw - 2 : tx + 1; a = (90 - s * (34 + n * 12)) * D; } else { x = tx + 2 - (near === side ? 0 : 1); a = (138 + n * 11 - (k.trail || 0) * 3) * D; }
-    const c = !front && !back && near !== side ? shade(q.saya, -.25) : q.saya, hi = shade(c, .28); line(x, y, a, L, c, q.art === 'great' ? 3 : 2); line(x, y, a, L - 1, hi, 1); if (q.band) for (const v of [2, 5]) line(x, y, a, v + .5, q.band, 2, v); line(x, y, a, L, q.guard || BRASS, 2, L - .5); line(x, y, a, .5, q.guard || BRASS, 2);
+    const c = !front && !back && near !== side ? shade(q.saya, -.25) : q.saya, hi = shade(c, .28); line(x, y, a, L, c, q.art === 'great' ? 3 : 2); line(x, y, a, L - 1, hi, 1); if (q.cross) for (const v of [3, 6, 9]) line(x, y, a, v + .5, q.cross, 2, v); if (q.band) for (const v of [2, 5]) line(x, y, a, v + .5, q.band, 2, v); line(x, y, a, L, q.guard || BRASS, 2, L - .5); line(x, y, a, .5, q.guard || BRASS, 2);
     if (full && !back) { const b = a + Math.PI; if (q.art === 'daggers') line(x, y, b, 2.5, q.hilt, 1, 1); else { line(x + S(b) * 1.5, y - C(b) * 1.5, b + Math.PI / 2, 3, q.guard); run(x, y, b, 5, (i) => (q.wrap && R(i) % 2 ? q.wrap : q.hilt), 1, 1.5); } } }
   // a pistol, a slingshot, iron for the fists: hooked to the belt
   function belted(k, q, side) {

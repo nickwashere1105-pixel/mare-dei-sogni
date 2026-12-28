@@ -2162,6 +2162,7 @@
   // moment of a move for anims.js: 0-1 wind-up, 1-2 active, 2-3 recovery
   const moment = (m, t) => (t < m.wu ? t / m.wu : t < m.wu + m.act ? 1 + (t - m.wu) / m.act : Math.min(3, 2 + (t - m.wu - m.act) / m.rec));
   function renderPirate(p, look, now) {
+    if (p.unseen > performance.now()) return; // gone from here for an instant (a weapon's teleport)
     if (p.ride != null) { const c = carrier(p); if (c && c.az && c.az.ride && c.form === 'dragon') { drawChar({ ...look, weapon: 'unarmed', stow: ['unarmed', 'knuckles'].includes(p.wb.kind) ? null : p.wb.kind, form: null }, c.az.ride[0], c.az.ride[1] + 7, { dir: dirOf(c.face), pose: 'guard', t: now }, {}); return; } }
     const s = { ...look, weapon: p.wb.kind, blades: p.wb.blades, flame: p.flame, form: p.form, shook: p === player && ST.wear.rattle && now - TREASUREUI.shook < 260 }, big = look.race === 'titan' ? 1.4 : 1, gun = !!p.wb.prof.ranged, set = ANIMS.setOf(look.style, p.wb.kind);
     const M = motion(p, now, p.face, big, p.state !== 'move'), dir = M.show; s.nr = dir === 3 ? 1 : 0; let pose = 'idle', t = now, fx = {}, clip, u, roll = 0;
