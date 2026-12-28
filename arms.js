@@ -1492,6 +1492,20 @@
         return { k: 'maelstrom', ...S, t: 0, dur: M.act + .55 };
       },
     },
+    // Sea Fall: the trident points, and the sea comes down on the spot
+    seafall: {
+      name: 'Sea Fall', m: 4.5, wu: .66, act: .2, rec: .52, stam: 46, stag: 180, knock: 260, cd: 15, far: 130, radius: 104, tone: [90, 500],
+      tick(p, mv, dt, W) {
+        const M = FUKA.seafall; if (p.t < mv.wu + .1 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.far, y = p.y + sin(p.face) * M.far; let n = 0;
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .12 : .05); W.shake(13);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.2, .2, 3000); W.later(.1, () => { W.noise(1.0, .56, 1100); W.noise(.5, .3, 3200); W.noise(1.3, .3, 320); W.tone(70, .9, 'sawtooth', .22, -26); }); });
+        const M = FUKA.seafall; return { k: 'seafall', ...S, x: q.x + cos(S.a) * M.far, y: q.y + sin(S.a) * M.far, t: 0, dur: 1.1 };
+      },
+    },
   };
   // how far out the whirlpool has opened, u of the way through
   const whirlReach = (u) => 34 + 96 * (1 - (1 - u) * (1 - u));
@@ -1521,6 +1535,8 @@
   // raised over his head and spun twice round
   CASTS.maelstrom = [[0, {}], [.6, JAB(0, -90, 4, -3)], [1, JAB(0, -90, 5, -4)], [1.2, JAB(2, 0, 6, -2)], [1.4, JAB(0, 90, 5, 0)], [1.6, JAB(-2, 180, 5, -2)], [1.8, JAB(0, 270, 6, -3)], [2.05, JAB(10, 360, 7, 8)], [2.5, JAB(9, 370, 6, 7)], [3, {}]];
   CASTS.maelstrom.bare = true;
+  CASTS.seafall = [[0, {}], [.4, JAB(0, -90, 4, -3)], [1, JAB(-2, -100, 7, -5)], [1.25, JAB(13, 14, 8, 11)], [2.5, JAB(12, 12, 7, 9)], [3, {}]];
+  CASTS.seafall.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1793,5 +1809,47 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA }, casts: CASTS, draw: DRAW });
+  DRAW.seafallcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, wu = FUKA.seafall.wu, u = ramp(e.t, 0, wu); if (!casting(q, 'seafall') || u < .2) return;
+      // a thread of water climbs from the prongs into the sky, and the ground ahead darkens with it
+      const C = club(q, CASTS.seafall), x = C.hx + C.dx * 34, y = C.hy + C.dy * 34, up = out(ramp(u, .55, .95)), M = FUKA.seafall, tx = q.x + cos(q.face) * M.far, ty = q.y + sin(q.face) * M.far;
+      if (field(camOf(g), min(x, tx) - 90, y - 240, max(x, tx) + 90, max(y, ty) + 60, e.t)) {
+        for (let i = 0; i <= 40; i++) { const a = e.t * 20 + i * .32, r = 3 + 15 * i / 40; blob(x + cos(a) * r, y + sin(a) * r * .7, 1.5 + 3.5 * (1 - i / 40) * u, 1.5 + 3.5 * (1 - i / 40) * u, .55 + .4 * (1 - i / 40), .6); }
+        for (let h = 0; h <= 220 * up; h += 4) blob(x + 5 * sin(h * .09 - e.t * 26), y - h, 4.5, 6, .7, .8);
+        for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU; blob(tx + cos(a) * 62 * u, ty + sin(a) * 28 * u, 4 * u, 3 * u, .55 * u, .7); }
+        paint(g, DEEP);
+      }
+    },
+  };
+  // the sea comes down: a column from above into a pool, a ring running out, and arcs of spray thrown off it
+  function falling(g, e, cam) {
+      const { x, y } = e, fall = ramp(e.t, 0, .1), grow = out(ramp(e.t, .08, .18)), die = ramp(e.t, .46, .95), life = 1 - ramp(e.t, .7, 1.1); if (life <= 0) return;
+      const top = y - 240, low = top + (y - top) * fall, head = top + (y - top) * ramp(e.t, .4, .7);
+        if (field(cam, x - 150, top - 10, x + 150, y + 75, e.t)) {
+          // the column drains from the top down once it has landed
+          for (let h = max(top, head); h <= low; h += 3) blob(x + 7 * sin(h * .05 - e.t * 30), h, (22 + 7 * sin(h * .11 - e.t * 40)) * (1 - .6 * die), 8, .8, .9);
+          if (fall >= 1) {
+            blob(x, y, 66 * grow * (1 - die * .5), 26 * grow * (1 - die * .5), 1.15 * (1 - die * .5), 1);
+            const R = 40 + 72 * out(ramp(e.t, .1, .5)); for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = 7.5 * life; if (r > 1.6) blob(x + cos(a) * R, y + sin(a) * R * .43, r, r * .7, .85 * life, .8); }
+            const fly = out(ramp(e.t, .1, .42)), tail = ramp(e.t, .35, .75);
+            for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; for (let v = tail; v <= fly; v += .05) { const r = (7 * (1 - v) + 2) * life; if (r > 1.6) blob(x + cos(a) * (28 + 80 * v), y + sin(a) * (13 + 34 * v) - 46 * sin(v * PI), r, r, .95 * life, .8); } }
+          }
+          paint(g, DEEP);
+        }
+        g.fillStyle = '#e8fcff'; if (fall >= 1) for (let i = 0; i < 30; i++) { const v = ramp(e.t, .1, .6 + .3 * rnd(9400 + i)), a = rnd(9500 + i) * TAU, r = 30 + 110 * v, px = x + cos(a) * r, py = y + sin(a) * r * .45 - (30 + 50 * rnd(9600 + i)) * sin(v * PI); if (v < 1) g.fillRect(2 * floor(px / 2), 2 * floor(py / 2), v < .5 ? 4 : 2, v < .5 ? 4 : 2); }
+  }
+  // painted whole under him, so the trident lies on top of it, and again over everything only past the prongs
+  DRAW.seafall = {
+    dim: (e) => .26 * (1 - ramp(e.t, .5, 1.0)),
+    ground(g, e) { if (e.t < 1.1) falling(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q, x = e.x - cos(e.a) * FUKA.seafall.far, y = e.y - sin(e.a) * FUKA.seafall.far;
+      around(g, q, e.cam, () => beyond(g, x, y - HIP, e.a, () => falling(g, e, e.cam)));
+      if (!e.calm && e.t >= .1 && e.t < .19) { g.fillStyle = `rgba(190,240,255,${.22 * (1 - (e.t - .1) / .09)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA }, casts: CASTS, draw: DRAW });
 })();
