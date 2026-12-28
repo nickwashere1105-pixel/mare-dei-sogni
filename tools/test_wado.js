@@ -71,13 +71,14 @@ async function main() {
   check(`it lands hard, its circle reaches farther but weaker (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] > 2 * (9000 - s.hp[1]), JSON.stringify(s));
   check('not past the circle; the longest cooldown', s.hp[2] === 9000 && s.wcd.hab2 > 19 && !s.clip, JSON.stringify(s));
   // Yoru
-  await T.hold('yoru'); await run(1500); check('Yoru is in the hand', (await state()).w === 'yoru' && (await state()).skill === 'Sea Splitter');
-  await T.foes([['brute', 130, 0], ['marine', 340, 10], ['marine', -90, 0], ['marine', 150, 130]]); await ready(); await press('KeyF', 2800); s = await state();
-  check(`Sea Splitter runs through both, far out (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
-  check('not behind or beside; a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.yoru1 > 10 && !s.clip, JSON.stringify(s));
-  await T.foes([['brute', 120, 0], ['marine', 20, 150], ['marine', -90, 0], ['marine', 330, 0]]); await ready(); await press('KeyY', 2900); s = await state();
-  check(`Iceberg Cut sweeps the whole front (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
-  check('not behind, not past the sweep; a long cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.yoru2 > 17 && !s.clip, JSON.stringify(s));
+  await T.hold('yoru'); await run(1500); check('Yoru is in the hand', (await state()).w === 'yoru' && (await state()).skill === "World's Edge");
+  await T.foes([['brute', 130, 0], ['marine', 420, 10], ['marine', -90, 0], ['marine', 150, 130]]); await ready(); await press('KeyF', 2800); s = await state();
+  check(`World's Edge crosses the field through both (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
+  check('not behind or beside; a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.yoru1 > 11 && !s.clip, JSON.stringify(s));
+  await T.foes([['brute', 130, 0], ['marine', 340, 0], ['marine', -90, 0], ['marine', 200, 90]]); await ready(); await T.key('KeyY', 50); await run(1100); const still = await state();
+  check('Black Horizon strikes only after the blade has been raised', still.hp[0] === 9000, JSON.stringify(still.hp)); await run(2800); s = await state();
+  check(`it divides both along the line (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
+  check('narrow: not beside, not behind; the longest cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.yoru2 > 24 && !s.clip, JSON.stringify(s));
   // obtaining it: the weapon chest
   await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Wado Ichimonji')).click()); await run(300); check('the weapon chest hands it over', (await state()).w === 'wado');
@@ -148,7 +149,7 @@ async function online() {
     check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));
   }
   await J.page.evaluate(() => window.GAME.equipSlot('main', window.GAME.inv.add('yoru', 1).uid ?? null)); await wait(900);
-  for (const [k, clip, dx] of [['KeyF', 'cast:yoru1', 150], ['KeyY', 'cast:yoru2', 120]]) {
+  for (const [k, clip, dx] of [['KeyF', 'cast:yoru1', 150], ['KeyY', 'cast:yoru2', 140]]) {
     await foes(dx); await H.page.evaluate(() => { window.__clips.length = 0; }); await press(k); await wait(4000);
     const r = await H.page.evaluate(() => ({ hp: window.__game.enemies[0].hp, clips: [...new Set(window.__clips)] }));
     check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));

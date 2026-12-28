@@ -109,7 +109,7 @@
     greatsword: { art: 'great', carry: 'back', len: 16, wide: 3, blade: '#7e828c', hi: '#acb0ba', notch: 1, guard: '#8a6a32', hilt: '#4a2e1a', end: 'flat' },
     saber: { art: 'great', carry: 'back', len: 19, wide: 4, blade: '#8f99a8', hi: '#e4eaf2', cutting: 1, guard: '#33333d', hilt: '#8a2a24', end: 'slant' },
     temperedgreat: { art: 'great', carry: 'back', len: 18, wide: 3, blade: '#b4c0d0', hi: '#f6fbff', guard: '#e0b84c', hilt: '#23304e', end: 'point' },
-    yoru: { art: 'great', carry: 'back', len: 20, wide: 3, blade: '#26242f', hi: '#5e5a78', guard: '#e4b848', guardW: 9, hilt: '#3a1e2a', end: 'point' },
+    yoru: { art: 'great', carry: 'back', len: 20, wide: 3, blade: '#26242f', hi: '#5e5a78', guard: '#e4b848', guardW: 9, hilt: '#3a1e2a', end: 'point', mark: '#9a1c30' },
     bellbreaker: { art: 'great', carry: 'back', len: 15, wide: 3, blade: '#c89c48', hi: '#fff0b4', guard: '#7a5420', hilt: '#5a3420', end: 'bulb' },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },
