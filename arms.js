@@ -500,77 +500,83 @@
 
   // ---------- purple Haki lightning ----------
   const PUR = ENERGY.palette(['#1c0636', '#3d0f70', '#6a1fb8', '#9b45ee', '#d3a0ff', '#ffffff']);
-  // one bolt: jagged, from its root to its point
-  const fork = (x0, y0, x1, y1, seed, amp, n) => { const L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L; return Array.from({ length: n + 1 }, (_, i) => { const k = (i && i < n ? (i % 2 ? 1 : -1) * (.35 + .65 * rnd(seed + i)) : 0) * amp; return [x0 + (x1 - x0) * i / n + nx * k, y0 + (y1 - y0) * i / n + ny * k]; }); };
-  // a bolt with its branches, put on the list to be painted
-  function tree(list, x0, y0, x1, y1, seed, w, amp = 12, n = 7, forks = 2) {
-    if (w < .6 || hypot(x1 - x0, y1 - y0) < 4) return; const P = fork(x0, y0, x1, y1, seed, amp, n); list.push([P, w]);
-    for (let f = 0; f < forks; f++) { const i = 2 + floor(rnd(seed + f * 7) * (n - 3)), [bx, by] = P[i], a = atan2(y1 - y0, x1 - x0) + (f % 2 ? .7 : -.7), L = hypot(x1 - x0, y1 - y0) * (.22 + .18 * rnd(seed + f)); list.push([fork(bx, by, bx + cos(a) * L, by + sin(a) * L, seed + 30 + f, amp * .5, 4), w * .45]); }
+  // one bolt, the way lightning breaks: the line is halved again and again, each new point pushed a little aside
+  function fork(x0, y0, x1, y1, seed, rough = .2) {
+    let P = [[x0, y0], [x1, y1]], k = 0;
+    for (let off = hypot(x1 - x0, y1 - y0) * rough; off > 1.6 && P.length < 40; off *= .52) { const Q = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], L = hypot(bx - ax, by - ay) || 1, d = (rnd(seed + ++k * 3.7) - .5) * 2 * off; Q.push([(ax + bx) / 2 - (by - ay) / L * d, (ay + by) / 2 + (bx - ax) / L * d], P[i]); } P = Q; }
+    return P;
   }
-  // all of them layer by layer, so that they run into one another: dark round them, violet, a white heart
+  // a bolt with a few fine branches leaving it, each going on the way the bolt was going
+  function tree(list, x0, y0, x1, y1, seed, w, forks = 2) {
+    if (w < .5 || hypot(x1 - x0, y1 - y0) < 6) return; const P = fork(x0, y0, x1, y1, seed); list.push([P, w]);
+    for (let f = 0; f < forks; f++) { const i = floor(P.length * (.2 + .55 * (f + rnd(seed + f * 7)) / forks)), [bx, by] = P[i], a = atan2(y1 - by, x1 - bx) + (rnd(seed + f * 11) < .5 ? -1 : 1) * (.45 + .4 * rnd(seed + f * 13)), L = hypot(x1 - x0, y1 - y0) * (.18 + .2 * rnd(seed + f * 5)); list.push([fork(bx, by, bx + cos(a) * L, by + sin(a) * L, seed + 90 + f * 17, .26), w * .42]); }
+  }
+  // thin white-violet channels with a faint violet light round them, finer towards the point
   function lightning(g, list) {
-    for (const [extra, col, k] of [[7, '#16032e', 1], [3, '#8a2fe6', 1], [0, '#f4e2ff', .55]]) for (const [P, w] of list) for (let i = 0; i < P.length - 1; i++) { const t = 1 - i / (P.length - 1) * .8, W = w * t * k + extra * min(1, w / 4) * (.5 + t * .5); if (W >= 1) stroke(g, [P[i], P[i + 1]], Math.round(W), col); }
+    for (const [extra, col, alpha, k] of [[7, '#6d1fd0', .22, 1], [3, '#9b45ee', .6, 1], [0, '#f1e0ff', 1, .6]]) {
+      g.save(); g.globalAlpha *= alpha;
+      for (const [P, w] of list) for (let i = 0; i < P.length - 1; i++) { const t = 1 - i / (P.length - 1) * .75; stroke(g, [P[i], P[i + 1]], Math.max(1, Math.round(w * t * k + extra * min(1, w / 3))), col); }
+      g.restore();
+    }
   }
   // the pirate is never covered
   const around = (g, p, cam, f) => { g.save(); g.beginPath(); g.rect(cam[0] - 40, cam[1] - 40, 1400, 900); g.rect(p.x - 13, p.y - 42, 28, 45); g.clip('evenodd'); f(); g.restore(); };
   // the middle of the head of the hammer
   const headOf = (q) => { const C = club(q, CASTS.thor); return [C.hx + C.dx * 22, C.hy + C.dy * 22]; };
   // how far each bolt of the crown reaches from the blow, how thick it is at the root
-  const CROWN = [[-150, -40, 7], [-112, -112, 8], [-44, -164, 9], [20, -196, 12], [74, -150, 9], [138, -104, 8], [170, -30, 7], [130, 44, 5], [-118, 40, 5]];
+  const CROWN = [[-128, -78, 4], [-52, -142, 4], [16, -186, 6], [86, -118, 4], [146, -52, 3.5]];
 
   // the Haki wakes: threads of it over the ground from his feet, bolts growing out of the head of the hammer
   DRAW.thorcharge = {
-    dim: (e) => .48 * ramp(e.t, 0, RAG.thor.wu * .85),
+    dim: (e) => .4 * ramp(e.t, 0, RAG.thor.wu * .85),
     ground(g, e) {
       const q = e.q, u = ramp(e.t, 0, RAG.thor.wu); if (u < .08) return;
-      if (field(e.cam, q.x - 100, q.y - 60, q.x + 100, q.y + 60, e.t)) { blob(q.x, q.y + 3, 56 * out(u), 27 * out(u), .3, 1.6); blob(q.x, q.y + 3, 30 * out(u), 15 * out(u), .46, 1.3); paint(g, PUR); }
-      const L = [], f = floor(e.t * 11); for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + .4 + (rnd(f + i) - .5) * .3, R = (30 + 46 * rnd(6100 + i)) * out(ramp(u, .1 + .08 * i, 1)); if (R > 10) tree(L, q.x + cos(a) * 12, q.y + 3 + sin(a) * 6, q.x + cos(a) * R, q.y + 3 + sin(a) * R * .52, f * 13 + i * 31, 1.5 + 2 * u, 6, 5, 1); }
+      if (field(e.cam, q.x - 100, q.y - 60, q.x + 100, q.y + 60, e.t)) { blob(q.x, q.y + 3, 34 * out(u), 16 * out(u), .3, 1.6); paint(g, PUR); }
+      const L = [], f = floor(e.t * 8); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + .9 + rnd(f + i) * .9, R = (28 + 34 * rnd(6100 + f + i)) * out(ramp(u, .2 + .2 * i, 1)); if (R > 12) tree(L, q.x + cos(a) * 12, q.y + 3 + sin(a) * 6, q.x + cos(a) * R, q.y + 3 + sin(a) * R * .52, f * 13 + i * 31, 1.6, 1); }
       lightning(g, L);
     },
     over(g, e, now) {
-      const q = e.q, u = ramp(e.t, 0, RAG.thor.wu); if (!casting(q, 'thor') || u < .1) return;
-      const [hx, hy] = headOf(q), L = [], f = floor(e.t * 13);
-      for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + (rnd(f * 3 + i) - .5) * .7, l = (10 + 40 * rnd(6200 + f + i)) * ramp(u, .1 + .07 * i, .6 + .05 * i); if (l > 6) tree(L, hx + cos(a) * 13, hy + sin(a) * 11, hx + cos(a) * (14 + l), hy + sin(a) * (12 + l), f * 17 + i * 23, 1 + 3.4 * u, 7, 5, u > .6 ? 1 : 0); }
-      // the last instant: it reaches up to the sky
-      if (u > .72) tree(L, hx, hy - 12, hx + (rnd(f) - .5) * 40, hy - 40 - 90 * ramp(u, .72, 1), f * 41, 6 * ramp(u, .72, 1), 12, 7, 2);
+      const q = e.q, u = ramp(e.t, 0, RAG.thor.wu); if (!casting(q, 'thor') || u < .15) return;
+      const [hx, hy] = headOf(q), L = [], f = floor(e.t * 10);
+      // a few fine arcs off the head of the hammer, more as it goes up
+      for (let i = 0; i < 4; i++) { if (rnd(f * 3 + i) > .25 + .7 * u) continue; const a = i * TAU / 4 + rnd(f * 5 + i) * 1.4, l = 8 + 22 * rnd(6200 + f + i) * u; tree(L, hx + cos(a) * 12, hy + sin(a) * 10, hx + cos(a) * (13 + l), hy + sin(a) * (11 + l), f * 17 + i * 23, 1 + 1.4 * u, 1); }
       around(g, q, e.cam, () => lightning(g, L));
     },
   };
   DRAW.thor = {
-    dim: (e) => .5 * (1 - ramp(e.t, 1.1, 1.9)),
+    dim: (e) => .42 * (1 - ramp(e.t, 1, 1.7)),
     ground(g, e) {
       const M = RAG.thor, q = e.t - M.act, x = e.cx, y = e.cy; if (q < 0) return; const fade = 1 - ramp(e.t, e.dur - .5, e.dur), spread = out(ramp(q, 0, .4)), hot = 1 - ramp(q, .3, 1.3);
       g.save(); g.globalAlpha *= fade;
-      if (hot > 0 && field(e.cam, x - 190, y - 110, x + 190, y + 110, q)) { blob(x, y, 130 * spread * hot, 66 * spread * hot, .34, 1.4); blob(x, y, 78 * spread * hot, 40 * spread * hot, .55, 1.1); paint(g, PUR); }
-      poly(g, ball(x, y + 2, 40 * out(ramp(q, 0, .08)), 4300, .46), '#12071f', null); poly(g, ball(x, y + 3, 26 * out(ramp(q, 0, .08)), 4301, .42), '#2b0d4a', null);
-      for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .3; let p = [x, y + 2]; const P = [p]; for (let j = 1; j <= 4; j++) { const an = a + (rnd(4310 + i * 7 + j) - .5) * .4, R = 36 * j * spread; p = [x + cos(an) * R, y + 2 + sin(an) * R * .52]; P.push(p); } stroke(g, P, 4, '#12071f'); if (q < 1.2) stroke(g, P.slice(0, q < .6 ? 4 : 3), 2, q < .6 ? '#b46cff' : '#5c1fa0'); }
+      if (hot > 0 && field(e.cam, x - 190, y - 110, x + 190, y + 110, q)) { blob(x, y, 84 * spread * hot, 42 * spread * hot, .32, 1.4); blob(x, y, 40 * spread * hot, 21 * spread * hot, .48, 1.1); g.save(); g.globalAlpha *= .45; paint(g, PUR); g.restore(); }
+      poly(g, ball(x, y + 2, 26 * out(ramp(q, 0, .08)), 4300, .46), '#1d0d30', null); poly(g, ball(x, y + 3, 15 * out(ramp(q, 0, .08)), 4301, .42), '#2b0d4a', null);
+      for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + .3; let p = [x, y + 2]; const P = [p]; for (let j = 1; j <= 4; j++) { const an = a + (rnd(4310 + i * 7 + j) - .5) * .4, R = 24 * j * spread; p = [x + cos(an) * R, y + 2 + sin(an) * R * .52]; P.push(p); } stroke(g, P, 2, '#1d0d30'); if (q < .9) stroke(g, P.slice(0, 3), 1, q < .45 ? '#b46cff' : '#5c1fa0'); }
       g.restore();
     },
     over(g, e, now) {
       const M = RAG.thor, t = e.t, q = t - M.act, x = e.cx, y = e.cy, P = e.q;
       // the trail of the head of the hammer on its way down
       const gone = ramp(t, M.act, M.act + .2);
-      if (gone < 1 && casting(P, 'thor')) { const side = cos(P.face) < -.2 ? -1 : 1, ox = P.x + side * 3, oy = P.y - HIP - 2, from = -2.4 + 3.4 * gone, to = -2.4 + 3.4 * out(ramp(t, 0, M.act)); if (to > from + .1 && field(e.cam, ox - 90, oy - 90, ox + 90, oy + 90, t)) { for (let i = 0; i <= 24; i++) { const u = i / 24, a = from + (to - from) * u, r = 3 + 13 * u ** 1.3, bx = ox + side * cos(a) * 40, by = oy + sin(a) * 40; blob(bx, by, r * 1.2, r, .4 + .25 * u, .9); if (u > .4) blob(bx, by, r * .5, r * .45, .7 + .45 * u, .5); } paint(g, PUR); } }
+      if (gone < 1 && casting(P, 'thor')) { const side = cos(P.face) < -.2 ? -1 : 1, ox = P.x + side * 3, oy = P.y - HIP - 2, from = -2.4 + 3.4 * gone, to = -2.4 + 3.4 * out(ramp(t, 0, M.act)); if (to > from + .1 && field(e.cam, ox - 90, oy - 90, ox + 90, oy + 90, t)) { for (let i = 0; i <= 24; i++) { const u = i / 24, a = from + (to - from) * u, r = 2 + 8 * u ** 1.3, bx = ox + side * cos(a) * 40, by = oy + sin(a) * 40; blob(bx, by, r * 1.2, r, .4 + .25 * u, .9); if (u > .4) blob(bx, by, r * .5, r * .45, .7 + .45 * u, .5); } paint(g, PUR); } }
       if (q < 0) return;
-      const f = floor(q * 16), L = [];
-      // the crown: it bursts out of the crater, shivers, thins and dies
-      const reach = out(ramp(q, 0, .1)), thick = 1 - ramp(q, .5, 1.25);
-      if (thick > 0) for (const [n, [dx, dy, w]] of CROWN.entries()) { const s = f * 19 + n * 37; tree(L, x, y, x + dx * reach + (rnd(s) - .5) * 14, y + dy * reach + (rnd(s + 1) - .5) * 14, s, w * thick * 1.15, 13, 7, q < .8 ? 2 : 1); }
-      // the shock of it running out along the ground, its ends tied together
-      const run = out(ramp(q, .04, .5)), ring = 1 - ramp(q, .55, 1.1);
-      if (run > 0 && ring > 0) { const ends = []; for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .15, R = 40 + (125 + 24 * rnd(6300 + i)) * run, end = [x + cos(a) * R, y + sin(a) * R * .54]; ends.push(end); tree(L, x, y, end[0], end[1], f * 23 + i * 53, 6 * ring, 11, 7, 1); } for (let i = 0; i < 11; i++) { const a = ends[i], b = ends[(i + 1) % 11]; if (rnd(f * 7 + i) > .25) L.push([fork(a[0], a[1], b[0], b[1], f * 29 + i * 5, 9, 6), 2.6 * ring]); } }
-      // what is left crackling on the ground
-      if (q > .9 && q < 1.9) for (let i = 0; i < 7; i++) { const s = floor(q * 9) * 31 + i * 71; if (rnd(s) < .45) continue; const a = rnd(s + 2) * TAU, R = 30 + 110 * rnd(s + 3), bx = x + cos(a) * R, by = y + sin(a) * R * .53; tree(L, bx, by, bx + (rnd(s + 4) - .5) * 48, by - 8 - 24 * rnd(s + 5), s, 2.4 * (1 - ramp(q, 1.4, 1.9)), 7, 4, 0); }
-      // and on the head of the hammer until he draws it back
-      if (q < 1.4 && casting(P, 'thor')) { const [hx, hy] = headOf(P); for (let i = 0; i < 4; i++) { const s = f * 11 + i * 17, a = rnd(s) * TAU; tree(L, hx + cos(a) * 9, hy + sin(a) * 8, hx + cos(a) * 30, hy + sin(a) * 26, s, 2 * (1 - ramp(q, .9, 1.4)), 6, 4, 0); } }
+      // it strikes, goes almost dark, strikes again along new paths, then dies away
+      const L = [], again = q > .2, f = floor(q * 12);
+      const life = q < .14 ? 1 : q < .2 ? .35 : q < .42 ? .9 : 1 - ramp(q, .42, 1);
+      const reach = out(ramp(q, 0, .07));
+      if (life > 0) for (const [n, [dx, dy, w]] of CROWN.entries()) { const s = (again ? 911 : 17) + n * 37 + (q > .42 ? f * 19 : 0); tree(L, x, y, x + dx * reach, y + dy * reach, s, w * (.35 + .65 * life), q < .6 ? 3 : 1); }
+      // a few fine threads running out over the ground
+      const run = out(ramp(q, .04, .45)), thin = 1 - ramp(q, .4, .95);
+      if (run > 0 && thin > 0) for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .5 + (rnd(6300 + i) - .5) * .7, R = 40 + (105 + 40 * rnd(6310 + i)) * run; tree(L, x, y, x + cos(a) * R, y + sin(a) * R * .54, (again ? 500 : 41) + i * 53, 2.6 * thin, 1); }
+      // now and then one last spark on the ground
+      if (q > .8 && q < 1.6) for (let i = 0; i < 3; i++) { const s = floor(q * 8) * 31 + i * 71; if (rnd(s) < .55) continue; const a = rnd(s + 2) * TAU, R = 24 + 80 * rnd(s + 3), bx = x + cos(a) * R, by = y + sin(a) * R * .53; tree(L, bx, by, bx + (rnd(s + 4) - .5) * 36, by - 6 - 16 * rnd(s + 5), s, 1.6, 0); }
+      // and a fine arc or two on the head of the hammer until he draws it back
+      if (q < 1.2 && casting(P, 'thor')) { const [hx, hy] = headOf(P); for (let i = 0; i < 2; i++) { const s = floor(q * 10) * 11 + i * 17, a = rnd(s) * TAU; tree(L, hx + cos(a) * 10, hy + sin(a) * 9, hx + cos(a) * 26, hy + sin(a) * 22, s, 1.4, 0); } }
       around(g, P, e.cam, () => {
         lightning(g, L);
-        const core = 1 - ramp(q, .1, .7); if (core > 0 && field(e.cam, x - 90, y - 70, x + 90, y + 70, t)) { blob(x, y - 4, 60 * core, 40 * core, .6, 1.4); blob(x, y - 4, 30 * core, 22 * core, 1, .9); blob(x, y - 4, 16 * core, 12 * core, 1.25, .4); paint(g, PUR); }
+        const core = 1 - ramp(q, .06, .4); if (core > 0 && field(e.cam, x - 70, y - 50, x + 70, y + 50, t)) { blob(x, y - 2, 17 * core, 11 * core, .55, 1.1); blob(x, y - 2, 8 * core, 6 * core, 1.1, .5); paint(g, PUR); }
       });
-      // specks of Haki rising as it dies
-      if (q > .5) for (let i = 0; i < 26; i++) { const k = ramp(q, .5 + .5 * rnd(6400 + i), 1.3 + .6 * rnd(6410 + i)); if (k <= 0 || k >= 1) continue; const a = rnd(6420 + i) * TAU, R = 140 * rnd(6430 + i); dot(g, x + cos(a) * R, y + sin(a) * R * .53 - 46 * k, 3.4 * (1 - k) + .6, i % 3 ? '#9b45ee' : '#f4e2ff'); }
-      // the instant the hammer touches the ground: white page, black page
-      if (!e.calm) { if (q < .03) page(g, x, y, '#f6ecff', '#4a1496', e.cam, 31); else if (q < .055) page(g, x, y, '#12041f', '#c99bff', e.cam, 43); }
+      // the instant the hammer touches the ground, the whole air lights violet
+      if (!e.calm && q < .07) { g.fillStyle = `rgba(190,140,255,${.16 * (1 - q / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
     },
   };
 
