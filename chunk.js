@@ -340,7 +340,9 @@ window.CHUNK = (() => {
           for (let o = -half; o <= half; o += .5) p(n + 1.5 + d, o * up > .2 ? w.spine : o * up < -.2 ? '#ffffff' : w.blade, o); }
         for (const d of [n, n + .5, n + 1]) for (const o of [-2, -1, 0, 1, 2]) p(d, o === up ? w.hi : w.collar, o * (d > n + .5 ? .5 : 1)); // the bolster
         p(n + 2.5, w.collar); p(n + 3.5, w.collar); p(n + 1.5, w.hi, up);
-        break; } else { const h = R(w.head / 2); if (w.war) { // Krieg's: a great lance with a thick iron charge behind the point
+        break; } else { const h = R(w.head / 2); if (w.joust) { // Gan Fall's: a knight's lance, a long cone behind a round guard
+        way(-w.tail / 2, 2, w.wood); p(-w.tail / 2, w.collar); for (let e = -3.5; e <= 3.5; e += .5) { p(2.5, w.collar, e); if (Math.abs(e) < 2.6) p(3.5, w.collar, e); }
+        for (let d = 4.5; d <= n + h + 1; d += .5) { const k = 2.2 * (1 - (d - 4.5) / (n + h - 3)); for (let e = -k; e <= k; e += .5) p(d, R(d / 3) % 2 && d < n + h - 3 ? (e * up > 0 ? w.hi : w.spine) : e * up > 0 ? w.blade : w.spine, e); } p(n + h + 1.5, '#ffffff'); break; } if (w.war) { // Krieg's: a great lance with a thick iron charge behind the point
         way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); p(n, w.collar); p(n, w.collar, 1); p(n, w.collar, -1);
         for (let d = n + 1; d <= n + 5; d += .5) for (let e = -2.5; e <= 2.5; e += .5) p(d, d > n + 3 && d < n + 4 ? w.collar : e * up > 1 ? w.blade : w.spine, e);
         for (let d = n + 5.5; d <= n + h + 3; d += .5) { const k = 1.5 * (1 - (d - n - 5.5) / (h - 2)); for (let e = -k; e <= k; e += .5) p(d, e * up > 0 ? w.blade : w.spine, e); } p(n + h + 3.5, '#ffffff'); break; } if (w.big) { // Mogura: a great trident, a crossbar with a long point and two barbed prongs

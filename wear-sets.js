@@ -71,16 +71,16 @@
 
   // ---------- the great black coat: ragged, spread wide, a thick collar of fur on both shoulders ----------
   const RAG = [0, 1, 2, 1, 0, 2, 1];
-  const coat = (k) => { const top = k.ty - 1, bottom = k.floor - 2, n = bottom - top, flap = F(k.t / 260);
+  const coat = (k, P = [COAT, COATL, COATD]) => { const [COAT, COATL, COATD] = P, top = k.ty - 1, bottom = k.floor - 2, n = bottom - top, flap = F(k.t / 260);
     for (let y = 0; y <= n; y++) { const g = R(Math.min(1, y / (n * .6)) * 2), jag = RAG[(y + flap) % 7] >> 1;
       const x0 = k.side ? k.cx - 4 - (g >> 1) - jag - k.blow(y, n) : k.cx - 6 - g - jag, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 5 + g + jag;
       for (let x = x0; x <= x1; x++) { if (y > n - RAG[(x + 70) % 7] || (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3)) continue; const u = x + 70, edge = x === x0 || (!k.side && x === x1);
         k.put(x, top + y, edge ? COATD : (u * 2 + y * 3) % 11 === 0 || (u * 2 + y * 3) % 11 === 1 && y % 3 === 0 ? COATL : (u + y) % 5 === 0 ? COATD : COAT); } } };
   // the fur on the shoulders, in tufts
-  const tuft = (k, x, y, w) => { for (let i = 0; i < w; i++) { k.put(x + i, y, (i % 3 === 1) ? COATL : COAT); k.put(x + i, y + 1, COAT); if (i % 2 === 0) { k.put(x + i, y - 1, COAT); k.put(x + i, y + 2, COATD); } } };
-  const collar = (k) => { const y = k.ty; if (k.side) { tuft(k, k.cx - 5, y - 1, 5); tuft(k, k.cx - 4, y + 1, 3); return; }
-    if (k.back) { tuft(k, k.cx - 6, y - 1, 12); tuft(k, k.cx - 6, y + 1, 4); tuft(k, k.cx + 2, y + 1, 4); return; }
-    tuft(k, k.cx - 7, y - 1, 3); tuft(k, k.cx + 4, y - 1, 3); };
+  const tuft = (k, x, y, w, P = [COAT, COATL, COATD]) => { const [COAT, COATL, COATD] = P; for (let i = 0; i < w; i++) { k.put(x + i, y, (i % 3 === 1) ? COATL : COAT); k.put(x + i, y + 1, COAT); if (i % 2 === 0) { k.put(x + i, y - 1, COAT); k.put(x + i, y + 2, COATD); } } };
+  const collar = (k, P) => { const y = k.ty, tu = (x, j, w) => tuft(k, x, j, w, Array.isArray(P) ? P : undefined); if (k.side) { tu(k.cx - 5, y - 1, 5); tu(k.cx - 4, y + 1, 3); return; }
+    if (k.back) { tu(k.cx - 6, y - 1, 12); tu(k.cx - 6, y + 1, 4); tu(k.cx + 2, y + 1, 4); return; }
+    tu(k.cx - 7, y - 1, 3); tu(k.cx + 4, y - 1, 3); };
   D.rocks_coat = {
     rear(k) { if (!k.back) coat(k); },
     body(k) { if (k.back) { coat(k); return; }
@@ -121,7 +121,7 @@
   const CRIM = '#a81e34', CRIMD = '#70121f', CRIML = '#cc3a48', INSIDE = '#423a50', INSIDED = '#2a2436', BRAID = '#f4c838', BRAIDD = '#b4821e', PINK = '#dc7890', PINKD = '#9c5064', PINKL = '#f098ac', GEM = '#8cc83c';
 
   // ---------- the captain's coat: red, dark inside, gold along every edge, fringed gold on the shoulders, a chain of gold across the chest ----------
-  const long = (k, P = [CRIM, CRIMD, CRIML, INSIDE]) => { const [CRIM, CRIMD, CRIML, INSIDE] = P, top = k.ty, bottom = k.floor - 2, n = bottom - top;
+  const long = (k, P = [CRIM, CRIMD, CRIML, INSIDE]) => { const [CRIM, CRIMD, CRIML, INSIDE, BRAID = '#f4c838', BRAIDD = '#b4821e'] = P, top = k.ty, bottom = k.floor - 2, n = bottom - top;
     for (let y = 0; y <= n; y++) { const g = R(y * 2 / n);
       const x0 = k.side ? k.cx - 4 - g - k.blow(y, n) : k.cx - 6 - g, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 5 + g;
       for (let x = x0; x <= x1; x++) { if (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3) continue;
@@ -186,6 +186,134 @@
   L.garp_jacket = { id: 'garp_jacket', slot: 'body', cut: 'vest', c: SNOW, sleeve: 99, arm: SNOW, deco: 'garp_jacket' };
   L.garp_shirt = { id: 'garp_shirt', slot: 'acc', at: 'shirt', side: 'o', both: 1, kind: 'stripedcuffs', z: 1, deco: 'garp_shirt', c: NAVY, d: SNOW, pic: ['ab.ba', 'ababa', 'ababa'], ink: { a: NAVY, b: SNOW } };
 
+  // ================= Edward Newgate, Whitebeard, in his prime =================
+  const WB = '#eef0f6', WBD = '#b4b8cc', WBL = '#ffffff', MAROON = '#8c2438', MAROOND = '#5a1424', GREEN = '#8ccc5c', GREEND = '#5c9440', MOSS = '#47682c', BOOT = '#1c1a22';
+  const WBCOAT = [WB, WBD, WBL, MAROON, MAROON, MAROOND];
+  // his mark on the back: the bones crossed upright, the skull with the white crescent moustache
+  const MARK = ['..#.#..', '...#...', '.#####.', '.#.#.#.', 'w#####w', '.wwwww.', '...#...', '.#####.', '..#.#..'];
+  const mark = (k) => MARK.forEach((row, j) => { if (k.ty + 3 + j >= k.floor - 2) return; for (let i = 0; i < 7; i++) if (row[i] !== '.') k.put(k.cx - 4 + i, k.ty + 3 + j, row[i] === 'w' ? WBL : MAROON); });
+  // the sleeves nobody wears: their red cuffs hang at both sides
+  const cuffs = (k) => { const y = k.hipJ - 1; for (const x of k.side ? [k.cx - 5] : [k.cx - 8, k.cx + 6]) { k.box(x, y, 2, 2, MAROON); k.put(x, y + 1, MAROOND); k.put(x + 1, y, '#f4c838'); } };
+  // the collar stands up, red, on both sides of the neck
+  const redCollar = (k) => { const y = k.ty - 2; if (k.side) { k.box(k.cx - 4, y, 2, 2, MAROON); return; } for (const x of [k.cx - 5, k.cx + 3]) { k.box(x, y, 2, 2, MAROON); k.put(x, y, MAROOND); } };
+  D.wb_coat = {
+    rear(k) { if (!k.back) { long(k, WBCOAT); cuffs(k); redCollar(k); } },
+    body(k) { if (k.back) { long(k, WBCOAT); mark(k); cuffs(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? WBD : WB) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over(k) { shoulders(k); if (k.back) redCollar(k); },
+  };
+  // the green shirt, open to the belly
+  D.wb_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 3 ? 2 : r < k.torN - 1 ? 1 : 0, band = k.lady && (r === 1 || r === 2); for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open && !band) continue; k.put(x, k.ty + r, x >= i + w - 2 ? GREEND : GREEN); } }
+    if (!k.back && !k.side) { k.put(k.cx - 3, k.ty, '#b4e488'); k.put(k.cx + 2, k.ty, '#b4e488'); } } };
+  // wide green trousers that balloon over black boots, a dark sash knotted at the waist
+  D.wb_trousers = { waist(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let y = k.hipJ; y < k.floor - 3; y++) for (const x of k.side ? [k.cx - 3, k.cx + 2] : [k.cx - 5, k.cx + 4]) k.put(x, y, x > k.cx ? GREEND : GREEN);
+    const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 1, x % 3 === 2 ? '#2e4620' : MOSS); k.put(i + x, k.hipJ, '#2e4620'); }
+    if (!k.back) { const x = k.side ? k.cx : k.cx - 2; k.put(x, k.hipJ + 1, MOSS); k.put(x, k.hipJ + 2, '#2e4620'); } } };
+  // the hat: white, its wide brim turned up at both ends, the red skull, a string of gold beads, the red cloth under it
+  const hat = (put, hx, hy, side, back) => { const row = (y, a, b, c) => { for (let x = a; x <= b; x++) put(hx + x, hy + y, c); };
+    row(-4, 2, 5, WB); row(-3, 1, 6, WB); row(-2, 0, 7, WB); for (let x = 0; x <= 7; x++) put(hx + x, hy - 1, x % 2 ? '#b4821e' : '#f4c838');
+    const a = side ? -2 : -3, b = side ? 10 : 10; row(0, a, b, WB); row(0, a + 2, a + 3, WBD); put(hx + a, hy - 1, WB); put(hx + a - 1, hy - 2, WBD); put(hx + b, hy - 1, WB); put(hx + b + 1, hy - 2, WBD); row(1, 0, 7, MAROON);
+    if (!back) { const x = side ? 5 : 3; put(hx + x, hy - 3, MAROON); put(hx + x + 1, hy - 3, MAROON); put(hx + x - 1, hy - 2, MAROON); put(hx + x + 2, hy - 2, MAROON); put(hx + x, hy - 2, WBL); put(hx + x + 1, hy - 2, MAROON); } };
+  if (window.CHUNK) CHUNK.HATS.wbhat = ({ hx, hy, side, back }) => hat(CHUNK.brush.put, hx, hy, side, back);
+
+  L.wb_hat = { id: 'wb_hat', slot: 'head', cut: 'wbhat', c: WB, flat: 1 };
+  L.wb_coat = { id: 'wb_coat', slot: 'acc', at: 'coat', coat: 1, with: 'wb_bangle', cut: 'cape', c: WB, sleeve: 0, under: '#d89c6c', trim: MAROON, deco: 'wb_coat' };
+  L.wb_shirt = { id: 'wb_shirt', slot: 'body', cut: 'vest', c: GREEN, sleeve: 8, arm: GREEN, deco: 'wb_shirt' };
+  L.wb_trousers = { id: 'wb_trousers', slot: 'legs', pants: GREEN, hem: 1, boot: BOOT, top: .72, sole: '#0e0d12', deco: 'wb_trousers' };
+  L.wb_bangle = { id: 'wb_bangle', slot: 'acc', at: 'wrist', side: 'o', kind: 'bangle', c: GREEN, d: GREEND, pic: ['.aa.', 'a..a', 'b..b', '.bb.'], ink: { a: GREEN, b: GREEND } };
+  if (window.WEARART) WEARART.HAT.wbhat = (k) => { const s = k.hw / 8; hat((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
+  // ================= King Harald of Elbaf =================
+  const KRED = '#861220', KREDD = '#4c0914', KREDL = '#aa222c', KINSIDE = '#30060f', SCALE = '#f4c430', SCALEL = '#ffe678', SCALED = '#a8701c', EDGEK = '#1c1418', NAVYK = '#17161c', PINKF = '#e0487c', PINKFD = '#a82456', PINKFL = '#f4789c', GREYF = '#d8d4cc', GREYFD = '#96929a', STRAP = '#2a2432';
+  const KCAPE = [KRED, KREDD, KREDL, KINSIDE, KREDD, KINSIDE];
+  // the two great points that stand up from his shoulders
+  const HORN2 = [[0, -5], [0, -4], [0, -3], [1, -3], [0, -2], [1, -2], [0, -1], [1, -1], [2, -1], [0, 0], [1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1]];
+  const peaks = (k) => { const y = k.ty; if (k.side) { HORN2.forEach(([x, j]) => k.put(k.cx - 6 + x, y + j, x === 0 ? KREDD : j < -2 ? KREDL : KRED)); return; }
+    for (const s of [-1, 1]) HORN2.forEach(([x, j]) => k.put(s < 0 ? k.cx - 8 + x : k.cx + 7 - x, y + j, x === 0 ? KREDD : j < -2 || x === 2 ? KREDL : KRED)); };
+  D.harald_cape = {
+    rear(k) { if (!k.back) long(k, KCAPE); },
+    body(k) { if (k.back) { long(k, KCAPE); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? KINSIDE : KRED) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over: peaks,
+  };
+  // golden scales, a black edge cut in a deep V, a string of gold beads round the neck
+  D.harald_armor = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0;
+      for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; const v = (x + (r & 1) * 2 + 40) % 4; k.put(x, k.ty + r, open && (x === k.cx - open - 1 || x === k.cx + open) ? EDGEK : v === 0 ? SCALEL : v === 3 ? SCALED : SCALE); } }
+    if (!k.back && !k.side) { k.put(k.cx - 1, k.ty + 2, EDGEK); k.put(k.cx, k.ty + 2, EDGEK); for (const [x, j] of [[-3, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, -1]]) k.put(k.cx + x, k.ty + j, x % 2 ? SCALEL : EDGEK); }
+    if (k.side) { k.put(k.cx + 1, k.ty - 1, SCALEL); k.put(k.cx + 2, k.ty, EDGEK); } } };
+  // dark trousers, a skirt of pink fur, the broad belt with its round gold seal, grey fur at the top of the boots
+  const furskirt = (k) => { const top = k.hipJ; for (let j = 0; j < 2; j++) { const x0 = k.side ? k.cx - 3 : k.cx - 5, x1 = k.side ? k.cx + 2 : k.cx + 4; for (let x = x0; x <= x1; x++) { const u = x + 70; if (j === 1 && u % 3 === 0) continue; k.put(x, top + j, (u + j * 2) % 5 === 0 ? PINKFL : (u + j) % 3 === 0 || x === x1 ? PINKFD : PINKF); } } };
+  const broad = (k) => { const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 3, x % 2 ? GREYFD : STRAP); k.put(i + x, k.hipJ - 2, x % 3 === 1 ? SCALED : STRAP); k.put(i + x, k.hipJ - 1, x % 2 ? GREYF : GREYFD); }
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 2; k.box(x, k.hipJ - 3, k.side ? 2 : 3, 3, SCALE); k.put(x + 1, k.hipJ - 2, SCALED); k.put(x, k.hipJ - 3, SCALEL); } };
+  D.harald_trousers = {
+    legs(k) { if (k.legCells) k.legCells((x, y) => { const d = k.floor - y; if (d === 3) k.put(x, y, x % 2 ? GREYF : GREYFD); else if (d === 4 && x % 2 === 0) k.put(x, y, GREYF); }); },
+    waist(k) { if (k.back && k.B.cut === 'cape') return; furskirt(k); broad(k); },
+  };
+
+  L.harald_cape = { id: 'harald_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: KRED, sleeve: 0, under: '#d89c6c', trim: KREDD, deco: 'harald_cape' };
+  L.harald_armor = { id: 'harald_armor', slot: 'body', cut: 'vest', c: SCALE, sleeve: 0, trim: EDGEK, stud: SCALEL, deco: 'harald_armor' };
+  L.harald_trousers = { id: 'harald_trousers', slot: 'legs', pants: NAVYK, hem: 1, boot: '#6a2c1c', top: .72, sole: '#2a100a', deco: 'harald_trousers' };
+  L.harald_gauntlets = { id: 'harald_gauntlets', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'gauntlet', c: '#7a4022', d: '#4a2414', pic: ['.aaa.', 'acaca', 'aaaaa'], ink: { a: '#7a4022', c: SCALE } };
+
+  // ================= Prince Loki of Elbaf =================
+  const VIO = ['#7c4c9c', '#a878c4', '#4c2868'], HELM = '#1e1a24', HELML = '#453c52', HORNW = '#ece8dc', HORND = '#a8a294', RIM = '#c8a44c', WRAP = '#f2f0ea', ROYAL = '#3c3496', ROYALD = '#241e62', OLIVE = '#a89c54', OLIVED = '#6c6030', BLK = '#15141c';
+  D.loki_coat = {
+    rear(k) { if (!k.back) coat(k, VIO); },
+    body(k) { if (k.back) { coat(k, VIO); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: VIO[0], d: VIO[2] } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over(k) { collar(k, VIO); },
+  };
+  // the black helmet with its two long curved horns, and the white cloth bound over his eyes
+  const HORNS = [[-1, 0], [-2, -1], [-3, -2], [-3, -3], [-3, -4], [-2, -5], [-1, -6]];
+  const helm = (put, hx, hy, side, back) => {
+    const horn = (x0, s) => HORNS.forEach(([x, y], n) => { const c = n < 2 ? HELML : HORNW; put(x0 + s * x, hy + y, c); if (n > 0 && n < 5) put(x0 + s * (x + 1), hy + y, n < 2 ? HELM : HORND); });
+    if (side) { horn(hx + 2, 1); horn(hx + 7, -1); } else { horn(hx, 1); horn(hx + 7, -1); }
+    for (let x = 1; x <= 6; x++) put(hx + x, hy - 2, HELM); for (let y = -1; y <= 1; y++) for (let x = 0; x <= 7; x++) put(hx + x, hy + y, x === 1 ? HELML : HELM); for (let x = 0; x <= 7; x++) put(hx + x, hy + 2, x % 3 === 1 ? HORNW : RIM);
+    put(hx + 3, hy - 3, HORNW); put(hx + 4, hy - 3, HORND); put(hx + 3, hy - 4, HORNW);
+    for (let y = back ? 5 : 3; y <= 5; y++) for (let x = side ? 3 : 0; x <= 7; x++) put(hx + x, hy + y, y < 5 && x % 3 === 2 ? '#c8c4bc' : WRAP); };
+  if (window.CHUNK) CHUNK.HATS.lokihelm = ({ hx, hy, side, back }) => helm(CHUNK.brush.put, hx, hy, side, back);
+  // black trousers into black boots with pale fur, a broad belt with a great buckle, the blue cloth hanging in front
+  const cloth = (k) => { const x = k.side ? k.cx + 1 : k.cx - 2, w = k.side ? 2 : 4; for (let j = 0; j < 5; j++) for (let n = 0; n < w; n++) { if (j === 4 && (n === 0 || n === w - 1)) continue; k.put(x + n, k.hipJ + j, j === 3 ? RIM : n === w - 1 ? ROYALD : ROYAL); } };
+  const lbelt = (k) => { const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 3, OLIVE); k.put(i + x, k.hipJ - 2, x % 2 ? OLIVED : OLIVE); k.put(i + x, k.hipJ - 1, OLIVED); }
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 2; k.box(x, k.hipJ - 3, k.side ? 2 : 4, 3, RIM); k.put(x + 1, k.hipJ - 2, BLK); if (!k.side) k.put(x + 2, k.hipJ - 2, BLK); } };
+  D.loki_trousers = {
+    legs(k) { if (k.legCells) k.legCells((x, y) => { const d = k.floor - y; if (d === 3) k.put(x, y, x % 2 ? '#e8dcb4' : '#b8a878'); else if (d === 4 && x % 2 === 0) k.put(x, y, '#e8dcb4'); }); },
+    waist(k) { if (k.back && k.B.cut === 'cape') return; cloth(k); lbelt(k); },
+  };
+
+  L.loki_helm = { id: 'loki_helm', slot: 'head', cut: 'lokihelm', c: HELM, flat: 1 };
+  L.loki_coat = { id: 'loki_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: VIO[0], sleeve: 0, under: '#d89c6c', trim: VIO[1], deco: 'loki_coat' };
+  L.loki_trousers = { id: 'loki_trousers', slot: 'legs', pants: BLK, hem: 1, boot: '#0c0b10', top: .72, sole: '#050407', deco: 'loki_trousers' };
+  L.loki_gloves = { id: 'loki_gloves', slot: 'acc', at: 'gloves', c: '#1c1a24', lo: '#0c0b10', cuff: '#4c4458' };
+  if (window.WEARART) WEARART.HAT.lokihelm = (k) => { const s = k.hw / 8; helm((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
+  // ================= Kaido, King of the Beasts =================
+  const DUSK = ['#2e2660', '#4a3e8c', '#171232'], ROPE = '#f0eee6', ROPED = '#b4b2ac', STRAW = '#b8983c', PLEAT = '#8c2c5c', PLEATD = '#5c1a3e', WRAPP = '#7c589c', WRAPPD = '#54387a', DRAB = '#586250', DRABD = '#3c4436';
+  D.kaido_coat = {
+    rear(k) { if (!k.back) coat(k, DUSK); },
+    body(k) { if (k.back) { coat(k, DUSK); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: DUSK[0], d: DUSK[2] } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); }
+      if (!k.lady && !k.side) { k.box(k.cx - 2, k.ty + 2, 4, 1, k.skin.d); k.put(k.cx, k.ty + 4, k.skin.d); } },
+    over(k) { collar(k, DUSK); },
+  };
+  // baggy grey-green trousers, the purple cloth tied round the hips, red pleats, the holy rope with its white papers, gold chains
+  const rope = (k) => { if (k.back && k.B.cut === 'cape') return;
+    for (let y = k.hipJ; y < k.floor - 3; y++) for (const x of k.side ? [k.cx - 3, k.cx + 2] : [k.cx - 5, k.cx + 4]) k.put(x, y, x > k.cx ? DRABD : DRAB);
+    const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
+    for (let j = 0; j < 2; j++) for (let x = 0; x < w; x++) k.put(i + x, k.hipJ + j, x % 2 ? PLEATD : PLEAT);
+    for (let x = 0; x < w; x++) k.put(i + x, k.hipJ - 1, x % 2 ? '#8a6c24' : STRAW);
+    for (let j = 0; j < 2; j++) for (let x = -1; x <= w; x++) k.put(i + x, k.hipJ - 3 + j, (x + j + 40) % 3 === 0 ? ROPED : ROPE);
+    for (const x of [i - 1, i + w]) { for (let j = -1; j < 3; j++) k.put(x, k.hipJ + j, j > 1 ? WRAPPD : WRAPP); k.put(x, k.hipJ + 3, '#f4c838'); k.put(x + (x < k.cx ? 1 : -1), k.hipJ + 4, '#b4821e'); k.put(x + (x < k.cx ? 2 : -2), k.hipJ + 3, '#f4c838'); }
+    if (!k.back) for (const x of k.side ? [k.cx + 1] : [k.cx - 2, k.cx + 1]) { k.put(x, k.hipJ - 1, ROPE); k.put(x + 1, k.hipJ, ROPED); k.put(x, k.hipJ + 1, ROPE); k.put(x + 1, k.hipJ + 2, ROPE); } };
+  D.kaido_trousers = { waist: rope };
+
+  L.kaido_coat = { id: 'kaido_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: DUSK[0], sleeve: 0, under: '#d89c6c', trim: DUSK[1], deco: 'kaido_coat' };
+  L.kaido_trousers = { id: 'kaido_trousers', slot: 'legs', pants: DRAB, hem: 1, boot: '#121014', top: .72, sole: '#050406', deco: 'kaido_trousers' };
+  L.kaido_bands = { id: 'kaido_bands', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'spikes', c: '#1c1a22', d: '#5a5c6c', tip: '#d8d478', pic: ['b.b.b', 'aaaaa', 'b.b.b'], ink: { a: '#1c1a22', b: '#d8d478' } };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -247,5 +375,55 @@
     garp_trousers: ['.aaaaaaa.', '.abaaaba.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.ab...ba.', '.cc...cc.', 'ccc...ccc', '.........'],
     garp_jacket: ['.aa...aa.', 'aaaa.aaaa', 'aaaaaaaaa', 'abacacaba', 'abaaaaaba', '..acacb..', '..aaaab..', '..bbbbb..', '.........'],
     garp_shirt: ['.ba...ab.', 'abab.baba', 'ababababa', 'ab.bab.ba', '..ababa..', '..ababa..', '..ababa..', '.........', '.........'],
+  });
+
+  const wb = [
+    { id: 'wb_hat', name: 'Prime Whitebeard’s Hat', cat: 'armor', part: 'head', def: 5, weight: .8, poise: 2, desc: 'A great white hat with a red skull and a string of gold beads, over a red cloth.', sprite: { acc: 'wbhat' }, icon: ['wb_hat', { a: '#eef0f6', b: '#8c2438', c: '#f4c838' }] },
+    { id: 'wb_coat', name: 'Prime Whitebeard’s Captain Coat', cat: 'accessory', def: 16, weight: 6, poise: 6, desc: 'A white coat with his mark on the back, red inside, gold on the shoulders. A green bangle comes with it.', sprite: { clothes: 'coat', clothHex: '#eef0f6', trimHex: '#8c2438' }, icon: ['coat', { c: '#eef0f6', d: '#b4b8cc', w: '#8c2438', g: '#f4c838' }] },
+    { id: 'wb_shirt', name: 'Prime Whitebeard’s Open Shirt', cat: 'armor', part: 'body', def: 3, weight: .8, poise: 0, desc: 'A bright green shirt, open to the belly.', sprite: { clothes: 'vest', clothHex: '#8ccc5c' }, icon: ['wb_shirt', { a: '#8ccc5c', b: '#5c9440' }] },
+    { id: 'wb_trousers', name: 'Prime Whitebeard’s Trousers and Sash', cat: 'armor', part: 'legs', def: 3, weight: 1.3, poise: 0, desc: 'Wide green trousers tucked into black boots, a dark sash at the waist.', sprite: { pantsHex: '#8ccc5c' }, icon: ['wb_trousers', { a: '#8ccc5c', b: '#47682c', c: '#1c1a22' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(wb.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Whitebeard', ...d })));
+  Object.assign(PX.ICONS, {
+    wb_hat: ['.........', '...aaa...', '..ababa..', '..aabaa..', '..ccccc..', 'aaaaaaaaa', '.a.bbb.a.', '.........', '.........'],
+    wb_shirt: ['.aa...aa.', 'aaa...aaa', 'aaaa.aaaa', 'bbaa.aabb', '.baa.aab.', '..aa.aa..', '..aaaaa..', '..bbbbb..', '.........'],
+    wb_trousers: ['.bbbbbbb.', '.aaaaaaa.', 'aaaa.aaaa', 'aaa...aaa', 'aaa...aaa', '.aa...aa.', '.cc...cc.', 'ccc...ccc', '.........'],
+  });
+
+  const harald = [
+    { id: 'harald_cape', name: 'King Harald’s Red Cape', cat: 'accessory', def: 14, weight: 5.5, poise: 6, desc: 'The long red cape of the king of Elbaf, two great points standing from its shoulders.', sprite: { clothes: 'coat', clothHex: '#861220', trimHex: '#4c0914' }, icon: ['harald_cape', { a: '#861220', b: '#aa222c', c: '#4c0914' }] },
+    { id: 'harald_armor', name: 'King Harald’s Golden Scales', cat: 'armor', part: 'body', def: 18, weight: 9, poise: 8, desc: 'A breastplate of golden scales and a string of gold beads.', sprite: { clothes: 'vest', clothHex: '#f4c430' }, icon: ['harald_armor', { a: '#f4c430', b: '#a8701c', c: '#1c1418' }] },
+    { id: 'harald_trousers', name: 'King Harald’s Belt and Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.6, poise: 1, desc: 'A broad belt with a round gold seal, a skirt of pink fur, dark trousers and fur-topped boots.', sprite: { pantsHex: '#17161c' }, icon: ['harald_trousers', { a: '#17161c', b: '#e0487c', c: '#f4c430', d: '#d8d4cc' }] },
+    { id: 'harald_gauntlets', name: 'King Harald’s Gauntlets', cat: 'accessory', weight: .8, desc: 'Studded leather gauntlets, and a red ring round each arm.', icon: ['harald_gauntlets', { a: '#7a4022', b: '#b41c2c', c: '#f4c430' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(harald.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Harald', ...d })));
+  Object.assign(PX.ICONS, {
+    harald_cape: ['b.......b', 'ba.....ab', 'baa...aab', '.aaaaaaa.', '.aacccaa.', '.aacccaa.', 'aaac.caaa', 'aa.....aa', '.........'],
+    harald_armor: ['.cc...cc.', 'caac.caac', 'ababcbaba', '.abababa.', '.bababab.', '.abababa.', '.bbbbbbb.', '.........', '.........'],
+    harald_trousers: ['.ddddddd.', '.aaacaaa.', '.dddcddd.', 'bbbbbbbbb', '.bbbbbbb.', '.aa...aa.', '.aa...aa.', '.dd...dd.', '.........'],
+    harald_gauntlets: ['.bb......', '.........', '.aaa.....', 'acaca.bb.', 'aaaaa....', '.aaa.aaa.', '....acaca', '....aaaaa', '.........'],
+  });
+
+  const loki = [
+    { id: 'loki_helm', name: 'Loki’s Horned Helm', cat: 'armor', part: 'head', def: 7, weight: 1.5, poise: 3, desc: 'A black helm with two long curved horns, and a white cloth bound over the eyes.', sprite: { acc: 'lokihelm' }, icon: ['loki_helm', { a: '#1e1a24', b: '#ece8dc', c: '#c8a44c' }] },
+    { id: 'loki_coat', name: 'Loki’s Violet Fur Cloak', cat: 'accessory', def: 16, weight: 6, poise: 6, desc: 'A great ragged cloak of violet fur, thrown over a bare chest.', sprite: { clothes: 'coat', clothHex: '#7c4c9c', trimHex: '#a878c4' }, icon: ['coat', { c: '#7c4c9c', d: '#4c2868', w: '#4c2868', g: '#a878c4' }] },
+    { id: 'loki_trousers', name: 'Loki’s Belt and Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 1, desc: 'A broad belt with a great buckle, a blue cloth hanging in front, black trousers and fur-topped boots.', sprite: { pantsHex: '#15141c' }, icon: ['loki_trousers', { a: '#15141c', b: '#3c3496', c: '#c8a44c', d: '#e8dcb4' }] },
+    { id: 'loki_gloves', name: 'Loki’s Black Gloves', cat: 'accessory', weight: .4, desc: 'Heavy black gloves, made to hold a very heavy hammer.', icon: ['glove', { c: '#2c2838', d: '#0c0b10', l: '#4c4458' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(loki.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Loki', ...d })));
+  Object.assign(PX.ICONS, {
+    loki_helm: ['b.......b', 'b.......b', 'bb..b..bb', '.b.aaa.b.', '..aaaaa..', '.aaaaaaa.', '.ccccccc.', '.bbbbbbb.', '.........'],
+    loki_trousers: ['.ccccccc.', '.aacccaa.', '.aabbbaa.', '.aabbbaa.', '.aa.b.aa.', '.aa...aa.', '.dd...dd.', '.aa...aa.', '.........'],
+  });
+
+  const kaido = [
+    { id: 'kaido_coat', name: 'Kaido’s Fur Cloak', cat: 'accessory', def: 16, weight: 6, poise: 6, desc: 'A great dark blue cloak of fur, worn open over a chest nothing could cut, until something did.', sprite: { clothes: 'coat', clothHex: '#2e2660', trimHex: '#4a3e8c' }, icon: ['coat', { c: '#2e2660', d: '#171232', w: '#171232', g: '#4a3e8c' }] },
+    { id: 'kaido_trousers', name: 'Kaido’s Rope and Trousers', cat: 'armor', part: 'legs', def: 5, weight: 2, poise: 3, desc: 'A holy rope with white papers, gold chains, a purple sash over red pleats, and baggy trousers in black boots.', sprite: { pantsHex: '#586250' }, icon: ['kaido_trousers', { a: '#586250', b: '#f0eee6', c: '#8c2c5c', d: '#f4c838' }] },
+    { id: 'kaido_bands', name: 'Kaido’s Spiked Wristbands', cat: 'accessory', weight: .5, desc: 'A thick black band with pale spikes for each wrist.', icon: ['kaido_bands', { a: '#3c3a48', b: '#d8d478' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(kaido.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Kaido', ...d })));
+  Object.assign(PX.ICONS, {
+    kaido_trousers: ['.bbbbbbb.', '.bbbbbbb.', '.cbcccbc.', 'dabaaabad', 'd.aa.aa.d', '.daa.aad.', '..aa.aa..', '..aa.aa..', '.........'],
+    kaido_bands: ['.........', '.b.b.b...', '.aaaaa...', '.b.b.b...', '...b.b.b.', '...aaaaa.', '...b.b.b.', '.........', '.........'],
   });
 })();

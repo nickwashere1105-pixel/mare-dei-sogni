@@ -1387,7 +1387,7 @@
   const isCoat = (id) => !!(WEAR.LOOKS[id] && WEAR.LOOKS[id].coat), coatSlot = () => ['acc1', 'acc2'].find((s) => isCoat((inv.get(inv.equip[s]) || {}).id));
   function wardrobe(id) { const d = DB[id], on = Object.keys(inv.equip).find((s) => inv.equip[s] && (inv.get(inv.equip[s]) || {}).id === id); if (on) equipSlot(on, null); else { const e = inv.items.find((x) => x.id === id) || inv.add(id), slot = d.cat === 'accessory' ? (isCoat(id) && coatSlot() || (inv.equip.acc1 ? 'acc2' : 'acc1')) : d.part; if (e) equipSlot(slot, e.uid); } openMenu('clothingchest'); }
   // a whole set of one character: every piece that carries its name, each in its place
-  function wearSet(name) { let acc = 0; const all = Object.values(DB).filter((q) => q.set === name); if (!all.some((d) => d.part === 'body')) equipSlot('body', null); for (const d of all) { const e = inv.items.find((x) => x.id === d.id) || inv.add(d.id); if (e) equipSlot(d.cat === 'accessory' ? (acc++ ? 'acc2' : 'acc1') : d.part, e.uid); } openMenu('clothingchest'); }
+  function wearSet(name) { let acc = 0; const all = Object.values(DB).filter((q) => q.set === name); for (const s of ['head', 'body', 'legs', 'acc1', 'acc2']) equipSlot(s, null); for (const d of all) { const e = inv.items.find((x) => x.id === d.id) || inv.add(d.id); if (e) equipSlot(d.cat === 'accessory' ? (acc++ ? 'acc2' : 'acc1') : d.part, e.uid); } openMenu('clothingchest'); }
   function equipSlot(slot, uid) {
     const e = inv.get(uid), d = inv.def(e);
     if (uid && !inv.setSlot(slot, uid)) return false; if (!uid) inv.setSlot(slot, null);

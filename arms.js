@@ -1728,6 +1728,87 @@
     return (t) => { const along = 22 + (f - 22) * far * t, side = sd * far * t + sin(t * PI) * belly * far; return [x + c * along - s * side, y + s * along + c * side]; };
   }
   function redStorm(W, x, y, a) { return SADI.flurry.spread.map(([f, sd], k) => lashRoad(x, y, a, k, min(1, reach(W, x, y, a + atan2(sd, f - 22), hypot(f, sd)) / hypot(f, sd)))); }
+  // ---------- Fullbody's iron knuckles ----------
+  // Iron Quake: the iron fist driven into the ground, which bursts all round
+  const FIST = {
+    quake: {
+      name: 'Iron Quake', m: 2.8, wu: .4, act: .18, rec: .46, stam: 30, stag: 140, knock: 270, cd: 9, ahead: 14, radius: 90, tone: [60, 200],
+      tick(p, mv, dt, W) {
+        const M = FIST.quake; if (p.t < mv.wu + .03 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.ahead, y = p.y + sin(p.face) * M.ahead; let n = 0;
+        for (const e of W.targets()) { if (hypot(e.x - x, (e.y - y) / .62) > M.radius + (e.r || 8) || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        if (n) W.freeze(.11); W.shake(n ? 12 : 8);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.4, .5, 600); W.tone(56, .55, 'sawtooth', .24, -26); W.tone(900, .08, 'square', .12, -500); W.later(.1, () => W.noise(.3, .3, 1500)); });
+        return { k: 'quake', ...S, t: 0, dur: .72 };
+      },
+    },
+  };
+  // Shockwave Cannon: the force of the blow fired off the knuckles, ringing wider as it goes
+  FIST.cannon = {
+    name: 'Shockwave Cannon', m: 3.2, wu: .46, act: .22, rec: .48, stam: 38, stag: 150, knock: 320, cd: 12, far: 195, half: 16, spread: 28, burst: 34, open: .12, tone: [70, 260],
+    tick(p, mv, dt, W) {
+      const M = FIST.cannon; if (p.t < mv.wu + M.open * .7 || mv.loosed) return; mv.loosed = 1;
+      const L = reach(W, p.x, p.y, p.face, M.far), c = cos(p.face), s = sin(p.face); let n = 0;
+      // the lane widens with the rings, and whoever stands where it bursts
+      for (const e of W.targets()) {
+        const along = (e.x - p.x) * c + (e.y - p.y) * s, side = abs((e.y - p.y) * c - (e.x - p.x) * s);
+        if ((!(along > 0 && along < L && side < M.half + M.spread * along / max(1, L) + (e.r || 8)) && !close(e, p.x + c * L, p.y + s * L, M.burst)) || !W.clear(p.x, p.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv, type: 'skill' }, p.face); n++;
+      }
+      if (n) W.freeze(.12); W.shake(n ? 12 : 8);
+    },
+    see(W, q, S) {
+      const d = reach(W, q.x, q.y, S.a, FIST.cannon.far);
+      loud(W, S.near, () => { W.noise(.45, .5, 800); W.tone(70, .5, 'sawtooth', .24, -34); W.tone(520, .2, 'square', .13, -360); for (let k = 0; k < 3; k++) W.later(.04 + k * .045, () => W.tone(300 - k * 60, .16, 'square', .09, -120)); });
+      return { k: 'cannon', ...S, d, t: 0, dur: .74 };
+    },
+  };
+  // ---------- Gan Fall's lance ----------
+  // Sky Whirlwind: a thrust with the wind wound round it, boring straight through everything in the line
+  const LANCE = {
+    gale: {
+      name: 'Sky Whirlwind', m: 2.8, wu: .42, act: .26, rec: .42, stam: 32, stag: 110, knock: 250, cd: 9, far: 215, half: 30, open: .18, tone: [200, 1100],
+      tick(p, mv, dt, W) {
+        const M = LANCE.gale; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        const L = reach(W, p.x, p.y, p.face, M.far), front = L * min(1, (p.t - mv.wu) / M.open), c = cos(p.face), s = sin(p.face); let n = 0;
+        // each one once, as the point gets to them
+        for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (mv.hit.has(e) || along < -4 || along > front + r + 8 || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.08); W.shake(8); }
+      },
+      see(W, q, S) {
+        const d = reach(W, q.x, q.y, S.a, LANCE.gale.far);
+        loud(W, S.near, () => { W.noise(.45, .34, 2000); W.tone(260, .4, 'sawtooth', .11, 620); W.tone(110, .35, 'sawtooth', .14, -50); });
+        return { k: 'gale', ...S, d, t: 0, dur: .74 };
+      },
+    },
+  };
+  // Sky Knight's Dive: the lance called down out of the sky onto one spot
+  LANCE.dive = {
+    name: "Sky Knight's Dive", m: 3.4, wu: .5, act: .3, rec: .5, stam: 40, stag: 170, knock: 340, cd: 13, far: 180, near: 76, short: 130, half: 34, radius: 68, fall: .2, tone: [80, 300],
+    tick(p, mv, dt, W) {
+      const M = LANCE.dive; if (p.t < mv.wu) return;
+      if (!mv.spot) mv.spot = dived(W, p.x, p.y, p.face);
+      if (p.t < mv.wu + M.fall || mv.landed) return; mv.landed = 1;
+      const [x, y] = mv.spot; let n = 0;
+      for (const e of W.targets()) { if (hypot(e.x - x, (e.y - y) / .7) > M.radius + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x) || p.face); n++; }
+      if (n) W.freeze(.13); W.shake(n ? 13 : 9);
+    },
+    see(W, q, S) {
+      const spot = dived(W, q.x, q.y, S.a);
+      loud(W, S.near, () => { W.noise(.25, .3, 4200); W.tone(1400, LANCE.dive.fall, 'sawtooth', .08, -1000); W.later(LANCE.dive.fall, () => { W.noise(.5, .5, 700); W.tone(52, .6, 'sawtooth', .24, -24); W.tone(700, .15, 'square', .12, -450); }); });
+      return { k: 'dive', ...S, spot, t: 0, dur: .9 };
+    },
+  };
+  // where the dive comes down: on the first one ahead, or a fair way off
+  function dived(W, x, y, a) {
+    // (it is called down at a distance: whoever is right beside the knight is passed over)
+    const M = LANCE.dive, c = cos(a), sn = sin(a); let foe = null, at = reach(W, x, y, a, M.far) + 34;
+    for (const e of W.targets()) { const along = (e.x - x) * c + (e.y - y) * sn; if (along < M.near || along > at || abs((e.y - y) * c - (e.x - x) * sn) > M.half + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; foe = e; at = along; }
+    if (foe) return [foe.x, foe.y];
+    const d = reach(W, x, y, a, M.short); return [x + cos(a) * d, y + sin(a) * d];
+  }
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1773,6 +1854,14 @@
   CASTS.flurry.bare = true;
   CASTS.viper = [[0, {}], [.6, JAB(-7, -140, -6, -6)], [1, JAB(-10, -175, -7, -10)], [1.35, JAB(18, 0, 10, 14)], [1.8, JAB(14, 0, 8, 10)], [2.5, JAB(9, 30, 4, 5)], [3, {}]];
   CASTS.viper.bare = true;
+  CASTS.quake = [[0, {}], [.65, JAB(-2, -110, -4, -7)], [1, JAB(-3, -120, -5, -9)], [1.2, JAB(13, 70, 7, 11)], [2.4, JAB(12, 68, 6, 10)], [3, {}]];
+  CASTS.quake.bare = true;
+  CASTS.cannon = [[0, {}], [.65, JAB(-6, -15, -5, -6)], [1, JAB(-10, -10, -7, -9)], [1.15, JAB(20, 0, 8, 13)], [2.3, JAB(17, 0, 6, 10)], [3, {}]];
+  CASTS.cannon.bare = true;
+  CASTS.gale = [[0, {}], [.65, JAB(-7, -6, -6, -5)], [1, JAB(-11, 0, -9, -8)], [1.3, JAB(19, 0, 9, 13)], [2.4, JAB(16, 0, 7, 10)], [3, {}]];
+  CASTS.gale.bare = true;
+  CASTS.dive = [[0, {}], [.55, JAB(-3, -100, -4, -6)], [1, JAB(-2, -92, -3, -9)], [1.3, JAB(-1, -95, -2, -9)], [1.65, JAB(15, 40, 8, 12)], [2.45, JAB(13, 38, 6, 10)], [3, {}]];
+  CASTS.dive.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2409,5 +2498,141 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI }, casts: CASTS, draw: DRAW });
+  const IRONBLUE = ENERGY.palette(['#141a2a', '#2c3a58', '#52689a', '#8aa4d4', '#d0e2ff', '#ffffff']);
+  DRAW.quakecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, FIST.quake.wu); if (!casting(q, 'quake') || u < .2) return;
+      // force gathering round the raised fist
+      const x = q.x - cos(q.face) * 4, y = q.y - HIP - 18, r = 3 + 8 * u * (.85 + .15 * sin(e.t * 42));
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 40, y - 40, x + 40, y + 40, e.t)) return;
+        blob(x, y, r, r * .85, .7 + .55 * u, .9);
+        for (let j = 0; j < 7; j++) { const a = j / 7 * TAU + e.t * 3, d = 26 * (1 - u) + r; streak(x + cos(a) * d, y + sin(a) * d, a + PI, 0, 9 * u, 2.4 * u, 1); }
+        paint(g, IRONBLUE);
+      });
+    },
+  };
+  // rings racing out over the ground from where the fist lands, held together by the cracks that run through them
+  DRAW.quake = {
+    over() {},
+    ground(g, e) {
+      const M = FIST.quake, go = out(ramp(e.t, 0, .2)), gone = ramp(e.t, .34, .7); if (gone >= .98) return;
+      const cx = e.x + cos(e.a) * M.ahead, cy = e.y + sin(e.a) * M.ahead + 2, R = 18 + (M.radius - 6) * go, thin = 1 - .65 * gone;
+      const cam = camOf(g);
+        if (!field(cam, cx - 150, cy - 130, cx + 150, cy + 90, e.t)) return;
+        for (const [r, w] of [[R, 6], [R * .56, 4]]) for (let i = 0; i < 120; i++) { const a = i / 120 * TAU; blob(cx + cos(a) * r, cy + sin(a) * r * .5, w * thin, w * .8 * thin, .85 * (1 - .35 * gone), .7); }
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, to = atan2(sin(a) * .5, cos(a)), len = hypot(cos(a), sin(a) * .5) * (R + 8 + (i % 2) * 18); for (let d = 0; d <= len; d += 3) { const u = d / max(1, len), w = max(2.8, 8 * thin * (1 - u * .75)); blob(cx + cos(to) * d, cy + sin(to) * d, w, w * .75, (1.15 - .45 * u) * (1 - .35 * gone), .6); } }
+        const r = 28 * (1 - ramp(e.t, .14, .46)); if (r > 2) { blob(cx, cy, r, r * .55, 1.3, 1); for (let j = -3; j <= 3; j++) streak(cx + j * 6, cy, -PI / 2 + j * .2, 0, (58 - abs(j) * 9) * out(ramp(e.t, 0, .08)), 8 * r / 28, 1); }
+        paint(g, IRONBLUE);
+    },
+  };
+
+  DRAW.cannoncharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, FIST.cannon.wu); if (!casting(q, 'cannon') || u < .2) return;
+      // rings drawing in to the fist
+      const x = q.x - cos(q.face) * 14, y = q.y - HIP - sin(q.face) * 14, r = 3 + 8 * u * (.85 + .15 * sin(e.t * 44));
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 46, y - 46, x + 46, y + 46, e.t)) return;
+        blob(x, y, r, r * .85, .7 + .55 * u, .9);
+        for (let j = 0; j < 8; j++) { const a = j / 8 * TAU - e.t * 4, d = 30 * (1 - u) + r + 3; streak(x + cos(a) * d, y + sin(a) * d, a + PI, 0, 11 * u, 2.6 * u, 1); }
+        paint(g, IRONBLUE);
+      });
+    },
+  };
+  DRAW.cannon = {
+    over(g, e) {
+      const M = FIST.cannon, go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .36, .72); if (gone >= .98) return;
+      const c = cos(e.a), s = sin(e.a), y0 = e.y - HIP, L = max(50, e.d), thin = 1 - .7 * gone, F = 18 + (L - 18) * go;
+      const at = (f, side = 0) => [e.x + c * f - s * side, y0 + s * f + c * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 300, y0 - 300, e.x + 300, y0 + 300, e.t)) return;
+        for (let f = 18; f <= F; f += 3) { const u = f / L, w = (5 + 13 * u) * thin, [x, y] = at(f); blob(x, y, w, w * .8, (.5 + .55 * u) * (1 - .35 * gone), .6); }
+        // three rings, each opening as the front goes through it
+        [[.26, 25], [.54, 40], [.82, 56]].forEach(([v, r], k) => {
+          if (F < L * v || gone > .5) return; const open = out(ramp(e.t, v * M.open, v * M.open + .12)), R = r * (.45 + .55 * open + .3 * gone), w = (3.5 + k) * (1 - .8 * gone);
+          for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, [x, y] = at(L * v + cos(a) * R * .34, sin(a) * R); blob(x, y, w, w, .9 * (1 - .3 * gone), .7); }
+        });
+        const [mx, my] = at(34), flash = 15 * (1 - ramp(e.t, .1, .42)); if (flash > 2) blob(mx, my, flash, flash * .85, 1.25, 1);
+        const t = e.t - M.open + .02, r = t < 0 ? 0 : 28 * ramp(t, 0, .05) * (1 - ramp(t, .14, .46));
+        if (r > 2) { const [x, y] = at(L), far = 1 + ramp(t, .02, .28); blob(x, y, r, r * .92, 1.3, 1); for (let i = 0; i < 11; i++) streak(x, y, e.a - 2 + i * .4, 0, (60 - abs(i - 5) * 3) * far * r / 28, 8 * r / 28, 1); }
+        paint(g, IRONBLUE);
+      });
+    },
+  };
+
+  const SKYGOLD = ENERGY.palette(['#3a2606', '#8a5c10', '#d89a20', '#ffd24a', '#fff0b0', '#ffffff']);
+  DRAW.galecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, LANCE.gale.wu); if (!casting(q, 'gale') || u < .2) return;
+      // wind winding up round the point
+      const x = q.x + cos(q.face) * 24, y = q.y - HIP + sin(q.face) * 24, turn = e.t * (10 + 18 * u);
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 46, y - 46, x + 46, y + 46, e.t)) return;
+        for (let i = 0; i < 90; i++) { const d = i / 90, a = turn + d * TAU * 1.7, r = 6 + 24 * (1 - d) * (1 - .4 * u), w = (1.2 + 3 * d) * u; blob(x + cos(a) * r, y + sin(a) * r * .65, w, w, .55 + .55 * d, .6); }
+        blob(x, y, 7 * u, 6 * u, 1.2, .8); paint(g, SKYGOLD);
+      });
+    },
+  };
+  DRAW.gale = {
+    over(g, e) {
+      const M = LANCE.gale, go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .4, .72); if (gone >= .98) return;
+      const c = cos(e.a), s = sin(e.a), y0 = e.y - HIP, L = max(50, e.d), F = 16 + (L - 16) * go, thin = 1 - .65 * gone;
+      const at = (f, side) => [e.x + c * f - s * side, y0 + s * f + c * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 290, y0 - 290, e.x + 290, y0 + 290, e.t)) return;
+        // the straight thrust at the heart of it
+        for (let f = 16; f <= F; f += 3) { const u = f / F, w = (4 + 7 * sin(min(1, u * 1.1) * PI * .7)) * thin, [x, y] = at(f, 0); blob(x, y, w, w, .6 + .55 * u, .6); }
+        // and the whirlwind wound round it, one ribbon from the hand to the point, turning as it goes
+        for (let d = 0; d <= 1; d += .0016) {
+          const f = 16 + (F - 16) * d, a = d * TAU * 5 - e.t * 34, r = (6 + 40 * (1 - d) * (.3 + .7 * min(1, d * 5))) * (1 + .35 * gone), deep = (cos(a) + 1) / 2, w = (2 + 3.5 * deep) * thin, [x, y] = at(f + cos(a) * r * .3, sin(a) * r);
+          blob(x, y, w, w, (.55 + .5 * deep) * (1 - .3 * gone), .6);
+        }
+        const t = e.t - M.open + .03, r = t < 0 ? 0 : 20 * ramp(t, 0, .05) * (1 - ramp(t, .1, .36));
+        if (r > 2) { const [x, y] = at(F, 0); blob(x, y, r, r * .9, 1.25, 1); for (let i = -3; i <= 3; i++) streak(x, y, e.a + i * .42, 0, (44 - abs(i) * 6) * r / 20, 6 * r / 20, 1); }
+        paint(g, SKYGOLD);
+      });
+    },
+  };
+
+  // a point of light thick as h, from (x0, y0) down to (x1, y1), sharp at the far end
+  function shaft(x0, y0, x1, y1, h, heat) { const n = Math.ceil(hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i <= n; i++) { const d = i / max(1, n), r = max(1.8, h * sin(min(1, d * 1.15) * PI * .62) * (d > .74 ? (1 - d) / .26 : 1)); blob(x0 + (x1 - x0) * d, y0 + (y1 - y0) * d, r, r * .85, heat * (.55 + .65 * d), .6); } }
+  DRAW.divecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, LANCE.dive.wu); if (!casting(q, 'dive') || u < .2) return;
+      // light running up the raised lance
+      const x = q.x - cos(q.face) * 2, y = q.y - HIP - 26, r = 3 + 8 * u * (.85 + .15 * sin(e.t * 40));
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 40, y - 60, x + 40, y + 40, e.t)) return;
+        blob(x, y, r, r, .7 + .55 * u, .9);
+        streak(x, y, -PI / 2, 0, 34 * u, 4 * u, 1.05); for (const a of [0, PI]) streak(x, y, a, 0, 18 * u, 3 * u, 1);
+        paint(g, SKYGOLD);
+      });
+    },
+  };
+  DRAW.dive = {
+    ground(g, e) {
+      const M = LANCE.dive, t = e.t - M.fall, gone = ramp(t, .2, .62); if (t < 0 || gone >= .98) return;
+      const [x, y] = e.spot, R = 14 + (M.radius - 12) * out(ramp(t, 0, .2)), thin = 1 - .7 * gone, cam = camOf(g);
+      if (!field(cam, x - 140, y - 100, x + 140, y + 100, e.t)) return;
+      for (let i = 0; i < 120; i++) { const a = i / 120 * TAU; blob(x + cos(a) * R, y + sin(a) * R * .55, 6 * thin, 4.8 * thin, .85 * (1 - .35 * gone), .7); }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + .2, to = atan2(sin(a) * .55, cos(a)), len = hypot(cos(a), sin(a) * .55) * (R + 6); for (let d = 0; d <= len; d += 3) { const u = d / max(1, len), w = max(2.6, 8 * thin * (1 - u * .7)); blob(x + cos(to) * d, y + sin(to) * d, w, w * .75, (1.1 - .45 * u) * (1 - .35 * gone), .6); } }
+      paint(g, SKYGOLD);
+    },
+    over(g, e) {
+      const M = LANCE.dive, down = ramp(e.t, 0, M.fall), t = e.t - M.fall, gone = ramp(t, .18, .5); if (gone >= .98) return;
+      const [x, y] = e.spot, side = cos(e.a) < 0 ? 1 : -1, sx = x + side * 90, sy = y - 200;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, x - 190, y - 250, x + 190, y + 60, e.t)) return;
+        // the lance of light: falling, then draining down into where it struck
+        const hx = sx + (x - sx) * down * down, hy = sy + (y - sy) * down * down, tail = t < 0 ? max(0, down - .75) : gone, ax = sx + (x - sx) * tail, ay = sy + (y - sy) * tail;
+        shaft(ax, ay, hx, hy, 24 * (1 - .6 * gone), 1 - .3 * gone);
+        const r = t < 0 ? 0 : 34 * (1 - ramp(t, .1, .48));
+        if (r > 2) { blob(x, y, r, r * .6, 1.3, 1); const up = out(ramp(t, 0, .09)); for (let i = 0; i < 9; i++) streak(x, y, PI + i / 8 * PI, 0, (62 - abs(i - 4) * 4) * up * (.4 + .6 * r / 34), 8 * r / 34, 1); }
+        paint(g, SKYGOLD);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE }, casts: CASTS, draw: DRAW });
 })();
