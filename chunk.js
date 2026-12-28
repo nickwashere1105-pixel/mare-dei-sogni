@@ -248,6 +248,10 @@ window.CHUNK = (() => {
         for (const [h, e] of pts) if (Math.abs(h) === 4 || Math.abs(e) === 7) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p(n + h + x * ca + y * sa, '#1a1a1e', e - x * sa + y * ca);
         for (const [h, e] of pts) { const H = R(h), E = R(e) * up; p(n + h, H >= 3 || E >= 6 ? w.hi : H <= -3 || E <= -6 ? w.lo : w.blade, e); }
         break;
+      } else if (w.end === 'mace') { // Alvida's: a short wrapped haft and a great round head of iron, spiked all round
+        way(-3, n - 5, (d) => (d < -2.5 ? w.guard : d < 3 ? (R(d) % 2 ? w.wrap : w.hilt) : w.blade)); p(n - 5, w.guard); p(n - 5, w.guard, 1); p(n - 5, w.guard, -1);
+        for (let h = -4; h <= 4; h += .5) for (let e = -4; e <= 4; e += .5) { const q = h * h + e * e; if (q <= 17) p(n + h, q > 9 && (e * up < 0 || h < -2) ? w.lo : e * up > 1 && q < 12 ? w.hi : w.blade, e); }
+        for (const [h, e] of [[5.5, 0], [0, 5.5], [0, -5.5], [4, 4], [4, -4], [-4, 4], [-4, -4]]) { p(n + h, w.stud, e); p(n + h * .85, w.blade, e * .85); } p(n - 1, w.stud, up); break;
       } else if (w.end === 'kanabo') { // an iron club: a wrapped grip, then a shaft that thickens to the head, studded on both sides
         way(-3, 1.5, (d) => (d < -2.5 ? w.guard : R(d) % 2 ? w.wrap : w.hilt)); p(2, w.guard); p(2, w.guard, 1); p(2, w.guard, -1);
         const z = n + 2; for (let d = 2.5; d <= z; d += .5) { if (d < n * .4) { p(d, w.blade); p(d, w.hi, up); continue; } p(d, w.blade); p(d, w.blade, up); p(d, w.lo, -up); }

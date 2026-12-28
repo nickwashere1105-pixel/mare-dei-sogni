@@ -116,6 +116,7 @@
     bellbreaker: { art: 'great', carry: 'back', len: 15, wide: 3, blade: '#c89c48', hi: '#fff0b4', guard: '#7a5420', hilt: '#5a3420', end: 'bulb' },
     mogura: { art: 'spear', big: 1, carry: 'back', len: 16, tail: 11, wood: '#5a3050', lo: '#402038', head: 11, blade: '#eef2f8', spine: '#9aa4b8', tip: 'fork', collar: '#f0c850' },
     jitte: { art: 'staff', jitte: 1, carry: 'back', len: 26, tail: 12, wood: '#6c7282', hi: '#c2c8d6', lo: '#444a58', wrap: '#7a3428', stone: '#2f8a86', glint: '#8ae0d4' },
+    alvidamace: { art: 'great', end: 'mace', carry: 'back', len: 17, wide: 4, blade: '#6e7482', hi: '#c6ccd8', lo: '#42464f', stud: '#e8ecf4', guard: '#b08a3a', hilt: '#a83c62', wrap: '#6e2440' },
     climatact: { art: 'staff', carry: 'back', len: 17, tail: 11, wood: '#3f9fd6', hi: '#a8e2f8', lo: '#2a6f9a', rings: ['#ffd24a', '#a8781e'] },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },
