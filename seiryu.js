@@ -94,6 +94,22 @@ window.SEIRYU = (() => {
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const [px, py] = at(i, j); if (cut(px, py, 38, 27, 6) || cut(px, py, 37, 21.5, 5) || cut(px, py, 36, 16.5, 4) || join(px, py)) M[(j + R) * W + i + R] = 1; }
     for (let j = -R + 1; j < R; j++) for (let i = -R + 1; i < R; i++) { const n = (j + R) * W + i + R; if (M[n]) { const [px, py] = at(i, j), v = (Math.hypot(px - 37, (py - 39) * 1.1) % 5.2) / 5.2; g.fillStyle = cols[v > .72 ? 2 : v > .45 ? 1 : 0]; } else if (M[n - 1] || M[n + 1] || M[n - W] || M[n + W]) g.fillStyle = edge; else continue; g.fillRect((cx + i) * 2, (cy + j) * 2, 2, 2); }
   }
+  // the right click of the normal form: slabs of rock heaved out of the ground in front, one burst with one dark edge. Each slab: how far ahead, how far to the side, half its foot, its height, how its tip leans (all in big pixels)
+  const SLABS = [[6.5, -1, 3.5, 11, -2.5], [12, -3, 5, 20, 2], [17, 2, 5, 15, 8], [21.5, -1, 4.5, 7, 9.5], [9.5, 2, 4.5, 7, -.5], [19, 4, 5, 10, 2], [9.5, 4, 3.5, 7, 2], [21.5, 5, 3.5, 6, 2]];
+  const inside = (x, y, P) => { let s = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [c, d] = P[j]; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) s = !s; } return s; };
+  function rocks(g, x, y, a, z, u, down) {
+    if (u < 0) return; const c = Math.cos(a), s = Math.sin(a), fx = Math.round(x / 2), fy = Math.round(y / 2), R = Math.ceil(42 * z), W = R * 2 + 1, M = new Array(W * W), LIT = '#d9b98c', MID = '#a57c55', DARK = '#6e4c36', PIT = '#54392a', left = 1 - down;
+    // (aiming up or down the burst spreads out sideways, or the slabs would stand one behind another; downward it also starts further out, clear of the body)
+    const as = Math.abs(s), at = (d, v) => { const q = (v - as) * (1 + 1.8 * as), f = d + 13 * Math.max(0, s); return [(c * f - s * q) * z, (s * f + c * q) * .7 * z]; };
+    const fill = (P, col) => { const xs = P.map((q) => q[0]), ys = P.map((q) => q[1]); for (let j = Math.max(-R + 1, Math.floor(Math.min(...ys))); j <= Math.min(R - 1, Math.ceil(Math.max(...ys))); j++) for (let i = Math.max(-R + 1, Math.floor(Math.min(...xs))); i <= Math.min(R - 1, Math.ceil(Math.max(...xs))); i++) if (inside(i + .5, j + .5, P)) M[(j + R) * W + i + R] = col; };
+    const open = Math.min(1, u / .05) * Math.min(1, left * 2.2); if (open > 0) fill([at(2, 0), at(9, -6 * open), at(20, -7 * open), at(29 * open + 1, 0), at(21, 7 * open), at(9, 5 * open)], PIT);
+    // the ones furthest up the screen first, so the nearer ones stand in front of them
+    for (const q of SLABS.map(([d, v, hw, h, lean]) => ({ p: at(d, v), d, v, hw: hw * z, h: h * z, lean: lean * z })).sort((m, n) => m.p[1] - n.p[1])) {
+      const k = clamp((u - q.d * .003) / .07, 0, 1), rise = k * (1 + .9 * (1 - k)) * left, h = q.h * rise; if (h < 1) continue; const [bx, by] = q.p, tx = bx + (q.lean * c + (q.v - 1) * 1.4 * as) * rise, ty = by - h;
+      fill([[bx - q.hw, by], [tx, ty], [bx + .5, by + 1]], MID); fill([[bx + .5, by + 1], [tx, ty], [bx + q.hw, by]], DARK); fill([[bx - q.hw + (tx - bx + q.hw) * .45, by - h * .45], [tx, ty], [tx + (bx + q.hw - tx) * .3, ty + h * .3]], LIT);
+    }
+    for (let j = -R + 1; j < R; j++) for (let i = -R + 1; i < R; i++) { const n = (j + R) * W + i + R; if (M[n]) g.fillStyle = M[n]; else if (M[n - 1] || M[n + 1] || M[n - W] || M[n + W]) g.fillStyle = '#2a1a14'; else continue; g.fillRect((fx + i) * 2, (fy + j) * 2, 2, 2); }
+  }
   function impact(g, look, x, y, a, k, r, cam, hak, big = 0) {
     const T = pal(hak), o = 1 - k, e = out(k); r *= 1 + big * .22;
     if (look === 'knuckle') { // a flat star and three short lines of wind that go on behind the enemy
@@ -155,5 +171,5 @@ window.SEIRYU = (() => {
     if (m.parts === 'szcrush') { once('pull', () => g.snd('pull')); if (p.t < m.wu * .8) { aim(70); return; } if (T >= .03) once('hit', () => { const t = find(R.reach * S, R.half), [a, b] = c(); if (t) { g.hit(t, m, 'crush', lv, p.face); m.n = 1; } else { m.rec *= R.whiff; g.snd('miss'); g.fx('thunder', p.x + a * 26 * S, p.y + b * 22 * S - 21, p.face); } g.things(p.x + a * 24, p.y + b * 20, 24, 2); }); return; }
     if (m.parts === 'szwave') { once('dread', () => g.snd('dread')); if (T >= .02) once('hit', () => { g.snd('wave'); g.wave(p.x, p.y, (R.radius + g.far(lv)) * S, m, lv); }); }
   }
-  return { ST, POSE, SET, MOVES, pick, stance, frame, claws, impact, front, gather, trail, presence, tick, play, init: (s) => { SX = s; }, AZ, brush: { px, ray, spike, arc, scales, pal } };
+  return { ST, POSE, SET, MOVES, pick, stance, frame, claws, rocks, impact, front, gather, trail, presence, tick, play, init: (s) => { SX = s; }, AZ, brush: { px, ray, spike, arc, scales, pal } };
 })();
