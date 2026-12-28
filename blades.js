@@ -1376,6 +1376,116 @@
     });
   }
 
+  // ================= Oto and Kogarashi, the two swords of Shiki the Golden Lion =================
+  ITEMS.add([sword('shikiswords', 'Oto and Kogarashi', 'daggers', 152, 4.8, { str: 'B', dex: 'A', tec: 'B' }, 'legendary', 'The pair of blades of Shiki the Golden Lion, one in each hand.', 'Slash Wave', 'Shishi Senjindani')]);
+
+  {
+    const E = ENERGY, GOLD = E.palette(['#1a1004', '#4a2c06', '#8a5a0a', '#d89a18', '#ffdc58', '#fffbe0']), INK = '#4a2c06', HOT = '#fffbe0';
+    const MOVE = {
+      shiki1: { name: 'Slash Wave', tone: [420, 900], m: 2.9, wu: .42, act: .14, rec: .5, stam: 30, stag: 70, knock: 40, cd: 7, far: 210, fly: .42, wide: 40, ahead: 120 },
+      // many small cuts while the dome closes, one great one as it bursts
+      shiki2: { name: 'Shishi Senjindani', tone: [160, 700], m: .5, wu: .8, act: .14, rec: .9, stam: 50, stag: 20, knock: 0, cd: 16, far: 90, r: 74, cuts: 7, gap: .11, last: 2, ahead: 90, hush: 1 },
+    };
+    const RY = .78;
+    MOVE.shiki1.tick = (p, mv, dt, W) => {
+      const M = MOVE.shiki1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = reach(W, x, y, a, M.far), done = new Set();
+      // the wave takes each one once, as its front gets to them
+      const step = (W2, i) => { if (p.state === 'dead') return; const at = 16 + (d - 16) * i / 10; let n = 0; for (const e of W2.targets()) { if (done.has(e)) continue; const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (along > -8 && along < at + 18 && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { done.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.09); W2.shake(6); } };
+      step(W, 0); for (let i = 1; i <= 10; i++) SWORDS.after(M.fly * i / 10, (W2) => step(W2, i));
+    };
+    MOVE.shiki1.see = (W, q, S) => {
+      const M = MOVE.shiki1, d = reach(W, q.x, q.y, S.a, M.far);
+      if (S.near) { W.noise(.3, .3, 2600); W.tone(1300, .25, 'sawtooth', .09, -800); W.tone(90, .35, 'sine', .22, -30); W.shake(5); }
+      return { ...S, k: 'shiki1', x: q.x, y: q.y, d, dur: M.fly + .35 };
+    };
+    MOVE.shiki2.tick = (p, mv, dt, W) => {
+      const M = MOVE.shiki2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const d = reach(W, p.x, p.y, p.face, M.far), x = p.x + cos(p.face) * d, y = p.y + sin(p.face) * d;
+      const hit = (W2, m, last) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.r + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, m, stag: last ? 120 : mv.stag, knock: last ? 70 : 0, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(last ? .14 : .02); W2.shake(last ? 10 : 2); } };
+      hit(W, mv.m, false); for (let i = 1; i < M.cuts; i++) SWORDS.after(M.gap * i, (W2) => hit(W2, mv.m, false)); SWORDS.after(M.gap * M.cuts + .16, (W2) => hit(W2, M.last, true));
+    };
+    MOVE.shiki2.see = (W, q, S) => {
+      const M = MOVE.shiki2, d = reach(W, q.x, q.y, S.a, M.far), end = M.gap * M.cuts + .16;
+      if (S.near) { for (let i = 0; i < M.cuts; i++) { const cut = () => { W.noise(.09, .2, 3800 + i * 200); W.tone(900 + i * 130, .08, 'square', .05, -500); W.shake(2); }; if (i) W.later(M.gap * i, cut); else cut(); } W.later(end, () => { W.noise(.5, .35, 1200); W.tone(70, .55, 'sine', .3, -28); W.shake(10); }); }
+      return { ...S, k: 'shiki2', x: q.x + cos(S.a) * d, y: q.y + sin(S.a) * d, dur: end + .55 };
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    const body = (f, w, h, n = 34, upto = 1) => { for (let i = 0; i <= n; i++) { const k = i / n * upto, t = sin(PI * i / n), [X, Y] = f(k); E.blob(X, Y, 3 + w * t, 3 + w * t, h, 1.1); } };
+    // the bright blade inside a cut: one filled sliver, thick in the middle
+    const sliver = (g, f, w, col = HOT, upto = 1) => { const m = 18, L = [], R = []; for (let i = 1; i < m; i++) { const u = i / m * upto, [X, Y] = f(u), [X0, Y0] = f(u - .03), [X1, Y1] = f(u + .03), d = hypot(X1 - X0, Y1 - Y0) || 1, nx = -(Y1 - Y0) / d, ny = (X1 - X0) / d, h = w * .5 * sin(PI * i / m) + 1; L.push([X + nx * h, Y + ny * h]); R.unshift([X - nx * h, Y - ny * h]); } poly(g, [f(0), ...L, f(upto), ...R], col, null); };
+    SWORDS.add({
+      moves: MOVE, by: { shikiswords: ['shiki1', 'shiki2'] },
+      casts: {
+        // arms crossed at the chest, then both swung out at once
+        shiki1: [[0, {}], [.5, { r: [-3, -2], ang: 210, l: [5, -1], lean: -2, wide: 8 }], [1, { r: [-5, -4], ang: 228, l: [7, -3], lean: -5, crouch: 4, wide: 11 }], [1.2, { r: [14, 3], ang: 34, l: [-8, -4], lean: 11, crouch: 5, wide: 13 }], [2.3, { r: [12, 4], ang: 46, l: [-7, -2], lean: 7, crouch: 4, wide: 11 }], [3, {}]],
+        // both swords raised and held, then flicked down
+        shiki2: [[0, {}], [.5, { r: [4, -9], ang: -62, l: [-7, -8], lean: -3, wide: 10 }], [1, { r: [6, -12], ang: -78, l: [-9, -11], lean: -6, crouch: 2, wide: 12 }], [1.15, { r: [15, 0], ang: 12, l: [8, 3], lean: 9, crouch: 5, wide: 13 }], [2.5, { r: [13, 2], ang: 24, l: [7, 4], lean: 6, crouch: 4, wide: 11 }], [3, {}]],
+      },
+      draw: {
+        shiki1charge: {
+          dim: (e) => .4 * ramp(e.t, 0, MOVE.shiki1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.shiki1.wu), x = q.x, y = q.y - HIP - 4;
+            if (E.field(e.cam, x - 70, y - 50, x + 70, y + 50, now / 1000)) { for (let i = 0; i < 20; i++) { const k = (rnd(i + 60) + e.t * 1.8) % 1, a = rnd(i + 61) * TAU, r = 48 * (1 - k); E.blob(x + cos(a) * r, y + sin(a) * r * .7, 2 + 6 * k * u, 2 + 5 * k * u, .4 + .4 * k, 1); } E.blob(x, y, 11 * u + 2, 9 * u + 2, .4 + .6 * u, 1.5); E.paint(g, GOLD); }
+            if (u > .7) SWORDS.pix.star(g, x, y, 6 + 12 * ramp(u, .7, 1), '#ffffff', .8, INK);
+          },
+        },
+        shiki2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.shiki2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.shiki2.wu), x = q.x, y = q.y - HIP;
+            if (E.field(e.cam, x - 80, y - 110, x + 80, y + 50, now / 1000)) { for (let i = 0; i < 30; i++) { const k = (rnd(i + 70) + e.t * 1.5) % 1, m = i % 2 ? 1 : -1; E.blob(x + m * (10 + 26 * (1 - k)) + (rnd(i + 71) - .5) * 12, y + 14 - 70 * k, (7 - 3 * k) * u + 1, (12 - 6 * k) * u + 1, .68 - .4 * k, 1.4); } for (const m of [-1, 1]) E.arc(E.bolt([x, y + 12], [x + m * 24, y - 30 - 14 * u], now / 1000, m + 2, 9, 4 * u + 1, 1), u); E.paint(g, GOLD); }
+            if (u > .75) for (const m of [-1, 1]) SWORDS.pix.star(g, x + m * 16, y - 30, 4 + 10 * ramp(u, .75, 1), '#ffffff', .2, INK);
+          },
+        },
+        // two great cuts crossed into one X, flying
+        shiki1: {
+          dim: (e) => .4 * (1 - ramp(e.t, MOVE.shiki1.fly, MOVE.shiki1.fly + .3)),
+          over(g, e, now) {
+            const M = MOVE.shiki1, T = now / 1000, c = cos(e.a), s = sin(e.a), far = 16 + (e.d - 16) * ramp(e.t, 0, M.fly), die = ramp(e.t, M.fly, M.fly + .32), grow = .55 + .45 * out(ramp(e.t, 0, .1));
+            if (die >= 1) return;
+            const at = (u, v) => [e.x + c * u - s * v, e.y - HIP + s * u + c * v], w = 50 * grow;
+            const A = curve(at(far - 44, -w), at(far + 36, 0), at(far + 30, w)), B = curve(at(far - 44, w), at(far + 36, 0), at(far + 30, -w)), [hx, hy] = at(far + 12, 0);
+            if (e.t < .06) { g.globalAlpha = .8; E.burst(g, ...at(20, 0), '#1c1002', '#ffdc58', e.cam[0], e.cam[1], 41); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(e.x, hx) - 90, Math.min(e.y, hy) - 100, Math.max(e.x, hx) + 90, Math.max(e.y, hy) + 80, T)) {
+              // the torn air behind it, back to the swords
+              for (let i = 0; i <= 26; i++) { const k = i / 26, [X, Y] = at(14 + (far - 14) * k, 0); E.blob(X, Y, (10 + 40 * k * k) * (1 - die), (10 + 40 * k * k) * (1 - die), .3 + .12 * k - .1 * die, 1.8); }
+              for (const v of [-1, 1]) E.arc(E.bolt(at(Math.max(10, far - 110), v * 10), at(far + 6, v * w * .6), T, v + 5, 10, 1, 5 * (1 - die) + 1), .95 - .3 * die);
+              body(A, 24 * (1 - die * .7), .7 - .25 * die); body(B, 24 * (1 - die * .7), .7 - .25 * die); E.blob(hx, hy, 24 * (1 - die) + 2, 24 * (1 - die) + 2, 1.15 - .5 * die, 1.4 + die); E.paint(g, GOLD);
+            }
+            if (die < .8) { sliver(g, A, 15 * (1 - die)); sliver(g, B, 15 * (1 - die)); }
+            for (let i = 0; i < 50; i++) { const born = rnd(i + 80) * M.fly, age = e.t - born; if (age < 0 || age > .3) continue; const [X, Y] = at(16 + (e.d - 16) * born / M.fly, (rnd(i + 81) - .5) * 90); dot(g, X - c * 30 * age, Y - s * 30 * age - 40 * age, i % 3 ? '#ffdc58' : '#ffffff', rnd(i + 82) < .3 ? 4 : 2); }
+          },
+        },
+        // a thousand cuts: they weave a closed ball round them one after another, then it all bursts
+        shiki2: {
+          dim: (e) => { const end = MOVE.shiki2.gap * MOVE.shiki2.cuts + .16; return .66 * ramp(e.t, 0, .08) * (1 - ramp(e.t, end + .2, end + .55)); },
+          flash: (e) => { const M = MOVE.shiki2, i = floor(e.t / M.gap), d = e.t - i * M.gap; return i < M.cuts ? .07 * (1 - ramp(d, 0, .05)) : 0; },
+          over(g, e, now) {
+            const M = MOVE.shiki2, T = now / 1000, x = e.x, y = e.y - 10, R = M.r, end = M.gap * M.cuts + .16, d = e.t - end, die = ramp(d, .05, .5); if (die >= 1) return;
+            const at = (a, q = 1) => [x + cos(a) * R * q, y + sin(a) * R * RY * q];
+            const cuts = []; for (let i = 0; i < M.cuts * 3; i++) { const born = i * M.gap / 3; if (e.t < born) break; const a = i * 2.399, sweep = 2.2 + rnd(i) * .8, grow = d > 0 ? 1 + .35 * out(die) : 1; cuts.push({ f: curve(at(a, grow), at(a + sweep / 2, (.15 + .9 * rnd(i + 4)) * grow), at(a + sweep, grow)), age: e.t - born, k: out(ramp(e.t - born, 0, .09)) }); }
+            if (d >= 0 && d < .07) { g.globalAlpha = .85; E.burst(g, x, y, '#1c1002', '#ffdc58', e.cam[0], e.cam[1], 57); g.globalAlpha = 1; }
+            const shut = ramp(e.t, 0, M.gap * M.cuts);
+            if (E.field(e.cam, x - R * 2, y - R * 2, x + R * 2, y + R * 2, T)) {
+              if (die < .75) for (let i = 0; i <= 96; i++) { const a = i * TAU / 96 + e.t * 3, grow = d > 0 ? 1 + .85 * out(die) : 1; if (i / 96 > ramp(e.t, 0, .3)) continue; E.blob(...at(a, grow), 13 * (1 - die) + 3, 13 * (1 - die) + 3, .5 + .1 * shut + .3 * die, 1.3); }
+              if (die < .3) for (const u of cuts) body(u.f, 10 * (1 - die), .72 - .2 * ramp(u.age, .2, .6), 24, u.k);
+              if (die < .5) E.blob(x, y, (8 + 22 * shut) * (1 - die) + 2, (6 + 18 * shut) * (1 - die) + 2, .9 + .25 * shut - .5 * die, 1.4);
+              if (d >= 0 && die < .5) { E.blob(x, y, R * 1.3 * out(ramp(d, 0, .12)) * (1 - die) + 2, R * out(ramp(d, 0, .12)) * (1 - die) + 2, 1.2 - .8 * ramp(d, 0, .3), 1.2); for (let j = 0; j < 8; j++) { const a = j * TAU / 8 + .2; E.arc(E.bolt([x, y], at(a, 1.6 * out(ramp(d, 0, .15))), T, j + 8, 9, 9 * (1 - die) + 1, 2), 1); } }
+              E.paint(g, GOLD);
+            }
+            for (const u of cuts) { const w = (u.age < .1 ? 8 : max(2, 5 - u.age * 7)) * (1 - die * 2.5); if (w >= 1) sliver(g, u.f, w, u.age < .1 ? '#ffffff' : u.age < .3 ? HOT : '#ffdc58', u.k); }
+            if (d < 0) return;
+            if (d >= .07 && d < .18) SWORDS.pix.star(g, x, y, 60 * (1 - (d - .07) * 7), '#ffffff', .4, INK);
+            for (let i = 0; i < 110; i++) { const life = .25 + .35 * rnd(i + 90); if (d > life) continue; const a = rnd(i + 91) * TAU, v = 90 + 260 * rnd(i + 92), [X, Y] = [x + cos(a) * (20 + v * d), y + sin(a) * (20 + v * d) * RY + 160 * d * d]; dot(g, X, Y, i % 3 ? '#ffdc58' : '#ffffff', rnd(i + 93) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);

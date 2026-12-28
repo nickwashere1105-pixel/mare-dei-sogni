@@ -247,7 +247,12 @@ window.CHUNK = (() => {
         for (const [dd, reach] of HEAD) p(n + dd, INK, (reach + 1) * up); for (let o = .5; o <= 3; o += .5) { p(n - 4.5, INK, o * up); p(n + 3, INK, o * up); }
         for (const [dd, reach] of HEAD) for (let o = .5; o <= reach; o += .5) p(n + dd, o > reach - 1 ? w.edge : o > reach - 2.5 ? w.blade : w.spine, o * up);
         p(n - 1.5, w.blade, -up); p(n - 1.5, w.spine, -up * 2); p(n - .5, w.spine, -up); p(n - 1, w.guard); break; }
-      case 'daggers': p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
+      // a pair of full swords held like daggers: a curved blade two cells wide with a dark line round it, a broad guard, a wrapped hilt
+      case 'daggers': if (w.long) { const INK = '#14141c', bow = (d) => -up * .9 * Math.sin(Math.PI * Math.min(1, d / (n + 2)));
+          way(1.5, n + 2, INK, 0); for (let d = 1.5; d <= n + 1.5; d += .5) { p(d, INK, bow(d) + up * 2); p(d, INK, bow(d) - up); } p(n + 2.5, INK, 0);
+          for (let d = 1.5; d <= n + 1.5; d += .5) { p(d, d > n + .5 ? w.edge || '#ffffff' : w.blade, bow(d)); if (d < n + .5) p(d, w.spine, bow(d) + up); }
+          way(-2, 0, (d) => (R(d) % 2 ? w.wrap || w.guard : w.hilt)); for (const e of [-1.5, -.5, .5, 1.5]) p(1, w.guard, e); p(-2.5, w.guard); break; }
+        p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
       case 'great': if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
         const pts = []; for (let h = -4; h <= 4; h += .5) for (let e = -7; e <= 7; e += .5) pts.push([h, e]);
