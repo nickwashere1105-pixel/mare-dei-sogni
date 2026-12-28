@@ -2772,6 +2772,103 @@
   // ================= Kogatana, the knife Mihawk wears round their neck =================
   ITEMS.add([sword('kogatana', 'Kogatana', 'cutlass', 138, 1.4, { str: 'E', dex: 'S', tec: 'A' }, 'legendary', 'The little cross-shaped knife Dracule Mihawk wears on a chain. It once stopped three swords at a single point.', 'Little Blade', 'Hawk\'s Point')]);
 
+  {
+    const E = ENERGY, HAWK = E.palette(['#04140e', '#0a3a28', '#14704a', '#2ab070', '#a8f0c8', '#ffffff']), INK = '#0a3a28', HOT = '#ffffff';
+    const MOVE = {
+      // one quick thrust to one exact point
+      koga1: { name: 'Little Blade', tone: [900, 500], m: 2.8, wu: .34, act: .1, rec: .55, stam: 32, stag: 110, knock: 90, cd: 8, far: 66, wide: 20, radius: 36, ahead: 70 },
+      // the whole body behind the little knife: one line that goes through everything in front of it, a long way
+      koga2: { name: "Hawk's Point", tone: [700, 1100], m: 3.8, wu: .85, act: .14, rec: .8, stam: 54, stag: 135, knock: 200, cd: 18, far: 300, wide: 24, run: .16, ahead: 200 },
+    };
+    const RINGS = [[.3, 48], [.56, 37], [.82, 26]];
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const between = (a, b) => (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    function beam(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .35, r * .35, 1.05, .45); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 40 }, (_, i) => f(a + (b - a) * i / 39)), max(2, round(w)), HOT); };
+    const motes = (g, f, d, n, seed) => { for (let i = 0; i < n; i++) { const life = .2 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const [X, Y] = f(rnd(i + seed + 1)), a = TAU * rnd(i + seed + 2), v = 20 + 90 * rnd(i + seed + 3); dot(g, X + cos(a) * v * d, Y + sin(a) * v * d + 60 * d * d, i % 3 ? '#a8f0c8' : '#ffffff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    const aim = (p, W, far, f) => { const a = p.face; f(p.x, p.y, cos(a), sin(a), a, split(W, p.x, p.y, a, far)); };
+    MOVE.koga1.tick = (p, mv, dt, W) => {
+      const M = MOVE.koga1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      aim(p, W, M.far, (x, y, c, s, a, d) => { const X = x + c * d, Y = y + s * d; let n = 0; for (const e of W.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d && off < M.wide + (e.r || 8) && W.clear(x, y, e.x, e.y)) || (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W.clear(X, Y, e.x, e.y))) { W.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W.freeze(.14); W.shake(6); } });
+    };
+    MOVE.koga1.see = (W, q, S) => {
+      const M = MOVE.koga1;
+      if (S.near) { W.tone(1900, .18, 'sine', .14, -900); W.noise(.14, .3, 4200); W.tone(95, .3, 'sine', .22, -30); }
+      return { ...S, k: 'koga1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .75 };
+    };
+    MOVE.koga2.tick = (p, mv, dt, W) => {
+      const M = MOVE.koga2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      aim(p, W, M.far, (x, y, c, s, a, d) => { const struck = new Set(); for (let i = 1; i <= 6; i++) SWORDS.after(M.run * (i - 1) / 6 + .02, (W2) => { if (p.state === 'dead') return; const at = d * i / 6 + 20; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -10 && u < at + (e.r || 8) && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.09); W2.shake(8); } }); });
+    };
+    MOVE.koga2.see = (W, q, S) => {
+      const M = MOVE.koga2;
+      if (S.near) { W.tone(1400, .5, 'sine', .16, 500); W.noise(.6, .36, 3600); W.tone(70, .6, 'sine', .3, -22); W.later(M.run, () => W.shake(8)); }
+      return { ...S, k: 'koga2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.05 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { kogatana: ['koga1', 'koga2'] },
+      casts: {
+        // hardly any wind-up: the elbow drawn in and the point put where they want it
+        koga1: [[0, {}], [.6, { r: [-1, -2], ang: 0, l: [-4, 3], lean: -2, crouch: 3, wide: 9 }], [1, { r: [-3, -2], ang: 0, l: [-5, 3], lean: -3, crouch: 4, wide: 10 }], [1.2, { r: [15, -2], ang: 0, l: [-7, 2], lean: 9, crouch: 6, wide: 14 }], [2.4, { r: [14, -2], ang: 0, l: [-6, 2], lean: 7, crouch: 5, wide: 13 }], [3, {}]],
+        koga2: [[0, {}], [.6, { r: [-8, -3], ang: 0, l: [8, -3], lean: -6, crouch: 9, wide: 15 }], [1, { r: [-11, -3], ang: 0, l: [10, -3], lean: -8, crouch: 11, wide: 16 }], [1.2, { r: [17, -2], ang: 0, l: [-10, 0], lean: 16, crouch: 9, wide: 19 }], [2.6, { r: [16, -2], ang: 0, l: [-9, 0], lean: 13, crouch: 8, wide: 18 }], [3, {}]],
+      },
+      draw: {
+        koga1charge: {
+          dim: (e) => .4 * ramp(e.t, 0, MOVE.koga1.wu),
+          over(g, e) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.koga1.wu), c = cos(q.face), s = sin(q.face);
+            SWORDS.pix.star(g, q.x + c * 8, q.y - HIP - 4 + s * 8, 3 + 10 * u, '#ffffff', .3, INK);
+          },
+        },
+        koga2charge: {
+          dim: (e) => .6 * ramp(e.t, 0, MOVE.koga2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.koga2.wu), x = q.x - cos(q.face) * 8, y = q.y - HIP - 4 - sin(q.face) * 8;
+            if (E.field(e.cam, x - 80, y - 70, x + 80, y + 70, now / 1000)) { for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + e.t, k = (rnd(i + 600) + e.t * 1.8) % 1, r = 56 * (1 - k); beam(between([x + cos(a) * r, y + sin(a) * r], [x + cos(a) * r * .55, y + sin(a) * r * .55]), () => 1 + 3 * k * u, 8); } E.blob(x, y, 4 + 9 * u, 4 + 9 * u, .6 + .5 * u, 1.2); E.paint(g, HAWK); }
+            SWORDS.pix.star(g, x, y, 4 + 14 * u * (.85 + .15 * sin(e.t * 30)), '#ffffff', .3, INK);
+          },
+        },
+        // the needle, and the small cross where the point lands
+        koga1: {
+          dim: (e) => .5 * ramp(e.t, 0, .04) * (1 - ramp(e.t, .45, .75)),
+          over(g, e, now) {
+            const c = cos(e.a), s = sin(e.a), die = ramp(e.t, .26, .66); if (die >= 1) return;
+            const go = out(ramp(e.t, 0, .06)), y = e.y - HIP + 4, a = [e.x + c * 14, y + s * 14], X = e.x + c * e.d, Y = y + s * e.d, H = 34 * out(ramp(e.t, .02, .09)) * (1 - die * .3);
+            const needle = between(a, [X + c * 24, Y + s * 24]), up = between([X + s * H, Y - c * H], [X - s * H, Y + c * H]);
+            if (e.t < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#04140e', '#2ab070', e.cam[0], e.cam[1], 197); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(a[0], X) - 60, min(a[1], Y) - 60, max(a[0], X) + 60, max(a[1], Y) + 60, now / 1000)) {
+              beam(needle, (k) => k > go ? 0 : 1 + 7 * sin(PI * min(1, k * .8)), 50, 1 - die);
+              beam(up, (k) => 1 + 6 * sin(PI * k), 36, 1 - die);
+              E.blob(X, Y, 16 * (1 - ramp(e.t, 0, .25)) + 2, 16 * (1 - ramp(e.t, 0, .25)) + 2, 1.15, .8 * (1 - die));
+              E.paint(g, HAWK);
+            }
+            if (die < .7) { line(g, needle, die * .7, go * .97, 3 * (1 - die)); line(g, up, .04, .96, 3 * (1 - die)); SWORDS.pix.star(g, X, Y, 20 * (1 - die), '#ffffff', .3, INK); }
+            motes(g, needle, e.t - .06, 26, 610); motes(g, up, e.t - .06, 26, 630);
+          },
+        },
+        // one point of light that goes through the whole field, ringing the air where it passes
+        koga2: {
+          dim: (e) => .6 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .7, 1.05)),
+          over(g, e, now) {
+            const M = MOVE.koga2, c = cos(e.a), s = sin(e.a), die = ramp(e.t, .46, 1); if (die >= 1) return;
+            const go = out(ramp(e.t, 0, M.run)), y = e.y - HIP + 4, a = [e.x + c * 14, y + s * 14], b = [e.x + c * (e.d + 30), y + s * (e.d + 30)], spine = between(a, b), [hx, hy] = spine(go), nx = -s, ny = c;
+            const rings = RINGS.filter(([at]) => go >= at).map(([at, r]) => { const age = e.t - M.run * at * .6, R = r * out(ramp(age, 0, .16)) * (1 + .35 * die), [X, Y] = spine(at); return (k) => [X + nx * sin(k * TAU) * R + c * cos(k * TAU) * R * .32, Y + ny * sin(k * TAU) * R + s * cos(k * TAU) * R * .32]; });
+            if (e.t < .08) { g.globalAlpha = .84; E.burst(g, e.x + c * 30, y + s * 30, '#04140e', '#2ab070', e.cam[0], e.cam[1], 199); g.globalAlpha = 1; }
+            if (E.field(e.cam, min(a[0], b[0]) - 90, min(a[1], b[1]) - 90, max(a[0], b[0]) + 90, max(a[1], b[1]) + 90, now / 1000)) {
+              beam(spine, (k) => k > go ? 0 : 2 + 9 * sin(PI * min(1, k * .85 + .05)), 110, 1 - die);
+              for (const f of rings) beam(f, () => 4.5, 60, 1 - die);
+              E.paint(g, HAWK);
+            }
+            line(g, spine, die * .8, go, 6 * (1 - die));
+            if (die < .7) for (const f of rings) line(g, f, 0, 1, 3 * (1 - die));
+            if (die < .8) SWORDS.pix.star(g, hx, hy, 26 * (1 - die), '#ffffff', .3, INK);
+            motes(g, spine, e.t - M.run, 110, 650);
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
