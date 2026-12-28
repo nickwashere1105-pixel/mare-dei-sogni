@@ -34,6 +34,7 @@
     shanks_cape: 'S hp poise', shanks_shirt: 'S roll', shanks_trousers: 'S speed', shanks_sash: 'S sprint',
     luffy_shirt: 'S hp', luffy_shorts: 'S speed', luffy_sash: 'S sprint',
     sengoku_glasses: 'S lock', sengoku_coat: 'S hp def', sengoku_shirt: 'S heal', sengoku_shorts: 'S speed', sengoku_tie: 'S poise',
+    bigmom_hat: 'S poise coin', bigmom_coat: 'S hp def', bigmom_blouse: 'S hp', bigmom_trousers: 'S block', bigmom_sash: 'S heal',
     // ---------- hats and masks ----------
     strawhat: 'S heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
     acehat: 'B hp', sabohat: 'A poise', lawcap: 'A heal', zorobandana: 'A poise', killermask: 'B def', yamatohorns: 'B hp', kidgoggles: 'A block', sleepmask: 'A light',
