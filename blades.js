@@ -908,6 +908,120 @@
     });
   }
 
+  // ================= Nidai Kitetsu, the second cursed Kitetsu (Kozuki Sukiyaki's) =================
+  ITEMS.add([sword('nidaikitetsu', 'Nidai Kitetsu', 'katana', 138, 3.3, { str: 'C', dex: 'A', tec: 'B' }, 'epic', 'A Great Grade cursed sword, pale purple along the edge with a hamon like blue flame. Its owners are said to die badly.', 'Blue Flame', 'Old Curse')]);
+  {
+    const E = ENERGY, FIRE = E.palette(['#12062e', '#2a1a7a', '#2c48d8', '#4a9cff', '#b8e8ff', '#ffffff']), CURSE = E.palette(['#0e0318', '#2c0a4a', '#5a1c92', '#8c3cd0', '#c89cff', '#f4e8ff']), PALE = '#eadcff', DK = '#2a1a7a';
+    const MOVE = {
+      nidai1: { name: 'Blue Flame', tone: [500, 800], m: 2.8, wu: .45, act: .15, rec: .55, stam: 28, stag: 70, knock: 80, cd: 7, reach: 170, pillar: 38, ahead: 110 },
+      nidai2: { name: 'Old Curse', tone: [140, 300], m: 4, wu: .75, act: .2, rec: .75, stam: 44, stag: 140, knock: 240, cd: 14, reach: 140, half: 34, ahead: 80 },
+    };
+    // where the pillar rises: under the nearest enemy he is facing, or at a sword's throw ahead
+    const aim = (W, x, y, a) => {
+      let best = null, near = MOVE.nidai1.reach;
+      for (const n of W.enemies()) { if (n.alive === false) continue; const d = hypot(n.x - x, n.y - y), off = abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))); if (d < near && off < .7 && W.clear(x, y, n.x, n.y)) { near = d; best = n; } }
+      if (best) return [best.x, best.y]; const d = split(W, x, y, a, 110); return [x + cos(a) * d, y + sin(a) * d];
+    };
+    // the straight road the curse strikes down
+    const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+    MOVE.nidai1.tick = (p, mv, dt, W) => {
+      const M = MOVE.nidai1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const [x, y] = aim(W, p.x, p.y, p.face); let n = 0;
+      for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.pillar + (e.r || 8) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, p.face); n++; } if (n) { W.freeze(.13); W.shake(6); }
+    };
+    MOVE.nidai1.see = (W, q, S) => {
+      const [tx, ty] = aim(W, q.x, q.y, S.a);
+      if (S.near) { W.noise(.5, .24, 1600); W.tone(2000, .1, 'triangle', .09, -700); W.tone(180, .6, 'sawtooth', .07, 220); W.tone(80, .4, 'sine', .2, -30); W.shake(5); }
+      return { ...S, k: 'nidai1', x: q.x, y: q.y, tx, ty, dur: 1.1 };
+    };
+    MOVE.nidai2.tick = (p, mv, dt, W) => {
+      const M = MOVE.nidai2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      // it comes down a moment after it is loosed
+      const G = { x: p.x, y: p.y, a: p.face, d: split(W, p.x, p.y, p.face, M.reach) };
+      SWORDS.after(M.act, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (along(G, e, M.half)) { W2.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(.17); W2.shake(10); } });
+    };
+    MOVE.nidai2.see = (W, q, S) => {
+      if (S.near) { W.noise(.7, .3, 1100); W.tone(110, .9, 'sawtooth', .1, -50); W.tone(55, .7, 'sine', .28, -22); W.tone(622, .8, 'triangle', .07, -260); W.shake(8); }
+      const d = split(W, q.x, q.y, S.a, MOVE.nidai2.reach);
+      if (S.near) W.later(MOVE.nidai2.act, () => { W.noise(.4, .26, 3000); W.tone(1200, .2, 'square', .08, -800); });
+      return { ...S, k: 'nidai2', x: q.x, y: q.y, d, dur: 1.25 };
+    };
+    const bits = (g, x, y, i, col, z = rnd(i * 7) < .3 ? 4 : 2) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], i % 3 ? '#ffffff' : col, null);
+    SWORDS.add({
+      moves: MOVE, by: { nidaikitetsu: ['nidai1', 'nidai2'] },
+      casts: {
+        // blade low, then one slanting cut upward
+        nidai1: [[0, {}], [.5, { r: [-2, 8], ang: 135, l: [-3, 6], lean: 3, crouch: 4, wide: 8 }], [1, { r: [-4, 9], ang: 145, l: [-4, 6], lean: 5, crouch: 6, wide: 11 }], [1.2, { r: [13, -4], ang: -48, l: [-8, 4], lean: 9, crouch: 2, wide: 11 }], [2.3, { r: [9, -6], ang: -70, l: [-6, 5], lean: 3, wide: 8 }], [3, {}]],
+        // the blade raised point down before him, then driven into the ground
+        nidai2: [[0, {}], [.5, { r: [6, -6], ang: 92, l: [6, -5], lean: -2, wide: 8 }], [1, { r: [7, -9], ang: 90, l: [7, -8], lean: -4, wide: 9 }], [1.18, { r: [8, 6], ang: 90, l: [8, 5], lean: 8, crouch: 9, wide: 13 }], [2.4, { r: [8, 6], ang: 90, l: [8, 5], lean: 6, crouch: 8, wide: 12 }], [3, {}]],
+      },
+      draw: {
+        nidai1charge: {
+          dim: (e) => .32 * ramp(e.t, 0, MOVE.nidai1.wu),
+          // blue flame wakes along the low blade
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.nidai1.wu), c = cos(q.face), x = q.x - c * 12, y = q.y - HIP + 9;
+            if (E.field(e.cam, x - 50, y - 60, x + 50, y + 26, now / 1000)) { for (let i = 0; i < 12; i++) { const k = (rnd(i + 3) + e.t * 1.7) % 1; E.blob(x - c * 22 * rnd(i + 4) + c * 8, y + 4 - 26 * k, (7 - 4 * k) * u + 1, (10 - 5 * k) * u + 1, .66 - .4 * k, 1.5); } E.paint(g, FIRE); }
+            if (u > .65) SWORDS.pix.star(g, x - c * 8, y + 2, 5 + 8 * ramp(u, .65, 1), '#ffffff', .2, DK);
+          },
+        },
+        // the curse gathers round him
+        nidai2charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.nidai2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.nidai2.wu), c = cos(q.face), x = q.x - c * 14, y = q.y;
+            if (E.field(e.cam, x - 70, y - 140, x + 70, y + 30, now / 1000)) { for (let i = 0; i < 26; i++) { const k = (rnd(i + 9) + e.t * 1.4) % 1; E.blob(x + (rnd(i) - .5) * 40 * (1 - k * .5), y + 3 - 44 * k * u, (10 - 6 * k) * u + 1, (16 - 9 * k) * u + 1, .62 - .34 * k, 1.6); } E.blob(x, y + 2, 20 * u + 2, 9 * u + 2, .5 + .3 * u, 1.4); E.paint(g, CURSE); }
+            if (u > .75) SWORDS.pix.star(g, q.x + c * 8, q.y - HIP - 9, 5 + 10 * ramp(u, .75, 1), '#ffffff', .1, '#5a1c92');
+          },
+        },
+        // one cut, and a pillar of blue fire erupts under the one who is cut
+        nidai1: {
+          dim: (e) => .36 * (1 - ramp(e.t, .6, 1.05)),
+          flash: (e) => .11 * (1 - ramp(e.t, 0, .08)),
+          over(g, e, now) {
+            const T = now / 1000, x = e.tx, y = e.ty, rise = out(ramp(e.t, 0, .18)), die = ramp(e.t, .6, 1.05), line = 1 - ramp(e.t, .08, .3);
+            if (line > 0) { g.globalAlpha = line; stroke(g, [[e.x + cos(e.a) * 12, e.y - HIP], [x, y - HIP]], 2, PALE); g.globalAlpha = 1; }
+            if (die < 1) {
+              const H = 104 * rise;
+              if (E.field(e.cam, x - 70, y - 150, x + 70, y + 30, T)) {
+                for (let i = 0; i <= 30; i++) { const k = i / 30, h = H * k + 40 * die * k, r = (4 + 19 * (1 - k) + 4 * rnd(i + floor(T * 12))) * (1 - die * .75); E.blob(x + sin(k * 10 - e.t * 14) * 6 * k, y + 2 - h, r, r * 1.3, .52 + .4 * (1 - k) - .3 * die, 1.7 + die); }
+                E.blob(x, y + 2, 36 * rise * (1 - die) + 2, 13 * rise * (1 - die) + 2, .82, 1.1); E.paint(g, FIRE);
+              }
+              const w = 8 * (1 - ramp(e.t, .2, .55)); if (w >= 1) blade(g, x - 38, y + 6, x + 36, y - 42, w, PALE, DK, '#ffffff');
+            }
+            if (e.t < .12) SWORDS.pix.star(g, x, y - HIP, 26 * (1 - e.t * 7), '#ffffff', .2, '#4a9cff');
+            for (let i = 0; i < 38; i++) { const age = e.t - .3 * rnd(i + 5); if (age < 0 || age > .4 + .45 * rnd(i + 6)) continue; bits(g, x + (rnd(i + 7) - .5) * (30 + 50 * age), y - 8 - 40 * rnd(i + 8) - 110 * age, i, '#4a9cff'); }
+          },
+        },
+        // the curse goes straight down the line of the cut, one body of dark fire from his blade to where it lands
+        nidai2: {
+          dim: (e) => .48 * (1 - ramp(e.t, .7, 1.2)),
+          flash: (e) => { const d = e.t - MOVE.nidai2.act; return d >= 0 ? .13 * (1 - ramp(d, 0, .1)) : 0; },
+          over(g, e, now) {
+            const M = MOVE.nidai2, T = now / 1000, c = cos(e.a), s = sin(e.a), reachOut = out(ramp(e.t, 0, M.act)), die = ramp(e.t, .65, 1.2), d = max(30, e.d - 14);
+            // `u` ahead of him, at the height of the blade, `side` across the line
+            const at = (u, side = 0) => [e.x + c * u - s * side, e.y - HIP + s * u + c * side];
+            const tip = at(d);
+            if (die < 1) {
+              if (E.field(e.cam, e.x - d - 70, e.y - d - 90, e.x + d + 70, e.y + d + 60, T)) {
+                const N = round(40 * reachOut);
+                for (let i = 0; i <= N; i++) { const k = i / 40, [px, py] = at(6 + (d - 6) * k, sin(k * 11 - e.t * 14) * 4 * sin(PI * k)); const r = (8 + 9 * k + 3 * sin(PI * k)) * (1 - die * .7); E.blob(px, py, r * 1.15, r, .56 + .3 * k - .2 * die, 1.6 + die);
+                  // flames licking off it, as they did off the arch
+                  if (i % 3 === 1) { const h = (12 + 14 * rnd(i + floor(T * 12))) * (1 - die * .5); E.blob(px - c * 5, py - h * .55, r * .45, h * .6, .54 - .3 * die, 1.5); } }
+                if (reachOut >= 1) { E.blob(...tip, 24 * (1 - die * .7), 21 * (1 - die * .7), .95 - .3 * die, 1.6 + die); E.blob(...tip, 10 * (1 - die) + 2, 10 * (1 - die) + 2, 1.2, 1); }
+                E.paint(g, CURSE);
+              }
+              const w = 7 * (1 - ramp(e.t, .35, .7)); if (w >= 1 && reachOut > .5) blade(g, ...at(8), ...at(14 + (d + 2) * reachOut), w, PALE, '#2c0a4a', '#ffffff');
+            }
+            const hit = e.t - M.act;
+            if (hit >= 0 && hit < .12) SWORDS.pix.star(g, ...tip, 34 * (1 - hit * 6), '#ffffff', .2, '#8c3cd0');
+            for (let i = 0; i < 56; i++) { const age = e.t - M.act * rnd(i + 11); if (age < 0 || age > .45 + .45 * rnd(i + 12)) continue; const [px, py] = at((d + 14) * rnd(i + 13), (rnd(i + 14) - .5) * 40); bits(g, px, py - 50 * age, i, '#c89cff'); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
