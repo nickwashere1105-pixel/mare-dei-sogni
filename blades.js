@@ -305,6 +305,26 @@
     }
     g.restore();
   }
+  const E = ENERGY;
+  // Haki: a black heart in a crimson body with a ragged dark fringe · the same, white-hot, for edges and lightning
+  const VOID = E.palette(['#3a0410', '#8a0a1e', '#e8142e', '#5a0416', '#1c0208', '#0c0206']);
+  const HOT = E.palette(['#0c0206', '#5a0416', '#c40f26', '#ff4a48', '#ffc0b0', '#fff8f4']);
+  // lightning as black as the Haki: a thick body in VOID, then a thin crimson vein through the middle of it
+  function lightning(g, cam, T, paths, heat = 1) {
+    if (!paths.length) return; const all = paths.flat(), x0 = min(...all.map((q) => q[0])) - 24, y0 = min(...all.map((q) => q[1])) - 24, x1 = max(...all.map((q) => q[0])) + 24, y1 = max(...all.map((q) => q[1])) + 24;
+    if (!E.field(cam, x0, y0, x1, y1, T)) return; for (const p of paths) E.arc(p, heat); E.paint(g, VOID);
+    // the black of it, tapering along the way, and in every other one a hair of crimson light
+    paths.forEach((p, n) => { for (let i = 0; i + 1 < p.length; i++) stroke(g, [p[i], p[i + 1]], max(2, p[i][2] * 1.5), H.ink); if (n % 2 === 0) stroke(g, p.slice(1, -1), 1, H.hot); });
+  }
+  // the shape of the flying cut: a great bow, thick in the middle, fine at its two points. u = forward, v = across
+  function cres(at, R, thick, T, heat, die) {
+    for (let i = 0; i <= 34; i++) {
+      const q = i / 34 * 2 - 1, k = 1 - q * q, u = k * R * .36, v = q * R, r = 2.5 + thick * k ** .8, [x, y] = at(u - r * .4, v);
+      E.blob(x, y, r, r, heat, .9 + 2 * die);
+      // tongues torn backwards off it
+      if (i % 3 === 1) { const len = (16 + 30 * rnd(i + floor(T * 14))) * (.4 + k) * (1 - die); for (let j = 1; j <= 4; j++) { const a = j / 4, [bx, by] = at(u - r * .7 - len * a, v * (1 + .12 * a)); E.blob(bx, by, r * (.85 - .55 * a) + 2, r * (.7 - .45 * a) + 2, heat * (.66 - .2 * a), 1); } }
+    }
+  }
   // a split in the floor from a to b, crooked
   const crack = (g, a, b, w, seed, col = H.ink) => { const z = zig(a, b, w, seed, 4); for (let i = 0; i < 4; i++) stroke(g, [z.P[i], z.P[i + 1]], w * (1 - i / 5), col); };
   // a bit of the floor: a small square stone
@@ -332,14 +352,19 @@
           if (u < .12) return;
           // the dark-red air round the blade: it shivers
           warp(g, Array.from({ length: 5 }, (_, i) => [min(h[0], tip[0]) - 6, h[1] - 10 + i * 5, abs(tip[0] - h[0]) + 12, 3, (i + f) % 2 ? 2 : -2]));
-          const at = (t) => [arm[0] + (h[0] - arm[0]) * t * 2, arm[1] + (h[1] - arm[1]) * t * 2], was = g.globalAlpha, w = 9 * u;
-          g.globalAlpha = was * .55; poly(g, [...edge(arm, [h[0], h[1] - w * 2], tip, 8, 4 * u, f), ...edge(tip, [h[0], h[1] + w * 2], arm, 8, 4 * u, f + 30).slice(1, -1)], H.deep, H.ink); g.globalAlpha = was;
-          // strands of black lightning, quicker and quicker
-          const n = floor(1 + 4 * u * u), live = rnd(floor(now / (160 - 120 * u)) + 5) < .35 + .65 * u;
-          if (live) body(g, [], Array.from({ length: n }, (_, i) => { const k = rnd(i + f) , from = k < .3 ? at(k) : [h[0] + (tip[0] - h[0]) * k, h[1] + (tip[1] - h[1]) * k], a = rnd(i * 7 + f * 3) * TAU, r = (8 + 22 * rnd(i + f)) * u; return fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], 4, i * 13 + f); }).flat());
+          const at = (t) => (t < .35 ? [arm[0] + (h[0] - arm[0]) * t / .35, arm[1] + (h[1] - arm[1]) * t / .35] : [h[0] + (tip[0] - h[0]) * (t - .35) / .65, h[1] + (tip[1] - h[1]) * (t - .35) / .65]), T = now / 1000;
+          // one body of Haki round the arm and the blade, boiling, thicker and thicker
+          if (E.field(e.cam, q.x - 90, q.y - 100, q.x + 90, q.y + 30, T)) {
+            for (let i = 0; i <= 12; i++) { const t = i / 12, [x, y] = at(t), r = (4 + 9 * sin(PI * (.1 + .85 * t))) * u; E.blob(x, y - 2, r * 1.3, r * 1.2, .5 * u + .12, 1.5); E.blob(x, y - 1, r * .7, r * .7, .84, 1); }
+            for (let i = 0; i < 9; i++) { const k = (rnd(i + 60) + e.t * 1.7) % 1, [x, y] = at(.2 + .8 * rnd(i + 61)); E.blob(x + (rnd(i + 62) - .5) * 14, y - 30 * k * u, 5 * (1 - k) + 2, 8 * (1 - k) + 2, (.66 - .4 * k) * u, 1.4); }
+            E.paint(g, VOID);
+          }
+          // lightning crawling in from the air and out of the blade, quicker and quicker
+          const paths = [];
+          for (let i = 0; i < floor(1 + 4 * u * u); i++) { const t = floor(now / (150 - 100 * u) + i * .4); if (rnd(t + i * 9) > .4 + .6 * u) continue; const from = at(rnd(i + t)), a = rnd(i * 7 + t * 3) * TAU, r = (18 + 44 * rnd(i + t)) * u; paths.push(E.bolt(from, [from[0] + cos(a) * r, from[1] + sin(a) * r * .8], T, i * .37, 7, 1 + 2.4 * u, .6)); }
+          lightning(g, e.cam, T, paths);
           blade(g, h[0], h[1], tip[0], tip[1], 3, H.red, H.ink, f % 5 === 0 ? H.white : H.hot);
-          if (u > .4 && floor(now / 190) % 3 === 0) SWORDS.pix.star(g, tip[0], tip[1], 5 + 5 * u, H.white, .3, H.red);
-          for (let i = 0; i < 10; i++) { const k = (rnd(i + 60) + e.t * 1.5) % 1; if (rnd(i + 63) > u) continue; ember(g, h[0] + (tip[0] - h[0]) * rnd(i + 61) + (rnd(i + 62) - .5) * 18, h[1] - 22 * k, 4, k * .9 + .1); }
+          if (u > .4 && floor(now / 190) % 3 === 0) SWORDS.pix.star(g, tip[0], tip[1], 6 + 7 * u, H.white, .3, H.red);
         },
       },
       // Divine Departure: a great flat crescent, black at its heart, crimson round it, a hair of white on the edge
@@ -360,30 +385,46 @@
           const M = GRY.gry1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, run = min(e.d, M.speed * e.t), x = e.x + c * run, hy = y + s * run, die = ramp(e.t, e.far, e.far + .2), f = floor(now / 60);
           // dust drawn in to its road, then thrown off it
           for (let i = 0; i < 24; i++) { const u = e.d * rnd(i + 300), age = e.t - u / M.speed; if (age < -.12) continue; const side = i % 2 ? 1 : -1, k = max(0, age) / (.4 + .5 * rnd(i + 301)); if (k >= 1) continue; const v = side * (age < 0 ? 20 + 300 * -age : 20 + 90 * rnd(i + 302) * out(k)), lift = age < 0 ? 0 : 30 * sin(PI * k); grit(g, e.x + c * u - s * v, e.y + s * u + c * v * .6 - lift, 6 * (1 - k) + 1); }
+          const T = now / 1000;
           if (die < 1) {
-            const R = (52 + 58 * out(ramp(e.t, 0, .1))) * (1 + die * .2), thin = 1 - die, at = (u, v) => [x + c * u - s * v, hy + s * u + c * v];
-            const front = (v) => (1 - (v / R) ** 2) * R * .34, span = Array.from({ length: 25 }, (_, i) => (i / 12 - 1) * R);
-            const lens = (wide, back) => [...span.map((v) => at(front(v) - back * (1 - (v / R) ** 2), v)), ...span.slice().reverse().map((v) => at(front(v) - (back + wide) * (1 - (v / R) ** 2), v))];
+            const R = (54 + 62 * out(ramp(e.t, 0, .1))) * (1 + die * .25), thin = 1 - die, at = (u, v) => [x + c * u - s * v, hy + s * u + c * v];
+            const front = (v) => (1 - (v / R) ** 2) * R * .36;
             // the air squeezed behind it
-            if (abs(c) > .5) warp(g, Array.from({ length: 12 }, (_, i) => { const v = (i / 11 - .5) * R * 1.8, [px, py] = at(front(v) - 46, v); return [px - 16, py, 32, 4, (i + f) % 2 ? 4 : -4]; }));
-            const bolts = [];
-            for (let i = 0; i < 6; i++) { const v = (i / 5 - .5) * 1.84 * R, side = v < 0 ? -1 : 1; bolts.push(...fork(at(front(v) - 14 * thin, v), at(front(v) - (26 + 42 * rnd(i * 5 + f)) * thin, v + side * (8 + 26 * rnd(i + f * 3))), (i % 5 ? 5 : 7) * thin, i * 31 + f * 11)); }
-            const was = g.globalAlpha; g.globalAlpha = was * (1 - die * die);
-            body(g, [{ red: lens(34 * thin, 0), ink: lens(19 * thin, 5 * thin) }], bolts);
-            stroke(g, span.slice(1, 24).map((v) => at(front(v) - 1, v)), 3, H.white);
-            g.globalAlpha = was;
+            if (abs(c) > .5) warp(g, Array.from({ length: 12 }, (_, i) => { const v = (i / 11 - .5) * R * 1.8, [px, py] = at(front(v) - 70, v); return [px - 16, py, 32, 4, (i + f) % 2 ? 4 : -4]; }));
+            // its wake: the road it came along still boiling, coming apart
+            const tail = min(run, 190);
+            if (tail > 20 && E.field(e.cam, min(x, x - c * tail) - 130, min(hy, hy - s * tail) - 130, max(x, x - c * tail) + 130, max(hy, hy - s * tail) + 130, T)) {
+              for (let i = 0; i < 26; i++) { const k = (i + .5) / 26, u = -tail * k - 8, v = (rnd(i * 3 + 1) - .5) * R * .9 * (1 - k * .6), [px, py] = at(u, v); E.blob(px, py, 40 * (1 - k) + 8, 13 * (1 - k) + 4, (.6 - .4 * k) * thin, .9 + k); }
+              E.paint(g, VOID);
+            }
+            // the crescent itself: black at the heart, crimson round it, its edge torn
+            if (E.field(e.cam, x - R - 90, hy - R - 90, x + R + 90, hy + R + 90, T)) { cres(at, R, 21 * thin, T, 1.05 * thin + .1, die); E.paint(g, VOID); }
+            const moon = (o) => Array.from({ length: 21 }, (_, i) => { const q = i / 10 - 1, k = 1 - q * q, [px, py] = at(k * R * .36 - o * k, q * R * .93); return [px, py]; });
+            if (thin > .25) poly(g, [...moon(3), ...moon(3 + 27 * thin).reverse()], H.ink, H.deep);
+            // the cutting edge: thin and white-hot
+            const edgeP = Array.from({ length: 21 }, (_, i) => { const q = i / 10 - 1, k = 1 - q * q, [px, py] = at(k * R * .36 + 1, q * R); return [px, py, (.8 + 3.4 * k) * thin]; });
+            if (thin > .25 && E.field(e.cam, x - R - 20, hy - R - 20, x + R + 60, hy + R + 20, T)) { E.arc(edgeP, thin); E.paint(g, HOT); }
+            // lightning branching off its back and off its two points
+            const paths = [];
+            for (let i = 0; i < 7; i++) { const q = i / 3 - 1, v = q * R * .94, side = v < 0 ? -1 : 1, from = at(front(v) - 16, v), far = (34 + 52 * rnd(i * 5 + f)) * thin; paths.push(E.bolt(from, at(front(v) - 16 - far, v + side * (10 + 30 * rnd(i + f * 3)) * abs(q)), T, i * .29, 9, 3.2 * thin, .5)); }
+            lightning(g, e.cam, T, paths, thin);
           }
-          // where it strikes: a white point, then black and red bursting out of it, and a ring
-          for (const o of e.on) {
-            const d = e.t - o.at; if (d < 0 || d > .6) continue; const ox = o.x, oy = o.y - HIP, k = out(ramp(d, 0, .14)), die2 = ramp(d, .14, .5);
-            if (d < .06) SWORDS.pix.star(g, ox, oy, 26, H.white, .2, H.red);
-            if (die2 < 1) body(g, [{ red: Array.from({ length: 16 }, (_, i) => { const a = i * TAU / 16, r = (i % 2 ? 7 : 20 + 8 * rnd(i + f)) * k * (1 - die2); return [ox + cos(a) * r, oy + sin(a) * r]; }), ink: Array.from({ length: 10 }, (_, i) => [ox + cos(i * TAU / 10) * 8 * (1 - die2), oy + sin(i * TAU / 10) * 8 * (1 - die2)]) }],
-              Array.from({ length: 6 }, (_, i) => { const a = i * TAU / 6 + rnd(i + f) * .5, r = (30 + 34 * rnd(i * 3 + 1)) * k; return fork([ox, oy], [ox + cos(a) * r, oy + sin(a) * r * .75], 6 * (1 - die2), i * 17 + f); }).flat());
-            const rr = 10 + 44 * out(ramp(d, 0, .35)), rw = 3 * (1 - ramp(d, .1, .4)); if (rw > 1) for (const half of [0, PI]) stroke(g, SWORDS.pix.arc(ox, o.y, rr, rr * .5, 0, half, half + PI), rw, H.red);
-            for (let i = 0; i < 7; i++) { const a = i * TAU / 7, t = d, v = 50 + 90 * rnd(i + 620); grit(g, ox + cos(a) * v * t, o.y + sin(a) * v * .5 * t - 130 * t * rnd(i + 621) + 260 * t * t, 5 * (1 - ramp(d, .35, .6))); }
-          }
+          // where it strikes: the page of the blow, then the Haki bursting out of the point
+          e.on.forEach((o, n) => {
+            const d = e.t - o.at; if (d < 0 || d > .75) return; const ox = o.x, oy = o.y - HIP, k = 1 - ramp(d, .16, .7), grow = out(ramp(d, 0, .12)), torn = 1.1 + 2.2 * (1 - k);
+            if (k > .15 && E.field(e.cam, ox - 110, oy - 100, ox + 110, oy + 90, T)) {
+              const r = 46 * grow; E.blob(ox, oy, r * k + 4, r * .82 * k + 4, .5 * k + .1, torn); E.blob(ox, oy - 3, r * .66 * k, r * .54 * k, .9 * k + .1, torn + .3); E.blob(ox, oy - 2, r * .38 * k, r * .34 * k, 1.3 * k, .8); E.paint(g, VOID);
+              if (d < .2 && E.field(e.cam, ox - 80, oy - 80, ox + 80, oy + 80, T)) { E.blob(ox, oy, 26 * (1 - d * 4), 22 * (1 - d * 4), 1.15, 1.2); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + rnd(i + n), far = (44 + 30 * rnd(i + n * 3)) * grow; E.arc(E.bolt([ox, oy], [ox + cos(a) * far, oy + sin(a) * far * .7], T, i * .41, 9, 4 * (1 - d * 4), .8), 1); } E.paint(g, HOT); }
+              lightning(g, e.cam, T, Array.from({ length: 6 }, (_, i) => { const a = i * TAU / 6 + .5 + rnd(i + f) * .3, far = (50 + 46 * rnd(i * 3 + n)) * grow; return E.bolt([ox, oy], [ox + cos(a) * far, oy + sin(a) * far * .72], T, i * .53, 10, 4 * k, .5); }), k);
+            }
+            const rr = 16 + 70 * out(ramp(d, 0, .35)), rw = 1 - ramp(d, .12, .42);
+            if (rw > .1 && E.field(e.cam, ox - rr - 16, o.y - rr * .5 - 16, ox + rr + 16, o.y + rr * .5 + 16, T)) { for (let i = 0; i < 46; i++) { const a = i * TAU / 46; E.blob(ox + cos(a) * rr, o.y + sin(a) * rr * .5, 6 * rw + 2, 4 * rw + 2, .5 * rw + .2, 1); } E.paint(g, VOID); }
+            for (let i = 0; i < 9; i++) { const a = i * TAU / 9, t = d, v = 60 + 100 * rnd(i + 620); grit(g, ox + cos(a) * v * t, o.y + sin(a) * v * .5 * t - 150 * t * rnd(i + 621) + 280 * t * t, 6 * (1 - ramp(d, .4, .7))); }
+          });
           // the last of the lightning, left hanging along the road
-          const q2 = e.t - e.far; if (q2 > 0 && q2 < .55) for (let i = 0; i < 5; i++) { if (rnd(i + floor(now / 70)) < q2 * 1.6) continue; const u = e.d * (.2 + .18 * i), px = e.x + c * u, py = y + s * u + (rnd(i + 70) - .5) * 40; body(g, [], fork([px, py], [px + c * 26, py + (rnd(i + 71) - .5) * 30], 4, i * 41 + floor(now / 70))); }
+          const q2 = e.t - e.far; if (q2 > 0 && q2 < .55) lightning(g, e.cam, T, [0, 1, 2, 3, 4].filter((i) => rnd(i + floor(now / 70)) > q2 * 1.6).map((i) => { const u = e.d * (.2 + .18 * i), px = e.x + c * u, py = y + s * u + (rnd(i + 70) - .5) * 44; return E.bolt([px, py], [px + c * 34, py + (rnd(i + 71) - .5) * 40], T, i * .3, 8, 2.6 * (1 - q2), .4); }), 1 - q2);
+          // the instant the first one is struck: black page, white page
+          const hit = e.on.length ? min(...e.on.map((o) => o.at)) : -1, pg = e.t - hit; if (hit >= 0 && pg >= 0 && pg < .09) { const o = e.on.find((v) => v.at === hit); if (pg < .045) E.burst(g, o.x, o.y - HIP, '#1a0208', '#e8142e', e.cam[0], e.cam[1], 7); else E.burst(g, o.x, o.y - HIP, '#fff4ee', '#0c0206', e.cam[0], e.cam[1], 19); }
         },
       },
       // utter stillness: the colour drains, grit floats up, and slowly the Haki gathers round him
@@ -400,15 +441,20 @@
           // grit and embers rising by themselves
           for (let i = 0; i < 12; i++) { const k = (rnd(i + 30) + e.t * .45) % 1; if (rnd(i + 31) > u * 1.4) continue; const x = q.x + (rnd(i + 32) - .5) * 130; if (i % 3) grit(g, x, q.y + (rnd(i + 33) - .5) * 44 - 60 * k, 4 * (1 - k) + 1); else ember(g, x, q.y - 70 * k, 4, k); }
           const v = ramp(e.t, .6, GRY.gry2.wu); if (v <= 0) return;
-          // one dark crimson mantle round him, slow and heavy, open in the middle so that he stays clear to see
-          const m = ramp(e.t, .45, GRY.gry2.wu), shell = (rx, up, down, jag) => Array.from({ length: 33 }, (_, i) => { const a = i * TAU / 32, sn = sin(a), w = 1 + jag * (.09 * sin(i * 2.3 + now / 260) + (i % 2 ? .05 : -.05)); return [q.x + cos(a) * rx * w, q.y - 16 + sn * (sn > 0 ? down : up) * w]; });
-          const was = g.globalAlpha; g.globalAlpha = was * .6 * m; poly(g, [...shell(22 + 14 * m, 36 + 22 * m, 22, 1), ...shell(14, 24, 16, 0).reverse()], H.deep, null); g.globalAlpha = was * m; stroke(g, shell(22 + 14 * m, 36 + 22 * m, 22, 1), 2, H.red); g.globalAlpha = was;
-          warp(g, Array.from({ length: 10 }, (_, i) => [q.x - 36 + (i % 2) * 44, q.y - 56 + i * 6, 28, 4, (i + f) % 2 ? 2 : -2]).filter((r) => (r[0] < q.x - 20 || r[0] >= q.x + 8)));
-          // thin black lightning from the mantle outwards, and from the blade to the floor
-          const bolts = [];
-          for (let i = 0; i < 1 + floor(5 * v); i++) { const t = floor(now / (70 + 40 * rnd(i))); if (rnd(i + t * 3) > .35 + .6 * v) continue; const a = rnd(i * 7 + t) * TAU, from = [q.x + cos(a) * 20, q.y - 16 + sin(a) * 26], r = (14 + 36 * rnd(i + t)) * v; bolts.push(...fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], i % 2 ? 4 : 6, i * 13 + t)); }
-          if (rnd(floor(now / 120) + 9) < .5) bolts.push(...fork([q.x + cos(q.face) * 9, q.y - HIP - 14], [q.x + cos(q.face) * 24 + (rnd(f) - .5) * 30, q.y + 4], 5, f * 7));
-          if (bolts.length) body(g, [], bolts);
+          // the Haki stands round him: tongues of black and crimson, slow and heavy, open in the middle so that he stays clear to see
+          const m = ramp(e.t, .45, GRY.gry2.wu), T = now / 1000, cy = q.y - 18;
+          if (E.field(e.cam, q.x - 120, q.y - 140, q.x + 120, q.y + 40, T * .45)) {
+            for (let i = 0; i < 30; i++) { const a = i * TAU / 30, sn = sin(a), rx = 17 + 17 * m, ry = sn > 0 ? 18 : 30 + 20 * m, x = q.x + cos(a) * rx, y = cy + sn * ry, r = 4 + 7 * m; E.blob(x, y, r, r * 1.2, .34 + .34 * m, 1.3); if (i % 3 === 0 && sn < .5) E.blob(x, y - 4, r * .7, r * 1.3, 1.2 * m, 1); if (sn < .3) { const k = (rnd(i) + e.t * .55) % 1; E.blob(x + cos(a) * 12 * k, y - 44 * k * m, r * (1 - k) + 2, r * 1.7 * (1 - k) + 2, (.66 - .44 * k) * m, 1.5); } }
+            E.paint(g, VOID);
+          }
+          // black lightning thrown out of it, and from the blade down into the floor
+          const paths = [];
+          for (let i = 0; i < 1 + floor(6 * v); i++) { const t = floor(now / (90 + 60 * rnd(i)) + i * .3); if (rnd(i + t * 3) > .35 + .6 * v) continue; const a = rnd(i * 7 + t) * TAU, from = [q.x + cos(a) * (18 + 14 * m), cy + sin(a) * 30], r = (26 + 66 * rnd(i + t)) * v; paths.push(E.bolt(from, [from[0] + cos(a) * r, from[1] + sin(a) * r * .7], T, i * .41, 9, 1 + 2.6 * v, .5)); }
+          if (rnd(floor(now / 130) + 9) < .6) paths.push(E.bolt([q.x + cos(q.face) * 9, q.y - HIP - 16], [q.x + cos(q.face) * 34 + (rnd(f) - .5) * 40, q.y + 6], T, .7, 8, 3.4 * v, 1));
+          lightning(g, e.cam, T, paths);
+          // the last breath before it goes: everything drawn into him
+          const last = ramp(e.t, GRY.gry2.wu - .34, GRY.gry2.wu);
+          if (last > 0) lightning(g, e.cam, T, Array.from({ length: 8 }, (_, i) => { const a = i * TAU / 8 + T * 1.9, d = 170 * (1 - last) + 24; return E.bolt([q.x + cos(a) * d, cy + sin(a) * d * .6], [q.x + cos(a) * 14, cy + sin(a) * 12], T, i * .37, 11, .6, 1.6 + 3 * last); }));
         },
       },
       // the release: one circle from where he stands, outwards in every direction
@@ -433,22 +479,33 @@
           }
           // dust thrown out ahead of the wave, settling behind it
           for (let i = 0; i < 40; i++) { const a = rnd(i + 500) * TAU, r0 = 14 + 170 * rnd(i + 501), age = e.t - r0 / M.speed; if (age < 0) continue; const k = age / (.5 + .9 * rnd(i + 502)); if (k >= 1) continue; const r = r0 + (40 + 70 * rnd(i + 503)) * out(k); grit(g, x + cos(a) * r, y + sin(a) * r * .5 - (14 + 26 * rnd(i + 504)) * sin(PI * min(1, k * 1.3)), 6 * (1 - k) + 1, i % 4 ? '#8a7a68' : '#b8a890'); }
+          const T = now / 1000, ringP = (r, a) => [x + cos(a) * r, y + sin(a) * r * .5];
+          // where he stands: the Haki goes up in one great burst and comes apart
+          const k0 = 1 - ramp(e.t, .16, .75);
+          if (k0 > .15 && E.field(e.cam, x - 150, y - 170, x + 150, y + 90, T)) {
+            const grow = out(ramp(e.t, 0, .14)), torn = 1.1 + 2.2 * (1 - k0); E.blob(x, y - 18, 84 * grow * k0, 70 * grow * k0, .56 * k0 + .08, torn); E.blob(x, y - 24, 52 * grow * k0, 46 * grow * k0, .92 * k0 + .08, torn + .3); E.blob(x, y - 22, 30 * grow * k0, 30 * grow * k0, 1.3 * k0, .9); E.paint(g, VOID);
+            if (e.t < .24 && E.field(e.cam, x - 90, y - 110, x + 90, y + 50, T)) { E.blob(x, y - 20, 40 * (1 - e.t * 4), 36 * (1 - e.t * 4), 1.15, 1.2); E.paint(g, HOT); }
+          }
           if (die < 1) {
             // the air bent just behind the edge
-            warp(g, Array.from({ length: 18 }, (_, i) => { const a = i * TAU / 18 + .1, r = rr - 16; return [x + cos(a) * r - 10, y + sin(a) * r * .5 - 4, 20, 8, i % 2 ? 4 : -4]; }));
-            const ringP = (r, a) => [x + cos(a) * r, y + sin(a) * r * .5], was = g.globalAlpha; g.globalAlpha = was * (1 - die);
-            const thick = 6 * (1 - die) + 2;
-            for (const half of [0, PI]) { const A = Array.from({ length: 25 }, (_, i) => ringP(rr, half + PI * i / 24)); stroke(g, A, thick + 4, H.ink); stroke(g, A, thick, H.red); }
-            // black lightning running along the circle
-            const bolts = [], n = 16, spin = e.t * 2.4;
-            for (let i = 0; i < n; i++) { if (rnd(i + f) < .34 + die * .5) continue; const a = i * TAU / n + spin, a2 = a + TAU / n * 1.1; bolts.push(zig(ringP(rr, a), ringP(rr, a2), 6, i * 19 + f, 4), ...fork(ringP(rr, a), ringP(rr + (rnd(i + f) - .25) * 44, a + .1), 4, i * 23 + f)); }
-            if (bolts.length) body(g, [], bolts);
-            g.globalAlpha = was;
+            warp(g, Array.from({ length: 18 }, (_, i) => { const a = i * TAU / 18 + .1, r = rr - 34; return [x + cos(a) * r - 10, y + sin(a) * r * .5 - 4, 20, 8, i % 2 ? 4 : -4]; }));
+            // the wave: one wall of Haki standing on the floor, torn along its crest, running out every way
+            const n = floor(min(110, 24 + rr * .42)), thin = 1 - die;
+            if (E.field(e.cam, x - rr - 40, y - rr * .5 - 90, x + rr + 40, y + rr * .5 + 30, T)) {
+              for (let i = 0; i < n; i++) { const a = i * TAU / n, [px, py] = ringP(rr, a), tall = (10 + 30 * rnd(i + floor(T * 16) % 5 * 7)) * thin * (1 - .5 * min(1, e.t / end)); E.blob(px, py - tall * .5, 8 + rr * .012, tall * .8 + 4, .62 * thin + .1, 1.6 + die); E.blob(px, py, 12 + rr * .016, 7, 1.0 * thin + .05, .9 + die * 2); const [ix, iy] = ringP(rr - 18, a); E.blob(ix, iy, 11, 5, .34 * thin, 1.5); }
+              E.paint(g, VOID);
+            }
+            for (const half of [0, PI]) { const A = Array.from({ length: 33 }, (_, i) => ringP(rr + (i % 2 ? 3 : -3) * rnd(i + floor(T * 14)), half + PI * i / 32)); stroke(g, A, 3 + 5 * thin, H.ink); stroke(g, A.map(([ax, ay]) => [ax, ay + 3]), 1, H.hot); }
+            // black lightning running round the circle, and branching out ahead of it
+            const paths = [], spin = e.t * 2.4;
+            for (let i = 0; i < 11; i++) { if (rnd(i + floor(now / 90)) < .24 + die * .6) continue; const a = i * TAU / 11 + spin, p0 = ringP(rr, a), p1 = ringP(rr + 4, a + .3); paths.push(E.bolt(p0, p1, T, i * .29, 10, 2.6 * thin, 1)); paths.push(E.bolt(p1, ringP(rr + 24 + 34 * rnd(i + f), a + .42), T, i * .53, 7, 2 * thin, .4)); }
+            lightning(g, e.cam, T, paths, thin);
           }
           // the circle breaks into embers that drift up and go out
           const d2 = e.t - end; if (d2 > 0) for (let i = 0; i < 60; i++) { const a = i * TAU / 60 + rnd(i) * .1, k = d2 / (.4 + .9 * rnd(i + 611)), r = M.radius + 16 + 34 * out(min(1, d2)) * rnd(i + 612); ember(g, x + cos(a) * r, y + sin(a) * r * .5 - 30 * k * rnd(i + 613), i % 3 ? 4 : 6, k); }
+          if (e.t < .09) { if (e.t < .045) E.burst(g, x, y - HIP, '#1a0208', '#e8142e', e.cam[0], e.cam[1], 7); else E.burst(g, x, y - HIP, '#fff4ee', '#0c0206', e.cam[0], e.cam[1], 19); }
           // a few last strands on him, fewer and fewer
-          if (e.t < 1.1 && rnd(floor(now / 80)) > ramp(e.t, .1, 1.1)) body(g, [], fork([x, y - HIP - 8], [x + (rnd(f) - .5) * 90, y - HIP - 8 + (rnd(f + 1) - .6) * 60], 5, f * 11));
+          if (e.t < 1.1 && rnd(floor(now / 80)) > ramp(e.t, .1, 1.1)) lightning(g, e.cam, now / 1000, [E.bolt([x, y - HIP - 8], [x + (rnd(f) - .5) * 100, y - HIP - 8 + (rnd(f + 1) - .6) * 70], now / 1000, .2, 8, 3, .5)]);
         },
       },
     },
