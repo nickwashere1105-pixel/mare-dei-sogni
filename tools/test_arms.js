@@ -88,6 +88,7 @@ async function online() {
   for (const [weapon, moves] of [['hassaikai', [['KeyF', 'cast:hass1', 70, 3500], ['KeyY', 'cast:hass2', 45, 4500]]], ['takeru', [['KeyF', 'cast:take1', 110, 3500], ['KeyY', 'cast:take2', 70, 4000]]], ['ragnir', [['KeyF', 'cast:thor', 60, 4500], ['KeyY', 'cast:izuchi', 200, 4000]]], ['climatact', [['KeyF', 'cast:lance', 120, 3800], ['KeyY', 'cast:ring', 150, 4200]]]]) {
     await J.page.evaluate((w) => { window.__game.player.fruit = null; const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); }, weapon); await wait(1200);
     for (const [k, clip, dx, ms] of moves) {
+      if (process.env.ONLY && !process.env.ONLY.split(',').includes(clip)) continue;
       await H.page.evaluate((d) => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + d, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; window.__clips.length = 0; }, dx); await wait(900);
       await J.page.evaluate(() => { const p = window.__game.player; p.face = 0; p.lock = null; p.st = p.maxSt; p.wcd = {}; p.state = 'move'; p.move = null; });
       await J.page.keyboard.down(k); await wait(90); await J.page.keyboard.up(k); await wait(ms);
