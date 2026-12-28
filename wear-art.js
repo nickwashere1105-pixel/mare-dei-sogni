@@ -41,6 +41,7 @@ window.WEARART = (() => {
         line(x + S(a) * 2.5, y - C(a) * 2.5, a + Math.PI / 2, 5, q.guard);
         for (let d = n * .5; d <= n + 2; d += 3) for (const s of [-1, 1]) { const [px, py] = tipOf(x - S(a) * s * (q.wide / 2 + .5), y + C(a) * s * (q.wide / 2 + .5), a, d); P(R(px), R(py), 1, 1, q.stud); }
         return tipOf(x, y, a, n + 4); }
+      if (q.end === 'bat') { const n = q.len; run(x, y, a + Math.PI, 5, (i) => (i > 4.4 ? q.lo : R(i) % 2 ? q.wrap : q.hilt), 2); line(x, y, a, n * .5, q.blade, 2); line(x, y, a, n * .7, q.blade, 3, n * .45); line(x, y, a, n + 4, q.blade, 4, n * .65); line(x, y, a, n + 3, q.hi, 1, n * .7); line(x, y, a, n - 1, q.paint, 3, n - 3); return tipOf(x, y, a, n + 5); }
       const ca = C(a), sa = S(a), w = q.wide, n = q.len, off = (d) => [x - sa * d, y + ca * d], W = q.guardW || 6; run(x, y, a + Math.PI, 5, (i) => (i > 4.4 ? q.guard : R(i) % 2 ? shade(q.hilt, .18) : q.hilt), 2);
       line(x, y, a, n - (q.end === 'point' ? 2 : q.end === 'slant' ? 3 : 0), q.blade, w, 2); if (q.end === 'point') line(x, y, a, n, q.blade, 1, n - 2);
       if (q.end === 'slant') { line(...off(turned * (w / 2 - 1)), a, n, q.blade, 2, n - 4); line(x, y, a, n - 1, q.blade, 2, n - 4); }

@@ -1588,6 +1588,57 @@
     }
     return { pts, hit };
   }
+  // ---------- Mr. 4's bat ----------
+  // Punk Knock: a whole flight of bombs batted at once, fanned out, all going off together
+  const BAT = {
+    punkknock: {
+      name: 'Punk Knock', m: 2.7, wu: .46, act: .24, rec: .46, stam: 34, stag: 130, knock: 280, cd: 11, radius: 36, tone: [70, 240],
+      // where each bomb is sent: forward and to the side
+      spread: [[166, -52], [191, -6], [171, 44], [130, -18], [136, 27]],
+      tick(p, mv, dt, W) {
+        const M = BAT.punkknock; if (p.t < mv.wu + .17 || mv.loosed) return; mv.loosed = 1;
+        const ends = bombs(W, p.x, p.y, p.face); let n = 0;
+        for (const e of W.targets()) { const b = ends.find(([x, y]) => close(e, x, y, M.radius)); if (!b) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - b[1], e.x - b[0]) || p.face); n++; }
+        if (n) W.freeze(.1); W.shake(n ? 10 : 6);
+      },
+      see(W, q, S) {
+        const ends = bombs(W, q.x, q.y, S.a);
+        loud(W, S.near, () => { W.tone(180, .16, 'square', .2, -90); W.noise(.08, .45, 2600); ends.forEach((v, k) => W.later(.17 + k * .025, () => { W.noise(.28, .34, 900 + k * 120); W.tone(80 + k * 9, .3, 'sawtooth', .12, -45); })); });
+        return { k: 'punkknock', ...S, ends, t: 0, dur: .8 };
+      },
+    },
+  };
+  // Cleanup Charge: a rush behind the bat, and a swing with all four tons at the end of it
+  BAT.cleanup = {
+    name: 'Cleanup Charge', m: 3.3, wu: .42, act: .36, rec: .46, stam: 40, stag: 160, knock: 320, cd: 12, far: 140, half: 22, dash: .2, ahead: 30, radius: 54, tone: [60, 300],
+    tick(p, mv, dt, W) {
+      const M = BAT.cleanup; if (p.t < mv.wu) return;
+      if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: first(W, p.x, p.y, p.face, M.far, M.half).d, t: 0 };
+      const G = mv.go; if (G.done) return;
+      G.t += dt; const u = min(1, G.t / M.dash); p.x = G.x + cos(G.a) * G.d * u; p.y = G.y + sin(G.a) * G.d * u; p.invuln = max(p.invuln, .12);
+      if (u < 1) return; G.done = 1;
+      // everyone the swing reaches in front of where it stops, and whoever was brushed on the way
+      const c = cos(G.a), s = sin(G.a), cx = p.x + c * M.ahead, cy = p.y + s * M.ahead; let n = 0;
+      for (const e of W.targets()) {
+        const along = (e.x - G.x) * c + (e.y - G.y) * s, side = (e.y - G.y) * c - (e.x - G.x) * s, lane = along > 0 && along < G.d && abs(side) < M.half + (e.r || 8);
+        if ((!close(e, cx, cy, M.radius) && !lane) || !W.clear(p.x, p.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv, type: 'skill' }, lane ? G.a + (side < 0 ? -1.3 : 1.3) : G.a); n++;
+      }
+      if (n) W.freeze(.14); W.shake(n ? 13 : 7);
+    },
+    see(W, q, S) {
+      const M = BAT.cleanup, d = first(W, q.x, q.y, S.a, M.far, M.half).d;
+      loud(W, S.near, () => { W.noise(M.dash, .3, 2400); W.tone(220, .2, 'sawtooth', .12, 260); W.later(M.dash, () => { W.noise(.45, .5, 700); W.tone(58, .6, 'sawtooth', .24, -28); }); });
+      return { k: 'cleanup', ...S, d, t: 0, dur: .82 };
+    },
+  };
+  // where the five go off: each at the first one in its way, or as far as it was sent
+  function bombs(W, x, y, a) {
+    return BAT.punkknock.spread.map(([f, s]) => {
+      const to = a + atan2(s, f), { foe, d } = first(W, x, y, to, hypot(f, s), 8);
+      return foe ? [foe.x, foe.y] : [x + cos(to) * d, y + sin(to) * d];
+    });
+  }
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1621,6 +1672,10 @@
   CASTS.longshot.bare = true;
   CASTS.volley = [[0, {}], [.6, JAB(1, 14, 2, 3)], [1, JAB(3, 0, 5, -1)], [1.12, JAB(-5, -20, -1, -9)], [2.3, JAB(1, -8, 3, -4)], [3, {}]];
   CASTS.volley.bare = true;
+  CASTS.punkknock = [[0, {}], [.6, JAB(-6, -150, -4, -5)], [1, JAB(-8, -170, -6, -8)], [1.25, JAB(14, 0, 8, 10)], [1.7, JAB(8, 75, 5, 6)], [2.5, JAB(7, 80, 4, 5)], [3, {}]];
+  CASTS.punkknock.bare = true;
+  CASTS.cleanup = [[0, {}], [.6, JAB(-6, -150, -4, -3)], [1, JAB(-8, -170, -6, 4)], [1.5, JAB(-6, -175, -4, 12)], [1.75, JAB(16, 0, 9, 12)], [1.95, JAB(9, 80, 6, 8)], [2.5, JAB(8, 85, 5, 6)], [3, {}]];
+  CASTS.cleanup.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2051,5 +2106,75 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO }, casts: CASTS, draw: DRAW });
+  DRAW.punkknockcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BAT.punkknock.wu); if (!casting(q, 'punkknock') || u < .25) return;
+      // the bombs tossed up in front, waiting for the bat
+      const x = q.x + cos(q.face) * 24, y = q.y - HIP + sin(q.face) * 24;
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 34, y - 40, x + 34, y + 30, e.t)) return;
+        for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + e.t * 9, d = 14 * (1 - u * .75), r = 2 + 3.5 * u; blob(x + cos(a) * d, y + sin(a) * d * .7 - 8 * sin(u * PI), r, r, .75 + .45 * u, .6); }
+        paint(g, BLAST);
+      });
+    },
+  };
+  // five roads of fire off the bat, each with a bomb at its head, all bursting into one cloud of blasts
+  DRAW.punkknock = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'punkknock', e.a), ends = e.ends.map(([x, y]) => [x, y - HIP]), go = ramp(e.t, 0, .17), gone = ramp(e.t, .38, .76); if (gone >= .98) return;
+      const xs = [mx, ...ends.map((v) => v[0])], ys = [my, ...ends.map((v) => v[1])];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(...xs) - 90, min(...ys) - 90, max(...xs) + 90, max(...ys) + 90, e.t)) return;
+        ends.forEach(([ex, ey], k) => {
+          const L = max(1, hypot(ex - mx, ey - my));
+          for (let d = L * gone * .8; d <= L * go; d += 3) { const u = d / L, w = (1.8 + 4.5 * u) * (1 - .6 * gone); blob(mx + (ex - mx) * u, my + (ey - my) * u, w, w, (.45 + .55 * u) * (1 - .4 * gone), .6); }
+          const t = e.t - .17 - k * .025;
+          if (t < 0) { blob(mx + (ex - mx) * go, my + (ey - my) * go, 8, 8, 1.2, .8); return; }
+          const r = (k < 3 ? 25 : 18) * ramp(t, 0, .07) * (1 - ramp(t, .2, .52)); if (r <= 2) return;
+          const open = 1 + ramp(t, .04, .34); blob(ex, ey, r, r * .85, 1.25, 1);
+          for (let j = 0; j < 8; j++) streak(ex, ey, j / 8 * TAU + k, 0, r * (1.5 + (j % 2) * .4) * open, r * .28, 1);
+        });
+        const flash = 18 * (1 - ramp(e.t, .06, .3)); if (flash > 2) { blob(mx, my, flash, flash * .8, 1.25, .9); for (const a of [-1.2, -.6, .6, 1.2]) streak(mx, my, e.a + a, 0, flash * 2.2, flash * .3, 1); }
+        paint(g, BLAST);
+      });
+    },
+  };
+
+  DRAW.cleanupcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BAT.cleanup.wu); if (!casting(q, 'cleanup') || u < .2) return;
+      // heat gathering on the head of the bat, held back behind
+      const x = q.x - cos(q.face) * 26, y = q.y - HIP - sin(q.face) * 26, r = 3 + 7 * u * (.85 + .15 * sin(e.t * 40));
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) return;
+        blob(x, y, r, r * .85, .7 + .55 * u, .9);
+        for (let j = 0; j < 5; j++) streak(x, y, q.face + PI + (j - 2) * .45, 0, r * (2 + (j % 2) * .6) * u, r * .3, .95);
+        paint(g, BLAST);
+      });
+    },
+  };
+  // one body of fire: the road of the rush, the crescent of the swing at its end, and the burst off the crescent
+  DRAW.cleanup = {
+    over(g, e) {
+      const M = BAT.cleanup, c = cos(e.a), s = sin(e.a), y0 = e.y - HIP, u = ramp(e.t, 0, M.dash), sw = ramp(e.t, M.dash - .08, M.dash - .005), gone = ramp(e.t, .42, .8); if (gone >= .98) return;
+      const at = (f, side = 0) => [e.x + c * f - s * side, y0 + s * f + c * side], [ox, oy] = at(e.d + 4);
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(e.x, ox) - 120, min(y0, oy) - 120, max(e.x, ox) + 120, max(y0, oy) + 120, e.t)) return;
+        const front = e.d * u + 14 + 48 * sw;
+        for (let f = 6 + front * gone; f <= front; f += 3) { const v = f / max(1, front), w = (2 + 13 * v * v) * (1 - .7 * gone), [x, y] = at(f); blob(x, y, w, w * .75, (.35 + .7 * v) * (1 - .35 * gone), .6); }
+        if (sw > 0) {
+          const R = 48 + 10 * ramp(e.t, M.dash + .09, .6);
+          for (let a = -1.6 * sw; a <= 1.6 * sw; a += .03) { const v = (a + 1.6) / 3.2, w = (3 + 10 * sin(v * PI)) * (1 - .65 * gone), t = e.a + a; blob(ox + cos(t) * R, oy + sin(t) * R, w, w, (.55 + .6 * sin(v * PI)) * (1 - .3 * gone), .7); }
+        }
+        const t = e.t - M.dash + .04, r = t < 0 ? 0 : 30 * ramp(t, 0, .06) * (1 - ramp(t, .18, .46));
+        if (r > 2) {
+          const [bx, by] = at(e.d + 52), open = 1 + ramp(t, .03, .3); blob(bx, by, r, r * .85, 1.25, 1);
+          for (let j = 0; j < 11; j++) streak(bx, by, e.a + j / 11 * TAU, 0, r * (1.7 + (j % 2) * .5) * open, r * .28, 1);
+        }
+        paint(g, BLAST);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT }, casts: CASTS, draw: DRAW });
 })();
