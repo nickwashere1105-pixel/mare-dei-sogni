@@ -27,6 +27,18 @@ async function main() {
   const under = 9000 - s.hp[0], far = 9000 - s.hp[1];
   check(`the club crushes who is under it (${under}) and the shock reaches farther, weaker (${far})`, under > 0 && far > 0 && far < under * .8 && s.hp[2] < 9000, JSON.stringify(s));
   check('not past the shock; a long cooldown; it ends by itself', s.hp[3] === 9000 && s.wcd.hass2 > 18 && !s.clip, JSON.stringify(s));
+  // Takeru: Narikabura flies through everyone in its line, and not past its range
+  await ev(() => window.GAME.DEV.clear()); await T.hold('takeru'); await run(1500);
+  s = await state(); check('Takeru is in the hand', s.w === 'takeru' && s.skill === 'Narikabura', JSON.stringify(s));
+  await T.foes([['marine', 90, 0], ['marine', 220, 8], ['marine', 140, 110], ['marine', 440, 0]]); await ready(); const z0 = (await state()).x;
+  await T.key('KeyF', 50); await run(400); s = await state(); check('Narikabura waits for its wind-up', s.hp.every((v) => v === 9000) && s.clip === 'cast:take1', JSON.stringify(s));
+  await run(1700); s = await state();
+  check(`the arrow goes through both in line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), the pirate stays`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && Math.abs(s.x - z0) < 30 && s.wcd.take1 > 6 && !s.clip, JSON.stringify(s));
+  // White Snake Dash
+  await T.foes([['marine', 70, 0], ['marine', 160, 14], ['marine', -90, 0], ['marine', 380, 0]]); await ready(); const d0 = (await state()).x;
+  await T.key('KeyY', 50); await run(590); check('the pirate is gone while dashing', await ev(() => ARMS.gone(window.__game.player))); await run(1600); s = await state();
+  check(`the dash carries across (${(s.x - d0).toFixed(0)}) and strikes those passed, once`, s.x - d0 > 140 && s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] < 1500 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.take2 > 14 && !s.clip, JSON.stringify(s));
+  await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));
   await T.close(); console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

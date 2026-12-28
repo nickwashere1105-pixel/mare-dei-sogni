@@ -19,11 +19,12 @@
   // Nick's rule: one effect is ONE body. Every part of it is a shape in a list, and the list is painted layer by layer
   // (one black line round the whole of it, then deep blue, blue, ice, white), so the parts melt into each other.
   const H = { ink: '#050e22', deep: '#1a43a8', hot: '#3296ff', ice: '#9fdcff', white: '#ffffff', stone: '#8a7a6a', dust: '#c8b89a' };
-  const LAYERS = [[1, H.deep], [.7, H.hot], [.44, H.ice], [.2, H.white]];
+  // Takeru's light: cold white and pale sea green
+  const F = { ink: '#0b1f2a', deep: '#2f7f92', hot: '#72d0d4', ice: '#d4fbf6', white: '#ffffff' };
   // shapes(k) = the polygons of the body, k of their full thickness
-  function body(g, shapes) {
-    for (const Q of shapes(1)) poly(g, Q, H.ink, H.ink);
-    for (const [k, col] of LAYERS) for (const Q of shapes(k)) poly(g, Q, col, null);
+  function body(g, shapes, P = H) {
+    for (const Q of shapes(1)) poly(g, Q, P.ink, P.ink);
+    for (const [k, col] of [[1, P.deep], [.7, P.hot], [.44, P.ice], [.2, P.white]]) for (const Q of shapes(k)) poly(g, Q, col, null);
   }
   // a jagged band from one point to another. width(i from 0 to 1) = half its thickness there; kink = how far its spine wanders
   function band(x0, y0, x1, y1, width, seed, kink = 0, n = 10, edge = .5) {
@@ -128,8 +129,43 @@
     },
   };
 
+  // ================= Yamato's club =================
+  // how far something flies before a wall takes it
+  const open = (W, x, y, a, far) => { let d = 0; while (d < far && W.clear(x, y, x + cos(a) * (d + 8), y + sin(a) * (d + 8))) d += 8; return min(far, d); };
+  const TAKE = {
+    // Narikabura: the club swung through the air, and what it pushes flies on like a whistling arrow, through everyone
+    take1: {
+      name: 'Narikabura', m: 3, wu: .6, act: .1, rec: .55, stam: 30, stag: 80, knock: 210, cd: 9, speed: 540, half: 24, range: 300, tone: [220, 700],
+      tick(p, mv, dt, W) { if (p.t >= mv.wu && !mv.loosed) { mv.loosed = 1; SWORDS.fly(p, mv); } },
+      see(W, q, S) {
+        const M = TAKE.take1, x = q.x + cos(S.a) * 16, y = q.y + sin(S.a) * 12, d = open(W, x, y, S.a, M.range);
+        loud(W, S.near, () => { W.noise(.18, .3, 2600); W.tone(1900, .5, 'sine', .14, -900); W.tone(120, .35, 'sawtooth', .18, -70); W.shake(9); });
+        return { k: 'take1', ...S, x, y, d, t: 0, dur: d / M.speed + .22 };
+      },
+    },
+    // Shinsoku Hakujaku: a winding white streak, faster than the eye, that ends behind everyone it passed
+    take2: {
+      name: 'White Snake Dash', m: 3.8, wu: .5, act: .24, rec: .7, stam: 48, stag: 110, knock: 200, cd: 18, dash: 200, half: 40, sway: 26, tone: [300, 800],
+      tick(p, mv, dt, W) {
+        const M = TAKE.take2; if (p.t < mv.wu) return;
+        if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0, hit: new Set() };
+        const G = mv.go; if (G.t >= 1) return;
+        G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12);
+        const c = cos(G.a), s = sin(G.a);
+        for (const e of W.targets()) { if (G.hit.has(e)) continue; const along = max(0, min(G.d * G.t, (e.x - G.x) * c + (e.y - G.y) * s)); if (!close(e, G.x + c * along, G.y + s * along, M.half)) continue; G.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, G.a); W.freeze(.06); W.shake(6); }
+      },
+      see(W, q, S) {
+        const M = TAKE.take2, gone = max(0, min(1, (q.t - M.wu) / M.act)); let { x, y } = S; if (gone > 0) { x -= cos(S.a) * M.dash * gone; y -= sin(S.a) * M.dash * gone; }
+        const d = q === W.player ? reach(W, q.x, q.y, S.a, M.dash) : M.dash;
+        loud(W, S.near, () => { W.noise(.3, .24, 6400); W.tone(700, .28, 'sine', .14, 900); W.later(M.act, () => { W.noise(.35, .3, 1800); W.tone(90, .5, 'sawtooth', .18, -50); W.shake(11); }); });
+        return { k: 'take2', ...S, x, y, d, t: 0, dur: M.act + .55 };
+      },
+    },
+  };
+
   // the pirate is not there while running: only the trail of it
-  const gone = (p) => p.state === 'attack' && p.move && p.move.clip === 'cast:hass1' && p.t >= HASS.hass1.wu && p.t < HASS.hass1.wu + HASS.hass1.act;
+  const DASH = { 'cast:hass1': HASS.hass1, 'cast:take2': TAKE.take2 };
+  const gone = (p) => { const M = p.state === 'attack' && p.move && DASH[p.move.clip]; return !!M && p.t >= M.wu && p.t < M.wu + M.act; };
   window.ARMS = { gone };
 
   // the body: r / l = hands, ang = the club (0 forward, -90 up, 180 behind). Times: 0-1 wind-up, 1-2 the blow, 2-3 after
@@ -141,7 +177,58 @@
     hass2: [[0, {}], [.3, { r: [6, 0], ang: -40, l: [5, 2], lean: 1, crouch: 5, wide: 9 }], [.66, { r: [0, -10], ang: -125, l: [2, -9], lean: -5, crouch: 1, wide: 10 }], [1, { r: [-5, -11], ang: -188, l: [-2, -10], lean: -10, crouch: 2, wide: 10 }], [1.35, IN], [2.6, IN], [2.72, { r: [9, 8], ang: 44, l: [7, 8], lean: -4, crouch: 8, wide: 13 }], [2.86, { r: [7, -4], ang: -52, l: [5, -2], lean: -7, crouch: 2, wide: 10 }], [3, {}]],
   };
 
+  // Narikabura: a flick of the whole club from over the shoulder through to the front
+  CASTS.take1 = [[0, {}], [.45, { r: [-6, -4], ang: 214, l: [6, 2], lean: -3, crouch: 4, wide: 10 }], [1, { r: [-9, -5], ang: 224, l: [8, 1], lean: -5, crouch: 6, wide: 12 }], [1.6, { r: [13, 1], ang: -4, l: [-7, 5], lean: 9, crouch: 8, wide: 13 }], [2.55, { r: [9, 8], ang: 34, l: [-8, 6], lean: 8, crouch: 7, wide: 12 }], [3, {}]];
+  // the dash: coiled low, gone, and standing at the far end with the club swung out
+  CASTS.take2 = [[0, {}], [.5, { r: [-9, 6], ang: 170, l: [6, 6], lean: 9, crouch: 11, wide: 13 }], [1, { r: [-11, 6], ang: 176, l: [8, 6], lean: 13, crouch: 12, wide: 14 }], [2, { r: [12, 2], ang: -10, l: [-8, 5], lean: 10, crouch: 8, wide: 13 }], [2.7, { r: [10, -4], ang: -48, l: [-7, 5], lean: 5, crouch: 6, wide: 12 }], [3, {}]];
+
+  // the frost that gathers round the head of the club while it is drawn back
+  function frost(g, e, M, ang, now) {
+    const q = e.q, u = ramp(e.t, 0, M.wu), c = cos(q.face) < -.2 ? -1 : 1, a = ang * PI / 180, x = q.x + c * (-9 + cos(a) * 24), y = q.y - HIP - 4 + sin(a) * 24, f = floor(now / 60);
+    g.save(); g.globalAlpha *= .35; body(g, (k) => aura(q.x, q.y, u, e.t, 34, k), F); g.restore();
+    if (u > .25) body(g, (k) => [ball(x, y, 11 * u * k, 3000 + f, .85, 16), ...[0, 1, 2, 3].map((i) => plume(x, y, cos(i * TAU / 4 + e.t * 7), sin(i * TAU / 4 + e.t * 7), (10 + 12 * u) * u, 3.5 * u * k, e.t, i))], F);
+  }
+
   const DRAW = {
+    take1charge: {
+      dim: (e) => .3 * ramp(e.t, 0, TAKE.take1.wu * .8),
+      over(g, e, now) { frost(g, e, TAKE.take1, 224, now); },
+    },
+    // one arrow of pressed air: a swept head, the tail streaming out of its notch
+    take1: {
+      dim: (e) => .3 * (1 - ramp(e.t, e.dur - .25, e.dur)),
+      over(g, e, now) {
+        const M = TAKE.take1, c = cos(e.a), s = sin(e.a), far = min(e.d, M.speed * e.t), die = ramp(e.t, e.d / M.speed, e.dur), thin = 1 - die, x = e.x + c * (far + 10), y = e.y - HIP + s * (far + 10), t = e.t;
+        if (thin <= .03) return;
+        const grow = out(ramp(t, 0, .09)), w = 26 * grow * (1 + .5 * die) * thin, at = (u, v) => [x + c * u - s * v, y + s * u + c * v], len = min(far + 16, 110);
+        body(g, (k) => [
+          [at(20 * k, 0), at(4, -w * .45 * k), at(-20 * grow, -w * k - 2), at(-8, -w * .3 * k), at(-12, 0), at(-8, w * .3 * k), at(-20 * grow, w * k + 2), at(4, w * .45 * k)],
+          plume(...at(2, 0), -c, -s, len, 10 * thin * k, t, 1),
+          ...[-1, 1].map((v) => plume(...at(-6 * grow, v * w * .42), -c, -s, len * .6, 7 * thin * k, t, 2 + v)),
+        ], F);
+      },
+    },
+    take2charge: {
+      dim: (e) => .35 * ramp(e.t, 0, TAKE.take2.wu * .8),
+      over(g, e, now) { frost(g, e, TAKE.take2, 176, now); },
+    },
+    // one winding ribbon from where he stood to where he stands; its tail runs after its head
+    take2: {
+      dim: (e) => .35 * (1 - ramp(e.t, .45, e.dur)),
+      over(g, e, now) {
+        const M = TAKE.take2, c = cos(e.a), s = sin(e.a), t = e.t, head = ramp(t, 0, M.act), tail = ramp(t, M.act * .7, e.dur - .05), die = ramp(t, M.act + .2, e.dur);
+        if (tail >= head || die >= 1) return;
+        const at = (u) => { const v = sin(u * PI * 3) * M.sway * min(1, (1 - u) * 4, u * 6); return [e.x + c * e.d * u - s * v, e.y - HIP + s * e.d * u + c * v]; };
+        const ribbon = (k) => { const A = [], B = [], n = 34; for (let i = 0; i <= n; i++) { const m = i / n, u = tail + (head - tail) * m, [x, y] = at(u), [x2, y2] = at(u + .012), [x1, y1] = at(u - .012), L = hypot(x2 - x1, y2 - y1) || 1, w = (2 + 11 * m ** 1.3 * (m > .93 ? 1 - (m - .93) * 9 : 1)) * (1 - die * .7) * k; A.push([x - (y2 - y1) / L * w, y + (x2 - x1) / L * w]); B.push([x + (y2 - y1) / L * w, y - (x2 - x1) / L * w]); } return Array.from({ length: 11 }, (_, j) => [...A.slice(j * 3, j * 3 + 5), ...B.slice(j * 3, j * 3 + 5).reverse()]); }; // in pieces: poly() reads one long thin winding shape as a needle and joins its tips
+        const [hx, hy] = at(head), q = t - M.act;
+        body(g, (k) => {
+          const list = ribbon(k);
+          // the blow at the end of the run breaks out of the head of the ribbon
+          if (q > 0 && q < .3) { const r = out(ramp(q, 0, .12)), thin = 1 - ramp(q, .1, .3); list.push(ball(hx, hy, 16 * r * thin * k, 3100, .85, 16)); for (let i = 0; i < 6; i++) { const an = e.a + (i - 2.5) * .62; list.push(plume(hx, hy, cos(an), sin(an), (26 + 30 * rnd(3110 + i)) * r, 6 * thin * k, t, i)); } }
+          return list;
+        }, F);
+      },
+    },
     // the world dims and blue lightning wraps the spikes, more and more of it
     hass1charge: {
       dim: (e) => .4 * ramp(e.t, 0, HASS.hass1.wu * .8),
@@ -246,5 +333,5 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'] }, moves: HASS, casts: CASTS, draw: DRAW });
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'] }, moves: { ...HASS, ...TAKE }, casts: CASTS, draw: DRAW });
 })();
