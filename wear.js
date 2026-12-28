@@ -122,6 +122,7 @@
     sadiwhip: { art: 'whip', carry: 'hip', len: 18, cord: '#b81c24', hi2: '#e0383c', lo: '#58080e', hi: '#ff8a78', thorn: '#e0383c', hilt: '#2a2a34', wrap: '#686878', cap: '#d8dce4' },
     ironfist: { art: 'fist', carry: 'hip', style: 'iron', c: '#aab4c8', lo: '#505868', hi: '#ffffff', arm: 3 },
     ganfalllance: { art: 'spear', joust: 1, carry: 'back', len: 20, tail: 8, head: 12, wood: '#6a3a22', hi: '#e8404c', lo: '#3a1c0c', collar: '#f0c850', spine: '#98a2b8', blade: '#eef2fa' },
+    gintonfa: { art: 'daggers', tonfa: 1, carry: 'hip', len: 13, bend: 0, blade: '#8a909e', hi: '#e4e8f2', lo: '#3c404c', spine: '#565c6c', wrap: '#7a3c2c', hilt: '#565c6c', guard: '#3c404c' },
     nonosama: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#e0a81e', hi: '#ffe680', lo: '#96680c', rings: ['#fff0a0', '#b8860b'] },
     sabopipe: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#7c879c', hi: '#d4dce8', lo: '#454d60', rings: ['#aab4c6', '#3a4254'] },
     kumadoristaff: { art: 'staff', khakkhara: 1, carry: 'back', len: 22, tail: 13, wood: '#7a4c2c', hi: '#b07c48', lo: '#4a2a14', gold: '#f0c038', ring: '#ffe890' },

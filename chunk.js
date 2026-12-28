@@ -241,7 +241,10 @@ window.CHUNK = (() => {
     switch (w.art) {
       case 'katana': way(-2, 0, (d) => (R(d) % 2 ? w.wrap : w.hilt)); way(1.5, n + 1, (d) => (d > n + .4 ? '#ffffff' : w.edge && R(d) % 3 === 0 ? w.edge : w.blade)); if (Math.abs(ca) > .85) way(2, n - 1, w.spine, up); p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); break;
       case 'cutlass': { way(-1, 0, w.hilt); let x = i, y = j; for (let d = .5; d <= n + 1; d += .5) { const b = a + w.bend * (d / (n + 1)) ** 1.4 * .9 * up; x += Math.cos(b) * .5; y += Math.sin(b) * .5; if (d < 1.5) continue; put(F(x), F(y), w.spots && R(d) % 3 === 0 ? w.spots : d > n + .4 ? '#ffffff' : w.blade); if (d < n) put(F(x - Math.sin(b) * up), F(y + Math.cos(b) * up), w.spine); } p(1, w.guard); p(1, w.guard, 1); p(1, w.guard, -1); if (w.basket) p(0, w.guard, -up); break; }
-      case 'daggers': p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
+      case 'daggers': if (w.tonfa) { // Gin's: a short side grip, a long bar past it both ways, an iron ball on the end
+        p(0, w.wrap); p(0, w.wrap, -up); p(0, w.wrap, -up * 2); way(-3, n, (d) => (d < -2 ? w.blade : w.spine), up); way(-2, n - 1, w.lo, 0.01 * up);
+        for (let h = -2; h <= 2; h += .5) for (let e = -2; e <= 2; e += .5) if (h * h + e * e <= 5) p(n + 1 + h, e * up > .6 && h < 1 ? w.hi : e * up < -.8 ? w.lo : w.blade, e + up);
+        break; } p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
       case 'great': if (w.end === 'hammer') { // Ragnir: a brown handle and a plain grey block of a head across it
         way(-4, n - 4, (d) => (d < -3 ? w.lo2 : w.hilt)); way(-2, n - 4, w.wrap, up);
         const pts = []; for (let h = -4; h <= 4; h += .5) for (let e = -7; e <= 7; e += .5) pts.push([h, e]);
