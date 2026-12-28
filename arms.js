@@ -1946,6 +1946,21 @@
       },
     },
   };
+  // Burning Pierce: the heated point driven home, one long lance of fire that burns through everyone in line
+  SHURA.heatpierce = {
+    name: 'Burning Pierce', m: 3.4, wu: .55, act: .22, rec: .5, stam: 40, stag: 150, knock: 300, cd: 12, far: 240, half: 24, open: .14, tone: [120, 900],
+    tick(p, mv, dt, W) {
+      const M = SHURA.heatpierce; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+      const L = reach(W, p.x, p.y, p.face, M.far), front = L * min(1, (p.t - mv.wu) / M.open), c = cos(p.face), s = sin(p.face); let n = 0;
+      for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (mv.hit.has(e) || along < -4 || along > front + r + 8 || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+      if (n) { W.freeze(.1); W.shake(10); }
+    },
+    see(W, q, S) {
+      const d = reach(W, q.x, q.y, S.a, SHURA.heatpierce.far);
+      loud(W, S.near, () => { W.noise(.6, .42, 1100); W.tone(150, .4, 'sawtooth', .16, 500); W.tone(60, .55, 'sawtooth', .2, -24); W.tone(900, .15, 'square', .1, -500); });
+      return { k: 'heatpierce', ...S, d, t: 0, dur: .74 };
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -2013,6 +2028,8 @@
   CASTS.thousand.bare = true;
   CASTS.heatsweep = [[0, {}], [.7, JAB(-6, -105, -6, -5)], [1, JAB(-7, -118, -7, -6)], [1.4, JAB(14, -5, 8, 9)], [1.8, JAB(7, 78, 6, 10)], [2.4, JAB(6, 70, 5, 8)], [3, {}]];
   CASTS.heatsweep.bare = true;
+  CASTS.heatpierce = [[0, {}], [.65, JAB(-8, -4, -7, -6)], [1, JAB(-12, 0, -10, -9)], [1.3, JAB(20, 0, 10, 14)], [2.4, JAB(17, 0, 8, 11)], [3, {}]];
+  CASTS.heatpierce.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2967,5 +2984,27 @@
       const q = e.q; g.save(); g.beginPath(); g.rect(e.cam[0] - 40, e.cam[1] - 40, 720, 440); g.ellipse(q.x, q.y - 17, 15, 24, 0, 0, TAU); g.clip('evenodd'); sweep2(g, e, e.cam); g.restore();
     },
   };
-  SWORDS.add({ by: { heatjavelin: ['heatsweep'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA }, casts: CASTS, draw: DRAW });
+  DRAW.heatpiercecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, SHURA.heatpierce.wu); if (!casting(q, 'heatpierce') || u < .2) return;
+      // the lance heats from the guard to the point
+      const C = club(q, CASTS.heatpierce);
+      around(g, q, e.cam, () => { if (field(e.cam, C.hx - 60, C.hy - 60, C.hx + 60, C.hy + 60, e.t)) { for (let d = 8; d <= 8 + 26 * u; d += 3) { const r = 1.8 + 3.5 * u * (d / 34); blob(C.hx + C.dx * d, C.hy + C.dy * d, r, r, .55 + .55 * u, 1); } blob(C.hx + C.dx * (10 + 24 * u), C.hy + C.dy * (10 + 24 * u), 4 + 7 * u, 4 + 6 * u, .7 + .5 * u, 1.1); paint(g, DEMONFIRE); } });
+    },
+  };
+  DRAW.heatpierce = {
+    over(g, e) {
+      const M = SHURA.heatpierce, [mx, my] = muzzle(e.q, 'heatpierce', e.a), c = cos(e.a), s = sin(e.a), far = max(20, e.d - 26), go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .4, e.dur); if (gone >= .98) return;
+      const L = far * go * (1 - gone * gone), thin = 1 - .65 * gone, at = (f, side) => [mx + c * f - s * side, my + s * f + c * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, mx + c * far) - 80, min(my, my + s * far) - 80, max(mx, mx + c * far) + 80, max(my, my + s * far) + 80, e.t)) return;
+        for (let f = 0; f <= L; f += 2.5) { const u = f / far, r = (6 + 12 * sin(u * PI * .78)) * thin, [x, y] = at(f, sin(u * 26 - e.t * 30) * 3 * min(1, u * 5)); blob(x, y, max(2.4, r), max(2.2, r * .8), (.82 + .43 * u) * (1 - .25 * gone), .6); }
+        for (const side of [-1, 1]) for (let f = 0; f <= L * .76; f += 2.5) { const u = f / (far * .76), r = (2.2 + 4.8 * u) * thin, [x, y] = at(f, side * (34 * u * u + 3)); blob(x, y, max(1.8, r), max(1.6, r * .8), (.6 + .55 * u) * (1 - .25 * gone), .65); }
+        if (go > .9 && gone < .5) { const [x, y] = at(L - 4, 0); for (let i = -3; i <= 3; i++) streak(x, y, e.a + i * .4, 0, (52 - abs(i) * 8) * (1 - gone), 9 * thin, 1); }
+        paint(g, DEMONFIRE);
+      });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(255,200,120,${.18 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+  SWORDS.add({ by: { heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA }, casts: CASTS, draw: DRAW });
 })();
