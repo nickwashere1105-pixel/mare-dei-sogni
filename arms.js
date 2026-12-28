@@ -1177,6 +1177,24 @@
         return { k: 'ironswing', ...S, t: 0, dur: M.act + .34 };
       },
     },
+    // Iron Twister: she spins with the mace held out and a pink twister climbs round her, striking twice
+    twister: {
+      name: 'Iron Twister', m: 1.9, wu: .46, act: .6, rec: .42, stam: 46, stag: 80, knock: 40, cd: 13, rx: 138, ry: 96, at: [.1, .42], tone: [70, 300],
+      tick(p, mv, dt, W) {
+        const M = MACE.twister; if (p.t < mv.wu) return;
+        if (mv.n === undefined) mv.n = 0;
+        while (mv.n < 2 && p.t >= mv.wu + M.at[mv.n]) {
+          const last = mv.n++ === 1; let n = 0;
+          for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, r = e.r || 8; if (hypot(dx / (M.rx + r), dy / (M.ry + r)) > 1 || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill', stag: last ? 130 : mv.stag, knock: last ? 300 : mv.knock }, atan2(dy, dx)); n++; }
+          if (n) { W.freeze(last ? .1 : .04); W.shake(last ? 11 : 5); }
+        }
+      },
+      see(W, q, S) {
+        const M = MACE.twister;
+        loud(W, S.near, () => { W.noise(M.act + .3, .3, 1100); for (let i = 0; i < 4; i++) W.later(i * .15, () => W.tone(120 + i * 60, .16, 'sawtooth', .1, 120)); W.later(M.at[1], () => { W.noise(.4, .34, 700); W.tone(55, .6, 'square', .18, -22); }); });
+        return { k: 'twister', ...S, t: 0, dur: M.act + .36 };
+      },
+    },
   };
   CASTS.ironswing = [[0, {}], [.6, JAB(-6, -150, -4, -5)], [1, JAB(-8, -165, -6, -8)], [1.45, JAB(8, -60, 2, 2)], [1.9, JAB(15, 45, 8, 12)], [2.5, JAB(14, 55, 7, 10)], [3, {}]];
   CASTS.ironswing.bare = true;
@@ -1195,5 +1213,26 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE }, casts: CASTS, draw: DRAW });
+  CASTS.twister = [[0, {}], [.7, JAB(-9, 180, -7, -5)], [1, JAB(-9, 180, -7, -6)], [1.25, JAB(14, 360, -4, 6)], [1.5, JAB(-9, 540, 8, -4)], [1.75, JAB(14, 720, -4, 6)], [2, JAB(-9, 900, 8, -4)], [2.4, JAB(13, 1080, 6, 8)], [3, {}]];
+  CASTS.twister.bare = true;
+  // one unbroken spiral, turning, from her feet to above her head
+  function twist(g, e, cam) {
+    const M = MACE.twister, q = e.q, x = q.x, y = q.y, up = out(ramp(e.t, 0, M.act * .6)), gone = ramp(e.t, M.act, e.dur);
+    if (gone >= 1 || !field(cam, x - 190, y - 170, x + 190, y + 80, e.t)) return;
+    for (let i = 0; i <= 420; i++) {
+      const u = i / 420; if (u > up) break;
+      const a = u * TAU * 3 - e.t * 17, rx = (52 + 82 * u) * (1 + .16 * gone), r = (3 + 11 * sin(PI * min(1, u * .9 + .06))) * (1 - .75 * gone);
+      blob(x + cos(a) * rx, y - 4 - 84 * u - 18 * gone + sin(a) * rx * .3, max(3, r), max(2.5, r * .75), (.55 + .5 * (sin(a) * .5 + .5)) * (1 - .35 * gone), .45);
+    }
+    paint(g, ROSE);
+  }
+  // painted whole under everyone, and again over everything but her own shape, so it passes behind her without breaking
+  DRAW.twister = {
+    ground(g, e) { twist(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q; g.save(); g.beginPath(); g.rect(e.cam[0] - 40, e.cam[1] - 40, 720, 440); g.ellipse(q.x, q.y - 17, 15, 24, 0, 0, TAU); g.clip('evenodd'); twist(g, e, e.cam); g.restore();
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE }, casts: CASTS, draw: DRAW });
 })();
