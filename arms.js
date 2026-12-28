@@ -1036,14 +1036,6 @@
     },
   };
 
-  // Mogura blackened with haki, laid exactly over the one in the hand
-  function hakiFork(g, x, y, a) {
-    const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v], lines = [[at(-14, 0), at(33, 0)], [at(34, -9), at(34, 9)], [at(34, -9), at(58, -9)], [at(34, 9), at(58, 9)], [at(34, 0), at(64, 0)]];
-    for (const l of lines) stroke(g, l, 8, '#100814');
-    for (const l of lines) stroke(g, l, 4, '#3c2450');
-    for (const [u, v] of [[52, -9], [52, 9], [58, 0]]) stroke(g, [at(u, v), at(u + 5, v)], 2, '#d8a0f0');
-    stroke(g, [at(32, -3), at(32, 3)], 3, '#f0c850');
-  }
   // the drill: a pointed core from the hands, len long and fat thick, with two coils of force wound round it
   function auger(g, cam, x, y, a, len, fat, spin, t) {
     const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
@@ -1052,24 +1044,26 @@
     for (const ph of [0, PI]) { const pts = []; for (let u = 6; u <= len - 4; u += 5) { const k = (u - 6) / (len - 10), [px, py] = at(u, sin(u * .075 - spin + ph) * 32 * fat * sin(PI * min(1, k * .95 + .05))); pts.push([px, py, (2 + 4.5 * k) * min(1, fat + .25)]); } ENERGY.arc(pts, 1.05); }
     paint(g, VIOLET);
   }
-  const level = (a) => abs(cos(a)) > .7;
-  DRAW.drillcharge = {
-    over(g, e) {
-      const q = e.q, u = ramp(e.t, 0, POLE.drill.wu); if (!casting(q, 'drill') || u < .2) return;
-      const C = club(q, CASTS.drill), a = q.face;
-      auger(g, e.cam, C.hx, C.hy, a, 40 + 34 * u, .5 * u, e.t * 34, e.t);
-      if (level(a) && u > .5) hakiFork(g, C.hx, C.hy, cos(a) > 0 ? 0 : PI);
-    },
-  };
-  DRAW.drill = {
-    over(g, e) {
-      const M = POLE.drill, q = e.q, P = casting(q, 'drill'), C = P ? club(q, CASTS.drill) : null, [hx, hy] = C ? [C.hx, C.hy] : [q.x, q.y - HIP];
-      const grow = out(ramp(e.t, 0, M.act * .6)), gone = ramp(e.t, M.act + .08, e.dur), slide = 46 * out(gone);
-      // it winds itself out thin, running on a little past where she stops
-      auger(g, e.cam, hx + cos(e.a) * slide, hy + sin(e.a) * slide, e.a, (90 + 96 * grow) * (1 - .25 * gone), 1 - gone, e.t * 34, e.t);
-      if (P && level(e.a)) hakiFork(g, hx, hy, cos(e.a) > 0 ? 0 : PI);
-    },
-  };
+  // painted whole under the pirate, so Mogura itself lies on top of the drill, and again over everything only past the prongs
+  function beyond(g, hx, hy, a, paintIt) {
+    const c = cos(a), s = sin(a), x = hx + c * 60, y = hy + s * 60;
+    g.save(); g.beginPath(); g.moveTo(x - s * 400, y + c * 400); g.lineTo(x - s * 400 + c * 600, y + c * 400 + s * 600); g.lineTo(x + s * 400 + c * 600, y - c * 400 + s * 600); g.lineTo(x + s * 400, y - c * 400); g.closePath(); g.clip(); paintIt(); g.restore();
+  }
+  function winding(g, e, cam, front) {
+    const q = e.q, u = ramp(e.t, 0, POLE.drill.wu); if (!casting(q, 'drill') || u < .2) return;
+    const C = club(q, CASTS.drill), paintIt = () => auger(g, cam, C.hx, C.hy, q.face, 70 + 34 * u, .5 * u, e.t * 34, e.t);
+    if (front) beyond(g, C.hx, C.hy, q.face, paintIt); else paintIt();
+  }
+  function drilling(g, e, cam, front) {
+    const M = POLE.drill, q = e.q, [hx, hy] = casting(q, 'drill') ? handsOf(q) : [q.x, q.y - HIP];
+    const grow = out(ramp(e.t, 0, M.act * .6)), gone = ramp(e.t, M.act + .08, e.dur), slide = 46 * out(gone);
+    // it winds itself out thin, running on a little past where she stops
+    const paintIt = () => auger(g, cam, hx + cos(e.a) * slide, hy + sin(e.a) * slide, e.a, (90 + 96 * grow) * (1 - .25 * gone), 1 - gone, e.t * 34, e.t);
+    if (front) beyond(g, hx, hy, e.a, paintIt); else paintIt();
+  }
+  const handsOf = (q) => { const C = club(q, CASTS.drill); return [C.hx, C.hy]; };
+  DRAW.drillcharge = { ground(g, e) { winding(g, e, camOf(g), false); }, over(g, e) { winding(g, e, e.cam, true); } };
+  DRAW.drill = { ground(g, e) { drilling(g, e, camOf(g), false); }, over(g, e) { drilling(g, e, e.cam, true); } };
 
   SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE }, casts: CASTS, draw: DRAW });
 })();
