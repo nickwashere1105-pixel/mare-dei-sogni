@@ -275,7 +275,8 @@ window.CHUNK = (() => {
           for (let o = -half; o <= half; o += .5) p(n + 1.5 + d, o * up > .2 ? w.spine : o * up < -.2 ? '#ffffff' : w.blade, o); }
         for (const d of [n, n + .5, n + 1]) for (const o of [-2, -1, 0, 1, 2]) p(d, o === up ? w.hi : w.collar, o * (d > n + .5 ? .5 : 1)); // the bolster
         p(n + 2.5, w.collar); p(n + 3.5, w.collar); p(n + 1.5, w.hi, up);
-        break; } else { const h = R(w.head / 2); 
+        break; } else { const h = R(w.head / 2); if (w.big) { // Mogura: a great trident, a crossbar with a long point and two barbed prongs
+        way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); p(n, w.collar); for (let e = -4; e <= 4; e += .5) { p(n + 1, w.spine, e); p(n + 1.5, w.blade, e); } way(n + 2, n + h + 2, (d) => (d > n + h + 1.4 ? '#ffffff' : w.blade)); way(n + 2, n + h, w.spine, up); for (const s of [-4, 4]) { way(n + 2, n + h, w.blade, s); p(n + h - 1.5, w.spine, s + Math.sign(s)); p(n + h + .5, '#ffffff', s); } break; } 
         // a naginata with a sword's blade on each end: dark line round the haft and round both curved blades, a guard under each
         if (w.twin) { const INK = '#14141c', t = R(w.tail / 2) + 1;
           for (let d = -t; d <= n - .5; d += .5) { p(d, INK, 1); p(d, INK, -1); p(d, R(d) % 3 === 0 ? w.lo : w.wood); }
