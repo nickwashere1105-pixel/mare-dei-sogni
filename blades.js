@@ -699,6 +699,115 @@
     });
   }
 
+  // ================= Yubashiri, the sword Zoro lost at Enies Lobby =================
+  ITEMS.add([sword('yubashiri', 'Yubashiri', 'katana', 118, 2.6, { str: 'D', dex: 'A', tec: 'B' }, 'rare', 'A light, keen blade, given away by a man who had never seen it in better hands. It rusted to nothing in one touch, holding its owner\'s line to the end.', 'Snow Run', 'Last Stand')]);
+  {
+    const E = ENERGY, SNOW = E.palette(['#16294a', '#2f5288', '#5e8cc4', '#a6ccee', '#e2f2ff', '#ffffff']), PALE = '#e2f2ff', BLUE = '#2f5288';
+    const MOVE = {
+      snow1: { name: 'Snow Run', tone: [700, 500], m: 2.8, wu: .45, act: .14, rec: .5, stam: 28, stag: 60, knock: 120, cd: 7, dash: 180, half: 28, ahead: 130 },
+      snow2: { name: 'Last Stand', tone: [200, 300], m: 4.2, wu: .8, act: .14, rec: .8, stam: 44, stag: 150, knock: 280, cd: 14, reach: 112, arc: 1.5, ahead: 80 },
+    };
+    const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d + 30, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+    // inside the half moon: near enough, on the side he faces, and no wall between
+    const moon = (W, R, e, M) => { const dx = e.x - R.x, dy = e.y - R.y, d = hypot(dx, dy), off = atan2(dy, dx) - R.a; return d < M.reach + (e.r || 8) && (d < 26 || abs(atan2(sin(off), cos(off))) < M.arc) && W.clear(R.x, R.y, e.x, e.y); };
+    MOVE.snow1.tick = (p, mv, dt, W) => {
+      const M = MOVE.snow1; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+        let n = 0; for (const e of W.targets()) if (along(G, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.12); W.shake(6); }
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12); }
+    };
+    MOVE.snow1.see = (W, q, S) => {
+      const M = MOVE.snow1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
+      if (S.near) { W.noise(.45, .2, 5200); W.tone(2100, .12, 'triangle', .1, -900); W.tone(120, .3, 'sine', .16, -50); W.shake(4); }
+      return { ...S, k: 'snow1', x, y, d, dur: 1.15 };
+    };
+    MOVE.snow2.tick = (p, mv, dt, W) => {
+      const M = MOVE.snow2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const R = { x: p.x, y: p.y, a: p.face }; let n = 0; for (const e of W.targets()) if (moon(W, R, e, M)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W.freeze(.18); W.shake(10); }
+    };
+    MOVE.snow2.see = (W, q, S) => {
+      if (S.near) { W.noise(.4, .3, 3000); W.tone(1500, .25, 'sawtooth', .07, -1100); W.tone(62, .55, 'sine', .26, -28); W.tone(784, .8, 'triangle', .09, -200); W.shake(7); }
+      return { ...S, k: 'snow2', x: q.x, y: q.y, dur: 1.05 };
+    };
+    // square flakes, drifting down
+    const flake = (g, x, y, z, col = '#ffffff') => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    // one half moon round (ox, oy): soul and blade are the same curve, sharp at both ends
+    const halfMoon = (g, e, T, ox, oy, a, r, a0, a1, w, die, trail) => {
+      const at = (ang, rr = r) => [ox + cos(a + ang) * rr, oy + sin(a + ang) * rr];
+      if (E.field(e.cam, ox - r - 40, oy - r - 40, ox + r + 40, oy + r + 40, T)) {
+        for (let i = 0; i <= 44; i++) { const k = i / 44, ang = a0 + (a1 - a0) * k, t = sin(PI * k), [px, py] = at(ang); E.blob(px, py, 3 + w * t * (1 - die * .5), 3 + w * t * (1 - die * .5), .8 - .4 * die, .9 + 1.8 * die);
+          if (trail > 0) for (let j = 1; j <= 3; j++) { const [qx, qy] = at(ang - .06 * j, r - j * 13); E.blob(qx, qy, (7 - j) * t * trail + 2, (7 - j) * t * trail + 2, .55 - .1 * j, 1.4 + die); } }
+        E.paint(g, SNOW);
+      }
+      const bw = w * .85 * (1 - die); if (bw < 1) return;
+      const P = []; for (let i = 0; i <= 22; i++) { const k = i / 22; P.push(at(a0 + (a1 - a0) * k, r + 2 + bw * .5 * sin(PI * k))); } for (let i = 22; i >= 0; i--) { const k = i / 22; P.push(at(a0 + (a1 - a0) * k, r + 2 - bw * .5 * sin(PI * k))); }
+      poly(g, P, PALE, BLUE); stroke(g, Array.from({ length: 23 }, (_, i) => at(a0 + (a1 - a0) * i / 22, r + 2)), bw > 7 ? 4 : 2, '#ffffff');
+    };
+    SWORDS.add({
+      moves: MOVE, by: { yubashiri: ['snow1', 'snow2'] },
+      casts: {
+        // low over the sheath, then gone behind the drawn blade
+        snow1: [[0, {}], [.5, { r: [-3, 7], ang: 168, l: [-2, 8], lean: 4, crouch: 5, wide: 9 }], [1, { r: [-6, 7], ang: 176, l: [-4, 8], lean: 8, crouch: 7, wide: 12 }], [1.15, { r: [14, 1], ang: -4, l: [-8, 4], lean: 13, crouch: 5, wide: 13 }], [2.3, { r: [13, 2], ang: 6, l: [-7, 5], lean: 9, crouch: 4, wide: 11 }], [3, {}]],
+        // both hands, high behind the head, and down across everything in front
+        snow2: [[0, {}], [.5, { r: [-4, -8], ang: -125, l: [-1, -6], lean: -6, wide: 9 }], [1, { r: [-6, -10], ang: -145, l: [-3, -8], lean: -9, crouch: 3, wide: 11 }], [1.18, { r: [13, 3], ang: 42, l: [8, 3], lean: 12, crouch: 6, wide: 13 }], [2.4, { r: [10, 5], ang: 58, l: [6, 5], lean: 7, crouch: 4, wide: 11 }], [3, {}]],
+      },
+      draw: {
+        snow1charge: {
+          dim: (e) => .28 * ramp(e.t, 0, MOVE.snow1.wu),
+          // snow gathers at the sheath
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.snow1.wu), c = cos(q.face), x = q.x - c * 8, y = q.y - HIP + 6;
+            if (E.field(e.cam, x - 50, y - 40, x + 50, y + 30, now / 1000)) { for (let i = 0; i < 10; i++) { const k = (rnd(i + 3) + e.t * 1.6) % 1; E.blob(x + (rnd(i + 4) - .5) * 44 * (1 - k), y + 8 - 14 * k, (6 - 3 * k) * u + 1, (6 - 3 * k) * u + 1, .7 - .35 * k, 1); } E.paint(g, SNOW); }
+            if (u > .65) SWORDS.pix.star(g, x + c * 6, y - 2, 5 + 8 * ramp(u, .65, 1), '#ffffff', .2, BLUE);
+          },
+        },
+        // the blade held high, cold light running up it
+        snow2charge: {
+          dim: (e) => .38 * ramp(e.t, 0, MOVE.snow2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.snow2.wu), c = cos(q.face), x = q.x - c * 8, y = q.y - HIP - 14;
+            if (E.field(e.cam, x - 70, y - 70, x + 70, y + 60, now / 1000)) { for (let i = 0; i < 16; i++) { const k = (rnd(i + 30) + e.t * 1.5) % 1, a = rnd(i + 31) * TAU, r = 52 * (1 - k) * (.5 + u * .5); E.blob(x + cos(a) * r, y + sin(a) * r * .8, 2 + 4 * k * u, 2 + 4 * k * u, .45 + .4 * k, .8); } E.blob(x, y, 9 * u + 2, 9 * u + 2, .4 + .6 * u, 1.3); E.paint(g, SNOW); }
+            if (u > .75) SWORDS.pix.star(g, x - c * 8, y - 10, 5 + 10 * ramp(u, .75, 1), '#ffffff', .1, BLUE);
+          },
+        },
+        // the snow plume: a long cut, and the snow thrown up all along behind him
+        snow1: {
+          dim: (e) => .3 * (1 - ramp(e.t, .4, 1)),
+          flash: (e) => .1 * (1 - ramp(e.t, 0, .08)),
+          over(g, e, now) {
+            const c = cos(e.a), s = sin(e.a), T = now / 1000, run = (e.d + 30) * out(ramp(e.t, 0, MOVE.snow1.act)), die = ramp(e.t, .45, 1.05), at = (u, up = 0) => [e.x + c * u, e.y + s * u - up];
+            const [ax, ay] = at(0), [bx, by] = at(run);
+            if (die < 1 && run > 12 && E.field(e.cam, min(ax, bx) - 40, min(ay, by) - 90, max(ax, bx) + 40, max(ay, by) + 24, T)) {
+              for (let i = 0; i <= 60; i++) { const k = i / 60, u = run * k; if (k < die * .7) continue;
+                // the plume rises just after he has gone by, highest in the middle, then falls back
+                const age = e.t - MOVE.snow1.act * k, rise = out(ramp(age, 0, .2)) * (1 - ramp(age, .35, .95)), h = 5 + 40 * sin(PI * k) * (.55 + .85 * rnd(i)) * rise, [px, py] = at(u);
+                E.blob(px, py - 2 - h * .4, 6, h * .6 + 2, .34 + .28 * k - .2 * die, 1.4 + die); E.blob(px, py - HIP + 2, 7, (3 + 4 * k) * (1 - die) + 1, .95 - .5 * die, .6); }
+              E.paint(g, SNOW);
+            }
+            const w = 8 * (1 - ramp(e.t, .25, .7)); if (w >= 1 && run > 12) { const [x0, y0] = at(run * ramp(e.t, .2, .7) * .8, HIP - 2), [x1, y1] = at(run + 16, HIP - 2); blade(g, x0, y0, x1, y1, w, PALE, BLUE, '#ffffff'); }
+            if (e.t < .3) SWORDS.pix.star(g, bx, by - HIP + 2, 15 * (1 - ramp(e.t, .1, .3)) + 3, '#ffffff', .2, BLUE);
+            for (let i = 0; i < 46; i++) { const k = rnd(i + 5), age = e.t - MOVE.snow1.act * k - .04; if (age < 0 || age > .5 + .5 * rnd(i + 6)) continue; const [px, py] = at((e.d + 30) * k); flake(g, px + (rnd(i + 7) - .5) * 34 * (age + .3), py - 14 - 36 * rnd(i + 8) * sin(PI * k) - 30 * out(ramp(age, 0, .25)) + 46 * age * age, rnd(i + 9) < .3 ? 4 : 2); }
+          },
+        },
+        // the huge half moon: one cleave, everything in front of him
+        snow2: {
+          dim: (e) => .4 * (1 - ramp(e.t, .35, .95)),
+          flash: (e) => .14 * (1 - ramp(e.t, 0, .1)),
+          over(g, e, now) {
+            const M = MOVE.snow2, T = now / 1000, k = out(ramp(e.t, 0, M.act)), die = ramp(e.t, .4, .95), fly = 14 * out(ramp(e.t, M.act, .7)), c = cos(e.a), s = sin(e.a);
+            // mirrored when he faces left, so that it still comes down from above
+            const flip = c < -.01 ? -1 : 1, a0 = -1.5 * flip, a1 = a0 + 3 * flip * k, ox = e.x + c * (8 + fly), oy = e.y - HIP + s * (8 + fly);
+            if (die < 1 && k > .05) halfMoon(g, e, T, ox, oy, e.a, M.reach - 22 + 10 * die, a0, a1, 17, die, 1 - ramp(e.t, .2, .6));
+            if (e.t < .12) SWORDS.pix.star(g, e.x + c * 70, e.y - HIP + s * 70, 30 * (1 - e.t * 6), '#ffffff', .25, BLUE);
+            for (let i = 0; i < 56; i++) { const age = e.t - M.act * rnd(i + 11); if (age < 0 || age > .45 + .45 * rnd(i + 12)) continue; const ang = e.a + (rnd(i + 13) - .5) * 2.9, r = M.reach - 24 + 70 * out(ramp(age, 0, .4)) * rnd(i + 14); flake(g, e.x + cos(ang) * r, e.y - HIP + sin(ang) * r + 40 * age * age, rnd(i + 15) < .3 ? 4 : 2, i % 4 ? '#ffffff' : '#a6ccee'); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
