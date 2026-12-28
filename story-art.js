@@ -257,16 +257,16 @@ window.STORYART = (() => {
     // drawing back: from close on him to the whole cove
     const z = 2.6 - 1.6 * ease(min(1, k / .75)), w = AW / z, h = AH / z, x0 = min(AW - w, max(0, rx + 20 - w / 2)), y0 = min(AH - h, max(0, ry - 20 - h / 2)); eg.clearRect(0, 0, AW, AH); eg.drawImage(mc, x0, y0, w, h, 0, 0, AW, AH); ctx.drawImage(ec, 0, 0, AW * 2, AH * 2);
   }
-  // the bubble ride: the groves go by underneath, and the camera goes along
+  // the bubble ride: Nick's picture goes by behind, the map's own quay and houses underneath, nearer and so faster
   function ride(ctx, k, figure, sprite, now) {
-    const g = mg, t = now / 1000, pan = ease(k) * 560; sea(g, pan * .6, t);
-    for (let i = 0; i < 6; i++) { const x = i * 150 - pan; if (x > -80 && x < 400) { mangrove(g, x + 40, 168, 34, '#6a5468', '#a8b86a', '#8a708a'); R(g, '#8ab85a', x, 150, 110, 4); R(g, '#4a7a4a', x, 154, 110, 8); for (const [dx, roof] of [[62, '#d8645a'], [88, '#4a8ab8']]) { R(g, '#f4e4c4', x + dx, 134, 18, 16); poly(g, [[x + dx - 3, 134], [x + dx + 9, 124], [x + dx + 21, 134]], roof); } } }
-    rising(g, 30, t);
+    const t = now / 1000, e = ease(k); paintPort(true);
+    ctx.save(); ctx.imageSmoothingEnabled = true; if (PICTURE && PICTURE.complete && PICTURE.width) ctx.drawImage(PICTURE, -round(e * 480), -150, 1120, 560); ctx.imageSmoothingEnabled = false;
+    const near = round(e * 360) * 2; for (let x = -near; x < 640; x += PW) ctx.drawImage(qc, x, 50); ctx.restore();
+    for (let i = 0; i < 30; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1; bubble(ctx, rnd(i * 7) * 660 - 10 + sin(t + i) * 6, 340 - u * 340, 3 + rnd(i * 11) * (i % 9 === 0 ? 18 : 7), min(1, (1 - u) * 2) * .85); }
     const x = round(120 + ease(k) * 60), y = round(72 + sin(t * 2.2) * 4 - sin(k * PI) * 26 + (k > .8 ? (k - .8) * 220 : 0) + (k < .2 ? (.2 - k) * 220 : 0));
-    ctx.drawImage(mc, 0, 0, AW * 2, AH * 2);
     R(ctx, INK, x * 2 - 2, y * 2 - 2, 4, 34); R(ctx, INK, x * 2 - 30, y * 2 + 76, 60, 12); R(ctx, '#c08a56', x * 2 - 26, y * 2 + 78, 52, 6);
     figure(sprite, x * 2, y * 2 + 78, { dir: 1, pose: 'idle', t: now });
-    ctx.save(); ctx.translate(x * 2, y * 2 - 46); const big = mg; ctx.globalAlpha = .9; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 48, 0, PI * 2); ctx.stroke(); ctx.globalAlpha = .14; ctx.fillStyle = '#dff8ff'; ctx.fill(); ctx.globalAlpha = 1; R(ctx, '#fff', -24, -26, 6, 6); ctx.restore();
+    ctx.save(); ctx.translate(x * 2, y * 2 - 46); ctx.globalAlpha = .9; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 48, 0, PI * 2); ctx.stroke(); ctx.globalAlpha = .14; ctx.fillStyle = '#dff8ff'; ctx.fill(); ctx.globalAlpha = 1; R(ctx, '#fff', -24, -26, 6, 6); ctx.restore();
   }
 
   // what the big figure of the menus cannot wear: a Marine’s cap, painted on his finished portrait (160 x 192)
