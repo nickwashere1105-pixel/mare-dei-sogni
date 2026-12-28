@@ -435,6 +435,43 @@
   L.luffy_shorts = { id: 'luffy_shorts', slot: 'legs', pants: L_BLUE, hem: .5, roll: L_FUR, boot: '#c8a050', top: .95, sole: '#7a5a28', deco: 'luffy_shorts' };
   L.luffy_sash = { id: 'luffy_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'sash', wide: 1, c: L_YEL, d: L_YELD, pic: ['aaaaa', 'aaaaa', 'bb...'], ink: { a: L_YEL, b: L_YELD } };
 
+  // ================= Sengoku, the retired Fleet Admiral =================
+  const SG_LINE = '#43226e', SG_BLUE = '#1c8ac4', SG_BLUED = '#106090', SG_LEAF = '#d4402c', SG_PALE = '#d4e4f0', SG_PALED = '#a8bcd0', SG_NAVY = '#2c3c64', SG_TIE = '#e85420', SG_TIE2 = '#f8d028', SG_RIM = '#a07c30', SG_SLIP = '#9a4c24';
+  const SGCOAT = [SNOW, SNOWD, SNOWL, SG_LINE, SNOWD, SNOWD];
+  const sgCollar = (k) => { const y = k.ty; if (k.side) { for (let j = -3; j <= 0; j++) { k.put(k.cx - 4, y + j, SNOWL); if (j > -3) k.put(k.cx - 3, y + j, SG_PALED); } return; }
+    if (k.back) { k.box(k.cx - 5, y - 2, 10, 2, SNOW); for (let x = k.cx - 5; x < k.cx + 5; x++) k.put(x, y - 2, SNOWL); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(5), y - 3, SNOWL); for (let d = 4; d <= 5; d++) { k.put(x(d), y - 2, SNOWL); k.put(x(d), y - 1, SNOW); } k.put(x(3), y - 1, SG_PALED); } };
+  D.sengoku_coat = {
+    rear(k) { if (!k.back) long(k, SGCOAT); },
+    body(k) { if (k.back) { long(k, SGCOAT); word(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? SNOWD : SNOW) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over(k) { shoulders(k); sgCollar(k); },
+  };
+  // the blue holiday shirt with red leaves
+  D.sengoku_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; const leaf = r >= k.torN - 3 && (x + r * 3 + 40) % 5 < 2; k.put(x, k.ty + r, leaf ? SG_LEAF : x >= i + w - 1 ? SG_BLUED : SG_BLUE); } }
+    if (!k.back && !k.side) { k.put(k.cx - 2, k.ty, '#48aadc'); k.put(k.cx + 1, k.ty, '#48aadc'); } } };
+  // the loud tie: red at the knot, yellow at the point, white zigzags
+  D.sengoku_tie = { body(k) { if (k.back) return; const x = k.side ? k.cx + 1 : k.cx - 1, w = k.side ? 1 : 2, n = k.torN + 2;
+    for (let y = 0; y < n; y++) { const c = y < n / 2 ? SG_TIE : y % 2 ? '#fff4e0' : SG_TIE2; for (let i = 0; i < w; i++) k.put(x + i, k.ty + y, c); if (!k.side && y >= n / 2 && y < n - 1) { k.put(x - 1, k.ty + y, c); k.put(x + 2, k.ty + y, c); } } } };
+  // pale shorts scattered with dark squares, bare shins, brown slippers
+  D.sengoku_shorts = {
+    legs(k) { if (!k.legCells) return; const p = k.ramp(SG_PALE), mine = (c) => c === p.m || c === p.d || c === p.l;
+      k.legCells((x, y, c) => { if (!mine(c)) return; if (y >= k.floor - 3) { k.put(x, y, c === p.d ? k.skin.d : k.skin.m); return; } if ((x + y * 2 + 60) % 5 < 2 && (y + 40) % 3 !== 2) k.put(x, y, SG_NAVY); }); },
+    waist(k) { if (k.back && k.B.cut === 'cape') return; const y = k.floor - 1; for (let x = k.cx - 6; x <= k.cx + 6; x++) { const c = k.get(x, y); if (c === k.skin.m || c === k.skin.d || c === k.skin.l) k.put(x, y, (x + 40) % 4 ? SG_SLIP : '#6a3014'); } },
+  };
+  // small round spectacles
+  const specs = (put, hx, hy, side, back) => { if (back) return; const at = side ? [[2, 4], [3, 4], [4, 5], [7, 5], [5, 6], [6, 6]] : [[0, 5], [3, 5], [4, 5], [7, 5], [1, 6], [2, 6], [5, 6], [6, 6]];
+    for (const [x, y] of at) put(hx + x, hy + y, SG_RIM); };
+  if (window.CHUNK) CHUNK.HATS.sengokuspecs = ({ hx, hy, side, back }) => specs(CHUNK.brush.put, hx, hy, side, back);
+
+  L.sengoku_glasses = { id: 'sengoku_glasses', slot: 'head', cut: 'sengokuspecs', c: SG_RIM };
+  L.sengoku_coat = { id: 'sengoku_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: '#ece8f6', sleeve: 0, under: '#d89c6c', trim: SG_LINE, button: SG_LINE, deco: 'sengoku_coat' };
+  L.sengoku_shirt = { id: 'sengoku_shirt', slot: 'body', cut: 'vest', c: SG_BLUE, sleeve: 5, arm: SG_BLUE, deco: 'sengoku_shirt' };
+  L.sengoku_shorts = { id: 'sengoku_shorts', slot: 'legs', pants: SG_PALE, hem: 1, seam: SG_PALED, deco: 'sengoku_shorts' };
+  L.sengoku_tie = { id: 'sengoku_tie', slot: 'acc', at: 'collar', side: 'o', kind: 'stie', z: 2, deco: 'sengoku_tie', c: SG_TIE, d: SG_TIE2, pic: ['.a.', 'aaa', 'bbb', '.b.'], ink: { a: SG_TIE, b: SG_TIE2 } };
+  if (window.WEARART) WEARART.HAT.sengokuspecs = (k) => { const s = k.hw / 8; specs((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -597,5 +634,20 @@
     luffy_shirt: ['.aa...aa.', 'aaa...aaa', 'aaac.baaa', 'aaaa.baaa', 'bbac.babb', '..aa.ba..', '..ac.ba..', '..aa.ba..', '.........'],
     luffy_shorts: ['.ccccccc.', '.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.bbb.bbb.', '.b.b.b.b.', '.........', '.........'],
     luffy_sash: ['.........', 'aaaaaaaaa', 'aaaaaaaaa', 'bbbbbbbbb', '.aa......', '.aa.a....', '.ab.a....', '.a..b....', '.........'],
+  });
+
+  const sengoku = [
+    { id: 'sengoku_glasses', name: 'Sengoku’s Round Glasses', cat: 'armor', part: 'head', def: 1, weight: .1, poise: 1, desc: 'Small round spectacles. They have read every strategy there is.', sprite: { acc: 'sengokuspecs' }, icon: ['sengoku_glasses', { a: '#d8a838' }] },
+    { id: 'sengoku_coat', name: 'Sengoku’s Marine Coat', cat: 'accessory', def: 16, weight: 4, poise: 5, desc: 'The white coat of command, gold on the shoulders, purple inside, justice on the back.', sprite: { clothes: 'coat', clothHex: '#f2f3f7', trimHex: '#43226e' }, icon: ['coat', { c: '#f2f3f7', d: '#b6bccc', w: '#43226e', g: '#f4c838' }] },
+    { id: 'sengoku_shirt', name: 'Sengoku’s Leaf Shirt', cat: 'armor', part: 'body', def: 5, weight: .8, poise: 2, desc: 'A bright blue holiday shirt with red maple leaves. Retirement suits him.', sprite: { clothes: 'vest', clothHex: '#1c8ac4' }, icon: ['sengoku_shirt', { a: '#1c8ac4', b: '#d4402c' }] },
+    { id: 'sengoku_shorts', name: 'Sengoku’s Patterned Shorts', cat: 'armor', part: 'legs', def: 3, weight: .7, poise: 1, desc: 'Pale shorts scattered with dark squares, and brown slippers.', sprite: { pantsHex: '#d4e4f0' }, icon: ['sengoku_shorts', { a: '#d4e4f0', b: '#2c3c64' }] },
+    { id: 'sengoku_tie', name: 'Sengoku’s Loud Tie', cat: 'accessory', weight: .1, desc: 'Orange and yellow with white zigzags. Nobody dares to mention it.', icon: ['sengoku_tie', { a: '#e85420', b: '#f8d028', c: '#ffffff' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(sengoku.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Sengoku', ...d })));
+  Object.assign(PX.ICONS, {
+    sengoku_glasses: ['.........', '.........', '.aa...aa.', 'a..aaa..a', 'a..a.a..a', '.aa...aa.', '.........', '.........', '.........'],
+    sengoku_shirt: ['.aa...aa.', 'aaaa.aaaa', 'aaaa.aaaa', 'aaaaaaaaa', '..aaaaa..', '..baaab..', '..bbabb..', '..abbba..', '.........'],
+    sengoku_shorts: ['.aaaaaaa.', '.abaabaa.', '.aaaaaaa.', '.baa.aab.', '.aab.baa.', '.ba...ab.', '.........', '.........', '.........'],
+    sengoku_tie: ['...aaa...', '...aaa...', '....a....', '...aaa...', '...cbc...', '..bcbcb..', '..cbbbc..', '...bbb...', '....b....'],
   });
 })();
