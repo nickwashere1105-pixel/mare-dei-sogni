@@ -583,7 +583,7 @@
       k.put(x0, top + y, y % 2 ? BB_FUR : BB_FURD); if (y % 3 === 0) k.put(x0 - 1, top + y, BB_FUR); if (!k.side) { k.put(x1, top + y, y % 2 ? BB_FUR : BB_FURD); if (y % 3 === 1) k.put(x1 + 1, top + y, BB_FUR); } }
     for (let x = k.side ? k.cx - 6 : k.cx - 8; x <= (k.side ? k.cx - 1 : k.cx + 7); x++) if (k.side || k.back || x < k.cx - 4 || x > k.cx + 3) k.put(x, k.floor - 1, x % 2 ? BB_FUR : BB_FURD); };
   const furCollar = (k) => { const y = k.ty - 1; const tu = (x, j, w) => { for (let i = 0; i < w; i++) { k.put(x + i, j, (x + i) % 2 ? BB_FURL : BB_FUR); k.put(x + i, j + 1, (x + i) % 3 ? BB_FUR : BB_FURD); if ((x + i) % 2 === 0) k.put(x + i, j - 1, BB_FUR); } };
-    if (k.side) { tu(k.cx - 6, y, 4); return; } if (k.back) { tu(k.cx - 7, y, 14); return; } tu(k.cx - 8, y, 4); tu(k.cx + 4, y, 4); };
+    if (k.side) { tu(k.cx - 5, y, 3); return; } if (k.back) { tu(k.cx - 6, y, 12); return; } tu(k.cx - 6, y, 2); tu(k.cx + 4, y, 2); };
   D.teach_coat = {
     rear(k) { if (!k.back) { long(k, BBCOAT); fur(k); } },
     body(k) { if (k.back) { long(k, BBCOAT); fur(k); return; }
@@ -619,9 +619,9 @@
   // ================= Shiki, the Golden Lion =================
   const SK_Y = '#fcc838', SK_O = '#d88410', SK_OD = '#a05c08', SK_M = '#ffe878', SK_K = '#201c24', SK_KD = '#100e14', SK_KL = '#38323e', SK_PINK = '#e87884', SK_OLIVE = '#707c2c', SK_OLIVED = '#47501c', SK_RED = '#a82c38', SK_REDD = '#701824', SK_HAK = '#c87010', SK_HAKD = '#8c4a08', SK_GOLD = '#f4c838';
   // the great striped mantle with its pale mane, falling far past the shoulders
-  const mantle = (k) => { const top = k.ty - 1, n = k.floor - 1 - top; for (let y = 0; y <= n; y++) { const g = y < 3 ? y : R(2 + y * 3 / n), b = k.side ? k.blow(y, n) : 0, x0 = (k.side ? k.cx - 5 - b : k.cx - 5) - g, x1 = k.side ? k.cx - 1 - (b >> 1) : k.cx + 4 + g;
+  const mantle = (k) => { const top = k.ty - 1, n = k.floor - 1 - top; for (let y = 0; y <= n; y++) { const g = y < 3 ? 0 : R(y * 2 / n), b = k.side ? k.blow(y, n) : 0, x0 = (k.side ? k.cx - 5 - b : k.cx - 5) - g, x1 = k.side ? k.cx - 1 - (b >> 1) : k.cx + 4 + g;
       for (let x = x0; x <= x1; x++) { if (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3) continue; const edge = x === x0 || (!k.side && x === x1); k.put(x, top + y, edge ? (y % 2 ? SK_M : SK_Y) : (x + 40) % 3 === 0 ? SK_O : y === n ? SK_OD : SK_Y); }
-      if (y % 2 === 0) { k.put(x0 - 1, top + y, SK_M); if (!k.side) k.put(x1 + 1, top + y, SK_M); } } };
+      if (y % 4 === 2) { k.put(x0 - 1, top + y, SK_M); if (!k.side) k.put(x1 + 1, top + y, SK_M); } } };
   const mane = (k) => { const y = k.ty - 1; const tu = (x, j, w) => { for (let i = 0; i < w; i++) { k.put(x + i, j, SK_M); k.put(x + i, j + 1, (x + i) % 2 ? SK_M : SK_Y); if ((x + i) % 2 === 0) k.put(x + i, j - 1, SK_M); } };
     if (k.side) { tu(k.cx - 6, y, 4); return; } if (k.back) { tu(k.cx - 7, y, 14); return; } tu(k.cx - 8, y, 4); tu(k.cx + 4, y, 4); for (let j = 1; j < 5; j++) { k.put(k.cx - 6 + (j % 2), y + j, SK_M); k.put(k.cx + 5 - (j % 2), y + j, SK_M); } };
   D.shiki_mantle = {
