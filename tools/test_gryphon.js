@@ -1,0 +1,28 @@
+// node tools/test_gryphon.js — Gryphon, the sword of Shanks, and its two moves: Divine Departure (F) and Emperor's Presence (Y)
+const R = require('path').join(__dirname, '..');
+const { start } = require(R+'/tools/test_ope.js');
+(async()=>{ const T=await start(), {page,run}=T, ev=(f,a)=>page.evaluate(f,a); let fail=0;
+ const check=(n,ok,x='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+n+(ok?'':' '+x))};
+ await ev(()=>{window.__game.player.fruit=null}); await T.hold('gryphon'); await run(1500);
+ const st=()=>ev(()=>{const p=window.__game.player;return{clip:p.state==='attack'&&p.move.clip,st:p.st,x:p.x,w:p.wb.w.id,wcd:{...(p.wcd||{})},hp:window.__game.enemies.map(e=>e.hp)}});
+ const ready=()=>ev(()=>{const p=window.__game.player;p.wcd={};p.st=p.maxSt;p.state='move';p.move=null;p.face=0;p.lock=null});
+ check('Gryphon in hand',(await st()).w==='gryphon');
+ await T.foes([['brute',150,0],['marine',270,30],['marine',-90,0],['marine',520,0]]); await ready(); await T.key('KeyF',50); await run(3400); let s=await st();
+ check(`Divine Departure hits both once (${9000-s.hp[0]}, ${9000-s.hp[1]})`,s.hp[0]<9000&&s.hp[1]<9000&&9000-s.hp[0]<1400,JSON.stringify(s));
+ check('not behind or past range; cooldown; ends',s.hp[2]===9000&&s.hp[3]===9000&&s.wcd.gry1>8&&!s.clip,JSON.stringify(s));
+ const foes=()=>ev(()=>window.__game.enemies.map(e=>({k:e.kind,hp:e.hp,alive:e.alive!==false,st:e.state,m:e.marks?Object.keys(e.marks):[],bare:e.bare>performance.now(),x:Math.round(e.x)})));
+ await T.foes([['brute',70,0],['thug',0,100],['marine',-120,0],['marine',320,0]]); await ev(()=>{const e=window.__game.enemies[2];e.hp=e.maxHp=140}); await ready(); await T.key('KeyY',50); await run(1200); s=await st();
+ check('nothing is hurt before the release',s.hp[0]===9000&&s.hp[1]===9000&&s.hp[2]===140,JSON.stringify(s));
+ await run(1000); let f=await foes();
+ check('the weak one drops (fell, hands empty)',f[2].m.includes('gr_fell')&&f[2].bare||!f[2].alive,JSON.stringify(f));
+ check('a common one buckles, an elite reels, all round',f[1].m.includes('gr_buckle')&&f[0].m.includes('gr_reel')&&f[1].hp<9000&&f[0].hp<9000,JSON.stringify(f));
+ await run(900); f=await foes(); s=await st();
+ check('the weak one is out; far one untouched',!f[2].alive&&f[3].hp===9000&&!f[3].m.length,JSON.stringify(f));
+ check('cooldown; ends',s.wcd.gry2>20&&!s.clip,JSON.stringify(s));
+ await run(3000); f=await foes(); check('they recover',f[0].m.length===0&&f[1].m.length===0&&f[0].st!=='stagger',JSON.stringify(f));
+ await T.foes([['sable',80,0]]); await ready(); await T.key('KeyY',50); await run(1900); f=await foes();
+ check('a boss shivers and is not held',f[0].m.includes('gr_awe')&&f[0].hp<9000&&f[0].alive,JSON.stringify(f));
+ await run(2200);
+ await ev(()=>{window.GAME.equipSlot('main',null);window.__game.openMenu('weaponchest')}); await run(300);
+ await ev(()=>[...document.querySelectorAll('.mi')].find(b=>/^Gryphon/.test(b.textContent.trim())).click()); await run(300); check('weapon chest hands it over',(await st()).w==='gryphon');
+ check('no errors',!T.errors.length,T.errors.slice(0,4).join('|')); await T.close(); process.exit(fail?1:0); })();
