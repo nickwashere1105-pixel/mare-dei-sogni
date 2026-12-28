@@ -1376,6 +1376,9 @@
     });
   }
 
+  // ================= Oto and Kogarashi, the two swords of Shiki the Golden Lion =================
+  ITEMS.add([sword('shikiswords', 'Oto and Kogarashi', 'daggers', 152, 4.8, { str: 'B', dex: 'A', tec: 'B' }, 'legendary', 'The pair of blades of Shiki the Golden Lion, one in each hand.', 'Slash Wave', 'Shishi Senjindani')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
