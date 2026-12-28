@@ -2769,6 +2769,9 @@
     });
   }
 
+  // ================= Kogatana, the knife Mihawk wears round their neck =================
+  ITEMS.add([sword('kogatana', 'Kogatana', 'cutlass', 138, 1.4, { str: 'E', dex: 'S', tec: 'A' }, 'legendary', 'The little cross-shaped knife Dracule Mihawk wears on a chain. It once stopped three swords at a single point.', 'Little Blade', 'Hawk\'s Point')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
