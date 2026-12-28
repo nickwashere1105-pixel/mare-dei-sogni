@@ -656,8 +656,12 @@
     if (k.back) { k.box(k.cx - 4, y - 2, 8, 2, SR_BLK); for (let x = k.cx - 4; x < k.cx + 4; x++) k.put(x, y - 2, SR_GOLD); k.box(k.cx - 6, y, 12, 2, SR_BLUE); for (let x = k.cx - 6; x < k.cx + 6; x++) k.put(x, y + 1, SR_BLUED); return; }
     for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(4), y - 2, SR_GOLD); k.put(x(3), y - 1, SR_GOLD); k.put(x(4), y - 1, SR_BLK); k.put(x(3), y, SR_BLK); for (let d = 4; d <= 5; d++) { k.put(x(d), y, SR_BLUEL); k.put(x(d), y + 1, SR_BLUE); k.put(x(d), y + 2, SR_BLUED); } }
     for (let i = -3; i < 3; i++) { k.put(k.cx + i, y + 1, i < 0 ? SR_BLUE : SR_BLUEL); k.put(k.cx + i, y + 2, SR_BLUED); } };
+  // seen from the front the cloak hangs open: all of its red inside, blue only along the outer edges
+  const srInside = (k) => { const top = k.ty, n = k.floor - 2 - top; for (let y = 0; y <= n; y++) { const g = R(y * 2 / n), b = k.side ? k.blow(y, n) : 0;
+      const x0 = k.side ? k.cx - 4 - g - b : k.cx - 6 - g, x1 = k.side ? k.cx - 1 - (b >> 1) : k.cx + 5 + g;
+      for (let x = x0; x <= x1; x++) { const out = k.side ? x < x0 + 2 : x === x0 || x === x1, fold = (x + 40) % 4 === 0; k.put(x, top + y, y === n ? SR_BLUED : out ? (x === x0 + 1 ? SR_BLUEL : SR_BLUE) : fold ? '#6c0c10' : SR_RED); } } };
   D.shamrock_cloak = {
-    rear(k) { if (!k.back) long(k, SRCOAT); },
+    rear(k) { if (!k.back) srInside(k); },
     body(k) { if (k.back) { long(k, SRCOAT); return; }
       for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: SR_BLK, d: SR_BLKD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
     over: srCollar,
