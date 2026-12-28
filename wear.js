@@ -114,6 +114,7 @@
     officercutlass: { art: 'cutlass', carry: 'hip', len: 13, bend: .35, blade: '#e6ecf4', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#24365a', saya: '#1f2c48', band: '#f0c850' },
     crescentsabre: { art: 'cutlass', carry: 'hip', len: 13, bend: 1.05, belly: 1, blade: '#fbeebc', spine: '#c09c50', guard: '#dfe6f4', hilt: '#2a2a62', saya: '#2a2a62', band: '#fbeebc' },
     durandal: { art: 'cutlass', carry: 'hip', len: 15, bend: .2, blade: '#f4f8ff', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#7a1f4a', saya: '#e8e0cc', band: '#f0c850' },
+    napoleon: { art: 'cutlass', carry: 'hip', len: 19, bend: .55, belly: 1, blade: '#eef3fb', spine: '#93a2b8', guard: '#1c1a26', hilt: '#6a1a2a', saya: '#1c1a26', band: '#f0c850', bicorne: '#f0c850' },
     gabanaxes: { art: 'axes', carry: 'belt', len: 15, blade: '#aab6c8', spine: '#5e6a82', edge: '#f4f8ff', hilt: '#4a2c14', wrap: '#9a6a34', guard: '#d8a838' },
     shikiswords: { art: 'daggers', carry: 'hip', len: 17, long: 1, bend: .3, blade: '#dfe8f8', spine: '#6a7692', edge: '#ffffff', wrap: '#c8a048', hilt: '#5a1420', guard: '#f0c040', saya: '#8a1a24' },
     vistaswords: { art: 'daggers', carry: 'hip', len: 18, long: 1, bend: .15, blade: '#e8eef8', spine: '#7a86a0', edge: '#ffffff', wrap: '#d8d0c0', hilt: '#2a2430', guard: '#d8a838', saya: '#2a3a2a' },
