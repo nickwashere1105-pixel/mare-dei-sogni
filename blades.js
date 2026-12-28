@@ -1613,6 +1613,115 @@
     });
   }
 
+  // ================= Kessui, Hannyabal's naginata with a blade on each end =================
+  ITEMS.add([sword('kessui', 'Kessui', 'spear', 154, 5.6, { str: 'A', dex: 'B', tec: 'B' }, 'legendary', 'The double naginata of Impel Down\'s vice warden. Its name means blood sucker.', 'Hell Charge', 'Inferno Hell Wheel')]);
+
+  {
+    const E = ENERGY, FIRE = E.palette(['#1a0402', '#4a0e04', '#9a2408', '#e8641a', '#ffc23c', '#fff6d0']), INK = '#4a0e04', HOT = '#fff6d0';
+    const MOVE = {
+      kessui1: { name: 'Hell Charge', tone: [180, 620], m: 2.9, wu: .46, act: .24, rec: .55, stam: 32, stag: 80, knock: 70, cd: 8, far: 150, wide: 30, ahead: 90 },
+      // one great wheel rolls away from him, grinding what it passes (three bites at most each), and bursts where it stops
+      kessui2: { name: 'Inferno Hell Wheel', tone: [120, 480], m: 1.15, wu: .7, act: .14, rec: .8, stam: 50, stag: 26, knock: 4, cd: 16, far: 190, roll: .9, r: 48, steps: 9, last: 2.6, blast: 72, ahead: 110 },
+    };
+    const RY = .75;
+    MOVE.kessui1.tick = (p, mv, dt, W) => {
+      const M = MOVE.kessui1; if (p.t < mv.wu) return;
+      if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.far), t: 0, done: new Set() };
+      const G = mv.go; if (G.t >= 1) return;
+      G.t = min(1, G.t + dt / mv.act); const c = cos(G.a), s = sin(G.a); p.x = G.x + c * G.d * G.t; p.y = G.y + s * G.d * G.t;
+      // the point runs ahead of him, and takes each one once
+      const tip = G.d * G.t + 34; let n = 0; for (const e of W.targets()) { if (G.done.has(e)) continue; const along = (e.x - G.x) * c + (e.y - G.y) * s, off = abs((e.y - G.y) * c - (e.x - G.x) * s); if (along > -10 && along < tip + (e.r || 8) && off < M.wide + (e.r || 8) && W.clear(G.x, G.y, e.x, e.y)) { G.done.add(e); W.damage(e, { ...mv, type: 'skill' }, G.a + ((e.y - G.y) * c - (e.x - G.x) * s < 0 ? -1.35 : 1.35)); n++; } } if (n) { W.freeze(.1); W.shake(7); }
+    };
+    MOVE.kessui1.see = (W, q, S) => {
+      const M = MOVE.kessui1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.far * gone, y = q.y - sin(a) * M.far * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.far) : M.far;
+      if (S.near) { W.noise(.45, .32, 900); W.tone(520, .3, 'sawtooth', .1, -320); W.tone(80, .4, 'sine', .24, -30); W.shake(5); W.later(M.act, () => { W.noise(.35, .3, 1600); W.tone(65, .45, 'sine', .26, -24); W.shake(8); }); }
+      return { ...S, k: 'kessui1', x, y, d, dur: M.act + .55 };
+    };
+    MOVE.kessui2.tick = (p, mv, dt, W) => {
+      const M = MOVE.kessui2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), d = reach(W, x, y, p.face, M.far), bites = new Map();
+      const hit = (W2, at, r, m, last) => { if (p.state === 'dead') return; const X = x + c * at, Y = y + s * at; let n = 0; for (const e of W2.targets()) if (hypot(e.x - X, (e.y - Y) / RY) < r + (e.r || 8) && (last || (bites.get(e) || 0) < 3) && W2.clear(x, y, e.x, e.y)) { bites.set(e, (bites.get(e) || 0) + 1); W2.damage(e, { ...mv, m, stag: last ? 110 : mv.stag, knock: last ? 80 : mv.knock, type: 'skill' }, atan2(e.y - Y, e.x - X)); n++; } if (n) { W2.freeze(last ? .13 : .02); W2.shake(last ? 9 : 2); } };
+      const at = (i) => 22 + max(0, d - 22) * i / M.steps;
+      hit(W, at(0), M.r, mv.m, false); for (let i = 1; i <= M.steps; i++) SWORDS.after(M.roll * i / M.steps, (W2) => hit(W2, at(i), M.r, mv.m, false)); SWORDS.after(M.roll + .1, (W2) => hit(W2, d, M.blast, M.last, true));
+    };
+    MOVE.kessui2.see = (W, q, S) => {
+      const M = MOVE.kessui2, d = reach(W, q.x, q.y, S.a, M.far), end = M.roll + .1;
+      if (S.near) { for (let i = 0; i < 7; i++) { const turn = () => { W.noise(.2, .2, 600 + i * 90); W.tone(120 + i * 18, .16, 'sawtooth', .07, 80); W.shake(3); }; if (i) W.later(M.roll * i / 7, turn); else turn(); } W.later(end, () => { W.noise(.55, .35, 1100); W.tone(62, .6, 'sine', .3, -22); W.shake(10); }); }
+      return { ...S, k: 'kessui2', x: q.x, y: q.y, d, dur: end + .6 };
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const sliver = (g, f, w, col = HOT) => { const m = 18, L = [], R = []; for (let i = 1; i < m; i++) { const u = i / m, [X, Y] = f(u), [X0, Y0] = f(u - .03), [X1, Y1] = f(u + .03), d = hypot(X1 - X0, Y1 - Y0) || 1, nx = -(Y1 - Y0) / d, ny = (X1 - X0) / d, h = w * .5 * sin(PI * u) + 1; L.push([X + nx * h, Y + ny * h]); R.unshift([X - nx * h, Y - ny * h]); } poly(g, [f(0), ...L, f(1), ...R], col, null); };
+    SWORDS.add({
+      moves: MOVE, by: { kessui: ['kessui1', 'kessui2'] },
+      casts: {
+        // drawn back over the hip, then thrown out straight at full stretch
+        kessui1: [[0, {}], [.5, { r: [-7, 0], ang: 4, l: [-2, 2], lean: -3, crouch: 4, wide: 10 }], [1, { r: [-11, 0], ang: 0, l: [-4, 2], lean: -6, crouch: 7, wide: 13 }], [1.2, { r: [16, -1], ang: 0, l: [6, 1], lean: 14, crouch: 6, wide: 14 }], [2.4, { r: [14, 0], ang: 4, l: [5, 2], lean: 9, crouch: 5, wide: 12 }], [3, {}]],
+        // held level in front and spun
+        kessui2: [[0, {}], [.5, { r: [4, -6], ang: -40, l: [-6, -4], wide: 11 }], [1, { r: [6, -8], ang: -90, l: [-8, -6], crouch: 3, wide: 13 }], [1.3, { r: [10, -2], ang: 180, l: [-10, -2], crouch: 5, wide: 14 }], [1.8, { r: [10, -2], ang: 720, l: [-10, -2], crouch: 5, wide: 14 }], [2.5, { r: [10, -2], ang: 1080, l: [-10, -2], crouch: 4, wide: 12 }], [3, {}]],
+      },
+      draw: {
+        kessui1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.kessui1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.kessui1.wu), x = q.x, y = q.y - HIP, c = cos(e.a), s = sin(e.a);
+            if (E.field(e.cam, x - 80, y - 70, x + 80, y + 50, now / 1000)) { for (let i = 0; i < 22; i++) { const k = (rnd(i + 20) + e.t * 1.8) % 1, a = rnd(i + 21) * TAU, r = 52 * (1 - k); E.blob(x - c * 12 + cos(a) * r, y - s * 12 + sin(a) * r * .7, 2 + 7 * k * u, 2 + 6 * k * u, .4 + .42 * k, 1.2); } E.blob(x - c * 14, y - s * 14, 13 * u + 2, 12 * u + 2, .5 + .6 * u, 1.6); E.paint(g, FIRE); }
+            if (u > .72) SWORDS.pix.star(g, x + c * 16, y + s * 16, 5 + 12 * ramp(u, .72, 1), '#ffffff', .3, INK);
+          },
+        },
+        kessui2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.kessui2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.kessui2.wu), x = q.x, y = q.y - HIP - 4;
+            if (E.field(e.cam, x - 90, y - 70, x + 90, y + 60, now / 1000)) { for (let i = 0; i <= 44; i++) { const k = i / 44; if (k > u) break; const a = k * 10 + e.t * 12, r = 26 + 14 * k; E.blob(x + cos(a) * r, y + sin(a) * r * .7, 3 + 8 * k, 3 + 7 * k, .5 + .45 * k, 1.3); } E.paint(g, FIRE); }
+          },
+        },
+        // the burning lance: one long blade of fire, its point ahead of him and its tail where he started
+        kessui1: {
+          dim: (e) => .55 * (1 - ramp(e.t, MOVE.kessui1.act + .2, MOVE.kessui1.act + .5)),
+          over(g, e, now) {
+            const M = MOVE.kessui1, T = now / 1000, c = cos(e.a), s = sin(e.a), go = ramp(e.t, 0, M.act), tip = e.d * go + 40, d = e.t - M.act, die = ramp(d, .1, .5); if (die >= 1) return;
+            const at = (u, v) => [e.x + c * u - s * v, e.y - HIP + s * u + c * v], tail = max(-12, tip - 190) + (tip + 12) * .55 * die;
+            if (d >= 0 && d < .07) { g.globalAlpha = .82; E.burst(g, ...at(tip - 14, 0), '#1c0602', '#ffc23c', e.cam[0], e.cam[1], 91); g.globalAlpha = 1; }
+            const [mx, my] = at(tip / 2, 0), R = tip / 2 + 90;
+            if (E.field(e.cam, mx - R, my - R, mx + R, my + R, T)) {
+              for (let i = 0; i <= 48; i++) { const k = i / 48, u = tail + (tip - tail) * k, w = (8 + 36 * sin(PI * min(1, k * .8)) * (1 - k * k * k)) * (1 - die * .8) + 3, [X, Y] = at(u, 0); E.blob(X, Y, w * 1.3, w * 1.3, .42 + .2 * k - .12 * die, 1.8); E.blob(X, Y, w * .7, w * .7, .72 + .2 * k - .3 * die, 1); E.blob(X, Y, w * .28 + 2, w * .28 + 2, 1.16 - .5 * die, .35); }
+              for (const v of [-1, 1]) E.arc(E.bolt(at(tail, v * 26), at(tip - 8, v * 4), T, v + 4, 12, 2, 6 * (1 - die) + 1), 1 - .35 * die);
+              if (d >= 0 && die < .5) { const [hx, hy] = at(tip - 10, 0); E.blob(hx, hy, 46 * out(ramp(d, 0, .12)) * (1 - die) + 2, 40 * out(ramp(d, 0, .12)) * (1 - die) + 2, 1.15 - .8 * ramp(d, 0, .3), 1.4); for (let j = 0; j < 6; j++) { const a = e.a + (j - 2.5) * .55; E.arc(E.bolt([hx, hy], [hx + cos(a) * 66, hy + sin(a) * 60], T, j + 3, 8, 8 * (1 - die) + 1, 2), 1); } }
+              E.paint(g, FIRE);
+            }
+            if (die < .6) sliver(g, (u) => at(tail + 18 + (tip - tail - 12) * u, 0), 18 * (1 - die));
+            for (let i = 0; i < 80; i++) { const born = rnd(i + 30) * M.act, age = e.t - born; if (age < 0 || age > .3 + .4 * rnd(i + 31)) continue; const [X, Y] = at(e.d * born / M.act + 20, (rnd(i + 32) - .5) * 60); dot(g, X - c * 50 * age + (rnd(i + 33) - .5) * 60 * age, Y - s * 50 * age - 90 * age, i % 3 ? '#ffc23c' : '#fff6d0', rnd(i + 34) < .3 ? 4 : 2); }
+          },
+        },
+        // one huge wheel of fire rolling away, the road burning behind it
+        kessui2: {
+          dim: (e) => { const end = MOVE.kessui2.roll + .1; return .6 * ramp(e.t, 0, .08) * (1 - ramp(e.t, end + .25, end + .6)); },
+          over(g, e, now) {
+            const M = MOVE.kessui2, T = now / 1000, c = cos(e.a), s = sin(e.a), end = M.roll + .1, d = e.t - end, die = ramp(d, .05, .55); if (die >= 1) return;
+            const go = ramp(e.t, 0, M.roll), at = 22 + max(0, e.d - 22) * go, grow = out(ramp(e.t, 0, .16));
+            const gy = e.y + 6, X = e.x + c * at, R = 50 * grow * (1 + .6 * out(die)), Y = gy + s * at - R * .8, wide = .4 + .5 * abs(c), spin = e.t * 14 * (c < 0 ? -1 : 1);
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#1c0602', '#ffc23c', e.cam[0], e.cam[1], 97); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(e.x, X) - 130, Math.min(gy, Y) - 160, Math.max(e.x, X) + 130, Math.max(gy, Y) + 120, T)) {
+              // the road: flames standing where it has rolled, dying from the back
+              for (let i = 0; i <= 44; i++) { const k = i / 44, u = 8 + (at - 8) * k, born = M.roll * max(0, u - 22) / Math.max(1, e.d - 22), age = e.t - born, live = 1 - ramp(age, .25, .95); if (live <= 0) continue; const h = (26 + 40 * k) * (.45 + .9 * rnd(i + floor(T * 11))) * live, fx = e.x + c * u, fy = gy + s * u; E.blob(fx, fy - h * .42, 11, h * .62 + 2, .5 + .25 * k, 1.5); E.blob(fx, fy - h * .15, 9, h * .3 + 2, .8 * live + .1, .9); E.blob(fx, fy, 11, 9 * live + 2, .95 * live + .1, .5); }
+              if (die < .65) for (let i = 0; i <= 64; i++) { const a = i * TAU / 64; E.blob(X + cos(a) * R * wide, Y + sin(a) * R, R * .27 * (1 - die) + 3, R * .27 * (1 - die) + 3, .68, 1.5); }
+              if (die < .55) for (let j = 0; j < 7; j++) { const a0 = j * TAU / 7 + spin; for (let i = 0; i <= 10; i++) { const u = i / 10, a = a0 - (c < 0 ? -1 : 1) * u * 1.1, r = R * (1 + .65 * u); E.blob(X + cos(a) * r * wide, Y + sin(a) * r, R * .3 * (1 - u) * (1 - die) + 3, R * .3 * (1 - u) * (1 - die) + 3, .86 - .44 * u, 1.2); } }
+              if (die < .4) E.blob(X, Y, R * .7 * wide, R * .7, .46, 1.5);
+              if (d >= 0 && die < .5) { E.blob(X, Y + 10, 110 * out(ramp(d, 0, .13)) * (1 - die) + 2, 90 * out(ramp(d, 0, .13)) * (1 - die) + 2, 1.18 - .9 * ramp(d, 0, .3), 1.4); for (let j = 0; j < 8; j++) { const a = j * TAU / 8 + .2; E.arc(E.bolt([X, Y], [X + cos(a) * 110 * out(ramp(d, 0, .16)), Y + sin(a) * 90 * out(ramp(d, 0, .16))], T, j + 7, 9, 10 * (1 - die) + 1, 2), 1); } }
+              E.paint(g, FIRE);
+            }
+            if (die < .45) {
+              for (let j = 0; j < 3; j++) { const a0 = j * TAU / 3 + spin; sliver(g, (u) => { const a = a0 + (c < 0 ? -1 : 1) * u * 1.9; return [X + cos(a) * R * wide, Y + sin(a) * R]; }, R * .26 * (1 - die * 2)); }
+              // the naginata turning at its heart
+              const a = spin * 1.2, p1 = [X - cos(a) * R * .8 * wide, Y - sin(a) * R * .8], p2 = [X + cos(a) * R * .8 * wide, Y + sin(a) * R * .8]; stroke(g, [p1, p2], 8, INK); stroke(g, [p1, p2], 4, '#8a3a2a'); for (const [q0, q1] of [[p1, p2], [p2, p1]]) sliver(g, (u) => [q0[0] + (q1[0] - q0[0]) * u * .34, q0[1] + (q1[1] - q0[1]) * u * .34], 9 * (1 - die * 2), '#ffffff');
+            }
+            for (let i = 0; i < 120; i++) { if (d < 0) { const born = rnd(i + 40) * e.t, age = e.t - born; if (age > .4) continue; const u = 22 + max(0, e.d - 22) * ramp(born, 0, M.roll); dot(g, e.x + c * u + (rnd(i + 41) - .5) * 60 - c * 40 * age, gy + s * u - 10 - rnd(i + 42) * 50 - 80 * age + 150 * age * age, i % 3 ? '#ffc23c' : '#fff6d0', rnd(i + 43) < .3 ? 4 : 2); } else { const life = .25 + .3 * rnd(i + 44); if (d > life) continue; const a = rnd(i + 45) * TAU, v = 100 + 260 * rnd(i + 46); dot(g, X + cos(a) * (30 + v * d), Y + sin(a) * (30 + v * d) + 150 * d * d, i % 3 ? '#ffc23c' : '#fff6d0', rnd(i + 47) < .3 ? 4 : 2); } }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
