@@ -2444,6 +2444,108 @@
   // ================= Shirauo, Amande's nodachi =================
   ITEMS.add([sword('shirauo', 'Shirauo', 'katana', 158, 5.0, { str: 'C', dex: 'A', tec: 'A' }, 'legendary', 'The long nodachi of Charlotte Amande, Big Mom\'s third daughter. A white icefish guards the grip, and it cuts as slowly or as cleanly as she pleases.', 'Slow Ballad', 'Slow Waltz')]);
 
+  {
+    const E = ENERGY, ICE = E.palette(['#0c1020', '#2a2a5a', '#565a9a', '#96a8d8', '#dce8fa', '#ffffff']), INK = '#2a2a5a', HOT = '#ffffff';
+    const MOVE = {
+      // one long unhurried cut, thin as a thread; a moment later it opens where it was aimed
+      shira1: { name: 'Slow Ballad', tone: [520, 260], m: 3, wu: .62, act: .12, rec: .75, stam: 36, stag: 95, knock: 120, cd: 9, far: 190, past: 46, wide: 22, radius: 48, hold: .34, ahead: 140 },
+      // three turning beats, each one pushing the ring farther out
+      shira2: { name: 'Slow Waltz', tone: [440, 660], m: 1.5, wu: .6, act: .9, rec: .6, stam: 54, stag: 45, knock: 30, cd: 18, beats: [0, .34, .68], rings: [74, 108, 146], ahead: 110 },
+    };
+    const RY = .52;
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function silk(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .35, r * .35, 1.05, .45); } }
+    const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 40 }, (_, i) => f(a + (b - a) * i / 39)), max(2, round(w)), HOT); };
+    const motes = (g, f, d, n, seed) => { for (let i = 0; i < n; i++) { const life = .25 + .4 * rnd(i + seed); if (d > life) continue; const [X, Y] = f(rnd(i + seed + 1)), a = TAU * rnd(i + seed + 2), v = 16 + 70 * rnd(i + seed + 3); dot(g, X + cos(a) * v * d, Y + sin(a) * v * d * .7 + 40 * d * d, i % 3 ? '#dce8fa' : '#ffffff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    const along = (x, y, a, d, past) => [x + cos(a) * (d + past), y + sin(a) * (d + past)];
+    MOVE.shira1.tick = (p, mv, dt, W) => {
+      const M = MOVE.shira1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), [X, Y] = along(x, y, a, d, 0), [EX, EY] = along(x, y, a, d, M.past);
+      SWORDS.after(M.hold, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d + M.past && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, e.y - Y) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.15); W2.shake(8); } });
+    };
+    MOVE.shira1.see = (W, q, S) => {
+      const M = MOVE.shira1;
+      if (S.near) { W.tone(1500, .4, 'sine', .1, -300); W.noise(.12, .2, 5000); W.later(M.hold, () => { W.noise(.4, .34, 2600); W.tone(90, .4, 'sine', .24, -30); W.shake(6); }); }
+      return { ...S, k: 'shira1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.05 };
+    };
+    MOVE.shira2.tick = (p, mv, dt, W) => {
+      const M = MOVE.shira2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y;
+      M.beats.forEach((at, i) => { const last = i === M.beats.length - 1; const hit = (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.rings[i] * 1.1 + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill', stag: last ? 110 : mv.stag, knock: last ? 180 : mv.knock }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(last ? .14 : .05); W2.shake(last ? 10 : 4); } }; if (at) SWORDS.after(at, hit); else hit(W); });
+    };
+    MOVE.shira2.see = (W, q, S) => {
+      const M = MOVE.shira2;
+      if (S.near) M.beats.forEach((at, i) => W.later(at, () => { W.tone([660, 784, 988][i], .3, 'sine', .14, -60); W.noise(.3, .24 + i * .06, 3200 - i * 500); W.shake(3 + i * 3); }));
+      return { ...S, k: 'shira2', x: q.x, y: q.y, dur: 1.45 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { shirauo: ['shira1', 'shira2'] },
+      casts: {
+        // the long blade taken slowly back over the shoulder, one level stroke, and held there
+        shira1: [[0, {}], [.55, { r: [-4, -5], ang: 190, l: [5, -2], lean: -3, crouch: 3, wide: 10 }], [1, { r: [-6, -5], ang: 200, l: [7, -2], lean: -4, crouch: 4, wide: 11 }], [1.25, { r: [15, -2], ang: -5, l: [-6, 2], lean: 9, crouch: 6, wide: 14 }], [2.6, { r: [15, -2], ang: -8, l: [-6, 2], lean: 7, crouch: 5, wide: 13 }], [3, {}]],
+        // a slow turn on each beat
+        shira2: [[0, {}], [.7, { r: [-7, 0], ang: 180, l: [6, -3], crouch: 6, wide: 12 }], [1, { r: [-8, 0], ang: 175, l: [7, -3], crouch: 7, wide: 12 }], [1.18, { r: [14, -1], ang: 0, l: [-7, -2], lean: 6, wide: 13 }], [1.45, { r: [-2, -12], ang: -95, l: [4, 1], hop: 4, wide: 8 }], [1.65, { r: [-13, -1], ang: -180, l: [8, -3], lean: -5, wide: 13 }], [1.85, { r: [0, 8], ang: 90, l: [-4, -6], crouch: 5, wide: 9 }], [2, { r: [15, -3], ang: -20, l: [-10, -4], lean: 9, crouch: 8, wide: 16 }], [2.6, { r: [14, -3], ang: -25, l: [-9, -4], lean: 7, crouch: 7, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        shira1charge: {
+          dim: (e) => .5 * ramp(e.t, 0, MOVE.shira1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.shira1.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 4;
+            const f = curve([x - c * 6, y], [x - c * 26, y - 8], [x - c * (18 + 34 * u), y - 12 - 8 * u]);
+            if (E.field(e.cam, x - 90, y - 60, x + 90, y + 30, now / 1000)) { silk(f, (k) => 1 + 4 * sin(PI * k) * u, 40); E.paint(g, ICE); }
+            line(g, f, 0, u, 3);
+            if (u > .7) SWORDS.pix.star(g, f(1)[0], f(1)[1], 4 + 9 * ramp(u, .7, 1), '#ffffff', .3, INK);
+          },
+        },
+        shira2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.shira2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.shira2.wu), X = q.x, Y = q.y + 8;
+            const f = (k) => { const a = k * TAU * u + e.t * 5; return [X + cos(a) * 30, Y + sin(a) * 30 * RY]; };
+            if (E.field(e.cam, X - 60, Y - 40, X + 60, Y + 40, now / 1000)) { silk(f, (k) => 1 + 4 * k, 60); E.paint(g, ICE); }
+            line(g, f, .5, 1, 2);
+          },
+        },
+        // the silver thread, and the cross where it opens
+        shira1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .7, 1.05)),
+          over(g, e, now) {
+            const M = MOVE.shira1, T = now / 1000, c = cos(e.a), s = sin(e.a), reach = e.d + M.past, x0 = e.x + c * 14, y0 = e.y - HIP + 4 + s * 14, x1 = e.x + c * reach, y1 = e.y - HIP + 4 + s * reach, go = out(ramp(e.t, 0, .1)), d = e.t - M.hold, die = ramp(d, .22, .66); if (die >= 1) return;
+            const thread = curve([x0, y0], [(x0 + x1) / 2 - s * 7, (y0 + y1) / 2 + c * 7], [x1, y1]), tail = ramp(die, 0, 1) * .8;
+            const X = e.x + c * e.d, Y = e.y - HIP + 4 + s * e.d, open = out(ramp(d, 0, .07)), H = 58 * open * (1 - die * .3);
+            const cross = curve([X + s * H + c * 2, Y - c * H], [X + c * 14, Y + s * 14], [X - s * H + c * 2, Y + c * H]);
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#0c1020', '#96a8d8', e.cam[0], e.cam[1], 171); g.globalAlpha = 1; }
+            const swell = d >= 0 ? 1 + 1.4 * (1 - ramp(d, 0, .3)) : 1;
+            if (E.field(e.cam, min(x0, x1) - 80, min(y0, y1) - 90, max(x0, x1) + 80, max(y0, y1) + 90, T)) {
+              silk(thread, (k) => k < tail || k > go ? 0 : (1 + 3.2 * sin(PI * k)) * swell, 110, 1 - die * .6);
+              if (d >= 0) { silk(cross, (k) => 1 + 10 * sin(PI * k), 60, 1 - die); E.blob(X, Y, 22 * (1 - ramp(d, 0, .3)) + 2, 22 * (1 - ramp(d, 0, .3)) + 2, 1.15, .8 * (1 - die)); }
+              E.paint(g, ICE);
+            }
+            line(g, thread, tail, go, 3 * (1 - die));
+            if (d >= 0 && die < .7) { line(g, cross, .04, .96, 5 * (1 - die)); SWORDS.pix.star(g, X, Y, 24 * (1 - die), '#ffffff', .3, INK); motes(g, thread, d, 46, 310); motes(g, cross, d, 34, 330); }
+          },
+        },
+        // one ring with three corners that steps outward on every beat
+        shira2: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, 1.1, 1.45)),
+          over(g, e, now) {
+            const M = MOVE.shira2, T = now / 1000, X = e.x, Y = e.y + 8, die = ramp(e.t, .98, 1.4); if (die >= 1) return;
+            let i = 0; while (i < M.beats.length - 1 && e.t >= M.beats[i + 1]) i++;
+            const d = e.t - M.beats[i], step = out(ramp(d, 0, .13)), from = i ? M.rings[i - 1] : 20, R = (from + (M.rings[i] - from) * step) * (1 + .1 * die);
+            const turn = -PI / 2 + e.t * 1.5 + (i - 1 + step) * TAU / 6;
+            const f = (k) => { const a = k * TAU + turn, r = R * (1 + .15 * cos((a - turn) * 3)); return [X + cos(a) * r, Y + sin(a) * r * RY]; };
+            if (i === M.beats.length - 1 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y - 8, '#0c1020', '#96a8d8', e.cam[0], e.cam[1], 173); g.globalAlpha = 1; }
+            const pulse = 1 - ramp(d, 0, .28), wide = 6 + i * 2.5 + 4 * pulse;
+            if (E.field(e.cam, X - 210, Y - 130, X + 210, Y + 130, T)) { silk(f, (k) => 2 + wide * (.5 + .5 * cos(k * TAU * 3)), 200, 1 - die); E.paint(g, ICE); }
+            if (die < .6) { line(g, (k) => f(k), 0, .5, 3 * (1 - die)); line(g, (k) => f(k), .5, 1, 3 * (1 - die)); for (let n = 0; n < 3; n++) { const [a, b] = f(n / 3); SWORDS.pix.star(g, a, b, (8 + i * 3 + 7 * pulse) * (1 - die), '#ffffff', .3, INK); } }
+            motes(g, f, d, 54 + i * 20, 350 + i * 40);
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
