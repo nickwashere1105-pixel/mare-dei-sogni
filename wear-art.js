@@ -62,6 +62,7 @@ window.WEARART = (() => {
     spear(x, y, a, q) {
       if (q.twin) ART.spear(x, y, a + Math.PI, { ...q, twin: 0 }); // a blade on each end
       const ca = C(a), sa = S(a), [hx, hy] = tipOf(x, y, a, q.len), n = q.head;
+      if (q.joust) { line(x, y, a + Math.PI, q.tail, q.wood, 2); line(x, y, a, 3, q.wood, 2); line(x, y, a, 5, q.collar, 7, 3); line(x, y, a, q.len * .55, q.blade, 5, 5); line(x, y, a, q.len * .85, q.spine, 3, q.len * .55); line(x, y, a, q.len + n, q.blade, 1, q.len * .85); return tipOf(x, y, a, q.len + n); }
       if (q.war) { line(x, y, a + Math.PI, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); line(x, y, a, q.len, q.collar, 4, q.len - 2); line(x, y, a, q.len + 7, q.spine, 6, q.len); line(x, y, a, q.len + 7, q.blade, 2, q.len + 1); line(x, y, a, q.len + 5, q.collar, 6, q.len + 4); line(x, y, a, q.len + n, q.spine, 3, q.len + 7); line(x, y, a, q.len + n + 2, q.blade, 1, q.len + 7); return tipOf(x, y, a, q.len + n + 2); }
       line(x, y, a + Math.PI, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); if (q.collar) line(x, y, a, q.len + .5, q.collar, 2, q.len - 1); if (q.tassel) { const [px, py] = tipOf(x, y, a, q.len - 1); P(px - 1, py, 3, 2, q.tassel); P(px, py + 2, 2, 2, shade(q.tassel, -.25)); }
       if (q.tip === 'glaive') { curved(hx, hy, a, { len: n }, -.55 * turned, 2, () => q.blade); curved(hx + sa * 1.1 * turned, hy - ca * 1.1 * turned, a, { len: n - 2 }, -.55 * turned, 1, () => q.spine); }
@@ -84,6 +85,7 @@ window.WEARART = (() => {
       const c = dark ? shade(q.c, -.2) : q.c, lo = dark ? shade(q.lo, -.2) : q.lo, hi = q.hi && (dark ? shade(q.hi, -.2) : q.hi);
       if (q.style === 'wraps') { P(x - 1, y - 1, 3, 3, c); P(x - 1, y, 3, 1, lo); }
       if (q.style === 'brass') { P(x - 1, y - 1, 3, 3, c); P(x - 1, y - 1, 3, 1, hi); P(x - 1, y + 1, 3, 1, lo); for (const d of [-1, 1]) { const [ex, ey] = tipOf(x, y, a, 2); P(ex - S(a) * d, ey + C(a) * d, 1, 1, hi); } }
+      if (q.style === 'iron') { P(x - 1, y - 2, 4, 5, c); P(x + 2, y - 2, 1, 5, hi); P(x - 1, y + 2, 4, 1, lo); for (const d of [-2, 0, 2]) P(x + 3, y + d, 1, 1, hi); P(x, y - 1, 1, 3, lo); }
       if (q.style === 'plate') { P(x - 1, y - 1, 4, 3, c); P(x - 1, y - 1, 3, 1, hi); P(x - 1, y + 1, 4, 1, lo); P(x + 1, y, 1, 1, lo); }
       if (q.style === 'hooks') { P(x - 1, y - 1, 3, 3, c); P(x - 1, y + 1, 3, 1, lo); for (const d of [-1.2, 1.2]) { const bx = x - S(a) * d, by = y + C(a) * d; line(bx, by, a, 4, c, 1, 1); const [ex, ey] = tipOf(bx, by, a, 4); P(ex, ey, 1, 1, hi); P(ex, ey + 1, 1, 1, hi); } }
       return tipOf(x, y, a, 4); },
@@ -112,6 +114,7 @@ window.WEARART = (() => {
     if (q.art === 'pistol') { P(x - 1, y, 3, 5, '#4a2e1a'); P(x - 1, y, 3, 1, '#7a5432'); P(x - (front || back ? s < 0 ? 0 : 1 : 0), y - 2, 2, 2, q.wood); P(x, y - 2, 1, 1, q.brass); P(x - 1, y + 4, 2, 1, q.barrel); }
     if (q.art === 'sling') { P(x, y, 1, 4, q.wood); P(x - 1, y - 2, 1, 2, q.hi); P(x + 1, y - 2, 1, 2, q.hi); P(x, y - 1, 1, 1, q.gem || q.wood); P(x - 1, y + 1, 1, 2, q.band); }
     if (q.art === 'whip') { P(x, y - 2, 1, 3, q.wrap); P(x, y - 2, 1, 1, q.cap); P(x - 2, y + 1, 5, 1, q.cord); P(x - 2, y + 4, 5, 1, q.cord); P(x - 3, y + 2, 1, 2, q.cord); P(x + 3, y + 2, 1, 2, q.cord); P(x - 1, y + 2, 3, 1, q.hi); P(x - 3, y + 1, 1, 1, q.thorn); P(x + 3, y + 4, 1, 1, q.thorn); }
+    if (q.style === 'iron') { P(x - 1, y - 1, 3, 1, q.hi); for (const d of [-1, 1]) P(x + d, y + 3, 1, 1, q.hi); }
     if (q.art === 'fist') { P(x - 1, y, 3, 3, q.c); P(x - 1, y + 2, 3, 1, q.lo); P(x - 1, y, 2, 1, q.hi || q.c); } }
   // long things cross the back, held by a strap over the chest
   const rests = (q, x, y, a) => { if (q.art !== 'daggers' && q.art !== 'axes') return ART[q.art](x, y, a, q); const draw = q.art === 'axes' ? ART.axes : ART.dagger; draw(x, y, a, q); draw(x + 3, y + 1, a + (C(a) < 0 ? -.45 : .45), q); }; // a pair of daggers is two things
@@ -312,7 +315,7 @@ window.WEARART = (() => {
     if (a.belt) for (const e of all) { const w = e.q.pic[0].length; if (a.side) { if (a.near !== e.side) continue; put(a.belt[0] - c * a.half * (e.x ?? (e.k > .9 ? .5 : .1)) - (w >> 1) * z, a.belt[1], e.q.pic, e.q.ink); } else put(a.belt[0] + (L(e.side) ? -1 : 1) * a.half * e.k - (w >> 1) * z, a.belt[1], e.q.pic, e.q.ink, !L(e.side)); }
     if (a.shoulder) for (const { q, side: s } of O.shoulder) { if (a.side) { if (a.near === s) put(a.shoulder[0] - (c * 4 + 2) * z, a.shoulder[1] - 4 * z, q.pic, q.ink, c > 0); } else put(a.shoulder[0] + (L(s) ? -1 : 1) * a.out - 2 * z, a.shoulder[1] - 4 * z, q.pic, q.ink, !L(s)); } }
   // a pair of gloves folded into the belt, a ring on a hook, the iron of the fists on another: what a hand that has changed its size cannot keep on. x = where it is when seen from the side
-  const FISTS = { wraps: ['cco', 'occ', 'cco'], brass: ['h.h.h', 'cccco', 'o...o'], plate: ['ohh', 'hcc', 'cco', 'o.o'], hooks: ['cco', 'c.c', 'h.h'] };
+  const FISTS = { wraps: ['cco', 'occ', 'cco'], brass: ['h.h.h', 'cccco', 'o...o'], iron: ['hhhhh', 'ccccc', 'cccco', '.ooo.'], plate: ['ohh', 'hcc', 'cco', 'o.o'], hooks: ['cco', 'c.c', 'h.h'] };
   function offHands(O) { const L = O.off = O.off || (() => { const l = [], q = O.arms[0]; if (q && q.art === 'fist') l.push({ side: 'w', k: .26, x: .3, q: { pic: FISTS[q.style], ink: { c: q.c, o: q.lo, h: q.hi || q.c } } }); for (const g of O.gloves) l.push({ side: 'o', k: .76, x: -.35, q: { pic: ['uu.u', 'cccc', 'cocc', '.c.o'], ink: { u: g.cuff, c: g.c, o: g.lo } } }); ['L', 'R'].forEach((h, i) => { const r = O.hand[h]; if (r) l.push({ side: i ? 'w' : 'o', k: i ? .76 : .26, x: i ? -.35 : .3, q: { pic: ['.gb.', 'b..o', 'o..o', '.oo.'], ink: { g: r.gem || '#f4f8ff', b: r.band[0], o: r.band[1] } } }); }); return l; })(); return L; }
   // a pistol or a slingshot stuck in the sash, with a line around it like everything on those bodies. x, y = where it crosses the edge of the sash
   const SMALL = { pistol: 1, sling: 1 };
@@ -322,6 +325,7 @@ window.WEARART = (() => {
     const at = (i, j, w, h, k) => { b.fillStyle = tone(k); b.fillRect(x + (c ? (c > 0 ? i : n - i - w) : j), y + (c ? j : i), c ? w : h, c ? h : w); }, bar = (i, w, k) => at(i, 0, w, n, k); // i = from the wrist to the knuckles, j = across
     if (q.style === 'wraps') for (let i = 0; i < n - 1; i++) bar(i, 1, i % 2 ? q.lo : q.c);
     if (q.style === 'brass') { bar(n - 3, 1, q.hi); bar(n - 2, 1, q.c); bar(n - 1, 1, q.lo); for (let j = 0; j < n; j += 2) { at(n - 1, j, 1, 1, q.hi); at(n, j, 1, 1, q.c); } }
+    if (q.style === 'iron') { bar(n - 4, 1, q.hi); bar(n - 3, 2, q.c); bar(n - 1, 1, q.lo); for (let j = 0; j < n; j += 2) at(n, j, 2, 1, q.hi); }
     if (q.style === 'plate') { bar(0, n, q.c); bar(0, 1, q.hi); bar(2, 1, q.lo); bar(n - 1, 1, q.lo); }
     if (q.style === 'hooks') { for (const j of [0, n - 2]) { at(n, j, 4, 3, INK); at(n, j + 1, 3, 1, q.c); at(n + 2, j + 1, 1, 1, q.hi); } bar(n - 3, 2, q.c); bar(n - 3, 1, q.lo); }
   }

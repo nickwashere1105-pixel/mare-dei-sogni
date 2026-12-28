@@ -388,6 +388,37 @@
   L.mihawk_cross = { id: 'mihawk_cross', slot: 'acc', at: 'collar', side: 'o', kind: 'hawkcross', z: 2, deco: 'mihawk_cross', c: M_HGOLD, d: M_HGOLDD, pic: ['.a.', 'aaa', '.a.', '.b.'], ink: { a: M_HGOLD, b: M_HGOLDD } };
   if (window.WEARART) WEARART.HAT.mihawkhat = (k) => { const s = k.hw / 8; hawk((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
+  // ================= Red-Haired Shanks =================
+  const S_CAPE = '#221c34', S_CAPED = '#120e20', S_CAPEL = '#3a3254', S_SHIRT = '#f0ede4', S_SHIRTD = '#bcb8cc', S_PANT = '#8a7478', S_PANTD = '#604e56', S_FLOWER = '#e8d880', S_VINE = '#5c7038', S_SASH = '#b8343c', S_SASHD = '#7c1c28', S_STRAP = '#5a3824';
+  const SCOAT = [S_CAPE, S_CAPED, S_CAPEL, '#0c0a16', S_CAPE, S_CAPED];
+  // the great stiff collar, its points standing out past the shoulders
+  const wings = (k) => { const y = k.ty; if (k.side) { for (let x = k.cx - 6; x < k.cx - 2; x++) k.put(x, y - 2, S_CAPEL); k.box(k.cx - 5, y - 1, 3, 2, S_CAPE); return; }
+    if (k.back) { k.box(k.cx - 6, y - 2, 12, 2, S_CAPE); for (let x = k.cx - 7; x < k.cx + 7; x++) k.put(x, y - 2, S_CAPEL); k.box(k.cx - 4, y, 8, 1, S_CAPED); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); for (let d = 4; d <= 8; d++) k.put(x(d), y - 2, S_CAPEL); for (let d = 3; d <= 6; d++) k.put(x(d), y - 1, S_CAPE); for (let d = 3; d <= 5; d++) k.put(x(d), y, d === 3 ? S_CAPED : S_CAPE); } };
+  D.shanks_cape = {
+    rear(k) { if (!k.back) long(k, SCOAT); },
+    body(k) { if (k.back) { long(k, SCOAT); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: S_CAPE, d: S_CAPED } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over: wings,
+  };
+  // the white shirt, open down the chest, a row of buttons
+  D.shanks_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 2 ? 2 : r < 4 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 2 ? S_SHIRTD : S_SHIRT); } }
+    if (k.back) return;
+    for (let r = 2; r < k.torN; r += 2) k.put(k.side ? k.cx + 1 : k.cx - (r < 4 ? 2 : 1), k.ty + r, '#7a6c80'); } };
+  // the flowered trousers, cut off at the calf, over bare shins and sandals
+  D.shanks_trousers = {
+    legs(k) { if (!k.legCells) return; const p = k.ramp(S_PANT), mine = (c) => c === p.m || c === p.d || c === p.l;
+      k.legCells((x, y, c) => { if (!mine(c)) return; if (y >= k.floor - 4) { k.put(x, y, c === p.d ? k.skin.d : k.skin.m); return; }
+        const a = (x + 40) % 4, b = (y + 40) % 4; if ((a === 1 && b === 1)) k.put(x, y, '#fff4b0'); else if ((a === 1 && (b === 0 || b === 2)) || (b === 1 && (a === 0 || a === 2))) k.put(x, y, S_FLOWER); else if (a === 3 && b !== 1) k.put(x, y, S_VINE); }); },
+    waist(k) { if (k.back && k.B.cut === 'cape') return; const y = k.floor - 1; for (let x = k.cx - 6; x <= k.cx + 6; x++) { const c = k.get(x, y); if (c === k.skin.m || c === k.skin.d || c === k.skin.l) k.put(x, y, (x + 40) % 3 ? S_STRAP : '#2e1a10'); } },
+  };
+
+  L.shanks_cape = { id: 'shanks_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: S_CAPE, sleeve: 0, under: '#d89c6c', trim: S_CAPEL, deco: 'shanks_cape' };
+  L.shanks_shirt = { id: 'shanks_shirt', slot: 'body', cut: 'vest', c: S_SHIRT, sleeve: 99, arm: S_SHIRT, deco: 'shanks_shirt' };
+  L.shanks_trousers = { id: 'shanks_trousers', slot: 'legs', pants: S_PANT, hem: 1, seam: S_PANTD, deco: 'shanks_trousers' };
+  L.shanks_sash = { id: 'shanks_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'sash', c: S_SASH, d: S_SASHD, pic: ['aaaaa', 'bbbbb', 'a....'], ink: { a: S_SASH, b: S_SASHD } };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -525,5 +556,18 @@
     mihawk_hat: ['......cc.', '.....cccc', '..aaaa.cc', '..aaaaa.c', '..bbbbb..', 'aaaaaaaaa', '.aaaaaaa.', '.........', '.........'],
     mihawk_trousers: ['.bbbbbbb.', '.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.cb...bc.', '.cc...cc.', 'ccc...ccc', '.........'],
     mihawk_cross: ['b.......b', '.b.....b.', '..b...b..', '....a....', '..aaaaa..', '....a....', '....a....', '....b....', '.........'],
+  });
+
+  const shanks = [
+    { id: 'shanks_cape', name: 'Shanks’s Black Cape', cat: 'accessory', def: 15, weight: 4, poise: 5, desc: 'A long black cape with a great stiff collar, worn over the shoulders like it weighs nothing.', sprite: { clothes: 'coat', clothHex: '#221c34', trimHex: '#3a3254' }, icon: ['coat', { c: '#221c34', d: '#120e20', w: '#f0ede4', g: '#3a3254' }] },
+    { id: 'shanks_shirt', name: 'Shanks’s Open Shirt', cat: 'armor', part: 'body', def: 6, weight: 1, poise: 2, desc: 'A loose white shirt, buttoned only where it has to be.', sprite: { clothes: 'jacket', clothHex: '#f0ede4' }, icon: ['shanks_shirt', { a: '#f0ede4', b: '#bcb8cc', c: '#7a6c80' }] },
+    { id: 'shanks_trousers', name: 'Shanks’s Flowered Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1, poise: 1, desc: 'Loose trousers with yellow flowers, cut at the calf, and sandals.', sprite: { pantsHex: '#8a7478' }, icon: ['shanks_trousers', { a: '#8a7478', b: '#e8d880', c: '#5c7038' }] },
+    { id: 'shanks_sash', name: 'Shanks’s Red Sash', cat: 'accessory', weight: .2, desc: 'A red sash wound at the waist, where a sabre hangs.', icon: ['shanks_sash', { a: '#b8343c', b: '#7c1c28' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(shanks.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Shanks', ...d })));
+  Object.assign(PX.ICONS, {
+    shanks_shirt: ['.aa...aa.', 'aaa...aaa', 'aaaa.caaa', 'aaaa.aaaa', 'aaaacaaaa', 'bb.acaa.b', '...aaaa..', '...bbbb..', '.........'],
+    shanks_trousers: ['.aaaaaaa.', '.abaaaca.', '.bbbacaa.', '.abc.aba.', '.ac...bbb', '.ba...ab.', '.........', '.........', '.........'],
+    shanks_sash: ['.........', '.........', 'aaaaaaaaa', 'bbbbbbbbb', 'aaaaaaaaa', '.ab......', '.ab......', '.a.......', '.........'],
   });
 })();
