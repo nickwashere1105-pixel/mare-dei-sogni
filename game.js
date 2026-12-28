@@ -2176,6 +2176,7 @@
     if (p.invuln > 0 && p.state === 'move' && Math.floor(now / 60) % 2) fx.alpha = 0.55;
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
     if (p.swim) fx.swim = true;
+    if (window.ARMS && ARMS.gone(p)) fx.alpha = .001; // running too fast to be seen (arms.js)
     // the Gear comes and goes little by little: skin, face and posture follow gk (0-1)
     { const on = clip === 'cast:gear2on' && u < 1 ? u * .74 : p.gear === 'gear2' ? 1 : 0; p.gk = (p.gk || 0) + (on - (p.gk || 0)) * PX.ease(.22); if (p.gk > .06 && p.state !== 'dead') { s.gear = 'gear2'; s.gk = p.gk; } else if (p.state === 'dead') p.gk = 0; }
     if (p.gear === 'gear2') { if (p.state === 'dodge') { s.low = 1; fx.rot = 0; fx.squash = 0; fx.alpha = null; pose = 'run'; } if (!(['move', 'dodge', 'dodgeRec'].includes(p.state) && p.gk > .9)) ghosts(p, s, { dir, pose, t, clip, u, m: M }, now, spd); } else p.gh = null;

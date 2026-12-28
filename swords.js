@@ -26,8 +26,12 @@ window.SWORDS = (() => {
     enma1: { name: 'Hiryu Kaen', m: 2.6, wu: .66, act: .1, rec: .5, stam: 40, stag: 85, knock: 150, cd: 11, dash: 130, radius: 52, burn: .4, burns: 3 },
     // Sen Hachiju Pound Ho: three full turns, three cuts of fire one after another
     enma2: { name: '1080 Pound Phoenix', m: 2.1, wu: .9, act: .34, rec: .7, stam: 52, stag: 60, knock: 120, cd: 20, range: 340, speed: 520, half: 34, waves: 3, fan: .2, every: .15, ahead: 140 },
+    // Ame no Habakiri, Oden's other blade. Togen Totsuka: a great X cut through everything in front, that opens a breath later
+    hab1: { name: 'Paradise Totsuka', m: 3.4, wu: .64, act: .14, rec: .62, stam: 42, stag: 100, knock: 170, cd: 12, dash: 80, radius: 66, open: .42, first: .3 },
+    // Togen Shirataki: the blade goes up and the sky pours down in cuts
+    hab2: { name: 'Paradise Waterfall', m: .9, wu: .86, act: .16, rec: .72, stam: 52, stag: 40, knock: 50, cd: 20, range: 180, half: 64, hits: 4, every: .18, ahead: 70 },
   };
-  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'], enma: ['enma1', 'enma2'] };
+  const BY = { wado: ['wado1', 'wado2'], kitetsu: ['kite1', 'kite2'], shusui: ['shu1', 'shu2'], enma: ['enma1', 'enma2'], habakiri: ['hab1', 'hab2'] };
   const of = (id) => BY[id] || null;
   const idOf = (clip) => (clip && clip.startsWith('cast:') && MOVES[clip.slice(5)] ? clip.slice(5) : null);
 
@@ -41,6 +45,8 @@ window.SWORDS = (() => {
     shu2: [[0, {}], [.22, { r: [9, -1], ang: -30, l: [6, 2], lean: 2, crouch: 2, wide: 7 }], [.45, { r: [0, -9], ang: -120, l: [-1, -7], lean: -3, crouch: 3, wide: 8 }], [.68, { r: [-7, 1], ang: -210, l: [-4, 4], lean: -5, crouch: 5, wide: 9 }], [.9, { r: [-1, 9], ang: -290, l: [2, 8], lean: 1, crouch: 6, wide: 10 }], [1, { r: [-5, 3], ang: -205, l: [0, 5], lean: -6, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -362, l: [-7, 4], lean: 10, crouch: 4, wide: 11 }], [2.2, { r: [10, -3], ang: -420, l: [-6, 4], lean: 7, crouch: 3, wide: 9 }], [2.75, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -192, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
     enma1: [[0, {}], [.2, { r: [-4, 7], ang: 172, l: [-3, 8], lean: 6, crouch: 7, wide: 9 }], [.55, { r: [-2, -9], ang: -125, l: [0, -8], lean: -2, wide: 6, hop: 30 }], [1, { r: [-5, -11], ang: -172, l: [-3, -10], lean: -8, wide: 6, hop: 36 }], [1.18, { r: [12, 8], ang: 52, l: [9, 7], lean: 11, crouch: 8, wide: 11, hop: 0 }], [2.35, { r: [11, 9], ang: 58, l: [8, 8], lean: 9, crouch: 7, wide: 11 }], [3, {}]],
     enma2: [[0, {}], [.14, { r: [9, -1], ang: -30, l: [5, 2], crouch: 3, wide: 8 }], [.34, { r: [-7, 2], ang: -360, l: [-3, 4], lean: -4, crouch: 4, wide: 9 }], [.6, { r: [8, -3], ang: -720, l: [4, 0], lean: 3, crouch: 5, wide: 10 }], [1, { r: [-8, 0], ang: -930, l: [2, 4], lean: -8, crouch: 7, wide: 11 }], [1.25, { r: [12, 1], ang: -1085, l: [-7, 4], lean: 11, crouch: 4, wide: 11 }], [1.55, { r: [0, -9], ang: -1210, l: [-4, 4], lean: -2, crouch: 4, wide: 10 }], [1.85, { r: [12, 5], ang: -1050, l: [-6, 5], lean: 10, crouch: 6, wide: 11 }], [2.4, { r: [8, -2], ang: -1125, l: [-5, 5], lean: 5, crouch: 3, wide: 8 }], [2.8, { r: [-3, 9], ang: -912, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }], [3, { r: [-3, 9], ang: -912, l: [-4, 9], lean: 2, crouch: 2, wide: 3 }]],
+    hab1: [[0, {}], [.42, { r: [-6, 4], ang: 192, l: [-3, 5], lean: -4, crouch: 5, wide: 9 }], [.76, { r: [-3, -10], ang: -135, l: [-1, -9], lean: -2, wide: 7, hop: 16 }], [1.05, { r: [12, 8], ang: 50, l: [9, 7], lean: 12, crouch: 8, wide: 11, hop: 0 }], [1.35, { r: [1, -9], ang: -115, l: [-1, -8], lean: -2, crouch: 3, wide: 9 }], [1.62, { r: [12, 6], ang: 34, l: [8, 6], lean: 10, crouch: 6, wide: 11 }], [2.45, { r: [11, 8], ang: 52, l: [8, 7], lean: 8, crouch: 6, wide: 10 }], [3, {}]],
+    hab2: [[0, {}], [.3, { r: [1, -8], ang: -92, l: [0, -7], lean: -2, crouch: 3, wide: 8 }], [1, { r: [-2, -12], ang: -104, l: [-1, -11], lean: -6, wide: 9, hop: 5 }], [1.14, { r: [12, 8], ang: 56, l: [9, 7], lean: 13, crouch: 8, wide: 12, hop: 0 }], [2.4, { r: [12, 9], ang: 60, l: [9, 8], lean: 11, crouch: 7, wide: 12 }], [3, {}]],
   };
   if (window.ANIMS) Object.assign(window.ANIMS.CASTS, CASTS);
 
@@ -94,6 +100,24 @@ window.SWORDS = (() => {
       if (n) { W.freeze(.14); W.shake(10); }
       return;
     }
+    if (mv.id === 'hab1') {
+      if (!mv.go && p.t >= .2) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+      const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .2)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const x = p.x + cos(p.face) * 42, y = p.y + sin(p.face) * 30, a = p.face, on = [];
+      for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8)) { W.damage(e, { ...mv, m: M.m * M.first, type: 'skill' }, a); on.push(e); }
+      if (!on.length) return; W.freeze(.08); W.shake(6);
+      // and then the X opens
+      after(M.open, (V) => { if (p.state === 'dead') return; let n = 0; for (const e of on) if (V.targets().includes(e)) { V.damage(e, { ...mv, m: M.m * (1 - M.first), type: 'skill' }, a); n++; } if (n) { V.freeze(.16); V.shake(12); } });
+      return;
+    }
+    if (mv.id === 'hab2') {
+      if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+      const S = { x: p.x, y: p.y, a: p.face, d: split(W, p.x, p.y, p.face, M.range) };
+      const pour = (V) => { if (p.state === 'dead') return; let n = 0; for (const e of V.targets()) if (onPath(S, e, M.half)) { V.damage(e, { ...mv, type: 'skill' }, S.a); n++; } if (n) { V.freeze(.05); V.shake(6); } };
+      for (let i = 0; i < M.hits; i++) after(.1 + i * M.every, pour);
+      return;
+    }
     if (mv.id === 'enma2') {
       // one cut for each turn of the blade
       mv.sent = mv.sent || 0;
@@ -128,7 +152,7 @@ window.SWORDS = (() => {
   // ================= what everybody sees and hears =================
   const FX = [], SEEN = new WeakMap();
   let place = null;
-  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380], enma1: [90, 520], enma2: [50, 600] };
+  const TONE = { wado1: [190, 500], wado2: [150, 240], kite1: [120, 420], kite2: [70, 330], shu1: [60, 220], shu2: [45, 380], enma1: [90, 520], enma2: [50, 600], hab1: [75, 480], hab2: [40, 700] };
   function watch(W, q) {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
@@ -166,6 +190,12 @@ window.SWORDS = (() => {
       const on = W.enemies().filter((n) => n.alive !== false && hypot(n.x - x, n.y - y) < M.radius + (n.r || 8));
       FX.push({ k: 'enma1', x, y, a, on, t: 0, dur: 1.75, ...seen });
       near(W, q, () => { W.noise(.7, .28, 700); W.tone(70, .7, 'sawtooth', .18, -35); W.noise(1.5, .12, 1500); W.shake(12); W.later(.15, () => W.noise(.8, .2, 2400)); });
+    } else if (id === 'hab1') {
+      FX.push({ k: 'hab1', x: q.x + cos(a) * 42, y: q.y + sin(a) * 30, a, t: 0, at: M.open, dur: M.open + .85, ...seen });
+      near(W, q, () => { W.noise(.3, .24, 4200); W.tone(980, .3, 'sawtooth', .08, -700); W.shake(8); W.later(M.open, () => { W.noise(.6, .28, 2600); W.tone(70, .6, 'sawtooth', .18, -35); W.tone(1900, .1, 'square', .08, -900); W.shake(12); }); });
+    } else if (id === 'hab2') {
+      FX.push({ k: 'hab2', x: q.x, y: q.y, a, d: split(W, q.x, q.y, a, M.range), t: 0, dur: 1.45, ...seen });
+      near(W, q, () => { W.noise(1.1, .26, 900); W.tone(58, 1, 'sawtooth', .17, -20); W.shake(9); for (let i = 0; i < M.hits; i++) W.later(.1 + i * M.every, () => { W.noise(.2, .2, 3400); W.shake(6); }); W.later(.95, () => { W.noise(.4, .26, 5000); W.tone(1400, .25, 'sawtooth', .08, -1000); }); });
     } else if (id === 'enma2') {
       const waves = [0, -M.fan, M.fan].map((turn, i) => { const b = a + turn, x = q.x + cos(b) * 16, y = q.y + sin(b) * 12, d = split(W, x, y, b, M.range); return { x, y, a: b, d, born: i * M.every, far: d / M.speed }; });
       const end = waves[2].born + waves[2].far;
@@ -741,7 +771,121 @@ window.SWORDS = (() => {
 
   const i0 = (j) => 1120 + j * 17;
 
-  const SEE_THROUGH = new Set(['enma1charge', 'enma1', 'enma2charge', 'enma2']);
+  // Ame no Habakiri: peach blossom, the colour of the paradise Oden named his cuts after
+  const H = { ink: '#1a0614', dark: '#5a1440', deep: '#c8387c', hot: '#ff8ab8', pale: '#ffe4f0', white: '#ffffff', gold: '#ffe6a0' };
+  // sharp little petals, turning as they ride the air
+  function petals(g, x, y, t, n, seed, wide, tall, fade = 1) {
+    for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (.5 + rnd(seed + i + 1))) % 1, b = rnd(seed + i + 2) * TAU + t * (3 + 3 * rnd(seed + i + 3)), R = wide * (.25 + .75 * rnd(seed + i + 4)), px = x + cos(b) * R, py = y + sin(b) * R * .4 - k * tall, turn = b * 2 + t * 7, z = (3 + 4 * rnd(seed + i + 5)) * (1 - k) * fade;
+      if (z > 1) poly(g, [[px + cos(turn) * z * 1.6, py + sin(turn) * z * 1.6], [px - sin(turn) * z * .6, py + cos(turn) * z * .6], [px - cos(turn) * z, py - sin(turn) * z], [px + sin(turn) * z * .6, py - cos(turn) * z * .6]], i % 3 ? H.hot : H.pale, H.dark); }
+  }
+  // where the two lines of the X run
+  const CROSS = [-.66, .66];
+  // the sheet of falling cuts: one body, ragged at the foot and the sides
+  function fall(g, cx, cy, w, ry, top, bottom, t, seed, col, rim) {
+    const P = [[cx - w * .94, top]], n = 14;
+    for (let i = 1; i <= 4; i++) P.push([cx - w * (.94 + .06 * i / 4) - 7 * rnd(seed + i + floor(t * 16)), top + (bottom - top) * i / 4]);
+    for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, jag = rnd(seed + i * 3 + floor(t * 18)); P.push([cx + u * w, bottom + ry * sqrt(max(0, 1 - u * u)) - (i % 2 ? 4 + 16 * jag : -6 * jag)]); }
+    for (let i = 4; i >= 1; i--) P.push([cx + w * (.94 + .06 * i / 4) + 7 * rnd(seed + i + 9 + floor(t * 16)), top + (bottom - top) * i / 4]);
+    P.push([cx + w * .94, top]); poly(g, P, col, rim);
+  }
+  const area = (e) => { const c = cos(e.a), s = sin(e.a), mid = 20 + (e.d - 20) * .55; return { cx: e.x + c * mid, cy: e.y + s * mid, rx: 62 + 34 * abs(c), ry: (58 + 34 * abs(s)) * .55 }; };
+  Object.assign(DRAW, {
+    hab1charge: {
+      dim: (e) => .66 * ramp(e.t, 0, MOVES.hab1.wu * .65),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab1.wu), c = cos(q.face), x = q.x - c * 8, y = q.y - HIP - 6, f = floor(now / 45);
+        inward(g, x, y - 8, e.t, u, 1500, 30, H.hot);
+        ring(g, q.x, q.y, 74 - 46 * u, 2 + 3 * u, H.hot, e.t * 5); ring(g, q.x, q.y, 112 - 76 * u, 2, H.deep, -e.t * 4);
+        petals(g, q.x, q.y + 4, e.t, 30, 1510, 46, 80 * u, u);
+        for (const b of CROSS) if (u > .3) cut(g, x, y - 14, b, 190 * out(ramp(u, .3, .95)), 7 * ramp(u, .3, 1) * (f % 2 ? 1 : .6), H.hot, H.dark, H.white);
+        if (u > .55) star(g, x, y - 14, 8 + 34 * ramp(u, .55, 1) * (f % 2 ? 1 : .7), H.white, e.t * 4, H.deep);
+      },
+    },
+    // two cuts crossing, a breath, and then the X tears open
+    hab1: {
+      dim(e) { return .72 * (1 - ramp(e.t, e.at + .4, e.dur - .05)); },
+      flash(e) { return max(.8 * (1 - ramp(e.t, 0, .1)), e.t >= e.at ? .85 * (1 - ramp(e.t, e.at, e.at + .14)) : 0); },
+      ground(g, e) {
+        const k = out(ramp(e.t, e.at, e.at + .08)), fade = 1 - ramp(e.t, e.at + .45, e.dur); if (k <= 0) return;
+        for (const b of CROSS) { cut(g, e.x, e.y, b * .75, 250 * k, 17 * fade, H.ink, H.deep, null); for (let i = -4; i <= 4; i++) if (i) { const px = e.x + cos(b * .75) * i * 26 * k, py = e.y + sin(b * .75) * i * 26 * k; blade(g, px, py, px + (rnd(i + b + 1520) - .5) * 40, py + (i % 2 ? 1 : -1) * 22 * rnd(i + 1521), 5 * fade, H.ink, H.deep, null); } }
+      },
+      over(g, e, now) {
+        const t = e.t, x = e.x, y = e.y - HIP, d = t - e.at, f = floor(now / 50);
+        if (d < 0) {
+          // the two strokes, one after the other, far past the edges of the view; they hang there
+          CROSS.forEach((b, i) => { const k = out(ramp(t, i * .06, i * .06 + .07)); if (k <= 0) return; const w = t < .16 ? 24 - 90 * max(0, t - .07) : 8 + 3 * ((f + i) % 2);
+            blade(g, x - cos(b) * 270, y - sin(b) * 270 * (i ? 1 : 1), x - cos(b) * 270 + cos(b) * 540 * k, y - sin(b) * 270 + sin(b) * 540 * k, w, H.hot, H.dark, H.white); });
+          for (let i = 0; i < 30; i++) { const b = CROSS[i % 2], along = (rnd(i + 1530) - .5) * 380, off = (rnd(i + 1531) - .5) * 44, up = t * (14 + 22 * rnd(i + 1532)); cut(g, x + cos(b) * along - sin(b) * off, y + sin(b) * along + cos(b) * off - up, b, 6 + 10 * rnd(i + 1533), 3, i % 3 ? H.pale : H.gold, null, null); }
+          petals(g, x, e.y, t, 22, 1540, 90, 70);
+          return;
+        }
+        // it opens: both lines burst, thin cuts pour out along them
+        const grow = out(ramp(d, 0, .06)), shut = 1 - ramp(d, .14, .5);
+        for (const b of CROSS) {
+          blade(g, x - cos(b) * 310, y - sin(b) * 310, x + cos(b) * 310, y + sin(b) * 310, 58 * shut * grow, H.deep, H.ink, null);
+          blade(g, x - cos(b) * 290, y - sin(b) * 290, x + cos(b) * 290, y + sin(b) * 290, 32 * shut * grow, H.hot, null, H.white);
+          for (const side of [-1, 1]) cut(g, x - sin(b) * side * (16 + 90 * d), y + cos(b) * side * (16 + 90 * d), b, 420 * grow, 4 * (1 - ramp(d, .1, .42)), H.pale, H.deep, null);
+        }
+        for (let i = 0; i < 46; i++) { const born = .2 * rnd(i + 1550), life = ramp(d, born, born + .28); if (d < born || life >= 1) continue; const b = CROSS[i % 2] + (rnd(i + 1551) - .5) * .5, along = (rnd(i + 1552) - .5) * 260, big = i % 9 === 0;
+          cut(g, x + cos(CROSS[i % 2]) * along + (rnd(i + 1553) - .5) * 40, y + sin(CROSS[i % 2]) * along + (rnd(i + 1554) - .5) * 40, b, (70 + 220 * rnd(i + 1555)) * out(ramp(d, born, born + .05)), (big ? 18 : 3 + 5 * rnd(i + 1556)) * (1 - life), big ? H.deep : i % 3 ? H.white : H.hot, big || i % 3 === 0 ? H.ink : null, null); }
+        if (d < .16) star(g, x, y, 30 + 420 * d, H.white, .4, H.deep);
+        ring(g, e.x, e.y, 24 + 170 * out(ramp(d, 0, .34)), 9 * (1 - ramp(d, .06, .34)), H.white, d * 4); ring(g, e.x, e.y, 14 + 120 * out(ramp(d, .06, .42)), 6 * (1 - ramp(d, .1, .42)), H.hot, -d * 5);
+        shards(g, x, y, d, 30, 1560, 290, .6, H.hot, H.ink);
+        petals(g, x, e.y, t, 40, 1570, 60 + 130 * out(ramp(d, 0, .5)), 110, 1 - ramp(d, .45, .8));
+      },
+    },
+    // the blade goes up; high above the ground the air splits along a line
+    hab2charge: {
+      dim: (e) => .72 * ramp(e.t, 0, MOVES.hab2.wu * .6),
+      over(g, e, now) {
+        const q = e.q, u = ramp(e.t, 0, MOVES.hab2.wu), c = cos(q.face), s = sin(q.face), x = q.x - c * 3, y = q.y - HIP - 20 - 8 * u, f = floor(now / 45), A = area({ x: q.x, y: q.y, a: q.face, d: MOVES.hab2.range });
+        inward(g, x, y, e.t, u, 1600, 30, H.hot); petals(g, q.x, q.y + 4, e.t, 26, 1610, 40, 110 * u, u);
+        ring(g, q.x, q.y, 76 - 48 * u, 2 + 3 * u, H.hot, e.t * 6);
+        if (u > .2) { const h = 230 * out(ramp(u, .2, .8)); blade(g, x, y + 8, x, y - h, 15 * ramp(u, .2, 1) * (f % 2 ? 1 : .75), H.hot, H.deep, H.white); }
+        if (u > .55) { const k = out(ramp(u, .55, 1)); ring(g, A.cx, A.cy, A.rx * (1.5 - .5 * k), 3, H.deep, e.t * 3); cut(g, A.cx, A.cy - 190, 0, A.rx * 2.9 * k, 13 * k * (f % 2 ? 1 : .7), H.hot, H.ink, H.white); }
+        if (u > .75) star(g, x, y, 10 + 30 * ramp(u, .75, 1), H.white, e.t * 5, H.deep);
+      },
+    },
+    // and the sky pours down it
+    hab2: {
+      dim(e) { return .72 * (1 - ramp(e.t, 1.05, e.dur - .05)); },
+      flash(e) { return max(.6 * (1 - ramp(e.t, 0, .09)), e.t >= .95 ? .6 * (1 - ramp(e.t, .95, 1.07)) : 0); },
+      ground(g, e) {
+        const A = area(e), k = out(ramp(e.t, .08, .2)), fade = 1 - ramp(e.t, 1.05, e.dur); if (k <= 0) return;
+        poly(g, Array.from({ length: 22 }, (_, i) => { const b = i / 22 * TAU, R = (i % 2 ? 1.04 : 1.3) * k * fade; return [A.cx + cos(b) * A.rx * R, A.cy + sin(b) * A.ry * R]; }), H.ink, H.deep);
+      },
+      over(g, e, now) {
+        const A = area(e), t = e.t, head = out(ramp(t, 0, .12)), thin = 1 - ramp(t, .78, .98), top = A.cy - 340, foot = top + 340 * head, f = floor(now / 45);
+        if (thin > .02) {
+          const w = A.rx * thin;
+          fall(g, A.cx, A.cy, w, A.ry * head, top, foot, t, 1620, H.deep, H.ink);
+          fall(g, A.cx, A.cy, w * .68, A.ry * head * .7, top, foot - 6, t, 1640, H.hot, null);
+          fall(g, A.cx, A.cy, w * .3, A.ry * head * .35, top, foot - 10, t, 1660, H.pale, null);
+          // the cuts inside it, running down
+          for (let i = 0; i < 46; i++) { const k = (rnd(i + 1670) + t * (2.2 + rnd(i + 1671))) % 1, px = A.cx + (rnd(i + 1672) - .5) * w * 1.8, py = top + 355 * k * head, len = 30 + 70 * rnd(i + 1673); blade(g, px, py - len, px + (rnd(i + 1674) - .5) * 6, py + 8, 3 + 4 * rnd(i + 1675), i % 4 ? H.white : H.deep, null, null); }
+          cut(g, A.cx, top, 0, A.rx * 2.9 * thin, 12 + 3 * (f % 2), H.pale, H.deep, H.white);
+        }
+        // where it lands: blades thrown up and out, a ring for every blow
+        if (t > .1) {
+          for (let i = 0; i < 26; i++) { const k = (rnd(i + 1680) + t * 3.4) % 1, u = rnd(i + 1681) * 2 - 1, px = A.cx + u * A.rx, py = A.cy + A.ry * sqrt(1 - u * u) * rnd(i + 1682), h = (22 + 52 * rnd(i + 1683)) * sin(k * PI) * thin; blade(g, px, py, px + u * h * 1.1, py - h, 9 * (1 - k) * thin, i % 3 ? H.pale : H.hot, H.dark, null); }
+          for (let i = 0; i < MOVES.hab2.hits; i++) { const q = t - .1 - i * MOVES.hab2.every; if (q < 0 || q > .3) continue; ring(g, A.cx, A.cy, A.rx * (.6 + 1.3 * out(q / .3)), 8 * (1 - q / .3), H.white, i * 2);
+            for (let j = 0; j < 4; j++) cut(g, A.cx + (rnd(i * 5 + j + 1690) - .5) * A.rx * 1.6, A.cy - 90 * rnd(i * 5 + j + 1691), (rnd(i * 5 + j + 1692) - .5) * 1.4, 90 + 120 * rnd(j + i), 6 * (1 - q / .3), H.white, H.deep, null);
+            shards(g, A.cx + (rnd(i + 1700) - .5) * A.rx, A.cy, q, 8, 1710 + i * 11, 200, .3, H.hot, H.ink); }
+          petals(g, A.cx, A.cy, t, 34, 1720, A.rx * 1.35, 90, 1 - ramp(t, 1.05, 1.4));
+        }
+        // the last stroke: one line down the middle of it, and it all comes apart
+        const q = t - .95;
+        if (q >= 0) {
+          blade(g, A.cx, A.cy - 330, A.cx, A.cy + 90, 26 * (1 - ramp(q, .04, .3)), H.white, H.deep, null);
+          if (q < .14) star(g, A.cx, A.cy - 20, 20 + 300 * q, H.white, .2, H.deep);
+          for (let i = 0; i < 22; i++) { const born = .08 * rnd(i + 1730), life = ramp(q, born, born + .24); if (q < born || life >= 1) continue; cut(g, A.cx + (rnd(i + 1731) - .5) * A.rx, A.cy - 150 * rnd(i + 1732), (rnd(i + 1733) - .5) * 1.1, (60 + 160 * rnd(i + 1734)) * out(ramp(q, born, born + .05)), (3 + 6 * rnd(i + 1735)) * (1 - life), i % 3 ? H.white : H.hot, i % 2 ? H.ink : null, null); }
+          shards(g, A.cx, A.cy - 30, q, 26, 1740, 260, .45, H.hot, H.ink);
+        }
+      },
+    },
+  });
+
+  const SEE_THROUGH = new Set(['enma1charge', 'enma1', 'enma2charge', 'enma2', 'hab2']);
   let SHEET = null;
 
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }

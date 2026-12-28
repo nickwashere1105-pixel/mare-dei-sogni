@@ -16,8 +16,8 @@
   const loud = (W, near, f) => { if (near) f(); };
 
   // ================= pictures of power =================
-  // Conqueror's Haki round Kaido's club: black lightning with a violet edge and a white heart
-  const H = { ink: '#0b0614', deep: '#4a1c86', hot: '#b44cf0', pink: '#ff5aa0', white: '#fdf0ff', stone: '#8a7a6a', dust: '#c8b89a' };
+  // blue lightning with a white heart
+  const H = { ink: '#050e22', deep: '#1a43a8', hot: '#3296ff', ice: '#9fdcff', white: '#ffffff', stone: '#8a7a6a', dust: '#c8b89a' };
   // a jagged bolt from one point to another, with a fork or two
   function bolt(g, x0, y0, x1, y1, seed, w, col = H.hot, forks = 0) {
     const L = hypot(x1 - x0, y1 - y0); if (L < 4 || w < 1) return;
@@ -27,8 +27,6 @@
     stroke(g, pts, w + 4, H.ink); stroke(g, pts, w, col); if (w > 3) stroke(g, pts, 2, H.white);
     for (let f = 0; f < forks; f++) { const [px, py] = pts[1 + floor(rnd(seed + f + 31) * (n - 1))], a = atan2(y1 - y0, x1 - x0) + (f % 2 ? 1 : -1) * (.5 + rnd(seed + f + 37)), l = L * (.14 + .2 * rnd(seed + f + 41)); bolt(g, px, py, px + cos(a) * l, py + sin(a) * l, seed + 50 + f * 13, max(2, w * .5), col); }
   }
-  // the eight sides of the eight trigrams, lying on the ground
-  function octagon(g, x, y, r, w, col, turn = 0, flat = .5) { if (w < 1 || r < 4) return; const pts = []; for (let i = 0; i <= 8; i++) { const a = turn + i * PI / 4; pts.push([x + cos(a) * r, y + sin(a) * r * flat]); } stroke(g, pts, w + 4, H.ink); stroke(g, pts, w, col); }
   // a split in the ground, forking as it goes
   function crack(g, x, y, a, len, seed, w, glow) {
     if (len < 8 || w < 1) return; const pts = [[x, y]]; let px = x, py = y;
@@ -44,14 +42,30 @@
       poly(g, [0, 1.7, 3.3, 4.8].map((q) => [px + cos(turn + q) * z, py + sin(turn + q) * z]), i % 3 ? H.stone : H.dust, H.ink);
     }
   }
-  // lightning crawling over the head of the club while the Haki gathers
-  function sparks(g, x, y, t, u, seed, now) { const f = floor(now / 50); for (let i = 0; i < 5; i++) { const a = rnd(seed + i + f * 7) * TAU, R = (14 + 34 * u) * (.5 + rnd(seed + i + f)); bolt(g, x, y, x + cos(a) * R, y + sin(a) * R * .75, seed + i + f * 11, 2 + 2 * u, i % 3 === 0 ? H.pink : H.hot); } }
+  // lightning running along the spikes, from the hand (x0, y0) to the head (x1, y1) of the club
+  function crackle(g, x0, y0, x1, y1, u, seed, now) {
+    const f = floor(now / 50);
+    for (let i = 0; i < 7; i++) {
+      const k = .3 + .7 * rnd(seed + i + f * 7), px = x0 + (x1 - x0) * k, py = y0 + (y1 - y0) * k, a = rnd(seed + i + f * 3) * TAU, R = (8 + 22 * u) * (.4 + rnd(seed + i + f));
+      bolt(g, px, py, px + cos(a) * R, py + sin(a) * R * .8, seed + i + f * 11, 2 + 2 * u, i % 3 === 0 ? H.ice : H.hot);
+    }
+    bolt(g, x0 + (x1 - x0) * .3, y0 + (y1 - y0) * .3, x1, y1, seed + 90 + f, 3 + 2 * u, H.hot);
+  }
+  // a round shock running over the ground
+  function shock(g, x, y, r, w, col) { if (w < 1 || r < 4) return; const pts = arc(x, y, r, r * .5, 0, 0, PI).concat(arc(x, y, r, r * .5, 0, PI, TAU)); stroke(g, pts, w + 4, H.ink); stroke(g, pts, w, col); }
+  // a jagged ball of light, its spikes never the same twice
+  function burst(g, x, y, r, seed, col, rim, flat = .8) {
+    if (r < 4) return; const n = 26;
+    poly(g, Array.from({ length: n }, (_, i) => { const a = i * TAU / n, R = r * (i % 2 ? .62 + .12 * rnd(seed + i) : .9 + .45 * rnd(seed + i + 40)); return [x + cos(a) * R, y + sin(a) * R * flat]; }), col, rim);
+  }
+  // where the club is in the low stance, and behind the body before the run
+  const low = (q) => { const c = cos(q.face), s = sin(q.face); return [q.x + c * 9, q.y - HIP + 7 + s * 4, q.x + c * 34, q.y + 2 + s * 18]; };
 
   // ================= Kaido's club =================
   const HASS = {
     // Raimei Hakke: gone, and already there, the club swinging
     hass1: {
-      name: 'Thunder Bagua', m: 3.6, wu: .62, act: .12, rec: .62, stam: 42, stag: 120, knock: 240, cd: 12, dash: 150, half: 30, radius: 66, tone: [70, 420],
+      name: 'Thunder Bagua', m: 3.6, wu: .72, act: .15, rec: .85, stam: 42, stag: 120, knock: 240, cd: 12, dash: 160, half: 30, radius: 66, tone: [70, 420],
       tick(p, mv, dt, W) {
         const M = HASS.hass1; if (p.t < mv.wu) return;
         if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
@@ -61,146 +75,151 @@
         // whoever was run over, and whoever stands in the swing at the end of the run: once each
         const c = cos(G.a), s = sin(G.a), ex = p.x + c * 26, ey = p.y + s * 26; let n = 0;
         for (const e of W.targets()) { const dx = e.x - G.x, dy = e.y - G.y, along = max(0, min(G.d, dx * c + dy * s)); if (close(e, G.x + c * along, G.y + s * along, M.half) || close(e, ex, ey, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } }
-        if (n) { W.freeze(.18); W.shake(9); }
+        if (n) { W.freeze(.18); W.shake(12); }
       },
       see(W, q, S) {
         const M = HASS.hass1, gone = max(0, min(1, (q.t - M.wu) / M.act)); let { x, y } = S; if (gone > 0) { x -= cos(S.a) * M.dash * gone; y -= sin(S.a) * M.dash * gone; }
         const d = q === W.player ? reach(W, q.x, q.y, S.a, M.dash) : M.dash;
-        loud(W, S.near, () => { W.noise(.2, .22, 5200); W.tone(1600, .14, 'sawtooth', .08, -1300); W.later(M.act, () => { W.noise(.55, .34, 900); W.noise(.3, .24, 4200); W.tone(52, .8, 'sawtooth', .22, -30); W.shake(15); }); });
-        return { k: 'hass1', ...S, x, y, d, t: 0, dur: 1.35 };
+        loud(W, S.near, () => { W.noise(.2, .22, 5200); W.tone(1600, .14, 'sawtooth', .08, -1300); W.later(M.act, () => { W.noise(.8, .4, 900); W.noise(.4, .28, 4200); W.tone(46, 1.1, 'sawtooth', .26, -24); W.shake(22); W.later(.14, () => W.shake(14)); }); });
+        return { k: 'hass1', ...S, x, y, d, t: 0, dur: M.act + M.rec + .25 };
       },
     },
-    // Kosanze Ragnaraku: up, both hands, and the whole weight of it brought down
+    // Kosanze Ragnaraku: the club over the head, and the whole weight of it brought down into the ground
     hass2: {
-      name: 'Ragnaraku', m: 5.2, wu: 1.02, act: .1, rec: .75, stam: 56, stag: 150, knock: 260, cd: 24, leap: 80, radius: 72, wave: 165, share: .45, tone: [45, 500],
+      name: 'Ragnaraku', m: 5.2, wu: 1.05, act: .1, rec: 1.3, stam: 56, stag: 150, knock: 260, cd: 24, radius: 72, wave: 165, share: .45, pull: .98, tone: [45, 500],
       tick(p, mv, dt, W) {
         const M = HASS.hass2;
-        if (!mv.go && p.t >= .3) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.leap), t: 0 };
-        const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .3)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
         if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
         const x = p.x + cos(p.face) * 30, y = p.y + sin(p.face) * 22, under = new Set(); let n = 0;
         for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); under.add(e); n++; }
-        if (n) { W.freeze(.24); W.shake(12); }
+        if (n) { W.freeze(.24); W.shake(14); }
         // the shock runs out over the ground and reaches the ones who stand farther off
         SWORDS.after(.16, (W2) => { for (const e of W2.targets()) if (!under.has(e) && close(e, x, y, M.wave)) W2.damage(e, { ...mv, m: mv.m * M.share, type: 'skill' }, atan2(e.y - y, e.x - x)); });
       },
       see(W, q, S) {
-        const x = q.x + cos(S.a) * 30, y = q.y + sin(S.a) * 22;
-        loud(W, S.near, () => { W.tone(38, 1.3, 'sawtooth', .26, -18); W.noise(.8, .38, 420); W.noise(.35, .28, 3200); W.shake(18); W.later(.16, () => { W.noise(.9, .3, 1200); W.tone(60, .9, 'square', .14, -35); W.shake(12); }); W.later(.42, () => { W.noise(.6, .2, 2400); W.shake(7); }); });
-        return { k: 'hass2', ...S, x, y, t: 0, dur: 1.9 };
+        const M = HASS.hass2, x = q.x + cos(S.a) * 30, y = q.y + sin(S.a) * 22;
+        loud(W, S.near, () => { W.tone(34, 1.5, 'sawtooth', .28, -14); W.noise(.9, .4, 420); W.noise(.4, .3, 3200); W.shake(22); W.later(.16, () => { W.noise(1, .3, 1200); W.tone(60, 1, 'square', .14, -35); W.shake(15); }); W.later(.42, () => { W.noise(.6, .2, 2400); W.shake(9); }); W.later(M.pull, () => { W.noise(.25, .22, 700); W.tone(90, .25, 'square', .1, -40); W.shake(5); }); });
+        return { k: 'hass2', ...S, x, y, t: 0, dur: M.act + M.rec + .2 };
       },
     },
   };
 
+  // the pirate is not there while running: only the trail of it
+  const gone = (p) => p.state === 'attack' && p.move && p.move.clip === 'cast:hass1' && p.t >= HASS.hass1.wu && p.t < HASS.hass1.wu + HASS.hass1.act;
+  window.ARMS = { gone };
+
   // the body: r / l = hands, ang = the club (0 forward, -90 up, 180 behind). Times: 0-1 wind-up, 1-2 the blow, 2-3 after
+  const LOW = { r: [9, 7], ang: 28, l: [-8, 6], lean: 9, crouch: 10, wide: 13 }, IN = { r: [12, 9], ang: 46, l: [9, 8], lean: 11, crouch: 9, wide: 12 };
   const CASTS = {
-    // the club trails far behind, the body drops low, then one hand carries it all the way through
-    hass1: [[0, {}], [.3, { r: [-4, 4], ang: 196, l: [4, 4], lean: 1, crouch: 4, wide: 8 }], [.85, { r: [-9, 3], ang: 184, l: [8, 3], lean: 7, crouch: 7, wide: 11 }], [1, { r: [-9, 3], ang: 180, l: [8, 3], lean: 11, crouch: 6, wide: 11 }], [1.5, { r: [-6, 2], ang: 176, l: [6, 4], lean: 12, crouch: 4, wide: 11 }], [1.95, { r: [13, 1], ang: -8, l: [-8, 5], lean: 9, crouch: 5, wide: 12 }], [2.25, { r: [8, -6], ang: -96, l: [-7, 6], lean: 2, crouch: 4, wide: 11 }], [2.6, { r: [4, -5], ang: -120, l: [-3, 7], lean: 0, crouch: 2, wide: 7 }], [3, {}]],
-    // gathers low, leaps, hangs with the club over the head, and comes down with it
-    hass2: [[0, {}], [.22, { r: [4, 7], ang: 40, l: [2, 7], lean: 5, crouch: 8, wide: 9 }], [.5, { r: [2, -8], ang: -104, l: [4, -7], lean: -2, wide: 6, hop: 30 }], [.82, { r: [-4, -11], ang: -176, l: [-1, -10], lean: -9, wide: 6, hop: 48 }], [.95, { r: [-5, -11], ang: -190, l: [-2, -10], lean: -10, wide: 6, hop: 46 }], [1.12, { r: [12, 7], ang: 38, l: [9, 6], lean: 12, crouch: 9, wide: 12, hop: 0 }], [2.35, { r: [12, 9], ang: 46, l: [9, 8], lean: 10, crouch: 8, wide: 12 }], [3, {}]],
+    // the club pulled far behind the body, one hand carries it all the way through, and it ends low
+    hass1: [[0, {}], [.35, { r: [-7, 4], ang: 194, l: [5, 4], lean: 2, crouch: 5, wide: 9 }], [.8, { r: [-12, 3], ang: 182, l: [9, 3], lean: 8, crouch: 8, wide: 12 }], [1, { r: [-12, 3], ang: 180, l: [9, 3], lean: 12, crouch: 7, wide: 12 }], [1.7, { r: [-6, 2], ang: 176, l: [6, 4], lean: 13, crouch: 5, wide: 12 }], [2, { r: [13, 2], ang: -6, l: [-8, 5], lean: 10, crouch: 8, wide: 13 }], [2.12, LOW], [2.82, LOW], [3, {}]],
+    // the club goes up over the head with both hands, comes down, stays in the ground, and is torn out
+    hass2: [[0, {}], [.3, { r: [6, 0], ang: -40, l: [5, 2], lean: 1, crouch: 5, wide: 9 }], [.66, { r: [0, -10], ang: -125, l: [2, -9], lean: -5, crouch: 1, wide: 10 }], [1, { r: [-5, -11], ang: -188, l: [-2, -10], lean: -10, crouch: 2, wide: 10 }], [1.35, IN], [2.6, IN], [2.72, { r: [9, 8], ang: 44, l: [7, 8], lean: -4, crouch: 8, wide: 13 }], [2.86, { r: [7, -4], ang: -52, l: [5, -2], lean: -7, crouch: 2, wide: 10 }], [3, {}]],
   };
 
   const DRAW = {
-    // the world dims, violet light runs into the head of the club and black lightning starts to crawl over it
+    // the world dims and blue lightning starts to run along the spikes
     hass1charge: {
-      dim: (e) => .6 * ramp(e.t, 0, HASS.hass1.wu * .8),
+      dim: (e) => .62 * ramp(e.t, 0, HASS.hass1.wu * .8),
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, HASS.hass1.wu), c = cos(q.face), s = sin(q.face), x = q.x - c * 30, y = q.y - HIP + 3 - s * 22;
-        inward(g, x, y, e.t, u, 810, 24, H.hot);
-        octagon(g, q.x, q.y, 80 - 50 * u, 2 + 2 * u, H.hot, e.t * 3); octagon(g, q.x, q.y, 130 - 88 * u, 2, H.deep, -e.t * 4);
-        sparks(g, x, y, e.t, u, 820, now);
-        // the air over him turns: stones lift off the ground
-        for (let i = 0; i < 14; i++) { const k = (rnd(i + 830) + e.t * 1.5) % 1, px = q.x + (rnd(i + 840) - .5) * 90, py = q.y + 8 - k * 46 * u, z = 2 + 3 * rnd(i + 850) * (1 - k); poly(g, [[px - z, py], [px, py - z * 1.3], [px + z, py + 1], [px, py + z * .7]], i % 2 ? H.stone : H.dust, H.ink); }
-        if (u > .6) { const r = 8 + 30 * ramp(u, .6, 1) * (floor(now / 40) % 2 ? 1 : .7); star(g, x, y, r, H.white, e.t * 4, H.hot); }
+        const q = e.q, u = ramp(e.t, 0, HASS.hass1.wu), c = cos(q.face), s = sin(q.face), hx = q.x - c * 12, hy = q.y - HIP + 3 - s * 8, x = q.x - c * 36, y = q.y - HIP + 3 - s * 24;
+        inward(g, x, y, e.t, u, 810, 18, H.hot);
+        crackle(g, hx, hy, x, y, u, 820, now);
+        for (let i = 0; i < 12; i++) { const k = (rnd(i + 830) + e.t * 1.5) % 1, px = q.x + (rnd(i + 840) - .5) * 80, py = q.y + 8 - k * 40 * u, z = 2 + 3 * rnd(i + 850) * (1 - k); poly(g, [[px - z, py], [px, py - z * 1.3], [px + z, py + 1], [px, py + z * .7]], i % 2 ? H.stone : H.dust, H.ink); }
+        if (u > .7) star(g, x, y, 6 + 26 * ramp(u, .7, 1) * (floor(now / 40) % 2 ? 1 : .7), H.white, e.t * 4, H.hot);
       },
     },
-    // a thunderbolt along the ground, then the clap where it stops
+    // a blue streak across the ground, a blue-white explosion where it stops, and the club still alive after
     hass1: {
-      dim: (e) => .62 * (1 - ramp(e.t, .6, 1.1)),
+      dim: (e) => .66 * (1 - ramp(e.t, .7, 1.1)),
       ground(g, e) {
-        const c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, 0, HASS.hass1.act)), fade = 1 - ramp(e.t, .8, e.dur), far = e.d * k; if (far < 8) return;
-        blade(g, e.x - c * 8, e.y - s * 8, e.x + c * (far + 20), e.y + s * (far + 20), 16 * fade, H.ink, H.deep, null);
-        for (let i = 1; i * 22 < far; i++) { const px = e.x + c * i * 22, py = e.y + s * i * 22; crack(g, px, py, e.a + (i % 2 ? 1 : -1) * (1.2 + rnd(i + 900) * .5), (18 + 26 * rnd(i + 901)) * fade, 910 + i * 7, 5 * fade, null); }
-        const q = e.t - HASS.hass1.act; if (q < 0) return;
-        const x = e.x + c * (e.d + 22), y = e.y + s * (e.d + 22);
-        for (let i = 0; i < 7; i++) crack(g, x, y, e.a + (i - 3) * .62, (60 + 50 * rnd(i + 920)) * out(ramp(q, 0, .09)) * fade, 930 + i * 11, 8 * fade, i % 2 ? H.hot : H.deep);
+        const M = HASS.hass1, c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, 0, M.act)), fade = 1 - ramp(e.t, .75, e.dur), far = e.d * k; if (far < 8 || fade <= 0) return;
+        blade(g, e.x - c * 8, e.y - s * 8, e.x + c * (far + 20), e.y + s * (far + 20), 15 * fade, H.ink, H.deep, null);
+        const q = e.t - M.act; if (q < 0) return;
+        const x = e.x + c * (e.d + 40), y = e.y + s * (e.d + 40);
+        for (let i = 0; i < 9; i++) crack(g, x, y, e.a + (i - 4) * .7, (60 + 60 * rnd(i + 920)) * out(ramp(q, 0, .09)) * fade, 930 + i * 11, 9 * fade, i % 2 ? H.hot : H.deep);
       },
       over(g, e, now) {
-        const M = HASS.hass1, c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, 0, M.act)), y = e.y - HIP, far = e.d * k, hx = e.x + c * far, hy = y + s * far, f = floor(now / 45), q = e.t - M.act;
-        // the run: the air torn into streaks, and the bolt of it
-        const trail = 1 - ramp(e.t, .14, .42);
-        if (trail > 0) {
-          for (let i = 0; i < 18; i++) { const off = (rnd(i + 940) - .5) * 58, a0 = rnd(i + 941) * .55, a1 = min(1, a0 + .25 + rnd(i + 942) * .5); blade(g, e.x + c * far * a0 - s * off, y + s * far * a0 + c * off, e.x + c * far * a1 - s * off, y + s * far * a1 + c * off, (3 + 7 * rnd(i + 943)) * trail, i % 3 === 0 ? H.white : i % 3 === 1 ? H.hot : H.deep, i % 3 === 2 ? H.ink : null, null); }
-          bolt(g, e.x - c * 24, y - s * 24, hx + c * 14, hy + s * 14, 950 + f, 10 * trail, H.hot, 4);
-          bolt(g, e.x - c * 12, y - s * 12 + 10, hx, hy + 6, 970 + f, 5 * trail, H.pink, 2);
+        const M = HASS.hass1, c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, 0, M.act)), y = e.y - HIP, far = e.d * k, f = floor(now / 45), q = e.t - M.act;
+        // the motion trail: thin where it began, wide where the runner is
+        const trail = 1 - ramp(e.t, M.act, M.act + .32);
+        if (trail > 0 && far > 10) {
+          const hx = e.x + c * far, hy = y + s * far;
+          for (const [w, col, rim, back] of [[30, H.deep, H.ink, 30], [20, H.hot, null, 16], [11, H.ice, null, 4], [4, H.white, null, -8]]) poly(g, [[e.x - c * back, y - s * back], [hx - c * 26 - s * w * trail, hy - s * 26 + c * w * trail], [hx + c * 16, hy + s * 16], [hx - c * 26 + s * w * trail, hy - s * 26 - c * w * trail]], col, rim);
+          for (let i = 0; i < 16; i++) { const off = (rnd(i + 940) - .5) * 66, a0 = rnd(i + 941) * .6, a1 = min(1, a0 + .2 + rnd(i + 942) * .5); blade(g, e.x + c * far * a0 - s * off, y + s * far * a0 + c * off, e.x + c * far * a1 - s * off, y + s * far * a1 + c * off, (2 + 6 * rnd(i + 943)) * trail, i % 3 ? H.hot : H.ice, i % 3 === 2 ? H.ink : null, null); }
+          bolt(g, e.x - c * 20, y - s * 20, hx + c * 10, hy + s * 10, 950 + f, 6 * trail, H.ice, 3);
         }
-        if (q < 0) return;
-        // the swing: a huge arc round the front of him
-        const x = e.x + c * (e.d + 18), ay = y + s * (e.d + 18), sweep = out(ramp(q, 0, .1)), thin = 1 - ramp(q, .14, .42), R = 70 + 16 * sweep;
-        if (thin > 0) for (const [r, w, col, rim] of [[R * 1.08, 20, H.deep, H.ink], [R, 12, H.hot, null], [R * .93, 5, H.white, null]]) {
-          const A = [], B = []; for (let i = 0; i <= 18; i++) { const k2 = i / 18, a = e.a + 2.3 - 4.1 * sweep * k2, t = w * thin * sin(k2 * PI * .85 + .15); A.push([x - c * 14 + cos(a) * r, ay - s * 14 + sin(a) * r * .72]); B.push([x - c * 14 + cos(a) * (r - t), ay - s * 14 + sin(a) * (r - t) * .72]); }
-          poly(g, [...A, ...B.reverse()], col, rim);
+        if (q >= 0) {
+          const x = e.x + c * (e.d + 40), ey = y + s * (e.d + 40);
+          // the arc of the swing
+          const sweep = out(ramp(q, 0, .09)), thin = 1 - ramp(q, .1, .3), ax = e.x + c * (e.d + 6), ay = y + s * (e.d + 6);
+          if (thin > 0) for (const [r, w, col, rim] of [[80, 20, H.deep, H.ink], [74, 12, H.hot, null], [69, 5, H.white, null]]) {
+            const A = [], B = []; for (let i = 0; i <= 18; i++) { const k2 = i / 18, a = e.a + 2.3 - 4.1 * sweep * k2, t = w * thin * sin(k2 * PI * .85 + .15); A.push([ax + cos(a) * r, ay + sin(a) * r * .72]); B.push([ax + cos(a) * (r - t), ay + sin(a) * (r - t) * .72]); }
+            poly(g, [...A, ...B.reverse()], col, rim);
+          }
+          const live = 1 - ramp(q, .25, .75);
+          if (live > 0) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 980), l = (110 + 110 * rnd(i + 981)) * out(ramp(q, 0, .1)); bolt(g, x, ey, x + cos(a) * l, ey + sin(a) * l * .65, 990 + i * 17 + floor(now / 55), (i % 3 === 0 ? 10 : 5) * live, i % 3 === 1 ? H.ice : H.hot, i % 2 ? 2 : 1); }
+          for (const [lag, size, col] of [[0, 150, H.white], [.07, 185, H.ice], [.15, 215, H.hot]]) if (q >= lag) shock(g, x, ey + HIP, 20 + size * out(ramp(q - lag, 0, .4)), 10 * (1 - ramp(q - lag, .05, .4)), col);
+          // the explosion
+          const grow = out(ramp(q, 0, .12)), die = ramp(q, .24, .52), R = 132 * grow * (1 - die * .55), jit = floor(now / 50);
+          if (die < 1) for (const [sz, col, rim, lag] of [[1, H.deep, H.ink, 0], [.78, H.hot, null, 1], [.55, H.ice, null, 2], [.34, H.white, null, 3]]) if (die < 1 - lag * .12) burst(g, x, ey, R * sz * (1 - die * lag * .2), 960 + lag * 90 + jit, col, rim);
+          shards(g, x, ey, q, 26, 1000, 300, .65, H.ice, H.ink);
+          stones(g, x, ey + HIP, q, 24, 1010, 130, 80);
         }
-        // the clap of thunder where it lands
-        const hitx = x + c * 26, hity = ay + s * 26;
-        if (q < .16) { star(g, hitx, hity, 30 + 400 * q, H.white, .3, H.hot); star(g, hitx, hity, 18 + 200 * q, H.white, -.5, H.pink); }
-        const live = 1 - ramp(q, .18, .6);
-        if (live > 0) for (let i = 0; i < 9; i++) { const a = e.a + (rnd(i + 980) - .5) * 4.4, l = (70 + 130 * rnd(i + 981)) * out(ramp(q, 0, .08)); bolt(g, hitx, hity, hitx + cos(a) * l, hity + sin(a) * l * .7, 990 + i * 17 + floor(now / 55), (i % 3 === 0 ? 9 : 5) * live, i % 4 === 0 ? H.pink : H.hot, i % 2 ? 2 : 0); }
-        for (const [lag, size, col] of [[0, 140, H.white], [.07, 175, H.hot], [.15, 200, H.deep]]) if (q >= lag) octagon(g, hitx - c * 6, hity + HIP, 18 + size * out(ramp(q - lag, 0, .4)), 9 * (1 - ramp(q - lag, .05, .4)), col, .39);
-        shards(g, hitx, hity, q, 22, 1000, 260, .55, H.hot, H.ink);
-        stones(g, hitx, hity + HIP, q, 20, 1010, 110, 60);
-        // the Haki left in the air
-        if (q > .2 && q < .85) for (let i = 0; i < 5; i++) { const px = e.x + c * e.d * rnd(i + f + 1020) + (rnd(i + f + 1021) - .5) * 70, py = y + s * e.d * rnd(i + f + 1020) + (rnd(i + f + 1022) - .5) * 40; bolt(g, px, py, px + (rnd(i + f + 1023) - .5) * 46, py + (rnd(i + f + 1024) - .5) * 34, 1030 + i + f, 3 * (1 - ramp(q, .5, .85)), H.hot); }
+        // the low stance: lightning still on the weapon
+        const P = e.q; if (q > .05 && P.state === 'attack' && P.move && P.move.clip === 'cast:hass1') { const [hx, hy, tx, ty] = low(P); crackle(g, hx, hy, tx, ty, .8 * (1 - ramp(e.t, .7, 1.05)), 1030, now); }
       },
     },
-    // high over the ground with a storm gathering on the club
+    // the club goes up, the light goes out, and blue lightning spreads over the floor
     hass2charge: {
-      dim: (e) => .74 * ramp(e.t, 0, HASS.hass2.wu * .55),
+      dim: (e) => .82 * ramp(e.t, 0, HASS.hass2.wu * .6),
+      ground(g, e) {
+        const q = e.q, u = ramp(e.t, 0, HASS.hass2.wu), f = floor(e.t * 16);
+        for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 1100) * .4, l = (60 + 130 * rnd(i + 1101)) * out(ramp(u, rnd(i + 1102) * .25, .95)); if (l < 12) continue; bolt(g, q.x + cos(a) * 14, q.y + sin(a) * 8, q.x + cos(a) * l, q.y + sin(a) * l * .5, 1110 + i * 23 + f, (i % 3 === 0 ? 7 : 4) * (.5 + .5 * u), i % 3 === 1 ? H.ice : H.hot, i % 2 ? 2 : 1); }
+      },
       over(g, e, now) {
-        const q = e.q, u = ramp(e.t, 0, HASS.hass2.wu), c = cos(q.face), rise = ramp(u, .2, .75), x = q.x - c * 24 * rise, y = q.y - HIP - 30 - 48 * rise, f = floor(now / 50);
-        octagon(g, q.x, q.y, 130 - 70 * u, 3 + 3 * u, H.hot, e.t * 2.4); octagon(g, q.x, q.y, 180 - 120 * u, 2, H.deep, -e.t * 3); octagon(g, q.x, q.y, 70 - 36 * u, 2, H.pink, e.t * 5);
-        inward(g, x, y, e.t, u, 1100, 32, H.hot);
-        sparks(g, x, y, e.t, u, 1110, now);
-        if (u > .3) {
-          // black sky coming down to the iron
-          const k = ramp(u, .3, .9);
-          for (let i = 0; i < 3; i++) bolt(g, x + (rnd(i + f) - .5) * 260, y - 260, x, y, 1120 + i * 9 + f, (3 + 6 * k) * (f % 3 ? 1 : .6), i ? H.hot : H.pink, 2);
-          for (let i = 0; i < 8; i++) { const a = e.t * (7 + i) * (i % 2 ? 1 : -1) + i, r = (20 + i * 5) * (.4 + k); stroke(g, arc(x, y, r, r * .55, i * .4, a, a + 1.7), i < 3 ? 6 : 3, i < 3 ? H.ink : i % 2 ? H.deep : H.hot); }
-          for (let i = 0; i < 16; i++) { const a = rnd(i + 1130) * TAU, R = 50 + 90 * rnd(i + 1131), up = ((rnd(i + 1132) + e.t * 1.2) % 1) * 60 * k, px = q.x + cos(a) * R, py = q.y + sin(a) * R * .45 - up, z = 2 + 4 * rnd(i + 1133); poly(g, [[px - z, py], [px, py - z * 1.2], [px + z, py + 1], [px, py + z * .8]], i % 2 ? H.stone : H.dust, H.ink); }
-        }
-        if (u > .7) star(g, x, y, 14 + 40 * ramp(u, .7, 1) * (f % 2 ? 1 : .8), H.white, e.t * 5, H.hot);
+        const q = e.q, u = ramp(e.t, 0, HASS.hass2.wu), c = cos(q.face), up = ramp(u, .15, .65), hx = q.x - c * 5 * up, hy = q.y - HIP - 11 * up, x = q.x - c * 29 * up, y = q.y - HIP - 9 * up - 4;
+        if (u > .3) crackle(g, hx, hy, x, y, ramp(u, .3, 1), 1140, now);
+        if (u > .35) for (let i = 0; i < 2; i++) bolt(g, x + (rnd(i + floor(now / 50)) - .5) * 200, y - 240, x, y, 1150 + i * 9 + floor(now / 50), 2 + 4 * ramp(u, .35, 1), H.hot, 2);
+        for (let i = 0; i < 14; i++) { const a = rnd(i + 1160) * TAU, R = 40 + 90 * rnd(i + 1161), lift = ((rnd(i + 1162) + e.t * 1.1) % 1) * 46 * u, px = q.x + cos(a) * R, py = q.y + sin(a) * R * .45 - lift, z = 2 + 3 * rnd(i + 1163); poly(g, [[px - z, py], [px, py - z * 1.2], [px + z, py + 1], [px, py + z * .8]], i % 2 ? H.stone : H.dust, H.ink); }
+        if (u > .75) star(g, x, y, 10 + 30 * ramp(u, .75, 1) * (floor(now / 45) % 2 ? 1 : .8), H.white, e.t * 5, H.hot);
       },
     },
-    // it lands: the sky comes down with it, the ground breaks, and the shock goes out in rings
+    // it lands: a pillar of blue lightning out of the ground, rubble thrown to the sky, and the club stays in the hole
     hass2: {
-      dim: (e) => .76 * (1 - ramp(e.t, 1, 1.6)),
+      dim: (e) => .82 * (1 - ramp(e.t, .5, .85)),
       ground(g, e) {
-        const fade = 1 - ramp(e.t, 1.25, e.dur), k = out(ramp(e.t, 0, .16)); if (fade <= 0) return;
+        const fade = 1 - ramp(e.t, 1.2, e.dur), k = out(ramp(e.t, 0, .16)); if (fade <= 0) return;
         const hole = (r, col) => poly(g, Array.from({ length: 14 }, (_, i) => { const a = i * TAU / 14, j = .8 + .35 * rnd(i + 1200); return [e.x + cos(a) * r * j * k, e.y + sin(a) * r * j * k * .5]; }), col, null);
         hole(56 * (.5 + .5 * fade), H.ink); hole(30 * fade, H.deep);
-        for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + rnd(i + 1210) * .3; crack(g, e.x + cos(a) * 30 * k, e.y + sin(a) * 15 * k, a, (90 + 90 * rnd(i + 1211)) * out(ramp(e.t, 0, .2)) * (.6 + .4 * fade), 1220 + i * 13, (i % 3 === 0 ? 12 : 8) * fade, i % 2 ? H.hot : H.pink); }
+        for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + rnd(i + 1210) * .3; crack(g, e.x + cos(a) * 30 * k, e.y + sin(a) * 15 * k, a, (90 + 90 * rnd(i + 1211)) * out(ramp(e.t, 0, .2)) * (.6 + .4 * fade), 1220 + i * 13, (i % 3 === 0 ? 12 : 8) * fade, i % 2 ? H.hot : H.deep); }
       },
       over(g, e, now) {
-        const t = e.t, x = e.x, y = e.y, f = floor(now / 45);
-        // the pillar from the sky
-        const pill = 1 - ramp(t, .14, .55);
+        const M = HASS.hass2, t = e.t, x = e.x, y = e.y, f = floor(now / 45), P = e.q;
+        // the pillar, shooting up out of the point of impact
+        const pill = 1 - ramp(t, .34, .8), rise = out(ramp(t, 0, .1));
         if (pill > 0) {
-          const w = 46 * pill * (f % 2 ? 1 : .82);
-          for (const [ww, col, rim] of [[w * 1.7, H.deep, H.ink], [w, H.hot, null], [w * .42, H.white, null]]) poly(g, [[x - ww * .7, y - 380], [x + ww * .7, y - 380], [x + ww * .5, y - 40], [x + ww, y], [x - ww, y], [x - ww * .5, y - 40]], col, rim);
-          for (let i = 0; i < 5; i++) bolt(g, x + (rnd(i + f * 3) - .5) * 170, y - 320, x + (rnd(i + f) - .5) * 30, y - 8, 1240 + i * 7 + f, 7 * pill, i % 2 ? H.hot : H.pink, 2);
+          const w = 42 * pill * (f % 2 ? 1 : .84), top = y - 460 * rise;
+          const column = (ww, col, rim, seed) => { const L = [], R = []; for (let i = 0; i <= 9; i++) { const k = i / 9, py = y + (top - y) * k, j = ww * (i ? .8 + .4 * rnd(seed + i + f) : 1.2); L.push([x - j, py]); R.push([x + j, py]); } poly(g, [...L, ...R.reverse()], col, rim); };
+          column(w * 1.5, H.deep, H.ink, 1230); column(w, H.hot, null, 1240); column(w * .55, H.ice, null, 1250); column(w * .24, H.white, null, 1260);
+          for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; bolt(g, x + side * w * .6, y - 20 - 50 * i, x + side * (w + 40 + 60 * rnd(i + f)), y - 60 - 55 * i - 30 * rnd(i + f + 4), 1270 + i * 7 + f, 7 * pill, i % 3 ? H.hot : H.ice, 1); }
+          burst(g, x, y - 4, 70 * rise * pill + 6, 1280 + f, H.hot, H.ink, .55); burst(g, x, y - 4, 44 * rise * pill + 4, 1290 + f, H.white, null, .55);
         }
-        if (t < .18) star(g, x, y - 8, 60 + 500 * t, H.white, .2, H.hot);
-        // the rings of the eight trigrams
-        for (const [lag, size, w, col] of [[0, 165, 14, H.white], [.08, 180, 11, H.hot], [.18, 195, 9, H.pink], [.3, 150, 7, H.deep]]) if (t >= lag) octagon(g, x, y, 20 + size * out(ramp(t - lag, 0, .45)), w * (1 - ramp(t - lag, .1, .45)), col, .39 + lag);
-        // bolts crawling out along the ground
-        const live = 1 - ramp(t, .3, .95);
-        if (live > 0) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 1250), l = (110 + 90 * rnd(i + 1251)) * out(ramp(t, 0, .2)); bolt(g, x, y - 6, x + cos(a) * l, y + sin(a) * l * .55 - 6, 1260 + i * 19 + floor(now / 60), (i % 3 === 0 ? 10 : 5) * live, i % 3 === 1 ? H.pink : H.hot, i % 2 ? 2 : 1); }
-        // a wall of dust and black wind standing up at the edge of it
-        if (t > .1 && t < .8) { const R = 30 + 150 * out(ramp(t, .1, .55)), h = 46 * (1 - ramp(t, .25, .8)); for (let i = 0; i < 26; i++) { const a = i * TAU / 26 + rnd(i + 1270) * .2, px = x + cos(a) * R, py = y + sin(a) * R * .5, hh = h * (.5 + rnd(i + 1271)); blade(g, px, py + 6, px + cos(a) * 14, py - hh, 11 * (1 - ramp(t, .3, .8)), i % 3 === 0 ? H.deep : H.dust, H.ink, null); } }
-        stones(g, x, y, t, 34, 1280, 170, 110);
-        shards(g, x, y - 10, t, 28, 1300, 340, .7, H.hot, H.ink);
-        // and again, smaller: the ground gives a second time
-        if (t > .42 && t < .9) { const q = t - .42; for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + .4, px = x + cos(a) * 110, py = y + sin(a) * 55; bolt(g, px + (rnd(i + 1310) - .5) * 30, py - 150 * (1 - ramp(q, 0, .3)) - 30, px, py, 1320 + i + f, 7 * (1 - ramp(q, .1, .4)), H.hot, 1); if (q < .2) star(g, px, py, 10 + 90 * q, H.white, i, H.hot); stones(g, px, py, q, 5, 1330 + i * 7, 34, 34); } }
+        for (const [lag, size, w, col] of [[0, 165, 14, H.white], [.08, 180, 11, H.ice], [.18, 195, 9, H.hot]]) if (t >= lag) shock(g, x, y, 20 + size * out(ramp(t - lag, 0, .45)), w * (1 - ramp(t - lag, .1, .45)), col);
+        const live = 1 - ramp(t, .3, .9);
+        if (live > 0) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 1300), l = (110 + 90 * rnd(i + 1301)) * out(ramp(t, 0, .2)); bolt(g, x, y - 6, x + cos(a) * l, y + sin(a) * l * .55 - 6, 1310 + i * 19 + floor(now / 60), (i % 3 === 0 ? 9 : 5) * live, i % 3 === 1 ? H.ice : H.hot, i % 2 ? 2 : 1); }
+        // the ground thrown up
+        stones(g, x, y, t, 30, 1320, 180, 130);
+        for (let i = 0; i < 18; i++) { const life = .8 + .4 * rnd(i + 1330), k = t / life; if (k >= 1) continue; const px = x + (rnd(i + 1331) - .5) * 260 * out(k), py = y - (150 + 230 * rnd(i + 1332)) * 4 * k * (1 - k) * .6, z = (5 + 9 * rnd(i + 1333)) * (1 - k * .4), turn = t * (5 + 6 * rnd(i + 1334)); poly(g, [0, 1.5, 3.1, 4.6].map((a) => [px + cos(turn + a) * z, py + sin(turn + a) * z]), i % 3 ? H.stone : H.dust, H.ink); }
+        // the club in the hole: broken ground heaped round its head, until it is torn out
+        const holding = P.state === 'attack' && P.move && P.move.clip === 'cast:hass2';
+        if (holding && t < M.pull) {
+          const tx = P.x + cos(P.face) * 29, ty = P.y + 8 + sin(P.face) * 16;
+          for (let i = 0; i < 9; i++) { const px = tx + (i - 4) * 4.5 + (rnd(i + 1340) - .5) * 5, py = ty + (rnd(i + 1341) - .3) * 7, z = 3 + 4 * rnd(i + 1342) * (1 - abs(i - 4) / 6); poly(g, [[px - z, py + 2], [px - z * .3, py - z], [px + z * .8, py - z * .4], [px + z, py + 2]], i % 2 ? H.stone : H.dust, H.ink); }
+          if (t > .45) crackle(g, tx - cos(P.face) * 14, ty - 12, tx, ty - 2, .5 * (1 - ramp(t, .6, M.pull)), 1350, now);
+        }
+        // torn free: the ground comes away with it
+        if (t >= M.pull) { const q = t - M.pull, tx = x, ty = y + 6; stones(g, tx, ty, q, 14, 1360, 60, 56); shock(g, tx, ty, 8 + 50 * out(ramp(q, 0, .25)), 4 * (1 - ramp(q, .05, .25)), H.ice); }
       },
     },
   };
