@@ -195,13 +195,58 @@ window.SWORDS = (() => {
     }
   }
 
-  // ---------- what the swords look like: hard-edged blades of light and air. The game turns every shape into big pixels afterwards ----------
+  // ---------- what the swords look like: hard-edged blades of light and air. Laid on the pirate's own pixel grid ----------
   const C = { ink: '#0a0e1c', rim: '#2c4a86', deep: '#5c9ee8', ice: '#a8e4ff', white: '#ffffff', gold: '#ffe27a' };
   const TAU = PI * 2, ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1), out = (k) => 1 - (1 - k) ** 3;
-  function poly(g, P, col, rim, rw = 4) {
-    g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]); g.closePath();
-    if (rim) { g.lineJoin = 'bevel'; g.lineWidth = rw; g.strokeStyle = rim; g.stroke(); } g.fillStyle = col; g.fill();
+  // ---------- one pixel grid with the pirate ----------
+  // The pirate is made of pixels two units wide. Every shape of a sword is laid on that same grid, cell by cell, with hard edges:
+  // nothing is smoothed, so nothing comes out finer or softer than whoever swings it.
+  const CELL = 2;
+  const cells = (g, P) => { const m = g.getTransform(); return P.map(([x, y]) => [(m.a * x + m.c * y + m.e) / CELL, (m.b * x + m.d * y + m.f) / CELL]); };
+  const put = (R, row, a, b) => { (R.get(row) || R.set(row, []).get(row)).push([a, b]); };
+  function scan(R, Q, H) { // the cells inside a closed shape; a sliver thinner than a cell still gets one
+    let lo = Infinity, hi = -Infinity; for (const p of Q) { lo = min(lo, p[1]); hi = max(hi, p[1]); }
+    for (let row = max(-1, floor(lo)); row <= min(H, floor(hi)); row++) {
+      const y = row + .5, X = [];
+      for (let i = 0; i < Q.length; i++) { const [x0, y0] = Q[i], [x1, y1] = Q[(i + 1) % Q.length]; if ((y0 <= y) !== (y1 <= y)) X.push(x0 + (x1 - x0) * (y - y0) / (y1 - y0)); }
+      X.sort((u, v) => u - v);
+      for (let i = 0; i + 1 < X.length; i += 2) { let a = ceil(X[i] - .5), b = floor(X[i + 1] - .5) + 1; if (b <= a) { a = floor((X[i] + X[i + 1]) / 2); b = a + 1; } put(R, row, a, b); }
+    }
   }
+  function walk(R, x0, y0, x1, y1, W, H) { // a line one cell thick, never broken
+    // only the part that is on the screen
+    let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
+    for (const [p, q] of [[-dx, x0 + 1], [dx, W + 1 - x0], [-dy, y0 + 1], [dy, H + 1 - y0]]) { if (!p) { if (q < 0) return; } else if (p < 0) t0 = max(t0, q / p); else t1 = min(t1, q / p); }
+    if (t0 > t1) return; const n = max(1, ceil(max(abs(dx), abs(dy)) * (t1 - t0)));
+    for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, x = floor(x0 + dx * t), y = floor(y0 + dy * t); put(R, y, x, x + 1); }
+  }
+  function paint(g, R, col) {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col;
+    for (const [row, L] of R) { L.sort((u, v) => u[0] - v[0]); let [a, b] = L[0]; const done = () => g.fillRect(a * CELL, row * CELL, (b - a) * CELL, CELL); for (const [c, d] of L) { if (c > b) { done(); a = c; b = d; } else b = max(b, d); } done(); }
+    g.restore();
+  }
+  function poly(g, P, col, rim) {
+    const Q = cells(g, P), W = g.canvas.width / CELL, H = g.canvas.height / CELL, R = new Map();
+    scan(R, Q, H);
+    // a needle too thin to fill cells is drawn as the line from tip to tip
+    let far = 0, ends = null, area = 0; for (let i = 0; i < Q.length; i++) { const [x, y] = Q[i], [u, v] = Q[(i + 1) % Q.length]; area += x * v - u * y; for (let j = i + 1; j < Q.length; j++) { const d = hypot(Q[j][0] - x, Q[j][1] - y); if (d > far) { far = d; ends = [x, y, Q[j][0], Q[j][1]]; } } }
+    if (ends && abs(area) / 2 / far < 1.5) walk(R, ...ends, W, H);
+    if (!R.size) return;
+    // the rim: one cell all round
+    if (rim) { const O = new Map(); for (const [row, L] of R) for (const [a, b] of L) { put(O, row, a - 1, b + 1); put(O, row - 1, a, b); put(O, row + 1, a, b); } paint(g, O, rim); }
+    paint(g, R, col);
+  }
+  // a line through points, w units wide
+  function stroke(g, P, w, col) {
+    const Q = cells(g, P), W = g.canvas.width / CELL, H = g.canvas.height / CELL, R = new Map(), T = max(1, round(w / CELL));
+    for (let i = 0; i + 1 < Q.length; i++) {
+      const [x0, y0] = Q[i], [x1, y1] = Q[i + 1], L = hypot(x1 - x0, y1 - y0); walk(R, x0, y0, x1, y1, W, H);
+      if (T > 1 && L > .01) { const nx = -(y1 - y0) / L * T / 2, ny = (x1 - x0) / L * T / 2; scan(R, [[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], H); }
+    }
+    if (R.size) paint(g, R, col);
+  }
+  // the points of a piece of an ellipse, as canvas would draw it
+  const arc = (x, y, rx, ry, turn, from, to) => Array.from({ length: 13 }, (_, i) => { const a = from + (to - from) * i / 12, u = cos(a) * rx, v = sin(a) * ry; return [x + u * cos(turn) - v * sin(turn), y + u * sin(turn) + v * cos(turn)]; });
   // a needle of light: sharp at both ends, fat a little past the middle, a white heart in it
   function blade(g, x0, y0, x1, y1, w, col = C.ice, rim = C.rim, core = C.white) {
     const L = hypot(x1 - x0, y1 - y0); if (L < 4 || w < .8) return; const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, mx = x0 + (x1 - x0) * .56, my = y0 + (y1 - y0) * .56;
@@ -217,7 +262,7 @@ window.SWORDS = (() => {
   }
   function star(g, x, y, r, col = C.white, turn = 0, rim = C.rim) { const P = []; for (let i = 0; i < 8; i++) { const a = turn + i * PI / 4, R = i % 2 ? r * .16 : i % 4 ? r * .55 : r; P.push([x + cos(a) * R, y + sin(a) * R]); } poly(g, P, col, rim, 2); }
   // a ring of dashes opening on the ground
-  function ring(g, x, y, r, w, col, turn = 0) { if (w < .8) return; g.lineWidth = w; g.strokeStyle = col; for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse(x, y, r, r * .45, 0, turn + i * TAU / 14, turn + i * TAU / 14 + .3); g.stroke(); } }
+  function ring(g, x, y, r, w, col, turn = 0) { if (w < .8) return; for (let i = 0; i < 14; i++) stroke(g, arc(x, y, r, r * .45, 0, turn + i * TAU / 14, turn + i * TAU / 14 + .3), w, col); }
   // pieces of the world coming off, t seconds after the break
   function shards(g, x, y, t, n, seed, speed, life, col = C.ice, rim = C.rim) {
     if (t < 0 || t > life) return; const left = 1 - t / life;
@@ -349,7 +394,7 @@ window.SWORDS = (() => {
   // a jagged red crackle from one point to another
   function crackle(g, x0, y0, x1, y1, seed, w, col = K.hot) {
     const P = [[x0, y0]]; for (let i = 1; i < 6; i++) P.push([x0 + (x1 - x0) * i / 6 + (rnd(seed + i) - .5) * 18, y0 + (y1 - y0) * i / 6 + (rnd(seed + i + 9) - .5) * 18]); P.push([x1, y1]);
-    g.lineJoin = 'miter'; for (const [lw, c] of [[w + 2, K.ink], [w, col]]) { g.lineWidth = lw; g.strokeStyle = c; g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+    stroke(g, P, w + 4, K.ink); stroke(g, P, w, col);
   }
   // the curse standing up off the steel
   function curse(g, x, y, t, u, seed, n = 14, tall = 40) {
@@ -518,7 +563,7 @@ window.SWORDS = (() => {
         if (die < 1) {
           const R = 56 * out(ramp(t, 0, .16)) * (1 + die * .6), len = min(gone, 170), turn = e.t * 26;
           // rings round the drill: thin ovals, one behind the other, turning
-          for (let i = 5; i >= 0; i--) { const along = i * len / 6, r = R * (1 - i * .09) * (1 + .08 * sin(turn + i)); g.lineWidth = 7 * (1 - die) * (1 - i / 9); g.strokeStyle = V.ink; g.beginPath(); g.ellipse(...at(along, 0), r * .26, r, e.a, turn * .5 + i, turn * .5 + i + 4.4); g.stroke(); g.lineWidth = 3 * (1 - die) * (1 - i / 9); g.strokeStyle = i % 2 ? V.edge : V.pale; g.stroke(); }
+          for (let i = 5; i >= 0; i--) { const along = i * len / 6, r = R * (1 - i * .09) * (1 + .08 * sin(turn + i)), P = arc(...at(along, 0), r * .26, r, e.a, turn * .5 + i, turn * .5 + i + 4.4); if (die < .9) { stroke(g, P, 7 * (1 - die) * (1 - i / 9), V.ink); stroke(g, P, 3 * (1 - die) * (1 - i / 9), i % 2 ? V.edge : V.pale); } }
           // the spiral: four edges wound round the way it flies
           for (let h = 0; h < 4; h++) for (let i = 0; i < 9; i++) { const k0 = i / 9, k1 = (i + 1.6) / 9, p0 = turn + h * PI / 2 - k0 * 7, p1 = turn + h * PI / 2 - k1 * 7; const [x0, y0] = at(k0 * len, sin(p0) * R * (1 - k0 * .5)), [x1, y1] = at(k1 * len, sin(p1) * R * (1 - k1 * .5)); if (len > 20) (h % 2 ? dark : (g2, a, b, cc, d, w) => blade(g2, a, b, cc, d, w, h ? V.edge : V.white, V.deep, null))(g, x1, y1, x0, y0, (15 - i) * (.55 + .45 * cos(p0)) * (1 - die)); }
           // loose edges flung off it
@@ -585,7 +630,7 @@ window.SWORDS = (() => {
   function burning(g, edge, ux, uy, deep, t, seed) {
     const n = edge.length - 1; if (deep < 3) return;
     blaze(g, edge, (i) => { const u = (i + .5) / n, h = deep * sin(PI * (.06 + .88 * u)) * (i % 2 ? .66 : 1.08); return [ux * h, uy * h]; }, t, seed);
-    g.lineJoin = 'bevel'; g.lineWidth = 2; g.strokeStyle = E.pale; g.beginPath(); edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    stroke(g, edge, 2, E.pale);
   }
   // the edge of a crescent facing a, and of a straight cut, bowed a little
   const bowEdge = (x, y, a, r, sweep = 1.45, flat = .62) => Array.from({ length: 10 }, (_, i) => { const b = (i / 9 * 2 - 1) * sweep, u = cos(b) * r * flat, v = sin(b) * r; return [x + cos(a) * u - sin(a) * v, y + sin(a) * u + cos(a) * v]; });
@@ -708,7 +753,7 @@ window.SWORDS = (() => {
       if (!sheet) { SHEET = SHEET || document.createElement('canvas'); if (SHEET.width !== g.canvas.width || SHEET.height !== g.canvas.height) { SHEET.width = g.canvas.width; SHEET.height = g.canvas.height; } sheet = SHEET.getContext('2d'); sheet.setTransform(1, 0, 0, 1, 0, 0); sheet.clearRect(0, 0, SHEET.width, SHEET.height); sheet.setTransform(1, 0, 0, 1, -cx, -cy); }
       DRAW[e.k].over(sheet, e, now);
     }
-    if (sheet) { g.globalAlpha = was * .6; g.drawImage(SHEET, cx, cy); g.globalAlpha = was; }
+    if (sheet) { g.globalAlpha = was * .6; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(SHEET, 0, 0); g.globalAlpha = was; }
     g.restore();
     wash('#eaf8ff', flash);
   }

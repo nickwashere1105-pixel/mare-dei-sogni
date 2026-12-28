@@ -61,15 +61,15 @@ async function main() {
   await T.foes([['brute', 120, 0], ['marine', 240, 48], ['marine', -90, 0], ['marine', 440, 0]]); await ready(); await press('KeyY', 3400); s = await state();
   check(`1080 Pound Phoenix: three cuts, the middle of them hurting most (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] > 9000 - s.hp[1], JSON.stringify(s));
   check('not behind, not past its range; the longest cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.enma2 > 15 && !s.clip, JSON.stringify(s));
-  // obtaining it: the Test Chest
-  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('fruits'); }); await run(300);
-  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Wado Ichimonji')).click()); await run(300); check('the Test Chest hands it over', (await state()).w === 'wado');
-  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('fruits'); }); await run(300);
+  // obtaining it: the weapon chest
+  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
+  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Wado Ichimonji')).click()); await run(300); check('the weapon chest hands it over', (await state()).w === 'wado');
+  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Sandai Kitetsu')).click()); await run(300); check('and the other one', (await state()).w === 'kitetsu');
-  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('fruits'); }); await run(300);
-  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Sword: Shusui')).click()); await run(300); check('and the black blade', (await state()).w === 'shusui');
-  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('fruits'); }); await run(300);
-  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Sword: Enma')).click()); await run(300); check('and Enma', (await state()).w === 'enma');
+  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
+  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Shusui')).click()); await run(300); check('and the black blade', (await state()).w === 'shusui');
+  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
+  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Enma')).click()); await run(300); check('and Enma', (await state()).w === 'enma');
   await T.hold('wado');
   // the Admiral of Light, in her own grove
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
