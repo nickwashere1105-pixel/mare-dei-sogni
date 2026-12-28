@@ -101,6 +101,7 @@
     kikoku: sword('#e8eef4', '#9aa6b8', '#241420', '#e8e4d8', '#f4f0e8', '#1a1418', { len: 22, cross: '#f4f0e8', tassel: '#d0342c', long: 1 }),
     soulsolid: sword('#eefcf8', '#9ac8c0', '#4a2a1a', '#6a4028', '#4a2a1a', '#5a3620', { len: 16, long: 1 }),
     yubashiri: sword('#f6faff', '#a4b0c4', '#20202a', '#c8ccd8', '#d8b04c', '#181820'),
+    shodaikitetsu: sword('#dff8f4', '#6aa8c0', '#10101c', '#3a5a8a', '#8a9ab0', '#141428', { wave: '#ffffff' }),
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
     enma: sword('#9a78dc', '#3e2a78', '#1c1426', '#8a56c8', '#e8c86a', '#46296e', { edge: '#ecd8ff', band: '#c080ff' }),
     cutlass: { art: 'cutlass', carry: 'hip', len: 12, bend: .35, blade: '#b0a294', spine: '#8a7a6a', spots: '#8a4a2a', guard: '#a07c30', hilt: '#6a3a1e', saya: '#5a3a22' },

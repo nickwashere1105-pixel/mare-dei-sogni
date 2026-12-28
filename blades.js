@@ -808,6 +808,106 @@
     });
   }
 
+  // ================= Shodai Kitetsu, the first and worst of the cursed Kitetsu (Saint Nusjuro's) =================
+  ITEMS.add([sword('shodaikitetsu', 'Shodai Kitetsu', 'katana', 152, 3.4, { str: 'C', dex: 'A', tec: 'A' }, 'legendary', 'One of the 12 Supreme Grade swords, and the oldest of the cursed Kitetsu. It is cold to hold, and colder to be near.', 'Frost Cut', 'Ghost Charge')]);
+  {
+    const E = ENERGY, ICE = E.palette(['#0c0a2c', '#24346c', '#3a86b4', '#72d6dc', '#caf8f2', '#ffffff']), PALE = '#caf8f2', DK = '#24346c';
+    const MOVE = {
+      frost1: { name: 'Frost Cut', tone: [900, 600], m: 2.6, wu: .42, act: .16, rec: .5, stam: 26, stag: 70, knock: 90, cd: 6, reach: 150, half: 34, ahead: 110 },
+      frost2: { name: 'Ghost Charge', tone: [160, 420], m: 4.4, wu: .7, act: .22, rec: .7, stam: 42, stag: 130, knock: 260, cd: 14, dash: 200, half: 32, ahead: 150 },
+    };
+    const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d + 24, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+    const bits = (g, x, y, i, z = rnd(i * 7) < .3 ? 4 : 2) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], i % 3 ? '#ffffff' : '#72d6dc', null);
+    MOVE.frost1.tick = (p, mv, dt, W) => {
+      const M = MOVE.frost1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const G = { x: p.x, y: p.y, a: p.face, d: split(W, p.x, p.y, p.face, M.reach) };
+      let n = 0; for (const e of W.targets()) if (along(G, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.14); W.shake(6); }
+    };
+    MOVE.frost1.see = (W, q, S) => {
+      const d = split(W, q.x, q.y, S.a, MOVE.frost1.reach);
+      if (S.near) { W.noise(.22, .2, 7200); W.tone(2600, .18, 'triangle', .09, -1200); W.tone(1760, .5, 'sine', .05, 300); W.tone(100, .3, 'sine', .16, -40); W.shake(4); }
+      return { ...S, k: 'frost1', x: q.x, y: q.y, d, dur: .95 };
+    };
+    MOVE.frost2.tick = (p, mv, dt, W) => {
+      const M = MOVE.frost2; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+        let n = 0; for (const e of W.targets()) if (along(G, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.18); W.shake(9); }
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .15); }
+    };
+    MOVE.frost2.see = (W, q, S) => {
+      const M = MOVE.frost2, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
+      if (S.near) { W.noise(.6, .26, 2200); W.tone(220, .7, 'sawtooth', .09, 260); W.tone(58, .6, 'sine', .26, -24); W.tone(1480, .6, 'triangle', .06, -500); W.shake(8); }
+      return { ...S, k: 'frost2', x, y, d, dur: 1.05 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { shodaikitetsu: ['frost1', 'frost2'] },
+      casts: {
+        // drawn back low across the body, then one level sweep
+        frost1: [[0, {}], [.5, { r: [-4, 4], ang: 160, l: [-2, 7], lean: -2, crouch: 3, wide: 8 }], [1, { r: [-7, 3], ang: 170, l: [-4, 7], lean: -4, crouch: 4, wide: 10 }], [1.2, { r: [14, 1], ang: -20, l: [-8, 4], lean: 10, crouch: 3, wide: 12 }], [2.3, { r: [10, -3], ang: -55, l: [-6, 5], lean: 5, wide: 9 }], [3, {}]],
+        // the point drawn back by the head, then all of him behind it
+        frost2: [[0, {}], [.5, { r: [-5, -2], ang: 4, l: [8, -1], lean: -4, crouch: 5, wide: 10 }], [1, { r: [-8, -3], ang: 2, l: [10, -3], lean: -7, crouch: 8, wide: 13 }], [1.2, { r: [15, 0], ang: 0, l: [-9, 3], lean: 14, crouch: 6, wide: 15 }], [2.3, { r: [14, 1], ang: 4, l: [-8, 4], lean: 10, crouch: 4, wide: 12 }], [3, {}]],
+      },
+      draw: {
+        frost1charge: {
+          dim: (e) => .32 * ramp(e.t, 0, MOVE.frost1.wu),
+          // cold breathing off the blade
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.frost1.wu), c = cos(q.face), x = q.x - c * 10, y = q.y - HIP + 2;
+            if (E.field(e.cam, x - 50, y - 50, x + 50, y + 30, now / 1000)) { for (let i = 0; i < 11; i++) { const k = (rnd(i + 3) + e.t * 1.3) % 1; E.blob(x - c * 20 * rnd(i + 4) + (rnd(i) - .5) * 14, y + 8 - 24 * k, (7 - 4 * k) * u + 1, (9 - 5 * k) * u + 1, .6 - .4 * k, 1.3); } E.paint(g, ICE); }
+            if (u > .65) SWORDS.pix.star(g, x - c * 8, y - 1, 5 + 8 * ramp(u, .65, 1), '#ffffff', .2, DK);
+          },
+        },
+        // the ghost fire gathers round him
+        frost2charge: {
+          dim: (e) => .42 * ramp(e.t, 0, MOVE.frost2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.frost2.wu), x = q.x, y = q.y;
+            if (E.field(e.cam, x - 60, y - 100, x + 60, y + 24, now / 1000)) { for (let i = 0; i < 22; i++) { const k = (rnd(i + 30) + e.t * 1.4) % 1, sx = (rnd(i + 31) - .5) * 52; E.blob(x + sx * (1 - k * .5), y + 4 - 62 * k * u, (9 - 6 * k) * u + 1, (15 - 9 * k) * u + 1, .66 - .4 * k, 1.5); } E.paint(g, ICE); }
+            if (u > .75) SWORDS.pix.star(g, x - cos(q.face) * 8, y - HIP - 3, 5 + 10 * ramp(u, .75, 1), '#ffffff', .1, DK);
+          },
+        },
+        // the frozen crescent: it flies out and leaves its frost hanging behind it
+        frost1: {
+          dim: (e) => .34 * (1 - ramp(e.t, .35, .9)),
+          flash: (e) => .1 * (1 - ramp(e.t, 0, .08)),
+          over(g, e, now) {
+            const T = now / 1000, k = out(ramp(e.t, 0, .24)), die = ramp(e.t, .4, .9), run = 26 + (e.d - 26) * k, c = cos(e.a), s = sin(e.a); if (die >= 1) return;
+            const ox = e.x + c * (run - 40), oy = e.y - HIP + s * (run - 40), at = (a, r) => [ox + cos(e.a + a) * r, oy + sin(e.a + a) * r], R = 48 * (1 - .15 * die);
+            if (E.field(e.cam, ox - 150, oy - 150, ox + 150, oy + 150, T)) {
+              const tail = 11 * min(1, run / 90);
+              for (let i = 0; i <= 34; i++) { const q = i / 34, a = -1.25 + 2.5 * q, t = sin(PI * q); E.blob(...at(a, R), 4 + 10 * t * (1 - die), 4 + 10 * t * (1 - die), .85 - .45 * die, .8 + 2 * die); for (let j = 1; j <= 7; j++) E.blob(...at(a, R - j * tail), 10 - j, 7 - j * .6, (.62 - .06 * j) * (t * .5 + .5) * (1 - die * .3), 1.6 + die); }
+              E.paint(g, ICE);
+            }
+            const w = 10 * (1 - die); if (w >= 1) { blade(g, ...at(-1.25, R), ...at(0, R + 4), w, PALE, DK, '#ffffff'); blade(g, ...at(0, R + 4), ...at(1.25, R), w, PALE, DK, '#ffffff'); }
+            for (let i = 0; i < 40; i++) { const u = rnd(i + 5), age = e.t - .24 * u; if (age < 0 || age > .35 + .45 * rnd(i + 6)) continue; const far = 20 + (e.d - 20) * u, side = (rnd(i + 7) - .5) * 80; bits(g, e.x + c * far - s * side, e.y - HIP + s * far + c * side + 30 * age * age, i); }
+          },
+        },
+        // the ghost comet: he charges wrapped in cold fire
+        frost2: {
+          dim: (e) => .42 * (1 - ramp(e.t, .4, 1)),
+          flash: (e) => .12 * (1 - ramp(e.t, 0, .1)),
+          over(g, e, now) {
+            const M = MOVE.frost2, T = now / 1000, k = ramp(e.t, 0, M.act), die = ramp(e.t, .4, 1), c = cos(e.a), s = sin(e.a); if (die >= 1) return;
+            const head = e.d * k + 34 * out(ramp(e.t, 0, .1)), tail = -20 + (head - 40) * die * .8, at = (u, side = 0) => [e.x + c * u - s * side, e.y - HIP + s * u + c * side];
+            const [ax, ay] = at(tail), [bx, by] = at(head);
+            if (E.field(e.cam, min(ax, bx) - 80, min(ay, by) - 80, max(ax, bx) + 80, max(ay, by) + 80, T)) {
+              for (let i = 0; i <= 50; i++) { const q = i / 50, u = tail + (head - tail) * q, r = (3 + 31 * q * q) * (1 - die * .55), [px, py] = at(u, sin(q * 13 - e.t * 14) * 6 * (1 - q));
+                E.blob(px, py, r * 1.15, r * .9, .38 + .45 * q - .2 * die, 1.6 + die); if (q > .62) E.blob(px, py, r * .6, r * .45, 1.12 - .6 * die, 1);
+                // tongues streaming back off both flanks
+                if (i % 4 === 0) { const d = i % 8 ? 1 : -1; for (let j = 1; j <= 7; j++) E.blob(...at(u - j * 6, d * (r * .55 + j * 3)), (12 - j * 1.3) * (1 - die * .5), (9 - j * .9) * (1 - die * .5), .56 - j * .035, .8 + die); } }
+              E.paint(g, ICE);
+            }
+            const w = 8 * (1 - ramp(e.t, .25, .65)); if (w >= 1) blade(g, ...at(head - 46), ...at(head + 14), w, PALE, DK, '#ffffff');
+            if (e.t > M.act && e.t < .45) SWORDS.pix.star(g, ...at(head + 14), 18 * (1 - ramp(e.t, M.act, .45)) + 3, '#ffffff', .2, '#3a86b4');
+            for (let i = 0; i < 44; i++) { const u = rnd(i + 11), age = e.t - M.act * u; if (age < 0 || age > .4 + .5 * rnd(i + 12)) continue; const [px, py] = at(e.d * u, (rnd(i + 13) - .5) * 70); bits(g, px, py - 26 * age * rnd(i + 14), i); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
