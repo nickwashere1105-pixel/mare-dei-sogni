@@ -111,7 +111,7 @@
     officercutlass: { art: 'cutlass', carry: 'hip', len: 13, bend: .35, blade: '#e6ecf4', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#24365a', saya: '#1f2c48', band: '#f0c850' },
     crescentsabre: { art: 'cutlass', carry: 'hip', len: 13, bend: 1.05, belly: 1, blade: '#fbeebc', spine: '#c09c50', guard: '#dfe6f4', hilt: '#2a2a62', saya: '#2a2a62', band: '#fbeebc' },
     gabanaxes: { art: 'axes', carry: 'belt', len: 15, blade: '#aab6c8', spine: '#5e6a82', edge: '#f4f8ff', hilt: '#4a2c14', wrap: '#9a6a34', guard: '#d8a838' },
-    shikiswords: { art: 'daggers', carry: 'hip', len: 15, bend: .3, blade: '#f4f8ff', spine: '#8c96aa', hilt: '#5a1420', guard: '#f0c040', saya: '#8a1a24' },
+    shikiswords: { art: 'daggers', carry: 'hip', len: 17, long: 1, bend: .3, blade: '#dfe8f8', spine: '#6a7692', edge: '#ffffff', wrap: '#c8a048', hilt: '#5a1420', guard: '#f0c040', saya: '#8a1a24' },
     daggers: { art: 'daggers', carry: 'hip', len: 7, bend: 0, blade: '#d8dee8', spine: '#98a0ae', hilt: '#5a3820', saya: '#5a3820' },
     fangs: { art: 'daggers', carry: 'hip', len: 8, bend: 0, blade: '#f6faff', spine: '#7f8ea8', hilt: '#1c1c26', guard: '#b4bcca', saya: '#1c1c26' },
     twinterns: { art: 'daggers', carry: 'hip', len: 9, bend: 1.1, blade: '#eafcff', spine: '#62b8cc', hilt: '#f6f0e0', guard: '#62b8cc', saya: '#c8e8ee' },
