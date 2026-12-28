@@ -35,6 +35,13 @@ async function main() {
       const drawn = await H.page.evaluate((ids) => { const rowOf = (list) => { const row = [null, null, null, null, null, null, null, null]; let acc = 6; for (const id of list) { const q = window.WEAR.LOOKS[id]; row[q.slot === 'acc' ? acc++ : { head: 3, body: 4, legs: 5 }[q.slot]] = id; } return row; }; const out = [], rows = [rowOf(ids), ...ids.map((id) => rowOf([id]))]; for (const row of rows) for (const gender of ['masc', 'fem']) for (let dir = 0; dir < 4; dir++) for (const pose of ['idle', 'walk', 'run', 'attack', 'hurt', 'guard']) try { window.PX.paint({ race: 'human', gender, body: 'avg', age: 'adult', style: 'boxer', weapon: 'unarmed', look: window.WEAR.dress(window.WEAR.born({}), row, window.ITEMS.DB) }, { dir, pose, t: 200, clip: 'light0', u: 1.4 }); } catch (e) { out.push(e.message); } return out; }, ids);
       check(`and is drawn whole and piece by piece, from every side, in every stance`, !drawn.length, drawn[0]);
     }
+    // every piece gives something (wear-buffs.js), and the game counts it
+    const none = await H.page.evaluate(() => Object.values(window.ITEMS.DB).filter((d) => d.wardrobe && (!window.WEARBUFFS.PIECES[d.id] || !d.passive || d.passive === 'Worn for the look.')).map((d) => d.id));
+    check('every piece in the chest has a bonus', !none.length, none.join());
+    const hp = async () => H.page.evaluate(() => window.__game.player.maxHp);
+    await whole(H.page, 'Roger'); await wait(200); const on = await hp(); await pick(H.page, 'roger_coat'); await wait(200); const off = await hp();
+    check('taking off Roger’s coat takes its max HP away', on - off === 40, `${on} -> ${off}`);
+    await pick(H.page, 'roger_coat'); await wait(200); check('putting it back gives it again', (await hp()) === on);
     await H.page.evaluate(() => window.__game.openMenu('equipment')); await wait(800);
   } else {
     await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
