@@ -266,6 +266,12 @@ window.CHUNK = (() => {
       // Pretzel: a huge double-edged blade on a round biscuit for a guard, dark line all round
       // a claymore: a long straight double-edged blade, the arms of the guard slanting up the blade with a knob at each end, a long grip
       // a bastard sword: long, straight and narrow, a plain straight crossbar, a jointed grip like bamboo
+      // a northern broadsword: very wide, a dark groove down the middle, a heavy bar and a round pommel
+      case 'great': if (w.viking) { const INK = '#14141c', z = n + 2, wide = (d) => (d > z - 3.5 ? (z - d) * .6 : 2.1);
+          for (let d = 1.5; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : Math.abs(o) < .6 && d < z - 5 ? w.spine : o * up > 1 ? w.hi : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
+          way(-4, 0, (d) => (R(d * 2) % 3 === 0 ? w.wrap : w.hilt)); for (let o = -1.5; o <= 1.5; o += .5) { p(-4.5, w.guard, o); p(-5, w.guard, o * .6); } p(-5.5, INK);
+          for (let o = -4.5; o <= 4.5; o += .5) { p(.5, w.guard, o); p(1, w.guard, o); p(0, INK, o); } p(.5, INK, 5); p(1, INK, 5); p(.5, INK, -5); p(1, INK, -5);
+          break; }
       case 'great': if (w.bastard) { const INK = '#14141c', z = n + 2, wide = (d) => (d > z - 2.5 ? (z - d) * .4 : 1.1);
           for (let d = 1; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : o * up > .4 ? w.hi : Math.abs(o) < .3 ? w.spine : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
           way(-4.5, 0, (d) => (R(d * 2) % 3 === 0 ? w.wrap : w.hilt)); p(-5, INK);
@@ -314,7 +320,10 @@ window.CHUNK = (() => {
           for (let o = -half; o <= half; o += .5) p(n + 1.5 + d, o * up > .2 ? w.spine : o * up < -.2 ? '#ffffff' : w.blade, o); }
         for (const d of [n, n + .5, n + 1]) for (const o of [-2, -1, 0, 1, 2]) p(d, o === up ? w.hi : w.collar, o * (d > n + .5 ? .5 : 1)); // the bolster
         p(n + 2.5, w.collar); p(n + 3.5, w.collar); p(n + 1.5, w.hi, up);
-        break; } else { const h = R(w.head / 2); if (w.big) { // Mogura: a great trident, a crossbar with a long point and two barbed prongs
+        break; } else { const h = R(w.head / 2); if (w.war) { // Krieg's: a great lance with a thick iron charge behind the point
+        way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); p(n, w.collar); p(n, w.collar, 1); p(n, w.collar, -1);
+        for (let d = n + 1; d <= n + 5; d += .5) for (let e = -2.5; e <= 2.5; e += .5) p(d, d > n + 3 && d < n + 4 ? w.collar : e * up > 1 ? w.blade : w.spine, e);
+        for (let d = n + 5.5; d <= n + h + 3; d += .5) { const k = 1.5 * (1 - (d - n - 5.5) / (h - 2)); for (let e = -k; e <= k; e += .5) p(d, e * up > 0 ? w.blade : w.spine, e); } p(n + h + 3.5, '#ffffff'); break; } if (w.big) { // Mogura: a great trident, a crossbar with a long point and two barbed prongs
         way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); p(n, w.collar); for (let e = -4; e <= 4; e += .5) { p(n + 1, w.spine, e); p(n + 1.5, w.blade, e); } way(n + 2, n + h + 2, (d) => (d > n + h + 1.4 ? '#ffffff' : w.blade)); way(n + 2, n + h, w.spine, up); for (const s of [-4, 4]) { way(n + 2, n + h, w.blade, s); p(n + h - 1.5, w.spine, s + Math.sign(s)); p(n + h + .5, '#ffffff', s); } break; } 
         // a naginata with a sword's blade on each end: dark line round the haft and round both curved blades, a guard under each
         if (w.twin) { const INK = '#14141c', t = R(w.tail / 2) + 1;
