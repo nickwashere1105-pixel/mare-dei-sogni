@@ -70,6 +70,14 @@ async function main() {
   check('Ama no Ryu strikes only once the blade comes down', calm.hp[0] === 9000, JSON.stringify(calm.hp)); await run(2600); s = await state();
   check(`it lands hard, its circle reaches farther but weaker (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000 && 9000 - s.hp[0] > 2 * (9000 - s.hp[1]), JSON.stringify(s));
   check('not past the circle; the longest cooldown', s.hp[2] === 9000 && s.wcd.hab2 > 19 && !s.clip, JSON.stringify(s));
+  // Yoru
+  await T.hold('yoru'); await run(1500); check('Yoru is in the hand', (await state()).w === 'yoru' && (await state()).skill === 'Sea Splitter');
+  await T.foes([['brute', 130, 0], ['marine', 340, 10], ['marine', -90, 0], ['marine', 150, 130]]); await ready(); await press('KeyF', 2800); s = await state();
+  check(`Sea Splitter runs through both, far out (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
+  check('not behind or beside; a cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.yoru1 > 10 && !s.clip, JSON.stringify(s));
+  await T.foes([['brute', 120, 0], ['marine', 20, 150], ['marine', -90, 0], ['marine', 330, 0]]); await ready(); await press('KeyY', 2900); s = await state();
+  check(`Iceberg Cut sweeps the whole front (${9000 - s.hp[0]}, ${9000 - s.hp[1]})`, s.hp[0] < 9000 && s.hp[1] < 9000, JSON.stringify(s));
+  check('not behind, not past the sweep; a long cooldown', s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.yoru2 > 17 && !s.clip, JSON.stringify(s));
   // obtaining it: the weapon chest
   await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Wado Ichimonji')).click()); await run(300); check('the weapon chest hands it over', (await state()).w === 'wado');
@@ -81,6 +89,8 @@ async function main() {
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Enma')).click()); await run(300); check('and Enma', (await state()).w === 'enma');
   await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
   await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Ame no Habakiri')).click()); await run(300); check('and Ame no Habakiri', (await state()).w === 'habakiri');
+  await ev(() => { window.GAME.equipSlot('main', null); window.__game.openMenu('weaponchest'); }); await run(300);
+  await ev(() => [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Yoru')).click()); await run(300); check('and Yoru', (await state()).w === 'yoru');
   await T.hold('wado');
   // the Admiral of Light, in her own grove
   await ev(() => { window.GAME.travel(window.GROVE13.ID); }); await run(4000); await ev(() => { window.ADMIRAL.start(true); if (window.ADMIRAL.S.cine) { window.ADMIRAL.S.cine.t = 9; window.ADMIRAL.skip(); } }); await run(1500);
@@ -133,6 +143,12 @@ async function online() {
   }
   await J.page.evaluate(() => window.GAME.equipSlot('main', window.GAME.inv.add('habakiri', 1).uid ?? null)); await wait(900);
   for (const [k, clip, dx] of [['KeyF', 'cast:hab1', 120], ['KeyY', 'cast:hab2', 140]]) {
+    await foes(dx); await H.page.evaluate(() => { window.__clips.length = 0; }); await press(k); await wait(4000);
+    const r = await H.page.evaluate(() => ({ hp: window.__game.enemies[0].hp, clips: [...new Set(window.__clips)] }));
+    check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));
+  }
+  await J.page.evaluate(() => window.GAME.equipSlot('main', window.GAME.inv.add('yoru', 1).uid ?? null)); await wait(900);
+  for (const [k, clip, dx] of [['KeyF', 'cast:yoru1', 150], ['KeyY', 'cast:yoru2', 120]]) {
     await foes(dx); await H.page.evaluate(() => { window.__clips.length = 0; }); await press(k); await wait(4000);
     const r = await H.page.evaluate(() => ({ hp: window.__game.enemies[0].hp, clips: [...new Set(window.__clips)] }));
     check(`a guest uses ${clip}: the host takes the damage (${9000 - r.hp}) and sees the move`, r.hp < 9000 && r.clips.includes(clip), JSON.stringify(r));
