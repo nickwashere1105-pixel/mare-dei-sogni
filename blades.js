@@ -2339,6 +2339,9 @@
     });
   }
 
+  // ================= Soto Muso, Kawamatsu's sword =================
+  ITEMS.add([sword('sotomuso', 'Soto Muso', 'katana', 155, 4.6, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'The sword of Kawamatsu the Kappa, one of the Nine Red Scabbards. A single swing blows men back.', 'Yorikiri', 'Amano-gawa')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
