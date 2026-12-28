@@ -581,6 +581,18 @@ window.SWORDS = (() => {
     for (let i = 0; i <= n; i++) base.push([x + cos(rim(i)) * R, y + sin(rim(i)) * R * .45]);
     blaze(g, base, (i) => { const b = rim(i + .5) - way * .55; return [cos(b) * tall, sin(b) * tall * .55 - tall * .35]; }, t, seed);
   }
+  // a slash that is itself the fire: its front is the sharp cutting edge, and the flames are the back of the same shape
+  function burning(g, edge, ux, uy, deep, t, seed) {
+    const n = edge.length - 1; if (deep < 3) return;
+    blaze(g, edge, (i) => { const u = (i + .5) / n, h = deep * sin(PI * (.06 + .88 * u)) * (i % 2 ? .66 : 1.08); return [ux * h, uy * h]; }, t, seed);
+    g.lineJoin = 'bevel'; g.lineWidth = 2; g.strokeStyle = E.pale; g.beginPath(); edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+  }
+  // the edge of a crescent facing a, and of a straight cut, bowed a little
+  const bowEdge = (x, y, a, r, sweep = 1.45, flat = .62) => Array.from({ length: 10 }, (_, i) => { const b = (i / 9 * 2 - 1) * sweep, u = cos(b) * r * flat, v = sin(b) * r; return [x + cos(a) * u - sin(a) * v, y + sin(a) * u + cos(a) * v]; });
+  function fireCut(g, x, y, a, len, deep, t, seed) {
+    if (len < 12 || deep < 3) return; const c = cos(a), s = sin(a), up = c < 0 ? -1 : 1, n = clamp(round(len / 17), 6, 14);
+    burning(g, Array.from({ length: n + 1 }, (_, i) => { const u = i / n - .5, bow = (.25 - u * u) * len * .14; return [x + c * len * u + s * up * bow, y + s * len * u - c * up * bow]; }), -s * up - c * .5, c * up - s * .5, deep, t, seed);
+  }
   const haki = (g, x, y, r, f, n = 4) => { for (let i = 0; i < n; i++) crackle(g, x, y, x + (rnd(i + f) - .5) * r * 2, y + (rnd(i + f + 7) - .5) * r * 1.5, i * 13 + f, 2, '#7a2ab8'); };
   Object.assign(DRAW, {
     // the blade drinks: fire climbs it, dark Haki snaps round it, and the swordsman leaves the ground
@@ -608,7 +620,12 @@ window.SWORDS = (() => {
       over(g, e, now) {
         const t = e.t, x = e.x, y = e.y, side = cos(e.a) < 0 ? -1 : 1, f = floor(now / 45);
         // the cut itself: one tall burning edge from high above
-        if (t < .34) { const w = 1 - ramp(t, .08, .34); blade(g, x - side * 90, y - 190, x + side * 24, y + 14, 34 * w, E.deep, E.ink, E.pale); blade(g, x - side * 70, y - 165, x + side * 18, y + 6, 12 * w, E.hot, null, E.pale); crescent(g, x - side * 8, y - 40, side > 0 ? .5 : PI - .5, 40 + 50 * out(ramp(t, 0, .1)), 16 * w, E.pale, E.dark, 1.6, .7); ring(g, x, y, 16 + 130 * out(ramp(t, 0, .34)), 9 * (1 - ramp(t, .08, .34)), E.pale, t * 5); }
+        if (t < .34) {
+          const w = 1 - ramp(t, .08, .34);
+          burning(g, Array.from({ length: 10 }, (_, i) => { const u = i / 9; return [x - side * (90 - 114 * u) + side * sin(u * PI) * 22, y - 190 + 204 * u - sin(u * PI) * 12]; }), -side * .9, -.25, 64 * w, t, 1300);
+          burning(g, bowEdge(x + side * 4, y - 34, side > 0 ? .45 : PI - .45, 44 + 50 * out(ramp(t, 0, .1)), 1.6, .7), -side, -.3, 40 * w, t, 1320);
+          ring(g, x, y, 16 + 130 * out(ramp(t, 0, .34)), 9 * (1 - ramp(t, .08, .34)), E.pale, t * 5);
+        }
         // the fire that comes out of it: a column where it fell, and one on everyone it opened
         const q = t - .1;
         if (q >= 0) {
@@ -621,7 +638,7 @@ window.SWORDS = (() => {
             }
             for (let i = 0; i < 10; i++) { const k = (rnd(i + j * 31 + 1130) + q * 1.4) % 1; if (die < 1) cut(g, hx + (rnd(i + 1131) - .5) * 60 * size, hy - k * 150 * size, -PI / 2, 8 + 14 * (1 - k), 3 * (1 - die), i % 2 ? E.hot : E.pale, null, null); }
           });
-          for (let i = 0; i < 16; i++) { const born = .06 * rnd(i + 1140), life = ramp(q, born, born + .26); if (q >= born && life < 1) cut(g, x + (rnd(i + 1141) - .5) * 80, y - 30 + (rnd(i + 1142) - .5) * 70, rnd(i + 1143) * PI, (60 + 180 * rnd(i + 1144)) * out(ramp(q, born, born + .05)), 8 * (1 - life), i % 3 ? E.pale : E.hot, i % 2 ? E.dark : null); }
+          for (let i = 0; i < 16; i++) { const born = .06 * rnd(i + 1140), life = ramp(q, born, born + .26); if (q >= born && life < 1) if (i < 7) fireCut(g, x + (rnd(i + 1141) - .5) * 80, y - 30 + (rnd(i + 1142) - .5) * 70, rnd(i + 1143) * PI, (60 + 180 * rnd(i + 1144)) * out(ramp(q, born, born + .05)), 50 * (1 - life), t, 1340 + i * 5); }
           shards(g, x, y - 10, q, 26, 1150, 240, .55, E.hot, E.ink);
           if (q < .3) haki(g, x, y - 40, 110, f, 6);
         }
@@ -658,13 +675,7 @@ window.SWORDS = (() => {
           if (die >= 1) return;
           const R = (52 + 26 * ramp(age, 0, .14)) * (1 + die * .5);
           // flames dragged behind the edge
-          const long = min(gone, 105) * (1 - die);
-          if (long > 6) { const base = []; for (let i = 0; i <= 8; i++) { const off = (i / 8 - .5) * R * 2.1, lead = sqrt(max(0, 1 - (off / (R * 1.1)) ** 2)) * R * .62; base.push([x + c * (lead - 6) - s * off, hy + s * (lead - 6) + c * off]); }
-            blaze(g, base, (i) => { const off = (i - 3.5) / 4, len = long * (1 - abs(off) * .35) * (i % 2 ? .7 : 1.1); return [-c * len - s * off * 20, -s * len + c * off * 20]; }, t, 1180 + j * 29); }
-          // the edge: tall and thin, black behind, pale in front
-          crescent(g, x, hy, w.a, R * 1.2, 16 * (1 - die), E.dark, E.ink, 1.5, .62);
-          crescent(g, x + c * 2, hy + s * 2, w.a, R * 1.14, 10 * (1 - die), E.hot, null, 1.45, .62);
-          crescent(g, x + c * 4, hy + s * 4, w.a, R * 1.08, 4 * (1 - die), E.pale, null, 1.4, .62);
+          burning(g, bowEdge(x + c * 6, hy + s * 6, w.a, R * 1.2, 1.5, .62), -c, -s, min(gone + 12, 115) * (1 - die), t, 1180 + j * 29);
           if (!die) { for (const side of [-1, 1]) crackle(g, x - s * side * R, hy + c * side * R, x - c * 55 - s * side * R * .6, hy - s * 55 + c * side * R * .6, f + side * 9 + j, 2, '#7a2ab8'); }
         });
         const q = t - e.end - .08; if (q < 0) return;
@@ -672,7 +683,7 @@ window.SWORDS = (() => {
         e.waves.forEach((w, j) => {
           const c = cos(w.a), s = sin(w.a), rise = out(ramp(q, 0, .14)), die = ramp(q, .3, .68);
           if (die < 1) wall(g, w.x, w.y + 4, w.a, w.d * .14, w.d + 8, (d) => (80 + 60 * sin(d * .045 + j * 2)) * rise * (1 - die), t, 1190 + j * 23);
-          for (let i = 0; i < 12; i++) { const born = .12 * rnd(i + j * 41 + 1200), life = ramp(q, born, born + .28); if (q < born || life >= 1) continue; const along = w.d * (.3 + .75 * rnd(i + j + 1201)); cut(g, w.x + c * along, w.y - HIP + s * along + (rnd(i + 1202) - .5) * 40, rnd(i + j + 1203) * PI, (80 + 200 * rnd(i + 1204)) * out(ramp(q, born, born + .05)), (i % 5 ? 6 : 20) * (1 - life), i % 3 ? E.pale : E.hot, i % 2 ? E.dark : null); }
+          for (let i = 0; i < 12; i++) { const born = .12 * rnd(i + j * 41 + 1200), life = ramp(q, born, born + .28); if (q < born || life >= 1) continue; const along = w.d * (.3 + .75 * rnd(i + j + 1201)); if (i < 4) fireCut(g, w.x + c * along, w.y - HIP + s * along + (rnd(i + 1202) - .5) * 40, rnd(i + j + 1203) * PI, (90 + 190 * rnd(i + 1204)) * out(ramp(q, born, born + .05)), 52 * (1 - life), t, 1400 + i * 7 + j * 41); }
           shards(g, w.x + c * w.d, w.y - HIP + s * w.d, q, 18, 1210 + j * 19, 280, .55, E.hot, E.ink);
           ring(g, w.x + c * w.d, w.y + s * w.d, 20 + 130 * out(ramp(q, 0, .4)), 9 * (1 - ramp(q, .08, .4)), E.pale, q * 4 + j);
         });
@@ -682,13 +693,23 @@ window.SWORDS = (() => {
 
   const i0 = (j) => 1120 + j * 17;
 
+  const SEE_THROUGH = new Set(['enma1charge', 'enma1', 'enma2charge', 'enma2']);
+  let SHEET = null;
+
   function under(g) { for (const e of FX) if (DRAW[e.k].ground) DRAW[e.k].ground(g, e); }
   function over(g, now, W) {
     if (!FX.length) return; const [cx, cy] = W.camera(), was = g.globalAlpha; let dim = 0, flash = 0;
     for (const e of FX) { if (!e.near) continue; const D = DRAW[e.k]; if (D.dim) dim = max(dim, D.dim(e)); if (D.flash && !e.calm) flash = max(flash, D.flash(e)); e.cam = [cx, cy]; }
     const wash = (col, a) => { if (a <= .01) return; g.globalAlpha = was * a; g.fillStyle = col; g.fillRect(cx - 60, cy - 60, 1500, 900); g.globalAlpha = was; };
     wash(C.ink, dim);
-    g.save(); for (const e of FX) { e.cam = e.cam || [cx, cy]; DRAW[e.k].over(g, e, now); } g.restore();
+    g.save(); let sheet = null;
+    for (const e of FX) {
+      e.cam = e.cam || [cx, cy]; if (!SEE_THROUGH.has(e.k)) { DRAW[e.k].over(g, e, now); continue; }
+      if (!sheet) { SHEET = SHEET || document.createElement('canvas'); if (SHEET.width !== g.canvas.width || SHEET.height !== g.canvas.height) { SHEET.width = g.canvas.width; SHEET.height = g.canvas.height; } sheet = SHEET.getContext('2d'); sheet.setTransform(1, 0, 0, 1, 0, 0); sheet.clearRect(0, 0, SHEET.width, SHEET.height); sheet.setTransform(1, 0, 0, 1, -cx, -cy); }
+      DRAW[e.k].over(sheet, e, now);
+    }
+    if (sheet) { g.globalAlpha = was * .6; g.drawImage(SHEET, cx, cy); g.globalAlpha = was; }
+    g.restore();
     wash('#eaf8ff', flash);
   }
 
