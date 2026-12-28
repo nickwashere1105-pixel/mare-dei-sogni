@@ -171,6 +171,7 @@
     kessui: { art: 'spear', carry: 'back', len: 9, tail: 9, twin: 1, wood: '#5a2a3a', lo: '#3a1824', head: 12, blade: '#eef4ff', spine: '#7a88a8', tip: 'glaive', collar: '#e8c048' },
     neptunetrident: { art: 'spear', big: 1, royal: 1, tip: 'fork', carry: 'back', len: 18, tail: 12, head: 11, wood: '#d89a18', hi: '#ffe680', lo: '#9a6a0c', collar: '#fff0a0', spine: '#c8880c', blade: '#ffd040' },
     heatjavelin: { art: 'spear', joust: 1, carry: 'back', len: 18, tail: 9, head: 13, wood: '#7a3a1c', hi: '#ff9a30', lo: '#3a1c0c', collar: '#c0341c', spine: '#d8461c', blade: '#ffd090' },
+    kalgaraspear: { art: 'spear', tribal: 1, carry: 'back', len: 17, tail: 10, head: 11, wood: '#7a4c26', hi: '#f4f0e4', lo: '#4a2c14', collar: '#d8c090', spine: '#8a8e98', blade: '#dce0ea', tassel: '#c8342c' },
     tidefork: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#2f6f7c', lo: '#1f4e5a', head: 7, blade: '#8ff0f4', spine: '#34a4b4', tip: 'fork', collar: '#eafcff' },
     pistol: { art: 'pistol', carry: 'hip', len: 6, wood: '#6a3a1e', barrel: '#4a4a54', hi: '#6e6e7c', brass: '#c8a030' },
     finepistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a3020', barrel: '#7f8a9c', hi: '#c4d0e0', brass: '#f0c850', ring: 1 },

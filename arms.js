@@ -2047,6 +2047,38 @@
       },
     },
   };
+  const KALGARA = {
+    // Serpent Slayer: one great thrust, and round it a coil of force as thick as the snake it killed
+    serpent: {
+      name: 'Serpent Slayer', m: 3.2, wu: .55, act: .25, rec: .5, stam: 38, stag: 150, knock: 260, cd: 10, far: 260, half: 38, open: .16, tone: [90, 520],
+      tick(p, mv, dt, W) {
+        const M = KALGARA.serpent; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        const front = reach(W, p.x, p.y, p.face, M.far) * min(1, (p.t - mv.wu) / M.open), c = cos(p.face), s = sin(p.face); let n = 0;
+        for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (mv.hit.has(e) || along < -4 || along > front + r + 8 || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.1); W.shake(9); }
+      },
+      see(W, q, S) {
+        const d = reach(W, q.x, q.y, S.a, KALGARA.serpent.far);
+        loud(W, S.near, () => { W.noise(.3, .3, 2600); W.tone(120, .4, 'sawtooth', .16, 420); W.tone(900, .25, 'square', .08, -600); });
+        return { k: 'serpent', ...S, d, t: 0, dur: .8 };
+      },
+    },
+    // Twin Fangs: the spear torn up from the ground, and torn up again, each time a great blade of force standing ahead
+    twinfang: {
+      name: 'Twin Fangs', m: 2, wu: .5, act: .45, rec: .55, stam: 44, stag: 110, knock: 230, cd: 14, far: 215, half: 92, at: [.12, .34], tone: [80, 380],
+      tick(p, mv, dt, W) {
+        const M = KALGARA.twinfang; if (p.t < mv.wu) return; const i = mv.n || 0; if (i >= M.at.length || p.t < mv.wu + M.at[i]) return; mv.n = i + 1;
+        const c = cos(p.face), s = sin(p.face); let n = 0;
+        for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (along < -4 || along > M.far + r || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) W.freeze(.09); W.shake(i ? 11 : 8);
+      },
+      see(W, q, S) {
+        const M = KALGARA.twinfang;
+        loud(W, S.near, () => { for (const [i, t] of M.at.entries()) W.later(t - .08, () => { W.noise(.3, .35, 2200 - i * 500); W.tone(140 - i * 40, .35, 'sawtooth', .18, 380); }); });
+        return { k: 'twinfang', ...S, t: 0, dur: 1.05 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -2125,6 +2157,11 @@
   const HOIST = (x, ang, hop) => ({ r: [x, -5], ang, l: [x - 2, -4], lean: -3, hop, crouch: 2, wide: 8 });
   CASTS.leapsmash = [[0, {}], [.6, { r: [-6, 3], ang: 190, l: [-4, 4], lean: -2, crouch: 11, wide: 14 }], [1, { r: [-7, 2], ang: 205, l: [-5, 3], lean: -4, crouch: 13, wide: 15 }], [1.35, HOIST(-2, -110, 26)], [1.65, HOIST(0, -95, 34)], [1.86, HOIST(8, -40, 20)], [2, JAB(14, 45, 9, 13)], [2.6, JAB(12, 42, 7, 11)], [3, {}]];
   CASTS.leapsmash.bare = true;
+  CASTS.serpent = [[0, {}], [.7, JAB(-8, 0, -10, -5)], [1, JAB(-10, 0, -11, -7)], [1.25, JAB(17, 0, 9, 13)], [2.45, JAB(15, 0, 8, 11)], [3, {}]];
+  CASTS.serpent.bare = true;
+  const SWUNGLOW = { r: [-4, 6], ang: 125, l: [-1, 6], lean: 2, crouch: 11, wide: 15 }, SWUNGHIGH = { r: [10, -4], ang: -68, l: [5, 0], lean: 5, crouch: 4, wide: 13 };
+  CASTS.twinfang = [[0, {}], [.65, SWUNGLOW], [1, { ...SWUNGLOW, ang: 132, crouch: 13 }], [1.3, SWUNGHIGH], [1.55, SWUNGLOW], [1.82, SWUNGHIGH], [2.5, { ...SWUNGHIGH, ang: -60 }], [3, {}]];
+  CASTS.twinfang.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -3217,5 +3254,53 @@
       if (!e.calm && t >= 0 && t < .07) { g.fillStyle = `rgba(255,255,255,${.28 * (1 - t / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
     },
   };
-  SWORDS.add({ by: { dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN }, casts: CASTS, draw: DRAW });
+  const SHANDORA = ENERGY.palette(['#1c0c08', '#5a2410', '#a85428', '#e09850', '#ffdca0', '#ffffff']);
+  DRAW.serpentcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KALGARA.serpent.wu); if (!casting(q, 'serpent') || u < .25) return;
+      const C = club(q, CASTS.serpent), x = C.hx + C.dx * 22, y = C.hy + C.dy * 22;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) { blob(x, y, 4 + 8 * u, 4 + 7 * u, .55 + .55 * u, 1.1); paint(g, SHANDORA); } });
+    },
+  };
+  // the thrust, the coil turning round it and the great point at its head, all one body; it runs out and then follows its own point away
+  DRAW.serpent = {
+    over(g, e) {
+      const M = KALGARA.serpent, c = cos(e.a), s = sin(e.a), far = max(70, e.d), go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .4, e.dur); if (gone >= .98) return;
+      const y0 = e.y - HIP, thin = 1 - .55 * gone, head = 26 + (far - 70) * go, tail = 20 + (head - 20) * gone * .85, turn = e.t * 16, at = (f, side) => [e.x + c * f - s * side, y0 + s * f + c * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 340, y0 - 340, e.x + 340, y0 + 340, e.t)) return;
+        const L = max(1, far - 70);
+        for (let f = tail; f <= head; f += 2.5) { const u = min(1, (f - 26) / L), r = max(1.8, (3 + 9 * max(0, u)) * thin), [x, y] = at(f, 0); blob(x, y, r, r, (.6 + .55 * max(0, u)) * (1 - .25 * gone), .65); }
+        for (let f = max(tail, 40); f <= head; f += .7) { const u = min(1, (f - 40) / max(1, far - 84)), a = u * PI * 6 - turn * (1 - u), front = cos(a) > 0, r = max(1.8, (2.5 + 5 * u) * (front ? 1.15 : .75) * thin), [x, y] = at(f, sin(a) * (12 + 24 * u) * (1 + .25 * gone)); blob(x, y, r, r, (.6 + .4 * u) * (front ? 1.1 : .8) * (1 - .25 * gone), .7); }
+        const h = 23 * thin * (.5 + .5 * go);
+        for (let d = 0; d <= 56; d += 2.5) { const r = max(1.8, h * (1 - d / 56)), [x, y] = at(head + d, 0); blob(x, y, r, r, (1.05 + .25 * (1 - d / 56)) * (1 - .25 * gone), .7); }
+        paint(g, SHANDORA);
+      });
+    },
+  };
+  DRAW.twinfangcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KALGARA.twinfang.wu); if (!casting(q, 'twinfang') || u < .25) return;
+      const C = club(q, CASTS.twinfang), x = C.hx + C.dx * 22, y = C.hy + C.dy * 22;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) { blob(x, y, 4 + 9 * u, 4 + 8 * u, .55 + .55 * u, 1.1); paint(g, SHANDORA); } });
+    },
+  };
+  // two blades ripped upward one after the other, both rooted in the sweep of the spear along the ground
+  DRAW.twinfang = {
+    over(g, e) {
+      const M = KALGARA.twinfang, c = cos(e.a), s = sin(e.a), side = c < -.001 ? -1 : 1, y0 = e.y - HIP, gone = ramp(e.t, .6, e.dur); if (gone >= .98) return;
+      const thin = 1 - .7 * gone, drift = 16 * out(ramp(e.t, .1, e.dur)), at = (lx, ly) => [e.x + c * lx - s * ly * side, y0 + s * lx + c * ly * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 290, y0 - 290, e.x + 290, y0 + 290, e.t)) return;
+        const run = out(ramp(e.t, 0, M.at[0])), from = ramp(e.t, .3, .75);
+        for (let u = from; u <= run && from < .98; u += .005) { const r = max(1.8, (2 + 8 * u) * thin), [x, y] = at(22 + u * 150, 8 + sin(u * PI) * 52); blob(x, y, r, r * .9, (.55 + .4 * u) * (1 - .3 * gone), .65); }
+        for (const [i, [cx, sc]] of [[76, 1], [138, .78]].entries()) {
+          const up = out(ramp(e.t, M.at[i] - .1, M.at[i] + .04)); if (up <= 0) continue;
+          for (let u = 0; u <= up; u += .003) { const a = 1.25 - u * 2.7, r = max(1.8, (1.8 + 22 * sc * Math.pow(sin(u * PI * .92), 1.3)) * thin), [x, y] = at(cx + drift + cos(a) * 92 * sc, -18 + sin(a) * 92 * sc); blob(x, y, r, r, (.5 + .75 * sin(u * PI * .85)) * (1 - .3 * gone), .65); }
+        }
+        paint(g, SHANDORA);
+      });
+    },
+  };
+  SWORDS.add({ by: { kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA }, casts: CASTS, draw: DRAW });
 })();
