@@ -1364,6 +1364,24 @@
       },
     },
   };
+  // ---------- Kumadori's ringed staff ----------
+  // Spiral Thrust: one long piercing thrust with two coils twisting round it
+  const KUMA = {
+    kspiral: {
+      name: 'Spiral Thrust', m: 3.1, wu: .4, act: .2, rec: .42, stam: 32, stag: 110, knock: 220, cd: 9, far: 220, half: 22, tone: [500, 1200],
+      tick(p, mv, dt, W) {
+        const M = KUMA.kspiral; if (p.t < mv.wu + .04 || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face), d = reach(W, p.x, p.y, p.face, M.far); let n = 0;
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > d + r || abs(dy * c - dx * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.1); W.shake(8); }
+      },
+      see(W, q, S) {
+        // the rings chime as it goes
+        loud(W, S.near, () => { W.noise(.2, .34, 3600); W.tone(1760, .5, 'triangle', .1, -60); W.later(.07, () => W.tone(2350, .45, 'triangle', .07, -80)); W.tone(80, .4, 'sawtooth', .16, -34); });
+        const M = KUMA.kspiral; return { k: 'kspiral', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + .42 };
+      },
+    },
+  };
   // how far the leading edge of the crescent has flown, u of the way through the flight
   const galeFront = (d, u) => 40 + (d - 40) * (1 - (1 - u) * (1 - u));
   // the arms pump in and out, a little high and a little low, then one hardest thrust
@@ -1372,6 +1390,8 @@
   // drawn far back over the shoulder, then swung right through
   CASTS.pipegale = [[0, {}], [.6, JAB(-6, -130, -6, -6)], [1, JAB(-7, -165, -8, -7)], [1.45, JAB(12, -10, 8, 10)], [2, JAB(8, 55, 6, 9)], [2.55, JAB(7, 50, 5, 7)], [3, {}]];
   CASTS.pipegale.bare = true;
+  CASTS.kspiral = [[0, {}], [.75, JAB(-5, 0, -9, -3)], [1, JAB(-9, 0, -11, -6)], [1.2, JAB(17, 0, 9, 13)], [2.5, JAB(16, 0, 8, 12)], [3, {}]];
+  CASTS.kspiral.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
   // one thrust of the storm: a stab that never thins to nothing at the root, so every one stays joined to the knot
   function jab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(min(4.5, h), h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8)); if (r >= 2 && (u < .96 || r < 5)) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.45 + .6 * min(1, u * 1.6)), .5); } }
@@ -1426,5 +1446,35 @@
     over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => crescent(g, e, e.cam))); },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE }, casts: CASTS, draw: DRAW });
+  const BLOSSOM = ENERGY.palette(['#3a0a30', '#7a1c64', '#c0409c', '#f078c8', '#ffc4ec', '#ffffff']);
+  // the thrust and its two coils, len long from the rings of the staff; the coils never leave the core at either end
+  function spiral(g, cam, x, y, a, len, fat, turn, t) {
+    const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
+    if (len < 14 || fat < .06 || !field(cam, x - len - 50, y - len - 50, x + len + 50, y + len + 50, t)) return;
+    for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(3, 15 * (u < .7 ? (u / .7) ** .8 : (max(0, 1 - u) / .3))) * fat; if (r >= 1.8) { const [px, py] = at(d, 0); blob(px, py, r, r, .5 + .7 * u, .6); } }
+    for (const ph of [0, PI]) for (let d = 0; d <= len; d += 3) { const u = d / len, [px, py] = at(d, sin(d * .075 - turn + ph) * 30 * sin(u * PI) * min(1, fat + .3)), r = 4.5 * min(1, fat + .2); blob(px, py, r, r, .75, .7); }
+    paint(g, BLOSSOM);
+  }
+  const ringsOf = (q, id, a) => { const C = casting(q, id) ? club(q, CASTS[id]) : { hx: q.x, hy: q.y - HIP }; return [C.hx + cos(a) * 24, C.hy + sin(a) * 24]; };
+  DRAW.kspiralcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KUMA.kspiral.wu); if (!casting(q, 'kspiral') || u < .25) return;
+      // the power winds in round the rings
+      const [x, y] = ringsOf(q, 'kspiral', q.face);
+      if (field(camOf(g), x - 40, y - 40, x + 40, y + 40, e.t)) { for (let i = 0; i <= 50; i++) { const t = i / 50, a = e.t * 24 + t * 7, r = 4 + 20 * t; blob(x + cos(a) * r, y + sin(a) * r * .7, 1.5 + 3 * (1 - t) * u, 1.5 + 3 * (1 - t) * u, .5 + .45 * (1 - t), .6); } paint(g, BLOSSOM); }
+    },
+  };
+  function thrusting(g, e, cam) {
+    const M = KUMA.kspiral, [x, y] = ringsOf(e.q, 'kspiral', e.a), grow = out(ramp(e.t, 0, .09)), gone = ramp(e.t, M.act + .05, e.dur), slide = 50 * out(gone);
+    // it runs on a little as it thins away
+    spiral(g, cam, x + cos(e.a) * slide, y + sin(e.a) * slide, e.a, max(0, e.d - 24) * grow, 1 - gone, e.t * 30, e.t);
+  }
+  // whole under the pirate so the staff lies on top of it, and again over everything only past the rings
+  DRAW.kspiral = {
+    ground(g, e) { thrusting(g, e, camOf(g)); },
+    over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => thrusting(g, e, e.cam))); },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA }, casts: CASTS, draw: DRAW });
 })();
