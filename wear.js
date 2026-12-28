@@ -104,6 +104,7 @@
     shodaikitetsu: sword('#dff8f4', '#6aa8c0', '#10101c', '#3a5a8a', '#8a9ab0', '#141428', { wave: '#ffffff' }),
     nidaikitetsu: sword('#eadcff', '#8a6ac0', '#5a2a8a', '#9a62c8', '#e8c040', '#4a2070', { wave: '#4a9cff', band: '#c89cff' }),
     raiu: sword('#f6f8ff', '#2a2a36', '#b01824', '#f0e8e8', '#c8ccd8', '#ece8e8', { len: 22, long: 1, band: '#b01824' }),
+    kazemachi: sword('#eef6fa', '#8a9aac', '#3a2a22', '#a89470', '#c8a848', '#4a3628'),
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
     hassaikai: { art: 'great', end: 'kanabo', carry: 'back', len: 24, wide: 5, blade: '#423a52', hi: '#5c5474', lo: '#282234', stud: '#c4c0d8', guard: '#b08a3a', hilt: '#5a2a26', wrap: '#2a1418' },
     takeru: { art: 'great', end: 'kanabo', carry: 'back', len: 25, wide: 5, blade: '#3c5062', hi: '#5a7488', lo: '#24303e', stud: '#e4f2f4', guard: '#c04858', hilt: '#e8e0d8', wrap: '#a83848' },

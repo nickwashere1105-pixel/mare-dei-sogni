@@ -1142,6 +1142,110 @@
     });
   }
 
+  // ================= Kazemachi, the sword of the Dark King, Silvers Rayleigh =================
+  ITEMS.add([sword('kazemachi', 'Kazemachi', 'katana', 146, 3.4, { str: 'B', dex: 'A', tec: 'A' }, 'epic', 'The blade of the Roger Pirates\' first mate. It waits, quietly, until the wind is right.', 'Waiting Wind', 'Dark King')]);
+  {
+    const E = ENERGY, WIND = E.palette(['#161c26', '#3c4c60', '#718a9e', '#b4cad6', '#eaf6f8', '#ffffff']), KING = E.palette(['#05060a', '#141824', '#343c4e', '#76839a', '#c4cfde', '#ffffff']), PALE = '#eef8fa', INK = '#1a2230', SILVER = '#e4ecf8', BLACK = '#08040c';
+    const MOVE = {
+      wind1: { name: 'Waiting Wind', tone: [900, 500], hush: true, m: 2.8, wu: .6, act: .14, rec: .55, stam: 30, stag: 70, knock: 200, cd: 7, reach: 200, half: 30, ahead: 130 },
+      wind2: { name: 'Dark King', tone: [90, 200], m: 4.6, wu: .85, act: .15, rec: .85, stam: 48, stag: 170, knock: 300, cd: 16, dome: 114, ahead: 0 },
+    };
+    const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+    // the dome stands on an oval of ground
+    const RY = .62;
+    MOVE.wind1.tick = (p, mv, dt, W) => {
+      const M = MOVE.wind1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const G = { x: p.x, y: p.y, a: p.face, d: split(W, p.x, p.y, p.face, M.reach) };
+      let n = 0; for (const e of W.targets()) if (along(G, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.12); W.shake(6); }
+    };
+    MOVE.wind1.see = (W, q, S) => {
+      const d = split(W, q.x, q.y, S.a, MOVE.wind1.reach);
+      if (S.near) { W.noise(.55, .28, 1400); W.tone(1500, .2, 'triangle', .08, -900); W.tone(95, .35, 'sine', .18, -40); W.shake(4); }
+      return { ...S, k: 'wind1', x: q.x, y: q.y, d, dur: .9 };
+    };
+    MOVE.wind2.tick = (p, mv, dt, W) => {
+      const M = MOVE.wind2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      let n = 0; for (const e of W.targets()) if (hypot(e.x - p.x, (e.y - p.y) / RY) < M.dome + (e.r || 8) && W.clear(p.x, p.y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W.freeze(.2); W.shake(12); }
+    };
+    MOVE.wind2.see = (W, q, S) => {
+      if (S.near) { W.noise(.6, .34, 900); W.tone(48, .9, 'sine', .32, -18); W.tone(130, .5, 'sawtooth', .1, -70); W.tone(1900, .15, 'square', .06, -1300); W.shake(10); }
+      return { ...S, k: 'wind2', x: q.x, y: q.y, dur: 1.25 };
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    // black lightning with a silver heart
+    const zap = (g, x0, y0, x1, y1, seed) => { const P = [[x0, y0]]; for (let i = 1; i < 6; i++) { const k = i / 6; P.push([x0 + (x1 - x0) * k + (rnd(i + seed) - .5) * 22, y0 + (y1 - y0) * k + (rnd(i + seed + 9) - .5) * 22]); } P.push([x1, y1]); stroke(g, P, 4, BLACK); stroke(g, P, 2, SILVER); };
+    SWORDS.add({
+      moves: MOVE, by: { kazemachi: ['wind1', 'wind2'] },
+      casts: {
+        // he only stands and waits, the point low; then one thrust
+        wind1: [[0, {}], [.5, { r: [-1, 8], ang: 70, l: [-2, 8], wide: 7 }], [1, { r: [-7, 3], ang: 2, l: [6, 2], lean: -4, crouch: 4, wide: 10 }], [1.2, { r: [15, 0], ang: 0, l: [-9, 4], lean: 12, crouch: 4, wide: 13 }], [2.3, { r: [14, 1], ang: 2, l: [-8, 5], lean: 8, wide: 10 }], [3, {}]],
+        // the blade raised in both hands, then its point driven into the ground
+        wind2: [[0, {}], [.5, { r: [4, -8], ang: 92, l: [4, -7], lean: -3, wide: 9 }], [1, { r: [5, -12], ang: 90, l: [5, -11], lean: -6, wide: 11 }], [1.18, { r: [8, 6], ang: 90, l: [8, 5], lean: 8, crouch: 9, wide: 14 }], [2.4, { r: [8, 6], ang: 90, l: [8, 5], lean: 6, crouch: 8, wide: 13 }], [3, {}]],
+      },
+      draw: {
+        // the air comes to him
+        wind1charge: {
+          dim: (e) => .36 * ramp(e.t, 0, MOVE.wind1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.wind1.wu), x = q.x, y = q.y - HIP;
+            if (E.field(e.cam, x - 80, y - 50, x + 80, y + 40, now / 1000)) { for (let i = 0; i < 18; i++) { const k = (rnd(i + 5) + e.t * 1.3) % 1, a = rnd(i + 6) * TAU + e.t * 6 + k * 3, r = 58 * (1 - k) + 8; E.blob(x + cos(a) * r, y + 6 + sin(a) * r * .5, 3 + 5 * k * u, 2 + 3 * k * u, .34 + .4 * k, 1.3); } E.paint(g, WIND); }
+            if (u > .75) SWORDS.pix.star(g, x + cos(q.face) * 14, y, 5 + 8 * ramp(u, .75, 1), '#ffffff', .1, '#3c4c60');
+          },
+        },
+        // black and silver gathering on the raised blade
+        wind2charge: {
+          dim: (e) => .52 * ramp(e.t, 0, MOVE.wind2.wu * .8),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.wind2.wu), c = cos(q.face), x = q.x - c * 9, y = q.y - HIP - 16, T = now / 1000;
+            if (E.field(e.cam, x - 90, y - 90, x + 90, y + 80, T)) { for (let i = 0; i < 24; i++) { const k = (rnd(i + 30) + e.t * 1.5) % 1, a = rnd(i + 31) * TAU, r = 66 * (1 - k) * (.5 + u * .5); E.blob(x + cos(a) * r, y + sin(a) * r * .8, 2 + 6 * k * u, 2 + 6 * k * u, .36 + .3 * k, 1.3); } E.blob(x, y, 14 * u + 2, 14 * u + 2, .5 + .55 * u, 1.6); E.paint(g, KING); }
+            if (u > .45) for (let i = 0; i < 3; i++) { const a = rnd(i + floor(T * 14)) * TAU, r = 20 + 30 * u; zap(g, x, y, x + cos(a) * r, y + sin(a) * r, i + floor(T * 14)); }
+            if (u > .8) SWORDS.pix.star(g, x - c * 8, y - 10, 6 + 12 * ramp(u, .8, 1), '#ffffff', .1, '#c4cfde');
+          },
+        },
+        // the wind lance: one gust driven straight out, thickest at its head
+        wind1: {
+          dim: (e) => .36 * (1 - ramp(e.t, .35, .85)),
+          flash: (e) => .1 * (1 - ramp(e.t, 0, .08)),
+          over(g, e, now) {
+            const M = MOVE.wind1, T = now / 1000, c = cos(e.a), s = sin(e.a), k = out(ramp(e.t, 0, M.act)), die = ramp(e.t, .35, .85); if (die >= 1) return;
+            const head = 16 + (e.d - 16) * k, tail = 12 + (head - 40) * die * .8, at = (u, side = 0) => [e.x + c * u - s * side, e.y - HIP + s * u + c * side];
+            const [ax, ay] = at(tail), [bx, by] = at(head);
+            if (head - tail > 12 && E.field(e.cam, min(ax, bx) - 40, min(ay, by) - 40, max(ax, bx) + 40, max(ay, by) + 40, T)) {
+              for (let i = 0; i <= 50; i++) { const q = i / 50, [px, py] = at(tail + (head - tail) * q, sin(q * 16 - e.t * 26) * 4 * (1 - die)); const r = (4 + 20 * q * q) * (1 - die * .6); E.blob(px, py, 5 + 8 * q, r, .4 + .45 * q - .2 * die, 1.5 + die); }
+              E.paint(g, WIND);
+            }
+            g.globalAlpha = 1 - die; for (const m of [-1, 0, 1]) stroke(g, Array.from({ length: 25 }, (_, i) => { const q = i / 24; return at(tail + 4 + (head - tail - 4) * q, m * 24 * q * (1 - die * .3) + sin(q * 9 + m - e.t * 18) * 3); }), 2, '#ffffff'); g.globalAlpha = 1;
+            const w = 8 * (1 - ramp(e.t, .2, .55)); if (w >= 1) blade(g, ...at(tail), ...at(head + 16), w, PALE, INK, '#ffffff');
+            if (e.t < .3) SWORDS.pix.star(g, ...at(head + 16), 16 * (1 - ramp(e.t, .1, .3)) + 3, '#ffffff', .2, '#3c4c60');
+            for (let i = 0; i < 50; i++) { const u = rnd(i + 5), age = e.t - M.act * u; if (age < 0 || age > .3 + .4 * rnd(i + 6)) continue; const [px, py] = at(20 + (e.d - 10) * u + 60 * age, (rnd(i + 7) - .5) * (30 + 110 * age)); dot(g, px, py - 10 * age, i % 3 ? '#b4cad6' : '#ffffff', rnd(i + 8) < .3 ? 4 : 2); }
+          },
+        },
+        // the Haki dome: the King's will bursts out of him on every side, lightning running from him to its skin
+        wind2: {
+          dim: (e) => .55 * (1 - ramp(e.t, .6, 1.2)),
+          flash: (e) => .18 * (1 - ramp(e.t, 0, .12)),
+          over(g, e, now) {
+            const M = MOVE.wind2, T = now / 1000, k = out(ramp(e.t, 0, M.act + .07)), die = ramp(e.t, .65, 1.2), x = e.x, y = e.y + 4, R = 20 + (M.dome - 24) * k + 12 * die, H = R * .86;
+            const cap = (a, m = 1) => [x + cos(a) * R * m, y + sin(a) * H * m], foot = (a) => [x + cos(a) * R, y + sin(a) * R * RY];
+            if (die < 1) {
+              if (E.field(e.cam, x - R - 40, y - H - 40, x + R + 40, y + R * RY + 30, T)) {
+                for (let i = 0; i <= 64; i++) { const a = PI + i * PI / 64; E.blob(...cap(a), 9 * (1 - die * .6), 9 * (1 - die * .6), .74 - .28 * die, 1.6 + die); E.blob(...cap(a, .82), 13 * (1 - die * .7), 13 * (1 - die * .7), .4 - .1 * die, 1.8); }
+                for (let i = 0; i < 64; i++) { const a = i * TAU / 64; E.blob(...foot(a), 8 * (1 - die * .6), 5 * (1 - die * .5), .68 - .28 * die, 1.2 + die); }
+                E.blob(x, y - 6, 22 * (1 - die) + 2, 14 * (1 - die) + 2, .9 - .3 * die, 1.5); E.paint(g, KING);
+              }
+              g.globalAlpha = 1 - die; stroke(g, Array.from({ length: 41 }, (_, i) => cap(PI + i * PI / 40, 1.04)), 2, SILVER); g.globalAlpha = 1;
+              // every bolt starts at him and ends on the dome
+              if (e.t < .8) { const f = floor(T * 14); for (let i = 0; i < 6; i++) { const front = i % 3 === 2, a = front ? rnd(i + f) * PI : PI + (i + rnd(i + f + 4)) * PI / 6, [px, py] = front ? foot(a) : cap(a); zap(g, x, y - HIP, px, py, i + f); } }
+            }
+            if (e.t < .12) SWORDS.pix.star(g, x + cos(e.a) * 8, y - 8, 44 * (1 - e.t * 6), '#ffffff', .25, '#c4cfde');
+            const rr = M.dome * (.3 + 1.25 * out(ramp(e.t, 0, .45))); if (e.t < .5) { g.globalAlpha = 1 - ramp(e.t, .15, .5); stroke(g, Array.from({ length: 49 }, (_, i) => [x + cos(i * TAU / 48) * rr, y + sin(i * TAU / 48) * rr * RY]), 2, SILVER); g.globalAlpha = 1; }
+            for (let i = 0; i < 70; i++) { const age = e.t - .4 * rnd(i + 11); if (age < 0 || age > .45 + .5 * rnd(i + 12)) continue; const a = rnd(i + 13) * TAU, r = R * (.75 + .45 * rnd(i + 14)); dot(g, x + cos(a) * r, y + sin(a) * r * RY - 10 - 80 * age * rnd(i + 15), i % 3 ? '#c4cfde' : '#ffffff', rnd(i + 16) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
