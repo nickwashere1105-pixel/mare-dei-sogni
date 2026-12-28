@@ -1,6 +1,6 @@
 // Mare dei Sogni: more of the canon blades, apart from blades.js (another thread's) and swords.js.
 // Murakumogiri, Whitebeard's naginata, with Nick's two moves: Quakebreaker (F) and World's Collapse (Y).
-// Nick's looks: space itself shattering in a fan ahead (F), and the ground breaking all round one crater (Y).
+// Nick's looks: a great wave of bent air (F), and the ground breaking all round one crater (Y).
 'use strict';
 (() => {
   const { cos, sin, min, max, abs, floor, round, hypot, atan2, sqrt, PI } = Math, TAU = PI * 2;
@@ -10,7 +10,7 @@
 
   const MOVES = {
     // a heavy horizontal swing; a broad front of broken air that carries far
-    mura1: { name: 'Quakebreaker', m: 3.6, wu: .72, act: .14, rec: .75, stam: 48, stag: 130, knock: 280, cd: 12, range: 390, speed: 640, spread: .6, freeze: .14, shake: 11, ahead: 130, tone: [52, 30] },
+    mura1: { name: 'Quakebreaker', m: 3.6, wu: .72, act: .14, rec: .75, stam: 48, stag: 130, knock: 280, cd: 12, range: 390, speed: 640, spread: .8, freeze: .14, shake: 11, ahead: 130, tone: [52, 30] },
     // the ultimate: the blow into the ground, the ground breaking outward in two waves, and the last ring
     mura2: { name: "World's Collapse", m: 3.4, wu: 1.9, act: .2, rec: 1.5, stam: 85, stag: 140, knock: 220, cd: 50, radius: 110, ahead: 90, tone: [34, 22],
       // when after the blow, how far it reaches, and its share of the blow's harm, poise and throw
@@ -81,28 +81,29 @@
   const rings = (g, x, y, t, col, n = 3) => { for (let i = 0; i < n; i++) { const k = (t * 1.6 + i / n) % 1, r = 12 + 46 * (1 - k); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, 0, PI), 2, col); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, PI, TAU), 2, col); } };
 
   // ---------- Quakebreaker ----------
-  // the fan of the blow cut into pieces that share their corners, so that space breaks like one pane
-  function broken(x, y, a, A, R) {
-    const RING = [0, .24, .47, .72, 1], K = 6, V = RING.map((f, j) => Array.from({ length: K + 1 }, (_, i) => {
-      const edge = i === 0 || i === K, ja = edge ? (rnd(j * 9 + i) - .5) * .12 : (rnd(j * 17 + i) - .5) * .17, jr = j === 4 ? (i % 2 ? 1.08 : .9) + .08 * rnd(i + 3) : 1 + (rnd(j * 23 + i) - .5) * .28;
-      const b = a - A + 2 * A * i / K + ja, r = max(6, R * f * jr); return j ? [x + cos(b) * r, y + sin(b) * r] : [x, y]; }));
-    const cells = []; for (let j = 0; j < 4; j++) for (let i = 0; i < K; i++) cells.push({ Q: j ? [V[j][i], V[j + 1][i], V[j + 1][i + 1], V[j][i + 1]] : [V[0][0], V[1][i], V[1][i + 1]], n: j * K + i });
-    return { cells, rim: [V[0][0], ...[1, 2, 3, 4].map((j) => V[j][0]), ...V[4].slice(1), ...[3, 2, 1].map((j) => V[j][K])] };
+  // bend what lies behind, one big pixel at a time: f(x, y) gives [shift x, shift y, paleness] or null (snap first)
+  function warp(g, x0, y0, x1, y1, f, bend = true) {
+    const m = g.getTransform(), W = g.canvas.width, H = g.canvas.height;
+    x0 = max(0, floor((x0 + m.e) / 2) * 2); y0 = max(0, floor((y0 + m.f) / 2) * 2); x1 = min(W, x1 + m.e); y1 = min(H, y1 + m.f);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d6eaff'; const was = g.globalAlpha;
+    for (let r = y0; r < y1; r += 2) { let at = 0, sx = 0, sy = 0, p = -1;
+      const flush = (to) => { if (p < 0) return; const w = to - at; if (bend && (sx || sy)) { g.globalAlpha = was; g.drawImage(SNAP, max(0, min(W - w, at + sx)), max(0, min(H - 2, r + sy)), w, 2, at, r, w, 2); } if (p > 0) { g.globalAlpha = was * p; g.fillRect(at, r, w, 2); } };
+      for (let c = x0; c < x1; c += 2) { const v = f(c + 1 - m.e, r + 1 - m.f), nx = v ? round(v[0] / 2) * 2 : 0, ny = v ? round(v[1] / 2) * 2 : 0, np = v ? round(v[2] * 25) / 25 : -1;
+        if (nx !== sx || ny !== sy || np !== p) { flush(c); at = c; sx = nx; sy = ny; p = np; } }
+      flush(x1); }
+    g.restore();
   }
-  function shatter(g, B, open, x, y, calm) {
+  // the wave: a thick curved lens of bent air round (x, y), its sharp front at radius r
+  function wave(g, x, y, a, A, r, power, calm) {
+    if (r < 20 || power <= 0) return; const thick = 96 * min(1, r / 140);
     if (!calm) snap(g);
-    // what is behind space: nothing
-    poly(g, B.rim, '#070a1e', '#2a3f7a');
-    for (let i = 0; i < 40; i++) { const c = B.cells[i % B.cells.length].Q, [px, py] = c[i % c.length]; g.fillStyle = i % 4 ? '#3a5a9c' : '#dff0ff'; g.fillRect(round((px + (rnd(i) - .5) * 26) / 2) * 2, round((py + (rnd(i + 1) - .5) * 26) / 2) * 2, 2, 2); }
-    for (const C of B.cells) {
-      const mx = C.Q.reduce((v, p) => v + p[0], 0) / C.Q.length, my = C.Q.reduce((v, p) => v + p[1], 0) / C.Q.length, d = hypot(mx - x, my - y) || 1;
-      // each piece slips out from the blow, sideways a little, and draws in on itself: the dark shows between
-      const slip = open * (3 + 16 * rnd(C.n + 11)), ox = round(((mx - x) / d * slip + (rnd(C.n + 12) - .5) * 14 * open) / 2) * 2, oy = round(((my - y) / d * slip + (rnd(C.n + 13) - .5) * 14 * open) / 2) * 2, shrink = 1 - open * (.1 + .14 * rnd(C.n + 14));
-      if (open > .9 && C.n % 7 === 3) continue; // and here and there a piece is simply gone
-      const Q = C.Q.map(([u, v]) => [mx + (u - mx) * shrink + ox, my + (v - my) * shrink + oy]);
-      if (!calm) pane(g, Q, -ox, -oy, .06 + .2 * (C.n % 3) / 2 * open);
-      line(g, [...Q, Q[0]]);
-    }
+    const pts = []; for (let i = 0; i <= 12; i++) { const b = a - A + 2 * A * i / 12; pts.push([x + cos(b) * r, y + sin(b) * r], [x + cos(b) * max(0, r - thick - 4), y + sin(b) * max(0, r - thick - 4)]); }
+    warp(g, min(...pts.map((p) => p[0])) - 6, min(...pts.map((p) => p[1])) - 6, max(...pts.map((p) => p[0])) + 6, max(...pts.map((p) => p[1])) + 6, (px, py) => {
+      const dx = px - x, dy = py - y, d = hypot(dx, dy); if (d > r || d < r - thick) return null; const off = atan2(sin(atan2(dy, dx) - a), cos(atan2(dy, dx) - a)); if (abs(off) > A) return null;
+      const w = thick * cos(off / A * PI / 2) ** .8, u = (d - (r - w)) / w; if (u < 0) return null; const k = sin(u * PI) * 46 * power; return [-dx / d * k, -dy / d * k, (.08 + .42 * u ** 3) * power]; }, !calm);
+    const arc = (rr, span, n) => Array.from({ length: n + 1 }, (_, i) => { const b = a - A * span + 2 * A * span * i / n; return [x + cos(b) * rr, y + sin(b) * rr]; });
+    line(g, arc(r, .98, 26), power > .6 ? 6 : power > .3 ? 4 : 2);
+    if (power > .35) line(g, arc(r - thick * .36, .7, 18), 2);
   }
   const bladeAt = (q, u) => { const f = cos(q.face) < 0 ? -1 : 1; return [q.x - f * (26 + 10 * u), q.y - HIP + 2]; };
   const gathering = {
@@ -120,34 +121,32 @@
       },
     },
     mura1: {
-      dim: (e) => .42 * (1 - ramp(e.t, .9, 1.5)),
+      dim: (e) => .3 * (1 - ramp(e.t, .7, 1.3)),
       flash: (e) => .35 * (1 - ramp(e.t, 0, .1)),
       ground(g, e) {
         const M = MOVES.mura1, r = front(e.t), fade = 1 - ramp(e.t, e.dur - .9, e.dur);
         for (let i = 0; i < 5; i++) { const a = e.a + (i - 2) * M.spread * .42; fissure(g, e.x + cos(e.a) * 18, e.y + 6, a, r * (.7 + .3 * rnd(i + 2)) - (i === 2 ? 0 : 30), (i === 2 ? 8 : 5) * fade, i * 37, e.t < .5, 1); }
       },
       over(g, e) {
-        const M = MOVES.mura1, t = e.t, r = front(t), x = e.x + cos(e.a) * 40, y = e.y - HIP * .5, arrive = (M.range - 70) / M.speed, gone = ramp(t, arrive + .12, arrive + .65), N = 7, A = M.spread;
+        const M = MOVES.mura1, t = e.t, r = front(t), x = e.x + cos(e.a) * 40, y = e.y - HIP * .5, arrive = (M.range - 70) / M.speed, A = M.spread;
         // the dust it lifts, following the front and settling
-        const D = []; for (let i = 0; i < 24; i++) { const a = e.a + (rnd(i + 40) - .5) * 2 * A, d = 60 + rnd(i + 41) * (M.range - 60), age = t - (d - 70) / M.speed; if (age < 0 || age > 1.2) continue; D.push([e.x + cos(a) * d, e.y + sin(a) * d + 8 - 14 * age, (14 + 22 * out(min(1, age / .5))) * (1 - ramp(age, .6, 1.2)) + 2, .5 - .2 * age]); } dust(g, D, t);
+        const D = []; for (let i = 0; i < 14; i++) { const a = e.a + (rnd(i + 40) - .5) * 1.4 * A, d = 60 + rnd(i + 41) * (M.range - 60), age = t - (d - 70) / M.speed; if (age < 0 || age > 1.2) continue; D.push([e.x + cos(a) * d, e.y + sin(a) * d + 8 - 14 * age, (7 + 11 * out(min(1, age / .5))) * (1 - ramp(age, .4, 1)) + 2, .46 - .2 * age]); } dust(g, D, t);
         for (let i = 0; i < 34; i++) { const a = e.a + (rnd(i + 60) - .5) * 2 * A, d = 50 + rnd(i + 61) * (M.range - 50), age = t - (d - 70) / M.speed; if (age < 0 || age > .9) continue; const px = e.x + cos(a) * d, py = e.y + sin(a) * d - (90 + 60 * rnd(i + 62)) * age + 160 * age * age, z = 2 + 4 * rnd(i + 63); g.fillStyle = i % 3 ? '#6e5638' : '#c9b48c'; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, round(z / 2) * 2, round(z / 2) * 2); }
-        // space breaks in front of the blade, the pieces slip apart over the dark, and then it pulls itself shut
-        const shut = ramp(t, arrive + .5, arrive + .85);
-        if (shut < 1) {
-          const B = broken(x, y, e.a, A * 1.05, r * (1 - shut * shut)), open = out(ramp(t, .03, .2)) * (1 - shut);
-          shatter(g, B, open, x, y, e.calm);
-          line(g, [...B.rim, B.rim[0]], shut ? 2 : 4);
-          // the break runs on past its own edge
-          if (!shut) for (let i = 0; i < 5; i++) { const b = e.a - A * .9 + i * A * .45; crack(g, x + cos(b) * r * .95, y + sin(b) * r * .95, b, 34 + 40 * rnd(i + 8), i * 53 + 2, 2, 1); }
-          if (t < .16) poly(g, rough(oval(x, y, 17, 17, 10), 9, 4), '#ffffff', '#3a5a8c');
+        // the air itself rolls forward as one wave, and dies away past the end of its reach
+        const die = ramp(t, arrive, arrive + .45), R = r + 70 * die, wx = e.x - cos(e.a) * 10, wy = e.y - HIP * .5 - sin(e.a) * 10;
+        if (die < 1) {
+          wave(g, wx, wy, e.a, A * 1.1, R, 1 - die, e.calm);
+          // short breaks rooted in its front
+          for (let i = 0; i < 5; i++) { const b = e.a + (i - 2) * A * .5, px = wx + cos(b) * (R - 3), py = wy + sin(b) * (R - 3), len = (30 + 26 * rnd(i + floor(t * 14))) * (1 - die) * min(1, R / 150); crack(g, px, py, b + PI, len * 1.3, i * 61 + 4, 2, 1); crack(g, px, py, b + .12, len * .7, i * 67 + 9, 2, 0); }
+          if (t < .14) poly(g, rough(oval(x, y, 17, 17, 10), 9, 4), '#ffffff', '#3a5a8c');
         }
         // broken-off pieces hanging in the air behind the front
-        for (let i = 0; i < 22; i++) { const a = e.a + (rnd(i + 90) - .5) * 2.4 * A, d = 60 + rnd(i + 91) * (M.range - 40), age = t - (d - 70) / M.speed; if (age < 0 || age > .8) continue; chip(g, x + cos(a) * (d + 40 * age), y + sin(a) * (d + 40 * age) + 30 * age * age, (4 + 6 * rnd(i + 92)) * (1 - age / .8), rnd(i) * 6 + age * 4, !e.calm); }
+        for (let i = 0; i < 12; i++) { const a = e.a + (rnd(i + 90) - .5) * 2 * A, d = 60 + rnd(i + 91) * (M.range - 40), age = t - (d - 70) / M.speed; if (age < 0 || age > .8) continue; chip(g, x + cos(a) * (d + 40 * age), y + sin(a) * (d + 40 * age) + 30 * age * age, (4 + 6 * rnd(i + 92)) * (1 - age / .8), rnd(i) * 6 + age * 4, !e.calm); }
         // on whoever it reaches: the air breaks round them
         for (const n of e.on) { const q = t - n.at; if (q < 0 || q > .45) continue; const nx = n.x, ny = n.y - HIP, k = out(ramp(q, 0, .12));
-          for (let i = 0; i < 7; i++) crack(g, nx, ny, i / 7 * TAU + rnd(i), (22 + 26 * rnd(i + 3)) * k * (1 - ramp(q, .25, .45)), i * 71 + 5, 2, 0);
+          for (let i = 0; i < 5; i++) crack(g, nx, ny, i / 5 * TAU + rnd(i), (16 + 18 * rnd(i + 3)) * k * (1 - ramp(q, .25, .45)), i * 71 + 5, 2, 0);
           if (q < .1) star(g, nx, ny, 26, '#ffffff', .3, '#9ac4f0');
-          const R = 12 + 46 * out(ramp(q, 0, .35)); if (q < .35) line(g, [...oval(nx, ny, R, R * .7, 18), [nx + R, ny]]);
+          const R = 12 + 46 * out(ramp(q, 0, .35)); if (q < .35) { if (!e.calm) { snap(g); warp(g, nx - R, ny - R * .7, nx + R, ny + R * .7, (px, py) => { const dx = px - nx, dy = (py - ny) / .7, d = hypot(dx, dy) || 1, u = (d - R * .5) / (R * .5); if (u < 0 || u > 1) return null; const k = sin(u * PI) * 16 * (1 - q / .35); return [-dx / d * k, -dy / d * k * .7, .2 * (1 - q / .35)]; }); } line(g, [...oval(nx, ny, R, R * .7, 18), [nx + R, ny]]); }
           dust(g, [[nx - 16 - 30 * q, n.y + 6, 16 * (1 - q * 2.2) + 2, .5], [nx + 16 + 30 * q, n.y + 6, 16 * (1 - q * 2.2) + 2, .5]], t); }
       },
     },
