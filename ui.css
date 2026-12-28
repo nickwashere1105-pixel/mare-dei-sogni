@@ -219,9 +219,9 @@ html #quest{background:none;border:0;border-image:none;box-shadow:none;right:16p
 html #quest h4{font-size:19px;line-height:19px;margin:0 0 2px;padding:0;background:none;text-shadow:inherit}html #quest small{font-size:13px;color:var(--parch2)}
 html #quest .gr{margin:0 0 2px;font-size:14px}html #quest div{color:var(--parch)}html #quest div::before{width:10px;height:10px;margin-right:5px;background-size:10px 10px;vertical-align:-1px}
 /* the fruit and weapon panels, as small as they can be read: hard pixel edges (dark outline, brass line, notched corners), wood, no empty room.
-   The weapon panel sits on top of the fruit panel (--fb is set in game.js) */
+   The weapon panel sits left of the fruit panel, and takes the corner when there is no fruit */
 html #fruits,html #wmoves{width:226px;right:18px;padding:4px;background:var(--bg);border:0;border-image:none;border-radius:0;font-size:16px;line-height:1;box-shadow:inset 0 0 0 2px #c08428,0 -2px #1a0e10,0 2px #1a0e10,-2px 0 #1a0e10,2px 0 #1a0e10}
-html #wmoves{position:absolute;bottom:var(--fb,18px)}
+html #wmoves{position:absolute;bottom:18px;right:252px}html #fruits[style*=none]+#wmoves{right:18px}
 html #fruits{display:block}
 html #fruits .fic{float:left;width:18px;height:18px;margin:0 5px 0 0;border:0;border-image:none;background:none;display:block}html #fruits .fic canvas{width:18px;height:18px}
 html #fruits .fnm{display:flow-root;min-width:0;padding-top:1px}html #fruits .fnm .x{display:none}
