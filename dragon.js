@@ -333,46 +333,53 @@ window.DRAGON = (() => {
       for (let i = 0; i < 4; i++) { const a0 = now / 1000 * 19 + i * TAU / 4, line = []; for (let j = 0; j <= 10; j++) { const an = a0 + j * .2; line.push([x + C_(an) * 40 * S, y + S_(an) * 40 * S, lerp(.8, 7, j / 10) * S * die]); } arc_(F, line, die); } F.paint(g, BLUE_HOT); return; }
     if (on && m.x && T >= 0) { if (!C || C.done) { C = p.dgCk = { x: p.x, y: p.y, a, sd: Math.floor(now % 997) }; } C.len = m.x[0]; C.t0 = now - T * 1000; C.speed = (m.rig || { speed: 360 }).speed; }
     if (!C) return; const t = (now - C.t0) / 1000; if (t > BR.end + 1.1) { p.dgCk = null; return; }
-    const ca = C_(C.a), sa = S_(C.a), d1 = Math.min(C.len, t * C.speed), die = 1 - into((t - BR.end) / .5), path = [];
+    const ca = C_(C.a), sa = S_(C.a), d1 = Math.min(C.len, t * C.speed), die = 1 - into((t - BR.end - .2) / .5), path = [];
     // one crooked road for the whole cast: the crack, the fire and the lightning all follow it
     const road = (d, side = 0) => { const k = d / 13, i = Math.floor(k), jag = (j) => (rnd(j * 7 + C.sd) - .5) * 17 * clamp(j / 2, 0, 1), o = lerp(jag(i), jag(i + 1), k - i) + side; return [C.x + ca * (16 + d) - sa * o, C.y + sa * (16 + d) + ca * o * .72 + 2]; };
     for (let d = 0, i = 0; ; d += 9, i++) { const e = Math.min(d, d1); path.push([...road(e), i, e]); if (d >= d1) break; }
     if (!over) { quake(g, C, t, d1, die, road, cam); return; }
-    const sec = now / 1000, up = Math.abs(sa), back = ca >= 0 ? 1 : -1;
-    // a tongue of fire from a root on the ground: h tall, r thick. It sways as an S whose wave climbs, leaning back towards him; along a split that runs up or down the screen the tongues splay to the sides
-    const tongue = (list, X, Y, h, r, n, sway = 1) => { const w = (k) => S_(sec * 8 + n * 1.7 + k) * h * .1 * sway, lean = (v) => -back * (1 - up) * h * .18 * v * v + up * (n % 2 ? 1 : -1) * h * .34 * v; list.push([[X, Y], [X - back * h * .22 * sway + w(0) + lean(.35), Y - h * .4], [X + back * h * .22 * sway + w(1.9) + lean(.65), Y - h * .62], [X - back * h * .05 + w(3.6) + lean(1), Y - h], r]); };
-    if (die > .05) { const list = [], lit = (d) => out((t - d / C.speed) / .09) * die;
-      // a low bed the whole length of the split
-      for (let d = 6, n = 0; d < d1; d += 12, n++) { const k = lit(d) * clamp(.35 + d / 60, 0, 1); if (k < .15) continue; const [X, Y] = road(d), [X1, Y1] = road(Math.min(d1, d + 16)); list.push([[X, Y], [lerp(X, X1, .33), lerp(Y, Y1, .33) - 1], [lerp(X, X1, .66), lerp(Y, Y1, .66)], [X1, Y1], 6.5 * Math.min(1, k)]); tongue(list, X, Y, (11 + 8 * rnd(n + C.sd) + 4 * S_(sec * 11 + n * 2.1)) * k, 5.5 * Math.min(1, k), n, .9); }
-      // and three tall wisps that stand up out of it as the ground opens under them
-      [[.3, 56], [.62, 44], [.97, 78]].forEach(([f, H], j) => { const d = C.len * f; if (d > d1) return; const k = lit(d) * (1 + .25 * (1 - clamp((t - d / C.speed) / .3, 0, 1))); if (k < .1) return; const [X, Y] = road(d), h = H * k * (1 + .07 * S_(sec * 7 + j * 2)); tongue(list, X, Y, h, 7.5 * Math.min(1, k), j * 2); tongue(list, X + back * 5, Y - h * .16, h * .55, 3.6 * Math.min(1, k), j * 2 + 1, 1.25); });
-      cel(g, list, cam);
+    const sec = now / 1000, up = Math.abs(sa), back = ca >= 0 ? 1 : -1, fade = 1 - into((t - BR.end - .2) / .55), em = [];
+    // one fire for the whole move: every root below only says where it burns, how wide and how tall; the flames themselves are one boiling field
+    const root = (x, y, w, h, pow = 1) => { if (h > 6 && w > 2) em.push([x, y, w, h, pow, -back * (1 - up) * h * .17]); };
+    if (fade > .03) { const lit = (d) => out((t - d / C.speed) / .11) * fade, breathe = (n, k) => vn1(n * .7 + k + sec * 5.5);
+      // the whole length of the split burns, lower beside him so that he still shows
+      for (let d = 12, n = 0; d < d1; d += 10, n++) { const k = lit(d), near = sa > .6 ? clamp((d - 40) / 120, .08, 1) : clamp((d - 6) / 70, .16, 1), [x, y] = road(d, up * (n % 2 ? 9 : -9)); root(x, y + 4, 15 * clamp(d / 40, .4, 1) * (.4 + .6 * fade), (34 + 52 * breathe(n, C.sd)) * k * near, .7 + .3 * k); }
+      // three great columns that stand up as the ground opens under them
+      [[.34, 138, 24], [.66, 118, 22], [.97, 188, 30]].forEach(([f, H, w], j) => { const d = C.len * f; if (d > d1 || (sa > .6 && f < .9)) return; const k = lit(d), [x, y] = road(d), h = H * (.86 + .28 * breathe(j * 9, 3)) * k * (1 + .3 * (1 - clamp((t - d / C.speed) / .35, 0, 1))); root(x, y + 5, w * (.45 + .55 * fade), sa > .6 ? Math.min(h, d * .42) : h, 1.12); });
+      // and the front that is still tearing the ground open
+      if (d1 < C.len) { const [x, y] = road(d1); root(x, y + 4, 26, sa > .6 ? Math.min(112, d1 * .42) : 112, 1.2); } }
+    // the blow where the claws went in: the fire erupts all round them
+    const u = t / .55; if (u < 1) { const k = 1 - into((u - .3) / .7), o = out(u * 3), X = C.x + ca * 30, Y = C.y + sa * 22 + 6;
+      for (let j = -4; j <= 4; j++) root(X + j * 18 * o, Y + (j % 2 ? 5 : -3) * o, 26 * k + 3, (170 - Math.abs(j) * 24 + 38 * rnd(j + C.sd + 9)) * o * (.35 + .65 * k), .84 + .3 * k); }
+    if (em.length) { blaze(g, em, sec, cam);
       // a thin line of lightning running through the foot of it
-      if (die > .5 && path.length > 3) { const beat_ = Math.floor(sec * 14); g.fillStyle = '#ffffff'; let q0 = null; for (const [X, Y, n, d] of path) { if (d < 14) continue; const q = [X + (rnd(n * 3.1 + beat_ * 17) - .5) * 5, Y - 2 + (rnd(n * 5.3 + beat_ * 11) - .5) * 9]; if (q0) { const m = Math.ceil(Math.hypot(q[0] - q0[0], q[1] - q0[1]) / 2) || 1; for (let i = 0; i <= m; i++) g.fillRect(2 * Math.round(lerp(q0[0], q[0], i / m) / 2), 2 * Math.round(lerp(q0[1], q[1], i / m) / 2), 2, 2); } q0 = q; } } }
-    // the blow where the claws went in: a crown of the same flames opens round them and settles
-    const u = t / .4; if (u < 1) { const k = 1 - into((u - .35) / .65), o = out(u * 2.4), X = C.x + ca * 30, Y = C.y + sa * 22 + 2, list = [];
-      for (let j = 0; j < 14; j++) { const an = j / 14 * TAU, an1 = (j + 1) / 14 * TAU, at = (q, m = 1) => [X + C_(q) * 40 * o * m, Y + S_(q) * 15 * o * m]; list.push([at(an), at(lerp(an, an1, .33), 1.03), at(lerp(an, an1, .66), 1.03), at(an1), 6 * k]); const [bx, by] = at(an), h = (20 + 16 * rnd(j + C.sd) + (j % 3 ? 0 : 20)) * o * k, side = C_(an); list.push([[bx, by], [bx + side * h * .55, by - h * .25], [bx + side * h * .35, by - h * .7], [bx + side * h * .75 + S_(sec * 9 + j) * 5, by - h], 7 * k]); }
-      cel(g, list, cam); }
+      if (fade > .5 && path.length > 3) { const beat_ = Math.floor(sec * 14); g.fillStyle = '#ffffff'; let q0 = null; for (const [X, Y, n, d] of path) { if (d < 14) continue; const q = [X + (rnd(n * 3.1 + beat_ * 17) - .5) * 5, Y - 2 + (rnd(n * 5.3 + beat_ * 11) - .5) * 9]; if (q0) { const m = Math.ceil(Math.hypot(q[0] - q0[0], q[1] - q0[1]) / 2) || 1; for (let i = 0; i <= m; i++) g.fillRect(2 * Math.round(lerp(q0[0], q[0], i / m) / 2), 2 * Math.round(lerp(q0[1], q[1], i / m) / 2), 2, 2); } q0 = q; } } }
     if (t < .2) { if (!C.flash) C.flash = now; const q = now - C.flash; if (q < 45) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#050a24', '#bdeaff', cam[0], cam[1], 57); else if (q < 90) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#e8f8ff', '#0a1650', cam[0], cam[1], 71); } }
   // lightning as hard lines of big pixels: a white heart, a pale skin and a dark blue edge so it stands off the fire it runs through
   function zig(g, lines) { for (const [grow, col] of [[4, '#0a1650'], [2, '#5ec0ff'], [0, '#ffffff']]) { g.fillStyle = col; for (const L of lines) for (let i = 1; i < L.length; i++) { const [x0, y0, w0] = L[i - 1], [x1, y1, w1] = L[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2) || 1; for (let q = 0; q <= n; q++) { const w = 2 * Math.max(1, Math.round((lerp(w0, w1, q / n) * (grow ? 1 : .7) + grow) / 2)); g.fillRect(2 * Math.round((lerp(x0, x1, q / n) - w / 2) / 2), 2 * Math.round((lerp(y0, y1, q / n) - w / 2) / 2), w, w); } } } }
-  // clean cel flame: every tongue is a tapering curve, and all of them are laid down four times, each pass thinner and shorter, so it reads as one body with a bright heart
-  const CEL = [['#14308f', 1, 1, 2], ['#2a70e0', 1, .94, 0], ['#5cbcfa', .62, .74, 0], ['#d6f4ff', .3, .46, 0]].map(([c, w, l, grow]) => [c32(c), w, l, grow]);
-  let CL = null;
-  function cel(g, list, cam) { if (!list.length) return; const xs = [], ys = []; for (const c of list) for (let i = 0; i < 4; i++) { xs.push(c[i][0]); ys.push(c[i][1]); }
-    const x0 = Math.floor(Math.max(cam[0] - 8, Math.min(...xs) - 14) / 2), y0 = Math.floor(Math.max(cam[1] - 8, Math.min(...ys) - 14) / 2), x1 = Math.ceil(Math.min(cam[0] + 648, Math.max(...xs) + 14) / 2), y1 = Math.ceil(Math.min(cam[1] + 368, Math.max(...ys) + 14) / 2), W = x1 - x0, H = y1 - y0; if (W < 2 || H < 2) return;
-    CL = CL || document.createElement('canvas'); if (CL.width < W || CL.height < H) { CL.width = Math.max(CL.width, W); CL.height = Math.max(CL.height, H); } const c = CL.getContext('2d'), im = c.createImageData(W, H), px = new Uint32Array(im.data.buffer);
-    for (const [col, wk, lk, grow] of CEL) for (const [A, B, D, E, r] of list) { if (r < 1.6) continue; const n = Math.max(8, Math.ceil((Math.hypot(B[0] - A[0], B[1] - A[1]) + Math.hypot(D[0] - B[0], D[1] - B[1]) + Math.hypot(E[0] - D[0], E[1] - D[1])) / 2));
-        for (let i = 0; i <= n; i++) { const q = i / n, v = q * lk, m = 1 - v, rad = (r * wk * Math.pow(1 - q, .85) * (.75 + .25 * S_(Math.min(1, q * 3) * PI / 2)) + grow * Math.min(1, r / 4)) / 2; if (rad < .45) continue;
-          const cx = (m * m * m * A[0] + 3 * m * m * v * B[0] + 3 * m * v * v * D[0] + v * v * v * E[0]) / 2 - x0, cy = (m * m * m * A[1] + 3 * m * m * v * B[1] + 3 * m * v * v * D[1] + v * v * v * E[1]) / 2 - y0;
-          for (let j = Math.max(0, Math.round(cy - rad)); j <= Math.min(H - 1, Math.round(cy + rad)); j++) { const dy = j - Math.round(cy), h = Math.sqrt(Math.max(0, rad * rad - dy * dy)); for (let k = Math.max(0, Math.round(cx - h)), e = Math.min(W, Math.max(Math.round(cx - h) + 1, Math.round(cx + h))); k < e; k++) px[j * W + k] = col; } } }
-    c.putImageData(im, 0, 0); const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(CL, 0, 0, W, H, x0 * 2, y0 * 2, W * 2, H * 2); g.imageSmoothingEnabled = sm; }
+  // real fire on the big pixels. Each root is a soft teardrop of heat; two layers of noise that rush upwards tear its edge into tongues, more the higher it gets
+  let NT = null, BL_ = null, HS = null, HV = null;
+  function noise2(x, y) { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = ((j & 63) << 6) | (i & 63), b = ((j & 63) << 6) | ((i + 1) & 63), c = (((j + 1) & 63) << 6) | (i & 63), d = (((j + 1) & 63) << 6) | ((i + 1) & 63); const p = NT[a] + (NT[b] - NT[a]) * u; return p + (NT[c] + (NT[d] - NT[c]) * u - p) * v; }
+  const FIRE_B = [['#ffffff', 1.16], ['#d2f3ff', .97], ['#6fd0ff', .74], ['#2f8cf0', .52], ['#1d52c8', .33], ['#122c86', .2]].map(([c, at]) => [c32(c), at]), BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function blaze(g, em, t, cam) {
+    if (!NT) { NT = new Float32Array(4096); for (let i = 0; i < 4096; i++) NT[i] = rnd(i + .37); }
+    let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9; for (const [x, y, w, h] of em) { ax = Math.min(ax, x - w * 1.6 - h * .25); bx = Math.max(bx, x + w * 1.6 + h * .25); ay = Math.min(ay, y - h * 1.35); by = Math.max(by, y + w); }
+    const x0 = Math.floor(Math.max(cam[0] - 8, ax) / 2), y0 = Math.floor(Math.max(cam[1] - 8, ay) / 2), x1 = Math.ceil(Math.min(cam[0] + 648, bx) / 2), y1 = Math.ceil(Math.min(cam[1] + 368, by) / 2), W = x1 - x0, H = y1 - y0; if (W < 2 || H < 2) return;
+    if (!HS || HS.length < W * H) { HS = new Float32Array(W * H * 2); HV = new Float32Array(W * H * 2); } HS.fill(-1, 0, W * H); HV.fill(0, 0, W * H);
+    for (const [x, y, w_, h_, pow, lean] of em) { const cx = x / 2 - x0, cy = y / 2 - y0, w = w_ / 2, h = h_ / 2, ln = lean / 2;
+      for (let j = Math.max(0, Math.floor(cy - h * 1.3)), je = Math.min(H - 1, Math.ceil(cy + w * .6)); j <= je; j++) { const v = (cy - j) / h, wid = v < 0 ? w * Math.sqrt(Math.max(.05, 1 - (v * h / (w * .55)) ** 2)) : w * Math.max(.22, 1 - v * .72), tall = v < 0 ? 1 + v * h / (w * .5) : 1 - Math.pow(v, 1.6) * .85, mid = cx + ln * v * v;
+        for (let i = Math.max(0, Math.floor(mid - wid * 1.6)), ie = Math.min(W - 1, Math.ceil(mid + wid * 1.6)); i <= ie; i++) { const dx = (i + .5 - mid) / wid, q = pow * tall * (1 - dx * dx * .62), k = j * W + i; if (q > HS[k]) { HS[k] = q; HV[k] = v; } } } }
+    BL_ = BL_ || document.createElement('canvas'); if (BL_.width < W || BL_.height < H) { BL_.width = Math.max(BL_.width, W); BL_.height = Math.max(BL_.height, H); } const c = BL_.getContext('2d'), im = c.createImageData(W, H), px = new Uint32Array(im.data.buffer), r1 = t * 46, r2 = t * 92;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, q = HS[k]; if (q < -.35) continue; const X = i + x0, Y = j + y0, v = clamp(HV[k], 0, 1.2), warp = (noise2(X * .06, (Y + r1 * .7) * .06) - .5) * 1.7;
+      const n = noise2(X * .12 + warp, (Y + r1) * .062) * .66 + noise2(X * .27 + warp * 2 + 17, (Y + r2) * .15) * .34 - .5, heat = q - .1 + n * (.8 + 1.35 * v) - v * .12 + (BAY4[(Y & 3) * 4 + (X & 3)] / 16 - .47) * .05;
+      for (const [col, at] of FIRE_B) if (heat > at) { px[k] = col; break; } }
+    c.putImageData(im, 0, 0); const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(BL_, 0, 0, W, H, x0 * 2, y0 * 2, W * 2, H * 2); g.imageSmoothingEnabled = sm; }
   const vn1 = (x) => { const i = Math.floor(x), f = x - i; return lerp(rnd(i), rnd(i + 1), f * f * (3 - 2 * f)); };
   // the ground itself, drawn cell by cell on the big pixels: a jagged chasm lit from inside, its branches, and the plates of earth it heaves up along both lips.
   // The plates take their colour from the ground they are torn from, so it works on grass, sand or stone.
   let QK = null;
   function quake(g, C, t, d1, die, road, cam) {
-    const close = 1 - into((t - BR.end - .5) / .55); if (close <= .05) return;
+    const close = 1 - into((t - BR.end - .65) / .45); if (close <= .05) return;
     if (!C.earth) { const M = g.getTransform(), seen = new Map(); for (let d = 8; d < C.len; d += 17) for (const side of [-22, 22]) { const [x, y] = road(d, side), P = M.transformPoint({ x, y }); if (P.x < 0 || P.y < 0 || P.x >= g.canvas.width || P.y >= g.canvas.height) continue; const q = g.getImageData(P.x, P.y, 1, 1).data, key = (q[0] >> 4) << 8 | (q[1] >> 4) << 4 | (q[2] >> 4), o = seen.get(key) || { n: 0, c: [q[0], q[1], q[2]] }; o.n++; seen.set(key, o); }
       C.earth = ([...seen.values()].sort((a, b) => b.n - a.n)[0] || { c: [128, 200, 100] }).c; }
     const E = C.earth, mix = (c, to, k) => c32('#' + c.map((v, i) => Math.round(clamp(lerp(v, to[i], k), 0, 255)).toString(16).padStart(2, '0')).join(''));
