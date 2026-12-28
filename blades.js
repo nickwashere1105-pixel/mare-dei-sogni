@@ -1249,6 +1249,115 @@
   // ================= Yamabiko and Kamakiri, the two axes of Scopper Gaban =================
   ITEMS.add([sword('gabanaxes', 'Yamabiko and Kamakiri', 'daggers', 150, 5.2, { str: 'A', dex: 'B', tec: 'B' }, 'legendary', 'The two war axes of the Roger Pirates\' third man, one in each hand: the echo and the mantis.', 'Mantis Chop', 'Echo')]);
 
+  {
+    const E = ENERGY, MANTIS = E.palette(['#081204', '#1a340a', '#346414', '#66a824', '#c0ec66', '#ffffff']), ECHO = E.palette(['#140804', '#3c1a08', '#76360e', '#c4661a', '#ffc258', '#fff8e0']), PALE = '#f0ffd8', DK = '#1a340a';
+    const MOVE = {
+      mantis1: { name: 'Mantis Chop', tone: [300, 500], m: 3, wu: .45, act: .12, rec: .55, stam: 30, stag: 90, knock: 60, cd: 7, lunge: 46, reach: 44, half: 66, ahead: 70 },
+      // the blow lands once and comes back twice: three rings, a little more than one and a half each
+      mantis2: { name: 'Echo', tone: [110, 260], m: 1.7, wu: .8, act: .14, rec: .75, stam: 48, stag: 70, knock: 16, cd: 15, rings: [44, 84, 124], beats: [0, .28, .56], ahead: 0 },
+    };
+    const RY = .55;
+    // where both axes come down, and the ground that shakes round it
+    const bite = (R, e, M) => { const x = R.x + cos(R.a) * M.reach, y = R.y + sin(R.a) * M.reach; return hypot(e.x - x, (e.y - y) * 1.3) < M.half + (e.r || 8) || hypot(e.x - R.x, e.y - R.y) < 24; };
+    MOVE.mantis1.tick = (p, mv, dt, W) => {
+      const M = MOVE.mantis1; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.lunge), t: 0 };
+        SWORDS.after(M.act, (W2) => { if (p.state === 'dead') return; const R = { x: G.x + cos(G.a) * G.d, y: G.y + sin(G.a) * G.d, a: G.a }; let n = 0; for (const e of W2.targets()) if (bite(R, e, M) && W2.clear(R.x, R.y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(.14); W2.shake(8); } });
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; }
+    };
+    MOVE.mantis1.see = (W, q, S) => {
+      const M = MOVE.mantis1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.lunge * gone, y = q.y - sin(a) * M.lunge * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.lunge) : M.lunge;
+      if (S.near) { W.noise(.16, .2, 3600); W.later(M.act, () => { W.noise(.2, .3, 1800); W.tone(1600, .1, 'square', .08, -900); W.tone(80, .35, 'sine', .24, -34); W.shake(5); }); }
+      return { ...S, k: 'mantis1', x: x + cos(a) * d, y: y + sin(a) * d, dur: .95 };
+    };
+    MOVE.mantis2.tick = (p, mv, dt, W) => {
+      const M = MOVE.mantis2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y;
+      // each ring takes whoever stands inside it as it passes
+      M.beats.forEach((at, i) => { const hit = (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.rings[i] + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(.07); W2.shake(6 + i * 2); } }; if (at) SWORDS.after(at, hit); else hit(W); });
+    };
+    MOVE.mantis2.see = (W, q, S) => {
+      const M = MOVE.mantis2;
+      if (S.near) M.beats.forEach((at, i) => { const ring = () => { W.noise(.45, .3 - i * .07, 700); W.tone(70, .5, 'sine', .28 - i * .06, -26); W.tone(520, .35, 'triangle', .1 - i * .025, -180); W.shake(9 - i * 2); }; if (at) W.later(at, ring); else ring(); });
+      return { ...S, k: 'mantis2', x: q.x, y: q.y, dur: 1.55 };
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    SWORDS.add({
+      moves: MOVE, by: { gabanaxes: ['mantis1', 'mantis2'] },
+      casts: {
+        // both raised over his head, then both brought down together
+        mantis1: [[0, {}], [.5, { r: [2, -10], ang: -80, l: [-3, -10], lean: -4, wide: 10 }], [1, { r: [0, -13], ang: -105, l: [-6, -12], lean: -8, crouch: 2, wide: 12 }], [1.16, { r: [13, 6], ang: 50, l: [9, 6], lean: 12, crouch: 8, wide: 13 }], [2.3, { r: [12, 7], ang: 58, l: [8, 7], lean: 8, crouch: 7, wide: 12 }], [3, {}]],
+        // both high over his head, then both into the ground
+        mantis2: [[0, {}], [.5, { r: [2, -10], ang: -80, l: [-3, -10], lean: -4, wide: 10 }], [1, { r: [0, -13], ang: -105, l: [-6, -12], lean: -8, crouch: 2, wide: 12 }], [1.16, { r: [11, 8], ang: 72, l: [6, 8], lean: 11, crouch: 10, wide: 15 }], [2.4, { r: [10, 8], ang: 76, l: [6, 8], lean: 8, crouch: 9, wide: 14 }], [3, {}]],
+      },
+      draw: {
+        mantis1charge: {
+          dim: (e) => .32 * ramp(e.t, 0, MOVE.mantis1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.mantis1.wu), x = q.x, y = q.y - HIP - 22;
+            if (E.field(e.cam, x - 60, y - 40, x + 60, y + 40, now / 1000)) { for (const m of [-1, 1]) for (let i = 0; i < 7; i++) { const k = (rnd(i + 5 + m) + e.t * 1.6) % 1; E.blob(x + m * 22 + (rnd(i + m) - .5) * 12, y + 8 - 24 * k, (6 - 3 * k) * u + 1, (9 - 5 * k) * u + 1, .62 - .38 * k, 1.4); } E.paint(g, MANTIS); }
+            if (u > .7) for (const m of [-1, 1]) SWORDS.pix.star(g, x + m * 22, y - 4, 4 + 7 * ramp(u, .7, 1), '#ffffff', .2, DK);
+          },
+        },
+        mantis2charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.mantis2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.mantis2.wu), x = q.x, y = q.y - HIP - 24;
+            if (E.field(e.cam, x - 80, y - 60, x + 80, y + 70, now / 1000)) { for (let i = 0; i < 22; i++) { const k = (rnd(i + 30) + e.t * 1.4) % 1, a = rnd(i + 31) * TAU, r = 58 * (1 - k) * (.5 + u * .5); E.blob(x + cos(a) * r, y + sin(a) * r * .7, 2 + 5 * k * u, 2 + 5 * k * u, .42 + .38 * k, 1); } E.blob(x, y, 12 * u + 2, 9 * u + 2, .45 + .55 * u, 1.4); E.paint(g, ECHO); }
+            if (u > .75) SWORDS.pix.star(g, x, y, 6 + 11 * ramp(u, .75, 1), '#ffffff', .1, '#76360e');
+          },
+        },
+        // the great wedge: both axes come down as one, and the ground is thrown up to both sides
+        mantis1: {
+          dim: (e) => .36 * (1 - ramp(e.t, .5, .95)),
+          flash: (e) => { const d = e.t - MOVE.mantis1.act; return d >= 0 ? .14 * (1 - ramp(d, 0, .09)) : 0; },
+          over(g, e, now) {
+            const M = MOVE.mantis1, T = now / 1000, x = e.x + cos(e.a) * M.reach, y = e.y + sin(e.a) * M.reach + 4, fall = ramp(e.t, 0, M.act), d = e.t - M.act, die = ramp(e.t, .42, .9);
+            if (die >= 1) return;
+            const foot = y - 98 * (1 - fall * fall), top = foot - 118, w = 19 * (1 - die);
+            if (E.field(e.cam, x - 110, y - 180, x + 110, y + 40, T)) {
+              for (let i = 0; i <= 30; i++) { const k = i / 30; E.blob(x, top + (foot - top) * k, (3 + 20 * k * k) * (1 - die) + 1, 7, .55 + .5 * k - .2 * die, 1.2 + 2 * die); }
+              if (d >= 0) { const spread = 72 * out(ramp(d, 0, .14)); for (let i = 0; i <= 40; i++) { const k = i / 40, side = abs(k - .5) * 2, h = (4 + 34 * (1 - side) * (.5 + rnd(i + floor(T * 10)))) * (1 - die); E.blob(x + (k - .5) * 2 * spread, y - h * .5, 6, h * .6 + 1, .6 - .15 * die, 1.5 + die); } }
+              E.paint(g, MANTIS);
+            }
+            if (w > 2) { poly(g, [[x - w, top], [x, foot], [x + w, top], [x, top + 36]], PALE, DK); poly(g, [[x - w * .34, top + 22], [x, foot - 12], [x + w * .34, top + 22]], '#ffffff', null); }
+            if (d < 0) return;
+            if (d < .1) SWORDS.pix.star(g, x, y - 6, 34 * (1 - d * 6), '#ffffff', .2, '#346414');
+            const rr = 12 + 70 * out(ramp(d, 0, .25)); if (d < .35) { g.globalAlpha = 1 - ramp(d, .1, .35); stroke(g, Array.from({ length: 41 }, (_, i) => [x + cos(i * TAU / 40) * rr, y + sin(i * TAU / 40) * rr * .4]), 2, '#c0ec66'); g.globalAlpha = 1; }
+            for (let i = 0; i < 52; i++) { const life = .28 + .4 * rnd(i + 40); if (d > life) continue; const vx = (rnd(i + 41) - .5) * 260, vy = 60 + 170 * rnd(i + 42); dot(g, x + vx * d, y - vy * d + 260 * d * d, i % 4 === 0 ? '#7a5a30' : i % 3 ? '#c0ec66' : '#ffffff', rnd(i + 43) < .35 ? 4 : 2); }
+          },
+        },
+        // the ground echo: the blow, and the same ring coming back twice more, each one wider
+        mantis2: {
+          dim: (e) => .45 * (1 - ramp(e.t, 1.05, 1.5)),
+          flash: (e) => { let f = 0; MOVE.mantis2.beats.forEach((at, i) => { const d = e.t - at; if (d >= 0) f = max(f, (.16 - i * .04) * (1 - ramp(d, 0, .1))); }); return f; },
+          over(g, e, now) {
+            const M = MOVE.mantis2, T = now / 1000, x = e.x, y = e.y + 6, done = ramp(e.t, 1, 1.5); if (done >= 1) return;
+            const oval = (R) => Array.from({ length: 49 }, (_, i) => [x + cos(i * TAU / 48) * R, y + sin(i * TAU / 48) * R * RY]);
+            const R0 = M.rings[2];
+            if (E.field(e.cam, x - R0 - 30, y - R0 * RY - 120, x + R0 + 30, y + R0 * RY + 30, T)) {
+              M.beats.forEach((at, i) => {
+                const d = e.t - at; if (d < 0) return;
+                const R = M.rings[i] * (.25 + .75 * out(ramp(d, 0, .16))), die = ramp(d, .4, .9); if (die >= 1) return;
+                for (let j = 0; j < 56; j++) { const a = j * TAU / 56, h = (8 + 20 * rnd(j + i * 7 + floor(T * 10))) * (1.2 - i * .2) * (1 - die); E.blob(x + cos(a) * R, y + sin(a) * R * RY - h * .4, 6 * (1 - die * .5), h * .6 + 1, .74 - .08 * i - .25 * die, 1.4 + die); }
+              });
+              // the heart of it, where the axes went in, with cracks out to the last ring
+              const open = out(ramp(e.t, 0, .2));
+              for (let i = 0; i < 16; i++) E.blob(x, y - i * 6 * open, (16 - i * .8) * (1 - done), 10 * (1 - done) + 1, .98 - i * .025 - .4 * ramp(e.t, .2, .8), 1.6);
+              for (let j = 0; j < 8; j++) { const a = j * TAU / 8 + .3, far = M.rings[2] * out(ramp(e.t, 0, .72)); for (let k = .12; k < 1; k += .09) E.blob(x + cos(a) * far * k + (rnd(j + k * 90) - .5) * 9, y + (sin(a) * far * k) * RY, 5 * (1 - done) + 1, 3 * (1 - done) + 1, .62, .8); }
+              E.paint(g, ECHO);
+            }
+            M.beats.forEach((at, i) => { const d = e.t - at; if (d < 0 || d > .6) return; g.globalAlpha = 1 - ramp(d, .2, .6); stroke(g, oval(M.rings[i] * (.25 + .75 * out(ramp(d, 0, .16)))), 2, '#fff8e0'); g.globalAlpha = 1; });
+            if (e.t < .12) SWORDS.pix.star(g, x, y - 8, 40 * (1 - e.t * 6), '#ffffff', .2, '#c4661a');
+            for (let i = 0; i < 72; i++) { const b = i % 3, age = e.t - M.beats[b]; if (age < 0 || age > .35 + .35 * rnd(i + 12)) continue; const a = rnd(i + 13) * TAU, r = M.rings[b] * (.6 + .5 * rnd(i + 14)); dot(g, x + cos(a) * r, y + sin(a) * r * RY - (60 + 90 * rnd(i + 15)) * age + 210 * age * age, i % 4 ? '#ffc258' : '#fff8e0', rnd(i + 16) < .35 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
