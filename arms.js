@@ -653,34 +653,41 @@
 
   // ================= Nami's weather =================
   const CLIMA = {
-    // Thunder Lance Tempo: a storm cloud gathers over her, and a lance of lightning comes down out of it
+    // Thunder Lance Tempo: a storm cloud gathers over her, and a lance of lightning comes down out of it on every enemy near
     lance: {
-      name: 'Thunder Lance Tempo', m: 3.4, wu: .9, act: .12, rec: .75, stam: 40, stag: 130, knock: 240, cd: 12, far: 210, half: 32, burst: 60, tone: [120, 500],
+      name: 'Thunder Lance Tempo', m: 3.4, wu: .9, act: .12, rec: .75, stam: 40, stag: 130, knock: 240, cd: 12, far: 210, seek: 240, most: 5, burst: 46, tone: [120, 500],
       tick(p, mv, dt, W) {
         const M = CLIMA.lance; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
-        const S = { x: p.x, y: p.y, a: p.face }, far = reach(W, p.x, p.y, p.face, M.far), ex = p.x + cos(p.face) * far, ey = p.y + sin(p.face) * far; let n = 0;
-        for (const e of W.targets()) if (lane(S, e, { far, half: M.half }) || close(e, ex, ey, M.burst)) { W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1 } }) }, p.face); n++; }
+        const hit = new Set(); let n = 0;
+        // one lance for each of the nearest, and whoever stands right beside them; with nobody near, one lance straight ahead
+        for (const [x, y] of marks(W, p, p.face)) for (const e of W.targets()) if (!hit.has(e) && close(e, x, y, M.burst)) { hit.add(e); W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1 } }) }, atan2(e.y - p.y, e.x - p.x)); n++; }
         if (n) { W.freeze(.14); W.shake(11); }
       },
       see(W, q, S) {
         const M = CLIMA.lance;
         loud(W, S.near, () => { W.noise(M.wu, .1, 300); for (let i = 0; i < 3; i++) W.later(.3 + i * .18, () => W.noise(.06, .1 + i * .05, 5600)); W.later(M.act, () => { W.noise(.5, .45, 5200); W.noise(1, .34, 500); W.tone(2600, .3, 'square', .1, -2000); W.tone(52, 1, 'sawtooth', .26, -24); W.shake(14); }); });
-        return { k: 'lance', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + 1.1 };
+        return { k: 'lance', ...S, T: marks(W, q, S.a), t: 0, dur: M.act + 1.1 };
       },
     },
   };
+  // where the lances are to come down
+  function marks(W, p, a) {
+    const M = CLIMA.lance, near = W.targets().filter((e) => hypot(e.x - p.x, e.y - p.y) < M.seek && W.clear(p.x, p.y, e.x, e.y)).sort((u, v) => hypot(u.x - p.x, u.y - p.y) - hypot(v.x - p.x, v.y - p.y)).slice(0, M.most);
+    if (near.length) return near.map((e) => [e.x, e.y]);
+    const far = reach(W, p.x, p.y, a, M.far); return [[p.x + cos(a) * far, p.y + sin(a) * far]];
+  }
   // the staff goes up to feed the cloud, then points at what it is to hit
   CASTS.lance = [[0, {}], [.4, { r: [4, -8], ang: -80, l: [2, -4], lean: -3, crouch: 3, wide: 11 }], [1, { r: [2, -10], ang: -96, l: [0, -6], lean: -6, crouch: 4, wide: 12 }], [1.5, { r: [12, 2], ang: 8, l: [7, 3], lean: 8, crouch: 7, wide: 13 }], [2.4, { r: [12, 2], ang: 10, l: [7, 3], lean: 8, crouch: 7, wide: 13 }], [3, {}]];
   const GOLD = ENERGY.palette(['#3a2404', '#7a5208', '#c8900f', '#ffc81e', '#ffe680', '#ffffff']), CLOUD = ENERGY.palette(['#12141f', '#1e2233', '#2d3348', '#434a63', '#636b85', '#8d94ac']);
   // the same lightning in Nami's yellow
   const gold = (g, list) => lightning(g, list, ['#e09a00', '#ffc81e', '#fffbe0']);
   function cloud(cam, g, x, y, r, t) { if (r > 3 && field(cam, x - r * 2.4, y - r * 1.8, x + r * 2.4, y + r * 1.8, t)) { blob(x, y, r * 1.5, r * .85, .8, 1.2); blob(x - r, y + 3, r, r * .7, .6, 1.1); blob(x + r, y + 2, r, r * .65, .6, 1.1); blob(x + 2, y - r * .45, r * .9, r * .7, .7, 1); paint(g, CLOUD); } }
-  const above = (x, y, a) => [x + cos(a) * 18, y - 108];
+  const above = (x, y) => [x, y - 112];
   DRAW.lancecharge = {
     dim: (e) => .36 * ramp(e.t, 0, CLIMA.lance.wu * .8),
     over(g, e, now) {
       const q = e.q, u = ramp(e.t, 0, CLIMA.lance.wu); if (!casting(q, 'lance') || u < .06) return;
-      const [cx, cy] = above(q.x, q.y, q.face), C = club(q, CASTS.lance), tx = C.hx + C.dx * 24, ty = C.hy + C.dy * 24, L = [], f = floor(e.t * 11);
+      const [cx, cy] = above(q.x, q.y), C = club(q, CASTS.lance), tx = C.hx + C.dx * 24, ty = C.hy + C.dy * 24, L = [], f = floor(e.t * 11);
       // threads from the staff up into the cloud, and the cloud flickering inside
       if (u > .15 && u < .85) tree(L, tx, ty, cx + (rnd(f) - .5) * 30, cy + 8, f * 29, 1.8, 1);
       if (u > .5 && rnd(f + 5) > .4) { const bx = cx + (rnd(f + 1) - .5) * 60, by = cy + 6; tree(L, bx, by, bx + (rnd(f + 2) - .5) * 50, by + 14 + 18 * rnd(f + 3), f * 41, 2, 1); }
@@ -692,24 +699,26 @@
   DRAW.lance = {
     dim: (e) => .42 * (1 - ramp(e.t, .55, 1.15)),
     over(g, e, now) {
-      const M = CLIMA.lance, q = e.t - M.act, P = e.q, [cx, cy] = above(e.x, e.y, e.a);
-      const c = cos(e.a), s = sin(e.a), sx = cx + c * 16, sy = cy + 10, ex = e.x + c * e.d, ey = e.y - 10 + s * e.d;
+      const M = CLIMA.lance, q = e.t - M.act, P = e.q, [cx, cy] = above(e.x, e.y);
       if (q >= 0) {
-        // it strikes, goes almost dark, strikes again, then breaks up
-        const L = [], f = floor(q * 14), again = q > .2, life = q < .15 ? 1 : q < .2 ? .35 : q < .4 ? .9 : 1 - ramp(q, .4, .75), seed = (again ? 911 : 31) + (q > .4 ? f * 19 : 0), k = out(ramp(q, 0, .06)), tx = sx + (ex - sx) * k, ty = sy + (ey - sy) * k;
-        const a = atan2(ey - sy, ex - sx), side = (w, d) => [tx + cos(a) * d - sin(a) * w, ty + sin(a) * d + cos(a) * w];
-        if (life > 0) {
-          const spine = fork(sx, sy, tx, ty, seed, .05); L.push([spine, 12 * (.35 + .65 * life)]);
-          for (let i = 0; i < 6; i++) { const at = spine[floor((spine.length - 1) * (.1 + .13 * i))], an = a + (i % 2 ? 1 : -1) * (.7 + .4 * rnd(seed + i)), l = (18 + 22 * rnd(seed + i + 3)) * k; L.push([fork(at[0], at[1], at[0] + cos(an) * l, at[1] + sin(an) * l, seed + 40 + i, .28), 1.8 * life]); }
-          // where it lands it bursts along the ground
-          if (k >= 1) for (let i = 0; i < 6; i++) { const an = i * TAU / 6 + .4 + rnd(seed + i + 9) * .5, l = 26 + 36 * rnd(seed + i + 11); tree(L, ex, ey + 8, ex + cos(an) * l, ey + 8 + sin(an) * l * .55, seed + 300 + i * 29, 2.6 * life, 1); }
+        // each strikes, goes almost dark, strikes again, then breaks up
+        const L = [], heads = [], f = floor(q * 14), again = q > .2, life = q < .15 ? 1 : q < .2 ? .35 : q < .4 ? .9 : 1 - ramp(q, .4, .75), k = out(ramp(q, 0, .06)), many = e.T.length;
+        for (const [n, [mx, my]] of e.T.entries()) {
+          const ex = mx, ey = my - 10, a = atan2(ey - cy, ex - cx), sx = cx + cos(a) * 16, sy = cy + 10, tx = sx + (ex - sx) * k, ty = sy + (ey - sy) * k, seed = (again ? 911 : 31) + n * 137 + (q > .4 ? f * 19 : 0), dir = atan2(ty - sy, tx - sx);
+          const side = (w, d) => [tx + cos(dir) * d - sin(dir) * w, ty + sin(dir) * d + cos(dir) * w];
+          if (life > 0) {
+            const spine = fork(sx, sy, tx, ty, seed, .05); L.push([spine, (many > 1 ? 9 : 12) * (.35 + .65 * life)]);
+            for (let i = 0; i < (many > 2 ? 3 : 5); i++) { const at = spine[floor((spine.length - 1) * (.16 + .16 * i))], an = dir + (i % 2 ? 1 : -1) * (.7 + .4 * rnd(seed + i)), l = (16 + 20 * rnd(seed + i + 3)) * k; L.push([fork(at[0], at[1], at[0] + cos(an) * l, at[1] + sin(an) * l, seed + 40 + i, .28), 1.8 * life]); }
+            // where it lands it bursts along the ground
+            if (k >= 1) for (let i = 0; i < 5; i++) { const an = i * TAU / 5 + .4 + rnd(seed + i + 9) * .5, l = 20 + 28 * rnd(seed + i + 11); tree(L, ex, ey + 8, ex + cos(an) * l, ey + 8 + sin(an) * l * .55, seed + 300 + i * 29, 2.4 * life, 1); }
+          }
+          if (q > .6 && q < 1) for (let i = 0; i < 2; i++) { const r = floor(q * 10) * 31 + i * 71 + n * 13; if (rnd(r) < .4) continue; const bx = ex + (rnd(r + 1) - .5) * 70, by = ey + 8 + (rnd(r + 2) - .5) * 30; tree(L, bx, by, bx + (rnd(r + 3) - .5) * 30, by - 8 - 14 * rnd(r + 4), r, 1.6, 0); }
+          if (life > .5) heads.push({ ex, ey, pts: [side(0, 24), side(10, 0), side(3, 3), side(0, -13), side(-3, 3), side(-10, 0)] }); else heads.push({ ex, ey });
         }
-        if (q > .6 && q < 1) for (let i = 0; i < 3; i++) { const n = floor(q * 10) * 31 + i * 71; if (rnd(n) < .4) continue; const bx = ex + (rnd(n + 1) - .5) * 90, by = ey + 8 + (rnd(n + 2) - .5) * 36; tree(L, bx, by, bx + (rnd(n + 3) - .5) * 30, by - 8 - 14 * rnd(n + 4), n, 1.6, 0); }
         around(g, P, e.cam, () => {
           gold(g, L);
-          // the head of the lance
-          if (life > .5) poly(g, [side(0, 26), side(11, 0), side(3, 3), side(0, -14), side(-3, 3), side(-11, 0)], '#fffbe0', '#c8900f');
-          const core = 1 - ramp(q, .06, .45); if (core > 0 && k >= 1 && field(e.cam, ex - 60, ey - 40, ex + 60, ey + 50, e.t)) { blob(ex, ey + 4, 26 * core, 17 * core, .6, 1.2); blob(ex, ey + 4, 13 * core, 9 * core, 1.15, .5); paint(g, GOLD); }
+          const core = 1 - ramp(q, .06, .45);
+          for (const { ex, ey, pts } of heads) { if (pts) poly(g, pts, '#fffbe0', '#c8900f'); if (core > 0 && k >= 1 && field(e.cam, ex - 60, ey - 40, ex + 60, ey + 50, e.t)) { blob(ex, ey + 4, 22 * core, 15 * core, .6, 1.2); blob(ex, ey + 4, 11 * core, 8 * core, 1.15, .5); paint(g, GOLD); } }
         });
         if (!e.calm && q < .07) { g.fillStyle = `rgba(255,236,150,${.2 * (1 - q / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
       }

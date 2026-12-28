@@ -55,13 +55,13 @@ async function main() {
   await T.key('KeyY', 50); await run(300); s = await state(); check('Ragna Izuchi waits for the swing', s.hp.every((v) => v === 9000) && s.clip === 'cast:izuchi', JSON.stringify(s));
   await run(2500); s = await state();
   check(`the bolt runs through the line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside or behind`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.izuchi > 16 && !s.clip, JSON.stringify(s));
-  // Thunder Lance Tempo: everyone along the line and round where it lands; nobody behind or far past it
+  // Thunder Lance Tempo: a lance on every enemy near, on any side; nobody far off; with nobody near, straight ahead
   await ev(() => window.GAME.DEV.clear()); await T.hold('climatact'); await run(3000);
   s = await state(); check('the Clima-Tact is in the hand', s.w === 'climatact' && s.skill === 'Thunder Lance Tempo', JSON.stringify(s));
-  await T.foes([['brute', 90, 0], ['marine', 220, 40], ['marine', -90, 0], ['marine', 380, 0]]); await ready();
+  await T.foes([['brute', 90, 0], ['marine', -140, 40], ['marine', 20, -170], ['marine', 400, 0]]); await ready();
   await T.key('KeyF', 50); await run(500); s = await state(); check('the lance waits for the cloud', s.hp.every((v) => v === 9000) && s.clip === 'cast:lance', JSON.stringify(s));
   await run(1900); s = await state();
-  check(`the lance takes the line and the landing (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not behind or past`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.lance > 8 && !s.clip, JSON.stringify(s));
+  check(`a lance on each of the three near (${s.hp.slice(0, 3).map((v) => 9000 - v)}), not the far one`, s.hp.slice(0, 3).every((v) => v < 9000 && 9000 - v < 700) && s.hp[3] === 9000 && s.wcd.lance > 8 && !s.clip, JSON.stringify(s));
   await T.key('KeyY', 50); await run(500); check('Y waits for its move', !(await state()).clip);
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
