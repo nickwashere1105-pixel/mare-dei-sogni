@@ -304,6 +304,15 @@ window.DRAGON = (() => {
   function cut(g, ax, ay, bx, by, age, S, cam, T) { const F = AZURE.FX, eat = into((age - .1) / .32), thin = 1 - into((age - .16) / .26), flash = age > 0 && age < .09 ? 1.18 : 1; if (thin <= .08 || Math.hypot(bx - ax, by - ay) < 20 || !F.field(cam, Math.min(ax, bx) - 24, Math.min(ay, by) - 24, Math.max(ax, bx) + 24, Math.max(ay, by) + 24, T)) return;
     const pts = []; for (let i = 0; i <= 40; i++) { const q = lerp(eat * .9, 1, i / 40); pts.push([lerp(ax, bx, q), lerp(ay, by, q), Math.max(.6, 9 * S * Math.pow(Math.max(0, S_(PI * Math.pow(q, 1.7))), 1.2) * thin * flash)]); }
     arc_(F, pts, 1.05); F.paint(g, BLUE_HOT); }
+  // the normal form's X: a burst of black Haki off the fist, one dark body with a white heart and crooked branches thrown forward. u = seconds since the swing landed
+  const HAKI = ['#12041f', '#2a0f4a', '#4a1f7a', '#7b3fc0', '#c49bff', '#ffffff'].map((c) => c32(c));
+  function kabura(g, x, y, a, u, S, cam, T) { const F = AZURE.FX, grow = out(u / .07), die = 1 - into((u - .26) / .28), k = .76 * S * grow; if (die <= .08 || !F.field(cam, x - 96 * S, y - 90 * S, x + 96 * S, y + 90 * S, T)) return;
+    const c = C_(a), s = S_(a), at = (f, v) => [x + (c * f - s * v) * k, y + (s * f + c * v) * k], h = at(32, 0);
+    arc_(F, [[...at(10, 0), 4 * die], [...h, 9 * die]], .95);
+    F.blob(h[0], h[1], 25 * k * die, 25 * k * die, .6, .55); F.blob(h[0], h[1], 17 * k * die, 17 * k * die, u < .09 ? 1.15 : 1, .5);
+    for (let i = 0; i < 5; i++) { const b = [-1.3, -.55, .1, .75, 1.4][i], L = [30, 36, 41, 32, 27][i] * (.75 + .25 * die), j = Math.sin(b * 5 + Math.floor(u * 14)) * 5, pt = (q, w) => at(32 + Math.cos(b) * L * q - Math.sin(b) * w, Math.sin(b) * L * q + Math.cos(b) * w);
+      arc_(F, [[...h, 6 * die], [...pt(.4, j), 4.5 * die], [...pt(.7, -j * .7), 3 * die], [...pt(1, 0), 1]], .95 * die + .05); }
+    F.paint(g, HAKI); }
   // behind the body: the gathering and the comet
   function charge(g, p, clip, m, a, S, now, cam) { let B = p.dgBolt; const on = clip === 'cast:drgbagua' && m, F = AZURE.FX, c = C_(a), s = S_(a) * .8, up = 26 * S, T = now / 1000, x = p.x, y = p.y - up;
     if (on && p.t < m.wu) { p.dgBolt = { x: x - c * 46 * S, y: y - s * 46 * S }; const q = clamp((p.t / m.wu - .12) / .8, 0, 1); if (q <= 0 || !F.field(cam, x - 190, y - 190, x + 190, y + 150, T)) return;
@@ -457,5 +466,5 @@ window.DRAGON = (() => {
       const d1 = Math.min(m.x[0], T * R.speed), d0 = Math.max(0, (T - BR.end) * R.speed); if (m.sn.wallAt && d1 >= m.x[0] - 1 && d0 < d1) once('splash', () => { g.fx('dwall', p.x + a * d1, p.y + b * d1 - 12, p.face); g.things(p.x + a * d1, p.y + b * d1, 14, 1); });
       if (T >= m.next && d0 < d1) { m.next += R.every; for (const t of g.targets()) { const dx = t.x - p.x, dy = t.y - p.y, f = dx * a + dy * b, s = Math.abs(dy * a - dx * b); if (f < Math.max(4, d0 - t.r) || f > d1 + t.r || s > width(f) * S + t.r * .8 || (m.hitN.get(t) || 0) >= R.max) continue; m.hitN.set(t, (m.hitN.get(t) || 0) + 1); g.touch(t, m, { m: 1, stag: m.stag, knock: R.push, burn: 1, a: p.face }, 'dfire', lv); } } return; }
   }
-  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, cut, charge, chargeOver, fissure, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
+  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, kabura, cut, charge, chargeOver, fissure, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
 })();
