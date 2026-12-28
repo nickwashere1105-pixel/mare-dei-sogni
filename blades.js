@@ -2326,12 +2326,11 @@
           dim: (e) => .65 * ramp(e.t, 0, .06) * (1 - ramp(e.t, e.dur - .3, e.dur)),
           over(g, e, now) {
             const M = MOVE.bamboo2, T = now / 1000, go = ramp(e.t, 0, M.fly), d = e.t - M.fly, die = ramp(d, .12, .5); if (die >= 1) return;
-            const full = way(e.x, e.y - HIP, e.a, e.d), P = upto(full, go), head = P[P.length - 1], prev = P[P.length - 2] || full[0], ang = atan2(head[1] - prev[1], head[0] - prev[0]);
+            const full = way(e.x, e.y - HIP, e.a, e.d), P = upto(full, go), head = P[P.length - 1];
             const xs = full.map((q) => q[0]), ys = full.map((q) => q[1]);
             if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, ...head, '#04140a', '#b8f4b0', e.cam[0], e.cam[1], 151); g.globalAlpha = 1; }
             if (die < .6 && E.field(e.cam, Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60, T)) { glow(P, 13 * (1 - die) + 1); if (go >= 1) E.blob(...head, 30 * (1 - die) + 2, 30 * (1 - die) + 2, 1.05, .8); E.paint(g, BONE); }
             edge(g, P, round(6 * (1 - die)));
-            if (die < .35) { const H = 22 * (1 - die * 2), at = (u, v) => [head[0] + cos(ang) * u - sin(ang) * v, head[1] + sin(ang) * u + cos(ang) * v]; poly(g, [at(H * 1.5, 0), at(-H * .4, H), at(0, 0), at(-H * .4, -H)], HOT, INK); }
             for (let i = 0; i < 80; i++) { const born = rnd(i + 260) * M.fly, age = e.t - born; if (age < 0 || age > .2 + .3 * rnd(i + 261)) continue; const Q = upto(full, born / M.fly), [X, Y] = Q[Q.length - 1], a = floor(rnd(i + 262) * 4) * PI / 2, v = 60 + 130 * rnd(i + 263); dot(g, X + cos(a) * v * age, Y + sin(a) * v * age, i % 3 ? '#b8f4b0' : '#ffffff', rnd(i + 264) < .3 ? 4 : 2); }
           },
         },
