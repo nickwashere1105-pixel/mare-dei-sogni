@@ -1101,9 +1101,18 @@
               if (o.n && o.n.alive !== false) { o.x = o.n.x; o.y = o.n.y; }
               const x = o.x, y = o.y - 18, k = out(ramp(d, 0, .06)), die = ramp(d, .28, .65); if (die >= 1) continue;
               if (E.field(e.cam, x - 40, y - 40, x + 40, y + 40, T)) { E.blob(x, y, 18 * k * (1 - die) + 2, 18 * k * (1 - die) + 2, 1 - .4 * die, 1.4 + 2 * die); E.paint(g, RED); }
-              const w = 9 * (1 - die); if (w >= 1) for (const m of [-1, 1]) blade(g, x - 42 * k * m, y - 34 * k, x + 42 * k * m, y + 32 * k, w, '#ff7462', '#3a040e', '#ffffff');
+              // the X is one body: four points and four notches between them, never two blades laid across each other
+              const w = 8.5 * (1 - die);
+              if (w >= 1) {
+                const tips = [[-44, -36], [44, -36], [44, 34], [-44, 34]], notch = [[0, -1.25], [1.45, 0], [0, 1.25], [-1.45, 0]];
+                const star = (len, thick) => tips.flatMap(([tx, ty], i) => [[x + tx * len * k, y + ty * len * k], [x + notch[(i) % 4][0] * thick, y + notch[(i) % 4][1] * thick]]);
+                poly(g, star(1, w), '#ff7462', '#3a040e'); poly(g, star(.86, w * .46), '#ffffff', null);
+              }
               if (d < .09) SWORDS.pix.star(g, x, y, 24 * (1 - d * 7), '#ffffff', .1, '#cc1a2c');
-              for (let i = 0; i < 26; i++) { const life = .3 + .35 * rnd(i + 40); if (d > life) continue; const a = rnd(i + 41) * TAU, v = 50 + 130 * rnd(i + 42); dot(g, x + cos(a) * v * d + c * 60 * d, y + sin(a) * v * d * .8 + 190 * d * d, i % 4 ? '#c4101c' : '#7a0810', rnd(i + 43) < .3 ? 4 : 2); }
+              // sparks thrown off the four points, and embers that hang and rise
+              for (let i = 0; i < 24; i++) { const life = .22 + .25 * rnd(i + 60); if (d > life) continue; const m = i % 4, tx = m === 1 || m === 2 ? 1 : -1, ty = m < 2 ? -1 : 1, far = 34 + 90 * d * (1 + rnd(i + 61)); dot(g, x + tx * far + (rnd(i + 62) - .5) * 18, y + ty * far * .8 + (rnd(i + 63) - .5) * 18, i % 3 ? '#ff7462' : '#ffffff', d < life * .5 ? 4 : 2); }
+              for (let i = 0; i < 22; i++) { const age = d - .2 * rnd(i + 70); if (age < 0 || age > .35 + .35 * rnd(i + 71)) continue; dot(g, x + (rnd(i + 72) - .5) * 76 + sin(age * 9 + i) * 4, y + (rnd(i + 73) - .5) * 52 - 46 * age, i % 3 ? '#cc1a2c' : '#52749e', rnd(i + 74) < .35 ? 4 : 2); }
+              for (let i = 0; i < 44; i++) { const life = .3 + .35 * rnd(i + 40); if (d > life) continue; const a = rnd(i + 41) * TAU, v = 50 + 130 * rnd(i + 42); dot(g, x + cos(a) * v * d + c * 60 * d, y + sin(a) * v * d * .8 + 190 * d * d, i % 4 ? '#c4101c' : '#7a0810', rnd(i + 43) < .3 ? 4 : 2); }
             }
           },
         },
