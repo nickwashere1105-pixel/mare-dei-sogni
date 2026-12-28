@@ -348,44 +348,44 @@
   L.dragon_scarf = { id: 'dragon_scarf', slot: 'acc', at: 'collar', side: 'o', kind: 'dscarf', z: 2, deco: 'dragon_scarf', c: ORANGE, d: ORANGED, pic: ['aaaaa', '.aba.', '..a..'], ink: { a: ORANGE, b: ORANGED } };
 
   // ================= Dracule Mihawk, Hawk-Eyes =================
-  const BLK = '#1e1b24', BLKD = '#100e16', BLKL = '#363042', LINE = '#7a1c2c', LINEL = '#a82c3c', BROC = '#d89a28', BROCD = '#7c4c10', PLUME = '#cfe8c4', PLUMED = '#94bc8c', LILAC = '#d8d0e4', LILACD = '#a89cbc', HGOLD = '#f4c838', HGOLDD = '#b4821e';
-  const HCOAT = [BLK, BLKD, BLKL, LINE, LINEL, LINE];
-  const stand = (k) => { const y = k.ty; if (k.side) { k.box(k.cx - 4, y - 2, 2, 3, BLK); k.put(k.cx - 3, y - 2, LINEL); return; }
-    if (k.back) { k.box(k.cx - 4, y - 1, 8, 2, BLK); return; }
-    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(4), y - 2, BLK); k.put(x(3), y - 1, LINEL); k.put(x(4), y - 1, BLK); k.put(x(5), y - 1, BLKD); k.put(x(3), y, LINE); k.put(x(4), y, BLK); } };
+  const M_BLK = '#1e1b24', M_BLKD = '#100e16', M_BLKL = '#363042', M_LINE = '#7a1c2c', M_LINEL = '#a82c3c', M_BROC = '#d89a28', M_BROCD = '#7c4c10', M_PLUME = '#cfe8c4', M_PLUMED = '#94bc8c', M_LILAC = '#d8d0e4', M_LILACD = '#a89cbc', M_HGOLD = '#f4c838', M_HGOLDD = '#b4821e';
+  const M_HCOAT = [M_BLK, M_BLKD, M_BLKL, M_LINE, M_LINEL, M_LINE];
+  const stand = (k) => { const y = k.ty; if (k.side) { k.box(k.cx - 4, y - 2, 2, 3, M_BLK); k.put(k.cx - 3, y - 2, M_LINEL); return; }
+    if (k.back) { k.box(k.cx - 4, y - 1, 8, 2, M_BLK); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(4), y - 2, M_BLK); k.put(x(3), y - 1, M_LINEL); k.put(x(4), y - 1, M_BLK); k.put(x(5), y - 1, M_BLKD); k.put(x(3), y, M_LINE); k.put(x(4), y, M_BLK); } };
   // the gold flowers worked into the sleeves
-  const brocade = (k) => { const e = k.ramp(BROC); for (let y = k.ty - 1; y <= k.hipJ + 5; y++) for (let x = k.cx - 11; x <= k.cx + 10; x++) { const c = k.get(x, y); if ((c === e.m || c === e.l || c === e.d) && ((x + y * 2 + 60) % 4 === 0)) k.put(x, y, BROCD); } };
+  const brocade = (k) => { const e = k.ramp(M_BROC); for (let y = k.ty - 1; y <= k.hipJ + 5; y++) for (let x = k.cx - 11; x <= k.cx + 10; x++) { const c = k.get(x, y); if ((c === e.m || c === e.l || c === e.d) && ((x + y * 2 + 60) % 4 === 0)) k.put(x, y, M_BROCD); } };
   D.mihawk_coat = {
-    rear(k) { if (!k.back) long(k, HCOAT); },
-    body(k) { if (k.back) { long(k, HCOAT); return; }
-      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: BLK, d: BLKD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    rear(k) { if (!k.back) long(k, M_HCOAT); },
+    body(k) { if (k.back) { long(k, M_HCOAT); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: M_BLK, d: M_BLKD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
     over(k) { brocade(k); stand(k); },
   };
   // the cross-shaped knife on its cord
   D.mihawk_cross = { body(k) { if (k.back) return; const y = k.ty, x = k.side ? k.cx + 1 : k.cx;
-    if (k.side) k.put(x - 1, y, HGOLDD); else { k.put(x - 3, y, HGOLDD); k.put(x + 2, y, HGOLDD); k.put(x - 2, y + 1, HGOLDD); k.put(x + 1, y + 1, HGOLDD); }
-    for (let j = 1; j < 5; j++) k.put(x - (k.side ? 0 : 1), y + j, j === 4 ? HGOLDD : HGOLD); k.put(x - (k.side ? 1 : 2), y + 2, HGOLD); k.put(x + (k.side ? 1 : 0), y + 2, HGOLDD); } };
+    if (k.side) k.put(x - 1, y, M_HGOLDD); else { k.put(x - 3, y, M_HGOLDD); k.put(x + 2, y, M_HGOLDD); k.put(x - 2, y + 1, M_HGOLDD); k.put(x + 1, y + 1, M_HGOLDD); }
+    for (let j = 1; j < 5; j++) k.put(x - (k.side ? 0 : 1), y + j, j === 4 ? M_HGOLDD : M_HGOLD); k.put(x - (k.side ? 1 : 2), y + 2, M_HGOLD); k.put(x + (k.side ? 1 : 0), y + 2, M_HGOLDD); } };
   // pale trousers, a brown belt with a gold buckle, buckles on the tall boots
   D.mihawk_trousers = { waist(k) { if (k.back && k.B.cut === 'cape') return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
     for (let x = 0; x < w; x++) k.put(i + x, k.hipJ, x % 3 === 1 ? '#8a6040' : '#4c3020');
-    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 1; k.put(x, k.hipJ, HGOLD); k.put(x + 1, k.hipJ, HGOLDD); }
-    for (const x of k.side ? [k.cx] : [k.cx - 3, k.cx + 2]) k.put(x, k.floor - 4, HGOLD); } };
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 1; k.put(x, k.hipJ, M_HGOLD); k.put(x + 1, k.hipJ, M_HGOLDD); }
+    for (const x of k.side ? [k.cx] : [k.cx - 3, k.cx + 2]) k.put(x, k.floor - 4, M_HGOLD); } };
   // the wide black hat, its red band, the great pale plume falling to the shoulder
   const hawk = (put, hx, hy, side, back) => {
-    for (let y = -3; y <= 0; y++) for (let x = y === -3 ? 1 : 0; x <= (y === -3 ? 6 : 7); x++) put(hx + x, hy + y, y === -3 ? BLKL : x === 0 ? BLKL : x >= 6 ? BLKD : BLK);
-    for (let x = 0; x <= 7; x++) put(hx + x, hy + 1, x % 4 === 3 ? LINEL : LINE);
-    for (let x = -4; x <= 11; x++) put(hx + x, hy + 2, x < -2 ? BLKL : BLK);
-    for (let x = -2; x <= 9; x++) put(hx + x, hy + 3, BLKD);
-    put(hx - 5, hy + 1, BLKL); put(hx + 12, hy + 1, BLK);
-    const at = side ? (x) => hx - x + 1 : back ? (x) => hx + 7 - x : (x) => hx + x;
-    for (const [x, y, c] of [[7, -3], [8, -4], [9, -4], [10, -3], [8, -3], [9, -3], [9, -2], [10, -2], [11, -2, 1], [8, -2, 1], [9, -1], [10, -1], [11, -1, 1], [10, 0], [11, 0], [9, 0, 1], [10, 1], [11, 1], [12, 0, 1], [9, 4, 1], [10, 3], [11, 3], [12, 3, 1], [10, 4], [11, 4], [10, 5], [11, 5, 1], [9, 6], [10, 6], [11, 6, 1], [9, 7, 1], [10, 7, 1]]) put(at(x), hy + y, c ? PLUMED : PLUME);
+    for (let y = -3; y <= 0; y++) for (let x = y === -3 ? 1 : 0; x <= (y === -3 ? 6 : 7); x++) put(hx + x, hy + y, y === -3 ? M_BLKL : x === 0 ? M_BLKL : x >= 6 ? M_BLKD : M_BLK);
+    for (let x = 0; x <= 7; x++) put(hx + x, hy + 1, x % 4 === 3 ? M_LINEL : M_LINE);
+    for (let x = -4; x <= 11; x++) put(hx + x, hy + 2, x < -2 ? M_BLKL : M_BLK);
+    for (let x = -2; x <= 9; x++) put(hx + x, hy + 3, M_BLKD);
+    put(hx - 5, hy + 1, M_BLKL); put(hx + 12, hy + 1, M_BLK);
+    const at = side || back ? (x) => hx + 7 - x : (x) => hx + x;
+    for (const [x, y, c] of [[7, -3], [8, -4], [9, -4], [10, -3], [8, -3], [9, -3], [9, -2], [10, -2], [11, -2, 1], [8, -2, 1], [9, -1], [10, -1], [11, -1, 1], [10, 0], [11, 0], [9, 0, 1], [10, 1], [11, 1], [12, 0, 1], [9, 4, 1], [10, 3], [11, 3], [12, 3, 1], [10, 4], [11, 4], [10, 5], [11, 5, 1], [9, 6], [10, 6], [11, 6, 1], [9, 7, 1], [10, 7, 1]]) put(at(x), hy + y, c ? M_PLUMED : M_PLUME);
   };
   if (window.CHUNK) CHUNK.HATS.mihawkhat = ({ hx, hy, side, back }) => hawk(CHUNK.brush.put, hx, hy, side, back);
 
-  L.mihawk_hat = { id: 'mihawk_hat', slot: 'head', cut: 'mihawkhat', c: BLK, flat: 1 };
-  L.mihawk_coat = { id: 'mihawk_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: BLK, sleeve: 99, arm: BROC, under: '#d89c6c', trim: LINEL, deco: 'mihawk_coat' };
-  L.mihawk_trousers = { id: 'mihawk_trousers', slot: 'legs', pants: LILAC, hem: 1, seam: LILACD, boot: '#17151c', top: .6, sole: '#08070a', deco: 'mihawk_trousers' };
-  L.mihawk_cross = { id: 'mihawk_cross', slot: 'acc', at: 'collar', side: 'o', kind: 'hawkcross', z: 2, deco: 'mihawk_cross', c: HGOLD, d: HGOLDD, pic: ['.a.', 'aaa', '.a.', '.b.'], ink: { a: HGOLD, b: HGOLDD } };
+  L.mihawk_hat = { id: 'mihawk_hat', slot: 'head', cut: 'mihawkhat', c: M_BLK, flat: 1 };
+  L.mihawk_coat = { id: 'mihawk_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: M_BLK, sleeve: 99, arm: M_BROC, under: '#d89c6c', trim: M_LINEL, deco: 'mihawk_coat' };
+  L.mihawk_trousers = { id: 'mihawk_trousers', slot: 'legs', pants: M_LILAC, hem: 1, seam: M_LILACD, boot: '#17151c', top: .6, sole: '#08070a', deco: 'mihawk_trousers' };
+  L.mihawk_cross = { id: 'mihawk_cross', slot: 'acc', at: 'collar', side: 'o', kind: 'hawkcross', z: 2, deco: 'mihawk_cross', c: M_HGOLD, d: M_HGOLDD, pic: ['.a.', 'aaa', '.a.', '.b.'], ink: { a: M_HGOLD, b: M_HGOLDD } };
   if (window.WEARART) WEARART.HAT.mihawkhat = (k) => { const s = k.hw / 8; hawk((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
   // ================= the items =================
