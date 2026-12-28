@@ -1472,6 +1472,43 @@
   };
   // where the point of the spear goes off: in the first one in its way, or at the end of the thrust
   const strikes = (W, x, y, a, M) => { const F = first(W, x, y, a, M.far, M.half); return F.foe ? min(M.far, max(40, F.d + 24)) : F.d; };
+  // ---------- Fukaboshi's golden trident ----------
+  // Maelstrom: the trident spun overhead drags a whirlpool up all round him
+  const FUKA = {
+    maelstrom: {
+      name: 'Maelstrom', m: 3.0, wu: .44, act: .4, rec: .42, stam: 38, stag: 120, knock: 90, cd: 11, wide: 130, tone: [200, 700],
+      tick(p, mv, dt, W) {
+        const M = FUKA.maelstrom; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), R = whirlReach(u); let n = 0; if (u >= 1) mv.done = 1;
+        // the water takes each one as it opens out to them
+        for (const e of W.targets()) { if (mv.hit.has(e) || hypot(e.x - p.x, (e.y - p.y) / .6) > R + (e.r || 8) || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.06); W.shake(7); }
+      },
+      see(W, q, S) {
+        const M = FUKA.maelstrom;
+        loud(W, S.near, () => { W.noise(.8, .46, 900); W.noise(.4, .2, 2600); W.later(.12, () => W.noise(.6, .3, 600)); W.tone(75, .7, 'sawtooth', .14, -28); W.tone(420, .5, 'sine', .1, -250); });
+        return { k: 'maelstrom', ...S, t: 0, dur: M.act + .55 };
+      },
+    },
+    // Sea Fall: the trident points, and the sea comes down on the spot
+    seafall: {
+      name: 'Sea Fall', m: 4.5, wu: .66, act: .2, rec: .52, stam: 46, stag: 180, knock: 260, cd: 15, far: 130, radius: 104, tone: [90, 500],
+      tick(p, mv, dt, W) {
+        const M = FUKA.seafall; if (p.t < mv.wu + .1 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.far, y = p.y + sin(p.face) * M.far; let n = 0;
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .12 : .05); W.shake(13);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.2, .2, 3000); W.later(.1, () => { W.noise(1.0, .56, 1100); W.noise(.5, .3, 3200); W.noise(1.3, .3, 320); W.tone(70, .9, 'sawtooth', .22, -26); }); });
+        const M = FUKA.seafall; return { k: 'seafall', ...S, x: q.x + cos(S.a) * M.far, y: q.y + sin(S.a) * M.far, t: 0, dur: 1.1 };
+      },
+    },
+  };
+  // how far out the whirlpool has opened, u of the way through
+  const whirlReach = (u) => 34 + 96 * (1 - (1 - u) * (1 - u));
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1495,6 +1532,11 @@
   CASTS.blastwheel.bare = true;
   CASTS.pointblank = [[0, {}], [.5, JAB(-6, 0, -9, -4)], [1, JAB(-10, 0, -12, -7)], [1.25, JAB(18, 0, 10, 14)], [1.7, JAB(12, 0, 4, 2)], [2.5, JAB(9, 5, -2, -3)], [3, {}]];
   CASTS.pointblank.bare = true;
+  // raised over his head and spun twice round
+  CASTS.maelstrom = [[0, {}], [.6, JAB(0, -90, 4, -3)], [1, JAB(0, -90, 5, -4)], [1.2, JAB(2, 0, 6, -2)], [1.4, JAB(0, 90, 5, 0)], [1.6, JAB(-2, 180, 5, -2)], [1.8, JAB(0, 270, 6, -3)], [2.05, JAB(10, 360, 7, 8)], [2.5, JAB(9, 370, 6, 7)], [3, {}]];
+  CASTS.maelstrom.bare = true;
+  CASTS.seafall = [[0, {}], [.4, JAB(0, -90, 4, -3)], [1, JAB(-2, -100, 7, -5)], [1.25, JAB(13, 14, 8, 11)], [2.5, JAB(12, 12, 7, 9)], [3, {}]];
+  CASTS.seafall.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1736,5 +1778,78 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG }, casts: CASTS, draw: DRAW });
+  const DEEP = ENERGY.palette(['#061c3a', '#0c4274', '#1478b4', '#34b4dc', '#a0ecf4', '#ffffff']);
+  // three arms of water wound round an inner ring, turning, opening out as they go and thinning away
+  function whirl(g, e, cam) {
+    const M = FUKA.maelstrom, cx = e.x, cy = e.y - 4, u = ramp(e.t, 0, M.act), R = whirlReach(u), after = ramp(e.t, M.act, e.dur), fade = 1 - ramp(e.t, M.act + .15, e.dur), spin = e.t * 11, wide = 1 + .1 * out(after);
+    if (fade <= .03 || !field(cam, cx - 180, cy - 130, cx + 180, cy + 130, e.t)) return;
+    for (let arm = 0; arm < 3; arm++) for (let i = 0; i <= 90; i++) {
+      const d = i / 90, a = arm / 3 * TAU + d * 3.6 - spin, r = (30 + (R - 30) * d) * wide, w = (15 - 10 * d) * fade * min(1, e.t / .08 + .3);
+      if (w > 1.5) blob(cx + cos(a) * r, cy + sin(a) * r * .55, w, w * .8, (1.1 - .55 * d) * (.55 + .45 * fade), .8);
+    }
+    for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = 58 * min(1, R / 60) * wide, w = (6 + 2.5 * sin(a * 3 + spin * 2)) * fade; if (w > 1.5) blob(cx + cos(a) * r, cy + sin(a) * r * .55, w * 1.3, w, .85 * (.55 + .45 * fade), .8); }
+    paint(g, DEEP);
+    // spray thrown off the rim
+    g.fillStyle = '#c8f4fa'; for (let i = 0; i < 22; i++) { const v = (e.t * 2.2 + rnd(9100 + i)) % 1, a = rnd(9200 + i) * TAU - spin * .5, r = (R * .75 + 40 * v) * wide, x = cx + cos(a) * r, y = cy + sin(a) * r * .55 - 26 * sin(v * PI); if (v < fade && e.t > .1) g.fillRect(2 * floor(x / 2), 2 * floor(y / 2), v < .5 ? 4 : 2, v < .5 ? 4 : 2); }
+  }
+  DRAW.maelstromcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, FUKA.maelstrom.wu); if (!casting(q, 'maelstrom') || u < .2) return;
+      // water is drawn in to his feet
+      const x = q.x, y = q.y - 4;
+      if (field(camOf(g), x - 80, y - 60, x + 80, y + 60, e.t)) { for (let arm = 0; arm < 3; arm++) for (let i = 0; i <= 30; i++) { const d = i / 30, a = arm / 3 * TAU + d * 3 - e.t * 14, r = 18 + 44 * d * (1.3 - .5 * u), w = (2 + 5 * (1 - d)) * u; if (w > 1.5) blob(x + cos(a) * r, y + sin(a) * r * .55, w, w * .8, .5 + .5 * (1 - d), .7); } paint(g, DEEP); }
+    },
+  };
+  DRAW.maelstrom = {
+    ground(g, e) { whirl(g, e, camOf(g)); },
+    over(g, e) {
+      // the near half of the water passes in front of anyone standing in it, never over him
+      around(g, e.q, e.cam, () => { g.beginPath(); g.rect(e.cam[0] - 40, e.y - 2, 1400, 900); g.clip(); whirl(g, e, e.cam); });
+    },
+  };
+
+  DRAW.seafallcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, wu = FUKA.seafall.wu, u = ramp(e.t, 0, wu); if (!casting(q, 'seafall') || u < .2) return;
+      // a thread of water climbs from the prongs into the sky, and the ground ahead darkens with it
+      const C = club(q, CASTS.seafall), x = C.hx + C.dx * 34, y = C.hy + C.dy * 34, up = out(ramp(u, .55, .95)), M = FUKA.seafall, tx = q.x + cos(q.face) * M.far, ty = q.y + sin(q.face) * M.far;
+      if (field(camOf(g), min(x, tx) - 90, y - 240, max(x, tx) + 90, max(y, ty) + 60, e.t)) {
+        for (let i = 0; i <= 40; i++) { const a = e.t * 20 + i * .32, r = 3 + 15 * i / 40; blob(x + cos(a) * r, y + sin(a) * r * .7, 1.5 + 3.5 * (1 - i / 40) * u, 1.5 + 3.5 * (1 - i / 40) * u, .55 + .4 * (1 - i / 40), .6); }
+        for (let h = 0; h <= 220 * up; h += 4) blob(x + 5 * sin(h * .09 - e.t * 26), y - h, 4.5, 6, .7, .8);
+        for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU; blob(tx + cos(a) * 62 * u, ty + sin(a) * 28 * u, 4 * u, 3 * u, .55 * u, .7); }
+        paint(g, DEEP);
+      }
+    },
+  };
+  // the sea comes down: a column from above into a pool, a ring running out, and arcs of spray thrown off it
+  function falling(g, e, cam) {
+      const { x, y } = e, fall = ramp(e.t, 0, .1), grow = out(ramp(e.t, .08, .18)), die = ramp(e.t, .46, .95), life = 1 - ramp(e.t, .7, 1.1); if (life <= 0) return;
+      const top = y - 240, low = top + (y - top) * fall, head = top + (y - top) * ramp(e.t, .4, .7);
+        if (field(cam, x - 150, top - 10, x + 150, y + 75, e.t)) {
+          // the column drains from the top down once it has landed
+          for (let h = max(top, head); h <= low; h += 3) blob(x + 7 * sin(h * .05 - e.t * 30), h, (22 + 7 * sin(h * .11 - e.t * 40)) * (1 - .6 * die), 8, .8, .9);
+          if (fall >= 1) {
+            blob(x, y, 66 * grow * (1 - die * .5), 26 * grow * (1 - die * .5), 1.15 * (1 - die * .5), 1);
+            const R = 40 + 72 * out(ramp(e.t, .1, .5)); for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = 7.5 * life; if (r > 1.6) blob(x + cos(a) * R, y + sin(a) * R * .43, r, r * .7, .85 * life, .8); }
+            const fly = out(ramp(e.t, .1, .42)), tail = ramp(e.t, .35, .75);
+            for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; for (let v = tail; v <= fly; v += .05) { const r = (7 * (1 - v) + 2) * life; if (r > 1.6) blob(x + cos(a) * (28 + 80 * v), y + sin(a) * (13 + 34 * v) - 46 * sin(v * PI), r, r, .95 * life, .8); } }
+          }
+          paint(g, DEEP);
+        }
+        g.fillStyle = '#e8fcff'; if (fall >= 1) for (let i = 0; i < 30; i++) { const v = ramp(e.t, .1, .6 + .3 * rnd(9400 + i)), a = rnd(9500 + i) * TAU, r = 30 + 110 * v, px = x + cos(a) * r, py = y + sin(a) * r * .45 - (30 + 50 * rnd(9600 + i)) * sin(v * PI); if (v < 1) g.fillRect(2 * floor(px / 2), 2 * floor(py / 2), v < .5 ? 4 : 2, v < .5 ? 4 : 2); }
+  }
+  // painted whole under him, so the trident lies on top of it, and again over everything only past the prongs
+  DRAW.seafall = {
+    dim: (e) => .26 * (1 - ramp(e.t, .5, 1.0)),
+    ground(g, e) { if (e.t < 1.1) falling(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q, x = e.x - cos(e.a) * FUKA.seafall.far, y = e.y - sin(e.a) * FUKA.seafall.far;
+      around(g, q, e.cam, () => beyond(g, x, y - HIP, e.a, () => falling(g, e, e.cam)));
+      if (!e.calm && e.t >= .1 && e.t < .19) { g.fillStyle = `rgba(190,240,255,${.22 * (1 - (e.t - .1) / .09)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA }, casts: CASTS, draw: DRAW });
 })();
