@@ -1657,6 +1657,27 @@
       },
     },
   };
+  // Thorn Cage: three lashes at once, spreading wide and snapping shut on one spot
+  WHIP.cage = {
+    name: 'Thorn Cage', m: 2.9, wu: .44, act: .24, rec: .46, stam: 36, stag: 130, knock: 260, cd: 12, far: 188, wide: 62, burst: 34, open: .16, tone: [400, 1400],
+    tick(p, mv, dt, W) {
+      const M = WHIP.cage; if (p.t < mv.wu + M.open * .8 || mv.loosed) return; mv.loosed = 1;
+      const L = reach(W, p.x, p.y, p.face, M.far), c = cos(p.face), s = sin(p.face); let n = 0;
+      // everyone between the two outer lashes, and whoever stands where they close
+      for (const e of W.targets()) {
+        const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, side = abs(dy * c - dx * s), r = e.r || 8;
+        const inside = along > 0 && along < L && side < M.wide * sin(PI * along / max(1, L)) + 8 + r;
+        if ((!inside && !close(e, p.x + c * L, p.y + s * L, M.burst)) || !W.clear(p.x, p.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv, type: 'skill' }, p.face); n++;
+      }
+      if (n) { W.freeze(.1); W.shake(9); }
+    },
+    see(W, q, S) {
+      const d = reach(W, q.x, q.y, S.a, WHIP.cage.far);
+      loud(W, S.near, () => { W.noise(.18, .34, 3400); W.tone(280, .2, 'sawtooth', .09, 700); W.later(WHIP.cage.open, () => { for (let k = 0; k < 3; k++) W.later(k * .02, () => W.noise(.06, .5, 5200 + k * 600)); W.tone(1500, .12, 'square', .14, -1100); W.tone(70, .3, 'sawtooth', .16, -30); }); });
+      return { k: 'cage', ...S, d, t: 0, dur: .76 };
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1696,6 +1717,8 @@
   CASTS.cleanup.bare = true;
   CASTS.whirl = [[0, {}], [.7, JAB(-3, -160, -5, -5)], [1, JAB(-4, -190, -6, -6)], [1.2, JAB(10, -90, 6, 3)], [1.45, JAB(14, 0, 8, 8)], [1.7, JAB(10, 90, 7, 6)], [2, JAB(6, 180, 3, 2)], [2.5, JAB(8, 150, 4, 3)], [3, {}]];
   CASTS.whirl.bare = true;
+  CASTS.cage = [[0, {}], [.6, JAB(-6, -150, -5, -5)], [1, JAB(-8, -172, -6, -8)], [1.3, JAB(14, -25, 8, 10)], [1.6, JAB(16, 5, 9, 12)], [2.5, JAB(10, 40, 6, 7)], [3, {}]];
+  CASTS.cage.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2226,7 +2249,7 @@
       const path = (t) => { const a = e.a - 2.4 + t * TURNS + gone * 1.6, r = 5 + (M.inner + M.grow + 3) * t ** .85 + 14 * gone; return [cx + cos(a) * r, cy + sin(a) * r * .72]; };
       around(g, e.q, e.cam, () => {
         if (!field(e.cam, cx - 150, cy - 130, cx + 150, cy + 130, e.t)) return;
-        lash(path, gone * .75, max(.02, go), 6.5 * (1 - .55 * gone), 3.8 * (1 - .55 * gone));
+        lash(path, 0, max(.02, go * (1 - gone)), 6.5 * (1 - .55 * gone), 3.8 * (1 - .55 * gone));
         // the crack at the tip as the coil is fully open
         const t = e.t - M.open + .03, r = t < 0 ? 0 : 15 * ramp(t, 0, .05) * (1 - ramp(t, .1, .3));
         if (r > 2) { const [x, y] = path(1); blob(x, y, r, r * .9, 1.25, 1); for (let j = 0; j < 8; j++) streak(x, y, j / 8 * TAU, 0, r * 2.6, r * .4, 1); }
@@ -2235,5 +2258,33 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP }, casts: CASTS, draw: DRAW });
+  DRAW.cagecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, WHIP.cage.wu); if (!casting(q, 'cage') || u < .2) return;
+      // three ends of the lash writhing behind, drawn back
+      const x = q.x - cos(q.face) * 16, y = q.y - HIP - sin(q.face) * 16, back = q.face + PI;
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 56, y - 56, x + 56, y + 56, e.t)) return;
+        for (const s of [-1, 0, 1]) lash((t) => { const d = 30 * t * u, a = back + s * .6, o = sin(t * 7 + e.t * 18 + s * 2) * 5 * t; return [x + cos(a) * d - sin(a) * o, y + sin(a) * d + cos(a) * o]; }, 0, 1, 3, 1.4);
+        paint(g, LASH);
+      });
+    },
+  };
+  DRAW.cage = {
+    over(g, e) {
+      const M = WHIP.cage, go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .46, .74); if (gone >= .98) return;
+      const c = cos(e.a), sn = sin(e.a), y0 = e.y - HIP, L = max(40, e.d), thin = 1 - .55 * gone;
+      const at = (s) => (t) => { const along = 18 + (L - 18) * t, side = (s * M.wide * (L / M.far) * (1 + .12 * gone) + sin(t * 9 + s * 2 - e.t * 22) * 7 * (1 - ramp(e.t, .12, .3))) * sin(t * PI); return [e.x + c * along - sn * side, y0 + sn * along + c * side]; };
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 260, y0 - 240, e.x + 260, y0 + 240, e.t)) return;
+        for (const s of [-1, 0, 1]) lash(at(s), 0, max(.02, go * (1 - gone)), 5.8 * thin, 3.6 * thin);
+        const [mx, my] = at(0)(0), flash = 12 * (1 - ramp(e.t, .05, .26)); if (flash > 2) blob(mx, my, flash, flash * .85, 1.2, .8);
+        const t = e.t - M.open + .03, r = t < 0 ? 0 : 24 * ramp(t, 0, .05) * (1 - ramp(t, .14, .4));
+        if (r > 2) { const [x, y] = at(0)(1), far = 1 + ramp(t, .02, .26); blob(x, y, r, r * .9, 1.25, 1); for (let j = 0; j < 9; j++) streak(x, y, e.a + j / 9 * TAU, 0, r * (2 + (j % 2) * .5) * far, r * .3, 1); }
+        paint(g, LASH);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP }, casts: CASTS, draw: DRAW });
 })();
