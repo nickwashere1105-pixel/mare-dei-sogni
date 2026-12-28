@@ -314,6 +314,39 @@
   L.kaido_trousers = { id: 'kaido_trousers', slot: 'legs', pants: DRAB, hem: 1, boot: '#121014', top: .72, sole: '#050406', deco: 'kaido_trousers' };
   L.kaido_bands = { id: 'kaido_bands', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'spikes', c: '#1c1a22', d: '#5a5c6c', tip: '#d8d478', pic: ['b.b.b', 'aaaaa', 'b.b.b'], ink: { a: '#1c1a22', b: '#d8d478' } };
 
+  // ================= Monkey D. Dragon, the Revolutionary =================
+  const DGRN = '#24523a', DGRND = '#153624', DGRNL = '#347050', DLINE = '#0e2417', SUIT = '#20283c', SUITD = '#121828', SUITL = '#33405c', ORANGE = '#e0682c', ORANGED = '#a84418', CUFFW = '#d8dce8';
+  const CLOAK = [DGRN, DGRND, DGRNL, DLINE, DGRN, DGRND];
+  // the high collar, turned up on both sides of the head
+  const highCollar = (k) => { const y = k.ty; if (k.side) { for (let j = -3; j <= 0; j++) { k.put(k.cx - 4, y + j, j === -3 ? DGRNL : DGRN); if (j > -3) k.put(k.cx - 3, y + j, DGRND); } return; }
+    if (k.back) { k.box(k.cx - 5, y - 2, 10, 3, DGRN); for (let x = k.cx - 5; x < k.cx + 5; x++) k.put(x, y - 2, DGRNL); k.box(k.cx - 3, y + 1, 6, 1, DGRND); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(5), y - 4, DGRNL); for (let j = -3; j <= -1; j++) { k.put(x(4), y + j, DGRNL); k.put(x(5), y + j, DGRN); } for (let d = 3; d <= 6; d++) { k.put(x(d), y, DGRN); k.put(x(d), y + 1, d > 4 ? DGRN : DGRND); } k.put(x(3), y - 1, DGRND); } };
+  D.dragon_cloak = {
+    rear(k) { if (!k.back) long(k, CLOAK); },
+    body(k) { if (k.back) { long(k, CLOAK); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: SUIT, d: SUITD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over: highCollar,
+  };
+  // the dark suit jacket, buttoned to the breast, long over the hips
+  D.dragon_jacket = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 2 ? SUITD : SUIT); } }
+    if (k.back) return;
+    if (k.side) { k.put(k.cx + 1, k.ty, SUITL); k.put(k.cx + 1, k.ty + 1, SUITL); for (let r = 3; r < k.torN; r += 2) k.put(k.cx + 1, k.ty + r, SUITL); return; }
+    k.put(k.cx - 3, k.ty, SUITL); k.put(k.cx - 2, k.ty + 1, SUITL); k.put(k.cx + 2, k.ty, SUITL); k.put(k.cx + 1, k.ty + 1, SUITL);
+    for (let r = 2; r < k.torN; r++) { k.put(k.cx, k.ty + r, SUITD); if (r % 2) k.put(k.cx - 1, k.ty + r, '#6a7490'); } } };
+  // the orange scarf, wrapped round the neck and tucked in at the breast
+  D.dragon_scarf = { body(k) { if (k.back && k.B.cut === 'cape') return; const y = k.ty;
+    if (k.side) { k.box(k.cx - 2, y - 1, 5, 2, ORANGE); k.put(k.cx - 2, y - 1, ORANGED); k.put(k.cx + 1, y + 1, ORANGED); return; }
+    k.box(k.cx - 3, y - 1, 6, 1, ORANGE); if (k.back) return;
+    for (let x = -3; x < 3; x++) k.put(k.cx + x, y, x === -3 || x === 2 ? ORANGED : ORANGE);
+    for (let x = -2; x < 2; x++) k.put(k.cx + x, y + 1, x === -2 || x === 1 ? ORANGED : ORANGE);
+    k.put(k.cx - 1, y + 2, ORANGE); k.put(k.cx, y + 2, ORANGED); } };
+
+  L.dragon_cloak = { id: 'dragon_cloak', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: DGRN, sleeve: 0, under: '#d89c6c', trim: DGRNL, deco: 'dragon_cloak' };
+  L.dragon_jacket = { id: 'dragon_jacket', slot: 'body', cut: 'vest', c: SUIT, sleeve: 99, arm: SUIT, cuff: CUFFW, deco: 'dragon_jacket' };
+  L.dragon_trousers = { id: 'dragon_trousers', slot: 'legs', pants: SUIT, hem: 1, seam: SUITD, boot: '#14121a', top: .88, sole: '#050406' };
+  L.dragon_scarf = { id: 'dragon_scarf', slot: 'acc', at: 'collar', side: 'o', kind: 'dscarf', z: 2, deco: 'dragon_scarf', c: ORANGE, d: ORANGED, pic: ['aaaaa', '.aba.', '..a..'], ink: { a: ORANGE, b: ORANGED } };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -425,5 +458,18 @@
   Object.assign(PX.ICONS, {
     kaido_trousers: ['.bbbbbbb.', '.bbbbbbb.', '.cbcccbc.', 'dabaaabad', 'd.aa.aa.d', '.daa.aad.', '..aa.aa..', '..aa.aa..', '.........'],
     kaido_bands: ['.........', '.b.b.b...', '.aaaaa...', '.b.b.b...', '...b.b.b.', '...aaaaa.', '...b.b.b.', '.........', '.........'],
+  });
+
+  const dragon = [
+    { id: 'dragon_cloak', name: 'Dragon’s Green Cloak', cat: 'accessory', def: 14, weight: 4, poise: 5, desc: 'A long deep green cloak with a high collar. The wind is never far behind it.', sprite: { clothes: 'coat', clothHex: '#24523a', trimHex: '#347050' }, icon: ['coat', { c: '#24523a', d: '#153624', w: '#0e2417', g: '#347050' }] },
+    { id: 'dragon_jacket', name: 'Dragon’s Dark Jacket', cat: 'armor', part: 'body', def: 8, weight: 2, poise: 2, desc: 'A plain dark suit jacket, buttoned up, worn by the most wanted man alive.', sprite: { clothes: 'jacket', clothHex: '#20283c' }, icon: ['dragon_jacket', { a: '#20283c', b: '#33405c', c: '#8a94b0' }] },
+    { id: 'dragon_trousers', name: 'Dragon’s Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 1, desc: 'Dark straight trousers over black shoes.', sprite: { pantsHex: '#20283c' }, icon: ['dragon_trousers', { a: '#20283c', b: '#121828', c: '#14121a' }] },
+    { id: 'dragon_scarf', name: 'Dragon’s Orange Scarf', cat: 'accessory', weight: .2, desc: 'A bright orange scarf, tucked into the jacket.', icon: ['dragon_scarf', { a: '#e0682c', b: '#a84418' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(dragon.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Dragon', ...d })));
+  Object.assign(PX.ICONS, {
+    dragon_jacket: ['..b...b..', '.aab.baa.', 'aaab.baaa', 'aaaabaaaa', 'aa.acaa.a', 'aa.aaaa.a', 'aa.acaa.a', '...aaaa..', '.........'],
+    dragon_trousers: ['.aaaaaaa.', '.abbbbba.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.aa...aa.', '.cc...cc.', '.........'],
+    dragon_scarf: ['.........', 'aaaaaaaaa', 'baaaaaaab', '.baaaaab.', '..baaab..', '...aab...', '....a....', '.........', '.........'],
   });
 })();
