@@ -10,7 +10,7 @@
   const sword = (id, name, kind, dmg, weight, scale, rarity, desc, f, y) => ({ id, name, cat: 'weapon', base: kind, kind, cls: 'Sword', dmg, speed: 'Fast', stam: 19, weight, scale, rarity, desc, upgrade: 0, skill: { name: f }, skill2: y });
 
   // ================= Ace, the sword of Gol D. Roger =================
-  ITEMS.add([sword('ace', 'Ace', 'cutlass', 158, 4.8, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'One of the 12 Supreme Grade swords. The King of the Pirates swung it, and the air around it still remembers.', 'Kamusari', 'Conqueror\'s Clash')]);
+  ITEMS.add([sword('ace', 'Ace', 'cutlass', 158, 4.8, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'One of the 12 Supreme Grade swords. The King of the Pirates swung it, and the air around it still remembers.', 'King\'s Verdict', 'Sovereign\'s Ruin')]);
 
   // Haki: black lightning with a red edge
   const H = { ink: '#0c0206', deep: '#5a0416', red: '#e8142e', hot: '#ff6a5a', white: '#fff4ee' };
@@ -26,127 +26,159 @@
     for (let i = 0; i < n; i++) { const k = (rnd(seed + i) + t * (.7 + rnd(seed + i + 2) * .6)) % 1, px = x + (rnd(seed + i + 4) - .5) * wide, py = y + (rnd(seed + i + 5) - .5) * wide * .35 - k * 60 * u, z = (2 + 4 * rnd(seed + i + 6)) * (1 - k); if (z > 1) poly(g, [[px - z, py], [px, py - z * 1.4], [px + z, py - z * .2], [px + z * .2, py + z]], i % 2 ? '#8a7458' : '#c8b088', H.ink); }
   }
 
+  // a crescent thrown on a slant: the diagonal of the cut stays in it
+  function slant(g, x, y, a, r, thick, col, rim, tilt) {
+    const n = 18, A = [], B = [], c = cos(a), s = sin(a), ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, y + px * st + py * ct]; };
+    for (let i = 0; i <= n; i++) { const b = (i / n * 2 - 1) * 1.45, u = cos(b) * r * .6, v = sin(b) * r, k = cos(b / 1.45 * PI / 2); A.push(turn(u, v)); B.push(turn(u - thick * k, v)); }
+    poly(g, [...A, ...B.reverse()], col, rim);
+  }
+  // a jagged mass of black with a red edge
+  function burst(g, x, y, rx, ry, seed, col, rim) { if (rx < 4) return; poly(g, Array.from({ length: 26 }, (_, i) => { const a = i * TAU / 26, k = i % 2 ? .62 + .18 * rnd(seed + i) : .9 + .35 * rnd(seed + i + 40); return [x + cos(a) * rx * k, y + sin(a) * ry * k]; }), col, rim); }
+  const tint = (g, e, col, a) => { if (a <= .01 || !e.cam) return; const was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = col; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900); g.globalAlpha = was; };
+
   const ACE = {
-    // Kamusari, Divine Departure: the sword drawn far back, one swing, and a wall of Haki leaves it
-    ace1: { name: 'Kamusari', tone: [50, 260], m: 3.4, wu: .6, act: .1, rec: .58, stam: 42, stag: 95, knock: 210, cd: 12, range: 310, speed: 600, half: 46, ahead: 150 },
-    // the clash that split the sky: a lunge, and the whole of the Haki let go on one spot
-    ace2: { name: 'Conqueror\'s Clash', tone: [40, 420], m: 4.4, wu: .82, act: .12, rec: .8, stam: 52, stag: 150, knock: 240, cd: 20, dash: 70, radius: 98, reach: 42, ahead: 80 },
+    // the blade drawn slowly back, one step, one diagonal cut: a red-black crescent goes through whoever stands there
+    ace1: { name: 'King\'s Verdict', tone: [40, 90], m: 3.6, wu: .86, act: .14, rec: .66, stam: 44, stag: 110, knock: 230, cd: 12, step: 62, range: 190, speed: 640, half: 52, ahead: 140 },
+    // held upright in silence, then brought down: the blade touches nobody, the will does. hush = no sound while it is raised
+    ace2: { name: 'Sovereign\'s Ruin', tone: [30, 0], hush: true, m: 4.6, wu: 1.05, act: .14, rec: .85, stam: 54, stag: 160, knock: 90, fling: 430, cd: 22, radius: 100, seek: 240, short: 130, press: .2, ahead: 130 },
   };
+  // where the weight comes down: on the nearest enemy in front, or on the floor ahead. Every screen works it out alike
+  function mark(W, x, y, a) {
+    const M = ACE.ace2; let best = null, near = M.seek;
+    for (const n of W.enemies()) { if (n.alive === false) continue; const d = hypot(n.x - x, n.y - y), off = abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))); if (d < near && off < .7 && W.clear(x, y, n.x, n.y)) { near = d; best = n; } }
+    if (best) return [best.x, best.y];
+    const d = split(W, x, y, a, M.short); return [x + cos(a) * d, y + sin(a) * d];
+  }
 
   // ---------- what harms, on the owner's machine ----------
-  ACE.ace1.tick = (p, mv) => { if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1; SWORDS.fly(p, mv); };
+  ACE.ace1.tick = (p, mv, dt, W) => {
+    const M = ACE.ace1;
+    // the step: sudden, just as the blade comes through
+    if (!mv.go && p.t >= mv.wu - .1) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.step), t: 0 };
+    const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / .14); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1; SWORDS.fly(p, mv);
+  };
   ACE.ace2.tick = (p, mv, dt, W) => {
     const M = ACE.ace2;
-    if (!mv.go && p.t >= .16) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
-    const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / (mv.wu - .16)); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
-    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
-    const d = split(W, p.x, p.y, p.face, M.reach), x = p.x + cos(p.face) * d, y = p.y + sin(p.face) * d; let n = 0;
-    for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8) && W.clear(p.x, p.y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; }
-    if (n) { W.freeze(.18); W.shake(14); }
+    // nothing drifts while it is raised: what is in the air hangs where it is
+    if (p.t < mv.wu) { for (const o of W.particles || []) { o.vx = 0; o.vy = -120 * dt; o.t = max(0, o.t - dt); } return; }
+    if (mv.loosed) return; mv.loosed = 1;
+    const [x, y] = mark(W, p.x, p.y, p.face);
+    SWORDS.after(M.press, (W2) => {
+      let n = 0;
+      // the small ones are thrown off their feet, the great ones only rocked
+      for (const e of W2.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8)) { W2.damage(e, { ...mv, type: 'skill', knock: !e.def || e.def.weak ? M.fling : M.knock }, atan2(e.y - y, e.x - x)); n++; }
+      if (n) { W2.freeze(.2); W2.shake(16); }
+    });
   };
   // ---------- what everybody hears, and what is put on the screen ----------
   ACE.ace1.see = (W, q, S) => {
-    const M = ACE.ace1, a = S.a, x = q.x + cos(a) * 16, y = q.y + sin(a) * 12, d = split(W, x, y, a, M.range), far = d / M.speed;
-    if (S.near) { W.tone(46, 1, 'sawtooth', .22, -24); W.noise(.8, .3, 380); W.noise(.35, .28, 3200); W.tone(900, .4, 'sawtooth', .08, -760); W.shake(14); W.later(far * .6, () => W.shake(9)); W.later(far + .05, () => { W.noise(.55, .28, 900); W.tone(60, .6, 'square', .15, -30); W.shake(11); }); }
-    return { ...S, k: 'ace1', x, y, d, far, dur: far + .85 };
+    const M = ACE.ace1, a = S.a, x = q.x + cos(a) * 30, y = q.y + sin(a) * 20, d = split(W, x, y, a, M.range), far = d / M.speed;
+    if (S.near) { W.tone(46, 1, 'sawtooth', .22, -24); W.noise(.7, .3, 380); W.noise(.3, .3, 3600); W.tone(1000, .35, 'sawtooth', .09, -860); W.shake(15); W.later(.5, () => W.noise(.9, .07, 5200)); }
+    return { ...S, k: 'ace1', x, y, d, far, dur: far + 1.15 };
   };
   ACE.ace2.see = (W, q, S) => {
-    const d = split(W, q.x, q.y, S.a, ACE.ace2.reach);
-    if (S.near) { W.tone(34, 1.3, 'sawtooth', .24, -14); W.noise(1.1, .3, 240); W.noise(.25, .3, 4800); W.tone(1400, .25, 'square', .08, -1200); W.shake(16); W.later(.24, () => { W.noise(.7, .28, 1600); W.tone(52, .8, 'square', .16, -26); W.shake(13); }); W.later(.55, () => { W.noise(.6, .16, 600); W.shake(6); }); }
-    return { ...S, k: 'ace2', x: q.x + cos(S.a) * d, y: q.y + sin(S.a) * d, dur: 1.45 };
+    const [x, y] = mark(W, q.x, q.y, S.a);
+    if (S.near) { W.tone(26, .25, 'sine', .2, -8); W.later(ACE.ace2.press, () => { W.tone(34, 1.4, 'sawtooth', .26, -14); W.noise(1.2, .32, 220); W.noise(.3, .3, 3800); W.tone(90, .9, 'square', .16, -55); W.shake(18); }); W.later(.5, () => { W.noise(.8, .2, 700); W.shake(9); }); }
+    return { ...S, k: 'ace2', x, y, dur: 1.55 };
   };
 
   SWORDS.add({
     moves: ACE, by: { ace: ['ace1', 'ace2'] },
     casts: {
-      ace1: [[0, {}], [.45, { r: [-6, 3], ang: 194, l: [-2, 5], lean: -4, crouch: 4, wide: 8 }], [1, { r: [-8, -2], ang: 226, l: [3, 3], lean: -7, crouch: 6, wide: 10 }], [1.25, { r: [12, 2], ang: -8, l: [-7, 5], lean: 11, crouch: 5, wide: 11 }], [2.2, { r: [10, -4], ang: -72, l: [-6, 5], lean: 6, crouch: 3, wide: 9 }], [3, {}]],
-      ace2: [[0, {}], [.3, { r: [-5, 4], ang: 186, l: [0, 6], lean: 7, crouch: 5, wide: 9 }], [.72, { r: [0, -10], ang: -125, l: [2, -9], lean: -4, wide: 7, hop: 10 }], [1, { r: [-4, -11], ang: -165, l: [-2, -10], lean: -8, wide: 7, hop: 12 }], [1.18, { r: [12, 4], ang: 14, l: [9, 4], lean: 12, crouch: 6, wide: 12 }], [2.35, { r: [12, 4], ang: 18, l: [9, 4], lean: 11, crouch: 6, wide: 12 }], [3, {}]],
+      ace1: [[0, {}], [.3, { r: [-2, 6], ang: 165, l: [-2, 7], lean: -1, crouch: 3, wide: 6 }], [.75, { r: [-6, 1], ang: 205, l: [1, 4], lean: -5, crouch: 5, wide: 8 }], [1, { r: [-8, -5], ang: 232, l: [3, 3], lean: -7, crouch: 6, wide: 9 }], [1.2, { r: [12, 6], ang: 34, l: [-8, 4], lean: 12, crouch: 6, wide: 13 }], [2.3, { r: [11, 8], ang: 46, l: [-7, 4], lean: 9, crouch: 5, wide: 12 }], [3, {}]],
+      ace2: [[0, {}], [.4, { r: [4, -6], ang: -90, l: [2, -5], crouch: 2, wide: 6 }], [.65, { r: [2, -11], ang: -90, l: [0, -10], lean: -1, wide: 6 }], [1, { r: [2, -11], ang: -90, l: [0, -10], lean: -1, wide: 6 }], [1.15, { r: [12, 7], ang: 46, l: [9, 6], lean: 11, crouch: 8, wide: 12 }], [2.45, { r: [11, 9], ang: 56, l: [8, 8], lean: 10, crouch: 8, wide: 12 }], [3, {}]],
     },
     // ---------- the pictures ----------
     draw: {
       ace1charge: {
-        dim: (e) => .66 * ramp(e.t, 0, ACE.ace1.wu * .7),
-        ground(g, e) { const u = ramp(e.t, 0, ACE.ace1.wu), q = e.q; for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + rnd(i) * .5, R = (20 + 46 * rnd(i + 4)) * u; bolt(g, q.x, q.y, q.x + cos(a) * R, q.y + sin(a) * R * .45, i + 900, 2, .3); } },
+        dim: (e) => .5 * ramp(e.t, 0, ACE.ace1.wu * .8),
         over(g, e, now) {
-          const q = e.q, u = ramp(e.t, 0, ACE.ace1.wu), c = cos(q.face), s = sin(q.face), x = q.x - c * 12, y = q.y - HIP - 6 - s * 8, f = floor(now / 50);
-          inward(g, x, y, e.t, u, 910, 26, H.red); rising(g, q.x, q.y, e.t, u, 920, 18, 110);
-          ring(g, q.x, q.y, 70 - 44 * u, 3, H.red, e.t * 5); ring(g, q.x, q.y, 110 - 76 * u, 2, H.deep, -e.t * 4);
-          // the will leaking off the steel and off the man
-          for (let i = 0; i < 7; i++) { const b = rnd(i + f * 3) * TAU, R = 16 + 60 * u * rnd(i + f * 3 + 1); bolt(g, x, y, x + cos(b) * R, y + sin(b) * R * .8, i * 11 + f, i < 2 ? 4 : 2, .35); }
-          const bx = x - c * 22, by = y - 16 - s * 10; bolt(g, x, y, bx, by, f + 40, 6, .25);
-          if (u > .6) star(g, x, y, 6 + 28 * ramp(u, .6, 1) * (f % 2 ? 1 : .75), H.white, e.t * 6, H.red);
+          const q = e.q, u = ramp(e.t, 0, ACE.ace1.wu), c = cos(q.face), s = sin(q.face), hx = q.x - c * 6, hy = q.y - HIP - s * 4, f = floor(now / 60);
+          // black lightning crawling out along the steel, a little further each moment
+          const len = 34 * ramp(u, .1, .8), tx = hx - c * len * .85, ty = hy - s * len * .5 - len * .55;
+          if (len > 6) { bolt(g, hx, hy, tx, ty, f, 2 + 3 * u, .4); bolt(g, hx, hy - 3, tx + 4, ty + 4, f + 31, 2, .55); }
+          for (let i = 0; i < 2 + floor(7 * u); i++) { const k = (rnd(i + 5) + e.t * .9) % 1, px = hx + (tx - hx) * k, py = hy + (ty - hy) * k, b = rnd(i + f * 3) * TAU, R = 8 + 26 * u * rnd(i + f * 3 + 1); bolt(g, px, py, px + cos(b) * R, py + sin(b) * R * .8, i * 11 + f, i < 2 ? 3 : 2, .5); }
+          rising(g, q.x, q.y, e.t, u, 920, 10, 80);
+          if (u > .82) star(g, tx, ty, 6 + 18 * ramp(u, .82, 1), H.white, .5, H.red);
         },
       },
       ace1: {
-        dim(e) { return .7 * (1 - ramp(e.t, e.far + .25, e.far + .65)); },
-        flash(e) { return .55 * (1 - ramp(e.t, 0, .1)); },
-        // the ground torn open behind it
+        dim(e) { return .6 * (1 - ramp(e.t, e.far + .5, e.far + 1)); },
+        flash(e) { return .45 * (1 - ramp(e.t, 0, .08)); },
         ground(g, e) {
-          const c = cos(e.a), s = sin(e.a), gone = min(e.d, ACE.ace1.speed * e.t), fade = 1 - ramp(e.t, e.far + .4, e.dur); if (gone < 8) return;
-          blade(g, e.x - c * 8, e.y - s * 8, e.x + c * gone, e.y + s * gone, 24 * fade, H.ink, H.red, null);
-          for (let i = 1; i * 26 < gone; i++) { const px = e.x + c * i * 26, py = e.y + s * i * 26, side = i % 2 ? 1 : -1, len = (20 + 34 * rnd(i + 930)) * fade; bolt(g, px, py, px + c * len * .5 - s * side * len, py + s * len * .5 + c * side * len * .5, i + 940, 2, .35); }
+          const c = cos(e.a), s = sin(e.a), gone = min(e.d, ACE.ace1.speed * e.t), fade = 1 - ramp(e.t, e.far + .55, e.dur); if (gone < 8) return;
+          blade(g, e.x - c * 40, e.y - s * 40, e.x + c * (gone + 24), e.y + s * (gone + 24), 22 * fade, H.ink, H.red, null);
+          if (e.t < .3) { ring(g, e.x - c * 34, e.y, 14 + 90 * out(ramp(e.t, 0, .3)), 8 * (1 - ramp(e.t, .06, .3)), H.white, e.t * 5); }
         },
         over(g, e, now) {
-          const M = ACE.ace1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, f = floor(now / 45), die = ramp(e.t, e.far, e.far + .2);
-          if (e.t < .26) { ring(g, e.x - c * 14, e.y, 20 + 150 * out(ramp(e.t, 0, .26)), 9 * (1 - ramp(e.t, .06, .26)), H.white, e.t * 6); ring(g, e.x - c * 14, e.y, 8 + 100 * out(ramp(e.t, 0, .26)), 5 * (1 - ramp(e.t, .06, .26)), H.red, -e.t * 5); }
-          if (die < 1) {
-            const R = (40 + 42 * ramp(e.t, 0, .16)) * (1 + die * .45), tail = min(gone, 210) * (1 - die);
-            // the body of it: red air dragged behind, then the lightning woven through
-            for (let i = 0; i < 14; i++) { const off = (rnd(i + 950) - .5) * R * 1.7, len = tail * (.4 + .6 * rnd(i + f + 951)), px = x - s * off - c * off * off / R * .4, py = hy + c * off - s * off * off / R * .4; blade(g, px - c * len, py - s * len, px, py, (5 + 13 * rnd(i + 952)) * (1 - die), i % 3 ? H.deep : H.red, i % 3 ? H.ink : null, i % 4 ? null : H.white); }
-            for (let i = 0; i < 9; i++) { const o0 = (rnd(i + f * 2 + 960) - .5) * R * 2.2, o1 = (rnd(i + f * 2 + 961) - .5) * R * 1.2, len = tail * (.35 + .75 * rnd(i + f + 962)); bolt(g, x - s * o1 - c * len, hy + c * o1 - s * len, x - s * o0 - c * abs(o0) * .3, hy + c * o0 - s * abs(o0) * .3, i * 13 + f * 5, (i < 3 ? 7 : 3) * (1 - die), .28); }
-            // the edge itself: tall and very thin. Gone before it is so thin that only a straight line is left of it
-            if (die < .6) {
-            crescent(g, x + c * 6, hy + s * 6, e.a, R * 1.3, 11 * (1 - die), H.red, H.ink, 1.5, .6);
-            crescent(g, x + c * 8, hy + s * 8, e.a, R * 1.24, 4 * (1 - die), H.white, null, 1.45, .6);
-            }
+          const M = ACE.ace1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .24), tilt = (c < 0 ? -1 : 1) * .55, f = floor(now / 45);
+          // the whole view goes dark red for a moment
+          tint(g, e, '#3a0008', .62 * (1 - ramp(e.t, .12, .42)));
+          if (die < .7) {
+            const R = (62 + 58 * out(ramp(e.t, 0, .14))) * (1 + die * .3), thin = 1 - die;
+            // the step itself
+            if (e.t < .16) blade(g, e.x - c * 120, y - s * 120, e.x - c * 6, y - s * 6, 20 * (1 - e.t / .16), H.red, H.ink, H.white);
+            for (let i = 0; i < 9; i++) { const off = (rnd(i + 950) - .5) * R * 1.5, len = min(gone + 40, 150) * (.4 + .6 * rnd(i + f + 951)) * thin, px = x - s * off - c * abs(off) * .5, py = hy + c * off - s * abs(off) * .5; blade(g, px - c * len, py - s * len, px, py, (4 + 9 * rnd(i + 952)) * thin, i % 3 ? H.deep : H.red, i % 3 ? H.ink : null, null); }
+            slant(g, x + c * 8, hy + s * 8, e.a, R * 1.12, 52 * thin, H.ink, H.red, tilt);
+            slant(g, x + c * 10, hy + s * 10, e.a, R * 1.08, 28 * thin, H.red, null, tilt);
+            slant(g, x + c * 12, hy + s * 12, e.a, R, 7 * thin, H.white, null, tilt);
+            for (let i = 0; i < 5; i++) { const b = (rnd(i + f * 5) - .5) * 2.6, px = x + c * cos(b) * R * .6 - s * sin(b) * R, py = hy + s * cos(b) * R * .6 + c * sin(b) * R; bolt(g, px - c * 46, py - s * 46 + (rnd(i + f) - .5) * 30, px, py, i * 9 + f, 3 * thin, .4); }
           }
-          // and the whole road it took goes up in lightning
-          const q = e.t - e.far - .04;
-          if (q >= 0) {
-            for (let i = 0; i < 16; i++) { const born = .14 * rnd(i + 970), life = ramp(q, born, born + .3); if (q < born || life >= 1) continue; const k = .12 + .9 * rnd(i + 971), px = e.x + c * gone * k + (rnd(i + 972) - .5) * 40, py = e.y + s * gone * k + (rnd(i + 973) - .5) * 22, h = (40 + 120 * rnd(i + 974)) * out(ramp(q, born, born + .06)); bolt(g, px, py, px + (rnd(i + 975) - .5) * h * .8, py - h, i * 5 + f, (i % 4 ? 3 : 7) * (1 - life), .3); }
-            ring(g, x, hy + HIP, 16 + 130 * out(ramp(q, 0, .35)), 8 * (1 - ramp(q, .05, .35)), H.white, q * 4);
-            for (let i = 0; i < 3; i++) { const k = gone * (.35 + .32 * i); shards(g, e.x + c * k, y + s * k, q, 11, 980 + i * 17, 210, .48, H.red, H.ink); }
+          // lightning left hanging in the air, still, then it is gone
+          const q = e.t - e.far * .7;
+          if (q >= 0) for (let i = 0; i < 13; i++) {
+            const end = .55 + .42 * rnd(i + 970); if (q > end || (q > end - .14 && floor(now / 40) % 2)) continue;
+            const k = rnd(i + 971) * .25 + i / 13, px = e.x + c * e.d * k - s * (rnd(i + 972) - .5) * 70, py = y + s * e.d * k + c * (rnd(i + 972) - .5) * 50 - 30 * (rnd(i + 973) - .5), b = e.a + (i % 2 ? 1 : -1) * (.5 + rnd(i + 974)), l = 22 + 44 * rnd(i + 975);
+            bolt(g, px - cos(b) * l / 2, py - sin(b) * l / 2, px + cos(b) * l / 2, py + sin(b) * l / 2, i * 23 + 7, i % 4 ? 3 : 5, .45);
           }
+          if (e.t > e.far && e.t < e.far + .35) { const k = e.t - e.far; shards(g, x, hy, k, 14, 980, 230, .35, H.red, H.ink); }
         },
       },
+      // silence: the light drains and everything that was drifting stands still in the air
       ace2charge: {
-        dim: (e) => .76 * ramp(e.t, 0, ACE.ace2.wu * .7),
-        ground(g, e) { const u = ramp(e.t, 0, ACE.ace2.wu), q = e.q; for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd(i + 1) * .4, R = (30 + 70 * rnd(i + 7)) * u; bolt(g, q.x, q.y, q.x + cos(a) * R, q.y + sin(a) * R * .45, i + 1000, i % 3 ? 2 : 4, .3); } },
-        over(g, e, now) {
-          const q = e.q, u = ramp(e.t, 0, ACE.ace2.wu), x = q.x - cos(q.face) * 3, y = q.y - HIP - 18 - 10 * u, f = floor(now / 50);
-          rising(g, q.x, q.y, e.t, u, 1010, 30, 190); inward(g, x, y, e.t, u, 1020, 30, H.red);
-          ring(g, q.x, q.y, 100 - 70 * u, 4 * u + 1, H.red, e.t * 5); ring(g, q.x, q.y, 150 - 108 * u, 2, H.deep, -e.t * 4);
-          // the sky answers: lightning comes down onto the raised blade
-          if (u > .3) for (let i = 0; i < 4; i++) if (rnd(i + f * 7) < u) bolt(g, x + (rnd(i + f * 7 + 1) - .5) * 260, y - 220 - 80 * rnd(i + f), x, y - 14, i * 19 + f * 3, i ? 3 : 7, .26);
-          for (let i = 0; i < 8; i++) { const b = rnd(i + f * 3 + 50) * TAU, R = 14 + 50 * u * rnd(i + f * 3 + 51); bolt(g, x, y - 6, x + cos(b) * R, y - 6 + sin(b) * R * .8, i * 11 + f + 60, i < 2 ? 4 : 2, .35); }
-          if (u > .55) { star(g, x, y - 12, 10 + 38 * ramp(u, .55, 1) * (f % 2 ? 1 : .75), H.white, e.t * 5, H.red); }
+        dim: (e) => .8 * ramp(e.t, 0, ACE.ace2.wu * .45),
+        over(g, e) {
+          const q = e.q, u = ramp(e.t, 0, ACE.ace2.wu), x = q.x + cos(q.face) * 2, y = q.y - HIP - 22;
+          for (let i = 0; i < 46; i++) { if (rnd(i + 1010) > u * 1.6) continue; const px = q.x + (rnd(i + 1011) - .5) * 340, py = q.y + (rnd(i + 1012) - .7) * 190, z = i % 5 ? 2 : 4; poly(g, [[px - z, py], [px, py - z], [px + z, py], [px, py + z]], i % 3 ? '#c8b0a8' : H.red, H.ink); }
+          if (u > .35) { const h = 90 * out(ramp(u, .35, .8)); blade(g, x, y + 10, x, y - h, 6 + 3 * ramp(u, .6, 1), H.ink, H.red, null); }
+          if (u > .75) star(g, x, y - 4, 6 + 16 * ramp(u, .75, 1), H.white, 0, H.red);
         },
       },
+      // the weight of it lands on one spot, then breaks open, then runs out across the floor
       ace2: {
-        dim(e) { return .78 * (1 - ramp(e.t, .95, 1.4)); },
-        flash(e) { return max(.7 * (1 - ramp(e.t, 0, .11)), e.t >= .24 ? .35 * (1 - ramp(e.t, .24, .34)) : 0); },
+        dim(e) { return .82 * (1 - ramp(e.t, 1.05, 1.5)); },
+        flash(e) { const d = e.t - ACE.ace2.press; return d >= 0 ? .16 * (1 - ramp(d, 0, .1)) : 0; },
         ground(g, e) {
-          const k = out(ramp(e.t, 0, .16)), fade = 1 - ramp(e.t, 1, e.dur);
-          for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + rnd(i + 1100) * .35, R = (70 + 90 * rnd(i + 1101)) * k, mx = e.x + cos(a) * R * .55, my = e.y + sin(a) * R * .27; blade(g, e.x, e.y, mx, my, 16 * fade, H.ink, H.red, null); blade(g, mx - cos(a) * 8, my - sin(a) * 4, e.x + cos(a + .12) * R, e.y + sin(a + .12) * R * .5, 9 * fade, H.ink, H.red, null); }
+          const M = ACE.ace2, k = out(ramp(e.t, 0, M.press)), d = e.t - M.press, fade = 1 - ramp(e.t, 1.1, e.dur);
+          // the floor dents before anything is seen to hit it
+          poly(g, Array.from({ length: 20 }, (_, i) => [e.x + cos(i * TAU / 20) * M.radius * k * fade, e.y + sin(i * TAU / 20) * M.radius * .5 * k * fade]), H.ink, H.deep);
+          if (d < 0) return;
+          for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + rnd(i + 1100) * .35, R = (90 + 90 * rnd(i + 1101)) * out(ramp(d, 0, .14)), mx = e.x + cos(a) * R * .55, my = e.y + sin(a) * R * .28; blade(g, e.x, e.y, mx, my, 15 * fade, H.ink, H.red, null); blade(g, mx - cos(a) * 8, my - sin(a) * 4, e.x + cos(a + .14) * R, e.y + sin(a + .14) * R * .5, 9 * fade, H.ink, H.red, null); }
         },
         over(g, e, now) {
-          const t = e.t, x = e.x, y = e.y - HIP, f = floor(now / 45), live = 1 - ramp(t, .7, 1.15);
-          // the sky parts: a white seam straight up, the dark thrown to either side of it
-          const open = out(ramp(t, 0, .16)), seam = 30 * open * (1 - ramp(t, .35, .9));
-          if (seam > 1) { blade(g, x, y + 14, x + 6, y - 460 * open, seam * 2.2, H.red, H.ink, null); blade(g, x, y + 6, x + 5, y - 440 * open, seam, H.white, null, null); }
-          for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1, h = 40 + i * 34, born = .02 * i, life = ramp(t, born + .2, born + .65); if (t >= born && life < 1) bolt(g, x + 4, y - h * open, x + side * (70 + 130 * rnd(i + 1110)) * out(ramp(t, born, born + .14)), y - h - 30 - 60 * rnd(i + 1111), i * 7 + f, (i % 3 ? 4 : 7) * (1 - life), .3); }
-          // two bursts of lightning all round
-          for (const [born, n, far, w] of [[0, 16, 170, 9], [.24, 14, 130, 6]]) {
-            const age = t - born; if (age < 0 || age > .6) continue; const die = ramp(age, .18, .6), R = far * out(ramp(age, 0, .12));
-            for (let i = 0; i < n; i++) { const a = i * TAU / n + rnd(i + born * 100 + 1120) * .4, r = R * (.6 + .6 * rnd(i + 1121)), from = R * die * .7; bolt(g, x + cos(a) * from, y + sin(a) * from * .6, x + cos(a) * r, y + sin(a) * r * .6, i * 17 + f * 3 + born * 50, (i % 3 ? w * .55 : w) * (1 - die), .26); }
+          const M = ACE.ace2, x = e.x, y = e.y - HIP, d = e.t - M.press, f = floor(now / 45);
+          tint(g, e, '#2a0006', .4 * ramp(d, 0, .05) * (1 - ramp(d, .15, .5)));
+          if (d < 0) {
+            // nothing touches them: the air comes down on the spot
+            const k = ramp(e.t, 0, M.press);
+            for (let i = 0; i < 16; i++) { const px = x + (rnd(i + 1110) - .5) * M.radius * 2, h = 120 + 120 * rnd(i + 1111), top = e.y - 300 + 250 * k; blade(g, px, top - h * (1 - k), px, top + h * k * .4, 2 + 3 * rnd(i), i % 4 ? H.deep : H.red, null, null); }
+            for (const j of [0, 1]) ring(g, x, e.y, (M.radius * 2.2 - j * 50) * (1 - k) + 20, 3 + 3 * k, j ? H.red : H.white, -e.t * 4);
+            return;
           }
-          // the clash itself
-          if (t < .5) { const k = out(ramp(t, 0, .1)); for (const [a, len] of [[e.a + 1.1, 300], [e.a - 1.0, 260], [e.a, 210]]) cut(g, x, y, a, len * k, 30 * (1 - ramp(t, .08, .42)), H.white, H.red, null); star(g, x, y, (30 + 60 * k) * (1 - ramp(t, .1, .5)), H.white, t * 6, H.red); }
-          // shock waves over the floor
-          for (const born of [0, .14, .3]) { const age = t - born; if (age >= 0 && age < .45) ring(g, x, e.y, 20 + 210 * out(ramp(age, 0, .45)), 10 * (1 - ramp(age, .06, .45)), born === .14 ? H.red : H.white, age * 5); }
-          shards(g, x, y, t - .03, 26, 1130, 300, .7, H.red, H.ink); shards(g, x, y + 10, t - .24, 18, 1150, 220, .6, '#c8b088', H.ink);
-          // what is left crackling over the ground
-          if (live > 0 && t > .3) for (let i = 0; i < 9; i++) { const px = x + (rnd(i + f + 1160) - .5) * 220, py = e.y + (rnd(i + f + 1161) - .5) * 100; bolt(g, px, py, px + (rnd(i + f + 1162) - .5) * 50, py - 12 - 40 * rnd(i + 1163), i + f * 9, 3 * live, .4); }
+          // the pressure wave, round, along the floor
+          for (const [born, w, col] of [[.08, 13, H.red], [.16, 6, H.white], [.34, 7, H.deep]]) { const age = d - born; if (age < 0 || age > .75) continue; const R = 40 + 260 * out(ramp(age, 0, .75)); stroke(g, SWORDS.pix.arc(e.x, e.y, R, R * .5, 0, 0, PI), w * (1 - ramp(age, .25, .75)) + 1, col); stroke(g, SWORDS.pix.arc(e.x, e.y, R, R * .5, 0, PI, TAU), w * (1 - ramp(age, .25, .75)) + 1, col); }
+          const grow = out(ramp(d, 0, .13)), die = ramp(d, .24, .62);
+          if (die < 1) {
+            const R = M.radius * 1.15 * grow * (1 + die * .25), h = R * .8 * (1 - die * .6);
+            burst(g, x, y, R * (1 - die), h * (1 - die), 1120 + f, H.ink, H.red);
+            burst(g, x, y, R * .62 * (1 - die), h * .62 * (1 - die), 1121 + f, H.red, null);
+            burst(g, x, y, R * .36 * (1 - ramp(d, .04, .24)), h * .36 * (1 - ramp(d, .04, .24)), 1122 + f, H.white, null);
+          }
+          for (let i = 0; i < 18; i++) { const born = .08 * rnd(i + 1130), age = d - born; if (age < 0 || age > .5) continue; const out1 = ramp(age, .15, .5), a = i * TAU / 18 + rnd(i + 1131) * .3, far = (140 + 90 * rnd(i + 1132)) * out(ramp(age, 0, .12)); bolt(g, x + cos(a) * far * out1 * .8, y + sin(a) * far * out1 * .5, x + cos(a) * far, y + sin(a) * far * .65, i * 17 + f * 3, (i % 3 ? 4 : 8) * (1 - out1), .28); }
+          shards(g, x, y, d, 26, 1140, 320, .7, H.red, H.ink); shards(g, x, y + 12, d - .05, 20, 1150, 240, .65, '#c8b088', H.ink);
+          const live = 1 - ramp(d, .7, 1.05);
+          if (d > .3 && live > 0) for (let i = 0; i < 9; i++) { const px = x + (rnd(i + f + 1160) - .5) * 200, py = e.y + (rnd(i + f + 1161) - .5) * 90; bolt(g, px, py, px + (rnd(i + f + 1162) - .5) * 40, py - 12 - 36 * rnd(i + 1163), i + f * 9, 3 * live, .4); }
         },
       },
     },
