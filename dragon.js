@@ -285,24 +285,39 @@ window.DRAGON = (() => {
     light0: [T1([[2, 24, 31], [39, 6, 30], [18, -23, 25]], [1, 1.9], 4, 3.6, 1.3)], light1: [T1([[6, -23, 8], [40, -4, 30], [20, 15, 50]], [1, 1.95], 4, 4.8, 1.7)], light3: [T1([[2, 8, 60], [37, 8, 38], [27, 8, 2]], [1.02, 1.85], 4, 4.2, 1.8), T1([[4, -8, 60], [38, -8, 38], [28, -8, 2]], [1.02, 1.85], 4, 4.2, 1.8)],
     light4: [T1([[-10, 13, 30], [30, 7, 31], [48, -3, 28]], [1, 1.8], 5, 5, 2.2)], heavy: [T1([[-4, 11, 64], [36, 10, 42], [27, 9, -2]], [1.02, 1.8], 5, 4.6, 2.1), T1([[-2, -11, 64], [37, -10, 42], [28, -9, -2]], [1.02, 1.8], 5, 4.6, 2.1)], step: [T1([[4, 17, 4], [38, 4, 24], [16, -11, 56]], [1, 1.9], 4, 4.6, 1.7)],
   };
-  // the Z charge: one stream of blue lightning from where the dash began, with a spearhead round the body. It flows forward, never jumps, and it is all one shape
-  const ZAP = ['#0d2466', '#2a78e8', '#6fc0ff', '#ffffff'];
+  // the Z charge, made with the same boiling big pixels as the Full Dragon's meteor (AZURE.FX), in blue: lightning gathers into the body, the dash rides in a comet of it, and it goes off where it arrives
+  const BLUE_HOT = ['#0a1650', '#1a3fb4', '#2a78e8', '#5ec0ff', '#bdeaff', '#ffffff'].map((c) => c32(c));
   const tri = (v) => Math.abs((((v % 1) + 1) % 1) * 4 - 2) - 1;
-  // o: now, k = how thick, from = how much of the tail has drained away (0-1), head = the spearhead is out, flare = 0-1 it bursts open on arrival
-  function zap(g, ax, ay, bx, by, o) { const L = Math.hypot(bx - ax, by - ay), k = o.k; if (L < 24 || k < .1) return; const cx = (bx - ax) / L, cy = (by - ay) / L, at = (f, s, r) => [ax + cx * f - cy * s, ay + cy * f + cx * s * .8, r], T = o.now / 1000, f0 = L * (o.from || 0), flare = o.flare || 0; if (L - f0 < 10) return;
-    const u = (f) => clamp((f - f0) / (L - f0), 0, 1), wave = (f) => (tri(f / 74 - T * 3.4) * 15 + S_(f / 17 - T * 26) * 4) * Math.min(1, (L - f) / 46) * Math.min(1, (f - f0) / 30), wide = (f) => k * (.5 + 7.2 * Math.pow(u(f), 1.5));
-    const trunk = []; for (let f = f0; f < L; f += 4) trunk.push(at(f, wave(f), wide(f))); trunk.push(at(L, 0, wide(L))); const lines = [trunk];
-    // tongues that peel off the stream and are swept back, each one growing and dying smoothly
-    for (let i = 0; i < 5; i++) { const q = (T * 2.1 + i / 5) % 1, f = L - q * (L - f0), size = S_(PI * q) * k, d = i % 2 ? 1 : -1, line = []; if (size < .12 || f - f0 < 12) continue; for (let j = 0; j <= 10; j++) { const t = j / 10; line.push(at(f - t * 46, wave(f) + d * (Math.pow(t, .75) * 34 + tri(t * 1.6 - T * 5 + i) * 6 * t) * (.45 + .55 * size), lerp(wide(f) * .75, .35, t) * Math.min(1, size * 1.6))); } lines.push(line); }
-    if (o.head) { const open = 1 + .75 * flare, nose = L + 30 + 18 * flare; lines.push([at(L - 6, 0, wide(L) * 1.05), at(L + 14, 0, wide(L) * .9), at(nose, 0, .4)]);
-      for (const d of [-1, 1]) { const bez = [[nose - 8, 0], [L + 14, d * 34 * open], [L - 34, d * 34 * open], [L - 82 - 12 * S_(T * 19 + d), d * (44 + 7 * S_(T * 23 + d * 2)) * open]], line = []; for (let j = 0; j <= 16; j++) { const t = j / 16, v = 1 - t, c = [v * v * v, 3 * v * v * t, 3 * v * t * t, t * t * t], P2 = (n) => c.reduce((a, w, m) => a + w * bez[m][n], 0); line.push(at(P2(0), P2(1), k * lerp(4.6, .35, Math.pow(t, 1.3)))); } lines.push(line); }
-      if (flare) for (const d of [-1, -.5, .5, 1]) lines.push([at(L + 8, 0, 4 * k), at(L + 26 + 30 * flare, d * 26 * flare, 2.2 * k), at(L + 30 + (64 - Math.abs(d) * 16) * flare, d * 46 * flare, .35)]); }
-    for (const [mul_, grow, c] of [[1, 1.2, ZAP[0]], [1, 0, ZAP[1]], [.62, 0, ZAP[2]], [.27, 0, ZAP[3]]]) { const set = new Set(); for (const l of lines) for (let i = 1; i < l.length; i++) { const [x0, y0, r0] = l[i - 1], [x1, y1, r1] = l[i], m = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2) || 1; for (let q = 0; q <= m; q++) { const r = lerp(r0, r1, q / m) * mul_ + grow; if (r > .45) blot(set, lerp(x0, x1, q / m), lerp(y0, y1, q / m), r); } } fill(g, set, c); } }
-  // drawn behind the body: it rushes into the body in the wind-up, is dragged out by the dash, bursts open on arrival and drains forward
-  function charge(g, p, clip, m, a, S, now) { let B = p.dgBolt; const on = clip === 'cast:drgbagua' && m; const c = C_(a), s = S_(a) * .78, up = 26 * S;
-    if (on && p.t < m.wu) { p.dgBolt = { x: p.x - c * 46 * S, y: p.y - s * 46 * S }; const q = clamp((p.t / m.wu - .2) / .65, 0, 1); zap(g, p.x - c * (60 + 110 * q) * S, p.y - s * (60 + 110 * q) * S - up, p.x, p.y - up, { now, k: .75 * q }); return; }
-    if (!B) return; if (on && m.x && !m.x[0]) { B.bx = p.x + c * 12 * S; B.by = p.y + s * 12 * S - up; B.end = 0; } else if (on && !B.end) { B.bx = B.bx ?? p.x + c * 12 * S; B.by = B.by ?? p.y + s * 12 * S - up; B.end = now; } else if (!on && !B.end) { p.dgBolt = null; return; }
-    if (B.bx == null) return; const age = B.end ? now - B.end : 0; if (age > 620) { p.dgBolt = null; return; } zap(g, B.x, B.y - up, B.bx, B.by, { now, k: 1 - into((age - 360) / 260), from: .96 * into((age - 150) / 450), head: 1, flare: B.end ? out(age / 110) * (1 - into((age - 260) / 300)) : 0 }); }
+  // a stroke of lightning through the points [x, y, thickness]: a chain of lumps, so it melts into whatever it touches
+  function arc_(F, pts, heat) { for (let i = 1; i < pts.length; i++) { const [x0, y0, r0] = pts[i - 1], [x1, y1, r1] = pts[i], m = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4) || 1; for (let q = 0; q <= m; q++) { const X = lerp(x0, x1, q / m), Y = lerp(y0, y1, q / m), r = Math.max(2.4, lerp(r0, r1, q / m)); F.blob(X, Y, r * 1.7, r * 1.7, .55 * heat, .7); F.blob(X, Y, r, r, .84 * heat, .4); if (r > 4) F.blob(X, Y, r * .5, r * .5, 1.12 * heat, .25); } } }
+  // a jagged bolt from a to b that writhes without jumping
+  function bolt_(a, b, T, seed, amp, r0, r1) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, cx = (b[0] - a[0]) / L, cy = (b[1] - a[1]) / L, n = Math.max(3, Math.round(L / 9)), pts = []; for (let i = 0; i <= n; i++) { const u = i / n, f = L * u, s = (tri(f / 52 - T * 3 + seed) + tri(f / 23 - T * 7 + seed * 3) * .45) * amp * Math.sin(PI * Math.min(.97, .03 + u * .94)); pts.push([a[0] + cx * f - cy * s, a[1] + cy * f + cx * s, lerp(r0, r1, u)]); } return pts; }
+  const room = (cam, pts, pad) => [cam, Math.min(...pts.map((q) => q[0])) - pad, Math.min(...pts.map((q) => q[1])) - pad, Math.max(...pts.map((q) => q[0])) + pad, Math.max(...pts.map((q) => q[1])) + pad];
+  // behind the body: the gathering and the comet
+  function charge(g, p, clip, m, a, S, now, cam) { let B = p.dgBolt; const on = clip === 'cast:drgbagua' && m, F = AZURE.FX, c = C_(a), s = S_(a) * .8, up = 26 * S, T = now / 1000, x = p.x, y = p.y - up;
+    if (on && p.t < m.wu) { p.dgBolt = { x: x - c * 46 * S, y: y - s * 46 * S }; const q = clamp((p.t / m.wu - .12) / .8, 0, 1); if (q <= 0 || !F.field(cam, x - 190, y - 190, x + 190, y + 150, T)) return;
+      for (let i = 0; i < 7; i++) { const an = i / 7 * TAU + T * 1.9, d = (150 - 78 * q) * S; arc_(F, bolt_([x + C_(an) * d, y + S_(an) * d * .75], [x, y], T, i * .37, 11, .8, 2 + 5 * q), q); }
+      F.blob(x, y, 70 * q * S, 66 * q * S, .46 * q, 1.5); F.blob(x, y, 44 * q * S, 42 * q * S, .7 * q, 1); F.paint(g, BLUE_HOT); return; }
+    if (!B) return; if (on && m.x && !m.x[0]) { B.bx = x + c * 14 * S; B.by = y + s * 14 * S; B.end = 0; } else if (on && !B.end) { B.bx = B.bx ?? x + c * 14 * S; B.by = B.by ?? y + s * 14 * S; B.end = now; } else if (!on && !B.end) { p.dgBolt = null; return; }
+    if (B.bx == null) return; const age = B.end ? (now - B.end) / 1000 : 0; if (age > 1) { p.dgBolt = null; return; }
+    // the comet: thick at the body, a long burning tail back to where it started, two ropes of lightning winding round it and tongues swept back off it
+    const die = 1 - into((age - .12) / .4), from = .96 * into((age - .05) / .5); if (die <= .05) return; const hx = B.bx, hy = B.by, L = Math.hypot(hx - B.x, hy - B.y); if (L < 24) return; const bx = (B.x - hx) / L, by = (B.y - hy) / L, at = (f, o) => [hx + bx * f - by * o, hy + by * f + bx * o], len = (L + 46) * (1 - from);
+    if (!F.field(...room(cam, [[hx, hy], at(len, 0)], 110), T)) return;
+    for (let i = 0; i <= 20; i++) { const q = i / 20, r = 62 * S * (1 - q * .8) * die, [X, Y] = at(len * q, tri(q * 2.4 - T * 4) * 7 * q); F.blob(X, Y, r * .62, r * .56, (.6 - .26 * q) * die, 1.5); F.blob(X, Y, r * .36, r * .32, (.86 - .36 * q) * die, 1.1); }
+    for (const d of [-1, 1]) { const rope = []; for (let i = 0; i <= 30; i++) { const q = i / 30, f = len * q, o = d * tri(f / 70 - T * 3.6 + (d > 0 ? .5 : 0)) * (12 + 22 * q); rope.push([...at(f, o), lerp(6, 1.6, q) * die]); } arc_(F, rope, die); }
+    arc_(F, bolt_(at(len + 26, 0), [hx, hy], T, .2, 13, 1.5, 9 * die), die);
+    for (let i = 0; i < 6; i++) { const q = (T * 1.9 + i / 6) % 1, f = q * len * .8, d = i % 2 ? 1 : -1, size = S_(PI * q) * die; if (size < .15) continue; arc_(F, bolt_(at(f, 0), at(f + 38 + 26 * q, d * (26 + 34 * size)), T, i * .29, 8, 6 * size, 1), size); }
+    // the spearhead round the body
+    for (const d of [-1, 1]) arc_(F, [[...at(-30 * S, 0), 7 * die], [...at(-10 * S, d * 24 * S), 6 * die], [...at(22 * S, d * 30 * S), 4 * die], [...at(64 * S, d * 42 * S), 1.4]], die);
+    F.blob(hx, hy, 54 * S * die, 46 * S * die, .72 * die, 1.1); F.paint(g, BLUE_HOT); }
+  // over everything: the frame of the blow, then the discharge where the dash arrived
+  function chargeOver(g, p, now, cam) { const B = p.dgBolt, F = AZURE.FX; if (!B || !B.end) return; const u = (now - B.end) / 1000; if (u > .9) return; const x = B.bx, y = B.by, T = now / 1000;
+    const k = 1 - into((u - .2) / .55), grow = out(u / .16); if (k > .25 && F.field(cam, x - 230, y - 210, x + 230, y + 160, T)) {
+      const torn = 1.1 + 2.2 * (1 - k), r = 120 * grow; F.blob(x, y, r * k, r * .84 * k, .6 * k, torn); F.blob(x, y - 4, r * .62 * k, r * .52 * k, .84 * k + .06, torn + .3); F.blob(x, y - 6, r * .3 * k, r * .26 * k, 1.15 * k, 1.2);
+      // bolts thrown out of the middle
+      for (let i = 0; i < 9; i++) { const an = i / 9 * TAU + .3, d = (70 + 100 * rnd(i + 5)) * grow * (.55 + .45 * k); arc_(F, bolt_([x, y], [x + C_(an) * d * k, y + S_(an) * d * .7 * k], T, i * .41, 14, 9 * k, 1), .7 + .3 * k); }
+      F.paint(g, BLUE_HOT); }
+    if (u < .045) F.burst(g, x, y, '#050a24', '#bdeaff', cam[0], cam[1], 7); else if (u < .09) F.burst(g, x, y, '#e8f8ff', '#0a1650', cam[0], cam[1], 19); }
   // where the hands cut: three points (forward, right, up) and how thick
   const CUTS = { light0: [[-4, 20, 48], [38, 8, 30], [18, -18, 7], 4], light1: [[-4, -20, 48], [38, -8, 30], [18, 18, 7], 4], light3: [[-4, 0, 66], [40, 0, 40], [28, 0, 2], 6], heavy: [[0, 24, 3], [46, 4, 22], [18, -12, 72], 8, 1.14, .3] };
   function trails(g, p, clip, u, st, R, S, hak, fer, now) {
@@ -350,5 +365,5 @@ window.DRAGON = (() => {
       const d1 = Math.min(m.x[0], T * R.speed), d0 = Math.max(0, (T - BR.end) * R.speed); if (m.sn.wallAt && d1 >= m.x[0] - 1 && d0 < d1) once('splash', () => { g.fx('dwall', p.x + a * d1, p.y + b * d1 - 12, p.face); g.things(p.x + a * d1, p.y + b * d1, 14, 1); });
       if (T >= m.next && d0 < d1) { m.next += R.every; for (const t of g.targets()) { const dx = t.x - p.x, dy = t.y - p.y, f = dx * a + dy * b, s = Math.abs(dy * a - dx * b); if (f < Math.max(4, d0 - t.r) || f > d1 + t.r || s > width(f) * S + t.r * .8 || (m.hitN.get(t) || 0) >= R.max) continue; m.hitN.set(t, (m.hitN.get(t) || 0) + 1); g.touch(t, m, { m: 1, stag: m.stag, knock: R.push, burn: 1, a: p.face }, 'dfire', lv); } } return; }
   }
-  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, charge, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
+  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, charge, chargeOver, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
 })();
