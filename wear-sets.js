@@ -409,12 +409,12 @@
   // the flowered trousers, cut off at the calf, over bare shins and sandals
   D.shanks_trousers = {
     legs(k) { if (!k.legCells) return; const p = k.ramp(S_PANT), mine = (c) => c === p.m || c === p.d || c === p.l;
-      k.legCells((x, y, c) => { if (!mine(c)) return; if (y >= k.floor - 4) { k.put(x, y, c === p.d ? k.skin.d : k.skin.m); return; }
+      k.legCells((x, y, c) => { if (!mine(c)) return; if (y >= k.floor - 3) { k.put(x, y, c === p.d ? k.skin.d : k.skin.m); return; }
         const a = (x + 40) % 4, b = (y + 40) % 4; if ((a === 1 && b === 1)) k.put(x, y, '#fff4b0'); else if ((a === 1 && (b === 0 || b === 2)) || (b === 1 && (a === 0 || a === 2))) k.put(x, y, S_FLOWER); else if (a === 3 && b !== 1) k.put(x, y, S_VINE); }); },
     waist(k) { if (k.back && k.B.cut === 'cape') return; const y = k.floor - 1; for (let x = k.cx - 6; x <= k.cx + 6; x++) { const c = k.get(x, y); if (c === k.skin.m || c === k.skin.d || c === k.skin.l) k.put(x, y, (x + 40) % 3 ? S_STRAP : '#2e1a10'); } },
   };
 
-  L.shanks_cape = { id: 'shanks_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: S_CAPE, sleeve: 0, under: '#d89c6c', trim: S_CAPEL, deco: 'shanks_cape' };
+  L.shanks_cape = { id: 'shanks_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: S_CAPE, sleeve: 0, under: '#d89c6c', trim: '#6e4478', button: '#d8c47a', deco: 'shanks_cape' };
   L.shanks_shirt = { id: 'shanks_shirt', slot: 'body', cut: 'vest', c: S_SHIRT, sleeve: 99, arm: S_SHIRT, deco: 'shanks_shirt' };
   L.shanks_trousers = { id: 'shanks_trousers', slot: 'legs', pants: S_PANT, hem: 1, seam: S_PANTD, deco: 'shanks_trousers' };
   L.shanks_sash = { id: 'shanks_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'sash', c: S_SASH, d: S_SASHD, pic: ['aaaaa', 'bbbbb', 'a....'], ink: { a: S_SASH, b: S_SASHD } };

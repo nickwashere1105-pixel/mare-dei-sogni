@@ -51,7 +51,7 @@
         const [i, w] = rowOf(torN - 1), y = ty + torN - 1, left = k.front || k.near === 'o', sway = F(t / 300) % 2;
         const row = (j, c, c2) => { box(i, j, w, 1, c); put(i + w - 1, j, c2 || c); };
         if (q.kind === 'wrap') for (let n = 0; n < 3; n++) row(y - n, n % 2 ? q.d : q.c, q.d);
-        if (q.kind === 'sash') { row(y, q.c, q.d); if (q.wide) row(y - 1, q.c, q.d); const x = back ? (left ? i + w - 1 : i + 1) : side ? i : left ? i : i + w - 1; put(x, hipJ, q.c); put(x, hipJ + 1, q.c); put(x + (left ? -1 : 1) * sway, hipJ + 2, q.d); put(x + (left ? -1 : 1), hipJ, q.d); }
+        if (q.kind === 'sash' && !(back && O.body && O.body.cut === 'cape')) { row(y, q.c, q.d); if (q.wide) row(y - 1, q.c, q.d); const x = back ? (left ? i + w - 1 : i + 1) : side ? i : left ? i : i + w - 1; put(x, hipJ, q.c); put(x, hipJ + 1, q.c); put(x + (left ? -1 : 1) * sway, hipJ + 2, q.d); put(x + (left ? -1 : 1), hipJ, q.d); }
         if (q.kind === 'belt') { row(y, q.c, q.d); if (!back) { const x = side ? i + w - 2 : cx - 1; box(x, y - 1, 2, 2, q.buckle); put(x + 1, y, q.mark); } }
         if (q.kind === 'rope') { for (let x = 0; x < w; x++) { put(i + x, y, x % 2 ? q.d : q.c); put(i + x, y - 1, x % 2 ? q.c : q.d); }
           if (back) { box(cx - 4, y - 3, 3, 2, q.c); box(cx + 1, y - 3, 3, 2, q.c); put(cx - 3, y - 2, q.d); put(cx + 2, y - 2, q.d); box(cx - 1, y - 2, 2, 3, q.d); box(cx - 3, y + 1, 1, 3, q.c); box(cx + 2, y + 1, 1, 3, q.c); }
