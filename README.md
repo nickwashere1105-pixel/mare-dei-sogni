@@ -61,6 +61,13 @@ How the game keeps 60 pictures a second. Nothing here changes what you see: ever
 - `devtools.js`: tools, only with `game.html?dev=1` (`?dev=0` switches them off). The page is public, so they are hidden, not locked
 - Cover: `COMBAT.OBJECTS.barricade` and `pillar`. `GAME.smash(x, y, radius, strength)` breaks what is in reach
 
+## The story (Sabaody campaign)
+
+- Starts when a pirate first lands on the Arrival Shore. Written so far: Act I, quests M01 to M07. Kizaru's walk-in trigger is left alone until the story has a quest M25.
+- `story-data.js`: every quest, objective, person, thing, flag and line. `story-core.js`: the rules (pure, shared with the checker). `story.js`: the game side (who stands where, talking, scenes, journal, save, crew). `story-art.js`: the drawings and scenes. `story-ui.js`: the talking window.
+- One record for the whole crew. The host keeps it; a friend sends what they did (`{k:'st'}` messages) and is sent the record back. Saved in `mds.story.v1:<pirate>`.
+- Checks: `node tools/check_story.js` (data and every step through the rules), `node tools/test_story.js` (played in a browser), `PEER_DIR=... node tools/test_story.js online` (four pirates in one room).
+
 ## Shops
 - `shops.js`: categories and their catalogues, `PRICE`, `RARITY` (chance per restock, pieces), `LEGENDS` (weapons with a name, their price and the story flags that must be set before one can ever be sold), `DEFAULT_STOCK_REFRESH_HOURS = 6`. No screen, no money, no network
 - The stock is drawn from shop id + world seed + time window (UTC), then saved. Closing, reloading or travelling never draws it again. Every shop has its own hours; a shop can have its own `refresh`
