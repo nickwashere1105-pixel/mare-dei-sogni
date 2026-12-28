@@ -1234,5 +1234,397 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE }, casts: CASTS, draw: DRAW });
+  // ---------- Enel's golden staff ----------
+  // Golden Bolt: one bolt out of the staff's end, forking as it goes
+  const NONO = {
+    goldbolt: {
+      name: 'Golden Bolt', m: 3.0, wu: .42, act: .12, rec: .45, stam: 34, stag: 100, knock: 160, cd: 9, far: 280, half: 22, tone: [160, 700],
+      tick(p, mv, dt, W) {
+        const M = NONO.goldbolt; if (p.t < mv.wu + .05 || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face); let n = 0;
+        // the bolt and its forks: a road that widens as it goes
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > M.far + r || abs(dy * c - dx * s) > M.half + along * .12 + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.09); W.shake(8); }
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.06, .2, 5600); W.later(.05, () => { W.noise(.35, .4, 5200); W.noise(.7, .26, 600); W.tone(2400, .25, 'square', .09, -1900); W.tone(60, .6, 'sawtooth', .2, -24); }); });
+        return { k: 'goldbolt', ...S, t: 0, dur: .7 };
+      },
+    },
+    // Sky Judgment: the staff goes up, and a pillar of lightning comes down ahead
+    goldsky: {
+      name: 'Sky Judgment', m: 4.6, wu: .7, act: .2, rec: .55, stam: 46, stag: 140, knock: 220, cd: 16, far: 160, radius: 92, half: 34, tone: [120, 500],
+      tick(p, mv, dt, W) {
+        const M = NONO.goldsky; if (p.t < mv.wu + .06 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.far, y = p.y + sin(p.face) * M.far; let n = 0;
+        // the pillar and the splash of it on the ground
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .12 : .05); W.shake(12);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.08, .3, 5600); W.later(.05, () => { W.noise(.6, .5, 3800); W.noise(1.1, .34, 420); W.tone(1800, .3, 'square', .1, -1500); W.tone(52, 1.0, 'sawtooth', .26, -20); }); });
+        const M = NONO.goldsky; return { k: 'goldsky', ...S, x: q.x + cos(S.a) * M.far, y: q.y + sin(S.a) * M.far, t: 0, dur: 1.05 };
+      },
+    },
+  };
+  CASTS.goldbolt = [[0, {}], [.75, JAB(-5, -18, -8, -4)], [1, JAB(-7, -22, -9, -5)], [1.3, JAB(16, 0, 8, 11)], [2.5, JAB(15, 0, 7, 10)], [3, {}]];
+  CASTS.goldbolt.bare = true;
+  // up over his head, held there while the sky gathers, then brought down on the word
+  CASTS.goldsky = [[0, {}], [.3, JAB(2, -80, 4, -2)], [1, JAB(1, -90, 7, -5)], [1.25, JAB(10, 18, 8, 10)], [2.5, JAB(9, 16, 7, 9)], [3, {}]];
+  CASTS.goldsky.bare = true;
+  // the end of the staff in the hand
+  const goldTip = (q, a, id = 'goldbolt') => { if (!casting(q, id)) return [q.x + cos(a) * 40, q.y - HIP + sin(a) * 40]; const C = club(q, CASTS[id]); return [C.hx + C.dx * 25, C.hy + C.dy * 25]; };
+  const goldSpark = (g, cam, x, y, r, t) => { if (r > 1.5 && field(cam, x - r * 3, y - r * 3, x + r * 3, y + r * 3, t)) { blob(x, y, r, r, 1.2, .7); paint(g, GOLD); } };
+  DRAW.goldboltcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, NONO.goldbolt.wu); if (!casting(q, 'goldbolt') || u < .25) return;
+      const [x, y] = goldTip(q, q.face), L = [], f = floor(e.t * 12);
+      for (let i = 0; i < 2; i++) { const a = rnd(f * 7 + i) * TAU; tree(L, x, y, x + cos(a) * (8 + 16 * u), y + sin(a) * (8 + 16 * u), f * 31 + i, 1.6, 1); }
+      around(g, q, e.cam, () => { gold(g, L); goldSpark(g, e.cam, x, y, 3 + 5 * u, e.t); });
+    },
+  };
+  DRAW.goldbolt = {
+    over(g, e) {
+      const M = NONO.goldbolt, q = e.q, [x, y] = goldTip(q, e.a), k = out(ramp(e.t, 0, .07)), f = floor(e.t * 14);
+      // it strikes, goes almost dark, strikes again, then breaks up
+      const again = e.t > .22, life = e.t < .17 ? 1 : e.t < .22 ? .35 : e.t < .42 ? .9 : 1 - ramp(e.t, .42, .68); if (life <= 0) return;
+      const seed = (again ? 911 : 5) + (e.t > .42 ? f * 19 : 0), L = [];
+      tree(L, x, y, x + cos(e.a) * M.far * k, y + sin(e.a) * M.far * k, seed, 7 * (.35 + .65 * life), 4);
+      around(g, q, e.cam, () => { gold(g, L); goldSpark(g, e.cam, x, y, 10 * life, e.t); });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(255,236,150,${.14 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  DRAW.goldskycharge = {
+    over(g, e) {
+      const q = e.q, wu = NONO.goldsky.wu, u = ramp(e.t, 0, wu); if (!casting(q, 'goldsky') || u < .25) return;
+      const [x, y] = goldTip(q, q.face, 'goldsky'), L = [], f = floor(e.t * 12);
+      for (let i = 0; i < 3; i++) { const a = rnd(f * 7 + i) * TAU; tree(L, x, y, x + cos(a) * (8 + 18 * u), y + sin(a) * (8 + 18 * u), f * 31 + i, 1.6, 1); }
+      // just before the blow one thread leaps from the staff into the sky to call it down
+      if (u > .72) tree(L, x, y, x + cos(q.face) * 46, y - 230 * out(ramp(u, .72, .92)), f * 53, 3, 2);
+      around(g, q, e.cam, () => { gold(g, L); goldSpark(g, e.cam, x, y, 4 + 7 * u, e.t); });
+    },
+  };
+  // one pillar: thick heat from above the screen into a pool, and its own lightning torn out of it
+  DRAW.goldsky = {
+    dim: (e) => .3 * (1 - ramp(e.t, .45, .9)),
+    over(g, e) {
+      const { x, y } = e, f = floor(e.t * 14), fall = ramp(e.t, 0, .06), grow = out(ramp(e.t, .04, .12)), die = ramp(e.t, .34, .8), life = 1 - ramp(e.t, .6, 1.0); if (life <= 0) return;
+      const top = y - 240, low = top + (y - top) * fall, W = 24 * grow * (1 - die), L = [];
+      around(g, e.q, e.cam, () => {
+        if (W > 2 && field(e.cam, x - 110, top - 10, x + 110, y + 50, e.t)) {
+          for (let h = top; h <= low; h += 4) blob(x + 5 * sin(h * .05 - e.t * 30), h, W * (.85 + .3 * rnd(floor(h / 14) + f * 9)), 9, .95, .9);
+          if (fall >= 1) blob(x, y, 66 * grow * (1 - die * .6), 28 * grow * (1 - die * .6), 1.15 * (1 - die * .5), 1);
+          paint(g, GOLD);
+        }
+        const seed = e.t < .34 ? 41 : 41 + f * 19, w = 7 * life;
+        tree(L, x, top, x, low, seed, w, 4); if (die < .7) { tree(L, x - 16 * grow, top, x - 8, low, seed + 41, w * .6, 3); tree(L, x + 16 * grow, top, x + 8, low, seed + 82, w * .6, 3); }
+        if (fall >= 1) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, r = (50 + 54 * out(ramp(e.t, .06, .3))); tree(L, x, y, x + cos(a) * r, y + sin(a) * r * .45, seed + i * 23, 4 * life, 2); }
+        gold(g, L);
+      });
+      if (!e.calm && e.t < .1) { g.fillStyle = `rgba(255,236,150,${.26 * (1 - e.t / .1)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  // ---------- Sabo's pipe ----------
+  // Pipe Storm: thrusts too fast to count, fanned out in front of him
+  const PIPE = {
+    pipestorm: {
+      name: 'Pipe Storm', m: .5, wu: .28, act: .62, rec: .32, stam: 28, stag: 22, knock: 25, cd: 8, far: 140, hits: 7, gap: .085, tone: [420, 800],
+      tick(p, mv, dt, W) {
+        const M = PIPE.pipestorm; if (p.t < mv.wu) return;
+        if (mv.n === undefined) mv.n = 0;
+        while (mv.n < M.hits && p.t >= mv.wu + .03 + mv.n * M.gap) {
+          const k = mv.n++, last = k === M.hits - 1, c = cos(p.face), s = sin(p.face); let hit = 0;
+          for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > M.far + r || abs(dy * c - dx * s) > 14 + along * .36 + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill', m: last ? mv.m * 2 : mv.m, stag: last ? 80 : mv.stag, knock: last ? 210 : mv.knock }, p.face); hit++; }
+          if (hit) { W.freeze(last ? .09 : .02); W.shake(last ? 7 : 2); }
+        }
+      },
+      see(W, q, S) {
+        const M = PIPE.pipestorm;
+        loud(W, S.near, () => { for (let k = 0; k < M.hits; k++) W.later(.03 + k * M.gap, () => { W.noise(.07, .18 + k * .02, 5200 - k * 300); W.tone(1100 - k * 60, .06, 'sawtooth', .06, -600); }); W.later(.03 + (M.hits - 1) * M.gap, () => W.tone(80, .3, 'sawtooth', .16, -30)); });
+        return { k: 'pipestorm', ...S, t: 0, dur: .98 };
+      },
+    },
+    // Gale Crescent: one full swing, and the wind of it flies on ahead
+    pipegale: {
+      name: 'Gale Crescent', m: 3.2, wu: .42, act: .34, rec: .4, stam: 36, stag: 110, knock: 240, cd: 11, far: 270, half: 90, tone: [260, 900],
+      tick(p, mv, dt, W) {
+        const M = PIPE.pipegale; if (p.t < mv.wu) return;
+        if (!mv.hit) { mv.hit = new Set(); mv.d = reach(W, p.x, p.y, p.face, M.far); }
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), front = galeFront(mv.d, u), c = cos(p.face), s = sin(p.face); let n = 0; if (u >= 1) mv.done = 1;
+        for (const e of W.targets()) { if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > front + r || abs(dy * c - dx * s) > 24 + M.half * min(1, along / 190) + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.07); W.shake(8); }
+      },
+      see(W, q, S) {
+        const M = PIPE.pipegale;
+        loud(W, S.near, () => { W.noise(.5, .42, 2400); W.noise(.3, .2, 5200); W.tone(520, .4, 'sawtooth', .09, -380); W.tone(70, .5, 'sawtooth', .16, -26); });
+        return { k: 'pipegale', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + .42 };
+      },
+    },
+  };
+  // ---------- Kumadori's ringed staff ----------
+  // Spiral Thrust: one long piercing thrust with two coils twisting round it
+  const KUMA = {
+    kspiral: {
+      name: 'Spiral Thrust', m: 3.1, wu: .4, act: .2, rec: .42, stam: 32, stag: 110, knock: 220, cd: 9, far: 220, half: 22, tone: [500, 1200],
+      tick(p, mv, dt, W) {
+        const M = KUMA.kspiral; if (p.t < mv.wu + .04 || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face), d = reach(W, p.x, p.y, p.face, M.far); let n = 0;
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > d + r || abs(dy * c - dx * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.1); W.shake(8); }
+      },
+      see(W, q, S) {
+        // the rings chime as it goes
+        loud(W, S.near, () => { W.noise(.2, .34, 3600); W.tone(1760, .5, 'triangle', .1, -60); W.later(.07, () => W.tone(2350, .45, 'triangle', .07, -80)); W.tone(80, .4, 'sawtooth', .16, -34); });
+        const M = KUMA.kspiral; return { k: 'kspiral', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + .42 };
+      },
+    },
+    // Chime Waves: the rings are shaken once and the sound rolls out in golden waves, one after another
+    kchime: {
+      name: 'Chime Waves', m: 2.8, wu: .46, act: .5, rec: .34, stam: 36, stag: 150, knock: 230, cd: 13, far: 210, arc: 1.15, tone: [700, 1500],
+      tick(p, mv, dt, W) {
+        const M = KUMA.kchime; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), front = chimeFront(u), c = cos(p.face), s = sin(p.face); let n = 0; if (u >= 1) mv.done = 1;
+        // the leading wave is a half ring, flattened as the ground is
+        for (const e of W.targets()) { if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, side = (dy * c - dx * s) / .62, r = e.r || 8; if (along < -6 || hypot(along, side) > front + r || abs(atan2(side, max(0, along))) > M.arc || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++; }
+        if (n) { W.freeze(.06); W.shake(7); }
+      },
+      see(W, q, S) {
+        const M = KUMA.kchime;
+        loud(W, S.near, () => { for (let k = 0; k < 4; k++) W.later(k * .09, () => { W.tone(1560 + k * 220, .55, 'triangle', .1 - k * .012, -70); W.noise(.16, .2, 3000 - k * 300); }); W.tone(90, .5, 'sawtooth', .14, -36); });
+        return { k: 'kchime', ...S, t: 0, dur: M.act + .42 };
+      },
+    },
+  };
+  // ---------- Vergo's bamboo, black with Haki ----------
+  // Demon Sweep: the whole pole swung round him, from behind one shoulder to the far side
+  const ONI = {
+    onisweep: {
+      name: 'Demon Sweep', m: 3.3, wu: .44, act: .22, rec: .46, stam: 36, stag: 140, knock: 260, cd: 10, wide: 134, from: -2.5, to: 1.4, tone: [120, 500],
+      tick(p, mv, dt, W) {
+        const M = ONI.onisweep; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), front = M.from + (M.to - M.from) * out(u); let n = 0; if (u >= 1) mv.done = 1;
+        // the sweep takes each one as it passes them
+        for (const e of W.targets()) { if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = (e.y - p.y) / .7, d = hypot(dx, dy), r = e.r || 8, rel = atan2(sin(atan2(dy, dx) - p.face), cos(atan2(dy, dx) - p.face)); if (d > M.wide + r || (d > r + 12 && (rel < M.from || rel > front)) || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.08); W.shake(9); }
+      },
+      see(W, q, S) {
+        const M = ONI.onisweep;
+        loud(W, S.near, () => { W.noise(.35, .5, 1500); W.noise(.12, .3, 4200); W.tone(140, .45, 'sawtooth', .2, -80); W.tone(55, .6, 'square', .12, -18); });
+        return { k: 'onisweep', ...S, t: 0, dur: M.act + .42 };
+      },
+    },
+    // Crushing Blow: the pole comes down from overhead with everything behind it
+    onicrush: {
+      name: 'Crushing Blow', m: 4.6, wu: .62, act: .14, rec: .58, stam: 46, stag: 220, knock: 270, cd: 15, far: 96, radius: 104, tone: [90, 400],
+      tick(p, mv, dt, W) {
+        const M = ONI.onicrush; if (p.t < mv.wu + .08 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.far, y = p.y + sin(p.face) * M.far; let n = 0;
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .14 : .06); W.shake(14);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.16, .3, 1800); W.later(.08, () => { W.noise(.5, .55, 900); W.noise(.9, .34, 320); W.tone(120, .5, 'square', .16, -70); W.tone(46, 1.0, 'sawtooth', .28, -16); }); });
+        const M = ONI.onicrush; return { k: 'onicrush', ...S, x: q.x + cos(S.a) * M.far, y: q.y + sin(S.a) * M.far, t: 0, dur: 1.0 };
+      },
+    },
+  };
+  // how far the first wave has rolled, u of the way through
+  const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
+  // how far the leading edge of the crescent has flown, u of the way through the flight
+  const galeFront = (d, u) => 40 + (d - 40) * (1 - (1 - u) * (1 - u));
+  // the arms pump in and out, a little high and a little low, then one hardest thrust
+  CASTS.pipestorm = [[0, {}], [.8, JAB(-6, 0, -9, -3)], [1, JAB(-7, 0, -10, -4)], ...Array.from({ length: 12 }, (_, i) => [1.04 + i * .076, i % 2 ? JAB(1, 0, -5, 3) : JAB(14, [-13, 9, -4, 13, -9, 4][i / 2], 6, 9)]), [1.97, JAB(18, 0, 9, 13)], [2.5, JAB(16, 0, 8, 11)], [3, {}]];
+  CASTS.pipestorm.bare = true;
+  // drawn far back over the shoulder, then swung right through
+  CASTS.pipegale = [[0, {}], [.6, JAB(-6, -130, -6, -6)], [1, JAB(-7, -165, -8, -7)], [1.45, JAB(12, -10, 8, 10)], [2, JAB(8, 55, 6, 9)], [2.55, JAB(7, 50, 5, 7)], [3, {}]];
+  CASTS.pipegale.bare = true;
+  CASTS.kspiral = [[0, {}], [.75, JAB(-5, 0, -9, -3)], [1, JAB(-9, 0, -11, -6)], [1.2, JAB(17, 0, 9, 13)], [2.5, JAB(16, 0, 8, 12)], [3, {}]];
+  CASTS.kspiral.bare = true;
+  // lifted high, the rings shaken, then brought down level
+  CASTS.kchime = [[0, {}], [.5, JAB(-2, -75, 2, -3)], [.7, JAB(-2, -92, 3, -4)], [.85, JAB(-2, -68, 3, -4)], [1, JAB(-3, -90, 4, -5)], [1.2, JAB(14, 0, 8, 11)], [2.5, JAB(13, 0, 7, 9)], [3, {}]];
+  CASTS.kchime.bare = true;
+  // wound far back behind the shoulder, then dragged the whole way round
+  CASTS.onisweep = [[0, {}], [.6, JAB(-4, -135, -5, -6)], [1, JAB(-6, -160, -7, -8)], [1.3, JAB(12, -30, 8, 8)], [1.6, JAB(12, 40, 8, 11)], [2, JAB(7, 80, 6, 10)], [2.55, JAB(6, 70, 5, 8)], [3, {}]];
+  CASTS.onisweep.bare = true;
+  CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
+  CASTS.onicrush.bare = true;
+  const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
+  // one thrust of the storm: a stab that never thins to nothing at the root, so every one stays joined to the knot
+  function jab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(min(4.5, h), h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8)); if (r >= 2 && (u < .96 || r < 5)) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.45 + .6 * min(1, u * 1.6)), .5); } }
+  // one fan of force, every thrust rooted in the same knot at his hands
+  function gale(g, e, cam) {
+    const M = PIPE.pipestorm, q = e.q, [hx, hy] = casting(q, 'pipestorm') ? (({ hx, hy }) => [hx, hy])(club(q, CASTS.pipestorm)) : [q.x, q.y - HIP];
+    const rx = hx + cos(e.a) * 22, ry = hy + sin(e.a) * 22;
+    const grow = out(ramp(e.t, 0, .08)), end = .03 + (M.hits - 1) * M.gap, fade = 1 - ramp(e.t, end + .1, e.dur), big = ramp(e.t, end - .02, end + .04), f = floor(e.t * 24);
+    if (fade <= .03 || !field(cam, hx - 190, hy - 160, hx + 190, hy + 160, e.t)) return;
+    for (let i = 0; i < 9; i++) { const a = e.a + (i - 4) * .09 * (1 - .5 * big) + (rnd(f * 13 + i) - .5) * .07, len = (78 + 62 * rnd(f * 7 + i * 3)) * grow * (.55 + .45 * fade); jab(rx, ry, a, len, 7 * fade, .45 + .6 * fade); }
+    if (big > 0) jab(rx, ry, e.a, (M.far + 12) * out(big), 17 * fade, .5 + .65 * fade);
+    blob(rx + cos(e.a) * 4, ry + sin(e.a) * 4, 10 * fade, 11 * fade, 1.05, .8); paint(g, GALE);
+  }
+  DRAW.pipestormcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, PIPE.pipestorm.wu); if (!casting(q, 'pipestorm') || u < .3) return;
+      const C = club(q, CASTS.pipestorm), x = C.hx + cos(q.face) * 30, y = C.hy + sin(q.face) * 30;
+      if (field(camOf(g), x - 40, y - 30, x + 40, y + 30, e.t)) { blob(x, y, 24 * u, 10 * u, .95, .6); paint(g, GALE); }
+    },
+  };
+  // whole under the pirate so the pipe lies on top of it, and again over everything only past the end of the pipe
+  DRAW.pipestorm = {
+    ground(g, e) { gale(g, e, camOf(g)); },
+    over(g, e) { const q = e.q, C = casting(q, 'pipestorm') ? club(q, CASTS.pipestorm) : { hx: q.x, hy: q.y - HIP }; beyond(g, C.hx, C.hy, e.a, () => gale(g, e, e.cam)); },
+  };
+
+  DRAW.pipegalecharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, PIPE.pipegale.wu); if (!casting(q, 'pipegale') || u < .3) return;
+      // the air is drawn in round the pipe as he winds up
+      const C = club(q, CASTS.pipegale), x = C.hx + C.dx * 14, y = C.hy + C.dy * 14;
+      if (field(camOf(g), x - 50, y - 50, x + 50, y + 50, e.t)) { for (let i = 0; i <= 60; i++) { const t = i / 60, a = e.t * 22 + t * 4.6, r = 10 + 22 * t * u; blob(x + cos(a) * r, y + sin(a) * r * .7, 1.5 + 4 * (1 - t) * u, 1.5 + 4 * (1 - t) * u, .55 + .4 * (1 - t), .6); } paint(g, GALE); }
+    },
+  };
+  // one crescent of wind, tied back to the swing by three streaks of the same air
+  function crescent(g, e, cam) {
+    const M = PIPE.pipegale, q = e.q, c = cos(e.a), s = sin(e.a), [hx, hy] = casting(q, 'pipegale') ? (({ hx, hy }) => [hx, hy])(club(q, CASTS.pipegale)) : [q.x, q.y - HIP];
+    const u = ramp(e.t, 0, M.act), front = galeFront(e.d, u), k = .45 + .55 * min(1, u * 1.4), fade = 1 - ramp(e.t, M.act + .04, e.dur), x0 = e.x, y0 = e.y - HIP;
+    if (fade <= .03 || !field(cam, min(x0, x0 + c * e.d) - 130, min(y0, y0 + s * e.d) - 130, max(x0, x0 + c * e.d) + 130, max(y0, y0 + s * e.d) + 130, e.t)) return;
+    const at = (along, side) => [x0 + c * along - s * side, y0 + s * along + c * side];
+    for (let i = 0; i <= 90; i++) { const a = -1.45 + 2.9 * i / 90, r = max(0, sin(i / 90 * PI)), h = (3 + 16 * r) * k * fade; const [x, y] = at(front - 90 * k + cos(a) * 90 * k, sin(a) * 90 * k); if (h >= 1.6) blob(x, y, h, h, (.4 + .75 * r) * (.5 + .5 * fade), .8); }
+    const sx = hx + c * 22, sy = hy + s * 22;
+    // the streaks let go of the pipe and follow the crescent in
+    const tail = out(ramp(e.t, .2, M.act + .3));
+    for (const [side, w] of [[-34, 6], [0, 9], [34, 6]]) { const [bx, by] = at(front - (side ? 24 : 6) * k, side * k); for (let i = 0; i <= 56; i++) { const t = tail + (1 - tail) * i / 56, r = max(2.5, (w * t + 2) * fade * (1 - .4 * tail)); blob(sx + (bx - sx) * t, sy + (by - sy) * t, r, r * .8, (.5 + .35 * t) * fade, .7); } }
+    paint(g, GALE);
+  }
+  DRAW.pipegale = {
+    ground(g, e) { crescent(g, e, camOf(g)); },
+    over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => crescent(g, e, e.cam))); },
+  };
+
+  const BLOSSOM = ENERGY.palette(['#3a0a30', '#7a1c64', '#c0409c', '#f078c8', '#ffc4ec', '#ffffff']);
+  // the thrust and its two coils, len long from the rings of the staff; the coils never leave the core at either end
+  function spiral(g, cam, x, y, a, len, fat, turn, t) {
+    const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
+    if (len < 14 || fat < .06 || !field(cam, x - len - 50, y - len - 50, x + len + 50, y + len + 50, t)) return;
+    for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(3, 15 * (u < .7 ? (u / .7) ** .8 : (max(0, 1 - u) / .3))) * fat; if (r >= 1.8) { const [px, py] = at(d, 0); blob(px, py, r, r, .5 + .7 * u, .6); } }
+    for (const ph of [0, PI]) for (let d = 0; d <= len; d += 3) { const u = d / len, [px, py] = at(d, sin(d * .075 - turn + ph) * 30 * sin(u * PI) * min(1, fat + .3)), r = 4.5 * min(1, fat + .2); blob(px, py, r, r, .75, .7); }
+    paint(g, BLOSSOM);
+  }
+  const ringsOf = (q, id, a) => { const C = casting(q, id) ? club(q, CASTS[id]) : { hx: q.x, hy: q.y - HIP }; return [C.hx + cos(a) * 24, C.hy + sin(a) * 24]; };
+  DRAW.kspiralcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KUMA.kspiral.wu); if (!casting(q, 'kspiral') || u < .25) return;
+      // the power winds in round the rings
+      const [x, y] = ringsOf(q, 'kspiral', q.face);
+      if (field(camOf(g), x - 40, y - 40, x + 40, y + 40, e.t)) { for (let i = 0; i <= 50; i++) { const t = i / 50, a = e.t * 24 + t * 7, r = 4 + 20 * t; blob(x + cos(a) * r, y + sin(a) * r * .7, 1.5 + 3 * (1 - t) * u, 1.5 + 3 * (1 - t) * u, .5 + .45 * (1 - t), .6); } paint(g, BLOSSOM); }
+    },
+  };
+  function thrusting(g, e, cam) {
+    const M = KUMA.kspiral, [x, y] = ringsOf(e.q, 'kspiral', e.a), grow = out(ramp(e.t, 0, .09)), gone = ramp(e.t, M.act + .05, e.dur), slide = 50 * out(gone);
+    // it runs on a little as it thins away
+    spiral(g, cam, x + cos(e.a) * slide, y + sin(e.a) * slide, e.a, max(0, e.d - 24) * grow, 1 - gone, e.t * 30, e.t);
+  }
+  // whole under the pirate so the staff lies on top of it, and again over everything only past the rings
+  DRAW.kspiral = {
+    ground(g, e) { thrusting(g, e, camOf(g)); },
+    over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => thrusting(g, e, e.cam))); },
+  };
+
+  const BELL = ENERGY.palette(['#4a2a04', '#8a5a0c', '#d09a1c', '#ffcc3c', '#ffeaa0', '#ffffff']);
+  DRAW.kchimecharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KUMA.kchime.wu); if (!casting(q, 'kchime') || u < .25) return;
+      // small rings of sound ripple off the shaken staff
+      const C = club(q, CASTS.kchime), x = C.hx + C.dx * 24, y = C.hy + C.dy * 24;
+      if (field(camOf(g), x - 50, y - 40, x + 50, y + 40, e.t)) { for (let n = 0; n < 2; n++) { const v = (e.t * 4 + n * .5) % 1, R = 8 + 30 * v; for (let i = 0; i <= 50; i++) { const a = i / 50 * TAU, r = max(1.6, 3.4 * (1 - v) * u + 1); blob(x + cos(a) * R, y + sin(a) * R * .7, r, r, .55 + .35 * (1 - v), .7); } } paint(g, BELL); }
+    },
+  };
+  // four waves, one inside the next, strung on the beam of sound that leaves the rings
+  function chime(g, e, cam) {
+    const M = KUMA.kchime, c = cos(e.a), s = sin(e.a), [hx, hy] = ringsOf(e.q, 'kchime', e.a), x0 = e.x + c * 16, y0 = e.y - HIP + s * 16;
+    const fade = 1 - ramp(e.t, M.act + .06, e.dur); if (fade <= .03 || !field(cam, x0 - 250, y0 - 220, x0 + 250, y0 + 220, e.t)) return;
+    let lead = 0;
+    for (let n = 0; n < 4; n++) {
+      const t = e.t - n * .09; if (t < 0) continue; const R = chimeFront(ramp(t, 0, M.act)) - 6 * n, th = (13 - n * 2) * fade * min(1, t / .07 + .3); lead = max(lead, R);
+      for (let i = 0; i <= 80; i++) { const v = i / 80, an = -M.arc + 2 * M.arc * v, k = sin(v * PI), r = th * (.3 + .7 * k); if (r >= 1.6) { const u = cos(an) * R, w = sin(an) * R * .62; blob(x0 + c * u - s * w, y0 + s * u + c * w, r, r, (.45 + .65 * k) * (.55 + .45 * fade), .8); } }
+    }
+    // the beam lets go of the staff and follows the waves out
+    const tail = out(ramp(e.t, .25, M.act + .3)), bx = x0 + c * (lead - 4), by = y0 + s * (lead - 4);
+    for (let i = 0; i <= 60; i++) { const v = tail + (1 - tail) * i / 60, r = max(2.4, 6.5 * (1 - .5 * v) * fade); blob(hx + (bx - hx) * v, hy + (by - hy) * v, r, r * .85, .85 * fade, .7); }
+    paint(g, BELL);
+  }
+  DRAW.kchime = {
+    ground(g, e) { chime(g, e, camOf(g)); },
+    over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => chime(g, e, e.cam))); },
+  };
+
+  const DEMON = ENERGY.palette(['#05010a', '#170a26', '#34145a', '#6a2cae', '#b884f0', '#f4e4ff']);
+  const demonBolts = (g, L) => lightning(g, L, ['#3c0c70', '#8a3cd0', '#0c0414']);
+  DRAW.onisweepcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, ONI.onisweep.wu); if (!casting(q, 'onisweep') || u < .2) return;
+      // the Haki runs up the pole and boils off it
+      const C = club(q, CASTS.onisweep);
+      if (field(camOf(g), C.hx - 60, C.hy - 60, C.hx + 60, C.hy + 60, e.t)) { for (let d = -12; d <= 44; d += 4) { const r = (3 + 5 * u) * (.7 + .5 * rnd(floor(e.t * 16) + d)); blob(C.hx + C.dx * d, C.hy + C.dy * d - 2, r, r, .5 + .3 * u, 1); } paint(g, DEMON); }
+    },
+  };
+  // one black crescent: the head of it runs round with the pole and the tail is eaten up behind
+  function demon(g, e, cam) {
+    const M = ONI.onisweep, q = e.q, cx = e.x + cos(e.a) * 12, cy = e.y - 10 + sin(e.a) * 8, head = out(ramp(e.t, 0, M.act)), tail = ramp(e.t, M.act * .7, M.act + .4), fade = 1 - ramp(e.t, M.act + .12, e.dur);
+    if (fade <= .03 || head - tail < .03 || !field(cam, cx - 190, cy - 150, cx + 190, cy + 150, e.t)) return;
+    const at = (v, R) => { const a = e.a + M.from + (M.to - M.from) * v; return [cx + cos(a) * R, cy + sin(a) * R * .7]; }, L = [];
+    for (let i = 0; i <= 120; i++) { const v = tail + (head - tail) * i / 120, k = i / 120, th = (3 + 23 * sin(PI * min(1, k * .86 + .02))) * (.45 + .55 * fade); const [x, y] = at(v, 112); blob(x, y, th, th, (.35 + .75 * k) * (.55 + .45 * fade), .8); }
+    paint(g, DEMON);
+    const f = floor(e.t * 16);
+    for (let i = 0; i < 6; i++) { const v = tail + (head - tail) * (.12 + i * .16), [x, y] = at(v, 114), [x1, y1] = at(v + .06, 140 + 24 * rnd(f * 7 + i)); tree(L, x, y, x1, y1, f * 31 + i * 17, 3 * fade, 2); }
+    demonBolts(g, L);
+  }
+  DRAW.onisweep = {
+    ground(g, e) { demon(g, e, camOf(g)); },
+    over(g, e) { around(g, e.q, e.cam, () => demon(g, e, e.cam)); },
+  };
+
+  DRAW.onicrushcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, wu = ONI.onicrush.wu, u = ramp(e.t, 0, wu); if (!casting(q, 'onicrush') || u < .15) return;
+      // the Haki boils off the raised pole
+      const C = club(q, CASTS.onicrush), f = floor(e.t * 16);
+      if (field(camOf(g), C.hx - 70, C.hy - 80, C.hx + 70, C.hy + 60, e.t)) { for (let d = -12; d <= 46; d += 4) { const r = (3 + 8 * u) * (.7 + .5 * rnd(f + d)); blob(C.hx + C.dx * d, C.hy + C.dy * d - 3 * u, r, r, .45 + .45 * u, 1); } paint(g, DEMON); }
+    },
+  };
+  // the weight of the blow: a column that falls, thickening as it comes, into one burst on the ground
+  DRAW.onicrush = {
+    dim: (e) => .32 * (1 - ramp(e.t, .45, .9)),
+    over(g, e) {
+      const { x, y } = e, f = floor(e.t * 14), fall = ramp(e.t, 0, .08), grow = out(ramp(e.t, .05, .14)), die = ramp(e.t, .36, .82), life = 1 - ramp(e.t, .55, .96); if (life <= 0) return;
+      const top = y - 210, low = top + (y - top) * fall, L = [];
+      around(g, e.q, e.cam, () => {
+        if (life > .05 && field(e.cam, x - 140, top - 10, x + 140, y + 70, e.t)) {
+          for (let h = top; h <= low; h += 3) { const u = (h - top) / 210, r = (3 + 32 * u ** 1.6) * (1 - die); if (r > 1.6) blob(x, h, r, 8, .3 + .7 * u, .8); }
+          if (fall >= 1) {
+            blob(x, y, 68 * grow * (1 - die * .55), 29 * grow * (1 - die * .55), 1.15 * (1 - die * .45), 1);
+            const R = 40 + 76 * out(ramp(e.t, .08, .4)); for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = max(1.6, 6.5 * life); blob(x + cos(a) * R, y + sin(a) * R * .45, r, r * .7, .75 * life, .7); }
+          }
+          paint(g, DEMON);
+        }
+        if (fall >= 1) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, r = 56 + 58 * out(ramp(e.t, .08, .34)); tree(L, x, y, x + cos(a) * r, y + sin(a) * r * .46, (e.t < .36 ? 23 : 23 + f * 19) + i * 23, 4 * life, 2); }
+        demonBolts(g, L);
+      });
+      if (!e.calm && e.t >= .08 && e.t < .17) { g.fillStyle = `rgba(190,140,255,${.24 * (1 - (e.t - .08) / .09)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI }, casts: CASTS, draw: DRAW });
 })();
