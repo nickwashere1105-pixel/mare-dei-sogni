@@ -512,8 +512,8 @@
     for (let f = 0; f < forks; f++) { const i = floor(P.length * (.2 + .55 * (f + rnd(seed + f * 7)) / forks)), [bx, by] = P[i], a = atan2(y1 - by, x1 - bx) + (rnd(seed + f * 11) < .5 ? -1 : 1) * (.45 + .4 * rnd(seed + f * 13)), L = hypot(x1 - x0, y1 - y0) * (.18 + .2 * rnd(seed + f * 5)); list.push([fork(bx, by, bx + cos(a) * L, by + sin(a) * L, seed + 90 + f * 17, .26), w * .42]); }
   }
   // thin white-violet channels with a faint violet light round them, finer towards the point
-  function lightning(g, list) {
-    for (const [extra, col, alpha, k] of [[7, '#6d1fd0', .22, 1], [3, '#9b45ee', .6, 1], [0, '#f1e0ff', 1, .6]]) {
+  function lightning(g, list, [glow, body, core] = ['#6d1fd0', '#9b45ee', '#f1e0ff']) {
+    for (const [extra, col, alpha, k] of [[7, glow, .22, 1], [3, body, .6, 1], [0, core, 1, .6]]) {
       g.save(); g.globalAlpha *= alpha;
       for (const [P, w] of list) for (let i = 0; i < P.length - 1; i++) { const t = 1 - i / (P.length - 1) * .75; stroke(g, [P[i], P[i + 1]], Math.max(1, Math.round(w * t * k + extra * min(1, w / 3))), col); }
       g.restore();
@@ -651,5 +651,148 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'] }, moves: { ...HASS, ...TAKE, ...RAG }, casts: CASTS, draw: DRAW });
+  // ================= Nami's weather =================
+  const CLIMA = {
+    // Thunder Lance Tempo: a storm cloud gathers over her, and a lance of lightning comes down out of it on every enemy near
+    lance: {
+      name: 'Thunder Lance Tempo', m: 3.4, wu: .9, act: .12, rec: .75, stam: 40, stag: 130, knock: 240, cd: 12, far: 210, seek: 240, most: 5, burst: 46, tone: [120, 500],
+      tick(p, mv, dt, W) {
+        const M = CLIMA.lance; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+        const hit = new Set(); let n = 0;
+        // one lance for each of the nearest, and whoever stands right beside them; with nobody near, one lance straight ahead
+        for (const [x, y] of marks(W, p, p.face)) for (const e of W.targets()) if (!hit.has(e) && close(e, x, y, M.burst)) { hit.add(e); W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .6, time: 1.5 } : { stun: 1 } }) }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.14); W.shake(11); }
+      },
+      see(W, q, S) {
+        const M = CLIMA.lance;
+        loud(W, S.near, () => { W.noise(M.wu, .1, 300); for (let i = 0; i < 3; i++) W.later(.3 + i * .18, () => W.noise(.06, .1 + i * .05, 5600)); W.later(M.act, () => { W.noise(.5, .45, 5200); W.noise(1, .34, 500); W.tone(2600, .3, 'square', .1, -2000); W.tone(52, 1, 'sawtooth', .26, -24); W.shake(14); }); });
+        return { k: 'lance', ...S, T: marks(W, q, S.a), t: 0, dur: M.act + 1.1 };
+      },
+    },
+  };
+  // where the lances are to come down
+  function marks(W, p, a) {
+    const M = CLIMA.lance, near = W.targets().filter((e) => hypot(e.x - p.x, e.y - p.y) < M.seek && W.clear(p.x, p.y, e.x, e.y)).sort((u, v) => hypot(u.x - p.x, u.y - p.y) - hypot(v.x - p.x, v.y - p.y)).slice(0, M.most);
+    if (near.length) return near.map((e) => [e.x, e.y]);
+    const far = reach(W, p.x, p.y, a, M.far); return [[p.x + cos(a) * far, p.y + sin(a) * far]];
+  }
+  // the staff goes up to feed the cloud, then points at what it is to hit
+  CASTS.lance = [[0, {}], [.4, { r: [4, -8], ang: -80, l: [2, -4], lean: -3, crouch: 3, wide: 11 }], [1, { r: [2, -10], ang: -96, l: [0, -6], lean: -6, crouch: 4, wide: 12 }], [1.5, { r: [12, 2], ang: 8, l: [7, 3], lean: 8, crouch: 7, wide: 13 }], [2.4, { r: [12, 2], ang: 10, l: [7, 3], lean: 8, crouch: 7, wide: 13 }], [3, {}]];
+  const GOLD = ENERGY.palette(['#3a2404', '#7a5208', '#c8900f', '#ffc81e', '#ffe680', '#ffffff']), CLOUD = ENERGY.palette(['#12141f', '#1e2233', '#2d3348', '#434a63', '#636b85', '#8d94ac']);
+  // the same lightning in Nami's yellow
+  const gold = (g, list) => lightning(g, list, ['#e09a00', '#ffc81e', '#fffbe0']);
+  function cloud(cam, g, x, y, r, t) { if (r > 3 && field(cam, x - r * 2.4, y - r * 1.8, x + r * 2.4, y + r * 1.8, t)) { blob(x, y, r * 1.5, r * .85, .8, 1.2); blob(x - r, y + 3, r, r * .7, .6, 1.1); blob(x + r, y + 2, r, r * .65, .6, 1.1); blob(x + 2, y - r * .45, r * .9, r * .7, .7, 1); paint(g, CLOUD); } }
+  const above = (x, y) => [x, y - 112];
+  DRAW.lancecharge = {
+    dim: (e) => .36 * ramp(e.t, 0, CLIMA.lance.wu * .8),
+    over(g, e, now) {
+      const q = e.q, u = ramp(e.t, 0, CLIMA.lance.wu); if (!casting(q, 'lance') || u < .06) return;
+      const [cx, cy] = above(q.x, q.y), C = club(q, CASTS.lance), tx = C.hx + C.dx * 24, ty = C.hy + C.dy * 24, L = [], f = floor(e.t * 11);
+      // threads from the staff up into the cloud, and the cloud flickering inside
+      if (u > .15 && u < .85) tree(L, tx, ty, cx + (rnd(f) - .5) * 30, cy + 8, f * 29, 1.8, 1);
+      if (u > .5 && rnd(f + 5) > .4) { const bx = cx + (rnd(f + 1) - .5) * 60, by = cy + 6; tree(L, bx, by, bx + (rnd(f + 2) - .5) * 50, by + 14 + 18 * rnd(f + 3), f * 41, 2, 1); }
+      around(g, q, e.cam, () => gold(g, L));
+      cloud(e.cam, g, cx, cy, 36 * out(u), e.t);
+      if (u > .5 && rnd(f + 9) > .55 && field(e.cam, cx - 40, cy - 30, cx + 40, cy + 30, e.t)) { blob(cx + (rnd(f) - .5) * 36, cy + 4, 12, 7, .5, 1.2); g.save(); g.globalAlpha *= .7; paint(g, GOLD); g.restore(); }
+    },
+  };
+  DRAW.lance = {
+    dim: (e) => .42 * (1 - ramp(e.t, .55, 1.15)),
+    over(g, e, now) {
+      const M = CLIMA.lance, q = e.t - M.act, P = e.q, [cx, cy] = above(e.x, e.y);
+      if (q >= 0) {
+        // each strikes, goes almost dark, strikes again, then breaks up
+        const L = [], heads = [], f = floor(q * 14), again = q > .2, life = q < .15 ? 1 : q < .2 ? .35 : q < .4 ? .9 : 1 - ramp(q, .4, .75), k = out(ramp(q, 0, .06)), many = e.T.length;
+        for (const [n, [mx, my]] of e.T.entries()) {
+          const ex = mx, ey = my - 10, a = atan2(ey - cy, ex - cx), sx = cx + cos(a) * 16, sy = cy + 10, tx = sx + (ex - sx) * k, ty = sy + (ey - sy) * k, seed = (again ? 911 : 31) + n * 137 + (q > .4 ? f * 19 : 0), dir = atan2(ty - sy, tx - sx);
+          const side = (w, d) => [tx + cos(dir) * d - sin(dir) * w, ty + sin(dir) * d + cos(dir) * w];
+          if (life > 0) {
+            const spine = fork(sx, sy, tx, ty, seed, .05); L.push([spine, (many > 1 ? 9 : 12) * (.35 + .65 * life)]);
+            for (let i = 0; i < (many > 2 ? 3 : 5); i++) { const at = spine[floor((spine.length - 1) * (.16 + .16 * i))], an = dir + (i % 2 ? 1 : -1) * (.7 + .4 * rnd(seed + i)), l = (16 + 20 * rnd(seed + i + 3)) * k; L.push([fork(at[0], at[1], at[0] + cos(an) * l, at[1] + sin(an) * l, seed + 40 + i, .28), 1.8 * life]); }
+            // where it lands it bursts along the ground
+            if (k >= 1) for (let i = 0; i < 5; i++) { const an = i * TAU / 5 + .4 + rnd(seed + i + 9) * .5, l = 20 + 28 * rnd(seed + i + 11); tree(L, ex, ey + 8, ex + cos(an) * l, ey + 8 + sin(an) * l * .55, seed + 300 + i * 29, 2.4 * life, 1); }
+          }
+          if (q > .6 && q < 1) for (let i = 0; i < 2; i++) { const r = floor(q * 10) * 31 + i * 71 + n * 13; if (rnd(r) < .4) continue; const bx = ex + (rnd(r + 1) - .5) * 70, by = ey + 8 + (rnd(r + 2) - .5) * 30; tree(L, bx, by, bx + (rnd(r + 3) - .5) * 30, by - 8 - 14 * rnd(r + 4), r, 1.6, 0); }
+          if (life > .5) heads.push({ ex, ey, pts: [side(0, 24), side(10, 0), side(3, 3), side(0, -13), side(-3, 3), side(-10, 0)] }); else heads.push({ ex, ey });
+        }
+        around(g, P, e.cam, () => {
+          gold(g, L);
+          const core = 1 - ramp(q, .06, .45);
+          for (const { ex, ey, pts } of heads) { if (pts) poly(g, pts, '#fffbe0', '#c8900f'); if (core > 0 && k >= 1 && field(e.cam, ex - 60, ey - 40, ex + 60, ey + 50, e.t)) { blob(ex, ey + 4, 22 * core, 15 * core, .6, 1.2); blob(ex, ey + 4, 11 * core, 8 * core, 1.15, .5); paint(g, GOLD); } }
+        });
+        if (!e.calm && q < .07) { g.fillStyle = `rgba(255,236,150,${.2 * (1 - q / .07)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+      }
+      // the cloud empties itself and comes apart
+      const gone = ramp(q, .3, .95); g.save(); g.globalAlpha *= 1 - gone; cloud(e.cam, g, cx, cy, 36 * (1 - .4 * gone), e.t); g.restore();
+    },
+  };
+
+  // Thunderbolt Tempo: a great storm cloud over her drops a ring of bolts all round, and the ground between them arcs
+  const RING = { rx: 150, ry: 82, n: 10 };
+  const ringAt = (x, y, i) => { const a = i * TAU / RING.n + .2; return [x + cos(a) * RING.rx, y + sin(a) * RING.ry]; };
+  CLIMA.ring = {
+    name: 'Thunderbolt Tempo', m: 4.6, wu: 1.1, act: .14, rec: 1.05, stam: 60, stag: 200, knock: 280, cd: 26, inner: .5, outer: 1.25, tone: [80, 520],
+    tick(p, mv, dt, W) {
+      const M = CLIMA.ring; if (p.t < mv.wu + mv.act || mv.loosed) return; mv.loosed = 1;
+      let n = 0;
+      // whoever stands on the ring or close to it; the middle is left alone
+      for (const e of W.targets()) { const d = hypot((e.x - p.x) / RING.rx, (e.y - p.y) / RING.ry), pad = (e.r || 8) / RING.ry; if (d < M.inner - pad || d > M.outer + pad) continue; W.damage(e, { ...mv, type: 'skill', ...(e.def && e.def.boss ? {} : { st: e.def && e.def.chief ? { slow: .5, time: 2 } : { stun: 1.3 } }) }, atan2(e.y - p.y, e.x - p.x)); n++; }
+      if (n) { W.freeze(.18); W.shake(15); }
+    },
+    see(W, q, S) {
+      const M = CLIMA.ring;
+      loud(W, S.near, () => { W.noise(M.wu, .14, 260); for (let i = 0; i < 5; i++) W.later(.2 + i * .17, () => W.noise(.06, .08 + i * .04, 5600)); W.later(M.act, () => { W.noise(.6, .48, 5200); W.noise(1.5, .4, 420); W.tone(2500, .4, 'square', .11, -2000); W.tone(36, 1.5, 'sawtooth', .3, -14); W.shake(22); W.later(.2, () => { W.noise(.45, .36, 4200); W.shake(14); }); }); });
+      return { k: 'ring', ...S, t: 0, dur: M.act + 1.4 };
+    },
+  };
+  CASTS.ring = [[0, {}], [.45, { r: [3, -9], ang: -86, l: [1, -5], lean: -3, crouch: 3, wide: 12 }], [1, { r: [1, -11], ang: -94, l: [-1, -7], lean: -7, crouch: 4, wide: 14 }], [1.6, { r: [11, 7], ang: 66, l: [7, 6], lean: 9, crouch: 9, wide: 15 }], [2.45, { r: [11, 7], ang: 66, l: [7, 6], lean: 9, crouch: 9, wide: 15 }], [3, {}]];
+  const storm = (x, y) => [x, y - 138];
+  DRAW.ringcharge = {
+    dim: (e) => .48 * ramp(e.t, 0, CLIMA.ring.wu * .8),
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, CLIMA.ring.wu); if (u < .4) return; const L = [], f = floor(e.t * 10);
+      // where they will fall, the ground already crackles
+      for (let i = 0; i < RING.n; i++) { if (rnd(f * 7 + i) > (u - .4) * 1.4) continue; const [x, y] = ringAt(q.x, q.y, i); tree(L, x, y, x + (rnd(f + i) - .5) * 34, y - 6 - 12 * rnd(f + i + 3), f * 13 + i * 31, 1.4, 0); }
+      gold(g, L);
+    },
+    over(g, e, now) {
+      const q = e.q, u = ramp(e.t, 0, CLIMA.ring.wu); if (!casting(q, 'ring') || u < .06) return;
+      const [cx, cy] = storm(q.x, q.y), C = club(q, CASTS.ring), tx = C.hx + C.dx * 24, ty = C.hy + C.dy * 24, L = [], f = floor(e.t * 11);
+      if (u > .12 && u < .9) tree(L, tx, ty, cx + (rnd(f) - .5) * 50, cy + 12, f * 29, 2.2, 2);
+      if (u > .4) for (let i = 0; i < 3; i++) { if (rnd(f * 5 + i) < .45) continue; const bx = cx + (rnd(f + i) - .5) * 130, by = cy + 10; tree(L, bx, by, bx + (rnd(f + i + 2) - .5) * 60, by + 14 + 24 * rnd(f + i + 3), f * 41 + i * 7, 2.2, 1); }
+      around(g, q, e.cam, () => gold(g, L));
+      cloud(e.cam, g, cx, cy, 62 * out(u), e.t);
+      if (u > .45 && rnd(f + 9) > .4 && field(e.cam, cx - 80, cy - 40, cx + 80, cy + 40, e.t)) { blob(cx + (rnd(f) - .5) * 100, cy + 6, 20, 11, .5, 1.3); g.save(); g.globalAlpha *= .7; paint(g, GOLD); g.restore(); }
+    },
+  };
+  DRAW.ring = {
+    dim: (e) => .54 * (1 - ramp(e.t, .75, 1.4)),
+    ground(g, e) {
+      const q = e.t - CLIMA.ring.act; if (q < 0) return; const fade = 1 - ramp(e.t, e.dur - .5, e.dur);
+      g.save(); g.globalAlpha *= fade; for (let i = 0; i < RING.n; i++) { const [x, y] = ringAt(e.x, e.y, i); poly(g, ball(x, y + 2, 12 * out(ramp(q, 0, .1)), 8000 + i, .45), '#241804', null); } g.restore();
+    },
+    over(g, e, now) {
+      const M = CLIMA.ring, q = e.t - M.act, P = e.q, [cx, cy] = storm(e.x, e.y);
+      if (q >= 0) {
+        // they strike, go almost dark, strike again, then break up
+        const L = [], f = floor(q * 14), again = q > .22, life = q < .17 ? 1 : q < .22 ? .35 : q < .46 ? .9 : 1 - ramp(q, .46, .85), k = out(ramp(q, 0, .07)), feet = [];
+        for (let i = 0; i < RING.n; i++) {
+          const [x, y] = ringAt(e.x, e.y, i), sx = cx + cos(i * TAU / RING.n + .2) * 46, sy = cy + 12 + sin(i * TAU / RING.n + .2) * 8, seed = (again ? 911 : 31) + i * 137 + (q > .46 ? f * 19 : 0); feet.push([x, y]);
+          if (life > 0) { tree(L, sx, sy, sx + (x - sx) * k, sy + (y - sy) * k, seed, 8 * (.35 + .65 * life), q < .65 ? 2 : 0); if (k >= 1) for (let j = 0; j < 3; j++) { const an = j * TAU / 3 + rnd(seed + j) * 2, l = 16 + 24 * rnd(seed + j + 5); tree(L, x, y, x + cos(an) * l, y + sin(an) * l * .55, seed + 300 + j * 29, 2.2 * life, 0); } }
+        }
+        // then the current runs from one to the next, all the way round
+        const run = ramp(q, .08, .3), hold = 1 - ramp(q, .65, 1.05);
+        if (run > 0 && hold > 0) for (let i = 0; i < RING.n; i++) { if (i / RING.n > run) continue; const a = feet[i], b = feet[(i + 1) % RING.n]; L.push([fork(a[0], a[1], b[0], b[1], floor(q * 11) * 31 + i * 7, .18), 4.4 * hold]); }
+        around(g, P, e.cam, () => {
+          gold(g, L);
+          const core = 1 - ramp(q, .08, .6);
+          if (core > 0 && k >= 1) for (const [x, y] of feet) if (field(e.cam, x - 40, y - 30, x + 40, y + 30, e.t)) { blob(x, y, 17 * core, 11 * core, .6, 1.2); blob(x, y, 9 * core, 6 * core, 1.15, .5); paint(g, GOLD); }
+        });
+        if (!e.calm && q < .08) { g.fillStyle = `rgba(255,236,150,${.28 * (1 - q / .08)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+      }
+      const gone = ramp(q, .45, 1.2); g.save(); g.globalAlpha *= 1 - gone; cloud(e.cam, g, cx, cy, 62 * (1 - .35 * gone), e.t); g.restore();
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA }, casts: CASTS, draw: DRAW });
 })();
