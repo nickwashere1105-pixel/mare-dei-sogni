@@ -2229,6 +2229,116 @@
   // ================= Bamboo, T-Bone's sword =================
   ITEMS.add([sword('bamboo', 'Bamboo', 'greatsword', 156, 5.8, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'The long bastard sword of Vice Admiral T-Bone, the Ship Cutter. It cuts in straight lines and right angles.', 'Bone Soir', 'Bone Odori')]);
 
+  {
+    const E = ENERGY, BONE = E.palette(['#04140a', '#0c3620', '#1c6a3c', '#4ab86a', '#b8f4b0', '#fbfff4']), INK = '#0c3620', HOT = '#fbfff4';
+    const MOVE = {
+      // three squares are cut out of the air one inside the other, closing on the spot: the middle is cut three times
+      bamboo1: { name: 'Bone Soir', tone: [300, 700], m: 1.15, wu: .55, act: .14, rec: .7, stam: 36, stag: 40, knock: 20, cd: 10, far: 90, seek: 190, sizes: [72, 48, 26], gap: .13, ahead: 100 },
+      // one flying cut that only goes straight and turns at right angles, through whatever stands on its way
+      bamboo2: { name: 'Bone Odori', tone: [200, 900], m: 4.2, wu: .85, act: .14, rec: .9, stam: 52, stag: 150, knock: 220, cd: 17, far: 236, fly: .42, wide: 30, ahead: 140 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    // the flying cut's way, ahead of him (u) and to the side (v)
+    const WAY = [[14, 0], [56, 0], [56, -62], [118, -62], [118, 54], [180, 54], [180, 0], [236, 0]];
+    const way = (x, y, a, d) => { const k = d / MOVE.bamboo2.far, c = cos(a), s = sin(a); return WAY.map(([u, v]) => [x + c * u * k - s * v * k, y + s * u * k + c * v * k]); };
+    // the path as far as k (0..1) of its whole length
+    function upto(P, k) {
+      const L = P.slice(1).map((q, i) => hypot(q[0] - P[i][0], q[1] - P[i][1])); let left = L.reduce((m, n) => m + n, 0) * k; const out = [P[0]];
+      for (let i = 0; i < L.length && left > 0; i++) { const t = min(1, left / (L[i] || 1)); out.push([P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t]); left -= L[i]; }
+      return out;
+    }
+    // a thin body of light round a path, and the hard white edge of the cut down its middle
+    function glow(P, w) { for (let j = 0; j + 1 < P.length; j++) { const [a, b] = P[j], [c, d] = P[j + 1], m = Math.ceil(hypot(c - a, d - b) / 6) || 1; for (let i = 0; i <= m; i++) { const k = i / m; E.blob(a + (c - a) * k, b + (d - b) * k, w, w, .6, .7); E.blob(a + (c - a) * k, b + (d - b) * k, w * .5, w * .5, .95, .3); } } }
+    function edge(g, P, w) { if (w < 2) return; for (let j = 0; j + 1 < P.length; j++) { const [a, b] = P[j], [c, d] = P[j + 1], L = hypot(c - a, d - b) || 1, ux = (c - a) / L, uy = (d - b) / L, h = w / 2; poly(g, [[a - ux * h - uy * h, b - uy * h + ux * h], [c + ux * h - uy * h, d + uy * h + ux * h], [c + ux * h + uy * h, d + uy * h - ux * h], [a - ux * h + uy * h, b - uy * h - ux * h]], HOT, null); } }
+    // where the squares close: on the nearest enemy in front, or ahead. Every screen works it out alike
+    function mark(W, x, y, a) {
+      const M = MOVE.bamboo1; let best = null, near = M.seek;
+      for (const n of W.enemies()) { if (n.alive === false) continue; const d = hypot(n.x - x, n.y - y), off = abs(atan2(sin(atan2(n.y - y, n.x - x) - a), cos(atan2(n.y - y, n.x - x) - a))); if (d < near && off < .7 && W.clear(x, y, n.x, n.y)) { near = d; best = n; } }
+      if (best) return [best.x, best.y];
+      const d = split(W, x, y, a, M.far); return [x + cos(a) * d, y + sin(a) * d];
+    }
+    MOVE.bamboo1.tick = (p, mv, dt, W) => {
+      const M = MOVE.bamboo1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const [X, Y] = mark(W, p.x, p.y, p.face);
+      M.sizes.forEach((R, i) => SWORDS.after(.08 + i * M.gap, (W2) => { if (p.state === 'dead') return; const last = i === M.sizes.length - 1; let n = 0; for (const e of W2.targets()) if (abs(e.x - X) < R + (e.r || 8) && abs(e.y - Y) < R * .8 + (e.r || 8) && W2.clear(X, Y, e.x, e.y)) { W2.damage(e, { ...mv, stag: last ? 90 : mv.stag, knock: last ? 120 : mv.knock, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W2.freeze(last ? .12 : .05); W2.shake(last ? 9 : 4); } }));
+    };
+    MOVE.bamboo1.see = (W, q, S) => {
+      const M = MOVE.bamboo1, [X, Y] = mark(W, q.x, q.y, S.a);
+      if (S.near) M.sizes.forEach((_, i) => W.later(.08 + i * M.gap, () => { W.noise(.16, .3, 3200 + 900 * i); W.tone(900 + 300 * i, .14, 'square', .08, -500); W.shake(4 + 2 * i); if (i === 2) W.tone(70, .4, 'sine', .24, -24); }));
+      return { ...S, k: 'bamboo1', x: q.x, y: q.y, tx: X, ty: Y, dur: .9 };
+    };
+    MOVE.bamboo2.tick = (p, mv, dt, W) => {
+      const M = MOVE.bamboo2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, P = way(x, y, p.face, split(W, x, y, p.face, M.far)), struck = new Set(), steps = 10;
+      for (let i = 1; i <= steps; i++) SWORDS.after(M.fly * i / steps, (W2) => { if (p.state === 'dead') return; const Q = upto(P, i / steps); let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const near = Q.slice(1).some((b, j) => { const a = Q[j], dx = b[0] - a[0], dy = b[1] - a[1], k = max(0, min(1, ((e.x - a[0]) * dx + (e.y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(e.x - a[0] - dx * k, e.y - a[1] - dy * k) < M.wide + (e.r || 8); }); if (near && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, p.face); n++; } } if (n) { W2.freeze(.1); W2.shake(8); } });
+    };
+    MOVE.bamboo2.see = (W, q, S) => {
+      const M = MOVE.bamboo2;
+      if (S.near) { W.noise(.45, .3, 2600); for (let i = 0; i < 7; i++) W.later(M.fly * i / 7, () => { W.tone(500 + 130 * i, .08, 'square', .07, 200); W.noise(.07, .2, 4200); W.shake(3); }); W.later(M.fly, () => { W.noise(.45, .34, 1800); W.tone(62, .5, 'sine', .28, -20); W.shake(9); }); }
+      return { ...S, k: 'bamboo2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: M.fly + .55 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { bamboo: ['bamboo1', 'bamboo2'] },
+      casts: {
+        // the blade held upright before him, then three straight strokes, each at a right angle to the last
+        bamboo1: [[0, {}], [.6, { r: [4, -10], ang: -90, l: [2, -8], crouch: 3, wide: 10 }], [1, { r: [-4, -12], ang: -90, l: [-6, -10], lean: -4, crouch: 5, wide: 12 }], [1.3, { r: [12, -10], ang: 0, l: [8, -8], lean: 6, wide: 13 }], [1.7, { r: [12, 4], ang: 90, l: [8, 4], lean: 9, crouch: 7, wide: 14 }], [2.1, { r: [-4, 4], ang: 180, l: [-6, 4], crouch: 6, wide: 13 }], [2.6, { r: [8, -2], ang: 0, l: [5, -1], crouch: 4, wide: 11 }], [3, {}]],
+        // drawn back level beside his head, then shot out straight
+        bamboo2: [[0, {}], [.6, { r: [-7, -6], ang: 0, l: [-3, -5], lean: -4, crouch: 5, wide: 11 }], [1, { r: [-11, -6], ang: 0, l: [-6, -5], lean: -8, crouch: 7, wide: 14 }], [1.2, { r: [17, -3], ang: 0, l: [13, -2], lean: 14, crouch: 8, wide: 16 }], [2.4, { r: [15, -2], ang: 0, l: [11, -1], lean: 11, crouch: 6, wide: 14 }], [3, {}]],
+      },
+      draw: {
+        bamboo1charge: {
+          dim: (e) => .5 * ramp(e.t, 0, MOVE.bamboo1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.bamboo1.wu), x = q.x, y = q.y - HIP - 16, R = 34 * (1 - u) + 12, P = [[x - R, y - R], [x + R, y - R], [x + R, y + R], [x - R, y + R], [x - R, y - R]];
+            if (E.field(e.cam, x - 70, y - 70, x + 70, y + 70, now / 1000)) { glow(upto(P, u), 4 + 3 * u); E.paint(g, BONE); }
+            edge(g, upto(P, u), 2);
+            if (u > .75) SWORDS.pix.star(g, x, y, 5 + 11 * ramp(u, .75, 1), '#ffffff', .3, INK);
+          },
+        },
+        bamboo2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.bamboo2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.bamboo2.wu), c = cos(q.face), s = sin(q.face), x = q.x, y = q.y - HIP - 6, P = [[x - c * 16, y - s * 16], [x + c * (-16 + 52 * u), y + s * (-16 + 52 * u)]];
+            if (E.field(e.cam, x - 80, y - 70, x + 80, y + 60, now / 1000)) { glow(P, 4 + 7 * u); for (let i = 0; i < 16; i++) { const k = (rnd(i + 210) + e.t * 2) % 1, a = floor(rnd(i + 211) * 4) * PI / 2, r = 44 * (1 - k); E.blob(x + cos(a) * r + (rnd(i + 212) - .5) * 30, y + sin(a) * r, 2 + 5 * k * u, 2 + 5 * k * u, .5 + .3 * k, .4); } E.paint(g, BONE); }
+            edge(g, P, 3);
+          },
+        },
+        // the squares
+        bamboo1: {
+          dim: (e) => .6 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .55, .9)),
+          over(g, e, now) {
+            const M = MOVE.bamboo1, T = now / 1000, X = e.tx, Y = e.ty - HIP + 8, d = e.t - .08 - 2 * M.gap, die = ramp(d, .18, .5); if (die >= 1) return;
+            const paths = M.sizes.map((R, i) => { const k = ramp(e.t, i * M.gap, i * M.gap + .1), z = R * (1 + .12 * die); return k <= 0 ? null : upto([[X - z, Y - z * .8], [X + z, Y - z * .8], [X + z, Y + z * .8], [X - z, Y + z * .8], [X - z, Y - z * .8]], k); }).filter(Boolean);
+            const lead = [[e.x, e.y - HIP], [e.x, Y], [X - M.sizes[0], Y]];
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y, '#04140a', '#b8f4b0', e.cam[0], e.cam[1], 149); g.globalAlpha = 1; }
+            if (die < .6 && E.field(e.cam, Math.min(e.x, X) - 110, Math.min(e.y, Y) - 110, Math.max(e.x, X) + 110, Math.max(e.y, Y) + 100, T)) {
+              paths.forEach((P, i) => glow(P, (9 - i) * (1 - die) + 1)); if (e.t < .2) glow(lead, 5);
+              if (d >= 0) E.blob(X, Y, 30 * (1 - die) * out(ramp(d, 0, .08)) + 2, 26 * (1 - die) * out(ramp(d, 0, .08)) + 2, 1.1, .7);
+              E.paint(g, BONE);
+            }
+            for (const P of paths) edge(g, P, round(5 * (1 - die))); if (e.t < .2) edge(g, lead, 3);
+            if (d >= 0 && die < .4) SWORDS.pix.star(g, X, Y, 26 * (1 - die * 2), '#ffffff', .3, INK);
+            if (d >= 0) for (let i = 0; i < 60; i++) { const life = .2 + .3 * rnd(i + 250); if (d > life) continue; const side = floor(rnd(i + 251) * 4) * PI / 2, v = 90 + 180 * rnd(i + 252), w = (rnd(i + 253) - .5) * 120; dot(g, X + cos(side) * (60 + v * d) - sin(side) * w, Y + sin(side) * (48 + v * d) + cos(side) * w * .8, i % 3 ? '#b8f4b0' : '#ffffff', rnd(i + 254) < .3 ? 4 : 2); }
+          },
+        },
+        // the flying cut, drawn as far as it has flown, its point at the head of it
+        bamboo2: {
+          dim: (e) => .65 * ramp(e.t, 0, .06) * (1 - ramp(e.t, e.dur - .3, e.dur)),
+          over(g, e, now) {
+            const M = MOVE.bamboo2, T = now / 1000, go = ramp(e.t, 0, M.fly), d = e.t - M.fly, die = ramp(d, .12, .5); if (die >= 1) return;
+            const full = way(e.x, e.y - HIP, e.a, e.d), P = upto(full, go), head = P[P.length - 1], prev = P[P.length - 2] || full[0], ang = atan2(head[1] - prev[1], head[0] - prev[0]);
+            const xs = full.map((q) => q[0]), ys = full.map((q) => q[1]);
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, ...head, '#04140a', '#b8f4b0', e.cam[0], e.cam[1], 151); g.globalAlpha = 1; }
+            if (die < .6 && E.field(e.cam, Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60, T)) { glow(P, 13 * (1 - die) + 1); if (go >= 1) E.blob(...head, 30 * (1 - die) + 2, 30 * (1 - die) + 2, 1.05, .8); E.paint(g, BONE); }
+            edge(g, P, round(6 * (1 - die)));
+            if (die < .35) { const H = 22 * (1 - die * 2), at = (u, v) => [head[0] + cos(ang) * u - sin(ang) * v, head[1] + sin(ang) * u + cos(ang) * v]; poly(g, [at(H * 1.5, 0), at(-H * .4, H), at(0, 0), at(-H * .4, -H)], HOT, INK); }
+            for (let i = 0; i < 80; i++) { const born = rnd(i + 260) * M.fly, age = e.t - born; if (age < 0 || age > .2 + .3 * rnd(i + 261)) continue; const Q = upto(full, born / M.fly), [X, Y] = Q[Q.length - 1], a = floor(rnd(i + 262) * 4) * PI / 2, v = 60 + 130 * rnd(i + 263); dot(g, X + cos(a) * v * age, Y + sin(a) * v * age, i % 3 ? '#b8f4b0' : '#ffffff', rnd(i + 264) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
