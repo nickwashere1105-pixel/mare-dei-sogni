@@ -1455,7 +1455,23 @@
         return { k: 'blastwheel', ...S, t: 0, dur: M.act + .62 };
       },
     },
+    // Point-Blank: one thrust, and the charge in the head goes off in the first thing it meets
+    pointblank: {
+      name: 'Point-Blank Blast', m: 4.7, wu: .6, act: .14, rec: .6, stam: 46, stag: 210, knock: 320, cd: 15, far: 140, half: 20, radius: 74, tone: [70, 420],
+      tick(p, mv, dt, W) {
+        const M = KRIEG.pointblank; if (p.t < mv.wu + .08 || mv.loosed) return; mv.loosed = 1;
+        const d = strikes(W, p.x, p.y, p.face, M), x = p.x + cos(p.face) * d, y = p.y + sin(p.face) * d; let n = 0;
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, e.x === x && e.y === y ? p.face : atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .15 : .06); W.shake(15);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.1, .24, 3200); W.later(.08, () => { W.noise(.7, .6, 620); W.noise(.3, .4, 3800); W.noise(1.2, .26, 260); W.tone(110, .6, 'square', .18, -70); W.tone(40, 1.1, 'sawtooth', .28, -14); }); });
+        return { k: 'pointblank', ...S, x: q.x, y: q.y, d: strikes(W, q.x, q.y, S.a, KRIEG.pointblank), t: 0, dur: 1.1 };
+      },
+    },
   };
+  // where the point of the spear goes off: in the first one in its way, or at the end of the thrust
+  const strikes = (W, x, y, a, M) => { const F = first(W, x, y, a, M.far, M.half); return F.foe ? min(M.far, max(40, F.d + 24)) : F.d; };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1477,6 +1493,8 @@
   // drawn back, then swung the whole way round
   CASTS.blastwheel = [[0, {}], [.7, JAB(-3, -150, -5, -6)], [1, JAB(-4, -180, -6, -7)], [1.25, JAB(10, -90, 7, 4)], [1.5, JAB(14, 0, 8, 9)], [1.75, JAB(10, 90, 7, 8)], [2.1, JAB(4, 180, 2, 2)], [2.5, JAB(6, 160, 3, 3)], [3, {}]];
   CASTS.blastwheel.bare = true;
+  CASTS.pointblank = [[0, {}], [.5, JAB(-6, 0, -9, -4)], [1, JAB(-10, 0, -12, -7)], [1.25, JAB(18, 0, 10, 14)], [1.7, JAB(12, 0, 4, 2)], [2.5, JAB(9, 5, -2, -3)], [3, {}]];
+  CASTS.pointblank.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1686,5 +1704,37 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG }, casts: CASTS, draw: DRAW });
+  DRAW.pointblankcharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KRIEG.pointblank.wu); if (!casting(q, 'pointblank') || u < .2) return;
+      // the charge hisses and swells before the thrust
+      const C = club(q, CASTS.pointblank), x = C.hx + C.dx * 30, y = C.hy + C.dy * 30;
+      if (field(camOf(g), x - 50, y - 50, x + 50, y + 50, e.t)) { boom(x, y, 4 + 14 * u, 8, floor(e.t * 16), .75 + .25 * u); paint(g, BLAST); }
+    },
+  };
+  // the thrust leaves a tongue of fire behind it and ends in one great explosion that rolls up and burns out
+  function bursting(g, e, cam) {
+    const c = cos(e.a), s = sin(e.a), x0 = e.x + c * 34, y0 = e.y - HIP + s * 34, far = max(8, e.d - 34), t = e.t - .08; if (t < 0) return;
+    const grow = out(ramp(t, 0, .1)), die = ramp(t, .34, .9), bx = x0 + c * far, by = y0 + s * far - 16 * ramp(t, .1, .8), R = 54 * grow * (1 - die);
+    if (die >= .98 || !field(cam, min(x0, bx) - 130, min(y0, by) - 130, max(x0, bx) + 130, max(y0, by) + 130, e.t)) return;
+    const tail = out(ramp(t, .12, .4)), lead = far * out(ramp(t, 0, .06));
+    for (let d = far * tail; d <= lead; d += 3) { const u = d / far, r = (2 + 12 * u) * (1 - die); if (r > 1.6) blob(x0 + c * d, y0 + s * d, r, r * .75, .45 + .6 * u, .7); }
+    if (lead >= far) {
+      boom(bx, by, R, 13, floor(t * 12) * .7 + .3, 1 - .4 * die);
+      // smaller bursts break out of the sides of it a beat later
+      for (let i = 0; i < 4; i++) { const v = t - .08 - i * .045; if (v < 0) continue; const a = e.a + [-1.3, 1.25, -.35, .45][i], l = 46 + 18 * ramp(v, 0, .4); boom(bx + cos(a) * l, by + sin(a) * l * .8, 22 * out(ramp(v, 0, .08)) * (1 - ramp(v, .16, .5)), 8, i * 2, 1); }
+    }
+    paint(g, BLAST);
+  }
+  DRAW.pointblank = {
+    dim: (e) => .25 * (1 - ramp(e.t, .4, .9)),
+    ground(g, e) { bursting(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q; around(g, q, e.cam, () => beyond(g, e.x, e.y - HIP, e.a, () => bursting(g, e, e.cam)));
+      if (!e.calm && e.t >= .08 && e.t < .17) { g.fillStyle = `rgba(255,210,120,${.28 * (1 - (e.t - .08) / .09)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG }, casts: CASTS, draw: DRAW });
 })();
