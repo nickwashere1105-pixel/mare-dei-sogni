@@ -93,17 +93,46 @@
       flush(x1); }
     g.restore();
   }
-  // the wave: a thick curved lens of bent air round (x, y), its sharp front at radius r
-  function wave(g, x, y, a, A, r, power, calm) {
-    if (r < 20 || power <= 0) return; const thick = 96 * min(1, r / 140);
+  // ----- a shock wave as air really carries one: the world swims behind it, it has a hard bright lip, vapour and dust -----
+  const EARTH = ENERGY.palette(['#4e4030', '#5c4b37', '#6a5740', '#776248', '#836d50', '#8f7858']), SUNLIT = ENERGY.palette(['#8f7858', '#a38d68', '#b8a37e', '#cab795', '#dac9a9', '#e9dcc0']);
+  const VAPOUR = ENERGY.palette(['#aac6e4', '#bdd5ee', '#d0e3f6', '#e0eefb', '#eef7ff', '#ffffff']);
+  const noise = (v) => { const i = floor(v), f = v - i; return rnd(i) + (rnd(i + 1) - rnd(i)) * f; };
+  function wave(g, x, y, a, A, r, power, t, calm) {
+    if (r < 20 || power <= 0) return; const thick = 70 * min(1, r / 140), wake = 190 * min(1, r / 200);
     if (!calm) snap(g);
-    const pts = []; for (let i = 0; i <= 12; i++) { const b = a - A + 2 * A * i / 12; pts.push([x + cos(b) * r, y + sin(b) * r], [x + cos(b) * max(0, r - thick - 4), y + sin(b) * max(0, r - thick - 4)]); }
+    const pts = []; for (let i = 0; i <= 12; i++) { const b = a - A + 2 * A * i / 12; for (const rr of [r + 4, max(0, r - wake)]) pts.push([x + cos(b) * rr, y + sin(b) * rr]); }
     warp(g, min(...pts.map((p) => p[0])) - 6, min(...pts.map((p) => p[1])) - 6, max(...pts.map((p) => p[0])) + 6, max(...pts.map((p) => p[1])) + 6, (px, py) => {
-      const dx = px - x, dy = py - y, d = hypot(dx, dy); if (d > r || d < r - thick) return null; const off = atan2(sin(atan2(dy, dx) - a), cos(atan2(dy, dx) - a)); if (abs(off) > A) return null;
-      const w = thick * cos(off / A * PI / 2) ** .8, u = (d - (r - w)) / w; if (u < 0) return null; const k = sin(u * PI) * 46 * power; return [-dx / d * k, -dy / d * k, (.08 + .42 * u ** 3) * power]; }, !calm);
-    const arc = (rr, span, n) => Array.from({ length: n + 1 }, (_, i) => { const b = a - A * span + 2 * A * span * i / n; return [x + cos(b) * rr, y + sin(b) * rr]; });
-    line(g, arc(r, .98, 26), power > .6 ? 6 : power > .3 ? 4 : 2);
-    if (power > .35) line(g, arc(r - thick * .36, .7, 18), 2);
+      const dx = px - x, dy = py - y, d = hypot(dx, dy); if (d > r || d < r - wake) return null; const off = atan2(sin(atan2(dy, dx) - a), cos(atan2(dy, dx) - a)); if (abs(off) > A) return null;
+      const side = cos(off / A * PI / 2) ** .7, w = thick * side + 2, u = (d - (r - w)) / w;
+      if (u >= 0) { const k = sin(u * PI * .9) * 40 * power * side; return [-dx / d * k, -dy / d * k, (.04 + .44 * u ** 4) * power]; }
+      // behind the front the air is still boiling
+      const v = (d - (r - wake)) / (wake - w), k = v * v * 7 * power * side; if (k < 1) return null; return [sin(d * .13 - t * 34 + off * 9) * k, cos(d * .09 + t * 27 + off * 13) * k, 0]; }, !calm);
+    // the lip: bright, uneven, a cold fringe outside it and a warm one within
+    const was = g.globalAlpha, N = 40, at = (b, rr) => [x + cos(b) * rr, y + sin(b) * rr];
+    const lip = (rr, col, w, al, seed) => { for (let i = 0; i < N; i++) { const b0 = a - A + 2 * A * i / N, b1 = a - A + 2 * A * (i + 1) / N, side = cos((i + .5 - N / 2) / N * PI), k = al * power * min(1, side * 1.6) * (.45 + .75 * noise(i * .4 + seed + t * 9)); if (k < .06) continue; g.globalAlpha = was * min(1, k); stroke(g, [at(b0, rr), at(b1, rr)], side > .75 ? w : 2, col); } };
+    lip(r + 4, '#7fb8ff', 2, .8, 3); lip(r, '#ffffff', 4, 1.25, 11); lip(r - 4, '#fff0d8', 2, .7, 27); lip(r - thick * .62, '#e8f4ff', 2, .55, 41); lip(r - thick * 1.5, '#e8f4ff', 2, .25, 57);
+    g.globalAlpha = was;
+  }
+  // dust with a body to it: a shaded underside, and the tops caught by the sun. list = [x, y, radius]
+  function billow(g, list, t, a = 1) {
+    if (!list.length) return; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y, r] of list) { x0 = min(x0, x - r * 2); y0 = min(y0, y - r * 2); x1 = max(x1, x + r * 2); y1 = max(y1, y + r * 2); }
+    const was = g.globalAlpha; g.globalAlpha = was * a;
+    if (flare(g, x0, y0, x1, y1, t * .25)) { for (const [x, y, r] of list) ENERGY.blob(x, y, r * 1.1, r * .8, .8, 1.9); ENERGY.paint(g, EARTH); }
+    if (flare(g, x0, y0, x1, y1, t * .25 + 7)) { for (const [x, y, r] of list) ENERGY.blob(x - r * .12, y - r * .28, r * .8, r * .42, .6, 2.2); ENERGY.paint(g, SUNLIT); }
+    g.globalAlpha = was;
+  }
+  // a stone torn out of the ground: it spins, falls, hops once, and its shadow keeps to the floor
+  function stone(g, x, y, vx, vy, up, age, z, seed, shade) {
+    const G = 520, t1 = 2 * up / G, hop = age > t1, ta = hop ? age - t1 : age, u = hop ? up * .35 : up, h = max(0, u * ta - G / 2 * ta * ta), run = min(age, t1 * 1.35), X = x + vx * run, Y = y + vy * run;
+    if (shade) { if (h > 3) poly(g, oval(X, Y + 3, z * .9, z * .45, 8), 'rgba(20,30,10,.35)', null); return; }
+    const spin = seed + min(run, t1) * (9 + 7 * rnd(seed)), Q = [0, 1, 2, 3, 4].map((i) => { const b = spin + i / 5 * TAU, k = z * (.65 + .6 * rnd(seed + i + 2)); return [X + cos(b) * k, Y - h + sin(b) * k * .85]; });
+    poly(g, Q, seed % 2 ? '#7d6a50' : '#8a7a62', '#2a2018'); if (z > 3) poly(g, [Q[3], Q[4], Q[0], [X, Y - h]], '#b7a583', null);
+  }
+  // a fine break in the air: one pixel of white and one of shadow
+  function hair(g, x0, y0, a, len, seed, forks) {
+    if (len < 8) return; const pts = [[x0, y0]]; let px = x0, py = y0, b = a;
+    for (let i = 0; i < 5; i++) { b = a + (rnd(seed + i) - .5) * 1.5; px += cos(b) * len / 5; py += sin(b) * len / 5; pts.push([px, py]); if (forks && (i === 1 || i === 2)) hair(g, px, py, a + (i === 1 ? .85 : -.75), len * .45, seed + 13 * i, forks - 1); }
+    stroke(g, pts.map(([u, v]) => [u + 2, v + 2]), 2, '#41679c'); stroke(g, pts, 2, '#f4fbff');
   }
   const bladeAt = (q, u) => { const f = cos(q.face) < 0 ? -1 : 1; return [q.x - f * (26 + 10 * u), q.y - HIP + 2]; };
   const gathering = {
@@ -122,32 +151,52 @@
     },
     mura1: {
       dim: (e) => .3 * (1 - ramp(e.t, .7, 1.3)),
-      flash: (e) => .35 * (1 - ramp(e.t, 0, .1)),
+      flash: (e) => .3 * (1 - ramp(e.t, 0, .1)),
       ground(g, e) {
-        const M = MOVES.mura1, r = front(e.t), fade = 1 - ramp(e.t, e.dur - .9, e.dur);
-        for (let i = 0; i < 5; i++) { const a = e.a + (i - 2) * M.spread * .42; fissure(g, e.x + cos(e.a) * 18, e.y + 6, a, r * (.7 + .3 * rnd(i + 2)) - (i === 2 ? 0 : 30), (i === 2 ? 8 : 5) * fade, i * 37, e.t < .5, 1); }
+        const M = MOVES.mura1, t = e.t, r = front(t), fade = 1 - ramp(t, e.dur - .9, e.dur), A = M.spread;
+        // the earth split under its path: a dark depth, and the far lip catching the light
+        for (let i = 0; i < 5; i++) { const a = e.a + (i - 2) * A * .36, len = r * (.7 + .3 * rnd(i + 2)) - (i === 2 ? 0 : 36), w = (i === 2 ? 8 : 4) * fade; fissure(g, e.x + cos(e.a) * 18, e.y + 9, a, len, w + 1, i * 37, false, 1); fissure(g, e.x + cos(e.a) * 18, e.y + 6, a, len, w, i * 37, t < .35, 1); }
+        // grass laid flat by the wind of it
+        const was = g.globalAlpha;
+        for (let i = 0; i < 70; i++) { const a = e.a + (rnd(i + 500) - .5) * 2 * A, d = 40 + rnd(i + 501) * (M.range - 40), age = t - (d - 70) / M.speed; if (age < 0 || age > 1.1) continue; const x = e.x + cos(a) * d, y = e.y + sin(a) * d + 6, len = 6 + 14 * rnd(i + 502); g.globalAlpha = was * .7 * (1 - age / 1.1); stroke(g, [[x, y], [x + cos(a) * len, y + sin(a) * len]], 2, i % 3 ? '#d6f0a8' : '#3f7a3a'); }
+        g.globalAlpha = was;
       },
       over(g, e) {
-        const M = MOVES.mura1, t = e.t, r = front(t), x = e.x + cos(e.a) * 40, y = e.y - HIP * .5, arrive = (M.range - 70) / M.speed, A = M.spread;
-        // the dust it lifts, following the front and settling
-        const D = []; for (let i = 0; i < 14; i++) { const a = e.a + (rnd(i + 40) - .5) * 1.4 * A, d = 60 + rnd(i + 41) * (M.range - 60), age = t - (d - 70) / M.speed; if (age < 0 || age > 1.2) continue; D.push([e.x + cos(a) * d, e.y + sin(a) * d + 8 - 14 * age, (7 + 11 * out(min(1, age / .5))) * (1 - ramp(age, .4, 1)) + 2, .46 - .2 * age]); } dust(g, D, t);
-        for (let i = 0; i < 34; i++) { const a = e.a + (rnd(i + 60) - .5) * 2 * A, d = 50 + rnd(i + 61) * (M.range - 50), age = t - (d - 70) / M.speed; if (age < 0 || age > .9) continue; const px = e.x + cos(a) * d, py = e.y + sin(a) * d - (90 + 60 * rnd(i + 62)) * age + 160 * age * age, z = 2 + 4 * rnd(i + 63); g.fillStyle = i % 3 ? '#6e5638' : '#c9b48c'; g.fillRect(round(px / 2) * 2, round(py / 2) * 2, round(z / 2) * 2, round(z / 2) * 2); }
-        // the air itself rolls forward as one wave, and dies away past the end of its reach
-        const die = ramp(t, arrive, arrive + .45), R = r + 70 * die, wx = e.x - cos(e.a) * 10, wy = e.y - HIP * .5 - sin(e.a) * 10;
+        const M = MOVES.mura1, t = e.t, r = front(t), y = e.y - HIP * .5, x = e.x + cos(e.a) * 40, arrive = (M.range - 70) / M.speed, A = M.spread, die = ramp(t, arrive, arrive + .5), R = r + 90 * die, wx = e.x - cos(e.a) * 10, wy = y - sin(e.a) * 10;
+        const born = (d) => t - (d - 70) / M.speed;
+        // stones thrown up as the front passes, their shadows first
+        const rocks = (shade) => { for (let i = 0; i < 46; i++) { const a = e.a + (rnd(i + 60) - .5) * 2 * A, d = 40 + rnd(i + 61) * (M.range - 40), age = born(d); if (age < 0 || age > 1.3) continue; const v = 50 + 110 * rnd(i + 64); stone(g, e.x + cos(a) * d, e.y + sin(a) * d + 8, cos(a) * v, sin(a) * v * .7, 90 + 150 * rnd(i + 62), age, (2 + 5 * rnd(i + 63) ** 2) * (1 - ramp(age, 1, 1.3)), i * 7 + 1, shade); } };
+        rocks(true);
+        // the wall of dust that rises along its foot and rolls on after it
+        const back = [], fore = [];
+        for (let j = 0; j < 4; j++) for (let i = 0; i <= 22; i++) { const n = j * 23 + i, a = e.a + (i / 22 - .5 + (rnd(n + 40) - .5) * .05) * 1.8 * A, d = 70 + (j + .25 * rnd(n + 41)) * (M.range - 80) / 3.6, age = born(d); if (age < 0 || age > 1.3 || (i < 1 || i > 21) && j % 2) continue;
+          const roll = 34 * out(min(1, age / .8)), size = (10 + (8 + 2 * j) * out(min(1, age / .4)) * (.6 + .6 * rnd(n + 43))) * (1 - ramp(age, .5, 1.3)); if (size < 4) continue;
+          const px = e.x + cos(a) * (d + roll - 14), py = e.y + sin(a) * (d + roll - 14) + 10 - 16 * age; (py < e.y ? back : fore).push([px, py, size]); }
+        billow(g, back, t, .82); billow(g, fore, t, .82);
+        rocks(false);
         if (die < 1) {
-          wave(g, wx, wy, e.a, A * 1.1, R, 1 - die, e.calm);
-          // short breaks rooted in its front
-          for (let i = 0; i < 5; i++) { const b = e.a + (i - 2) * A * .5, px = wx + cos(b) * (R - 3), py = wy + sin(b) * (R - 3), len = (30 + 26 * rnd(i + floor(t * 14))) * (1 - die) * min(1, R / 150); crack(g, px, py, b + PI, len * 1.3, i * 61 + 4, 2, 1); crack(g, px, py, b + .12, len * .7, i * 67 + 9, 2, 0); }
-          if (t < .14) poly(g, rough(oval(x, y, 17, 17, 10), 9, 4), '#ffffff', '#3a5a8c');
+          wave(g, wx, wy, e.a, A * 1.1, R, 1 - die, t, e.calm);
+          // vapour wrung out of the air just behind the lip
+          if (!e.calm && R > 80 && flare(g, wx - R - 30, wy - R - 30, wx + R + 30, wy + R + 30, t)) { for (let i = 0; i < 46; i++) { const b = e.a + (rnd(i + 700) - .5) * 1.9 * A, rr = R - 16 - 44 * rnd(i + 701), size = (7 + 13 * rnd(i + 702)) * (1 - die); ENERGY.blob(wx + cos(b) * rr, wy + sin(b) * rr, size * (.8 + abs(sin(b))), size * (.8 + abs(cos(b))), .28 + .42 * rnd(i + 703), 1.9); } const was = g.globalAlpha; g.globalAlpha = was * .5 * (1 - die); ENERGY.paint(g, VAPOUR); g.globalAlpha = was; }
+          // air dragged along with it
+          const was = g.globalAlpha;
+          for (let i = 0; i < 34; i++) { const b = e.a + (rnd(i + 800) - .5) * 2 * A, len = 16 + 40 * rnd(i + 801), rr = R - 30 - 110 * ((rnd(i + 802) + t * 2.4) % 1); if (rr - len < 30) continue; g.globalAlpha = was * .55 * (1 - die); stroke(g, [[wx + cos(b) * (rr - len), wy + sin(b) * (rr - len)], [wx + cos(b) * rr, wy + sin(b) * rr]], 2, '#eaf6ff'); }
+          g.globalAlpha = was * (1 - die);
+          // the air giving way along the lip
+          for (let i = 0; i < 6; i++) { const b = e.a + (i - 2.5) * A * .38 + (rnd(i + floor(t * 16)) - .5) * .12, px = wx + cos(b) * (R - 2), py = wy + sin(b) * (R - 2), len = (34 + 34 * rnd(i + floor(t * 16))) * min(1, R / 150); hair(g, px, py, b + PI + (rnd(i) - .5), len, i * 61 + floor(t * 16) * 3, 1); hair(g, px, py, b + (rnd(i + 1) - .5), len * .5, i * 67 + 9 + floor(t * 16), 0); }
+          g.globalAlpha = was;
         }
-        // broken-off pieces hanging in the air behind the front
-        for (let i = 0; i < 12; i++) { const a = e.a + (rnd(i + 90) - .5) * 2 * A, d = 60 + rnd(i + 91) * (M.range - 40), age = t - (d - 70) / M.speed; if (age < 0 || age > .8) continue; chip(g, x + cos(a) * (d + 40 * age), y + sin(a) * (d + 40 * age) + 30 * age * age, (4 + 6 * rnd(i + 92)) * (1 - age / .8), rnd(i) * 6 + age * 4, !e.calm); }
-        // on whoever it reaches: the air breaks round them
-        for (const n of e.on) { const q = t - n.at; if (q < 0 || q > .45) continue; const nx = n.x, ny = n.y - HIP, k = out(ramp(q, 0, .12));
-          for (let i = 0; i < 5; i++) crack(g, nx, ny, i / 5 * TAU + rnd(i), (16 + 18 * rnd(i + 3)) * k * (1 - ramp(q, .25, .45)), i * 71 + 5, 2, 0);
-          if (q < .1) star(g, nx, ny, 26, '#ffffff', .3, '#9ac4f0');
-          const R = 12 + 46 * out(ramp(q, 0, .35)); if (q < .35) { if (!e.calm) { snap(g); warp(g, nx - R, ny - R * .7, nx + R, ny + R * .7, (px, py) => { const dx = px - nx, dy = (py - ny) / .7, d = hypot(dx, dy) || 1, u = (d - R * .5) / (R * .5); if (u < 0 || u > 1) return null; const k = sin(u * PI) * 16 * (1 - q / .35); return [-dx / d * k, -dy / d * k * .7, .2 * (1 - q / .35)]; }); } line(g, [...oval(nx, ny, R, R * .7, 18), [nx + R, ny]]); }
-          dust(g, [[nx - 16 - 30 * q, n.y + 6, 16 * (1 - q * 2.2) + 2, .5], [nx + 16 + 30 * q, n.y + 6, 16 * (1 - q * 2.2) + 2, .5]], t); }
+        // the path of the blade itself, a smear through the air that is gone in a blink
+        if (t < .22) { const was = g.globalAlpha, k = ramp(t, 0, .22); g.globalAlpha = was * (1 - k); SWORDS.pix.crescent(g, e.x + cos(e.a) * 14, y - 4, e.a, 52 + 14 * k, 20 * (1 - k) + 3, '#ffffff', '#9ac4f0', 1.9, .85); g.globalAlpha = was; }
+        if (t < .12) star(g, x, y, 34, '#ffffff', .4, '#9ac4f0');
+        // on whoever it reaches: the air bulges round them, bursts, and the ground answers
+        for (const n of e.on) { const q = t - n.at; if (q < 0 || q > .7) continue; const nx = n.x, ny = n.y - HIP, k = ramp(q, 0, .35), R2 = 14 + 52 * out(k), was = g.globalAlpha;
+          if (q < .35) { if (!e.calm) { snap(g); warp(g, nx - R2, ny - R2 * .8, nx + R2, ny + R2 * .8, (px, py) => { const dx = px - nx, dy = (py - ny) / .8, d = hypot(dx, dy) || 1, u = (d - R2 * .35) / (R2 * .65); if (u < 0 || u > 1) return null; const s = sin(u * PI) * 20 * (1 - k); return [-dx / d * s, -dy / d * s * .8, .34 * u * u * u * (1 - k)]; }); }
+            g.globalAlpha = was * (1 - k); stroke(g, [...oval(nx, ny, R2, R2 * .8, 24), [nx + R2, ny]], 2, '#ffffff');
+            for (let i = 0; i < 11; i++) { const b = i / 11 * TAU + rnd(i), r0 = R2 * .5, r1 = R2 * (1.1 + .7 * rnd(i + 2)); stroke(g, [[nx + cos(b) * r0, ny + sin(b) * r0 * .8], [nx + cos(b) * r1, ny + sin(b) * r1 * .8]], 2, '#ffffff'); } g.globalAlpha = was; }
+          if (q < .2) { for (let i = 0; i < 3; i++) hair(g, nx, ny, rnd(i + 4) * TAU, 30 + 20 * rnd(i), i * 71 + 5, 1); if (q < .09) star(g, nx, ny, 28, '#ffffff', .3, '#9ac4f0'); }
+          billow(g, [-1, 1].flatMap((s) => [[nx + s * (12 + 40 * out(q / .7)), n.y + 6 - 8 * q, 15 * (1 - q / .7) + 3], [nx + s * (4 + 20 * out(q / .7)), n.y + 8, 12 * (1 - q / .7) + 2]]), t, .9);
+          for (let i = 0; i < 8; i++) stone(g, nx, n.y + 6, (rnd(i + n.x) - .5) * 190, (rnd(i + n.y) - .5) * 80, 110 + 90 * rnd(i + 5), q, 2 + 3 * rnd(i + 9), i * 3 + 1, false); }
       },
     },
 
