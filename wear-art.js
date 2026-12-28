@@ -32,6 +32,11 @@ window.WEARART = (() => {
       line(x + sa * 1.5, y - ca * 1.5, a + Math.PI / 2, 3, q.guard); if (q.basket) { line(x - sa * 1.6 * side, y + ca * 1.6 * side, a + Math.PI, 3, q.guard); } return t; },
     dagger(x, y, a, q) { const sd = -turned; line(x, y, a + Math.PI, 2, q.hilt); if (q.bend) curved(x, y, a, q, q.bend * sd, 1, () => q.spine), curved(x + S(a) * .8 * sd, y - C(a) * .8 * sd, a, q, q.bend * sd, 1, (i) => (i < q.len ? q.blade : null)); else { line(x + S(a) * .8, y - C(a) * .8, a, q.len - 2, q.spine, 1, 1); line(x, y, a, q.len, q.blade, 1, 1); } if (q.guard) line(x + S(a), y - C(a), a + Math.PI / 2, 2, q.guard); return tipOf(x, y, a, q.len + 1); },
     great(x, y, a, q) {
+      if (q.end === 'kanabo') { // the iron club: thin grip, a shaft that thickens to a studded head
+        const n = q.len; run(x, y, a + Math.PI, 6, (i) => (i > 5.4 ? q.guard : R(i) % 2 ? q.wrap : q.hilt), 2); line(x, y, a, n * .45, q.blade, 2); line(x, y, a, n + 3, q.blade, q.wide, n * .45); line(x, y, a, n + 2, q.hi, 1, 2);
+        line(x + S(a) * 2.5, y - C(a) * 2.5, a + Math.PI / 2, 5, q.guard);
+        for (let d = n * .5; d <= n + 2; d += 3) for (const s of [-1, 1]) { const [px, py] = tipOf(x - S(a) * s * (q.wide / 2 + .5), y + C(a) * s * (q.wide / 2 + .5), a, d); P(R(px), R(py), 1, 1, q.stud); }
+        return tipOf(x, y, a, n + 4); }
       const ca = C(a), sa = S(a), w = q.wide, n = q.len, off = (d) => [x - sa * d, y + ca * d], W = q.guardW || 6; run(x, y, a + Math.PI, 5, (i) => (i > 4.4 ? q.guard : R(i) % 2 ? shade(q.hilt, .18) : q.hilt), 2);
       line(x, y, a, n - (q.end === 'point' ? 2 : q.end === 'slant' ? 3 : 0), q.blade, w, 2); if (q.end === 'point') line(x, y, a, n, q.blade, 1, n - 2);
       if (q.end === 'slant') { line(...off(turned * (w / 2 - 1)), a, n, q.blade, 2, n - 4); line(x, y, a, n - 1, q.blade, 2, n - 4); }
