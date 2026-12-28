@@ -146,6 +146,7 @@
     alvidamace: { art: 'great', end: 'mace', carry: 'back', len: 17, wide: 4, blade: '#6e7482', hi: '#c6ccd8', lo: '#42464f', stud: '#e8ecf4', guard: '#b08a3a', hilt: '#a83c62', wrap: '#6e2440' },
     mr4bat: { art: 'great', end: 'bat', carry: 'back', len: 18, wide: 4, blade: '#77808f', hi: '#d0d8e6', lo: '#454b58', paint: '#c8342c', hilt: '#3a2a24', wrap: '#6e5040', guard: '#454b58' },
     kalifawhip: { art: 'whip', carry: 'hip', len: 16, cord: '#1a1620', hi2: '#2e2838', lo: '#050408', hi: '#6a6278', thorn: '#d8d4e4', hilt: '#1c1a24', wrap: '#4a4460', cap: '#d0a840' },
+    sadiwhip: { art: 'whip', carry: 'hip', len: 18, cord: '#b81c24', hi2: '#e0383c', lo: '#58080e', hi: '#ff8a78', thorn: '#e0383c', hilt: '#2a2a34', wrap: '#686878', cap: '#d8dce4' },
     nonosama: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#e0a81e', hi: '#ffe680', lo: '#96680c', rings: ['#fff0a0', '#b8860b'] },
     sabopipe: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#7c879c', hi: '#d4dce8', lo: '#454d60', rings: ['#aab4c6', '#3a4254'] },
     kumadoristaff: { art: 'staff', khakkhara: 1, carry: 'back', len: 22, tail: 13, wood: '#7a4c2c', hi: '#b07c48', lo: '#4a2a14', gold: '#f0c038', ring: '#ffe890' },
