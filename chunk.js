@@ -259,6 +259,13 @@ window.CHUNK = (() => {
           for (let d = 1.5; d <= n + 1.5; d += .5) { p(d, d > n + .5 ? w.edge || '#ffffff' : w.blade, bow(d)); if (d < n + .5) p(d, w.spine, bow(d) + up); }
           way(-2, 0, (d) => (R(d) % 2 ? w.wrap || w.guard : w.hilt)); for (const e of [-1.5, -.5, .5, 1.5]) p(1, w.guard, e); p(-2.5, w.guard); break; }
         p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
+      // Pretzel: a huge double-edged blade on a round biscuit for a guard, dark line all round
+      case 'great': if (w.biscuit) { const INK = '#14141c', z = n + 3;
+          const wide = (d) => (d > z - 4 ? (z - d) * .45 : 1.8);
+          for (let d = 3; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : o * up > .8 ? w.hi : Math.abs(o) < .4 ? w.spine : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
+          way(-4, 0, (d) => (d < -3 ? w.guard : R(d * 2) % 2 ? w.wrap : w.hilt));
+          for (let d = -.5; d <= 4.5; d += .5) for (let o = -4; o <= 4; o += .5) { const r = Math.hypot((d - 2) * 1.35, o), edge = 3 + .5 * Math.cos(Math.atan2(o, d - 2) * 8); if (r > edge + 1) continue; p(d, r > edge ? INK : r > edge - 1 ? w.crust : w.guard, o); }
+          for (const [d, o] of [[2, 0], [2, 2], [2, -2], [1, 1], [3, -1]]) p(d, w.crust, o); break; }
       case 'great': { const z = n + (w.end === 'bulb' ? 0 : 1); way(-2.5, 0, (d) => (d < -2 ? w.guard : R(d) % 2 ? mix(w.hilt, '#ffffff', .18) : w.hilt)); way(1.5, z - (w.end === 'flat' ? 0 : 1), w.blade); way(1.5, z, w.hi, up); if (w.wide > 3) way(2, z - 1, w.blade, -up); if (w.end === 'bulb') for (const e of [-1, 0, 1]) way(z - 1, z + 1, e === up ? w.hi : w.blade, e); for (const e of [-2, -1, 0, 1]) p(1, w.guard, e * -up); break; }
       case 'staff': way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
       case 'spear': { const h = R(w.head / 2);
