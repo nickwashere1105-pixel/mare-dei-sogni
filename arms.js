@@ -961,5 +961,60 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO }, casts: CASTS, draw: DRAW });
+  // ---------- Mogura, Katakuri's trident ----------
+  // Triple Jab: three quick short stabs, a little high, a little low, then straight and hardest
+  const POLE = {
+    jabs: {
+      name: 'Triple Jab', m: .9, wu: .26, act: .46, rec: .3, stam: 24, stag: 40, knock: 40, cd: 6, far: 96, gap: .15, turn: [-.28, .28, 0], tone: [380, 700],
+      tick(p, mv, dt, W) {
+        const M = POLE.jabs; if (p.t < mv.wu) return;
+        if (mv.n === undefined) mv.n = 0;
+        while (mv.n < 3 && p.t >= mv.wu + .05 + mv.n * M.gap) {
+          const k = mv.n++, a = p.face + M.turn[k], c = cos(a), s = sin(a), far = M.far + (k === 2 ? 18 : 0); let hit = 0;
+          for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > far + r || abs(dy * c - dx * s) > 12 + along * .16 + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill', stag: k === 2 ? 90 : mv.stag, knock: k === 2 ? 210 : mv.knock }, a); hit++; }
+          if (hit) { W.freeze(k === 2 ? .09 : .035); W.shake(k === 2 ? 7 : 3); }
+        }
+      },
+      see(W, q, S) {
+        const M = POLE.jabs;
+        loud(W, S.near, () => { for (let k = 0; k < 3; k++) W.later(.05 + k * M.gap, () => { W.noise(.09, .2 + k * .06, 4800 - k * 700); W.tone(900 - k * 130, .08, 'sawtooth', .08, -500); }); W.later(.05 + 2 * M.gap, () => W.tone(70, .35, 'sawtooth', .18, -30)); });
+        return { k: 'jabs', ...S, t: 0, dur: .75 };
+      },
+    },
+  };
+  const JAB = (x, ang, l, lean) => ({ r: [x, -1], ang, l: [l, 0], lean, crouch: 8, wide: 15 });
+  CASTS.jabs = [[0, {}], [.8, JAB(-5, 0, -9, -3)], [1, JAB(-7, 0, -10, -4)], [1.11, JAB(14, -12, 6, 9)], [1.28, JAB(1, 0, -6, 2)], [1.44, JAB(14, 12, 6, 9)], [1.61, JAB(1, 0, -6, 2)], [1.77, JAB(17, 0, 8, 12)], [2.45, JAB(16, 0, 7, 10)], [3, {}]];
+  const VIOLET = ENERGY.palette(['#4a2a78', '#7a50b8', '#a888e0', '#d4c4f8', '#f0eaff', '#ffffff']);
+  // one pointed body of force from (x, y) along a: len long, h thick at its fattest
+  function stab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8); if (r >= 2) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.3 + .75 * min(1, u * 1.3)), .5); } }
+  const gripOf = (q) => { const C = club(q, CASTS.jabs); return [C.hx, C.hy]; };
+  // one picture of force for all three jabs, painted twice: whole under the pirate, so Mogura lies on top of it,
+  // and again over everything but only past the prongs, so the points run across whoever is stabbed
+  const camOf = (g) => { const m = g.getTransform(); return [-m.e / m.a, -m.f / m.d]; };
+  function force(g, e, cam) {
+    const M = POLE.jabs, q = e.q, [hx, hy] = casting(q, 'jabs') ? gripOf(q) : [q.x, q.y - HIP], live = [];
+    for (let k = 0; k < 3; k++) { const t = e.t - .05 - k * M.gap + .04; if (t < 0) continue; const grow = out(ramp(t, 0, .07)), fade = 1 - ramp(e.t, .46 + k * .04, .68 + k * .03); if (fade > .03) live.push({ a: e.a + M.turn[k], len: (k === 2 ? M.far + 16 : M.far - 14) * grow, fade, k }); }
+    if (!live.length || !field(cam, hx - 160, hy - 130, hx + 160, hy + 130, e.t)) return;
+    for (const S of live) stab(hx, hy, S.a, S.len, (S.k === 2 ? 15 : 12) * S.fade, .45 + .6 * S.fade);
+    paint(g, VIOLET);
+  }
+  DRAW.jabscharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, POLE.jabs.wu); if (!casting(q, 'jabs') || u < .3) return;
+      const [hx, hy] = gripOf(q), x = hx + cos(q.face) * 46, y = hy + sin(q.face) * 46;
+      if (field(camOf(g), x - 30, y - 30, x + 30, y + 30, e.t)) { blob(x, y, 20 * u, 9 * u, .95, .6); paint(g, VIOLET); }
+    },
+  };
+  DRAW.jabs = {
+    ground(g, e) { force(g, e, camOf(g)); },
+    over(g, e) {
+      const q = e.q, [hx, hy] = casting(q, 'jabs') ? gripOf(q) : [q.x, q.y - HIP], c = cos(e.a), s = sin(e.a), x = hx + c * 54, y = hy + s * 54;
+      // the half of the world past the prongs
+      g.save(); g.beginPath(); g.moveTo(x - s * 400, y + c * 400); g.lineTo(x - s * 400 + c * 600, y + c * 400 + s * 600); g.lineTo(x + s * 400 + c * 600, y - c * 400 + s * 600); g.lineTo(x + s * 400, y - c * 400); g.closePath(); g.clip();
+      force(g, e, e.cam); g.restore();
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE }, casts: CASTS, draw: DRAW });
 })();
