@@ -97,6 +97,7 @@
     tidecaller: sword('#b8e0d0', '#549a86', '#8a2424', '#f0d0a8', '#a8b0b8', '#9a2a26', { wave: '#ffffff' }),
     wado: sword('#ffffff', '#bcc8d4', '#f0f0ec', '#b8bcc4', '#e8c040', '#f6f6f2'),
     kitetsu: sword('#e8e2ee', '#9a86a8', '#8a1626', '#f0c8b8', '#c89c40', '#a8182c', { wave: '#ffffff' }),
+    shigure: sword('#f0f6ff', '#a8b8cc', '#2a3a5a', '#8ea0c0', '#d4a838', '#7a1f2a'),
     shusui: sword('#4a4258', '#1c1822', '#24666c', '#0f2c30', '#d8a838', '#1a161e', { edge: '#c06a9a', band: '#a02a3a', thick: 1 }),
     kikoku: sword('#e8eef4', '#9aa6b8', '#241420', '#e8e4d8', '#f4f0e8', '#1a1418', { len: 22, cross: '#f4f0e8', tassel: '#d0342c', long: 1 }),
     soulsolid: sword('#eefcf8', '#9ac8c0', '#4a2a1a', '#6a4028', '#4a2a1a', '#5a3620', { len: 16, long: 1 }),
