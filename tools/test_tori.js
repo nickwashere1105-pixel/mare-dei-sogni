@@ -13,7 +13,8 @@ const check = (name, ok, more = '') => { if (ok) passed++; else failed++; consol
 
 async function alone(browser, S) {
   const { page, errors } = await open(browser, S.url, true), run = (ms) => page.evaluate((t) => window.__run(t), ms), ev = (f, a) => page.evaluate(f, a);
-  await run(1500); await ev(() => { window.GAME.DEV.clear(); window.__game.player.fruit = null; window.__game.eatFruit('tori'); }); await run(3000);
+  await run(1500); await require('./fixtures/test-weapons.js')(page);
+  await ev(() => { window.GAME.DEV.clear(); window.__game.player.fruit = null; window.__game.eatFruit('tori'); }); await run(3000);
   check('the fruit can be eaten', await ev(() => window.__game.player.fruit === 'tori'));
   const home = await ev(() => [window.__game.player.x, window.__game.player.y]);
   // a fresh fight: these enemies, this far in front, and a rested pirate
