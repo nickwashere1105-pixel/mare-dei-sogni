@@ -114,7 +114,8 @@
   function collapse(g, e) {
     const t = e.t, x = e.x, y = e.y, reach = broke(t), heal = ramp(t, e.dur - 1.1, e.dur); if (reach < 30) return;
     snap(g);
-    const L = plates(x, y).filter((P) => P.r - 40 < reach);
+    const when = (P) => { const b = MOVES.mura2.stages.find((s) => s.r >= P.r - 40) || MOVES.mura2.stages[3]; return b.at + .22 * min(1, P.r / b.r); };
+    const L = plates(x, y).filter((P) => P.r - 40 < reach && t >= when(P));
     // the dark under the world, with light running deep in it
     const was = g.globalAlpha; g.globalAlpha = was * (1 - heal);
     for (const P of L) poly(g, P.Q, '#0d0805', '#0d0805');
@@ -126,15 +127,17 @@
     // the plates, the far ones first
     const order = L.map((P) => { const cx = P.Q.reduce((v, p) => v + p[0], 0) / 8, cy = P.Q.reduce((v, p) => v + p[1], 0) / 8; return { P, cx, cy }; }).sort((a, b) => a.cy - b.cy);
     for (const { P, cx, cy } of order) {
-      const born = MOVES.mura2.stages.find((s) => s.r >= P.r - 40) || MOVES.mura2.stages[3], age = t - born.at - .22 * min(1, P.r / born.r); if (age < 0) continue;
+      const born = MOVES.mura2.stages.find((s) => s.r >= P.r - 40) || MOVES.mura2.stages[3], age = t - when(P);
       const d = hypot(cx - x, (cy - y) / FLAT) || 1, ux = (cx - x) / d, uy = (cy - y) / d, n = P.n;
       // thrown high, comes down hard, and lies broken; every later stage jolts it again
       const jump = sin(min(1, age / .75) * PI) * (26 + 44 * rnd(n + 50)) * (P.j < 2 ? 1.2 : 1), rest = 4 + 20 * rnd(n + 51) * (rnd(n + 52) < .3 ? 1.9 : 1);
       let jolt = 0; for (const s of MOVES.mura2.stages) { const q = t - s.at; if (q > 0 && q < .3 && s.at > born.at) jolt = sin(q / .3 * PI) * 14 * rnd(n + 53); }
       const open = out(min(1, age / .18)) * (1 - heal), up = (jump + rest * min(1, age / .3) + jolt) * (1 - heal), gap = (3 + 13 * rnd(n + 54) + 8 * max(0, 1 - P.j / 3)) * open;
       const tx = (rnd(n + 55) - .5) * .34 * open - ux * .12 * open, ty = (rnd(n + 56) - .5) * .3 * open - uy * .1 * open;
+      g.globalAlpha = was * (1 - heal * heal);
       plate(g, P, ux * gap, uy * gap * FLAT, up, (12 + 16 * rnd(n + 57)) * open + up * .5, tx, ty, (tx * .9 - ty * .5) * .7);
     }
+    g.globalAlpha = was;
   }
   const rings = (g, x, y, t, col, n = 3) => { for (let i = 0; i < n; i++) { const k = (t * 1.6 + i / n) % 1, r = 12 + 46 * (1 - k); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, 0, PI), 2, col); stroke(g, SWORDS.pix.arc(x, y, r, r * .7, 0, PI, TAU), 2, col); } };
 
