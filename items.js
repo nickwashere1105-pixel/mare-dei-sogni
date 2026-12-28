@@ -42,6 +42,9 @@ window.ITEMS = (() => {
     W('enma', 'Enma', 'katana', 'katana', 'Sword', 156, 'Fast', 20, 4.4, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords, once Kozuki Oden\'s. It draws the Haki out of whoever swings it and cuts deeper than asked.', { skill: { name: 'Hiryu Kaen' }, skill2: '1080 Pound Phoenix' }),
     W('habakiri', 'Ame no Habakiri', 'katana', 'katana', 'Sword', 158, 'Fast', 20, 4.6, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'One of the 21 Great Grade swords, the other of Kozuki Oden\'s two blades. Its name says it can cut the heavens.', { skill: { name: 'Heavenly Severance' }, skill2: 'Ama no Ryu' }),
     W('yoru', 'Yoru', 'greatsword', 'greatsword', 'Sword', 172, 'Slow', 28, 9, { str: 'A', dex: 'C', tec: 'B' }, 'legendary', 'The black blade of Dracule Mihawk, one of the twelve Supreme Grade swords. A cross as long as its bearer, and it cuts whatever he asks of it.', { skill: { name: "World's Edge" }, skill2: 'Black Horizon' }),
+    // clubs, staffs and the rest: their moves are in arms.js
+    W('hassaikai', 'Hassaikai', 'greatsword', 'greatsword', 'Club', 188, 'Slow', 26, 14, { str: 'A', dex: 'D', tec: 'C' }, 'mythical', 'Kaido\'s iron club, studded from the middle to the head. Heavier than a man, and he swings it with one hand.', { skill: { name: 'Thunder Bagua' }, skill2: 'Ragnaraku' }),
+    W('takeru', 'Takeru', 'greatsword', 'greatsword', 'Club', 174, 'Slow', 24, 12, { str: 'B', dex: 'C', tec: 'C' }, 'mythical', 'The iron club Yamato swings in Wano. Long, studded and as cold to the touch as snow.', { skill: { name: 'Raimei Hakke' }, skill2: 'Shinsoku Hakujaku' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------

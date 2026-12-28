@@ -99,6 +99,8 @@
     kitetsu: sword('#e8e2ee', '#9a86a8', '#8a1626', '#f0c8b8', '#c89c40', '#a8182c', { wave: '#ffffff' }),
     shusui: sword('#4a4258', '#1c1822', '#24666c', '#0f2c30', '#d8a838', '#1a161e', { edge: '#c06a9a', band: '#a02a3a', thick: 1 }),
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
+    hassaikai: { art: 'great', end: 'kanabo', carry: 'back', len: 24, wide: 5, blade: '#423a52', hi: '#5c5474', lo: '#282234', stud: '#c4c0d8', guard: '#b08a3a', hilt: '#5a2a26', wrap: '#2a1418' },
+    takeru: { art: 'great', end: 'kanabo', carry: 'back', len: 25, wide: 5, blade: '#3c5062', hi: '#5a7488', lo: '#24303e', stud: '#e4f2f4', guard: '#c04858', hilt: '#e8e0d8', wrap: '#a83848' },
     enma: sword('#9a78dc', '#3e2a78', '#1c1426', '#8a56c8', '#e8c86a', '#46296e', { edge: '#ecd8ff', band: '#c080ff' }),
     cutlass: { art: 'cutlass', carry: 'hip', len: 12, bend: .35, blade: '#b0a294', spine: '#8a7a6a', spots: '#8a4a2a', guard: '#a07c30', hilt: '#6a3a1e', saya: '#5a3a22' },
     officercutlass: { art: 'cutlass', carry: 'hip', len: 13, bend: .35, blade: '#e6ecf4', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#24365a', saya: '#1f2c48', band: '#f0c850' },

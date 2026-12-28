@@ -2152,9 +2152,9 @@
   }
   // red afterimages: each one is a copy of the exact frame the pirate was in, on one of 6 canvases that are used over and over
   function ghosts(p, s, o, now, spd) {
-    const G = p.gh = p.gh || { list: Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = 96; c.height = 108; return { c, x: c.getContext('2d'), t: -1e9 }; }), i: 0, last: 0 }, fast = p.state === 'dodge' || (spd > 105 && p.state === 'move');
+    const G = p.gh = p.gh || { list: Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = 96; c.height = 108; return { c, x: c.getContext('2d'), t: -1e9 }; }), i: 0, last: 0 }, fast = !!o.force || p.state === 'dodge' || (spd > 105 && p.state === 'move');
     for (const g of G.list) { const k = (now - g.t) / 230; if (k >= 1 || k < 0) continue; ctx.globalAlpha = .62 * (1 - k); ctx.drawImage(g.c, g.px - 48, g.py - 101); } ctx.globalAlpha = 1;
-    if (fast && now - G.last > (p.state === 'dodge' ? 34 : 62)) { G.last = now; const g = G.list[G.i = (G.i + 1) % 6]; g.t = now; g.px = Math.round(p.x); g.py = Math.round(p.y); g.x.globalCompositeOperation = 'source-over'; g.x.clearRect(0, 0, 96, 108); PX.draw(g.x, s, { ...o, x: 24, y: 40 }); g.x.globalCompositeOperation = 'source-atop'; g.x.fillStyle = 'rgba(240,52,36,.84)'; g.x.fillRect(0, 0, 96, 108); }
+    if (fast && now - G.last > (p.state === 'dodge' || o.force ? 34 : 62)) { G.last = now; const g = G.list[G.i = (G.i + 1) % 6]; g.t = now; g.px = Math.round(p.x); g.py = Math.round(p.y); g.x.globalCompositeOperation = 'source-over'; g.x.clearRect(0, 0, 96, 108); PX.draw(g.x, s, { ...o, x: 24, y: 40 }); g.x.globalCompositeOperation = 'source-atop'; g.x.fillStyle = o.tint || 'rgba(240,52,36,.84)'; g.x.fillRect(0, 0, 96, 108); }
     if (fast && p.state !== 'attack') { const v = p.state === 'dodge' ? [p.dodgeX || 0, p.dodgeY || 0] : [p.vx / spd, p.vy / spd]; for (let i = 0; i < 5; i++) { const l = 13 + ((now / 7 + i * 23) % 26), w = ((i * 37) % 30) - 26; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.75)' : 'rgba(255,120,100,.8)'; for (let j = 0; j < 9; j++) ctx.fillRect(Math.round(p.x - v[0] * (l + j) - (Math.abs(v[1]) > .7 ? w + 11 : 0)), Math.round(p.y + (Math.abs(v[1]) > .7 ? -14 : w - 2) - v[1] * (l + j)), 1, 1); } } // speed lines follow the real direction
   }
   // how a body really moves on the screen, whoever moves it (your keys, the line of a friend, an enemy): speed, phase of the stride, the push of starting and stopping, and the side it shows
@@ -2185,9 +2185,11 @@
     if (p.invuln > 0 && p.state === 'move' && Math.floor(now / 60) % 2) fx.alpha = 0.55;
     if (p.flash > 0 && !fx.tint) fx.tint = 'rgba(255,255,255,.7)'; if (p.haki > 0 && !fx.tint) fx.tint = 'rgba(20,8,50,.38)';
     if (p.swim) fx.swim = true;
+    if (window.ARMS && ARMS.gone(p)) fx.alpha = .001; // running too fast to be seen (arms.js)
+    if (window.ARMS) ARMS.dress(p, s); // Takeru in its black coating (arms.js)
     // the Gear comes and goes little by little: skin, face and posture follow gk (0-1)
     { const on = clip === 'cast:gear2on' && u < 1 ? u * .74 : p.gear === 'gear2' ? 1 : 0; p.gk = (p.gk || 0) + (on - (p.gk || 0)) * PX.ease(.22); if (p.gk > .06 && p.state !== 'dead') { s.gear = 'gear2'; s.gk = p.gk; } else if (p.state === 'dead') p.gk = 0; }
-    if (p.gear === 'gear2') { if (p.state === 'dodge') { s.low = 1; fx.rot = 0; fx.squash = 0; fx.alpha = null; pose = 'run'; } if (!(['move', 'dodge', 'dodgeRec'].includes(p.state) && p.gk > .9)) ghosts(p, s, { dir, pose, t, clip, u, m: M }, now, spd); } else p.gh = null;
+    if (p.gear === 'gear2') { if (p.state === 'dodge') { s.low = 1; fx.rot = 0; fx.squash = 0; fx.alpha = null; pose = 'run'; } if (!(['move', 'dodge', 'dodgeRec'].includes(p.state) && p.gk > .9)) ghosts(p, s, { dir, pose, t, clip, u, m: M }, now, spd); } else if (window.ARMS && ARMS.rush(p)) ghosts(p, s, { dir, pose, t, clip, u, m: M, force: 1, tint: 'rgba(90,150,210,.8)' }, now, spd); else p.gh = null;
     if (p.state === 'attack') trail(p, 0); // cuts going up are drawn behind, cuts toward the camera in front
     if (p.state === 'dead' && p.fruit === 'bara') fx.rot = 0;
     const o = { dir, pose, t, clip, u, m: M, mem: M.mem, now };
