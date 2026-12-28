@@ -21,8 +21,8 @@ window.STORY = (() => {
   const store = () => { try { if (mirrored && C.rank(S) < C.rank(read())) return; localStorage.setItem(KEY + H.owner, JSON.stringify(S)); } catch (e) {} };
   const guest = () => H.NET.online && H.NET.isGuest, host = () => H.NET.online && H.NET.isHost;
 
-  function init(api) { H = api; S = read(); shownRank = C.rank(S); }
-  function forget() { try { localStorage.removeItem(KEY + H.owner); localStorage.removeItem(EYE()); } catch (e) {} S = C.fresh(); builtKey = ''; }
+  function init(api) { H = api; S = read(); shownRank = C.rank(S); reward(); }
+  function forget() { try { localStorage.removeItem(KEY + H.owner); localStorage.removeItem(EYE()); localStorage.removeItem(PAID()); } catch (e) {} known = new Set(); S = C.fresh(); builtKey = ''; }
 
   // ---------- what happens ----------
   function emit(ev) {
@@ -36,15 +36,15 @@ window.STORY = (() => {
   // the words on the screen when the journal turns a page
   function announce() {
     const r = C.rank(S); if (S.on && r > shownRank && shownRank >= 0) { const q = C.quest(S), was = Math.floor(shownRank / 100); if (C.num(S.q) > was) { const done = D.QUESTS.find((v) => C.num(v.id) === was); if (done) H.banner(done.title, 'gold', 2400); H.tone(520, .2, 'triangle', .06); H.tone(780, .35, 'triangle', .05, 0, .16); if (q) setTimeout(() => H.toast(`New quest: ${q.title}`), 2500); else setTimeout(() => H.toast('The story goes on in the next part.'), 2500); } else { H.tone(660, .12, 'triangle', .045); H.toast('Journal updated.'); } }
-    shownRank = r; mirrorFlags(); H.renderQuest();
+    shownRank = r; mirrorFlags(); reward(); H.renderQuest();
   }
-  function mirrorFlags() { if (S.on && C.num(S.q) >= 4 && !H.flags()['story.bar']) H.setFlag('story.bar'); }
+  function mirrorFlags() { if (S.on && C.num(S.q) >= 6 && !H.flags()['story.bar']) H.setFlag('story.bar'); }
 
   // ---------- the crew ----------
   function message(from, m) {
     if (!H) return;
     if (m.q === 'say') { if (typeof m.text !== 'string' || typeof m.who !== 'string') return; const pl = String(m.pl || ''); if (host()) for (const c of H.crew()) if (c.id && c.id !== from && c.place === pl) H.NET.send(c.id, m); if (pl === H.place() && !(cine && cine.on)) UI().overhear(speakerName(m.who, String(m.name || '')), m.text.slice(0, 400)); return; }
-    if (host()) { const e = m.q === 'ev' && m.ev; if (e && ['land', 'do', 'enter', 'choice', 'flag', 'scene'].includes(e.t) && !(e.t === 'scene' && e.id === 'arrival')) emit({ t: e.t, id: String(e.id || '').slice(0, 24), key: String(e.key || '').slice(0, 24), i: e.i | 0 }); return; }
+    if (host()) { const e = m.q === 'ev' && m.ev; if (e && ['land', 'do', 'enter', 'choice', 'flag', 'scene', 'won'].includes(e.t) && !(e.t === 'scene' && e.id === 'arrival')) emit({ t: e.t, id: String(e.id || '').slice(0, 24), key: String(e.key || '').slice(0, 24), i: e.i | 0 }); return; }
     if (!guest()) return;
     if (m.q === 's') { const n = C.clean(m.s); if (!mirrored) { mirrored = true; shownRank = -1; } S = n; store(); announce(); builtKey = ''; }
     if (m.q === 'gather' && H.place() !== 'sab-shore') H.travel('sab-shore', 'shore-ship');
@@ -78,11 +78,11 @@ window.STORY = (() => {
   const bark = (pr, id, L) => { pr.n = ((pr.n ?? -1) + 1) % L.length; H.toast(`${D.CAST[id].name}: ${L[pr.n].replace(/^“|”$/g, '')}`); H.tone(300, .07, 'triangle', .04, 50); H.tone(250, .09, 'triangle', .035, 30, .09); };
   function use(pr) {
     const { kind, id } = pr.story; const q = S.q, st = C.step(S), done = () => emit({ t: 'do', id });
-    if (kind === 'thing') { const T = D.THINGS[id]; if (T.stop) return stop(T.stop); talk(id, T.lines, wants(id) ? done : null); return; }
+    if (kind === 'thing') { const T = D.THINGS[id]; if (T.stop) return stop(T.stop); if (T.valve != null) return valve(T); if (T.goto) { const [pl, x, y] = T.goto; if (T.flag) flag(T.flag); landing = { place: pl, x, y: y - 2 }; H.travel(pl); return; } talk(id, T.lines, () => { if (T.flag) flag(T.flag); if (wants(id)) done(); }, { back: T.back }); return; }
     const P = D.SCRIPTS[id] || {}; if (D.CAST[id].marine !== true && pr.act !== 'sit') pr.turn = { a: Math.atan2(H.player.y - pr.y, H.player.x - pr.x), t: performance.now() + 60000 };
     const asked = !!st && ((st.do || []).includes(id) || (st.also || []).includes(id)), key = P[q + '.' + S.s] ? q + '.' + S.s : q;
-    if (asked && P[key]) { talk(id, P[key], () => { if (id === 'pappag') flag('PAPPAG_FIRST_MET'); if (wants(id)) done(); }); return; }
-    if (id === 'pappag') { if (!S.flags.PAPPAG_FIRST_MET) { talk(id, P.first, () => flag('PAPPAG_FIRST_MET')); return; } if (pappagEye(pr)) return; }
+    if (asked && P[key]) { talk(id, P[key], () => { if (id === 'pappag') flag('PAPPAG_FIRST_MET'); if (wants(id)) done(); if (id === 'pappag' && st.set) setTimeout(() => { if (!talking && H.place() === 'sab-tourist') shipment(); }, 500); }); return; }
+    if (id === 'pappag') { if (!S.flags.PAPPAG_FIRST_MET) { talk(id, P.first, () => flag('PAPPAG_FIRST_MET')); return; } if (shipment() || pappagEye(pr)) return; }
     const idle = (P.idle || []).filter((e) => (e.flag ? S.flags[e.flag] : C.num(q) >= C.num(e.from))).pop();
     if (id === 'shakky' && S.flags.SHAKKY_MET) { pr.turns = (pr.turns || 0) + 1; if (pr.turns % 2 === 0 || !idle || !idle.talk) return drink(); }
     if (!idle) { bark(pr, id, ['…']); return; }
@@ -98,11 +98,20 @@ window.STORY = (() => {
     if (S.flags.PAPPAG_QUEST_COMPLETED) { bark(pr, 'pappag', Q.after); return true; }
     if (S.flags.PAPPAG_QUEST_STARTED) {
       if (memo.get() == null) memo.set(H.outfit());
-      if (H.outfit() === memo.get()) talk('pappag', Q.again, null); else talk('pappag', Q.done, () => { if (S.flags.PAPPAG_QUEST_COMPLETED) return; flag('PAPPAG_QUEST_COMPLETED'); H.give(Q.reward); });
+      if (H.outfit() === memo.get()) talk('pappag', Q.again, null); else talk('pappag', Q.done, () => { if (S.flags.PAPPAG_QUEST_COMPLETED) return; flag('PAPPAG_QUEST_COMPLETED'); });
       return true;
     }
     pr.turns = (pr.turns || 0) + 1; if (pr.turns % 2 === 0) return false;
     talk('pappag', Q.offer, null, { deed: () => { memo.set(H.outfit()); flag('PAPPAG_QUEST_STARTED'); } }); return true;
+  }
+  // A Missing Shipment: Pappag asks once the way to Shakky is known; the clues are on the street, the thieves at the end of them
+  function shipment() {
+    const Q = D.SIDE.shipment, F = S.flags; if (!F.SHAKKY_DISCOVERED || F.PAPPAG_SHIPMENT_RECOVERED) return false;
+    if (!F.SHIPMENT_TAKEN) talk('pappag', Q.offer, null, { deed: () => flag('SHIPMENT_TAKEN') }); else if (!F.SHIPMENT_FIGHT_WON) talk('pappag', Q.waiting, null); else talk('pappag', Q.done, () => flag('PAPPAG_SHIPMENT_RECOVERED'));
+    return true;
+  }
+  function valve(T) {
+    const W = window.STORYPLACES; if (!W) return; const words = W.turn(T, S.flags, flag); talk('act', [['act', words]], null);
   }
   function drink() {
     const Q = D.SIDE.drink;
@@ -110,23 +119,24 @@ window.STORY = (() => {
   }
   // the bubble transport: choose where to, watch the ride, get off at the other post
   function stop(from) {
-    const R = D.SIDE.ride; let to = null; const others = Object.entries(D.STOPS).filter(([k]) => k !== from);
+    const R = D.SIDE.ride; let to = null; const others = Object.entries(D.STOPS).filter(([k, v]) => k !== from && have(D.THINGS[v.thing]));
     const lines = [...(S.flags.BUBBLE_TRANSPORT_DISCOVERED ? [] : R.first), { ask: '_ride', say: [...others.map(([k, v]) => [`Ride to ${v.name}.`, [], k]), ['Stay here.', [['act', 'You stay on the ground.']]]] }];
     flag('BUBBLE_TRANSPORT_DISCOVERED');
     talk('stop' + from, lines, () => { if (to) startCine('ride', { to }); }, { deed: (k) => { to = k; return R.dry; } });
   }
 
   // ---------- who stands where ----------
-  const spotOf = (c) => c.spots.find((s) => C.within(S, s.from, s.to) && (s.step == null || S.s === s.step));
+  const have = (o) => (!o.need || o.need.every((f) => S.flags[f])) && (!o.not || !o.not.some((f) => S.flags[f]));
+  const spotOf = (c) => c.spots.find((s) => C.within(S, s.from, s.to) && (!s.steps || s.steps.includes(S.s)) && (s.step == null || S.s === s.step) && have(s));
   const follows = () => { const st = C.step(S); return S.on && st ? st.follow || null : null; };
   function cast() {
     const out = [], here = H.place(); if (!S.on) return out;
     for (const [id, c] of Object.entries(D.CAST)) { if (follows() === id) continue; const s = spotOf(c); if (!s || s.place !== here) continue; const p = at(s.x, s.y); out.push({ kind: 'story', story: { kind: 'person', id }, r: 0, x: p.x, y: p.y, face: s.face || 0, act: s.act || c.act, label: c.marine ? 'Talk to the Marine' : `Talk to ${c.name}` }); }
-    for (const [id, t] of Object.entries(D.THINGS)) { if (t.place !== here || !C.within(S, t.from, t.to) || (t.step != null && t.step !== S.s)) continue; const p = at(t.x, t.y); out.push({ kind: 'story', story: { kind: 'thing', id }, r: 0, x: p.x, y: p.y, look: t.kind, label: t.label }); }
+    for (const [id, t] of Object.entries(D.THINGS)) { if (t.place !== here || !C.within(S, t.from, t.to) || (t.step != null && t.step !== S.s) || !have(t)) continue; const p = at(t.x, t.y); out.push({ kind: 'story', story: { kind: 'thing', id }, r: 0, x: p.x, y: p.y, look: t.kind, label: t.label }); }
     return out;
   }
   function place() {
-    const L = H.props(), key = H.place() + ':' + S.on + ':' + S.q + ':' + S.s; if (key === builtKey && (!built.length || L.includes(built[0]))) return;
+    const L = H.props(), key = H.place() + ':' + S.on + ':' + S.q + ':' + S.s + ':' + S.n; if (key === builtKey && (!built.length || L.includes(built[0]))) return;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].story) L.splice(i, 1); built = cast(); L.push(...built); builtKey = key;
   }
   // the one who walks with you: he treads where the leading pirate (the host of the room) has just trodden
@@ -163,23 +173,56 @@ window.STORY = (() => {
     if (landing && here === landing.place) { const q = at(landing.x, landing.y + 2); p.x = q.x; p.y = q.y; p.safe = null; landing = null; }
     if (!S.on && here === 'sab-shore' && now - sentAt > 1500) { sentAt = now; emit({ t: 'land' }); }
     if (!S.on) { if (built.length) place(); return; }
-    place(); mirrorFlags(); follow(now); ambient(here, now);
+    place(); mirrorFlags(); follow(now); ambient(here, now); world(here, p, now);
+    if (window.STORYFIGHTS && !cine) STORYFIGHTS.tick(H, S, (id) => emit({ t: 'won', id }));
+    if (window.STORYPLACES) STORYPLACES.tick(H, S, now, !talking && !cine);
     if (cine) p.invuln = Math.max(p.invuln, .5);
     const st = C.step(S); if (!st) return;
     if (!cine && !talking && p.state === 'move') {
       if (st.scene) { const sc = D.SCENES[st.scene]; if (sc.place === here && now > (retry[st.scene] || 0)) scenePlay(st.scene, sc, now); }
-      else if (S.q === 'M06' && S.s === 0 && here === 'sab-park' && !sceneDone.found) { const s = D.CAST.rayleigh.spots[0], q = at(s.x, s.y); if (Math.hypot(p.x - q.x, p.y - q.y) < 11 * TS) { sceneDone.found = true; startCine('pan', { id: 'found' }); H.tone(196, 1.8, 'sine', .03); H.tone(247, 1.8, 'sine', .025, 0, .3); } }
+      else if (S.q === 'M07' && S.s === 2 && here === 'sab-park' && !sceneDone.found) { const s = D.CAST.rayleigh.spots[0], q = at(s.x, s.y); if (Math.hypot(p.x - q.x, p.y - q.y) < 11 * TS) { sceneDone.found = true; startCine('pan', { id: 'found' }); H.tone(196, 1.8, 'sine', .03); H.tone(247, 1.8, 'sine', .025, 0, .3); } }
     }
     if (now - sentAt < 1000) return;
     if (st.go && !(st.follow && guest()) && inZone(zoneOf(st.go), p.x, p.y, here)) { sentAt = now; emit({ t: 'enter', id: st.go }); }
     else if (st.regroup && !guest()) { const z = zoneOf(st.regroup), L = H.crew(); if (L.every((c) => inZone(z, c.x, c.y, c.place))) { sentAt = now; emit({ t: 'regroup' }); } }
   }
 
+  // ---------- the street itself ----------
+  // the Marines' checkpoint: walk into it and you are turned back, without a blow. The patrol walks its round
+  const NOGO = { place: 'sab-yard', at: [103, 30], r: 5.5, from: 'M02' };
+  let warned = 0;
+  function world(here, p, now) {
+    if (here === NOGO.place && C.within(S, NOGO.from) && p.state === 'move') {
+      const q = at(NOGO.at[0], NOGO.at[1]), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy), r = NOGO.r * TS;
+      if (d < r) { p.x = q.x + (dx / (d || 1)) * r; p.y = q.y + (dy / (d || 1)) * r; if (now - warned > 3500) { warned = now; H.toast('Marine: Restricted. Move along.'); H.tone(220, .12, 'square', .04, -60); } }
+    }
+    for (const pr of built) { const c = pr.story.kind === 'person' && D.CAST[pr.story.id]; if (!c || !c.walk || (pr.turn && pr.turn.t > now)) continue; const W = c.walk, T = (Date.now() / 1000 * W.pace) % 2, k = T < 1 ? T : 2 - T, q = at(W.a[0] + (W.b[0] - W.a[0]) * k, W.a[1] + (W.b[1] - W.a[1]) * k); pr.face = H.dirOf(Math.atan2((W.b[1] - W.a[1]) * (T < 1 ? 1 : -1), (W.b[0] - W.a[0]) * (T < 1 ? 1 : -1))); pr.x = q.x; pr.y = q.y; pr.act = 'walk'; pr.walking = now; }
+    hints(here, p);
+  }
+  // how to play, one line at a time, when it first matters
+  const seen = new Set();
+  const hint = (id, text) => { if (!seen.has(id)) { seen.add(id); H.toast(text); } };
+  function hints(here, p) {
+    if (cine || talking) return; const pad = H.IN.device === 'pad';
+    if (S.q === 'M01' && here === 'sab-shore') { hint('move', pad ? 'Left stick to walk.' : 'W A S D to walk.'); if (Math.hypot(p.x - at(75, 52).x, p.y - at(75, 52).y) > 7 * TS) hint('run', pad ? 'Hold the sprint button to run.' : 'Hold Shift to run.'); }
+    if (S.q === 'M01' && built.some((pr) => pr.story.kind === 'person' && Math.hypot(p.x - pr.x, p.y - pr.y) < 60)) hint('talk', pad ? 'Press A to talk or look.' : 'Press E to talk or look.');
+    if (H.enemies.some((e) => e.alive && e.def.story && Math.hypot(p.x - e.x, p.y - e.y) < 220)) hint('fight', pad ? 'Fight: attack, block and dodge. Watch for the wind-up, and for the red aim line of a gunner.' : 'Click to attack, right click for a heavy blow, Q to block, Space to roll. A red line means a gunner is aiming.');
+  }
+  // what each pirate is given, once, for what was done while they were here
+  const PAID = () => KEY + H.owner + ':paid';
+  let known = null;
+  function reward() {
+    const now = Object.keys(D.REWARDS).filter((f) => S.flags[f]); if (known == null) { known = new Set(now); return; }
+    let paid; try { paid = new Set(JSON.parse(localStorage.getItem(PAID())) || []); } catch (e) { paid = new Set(); }
+    for (const f of now) { if (known.has(f) || paid.has(f)) continue; const r = D.REWARDS[f]; paid.add(f); if (r.pay) H.earn(r.pay); if (r.item) H.give(r.item); }
+    known = new Set(now); try { localStorage.setItem(PAID(), JSON.stringify([...paid])); } catch (e) {}
+  }
+
   // ---------- scenes: the arrival, a look around the place, a talk in front of a picture, a moving picture ----------
   function scenePlay(id, sc, now) {
     if (sc.kind === 'arrival') { if (!sceneDone.arrival) startCine('arrival', { id }); return; }
     retry[id] = now + 12000;
-    if (sc.kind === 'talk') talk('rayleigh', sc.lines, () => { retry[id] = performance.now() + 20000; emit({ t: 'scene', id }); }, { back: sc.back }); else startCine(sc.kind, { id });
+    if (sc.kind === 'talk') talk(sc.who || 'rayleigh', sc.lines, () => { retry[id] = performance.now() + 20000; emit({ t: 'scene', id }); }, { back: sc.back }); else startCine(sc.kind, { id });
   }
   function startCine(kind, o = {}) { cine = { on: true, kind, t0: null, t: 0, ...o }; UI().close(); document.body.classList.add('cine'); if (kind === 'movie' && D.SCENES[o.id].draw === 'ending') for (const [i, f] of [392, 330, 294, 262, 330, 392, 523].entries()) H.tone(f, 1.6, 'triangle', .035, 0, 1 + i * 1.7); }
   const lenOf = () => (cine.kind === 'arrival' ? A().LEN : cine.kind === 'ride' ? 5.5 : cine.kind === 'pan' ? D.SCENES[cine.id].path.reduce((n, v) => n + v[2], 0) : D.SCENES[cine.id].len);
@@ -226,7 +269,11 @@ window.STORY = (() => {
   function doorToward(from, to) { const seen = new Set([from]); let edge = PLACES.doorsOf(from).filter((d) => d.open && PLACES.has(d.to)).map((d) => [d.to, d]); for (let n = 0; n < 40 && edge.length; n++) { const hit = edge.find(([q]) => q === to); if (hit) return hit[1]; const next = []; for (const [q, first] of edge) { if (seen.has(q)) continue; seen.add(q); for (const d of PLACES.doorsOf(q)) if (d.open && PLACES.has(d.to) && !seen.has(d.to)) next.push([d.to, first]); } edge = next; } return null; }
   function goals() {
     const st = C.step(S); if (!S.on || !st) return []; const here = H.place(), out = [], doors = new Set();
-    const toward = (pl) => { const d = doorToward(here, pl); if (d && !doors.has(d.id)) { doors.add(d.id); out.push({ x: d.x, y: d.y - 20 }); } };
+    const toward = (pl) => {
+      const way = (id) => { const t = D.THINGS[id]; if (t.place === here) { const q = at(t.x, t.y); out.push({ x: q.x, y: q.y - 40 }); } else toward(t.place); };
+      if (pl === 'skywalk') return way('skyIn'); if (here === 'skywalk') return way('skyOut'); if (pl === 'underyard') return way('hatch'); if (here === 'underyard') return way('ladder');
+      const d = doorToward(here, pl); if (d && !doors.has(d.id)) { doors.add(d.id); out.push({ x: d.x, y: d.y - 20 }); } };
+    if (st.fight) { const F = D.FIGHTS[st.fight]; if (F.place !== here) toward(F.place); else if (!H.enemies.some((e) => e.def.story && e.alive)) { const p = at(F.at[0], F.at[1]); out.push({ x: p.x, y: p.y - 30 }); } }
     if (st.do && !st.hide) for (const id of st.do) { if (S.got[id]) continue; const c = D.CAST[id], s = c ? spotOf(c) : D.THINGS[id]; if (!s) continue; if (s.place === here) { const p = at(s.x, s.y); out.push({ x: p.x, y: p.y - (c ? 58 : 46) }); } else toward(s.place); }
     const z = st.go ? zoneOf(st.go) : st.regroup ? zoneOf(st.regroup) : st.at ? zoneOf(st.at) : null;
     if (z) { if (z.place !== here) toward(z.place); else if (z.at) { const p = at(z.at[0], z.at[1]); if (Math.hypot(H.player.x - p.x, H.player.y - p.y) > z.at[2] * TS * .8) out.push({ x: p.x, y: p.y - 30 }); } }
@@ -248,6 +295,8 @@ window.STORY = (() => {
     if (!H) return;
     if (cine) { scene(ctx, VW, VH, now); return; }
     if (talking && talking.scene) { A().hull(ctx, talking.n > 1 ? talking.i / (talking.n - 1) : 0, H.ship(), H.figure, D.CAST.rayleigh.sprite, now, talking.scene === 'coating'); return; }
+    if (window.STORYFIGHTS && H.enemies.length) STORYFIGHTS.lines(ctx, H, VW, VH);
+    if (window.STORYPLACES) STORYPLACES.over(ctx, H, VW, VH, now);
     const V = H.view(); for (const g of goals()) { const sx = g.x - V.x, sy = g.y - V.y; if (sx > 10 && sx < V.w - 10 && sy > 16 && sy < V.h - 8) A().marker(ctx, sx * VW / V.w, sy * VH / V.h, now); else edge(ctx, sx - V.w / 2, sy - V.h / 2, VW, VH, now); }
   }
   // off the screen: a golden wedge at the rim, on the side where it is
@@ -268,11 +317,13 @@ window.STORY = (() => {
     let h = '';
     if (q) { const st = C.step(S); h += `<p style="font-size:20px;color:var(--gold);margin:4px 0 0">${esc(D.ACTS[q.act])}</p><p style="font-size:22px;margin:2px 0">${esc(q.title)}</p><p style="font-size:16px;margin:2px 0 6px">${esc(q.steps.slice(0, S.s + 1).reduce((d, v) => v.desc || d, q.desc))}</p>`; h += q.steps.slice(0, S.s).map((v) => row(v.text, true)).join('') + row(line().text, false); if (st.note) h += small(st.note); if (st.also && st.extra) h += small(extraOf(st)); }
     else h += '<p style="font-size:18px">The story goes on in the next part.</p>';
-    if (C.num(S.q) <= 4) for (const [k, v] of Object.entries(D.NOTES)) if (S.flags[k]) h += `<p style="font-size:15px;margin:8px 0 0;color:var(--dim)">${esc(v)}</p>`;
+    if (C.num(S.q) <= 5) for (const [k, v] of Object.entries(D.NOTES)) if (S.flags[k]) h += `<p style="font-size:15px;margin:8px 0 0;color:var(--dim)">${esc(v)}</p>`;
+    if (S.flags.SHIPMENT_TAKEN) h += `<p style="font-size:18px;margin:12px 0 2px">A Missing Shipment</p>` + row(S.flags.PAPPAG_SHIPMENT_RECOVERED ? 'Pappag has his parcels back' : S.flags.SHIPMENT_FIGHT_WON ? 'Take the parcels back to Pappag' : S.flags.SHIPMENT_CLUE_3 ? 'Take the parcels off the thieves (south-east of the district)' : S.flags.SHIPMENT_CLUE_1 ? 'Follow the trail east' : 'Look at Pappag’s storeroom door', !!S.flags.PAPPAG_SHIPMENT_RECOVERED);
+    if (S.flags.UNDER_FOUND) h += `<p style="font-size:18px;margin:12px 0 2px">Beneath the Walkways</p>` + row(S.flags.UNDER_STORE_OPENED ? 'You have been through the old maintenance passage' : S.flags.UNDER_CLEARED ? 'Open the storage' : S.flags.UNDER_FLOW ? 'Cross to the far platforms' : 'Send the bubble flow to the lift: two valves', !!S.flags.UNDER_STORE_OPENED);
     if (S.flags.PAPPAG_QUEST_STARTED) h += `<p style="font-size:18px;margin:12px 0 2px">Pappag’s Eye</p>` + row(S.flags.PAPPAG_QUEST_COMPLETED ? 'Pappag has seen your new look' : 'Change something you wear, then show Pappag', !!S.flags.PAPPAG_QUEST_COMPLETED);
     const past = D.QUESTS.filter((v) => S.done[v.id]); if (past.length) h += `<p style="font-size:18px;color:var(--dim);margin:12px 0 2px">Done</p>` + past.reverse().map((v) => row(v.title, true)).join('');
     return h;
   }
 
-  return { init, forget, tick, use, draw, screen, picture, lens, message, joined, journal, line, skip, emit, get frozen() { return !!cine; }, get state() { return S; }, set state(v) { S = C.clean(v); builtKey = ''; shownRank = C.rank(S); mirrorFlags(); if (H) { store(); H.renderQuest(); } }, get talking() { return talking; }, get cine() { return cine; }, get built() { return built; }, goals, holdsAdmiral: () => S.on && !S.done.M25 && D.QUESTS.some((q) => q.id === 'M25') && C.num(S.q) < 25 };
+  return { get host() { return H; }, init, forget, tick, use, draw, screen, picture, lens, message, joined, journal, line, skip, emit, get frozen() { return !!cine; }, get state() { return S; }, set state(v) { S = C.clean(v); builtKey = ''; shownRank = C.rank(S); mirrorFlags(); if (H) { store(); H.renderQuest(); } }, get talking() { return talking; }, get cine() { return cine; }, get built() { return built; }, goals, holdsAdmiral: () => S.on && !S.done.M25 && D.QUESTS.some((q) => q.id === 'M25') && C.num(S.q) < 25 };
 })();

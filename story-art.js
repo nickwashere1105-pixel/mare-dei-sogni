@@ -65,6 +65,7 @@ window.STORYART = (() => {
     if (kind === 'gate') { for (const s of [-22, 20]) { R(g, INK, x + s - 2, y - 26, 8, 28); R(g, '#744331', x + s, y - 24, 4, 24); R(g, '#f4cc64', x + s, y - 26, 4, 2); } for (let i = 0; i <= 20; i++) { const u = i / 20, cx = x - 20 + u * 40, cy = y - 18 + sin(u * PI) * 8; R(g, i & 1 ? '#8a96aa' : '#ccd4de', round(cx / 2) * 2, round(cy / 2) * 2, 2, 2); } R(g, INK, x - 8, y - 14, 18, 14); R(g, '#efdfb8', x - 6, y - 12, 14, 10); R(g, '#2f4a8a', x - 4, y - 10, 10, 2); R(g, '#dc4c4c', x - 2, y - 6, 6, 4); }
     if (kind === 'spring') { g.globalAlpha = .5; R(g, '#bfeaff', x - 12, y - 2, 24, 2); R(g, '#bfeaff', x - 8, y - 4, 16, 2); g.globalAlpha = 1; for (let i = 0; i < 5; i++) { const u = (now / 2600 + i / 5) % 1; bubble(g, x + sin(u * 5 + i * 2) * 8, y - 4 - u * 70, 2 + (i % 3) * 2 + u * 3, 1 - u * .8); } }
     if (kind === 'carrier') { const f = round(sin(now / 700) * 3); R(g, 'rgba(0,0,0,.22)', x - 14, y - 2, 28, 4); bubble(g, x, y - 46 + f, 18, .95); R(g, INK, x - 1, y - 28 + f, 2, 14); R(g, INK, x - 14, y - 16 + f, 28, 8); R(g, '#c08a56', x - 12, y - 14 + f, 24, 4); R(g, '#744331', x - 12, y - 22 + f, 4, 8); }
+    if (kind === 'lever') { R(g, INK, x - 10, y - 8, 22, 10); R(g, '#744331', x - 8, y - 6, 18, 6); const lean = x + 6; R(g, INK, lean - 2, y - 28, 6, 22); R(g, '#c8a05a', lean, y - 26, 2, 18); R(g, INK, lean - 5, y - 36, 12, 10); R(g, '#dc4c4c', lean - 3, y - 34, 8, 6); return; }
     if (kind === 'stop') { R(g, INK, x + 14, y - 30, 6, 30); R(g, '#985c3e', x + 16, y - 28, 2, 26); R(g, INK, x + 8, y - 44, 18, 14); R(g, '#efdfb8', x + 10, y - 42, 14, 10); bubble(g, x + 17, y - 37, 4, 1); const f = round(sin(now / 700 + x) * 2) * 2; R(g, 'rgba(0,0,0,.22)', x - 18, y - 2, 28, 4); bubbleCraft(g, 11, x - 4, y - 6 + f, now); }
     if (kind === 'demo') demo(g, x, y, now);
     if (kind === 'plank') { R(g, INK, x - 10, y - 10, 20, 10); R(g, '#c8a878', x - 8, y - 8, 16, 2); R(g, '#a8845c', x - 8, y - 6, 16, 2); R(g, '#c8a878', x - 8, y - 4, 16, 2); }
@@ -330,5 +331,31 @@ window.STORYART = (() => {
   // what the big figure of the menus cannot wear: a Marine’s cap, painted on his finished portrait (160 x 192)
   function dress(g) { poly(g, [[46, 36], [50, 17], [68, 8], [96, 8], [112, 18], [114, 36]], INK); poly(g, [[49, 34], [53, 19], [69, 11], [95, 11], [109, 20], [111, 34]], '#f4f6fa'); poly(g, [[49, 29], [111, 29], [111, 35], [49, 35]], '#2f5fae'); poly(g, [[68, 35], [116, 35], [120, 41], [72, 40]], INK); poly(g, [[72, 36], [114, 36], [117, 39], [74, 39]], '#24488a'); poly(g, [[74, 18], [90, 18], [87, 23], [77, 23]], '#2f5fae'); R(g, '#f4cc64', 80, 30, 4, 4); }
 
-  return { person, seated, thing, marker, glint, bubble, arrival, hull, relocate, ending, ride, dress, LEN };
+  // the coating shown off on a small boat by the worker's shed (A1-02)
+  function showing(ctx, k, doc, figure, rayleigh, now) {
+    const g = mg, t = now / 1000; cove(g, -70, -40, 392, 122, t); const sx = 118, sy = 140 + round(sin(t * 1.5)), P = ship(doc); turned(g, P, sx, sy - 66);
+    R(g, INK, 0, 156, 320, 2); R(g, '#b2724c', 0, 158, 120, 6); R(g, '#744331', 0, 164, 120, 16);
+    const grow = max(0, min(1, (k - .4) / .5)); if (grow > 0) { const r = 26 + grow * 58, cx = sx + 64, cy = sy - 24; g.globalAlpha = .16 * grow; disc(g, cx, cy, round(r), '#dff8ff'); g.globalAlpha = .9; for (let i = 0, n = round(r * 8); i < n; i++) { const a = i / n * PI * 2; if (a > PI * (.5 - grow) && a < PI * (.5 + grow)) continue; R(g, i % 7 ? '#dff8ff' : '#ffc4ec', round(cx + cos(a) * r), round(cy + sin(a) * r)); } R(g, '#ffffff', cx - round(r * .5), cy - round(r * .6), 3, 2); g.globalAlpha = 1; }
+    rising(g, 24, t); ctx.imageSmoothingEnabled = false; ctx.drawImage(mc, 0, 0, 640, 360);
+    const stroke = abs((now / 600) % 2 - 1); ctx.save(); ctx.translate(214, 316); ctx.scale(2, 2); const H = figure(WORKER, 0, 0, { dir: 1, pose: 'idle', t: now, hold: { arm: 'r', to: [9, -4 - round(stroke * 8)], w: 1 } }); if (H && H.r) { ctx.translate(H.r[0] - 24, H.r[1] - 61); ctx.scale(-.5, .5); brush(ctx, 0, 0); } ctx.restore();
+  }
+  // Rayleigh's work (A1-10): the resin, the hull, the brush, the strokes, and one bubble that closes slowly round her
+  function coat(ctx, k, doc, figure, rayleigh, now) {
+    const t = now / 1000, part = k < .17 ? 0 : k < .32 ? 1 : k < .46 ? 2 : k < .66 ? 3 : 4;
+    if (part < 4) {
+      hull(ctx, .25 + part * .12, doc, figure, null, now, false);
+      const pot = (x) => { R(ctx, INK, x, 316, 30, 24); R(ctx, '#80503a', x + 2, 318, 26, 20); R(ctx, '#f4cc64', x + 2, 314, 26, 6); };
+      if (part === 0) { pot(300); big(ctx, figure, rayleigh, 270, 340, { dir: 1, pose: 'idle', t: now, hold: { arm: 'r', to: [9, 2 + round(sin(t * 7) * 3)], w: 1 } }); }
+      else if (part === 1) { pot(120); big(ctx, figure, rayleigh, 200 + round((k - .17) * 1200), 340, { dir: 1, pose: 'walk', t: now / 3 }); }
+      else if (part === 2) { pot(360); const H = big(ctx, figure, rayleigh, 320, 340, { dir: 3, pose: 'idle', t: now, hold: { arm: 'r', to: [8, -12], w: 1 } }); if (H && H.r) brush(ctx, 320 - (H.r[0] - 24) * 2, 340 + (H.r[1] - 61) * 2); }
+      else working(ctx, k, figure, rayleigh, now);
+      return;
+    }
+    const g = mg; cove(g, -30, -34, 392, 126, t); const sx = 108, sy = 142 + round(sin(t * 1.5)); turned(g, ship(doc), sx, sy - 66);
+    const u = min(1, (k - .66) / .26), cx = sx + 64, cy = sy - 26, r = 84; g.globalAlpha = .12 * u; disc(g, cx, cy, r, '#dff8ff'); g.globalAlpha = .9; for (let i = 0; i <= 300; i++) { const a = PI - PI * u + i / 300 * PI * 2 * u; R(g, i % 9 ? '#dff8ff' : '#ffc4ec', round(cx + cos(a) * r), round(cy + sin(a) * r)); } if (u >= 1) { R(g, '#ffffff', cx - 44, cy - 52, 5, 2); R(g, '#ffffff', cx - 50, cy - 45, 2, 3); } g.globalAlpha = 1;
+    const rx = 66, ry = 156; R(g, INK, rx - 17, ry - 1, 36, 5); R(g, '#6a4a38', rx - 16, ry, 34, 3); rising(g, 30, t); ctx.imageSmoothingEnabled = false; ctx.drawImage(mc, 0, 0, 640, 360);
+    ctx.save(); ctx.translate(rx * 2, ry * 2); const H = figure(rayleigh, 0, 0, { dir: 1, pose: 'idle', t: now }); ctx.restore();
+  }
+  const WORKER = { gender: 'masc', body: 'avg', age: 'adult', race: 'human', style: 'bare', weapon: 'unarmed', look: { skin: 2, hair: 'swept', hairColor: 2, eye: 0, face: 'soft', scar: 'none', tattoo: 'none', beard: 'stubble', clothes: 'vest', clothColor: 0, clothHex: '#4f7fa8', trimHex: '#f3e6c4', pantsHex: '#3a3a52', acc: 'goggles' } };
+  return { showing, coat, person, seated, thing, marker, glint, bubble, arrival, hull, relocate, ending, ride, dress, LEN };
 })();
