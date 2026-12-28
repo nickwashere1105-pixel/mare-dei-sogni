@@ -1765,6 +1765,25 @@
       return { k: 'cannon', ...S, d, t: 0, dur: .74 };
     },
   };
+  // ---------- Gan Fall's lance ----------
+  // Sky Whirlwind: a thrust with the wind wound round it, boring straight through everything in the line
+  const LANCE = {
+    gale: {
+      name: 'Sky Whirlwind', m: 2.8, wu: .42, act: .26, rec: .42, stam: 32, stag: 110, knock: 250, cd: 9, far: 215, half: 30, open: .18, tone: [200, 1100],
+      tick(p, mv, dt, W) {
+        const M = LANCE.gale; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        const L = reach(W, p.x, p.y, p.face, M.far), front = L * min(1, (p.t - mv.wu) / M.open), c = cos(p.face), s = sin(p.face); let n = 0;
+        // each one once, as the point gets to them
+        for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (mv.hit.has(e) || along < -4 || along > front + r + 8 || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.08); W.shake(8); }
+      },
+      see(W, q, S) {
+        const d = reach(W, q.x, q.y, S.a, LANCE.gale.far);
+        loud(W, S.near, () => { W.noise(.45, .34, 2000); W.tone(260, .4, 'sawtooth', .11, 620); W.tone(110, .35, 'sawtooth', .14, -50); });
+        return { k: 'gale', ...S, d, t: 0, dur: .74 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1814,6 +1833,8 @@
   CASTS.quake.bare = true;
   CASTS.cannon = [[0, {}], [.65, JAB(-6, -15, -5, -6)], [1, JAB(-10, -10, -7, -9)], [1.15, JAB(20, 0, 8, 13)], [2.3, JAB(17, 0, 6, 10)], [3, {}]];
   CASTS.cannon.bare = true;
+  CASTS.gale = [[0, {}], [.65, JAB(-7, -6, -6, -5)], [1, JAB(-11, 0, -9, -8)], [1.3, JAB(19, 0, 9, 13)], [2.4, JAB(16, 0, 7, 10)], [3, {}]];
+  CASTS.gale.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2513,5 +2534,39 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST }, casts: CASTS, draw: DRAW });
+  const SKYGOLD = ENERGY.palette(['#3a2606', '#8a5c10', '#d89a20', '#ffd24a', '#fff0b0', '#ffffff']);
+  DRAW.galecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, LANCE.gale.wu); if (!casting(q, 'gale') || u < .2) return;
+      // wind winding up round the point
+      const x = q.x + cos(q.face) * 24, y = q.y - HIP + sin(q.face) * 24, turn = e.t * (10 + 18 * u);
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 46, y - 46, x + 46, y + 46, e.t)) return;
+        for (let i = 0; i < 90; i++) { const d = i / 90, a = turn + d * TAU * 1.7, r = 6 + 24 * (1 - d) * (1 - .4 * u), w = (1.2 + 3 * d) * u; blob(x + cos(a) * r, y + sin(a) * r * .65, w, w, .55 + .55 * d, .6); }
+        blob(x, y, 7 * u, 6 * u, 1.2, .8); paint(g, SKYGOLD);
+      });
+    },
+  };
+  DRAW.gale = {
+    over(g, e) {
+      const M = LANCE.gale, go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .4, .72); if (gone >= .98) return;
+      const c = cos(e.a), s = sin(e.a), y0 = e.y - HIP, L = max(50, e.d), F = 16 + (L - 16) * go, thin = 1 - .65 * gone;
+      const at = (f, side) => [e.x + c * f - s * side, y0 + s * f + c * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 290, y0 - 290, e.x + 290, y0 + 290, e.t)) return;
+        // the straight thrust at the heart of it
+        for (let f = 16; f <= F; f += 3) { const u = f / F, w = (4 + 7 * sin(min(1, u * 1.1) * PI * .7)) * thin, [x, y] = at(f, 0); blob(x, y, w, w, .6 + .55 * u, .6); }
+        // and the whirlwind wound round it, one ribbon from the hand to the point, turning as it goes
+        for (let d = 0; d <= 1; d += .0016) {
+          const f = 16 + (F - 16) * d, a = d * TAU * 5 - e.t * 34, r = (6 + 40 * (1 - d) * (.3 + .7 * min(1, d * 5))) * (1 + .35 * gone), deep = (cos(a) + 1) / 2, w = (2 + 3.5 * deep) * thin, [x, y] = at(f + cos(a) * r * .3, sin(a) * r);
+          blob(x, y, w, w, (.55 + .5 * deep) * (1 - .3 * gone), .6);
+        }
+        const t = e.t - M.open + .03, r = t < 0 ? 0 : 20 * ramp(t, 0, .05) * (1 - ramp(t, .1, .36));
+        if (r > 2) { const [x, y] = at(F, 0); blob(x, y, r, r * .9, 1.25, 1); for (let i = -3; i <= 3; i++) streak(x, y, e.a + i * .42, 0, (44 - abs(i) * 6) * r / 20, 6 * r / 20, 1); }
+        paint(g, SKYGOLD);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE }, casts: CASTS, draw: DRAW });
 })();
