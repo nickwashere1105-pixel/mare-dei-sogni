@@ -333,24 +333,66 @@ window.DRAGON = (() => {
       for (let i = 0; i < 4; i++) { const a0 = now / 1000 * 19 + i * TAU / 4, line = []; for (let j = 0; j <= 10; j++) { const an = a0 + j * .2; line.push([x + C_(an) * 40 * S, y + S_(an) * 40 * S, lerp(.8, 7, j / 10) * S * die]); } arc_(F, line, die); } F.paint(g, BLUE_HOT); return; }
     if (on && m.x && T >= 0) { if (!C || C.done) { C = p.dgCk = { x: p.x, y: p.y, a, sd: Math.floor(now % 997) }; } C.len = m.x[0]; C.t0 = now - T * 1000; C.speed = (m.rig || { speed: 360 }).speed; }
     if (!C) return; const t = (now - C.t0) / 1000; if (t > BR.end + 1.1) { p.dgCk = null; return; }
-    const ca = C_(C.a), sa = S_(C.a), d1 = Math.min(C.len, t * C.speed), die = 1 - into((t - BR.end) / .5), split = 1 - into((t - BR.end - .45) / .6), path = [];
-    for (let d = 0, i = 0; ; d += 11, i++) { const e = Math.min(d, d1), j = (i % 2 ? -1 : 1) * (3 + 5 * rnd(i + C.sd)) * (e < d1 ? 1 : 0) * Math.min(1, e / 24); path.push([C.x + ca * (16 + e) - sa * j, C.y + sa * (16 + e) + ca * j * .8 + 2, i]); if (d >= d1) break; }
-    if (!F.field(...room(cam, path, 90), now / 1000)) return;
-    // the crack itself: a jagged dark gash, wide at the pirate's end and thin where it is still opening, with little side splits
-    if (!over) { for (let i = 1; i < path.length; i++) { const [x0, y0] = path[i - 1], [x1, y1] = path[i], w = (10 - 5 * i / path.length) * split; for (let q = 0; q < 6; q++) { const X = lerp(x0, x1, q / 6), Y = lerp(y0, y1, q / 6); F.blob(X, Y, w * 1.5, w, 0, .5, 2); F.blob(X, Y, w, w * .7, 0, .25, 1); }
-        if (i % 3 === 0) { const d = (i % 2 ? 1 : -1), len = (12 + 16 * rnd(i + C.sd)) * split; for (let q = 0; q <= 6; q++) { const u = q / 6, r = 5 * (1 - u) * split + 1.5; F.blob(x1 + (-sa * d + ca * .7) * len * u + (q % 2) * 2, y1 + (ca * d * .8 + sa * .7) * len * u, r, r * .8, 0, .2, 2); } } } }
-    if (die > .06) { const flick = now / 1000;
-      if (over) {
-      // short flames of blue standing up out of it, and the lightning running along the bottom
-      for (let i = 3; i < path.length; i++) { const [X, Y, n] = path[i], age = t - (n * 11) / C.speed, up = out(age / .09) * (1 - .45 * clamp((age - .1) / .5, 0, 1)), h = (16 + 30 * rnd(n + 4 + Math.floor(flick * 9 + n) % 5)) * (1 - .3 * i / path.length) * up * die; F.blob(X, Y - h * .55 - 4, 9 * die, h * .9, .42 * die, 1.6); F.blob(X, Y - h * .45 - 4, 4.5 * die, h * .55, .64 * die, 1.1); } }
-      if (over)
-      arc_(F, path.map(([X, Y, n]) => [X + tri(flick * 11 + n * .37) * 2, Y + tri(flick * 13 + n * .61) * 3, lerp(5.4, 2.4, n / path.length) * die]), die);
-      if (over) {
-      // the tip that is still tearing the ground open, and the blow where the claws went in
-      if (d1 < C.len) { const [X, Y] = path[path.length - 1]; F.blob(X, Y - 8, 36, 30, .84, 1.2); F.blob(X, Y - 8, 18, 16, 1.15, .8); }
-      const u = t / .3; if (u < 1) { const k = 1 - into((u - .35) / .65), X = C.x + ca * 34, Y = C.y + sa * 26; F.blob(X, Y - 10, 92 * out(u * 2.4) * k, 60 * out(u * 2.4) * k, .6 * k, 1.5); F.blob(X, Y - 12, 46 * k, 32 * k, 1.1 * k, 1); } } }
-    F.paint(g, BLUE_HOT);
-    if (over && t < .2) { if (!C.flash) C.flash = now; const q = now - C.flash; if (q < 45) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#050a24', '#bdeaff', cam[0], cam[1], 57); else if (q < 90) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#e8f8ff', '#0a1650', cam[0], cam[1], 71); } }
+    const ca = C_(C.a), sa = S_(C.a), d1 = Math.min(C.len, t * C.speed), die = 1 - into((t - BR.end) / .5), path = [];
+    // one crooked road for the whole cast: the crack, the fire and the lightning all follow it
+    const road = (d, side = 0) => { const k = d / 13, i = Math.floor(k), jag = (j) => (rnd(j * 7 + C.sd) - .5) * 17 * clamp(j / 2, 0, 1), o = lerp(jag(i), jag(i + 1), k - i) + side; return [C.x + ca * (16 + d) - sa * o, C.y + sa * (16 + d) + ca * o * .72 + 2]; };
+    for (let d = 0, i = 0; ; d += 9, i++) { const e = Math.min(d, d1); path.push([...road(e), i, e]); if (d >= d1) break; }
+    if (!over) { quake(g, C, t, d1, die, road, cam); return; }
+    if (die > .06 && F.field(...room(cam, path, 150), now / 1000)) { const flick = now / 1000, beat_ = Math.floor(flick * 15);
+      // the fire that breaks out of the split: one wall, highest where the ground has just opened, its tongues swept back towards him
+      // a low bed of it the whole length, and out of the bed separate tongues that stretch, lick back towards him and break off at the tip
+      for (let i = 1; i < path.length; i++) { const [X, Y, , d] = path[i], grow = clamp((d - 8) / 40, 0, 1) * die; if (grow < .3) continue; F.blob(X, Y - 6, 17 * grow, 14 * grow, .56 * grow, 1); F.blob(X, Y - 4, 11 * grow, 8 * grow, .8 * grow, .7); }
+      for (let d = 42, n = 0; d < d1; d += 13 + 16 * rnd(n * 3 + C.sd), n++) { const [X, Y] = road(d), age = t - d / C.speed, fresh = 1 - clamp(age / .25, 0, 1), cycle = (flick * (2.2 + rnd(n + C.sd)) + rnd(n * 5)) % 1, h = (20 + 56 * rnd(n + 9 + C.sd) + 24 * fresh) * (.6 + .4 * S_(PI * cycle)) * out(age / .08) * die * (1 - .2 * d / C.len); if (h < 14) continue;
+        const thick = clamp((die - .3) * 2, 0, 1); for (let q = 0; q <= 9; q++) { const v = q / 9, w = (1 - v) ** 1.25, x = X - ca * h * (.2 + .36 * rnd(n + 31)) * v * v + S_(v * 6 - flick * 12 + n) * 6 * v + Math.abs(sa) * (n % 2 ? 1 : -1) * (12 * Math.min(1, v * 3) + h * .42 * v), y = Y - 6 - h * 1.12 * v; F.blob(x, y, (4 + 15 * w) * thick, (6 + h * .1) * thick, .47 + .1 * w, .6); if (v < .75) F.blob(x, y + 3, (2 + 11 * w) * thick, (4 + h * .09) * thick, .63 + .15 * w, .4); if (v < .35) F.blob(x, y + 4, (2 + 7 * w) * thick, 8 * thick, .8 + .25 * fresh, .4); } }
+      // where it is still tearing, and the last and highest burst where it ends
+      const end = t - C.len / C.speed; if (d1 < C.len || end < .42) { const [X, Y] = road(d1), k = d1 < C.len ? 1 : 1 - into(end / .42), H = (d1 < C.len ? 62 : 70 + 66 * out(end / .16)) * k;
+        F.blob(X, Y - H * .2, 62 * k, 30 * k, .6 * k, 1.5); F.blob(X, Y - H * .55, 36 * k, H * .9, .56 * k, 1.7); F.blob(X, Y - H * .4, 22 * k, H * .62, .86 * k, 1.1); F.blob(X, Y - H * .18, 12 * k, H * .34, 1.2 * k, .6); }
+      F.paint(g, BLUE_HOT);
+      // the lightning that runs in the split: sharp, broken, never the same twice, with forks that leap up into the fire
+      if (die > .4) { const jolt = (n, k) => (rnd(n * 3.1 + beat_ * 17 + k) - .5), main = path.map(([X, Y, n]) => [X + jolt(n, 1) * 6, Y - 4 + jolt(n, 2) * 17, lerp(6, 3, n / path.length) * die]), lines = [main];
+        for (let f = 0; f < 3; f++) { const i = 2 + Math.floor(rnd(beat_ * 5 + f) * (main.length - 3)); if (i >= main.length || i < 4) continue; let [X, Y] = main[i]; const line = [[X, Y, 3.4 * die]]; for (let q = 1; q <= 4; q++) { X += jolt(i + q, f + 3) * 30 - ca * 5; Y -= 8 + rnd(beat_ + q * 9 + f) * 11; line.push([X, Y, (3.6 - q * .75) * die]); } lines.push(line); }
+        zig(g, lines); } }
+    // the blow where the claws went in: a dome of blue fire sitting on a wide ring of it, with bolts thrown out of its heart
+    const u = t / .36; if (u < 1) { const k = 1 - into((u - .3) / .7), o = out(u * 2.6), X = C.x + ca * 30, Y = C.y + sa * 22; if (F.field(cam, X - 190, Y - 150, X + 190, Y + 110, now / 1000)) {
+        F.blob(X, Y + 4, 156 * o * k, 50 * o * k, .44 * k, 1.3); F.blob(X, Y + 2, 124 * o * k, 34 * o * k, .66 * k, .9);
+        F.blob(X, Y - 26 * o, 92 * o * k, 86 * o * k, .48 * k, 1.5); F.blob(X, Y - 24 * o, 70 * o * k, 66 * o * k, .66 * k, 1.1); F.blob(X, Y - 20 * o, 48 * o * k, 46 * o * k, .84 * k, .9); F.blob(X, Y - 16, 34 * k, 32 * k, 1.3 * k, .6);
+        for (let j = 0; j < 11; j++) { const an = -PI + j / 10 * PI, L = (54 + 40 * rnd(j + C.sd)) * o * (.45 + .55 * k); F.blob(X + C_(an) * L, Y - 20 + S_(an) * L * .85, 30 * k, 30 * k, .5 * k, 1.3); F.blob(X + C_(an) * L * .62, Y - 20 + S_(an) * L * .55, 34 * k, 34 * k, .66 * k, 1); }
+        const lines = []; for (let j = 0; j < 6; j++) { const an = j / 6 * TAU + rnd(j + C.sd) * .8 + .2, L = (58 + 40 * rnd(j + 2)) * o, line = [[X, Y - 16, 8 * k]]; for (let q = 1; q <= 4; q++) { const w = (rnd(j * 9 + q + Math.floor(now / 60)) - .5) * 30; line.push([X + C_(an) * L * q / 4 - S_(an) * w, Y - 16 + S_(an) * L * q / 4 * .65 + C_(an) * w * .6, (8 - q * 1.7) * k]); } lines.push(line); } F.paint(g, BLUE_HOT); if (k > .35) zig(g, lines); } }
+    if (t < .2) { if (!C.flash) C.flash = now; const q = now - C.flash; if (q < 45) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#050a24', '#bdeaff', cam[0], cam[1], 57); else if (q < 90) F.burst(g, C.x + ca * 20, C.y + sa * 16 - 8, '#e8f8ff', '#0a1650', cam[0], cam[1], 71); } }
+  // lightning as hard lines of big pixels: a white heart, a pale skin and a dark blue edge so it stands off the fire it runs through
+  function zig(g, lines) { for (const [grow, col] of [[4, '#0a1650'], [2, '#5ec0ff'], [0, '#ffffff']]) { g.fillStyle = col; for (const L of lines) for (let i = 1; i < L.length; i++) { const [x0, y0, w0] = L[i - 1], [x1, y1, w1] = L[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2) || 1; for (let q = 0; q <= n; q++) { const w = 2 * Math.max(1, Math.round((lerp(w0, w1, q / n) * (grow ? 1 : .7) + grow) / 2)); g.fillRect(2 * Math.round((lerp(x0, x1, q / n) - w / 2) / 2), 2 * Math.round((lerp(y0, y1, q / n) - w / 2) / 2), w, w); } } } }
+  const vn1 = (x) => { const i = Math.floor(x), f = x - i; return lerp(rnd(i), rnd(i + 1), f * f * (3 - 2 * f)); };
+  // the ground itself, drawn cell by cell on the big pixels: a jagged chasm lit from inside, its branches, and the plates of earth it heaves up along both lips.
+  // The plates take their colour from the ground they are torn from, so it works on grass, sand or stone.
+  let QK = null;
+  function quake(g, C, t, d1, die, road, cam) {
+    const close = 1 - into((t - BR.end - .5) / .55); if (close <= .05) return;
+    if (!C.earth) { const M = g.getTransform(), seen = new Map(); for (let d = 8; d < C.len; d += 17) for (const side of [-22, 22]) { const [x, y] = road(d, side), P = M.transformPoint({ x, y }); if (P.x < 0 || P.y < 0 || P.x >= g.canvas.width || P.y >= g.canvas.height) continue; const q = g.getImageData(P.x, P.y, 1, 1).data, key = (q[0] >> 4) << 8 | (q[1] >> 4) << 4 | (q[2] >> 4), o = seen.get(key) || { n: 0, c: [q[0], q[1], q[2]] }; o.n++; seen.set(key, o); }
+      C.earth = ([...seen.values()].sort((a, b) => b.n - a.n)[0] || { c: [128, 200, 100] }).c; }
+    const E = C.earth, mix = (c, to, k) => c32('#' + c.map((v, i) => Math.round(clamp(lerp(v, to[i], k), 0, 255)).toString(16).padStart(2, '0')).join(''));
+    const TOP = mix(E, [255, 255, 215], .24), EDGE = mix(E, [20, 10, 8], .74), SIDE = mix(E, [92, 56, 34], .82), SIDE2 = mix(E, [52, 30, 20], .9), PIT = c32('#150c10'), GLOW = BLUE_HOT, TOP2 = mix(E, [255, 255, 215], .08), EDGE2 = mix(E, [20, 10, 8], .3), LIGHT = mix(E, [255, 255, 215], .55);
+    const open = (d) => clamp((d1 - d) / 26, 0, 1), half = (d) => (19 - 13 * d / C.len + 6 * (vn1(d / 11 + C.sd) - .5)) * open(d) * close * clamp(.35 + d / 30, 0, 1);
+    const reach = [road(0), road(d1)], x0 = Math.floor((Math.max(cam[0] - 8, Math.min(reach[0][0], reach[1][0]) - 60)) / 2), y0 = Math.floor((Math.max(cam[1] - 8, Math.min(reach[0][1], reach[1][1]) - 60)) / 2), x1 = Math.ceil(Math.min(cam[0] + 648, Math.max(reach[0][0], reach[1][0]) + 60) / 2), y1 = Math.ceil(Math.min(cam[1] + 368, Math.max(reach[0][1], reach[1][1]) + 60) / 2), W = x1 - x0, H = y1 - y0; if (W < 2 || H < 2) return;
+    QK = QK || document.createElement('canvas'); if (QK.width < W || QK.height < H) { QK.width = Math.max(QK.width, W); QK.height = Math.max(QK.height, H); } const c = QK.getContext('2d'), im = c.createImageData(W, H), px = new Uint32Array(im.data.buffer);
+    // fill a shape given in world points: whole cells only
+    const fill = (pts, col, mask) => { const P = pts.map(([x, y]) => [x / 2 - x0, y / 2 - y0]), ys = P.map((q) => q[1]); for (let j = Math.max(0, Math.floor(Math.min(...ys))); j <= Math.min(H - 1, Math.ceil(Math.max(...ys))); j++) { const y = j + .5, xs = []; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; if ((A[1] <= y) !== (B[1] <= y)) xs.push(A[0] + (y - A[1]) / (B[1] - A[1]) * (B[0] - A[0])); } xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.round(xs[k])); i < Math.min(W, Math.round(xs[k + 1])); i++) { if (mask) mask[j * W + i] = 1; else px[j * W + i] = col; } } };
+    const lips = (k, a = 0, b = d1) => { const L = [], R = []; for (let d = a, i = 0; ; d += 6, i++) { const e = Math.min(d, b), w = half(e) * k, jl = .7 + .7 * rnd(i * 2 + C.sd), jr = .7 + .7 * rnd(i * 2 + 1 + C.sd); L.push(road(e, -w * jl)); R.push(road(e, w * jr)); if (d >= b) break; } return [...L, ...R.reverse()]; };
+    const line = (pts, col) => { for (let i = 1; i < pts.length; i++) { const [ax, ay, aw = 1] = pts[i - 1], [bx, by, bw = 1] = pts[i], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2) || 1; for (let q = 0; q <= n; q++) { const X = Math.floor(lerp(ax, bx, q / n) / 2) - x0, Y = Math.floor(lerp(ay, by, q / n) / 2) - y0, w = Math.max(1, Math.round(lerp(aw, bw, q / n))); for (let u = 0; u < w; u++) for (let v = 0; v < w; v++) { const I = X + u - (w >> 1), J = Y + v - (w >> 1); if (I >= 0 && J >= 0 && I < W && J < H) px[J * W + I] = col; } } } };
+    // the ground breaks into uneven slabs: a crooked split runs out from the chasm between one and the next
+    const slabs = [], splits = []; for (const s of [-1, 1]) { let d = 2; for (let i = 0; d < d1 - 8; i++) { const k = i * 13 + (s > 0 ? 7 : 0) + C.sd, len = 15 + 16 * rnd(k), e = Math.min(d1, d + len), age = t - d / C.speed, pop = age < .08 ? out(age / .08) * 1.4 : 1.4 - .4 * clamp((age - .08) / .12, 0, 1);
+          const wide = (11 + 13 * rnd(k + 1)) * (1 - .4 * d / C.len) * close * clamp(.4 + d / 30, 0, 1), lift = (3 + 8 * rnd(k + 2)) * (1 - .5 * d / C.len) * pop * close * open(d + len / 2);
+          const lip = (q) => road(lerp(d, e, q), s * half(lerp(d, e, q)) * (.75 + .6 * rnd(k + 3 + q * 4))), rim = (q, m) => road(lerp(d, e, q) + 5 * (rnd(k + 9 + q * 3) - .5), s * (half(lerp(d, e, q)) + wide * m));
+          const inner = [0, .5, 1].map(lip), outer = [rim(0, .7 + .3 * rnd(k + 4)), rim(.45, 1 + .5 * rnd(k + 5)), rim(1, .6 + .4 * rnd(k + 6))], far = outer[1][1] < inner[1][1] - 2, up = inner.map(([x, y], j) => [x, y - lift * [1, .8, .45][j]]);
+          slabs.push({ far, inner, up, outer, y: inner[1][1] }); const fork = (m, j) => road(d + 14 * m + 11 * (rnd(k + 20 + j) - .5), s * (half(d) + wide * m)); if (rnd(k + 7) > .35) splits.push([[...inner[0], 2], [...fork(.4, 1), 2], [...fork(.8, 2), 1], [...fork(1 + .5 * rnd(k + 8), 3), 1]]); d = e; } }
+    slabs.sort((p, q) => p.y - q.y); for (const L of splits) line(L, EDGE);
+    const hole = new Uint8Array(W * H); fill(lips(1), 0, hole);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (hole[k]) px[k] = j < 4 || !hole[k - 4 * W] ? (j < 2 || !hole[k - 2 * W] ? SIDE : SIDE2) : PIT; else if ((i > 0 && hole[k - 1]) || (i < W - 1 && hole[k + 1]) || (j > 0 && hole[k - W]) || (j < H - 1 && hole[k + W])) px[k] = EDGE; }
+    if (die > .05) { const flick = .85 + .15 * S_(t * 46); if (die > .25) fill(lips(.7 * die), GLOW[1]); if (die > .4) fill(lips(.48 * die * flick), GLOW[2]); if (die > .55) fill(lips(.28 * die * flick), GLOW[3]); if (die > .8) fill(lips(.12 * flick), GLOW[4]); }
+    for (const { far, inner, up, outer } of slabs) { const top = [...up, ...outer.slice().reverse()];
+      if (far) { fill([...up, ...inner.slice().reverse()], SIDE); line([inner[0], inner[1], inner[2]], PIT); }
+      fill(top, far ? TOP : TOP2); line([outer[0], outer[1], outer[2]], EDGE2); line([up[2], outer[2]], EDGE); line([up[0], outer[0]], EDGE); line(up, far ? LIGHT : EDGE); if (!far) line(up.map(([x, y]) => [x, y + 2]), LIGHT); }
+    c.putImageData(im, 0, 0); const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(QK, 0, 0, W, H, x0 * 2, y0 * 2, W * 2, H * 2); g.imageSmoothingEnabled = sm;
+  }
   // where the hands cut: three points (forward, right, up) and how thick
   const CUTS = { light0: [[-4, 20, 48], [38, 8, 30], [18, -18, 7], 4], light1: [[-4, -20, 48], [38, -8, 30], [18, 18, 7], 4], light3: [[-4, 0, 66], [40, 0, 40], [28, 0, 2], 6], heavy: [[0, 24, 3], [46, 4, 22], [18, -12, 72], 8, 1.14, .3] };
   function trails(g, p, clip, u, st, R, S, hak, fer, now) {
