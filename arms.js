@@ -1081,6 +1081,27 @@
         return { k: 'seastone', ...S, t: 0, dur: .62 };
       },
     },
+    // Tidal Swing: one two-handed turn of the jitte, the sea following its end all the way round
+    tidal: {
+      name: 'Tidal Swing', m: 3.2, wu: .5, act: .36, rec: .46, stam: 40, stag: 130, knock: 280, cd: 12, rx: 128, ry: 92, turn: TAU * .95, tone: [90, 340],
+      tick(p, mv, dt, W) {
+        const M = JITTE.tidal; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        const side = cos(p.face) < -.2 ? -1 : 1, gone = out(ramp(p.t - mv.wu, 0, M.act)) * M.turn; let n = 0;
+        // each one inside the circle, once, when the swing comes round to them (the turn ends on the way she faces)
+        for (const e of W.targets()) {
+          if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, r = e.r || 8; if (hypot(dx / (M.rx + r), dy / (M.ry + r)) > 1 || !W.clear(p.x, p.y, e.x, e.y)) continue;
+          const from = ((side * (atan2(dy, dx) - p.face) + M.turn) % TAU + TAU) % TAU; if (from > gone && gone < M.turn * .99) continue;
+          mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++;
+        }
+        if (n) { W.freeze(.06); W.shake(8); }
+      },
+      see(W, q, S) {
+        const M = JITTE.tidal;
+        loud(W, S.near, () => { W.noise(M.act + .2, .3, 1300); W.tone(200, M.act, 'sawtooth', .09, 260); W.later(M.act, () => { W.noise(.7, .34, 700); W.tone(60, .7, 'sine', .22, -26); W.shake(10); }); });
+        return { k: 'tidal', ...S, t: 0, dur: M.act + .5 };
+      },
+    },
   };
   CASTS.seastone = [[0, {}], [.8, JAB(-6, 0, -9, -4)], [1, JAB(-8, 0, -10, -5)], [1.3, JAB(17, 0, 8, 12)], [2.5, JAB(16, 0, 7, 10)], [3, {}]];
   CASTS.seastone.bare = true;   // the thrust is its own picture: no swing trail from the game over it
@@ -1109,5 +1130,29 @@
   };
   DRAW.seastone = { ground(g, e) { seaThrust(g, e, camOf(g), false); }, over(g, e) { seaThrust(g, e, e.cam, true); } };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE }, casts: CASTS, draw: DRAW });
+  CASTS.tidal = [[0, {}], [.6, JAB(-9, 185, -6, -5)], [1, JAB(-11, 196, -8, -7)], [1.35, JAB(0, -90, -2, 0)], [1.75, JAB(16, -4, 8, 11)], [2.5, JAB(14, 30, 6, 9)], [3, {}]];
+  CASTS.tidal.bare = true;
+  DRAW.tidalcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, JITTE.tidal.wu); if (!casting(q, 'tidal') || u < .25) return;
+      const C = club(q, CASTS.tidal), x = C.hx + C.dx * 46, y = C.hy + C.dy * 46;
+      if (field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) { blob(x, y, 9 + 9 * u, 6 + 6 * u, .6 + .4 * u, 1.1); paint(g, SEA); }
+    },
+  };
+  DRAW.tidal = {
+    over(g, e) {
+      const M = JITTE.tidal, q = e.q, side = cos(e.a) < -.2 ? -1 : 1, x = q.x, y = q.y - 4;
+      const head = out(ramp(e.t, 0, M.act)), tail = out(ramp(e.t, M.act * .7, e.dur)), gone = ramp(e.t, M.act + .12, e.dur), grow = 1 + .14 * gone;
+      if (head - tail < .02 || !field(e.cam, x - 200, y - 150, x + 200, y + 150, e.t)) return;
+      const N = 100;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, at = tail + (head - tail) * u, a = e.a - side * M.turn * (1 - at), r = (2 + 20 * u ** 1.3) * (1 - .6 * gone), X = x + cos(a) * 104 * grow, Y = y + sin(a) * 60 * grow;
+        blob(X, Y, max(3, r), max(2.5, r * .75), (.35 + .7 * u) * (1 - .35 * gone), .65);
+        if (i % 9 === 4 && u > .25 && gone < .7) ENERGY.arc([[X, Y, 5 * u + 2], [X + cos(a) * 24 * u + side * sin(a) * -12, Y + sin(a) * 18 * u - 14 * u, 1.5]], .9);
+      }
+      paint(g, SEA);
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE }, casts: CASTS, draw: DRAW });
 })();
