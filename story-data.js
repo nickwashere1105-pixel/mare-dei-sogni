@@ -47,7 +47,7 @@
     customer1: person('Customer', { skin: 2, hair: 'wavy', hairColor: 5, clothes: 'jacket', clothHex: '#3f6a7a', beard: 'full' }, { act: 'drink', spots: [{ from: 'M04', place: 'shakky', x: 4, y: 9, face: 1 }] }),
     customer2: person('Customer', { skin: 3, hair: 'mohawk', hairColor: 3, clothes: 'vest', clothHex: '#5a4a6a' }, { body: { body: 'slim' }, act: 'count', spots: [{ from: 'M04', place: 'shakky', x: 19, y: 9, face: 3 }] }),
     visitor: person('Visitor', { skin: 1, hair: 'spiky', hairColor: 4, clothes: 'shirt', clothHex: '#5a9a6a', acc: 'wide' }, { act: 'count', spots: [{ from: 'M06', to: 'M06', step: 0, place: 'sab-park', x: 68, y: 31, face: 0 }] }),
-    rayleigh: person('Rayleigh', { skin: 2, hair: 'swept', hairColor: 6, beard: 'full', clothes: 'coat', clothHex: '#b9bec8', trimHex: '#c8862c', pantsHex: '#5a4a3a', face: 'stern', scar: 'eye' }, { body: { age: 'elder', body: 'broad' }, act: 'drink', pic: 'art/story/rayleigh.png', spots: [{ from: 'M06', to: 'M06', step: 0, act: 'sit', place: 'sab-park', x: 99, y: 50, face: 0 }, { from: 'M06', place: 'sab-yard', x: 37, y: 107, face: 0 }] }),
+    rayleigh: person('Rayleigh', { skin: 2, hair: 'swept', hairColor: 6, beard: 'goatee', clothes: 'coat', clothHex: '#c6ccd6', trimHex: '#d0902c', pantsHex: '#5a4a3a', face: 'stern', scar: 'none' }, { body: { age: 'elder', body: 'broad' }, act: 'drink', pic: 'art/story/rayleigh.png', spots: [{ from: 'M06', to: 'M06', step: 0, act: 'sit', place: 'sab-park', x: 99, y: 50, face: 0 }, { from: 'M06', place: 'sab-yard', x: 37, y: 107, face: 0 }] }),
   };
 
   // ---- things to look at or use. kind = how it is drawn (story-art.js) ----
@@ -374,7 +374,7 @@
       ['rayleigh', 'I’ll arrange the work.'],
       ['rayleigh', 'But first, we need to move the vessel somewhere suitable.'],
     ] },
-    relocate: { kind: 'movie', place: 'sab-yard', draw: 'relocate', len: 9, captions: [[0.8, 4, 'Rayleigh takes the helm'], [4.6, 8.6, 'She slips round the roots, where no patrol looks']] },
+    relocate: { kind: 'movie', place: 'sab-yard', draw: 'relocate', len: 9, captions: [[0.8, 4, 'She weighs anchor and slips away from the docks'], [4.6, 8.6, 'Round the roots, to a place where no patrol looks']] },
     work: { kind: 'talk', place: 'sab-yard', back: 'coating', lines: [
       ['act', 'Rayleigh unrolls his brushes, opens a pot of resin and lays the first long stroke on the hull.'],
       ['you', 'So, that’s it?'],

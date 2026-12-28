@@ -199,15 +199,22 @@ window.STORYART = (() => {
   // the preview draws her with the figurehead to the left: turned round, so that she goes bow first to the right
   function turned(g, P, x, y) { g.save(); g.translate(x + P.width, y); g.scale(-1, 1); g.drawImage(P, 0, 0); g.restore(); }
 
+  // the cove the ship scenes play in: Nick's picture, and at its foot the sea in the colours of the map
+  function cove(g, x, y, w, water, t) {
+    if (PICTURE && PICTURE.complete && PICTURE.width) { g.imageSmoothingEnabled = true; g.drawImage(PICTURE, round(x), y, w, round(w / 2)); g.imageSmoothingEnabled = false; }
+    const u = w / 1120, W = g.canvas.width, Hh = g.canvas.height, band = (c, at) => R(g, c, 0, round(water + at * u), W, Hh);
+    band('#e4f8f4', 0); band('#66cfd8', 4); band('#4fb8cc', 34); band('#3a9fc0', 70);
+    for (let i = 0; i < 46; i++) R(g, i % 3 ? '#8cdce4' : '#d8f6f4', round(((i * 67 + t * (6 + i % 5)) % (W + 40)) - 20), round(water + (10 + (i * 11) % 90) * u), round((10 + (i % 4) * 4) * u), u > .6 ? 2 : 1);
+  }
+
   // ================= along the hull =================
   const [hc, hg] = mk(520, 344), [bc, bg] = mk(320, 180);
   function hull(ctx, k, doc, figure, rayleigh, now, coating) { // k = 0 at the first word, 1 at the last. coating: he has started work
     try { SHIPSIDE.preview(hg, 520, 344, doc, now); } catch (e) {}
-    const g = bg; const sky = ['#70bce2', '#8ccfe8', '#aee0ea', '#d4efe6', '#f4f4da']; for (let i = 0; i < 5; i++) R(g, sky[i], 0, i * 24, 320, 26);
-    for (let i = 0; i < 5; i++) mangrove(g, ((i * 90 - k * 60) % 420 + 420) % 420 - 40, 130, 16 + (i % 2) * 8, '#6f9aa8', '#88b2ba', '#98c0c4');
-    R(g, '#2f7fae', 0, 118, 320, 40); for (let i = 0; i < 40; i++) R(g, '#8cc8d8', (i * 53 + now / 90) % 330 - 5, 121 + (i * 7) % 30, 7, 1);
-    const sx = round(-20 - k * 170); g.drawImage(hc, sx, -188, 520, 344);
-    R(g, '#2f7fae', 0, 150, 320, 8); for (let i = 0; i < 20; i++) R(g, '#e8f8ff', (i * 37 + now / 120) % 330 - 5, 150 + (i % 3) * 2, 6, 1);
+    const g = bg, sx = round(-20 - k * 170), t = now / 1000;
+    cove(ctx, -k * 220, -190, 1120, 272, t);
+    g.clearRect(0, 0, 320, 180); g.drawImage(hc, sx, -188, 520, 344);
+    R(g, '#4fb8cc', 0, 150, 320, 8); for (let i = 0; i < 20; i++) R(g, '#e8f8ff', (i * 37 + now / 120) % 330 - 5, 150 + (i % 3) * 2, 6, 1);
     R(g, INK, 0, 157, 320, 2); R(g, '#b2724c', 0, 159, 320, 6); R(g, '#744331', 0, 165, 320, 15); for (let x = -((k * 170) % 26); x < 320; x += 26) R(g, '#4a2a26', round(x), 159, 1, 21);
     for (let i = 0; i < 14; i++) { const u = (now / 6000 + rnd(i)) % 1; bubble(g, rnd(i * 5) * 320, 160 - u * 150, 2 + rnd(i * 9) * 5, (1 - u) * .8); }
     ctx.drawImage(bc, 0, 0, 640, 360);
@@ -231,28 +238,27 @@ window.STORYART = (() => {
   const [mc, mg] = mk(AW, AH);
   function sea(g, pan, t) { const sky = ['#5aa8d8', '#70bce2', '#8ccfe8', '#aee0ea', '#d4efe6', '#f4f4da']; for (let i = 0; i < 6; i++) R(g, sky[i], 0, i * 18, AW, 20); for (let i = 0; i < 8; i++) mangrove(g, ((i * 67 - pan * .4) % 520 + 520) % 520 - 60, 108, 12 + (i % 3) * 3, '#6f9aa8', '#88b2ba', '#98c0c4'); R(g, '#2f7fae', 0, 108, AW, AH - 108); for (let j = 0; j < 14; j++) { const y = 110 + j * j * .34 + j * 1.4; for (let i = 0; i < 16; i++) { const x = ((i * 41 + j * 67 + t * (4 + j) - pan * (.3 + j * .05)) % 350 + 350) % 350 - 15; R(g, j < 4 ? '#8cc8d8' : (i + j) % 3 ? '#4a9cc4' : '#1f5f8c', x, round(y), 4 + j, 1); } } }
   const rising = (g, n, t) => { for (let i = 0; i < n; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1; bubble(g, rnd(i * 7) * 340 - 10 + sin(t + i) * 5, 182 - u * 195, 2 + rnd(i * 11) * (i % 9 === 0 ? 10 : 5), min(1, (1 - u) * 2) * .85); } };
-  // she is taken round the roots to a quiet cove
+  // she is taken round to a quiet cove: the picture slides by behind her
   function relocate(ctx, k, doc, figure, rayleigh, now) {
-    const g = mg, t = now / 1000, pan = ease(k) * 300; sea(g, pan, t);
-    mangrove(g, 330 - pan, 150, 46, '#6a5468', '#a8b86a', '#8a708a'); mangrove(g, 500 - pan, 160, 54, '#6a5468', '#a8b86a', '#8a708a');
-    const sx = round(20 + ease(k) * 130), sy = 140 + round(sin(t * 1.7)); turned(g, ship(doc), sx, sy - 66);
-    for (let i = 0; i < 14; i++) { const u = (t * .7 + i / 14) % 1; if (k < .92) R(g, '#e8f8ff', sx - u * 60 + (i % 4) * 3, sy + 14 + (i % 3) * 3, 6, 1); }
-    mangrove(g, 250 - pan * 1.6 + 220, 182, 34, '#4a3a4e', '#7a8a52', '#6a526a'); // a root passes in front of us
-    rising(g, 24, t); ctx.drawImage(mc, 0, 0, AW * 2, AH * 2);
-    figure(rayleigh, (sx + 30) * 2, (sy - 4) * 2, { dir: 1, pose: 'idle', t: now });
+    const t = now / 1000, e = ease(k);
+    cove(ctx, -e * 440, -150, 1100, 292, t);
+    const P = ship(doc), sx = round(20 + e * 300), sy = 326 + round(sin(t * 1.7) * 2);
+    for (let i = 0; i < 16; i++) { const u = (t * .7 + i / 16) % 1; if (k < .92) R(ctx, '#f0fcfc', round(sx + 30 - u * 130), sy - 4 + (i % 3) * 5, 12, 2); }
+    ctx.save(); ctx.translate(sx, sy - 140); ctx.scale(2, 2); turned(ctx, P, 0, 0); ctx.restore();
+    ctx.globalAlpha = .85; R(ctx, '#4fb8cc', sx + 16, sy, P.width * 2 - 32, 10); ctx.globalAlpha = 1; for (let i = 0; i < 12; i++) R(ctx, '#d8f6f4', sx + 20 + ((i * 47 + floor(t * 30)) % (P.width * 2 - 50)), sy + 1 + (i % 3) * 3, 12, 2);
+    for (let i = 0; i < 26; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1; bubble(ctx, rnd(i * 7) * 660 - 10 + sin(t + i) * 6, 340 - u * 340, 3 + rnd(i * 11) * (i % 9 === 0 ? 18 : 7), min(1, (1 - u) * 2) * .85); }
   }
   // the camera draws back: Rayleigh at work, the roots, the bubbles, and far off a patrol
   const [ec, eg] = mk(AW, AH);
   function ending(ctx, k, doc, figure, rayleigh, now) {
-    const g = mg, t = now / 1000; sea(g, 40 + k * 30, t);
-    mangrove(g, 36, 150, 40, '#6a5468', '#a8b86a', '#8a708a'); mangrove(g, 292, 144, 34, '#6a5468', '#a8b86a', '#8a708a');
+    const g = mg, t = now / 1000; cove(g, -20 - k * 30, -34, 392, 126, t);
     // the far bridge and the patrol on it
     R(g, '#4a3a4e', 196, 92, 124, 3); for (let x = 200; x < 320; x += 16) R(g, '#4a3a4e', x, 95, 2, 13); const lead = 322 - ((k * 120) % 130); for (let i = 0; i < 4; i++) { const x = round(lead + i * 7), b = floor(t * 4 + i) & 1; if (x < 196 || x > 318) continue; R(g, '#f4f6fa', x, 83 - b, 4, 7); R(g, '#2f5fae', x, 87 - b, 4, 2); R(g, '#e8b890', x + 1, 80 - b, 3, 3); R(g, '#f4f6fa', x + 1, 78 - b, 3, 2); R(g, '#2a2a3a', x + (b ? 0 : 2), 90, 2, 2); }
     const sx = 108, sy = 142 + round(sin(t * 1.5)); turned(g, ship(doc), sx, sy - 66); for (let i = 0; i < 26; i++) R(g, i & 1 ? '#4a9cc4' : '#8cc8d8', sx - 6 + (i * 23 + floor(t * 6)) % 140, sy + 14 + (i % 3) * 2, 6, 1);
     // the bubble has begun at her stern: an arc of it, and no more
     g.globalAlpha = .9; for (let i = 0; i <= 90; i++) { const a = PI * (.62 + i / 90 * .8); R(g, '#dff8ff', round(sx + 44 + cos(a) * 46), round(sy - 20 + sin(a) * 46), 1, 1); } g.globalAlpha = 1;
     // him, small at this distance, the brush going up and down
-    const rx = sx + 8, ry = sy + 12, up = floor(t * 2.4) & 1; R(g, '#6a4a38', sx - 16, ry, 34, 3); R(g, INK, rx - 3, ry - 13, 6, 13); R(g, '#b9bec8', rx - 2, ry - 9, 4, 6); R(g, '#e8b890', rx - 2, ry - 12, 4, 3); R(g, '#f0ece0', rx - 2, ry - 14, 4, 2); R(g, '#80503a', rx + 3, ry - 9 - up * 3, 5, 1); R(g, '#f4cc64', rx + 8, ry - 10 - up * 3, 2, 3); if (up) glint(g, rx + 10, ry - 14, now);
+    const rx = sx + 8, ry = sy + 12, up = floor(t * 2.4) & 1; R(g, '#6a4a38', sx - 16, ry, 34, 3); R(g, INK, rx - 3, ry - 13, 6, 13); R(g, '#c6ccd6', rx - 2, ry - 9, 4, 6); R(g, '#d0902c', rx, ry - 9, 2, 5); R(g, '#46602f', rx - 2, ry - 10, 4, 1); R(g, '#e8b890', rx - 2, ry - 12, 4, 3); R(g, '#f0ece0', rx - 2, ry - 14, 4, 2); R(g, '#80503a', rx + 3, ry - 9 - up * 3, 5, 1); R(g, '#f4cc64', rx + 8, ry - 10 - up * 3, 2, 3); if (up) glint(g, rx + 10, ry - 14, now);
     rising(g, 30, t);
     // drawing back: from close on him to the whole cove
     const z = 2.6 - 1.6 * ease(min(1, k / .75)), w = AW / z, h = AH / z, x0 = min(AW - w, max(0, rx + 20 - w / 2)), y0 = min(AH - h, max(0, ry - 20 - h / 2)); eg.clearRect(0, 0, AW, AH); eg.drawImage(mc, x0, y0, w, h, 0, 0, AW, AH); ctx.drawImage(ec, 0, 0, AW * 2, AH * 2);

@@ -8,6 +8,14 @@ window.STORY = (() => {
   ROOMS.add({ id: 'shakky', name: 'Shakky’s Rip-off Bar', look: 'tavern', looks: [[3, 9, 'A price list. Every price has been crossed out and written again, higher.'], [20, 9, 'Old wanted posters, one over the other. The ones at the bottom are brown with smoke.']] });
   ROOMS.house({ id: 'shakky', from: 'sab-grove13', at: [99, 85], label: 'Enter Shakky’s Rip-off Bar', lock: { flag: 'story.bar', why: 'A paper on the door: “Closed. Even I know when to leave.”' } });
 
+  // Rayleigh as Nick drew him: a pale grey cloak over the shoulders with its green hood, a mustard shirt buttoned down, round dark-rimmed glasses
+  if (window.WEAR) Object.assign(WEAR.LOOKS, {
+    raycloak: { slot: 'body', cut: 'cape', c: '#c6ccd6', sleeve: 99, arm: '#c6ccd6', under: '#d0902c', tie: '#7a4a1c', trim: '#e8ecf2', cuff: '#c6ccd6', word: '#c6ccd6', collar: '#46602f', tail: .8 },
+    raylegs: { slot: 'legs', ...WEAR.LOOKS.trousers, id: 'raylegs', pants: '#5a4636', roll: '#7a6248' },
+    rayglasses: { slot: 'acc', at: 'eyes', cut: 'round', rim: '#2a1c18', lens: '#dff4fa' },
+  });
+  if (D.CAST.rayleigh) D.CAST.rayleigh.sprite.look.wear = [null, null, null, null, 'raycloak', 'raylegs', 'rayglasses', null];
+
   let H = null, S = C.fresh(), mirrored = false, built = [], builtKey = '', cine = null, talking = null, sceneDone = {}, sentAt = 0, shownRank = -1;
   const read = () => { try { const q = JSON.parse(localStorage.getItem(KEY + H.owner)); return q ? C.clean(q) : C.fresh(); } catch (e) { return C.fresh(); } };
   const store = () => { try { if (mirrored && C.rank(S) < C.rank(read())) return; localStorage.setItem(KEY + H.owner, JSON.stringify(S)); } catch (e) {} };
