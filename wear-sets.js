@@ -583,7 +583,7 @@
       k.put(x0, top + y, y % 2 ? BB_FUR : BB_FURD); if (y % 3 === 0) k.put(x0 - 1, top + y, BB_FUR); if (!k.side) { k.put(x1, top + y, y % 2 ? BB_FUR : BB_FURD); if (y % 3 === 1) k.put(x1 + 1, top + y, BB_FUR); } }
     for (let x = k.side ? k.cx - 6 : k.cx - 8; x <= (k.side ? k.cx - 1 : k.cx + 7); x++) if (k.side || k.back || x < k.cx - 4 || x > k.cx + 3) k.put(x, k.floor - 1, x % 2 ? BB_FUR : BB_FURD); };
   const furCollar = (k) => { const y = k.ty - 1; const tu = (x, j, w) => { for (let i = 0; i < w; i++) { k.put(x + i, j, (x + i) % 2 ? BB_FURL : BB_FUR); k.put(x + i, j + 1, (x + i) % 3 ? BB_FUR : BB_FURD); if ((x + i) % 2 === 0) k.put(x + i, j - 1, BB_FUR); } };
-    if (k.side) { tu(k.cx - 6, y, 4); return; } if (k.back) { tu(k.cx - 7, y, 14); return; } tu(k.cx - 8, y, 4); tu(k.cx + 4, y, 4); };
+    if (k.side) { tu(k.cx - 5, y, 3); return; } if (k.back) { tu(k.cx - 6, y, 12); return; } tu(k.cx - 6, y, 2); tu(k.cx + 4, y, 2); };
   D.teach_coat = {
     rear(k) { if (!k.back) { long(k, BBCOAT); fur(k); } },
     body(k) { if (k.back) { long(k, BBCOAT); fur(k); return; }
@@ -615,6 +615,70 @@
   L.teach_trousers = { id: 'teach_trousers', slot: 'legs', pants: BB_PANT, hem: 1, seam: '#261c44', boot: '#6c3c1c', top: .95, sole: '#341a0a', deco: 'teach_trousers' };
   L.teach_belt = { id: 'teach_belt', slot: 'acc', at: 'waist', side: 'o', kind: 'teachbelt', z: 1, deco: 'teach_belt', c: BB_LEATH, d: BB_LEATHD, buckle: BB_GOLD, pic: ['aaaaa', 'abcba', 'aaaaa'], ink: { a: BB_LEATH, b: BB_GOLD, c: BB_LEATHD } };
   if (window.WEARART) WEARART.HAT.teachhat = (k) => { const s = k.hw / 8; bbhat((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
+  // ================= Shiki, the Golden Lion =================
+  const SK_Y = '#fcc838', SK_O = '#d88410', SK_OD = '#a05c08', SK_M = '#ffe878', SK_K = '#201c24', SK_KD = '#100e14', SK_KL = '#38323e', SK_PINK = '#e87884', SK_OLIVE = '#707c2c', SK_OLIVED = '#47501c', SK_RED = '#a82c38', SK_REDD = '#701824', SK_HAK = '#c87010', SK_HAKD = '#8c4a08', SK_GOLD = '#f4c838';
+  // the great striped mantle with its pale mane, falling far past the shoulders
+  const mantle = (k) => { const top = k.ty - 1, n = k.floor - 1 - top; for (let y = 0; y <= n; y++) { const g = y < 3 ? 0 : R(y * 2 / n), b = k.side ? k.blow(y, n) : 0, x0 = (k.side ? k.cx - 5 - b : k.cx - 5) - g, x1 = k.side ? k.cx - 1 - (b >> 1) : k.cx + 4 + g;
+      for (let x = x0; x <= x1; x++) { if (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3) continue; const edge = x === x0 || (!k.side && x === x1); k.put(x, top + y, edge ? (y % 2 ? SK_M : SK_Y) : (x + 40) % 3 === 0 ? SK_O : y === n ? SK_OD : SK_Y); }
+      if (y % 4 === 2) { k.put(x0 - 1, top + y, SK_M); if (!k.side) k.put(x1 + 1, top + y, SK_M); } } };
+  const mane = (k) => { const y = k.ty - 1; const tu = (x, j, w) => { for (let i = 0; i < w; i++) { k.put(x + i, j, SK_M); k.put(x + i, j + 1, (x + i) % 2 ? SK_M : SK_Y); if ((x + i) % 2 === 0) k.put(x + i, j - 1, SK_M); } };
+    if (k.side) { tu(k.cx - 6, y, 4); return; } if (k.back) { tu(k.cx - 7, y, 14); return; } tu(k.cx - 8, y, 4); tu(k.cx + 4, y, 4); for (let j = 1; j < 5; j++) { k.put(k.cx - 6 + (j % 2), y + j, SK_M); k.put(k.cx + 5 - (j % 2), y + j, SK_M); } };
+  D.shiki_mantle = {
+    rear(k) { if (!k.back) mantle(k); },
+    body(k) { if (k.back) { mantle(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: SK_K, d: SK_KD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over: mane,
+  };
+  // the black kimono top, a pink collar crossed under it
+  D.shiki_kimono = { body(k) { if (hidden(k)) return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r); for (let x = i; x < i + w; x++) k.put(x, k.ty + r, x >= i + w - 2 ? SK_KD : SK_K); }
+    if (k.back) return; if (k.side) { k.put(k.cx + 1, k.ty, SK_PINK); k.put(k.cx + 1, k.ty + 1, SK_PINK); return; }
+    for (let r = 0; r < 3; r++) { k.put(k.cx - 3 + r, k.ty + r, SK_PINK); k.put(k.cx + 2 - r, k.ty + r, SK_PINK); if (r < 2) { k.put(k.cx - 2 + r, k.ty + r, k.skin.m); k.put(k.cx + 1 - r, k.ty + r, k.skin.m); } } } };
+  // the olive sash knotted at the front, a gold chain slung across it
+  D.shiki_sash = { body(k) { if (hidden(k)) return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
+    for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 2, SK_OLIVE); k.put(i + x, k.hipJ - 1, SK_OLIVE); k.put(i + x, k.hipJ, SK_OLIVED); k.put(i + x, k.hipJ + 1 + (x === 0 || x === w - 1 ? -1 : 0), x % 2 ? SK_GOLD : '#b4821e'); }
+    if (k.back) return; const x = k.side ? k.cx + 1 : k.cx - 1; k.put(x, k.hipJ - 2, SK_OLIVED); k.put(x + 1, k.hipJ - 2, SK_OLIVED); for (let j = 0; j < 5; j++) { k.put(x - (j > 1 ? 1 : 0), k.hipJ + j, j === 4 ? SK_OLIVED : SK_OLIVE); if (!k.side) k.put(x + 1 + (j > 1 ? 1 : 0), k.hipJ + j, j === 4 ? SK_OLIVED : SK_OLIVE); } } };
+  // a torn red cloth over wide orange hakama
+  D.shiki_hakama = { waist(k) { if (hidden(k)) return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 5, 10];
+    for (let x = 0; x < w; x++) for (let j = 0; j < 3; j++) { if (j === 2 && x % 3 === 1) continue; k.put(i + x, k.hipJ + j, x % 4 === 3 ? SK_REDD : SK_RED); } } };
+
+  L.shiki_mantle = { id: 'shiki_mantle', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: SK_Y, sleeve: 0, under: '#d89c6c', trim: SK_O, button: SK_M, deco: 'shiki_mantle' };
+  L.shiki_kimono = { id: 'shiki_kimono', slot: 'body', cut: 'vest', c: SK_K, sleeve: 8, arm: SK_K, cuff: SK_KL, deco: 'shiki_kimono' };
+  L.shiki_hakama = { id: 'shiki_hakama', slot: 'legs', pants: SK_HAK, hem: 1, seam: SK_HAKD, boot: '#7c2430', top: .9, sole: '#c0a050', deco: 'shiki_hakama' };
+  L.shiki_sash = { id: 'shiki_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'shikisash', z: 1, deco: 'shiki_sash', c: SK_OLIVE, d: SK_OLIVED, pic: ['aaaaa', 'bcbcb', '.a.a.'], ink: { a: SK_OLIVE, b: SK_OLIVED, c: SK_GOLD } };
+
+  // ================= Figarland Shamrock =================
+  const SR_BLUE = '#3862b0', SR_BLUED = '#22407c', SR_BLUEL = '#4c7cc8', SR_RED = '#8c1418', SR_REDL = '#b03440', SR_BLK = '#1c1a20', SR_BLKD = '#0e0d11', SR_GOLD = '#f0c038', SR_GOLDD = '#a87c18', SR_WHITE = '#e4e6ea', SR_WHITED = '#aeb4c0', SR_TAN = '#988878', SR_STEEL = '#8c94a4';
+  const SRCOAT = [SR_BLUE, SR_BLUED, SR_BLUEL, SR_RED, SR_BLUE, SR_BLUED];
+  // the high black collar worked in gold, and the cloak's folds wound round the shoulders
+  const srCollar = (k) => { const y = k.ty; if (k.side) { for (let j = -2; j <= 0; j++) k.put(k.cx - 4, y + j, j === -2 ? SR_GOLD : SR_BLK); k.box(k.cx - 5, y + 1, 5, 2, SR_BLUE); return; }
+    if (k.back) { k.box(k.cx - 4, y - 2, 8, 2, SR_BLK); for (let x = k.cx - 4; x < k.cx + 4; x++) k.put(x, y - 2, SR_GOLD); k.box(k.cx - 6, y, 12, 2, SR_BLUE); for (let x = k.cx - 6; x < k.cx + 6; x++) k.put(x, y + 1, SR_BLUED); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(4), y - 2, SR_GOLD); k.put(x(3), y - 1, SR_GOLD); k.put(x(4), y - 1, SR_BLK); k.put(x(3), y, SR_BLK); for (let d = 4; d <= 5; d++) { k.put(x(d), y, SR_BLUEL); k.put(x(d), y + 1, SR_BLUE); k.put(x(d), y + 2, SR_BLUED); } }
+    for (let i = -3; i < 3; i++) { k.put(k.cx + i, y + 1, i < 0 ? SR_BLUE : SR_BLUEL); k.put(k.cx + i, y + 2, SR_BLUED); } };
+  // seen from the front the cloak hangs open: all of its red inside, blue only along the outer edges
+  const srInside = (k) => { const top = k.ty, n = k.floor - 2 - top; for (let y = 0; y <= n; y++) { const g = R(y * 2 / n), b = k.side ? k.blow(y, n) : 0;
+      const x0 = k.side ? k.cx - 4 - g - b : k.cx - 6 - g, x1 = k.side ? k.cx - 1 - (b >> 1) : k.cx + 5 + g;
+      for (let x = x0; x <= x1; x++) { const out = k.side ? x < x0 + 2 : x === x0 || x === x1, fold = (x + 40) % 4 === 0; k.put(x, top + y, y === n ? SR_BLUED : out ? (x === x0 + 1 ? SR_BLUEL : SR_BLUE) : fold ? '#6c0c10' : SR_RED); } } };
+  D.shamrock_cloak = {
+    rear(k) { if (!k.back) srInside(k); },
+    body(k) { if (k.back) { long(k, SRCOAT); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: SR_BLK, d: SR_BLKD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over: srCollar,
+  };
+  // the black dress jacket: gold frogging and buttons, gold along the hem
+  D.shamrock_jacket = { body(k) { if (hidden(k)) return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r); for (let x = i; x < i + w; x++) k.put(x, k.ty + r, r === k.torN - 1 ? SR_GOLD : x >= i + w - 2 ? SR_BLKD : SR_BLK); }
+    if (k.back) return; if (k.side) { for (let r = 1; r < k.torN - 1; r += 2) k.put(k.cx + 1, k.ty + r, SR_GOLD); return; }
+    for (let r = 1; r < k.torN - 1; r += 2) { k.put(k.cx - 2, k.ty + r, SR_GOLD); k.put(k.cx - 1, k.ty + r, SR_GOLDD); k.put(k.cx, k.ty + r, SR_GOLDD); k.put(k.cx + 1, k.ty + r, SR_GOLD); } } };
+  // white breeches, tall black boots with steel knee guards and gold-fringed tops
+  D.shamrock_breeches = { legs(k) { if (!k.legCells) return; const p = k.ramp(SR_WHITE); k.legCells((x, y, c) => { if (c !== p.m && c !== p.d && c !== p.l) return; if (y === k.floor - 5) k.put(x, y, SR_GOLD); else if (y === k.floor - 4) k.put(x, y, x % 2 ? SR_GOLD : SR_TAN); else if (y === k.floor - 3) k.put(x, y, x % 2 ? SR_STEEL : '#b4bccc'); else if (y > k.floor - 3) k.put(x, y, SR_BLK); }); },
+    waist(k) { if (hidden(k)) return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) k.put(i + x, k.hipJ, SR_BLKD); } };
+
+  L.shamrock_cloak = { id: 'shamrock_cloak', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: SR_BLUE, sleeve: 0, under: '#d89c6c', trim: SR_GOLD, button: SR_RED, deco: 'shamrock_cloak' };
+  L.shamrock_jacket = { id: 'shamrock_jacket', slot: 'body', cut: 'vest', c: SR_BLK, sleeve: 99, arm: SR_BLK, cuff: SR_GOLD, deco: 'shamrock_jacket' };
+  L.shamrock_breeches = { id: 'shamrock_breeches', slot: 'legs', pants: SR_WHITE, hem: 1, seam: SR_WHITED, boot: '#141218', top: .9, sole: '#060608', deco: 'shamrock_breeches' };
+  L.shamrock_gloves = { id: 'shamrock_gloves', slot: 'acc', at: 'gloves', c: '#a42c44', lo: '#681428', cuff: '#f0c038' };
 
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
@@ -857,5 +921,30 @@
     teach_hat: ['.......cc', '..aaaaacc', '.aabbbaac', '.abababaa', '.aabbbaaa', 'aaaaaaaaa', '.aaaaaaa.', '.........', '.........'],
     teach_trousers: ['.aaaaaaa.', '.abaaaba.', '.aaabaaa.', '.aba.aab.', '.aa...aa.', '.ab...ba.', '.aa...aa.', 'ccc...ccc', '.........'],
     teach_belt: ['.........', '..c...c..', '..cc.cc..', 'aaaaaaaaa', 'aaabbbaaa', 'aaabbbaaa', 'aaaaaaaaa', '.........', '.........'],
+  });
+
+  const shiki = [
+    { id: 'shiki_mantle', name: 'Shiki’s Lion Mantle', cat: 'accessory', def: 17, weight: 6, poise: 6, desc: 'A huge golden mantle with a lion’s mane of fur.', sprite: { clothes: 'coat', clothHex: '#fcc838', trimHex: '#d88410' }, icon: ['coat', { c: '#fcc838', d: '#a05c08', w: '#ffe878', g: '#d88410' }] },
+    { id: 'shiki_kimono', name: 'Shiki’s Black Kimono', cat: 'armor', part: 'body', def: 6, weight: 1.5, poise: 3, desc: 'A black kimono top with a pink collar.', sprite: { clothes: 'jacket', clothHex: '#201c24' }, icon: ['shiki_kimono', { a: '#2c2832', b: '#e87884' }] },
+    { id: 'shiki_hakama', name: 'Shiki’s Orange Hakama', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 1, desc: 'Wide orange hakama under a torn red cloth.', sprite: { pantsHex: '#c87010' }, icon: ['shiki_hakama', { a: '#c87010', b: '#a82c38' }] },
+    { id: 'shiki_sash', name: 'Shiki’s Sash and Chain', cat: 'accessory', weight: .8, desc: 'An olive sash with a long gold chain slung across it.', icon: ['shiki_sash', { a: '#707c2c', b: '#f4c838' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(shiki.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Shiki', ...d })));
+  Object.assign(PX.ICONS, {
+    shiki_kimono: ['.ab...ba.', 'aaab.baaa', 'aaaaba.aa', 'aaaabaaaa', 'aa.aaaa.a', 'aa.aaaa.a', '...aaaa..', '...aaaa..', '.........'],
+    shiki_hakama: ['.aaaaaaa.', '.bbbbbbb.', '.bbbbbbb.', '.b.ba.bb.', '.aaa.aaa.', 'aaaa.aaaa', 'aaaa.aaaa', 'aaa...aaa', '.........'],
+    shiki_sash: ['.........', 'aaaaaaaaa', 'aaaaaaaaa', 'b..aaa..b', '.bbaaabb.', '...a.abb.', '..aa.aa..', '..a...a..', '.........'],
+  });
+
+  const shamrock = [
+    { id: 'shamrock_cloak', name: 'Shamrock’s Blue Cloak', cat: 'accessory', def: 16, weight: 4, poise: 5, desc: 'A long blue cloak lined in red, with a high collar worked in gold.', sprite: { clothes: 'coat', clothHex: '#3862b0', trimHex: '#f0c038' }, icon: ['coat', { c: '#3862b0', d: '#22407c', w: '#8c1418', g: '#f0c038' }] },
+    { id: 'shamrock_jacket', name: 'Shamrock’s Dress Jacket', cat: 'armor', part: 'body', def: 8, weight: 2, poise: 3, desc: 'A black jacket with gold buttons and braid, the dress of a holy knight.', sprite: { clothes: 'jacket', clothHex: '#1c1a20' }, icon: ['shamrock_jacket', { a: '#2a2830', b: '#f0c038' }] },
+    { id: 'shamrock_breeches', name: 'Shamrock’s Breeches and Boots', cat: 'armor', part: 'legs', def: 5, weight: 2, poise: 2, desc: 'White breeches and tall black boots with steel knee guards.', sprite: { pantsHex: '#e4e6ea' }, icon: ['shamrock_breeches', { a: '#e4e6ea', b: '#8c94a4', c: '#2a2830' }] },
+    { id: 'shamrock_gloves', name: 'Shamrock’s Red Gloves', cat: 'accessory', weight: .3, desc: 'Red leather gloves with gold cuffs.', icon: ['glove', { c: '#a42c44', d: '#681428', l: '#f0c038' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(shamrock.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Shamrock', ...d })));
+  Object.assign(PX.ICONS, {
+    shamrock_jacket: ['.bb...bb.', 'aaab.baaa', 'aaaaaaaaa', 'aabbbbbaa', 'aa.aaaa.a', 'aabbbbbaa', 'bb.aaaa.b', '...bbbb..', '.........'],
+    shamrock_breeches: ['.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.bb...bb.', '.cc...cc.', '.cc...cc.', 'ccc...ccc', '.........'],
   });
 })();
