@@ -115,11 +115,15 @@ window.CHUNK = (() => {
     if (O && B.tail && !back) { for (let n = 0; n < tailN; n++) if (side) box(cx - 2 - blow(n, tailN), hipJ + n, 3, 1, c.k); else box(cx - 4 - (n > 2 ? 1 : 0) + (n > 2 ? sway : 0), hipJ + n, 8 + (n > 2 ? 2 : 0), 1, c.k); }
     if (O && B.cut === 'cape' && !back) for (let n = 0; n < torN + tailN; n++) if (side) box(cx - 3 - blow(n, torN + tailN), ty + n, 3, 1, c.m); else box(cx - 5 - (n > 4 ? 1 : 0), ty + n, 10 + (n > 4 ? 2 : 0), 1, n > torN ? c.d : c.m);
     if (s.race === 'pelt' && !back) for (const [x, y] of [[0, 0], [1, 0], [2, -1], [3, -2], [3, -3], [3, -4]]) box(side ? cx - 3 - x : cx + 3 + x, hipJ + y, 1, 2, y < -2 ? hr.l : hr.m);
+    // famous clothes (wear-outfits.js) add their own drawing to the cut they are sewn from: behind the body, on the legs, on the chest, and last over the arms
+    const DK = O && B.deco && WEAR.DECO[B.deco], DL = O && O.legs.deco && WEAR.DECO[O.legs.deco], K = DK || DL ? { put, box, stamp, get, ramp, B, G: O.legs, c, skin, cx, ty, torN, hipJ, legN, tailN, floor: G, side, back, front, lady, t, sway, blow, pan } : null, deco = (stage) => { const d = stage === 'legs' ? DL : DK; if (d && d[stage]) d[stage](K, stage === 'legs' ? O.legs : B); }; // legs belong to the trousers, the rest to the coat
+    if (K) deco('rear');
     sheet('mane'); const mane = BEHIND[lk.hair]; if (mane && front) box(cx - 6 + mane[0], hj + mane[1], mane[2], mane[3], hr.k); sheet('legs');
     if (side && !ps.l) arm(SL, HL, false, true);
     const hold = () => { if (LY && !o.grip) return; page = LY ? LY.arms = new Array(CW * CH) : arms; if (O && WA.armed(O, kind)) { const g = O.arms, a = q.wAng * D, turn = back ? -1 : 1; if (g[0].art === 'daggers' || g[0].art === 'axes') { held(g[0], HR[0], HR[1], a, turn); if (q.other) held(g[0], HL[0], HL[1], q.other[2] * D, turn); } else if (g[0].art !== 'fist') { held(g[0], HR[0], HR[1], q.wA * D, turn); if (q.other && g[1] && kind !== 'katana' && q.other[2] != null) held(g[1], HL[0], HL[1], q.other[2] * D, turn); } } else if (!O && kind !== 'unarmed') held(PLAIN[kind] || PLAIN.katana, HR[0], HR[1], q.wA * D, back ? -1 : 1); page = cells; };
 
     // ---------- legs ----------
+    const bare = DL && DL.legs ? page.slice() : null;
     const LW = lady || W0 >= 7 ? 3 : 2, foot = (i, j, w, far, d) => { const b = far ? [boot.d, boot.k] : [boot.m, boot.d]; box(i, j, w, 1, b[0]); put(d < 0 ? i : i + w - 1, j, b[d === 0 ? 1 : 0]); if (O && O.legs.sole) box(i, j, w, 1, far ? b[1] : b[0]); };
     if (side) { const hip = [cx + (lady ? 0 : 0) - R(leanC) + R(leanC * .5) + .1, hipJ], n = legN - 1;
       for (const far of [true, false]) { const wh = far ? 'far' : 'near'; let a, b2;
@@ -135,6 +139,7 @@ window.CHUNK = (() => {
         const outX = hw + wide - (lady ? 1 : 0) - (hw > 3 && !lady ? 1 : 0); foot(e < 0 ? x0 - outX - 1 : x0 + outX - 2, G - 1 - up, 3, false, g ? 1 : 0); } }
 
     if (!side && ps.ka == null) for (let j = 0; j < 5 && j < legN - 2; j++) for (const i of [11, 12]) if (!get(i, hipJ + j)) put(i, hipJ + j, pan(j / legN, 'dim')[1]); // no holes between two strong legs
+    if (K) { K.legCells = bare && ((f) => { for (let n = 0; n < page.length; n++) if (page[n] && page[n] !== bare[n]) f(n % CW - OX, F(n / CW) - OY, page[n]); }); deco('legs'); }
     // ---------- chest and clothes ----------
     sheet('trunk'); const behindArms = back; if (behindArms) { arm(SL, HL, false, false); arm(SR, HR, true, false); if (HR[0] !== HL[0]) hold(); }
     const each = (f) => { for (let r = 0; r < torN; r++) { const [i, w] = rowOf(r); f(r, i, w); } }, fill = (e, from = 0) => each((r, i, w) => { if (r < from) return; for (let x = 0; x < w; x++) put(i + x, ty + r, x === 0 && !side ? e.l : x >= w - Math.max(1, F(w / 4)) ? e.d : e.m); }), mid = (r, col, w = 2) => { if (side) put(cx + 1, ty + r, col); else box(cx - w / 2, ty + r, w, 1, col); }, band = (r, a, b) => { const [i, w] = rowOf(r); box(i, ty + r, w, 1, a); put(i + w - 1, ty + r, b || a); };
@@ -165,6 +170,7 @@ window.CHUNK = (() => {
     }
     if (lady && !back && !['bare', 'vest', 'plate', 'scale'].includes(B.cut)) { const [i, w] = rowOf(2); if (side) put(i + w - 1, ty + 2, dim(get(i + w - 1, ty + 1), .35)); else { put(i + 1, ty + 2, dim(get(i + 1, ty + 2), .3)); put(i + w - 2, ty + 2, dim(get(i + w - 2, ty + 2), .3)); } } // a soft shadow under the chest
     if (s.body === 'heavy' && !side && !back) { const [i, w] = rowOf(3); put(i, ty + 3, get(i + 1, ty + 3)); }
+    if (K) { K.rowOf = rowOf; deco('body'); }
     // what hangs on the chest and on the belt
     const bit = (i, j, e) => { const p = e.pic, w = p[0].length, h = p.length; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const v = [p[y][x], p[y][x + 1], p[y + 1] && p[y + 1][x], p[y + 1] && p[y + 1][x + 1]].map((a) => e.ink[a]).filter(Boolean); if (v.length > 1 || (v.length && w < 3)) put(i + (x >> 1), j + (y >> 1), v[0]); } };
     if (O) { const nearS = dir === 3 ? 'w' : 'o', left = (sd) => (front ? sd === 'o' : sd === 'w');
@@ -205,6 +211,7 @@ window.CHUNK = (() => {
     if (O) for (const { q: e, side: sd } of O.ear) { if (side && (dir === 3 ? 'w' : 'o') !== sd) continue; const l = (back ? sd === 'w' : sd === 'o') && !side; const x = side ? hx + 1 : l ? hx - 1 : hx + 8, g = side ? -1 : l ? -1 : 1; put(x, hy + 3, e.plume[0]); put(x + g, hy + 2, e.plume[0]); put(x + g, hy + 1, e.plume[1]); put(x + g * 2, hy, e.plume[2]); }
     // ---------- arms in front ----------
     if (front) { arm(SL, HL, false, false); arm(SR, HR, true, false); hold(); } if (side) { arm(SR, HR, true, false); if (ps.l) arm(SL, HL, false, false); hold(); }
+    if (K) { const was = page; page = cells; deco('over'); page = was; }
     if (kind === 'katana3') { page = arms; const m = O && O.arms[2] || PLAIN.katana, a = ps.angM || 0; if (side) held(m, hx + 8, hy + 6, (8 + a) * D, 1); else held(m, cx + (back ? -3 : 3), hy + 6, ((back ? 0 : 180) + (back ? -a : a)) * D, back ? -1 : 1); page = cells; }
     if (LY) { Object.assign(LY, { cx, ty, hipJ, torN, AW, LW: LW, wideS, skin, pan, boot, back, side, tone: sleeveOf, sole: O && O.legs.sole }); page = cells; return LAST; }
     // ---------- on the paper of sprite.js ----------

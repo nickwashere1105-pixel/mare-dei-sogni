@@ -200,5 +200,7 @@
   const same = (a, b) => row(a).every((v, i) => v === row(b)[i]);
   // which of the three swords are in the hands, from the way of fighting: katana3 = all of them, katana2 = the first two
   const held = (kind) => (kind === 'katana3' ? 3 : kind === 'katana2' ? 2 : 1);
-  return { SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
+  // drawings that a look adds on top of its cut (look.deco): filled by wear-outfits.js, called by chunk.js
+  const DECO = Object.create(null);
+  return { DECO, SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
 })();
