@@ -1346,10 +1346,32 @@
         return { k: 'pipestorm', ...S, t: 0, dur: .98 };
       },
     },
+    // Gale Crescent: one full swing, and the wind of it flies on ahead
+    pipegale: {
+      name: 'Gale Crescent', m: 3.2, wu: .42, act: .34, rec: .4, stam: 36, stag: 110, knock: 240, cd: 11, far: 270, half: 90, tone: [260, 900],
+      tick(p, mv, dt, W) {
+        const M = PIPE.pipegale; if (p.t < mv.wu) return;
+        if (!mv.hit) { mv.hit = new Set(); mv.d = reach(W, p.x, p.y, p.face, M.far); }
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), front = galeFront(mv.d, u), c = cos(p.face), s = sin(p.face); let n = 0; if (u >= 1) mv.done = 1;
+        for (const e of W.targets()) { if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > front + r || abs(dy * c - dx * s) > 24 + M.half * min(1, along / 190) + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.07); W.shake(8); }
+      },
+      see(W, q, S) {
+        const M = PIPE.pipegale;
+        loud(W, S.near, () => { W.noise(.5, .42, 2400); W.noise(.3, .2, 5200); W.tone(520, .4, 'sawtooth', .09, -380); W.tone(70, .5, 'sawtooth', .16, -26); });
+        return { k: 'pipegale', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + .42 };
+      },
+    },
   };
+  // how far the leading edge of the crescent has flown, u of the way through the flight
+  const galeFront = (d, u) => 40 + (d - 40) * (1 - (1 - u) * (1 - u));
   // the arms pump in and out, a little high and a little low, then one hardest thrust
   CASTS.pipestorm = [[0, {}], [.8, JAB(-6, 0, -9, -3)], [1, JAB(-7, 0, -10, -4)], ...Array.from({ length: 12 }, (_, i) => [1.04 + i * .076, i % 2 ? JAB(1, 0, -5, 3) : JAB(14, [-13, 9, -4, 13, -9, 4][i / 2], 6, 9)]), [1.97, JAB(18, 0, 9, 13)], [2.5, JAB(16, 0, 8, 11)], [3, {}]];
   CASTS.pipestorm.bare = true;
+  // drawn far back over the shoulder, then swung right through
+  CASTS.pipegale = [[0, {}], [.6, JAB(-6, -130, -6, -6)], [1, JAB(-7, -165, -8, -7)], [1.45, JAB(12, -10, 8, 10)], [2, JAB(8, 55, 6, 9)], [2.55, JAB(7, 50, 5, 7)], [3, {}]];
+  CASTS.pipegale.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
   // one thrust of the storm: a stab that never thins to nothing at the root, so every one stays joined to the knot
   function jab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(min(4.5, h), h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8)); if (r >= 2 && (u < .96 || r < 5)) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.45 + .6 * min(1, u * 1.6)), .5); } }
@@ -1377,5 +1399,32 @@
     over(g, e) { const q = e.q, C = casting(q, 'pipestorm') ? club(q, CASTS.pipestorm) : { hx: q.x, hy: q.y - HIP }; beyond(g, C.hx, C.hy, e.a, () => gale(g, e, e.cam)); },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE }, casts: CASTS, draw: DRAW });
+  DRAW.pipegalecharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, PIPE.pipegale.wu); if (!casting(q, 'pipegale') || u < .3) return;
+      // the air is drawn in round the pipe as he winds up
+      const C = club(q, CASTS.pipegale), x = C.hx + C.dx * 14, y = C.hy + C.dy * 14;
+      if (field(camOf(g), x - 50, y - 50, x + 50, y + 50, e.t)) { for (let i = 0; i <= 60; i++) { const t = i / 60, a = e.t * 22 + t * 4.6, r = 10 + 22 * t * u; blob(x + cos(a) * r, y + sin(a) * r * .7, 1.5 + 4 * (1 - t) * u, 1.5 + 4 * (1 - t) * u, .55 + .4 * (1 - t), .6); } paint(g, GALE); }
+    },
+  };
+  // one crescent of wind, tied back to the swing by three streaks of the same air
+  function crescent(g, e, cam) {
+    const M = PIPE.pipegale, q = e.q, c = cos(e.a), s = sin(e.a), [hx, hy] = casting(q, 'pipegale') ? (({ hx, hy }) => [hx, hy])(club(q, CASTS.pipegale)) : [q.x, q.y - HIP];
+    const u = ramp(e.t, 0, M.act), front = galeFront(e.d, u), k = .45 + .55 * min(1, u * 1.4), fade = 1 - ramp(e.t, M.act + .04, e.dur), x0 = e.x, y0 = e.y - HIP;
+    if (fade <= .03 || !field(cam, min(x0, x0 + c * e.d) - 130, min(y0, y0 + s * e.d) - 130, max(x0, x0 + c * e.d) + 130, max(y0, y0 + s * e.d) + 130, e.t)) return;
+    const at = (along, side) => [x0 + c * along - s * side, y0 + s * along + c * side];
+    for (let i = 0; i <= 90; i++) { const a = -1.45 + 2.9 * i / 90, r = max(0, sin(i / 90 * PI)), h = (3 + 16 * r) * k * fade; const [x, y] = at(front - 90 * k + cos(a) * 90 * k, sin(a) * 90 * k); if (h >= 1.6) blob(x, y, h, h, (.4 + .75 * r) * (.5 + .5 * fade), .8); }
+    const sx = hx + c * 22, sy = hy + s * 22;
+    // the streaks let go of the pipe and follow the crescent in
+    const tail = out(ramp(e.t, .2, M.act + .3));
+    for (const [side, w] of [[-34, 6], [0, 9], [34, 6]]) { const [bx, by] = at(front - (side ? 24 : 6) * k, side * k); for (let i = 0; i <= 56; i++) { const t = tail + (1 - tail) * i / 56, r = max(2.5, (w * t + 2) * fade * (1 - .4 * tail)); blob(sx + (bx - sx) * t, sy + (by - sy) * t, r, r * .8, (.5 + .35 * t) * fade, .7); } }
+    paint(g, GALE);
+  }
+  DRAW.pipegale = {
+    ground(g, e) { crescent(g, e, camOf(g)); },
+    over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => crescent(g, e, e.cam))); },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE }, casts: CASTS, draw: DRAW });
 })();
