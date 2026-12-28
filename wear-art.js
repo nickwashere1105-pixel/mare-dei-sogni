@@ -32,6 +32,11 @@ window.WEARART = (() => {
       line(x + sa * 1.5, y - ca * 1.5, a + Math.PI / 2, 3, q.guard); if (q.basket) { line(x - sa * 1.6 * side, y + ca * 1.6 * side, a + Math.PI, 3, q.guard); } return t; },
     dagger(x, y, a, q) { const sd = -turned; line(x, y, a + Math.PI, 2, q.hilt); if (q.bend) curved(x, y, a, q, q.bend * sd, 1, () => q.spine), curved(x + S(a) * .8 * sd, y - C(a) * .8 * sd, a, q, q.bend * sd, 1, (i) => (i < q.len ? q.blade : null)); else { line(x + S(a) * .8, y - C(a) * .8, a, q.len - 2, q.spine, 1, 1); line(x, y, a, q.len, q.blade, 1, 1); } if (q.guard) line(x + S(a), y - C(a), a + Math.PI / 2, 2, q.guard); return tipOf(x, y, a, q.len + 1); },
     great(x, y, a, q) {
+      if (q.end === 'hammer') { // the war hammer: haft, then the head across it
+        const n = q.len; run(x, y, a + Math.PI, 6, (i) => (i > 5.4 ? q.guard : R(i) % 2 ? q.wrap : q.hilt), 2); line(x, y, a, n - 2, q.hilt, 3);
+        line(x, y, a, n + 6, q.blade, 11, n - 4); line(x, y, a, n + 6, q.lo, 2, n + 4); line(x, y, a, n - 2, q.stud, 11, n - 4); line(x + S(a) * 4, y - C(a) * 4, a, n + 4, q.hi, 2, n - 2);
+        for (const s of [-1, 1]) { const [px, py] = tipOf(x - S(a) * s * 2.5, y + C(a) * s * 2.5, a, n + 1); P(R(px), R(py), 1, 1, q.eye); }
+        return tipOf(x, y, a, n + 6); }
       if (q.end === 'kanabo') { // the iron club: thin grip, a shaft that thickens to a studded head
         const n = q.len; run(x, y, a + Math.PI, 6, (i) => (i > 5.4 ? q.guard : R(i) % 2 ? q.wrap : q.hilt), 2); line(x, y, a, n * .45, q.blade, 2); line(x, y, a, n + 3, q.blade, q.wide, n * .45); line(x, y, a, n + 2, q.hi, 1, 2);
         line(x + S(a) * 2.5, y - C(a) * 2.5, a + Math.PI / 2, 5, q.guard);
