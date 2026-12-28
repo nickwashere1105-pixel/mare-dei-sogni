@@ -3029,24 +3029,25 @@
   }
 
   // ================= Cerberus, Shamrock's saber =================
-  ITEMS.add([sword('cerberus', 'Cerberus', 'cutlass', 164, 5.2, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The golden saber of Figarland Shamrock. The sword itself carries the fruit of the three-headed hound.', 'Triple Fang', 'Hellhound')]);
+  ITEMS.add([sword('cerberus', 'Cerberus', 'cutlass', 164, 5.2, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The black saber of Figarland Shamrock, trailing a red ribbon. The sword itself carries the fruit of the three-headed hound.', 'Triple Fang', 'Hellhound')]);
 
   {
-    const E = ENERGY, GOLD = E.palette(['#140a02', '#4a2a04', '#a86a0c', '#f0b428', '#ffe890', '#ffffff']), INK = '#140a02', HOT = '#ffffff';
+    const E = ENERGY, FLAME = E.palette(['#d8a8ff', '#7c3ce8', '#3c18b0', '#1e0a6c', '#341498', '#a66cff']), INK = '#0c0430', HOT = '#f0dcff';
     const MOVE = {
       // one swing, three edges: they go out one behind the other like the fangs of three mouths
       cerb1: { name: 'Triple Fang', tone: [300, 900], m: 1.1, wu: .42, act: .2, rec: .68, stam: 38, stag: 40, knock: 30, cd: 9, far: 105, wide: 46, gap: .1, ahead: 100 },
       // the hound in the sword comes out: three necks from the blade, three mouths shut together
-      cerb2: { name: 'Hellhound', tone: [80, 70], m: 4.1, wu: .9, act: .2, rec: .9, stam: 56, stag: 145, knock: 260, cd: 21, far: 165, side: 96, back: 62, radius: 52, neck: 26, bite: .3, ahead: 130 },
+      cerb2: { name: 'Hellhound', tone: [80, 70], m: 4.1, wu: .9, act: .2, rec: .9, stam: 56, stag: 145, knock: 260, cd: 21, far: 165, side: 74, back: 50, radius: 52, neck: 26, bite: .3, ahead: 130 },
     };
     const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
     const oval = (g, X, Y, rx, ry, col) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 14 }, (_, i) => [round((X + cos(i * TAU / 14) * rx) / 2) * 2, round((Y + sin(i * TAU / 14) * ry) / 2) * 2]), col, null); };
     const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
-    function gild(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    // purple fire: a dark body with a glowing violet rim, and curled tongues standing up off it
+    function lick(X, Y, H, r, phase, thin = 1) { if (r * thin < 1 || H < 4) return; for (let n = 0; n <= 9; n++) { const v = n / 9, curl = sin(v * 4.6 + phase) * H * .3 * v, q = r * (1 - v * .82) * thin; E.blob(X + curl, Y - H * v + abs(curl) * .25 * v, q * 1.15, q * 1.15, .6 + .2 * (1 - v), 1.2 * thin); } }
+    function gild(f, w, n, thin = 1, t = 0, every = 0, tall = 0) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, .9, .4); if (every && i % every === 0) lick(X, Y, tall * (.6 + .4 * sin(i * 2.3 + t * 9)) * min(1, r / 6), r * .8, i * 1.3 - t * 11, thin); } }
     const line = (g, f, a, b, w) => { if (w >= 1 && b > a) stroke(g, Array.from({ length: 34 }, (_, i) => f(a + (b - a) * i / 33)), max(2, round(w)), HOT); };
-    const motes = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (ry * rnd(i + seed + 3) + v * d) + 90 * d * d, i % 3 ? '#ffe890' : '#ffffff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
-    // the hound itself is not gold: dark red fur, black muzzles, purple tongues, spiked collars, and black smoke edged in blue
-    const SMOKE = E.palette(['#6a8aff', '#2a3aa0', '#14163a', '#0a0a1a', '#060610', '#04040a']);
+    const motes = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .4 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (ry * rnd(i + seed + 3) + v * d) + 90 * d * d, i % 3 ? '#b478ff' : '#f0dcff', rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    // the hound: dark red fur, black muzzles, purple tongues, spiked collars, standing in the same purple fire
     const FUR = '#8a1c22', DEEP = '#57101a', LIT = '#a82c2a', NIGHT = '#120a14', TONGUE = '#9a62d8', IVORY = '#f4ecd0';
     function head(g, X, Y, z, d, open, tilt) {
       if (z < .12) return;
@@ -3114,7 +3115,7 @@
           dim: (e) => .5 * ramp(e.t, 0, MOVE.cerb1.wu),
           over(g, e, now) {
             const q = e.q, u = ramp(e.t, 0, MOVE.cerb1.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 14;
-            if (E.field(e.cam, x - 90, y - 70, x + 90, y + 50, now / 1000)) { for (let i = 0; i < 3; i++) gild(curve([x - c * (6 + i * 9), y - 18 + i * 6], [x - c * (38 + i * 6), y - 4 + i * 4], [x - c * (16 + i * 9), y + 24 - i * 2]), (k) => 6 * sin(PI * k) * ramp(u, i * .2, i * .2 + .5), 36); E.paint(g, GOLD); }
+            if (E.field(e.cam, x - 90, y - 70, x + 90, y + 50, now / 1000)) { for (let i = 0; i < 3; i++) gild(curve([x - c * (6 + i * 9), y - 18 + i * 6], [x - c * (38 + i * 6), y - 4 + i * 4], [x - c * (16 + i * 9), y + 24 - i * 2]), (k) => 6 * sin(PI * k) * ramp(u, i * .2, i * .2 + .5), 36, 1, e.t, 9, 22); E.paint(g, FLAME); }
             if (u > .7) SWORDS.pix.star(g, x - c * 8, y - 14, 5 + 10 * ramp(u, .7, 1), '#ffffff', .3, INK);
           },
         },
@@ -3123,7 +3124,7 @@
           over(g, e, now) {
             const q = e.q, u = ramp(e.t, 0, MOVE.cerb2.wu), c = cos(q.face), x = q.x - c * 14, y = q.y - HIP + 4;
             const tips = [0, 1, 2].map((i) => { const a = -PI / 2 + (i - 1) * .9; return [x + cos(a) * 62 * u + sin(e.t * 9 + i) * 6, y + sin(a) * 62 * u]; });
-            if (E.field(e.cam, x - 110, y - 120, x + 110, y + 60, now / 1000)) { tips.forEach(([X, Y], i) => gild(curve([x, y], [x + (X - x) * .2 + sin(e.t * 7 + i * 2) * 18, y + (Y - y) * .6], [X, Y]), (k) => (3 + 13 * k) * u, 34)); E.blob(x, y, 10 + 24 * u, 8 + 18 * u, .55 + .4 * u, 1.3); E.paint(g, SMOKE); }
+            if (E.field(e.cam, x - 110, y - 120, x + 110, y + 60, now / 1000)) { tips.forEach(([X, Y], i) => gild(curve([x, y], [x + (X - x) * .2 + sin(e.t * 7 + i * 2) * 18, y + (Y - y) * .6], [X, Y]), (k) => (3 + 13 * k) * u, 34, 1, e.t, 8, 26)); E.blob(x, y, 10 + 24 * u, 8 + 18 * u, .55 + .4 * u, 1.3); E.paint(g, FLAME); }
             if (u > .45) for (const [X, Y] of tips) for (const k of [-6, 6]) { poly(g, [[X + k - 4, Y - 3], [X + k + 4, Y - 1], [X + k - 1, Y + 3]], '#ffd23a', '#120a14'); }
           },
         },
@@ -3133,39 +3134,58 @@
           over(g, e, now) {
             const M = MOVE.cerb1, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, x = e.x, y = e.y - HIP + 6, reach = e.d;
             const at = (f, v) => [x + c * f + s * side * v, y + s * f - c * side * v];
-            if (e.t >= .26 && e.t < .33) { g.globalAlpha = .82; E.burst(g, ...at(reach, 0), INK, '#f0b428', e.cam[0], e.cam[1], 221); g.globalAlpha = 1; }
+            if (e.t >= .26 && e.t < .33) { g.globalAlpha = .82; E.burst(g, ...at(reach, 0), INK, '#7c3ce8', e.cam[0], e.cam[1], 221); g.globalAlpha = 1; }
             const cuts = [0, 1, 2].map((i) => { const d = e.t - M.gap * i; if (d < 0) return null; const die = ramp(d, .24, .6); if (die >= 1) return null; const go = out(ramp(d, 0, .16)), u = 24 + (reach - 6 - i * 14) * go, v = (i - 1) * 24, H = (48 + i * 9) * (.5 + .5 * go); return { f: curve(at(u - 34, v + H), at(u + 46, v), at(u - 34, v - H)), tail: curve(at(14, v * .2), at(u * .5, v), at(u + 4, v)), die, d, i, tip: at(u + 4, v) }; }).filter(Boolean);
-            if (cuts.length && E.field(e.cam, x - 210, y - 200, x + 210, y + 200, now / 1000)) { for (const q of cuts) { gild(q.f, (k) => (1 + 12 * sin(PI * k)) * (1 - q.die), 56); gild(q.tail, (k) => (1 + 4 * k) * (1 - q.die) * (k < q.die * 2 ? 0 : 1), 30); } E.paint(g, GOLD); }
+            if (cuts.length && E.field(e.cam, x - 210, y - 200, x + 210, y + 200, now / 1000)) { for (const q of cuts) { gild(q.f, (k) => (2 + 13 * sin(PI * k)) * (1 - q.die), 56, 1, e.t, 5, 30); gild(q.tail, (k) => (2 + 6 * k) * (1 - q.die) * (k < q.die * 2 ? 0 : 1), 30, 1, e.t, 4, 20); } E.paint(g, FLAME); }
             for (const q of cuts) { line(g, q.f, .05, .95, (3 + q.i) * (1 - q.die)); motes(g, ...q.tip, q.d - .05, 30, 900 + q.i * 50, 20, 40); }
           },
         },
-        // three necks out of the blade in a coil of black smoke, and three mouths that shut together
+        // the whole hound leaps out of the blade on a wave of purple fire: one body, three heads, three mouths that shut together
         cerb2: {
-          dim: (e) => .65 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .9, 1.3)),
+          dim: (e) => .66 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .9, 1.3)),
           over(g, e, now) {
-            const M = MOVE.cerb2, T = now / 1000, c = cos(e.a), side = c < -.01 ? -1 : 1, x0 = e.x + c * 16, y0 = e.y - HIP + 4 + sin(e.a) * 16, die = ramp(e.t, .76, 1.25); if (die >= 1) return;
-            const go = out(ramp(e.t, 0, M.bite * .85)), snap = ramp(e.t, M.bite - .06, M.bite), open = 1.35 - 1.2 * snap + .9 * ramp(e.t, M.bite + .2, M.bite + .4);
-            const P = mouths(e.x, e.y, e.a, e.d).map(([X, Y, k]) => { const bob = sin(e.t * 16 + k * 2) * 5 * (1 - snap), hx = x0 + (X - x0) * go - side * 14, hy = y0 + (Y - HIP - y0) * go + bob; return { hx, hy, k }; }).sort((a, b) => a.hy - b.hy);
-            const necks = P.map(({ hx, hy, k }) => curve([x0, y0], [(x0 + hx) / 2, (y0 + hy) / 2 - 24 - k * 10], [hx - side * 24, hy + 4]));
-            const d = e.t - M.bite, thin = 1 - die;
-            if (e.t < .07) { g.globalAlpha = .82; E.burst(g, x0, y0, '#04040a', '#8a1c22', e.cam[0], e.cam[1], 223); g.globalAlpha = 1; }
-            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, e.x + c * e.d, e.y - HIP + sin(e.a) * e.d, '#04040a', '#9ab4ff', e.cam[0], e.cam[1], 225); g.globalAlpha = 1; }
-            // the smoke: round the necks, and curling off the whole beast
-            if (E.field(e.cam, x0 - 290, y0 - 270, x0 + 290, y0 + 270, T)) {
-              for (const f of necks) gild(f, (k) => (9 + 17 * k) * (1 + .25 * sin(k * 17 - e.t * 14)), 60, 1 - die * .7);
-              P.forEach(({ hx, hy, k }) => { for (let j = 0; j < 2; j++) { const a0 = k * 2 + j * 2.6 - e.t * 3, f = curve([hx - side * 30, hy], [hx - side * 30 + cos(a0) * 66, hy + sin(a0) * 58], [hx - side * 30 + cos(a0 + 1.1) * 74, hy + sin(a0 + 1.1) * 64]); gild(f, (q) => (1 + 9 * (1 - q)) * go, 30, thin); } });
-              E.blob(x0, y0, 24 * thin + 3, 20 * thin + 3, .9, 1.2 * thin);
-              E.paint(g, SMOKE);
+            const M = MOVE.cerb2, c = cos(e.a), sn = sin(e.a), side = c < -.01 ? -1 : 1, die = ramp(e.t, .78, 1.25); if (die >= 1) return;
+            const thin = 1 - die, go = out(ramp(e.t, 0, M.bite * .85)), d = e.t - M.bite, snap = ramp(e.t, M.bite - .06, M.bite), open = 1.35 - 1.2 * snap + .9 * ramp(e.t, M.bite + .2, M.bite + .4);
+            const x0 = e.x + c * 16, y0 = e.y + sn * 16, lunge = max(20, e.d - 26);
+            // where the chest of the beast is, and the ground under it
+            const X = x0 + (e.x + c * lunge - x0) * go, G = y0 + (e.y + sn * lunge - y0) * go + 18, z = (.45 + .55 * go + (d >= 0 ? .08 * (1 - ramp(d, 0, .2)) : 0)) * (1 - die * .35);
+            const Y = G - (58 + sin(e.t * 15) * 3 * (1 - snap)) * z, P = (x, y) => [X + side * x * z, Y + y * z];
+            const sh = (pts, col, ed = NIGHT) => poly(g, pts.map(([x, y]) => P(x, y)), col, ed);
+            if (e.t < .07) { g.globalAlpha = .82; E.burst(g, x0, y0 - HIP, INK, '#7c3ce8', e.cam[0], e.cam[1], 223); g.globalAlpha = 1; }
+            if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, Y - 20, INK, '#d8a8ff', e.cam[0], e.cam[1], 225); g.globalAlpha = 1; }
+            const box = () => E.field(e.cam, min(x0, X) - 210, min(y0, Y) - 230, max(x0, X) + 210, max(y0, Y) + 160, now / 1000);
+            // behind it: the fire that carries it along the ground, and the great curl rising over its heads
+            if (box()) {
+              gild((k) => [x0 + (X - x0) * k, y0 + 6 + (G - y0 - 6) * k + sin(k * 9 - e.t * 12) * 5], (k) => (6 + 12 * k) * thin, 60, 1, e.t, 4, 46);
+              gild((k) => { const a = 2.2 + k * 5.02, R = 92 + 14 * sin(k * 9 - e.t * 10) * sin(PI * k); return [X + cos(a) * R * z * 1.12, min(G + 2, Y - 6 * z + sin(a) * R * z)]; }, (k) => (8 + 8 * sin(PI * k)) * go * thin, 130, 1, e.t, 6, 40 * z);
+              E.blob(X, Y, 56 * z * thin + 2, 52 * z * thin + 2, .72, 1.3);
+              E.paint(g, FLAME);
             }
-            // the necks in dark red fur, shaggy along the top
-            if (die < .6) for (const f of necks) {
-              for (let i = 0; i <= 26; i++) { const k = i / 26, [X, Y] = f(k), r = (5 + 12 * k) * go * (1 - die); oval(g, X, Y, r, r, FUR); }
-              for (let i = 3; i < 26; i += 3) { const k = i / 26, [X, Y] = f(k), r = (5 + 12 * k) * go * (1 - die); poly(g, [[X - 6, Y - r + 4], [X - side * 9, Y - r - 8], [X + 6, Y - r + 3]], FUR, '#120a14'); poly(g, [[X - 5, Y + 2], [X + side * 3, Y + r * .8], [X + 4, Y]], DEEP, null); }
+            if (die < .66) {
+              // hind quarters and tail
+              sh([[-30, 0], [-58, 10], [-74, -6], [-92, -26], [-80, 0], [-66, 24], [-62, 56], [-42, 58], [-40, 30], [-20, 26]], DEEP);
+              // the chest: one shaggy mass
+              sh([[-30, -26], [-12, -34], [16, -32], [34, -18], [42, 4], [34, 16], [38, 24], [24, 26], [22, 36], [8, 30], [2, 40], [-10, 30], [-24, 38], [-26, 24], [-40, 24], [-34, 12], [-46, 2], [-38, -8]], FUR);
+              sh([[-6, -12], [12, -8], [18, 8], [8, 6], [12, 20], [0, 12], [-4, 24], [-10, 6]], LIT, null);
+              sh([[-34, -6], [-22, 8], [-30, 10], [-18, 20], [-34, 18]], DEEP, null);
+              // fore legs and paws
+              for (const [x, col] of [[-22, DEEP], [20, FUR]]) {
+                sh([[x - 12, 14], [x + 10, 16], [x + 7, 34], [x + 9, 50], [x + 16, 54], [x + 16, 60], [x - 10, 60], [x - 8, 40]], col);
+                for (const k of [-4, 4, 12]) sh([[x + k - 2, 58], [x + k + 4, 58], [x + k + 4, 63]], IVORY, null);
+              }
             }
-            for (const { hx, hy, k } of P) {
-              const tilt = max(-.7, min(.7, atan2(sin(e.a) + cos(e.a) * k * .35, abs(c - sin(e.a) * k * .35)))), z = (.5 + .75 * go + (d >= 0 ? .14 * (1 - ramp(d, 0, .2)) : 0)) * (1 - die * .7) * (k ? .94 : 1.12);
-              if (die < .7) head(g, hx, hy, z, side, open, tilt);
-              if (d >= 0) { if (d < .24) SWORDS.pix.star(g, hx + side * 46, hy, 26 * (1 - d * 4), '#ffffff', .3, '#120a14'); motes(g, hx + side * 20, hy, d, 40, 940 + (k + 1) * 60, 40, 30); }
+            // three necks, then the heads: one looking back, one forward, one reared up in the middle
+            const heads = [[-52, -34, -1, .16, .9], [6, -76, 1, .5, 1], [54, -30, 1, -.08, 1.04]];
+            if (die < .66) for (const [hx, hy, f] of heads) { sh([[hx - 26 * f, hy - 4], [hx - 4 * f, hy - 12], [hx + 8 * f, hy + 12], [f < 0 ? -2 : 12, -8], [f < 0 ? -34 : -18, -4], [hx - 24 * f, hy + 12]], FUR); }
+            for (const [hx, hy, f, tilt, s] of heads) { if (die >= .7) break; const jit = sin(e.t * 17 + hx) * 2 * (1 - snap), [a, b] = P(hx, hy); head(g, a, b + jit, s * z * 1.12, f * side, open, tilt); }
+            // in front: fire curling up round its legs, and the flames it goes out in
+            if (box()) {
+              gild((k) => [X - 92 * z + 184 * z * k, G + 4 + sin(k * 11 - e.t * 13) * 4], (k) => (3 + 8 * sin(PI * k)) * go * (1 - die * .6), 44, 1, e.t, 4, 30 + 60 * die);
+                            E.paint(g, FLAME);
+            }
+            if (d >= 0) {
+              for (const [hx, hy, f] of heads) if (d < .24) SWORDS.pix.star(g, ...P(hx + 46 * f, hy), 22 * (1 - d * 4), '#ffffff', .3, INK);
+              motes(g, X, Y - 20 * z, d, 130, 940, 90, 60);
             }
           },
         },
@@ -3239,70 +3259,67 @@
             const t = floor(e.t * 16); if (u > .3) for (let i = 0; i < 4; i++) { const a = i * 1.57 + t * 2.3; bolt(g, [x, y], [x + cos(a) * 46 * u, y + sin(a) * 40 * u], i * 7 + t, 20, .7); }
           },
         },
-        // one unbroken arc, thick as a giant's swing, sweeping round him
+        // one smear of will from the blade: thick and bright at the cutting edge, thinning back into the sword in his hands
         hara1: {
           dim: (e) => .6 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .65, 1.05)),
           over(g, e, now) {
             const M = MOVE.hara1, go = out(ramp(e.t, 0, M.run)), die = ramp(e.t, .42, .98); if (die >= 1) return;
             const side = cos(e.a) < -.01 ? -1 : 1, x = e.x, y = e.y - HIP + 8, thin = 1 - die, R = (M.reach - 22) * (1 + .1 * die);
             const at = (k, r) => { const a = e.a + side * (-M.half + 2 * M.half * k); return [x + cos(a) * r, y + sin(a) * r * .72]; };
-            const lo = die * .7, arc = (k) => at(lo + (go - lo) * k, R), wide = (k) => (2 + 24 * sin(PI * min(1, k * .94 + .03))) * thin;
+            const lo = die * .7, span = max(0, go - lo), swell = (k) => sin(PI * min(1, k * .9 + .05));
             if (e.t < .08) { g.globalAlpha = .82; E.burst(g, ...at(.5, R * .6), INK, '#6a7ae0', e.cam[0], e.cam[1], 231); g.globalAlpha = 1; }
-            if (go > lo + .02 && E.field(e.cam, x - 210, y - 170, x + 210, y + 170, now / 1000)) {
-              royal(arc, wide, 96);
-              // the body of the cut is drawn back towards him, so it reads as the blade's own path
-              for (let i = 0; i <= 10; i++) { const k = i / 10; royal((t) => at(lo + (go - lo) * k, 20 + (R - 20) * t), (t) => (1 + 7 * t * t) * thin * (.3 + .7 * k), 14); }
+            if (span > .02 && E.field(e.cam, x - 220, y - 180, x + 220, y + 180, now / 1000)) {
+              // the whole swept fan is one field: heat rises from the hand out to the edge
+              for (let j = 0; j <= 11; j++) { const t = j / 11, n = 14 + j * 7; for (let i = 0; i <= n; i++) { const k = i / n, lead = .25 + .75 * k, depth = (26 + 62 * swell(k)) * thin, r = R - depth * (1 - t), [X, Y] = at(lo + span * k, r), q = (3 + 11 * t * swell(k)) * thin * (.45 + .55 * lead); if (q > 1) E.blob(X, Y, q, q, .34 + .62 * t * t * lead, 1.15 * thin); } }
+              // the edge itself, and tongues torn off it backwards along the swing
+              royal((k) => at(lo + span * k, R), (k) => (3 + 15 * swell(k)) * thin, 90);
+              for (let i = 1; i < 12; i++) { const k = i / 12, L = (18 + 26 * abs(sin(i * 2.3 + e.t * 17))) * thin * swell(k); royal((t) => at(lo + span * max(0, k - t * .09), R + L * t), (t) => (8 * (1 - t) + 1) * swell(k) * thin, 9); }
+              // and the neck of it running back into the blade
+              royal((t) => at(lo + span * (1 - t * .12), 14 + (R - 14) * t), (t) => (3 + 9 * t) * thin, 24);
               E.paint(g, KING);
             }
-            if (die < .7) { stroke(g, Array.from({ length: 48 }, (_, i) => arc(.04 + .92 * i / 47)), max(2, round(8 * thin)), HOT); stroke(g, Array.from({ length: 40 }, (_, i) => at(lo + (go - lo) * (.08 + .84 * i / 39), R - 13 * sin(PI * i / 39))), max(2, round(3 * thin)), BK); }
-            // the black lightning crawls along the arc and never leaves it
-            const t = floor(e.t * 20); if (die < .55) for (let i = 0; i < 4; i++) { const k = i / 4; if (go < k + .2) continue; bolt(g, at(k, R - 6), at(k + .3, R + 8), t * 5 + i * 13, 30, thin); }
+            if (die < .7 && span > .05) stroke(g, Array.from({ length: 48 }, (_, i) => at(lo + span * (.04 + .92 * i / 47), R + 2)), max(2, round(7 * thin)), HOT);
+            // one black vein of haki running inside the cut, from the hand out along its whole length
+            const t = floor(e.t * 20); if (die < .55 && span > .15) stroke(g, Array.from({ length: 17 }, (_, i) => at(lo + span * (.1 + .8 * i / 16), R - (14 + 16 * swell(i / 16)) * thin + (i % 16 ? (rnd(t * 5 + i) - .5) * 16 : 0))), max(2, round(4 * thin)), BK);
             for (let i = 0; i < 3; i++) motes(g, ...at(.2 + .3 * i, R), e.t - .08 - .03 * i, 30, 960 + i * 40, 12, 12);
           },
         },
-        // the dome: the king's will made solid. A dark shell with a living rim, bands of it winding up to the crown, black lightning crawling down the skin, the ground split under it
+        // the king's will let go: a column out of the sword opens into a crown, pours down as a dome and runs home along the ground, all one body
         hara2: {
           dim: (e) => .78 * ramp(e.t, 0, .04) * (1 - ramp(e.t, 1.15, 1.55)),
           over(g, e, now) {
             const M = MOVE.hara2, X = e.x, Y = e.y + 6, grow = out(ramp(e.t, 0, M.grow)), die = ramp(e.t, .98, 1.5); if (die >= 1) return;
-            const thin = 1 - die, R = M.area * grow * (1 + .22 * die) * (1 + .02 * sin(e.t * 22)), rx = R, ry = R * RY, H = R * HIGH;
+            const thin = 1 - die, R = M.area * grow * (1 + .2 * die) * (1 + .02 * sin(e.t * 22)), rx = R, ry = R * RY, H = R * HIGH;
             const ring = (k) => [X + cos(k * TAU) * rx, Y + sin(k * TAU) * ry];
-            // a point of the shell: turn a round him, rise v from the ground (0) to the crown (1)
             const shell = (a, v) => [X + cos(a) * rx * cos(v * PI / 2), Y + sin(a) * ry * cos(v * PI / 2) - H * sin(v * PI / 2)];
-            const crown = (k) => { const n = 1 + .035 * sin(k * 31 - e.t * 19) * sin(PI * k); return [X + cos(PI + k * PI) * rx * n, Y + sin(PI + k * PI) * H * n]; };
+            const crown = (k) => [X + cos(PI + k * PI) * rx, Y + sin(PI + k * PI) * H];
             const outline = () => [...Array.from({ length: 33 }, (_, i) => crown(i / 32)), ...Array.from({ length: 31 }, (_, i) => ring((i + 1) / 64))];
-            const front = (a) => sin(a) > -.12;
             if (e.t < .09) { g.globalAlpha = .88; E.burst(g, X, Y - 20, INK, '#6a7ae0', e.cam[0], e.cam[1], 233); g.globalAlpha = 1; }
             if (e.t >= M.grow && e.t < M.grow + .09) { g.globalAlpha = .85; E.burst(g, X, Y - H * .5, INK, PALE, e.cam[0], e.cam[1], 235); g.globalAlpha = 1; }
             if (grow < .05) return;
-            // the ground splits out from the sword
-            if (die < .8) for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + .2, P = Array.from({ length: 7 }, (_, n) => { const k = n / 6, j = n ? (rnd(i * 7 + n + 1200) - .5) * .3 : 0; return [X + cos(a + j) * rx * 1.08 * k, Y + sin(a + j) * ry * 1.08 * k]; }); stroke(g, P, max(2, round(5 * thin)), BK); if (die < .4) stroke(g, P.slice(0, 4), 2, '#6a7ae0'); }
-            // the dark inside the shell: the world under it goes deep blue
-            g.globalAlpha = .52 * thin; poly(g, outline(), '#16123a', null); g.globalAlpha = .4 * thin; poly(g, outline().map(([a, b]) => [X + (a - X) * .66, Y + (b - Y) * .66]), BK, null); g.globalAlpha = 1;
-            if (E.field(e.cam, X - M.area * 1.45, Y - M.area * HIGH * 1.3 - 60, X + M.area * 1.45, Y + M.area * RY * 1.4 + 50, now / 1000)) {
-              // the rim burns upward in tongues, and the ring flares where it meets the ground
-              royal(crown, (k) => 5 + 8 * sin(PI * k), 110, thin);
-              royal(ring, (k) => 6 + 6 * max(0, sin(k * TAU)), 130, thin);
-              for (let i = 0; i < 24; i++) { const k = (i + .5) / 24, [a, b] = crown(k), L = (16 + 30 * abs(sin(i * 2.7 + e.t * 11))) * thin * grow, nx = (a - X) / max(1, rx), ny = (b - Y) / max(1, H); for (let n = 1; n <= 7; n++) { const v = n / 7; E.blob(a + nx * L * v * .5 + sin(e.t * 13 + i + v * 3) * 4 * v, b + ny * L * v * .5 - L * v * .7, 8 * (1 - v * .75) * thin, 10 * (1 - v * .75) * thin, .72 - .2 * v, 1.2 * thin); } }
-              // three bands of will winding up from the ring to the crown
-              for (let n = 0; n < 3; n++) for (let i = 0; i <= 44; i++) { const v = i / 44, a = n * TAU / 3 + v * 4.2 - e.t * 5.5; if (!front(a)) continue; const [x, y] = shell(a, v), r = (2 + 8 * sin(PI * v)) * thin * min(1, sin(a) * 2 + .5); if (r > 1) E.blob(x, y, r, r, .8, 1.15 * thin); }
-              E.blob(X, Y - H, 24 * thin, 15 * thin, 1.1, 1.2 * thin); E.blob(X, Y - 12, 30 * thin + 2, 36 * thin + 2, 1.05, 1.2 * thin);
+            g.globalAlpha = .5 * thin; poly(g, outline(), '#16123a', null); g.globalAlpha = 1;
+            if (E.field(e.cam, X - M.area * 1.45, Y - M.area * HIGH * 1.3 - 70, X + M.area * 1.45, Y + M.area * RY * 1.4 + 50, now / 1000)) {
+              // the skin of the dome and the ring it stands on
+              royal(crown, (k) => 7 + 7 * sin(PI * k), 110, thin);
+              royal(ring, (k) => 7 + 5 * max(0, sin(k * TAU)), 130, thin);
+              // the column out of the sword up to the crown
+              royal((t) => [X + sin(t * 9 - e.t * 20) * 5 * sin(PI * t), Y - 8 - (H - 8) * t], (t) => (9 + 15 * (1 - t) * (1 - t) + 10 * t * t * t) * (.75 + .25 * grow), 46, thin);
+              // five rivers of it: from the crown down the skin to the ring, and along the ground back to his feet, turning as they go
+              for (let n = 0; n < 5; n++) {
+                const a = n * TAU / 5 + e.t * 2.2;
+                royal((t) => shell(a + t * .9, 1 - t), (t) => 3 + 6 * sin(PI * t) * (.75 + .25 * sin(t * 14 - e.t * 24)) + 4 * t, 42, thin);
+                royal((t) => { const b = a + .9 + t * 1.5; return [X + cos(b) * rx * (1 - t), Y + sin(b) * ry * (1 - t)]; }, (t) => 2 + 7 * (1 - t) + 3 * t * t, 40, thin);
+              }
+              // fire standing up off the skin, every tongue rooted in it
+              for (let i = 0; i < 22; i++) { const k = (i + .5) / 22, [a, b] = crown(k), L = (20 + 30 * abs(sin(i * 2.7 + e.t * 11))) * thin * grow, nx = (a - X) / max(1, rx); for (let n = 0; n <= 7; n++) { const v = n / 7; E.blob(a + nx * L * v * .45 + sin(e.t * 13 + i + v * 3) * 4 * v, b - L * v * .8, 9 * (1 - v * .75) * thin, 11 * (1 - v * .75) * thin, .75 - .22 * v, 1.2 * thin); } }
               E.paint(g, KING);
             }
-            if (die < .72) { stroke(g, Array.from({ length: 65 }, (_, i) => ring(i / 64)), max(2, round(4 * thin)), HOT); stroke(g, Array.from({ length: 65 }, (_, i) => crown(i / 64)), max(2, round(5 * thin)), HOT); }
-            // black lightning crawls down the skin of the dome from the crown, forking as it goes
+            if (die < .72) stroke(g, [...Array.from({ length: 33 }, (_, i) => crown(i / 32)), ...Array.from({ length: 33 }, (_, i) => ring(i / 64))], max(2, round(5 * thin)), HOT);
+            // the black core of the haki, running up inside the column from the sword to the crown
             const t = floor(e.t * 17);
-            if (die < .66 && grow > .5) for (let i = 0; i < 5; i++) {
-              const a0 = i * TAU / 5 + e.t * 1.3 + rnd(t + i * 3) * .3; if (!front(a0)) continue;
-              const P = Array.from({ length: 8 }, (_, n) => { const v = 1 - n / 7, a = a0 + (n && n < 7 ? (rnd(t * 9 + i * 13 + n) - .5) * .4 : 0); return shell(a, v); });
-              stroke(g, P, max(3, round(7 * thin)), PALE); stroke(g, P, max(2, round(4 * thin)), BK);
-            }
-            // and two great forks out of the sword itself
-            if (die < .6) for (let i = 0; i < 2; i++) bolt(g, [X, Y - 14], shell(i * PI + .6 + rnd(t + i + 40) * .7, 0), t * 7 + i * 11, 38, thin * .8);
-            // stones torn up and hung in the air by the weight of it
-            for (let i = 0; i < 22; i++) { const a = rnd(i + 1300) * TAU, r = .2 + .75 * rnd(i + 1301), up = out(ramp(e.t, .06, .9)) * (20 + 74 * rnd(i + 1302)), x = X + cos(a) * M.area * r * grow, y = Y + sin(a) * M.area * RY * r * grow - up + 180 * die * die, z = (2 + 5 * rnd(i + 1303)) * thin; if (z < 1.5) continue; poly(g, [[x - z, y], [x - z * .2, y - z], [x + z, y - z * .3], [x + z * .4, y + z * .8]], '#3a3550', BK); dot(g, x - 2, y - round(z) + 1, PALE, 2); }
-            // motes streaming up the whole dome, and the burst when it breaks
-            for (let i = 0; i < 160; i++) { const born = rnd(i + 1500) * .9, age = e.t - born, life = .3 + .35 * rnd(i + 1501); if (age < 0 || age > life) continue; const a = rnd(i + 1502) * TAU, r = sqrt(rnd(i + 1503)); dot(g, X + cos(a) * rx * r + sin(age * 12 + i) * 4, Y + sin(a) * ry * r - age * (70 + 140 * rnd(i + 1504)), i % 4 ? PALE : HOT, i % 6 === 0 ? 4 : 2); }
+            if (die < .6 && grow > .5) stroke(g, Array.from({ length: 10 }, (_, i) => { const v = i / 9; return [X + sin(v * 9 - e.t * 20) * 5 * sin(PI * v) + (i && i < 9 ? (rnd(t * 9 + i) - .5) * 12 : 0), Y - 12 - (H - 18) * v]; }), max(2, round(6 * thin)), BK);
+            // embers carried up off the whole of it, and the burst when it breaks
+            for (let i = 0; i < 170; i++) { const born = rnd(i + 1500) * .9, age = e.t - born, life = .3 + .35 * rnd(i + 1501); if (age < 0 || age > life) continue; const a = rnd(i + 1502) * TAU, v = rnd(i + 1503) * .9, [x, y] = shell(a, v); dot(g, x + sin(age * 12 + i) * 4, y - age * (50 + 110 * rnd(i + 1504)), i % 4 ? PALE : HOT, i % 6 === 0 ? 4 : 2); }
             motes(g, X, Y - H * .4, e.t - .98, 150, 1700, M.area, M.area * .6, 30);
           },
         },
@@ -3312,6 +3329,125 @@
 
   // ================= Garling's saber: unnamed in the story; a long saber, white from the hilt to the sheath, with a knuckle bow =================
   ITEMS.add([sword('garlingsword', 'Garling\'s Sword', 'cutlass', 165, 5.3, { str: 'B', dex: 'S', tec: 'A' }, 'legendary', 'The white saber of Figarland Garling, supreme commander of the Knights of God. It took the head of the king of God Valley.', 'Champion\'s Cut', 'God Valley Verdict')]);
+
+  {
+    const E = ENERGY, { sqrt } = Math, HOLY = E.palette(['#0a0c22', '#3a2a52', '#a8803a', '#f0d070', '#fff4c8', '#ffffff']), INK = '#0a0c22', HOT = '#ffffff';
+    const MOVE = {
+      // the champion's stroke: one cut that starts low behind him and finishes high over the enemy
+      garl1: { name: "Champion's Cut", tone: [420, 1100], m: 3.1, wu: .55, act: .14, rec: .7, stam: 40, stag: 110, knock: 220, cd: 9, far: 150, wide: 44, run: .16, ahead: 110 },
+      // the verdict: a sword of light as tall as the sky comes down on the condemned, and the ground answers
+      garl2: { name: 'God Valley Verdict', tone: [90, 330], m: 4.2, wu: .95, act: .2, rec: .95, stam: 58, stag: 165, knock: 320, cd: 22, far: 170, area: 112, fall: .2, ahead: 150 },
+    };
+    const RY = .5;
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function holy(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; if (r < .6) continue; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.3 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    const motes = (g, X, Y, d, n, seed, rx, ry, up = 0) => { for (let i = 0; i < n; i++) { const life = .3 + .45 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2), r = .7 + .3 * rnd(i + seed + 3); dot(g, X + cos(a) * (rx * r + v * d), Y + sin(a) * (ry * r + v * d * .6) - up * d, i % 3 ? '#f0d070' : HOT, rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    MOVE.garl1.tick = (p, mv, dt, W) => {
+      const M = MOVE.garl1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far);
+      SWORDS.after(M.run * .6, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -12 && u < d + 20 + (e.r || 8) && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.14); W2.shake(9); } });
+    };
+    MOVE.garl1.see = (W, q, S) => {
+      const M = MOVE.garl1;
+      if (S.near) { W.noise(.3, .36, 3200); W.tone(980, .35, 'triangle', .09, 500); W.later(M.run * .6, () => W.shake(7)); }
+      return { ...S, k: 'garl1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: .95 };
+    };
+    // the verdict falls a fixed way ahead of him (short of a wall)
+    MOVE.garl2.tick = (p, mv, dt, W) => {
+      const M = MOVE.garl2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, d = split(W, x, y, a, M.far), X = x + cos(a) * d, Y = y + sin(a) * d;
+      SWORDS.after(M.fall, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - X, (e.y - Y) / .8) < M.area + (e.r || 8) && W2.clear(X, Y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - Y, e.x - X)); n++; } if (n) { W2.freeze(.18); W2.shake(14); } });
+    };
+    MOVE.garl2.see = (W, q, S) => {
+      const M = MOVE.garl2;
+      if (S.near) { W.tone(1400, .3, 'triangle', .1, -900); W.later(M.fall, () => { W.noise(.6, .5, 900); W.tone(55, .8, 'sine', .34, -22); W.tone(660, .7, 'triangle', .08, 200); W.shake(13); }); }
+      return { ...S, k: 'garl2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.4 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { garlingsword: ['garl1', 'garl2'] },
+      casts: {
+        garl1: [[0, {}], [.6, { r: [-7, 6], ang: 150, l: [6, -1], lean: -5, crouch: 7, wide: 13 }], [1, { r: [-9, 7], ang: 160, l: [7, -2], lean: -6, crouch: 9, wide: 14 }], [1.3, { r: [13, -8], ang: -55, l: [-8, 1], lean: 10, crouch: 4, wide: 15 }], [1.8, { r: [9, -14], ang: -80, l: [-8, 2], lean: 6, crouch: 3, wide: 14 }], [2.5, { r: [8, -12], ang: -75, l: [-6, 2], lean: 4, crouch: 3, wide: 13 }], [3, {}]],
+        garl2: [[0, {}], [.6, { r: [2, -16], ang: -90, l: [0, -14], lean: -3, crouch: 3, wide: 11 }], [1, { r: [1, -19], ang: -92, l: [-1, -17], lean: -5, crouch: 2, wide: 11 }], [1.2, { r: [13, 3], ang: 62, l: [8, 3], lean: 12, crouch: 10, wide: 16 }], [2.6, { r: [12, 4], ang: 66, l: [7, 4], lean: 10, crouch: 9, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        garl1charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.garl1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.garl1.wu), c = cos(q.face) < -.01 ? -1 : 1, x = q.x - c * 12, y = q.y - HIP + 6;
+            if (E.field(e.cam, x - 90, y - 70, x + 90, y + 60, now / 1000)) { holy(curve([x, y], [x - c * 30, y + 22], [x - c * (20 + 34 * u), y - 30 * u]), (k) => (2 + 8 * sin(PI * k * .8)) * u, 40); E.blob(x, y, 4 + 10 * u, 4 + 10 * u, .7 + .3 * u, 1.2); E.paint(g, HOLY); }
+            if (u > .7) SWORDS.pix.star(g, x, y, 5 + 9 * ramp(u, .7, 1), HOT, .3, INK);
+          },
+        },
+        garl2charge: {
+          dim: (e) => .72 * ramp(e.t, 0, MOVE.garl2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.garl2.wu), x = q.x, y = q.y - HIP - 24;
+            if (E.field(e.cam, x - 90, y - 240, x + 90, y + 70, now / 1000)) {
+              // light runs up off the raised blade into the sky
+              holy((t) => [x + sin(t * 11 - e.t * 18) * 3 * sin(PI * t), y - 200 * u * t], (t) => (3 + 9 * (1 - t)) * u, 70);
+              holy((t) => { const a = t * TAU; return [x + cos(a) * (46 - 20 * u), q.y + 4 + sin(a) * (22 - 9 * u)]; }, () => 5 * u, 60);
+              for (let n = 0; n < 4; n++) { const a = n * TAU / 4 + e.t * 3; holy(curve([x + cos(a) * (46 - 20 * u), q.y + 4 + sin(a) * (22 - 9 * u)], [x + cos(a) * 34, y + 14], [x, y]), (t) => (2 + 4 * t) * u, 30); }
+              E.paint(g, HOLY);
+            }
+            if (u > .5) SWORDS.pix.star(g, x, y, 6 + 10 * ramp(u, .5, 1), HOT, .3, INK);
+          },
+        },
+        // one rising sweep: out of the blade, under the enemy, up and over
+        garl1: {
+          dim: (e) => .62 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .6, .95)),
+          over(g, e, now) {
+            const M = MOVE.garl1, go = out(ramp(e.t, 0, M.run)), die = ramp(e.t, .4, .92); if (die >= 1) return;
+            const c = cos(e.a), s = sin(e.a), x = e.x + c * 6, y = e.y - HIP + 10, d = max(40, e.d), thin = 1 - die;
+            // along the facing, and h up the screen: it dips below him and climbs past the far end
+            const at = (f, h) => [x + c * f, y + s * f - h];
+            const path = (k) => { const u = 1 - k; return at(u * u * 4 + 2 * u * k * d * 1.22 + k * k * (d + 6), u * u * -30 + 2 * u * k * -48 + k * k * 98); };
+            const lo = die * .8, span = max(0, go - lo), P = (k) => path(lo + span * k), swell = (k) => sin(PI * min(1, k * .92 + .04));
+            if (e.t < .08) { g.globalAlpha = .82; E.burst(g, ...at(d * .6, 4), INK, '#f0d070', e.cam[0], e.cam[1], 241); g.globalAlpha = 1; }
+            if (span > .02 && E.field(e.cam, x - 240, y - 260, x + 240, y + 240, now / 1000)) {
+              holy(P, (k) => (2 + 19 * swell(k)) * thin, 100);
+              // tongues of light torn back off the outer side, and the neck of it into the blade
+              for (let i = 2; i < 12; i++) { const k = i / 12, [a, b] = P(k), [a2, b2] = P(min(1, k + .03)), L = hypot(a2 - a, b2 - b) || 1, tx = (a2 - a) / L, ty = (b2 - b) / L, len = (20 + 22 * abs(sin(i * 2.1 + e.t * 19))) * thin * swell(k); holy((t) => [a - tx * len * t + ty * len * .55 * t, b - ty * len * t - tx * len * .55 * t], (t) => (7 * (1 - t) + 1) * swell(k), 9, thin); }
+              holy(curve([x, y - 4], at(10, -26), P(.12)), (k) => (3 + 5 * k) * thin, 24);
+              E.paint(g, HOLY);
+            }
+            if (die < .7 && span > .06) stroke(g, Array.from({ length: 50 }, (_, i) => P(.05 + .9 * i / 49)), max(2, round(7 * thin)), HOT);
+            if (go > .9 && die < .5) SWORDS.pix.star(g, ...path(1), 16 * thin, HOT, .3, INK);
+            for (let i = 0; i < 3; i++) motes(g, ...path(.35 + .3 * i), e.t - .06 - .03 * i, 34, 990 + i * 40, 14, 14);
+          },
+        },
+        // the sword from the sky: blade, guard, ring and the light on the ground are all one piece
+        garl2: {
+          dim: (e) => .76 * ramp(e.t, 0, .04) * (1 - ramp(e.t, 1.05, 1.4)),
+          over(g, e, now) {
+            const M = MOVE.garl2, X = e.x + cos(e.a) * e.d, Y = e.y + sin(e.a) * e.d + 6, die = ramp(e.t, .9, 1.38); if (die >= 1) return;
+            const thin = 1 - die, fall = ramp(e.t, 0, M.fall), hit = e.t - M.fall, grow = out(ramp(hit, 0, .2)), H = 100;
+            const tip = Y - 300 * (1 - fall * fall), R = M.area * grow * (1 + .2 * die);
+            const ring = (k) => [X + cos(k * TAU) * R, Y + sin(k * TAU) * R * RY];
+            if (hit >= 0 && hit < .09) { g.globalAlpha = .86; E.burst(g, X, Y - 20, INK, '#f0d070', e.cam[0], e.cam[1], 243); g.globalAlpha = 1; }
+            if (E.field(e.cam, X - M.area * 1.5, Y - H - 180, X + M.area * 1.5, Y + M.area + 40, now / 1000)) {
+              // the blade: narrow at the point, broad at the shoulders
+              holy((t) => [X, tip - H * t], (t) => (t < .34 ? 2 + 56 * t : 21 - 5 * (t - .34)) * thin, 70);
+              // the guard, its ends turned down like wings, then the grip and pommel
+              for (const sg of [-1, 1]) holy(curve([X, tip - H], [X + sg * 44, tip - H - 8], [X + sg * 54, tip - H + 18]), (t) => (12 - 9 * t) * thin, 34);
+              holy((t) => [X, tip - H - 32 * t], () => 7 * thin, 16); E.blob(X, tip - H - 38, 13 * thin, 13 * thin, 1.05, 1.2 * thin);
+              if (hit >= 0) {
+                // the ring the blow drives out, tied to the sword by eight seams of light in the ground
+                holy(ring, (k) => 6 + 5 * max(0, sin(k * TAU)), 130, thin);
+                for (let n = 0; n < 8; n++) { const a = n * TAU / 8 + .25; holy((t) => [X + cos(a) * R * t + sin(t * 9 + n) * 5 * sin(PI * t), Y + sin(a) * R * RY * t], (t) => 2 + 9 * (1 - t), 30, thin); }
+                // light standing up off the ring
+                for (let i = 0; i < 24; i++) { const [a, b] = ring((i + .5) / 24), L = (22 + 34 * abs(sin(i * 2.7 + e.t * 11))) * thin * grow; holy((t) => [a + sin(e.t * 13 + i + t * 3) * 3 * t, b - L * t], (t) => 7 * (1 - t * .8), 8, thin); }
+                E.blob(X, Y, (40 * thin + 4), (22 * thin + 3), 1.1, 1.2 * thin);
+              }
+              E.paint(g, HOLY);
+            }
+            if (die < .7) { const w = 14 * thin; poly(g, [[X, tip], [X - w, tip - 34], [X - w + 2, tip - H], [X + w - 2, tip - H], [X + w, tip - 34]], '#fff4c8', '#a8803a'); poly(g, [[X, tip - 6], [X + w - 3, tip - 34], [X + w - 5, tip - H + 2], [X, tip - H + 2]], '#f0d070', null); stroke(g, [[X, tip - 10], [X, tip - H - 32]], max(2, round(5 * thin)), HOT); stroke(g, [[X - 50, tip - H + 14], [X - 28, tip - H - 2], [X, tip - H - 4], [X + 28, tip - H - 2], [X + 50, tip - H + 14]], max(2, round(4 * thin)), HOT); if (hit >= 0) stroke(g, Array.from({ length: 65 }, (_, i) => ring(i / 64)), max(2, round(4 * thin)), HOT); }
+            if (hit >= 0) { if (hit < .24) SWORDS.pix.star(g, X, Y, 36 * (1 - hit * 3.5), HOT, .3, INK); motes(g, X, Y, hit, 110, 1900, M.area * .8, M.area * .4, 60); for (let i = 0; i < 90; i++) { const born = M.fall + rnd(i + 2100) * .7, age = e.t - born, life = .3 + .4 * rnd(i + 2101); if (age < 0 || age > life) continue; const a = rnd(i + 2102) * TAU, r = sqrt(rnd(i + 2103)); dot(g, X + cos(a) * R * r, Y + sin(a) * R * RY * r - age * (60 + 120 * rnd(i + 2104)), i % 3 ? '#f0d070' : HOT, i % 5 === 0 ? 4 : 2); } }
+          },
+        },
+      },
+    });
+  }
 
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
