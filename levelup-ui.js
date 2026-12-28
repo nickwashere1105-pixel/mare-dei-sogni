@@ -98,9 +98,10 @@ window.LVUI = (() => {
 
   function topBar(title) {
     const g = G();
-    $s('.top').innerHTML = `<h1>${title}</h1><span class="mode ${S.mode === 'level' ? 'on' : ''}" data-mode="level">Level Up</span><span class="mode ${S.mode === 'sheet' ? 'on' : ''}" data-mode="sheet">Character</span><span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
+    $s('.top').innerHTML = `<h1>${title}</h1><span class="mode ${S.mode === 'level' ? 'on' : ''}" data-mode="level">Level Up</span><span class="mode ${S.mode === 'sheet' ? 'on' : ''}" data-mode="sheet">Character</span><span class="mode" data-haki="1">Haki</span><span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
     const ci = $s('.coin'); ci.appendChild(PX.icon('coins', 3)); ci.appendChild(el('span', null, `${cur()} ${g.ITEMS.CURRENCY.name}`));
     root.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => setMode(m.dataset.mode)));
+    $s('[data-haki]').onclick = () => { close(); window.HAKIUI.open(); };
   }
   function leftPanel(showPreview) {
     const g = G(), L = $s('.L'), lvl = g.level(), n = showPreview ? count() : 0, cost = total();
@@ -182,7 +183,7 @@ window.LVUI = (() => {
     const g = G(); S.confirm = false; renderDlg();
     if (S.dlgSel !== 1) return render();
     const r = g.levelUp(S.alloc);
-    if (r.ok) { S.alloc = zero(); S.msg = ''; g.toast(`Level ${r.level}! Spent ${r.cost} ${g.ITEMS.CURRENCY.name}.`); render(); const lv = $s('.L .lkv b'); if (lv) lv.classList.add('pulse'); }
+    if (r.ok) { S.alloc = zero(); S.msg = ''; g.toast(`Level ${r.level}! Spent ${r.cost} ${g.ITEMS.CURRENCY.name}. Haki points +${r.levels}.`); render(); const lv = $s('.L .lkv b'); if (lv) lv.classList.add('pulse'); }
     else { S.msg = r.why; render(); }
   }
 

@@ -10,7 +10,7 @@ window.ADMIRAL_VIEW = (() => {
   const near = (q, V, m = 320) => (q.x > V.x - m && q.x < V.x + V.w + m && q.y > V.y - m && q.y < V.y + V.h + m) || (q.x2 > V.x - m && q.x2 < V.x + V.w + m && q.y2 > V.y - m && q.y2 < V.y + V.h + m);
   function ground(g, now) {
     const s = S(), V = G.view(); for (const q of s.scars) if (q.x > V.x - 130 && q.x < V.x + V.w + 130 && q.y > V.y - 130 && q.y < V.y + V.h + 130) { const c = stamp(q.k); g.globalAlpha = .85 * min(1, q.t ? max(0, (5 - q.t) / 2) : 1); g.drawImage(c, round(q.x - q.r), round(q.y - q.r * .85), round(q.r * 2), round(q.r * 1.7)); } g.globalAlpha = 1;
-    const sees = G.wil() >= HK.observation; for (const q of s.fx) if (q.f === 'path') path(g, q, now, sees); else if (q.f === 'land' && near(q, V)) LIGHTFX.under(g, q); for (const q of s.strikes) if (q.t < q.wu && !(q.hid && q.t < q.hid && !sees)) warnOf(g, q, now);
+    const sees = !!G.haki().sense; for (const q of s.fx) if (q.f === 'path') path(g, q, now, sees); else if (q.f === 'land' && near(q, V)) LIGHTFX.under(g, q); for (const q of s.strikes) if (q.t < q.wu && !(q.hid && q.t < q.hid && !sees)) warnOf(g, q, now);
   }
   // one warning: a warm fill that grows, a bright edge; in the last moment it blinks white
   function warnOf(g, q, now) {
@@ -28,7 +28,7 @@ window.ADMIRAL_VIEW = (() => {
   // ================= her =================
   const TINT = { white: 'rgba(255,255,255,.8)', light: 'rgba(255,236,170,.92)' };
   function show(g, e, now) {
-    const b = e.b; if (!b) return; const copy = e.def.clone, x = e.x, y = e.y, z = b.z || 0, ph = ENCOUNTER.phase, w = G.wil(); if (b.hid) { for (let i = 0; i < 7; i++) { const a = now / 300 + i * .9; g.fillStyle = i % 2 ? L2 : L0; g.fillRect(round(x + cos(a) * 14), round(y - 30 - z + sin(a * 1.3) * 22), 1, 1); } return; }
+    const b = e.b; if (!b) return; const copy = e.def.clone, x = e.x, y = e.y, z = b.z || 0, ph = ENCOUNTER.phase, H = G.haki(); if (b.hid) { for (let i = 0; i < 7; i++) { const a = now / 300 + i * .9; g.fillStyle = i % 2 ? L2 : L0; g.fillRect(round(x + cos(a) * 14), round(y - 30 - z + sin(a * 1.3) * 22), 1, 1); } return; }
     const loop = ['idle', 'walk', 'run'].includes(b.pose), k = b.pd ? min(.999, b.pt / b.pd) : min(.999, b.pt / .5), o = { pose: b.pose === 'recover' && !b.sword ? 'settle' : b.pose, k: b.pose === 'aim' ? .5 : k, t: now + e.id * 370, left: b.left };
     if (!copy && !(S().cine && z > 20)) { g.fillStyle = `rgba(16,14,30,${.34 - min(.2, z / 300)})`; g.beginPath(); g.ellipse(round(x), round(y), max(6, 17 - z / 12), max(3, 6 - z / 30), 0, 0, TAU); g.fill(); } // her copies have no shadow: that is how you know
     if (!copy && !b.guard && (loop || ['coil', 'windup', 'tri0', 'dip', 'gather', 'glasses'].includes(b.pose))) { const q = S().fx.find((v) => v.f === 'streak' && v.t < .15 && abs(v.x2 - x) < 6 && abs(v.y2 - y) < 6); if (q) { K.draw(g, x, y - z, { pose: 'form', k: q.t / .15, left: q.x2 < q.x }); K.shine(x, y - 34 - z, 70, .5); return; } } // light, then a man again
@@ -37,7 +37,7 @@ window.ADMIRAL_VIEW = (() => {
     if (ph === 3 && !copy && loop && b.pose !== 'idle') for (let i = 1; i < 3; i++) K.draw(g, x - cos(e.face) * i * 13, Y - sin(e.face) * i * 9, { ...o, tint: L2, alpha: .2 / i });
     if (b.lit) K.aura(g, x, Y, now, b.glow > 0 || (ph === 3 && !copy)); K.shine(x, Y - 34, copy ? 34 : 50 + ph * 6, copy ? .2 : .2 + .05 * ph + .05 * b.glow);
     const q = K.hand(b.pose, o.k, b.left) || null, f = q || (loop ? handLoop(b.pose, o) : null); if (f && b.sword && !['aim', 'lift', 'glasses', 'kick', 'coil', 'dash', 'gather', 'dip', 'leap', 'heelup', 'spinup'].includes(b.pose)) blade(g, x + f[0], Y + f[1], f[2], 40, now); if (f && b.glow && ['aim', 'lift', 'coil', 'gather', 'dip', 'leap', 'heelup', 'spinup'].includes(b.pose)) { const hx = x + f[0], hy = Y + f[1]; LIGHTFX.charge(g, hx, hy, b.pd ? k : min(1, b.pt * 1.5), now, b.glow > 1); K.shine(hx, hy, 40, .16); }
-    if (!copy && !b.lit && !b.guard) mark(g, x, Y - 88, now); else if (!copy && w >= HK.observation && ADMIRAL.clones().length && (w >= 18 || hypot(G.player.x - x, G.player.y - y) < HK.sight)) { g.fillStyle = '#9ad0ff'; const u = round(2 * sin(now / 160)); for (const [dx, dy] of [[-15, 0], [15, 0]]) g.fillRect(round(x + dx) - 1, round(Y - 86 + dy + u), 3, 3); g.fillRect(round(x) - 2, round(Y - 90 + u), 5, 3); } // Observation Haki: the real one
+    if (!copy && !b.lit && !b.guard) mark(g, x, Y - 88, now); else if (!copy && H.sense && ADMIRAL.clones().length && (H.truth || hypot(G.player.x - x, G.player.y - y) < HK.sight + H.sight)) { g.fillStyle = '#9ad0ff'; const u = round(2 * sin(now / 160)); for (const [dx, dy] of [[-15, 0], [15, 0]]) g.fillRect(round(x + dx) - 1, round(Y - 86 + dy + u), 3, 3); g.fillRect(round(x) - 2, round(Y - 90 + u), 5, 3); } // Observation Haki: the real one
   }
   const handLoop = (p, o) => { const sp = K.SPEED[p]; return K.hand(p, ((o.t / sp) % 1 + 1) % 1, o.left); };
   // solid: a small golden wedge over her head. Now everybody can hurt her
@@ -47,7 +47,7 @@ window.ADMIRAL_VIEW = (() => {
 
   // ================= over the bodies =================
   function top(g, now) {
-    const s = S(), sees = G.wil() >= HK.observation; g.globalAlpha = ENCOUNTER.phase > 2 ? .6 : .3; for (const q of s.strikes) if (q.t < q.wu && q.wu > .1 && !(q.hid && q.t < q.hid && !sees)) edge(g, q); g.globalAlpha = 1; // the edges once more over the dusk, so that no colour of the hour hides them
+    const s = S(), sees = !!G.haki().sense; g.globalAlpha = ENCOUNTER.phase > 2 ? .6 : .3; for (const q of s.strikes) if (q.t < q.wu && q.wu > .1 && !(q.hid && q.t < q.hid && !sees)) edge(g, q); g.globalAlpha = 1; // the edges once more over the dusk, so that no colour of the hour hides them
     for (const q of s.strikes) { if ((q.look === 'star' || q.look === 'rain') && q.t < q.wu && q.wu - q.t < .2 && q.wu > .2) { const u = 1 - (q.wu - q.t) / .2, h = 190 * (1 - u); K.rod(g, q.x + h * .3, q.y - h - 34, q.x + h * .22, q.y - h, 7, .95); } if (q.t >= q.wu) blow(g, q, min(1, (q.t - q.wu) / .4), now); }
     { const V = G.view(); for (const q of s.fx) if (q.f === 'land' && near(q, V)) LIGHTFX.land(g, q, now); }
     for (const q of s.fx) act(g, q, now);

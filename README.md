@@ -26,6 +26,7 @@ The old version with islands is in branch `v1-isole`.
 - `game.js`: movement, combat, enemy AI, HUD, menus
 - `items.js`: item database, rarity, equip slots, load bands, loot tables, `Inventory` (stacking, equipment, Berry transactions `earn`/`spend`)
 - `inventory-ui.js`: Inventory (I) and Equipment (B) screens
+- `haki.js` / `haki-ui.js` (N): the Haki skill tree. One point for each level after the first; three branches (Observation, Armament, Conqueror's), each with two paths, costing 178 points in all, so every pirate picks a build. Points can be taken back for free. Haki is no longer unlocked by Willpower (which still feeds fruit damage and damage to a body of light). Saved as `haki` in the save. Test: `node tools/test_haki.js` (and `online`)
 - `progression.js`: levels, attribute caps, level cost formula, soft-capped stat formulas and attribute perks (balance here)
 - `levelup-ui.js`: Level Up and Character (K) screens; the Training Post on the island opens Level Up
 
