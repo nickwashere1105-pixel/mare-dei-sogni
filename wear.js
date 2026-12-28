@@ -145,6 +145,7 @@
     sabopipe: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#7c879c', hi: '#d4dce8', lo: '#454d60', rings: ['#aab4c6', '#3a4254'] },
     kumadoristaff: { art: 'staff', khakkhara: 1, carry: 'back', len: 22, tail: 13, wood: '#7a4c2c', hi: '#b07c48', lo: '#4a2a14', gold: '#f0c038', ring: '#ffe890' },
     onitake: { art: 'staff', carry: 'back', len: 23, tail: 14, wood: '#2c2634', hi: '#6e5c86', lo: '#16121c', nodes: '#8c8a4c' },
+    daisenso: { art: 'spear', war: 1, carry: 'back', len: 20, tail: 11, head: 12, wood: '#5a3a28', hi: '#8a6444', lo: '#341f14', collar: '#d8a838', spine: '#6a7080', blade: '#c4ccd8' },
     climatact: { art: 'staff', carry: 'back', len: 17, tail: 11, wood: '#3f9fd6', hi: '#a8e2f8', lo: '#2a6f9a', rings: ['#ffd24a', '#a8781e'] },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },
