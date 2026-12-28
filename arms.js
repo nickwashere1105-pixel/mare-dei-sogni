@@ -144,16 +144,16 @@
   const DRAW = {
     // the world dims and blue lightning wraps the spikes, more and more of it
     hass1charge: {
-      dim: (e) => .7 * ramp(e.t, 0, HASS.hass1.wu * .8),
+      dim: (e) => .4 * ramp(e.t, 0, HASS.hass1.wu * .8),
       over(g, e, now) {
-        const u0 = ramp(e.t, 0, HASS.hass1.wu); if (u0 > .12) { g.save(); g.globalAlpha *= .55; body(g, (k) => aura(e.q.x, e.q.y, u0, e.t, 72, k)); g.restore(); }
+        const u0 = ramp(e.t, 0, HASS.hass1.wu); if (u0 > .12) { g.save(); g.globalAlpha *= .35; body(g, (k) => aura(e.q.x, e.q.y, u0, e.t, 40, k)); g.restore(); }
         const q = e.q, u = ramp(e.t, 0, HASS.hass1.wu), c = cos(q.face), s = sin(q.face);
         wrapped(g, q.x - c * 12, q.y - HIP + 3 - s * 8, q.x - c * 36, q.y - HIP + 3 - s * 24, u, now);
       },
     },
     // one comet: the trail of the run streams out behind, the swing breaks forward out of its head in a wave of blue fire
     hass1: {
-      dim: (e) => .72 * (1 - ramp(e.t, .7, 1.1)),
+      dim: (e) => .4 * (1 - ramp(e.t, .7, 1.1)),
       ground(g, e) {
         const M = HASS.hass1, c = cos(e.a), s = sin(e.a), far = e.d * out(ramp(e.t, 0, M.act)), fade = 1 - ramp(e.t, .7, e.dur), q = e.t - M.act; if (far < 8 || fade <= 0) return;
         // the burnt road and the hole at its end are one mark
@@ -165,21 +165,21 @@
         const bx = e.x + c * (e.d + 30), by = y + s * (e.d + 30), die = ramp(e.t, M.act + .3, M.act + .66);
         if (die < 1 && far > 10) {
           const hx = q < 0 ? e.x + c * (far + 14) : bx, hy = q < 0 ? y + s * (far + 14) : by, tail = out(ramp(q, .08, .46)), tx = e.x - c * 26 + (hx - e.x + c * 26) * tail, ty = y - s * 26 + (hy - y + s * 26) * tail;
-          const grow = out(ramp(q, 0, .14)), R = q < 0 ? 0 : max(34, 84 * grow) * (1 - die), thin = 1 - die;
+          const grow = out(ramp(q, 0, .14)), R = q < 0 ? 0 : max(20, 44 * grow) * (1 - die), thin = 1 - die;
           body(g, (k) => {
-            const list = [band(tx, ty, hx, hy, (i) => (4 + 30 * i * i + 3 * sin(i * 17 - t * 40)) * thin * k, 2120 + f, 5, 16, .4)];
+            const list = [band(tx, ty, hx, hy, (i) => (3 + 17 * i * i + 2 * sin(i * 17 - t * 40)) * thin * k, 2120 + f, 5, 16, .4)];
             // streamers torn off the back of the run
-            for (let i = 0; i < 6; i++) { const at = .3 + .65 * (i / 6), side = i % 2 ? 1 : -1, px = tx + (hx - tx) * at, py = ty + (hy - ty) * at, l = (50 + 70 * rnd(2640 + i)) * at; list.push(plume(px, py, -c - s * side * .34, -s + c * side * .34, l, (6 + 8 * at) * thin * k, t, i * 1.9)); }
-            if (q < 0) list.push(ball(hx, hy, 30 * k, 2130 + f));
+            for (let i = 0; i < 4; i++) { const at = .3 + .65 * (i / 6), side = i % 2 ? 1 : -1, px = tx + (hx - tx) * at, py = ty + (hy - ty) * at, l = (30 + 40 * rnd(2640 + i)) * at; list.push(plume(px, py, -c - s * side * .34, -s + c * side * .34, l, (3 + 4 * at) * thin * k, t, i * 1.9)); }
+            if (q < 0) list.push(ball(hx, hy, 19 * k, 2130 + f));
             else {
               list.push(ball(bx, by, R * k, 2140 + f));
               // the blow goes on through: a lance of force ahead of him and fire bursting to both sides
-              list.push(plume(bx - c * 14, by - s * 14, c, s, 70 + 210 * grow, 52 * thin * k, t, 3));
-              for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, an = e.a + side * (.42 + .66 * floor(i / 2) + .16 * rnd(2150 + i)), l = (64 + 92 * rnd(2160 + i)) * (1.25 - .13 * floor(i / 2)) * grow; list.push(plume(bx, by, cos(an), sin(an) * .8, l + 26, (34 - floor(i / 2) * 4) * thin * k, t, i * 2.7)); }
+              list.push(plume(bx - c * 14, by - s * 14, c, s, 40 + 110 * grow, 24 * thin * k, t, 3));
+              for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1, an = e.a + side * (.42 + .66 * floor(i / 2) + .16 * rnd(2150 + i)), l = (32 + 46 * rnd(2160 + i)) * (1.25 - .13 * floor(i / 2)) * grow; list.push(plume(bx, by, cos(an), sin(an) * .8, l + 14, (15 - floor(i / 2) * 2) * thin * k, t, i * 2.7)); }
             }
             return list;
           });
-          if (q >= 0) for (let i = 0; i < 4; i++) { const an = e.a + (rnd(2660 + i + f) - .5) * 4.6, l = (90 + 100 * rnd(2670 + i + f)) * grow * thin; thread(g, bx + cos(an) * R * .6, by + sin(an) * R * .45, bx + cos(an) * (R * .6 + l), by + sin(an) * (R * .45 + l * .7), 2680 + i * 9 + f, 3); }
+          if (q >= 0) for (let i = 0; i < 2; i++) { const an = e.a + (rnd(2660 + i + f) - .5) * 4.6, l = (90 + 100 * rnd(2670 + i + f)) * grow * thin; thread(g, bx + cos(an) * R * .6, by + sin(an) * R * .45, bx + cos(an) * (R * .6 + l), by + sin(an) * (R * .45 + l * .7), 2680 + i * 9 + f, 3); }
         }
         // the low stance: the lightning that is left clings to the club
         const P = e.q; if (q > .2 && P.state === 'attack' && P.move && P.move.clip === 'cast:hass1') { const [hx, hy, tx, ty] = low(P); wrapped(g, hx, hy, tx, ty, .75 * (1 - ramp(e.t, .75, 1.05)), now); }
@@ -187,14 +187,14 @@
     },
     // the light goes out; a pool of blue light gathers at his feet, fine threads run out of it, the club takes a charge
     hass2charge: {
-      dim: (e) => .82 * ramp(e.t, 0, HASS.hass2.wu * .6),
+      dim: (e) => .6 * ramp(e.t, 0, HASS.hass2.wu * .6),
       ground(g, e) {
         const q = e.q, u = ramp(e.t, 0, HASS.hass2.wu), f = floor(e.t * 14);
         threads(g, q.x, q.y + 2, 10 + 18 * u, 140 * out(u), 2200 + f);
 
       },
       over(g, e, now) {
-        const au = ramp(e.t, 0, HASS.hass2.wu); if (au > .1) { g.save(); g.globalAlpha *= .55; body(g, (k) => aura(e.q.x, e.q.y, au, e.t, 125, k)); g.restore(); }
+        const au = ramp(e.t, 0, HASS.hass2.wu); if (au > .1) { g.save(); g.globalAlpha *= .35; body(g, (k) => aura(e.q.x, e.q.y, au, e.t, 58, k)); g.restore(); }
         // where the club is at this very moment (the hands and the angle of its cast)
         const q = e.q, u = ramp(e.t, 0, HASS.hass2.wu), c = cos(q.face) < -.2 ? -1 : 1, K = [[0, 4, 8, 20], [.3, 6, 0, -40], [.66, 0, -10, -125], [1, -5, -11, -188]], i = max(1, K.findIndex((k) => k[0] >= u)), [t0, x0, y0, a0] = K[i - 1], [t1, x1, y1, a1] = K[i], m = ramp(u, t0, t1), an0 = (a0 + (a1 - a0) * m) * PI / 180;
         const hx = q.x + c * (x0 + (x1 - x0) * m), hy = q.y - HIP + y0 + (y1 - y0) * m, x = hx + c * cos(an0) * 24, y = hy + sin(an0) * 24;
@@ -204,7 +204,7 @@
     },
     // it lands: one smooth pillar of blue light, sweeping down into a pool on the ground, fine threads running off it
     hass2: {
-      dim: (e) => .82 * (1 - ramp(e.t, .55, .9)),
+      dim: (e) => .6 * (1 - ramp(e.t, .55, .9)),
       ground(g, e) {
         const fade = 1 - ramp(e.t, 1.2, e.dur), k = out(ramp(e.t, 0, .16)); if (fade <= 0) return;
         poly(g, pool(e.x, e.y, 58 * k * (.5 + .5 * fade), 26 * k * (.5 + .5 * fade)), H.ink, null);
@@ -214,18 +214,18 @@
         const M = HASS.hass2, t = e.t, x = e.x, y = e.y, f = floor(now / 70), P = e.q;
         const rise = out(ramp(t, 0, .12)), die = ramp(t, .5, 1.0), pill = 1 - die;
         if (pill > 0) {
-          const w = 34 * pill, top = y - 470 * rise, spread = out(ramp(t, 0, .38)), crown = out(ramp(t, .02, .2)) * (1 - ramp(t, .34, .8));
-          threads(g, x, y, 60 * pill, (90 + 130 * spread) * (1 - ramp(t, .55, 1)), 2350 + f, 13);
+          const w = 19 * pill, top = y - 470 * rise, spread = out(ramp(t, 0, .38)), crown = out(ramp(t, .02, .2)) * (1 - ramp(t, .34, .8));
+          threads(g, x, y, 60 * pill, (60 + 80 * spread) * (1 - ramp(t, .55, 1)), 2350 + f, 7);
           body(g, (k) => {
             const list = [
               // the column: its sides wave upwards and curve out where it leaves the ground
               band(x, y + 3, x, top, (i) => w * k * (1 + 2.1 * (1 - min(1, i * 5)) ** 3 + .16 * sin(i * 24 - t * 30) + .08 * sin(i * 57 - t * 47)), 2340, 0, 36, 0),
-              pool(x, y + 2, (34 + 112 * spread) * pill * k, (13 + 32 * spread) * pill * k, t),
+              pool(x, y + 2, (22 + 62 * spread) * pill * k, (8 + 18 * spread) * pill * k, t),
             ];
             // fire peeling off its sides and climbing with it
-            for (let i = 0; i < 10; i++) { const at = (rnd(2700 + i) + t * 1.7) % 1, side = i % 2 ? 1 : -1; list.push(plume(x + side * w * .5, y - 26 - at * 300 * rise, side * (.55 - .3 * at), -1, (56 + 60 * rnd(2710 + i)) * pill * (1 - at * .4), (11 + 6 * rnd(2720 + i)) * pill * k, t, i * 2.1)); }
+            for (let i = 0; i < 5; i++) { const at = (rnd(2700 + i) + t * 1.7) % 1, side = i % 2 ? 1 : -1; list.push(plume(x + side * w * .5, y - 26 - at * 300 * rise, side * (.55 - .3 * at), -1, (30 + 28 * rnd(2710 + i)) * pill * (1 - at * .4), (5 + 3 * rnd(2720 + i)) * pill * k, t, i * 2.1)); }
             // the crown: the ground's light thrown up all round in curved blades
-            if (crown > .03) for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .22, rx = (30 + 92 * spread) * pill, px = x + cos(a) * rx, py = y + 2 + sin(a) * rx * .3, h = (60 + 70 * rnd(2730 + i)) * crown * pill; list.push(horn(px, py, px + cos(a) * 22 * pill, py - h * .9, px + cos(a) * (38 + 34 * rnd(2740 + i)) * (.5 + .5 * crown) * pill, py - h * .82 + sin(a) * 14, (17 + 7 * rnd(2750 + i)) * crown * pill * k)); }
+            if (crown > .03) for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + .22, rx = (20 + 52 * spread) * pill, px = x + cos(a) * rx, py = y + 2 + sin(a) * rx * .3, h = (20 + 24 * rnd(2730 + i)) * crown * pill; list.push(horn(px, py, px + cos(a) * 9 * pill, py - h * .9, px + cos(a) * (16 + 14 * rnd(2740 + i)) * (.5 + .5 * crown) * pill, py - h * .82 + sin(a) * 14, (7 + 3 * rnd(2750 + i)) * crown * pill * k)); }
             return list;
           });
           // the light racing up inside it
