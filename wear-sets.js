@@ -393,8 +393,8 @@
   const SCOAT = [S_CAPE, S_CAPED, S_CAPEL, '#0c0a16', S_CAPE, S_CAPED];
   // the great stiff collar, its points standing out past the shoulders
   const wings = (k) => { const y = k.ty; if (k.side) { for (let x = k.cx - 6; x < k.cx - 2; x++) k.put(x, y - 2, S_CAPEL); k.box(k.cx - 5, y - 1, 3, 2, S_CAPE); return; }
-    if (k.back) { k.box(k.cx - 6, y - 2, 12, 2, S_CAPE); for (let x = k.cx - 7; x < k.cx + 7; x++) k.put(x, y - 2, S_CAPEL); k.box(k.cx - 4, y, 8, 1, S_CAPED); return; }
-    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); for (let d = 4; d <= 8; d++) k.put(x(d), y - 2, S_CAPEL); for (let d = 3; d <= 6; d++) k.put(x(d), y - 1, S_CAPE); for (let d = 3; d <= 5; d++) k.put(x(d), y, d === 3 ? S_CAPED : S_CAPE); } };
+    if (k.back) { k.box(k.cx - 5, y - 2, 10, 2, S_CAPE); for (let x = k.cx - 5; x < k.cx + 5; x++) k.put(x, y - 2, S_CAPEL); k.box(k.cx - 4, y, 8, 1, S_CAPED); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(5), y - 3, S_CAPEL); for (let d = 4; d <= 5; d++) k.put(x(d), y - 2, S_CAPEL); for (let d = 3; d <= 5; d++) k.put(x(d), y - 1, S_CAPE); for (let d = 3; d <= 5; d++) k.put(x(d), y, d === 3 ? S_CAPED : S_CAPE); } };
   D.shanks_cape = {
     rear(k) { if (!k.back) long(k, SCOAT); },
     body(k) { if (k.back) { long(k, SCOAT); return; }
