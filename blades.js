@@ -698,4 +698,114 @@
       },
     });
   }
+
+  // ================= Soul Solid, Brook's cane sword =================
+  // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
+  ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
+  {
+    // whoever stands within `half` of the straight road of a pass
+    const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d + 26, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+    const E = ENERGY, SOUL = E.palette(['#03201e', '#0a5a54', '#18a890', '#5ee8c0', '#c8ffe8', '#ffffff']), PALE = '#c8ffe8', TEAL = '#0a5a54';
+    const MOVE = {
+      soul1: { name: 'Yahazu Giri', tone: [500, 200], hush: true, m: 3.2, wu: .55, act: .12, rec: .75, stam: 30, stag: 80, knock: 110, cd: 8, dash: 150, half: 26, click: .5, ahead: 110,
+        prelude(W) { [587, 698, 659].forEach((f, i) => W.later(i * .17, () => W.tone(f, .16, 'triangle', .07))); } },
+      // Nick's pick: the needle of light. A leap forward behind the point, straight through
+      soul2: { name: 'Gavotte Bond en Avant', tone: [300, 700], m: 3.8, wu: .62, act: .12, rec: .6, stam: 40, stag: 120, knock: 240, cd: 13, dash: 170, reach: 46, half: 24, ahead: 130 },
+    };
+    MOVE.soul2.tick = (p, mv, dt, W) => {
+      const M = MOVE.soul2; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+        // the point runs ahead of him by the length of the light, but not through a wall
+        const far = { ...G, d: G.d + split(W, G.x + cos(G.a) * G.d, G.y + sin(G.a) * G.d, G.a, M.reach) };
+        let n = 0; for (const e of W.targets()) if (along(far, e, M.half)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W.freeze(.15); W.shake(9); }
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12); }
+    };
+    MOVE.soul2.see = (W, q, S) => {
+      const M = MOVE.soul2, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, run = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
+      const d = run + split(W, x + cos(a) * run, y + sin(a) * run, a, M.reach);
+      if (S.near) { W.noise(.2, .28, 6800); W.tone(1900, .3, 'sawtooth', .07, -1400); W.tone(70, .45, 'sine', .24, -34); W.tone(1318, .6, 'triangle', .08); W.shake(7); }
+      return { ...S, k: 'soul2', x, y, d, dur: .85 };
+    };
+    MOVE.soul1.tick = (p, mv, dt, W) => {
+      const M = MOVE.soul1; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+        SWORDS.after(M.click, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (along(G, e, M.half)) { W2.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(.16); W2.shake(7); } });
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12); }
+    };
+    MOVE.soul1.see = (W, q, S) => {
+      const M = MOVE.soul1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
+      // who was passed: the notch opens on each of them
+      const on = W.enemies().filter((n) => n.alive !== false && along({ x, y, a, d }, n, M.half));
+      if (S.near) { W.noise(.14, .16, 5600); W.later(M.click, () => { W.tone(2400, .05, 'square', .09, -900); W.later(.03, () => { W.noise(.3, on.length ? .26 : .08, 3400); W.tone(880, .7, 'triangle', .1, -300); W.tone(92, .4, 'sine', .2, -40); if (on.length) W.shake(6); }); }); }
+      return { ...S, k: 'soul1', x, y, d, on: on.map((n) => ({ n, x: n.x, y: n.y })), dur: M.click + .75 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { soulsolid: ['soul1', 'soul2'] },
+      casts: {
+        // low over the cane, humming; gone; upright, back turned to them, and the blade slides home
+        // drawn back level beside the hip, then the whole body behind the point
+        soul2: [[0, {}], [.5, { r: [-5, 2], ang: 2, l: [8, -1], lean: -3, crouch: 5, wide: 9 }], [1, { r: [-8, 2], ang: 0, l: [10, -3], lean: -6, crouch: 7, wide: 12 }], [1.15, { r: [15, 0], ang: 0, l: [-9, 3], lean: 13, crouch: 5, wide: 14 }], [2.3, { r: [14, 0], ang: 2, l: [-8, 4], lean: 10, crouch: 4, wide: 12 }], [3, {}]],
+        soul1: [[0, {}], [.5, { r: [-3, 7], ang: 172, l: [-2, 8], lean: 3, crouch: 4, wide: 7 }], [1, { r: [-6, 7], ang: 180, l: [-4, 8], lean: 8, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -6, l: [-7, 6], lean: 10, crouch: 4, wide: 11 }], [1.9, { r: [9, 2], ang: 20, l: [-5, 7], lean: 2, wide: 7 }], [2.6, { r: [2, 6], ang: 156, l: [-2, 7], wide: 5 }], [3, {}]],
+      },
+      draw: {
+        soul1charge: {
+          dim: (e) => .3 * ramp(e.t, 0, MOVE.soul1.wu),
+          // a breath of cold round the cane
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.soul1.wu), c = cos(q.face), x = q.x - c * 8, y = q.y - HIP + 4;
+            if (E.field(e.cam, x - 40, y - 50, x + 40, y + 24, now / 1000)) { for (let i = 0; i < 9; i++) { const k = (rnd(i + 8) + e.t * 1.2) % 1; E.blob(x + (rnd(i) - .5) * 26, y + 8 - 30 * k, (7 - 5 * k) * u + 1, (11 - 7 * k) * u + 1, .62 - .4 * k, 1.2); } E.paint(g, SOUL); }
+            if (u > .65) SWORDS.pix.star(g, x + c * 6, y - 2, 5 + 8 * ramp(u, .65, 1), '#ffffff', .2, TEAL);
+          },
+        },
+        // the light gathers on the point, drawn back
+        soul2charge: {
+          dim: (e) => .32 * ramp(e.t, 0, MOVE.soul2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.soul2.wu), c = cos(q.face), s = sin(q.face), x = q.x + c * 16, y = q.y - HIP + s * 10, T = now / 1000;
+            if (E.field(e.cam, x - 70, y - 60, x + 70, y + 60, T)) { for (let i = 0; i < 14; i++) { const k = (rnd(i + 30) + e.t * 1.8) % 1, a = rnd(i + 31) * TAU, r = 46 * (1 - k) * (.5 + u * .5); E.blob(x + cos(a) * r, y + sin(a) * r * .7, 2 + 4 * k * u, 2 + 4 * k * u, .5 + .4 * k, .8); } E.blob(x, y, 11 * u + 2, 9 * u + 2, .5 + .6 * u, 1.1); E.paint(g, SOUL); }
+            blade(g, x - c * 22, y - s * 14, x + c * 14 * u, y + s * 9 * u, 3, PALE, TEAL, '#ffffff');
+            if (u > .7) SWORDS.pix.star(g, x + c * 14, y + s * 9, 5 + 9 * ramp(u, .7, 1), '#ffffff', .1, TEAL);
+          },
+        },
+        // one long needle of soul light, sharp at the point, gone as quickly as it came
+        soul2: {
+          dim: (e) => .32 * (1 - ramp(e.t, .25, .75)),
+          flash: (e) => .11 * (1 - ramp(e.t, 0, .08)),
+          over(g, e, now) {
+            const c = cos(e.a), s = sin(e.a), y = e.y - HIP, T = now / 1000, k = out(ramp(e.t, 0, MOVE.soul2.act)), die = ramp(e.t, .3, .7), len = (e.d + 14) * k, tail = -20 + (len + 20) * die * .75;
+            if (die >= 1 || len - tail < 16) return;
+            const at = (u) => [e.x + c * u, y + s * u], [ax, ay] = at(tail), [bx, by] = at(len);
+            if (E.field(e.cam, min(ax, bx) - 30, min(ay, by) - 30, max(ax, bx) + 30, max(ay, by) + 30, T)) { for (let i = 0; i <= 44; i++) { const q = i / 44, [px, py] = at(tail + (len - tail) * q), r = (2 + 10 * sin(PI * min(1, q * .8 + .05))) * (1 - die * .7); E.blob(px, py, r * 1.4, r, .6, 1 + 1.5 * die); E.blob(px, py, r, r * .5, .95 - .4 * die, .6); } E.paint(g, SOUL); }
+            blade(g, ax, ay, bx, by, 9 * (1 - die), PALE, TEAL, '#ffffff');
+            if (e.t < .35) SWORDS.pix.star(g, bx, by, 14 * (1 - ramp(e.t, .1, .35)) + 3, '#ffffff', .2, '#18a890');
+          },
+        },
+        soul1: {
+          dim: (e) => .3 * (1 - ramp(e.t, MOVE.soul1.click + .25, MOVE.soul1.click + .7)),
+          flash: (e) => { const d = e.t - MOVE.soul1.click; return d >= 0 ? .1 * (1 - ramp(d, 0, .08)) : 0; },
+          over(g, e, now) {
+            const M = MOVE.soul1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, T = now / 1000;
+            // the one thin line of where he went
+            const run = e.d * out(ramp(e.t, 0, M.act)), line = 1 - ramp(e.t, M.click + .1, M.click + .45);
+            if (line > 0 && run > 10) { g.globalAlpha = line; stroke(g, [[e.x, y], [e.x + c * run, y + s * run]], 2, PALE); g.globalAlpha = 1; }
+            const d = e.t - M.click; if (d < 0) return;
+            for (const o of e.on) {
+              if (o.n.alive !== false) { o.x = o.n.x; o.y = o.n.y; }
+              const x = o.x, oy = o.y - 18, k = out(ramp(d, 0, .07)), die = ramp(d, .34, .7); if (die >= 1) continue;
+              // a small cold glow at the root of the notch
+              if (E.field(e.cam, x - 40, oy - 36, x + 40, oy + 36, T)) { E.blob(x, oy + 3, 16 * (1 - die) * k + 2, 14 * (1 - die) * k + 2, 1.05 - .6 * die, 1.4 + 2 * die); E.paint(g, SOUL); }
+              // the arrow notch: two strokes meeting low, opening upward
+              const w = 9 * (1 - die);
+              for (const side of [-1, 1]) blade(g, x - side * 4, oy + 5, x + side * (6 + 30 * k), oy - (6 + 28 * k), w, PALE, TEAL, '#ffffff');
+              for (let i = 0; i < 8; i++) { const j = d / (.4 + .35 * rnd(i + 21)); if (j >= 1) continue; const z = j < .5 ? 4 : 2, X = x + (rnd(i + 22) - .5) * 44, Y = oy - 6 - 30 * j - 14 * rnd(i + 23); poly(g, [[X, Y], [X + z, Y], [X + z, Y + z], [X, Y + z]], i % 3 ? '#5ee8c0' : '#ffffff', null); }
+            }
+          },
+        },
+      },
+    });
+  }
 })();
