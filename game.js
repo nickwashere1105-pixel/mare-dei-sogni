@@ -1384,12 +1384,14 @@
   // equip by item id (finds or adds an inventory copy) — used by tests
   function equip(id) { let e = inv.items.find((x) => x.id === id); if (!e && id !== 'unarmed') e = inv.add(id); equipSlot('main', e ? e.uid : null); floater(player.x, player.y - 54, player.wb.w.name, '#e2cf9f'); }
   // a piece from the clothing chest: on, or off if it is on already. An accessory takes a free place, else the second one
-  function wardrobe(id) { const d = DB[id], on = Object.keys(inv.equip).find((s) => inv.equip[s] && (inv.get(inv.equip[s]) || {}).id === id); if (on) equipSlot(on, null); else { const e = inv.items.find((x) => x.id === id) || inv.add(id), slot = d.cat === 'accessory' ? (inv.equip.acc1 ? 'acc2' : 'acc1') : d.part; if (e) equipSlot(slot, e.uid); } openMenu('clothingchest'); }
+  const isCoat = (id) => !!(WEAR.LOOKS[id] && WEAR.LOOKS[id].coat), coatSlot = () => ['acc1', 'acc2'].find((s) => isCoat((inv.get(inv.equip[s]) || {}).id));
+  function wardrobe(id) { const d = DB[id], on = Object.keys(inv.equip).find((s) => inv.equip[s] && (inv.get(inv.equip[s]) || {}).id === id); if (on) equipSlot(on, null); else { const e = inv.items.find((x) => x.id === id) || inv.add(id), slot = d.cat === 'accessory' ? (isCoat(id) && coatSlot() || (inv.equip.acc1 ? 'acc2' : 'acc1')) : d.part; if (e) equipSlot(slot, e.uid); } openMenu('clothingchest'); }
   // a whole set of one character: every piece that carries its name, each in its place
-  function wearSet(name) { let acc = 0; for (const d of Object.values(DB).filter((q) => q.set === name)) { const e = inv.items.find((x) => x.id === d.id) || inv.add(d.id); if (e) equipSlot(d.cat === 'accessory' ? (acc++ ? 'acc2' : 'acc1') : d.part, e.uid); } openMenu('clothingchest'); }
+  function wearSet(name) { let acc = 0; const all = Object.values(DB).filter((q) => q.set === name); if (!all.some((d) => d.part === 'body')) equipSlot('body', null); for (const d of all) { const e = inv.items.find((x) => x.id === d.id) || inv.add(d.id); if (e) equipSlot(d.cat === 'accessory' ? (acc++ ? 'acc2' : 'acc1') : d.part, e.uid); } openMenu('clothingchest'); }
   function equipSlot(slot, uid) {
     const e = inv.get(uid), d = inv.def(e);
     if (uid && !inv.setSlot(slot, uid)) return false; if (!uid) inv.setSlot(slot, null);
+    if (d && slot.startsWith('acc') && isCoat(d.id)) { const other = slot === 'acc1' ? 'acc2' : 'acc1'; if (isCoat((inv.get(inv.equip[other]) || {}).id)) inv.setSlot(other, null); } // one coat on the shoulders
     if (d && d.cat === 'armor') complete('armor');
     if (slot.startsWith('q') && uid) complete('quickset');
     if (d && d.cat === 'weapon' && !styleCompat(d)) toast(`${d.name} doesn't suit ${styleDef.name}: −15% damage, +20% stamina per attack.`);

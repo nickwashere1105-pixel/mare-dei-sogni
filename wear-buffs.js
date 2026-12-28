@@ -21,8 +21,8 @@
   // the piece: whose it is (the letter), and what that character is known for
   const PIECES = {
     // ---------- the whole sets ----------
-    imu_crown: 'S lock poise', imu_cape: 'S hp def', imu_skirt: 'S block', imu_bands: 'S def', imu_tail: 'S roll',
-    rocks_earring: 'S poise', rocks_coat: 'S hp def', rocks_trousers: 'S speed', rocks_belt: 'S block', rocks_cuffs: 'S def',
+    imu_crown: 'S lock poise', imu_cape: 'S hp def def', imu_skirt: 'S block', imu_tail: 'S roll',
+    rocks_earring: 'S poise', rocks_coat: 'S hp def', rocks_trousers: 'S speed block', rocks_cuffs: 'S def',
     roger_coat: 'S hp poise', roger_trousers: 'S speed', roger_shirt: 'S heal', roger_sash: 'S roll',
     garp_coat: 'S hp def', garp_trousers: 'S speed', garp_jacket: 'S poise', garp_shirt: 'S heal',
     // ---------- hats and masks ----------
@@ -47,7 +47,8 @@
     const code = PIECES[d.id]; if (!code) continue;
     const [tier, ...keys] = code.split(' ');
     for (const k of Object.values(SCALE)) delete d[k[0]];
-    d.passive = keys.map((key) => { const [stat, by, say] = SCALE[key]; d[stat] = by[tier]; return say(by[tier]); }).join(' ');
+    // the same bonus named twice (two things sewn into one piece) is added up
+    d.passive = [...new Set(keys)].map((key) => { const [stat, by, say] = SCALE[key], n = keys.filter((k) => k === key).length, v = /Mul$/.test(stat) ? by[tier] ** n : by[tier] * n; d[stat] = v; return say(v); }).join(' ');
   }
   window.WEARBUFFS = { PIECES, SCALE };
 })();

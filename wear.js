@@ -187,6 +187,7 @@
   function dress(look, wear, DB) {
     const o = born(look), w = row(wear), get = (i) => (w[i] && DB && DB[w[i]]) || null, body = get(4), legs = get(5), head = get(3); o.wear = w; o.clothes = 'vest'; o.hat = null;
     const B = LOOKS[w[4]], G = LOOKS[w[5]] || LINEN; if (body && body.sprite) { Object.assign(o, body.sprite); if (B && B.c) o.clothHex = B.c; if (B && B.trim) o.trimHex = B.trim; } else { o.clothes = 'wrap'; o.clothHex = '#3a2a1a'; }
+    const coat = [w[6], w[7]].find((id) => id && LOOKS[id] && LOOKS[id].coat), C = coat && DB && DB[coat]; if (C && C.sprite) { const q = LOOKS[coat]; Object.assign(o, C.sprite); if (q.c) o.clothHex = q.c; if (q.trim) o.trimHex = q.trim; }
     if (legs && legs.sprite) Object.assign(o, legs.sprite); o.pantsHex = G.pants; o.bootsHex = G.boot && G.top < .9 ? G.boot : undefined;
     if (head && head.sprite) { const { acc, ...more } = head.sprite; Object.assign(o, more); o.hat = acc || null; } else if (!LOOKS[w[3]]) o.hat = o.mine; return o; }
 
@@ -201,13 +202,14 @@
   // everything an outfit is made of, with its colours ready and every accessory in its place. Made once for every outfit and kept
   function of(look) {
     if (!look || !look.wear) return null; let O = BY.get(look); if (O) return O; const w = row(look.wear), own = OWNC[look.clothColor] || OWNC[0], mine = OWNHAT[look.mine] || null, key = w.join() + '/' + (look.clothColor | 0) + (mine ? '/' + look.mine : ''); O = FITS.get(key); if (O) { BY.set(look, O); return O; }
-    const see = (i) => { const q = LOOKS[w[i]]; return q && q.slot === slotKind(i) ? q : null; }, body = tones(see(4) || BARE, own), hat = see(3) || mine, head = hat && tones(hat, own);
-    const top = see(4), second = top && (top.trim || top.lace || top.button || top.rope || top.stud || top.pad || top.hi) || null; // second = the other colour of what is on the chest: the edge that still tells one coat from another when a body has torn it or bleached it
-    O = { key, wear: w, own, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], extra: [], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
+    const see = (i) => { const q = LOOKS[w[i]]; return q && q.slot === slotKind(i) ? q : null; }, coat = [see(6), see(7)].find((q) => q && q.coat) || null, under = coat && see(4) ? tones(see(4), own) : null, body = tones(coat || see(4) || BARE, own), hat = see(3) || mine, head = hat && tones(hat, own);
+    const top = coat || see(4), second = top && (top.trim || top.lace || top.button || top.rope || top.stud || top.pad || top.hi) || null; // second = the other colour of what is on the chest: the edge that still tells one coat from another when a body has torn it or bleached it
+    O = { key, wear: w, own, under, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], extra: [], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
     const other = { o: 'w', w: 'o' }, swords = O.arms.some((q) => q && q.carry === 'hip' && q.saya), hips = swords ? ['w', 'o'] : ['o', 'w'];
-    for (const i of [6, 7]) { const q = see(i); if (!q) continue; const L = O[q.at];
+    for (const i of [6, 7]) { const q = see(i); if (!q || q.coat) continue; const L = O[q.at];
       if (!L) { const first = q.side || 'o'; O.extra.push({ q, side: O.extra.some((e) => e.q.at === q.at && e.side === first) ? (first === 'o' ? 'w' : 'o') : first, k: q.at === 'waist' ? .3 : .8 }); } // wear-acc.js
       else if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
+    for (const q of [see(4), coat, see(5)]) if (q && q.with) O.extra.push({ q: LOOKS[q.with], side: 'o', k: .5 }); // what comes sewn to a piece: a belt with its trousers, wristbands with their cape
     if (FITS.size > 200) FITS.clear(); FITS.set(key, O); BY.set(look, O); return O; }
 
   // ================= who may wear what =================
