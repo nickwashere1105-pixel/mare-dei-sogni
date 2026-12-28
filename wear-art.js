@@ -57,7 +57,9 @@ window.WEARART = (() => {
       return tipOf(x, y, a, q.len + 1); },
     spear(x, y, a, q) {
       if (q.twin) ART.spear(x, y, a + Math.PI, { ...q, twin: 0 }); // a blade on each end
-      const ca = C(a), sa = S(a), [hx, hy] = tipOf(x, y, a, q.len), n = q.head; line(x, y, a + Math.PI, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); if (q.collar) line(x, y, a, q.len + .5, q.collar, 2, q.len - 1); if (q.tassel) { const [px, py] = tipOf(x, y, a, q.len - 1); P(px - 1, py, 3, 2, q.tassel); P(px, py + 2, 2, 2, shade(q.tassel, -.25)); }
+      const ca = C(a), sa = S(a), [hx, hy] = tipOf(x, y, a, q.len), n = q.head;
+      if (q.war) { line(x, y, a + Math.PI, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); line(x, y, a, q.len, q.collar, 4, q.len - 2); line(x, y, a, q.len + 7, q.spine, 6, q.len); line(x, y, a, q.len + 7, q.blade, 2, q.len + 1); line(x, y, a, q.len + 5, q.collar, 6, q.len + 4); line(x, y, a, q.len + n, q.spine, 3, q.len + 7); line(x, y, a, q.len + n + 2, q.blade, 1, q.len + 7); return tipOf(x, y, a, q.len + n + 2); }
+      line(x, y, a + Math.PI, q.tail, q.lo, 2); line(x, y, a, q.len, q.wood, 2); if (q.collar) line(x, y, a, q.len + .5, q.collar, 2, q.len - 1); if (q.tassel) { const [px, py] = tipOf(x, y, a, q.len - 1); P(px - 1, py, 3, 2, q.tassel); P(px, py + 2, 2, 2, shade(q.tassel, -.25)); }
       if (q.tip === 'glaive') { curved(hx, hy, a, { len: n }, -.55 * turned, 2, () => q.blade); curved(hx + sa * 1.1 * turned, hy - ca * 1.1 * turned, a, { len: n - 2 }, -.55 * turned, 1, () => q.spine); }
       else if (q.tip === 'fork') { for (const d of [-3, 0, 3]) { const bx = hx - sa * d, by = hy + ca * d; line(bx, by, a, d ? n - 2 : n, d ? q.spine : q.blade); line(bx, by, a, d ? n - 2 : n, '#ffffff', 1, (d ? n - 2 : n) - .5); } line(hx - sa * -3, hy + ca * -3, a + Math.PI / 2, 6, q.spine); }
       else { line(hx, hy, a, n - 2, q.spine, q.wide ? 3 : 2, 1); line(hx, hy, a, n, q.blade); }
