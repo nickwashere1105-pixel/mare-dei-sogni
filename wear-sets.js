@@ -314,6 +314,80 @@
   L.kaido_trousers = { id: 'kaido_trousers', slot: 'legs', pants: DRAB, hem: 1, boot: '#121014', top: .72, sole: '#050406', deco: 'kaido_trousers' };
   L.kaido_bands = { id: 'kaido_bands', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'spikes', c: '#1c1a22', d: '#5a5c6c', tip: '#d8d478', pic: ['b.b.b', 'aaaaa', 'b.b.b'], ink: { a: '#1c1a22', b: '#d8d478' } };
 
+  // ================= Monkey D. Dragon, the Revolutionary =================
+  const DGRN = '#24523a', DGRND = '#153624', DGRNL = '#347050', DLINE = '#0e2417', SUIT = '#20283c', SUITD = '#121828', SUITL = '#33405c', ORANGE = '#e0682c', ORANGED = '#a84418', CUFFW = '#d8dce8';
+  const CLOAK = [DGRN, DGRND, DGRNL, DLINE, DGRN, DGRND];
+  // the high collar, turned up on both sides of the head
+  const highCollar = (k) => { const y = k.ty; if (k.side) { for (let j = -3; j <= 0; j++) { k.put(k.cx - 4, y + j, j === -3 ? DGRNL : DGRN); if (j > -3) k.put(k.cx - 3, y + j, DGRND); } return; }
+    if (k.back) { k.box(k.cx - 5, y - 2, 10, 3, DGRN); for (let x = k.cx - 5; x < k.cx + 5; x++) k.put(x, y - 2, DGRNL); k.box(k.cx - 3, y + 1, 6, 1, DGRND); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(5), y - 4, DGRNL); for (let j = -3; j <= -1; j++) { k.put(x(4), y + j, DGRNL); k.put(x(5), y + j, DGRN); } for (let d = 3; d <= 6; d++) { k.put(x(d), y, DGRN); k.put(x(d), y + 1, d > 4 ? DGRN : DGRND); } k.put(x(3), y - 1, DGRND); } };
+  D.dragon_cloak = {
+    rear(k) { if (!k.back) long(k, CLOAK); },
+    body(k) { if (k.back) { long(k, CLOAK); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: SUIT, d: SUITD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over: highCollar,
+  };
+  // the dark suit jacket, buttoned to the breast, long over the hips
+  D.dragon_jacket = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 2 ? SUITD : SUIT); } }
+    if (k.back) return;
+    if (k.side) { k.put(k.cx + 1, k.ty, SUITL); k.put(k.cx + 1, k.ty + 1, SUITL); for (let r = 3; r < k.torN; r += 2) k.put(k.cx + 1, k.ty + r, SUITL); return; }
+    k.put(k.cx - 3, k.ty, SUITL); k.put(k.cx - 2, k.ty + 1, SUITL); k.put(k.cx + 2, k.ty, SUITL); k.put(k.cx + 1, k.ty + 1, SUITL);
+    for (let r = 2; r < k.torN; r++) { k.put(k.cx, k.ty + r, SUITD); if (r % 2) k.put(k.cx - 1, k.ty + r, '#6a7490'); } } };
+  // the orange scarf, wrapped round the neck and tucked in at the breast
+  D.dragon_scarf = { body(k) { if (k.back && k.B.cut === 'cape') return; const y = k.ty;
+    if (k.side) { k.box(k.cx - 2, y - 1, 5, 2, ORANGE); k.put(k.cx - 2, y - 1, ORANGED); k.put(k.cx + 1, y + 1, ORANGED); return; }
+    k.box(k.cx - 3, y - 1, 6, 1, ORANGE); if (k.back) return;
+    for (let x = -3; x < 3; x++) k.put(k.cx + x, y, x === -3 || x === 2 ? ORANGED : ORANGE);
+    for (let x = -2; x < 2; x++) k.put(k.cx + x, y + 1, x === -2 || x === 1 ? ORANGED : ORANGE);
+    k.put(k.cx - 1, y + 2, ORANGE); k.put(k.cx, y + 2, ORANGED); } };
+
+  L.dragon_cloak = { id: 'dragon_cloak', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: DGRN, sleeve: 0, under: '#d89c6c', trim: DGRNL, deco: 'dragon_cloak' };
+  L.dragon_jacket = { id: 'dragon_jacket', slot: 'body', cut: 'vest', c: SUIT, sleeve: 99, arm: SUIT, cuff: CUFFW, deco: 'dragon_jacket' };
+  L.dragon_trousers = { id: 'dragon_trousers', slot: 'legs', pants: SUIT, hem: 1, seam: SUITD, boot: '#14121a', top: .88, sole: '#050406' };
+  L.dragon_scarf = { id: 'dragon_scarf', slot: 'acc', at: 'collar', side: 'o', kind: 'dscarf', z: 2, deco: 'dragon_scarf', c: ORANGE, d: ORANGED, pic: ['aaaaa', '.aba.', '..a..'], ink: { a: ORANGE, b: ORANGED } };
+
+  // ================= Dracule Mihawk, Hawk-Eyes =================
+  const M_BLK = '#1e1b24', M_BLKD = '#100e16', M_BLKL = '#363042', M_LINE = '#7a1c2c', M_LINEL = '#a82c3c', M_BROC = '#d89a28', M_BROCD = '#7c4c10', M_PLUME = '#cfe8c4', M_PLUMED = '#94bc8c', M_LILAC = '#d8d0e4', M_LILACD = '#a89cbc', M_HGOLD = '#f4c838', M_HGOLDD = '#b4821e';
+  const M_HCOAT = [M_BLK, M_BLKD, M_BLKL, M_LINE, M_LINEL, M_LINE];
+  const stand = (k) => { const y = k.ty; if (k.side) { k.box(k.cx - 4, y - 2, 2, 3, M_BLK); k.put(k.cx - 3, y - 2, M_LINEL); return; }
+    if (k.back) { k.box(k.cx - 4, y - 1, 8, 2, M_BLK); return; }
+    for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(4), y - 2, M_BLK); k.put(x(3), y - 1, M_LINEL); k.put(x(4), y - 1, M_BLK); k.put(x(5), y - 1, M_BLKD); k.put(x(3), y, M_LINE); k.put(x(4), y, M_BLK); } };
+  // the gold flowers worked into the sleeves
+  const brocade = (k) => { const e = k.ramp(M_BROC); for (let y = k.ty - 1; y <= k.hipJ + 5; y++) for (let x = k.cx - 11; x <= k.cx + 10; x++) { const c = k.get(x, y); if ((c === e.m || c === e.l || c === e.d) && ((x + y * 2 + 60) % 4 === 0)) k.put(x, y, M_BROCD); } };
+  D.mihawk_coat = {
+    rear(k) { if (!k.back) long(k, M_HCOAT); },
+    body(k) { if (k.back) { long(k, M_HCOAT); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), s = k.lady && (r === 1 || r === 2) ? { m: M_BLK, d: M_BLKD } : k.skin; for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, x >= w - 1 ? s.d : s.m); } },
+    over(k) { brocade(k); stand(k); },
+  };
+  // the cross-shaped knife on its cord
+  D.mihawk_cross = { body(k) { if (k.back) return; const y = k.ty, x = k.side ? k.cx + 1 : k.cx;
+    if (k.side) k.put(x - 1, y, M_HGOLDD); else { k.put(x - 3, y, M_HGOLDD); k.put(x + 2, y, M_HGOLDD); k.put(x - 2, y + 1, M_HGOLDD); k.put(x + 1, y + 1, M_HGOLDD); }
+    for (let j = 1; j < 5; j++) k.put(x - (k.side ? 0 : 1), y + j, j === 4 ? M_HGOLDD : M_HGOLD); k.put(x - (k.side ? 1 : 2), y + 2, M_HGOLD); k.put(x + (k.side ? 1 : 0), y + 2, M_HGOLDD); } };
+  // pale trousers, a brown belt with a gold buckle, buckles on the tall boots
+  D.mihawk_trousers = { waist(k) { if (k.back && k.B.cut === 'cape') return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
+    for (let x = 0; x < w; x++) k.put(i + x, k.hipJ, x % 3 === 1 ? '#8a6040' : '#4c3020');
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 1; k.put(x, k.hipJ, M_HGOLD); k.put(x + 1, k.hipJ, M_HGOLDD); }
+    for (const x of k.side ? [k.cx] : [k.cx - 3, k.cx + 2]) k.put(x, k.floor - 4, M_HGOLD); } };
+  // the wide black hat, its red band, the great pale plume falling to the shoulder
+  const hawk = (put, hx, hy, side, back) => {
+    for (let y = -3; y <= 0; y++) for (let x = y === -3 ? 1 : 0; x <= (y === -3 ? 6 : 7); x++) put(hx + x, hy + y, y === -3 ? M_BLKL : x === 0 ? M_BLKL : x >= 6 ? M_BLKD : M_BLK);
+    for (let x = 0; x <= 7; x++) put(hx + x, hy + 1, x % 4 === 3 ? M_LINEL : M_LINE);
+    for (let x = -4; x <= 11; x++) put(hx + x, hy + 2, x < -2 ? M_BLKL : M_BLK);
+    for (let x = -2; x <= 9; x++) put(hx + x, hy + 3, M_BLKD);
+    put(hx - 5, hy + 1, M_BLKL); put(hx + 12, hy + 1, M_BLK);
+    const at = side || back ? (x) => hx + 7 - x : (x) => hx + x;
+    for (const [x, y, c] of [[7, -3], [8, -4], [9, -4], [10, -3], [8, -3], [9, -3], [9, -2], [10, -2], [11, -2, 1], [8, -2, 1], [9, -1], [10, -1], [11, -1, 1], [10, 0], [11, 0], [9, 0, 1], [10, 1], [11, 1], [12, 0, 1], [9, 4, 1], [10, 3], [11, 3], [12, 3, 1], [10, 4], [11, 4], [10, 5], [11, 5, 1], [9, 6], [10, 6], [11, 6, 1], [9, 7, 1], [10, 7, 1]]) put(at(x), hy + y, c ? M_PLUMED : M_PLUME);
+  };
+  if (window.CHUNK) CHUNK.HATS.mihawkhat = ({ hx, hy, side, back }) => hawk(CHUNK.brush.put, hx, hy, side, back);
+
+  L.mihawk_hat = { id: 'mihawk_hat', slot: 'head', cut: 'mihawkhat', c: M_BLK, flat: 1 };
+  L.mihawk_coat = { id: 'mihawk_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: M_BLK, sleeve: 99, arm: M_BROC, under: '#d89c6c', trim: M_LINEL, deco: 'mihawk_coat' };
+  L.mihawk_trousers = { id: 'mihawk_trousers', slot: 'legs', pants: M_LILAC, hem: 1, seam: M_LILACD, boot: '#17151c', top: .6, sole: '#08070a', deco: 'mihawk_trousers' };
+  L.mihawk_cross = { id: 'mihawk_cross', slot: 'acc', at: 'collar', side: 'o', kind: 'hawkcross', z: 2, deco: 'mihawk_cross', c: M_HGOLD, d: M_HGOLDD, pic: ['.a.', 'aaa', '.a.', '.b.'], ink: { a: M_HGOLD, b: M_HGOLDD } };
+  if (window.WEARART) WEARART.HAT.mihawkhat = (k) => { const s = k.hw / 8; hawk((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -425,5 +499,31 @@
   Object.assign(PX.ICONS, {
     kaido_trousers: ['.bbbbbbb.', '.bbbbbbb.', '.cbcccbc.', 'dabaaabad', 'd.aa.aa.d', '.daa.aad.', '..aa.aa..', '..aa.aa..', '.........'],
     kaido_bands: ['.........', '.b.b.b...', '.aaaaa...', '.b.b.b...', '...b.b.b.', '...aaaaa.', '...b.b.b.', '.........', '.........'],
+  });
+
+  const dragon = [
+    { id: 'dragon_cloak', name: 'Dragon’s Green Cloak', cat: 'accessory', def: 14, weight: 4, poise: 5, desc: 'A long deep green cloak with a high collar. The wind is never far behind it.', sprite: { clothes: 'coat', clothHex: '#24523a', trimHex: '#347050' }, icon: ['coat', { c: '#24523a', d: '#153624', w: '#0e2417', g: '#347050' }] },
+    { id: 'dragon_jacket', name: 'Dragon’s Dark Jacket', cat: 'armor', part: 'body', def: 8, weight: 2, poise: 2, desc: 'A plain dark suit jacket, buttoned up, worn by the most wanted man alive.', sprite: { clothes: 'jacket', clothHex: '#20283c' }, icon: ['dragon_jacket', { a: '#20283c', b: '#33405c', c: '#8a94b0' }] },
+    { id: 'dragon_trousers', name: 'Dragon’s Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.5, poise: 1, desc: 'Dark straight trousers over black shoes.', sprite: { pantsHex: '#20283c' }, icon: ['dragon_trousers', { a: '#20283c', b: '#121828', c: '#14121a' }] },
+    { id: 'dragon_scarf', name: 'Dragon’s Orange Scarf', cat: 'accessory', weight: .2, desc: 'A bright orange scarf, tucked into the jacket.', icon: ['dragon_scarf', { a: '#e0682c', b: '#a84418' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(dragon.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Dragon', ...d })));
+  Object.assign(PX.ICONS, {
+    dragon_jacket: ['..b...b..', '.aab.baa.', 'aaab.baaa', 'aaaabaaaa', 'aa.acaa.a', 'aa.aaaa.a', 'aa.acaa.a', '...aaaa..', '.........'],
+    dragon_trousers: ['.aaaaaaa.', '.abbbbba.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.aa...aa.', '.cc...cc.', '.........'],
+    dragon_scarf: ['.........', 'aaaaaaaaa', 'baaaaaaab', '.baaaaab.', '..baaab..', '...aab...', '....a....', '.........', '.........'],
+  });
+
+  const mihawk = [
+    { id: 'mihawk_hat', name: 'Mihawk’s Plumed Hat', cat: 'armor', part: 'head', def: 5, weight: .7, poise: 1, desc: 'A very wide black hat with one enormous plume.', sprite: { acc: 'mihawkhat' }, icon: ['mihawk_hat', { a: '#24202c', b: '#a82c3c', c: '#cfe8c4' }] },
+    { id: 'mihawk_coat', name: 'Mihawk’s Long Coat', cat: 'accessory', def: 15, weight: 4, poise: 5, desc: 'Black outside, blood red inside, with gold flowers worked into the sleeves. Worn open to the waist.', sprite: { clothes: 'coat', clothHex: '#1e1b24', trimHex: '#a82c3c' }, icon: ['coat', { c: '#1e1b24', d: '#100e16', w: '#d89a28', g: '#a82c3c' }] },
+    { id: 'mihawk_trousers', name: 'Mihawk’s Trousers and Boots', cat: 'armor', part: 'legs', def: 4, weight: 2, poise: 1, desc: 'Pale loose trousers, a belt with a gold buckle, tall buckled black boots.', sprite: { pantsHex: '#d8d0e4' }, icon: ['mihawk_trousers', { a: '#d8d0e4', b: '#f4c838', c: '#24202c' }] },
+    { id: 'mihawk_cross', name: 'Mihawk’s Cross Knife', cat: 'accessory', weight: .2, desc: 'A small blade shaped like a cross, worn on a cord. It once stopped a three-sword rush.', icon: ['mihawk_cross', { a: '#f4c838', b: '#b4821e' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(mihawk.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Mihawk', ...d })));
+  Object.assign(PX.ICONS, {
+    mihawk_hat: ['......cc.', '.....cccc', '..aaaa.cc', '..aaaaa.c', '..bbbbb..', 'aaaaaaaaa', '.aaaaaaa.', '.........', '.........'],
+    mihawk_trousers: ['.bbbbbbb.', '.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.cb...bc.', '.cc...cc.', 'ccc...ccc', '.........'],
+    mihawk_cross: ['b.......b', '.b.....b.', '..b...b..', '....a....', '..aaaaa..', '....a....', '....a....', '....b....', '.........'],
   });
 })();
