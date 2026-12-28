@@ -239,6 +239,8 @@ window.DRAGON = (() => {
   // copies of the last moments, from the same big pixels
   function echoes(ctx, p, now, fast, lv, S, before) { const E = p.dge = p.dge || { i: 0, last: 0, list: Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = HW; c.height = HH; return { c, x: c.getContext('2d'), t: -1e9 }; }) }; if (before) { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; for (const e of E.list) { const q = (now - e.t) / (190 + lv * 30); if (q < 0 || q >= 1) continue; ctx.globalAlpha = (.34 + .07 * lv) * (1 - q); ctx.drawImage(e.c, e.X - CX * 2 * S, e.Y - CY * 2 * S, HW * 2 * S, HH * 2 * S); } ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = sm; return; } if (!fast || now - E.last < 40) return; E.last = now; const e = E.list[E.i = (E.i + 1) % 6]; e.t = now; e.X = Math.round(p.x / 2) * 2; e.Y = Math.round((p.y - (p.z || 0)) / 2) * 2; e.x.globalCompositeOperation = 'source-over'; paper.copy(e.x); e.x.globalCompositeOperation = 'source-atop'; e.x.fillStyle = lv > 1 ? 'rgba(120,196,255,.86)' : 'rgba(40,110,190,.82)'; e.x.fillRect(0, 0, HW, HH); }
 
+  // ================= pictures. The brushes are those of seiryu.js =================
+  const B_ = SEIRYU.brush, { spike, ray, arc, scales } = B_, dot = B_.px, tone_ = (hak) => B_.pal(hak);
   const FIRE = ['#ffffff', '#ffe58a', '#ffa62e', '#e8571c', '#8a1f14'], BLUE = ['#ffffff', '#cfe9ff', '#62b4f2'];
   // x, y = where it lands, a = direction, k = life 0-1, r = size, big = Ferocity 0-1
   function impact(g, look, x, y, a, k, r, cam, hak, big = 0) {
