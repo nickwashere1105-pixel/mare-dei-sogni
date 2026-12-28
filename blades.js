@@ -965,12 +965,12 @@
             if (u > .65) SWORDS.pix.star(g, x - c * 8, y + 2, 5 + 8 * ramp(u, .65, 1), '#ffffff', .2, DK);
           },
         },
-        // the curse climbs up behind him
+        // the curse gathers round him
         nidai2charge: {
           dim: (e) => .45 * ramp(e.t, 0, MOVE.nidai2.wu),
           over(g, e, now) {
             const q = e.q, u = ramp(e.t, 0, MOVE.nidai2.wu), c = cos(q.face), x = q.x - c * 14, y = q.y;
-            if (E.field(e.cam, x - 70, y - 140, x + 70, y + 30, now / 1000)) { for (let i = 0; i < 26; i++) { const k = (rnd(i + 9) + e.t * 1.4) % 1; E.blob(x + (rnd(i) - .5) * 40 * (1 - k * .5), y + 3 - 100 * k * u, (10 - 6 * k) * u + 1, (16 - 9 * k) * u + 1, .62 - .34 * k, 1.6); } E.blob(x, y + 2, 20 * u + 2, 9 * u + 2, .5 + .3 * u, 1.4); E.paint(g, CURSE); }
+            if (E.field(e.cam, x - 70, y - 140, x + 70, y + 30, now / 1000)) { for (let i = 0; i < 26; i++) { const k = (rnd(i + 9) + e.t * 1.4) % 1; E.blob(x + (rnd(i) - .5) * 40 * (1 - k * .5), y + 3 - 44 * k * u, (10 - 6 * k) * u + 1, (16 - 9 * k) * u + 1, .62 - .34 * k, 1.6); } E.blob(x, y + 2, 20 * u + 2, 9 * u + 2, .5 + .3 * u, 1.4); E.paint(g, CURSE); }
             if (u > .75) SWORDS.pix.star(g, q.x + c * 8, q.y - HIP - 9, 5 + 10 * ramp(u, .75, 1), '#ffffff', .1, '#5a1c92');
           },
         },
@@ -993,28 +993,29 @@
             for (let i = 0; i < 38; i++) { const age = e.t - .3 * rnd(i + 5); if (age < 0 || age > .4 + .45 * rnd(i + 6)) continue; bits(g, x + (rnd(i + 7) - .5) * (30 + 50 * age), y - 8 - 40 * rnd(i + 8) - 110 * age, i, '#4a9cff'); }
           },
         },
-        // the looming curse: it stands up behind him as one great hooked flame, arches over his head and comes down ahead
+        // the curse goes straight down the line of the cut, one body of dark fire from his blade to where it lands
         nidai2: {
           dim: (e) => .48 * (1 - ramp(e.t, .7, 1.2)),
           flash: (e) => { const d = e.t - MOVE.nidai2.act; return d >= 0 ? .13 * (1 - ramp(d, 0, .1)) : 0; },
           over(g, e, now) {
             const M = MOVE.nidai2, T = now / 1000, c = cos(e.a), s = sin(e.a), reachOut = out(ramp(e.t, 0, M.act)), die = ramp(e.t, .65, 1.2), d = max(30, e.d - 14);
-            // along the ground `u` ahead of him, `up` above it
-            const at = (u, up) => [e.x + c * u, e.y + s * u - up];
-            const tip = at(d, HIP);
+            // `u` ahead of him, at the height of the blade, `side` across the line
+            const at = (u, side = 0) => [e.x + c * u - s * side, e.y - HIP + s * u + c * side];
+            const tip = at(d);
             if (die < 1) {
-              if (E.field(e.cam, e.x - d - 70, e.y - d - 150, e.x + d + 70, e.y + d + 50, T)) {
-                for (let i = 0; i <= 30; i++) { const k = i / 30, [px, py] = at(-12 - 8 * sin(k * 3), 98 * k); E.blob(px + sin(k * 9 - e.t * 13) * 4, py, 25 * (1 - k * .5) * (1 - die * .7), 15 * (1 - die * .6), .56 - .2 * die, 1.7 + die); }
-                const N = round(36 * reachOut);
-                for (let i = 0; i <= N; i++) { const k = i / 36, [px, py] = at(-14 + (d + 14) * k, 98 + 20 * sin(PI * k) + (HIP - 98) * k * k); E.blob(px, py, (15 - 7 * k) * (1 - die * .7), (14 - 6 * k) * (1 - die * .7), .56 + .3 * k - .2 * die, 1.5 + die); }
-                if (reachOut >= 1) { E.blob(...tip, 24 * (1 - die * .7), 21 * (1 - die * .7), .95 - .3 * die, 1.6 + die); E.blob(...tip, 10 * (1 - die) + 2, 10 * (1 - die) + 2, 1.2, 1); E.blob(...at(d, 2), 34 * (1 - die) + 2, 13 * (1 - die) + 2, .6, 1.3); }
+              if (E.field(e.cam, e.x - d - 70, e.y - d - 90, e.x + d + 70, e.y + d + 60, T)) {
+                const N = round(40 * reachOut);
+                for (let i = 0; i <= N; i++) { const k = i / 40, [px, py] = at(6 + (d - 6) * k, sin(k * 11 - e.t * 14) * 4 * sin(PI * k)); const r = (8 + 9 * k + 3 * sin(PI * k)) * (1 - die * .7); E.blob(px, py, r * 1.15, r, .56 + .3 * k - .2 * die, 1.6 + die);
+                  // flames licking off it, as they did off the arch
+                  if (i % 3 === 1) { const h = (12 + 14 * rnd(i + floor(T * 12))) * (1 - die * .5); E.blob(px - c * 5, py - h * .55, r * .45, h * .6, .54 - .3 * die, 1.5); } }
+                if (reachOut >= 1) { E.blob(...tip, 24 * (1 - die * .7), 21 * (1 - die * .7), .95 - .3 * die, 1.6 + die); E.blob(...tip, 10 * (1 - die) + 2, 10 * (1 - die) + 2, 1.2, 1); }
                 E.paint(g, CURSE);
               }
-              const w = 7 * (1 - ramp(e.t, .35, .7)); if (w >= 1 && reachOut > .5) blade(g, ...at(8, HIP + 2), ...at(14 + (d + 16 - 14) * reachOut, HIP - 2), w, PALE, '#2c0a4a', '#ffffff');
+              const w = 7 * (1 - ramp(e.t, .35, .7)); if (w >= 1 && reachOut > .5) blade(g, ...at(8), ...at(14 + (d + 2) * reachOut), w, PALE, '#2c0a4a', '#ffffff');
             }
             const hit = e.t - M.act;
             if (hit >= 0 && hit < .12) SWORDS.pix.star(g, ...tip, 34 * (1 - hit * 6), '#ffffff', .2, '#8c3cd0');
-            for (let i = 0; i < 56; i++) { const age = e.t - M.act * rnd(i + 11); if (age < 0 || age > .45 + .45 * rnd(i + 12)) continue; const [px, py] = at((d + 14) * rnd(i + 13) - 12, 20 + 90 * rnd(i + 14)); bits(g, px + (rnd(i + 15) - .5) * 30, py - 50 * age, i, '#c89cff'); }
+            for (let i = 0; i < 56; i++) { const age = e.t - M.act * rnd(i + 11); if (age < 0 || age > .45 + .45 * rnd(i + 12)) continue; const [px, py] = at((d + 14) * rnd(i + 13), (rnd(i + 14) - .5) * 40); bits(g, px, py - 50 * age, i, '#c89cff'); }
           },
         },
       },
