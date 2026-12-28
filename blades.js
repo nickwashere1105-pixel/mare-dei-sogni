@@ -98,12 +98,12 @@
   // ---------- what everybody hears, and what is put on the screen ----------
   ACE.ace1.see = (W, q, S) => {
     const M = ACE.ace1, a = S.a, x = q.x + cos(a) * 30, y = q.y + sin(a) * 20, d = split(W, x, y, a, M.range), far = d / M.speed;
-    if (S.near) { W.tone(46, 1, 'sawtooth', .22, -24); W.noise(.7, .3, 380); W.noise(.3, .3, 3600); W.tone(1000, .35, 'sawtooth', .09, -860); W.shake(15); W.later(.5, () => W.noise(.9, .07, 5200)); }
+    if (S.near) { W.tone(46, 1, 'sawtooth', .22, -24); W.noise(.7, .3, 380); W.noise(.3, .3, 3600); W.tone(1000, .35, 'sawtooth', .09, -860); W.shake(8); W.later(.5, () => W.noise(.9, .07, 5200)); }
     return { ...S, k: 'ace1', x, y, d, far, dur: far + 1.15 };
   };
   ACE.ace2.see = (W, q, S) => {
     const [x, y] = mark(W, q.x, q.y, S.a);
-    if (S.near) { W.tone(26, .25, 'sine', .2, -8); W.later(ACE.ace2.press, () => { W.tone(34, 1.4, 'sawtooth', .26, -14); W.noise(1.2, .32, 220); W.noise(.3, .3, 3800); W.tone(90, .9, 'square', .16, -55); W.shake(18); }); W.later(.5, () => { W.noise(.8, .2, 700); W.shake(9); }); }
+    if (S.near) { W.tone(26, .25, 'sine', .2, -8); W.later(ACE.ace2.press, () => { W.tone(34, 1.4, 'sawtooth', .26, -14); W.noise(1.2, .32, 220); W.noise(.3, .3, 3800); W.tone(90, .9, 'square', .16, -55); W.shake(10); }); W.later(.5, () => { W.noise(.8, .2, 700); W.shake(5); }); }
     return { ...S, k: 'ace2', x, y, dur: 1.55 };
   };
 
@@ -117,81 +117,81 @@
     draw: {
       // the Haki climbs the drawn blade: one jagged flame of it, from the hand to past the point
       ace1charge: {
-        dim: (e) => .55 * ramp(e.t, 0, ACE.ace1.wu * .8),
+        dim: (e) => .25 * ramp(e.t, 0, ACE.ace1.wu * .8),
         over(g, e, now) {
           const q = e.q, u = ramp(e.t, 0, ACE.ace1.wu), c = cos(q.face), s = sin(q.face), h = [q.x - c * 4, q.y - HIP - s * 3], f = floor(now / 90), grow = out(ramp(u, .1, .9));
           if (grow < .15) return;
           const tip = [h[0] - c * 52 * grow, h[1] - s * 30 * grow - 38 * grow], mx = (h[0] + tip[0]) / 2, my = (h[1] + tip[1]) / 2, w = 15 * grow, nx = -(tip[1] - h[1]), ny = tip[0] - h[0], L = hypot(nx, ny) || 1;
-          body(g, [], Array.from({ length: 1 + floor(3 * u) }, (_, i) => { const k = .2 + .8 * rnd(i + 3), from = [h[0] + (tip[0] - h[0]) * k, h[1] + (tip[1] - h[1]) * k], a = rnd(i * 7 + f * 3) * TAU, r = (14 + 34 * rnd(i + f)) * grow; return fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], 5 + 3 * u, i * 13 + f); }).flat());
+          body(g, [], Array.from({ length: 1 + floor(2 * u) }, (_, i) => { const k = .2 + .8 * rnd(i + 3), from = [h[0] + (tip[0] - h[0]) * k, h[1] + (tip[1] - h[1]) * k], a = rnd(i * 7 + f * 3) * TAU, r = (14 + 34 * rnd(i + f)) * grow; return fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], 5 + 3 * u, i * 13 + f); }).flat());
           layered(g, [...edge(h, [mx + nx / L * w, my + ny / L * w], tip, 8, 5 * grow, f), ...edge(tip, [mx - nx / L * w, my - ny / L * w], h, 8, 5 * grow, f + 40).slice(1, -1)], mx, my);
-          for (let i = 0; i < 16; i++) { const k = (rnd(i + 60) + e.t * 1.4) % 1, m = rnd(i + 61); ember(g, h[0] + (tip[0] - h[0]) * m + (rnd(i + 62) - .5) * 22, h[1] + (tip[1] - h[1]) * m - 30 * k, 6 * grow, k); }
+          for (let i = 0; i < 9; i++) { const k = (rnd(i + 60) + e.t * 1.4) % 1, m = rnd(i + 61); ember(g, h[0] + (tip[0] - h[0]) * m + (rnd(i + 62) - .5) * 22, h[1] + (tip[1] - h[1]) * m - 30 * k, 6 * grow, k); }
           blade(g, h[0], h[1], h[0] + (tip[0] - h[0]) * .8, h[1] + (tip[1] - h[1]) * .8, 3 + 2 * u, H.white, null, null);
         },
       },
       // the verdict: one slender crescent, alive with its own lightning; where it dies, that lightning hangs in the air
       ace1: {
-        dim(e) { return .66 * (1 - ramp(e.t, e.far + .55, e.far + 1.05)); },
-        flash(e) { return .22 * (1 - ramp(e.t, 0, .07)); },
+        dim(e) { return .3 * (1 - ramp(e.t, e.far + .55, e.far + 1.05)); },
+        flash(e) { return .08 * (1 - ramp(e.t, 0, .07)); },
         over(g, e, now) {
           const M = ACE.ace1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .22), tilt = (c < 0 ? -1 : 1) * .55, f = floor(now / 70);
-          tint(g, e, '#3a0008', .6 * (1 - ramp(e.t, .14, .46)));
-          const R = (70 + 66 * out(ramp(e.t, 0, .14))) * (1 + die * .12), ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, hy + px * st + py * ct]; };
+          tint(g, e, '#3a0008', .22 * (1 - ramp(e.t, .14, .46)));
+          const R = (56 + 50 * out(ramp(e.t, 0, .14))) * (1 + die * .12), ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, hy + px * st + py * ct]; };
           const arc = (b, back) => turn(cos(b) * R * .5 - back * cos(b / 1.45 * PI / 2), sin(b) * R), span = Array.from({ length: 29 }, (_, i) => (i / 28 * 2 - 1) * 1.45);
           if (die < 1) {
             const thin = 1 - die, moon = (wide, in0 = 0) => [...span.map((b) => arc(b, in0)), ...span.slice().reverse().map((b) => arc(b, in0 + wide))];
             // lightning tearing off its back and its two points
             const bolts = [];
-            for (let i = 0; i < 6; i++) { const b = (i / 5 * 2 - 1) * 1.1, from = arc(b, 14 * thin), far = (34 + 70 * rnd(i * 5 + f * 3)) * thin, to = turn(cos(b) * R * .5 - far * (1 + .3 * rnd(i + f)), sin(b) * R + sin(b) * far * .7 + (rnd(i + f * 7) - .5) * 34); bolts.push(...fork(from, to, (i % 3 === 1 ? 12 : 8) * thin, i * 31 + f * 11)); }
-            for (const side of [-1, 1]) bolts.push(...fork(arc(side * 1.36, 4), turn(cos(1.45) * R * .5 - 74 * thin, side * R * 1.3), 9 * thin, f * 13 + side));
+            for (let i = 0; i < 4; i++) { const b = (i / 3 * 2 - 1), from = arc(b, 14 * thin), far = (18 + 34 * rnd(i * 5 + f * 3)) * thin, to = turn(cos(b) * R * .5 - far * (1 + .3 * rnd(i + f)), sin(b) * R + sin(b) * far * .7 + (rnd(i + f * 7) - .5) * 34); bolts.push(...fork(from, to, (i % 3 === 1 ? 8 : 5) * thin, i * 31 + f * 11)); }
+            for (const side of [-1, 1]) bolts.push(...fork(arc(side * 1.36, 4), turn(cos(1.45) * R * .5 - 38 * thin, side * R * 1.15), 6 * thin, f * 13 + side));
             const was = g.globalAlpha; g.globalAlpha = was * (1 - die * die);
-            body(g, [{ red: moon(26 * thin), ink: moon(15 * thin, 5 * thin) }], bolts);
+            body(g, [{ red: moon(17 * thin), ink: moon(9 * thin, 4 * thin) }], bolts);
             stroke(g, span.slice(2, 27).map((b) => arc(b, 2)), 3, H.white);
             g.globalAlpha = was;
           }
           // embers shed all along the way the cut has flown: they drift back, rise and go out
-          for (let i = 0; i < 56; i++) {
+          for (let i = 0; i < 28; i++) {
             const along = e.d * rnd(i + 700), age = e.t - along / M.speed; if (age < 0) continue;
             const k = age / (.35 + .5 * rnd(i + 701)), off = (rnd(i + 702) - .5) * 2, slide = 1 - (1 - min(1, k)) ** 2;
-            ember(g, e.x + c * (along - 26 * slide) - s * off * (30 + 100 * (1 - abs(off) * .4)) * (.6 + .5 * slide), y + s * (along - 26 * slide) + c * off * (30 + 100 * (1 - abs(off) * .4)) * (.6 + .5 * slide) - 26 * slide, i % 7 ? 4 : 8, k);
+            ember(g, e.x + c * (along - 26 * slide) - s * off * (30 + 100 * (1 - abs(off) * .4)) * (.6 + .5 * slide), y + s * (along - 26 * slide) + c * off * (30 + 100 * (1 - abs(off) * .4)) * (.6 + .5 * slide) - 26 * slide, 4, k);
           }
           // what stays: a single great fork of black lightning in the shape of the cut, still, eaten away from both ends
           const q = e.t - e.far - .08; if (q < 0) return;
           const gnaw = floor(ramp(q, .38, .82) * 7), path = Array.from({ length: 15 }, (_, i) => arc((i / 14 * 2 - 1) * 1.4, i % 2 ? 22 : -4)), hang = [];
-          for (let i = gnaw; i < 14 - gnaw; i++) hang.push({ P: [path[i], path[i + 1]], w: 16 * sin(PI * (i + .5) / 14) + 3 });
-          for (let i = 2 + gnaw; i < 13 - gnaw; i += 4) { const b = (i / 14 * 2 - 1) * 1.4, r = 22 + 40 * rnd(i + 970), side = i % 4 === 1 ? 1 : -1; hang.push(...fork(path[i], turn(cos(b) * R * .5 + side * r, sin(b) * R + (rnd(i + 971) - .5) * 50), 7, i * 23)); }
+          for (let i = gnaw; i < 14 - gnaw; i++) hang.push({ P: [path[i], path[i + 1]], w: 7 * sin(PI * (i + .5) / 14) + 2 });
+          for (let i = 2 + gnaw; i < 13 - gnaw; i += 4) { const b = (i / 14 * 2 - 1) * 1.4, r = 14 + 22 * rnd(i + 970), side = i % 4 === 1 ? 1 : -1; hang.push(...fork(path[i], turn(cos(b) * R * .5 + side * r, sin(b) * R + (rnd(i + 971) - .5) * 50), 4, i * 23)); }
           if (hang.length) body(g, [], hang);
         },
       },
       // silence: the light drains and a single spear of Haki stands up from the raised blade
       ace2charge: {
-        dim: (e) => .82 * ramp(e.t, 0, ACE.ace2.wu * .45),
+        dim: (e) => .5 * ramp(e.t, 0, ACE.ace2.wu * .45),
         over(g, e, now) {
-          const q = e.q, u = ramp(e.t, 0, ACE.ace2.wu), x = q.x + cos(q.face) * 2, y = q.y - HIP - 14, h = 150 * out(ramp(u, .3, .95)); if (h < 8) return;
-          const w = 9 + 11 * ramp(u, .5, 1), tip = [x, y - h];
-          body(g, [], Array.from({ length: floor(4 * ramp(u, .55, 1)) }, (_, i) => { const k = .15 + .75 * rnd(i + 41), side = i % 2 ? 1 : -1, from = [x, y - h * k], f = floor(now / 110), r = 24 + 40 * rnd(i * 3 + f); return fork(from, [x + side * r, from[1] - 30 * rnd(i + f) + 8], 6, i * 17 + f); }).flat());
+          const q = e.q, u = ramp(e.t, 0, ACE.ace2.wu), x = q.x + cos(q.face) * 2, y = q.y - HIP - 14, h = 105 * out(ramp(u, .3, .95)); if (h < 8) return;
+          const w = 6 + 8 * ramp(u, .5, 1), tip = [x, y - h];
+          body(g, [], Array.from({ length: floor(3 * ramp(u, .55, 1)) }, (_, i) => { const k = .15 + .75 * rnd(i + 41), side = i % 2 ? 1 : -1, from = [x, y - h * k], f = floor(now / 110), r = 24 + 40 * rnd(i * 3 + f); return fork(from, [x + side * r, from[1] - 30 * rnd(i + f) + 8], 6, i * 17 + f); }).flat());
           // embers that rose with it and then stopped dead: nothing moves in the silence
-          for (let i = 0; i < 26; i++) { if (u < .15 + .55 * rnd(i + 80)) continue; ember(g, x + (rnd(i + 81) - .5) * 190, y + 34 - rnd(i + 82) * 150, i % 4 ? 5 : 8, i % 3 ? .4 : .1); }
+          for (let i = 0; i < 14; i++) { if (u < .15 + .55 * rnd(i + 80)) continue; ember(g, x + (rnd(i + 81) - .5) * 190, y + 34 - rnd(i + 82) * 150, 4, i % 3 ? .4 : .1); }
           layered(g, [...edge([x, y + 8], [x + w * 2, y - h * .3], tip, 8, 5, 11), ...edge(tip, [x - w * 2, y - h * .3], [x, y + 8], 8, 5, 31).slice(1, -1)], x, y - h * .35);
           blade(g, x, y + 4, x, y - h * .82, 4, H.white, null, null);
         },
       },
       // nothing touches them: the floor cracks, the Haki bursts up out of the spot itself and runs out in one ring
       ace2: {
-        dim(e) { return .84 * (1 - ramp(e.t, 1.05, 1.5)); },
-        flash(e) { const d = e.t - ACE.ace2.press; return d >= 0 ? .2 * (1 - ramp(d, 0, .09)) : 0; },
+        dim(e) { return .48 * (1 - ramp(e.t, 1.05, 1.5)); },
+        flash(e) { const d = e.t - ACE.ace2.press; return d >= 0 ? .07 * (1 - ramp(d, 0, .09)) : 0; },
         // the floor under it: one disc with a torn edge, that opens into one ring and runs outwards
         ground(g, e) {
           const M = ACE.ace2, d = e.t - M.press; if (d < 0) return;
-          const R = M.radius * 1.25 * out(ramp(d, 0, .14)) + 240 * out(ramp(d, .16, .85)), thick = 34 * (1 - ramp(d, .3, .85)), open = ramp(d, .24, .42);
+          const R = M.radius * out(ramp(d, 0, .14)) + 240 * out(ramp(d, .16, .85)), thick = 34 * (1 - ramp(d, .3, .85)), open = ramp(d, .24, .42);
           if (thick < 2) return;
           if (open <= 0) poly(g, Array.from({ length: 40 }, (_, i) => { const a = i * TAU / 40, k = i % 2 ? 1 : 1.2; return [e.x + cos(a) * R * k, e.y + sin(a) * R * .5 * k]; }), H.ink, H.red);
         },
         over(g, e, now) {
           const M = ACE.ace2, x = e.x, y = e.y, d = e.t - M.press, f = floor(now / 70);
-          tint(g, e, '#2a0006', .42 * ramp(d, 0, .05) * (1 - ramp(d, .15, .5)));
+          tint(g, e, '#2a0006', .16 * ramp(d, 0, .05) * (1 - ramp(d, .15, .5)));
           // embers: drawn in before it breaks, thrown out after, then left rising
-          if (d < 0) for (let i = 0; i < 24; i++) { const k = ramp(e.t, 0, M.press), a = i * TAU / 24 + rnd(i) * .2, R = (150 + 60 * rnd(i + 90)) * (1 - k * k) + 14; ember(g, x + cos(a) * R, y + sin(a) * R * .5, 7, .3); }
-          else for (let i = 0; i < 80; i++) { const k = d / (.5 + .7 * rnd(i + 91)), a = i * TAU / 80 + rnd(i + 92) * .3, far = (70 + 200 * rnd(i + 93)) * out(ramp(d, 0, .35)), up = (30 + 120 * rnd(i + 94)) * out(min(1, k)); ember(g, x + cos(a) * far, y + sin(a) * far * .5 - up, i % 7 ? 4 : 8, k); }
+          if (d < 0) for (let i = 0; i < 14; i++) { const k = ramp(e.t, 0, M.press), a = i * TAU / 14 + rnd(i) * .2, R = (150 + 60 * rnd(i + 90)) * (1 - k * k) + 14; ember(g, x + cos(a) * R, y + sin(a) * R * .5, 5, .3); }
+          else for (let i = 0; i < 34; i++) { const k = d / (.5 + .7 * rnd(i + 91)), a = i * TAU / 34 + rnd(i + 92) * .3, far = (70 + 200 * rnd(i + 93)) * out(ramp(d, 0, .35)), up = (30 + 120 * rnd(i + 94)) * out(min(1, k)); ember(g, x + cos(a) * far, y + sin(a) * far * .5 - up, 4, k); }
           if (d < 0) {
             // the weight gathering on the spot: a small black heart with lightning crawling out of it over the floor
             const k = ramp(e.t, 0, M.press), r = 10 + 22 * k;
@@ -201,19 +201,19 @@
           }
           const grow = out(ramp(d, 0, .13)), sink = ramp(d, .24, .68), live = 1 - ramp(d, .34, .64);
           if (d > .85) return;
-          const R = M.radius * grow * (1 + .15 * sink) * (1 - ramp(d, .4, .8) * .7), h = M.radius * 1.05 * grow * (1 - sink);
+          const R = M.radius * .82 * grow * (1 + .15 * sink) * (1 - ramp(d, .4, .8) * .7), h = M.radius * .66 * grow * (1 - sink);
           // its crown is torn into tongues that leap
-          const dome = (k, kh) => Array.from({ length: 41 }, (_, i) => { const a = i * TAU / 40, v = sin(a), m = v < -.05 ? (i % 2 ? .86 : 1.1 + .42 * rnd(i * 3 + f * 17) * (1 - sink)) : 1; return [x + cos(a) * R * k * m, y + v * (v > 0 ? R * .3 : h * m) * kh]; }), core = 1 - ramp(d, .05, .36);
+          const dome = (k, kh) => Array.from({ length: 41 }, (_, i) => { const a = i * TAU / 40, v = sin(a), m = v < -.05 ? (i % 2 ? .86 : 1.08 + .24 * rnd(i * 3 + f * 17) * (1 - sink)) : 1; return [x + cos(a) * R * k * m, y + v * (v > 0 ? R * .3 : h * m) * kh]; }), core = 1 - ramp(d, .05, .36);
           // lightning all round it, the tallest straight up
           const bolts = [];
-          for (let i = 0; i < 9; i++) {
-            const up = i < 5, a = up ? -PI * (.1 + .8 * i / 4) : PI * [.02, .3, .7, .98][i - 5], far = ((up ? 150 : 180) + 100 * rnd(i * 5 + f)) * out(ramp(d, 0, .14)) * (1 - sink * .35);
-            bolts.push(...fork([x + cos(a) * R * .5, y + sin(a) * (up ? h * .5 : R * .15)], [x + cos(a) * far, y + sin(a) * far * (up ? .95 : .42)], (i % 2 ? 11 : 17) * max(0, live), i * 29 + f * 7));
+          for (let i = 0; i < 6; i++) {
+            const up = i < 3, a = up ? -PI * (.18 + .32 * i) : PI * [.03, .5, .97][i - 3], far = ((up ? 100 : 130) + 45 * rnd(i * 5 + f)) * out(ramp(d, 0, .14)) * (1 - sink * .35);
+            bolts.push(...fork([x + cos(a) * R * .5, y + sin(a) * (up ? h * .5 : R * .15)], [x + cos(a) * far, y + sin(a) * far * (up ? .95 : .42)], (i % 2 ? 7 : 9) * max(0, live), i * 29 + f * 7));
           }
           const parts = R > 12 && sink < 1 ? [{ red: dome(1, 1), ink: dome(.72, .76), white: core > .05 ? dome(.36 * core, .46 * core) : null }] : [];
           body(g, parts, bolts);
           // the ring as it runs: one clean band
-          const ringR = M.radius * 1.25 + 240 * out(ramp(d, .16, .85)), w = 8 * (1 - ramp(d, .4, .82));
+          const ringR = M.radius + 190 * out(ramp(d, .16, .85)), w = 4 * (1 - ramp(d, .4, .82));
           const run = e.t >= 0 ? ramp(d, .24, .42) : 0;
           if (run > 0 && w > 1) for (const [col, t] of [[H.red, w * 2.6], [H.ink, w * 1.1]]) for (const half of [0, PI]) stroke(g, SWORDS.pix.arc(x, y, ringR, ringR * .5, 0, half, half + PI), t, col);
         },
