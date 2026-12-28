@@ -224,7 +224,7 @@
         body(g, (k) => {
           const list = ribbon(k);
           // the blow at the end of the run breaks out of the head of the ribbon
-          if (q > 0 && q < .3) { const r = out(ramp(q, 0, .12)), thin = 1 - ramp(q, .1, .3); list.push(ball(hx, hy, 16 * r * thin * k, 3100, .85, 16)); for (let i = 0; i < 6; i++) { const an = e.a + (i - 2.5) * .62; list.push(plume(hx, hy, cos(an), sin(an), (26 + 30 * rnd(3110 + i)) * r, 6 * thin * k, t, i)); } }
+          if (q > 0 && q < .3) { const r = out(ramp(q, 0, .12)), thin = 1 - ramp(q, .1, .3); list.push(ball(hx, hy, 16 * r * thin * k, 3100, .85, 16)); for (let i = 0; i < 6; i++) { const an = e.a + (i - 2.5) * .62; list.push(plume(hx, hy, cos(an), sin(an), (26 + 30 * rnd(3110 + i)) * r * thin, 9 * (.4 + .6 * thin) * k, t, i)); } }
           return list;
         }, F);
       },
