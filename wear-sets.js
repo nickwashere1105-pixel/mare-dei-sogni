@@ -117,6 +117,46 @@
   L.rocks_earring = { id: 'rocks_earring', slot: 'head', cut: 'rocksring', c: GOLD };
   if (window.WEARART) WEARART.HAT.rocksring = (k) => { const s = k.hw / 8; hoop((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
+  // ================= Gol D. Roger =================
+  const CRIM = '#a81e34', CRIMD = '#70121f', CRIML = '#cc3a48', INSIDE = '#423a50', INSIDED = '#2a2436', BRAID = '#f4c838', BRAIDD = '#b4821e', PINK = '#dc7890', PINKD = '#9c5064', PINKL = '#f098ac', GEM = '#8cc83c';
+
+  // ---------- the captain's coat: red, dark inside, gold along every edge, fringed gold on the shoulders, a chain of gold across the chest ----------
+  const long = (k) => { const top = k.ty, bottom = k.floor - 2, n = bottom - top;
+    for (let y = 0; y <= n; y++) { const g = R(y * 2 / n);
+      const x0 = k.side ? k.cx - 4 - g - k.blow(y, n) : k.cx - 6 - g, x1 = k.side ? k.cx - 1 - (k.blow(y, n) >> 1) : k.cx + 5 + g;
+      for (let x = x0; x <= x1; x++) { if (!k.side && !k.back && top + y > k.hipJ && x >= k.cx - 4 && x <= k.cx + 3) continue;
+        const edge = k.side ? (x === x1) : k.back ? false : (top + y > k.hipJ && (x === k.cx - 5 || x === k.cx + 4));
+        k.put(x, top + y, y === n ? BRAID : edge ? (y % 2 ? BRAID : BRAIDD) : (x === x0 || (!k.side && x === x1)) ? CRIMD : k.back && (x === k.cx - 1 || x === k.cx) ? CRIMD : !k.back && !k.side && (x === k.cx - 6 || x === k.cx + 5) && top + y > k.hipJ ? INSIDE : x === x0 + 1 ? CRIML : CRIM); } } };
+  const shoulder = (k, x, y, w) => { for (let i = 0; i < w; i++) { k.put(x + i, y, BRAID); k.put(x + i, y + 1, i % 2 ? BRAIDD : BRAID); if (i % 2 === 0) k.put(x + i, y + 2, BRAIDD); } };
+  const shoulders = (k) => { const y = k.ty - 1; if (k.side) { shoulder(k, k.cx - 3, y, 4); return; } shoulder(k, k.cx - 7, y, 4); shoulder(k, k.cx + 3, y, 4); };
+  D.roger_coat = {
+    rear(k) { if (!k.back) long(k); },
+    body(k) { if (k.back) { long(k); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? INSIDED : INSIDE) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over(k) { if (!k.back) { for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r); if (k.side) k.put(i, k.ty + r, CRIM); else { k.put(i, k.ty + r, r % 2 ? BRAIDD : BRAID); k.put(i + w - 1, k.ty + r, r % 2 ? BRAIDD : BRAID); } }
+        if (!k.side) { for (let x = -3; x < 3; x++) k.put(k.cx + x, k.ty + 2 + (x === -1 || x === 0 ? 1 : 0), x % 2 ? BRAIDD : BRAID); k.put(k.cx, k.ty + 3, GEM); } }
+      shoulders(k); },
+  };
+
+  // ---------- the pink shirt, open down the chest, its sleeves turned up (the sleeves: wear-acc.js) ----------
+  const shirt = (k) => { const coated = k.B.deco === 'roger_coat'; if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 2 ? 2 : r < 4 ? 1 : 0, band = k.lady && (r === 1 || r === 2);
+      for (let x = i + (coated ? 1 : 0); x < i + w - (coated ? 1 : 0); x++) { if (x >= k.cx - open && x < k.cx + open && !band) continue; k.put(x, k.ty + r, x >= i + w - 2 ? PINKD : PINK); } }
+    if (!k.back && !k.side) { k.put(k.cx - 3, k.ty, PINKL); k.put(k.cx + 2, k.ty, PINKL); } };
+  D.roger_shirt = { body: shirt };
+
+  // ---------- the wide gold sash with a string of grey beads slung across it ----------
+  const obi = (k) => { if (k.back && k.B.cut === 'cape') return; const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8];
+    for (let j = 0; j < 3; j++) for (let x = 0; x < w; x++) k.put(i + x, k.hipJ - 2 + j, j === 1 ? (x % 4 === 3 ? BRAIDD : '#fbe070') : x >= w - 1 ? BRAIDD : BRAID);
+    if (!k.back) for (let x = 0; x < w; x += 2) k.put(i + x, k.hipJ - 2 + R(x * 2 / w), '#cfc8c0');
+    const kx = k.side ? k.cx - 3 : k.cx - 4; for (let j = 1; j < 4; j++) k.put(kx - (j > 2 ? 1 : 0), k.hipJ + j, j === 3 ? BRAIDD : BRAID); };
+  D.roger_sash = { body: obi };
+
+  L.roger_coat = { id: 'roger_coat', slot: 'body', cut: 'cape', c: CRIM, sleeve: 0, under: '#d89c6c', trim: BRAID, deco: 'roger_coat' };
+  L.roger_trousers = { id: 'roger_trousers', slot: 'legs', pants: '#eaa428', hem: 1, seam: '#b87418', boot: '#502c1e', top: .8, sole: '#24120c' };
+  L.roger_shirt = { id: 'roger_shirt', slot: 'acc', at: 'shirt', side: 'o', both: 1, kind: 'shirtsleeves', deco: 'roger_shirt', c: PINK, d: PINKD, pic: ['aa.aa', 'aa.aa', 'bbbbb'], ink: { a: PINK, b: PINKD } };
+  L.roger_sash = { id: 'roger_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'obi', deco: 'roger_sash', c: BRAID, d: BRAIDD, pic: ['aaaaa', 'bbbbb', 'a....'], ink: { a: BRAID, b: BRAIDD } };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'body', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -154,5 +194,18 @@
     rocks_trousers: ['.aaaaaaa.', 'bbacacabb', 'bbaacaabb', 'b.aa.aa.b', '..aa.aa..', '..dd.dd..', '..aa.aa..', '..aa.aa..', '.........'],
     rocks_belt: ['.........', '.........', 'ccccccccc', 'abababaaa', 'aaabbbaaa', 'abababaaa', 'ccccccccc', '.........', '.........'],
     rocks_cuffs: ['.........', 'bbbbb....', 'aaaaa....', 'aaaaa....', 'bbbbbbbb.', '...aaaaa.', '...aaaaa.', '...bbbbb.', '.........'],
+  });
+
+  const roger = [
+    { id: 'roger_coat', name: 'Roger’s Captain’s Coat', cat: 'armor', part: 'body', def: 16, weight: 5.5, poise: 6, desc: 'The long red coat of the King of the Pirates, braided in gold, with a gold chain across the chest.', sprite: { clothes: 'coat', clothHex: '#a81e34', trimHex: '#f4c838' }, icon: ['coat', { c: '#a81e34', d: '#70121f', w: '#423a50', g: '#f4c838' }] },
+    { id: 'roger_trousers', name: 'Roger’s Gold Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.1, poise: 0, desc: 'Gold-orange trousers tucked into brown boots.', sprite: { pantsHex: '#eaa428' }, icon: ['roger_trousers', { a: '#eaa428', b: '#b87418', c: '#502c1e' }] },
+    { id: 'roger_shirt', name: 'Roger’s Open Shirt', cat: 'accessory', passive: 'Worn for the look.', weight: .3, desc: 'A pink shirt, open down the chest, the sleeves turned up.', icon: ['roger_shirt', { a: '#dc7890', b: '#9c5064' }] },
+    { id: 'roger_sash', name: 'Roger’s Gold Sash', cat: 'accessory', passive: 'Worn for the look.', weight: .3, desc: 'A wide gold sash with a string of beads slung across it.', icon: ['roger_sash', { a: '#f4c838', b: '#b4821e', c: '#cfc8c0' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(roger.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Roger', ...d })));
+  Object.assign(PX.ICONS, {
+    roger_trousers: ['.aaaaaaa.', '.abaaaba.', '.aaa.aaa.', '.aa...aa.', '.aa...aa.', '.ab...ba.', '.cc...cc.', 'ccc...ccc', '.........'],
+    roger_shirt: ['.aa...aa.', 'aaaa.aaaa', 'aaaa.aaaa', 'bbaa.aabb', '.baa.aab.', '..aaaaa..', '..aaaaa..', '..bbbbb..', '.........'],
+    roger_sash: ['.........', '.........', 'aaaaaaaaa', 'aacaaaaaa', 'bbbbcbbbb', 'aaaaaacaa', '.a.......', '.b.......', '.........'],
   });
 })();
