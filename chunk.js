@@ -262,6 +262,12 @@ window.CHUNK = (() => {
           way(-2, 0, (d) => (R(d) % 2 ? w.wrap || w.guard : w.hilt)); for (const e of [-1.5, -.5, .5, 1.5]) p(1, w.guard, e); p(-2.5, w.guard); break; }
         p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
       // Pretzel: a huge double-edged blade on a round biscuit for a guard, dark line all round
+      // a claymore: a long straight double-edged blade, the arms of the guard slanting up the blade with a knob at each end, a long grip
+      case 'great': if (w.claymore) { const INK = '#14141c', z = n + 2, wide = (d) => (d > z - 3 ? (z - d) * .4 : 1.3);
+          for (let d = 1.5; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : o * up > .6 ? w.hi : Math.abs(o) < .3 ? w.spine : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
+          way(-4, 0, (d) => (R(d * 2) % 2 ? w.wrap : w.hilt)); p(-4.5, w.guard); p(-5, w.guard);
+          for (const s of [-1, 1]) { for (let o = 0; o <= 3.5; o += .5) { p(.5 + o * .6, w.guard, s * o); p(o * .6 - .2, INK, s * o); } p(3, w.guard, s * 4); p(3.5, w.guard, s * 4); p(3, INK, s * 4.8); }
+          break; }
       case 'great': if (w.biscuit) { const INK = '#14141c', z = n + 3;
           const wide = (d) => (d > z - 4 ? (z - d) * .45 : 1.8);
           for (let d = 3; d <= z; d += .5) { const h = wide(d); for (let o = -h - 1; o <= h + 1; o += .5) p(d, Math.abs(o) > h ? INK : o * up > .8 ? w.hi : Math.abs(o) < .4 ? w.spine : w.blade, o); } p(z + .5, INK); p(z, '#ffffff');
