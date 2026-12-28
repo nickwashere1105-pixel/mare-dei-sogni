@@ -101,7 +101,7 @@
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
     hassaikai: { art: 'great', end: 'kanabo', carry: 'back', len: 24, wide: 5, blade: '#423a52', hi: '#5c5474', lo: '#282234', stud: '#c4c0d8', guard: '#b08a3a', hilt: '#5a2a26', wrap: '#2a1418' },
     takeru: { art: 'great', end: 'kanabo', carry: 'back', len: 25, wide: 5, blade: '#3c5062', hi: '#5a7488', lo: '#24303e', stud: '#e4f2f4', guard: '#c04858', hilt: '#e8e0d8', wrap: '#a83848' },
-    ragnir: { art: 'great', end: 'hammer', carry: 'back', len: 22, wide: 5, blade: '#7d8796', hi: '#b4c0d0', lo: '#485062', stud: '#d8b45a', guard: '#d8b45a', hilt: '#5a3a26', wrap: '#2c1a10', eye: '#7fe0ff' },
+    ragnir: { art: 'great', end: 'hammer', carry: 'back', len: 22, wide: 5, blade: '#4e4a60', hi: '#8d88a4', lo: '#2c2938', stud: '#e0b44c', guard: '#e0b44c', hilt: '#6a3f28', wrap: '#2a1610', eye: '#c46bff' },
     enma: sword('#9a78dc', '#3e2a78', '#1c1426', '#8a56c8', '#e8c86a', '#46296e', { edge: '#ecd8ff', band: '#c080ff' }),
     cutlass: { art: 'cutlass', carry: 'hip', len: 12, bend: .35, blade: '#b0a294', spine: '#8a7a6a', spots: '#8a4a2a', guard: '#a07c30', hilt: '#6a3a1e', saya: '#5a3a22' },
     officercutlass: { art: 'cutlass', carry: 'hip', len: 13, bend: .35, blade: '#e6ecf4', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#24365a', saya: '#1f2c48', band: '#f0c850' },

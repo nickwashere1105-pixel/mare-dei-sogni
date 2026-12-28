@@ -44,7 +44,7 @@ window.ITEMS = (() => {
     // clubs, staffs and the rest: their moves are in arms.js
     W('hassaikai', 'Hassaikai', 'greatsword', 'greatsword', 'Club', 188, 'Slow', 26, 14, { str: 'A', dex: 'D', tec: 'C' }, 'mythical', 'Kaido\'s iron club, studded from the middle to the head. Heavier than a man, and he swings it with one hand.', { skill: { name: 'Thunder Bagua' }, skill2: 'Ragnaraku' }),
     W('takeru', 'Takeru', 'greatsword', 'greatsword', 'Club', 174, 'Slow', 24, 12, { str: 'B', dex: 'C', tec: 'C' }, 'mythical', 'The iron club Yamato swings in Wano. Long, studded and as cold to the touch as snow.', { skill: { name: 'Raimei Hakke' }, skill2: 'Shinsoku Hakujaku' }),
-    W('ragnir', 'Ragnir', 'greatsword', 'greatsword', 'Hammer', 196, 'Slow', 28, 16, { str: 'S', dex: 'D', tec: 'C' }, 'mythical', 'The hammer of Elbaph that Loki carries. A face is carved in its head, and lightning and frost wake when it lands.', { skill: { name: 'Frostfall' }, skill2: 'Ragna Izuchi' }),
+    W('ragnir', 'Ragnir', 'greatsword', 'greatsword', 'Hammer', 196, 'Slow', 28, 16, { str: 'S', dex: 'D', tec: 'C' }, 'mythical', 'The hammer of Elbaph that Loki carries. A face is carved in its head, and purple lightning wakes when it lands.', { skill: { name: 'Frostfall' }, skill2: 'Ragna Izuchi' }),
     W('unarmed', 'Unarmed', 'unarmed', 'unarmed', 'Fist', 50, 'Very fast', 9, 0, { str: 'D', dex: 'D', tec: 'D' }, 'common', 'Your own fists and feet. The style decides the rest.', { hidden: true }),
   ];
   // ---------- armor ----------
