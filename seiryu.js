@@ -83,6 +83,17 @@ window.SEIRYU = (() => {
   // scales: rows of little arches, only for a moment, only where something was hit. They look the way the blow goes
   function scales(g, x, y, r, k, T, ys = 1, inner = 0) { const s = 7, o = 1 - k, R = r * (.55 + .45 * out(k * 2)); g.globalAlpha = o * .85; for (let j = -Math.ceil(r / 5); j <= r / 5; j++) for (let i = -Math.ceil(r / s); i <= r / s; i++) { const X = i * s + (j & 1 ? s / 2 : 0), Y = j * 5, d = Math.hypot(X, Y); if (d > R || d < R * inner || rnd(i * 7 + j * 13) < k * 1.1) continue; const cx = Math.round(x + X), cy = Math.round(y + Y * ys), c = d > R * .72 ? T[3] : T[2]; g.fillStyle = c; g.fillRect(cx - 3, cy - 2, 1, 2); g.fillRect(cx - 2, cy, 1, 1); g.fillRect(cx - 1, cy + 1, 2, 1); g.fillRect(cx + 1, cy, 1, 1); g.fillRect(cx + 2, cy - 2, 1, 2); if (d < R * .5) px(g, cx, cy - 1, 1, 1, T[1]); } g.globalAlpha = 1; }
   // the impact of each blow. x, y = where it lands, a = direction, k = life 0-1, r = size, big = momentum (0-1)
+  // the left click of the normal form: three claw cuts that sweep in front of the hand, joined at the top into one rake. Drawn cell by cell on the big pixels, with one dark edge round the whole
+  function claws(g, x, y, a, side, hit, gone, z, hak) {
+    const head = Math.min(1, .45 + .55 * hit), tail = Math.max(0, gone) * .96, c = Math.cos(a), s = Math.sin(a), k = .62 * z, R = Math.ceil(24 * z), cx = Math.round(x / 2), cy = Math.round(y / 2), W = R * 2 + 1, M = new Uint8Array(W * W);
+    const cols = hak ? ['#2a1550', '#6a34c0', '#c49bff'] : ['#2f8cf0', '#8fdcff', '#ffffff'], edge = hak ? '#12081f' : '#122a6e';
+    // the drawing lies in front of the hand: (lx, ly) along the aim and across it
+    const at = (i, j) => { const lx = (i * c + j * s) / k, ly = (j * c - i * s) / k * side; return [lx + 52, ly + 39.5]; };
+    const cut = (px, py, ox, r, w) => { const dx = px - ox, dy = py - 39, u = (Math.atan2(dy, dx) + 1.25) / 2.5; if (u < tail || u > head) return false; const d = Math.hypot(dx, dy * 1.1), th = w * Math.sin(Math.PI * Math.pow(u, .8)) * Math.min(1, (head - u) * 5 + .4) * Math.min(1, (u - tail) * 5 + .4); return d < r && d > r - th; };
+    const join = (px, py) => { if (tail > .06 || head < .12) return false; const t = Math.max(0, Math.min(1, ((px - 44) * 6 - (py - 26) * 2) / 40)); return Math.hypot(px - 44 - 6 * t, py - 26 + 2 * t) < 1.5; };
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const [px, py] = at(i, j); if (cut(px, py, 38, 27, 6) || cut(px, py, 37, 21.5, 5) || cut(px, py, 36, 16.5, 4) || join(px, py)) M[(j + R) * W + i + R] = 1; }
+    for (let j = -R + 1; j < R; j++) for (let i = -R + 1; i < R; i++) { const n = (j + R) * W + i + R; if (M[n]) { const [px, py] = at(i, j), v = (Math.hypot(px - 37, (py - 39) * 1.1) % 5.2) / 5.2; g.fillStyle = cols[v > .72 ? 2 : v > .45 ? 1 : 0]; } else if (M[n - 1] || M[n + 1] || M[n - W] || M[n + W]) g.fillStyle = edge; else continue; g.fillRect((cx + i) * 2, (cy + j) * 2, 2, 2); }
+  }
   function impact(g, look, x, y, a, k, r, cam, hak, big = 0) {
     const T = pal(hak), o = 1 - k, e = out(k); r *= 1 + big * .22;
     if (look === 'knuckle') { // a flat star and three short lines of wind that go on behind the enemy
@@ -144,5 +155,5 @@ window.SEIRYU = (() => {
     if (m.parts === 'szcrush') { once('pull', () => g.snd('pull')); if (p.t < m.wu * .8) { aim(70); return; } if (T >= .03) once('hit', () => { const t = find(R.reach * S, R.half), [a, b] = c(); if (t) { g.hit(t, m, 'crush', lv, p.face); m.n = 1; } else { m.rec *= R.whiff; g.snd('miss'); g.fx('thunder', p.x + a * 26 * S, p.y + b * 22 * S - 21, p.face); } g.things(p.x + a * 24, p.y + b * 20, 24, 2); }); return; }
     if (m.parts === 'szwave') { once('dread', () => g.snd('dread')); if (T >= .02) once('hit', () => { g.snd('wave'); g.wave(p.x, p.y, (R.radius + g.far(lv)) * S, m, lv); }); }
   }
-  return { ST, POSE, SET, MOVES, pick, stance, frame, impact, front, gather, trail, presence, tick, play, init: (s) => { SX = s; }, AZ, brush: { px, ray, spike, arc, scales, pal } };
+  return { ST, POSE, SET, MOVES, pick, stance, frame, claws, impact, front, gather, trail, presence, tick, play, init: (s) => { SX = s; }, AZ, brush: { px, ray, spike, arc, scales, pal } };
 })();
