@@ -2883,6 +2883,116 @@
   // ================= Eclipse, the sword of Rocks D. Xebec =================
   ITEMS.add([sword('eclipse', 'Eclipse', 'cutlass', 166, 5.8, { str: 'S', dex: 'C', tec: 'B' }, 'legendary', 'The great saber of Rocks D. Xebec, who wanted to be king of the world. It was last seen at God Valley.', 'Rift Slash', 'Pandemonium')]);
 
+  {
+    const E = ENERGY, DOOM = E.palette(['#14040a', '#4a0414', '#9a0c26', '#e8142e', '#ff8a5a', '#fff4ee']), INK = '#14040a', HOT = '#fff4ee', BK = '#0c0206', RED = '#e8142e';
+    const MOVE = {
+      // a great black cut thrown from the saber, that goes on across the field
+      ecli1: { name: 'Rift Slash', tone: [110, 420], m: 3.1, wu: .55, act: .14, rec: .72, stam: 38, stag: 115, knock: 260, cd: 10, far: 250, wide: 58, run: .34, ahead: 160 },
+      // one two-handed blow into the ground: it splits every way at once, and a moment later everything under it comes up
+      ecli2: { name: 'Pandemonium', tone: [55, 300], m: 2, wu: 1, act: .2, rec: .95, stam: 58, stag: 90, knock: 30, cd: 22, area: 182, then: 2.4, erupt: .4, ahead: 40 },
+    };
+    const RY = .56, RIFTS = [[0, 196], [2.3, 150], [3.7, 162], [5.45, 176]];
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    const oval = (g, X, Y, rx, ry, col) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 18 }, (_, i) => [round((X + cos(i * TAU / 18) * rx) / 2) * 2, round((Y + sin(i * TAU / 18) * ry) / 2) * 2]), col, null); };
+    function corona(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k); if (r < .8) continue; E.blob(X, Y, r * 1.3, r * 1.3, .55 * thin, 1.3 * thin); E.blob(X, Y, r * .85, r * .85, .75 * thin, .9 * thin); } }
+    const core = (g, f, w, n) => { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * .66; oval(g, X, Y, r, r, BK); } };
+    const bolt = (g, a, b, seed, amp, thick = 1) => { const P = Array.from({ length: 9 }, (_, i) => { const k = i / 8, j = i && i < 8 ? amp : 0; return [a[0] + (b[0] - a[0]) * k + (rnd(i + seed) - .5) * j, a[1] + (b[1] - a[1]) * k + (rnd(i * 3 + seed) - .5) * j]; }); stroke(g, P, 6 * thick, BK); stroke(g, P, 2, RED); };
+    const embers = (g, X, Y, d, n, seed, rx, ry, up) => { for (let i = 0; i < n; i++) { const life = .3 + .5 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 30 + 150 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (ry * rnd(i + seed + 3) + v * d * .5) - up * d * (1 + rnd(i + seed + 5)) + 120 * d * d, i % 3 ? RED : HOT, rnd(i + seed + 4) < .25 ? 4 : 2); } };
+    MOVE.ecli1.tick = (p, mv, dt, W) => {
+      const M = MOVE.ecli1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), struck = new Set();
+      for (let i = 1; i <= 8; i++) SWORDS.after(M.run * (i - 1) / 8 + .02, (W2) => { if (p.state === 'dead') return; const at = d * i / 8 + 20; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -12 && u < at + (e.r || 8) && off < M.wide * min(1, .4 + u / 90) + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.1); W2.shake(8); } });
+    };
+    MOVE.ecli1.see = (W, q, S) => {
+      const M = MOVE.ecli1;
+      if (S.near) { W.noise(.6, .4, 1100); W.tone(90, .7, 'sawtooth', .16, 260); W.tone(48, .7, 'sine', .3, -12); W.shake(8); }
+      return { ...S, k: 'ecli1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.05 };
+    };
+    MOVE.ecli2.tick = (p, mv, dt, W) => {
+      const M = MOVE.ecli2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y;
+      const hit = (W2, m, last) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - x, (e.y - y) / RY) < M.area + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { W2.damage(e, { ...mv, m, type: 'skill', stag: last ? 150 : mv.stag, knock: last ? 260 : mv.knock }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(last ? .18 : .1); W2.shake(last ? 14 : 9); } };
+      hit(W, M.m, false); SWORDS.after(M.erupt, (W2) => hit(W2, M.then, true));
+    };
+    MOVE.ecli2.see = (W, q, S) => {
+      const M = MOVE.ecli2;
+      if (S.near) { W.noise(.5, .42, 500); W.tone(60, .6, 'sine', .34, -26); W.shake(12); W.later(M.erupt, () => { W.noise(.9, .5, 900); W.tone(40, 1, 'sine', .36, -14); W.tone(120, .7, 'sawtooth', .14, 320); W.shake(16); }); }
+      return { ...S, k: 'ecli2', x: q.x, y: q.y, dur: 1.6 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { eclipse: ['ecli1', 'ecli2'] },
+      casts: {
+        ecli1: [[0, {}], [.55, { r: [-8, -5], ang: -170, l: [6, -2], lean: -5, crouch: 6, wide: 13 }], [1, { r: [-10, -7], ang: -160, l: [8, -2], lean: -8, crouch: 8, wide: 14 }], [1.22, { r: [16, -2], ang: 10, l: [-8, 1], lean: 13, crouch: 8, wide: 17 }], [2.4, { r: [13, 4], ang: 55, l: [-7, 2], lean: 10, crouch: 8, wide: 15 }], [3, {}]],
+        // both hands on the hilt, high overhead, and brought down into the ground
+        ecli2: [[0, {}], [.55, { r: [1, -12], ang: -100, l: [8, -8], lean: -4, crouch: 4, wide: 13 }], [1, { r: [-4, -13], ang: -130, l: [5, -10], lean: -9, hop: 12, wide: 12 }], [1.18, { r: [12, 4], ang: 75, l: [8, 5], lean: 15, crouch: 13, wide: 19 }], [2.6, { r: [12, 5], ang: 80, l: [8, 6], lean: 13, crouch: 12, wide: 18 }], [3, {}]],
+      },
+      draw: {
+        ecli1charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.ecli1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ecli1.wu), c = cos(q.face), x = q.x - c * 12, y = q.y - HIP - 10;
+            if (E.field(e.cam, x - 70, y - 70, x + 70, y + 60, now / 1000)) { E.blob(x, y, 8 + 22 * u, 8 + 22 * u, .5 + .3 * u, 1.3); E.paint(g, DOOM); }
+            oval(g, x, y, 4 + 9 * u, 4 + 9 * u, BK);
+            if (u > .4) for (let i = 0; i < 3; i++) { const a = i * 2.1 + floor(e.t * 18) * 1.7; bolt(g, [x, y], [x + cos(a) * 36 * u, y + sin(a) * 30 * u], i * 9 + floor(e.t * 18), 14, .7); }
+          },
+        },
+        ecli2charge: {
+          dim: (e) => .7 * ramp(e.t, 0, MOVE.ecli2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ecli2.wu), x = q.x, y = q.y - HIP - 34;
+            if (E.field(e.cam, x - 100, y - 90, x + 100, q.y + 40, now / 1000)) { corona(curve([x, y + 14], [x - cos(q.face) * 14, y - 20], [x - cos(q.face) * 30, y - 46 * u]), (k) => (3 + 13 * (1 - k)) * u, 30); E.blob(x, q.y + 8, 20 + 60 * u, 8 + 18 * u, .5 + .25 * u, 1.2); E.paint(g, DOOM); }
+            core(g, curve([x, y + 14], [x - cos(q.face) * 14, y - 20], [x - cos(q.face) * 30, y - 46 * u]), (k) => (2 + 9 * (1 - k)) * u, 24);
+            for (let i = 0; i < 5; i++) { const t = floor(e.t * 16), a = i * 1.3 + t * 2.1; if (u > .3) bolt(g, [x, y], [x + cos(a) * 54 * u, y + sin(a) * 46 * u], i * 7 + t, 18, .7); }
+            embers(g, x, q.y + 8, e.t % .5, 30, 800, 60, 22, 90);
+          },
+        },
+        // the black crescent going out across the field
+        ecli1: {
+          dim: (e) => .6 * ramp(e.t, 0, .05) * (1 - ramp(e.t, .7, 1.05)),
+          over(g, e, now) {
+            const M = MOVE.ecli1, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, go = out(ramp(e.t, 0, M.run)), die = ramp(e.t, .46, .98); if (die >= 1) return;
+            const x0 = e.x, y0 = e.y - HIP + 6, u = 30 + (e.d - 10) * go, grow = .45 + .55 * go, thin = 1 - die;
+            const at = (f, v) => [x0 + c * f + s * side * v, y0 + s * f - c * side * v];
+            const C = curve(at(u - 44 * grow, 76 * grow), at(u + 60 * grow, 0), at(u - 44 * grow, -72 * grow)), W0 = (k) => (2 + 21 * sin(PI * k)) * grow * thin;
+            const tail = curve(at(14, 0), at(u * .5, 7), at(u + 4, 0)), T0 = (k) => (1 + 11 * k) * thin * (k < die ? 0 : 1);
+            if (e.t < .08) { g.globalAlpha = .82; E.burst(g, ...at(40, 0), INK, RED, e.cam[0], e.cam[1], 211); g.globalAlpha = 1; }
+            const [hx, hy] = at(u, 0);
+            if (E.field(e.cam, min(x0, hx) - 130, min(y0, hy) - 130, max(x0, hx) + 130, max(y0, hy) + 130, now / 1000)) { corona(tail, T0, 60); corona(C, (k) => W0(k) * 1.1, 80, 1 - die * .5); E.paint(g, DOOM); }
+            core(g, C, W0, 80);
+            if (die < .6) stroke(g, Array.from({ length: 34 }, (_, i) => { const k = .06 + .88 * i / 33, [X, Y] = C(k), r = W0(k) * .62; return [X + c * r, Y + s * r]; }), max(2, round(3 * thin)), HOT);
+            const t = floor(e.t * 20); if (die < .5) for (let i = 0; i < 2; i++) bolt(g, at(20, (i - .5) * 14), at(u - 6, (rnd(t + i) - .5) * 60), t * 3 + i * 11, 30);
+            embers(g, hx, hy, e.t - .12, 90, 820, 50, 70, 30);
+          },
+        },
+        // the ground splits every way, then everything under it comes up
+        ecli2: {
+          dim: (e) => .7 * ramp(e.t, 0, .04) * (1 - ramp(e.t, 1.15, 1.6)),
+          over(g, e, now) {
+            const M = MOVE.ecli2, T = now / 1000, X = e.x, Y = e.y + 8, base = cos(e.a) < -.01 ? PI : 0, open = out(ramp(e.t, 0, .16)), d = e.t - M.erupt, die = ramp(e.t, 1, 1.55); if (die >= 1) return;
+            const thin = 1 - die, arms = RIFTS.map(([a, L]) => (k) => [X + cos(a + base) * L * k * open, Y + sin(a + base) * L * RY * k * open]), W0 = (k) => (3 + 17 * (1 - k)) * thin * (1 + .35 * out(ramp(d, 0, .1)));
+            if (e.t < .08) { g.globalAlpha = .85; E.burst(g, X, Y, INK, RED, e.cam[0], e.cam[1], 213); g.globalAlpha = 1; }
+            if (d >= 0 && d < .09) { g.globalAlpha = .85; E.burst(g, X, Y - 20, INK, '#ff8a5a', e.cam[0], e.cam[1], 215); g.globalAlpha = 1; }
+            // where the pillars stand: along the rifts and between them
+            const spikes = d < 0 ? [] : Array.from({ length: 15 }, (_, i) => { const a = i * 2.39996 + base, r = M.area * Math.sqrt((i + .8) / 15) * .95; return [X + cos(a) * r, Y + sin(a) * r * RY, (44 + 58 * rnd(i + 830)) * out(ramp(d, .02 * (i % 4), .12 + .02 * (i % 4))) * (1 - ramp(d, .4 + .03 * (i % 3), .85))]; }).sort((a, b) => a[1] - b[1]);
+            if (E.field(e.cam, X - M.area - 80, Y - M.area * RY - 140, X + M.area + 80, Y + M.area * RY + 60, T)) {
+              for (const f of arms) corona(f, W0, 56, 1 - die * .5);
+              E.blob(X, Y, (56 + 26 * out(ramp(d, 0, .15))) * thin + 2, (26 + 10 * out(ramp(d, 0, .15))) * thin + 2, .95, 1.2 * thin);
+              for (const [a, b, h] of spikes) if (h > 4) for (let k = 0; k <= 9; k++) { const v = k / 9, r = 2 + 12 * (1 - v); E.blob(a + sin(v * 5 + e.t * 14) * 3 * v, b - h * v, r, r * 1.3, .9 - .3 * v, 1.1); }
+              E.paint(g, DOOM);
+            }
+            for (const f of arms) core(g, f, (k) => W0(k) * .8, 56);
+            oval(g, X, Y, 30 * thin, 13 * thin, BK);
+            for (const [a, b, h] of spikes) if (h > 14) poly(g, [[a - 5, b], [a + sin(e.t * 14) * 2, b - h * .8], [a + 5, b]], BK, null);
+            const t = floor(e.t * 18); if (die < .6) RIFTS.forEach(([a, L], i) => { if (open > .3) bolt(g, [X, Y], [X + cos(a + base) * L * open, Y + sin(a + base) * L * RY * open], i * 13 + t, 34, thin); });
+            if (d >= 0 && d < .25) SWORDS.pix.star(g, X, Y - 8, 34 * (1 - d * 4), HOT, .3, INK);
+            embers(g, X, Y, e.t - .05, 70, 840, 150, 70, 60); embers(g, X, Y, d, 130, 860, M.area * .9, M.area * RY * .9, 130);
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
