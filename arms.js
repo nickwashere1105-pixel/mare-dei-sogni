@@ -1251,11 +1251,29 @@
         return { k: 'goldbolt', ...S, t: 0, dur: .7 };
       },
     },
+    // Sky Judgment: the staff goes up, and a pillar of lightning comes down ahead
+    goldsky: {
+      name: 'Sky Judgment', m: 4.6, wu: .7, act: .2, rec: .55, stam: 46, stag: 140, knock: 220, cd: 16, far: 160, radius: 92, half: 34, tone: [120, 500],
+      tick(p, mv, dt, W) {
+        const M = NONO.goldsky; if (p.t < mv.wu + .06 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.far, y = p.y + sin(p.face) * M.far; let n = 0;
+        // the pillar and the splash of it on the ground
+        for (const e of W.targets()) if (close(e, x, y, M.radius)) { W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        W.freeze(n ? .12 : .05); W.shake(12);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.08, .3, 5600); W.later(.05, () => { W.noise(.6, .5, 3800); W.noise(1.1, .34, 420); W.tone(1800, .3, 'square', .1, -1500); W.tone(52, 1.0, 'sawtooth', .26, -20); }); });
+        const M = NONO.goldsky; return { k: 'goldsky', ...S, x: q.x + cos(S.a) * M.far, y: q.y + sin(S.a) * M.far, t: 0, dur: 1.05 };
+      },
+    },
   };
   CASTS.goldbolt = [[0, {}], [.75, JAB(-5, -18, -8, -4)], [1, JAB(-7, -22, -9, -5)], [1.3, JAB(16, 0, 8, 11)], [2.5, JAB(15, 0, 7, 10)], [3, {}]];
   CASTS.goldbolt.bare = true;
+  // up over his head, held there while the sky gathers, then brought down on the word
+  CASTS.goldsky = [[0, {}], [.3, JAB(2, -80, 4, -2)], [1, JAB(1, -90, 7, -5)], [1.25, JAB(10, 18, 8, 10)], [2.5, JAB(9, 16, 7, 9)], [3, {}]];
+  CASTS.goldsky.bare = true;
   // the end of the staff in the hand
-  const goldTip = (q, a) => { if (!casting(q, 'goldbolt')) return [q.x + cos(a) * 40, q.y - HIP + sin(a) * 40]; const C = club(q, CASTS.goldbolt); return [C.hx + C.dx * 25, C.hy + C.dy * 25]; };
+  const goldTip = (q, a, id = 'goldbolt') => { if (!casting(q, id)) return [q.x + cos(a) * 40, q.y - HIP + sin(a) * 40]; const C = club(q, CASTS[id]); return [C.hx + C.dx * 25, C.hy + C.dy * 25]; };
   const goldSpark = (g, cam, x, y, r, t) => { if (r > 1.5 && field(cam, x - r * 3, y - r * 3, x + r * 3, y + r * 3, t)) { blob(x, y, r, r, 1.2, .7); paint(g, GOLD); } };
   DRAW.goldboltcharge = {
     over(g, e) {
@@ -1277,5 +1295,36 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO }, casts: CASTS, draw: DRAW });
+  DRAW.goldskycharge = {
+    over(g, e) {
+      const q = e.q, wu = NONO.goldsky.wu, u = ramp(e.t, 0, wu); if (!casting(q, 'goldsky') || u < .25) return;
+      const [x, y] = goldTip(q, q.face, 'goldsky'), L = [], f = floor(e.t * 12);
+      for (let i = 0; i < 3; i++) { const a = rnd(f * 7 + i) * TAU; tree(L, x, y, x + cos(a) * (8 + 18 * u), y + sin(a) * (8 + 18 * u), f * 31 + i, 1.6, 1); }
+      // just before the blow one thread leaps from the staff into the sky to call it down
+      if (u > .72) tree(L, x, y, x + cos(q.face) * 46, y - 230 * out(ramp(u, .72, .92)), f * 53, 3, 2);
+      around(g, q, e.cam, () => { gold(g, L); goldSpark(g, e.cam, x, y, 4 + 7 * u, e.t); });
+    },
+  };
+  // one pillar: thick heat from above the screen into a pool, and its own lightning torn out of it
+  DRAW.goldsky = {
+    dim: (e) => .3 * (1 - ramp(e.t, .45, .9)),
+    over(g, e) {
+      const { x, y } = e, f = floor(e.t * 14), fall = ramp(e.t, 0, .06), grow = out(ramp(e.t, .04, .12)), die = ramp(e.t, .34, .8), life = 1 - ramp(e.t, .6, 1.0); if (life <= 0) return;
+      const top = y - 240, low = top + (y - top) * fall, W = 24 * grow * (1 - die), L = [];
+      around(g, e.q, e.cam, () => {
+        if (W > 2 && field(e.cam, x - 110, top - 10, x + 110, y + 50, e.t)) {
+          for (let h = top; h <= low; h += 4) blob(x + 5 * sin(h * .05 - e.t * 30), h, W * (.85 + .3 * rnd(floor(h / 14) + f * 9)), 9, .95, .9);
+          if (fall >= 1) blob(x, y, 66 * grow * (1 - die * .6), 28 * grow * (1 - die * .6), 1.15 * (1 - die * .5), 1);
+          paint(g, GOLD);
+        }
+        const seed = e.t < .34 ? 41 : 41 + f * 19, w = 7 * life;
+        tree(L, x, top, x, low, seed, w, 4); if (die < .7) { tree(L, x - 16 * grow, top, x - 8, low, seed + 41, w * .6, 3); tree(L, x + 16 * grow, top, x + 8, low, seed + 82, w * .6, 3); }
+        if (fall >= 1) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, r = (50 + 54 * out(ramp(e.t, .06, .3))); tree(L, x, y, x + cos(a) * r, y + sin(a) * r * .45, seed + i * 23, 4 * life, 2); }
+        gold(g, L);
+      });
+      if (!e.calm && e.t < .1) { g.fillStyle = `rgba(255,236,150,${.26 * (1 - e.t / .1)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO }, casts: CASTS, draw: DRAW });
 })();
