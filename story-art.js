@@ -65,7 +65,7 @@ window.STORYART = (() => {
     if (kind === 'gate') { for (const s of [-22, 20]) { R(g, INK, x + s - 2, y - 26, 8, 28); R(g, '#744331', x + s, y - 24, 4, 24); R(g, '#f4cc64', x + s, y - 26, 4, 2); } for (let i = 0; i <= 20; i++) { const u = i / 20, cx = x - 20 + u * 40, cy = y - 18 + sin(u * PI) * 8; R(g, i & 1 ? '#8a96aa' : '#ccd4de', round(cx / 2) * 2, round(cy / 2) * 2, 2, 2); } R(g, INK, x - 8, y - 14, 18, 14); R(g, '#efdfb8', x - 6, y - 12, 14, 10); R(g, '#2f4a8a', x - 4, y - 10, 10, 2); R(g, '#dc4c4c', x - 2, y - 6, 6, 4); }
     if (kind === 'spring') { g.globalAlpha = .5; R(g, '#bfeaff', x - 12, y - 2, 24, 2); R(g, '#bfeaff', x - 8, y - 4, 16, 2); g.globalAlpha = 1; for (let i = 0; i < 5; i++) { const u = (now / 2600 + i / 5) % 1; bubble(g, x + sin(u * 5 + i * 2) * 8, y - 4 - u * 70, 2 + (i % 3) * 2 + u * 3, 1 - u * .8); } }
     if (kind === 'carrier') { const f = round(sin(now / 700) * 3); R(g, 'rgba(0,0,0,.22)', x - 14, y - 2, 28, 4); bubble(g, x, y - 46 + f, 18, .95); R(g, INK, x - 1, y - 28 + f, 2, 14); R(g, INK, x - 14, y - 16 + f, 28, 8); R(g, '#c08a56', x - 12, y - 14 + f, 24, 4); R(g, '#744331', x - 12, y - 22 + f, 4, 8); }
-    if (kind === 'stop') { R(g, INK, x + 14, y - 30, 6, 30); R(g, '#985c3e', x + 16, y - 28, 2, 26); R(g, INK, x + 8, y - 44, 18, 14); R(g, '#efdfb8', x + 10, y - 42, 14, 10); bubble(g, x + 17, y - 37, 4, 1); const f = round(sin(now / 700 + x) * 3); R(g, 'rgba(0,0,0,.22)', x - 16, y - 2, 24, 4); bubble(g, x - 4, y - 32 + f, 14, .95); R(g, INK, x - 5, y - 18 + f, 2, 8); R(g, INK, x - 14, y - 12 + f, 20, 6); R(g, '#c08a56', x - 12, y - 10 + f, 16, 2); }
+    if (kind === 'stop') { R(g, INK, x + 14, y - 30, 6, 30); R(g, '#985c3e', x + 16, y - 28, 2, 26); R(g, INK, x + 8, y - 44, 18, 14); R(g, '#efdfb8', x + 10, y - 42, 14, 10); bubble(g, x + 17, y - 37, 4, 1); const f = round(sin(now / 700 + x) * 2) * 2; R(g, 'rgba(0,0,0,.22)', x - 18, y - 2, 28, 4); bubbleCraft(g, 11, x - 4, y - 6 + f, now); }
     if (kind === 'demo') demo(g, x, y, now);
     if (kind === 'plank') { R(g, INK, x - 10, y - 10, 20, 10); R(g, '#c8a878', x - 8, y - 8, 16, 2); R(g, '#a8845c', x - 8, y - 6, 16, 2); R(g, '#c8a878', x - 8, y - 4, 16, 2); }
   }
@@ -212,7 +212,7 @@ window.STORYART = (() => {
   function hull(ctx, k, doc, figure, rayleigh, now, coating) { // k = 0 at the first word, 1 at the last. coating: he has started work
     try { SHIPSIDE.preview(hg, 520, 344, doc, now); } catch (e) {}
     const g = bg, sx = round(-20 - k * 170), t = now / 1000;
-    cove(ctx, -k * 220, -190, 1120, 272, t);
+    cove(ctx, -k * 220, -190, 1120, 238, t);
     g.clearRect(0, 0, 320, 180); g.drawImage(hc, sx, -188, 520, 344);
     R(g, '#4fb8cc', 0, 150, 320, 8); for (let i = 0; i < 20; i++) R(g, '#e8f8ff', (i * 37 + now / 120) % 330 - 5, 150 + (i % 3) * 2, 6, 1);
     R(g, INK, 0, 157, 320, 2); R(g, '#b2724c', 0, 159, 320, 6); R(g, '#744331', 0, 165, 320, 15); for (let x = -((k * 170) % 26); x < 320; x += 26) R(g, '#4a2a26', round(x), 159, 1, 21);
@@ -223,15 +223,23 @@ window.STORYART = (() => {
   }
 
   const big = (ctx, figure, sprite, x, y, o) => { ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); const H = figure(sprite, 0, 0, o); ctx.restore(); return H; };
-  // the brush, the resin, and the bubble that begins at one end of her: never all of her
+  // his brush, the fist closed round its handle, the head to the left of (hx, hy)
+  function brush(ctx, hx, hy) {
+    R(ctx, INK, hx - 16, hy - 4, 26, 8); R(ctx, '#985c3e', hx - 14, hy - 2, 22, 4); R(ctx, '#c08a56', hx - 14, hy - 2, 22, 2);
+    R(ctx, INK, hx - 24, hy - 10, 10, 20); R(ctx, '#9aa4b8', hx - 22, hy - 8, 6, 16);
+    R(ctx, INK, hx - 36, hy - 12, 14, 24); R(ctx, '#f4cc64', hx - 34, hy - 10, 10, 20); for (let j = -8; j < 10; j += 4) R(ctx, '#c89838', hx - 34, hy + j, 8, 2); R(ctx, '#a8ffe0', hx - 36, hy - 10, 4, 20);
+    // the fist, closed round the handle
+    R(ctx, INK, hx - 6, hy - 6, 12, 12); R(ctx, '#e8b890', hx - 4, hy - 4, 8, 8); R(ctx, '#c88a68', hx - 4, hy + 2, 8, 2);
+  }
+  // the brush and the resin
   function working(ctx, k, figure, rayleigh, now) {
-    const x = 196 + round(sin(now / 1100) * 14) * 2, stroke = (now / 800) % 2, lift = abs(stroke - 1);
-    ctx.save(); ctx.strokeStyle = '#dff8ff'; const grow = ease(k), cx = 130, cy = 214, r = 46 + grow * 86; ctx.globalAlpha = .18; ctx.fillStyle = '#bfeaff'; ctx.beginPath(); ctx.arc(cx, cy, r, PI * .72, PI * (1.28 + grow * .42)); ctx.fill(); ctx.globalAlpha = .85; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r, PI * .72, PI * (1.28 + grow * .42)); ctx.stroke(); ctx.globalAlpha = .7; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r - 10, PI * 1.02, PI * 1.2); ctx.stroke(); ctx.restore();
-    const H = big(ctx, figure, rayleigh, x, 340, { dir: 3, pose: 'idle', t: now, hold: { arm: 'r', to: [9, -6 + round(lift * 10)], w: 1 } });
-    const hx = x - 58, hy = 286 - round(lift * 12) * 2; R(ctx, INK, hx - 2, hy - 4, 26, 8); R(ctx, '#80503a', hx, hy - 2, 20, 4); R(ctx, INK, hx - 14, hy - 10, 14, 20); R(ctx, '#f4cc64', hx - 12, hy - 8, 10, 16);
-    for (let i = 0; i < 22; i++) { const p = (now / 900 + rnd(i)) % 1; ctx.globalAlpha = 1 - p; R(ctx, i % 3 ? '#fff6c8' : '#a8ffe0', round((hx - 12 - rnd(i * 5) * 50 * p) / 2) * 2, round((hy + (rnd(i * 9) - .5) * 70 * p) / 2) * 2, 4, 4); } ctx.globalAlpha = 1;
-    R(ctx, INK, x + 20, 320, 26, 18); R(ctx, '#80503a', x + 22, 322, 22, 14); R(ctx, '#f4cc64', x + 22, 318, 22, 4);
-    return H;
+    const x = 196 + round(sin(now / 1100) * 14) * 2, y = 340, lift = abs((now / 800) % 2 - 1);
+    const H = big(ctx, figure, rayleigh, x, y, { dir: 3, pose: 'idle', t: now, hold: { arm: 'r', to: [9, -6 + round(lift * 10)], w: 1 } }); if (!H || !H.r) return;
+    // where the hand is (he looks to the left, and he is drawn twice as big): the handle goes through the fist, the head of the brush out in front of it
+    const hx = round((x - (H.r[0] - 24) * 2) / 2) * 2, hy = round((y + (H.r[1] - 61) * 2) / 2) * 2;
+    brush(ctx, hx, hy);
+    for (let i = 0; i < 22; i++) { const p = (now / 900 + rnd(i)) % 1; ctx.globalAlpha = 1 - p; R(ctx, i % 3 ? '#fff6c8' : '#a8ffe0', round((hx - 36 - rnd(i * 5) * 46 * p) / 2) * 2, round((hy + (rnd(i * 9) - .5) * 70 * p) / 2) * 2, 4, 4); } ctx.globalAlpha = 1;
+    R(ctx, INK, x + 26, 320, 26, 18); R(ctx, '#80503a', x + 28, 322, 22, 14); R(ctx, '#f4cc64', x + 28, 318, 22, 4);
   }
 
   // ================= the other moving pictures, drawn 320 x 180 =================
@@ -257,22 +265,63 @@ window.STORYART = (() => {
     const sx = 108, sy = 142 + round(sin(t * 1.5)); turned(g, ship(doc), sx, sy - 66); for (let i = 0; i < 26; i++) R(g, i & 1 ? '#4a9cc4' : '#8cc8d8', sx - 6 + (i * 23 + floor(t * 6)) % 140, sy + 14 + (i % 3) * 2, 6, 1);
     // the bubble has begun at her stern: an arc of it, and no more
     g.globalAlpha = .9; for (let i = 0; i <= 90; i++) { const a = PI * (.62 + i / 90 * .8); R(g, '#dff8ff', round(sx + 44 + cos(a) * 46), round(sy - 20 + sin(a) * 46), 1, 1); } g.globalAlpha = 1;
-    // him, small at this distance, the brush going up and down
-    const rx = sx + 8, ry = sy + 12, up = floor(t * 2.4) & 1; R(g, '#6a4a38', sx - 16, ry, 34, 3); R(g, INK, rx - 3, ry - 13, 6, 13); R(g, '#c6ccd6', rx - 2, ry - 9, 4, 6); R(g, '#d0902c', rx, ry - 9, 2, 5); R(g, '#46602f', rx - 2, ry - 10, 4, 1); R(g, '#e8b890', rx - 2, ry - 12, 4, 3); R(g, '#f0ece0', rx - 2, ry - 14, 4, 2); R(g, '#80503a', rx + 3, ry - 9 - up * 3, 5, 1); R(g, '#f4cc64', rx + 8, ry - 10 - up * 3, 2, 3); if (up) glint(g, rx + 10, ry - 14, now);
+    // the raft he works from
+    const rx = sx + 8, ry = sy + 12, up = floor(t * 2.4) & 1; R(g, INK, sx - 17, ry - 1, 36, 5); R(g, '#6a4a38', sx - 16, ry, 34, 3);
     rising(g, 30, t);
     // drawing back: from close on him to the whole cove
     const z = 2.6 - 1.6 * ease(min(1, k / .75)), w = AW / z, h = AH / z, x0 = min(AW - w, max(0, rx + 20 - w / 2)), y0 = min(AH - h, max(0, ry - 20 - h / 2)); eg.clearRect(0, 0, AW, AH); eg.drawImage(mc, x0, y0, w, h, 0, 0, AW, AH); ctx.drawImage(ec, 0, 0, AW * 2, AH * 2);
+    // him on the raft, drawn as he is in the world, the same brush going up and down in his hand
+    ctx.save(); ctx.translate((rx - x0) * z * 2, (ry - y0) * z * 2); ctx.scale(z, z);
+    const H = figure(rayleigh, 0, 0, { dir: 1, pose: 'idle', t: now, hold: { arm: 'r', to: [9, up ? -10 : -2], w: 1 } });
+    if (H && H.r) { const hx = H.r[0] - 24, hy = H.r[1] - 61; ctx.save(); ctx.translate(hx, hy); ctx.scale(-.5, .5); brush(ctx, 0, 0); ctx.restore(); if (up) glint(ctx, round(hx + 22), round(hy - 3), now); }
+    ctx.restore();
   }
+  // the bubble craft of Sabaody, one model for the ride and for its posts: a great soap bubble in a rope net, a wicker car with a brass rim,
+  // two small floats at its sides and a pennant. Drawn in two sheets, so that the rider sits between the back of the car and its front. r = the bubble's radius
+  const CRAFT = {};
+  function craft(r) {
+    if (CRAFT[r]) return CRAFT[r];
+    const w = r * 3, cx = w >> 1, cy = r + 8, top = round(cy + r * 1.55), bw = round(r * .9), bh = round(r * .62), h = top + bh + 6, big = r > 20;
+    const [back, b] = mk(w, h), [front, g] = mk(w, h);
+    // the bubble: thin film, a rim that turns through the colours, two windows of light
+    b.globalAlpha = .16; disc(b, cx, cy, r, '#dff8ff'); b.globalAlpha = .14; disc(b, cx - round(r * .22), cy - round(r * .22), round(r * .7), '#ffffff'); b.globalAlpha = 1;
+    const ring = (rad, cols, a, from = 0, to = PI * 2) => { b.globalAlpha = a; for (let i = 0, n = round(rad * 9); i <= n; i++) { const u = from + (to - from) * i / n; R(b, cols[floor((u / (PI * 2) + 1) * 9) % cols.length], round(cx + cos(u) * rad), round(cy + sin(u) * rad)); } b.globalAlpha = 1; };
+    ring(r, ['#ffffff', '#bff2ff', '#ffc4ec', '#fff2b0', '#baffd8'], 1); ring(r - 1, ['#8fd8f0', '#c8e8ff', '#f0b0e0'], .75);
+    ring(r - round(r * .18), ['#ffffff'], .9, PI * 1.08, PI * 1.42); ring(r - round(r * .18) - 1, ['#ffffff'], .9, PI * 1.12, PI * 1.36); ring(r - round(r * .14), ['#baffd8', '#ffc4ec'], .7, PI * .14, PI * .4);
+    R(b, '#ffffff', cx - round(r * .34), cy - round(r * .62), big ? 4 : 2, big ? 3 : 2);
+    // the net over its lower half, down to the car
+    const rope = (c, x0, y0, x1, y1) => { const n = round(hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) R(c, i % 4 < 2 ? '#c8a05a' : '#8a6438', round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)); };
+    for (const s of [-1, 1]) { rope(b, cx + s * r * .96, cy + r * .2, cx + s * bw, top); rope(b, cx + s * r * .55, cy + r * .82, cx + s * bw * .9, top); rope(b, cx + s * r * .96, cy + r * .2, cx + s * r * .55, cy + r * .82); }
+    rope(b, cx - r * .55, cy + r * .82, cx, cy + r); rope(b, cx + r * .55, cy + r * .82, cx, cy + r);
+    // the back of the car
+    R(b, INK, cx - bw - 1, top - 2, bw * 2 + 2, 5); R(b, '#744331', cx - bw, top - 1, bw * 2, 4);
+    // its front: wicker, round at the bottom, a brass rim
+    const seat = top + 3; poly(g, [[cx - bw - 3, seat - 1], [cx + bw + 3, seat - 1], [cx + bw - 2, seat + bh * .7], [cx + bw * .6, seat + bh], [cx - bw * .6, seat + bh], [cx - bw + 2, seat + bh * .7]], INK);
+    poly(g, [[cx - bw - 1, seat + 1], [cx + bw + 1, seat + 1], [cx + bw - 3, seat + bh * .66], [cx + bw * .56, seat + bh - 2], [cx - bw * .56, seat + bh - 2], [cx - bw + 3, seat + bh * .66]], '#b2724c');
+    for (let y = seat + 4; y < seat + bh - 2; y += 3) for (let x = -bw + 4; x < bw - 4; x += 4) R(g, ((x + y) >> 1) & 1 ? '#c8905a' : '#8a5636', cx + x, y, 3, 2);
+    R(g, INK, cx - bw - 4, seat - 3, bw * 2 + 8, 5); R(g, '#f4cc64', cx - bw - 3, seat - 2, bw * 2 + 6, 3); R(g, '#fff0b8', cx - bw - 3, seat - 2, bw * 2 + 6, 1); R(g, '#a87a2a', cx - bw - 3, seat, bw * 2 + 6, 1);
+    // the floats at its sides
+    for (const s of [-1, 1]) { const fx = cx + s * (bw + round(r * .2)), fy = seat + round(bh * .5), fr = max(3, round(r * .2)); g.globalAlpha = .4; disc(g, fx, fy, fr, '#dff8ff'); g.globalAlpha = 1; g.fillStyle = '#dff8ff'; for (let i = 0; i < fr * 9; i++) { const u = i / (fr * 9) * PI * 2; g.fillRect(round(fx + cos(u) * fr), round(fy + sin(u) * fr), 1, 1); } R(g, '#ffffff', fx - (fr >> 1), fy - (fr >> 1), 2, 2); R(g, '#8a6438', fx - s * fr, fy, 2, 1); }
+    return (CRAFT[r] = { back, front, cx, top, seat, foot: seat + bh, pennant: [cx + bw, top - 2] });
+  }
+  // x, y = where the bottom of the car is, in pixels of the screen (or the street); every pixel of the model is 2 x 2. rider = a function that draws who sits in it
+  function bubbleCraft(g, r, x, y, now, rider) {
+    const c = craft(r), x0 = round((x - c.cx * 2) / 2) * 2, y0 = round((y - c.foot * 2) / 2) * 2;
+    g.imageSmoothingEnabled = false; g.drawImage(c.back, x0, y0, c.back.width * 2, c.back.height * 2);
+    if (rider) { const seatY = y0 + c.seat * 2; g.save(); g.beginPath(); g.rect(x0, y0, c.back.width * 2, c.seat * 2 + 2); g.clip(); rider(x0 + c.cx * 2, seatY); g.restore(); }
+    g.drawImage(c.front, x0, y0, c.front.width * 2, c.front.height * 2);
+    // the pennant at the back post
+    const px = x0 + c.pennant[0] * 2, py = y0 + c.pennant[1] * 2, len = r > 20 ? 26 : 14; R(g, INK, px, py - len, 2, len); for (let i = 0; i < (r > 20 ? 9 : 5); i++) R(g, '#dc4c6a', px + 2 + i * 2, py - len + (floor(now / 140 + i / 2) % 2) * 2 + (i >> 1), 2, (r > 20 ? 10 : 6) - i);
+  }
+
   // the bubble ride: Nick's picture goes by behind, the map's own quay and houses underneath, nearer and so faster
   function ride(ctx, k, figure, sprite, now) {
     const t = now / 1000, e = ease(k); paintPort(true);
     ctx.save(); ctx.imageSmoothingEnabled = true; if (PICTURE && PICTURE.complete && PICTURE.width) ctx.drawImage(PICTURE, -round(e * 480), -150, 1120, 560); ctx.imageSmoothingEnabled = false;
     const near = round(e * 360) * 2; for (let x = -near; x < 640; x += PW) ctx.drawImage(qc, x, 50); ctx.restore();
     for (let i = 0; i < 30; i++) { const u = (t / (7 + rnd(i) * 7) + rnd(i * 3)) % 1; bubble(ctx, rnd(i * 7) * 660 - 10 + sin(t + i) * 6, 340 - u * 340, 3 + rnd(i * 11) * (i % 9 === 0 ? 18 : 7), min(1, (1 - u) * 2) * .85); }
-    const x = round(120 + ease(k) * 60), y = round(72 + sin(t * 2.2) * 4 - sin(k * PI) * 26 + (k > .8 ? (k - .8) * 220 : 0) + (k < .2 ? (.2 - k) * 220 : 0));
-    R(ctx, INK, x * 2 - 2, y * 2 - 2, 4, 34); R(ctx, INK, x * 2 - 30, y * 2 + 76, 60, 12); R(ctx, '#c08a56', x * 2 - 26, y * 2 + 78, 52, 6);
-    figure(sprite, x * 2, y * 2 + 78, { dir: 1, pose: 'idle', t: now });
-    ctx.save(); ctx.translate(x * 2, y * 2 - 46); ctx.globalAlpha = .9; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 48, 0, PI * 2); ctx.stroke(); ctx.globalAlpha = .14; ctx.fillStyle = '#dff8ff'; ctx.fill(); ctx.globalAlpha = 1; R(ctx, '#fff', -24, -26, 6, 6); ctx.restore();
+    const x = round(120 + ease(k) * 60) * 2, y = round(136 + sin(t * 2.2) * 4 - sin(k * PI) * 26 + (k > .8 ? (k - .8) * 200 : 0) + (k < .2 ? (.2 - k) * 120 : 0)) * 2;
+    bubbleCraft(ctx, 30, x, y, now, (sx, sy) => big(ctx, figure, sprite, sx, sy + 30, { dir: 1, pose: 'idle', t: now }));
   }
 
   // what the big figure of the menus cannot wear: a Marine’s cap, painted on his finished portrait (160 x 192)
