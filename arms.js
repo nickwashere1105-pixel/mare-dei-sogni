@@ -1234,5 +1234,48 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE }, casts: CASTS, draw: DRAW });
+  // ---------- Enel's golden staff ----------
+  // Golden Bolt: one bolt out of the staff's end, forking as it goes
+  const NONO = {
+    goldbolt: {
+      name: 'Golden Bolt', m: 3.0, wu: .42, act: .12, rec: .45, stam: 34, stag: 100, knock: 160, cd: 9, far: 280, half: 22, tone: [160, 700],
+      tick(p, mv, dt, W) {
+        const M = NONO.goldbolt; if (p.t < mv.wu + .05 || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face); let n = 0;
+        // the bolt and its forks: a road that widens as it goes
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > M.far + r || abs(dy * c - dx * s) > M.half + along * .12 + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.09); W.shake(8); }
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.06, .2, 5600); W.later(.05, () => { W.noise(.35, .4, 5200); W.noise(.7, .26, 600); W.tone(2400, .25, 'square', .09, -1900); W.tone(60, .6, 'sawtooth', .2, -24); }); });
+        return { k: 'goldbolt', ...S, t: 0, dur: .7 };
+      },
+    },
+  };
+  CASTS.goldbolt = [[0, {}], [.75, JAB(-5, -18, -8, -4)], [1, JAB(-7, -22, -9, -5)], [1.3, JAB(16, 0, 8, 11)], [2.5, JAB(15, 0, 7, 10)], [3, {}]];
+  CASTS.goldbolt.bare = true;
+  // the end of the staff in the hand
+  const goldTip = (q, a) => { if (!casting(q, 'goldbolt')) return [q.x + cos(a) * 40, q.y - HIP + sin(a) * 40]; const C = club(q, CASTS.goldbolt); return [C.hx + C.dx * 25, C.hy + C.dy * 25]; };
+  const goldSpark = (g, cam, x, y, r, t) => { if (r > 1.5 && field(cam, x - r * 3, y - r * 3, x + r * 3, y + r * 3, t)) { blob(x, y, r, r, 1.2, .7); paint(g, GOLD); } };
+  DRAW.goldboltcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, NONO.goldbolt.wu); if (!casting(q, 'goldbolt') || u < .25) return;
+      const [x, y] = goldTip(q, q.face), L = [], f = floor(e.t * 12);
+      for (let i = 0; i < 2; i++) { const a = rnd(f * 7 + i) * TAU; tree(L, x, y, x + cos(a) * (8 + 16 * u), y + sin(a) * (8 + 16 * u), f * 31 + i, 1.6, 1); }
+      around(g, q, e.cam, () => { gold(g, L); goldSpark(g, e.cam, x, y, 3 + 5 * u, e.t); });
+    },
+  };
+  DRAW.goldbolt = {
+    over(g, e) {
+      const M = NONO.goldbolt, q = e.q, [x, y] = goldTip(q, e.a), k = out(ramp(e.t, 0, .07)), f = floor(e.t * 14);
+      // it strikes, goes almost dark, strikes again, then breaks up
+      const again = e.t > .22, life = e.t < .17 ? 1 : e.t < .22 ? .35 : e.t < .42 ? .9 : 1 - ramp(e.t, .42, .68); if (life <= 0) return;
+      const seed = (again ? 911 : 5) + (e.t > .42 ? f * 19 : 0), L = [];
+      tree(L, x, y, x + cos(e.a) * M.far * k, y + sin(e.a) * M.far * k, seed, 7 * (.35 + .65 * life), 4);
+      around(g, q, e.cam, () => { gold(g, L); goldSpark(g, e.cam, x, y, 10 * life, e.t); });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(255,236,150,${.14 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO }, casts: CASTS, draw: DRAW });
 })();
