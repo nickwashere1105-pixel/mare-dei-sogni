@@ -296,7 +296,10 @@ window.CHUNK = (() => {
         for (let d = Math.ceil(n * .45); d <= z; d += 3) for (const e of [-2, 2]) { p(d, w.stud, e); p(d, w.hi, e / 2); }
         p(z + .5, w.lo); p(z + .5, w.blade, up); p(z + .5, w.lo, -up); break;
       } else { const z = n + (w.end === 'bulb' ? 0 : 1); way(-2.5, 0, (d) => (d < -2 ? w.guard : R(d) % 2 ? mix(w.hilt, '#ffffff', .18) : w.hilt)); way(1.5, z - (w.end === 'flat' ? 0 : 1), w.blade); way(1.5, z, w.hi, up); if (w.wide > 3) way(2, z - 1, w.blade, -up); if (w.end === 'bulb') for (const e of [-1, 0, 1]) way(z - 1, z + 1, e === up ? w.hi : w.blade, e); for (const e of [-2, -1, 0, 1]) p(1, w.guard, e * -up); if (w.mark) for (let d = 3; d < z - 3; d += 2.5) p(d, w.mark); break; }
-      case 'staff': if (w.jitte) { // Smoker's jitte: a long steel rod, one hook above a wrapped grip, the end of Seastone
+      case 'staff': if (w.khakkhara) { // Kumadori's: a ringed pilgrim's staff, a gold loop at the end with rings hanging from it
+        way(-w.tail / 2, n, (d) => (d > n - 1.2 || d < -w.tail / 2 + 1.2 ? w.gold : d < 0 ? w.lo : w.wood));
+        for (let t = 0; t < 6.3; t += .2) p(n + 3 + Math.cos(t) * 3, w.gold, Math.sin(t) * 3);
+        for (const e of [-4, 4]) { p(n + 2, w.ring, e); p(n + 1, w.ring, e); } p(n + 6.5, w.gold); p(n + 7, w.ring); break; } if (w.jitte) { // Smoker's jitte: a long steel rod, one hook above a wrapped grip, the end of Seastone
         way(-w.tail / 2, n, (d) => (d > n - 4 ? w.stone : d < 2 && d > -w.tail / 2 + 1 ? (R(d) % 2 ? w.wrap : w.lo) : w.wood)); way(5, n - 4, w.hi, up); way(n - 4, n, w.stone, up); p(n + .5, w.glint); p(n, w.glint, up);
         for (const e of [1, 2, 3]) p(3, w.lo, e * up); way(3, 8, w.wood, 3 * up); p(8.5, w.hi, 3 * up); break; } way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
       case 'spear': if (w.tip === 'bisento') { // Murakumogiri: a striped pole with a ball on its end, a brass bolster with its straps, and a straight blade

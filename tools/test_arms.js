@@ -121,6 +121,33 @@ async function main() {
   await T.key('KeyY', 50); await run(200); s = await state(); check('Iron Twister waits for the draw back', s.hp.every((v) => v === 9000) && s.clip === 'cast:twister', JSON.stringify(s));
   await run(1900); s = await state();
   check(`the twister takes all three round her (${s.hp.slice(0, 3).map((v) => 9000 - v)}), not the far one`, s.hp.slice(0, 3).every((v) => v < 9000 && 9000 - v < 1000) && s.hp[3] === 9000 && s.wcd.twister > 9 && !s.clip, JSON.stringify(s));
+  // Golden Bolt: everyone along the bolt, far too; nobody beside it or behind
+  await ev(() => window.GAME.DEV.clear()); await T.hold('nonosama'); await run(3000);
+  s = await state(); check('the golden staff is in the hand', s.w === 'nonosama' && s.skill === 'Golden Bolt', JSON.stringify(s));
+  await T.foes([['brute', 80, 0], ['marine', 260, 18], ['marine', 100, 120], ['marine', -80, 0], ['marine', 420, 0]]); await ready();
+  await T.key('KeyF', 50); await run(200); s = await state(); check('the bolt waits for the gathering', s.hp.every((v) => v === 9000) && s.clip === 'cast:goldbolt', JSON.stringify(s));
+  await run(1500); s = await state();
+  check(`the bolt takes the two along it (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside, behind or past`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp.slice(2).every((v) => v === 9000) && s.wcd.goldbolt > 6 && !s.clip, JSON.stringify(s));
+  await ev(() => window.GAME.DEV.clear()); await T.foes([['brute', 160, 0], ['marine', 190, 50], ['marine', 40, 0], ['marine', 340, 0], ['marine', -160, 0]]); await ready();
+  await T.key('KeyY', 50); await run(500); s = await state(); check('the sky move waits for the call', s.hp.every((v) => v === 9000) && s.clip === 'cast:goldsky', JSON.stringify(s));
+  await run(1800); s = await state();
+  check(`the pillar takes the two under it (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not short, past or behind`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp.slice(2).every((v) => v === 9000) && s.wcd.goldsky > 12 && !s.clip, JSON.stringify(s));
+  await T.hold('sabopipe'); await run(1500);
+  s = await state(); check('the pipe is in the hand', s.w === 'sabopipe' && s.skill === 'Pipe Storm', JSON.stringify(s));
+  await ev(() => window.GAME.DEV.clear()); await T.foes([['brute', 70, 0], ['marine', 110, 30], ['marine', 40, 100], ['marine', -70, 0], ['marine', 300, 0]]); await ready();
+  await T.key('KeyF', 50); await run(1800); s = await state();
+  check(`the storm takes the two in front (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside, behind or past`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp.slice(2).every((v) => v === 9000) && s.wcd.pipestorm > 5 && !s.clip, JSON.stringify(s));
+  await ev(() => window.GAME.DEV.clear()); await T.foes([['brute', 90, 0], ['marine', 220, 60], ['marine', 40, 110], ['marine', -80, 0], ['marine', 400, 0]]); await ready();
+  await T.key('KeyY', 50); await run(2200); s = await state();
+  check(`the crescent takes the two it flies over (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside, behind or past`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp.slice(2).every((v) => v === 9000) && s.wcd.pipegale > 8 && !s.clip, JSON.stringify(s));
+  await T.hold('kumadoristaff'); await run(1500);
+  s = await state(); check('the ringed staff is in the hand', s.w === 'kumadoristaff' && s.skill === 'Spiral Thrust', JSON.stringify(s));
+  await ev(() => window.GAME.DEV.clear()); await T.foes([['brute', 70, 0], ['marine', 180, 10], ['marine', 90, 80], ['marine', -70, 0], ['marine', 340, 0]]); await ready();
+  await T.key('KeyF', 50); await run(1800); s = await state();
+  check(`the thrust pierces the two in line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside, behind or past`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp.slice(2).every((v) => v === 9000) && s.wcd.kspiral > 6 && !s.clip, JSON.stringify(s));
+  await ev(() => window.GAME.DEV.clear()); await T.foes([['brute', 70, 0], ['marine', 110, 60], ['marine', 10, 130], ['marine', -70, 0], ['marine', 340, 0]]); await ready();
+  await T.key('KeyY', 50); await run(2200); s = await state();
+  check(`the waves reach the two in front (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside, behind or past`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp.slice(2).every((v) => v === 9000) && s.wcd.kchime > 10 && !s.clip, JSON.stringify(s));
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));
@@ -138,7 +165,7 @@ async function online() {
   const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
   await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
   await H.page.evaluate(() => { window.__clips = []; setInterval(() => { const q = [...window.__game.mates.values()][0]; if (q && q.move) window.__clips.push(q.move.clip); }, 30); });
-  for (const [weapon, moves] of [['hassaikai', [['KeyF', 'cast:hass1', 70, 3500], ['KeyY', 'cast:hass2', 45, 4500]]], ['takeru', [['KeyF', 'cast:take1', 110, 3500], ['KeyY', 'cast:take2', 70, 4000]]], ['ragnir', [['KeyF', 'cast:thor', 60, 4500], ['KeyY', 'cast:izuchi', 200, 4000]]], ['climatact', [['KeyF', 'cast:lance', 120, 3800], ['KeyY', 'cast:ring', 150, 4200]]], ['kurokabuto', [['KeyF', 'cast:devil', 120, 3000], ['KeyY', 'cast:firebird', 150, 3500]]], ['mogura', [['KeyF', 'cast:jabs', 70, 2500], ['KeyY', 'cast:drill', 70, 2500]]], ['jitte', [['KeyF', 'cast:seastone', 70, 2500], ['KeyY', 'cast:tidal', 70, 2500]]], ['alvidamace', [['KeyF', 'cast:ironswing', 70, 2500], ['KeyY', 'cast:twister', 70, 2800]]]]) {
+  for (const [weapon, moves] of [['hassaikai', [['KeyF', 'cast:hass1', 70, 3500], ['KeyY', 'cast:hass2', 45, 4500]]], ['takeru', [['KeyF', 'cast:take1', 110, 3500], ['KeyY', 'cast:take2', 70, 4000]]], ['ragnir', [['KeyF', 'cast:thor', 60, 4500], ['KeyY', 'cast:izuchi', 200, 4000]]], ['climatact', [['KeyF', 'cast:lance', 120, 3800], ['KeyY', 'cast:ring', 150, 4200]]], ['kurokabuto', [['KeyF', 'cast:devil', 120, 3000], ['KeyY', 'cast:firebird', 150, 3500]]], ['mogura', [['KeyF', 'cast:jabs', 70, 2500], ['KeyY', 'cast:drill', 70, 2500]]], ['jitte', [['KeyF', 'cast:seastone', 70, 2500], ['KeyY', 'cast:tidal', 70, 2500]]], ['alvidamace', [['KeyF', 'cast:ironswing', 70, 2500], ['KeyY', 'cast:twister', 70, 2800]]], ['nonosama', [['KeyF', 'cast:goldbolt', 200, 2500], ['KeyY', 'cast:goldsky', 160, 3000]]], ['sabopipe', [['KeyF', 'cast:pipestorm', 70, 2800], ['KeyY', 'cast:pipegale', 180, 2800]]], ['kumadoristaff', [['KeyF', 'cast:kspiral', 150, 2500], ['KeyY', 'cast:kchime', 130, 2800]]]]) {
     await J.page.evaluate((w) => { window.__game.player.fruit = null; const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); }, weapon); await wait(1200);
     for (const [k, clip, dx, ms] of moves) {
       if (process.env.ONLY && !process.env.ONLY.split(',').includes(clip)) continue;
