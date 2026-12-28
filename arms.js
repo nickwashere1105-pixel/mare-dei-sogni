@@ -1784,6 +1784,31 @@
       },
     },
   };
+  // Sky Knight's Dive: the lance called down out of the sky onto one spot
+  LANCE.dive = {
+    name: "Sky Knight's Dive", m: 3.4, wu: .5, act: .3, rec: .5, stam: 40, stag: 170, knock: 340, cd: 13, far: 180, near: 76, short: 130, half: 34, radius: 68, fall: .2, tone: [80, 300],
+    tick(p, mv, dt, W) {
+      const M = LANCE.dive; if (p.t < mv.wu) return;
+      if (!mv.spot) mv.spot = dived(W, p.x, p.y, p.face);
+      if (p.t < mv.wu + M.fall || mv.landed) return; mv.landed = 1;
+      const [x, y] = mv.spot; let n = 0;
+      for (const e of W.targets()) { if (hypot(e.x - x, (e.y - y) / .7) > M.radius + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x) || p.face); n++; }
+      if (n) W.freeze(.13); W.shake(n ? 13 : 9);
+    },
+    see(W, q, S) {
+      const spot = dived(W, q.x, q.y, S.a);
+      loud(W, S.near, () => { W.noise(.25, .3, 4200); W.tone(1400, LANCE.dive.fall, 'sawtooth', .08, -1000); W.later(LANCE.dive.fall, () => { W.noise(.5, .5, 700); W.tone(52, .6, 'sawtooth', .24, -24); W.tone(700, .15, 'square', .12, -450); }); });
+      return { k: 'dive', ...S, spot, t: 0, dur: .9 };
+    },
+  };
+  // where the dive comes down: on the first one ahead, or a fair way off
+  function dived(W, x, y, a) {
+    // (it is called down at a distance: whoever is right beside the knight is passed over)
+    const M = LANCE.dive, c = cos(a), sn = sin(a); let foe = null, at = reach(W, x, y, a, M.far) + 34;
+    for (const e of W.targets()) { const along = (e.x - x) * c + (e.y - y) * sn; if (along < M.near || along > at || abs((e.y - y) * c - (e.x - x) * sn) > M.half + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; foe = e; at = along; }
+    if (foe) return [foe.x, foe.y];
+    const d = reach(W, x, y, a, M.short); return [x + cos(a) * d, y + sin(a) * d];
+  }
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1835,6 +1860,8 @@
   CASTS.cannon.bare = true;
   CASTS.gale = [[0, {}], [.65, JAB(-7, -6, -6, -5)], [1, JAB(-11, 0, -9, -8)], [1.3, JAB(19, 0, 9, 13)], [2.4, JAB(16, 0, 7, 10)], [3, {}]];
   CASTS.gale.bare = true;
+  CASTS.dive = [[0, {}], [.55, JAB(-3, -100, -4, -6)], [1, JAB(-2, -92, -3, -9)], [1.3, JAB(-1, -95, -2, -9)], [1.65, JAB(15, 40, 8, 12)], [2.45, JAB(13, 38, 6, 10)], [3, {}]];
+  CASTS.dive.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2568,5 +2595,44 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE }, casts: CASTS, draw: DRAW });
+  // a point of light thick as h, from (x0, y0) down to (x1, y1), sharp at the far end
+  function shaft(x0, y0, x1, y1, h, heat) { const n = Math.ceil(hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i <= n; i++) { const d = i / max(1, n), r = max(1.8, h * sin(min(1, d * 1.15) * PI * .62) * (d > .74 ? (1 - d) / .26 : 1)); blob(x0 + (x1 - x0) * d, y0 + (y1 - y0) * d, r, r * .85, heat * (.55 + .65 * d), .6); } }
+  DRAW.divecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, LANCE.dive.wu); if (!casting(q, 'dive') || u < .2) return;
+      // light running up the raised lance
+      const x = q.x - cos(q.face) * 2, y = q.y - HIP - 26, r = 3 + 8 * u * (.85 + .15 * sin(e.t * 40));
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 40, y - 60, x + 40, y + 40, e.t)) return;
+        blob(x, y, r, r, .7 + .55 * u, .9);
+        streak(x, y, -PI / 2, 0, 34 * u, 4 * u, 1.05); for (const a of [0, PI]) streak(x, y, a, 0, 18 * u, 3 * u, 1);
+        paint(g, SKYGOLD);
+      });
+    },
+  };
+  DRAW.dive = {
+    ground(g, e) {
+      const M = LANCE.dive, t = e.t - M.fall, gone = ramp(t, .2, .62); if (t < 0 || gone >= .98) return;
+      const [x, y] = e.spot, R = 14 + (M.radius - 12) * out(ramp(t, 0, .2)), thin = 1 - .7 * gone, cam = camOf(g);
+      if (!field(cam, x - 140, y - 100, x + 140, y + 100, e.t)) return;
+      for (let i = 0; i < 120; i++) { const a = i / 120 * TAU; blob(x + cos(a) * R, y + sin(a) * R * .55, 6 * thin, 4.8 * thin, .85 * (1 - .35 * gone), .7); }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + .2, to = atan2(sin(a) * .55, cos(a)), len = hypot(cos(a), sin(a) * .55) * (R + 6); for (let d = 0; d <= len; d += 3) { const u = d / max(1, len), w = max(2.6, 8 * thin * (1 - u * .7)); blob(x + cos(to) * d, y + sin(to) * d, w, w * .75, (1.1 - .45 * u) * (1 - .35 * gone), .6); } }
+      paint(g, SKYGOLD);
+    },
+    over(g, e) {
+      const M = LANCE.dive, down = ramp(e.t, 0, M.fall), t = e.t - M.fall, gone = ramp(t, .18, .5); if (gone >= .98) return;
+      const [x, y] = e.spot, side = cos(e.a) < 0 ? 1 : -1, sx = x + side * 90, sy = y - 200;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, x - 190, y - 250, x + 190, y + 60, e.t)) return;
+        // the lance of light: falling, then draining down into where it struck
+        const hx = sx + (x - sx) * down * down, hy = sy + (y - sy) * down * down, tail = t < 0 ? max(0, down - .75) : gone, ax = sx + (x - sx) * tail, ay = sy + (y - sy) * tail;
+        shaft(ax, ay, hx, hy, 24 * (1 - .6 * gone), 1 - .3 * gone);
+        const r = t < 0 ? 0 : 34 * (1 - ramp(t, .1, .48));
+        if (r > 2) { blob(x, y, r, r * .6, 1.3, 1); const up = out(ramp(t, 0, .09)); for (let i = 0; i < 9; i++) streak(x, y, PI + i / 8 * PI, 0, (62 - abs(i - 4) * 4) * up * (.4 + .6 * r / 34), 8 * r / 34, 1); }
+        paint(g, SKYGOLD);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE }, casts: CASTS, draw: DRAW });
 })();
