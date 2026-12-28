@@ -202,10 +202,11 @@
     if (!look || !look.wear) return null; let O = BY.get(look); if (O) return O; const w = row(look.wear), own = OWNC[look.clothColor] || OWNC[0], mine = OWNHAT[look.mine] || null, key = w.join() + '/' + (look.clothColor | 0) + (mine ? '/' + look.mine : ''); O = FITS.get(key); if (O) { BY.set(look, O); return O; }
     const see = (i) => { const q = LOOKS[w[i]]; return q && q.slot === slotKind(i) ? q : null; }, body = tones(see(4) || BARE, own), hat = see(3) || mine, head = hat && tones(hat, own);
     const top = see(4), second = top && (top.trim || top.lace || top.button || top.rope || top.stud || top.pad || top.hi) || null; // second = the other colour of what is on the chest: the edge that still tells one coat from another when a body has torn it or bleached it
-    O = { key, wear: w, own, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
+    O = { key, wear: w, own, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], extra: [], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
     const other = { o: 'w', w: 'o' }, swords = O.arms.some((q) => q && q.carry === 'hip' && q.saya), hips = swords ? ['w', 'o'] : ['o', 'w'];
     for (const i of [6, 7]) { const q = see(i); if (!q) continue; const L = O[q.at];
-      if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
+      if (!L) { const first = q.side || 'o'; O.extra.push({ q, side: O.extra.some((e) => e.q.at === q.at && e.side === first) ? (first === 'o' ? 'w' : 'o') : first, k: q.at === 'waist' ? .3 : .8 }); } // wear-acc.js
+      else if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
     if (FITS.size > 200) FITS.clear(); FITS.set(key, O); BY.set(look, O); return O; }
 
   // ================= who may wear what =================
@@ -219,5 +220,7 @@
   const same = (a, b) => row(a).every((v, i) => v === row(b)[i]);
   // which of the three swords are in the hands, from the way of fighting: katana3 = all of them, katana2 = the first two
   const held = (kind) => (kind === 'katana3' ? 3 : kind === 'katana2' ? 2 : 1);
-  return { SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
+  // drawings that a look adds on top of its cut (look.deco): filled by wear-outfits.js, called by chunk.js
+  const DECO = Object.create(null);
+  return { DECO, SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
 })();
