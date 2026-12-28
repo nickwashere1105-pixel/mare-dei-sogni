@@ -151,6 +151,7 @@
     daisenso: { art: 'spear', war: 1, carry: 'back', len: 20, tail: 11, head: 12, wood: '#5a3a28', hi: '#8a6444', lo: '#341f14', collar: '#d8a838', spine: '#6a7080', blade: '#c4ccd8' },
     fukaboshi: { art: 'spear', big: 1, tip: 'fork', carry: 'back', len: 20, tail: 11, head: 11, wood: '#e0a81e', hi: '#ffe680', lo: '#a87410', collar: '#fff0a0', spine: '#c8900f', blade: '#ffd84a' },
     beckman: { art: 'rifle', carry: 'back', len: 17, wood: '#5a3018', lo: '#3a1c0c', barrel: '#8a94a8', brass: '#e8c050' },
+    izopistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a1c2c', barrel: '#8a94a8', hi: '#d8e0ee', brass: '#f0c850', ring: 1 },
     climatact: { art: 'staff', carry: 'back', len: 17, tail: 11, wood: '#3f9fd6', hi: '#a8e2f8', lo: '#2a6f9a', rings: ['#ffd24a', '#a8781e'] },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },

@@ -1542,6 +1542,52 @@
       },
     },
   };
+  // ---------- Izo's pistols ----------
+  // Ricochet: one ball that leaps from each enemy to the next
+  const IZO = {
+    ricochet: {
+      name: 'Ricochet', m: 1.7, wu: .34, act: .2, rec: .36, stam: 28, stag: 70, knock: 120, cd: 8, far: 260, half: 24, leap: 170, most: 4, tone: [800, 2200],
+      tick(p, mv, dt, W) {
+        // a hair after the wind-up, so the picture of it has found the same road first
+        const M = IZO.ricochet; if (p.t < mv.wu + .05 || mv.loosed) return; mv.loosed = 1;
+        const road = bounce(W, p.x, p.y, p.face); let n = 0;
+        for (let i = 1; i < road.pts.length; i++) { const e = road.hit[i - 1]; if (!e) continue; const [ax, ay] = road.pts[i - 1]; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - ay, e.x - ax)); n++; }
+        if (n) { W.freeze(.08); W.shake(6); }
+      },
+      see(W, q, S) {
+        const pts = bounce(W, q.x, q.y, S.a).pts;
+        loud(W, S.near, () => { for (let k = 0; k < pts.length - 1; k++) W.later(k * .06, () => { W.noise(.08, .34 - k * .05, 5200); W.tone(1400 + k * 320, .14, 'square', .08, -600); }); W.tone(80, .25, 'sawtooth', .14, -40); });
+        return { k: 'ricochet', ...S, pts, t: 0, dur: .7 };
+      },
+    },
+  };
+  // Weaving Shots: both pistols at once, two streams twisting round each other into the first one in the line
+  IZO.weave = {
+    name: 'Weaving Shots', m: 3.2, wu: .42, act: .24, rec: .44, stam: 34, stag: 120, knock: 260, cd: 12, far: 240, half: 16, tone: [650, 2000],
+    tick(p, mv, dt, W) {
+      const M = IZO.weave; if (p.t < mv.wu + .12 || mv.loosed) return; mv.loosed = 1;
+      const { foe } = first(W, p.x, p.y, p.face, M.far, M.half);
+      if (foe) { W.damage(foe, { ...mv, type: 'skill' }, p.face); W.freeze(.1); W.shake(8); }
+    },
+    see(W, q, S) {
+      const M = IZO.weave, { foe, d } = first(W, q.x, q.y, S.a, M.far, M.half);
+      const end = foe ? [foe.x, foe.y] : [q.x + cos(S.a) * d, q.y + sin(S.a) * d];
+      loud(W, S.near, () => { for (let k = 0; k < 4; k++) W.later(k * .03, () => W.noise(.07, .3, k & 1 ? 4200 : 5600)); W.tone(900, .22, 'square', .09, 500); W.later(.12, () => { W.noise(.2, .4, 1800); W.tone(90, .3, 'sawtooth', .16, -50); }); });
+      return { k: 'weave', ...S, end, t: 0, dur: .72 };
+    },
+  };
+  // the road of the ball: the first one in its line, then from each to the nearest not yet struck
+  function bounce(W, x, y, a) {
+    const M = IZO.ricochet, c = cos(a), s = sin(a), pts = [[x, y]], hit = [], d = reach(W, x, y, a, M.far);
+    let next = null, at = d;
+    for (const e of W.targets()) { const along = (e.x - x) * c + (e.y - y) * s; if (along < -6 || along > at + (e.r || 8) || abs((e.y - y) * c - (e.x - x) * s) > M.half + (e.r || 8) || !W.clear(x, y, e.x, e.y)) continue; next = e; at = along; }
+    if (!next) return { pts: [[x, y], [x + c * d, y + s * d]], hit: [] };
+    while (next && hit.length < M.most) {
+      pts.push([next.x, next.y]); hit.push(next); const from = next; next = null; let best = M.leap;
+      for (const e of W.targets()) { const far = hypot(e.x - from.x, e.y - from.y); if (!hit.includes(e) && far < best && W.clear(from.x, from.y, e.x, e.y)) { best = far; next = e; } }
+    }
+    return { pts, hit };
+  }
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1575,6 +1621,10 @@
   CASTS.longshot.bare = true;
   CASTS.volley = [[0, {}], [.6, JAB(1, 14, 2, 3)], [1, JAB(3, 0, 5, -1)], [1.12, JAB(-5, -20, -1, -9)], [2.3, JAB(1, -8, 3, -4)], [3, {}]];
   CASTS.volley.bare = true;
+  CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
+  CASTS.ricochet.bare = true;
+  CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
+  CASTS.weave.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1942,5 +1992,64 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK }, casts: CASTS, draw: DRAW });
+  const IZORED = ENERGY.palette(['#3a0818', '#8a1c34', '#d03c58', '#ff7080', '#ffc0c8', '#ffffff']);
+  DRAW.ricochetcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, IZO.ricochet.wu); if (!casting(q, 'ricochet') || u < .4) return;
+      const [x, y] = muzzle(q, 'ricochet', q.face), r = 2 + 4.5 * u * (.8 + .2 * sin(e.t * 46));
+      around(g, q, e.cam, () => { if (field(e.cam, x - 26, y - 26, x + 26, y + 26, e.t)) { blob(x, y, r, r, 1.15, .7); streak(x, y, q.face - PI / 2, 0, r * 2.4, 2, 1); streak(x, y, q.face + PI / 2, 0, r * 2.4, 2, 1); paint(g, IZORED); } });
+    },
+  };
+  // the trail of the ball, one unbroken line from the muzzle round every one it struck, a star at each turn
+  DRAW.ricochet = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'ricochet', e.a), road = [[mx, my], ...e.pts.slice(1).map(([x, y]) => [x, y - HIP])], gone = ramp(e.t, .3, .68), STEP = .06; if (gone >= .98) return;
+      const xs = road.map((v) => v[0]), ys = road.map((v) => v[1]);
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(...xs) - 60, min(...ys) - 60, max(...xs) + 60, max(...ys) + 60, e.t)) return;
+        for (let i = 1; i < road.length; i++) {
+          const u = ramp(e.t, (i - 1) * STEP, i * STEP); if (u <= 0) break;
+          const [ax, ay] = road[i - 1], [bx, by] = road[i], len = hypot(bx - ax, by - ay), w = 5.5 * (1 - .7 * gone);
+          for (let d = 0; d <= len * u; d += 3) blob(ax + (bx - ax) * d / max(1, len), ay + (by - ay) * d / max(1, len), w, w * .9, .85 * (1 - .4 * gone), .6);
+          if (u < 1) { blob(ax + (bx - ax) * u, ay + (by - ay) * u, 9, 8, 1.2, .8); continue; }
+          const t = e.t - i * STEP, r = 14 * (1 - ramp(t, .08, .42)); if (r > 2) { blob(bx, by, r, r * .9, 1.2, .8); for (let j = 0; j < 6; j++) streak(bx, by, j / 6 * TAU + i, 0, r * 2.1, r * .34, 1); }
+        }
+        const flash = 14 * (1 - ramp(e.t, .04, .24)); if (flash > 2) { blob(mx, my, flash, flash * .8, 1.2, .8); for (const a of [-1.2, -.6, .6, 1.2]) streak(mx, my, e.a + a, 0, flash * 2.2, flash * .3, 1); }
+        paint(g, IZORED);
+      });
+    },
+  };
+
+  DRAW.weavecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, IZO.weave.wu); if (!casting(q, 'weave') || u < .25) return;
+      const [x, y] = muzzle(q, 'weave', q.face), r = 2.5 + 3 * u, turn = e.t * 16 + u * u * 14, wide = 15 * (1 - u) + 3;
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) return;
+        // two sparks circling each other, closing in on the muzzles
+        for (const ph of [0, PI]) for (let k = 0; k < 7; k++) { const a = turn + ph - k * .3, w = r * (1 - k / 9); blob(x + cos(a) * wide, y + sin(a) * wide, w, w, 1.15 - k * .09, .7); }
+        blob(x, y, r * u, r * u, 1.2, .8); paint(g, IZORED);
+      });
+    },
+  };
+  // two streams out of the muzzles, twisting round one another to one point, where they burst together
+  DRAW.weave = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'weave', e.a), ex = e.end[0], ey = e.end[1] - HIP, L = max(1, hypot(ex - mx, ey - my)), cx = (ex - mx) / L, cy = (ey - my) / L;
+      const go = ramp(e.t, 0, .13), gone = ramp(e.t, .34, .68); if (gone >= .98) return;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, ex) - 70, min(my, ey) - 70, max(mx, ex) + 70, max(my, ey) + 70, e.t)) return;
+        for (const ph of [0, PI]) for (let d = L * gone * .5; d <= L * go; d += 3) {
+          const u = d / L, side = sin(u * 9 + ph - e.t * 14) * 22 * sin(u * PI) * (1 - .5 * gone), w = (3 + 4 * u) * (1 - .65 * gone);
+          blob(mx + cx * d - cy * side, my + cy * d + cx * side, w, w * .9, (.6 + .45 * u) * (1 - .35 * gone), .6);
+        }
+        const flash = 14 * (1 - ramp(e.t, .06, .3)); if (flash > 2) { blob(mx, my, flash, flash * .8, 1.2, .8); for (const a of [-1.2, -.6, .6, 1.2]) streak(mx, my, e.a + a, 0, flash * 2.2, flash * .3, 1); }
+        if (go < 1) blob(mx + cx * L * go, my + cy * L * go, 10, 9, 1.2, .8);
+        else { const r = 24 * ramp(e.t, .1, .2) * (1 - gone); if (r > 2) { blob(ex, ey, r, r * .9, 1.25, 1); const out = 1 + ramp(e.t, .13, .45); for (let j = 0; j < 8; j++) streak(ex, ey, j / 8 * TAU, 0, r * 1.5 * out, r * .28, 1); } }
+        paint(g, IZORED);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO }, casts: CASTS, draw: DRAW });
 })();
