@@ -26,6 +26,7 @@
     roger_coat: 'S hp poise', roger_trousers: 'S speed', roger_shirt: 'S heal', roger_sash: 'S roll',
     garp_coat: 'S hp def', garp_trousers: 'S speed', garp_jacket: 'S poise', garp_shirt: 'S heal',
     wb_hat: 'S poise coin', wb_coat: 'S hp def', wb_shirt: 'S block', wb_trousers: 'S speed',
+    harald_cape: 'S hp def', harald_armor: 'S def poise', harald_trousers: 'S speed', harald_gauntlets: 'S block',
     // ---------- hats and masks ----------
     strawhat: 'A heal roll', rogerhat: 'S hp coin', captainbandana: 'S hp poise', doghood: 'S poise hp', gullcap: 'S def lock', hawkhat: 'S lock speed',
     acehat: 'B hp', sabohat: 'A poise', lawcap: 'A heal', zorobandana: 'A poise', killermask: 'B def', yamatohorns: 'B hp', kidgoggles: 'A block', sleepmask: 'A light',

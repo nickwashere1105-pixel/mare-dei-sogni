@@ -355,6 +355,12 @@ window.CHUNK = (() => {
           break; } way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
       case 'pistol': p(.4, w.wood, turn); p(0, w.wood); way(1, n, (d) => (d > n - .6 && w.ring ? w.brass : w.barrel)); if (n > 3) p(2, w.hi); p(1, w.brass, 0); break;
       case 'rifle': way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
+      case 'whip': { // Kalifa's: a short grip, then a long thorned lash that hangs and curls
+        way(-3, 1.5, (d) => (d < -2 ? w.cap : R(d) % 2 ? w.wrap : w.hilt)); p(2, w.cap);
+        const dot = (t) => { const d = 2 + n * t, o = Math.sin(t * 8) * 3.2 * t; return [i + ca * d - sa * o, j + sa * d + ca * o + 9 * t * t]; };
+        for (let t = 0; t <= 1; t += .012) { const [x, y] = dot(t); put(F(x), F(y) + 1, w.lo); put(F(x), F(y), t > .9 ? w.hi : t < .6 ? w.hi2 : w.cord); }
+        for (let k = 1; k <= 6; k++) { const [x, y] = dot(k / 7); put(F(x), F(y) + (k % 2 ? -1 : 1), w.thorn); }
+        break; }
       case 'sling': if (w.big) { // Kuro Kabuto: a long black staff that opens into a great fork
         way(-5, 5, (d) => (d < -4 ? w.hi : d >= -1 && d <= 1 ? w.lo : w.wood)); way(-4, 5, w.lo, -up);
         for (let k = 0; k <= 4; k += .5) for (const s of [-1, 1]) { p(5 + k * .8, w.wood, s * k); p(4.5 + k * .8, w.hi, s * k); }

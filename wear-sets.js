@@ -225,6 +225,39 @@
   L.wb_bangle = { id: 'wb_bangle', slot: 'acc', at: 'wrist', side: 'o', kind: 'bangle', c: GREEN, d: GREEND, pic: ['.aa.', 'a..a', 'b..b', '.bb.'], ink: { a: GREEN, b: GREEND } };
   if (window.WEARART) WEARART.HAT.wbhat = (k) => { const s = k.hw / 8; hat((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
+  // ================= King Harald of Elbaf =================
+  const KRED = '#b41c2c', KREDD = '#6e0f1c', KREDL = '#e03a3c', KINSIDE = '#4c0c18', SCALE = '#f4c430', SCALEL = '#ffe678', SCALED = '#a8701c', EDGEK = '#1c1418', NAVYK = '#1e2842', PINKF = '#e0487c', PINKFD = '#a82456', PINKFL = '#f4789c', GREYF = '#d8d4cc', GREYFD = '#96929a', STRAP = '#2a2432';
+  const KCAPE = [KRED, KREDD, KREDL, KINSIDE, KREDD, KINSIDE];
+  // the two great points that stand up from his shoulders
+  const HORN2 = [[0, -5], [0, -4], [0, -3], [1, -3], [0, -2], [1, -2], [0, -1], [1, -1], [2, -1], [0, 0], [1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1]];
+  const peaks = (k) => { const y = k.ty; if (k.side) { HORN2.forEach(([x, j]) => k.put(k.cx - 6 + x, y + j, x === 0 ? KREDD : j < -2 ? KREDL : KRED)); return; }
+    for (const s of [-1, 1]) HORN2.forEach(([x, j]) => k.put(s < 0 ? k.cx - 8 + x : k.cx + 7 - x, y + j, x === 0 ? KREDD : j < -2 || x === 2 ? KREDL : KRED)); };
+  D.harald_cape = {
+    rear(k) { if (!k.back) long(k, KCAPE); },
+    body(k) { if (k.back) { long(k, KCAPE); return; }
+      for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? KINSIDE : KRED) : x >= w - 1 ? k.skin.d : k.skin.m); } },
+    over: peaks,
+  };
+  // golden scales, a black edge cut in a deep V, a string of gold beads round the neck
+  D.harald_armor = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0;
+      for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; const v = (x + (r & 1) * 2 + 40) % 4; k.put(x, k.ty + r, open && (x === k.cx - open - 1 || x === k.cx + open) ? EDGEK : v === 0 ? SCALEL : v === 3 ? SCALED : SCALE); } }
+    if (!k.back && !k.side) { k.put(k.cx - 1, k.ty + 2, EDGEK); k.put(k.cx, k.ty + 2, EDGEK); for (const [x, j] of [[-3, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, -1]]) k.put(k.cx + x, k.ty + j, x % 2 ? SCALEL : EDGEK); }
+    if (k.side) { k.put(k.cx + 1, k.ty - 1, SCALEL); k.put(k.cx + 2, k.ty, EDGEK); } } };
+  // dark trousers, a skirt of pink fur, the broad belt with its round gold seal, grey fur at the top of the boots
+  const furskirt = (k) => { const top = k.hipJ; for (let j = 0; j < 4; j++) { const x0 = k.side ? k.cx - 3 - (j > 1 ? 1 : 0) : k.cx - 5, x1 = k.side ? k.cx + 2 : k.cx + 4; for (let x = x0; x <= x1; x++) { const u = x + 70; if (j === 3 && u % 3 === 0) continue; k.put(x, top + j, (u + j * 2) % 5 === 0 ? PINKFL : (u + j) % 3 === 0 || x === x1 ? PINKFD : PINKF); } } };
+  const broad = (k) => { const [i, w] = k.side ? [k.cx - 3, 6] : [k.cx - 4, 8]; for (let x = 0; x < w; x++) { k.put(i + x, k.hipJ - 3, x % 2 ? GREYFD : STRAP); k.put(i + x, k.hipJ - 2, x % 3 === 1 ? SCALED : STRAP); k.put(i + x, k.hipJ - 1, x % 2 ? GREYF : GREYFD); }
+    if (!k.back) { const x = k.side ? i + w - 2 : k.cx - 2; k.box(x, k.hipJ - 3, k.side ? 2 : 3, 3, SCALE); k.put(x + 1, k.hipJ - 2, SCALED); k.put(x, k.hipJ - 3, SCALEL); } };
+  D.harald_trousers = {
+    legs(k) { if (k.legCells) k.legCells((x, y) => { const d = k.floor - y; if (d === 3) k.put(x, y, x % 2 ? GREYF : GREYFD); else if (d === 4 && x % 2 === 0) k.put(x, y, GREYF); }); },
+    waist(k) { if (k.back && k.B.cut === 'cape') return; furskirt(k); broad(k); },
+  };
+
+  L.harald_cape = { id: 'harald_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: KRED, sleeve: 0, under: '#d89c6c', trim: KREDD, deco: 'harald_cape' };
+  L.harald_armor = { id: 'harald_armor', slot: 'body', cut: 'vest', c: SCALE, sleeve: 0, deco: 'harald_armor' };
+  L.harald_trousers = { id: 'harald_trousers', slot: 'legs', pants: NAVYK, hem: 1, boot: '#6a2c1c', top: .72, sole: '#2a100a', deco: 'harald_trousers' };
+  L.harald_gauntlets = { id: 'harald_gauntlets', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'gauntlet', c: '#7a4022', d: '#4a2414', pic: ['.aaa.', 'acaca', 'aaaaa'], ink: { a: '#7a4022', c: SCALE } };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -299,5 +332,19 @@
     wb_hat: ['.........', '...aaa...', '..ababa..', '..aabaa..', '..ccccc..', 'aaaaaaaaa', '.a.bbb.a.', '.........', '.........'],
     wb_shirt: ['.aa...aa.', 'aaa...aaa', 'aaaa.aaaa', 'bbaa.aabb', '.baa.aab.', '..aa.aa..', '..aaaaa..', '..bbbbb..', '.........'],
     wb_trousers: ['.bbbbbbb.', '.aaaaaaa.', 'aaaa.aaaa', 'aaa...aaa', 'aaa...aaa', '.aa...aa.', '.cc...cc.', 'ccc...ccc', '.........'],
+  });
+
+  const harald = [
+    { id: 'harald_cape', name: 'King Harald’s Red Cape', cat: 'accessory', def: 14, weight: 5.5, poise: 6, desc: 'The long red cape of the king of Elbaf, two great points standing from its shoulders.', sprite: { clothes: 'coat', clothHex: '#b41c2c', trimHex: '#6e0f1c' }, icon: ['harald_cape', { a: '#b41c2c', b: '#e03a3c', c: '#6e0f1c' }] },
+    { id: 'harald_armor', name: 'King Harald’s Golden Scales', cat: 'armor', part: 'body', def: 18, weight: 9, poise: 8, desc: 'A breastplate of golden scales and a string of gold beads.', sprite: { clothes: 'vest', clothHex: '#f4c430' }, icon: ['harald_armor', { a: '#f4c430', b: '#a8701c', c: '#1c1418' }] },
+    { id: 'harald_trousers', name: 'King Harald’s Belt and Trousers', cat: 'armor', part: 'legs', def: 4, weight: 1.6, poise: 1, desc: 'A broad belt with a round gold seal, a skirt of pink fur, dark trousers and fur-topped boots.', sprite: { pantsHex: '#1e2842' }, icon: ['harald_trousers', { a: '#1e2842', b: '#e0487c', c: '#f4c430', d: '#d8d4cc' }] },
+    { id: 'harald_gauntlets', name: 'King Harald’s Gauntlets', cat: 'accessory', weight: .8, desc: 'Studded leather gauntlets, and a red ring round each arm.', icon: ['harald_gauntlets', { a: '#7a4022', b: '#b41c2c', c: '#f4c430' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(harald.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Harald', ...d })));
+  Object.assign(PX.ICONS, {
+    harald_cape: ['b.......b', 'ba.....ab', 'baa...aab', '.aaaaaaa.', '.aacccaa.', '.aacccaa.', 'aaac.caaa', 'aa.....aa', '.........'],
+    harald_armor: ['.cc...cc.', 'caac.caac', 'ababcbaba', '.abababa.', '.bababab.', '.abababa.', '.bbbbbbb.', '.........', '.........'],
+    harald_trousers: ['.ddddddd.', '.aaacaaa.', '.dddcddd.', 'bbbbbbbbb', '.bbbbbbb.', '.aa...aa.', '.aa...aa.', '.dd...dd.', '.........'],
+    harald_gauntlets: ['.bb......', '.........', '.aaa.....', 'acaca.bb.', 'aaaaa....', '.aaa.aaa.', '....acaca', '....aaaaa', '.........'],
   });
 })();

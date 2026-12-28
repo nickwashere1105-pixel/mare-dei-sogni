@@ -1639,6 +1639,45 @@
       return foe ? [foe.x, foe.y] : [x + cos(to) * d, y + sin(to) * d];
     });
   }
+  // ---------- Kalifa's thorn whip ----------
+  // Thorn Whirl: the lash swung right round, opening out in a widening coil of thorns
+  const WHIP = {
+    whirl: {
+      name: 'Thorn Whirl', m: 2.3, wu: .38, act: .32, rec: .42, stam: 30, stag: 100, knock: 230, cd: 9, inner: 18, grow: 72, open: .24, tone: [500, 1600],
+      tick(p, mv, dt, W) {
+        const M = WHIP.whirl; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        // each one once, as the coil opens past them (the ground it covers is a little flat, like the coil)
+        const reached = M.inner + M.grow * min(1, (p.t - mv.wu) / M.open) + 10; let n = 0;
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = (e.y - p.y) / .78; if (mv.hit.has(e) || hypot(dx, dy) > reached + (e.r || 8) || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; }
+        if (n) { W.freeze(.07); W.shake(7); }
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.26, .3, 3200); W.tone(300, .26, 'sawtooth', .08, 900); W.later(WHIP.whirl.open, () => { W.noise(.06, .55, 6000); W.tone(1800, .09, 'square', .14, -1200); }); });
+        return { k: 'whirl', ...S, t: 0, dur: .74 };
+      },
+    },
+  };
+  // Thorn Cage: three lashes at once, spreading wide and snapping shut on one spot
+  WHIP.cage = {
+    name: 'Thorn Cage', m: 2.9, wu: .44, act: .24, rec: .46, stam: 36, stag: 130, knock: 260, cd: 12, far: 188, wide: 62, burst: 34, open: .16, tone: [400, 1400],
+    tick(p, mv, dt, W) {
+      const M = WHIP.cage; if (p.t < mv.wu + M.open * .8 || mv.loosed) return; mv.loosed = 1;
+      const L = reach(W, p.x, p.y, p.face, M.far), c = cos(p.face), s = sin(p.face); let n = 0;
+      // everyone between the two outer lashes, and whoever stands where they close
+      for (const e of W.targets()) {
+        const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, side = abs(dy * c - dx * s), r = e.r || 8;
+        const inside = along > 0 && along < L && side < M.wide * sin(PI * along / max(1, L)) + 8 + r;
+        if ((!inside && !close(e, p.x + c * L, p.y + s * L, M.burst)) || !W.clear(p.x, p.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv, type: 'skill' }, p.face); n++;
+      }
+      if (n) { W.freeze(.1); W.shake(9); }
+    },
+    see(W, q, S) {
+      const d = reach(W, q.x, q.y, S.a, WHIP.cage.far);
+      loud(W, S.near, () => { W.noise(.18, .34, 3400); W.tone(280, .2, 'sawtooth', .09, 700); W.later(WHIP.cage.open, () => { for (let k = 0; k < 3; k++) W.later(k * .02, () => W.noise(.06, .5, 5200 + k * 600)); W.tone(1500, .12, 'square', .14, -1100); W.tone(70, .3, 'sawtooth', .16, -30); }); });
+      return { k: 'cage', ...S, d, t: 0, dur: .76 };
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1676,6 +1715,10 @@
   CASTS.punkknock.bare = true;
   CASTS.cleanup = [[0, {}], [.6, JAB(-6, -150, -4, -3)], [1, JAB(-8, -170, -6, 4)], [1.5, JAB(-6, -175, -4, 12)], [1.75, JAB(16, 0, 9, 12)], [1.95, JAB(9, 80, 6, 8)], [2.5, JAB(8, 85, 5, 6)], [3, {}]];
   CASTS.cleanup.bare = true;
+  CASTS.whirl = [[0, {}], [.7, JAB(-3, -160, -5, -5)], [1, JAB(-4, -190, -6, -6)], [1.2, JAB(10, -90, 6, 3)], [1.45, JAB(14, 0, 8, 8)], [1.7, JAB(10, 90, 7, 6)], [2, JAB(6, 180, 3, 2)], [2.5, JAB(8, 150, 4, 3)], [3, {}]];
+  CASTS.whirl.bare = true;
+  CASTS.cage = [[0, {}], [.6, JAB(-6, -150, -5, -5)], [1, JAB(-8, -172, -6, -8)], [1.3, JAB(14, -25, 8, 10)], [1.6, JAB(16, 5, 9, 12)], [2.5, JAB(10, 40, 6, 7)], [3, {}]];
+  CASTS.cage.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2176,5 +2219,72 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT }, casts: CASTS, draw: DRAW });
+  const LASH = ENERGY.palette(['#000000', '#0e0b14', '#1c1826', '#3a3348', '#8a80a0', '#f0ecff']);
+  // one black thorned lash along path(t), t from a to b: thick at the root, a thorn every so often, one side then the other
+  function lash(path, a, b, w0, w1) {
+    let last = path(a), run = 0, side = 1;
+    for (let t = a; t <= b; t += .004) {
+      const [x, y] = path(t), w = w0 + (w1 - w0) * t; blob(x, y, w * 1.25, w * 1.25, .6 + .3 * t, .6);
+      run += hypot(x - last[0], y - last[1]);
+      if (run > 22) { run = 0; side = -side; const to = atan2(y - last[1], x - last[0]) + side * 1.25, len = w * 4.6; for (let d = 0; d <= len; d += 2) { const u = d / len, r = max(1.2, w * 1.05 * (1 - u)); blob(x + cos(to) * d, y + sin(to) * d, r, r, .75 + .4 * u, .5); } }
+      last = [x, y];
+    }
+  }
+  DRAW.whirlcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, WHIP.whirl.wu); if (!casting(q, 'whirl') || u < .2) return;
+      // the lash drawn back and coiling behind, ready
+      const x = q.x - cos(q.face) * 20, y = q.y - HIP - sin(q.face) * 20, r = 6 + 14 * u, turn = e.t * 12;
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 40, y - 40, x + 40, y + 40, e.t)) return;
+        lash((t) => [x + cos(turn + t * 5.5) * r * (.35 + .65 * t), y + sin(turn + t * 5.5) * r * (.35 + .65 * t) * .75], 0, u, 3, 1.6);
+        paint(g, LASH);
+      });
+    },
+  };
+  DRAW.whirl = {
+    over(g, e) {
+      const M = WHIP.whirl, go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .4, .72); if (gone >= .98) return;
+      const cx = e.x, cy = e.y - HIP, TURNS = TAU * 1.55;
+      const path = (t) => { const a = e.a - 2.4 + t * TURNS + gone * 1.6, r = 5 + (M.inner + M.grow + 3) * t ** .85 + 14 * gone; return [cx + cos(a) * r, cy + sin(a) * r * .72]; };
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, cx - 150, cy - 130, cx + 150, cy + 130, e.t)) return;
+        lash(path, 0, max(.02, go * (1 - gone)), 6.5 * (1 - .55 * gone), 3.8 * (1 - .55 * gone));
+        // the crack at the tip as the coil is fully open
+        const t = e.t - M.open + .03, r = t < 0 ? 0 : 15 * ramp(t, 0, .05) * (1 - ramp(t, .1, .3));
+        if (r > 2) { const [x, y] = path(1); blob(x, y, r, r * .9, 1.25, 1); for (let j = 0; j < 8; j++) streak(x, y, j / 8 * TAU, 0, r * 2.6, r * .4, 1); }
+        paint(g, LASH);
+      });
+    },
+  };
+
+  DRAW.cagecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, WHIP.cage.wu); if (!casting(q, 'cage') || u < .2) return;
+      // three ends of the lash writhing behind, drawn back
+      const x = q.x - cos(q.face) * 16, y = q.y - HIP - sin(q.face) * 16, back = q.face + PI;
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 56, y - 56, x + 56, y + 56, e.t)) return;
+        for (const s of [-1, 0, 1]) lash((t) => { const d = 30 * t * u, a = back + s * .6, o = sin(t * 7 + e.t * 18 + s * 2) * 5 * t; return [x + cos(a) * d - sin(a) * o, y + sin(a) * d + cos(a) * o]; }, 0, 1, 3, 1.4);
+        paint(g, LASH);
+      });
+    },
+  };
+  DRAW.cage = {
+    over(g, e) {
+      const M = WHIP.cage, go = out(ramp(e.t, 0, M.open)), gone = ramp(e.t, .46, .74); if (gone >= .98) return;
+      const c = cos(e.a), sn = sin(e.a), y0 = e.y - HIP, L = max(40, e.d), thin = 1 - .55 * gone;
+      const at = (s) => (t) => { const along = 18 + (L - 18) * t, side = (s * M.wide * (L / M.far) * (1 + .12 * gone) + sin(t * 9 + s * 2 - e.t * 22) * 7 * (1 - ramp(e.t, .12, .3))) * sin(t * PI); return [e.x + c * along - sn * side, y0 + sn * along + c * side]; };
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 260, y0 - 240, e.x + 260, y0 + 240, e.t)) return;
+        for (const s of [-1, 0, 1]) lash(at(s), 0, max(.02, go * (1 - gone)), 5.8 * thin, 3.6 * thin);
+        const [mx, my] = at(0)(0), flash = 12 * (1 - ramp(e.t, .05, .26)); if (flash > 2) blob(mx, my, flash, flash * .85, 1.2, .8);
+        const t = e.t - M.open + .03, r = t < 0 ? 0 : 24 * ramp(t, 0, .05) * (1 - ramp(t, .14, .4));
+        if (r > 2) { const [x, y] = at(0)(1), far = 1 + ramp(t, .02, .26); blob(x, y, r, r * .9, 1.25, 1); for (let j = 0; j < 9; j++) streak(x, y, e.a + j / 9 * TAU, 0, r * (2 + (j % 2) * .5) * far, r * .3, 1); }
+        paint(g, LASH);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP }, casts: CASTS, draw: DRAW });
 })();
