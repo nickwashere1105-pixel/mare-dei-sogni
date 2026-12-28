@@ -25,6 +25,20 @@
     const t = i / n, u = 1 - t, x = u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], y = u * u * a[1] + 2 * u * t * c[1] + t * t * b[1], L = hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const k = i && i < n ? (i % 2 ? 1 : -.35) * amp * (.5 + rnd(seed + i)) * sin(PI * t) : 0; return [x - (b[1] - a[1]) / L * k, y + (b[0] - a[0]) / L * k];
   });
+  // points along a bowed line a-c-b, and the ribbon round them, w(t) wide
+  const bow = (a, c, b, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; };
+  function ribbon(a, c, b, w, upto = 1, n = 22) {
+    const A = [], B = [];
+    for (let i = 0; i <= n; i++) { const t = upto * i / n, [x, y] = bow(a, c, b, t), [px, py] = bow(a, c, b, max(0, t - .02)), [qx, qy] = bow(a, c, b, min(1, t + .02)), L = hypot(qx - px, qy - py) || 1, h = w(t) / 2, nx = -(qy - py) / L * h, ny = (qx - px) / L * h; A.push([x + nx, y + ny]); B.push([x - nx, y - ny]); }
+    return [...A, ...B.reverse()];
+  }
+  // several shapes as ONE body: all the dark rims first, then each colour over all of them, so no line shows where they meet
+  function body(g, parts) {
+    for (const p of parts) if (p.red) poly(g, p.red, H.red, H.ink);
+    for (const p of parts) if (p.red) poly(g, p.red, H.red, null);
+    for (const p of parts) if (p.ink) poly(g, p.ink, H.ink, null);
+    for (const p of parts) if (p.white) poly(g, p.white, H.white, null);
+  }
   const tint = (g, e, col, a) => { if (a <= .01 || !e.cam) return; const was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = col; g.fillRect(e.cam[0] - 60, e.cam[1] - 60, 1500, 900); g.globalAlpha = was; };
 
   const ACE = {
@@ -88,36 +102,33 @@
         over(g, e, now) {
           const q = e.q, u = ramp(e.t, 0, ACE.ace1.wu), c = cos(q.face), s = sin(q.face), h = [q.x - c * 4, q.y - HIP - s * 3], f = floor(now / 90), grow = out(ramp(u, .1, .9));
           if (grow < .15) return;
-          const tip = [h[0] - c * 52 * grow, h[1] - s * 30 * grow - 38 * grow], mx = (h[0] + tip[0]) / 2, my = (h[1] + tip[1]) / 2, w = 26 * grow, nx = -(tip[1] - h[1]), ny = tip[0] - h[0], L = hypot(nx, ny) || 1;
-          layered(g, [...edge(h, [mx + nx / L * w, my + ny / L * w], tip, 8, 9 * grow, f), ...edge(tip, [mx - nx / L * w, my - ny / L * w], h, 8, 9 * grow, f + 40).slice(1, -1)], mx, my);
+          const tip = [h[0] - c * 52 * grow, h[1] - s * 30 * grow - 38 * grow], mx = (h[0] + tip[0]) / 2, my = (h[1] + tip[1]) / 2, w = 15 * grow, nx = -(tip[1] - h[1]), ny = tip[0] - h[0], L = hypot(nx, ny) || 1;
+          layered(g, [...edge(h, [mx + nx / L * w, my + ny / L * w], tip, 8, 5 * grow, f), ...edge(tip, [mx - nx / L * w, my - ny / L * w], h, 8, 5 * grow, f + 40).slice(1, -1)], mx, my);
           blade(g, h[0], h[1], h[0] + (tip[0] - h[0]) * .8, h[1] + (tip[1] - h[1]) * .8, 3 + 2 * u, H.white, null, null);
         },
       },
-      // the verdict: one shape, a great slanted crescent that pours back to where the cut began; then the one dark seam it left
+      // the verdict: one slender crescent, held to the blade by one fine thread; then the thin seam it leaves
       ace1: {
         dim(e) { return .66 * (1 - ramp(e.t, e.far + .5, e.far + 1)); },
-        flash(e) { return .3 * (1 - ramp(e.t, 0, .07)); },
-        // the seam: a single line of black lightning along the whole cut, taken back from its start
+        flash(e) { return .22 * (1 - ramp(e.t, 0, .07)); },
         ground(g, e) {
-          const c = cos(e.a), s = sin(e.a), y = e.y - HIP, len = min(e.d, ACE.ace1.speed * e.t) + 40, from = out(ramp(e.t, e.far + .5, e.dur - .05)) * len; if (len - from < 24) return;
-          const n = max(3, floor(len / 34)), mid = [], A = [], B = [];
-          for (let i = 0; i <= n; i++) { const d = len * i / n - 40, k = i && i < n ? (i % 2 ? 1 : -1) * (9 + 9 * rnd(i + 970)) : 0; if (d + 40 >= from) mid.push([e.x + c * d - s * k, y + s * d + c * k]); }
-          if (mid.length < 2) return;
-          mid.forEach(([x, py], i) => { const h = 9 * sin(PI * (i + .5) / mid.length); A.push([x - s * h, py + c * h]); B.push([x + s * h, py - c * h]); });
-          poly(g, [...A, ...B.reverse()], H.ink, H.red);
+          const c = cos(e.a), s = sin(e.a), len = min(e.d, ACE.ace1.speed * e.t) + 40, from = out(ramp(e.t, e.far + .45, e.dur - .05)) * len; if (len - from < 24) return;
+          const at = (d) => [e.x + c * (d - 40), e.y - HIP + s * (d - 40)], a = at(from), b = at(len);
+          poly(g, ribbon(a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b, (t) => 7 * sin(PI * t)), H.ink, H.red);
         },
         over(g, e, now) {
           const M = ACE.ace1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .3), tilt = (c < 0 ? -1 : 1) * .55;
           tint(g, e, '#3a0008', .6 * (1 - ramp(e.t, .14, .46)));
           if (die >= 1) return;
-          const R = (62 + 62 * out(ramp(e.t, 0, .14))) * (1 + die * .2), ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, hy + px * st + py * ct]; };
-          const front = Array.from({ length: 25 }, (_, i) => { const b = (i / 24 * 2 - 1) * 1.45; return turn(cos(b) * R * .62, sin(b) * R); });
-          const len = min(gone + 70, 270) * (1 - die * .8), tail = [x - c * len, hy - s * len], f = floor(now / 90), in1 = turn(R * .5, R * .3), in2 = turn(R * .5, -R * .3);
-          const shape = [...front, ...edge(front[24], in1, tail, 10, 13, f).slice(1), ...edge(tail, in2, front[0], 10, 13, f + 20).slice(1, -1)], heart = turn(R * .56, 0), was = g.globalAlpha;
-          g.globalAlpha = was * (1 - die);
-          layered(g, shape, heart[0], heart[1]);
-          // the edge of the blade inside it, white
-          stroke(g, front.slice(3, 22).map(([px, py]) => [px - c * 3, py - s * 3]), 5, H.white);
+          const R = (70 + 66 * out(ramp(e.t, 0, .14))) * (1 + die * .18), thin = 1 - die, ct = cos(tilt), st = sin(tilt), turn = (u, v) => { const px = c * u - s * v, py = s * u + c * v; return [x + px * ct - py * st, hy + px * st + py * ct]; };
+          // the crescent: a long curve, fat only at its middle, needle-fine at both ends
+          const arc = (b, back) => turn(cos(b) * R * .5 - back * cos(b / 1.45 * PI / 2), sin(b) * R), span = Array.from({ length: 29 }, (_, i) => (i / 28 * 2 - 1) * 1.45), moon = (wide, in0 = 0) => [...span.map((b) => arc(b, in0)), ...span.slice().reverse().map((b) => arc(b, in0 + wide))];
+          // the thread: from the blade that cut to the back of the crescent
+          const q = e.q, sword = [q.x + cos(e.a) * 18, q.y - HIP + sin(e.a) * 10], back = arc(0, 16 * thin), mid = [(sword[0] + back[0]) / 2 - s * 10, (sword[1] + back[1]) / 2 + c * 10];
+          const was = g.globalAlpha; g.globalAlpha = was * (1 - die * die);
+          body(g, [{ red: ribbon(sword, mid, back, (t) => (1 + 9 * t * t) * thin), ink: ribbon(sword, mid, back, (t) => 4 * t * t * thin) }, { red: moon(24 * thin), ink: moon(14 * thin, 5 * thin) }]);
+          // the keen edge, one fine white line along the front
+          stroke(g, span.slice(2, 27).map((b) => arc(b, 2)), 3, H.white);
           g.globalAlpha = was;
         },
       },
@@ -131,7 +142,7 @@
           blade(g, x, y + 4, x, y - h * .82, 4, H.white, null, null);
         },
       },
-      // one body from first to last: a column falls, swells into a dome where it lands, and sinks into the wave that leaves it
+      // one body from first to last: the Haki leaves the blade, arcs over and breaks where it lands, still held to the sword
       ace2: {
         dim(e) { return .84 * (1 - ramp(e.t, 1.05, 1.5)); },
         flash(e) { const d = e.t - ACE.ace2.press; return d >= 0 ? .14 * (1 - ramp(d, 0, .09)) : 0; },
@@ -144,19 +155,21 @@
           for (const [dr, w, col] of [[0, thick, H.red], [-thick * .2, thick * .4, H.ink]]) for (const half of [0, PI]) stroke(g, SWORDS.pix.arc(e.x, e.y, R + dr, (R + dr) * .5, 0, half, half + PI), w, col);
         },
         over(g, e, now) {
-          const M = ACE.ace2, x = e.x, d = e.t - M.press, fall = ramp(e.t, 0, M.press), y = e.y;
+          const M = ACE.ace2, x = e.x, y = e.y, d = e.t - M.press, q = e.q, c = cos(e.a), s = sin(e.a);
           tint(g, e, '#2a0006', .42 * ramp(d, 0, .05) * (1 - ramp(d, .15, .5)));
-          const grow = out(ramp(d, 0, .13)), sink = ramp(d, .18, .55), slim = 1 - ramp(d, .22, .68); if (slim <= .03 && sink >= 1) return;
-          // its outline: how wide it is at every height
-          const low = y - 330 * (1 - fall * fall), neck = max(3, 30 * (.35 + .65 * fall) * slim), R = max(neck, M.radius * grow * (1 + sink * .2)), dh = M.radius * .85 * grow * (1 - sink), top = y - 470;
-          const side = [[neck * .5, top]];
-          for (let i = 0; i <= 14; i++) { const k = 1 - i / 14, w = neck + (R - neck) * sqrt(max(0, 1 - k * k)); side.push([w, low - dh * k - (i ? 0 : 6)]); }
-          const base = Array.from({ length: 13 }, (_, i) => { const a = i * PI / 12; return [x + cos(a) * R, low + sin(a) * R * max(.3 * grow, 1.8 * (1 - grow))]; });
-          const shape = [...side.map(([w, py]) => [x + w, py]), ...base.slice(1, -1), ...side.slice().reverse().map(([w, py]) => [x - w, py])];
-          poly(g, shape, H.red, H.ink);
-          poly(g, shape.map(([px, py]) => [x + (px - x) * .68, low + (py - low) * .82]), H.ink, null);
-          const core = (1 - ramp(d, .06, .4));
-          if (core > .05) poly(g, shape.map(([px, py]) => [x + (px - x) * .34 * core, low + (py - low) * (d < 0 ? .96 : .5 * core + .1)]), H.white, null);
+          const grow = out(ramp(d, 0, .13)), sink = ramp(d, .2, .6), slim = 1 - ramp(d, .24, .56); if (slim <= .03 && sink >= 1) return;
+          // the stream: from the point of the brought-down blade, up and over, onto the spot
+          const sword = [q.x + c * 22, q.y - HIP + 9 + s * 12], land = [x, y - 6], over = [(sword[0] + x) / 2, min(sword[1], y) - 40 - hypot(x - sword[0], y - sword[1]) * .65], head = d < 0 ? out(ramp(e.t, 0, M.press)) : 1;
+          const stream = (k, root, neck) => ribbon(sword, over, land, (t) => (root + (neck - root) * t * t) * k * slim, head), parts = [];
+          if (slim > .03) parts.push({ red: stream(1, 9, 48), ink: stream(.64, 9, 48), white: d < .22 ? stream(.2 * (1 - ramp(d, .1, .34)), 12, 48) : null });
+          // the dome it swells into, sitting on the floor
+          if (d >= 0 && sink < 1) {
+            const f = floor((d < 0 ? 0 : d) / .07), R = M.radius * grow * (1 + .15 * sink) * (1 - ramp(d, .34, .6) * .8), h = M.radius * .86 * grow * (1 - sink),
+              // its crown is torn into tongues that leap: the lightning is the dome's own outline
+              dome = (k, kh) => Array.from({ length: 41 }, (_, i) => { const a = i * TAU / 40, v = sin(a), m = v < -.05 ? (i % 2 ? .86 : 1.1 + .4 * rnd(i * 3 + f * 17) * (1 - sink)) : 1; return [x + cos(a) * R * k * m, y + v * (v > 0 ? R * .3 : h * m) * kh]; }), core = 1 - ramp(d, .05, .36);
+            parts.push({ red: dome(1, 1), ink: dome(.72, .76), white: core > .05 ? dome(.34 * core, .42 * core) : null });
+          }
+          body(g, parts);
         },
       },
     },
