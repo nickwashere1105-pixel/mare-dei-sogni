@@ -1381,7 +1381,27 @@
         const M = KUMA.kspiral; return { k: 'kspiral', ...S, d: reach(W, q.x, q.y, S.a, M.far), t: 0, dur: M.act + .42 };
       },
     },
+    // Chime Waves: the rings are shaken once and the sound rolls out in golden waves, one after another
+    kchime: {
+      name: 'Chime Waves', m: 2.8, wu: .46, act: .5, rec: .34, stam: 36, stag: 150, knock: 230, cd: 13, far: 210, arc: 1.15, tone: [700, 1500],
+      tick(p, mv, dt, W) {
+        const M = KUMA.kchime; if (p.t < mv.wu) return;
+        if (!mv.hit) mv.hit = new Set();
+        if (mv.done) return;
+        const u = ramp(p.t, mv.wu, mv.wu + M.act), front = chimeFront(u), c = cos(p.face), s = sin(p.face); let n = 0; if (u >= 1) mv.done = 1;
+        // the leading wave is a half ring, flattened as the ground is
+        for (const e of W.targets()) { if (mv.hit.has(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, side = (dy * c - dx * s) / .62, r = e.r || 8; if (along < -6 || hypot(along, side) > front + r || abs(atan2(side, max(0, along))) > M.arc || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++; }
+        if (n) { W.freeze(.06); W.shake(7); }
+      },
+      see(W, q, S) {
+        const M = KUMA.kchime;
+        loud(W, S.near, () => { for (let k = 0; k < 4; k++) W.later(k * .09, () => { W.tone(1560 + k * 220, .55, 'triangle', .1 - k * .012, -70); W.noise(.16, .2, 3000 - k * 300); }); W.tone(90, .5, 'sawtooth', .14, -36); });
+        return { k: 'kchime', ...S, t: 0, dur: M.act + .42 };
+      },
+    },
   };
+  // how far the first wave has rolled, u of the way through
+  const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
   const galeFront = (d, u) => 40 + (d - 40) * (1 - (1 - u) * (1 - u));
   // the arms pump in and out, a little high and a little low, then one hardest thrust
@@ -1392,6 +1412,9 @@
   CASTS.pipegale.bare = true;
   CASTS.kspiral = [[0, {}], [.75, JAB(-5, 0, -9, -3)], [1, JAB(-9, 0, -11, -6)], [1.2, JAB(17, 0, 9, 13)], [2.5, JAB(16, 0, 8, 12)], [3, {}]];
   CASTS.kspiral.bare = true;
+  // lifted high, the rings shaken, then brought down level
+  CASTS.kchime = [[0, {}], [.5, JAB(-2, -75, 2, -3)], [.7, JAB(-2, -92, 3, -4)], [.85, JAB(-2, -68, 3, -4)], [1, JAB(-3, -90, 4, -5)], [1.2, JAB(14, 0, 8, 11)], [2.5, JAB(13, 0, 7, 9)], [3, {}]];
+  CASTS.kchime.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
   // one thrust of the storm: a stab that never thins to nothing at the root, so every one stays joined to the knot
   function jab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = max(min(4.5, h), h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8)); if (r >= 2 && (u < .96 || r < 5)) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.45 + .6 * min(1, u * 1.6)), .5); } }
@@ -1476,5 +1499,34 @@
     over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => thrusting(g, e, e.cam))); },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA }, casts: CASTS, draw: DRAW });
+  const BELL = ENERGY.palette(['#4a2a04', '#8a5a0c', '#d09a1c', '#ffcc3c', '#ffeaa0', '#ffffff']);
+  DRAW.kchimecharge = {
+    over() {},
+    ground(g, e) {
+      const q = e.q, u = ramp(e.t, 0, KUMA.kchime.wu); if (!casting(q, 'kchime') || u < .25) return;
+      // small rings of sound ripple off the shaken staff
+      const C = club(q, CASTS.kchime), x = C.hx + C.dx * 24, y = C.hy + C.dy * 24;
+      if (field(camOf(g), x - 50, y - 40, x + 50, y + 40, e.t)) { for (let n = 0; n < 2; n++) { const v = (e.t * 4 + n * .5) % 1, R = 8 + 30 * v; for (let i = 0; i <= 50; i++) { const a = i / 50 * TAU, r = max(1.6, 3.4 * (1 - v) * u + 1); blob(x + cos(a) * R, y + sin(a) * R * .7, r, r, .55 + .35 * (1 - v), .7); } } paint(g, BELL); }
+    },
+  };
+  // four waves, one inside the next, strung on the beam of sound that leaves the rings
+  function chime(g, e, cam) {
+    const M = KUMA.kchime, c = cos(e.a), s = sin(e.a), [hx, hy] = ringsOf(e.q, 'kchime', e.a), x0 = e.x + c * 16, y0 = e.y - HIP + s * 16;
+    const fade = 1 - ramp(e.t, M.act + .06, e.dur); if (fade <= .03 || !field(cam, x0 - 250, y0 - 220, x0 + 250, y0 + 220, e.t)) return;
+    let lead = 0;
+    for (let n = 0; n < 4; n++) {
+      const t = e.t - n * .09; if (t < 0) continue; const R = chimeFront(ramp(t, 0, M.act)) - 6 * n, th = (13 - n * 2) * fade * min(1, t / .07 + .3); lead = max(lead, R);
+      for (let i = 0; i <= 80; i++) { const v = i / 80, an = -M.arc + 2 * M.arc * v, k = sin(v * PI), r = th * (.3 + .7 * k); if (r >= 1.6) { const u = cos(an) * R, w = sin(an) * R * .62; blob(x0 + c * u - s * w, y0 + s * u + c * w, r, r, (.45 + .65 * k) * (.55 + .45 * fade), .8); } }
+    }
+    // the beam lets go of the staff and follows the waves out
+    const tail = out(ramp(e.t, .25, M.act + .3)), bx = x0 + c * (lead - 4), by = y0 + s * (lead - 4);
+    for (let i = 0; i <= 60; i++) { const v = tail + (1 - tail) * i / 60, r = max(2.4, 6.5 * (1 - .5 * v) * fade); blob(hx + (bx - hx) * v, hy + (by - hy) * v, r, r * .85, .85 * fade, .7); }
+    paint(g, BELL);
+  }
+  DRAW.kchime = {
+    ground(g, e) { chime(g, e, camOf(g)); },
+    over(g, e) { const q = e.q; around(g, q, e.cam, () => beyond(g, q.x, q.y - HIP, e.a, () => chime(g, e, e.cam))); },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA }, casts: CASTS, draw: DRAW });
 })();
