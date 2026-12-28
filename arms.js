@@ -2,7 +2,7 @@
 // They come in through SWORDS.add (swords.js), which gives them the keys, the cooldowns, the friends' screens and the drawing tools.
 'use strict';
 (() => {
-  const { sin, cos, min, max, floor, hypot, atan2, abs, PI } = Math, TAU = PI * 2;
+  const { sin, cos, min, max, floor, ceil, round, hypot, atan2, abs, PI } = Math, TAU = PI * 2;
   const { poly, stroke, blade, rnd, ramp, out, HIP } = SWORDS.pix;
 
   // ---------- reach ----------
@@ -863,7 +863,7 @@
   };
 
   // Firebird Star: the seed leaves the fork as a great bird of fire that goes straight through everything in its road (arms-bird.js paints it)
-  const BIRDF = { size: .56, lead: 115, fade: .65 };
+  const BIRDF = { size: .56, lead: 115, fade: .65, burnt: 2.1 };
   const birdAt = (t) => { const M = KABUTO.firebird, k = ramp(t, 0, M.act); return BIRDF.lead + M.far * (.55 * k + .45 * out(k)) + 20 * ramp(t, M.act, M.act + BIRDF.fade); };
   KABUTO.firebird = {
     name: 'Firebird Star', m: 4.4, wu: 1, act: .9, rec: .45, stam: 60, stag: 220, knock: 260, cd: 24, far: 110, half: 56, tone: [90, 500],
@@ -881,7 +881,10 @@
       const M = KABUTO.firebird;
       loud(W, S.near, () => { W.noise(M.act + .5, .45, 800); W.noise(.3, .3, 3200); W.tone(1500, .5, 'sawtooth', .1, -900); W.tone(70, 1.1, 'sawtooth', .24, 30); W.shake(13); W.later(M.act, () => { W.noise(.7, .4, 500); W.tone(48, .8, 'square', .16, -20); W.shake(14); }); });
       const C = club(q, CASTS.firebird);
-      return { k: 'firebird', ...S, sx: C.hx + C.dx * 14, sy: C.hy - 8, t: 0, dur: M.act + BIRDF.fade };
+      const c = cos(S.a), sn = sin(S.a), along = (e) => (e.x - q.x) * c + (e.y - q.y) * sn;
+      // whoever stands in its road: a pillar of flame goes up under each as the bird reaches them
+      const T = W.targets().filter((e) => along(e) > 0 && along(e) < birdAt(M.act) + 80 && abs((e.y - q.y) * c - (e.x - q.x) * sn) < M.half + (e.r || 8) && W.clear(q.x, q.y, e.x, e.y)).slice(0, 6).map((e) => [e.x, e.y, along(e)]);
+      return { k: 'firebird', ...S, T, sx: C.hx + C.dx * 14, sy: C.hy - 8, t: 0, dur: M.act + BIRDF.burnt };
     },
   };
   CASTS.firebird = [[0, {}], [.3, { r: [11, -3], ang: -90, l: [3, -3], lean: 1, crouch: 4, wide: 12 }], [.9, { r: [12, -3], ang: -90, l: [-8, -3], lean: -6, crouch: 7, wide: 15 }], [1, AIM], [2.5, AIM], [3, {}]];
@@ -899,16 +902,48 @@
       });
     },
   };
+  // a ring thrown out over the ground: one unbroken band, white inside, red at its rim
+  function shock(g, x, y, k, R) {
+    if (k <= 0 || k >= 1) return; const r = R * out(k), w = 26 * (1 - k) + 5; g.save(); g.globalAlpha *= 1 - k * k;
+    for (const [d, col] of [[0, '#b02408'], [w * .3, '#ff8214'], [w * .62, '#ffe05c']]) { g.fillStyle = col; const a = r - d, b = a - w * .4, n = ceil(a); for (let j = -ceil(a * .5); j <= a * .5; j += 2) { const v = j / (a * .5), u = j / (b * .5), o = a * Math.sqrt(max(0, 1 - v * v)), i = abs(u) < 1 ? b * Math.sqrt(1 - u * u) : 0; if (i > 0) { g.fillRect(round2(x - o), round2(y + j), max(2, round2(o - i)), 2); g.fillRect(round2(x + i), round2(y + j), max(2, round2(o - i)), 2); } else g.fillRect(round2(x - o), round2(y + j), round2(o * 2), 2); } }
+    g.restore();
+  }
+  const oval = (g, x, y, rx, ry, col) => { g.fillStyle = col; for (let j = -round2(ry); j <= ry; j += 2) { const o = rx * Math.sqrt(max(0, 1 - (j / ry) ** 2)); g.fillRect(round2(x - o), round2(y + j), round2(o * 2), 2); } };
   DRAW.firebird = {
-    dim: (e) => .42 * (1 - ramp(e.t, KABUTO.firebird.act, e.dur)),
+    dim: (e) => .42 * (1 - ramp(e.t, KABUTO.firebird.act, KABUTO.firebird.act + BIRDF.fade)),
+    // the road it leaves burning, and a pillar under everyone it goes through: one fire along the ground
+    ground(g, e) {
+      const M = KABUTO.firebird, t = e.t, c = cos(e.a), s = sin(e.a), head = birdAt(min(t, M.act)) + 30, die = ramp(t, M.act + 1, e.dur), on = (d) => [e.x + c * d, e.y + 4 + s * d];
+      const A = on(34), B = on(max(36, head));
+      g.save(); g.globalAlpha *= 1 - ramp(t, e.dur - .5, e.dur);
+      for (let d = 40; d < head; d += 8) { const [x, y] = on(d); oval(g, x, y + 2, 16 + 7 * rnd(d), 7 + 3 * rnd(d + 1), 'rgba(28,10,4,.5)'); }
+      // the light it throws on the ground as it passes over
+      if (t < M.act + .3) { const [x, y] = on(birdAt(t)); oval(g, x, y, 130, 52, 'rgba(255,130,30,.13)'); oval(g, x, y, 80, 32, 'rgba(255,170,60,.16)'); }
+      const m0 = g.getTransform(), cam = [-m0.e / m0.a, -m0.f / m0.d];
+      PLUMES.fire(g, cam, [min(A[0], B[0]) - 70, min(A[1], B[1]) - 150, max(A[0], B[0]) + 70, max(A[1], B[1]) + 40], t, [0, -1], 22, (m) => {
+        m.globalCompositeOperation = 'lighten';
+        PLUMES.line(m, [A[0], A[1], (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, B[0], B[1]], 9 * (1 - .6 * die), .62 * (1 - die));
+        for (const [x, y, d] of e.T) {
+          const since = t - M.act * ramp(d - 60, 0, birdAt(M.act) - 60), up = out(ramp(since, 0, .16)) * (1 - ramp(since, 1.05, 1.6)); if (since < 0 || up <= .02) continue;
+          const H = 150 * up, W = 30 * up + 5;
+          PLUMES.blade(m, [x - W, y + 6, x - W * .35, y - H * .4, x, y - H, x + W * .35, y - H * .4, x + W, y + 6, x, y + 14, x - W, y + 6], .78);
+          PLUMES.line(m, [x, y + 4, x - 3, y - H * .3, x, y - H * .62], W * .55, 1);
+        }
+      });
+      g.restore();
+      shock(g, e.x, e.y + 2, ramp(t, 0, .34), 74);
+      for (const [x, y, d] of e.T) shock(g, x, y + 4, ramp(t - M.act * ramp(d - 60, 0, birdAt(M.act) - 60), 0, .36), 62);
+      const [hx, hy] = on(birdAt(M.act) + 10); shock(g, hx, hy, ramp(t, M.act + .08, M.act + .55), 150);
+    },
     over(g, e) {
-      const M = KABUTO.firebird, t = e.t, c = cos(e.a), s = sin(e.a), d = birdAt(t), x = e.x + c * d, y = e.y - 30 + s * d, end = ramp(t, M.act, e.dur), grow = out(ramp(t, 0, .18));
+      const M = KABUTO.firebird, t = e.t, c = cos(e.a), s = sin(e.a), d = birdAt(t), x = e.x + c * d, y = e.y - 30 + s * d, end = ramp(t, M.act, M.act + BIRDF.fade), grow = out(ramp(t, 0, .18));
       const size = .25 + (BIRDF.size - .25) * grow, beat = sin(t * 17), flap = .78 + .3 * beat, body = t < M.act + .14 ? 1 : 0, bx = x - c * 30 * size, by = y - s * 30 * size;
-      g.save(); g.globalAlpha *= 1 - ramp(t, M.act + BIRDF.fade * .45, e.dur);
+      if (t >= M.act + BIRDF.fade) return;
+      g.save(); g.globalAlpha *= 1 - ramp(t, M.act + BIRDF.fade * .45, M.act + BIRDF.fade);
       // one fire: the trail from the fork, the bird and, at the end, the blaze it breaks into
       PLUMES.fire(g, e.cam, [e.cam[0], e.cam[1], e.cam[0] + 660, e.cam[1] + 380], t, pull(c, s), 30, (m) => {
         m.globalCompositeOperation = 'lighten';
-        const from = ramp(t, M.act * .7, e.dur), k = (v) => [e.sx + (bx - e.sx) * v, e.sy + (by - e.sy) * v];
+        const from = ramp(t, M.act * .7, M.act + BIRDF.fade), k = (v) => [e.sx + (bx - e.sx) * v, e.sy + (by - e.sy) * v];
         for (let i = 0; i < 12; i++) { const v0 = from + (1 - from) * i / 12, v1 = from + (1 - from) * (i + 1) / 12, A = k(v0), B = k(v1); PLUMES.line(m, [...A, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + sin(i * 1.7 - t * 20) * 3, ...B], 6 + 14 * v1, .62 + .3 * v1); }
         if (body) PLUMES.bird(m, x, y, e.a, size, flap, t);
         if (end > 0) {
@@ -920,6 +955,9 @@
       }, [e.q.x - c * 5, e.q.y - 18, 13, 24, c, s]);
       if (body) PLUMES.eye(g, x, y, e.a, size);
       g.restore();
+      // the whole screen lights up as it leaves the fork and as it breaks
+      const lit = max(.3 * (1 - ramp(t, 0, .14)), t > M.act + .06 ? .34 * (1 - ramp(t, M.act + .06, M.act + .24)) : 0);
+      if (lit > 0 && !e.calm) { g.fillStyle = `rgba(255,190,90,${lit})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
     },
   };
 
