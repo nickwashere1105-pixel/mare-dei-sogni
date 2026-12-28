@@ -89,6 +89,7 @@
     const ring = (v, c, c2 = c) => { const [x, y] = along(v), i = flat ? F(x) : R(x - w / 2), j = flat ? R(y - w / 2) : F(y); for (let n = 0; n < w; n++) put(flat ? i : i + n, flat ? j + n : j, dim(n === w - 1 && w > 1 ? c2 : c)); return [i, j]; };
     for (const { q, side: sd } of O.extra) {
       if (sd !== me && !q.both) continue;
+      if (q.kind === 'cuffs') { ring(.68, q.d); ring(.78, q.c); ring(.88, q.d); continue; }
       if (q.kind === 'spikes') { ring(.7, q.c); const [i, j] = ring(.84, q.c, q.d), x = i + (right ? w : -1); put(x, j, dim('#c8ccd8')); put(x, j - 2, dim('#c8ccd8')); put(x, j - 1, dim(q.c)); continue; }
       if (q.at === 'armband') { ring(.3, q.c); const [i, j] = ring(.42, q.d, q.c); put(i + (right ? w : -1), j + (F(t / 260) % 2), dim(q.c)); }
       if (q.at === 'wrist') { if (q.kind === 'pose') { ring(.68, q.d); const [i, j] = ring(.82, q.d), x = i + (right ? w : -1); put(x, j, dim(q.needle)); put(x, j - 1, dim(q.c)); } else { ring(.72, q.c, q.d); ring(.86, q.d); } }
@@ -105,6 +106,7 @@
       if (q.at === 'tail') { const y = ty + th - 2, d = side ? -1 : back ? -1 : 1, x = side ? tx : cx; for (let n = 0; n < 11; n++) P(x + d * n, y + Math.min(n, 4), 2, 2, q.c); for (let n = 0; n < 10; n++) P(x + d * 11, y + 4 - n, 2, 1, q.c); for (let r = 0; r < 4; r++) P(x + d * 11 - r, y - 10 + r, 2 + r * 2, 1, q.c); }
       if (q.at === 'waist') {
         const y = ty + th - 3, left = front || near === 'o', sway = R(S(t / 300));
+        if (q.kind === 'studbelt') { P(tx - 1, y - 3, tw + 2, 2, '#f2efe4'); P(tx, y - 1, tw, 5, q.c); for (let x = 1; x < tw; x += 3) { P(tx + x, y, 1, 1, q.d); P(tx + x, y + 2, 1, 1, q.d); } P(tx - 1, y + 4, tw + 2, 2, '#f2efe4'); if (!back) { const x = side ? tx + tw - 3 : cx - 2; P(x, y, side ? 3 : 4, 3, q.d); P(x + 1, y + 1, 1, 1, q.c); } }
         if (q.kind === 'wrap') for (let n = 0; n < 6; n++) P(tx, y + 2 - n, tw, 1, n % 2 ? q.d : q.c);
         if (q.kind === 'sash') { const h = q.wide ? 4 : 3; P(tx, y + 3 - h, tw, h - 1, q.c); P(tx, y + 2, tw, 1, q.d); const x = back ? (left ? tx + tw - 2 : tx) : side ? tx : left ? tx : tx + tw - 2; P(x - 1, y + 1, 3, 3, q.c); P(x, y + 4, 2, 4, q.c); P(x + (left ? -1 : 1) + sway, y + 5, 1, 4, q.d); }
         if (q.kind === 'belt') { P(tx, y, tw, 2, q.c); P(tx, y + 2, tw, 1, q.d); if (!back) { const x = side ? tx + tw - 3 : cx - 2; P(x, y - 1, side ? 3 : 5, 5, q.buckle); P(x + 1, y, 1, 3, q.mark); P(x + 1, y, 2, 1, q.mark); P(x + 1, y + 2, 2, 1, q.mark); } }
@@ -140,7 +142,7 @@
     for (const { q, side: sd } of O.extra) {
       if ((sd !== me && !q.both) || len < 4) continue;
       if (q.at === 'armband') { for (let i = len * .2; i <= len * .5; i++) ring(i, q.c); ring(len * .34, q.d); const [x, y] = at(len * .4), o = right ? 1 : -1, w2 = R(S(t / 260)); if (len * .4 <= end) { P(x + (o > 0 ? w : -3), y + w2, 3, 1, f(q.c)); P(x + (o > 0 ? w + 2 : -4), y + 1 + w2, 2, 2, f(q.c)); } }
-      if (q.at === 'wrist') { if (q.kind === 'pose') { ring(len * .62, q.d); ring(len * .75, q.d); const [x, y] = at(Math.min(end, len * .7)), X = x + (right ? w : -3); P(X, y - 1, 3, 3, f(q.c)); P(X + 1, y - 2, 1, 1, f(q.c)); P(X, y - 1, 1, 1, '#ffffff'); P(X + 1, y, 2, 1, f(q.needle)); } else { ring(len * .55, q.c); ring(len * .65, q.c); ring(len * .82, q.d); } }
+      if (q.at === 'wrist') { if (q.kind === 'cuffs') { ring(len * .6, q.d); for (let i = len * .65; i < len * .83; i++) ring(i, q.c); ring(len * .85, q.d); } else if (q.kind === 'pose') { ring(len * .62, q.d); ring(len * .75, q.d); const [x, y] = at(Math.min(end, len * .7)), X = x + (right ? w : -3); P(X, y - 1, 3, 3, f(q.c)); P(X + 1, y - 2, 1, 1, f(q.c)); P(X, y - 1, 1, 1, '#ffffff'); P(X + 1, y, 2, 1, f(q.needle)); } else { ring(len * .55, q.c); ring(len * .65, q.c); ring(len * .82, q.d); } }
     }
   }
   function hand(k, x, y, ang, right, dark) {
