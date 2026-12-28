@@ -110,8 +110,8 @@
   const hoop = (put, hx, hy, side, back) => { const x = side ? hx + 3 : back ? hx + 8 : hx - 1, g = back ? 1 : -1; put(x, hy + 5, GOLD); put(x + g, hy + 6, GOLD); put(x, hy + 7, GOLDD); };
   if (window.CHUNK) CHUNK.HATS.rocksring = ({ hx, hy, side, back }) => hoop(CHUNK.brush.put, hx, hy, side, back);
 
-  L.rocks_coat = { id: 'rocks_coat', slot: 'body', cut: 'cape', c: COAT, sleeve: 0, under: '#d89c6c', trim: COATL, deco: 'rocks_coat' };
-  L.rocks_trousers = { id: 'rocks_trousers', slot: 'legs', pants: PANTS, hem: 1, boot: BOOTS, top: .8, sole: COATD, deco: 'rocks_trousers' };
+  L.rocks_coat = { id: 'rocks_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: COAT, sleeve: 0, under: '#d89c6c', trim: COATL, deco: 'rocks_coat' };
+  L.rocks_trousers = { id: 'rocks_trousers', slot: 'legs', pants: PANTS, hem: 1, boot: BOOTS, top: .8, sole: COATD, with: 'rocks_belt', deco: 'rocks_trousers' };
   L.rocks_belt = { id: 'rocks_belt', slot: 'acc', at: 'waist', side: 'o', kind: 'studbelt', deco: 'rocks_belt', c: LEATHER, d: GOLD, pic: ['aaaaa', 'babab', 'aaaaa'], ink: { a: PELT, b: GOLD } };
   L.rocks_cuffs = { id: 'rocks_cuffs', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'cuffs', c: LEATHER, d: GOLD, pic: ['bbbb', 'aaaa', 'bbbb'], ink: { a: LEATHER, b: GOLD } };
   L.rocks_earring = { id: 'rocks_earring', slot: 'head', cut: 'rocksring', c: GOLD };
@@ -138,10 +138,10 @@
       shoulders(k); },
   };
 
-  // ---------- the pink shirt, open down the chest, its sleeves turned up (the sleeves: wear-acc.js) ----------
-  const shirt = (k) => { const coated = k.B.deco === 'roger_coat'; if (k.back && k.B.cut === 'cape') return;
+  // ---------- the pink shirt, open down the chest, its sleeves turned up  ----------
+  const shirt = (k) => { if (k.back && k.B.cut === 'cape') return;
     for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 2 ? 2 : r < 4 ? 1 : 0, band = k.lady && (r === 1 || r === 2);
-      for (let x = i + (coated ? 1 : 0); x < i + w - (coated ? 1 : 0); x++) { if (x >= k.cx - open && x < k.cx + open && !band) continue; k.put(x, k.ty + r, x >= i + w - 2 ? PINKD : PINK); } }
+      for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open && !band) continue; k.put(x, k.ty + r, x >= i + w - 2 ? PINKD : PINK); } }
     if (!k.back && !k.side) { k.put(k.cx - 3, k.ty, PINKL); k.put(k.cx + 2, k.ty, PINKL); } };
   D.roger_shirt = { body: shirt };
 
@@ -152,9 +152,9 @@
     const kx = k.side ? k.cx - 3 : k.cx - 4; for (let j = 1; j < 4; j++) k.put(kx - (j > 2 ? 1 : 0), k.hipJ + j, j === 3 ? BRAIDD : BRAID); };
   D.roger_sash = { body: obi };
 
-  L.roger_coat = { id: 'roger_coat', slot: 'body', cut: 'cape', c: CRIM, sleeve: 0, under: '#d89c6c', trim: BRAID, deco: 'roger_coat' };
+  L.roger_coat = { id: 'roger_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: CRIM, sleeve: 0, under: '#d89c6c', trim: BRAID, deco: 'roger_coat' };
   L.roger_trousers = { id: 'roger_trousers', slot: 'legs', pants: '#eaa428', hem: 1, seam: '#b87418', boot: '#502c1e', top: .8, sole: '#24120c' };
-  L.roger_shirt = { id: 'roger_shirt', slot: 'acc', at: 'shirt', side: 'o', both: 1, kind: 'shirtsleeves', deco: 'roger_shirt', c: PINK, d: PINKD, pic: ['aa.aa', 'aa.aa', 'bbbbb'], ink: { a: PINK, b: PINKD } };
+  L.roger_shirt = { id: 'roger_shirt', slot: 'body', cut: 'vest', c: PINK, sleeve: 5, arm: PINK, deco: 'roger_shirt' };
   L.roger_sash = { id: 'roger_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'obi', deco: 'roger_sash', c: BRAID, d: BRAIDD, pic: ['aaaaa', 'bbbbb', 'a....'], ink: { a: BRAID, b: BRAIDD } };
 
   // ================= Monkey D. Garp, in his prime =================
@@ -169,26 +169,26 @@
       for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), band = k.lady && (r === 1 || r === 2); for (let x = 0; x < w; x++) k.put(i + x, k.ty + r, band ? (x >= w - 1 ? SNOWD : SNOW) : x >= w - 1 ? k.skin.d : k.skin.m); } },
     over: shoulders,
   };
-  // the white double-breasted jacket, its gold buttons (the sleeves: wear-acc.js)
+  // the white double-breasted jacket, its gold buttons 
   D.garp_jacket = { body(k) { if (k.back && k.B.cut === 'cape') return;
     for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r === 0 ? 2 : r === 1 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 2 ? SNOWD : SNOW); } }
     if (!k.back) for (let r = 2; r < k.torN; r += 2) { if (k.side) k.put(k.cx + 1, k.ty + r, BRAID); else { k.put(k.cx - 2, k.ty + r, BRAID); k.put(k.cx + 1, k.ty + r, BRAID); } } } };
   // the striped shirt: all of it on its own, only the open collar above a jacket (the cuffs: wear-acc.js)
   const stripe = (x) => (((x % 2) + 2) % 2 ? NAVY : SNOW);
-  D.garp_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return; const jacket = k.O.extra.some((e) => e.q.id === 'garp_jacket');
+  D.garp_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return; const jacket = [k.O.body, k.O.under].some((q) => q && q.id === 'garp_jacket');
     if (!jacket) for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 2 ? 1 : 0; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 1 ? NAVYD : stripe(x)); } }
     if (k.back) return;
     if (k.side) { k.put(k.cx + 1, k.ty, NAVY); k.put(k.cx + 2, k.ty, SNOW); k.put(k.cx + 2, k.ty + 1, NAVY); return; }
     for (const s of [-1, 1]) { const x = (d) => (s < 0 ? k.cx - 1 - d : k.cx + d); k.put(x(2), k.ty, NAVY); k.put(x(1), k.ty, SNOW); k.put(x(1), k.ty + 1, NAVY); k.put(x(0), k.ty + 2, NAVY); if (!jacket) continue; k.put(x(3), k.ty, NAVYD); } } };
 
-  L.garp_coat = { id: 'garp_coat', slot: 'body', cut: 'cape', c: SNOW, sleeve: 0, under: '#d89c6c', trim: NAVY, deco: 'garp_coat' };
+  L.garp_coat = { id: 'garp_coat', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: SNOW, sleeve: 0, under: '#d89c6c', trim: NAVY, deco: 'garp_coat' };
   L.garp_trousers = { id: 'garp_trousers', slot: 'legs', pants: '#eceef4', hem: 1, seam: SNOWD, boot: '#24222c', top: .85, sole: '#0e0d12' };
-  L.garp_jacket = { id: 'garp_jacket', slot: 'acc', at: 'jacket', side: 'o', both: 1, kind: 'jacketsleeves', deco: 'garp_jacket', c: SNOW, d: SNOWD, pic: ['aa.aa', 'ababa', 'aaaaa'], ink: { a: SNOW, b: BRAID } };
+  L.garp_jacket = { id: 'garp_jacket', slot: 'body', cut: 'vest', c: SNOW, sleeve: 99, arm: SNOW, deco: 'garp_jacket' };
   L.garp_shirt = { id: 'garp_shirt', slot: 'acc', at: 'shirt', side: 'o', both: 1, kind: 'stripedcuffs', z: 1, deco: 'garp_shirt', c: NAVY, d: SNOW, pic: ['ab.ba', 'ababa', 'ababa'], ink: { a: NAVY, b: SNOW } };
 
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
-  L.imu_cape = { id: 'imu_cape', slot: 'body', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
+  L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
   L.imu_skirt = { id: 'imu_skirt', slot: 'legs', pants: INK, hem: 1, knee: YEL, boot: null, top: 1, sole: null, deco: 'imu_skirt' };
   L.imu_bands = { id: 'imu_bands', slot: 'acc', at: 'wrist', side: 'o', both: 1, kind: 'spikes', c: INK, d: '#4a4258', pic: ['b.b.b', 'aaaaa', 'b.b.b'], ink: { a: INK, b: '#c8ccd8' } };
   L.imu_tail = { id: 'imu_tail', slot: 'acc', at: 'tail', side: 'o', deco: 'imu_tail', c: INK, d: SHEEN, pic: ['.a.', 'aaa', '.a.', '.a.'], ink: { a: INK } };
@@ -197,9 +197,8 @@
 
   const set = 'Imu', items = [
     { id: 'imu_crown', name: 'Imu’s Horns and Ring of Eyes', cat: 'armor', part: 'head', def: 5, weight: .6, poise: 0, desc: 'Two black horns, and behind them a black ring that looks back at whoever looks.', sprite: { acc: 'imucrown' }, icon: ['imu_crown', { a: INK, b: '#f08a28' }] },
-    { id: 'imu_cape', name: 'Imu’s Red Cape', cat: 'armor', part: 'body', def: 14, weight: 5.5, poise: 5, desc: 'A great red cape with a standing collar, dark inside, burning black and white at the hem.', sprite: { clothes: 'coat', clothHex: RED, trimHex: REDD }, icon: ['coat', { c: RED, d: REDD, w: LINING, g: WHITE }] },
+    { id: 'imu_cape', name: 'Imu’s Red Cape and Wristbands', cat: 'accessory', def: 14, weight: 5.5, poise: 5, desc: 'A great red cape with a standing collar, dark inside, burning black and white at the hem, with spiked wristbands.', sprite: { clothes: 'coat', clothHex: RED, trimHex: REDD }, icon: ['coat', { c: RED, d: REDD, w: LINING, g: WHITE }] },
     { id: 'imu_skirt', name: 'Imu’s Skirt of Skulls', cat: 'armor', part: 'legs', def: 2, weight: 1, poise: 0, desc: 'A furred belt with steel rings, over stripes, black and gold, and three horned skulls.', sprite: { pantsHex: INK }, icon: ['imu_skirt', { a: INK, b: YEL, c: BONE, d: FUR }] },
-    { id: 'imu_bands', name: 'Imu’s Spiked Wristbands', cat: 'accessory', passive: 'Worn for the look.', weight: .2, desc: 'A black band with points for each wrist.', icon: ['imu_bands', { a: INK, b: '#c8ccd8' }] },
     { id: 'imu_tail', name: 'Imu’s Arrow Tail', cat: 'accessory', passive: 'Worn for the look.', weight: .2, desc: 'A long black tail that ends in an arrow head.', icon: ['imu_tail', { a: INK }] },
   ];
   if (window.ITEMS) ITEMS.add(items.map((d) => ({ rarity: 'mythical', wardrobe: true, set, ...d })));
@@ -212,9 +211,8 @@
 
   const rocks = [
     { id: 'rocks_earring', name: 'Rocks’s Gold Earring', cat: 'armor', part: 'head', def: 1, weight: .1, poise: 0, desc: 'One gold ring, worn by a man who meant to be king of the world.', sprite: { acc: 'rocksring' }, icon: ['rocks_earring', { a: '#f4c838', b: '#a8781c' }] },
-    { id: 'rocks_coat', name: 'Rocks’s Black Coat', cat: 'armor', part: 'body', def: 16, weight: 6, poise: 6, desc: 'A huge ragged black coat with a thick collar, thrown over a bare chest.', sprite: { clothes: 'coat', clothHex: '#191520', trimHex: '#3c3450' }, icon: ['coat', { c: '#3c3450', d: '#191520', w: '#09070d', g: '#3c3450' }] },
-    { id: 'rocks_trousers', name: 'Rocks’s Sashed Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.2, poise: 0, desc: 'Dark trousers with an orange sash, a gold chain and white fur over the boots.', sprite: { pantsHex: '#4c3e74' }, icon: ['rocks_trousers', { a: '#3c3450', b: '#f09a20', c: '#f4c838', d: '#f2efe4' }] },
-    { id: 'rocks_belt', name: 'Rocks’s Studded Belt', cat: 'accessory', passive: 'Worn for the look.', weight: .4, desc: 'A very wide black belt with two rows of gold studs, edged in white fur.', icon: ['rocks_belt', { a: '#3c3450', b: '#f4c838', c: '#f2efe4' }] },
+    { id: 'rocks_coat', name: 'Rocks’s Black Coat', cat: 'accessory', def: 16, weight: 6, poise: 6, desc: 'A huge ragged black coat with a thick collar, thrown over a bare chest.', sprite: { clothes: 'coat', clothHex: '#191520', trimHex: '#3c3450' }, icon: ['coat', { c: '#3c3450', d: '#191520', w: '#09070d', g: '#3c3450' }] },
+    { id: 'rocks_trousers', name: 'Rocks’s Belt and Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.2, poise: 0, desc: 'A wide studded belt edged in fur, dark trousers, an orange sash and a gold chain.', sprite: { pantsHex: '#4c3e74' }, icon: ['rocks_trousers', { a: '#3c3450', b: '#f09a20', c: '#f4c838', d: '#f2efe4' }] },
     { id: 'rocks_cuffs', name: 'Rocks’s Wrist Cuffs', cat: 'accessory', passive: 'Worn for the look.', weight: .2, desc: 'A black cuff with gold edges for each wrist.', icon: ['rocks_cuffs', { a: '#3c3450', b: '#f4c838' }] },
   ];
   if (window.ITEMS) ITEMS.add(rocks.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Rocks', ...d })));
@@ -226,9 +224,9 @@
   });
 
   const roger = [
-    { id: 'roger_coat', name: 'Roger’s Captain’s Coat', cat: 'armor', part: 'body', def: 16, weight: 5.5, poise: 6, desc: 'The long red coat of the King of the Pirates, braided in gold, with a gold chain across the chest.', sprite: { clothes: 'coat', clothHex: '#a81e34', trimHex: '#f4c838' }, icon: ['coat', { c: '#a81e34', d: '#70121f', w: '#423a50', g: '#f4c838' }] },
+    { id: 'roger_coat', name: 'Roger’s Captain’s Coat', cat: 'accessory', def: 16, weight: 5.5, poise: 6, desc: 'The long red coat of the King of the Pirates, braided in gold, with a gold chain across the chest.', sprite: { clothes: 'coat', clothHex: '#a81e34', trimHex: '#f4c838' }, icon: ['coat', { c: '#a81e34', d: '#70121f', w: '#423a50', g: '#f4c838' }] },
     { id: 'roger_trousers', name: 'Roger’s Gold Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.1, poise: 0, desc: 'Gold-orange trousers tucked into brown boots.', sprite: { pantsHex: '#eaa428' }, icon: ['roger_trousers', { a: '#eaa428', b: '#b87418', c: '#502c1e' }] },
-    { id: 'roger_shirt', name: 'Roger’s Open Shirt', cat: 'accessory', passive: 'Worn for the look.', weight: .3, desc: 'A pink shirt, open down the chest, the sleeves turned up.', icon: ['roger_shirt', { a: '#dc7890', b: '#9c5064' }] },
+    { id: 'roger_shirt', name: 'Roger’s Open Shirt', cat: 'armor', part: 'body', def: 3, weight: .8, poise: 0, sprite: { clothes: 'vest', clothHex: '#dc7890' }, desc: 'A pink shirt, open down the chest, the sleeves turned up.', icon: ['roger_shirt', { a: '#dc7890', b: '#9c5064' }] },
     { id: 'roger_sash', name: 'Roger’s Gold Sash', cat: 'accessory', passive: 'Worn for the look.', weight: .3, desc: 'A wide gold sash with a string of beads slung across it.', icon: ['roger_sash', { a: '#f4c838', b: '#b4821e', c: '#cfc8c0' }] },
   ];
   if (window.ITEMS) ITEMS.add(roger.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Roger', ...d })));
@@ -239,9 +237,9 @@
   });
 
   const garp = [
-    { id: 'garp_coat', name: 'Garp’s Marine Coat', cat: 'armor', part: 'body', def: 16, weight: 5.5, poise: 6, desc: 'The white coat of a Marine hero, black inside, gold on the shoulders and Justice on the back.', sprite: { clothes: 'coat', clothHex: '#f2f3f7', trimHex: '#f4c838' }, icon: ['coat', { c: '#f2f3f7', d: '#b6bccc', w: '#17151e', g: '#f4c838' }] },
+    { id: 'garp_coat', name: 'Garp’s Marine Coat', cat: 'accessory', def: 16, weight: 5.5, poise: 6, desc: 'The white coat of a Marine hero, black inside, gold on the shoulders and Justice on the back.', sprite: { clothes: 'coat', clothHex: '#f2f3f7', trimHex: '#f4c838' }, icon: ['coat', { c: '#f2f3f7', d: '#b6bccc', w: '#17151e', g: '#f4c838' }] },
     { id: 'garp_trousers', name: 'Garp’s White Trousers', cat: 'armor', part: 'legs', def: 3, weight: 1.1, poise: 0, desc: 'Plain white uniform trousers over black boots.', sprite: { pantsHex: '#eceef4' }, icon: ['garp_trousers', { a: '#eceef4', b: '#b6bccc', c: '#24222c' }] },
-    { id: 'garp_jacket', name: 'Garp’s Buttoned Jacket', cat: 'accessory', weight: .5, desc: 'A white double-breasted officer’s jacket with gold buttons.', icon: ['garp_jacket', { a: '#f2f3f7', b: '#b6bccc', c: '#f4c838' }] },
+    { id: 'garp_jacket', name: 'Garp’s Buttoned Jacket', cat: 'armor', part: 'body', def: 9, weight: 3, poise: 3, sprite: { clothes: 'jacket', clothHex: '#f2f3f7' }, desc: 'A white double-breasted officer’s jacket with gold buttons.', icon: ['garp_jacket', { a: '#f2f3f7', b: '#b6bccc', c: '#f4c838' }] },
     { id: 'garp_shirt', name: 'Garp’s Striped Shirt', cat: 'accessory', weight: .3, desc: 'A blue and white striped shirt, collar open, the cuffs showing.', icon: ['garp_shirt', { a: '#2c58a8', b: '#f2f3f7' }] },
   ];
   if (window.ITEMS) ITEMS.add(garp.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Garp', ...d })));
