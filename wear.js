@@ -127,6 +127,7 @@
     tsujishibai: { art: 'katana', carry: 'hip', len: 24, long: true, brush: true, blade: '#b8823a', edge: '#e8c070', hilt: '#7a1c22', wrap: '#e8e0c8', guard: '#d8ac3c', ink: '#14141c', sheen: '#4a4a6a', tassel: '#d8303a', saya: '#14141c', band: '#d8ac3c' },
     kogatana: { art: 'cutlass', carry: 'hip', len: 7, bend: 0, pendant: true, blade: '#eef3f8', spine: '#9aa8bc', hilt: '#d8ac3c', guard: '#ffd76a', gem: '#2ab070', saya: '#8a6a24', band: '#2ab070' },
     eclipse: { art: 'cutlass', carry: 'hip', len: 24, long: true, bend: .5, bow: true, blade: '#cfd4de', spine: '#3a3446', hilt: '#3a1a22', guard: '#d8ac3c', saya: '#e8e0cc', band: '#d8ac3c' },
+    cerberus: { art: 'cutlass', carry: 'hip', len: 21, long: true, bend: .8, bow: true, blade: '#ffe27a', spine: '#c8901c', hilt: '#3a1a5a', guard: '#e8a82c', saya: '#3a1a5a', band: '#ffd76a' },
     greatsword: { art: 'great', carry: 'back', len: 16, wide: 3, blade: '#7e828c', hi: '#acb0ba', notch: 1, guard: '#8a6a32', hilt: '#4a2e1a', end: 'flat' },
     saber: { art: 'great', carry: 'back', len: 19, wide: 4, blade: '#8f99a8', hi: '#e4eaf2', cutting: 1, guard: '#33333d', hilt: '#8a2a24', end: 'slant' },
     temperedgreat: { art: 'great', carry: 'back', len: 18, wide: 3, blade: '#b4c0d0', hi: '#f6fbff', guard: '#e0b84c', hilt: '#23304e', end: 'point' },
