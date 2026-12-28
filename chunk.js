@@ -255,7 +255,15 @@ window.CHUNK = (() => {
         p(-1, w.hilt); way(1, n, (d) => (d > n - .6 ? '#ffffff' : w.blade), w.bend ? up * .4 : 0); if (w.guard) p(.6, w.guard); break;
       case 'great': { const z = n + (w.end === 'bulb' ? 0 : 1); way(-2.5, 0, (d) => (d < -2 ? w.guard : R(d) % 2 ? mix(w.hilt, '#ffffff', .18) : w.hilt)); way(1.5, z - (w.end === 'flat' ? 0 : 1), w.blade); way(1.5, z, w.hi, up); if (w.wide > 3) way(2, z - 1, w.blade, -up); if (w.end === 'bulb') for (const e of [-1, 0, 1]) way(z - 1, z + 1, e === up ? w.hi : w.blade, e); for (const e of [-2, -1, 0, 1]) p(1, w.guard, e * -up); break; }
       case 'staff': way(-w.tail / 2, n, (d) => (w.rings && (d > n - 1.2 || d < -w.tail / 2 + 1.2) ? w.rings[0] : R(d) % 4 === 0 ? w.hi : d < 0 ? w.lo : w.wood)); if (w.leaf) { p(n, w.leaf[0], 1); p(n - 1, w.leaf[1], -1); p(n + 1, w.leaf[0]); } break;
-      case 'spear': { const h = R(w.head / 2); way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
+      case 'spear': { const h = R(w.head / 2);
+        // a naginata with a sword's blade on each end: dark line round the haft and round both curved blades, a guard under each
+        if (w.twin) { const INK = '#14141c', t = R(w.tail / 2) + 1;
+          for (let d = -t; d <= n - .5; d += .5) { p(d, INK, 1); p(d, INK, -1); p(d, R(d) % 3 === 0 ? w.lo : w.wood); }
+          for (const [s, from] of [[1, n - 1], [-1, t]]) { const at = (d, o, c) => p(s * (from + d), c, s * (o - .8 * Math.sin(Math.PI * Math.min(1, d / (h + 1)))) * up);
+            for (let d = .5; d <= h + 1; d += .5) { at(d, 2, INK); at(d, -1, INK); } at(h + 2, 0, INK);
+            for (let d = .5; d <= h + 1; d += .5) { at(d, 0, d > h ? '#ffffff' : w.blade); if (d < h) at(d, 1, w.spine); }
+            for (const o of [-1.5, -.5, .5, 1.5]) p(s * from, w.collar, o); }
+          break; } way(-w.tail / 2, n, (d) => (d < 0 ? w.lo : w.wood)); if (w.collar) p(n, w.collar); if (w.tassel) { p(n - 1, w.tassel, 1); p(n - 1, w.tassel, -1); } way(n + 1, n + h, (d) => (d > n + h - .6 ? '#ffffff' : w.blade)); if (w.tip === 'fork') { for (const e of [-1.5, 1.5]) way(n + 1, n + h, w.spine, e); p(n + 1, w.spine, 1); p(n + 1, w.spine, -1); } else if (w.tip === 'glaive') way(n + 1, n + h - 1, w.spine, up); else p(n + 1, w.spine, up); break; }
       case 'pistol': p(.4, w.wood, turn); p(0, w.wood); way(1, n, (d) => (d > n - .6 && w.ring ? w.brass : w.barrel)); if (n > 3) p(2, w.hi); p(1, w.brass, 0); break;
       case 'rifle': way(-2, 2, (d) => (d < -1 ? w.lo : w.wood)); way(2.5, n + 1, (d) => (w.brass && R(d) === 3 ? w.brass : w.barrel)); if (w.scope) { p(1, '#2c2c36', up); p(2, '#8adcec', up); } break;
       case 'sling': p(0, w.wood); p(1, w.wood); p(2, w.hi, 1); p(2, w.wood, -1); p(3, w.hi, 1); p(3, w.wood, -1); p(3, w.gem || w.band, 0); break;

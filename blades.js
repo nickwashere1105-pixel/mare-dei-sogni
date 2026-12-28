@@ -1613,6 +1613,9 @@
     });
   }
 
+  // ================= Kessui, Hannyabal's naginata with a blade on each end =================
+  ITEMS.add([sword('kessui', 'Kessui', 'spear', 154, 5.6, { str: 'A', dex: 'B', tec: 'B' }, 'legendary', 'The double naginata of Impel Down\'s vice warden. Its name means blood sucker.', 'Hell Charge', 'Inferno Hell Wheel')]);
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
