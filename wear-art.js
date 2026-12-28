@@ -62,6 +62,14 @@ window.WEARART = (() => {
     rifle(x, y, a, q) { const b = a + Math.PI, sa = S(a), ca = C(a); line(x, y, b, 5, q.wood, 2); line(x, y, b, 5, q.lo, 2, 4); line(x, y, a, q.len, q.barrel); line(x, y, a, 6, q.wood, 2); if (q.brass) { line(x, y, a, 7, q.brass, 2, 6.5); line(x, y, a, q.len, q.brass, 1, q.len - .5); } if (q.scope) { const o = [x + sa * 2, y - ca * 2]; line(...o, a, 5, '#2c2c36', 1, -1); line(...o, a, 5, '#8adcec', 1, 5); line(...o, a, -.5, q.brass, 1, -1); } return tipOf(x, y, a, q.len + 1); },
     sling(x, y, a, q) { line(x, y, a + 90 * D, 2.5, q.wood); const [tx, ty] = tipOf(x, y, a, 2), n = q.len; line(tx, ty, a - 32 * D, n, q.hi); line(tx, ty, a + 32 * D, n, q.wood); const p1 = tipOf(tx, ty, a - 32 * D, n), p2 = tipOf(tx, ty, a + 32 * D, n); for (const v of [.25, .5, .75]) P(p1[0] + (p2[0] - p1[0]) * v, p1[1] + (p2[1] - p1[1]) * v, 1, 1, q.band); if (q.gem) P(tx, ty, 1, 1, q.gem); return tipOf(x, y, a, 4); },
     // what is worn on the fists. a = the direction of the arm
+    axes(x, y, a, q) {
+      const b = a + Math.PI, sa = S(a), ca = C(a), n = q.len, o = -turned, at = (d, s) => [x + ca * d - sa * s * o, y + sa * d + ca * s * o];
+      line(x, y, b, 4, q.hilt, 2); line(x, y, a, n + 2, q.hilt, 2); line(x, y, a, 4, q.wrap, 2); line(x, y, b, 4.5, q.guard, 2, 3);
+      // the half moon of the head, from the haft out to its edge
+      for (let d = n - 8; d <= n + 3; d += .5) { const t = (d - (n - 8)) / 11, reach = 9 * Math.sin(Math.PI * (.12 + .76 * t)) * (1 - .34 * Math.exp(-(((t - .5) * 5) ** 2))); for (let s = .5; s <= reach; s += .5) { const [px, py] = at(d, s); P(px, py, 1, 1, s > reach - 1.4 ? q.edge : s > reach - 4 ? q.blade : q.spine); } }
+      for (let s = .5; s <= 4; s += .5) for (let d = n - 4 + s * .4; d <= n - 1 - s * .4; d += .5) { const [px, py] = at(d, -s); P(px, py, 1, 1, s > 2.5 ? q.blade : q.spine); }
+      line(x, y, a, n - 1, q.guard, 2, n - 4);
+      return tipOf(x, y, a, n + 3); },
     fist(x, y, a, q, dark) {
       const c = dark ? shade(q.c, -.2) : q.c, lo = dark ? shade(q.lo, -.2) : q.lo, hi = q.hi && (dark ? shade(q.hi, -.2) : q.hi);
       if (q.style === 'wraps') { P(x - 1, y - 1, 3, 3, c); P(x - 1, y, 3, 1, lo); }
@@ -73,12 +81,12 @@ window.WEARART = (() => {
   // the weapon in the hand. L = the looks of the three hands, other = the free hand [x, y, angle], kind as in game.js: katana2 and katana3 are two and three swords
   function weapon(kind, x, y, ang, other, L, back) {
     const q = L[0], a = ang * D; if (!q || kind === 'unarmed') return null; turned = back ? -1 : 1; let t; // seen from behind the whole world is turned over, and so is the bow of a blade
-    if (q.art === 'daggers') { t = ART.dagger(x, y, a, q); if (other) { part('handL'); ART.dagger(other[0], other[1], other[2] * D, q); part('handR'); } }
+    if (q.art === 'daggers' || q.art === 'axes') { const draw = q.art === 'axes' ? ART.axes : ART.dagger; t = draw(x, y, a, q); if (other) { part('handL'); draw(other[0], other[1], other[2] * D, q); part('handR'); } }
     else if (q.art === 'fist') t = tipOf(x, y, a, 4); // it is part of the hand: see hand()
     else { if (other && L[1] && kind !== 'katana') { part('handL'); ART.katana(other[0], other[1], other[2] * D, L[1]); part('handR'); } t = ART[q.art](x, y, a, q); }
     turned = 1; return t; }
   // the kind that a look belongs to: when they do not match (a pirate who fights with bare hands in a transformation), nothing is held
-  const KIND = { katana: 'katana', cutlass: 'cutlass', daggers: 'daggers', great: 'greatsword', staff: 'staff', spear: 'spear', pistol: 'pistol', rifle: 'rifle', sling: 'slingshot', fist: 'knuckles' };
+  const KIND = { katana: 'katana', cutlass: 'cutlass', daggers: 'daggers', axes: 'daggers', great: 'greatsword', staff: 'staff', spear: 'spear', pistol: 'pistol', rifle: 'rifle', sling: 'slingshot', fist: 'knuckles' };
   const armed = (O, kind) => (O.arms[0] && KIND[O.arms[0].art] === kind.replace(/[23]$/, '') ? O.arms : null);
 
   // ================= weapons that wait =================
@@ -95,7 +103,7 @@ window.WEARART = (() => {
     if (q.art === 'sling') { P(x, y, 1, 4, q.wood); P(x - 1, y - 2, 1, 2, q.hi); P(x + 1, y - 2, 1, 2, q.hi); P(x, y - 1, 1, 1, q.gem || q.wood); P(x - 1, y + 1, 1, 2, q.band); }
     if (q.art === 'fist') { P(x - 1, y, 3, 3, q.c); P(x - 1, y + 2, 3, 1, q.lo); P(x - 1, y, 2, 1, q.hi || q.c); } }
   // long things cross the back, held by a strap over the chest
-  const rests = (q, x, y, a) => { if (q.art !== 'daggers') return ART[q.art](x, y, a, q); ART.dagger(x, y, a, q); ART.dagger(x + 3, y + 1, a + (C(a) < 0 ? -.45 : .45), q); }; // a pair of daggers is two things
+  const rests = (q, x, y, a) => { if (q.art !== 'daggers' && q.art !== 'axes') return ART[q.art](x, y, a, q); const draw = q.art === 'axes' ? ART.axes : ART.dagger; draw(x, y, a, q); draw(x + 3, y + 1, a + (C(a) < 0 ? -.45 : .45), q); }; // a pair of daggers is two things
   const BACKLEAN = { side: 112, front: 126, back: 54 };
   function backed(k, q, n) {
     if (k.low) return across(k, q, n); const { cx, ty, side, back } = k, ang = (side ? BACKLEAN.side + n * 8 : back ? BACKLEAN.back - n * 74 : BACKLEAN.front - n * 72) * D, long = q.art === 'staff' || q.art === 'spear', x = side ? cx - 3 - n : cx + (back ? 0 : 4) + (long ? 0 : back ? -4 : 0) - (n && !side ? 6 : 0), y = ty - (side || long ? 0 : 1) + (long ? 4 : 0); rests(q, x, y, ang); }
@@ -322,7 +330,7 @@ window.WEARART = (() => {
   // what the third sword looks like in the teeth
   const teeth = (x, y, a, q, len) => ART.katana(x, y, a * D, q, len);
   // a weapon alone, for the icons
-  const alone = (id, x, y, ang, other) => { const q = WEAR.LOOKS[id]; if (!q) return; if (q.art === 'fist') { ART.fist(x, y, ang * D, q); return; } if (q.art === 'daggers') { ART.dagger(x, y, ang * D, q); if (other) ART.dagger(other[0], other[1], other[2] * D, q); return; } ART[q.art](x, y, ang * D, q); };
+  const alone = (id, x, y, ang, other) => { const q = WEAR.LOOKS[id]; if (!q) return; if (q.art === 'fist') { ART.fist(x, y, ang * D, q); return; } if (q.art === 'daggers' || q.art === 'axes') { const draw = q.art === 'axes' ? ART.axes : ART.dagger; draw(x, y, ang * D, q); if (other) draw(other[0], other[1], other[2] * D, q); return; } ART[q.art](x, y, ang * D, q); };
   // for the bodies that paint their own arms and legs (neko.js): the colour at t, 0 = shoulder or hip, 1 = wrist or ankle. null = skin
   const limbs = (O) => { const q = O.body, long = q.sleeve >= 90, cut = long ? .92 : q.sleeve / 13, main = q.arm || q.base && q.cut !== 'wrap' && q.base || q.c, g = O.gloves[0], L = O.legs.near; return { glove: g ? g.c : null, legAt: (t) => L[t <= 0 ? 0 : t >= 1 ? 23 : (t * 24) | 0], armAt: (t) => (g && t > .84 ? g.cuff : t < cut ? (long && q.cuff && t > .76 ? q.cuff : q.cut === 'shirt' ? (Math.floor(t * 12) % 2 ? q.c : main) : q.cut === 'scale' ? (Math.floor(t * 14) % 3 === 1 ? q.hi : main) : q.mail ? (Math.floor(t * 14) % 2 ? q.mail : main) : main) : q.wrist && t > .55 ? (Math.floor(t * 12) % 2 ? q.wrist : null) : null) }; };
   // the colour of a long sleeve at the wrist, where the hand begins
