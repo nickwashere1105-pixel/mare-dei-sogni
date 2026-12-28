@@ -54,8 +54,8 @@ window.ADMIRAL = (() => {
   function scar(s) { const add = (x, y, r, k = 0) => { if (G.ground(x, y)) S.scars.push({ x: round(x), y: round(y), r, k, t: 0 }); }; if (s.s === 'line') { const L = hypot(s.x2 - s.x, s.y2 - s.y), n = floor(L / 13); for (let i = 1; i <= n; i++) add(s.x + (s.x2 - s.x) * i / n, s.y + (s.y2 - s.y) * i / n, s.half * .55, 1); if (s.ring) add(s.x2, s.y2, s.ring * .8); } else add(s.x, s.y, s.look === 'final' ? s.r * .5 : s.r * .75, s.look === 'final' ? 2 : 0); while (S.scars.length > 170) S.scars.shift(); }
   // she touches the pirate of this machine
   function hitMe(s) {
-    const p = G.player, wil = G.wil(), sees = wil >= HK.observation; if (p.state === 'dead') return;
-    if (s.read && sees && s.read % (wil >= 18 ? 2 : 3) === 0) { G.floater(p.x, p.y - 58, 'foreseen', '#9ad0ff'); return; } // Observation Haki reads part of a flurry
+    const p = G.player, H = G.haki(), sees = !!H.sense; if (p.state === 'dead') return;
+    if (s.read && H.flurry && s.read % (H.truth ? 2 : 3) === 0) { G.floater(p.x, p.y - 58, 'foreseen', '#9ad0ff'); return; } // Observation Haki reads part of a flurry
     const e = { id: s.own, x: s.sx, y: s.sy, r: 0, def: null, state: 'attack', atk: { name: s.parry ? 'swing' : 'light' } }, pt = p.parryT, was = p.hp; if (!s.parry) p.parryT = 0; const res = G.hit(e, s.dmg * G.lightRes(), s.st); if (!s.parry) p.parryT = pt;
     if (res === 'parry') { S.fx.push({ f: 'parry', x: (p.x + s.sx) / 2, y: p.y - 24, t: 0 }); const o = G.enemies().find((q) => q.id === s.own); if (o && G.host()) parried(o); return; } if (res === 'dodged') { if (G.host()) talk('miss', .12); return; } if (res !== 'hit' && res !== 'block') return;
     if (s.daze && res === 'hit' && p.state !== 'dead') { S.blind = S.blindMax = s.daze * (sees ? .5 : 1); G.dazzle(S.blind); }

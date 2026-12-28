@@ -10,7 +10,7 @@ window.CC = (() => {
     { id: 'str', name: 'Strength',  short: 'STR', icon: 'fist',   tip: 'Heavy weapon damage, physical power, poise and carry weight.' },
     { id: 'dex', name: 'Dexterity', short: 'DEX', icon: 'boot',   tip: 'Attack speed, mobility and precision weapons (daggers, guns).' },
     { id: 'tec', name: 'Technique', short: 'TEC', icon: 'gear',   tip: 'Weapon mastery, combos and special fighting techniques.' },
-    { id: 'wil', name: 'Willpower', short: 'WIL', icon: 'flame',  tip: 'Resistance, composure and Haki. 12 awakens Observation, 15 Armament, 22 the Haki of the Supreme King.' },
+    { id: 'wil', name: 'Willpower', short: 'WIL', icon: 'flame',  tip: 'Resistance, composure and Devil Fruit power. Haki is learned on its own tree, one point a level.' },
   ];
   const BASE_ATTR = 8, POINT_BUDGET = 10, ATTR_CAP = 20;
 
