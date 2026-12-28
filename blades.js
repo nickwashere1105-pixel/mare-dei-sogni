@@ -221,89 +221,236 @@
     },
   });
   // ================= Gryphon, the sword of Red-Haired Shanks =================
-  ITEMS.add([sword('gryphon', 'Gryphon', 'cutlass', 156, 4.6, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The saber of an Emperor, plain to look at and never drawn lightly. Its name is all the warning anyone gets.', 'Kamusari', 'Haki Draw Cut')]);
+  // Nick's own two moves: Divine Departure (F), one compressed cut that flies, and Emperor's Presence (Y), pure Conqueror's Haki
+  ITEMS.add([sword('gryphon', 'Gryphon', 'cutlass', 156, 4.6, { str: 'B', dex: 'A', tec: 'A' }, 'legendary', 'The saber of an Emperor, plain to look at and never drawn lightly. Its name is all the warning anyone gets.', 'Divine Departure', 'Emperor\'s Presence')]);
 
   const GRY = {
-    // one level swing with all the Haki behind it: a long flat wave that goes far and fast
-    gry1: { name: 'Kamusari', tone: [60, 240], m: 3.4, wu: .56, act: .1, rec: .55, stam: 44, stag: 100, knock: 220, cd: 12, range: 310, speed: 720, half: 58, ahead: 150 },
-    // from the hip: through them before they see it, and a moment later the line he drew opens
-    gry2: { name: 'Haki Draw Cut', tone: [200, 500], m: 3.9, wu: .6, act: .1, rec: .6, stam: 46, stag: 130, knock: 150, cd: 16, dash: 140, half: 28, open: .34, ahead: 110 },
+    // lowered beside the body, one short step, one level slash: the crescent does the rest
+    gry1: {
+      name: 'Divine Departure', tone: [44, 30], m: 4, wu: .9, act: .08, rec: .7, stam: 46, stag: 120, knock: 300, cd: 14, step: 30, range: 380, speed: 820, half: 62, ahead: 170,
+      // the rumble under the preparation and the crackle that gets quicker
+      prelude(W) { W.tone(34, .9, 'sine', .12, 12); for (const t of [.2, .4, .56, .68, .76, .83]) W.later(t, () => W.noise(.05, .07 + t * .08, 5200)); },
+    },
+    // no cut at all: the will goes out in a circle. Little damage, much weight: it is for bringing people to their knees
+    gry2: {
+      name: 'Emperor\'s Presence', tone: [28, 0], hush: true, m: 1.2, wu: 1.6, act: .12, rec: .9, stam: 58, stag: 200, knock: 70, cd: 26, radius: 210, speed: 520, ahead: 40,
+      prelude(W) { W.later(.35, () => W.tone(26, 1.3, 'sine', .17, 10)); for (const t of [.75, .98, 1.16, 1.3, 1.42, 1.52]) W.later(t, () => W.noise(.06, .05 + t * .07, 4600)); },
+    },
   };
-  const along = (S, e, half) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), k = max(-4, min(S.d + 26, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
-  GRY.gry1.tick = (p, mv) => { if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1; SWORDS.fly(p, mv); };
+  // how each kind of enemy bears it
+  const rank = (e) => { const d = e.def || {}; return d.boss || d.chief || d.figure || d.king ? 'boss' : d.weak && (e.maxHp || d.hp) < 1000 ? 'weak' : e.kind === 'brute' || e.kind === 'tumbler' ? 'elite' : 'common'; };
+  const BEAR = { weak: { k: 'gr_fell', time: 2.6 }, common: { k: 'gr_buckle', time: 2.2 }, elite: { k: 'gr_reel', time: 1.1 }, boss: { k: 'gr_awe', time: .9, king: 1 } };
+  const pale = 'rgba(225,215,225,.4)', gone = (m) => m.v - m.t;
+  window.FRUITKIT.status({
+    // they freeze, their eyes go blank, and they go down
+    gr_fell: { hold: true, boss: 1, max: 4, shape: (e, now, m) => { const t = gone(m), k = min(1, max(0, t - .3) / .28), up = max(0, 1 - m.t / .4); return { rot: (cos(e.face) > 0 ? -1 : 1) * PI / 2 * k * k * (1 - up), ...(t < .3 ? { tint: pale } : {}) }; } },
+    // the knees give, and they fight to stay on their feet
+    gr_buckle: { hold: true, boss: 1, max: 4, shape: (e, now, m) => { const k = min(1, gone(m) / .2) * min(1, m.t / .4); return { sy: 1 - .2 * k - .04 * k * sin(now / 90), sx: 1 + .1 * k, rot: sin(now / 75 + e.id) * .14 * k }; } },
+    gr_reel: { hold: true, boss: 1, max: 4, shape: (e, now, m) => { const k = min(1, m.t / .3); return { rot: sin(now / 34 + e.id) * .09 * k, sy: 1 - .08 * k }; } },
+    // a captain only shivers: never held
+    gr_awe: { boss: 1, max: 2, shape: (e, now, m) => ({ rot: sin(now / 30) * .07 * min(1, m.t / .4) }) },
+  });
+
+  GRY.gry1.tick = (p, mv, dt, W) => {
+    const M = GRY.gry1;
+    if (!mv.go && p.t >= mv.wu - .08) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.step), t: 0 };
+    const G = mv.go; if (G && G.t < 1) { G.t = min(1, G.t + dt / .1); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .1); }
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1; SWORDS.fly(p, mv);
+  };
   GRY.gry2.tick = (p, mv, dt, W) => {
-    const M = GRY.gry2; if (p.t < mv.wu) return;
-    if (!mv.go) {
-      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
-      SWORDS.after(M.open, (W2) => { let n = 0; for (const e of W2.targets()) if (along(G, e, M.half)) { W2.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(.14); W2.shake(8); } });
+    const M = GRY.gry2; if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const x = p.x, y = p.y;
+    // each one is reached when the wave gets there
+    for (const e of W.targets()) {
+      const d = hypot(e.x - x, e.y - y); if (d > M.radius + (e.r || 8)) continue;
+      SWORDS.after(d / M.speed, (W2) => {
+        if (p.state === 'dead' || e.alive === false) return;
+        const kind = rank(e), a = atan2(e.y - y, e.x - x), near = 1 - min(1, d / M.radius), knock = { weak: 40 + 160 * near, common: 90, elite: 220, boss: 40 }[kind];
+        W2.damage(e, { ...mv, type: 'skill', knock, st: { ...BEAR[kind] } }, a);
+        // the weak do not get up: a moment after they drop, they are out
+        if (kind === 'weak') SWORDS.after(.62, (W3) => { if (e.alive !== false) W3.damage(e, { ...mv, type: 'skill', knock: 0, stag: 0 }, a); });
+      });
     }
-    const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12); }
+    W.freeze(.09);
   };
+
+  // ---------- what everybody hears, and what is put on the screen ----------
   GRY.gry1.see = (W, q, S) => {
     const M = GRY.gry1, a = S.a, x = q.x + cos(a) * 18, y = q.y + sin(a) * 12, d = split(W, x, y, a, M.range), far = d / M.speed;
-    if (S.near) { W.tone(50, .8, 'sawtooth', .2, -28); W.noise(.5, .28, 500); W.noise(.25, .24, 4200); W.shake(8); }
-    return { ...S, k: 'gry1', x, y, d, far, dur: far + .7 };
+    // who stands in its road, and when it gets to them
+    const on = W.enemies().filter((n) => { if (n.alive === false) return false; const u = (n.x - x) * cos(a) + (n.y - y) * sin(a), v = (n.y - y) * cos(a) - (n.x - x) * sin(a); return u > -10 && u < d + 10 && abs(v) < M.half + 8; })
+      .map((n) => ({ x: n.x, y: n.y, at: max(0, (n.x - x) * cos(a) + (n.y - y) * sin(a)) / M.speed }));
+    if (S.near) {
+      W.tone(40, 1, 'sawtooth', .24, -22); W.noise(.12, .34, 6000); W.noise(.7, .26, 420); W.tone(1500, .2, 'sawtooth', .07, -1300); W.shake(9);
+      W.later(far * .5, () => W.shake(6));
+      for (const o of on) W.later(o.at, () => { W.tone(52, .5, 'square', .2, -26); W.noise(.3, .28, 1400); W.shake(11); });
+    }
+    return { ...S, k: 'gry1', x, y, d, far, on, dur: far + 2.4 };
   };
   GRY.gry2.see = (W, q, S) => {
-    const M = GRY.gry2, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
-    if (S.near) { W.noise(.18, .2, 5600); W.tone(1600, .14, 'sawtooth', .06, -1200); W.later(M.open, () => { W.tone(70, .6, 'sawtooth', .18, -34); W.noise(.45, .24, 2600); W.shake(8); }); }
-    return { ...S, k: 'gry2', x, y, d, dur: M.open + .75 };
+    const M = GRY.gry2;
+    if (S.near) { W.tone(30, 1.6, 'sine', .34, -14); W.noise(.09, .4, 7000); W.noise(1.3, .3, 260); W.later(.06, () => { W.noise(.2, .26, 2400); W.tone(70, .8, 'sawtooth', .14, -46); }); W.shake(14); W.later(.25, () => W.shake(6)); }
+    const weak = W.enemies().filter((n) => n.alive !== false && rank(n) === 'weak' && hypot(n.x - q.x, n.y - q.y) < M.radius).map((n) => ({ e: n, at: hypot(n.x - q.x, n.y - q.y) / M.speed }));
+    return { ...S, k: 'gry2', x: q.x, y: q.y, weak, dur: 2.3 };
   };
+
+  // ---------- shared pieces of these two ----------
+  // the air itself pushed two pixels aside, row by row: what was already drawn, moved
+  function warp(g, inside) {
+    const m = g.getTransform(), c = g.canvas; g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const [wx, wy, ww, wh, dx] of inside) {
+      const x = round((m.a * wx + m.e) / 2) * 2, y = round((m.d * wy + m.f) / 2) * 2, w = round(ww * m.a / 2) * 2, h = round(wh * m.d / 2) * 2;
+      if (x < 0 || y < 0 || w < 2 || h < 2 || x + w > c.width || y + h > c.height) continue;
+      g.drawImage(c, x, y, w, h, x + dx, y, w, h);
+    }
+    g.restore();
+  }
+  // a split in the floor from a to b, crooked
+  const crack = (g, a, b, w, seed, col = H.ink) => { const z = zig(a, b, w, seed, 4); for (let i = 0; i < 4; i++) stroke(g, [z.P[i], z.P[i + 1]], w * (1 - i / 5), col); };
+  // a bit of the floor: a small square stone
+  const grit = (g, x, y, z, col = '#6a5a4a') => { if (z >= 1.4) poly(g, [[x - z / 2, y - z / 2], [x + z / 2, y - z / 2], [x + z / 2, y + z / 2], [x - z / 2, y + z / 2]], col, null); };
 
   SWORDS.add({
     moves: GRY, by: { gryphon: ['gry1', 'gry2'] },
     casts: {
-      gry1: [[0, {}], [.4, { r: [-6, 3], ang: 188, l: [-1, 5], lean: -3, crouch: 4, wide: 8 }], [1, { r: [-8, 2], ang: 208, l: [3, 4], lean: -6, crouch: 6, wide: 10 }], [1.25, { r: [12, 2], ang: 4, l: [-7, 5], lean: 9, crouch: 5, wide: 11 }], [2.2, { r: [9, -3], ang: -55, l: [-6, 5], lean: 5, crouch: 3, wide: 9 }], [3, {}]],
-      gry2: [[0, {}], [.45, { r: [-4, 7], ang: 168, l: [-3, 8], lean: 3, crouch: 4, wide: 7 }], [1, { r: [-6, 7], ang: 178, l: [-4, 8], lean: 7, crouch: 6, wide: 10 }], [1.2, { r: [12, 2], ang: -10, l: [-7, 6], lean: 11, crouch: 4, wide: 11 }], [2.3, { r: [12, -1], ang: -40, l: [-7, 4], lean: 7, crouch: 3, wide: 9 }], [3, {}]],
+      // lowered at the side, angled back, leaning in; then the hips, shoulder and arm come round in one level cut and settle back
+      gry1: [[0, {}], [.35, { r: [-3, 7], ang: 152, l: [-2, 6], lean: 1, crouch: 2, wide: 7 }], [.85, { r: [-6, 6], ang: 163, l: [1, 5], lean: 4, crouch: 5, wide: 10 }], [1, { r: [-8, 3], ang: 188, l: [3, 4], lean: 1, crouch: 6, wide: 11 }], [1.12, { r: [13, 0], ang: -2, l: [-7, 4], lean: 10, crouch: 5, wide: 13 }], [1.45, { r: [10, -2], ang: -38, l: [-8, 5], lean: 8, crouch: 4, wide: 12 }], [2.5, { r: [9, -2], ang: -34, l: [-6, 5], lean: 4, crouch: 2, wide: 9 }], [3, {}]],
+      // utterly still, the point to the floor; raised slowly; a little higher, and released
+      gry2: [[0, {}], [.3, { r: [6, 5], ang: 80, l: [-3, 7], lean: 2, wide: 5 }], [.62, { r: [6, 5], ang: 80, l: [-3, 7], lean: 2, wide: 5 }], [.92, { r: [8, -5], ang: -68, l: [-4, 6], wide: 6 }], [1, { r: [7, -7], ang: -74, l: [-4, 6], lean: -1, wide: 7 }], [1.1, { r: [6, -11], ang: -86, l: [-7, 4], lean: -3, crouch: 2, wide: 10 }], [2.3, { r: [6, -10], ang: -84, l: [-6, 5], lean: -1, crouch: 1, wide: 9 }], [2.7, { r: [6, 5], ang: 80, l: [-3, 7], wide: 6 }], [3, {}]],
     },
     draw: {
-      // the Haki wakes along the blade: a few short strokes and embers lifting from it
-      gry1charge: { dim: (e) => .24 * ramp(e.t, 0, GRY.gry1.wu * .8), over: (g, e, now) => gather(g, e, now, ramp(e.t, 0, GRY.gry1.wu), 1) },
-      gry2charge: { dim: (e) => .34 * ramp(e.t, 0, GRY.gry2.wu * .8), over: (g, e, now) => gather(g, e, now, ramp(e.t, 0, GRY.gry2.wu), 2) },
-      // Kamusari: a long flat wave of white-hot Haki with a red edge, black lightning growing from its two ends
-      gry1: {
-        dim(e) { return .26 * (1 - ramp(e.t, e.far + .2, e.far + .6)); },
-        flash(e) { return .08 * (1 - ramp(e.t, 0, .07)); },
+      // the pressure gathers in the lowered blade and the arm: grit drifts in, the floor splits a little
+      gry1charge: {
+        dim: (e) => .3 * ramp(e.t, 0, GRY.gry1.wu * .8),
+        ground(g, e) {
+          const q = e.q, u = ramp(e.t, .2, GRY.gry1.wu);
+          if (u > 0) for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + rnd(i) * .6, r = (16 + 22 * rnd(i + 2)) * out(u); crack(g, [q.x, q.y + 2], [q.x + cos(a) * r, q.y + 2 + sin(a) * r * .45], 2, i * 7); }
+          for (let i = 0; i < 10; i++) { const k = (rnd(i + 30) + e.t * (.5 + .5 * rnd(i + 31))) % 1; if (rnd(i + 32) > e.t * 2) continue; const a = rnd(i + 33) * TAU, r = (90 - 70 * k) * (.5 + .6 * rnd(i + 34)); grit(g, q.x + cos(a) * r, q.y + sin(a) * r * .5 - 6 * k * k, 2 + 3 * sin(PI * k)); }
+        },
         over(g, e, now) {
-          const M = GRY.gry1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, gone = min(e.d, M.speed * e.t), x = e.x + c * gone, hy = y + s * gone, die = ramp(e.t, e.far, e.far + .24), f = floor(now / 70);
-          // embers left all along its road
-          for (let i = 0; i < 30; i++) { const d = e.d * rnd(i + 300), age = e.t - d / M.speed; if (age < 0) continue; const k = age / (.3 + .4 * rnd(i + 301)), off = (rnd(i + 302) - .5) * 110 * (1 + .4 * min(1, k)); ember(g, e.x + c * d - s * off, y + s * d + c * off - 24 * k, 4, k); }
-          if (die >= 1) return;
-          const R = (46 + 46 * out(ramp(e.t, 0, .12))) * (1 + die * .25), thin = 1 - die, at = (u, v) => [x + c * u - s * v, hy + s * u + c * v];
-          // a shallow bow: nearly straight across, its points swept back
-          const front = (v) => (1 - (v / R) ** 2) * R * .26, span = Array.from({ length: 25 }, (_, i) => (i / 12 - 1) * R);
-          const lens = (wide, back) => [...span.map((v) => at(front(v) - back * (1 - (v / R) ** 2), v)), ...span.slice().reverse().map((v) => at(front(v) - (back + wide) * (1 - (v / R) ** 2), v))];
-          const bolts = [];
-          for (const side of [-1, 1]) { bolts.push(...fork(at(front(R * .92 * side), R * .92 * side), at(-46 * thin - 8 * rnd(f + side), side * R * (1.12 + .12 * rnd(f * 3 + side))), 7 * thin, f * 17 + side)); bolts.push(...fork(at(front(R * .5 * side) - 12, R * .5 * side), at(-30 - 26 * rnd(f * 5 + side), side * R * (.55 + .2 * rnd(f + side * 3))), 5 * thin, f * 29 + side)); }
-          const was = g.globalAlpha; g.globalAlpha = was * (1 - die * die);
-          body(g, [{ red: lens(20 * thin, 0), white: lens(8 * thin, 3 * thin) }], bolts);
-          g.globalAlpha = was;
+          const q = e.q, u = ramp(e.t, 0, GRY.gry1.wu), c = cos(q.face), s = sin(q.face), f = floor(now / 80), arm = [q.x + c * 2, q.y - HIP - 5], h = [q.x - c * 7, q.y - HIP + 4 - s * 4], tip = [h[0] - c * 30, h[1] - s * 16 + 9];
+          if (u < .12) return;
+          // the dark-red air round the blade: it shivers
+          warp(g, Array.from({ length: 5 }, (_, i) => [min(h[0], tip[0]) - 6, h[1] - 10 + i * 5, abs(tip[0] - h[0]) + 12, 3, (i + f) % 2 ? 2 : -2]));
+          const at = (t) => [arm[0] + (h[0] - arm[0]) * t * 2, arm[1] + (h[1] - arm[1]) * t * 2], was = g.globalAlpha, w = 9 * u;
+          g.globalAlpha = was * .55; poly(g, [...edge(arm, [h[0], h[1] - w * 2], tip, 8, 4 * u, f), ...edge(tip, [h[0], h[1] + w * 2], arm, 8, 4 * u, f + 30).slice(1, -1)], H.deep, H.ink); g.globalAlpha = was;
+          // strands of black lightning, quicker and quicker
+          const n = floor(1 + 4 * u * u), live = rnd(floor(now / (160 - 120 * u)) + 5) < .35 + .65 * u;
+          if (live) body(g, [], Array.from({ length: n }, (_, i) => { const k = rnd(i + f) , from = k < .3 ? at(k) : [h[0] + (tip[0] - h[0]) * k, h[1] + (tip[1] - h[1]) * k], a = rnd(i * 7 + f * 3) * TAU, r = (8 + 22 * rnd(i + f)) * u; return fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], 4, i * 13 + f); }).flat());
+          blade(g, h[0], h[1], tip[0], tip[1], 3, H.red, H.ink, f % 5 === 0 ? H.white : H.hot);
+          if (u > .4 && floor(now / 190) % 3 === 0) SWORDS.pix.star(g, tip[0], tip[1], 5 + 5 * u, H.white, .3, H.red);
+          for (let i = 0; i < 10; i++) { const k = (rnd(i + 60) + e.t * 1.5) % 1; if (rnd(i + 63) > u) continue; ember(g, h[0] + (tip[0] - h[0]) * rnd(i + 61) + (rnd(i + 62) - .5) * 18, h[1] - 22 * k, 4, k * .9 + .1); }
         },
       },
-      // the draw cut: one hair of a line, then it opens like an eye, and closes
-      gry2: {
-        dim(e) { const M = GRY.gry2; return .34 * (1 - ramp(e.t, M.open + .25, M.open + .6)); },
-        flash(e) { const d = e.t - GRY.gry2.open; return d >= 0 ? .08 * (1 - ramp(d, 0, .08)) : 0; },
-        over(g, e, now) {
-          const M = GRY.gry2, c = cos(e.a), s = sin(e.a), y = e.y - HIP, d = e.t - M.open, k = out(ramp(e.t, 0, .08)), len = (e.d + 90) * k, f = floor(now / 70), at = (u, v) => [e.x + c * u - s * v, y + s * u + c * v];
-          const open = d < 0 ? 0 : out(ramp(d, 0, .08)) * (1 - ramp(d, .18, .5)), fade = 1 - ramp(d, .45, .7), wide = 2 + 26 * open;
-          if (fade <= 0 || len < 20) return;
-          const lips = (w) => { const top = [], low = []; for (let i = 0; i <= 24; i++) { const t = i / 24, u = -30 + len * t, h = w * sin(PI * t) ** .8 / 2; top.push(at(u, -h)); low.push(at(u, h)); } return [...top, ...low.reverse()]; };
-          const bolts = [];
-          if (open > .1) for (let i = 0; i < 6; i++) { const t = .14 + .72 * i / 5, side = i % 2 ? 1 : -1, u = -30 + len * t; bolts.push(...fork(at(u, side * wide * .3), at(u + (rnd(i + f) - .5) * 44, side * (wide * .5 + (18 + 24 * rnd(i * 3 + f)) * open)), 6 * open, i * 13 + f * 7)); }
+      // Divine Departure: a great flat crescent, black at its heart, crimson round it, a hair of white on the edge
+      gry1: {
+        dim(e) { return .34 * (1 - ramp(e.t, e.far + .2, e.far + .8)); },
+        flash(e) { return .13 * (1 - ramp(e.t, 0, .08)); },
+        // the line it cuts into the floor, which stays a while, and the craters where it struck
+        ground(g, e) {
+          const M = GRY.gry1, c = cos(e.a), s = sin(e.a), run = min(e.d, M.speed * e.t), fade = 1 - ramp(e.t, e.dur - .7, e.dur); if (fade <= 0 || run < 12) return;
           const was = g.globalAlpha; g.globalAlpha = was * fade;
-          body(g, [{ red: lips(wide + 5), ink: lips(wide * .66), white: lips(d < 0 ? 3 : wide * .14 + 2) }], bolts);
+          const n = max(2, floor(run / 18)), path = Array.from({ length: n + 1 }, (_, i) => { const u = run * i / n, v = i && i < n ? (rnd(i + 5) - .5) * 4 : 0; return [e.x + c * u - s * v, e.y + 2 + s * u + c * v]; });
+          for (let i = 0; i < n; i++) stroke(g, [path[i], path[i + 1]], 2 + 3 * sin(PI * (i + .5) / n), H.ink);
+          if (e.t < e.far + .5) stroke(g, path, 1, H.red);
+          for (const o of e.on) if (e.t >= o.at) for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + rnd(i + o.x) * .5, r = 14 + 14 * rnd(i + o.y); crack(g, [o.x, o.y], [o.x + cos(a) * r, o.y + sin(a) * r * .5], 3, i * 11); }
           g.globalAlpha = was;
-          if (d >= 0) for (let i = 0; i < 26; i++) { const k2 = d / (.3 + .4 * rnd(i + 410)), t = rnd(i + 411), side = i % 2 ? 1 : -1, v = side * (8 + 60 * rnd(i + 412) * out(min(1, k2))), [px, py] = at(-30 + len * t, v); ember(g, px, py - 18 * k2, 4, k2); }
+        },
+        over(g, e, now) {
+          const M = GRY.gry1, c = cos(e.a), s = sin(e.a), y = e.y - HIP, run = min(e.d, M.speed * e.t), x = e.x + c * run, hy = y + s * run, die = ramp(e.t, e.far, e.far + .2), f = floor(now / 60);
+          // dust drawn in to its road, then thrown off it
+          for (let i = 0; i < 24; i++) { const u = e.d * rnd(i + 300), age = e.t - u / M.speed; if (age < -.12) continue; const side = i % 2 ? 1 : -1, k = max(0, age) / (.4 + .5 * rnd(i + 301)); if (k >= 1) continue; const v = side * (age < 0 ? 20 + 300 * -age : 20 + 90 * rnd(i + 302) * out(k)), lift = age < 0 ? 0 : 30 * sin(PI * k); grit(g, e.x + c * u - s * v, e.y + s * u + c * v * .6 - lift, 6 * (1 - k) + 1); }
+          if (die < 1) {
+            const R = (52 + 58 * out(ramp(e.t, 0, .1))) * (1 + die * .2), thin = 1 - die, at = (u, v) => [x + c * u - s * v, hy + s * u + c * v];
+            const front = (v) => (1 - (v / R) ** 2) * R * .34, span = Array.from({ length: 25 }, (_, i) => (i / 12 - 1) * R);
+            const lens = (wide, back) => [...span.map((v) => at(front(v) - back * (1 - (v / R) ** 2), v)), ...span.slice().reverse().map((v) => at(front(v) - (back + wide) * (1 - (v / R) ** 2), v))];
+            // the air squeezed behind it
+            if (abs(c) > .5) warp(g, Array.from({ length: 12 }, (_, i) => { const v = (i / 11 - .5) * R * 1.8, [px, py] = at(front(v) - 46, v); return [px - 16, py, 32, 4, (i + f) % 2 ? 4 : -4]; }));
+            const bolts = [];
+            for (let i = 0; i < 6; i++) { const v = (i / 5 - .5) * 1.84 * R, side = v < 0 ? -1 : 1; bolts.push(...fork(at(front(v) - 14 * thin, v), at(front(v) - (26 + 42 * rnd(i * 5 + f)) * thin, v + side * (8 + 26 * rnd(i + f * 3))), (i % 5 ? 5 : 7) * thin, i * 31 + f * 11)); }
+            const was = g.globalAlpha; g.globalAlpha = was * (1 - die * die);
+            body(g, [{ red: lens(34 * thin, 0), ink: lens(19 * thin, 5 * thin) }], bolts);
+            stroke(g, span.slice(1, 24).map((v) => at(front(v) - 1, v)), 3, H.white);
+            g.globalAlpha = was;
+          }
+          // where it strikes: a white point, then black and red bursting out of it, and a ring
+          for (const o of e.on) {
+            const d = e.t - o.at; if (d < 0 || d > .6) continue; const ox = o.x, oy = o.y - HIP, k = out(ramp(d, 0, .14)), die2 = ramp(d, .14, .5);
+            if (d < .06) SWORDS.pix.star(g, ox, oy, 26, H.white, .2, H.red);
+            if (die2 < 1) body(g, [{ red: Array.from({ length: 16 }, (_, i) => { const a = i * TAU / 16, r = (i % 2 ? 7 : 20 + 8 * rnd(i + f)) * k * (1 - die2); return [ox + cos(a) * r, oy + sin(a) * r]; }), ink: Array.from({ length: 10 }, (_, i) => [ox + cos(i * TAU / 10) * 8 * (1 - die2), oy + sin(i * TAU / 10) * 8 * (1 - die2)]) }],
+              Array.from({ length: 6 }, (_, i) => { const a = i * TAU / 6 + rnd(i + f) * .5, r = (30 + 34 * rnd(i * 3 + 1)) * k; return fork([ox, oy], [ox + cos(a) * r, oy + sin(a) * r * .75], 6 * (1 - die2), i * 17 + f); }).flat());
+            const rr = 10 + 44 * out(ramp(d, 0, .35)), rw = 3 * (1 - ramp(d, .1, .4)); if (rw > 1) for (const half of [0, PI]) stroke(g, SWORDS.pix.arc(ox, o.y, rr, rr * .5, 0, half, half + PI), rw, H.red);
+            for (let i = 0; i < 7; i++) { const a = i * TAU / 7, t = d, v = 50 + 90 * rnd(i + 620); grit(g, ox + cos(a) * v * t, o.y + sin(a) * v * .5 * t - 130 * t * rnd(i + 621) + 260 * t * t, 5 * (1 - ramp(d, .35, .6))); }
+          }
+          // the last of the lightning, left hanging along the road
+          const q2 = e.t - e.far; if (q2 > 0 && q2 < .55) for (let i = 0; i < 5; i++) { if (rnd(i + floor(now / 70)) < q2 * 1.6) continue; const u = e.d * (.2 + .18 * i), px = e.x + c * u, py = y + s * u + (rnd(i + 70) - .5) * 40; body(g, [], fork([px, py], [px + c * 26, py + (rnd(i + 71) - .5) * 30], 4, i * 41 + floor(now / 70))); }
+        },
+      },
+      // utter stillness: the colour drains, grit floats up, and slowly the Haki gathers round him
+      gry2charge: {
+        dim: (e) => .36 * ramp(e.t, .1, GRY.gry2.wu * .7),
+        grey: (e) => .65 * ramp(e.t, .1, GRY.gry2.wu * .6),
+        // the cracks under him
+        ground(g, e) {
+          const q = e.q, u = ramp(e.t, .45, GRY.gry2.wu); if (u <= 0) return;
+          for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + rnd(i) * .5, r = (18 + 40 * rnd(i + 2)) * out(u); crack(g, [q.x, q.y + 2], [q.x + cos(a) * r, q.y + 2 + sin(a) * r * .5], 3, i * 7); }
+        },
+        over(g, e, now) {
+          const q = e.q, u = ramp(e.t, 0, GRY.gry2.wu), f = floor(now / 90);
+          // grit and embers rising by themselves
+          for (let i = 0; i < 12; i++) { const k = (rnd(i + 30) + e.t * .45) % 1; if (rnd(i + 31) > u * 1.4) continue; const x = q.x + (rnd(i + 32) - .5) * 130; if (i % 3) grit(g, x, q.y + (rnd(i + 33) - .5) * 44 - 60 * k, 4 * (1 - k) + 1); else ember(g, x, q.y - 70 * k, 4, k); }
+          const v = ramp(e.t, .6, GRY.gry2.wu); if (v <= 0) return;
+          // one dark crimson mantle round him, slow and heavy, open in the middle so that he stays clear to see
+          const m = ramp(e.t, .45, GRY.gry2.wu), shell = (rx, up, down, jag) => Array.from({ length: 33 }, (_, i) => { const a = i * TAU / 32, sn = sin(a), w = 1 + jag * (.09 * sin(i * 2.3 + now / 260) + (i % 2 ? .05 : -.05)); return [q.x + cos(a) * rx * w, q.y - 16 + sn * (sn > 0 ? down : up) * w]; });
+          const was = g.globalAlpha; g.globalAlpha = was * .6 * m; poly(g, [...shell(22 + 14 * m, 36 + 22 * m, 22, 1), ...shell(14, 24, 16, 0).reverse()], H.deep, null); g.globalAlpha = was * m; stroke(g, shell(22 + 14 * m, 36 + 22 * m, 22, 1), 2, H.red); g.globalAlpha = was;
+          warp(g, Array.from({ length: 10 }, (_, i) => [q.x - 36 + (i % 2) * 44, q.y - 56 + i * 6, 28, 4, (i + f) % 2 ? 2 : -2]).filter((r) => (r[0] < q.x - 20 || r[0] >= q.x + 8)));
+          // thin black lightning from the mantle outwards, and from the blade to the floor
+          const bolts = [];
+          for (let i = 0; i < 1 + floor(5 * v); i++) { const t = floor(now / (70 + 40 * rnd(i))); if (rnd(i + t * 3) > .35 + .6 * v) continue; const a = rnd(i * 7 + t) * TAU, from = [q.x + cos(a) * 20, q.y - 16 + sin(a) * 26], r = (14 + 36 * rnd(i + t)) * v; bolts.push(...fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], i % 2 ? 4 : 6, i * 13 + t)); }
+          if (rnd(floor(now / 120) + 9) < .5) bolts.push(...fork([q.x + cos(q.face) * 9, q.y - HIP - 14], [q.x + cos(q.face) * 24 + (rnd(f) - .5) * 30, q.y + 4], 5, f * 7));
+          if (bolts.length) body(g, [], bolts);
+        },
+      },
+      // the release: one circle from where he stands, outwards in every direction
+      gry2: {
+        dim(e) { return .36 * (1 - ramp(e.t, .7, 1.6)); },
+        grey: (e) => .65 * (1 - ramp(e.t, .5, 1.3)),
+        flash(e) { return .15 * (1 - ramp(e.t, 0, .09)); },
+        ground(g, e) {
+          const M = GRY.gry2, R = min(M.radius, M.speed * e.t), fade = 1 - ramp(e.t, 1.3, 2.2); if (R < 6 || fade <= 0) return;
+          const was = g.globalAlpha; g.globalAlpha = was * fade;
+          // cracks spreading behind the wave
+          for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + rnd(i) * .4, r = min(R, 46 + 60 * rnd(i + 2)); crack(g, [e.x, e.y + 2], [e.x + cos(a) * r, e.y + 2 + sin(a) * r * .5], 3, i * 7); }
+          g.globalAlpha = was;
+        },
+        over(g, e, now) {
+          const M = GRY.gry2, x = e.x, y = e.y, f = floor(now / 60), R = M.speed * e.t, end = M.radius / M.speed, die = ramp(e.t, end - .06, end + .22), rr = min(M.radius + 16, R);
+          // what they held falls from their hands
+          for (const w of e.weak) {
+            const d = e.t - w.at; if (d < .08) continue; w.e.bare = performance.now() + 120;
+            const k = ramp(d, .08, .4), side = w.e.x < x ? -1 : 1, px = w.e.x + side * (10 + 10 * k), py = w.e.y - HIP + HIP * k * k + 2, a = -1.2 + side * 3.2 * k;
+            if (d < 1.9) blade(g, px - cos(a) * 9, py - sin(a) * 9, px + cos(a) * 9, py + sin(a) * 9, 4, '#c8d0d8', H.ink, H.white);
+          }
+          // dust thrown out ahead of the wave, settling behind it
+          for (let i = 0; i < 40; i++) { const a = rnd(i + 500) * TAU, r0 = 14 + 170 * rnd(i + 501), age = e.t - r0 / M.speed; if (age < 0) continue; const k = age / (.5 + .9 * rnd(i + 502)); if (k >= 1) continue; const r = r0 + (40 + 70 * rnd(i + 503)) * out(k); grit(g, x + cos(a) * r, y + sin(a) * r * .5 - (14 + 26 * rnd(i + 504)) * sin(PI * min(1, k * 1.3)), 6 * (1 - k) + 1, i % 4 ? '#8a7a68' : '#b8a890'); }
+          if (die < 1) {
+            // the air bent just behind the edge
+            warp(g, Array.from({ length: 18 }, (_, i) => { const a = i * TAU / 18 + .1, r = rr - 16; return [x + cos(a) * r - 10, y + sin(a) * r * .5 - 4, 20, 8, i % 2 ? 4 : -4]; }));
+            const ringP = (r, a) => [x + cos(a) * r, y + sin(a) * r * .5], was = g.globalAlpha; g.globalAlpha = was * (1 - die);
+            const thick = 6 * (1 - die) + 2;
+            for (const half of [0, PI]) { const A = Array.from({ length: 25 }, (_, i) => ringP(rr, half + PI * i / 24)); stroke(g, A, thick + 4, H.ink); stroke(g, A, thick, H.red); }
+            // black lightning running along the circle
+            const bolts = [], n = 16, spin = e.t * 2.4;
+            for (let i = 0; i < n; i++) { if (rnd(i + f) < .34 + die * .5) continue; const a = i * TAU / n + spin, a2 = a + TAU / n * 1.1; bolts.push(zig(ringP(rr, a), ringP(rr, a2), 6, i * 19 + f, 4), ...fork(ringP(rr, a), ringP(rr + (rnd(i + f) - .25) * 44, a + .1), 4, i * 23 + f)); }
+            if (bolts.length) body(g, [], bolts);
+            g.globalAlpha = was;
+          }
+          // the circle breaks into embers that drift up and go out
+          const d2 = e.t - end; if (d2 > 0) for (let i = 0; i < 60; i++) { const a = i * TAU / 60 + rnd(i) * .1, k = d2 / (.4 + .9 * rnd(i + 611)), r = M.radius + 16 + 34 * out(min(1, d2)) * rnd(i + 612); ember(g, x + cos(a) * r, y + sin(a) * r * .5 - 30 * k * rnd(i + 613), i % 3 ? 4 : 6, k); }
+          // a few last strands on him, fewer and fewer
+          if (e.t < 1.1 && rnd(floor(now / 80)) > ramp(e.t, .1, 1.1)) body(g, [], fork([x, y - HIP - 8], [x + (rnd(f) - .5) * 90, y - HIP - 8 + (rnd(f + 1) - .6) * 60], 5, f * 11));
         },
       },
     },
   });
-
-  // the wind-up of both: short strokes of lightning along the drawn blade, embers lifting from it
-  function gather(g, e, now, u, kind) {
-    const q = e.q, c = cos(q.face), s = sin(q.face), h = [q.x - c * 4, q.y - HIP - s * 3], tip = [h[0] - c * 30, h[1] - s * 18 - (kind === 1 ? 6 : -4)], f = floor(now / 90);
-    body(g, [], Array.from({ length: 1 + floor(3 * u) }, (_, i) => { const k = .2 + .8 * rnd(i + kind * 7), from = [h[0] + (tip[0] - h[0]) * k, h[1] + (tip[1] - h[1]) * k], a = rnd(i * 7 + f * 3) * TAU, r = (10 + 22 * rnd(i + f)) * u; return fork(from, [from[0] + cos(a) * r, from[1] + sin(a) * r], 5, i * 13 + f); }).flat());
-    for (let i = 0; i < 10; i++) { const k = (rnd(i + 60) + e.t * 1.3) % 1; if (u > .2) ember(g, h[0] + (tip[0] - h[0]) * rnd(i + 61) + (rnd(i + 62) - .5) * 24, h[1] - 28 * k, 4, k); }
-  }
 })();

@@ -160,7 +160,7 @@ window.SWORDS = (() => {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
     let S = SEEN.get(q);
-    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); if (DRAW[id + 'charge']) FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); if (!MOVES[id].hush) near(W, q, () => { W.tone(TONE[id][0], MOVES[id].wu, 'sine', .08, TONE[id][1]); W.noise(MOVES[id].wu, .05, 2800); }); }
+    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); if (DRAW[id + 'charge']) FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); if (MOVES[id].prelude) near(W, q, () => MOVES[id].prelude(W)); if (!MOVES[id].hush) near(W, q, () => { W.tone(TONE[id][0], MOVES[id].wu, 'sine', .08, TONE[id][1]); W.noise(MOVES[id].wu, .05, 2800); }); }
     S.t = q.t; if (S.out || q.t < MOVES[id].wu) return;
     S.out = true; const M = MOVES[id], a = q.face, seen = { near: isNear(W, q), calm: W.calm() };
     if (MOVES[id].tick) { const e = M.see && M.see(W, q, { x: q.x, y: q.y, a, ...seen }); if (e) FX.push({ q, t: 0, ...e }); return; }

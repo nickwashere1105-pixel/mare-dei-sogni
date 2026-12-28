@@ -54,6 +54,7 @@ window.FRUITKIT = (() => {
   }
   const onLight = (k) => !!(STATUS[k] && STATUS[k].light); // does this status hold on to the Admiral's body of light?
   const snuffed = (e) => { const M = e.marks; if (M) for (const k in M) if (STATUS[k].snuff) return true; return false; }; // is their power shut down? (a body of light turns solid)
+  const status = (set) => Object.assign(STATUS, set); // kinds of status that come from elsewhere (a weapon)
   const slowOf = (e) => { let v = 1; const M = e.marks; if (M) for (const k in M) v = Math.min(v, STATUS[k].slow ?? 1); return v; };
   const tintOf = (e) => { const M = e.marks; if (M) for (const k in M) if (STATUS[k].tint) return STATUS[k].tint; return null; };
   // how a status changes the shape of the body it is on: { sx, sy, lift, rot }, as drawChar takes them
@@ -66,7 +67,7 @@ window.FRUITKIT = (() => {
   const forFigure = (st) => (st && st.k && STATUS[st.k] && STATUS[st.k].hold && !st.stun ? { ...st, stun: st.time || 1 } : st);
 
   return {
-    CODES, move, add, of, ask, each, armed, stat, onLight, snuffed, mark, marksTick, slowOf, tintOf, shapeOf, drawMarks, packMarks, readMarks, cleanSt, forFigure,
+    CODES, move, add, of, ask, each, armed, stat, onLight, snuffed, status, mark, marksTick, slowOf, tintOf, shapeOf, drawMarks, packMarks, readMarks, cleanSt, forFigure,
     code: (id) => CODES[id] || 0, byCode: (n) => BY_CODE[n] || null, mover: (clip) => RUN[clip] || null, has: (id) => !!KITS[id],
     get ids() { return LIST.map((K) => K.id); },
   };
