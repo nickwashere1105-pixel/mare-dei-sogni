@@ -1728,6 +1728,23 @@
     return (t) => { const along = 22 + (f - 22) * far * t, side = sd * far * t + sin(t * PI) * belly * far; return [x + c * along - s * side, y + s * along + c * side]; };
   }
   function redStorm(W, x, y, a) { return SADI.flurry.spread.map(([f, sd], k) => lashRoad(x, y, a, k, min(1, reach(W, x, y, a + atan2(sd, f - 22), hypot(f, sd)) / hypot(f, sd)))); }
+  // ---------- Fullbody's iron knuckles ----------
+  // Iron Quake: the iron fist driven into the ground, which bursts all round
+  const FIST = {
+    quake: {
+      name: 'Iron Quake', m: 2.8, wu: .4, act: .18, rec: .46, stam: 30, stag: 140, knock: 270, cd: 9, ahead: 14, radius: 90, tone: [60, 200],
+      tick(p, mv, dt, W) {
+        const M = FIST.quake; if (p.t < mv.wu + .03 || mv.loosed) return; mv.loosed = 1;
+        const x = p.x + cos(p.face) * M.ahead, y = p.y + sin(p.face) * M.ahead; let n = 0;
+        for (const e of W.targets()) { if (hypot(e.x - x, (e.y - y) / .62) > M.radius + (e.r || 8) || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+        if (n) W.freeze(.11); W.shake(n ? 12 : 8);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.4, .5, 600); W.tone(56, .55, 'sawtooth', .24, -26); W.tone(900, .08, 'square', .12, -500); W.later(.1, () => W.noise(.3, .3, 1500)); });
+        return { k: 'quake', ...S, t: 0, dur: .72 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1773,6 +1790,8 @@
   CASTS.flurry.bare = true;
   CASTS.viper = [[0, {}], [.6, JAB(-7, -140, -6, -6)], [1, JAB(-10, -175, -7, -10)], [1.35, JAB(18, 0, 10, 14)], [1.8, JAB(14, 0, 8, 10)], [2.5, JAB(9, 30, 4, 5)], [3, {}]];
   CASTS.viper.bare = true;
+  CASTS.quake = [[0, {}], [.65, JAB(-2, -110, -4, -7)], [1, JAB(-3, -120, -5, -9)], [1.2, JAB(13, 70, 7, 11)], [2.4, JAB(12, 68, 6, 10)], [3, {}]];
+  CASTS.quake.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -2409,5 +2428,34 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI }, casts: CASTS, draw: DRAW });
+  const IRONBLUE = ENERGY.palette(['#141a2a', '#2c3a58', '#52689a', '#8aa4d4', '#d0e2ff', '#ffffff']);
+  DRAW.quakecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, FIST.quake.wu); if (!casting(q, 'quake') || u < .2) return;
+      // force gathering round the raised fist
+      const x = q.x - cos(q.face) * 4, y = q.y - HIP - 18, r = 3 + 8 * u * (.85 + .15 * sin(e.t * 42));
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 40, y - 40, x + 40, y + 40, e.t)) return;
+        blob(x, y, r, r * .85, .7 + .55 * u, .9);
+        for (let j = 0; j < 7; j++) { const a = j / 7 * TAU + e.t * 3, d = 26 * (1 - u) + r; streak(x + cos(a) * d, y + sin(a) * d, a + PI, 0, 9 * u, 2.4 * u, 1); }
+        paint(g, IRONBLUE);
+      });
+    },
+  };
+  // rings racing out over the ground from where the fist lands, held together by the cracks that run through them
+  DRAW.quake = {
+    over() {},
+    ground(g, e) {
+      const M = FIST.quake, go = out(ramp(e.t, 0, .2)), gone = ramp(e.t, .34, .7); if (gone >= .98) return;
+      const cx = e.x + cos(e.a) * M.ahead, cy = e.y + sin(e.a) * M.ahead + 2, R = 18 + (M.radius - 6) * go, thin = 1 - .65 * gone;
+      const cam = camOf(g);
+        if (!field(cam, cx - 150, cy - 130, cx + 150, cy + 90, e.t)) return;
+        for (const [r, w] of [[R, 6], [R * .56, 4]]) for (let i = 0; i < 120; i++) { const a = i / 120 * TAU; blob(cx + cos(a) * r, cy + sin(a) * r * .5, w * thin, w * .8 * thin, .85 * (1 - .35 * gone), .7); }
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, to = atan2(sin(a) * .5, cos(a)), len = hypot(cos(a), sin(a) * .5) * (R + 8 + (i % 2) * 18); for (let d = 0; d <= len; d += 3) { const u = d / max(1, len), w = max(2.8, 8 * thin * (1 - u * .75)); blob(cx + cos(to) * d, cy + sin(to) * d, w, w * .75, (1.15 - .45 * u) * (1 - .35 * gone), .6); } }
+        const r = 28 * (1 - ramp(e.t, .14, .46)); if (r > 2) { blob(cx, cy, r, r * .55, 1.3, 1); for (let j = -3; j <= 3; j++) streak(cx + j * 6, cy, -PI / 2 + j * .2, 0, (58 - abs(j) * 9) * out(ramp(e.t, 0, .08)), 8 * r / 28, 1); }
+        paint(g, IRONBLUE);
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST }, casts: CASTS, draw: DRAW });
 })();
