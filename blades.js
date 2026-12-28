@@ -2654,6 +2654,121 @@
   // ================= Tsuji Shibai, Kanjuro's brush =================
   ITEMS.add([sword('tsujishibai', 'Tsuji Shibai', 'katana', 148, 5.2, { str: 'C', dex: 'B', tec: 'A' }, 'legendary', 'The giant brush of Kurozumi Kanjuro, gripped like a sword. What it paints does not stay on the page.', 'Ink Cut', 'Ink Beast')]);
 
+  {
+    const E = ENERGY, INKP = E.palette(['#2a2a3a', '#14141c', '#101018', '#1c1c28', '#34344a', '#5a5a7a']), PAPER = '#e8dcc0', CREAM = '#f4f0e4', BK = '#14141c';
+    const MOVE = {
+      // one stroke: out from the brush and round whoever stands there, and the circle shuts on them
+      ink1: { name: 'Ink Cut', tone: [140, 220], m: 3, wu: .5, act: .14, rec: .68, stam: 36, stag: 110, knock: 160, cd: 9, far: 92, wide: 24, radius: 70, paint: .24, ahead: 100 },
+      // a dragon painted in the air comes alive and drives straight through them
+      ink2: { name: 'Ink Beast', tone: [90, 300], m: 3.9, wu: .9, act: .2, rec: .85, stam: 54, stag: 145, knock: 320, cd: 19, far: 225, wide: 46, run: .5, ahead: 170 },
+    };
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    const oval = (g, X, Y, rx, ry, col, edge = null) => { if (rx < 1 || ry < 1) return; poly(g, Array.from({ length: 20 }, (_, i) => [round((X + cos(i * TAU / 20) * rx) / 2) * 2, round((Y + sin(i * TAU / 20) * ry) / 2) * 2]), col, edge); };
+    const splat = (g, X, Y, z, col = BK) => { if (z >= 1) oval(g, X, Y, z, z, col); };
+    // wet ink: a soft dark bleed round a solid body, with the bristle lines showing where the brush ran dry
+    function stroke2(g, e, f, w, to, T, dry = true) {
+      if (to <= 0) return;
+      const pts = Array.from({ length: 76 }, (_, i) => f(to * i / 75));
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      if (E.field(e.cam, min(...xs) - 50, min(...ys) - 50, max(...xs) + 50, max(...ys) + 50, T)) { pts.forEach(([X, Y], i) => { const r = w(to * i / 75); if (r >= 1) E.blob(X, Y, r * 1.22, r * 1.22, .6, 1.4); }); E.paint(g, INKP); }
+      pts.forEach(([X, Y], i) => { const r = w(to * i / 75) * .8; oval(g, X, Y, r, r, BK); });
+      if (dry) for (const o of [-.45, .1, .5]) { const line = []; for (let i = 0; i < 30; i++) { const k = .5 + .48 * i / 29; if (k > to) break; const [X, Y] = f(k), [X2, Y2] = f(min(1, k + .02)), dx = X2 - X, dy = Y2 - Y, l = hypot(dx, dy) || 1, r = w(k) * 1.1; if (r > 2) line.push([X - dy / l * o * r, Y + dx / l * o * r]); } if (line.length > 1) stroke(g, line, 2, o === .1 ? CREAM : '#8a8aa8'); }
+    }
+    const spill = (g, X, Y, d, n, seed, rx, ry) => { for (let i = 0; i < n; i++) { const life = .25 + .45 * rnd(i + seed); if (d < 0 || d > life) continue; const a = rnd(i + seed + 1) * TAU, v = 40 + 150 * rnd(i + seed + 2), z = rnd(i + seed + 4); splat(g, X + cos(a) * (rx * (.6 + .5 * rnd(i + seed + 3)) + v * d), Y + sin(a) * (ry * (.6 + .5 * rnd(i + seed + 5)) + v * d * .6) + 190 * d * d, (z < .12 ? 5 : z < .45 ? 3 : 2) * (1 - d / life * .5)); } };
+    // the ground turns to paper; drawn under everyone, before the camera is handed to effects, so it is laid round the caster
+    const paper = (g, e, a) => { if (a <= 0 || !e.near) return; const o = e.q || e, was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = PAPER; g.fillRect(o.x - 1100, o.y - 700, 2200, 1400); g.globalAlpha = was; };
+    MOVE.ink1.tick = (p, mv, dt, W) => {
+      const M = MOVE.ink1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(M.paint, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((u > -8 && u < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .87) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.14); W2.shake(9); } });
+    };
+    MOVE.ink1.see = (W, q, S) => {
+      const M = MOVE.ink1;
+      if (S.near) { W.noise(.28, .3, 1800); W.later(M.paint, () => { W.noise(.4, .36, 500); W.tone(80, .45, 'sine', .28, -24); W.shake(7); }); }
+      return { ...S, k: 'ink1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.15 };
+    };
+    MOVE.ink2.tick = (p, mv, dt, W) => {
+      const M = MOVE.ink2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far), struck = new Set();
+      for (let i = 1; i <= 8; i++) SWORDS.after(M.run * (i - 1) / 8 + .04, (W2) => { if (p.state === 'dead') return; const at = d * i / 8 + 30; let n = 0; for (const e of W2.targets()) { if (struck.has(e)) continue; const u = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if (u > -14 && u < at + (e.r || 8) && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, a); n++; } } if (n) { W2.freeze(.1); W2.shake(9); } });
+    };
+    MOVE.ink2.see = (W, q, S) => {
+      const M = MOVE.ink2;
+      if (S.near) { W.noise(.7, .34, 900); W.tone(130, .9, 'sawtooth', .14, 180); W.tone(48, .9, 'sine', .3, -10); W.later(.06, () => W.shake(9)); W.later(M.run, () => { W.noise(.5, .3, 400); W.shake(7); }); }
+      return { ...S, k: 'ink2', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1.4 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { tsujishibai: ['ink1', 'ink2'] },
+      casts: {
+        // the brush lifted high, then swept down and round in one go
+        ink1: [[0, {}], [.55, { r: [-2, -11], ang: -100, l: [6, -2], lean: -3, crouch: 3, wide: 11 }], [1, { r: [-4, -12], ang: -120, l: [7, -2], lean: -5, crouch: 4, wide: 12 }], [1.25, { r: [13, -6], ang: -40, l: [-6, 1], lean: 9, crouch: 6, wide: 14 }], [1.5, { r: [14, 4], ang: 50, l: [-7, 2], lean: 11, crouch: 8, wide: 15 }], [2.4, { r: [12, 5], ang: 60, l: [-6, 2], lean: 8, crouch: 7, wide: 14 }], [3, {}]],
+        // painting in the air: up, down, up, then thrust out
+        ink2: [[0, {}], [.25, { r: [12, -8], ang: -60, l: [-5, 0], wide: 11 }], [.45, { r: [6, 6], ang: 60, l: [-6, 0], crouch: 6, wide: 12 }], [.65, { r: [-2, -11], ang: -110, l: [7, -2], wide: 11 }], [1, { r: [-9, -3], ang: 180, l: [5, -2], lean: -6, crouch: 8, wide: 14 }], [1.25, { r: [16, -2], ang: 0, l: [-8, 0], lean: 14, crouch: 8, wide: 17 }], [2.5, { r: [15, -2], ang: -5, l: [-7, 0], lean: 11, crouch: 7, wide: 16 }], [3, {}]],
+      },
+      draw: {
+        ink1charge: {
+          ground(g, e) { paper(g, e, .42 * ramp(e.t, 0, MOVE.ink1.wu)); },
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ink1.wu), c = cos(q.face), x = q.x - c * 6, y = q.y - HIP - 20;
+            for (let i = 0; i < 16; i++) { const k = (rnd(i + 500) + e.t * 1.6) % 1, a = rnd(i + 501) * TAU, r = 34 * (1 - k); splat(g, x + cos(a) * r, y + sin(a) * r * .8, (1.5 + 3 * rnd(i + 502)) * u); }
+            splat(g, x, y, 3 + 6 * u);
+          },
+        },
+        ink2charge: {
+          ground(g, e) { paper(g, e, .55 * ramp(e.t, 0, MOVE.ink2.wu)); },
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.ink2.wu), c = cos(q.face), side = c < -.01 ? -1 : 1, x = q.x, y = q.y - HIP - 8;
+            // the sweep of the brush hangs in the air before it wakes
+            const f = (k) => [x - side * (6 + 38 * k) + side * cos(k * TAU * 1.3) * 18, y - 18 * k + sin(k * TAU * 1.3) * 24];
+            stroke2(g, e, f, (k) => 2 + 6 * sin(PI * min(1, k / max(.05, u))), u, now / 1000, false);
+          },
+        },
+        // the painted circle
+        ink1: {
+          ground(g, e) { paper(g, e, .42 * (1 - ramp(e.t, .7, 1.15))); },
+          over(g, e, now) {
+            const M = MOVE.ink1, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, go = out(ramp(e.t, 0, M.paint)), d = e.t - M.paint, die = ramp(d, .34, .9); if (die >= 1) return;
+            const X = e.x + c * e.d, Y = e.y - HIP + 6 + s * e.d, thin = 1 - die;
+            const lead = curve([e.x + c * 14, e.y - HIP + 8 + s * 14], [(e.x + X) / 2 - s * side * 30, (e.y - HIP + Y) / 2 + c * side * 30], [X - side * 40, Y + 40]);
+            const ring = (k) => { const a = (side > 0 ? PI * .75 : PI * .25) + side * k * PI * 1.82; return [X + cos(a) * 60, Y + sin(a) * 52]; };
+            if (d >= 0 && d < .08) { g.globalAlpha = .82; E.burst(g, X, Y, BK, PAPER, e.cam[0], e.cam[1], 191); g.globalAlpha = 1; }
+            stroke2(g, e, lead, (k) => (2 + 6 * k) * thin, min(1, go * 3), T, false);
+            stroke2(g, e, ring, (k) => (2 + 16 * (1 - k * .82)) * thin, max(0, (go * 1.5 - .5)), T);
+            for (let i = 0; i < 26; i++) { const k = rnd(i + 510); if (k > go) continue; const [a, b] = ring(k); splat(g, a + (rnd(i + 511) - .5) * 52, b + (rnd(i + 512) - .5) * 44, (1.5 + 4 * rnd(i + 513) * rnd(i + 514)) * thin); }
+            if (d >= 0) spill(g, X, Y, d, 70, 520, 56, 48);
+          },
+        },
+        // the dragon: its body follows the head along the path it has already painted
+        ink2: {
+          ground(g, e) { paper(g, e, .55 * (1 - ramp(e.t, .9, 1.4))); },
+          over(g, e, now) {
+            const M = MOVE.ink2, T = now / 1000, c = cos(e.a), s = sin(e.a), side = c < -.01 ? -1 : 1, nx = s * side, ny = -c * side, die = ramp(e.t, .85, 1.35); if (die >= 1) return;
+            const go = out(ramp(e.t, 0, M.run)), reach = 40 + (e.d + 6) * go, x0 = e.x - c * 16, y0 = e.y - HIP - s * 16, thin = 1 - die;
+            const at = (u, up) => [x0 + c * u + nx * up, y0 + s * u + ny * up];
+            const wave = (u) => sin(u / 34 - e.t * 15) * 26 * min(1, (reach - u) / 50) + 14 * u / (e.d + 46);
+            const body = (k) => { const u = reach * k; return at(u, wave(u)); };
+            const width = (k) => (2 + 15 * min(1, k * 1.5)) * (k < die * .9 ? 0 : 1) * (1 - die * .7);
+            if (e.t < .08) { g.globalAlpha = .82; E.burst(g, e.x + c * 24, e.y - HIP, BK, PAPER, e.cam[0], e.cam[1], 193); g.globalAlpha = 1; }
+            stroke2(g, e, body, width, 1, T);
+            for (let i = 2; i < 15; i++) { const k = i / 16; if (k < die) continue; const [a, b] = body(k), r = width(k) * .7; poly(g, [[a - c * 6 + nx * r, b - s * 6 + ny * r], [a - c * 8 + nx * (r + 15 * thin), b - s * 8 + ny * (r + 15 * thin)], [a + c * 7 + nx * r, b + s * 7 + ny * r]], BK, null); }
+            if (die < .55) {
+              const [hx, hy] = body(1), z = 1 - die, H = (f, up) => [hx + c * f * z + nx * up * z, hy + s * f * z + ny * up * z], shape = (pts, col, edge = CREAM) => poly(g, pts.map(([f, up]) => H(f, up)), col, edge);
+              shape([[10, -4], [46, -24], [40, -30], [8, -18]], BK);
+              oval(g, ...H(10, 4), 24 * z, 18 * z, BK, CREAM);
+              shape([[16, 10], [58, 14], [54, 0], [18, -2]], BK);
+              for (const k of [-6, 12]) shape([[k, 18], [k - 20, 44], [k + 9, 19]], BK);
+              for (const k of [28, 40, 52]) shape([[k - 4, 0], [k, -9], [k + 4, 0]], CREAM, null);
+              oval(g, ...H(18, 9), 6 * z, 6 * z, CREAM); splat(g, ...H(21, 9), 2.5 * z);
+              for (const [a, b, d2] of [[[46, 14], [72, 36], [66, 54]], [[48, 2], [78, 4], [92, 18]]]) stroke(g, [H(...a), H(...b), H(...d2)], 3, BK);
+            }
+            for (let i = 1; i <= 6; i++) { const k = i / 6; if (k > go) continue; const [a, b] = at((e.d + 46) * k, 0); spill(g, a, b, e.t - M.run * k * .6, 16, 540 + i * 29, 22, 26); }
+            if (die > 0) for (let i = 0; i < 40; i++) { const k = rnd(i + 560), [a, b] = body(k), d = e.t - .85; splat(g, a + (rnd(i + 561) - .5) * 40, b + (rnd(i + 562) - .5) * 30 + 260 * d * d, (2 + 4 * rnd(i + 563)) * thin); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
