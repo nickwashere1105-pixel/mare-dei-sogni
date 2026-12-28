@@ -124,6 +124,7 @@
     fangs: { art: 'daggers', carry: 'hip', len: 8, bend: 0, blade: '#f6faff', spine: '#7f8ea8', hilt: '#1c1c26', guard: '#b4bcca', saya: '#1c1c26' },
     twinterns: { art: 'daggers', carry: 'hip', len: 9, bend: 1.1, blade: '#eafcff', spine: '#62b8cc', hilt: '#f6f0e0', guard: '#62b8cc', saya: '#c8e8ee' },
     pretzel: { art: 'great', carry: 'back', len: 30, wide: 4, biscuit: 1, blade: '#d8dce8', hi: '#ffffff', spine: '#8a90a8', guard: '#e8b45a', crust: '#a86a28', hilt: '#5a1e2a', wrap: '#8a3040', end: 'point' },
+    kingsword: { art: 'katana', carry: 'hip', len: 22, comb: 1, blade: '#e4e8f4', edge: '#ffffff', hilt: '#b84a14', wrap: '#ffa040', guard: '#f0c040', saya: '#e8741c', band: '#c02020' },
     greatsword: { art: 'great', carry: 'back', len: 16, wide: 3, blade: '#7e828c', hi: '#acb0ba', notch: 1, guard: '#8a6a32', hilt: '#4a2e1a', end: 'flat' },
     saber: { art: 'great', carry: 'back', len: 19, wide: 4, blade: '#8f99a8', hi: '#e4eaf2', cutting: 1, guard: '#33333d', hilt: '#8a2a24', end: 'slant' },
     temperedgreat: { art: 'great', carry: 'back', len: 18, wide: 3, blade: '#b4c0d0', hi: '#f6fbff', guard: '#e0b84c', hilt: '#23304e', end: 'point' },
