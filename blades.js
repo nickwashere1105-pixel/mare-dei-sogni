@@ -2341,6 +2341,106 @@
   // ================= Soto Muso, Kawamatsu's sword =================
   ITEMS.add([sword('sotomuso', 'Soto Muso', 'katana', 155, 4.6, { str: 'B', dex: 'B', tec: 'A' }, 'legendary', 'The sword of Kawamatsu the Kappa, one of the Nine Red Scabbards. A single swing blows men back.', 'Yorikiri', 'Amano-gawa')]);
 
+  {
+    const E = ENERGY, WATER = E.palette(['#040e22', '#0a2a5a', '#14569a', '#2a96d8', '#8ce0f8', '#f4fdff']), INK = '#0a2a5a', HOT = '#f4fdff';
+    const MOVE = {
+      // a great wave curls up out of the cut and throws whoever it breaks on
+      soto1: { name: 'Yorikiri', tone: [100, 340], m: 2.9, wu: .52, act: .14, rec: .7, stam: 36, stag: 110, knock: 340, cd: 9, far: 105, wide: 34, radius: 66, ahead: 100 },
+      // he leaps and cuts down: the river spreads out flat from under him in a circle, taking everyone as it reaches them
+      soto2: { name: 'Amano-gawa', tone: [160, 600], m: 3.8, wu: .9, act: .14, rec: .9, stam: 54, stag: 140, knock: 230, cd: 19, radius: 160, flat: .6, steps: 6, spread: .34, ahead: 130 },
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    const curve = (p0, c, p1) => (k) => { const u = 1 - k; return [u * u * p0[0] + 2 * u * k * c[0] + k * k * p1[0], u * u * p0[1] + 2 * u * k * c[1] + k * k * p1[1]]; };
+    function water(f, w, n, thin = 1) { for (let i = 0; i <= n; i++) { const k = i / n, [X, Y] = f(k), r = w(k) * thin; E.blob(X, Y, r * 1.25, r * 1.25, .5, 1.4 * thin); E.blob(X, Y, r * .8, r * .8, .7, .9 * thin); E.blob(X, Y, r * .3, r * .3, 1.05, .4); } }
+    const edge = (g, f, w) => { if (w >= 2) stroke(g, Array.from({ length: 40 }, (_, i) => f(.06 + .88 * i / 39)), round(w), HOT); };
+    const spray = (g, X, Y, d, n, seed, rx, up) => { for (let i = 0; i < n; i++) { const life = .2 + .36 * rnd(i + seed); if (d > life) continue; const a = -PI * rnd(i + seed + 1), v = 70 + 200 * rnd(i + seed + 2); dot(g, X + cos(a) * (rx * rnd(i + seed + 3) + v * d), Y + sin(a) * (up + v * d) + 300 * d * d, i % 3 ? '#8ce0f8' : '#ffffff', rnd(i + seed + 4) < .3 ? 4 : 2); } };
+    MOVE.soto1.tick = (p, mv, dt, W) => {
+      const M = MOVE.soto1; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, c = cos(p.face), s = sin(p.face), d = split(W, x, y, p.face, M.far), X = x + c * d, Y = y + s * d;
+      SWORDS.after(.14, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) { const along = (e.x - x) * c + (e.y - y) * s, off = abs((e.y - y) * c - (e.x - x) * s); if ((along > -8 && along < d && off < M.wide + (e.r || 8) && W2.clear(x, y, e.x, e.y)) || (hypot(e.x - X, (e.y - Y) / .8) < M.radius + (e.r || 8) && W2.clear(X, Y, e.x, e.y))) { W2.damage(e, { ...mv, type: 'skill' }, p.face); n++; } } if (n) { W2.freeze(.12); W2.shake(9); } });
+    };
+    MOVE.soto1.see = (W, q, S) => {
+      const M = MOVE.soto1;
+      if (S.near) { W.noise(.6, .36, 500); W.tone(120, .4, 'sine', .14, 120); W.later(.14, () => { W.noise(.55, .38, 1000); W.tone(60, .5, 'sine', .28, -20); W.shake(8); }); }
+      return { ...S, k: 'soto1', x: q.x, y: q.y, d: split(W, q.x, q.y, S.a, M.far), dur: 1 };
+    };
+    MOVE.soto2.tick = (p, mv, dt, W) => {
+      const M = MOVE.soto2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      const x = p.x, y = p.y, struck = new Set();
+      for (let i = 1; i <= M.steps; i++) SWORDS.after(.08 + M.spread * (i - 1) / M.steps, (W2) => { if (p.state === 'dead') return; const R = M.radius * i / M.steps; let n = 0; for (const e of W2.targets()) if (!struck.has(e) && hypot(e.x - x, (e.y - y) / M.flat) < R + (e.r || 8) && W2.clear(x, y, e.x, e.y)) { struck.add(e); W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; } if (n) { W2.freeze(.1); W2.shake(8); } });
+    };
+    MOVE.soto2.see = (W, q, S) => {
+      const M = MOVE.soto2;
+      if (S.near) { W.noise(.3, .28, 3000); W.tone(700, .2, 'sine', .12, -500); W.later(.08, () => { W.noise(.8, .4, 900); W.tone(56, .7, 'sine', .32, -18); W.shake(11); }); W.later(.08 + M.spread / 2, () => W.noise(.5, .26, 1600)); }
+      return { ...S, k: 'soto2', x: q.x, y: q.y, dur: 1.15 };
+    };
+    SWORDS.add({
+      moves: MOVE, by: { sotomuso: ['soto1', 'soto2'] },
+      casts: {
+        // drawn low behind the hip and heaved through with the shoulder, like forcing a man out of the ring
+        soto1: [[0, {}], [.5, { r: [-6, 3], ang: 155, l: [-4, 4], lean: -3, crouch: 8, wide: 13 }], [1, { r: [-9, 5], ang: 140, l: [-7, 6], lean: -5, crouch: 10, wide: 15 }], [1.3, { r: [15, -5], ang: -45, l: [11, -2], lean: 14, crouch: 6, wide: 15 }], [2.4, { r: [13, -6], ang: -60, l: [9, -3], lean: 10, crouch: 5, wide: 13 }], [3, {}]],
+        // a leap with the blade held back, one cut on the way down, and the landing
+        soto2: [[0, {}], [.2, { r: [-5, 3], ang: 160, l: [-3, 4], crouch: 9, wide: 12 }], [.55, { r: [-9, -6], ang: 180, l: [8, -4], hop: 40, lean: -5, wide: 8 }], [1, { r: [-10, -10], ang: 200, l: [9, -3], hop: 54, lean: -7, wide: 8 }], [1.3, { r: [13, 3], ang: 30, l: [-8, -2], hop: 6, lean: 13, crouch: 10, wide: 16 }], [2.4, { r: [12, 4], ang: 35, l: [-7, -1], lean: 10, crouch: 9, wide: 15 }], [3, {}]],
+      },
+      draw: {
+        soto1charge: {
+          dim: (e) => .45 * ramp(e.t, 0, MOVE.soto1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.soto1.wu), x = q.x - cos(q.face) * 14, y = q.y - HIP + 6;
+            if (E.field(e.cam, x - 80, y - 60, x + 80, y + 50, now / 1000)) { for (let i = 0; i <= 30; i++) { const k = i / 30; if (k > u) break; const a = k * 9 + e.t * 10, r = 10 + 30 * k; E.blob(x + cos(a) * r, y + sin(a) * r * .4, 3 + 5 * k, 3 + 5 * k, .5 + .35 * k, 1); } E.blob(x, y, 6 + 10 * u, 5 + 8 * u, .55 + .5 * u, 1.2); E.paint(g, WATER); }
+          },
+        },
+        soto2charge: {
+          dim: (e) => .55 * ramp(e.t, 0, MOVE.soto2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.soto2.wu), c = cos(q.face), x = q.x, y = q.y - HIP - 46 * ramp(u, .2, .9);
+            const tail = curve([x - c * 8, y], [x - c * 60, y - 26], [x - c * (30 + 60 * u), y + 24]);
+            if (E.field(e.cam, x - 130, y - 90, x + 130, q.y + 50, now / 1000)) { water(tail, (k) => (3 + 12 * sin(PI * k)) * u, 40); if (u > .15) water(curve([q.x, q.y + 6], [q.x + 10, q.y - 20], [x, y + 10]), (k) => 2 + 5 * (1 - k), 22, 1 - ramp(u, .5, 1)); E.paint(g, WATER); }
+            edge(g, tail, 4 * u);
+            if (u > .75) SWORDS.pix.star(g, x - c * 12, y - 4, 5 + 11 * ramp(u, .75, 1), '#ffffff', .3, INK);
+          },
+        },
+        // the wave that forces them out: it runs from the blade, rears up and curls over
+        soto1: {
+          dim: (e) => .55 * ramp(e.t, 0, .08) * (1 - ramp(e.t, .65, 1)),
+          over(g, e, now) {
+            const M = MOVE.soto1, T = now / 1000, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, .2)), d = e.t - .14, die = ramp(d, .24, .66); if (die >= 1) return;
+            const side = c < -.01 ? -1 : 1, X = e.x + c * (e.d + 14), Y = e.y + s * (e.d + 14);
+            const W0 = (k) => { const a = PI * .95 - k * PI * 1.55 * go; return [X + side * cos(a) * 58 * (1 + .25 * die), Y - 12 - sin(a) * 66 * (1 - die * .7)]; };
+            const root = curve([e.x, e.y - HIP + 10], [(e.x + X) / 2, (e.y + Y) / 2 + 34], W0(0));
+            if (d >= 0 && d < .07) { g.globalAlpha = .84; E.burst(g, X, Y - 30, '#040e22', '#8ce0f8', e.cam[0], e.cam[1], 157); g.globalAlpha = 1; }
+            if (E.field(e.cam, Math.min(e.x, X) - 130, Math.min(e.y, Y) - 140, Math.max(e.x, X) + 130, Math.max(e.y, Y) + 90, T)) {
+              water(root, (k) => 5 + 16 * k, 40, 1 - die); water(W0, (k) => 6 + 24 * (1 - k) * (.4 + k * 1.4), 70, 1 - die * .85);
+              E.blob(X, Y + 26, (30 + 90 * out(ramp(d, 0, .2))) * (1 - die * .6), 24 * (1 - die) + 2, .68, 1.3);
+              E.paint(g, WATER);
+            }
+            if (die < .5) edge(g, W0, 7 * (1 - die * 1.8));
+            if (d >= 0) spray(g, X + side * 20, Y - 20, d, 110, 270, 50, 30);
+          },
+        },
+        // the river of heaven: flat rings of water running out from under him
+        soto2: {
+          dim: (e) => .6 * ramp(e.t, 0, .06) * (1 - ramp(e.t, .75, 1.15)),
+          over(g, e, now) {
+            const M = MOVE.soto2, T = now / 1000, X = e.x, Y = e.y + 10, d = e.t - .08, die = ramp(d, .36, .8); if (die >= 1) return;
+            const open = out(ramp(d, 0, M.spread)), rings = [[M.radius, 15, 0], [M.radius * .57, 9, .08], [M.radius * .27, 7, .16]];
+            const at = (R) => (k) => [X + cos(k * TAU) * R, Y + sin(k * TAU) * R * M.flat * .8];
+            const fall = (k) => [X, e.y - HIP - 76 + k * (76 + HIP + 8)];
+            if (d >= 0 && d < .07) { g.globalAlpha = .86; E.burst(g, X, Y, '#040e22', '#8ce0f8', e.cam[0], e.cam[1], 163); g.globalAlpha = 1; }
+            if (E.field(e.cam, X - M.radius - 60, Y - 170, X + M.radius + 60, Y + M.radius * M.flat + 50, T)) {
+              if (e.t < .3) water(fall, (k) => 3 + 15 * k, 30, 1 - ramp(e.t, .1, .3));
+              if (d >= 0) { for (const [R, w, late] of rings) { const o = out(ramp(d, late, late + M.spread)); if (o <= 0) continue; water(at(R * o * (1 + .12 * die)), () => w, 90, 1 - die); }
+                E.blob(X, Y, 46 * (1 - ramp(d, .1, .45)) + 2, 22 * (1 - ramp(d, .1, .45)) + 2, 1.1, .9); }
+              E.paint(g, WATER);
+            }
+            if (d >= 0 && die < .45) for (const [R, , late] of rings) { const o = out(ramp(d, late, late + M.spread)); if (o > 0) stroke(g, Array.from({ length: 61 }, (_, i) => at(R * o * (1 + .12 * die))(i / 60)), max(2, round(3 * (1 - die * 2))), HOT); }
+            if (d >= 0) for (let i = 0; i < 110; i++) { const life = .2 + .36 * rnd(i + 290); if (d > life) continue; const a = rnd(i + 291) * TAU, R = M.radius * open * (.8 + .3 * rnd(i + 292)); dot(g, X + cos(a) * (R + 40 * d), Y + sin(a) * (R + 40 * d) * M.flat * .8 - (60 + 110 * rnd(i + 293)) * d + 300 * d * d, i % 3 ? '#8ce0f8' : '#ffffff', rnd(i + 294) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
