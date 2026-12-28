@@ -137,7 +137,7 @@ async function online(other) {
     await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game && window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1);
     await wait(1500); return { H, J, close: async () => { await H.ctx.close(); await J.ctx.close(); S.close(); } };
   }
-  const foes = (R) => R.H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); for (const [k, dx] of [['brute', 34], ['brute', 70]]) { const e = window.GAME.DEV.spawn(k, q.x + dx, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, hp: 9000 }; e.hp = e.maxHp = 9000; } });
+  const foes = (R) => R.H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); for (const [k, dx] of [['brute', 34], ['brute', 70]]) { const e = window.GAME.DEV.spawn(k, q.x + dx, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, speed: 0, hp: 9000 }; e.speed = 0; /* and it does not wander off while the friend's copy catches up */ e.hp = e.maxHp = 9000; } });
   async function guest(R, fruit) {
     await R.J.page.evaluate((f) => { const G = window.__game, p = G.player; p.fruit = null; if (f) G.eatFruit(f); for (const k of ['neko', 'gura', 'seiryu']) p.tf[k] = true; p.face = 0; }, fruit);
     const out = {};
