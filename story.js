@@ -51,8 +51,9 @@ window.STORY = (() => {
   const drawnPic = (src) => { if (!DRAWN[src]) { const im = new Image(); im.src = src; DRAWN[src] = im; } return DRAWN[src]; };
   const spriteOf = (id) => (D.CAST[id].marine ? COMBAT.ENEMIES.marine.sprite : D.CAST[id].sprite);
   // the face in the talking window: Nick's drawing when there is one, otherwise the big figure of the menus
-  function picture(who) {
-    if (who === 'board' || who === 'act' || who === 'you') return null; const c = D.CAST[who]; // the pirates speak by name alone: no face if (c && c.pic) return drawnPic(c.pic);
+  function picture(who) { // the pirates speak by name alone: no face
+    if (who === 'board' || who === 'act' || who === 'you') return null; const c = D.CAST[who];
+    if (c && c.pic) return drawnPic(c.pic);
     if (!PIC.has(who)) { let p = null; try { p = BUST.paint(spriteOf(who)); if (c && c.marine) { const q = document.createElement('canvas'); q.width = 160; q.height = 192; const g = q.getContext('2d'); g.drawImage(p, 0, 0); A().dress(g); p = q; } } catch (e) { p = null; console.error(e); } PIC.set(who, p); }
     return PIC.get(who);
   }
@@ -265,5 +266,5 @@ window.STORY = (() => {
     return h;
   }
 
-  return { init, forget, tick, use, draw, screen, lens, message, joined, journal, line, skip, emit, get frozen() { return !!cine; }, get state() { return S; }, set state(v) { S = C.clean(v); builtKey = ''; shownRank = C.rank(S); mirrorFlags(); if (H) { store(); H.renderQuest(); } }, get talking() { return talking; }, get cine() { return cine; }, get built() { return built; }, goals, holdsAdmiral: () => S.on && !S.done.M25 && D.QUESTS.some((q) => q.id === 'M25') && C.num(S.q) < 25 };
+  return { init, forget, tick, use, draw, screen, picture, lens, message, joined, journal, line, skip, emit, get frozen() { return !!cine; }, get state() { return S; }, set state(v) { S = C.clean(v); builtKey = ''; shownRank = C.rank(S); mirrorFlags(); if (H) { store(); H.renderQuest(); } }, get talking() { return talking; }, get cine() { return cine; }, get built() { return built; }, goals, holdsAdmiral: () => S.on && !S.done.M25 && D.QUESTS.some((q) => q.id === 'M25') && C.num(S.q) < 25 };
 })();

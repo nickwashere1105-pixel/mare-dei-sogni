@@ -31,6 +31,7 @@ async function main() {
   const walk = async (k, ms) => { await page.keyboard.down(k); await run(ms); await page.keyboard.up(k); await run(300); };
 
   await ev(() => { window.GAME.DEV.clear(); });
+  check('the pirate has no face, the three he drew have theirs', await ev(() => STORY.picture('you') === null && ['pappag', 'shakky', 'rayleigh'].every((id) => (STORY.picture(id).src || '').endsWith('art/story/' + id + '.png'))));
   check('before the landing the journal is silent', !(await st()).on && !(await ev(() => STORY.journal())));
   await go('sab-shore', 'shore-ship'); let v = await st();
   check('landing starts the story and the arrival scene', v.on === 1 && v.cine, JSON.stringify(v));
