@@ -57,13 +57,14 @@ window.SWORDS = (() => {
     return d;
   }
   const onPath = (S, e, half = MOVES.wado1.half) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), along = clamp(dx * c + dy * s, -4, S.d + 26); return hypot(dx - c * along, dy - s * along) < half + (e.r || 8); };
-  const FLYING = [], CUTS = [], FIRES = []; // flying slashes and draw-cuts that will harm (the owner's only)
+  const FLYING = [], CUTS = [], FIRES = [], LATER = []; // flying slashes and draw-cuts that will harm (the owner's only)
 
   function split(W, x, y, a, far) { let d = 0; while (d < far) { const n = min(far, d + 6); if (!W.clear(x, y, x + cos(a) * n, y + sin(a) * n)) break; d = n; } return d; }
 
   // ---------- every step of the move, on the owner's machine ----------
   function tick(p, mv, dt, W) {
     const M = MOVES[mv.id];
+    if (M.tick) return M.tick(p, mv, dt, W); // a weapon from another file (see add)
     if (mv.id === 'wado1') {
       if (p.t < mv.wu) return;
       if (!mv.go) { mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 }; CUTS.push({ p, mv, ...mv.go, at: M.click }); }
@@ -102,6 +103,7 @@ window.SWORDS = (() => {
     if (p.t >= mv.wu && !mv.loosed) { mv.loosed = 1; FLYING.push({ p, mv, x: p.x + cos(p.face) * 16, y: p.y + sin(p.face) * 12, a: p.face, left: M.range, hit: new Set() }); }
   }
   function harm(W, dt) {
+    for (let i = LATER.length - 1; i >= 0; i--) if ((LATER[i].wait -= dt) <= 0) LATER.splice(i, 1)[0].f(W);
     for (let i = CUTS.length - 1; i >= 0; i--) {
       const C = CUTS[i]; C.at -= dt; if (C.at > 0) continue; CUTS.splice(i, 1);
       if (C.p.state === 'dead') continue;
@@ -131,9 +133,10 @@ window.SWORDS = (() => {
     const id = q.state === 'attack' && q.move ? idOf(q.move.clip) : null;
     if (!id) { SEEN.delete(q); return; }
     let S = SEEN.get(q);
-    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); near(W, q, () => { W.tone(TONE[id][0], MOVES[id].wu, 'sine', .08, TONE[id][1]); W.noise(MOVES[id].wu, .05, 2800); }); }
+    if (!S || S.id !== id || q.t < S.t - .12) { S = { id, t: q.t, out: false }; SEEN.set(q, S); if (DRAW[id + 'charge']) FX.push({ k: id + 'charge', q, t: q.t, S, near: isNear(W, q), calm: W.calm() }); near(W, q, () => { W.tone(TONE[id][0], MOVES[id].wu, 'sine', .08, TONE[id][1]); W.noise(MOVES[id].wu, .05, 2800); }); }
     S.t = q.t; if (S.out || q.t < MOVES[id].wu) return;
     S.out = true; const M = MOVES[id], a = q.face, seen = { near: isNear(W, q), calm: W.calm() };
+    if (MOVES[id].tick) { const e = M.see && M.see(W, q, { x: q.x, y: q.y, a, ...seen }); if (e) FX.push({ q, t: 0, ...e }); return; }
     if (id === 'wado1') {
       // from where the pirate stood: whoever is already on the way is taken back to the start
       const gone = clamp((q.t - M.wu) / M.act, 0, 1); let x = q.x, y = q.y; if (gone > 0) { x -= cos(a) * M.dash * gone; y -= sin(a) * M.dash * gone; }
@@ -178,7 +181,7 @@ window.SWORDS = (() => {
 
   function world(W, dt) {
     const P = W.player;
-    if (W.place().id !== place) { place = W.place().id; FX.length = FLYING.length = CUTS.length = FIRES.length = 0; }
+    if (W.place().id !== place) { place = W.place().id; FX.length = FLYING.length = CUTS.length = FIRES.length = LATER.length = 0; }
     if (P.wcd) for (const k in P.wcd) P.wcd[k] = max(0, P.wcd[k] - dt);
     harm(W, dt);
     watch(W, P); for (const q of W.mates.values()) if (q.seen) watch(W, q);
@@ -758,5 +761,22 @@ window.SWORDS = (() => {
     wash('#eaf8ff', flash);
   }
 
-  return { MOVES, CASTS, of, idOf, move, veto, used, tick, world, under, over };
+  // ---------- weapons kept in other files ----------
+  // SWORDS.add({ by: { weaponId: [fMove, yMove] }, moves, casts, draw, seeThrough })
+  //  moves[id]: { name, m, wu, act, rec, stam, stag, knock, cd, ahead?, tone: [hz, rise], tick(p, mv, dt, W), see(W, q, { x, y, a, near, calm }) }
+  //    tick = the owner's machine, every step of the move: do the harm here. Delayed harm: SWORDS.after(sec, (W) => ...); a flying cut: SWORDS.fly(...)
+  //    see  = everybody, once, when the wind-up ends: return { k: id, t: 0, dur, x, y, a, near, calm } for draw[k] to paint
+  //  draw[id + 'charge'] (the wind-up) and draw[id]: { over(g, e, now), ground?(g, e), dim?(e), flash?(e) }
+  function add(set) {
+    Object.assign(MOVES, set.moves); Object.assign(BY, set.by); Object.assign(DRAW, set.draw);
+    for (const id in set.moves) TONE[id] = set.moves[id].tone || [120, 300];
+    Object.assign(CASTS, set.casts); if (window.ANIMS) Object.assign(window.ANIMS.CASTS, set.casts);
+    for (const k of set.seeThrough || []) SEE_THROUGH.add(k);
+  }
+  const after = (wait, f) => LATER.push({ wait, f });
+  // needs speed, half and range in moves[id]
+  const fly = (p, mv, a = p.face) => FLYING.push({ p, mv, x: p.x + cos(a) * 16, y: p.y + sin(a) * 12, a, left: MOVES[mv.id].range, hit: new Set() });
+  const pix = { poly, stroke, arc, ring, blade, cut, crescent, star, shards, inward, rnd, ramp, out, HIP };
+
+  return { add, after, fly, pix, MOVES, CASTS, of, idOf, move, veto, used, tick, world, under, over };
 })();
