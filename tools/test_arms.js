@@ -52,8 +52,8 @@ async function main() {
   await ev(() => window.GAME.DEV.clear()); await T.hold('ragnir'); await run(3000);
   await T.foes([['brute', 80, 0], ['marine', 250, 0], ['marine', 120, 120], ['marine', -90, 0]]); await ready();
   await T.key('KeyY', 50); await run(300); s = await state(); check('Ragna Izuchi waits for the swing', s.hp.every((v) => v === 9000) && s.clip === 'cast:izuchi', JSON.stringify(s));
-  await run(1800); s = await state();
-  check(`the bolt runs through the line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside or behind`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.izuchi > 12 && !s.clip, JSON.stringify(s));
+  await run(2500); s = await state();
+  check(`the bolt runs through the line (${9000 - s.hp[0]}, ${9000 - s.hp[1]}), not beside or behind`, s.hp[0] < 9000 && s.hp[1] < 9000 && s.hp[2] === 9000 && s.hp[3] === 9000 && s.wcd.izuchi > 16 && !s.clip, JSON.stringify(s));
   await T.hold('hassaikai'); await run(1500);
   await ev(() => window.GAME.DEV.clear()); await ready(); await T.key('KeyY', 50); await run(400); await ev(() => { const p = window.__game.player; p.state = 'move'; p.move = null; }); await run(2000); check('broken off mid-way, nothing stays', !(await state()).clip);
   check('no errors on the page', !T.errors.length, T.errors.join(' | '));
