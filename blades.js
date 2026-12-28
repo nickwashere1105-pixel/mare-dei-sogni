@@ -1022,6 +1022,117 @@
     });
   }
 
+  // ================= Raiu, the long sword of Shiryu of the Rain =================
+  ITEMS.add([sword('raiu', 'Raiu', 'katana', 144, 4.2, { str: 'B', dex: 'A', tec: 'B' }, 'epic', 'A very long nodachi with a red flower at the root of the blade. Its owner can cut a room full of men before the first knows he is there.', 'Unseen Cut', 'Downpour')]);
+  {
+    const E = ENERGY, STORM = E.palette(['#04050c', '#121a34', '#2a3a62', '#52749e', '#a8cce4', '#ffffff']), RED = E.palette(['#0e0106', '#3a040e', '#7c0a1c', '#cc1a2c', '#ff7462', '#fff0e8']), PALE = '#eef4ff', INK = '#121a34';
+    const MOVE = {
+      raiu1: { name: 'Unseen Cut', tone: [300, 200], hush: true, m: 3, wu: .42, act: .1, rec: .55, stam: 30, stag: 70, knock: 90, cd: 8, dash: 190, half: 28, click: .16, ahead: 130 },
+      // the storm comes round him three times, one and a half each
+      raiu2: { name: 'Downpour', tone: [180, 500], m: 1.5, wu: .7, act: .15, rec: .6, stam: 45, stag: 55, knock: 12, cd: 15, area: 108, beats: [.2, .45, .7], ahead: 0 },
+    };
+    // the storm lies round him on an oval of ground
+    const RY = .58;
+    const along = (R, e, half) => { const dx = e.x - R.x, dy = e.y - R.y, c = cos(R.a), s = sin(R.a), k = max(-4, min(R.d + 24, dx * c + dy * s)); return hypot(dx - c * k, dy - s * k) < half + (e.r || 8); };
+    MOVE.raiu1.tick = (p, mv, dt, W) => {
+      const M = MOVE.raiu1; if (p.t < mv.wu) return;
+      if (!mv.go) {
+        const G = mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+        SWORDS.after(M.click, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (along(G, e, M.half)) { W2.damage(e, { ...mv, type: 'skill' }, G.a); n++; } if (n) { W2.freeze(.14); W2.shake(7); } });
+      }
+      const G = mv.go; if (G.t < 1) { G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .15); }
+    };
+    MOVE.raiu1.see = (W, q, S) => {
+      const M = MOVE.raiu1, a = S.a, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(a) * M.dash * gone, y = q.y - sin(a) * M.dash * gone, d = q === W.player ? reach(W, q.x, q.y, a, M.dash) : M.dash;
+      const on = W.enemies().filter((n) => n.alive !== false && along({ x, y, a, d }, n, M.half)).map((n) => ({ n, x: n.x, y: n.y }));
+      if (S.near) { W.noise(.18, .1, 900); W.later(M.click, () => { W.noise(.2, on.length ? .3 : .1, 5200); W.tone(2400, .09, 'sawtooth', .08, -1600); W.tone(75, .35, 'sine', .22, -30); if (on.length) W.shake(5); }); }
+      return { ...S, k: 'raiu1', x, y, d, on, q, dur: 1.05 };
+    };
+    MOVE.raiu2.tick = (p, mv, dt, W) => {
+      const M = MOVE.raiu2; if (p.t < mv.wu || mv.go) return; mv.go = true;
+      for (const at of M.beats) SWORDS.after(at, (W2) => { if (p.state === 'dead') return; let n = 0; for (const e of W2.targets()) if (hypot(e.x - p.x, (e.y - p.y) / RY) < M.area + (e.r || 8) && W2.clear(p.x, p.y, e.x, e.y)) { W2.damage(e, { ...mv, type: 'skill' }, atan2(e.y - p.y, e.x - p.x)); n++; } if (n) { W2.freeze(.05); W2.shake(5); } });
+    };
+    MOVE.raiu2.see = (W, q, S) => {
+      const M = MOVE.raiu2;
+      if (S.near) { W.noise(1.2, .22, 1800); W.tone(60, 1, 'sine', .22, -20); for (const at of M.beats) W.later(at, () => { W.noise(.2, .24, 4600); W.tone(1400, .12, 'triangle', .07, -900); }); W.shake(6); }
+      return { ...S, k: 'raiu2', x: q.x, y: q.y, q, dur: 1.4 };
+    };
+    const dot = (g, x, y, col, z) => poly(g, [[x, y], [x + z, y], [x + z, y + z], [x, y + z]], col, null);
+    SWORDS.add({
+      moves: MOVE, by: { raiu: ['raiu1', 'raiu2'] },
+      casts: {
+        // the long blade held low behind him; then he is past, and it is out to the side
+        raiu1: [[0, {}], [.5, { r: [-4, 6], ang: 165, l: [-2, 8], lean: 4, crouch: 4, wide: 8 }], [1, { r: [-7, 6], ang: 176, l: [-4, 8], lean: 8, crouch: 6, wide: 11 }], [1.2, { r: [13, 0], ang: -10, l: [-8, 4], lean: 11, crouch: 4, wide: 12 }], [2.3, { r: [11, 5], ang: 30, l: [-6, 6], lean: 4, wide: 8 }], [3, {}]],
+        // one hand raising it straight to the sky, then pointing
+        raiu2: [[0, {}], [.5, { r: [3, -8], ang: -92, l: [-4, 7], lean: -3, wide: 8 }], [1, { r: [3, -11], ang: -90, l: [-5, 7], lean: -5, wide: 10 }], [1.2, { r: [13, -2], ang: -12, l: [-7, 5], lean: 7, crouch: 3, wide: 11 }], [2.4, { r: [12, 0], ang: -6, l: [-6, 6], lean: 4, wide: 9 }], [3, {}]],
+      },
+      draw: {
+        // the dark takes him
+        raiu1charge: {
+          dim: (e) => .42 * ramp(e.t, 0, MOVE.raiu1.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.raiu1.wu), x = q.x, y = q.y;
+            if (u > .55) q.unseen = performance.now() + 40;
+            if (E.field(e.cam, x - 50, y - 70, x + 50, y + 24, now / 1000)) { for (let i = 0; i < 16; i++) { const k = (rnd(i + 9) + e.t * 1.5) % 1; E.blob(x + (rnd(i) - .5) * 30, y + 2 - 36 * k, (9 - 5 * k) * u + 1, (12 - 7 * k) * u + 1, .5 - .2 * k, 1.8); } E.paint(g, STORM); }
+          },
+        },
+        raiu2charge: {
+          dim: (e) => .46 * ramp(e.t, 0, MOVE.raiu2.wu),
+          over(g, e, now) {
+            const q = e.q, u = ramp(e.t, 0, MOVE.raiu2.wu), c = cos(q.face), x = q.x + c * 3, y = q.y - HIP - 30;
+            if (E.field(e.cam, x - 60, y - 60, x + 60, y + 40, now / 1000)) { for (let i = 0; i < 12; i++) { const k = (rnd(i + 30) + e.t * 1.4) % 1, a = rnd(i + 31) * TAU, r = 46 * (1 - k) * (.5 + u * .5); E.blob(x + cos(a) * r, y + sin(a) * r * .6, 3 + 5 * k * u, 2 + 4 * k * u, .36 + .3 * k, 1.2); } E.blob(x, y, 12 * u + 2, 7 * u + 2, .5 + .3 * u, 1.6); E.paint(g, STORM); }
+            if (u > .75) SWORDS.pix.star(g, x, y, 5 + 10 * ramp(u, .75, 1), '#ffffff', .1, '#2a3a62');
+          },
+        },
+        // shadow and cross: a smear of dark where he went, then the red X on each one
+        raiu1: {
+          dim: (e) => .42 * (1 - ramp(e.t, .55, 1)),
+          flash: (e) => { const d = e.t - MOVE.raiu1.click; return d >= 0 ? .12 * (1 - ramp(d, 0, .08)) : 0; },
+          over(g, e, now) {
+            const M = MOVE.raiu1, T = now / 1000, c = cos(e.a), s = sin(e.a), run = e.d * out(ramp(e.t, 0, M.act)), fade = ramp(e.t, .3, .85), d = e.t - M.click;
+            if (e.t < .2 && e.q) e.q.unseen = performance.now() + 40;
+            if (fade < 1 && run > 8) {
+              const x1 = e.x + c * run, y1 = e.y + s * run;
+              if (E.field(e.cam, min(e.x, x1) - 30, min(e.y, y1) - 40, max(e.x, x1) + 30, max(e.y, y1) + 20, T)) { for (let i = 0; i <= 44; i++) { const k = i / 44; if (k < fade * .9) continue; const w = sin(k * 9 - e.t * 10) * 5; E.blob(e.x + c * run * k - s * w, e.y - HIP + 6 + s * run * k + c * w, 8, (3 + 11 * k) * (1 - fade) + 1, .3 + .25 * k, 1.8 + fade); } E.paint(g, STORM); }
+            }
+            if (d < 0) return;
+            const marks = e.on.length ? e.on : [{ x: e.x + c * e.d * .7, y: e.y + s * e.d * .7 }];
+            for (const o of marks) {
+              if (o.n && o.n.alive !== false) { o.x = o.n.x; o.y = o.n.y; }
+              const x = o.x, y = o.y - 18, k = out(ramp(d, 0, .06)), die = ramp(d, .28, .65); if (die >= 1) continue;
+              if (E.field(e.cam, x - 40, y - 40, x + 40, y + 40, T)) { E.blob(x, y, 18 * k * (1 - die) + 2, 18 * k * (1 - die) + 2, 1 - .4 * die, 1.4 + 2 * die); E.paint(g, RED); }
+              const w = 9 * (1 - die); if (w >= 1) for (const m of [-1, 1]) blade(g, x - 42 * k * m, y - 34 * k, x + 42 * k * m, y + 32 * k, w, '#ff7462', '#3a040e', '#ffffff');
+              if (d < .09) SWORDS.pix.star(g, x, y, 24 * (1 - d * 7), '#ffffff', .1, '#cc1a2c');
+              for (let i = 0; i < 26; i++) { const life = .3 + .35 * rnd(i + 40); if (d > life) continue; const a = rnd(i + 41) * TAU, v = 50 + 130 * rnd(i + 42); dot(g, x + cos(a) * v * d + c * 60 * d, y + sin(a) * v * d * .8 + 190 * d * d, i % 4 ? '#c4101c' : '#7a0810', rnd(i + 43) < .3 ? 4 : 2); }
+            }
+          },
+        },
+        // the turning storm: one spiral of storm water winding out round him, a blade riding at its head
+        raiu2: {
+          dim: (e) => .46 * (1 - ramp(e.t, .95, 1.4)),
+          flash: (e) => { let f = 0; for (const at of MOVE.raiu2.beats) { const d = e.t - at; if (d >= 0) f = max(f, .08 * (1 - ramp(d, 0, .08))); } return f; },
+          over(g, e, now) {
+            const M = MOVE.raiu2, T = now / 1000, die = ramp(e.t, .85, 1.4); if (die >= 1) return;
+            if (e.q && e.q.x !== undefined && e.t < .2) { e.x = e.q.x; e.y = e.q.y; }
+            const grow = out(ramp(e.t, 0, .6)), spin = e.t * 9 + e.a, x = e.x, y = e.y - 4;
+            // k runs from the heart of the spiral to its head
+            const TURN = 8.2, at = (k) => { const a = spin - (1 - k) * TURN, r = (20 + (M.area - 16) * k) * (.45 + .55 * grow) + 14 * die; return [x + cos(a) * r, y + sin(a) * r * RY]; };
+            if (E.field(e.cam, x - M.area - 50, y - M.area, x + M.area + 50, y + M.area, T)) {
+              for (let i = 0; i <= 96; i++) { const k = i / 96, [px, py] = at(k), r = (4 + 12 * k) * (1 - die * .7); E.blob(px, py, r, r * .85, .34 + .5 * k - .25 * die, 1.4 + 2 * die);
+                // spray standing off the outer arm
+                if (i % 5 === 2 && k > .4) { const h = (10 + 18 * rnd(i + floor(T * 12))) * k * (1 - die); E.blob(px, py - h * .5, r * .45, h * .6 + 1, .46 - .2 * die, 1.5); } }
+              E.paint(g, STORM);
+            }
+            g.globalAlpha = 1 - die; stroke(g, Array.from({ length: 73 }, (_, i) => at(i / 72)), 2, PALE); g.globalAlpha = 1;
+            const w = 11 * (1 - die); if (w >= 1) blade(g, ...at(.87), ...at(1.04), w, PALE, INK, '#ffffff');
+            if (e.t < .12) SWORDS.pix.star(g, x + cos(e.a) * 12, y - HIP, 24 * (1 - e.t * 7), '#ffffff', .1, '#2a3a62');
+            for (let i = 0; i < 54; i++) { const age = e.t - .85 * rnd(i + 11); if (age < 0 || age > .25 + .3 * rnd(i + 12)) continue; const a = rnd(i + 13) * TAU + age * 5, r = (30 + M.area * .8 * rnd(i + 14)) * (.6 + .4 * grow) + 70 * age; dot(g, x + cos(a) * r, y + sin(a) * r * RY - 8 - 40 * age + 120 * age * age, i % 3 ? '#a8cce4' : '#ffffff', rnd(i + 15) < .3 ? 4 : 2); }
+          },
+        },
+      },
+    });
+  }
+
   // ================= Soul Solid, Brook's cane sword =================
   // Nick's pick for Yahazu Giri (F): the silent notch. He is already past, the blade goes home, and only then does the cut open
   ITEMS.add([sword('soulsolid', 'Soul Solid', 'katana', 134, 3.2, { str: 'D', dex: 'A', tec: 'A' }, 'legendary', 'A blade hidden in a cane, forged again with the cold of the underworld in it. Its owner hums while he cuts.', 'Yahazu Giri', 'Gavotte Bond en Avant')]);
