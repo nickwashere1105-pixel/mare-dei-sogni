@@ -1561,6 +1561,21 @@
       },
     },
   };
+  // Weaving Shots: both pistols at once, two streams twisting round each other into the first one in the line
+  IZO.weave = {
+    name: 'Weaving Shots', m: 3.2, wu: .42, act: .24, rec: .44, stam: 34, stag: 120, knock: 260, cd: 12, far: 240, half: 16, tone: [650, 2000],
+    tick(p, mv, dt, W) {
+      const M = IZO.weave; if (p.t < mv.wu + .12 || mv.loosed) return; mv.loosed = 1;
+      const { foe } = first(W, p.x, p.y, p.face, M.far, M.half);
+      if (foe) { W.damage(foe, { ...mv, type: 'skill' }, p.face); W.freeze(.1); W.shake(8); }
+    },
+    see(W, q, S) {
+      const M = IZO.weave, { foe, d } = first(W, q.x, q.y, S.a, M.far, M.half);
+      const end = foe ? [foe.x, foe.y] : [q.x + cos(S.a) * d, q.y + sin(S.a) * d];
+      loud(W, S.near, () => { for (let k = 0; k < 4; k++) W.later(k * .03, () => W.noise(.07, .3, k & 1 ? 4200 : 5600)); W.tone(900, .22, 'square', .09, 500); W.later(.12, () => { W.noise(.2, .4, 1800); W.tone(90, .3, 'sawtooth', .16, -50); }); });
+      return { k: 'weave', ...S, end, t: 0, dur: .72 };
+    },
+  };
   // the road of the ball: the first one in its line, then from each to the nearest not yet struck
   function bounce(W, x, y, a) {
     const M = IZO.ricochet, c = cos(a), s = sin(a), pts = [[x, y]], hit = [], d = reach(W, x, y, a, M.far);
@@ -1608,6 +1623,8 @@
   CASTS.volley.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
+  CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
+  CASTS.weave.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -2003,5 +2020,36 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO }, casts: CASTS, draw: DRAW });
+  DRAW.weavecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, IZO.weave.wu); if (!casting(q, 'weave') || u < .25) return;
+      const [x, y] = muzzle(q, 'weave', q.face), r = 2.5 + 3 * u, turn = e.t * 16 + u * u * 14, wide = 15 * (1 - u) + 3;
+      around(g, q, e.cam, () => {
+        if (!field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) return;
+        // two sparks circling each other, closing in on the muzzles
+        for (const ph of [0, PI]) for (let k = 0; k < 7; k++) { const a = turn + ph - k * .3, w = r * (1 - k / 9); blob(x + cos(a) * wide, y + sin(a) * wide, w, w, 1.15 - k * .09, .7); }
+        blob(x, y, r * u, r * u, 1.2, .8); paint(g, IZORED);
+      });
+    },
+  };
+  // two streams out of the muzzles, twisting round one another to one point, where they burst together
+  DRAW.weave = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'weave', e.a), ex = e.end[0], ey = e.end[1] - HIP, L = max(1, hypot(ex - mx, ey - my)), cx = (ex - mx) / L, cy = (ey - my) / L;
+      const go = ramp(e.t, 0, .13), gone = ramp(e.t, .34, .68); if (gone >= .98) return;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, ex) - 70, min(my, ey) - 70, max(mx, ex) + 70, max(my, ey) + 70, e.t)) return;
+        for (const ph of [0, PI]) for (let d = L * gone * .5; d <= L * go; d += 3) {
+          const u = d / L, side = sin(u * 9 + ph - e.t * 14) * 22 * sin(u * PI) * (1 - .5 * gone), w = (3 + 4 * u) * (1 - .65 * gone);
+          blob(mx + cx * d - cy * side, my + cy * d + cx * side, w, w * .9, (.6 + .45 * u) * (1 - .35 * gone), .6);
+        }
+        const flash = 14 * (1 - ramp(e.t, .06, .3)); if (flash > 2) { blob(mx, my, flash, flash * .8, 1.2, .8); for (const a of [-1.2, -.6, .6, 1.2]) streak(mx, my, e.a + a, 0, flash * 2.2, flash * .3, 1); }
+        if (go < 1) blob(mx + cx * L * go, my + cy * L * go, 10, 9, 1.2, .8);
+        else { const r = 24 * ramp(e.t, .1, .2) * (1 - gone); if (r > 2) { blob(ex, ey, r, r * .9, 1.25, 1); const out = 1 + ramp(e.t, .13, .45); for (let j = 0; j < 8; j++) streak(ex, ey, j / 8 * TAU, 0, r * 1.5 * out, r * .28, 1); } }
+        paint(g, IZORED);
+      });
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO }, casts: CASTS, draw: DRAW });
 })();
