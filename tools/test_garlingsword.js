@@ -1,0 +1,22 @@
+// node tools/test_garlingsword.js — Garling's sword: Champion's Cut (F) and God Valley Verdict (Y)
+const R = require('path').join(__dirname, '..');
+const { start } = require(R+'/tools/test_ope.js');
+(async()=>{ const T=await start(), {page,run}=T, ev=(f,a)=>page.evaluate(f,a); let fail=0;
+ const check=(n,ok,x='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+n+(ok?'':' '+x))};
+ await ev(()=>{window.__game.player.fruit=null}); await T.hold('garlingsword'); await run(1500);
+ const st=()=>ev(()=>{const p=window.__game.player;return{clip:p.state==='attack'&&p.move.clip,x:p.x,w:p.wb.w.id,wcd:{...(p.wcd||{})},hp:window.__game.enemies.map(e=>e.hp)}});
+ const ready=()=>ev(()=>{const p=window.__game.player;p.wcd={};p.st=p.maxSt;p.state='move';p.move=null;p.face=0;p.lock=null});
+ check('Garling\'s Sword in hand',(await st()).w==='garlingsword');
+ await T.foes([['brute',60,0],['marine',100,30],['marine',-90,0],['marine',260,0]]); await ready(); await T.key('KeyF',50); await run(300); let s=await st();
+ check('nothing is hurt during the wind-up',s.hp.every(h=>h===9000),JSON.stringify(s));
+ await run(1600); s=await st();
+ check(`the rising cut takes both (${9000-s.hp[0]}, ${9000-s.hp[1]})`,s.hp[0]<9000&&s.hp[1]<9000&&9000-s.hp[0]<1900,JSON.stringify(s));
+ check('not behind or far; cooldown; ends',s.hp[2]===9000&&s.hp[3]===9000&&s.wcd.garl1>4&&!s.clip,JSON.stringify(s));
+ await T.foes([['brute',170,0],['marine',240,40],['marine',110,-30],['marine',-60,0]]); await ready(); await T.key('KeyY',50); await run(600); s=await st();
+ check('God Valley Verdict: nothing is hurt during the wind-up',s.hp.every(h=>h===9000),JSON.stringify(s));
+ await run(2600); s=await st();
+ check(`the verdict takes all round where it lands (${9000-s.hp[0]}, ${9000-s.hp[1]}, ${9000-s.hp[2]})`,s.hp[0]<9000&&s.hp[1]<9000&&s.hp[2]<9000&&9000-s.hp[0]<1900,JSON.stringify(s));
+ check('not behind him; cooldown; ends',s.hp[3]===9000&&s.wcd.garl2>9&&!s.clip,JSON.stringify(s));
+ await ev(()=>{window.GAME.equipSlot('main',null);window.__game.openMenu('weaponchest')}); await run(300);
+ await ev(()=>[...document.querySelectorAll('.mi')].find(b=>/^Garling/.test(b.textContent.trim())).click()); await run(300); check('weapon chest hands it over',(await st()).w==='garlingsword');
+ check('no errors',!T.errors.length,T.errors.slice(0,4).join('|')); await T.close(); process.exit(fail?1:0); })();

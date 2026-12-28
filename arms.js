@@ -1509,6 +1509,39 @@
   };
   // how far out the whirlpool has opened, u of the way through
   const whirlReach = (u) => 34 + 96 * (1 - (1 - u) * (1 - u));
+  // ---------- Benn Beckman's rifle ----------
+  // Piercing Shot: one aimed ball that goes through everything in its line
+  const BECK = {
+    longshot: {
+      name: 'Piercing Shot', m: 3.2, wu: .5, act: .1, rec: .5, stam: 32, stag: 110, knock: 200, cd: 9, far: 320, half: 18, tone: [900, 2400],
+      tick(p, mv, dt, W) {
+        const M = BECK.longshot; if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+        const c = cos(p.face), s = sin(p.face), d = reach(W, p.x, p.y, p.face, M.far); let n = 0;
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, along = dx * c + dy * s, r = e.r || 8; if (along < -6 || along > d + r || abs(dy * c - dx * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        W.freeze(n ? .1 : .03); W.shake(9);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.09, .55, 5200); W.noise(.45, .34, 900); W.tone(200, .18, 'square', .2, -150); W.tone(60, .5, 'sawtooth', .2, -24); });
+        return { k: 'longshot', ...S, d: reach(W, q.x, q.y, S.a, BECK.longshot.far), t: 0, dur: .48 };
+      },
+    },
+    // Scatter Volley: five shots from one pull of the trigger, fanned across the front
+    volley: {
+      name: 'Scatter Volley', m: 2.8, wu: .4, act: .1, rec: .48, stam: 36, stag: 130, knock: 240, cd: 11, far: 230, half: 15, fan: [-.4, -.2, 0, .2, .4], tone: [700, 2000],
+      tick(p, mv, dt, W) {
+        const M = BECK.volley; if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1; let n = 0;
+        const lines = M.fan.map((turn) => { const a = p.face + turn; return [cos(a), sin(a), reach(W, p.x, p.y, a, M.far - abs(turn) * 90)]; });
+        // one blow each, however many of the balls find them
+        for (const e of W.targets()) { const dx = e.x - p.x, dy = e.y - p.y, r = e.r || 8; if (!lines.some(([c, s, d]) => { const along = dx * c + dy * s; return along > -6 && along < d + r && abs(dy * c - dx * s) < M.half + r; }) || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++; }
+        W.freeze(n ? .09 : .03); W.shake(10);
+      },
+      see(W, q, S) {
+        const M = BECK.volley;
+        loud(W, S.near, () => { W.noise(.12, .55, 4200); W.noise(.55, .42, 700); W.tone(180, .22, 'square', .22, -140); W.tone(52, .6, 'sawtooth', .22, -20); });
+        return { k: 'volley', ...S, d: M.fan.map((turn) => reach(W, q.x, q.y, S.a + turn, M.far - abs(turn) * 90)), t: 0, dur: .5 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -1537,6 +1570,11 @@
   CASTS.maelstrom.bare = true;
   CASTS.seafall = [[0, {}], [.4, JAB(0, -90, 4, -3)], [1, JAB(-2, -100, 7, -5)], [1.25, JAB(13, 14, 8, 11)], [2.5, JAB(12, 12, 7, 9)], [3, {}]];
   CASTS.seafall.bare = true;
+  // brought to the shoulder, held, and kicked back by the shot
+  CASTS.longshot = [[0, {}], [.4, JAB(6, 0, 6, -1)], [1, JAB(6, 0, 6, -2)], [1.12, JAB(-2, -8, 1, -7)], [2.4, JAB(3, -4, 4, -3)], [3, {}]];
+  CASTS.longshot.bare = true;
+  CASTS.volley = [[0, {}], [.6, JAB(1, 14, 2, 3)], [1, JAB(3, 0, 5, -1)], [1.12, JAB(-5, -20, -1, -9)], [2.3, JAB(1, -8, 3, -4)], [3, {}]];
+  CASTS.volley.bare = true;
   CASTS.onicrush = [[0, {}], [.35, JAB(0, -95, 3, -4)], [1, JAB(-3, -120, 6, -8)], [1.3, JAB(13, 35, 8, 13)], [2.5, JAB(12, 32, 7, 12)], [3, {}]];
   CASTS.onicrush.bare = true;
   const GALE = ENERGY.palette(['#24405c', '#44709a', '#74a4c8', '#b0d8ee', '#e4f6ff', '#ffffff']);
@@ -1851,5 +1889,58 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA }, casts: CASTS, draw: DRAW });
+  const POWDER = ENERGY.palette(['#3a1c04', '#8a480c', '#d8881c', '#ffc040', '#ffeaa8', '#ffffff']);
+  const muzzle = (q, id, a) => { const C = casting(q, id) ? club(q, CASTS[id]) : { hx: q.x, hy: q.y - HIP }; return [C.hx + cos(a) * 26, C.hy + sin(a) * 26]; };
+  // one streak of burning powder, thin at the root and pointed at the end
+  function streak(x, y, a, from, len, w, heat) { for (let d = from; d <= len; d += 3) { const u = (d - from) / max(1, len - from), r = max(1.6, w * (u < .85 ? .25 + .75 * u : (1 - u) / .15)); blob(x + cos(a) * d, y + sin(a) * d, r, r * .8, (.45 + .65 * u) * heat, .6); } }
+  DRAW.longshotcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BECK.longshot.wu); if (!casting(q, 'longshot') || u < .35) return;
+      // a glint gathers at the muzzle
+      const [x, y] = muzzle(q, 'longshot', q.face), r = 2 + 6 * u * (.8 + .2 * sin(e.t * 40));
+      around(g, q, e.cam, () => { if (field(e.cam, x - 30, y - 30, x + 30, y + 30, e.t)) { blob(x, y, r, r, 1.15, .7); streak(x, y, -PI / 2, 0, r * 2.4, 2.5, 1); streak(x, y, PI / 2, 0, r * 2.4, 2.5, 1); paint(g, POWDER); } });
+    },
+  };
+  // the shot: a flash at the muzzle, a lance of fire down the line, and rings of air torn open where it passed
+  DRAW.longshot = {
+    over(g, e) {
+      const [mx, my] = muzzle(e.q, 'longshot', e.a), c = cos(e.a), s = sin(e.a), far = max(10, e.d - 30), lead = far * out(ramp(e.t, 0, .06)), gone = ramp(e.t, .1, .42), fade = 1 - ramp(e.t, .25, .45); if (e.t > .45) return;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, min(mx, mx + c * far) - 80, min(my, my + s * far) - 80, max(mx, mx + c * far) + 80, max(my, my + s * far) + 80, e.t)) return;
+        const flash = 17 * (1 - ramp(e.t, .04, .24));
+        if (flash > 2) { blob(mx + c * 6, my + s * 6, flash, flash * .8, 1.2, .8); for (const a of [-1.2, -.6, .6, 1.2]) streak(mx + c * 4, my + s * 4, e.a + a, 0, flash * 2.2, flash * .3, 1); }
+        streak(mx, my, e.a, 0, lead, 13 * (1 - .72 * gone), .65 + .35 * fade); // the lance stays whole while the rings hang on it
+        for (let n = 0; n < 3; n++) {
+          const at = 50 + n * (far - 70) / 2.6, t = e.t - .06 * (at / far); if (at > lead || t < 0) continue;
+          const R = (18 - n * 3) + 24 * out(ramp(t, 0, .25)), w = 4.5 * (1 - ramp(t, .1, .36)); if (w < 1.6) continue;
+          for (let i = 0; i <= 44; i++) { const a = i / 44 * TAU, u = cos(a) * R * .34, v = sin(a) * R; blob(mx + c * at + c * u - s * v, my + s * at + s * u + c * v, w, w, .8, .7); }
+        }
+        paint(g, POWDER);
+      });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(255,224,150,${.18 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  DRAW.volleycharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BECK.volley.wu); if (!casting(q, 'volley') || u < .4) return;
+      const [x, y] = muzzle(q, 'volley', q.face), r = 2 + 7 * u * (.8 + .2 * sin(e.t * 46));
+      around(g, q, e.cam, () => { if (field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) { blob(x, y, r, r, 1.15, .7); for (const a of [-.9, 0, .9]) streak(x, y, q.face + a, 0, r * 2.2, 2.4, 1); paint(g, POWDER); } });
+    },
+  };
+  DRAW.volley = {
+    over(g, e) {
+      const M = BECK.volley, [mx, my] = muzzle(e.q, 'volley', e.a), grow = out(ramp(e.t, 0, .07)), gone = ramp(e.t, .12, .46); if (e.t > .48) return;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, mx - 260, my - 190, mx + 260, my + 190, e.t)) return;
+        const flash = 20 * (1 - ramp(e.t, .05, .3));
+        if (flash > 2) { blob(mx + cos(e.a) * 7, my + sin(e.a) * 7, flash, flash * .8, 1.2, .8); for (const a of [-1.3, -.8, .8, 1.3]) streak(mx, my, e.a + a, 0, flash * 2.3, flash * .3, 1); }
+        for (let i = 0; i < 5; i++) streak(mx, my, e.a + M.fan[i], 0, max(10, e.d[i] - 28) * grow, 8.5 * (1 - .75 * gone), 1 - .35 * gone);
+        paint(g, POWDER);
+      });
+      if (!e.calm && e.t < .06) { g.fillStyle = `rgba(255,224,150,${.2 * (1 - e.t / .06)})`; g.fillRect(e.cam[0] - 20, e.cam[1] - 20, 1300, 800); }
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK }, casts: CASTS, draw: DRAW });
 })();
