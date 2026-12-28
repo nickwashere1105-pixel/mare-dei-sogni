@@ -114,6 +114,7 @@
     temperedgreat: { art: 'great', carry: 'back', len: 18, wide: 3, blade: '#b4c0d0', hi: '#f6fbff', guard: '#e0b84c', hilt: '#23304e', end: 'point' },
     yoru: { art: 'great', carry: 'back', len: 20, wide: 3, blade: '#26242f', hi: '#5e5a78', guard: '#e4b848', guardW: 9, hilt: '#3a1e2a', end: 'point' },
     bellbreaker: { art: 'great', carry: 'back', len: 15, wide: 3, blade: '#c89c48', hi: '#fff0b4', guard: '#7a5420', hilt: '#5a3420', end: 'bulb' },
+    mogura: { art: 'spear', big: 1, carry: 'back', len: 16, tail: 11, wood: '#5a3050', lo: '#402038', head: 11, blade: '#eef2f8', spine: '#9aa4b8', tip: 'fork', collar: '#f0c850' },
     climatact: { art: 'staff', carry: 'back', len: 17, tail: 11, wood: '#3f9fd6', hi: '#a8e2f8', lo: '#2a6f9a', rings: ['#ffd24a', '#a8781e'] },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },
