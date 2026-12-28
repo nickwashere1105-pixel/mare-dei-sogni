@@ -419,6 +419,22 @@
   L.shanks_trousers = { id: 'shanks_trousers', slot: 'legs', pants: S_PANT, hem: 1, seam: S_PANTD, deco: 'shanks_trousers' };
   L.shanks_sash = { id: 'shanks_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'sash', c: S_SASH, d: S_SASHD, pic: ['aaaaa', 'bbbbb', 'a....'], ink: { a: S_SASH, b: S_SASHD } };
 
+  // ================= Monkey D. Luffy, after the two years =================
+  const L_RED = '#d42c24', L_REDD = '#901a18', L_REDL = '#ee4c38', L_BLUE = '#4a6a9c', L_BLUED = '#324a74', L_FUR = '#f6f4ec', L_FURD = '#c0c0cc', L_YEL = '#f6bc1c', L_YELD = '#b87c10', L_GOLD = '#fcd84c';
+  // the red shirt, open to the sash, gold buttons down one side
+  D.luffy_shirt = { body(k) { if (k.back && k.B.cut === 'cape') return;
+    for (let r = 0; r < k.torN; r++) { const [i, w] = k.rowOf(r), open = k.back || k.side ? 0 : r < 3 ? 2 : 1; for (let x = i; x < i + w; x++) { if (x >= k.cx - open && x < k.cx + open) continue; k.put(x, k.ty + r, x >= i + w - 1 ? L_REDD : L_RED); } }
+    if (k.back) return;
+    if (!k.side) { k.put(k.cx - 3, k.ty, L_REDL); k.put(k.cx + 2, k.ty, L_REDL); }
+    for (let r = 1; r < k.torN; r += 2) k.put(k.side ? k.cx + 1 : k.cx - (r < 3 ? 3 : 2), k.ty + r, L_GOLD); } };
+  // the shaggy white cuffs of the blue shorts
+  D.luffy_shorts = { legs(k) { if (!k.legCells) return; const f = k.ramp(L_FUR), fur = (c) => c === f.m || c === f.d || c === f.l;
+    const at = []; k.legCells((x, y, c) => { if (fur(c)) at.push([x, y]); }); for (const [x, y] of at) if ((x + 40) % 2 === 0) k.put(x, y + 1, L_FURD); } };
+
+  L.luffy_shirt = { id: 'luffy_shirt', slot: 'body', cut: 'vest', c: L_RED, sleeve: 6, arm: L_RED, cuff: L_REDD, deco: 'luffy_shirt' };
+  L.luffy_shorts = { id: 'luffy_shorts', slot: 'legs', pants: L_BLUE, hem: .5, roll: L_FUR, boot: '#c8a050', top: .95, sole: '#7a5a28', deco: 'luffy_shorts' };
+  L.luffy_sash = { id: 'luffy_sash', slot: 'acc', at: 'waist', side: 'o', kind: 'sash', wide: 1, c: L_YEL, d: L_YELD, pic: ['aaaaa', 'aaaaa', 'bb...'], ink: { a: L_YEL, b: L_YELD } };
+
   // ================= the items =================
   L.imu_crown = { id: 'imu_crown', slot: 'head', cut: 'imucrown', c: INK, deco: 'imu_ring' };
   L.imu_cape = { id: 'imu_cape', slot: 'acc', at: 'coat', coat: 1, with: 'imu_bands', cut: 'cape', c: RED, sleeve: 0, under: '#d89c6c', trim: REDD, tail: 1, deco: 'imu_cape' };
@@ -569,5 +585,17 @@
     shanks_shirt: ['.aa...aa.', 'aaa...aaa', 'aaaa.caaa', 'aaaa.aaaa', 'aaaacaaaa', 'bb.acaa.b', '...aaaa..', '...bbbb..', '.........'],
     shanks_trousers: ['.aaaaaaa.', '.abaaaca.', '.bbbacaa.', '.abc.aba.', '.ac...bbb', '.ba...ab.', '.........', '.........', '.........'],
     shanks_sash: ['.........', '.........', 'aaaaaaaaa', 'bbbbbbbbb', 'aaaaaaaaa', '.ab......', '.ab......', '.a.......', '.........'],
+  });
+
+  const luffy = [
+    { id: 'luffy_shirt', name: 'Luffy’s Open Red Shirt', cat: 'armor', part: 'body', def: 6, weight: .8, poise: 3, desc: 'A red shirt with gold buttons, worn open, the sleeves to the elbow.', sprite: { clothes: 'vest', clothHex: '#d42c24' }, icon: ['luffy_shirt', { a: '#d42c24', b: '#901a18', c: '#fcd84c' }] },
+    { id: 'luffy_shorts', name: 'Luffy’s Furry Shorts', cat: 'armor', part: 'legs', def: 3, weight: .8, poise: 1, desc: 'Blue shorts with shaggy white cuffs, and straw sandals.', sprite: { pantsHex: '#4a6a9c' }, icon: ['luffy_shorts', { a: '#4a6a9c', b: '#f6f4ec', c: '#324a74' }] },
+    { id: 'luffy_sash', name: 'Luffy’s Wide Yellow Sash', cat: 'accessory', weight: .2, desc: 'A wide yellow sash wound at the waist, its ends flying.', icon: ['luffy_sash', { a: '#f6bc1c', b: '#b87c10' }] },
+  ];
+  if (window.ITEMS) ITEMS.add(luffy.map((d) => ({ rarity: 'mythical', wardrobe: true, set: 'Luffy', ...d })));
+  Object.assign(PX.ICONS, {
+    luffy_shirt: ['.aa...aa.', 'aaa...aaa', 'aaac.baaa', 'aaaa.baaa', 'bbac.babb', '..aa.ba..', '..ac.ba..', '..aa.ba..', '.........'],
+    luffy_shorts: ['.ccccccc.', '.aaaaaaa.', '.aaaaaaa.', '.aaa.aaa.', '.aa...aa.', '.bbb.bbb.', '.b.b.b.b.', '.........', '.........'],
+    luffy_sash: ['.........', 'aaaaaaaaa', 'aaaaaaaaa', 'bbbbbbbbb', '.aa......', '.aa.a....', '.ab.a....', '.a..b....', '.........'],
   });
 })();
