@@ -3060,7 +3060,7 @@
       // a shaggy edge: points along a path, every other one thrown outwards
       const shag = (cx, cy, rx, ry, n, col, inside, seed) => fill(Array.from({ length: n * 2 }, (_, i) => { const a = i / (n * 2) * PI * 2, m = i % 2 ? 1.3 + .25 * rnd(i + seed) : .9; return [cx + cos(a) * rx * m + 3 * rnd(i + seed + 40), cy + sin(a) * ry * m]; }), col, inside);
       // [skull, way it faces, tilt, size]: one to the left, one reared up in the middle, one to the right
-      const HEADS = [[122, 50, 1, -.46, 1.42], [86, 108, -1, .02, 1.45], [186, 110, 1, 0, 1.45]];
+      const HEADS = [[124, 48, 1, -.52, 1.4, .1], [84, 104, -1, .2, 1.46, -.12], [188, 116, 1, -.08, 1.5, .02]];
       // one mass: a broad chest seen from the front, and three thick necks out of it
       fill([[80, 195], [72, 166], [64, 138], [78, 112], [110, 98], [166, 98], [196, 114], [208, 140], [196, 166], [190, 195]], FUR);
       const NECKS = [[[134, 150], [108, 92], [116, 60]], [[126, 154], [96, 100], [92, 112]], [[146, 154], [176, 102], [180, 114]]];
@@ -3069,17 +3069,18 @@
       // tufts breaking the outline down both sides of the chest
       for (const [x, y, d] of [[66, 134, -1], [70, 150, -1], [74, 166, -1], [78, 182, -1], [207, 134, 1], [202, 150, 1], [197, 166, 1], [193, 182, 1]]) fill([[x - d * 8, y - 11], [x + d * 11, y + 5], [x - d * 8, y + 7]], FUR);
       // large dark patches and a few lit ones, ragged like a coat
-      for (const [x, y, rx, ry, col] of [[104, 92, 10, 20, DEEP], [156, 90, 11, 22, DEEP], [96, 146, 18, 14, DEEP], [178, 150, 17, 15, DEEP], [136, 120, 12, 22, DEEP], [112, 180, 13, 20, DEEP], [162, 182, 12, 18, DEEP], [80, 126, 11, 8, LIT], [137, 160, 16, 18, LIT], [192, 130, 11, 8, LIT]]) shag(x, y, rx, ry, 6, col, true, x + y);
+      for (const [x, y, rx, ry, col] of [[104, 92, 10, 20, DEEP], [156, 90, 11, 22, DEEP], [96, 146, 18, 14, DEEP], [178, 150, 17, 15, DEEP], [136, 118, 17, 28, DEEP], [118, 152, 13, 18, '#3a0a14'], [160, 146, 12, 20, '#3a0a14'], [112, 98, 9, 14, '#3a0a14'], [112, 180, 13, 20, DEEP], [162, 182, 12, 18, DEEP], [80, 126, 11, 8, LIT], [137, 160, 16, 18, LIT], [192, 130, 11, 8, LIT]]) shag(x, y, rx, ry, 6, col, true, x + y);
       for (let i = 0; i < 300; i++) { const x = 66 + rnd(i) * 140, y = 62 + rnd(i + 700) * 132; if (!px[round(y * K) * W + round(x * K)]) continue; const col = i % 3 ? DEEP : LIT, dx = (x - 137) / 140; for (let n = 0; n < 3; n++) put(x * K + dx * n, y * K + n, col, true); }
       // the heads, the middle one behind the two at its sides
-      HEADS.forEach(([hx, hy, f, tilt, s]) => {
+      HEADS.forEach(([hx, hy, f, tilt, s, wide], hi) => {
         const T = (x, y) => [hx + f * (x * cos(tilt) - y * sin(tilt)) * s, hy + (x * sin(tilt) + y * cos(tilt)) * s], P = (pts, col, inside) => fill(pts.map(([x, y]) => T(x, y)), col, inside);
-        const J = (x, y) => [-2 + (x * cos(gape) - y * sin(gape)), 3 + (x * sin(gape) + y * cos(gape))];
+        const G1 = max(.05, gape + wide * min(1, gape * 2)), J = (x, y) => [-2 + (x * cos(G1) - y * sin(G1)), 3 + (x * sin(G1) + y * cos(G1))];
         P([[-22, 0], [-4, 20], [20, 30], [4, 36], [-18, 24]], DEEP, true);
+        shag(...T(-18, 6), 17 * s, 19 * s, 8, FUR, false, hi * 7 + 3); shag(...T(-22, 12), 9 * s, 11 * s, 6, DEEP, true, hi * 5);
         // collar: a thick black band round the neck with long steel spikes
-        const band = [[-12, -17], [-18, -8], [-20, 3], [-18, 14], [-11, 23], [-2, 28]];
-        for (const [w, col] of [[5, NIGHT], [3.2, '#3c3848']]) for (let i = 0; i < band.length - 1; i++) { const [x1, y1] = band[i], [x2, y2] = band[i + 1]; P([[x1 + w, y1], [x1 - w, y1], [x2 - w, y2], [x2 + w, y2]], col); }
-        for (const [x, y, dx, dy] of [[-18, -9, -13, -5], [-22, 4, -14, 1], [-19, 16, -11, 8], [-9, 27, -4, 13]]) { P([[x - dy * .3, y + dx * .3], [x + dx, y + dy], [x + dy * .3, y - dx * .3]], STEEL); P([[x, y], [x + dx, y + dy], [x + dy * .3, y - dx * .3]], IRON); disc(...T(x + 1, y), 2.4 * s, IRON); }
+        const band = [[-19, -19], [-26, -8], [-28, 4], [-26, 17], [-18, 27], [-7, 33]];
+        for (const [w, col] of [[5.5, NIGHT], [4, '#262232'], [1, '#55506a']]) for (let i = 0; i < band.length - 1; i++) { const [x1, y1] = band[i], [x2, y2] = band[i + 1]; P([[x1 + w, y1], [x1 - w, y1], [x2 - w, y2], [x2 + w, y2]], col); }
+        for (const [x, y, dx, dy] of [[-26, -9, -12, -5], [-30, 5, -13, 1], [-26, 19, -11, 8], [-15, 31, -5, 12]]) { P([[x - dy * .3, y + dx * .3], [x + dx, y + dy], [x + dy * .3, y - dx * .3]], STEEL); P([[x, y], [x + dx, y + dy], [x + dy * .3, y - dx * .3]], IRON); disc(...T(x + 1, y), 2.4 * s, IRON); }
         // ears
         P([[-12, -8], [-16, -29], [0, -12]], NIGHT); P([[-10, -11], [-13, -23], [-3, -13]], DEEP); P([[-1, -12], [3, -25], [9, -9]], BLACK);
         // the mouth, wide open
@@ -3089,17 +3090,19 @@
         P([J(-2, -2), J(36, -2), J(39, 1), J(-2, 1)], TDARK);
         P([J(-7, 7), J(10, 12), J(20, 11), J(14, 19), J(9, 14), J(4, 21), J(1, 14), J(-6, 18), J(-10, 7)], NIGHT);
         for (const [x, w, t] of [[8, 2.4, 6], [15, 2.4, 5], [22, 2.6, 6], [28, 2.2, 5], [35, 3.2, 12]]) P([J(x - w, -1), J(x + 1, -1 - t), J(x + w, -1)], IVORY);
-        // the big tongue, out of the mouth and over the lower teeth, curled at its tip
-        P([J(3, -3), J(10, -9), J(19, -10), J(26, -7), J(29, 1), J(28, 8), J(24, 11), J(20, 8), J(21, 2), J(16, -1), J(6, 1)], TONGUE);
-        P([J(9, -6), J(19, -6), J(25, -3), J(26, 4), J(24, 6), J(22, -1), J(15, -3)], TDARK);
+        // the big tongue, its own shape in each mouth: curled, lolling long, lashing forward
+        const tongue = [[[3, -3], [10, -9], [19, -10], [26, -7], [29, 1], [28, 8], [24, 11], [20, 8], [21, 2], [16, -1], [6, 1]], [[3, -3], [14, -8], [25, -7], [31, 0], [32, 10], [30, 19], [25, 21], [23, 15], [24, 6], [18, 0], [6, 1]], [[3, -3], [12, -9], [24, -8], [35, -9], [44, -6], [45, 0], [40, 1], [37, -3], [28, 0], [18, -1], [6, 1]]][hi];
+        P(tongue.map(([x, y]) => J(x, y)), TONGUE); P(tongue.slice(1, 6).map(([x, y]) => J(x - 2, y + 2)), TDARK);
         for (const x of [9, 17, 29]) P([J(x - 2, 1), J(x + 1, -5), J(x + 2, 1)], IVORY);
         // skull in red, then the black muzzle and eye patch over it
         P([[-17, -6], [-9, -15], [3, -17], [12, -12], [21, -13], [33, -10], [40, -6], [39, 0], [33, 3], [6, 3], [0, 10], [-10, 14], [-19, 4]], FUR);
         P([[-14, -8], [-7, -12], [1, -12], [-3, -7]], LIT);
+        fill([T(-19, -4), T(-9, 0), T(-12, 4), T(-2, 3), T(-8, 10), T(-18, 12), T(-26, 6), T(-21, 3), T(-28, -2)], FUR); fill([T(-20, 4), T(-10, 5), T(-14, 9), T(-22, 9)], DEEP, true);
         for (const [x, y] of [[-15, 9], [-9, 12], [-3, 9]]) P([[x - 4, y - 4], [x - 6, y + 8], [x + 3, y - 1]], FUR);
         P([[-3, -11], [8, -14], [13, -11], [22, -12], [33, -10], [40, -6], [39, 0], [33, 3], [12, 3], [8, -1], [2, 1], [-6, -3]], BLACK);
         P([[34, -10], [40, -7], [41, -2], [36, -3]], '#b86a70'); P([[36, -7], [38, -7], [38, -5], [36, -5]], NIGHT);
-        P([[14, -8], [30, -8], [30, -6], [14, -6]], '#5a2a3e');
+        P([[14, -9], [31, -9], [36, -7], [30, -6], [14, -6]], '#5a2a3e'); P([[18, -11], [31, -10], [31, -9], [18, -9]], '#8a4a58'); P([[6, -1], [16, -3], [28, -2], [14, 1]], '#3c1c2a'); P([[-2, -12], [8, -13], [12, -11], [2, -10]], '#4a2234');
+        for (const [x, y] of [[20, -2], [24, -3], [28, -2]]) P([[x, y], [x + 1.5, y], [x + 1.5, y + 1.5], [x, y + 1.5]], '#8a4a58');
         // gum line and upper teeth
         P([[0, 1], [35, 2], [34, 4.5], [1, 3]], TDARK);
         for (const [x, w, h] of [[9, 2.4, 6], [15, 2.4, 6], [21, 2.4, 5], [27, 2.4, 6], [34, 3.2, 13]]) P([[x - w, 3], [x - .5, h + 3], [x + w, 3]], IVORY);
@@ -3115,6 +3118,8 @@
     }
     // where the three mouths are: one straight ahead, one to either side and a little behind it
     const mouths = (x, y, a, d) => [-1, 1, 0].map((k) => { const M = MOVE.cerb2, u = k ? max(30, d - M.back) : d; return [x + cos(a) * u - sin(a) * k * M.side, y + sin(a) * u + cos(a) * k * M.side, k]; });
+    // smoke behind the hound: a near-black body with a thin bright purple rim
+    const PLUME = E.palette(['#9a5cf0', '#150a42', '#0c0530', '#090422', '#120838', '#1c0c52']);
     MOVE.cerb1.tick = (p, mv, dt, W) => {
       const M = MOVE.cerb1; if (p.t < mv.wu || mv.go) return; mv.go = true;
       const x = p.x, y = p.y, a = p.face, c = cos(a), s = sin(a), d = split(W, x, y, a, M.far);
@@ -3186,20 +3191,23 @@
             if (e.t < .07) { g.globalAlpha = .82; E.burst(g, x0, y0 - HIP, INK, '#7c3ce8', e.cam[0], e.cam[1], 223); g.globalAlpha = 1; }
             if (d >= 0 && d < .08) { g.globalAlpha = .86; E.burst(g, X, G - 90, INK, '#d8a8ff', e.cam[0], e.cam[1], 225); g.globalAlpha = 1; }
             const box = () => E.field(e.cam, min(x0, X) - 250, min(y0, G) - 300, max(x0, X) + 250, max(y0, G) + 90, now / 1000);
-            // a thin tongue of fire from the ground up: it wavers as it climbs and ends in a curl
-            const wisp = (bx, by, mx, my, tx, ty, turn, r, ph) => {
+            // a billow of smoke: puffs swelling up a bending path from behind the body, ending in a fat curl
+            const plume = (bx, by, mx, my, tx, ty, turn, r, ph) => {
               const stem = curve([bx, by], [mx, my], [tx, ty]), rise = min(1, go * 1.2);
-              gild((k) => { const [x, y] = stem(k * rise); return [x + sin(k * 11 - e.t * 13 + ph) * 7 * k, y]; }, (k) => (r * (1 - k * .55) + 1) * thin, 54);
-              if (rise > .9) gild((k) => { const a = k * 4.6 * turn + PI / 2 + sin(e.t * 8 + ph) * .4, R = 17 * (1 - k * .75); return [tx + turn * 17 - turn * R * sin(a) * turn, ty - R * cos(a) * turn]; }, (k) => (r * .48 * (1 - k) + 1.4) * thin, 30);
+              gild((k) => { const [x, y] = stem(k * rise); return [x + sin(k * 9 - e.t * 9 + ph) * 12 * k, y + cos(k * 7 - e.t * 8 + ph) * 6 * k]; }, (k) => r * (1 - k * .5) * (1 + .45 * sin(k * 19 - e.t * 11 + ph)) * thin, 46);
+              if (rise > .9) gild((k) => { const a = -PI / 2 + turn * k * 5 + sin(e.t * 6 + ph) * .3, R = 26 * (1 - k * .7); return [tx + turn * 6 + cos(a) * R * turn * turn, ty + 22 + sin(a) * R]; }, (k) => (r * .55 * (1 - k) + 2) * thin, 34);
             };
-            // behind it: the fire that carries it along the ground, and the wisps curling up round its heads
+            if (box()) {
+              for (const sg of [-1, 1]) {
+                plume(X + sg * 40, G - 30, X + sg * 200, G - 40, X + sg * 170, G - 150 - 10 * sg, -sg, 19, sg);
+                plume(X + sg * 30, G - 80, X + sg * 130, G - 140, X + sg * 85, G - 212 + 12 * sg, -sg, 17, sg * 3);
+                plume(X + sg * 70, G - 4, X + sg * 180, G + 14, X + sg * 190, G - 56, sg, 13, sg * 5);
+              }
+              E.blob(X, G - 90 * go, 74 * go * thin + 2, 70 * go * thin + 2, .62, 1.3);
+              E.paint(g, PLUME);
+            }
             if (box()) {
               gild((k) => [x0 + (X - x0) * k, y0 + 6 + (G - y0 - 6) * k + sin(k * 9 - e.t * 12) * 5], (k) => (5 + 9 * k) * thin, 60, 1, e.t, 4, 34);
-              for (const sg of [-1, 1]) {
-                wisp(X + sg * 90, G, X + sg * 205, G - 40, X + sg * 160, G - 150 - 8 * sg, sg, 9, sg);
-                wisp(X + sg * 60, G, X + sg * 130, G - 170, X + sg * 92, G - 212 + 10 * sg, -sg, 8, sg * 3);
-                wisp(X + sg * 130, G + 2, X + sg * 195, G - 6, X + sg * 188, G - 62, sg, 7, sg * 5);
-              }
               E.paint(g, FLAME);
             }
             // the one drawing, coming up out of the flames
