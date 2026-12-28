@@ -553,3 +553,112 @@
     draw: cannon,
   });
 })();
+
+// Shigure, Tashigi's sword. Kiri Shigure (F): a fan of seven thin cuts, like a passing rain.
+// Rain Guard (Y): a curtain of falling cuts in front that throws back whoever comes. Both looks picked by Nick.
+(() => {
+  const { cos, sin, min, max, floor, ceil, hypot, atan2, PI } = Math;
+  const { stroke, ramp, out, HIP } = SWORDS.pix;
+  ITEMS.add([{ id: 'shigure', name: 'Shigure', cat: 'weapon', base: 'katana', kind: 'katana', cls: 'Sword', dmg: 146, speed: 'Fast', stam: 17, weight: 3.6, scale: { str: 'C', dex: 'A', tec: 'B' }, rarity: 'epic',
+    desc: "Tashigi's sword, one of the Great Grade blades. Its name means a passing autumn rain.", upgrade: 0, skill: { name: 'Kiri Shigure' }, skill2: 'Rain Guard' }]);
+
+  const MOVES = {
+    kiri1: { name: 'Kiri Shigure', m: 2.7, wu: .34, act: .3, rec: .42, stam: 30, stag: 55, knock: 90, cd: 7, range: 190, spread: .62, ahead: 70, tone: [520, 900] },
+    rain2: { name: 'Rain Guard', m: .9, wu: .42, act: .2, rec: .4, stam: 44, stag: 50, knock: 210, cd: 16, radius: 105, spread: 1.25, pulse: .45, ahead: 50, tone: [300, 700] },
+  };
+  const inFan = (S, e) => { const dx = e.x - S.x, dy = e.y - S.y, d = hypot(dx, dy), off = atan2(sin(atan2(dy, dx) - S.a), cos(atan2(dy, dx) - S.a)); return d < MOVES.kiri1.range + (e.r || 8) && (d < 26 || Math.abs(off) < MOVES.kiri1.spread + (e.r || 8) / max(d, 1)); };
+  // two quick showers: the second takes the harm that is left
+  MOVES.kiri1.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const S = { x: p.x, y: p.y, a: p.face };
+    for (let k = 0; k < 2; k++) SWORDS.after(.06 + k * .16, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) if (inFan(S, e) && W.clear(S.x, S.y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill', m: mv.m * .5, stag: mv.stag * .5, knock: k ? mv.knock : 20 }, atan2(e.y - S.y, e.x - S.x)); n++; }
+      if (n) { W.freeze(.05); W.shake(k ? 7 : 4); }
+    });
+  };
+
+  // the curtain stands where it was raised and beats three times, throwing back whoever is at it
+  MOVES.rain2.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const M = MOVES.rain2, x = p.x, y = p.y, a = p.face;
+    for (let k = 0; k < 3; k++) SWORDS.after(.08 + k * M.pulse, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) { const dx = e.x - x, dy = e.y - y, d = hypot(dx, dy), off = atan2(sin(atan2(dy, dx) - a), cos(atan2(dy, dx) - a));
+        if (d < M.radius + 24 + (e.r || 8) && (d < 26 || Math.abs(off) < M.spread + (e.r || 8) / max(d, 1)) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++; } }
+      if (n) { W.freeze(.05); W.shake(5); }
+    });
+  };
+
+  const MIST = ENERGY.palette(['#0c2030', '#1c5068', '#3c8ca0', '#78c8d0', '#c8f0f0', '#ffffff']);
+  const open = (g, x0, y0, x1, y1, t) => { const m = g.getTransform(); return ENERGY.field([-m.e, -m.f], x0, y0, x1, y1, t); };
+  const noise = (i) => { const v = sin(i * 91.7) * 43758.5; return v - floor(v); };
+
+  const rain = {
+    rain2charge: { dim: (e) => .22 * ramp(e.t, 0, MOVES.rain2.wu), over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.rain2.wu), x = q.x + cos(q.face) * 8, y = q.y - HIP - 20 * k;
+      if (open(g, x - 30, y - 40, x + 30, y + 40, e.t)) { for (let i = 0; i < 6; i++) ENERGY.blob(x, y + i * 5 * k, 3 + 6 * k, 3 + 5 * k, .9 - i * .08, .8); ENERGY.paint(g, MIST); } } },
+    rain2: {
+      dim: (e) => .26 * (1 - ramp(e.t, 1.05, 1.45)),
+      over(g, e) {
+        const M = MOVES.rain2, t = e.t, fade = 1 - ramp(t, 1.1, 1.45), rise = out(ramp(t, 0, .16)); if (fade < .05) return;
+        const base = (u) => { const a = e.a - M.spread + 2 * M.spread * u; return [e.x + cos(a) * M.radius, e.y + 4 + sin(a) * M.radius * .62]; };
+        const H = 96, N = 13, drops = [];
+        for (let i = 0; i < N; i++) { const [bx, by] = base(i / (N - 1)); drops.push({ x: bx, y: by, at: (t * 2.4 + noise(i + 7)) % 1, h: H * (.8 + .25 * noise(i + 2)) * rise }); }
+        drops.sort((p, q) => p.y - q.y);
+        const xs = drops.map((d) => d.x), ys = drops.map((d) => d.y), x0 = min(...xs) - 30, x1 = max(...xs) + 30, y0 = min(...ys) - H - 30, y1 = max(...ys) + 30;
+        if (!open(g, x0, y0, x1, y1, t)) return;
+        // the foot of the curtain joins every fall of it
+        for (let i = 0; i <= 60; i++) { const [px, py] = base(i / 60), w = 7 * fade * (t % M.pulse < .1 ? 1.5 : 1); ENERGY.blob(px, py, w * 1.8, w * 1.2, .5, 1.4); ENERGY.blob(px, py, w, w * .7, .8 * fade, .5); }
+        for (const d of drops) for (let v = 0; v <= 1; v += .06) { const py = d.y - d.h * (1 - v), near = max(0, 1 - Math.abs(v - d.at) * 3.2), w = (1.6 + 4.6 * near + 1.4 * v) * (.4 + .6 * fade); ENERGY.blob(d.x, py, w * 1.7, w * 2.2, .3 + .2 * v, 1.2); ENERGY.blob(d.x, py, w * .9, w * 1.7, .45 + .5 * near, .4); }
+        ENERGY.paint(g, MIST);
+        if (fade > .3) for (const d of drops) { const low = d.y - d.h * (1 - d.at), high = max(d.y - d.h, low - 26); if (low - high > 6) stroke(g, [[d.x, high], [d.x, low]], 2, '#ffffff'); }
+      },
+    },
+    kiri1charge: { over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.kiri1.wu), x = q.x + cos(q.face) * 12, y = q.y - HIP + 2 + sin(q.face) * 9;
+      if (open(g, x - 30, y - 30, x + 30, y + 30, e.t)) { ENERGY.blob(x, y, 4 + 8 * k, 3 + 6 * k, .5 + .5 * k, 1); ENERGY.paint(g, MIST); } } },
+    kiri1: {
+      dim: (e) => .3 * (1 - ramp(e.t, .4, .75)),
+      over(g, e) {
+        const M = MOVES.kiri1, t = e.t, x = e.x + cos(e.a) * 16, y = e.y - HIP + 2 + sin(e.a) * 12;
+        // seven cuts out of one hand, one after another, each bowed a little
+        const cuts = [];
+        for (let i = 0; i < 7; i++) {
+          const born = [3, 0, 5, 1, 6, 2, 4][i] * .03, age = t - born; if (age < 0) continue;
+          const a = e.a - M.spread + 2 * M.spread * i / 6, len = (M.range - 30) * (.8 + .3 * noise(i + 3)), head = out(ramp(age, 0, .12)), tail = ramp(age, .2, .5); if (head - tail < .03) continue;
+          const bend = (i % 2 ? .11 : -.11), x1 = x + cos(a) * len, y1 = y + sin(a) * len * .85, mx = (x + x1) / 2 - (y1 - y) * bend, my = (y + y1) / 2 + (x1 - x) * bend;
+          const at = (u) => [(1 - u) * (1 - u) * x + 2 * u * (1 - u) * mx + u * u * x1, (1 - u) * (1 - u) * y + 2 * u * (1 - u) * my + u * u * y1];
+          cuts.push({ at, head, tail, fade: 1 - ramp(age, .24, .5) });
+        }
+        if (!cuts.length) return;
+        const pad = M.range + 30;
+        if (open(g, x - pad, y - pad, x + pad, y + pad, t)) {
+          for (const c of cuts) { const N = ceil(46 * (c.head - c.tail)); for (let i = 0; i <= N; i++) { const u = c.tail + (c.head - c.tail) * i / max(1, N), [px, py] = c.at(u), w = (1.5 + 8 * sin(PI * min(.96, u))) * (.4 + .6 * c.fade); ENERGY.blob(px, py, w * 2, w * 1.6, .32 + .2 * u, 1.3); ENERGY.blob(px, py, w * 1.15, w, .6 + .35 * u, .5); } }
+          ENERGY.paint(g, MIST);
+        }
+        for (const c of cuts) if (c.fade > .25) { const from = c.tail + (c.head - c.tail) * .35; stroke(g, Array.from({ length: 12 }, (_, i) => c.at(from + (c.head - from) * i / 11)), c.fade > .6 ? 4 : 2, '#ffffff'); }
+      },
+    },
+  };
+
+  MOVES.kiri1.see = (W, q, S) => {
+    if (S.near) { for (let i = 0; i < 7; i++) W.later(.001 + i * .03, () => { W.noise(.09, .16, 5200 + i * 300); W.tone(1400 + i * 120, .08, 'sine', .05, -700); }); W.shake(5); W.later(.22, () => W.shake(6)); }
+    return { ...S, k: 'kiri1', t: 0, x: q.x, y: q.y, dur: .75 };
+  };
+
+  MOVES.rain2.see = (W, q, S) => {
+    const M = MOVES.rain2;
+    if (S.near) { W.noise(1.4, .14, 3200); for (let k = 0; k < 3; k++) W.later(.01 + k * M.pulse, () => { W.noise(.2, .2, 4200); W.tone(900 - k * 90, .2, 'sine', .07, -500); W.shake(4); }); }
+    return { ...S, k: 'rain2', t: 0, x: q.x, y: q.y, dur: 1.45 };
+  };
+
+  SWORDS.add({
+    moves: MOVES, by: { shigure: ['kiri1', 'rain2'] },
+    casts: {
+      // the blade raised upright before her, then brought down and held level as a bar
+      rain2: [[0, {}], [.6, { r: [2, -8], ang: -92, l: [0, -6], lean: -2, crouch: 2, wide: 9 }], [1, { r: [4, -10], ang: -95, l: [1, -8], lean: -3, crouch: 3, wide: 10 }], [1.3, { r: [11, 2], ang: 70, l: [6, 0], lean: 6, crouch: 6, wide: 11 }], [2.4, { r: [11, 2], ang: 72, l: [6, 0], lean: 5, crouch: 6, wide: 11 }], [3, {}]],
+      // drawn low at the hip, then flicked out and across many times over
+      kiri1: [[0, {}], [.5, { r: [-4, 7], ang: 165, l: [-2, 8], lean: 3, crouch: 4, wide: 8 }], [1, { r: [-6, 6], ang: 180, l: [-3, 8], lean: 6, crouch: 5, wide: 10 }], [1.14, { r: [12, -4], ang: -55, l: [-5, 5], lean: 9, crouch: 4, wide: 11 }], [1.28, { r: [13, 6], ang: 45, l: [-5, 5], lean: 9, crouch: 4, wide: 11 }], [1.42, { r: [13, -2], ang: -35, l: [-5, 5], lean: 10, crouch: 4, wide: 11 }], [1.56, { r: [13, 4], ang: 30, l: [-5, 5], lean: 9, crouch: 4, wide: 11 }], [1.75, { r: [12, 1], ang: -10, l: [-5, 5], lean: 8, crouch: 4, wide: 10 }], [2.3, { r: [12, 2], ang: 10, l: [-4, 6], lean: 6, crouch: 3, wide: 9 }], [3, {}]],
+    },
+    draw: rain,
+  });
+})();
