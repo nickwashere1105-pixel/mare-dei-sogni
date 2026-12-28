@@ -981,9 +981,29 @@
         return { k: 'jabs', ...S, t: 0, dur: .75 };
       },
     },
+    // Spiral Drill: she goes through the line behind Mogura, the whole trident spinning
+    drill: {
+      name: 'Spiral Drill', m: 3.3, wu: .55, act: .34, rec: .5, stam: 40, stag: 120, knock: 260, cd: 12, dash: 130, ahead: 120, half: 30, tone: [90, 520],
+      tick(p, mv, dt, W) {
+        const M = POLE.drill; if (p.t < mv.wu) return;
+        if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0, hit: new Set() };
+        const G = mv.go; if (G.t >= 1) return;
+        G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12);
+        // everyone the drill has reached so far, once each
+        const c = cos(G.a), s = sin(G.a), front = G.d * G.t + M.ahead * min(1, G.t * 2); let n = 0;
+        for (const e of W.targets()) { if (G.hit.has(e)) continue; const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, r = e.r || 8; if (along < -8 || along > front + r || abs(dy * c - dx * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; G.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, G.a); n++; }
+        if (n) { W.freeze(.1); W.shake(10); }
+      },
+      see(W, q, S) {
+        const M = POLE.drill;
+        loud(W, S.near, () => { W.noise(M.act + .25, .3, 2600); for (let i = 0; i < 5; i++) W.later(i * .07, () => W.tone(240 + i * 90, .12, 'sawtooth', .09, 160)); W.later(M.act, () => { W.noise(.45, .36, 900); W.tone(54, .7, 'sawtooth', .22, -24); W.shake(12); }); });
+        return { k: 'drill', ...S, t: 0, dur: M.act + .42 };
+      },
+    },
   };
   const JAB = (x, ang, l, lean) => ({ r: [x, -1], ang, l: [l, 0], lean, crouch: 8, wide: 15 });
   CASTS.jabs = [[0, {}], [.8, JAB(-5, 0, -9, -3)], [1, JAB(-7, 0, -10, -4)], [1.11, JAB(14, -12, 6, 9)], [1.28, JAB(1, 0, -6, 2)], [1.44, JAB(14, 12, 6, 9)], [1.61, JAB(1, 0, -6, 2)], [1.77, JAB(17, 0, 8, 12)], [2.45, JAB(16, 0, 7, 10)], [3, {}]];
+  CASTS.drill = [[0, {}], [.45, JAB(-4, 0, -8, -3)], [1, JAB(-9, 0, -11, -6)], [1.22, JAB(17, 0, 9, 13)], [2.5, JAB(16, 0, 8, 12)], [3, {}]];
   const VIOLET = ENERGY.palette(['#4a2a78', '#7a50b8', '#a888e0', '#d4c4f8', '#f0eaff', '#ffffff']);
   // one pointed body of force from (x, y) along a: len long, h thick at its fattest
   function stab(x, y, a, len, h, heat) { for (let d = 0; d <= len; d += 3) { const u = d / len, r = h * (u < .7 ? (u / .7) ** 1.4 : (max(0, 1 - u) / .3) ** .8); if (r >= 2) blob(x + cos(a) * d, y + sin(a) * d, max(3, r), max(3, r), heat * (.3 + .75 * min(1, u * 1.3)), .5); } }
@@ -1016,5 +1036,40 @@
     },
   };
 
-  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE }, casts: CASTS, draw: DRAW });
+  // Mogura blackened with haki, laid exactly over the one in the hand
+  function hakiFork(g, x, y, a) {
+    const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v], lines = [[at(-14, 0), at(33, 0)], [at(34, -9), at(34, 9)], [at(34, -9), at(58, -9)], [at(34, 9), at(58, 9)], [at(34, 0), at(64, 0)]];
+    for (const l of lines) stroke(g, l, 8, '#100814');
+    for (const l of lines) stroke(g, l, 4, '#3c2450');
+    for (const [u, v] of [[52, -9], [52, 9], [58, 0]]) stroke(g, [at(u, v), at(u + 5, v)], 2, '#d8a0f0');
+    stroke(g, [at(32, -3), at(32, 3)], 3, '#f0c850');
+  }
+  // the drill: a pointed core from the hands, len long and fat thick, with two coils of force wound round it
+  function auger(g, cam, x, y, a, len, fat, spin, t) {
+    const c = cos(a), s = sin(a), at = (u, v) => [x + c * u - s * v, y + s * u + c * v];
+    if (len < 16 || fat < .08 || !field(cam, x - len - 60, y - len - 60, x + len + 60, y + len + 60, t)) return;
+    for (let u = 8; u <= len; u += 3) { const k = (u - 8) / (len - 8), r = fat * (k < .72 ? 6 + 20 * k / .72 : 26 * (max(0, 1 - k) / .28) ** .9); if (r > 2) { const [px, py] = at(u, 0); blob(px, py, r * .7, r * .7, .3 + .4 * k, .45); } }
+    for (const ph of [0, PI]) { const pts = []; for (let u = 6; u <= len - 4; u += 5) { const k = (u - 6) / (len - 10), [px, py] = at(u, sin(u * .075 - spin + ph) * 32 * fat * sin(PI * min(1, k * .95 + .05))); pts.push([px, py, (2 + 4.5 * k) * min(1, fat + .25)]); } ENERGY.arc(pts, 1.05); }
+    paint(g, VIOLET);
+  }
+  const level = (a) => abs(cos(a)) > .7;
+  DRAW.drillcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, POLE.drill.wu); if (!casting(q, 'drill') || u < .2) return;
+      const C = club(q, CASTS.drill), a = q.face;
+      auger(g, e.cam, C.hx, C.hy, a, 40 + 34 * u, .5 * u, e.t * 34, e.t);
+      if (level(a) && u > .5) hakiFork(g, C.hx, C.hy, cos(a) > 0 ? 0 : PI);
+    },
+  };
+  DRAW.drill = {
+    over(g, e) {
+      const M = POLE.drill, q = e.q, P = casting(q, 'drill'), C = P ? club(q, CASTS.drill) : null, [hx, hy] = C ? [C.hx, C.hy] : [q.x, q.y - HIP];
+      const grow = out(ramp(e.t, 0, M.act * .6)), gone = ramp(e.t, M.act + .08, e.dur), slide = 46 * out(gone);
+      // it winds itself out thin, running on a little past where she stops
+      auger(g, e.cam, hx + cos(e.a) * slide, hy + sin(e.a) * slide, e.a, (90 + 96 * grow) * (1 - .25 * gone), 1 - gone, e.t * 34, e.t);
+      if (P && level(e.a)) hakiFork(g, hx, hy, cos(e.a) > 0 ? 0 : PI);
+    },
+  };
+
+  SWORDS.add({ by: { hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE }, casts: CASTS, draw: DRAW });
 })();
