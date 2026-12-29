@@ -9,7 +9,7 @@ window.DAWNART = (() => {
   const INK = { k: '#3a2440', b: '#4e2c2c', B: '#744632', w: '#a06a40', W: '#c8925a', c: '#e8be84', // dark, bark, wood
     s: '#4a5878', S: '#7488a4', t: '#a0b2c4', T: '#d4e0e8', g: '#8a5420', G: '#d09a34', y: '#f4cc50', Y: '#fff0a0', // stone and iron, brass
     r: '#8c2c40', R: '#d4483c', o: '#f0862c', O: '#ffb640', p: '#e8d4a4', P: '#fff2cc', q: '#c4a474', // red, fire, paper and straw
-    l: '#2f8a57', L: '#66b957', u: '#2a6a9a', U: '#58b0dc', m: '#6a4a94', M: '#a878d0', _: '#241628' };
+    l: window.NEWLOOK && NEWLOOK.on ? '#4a6a38' : '#2f8a57', L: window.NEWLOOK && NEWLOOK.on ? '#8ca44a' : '#66b957', u: '#2a6a9a', U: '#58b0dc', m: '#6a4a94', M: '#a878d0', _: '#241628' };
   const dark = (c) => { const n = parseInt(c.slice(1), 16); return `rgb(${(n >> 16) * .5 + 10 | 0},${(n >> 8 & 255) * .44 + 6 | 0},${(n & 255) * .52 + 14 | 0})`; };
   // rows of letters → a canvas with an edge all around. The foot of the picture is the middle of its last row
   function still(rows, ink = INK, edge = true) {
@@ -64,7 +64,7 @@ window.DAWNART = (() => {
   const STONES = A.tones('#a9a6b4', '#3c3a5c', '#f4f0ea');
   KIND.ruin = (v) => { const h = [20, 26, 15, 22][v], S = new Sheet(34, 40), y0 = 34 - h; for (let y = y0; y < 34; y++) { const row = floor((33 - y) / 6), off = row & 1 ? 6 : 0; for (let x = 6; x < 28; x++) { if (y < y0 + 6 && rnd(floor((x + off) / 12) + v * 7) < .4) continue; const e = (33 - y) % 6 === 5 || (x + off) % 12 === 0; S.tone(x, y, STONES, (e ? .3 : .74 - (x - 6) * .012 - (5 - (33 - y) % 6) * .03) + (rnd(row * 5 + floor((x + off) / 12) + v) - .5) * .14); } } A.mossy(S, v, 7, 26, y0 + 5); S.line([52, 48, 84]); return { c: S.canvas(), ox: 17, oy: 32 }; };
   // the palms of the cove, a little lower. In the wind a palm has three whole drawings: bent back, straight, bent forward
-  const TRUNK = A.tones('#b58a62', '#4a2a3e'), LEAF = A.tones('#55b04e', '#1c4f5c', '#f4ffc0');
+  const TRUNK = A.tones('#b58a62', '#4a2a3e'), LEAF = window.NEWLOOK && NEWLOOK.on ? A.P.leaf : A.tones('#55b04e', '#1c4f5c', '#f4ffc0');
   KIND.palm = (v, wind) => {
     const S = new Sheet(92, 92), by = 84, cx = 46, lean = [8, -9, 5, -6][v], h = 40 + v * 3, push = wind * 3, at = (t) => [cx + lean * t * t + push * t * t, by - h * t]; for (let i = 0; i <= h * 2; i++) { const t = i / (h * 2), [x, y] = at(t), w = 3.4 - 1.2 * t + max(0, .09 - t) * 26; for (let k = -w; k <= w; k++) S.tone(round(x + k), round(y), TRUNK, .78 - k / w * .27 - ((floor(t * h / 4) & 1) ? .14 : 0)); }
     const [hx, hy] = at(1), n = 9, L = Array.from({ length: n }, (_, j) => ({ a: j / n * 2 * Math.PI + v * .7, l: 25 + rnd(v * 13 + j) * 8 })).sort((a, b) => sin(a.a) - sin(b.a));
@@ -77,7 +77,7 @@ window.DAWNART = (() => {
   // land = { w, h, tiles }. camp = [x, y], in tiles: there the grass is worn down to the sand
   function paint({ w, h, tiles, camp, trail = [], still: clear = [] }) {
     const n = w * h, own = Uint8Array.from(tiles, (t) => (t === T.DARK ? T.GRASS : t)), under = own.slice(), bare = (x, y, r) => { for (let j = -5; j < 6; j++) for (let i = -7; i < 8; i++) { const X = round(x) + i, Y = round(y) + j, k = Y * w + X; if (Math.hypot(i / 1.35, j) < r * (.78 + .44 * rnd(k * 2.3)) && under[k] === T.GRASS) under[k] = own[k] = T.SAND; } }; bare(camp[0], camp[1], 3.4); for (const [x, y] of trail) bare(x, y, 1.2);
-    const D = { w, h, tiles: own, under, high: new Uint8Array(n), trunks: [], blocks: [], roots: [], arches: [] }, c = document.createElement('canvas'); c.width = w * TS; c.height = h * TS; A.ground(c.getContext('2d'), D);
+    const D = { w, h, tiles: own, under, high: new Uint8Array(n), trunks: [], blocks: [], roots: [], arches: [], cast: clear }, c = document.createElement('canvas'); c.width = w * TS; c.height = h * TS; A.ground(c.getContext('2d'), D);
     // the darker grass of the old map: small thickets, with flowers. They only decorate, so they never stand where something else is
     const L = [], free = (x, y, r) => clear.every((q) => Math.hypot(q.x - x, q.y - y) > r + (q.r || 6)); for (let i = 0; i < n; i++) { if (tiles[i] !== T.DARK) continue; const x = (i % w) * TS + 8 + round(rnd(i * 5.3) * 18 - 9), y = floor(i / w) * TS + 8 + round(rnd(i * 7.9) * 14 - 7); if (rnd(i * 1.7) < .42 && free(x, y, 12)) L.push([() => once('tuft' + i % 5, () => tuft(i % 5)), x, y, y - 4]); }
     for (let i = 0; i < n; i++) if (tiles[i] === T.GRASS && rnd(i * 3.1 + 9) < .02) { const x = (i % w) * TS + 8, y = floor(i / w) * TS + 8; if (free(x, y, 14)) L.push([() => once('tuft' + (5 + i % 3), () => tuft(5 + i % 3)), x, y, y - 4]); }
