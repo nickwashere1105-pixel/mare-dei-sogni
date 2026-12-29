@@ -1,9 +1,10 @@
-// Developer tools. They exist only when the page is opened with game.html?dev=1 (remembered for that tab; ?dev=0 forgets it). Without it this file does nothing: no key, no menu, no panel.
-// The game is a public static page, so this hides the tools, it does not lock them.
+// Developer tools for the Admiral: his phases and techniques, hitboxes, AI info. They start only from the Developer Testing Mode (devmode.js), which asks for the developer key.
+// Until then this file does nothing: no key, no menu, no panel.
 'use strict';
-window.DEV = (() => {
-  let on = false; try { const v = new URLSearchParams(location.search).get('dev'); if (v != null) { if (v === '0') sessionStorage.removeItem('mds.dev'); else sessionStorage.setItem('mds.dev', '1'); } on = sessionStorage.getItem('mds.dev') === '1'; } catch (e) {} if (!on) return { on: false };
-  const S = { open: true, god: false, boxes: false, ai: false }, G = () => window.GAME, D = () => window.GAME.DEV, PO = () => window.PORT, M = () => window.ADMIRAL.dev, A = () => (inPort() ? window.GAME.place().arena : window.ARENA.DATA), inPort = () => { const a = window.GAME.place().arena; return !!(a && a.admiral); }, N = () => window.ENCOUNTER, here = () => G().place().id === window.ARENA.ID, P = () => G().player, say = (t) => G().toast(t), guest = () => G().NET.isGuest;
+window.DEV = { on: false };
+window.DEVTOOLS = () => {
+  if (window.DEV.on) return window.DEV;
+  const S = { open: false, god: false, boxes: false, ai: false }, G = () => window.GAME, D = () => window.GAME.DEV, PO = () => window.PORT, M = () => window.ADMIRAL.dev, A = () => (inPort() ? window.GAME.place().arena : window.ARENA.DATA), inPort = () => { const a = window.GAME.place().arena; return !!(a && a.admiral); }, N = () => window.ENCOUNTER, here = () => G().place().id === window.ARENA.ID, P = () => G().player, say = (t) => G().toast(t), guest = () => G().NET.isGuest;
   const css = document.createElement('style'); css.textContent = '#dev{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:15;width:206px;max-height:96vh;overflow:auto;background:rgba(16,16,22,.94);border:2px solid #7d6457;padding:7px 8px;font:14px/1.15 "Jersey 15",monospace;color:#d8c9b2}#dev h3{margin:0 0 6px;font-size:20px;color:#ffd772;font-weight:400}#dev h4{margin:5px 0 3px;font-size:13px;color:#9a887b;font-weight:400}#dev button{font:inherit;color:inherit;background:#2f2826;border:1px solid #51423d;padding:3px 6px;margin:0 3px 3px 0;cursor:pointer}#dev button:hover{background:#4a3d37}#dev button.on{background:#6a5220;border-color:#ffd772;color:#fff}#dev button[disabled]{opacity:.4;cursor:default}#dev pre{margin:6px 0 0;font:11px/1.25 monospace;white-space:pre-wrap;color:#a8e0c0}#dev.off{display:none}'; document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'dev'; document.body.appendChild(el);
   // ---- what the buttons do ----
@@ -22,10 +23,9 @@ grove13() { if (guest()) return say('Only the host can travel.'); G().travel(win
   const phase = (n) => { if (guest()) return say('Only the host.'); if (inPort()) { if (!window.ADMIRAL.boss()) DO.fight(); M().phase(n); return; } if (!here()) return say('Go to grove 13 first.'); N().setPhase(n); };
   function draw() {
     const b = (id, t, o = {}) => `<button data-do="${id}"${o.on ? ' class="on"' : ''}>${t}</button>`, p = inPort(), h = here(), any = p || h;
-    el.innerHTML = `<h3>Developer</h3>${b('grove13', 'Go to grove 13')}${b('port', 'Go to the Marine port')}${b('back', 'Leave')}<h4>Admiral of Light · ${p ? N().state : 'not here'}</h4>${b('intro', 'With the first scene')}${b('fight', 'Straight to the fight')}${b('reset', 'Reset')}${b('gate', 'To the next change')}${b('forget', 'Forget my victory')}<h4>Phase</h4>${[1, 2, 3].map((n) => b('p' + n, n, { on: any && N().phase === n })).join('')}<h4>One technique</h4>${Object.entries(ADMIRAL_DATA.MOVES).map(([k, m]) => b('m_' + k, m.name)).join('')}<h4>Player</h4>${b('refill', 'Refill health')}${b('god', 'Invulnerable', { on: S.god })}<h4>Things</h4>${b('wreck', 'Break near me')}${b('mend', 'Rebuild')}<h4>Ruined Grove (old test place) · ${h ? N().state : 'not here'}</h4>${b('go', 'Go')}${b('ring', 'Into the ring')}${b('start', 'Start')}${b('spawn', 'Stand-in')}<h4>View</h4>${b('boxes', 'Hitboxes', { on: S.boxes })}${b('ai', 'AI info', { on: S.ai })}<pre></pre><h4>Backquote key: hide this panel</h4>`; el.classList.toggle('off', !S.open);
+    el.innerHTML = `<h3>Developer</h3>${b('grove13', 'Go to grove 13')}${b('port', 'Go to the Marine port')}${b('back', 'Leave')}<h4>Admiral of Light · ${p ? N().state : 'not here'}</h4>${b('intro', 'With the first scene')}${b('fight', 'Straight to the fight')}${b('reset', 'Reset')}${b('gate', 'To the next change')}${b('forget', 'Forget my victory')}<h4>Phase</h4>${[1, 2, 3].map((n) => b('p' + n, n, { on: any && N().phase === n })).join('')}<h4>One technique</h4>${Object.entries(ADMIRAL_DATA.MOVES).map(([k, m]) => b('m_' + k, m.name)).join('')}<h4>Player</h4>${b('refill', 'Refill health')}${b('god', 'Invulnerable', { on: S.god })}<h4>Things</h4>${b('wreck', 'Break near me')}${b('mend', 'Rebuild')}<h4>Ruined Grove (old test place) · ${h ? N().state : 'not here'}</h4>${b('go', 'Go')}${b('ring', 'Into the ring')}${b('start', 'Start')}${b('spawn', 'Stand-in')}<h4>View</h4>${b('boxes', 'Hitboxes', { on: S.boxes })}${b('ai', 'AI info', { on: S.ai })}<pre></pre><h4>Hide it again from the developer menu</h4>`; el.classList.toggle('off', !S.open);
   }
   el.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); }); el.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-do]'); if (b && DO[b.dataset.do]) { DO[b.dataset.do](); b.blur(); draw(); } });
-  addEventListener('keydown', (e) => { if (e.code === 'Backquote' && !e.repeat) { S.open = !S.open; draw(); } });
   // ---- every step, and over the picture ----
   let was = '', at = 0;
   function tick() { if (S.god && P().state !== 'dead') { P().invuln = Math.max(P().invuln, .3); P().st = P().maxSt; } const k = [G().place().id, N().state, N().phase].join(); if (k !== was) { was = k; draw(); } }
@@ -37,5 +37,5 @@ grove13() { if (guest()) return say('Only the host can travel.'); G().travel(win
     if (now - at > 200) { at = now; const pre = el.querySelector('pre'), p = P(); if (pre) pre.textContent = !S.ai ? '' : [`you ${Math.round(p.x / 16)},${Math.round(p.y / 16)} ${p.state}`, `nav fields ${window.NAV.stats.fields}`, ...D().enemies().filter((e) => e.alive).slice(0, 5).map((e) => `${e.name} #${e.id}\n hp ${Math.ceil(e.hp)}/${e.maxHp} (${Math.round(e.hp / e.maxHp * 100)}%) poise ${Math.round(e.poise)}\n ${e.state} ${e.t.toFixed(1)}s cd ${Math.max(0, e.cd).toFixed(1)} target ${e.tg}\n sees you ${e.eye == null ? '-' : e.eye ? 'yes' : 'no'} lost ${(e.lost || 0).toFixed(1)}s`)].join('\n'); }
   }
   setTimeout(() => { if (window.GAME) draw(); }, 0);
-  return { on: true, state: S, do: DO, tick, overlay, draw };
-})();
+  return (window.DEV = { on: true, state: S, do: DO, tick, overlay, draw });
+};
