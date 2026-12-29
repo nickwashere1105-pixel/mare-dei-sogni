@@ -561,6 +561,7 @@
     if (now4() ? (t.ripMove ? t.ripMove === m : t.state === 'parried') : t.state === 'parried') { mul *= ST.critMul; riposte = true; t.ripMove = m; } // one parry, one blow that is critical
     if (m.type === 'king' && t.kinged) floater(t.x, t.y - 84, 'unshaken', '#ff93a4');
     const qke = m.quake || m.fruit === 'gura', before = t.state; if (qke && m.type === 'heavy') mul *= GURA.resonance.heavy; if (m.type === 'heavy') mul *= ST.heavyMul; if (m.type === 'skill') mul *= ST.skillMul;
+    if (m.type === 'counter' && now4()) mul *= 1 + HT.counterDmg; // Observation: Opening
     let dmg = Math.round((m.atk || (m.fruit || m.kit || p.gear ? p.wb.old : p.wb.atk)) * mul * (p.hone > 0 ? 1.1 : 1) * (p.haki > 0 ? HK.dmg + HT.hardDmg : 1) * (1 + HT.dmg + (melee ? HT.coat : 0)) * (t.state === 'windup' ? 1 + HT.punish : 1));
     if (p.wb.w.lifeOnHit && p.hp > 0 && !m.fruit && m.type !== 'king') p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
     if (t.def && !(p.haki > 0) && !m.pure) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense * (1 - (m.pierce || 0))))));
@@ -1371,7 +1372,7 @@
     p.kingCd = HK.cd - HT.kingRest; if (!HT.keep) p.haki = 0;
     const radius = HK.kingRadius + HT.radius;
     kingFx(p.x, p.y, radius); tell({ k: 'king', x: Math.round(p.x), y: Math.round(p.y), r: radius }); floater(p.x, p.y - 72, 'HAOSHOKU HAKI', '#ff4a6a', true); p.hitSet = new Set();
-    for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < radius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * (HT.over ? 1.5 : 0.6)) : Math.round(HK.kingDmg * (1 + HT.power) * (now4() ? ST.kingMul : 1)), stag: 999, type: 'king', knock: 50, pure: !!HT.over && !!e.def.weak }, Math.atan2(e.y - p.y, e.x - p.x));
+    for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < radius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * (HT.over ? 1.5 : 0.6)) : Math.round(HK.kingDmg * (1 + HT.power) * (now4() ? ST.kingMul * (1 + HK.kingLv * (PROG.levelOf(prog) - 1)) : 1)), stag: 999, type: 'king', knock: 50, pure: !!HT.over && !!e.def.weak }, Math.atan2(e.y - p.y, e.x - p.x));
   }
   // learning (the Haki screen, haki-ui.js). Taking points back is free
   function hakiLearn(id) { const why = HAKITREE.learn(haki, PROG.levelOf(prog), id); if (!why) hakiChanged(); return { ok: !why, why }; }

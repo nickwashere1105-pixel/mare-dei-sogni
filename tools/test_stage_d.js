@@ -81,6 +81,13 @@ async function main() {
     const burst = async () => { await fresh(); await P.evaluate(() => { const p = window.__game.player; p.fruit = null; p.hakiCd = 99; }); const id = await foe(P, 'sable'); await P.evaluate(() => { const e = window.__game.enemies.at(-1); e.def = { ...e.def, evade: null }; e.hp = e.maxHp = 1e6; }); await wait(300); await press(P, 'KeyV'); await wait(300); return P.evaluate(() => 1e6 - window.__game.enemies.at(-1).hp); };
     await fresh(); await wait(300); await build(null); const b0 = await burst(); await fresh(); await wait(600); const bw = await build('wil'); const b1 = await burst();
     check('Willpower: a stronger burst', b0 > 0 && b1 > b0 * 1.5 && b1 < b0 * 1.85, `${b0} -> ${b1} ${JSON.stringify(bw)}`);
+    // the burst grows with level: the same blow with the growth switched off, at level 100 about half as strong
+    await fresh(); await wait(600); await build(null); await P.evaluate(() => { COMBAT.HAKI.kingLv = 0; }); const flat = await burst(); await P.evaluate(() => { COMBAT.HAKI.kingLv = .01; });
+    check('the burst grows with level', b0 > flat * 1.85 && b0 < flat * 2.1, `${flat} -> ${b0}`);
+    // Opening: a counter hits harder
+    const counter = async () => { await fresh(); await P.evaluate(() => { window.__game.player.fruit = null; }); await foe(P, 'sable'); await P.evaluate(() => { const g = window.__game, p = g.player, e = g.enemies.at(-1); e.def = { ...e.def, evade: null }; e.hp = e.maxHp = 1e6; e.x = p.x + 22; e.y = p.y; p.face = 0; p.lock = e; p.counterT = 5; }); await wait(300); await P.mouse.move(1000, 450); await P.mouse.down(); await wait(40); await P.mouse.up(); await wait(900); return P.evaluate(() => 1e6 - window.__game.enemies.at(-1).hp); };
+    const c0 = await counter(); await fresh(); await wait(600); check('Opening can be learned', !(await learn(P, ['step', 'breath', 'flurry', 'counter', 'counter', 'counter'])).length); const c3 = await counter();
+    check('Opening: a counter hits harder', c0 > 0 && c3 > c0 * 1.35 && c3 < c0 * 1.55, `${c0} -> ${c3}`);
     // the Admiral's fight: none of the second jobs counts there
     const inFight = {}; for (const id of [null, 'dex', 'tec', 'wil']) { await fresh(); await P.evaluate(() => window.GAME.DEV.clear()); await wait(300); const b = await build(id); if (!b.ok) console.log('respec refused', id); inFight[id] = await act(true); await P.reload(); await P.waitForFunction(() => window.__game); await wait(1200); }
     check('Admiral fight: recovery is unchanged', Math.abs(inFight.dex.rec - inFight.null.rec) < 1e-6, JSON.stringify(inFight));
