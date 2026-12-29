@@ -2129,6 +2129,21 @@
         return { k: 'torrent', ...S, d, t: 0, dur: .85 };
       },
     },
+    // Shark Wave: the trident driven forward low, and a wave with a shark's back runs out along the ground
+    sharkwave: {
+      name: 'Shark Wave', m: 3.8, wu: .6, act: .45, rec: .55, stam: 46, stag: 200, knock: 380, cd: 14, far: 250, half: 48, run: .42, tone: [70, 240],
+      tick(p, mv, dt, W) {
+        const M = HODY.sharkwave; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        const front = 30 + max(0, reach(W, p.x, p.y, p.face, M.far) - 30) * min(1, (p.t - mv.wu) / M.run), c = cos(p.face), s = sin(p.face); let n = 0;
+        for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, r = e.r || 8; if (mv.hit.has(e) || along < -4 || along > front + r + 14 || abs((e.y - p.y) * c - (e.x - p.x) * s) > M.half + r || !W.clear(p.x, p.y, e.x, e.y)) continue; mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) { W.freeze(.11); W.shake(11); }
+      },
+      see(W, q, S) {
+        const M = HODY.sharkwave, d = reach(W, q.x, q.y, S.a, M.far);
+        loud(W, S.near, () => { W.noise(.7, .5, 800); W.tone(60, .6, 'sawtooth', .2, -20); W.later(M.run, () => W.noise(.5, .4, 1600)); });
+        return { k: 'sharkwave', ...S, d, t: 0, dur: 1.15 };
+      },
+    },
   };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
@@ -2221,6 +2236,8 @@
   CASTS.burnwhirl.bare = true;
   CASTS.torrent = [[0, {}], [.7, JAB(-8, 0, -10, -5)], [1, JAB(-10, 0, -11, -7)], [1.3, JAB(17, 0, 9, 13)], [2.45, JAB(15, 0, 8, 11)], [3, {}]];
   CASTS.torrent.bare = true;
+  CASTS.sharkwave = [[0, {}], [.7, { r: [-8, 0], ang: 20, l: [-9, 1], lean: -5, crouch: 11, wide: 15 }], [1, { r: [-10, 0], ang: 24, l: [-10, 1], lean: -7, crouch: 13, wide: 16 }], [1.3, JAB(16, 18, 9, 13)], [2.5, JAB(15, 16, 8, 11)], [3, {}]];
+  CASTS.sharkwave.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -3439,5 +3456,27 @@
       });
     },
   };
-  SWORDS.add({ by: { hodytrident: ['torrent'], burnblade: ['burnarc', 'burnwhirl'], kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA, ...BURN, ...HODY }, casts: CASTS, draw: DRAW });
+  DRAW.sharkwavecharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, HODY.sharkwave.wu); if (!casting(q, 'sharkwave') || u < .2) return;
+      const C = club(q, CASTS.sharkwave), x = C.hx + C.dx * 28, y = C.hy + C.dy * 28;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 40, y - 40, x + 40, y + 40, e.t)) { blob(x, y, 4 + 12 * u, 4 + 11 * u, .55 + .6 * u, 1.1); paint(g, SEAWATER); } });
+    },
+  };
+  // the wake along the ground, and at its head the back and fin of a shark standing up out of it, all one water
+  DRAW.sharkwave = {
+    over(g, e) {
+      const M = HODY.sharkwave, c = cos(e.a), s = sin(e.a), far = max(60, e.d), go = ramp(e.t, 0, M.run), gone = ramp(e.t, .65, e.dur); if (gone >= .96) return;
+      const y0 = e.y + 10, F = 30 + (far - 30) * go + 14 * gone, k = (.4 + .6 * out(ramp(e.t, 0, .25))) * (1 - .75 * gone), thin = 1 - .65 * gone, at = (f, up) => [e.x + c * f, y0 + s * f - up];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 340, y0 - 340, e.x + 340, y0 + 340, e.t)) return;
+        const start = 28 + max(0, F - 70) * gone * .85;
+        for (let f = start; f <= F; f += 2.5) { const u = (f - 28) / max(1, F - 28), r = max(1.8, (4 + 17 * u) * thin), [x, y] = at(f, -sin(u * 22 - e.t * 26) * 4 * u); blob(x, y, r, r * .75, (.55 + .55 * u) * (1 - .2 * gone), .65); }
+        for (let v = 0; v <= 1; v += .004) { const back = min(F - 28, 74 * v * v * k), up = 118 * k * sin(v * PI / 2) * v + 8, r = max(1.8, 33 * (1 - v * .93) * k), [x, y] = at(F - back, up); blob(x, y, r, r, (1.1 - .25 * v) * (1 - .2 * gone), .65); const [x2, y2] = at(F - back - 22 * (1 - v) * k, up - 20 * (1 - v) * k); blob(x2, y2, r * .9, r * .9, .8 * (1 - .2 * gone), .65); }
+        for (let v = 0; v <= 1; v += .005) { const a = v * PI, [x, y] = at(F + 18 * k - v * 5 + sin(a) * 14 * k, v * 50 * k); blob(x, y, max(1.7, 14 * (1 - v) * k), max(1.7, 12 * (1 - v) * k), .95 * (1 - .2 * gone), .65); }
+        paint(g, SEAWATER);
+      });
+    },
+  };
+  SWORDS.add({ by: { hodytrident: ['torrent', 'sharkwave'], burnblade: ['burnarc', 'burnwhirl'], kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA, ...BURN, ...HODY }, casts: CASTS, draw: DRAW });
 })();
