@@ -244,3 +244,46 @@ html #feed{left:240px;bottom:64px;gap:3px;font-size:17px}html #feed .pr{align-se
 html #toast{top:84px;padding:3px 16px;font-size:18px;background:var(--ink);border-bottom:2px solid var(--ln);color:var(--parch);text-align:center;max-width:min(520px,44vw)}
 /* the Gear wheel */
 html #gears .w{background:var(--ink);border:0;border-top:2px solid var(--ln);padding:3px 4px}html #gears .w b{font-weight:400;font-size:21px}html #gears .w small{font-size:16px;line-height:1}html #gears .w.sel{background:rgba(74,60,34,.94)}html #gears .hub{font-size:33px}html #gears .hub small{font-family:var(--body);font-size:17px}
+
+/* ---------------- crimson blades: what gives the HUD its edge (ui/hud-*.png, tools/hud_kit.py) ---------------- */
+html #hud{--ln:#e8483c;--plate:#1a0a10}
+html #bars{grid-template-columns:96px auto}html #face{width:96px;height:96px}
+html #face::before{clip-path:none;background:url(ui/hud-face.png);z-index:2}html #face::after{inset:14px;background:#3a0c14}
+html #face canvas{left:12px;top:12px}html #face .lv{z-index:3;bottom:0;font-size:18px;line-height:18px;min-width:30px}
+/* life, stamina and every great enemy: slanted steel casings that end in a blade */
+html #hud .bar{box-sizing:content-box;height:14px;margin:12px 0 0 2px;overflow:visible;background:none;box-shadow:none;border:6px solid transparent;border-image:url(ui/hud-bar.png) 10 fill/6px stretch;transform:skewX(-24deg)}
+html #hud #st{height:8px;margin-top:2px}
+html #hud .bar::after{display:block;content:"";position:absolute;left:100%;top:50%;width:60px;height:26px;margin-top:-13px;background:url(ui/hud-blade.png);z-index:2}
+html #hud .bar::before{display:none}
+html #hud #hp i{background:linear-gradient(#ff7a62 0 40%,#d01c2c 40%)}html #hud #hp.poison i{background:linear-gradient(#a3c25a 0 40%,#4a6a26 40%)}
+html #hud #st i{background:linear-gradient(#fff 0 40%,#9ab0d0 40%)}html #hud #st.ex i{background:linear-gradient(#ffd070 0 40%,#b0702c 40%)}
+html #hud #equip{width:190px;height:150px}html #hud #equip .slot{width:80px;height:80px}html #hud #equip .slot::before{clip-path:none;background:url(ui/hud-slot.png)}html #hud #equip .slot::after{display:none}
+html #hud #equip .slot.lit{filter:hue-rotate(260deg) brightness(1.3)}
+html #hud #equip .slot canvas{width:40px!important;height:40px!important}html #hud #equip .slot .offw{width:22px!important;height:22px!important;right:14px;top:14px}html #hud #equip .slot small{right:18px;bottom:8px}
+html #hud #equip #wslot{left:40px;top:0}html #hud #equip #fslot{left:0;top:40px}html #hud #equip #hslot{left:80px;top:40px}html #hud #equip .info{left:136px}html #hud #equip .info b{font-size:19px}
+html #hud #prompts{bottom:180px}html #hud #flame{bottom:180px}html #hud #flame:not([style*=none])~#prompts{bottom:238px}
+/* the move lists: rimmed plates with a diamond in every corner */
+html #hud #fruits,html #hud #wmoves{background:none;border:10px solid transparent;border-image:url(ui/hud-panel.png) 16 fill/16px stretch;padding:0 4px 2px}
+html #hud #fruits{width:228px}html #hud #wmoves{width:250px;right:262px}html #hud #fruits[style*=none]+#wmoves{right:16px}
+html #hud #fruits.geared{border-image-source:url(ui/hud-panel-gold.png)}html #hud #fruits.g5{border-image-source:url(ui/hud-panel-pale.png)}html #hud #fruits.sz{border-image-source:url(ui/hud-panel-blue.png)}
+html #hud #fruits .fnm>b{font-size:19px;line-height:21px;font-style:italic;text-transform:uppercase}
+html #hud #fruits .ab,html #hud #wmoves .ab{height:27px;font-size:17px;gap:9px}html #hud #fruits .ab canvas{display:block;width:18px;height:18px}html #hud #fruits .ab.cd canvas,html #hud #fruits .ab.low canvas{opacity:.5}
+html #hud #fruits.nk .mom u,html #hud #fruits.sz .hunt s{background:#4a2e38}
+html #hud #fruits .fab kbd,html #hud #wmoves .wab kbd{border:2px solid #fff!important;background:#b81c2c!important;width:22px;height:19px;line-height:15px;margin:0 2px}
+html #hud #fruits .ab.cd kbd,html #hud #wmoves .ab.cd kbd,html #hud #wmoves .ab.off kbd{background:#3a2a30!important}
+html #hud #quest{max-width:290px;padding-right:30px;background:url(ui/hud-gem.png) right 2px no-repeat;font-size:16px}html #hud #quest h4{font-size:25px;line-height:25px;color:var(--gold);font-style:italic;text-transform:uppercase}
+/* the name of a great enemy */
+html #hud #boss .bn{font-size:26px;line-height:26px;font-style:italic;text-transform:uppercase;text-shadow:2px 0 0 #a81c2c,0 2px 0 #a81c2c,2px 2px 0 #a81c2c,0 0 8px #000}#boss .bn small{text-transform:none;font-style:normal}
+html #hud #boss .bar{margin:6px 0 0;height:8px}
+/* the Admiral's own bar (admiral-view.js): at the top, wings of blades beside it, the crest and his name over it */
+html #hud #adm{width:440px;top:44px;bottom:auto}
+html #hud #adm .a{display:block;position:relative;text-align:center}
+html #hud #adm .a::before{content:"";position:absolute;left:50%;top:-18px;width:68px;height:26px;margin-left:-34px;background:url(ui/hud-crest.png)}
+html #hud #adm .n{position:relative;font-size:36px;line-height:32px;font-style:italic;text-transform:uppercase;color:#fff;text-shadow:3px 0 0 #a81c2c,0 3px 0 #a81c2c,3px 3px 0 #a81c2c,0 0 8px #000}
+html #hud #adm .n small{display:block;margin:0;font-size:15px;letter-spacing:3px}
+html #hud #adm .h{position:absolute;left:100%;bottom:2px;white-space:nowrap}html #hud #adm .h .hp{display:none}
+html #hud #adm .b{box-sizing:content-box;height:12px;margin:8px 0;background:none;box-shadow:none;border:8px solid transparent;border-image:url(ui/hud-bar.png) 10 fill/8px stretch;transform:skewX(-24deg)}
+html #hud #adm .b::before,html #hud #adm .b::after{content:"";position:absolute;top:50%;width:108px;height:46px;margin-top:-23px;z-index:2}
+html #hud #adm .b::before{right:100%;background:url(ui/hud-wing.png)}html #hud #adm .b::after{left:100%;background:url(ui/hud-wing-r.png)}
+html #hud #adm .b i{background:linear-gradient(#fff 0 20%,#ffd84a 20% 60%,#e85a1c 60%)}html #hud #adm .b s{top:-2px;bottom:-2px;width:4px}
+html #hud #admsay:not(.low){top:178px}html #hud.boss #toast{top:240px}
