@@ -34,7 +34,9 @@ window.STRIKE = (() => {
   const X2 = (n) => F(n / 2) * 2, rows = (g, x, y, map, pal) => { map.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = pal[row[i]]; if (c) { g.fillStyle = c; g.fillRect(x + i * 2, y + j * 2, 2, 2); } } }); };
   // the warning over someone about to strike: one mark, or two for the heavy blow that shakes the ground. (x, y) = the foot of the mark
   const MARK = ['.###.', '#hcc#', '#hcc#', '#hcc#', '#hcc#', '.#c#.', '.###.', '#hcc#', '#ccc#', '.###.'];
-  function warn(g, x, y, heavy) { const pal = { '#': INK, h: '#fffff0', c: heavy ? '#f89830' : '#f04838' }; g.globalAlpha = 1; for (const d of heavy ? [-10, 0] : [-5]) rows(g, X2(x + d), X2(y) - 20, MARK, pal); }
+  // crush = no guard and no parry stops it: a cross of its own shape, so it is read without the colour
+  const CROSS = ['##...##', '#h#.#h#', '.#c#c#.', '..#c#..', '.#c#c#.', '#c#.#c#', '##...##'];
+  function warn(g, x, y, heavy, crush) { const pal = { '#': INK, h: '#fffff0', c: crush ? '#d02050' : heavy ? '#f89830' : '#f04838' }; g.globalAlpha = 1; if (crush) return rows(g, X2(x - 7), X2(y) - 16, CROSS, pal); for (const d of heavy ? [-10, 0] : [-5]) rows(g, X2(x + d), X2(y) - 20, MARK, pal); }
   // three stars that turn over a dazed head; the one at the back is smaller
   const STAR = ['..#..', '.#c#.', '#chc#', '.#c#.', '..#..'];
   function dizzy(g, x, y, now, r = 11) { g.globalAlpha = 1; for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1, X = X2(x + cos(a) * r), Y = X2(y + sin(a) * r * .36); if (sin(a) < -.3) { cell(g, X, Y, '#f8d048'); continue; } rows(g, X - 4, Y - 4, STAR, { '#': INK, c: '#f8d048', h: '#fffff0' }); } }

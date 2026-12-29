@@ -15,7 +15,7 @@
     const base = { ...p.wb.prof.heavy, ...p.wb.set.heavy.mv }, q = p.wb.set.tempo || 1;
     const mv = { ...base, m: (base.m ?? 1) * CFG.liftM, wu: base.wu * q, act: base.act * q, rec: base.rec * q, stam: (base.stam || 0) * (p.wb.stamMul || 1), arc: CFG.liftArc, sweep: 0, range: max(CFG.liftReach, base.range || p.wb.range || 0), lunge: min(10, base.lunge || 0), knock: 1, zs: 5, jetBlow: 1 };
     delete mv.radius; delete mv.hits;
-    return { cast: 'zs_h', mv, atk: p.wb.atk };
+    return { cast: 'zs_h', mv, atk: p.wb.old };
   }
   function attack(kind, p) {
     if (kind === 'heavy') return heavy(p);
@@ -26,7 +26,7 @@
     if (n === 2) { mv.range = max(CFG.tugReach, mv.range || p.wb.range || 0); mv.knock = 1; } // no push at all: the drag is the only movement (0 would mean "the weapon's own")
     if (n === 1) mv.knock = max(CFG.shove, base.knock || p.wb.prof.knock || 0);
     if (n === 3) { mv.m = max(CFG.press, base.m || 1); mv.stag = (base.stag || 0) + CFG.pressStag; mv.arc = CFG.pressArc; mv.sweep = 0; delete mv.radius; delete mv.hits; mv.range = max(CFG.pressReach, mv.range || p.wb.range || 0); mv.knock = 1; }
-    return { cast: 'zs_m' + (n + 1), mv, atk: p.wb.atk };
+    return { cast: 'zs_m' + (n + 1), mv, atk: p.wb.old };
   }
   // ---------- Z, Gravity Blade: tap = everyone in a line is shoved away · hold = everyone in it is dragged to you ----------
   // wu / act / rec, damage, stamina, stagger, cooldown are the move's own. tap = let go before this and it is the push · pullWu = the charge of the pull · len, half = the line · shove = pixels pushed · near = where the dragged stop · drag = most pixels dragged · slide = seconds they are on the way · weak = the pull's share of the damage

@@ -34,7 +34,7 @@ async function main() {
   await T.foes([['brute', 110, 0], ['marine', 190, 0], ['marine', 100, 110]]); await ready(); const z0 = (await state()).x;
   await T.key('KeyF', 50); await run(350); s = await state(); check('Raimei Hakke waits for its wind-up', s.hp.every((v) => v === 9000) && s.clip === 'cast:take1', JSON.stringify(s));
   await run(2200); s = await state();
-  check(`one heavy blow on the first only (${9000 - s.hp[0]}), the charge stops there (${(s.x - z0).toFixed(0)})`, 9000 - s.hp[0] > 600 && s.hp[1] === 9000 && s.hp[2] === 9000 && s.x - z0 > 50 && s.x - z0 < 140 && s.wcd.take1 > 8 && !s.clip, JSON.stringify(s));
+  check(`one heavy blow on the first only (${9000 - s.hp[0]}), the charge stops there (${(s.x - z0).toFixed(0)})`, 9000 - s.hp[0] > 450 && s.hp[1] === 9000 && s.hp[2] === 9000 && s.x - z0 > 50 && s.x - z0 < 140 && s.wcd.take1 > 8 && !s.clip, JSON.stringify(s));
   await T.foes([['marine', -200, 0]]); await ready(); await T.key('KeyF', 50); await run(1700); check('a miss leaves the pirate open for longer', (await state()).clip === 'cast:take1'); await run(900); check('and then it ends', !(await state()).clip);
   // Shinsoku Hakujaku: everyone round the front and along the lane, once; nobody behind or past it
   await T.foes([['marine', 70, 0], ['marine', 40, 80], ['marine', 225, 0], ['marine', -100, 0], ['marine', 380, 0]]); await ready();

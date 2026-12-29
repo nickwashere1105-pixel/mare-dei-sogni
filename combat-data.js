@@ -23,6 +23,43 @@ window.COMBAT = (() => {
     respawnTime: 3,
   };
 
+  // Step 4 combat rules. They are off while the Admiral's encounter runs: his fight keeps the player rules it was made with (see now4() in game.js).
+  const RULES = {
+    // the weapon damage system (Nick, 2026-12-29). balance.on false = the old damage and the old enemy health, all at once
+    balance: { on: true, attr: 0.03, sword: 0.06, fist: 0.75,
+      base: { unarmed: 36, katana: 92, katana2: 89, katana3: 88, cutlass: 98, greatsword: 150, daggers: 95, knuckles: 70, staff: 110, spear: 126, pistol: 125, rifle: 150, slingshot: 85 },
+      typical: { katana: 150, cutlass: 158, greatsword: 168, daggers: 150, knuckles: 110, staff: 115, spear: 126, pistol: 104, rifle: 128, slingshot: 112 },
+      hp: { marine: 200, scamp: 220, rogue: 240 }, grow: 0.02,
+      stam: { katana3: 1.12 } }, // three swords cost more breath than one or two
+    // the most one blow may take from a healthy ordinary enemy. plain blows: `share` up to level `until`, then up to `top` at level `full` and after.
+    // special weapon moves (all their hits together): up to `special` of the enemy's health in full, and of whatever goes past that only a part, which is nothing up to level `until` and grows (power `curve`) to all of it at level `specialFull`.
+    // So the strongest moves start to fell a healthy Marine first and the lighter ones later. A riposte has no limit: one parry earns it
+    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25, specialFull: 60, curve: 2.5 },
+    // an ordinary enemy is not kept from fighting: its first stagger is short, it strikes as soon as it is out of it, its ordinary swing comes a little quicker, and light blows do not break a blow it has already started
+    brace: { on: true, stun: 0.55, windup: 0.8 }, // windup = the wind-up of its ordinary swing, as a share of the listed one
+    // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
+    steady: { weak: 1.6, strong: 2.6, chief: 3.6 },
+    // one parry, one riposte: the first blow that lands on a parried enemy is critical, then it only reels for this long
+    riposteReel: 0.7,
+    // an empty stamina bar: no roll, heavy blow or weapon skill until exhaustedRecover is back, and recovery waits this long
+    exhaustedDelay: 1.1, guardLow: 0.3,
+    // hold the heavy button at the top of the wind-up: at = share of the wind-up where the blow is held · time = seconds to full · m, stag, stam = what a full charge adds
+    charge: { at: 0.85, time: 0.6, m: 0.6, stag: 0.8, stam: 0.5, by: {
+      greatsword: { time: .85, m: .75, stag: 1.1 }, katana3: { time: .7 }, spear: { m: .55 }, daggers: { time: .35, m: .4, stag: .4 }, knuckles: { time: .45, m: .5 }, unarmed: { time: .45, m: .5 } } },
+    // light attack out of a sprint (ordinary weapons and fighting styles). wu / rec = wind-up and recovery seconds; `by` = what a weapon family does differently
+    run: { m: 1.3, stam: 16, stag: 26, lunge: 40, wu: .18, rec: .34, by: {
+      katana: { wu: .16, rec: .32, lunge: 44 }, katana2: { m: 1.25, wu: .15, rec: .3, stam: 18, stag: 24, lunge: 44 }, katana3: { m: 1.35, wu: .2, rec: .4, stam: 22, stag: 34 }, cutlass: { m: 1.35, stam: 17, stag: 30 },
+      greatsword: { m: 1.5, wu: .28, rec: .5, stam: 24, stag: 46, lunge: 34 }, daggers: { m: 1.15, wu: .11, rec: .22, stam: 11, stag: 14, lunge: 56 }, staff: { m: 1.25, stam: 17, stag: 34 }, spear: { m: 1.35, wu: .2, rec: .38, stam: 18, stag: 30, lunge: 68 },
+      knuckles: { m: 1.2, wu: .12, rec: .26, stam: 13, stag: 24, lunge: 44 }, unarmed: { m: 1.2, wu: .12, rec: .26, stam: 12, stag: 22, lunge: 44 } } },
+    // blocking. stability = share of the stamina a guarded blow costs, by what you hold (lower is steadier) · heavy = a heavy blow (two marks) costs the guard this many times more
+    // recover = after a broken guard you stand again with at least this share of your stamina, and are not exhausted
+    guard: { heavy: 1.4, recover: 0.25, stability: { greatsword: .75, staff: .85, spear: .9, katana3: .95, katana: 1, cutlass: 1, katana2: 1.15, knuckles: 1.15, unarmed: 1.2, daggers: 1.2, pistol: 1.25, rifle: 1.2, slingshot: 1.25 } },
+    // a captain who was parried is back sooner than others (seconds)
+    parriedChief: 1.15,
+    // the blow no guard and no parry stops: share = of the heavy blows of those who have it, onGuard = the same while you hide behind your guard
+    crush: { share: 0.35, onGuard: 0.75, wu: 1.75, dmg: 1.5, stag: 70, reach: 4, lunge: 30 },
+  };
+
   // a move: m = damage multiplier, wu/act/rec = wind-up / active / recovery seconds, stam, stag = poise damage, lunge = px moved forward
   const mv = (m, wu, act, rec, stam, stag, lunge = 0, extra = {}) => ({ m, wu, act, rec, stam, stag, lunge, ...extra });
   const WEAPONS = {
@@ -128,6 +165,40 @@ window.COMBAT = (() => {
         look: { skin: 4, hair: 'mohawk', hairColor: 3, eye: 5, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f5a4a', pantsHex: '#3a3228', acc: 'none' } },
     },
   };
+  // ENEMY ROLES (Stage E). The brain is foe-ai.js; who fights how, and every number of it, is here. An enemy kind with no role fights as it always did (quest fighters).
+  // gun = shoots a line it aims where you can see it · elite = an optional hard fight
+  const look = (base, sprite, o) => ({ ...ENEMIES[base].sprite, ...sprite, look: { ...ENEMIES[base].sprite.look, ...o } });
+  Object.assign(ENEMIES, {
+    gunner: { loot: 'marine', name: 'Marine Rifleman', bounty: 300000, weak: true, hp: 120, dmg: 30, poise: 12, poiseRegen: 1.5, speed: 50, detect: 200, attackRange: 170, windup: 0.95, active: 0.1, recover: 0.8, cooldown: 2.4, defense: 8, reach: 24, arc: 100, r: 7, noHeavy: true, gun: 190,
+      sprite: look('marine', { weapon: 'rifle', anim: 'shoot' }, { hair: 'buzz', hairColor: 0 }) },
+    medic: { loot: 'marine', name: 'Marine Medic', bounty: 300000, weak: true, hp: 130, dmg: 20, poise: 10, poiseRegen: 1.6, speed: 54, detect: 150, attackRange: 24, windup: 0.6, active: 0.12, recover: 0.65, cooldown: 1.6, defense: 8, reach: 26, arc: 110, r: 7, noHeavy: true,
+      sprite: look('marine', { gender: 'fem', weapon: 'unarmed', anim: 'punch' }, { hair: 'bob', hairColor: 5, clothHex: '#f6f6f2', trimHex: '#c03a3a', acc: 'headband' }) },
+    veteran: { loot: 'veteran', name: 'Veteran Bounty Hunter', elite: true, bounty: 3500000, hp: 620, dmg: 52, poise: 55, poiseRegen: 2, speed: 68, detect: 170, attackRange: 32, windup: 0.5, active: 0.11, recover: 0.6, cooldown: 0.9, defense: 24, reach: 36, arc: 110, r: 8, noHeavy: true,
+      sprite: look('hunter', {}, { hair: 'long', hairColor: 3, clothHex: '#5a1f2a', trimHex: '#e0c070', scar: 'eye' }) },
+    enforcer: { loot: 'enforcer', name: 'Lawless Enforcer', elite: true, bounty: 4000000, hp: 760, dmg: 64, poise: 60, poiseRegen: 2.2, speed: 48, detect: 170, attackRange: 32, windup: 0.7, active: 0.15, recover: 0.8, cooldown: 1.1, defense: 26, reach: 36, arc: 130, r: 9, mass: 1.6, scale: 1.25,
+      sprite: look('thug', {}, { hair: 'mohawk', hairColor: 0, clothHex: '#6a2a20', pantsHex: '#26222a' }) },
+  });
+  FOE.kinds.push('gunner', 'medic');
+  const FOE_AI = {
+    kinds: { marine: 'grunt', rogue: 'brawler', scamp: 'assassin', thug: 'heavy', hunter: 'duelist', gunner: 'gunner', medic: 'medic', brute: 'captain', veteran: 'veteran', enforcer: 'enforcer' },
+    // how much of the brain an area uses: 0 teaches, 3 uses everything. An area that is not listed is 1
+    tier: { dawn: 0, 'sab-shore': 1, 'sab-tourist': 1, 'sab-road': 1, 'sab-yard': 2, 'sab-park': 2, 'sab-town': 2, 'sab-hotel': 2, 'sab-auction': 3, 'sab-bar': 3, 'sab-port': 3 },
+    tokens: [1, 2, 2, 3], // how many may be striking at one pirate at the same moment, by tier
+    wait: 16, // pixels beyond its reach where one that has to wait circles
+    alarm: { r: 90, delay: 0.8 }, // from tier 1: whoever stands near one who sees you has seen you too, and waits this long before the first blow
+    heal: { see: 0.3, range: 150, speed: 1.35 }, // seconds before a drinking pirate is noticed, how far, and how much quicker they come
+    mash: { hits: 3, within: 2.4, cd: 4.5 }, // that many blows in that time and they step back or raise their guard
+    step: 420, // speed of the step back (about 40 px)
+    link: 0.34, // the least wind-up between two blows of a chain: there is always time to see it
+    rush: { wu: 0.72, act: 0.22, rec: 1.35, lunge: 62, from: 46, to: 96, cd: 5 }, // the charge from a distance
+    guard: { time: 1.0, cd: 3.5, turn: 2.2, arc: 1.1, takes: 0.15, counter: 0.4, near: 62 }, // turn = how fast a guard turns, radians a second: go around it
+    delayed: 1.35, // a wind-up held longer, against whoever rolls early (tier 2 and up)
+    gun: { keep: 96, shove: 36, arc: 9 },
+    medic: { heal: 0.2, uses: 2, range: 140, cd: 7, wu: 1.25, below: 0.7 },
+    sweep: { wu: 1.0, reach: 10, dmg: 1.2, near: 16, cd: 6 }, // the blow all around, when two stand close or one stands behind
+    call: 230, // the captain under half health calls whoever is this near
+  };
+
   // DEVIL FRUITS: four with three abilities each (Z, X, C), and the Ope Ope no Mi, that for now has only its ROOM (G). Bara, Suna, Hie, Mera, Goro, Ope and Tori were taken out on 2026-12-24 to be remade later: their old data is in git (commit a976371). Everything is data: change a number and the game follows.
   // timing wu/act/rec, stam = stamina, stag = poise damage, cd = cooldown (s), cast = pose from anims.js, look = visual effect
   // reach: range+arc (in front) · radius (all around) · hits = how many times during the active frames
@@ -377,5 +448,7 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE, BOSS_FLASKS };
+  if (RULES.balance.on) { FOE.hp = RULES.balance.grow; for (const [k, v] of Object.entries(RULES.balance.hp)) ENEMIES[k].hp = v; }
+
+  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RULES, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE_AI, FOE, BOSS_FLASKS };
 })();

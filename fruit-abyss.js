@@ -17,7 +17,7 @@
     if (p.wb.prof.ranged) mv.range = CFG.gunReach;
     if (n === 2) { mv.range = max(CFG.lashReach, mv.range || p.wb.range || 0); mv.arc = CFG.lashArc; mv.sweep = 0; mv.knock = 1; delete mv.radius; delete mv.hits; } // no push: the tug is the only movement
     if (n === 3) { mv.m = max(CFG.last, base.m || 1); mv.stag = (base.stag || 0) + CFG.lastStag; mv.arc = CFG.lastArc; mv.sweep = 0; mv.range = max(CFG.lastReach, mv.range || p.wb.range || 0); mv.knock = 1; delete mv.radius; delete mv.hits; }
-    return { cast: 'ab_m' + (n + 1), mv, atk: p.wb.atk };
+    return { cast: 'ab_m' + (n + 1), mv, atk: p.wb.old };
   }
   // ---------- Z, Void Grip: a hole opens in your palm, drags one enemy into your hand, and you crush them ----------
   // reach, arc = who can be taken · drag = most pixels dragged · near = where they stop · pull = seconds on the way · crush = seconds after the wind-up when the blow comes · held = how long they cannot act · first = the share of the damage that takes hold
