@@ -1777,7 +1777,7 @@
   // ---- messages ----
   function friendFx(from, m) { const q = mates.get(from);
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
-    if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
+    if (m.k === 'ab' && Object.prototype.hasOwnProperty.call(COMBAT.FRUITS, m.f) && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
     if (m.k === 'brk') { const o = BREAKS[m.i | 0], i = obstacles.indexOf(o); if (o && m.l) { if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + num(m.l, 1, 1e6); } else if (o) breakObj(o, num(m.a, -7, 7), true); }
     if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 129) | 0, num(m.a, -7, 7));
     if (m.k === 'toon') { const e = enemies.find((v) => v.id === m.i); if (e) e.toon = { k: cut(m.q, 6), t0: performance.now(), w: num(m.w, 0, 1), s: 1 }; }
