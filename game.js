@@ -426,6 +426,36 @@
     const plain = ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type); if (!plain && m.type !== 'skill' && m.type !== 'skill2') return 1;
     const L = PROG.levelOf(prog); return plain ? C.share + (C.top - C.share) * clamp((L - C.until) / (C.full - C.until), 0, 1) : L >= C.specialFull ? 1 : C.special;
   }
+  // ----- weapon families and fighting styles (families.js) -----
+  const FAM = () => (FAMILIES.on && now4() ? FAMILIES : null);
+  const famKind = () => { const K = (FAM() && FAM().kinds[player.wb.kind]) || {}; return K.cls ? K.cls[player.wb.w.cls] || K.cls.other : K; }, famStyle = () => (FAM() && !armedForm() && (ANIMS.setId(PC.style, player.wb.kind) === PC.style || PC.style === 'guardd') && FAM().styles[PC.style]) || {}, famWeapon = () => (FAM() && FAM().weapons[player.wb.w.id]) || {};
+  const armedForm = () => !!(player.gear || player.form || clawOn() || fistOn() || seiOn() || FK.armed(player, player)); // a fruit has taken over the way you fight
+  // the technique of your style: your own, while what you hold is what the style is made for
+  const techSkill = () => (player.wb.compat && COMBAT.STYLE_SKILLS[PC.style]) || SP.skill;
+  const techWhy = () => (!FAM() ? 'Not in this fight' : armedForm() ? 'Not in this form' : !player.wb.compat || (ANIMS.setId(PC.style, player.wb.kind) !== PC.style && PC.style !== 'guardd') ? { twin: 'Needs two swords', santoryu: 'Needs three swords' }[PC.style] || `Needs a weapon of ${styleDef.name}` : '');
+  const sharpen = (why) => { const K = famKind().keen; if (K) { player.keen = K.for; floater(player.x, player.y - 68, why, '#bfe8ff'); } };
+  // what family, style and weapon add to one blow of a weapon or of your own hands
+  function famEdge(t, m, riposte) {
+    const E = { m: 1, stag: 1, pierce: 0, push: 1, st: null }, p = player; if (!FAM() || !weaponBlow(m) || m.type === 'king') return E;
+    const W = famWeapon(), K = famKind().keen;
+    if (K && !riposte && (m.keen || (p.keen > 0 && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)))) { m.keen = 1; p.keen = 0; E.m *= K.m; E.pierce = K.pierce; }
+    if (m.draw) E.m *= m.draw;
+    const C = famKind().cleave; if (C && m.type === 'heavy') { if (m.struckLast !== t.id) { m.struckLast = t.id; m.struck = (m.struck || 0) + 1; } E.m *= 1 + Math.min(C.max, C.each * (m.struck - 1)); }
+    const F = famKind().flow; if (F && m.type === 'light' && !m.flowed) { m.flowed = 1; if (p.flowFoe !== t) { p.flowFoe = t; p.flow = 0; } if ((p.flow || 0) < F.max && (p.flow = (p.flow || 0) + 1) === F.max) floater(p.x, p.y - 68, 'FLOWING', '#bfe8ff'); p.flowT = F.for; }
+    E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = (W.stag || 1) * (famKind().stag || 1); E.breaks = famKind().breaks;
+    E.push = (m.type === 'heavy' ? famKind().push || 1 : 1) * (famStyle().push || 1);
+    const tip = famKind().tip, near = famKind().close; if (tip && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)) { const d = Math.hypot(t.x - p.x, t.y - p.y) / (m.range || p.wb.range); if (d >= tip.from) E.m *= tip.m * (famStyle().tip || 1); else if (d <= near.to) E.m *= near.m * (famStyle().close || 1); } E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
+    const S = famStyle(), KD = famKind(), ang = Math.atan2(t.y - p.y, t.x - p.x), dist = Math.hypot(t.x - p.x, t.y - p.y), answer = m.type === 'counter' || m.type === 'dodgeAtk';
+    E.m *= answer ? (KD.counter ? KD.counter.m : 1) * (S.counterM || 1) : S.m || 1;
+    if (S.breaks) E.breaks = true; E.pierce = Math.max(E.pierce, S.pierce || 0);
+    if (m.fin && S.finisher) { E.push *= S.finisher.push; E.stag *= S.finisher.stag; }
+    if (KD.back && t.face != null && Math.cos(t.face - ang) > 0.5) E.m *= KD.back;
+    const L = KD.launch; if (L && m.type === 'light') { if (!m.punched) { m.punched = 1; if ((p.fist = (p.fist || 0) + 1) >= L.every) { p.fist = 0; m.launch = 1; } } if (m.launch) { E.push *= L.push; E.stag *= L.stag; } }
+    if (m.ranged && S.near && dist <= S.near.to) E.m *= S.near.m; if (m.ranged && S.far && dist >= S.far.from) E.m *= S.far.m;
+    if (m.aimed) { E.m *= m.aimed.m || 1; E.pierce = Math.max(E.pierce, m.aimed.pierce || 0); }
+    if (m.trick) E.st = t.def && t.def.weak ? { stun: m.trick.stun } : { burn: m.trick.burn, time: m.trick.time };
+    return E;
+  }
   // what a special move takes when all its hits together would take `raw`: in full up to the limit, and past it only a part that grows with the level
   const softened = (m, raw, limit) => { const C = RU.cap; if (raw <= limit) return raw; const k = m.type === 'skill' || m.type === 'skill2' ? clamp((PROG.levelOf(prog) - C.until) / (C.specialFull - C.until), 0, 1) ** C.curve : 0; return limit + (raw - limit) * k; };
   // one of the pirate's own ways of fighting: no fruit, form or Gear has taken over the body. Running attacks belong to these
@@ -486,6 +516,7 @@
   function startMove(kind, slot) {
     if (player.swim) { floater(player.x, player.y - 40, 'Not while swimming', '#aaa'); return false; }
     const run = kind === 'run'; if (run) kind = 'dodgeAtk';
+    const tech = kind === 'tech'; if (tech) { const why = techWhy() || (player.tcd > 0 && SWORDS.of(player.wb.w.id) ? `${techSkill().name}: ${Math.ceil(player.tcd)}s` : ''); if (why) { floater(player.x, player.y - 54, why, '#aaa'); return false; } kind = 'skill'; }
     if (['heavy', 'skill', 'skill2'].includes(kind) && winded()) { floater(player.x, player.y - 50, 'Exhausted', '#d88a3a'); return false; }
     const p = player, wb = p.wb, prof = wb.prof, set = wb.set, able = canAct(); // able: out of breath the move does not start (see below), so nothing may be paid for it before
     let mvd, clip;
@@ -495,7 +526,7 @@
     else if (kind === 'fruit') { const F = COMBAT.FRUITS[p.fruit], a = pickMove(F, slot), room = a.room && p.buffs.room ? a.room : {}; mvd = { ...a, ...room, m: 1, lunge: a.lunge || 0, fruit: F.id, slot, atk: abilityDamage(F, { ...a, ...room }) }; if (F.feline && a.rough && hybLv() < 4 + slot) { mvd.rig = { ...a.rig, ...a.rough }; mvd.atk = Math.round(mvd.atk * .88); } clip = 'cast:' + a.cast; }
     else if (kind === 'flame') { mvd = { m: 0, wu: .16, act: .06, rec: .16, stam: 0, stag: 0, lunge: 0, none: true }; clip = 'cast:stance'; }
     else if (kind === 'gear') { mvd = { m: 0, stam: 0, stag: 0, lunge: 0, none: true, ...slot }; clip = slot.clip; }
-    else { mvd = { ...set.skill.mv, ...wb.skill }; clip = 'skill'; }
+    else { mvd = { ...set.skill.mv, ...(tech ? techSkill() : wb.skill) }; clip = 'skill'; }
     const hy = isHyb(), dash = hy && kind === 'skill' && clawOn() && hybLv() >= 8; if (dash && p.dashCd > 0) { floater(p.x, p.y - 54, `Predator Dash: ${Math.ceil(p.dashCd)}s`, '#aaa'); return false; } if (dash && able) p.dashCd = CAT.hybrid.dash.cd;
     const claw = clawOn() && (dash || ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind)); if (claw) { const KIT = hy ? HYB : NEKO, id = dash ? 'dash' : KIT.pick(kind, p, kind === 'heavy' && targets().some((t) => t.state === 'stagger' && Math.hypot(t.x - p.x, t.y - p.y) < 46)); mvd = { ...KIT.SET[id], atk: clawAtk() }; clip = (hy ? 'hyb:' : 'neko:') + id; if (p.z > 5 && able) p.airHit = (p.airHit || 0) + 1; if (mvd.fall && hybLv() >= 9) mvd.m *= CAT.hybrid.instinct.dive9; if (mvd.range) mvd.range = Math.round(mvd.range * (BODY.reach || 1)); }
     const ward = fistOn() && kind === 'skill'; if (ward && p.wardCd > 0) { floater(p.x, p.y - 54, `Tremor Guard: ${Math.ceil(p.wardCd)}s`, '#aaa'); return false; } if (ward && able) p.wardCd = GURA.resonance.guard.cd;
@@ -507,21 +538,37 @@
     if (isFull()) { if (kind === 'fruit' && slot === 1 && hybLv() >= 6) mvd.atk = Math.round(mvd.atk * 1.1); if (kind === 'fruit' && slot === 0 && hybLv() >= 10) mvd.atk = Math.round(mvd.atk * 1.1); } else if (dz && kind === 'fruit') { if (slot === 0 && hybLv() >= 4) { mvd.stam *= .85; mvd.rec *= .88; } } else if (isSei() && kind === 'fruit' && slot === 0 && masteryLv('seiryu') >= 3) { mvd.stam *= .85; mvd.rec *= .88; } if (isSei() && !dz && !isFull() && kind === 'fruit' && slot === 1 && masteryLv('seiryu') >= 4) mvd.rec *= .85;
     const kk = ['light', 'heavy', 'dodgeAtk', 'counter', 'skill'].includes(kind) && FK.armed(p, p) && FK.ask(p, 'attack', kind, p, KW); if (kk) { mvd = { m: 1, stam: 0, stag: 0, lunge: 0, ...kk.mv, kit: 1, atk: kk.atk ?? KW.handAtk(1.24) }; clip = 'cast:' + kk.cast; }
     // a named sword has two moves of its own (swords.js): F and Y. A fruit's own way of fighting comes first
-    const sw = (kind === 'skill' || kind === 'skill2') && !claw && !qk && !sz && !fz && !kk && SWORDS.of(p.wb.w.id), swid = sw ? sw[kind === 'skill' ? 0 : 1] : null;
+    const sw = !tech && (kind === 'skill' || kind === 'skill2') && !claw && !qk && !sz && !fz && !kk && SWORDS.of(p.wb.w.id), swid = sw ? sw[kind === 'skill' ? 0 : 1] : null;
     if (kind === 'skill2' && !swid) return false;
     if (swid) { const no = SWORDS.veto(p, swid); if (no) { floater(p.x, p.y - 54, no, '#aaa'); return false; } mvd = SWORDS.move(p, swid); clip = 'cast:' + swid; }
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
-    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : set.tempo || 1) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
+    const short = famKind().short; if (short && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind) && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, range: (mvd.range || p.wb.range) - short };
+    if (!claw && !qk && !sz && !fz && !kk) {
+      const S = famStyle(), KD = famKind(), answer = kind === 'counter' || kind === 'dodgeAtk', time = (q) => { mvd = { ...mvd, wu: mvd.wu * q, act: mvd.act * q, rec: mvd.rec * q }; };
+      if (answer && S.counterTime) time(S.counterTime);
+      if (kind === 'counter' && KD.counter) mvd = { ...mvd, lunge: -KD.counter.back };
+      if ((kind === 'light' || kind === 'heavy') && S.wu) mvd = { ...mvd, wu: mvd.wu * S.wu };
+      if (kind === 'heavy' && (S.firm || S.heavyRec)) mvd = { ...mvd, armor: !!S.firm || mvd.armor, rec: mvd.rec * (S.heavyRec || 1) };
+      if (kind === 'light' && S.finisher && p.combo % set.light.length === set.light.length - 1) mvd = { ...mvd, fin: true };
+    }
+    const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
+    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     if (now4() && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind)) mvd.rec *= ST.recMul; // Dexterity: back in control sooner
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
-    const paid = mvd.stam * (p.haki > 0 ? 1 - HT.flow : 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1) * ((now4() && RU.balance.on && !claw && !qk && !sz && !fz && !kk && kind !== 'fruit' && RU.balance.stam[p.wb.kind]) || 1);
+    const paid = mvd.stam * (p.haki > 0 ? 1 - HT.flow : 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1) * ((now4() && RU.balance.on && !claw && !qk && !sz && !fz && !kk && kind !== 'fruit' && RU.balance.stam[p.wb.kind]) || 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : famWeapon().stam || 1) * (kind === 'light' || kind === 'heavy' ? famStyle().stam || 1 : 1);
     if (mvd.stam) spend(paid);
+    if (ranged && kind !== 'counter') { // what a shot carries: aim from standing still, a trick star every few shots
+      const A = famStyle().aim || famKind().aim; if (A && (p.still || 0) >= A.still) { mvd = { ...mvd, aimed: A }; floater(p.x, p.y - 68, 'AIMED', '#ffd060'); }
+      const T = famKind().trick; if (T && (p.shots = (p.shots || 0) + 1) >= (famStyle().trickEvery || T.every)) { p.shots = 0; mvd = { ...mvd, trick: T }; floater(p.x, p.y - 68, 'TRICK STAR', '#bfe8ff'); }
+    }
     if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, charge: 0, paid };
     if (swid) SWORDS.used(p, swid);
+    if (tech && SWORDS.of(p.wb.w.id)) p.tcd = FAMILIES.tech.cd;
+    const D = famStyle().draw; if (D && set === ANIMS.SETS.katana && ['light', 'heavy'].includes(kind) && !claw && !qk && !sz && !fz && !kk && p.rest >= D.after) mvd = { ...mvd, draw: D.m };
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
     if (mvd.parts === 'escape') p.dodgedBy = null;
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, uid: ++blowSeq, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
@@ -561,17 +608,18 @@
     if (now4() ? (t.ripMove ? t.ripMove === m : t.state === 'parried') : t.state === 'parried') { mul *= ST.critMul; riposte = true; t.ripMove = m; } // one parry, one blow that is critical
     if (m.type === 'king' && t.kinged) floater(t.x, t.y - 84, 'unshaken', '#ff93a4');
     const qke = m.quake || m.fruit === 'gura', before = t.state; if (qke && m.type === 'heavy') mul *= GURA.resonance.heavy; if (m.type === 'heavy') mul *= ST.heavyMul; if (m.type === 'skill') mul *= ST.skillMul;
+    const edge = famEdge(t, m, riposte); mul *= edge.m;
     if (m.type === 'counter' && now4()) mul *= 1 + HT.counterDmg; // Observation: Opening
     let dmg = Math.round((m.atk || (m.fruit || m.kit || p.gear ? p.wb.old : p.wb.atk)) * mul * (p.hone > 0 ? 1.1 : 1) * (p.haki > 0 ? HK.dmg + HT.hardDmg : 1) * (1 + HT.dmg + (melee ? HT.coat : 0)) * (t.state === 'windup' ? 1 + HT.punish : 1));
     if (p.wb.w.lifeOnHit && p.hp > 0 && !m.fruit && m.type !== 'king') p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
-    if (t.def && !(p.haki > 0) && !m.pure) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense * (1 - (m.pierce || 0))))));
+    if (t.def && !(p.haki > 0) && !m.pure) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense * (1 - Math.max(m.pierce || 0, edge.pierce))))));
     if (TRIAL.q && t.def && (t.def.still || t.def.lesson) && !lessonHit(t, m)) return;
     if (t.def && t.def.faces) { const n = Math.min(3, Math.floor((1 - t.hp / t.maxHp) * 4 + 1e-6)), want = t.def.faces[n]; if (p.gear !== want) { dmg = Math.max(1, Math.round(dmg * U5.faces)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 700; floater(t.x, t.y - 84, 'only ' + GEARBY[want].short, GEARBY[want].color, true); } } dmg = Math.min(dmg, Math.max(1, Math.ceil(t.hp - t.maxHp * (1 - (n + 1) / 4)))); } // one face at a time
     if (t.def && t.def.seen && m.fruit) { const c = p.move && p.move.clip, mv = p.move; if (mv && t.sawM !== mv) { t.dull = t.saw === c; t.saw = c; t.sawM = mv; } if (t.dull) { dmg = Math.max(1, Math.round(dmg * U5.seen)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 900; floater(t.x, t.y - 84, 'he has seen it already', '#9ab0c8'); } } } if (t.def && t.def.lesson && Object.keys(TRIAL.used || {}).length < 4) dmg = Math.min(dmg, Math.max(0, Math.floor(t.hp - 1)));
-    if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state) && !(HT.inner && p.haki > 0 && m.type === 'heavy')) { dmg = Math.max(1, Math.round(dmg * (m.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
+    if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state) && !(HT.inner && p.haki > 0 && m.type === 'heavy')) { dmg = Math.max(1, Math.round(dmg * (m.breaks || edge.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
     const cap = riposte ? 1 : blowCap(t, m); if (cap < 1) { if (t.capM !== (m.uid || m)) { t.capM = m.uid || m; t.capD = t.capR = 0; } t.capR += dmg; dmg = Math.min(dmg, Math.max(1, Math.round(softened(m, t.capR, Math.round(t.maxHp * cap))) - t.capD)); t.capD += dmg; } // all the hits of one blow count together
-    let stag = m.stag * (SP.mods.stagger || 1) * (p.haki > 0 ? 1 + HT.hardStag : 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
-    if (t.def && t.state === 'guard') [dmg, stag] = FOEAI.guarded(t, m, dmg, stag, riposte || !weaponBlow(m) || !!fromProjectile || m.type === 'king');
+    let stag = m.stag * edge.stag * (SP.mods.stagger || 1) * (p.haki > 0 ? 1 + HT.hardStag : 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
+    if (t.def && t.state === 'guard') [dmg, stag] = FOEAI.guarded(t, edge.breaks ? { ...m, breaks: true } : m, dmg, stag, riposte || !weaponBlow(m) || !!fromProjectile || m.type === 'king');
     if (now4()) stag *= ST.stagMul; // Strength
     if (t.def && committed(t) && !(t.atk && t.atk.tag === 'heal') && weaponBlow(m) && (m.type === 'light' || m.type === 'dodgeAtk')) stag = 0; // a light blow does not stop what an enemy has committed to: get out of the way, or break it with a heavy one. A treatment can always be broken
     if (t.def && t.def.figure) { const q = MINDOF(t).soften(t, m, dmg, stag, fromProjectile); if (!q) return; [dmg, stag] = q; } // a body of light: see admiral.js
@@ -587,12 +635,12 @@
     if (m.type === 'skill') complete('skill'); if (m.fruit) { complete('power'); if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
     const own = FK.ask(p, 'hit', t, m, ang, dmg, KW); if (m.kit && t.kind !== 'dummy') train(p.fruit, 1);
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
-    let kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
-    if (!keeps()) { const st = own || statusOf(m); askKeeper({ k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); if (riposte) riposted(t); return; }
+    let kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1) * edge.push;
+    if (!keeps()) { const st = own || edge.st || statusOf(m); askKeeper({ k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); if (riposte) riposted(t); return; }
     if (HT.coat && melee && m.type !== 'king' && !(t.ks > performance.now())) { t.ks = performance.now() + 250; kingSpark(t); }
     if (p.haki > 0 && m.type !== 'king') kb *= 1 + HT.push;
     tell({ k: 'hurt', i: t.id, d: dmg });
-    applyHit(t, dmg, stag, kb, ang, 0, own || statusOf(m)); if (riposte) riposted(t); if (qke && before === 'windup' && t.alive && t.state === 'stagger') { addCharge(GURA.charge.stop); floater(t.x, t.y - 78, 'INTERRUPTED', '#bfe0ff', true); }
+    applyHit(t, dmg, stag, kb, ang, 0, own || edge.st || statusOf(m)); if (riposte) riposted(t); if (qke && before === 'windup' && t.alive && t.state === 'stagger') { addCharge(GURA.charge.stop); floater(t.x, t.y - 78, 'INTERRUPTED', '#bfe0ff', true); }
   }
   // the enemy's side of a hit: only the machine that runs the enemies of this place (you alone, or its keeper) does this
   // what an ability leaves on an enemy (pull goes toward the point it was cast on)
@@ -634,7 +682,7 @@
     const p = player, r = p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 }, a = p.face, tip = 12 * p.scale;
     const sx = p.x + Math.cos(a) * tip, sy = p.y - 22 * p.scale + Math.sin(a) * 6, look = m.wave ? 'crescent' : p.wb.w.kind;
     projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: m.wave ? 170 : r.dist, m, pierce: m.kind === 'shot', hit: new Set(), kind: look, size: m.wave ? 10 : 0 });
-    if (!m.wave) p.reload = r.reload * (now4() ? ST.recMul : 1); if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
+    if (!m.wave) p.reload = r.reload * (famStyle().reload || 1) * (now4() ? ST.recMul : 1); if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
     tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: m.wave ? 170 : r.dist, w: look });
   }
 
@@ -648,7 +696,7 @@
   function hitPlayerInner(e, dmg, poiseDmg) {
     const p = player;
     if (p.state === 'dead') return 'none';
-    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + HT.iframes) * (ST.band.id === 'over' ? 0.5 : 1) * gm('iframes')) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime + HT.counter; trialDodge(); if (p.gear === 'gear5') nPoint(1); addMom(CAT.momentum.dodge); addRes(SEI.resolve.dodge); } p.dodgedBy = e; return 'dodged'; }
+    if (p.state === 'dodge' && p.t >= CFG.iframeStart && p.t <= (CFG.iframeEnd + HT.iframes) * (ST.band.id === 'over' ? 0.5 : 1) * gm('iframes')) { if (p.dodgedBy !== e) { floater(p.x, p.y - 54, 'dodged', '#9ad0ff'); p.counterT = COMBAT.EXTRA.counterTime + HT.counter; sharpen('KEEN EDGE'); trialDodge(); if (p.gear === 'gear5') nPoint(1); addMom(CAT.momentum.dodge); addRes(SEI.resolve.dodge); } p.dodgedBy = e; return 'dodged'; }
     if (p.state === 'attack' && p.move && p.move.parts === 'escape' && p.t >= p.move.rig.i0 && p.t <= p.move.rig.i1) { if (p.dodgedBy !== e) { floater(p.x, p.y - 60, 'dodged', '#f0a060'); p.counterT = COMBAT.EXTRA.counterTime; } p.dodgedBy = e; return 'dodged'; }
     if (p.state === 'attack' && p.move && p.move.ward && p.t >= p.move.wu && p.t <= p.move.wu + p.move.act && p.invuln <= 0) { if (e.atk && (e.atk.name === 'slam' || e.atk.name === 'crush')) floater(p.x, p.y - 60, 'too heavy', '#c8a0a0'); else { wardHit(e); return 'dodged'; } }
     if (p.invuln > 0) return 'none';
@@ -656,19 +704,19 @@
     const kh = FK.ask(p, 'hurt', e, dmg, poiseDmg, p, KW); if (typeof kh === 'string') return kh; if (kh) { dmg = kh.dmg; poiseDmg = kh.poise; }
     const FR = COMBAT.FRUITS[p.fruit]; if (FR && FR.slip && Math.random() < FR.slip) { floater(p.x, p.y - 54, 'passes through', FR.color); spark(p.x, p.y - 22, FR.color, 14); p.invuln = 0.2; return 'none'; }
     const slip = bmax('slip'); if (slip && Math.random() < slip) { floater(p.x, p.y - 54, 'missed', FR ? FR.color : '#fff'); p.invuln = 0.15; return 'none'; }
-    if (FR && FR.take) dmg *= FR.take; dmg *= bm('take'); if (isDrg() || isFull()) { const Q = (isFull() ? FUL : DRG).scales; if (poiseDmg <= p.poise * ST.staggerTh) dmg *= Q.take; poiseDmg *= Q.hold; } p.calmT = 0; // Dragon Scales
+    if (FR && FR.take) dmg *= FR.take; dmg *= bm('take') * (famWeapon().take || 1); if (isDrg() || isFull()) { const Q = (isFull() ? FUL : DRG).scales; if (poiseDmg <= p.poise * ST.staggerTh) dmg *= Q.take; poiseDmg *= Q.hold; } p.calmT = 0; // Dragon Scales
     if (p.haki > 0) dmg *= 1 - HT.tough;
     const facing = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.face) < (CFG.blockArc / 2) * Math.PI / 180;
     const open = !!e.atk && e.atk.name === 'crush'; // nothing stops this one: get out of the way
     if (p.parryT > 0 && facing && p.state !== 'attack' && !open && !(e.atk && e.atk.tag === 'shot')) {
-      e.ripMove = null; p.parried = true; p.parryDone = true; p.counterT = COMBAT.EXTRA.counterTime + HT.counter + 0.4; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2; addRes(SEI.resolve.parry);
+      e.ripMove = null; p.parried = true; p.parryDone = true; sharpen('KEEN EDGE'); p.counterT = COMBAT.EXTRA.counterTime + HT.counter + 0.4; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = 0.5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); SFX.parry(); hitStop = 0.12; shake = 2; addRes(SEI.resolve.parry);
       spark((p.x + e.x) / 2, p.y - 24, '#ffffff', 18, 120); floater(e.x, e.y - 64, 'PARRIED', '#ffffff', true); return 'parry';
     }
     if (p.blocking && facing && p.st > 0 && p.gear === 'gear5' && e.atk && e.atk.name === 'swing' && rubberAt(p.x, p.y)) { // on rubber ground a normal blow comes back to whoever sent it. Heavy ones do not
       p.st = Math.max(0, p.st - dmg * N5.env.back); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; e.ripMove = null; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = .5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); BG.boing(p.x, p.y, 1); BG.toon(e, 'spring', 1); floater(e.x, e.y - 64, 'BOING!', '#e0c8ff', true); hitStop = .08; ripple(p.x, p.y); nPoint(2); return 'parry'; }
     if (p.blocking && facing && p.st > 0 && !open) {
       const taken = Math.round(dmg * (1 - CFG.blockReduce) * (100 / (100 + p.def)));
-      const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
+      const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) * (famStyle().guard || 1) * (famKind().guard || 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
       floater(p.x, p.y - 54, taken, '#c8c8c8'); complete('block'); if (isSei() && !(performance.now() < p.rsH)) { p.rsH = performance.now() + 900; addRes(SEI.resolve.block); if (seiOn()) (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() || isDrg() ? 'plate' : 'guard'); }
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(a) * 60; p.vy += Math.sin(a) * 60;
       if (p.st > 0 && p.st < p.maxSt * RU.guardLow && now4()) { floater(p.x, p.y - 68, 'guard failing', '#d88a3a'); tone(150, .14, 'sawtooth', .05, -40); }
@@ -687,7 +735,7 @@
     if (isSei()) seiHurt(taken, armored, e); if (isFull()) { AZURE.play('plate'); szPuff(p.x + (e.x > p.x ? 9 : -9), p.y - 22 - p.z, SZB.dscale, Math.atan2(e.y - p.y, e.x - p.x)); } else if (isDrg()) { DRAGON.play('plate'); szPuff(p.x + (e.x > p.x ? 5 : -5) * p.scale, p.y - 26 * p.scale, SZB.dscale, Math.atan2(e.y - p.y, e.x - p.x)); }
     if (!armored) {
       if (p.state === 'useItem' && !p.use.applied) floater(p.x, p.y - 66, 'interrupted', '#d8a060');
-      p.nHard = poiseDmg >= 50; p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; if (p.gear === 'gear5') { tone(90, .3, 'triangle', .1, 300); } p.stunFor = (p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime) * gm('stun'); if (isSei()) seiFall(p.state); p.move = null; p.blocking = false;
+      p.flow = 0; p.fist = 0; p.nHard = poiseDmg >= 50; p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; if (p.gear === 'gear5') { tone(90, .3, 'triangle', .1, 300); } p.stunFor = (p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime) * gm('stun'); if (isSei()) seiFall(p.state); p.move = null; p.blocking = false;
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx = Math.cos(a) * 110 * gm('push'); p.vy = Math.sin(a) * 110 * gm('push');
     }
     return 'hit';
@@ -713,12 +761,14 @@
   function updatePlayer(dt) {
     if (player.ride != null && rideTick(dt)) return;
     const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
+    p.tcd = Math.max(0, (p.tcd || 0) - dt); { const w = IN.move(); p.still = w.x || w.y || p.state === 'dodge' ? 0 : (p.still || 0) + dt; } p.keen = Math.max(0, (p.keen || 0) - dt); if ((p.flowT = Math.max(0, (p.flowT || 0) - dt)) <= 0) p.flow = 0; p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
+    if (p.haki > 0 && famWeapon().hakiDrain) p.haki = Math.max(0, p.haki - dt * (famWeapon().hakiDrain - 1));
     catTick(dt); quakeTick(dt); seiTick(dt); flightTick(dt); kitKey(); FK.ask(p, 'tick', p, dt, KW); if (FK.ask(p, 'air', p, dt, KW)) { /* the fruit looks after its own height */ } else if (isFull()) { /* height is in flightTick */ } else if (isSei() && !p.zPad) { BOUND.air(p, dt, true, seiBody().leap, { bounce: seiLand }); p.ghost = p.z > 10; } else if (isQuake() && !p.zPad) { BOUND.air(p, dt, true, GURA.resonance.leap, { bounce: quakeLand }); p.ghost = p.z > 10; } else if (isCat() && !p.zPad && !p.gear) { BOUND.air(p, dt, true, leapOf(), { bounce: catLand }); p.ghost = p.z > 10 || (p.state === 'attack' && p.ghost); } else if (p.gear === 'gear5' || p.zPad) BOUND.air(p, dt, true, { ...N5.air, bounces: nBounces() }, { bounce: nikaLand }); else BOUND.air(p, dt, p.gear === 'bounceman', GEARBY.bounceman.air, BG); nikaTick(dt); if (p.gear === 'bounceman') { const mv = p.state === 'move' && Math.hypot(p.vx, p.vy) > 8, per = mv ? (p.sprinting ? .5 : .46) : BOUND.BEAT, h0 = p.hopT || 0; p.hopT = h0 + dt; if (p.state === 'move' && !(p.z > 0) && Math.floor(p.hopT / per) !== Math.floor(h0 / per)) { tone(mv ? 74 : 60, .1, 'sine', mv ? .09 : .028, 34); if (mv) { noise(.07, .06, 170); STEAM.dust(p.x, p.y, 2, .5); } } }
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;
     // buffered inputs
     wheelTick();
     if (p.buffer && (p.buffer.age = (p.buffer.age || 0) + dt) > CFG.inputBuffer + 1e-6) p.buffer = null; // a button waits in the time of the game: the pause of a strong hit does not eat what was pressed just before it
-    for (const a of ['light', 'heavy', 'skill', 'skill2', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a) && !(WHEEL.open && /fruit/.test(a))) { const i = a.startsWith('fruit') ? +a[5] - 1 : -1; if (i >= 0 && holdable(i)) { p.fcharge = { i, t: 0 }; continue; } if (i >= 0) p.fheld = p.fcharge = null; p.buffer = { a, t: performance.now() }; }
+    for (const a of ['light', 'heavy', 'skill', 'skill2', 'styletech', 'dodge', 'heal', 'fruit1', 'fruit2', 'fruit3', 'flame']) if (IN.pressed(a) && !(WHEEL.open && /fruit/.test(a))) { const i = a.startsWith('fruit') ? +a[5] - 1 : -1; if (i >= 0 && holdable(i)) { p.fcharge = { i, t: 0 }; continue; } if (i >= 0) p.fheld = p.fcharge = null; p.buffer = { a, t: performance.now() }; }
     if (p.fcharge) { const c = p.fcharge, a = 'fruit' + (c.i + 1); c.t += dt; if (c.t >= HOLD || !IN.down(a)) { p.fheld = c.t >= HOLD; p.fcharge = null; p.buffer = { a, t: performance.now() }; } } // a key with a second technique: a tap (on release) or a hold
     const take = (a) => { if (p.buffer && p.buffer.a === a) { p.buffer = null; return true; } return false; };
     // statuses
@@ -731,7 +781,7 @@
     if (p.haki > 0 && Math.random() < 0.2) particles.push({ x: p.x + Math.random() * 14 - 7, y: p.y - Math.random() * 40, vx: 0, vy: -25, life: 0.4, t: 0, c: '#2a1a4a' });
     if (IN.pressed('haki') && p.state !== 'dead') useHaki();
     // block / parry input
-    if (IN.pressed('block') && ['move', 'attack'].includes(p.state)) { p.parryT = p.state === 'move' ? CFG.parryWindow + (SP.mods.parry || 0) + HT.parry : 0; p.parried = false; p.blockHeldStart = performance.now(); }
+    if (IN.pressed('block') && ['move', 'attack'].includes(p.state)) { p.parryT = p.state === 'move' ? CFG.parryWindow + (SP.mods.parry || 0) + (famStyle().parry || 0) + HT.parry : 0; p.parried = false; p.blockHeldStart = performance.now(); }
     // lock-on
     if (IN.pressed('lock')) toggleLock();
     if (p.lock && (!p.lock.alive || Math.hypot(p.lock.x - p.x, p.lock.y - p.y) > CFG.lockBreak)) p.lock = null;
@@ -756,6 +806,7 @@
         if (take('heavy')) { if (startMove('heavy')) SFX.heavy(); break; }
         if (take('skill')) { if (startMove('skill')) SFX.heavy(); break; }
         if (take('skill2')) { startMove('skill2'); break; }
+        if (take('styletech')) { if (startMove('tech')) SFX.heavy(); break; }
         if (take('fruit1')) { useFruit(0); break; } if (take('fruit2')) { useFruit(1); break; } if (take('fruit3')) { useFruit(2); break; }
         if (p.buffer && p.buffer.a === 'gear') { const id = p.buffer.id; p.buffer = null; gearKey(id); break; }
         if (take('flame')) { switchFlame(); break; }
@@ -1314,6 +1365,7 @@
     send: (f, e, d) => tell({ k: 'fk', f, e, d }), request: (f, e, d) => askKeeper({ k: 'fk', f, e, d }), answer: (id, f, e, d) => whisper(id, { k: 'fk', f, e, d }),
     later, EFX, ZONES, projectiles, particles, floater, toast, tone, noise, spark, calm: () => !shakeOn, camera: () => [camX, camY], shake: (v) => { shake = Math.max(shake, v); }, freeze: (v) => { hitStop = Math.max(hitStop, v); },
   });
+  FK.status(NIKA.STATUS); // what Gear 5 leaves on an enemy (Dawn Whip's coil)
   // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
   function castFx(F, m, c, mine) {
     const near = Math.hypot(c.x - player.x, c.y - player.y) < 340; if (near) { if (!m.parts) shake = Math.max(shake, m.dmg > 200 ? 6 : 2.5); if (!FK.ask({ fruit: F.id }, 'sound', m.slot, KW) && SOUND[F.id]) SOUND[F.id](m.slot); } // moves with parts of their own shake the camera when they land
@@ -1427,7 +1479,7 @@
     spend(CFG.dodgeCost * ST.dodgeCostMul); const m = IN.move();
     p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); if (ST.band.id === 'heavy' || ST.band.id === 'over') complete('heavyload');
     const a = m.mag ? Math.atan2(m.y, m.x) : p.face; p.dodgeX = Math.cos(a); p.dodgeY = Math.sin(a); if (!p.lock) p.face = a;
-    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; p.blocking = false; p.move = null; SFX.roll(); rolled = true; if (isSei()) { (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() ? 'slip' : isDrg() ? 'dash' : 'step'); if (isFull() && p.z > 1) p.fe = Math.max(0, p.fe - FUL.fly.dodge); STEAM.dust(p.x, p.y, 4, .5); } if (p.gear || isCat() || isSei()) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); } if (p.gear === 'gear5') { p.nDir = p.dodgeX; tone(180, .22, 'triangle', .09, 240); if (p.st > 0) { spend(N5.env.cost); const d = p.leap ? 104 : p.dodgeDist * .85; wakeGround(p.x + p.dodgeX * d, p.y + p.dodgeY * d, N5.env.r); } } if (p.gear === 'snakeman') { STEAM.whiff(p.x, p.y, 16, 5, .7); noise(.13, .12, 2300); tone(300, .1, 'triangle', .06, 340); } if (p.gear === 'gear2') { noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
+    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; if (famKind().rollShot) p.reload = 0; p.blocking = false; p.move = null; SFX.roll(); rolled = true; if (isSei()) { (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() ? 'slip' : isDrg() ? 'dash' : 'step'); if (isFull() && p.z > 1) p.fe = Math.max(0, p.fe - FUL.fly.dodge); STEAM.dust(p.x, p.y, 4, .5); } if (p.gear || isCat() || isSei()) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); } if (p.gear === 'gear5') { p.nDir = p.dodgeX; tone(180, .22, 'triangle', .09, 240); if (p.st > 0) { spend(N5.env.cost); const d = p.leap ? 104 : p.dodgeDist * .85; wakeGround(p.x + p.dodgeX * d, p.y + p.dodgeY * d, N5.env.r); } } if (p.gear === 'snakeman') { STEAM.whiff(p.x, p.y, 16, 5, .7); noise(.13, .12, 2300); tone(300, .1, 'triangle', .06, 340); } if (p.gear === 'gear2') { noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
     for (let i = 0; i < 6; i++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 15, life: 0.35, t: 0, c: 'rgba(220,200,160,.8)' });
   }
   function toggleLock() {
@@ -2678,10 +2730,10 @@
     const p = player, w = p.wb.w, ids = SWORDS.of(w.id);
     write('wmOn', !!ids, (on) => { wmEl.style.display = on ? '' : 'none'; });
     if (!ids) return;
-    const keys = ['skill', 'skill2'].map(boundKey), taken = fTaken();
-    write('wmRows', w.id + '|' + keys.join('|'), () => {
-      const box = wmEl.querySelector('.wab'); box.innerHTML = ids.map((id, i) => `<div><i></i><kbd>${esc(keys[i])}</kbd><span>${esc(SWORDS.MOVES[id].name)}</span><small></small></div>`).join('');
-      WROWS = [...box.children].map((e) => ({ e, bar: e.firstChild, says: e.lastChild })); for (const k of ['c', 'w', 't']) for (let i = 0; i < 2; i++) was['wm' + k + i] = null;
+    const keys = ['skill', 'skill2', 'styletech'].map(boundKey), taken = fTaken(), T = techSkill();
+    write('wmRows', w.id + '|' + T.name + '|' + keys.join('|'), () => {
+      const box = wmEl.querySelector('.wab'); box.innerHTML = [...ids.map((id) => SWORDS.MOVES[id].name), T.name].map((name, i) => `<div><i></i><kbd>${esc(keys[i])}</kbd><span>${esc(name)}</span><small></small></div>`).join('');
+      WROWS = [...box.children].map((e) => ({ e, bar: e.firstChild, says: e.lastChild })); for (const k of ['c', 'w', 't']) for (let i = 0; i < 3; i++) was['wm' + k + i] = null;
     });
     ids.forEach((id, i) => {
       const M = SWORDS.MOVES[id], cd = (p.wcd && p.wcd[id]) || 0, cost = Math.round(M.stam * p.wb.stamMul), off = i === 0 && taken, R = WROWS[i];
@@ -2689,6 +2741,11 @@
       wide('wmw' + i, R.bar, !off && cd > 0 ? Math.min(100, (cd / M.cd) * 100) : 0);
       write('wmt' + i, off || (cd > 0 ? Math.ceil(cd) + 's' : cost + ' ST'), (v) => { R.says.textContent = v; });
     });
+    // the third row: the technique of your style
+    const R = WROWS[2], why = techWhy(), cd = p.tcd || 0, cost = Math.round(T.stam * p.wb.stamMul * (famWeapon().stam || 1));
+    write('wmc2', `ab ${why ? 'off' : cd > 0 ? 'cd' : ''} ${p.st < cost * 0.5 || p.exhausted ? 'low' : ''}`, (v) => { R.e.className = v; });
+    wide('wmw2', R.bar, !why && cd > 0 ? Math.min(100, (cd / FAMILIES.tech.cd) * 100) : 0);
+    write('wmt2', why || (cd > 0 ? Math.ceil(cd) + 's' : cost + ' ST'), (v) => { R.says.textContent = v; });
   }
   // what a fruit of its own file adds under the three abilities
   function kitPanel(fs, p, F) { const html = FK.ask(p, 'hud', p, F, KW) || ''; let el = fs.querySelector('.fkit'); if (!el) { if (!html) return; el = document.createElement('div'); el.className = 'fkit'; el.style.gridColumn = '1/-1'; fs.append(el); was.fkit = ''; } write('fkit', html, (v) => { el.innerHTML = v; }); }
