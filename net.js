@@ -50,7 +50,10 @@ window.NET = (() => {
   }
 
   // want = the code this host had before the page was loaded again: that room or none, so that friends who are knocking find it
+  const DEVONLY = () => { if (window.MDSGATE && window.MDSGATE.isolated) throw new Error('Developer Testing Mode is offline only. Leave it to play with friends.'); };
+
   async function host(max, want) {
+    DEVONLY();
     if (role || busy) throw new Error('Already online.'); busy = true; const s = ++session, gone = () => { if (s !== session) throw new Error('Cancelled.'); };
     try {
       let c = '', first = null;
@@ -72,6 +75,7 @@ window.NET = (() => {
 
   const TAB = (() => { try { const v = sessionStorage.getItem('mds.tab') || Math.random().toString(36).slice(2, 12); sessionStorage.setItem('mds.tab', v); return v; } catch (e) { return Math.random().toString(36).slice(2, 12); } })();
   async function join(raws) {
+    DEVONLY();
     const c = cleanCode(raws); if (c.length !== CODE_LEN) throw new Error(`A room code has ${CODE_LEN} letters or numbers.`);
     if (role || busy) throw new Error('Already online.'); busy = true; const s = ++session, meta = { v: VERSION, tab: TAB, ring: Math.random().toString(36).slice(2, 12) }; let p = null, r = null, ring = null, done = false; const tried = []; let soon = 0; const why = { direct: null, relay: null };
     try {

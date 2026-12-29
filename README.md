@@ -32,6 +32,15 @@ The old version with islands is in branch `v1-isole`.
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied. `mds.save.v1` holds the pirate played last; before another pirate writes over it, it is put aside as `mds.save.v1:<owner>` and taken up again when its owner comes back. There is no button to switch pirates yet. "Start over" removes only the progress of the pirate in play.
 
+## Developer Testing Mode
+`game.html?dev=1` asks for the developer key file (kept by the owner, never in this repository). `` ` `` opens the menu (also a line in the pause menu): Weapons, Fruits, Clothing, Haki, Pirate, Enemies, World, Save. `?dev=0` or Save → Leave goes back.
+- `dev-gate.js` (first script of both pages): checks the key (ECDSA), and in a developer session redirects every `mds.` storage entry to `mdsdev:`, so normal saves are never written. `net.js` refuses to host or join there
+- `devmode.js`: the menu, one more page of the game's own menu. It works through `GAME.TEST` (end of `game.js`), which exists only in a developer session
+- The page is public: the lock keeps players out of the menu, it cannot stop somebody who rewrites the scripts in their own browser (they can already edit their own save). There is no server to decide rights
+- New weapons, fruits, clothes, enemies and places appear by themselves. A new `localStorage` key must start with `mds.` to stay inside the test save
+- A lost or leaked key: make a new pair and put the public half in `dev-gate.js`
+- Test: `node tools/test_devmode.js` (and `online`)
+
 ## Places
 - `places.js`: the rules. `PLACES.add({ id, name, make })` registers an island or a room, `PLACES.door({ … })` a way between two of them (fields and locks are described in the file). `TILES`: what each ground is (walkable, sea, wall, stairs); a second map gives every tile a level, 0-3. Levels only meet on stairs. Bridges cross water and gaps, never ground you can also walk on
 - `game.js`, section PLACES: `travel(to, door)` fades out, `setPlace` changes the island, fades in. Dawn Island is the place `dawn`: it is built by the same code as before and only registered. Saves have two new fields, `at` (place and door) and `places` (seen, flags); a save without them starts on Dawn Island
@@ -65,7 +74,7 @@ How the game keeps 60 pictures a second. Nothing here changes what you see: ever
 - `kizaru-fx.js` (`LIGHTFX`): the great effects of his attacks: `charge` (light gathers), `travel` (his road of light), `under` (the ground that glows), `land` (every blow that lands, by its `look`; `LAST` = how long it is seen), `runner` (the Ring of Light). Only pictures. It is light, not matter: thin lines with a white heart and a soft golden veil, no dark edges and no solid shapes
 - `arena.js`: the Ruined Grove, place `sab-ruins`, and `ARENA.DATA` (centre, radius, gate, start points). `dev: true` keeps it out of the adventure: no door leads there and saves made inside point to the Tourist District
 - `encounter.js`: the rules of a boss fight for any place with an `arena`: gate, limit of the ring, phase, reset, what guests are told
-- `devtools.js`: tools, only with `game.html?dev=1` (`?dev=0` switches them off). The page is public, so they are hidden, not locked
+- `devtools.js`: the Admiral's tools (phases, single techniques, hitboxes, AI info). They start only from the Developer Testing Mode below
 - Cover: `COMBAT.OBJECTS.barricade` and `pillar`. `GAME.smash(x, y, radius, strength)` breaks what is in reach
 
 ## Shops
