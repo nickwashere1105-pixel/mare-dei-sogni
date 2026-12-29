@@ -210,6 +210,7 @@
       maxLoad, load, ratio, band, main, off, mb, ob,
       heavyMul: 1 + P('heavyDmg'), skillMul: 1 + P('skillDmg'), critMul: PROG.CONFIG.critBase + P('critDmg') + HT.riposte, lightStamMul: 1 - P('lightStam'),
       poisonRes: P('poisonRes'), staggerTh: PROG.CONFIG.staggerBase + P('staggerRes'),
+      stagMul: 1 + P('stagDealt'), recMul: 1 - P('recover'), fruitCdMul: 1 - P('fruitCd'), kingMul: 1 + P('kingDmg'), hardAdd: P('hardTime'),
       speedMul: band.speed * mul('speedMul') * (BODY.speed || 1), sprintMul: mul('sprintMul'), dodgeMul: band.dodge * (BODY.dodge || 1), dodgeCostMul: band.dodgeCost * (BODY.dodgeCost || 1) * mul('dodgeCostMul') * (1 - P('dodgeStam')) * (1 - HT.dodgeStam),
       healMul: ((COMBAT.FRUITS[player0()] || {}).heal || 1) * (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul') * (1 - P('composure')), coinMul: mul('coinMul'), lockMul: mul('lockMul'), lightMul: mul('lightMul'), wear: Object.fromEntries(['glow', 'bubbles', 'rattle'].map((k) => [k, Math.max(0, ...gear.map((g) => g[k] || 0))])),
       passives: [...gear, main, off].filter((g) => g && g.passive).map((g) => `${g.name}: ${g.passive}`),
@@ -554,6 +555,7 @@
     const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
     if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
+    if (now4() && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind)) mvd.rec *= ST.recMul; // Dexterity: back in control sooner
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
@@ -607,6 +609,7 @@
     if (m.type === 'king' && t.kinged) floater(t.x, t.y - 84, 'unshaken', '#ff93a4');
     const qke = m.quake || m.fruit === 'gura', before = t.state; if (qke && m.type === 'heavy') mul *= GURA.resonance.heavy; if (m.type === 'heavy') mul *= ST.heavyMul; if (m.type === 'skill') mul *= ST.skillMul;
     const edge = famEdge(t, m, riposte); mul *= edge.m;
+    if (m.type === 'counter' && now4()) mul *= 1 + HT.counterDmg; // Observation: Opening
     let dmg = Math.round((m.atk || (m.fruit || m.kit || p.gear ? p.wb.old : p.wb.atk)) * mul * (p.hone > 0 ? 1.1 : 1) * (p.haki > 0 ? HK.dmg + HT.hardDmg : 1) * (1 + HT.dmg + (melee ? HT.coat : 0)) * (t.state === 'windup' ? 1 + HT.punish : 1));
     if (p.wb.w.lifeOnHit && p.hp > 0 && !m.fruit && m.type !== 'king') p.hp = Math.min(p.maxHp, p.hp + p.wb.w.lifeOnHit);
     if (t.def && !(p.haki > 0) && !m.pure) dmg = Math.max(1, Math.round(dmg * (100 / (100 + t.def.defense * (1 - Math.max(m.pierce || 0, edge.pierce))))));
@@ -617,6 +620,7 @@
     const cap = riposte ? 1 : blowCap(t, m); if (cap < 1) { if (t.capM !== (m.uid || m)) { t.capM = m.uid || m; t.capD = t.capR = 0; } t.capR += dmg; dmg = Math.min(dmg, Math.max(1, Math.round(softened(m, t.capR, Math.round(t.maxHp * cap))) - t.capD)); t.capD += dmg; } // all the hits of one blow count together
     let stag = m.stag * edge.stag * (SP.mods.stagger || 1) * (p.haki > 0 ? 1 + HT.hardStag : 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
     if (t.def && t.state === 'guard') [dmg, stag] = FOEAI.guarded(t, edge.breaks ? { ...m, breaks: true } : m, dmg, stag, riposte || !weaponBlow(m) || !!fromProjectile || m.type === 'king');
+    if (now4()) stag *= ST.stagMul; // Strength
     if (t.def && committed(t) && !(t.atk && t.atk.tag === 'heal') && weaponBlow(m) && (m.type === 'light' || m.type === 'dodgeAtk')) stag = 0; // a light blow does not stop what an enemy has committed to: get out of the way, or break it with a heavy one. A treatment can always be broken
     if (t.def && t.def.figure) { const q = MINDOF(t).soften(t, m, dmg, stag, fromProjectile); if (!q) return; [dmg, stag] = q; } // a body of light: see admiral.js
     t.flash = 0.12; hitStop = Math.max(hitStop, CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1)); shake = Math.max(shake, m.type === 'heavy' || riposte ? 3 : 1.5); // the greatest blow of this moment counts: a giant foot shakes the ground also when somebody is under it
@@ -678,7 +682,7 @@
     const p = player, r = p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 }, a = p.face, tip = 12 * p.scale;
     const sx = p.x + Math.cos(a) * tip, sy = p.y - 22 * p.scale + Math.sin(a) * 6, look = m.wave ? 'crescent' : p.wb.w.kind;
     projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: m.wave ? 170 : r.dist, m, pierce: m.kind === 'shot', hit: new Set(), kind: look, size: m.wave ? 10 : 0 });
-    if (!m.wave) p.reload = r.reload * (famStyle().reload || 1); if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
+    if (!m.wave) p.reload = r.reload * (famStyle().reload || 1) * (now4() ? ST.recMul : 1); if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
     tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: m.wave ? 170 : r.dist, w: look });
   }
 
@@ -1089,8 +1093,8 @@
   const mastOf = (id) => (COMBAT.FRUITS[id] || {}).mast || COMBAT.MASTERY, masteryXp = (id) => player.mastery[id] || 0, masteryLv = (id) => (player.tf.max && id === player.fruit ? mastOf(id).xp.length : (id === 'gura' || id === 'seiryu') && (player.tf[id] || (id === 'seiryu' && (player.tf.dragon || player.tf.azure))) ? mastOf(id).xp.length : id === 'neko' && (player.tf.neko || player.tf.hybrid) ? mastOf(id).xp.length : mastOf(id).xp.filter((x) => masteryXp(id) >= x).length);
   function train(id, n) { if (id === player.fruit && ['hybrid', 'dragon'].includes(player.form) && hybOf()) return trainHyb(n); const was = masteryLv(id), h0 = id === player.fruit && hybOf() ? hybLv() : 1; player.mastery[id] = masteryXp(id) + n; const lv = masteryLv(id); if (lv > was) { toast(mastOf(id).says ? `${mastOf(id).title || 'Leopard'} mastery ${lv}: ${mastOf(id).says[lv - 1]}` : `${COMBAT.FRUITS[id].name}: mastery level ${lv}. More damage, shorter cooldowns.`); SFX.felled(); if (id === 'seiryu') applyStats(); if (!h0 && hybLv()) { banner('HYBRID FORM', 'gold', 2600); later(1.5, () => toast(`The ${id === 'neko' ? 'leopard' : 'dragon'} wants to come out: ${keyOf('gear')} to transform`)); } } save(); }
   const formOf = (F, a) => (F.full && F.full.moves.some((m) => m.cast === a.cast) ? F.full : F.hybrid);
-  function abilityDamage(F, a) { const q = COMBAT.FRUIT_SCALE, R = COMBAT.RACE_FLAME[PC.race]; return Math.round(a.dmg * (q.base + A0.wil * q.wil + PROG.levelOf(prog) * q.lv) * (1 + mastOf(F.id).dmg * masteryLv(F.id)) * (a.hlv ? 1 + formOf(F, a).mast.dmg * lvOf(formOf(F, a)) : 1) * (a.parts === 'szcrush' && masteryLv('seiryu') >= 10 ? 1.08 : 1) * (R && R.fire && F.id === 'mera' ? R.fire : 1)); }
-  const cooldownOf = (F, a) => +(a.cd * (1 - mastOf(F.id).cd * masteryLv(F.id)) * (a.hlv ? 1 - formOf(F, a).mast.cd * lvOf(formOf(F, a)) : 1)).toFixed(1);
+  function abilityDamage(F, a) { const R = COMBAT.RACE_FLAME[PC.race]; return Math.round(a.dmg * fruitPower(A0.wil, PROG.levelOf(prog)) * (1 + mastOf(F.id).dmg * masteryLv(F.id)) * (a.hlv ? 1 + formOf(F, a).mast.dmg * lvOf(formOf(F, a)) : 1) * (a.parts === 'szcrush' && masteryLv('seiryu') >= 10 ? 1.08 : 1) * (R && R.fire && F.id === 'mera' ? R.fire : 1)); }
+  const cooldownOf = (F, a) => +(a.cd * (1 - mastOf(F.id).cd * masteryLv(F.id)) * (a.hlv ? 1 - formOf(F, a).mast.cd * lvOf(formOf(F, a)) : 1) * (now4() ? ST.fruitCdMul : 1)).toFixed(1);
   // ----- Gear 5: rubber ground (areas in ZONES), rubber rocks (o.rub = until when), jump, rebounds, giant, mastery. Settings: GEARS.gear5 -----
   const SHOCK = { t: 0, big: 0 }, nEnv = { wall: 0, pad: 0 }, nBounces = () => N5.air.bounces + (nRank() >= 2 ? 1 : 0);
   function nPoint(n) { const p = player; if (p.gear !== 'gear5' || !p.forms.gear5 || TRIAL.q) return; const was = N5.ranks.filter((v) => p.nx >= v).length; p.nx += n; const now = N5.ranks.filter((v) => p.nx >= v).length; if (now > was) { toast(`Gear 5 mastery: rank ${now}. ${['', 'One more rebound. New: Dawn Whip and Dawn Stamp.', 'Rubber lasts longer. New: Dawn Cymbal and Mole Pistol.', 'Everything costs less. New: Lightning.', 'New: Gigant. You are free.'][now - 1]}`); SFX.felled(); } save(); }
@@ -1413,14 +1417,14 @@
     const p = player, no = (txt) => floater(p.x, p.y - 54, txt, '#aaa');
     if (!HT.arm && !HT.king) return no('Learn Hardening or Supreme King in the Haki tree');
     if (HT.arm && !(p.haki > 0) && !(p.hakiCd > 0)) {
-      p.haki = HK.dur + HT.long; p.hakiCd = HK.cd - HT.rest; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki'); return;
+      p.haki = HK.dur + HT.long + (now4() ? ST.hardAdd : 0); p.hakiCd = HK.cd - HT.rest; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki'); return;
     }
     if (!HT.king) return no(p.haki > 0 ? 'Supreme King: not learned' : `Haki: ${Math.ceil(p.hakiCd)}s`);
     if (p.kingCd > 0) return no(`Supreme King: ${Math.ceil(p.kingCd)}s`);
     p.kingCd = HK.cd - HT.kingRest; if (!HT.keep) p.haki = 0;
     const radius = HK.kingRadius + HT.radius;
     kingFx(p.x, p.y, radius); tell({ k: 'king', x: Math.round(p.x), y: Math.round(p.y), r: radius }); floater(p.x, p.y - 72, 'HAOSHOKU HAKI', '#ff4a6a', true); p.hitSet = new Set();
-    for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < radius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * (HT.over ? 1.5 : 0.6)) : Math.round(HK.kingDmg * (1 + HT.power)), stag: 999, type: 'king', knock: 50, pure: !!HT.over && !!e.def.weak }, Math.atan2(e.y - p.y, e.x - p.x));
+    for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < radius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * (HT.over ? 1.5 : 0.6)) : Math.round(HK.kingDmg * (1 + HT.power) * (now4() ? ST.kingMul * (1 + HK.kingLv * (PROG.levelOf(prog) - 1)) : 1)), stag: 999, type: 'king', knock: 50, pure: !!HT.over && !!e.def.weak }, Math.atan2(e.y - p.y, e.x - p.x));
   }
   // learning (the Haki screen, haki-ui.js). Taking points back is free
   function hakiLearn(id) { const why = HAKITREE.learn(haki, PROG.levelOf(prog), id); if (!why) hakiChanged(); return { ok: !why, why }; }
@@ -2596,7 +2600,7 @@
     shadow(p); for (const q of crowd) shadow(q); for (const e of enemies) if (e.alive && !e.def.figure && near(e)) shadow(e);
     // Observation Haki: you see where the next blow will fall
     if (ADMIRAL.here) ADMIRAL_VIEW.ground(ctx, now);
-    if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
+    if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight + HT.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     if (TRIAL.stars) for (const [x, y] of TRIAL.stars) { ell(x, y, 6, 'rgba(0,0,0,.25)'); NIKA.star(ctx, x, y - 30 + Math.sin(now / 200 + x) * 3, 8, '#ffd84a'); }
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
     for (let i = BURN.length - 1; i >= 0; i--) { const b = BURN[i]; b.t += PX.pace / 60; const k = b.t / 2.6; if (k >= 1) { BURN.splice(i, 1); continue; } const x = Math.round(b.x), y = Math.round(b.y), w = 15 * (1 - k * .3); ctx.fillStyle = `rgba(30,12,8,${.5 * (1 - k)})`; for (let v = -2 * Math.floor(w * .225); v <= w * .45; v += 2) { const r = 2 * Math.round(w * Math.sqrt(Math.max(0, 1 - (v / (w * .45)) ** 2)) / 2); if (r) ctx.fillRect(2 * Math.round(x / 2) - r, 2 * Math.round(y / 2) + v, r * 2, 2); } /* in the world's big pixels */ if (k < .75) for (let j = 0; j < 4; j++) { const q = (now / 420 + j / 4 + b.s) % 1, h = (1 - k) * 12 * (1 - q), X = x + Math.sin(j * 2.1 + b.s) * w * .6; if (h > 1) { px(j % 2 ? '#ff7a1c' : '#c22f12', X, y - q * 9, h * .55, h); px(q < .4 ? '#fff0a0' : '#ffc23c', X, y - q * 9 + 1, h * .28, h * .5); } } } // where the great fire has passed
@@ -2969,6 +2973,20 @@
     applyStats(); player.st = Math.min(player.maxSt, player.st + 999); rescale(); complete('levelup'); saveNow();
     return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
   }
+  // ---- respec: hand out the bought points again. The level, the Berry and the points of creation stay as they are. Free while the game is being tested ----
+  const respecWhy = () => (ADMIRAL.running || TRIAL.q || window.GAME.danger() ? 'Not in the middle of a fight.' : player.state === 'dead' ? 'Not now.' : '');
+  function respec(alloc) {
+    const why = respecWhy(); if (why) return { ok: false, why };
+    const next = {}; let n = 0;
+    for (const a of PROG.ATTRS) { const k = Math.floor(+(alloc && alloc[a.id]) || 0); if (k < 0 || CREATION[a.id].total + k > PROG.CONFIG.attrMax) return { ok: false, why: `${a.name} is out of range` }; next[a.id] = k; n += k; }
+    if (n !== PROG.levelOf(prog) - 1) return { ok: false, why: 'Place every point first' };
+    const p = player, hp = p.hp / p.maxHp, st = p.st / p.maxSt;
+    Object.assign(prog.bought, next); Object.assign(A0, PROG.attrsOf(CREATION, prog)); applyStats();
+    p.hp = Math.max(1, Math.round(p.maxHp * hp)); p.st = p.maxSt * st; rescale(); saveNow(); // the same share of health as before: moving points back and forth never heals
+    return { ok: true };
+  }
+  // how much Willpower and level multiply the blows of a Devil Fruit
+  const fruitPower = (wil, level) => COMBAT.FRUIT_SCALE.base + wil * COMBAT.FRUIT_SCALE.wil + level * COMBAT.FRUIT_SCALE.lv;
   // the encounter and the developer tools borrow these. smash = what a blow of a boss does to the things around: need as in COMBAT.OBJECTS
   function smash(x, y, r, need) { let n = 0; for (const o of [...obstacles]) { const O = COMBAT.OBJECTS[o.kind]; if (!O || O.react || Math.hypot(o.x - x, o.y - y) > r + o.r) continue; if (need >= O.need) { breakObj(o, Math.atan2(o.y - y, o.x - x)); n++; } else o.qs = performance.now(); } return n; }
   function mend() { for (const o of BREAKS) if (o.gone) { const b = [player, ...mates.values(), ...enemies.filter((e) => e.alive)].some((q) => Math.hypot(q.x - o.x, q.y - o.y) < o.r + (q.r || 6) + 2); if (b) { o.gone = 1; continue; } /* somebody stands there: it comes back by itself once they step away */ o.gone = 0; obstacles.push(o); } tell({ k: 'mend' }); }
@@ -2994,7 +3012,7 @@
     reach: () => { player.reachT = performance.now(); }, spark: (x, y) => spark(x, y, '#ffe08a', 10, 50), sound: (k, a) => TREASUREUI.play(k, a), worn: (k) => ST.wear[k] || 0 });
   VOYAGE.init(LEND); CREWSHIP.init({ inv, save: saveNow, toast, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), crew: () => [...crewmates.keys()], placeOf: (id) => book.at(id), places: () => (NET.online ? [0, ...crewmates.keys()].map((id) => book.at(id)) : [PLACE.id]), flags: flagsNow, pids: () => [CREWSHIP.me.pid, ...[...crewmates.values()].map((q) => q.pid).filter(Boolean)], who: (id) => crewmates.get(id) });
   window.GAME = { notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), screen: (x, y) => ({ x: clamp(x - camX, 20, VW - 20), y: clamp(y - camY, 20, VH - 20) }), danger: () => enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - player.x, e.y - player.y) < 360), busy: () => !!(menu.open || UI().isOpen || TRAVEL.on), shake: (k) => { shake = Math.max(shake, k); }, flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
-    canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
+    canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
     fruitName, hakiName, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
   // what the Developer Testing Mode (devmode.js) needs from the game. It exists only in a developer session, which has its own save and no online play (dev-gate.js)

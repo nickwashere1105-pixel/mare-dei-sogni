@@ -17,7 +17,7 @@ window.HAKITREE = (() => {
         [R('step', 'Light Step', 5, 1, 'The safe moment of a roll lasts a little longer.', { iframes: 0.012 }),
           R('breath', 'Calm Breath', 5, 1, 'A roll costs 4% less stamina.', { dodgeStam: 0.04 }),
           R('flurry', 'Read the Flurry', 1, 4, 'Against the Admiral, part of a fast flurry misses you by itself.', { flurry: 1 }, true),
-          R('counter', 'Opening', 3, 2, 'After a dodge or a parry, your counter stays ready 0.15s longer.', { counter: 0.15 }),
+          R('counter', 'Opening', 3, 2, 'After a dodge or a parry, your counter stays ready 0.15s longer and hits 15% harder.', { counter: 0.15, counterDmg: 0.15 }),
           R('future', 'Future Sight', 1, 8, 'Once every 20 seconds, a hit that would land simply misses.', { future: 20 }, true)],
         [R('far', 'Far Sense', 3, 1, 'You read enemies from further away.', { sight: 60 }),
           R('gap', 'Find the Gap', 5, 1, '4% more damage to an enemy that is winding up a blow.', { punish: 0.04 }),
@@ -42,7 +42,7 @@ window.HAKITREE = (() => {
       ],
     },
     king: {
-      root: R('king', 'Supreme King', 1, 8, 'Your will bursts out: weak foes are all but knocked out, the strong are shaken. A boss only once per fight.', { king: 1 }, true),
+      root: R('king', 'Supreme King', 1, 8, 'Your will bursts out: weak foes are all but knocked out, the strong are shaken. Its damage grows 1% with every level. A boss only once per fight.', { king: 1 }, true),
       paths: [
         [R('wide', 'Wider Will', 5, 1, 'The burst reaches further.', { radius: 14 }),
           R('dread', 'Dread', 5, 1, 'Whoever survives the burst is slowed for 1s more.', { dread: 1 }),
@@ -87,7 +87,7 @@ window.HAKITREE = (() => {
     for (let pass = 0; pass < 8; pass++) for (const n of Object.values(NODES)) while (rankOf(out, n.id) < Math.min(n.ranks, Math.floor(+saved[n.id]) || 0) && !why(out, level, n.id)) out[n.id] = rankOf(out, n.id) + 1;
     return out;
   }
-  const EMPTY = { sense: 0, iframes: 0, dodgeStam: 0, flurry: 0, counter: 0, future: 0, sight: 0, punish: 0, parry: 0, riposte: 0, truth: 0, arm: 0, hardDmg: 0, hardStag: 0, push: 0, flow: 0, inner: 0, tough: 0, long: 0, wall: 0, rest: 0, fullbody: 0, king: 0, radius: 0, dread: 0, over: 0, kingRest: 0, keep: 0, power: 0, dmg: 0, shake: 0, vigor: 0, coat: 0 };
+  const EMPTY = { sense: 0, iframes: 0, dodgeStam: 0, flurry: 0, counter: 0, counterDmg: 0, future: 0, sight: 0, punish: 0, parry: 0, riposte: 0, truth: 0, arm: 0, hardDmg: 0, hardStag: 0, push: 0, flow: 0, inner: 0, tough: 0, long: 0, wall: 0, rest: 0, fullbody: 0, king: 0, radius: 0, dread: 0, over: 0, kingRest: 0, keep: 0, power: 0, dmg: 0, shake: 0, vigor: 0, coat: 0 };
   function stats(rec) {
     const s = { ...EMPTY };
     for (const id in rec) { const n = NODES[id]; if (n) for (const k in n.fx) s[k] += n.fx[k] * rec[id]; }
