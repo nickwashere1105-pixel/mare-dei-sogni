@@ -36,7 +36,7 @@ window.COVE = (() => {
     O.steps = function* () { yield* steps.call(this); this.more = yield* A.makeSteps(L); }; O.paint = function (g) { const Q = this.more || A.make(L); this.more = null; paint.call(this, g); this.art.sprites.push(...Q); this.art = sunny(this.art); }; return O;
   }
   // the light of home: no bubbles, no mint. Warm air, and the shade of a cloud now and then
-  function sunny(S) { return { ...S, dry: true, light(g, cx, cy, VW, VH, now) { g.fillStyle = 'rgba(255,232,180,.06)'; g.fillRect(0, 0, VW, VH); const x = ((now / 40) % 2600) - 700 - cx * .6; g.fillStyle = 'rgba(20,50,90,.06)'; g.beginPath(); g.ellipse(x, VH * .55, 260, 92, .15, 0, 7); g.fill(); } }; }
+  function sunny(S) { return { ...S, dry: true, light(g, cx, cy, VW, VH, now) { if (window.NEWLOOK && NEWLOOK.active) return NEWLOOK.light(g, cx, cy, VW, VH, now); g.fillStyle = 'rgba(255,232,180,.06)'; g.fillRect(0, 0, VW, VH); const x = ((now / 40) % 2600) - 700 - cx * .6; g.fillStyle = 'rgba(20,50,90,.06)'; g.beginPath(); g.ellipse(x, VH * .55, 260, 92, .15, 0, 7); g.fill(); } }; }
   PLACES.add({ id: ID, name: 'The West Cove', make: () => A.finish(SHIPBERTH.moor(ID, (function* () { return make(); })())) });
   PLACES.door({ id: 'cove-dawn', from: ID, to: 'dawn', at: 'dawn-cove-path', x: W * TS - 10, y: px(38), w: 20, h: 70, walk: true, label: 'Dawn Island', arrive: { x: px(62.4), y: px(38), face: PI } });
   PLACES.door({ id: 'dawn-cove-path', from: 'dawn', to: ID, at: 'cove-dawn', x: 13.2 * TS, y: 27.4 * TS, label: 'Take the path to the west cove', look: 'path', arrive: { x: 14.8 * TS, y: 27.4 * TS, face: 0 } });
