@@ -1,9 +1,11 @@
 // A second look for the world, after the reference pictures of 2026-12-29: deep warm colours, a busy ground, tiled roofs, long soft shadows.
-// TRIAL: it is on only with ?look=new in the address, until it is approved. Footprints, tiles, collisions and doors are read, never changed.
+// Approved 2026-12-29 for the whole world. Grove 13 (the Admiral's fight) and the Shopping District keep the old look until they are approved on their own.
+// ?look=old in the address shows the old look everywhere. Footprints, tiles, collisions and doors are read, never changed.
 // Everything is painted on the same big pixels (2x2) as the rest of the game. Loaded before sabaody-art.js, which asks it at the right moments.
 'use strict';
 window.NEWLOOK = (() => {
-  const on = /[?&]look=new\b/.test(location.search);
+  const on = !/[?&]look=old\b/.test(location.search);
+  const KEEP = ['sab-tourist', 'sab-grove13'];
   const { floor, round, min, max, abs, hypot, sin, PI } = Math;
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); }, hash = (x, y) => rnd(x * 17.17 + y * 91.7);
@@ -24,7 +26,15 @@ window.NEWLOOK = (() => {
     wood: '2a1a28 432730 603a32 825236 a6703e c4924e', plum: '26183a 3a234e 54325e 70466c 8e627c ae848e',
     stone: '33344c 4c4d62 6a6a72 8c8a80 ada890 cec8a4', dark: '141024 1c1832 262444 33395a 4f6478 86a0a4',
   };
-  const retint = (P) => { for (const k of Object.keys(PAL)) if (P[k]) ramp(PAL[k]).forEach((c, i) => (P[k][i] = c)); };
+  // the painter's colours are shared by everybody: they are changed in place, for the time a place is painted or looked at
+  let P = null, OLD = null, active = false;
+  const bind = (Q) => { P = Q; OLD = {}; for (const k of Object.keys(PAL)) if (P[k]) OLD[k] = P[k].map((c) => c.slice()); };
+  const kept = (id) => KEEP.includes(id) || (window.SABAODY && [...(SABAODY.SHOPS || []), ...(SABAODY.INNS || [])].some((q) => q.id === id && KEEP.includes(q.section)));
+  function set(want) { if (want === active || !P) return; active = want; for (const k of Object.keys(OLD)) { const R = want ? ramp(PAL[k]) : OLD[k]; R.forEach((c, i) => (P[k][i] = c.slice ? c.slice() : c)); } }
+  const use = (id) => set(on && !kept(id));
+  // run something (or a job in small steps) in the look of one place, then go back to the look of where the player is
+  function during(id, f) { const was = active; use(id); try { return f(); } finally { set(was); } }
+  function* steps(id, it) { let r; do { r = during(id, () => it.next()); if (!r.done) yield r.value; } while (!r.done); return r.value; }
   const WATER = ['#23557a', '#2a6284', '#33728e'].map(hex), WAVE = [[118, 178, 176], [72, 134, 156]];
   const EDGE = [42, 28, 52];
 
@@ -112,6 +122,15 @@ window.NEWLOOK = (() => {
     return { D, W, Hh };
   }
 
+  // ================= age =================
+  // houses with their own shape keep it, and get the same grain and wear as the others: patches, and courses that can be counted
+  function weather(S, seed) {
+    const D = S.d, W = S.w, H = S.h;
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const patch = hash((x >> 3) + seed, y >> 3), grain = hash(x + seed, y), course = y % 8 === 0 && hash((x >> 4) + seed, y) > .3;
+      const k = (patch > .8 ? .9 : patch < .12 ? 1.08 : 1) * (grain > .9 ? .88 : grain < .06 ? 1.1 : 1) * (course ? .84 : 1); if (k === 1) continue;
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { if (x + i >= W || y + j >= H) continue; const o = ((y + j) * W + x + i) * 4; if (D[o + 3] < 200) continue; D[o] *= k; D[o + 1] *= k; D[o + 2] *= k; } }
+  }
+
   // ================= houses =================
   // a whole front: stone foot, plaster or boards, timber, windows, a door under a cloth or an awning, and a roof of round tiles
   function* houseSteps(S, o, A) {
@@ -180,5 +199,5 @@ window.NEWLOOK = (() => {
     const x = ((now / 60) % 2400) - 600 - cx * .6; g.fillStyle = 'rgba(96,104,170,.22)'; g.beginPath(); g.ellipse(x, VH * .7, 210, 80, .2, 0, 7); g.ellipse(x + 900, VH * .1, 170, 60, .2, 0, 7); g.fill();
     g.globalCompositeOperation = 'soft-light'; const G = g.createRadialGradient(VW * .2, 0, 20, VW * .2, 0, VW * .95); G.addColorStop(0, 'rgba(255,214,130,.85)'); G.addColorStop(.5, 'rgba(255,200,120,.25)'); G.addColorStop(1, 'rgba(40,40,110,.5)'); g.fillStyle = G; g.fillRect(0, 0, VW, VH); g.restore();
   }
-  return { on, retint, clump, groundSteps, houseSteps, light, WATER, WAVE, hex };
+  return { on, get active() { return active; }, bind, use, during, steps, clump, groundSteps, houseSteps, weather, light, WATER, WAVE, hex };
 })();

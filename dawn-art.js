@@ -75,7 +75,8 @@ window.DAWNART = (() => {
 
   // ================= the island =================
   // land = { w, h, tiles }. camp = [x, y], in tiles: there the grass is worn down to the sand
-  function paint({ w, h, tiles, camp, trail = [], still: clear = [] }) {
+  const paint = (o) => (window.NEWLOOK ? NEWLOOK.during('dawn', () => paintNow(o)) : paintNow(o));
+  function paintNow({ w, h, tiles, camp, trail = [], still: clear = [] }) {
     const n = w * h, own = Uint8Array.from(tiles, (t) => (t === T.DARK ? T.GRASS : t)), under = own.slice(), bare = (x, y, r) => { for (let j = -5; j < 6; j++) for (let i = -7; i < 8; i++) { const X = round(x) + i, Y = round(y) + j, k = Y * w + X; if (Math.hypot(i / 1.35, j) < r * (.78 + .44 * rnd(k * 2.3)) && under[k] === T.GRASS) under[k] = own[k] = T.SAND; } }; bare(camp[0], camp[1], 3.4); for (const [x, y] of trail) bare(x, y, 1.2);
     const D = { w, h, tiles: own, under, high: new Uint8Array(n), trunks: [], blocks: [], roots: [], arches: [], cast: clear }, c = document.createElement('canvas'); c.width = w * TS; c.height = h * TS; A.ground(c.getContext('2d'), D);
     // the darker grass of the old map: small thickets, with flowers. They only decorate, so they never stand where something else is

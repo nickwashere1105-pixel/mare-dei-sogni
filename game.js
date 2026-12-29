@@ -285,8 +285,8 @@
   // a section with many bridges gets ready the ones you are close to: at most AHEAD big maps wait in memory, and the farthest makes room for the next. Rooms are small: they are always ready
   const AHEAD = 3, roadTo = (id) => Math.min(...PLACES.doorsOf(PLACE.id).filter((d) => d.to === id).map((d) => Math.hypot(d.x - player.x, d.y - player.y))), byRoad = (a, b) => roadTo(a) - roadTo(b), forget = (P) => { P.ground = P.art = P.ready = null; PAINTED.delete(P); };
   const nearest = (id) => { const L = nextTo(id).sort(byRoad); let n = 0; return L.filter((q) => !SABAODY.SIZE[q] || n++ < AHEAD); };
-  function paintPlace(P) { if (P.ground) return; let c = P.ready && P.ready.c; if (!c) { c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; } P.paint(c.getContext('2d')); P.ground = c; PAINTED.add(P); }
-  function* prepSteps(id) { const P = yield* PLACES.raise(id); yield; if (!P.ground && P.paint) { if (P.steps && !P.ready) yield* P.steps(); yield; paintPlace(P); } }
+  function paintPlace(P) { if (P.ground) return; let c = P.ready && P.ready.c; if (!c) { c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; } NEWLOOK.during(P.id, () => P.paint(c.getContext('2d'))); P.ground = c; PAINTED.add(P); }
+  const prepSteps = (id) => NEWLOOK.steps(id, prepNow(id)); function* prepNow(id) { const P = yield* PLACES.raise(id); yield; if (!P.ground && P.paint) { if (P.steps && !P.ready) yield* P.steps(); yield; paintPlace(P); } }
   function prepare() {
     if (ADMIRAL.running || PREP.rest-- > 0) return; PREP.rest = 0; const t = performance.now(); if (!PREP.job) { const id = nearest(PLACE.id).find((q) => !PLACES.built(q) || (PLACES.get(q).paint && !PLACES.get(q).ground)); if (!id) { PREP.rest = 60; return; } if (SABAODY.SIZE[id]) { const L = nextTo(PLACE.id).filter((q) => SABAODY.SIZE[q]).sort(byRoad).slice(AHEAD + 1); for (const old of PAINTED) if (L.includes(old.id)) forget(old); } PREP.job = prepSteps(id); PREP.id = id; }
     do if (PREP.job.next().done) { PREP.job = null; break; } while (performance.now() - t < (roadTo(PREP.id) < 400 ? 6 : 3)); /* close to its bridge there is less time left */ const d = performance.now() - t; if (d > 7) PREP.rest = Math.min(12, Math.round(d / 3)); // after a longer piece it leaves some frames alone
@@ -296,7 +296,7 @@
     const P = PLACES.get(id), p = player, was = PLACE; if (!P) return false; if (TRIAL.q) ringEnd('The trial is over.');
     was.loot = pickups.filter((q) => !q.fromEnemy); if (PREP.job && PREP.id === id) for (const _ of PREP.job); /* it was half painted: only the rest is left to do */ PREP.job = null; const keep = new Set([P, was, ...nextTo(id).filter(PLACES.built).map(PLACES.get)]); for (const old of PAINTED) if (!keep.has(old)) forget(old); // in memory stay this place, the last one and those behind the open doors: the others are painted again when you come near
     if (isFull() && P.room) { setForm('hybrid'); toast('A dragon does not fit in here: you are back in the Hybrid Form.'); } AZURE.BL.length = BURN.length = 0; p.ride = null;
-    PLACE = P; MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
+    PLACE = P; NEWLOOK.use(P.id); MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
     paintPlace(P); ground = P.ground;
     shClear(); shHome(P.breaks); swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
