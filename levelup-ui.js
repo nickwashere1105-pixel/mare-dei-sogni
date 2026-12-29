@@ -17,7 +17,7 @@ window.LVUI = (() => {
   #lv .coin{margin-left:auto;font-size:22px;color:var(--gold);display:flex;align-items:center;gap:8px}
   #lv .L{left:20px;top:98px;width:400px;height:700px;padding:16px;display:flex;flex-direction:column;align-items:center}
   #lv .C{left:436px;top:98px;width:560px;height:700px;padding:16px;display:flex;flex-direction:column}
-  #lv .Rt{left:1012px;top:98px;width:568px;height:700px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  #lv .Rt{left:1012px;top:98px;width:568px;height:700px;padding:14px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}#lv .Rt>*{flex:none}
   #lv .bot{left:20px;right:20px;top:812px;height:72px;display:flex;align-items:center;gap:12px;padding:0 16px}
   #lv .stage{width:250px;height:300px;position:relative;background:radial-gradient(ellipse at 50% 80%,rgba(210,169,78,.18),transparent 60%),linear-gradient(#0d1220,#151c2c);border:3px solid #2e2618;display:grid;place-items:end center;overflow:hidden}
   #lv .stage::after{content:"";position:absolute;left:30px;right:30px;bottom:22px;height:14px;border-radius:50%;background:rgba(0,0,0,.45)}
@@ -45,14 +45,14 @@ window.LVUI = (() => {
   #lv .parch{background:linear-gradient(180deg,var(--parch),#c9b07a);color:#2a1c10;border:3px solid #5a3e1e;box-shadow:inset 0 0 30px rgba(90,60,20,.45),0 0 0 2px #120c06;padding:14px 18px;position:relative}
   #lv .parch h2{font-family:'Bangers',sans-serif;font-weight:400;font-size:40px;margin:0;line-height:1;color:#3a210e}
   #lv .parch p{font-size:17px;line-height:1.3;margin:6px 0}
-  #lv .parch ul{margin:4px 0 0 18px;padding:0;font-size:16px;line-height:1.35}
-  #lv .cmp{width:100%;border-collapse:collapse;font-size:18px}
-  #lv .cmp td{padding:3px 6px;border-bottom:1px solid #2a2418}
+  #lv .parch ul{margin:4px 0 0 18px;padding:0;font-size:15px;line-height:1.25;columns:2;column-gap:28px}
+  #lv .cmp{width:100%;border-collapse:collapse;font-size:15px}
+  #lv .cmp td{padding:0 6px;line-height:15px;border-bottom:1px solid #2a2418}
   #lv .cmp td:nth-child(2),#lv .cmp td:nth-child(4){text-align:right}
   #lv .cmp td:nth-child(3){text-align:center;color:var(--gold2);width:30px}
   #lv .cmp td:nth-child(5){text-align:right;width:70px;font-weight:700}
   #lv .cmp th{font-weight:400;color:var(--dim);font-size:13px;text-align:right}
-  #lv .cmp.two{font-size:16px}#lv .cmp td.pin{text-align:right;color:var(--gold);width:70px}
+  #lv .cmp.two{font-size:14px}#lv .cmp td.pin{text-align:right;color:var(--gold);width:70px}
   #lv .pinline{font-size:14px;color:var(--dim)}
   #lv .cmp tr.hl td{background:rgba(127,196,106,.08)}
   #lv .sec{font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--gold2);display:flex;align-items:center;gap:8px;margin-top:2px}
