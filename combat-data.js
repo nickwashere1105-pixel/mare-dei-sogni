@@ -403,7 +403,7 @@ window.COMBAT = (() => {
   const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
-  const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
+  const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 20000 }; // maxHit = the most a guest's one blow may do. Above the greatest real one (Bajrang Gun at level 100 with Willpower and Haki, about 8,000)
   if (RULES.balance.on) { FOE.hp = RULES.balance.grow; for (const [k, v] of Object.entries(RULES.balance.hp)) ENEMIES[k].hp = v; }
 
   return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RULES, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE, BOSS_FLASKS };
