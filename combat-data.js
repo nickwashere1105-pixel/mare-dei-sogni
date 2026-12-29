@@ -23,6 +23,22 @@ window.COMBAT = (() => {
     respawnTime: 3,
   };
 
+  // Step 4 combat rules. They are off while the Admiral's encounter runs: his fight keeps the player rules it was made with (see now4() in game.js).
+  const RULES = {
+    // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
+    steady: { weak: 1.6, strong: 2.6, chief: 3.6 },
+    // one parry, one riposte: the first blow that lands on a parried enemy is critical, then it only reels for this long
+    riposteReel: 0.7,
+    // an empty stamina bar: no roll, heavy blow or weapon skill until exhaustedRecover is back, and recovery waits this long
+    exhaustedDelay: 1.1, guardLow: 0.3,
+    // hold the heavy button at the top of the wind-up: at = share of the wind-up where the blow is held · time = seconds to full · m, stag, stam = what a full charge adds
+    charge: { at: 0.85, time: 0.6, m: 0.6, stag: 0.8, stam: 0.5 },
+    // light attack out of a sprint (ordinary weapons and fighting styles)
+    run: { m: 1.3, stam: 16, stag: 26, lunge: 40 },
+    // the blow no guard and no parry stops: share = of the heavy blows of those who have it, onGuard = the same while you hide behind your guard
+    crush: { share: 0.35, onGuard: 0.75, wu: 1.75, dmg: 1.5, stag: 70, reach: 4, lunge: 30 },
+  };
+
   // a move: m = damage multiplier, wu/act/rec = wind-up / active / recovery seconds, stam, stag = poise damage, lunge = px moved forward
   const mv = (m, wu, act, rec, stam, stag, lunge = 0, extra = {}) => ({ m, wu, act, rec, stam, stag, lunge, ...extra });
   const WEAPONS = {
