@@ -1663,7 +1663,7 @@
         kessui1charge: {
           dim: (e) => .45 * ramp(e.t, 0, MOVE.kessui1.wu),
           over(g, e, now) {
-            const q = e.q, u = ramp(e.t, 0, MOVE.kessui1.wu), x = q.x, y = q.y - HIP, c = cos(e.a), s = sin(e.a);
+            const q = e.q, u = ramp(e.t, 0, MOVE.kessui1.wu), x = q.x, y = q.y - HIP, c = cos(q.face), s = sin(q.face); // a charge has no direction of its own: it looks where the pirate looks
             if (E.field(e.cam, x - 80, y - 70, x + 80, y + 50, now / 1000)) { for (let i = 0; i < 22; i++) { const k = (rnd(i + 20) + e.t * 1.8) % 1, a = rnd(i + 21) * TAU, r = 52 * (1 - k); E.blob(x - c * 12 + cos(a) * r, y - s * 12 + sin(a) * r * .7, 2 + 7 * k * u, 2 + 6 * k * u, .4 + .42 * k, 1.2); } E.blob(x - c * 14, y - s * 14, 13 * u + 2, 12 * u + 2, .5 + .6 * u, 1.6); E.paint(g, FIRE); }
             if (u > .72) SWORDS.pix.star(g, x + c * 16, y + s * 16, 5 + 12 * ramp(u, .72, 1), '#ffffff', .3, INK);
           },
