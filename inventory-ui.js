@@ -98,7 +98,7 @@ window.INVUI = (() => {
     list.sort((a, b) => { const A = key(a), B = key(b); for (let i = 0; i < A.length; i++) { if (A[i] < B[i]) return -1; if (A[i] > B[i]) return 1; } return 0; });
     return list;
   }
-  function icon(d, px = 32) { const c = G().itemIcon(d, px); const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); k.className = 'pxi'; return k; }
+  function icon(d, px = 32) { const p = ITEMS.picture(d); if (p) return p; const c = G().itemIcon(d, px); const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); k.className = 'pxi'; return k; }
   const prompt = (id, txt, act) => { const g = G(), pad = g.IN.device === 'pad'; const k = pad ? id[1] : id[0]; if (!k) return ''; return `<span class="pr" data-act="${act || ''}"><span class="${pad ? 'pad pad-' + k.replace(/[^A-Za-z]/g, '') : 'key'}">${k}</span>${txt}</span>`; };
 
   // ---------- comparison (uses the game's real stat calculation) ----------

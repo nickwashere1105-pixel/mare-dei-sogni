@@ -226,7 +226,11 @@ window.ITEMS = (() => {
   function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
   // the same colour, light enough to be read on the dark plates of the menus
   const ink = (c) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], l = v[0] * .3 + v[1] * .59 + v[2] * .11, k = Math.max(0, (150 - l) / (255 - l || 1)); return '#' + v.map((q) => Math.round(q + (255 - q) * k).toString(16).padStart(2, '0')).join(''); };
+  // smooth pictures for the menus (art/items/<id>.png, made by tools/item_pictures.js). The world and the game screen keep the pixel icons.
+  const PICTURES = { "alvidamace": '95c75118', "enma": 'c0c3934b', "habakiri": '96ffadb9', "hassaikai": 'a2a2e2d2', "jitte": '58aa6ed0', "kitetsu": '3b9f2100', "kumadoristaff": '06329e9c', "mogura": '2b3007cb', "mr4bat": '1567a68c', "nonosama": '56723093', "ragnir": '6e95e911', "sabopipe": '6f0f4db7', "shusui": '7c010de3', "takeru": '25f141a2', "wado": 'f999d686', "yoru": 'f000c7b3' };
+  const ART = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src || '').split('?')[0].replace(/[^/]*$/, 'art/items/');
+  const picture = (d) => { if (!d || !PICTURES[d.id]) return null; const im = new Image(); im.src = ART + d.id + '.png?v=' + PICTURES[d.id]; im.className = 'pic'; im.alt = ''; im.draggable = false; return im; };
   // pirates made before the weapons were taken out still list theirs by name: it must not come back as a loose thing
   const GONE = new Set(['Basic Katana', 'Iron Katana', 'Rusty Cutlass', 'Chipped Greatsword', 'Twin Daggers', 'Wooden Staff', 'Iron Spear', 'Flintlock Pistol', 'Basic Rifle', 'Leather Slingshot', 'Slingshot', 'Knuckle Wraps']);
-  return { GONE, ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
+  return { GONE, picture, ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
 })();
