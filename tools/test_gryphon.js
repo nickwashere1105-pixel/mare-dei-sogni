@@ -20,7 +20,7 @@ const { start } = require(R+'/tools/test_ope.js');
  check('the weak one is out (up to level 10 a special move leaves a healthy one its last tenth); far one untouched',(!f[2].alive||f[2].hp<=14)&&f[3].hp===9000&&!f[3].m.length,JSON.stringify(f));
  check('cooldown; ends',s.wcd.gry2>20&&!s.clip,JSON.stringify(s));
  await run(3000); f=await foes(); check('they recover',f[0].m.length===0&&f[1].m.length===0&&f[0].st!=='stagger',JSON.stringify(f));
- await T.foes([['sable',80,0]]); await ready(); await ev(()=>{const e=window.__game.enemies[0];e.def={...e.def,evade:null};}); await T.key('KeyY',50); await run(1900); f=await foes();
+ await T.foes([['sable',80,0]]); await ready(); await ev(()=>{const e=window.__game.enemies[0];e.def={...e.def,evade:null,speed:0};e.wander=1e9;e.wm=false;}); await T.key('KeyY',50); await run(1900); f=await foes();
  check('a boss shivers and is not held',f[0].m.includes('gr_awe')&&f[0].hp<9000&&f[0].alive,JSON.stringify(f));
  await run(2200);
  await ev(()=>{window.GAME.equipSlot('main',null);window.__game.openMenu('weaponchest')}); await run(300);
