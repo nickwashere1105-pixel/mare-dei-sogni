@@ -24,6 +24,7 @@ The old version with islands is in branch `v1-isole`.
 - `input.js`: central input (all actions, keyboard/mouse/controller, rebinding saved in `localStorage["mds.controls.v1"]`)
 - `combat-data.js`: every movement/combat/enemy number (balance here)
 - `game.js`: movement, combat, enemy AI, HUD, menus
+- `foe-ai.js`: how ordinary enemies and elites fight (grunt, aggressive, assassin, heavy, defensive, rifleman, medic, captain, two optional elites): spacing, chains, guard, teamwork, targets. Numbers and who does what: `FOE_AI` in `combat-data.js`. Test: `node tools/test_foes.js` (and `online`)
 - `items.js`: item database, rarity, equip slots, load bands, loot tables, `Inventory` (stacking, equipment, Berry transactions `earn`/`spend`)
 - `inventory-ui.js`: Inventory (I) and Equipment (B) screens
 - `haki.js` / `haki-ui.js` (N): the Haki skill tree. One point for each level after the first; three branches (Observation, Armament, Conqueror's), each with two paths, costing 178 points in all, so every pirate picks a build. Points can be taken back for free. Haki is no longer unlocked by Willpower (which still feeds fruit damage and damage to a body of light). Saved as `haki` in the save. Test: `node tools/test_haki.js` (and `online`)

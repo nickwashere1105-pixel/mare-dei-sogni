@@ -164,6 +164,8 @@ window.ITEMS = (() => {
     scamp: { coins: [30, 45], drops: [{ id: 'bilgefur', chance: 0.6 }, { id: 'antidote', chance: 0.35 }, { id: 'smoke', chance: 0.15 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'spice', chance: 0.18 }] },
     rogue: { coins: [30, 50], drops: [{ id: 'medkit', chance: 0.22 }, { id: 'scrap', chance: 0.4 }, { id: 'driedfish', chance: 0.2 }, { id: 'rope', chance: 0.25, qty: [1, 2] }, { id: 'rawmeat', chance: 0.2 }, { pick: ['bandana'], chance: 0.027 }] },
     thug: { coins: [70, 110], drops: [{ id: 'scrap', chance: 1, qty: [1, 2] }, { id: 'medkit', chance: 0.4 }, { id: 'bonemeat', chance: 0.3 }, { id: 'leather', chance: 0.4, qty: [1, 2] }, { id: 'rawmeat', chance: 0.35, qty: [1, 2] }, { pick: ['vest'], chance: 0.04 }] },
+    veteran: { coins: [260, 360], drops: [{ id: 'ironingot', chance: 1, qty: [2, 4] }, { id: 'stamtonic', chance: 1 }, { id: 'medkit', chance: 0.6 }, { id: 'spice', chance: 0.5 }, { pick: ['goggles', 'piratecoat'], chance: 0.25 }] },
+    enforcer: { coins: [300, 420], drops: [{ id: 'steelplate', chance: 1, qty: [1, 2] }, { id: 'bigmedkit', chance: 0.5 }, { id: 'leather', chance: 1, qty: [2, 3] }, { id: 'scrap', chance: 1, qty: [2, 4] }, { pick: ['irongreaves', 'piratecoat'], chance: 0.25 }] },
     hunter: { coins: [60, 90], drops: [{ id: 'stamtonic', chance: 0.4 }, { id: 'medkit', chance: 0.3 }, { id: 'ironingot', chance: 0.3, qty: [1, 2] }, { id: 'spice', chance: 0.25 }, { pick: ['goggles'], chance: 0.033 }] },
   };
   function roll(table) {

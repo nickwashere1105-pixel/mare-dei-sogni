@@ -12,7 +12,7 @@ window.INPUT = (() => {
     { id: 'dodge', label: 'Dodge / Roll', group: 'Movement', kb: 'Space', pad: 'Pad1' },
     { id: 'jump', label: 'Jump (Gear 5, Leopard, Tremor, Seiryu)', group: 'Movement', kb: '', pad: '', note: 'Dodge while sprinting also jumps, so this key is optional.' },
     { id: 'light', label: 'Light Attack', group: 'Combat', kb: 'Mouse0', pad: 'Pad2' },
-    { id: 'heavy', label: 'Heavy Attack', group: 'Combat', kb: 'Mouse2', pad: 'Pad3' },
+    { id: 'heavy', label: 'Heavy Attack (hold to charge)', group: 'Combat', kb: 'Mouse2', pad: 'Pad3' },
     { id: 'block', label: 'Block (hold) / Parry (tap)', group: 'Combat', kb: 'KeyQ', pad: 'Pad6', note: 'Tap just before a hit lands to parry.' },
     { id: 'lock', label: 'Lock-on Target (toggle)', group: 'Combat', kb: 'Mouse1', pad: 'Pad11' },
     { id: 'targetNext', label: 'Switch Target (next)', group: 'Combat', kb: 'WheelDown', share: 'cycleNext', note: 'Shared with Cycle Weapon: switches target while locked on.' },

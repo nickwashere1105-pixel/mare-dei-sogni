@@ -46,13 +46,13 @@
     if (kind === 'heavy') {
       const bare = p.wb.kind === 'unarmed' || p.wb.kind === 'knuckles', foe = quarry(p, LUNGE.far + LUNGE.arm, W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x);
       // x = arm length, where they are from the pirate, and whether the hand went in: it travels with the pirate, so a friend sees the same
-      return { cast: 'magumeigo', mv: { ...MEIGO, foe, x: [LUNGE.arm, foe ? foe.x - p.x : cos(p.face) * LUNGE.arm, foe ? foe.y - p.y : sin(p.face) * LUNGE.arm, 0], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.atk * 1.1)) };
+      return { cast: 'magumeigo', mv: { ...MEIGO, foe, x: [LUNGE.arm, foe ? foe.x - p.x : cos(p.face) * LUNGE.arm, foe ? foe.y - p.y : sin(p.face) * LUNGE.arm, 0], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.old * 1.1)) };
     }
     if (kind !== 'light') return null; // the other blows stay as the weapon has them
     const n = p.combo % 4, bare = p.wb.kind === 'unarmed' || p.wb.kind === 'knuckles', more = bare ? 0 : max(0, p.wb.range - 20), reach = M1[n].range + more;
     const foe = quarry(p, reach, W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x);
     // x travels with the pirate, so that a friend draws the arm just as long
-    return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.atk * 1.1)) };
+    return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.old * 1.1)) };
   }
   // Z, X and C: turn to the closest of them first
   function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [FUNKA.seek, BLOW.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }

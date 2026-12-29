@@ -18,6 +18,7 @@ async function start() {
   for (let i = 0; !(await page.evaluate(() => !!window.__game && document.fonts.status === 'loaded')); i++) { if (i > 300) throw new Error('the game did not start: ' + errors.join(' | ')); await run(100); await new Promise((q) => setTimeout(q, 50)); }
   await run(1500);
   await require('./fixtures/test-weapons.js')(page);
+  await page.evaluate(() => { window.COMBAT.RULES.brace.on = false; }); // these checks are about the moves: enemies that fight back sooner would interrupt the casts (tools/test_balance.js covers that)
   // the fruit, and a weapon in the hand ('unarmed' = none)
   const hold = async (id) => { await page.evaluate((w) => { if (w === 'unarmed') window.GAME.equipSlot('main', null); else { const u = window.GAME.inv.add(w, 1); window.GAME.equipSlot('main', typeof u === 'object' ? u.uid : u); } window.__game.player.face = 0; }, id); await run(300); };
   await page.evaluate(() => { const G = window.__game, p = G.player; G.player.fruit = null; G.eatFruit('ope'); window.__home = [p.x - 40, p.y + 110]; window.GAME.DEV.put(p, ...window.__home); }); // open ground, where nothing is in the way
