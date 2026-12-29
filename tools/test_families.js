@@ -113,6 +113,8 @@ async function main() {
     const fruit = async (keen) => { await wait(2000); await scene(page); await page.evaluate((k) => { const g = window.__game; g.player.fruit = null; g.eatFruit('hie'); g.player.fcd = [0, 0, 0]; g.player.keen = k; }, keen); await press(page, 'KeyZ'); await wait(2200); return dealt(page); };
     const f0 = await fruit(0), f1 = await fruit(4);
     check(`a sharpened blade changes nothing for a Devil Fruit (${f0} and ${f1})`, f0 > 0 && f0 === f1, `${f0} ${f1}`);
+    await wait(2000); await equip(page, 'wado'); await scene(page); await page.evaluate(() => { window.__game.player.haki = 20; }); await click(page); await wait(900);
+    check('a blow with Armament Haki on lands', (await dealt(page)) > 0);
     check('no errors (gifts)', !errors.length, errors.join(' | ')); await ctx.close();
   }
   await browser.close(); S.close(); console.log(failed ? failed + ' failed' : 'all good'); process.exit(failed ? 1 : 0);
