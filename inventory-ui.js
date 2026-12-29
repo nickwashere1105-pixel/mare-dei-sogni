@@ -162,7 +162,7 @@ window.INVUI = (() => {
     if (S.inspect) h += `<p style="font-size:15px;color:var(--dim);border-top:1px dashed rgba(58,33,14,.4);padding-top:6px">Item id: ${esc(d.id)} · ${g.ITEMS.isStack(d) ? 'stacks up to ' + d.stack : 'does not stack'}${d.noDrop ? ' · cannot be dropped' : ''}${e && g.inv.slotOf(e.uid) ? ' · equipped in ' + g.inv.slotOf(e.uid) : ''}</p>`;
     return h + '</div>';
   }
-  const shadeR = ITEMS.ink; // the page is parchment
+  const shadeR = ITEMS.ink; // readable on the dark page
   const catName = (d) => ({ weapon: 'Weapon · ' + (d.cls || ''), armor: 'Armor · ' + (d.part || ''), accessory: 'Accessory', consumable: 'Consumable', material: 'Material', quest: 'Quest item', misc: 'Miscellaneous' }[d.cat]);
   function quickOf(e) { if (!e) return ''; const g = G(); return ['q1', 'q2', 'q3', 'q4'].filter((s) => g.inv.equip[s] === e.uid).map((s) => 'Slot ' + s[1]).join(', '); }
   function primaryLabel(e, d) {

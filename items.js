@@ -224,8 +224,8 @@ window.ITEMS = (() => {
   }
   // items written in other files (materials.js). One that exists already keeps its id and takes the new name, text and picture; its old name still finds it
   function add(more) { for (const d of more) { const old = DB[d.id]; if (old) { NAME_TO_ID[old.name] = d.id; Object.assign(old, d); } else { LIST.push(d); DB[d.id] = d; } NAME_TO_ID[d.name] = d.id; } }
-  // the same colour, dark enough to be read on parchment
-  const ink = (c) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], l = v[0] * .3 + v[1] * .59 + v[2] * .11, m = Math.min(...v) * .6, k = Math.min(1, 88 / l); return '#' + v.map((q) => Math.round(Math.max(0, Math.min(255, (q - m) * k * 1.25))).toString(16).padStart(2, '0')).join(''); };
+  // the same colour, light enough to be read on the dark plates of the menus
+  const ink = (c) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], l = v[0] * .3 + v[1] * .59 + v[2] * .11, k = Math.max(0, (150 - l) / (255 - l || 1)); return '#' + v.map((q) => Math.round(q + (255 - q) * k).toString(16).padStart(2, '0')).join(''); };
   // pirates made before the weapons were taken out still list theirs by name: it must not come back as a loose thing
   const GONE = new Set(['Basic Katana', 'Iron Katana', 'Rusty Cutlass', 'Chipped Greatsword', 'Twin Daggers', 'Wooden Staff', 'Iron Spear', 'Flintlock Pistol', 'Basic Rifle', 'Leather Slingshot', 'Slingshot', 'Knuckle Wraps']);
   return { GONE, ink, RARITY, CATEGORIES, CURRENCY, LOAD, SLOTS, DB, LIST, LOOT, roll, Inventory, NAME_TO_ID, miscItem, isStack, add, graded, GRADE };
