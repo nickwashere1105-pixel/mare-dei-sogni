@@ -2564,7 +2564,7 @@
   function renderBoss() { renderFace(); let b = null, bd = 260; for (const e of enemies) { if (!e.alive || e.def.weak || !e.def.name || e.kind === 'drum' || (e.state === 'idle' && e.hp >= e.maxHp && player.lock !== e)) continue; const d = Math.hypot(e.x - player.x, e.y - player.y) * (player.lock === e ? .3 : 1); if (d < bd) { bd = d; b = e; } } const q = bossEl; if (b) bossSee = performance.now(); write('boss', performance.now() - bossSee < 300, (on) => q.classList.toggle('on', on)); if (!b) return; const n = q.querySelector('.bn'), t = b.def.name + '|' + (b.def.bounty || 0); if (q.dataset.n !== t) { q.dataset.n = t; n.innerHTML = `${b.def.bounty ? `<small>${berry(b.def.bounty)}</small>` : ''}${esc(b.def.name)}`; } wide('bossI', bossI, 100 * Math.max(0, b.hp) / b.maxHp); wide('bossU', bossU, 100 * clamp(b.poise / b.def.poise, 0, 1)); }
   function renderHUD() { if (hintWas !== hintsNow()) drawPrompts();
     const p = player, life = 100 * Math.max(0, p.hp) / p.maxHp, stam = 100 * p.st / p.maxSt, lv = PROG.levelOf(prog);
-    wide('hpW', hpEl, 120 + Math.min(300, p.maxHp * .3), 'px'); wide('stW', stEl, 100 + Math.min(240, p.maxSt * 1.1), 'px'); wide('hpI', hpI, life); wide('hpB', hpB, life); wide('stI', stI, stam); wide('stB', stB, stam);
+    wide('hpW', hpEl, 100 + Math.min(180, p.maxHp * .2), 'px'); wide('stW', stEl, 80 + Math.min(150, p.maxSt * .7), 'px'); wide('hpI', hpI, life); wide('hpB', hpB, life); wide('stI', stI, stam); wide('stB', stB, stam);
     write('ex', !!p.exhausted, (on) => stEl.classList.toggle('ex', on)); write('poison', p.poison > 0, (on) => hpEl.classList.toggle('poison', on));
     write('lbl', p.exhausted ? 'EXHAUSTED — let your stamina recover' : `${Math.ceil(Math.max(0, p.hp))} / ${p.maxHp} HP`, (v) => { lblEl.textContent = v; });
     const qe = inv.get(inv.equip['q' + (p.quick + 1)]); write('count', qe ? '×' + qe.qty : '', (v) => { countEl.textContent = v; });
@@ -2665,7 +2665,7 @@
     $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span><b class="stl">${esc(styleDef.name)}</b>${(styleDef.blades || 1) > 1 ? ` · ${{ katana: 1, katana2: 2, katana3: 3 }[player.wb.kind] || 0} of ${styleDef.blades} swords` : ''} · ATK ${player.wb.atk}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
   }
   // key hints: 0 = none, 1 = the five that matter, 2 = all. A tall Devil Fruit panel leaves room for the short list only
-  let hintSet = 2; try { const v = localStorage.getItem('mds.hints'); if (v != null) hintSet = clamp(+v | 0, 0, 2); } catch (e) {}
+  let hintSet = 1; try { const v = localStorage.getItem('mds.hints'); if (v != null) hintSet = clamp(+v | 0, 0, 2); } catch (e) {}
   let hintWas = -1; const hintsNow = () => Math.min(hintSet, player.gear || player.fruit === 'neko' || player.fruit === 'gura' || player.fruit === 'seiryu' || FK.has(player.fruit) ? 1 : 2);
   function renderPrompts() { drawPrompts(); renderHUD(); }
   function drawPrompts() { const hints = hintWas = hintsNow();

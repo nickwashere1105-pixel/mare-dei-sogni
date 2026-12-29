@@ -1,11 +1,11 @@
 // A second look for the world, after the reference pictures of 2026-12-29: deep warm colours, a busy ground, tiled roofs, long soft shadows.
-// Approved 2026-12-29 for the whole world. Grove 13 (the Admiral's fight) and the Shopping District keep the old look until they are approved on their own.
+// Approved 2026-12-29 for the whole world, Grove 13 and the Shopping District included.
 // ?look=old in the address shows the old look everywhere. Footprints, tiles, collisions and doors are read, never changed.
 // Everything is painted on the same big pixels (2x2) as the rest of the game. Loaded before sabaody-art.js, which asks it at the right moments.
 'use strict';
 window.NEWLOOK = (() => {
   const on = !/[?&]look=old\b/.test(location.search);
-  const KEEP = ['sab-tourist', 'sab-grove13'];
+  const KEEP = []; // places that stay in the old look: none since Nick's yes of 2026-12-29 for Grove 13 and the Shopping District
   const { floor, round, min, max, abs, hypot, sin, PI } = Math;
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - floor(v); }, hash = (x, y) => rnd(x * 17.17 + y * 91.7);
