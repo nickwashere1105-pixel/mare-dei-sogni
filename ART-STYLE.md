@@ -10,7 +10,7 @@ Approved by Nick after six reference pictures (top-down 16-bit RPGs). It wins ov
 - Houses: stone foot, plaster or boards, timber, shutters, lit windows, roofs of round tiles. Houses with their own shape keep it, with the same grain (`weather`).
 - Everything that stands throws a long soft shadow down and to the right. A warm veil from the upper left, cool corners.
 - Same 2x2 pixels, same maps, same collisions. Characters unchanged.
-- Grove 13 and the Shopping District (`sab-tourist`, with its shops) keep the old look until approved (`KEEP` in look.js). `?look=old` shows the old look everywhere.
+- Every place has it, Grove 13 and the Shopping District included. `?look=old` shows the old look everywhere (`KEEP` in look.js holds places that must stay old: none today).
 
 ## One pixel size
 - (N) The world and everybody in it are **chunky**. One art pixel is a square of 2 × 2 on the 640 × 360 picture, always on even positions. No half pixels, no turning of finished pictures, no smooth scaling.
