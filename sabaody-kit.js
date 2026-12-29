@@ -11,8 +11,8 @@ window.SABKIT = (() => {
     yard: { hue: ['#5b7ea8', '#c8a05a', '#a8643e', '#6f8f6a', '#e6dcc8', '#8a6a4a'], cloth: ['vest', 'shirt', 'tunic', 'vest'], legs: ['#3f5a86', '#5a4a3a', '#4a4a5a'], acc: ['headband', 'none', 'scarf', 'none'] },
     hotel: { hue: ['#f4efe2', '#c7a8e0', '#9fc6e8', '#f0c8d4', '#e8d08a', '#3f4f86'], cloth: ['coat', 'jacket', 'tunic', 'coat'], legs: ['#e6dcc8', '#4a4a6a', '#6a5a7a'], acc: ['wide', 'none', 'none', 'scarf'] },
   };
-  const small = new Map(), picture = (name, v) => { const k = name + ':' + v; if (small.has(k)) return small.get(k); const o = X.PARTS[name].make(v); if (o.c.width * o.c.height < 9000) small.set(k, o); return o; }; // the little ones are painted once for the whole archipelago
-  const reel = new Map(), film = (name, v) => A.finish(filmSteps(name, v)); function* filmSteps(name, v) { const k = name + ':' + v; if (!reel.has(k)) { const f = yield* X.PARTS[name].frames(v); reel.set(k, f); } return reel.get(k); }
+  const small = new Map(), picture = (name, v) => { const k = (window.NEWLOOK && NEWLOOK.active ? 'n:' : '') + name + ':' + v; if (small.has(k)) return small.get(k); const o = X.PARTS[name].make(v); if (o.c.width * o.c.height < 9000) small.set(k, o); return o; }; // the little ones are painted once for the whole archipelago
+  const reel = new Map(), film = (name, v) => A.finish(filmSteps(name, v)); function* filmSteps(name, v) { const k = (window.NEWLOOK && NEWLOOK.active ? 'n:' : '') + name + ':' + v; if (!reel.has(k)) { const f = yield* X.PARTS[name].frames(v); reel.set(k, f); } return reel.get(k); }
 
   function city(id, w, h) {
     const B = M.board(w, h), Q = { land: [], water: [], floor: [], way: [], deck: [], late: [], tree: [], house: [], arch: [], put: [], shut: [], props: [], breaks: [], rocks: [], folk: [], decal: [], taste: null, groves: [], solid: [] }, D = { lamps: [], stalls: [], planters: [], benches: [], signs: [], bits: [], stones: [], islets: [], clusters: [], springs: [], ships: [] };

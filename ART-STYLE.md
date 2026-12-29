@@ -3,6 +3,15 @@
 The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the two differ on drawing, this one wins; that one still says what each district is and where things stand.
 **(N)** = decided by Nick. Everything else follows from those decisions and may be corrected by him.
 
+## The world since 2026-12-29 (look.js)
+Approved by Nick after six reference pictures (top-down 16-bit RPGs). It wins over the World rules further down where they differ.
+- Deep, warm colours; shadows turn to plum and navy. The painter's colours are swapped by `NEWLOOK.use(place)`.
+- A busy ground: tufts, flowers, pebbles, grass that hangs over paths, stone ledges along the water.
+- Houses: stone foot, plaster or boards, timber, shutters, lit windows, roofs of round tiles. Houses with their own shape keep it, with the same grain (`weather`).
+- Everything that stands throws a long soft shadow down and to the right. A warm veil from the upper left, cool corners.
+- Same 2x2 pixels, same maps, same collisions. Characters unchanged.
+- Grove 13 and the Shopping District (`sab-tourist`, with its shops) keep the old look until approved (`KEEP` in look.js). `?look=old` shows the old look everywhere.
+
 ## One pixel size
 - (N) The world and everybody in it are **chunky**. One art pixel is a square of 2 × 2 on the 640 × 360 picture, always on even positions. No half pixels, no turning of finished pictures, no smooth scaling.
 - (N) Only **cutscenes** use the fine size, 1 × 1: big figures, few colours, heavy black, dither for half-shadow.
