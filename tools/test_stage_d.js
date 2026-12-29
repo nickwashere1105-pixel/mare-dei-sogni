@@ -88,6 +88,15 @@ async function main() {
     const counter = async () => { await fresh(); await P.evaluate(() => { window.__game.player.fruit = null; }); await foe(P, 'sable'); await P.evaluate(() => { const g = window.__game, p = g.player, e = g.enemies.at(-1); e.def = { ...e.def, evade: null }; e.hp = e.maxHp = 1e6; e.x = p.x + 22; e.y = p.y; p.face = 0; p.lock = e; p.counterT = 5; }); await wait(300); await P.mouse.move(1000, 450); await P.mouse.down(); await wait(40); await P.mouse.up(); await wait(900); return P.evaluate(() => 1e6 - window.__game.enemies.at(-1).hp); };
     const c0 = await counter(); await fresh(); await wait(600); check('Opening can be learned', !(await learn(P, ['step', 'breath', 'flurry', 'counter', 'counter', 'counter'])).length); const c3 = await counter();
     check('Opening: a counter hits harder', c0 > 0 && c3 > c0 * 1.35 && c3 < c0 * 1.55, `${c0} -> ${c3}`);
+    // Leopard: Z, X and C do 15% less than the numbers in the table give. Each move cast with the cut and without it
+    const cast = async (key, on) => { await fresh(); await wait(300); await P.evaluate((on) => { const p = window.__game.player; p.fruit = 'neko'; p.tf.max = true; p.form = null; p.mom = 0; COMBAT.FRUITS.neko.special = on ? .85 : 1; }, on); await press(P, key); const atk = await P.evaluate(() => { const m = window.__game.player.move; return m && m.fruit === 'neko' ? m.atk : 0; }); await wait(2500); return atk; };
+    await build('wil'); const cut = []; for (const key of ['KeyZ', 'KeyX', 'KeyC']) cut.push([await cast(key, false), await cast(key, true)]);
+    check('Leopard: Z, X and C do 15% less', cut.every(([was, now]) => was > 0 && Math.abs(now / was - .85) < .03), JSON.stringify(cut));
+    // Ice: Z, X and C do 15% more. The number each cast carries, with the raise and without it
+    const ice = async (key, on) => { await fresh(); await wait(300); await P.evaluate((on) => { const p = window.__game.player; p.fruit = 'hie'; p.tf.max = true; p.form = null; COMBAT.FRUITS.hie.special = on ? 1.15 : 1; }, on); await press(P, key); const atk = await P.evaluate(() => { const m = window.__game.player.move; return m && m.fruit === 'hie' ? m.atk : 0; }); await wait(2500); return atk; };
+    const up = []; for (const key of ['KeyZ', 'KeyX', 'KeyC']) up.push([await ice(key, false), await ice(key, true)]);
+    check('Ice: Z, X and C do 15% more', up.every(([was, now]) => was > 0 && Math.abs(now / was - 1.15) < .03), JSON.stringify(up));
+    await P.evaluate(() => { const p = window.__game.player; p.fruit = null; p.tf.max = false; COMBAT.FRUITS.neko.special = .85; COMBAT.FRUITS.hie.special = 1.15; });
     // the Admiral's fight: none of the second jobs counts there
     const inFight = {}; for (const id of [null, 'dex', 'tec', 'wil']) { await fresh(); await P.evaluate(() => window.GAME.DEV.clear()); await wait(300); const b = await build(id); if (!b.ok) console.log('respec refused', id); inFight[id] = await act(true); await P.reload(); await P.waitForFunction(() => window.__game); await wait(1200); }
     check('Admiral fight: recovery is unchanged', Math.abs(inFight.dex.rec - inFight.null.rec) < 1e-6, JSON.stringify(inFight));
