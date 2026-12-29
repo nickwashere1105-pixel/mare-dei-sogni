@@ -96,7 +96,11 @@ async function main() {
     const ice = async (key, on) => { await fresh(); await wait(300); await P.evaluate((on) => { const p = window.__game.player; p.fruit = 'hie'; p.tf.max = true; p.form = null; COMBAT.FRUITS.hie.special = on ? 1.15 : 1; }, on); await press(P, key); const atk = await P.evaluate(() => { const m = window.__game.player.move; return m && m.fruit === 'hie' ? m.atk : 0; }); await wait(2500); return atk; };
     const up = []; for (const key of ['KeyZ', 'KeyX', 'KeyC']) up.push([await ice(key, false), await ice(key, true)]);
     check('Ice: Z, X and C do 15% more', up.every(([was, now]) => was > 0 && Math.abs(now / was - 1.15) < .03), JSON.stringify(up));
-    await P.evaluate(() => { const p = window.__game.player; p.fruit = null; p.tf.max = false; COMBAT.FRUITS.neko.special = .85; COMBAT.FRUITS.hie.special = 1.15; });
+    // Arrow: 10% more, checked the same way
+    const arrow = async (key, on) => { await fresh(); await wait(300); await P.evaluate((on) => { const p = window.__game.player; p.fruit = 'ya'; p.tf.max = true; p.form = null; COMBAT.FRUITS.ya.special = on ? 1.1 : 1; }, on); await press(P, key); const atk = await P.evaluate(() => { const m = window.__game.player.move; return m && m.fruit === 'ya' ? m.atk : 0; }); await wait(2500); return atk; };
+    const ya = []; for (const key of ['KeyZ', 'KeyX', 'KeyC']) ya.push([await arrow(key, false), await arrow(key, true)]);
+    check('Arrow: Z, X and C do 10% more', ya.every(([was, now]) => was > 0 && Math.abs(now / was - 1.1) < .03), JSON.stringify(ya));
+    await P.evaluate(() => { const p = window.__game.player; p.fruit = null; p.tf.max = false; COMBAT.FRUITS.neko.special = .85; COMBAT.FRUITS.hie.special = 1.15; COMBAT.FRUITS.ya.special = 1.1; });
     // the Admiral's fight: none of the second jobs counts there
     const inFight = {}; for (const id of [null, 'dex', 'tec', 'wil']) { await fresh(); await P.evaluate(() => window.GAME.DEV.clear()); await wait(300); const b = await build(id); if (!b.ok) console.log('respec refused', id); inFight[id] = await act(true); await P.reload(); await P.waitForFunction(() => window.__game); await wait(1200); }
     check('Admiral fight: recovery is unchanged', Math.abs(inFight.dex.rec - inFight.null.rec) < 1e-6, JSON.stringify(inFight));
