@@ -285,8 +285,8 @@
   // a section with many bridges gets ready the ones you are close to: at most AHEAD big maps wait in memory, and the farthest makes room for the next. Rooms are small: they are always ready
   const AHEAD = 3, roadTo = (id) => Math.min(...PLACES.doorsOf(PLACE.id).filter((d) => d.to === id).map((d) => Math.hypot(d.x - player.x, d.y - player.y))), byRoad = (a, b) => roadTo(a) - roadTo(b), forget = (P) => { P.ground = P.art = P.ready = null; PAINTED.delete(P); };
   const nearest = (id) => { const L = nextTo(id).sort(byRoad); let n = 0; return L.filter((q) => !SABAODY.SIZE[q] || n++ < AHEAD); };
-  function paintPlace(P) { if (P.ground) return; let c = P.ready && P.ready.c; if (!c) { c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; } P.paint(c.getContext('2d')); P.ground = c; PAINTED.add(P); }
-  function* prepSteps(id) { const P = yield* PLACES.raise(id); yield; if (!P.ground && P.paint) { if (P.steps && !P.ready) yield* P.steps(); yield; paintPlace(P); } }
+  function paintPlace(P) { if (P.ground) return; let c = P.ready && P.ready.c; if (!c) { c = document.createElement('canvas'); c.width = P.w * TS; c.height = P.h * TS; } NEWLOOK.during(P.id, () => P.paint(c.getContext('2d'))); P.ground = c; PAINTED.add(P); }
+  const prepSteps = (id) => NEWLOOK.steps(id, prepNow(id)); function* prepNow(id) { const P = yield* PLACES.raise(id); yield; if (!P.ground && P.paint) { if (P.steps && !P.ready) yield* P.steps(); yield; paintPlace(P); } }
   function prepare() {
     if (ADMIRAL.running || PREP.rest-- > 0) return; PREP.rest = 0; const t = performance.now(); if (!PREP.job) { const id = nearest(PLACE.id).find((q) => !PLACES.built(q) || (PLACES.get(q).paint && !PLACES.get(q).ground)); if (!id) { PREP.rest = 60; return; } if (SABAODY.SIZE[id]) { const L = nextTo(PLACE.id).filter((q) => SABAODY.SIZE[q]).sort(byRoad).slice(AHEAD + 1); for (const old of PAINTED) if (L.includes(old.id)) forget(old); } PREP.job = prepSteps(id); PREP.id = id; }
     do if (PREP.job.next().done) { PREP.job = null; break; } while (performance.now() - t < (roadTo(PREP.id) < 400 ? 6 : 3)); /* close to its bridge there is less time left */ const d = performance.now() - t; if (d > 7) PREP.rest = Math.min(12, Math.round(d / 3)); // after a longer piece it leaves some frames alone
@@ -296,7 +296,7 @@
     const P = PLACES.get(id), p = player, was = PLACE; if (!P) return false; if (TRIAL.q) ringEnd('The trial is over.');
     was.loot = pickups.filter((q) => !q.fromEnemy); if (PREP.job && PREP.id === id) for (const _ of PREP.job); /* it was half painted: only the rest is left to do */ PREP.job = null; const keep = new Set([P, was, ...nextTo(id).filter(PLACES.built).map(PLACES.get)]); for (const old of PAINTED) if (!keep.has(old)) forget(old); // in memory stay this place, the last one and those behind the open doors: the others are painted again when you come near
     if (isFull() && P.room) { setForm('hybrid'); toast('A dragon does not fit in here: you are back in the Hybrid Form.'); } AZURE.BL.length = BURN.length = 0; p.ride = null;
-    PLACE = P; MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
+    PLACE = P; NEWLOOK.use(P.id); MW = P.w; MH = P.h; WW = MW * TS; WH = MH * TS; map = P.tiles;
     paintPlace(P); ground = P.ground;
     shClear(); shHome(P.breaks); swapIn(obstacles, P.obstacles.filter((o) => !o.gone)); swapIn(props, [...P.props, ...doorProps(id)]); swapIn(BREAKS, P.breaks); for (const o of BREAKS) if (o.gone) { o.gone = 0; obstacles.push(o); } swapIn(pickups, P.loot);
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
@@ -2565,7 +2565,7 @@
   function renderBoss() { renderFace(); let b = null, bd = 260; for (const e of enemies) { if (!e.alive || e.def.weak || !e.def.name || e.kind === 'drum' || (e.state === 'idle' && e.hp >= e.maxHp && player.lock !== e)) continue; const d = Math.hypot(e.x - player.x, e.y - player.y) * (player.lock === e ? .3 : 1); if (d < bd) { bd = d; b = e; } } const q = bossEl; if (b) bossSee = performance.now(); write('boss', performance.now() - bossSee < 300, (on) => q.classList.toggle('on', on)); if (!b) return; const n = q.querySelector('.bn'), t = b.def.name + '|' + (b.def.bounty || 0); if (q.dataset.n !== t) { q.dataset.n = t; n.innerHTML = `${b.def.bounty ? `<small>${berry(b.def.bounty)}</small>` : ''}${esc(b.def.name)}`; } wide('bossI', bossI, 100 * Math.max(0, b.hp) / b.maxHp); wide('bossU', bossU, 100 * clamp(b.poise / b.def.poise, 0, 1)); }
   function renderHUD() { if (hintWas !== hintsNow()) drawPrompts();
     const p = player, life = 100 * Math.max(0, p.hp) / p.maxHp, stam = 100 * p.st / p.maxSt, lv = PROG.levelOf(prog);
-    wide('hpW', hpEl, 120 + Math.min(300, p.maxHp * .3), 'px'); wide('stW', stEl, 100 + Math.min(240, p.maxSt * 1.1), 'px'); wide('hpI', hpI, life); wide('hpB', hpB, life); wide('stI', stI, stam); wide('stB', stB, stam);
+    wide('hpW', hpEl, 100 + Math.min(180, p.maxHp * .2), 'px'); wide('stW', stEl, 80 + Math.min(150, p.maxSt * .7), 'px'); wide('hpI', hpI, life); wide('hpB', hpB, life); wide('stI', stI, stam); wide('stB', stB, stam);
     write('ex', !!p.exhausted, (on) => stEl.classList.toggle('ex', on)); write('poison', p.poison > 0, (on) => hpEl.classList.toggle('poison', on));
     write('lbl', p.exhausted ? 'EXHAUSTED — let your stamina recover' : `${Math.ceil(Math.max(0, p.hp))} / ${p.maxHp} HP`, (v) => { lblEl.textContent = v; });
     const qe = inv.get(inv.equip['q' + (p.quick + 1)]); write('count', qe ? '×' + qe.qty : '', (v) => { countEl.textContent = v; });
@@ -2666,7 +2666,7 @@
     $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span><b class="stl">${esc(styleDef.name)}</b>${(styleDef.blades || 1) > 1 ? ` · ${{ katana: 1, katana2: 2, katana3: 3 }[player.wb.kind] || 0} of ${styleDef.blades} swords` : ''} · ATK ${player.wb.atk}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
   }
   // key hints: 0 = none, 1 = the five that matter, 2 = all. A tall Devil Fruit panel leaves room for the short list only
-  let hintSet = 2; try { const v = localStorage.getItem('mds.hints'); if (v != null) hintSet = clamp(+v | 0, 0, 2); } catch (e) {}
+  let hintSet = 1; try { const v = localStorage.getItem('mds.hints'); if (v != null) hintSet = clamp(+v | 0, 0, 2); } catch (e) {}
   let hintWas = -1; const hintsNow = () => Math.min(hintSet, player.gear || player.fruit === 'neko' || player.fruit === 'gura' || player.fruit === 'seiryu' || FK.has(player.fruit) ? 1 : 2);
   function renderPrompts() { drawPrompts(); renderHUD(); }
   function drawPrompts() { const hints = hintWas = hintsNow();

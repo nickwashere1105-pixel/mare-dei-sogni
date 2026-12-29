@@ -700,7 +700,10 @@
     over(k) { if (hidden(k)) return; const y = k.ty - 1; if (k.side) { k.box(k.cx - 2, y, 5, 1, GK_BLK); return; } k.box(k.cx - 3, y, 6, 1, GK_BLK); k.put(k.cx - 1, y, GK_BLKL); } };
   // short black shorts, bare legs, bandaged shins, tall purple boots
   D.gunko_boots = { legs(k) { if (!k.legCells) return; const p = k.ramp(GK_BLK); k.legCells((x, y, c) => { if (c !== p.m && c !== p.d && c !== p.l) return; if (y <= k.hipJ) return;
-    if (y >= k.floor - 4) k.put(x, y, y % 2 ? GK_WRAPD : GK_WRAP); else k.put(x, y, c === p.d ? k.skin.d : k.skin.m); }); } };
+    if (y >= k.floor - 5) k.put(x, y, y % 2 ? GK_WRAPD : GK_WRAP); else k.put(x, y, c === p.d ? k.skin.d : k.skin.m); }); },
+    // a cell wider on the outside than the leg, so the boots stand out
+    waist(k) { if (hidden(k)) return; const b = k.ramp(GK_BOOT), mine = (c) => c === b.m || c === b.d || c === b.l || c === b.k;
+      for (let y = k.floor - 4; y < k.floor; y++) { const at = []; for (let x = k.cx - 8; x <= k.cx + 8; x++) if (mine(k.get(x, y))) at.push(x); if (!at.length) continue; const a = at[0], z = at[at.length - 1]; if (!k.side) k.put(a - 1, y, b.m); k.put(z + 1, y, b.d); if (y === k.floor - 4) { if (!k.side) k.put(a, y, b.l); k.put(z, y, b.l); } } } };
   // the black cap, gold goggles pushed up on it
   const gkcap = (put, hx, hy, side, back) => {
     for (let y = -4; y <= 1; y++) { const a = y === -4 ? 1 : y === 1 ? 0 : -1; for (let x = a; x <= 7 - a; x++) put(hx + x, hy + y, x === a ? GK_BLKL : x >= 6 - a ? GK_BLKD : GK_BLK); }
@@ -712,7 +715,7 @@
   L.gunko_cap = { id: 'gunko_cap', slot: 'head', cut: 'gunkocap', c: GK_BLK, flat: 1 };
   L.gunko_cape = { id: 'gunko_cape', slot: 'acc', at: 'coat', coat: 1, cut: 'cape', c: GK_PINK, sleeve: 0, under: '#d89c6c', trim: GK_RED, button: GK_PINKD, deco: 'gunko_cape' };
   L.gunko_jacket = { id: 'gunko_jacket', slot: 'body', cut: 'vest', c: GK_BLK, sleeve: 99, arm: GK_BLK, cuff: GK_BLKL, deco: 'gunko_jacket' };
-  L.gunko_boots = { id: 'gunko_boots', slot: 'legs', pants: GK_BLK, hem: 1, boot: GK_BOOT, top: .75, sole: '#1c0c28', deco: 'gunko_boots' };
+  L.gunko_boots = { id: 'gunko_boots', slot: 'legs', pants: GK_BLK, hem: 1, boot: GK_BOOT, top: .65, sole: '#1c0c28', deco: 'gunko_boots' };
   L.gunko_wrap = { id: 'gunko_wrap', slot: 'acc', at: 'mouth', c: GK_WRAP, lo: GK_WRAPD, teeth: '#d8d4cc', strap: GK_WRAPD };
   if (window.WEARART) WEARART.HAT.gunkocap = (k) => { const s = k.hw / 8; gkcap((x, y, c) => WEARART.brush(k.hx + R((x - k.hx) * s), k.hy + R((y - k.hy) * s), Math.max(1, R(s)), Math.max(1, R(s)), c), k.hx, k.hy, k.side, k.back); };
 
