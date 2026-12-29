@@ -435,13 +435,15 @@
   const sharpen = (why) => { const K = famKind().keen; if (K) { player.keen = K.for; floater(player.x, player.y - 68, why, '#bfe8ff'); } };
   // what family, style and weapon add to one blow of a weapon or of your own hands
   function famEdge(t, m, riposte) {
-    const E = { m: 1, stag: 1, pierce: 0, st: null }, p = player; if (!FAM() || !weaponBlow(m) || m.type === 'king') return E;
+    const E = { m: 1, stag: 1, pierce: 0, push: 1, st: null }, p = player; if (!FAM() || !weaponBlow(m) || m.type === 'king') return E;
     const W = famWeapon(), K = famKind().keen;
     if (K && !riposte && (m.keen || (p.keen > 0 && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)))) { m.keen = 1; p.keen = 0; E.m *= K.m; E.pierce = K.pierce; }
     if (m.draw) E.m *= m.draw;
     const C = famKind().cleave; if (C && m.type === 'heavy') { if (m.struckLast !== t.id) { m.struckLast = t.id; m.struck = (m.struck || 0) + 1; } E.m *= 1 + Math.min(C.max, C.each * (m.struck - 1)); }
     const F = famKind().flow; if (F && m.type === 'light' && !m.flowed) { m.flowed = 1; if (p.flowFoe !== t) { p.flowFoe = t; p.flow = 0; } if ((p.flow || 0) < F.max && (p.flow = (p.flow || 0) + 1) === F.max) floater(p.x, p.y - 68, 'FLOWING', '#bfe8ff'); p.flowT = F.for; }
-    E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = (W.stag || 1) * (famKind().stag || 1); E.breaks = famKind().breaks; E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
+    E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = (W.stag || 1) * (famKind().stag || 1); E.breaks = famKind().breaks;
+    E.push = (m.type === 'heavy' ? famKind().push || 1 : 1) * (famStyle().push || 1);
+    const tip = famKind().tip, near = famKind().close; if (tip && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)) { const d = Math.hypot(t.x - p.x, t.y - p.y) / (m.range || p.wb.range); if (d >= tip.from) E.m *= tip.m * (famStyle().tip || 1); else if (d <= near.to) E.m *= near.m * (famStyle().close || 1); } E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
     return E;
   }
   // what a special move takes when all its hits together would take `raw`: in full up to the limit, and past it only a part that grows with the level
@@ -607,7 +609,7 @@
     if (m.type === 'skill') complete('skill'); if (m.fruit) { complete('power'); if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
     const own = FK.ask(p, 'hit', t, m, ang, dmg, KW); if (m.kit && t.kind !== 'dummy') train(p.fruit, 1);
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
-    let kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
+    let kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1) * edge.push;
     if (!keeps()) { const st = own || edge.st || statusOf(m); askKeeper({ k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); if (riposte) riposted(t); return; }
     if (HT.coat && melee && m.type !== 'king' && !(t.ks > performance.now())) { t.ks = performance.now() + 250; kingSpark(t); }
     if (p.haki > 0 && m.type !== 'king') kb *= 1 + HT.push;
@@ -688,7 +690,7 @@
       p.st = Math.max(0, p.st - dmg * N5.env.back); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; e.ripMove = null; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = .5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); BG.boing(p.x, p.y, 1); BG.toon(e, 'spring', 1); floater(e.x, e.y - 64, 'BOING!', '#e0c8ff', true); hitStop = .08; ripple(p.x, p.y); nPoint(2); return 'parry'; }
     if (p.blocking && facing && p.st > 0 && !open) {
       const taken = Math.round(dmg * (1 - CFG.blockReduce) * (100 / (100 + p.def)));
-      const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
+      const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) * (famStyle().guard || 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
       floater(p.x, p.y - 54, taken, '#c8c8c8'); complete('block'); if (isSei() && !(performance.now() < p.rsH)) { p.rsH = performance.now() + 900; addRes(SEI.resolve.block); if (seiOn()) (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() || isDrg() ? 'plate' : 'guard'); }
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(a) * 60; p.vy += Math.sin(a) * 60;
       if (p.st > 0 && p.st < p.maxSt * RU.guardLow && now4()) { floater(p.x, p.y - 68, 'guard failing', '#d88a3a'); tone(150, .14, 'sawtooth', .05, -40); }

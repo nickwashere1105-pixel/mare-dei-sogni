@@ -103,6 +103,24 @@ async function main() {
     check(`a club goes through a raised guard (${g0} to ${g1}), a great blade does not (${s0} to ${s1})`, g1 > g0 * 2.5 && s1 === s0, `${g0} ${g1} ${s0} ${s1}`);
     check('no errors (great weapons)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  for (const style of ['thrust', 'sweep', 'space']) { // spears and staffs
+    const { page, ctx, errors } = await open(S.url, style);
+    const hit = async (id, at, on, button = 'left') => { await wait(2200); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await scene(page, 'brute', at); await click(page, button); const m = await page.evaluate(() => { const m = window.__game.player.move; return m && { arc: m.arc, wu: m.wu }; }); await wait(1300); return { d: await dealt(page), m, x: await page.evaluate(() => { const g = window.__game; return g.enemies.at(-1).x - g.player.x; }) }; };
+    if (style === 'thrust') {
+      const t0 = await hit('mogura', 48, false), t1 = await hit('mogura', 48, true), c0 = await hit('mogura', 18, false), c1 = await hit('mogura', 18, true);
+      check(`a spear's point hits harder (${t0.d} to ${t1.d}) and a crowded one weaker (${c0.d} to ${c1.d})`, t1.d > t0.d * 1.15 && c1.d < c0.d * 0.9, JSON.stringify([t0, t1, c0, c1]));
+      const a = await hit('jitte', 22, false, 'right'), b = await hit('jitte', 22, true, 'right');
+      check(`a staff's heavy throws the enemy further back (${a.x.toFixed(0)} to ${b.x.toFixed(0)} px)`, b.x > a.x + 4, JSON.stringify([a, b]));
+    } else if (style === 'sweep') {
+      // Bisento Style already sweeps all the way round with its heavy (anims.js): kept, with nothing added
+      await wait(2500); await equip(page, 'mogura'); await scene(page, 'brute', 30); await page.evaluate(() => { const g = window.__game, G = window.GAME, p = g.player, a = g.enemies.at(-1); G.DEV.spawn('brute', p.x - 30, p.y); const e = g.enemies.at(-1); e.hp = e.maxHp = 1e6; e.def = { ...a.def }; e.state = 'idle'; e.wander = 1e9; e.wm = false; }); await click(page, 'right'); await wait(1600);
+      const d = await page.evaluate(() => window.__game.enemies.map((e) => 1e6 - e.hp)); check(`Bisento's heavy goes all the way round (${d})`, d.length === 2 && d[0] > 0 && d[1] > 0, JSON.stringify(d));
+    } else {
+      const st = async (on) => { await wait(2200); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, 'climatact'); await scene(page, 'brute', 22); await page.evaluate(() => { const g = window.__game, e = g.enemies.at(-1); e.def = { ...e.def, detect: 600 }; e.wander = 0; e.cd = 0; g.player.st = g.player.maxSt || g.player.st; }); await page.keyboard.down('KeyQ'); let used = 0, last = null; for (let i = 0; i < 80 && !used; i++) { await wait(50); const r = await page.evaluate(() => ({ st: window.__game.player.st, hp: window.__game.player.hp })); if (last && r.hp < last.hp) used = last.st - r.st; last = r; } await page.keyboard.up('KeyQ'); return used; };
+      const a = await st(false), b = await st(true); check(`Clima-Tact guards with less stamina (${a.toFixed(1)} to ${b.toFixed(1)})`, a > 0 && b < a * 0.95, `${a} ${b}`);
+    }
+    check(`no errors (${style})`, !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };

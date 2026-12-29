@@ -14,6 +14,10 @@ window.FAMILIES = {
     // three swords: the third cut of the combo and the heavy blow are not interrupted by a light hit. light = which cut of the combo, counted from 0
     katana3: { firm: { light: 2 } },
     // the great two-handed weapons are two families, told apart by the item's class (items.js): great swords, and clubs and hammers
+    // spears, lances and tridents: strong with the point, weaker when the enemy is on top of you. from / to = share of your reach · m = damage
+    spear: { tip: { from: 0.7, m: 1.15 }, close: { to: 0.45, m: 0.85 } },
+    // staffs: the heavy blow sweeps the enemy back out to staff range. push = how much further it throws
+    staff: { push: 1.8 },
     greatsword: {
       cls: {
         // a great blade: the heavy cleaves a crowd, each further enemy hit harder. each = damage added per enemy already cut · max = the most added
@@ -27,6 +31,8 @@ window.FAMILIES = {
   styles: {
     oneblade: { parry: 0.04 }, // seconds added to the parry window
     katana: { draw: { after: 1.2, m: 1.45 } }, // Iai: the first cut after `after` seconds without attacking
+    thrust: { tip: 1.08, close: 0.95 }, // Elbaph Spear: more from the point, less up close, on top of what the spear already has
+    space: { push: 1.3, guard: 0.8 }, // Clima-Tact: keeps them away (push = how far they are thrown) and guards with less stamina
   },
   // the style technique on its own button while a weapon with moves of its own is in the hand. Bare-handed it stays on the weapon skill button too
   tech: { cd: 6 },
