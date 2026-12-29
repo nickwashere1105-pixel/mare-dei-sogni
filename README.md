@@ -28,7 +28,7 @@ The old version with islands is in branch `v1-isole`.
 - `inventory-ui.js`: Inventory (I) and Equipment (B) screens
 - `haki.js` / `haki-ui.js` (N): the Haki skill tree. One point for each level after the first; three branches (Observation, Armament, Conqueror's), each with two paths, costing 178 points in all, so every pirate picks a build. Points can be taken back for free. Haki is no longer unlocked by Willpower (which still feeds fruit damage and damage to a body of light). Saved as `haki` in the save. Test: `node tools/test_haki.js` (and `online`)
 - `progression.js`: levels, attribute caps, level cost formula, soft-capped stat formulas and attribute perks (balance here)
-- `levelup-ui.js`: Level Up and Character (K) screens; the Training Post on the island opens Level Up
+- `levelup-ui.js`: Level Up, Respec and Character (K) screens; the Training Post on the island opens Level Up. Respec moves bought attribute points (free while testing, not in a fight); Pin keeps a build aside to compare
 
 Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied. `mds.save.v1` holds the pirate played last; before another pirate writes over it, it is put aside as `mds.save.v1:<owner>` and taken up again when its owner comes back. There is no button to switch pirates yet. "Start over" removes only the progress of the pirate in play.
 

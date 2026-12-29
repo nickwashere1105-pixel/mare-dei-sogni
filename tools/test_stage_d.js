@@ -23,10 +23,35 @@ async function main() {
     let seen = 0; const old = CanvasRenderingContext2D.prototype.fill; CanvasRenderingContext2D.prototype.fill = function (...a) { if (/^rgba\(255, ?60, ?60/.test(this.fillStyle)) seen++; return old.apply(this, a); };
     e.state = 'windup'; e.t = 0; e.atk = { name: 'swing', wu: 5, act: .1, rec: .5, reach: 30 }; await new Promise((r) => setTimeout(r, 300)); CanvasRenderingContext2D.prototype.fill = old; return seen > 0; });
   if (!online) {
+    await P.evaluate(() => window.GAME.inv.earn(1000, 'test')); await press(P, 'KeyK'); await P.click('#lv [data-mode="level"]'); await press(P, 'ArrowRight'); await press(P, 'Enter'); await press(P, 'Enter');
+    check('Level Up still buys a level', await P.evaluate(() => window.GAME.level() === 2)); await press(P, 'Escape');
     await level(P, 100); await learn(P, ['sense']);
     check('Sense alone does not warn of a blow 240 steps away', !(await warned()));
     check('Far Sense can be learned', !(await learn(P, ['far', 'far', 'far'])).length);
     check('Far Sense: the same blow is seen', await warned());
+    // respec: bought points are handed out again
+    await P.evaluate(() => window.GAME.DEV.clear()); await wait(300);
+    const read = () => P.evaluate(() => ({ lv: window.GAME.level(), A: { ...window.GAME.A }, coins: window.GAME.inv.coins, hp: window.__game.player.hp, max: window.__game.player.maxHp, haki: JSON.stringify(window.GAME.haki()), bought: { ...window.GAME.prog.bought } }));
+    await P.evaluate(() => { window.GAME.hakiReset(); window.GAME.hakiLearn('sense'); const p = window.__game.player; p.hp = Math.round(p.maxHp / 2); });
+    const was = await read(); await press(P, 'KeyK'); await P.click('#lv [data-mode="respec"]'); await wait(200);
+    check('the screen has a Respec tab', await P.evaluate(() => window.LVUI.state.mode === 'respec'));
+    await press(P, 'ArrowLeft'); await press(P, 'ArrowLeft'); await press(P, 'Enter');
+    check('a point left over cannot be confirmed away', await P.evaluate(() => !document.querySelector('#lv .dlg.on') && /Place 2 more/.test(window.LVUI.state.msg)));
+    await press(P, 'ArrowDown'); await press(P, 'ArrowDown'); await press(P, 'KeyC');
+    check('a build can be pinned', await P.evaluate(() => !!window.LVUI.state.pin && !!document.querySelector('#lv .cmp td.pin')));
+    for (let i = 0; i < 5; i++) await press(P, 'ArrowDown'); // round to Vitality again
+    // take from the first attribute that has bought points, give to one with room
+    const moved = await P.evaluate(() => { const S = window.LVUI.state; S.alloc = { ...window.GAME.prog.bought }; const from = 'vit', to = window.GAME.PROG.ATTRS.map((a) => a.id).find((id) => id !== 'vit' && window.GAME.A[id] <= 55); S.alloc[from] -= 3; S.alloc[to] += 3; window.LVUI.render(); return { from, to }; });
+    await press(P, 'Enter'); await press(P, 'Enter'); await wait(300);
+    const now = await read();
+    check('the points move', now.A[moved.from] === was.A[moved.from] - 3 && now.A[moved.to] === was.A[moved.to] + 3, JSON.stringify([moved, was.A, now.A]));
+    check('level, Berry and Haki stay as they were', now.lv === was.lv && now.coins === was.coins && now.haki === was.haki, JSON.stringify([was, now]));
+    check('health keeps its share: no free healing', Math.abs(now.hp / now.max - was.hp / was.max) < .02, `${now.hp}/${now.max}`);
+    check('a wrong total is refused', await P.evaluate(() => !window.GAME.respec({ vit: 0 }).ok));
+    await P.screenshot({ path: process.env.SHOT || '/tmp/respec.png' });
+    await press(P, 'Escape'); await wait(500); await P.reload(); await P.waitForFunction(() => window.__game); await wait(1200);
+    const after = await read(); check('the new hand is saved', JSON.stringify(after.bought) === JSON.stringify(now.bought) && after.lv === now.lv, JSON.stringify([now.bought, after.bought]));
+    check('not while something is hunting you', await P.evaluate(() => { const g = window.GAME, p = window.__game.player; g.DEV.spawn('marine', p.x + 60, p.y); const e = window.__game.enemies.at(-1); e.state = 'chase'; const r = g.respec({ ...g.prog.bought }); g.DEV.clear(); return !r.ok; }));
   } else {
     await level(P, 100);
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
