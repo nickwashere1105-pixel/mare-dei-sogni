@@ -1365,6 +1365,7 @@
     send: (f, e, d) => tell({ k: 'fk', f, e, d }), request: (f, e, d) => askKeeper({ k: 'fk', f, e, d }), answer: (id, f, e, d) => whisper(id, { k: 'fk', f, e, d }),
     later, EFX, ZONES, projectiles, particles, floater, toast, tone, noise, spark, calm: () => !shakeOn, camera: () => [camX, camY], shake: (v) => { shake = Math.max(shake, v); }, freeze: (v) => { hitStop = Math.max(hitStop, v); },
   });
+  FK.status(NIKA.STATUS); // what Gear 5 leaves on an enemy (Dawn Whip's coil)
   // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
   function castFx(F, m, c, mine) {
     const near = Math.hypot(c.x - player.x, c.y - player.y) < 340; if (near) { if (!m.parts) shake = Math.max(shake, m.dmg > 200 ? 6 : 2.5); if (!FK.ask({ fruit: F.id }, 'sound', m.slot, KW) && SOUND[F.id]) SOUND[F.id](m.slot); } // moves with parts of their own shake the camera when they land
