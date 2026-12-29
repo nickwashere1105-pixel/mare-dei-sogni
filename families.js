@@ -18,6 +18,18 @@ window.FAMILIES = {
     spear: { tip: { from: 0.7, m: 1.15 }, close: { to: 0.45, m: 0.85 } },
     // staffs: the heavy blow sweeps the enemy back out to staff range. push = how much further it throws
     staff: { push: 1.8 },
+    // cutlasses and whips: the answer to an attack. m = damage of the counter and of the attack out of a roll · back = px the counter steps back
+    cutlass: { counter: { m: 1.2, back: 14 } },
+    // twin weapons: more from behind. Tonfas are told apart by their class and guard cheaply instead (guard = share of the guard's stamina cost)
+    daggers: { cls: { Tonfas: { guard: 0.75 }, other: { back: 1.25 } } },
+    // knuckles: every `every`th light blow that lands throws the enemy
+    knuckles: { launch: { every: 5, push: 3, stag: 2 } },
+    // pistols: a roll loads the next shot at once
+    pistol: { rollShot: true },
+    // rifles: stand still for `still` seconds and the shot is aimed: it ignores part of the defence
+    rifle: { aim: { still: 0.8, pierce: 0.5 } },
+    // slingshot: every `every`th shot is a trick star: it stuns an ordinary enemy, or burns
+    slingshot: { trick: { every: 4, stun: 0.6, burn: 8, time: 3 } },
     greatsword: {
       cls: {
         // a great blade: the heavy cleaves a crowd, each further enemy hit harder. each = damage added per enemy already cut · max = the most added
@@ -33,6 +45,17 @@ window.FAMILIES = {
     katana: { draw: { after: 1.2, m: 1.45 } }, // Iai: the first cut after `after` seconds without attacking
     thrust: { tip: 1.08, close: 0.95 }, // Elbaph Spear: more from the point, less up close, on top of what the spear already has
     space: { push: 1.3, guard: 0.8 }, // Clima-Tact: keeps them away (push = how far they are thrown) and guards with less stamina
+    bare: { stam: 0.85, finisher: { push: 2, stag: 1.6 } }, // Pirate Brawler: cheap blows, and the last of the combo knocks them back
+    boxer: { counterTime: 0.8 }, // Boxing: the blow out of a roll or a parry comes sooner (share of its time)
+    bruiser: { firm: true, heavyRec: 1.1 }, // Giant Brawling: the heavy is not interrupted by a light hit, and takes longer to recover
+    flow: { breaks: true }, // Ryusoken: goes through a raised guard
+    counter: { parry: 0.05, m: 0.95, counterM: 1.25 }, // Kami-e: longer parry, strong counters, weaker otherwise
+    guardd: { guard: 0.7 }, // Tekkai: guarding costs far less
+    tidefist: { pierce: 0.35, wu: 1.1 }, // Fish-Man Karate: the water goes through armour, after a slower start
+    flint: { near: { to: 70, m: 1.25 }, reload: 1.15 }, // Flintlock: one very strong close shot (to = px), slow to follow
+    rifle: { far: { from: 150, m: 1.15 } }, // Marksman: more from far away (from = px)
+    sling: { trickEvery: 3 }, // Sniper King: trick stars come sooner
+    deadeye: { aim: { still: 1.2, m: 1.4 }, reload: 1.2 }, // Deadeye: a long aim for a weak-point shot, slow to load again
   },
   // the style technique on its own button while a weapon with moves of its own is in the hand. Bare-handed it stays on the weapon skill button too
   tech: { cd: 6 },

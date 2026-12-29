@@ -427,7 +427,7 @@
   }
   // ----- weapon families and fighting styles (families.js) -----
   const FAM = () => (FAMILIES.on && now4() ? FAMILIES : null);
-  const famKind = () => { const K = (FAM() && FAM().kinds[player.wb.kind]) || {}; return K.cls ? K.cls[player.wb.w.cls] || K.cls.other : K; }, famStyle = () => (FAM() && FAM().styles[PC.style]) || {}, famWeapon = () => (FAM() && FAM().weapons[player.wb.w.id]) || {};
+  const famKind = () => { const K = (FAM() && FAM().kinds[player.wb.kind]) || {}; return K.cls ? K.cls[player.wb.w.cls] || K.cls.other : K; }, famStyle = () => (FAM() && !armedForm() && (ANIMS.setId(PC.style, player.wb.kind) === PC.style || PC.style === 'guardd') && FAM().styles[PC.style]) || {}, famWeapon = () => (FAM() && FAM().weapons[player.wb.w.id]) || {};
   const armedForm = () => !!(player.gear || player.form || clawOn() || fistOn() || seiOn() || FK.armed(player, player)); // a fruit has taken over the way you fight
   // the technique of your style: your own, while what you hold is what the style is made for
   const techSkill = () => (player.wb.compat && COMBAT.STYLE_SKILLS[PC.style]) || SP.skill;
@@ -444,6 +444,15 @@
     E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = (W.stag || 1) * (famKind().stag || 1); E.breaks = famKind().breaks;
     E.push = (m.type === 'heavy' ? famKind().push || 1 : 1) * (famStyle().push || 1);
     const tip = famKind().tip, near = famKind().close; if (tip && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)) { const d = Math.hypot(t.x - p.x, t.y - p.y) / (m.range || p.wb.range); if (d >= tip.from) E.m *= tip.m * (famStyle().tip || 1); else if (d <= near.to) E.m *= near.m * (famStyle().close || 1); } E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
+    const S = famStyle(), KD = famKind(), ang = Math.atan2(t.y - p.y, t.x - p.x), dist = Math.hypot(t.x - p.x, t.y - p.y), answer = m.type === 'counter' || m.type === 'dodgeAtk';
+    E.m *= answer ? (KD.counter ? KD.counter.m : 1) * (S.counterM || 1) : S.m || 1;
+    if (S.breaks) E.breaks = true; E.pierce = Math.max(E.pierce, S.pierce || 0);
+    if (m.fin && S.finisher) { E.push *= S.finisher.push; E.stag *= S.finisher.stag; }
+    if (KD.back && t.face != null && Math.cos(t.face - ang) > 0.5) E.m *= KD.back;
+    const L = KD.launch; if (L && m.type === 'light') { if (!m.punched) { m.punched = 1; if ((p.fist = (p.fist || 0) + 1) >= L.every) { p.fist = 0; m.launch = 1; } } if (m.launch) { E.push *= L.push; E.stag *= L.stag; } }
+    if (m.ranged && S.near && dist <= S.near.to) E.m *= S.near.m; if (m.ranged && S.far && dist >= S.far.from) E.m *= S.far.m;
+    if (m.aimed) { E.m *= m.aimed.m || 1; E.pierce = Math.max(E.pierce, m.aimed.pierce || 0); }
+    if (m.trick) E.st = t.def && t.def.weak ? { stun: m.trick.stun } : { burn: m.trick.burn, time: m.trick.time };
     return E;
   }
   // what a special move takes when all its hits together would take `raw`: in full up to the limit, and past it only a part that grows with the level
@@ -534,14 +543,26 @@
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
     const short = famKind().short; if (short && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind) && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, range: (mvd.range || p.wb.range) - short };
+    if (!claw && !qk && !sz && !fz && !kk) {
+      const S = famStyle(), KD = famKind(), answer = kind === 'counter' || kind === 'dodgeAtk', time = (q) => { mvd = { ...mvd, wu: mvd.wu * q, act: mvd.act * q, rec: mvd.rec * q }; };
+      if (answer && S.counterTime) time(S.counterTime);
+      if (kind === 'counter' && KD.counter) mvd = { ...mvd, lunge: -KD.counter.back };
+      if ((kind === 'light' || kind === 'heavy') && S.wu) mvd = { ...mvd, wu: mvd.wu * S.wu };
+      if (kind === 'heavy' && (S.firm || S.heavyRec)) mvd = { ...mvd, armor: !!S.firm || mvd.armor, rec: mvd.rec * (S.heavyRec || 1) };
+      if (kind === 'light' && S.finisher && p.combo % set.light.length === set.light.length - 1) mvd = { ...mvd, fin: true };
+    }
     const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
     if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
-    const paid = mvd.stam * (p.haki > 0 ? 1 - HT.flow : 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1) * ((now4() && RU.balance.on && !claw && !qk && !sz && !fz && !kk && kind !== 'fruit' && RU.balance.stam[p.wb.kind]) || 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : famWeapon().stam || 1);
+    const paid = mvd.stam * (p.haki > 0 ? 1 - HT.flow : 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1) * ((now4() && RU.balance.on && !claw && !qk && !sz && !fz && !kk && kind !== 'fruit' && RU.balance.stam[p.wb.kind]) || 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : famWeapon().stam || 1) * (kind === 'light' || kind === 'heavy' ? famStyle().stam || 1 : 1);
     if (mvd.stam) spend(paid);
+    if (ranged && kind !== 'counter') { // what a shot carries: aim from standing still, a trick star every few shots
+      const A = famStyle().aim || famKind().aim; if (A && (p.still || 0) >= A.still) { mvd = { ...mvd, aimed: A }; floater(p.x, p.y - 68, 'AIMED', '#ffd060'); }
+      const T = famKind().trick; if (T && (p.shots = (p.shots || 0) + 1) >= (famStyle().trickEvery || T.every)) { p.shots = 0; mvd = { ...mvd, trick: T }; floater(p.x, p.y - 68, 'TRICK STAR', '#bfe8ff'); }
+    }
     if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, charge: 0, paid };
     if (swid) SWORDS.used(p, swid);
     if (tech && SWORDS.of(p.wb.w.id)) p.tcd = FAMILIES.tech.cd;
@@ -656,7 +677,7 @@
     const p = player, r = p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 }, a = p.face, tip = 12 * p.scale;
     const sx = p.x + Math.cos(a) * tip, sy = p.y - 22 * p.scale + Math.sin(a) * 6, look = m.wave ? 'crescent' : p.wb.w.kind;
     projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: m.wave ? 170 : r.dist, m, pierce: m.kind === 'shot', hit: new Set(), kind: look, size: m.wave ? 10 : 0 });
-    if (!m.wave) p.reload = r.reload; if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
+    if (!m.wave) p.reload = r.reload * (famStyle().reload || 1); if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
     tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: m.wave ? 170 : r.dist, w: look });
   }
 
@@ -690,7 +711,7 @@
       p.st = Math.max(0, p.st - dmg * N5.env.back); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; e.ripMove = null; e.state = 'parried'; e.t = 0; e.atk = null; e.mine = .5; if (!keeps()) askKeeper({ k: 'parry', i: e.id }); BG.boing(p.x, p.y, 1); BG.toon(e, 'spring', 1); floater(e.x, e.y - 64, 'BOING!', '#e0c8ff', true); hitStop = .08; ripple(p.x, p.y); nPoint(2); return 'parry'; }
     if (p.blocking && facing && p.st > 0 && !open) {
       const taken = Math.round(dmg * (1 - CFG.blockReduce) * (100 / (100 + p.def)));
-      const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) * (famStyle().guard || 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
+      const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) * (famStyle().guard || 1) * (famKind().guard || 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
       floater(p.x, p.y - 54, taken, '#c8c8c8'); complete('block'); if (isSei() && !(performance.now() < p.rsH)) { p.rsH = performance.now() + 900; addRes(SEI.resolve.block); if (seiOn()) (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() || isDrg() ? 'plate' : 'guard'); }
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(a) * 60; p.vy += Math.sin(a) * 60;
       if (p.st > 0 && p.st < p.maxSt * RU.guardLow && now4()) { floater(p.x, p.y - 68, 'guard failing', '#d88a3a'); tone(150, .14, 'sawtooth', .05, -40); }
@@ -709,7 +730,7 @@
     if (isSei()) seiHurt(taken, armored, e); if (isFull()) { AZURE.play('plate'); szPuff(p.x + (e.x > p.x ? 9 : -9), p.y - 22 - p.z, SZB.dscale, Math.atan2(e.y - p.y, e.x - p.x)); } else if (isDrg()) { DRAGON.play('plate'); szPuff(p.x + (e.x > p.x ? 5 : -5) * p.scale, p.y - 26 * p.scale, SZB.dscale, Math.atan2(e.y - p.y, e.x - p.x)); }
     if (!armored) {
       if (p.state === 'useItem' && !p.use.applied) floater(p.x, p.y - 66, 'interrupted', '#d8a060');
-      p.flow = 0; p.nHard = poiseDmg >= 50; p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; if (p.gear === 'gear5') { tone(90, .3, 'triangle', .1, 300); } p.stunFor = (p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime) * gm('stun'); if (isSei()) seiFall(p.state); p.move = null; p.blocking = false;
+      p.flow = 0; p.fist = 0; p.nHard = poiseDmg >= 50; p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; if (p.gear === 'gear5') { tone(90, .3, 'triangle', .1, 300); } p.stunFor = (p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime) * gm('stun'); if (isSei()) seiFall(p.state); p.move = null; p.blocking = false;
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx = Math.cos(a) * 110 * gm('push'); p.vy = Math.sin(a) * 110 * gm('push');
     }
     return 'hit';
@@ -735,7 +756,7 @@
   function updatePlayer(dt) {
     if (player.ride != null && rideTick(dt)) return;
     const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
-    p.tcd = Math.max(0, (p.tcd || 0) - dt); p.keen = Math.max(0, (p.keen || 0) - dt); if ((p.flowT = Math.max(0, (p.flowT || 0) - dt)) <= 0) p.flow = 0; p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
+    p.tcd = Math.max(0, (p.tcd || 0) - dt); { const w = IN.move(); p.still = w.x || w.y || p.state === 'dodge' ? 0 : (p.still || 0) + dt; } p.keen = Math.max(0, (p.keen || 0) - dt); if ((p.flowT = Math.max(0, (p.flowT || 0) - dt)) <= 0) p.flow = 0; p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
     if (p.haki > 0 && famWeapon().hakiDrain) p.haki = Math.max(0, p.haki - dt * (famWeapon().hakiDrain - 1));
     catTick(dt); quakeTick(dt); seiTick(dt); flightTick(dt); kitKey(); FK.ask(p, 'tick', p, dt, KW); if (FK.ask(p, 'air', p, dt, KW)) { /* the fruit looks after its own height */ } else if (isFull()) { /* height is in flightTick */ } else if (isSei() && !p.zPad) { BOUND.air(p, dt, true, seiBody().leap, { bounce: seiLand }); p.ghost = p.z > 10; } else if (isQuake() && !p.zPad) { BOUND.air(p, dt, true, GURA.resonance.leap, { bounce: quakeLand }); p.ghost = p.z > 10; } else if (isCat() && !p.zPad && !p.gear) { BOUND.air(p, dt, true, leapOf(), { bounce: catLand }); p.ghost = p.z > 10 || (p.state === 'attack' && p.ghost); } else if (p.gear === 'gear5' || p.zPad) BOUND.air(p, dt, true, { ...N5.air, bounces: nBounces() }, { bounce: nikaLand }); else BOUND.air(p, dt, p.gear === 'bounceman', GEARBY.bounceman.air, BG); nikaTick(dt); if (p.gear === 'bounceman') { const mv = p.state === 'move' && Math.hypot(p.vx, p.vy) > 8, per = mv ? (p.sprinting ? .5 : .46) : BOUND.BEAT, h0 = p.hopT || 0; p.hopT = h0 + dt; if (p.state === 'move' && !(p.z > 0) && Math.floor(p.hopT / per) !== Math.floor(h0 / per)) { tone(mv ? 74 : 60, .1, 'sine', mv ? .09 : .028, 34); if (mv) { noise(.07, .06, 170); STEAM.dust(p.x, p.y, 2, .5); } } }
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;
@@ -1452,7 +1473,7 @@
     spend(CFG.dodgeCost * ST.dodgeCostMul); const m = IN.move();
     p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); if (ST.band.id === 'heavy' || ST.band.id === 'over') complete('heavyload');
     const a = m.mag ? Math.atan2(m.y, m.x) : p.face; p.dodgeX = Math.cos(a); p.dodgeY = Math.sin(a); if (!p.lock) p.face = a;
-    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; p.blocking = false; p.move = null; SFX.roll(); rolled = true; if (isSei()) { (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() ? 'slip' : isDrg() ? 'dash' : 'step'); if (isFull() && p.z > 1) p.fe = Math.max(0, p.fe - FUL.fly.dodge); STEAM.dust(p.x, p.y, 4, .5); } if (p.gear || isCat() || isSei()) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); } if (p.gear === 'gear5') { p.nDir = p.dodgeX; tone(180, .22, 'triangle', .09, 240); if (p.st > 0) { spend(N5.env.cost); const d = p.leap ? 104 : p.dodgeDist * .85; wakeGround(p.x + p.dodgeX * d, p.y + p.dodgeY * d, N5.env.r); } } if (p.gear === 'snakeman') { STEAM.whiff(p.x, p.y, 16, 5, .7); noise(.13, .12, 2300); tone(300, .1, 'triangle', .06, 340); } if (p.gear === 'gear2') { noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
+    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; if (famKind().rollShot) p.reload = 0; p.blocking = false; p.move = null; SFX.roll(); rolled = true; if (isSei()) { (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() ? 'slip' : isDrg() ? 'dash' : 'step'); if (isFull() && p.z > 1) p.fe = Math.max(0, p.fe - FUL.fly.dodge); STEAM.dust(p.x, p.y, 4, .5); } if (p.gear || isCat() || isSei()) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); } if (p.gear === 'gear5') { p.nDir = p.dodgeX; tone(180, .22, 'triangle', .09, 240); if (p.st > 0) { spend(N5.env.cost); const d = p.leap ? 104 : p.dodgeDist * .85; wakeGround(p.x + p.dodgeX * d, p.y + p.dodgeY * d, N5.env.r); } } if (p.gear === 'snakeman') { STEAM.whiff(p.x, p.y, 16, 5, .7); noise(.13, .12, 2300); tone(300, .1, 'triangle', .06, 340); } if (p.gear === 'gear2') { noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
     for (let i = 0; i < 6; i++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 15, life: 0.35, t: 0, c: 'rgba(220,200,160,.8)' });
   }
   function toggleLock() {

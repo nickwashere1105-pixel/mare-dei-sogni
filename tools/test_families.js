@@ -116,10 +116,38 @@ async function main() {
       await wait(2500); await equip(page, 'mogura'); await scene(page, 'brute', 30); await page.evaluate(() => { const g = window.__game, G = window.GAME, p = g.player, a = g.enemies.at(-1); G.DEV.spawn('brute', p.x - 30, p.y); const e = g.enemies.at(-1); e.hp = e.maxHp = 1e6; e.def = { ...a.def }; e.state = 'idle'; e.wander = 1e9; e.wm = false; }); await click(page, 'right'); await wait(1600);
       const d = await page.evaluate(() => window.__game.enemies.map((e) => 1e6 - e.hp)); check(`Bisento's heavy goes all the way round (${d})`, d.length === 2 && d[0] > 0 && d[1] > 0, JSON.stringify(d));
     } else {
-      const st = async (on) => { await wait(2200); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, 'climatact'); await scene(page, 'brute', 22); await page.evaluate(() => { const g = window.__game, e = g.enemies.at(-1); e.def = { ...e.def, detect: 600 }; e.wander = 0; e.cd = 0; g.player.st = g.player.maxSt || g.player.st; }); await page.keyboard.down('KeyQ'); let used = 0, last = null; for (let i = 0; i < 80 && !used; i++) { await wait(50); const r = await page.evaluate(() => ({ st: window.__game.player.st, hp: window.__game.player.hp })); if (last && r.hp < last.hp) used = last.st - r.st; last = r; } await page.keyboard.up('KeyQ'); return used; };
+      const st = async (on) => { await wait(2200); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, 'climatact'); await scene(page, 'brute', 22); await page.evaluate(() => { const g = window.__game, e = g.enemies.at(-1); e.def = { ...e.def, detect: 600 }; e.wander = 0; e.cd = 0; g.player.st = g.player.maxSt || g.player.st; }); await page.keyboard.down('KeyQ'); let used = 0, last = null; for (let i = 0; i < 200 && !used; i++) { await wait(50); const r = await page.evaluate(() => ({ st: window.__game.player.st, hp: window.__game.player.hp })); if (last && r.hp < last.hp) used = last.st - r.st; last = r; } await page.keyboard.up('KeyQ'); return used; };
       const a = await st(false), b = await st(true); check(`Clima-Tact guards with less stamina (${a.toFixed(1)} to ${b.toFixed(1)})`, a > 0 && b < a * 0.95, `${a} ${b}`);
     }
     check(`no errors (${style})`, !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  { // cutlasses, twin weapons, knuckles, guns and the unarmed styles
+    let page, ctx, errors;
+    const as = async (style) => { if (ctx) { check('no errors before ' + style, !errors.length, errors.join(' | ')); await ctx.close(); } ({ page, ctx, errors } = await open(S.url, style)); };
+    // one blow of a kind on a quiet enemy, with the rules on or off: what it dealt and what the move was
+    const blow = async (id, on, o = {}) => { await wait(2500); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await scene(page, 'brute', o.at || 22); await page.evaluate((o) => { const g = window.__game, p = g.player, e = g.enemies.at(-1); p.still = 0; p.shots = o.shots || 0; p.fist = o.fist || 0; if (o.back) e.face = 0; if (o.counter) p.counterT = 1; }, o); if (o.stand) await wait(1500); const x = await page.evaluate(() => window.__game.player.x); await click(page, o.button || 'left'); const m = await page.evaluate(() => { const m = window.__game.player.move; return m && { type: m.type, wu: m.wu, rec: m.rec, armor: !!m.armor, aimed: !!m.aimed, trick: !!m.trick, lunge: m.lunge }; }); await wait(1600); return { m, d: await dealt(page), x: await page.evaluate((x) => window.__game.player.x - x, x), far: await page.evaluate(() => { const g = window.__game; return g.enemies.at(-1).x - g.player.x; }), es: await page.evaluate(() => window.__game.enemies.at(-1).burnT > 0) }; };
+    const pair = async (id, o) => [await blow(id, false, o), await blow(id, true, o)];
+    await as('oneblade');
+    let [a, b] = await pair('kalifawhip', { counter: 1 });
+    check(`a cutlass counter hits harder (${a.d} to ${b.d}) and steps back`, a.m.type === 'counter' && b.d > a.d * 1.15 && b.m.lunge < 0 && b.x < a.x - 4, JSON.stringify([a, b]));
+    [a, b] = await pair('gabanaxes', { back: 1 }); check(`twin weapons hit harder from behind (${a.d} to ${b.d})`, b.d > a.d * 1.18, JSON.stringify([a, b]));
+    [a, b] = await pair('gabanaxes', {}); check('and not from the front', a.d === b.d, JSON.stringify([a, b]));
+    [a, b] = await pair('gintonfa', { back: 1 }); check('tonfas get nothing from behind', a.d === b.d, JSON.stringify([a, b]));
+    await as('boxer');
+    [a, b] = await pair('ironfist', { fist: 4 }); check(`every fifth knuckle blow throws the enemy (${a.far.toFixed(0)} to ${b.far.toFixed(0)} px)`, b.far > a.far + 8, JSON.stringify([a, b]));
+    [a, b] = await pair('ironfist', { counter: 1 }); check('Boxing: the counter comes sooner', b.m.wu < a.m.wu * 0.85, JSON.stringify([a, b]));
+    await as('bruiser'); [a, b] = await pair('unarmed', { button: 'right' }); check('Giant Brawling: the heavy holds, and recovers slower', !a.m.armor && b.m.armor && b.m.rec > a.m.rec, JSON.stringify([a, b]));
+    await as('counter'); [a, b] = await pair('unarmed', { counter: 1 }); check(`Kami-e: a counter hits harder (${a.d} to ${b.d})`, b.d > a.d * 1.15, JSON.stringify([a, b]));
+    await as('tidefist'); [a, b] = await pair('unarmed', {}); check(`Fish-Man Karate goes through armour (${a.d} to ${b.d}), a little slower`, b.d > a.d && b.m.wu > a.m.wu, JSON.stringify([a, b]));
+    await as('flint');
+    [a, b] = await pair('izopistol', { at: 40 }); check(`Flintlock: harder close up (${a.d} to ${b.d})`, b.d > a.d * 1.18, JSON.stringify([a, b]));
+    await wait(1500); await scene(page, 'brute', 60); await equip(page, 'izopistol'); await click(page); await wait(350); const loading = await page.evaluate(() => window.__game.player.reload); await press(page, 'Space');
+    check('a pistol is loaded again by a roll', loading > 0 && await page.evaluate(() => window.__game.player.reload === 0), loading);
+    await as('rifle');
+    [a, b] = await pair('beckman', { at: 200, stand: 1 }); check(`a rifle shot from standing still is aimed (${a.d} to ${b.d})`, !a.m.aimed && b.m.aimed && b.d > a.d * 1.15, JSON.stringify([a, b]));
+    await as('deadeye'); [a, b] = await pair('beckman', { at: 100, stand: 1 }); check(`Deadeye: an aimed shot is a heavy one (${a.d} to ${b.d})`, b.d > a.d * 1.3, JSON.stringify([a, b]));
+    await as('sling'); [a, b] = await pair('kurokabuto', { at: 80, shots: 2 }); check('Sniper King: the third shot is a trick star', !a.m.trick && b.m.trick, JSON.stringify([a, b]));
+    check('no errors (guns)', !errors.length, errors.join(' | ')); await ctx.close();
   }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
