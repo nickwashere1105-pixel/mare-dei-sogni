@@ -414,11 +414,14 @@
   }
   // Step 4 combat rules (COMBAT.RULES). Never while the Admiral's encounter runs: his fight keeps the player rules it was made with
   const RU = COMBAT.RULES, now4 = () => !ADMIRAL.running, winded = () => now4() && player.exhausted;
+  const braced = (E) => RU.brace.on && now4() && !!E.weak; // an ordinary enemy that is not kept from fighting (RULES.brace)
   admiralFight = () => ADMIRAL.running;
-  // the most a plain blow of a weapon may take from a healthy ordinary enemy while the pirate is young (RULES.cap): 1 = no limit. Special moves, ripostes and Devil Fruits have none
+  // the most one blow of a weapon may take from a healthy ordinary enemy (RULES.cap): 1 = no limit. Ripostes and Devil Fruits have none
+  const weaponBlow = (m) => !player.gear && !player.form && !(m.fruit || m.kit || m.claw || m.quake || m.sei || m.az);
   function blowCap(t, m) {
-    const p = player, C = RU.cap; if (!RU.balance.on || !now4() || !t.def || !t.def.weak || t.def.figure || p.gear || p.form || m.fruit || m.kit || m.claw || m.quake || m.sei || m.az || !['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)) return 1;
-    return Math.min(1, C.share + (1 - C.share) * clamp((PROG.levelOf(prog) - C.until) / (C.gone - C.until), 0, 1));
+    const C = RU.cap; if (!RU.balance.on || !now4() || !t.def || !t.def.weak || t.def.figure || !weaponBlow(m)) return 1;
+    const plain = ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type); if (!plain && m.type !== 'skill' && m.type !== 'skill2') return 1;
+    const from = plain ? C.share : C.special; return from + ((plain ? C.top : 1) - from) * clamp((PROG.levelOf(prog) - C.until) / (C.full - C.until), 0, 1);
   }
   // one of the pirate's own ways of fighting: no fruit, form or Gear has taken over the body. Running attacks belong to these
   const plain = () => !player.gear && !clawOn() && !fistOn() && !seiOn() && !isFull() && !isDrg() && !isHyb() && !FK.armed(player, player) && !player.wb.prof.ranged;
@@ -474,6 +477,7 @@
   function airDash() { const p = player, B = GEARBY.bounceman.air, m = IN.move(); if (p.airN <= 0) { floater(p.x, p.y - 74, 'No rebounds left', '#aaa'); return; } if (!canAct()) { floater(p.x, p.y - 54, 'No stamina', '#d88a3a'); return; } const a = m.mag ? Math.atan2(m.y, m.x) : p.face; if (!p.lock) p.face = a; p.vx = Math.cos(a) * B.dash; p.vy = Math.sin(a) * B.dash; p.zv = B.up * 1.1; p.fall = false; airKick(B, 1); }
 
   // =============== COMBAT ===============
+  let blowSeq = 0; // every move started has a number of its own, which the copies made of it keep
   function startMove(kind, slot) {
     if (player.swim) { floater(player.x, player.y - 40, 'Not while swimming', '#aaa'); return false; }
     const run = kind === 'run'; if (run) kind = 'dodgeAtk';
@@ -508,13 +512,13 @@
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
     if (run) mvd = { ...mvd, ...RU.run, m: RU.run.m };
-    const paid = mvd.stam * (p.haki > 0 ? 1 - HT.flow : 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1);
+    const paid = mvd.stam * (p.haki > 0 ? 1 - HT.flow : 1) * (kind === 'fruit' || claw || qk || sz || fz || kk ? 1 : p.wb.stamMul) * (kind === 'light' ? ST.lightStamMul : 1) * ((now4() && RU.balance.on && !claw && !qk && !sz && !fz && !kk && kind !== 'fruit' && RU.balance.stam[p.wb.kind]) || 1);
     if (mvd.stam) spend(paid);
     if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, charge: 0, paid };
     if (swid) SWORDS.used(p, swid);
     if (p.lock && p.lock.alive) p.face = Math.atan2(p.lock.y - p.y, p.lock.x - p.x);
     if (mvd.parts === 'escape') p.dodgedBy = null;
-    p.state = 'attack'; p.t = 0; p.move = { ...mvd, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
+    p.state = 'attack'; p.t = 0; p.move = { ...mvd, uid: ++blowSeq, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
     if (kind === 'light' && !['neko:lunge', 'neko:air', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip) && p.move.lunge) p.move.step = stepOf(p.move); // M1 only takes a small step
     if (kind === 'light' && !['neko:lunge', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip)) { p.combo++; p.comboT = 0; }
     if (kind !== 'light') p.combo = 0;
@@ -558,8 +562,9 @@
     if (t.def && t.def.faces) { const n = Math.min(3, Math.floor((1 - t.hp / t.maxHp) * 4 + 1e-6)), want = t.def.faces[n]; if (p.gear !== want) { dmg = Math.max(1, Math.round(dmg * U5.faces)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 700; floater(t.x, t.y - 84, 'only ' + GEARBY[want].short, GEARBY[want].color, true); } } dmg = Math.min(dmg, Math.max(1, Math.ceil(t.hp - t.maxHp * (1 - (n + 1) / 4)))); } // one face at a time
     if (t.def && t.def.seen && m.fruit) { const c = p.move && p.move.clip, mv = p.move; if (mv && t.sawM !== mv) { t.dull = t.saw === c; t.saw = c; t.sawM = mv; } if (t.dull) { dmg = Math.max(1, Math.round(dmg * U5.seen)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 900; floater(t.x, t.y - 84, 'he has seen it already', '#9ab0c8'); } } } if (t.def && t.def.lesson && Object.keys(TRIAL.used || {}).length < 4) dmg = Math.min(dmg, Math.max(0, Math.floor(t.hp - 1)));
     if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state) && !(HT.inner && p.haki > 0 && m.type === 'heavy')) { dmg = Math.max(1, Math.round(dmg * (m.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
-    const cap = riposte ? 1 : blowCap(t, m); if (cap < 1) { if (t.capM !== m) { t.capM = m; t.capD = 0; } dmg = Math.min(dmg, Math.max(1, Math.round(t.maxHp * cap) - t.capD)); t.capD += dmg; } // all the hits of one blow count together
+    const cap = riposte ? 1 : blowCap(t, m); if (cap < 1) { if (t.capM !== (m.uid || m)) { t.capM = m.uid || m; t.capD = 0; } dmg = Math.min(dmg, Math.max(1, Math.round(t.maxHp * cap) - t.capD)); t.capD += dmg; } // all the hits of one blow count together
     let stag = m.stag * (SP.mods.stagger || 1) * (p.haki > 0 ? 1 + HT.hardStag : 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
+    if (t.def && braced(t.def) && t.state === 'windup' && weaponBlow(m) && (m.type === 'light' || m.type === 'dodgeAtk')) stag = 0; // a light blow does not stop an ordinary enemy's swing: get out of the way, or break it with a heavy one
     if (t.def && t.def.figure) { const q = MINDOF(t).soften(t, m, dmg, stag, fromProjectile); if (!q) return; [dmg, stag] = q; } // a body of light: see admiral.js
     t.flash = 0.12; hitStop = Math.max(hitStop, CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1)); shake = Math.max(shake, m.type === 'heavy' || riposte ? 3 : 1.5); // the greatest blow of this moment counts: a giant foot shakes the ground also when somebody is under it
     if (m.claw) { BG.clawHit(t, ang, m.fang ? 'bite' : m.big ? 'big' : ''); if (m.hyb && p2king() && m.big) kingSpark(t); addMom(m.type === 'light' && p.combo >= 4 ? CAT.momentum.combo : CAT.momentum.hit); if (t.kind !== 'dummy') train('neko', 1); }
@@ -600,7 +605,7 @@
     kb /= t.def.mass || 1; t.vx += Math.cos(ang) * kb * 3; t.vy += Math.sin(ang) * kb * 3;
     if (t.state !== 'parried' && !(t.steady > 0 && now4())) { t.poise -= stag; t.poiseT = 0; }
     if (t.hp <= 0) return killEnemy(t);
-    if (t.poise <= 0 && t.state !== 'parried') { if (t.iceT <= 0 && !(t.holdT > 0)) { t.state = 'stagger'; t.t = 0; t.stunFor = t.reel ? 2.2 : 1; steady(t); } t.reel = false; t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); tell({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
+    if (t.poise <= 0 && t.state !== 'parried') { if (t.iceT <= 0 && !(t.holdT > 0)) { t.state = 'stagger'; t.t = 0; t.stunFor = t.reel ? 2.2 : braced(t.def) ? RU.brace.stun : 1; steady(t); } t.reel = false; t.poise = t.def.poise; t.atk = null; floater(t.x, t.y - 64, 'STAGGER', '#ffb060'); tell({ k: 'say', i: t.id, t: 'STAGGER', c: '#ffb060' }); }
     else if (t.state === 'idle' || t.state === 'chase') { t.state = 'chase'; }
   }
   // each pirate's own bounty for an enemy: all of it for whoever hurt it the most, for the others the part they earned next to that
@@ -1595,7 +1600,7 @@
         let go = PLACE.rough && !E.keep ? hunt(e, p, d, dt) : 0; if (e.state !== 'chase') break; if (go) { mvx = go[0]; mvy = go[1]; if (e.way.p && e.way.p.straight && e.eye) e.face = toP; break; } if (go === null && !(e.eye && d <= E.attackRange)) { if (e.eye) e.face = toP; break; }
         e.face = toP; if (E.keep) { const s = Math.sin(e.id * 9 + performance.now() / 1300) > 0 ? 1 : -1, r = clamp((E.keep - d) / 40, -1, 1); mvx = -dx / d * r - dy / d * s * .8; mvy = -dy / d * r + dx / d * s * .8; break; } // runners: they circle at a distance and never strike
         if (d > E.attackRange) { mvx = dx / d; mvy = dy / d; }
-        else if (e.cd <= 0) { const X = RU.crush, big = now4() && !E.noHeavy, crush = big && p.blocking && Math.random() < X.onGuard * .5; let heavy = !E.noHeavy && Math.random() < 0.32; e.atk = crush || (heavy && big && Math.random() < X.share) ? { name: 'crush', wu: E.windup * X.wu * (e.quick || 1), act: E.active, rec: E.recover * 1.35, dmg: E.dmg * X.dmg, stag: X.stag, reach: E.reach + X.reach, lunge: X.lunge } : heavy ? { name: 'slam', wu: E.windup * 1.55 * (e.quick || 1), act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup * (e.quick || 1), act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; if (e.atk.name === 'crush') SFX.crush(); else SFX.telegraph(); }
+        else if (e.cd <= 0) { const X = RU.crush, big = now4() && !E.noHeavy, crush = big && p.blocking && Math.random() < X.onGuard * .5; let heavy = !E.noHeavy && Math.random() < 0.32; e.atk = crush || (heavy && big && Math.random() < X.share) ? { name: 'crush', wu: E.windup * X.wu * (e.quick || 1), act: E.active, rec: E.recover * 1.35, dmg: E.dmg * X.dmg, stag: X.stag, reach: E.reach + X.reach, lunge: X.lunge } : heavy ? { name: 'slam', wu: E.windup * 1.55 * (e.quick || 1), act: E.active, rec: E.recover * 1.2, dmg: E.dmg * 1.6, stag: 60, reach: E.reach + 6, lunge: 26 } : { name: 'swing', wu: E.windup * (e.quick || 1) * (braced(E) ? RU.brace.windup : 1), act: E.active, rec: E.recover, dmg: E.dmg, stag: 30, reach: E.reach, lunge: 14 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; if (e.atk.name === 'crush') SFX.crush(); else SFX.telegraph(); }
         else { mvx = -dy / d * 0.5; mvy = dx / d * 0.5; sp *= 0.5; } // circle while waiting
         break;
       case 'windup': { const slow = Math.min(e.slowT > 0 ? e.slowK : 1, FK.slowOf(e)); if (slow < 1) e.t -= dt * (1 - slow) * 0.5; } if (e.t < e.atk.wu * 0.6) e.face = toP; if (e.t >= e.atk.wu) { e.state = 'attack'; e.t = 0; } break;
@@ -1606,7 +1611,7 @@
         break;
       }
       case 'recover': if (e.t >= e.atk.rec) { e.state = 'chase'; e.t = 0; e.cd = E.cooldown * (0.7 + Math.random() * 0.6); e.atk = null; } break;
-      case 'stagger': if (e.t >= (e.stunFor || 1)) { e.state = 'chase'; e.t = 0; e.cd = 0.4; } break;
+      case 'stagger': if (e.t >= (e.stunFor || 1)) { e.state = 'chase'; e.t = 0; e.cd = braced(E) ? 0 : 0.4; } break;
       case 'parried': if (e.t >= CFG.parryStun) { e.state = 'chase'; e.t = 0; e.cd = 0.5; } break;
     }
     if (e.toon && e.toon.k === 'hop' && performance.now() - e.toon.t0 < 750) mvx = mvy = 0; else if (ZONES.length && sp && rubberAt(e.x, e.y)) sp *= N5.env.slow; // hard to run on rubber

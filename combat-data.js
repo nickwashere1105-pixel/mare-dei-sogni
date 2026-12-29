@@ -27,10 +27,15 @@ window.COMBAT = (() => {
   const RULES = {
     // the weapon damage system (Nick, 2026-12-29). balance.on false = the old damage and the old enemy health, all at once
     balance: { on: true, attr: 0.03, sword: 0.06, fist: 0.75,
-      base: { unarmed: 36, katana: 92, katana2: 89, katana3: 97, cutlass: 98, greatsword: 150, daggers: 95, knuckles: 70, staff: 140, spear: 126, pistol: 125, rifle: 150, slingshot: 85 },
+      base: { unarmed: 36, katana: 92, katana2: 89, katana3: 88, cutlass: 98, greatsword: 150, daggers: 95, knuckles: 70, staff: 110, spear: 126, pistol: 125, rifle: 150, slingshot: 85 },
       typical: { katana: 150, cutlass: 158, greatsword: 168, daggers: 150, knuckles: 110, staff: 115, spear: 126, pistol: 104, rifle: 128, slingshot: 112 },
-      hp: { marine: 200, scamp: 220, rogue: 240 }, grow: 0.02 },
-    cap: { share: 0.65, until: 10, gone: 25 }, // a plain blow on an ordinary enemy: at most this share of its health up to level `until`, no limit from level `gone`
+      hp: { marine: 200, scamp: 220, rogue: 240 }, grow: 0.02,
+      stam: { katana3: 1.12 } }, // three swords cost more breath than one or two
+    // the most one blow may take from a healthy ordinary enemy. plain blows: `share` up to level `until`, then up to `top` at level `full` and after.
+    // special weapon moves (all their hits together): `special` up to level `until`, no limit from level `full`. A riposte has no limit: one parry earns it
+    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25 },
+    // an ordinary enemy is not kept from fighting: its first stagger is short, it strikes as soon as it is out of it, its ordinary swing comes a little quicker, and light blows do not break a blow it has already started
+    brace: { on: true, stun: 0.55, windup: 0.8 }, // windup = the wind-up of its ordinary swing, as a share of the listed one
     // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
     steady: { weak: 1.6, strong: 2.6, chief: 3.6 },
     // one parry, one riposte: the first blow that lands on a parried enemy is critical, then it only reels for this long

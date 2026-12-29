@@ -38,10 +38,11 @@ const weapons = (page) => page.evaluate(() => Object.values(ITEMS.DB).filter((d)
 
 // [style, main, off, third]
 const BUILDS = [
-  ['oneblade', 'wado'], ['oneblade', 'yubashiri'], ['oneblade', 'durandal'], ['katana', 'enma'], ['twin', 'wado', 'kitetsu'], ['santoryu', 'wado', 'kitetsu', 'shusui'], ['santoryu', 'enma', 'habakiri', 'shodaikitetsu'], ['heavy', 'ragnir'],
+  ['oneblade', 'wado'], ['oneblade', 'yubashiri'], ['oneblade', 'durandal'], ['katana', 'enma'], ['twin', 'wado', 'kitetsu'], ['santoryu', 'wado', 'kitetsu', 'shusui'], ['santoryu', 'enma', 'habakiri', 'shodaikitetsu'], ['twin', 'enma', 'habakiri'], ['heavy', 'ragnir'], ['heavy', 'yoru'], ['heavy', 'hassaikai'], ['heavy', 'dosunhammer'],
+  ['thrust', 'jitte'], ['thrust', 'onitake'], ['thrust', 'nonosama'], ['thrust', 'sabopipe'], ['thrust', 'kumadoristaff'], ['thrust', 'climatact'], ['thrust', 'murakumogiri'], ['thrust', 'mogura'], ['thrust', 'daisenso'],
   ['bare', 'unarmed'], ['boxer', 'ironfist'], ['bruiser', 'unarmed'], ['flow', 'unarmed'], ['counter', 'unarmed'], ['guardd', 'jitte'], ['tidefist', 'unarmed'],
 ];
-const equip = (page, [, main, off, third]) => page.evaluate(([main, off, third]) => { const g = window.GAME; for (const [slot, id] of [['main', main], ['off', off], ['third', third]]) { if (!id || id === 'unarmed') { g.equipSlot(slot, null); continue; } const e = g.inv.items.find((x) => x.id === id) || g.inv.add(id); if (!e) return 'no item ' + id; g.equipSlot(slot, e.uid); } const p = window.__game.player; return `${p.wb.kind} ${p.wb.atk}`; }, [main, off, third]);
+const equip = (page, [, main, off, third]) => page.evaluate(([main, off, third]) => { const g = window.GAME; for (const [slot, id] of [['main', main], ['off', off], ['third', third]]) { if (!id || id === 'unarmed') { g.equipSlot(slot, null); continue; } const e = g.inv.items.find((x) => x.id === id) || g.inv.add(id); if (!e) throw new Error('no item ' + id); g.equipSlot(slot, e.uid); } const p = window.__game.player; return `${p.wb.kind} ${p.wb.atk}`; }, [main, off, third]);
 // one fight: the pirate stays in reach and presses one button again and again. the pirate cannot die, so every attack the enemy starts is counted
 const fight = (page, kind, button) => page.evaluate(([kind, button]) => {
   const g = window.__game, G = window.GAME, p = g.player, cv = document.querySelector('canvas');
@@ -117,8 +118,40 @@ async function against() {
   await ctx.close(); B.close();
 }
 
+// every weapon's special moves (F, and Y where it has one), each used once on a healthy Marine
+async function specials() {
+  const S = await serve(HERE), over = [], rows = [], errs = [];
+  for (const style of ['oneblade', 'heavy', 'thrust', 'boxer', 'flint', 'rifle', 'sling', 'twin', 'santoryu', 'katana', 'bruiser', 'flow', 'counter', 'guardd', 'tidefist', 'bare']) {
+    const { page, ctx, errors } = await open(S.url, style);
+    const list = await page.evaluate((style) => { const two = { twin: 2, santoryu: 3 }[style], W = Object.values(ITEMS.DB).filter((d) => d.cat === 'weapon'); const kinds = { oneblade: ['katana', 'cutlass'], heavy: ['greatsword'], thrust: ['staff', 'spear'], boxer: ['knuckles', 'daggers'], flint: ['pistol'], rifle: ['rifle'], sling: ['slingshot'] }[style]; if (two) return [['wado', 'kitetsu', two > 2 ? 'shusui' : null]]; if (!kinds) return [[style === 'katana' ? 'enma' : 'unarmed']]; return W.filter((d) => kinds.includes(d.kind)).map((d) => [d.id]); }, style);
+    for (const L of [1, 10, 25, 30]) {
+      await levelTo(page, L);
+      for (const [main, off, third] of list) {
+        await equip(page, [style, main, off, third]);
+        for (const code of ['KeyF', 'KeyY']) {
+          const r = await page.evaluate((code) => {
+            const g = window.__game, G = window.GAME, p = g.player;
+            G.DEV.clear(); G.DEV.refill(); window.__run(1500); G.DEV.clear(); Object.assign(p, { state: 'move', t: 0, move: null, buffer: null, invuln: 0, combo: 0, exhausted: false, vx: 0, vy: 0, reload: 0, wcd: {} }); p.maxHp = p.hp = 1e7;
+            G.DEV.put(p, g.spawnPoint.x, g.spawnPoint.y + 60); G.DEV.spawn('marine', p.x + 30, p.y); const e = g.enemies.at(-1); e.def = { ...e.def, detect: 0, speed: 0 }; e.wander = 1e9; e.wm = false; p.face = 0; p.lock = e; window.__run(50);
+            window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); window.__run(50); window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+            const m = p.move; if (!m || (m.type !== 'skill' && m.type !== 'skill2')) return null;
+            let burnt = false; for (let t = 0; t < 5000; t += 50) { p.hp = p.maxHp; window.__run(50); if (e.burnT > 0) burnt = true; }
+            return { share: Math.round(100 * (e.maxHp - Math.max(0, e.hp)) / e.maxHp), dead: !e.alive, burnt }; // a burn that finishes the last tenth is not a blow
+          }, code);
+          if (r) { rows.push({ style, main, L, key: code.slice(3), ...r }); if (r.dead && L <= 10 && r.share > 95 && !r.burnt) over.push(`${main} ${code.slice(3)} L${L}`); }
+        }
+      }
+    }
+    errs.push(...errors); await ctx.close();
+  }
+  S.close();
+  for (const L of [1, 10, 25, 30]) { const R = rows.filter((r) => r.L === L); console.log(`specials at level ${L}: ${R.length} used, ${R.filter((r) => r.share > 0).length} landed, ${R.filter((r) => r.dead).length} felled a healthy Marine${L > 10 ? ': ' + R.filter((r) => r.dead).map((r) => r.main + ' ' + r.key).join(', ') : ''}`); }
+  check('up to level 10 no special move fells a healthy ordinary enemy at once', rows.length > 100 && !over.length, over.join(', '));
+  check('no errors using the special moves', !errs.length, errs.slice(0, 5).join(' | '));
+}
+
 async function fights() {
-  const S = await serve(HERE), levels = (process.env.LEVELS || '1,10,30,60').split(',').map(Number), only = process.env.STYLES && process.env.STYLES.split(',');
+  const S = await serve(HERE), levels = (process.env.LEVELS || '1,10,25,30').split(',').map(Number), only = process.env.STYLES && process.env.STYLES.split(',');
   const rows = [], errs = [];
   for (const b of BUILDS) {
     if (only && !only.includes(b[0])) continue;
@@ -135,12 +168,15 @@ async function fights() {
   for (const r of rows) console.log(`${r.build} (${r.held}) | ${r.L} | ${r.kind} | ${r.how} | ${r.secs === null ? '>60' : r.secs} | ${r.blows} | ${r.attacks} | ${r.worst}`);
   const early = rows.filter((r) => r.L <= 10 && (r.kind === 'marine' || r.kind === 'rogue'));
   check('up to level 10 no plain blow takes more than 65% of an ordinary enemy', early.every((r) => r.worst <= 66), JSON.stringify(early.filter((r) => r.worst > 66)));
+  const ordinary = rows.filter((r) => r.kind === 'marine' || r.kind === 'rogue');
+  check('at no level does one plain blow fell a healthy ordinary enemy', ordinary.every((r) => r.blows > 1 && r.worst <= 86), JSON.stringify(ordinary.filter((r) => r.blows < 2 || r.worst > 86)));
+  check('an ordinary enemy in reach starts at least one attack before it falls, under light attacks', ordinary.filter((r) => r.how === 'light').every((r) => r.attacks >= 1), ordinary.filter((r) => r.how === 'light' && !r.attacks).map((r) => r.build + ' L' + r.L + ' ' + r.kind).join(', '));
   check('every build lands blows', rows.every((r) => r.blows > 0), JSON.stringify(rows.filter((r) => !r.blows)));
   check('no errors in the fights', !errs.length, errs.join(' | '));
 }
 
 (async () => {
   browser = await chromium.launch();
-  await order(); if (OTHER) await against(); if (!process.env.NOFIGHTS) await fights();
+  await order(); if (OTHER) await against(); if (!process.env.NOSPECIALS) await specials(); if (!process.env.NOFIGHTS) await fights();
   await browser.close(); console.log(failed ? failed + ' failed' : 'all good'); process.exit(failed ? 1 : 0);
 })();
