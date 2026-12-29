@@ -439,6 +439,7 @@
     const W = famWeapon(), K = famKind().keen;
     if (K && !riposte && (m.keen || (p.keen > 0 && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)))) { m.keen = 1; p.keen = 0; E.m *= K.m; E.pierce = K.pierce; }
     if (m.draw) E.m *= m.draw;
+    const F = famKind().flow; if (F && m.type === 'light' && !m.flowed) { m.flowed = 1; if (p.flowFoe !== t) { p.flowFoe = t; p.flow = 0; } if ((p.flow || 0) < F.max && (p.flow = (p.flow || 0) + 1) === F.max) floater(p.x, p.y - 68, 'FLOWING', '#bfe8ff'); p.flowT = F.for; }
     E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = W.stag || 1; E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
     return E;
   }
@@ -529,7 +530,8 @@
     if (swid) { const no = SWORDS.veto(p, swid); if (no) { floater(p.x, p.y - 54, no, '#aaa'); return false; } mvd = SWORDS.move(p, swid); clip = 'cast:' + swid; }
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
-    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
+    const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
+    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
@@ -703,7 +705,7 @@
     if (isSei()) seiHurt(taken, armored, e); if (isFull()) { AZURE.play('plate'); szPuff(p.x + (e.x > p.x ? 9 : -9), p.y - 22 - p.z, SZB.dscale, Math.atan2(e.y - p.y, e.x - p.x)); } else if (isDrg()) { DRAGON.play('plate'); szPuff(p.x + (e.x > p.x ? 5 : -5) * p.scale, p.y - 26 * p.scale, SZB.dscale, Math.atan2(e.y - p.y, e.x - p.x)); }
     if (!armored) {
       if (p.state === 'useItem' && !p.use.applied) floater(p.x, p.y - 66, 'interrupted', '#d8a060');
-      p.nHard = poiseDmg >= 50; p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; if (p.gear === 'gear5') { tone(90, .3, 'triangle', .1, 300); } p.stunFor = (p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime) * gm('stun'); if (isSei()) seiFall(p.state); p.move = null; p.blocking = false;
+      p.flow = 0; p.nHard = poiseDmg >= 50; p.state = poiseDmg > p.poise * ST.staggerTh ? 'stagger' : 'hurt'; p.t = 0; if (p.gear === 'gear5') { tone(90, .3, 'triangle', .1, 300); } p.stunFor = (p.state === 'stagger' ? CFG.staggerTime : CFG.hurtTime) * gm('stun'); if (isSei()) seiFall(p.state); p.move = null; p.blocking = false;
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx = Math.cos(a) * 110 * gm('push'); p.vy = Math.sin(a) * 110 * gm('push');
     }
     return 'hit';
@@ -729,7 +731,7 @@
   function updatePlayer(dt) {
     if (player.ride != null && rideTick(dt)) return;
     const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
-    p.tcd = Math.max(0, (p.tcd || 0) - dt); p.keen = Math.max(0, (p.keen || 0) - dt); p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
+    p.tcd = Math.max(0, (p.tcd || 0) - dt); p.keen = Math.max(0, (p.keen || 0) - dt); if ((p.flowT = Math.max(0, (p.flowT || 0) - dt)) <= 0) p.flow = 0; p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
     if (p.haki > 0 && famWeapon().hakiDrain) p.haki = Math.max(0, p.haki - dt * (famWeapon().hakiDrain - 1));
     catTick(dt); quakeTick(dt); seiTick(dt); flightTick(dt); kitKey(); FK.ask(p, 'tick', p, dt, KW); if (FK.ask(p, 'air', p, dt, KW)) { /* the fruit looks after its own height */ } else if (isFull()) { /* height is in flightTick */ } else if (isSei() && !p.zPad) { BOUND.air(p, dt, true, seiBody().leap, { bounce: seiLand }); p.ghost = p.z > 10; } else if (isQuake() && !p.zPad) { BOUND.air(p, dt, true, GURA.resonance.leap, { bounce: quakeLand }); p.ghost = p.z > 10; } else if (isCat() && !p.zPad && !p.gear) { BOUND.air(p, dt, true, leapOf(), { bounce: catLand }); p.ghost = p.z > 10 || (p.state === 'attack' && p.ghost); } else if (p.gear === 'gear5' || p.zPad) BOUND.air(p, dt, true, { ...N5.air, bounces: nBounces() }, { bounce: nikaLand }); else BOUND.air(p, dt, p.gear === 'bounceman', GEARBY.bounceman.air, BG); nikaTick(dt); if (p.gear === 'bounceman') { const mv = p.state === 'move' && Math.hypot(p.vx, p.vy) > 8, per = mv ? (p.sprinting ? .5 : .46) : BOUND.BEAT, h0 = p.hopT || 0; p.hopT = h0 + dt; if (p.state === 'move' && !(p.z > 0) && Math.floor(p.hopT / per) !== Math.floor(h0 / per)) { tone(mv ? 74 : 60, .1, 'sine', mv ? .09 : .028, 34); if (mv) { noise(.07, .06, 170); STEAM.dust(p.x, p.y, 2, .5); } } }
     if (p.comboT > CFG.comboReset && p.state !== 'attack') p.combo = 0;

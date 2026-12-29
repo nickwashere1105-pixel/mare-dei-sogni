@@ -73,6 +73,22 @@ async function main() {
     check(`${style} uses ${want} and it lands`, m && m.name === want && (await dealt(page)) > 0, JSON.stringify([m, await dealt(page)]));
     check(`no errors (${style})`, !errors.length, errors.join(' | ')); await ctx.close();
   }
+  for (const [style, hands] of [['twin', ['wado', 'kitetsu']], ['santoryu', ['wado', 'kitetsu', 'shusui']]]) { // two and three swords
+    const { page, ctx, errors } = await open(S.url, style);
+    await equip(page, ...hands); await wait(300); await scene(page);
+    const times = async () => { const out = []; let last = null; for (let i = 0; i < 50 && out.length < 7; i++) { await click(page); const r = await page.evaluate(() => { const p = window.__game.player, m = p.move; return { flow: p.flow || 0, clip: m && m.clip, wu: m && m.wu, armor: !!(m && m.armor) }; }); if (r.clip && r.clip + r.wu !== last) { out.push(r); last = r.clip + r.wu; } await wait(120); } return out; };
+    const rows = await times();
+    if (style === 'twin') {
+      check('two swords: blows that land quicken the combo, up to a limit', Math.max(...rows.map((r) => r.flow)) === 5, JSON.stringify(rows));
+      const later = rows.filter((r) => r.clip === 'light0'); check('and the same cut comes out sooner', later.length > 1 && later.at(-1).wu < later[0].wu * 0.9, JSON.stringify(later));
+      await wait(2500); check('and it is lost when you stop', await page.evaluate(() => window.__game.player.flow === 0));
+    } else {
+      check('three swords: the third cut is not interrupted, the others are', rows.some((r) => r.clip === 'light2' && r.armor) && rows.every((r) => r.armor === (r.clip === 'light2')), JSON.stringify(rows));
+      await wait(1800); await scene(page); await click(page, 'right'); const h = await move(page); check('nor is the heavy blow', h && await page.evaluate(() => !!window.__game.player.move.armor), JSON.stringify(h));
+      await wait(1800); await page.evaluate(() => { FAMILIES.on = false; }); await scene(page); await click(page, 'right'); check('switched off, it can be', await page.evaluate(() => !!window.__game.player.move && !window.__game.player.move.armor));
+    }
+    check(`no errors (${style} family)`, !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };

@@ -8,6 +8,11 @@ window.FAMILIES = {
   kinds: {
     // one katana: a parry, or a roll through a blow, sharpens the next cut. for = seconds it stays sharp · m = damage · pierce = share of the defence it ignores
     katana: { keen: { for: 4, m: 1.25, pierce: 1 } },
+    // two swords: keep landing light blows on one enemy and the combo quickens. step = time saved per blow that lands after the first `from` · max = blows counted
+    // for = seconds without landing before it is lost. A new enemy starts it again, so an ordinary enemy is not cut down any sooner
+    katana2: { flow: { step: 0.05, from: 2, max: 5, for: 1.6 } },
+    // three swords: the third cut of the combo and the heavy blow are not interrupted by a light hit. light = which cut of the combo, counted from 0
+    katana3: { firm: { light: 2 } },
   },
   // a fighting style, with the weapons it is made for
   styles: {
