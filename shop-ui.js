@@ -10,14 +10,14 @@ window.SHOPUI = (() => {
   html body #sv .row .nm{font-size:21px}html body #sv .row .nm small{font-size:15px}
   html body #sv .row .pc{min-width:104px;text-align:right;font-size:21px;color:var(--gold)}html body #sv .row .pc small{display:block;font-size:14px;color:var(--dim)}
   html body #sv .row.poor .pc{color:var(--bad)}html body #sv .row.out{opacity:.42}html body #sv .row.out .pc{color:var(--dim)}
-  html body #sv .row.star{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 40%,#3c121e),var(--sel) 80%);padding:9px 8px;margin:0 0 9px;box-shadow:inset 0 0 0 2px var(--rc)}
+  html body #sv .row.star{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 40%,#2f4f9e),var(--sel) 80%);padding:9px 8px;margin:0 0 9px;box-shadow:inset 0 0 0 2px var(--rc)}
   html body #sv .row.star .nm{font-size:25px}html body #sv .row.star .nm::before{content:"★ ";color:var(--rc)}
   html body #sv .row.star.top2::after{content:"";position:absolute;inset:3px;border:1px solid var(--rc);opacity:.6;pointer-events:none}
   html body #sv .news{border:2px solid var(--rc,var(--gold));padding:8px 12px;margin:0 0 8px;font-size:18px;background:var(--sel)}
   html body #sv .news b{font-family:var(--head);font-weight:400;font-size:30px;color:color-mix(in srgb,var(--rc,#ffcf6a) 55%,#fff);display:block;line-height:1.1}
   html body #sv .price{font-family:var(--head);font-size:50px;color:var(--gold);line-height:1}
-  html body #sv .buy{display:block;width:100%;padding:12px;font:inherit;font-size:26px;color:#fff0cc;text-shadow:0 2px 0 #4a2a26;background:#8c1626;border:0 solid;border-width:9px;border-image:url(ui/thin-on.png) 15 / 15px / 0 stretch;cursor:pointer}
-  html body #sv .buy:hover:not([disabled]){background:#a81c2c}html body #sv .buy[disabled]{filter:grayscale(1);opacity:.5;cursor:default}
+  html body #sv .buy{display:block;width:100%;padding:12px;font:inherit;font-size:26px;color:#fff0cc;text-shadow:0 2px 0 #4a2a26;background:#c81c44;border:3px solid #15132a;border-radius:16px;cursor:pointer}
+  html body #sv .buy:hover:not([disabled]){background:#e8224e}html body #sv .buy[disabled]{filter:grayscale(1);opacity:.5;cursor:default}
   html body #sv .why{font-size:18px;color:var(--bad);min-height:46px}html body #sv .why.good{color:var(--good)}
   html body #sv .clock{margin-top:auto;font-size:18px;color:var(--dim);border-top:2px solid var(--hair);padding-top:8px}html body #sv .clock b{color:var(--parch);font-size:24px;display:block}
   @media (prefers-reduced-motion:no-preference){html body #sv .row.star .ic{animation:svg 3.4s ease-in-out infinite}@keyframes svg{50%{box-shadow:0 0 14px var(--rc)}}}`;
