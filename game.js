@@ -228,8 +228,9 @@
   const ON = COMBAT.ONLINE, mates = new Map(), crewmates = new Map(); // id -> friend's pirate, shaped like `player` so the same renderer draws it. crewmates = everybody in the room, mates = only those who are in my place now
   const enemyScale = () => 1 + ON.hpPerPirate * mates.size;
   // how much stronger an ordinary enemy is (k = 'hp' or 'dmg'): it follows the average level of the pirates here
-  function grow(kind, k) { if (!COMBAT.FOE.kinds.includes(kind)) return 1; const L = [PROG.levelOf(prog), ...[...mates.values()].filter((q) => q.seen && !q.away).map((q) => q.lv || 1)]; return 1 + COMBAT.FOE[k] * (clamp(L.reduce((a, v) => a + v, 0) / L.length, 1, PROG.CONFIG.levelMax) - 1); }
+  function grow(kind, k) { if (!COMBAT.FOE.kinds.includes(kind)) return 1; const L = TESTER.foeLv ? [TESTER.foeLv] : [PROG.levelOf(prog), ...[...mates.values()].filter((q) => q.seen && !q.away).map((q) => q.lv || 1)]; return 1 + COMBAT.FOE[k] * (clamp(L.reduce((a, v) => a + v, 0) / L.length, 1, PROG.CONFIG.levelMax) - 1); }
   let eid = 0;
+  const TESTER = { foeLv: 0, tick: null }; // set only by the developer menu (GAME.TEST, below)
   const enemies = [], projectiles = [], particles = [], floaters = [];
   const dummy = { kind: 'dummy', x: props[2].x, y: props[2].y, r: 7, hp: Infinity, maxHp: Infinity, alive: true, name: 'Training Dummy', flash: 0, shake: 0, dps: [], state: 'idle', poise: 1e9 };
   const MINDOF = () => ADMIRAL; // who thinks for an enemy that has a mind of its own
@@ -2691,7 +2692,8 @@
         MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Haki Tree <small>${IN.name(IN.binds.hakitree.kb)}</small>`, () => { closeMenu(); window.HAKIUI.open(); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
         MI(`Wanted poster <small>${berry(p.bounty)}</small>`, () => openMenu('wanted', true)),
         MI(NET.online ? `Online room <small>${NET.code} · ${crewmates.size + 1} pirate${crewmates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
-        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')) ] };
+        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')), ...(TESTER.menu ? [MI('Developer Testing Mode', () => openMenu('dev', true))] : []) ] };
+      case 'dev': if (TESTER.menu) return TESTER.menu.page(menu, MI); break;
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI(`Camera shake: ${shakeOn ? 'on' : 'off'}`, () => { shakeOn = shakeOn ? 0 : 1; try { localStorage.setItem('mds.shake', shakeOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Key hints on screen: ${['none', 'short', 'all'][hintSet]}`, () => { hintSet = (hintSet + 2) % 3; try { localStorage.setItem('mds.hints', hintSet); } catch (e) {} drawPrompts(); renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu(); case 'hermit': return hermitMenu(); case 'wren': return wrenMenu(); case 'dunbo': return dunboMenu(); case 'stele': { const q = TRIAL.stone; return { title: q.name, html: `<p style="font-size:20px;line-height:1.4">${q.text}</p>`, items: [MI('Leave', () => closeMenu())] }; }
       case 'clothingchest': return { title: 'Clothing Chest', html: '<p style="font-size:18px;margin:0 0 8px">Pick a piece to put it on. Pick it again to take it off.</p>', items: [...[...new Set(Object.values(DB).map((d) => d.set).filter(Boolean))].map((n) => MI(`<div style="flex:1"><b>Wear the whole ${n} set</b><small>Every piece of it at once.</small></div>`, () => wearSet(n))), ...Object.values(DB).filter((d) => d.wardrobe).map((d) => MI(`<div style="flex:1"><b>${d.name}</b><small>${d.desc}${d.passive ? `<br><b>${d.passive}</b>` : ''}</small></div>`, () => wardrobe(d.id), Object.values(inv.equip).some((u) => u && (inv.get(u) || {}).id === d.id) ? 'On' : '')), MI('Back', () => closeMenu())], after: () => document.querySelectorAll('#mbody .mi').forEach((e, i) => { const d = Object.values(DB).filter((q) => q.wardrobe)[i - new Set(Object.values(DB).map((q) => q.set).filter(Boolean)).size]; if (d && !e.querySelector('canvas')) { const c = itemIcon(d, 36), v = document.createElement('canvas'); v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0); v.className = 'pxi'; v.style.cssText = 'flex:none;width:36px;height:36px;margin-right:12px'; e.prepend(v); } }) };
@@ -2763,6 +2765,8 @@
     if (swallow) { swallow = false; return; }
     const n = IN.nav();
     if (n.up || n.down) { menu.cur = (((menu.cur + n.down - n.up) % menu.count) + menu.count) % menu.count; renderMenu(); }
+    if (menu.open === 'dev' && (n.tabL || n.tabR)) { TESTER.menu.turn(n.tabR - n.tabL); menu.cur = 0; renderMenu(); }
+    else if (menu.open === 'dev' && (n.left || n.right)) { const it = menu.items[menu.cur]; if (it && it.adj) it.adj(n.right - n.left); }
     if (menu.open === 'controls' && (n.left || n.right || n.tabL || n.tabR)) { menu.tab = (((menu.tab + n.right + n.tabR - n.left - n.tabL) % CTABS.length) + CTABS.length) % CTABS.length; menu.cur = 0; renderMenu(); }
     if (n.ok) { const it = menu.items[menu.cur]; if (it && it.fn) it.fn(); }
     else if (n.back || (menu.open !== 'controls' && IN.pressed('pause') && menu.open === 'pause')) closeMenu();
@@ -2809,7 +2813,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.online && keeps()) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); FK.each('world', KW, STEP); SWORDS.world(KW, STEP); if (FK.online !== NET.online) { FK.online = NET.online; if (!FK.online) FK.each('leave', KW); } /* the room is gone: nothing of a fruit that belonged to it stays */ trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); VOYAGE.tick(STEP);
+    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); if (TESTER.tick) TESTER.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); FK.each('world', KW, STEP); SWORDS.world(KW, STEP); if (FK.online !== NET.online) { FK.online = NET.online; if (!FK.online) FK.each('leave', KW); } /* the room is gone: nothing of a fruit that belonged to it stays */ trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); VOYAGE.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
@@ -2877,6 +2881,34 @@
     canUseNow, levelUp, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
     fruitName, hakiName, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
+  // what the Developer Testing Mode (devmode.js) needs from the game. It exists only in a developer session, which has its own save and no online play (dev-gate.js)
+  if (window.MDSGATE && window.MDSGATE.isolated) window.GAME.TEST = {
+    hooks: TESTER, openMenu, closeMenu, renderMenu, menu, keyOf, save: saveNow, enemies: () => enemies, inv,
+    // fruits: the ways of the test chest, and the mastery set by hand
+    fruit: (id) => testFruit(id), fruitForm: (id) => { testForm(id); closeMenu(); }, fruitCat: (k) => { testCat(k); closeMenu(); }, masteryLv, mastOf,
+    mastery(n) { const p = player, id = p.fruit; if (!id) return; const X = mastOf(id).xp; n = clamp(n, X[0] ? 0 : 1, X.length); p.tf = Object.fromEntries(Object.keys(p.tf).map((k) => [k, false])); p.mastery[id] = n ? X[n - 1] : 0; if (p.gear) gearOff(); if (['hybrid', 'dragon'].includes(p.form) && !hybLv()) p.form = null; applyStats(); saveNow(); },
+    gearWhy: (G) => gearWhy(G), gear(id) { const p = player; if (p.gear) gearOff(); p.gearCd = 0; if (id) { p.st = p.maxSt; p.exhausted = false; gearOn(id); } saveNow(); },
+    shape(f) { const p = player; p.state = 'move'; p.t = 0; p.move = null; setForm(f); if (p.form !== 'dragon') p.z = p.zv = 0; saveNow(); },
+    // weapons and clothes
+    upgrade(e, n) { if (n > 0) e.up = n; else delete e.up; inv.changed(); saveNow(); },
+    // the pirate
+    level(n) { n = clamp(n, 1, PROG.CONFIG.levelMax); const room = (a) => PROG.CONFIG.attrMax - CREATION[a.id].total; let left = n - 1; for (const a of PROG.ATTRS) prog.bought[a.id] = 0; while (left > 0) { const free = PROG.ATTRS.filter((a) => prog.bought[a.id] < room(a)); if (!free.length) break; for (const a of free) { if (!left) break; prog.bought[a.id]++; left--; } } this.grown(); },
+    attr(id, v) { const base = CREATION[id].total, others = PROG.levelOf(prog) - 1 - prog.bought[id]; prog.bought[id] = clamp(v - base, 0, Math.min(PROG.CONFIG.attrMax - base, PROG.CONFIG.levelMax - 1 - others)); this.grown(); },
+    attrBase: (id) => CREATION[id].total,
+    grown() { Object.assign(A0, PROG.attrsOf(CREATION, prog)); applyStats(); player.st = player.maxSt; rescale(); saveNow(); },
+    berry(n) { inv.coins = Math.max(0, Math.min(999999999, Math.floor(n) || 0)); inv.changed('coins'); saveNow(); },
+    haki(id, r) { const n = HAKITREE.NODES[id]; r = clamp(r, 0, n.ranks); if (r) haki[id] = r; else delete haki[id]; hakiChanged(); },
+    hakiAll(branch) { for (const n of Object.values(HAKITREE.NODES)) if (!branch || n.branch === branch) haki[n.id] = n.ranks; hakiChanged(); },
+    cooldowns() { const p = player; for (const L of [p.fcd, ...Object.values(p.gcds || {})]) L.fill(0); for (const k in p.cds) p.cds[k] = 0; p.gearCd = p.hakiCd = p.kingCd = p.formCd = p.reload = p.futureCd = p.flameCd = p.wardCd = 0; },
+    // enemies
+    spawn(kind, count = 1) { if (COMBAT.ENEMIES[kind].chief) giveFlasks(COMBAT.BOSS_FLASKS); const p = player; for (let i = 0; i < count; i++) { const a = p.face + (i - (count - 1) / 2) * .7, s = PLACES.settle({ ...PLACE, obstacles }, p.x + Math.cos(a) * 90, p.y + Math.sin(a) * 90, 10) || p; const e = spawnEnemy(kind, s.x, s.y); e.cd = 1.5; } },
+    foeLevel(n) { TESTER.foeLv = n; rescale(); }, hurtFoes(k) { for (const e of enemies) if (e.alive) e.hp = Math.max(1, Math.round(e.maxHp * k)); },
+    resetFoes() { if (TRIAL.q) ringEnd('The trial is over.'); player.lock = null; projectiles.length = 0; if (ENCOUNTER.on) ENCOUNTER.reset(); spawnAll(); },
+    // places
+    travel(to, at) { if (TRIAL.q) ringEnd('The trial is over.'); closeMenu(); return travel(to, at); },
+    at(x, y) { const s = PLACES.settle({ ...PLACE, obstacles }, x, y, 9) || { x, y }; window.GAME.DEV.put(player, s.x, s.y); },
+    rest() { respawn(true); saveNow(); }, fall() { closeMenu(); player.hp = 0; die(); }, ring: () => RING0,
+  };
   updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
   { const a = sv.at && typeof sv.at === 'object' ? sv.at : {}, d = typeof a.door === 'string' ? a.door : null; // saves from before places existed have no `at`: Dawn Island, at the campfire, as always
     if (typeof a.place === 'string' && a.place !== 'dawn' && PLACES.has(a.place)) setPlace(a.place, d); else { swapIn(props, [...props, ...doorProps('dawn')]); if (d && a.place === 'dawn' && PLACES.doorOf(d)) setPlace('dawn', d); } }

@@ -83,6 +83,7 @@ window.HAKITREE = (() => {
   function sanitize(saved, level) {
     const out = {};
     if (!saved || typeof saved !== 'object') return out;
+    if (window.MDSGATE && window.MDSGATE.isolated) { for (const n of Object.values(NODES)) { const r = Math.min(n.ranks, Math.floor(+saved[n.id]) || 0); if (r > 0) out[n.id] = r; } return out; }
     for (let pass = 0; pass < 8; pass++) for (const n of Object.values(NODES)) while (rankOf(out, n.id) < Math.min(n.ranks, Math.floor(+saved[n.id]) || 0) && !why(out, level, n.id)) out[n.id] = rankOf(out, n.id) + 1;
     return out;
   }
