@@ -44,7 +44,7 @@ async function main() {
     check(`${w}: the claw is the strongest`, got[3] > got[0] && got[3] > got[2], JSON.stringify(got));
   }
   await run(1500); check('the blows end by themselves', !(await state()).clip);
-  await T.hold('katana'); await run(1200); await T.key('Tab'); await run(100); await T.foes([['brute', 56, 0]]); await T.click(); await run(34); const c = await state(); await run(900); check('the technique key puts the plain weapon back', c.clip === 'light0' && (await state()).hp[0] === 9000, JSON.stringify(c)); await T.key('Tab'); await run(200);
+  await T.hold('katana'); await run(1200); await T.key('Tab'); await run(100); await T.foes([['brute', 56, 0]]); await ev(() => { for (const e of window.__game.enemies) { e.wander = 1e9; e.wm = false; } }); /* it stands still: whether it strolled into reach was down to the dice */ await T.click(); await run(34); const c = await state(); await run(900); check('the technique key puts the plain weapon back', c.clip === 'light0' && (await state()).hp[0] === 9000, JSON.stringify(c)); await T.key('Tab'); await run(200);
   // Z, Bullet Thread
   const ready = () => ev(() => { const p = window.__game.player; p.fcd = [0, 0, 0]; p.st = p.maxSt; p.state = 'move'; p.move = null; });
   const where = () => ev(() => { const p = window.__game.player; return { e: window.__game.enemies.map((q) => ({ hp: q.hp, d: Math.hypot(q.x - p.x, q.y - p.y), state: q.state })), cd: p.fcd[0], st: p.st, clip: p.state === 'attack' && p.move.clip }; });
