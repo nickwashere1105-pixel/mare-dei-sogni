@@ -32,8 +32,9 @@ window.COMBAT = (() => {
       hp: { marine: 200, scamp: 220, rogue: 240 }, grow: 0.02,
       stam: { katana3: 1.12 } }, // three swords cost more breath than one or two
     // the most one blow may take from a healthy ordinary enemy. plain blows: `share` up to level `until`, then up to `top` at level `full` and after.
-    // special weapon moves (all their hits together): `special` up to level `until`, no limit from level `full`. A riposte has no limit: one parry earns it
-    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25 },
+    // special weapon moves (all their hits together): up to `special` of the enemy's health in full, and of whatever goes past that only a part, which is nothing up to level `until` and grows (power `curve`) to all of it at level `specialFull`.
+    // So the strongest moves start to fell a healthy Marine first and the lighter ones later. A riposte has no limit: one parry earns it
+    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25, specialFull: 50, curve: 2 },
     // an ordinary enemy is not kept from fighting: its first stagger is short, it strikes as soon as it is out of it, its ordinary swing comes a little quicker, and light blows do not break a blow it has already started
     brace: { on: true, stun: 0.55, windup: 0.8 }, // windup = the wind-up of its ordinary swing, as a share of the listed one
     // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
@@ -43,9 +44,18 @@ window.COMBAT = (() => {
     // an empty stamina bar: no roll, heavy blow or weapon skill until exhaustedRecover is back, and recovery waits this long
     exhaustedDelay: 1.1, guardLow: 0.3,
     // hold the heavy button at the top of the wind-up: at = share of the wind-up where the blow is held · time = seconds to full · m, stag, stam = what a full charge adds
-    charge: { at: 0.85, time: 0.6, m: 0.6, stag: 0.8, stam: 0.5 },
-    // light attack out of a sprint (ordinary weapons and fighting styles)
-    run: { m: 1.3, stam: 16, stag: 26, lunge: 40 },
+    charge: { at: 0.85, time: 0.6, m: 0.6, stag: 0.8, stam: 0.5, by: {
+      greatsword: { time: .85, m: .75, stag: 1.1 }, katana3: { time: .7 }, spear: { m: .55 }, daggers: { time: .35, m: .4, stag: .4 }, knuckles: { time: .45, m: .5 }, unarmed: { time: .45, m: .5 } } },
+    // light attack out of a sprint (ordinary weapons and fighting styles). wu / rec = wind-up and recovery seconds; `by` = what a weapon family does differently
+    run: { m: 1.3, stam: 16, stag: 26, lunge: 40, wu: .18, rec: .34, by: {
+      katana: { wu: .16, rec: .32, lunge: 44 }, katana2: { m: 1.25, wu: .15, rec: .3, stam: 18, stag: 24, lunge: 44 }, katana3: { m: 1.35, wu: .2, rec: .4, stam: 22, stag: 34 }, cutlass: { m: 1.35, stam: 17, stag: 30 },
+      greatsword: { m: 1.5, wu: .28, rec: .5, stam: 24, stag: 46, lunge: 34 }, daggers: { m: 1.15, wu: .11, rec: .22, stam: 11, stag: 14, lunge: 56 }, staff: { m: 1.25, stam: 17, stag: 34 }, spear: { m: 1.35, wu: .2, rec: .38, stam: 18, stag: 30, lunge: 68 },
+      knuckles: { m: 1.2, wu: .12, rec: .26, stam: 13, stag: 24, lunge: 44 }, unarmed: { m: 1.2, wu: .12, rec: .26, stam: 12, stag: 22, lunge: 44 } } },
+    // blocking. stability = share of the stamina a guarded blow costs, by what you hold (lower is steadier) · heavy = a heavy blow (two marks) costs the guard this many times more
+    // recover = after a broken guard you stand again with at least this share of your stamina, and are not exhausted
+    guard: { heavy: 1.4, recover: 0.25, stability: { greatsword: .75, staff: .85, spear: .9, katana3: .95, katana: 1, cutlass: 1, katana2: 1.15, knuckles: 1.15, unarmed: 1.2, daggers: 1.2, pistol: 1.25, rifle: 1.2, slingshot: 1.25 } },
+    // a captain who was parried is back sooner than others (seconds)
+    parriedChief: 1.15,
     // the blow no guard and no parry stops: share = of the heavy blows of those who have it, onGuard = the same while you hide behind your guard
     crush: { share: 0.35, onGuard: 0.75, wu: 1.75, dmg: 1.5, stag: 70, reach: 4, lunge: 30 },
   };

@@ -73,6 +73,30 @@ async function rules(browser) {
   const b = await crush('block'), q = await crush('parry'), d = await crush('roll');
   check('a guard does not stop a crushing blow', b.lost > 40, JSON.stringify(b)); check('nor does a parry', q.lost > 40 && q.es !== 'parried', JSON.stringify(q)); check('a roll gets you out', d.lost === 0, JSON.stringify(d));
   await scene('gorm'); let seen = 0; await P.keyboard.down('KeyQ'); for (let t = 0; t < 30000 && !seen; t += 100) { await run(100); seen = await ev(() => { const g = window.__game, p = g.player; p.st = p.maxSt; const e = g.enemies.at(-1); return e.atk && e.atk.name === 'crush' ? 1 : 0; }); } await P.keyboard.up('KeyQ'); check('a big enemy crushes a pirate who hides behind a guard', seen === 1);
+  // ---- what an enemy has committed to ----
+  const poke = async (kind, atk, state, button = 'left', weapon = 'wado') => { await run(1500); await scene(kind, { weapon }); await ev(([atk, state]) => { const e = window.__game.enemies.at(-1); e.poise = 1; e.steady = 0; e.atk = { name: atk, wu: 3, act: .14, rec: .9, dmg: 1, stag: 1, reach: 30, lunge: 0 }; e.state = state; e.t = 0; e.hitDone = false; e.n++; }, [atk, state]); await click(button, 60); await run(900); return ev(() => window.__game.enemies.at(-1).state); };
+  check('a light blow still breaks an ordinary swing of an elite', (await poke('brute', 'swing', 'windup')) === 'stagger');
+  check('but not its heavy blow', (await poke('brute', 'slam', 'windup')) === 'windup');
+  check('nor its crushing blow', (await poke('brute', 'crush', 'windup')) === 'windup');
+  check('a heavy blow does break it', (await poke('brute', 'slam', 'windup', 'right')) === 'stagger');
+  check('a captain’s swing is not broken by a light blow', (await poke('gorm', 'swing', 'windup')) === 'windup');
+  check('a heavy blow breaks that too', (await poke('gorm', 'swing', 'windup', 'right')) === 'stagger');
+  // ---- guard ----
+  const guard = async (weapon, atk, dmg = 60, st) => { await run(2500); await scene('brute', { weapon }); await ev((st) => { const p = window.__game.player; p.st = st ?? p.maxSt; p.exhausted = false; }, st); await P.keyboard.down('KeyQ'); await run(400); const before = (await look()).st;
+    await ev(([atk, dmg]) => { const e = window.__game.enemies.at(-1); e.atk = { name: atk, wu: .1, act: .14, rec: 2, dmg, stag: 30, reach: 40, lunge: 0 }; e.state = 'windup'; e.t = 0; e.hitDone = false; e.n++; }, [atk, dmg]); let low = before, broke = false; for (let t = 0; t < 400; t += 20) { await run(20); const r = await look(); low = Math.min(low, r.st); broke = broke || (r.s === 'stagger' && r.st < 1); } await P.keyboard.up('KeyQ'); return { cost: before - low, broke }; };
+  const gs = await guard('ragnir', 'swing'), kt = await guard('wado', 'swing'), sl = await guard('wado', 'slam');
+  check('a great blade is a steadier guard than a katana', gs.cost < kt.cost * .85, JSON.stringify([gs, kt]));
+  check('a heavy blow presses the guard harder', sl.cost > kt.cost * 1.3, JSON.stringify([sl, kt]));
+  const br = await guard('wado', 'slam', 200, 30); check('the guard breaks when the breath runs out', br.broke, JSON.stringify(br)); await run(900);
+  const up = await look(), maxSt = await ev(() => window.__game.player.maxSt); check('after a broken guard you stand with breath to roll', !up.ex && up.st >= maxSt * .24, JSON.stringify(up));
+  // ---- no crushing blow on somebody who cannot move ----
+  await run(1500); await scene('gorm'); let cruel = 0, chosen = 0; for (let i = 0; i < 80; i++) { const r = await ev(() => { const g = window.__game, p = g.player, e = g.enemies.at(-1); Object.assign(p, { state: 'stagger', t: 0, stunFor: 9 }); Object.assign(e, { state: 'chase', cd: 0, atk: null, x: p.x + 22, y: p.y }); window.__run(34); return e.atk ? e.atk.name : ''; }); if (r) chosen++; if (r === 'crush') cruel++; }
+  check('nobody starts a crushing blow on a staggered pirate', chosen > 20 && cruel === 0, JSON.stringify([chosen, cruel]));
+  // ---- running and charged attacks by weapon ----
+  const running = async (weapon) => { await run(2500); await scene('marine', { calm: 1, at: 400, free: 1, weapon }); await ev(() => { const p = window.__game.player; p.st = p.maxSt; }); await P.keyboard.down('ShiftLeft'); await P.keyboard.down('KeyD'); await run(500); const st = (await look()).st; await click('left', 30); const m = await ev(() => { const m = window.__game.player.move; return m && { wu: m.wu, rec: m.rec, stam: m.stam, lunge: m.lunge }; }); await P.keyboard.up('KeyD'); await P.keyboard.up('ShiftLeft'); return m; };
+  const rg = await running('ragnir'), rw = await running('wado'), rs = await running('mogura');
+  check('a great blade’s running attack starts and recovers slower and costs more', rg.wu > rw.wu * 1.5 && rg.rec > rw.rec * 1.4 && rg.stam > rw.stam, JSON.stringify([rg, rw]));
+  check('a spear’s reaches further', rs.lunge > rw.lunge * 1.3, JSON.stringify([rs, rw]));
   check('no errors on the page', !errors.length, errors.join(' | ')); S.close();
 }
 
