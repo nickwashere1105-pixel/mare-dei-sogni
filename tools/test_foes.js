@@ -34,7 +34,55 @@ let failed = 0;
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + extra)); };
 
 
-async function online(browser) { check("online tests not written yet", false); }
+// two, then four browsers in one room, in real time: the host runs the enemies
+async function online(browser) {
+  const { PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] })); PeerServer({ port: 9138, host: '127.0.0.1', path: '/' });
+  const S = await serve(HERE), wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  const init = () => { window.MDS_BROKER = { host: '127.0.0.1', port: 9138, path: '/', secure: false }; window.MDS_RELAYS = ['ws://127.0.0.1:9']; };
+  const H = await open(browser, S.url, false, init), P = H.page, guests = [];
+  await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await P.evaluate(() => document.querySelector('.roomcode').textContent.trim());
+  const shut = async (q) => { for (let i = 0; i < 4 && (await q.evaluate(() => !!document.querySelector('.mi') && !!document.querySelector('.mi').offsetParent)); i++) { await q.keyboard.press('Escape'); await wait(300); } };
+  const join = async () => { const J = await open(browser, S.url, false, init), Q = J.page; await Q.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await Q.waitForFunction(() => window.__game.mates.size >= 1, null, { timeout: 45000 }); await wait(1200); await shut(Q); guests.push(J); return Q; };
+  const all = () => [P, ...guests.map((j) => j.page)];
+  const stand = async () => { const spots = [[0, 0], [150, 0], [0, 110], [150, 110]]; for (const [i, q] of all().entries()) await q.evaluate(([x, y]) => { const g = window.__game, G = window.GAME, p = g.player; window.COMBAT.FOE_AI.tier.dawn = 3; G.DEV.refill(); p.maxHp = p.hp = 1e7; Object.assign(p, { state: 'move', move: null, buffer: null, exhausted: false }); G.DEV.put(p, g.spawnPoint.x - 140 + x, g.spawnPoint.y + 40 + y); }, spots[i]); await wait(800); };
+  const spawn = (list) => P.evaluate((list) => { const g = window.__game, G = window.GAME, p = g.player; G.DEV.clear(); for (const [k, dx, dy] of list) { G.DEV.spawn(k, p.x + dx, p.y + dy); const e = g.enemies.at(-1); e.x = e.homeX = p.x + dx; e.y = e.homeY = p.y + dy; e.hp = e.maxHp = 1e7; e.state = 'chase'; e.sore = 1e9; e.cd = .6; } }, list);
+  // what one screen shows of the enemies, sampled for a while
+  const see = (q, ms) => q.evaluate(async (ms) => { const g = window.__game, out = { tags: {}, states: {}, tg: {}, stuck: 0 }, t0 = performance.now(), was = new Map(); while (performance.now() - t0 < ms) { g.player.hp = g.player.maxHp; for (const e of g.enemies) { if (!e.alive) continue; out.states[e.state] = 1; if (e.atk) out.tags[e.atk.tag || e.atk.name] = 1; if (e.state !== 'idle') out.tg[e.tg] = 1; } await new Promise((r) => setTimeout(r, 30)); } return out; }, ms);
+  const hurt = () => Promise.all(all().map((q) => q.evaluate(() => { const p = window.__game.player, v = p.maxHp - p.hp; return v; })));
+
+  for (const n of [2, 4]) {
+    while (guests.length < n - 1) await join();
+    await shut(P); await stand();
+    await spawn([['marine', 70, 30], ['rogue', 80, 60], ['gunner', 60, 90], ['hunter', 90, 50], ['thug', 70, 70], ['medic', 110, 40], ['brute', 100, 80], ['scamp', 50, 60]]);
+    await P.evaluate(() => { const e = window.__game.enemies.find((v) => v.kind === 'marine'); e.hp = e.maxHp * .3; });
+    const views = await Promise.all(all().map((q) => see(q, 14000)));
+    const host = views[0], g1 = views[1];
+    check(`${n} pirates: enemies share themselves out among the crew`, Object.keys(host.tg).length >= n, JSON.stringify(host.tg));
+    check(`${n} pirates: every screen sees the blows (shot, charge, treatment)`, views.every((v) => v.tags.shot && v.tags.swing && v.tags.heal), JSON.stringify(views.map((v) => Object.keys(v.tags))));
+    check(`${n} pirates: every screen sees wind-ups and recoveries`, views.every((v) => v.states.windup && v.states.recover), JSON.stringify(views.map((v) => Object.keys(v.states))));
+    const same = await Promise.all(all().map((q) => q.evaluate(() => window.__game.enemies.map((e) => e.kind).sort().join()))); check(`${n} pirates: the same enemies everywhere`, same.every((v) => v === same[0]), same);
+  }
+  // a guest stands alone before a rifle
+  const Q = guests[0].page; await stand(); await spawn([['gunner', 40, 0]]);
+  await P.evaluate(() => { const g = window.__game; const [p] = [g.player]; window.GAME.DEV.put(p, p.x - 320, p.y - 200); });
+  await Q.evaluate(() => { const g = window.__game, p = g.player, e = g.enemies[0]; window.GAME.DEV.put(p, e.x + 130, e.y); p.hp = p.maxHp; }); await wait(6000);
+  check('a guest is shot by the rifleman the host runs', await Q.evaluate(() => window.__game.player.hp < window.__game.player.maxHp));
+  // a guest strikes a raised guard
+  await stand(); await spawn([['hunter', 60, 0]]); await wait(500);
+  const guard = () => P.evaluate(() => { const e = window.__game.enemies[0], g = window.__game, q = [...g.mates.values()][0]; e.def = { ...e.def, speed: .01 }; e.state = 'guard'; e.t = 0; e.atk = null; e.cd = 30; e.face = Math.atan2(q.y - e.y, q.x - e.x); e.mind = null; window.FOEAI.hurt(e, 0, 0); e.mind.gmax = 8; e.mind.hits = []; e.mind.counter = false; return e.hp; });
+  await Q.evaluate(() => { const g = window.__game, p = g.player, e = g.enemies[0]; g.equip('wado'); window.GAME.DEV.put(p, e.x - 24, e.y); p.face = 0; p.lock = e; }); await wait(600);
+  let hp = await guard(); await wait(400); await Q.mouse.move(900, 360); await Q.mouse.down(); await wait(60); await Q.mouse.up(); await wait(700);
+  const lost = hp - (await P.evaluate(() => window.__game.enemies[0].hp)); check('the host’s guard takes a guest’s light blow', lost > 0 && lost < 60, lost);
+  await guard(); await wait(400); await Q.mouse.down({ button: 'right' }); await wait(60); await Q.mouse.up({ button: 'right' }); await wait(900);
+  check('a guest’s heavy blow breaks it', await P.evaluate(() => window.__game.enemies[0].state === 'stagger' || window.__game.enemies[0].poise <= 0 || window.__game.enemies[0].steady > 0));
+  // the one who runs the enemies goes away: a friend takes them over and they fight on
+  await stand(); await spawn([['rogue', 70, 30], ['gunner', 60, 90], ['hunter', 90, 50]]); await wait(2000);
+  await P.evaluate(() => window.GAME.travel('sab-shore')); await wait(5000);
+  const after = await see(Q, 8000), kept = await Q.evaluate(() => [window.__game.ZONE.keep, window.__game.enemies.length]);
+  check('when the host sails away a friend runs the same enemies, and they fight on', kept[0] === 0 && kept[1] === 3 && after.states.windup, JSON.stringify([kept, after.states]));
+  const errors = [H, ...guests].flatMap((j) => j.errors); check('no errors on any screen', !errors.length, errors.join(' | ')); S.close();
+}
 
 async function roles(browser) {
   const S = await serve(HERE), { page: P, errors } = await open(browser, S.url, true);
