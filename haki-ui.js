@@ -27,22 +27,22 @@ window.HAKIUI = (() => {
   const radius = (n) => (n.big ? (n.depth === 0 || n.depth === 5 ? 40 : 33) : 25);
 
   const css = `
-  #hk{position:fixed;inset:0;z-index:21;display:none;background:#1c0f12 url(ui/planks-dark.png);image-rendering:pixelated;color:#fbe9c0;font-family:'Jersey 15',monospace}
+  #hk{position:fixed;inset:0;z-index:21;display:none;background:var(--back);image-rendering:pixelated;color:#fbe9c0;font-family:var(--body)}
   #hk.on{display:block}
   #hk .stg{position:absolute;left:50%;top:50%;width:1600px;height:900px}
   #hk svg{position:absolute;left:0;top:0;width:1180px;height:900px}
   #hk .nd{cursor:pointer}
-  #hk h1{position:absolute;left:28px;top:8px;margin:0;font:400 76px 'Jersey 15';letter-spacing:4px;color:#ffd66a;text-shadow:4px 4px 0 #2a181c}
+  #hk h1{position:absolute;left:28px;top:8px;margin:0;font:400 70px var(--head);letter-spacing:4px;color:#ffd66a;text-shadow:4px 4px 0 #2a181c}
   #hk .hkpts{position:absolute;left:230px;top:26px;font-size:36px;text-shadow:2px 2px 0 #2a181c}#hk .hkpts b{color:#ffd66a;font-weight:400;font-size:40px}
-  #hk .side{position:absolute;left:1190px;top:20px;width:390px;height:860px;box-sizing:border-box;border:16px solid transparent;border-image:url(ui/window.png) 48 / 48px / 0 stretch;background:url(ui/paper.png);background-clip:padding-box;color:#4a2a1c;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
-  #hk .side h2{margin:0;color:#4a2a1c;text-shadow:none;font:700 40px 'Deck','Jersey 15';line-height:1.05}
+  #hk .side{position:absolute;left:1190px;top:20px;width:390px;height:860px;box-sizing:border-box;border:12px solid #ececf2;border-radius:30px;box-shadow:0 0 0 5px #15132a;background:#2b2a36;color:#ffffff;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+  #hk .side h2{margin:0;color:#ffffff;text-shadow:none;font:400 38px var(--head);line-height:1.05}
   #hk .side .of{font-size:24px;opacity:.75}
   #hk .side p{margin:0;font-size:29px;line-height:1.08}
   #hk .side .rk{font-size:26px}
-  #hk .side .why{font-size:26px;color:#9c2c38;min-height:56px}#hk .side .why.ok{color:#2e6a38}
-  #hk .side .sum{margin-top:auto;font-size:28px}#hk .side .sum div{display:flex;justify-content:space-between;border-bottom:3px dotted #b08a54;padding:3px 0}
-  #hk .btn{display:block;text-align:center;font-size:30px;padding:8px;border:4px solid #2a181c;background:#985c3e;color:#fbe9c0;cursor:pointer;box-shadow:inset 0 0 0 3px #d8a860}
-  #hk .btn:hover{background:#b4714a}#hk .btn.off{opacity:.45}
+  #hk .side .why{font-size:26px;color:#ff7088;min-height:56px}#hk .side .why.ok{color:#9ada70}
+  #hk .side .sum{margin-top:auto;font-size:28px}#hk .side .sum div{display:flex;justify-content:space-between;border-bottom:3px dotted #6a6880;padding:3px 0}
+  #hk .btn{display:block;text-align:center;font-size:30px;padding:8px;border:4px solid #2a181c;background:#c81c44;color:#fbe9c0;cursor:pointer;box-shadow:inset 0 0 0 3px #ff5a7c}
+  #hk .btn:hover{background:#e8224e}#hk .btn.off{opacity:.45}
   #hk .keys{font-size:22px;text-align:center;line-height:1.1}
   `;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
@@ -64,7 +64,7 @@ window.HAKIUI = (() => {
     for (const b of T.BRANCHES) {
       const root0 = T.TREE[b.id].root, at = POS[root0.id];
       line(`M${590 + LEAN[b.id]} 910C${590 + LEAN[b.id]} 790 ${at[0]} 820 ${at[0]} ${at[1]}`, !!rec[root0.id], b.color);
-      names += `<g text-anchor="middle" font-family="Deck,'Jersey 15'" font-weight="700" stroke="#2a181c" stroke-width="6" paint-order="stroke" fill="${b.color}"><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 775 : 765}" font-size="32">${esc(b.name)}</text><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 808 : 798}" font-size="26" fill="#fbe9c0">${T.spentIn(rec, b.id)} points</text></g>`;
+      names += `<g text-anchor="middle" style="font-family:var(--head)" font-weight="700" stroke="#2a181c" stroke-width="6" paint-order="stroke" fill="${b.color}"><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 775 : 765}" font-size="32">${esc(b.name)}</text><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 808 : 798}" font-size="26" fill="#fbe9c0">${T.spentIn(rec, b.id)} points</text></g>`;
       b.paths.forEach((label, k) => { const tip = T.TREE[b.id].paths[k][4], p = POS[tip.id]; names += `<text x="${p[0]}" y="${p[1] - 52}" text-anchor="middle" font-size="24" fill="#d8c090" stroke="#2a181c" stroke-width="5" paint-order="stroke">${esc(label)}</text>`; });
     }
     for (const n of Object.values(T.NODES)) if (n.need) line(curve(POS[n.need], POS[n.id]), !!rec[n.id], T.BRANCHES.find((b) => b.id === n.branch).color);

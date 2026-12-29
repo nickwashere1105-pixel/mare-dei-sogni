@@ -85,10 +85,11 @@ Where a menu is there to show a person or a thing, it uses fine pixels and a big
 - Everything is built from the same choices as the small pirate (`WEAR.of`, `CC.LOOK`), so the two always match. Original faces only.
 
 ## Menus and HUD
-- (N) **HUD: crimson blades** (2026-12-29, picked by Nick after the minimal HUD looked too plain; `ui.css`, last section; art `ui/hud-*.png` from `tools/hud_kit.py`): slanted steel bars that end in red blades, diamond portrait and slots, rimmed move plates, slanted capital titles, wings of blades on the Admiral's bar at the top. The pirate ship below is for the menus
-- (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters. Two grounds, each with its own ink (`ui.css`): wood has cream letters, paper has brown ones. A colour of the game that is written on paper goes through `ITEMS.ink`.
-- One look for all three of today (dark glass, casino blue, ship wood). Places, order and keys of the buttons stay.
-- Dark brown on parchment for reading. Rarity, health, stamina and warnings keep their colours.
+- (N) **Menus: stickers** (from a picture Nick sent 2026-12-29: `nick-menu-ref.png` in the project's mockups). Blue backdrop with slanted stripes and dots, dark panels in thick light frames with a navy outline and a shadow under them, red title badges with a white rim, a little tilted, white pill buttons, blue for what is picked. Smooth round shapes and round letters (Lilita One, Fredoka), not pixel frames. Original art only: nothing from the picture's game.
+- (N) Menus live in `ui.css`, section "stickers: the menus". The screens that draw themselves (ship windows, dock, decorating, casino, Haki tree, shops) keep their own styles with the same colours; the ship's boards are drawn in `ship-ui.js`.
+- (N) Text always fits: it wraps instead of being cut with dots, and no menu scrolls sideways. A colour of the game written on a menu goes through `ITEMS.ink`, which lightens dark ones.
+- (N) HUD: crimson blades (`ui.css`, last section; art `ui/hud-*.png` from `tools/hud_kit.py`): slanted steel bars that end in red blades, diamond portrait and slots, rimmed move plates, wings of blades on the Admiral's bar at the top.
+- Places, order and keys of the buttons stay. Green still means go, gold still means are you sure; rarity, health, stamina and warnings keep their colours. Things of the world drawn on paper (the wanted poster) stay paper.
 - Icons have a dark edge, the same light and pixel size as the world.
 
 ## Speed
