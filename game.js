@@ -210,6 +210,7 @@
       maxLoad, load, ratio, band, main, off, mb, ob,
       heavyMul: 1 + P('heavyDmg'), skillMul: 1 + P('skillDmg'), critMul: PROG.CONFIG.critBase + P('critDmg') + HT.riposte, lightStamMul: 1 - P('lightStam'),
       poisonRes: P('poisonRes'), staggerTh: PROG.CONFIG.staggerBase + P('staggerRes'),
+      stagMul: 1 + P('stagDealt'), recMul: 1 - P('recover'), fruitCdMul: 1 - P('fruitCd'), kingMul: 1 + P('kingDmg'), hardAdd: P('hardTime'),
       speedMul: band.speed * mul('speedMul') * (BODY.speed || 1), sprintMul: mul('sprintMul'), dodgeMul: band.dodge * (BODY.dodge || 1), dodgeCostMul: band.dodgeCost * (BODY.dodgeCost || 1) * mul('dodgeCostMul') * (1 - P('dodgeStam')) * (1 - HT.dodgeStam),
       healMul: ((COMBAT.FRUITS[player0()] || {}).heal || 1) * (PC.profession === 'doc' ? 1.25 : 1) * mul('healMul'), blockMul: mul('blockMul') * (1 - P('composure')), coinMul: mul('coinMul'), lockMul: mul('lockMul'), lightMul: mul('lightMul'), wear: Object.fromEntries(['glow', 'bubbles', 'rattle'].map((k) => [k, Math.max(0, ...gear.map((g) => g[k] || 0))])),
       passives: [...gear, main, off].filter((g) => g && g.passive).map((g) => `${g.name}: ${g.passive}`),
@@ -513,6 +514,7 @@
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
     if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : set.tempo || 1) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
+    if (now4() && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind)) mvd.rec *= ST.recMul; // Dexterity: back in control sooner
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
     if ((ranged || (kind === 'skill' && mvd.kind === 'shot')) && p.reload > 0) { floater(p.x, p.y - 50, 'Reloading…', '#aaa'); return false; }
     if (kind === 'skill' && mvd.kind === 'shot' && !prof.ranged && !mvd.wave) mvd = { ...mvd, kind: 'lunge', lunge: 40 };
@@ -568,6 +570,7 @@
     if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state) && !(HT.inner && p.haki > 0 && m.type === 'heavy')) { dmg = Math.max(1, Math.round(dmg * (m.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
     const cap = riposte ? 1 : blowCap(t, m); if (cap < 1) { if (t.capM !== (m.uid || m)) { t.capM = m.uid || m; t.capD = t.capR = 0; } t.capR += dmg; dmg = Math.min(dmg, Math.max(1, Math.round(softened(m, t.capR, Math.round(t.maxHp * cap))) - t.capD)); t.capD += dmg; } // all the hits of one blow count together
     let stag = m.stag * (SP.mods.stagger || 1) * (p.haki > 0 ? 1 + HT.hardStag : 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
+    if (now4()) stag *= ST.stagMul; // Strength
     if (t.def && committed(t) && weaponBlow(m) && (m.type === 'light' || m.type === 'dodgeAtk')) stag = 0; // a light blow does not stop what an enemy has committed to: get out of the way, or break it with a heavy one
     if (t.def && t.def.figure) { const q = MINDOF(t).soften(t, m, dmg, stag, fromProjectile); if (!q) return; [dmg, stag] = q; } // a body of light: see admiral.js
     t.flash = 0.12; hitStop = Math.max(hitStop, CFG.hitStop * (m.type === 'heavy' || riposte ? 1.8 : 1)); shake = Math.max(shake, m.type === 'heavy' || riposte ? 3 : 1.5); // the greatest blow of this moment counts: a giant foot shakes the ground also when somebody is under it
@@ -629,7 +632,7 @@
     const p = player, r = p.wb.prof.ranged || { speed: 420, dist: 240, reload: 1 }, a = p.face, tip = 12 * p.scale;
     const sx = p.x + Math.cos(a) * tip, sy = p.y - 22 * p.scale + Math.sin(a) * 6, look = m.wave ? 'crescent' : p.wb.w.kind;
     projectiles.push({ x: sx, y: sy, vx: Math.cos(a) * r.speed, vy: Math.sin(a) * r.speed, left: m.wave ? 170 : r.dist, m, pierce: m.kind === 'shot', hit: new Set(), kind: look, size: m.wave ? 10 : 0 });
-    if (!m.wave) p.reload = r.reload; if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
+    if (!m.wave) p.reload = r.reload * (now4() ? ST.recMul : 1); if (m.wave) SFX.heavy(); else SFX.shot(); spark(sx + Math.cos(a) * 6, sy, '#ffd060', 6, 40); shake = 1.5; p.vx -= Math.cos(a) * 30; p.vy -= Math.sin(a) * 30; // recoil
     tell({ k: 'shot', x: Math.round(sx), y: Math.round(sy), a, v: r.speed, d: m.wave ? 170 : r.dist, w: look });
   }
 
@@ -1038,7 +1041,7 @@
   function train(id, n) { if (id === player.fruit && ['hybrid', 'dragon'].includes(player.form) && hybOf()) return trainHyb(n); const was = masteryLv(id), h0 = id === player.fruit && hybOf() ? hybLv() : 1; player.mastery[id] = masteryXp(id) + n; const lv = masteryLv(id); if (lv > was) { toast(mastOf(id).says ? `${mastOf(id).title || 'Leopard'} mastery ${lv}: ${mastOf(id).says[lv - 1]}` : `${COMBAT.FRUITS[id].name}: mastery level ${lv}. More damage, shorter cooldowns.`); SFX.felled(); if (id === 'seiryu') applyStats(); if (!h0 && hybLv()) { banner('HYBRID FORM', 'gold', 2600); later(1.5, () => toast(`The ${id === 'neko' ? 'leopard' : 'dragon'} wants to come out: ${keyOf('gear')} to transform`)); } } save(); }
   const formOf = (F, a) => (F.full && F.full.moves.some((m) => m.cast === a.cast) ? F.full : F.hybrid);
   function abilityDamage(F, a) { const R = COMBAT.RACE_FLAME[PC.race]; return Math.round(a.dmg * fruitPower(A0.wil, PROG.levelOf(prog)) * (1 + mastOf(F.id).dmg * masteryLv(F.id)) * (a.hlv ? 1 + formOf(F, a).mast.dmg * lvOf(formOf(F, a)) : 1) * (a.parts === 'szcrush' && masteryLv('seiryu') >= 10 ? 1.08 : 1) * (R && R.fire && F.id === 'mera' ? R.fire : 1)); }
-  const cooldownOf = (F, a) => +(a.cd * (1 - mastOf(F.id).cd * masteryLv(F.id)) * (a.hlv ? 1 - formOf(F, a).mast.cd * lvOf(formOf(F, a)) : 1)).toFixed(1);
+  const cooldownOf = (F, a) => +(a.cd * (1 - mastOf(F.id).cd * masteryLv(F.id)) * (a.hlv ? 1 - formOf(F, a).mast.cd * lvOf(formOf(F, a)) : 1) * (now4() ? ST.fruitCdMul : 1)).toFixed(1);
   // ----- Gear 5: rubber ground (areas in ZONES), rubber rocks (o.rub = until when), jump, rebounds, giant, mastery. Settings: GEARS.gear5 -----
   const SHOCK = { t: 0, big: 0 }, nEnv = { wall: 0, pad: 0 }, nBounces = () => N5.air.bounces + (nRank() >= 2 ? 1 : 0);
   function nPoint(n) { const p = player; if (p.gear !== 'gear5' || !p.forms.gear5 || TRIAL.q) return; const was = N5.ranks.filter((v) => p.nx >= v).length; p.nx += n; const now = N5.ranks.filter((v) => p.nx >= v).length; if (now > was) { toast(`Gear 5 mastery: rank ${now}. ${['', 'One more rebound. New: Dawn Whip and Dawn Stamp.', 'Rubber lasts longer. New: Dawn Cymbal and Mole Pistol.', 'Everything costs less. New: Lightning.', 'New: Gigant. You are free.'][now - 1]}`); SFX.felled(); } save(); }
@@ -1361,14 +1364,14 @@
     const p = player, no = (txt) => floater(p.x, p.y - 54, txt, '#aaa');
     if (!HT.arm && !HT.king) return no('Learn Hardening or Supreme King in the Haki tree');
     if (HT.arm && !(p.haki > 0) && !(p.hakiCd > 0)) {
-      p.haki = HK.dur + HT.long; p.hakiCd = HK.cd - HT.rest; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki'); return;
+      p.haki = HK.dur + HT.long + (now4() ? ST.hardAdd : 0); p.hakiCd = HK.cd - HT.rest; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki'); return;
     }
     if (!HT.king) return no(p.haki > 0 ? 'Supreme King: not learned' : `Haki: ${Math.ceil(p.hakiCd)}s`);
     if (p.kingCd > 0) return no(`Supreme King: ${Math.ceil(p.kingCd)}s`);
     p.kingCd = HK.cd - HT.kingRest; if (!HT.keep) p.haki = 0;
     const radius = HK.kingRadius + HT.radius;
     kingFx(p.x, p.y, radius); tell({ k: 'king', x: Math.round(p.x), y: Math.round(p.y), r: radius }); floater(p.x, p.y - 72, 'HAOSHOKU HAKI', '#ff4a6a', true); p.hitSet = new Set();
-    for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < radius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * (HT.over ? 1.5 : 0.6)) : Math.round(HK.kingDmg * (1 + HT.power)), stag: 999, type: 'king', knock: 50, pure: !!HT.over && !!e.def.weak }, Math.atan2(e.y - p.y, e.x - p.x));
+    for (const e of enemies) if (e.alive && Math.hypot(e.x - p.x, e.y - p.y) < radius) damageTarget(e, { m: 1, atk: e.def.weak ? Math.round(e.maxHp * (HT.over ? 1.5 : 0.6)) : Math.round(HK.kingDmg * (1 + HT.power) * (now4() ? ST.kingMul : 1)), stag: 999, type: 'king', knock: 50, pure: !!HT.over && !!e.def.weak }, Math.atan2(e.y - p.y, e.x - p.x));
   }
   // learning (the Haki screen, haki-ui.js). Taking points back is free
   function hakiLearn(id) { const why = HAKITREE.learn(haki, PROG.levelOf(prog), id); if (!why) hakiChanged(); return { ok: !why, why }; }

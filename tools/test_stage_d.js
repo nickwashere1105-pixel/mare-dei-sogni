@@ -52,6 +52,36 @@ async function main() {
     await press(P, 'Escape'); await wait(500); await P.reload(); await P.waitForFunction(() => window.__game); await wait(1200);
     const after = await read(); check('the new hand is saved', JSON.stringify(after.bought) === JSON.stringify(now.bought) && after.lv === now.lv, JSON.stringify([now.bought, after.bought]));
     check('not while something is hunting you', await P.evaluate(() => { const g = window.GAME, p = window.__game.player; g.DEV.spawn('marine', p.x + 60, p.y); const e = window.__game.enemies.at(-1); e.state = 'chase'; const r = g.respec({ ...g.prog.bought }); g.DEV.clear(); return !r.ok; }));
+
+    // the second jobs: the same level 100 pirate with the points put into one attribute or away from it
+    const build = (id) => P.evaluate((id) => { const g = window.GAME, ids = g.PROG.ATTRS.map((a) => a.id), made = {}, out = {}; for (const k of ids) { made[k] = g.A[k] - (g.prog.bought[k] || 0); out[k] = 0; } let n = g.level() - 1; for (const k of [id, 'vit', 'end', 'str', 'dex', 'tec', 'wil']) { if (!k) continue; const m = Math.max(0, Math.min(n, 60 - made[k] - out[k])); out[k] += m; n -= m; } const r = g.respec(out), q = g.stats; return { ok: r.ok, A: { ...g.A }, stag: q.stagMul, rec: q.recMul, cd: q.fruitCdMul, king: q.kingMul, hard: q.hardAdd }; }, id);
+    const fresh = () => P.evaluate(() => { const g = window.__game, p = g.player; window.GAME.DEV.clear(); Object.assign(p, { state: 'move', t: 0, move: null, buffer: null, combo: 0, haki: 0, hakiCd: 0, kingCd: 0, reload: 0, fcd: [0, 0, 0], lock: null, exhausted: false }); p.st = p.maxSt; });
+    // one light attack, one fruit move, one Hardening, one burst: what each of them came out as
+    const act = async (boss) => { let out0; await fresh(); await wait(300);
+      if (boss) { await P.evaluate(() => { window.GAME.DEV.clear(); window.GAME.travel(window.GROVE13.ID); }); await wait(4000); await P.evaluate(() => { const p = window.__game.player; p.maxHp = p.hp = 1e6; window.ADMIRAL.start(true); }); await wait(300); await P.evaluate(() => window.ADMIRAL.skip()); for (let i = 0; i < 90 && await P.evaluate(() => window.ADMIRAL.frozen); i++) await wait(500); await wait(800); await P.evaluate(() => { const p = window.__game.player; Object.assign(p, { state: 'move', t: 0, move: null, haki: 0, hakiCd: 0, fcd: [0, 0, 0], exhausted: false, hp: p.maxHp, invuln: 30 }); p.st = p.maxSt; }); out0 = await P.evaluate(() => ({ frozen: window.ADMIRAL.frozen, state: window.__game.player.state, menu: window.__game.menu.open })); }
+      const out = { ...out0 };
+      if (boss) out.running = await P.evaluate(() => window.ADMIRAL.running);
+      await P.evaluate(() => { window.__game.player.fruit = null; }); await P.mouse.move(1000, 450); await P.mouse.down(); await wait(40); await P.mouse.up(); await wait(30); Object.assign(out, await P.evaluate(() => { const m = window.__game.player.move || {}; return { rec: m.rec, clip: m.clip }; })); await wait(900);
+      await P.evaluate(() => { const p = window.__game.player; p.fruit = 'zushi'; p.state = 'move'; p.st = p.maxSt; }); await press(P, 'KeyZ'); out.cd = await P.evaluate(() => window.__game.player.fcd[0]); await wait(900);
+      await fresh(); await P.evaluate(() => { window.__game.player.fruit = null; }); await press(P, 'KeyV'); out.hard = await P.evaluate(() => window.__game.player.haki);
+      return out; };
+    await learn(P, ['hard']);
+    const low = await build(null), lo = await act();
+    const s = await build('str'), d = await build('dex'), t = await build('tec'), w = await build('wil');
+    check('Strength adds stagger', s.ok && s.stag > low.stag && s.stag <= 1.25, JSON.stringify([low, s]));
+    await build('dex'); const dx = await act(); check('Dexterity: a light attack recovers sooner', dx.rec < lo.rec * (d.rec / low.rec) + 1e-6 && dx.rec < lo.rec, JSON.stringify([lo, dx, low.rec, d.rec]));
+    await build('tec'); const tc = await act(); check('Technique: a fruit move is ready sooner', tc.cd < lo.cd, JSON.stringify([lo, tc, t.cd]));
+    await build('wil'); const wl = await act(); check('Willpower: Hardening lasts longer', wl.hard > lo.hard + 1, JSON.stringify([lo, wl, w.hard]));
+    // Conqueror's burst, on an enemy that stands still
+    check('Conqueror can be learned', !(await learn(P, ['king'])).length);
+    const burst = async () => { await fresh(); await P.evaluate(() => { const p = window.__game.player; p.fruit = null; p.hakiCd = 99; }); const id = await foe(P, 'sable'); await P.evaluate(() => { const e = window.__game.enemies.at(-1); e.def = { ...e.def, evade: null }; e.hp = e.maxHp = 1e6; }); await wait(300); await press(P, 'KeyV'); await wait(300); return P.evaluate(() => 1e6 - window.__game.enemies.at(-1).hp); };
+    await fresh(); await wait(300); await build(null); const b0 = await burst(); await fresh(); await wait(600); const bw = await build('wil'); const b1 = await burst();
+    check('Willpower: a stronger burst', b0 > 0 && b1 > b0 * 1.5 && b1 < b0 * 1.85, `${b0} -> ${b1} ${JSON.stringify(bw)}`);
+    // the Admiral's fight: none of the second jobs counts there
+    const inFight = {}; for (const id of [null, 'dex', 'tec', 'wil']) { await fresh(); await P.evaluate(() => window.GAME.DEV.clear()); await wait(300); const b = await build(id); if (!b.ok) console.log('respec refused', id); inFight[id] = await act(true); await P.reload(); await P.waitForFunction(() => window.__game); await wait(1200); }
+    check('Admiral fight: recovery is unchanged', Math.abs(inFight.dex.rec - inFight.null.rec) < 1e-6, JSON.stringify(inFight));
+    check('Admiral fight: fruit cooldown is unchanged', Math.abs(inFight.tec.cd - inFight.null.cd) < .3, JSON.stringify(inFight));
+    check('Admiral fight: Hardening time is unchanged', Math.abs(inFight.wil.hard - inFight.null.hard) < .3, JSON.stringify(inFight));
   } else {
     await level(P, 100);
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });

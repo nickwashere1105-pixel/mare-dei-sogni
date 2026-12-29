@@ -126,6 +126,9 @@ window.LVUI = (() => {
   }
 
   // ---------- LEVEL UP ----------
+  // the second job of each attribute, as rows of the stat table: [name, value from the stats, attributes that feed it]
+  const pct = (v) => Math.round(v * 100);
+  const SECOND = [['Stagger dealt bonus %', (q) => pct(q.stagMul - 1), 'str'], ['Recovery faster %', (q) => pct(1 - q.recMul), 'dex'], ['Fruit cooldowns shorter %', (q) => pct(1 - q.fruitCdMul), 'tec'], ["Conqueror's burst bonus %", (q) => pct(q.kingMul - 1), 'wil'], ['Hardening extra seconds', (q) => +q.hardAdd.toFixed(2), 'wil']];
   function renderLevel() {
     const g = G(), PROG = g.PROG, A = g.A, P = preview(), n = count(), cost = total(), lvl = g.level();
     topBar(re() ? 'Respec' : 'Level Up'); leftPanel(true);
@@ -164,12 +167,13 @@ window.LVUI = (() => {
       ['Critical damage ×', +now.critMul.toFixed(2), +nx.critMul.toFixed(2), true, 'tec'],
       ['Poison resistance %', Math.round(now.poisonRes * 100), Math.round(nx.poisonRes * 100), true, 'wil'],
       ['Stagger threshold ×', +now.staggerTh.toFixed(2), +nx.staggerTh.toFixed(2), true, 'wil'],
+      ...SECOND.map(([l, f, by]) => [l, f(now), f(nx), true, by]),
       ['Devil Fruit damage ×', +g.fruitPower(A.wil, lvl).toFixed(2), +g.fruitPower(P.wil, re() ? lvl : lvl + n).toFixed(2), true, 'wil'],
     ].filter(Boolean);
     Rt.appendChild(el('div', 'sec', (re() ? moved : n) ? (re() ? 'Now → after respec' : 'Now → after upgrade') : 'Your stats'));
     // a pinned build stands in its own column, beside the one being made
     const pinned = S.pin && { stats: g.computeStats(g.inv.equip, S.pin.attrs), fruit: +g.fruitPower(S.pin.attrs.wil, S.pin.level).toFixed(2) };
-    const pinOf = pinned ? [S.pin.level, ...[pinned.stats].flatMap((q) => [q.maxHp, q.maxSt, q.regen, q.mb.atk, ...(now.ob ? [q.ob.atk] : []), q.def, q.poise, q.maxLoad, Math.round((q.heavyMul - 1) * 100), Math.round(q.lightStamMul * 100), Math.round((q.skillMul - 1) * 100), +q.critMul.toFixed(2), Math.round(q.poisonRes * 100), +q.staggerTh.toFixed(2)]), pinned.fruit] : null;
+    const pinOf = pinned ? [S.pin.level, ...[pinned.stats].flatMap((q) => [q.maxHp, q.maxSt, q.regen, q.mb.atk, ...(now.ob ? [q.ob.atk] : []), q.def, q.poise, q.maxLoad, Math.round((q.heavyMul - 1) * 100), Math.round(q.lightStamMul * 100), Math.round((q.skillMul - 1) * 100), +q.critMul.toFixed(2), Math.round(q.poisonRes * 100), +q.staggerTh.toFixed(2), ...SECOND.map(([, f]) => f(q))]), pinned.fruit] : null;
     Rt.appendChild(el('table', 'cmp' + (pinned ? ' two' : ''), (pinned ? '<tr><th></th><th>Now</th><th></th><th>This</th><th></th><th>Pinned</th></tr>' : '') + rows.map(([l, x, y, good, by], i) => `<tr class="${by && by.includes(id) ? 'hl' : ''}"><td>${esc(l)}</td>${D(x, y, good)}${pinOf ? `<td class="pin">${pinOf[i]}</td>` : ''}</tr>`).join('')));
     if (pinned) Rt.appendChild(el('div', 'pinline', `Pinned: ${ATTRS().map((q) => `${q.short} ${S.pin.attrs[q.id]}`).join(' · ')}`));
     $s('.bot').innerHTML = [prompt(['↑ ↓', 'D-pad ↑↓'], 'Attribute'), prompt(['← →', 'D-pad ←→'], 'Remove / add'), prompt(['Enter', 'A'], 'Confirm', 'confirm'), prompt(['R', 'X'], 'Reset', 'reset'), prompt(['C', 'Y'], S.pin ? 'Unpin' : 'Pin to compare', 'pin'), prompt(['Esc', 'B'], (re() ? moved : n) ? 'Cancel (free)' : 'Close', 'close')].join('') + `<span class="info">${re() ? 'Take points back with −, then place them again.' : 'Berry are only spent when you confirm.'}</span>`;
