@@ -46,7 +46,7 @@
   }
 
   // =============== AUDIO (tiny synth, no files) ===============
-  let AC = null, soundOn = true;
+  let AC = null, soundOn = true; try { soundOn = localStorage.getItem('mds.sound') !== '0'; } catch (e) {} // Off stays off after a reload
   const ensureAudio = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === 'suspended') AC.resume(); };
   addEventListener('keydown', ensureAudio); addEventListener('mousedown', ensureAudio);
   function tone(f, d, type = 'square', vol = 0.06, slide = 0, delay = 0) {
@@ -399,7 +399,8 @@
     if (fits(e, e.x, ny, swims, floor)) e.y = ny; else e.vy = 0;
     const over = (e.z || 0) > N5.air.over && (e.gear === 'gear5' || e.zPad || e.fruit === 'neko' || e.fruit === 'gura' || e.fruit === 'seiryu' || FK.has(e.fruit)); // high enough: over the rocks
     if (!over) for (const o of obstacles) { if (e.vault && o.r <= 18) continue; const dx = e.x - o.x, dy = (e.y - o.y) * 1.4, min = e.r + o.r; if (dx * dx + dy * dy > min * min + 1) continue; const d = Math.hypot(dx, dy); if (d < min && d > 0.001) { e.x = o.x + (dx / d) * min; e.y = o.y + ((dy / d) * min) / 1.4; } }
-    if (!e.ghost) { if (!me) { apart(e, player); for (const b of mates.values()) apart(e, b); } for (const b of enemies) if (b.alive) apart(e, b); }
+    // a friend steps out of an enemy on their own machine. Pushing the enemy away from their (late) copy here as well made the two keep shoving each other: a dash that ended on an enemy made the friend slide
+    if (!e.ghost) { if (!me) { apart(e, player); if (e.def && e.def.figure) for (const b of mates.values()) apart(e, b); } for (const b of enemies) if (b.alive) apart(e, b); }
   }
   const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1) * gm('stamCost')); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
   const canAct = () => player.st > 0;
@@ -1777,7 +1778,7 @@
   // ---- messages ----
   function friendFx(from, m) { const q = mates.get(from);
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
-    if (m.k === 'ab' && COMBAT.FRUITS[m.f] && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
+    if (m.k === 'ab' && Object.prototype.hasOwnProperty.call(COMBAT.FRUITS, m.f) && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
     if (m.k === 'brk') { const o = BREAKS[m.i | 0], i = obstacles.indexOf(o); if (o && m.l) { if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + num(m.l, 1, 1e6); } else if (o) breakObj(o, num(m.a, -7, 7), true); }
     if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 129) | 0, num(m.a, -7, 7));
     if (m.k === 'toon') { const e = enemies.find((v) => v.id === m.i); if (e) e.toon = { k: cut(m.q, 6), t0: performance.now(), w: num(m.w, 0, 1), s: 1 }; }
@@ -2680,21 +2681,24 @@
   let confirmReset = false;
   const menu = { open: null, stack: [], cur: 0, tab: 0, draft: null, captureFor: null, pending: null };
   const menuEl = $('#menu'), mbody = $('#mbody');
-  function openMenu(id, push) { confirmReset = false; if (push && menu.open) menu.stack.push([menu.open, menu.cur, menu.tab]); else menu.stack = []; menu.open = id; menu.cur = 0; menu.tab = 0; if (id === 'controls') menu.draft = JSON.parse(JSON.stringify(IN.binds)); menuEl.classList.add('on'); renderMenu(); }
+  function openMenu(id, push) { confirmReset = false; if (push && menu.open) menu.stack.push([menu.open, menu.cur, menu.tab]); else menu.stack = []; menu.open = id; menu.cur = 0; menu.tab = 0; menu.fresh = true; if (id === 'controls') menu.draft = JSON.parse(JSON.stringify(IN.binds)); menuEl.classList.add('on'); renderMenu(); }
   function closeMenu() { confirmReset = false; if (menu.stack.length) { const [id, c, t] = menu.stack.pop(); menu.open = id; menu.cur = c; menu.tab = t; renderMenu(); return; } menu.open = null; menuEl.classList.remove('on'); }
   const MI = (html, fn, cls = '') => ({ html, fn, cls });
   const CTABS = ['Movement', 'Combat', 'Interaction', 'Inventory and Menus', 'Controller'];
+  // beside a menu line, its key or button on the device being used (nothing when a controller has none for it)
+  const tag = (a) => { const c = IN.binds[a][IN.device === 'pad' ? 'pad' : 'kb']; return c ? `<small>${IN.name(c)}</small>` : ''; };
   function menuItems() {
     const p = player;
     switch (menu.open) {
       case 'pause': return { title: NET.online ? 'Menu <small style="font-size:18px;color:var(--dim)">online: the island does not pause</small>' : 'Paused', items: [
-        MI('Resume', () => closeMenu()), MI(`Inventory <small>${IN.name(IN.binds.inventory.kb)}</small>`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character <small>${IN.name(IN.binds.character.kb)}</small>`, () => { closeMenu(); LV().open('sheet'); }),
-        MI(`Equipment <small>${IN.name(IN.binds.equipment.kb)}</small>`, () => { closeMenu(); UI().open('equipment'); }), MI(`Haki Tree <small>${IN.name(IN.binds.hakitree.kb)}</small>`, () => { closeMenu(); window.HAKIUI.open(); }), MI(`Map <small>${IN.name(IN.binds.map.kb)}</small>`, () => openMenu('map', true)), MI(`Quest Log <small>${IN.name(IN.binds.quests.kb)}</small>`, () => openMenu('quests', true)),
+        MI('Resume', () => closeMenu()), MI(`Inventory ${tag('inventory')}`, () => { closeMenu(); UI().open('inventory'); }), MI(`Character ${tag('character')}`, () => { closeMenu(); LV().open('sheet'); }),
+        ...(p.fruit ? [MI('Devil Fruit moves', () => openMenu('character', true))] : []),
+        MI(`Equipment ${tag('equipment')}`, () => { closeMenu(); UI().open('equipment'); }), MI(`Haki Tree ${tag('hakitree')}`, () => { closeMenu(); window.HAKIUI.open(); }), MI(`Map ${tag('map')}`, () => openMenu('map', true)), MI(`Quest Log ${tag('quests')}`, () => openMenu('quests', true)),
         MI(`Wanted poster <small>${berry(p.bounty)}</small>`, () => openMenu('wanted', true)),
         MI(NET.online ? `Online room <small>${NET.code} · ${crewmates.size + 1} pirate${crewmates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
         MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')), ...(TESTER.menu ? [MI('Developer Testing Mode', () => openMenu('dev', true))] : []) ] };
       case 'dev': if (TESTER.menu) return TESTER.menu.page(menu, MI); break;
-      case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; renderMenu(); }), MI(`Camera shake: ${shakeOn ? 'on' : 'off'}`, () => { shakeOn = shakeOn ? 0 : 1; try { localStorage.setItem('mds.shake', shakeOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Key hints on screen: ${['none', 'short', 'all'][hintSet]}`, () => { hintSet = (hintSet + 2) % 3; try { localStorage.setItem('mds.hints', hintSet); } catch (e) {} drawPrompts(); renderMenu(); }), MI('Back', () => closeMenu())] };
+      case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; try { localStorage.setItem('mds.sound', soundOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Camera shake: ${shakeOn ? 'on' : 'off'}`, () => { shakeOn = shakeOn ? 0 : 1; try { localStorage.setItem('mds.shake', shakeOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Key hints on screen: ${['none', 'short', 'all'][hintSet]}`, () => { hintSet = (hintSet + 2) % 3; try { localStorage.setItem('mds.hints', hintSet); } catch (e) {} drawPrompts(); renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu(); case 'hermit': return hermitMenu(); case 'wren': return wrenMenu(); case 'dunbo': return dunboMenu(); case 'stele': { const q = TRIAL.stone; return { title: q.name, html: `<p style="font-size:20px;line-height:1.4">${q.text}</p>`, items: [MI('Leave', () => closeMenu())] }; }
       case 'clothingchest': return { title: 'Clothing Chest', html: '<p style="font-size:18px;margin:0 0 8px">Pick a piece to put it on. Pick it again to take it off.</p>', items: [...[...new Set(Object.values(DB).map((d) => d.set).filter(Boolean))].map((n) => MI(`<div style="flex:1"><b>Wear the whole ${n} set</b><small>Every piece of it at once.</small></div>`, () => wearSet(n))), ...Object.values(DB).filter((d) => d.wardrobe).map((d) => MI(`<div style="flex:1"><b>${d.name}</b><small>${d.desc}${d.passive ? `<br><b>${d.passive}</b>` : ''}</small></div>`, () => wardrobe(d.id), Object.values(inv.equip).some((u) => u && (inv.get(u) || {}).id === d.id) ? 'On' : '')), MI('Back', () => closeMenu())], after: () => document.querySelectorAll('#mbody .mi').forEach((e, i) => { const d = Object.values(DB).filter((q) => q.wardrobe)[i - new Set(Object.values(DB).map((q) => q.set).filter(Boolean)).size]; if (d && !e.querySelector('canvas')) { const c = itemIcon(d, 36), v = document.createElement('canvas'); v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0); v.className = 'pxi'; v.style.cssText = 'flex:none;width:36px;height:36px;margin-right:12px'; e.prepend(v); } }) };
       case 'weaponchest': return { title: 'Weapon Chest', html: '<p style="font-size:18px;margin:0 0 8px">Take any weapon and swap whenever you want.</p>', items: Object.values(DB).filter((w) => w.cat === 'weapon' && !w.hidden).map((w) => MI(`<div style="flex:1"><b>${w.name}</b><small>${[w.skill && `${keyOf('skill')} ${w.skill.name}`, w.skill2 && `${keyOf('skill2')} ${w.skill2}`].filter(Boolean).join(' · ')}</small></div>`, () => { equip(w.id); closeMenu(); }, p.wb.w.id === w.id ? 'On' : '')) }; // whatever weapon items.js registers is in here
@@ -2727,6 +2731,9 @@
     menu.count = m.items.length; menu.items = m.items;
     const c = list.children[menu.cur]; if (c) c.scrollIntoView({ block: 'nearest' });
     if (m.after) m.after();
+    // the Quest Log opens at its first line, though the chosen button is at the bottom (a key afterwards goes down to it)
+    if (menu.fresh && menu.open === 'quests') mbody.scrollTop = 0;
+    menu.fresh = false;
   }
   // the archipelago as the grove map shows it: districts, crossings, and where you are. Only what sabaody-data.js says
   function drawChart() {
