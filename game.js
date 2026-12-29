@@ -398,7 +398,8 @@
     if (fits(e, e.x, ny, swims, floor)) e.y = ny; else e.vy = 0;
     const over = (e.z || 0) > N5.air.over && (e.gear === 'gear5' || e.zPad || e.fruit === 'neko' || e.fruit === 'gura' || e.fruit === 'seiryu' || FK.has(e.fruit)); // high enough: over the rocks
     if (!over) for (const o of obstacles) { if (e.vault && o.r <= 18) continue; const dx = e.x - o.x, dy = (e.y - o.y) * 1.4, min = e.r + o.r; if (dx * dx + dy * dy > min * min + 1) continue; const d = Math.hypot(dx, dy); if (d < min && d > 0.001) { e.x = o.x + (dx / d) * min; e.y = o.y + ((dy / d) * min) / 1.4; } }
-    if (!e.ghost) { if (!me) { apart(e, player); for (const b of mates.values()) apart(e, b); } for (const b of enemies) if (b.alive) apart(e, b); }
+    // a friend steps out of an enemy on their own machine. Pushing the enemy away from their (late) copy here as well made the two keep shoving each other: a dash that ended on an enemy made the friend slide
+    if (!e.ghost) { if (!me) { apart(e, player); if (e.def && e.def.figure) for (const b of mates.values()) apart(e, b); } for (const b of enemies) if (b.alive) apart(e, b); }
   }
   const spend = (n) => { player.st = Math.max(0, player.st - n * (SP.mods.stamina || 1) * gm('stamCost')); player.stUsedT = 0; if (player.st <= 0) player.exhausted = true; };
   const canAct = () => player.st > 0;
