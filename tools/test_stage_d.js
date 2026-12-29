@@ -72,6 +72,10 @@ async function main() {
     await build('dex'); const dx = await act(); check('Dexterity: a light attack recovers sooner', dx.rec < lo.rec * (d.rec / low.rec) + 1e-6 && dx.rec < lo.rec, JSON.stringify([lo, dx, low.rec, d.rec]));
     await build('tec'); const tc = await act(); check('Technique: a fruit move is ready sooner', tc.cd < lo.cd, JSON.stringify([lo, tc, t.cd]));
     await build('wil'); const wl = await act(); check('Willpower: Hardening lasts longer', wl.hard > lo.hard + 1, JSON.stringify([lo, wl, w.hard]));
+    // a blow with Armament on lands, on the pirate's own game
+    await fresh(); await wait(300); await P.evaluate(() => { window.__game.player.fruit = null; }); await foe(P, 'sable'); await P.evaluate(() => { const g = window.__game, p = g.player, e = g.enemies.at(-1); e.def = { ...e.def, evade: null }; e.hp = e.maxHp = 1e6; e.x = p.x + 22; e.y = p.y; p.face = 0; p.lock = e; p.haki = 5; }); await wait(300);
+    await P.mouse.move(1000, 450); await P.mouse.down(); await wait(40); await P.mouse.up(); await wait(700);
+    check('a hardened blow does damage', await P.evaluate(() => window.__game.enemies.at(-1).hp < 1e6));
     // Conqueror's burst, on an enemy that stands still
     check('Conqueror can be learned', !(await learn(P, ['king'])).length);
     const burst = async () => { await fresh(); await P.evaluate(() => { const p = window.__game.player; p.fruit = null; p.hakiCd = 99; }); const id = await foe(P, 'sable'); await P.evaluate(() => { const e = window.__game.enemies.at(-1); e.def = { ...e.def, evade: null }; e.hp = e.maxHp = 1e6; }); await wait(300); await press(P, 'KeyV'); await wait(300); return P.evaluate(() => 1e6 - window.__game.enemies.at(-1).hp); };

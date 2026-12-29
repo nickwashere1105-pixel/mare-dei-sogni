@@ -585,7 +585,7 @@
     if (m.type === 'skill') complete('skill'); if (m.fruit) { complete('power'); if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
     const own = FK.ask(p, 'hit', t, m, ang, dmg, KW); if (m.kit && t.kind !== 'dummy') train(p.fruit, 1);
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
-    const kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
+    let kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1);
     if (!keeps()) { const st = own || statusOf(m); askKeeper({ k: 'hit', i: t.id, d: dmg, s: stag, b: kb, a: ang, r: riposte ? 1 : 0, st }); t.hp = Math.max(1, t.hp - dmg); if (riposte) riposted(t); return; }
     if (HT.coat && melee && m.type !== 'king' && !(t.ks > performance.now())) { t.ks = performance.now() + 250; kingSpark(t); }
     if (p.haki > 0 && m.type !== 'king') kb *= 1 + HT.push;
