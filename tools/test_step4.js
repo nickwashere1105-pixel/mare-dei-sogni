@@ -97,6 +97,8 @@ async function rules(browser) {
   const rg = await running('ragnir'), rw = await running('wado'), rs = await running('mogura');
   check('a great blade’s running attack starts and recovers slower and costs more', rg.wu > rw.wu * 1.5 && rg.rec > rw.rec * 1.4 && rg.stam > rw.stam, JSON.stringify([rg, rw]));
   check('a spear’s reaches further', rs.lunge > rw.lunge * 1.3, JSON.stringify([rs, rw]));
+  // ---- blows with Armament Haki on ----
+  await run(1500); await scene('brute', { calm: 1, weapon: 'wado' }); await ev(() => { window.__game.player.haki = 9; }); await click('left', 60); await run(600); check('a blow with Armament Haki on does damage', (await look()).ehp < 1e6, JSON.stringify(await look()));
   check('no errors on the page', !errors.length, errors.join(' | ')); S.close();
 }
 
