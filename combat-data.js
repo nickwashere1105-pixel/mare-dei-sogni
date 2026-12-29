@@ -443,11 +443,11 @@ window.COMBAT = (() => {
   // What can break and what never will. need = strength of the tremor (1 any heavy blow or wave, 2 only the strongest), coins = what falls out, back = seconds before it is there again.
   // Everything that is not in this list (quest stones, people, campfire, chests, the ground itself) cannot be touched: a new object is safe until somebody writes it here.
   const OBJECTS = { crate: { need: 1, r: 7, coins: [1, 4], back: 100 }, barrel: { need: 1, r: 6, coins: [1, 5], back: 100 }, stack: { need: 2, r: 11, coins: [4, 10], back: 160 }, ruin: { need: 2, r: 10, coins: [6, 14], back: 200 }, rock: { react: 'crack' }, palm: { react: 'sway' } };
-  const HAKI = { armament: 15, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, sight: 190 };
+  const HAKI = { armament: 15, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, kingLv: 0.01, sight: 190 };
   const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
-  const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
+  const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 20000 }; // maxHit = the most a guest's one blow may do. Above the greatest real one (Bajrang Gun at level 100 with Willpower and Haki, about 8,000)
   if (RULES.balance.on) { FOE.hp = RULES.balance.grow; for (const [k, v] of Object.entries(RULES.balance.hp)) ENEMIES[k].hp = v; }
 
   return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RULES, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE_AI, FOE, BOSS_FLASKS };
