@@ -34,7 +34,7 @@ window.COMBAT = (() => {
     // the most one blow may take from a healthy ordinary enemy. plain blows: `share` up to level `until`, then up to `top` at level `full` and after.
     // special weapon moves (all their hits together): up to `special` of the enemy's health in full, and of whatever goes past that only a part, which is nothing up to level `until` and grows (power `curve`) to all of it at level `specialFull`.
     // So the strongest moves start to fell a healthy Marine first and the lighter ones later. A riposte has no limit: one parry earns it
-    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25, specialFull: 50, curve: 2 },
+    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25, specialFull: 60, curve: 2.5 },
     // an ordinary enemy is not kept from fighting: its first stagger is short, it strikes as soon as it is out of it, its ordinary swing comes a little quicker, and light blows do not break a blow it has already started
     brace: { on: true, stun: 0.55, windup: 0.8 }, // windup = the wind-up of its ordinary swing, as a share of the listed one
     // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
