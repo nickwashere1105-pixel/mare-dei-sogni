@@ -2109,6 +2109,27 @@
       },
     },
   };
+  const HODY = {
+    // Triple Torrent: one thrust, and the sea shot out of each of the three prongs
+    torrent: {
+      name: 'Triple Torrent', m: 3.1, wu: .5, act: .24, rec: .5, stam: 36, stag: 130, knock: 250, cd: 10, far: 260, half: 17, open: .15, lanes: [[-.2, .82], [0, 1], [.2, .82]], tone: [200, 600],
+      tick(p, mv, dt, W) {
+        const M = HODY.torrent; if (p.t < mv.wu) return; if (!mv.hit) mv.hit = new Set();
+        const k = min(1, (p.t - mv.wu) / M.open), far = M.far; let n = 0;
+        for (const e of W.targets()) {
+          if (mv.hit.has(e) || !W.clear(p.x, p.y, e.x, e.y)) continue; const r = e.r || 8;
+          if (!M.lanes.some(([da, l]) => { const c = cos(p.face + da), s = sin(p.face + da), along = (e.x - p.x) * c + (e.y - p.y) * s; return along > -4 && along < reach(W, p.x, p.y, p.face + da, far * l) * k + r + 8 && abs((e.y - p.y) * c - (e.x - p.x) * s) <= M.half + r; })) continue;
+          mv.hit.add(e); W.damage(e, { ...mv, type: 'skill' }, p.face); n++;
+        }
+        if (n) { W.freeze(.1); W.shake(9); }
+      },
+      see(W, q, S) {
+        const M = HODY.torrent, d = M.lanes.map(([da, l]) => reach(W, q.x, q.y, S.a + da, M.far * l));
+        loud(W, S.near, () => { W.noise(.45, .4, 1800); W.tone(240, .3, 'sine', .16, 500); });
+        return { k: 'torrent', ...S, d, t: 0, dur: .85 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -2198,6 +2219,8 @@
   const WHIRLED = (ang) => ({ r: [4, -6], ang, l: [1, -4], lean: 0, crouch: 7, wide: 15 });
   CASTS.burnwhirl = [[0, {}], [.7, WHIRLED(-150)], [1, WHIRLED(-160)], [1.17, WHIRLED(0)], [1.33, WHIRLED(180)], [1.5, WHIRLED(360)], [1.67, WHIRLED(540)], [1.83, WHIRLED(720)], [2, WHIRLED(900)], [2.5, { r: [9, 1], ang: 920, l: [4, 3], lean: 2, crouch: 8, wide: 15 }], [3, {}]];
   CASTS.burnwhirl.bare = true;
+  CASTS.torrent = [[0, {}], [.7, JAB(-8, 0, -10, -5)], [1, JAB(-10, 0, -11, -7)], [1.3, JAB(17, 0, 9, 13)], [2.45, JAB(15, 0, 8, 11)], [3, {}]];
+  CASTS.torrent.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -3391,5 +3414,30 @@
     ground(g, e) { whirlfire(g, e, camOf(g), false); },
     over(g, e) { whirlfire(g, e, e.cam, true); },
   };
-  SWORDS.add({ by: { burnblade: ['burnarc', 'burnwhirl'], kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA, ...BURN }, casts: CASTS, draw: DRAW });
+  const SEAWATER = ENERGY.palette(['#06101e', '#0e2a4a', '#1c5a8a', '#38a0c4', '#a8e8f0', '#ffffff']);
+  DRAW.torrentcharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, HODY.torrent.wu); if (!casting(q, 'torrent') || u < .25) return;
+      const C = club(q, CASTS.torrent), x = C.hx + C.dx * 28, y = C.hy + C.dy * 28;
+      around(g, q, e.cam, () => { if (field(e.cam, x - 34, y - 34, x + 34, y + 34, e.t)) { blob(x, y, 4 + 9 * u, 4 + 8 * u, .55 + .55 * u, 1.1); paint(g, SEAWATER); } });
+    },
+  };
+  // three jets from one crown of water; they run out rippling, then are drawn back into it
+  DRAW.torrent = {
+    over(g, e) {
+      const M = HODY.torrent, c = cos(e.a), s = sin(e.a), go = out(ramp(e.t, 0, M.open)), back = ramp(e.t, .45, e.dur), gone = ramp(e.t, .55, e.dur); if (gone >= .95) return;
+      const y0 = e.y - HIP, hx = e.x + c * 30, hy = y0 + s * 30, thin = 1 - .65 * gone;
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 330, y0 - 330, e.x + 330, y0 + 330, e.t)) return;
+        for (const [i, [da, l]] of M.lanes.entries()) {
+          const ca = cos(e.a + da), sa = sin(e.a + da), len = max(20, e.d[i] - 28) * go * (1 - .85 * back);
+          for (let d = 0; d <= len; d += 2.5) { const u = d / max(1, len), r = max(1.8, (4 + 8 * u) * (u < .8 ? 1 : (1 - u) / .2) * thin), w = sin(d * .085 - e.t * 34 + i * 2) * 3 * u; blob(hx + ca * d - sa * w, hy + sa * d + ca * w, r, r * .9, (.55 + .65 * u) * (1 - .25 * gone), .65); }
+        }
+        for (let v = -1; v <= 1; v += .04) blob(hx - s * v * 26 * go, hy + c * v * 26 * go, max(1.8, 6 * thin), max(1.8, 6 * thin), .9 * (1 - .3 * gone), .7);
+        blob(hx + c * 3, hy + s * 3, 15 * thin, 13 * thin, 1.2 * (1 - .3 * gone), 1);
+        paint(g, SEAWATER);
+      });
+    },
+  };
+  SWORDS.add({ by: { hodytrident: ['torrent'], burnblade: ['burnarc', 'burnwhirl'], kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA, ...BURN, ...HODY }, casts: CASTS, draw: DRAW });
 })();
