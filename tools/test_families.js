@@ -1,0 +1,112 @@
+// node tools/test_families.js — weapon families and fighting styles (families.js): the style technique, the katana's keen edge, Ittoryu, Iai and the weapons with a gift.
+//   PEER_DIR=/path/with/node_modules node tools/test_families.js online   two browsers in one room: a guest's technique and keen cut on the host (needs the npm package `peer`)
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const HERE = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+const serve = () => new Promise((ok) => {
+  const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(HERE, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
+  s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/game.html`, close: () => s.close() }));
+});
+let failed = 0;
+const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ' ' + extra)); };
+const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+let browser;
+async function open(url, style) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort());
+  if (style) await page.addInitScript((s) => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: s, attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } })), style);
+  await page.goto(url); await page.waitForFunction(() => !!window.__game);
+  await wait(500);
+  return { page, ctx, errors };
+}
+const equip = (page, main, off, third) => page.evaluate(([main, off, third]) => { const G = window.GAME; for (const [slot, id] of [['main', main], ['off', off], ['third', third]]) { if (!id) { G.equipSlot(slot, null); continue; } const e = G.inv.items.find((x) => x.id === id) || G.inv.add(id); G.equipSlot(slot, e.uid); } }, [main, off, third]);
+// a fresh pirate and one quiet, very tough enemy just in front
+const scene = (page, kind = 'brute', at = 22) => page.evaluate(([kind, at]) => { const g = window.__game, G = window.GAME, p = g.player; G.DEV.clear(); G.DEV.refill(); Object.assign(p, { state: 'move', t: 0, move: null, buffer: null, invuln: 0, parryT: 0, counterT: 0, exhausted: false, vx: 0, vy: 0, blocking: false, face: 0, combo: 0, tcd: 0, keen: 0, rest: 0, wcd: {} }); p.maxHp = p.hp = 1e6; G.DEV.put(p, g.spawnPoint.x, g.spawnPoint.y + 60); G.DEV.spawn(kind, p.x + at, p.y); const e = g.enemies.at(-1); e.hp = e.maxHp = 1e6; e.def = { ...e.def, detect: 0, speed: 0 }; e.state = 'idle'; e.wander = 1e9; e.wm = false; p.lock = e; }, [kind, at]);
+const press = async (page, k) => { await page.keyboard.down(k); await wait(60); await page.keyboard.up(k); await wait(40); };
+const click = async (page, button = 'left') => { await page.mouse.move(900, 360); await page.mouse.down({ button }); await wait(60); await page.mouse.up({ button }); };
+const move = (page) => page.evaluate(() => { const m = window.__game.player.move; return m && { clip: m.clip, type: m.type, name: m.name, draw: m.draw || 0, stam: m.stam }; });
+const dealt = (page) => page.evaluate(() => 1e6 - window.__game.enemies.at(-1).hp);
+
+async function main() {
+  browser = await chromium.launch(); const S = await serve();
+  { // Ittoryu
+    const { page, ctx, errors } = await open(S.url, 'oneblade');
+    await equip(page, 'wado'); await scene(page); await press(page, 'KeyU'); let m = await move(page);
+    check('U uses the style technique with a sword in hand', m && m.clip === 'skill' && m.type === 'skill' && m.name === 'Shishi Sonson', JSON.stringify(m));
+    await wait(1500); check('and it lands', (await dealt(page)) > 0);
+    await press(page, 'KeyU'); check('it then needs a moment', !(await move(page)), JSON.stringify(await move(page)));
+    await scene(page); await press(page, 'KeyF'); m = await move(page); check('F is still the move of the sword', m && m.clip === 'cast:wado1', JSON.stringify(m)); await wait(1800);
+    check('the weapon panel has a third row for it', await page.evaluate(() => document.querySelectorAll('#wmoves .ab').length === 3 && /Shishi Sonson/.test(document.querySelector('#wmoves .ab:last-child').textContent)));
+    const cut = async (keen) => { await wait(1200); await scene(page); await page.evaluate((k) => { window.__game.player.keen = k; }, keen); await click(page); await wait(900); return dealt(page); };
+    const plain = await cut(0), sharp = await cut(4);
+    check(`a sharpened cut hits harder (${plain} to ${sharp})`, plain > 0 && sharp > plain * 1.3, `${plain} ${sharp}`);
+    check('and only the one cut', await page.evaluate(() => window.__game.player.keen === 0));
+    await wait(1000); await scene(page); const after = await page.evaluate(() => { const g = window.__game, p = g.player; p.parryT = .2; g.enemies.at(-1).face = Math.PI; p.face = 0; return p.keen; });
+    await page.evaluate(() => { const g = window.__game, e = g.enemies.at(-1); e.def = { ...e.def, detect: 600, speed: 40 }; e.state = 'idle'; e.wander = 0; e.cd = 0; });
+    let parried = 0; for (let i = 0; i < 80 && !parried; i++) { await press(page, 'KeyQ'); parried = await page.evaluate(() => window.__game.player.keen); await wait(120); }
+    check('a parry sharpens the blade', !after && parried > 0, JSON.stringify([after, parried]));
+    await equip(page, 'habakiri'); await wait(200); check('a weapon with a gift shows it', await page.evaluate(() => /third of the defence/.test(ITEMS.DB.habakiri.passive)));
+    await equip(page); await scene(page); await press(page, 'KeyF'); m = await move(page); check('bare-handed, F is still your own skill', m && m.clip === 'skill', JSON.stringify(m)); await wait(1800);
+    await equip(page, 'yoru'); await scene(page); await press(page, 'KeyU'); check('a weapon the style is not made for gets no technique', !(await move(page)), JSON.stringify(await move(page)));
+    check('no errors (Ittoryu)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  { // Iai
+    const { page, ctx, errors } = await open(S.url, 'katana');
+    await equip(page, 'wado'); await scene(page); await wait(1600); await click(page); const a = await move(page); await wait(550); await click(page); const b = await move(page);
+    check('Iai: the first cut after a pause is a draw-cut, the next one is not', a && a.draw > 1 && (!b || !b.draw), JSON.stringify([a, b]));
+    await wait(1600); await scene(page); await press(page, 'KeyU'); const m = await move(page); check('Iai uses Death Lion Song', m && m.name === 'Death Lion Song', JSON.stringify(m));
+    check('no errors (Iai)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  for (const [style, hands, name] of [['twin', ['wado', 'kitetsu'], 'Taka Nami'], ['santoryu', ['wado', 'kitetsu', 'shusui'], 'Tatsu Maki']]) {
+    const { page, ctx, errors } = await open(S.url, style);
+    await equip(page, ...hands); await scene(page); await press(page, 'KeyU'); const m = await move(page); check(`${style} uses ${name}`, m && m.name === name, JSON.stringify(m));
+    await equip(page, 'wado'); await wait(1800); await scene(page); await press(page, 'KeyU'); check(`${style} needs all its swords for it`, !(await move(page)));
+    check(`no errors (${style})`, !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  for (const [style, hands, name] of [['heavy', 'yoru', 'Ship Splitter'], ['thrust', 'mogura', 'Hakoku Thrust'], ['flint', 'izopistol', 'Fire Star'], ['rifle', 'beckman', 'Piercing Star'], ['sling', 'kurokabuto', 'Special: Lead Star'], ['deadeye', 'beckman', 'Weak Point'], ['bruiser', null, null]]) {
+    const { page, ctx, errors } = await open(S.url, style);
+    await equip(page, hands); await scene(page, 'brute', 22); await press(page, 'KeyU'); const m = await move(page); await wait(2200);
+    const want = name || await page.evaluate(() => COMBAT.STYLE_SKILLS.bruiser.name);
+    check(`${style} uses ${want} and it lands`, m && m.name === want && (await dealt(page)) > 0, JSON.stringify([m, await dealt(page)]));
+    check(`no errors (${style})`, !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  { // gifts, the switch, and fruits
+    const { page, ctx, errors } = await open(S.url, 'oneblade');
+    const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
+    const y0 = await cost('yubashiri', false), y1 = await cost('yubashiri', true);
+    check('Yubashiri costs less stamina, and not when the family rules are off', y1 < y0 * 0.95, `${y0} ${y1}`);
+    await wait(1200); await scene(page); await page.evaluate(() => { FAMILIES.on = false; }); await equip(page, 'wado'); await press(page, 'KeyU'); check('switched off, there is no technique with a sword', !(await move(page)));
+    await page.evaluate(() => { FAMILIES.on = true; });
+    const fruit = async (keen) => { await wait(2000); await scene(page); await page.evaluate((k) => { const g = window.__game; g.player.fruit = null; g.eatFruit('hie'); g.player.fcd = [0, 0, 0]; g.player.keen = k; }, keen); await press(page, 'KeyZ'); await wait(2200); return dealt(page); };
+    const f0 = await fruit(0), f1 = await fruit(4);
+    check(`a sharpened blade changes nothing for a Devil Fruit (${f0} and ${f1})`, f0 > 0 && f0 === f1, `${f0} ${f1}`);
+    check('no errors (gifts)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  await browser.close(); S.close(); console.log(failed ? failed + ' failed' : 'all good'); process.exit(failed ? 1 : 0);
+}
+
+async function online() {
+  const { PeerServer } = require(require.resolve('peer', { paths: [process.env.PEER_DIR || HERE] })); PeerServer({ port: 9131, host: '127.0.0.1', path: '/' });
+  browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }); const S = await serve(), url = S.url + '?peer=127.0.0.1:9131';
+  const src = fs.readFileSync(path.join(HERE, 'tools', 'test_wado.js'), 'utf8'), pick = /const open = async[^\n]*\n/.exec(src)[0];
+  const openPeer = eval(`(${pick.replace('const open = ', '').replace(/;\s*$/, '')})`.replace(/S\.url/g, 'S.url'));
+  const H = await openPeer(), J = await openPeer();
+  await H.page.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await H.page.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
+  const code = await H.page.evaluate(() => document.querySelector('.roomcode').textContent); await H.page.keyboard.press('Escape');
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await equip(J.page, 'wado'); await wait(900);
+  const foe = () => H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 22, q.y); e.cd = 99; e.def = { ...e.def, detect: 0, speed: 0, hp: 9000 }; e.hp = e.maxHp = 9000; e.wander = 1e9; e.wm = false; });
+  const hp = () => H.page.evaluate(() => 9000 - window.__game.enemies[0].hp);
+  await H.page.evaluate(() => { window.__clips = []; setInterval(() => { const q = [...window.__game.mates.values()][0]; if (q && q.move) window.__clips.push(q.move.clip); }, 30); });
+  const act = async (fn) => { await wait(1500); await foe(); await wait(800); await H.page.evaluate(() => { window.__clips.length = 0; }); await J.page.evaluate(() => { const p = window.__game.player; Object.assign(p, { face: 0, tcd: 0, state: 'move', move: null }); }); await fn(); await wait(1800); return { d: await hp(), clips: await H.page.evaluate(() => [...new Set(window.__clips)]) }; };
+  const t = await act(() => press(J.page, 'KeyU'));
+  check(`a guest uses the style technique: the host takes the damage (${t.d}) and sees it`, t.d > 0 && t.clips.includes('skill'), JSON.stringify(t));
+  const plain = await act(() => click(J.page)), sharp = await act(async () => { await J.page.evaluate(() => { window.__game.player.keen = 4; }); await click(J.page); });
+  check(`a guest's sharpened cut hits harder on the host (${plain.d} to ${sharp.d})`, plain.d > 0 && sharp.d > plain.d * 1.3, `${plain.d} ${sharp.d}`);
+  check('no errors on either side', !H.errors.length && !J.errors.length, H.errors.concat(J.errors).join(' | '));
+  await browser.close(); S.close(); process.exit(failed ? 1 : 0);
+}
+(process.argv[2] === 'online' ? online() : main()).catch((e) => { console.error(e); process.exit(1); });

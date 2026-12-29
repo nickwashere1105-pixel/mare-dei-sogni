@@ -1,0 +1,30 @@
+// Mare dei Sogni — what makes each weapon family and fighting style fight its own way (Stage C).
+// Data only: game.js reads it. The damage of a plain blow (combat-data.js, RULES.balance) is not touched here: these are rewards for playing a family as it wants to be played.
+// Nothing here applies to Devil Fruits, forms or Gears, and nothing applies while the Admiral's encounter runs. on = false puts every weapon back as before.
+'use strict';
+window.FAMILIES = {
+  on: true,
+  // a family = a weapon kind as it is held (katana = one sword)
+  kinds: {
+    // one katana: a parry, or a roll through a blow, sharpens the next cut. for = seconds it stays sharp · m = damage · pierce = share of the defence it ignores
+    katana: { keen: { for: 4, m: 1.25, pierce: 1 } },
+  },
+  // a fighting style, with the weapons it is made for
+  styles: {
+    oneblade: { parry: 0.04 }, // seconds added to the parry window
+    katana: { draw: { after: 1.2, m: 1.45 } }, // Iai: the first cut after `after` seconds without attacking
+  },
+  // the style technique on its own button while a weapon with moves of its own is in the hand. Bare-handed it stays on the weapon skill button too
+  tech: { cd: 6 },
+  // one small gift for a weapon whose story gives one. dmg, stag, pierce, stam (cost), tempo (time of its moves), take (damage you take),
+  // hakiDmg = damage while Haki is on · hakiDrain = Haki runs out this much faster · slow = what its heavy blow leaves on the enemy
+  weapons: {
+    enma: { hakiDmg: 1.15, hakiDrain: 1.5, text: 'It drinks your Haki: +15% damage while Haki is on, and Haki runs out faster.' },
+    kitetsu: { dmg: 1.1, take: 1.08, text: 'Cursed blade: +10% damage, but you take 8% more.' },
+    shusui: { stag: 1.2, tempo: 1.04, text: 'Heavy black blade: 20% more stagger, slightly slower.' },
+    habakiri: { pierce: 0.35, text: 'It cuts the heavens: ignores a third of the defence.' },
+    yubashiri: { stam: 0.9, text: 'Light as running snow: attacks cost 10% less stamina.' },
+    soulsolid: { slow: { slow: 0.7, time: 1.4 }, text: 'Cold of the soul: heavy attacks slow the enemy.' },
+  },
+};
+for (const [id, P] of Object.entries(window.FAMILIES.weapons)) if (window.ITEMS.DB[id]) window.ITEMS.DB[id].passive = P.text;
