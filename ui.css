@@ -185,6 +185,9 @@ html #pname.empty{color:var(--off);text-shadow:none}
 html .dots{gap:5px}html .dots i,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.on::after{border-radius:50%;background:var(--line2);border:2px solid var(--line-ink);opacity:1;box-sizing:border-box}
 html .dots i.on,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.on::after{background:var(--gold)}
 html .opt.sel::after{width:16px;height:16px;right:6px}html :is(#iv,#sv,#cv) .cat.on::after{width:14px;height:14px;bottom:-11px}
+/* the smooth pictures of items: they fill their tile, with a pale edge so that dark weapons stand out */
+html img.pic{image-rendering:auto;object-fit:contain;filter:drop-shadow(0 0 2px rgba(255,255,255,.6));flex:none}
+html :is(#iv,#sv,#cv) :is(.ic,.big) img.pic{width:100%;height:100%;min-width:0;min-height:0}
 /* only downwards: nothing in a menu slides sideways, long words wrap */
 html :is(#mbody,#left,#center,#right,#info,#journey),html :is(#iv,#sv,#cv,#lv) :is(.L,.C,.Rt,.P,.list,.parch),html :is(#sw,#sb,#sd) :is(.main,.side,.card,.list){overflow-x:hidden!important;overflow-wrap:break-word;min-width:0}
 html *{scrollbar-width:auto!important;scrollbar-color:auto!important}
