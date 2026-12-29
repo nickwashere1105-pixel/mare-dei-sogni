@@ -47,6 +47,9 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   const boss = async (kind, strong) => { await fresh(); await ev(([k, st]) => { const p = window.__game.player; p.fcd = [0, 0, 0]; const e = window.GAME.DEV.spawn(k, p.x + 90, p.y); e.cd = 99; e.def = { ...e.def, detect: 0 }; if (st) e.def.weak = false; window.__hp = e.hp; }, [kind, strong]); await press(); await wait(450); const held = await ev(() => { const e = window.__game.enemies[0]; return !!(e.marks && e.marks.ya_snare); }); await wait(1800); return { held, lost: await ev(() => window.__hp - window.__game.enemies[0].hp) }; };
   const big = await boss('rogue', true); check('a strong enemy is held and hurt', big.held && big.lost > 0, JSON.stringify(big));
   const adm = await boss('admiral'); check('the Admiral is hurt and never held', !adm.held && adm.lost > 0, JSON.stringify(adm));
+  // the training dummy has no description of its own: the snare must wind round it like round anybody else
+  await fresh(); await ev(() => { const p = window.__game.player, d = window.__game.dummy; window.GAME.DEV.put(p, d.x - 80, d.y); p.face = 0; p.fcd = [0, 0, 0]; d.dps.length = 0; }); await press(); await wait(2600);
+  const hits = await ev(() => window.__game.dummy.dps.length); check('the snare hits and squeezes the training dummy', hits === 4 && !errors.length, JSON.stringify([hits, errors.slice(0, 2)]));
   // X: shoves what is in front, and turns away what comes from there
   const pressX = async () => { await page.keyboard.down('KeyX'); await wait(70); await page.keyboard.up('KeyX'); };
   await fresh([60]); await ev(() => { window.__game.player.fcd = [0, 0, 0]; window.__x = window.__game.enemies[0].x; }); await pressX(); await wait(1500);

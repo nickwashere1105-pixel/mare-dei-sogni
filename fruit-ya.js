@@ -86,7 +86,7 @@
   const SNARES = [];
   // the arrow has arrived: it stays on them and winds round
   function wind(A, e, W) {
-    const strong = !e.def.weak, K = strong ? SNARE.strong : SNARE.weak, q = { p: A.p, e, mv: A.mv, ghost: A.ghost, T: A.T.slice(), a: A.a, hold: K.hold, at: K.at, n: 0, t: 0, t0: performance.now() };
+    const strong = !!e.def && !e.def.weak, K = strong ? SNARE.strong : SNARE.weak, q = { p: A.p, e, mv: A.mv, ghost: A.ghost, T: A.T.slice(), a: A.a, hold: K.hold, at: K.at, n: 0, t: 0, t0: performance.now() };
     SNARES.push(q);
     if (A.ghost || A.p.state === 'dead') return;
     W.damage(e, { ...A.mv, atk: A.mv.atk * SNARE.first, knock: 0, ya: 'wind' }, A.a); W.freeze(.08); W.shake(4); W.noise(.3, .14, 2600); W.tone(200, .25, 'triangle', .1, -90);

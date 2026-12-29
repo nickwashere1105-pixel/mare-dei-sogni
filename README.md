@@ -51,6 +51,8 @@ How the game keeps 60 pictures a second. Nothing here changes what you see: ever
 - Painted ahead: a place has `steps()`, a generator that stops (`yield`) every few milliseconds. `prepare()` in `game.js` runs it while you play. Anything new that takes longer than 3 ms belongs in a step
 - The page around the game (bars, buttons, texts) is written only when a value really changes: `write(key, value, how)` in `game.js`
 - The clock: the game always moves in steps of 1/60 s. `even()` takes away the rounding of the browser, `between()` draws bodies in the right place on faster screens, `PX.ease(k)` makes a glide last the same time on every screen. In `game.js` a pressed button waits in the time of the game (`p.buffer.age`), so the pause of a hit does not eat it
+- The Full Dragon (`azure-art.js`) shows as soon as four of its 28 files are in (stand, walk, idle, the transformation). A file asked for before its turn goes to the head of the line. Test: `node tools/test_azure_load.js`
+- Online: a friend's machine alone keeps the friend out of enemies (`collide` in `game.js`); doing it on both sides made a friend slide after a dash. Test: `node tools/test_guest_dash.js`
 - Online: `lean()` leaves out every value that is the usual one. A new field needs a usual value of 0, or a line in `ME0`
 
 ## The admiral (in progress)
