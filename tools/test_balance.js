@@ -124,7 +124,7 @@ async function specials() {
   for (const style of ['oneblade', 'heavy', 'thrust', 'boxer', 'flint', 'rifle', 'sling', 'twin', 'santoryu', 'katana', 'bruiser', 'flow', 'counter', 'guardd', 'tidefist', 'bare']) {
     const { page, ctx, errors } = await open(S.url, style);
     const list = await page.evaluate((style) => { const two = { twin: 2, santoryu: 3 }[style], W = Object.values(ITEMS.DB).filter((d) => d.cat === 'weapon'); const kinds = { oneblade: ['katana', 'cutlass'], heavy: ['greatsword'], thrust: ['staff', 'spear'], boxer: ['knuckles', 'daggers'], flint: ['pistol'], rifle: ['rifle'], sling: ['slingshot'] }[style]; if (two) return [['wado', 'kitetsu', two > 2 ? 'shusui' : null]]; if (!kinds) return [[style === 'katana' ? 'enma' : 'unarmed']]; return W.filter((d) => kinds.includes(d.kind)).map((d) => [d.id]); }, style);
-    for (const L of [1, 10, 25, 30]) {
+    for (const L of [1, 10, 20, 25, 30, 40, 50]) {
       await levelTo(page, L);
       for (const [main, off, third] of list) {
         await equip(page, [style, main, off, third]);
@@ -145,7 +145,9 @@ async function specials() {
     errs.push(...errors); await ctx.close();
   }
   S.close();
-  for (const L of [1, 10, 25, 30]) { const R = rows.filter((r) => r.L === L); console.log(`specials at level ${L}: ${R.length} used, ${R.filter((r) => r.share > 0).length} landed, ${R.filter((r) => r.dead).length} felled a healthy Marine${L > 10 ? ': ' + R.filter((r) => r.dead).map((r) => r.main + ' ' + r.key).join(', ') : ''}`); }
+  for (const L of [1, 10, 20, 25, 30, 40, 50]) { const R = rows.filter((r) => r.L === L); console.log(`specials at level ${L}: ${R.length} used, ${R.filter((r) => r.share > 0).length} landed, ${R.filter((r) => r.dead).length} felled a healthy Marine${L > 10 ? ': ' + R.filter((r) => r.dead).map((r) => r.main + ' ' + r.key).join(', ') : ''}`); }
+  const n = [1, 10, 20, 25, 30, 40, 50].map((L) => rows.filter((r) => r.L === L && r.dead && !r.burnt).length);
+  check('the number of special moves that fell a healthy Marine grows step by step, none of the steps more than half of all', n.every((v, i) => !i || v >= n[i - 1] - 2) && n.every((v, i) => !i || v - n[i - 1] <= (n.at(-1) - n[0]) / 2), JSON.stringify(n));
   check('up to level 10 no special move fells a healthy ordinary enemy at once', rows.length > 100 && !over.length, over.join(', '));
   check('no errors using the special moves', !errs.length, errs.slice(0, 5).join(' | '));
 }
