@@ -2079,6 +2079,22 @@
       },
     },
   };
+  const BURN = {
+    // Burn Slash: the dial opened wide and the flame brought over in one great arc, wide enough to fell a tree
+    burnarc: {
+      name: 'Burn Slash', m: 3.1, wu: .55, act: .24, rec: .5, stam: 36, stag: 130, knock: 240, cd: 10, far: 165, half: 100, at: .1, tone: [70, 300],
+      tick(p, mv, dt, W) {
+        const M = BURN.burnarc; if (mv.hit || p.t < mv.wu + M.at) return; mv.hit = 1;
+        const c = cos(p.face), s = sin(p.face); let n = 0;
+        for (const e of W.targets()) { const along = (e.x - p.x) * c + (e.y - p.y) * s, off = (e.y - p.y) * c - (e.x - p.x) * s, r = e.r || 8; if (along < -4 || hypot(along / (M.far + r), off / (M.half + r)) > 1 || !W.clear(p.x, p.y, e.x, e.y)) continue; W.damage(e, { ...mv, type: 'skill' }, p.face); n++; }
+        if (n) W.freeze(.11); W.shake(9);
+      },
+      see(W, q, S) {
+        loud(W, S.near, () => { W.noise(.55, .4, 1300); W.tone(90, .45, 'sawtooth', .18, 200); });
+        return { k: 'burnarc', ...S, t: 0, dur: .85 };
+      },
+    },
+  };
   // how far the first wave has rolled, u of the way through
   const chimeFront = (u) => 30 + 180 * (1 - (1 - u) * (1 - u));
   // how far the leading edge of the crescent has flown, u of the way through the flight
@@ -2162,6 +2178,9 @@
   const SWUNGLOW = { r: [-4, 6], ang: 125, l: [-1, 6], lean: 2, crouch: 11, wide: 15 }, SWUNGHIGH = { r: [10, -4], ang: -68, l: [5, 0], lean: 5, crouch: 4, wide: 13 };
   CASTS.twinfang = [[0, {}], [.65, SWUNGLOW], [1, { ...SWUNGLOW, ang: 132, crouch: 13 }], [1.3, SWUNGHIGH], [1.55, SWUNGLOW], [1.82, SWUNGHIGH], [2.5, { ...SWUNGHIGH, ang: -60 }], [3, {}]];
   CASTS.twinfang.bare = true;
+  const UPBACK = { r: [-3, -5], ang: -135, l: [-1, -2], lean: -3, crouch: 7, wide: 14 }, THROUGH = { r: [12, 2], ang: 40, l: [6, 3], lean: 10, crouch: 10, wide: 15 };
+  CASTS.burnarc = [[0, {}], [.7, UPBACK], [1, { ...UPBACK, ang: -148, crouch: 9 }], [1.45, THROUGH], [2.45, { ...THROUGH, ang: 46 }], [3, {}]];
+  CASTS.burnarc.bare = true;
   CASTS.ricochet = [[0, {}], [.5, JAB(5, 0, 6, -1)], [1, JAB(8, 0, 7, -1)], [1.15, JAB(1, -22, 0, -6)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
   CASTS.ricochet.bare = true;
   CASTS.weave = [[0, {}], [.6, JAB(3, 0, 3, -2)], [1, JAB(6, 0, 6, -1)], [1.2, JAB(8, 0, 8, -1)], [1.6, JAB(3, -14, 1, -5)], [2.4, JAB(5, -6, 4, -2)], [3, {}]];
@@ -3302,5 +3321,34 @@
       });
     },
   };
-  SWORDS.add({ by: { kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA }, casts: CASTS, draw: DRAW });
+  const BLAZE = ENERGY.palette(['#1a0806', '#5a1404', '#b83408', '#f87818', '#ffd048', '#fffae0']);
+  DRAW.burnarccharge = {
+    over(g, e) {
+      const q = e.q, u = ramp(e.t, 0, BURN.burnarc.wu); if (!casting(q, 'burnarc') || u < .2) return;
+      const C = club(q, CASTS.burnarc), x = C.hx + C.dx * 22, y = C.hy + C.dy * 22;
+      around(g, q, e.cam, () => { if (!field(e.cam, x - 50, y - 60, x + 50, y + 50, e.t)) return; for (let d = 0; d <= 26 * u; d += 2) { const k = d / (26 * u + .01), r = max(1.7, (3 + 8 * u) * (1 - k)); blob(x + C.dx * d * .5 + sin(k * 7 - e.t * 30) * 3 * k, y + C.dy * d * .5 - d * .6, r, r, 1.1 - .35 * k, .65); } paint(g, BLAZE); });
+    },
+  };
+  // one arc of flame coming over, thin where it began and heavy at its head, tongues tearing off its back, and its root still in the dial
+  DRAW.burnarc = {
+    over(g, e) {
+      const c = cos(e.a), s = sin(e.a), side = c < -.001 ? -1 : 1, y0 = e.y - HIP, gone = ramp(e.t, .45, e.dur); if (gone >= .9) return;
+      const thin = 1 - .85 * gone, grow = 1 + .08 * out(ramp(e.t, .15, e.dur)), at = (lx, ly) => [e.x + c * lx - s * ly * side, y0 + s * lx + c * ly * side];
+      around(g, e.q, e.cam, () => {
+        if (!field(e.cam, e.x - 290, y0 - 290, e.x + 290, y0 + 290, e.t)) return;
+        const A0 = -2.1, A1 = 1, head = A0 + (A1 - A0) * out(ramp(e.t, 0, .17)), from = A0 + (A1 - A0) * ramp(e.t, .3, .85) * .5;
+        const pos = (a) => [6 + cos(a) * 148 * grow, sin(a) * 92 * grow];
+        let n = 0;
+        for (let a = from; a <= head && from < A1 - .03; a += .01, n++) {
+          const u = (a - A0) / (A1 - A0), r = max(1.8, (2 + 21 * u * u) * thin), [lx, ly] = pos(a), [x, y] = at(lx, ly);
+          blob(x, y, r, r, (.5 + .8 * u) * (1 - .3 * gone), .65);
+          if (n % 24 === 0 && u > .2) { const dir = a - 1.1, len = (24 + 30 * u) * (.8 + .25 * sin(e.t * 31 + a * 9)) * thin; for (let d = 0; d <= len; d += 2.5) { const k = d / max(1, len), w = max(1.7, r * .75 * (1 - k)), [fx, fy] = at(lx + cos(dir) * d + sin(k * 7 + a * 9 - e.t * 24) * 4 * k, ly + sin(dir) * d - k * k * 10); blob(fx, fy, w, w * .9, (1 - .35 * k) * (1 - .3 * gone), .65); } }
+        }
+        // the root: from the spear out to where the blade is now
+        if (gone < .9) { const [hx, hy] = pos(head), k = ramp(e.t, .2, .5); for (let d = k; d <= 1; d += .007) { const [x, y] = at(32 + (hx - 32) * d, hy * d), r = max(1.8, (3 + 15 * d) * thin); blob(x, y, r, r * .85, (.7 + .6 * d) * (1 - .3 * gone), .65); } }
+        paint(g, BLAZE);
+      });
+    },
+  };
+  SWORDS.add({ by: { burnblade: ['burnarc'], kalgaraspear: ['serpent', 'twinfang'], dosunhammer: ['tshot', 'leapsmash'], neptunetrident: ['kingthrust', 'abyss'], heatjavelin: ['heatsweep', 'heatpierce'], senriku: ['snipe', 'thousand'], burnbazooka: ['burstshell', 'tripleshell'], gintonfa: ['whirlballs', 'demonsmash'], hassaikai: ['hass1', 'hass2'], takeru: ['take1', 'take2'], ragnir: ['thor', 'izuchi'], climatact: ['lance', 'ring'], kurokabuto: ['devil', 'firebird'], mogura: ['jabs', 'drill'], jitte: ['seastone', 'tidal'], alvidamace: ['ironswing', 'twister'], nonosama: ['goldbolt', 'goldsky'], sabopipe: ['pipestorm', 'pipegale'], kumadoristaff: ['kspiral', 'kchime'], onitake: ['onisweep', 'onicrush'], daisenso: ['blastwheel', 'pointblank'], fukaboshi: ['maelstrom', 'seafall'], beckman: ['longshot', 'volley'], izopistol: ['ricochet', 'weave'], mr4bat: ['punkknock', 'cleanup'], kalifawhip: ['whirl', 'cage'], sadiwhip: ['flurry', 'viper'], ironfist: ['quake', 'cannon'], ganfalllance: ['gale', 'dive'] }, moves: { ...HASS, ...TAKE, ...RAG, ...CLIMA, ...KABUTO, ...POLE, ...JITTE, ...MACE, ...NONO, ...PIPE, ...KUMA, ...ONI, ...KRIEG, ...FUKA, ...BECK, ...IZO, ...BAT, ...WHIP, ...SADI, ...FIST, ...LANCE, ...TONFA, ...BAZ, ...AUGUR, ...SHURA, ...NEPTUNE, ...DOSUN, ...KALGARA, ...BURN }, casts: CASTS, draw: DRAW });
 })();
