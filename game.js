@@ -427,7 +427,7 @@
   }
   // ----- weapon families and fighting styles (families.js) -----
   const FAM = () => (FAMILIES.on && now4() ? FAMILIES : null);
-  const famKind = () => (FAM() && FAM().kinds[player.wb.kind]) || {}, famStyle = () => (FAM() && FAM().styles[PC.style]) || {}, famWeapon = () => (FAM() && FAM().weapons[player.wb.w.id]) || {};
+  const famKind = () => { const K = (FAM() && FAM().kinds[player.wb.kind]) || {}; return K.cls ? K.cls[player.wb.w.cls] || K.cls.other : K; }, famStyle = () => (FAM() && FAM().styles[PC.style]) || {}, famWeapon = () => (FAM() && FAM().weapons[player.wb.w.id]) || {};
   const armedForm = () => !!(player.gear || player.form || clawOn() || fistOn() || seiOn() || FK.armed(player, player)); // a fruit has taken over the way you fight
   // the technique of your style: your own, while what you hold is what the style is made for
   const techSkill = () => (player.wb.compat && COMBAT.STYLE_SKILLS[PC.style]) || SP.skill;
@@ -439,8 +439,9 @@
     const W = famWeapon(), K = famKind().keen;
     if (K && !riposte && (m.keen || (p.keen > 0 && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)))) { m.keen = 1; p.keen = 0; E.m *= K.m; E.pierce = K.pierce; }
     if (m.draw) E.m *= m.draw;
+    const C = famKind().cleave; if (C && m.type === 'heavy') { if (m.struckLast !== t.id) { m.struckLast = t.id; m.struck = (m.struck || 0) + 1; } E.m *= 1 + Math.min(C.max, C.each * (m.struck - 1)); }
     const F = famKind().flow; if (F && m.type === 'light' && !m.flowed) { m.flowed = 1; if (p.flowFoe !== t) { p.flowFoe = t; p.flow = 0; } if ((p.flow || 0) < F.max && (p.flow = (p.flow || 0) + 1) === F.max) floater(p.x, p.y - 68, 'FLOWING', '#bfe8ff'); p.flowT = F.for; }
-    E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = W.stag || 1; E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
+    E.m *= (W.dmg || 1) * (p.haki > 0 ? W.hakiDmg || 1 : 1); E.stag = (W.stag || 1) * (famKind().stag || 1); E.breaks = famKind().breaks; E.pierce = Math.max(E.pierce, W.pierce || 0); if (W.slow && m.type === 'heavy') E.st = W.slow;
     return E;
   }
   // what a special move takes when all its hits together would take `raw`: in full up to the limit, and past it only a part that grows with the level
@@ -530,6 +531,7 @@
     if (swid) { const no = SWORDS.veto(p, swid); if (no) { floater(p.x, p.y - 54, no, '#aaa'); return false; } mvd = SWORDS.move(p, swid); clip = 'cast:' + swid; }
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
+    const short = famKind().short; if (short && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind) && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, range: (mvd.range || p.wb.range) - short };
     const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
     if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
@@ -588,7 +590,7 @@
     if (TRIAL.q && t.def && (t.def.still || t.def.lesson) && !lessonHit(t, m)) return;
     if (t.def && t.def.faces) { const n = Math.min(3, Math.floor((1 - t.hp / t.maxHp) * 4 + 1e-6)), want = t.def.faces[n]; if (p.gear !== want) { dmg = Math.max(1, Math.round(dmg * U5.faces)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 700; floater(t.x, t.y - 84, 'only ' + GEARBY[want].short, GEARBY[want].color, true); } } dmg = Math.min(dmg, Math.max(1, Math.ceil(t.hp - t.maxHp * (1 - (n + 1) / 4)))); } // one face at a time
     if (t.def && t.def.seen && m.fruit) { const c = p.move && p.move.clip, mv = p.move; if (mv && t.sawM !== mv) { t.dull = t.saw === c; t.saw = c; t.sawM = mv; } if (t.dull) { dmg = Math.max(1, Math.round(dmg * U5.seen)); if (!(t.sayT > performance.now())) { t.sayT = performance.now() + 900; floater(t.x, t.y - 84, 'he has seen it already', '#9ab0c8'); } } } if (t.def && t.def.lesson && Object.keys(TRIAL.used || {}).length < 4) dmg = Math.min(dmg, Math.max(0, Math.floor(t.hp - 1)));
-    if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state) && !(HT.inner && p.haki > 0 && m.type === 'heavy')) { dmg = Math.max(1, Math.round(dmg * (m.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
+    if (t.def && t.def.guard && !['stagger', 'recover', 'parried'].includes(t.state) && !(HT.inner && p.haki > 0 && m.type === 'heavy')) { dmg = Math.max(1, Math.round(dmg * (m.breaks || edge.breaks ? Math.max(.7, t.def.guard) : t.def.guard))); floater(t.x, t.y - 78, m.breaks ? 'GUARD SMASHED' : 'on guard', m.breaks ? '#ff93a4' : '#9ab0c8'); } trialHit(t, m);
     const cap = riposte ? 1 : blowCap(t, m); if (cap < 1) { if (t.capM !== (m.uid || m)) { t.capM = m.uid || m; t.capD = t.capR = 0; } t.capR += dmg; dmg = Math.min(dmg, Math.max(1, Math.round(softened(m, t.capR, Math.round(t.maxHp * cap))) - t.capD)); t.capD += dmg; } // all the hits of one blow count together
     let stag = m.stag * edge.stag * (SP.mods.stagger || 1) * (p.haki > 0 ? 1 + HT.hardStag : 1) * (riposte ? 2 : 1) * (qke ? GURA.resonance.stagger * (masteryLv('gura') >= 7 ? 1.12 : 1) * (m.quake ? GURA.charge.stagger[qLv()] : 1) : 1);
     if (t.def && committed(t) && weaponBlow(m) && (m.type === 'light' || m.type === 'dodgeAtk')) stag = 0; // a light blow does not stop what an enemy has committed to: get out of the way, or break it with a heavy one

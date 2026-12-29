@@ -89,6 +89,20 @@ async function main() {
     }
     check(`no errors (${style} family)`, !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // great blades and clubs
+    const { page, ctx, errors } = await open(S.url, 'heavy');
+    const crowd = async (id, on) => { await wait(2200); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await scene(page, 'brute', 24);
+      await page.evaluate(() => { const g = window.__game, G = window.GAME, p = g.player, a = g.enemies.at(-1); for (const dy of [-7, 7]) { G.DEV.spawn('brute', p.x + 24, p.y + dy); const e = g.enemies.at(-1); e.hp = e.maxHp = 1e6; e.def = { ...a.def }; e.state = 'idle'; e.wander = 1e9; e.wm = false; } });
+      await click(page, 'right'); await wait(1400); return page.evaluate(() => window.__game.enemies.map((e) => 1e6 - e.hp).sort((a, b) => a - b)); };
+    const y0 = await crowd('yoru', false), y1 = await crowd('yoru', true);
+    check(`a great blade's heavy cuts each further enemy harder (${y0} to ${y1})`, y1.length === 3 && y1[0] === y0[0] && y1[1] > y0[1] * 1.05 && y1[2] > y0[2] * 1.15, JSON.stringify([y0, y1]));
+    const c0 = await crowd('alvidamace', false), c1 = await crowd('alvidamace', true);
+    check('a club does not cleave', c1[2] === c1[0], JSON.stringify([c0, c1]));
+    const guard = async (id, on) => { await wait(2200); await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await scene(page, 'brute', 22); await page.evaluate(() => { const e = window.__game.enemies.at(-1); e.def = { ...e.def, guard: 0.2 }; }); await click(page); await wait(800); return dealt(page); };
+    const g0 = await guard('alvidamace', false), g1 = await guard('alvidamace', true), s1 = await guard('yoru', true), s0 = await guard('yoru', false);
+    check(`a club goes through a raised guard (${g0} to ${g1}), a great blade does not (${s0} to ${s1})`, g1 > g0 * 2.5 && s1 === s0, `${g0} ${g1} ${s0} ${s1}`);
+    check('no errors (great weapons)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
@@ -122,6 +136,12 @@ async function online() {
   check(`a guest uses the style technique: the host takes the damage (${t.d}) and sees it`, t.d > 0 && t.clips.includes('skill'), JSON.stringify(t));
   const plain = await act(() => click(J.page)), sharp = await act(async () => { await J.page.evaluate(() => { window.__game.player.keen = 4; }); await click(J.page); });
   check(`a guest's sharpened cut hits harder on the host (${plain.d} to ${sharp.d})`, plain.d > 0 && sharp.d > plain.d * 1.3, `${plain.d} ${sharp.d}`);
+  // two swords on a guest: it comes back as a Nitoryu pirate, and counts its own blows on the enemy it is given
+  await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'twin', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await equip(J.page, 'wado', 'kitetsu'); await wait(900); await foe(); await wait(800); await J.page.evaluate(() => { window.__game.player.face = 0; });
+  let flow = 0; for (let i = 0; i < 16; i++) { await click(J.page); await wait(250); flow = Math.max(flow, await J.page.evaluate(() => window.__game.player.flow || 0)); }
+  check(`a guest's two swords quicken on one enemy (${flow})`, flow >= 3, flow);
   check('no errors on either side', !H.errors.length && !J.errors.length, H.errors.concat(J.errors).join(' | '));
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 }

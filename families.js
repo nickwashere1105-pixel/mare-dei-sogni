@@ -13,6 +13,15 @@ window.FAMILIES = {
     katana2: { flow: { step: 0.05, from: 2, max: 5, for: 1.6 } },
     // three swords: the third cut of the combo and the heavy blow are not interrupted by a light hit. light = which cut of the combo, counted from 0
     katana3: { firm: { light: 2 } },
+    // the great two-handed weapons are two families, told apart by the item's class (items.js): great swords, and clubs and hammers
+    greatsword: {
+      cls: {
+        // a great blade: the heavy cleaves a crowd, each further enemy hit harder. each = damage added per enemy already cut · max = the most added
+        Sword: { cleave: { each: 0.1, max: 0.3 } },
+        // clubs, maces, hammers and bats: more stagger, a raised guard does not stop them, and `short` px less reach than a great blade
+        other: { stag: 1.15, breaks: true, short: 3 },
+      },
+    },
   },
   // a fighting style, with the weapons it is made for
   styles: {
