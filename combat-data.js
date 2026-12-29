@@ -25,6 +25,12 @@ window.COMBAT = (() => {
 
   // Step 4 combat rules. They are off while the Admiral's encounter runs: his fight keeps the player rules it was made with (see now4() in game.js).
   const RULES = {
+    // the weapon damage system (Nick, 2026-12-29). balance.on false = the old damage and the old enemy health, all at once
+    balance: { on: true, attr: 0.03, sword: 0.06, fist: 0.75,
+      base: { unarmed: 36, katana: 92, katana2: 89, katana3: 97, cutlass: 98, greatsword: 150, daggers: 95, knuckles: 70, staff: 140, spear: 126, pistol: 125, rifle: 150, slingshot: 85 },
+      typical: { katana: 150, cutlass: 158, greatsword: 168, daggers: 150, knuckles: 110, staff: 115, spear: 126, pistol: 104, rifle: 128, slingshot: 112 },
+      hp: { marine: 200, scamp: 220, rogue: 240 }, grow: 0.02 },
+    cap: { share: 0.65, until: 10, gone: 25 }, // a plain blow on an ordinary enemy: at most this share of its health up to level `until`, no limit from level `gone`
     // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
     steady: { weak: 1.6, strong: 2.6, chief: 3.6 },
     // one parry, one riposte: the first blow that lands on a parried enemy is critical, then it only reels for this long
@@ -393,5 +399,7 @@ window.COMBAT = (() => {
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
   const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
+  if (RULES.balance.on) { FOE.hp = RULES.balance.grow; for (const [k, v] of Object.entries(RULES.balance.hp)) ENEMIES[k].hp = v; }
+
   return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RULES, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE, BOSS_FLASKS };
 })();

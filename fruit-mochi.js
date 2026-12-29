@@ -38,7 +38,7 @@
   // ---------- rules ----------
   function attack(kind, p, W) {
     if (kind !== 'light') return null; // the other blows are still to be shown: they stay as the weapon has them
-    const w = p.wb.kind, more = bare(w) ? 0 : Math.max(0, p.wb.range - HAND), atk = bare(w) ? undefined : Math.max(W.handAtk(1.24), Math.round(p.wb.atk * 1.1));
+    const w = p.wb.kind, more = bare(w) ? 0 : Math.max(0, p.wb.range - HAND), atk = bare(w) ? undefined : Math.max(W.handAtk(1.24), Math.round(p.wb.old * 1.1));
     // x travels with the pirate, so that a friend draws the arm just as long. The hook swings the arm that holds the weapon; empty-handed it is the other one
     // its x also says where it is going, seen from the pirate: the enemy it is after, or straight ahead with nobody in reach
     const hand = p.combo % 4;
