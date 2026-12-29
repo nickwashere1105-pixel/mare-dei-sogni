@@ -32,6 +32,12 @@ window.PROG = (() => {
       composure:    { attr: 'wil', per: 0.01, max: 0.3, label: 'Guard stamina cost' },           // − fraction when blocking
       staggerRes:   { attr: 'wil', per: 0.04, max: 1.5, label: 'Stagger resistance' },           // + to the stagger threshold
       regenTec:     { attr: 'tec', per: 0.004, max: 0.12, label: 'Stamina recovery' },           // + fraction
+      // second jobs (Stage D). None of them counts in the Admiral's fight
+      stagDealt:    { attr: 'str', per: 0.005, max: 0.25, label: 'Stagger dealt' },               // + fraction
+      recover:      { attr: 'dex', per: 0.003, max: 0.12, label: 'Recovery after attacks and reloads' }, // − fraction of the time
+      fruitCd:      { attr: 'tec', per: 0.0025, max: 0.12, label: 'Devil Fruit cooldowns' },      // − fraction
+      kingDmg:      { attr: 'wil', per: 0.015, max: 0.78, label: "Conqueror's burst" },           // + fraction
+      hardTime:     { attr: 'wil', per: 0.05, max: 2.6, label: 'Hardening time' },                // + seconds
     },
     // race body multipliers (applied in the stat formula, never stored, so they can't stack on load)
     raceMul: { seer: { hp: 0.95 }, cloud: { poise: 0.9 }, tide: { poise: 1.05 }, titan: { hp: 1.1, poise: 1.25 }, oni: { poise: 1.2 }, seraphim: { hp: 0.92 } },
@@ -45,10 +51,10 @@ window.PROG = (() => {
   const INFO = {
     vit: { long: 'Your body\'s toughness. Raises maximum HP and a little defense.', effects: ['Max HP (+24 per point up to 20, then +14, then +6)', 'Defense'] },
     end: { long: 'Your wind and stamina. More stamina means more swings, rolls and blocks before you run dry.', effects: ['Max stamina', 'Stamina recovery', 'Equip load (carry heavier gear)', 'Poise and defense'] },
-    str: { long: 'Raw physical power. Heavy weapons and fists hit harder, and you carry more.', effects: ['Damage of weapons that scale with STR', 'Heavy attack damage', 'Poise, defense and equip load'] },
-    dex: { long: 'Speed and precision. Daggers, guns and katanas love it, and light attacks cost less stamina.', effects: ['Damage of weapons that scale with DEX', 'Light attack stamina cost', 'Roll stamina cost'] },
-    tec: { long: 'Weapon mastery. Sharper weapon skills, deadlier ripostes and better breathing in a fight.', effects: ['Damage of weapons that scale with TEC', 'Weapon skill damage', 'Critical (riposte) damage', 'Stamina recovery'] },
-    wil: { long: 'Resolve and composure. Shrugs off poison and heavy blows. It also feeds Devil Fruit power. Haki is learned on its own tree: one point for every level.', effects: ['Poison resistance', 'Stagger resistance', 'Guard stamina cost', 'Poise', 'Damage to a body of light', 'Devil Fruit damage'] },
+    str: { long: 'Raw physical power. Heavy weapons and fists hit harder, and you carry more.', effects: ['Damage of weapons that scale with STR', 'Heavy attack damage', 'Stagger dealt', 'Poise, defense and equip load'] },
+    dex: { long: 'Speed and precision. Daggers, guns and katanas love it, and light attacks cost less stamina.', effects: ['Damage of weapons that scale with DEX', 'Light attack stamina cost', 'Roll stamina cost', 'Shorter recovery after attacks and reloads'] },
+    tec: { long: 'Weapon mastery. Sharper weapon skills, deadlier ripostes and better breathing in a fight.', effects: ['Damage of weapons that scale with TEC', 'Weapon skill damage', 'Critical (riposte) damage', 'Stamina recovery', 'Shorter Devil Fruit cooldowns'] },
+    wil: { long: 'Resolve and composure. Shrugs off poison and heavy blows. It also feeds Devil Fruit power. Haki is learned on its own tree: one point for every level.', effects: ["Conqueror's burst damage", 'Hardening lasts longer', 'Poison resistance', 'Stagger resistance', 'Guard stamina cost', 'Poise', 'Damage to a body of light', 'Devil Fruit damage'] },
   };
   const curve = (v, steps) => { let out = 0, prev = 0; for (const [upTo, g] of steps) { if (v <= prev) break; out += (Math.min(v, upTo) - prev) * g; prev = upTo; } return out; };
   const calc = (name, A) => { const c = CONFIG.curves[name]; let v = c.base; for (const [k, s] of Object.entries(c.from)) v += curve(A[k] || 0, s); return v; };

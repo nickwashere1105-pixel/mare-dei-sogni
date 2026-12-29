@@ -1,4 +1,5 @@
-// Mare dei Sogni — Level Up and Character screens. Reads the game through window.GAME, changes it only via GAME.levelUp.
+// Mare dei Sogni — Level Up, Respec and Character screens. Reads the game through window.GAME, changes it only via GAME.levelUp and GAME.respec.
+// alloc = in Level Up the points being bought, in Respec the whole hand of bought points. pin = a build kept aside to compare with (not saved).
 'use strict';
 window.LVUI = (() => {
   const G = () => window.GAME;
@@ -16,7 +17,7 @@ window.LVUI = (() => {
   #lv .coin{margin-left:auto;font-size:22px;color:var(--gold);display:flex;align-items:center;gap:8px}
   #lv .L{left:20px;top:98px;width:400px;height:700px;padding:16px;display:flex;flex-direction:column;align-items:center}
   #lv .C{left:436px;top:98px;width:560px;height:700px;padding:16px;display:flex;flex-direction:column}
-  #lv .Rt{left:1012px;top:98px;width:568px;height:700px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  #lv .Rt{left:1012px;top:98px;width:568px;height:700px;padding:14px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}#lv .Rt>*{flex:none}
   #lv .bot{left:20px;right:20px;top:812px;height:72px;display:flex;align-items:center;gap:12px;padding:0 16px}
   #lv .stage{width:250px;height:300px;position:relative;background:radial-gradient(ellipse at 50% 80%,rgba(210,169,78,.18),transparent 60%),linear-gradient(#0d1220,#151c2c);border:3px solid #2e2618;display:grid;place-items:end center;overflow:hidden}
   #lv .stage::after{content:"";position:absolute;left:30px;right:30px;bottom:22px;height:14px;border-radius:50%;background:rgba(0,0,0,.45)}
@@ -44,12 +45,15 @@ window.LVUI = (() => {
   #lv .parch{background:linear-gradient(180deg,var(--parch),#c9b07a);color:#2a1c10;border:3px solid #5a3e1e;box-shadow:inset 0 0 30px rgba(90,60,20,.45),0 0 0 2px #120c06;padding:14px 18px;position:relative}
   #lv .parch h2{font-family:'Bangers',sans-serif;font-weight:400;font-size:40px;margin:0;line-height:1;color:#3a210e}
   #lv .parch p{font-size:17px;line-height:1.3;margin:6px 0}
-  #lv .parch ul{margin:4px 0 0 18px;padding:0;font-size:16px;line-height:1.35}
-  #lv .cmp{width:100%;border-collapse:collapse;font-size:18px}
-  #lv .cmp td{padding:3px 6px;border-bottom:1px solid #2a2418}
+  #lv .parch ul{margin:4px 0 0 18px;padding:0;font-size:15px;line-height:1.25;columns:2;column-gap:28px}
+  #lv .cmp{width:100%;border-collapse:collapse;font-size:15px}
+  #lv .cmp td{padding:0 6px;line-height:15px;border-bottom:1px solid #2a2418}
   #lv .cmp td:nth-child(2),#lv .cmp td:nth-child(4){text-align:right}
   #lv .cmp td:nth-child(3){text-align:center;color:var(--gold2);width:30px}
   #lv .cmp td:nth-child(5){text-align:right;width:70px;font-weight:700}
+  #lv .cmp th{font-weight:400;color:var(--dim);font-size:13px;text-align:right}
+  #lv .cmp.two{font-size:14px}#lv .cmp td.pin{text-align:right;color:var(--gold);width:70px}
+  #lv .pinline{font-size:14px;color:var(--dim)}
   #lv .cmp tr.hl td{background:rgba(127,196,106,.08)}
   #lv .sec{font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--gold2);display:flex;align-items:center;gap:8px;margin-top:2px}
   #lv .sec::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--gold2),transparent)}
@@ -81,12 +85,16 @@ window.LVUI = (() => {
   function fit() { const s = Math.min(innerWidth / 1600, innerHeight / 900); stg.style.transform = `translate(-50%,-50%) scale(${s})`; }
   addEventListener('resize', fit); fit();
 
-  const S = { isOpen: false, mode: 'level', sel: 0, alloc: {}, confirm: false, dlgSel: 1, msg: '', atPost: false };
+  const S = { isOpen: false, mode: 'level', sel: 0, alloc: {}, confirm: false, dlgSel: 1, msg: '', atPost: false, pin: null };
   const ATTRS = () => G().PROG.ATTRS;
   const zero = () => Object.fromEntries(ATTRS().map((a) => [a.id, 0]));
   const count = () => Object.values(S.alloc).reduce((a, b) => a + b, 0);
-  const total = () => G().PROG.costRange(G().level(), count());
-  const preview = () => { const g = G(), o = {}; for (const a of ATTRS()) o[a.id] = g.A[a.id] + (S.alloc[a.id] || 0); return o; };
+  const re = () => S.mode === 'respec', editing = () => S.mode !== 'sheet';
+  const bought = () => ({ ...G().prog.bought });
+  const unspent = () => (re() ? G().level() - 1 - count() : 0);
+  const total = () => (re() ? 0 : G().PROG.costRange(G().level(), count()));
+  const preview = () => { const g = G(), o = {}; for (const a of ATTRS()) o[a.id] = (re() ? g.CREATION[a.id].total : g.A[a.id]) + (S.alloc[a.id] || 0); return o; };
+  const changed = () => ATTRS().some((a) => preview()[a.id] !== G().A[a.id]);
   const cur = () => G().inv.coins;
   const prompt = (k, txt, act) => { const pad = G().IN.device === 'pad', key = pad ? k[1] : k[0]; return key ? `<span class="pr" data-act="${act || ''}"><span class="${pad ? 'pad' : 'key'}">${key}</span>${txt}</span>` : ''; };
   const D = (a, b, good = true, fmt = (v) => v) => { const d = +(b - a).toFixed(2); return `<td>${fmt(a)}</td><td>${d ? '→' : ''}</td><td class="${d ? (d > 0) === good ? 'up' : 'dn' : ''}">${d ? fmt(b) : ''}</td><td class="${!d ? 'eqv' : (d > 0) === good ? 'up' : 'dn'}">${!d ? '' : (d > 0 ? '+' : '') + (Number.isInteger(d) ? d : d.toFixed(1))}</td>`; };
@@ -98,13 +106,13 @@ window.LVUI = (() => {
 
   function topBar(title) {
     const g = G();
-    $s('.top').innerHTML = `<h1>${title}</h1><span class="mode ${S.mode === 'level' ? 'on' : ''}" data-mode="level">Level Up</span><span class="mode ${S.mode === 'sheet' ? 'on' : ''}" data-mode="sheet">Character</span><span class="mode" data-haki="1">Haki</span><span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
+    $s('.top').innerHTML = `<h1>${title}</h1><span class="mode ${S.mode === 'level' ? 'on' : ''}" data-mode="level">Level Up</span><span class="mode ${re() ? 'on' : ''}" data-mode="respec">Respec</span><span class="mode ${S.mode === 'sheet' ? 'on' : ''}" data-mode="sheet">Character</span><span class="mode" data-haki="1">Haki</span><span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
     const ci = $s('.coin'); ci.appendChild(PX.icon('coins', 3)); ci.appendChild(el('span', null, `${cur()} ${g.ITEMS.CURRENCY.name}`));
     root.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => setMode(m.dataset.mode)));
     $s('[data-haki]').onclick = () => { close(); window.HAKIUI.open(); };
   }
   function leftPanel(showPreview) {
-    const g = G(), L = $s('.L'), lvl = g.level(), n = showPreview ? count() : 0, cost = total();
+    const g = G(), L = $s('.L'), lvl = g.level(), n = showPreview && !re() ? count() : 0, cost = total();
     L.innerHTML = '';
     const st = el('div', 'stage'); st.appendChild(spr); L.appendChild(st);
     L.appendChild(el('div', 'who', esc(g.PC.name)));
@@ -118,19 +126,23 @@ window.LVUI = (() => {
   }
 
   // ---------- LEVEL UP ----------
+  // the second job of each attribute, as rows of the stat table: [name, value from the stats, attributes that feed it]
+  const pct = (v) => Math.round(v * 100);
+  const SECOND = [['Stagger dealt bonus %', (q) => pct(q.stagMul - 1), 'str'], ['Recovery faster %', (q) => pct(1 - q.recMul), 'dex'], ['Fruit cooldowns shorter %', (q) => pct(1 - q.fruitCdMul), 'tec'], ["Conqueror's burst bonus %", (q) => pct(q.kingMul - 1), 'wil'], ['Hardening extra seconds', (q) => +q.hardAdd.toFixed(2), 'wil']];
   function renderLevel() {
     const g = G(), PROG = g.PROG, A = g.A, P = preview(), n = count(), cost = total(), lvl = g.level();
-    topBar('Level Up'); leftPanel(true);
+    topBar(re() ? 'Respec' : 'Level Up'); leftPanel(true);
     const C = $s('.C'); C.innerHTML = '<div class="ttl">Attributes</div>';
+    const moved = changed();
     ATTRS().forEach((a, i) => {
-      const add = S.alloc[a.id] || 0, atCap = P[a.id] >= PROG.CONFIG.attrMax;
+      const have = S.alloc[a.id] || 0, add = P[a.id] - A[a.id], atCap = P[a.id] >= PROG.CONFIG.attrMax;
       const r = el('div', 'at' + (i === S.sel ? ' cur' : '') + (atCap ? ' cap' : ''));
       r.appendChild(PX.icon(a.icon, 4));
       r.appendChild(el('div', 'nm', `${a.name}<small>${a.short}${atCap ? ' · MAX' : ''}</small>`));
       r.appendChild(el('span', 'v', A[a.id]));
       r.appendChild(el('span', 'arr', add ? '→' : ''));
-      r.appendChild(el('span', 'v' + (add ? ' n' : ''), add ? P[a.id] : ''));
-      const ctr = el('div', 'ctr'); const mi = el('span', 'btn' + (add ? '' : ' off'), '−'), pl = el('span', 'btn' + (atCap ? ' off' : ''), '+');
+      r.appendChild(el('span', 'v' + (add > 0 ? ' n' : add < 0 ? ' dn' : ''), add ? P[a.id] : ''));
+      const ctr = el('div', 'ctr'); const mi = el('span', 'btn' + (have ? '' : ' off'), '−'), pl = el('span', 'btn' + (atCap || (re() && !unspent()) ? ' off' : ''), '+');
       mi.onclick = (e) => { e.stopPropagation(); S.sel = i; adj(-1); }; pl.onclick = (e) => { e.stopPropagation(); S.sel = i; adj(1); };
       ctr.appendChild(mi); ctr.appendChild(pl); r.appendChild(ctr);
       r.onclick = () => { S.sel = i; render(); };
@@ -138,13 +150,14 @@ window.LVUI = (() => {
       C.appendChild(r);
     });
     const afford = cur() >= cost;
-    C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Upgrades selected</span><b>${n}</b></div><div><span style="color:var(--dim)">Levels</span><b>${lvl}${n ? ' → ' + (lvl + n) : ''}</b></div><div><span style="color:var(--dim)">Total cost</span><b style="color:${n && !afford ? 'var(--bad)' : 'var(--gold)'}">${cost} ${g.ITEMS.CURRENCY.name}</b></div><div class="warn">${S.msg || (n && !afford ? `You need ${cost - cur()} more ${g.ITEMS.CURRENCY.name}.` : !n ? 'Pick an attribute and press → or + to add a point.' : '')}</div>`));
+    if (re()) C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Points to place</span><b class="${unspent() ? 'up' : ''}">${unspent()}</b></div><div><span style="color:var(--dim)">Level</span><b>${lvl} (stays)</b></div><div><span style="color:var(--dim)">Price</span><b>Free while testing</b></div><div class="warn">${esc(S.msg || g.respecWhy())}</div>`));
+    else C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Upgrades selected</span><b>${n}</b></div><div><span style="color:var(--dim)">Levels</span><b>${lvl}${n ? ' → ' + (lvl + n) : ''}</b></div><div><span style="color:var(--dim)">Total cost</span><b style="color:${n && !afford ? 'var(--bad)' : 'var(--gold)'}">${cost} ${g.ITEMS.CURRENCY.name}</b></div><div class="warn">${S.msg || (n && !afford ? `You need ${cost - cur()} more ${g.ITEMS.CURRENCY.name}.` : !n ? 'Pick an attribute and press → or + to add a point.' : '')}</div>`));
     // right: attribute info + full stat preview
     const a = ATTRS()[S.sel], info = PROG.INFO[a.id], Rt = $s('.Rt');
     Rt.innerHTML = `<div class="parch"><h2>${a.name}</h2><p>${esc(info.long)}</p><ul>${info.effects.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><p style="font-size:14px;color:var(--dim);margin-bottom:0">${a.short} ${A[a.id]} / ${PROG.CONFIG.attrMax} max. Points past 20 and 40 give less.</p></div>`;
     const now = g.stats, nx = g.computeStats(g.inv.equip, P), id = a.id;
     const rows = [
-      ['Level', lvl, lvl + n, true, null],
+      ['Level', lvl, re() ? lvl : lvl + n, true, null],
       ['Max HP', now.maxHp, nx.maxHp, true, 'vit'], ['Max stamina', now.maxSt, nx.maxSt, true, 'end'], ['Stamina recovery /s', now.regen, nx.regen, true, 'end tec'],
       [`Attack · ${now.mb.w.name}`, now.mb.atk, nx.mb.atk, true, 'str dex tec'], now.ob && [`Attack · ${now.ob.w.name}`, now.ob.atk, nx.ob.atk, true, 'str dex tec'],
       ['Defense', now.def, nx.def, true, 'vit str end'], ['Poise', now.poise, nx.poise, true, 'str end wil'], ['Max equip load', now.maxLoad, nx.maxLoad, true, 'end str'],
@@ -154,20 +167,28 @@ window.LVUI = (() => {
       ['Critical damage ×', +now.critMul.toFixed(2), +nx.critMul.toFixed(2), true, 'tec'],
       ['Poison resistance %', Math.round(now.poisonRes * 100), Math.round(nx.poisonRes * 100), true, 'wil'],
       ['Stagger threshold ×', +now.staggerTh.toFixed(2), +nx.staggerTh.toFixed(2), true, 'wil'],
+      ...SECOND.map(([l, f, by]) => [l, f(now), f(nx), true, by]),
+      ['Devil Fruit damage ×', +g.fruitPower(A.wil, lvl).toFixed(2), +g.fruitPower(P.wil, re() ? lvl : lvl + n).toFixed(2), true, 'wil'],
     ].filter(Boolean);
-    Rt.appendChild(el('div', 'sec', n ? 'Now → after upgrade' : 'Your stats'));
-    Rt.appendChild(el('table', 'cmp', rows.map(([l, x, y, good, by]) => `<tr class="${by && by.includes(id) ? 'hl' : ''}"><td>${esc(l)}</td>${D(x, y, good)}</tr>`).join('')));
-    $s('.bot').innerHTML = [prompt(['↑ ↓', 'D-pad ↑↓'], 'Attribute'), prompt(['← →', 'D-pad ←→'], 'Remove / add'), prompt(['Enter', 'A'], 'Confirm', 'confirm'), prompt(['R', 'X'], 'Reset', 'reset'), prompt(['Esc', 'B'], n ? 'Cancel (free)' : 'Close', 'close')].join('') + `<span class="info">Berry are only spent when you confirm.</span>`;
+    Rt.appendChild(el('div', 'sec', (re() ? moved : n) ? (re() ? 'Now → after respec' : 'Now → after upgrade') : 'Your stats'));
+    // a pinned build stands in its own column, beside the one being made
+    const pinned = S.pin && { stats: g.computeStats(g.inv.equip, S.pin.attrs), fruit: +g.fruitPower(S.pin.attrs.wil, S.pin.level).toFixed(2) };
+    const pinOf = pinned ? [S.pin.level, ...[pinned.stats].flatMap((q) => [q.maxHp, q.maxSt, q.regen, q.mb.atk, ...(now.ob ? [q.ob.atk] : []), q.def, q.poise, q.maxLoad, Math.round((q.heavyMul - 1) * 100), Math.round(q.lightStamMul * 100), Math.round((q.skillMul - 1) * 100), +q.critMul.toFixed(2), Math.round(q.poisonRes * 100), +q.staggerTh.toFixed(2), ...SECOND.map(([, f]) => f(q))]), pinned.fruit] : null;
+    Rt.appendChild(el('table', 'cmp' + (pinned ? ' two' : ''), (pinned ? '<tr><th></th><th>Now</th><th></th><th>This</th><th></th><th>Pinned</th></tr>' : '') + rows.map(([l, x, y, good, by], i) => `<tr class="${by && by.includes(id) ? 'hl' : ''}"><td>${esc(l)}</td>${D(x, y, good)}${pinOf ? `<td class="pin">${pinOf[i]}</td>` : ''}</tr>`).join('')));
+    if (pinned) Rt.appendChild(el('div', 'pinline', `Pinned: ${ATTRS().map((q) => `${q.short} ${S.pin.attrs[q.id]}`).join(' · ')}`));
+    $s('.bot').innerHTML = [prompt(['↑ ↓', 'D-pad ↑↓'], 'Attribute'), prompt(['← →', 'D-pad ←→'], 'Remove / add'), prompt(['Enter', 'A'], 'Confirm', 'confirm'), prompt(['R', 'X'], 'Reset', 'reset'), prompt(['C', 'Y'], S.pin ? 'Unpin' : 'Pin to compare', 'pin'), prompt(['Esc', 'B'], (re() ? moved : n) ? 'Cancel (free)' : 'Close', 'close')].join('') + `<span class="info">${re() ? 'Take points back with −, then place them again.' : 'Berry are only spent when you confirm.'}</span>`;
     bindBot();
   }
   function adj(d) {
     const g = G(), a = ATTRS()[S.sel], P = preview(); S.msg = '';
-    if (d > 0) { if (g.level() + count() >= g.PROG.CONFIG.levelMax) { S.msg = `Level ${g.PROG.CONFIG.levelMax} is the highest.`; return render(); } if (P[a.id] >= g.PROG.CONFIG.attrMax) { S.msg = `${a.name} is at its maximum (${g.PROG.CONFIG.attrMax}).`; return render(); } S.alloc[a.id] = (S.alloc[a.id] || 0) + 1; }
+    if (d > 0 && re()) { if (!unspent()) { S.msg = 'Take a point back from another attribute first.'; return render(); } if (P[a.id] >= g.PROG.CONFIG.attrMax) { S.msg = `${a.name} is at its maximum (${g.PROG.CONFIG.attrMax}).`; return render(); } S.alloc[a.id] = (S.alloc[a.id] || 0) + 1; }
+    else if (d > 0) { if (g.level() + count() >= g.PROG.CONFIG.levelMax) { S.msg = `Level ${g.PROG.CONFIG.levelMax} is the highest.`; return render(); } if (P[a.id] >= g.PROG.CONFIG.attrMax) { S.msg = `${a.name} is at its maximum (${g.PROG.CONFIG.attrMax}).`; return render(); } S.alloc[a.id] = (S.alloc[a.id] || 0) + 1; }
     else if (S.alloc[a.id] > 0) S.alloc[a.id]--;
     render();
   }
   function askConfirm() {
     const g = G(), n = count(), cost = total();
+    if (re()) { const why = g.respecWhy() || (unspent() ? `Place ${unspent()} more point${unspent() > 1 ? 's' : ''} first.` : !changed() ? 'Nothing has moved yet.' : ''); if (why) { S.msg = why; return render(); } S.confirm = true; S.dlgSel = 1; return renderDlg(); }
     if (!n) { S.msg = 'Nothing selected yet.'; return render(); }
     if (cur() < cost) { S.msg = `Not enough ${g.ITEMS.CURRENCY.name}: you need ${cost}, you have ${cur()}.`; return render(); }
     S.confirm = true; S.dlgSel = 1; renderDlg();
@@ -175,6 +196,7 @@ window.LVUI = (() => {
   function renderDlg() {
     const g = G(), d = $s('.dlg'), n = count(), cost = total(), lvl = g.level();
     d.classList.toggle('on', S.confirm); if (!S.confirm) return;
+    if (re()) { const P = preview(); d.firstChild.innerHTML = `<h3>Respec?</h3><p>Your level stays at <b>${lvl}</b> and nothing is paid.<br><span style="color:var(--dim);font-size:17px">${ATTRS().filter((a) => P[a.id] !== g.A[a.id]).map((a) => `${a.short} ${g.A[a.id]} → ${P[a.id]}`).join(' · ')}</span></p><div class="row"><span class="b ${S.dlgSel === 0 ? 'cur' : ''}" data-d="0">Back</span><span class="b ${S.dlgSel === 1 ? 'cur' : ''}" data-d="1">Respec</span></div>`; d.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { S.dlgSel = +b.dataset.d; dlgOk(); })); return; }
     const list = ATTRS().filter((a) => S.alloc[a.id]).map((a) => `${a.short} +${S.alloc[a.id]}`).join(' · ');
     d.firstChild.innerHTML = `<h3>Train?</h3><p>Spend <b style="color:var(--gold)">${cost} ${g.ITEMS.CURRENCY.name}</b> to go from level ${lvl} to <b>${lvl + n}</b>.<br><span style="color:var(--dim);font-size:17px">${list}</span></p><div class="row"><span class="b ${S.dlgSel === 0 ? 'cur' : ''}" data-d="0">Not yet</span><span class="b ${S.dlgSel === 1 ? 'cur' : ''}" data-d="1">Train</span></div>`;
     d.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { S.dlgSel = +b.dataset.d; dlgOk(); }));
@@ -182,6 +204,7 @@ window.LVUI = (() => {
   function dlgOk() {
     const g = G(); S.confirm = false; renderDlg();
     if (S.dlgSel !== 1) return render();
+    if (re()) { const q = g.respec(S.alloc); if (q.ok) { S.alloc = bought(); S.msg = ''; g.toast('Your points are placed anew.'); } else S.msg = q.why; return render(); }
     const r = g.levelUp(S.alloc);
     if (r.ok) { S.alloc = zero(); S.msg = ''; g.toast(`Level ${r.level}! Spent ${r.cost} ${g.ITEMS.CURRENCY.name}. Haki points +${r.levels}.`); render(); const lv = $s('.L .lkv b'); if (lv) lv.classList.add('pulse'); }
     else { S.msg = r.why; render(); }
@@ -216,15 +239,17 @@ window.LVUI = (() => {
   function bindBot() { root.querySelectorAll('.bot [data-act]').forEach((b) => { if (b.dataset.act) b.onclick = () => act(b.dataset.act); }); }
   function act(a) {
     if (a === 'close') return close();
-    if (a === 'mode') return setMode(S.mode === 'level' ? 'sheet' : 'level');
+    if (a === 'mode') return setMode(S.mode === 'level' ? 'respec' : S.mode === 'respec' ? 'sheet' : 'level');
+    if (a === 'pin') { if (!editing()) return; S.pin = S.pin ? null : { attrs: preview(), level: G().level() + (re() ? 0 : count()) }; return render(); }
     if (a === 'confirm') return askConfirm();
-    if (a === 'reset') { S.alloc = zero(); S.msg = ''; return render(); }
+    if (a === 'reset') { S.alloc = re() ? bought() : zero(); S.msg = ''; return render(); }
   }
   function setMode(m) {
     if (m === 'level' && !S.atPost && !G().PROG.CONFIG.levelAnywhere) { G().toast('Find a Training Post to level up.'); return; }
+    if (m !== S.mode) S.alloc = m === 'respec' ? bought() : zero();
     S.mode = m; S.msg = ''; render();
   }
-  function render() { if (!S.isOpen) return; if (S.mode === 'level') renderLevel(); else renderSheet(); renderDlg(); }
+  function render() { if (!S.isOpen) return; if (editing()) renderLevel(); else renderSheet(); renderDlg(); }
   function open(mode = 'sheet', atPost = false) {
     S.isOpen = true; S.atPost = atPost; S.alloc = zero(); S.sel = 0; S.msg = ''; S.confirm = false; S.mode = mode;
     if (mode === 'level' && !atPost && !G().PROG.CONFIG.levelAnywhere) S.mode = 'sheet';
@@ -241,7 +266,8 @@ window.LVUI = (() => {
     if (raw('Tab') || raw('Pad8')) return act('mode');
     if (IN.pressed('character') && !raw('Pad8')) return close();
     if (n.back) return close();
-    if (S.mode === 'level') {
+    if (editing()) {
+      if (raw('KeyC') || raw('Pad3')) act('pin');
       if (n.up || n.down) { const L = ATTRS().length; S.sel = (((S.sel + n.down - n.up) % L) + L) % L; render(); }
       for (let i = 0; i < n.right; i++) adj(1);
       for (let i = 0; i < n.left; i++) adj(-1);
