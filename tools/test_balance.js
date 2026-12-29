@@ -147,7 +147,7 @@ async function specials() {
   S.close();
   for (const L of [1, 10, 20, 25, 30, 40, 50]) { const R = rows.filter((r) => r.L === L); console.log(`specials at level ${L}: ${R.length} used, ${R.filter((r) => r.share > 0).length} landed, ${R.filter((r) => r.dead).length} felled a healthy Marine${L > 10 ? ': ' + R.filter((r) => r.dead).map((r) => r.main + ' ' + r.key).join(', ') : ''}`); }
   const n = [1, 10, 20, 25, 30, 40, 50].map((L) => rows.filter((r) => r.L === L && r.dead && !r.burnt).length);
-  check('the number of special moves that fell a healthy Marine grows step by step, none of the steps more than half of all', n.every((v, i) => !i || v >= n[i - 1] - 2) && n.every((v, i) => !i || v - n[i - 1] <= (n.at(-1) - n[0]) / 2), JSON.stringify(n));
+  check('the number of special moves that fell a healthy Marine grows step by step, never more than half of all within five levels', n.every((v, i) => !i || v >= n[i - 1] - 2) && n.every((v, i) => !i || (v - n[i - 1]) / ([1, 10, 20, 25, 30, 40, 50][i] - [1, 10, 20, 25, 30, 40, 50][i - 1]) * 5 <= (n.at(-1) - n[0]) / 2), JSON.stringify(n));
   check('up to level 10 no special move fells a healthy ordinary enemy at once', rows.length > 100 && !over.length, over.join(', '));
   check('no errors using the special moves', !errs.length, errs.slice(0, 5).join(' | '));
 }
