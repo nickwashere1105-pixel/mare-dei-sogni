@@ -85,6 +85,7 @@ Where a menu is there to show a person or a thing, it uses fine pixels and a big
 - Everything is built from the same choices as the small pirate (`WEAR.of`, `CC.LOOK`), so the two always match. Original faces only.
 
 ## Menus and HUD
+- (N) **HUD: minimal** (2026-12-29, from Nick's reference picture; `ui.css`, section `HUD: minimal`): thin bars beside a round portrait, three diamond slots, dark see-through strips with one fine gold line, no wood and no frames. Hard pixel edges. The key hints start with the short list (H shows more or none). The pirate ship below is for the menus
 - (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters. Two grounds, each with its own ink (`ui.css`): wood has cream letters, paper has brown ones. A colour of the game that is written on paper goes through `ITEMS.ink`.
 - One look for all three of today (dark glass, casino blue, ship wood). Places, order and keys of the buttons stay.
 - Dark brown on parchment for reading. Rarity, health, stamina and warnings keep their colours.
