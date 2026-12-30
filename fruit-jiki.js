@@ -1073,50 +1073,105 @@
       if (q.t > ROT.end) ROTTENS.splice(i, 1);
     }
   }
-  // one piece of junk, turned by quarters so its pixels stay square
-  function junk(ctx, P, x, y, turns) {
+  // one loose piece of junk on the screen, its own pixels kept
+  function junk(ctx, P, x, y, turn) {
     const [sx, sy, w, h] = P;
-    if (!turns) { ctx.drawImage(ART.parts, sx, sy, w, h, ev(x), ev(y), w * 2, h * 2); return; }
-    ctx.save(); ctx.translate(ev(x + w), ev(y + h)); ctx.rotate(turns * PI / 2); ctx.drawImage(ART.parts, sx, sy, w, h, -w, -h, w * 2, h * 2); ctx.restore();
+    ctx.save(); ctx.translate(ev(x + w), ev(y + h)); ctx.rotate(turn); ctx.drawImage(ART.parts, sx, sy, w, h, -w, -h, w * 2, h * 2); ctx.restore();
   }
-  // once it stands whole it is one picture, so a frame draws it in one go
-  const WHOLE = {};
-  function whole(group) {
-    if (WHOLE[group]) return WHOLE[group];
-    const L = JUNKS[group], x = min(...L.map((P) => P[4])), y = min(...L.map((P) => P[5])), c = document.createElement('canvas'); c.width = max(...L.map((P) => P[4] + P[2])) - x; c.height = max(...L.map((P) => P[5] + P[3])) - y;
-    const g = c.getContext('2d'); for (const P of L) g.drawImage(ART.parts, P[0], P[1], P[2], P[3], P[4] - x, P[5] - y, P[2], P[3]);
-    return (WHOLE[group] = { c, x, y });
+  // the whole thing is drawn on a sheet of its own, one dot for each pixel of the ground, so it can turn and bend and stay on one grid
+  const SHEET = { w: 1000, h: 700, c: null, g: null, x: 0, y: 0 };
+  const sheet = () => { if (!SHEET.c) { SHEET.c = document.createElement('canvas'); SHEET.c.width = SHEET.w; SHEET.c.height = SHEET.h; SHEET.g = SHEET.c.getContext('2d'); } return SHEET; };
+  const outBack = (p) => 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2;
+  // how each turning thing has turned by now (radians): the fists' wheels race as they strike, the hoop and cog never stop
+  function turned(q, what) {
+    const t = q.t, late = max(0, t - ROT.wind);
+    if (what === 'ship') return -t * .5 - late * late * 2.5;
+    if (what === 'cog') return t * 1.6 + late * late * 5;
+    if (what === 'hoop') return -t * 2.2 - late * late * 6;
+    const side = what === 'left' ? -1 : 1; let a = t * 2.4 + min(late, ROT.crush - ROT.wind) ** 2 * 26;
+    for (const P of q.punches) if (P.side === side) a += 6.283 * smooth((t - P.at + .2) / .42);
+    return a * -side;
   }
-  // a thing built of junk: each piece flies in by itself and clanks home, the farthest first (u 0..1), and later drops off (b, seconds since)
-  function built(ctx, group, dx, dy, u, b, seed) {
-    const list = JUNKS[group], n = list.length;
-    if (u >= 1 && b <= 0) { const W_ = whole(group); ctx.drawImage(W_.c, ev(dx + W_.x * 2), ev(dy + W_.y * 2), W_.c.width * 2, W_.c.height * 2); return; }
+  // a thing built of junk, standing in a pose: it spirals in out of the air (u 0..1), lives and turns while it stands, and later bursts apart (b, seconds since)
+  // O: { group, x, y (where its middle is on the ground's picture), px, py (that middle on its own picture), rot, sx, sy, seed, lag(i, P) -> pose of a piece that trails }
+  function built(q, O, u, b) {
+    const g = SHEET.g, list = JUNKS[O.group], n = list.length, H = JUNKS.hubs, t = q.t;
     for (let i = 0; i < n; i++) {
-      const P = list[i], k = seed + i * 13, from = i / n * .5 + rnd(k) * .2, p = clamp((u - from) / .3, 0, 1); if (p <= 0) continue;
-      let x = dx + P[4] * 2, y = dy + P[5] * 2, turns = 0;
-      if (p < 1) { const a = rnd(k + 1) * 6.283, far = (1 - p * p) * (420 + rnd(k + 2) * 380); x += cos(a) * far; y += sin(a) * far * .7 - sin(p * PI) * 60; turns = floor((1 - p) * 7 + rnd(k + 3) * 4) % 4; }
-      if (b > 0) { const s = max(0, b - rnd(k + 4) * .25); if (s > 0) { if (s > .8 && (floor(s * 30) + i) % 2) continue; x += ((P[4] - 100) * 1.6 + (rnd(k + 5) - .5) * 380) * s; y += (-120 - rnd(k + 6) * 260) * s + 760 * s * s; turns = floor(s * (6 + rnd(k + 7) * 8)) % 4; } }
-      junk(ctx, P, x, y, turns);
+      const P = list[i], k = O.seed + i * 13, [sx, sy, w, h, dx, dy, tag] = P, from = i / n * .42 + rnd(k) * .18, p = clamp((u - from) / .4, 0, 1); if (p <= 0) continue;
+      const S = O.lag ? O.lag(P) : O, cx = dx + w / 2, cy = dy + h / 2;
+      let ox = 0, oy = 0, spin = 0, size = 1;
+      // magnetism never holds quite still: a ripple runs through it
+      if (p >= 1 && b <= 0) { oy = sin(t * 7 - (cx + cy) * .045) * 1.1; ox = cos(t * 5 - cy * .06) * .7; }
+      if (tag === 5) { const r = hypot(cx - O.px, cy - O.py + 8) || 1, push = sin(t * 9 - r * .09 + cx * .03) * 3.5 + (t >= ROT.up && t < ROT.up + .5 ? sin((t - ROT.up) * 2 * PI) * 14 : 0); ox += (cx - O.px) / r * push; oy += (cy - O.py + 8) / r * push; }
+      // spiralling in, faster the nearer it gets, a little past its place and back
+      if (p < 1) { const e = outBack(p), away = (1 - e) * (210 + rnd(k + 2) * 190), a = Math.atan2(cy - O.py, cx - O.px) + rnd(k + 1) * 2 - 1 + (1 - min(1, e)) * 3.6; ox += cos(a) * away; oy += sin(a) * away * .72; spin = (1 - e) * (5 + rnd(k + 3) * 6) * (i % 2 ? 1 : -1); size = .55 + .45 * min(1, e); }
+      if (b > 0) { const s = max(0, b - rnd(k + 4) * .2); if (s > 0) { if (s > .85 && (floor(s * 30) + i) % 2) continue; ox += ((cx - O.px) * 1.7 + (rnd(k + 5) - .5) * 190) * s * (2 - s); oy += (-60 - rnd(k + 6) * 130) * s + 380 * s * s; spin = s * (5 + rnd(k + 7) * 9) * (i % 2 ? 1 : -1); } }
+      g.setTransform(1, 0, 0, 1, Math.round((S.x - SHEET.x) / 2), Math.round((S.y - SHEET.y) / 2));
+      if (Math.abs(S.rot) > .012) g.rotate(S.rot);
+      g.scale(S.sx, S.sy); g.translate(-O.px, -O.py);
+      const what = tag === 1 ? O.group : tag === 2 ? 'ship' : tag === 3 ? 'cog' : tag === 4 ? 'hoop' : null;
+      if (what) { // turned in its own slanted plane
+        const [hx, hy, ax, ay, bx, by] = H[what], th = O.turn[what], c = cos(th), s_ = sin(th), det = ax * by - bx * ay;
+        const m00 = ax * c + bx * s_, m10 = ay * c + by * s_, m01 = -ax * s_ + bx * c, m11 = -ay * s_ + by * c;
+        g.translate(hx, hy); g.transform((m00 * by - m01 * ay) / det, (m10 * by - m11 * ay) / det, (m01 * ax - m00 * bx) / det, (m11 * ax - m10 * bx) / det, 0, 0); g.translate(-hx, -hy);
+      }
+      g.translate(Math.round(cx + ox), Math.round(cy + oy)); if (spin) g.rotate(spin); if (size !== 1) g.scale(size, size);
+      g.drawImage(ART.parts, sx, sy, w, h, -w / 2, -h / 2, w, h);
       // the clank as it fits into place
-      const since = u - from - .3; if (b <= 0 && u < 1 && since >= 0 && since < .03 && i % 3 === 0) { ctx.fillStyle = '#ffffff'; const cx = ev(x + P[2]), cy = ev(y + P[3]); ctx.fillRect(cx - 8, cy, 18, 2); ctx.fillRect(cx, cy - 8, 2, 18); }
+      const since = u - from - .4; if (b <= 0 && u < 1 && since >= 0 && since < .035 && i % 3 === 0) { g.fillStyle = '#ffffff'; g.fillRect(-4, 0, 9, 1); g.fillRect(0, -4, 1, 9); }
     }
   }
-  // where a fist is, by its middle
-  function fistAt(q, side) {
-    const t = q.t, rest = [q.x + side * 468, q.y - 130 + sin(t * 5 + side) * 12];
-    const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    if (t >= ROT.wind - .1) {
-      const high = [q.x + side * 360, q.y - 225], down = [q.x + side * 190, q.y - 145], fall = ROT.crush - .14;
-      if (t < fall) return { at: mix(rest, high, smooth((t - ROT.wind + .1) / .35)), fast: false, spin: true };
-      const k = clamp((t - fall) / .14, 0, 1); return { at: mix(high, down, k * k), fast: k < 1, from: high, spin: true };
+  // the faint copies behind a swing are the thing as one picture, so a frame draws each in one go
+  const WHOLE = {};
+  function ghost(O) {
+    let W_ = WHOLE[O.group];
+    if (!W_) {
+      const L = JUNKS[O.group], x = min(...L.map((P) => P[4])), y = min(...L.map((P) => P[5])), c = document.createElement('canvas'); c.width = max(...L.map((P) => P[4] + P[2])) - x; c.height = max(...L.map((P) => P[5] + P[3])) - y;
+      const g = c.getContext('2d'); for (const P of L) g.drawImage(ART.parts, P[0], P[1], P[2], P[3], P[4] - x, P[5] - y, P[2], P[3]);
+      W_ = WHOLE[O.group] = { c, x, y };
+    }
+    const g = SHEET.g; g.setTransform(1, 0, 0, 1, Math.round((O.x - SHEET.x) / 2), Math.round((O.y - SHEET.y) / 2)); g.rotate(O.rot); g.scale(O.sx, O.sy); g.drawImage(W_.c, W_.x - O.px, W_.y - O.py);
+  }
+  // where a fist is, and how it is held, at any moment: it winds back, whips down in a curve, flattens as it lands and springs back
+  function fistPose(q, side, t) {
+    const rest = [q.x + side * 468 + sin(t * 2.3 + side) * 14, q.y - 130 + sin(t * 4.2 + side * 2) * 20];
+    const bez = (a, c, b, k) => [0, 1].map((i) => (1 - k) ** 2 * a[i] + 2 * (1 - k) * k * c[i] + k * k * b[i]);
+    const lift = (P) => [q.x + side * 500 + (P.x - q.x) * .12, q.y - 270];
+    let at = rest, rot = sin(t * 2.7 + side) * .04, sx = 1, sy = 1, prev = null;
+    if (t >= ROT.wind - .12) {
+      const high = [q.x + side * 345, q.y - 290], down = [q.x + side * 190, q.y - 145], fall = ROT.crush - .2;
+      const last = q.punches.filter((P) => P.side === side).pop(), from = bez([last.x, last.y - 190], [(last.x + rest[0]) / 2, rest[1] - 90], rest, smooth((ROT.wind - .12 - last.at) / .3));
+      if (t < fall) { const k = smooth((t - ROT.wind + .12) / .5); at = bez(from, [q.x + side * 560, q.y - 190], high, k); const tremble = clamp((t - ROT.wind - .3) / .2, 0, 1); at[0] += sin(t * 71) * 5 * tremble; at[1] += sin(t * 57 + side) * 4 * tremble; rot = side * .28 * k; sx = 1 + .06 * k; sy = 1 + .06 * k; }
+      else if (t < ROT.crush) { const k = ((t - fall) / .2) ** 2.4; at = bez(high, [q.x + side * 330, q.y - 420], down, k); rot = side * (.28 - .5 * k); sx = 1 - .08 * k; sy = 1 + .12 * k; }
+      else { const a = t - ROT.crush, j = Math.exp(-a * 8) * cos(a * 30); at = [down[0], down[1] + 34 * j]; rot = -side * .22 * Math.exp(-a * 6); sx = 1 + .28 * j; sy = 1 - .26 * j; }
+      return { x: at[0], y: at[1], rot, sx, sy };
     }
     for (const P of q.punches) {
-      if (P.side !== side) continue; const u = t - (P.at - ROT.slam), hit = [P.x, P.y - 190];
-      if (u < -.04 || u > ROT.slam + .24) continue;
-      if (u < ROT.slam) { const k = max(0, u / ROT.slam), lift = [rest[0] - side * 20, rest[1] - 40]; return { at: mix(lift, hit, k * k * k), fast: k > .45, from: lift }; }
-      return { at: mix(hit, rest, smooth((u - ROT.slam - .06) / .18)), fast: false };
+      if (P.side !== side) continue;
+      const start = P.at - .24, hit = [P.x, P.y - 190];
+      if (t < start) break;
+      prev = P;
+      if (t < P.at) { // wind back, then whip
+        const k = (t - start) / .24, was = q.punches.filter((o) => o.side === side && o.at < P.at).pop();
+        const origin = was ? bez([was.x, was.y - 190], [(was.x + rest[0]) / 2, rest[1] - 70], rest, smooth((start - was.at) / .2)) : rest;
+        if (k < .46) { const e = smooth(k / .46); at = bez(origin, [origin[0] + side * 70, origin[1] - 20], lift(P), e); rot = side * .26 * e; sx = 1 - .04 * e; sy = 1 + .04 * e; }
+        else { const e = ((k - .46) / .54) ** 2.2; at = bez(lift(P), [hit[0] + side * 60, lift(P)[1] - 110], hit, e); rot = side * (.26 - .46 * e); sx = 1 - .12 * e; sy = 1 + .14 * e; }
+        return { x: at[0], y: at[1], rot, sx, sy };
+      }
     }
-    return { at: rest, fast: false };
+    if (prev) { const a = t - prev.at, hit = [prev.x, prev.y - 190], e = smooth((a - .04) / .2), j = Math.exp(-a * 13) * cos(a * 34);
+      at = bez(hit, [(hit[0] + rest[0]) / 2, rest[1] - 70], rest, e); at[1] += 26 * j; rot = -side * .2 * Math.exp(-a * 7); sx = 1 + .3 * j; sy = 1 - .26 * j; }
+    return { x: at[0], y: at[1], rot, sx, sy };
+  }
+  const fistAt = (q, side) => { const F = fistPose(q, side, q.t); return { at: [F.x, F.y] }; };
+  // the head: it breathes and sways, throws itself about as it roars, nods into every blow, rears up and comes down with the last
+  function headPose(q, t) {
+    let x = q.x + sin(t * 1.7) * 14, y = q.y - 536 + 336 + sin(t * 3.1) * 13, rot = sin(t * 1.3) * .035, sx = 1 + sin(t * 3.1) * .012, sy = 1 - sin(t * 3.1) * .012;
+    const roar = t - ROT.up; if (roar >= 0 && roar < .8) { const j = Math.exp(-roar * 5) * sin(roar * 17); sx += .16 * j; sy += .16 * j; rot += sin(roar * 34) * .06 * Math.exp(-roar * 5); y -= 40 * Math.exp(-roar * 4) * sin(min(1, roar * 3) * PI / 2); }
+    for (const P of q.punches) { const a = t - P.at; if (a < -.14 || a > .5) continue; const k = a < 0 ? smooth((a + .14) / .14) : Math.exp(-a * 9) * cos(a * 16); x += P.side * 30 * k; y += 20 * k; rot += P.side * .07 * k; }
+    if (t >= ROT.wind) { const up = smooth((t - ROT.wind) / .45) * (1 - clamp((t - ROT.crush + .14) / .14, 0, 1)); y -= 70 * up; sx += .1 * up; sy += .1 * up; }
+    const c = t - ROT.crush; if (c >= 0) { const j = Math.exp(-c * 7) * cos(c * 24); y += 70 * j + 20; sx += .22 * j; sy -= .22 * j; }
+    return { x, y, rot, sx, sy };
   }
   // on the ground: the shadow of the whole thing, and what each blow leaves
   function rottenUnder(ctx) {
@@ -1144,27 +1199,34 @@
         const gx = x + (rnd(i + 201) - .5) * 1300, gy = y + 40 + (rnd(i + 202) - .3) * 560, to = i % 3 === 0 ? [x, y - 270] : [x + (i % 3 === 1 ? -468 : 468), y - 130];
         const px = gx + (to[0] - gx) * k * k, py = gy + (to[1] - gy) * k - sin(k * PI) * 90;
         for (let tail = 3; tail >= 1; tail--) { const kk = max(0, k - tail * .05); ctx.fillStyle = `rgba(170,130,255,${.5 - tail * .12})`; ctx.fillRect(ev(gx + (to[0] - gx) * kk * kk), ev(gy + (to[1] - gy) * kk - sin(kk * PI) * 90), 8, 8); }
-        if (junkReady()) { const L = JUNKS[i % 2 ? 'skull' : 'left']; junk(ctx, L[floor(rnd(i + 204) * L.length)], px, py, floor(k * 9 + i) % 4); }
+        if (junkReady()) { const L = JUNKS[i % 2 ? 'skull' : 'left']; junk(ctx, L[floor(rnd(i + 204) * L.length)], px, py, k * 9 + i); }
       }
-      const jit = t >= ROT.up && t < ROT.up + .5 ? (step % 2 ? 6 : -6) : 0, top = y - 536 + sin(t * 3) * 6, sx_ = x - 360 + jit;
       if (junkReady() && b < 1.3) {
-        built(ctx, 'skull', sx_, top, u, max(0, b), 11);
-        // the jaw drops as it roars, and chatters as the fists strike
-        const open = t < ROT.up ? 0 : t < ROT.rain ? 46 * smooth((t - ROT.up) / .12) * (1 - .4 * smooth((t - 2.05) / .25)) : 16 + Math.abs(sin((t - ROT.rain) * PI / ROT.every)) * 16 + (t >= ROT.wind ? 26 : 0);
-        built(ctx, 'jaw', x - 84 + jit, top + 478 + open * .7, u, max(0, b), 23);
+        const L = sheet(), gg = L.g; L.x = ev(x - SHEET.w); L.y = ev(y - 930);
+        gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, L.w, L.h); gg.imageSmoothingEnabled = false;
+        const turn = {}; for (const what of ['ship', 'cog', 'hoop', 'left', 'right']) turn[what] = turned(q, what);
+        const head = headPose(q, t), bb = max(0, b);
+        // loose ends trail the head: the hoop and the mane arrive a moment later
+        const behind = { 4: headPose(q, t - .08), 5: headPose(q, t - .045), 2: headPose(q, t - .06) };
+        built(q, { group: 'skull', ...head, px: 180, py: 168, seed: 11, turn, lag: (P) => behind[P[6]] || head }, u, bb);
+        // the jaw drops as it roars, and chomps as the fists strike
+        const open = t < ROT.up ? 0 : t < ROT.rain ? 62 * outBack(clamp((t - ROT.up) / .2, 0, 1)) * (1 - .45 * smooth((t - 2.05) / .25)) + sin(t * 40) * 4 : 20 + (.5 - .5 * cos((t - ROT.rain) * 2 * PI / ROT.every)) * 24 + (t >= ROT.wind ? 30 * (1 - smooth((t - ROT.crush) / .1)) : 0);
+        const J = headPose(q, t - .03), down = 193 * J.sy + open * .7, jaw = { x: J.x - sin(J.rot) * down, y: J.y + cos(J.rot) * down, rot: J.rot * 1.6, sx: J.sx, sy: J.sy };
+        built(q, { group: 'jaw', ...jaw, px: 42, py: 46, seed: 23, turn }, u, bb);
+        for (const side of [-1, 1]) {
+          const k = side < 0 ? 'left' : 'right', F = fistPose(q, side, t), was = fistPose(q, side, t - .045), speed = hypot(F.x - was.x, F.y - was.y);
+          if (speed > 60) for (const [late, al] of [[.07, .2], [.038, .38]]) { gg.globalAlpha = al; ghost({ group: k, ...fistPose(q, side, t - late), px: 145, py: 145 }); gg.globalAlpha = 1; }
+          // the far side of the drum trails the leading knuckles, so the whole fist stretches into the swing and catches up
+          const poses = [F, fistPose(q, side, t - .016), fistPose(q, side, t - .032)];
+          built(q, { group: k, ...F, px: 145, py: 145, seed: side < 0 ? 41 : 53, turn, lag: (P) => (speed > 25 ? poses[P[6] ? (P[5] < 120 ? 2 : 1) : 0] : F) }, u, bb);
+        }
+        ctx.drawImage(L.c, L.x, L.y, L.w * 2, L.h * 2);
         // its eyes
         if (t >= ROT.up && b < 0) for (const side of [-1, 1]) {
-          const ex = ev(x + side * 32 + jit), ey = ev(top + 372), flare = t < ROT.up + .2 || t >= ROT.wind ? 2 : 1;
-          for (const [r, col] of [[22 * flare, 'rgba(140,90,255,.35)'], [12 * flare, 'rgba(180,140,255,.8)'], [6, '#ffffff']]) { ctx.fillStyle = col; for (let j = -r; j <= r; j += 2) { const half = ev((r - Math.abs(j)) * 1.1); if (half > 0) ctx.fillRect(ex - half, ey + ev(j * .6), half * 2, 2); } }
+          const lx = side * 32 * head.sx, ly = 36 * head.sy, ex = ev(head.x + cos(head.rot) * lx - sin(head.rot) * ly), ey = ev(head.y + sin(head.rot) * lx + cos(head.rot) * ly), flare = t < ROT.up + .2 || t >= ROT.wind ? 2 : 1, beat = 1 + .2 * sin(t * 18);
+          for (const [r, col] of [[ev(22 * flare * beat), 'rgba(140,90,255,.35)'], [ev(12 * flare * beat), 'rgba(180,140,255,.8)'], [6, '#ffffff']]) { ctx.fillStyle = col; for (let j = -r; j <= r; j += 2) { const half = ev((r - Math.abs(j)) * 1.1); if (half > 0) ctx.fillRect(ex - half, ey + ev(j * .6), half * 2, 2); } }
           arc(ctx, ex, ey, ex + side * (90 + rnd(step + side) * 80), ey - 40 - rnd(step * 3 + side) * 60, step * 19 + side, false);
         }
-      }
-      // the fists
-      for (const side of [-1, 1]) {
-        const k = side < 0 ? 'left' : 'right'; if (!junkReady() || b >= 1.3) continue;
-        const F = fistAt(q, side), w = 290, shake = F.spin ? (step % 2 ? 4 : -4) : 0;
-        if (F.fast && F.from) for (const [back, al] of [[.45, .22], [.22, .4]]) { ctx.globalAlpha = al; built(ctx, k, F.at[0] + (F.from[0] - F.at[0]) * back - w, F.at[1] + (F.from[1] - F.at[1]) * back - w, 1, 0, 0); ctx.globalAlpha = 1; }
-        built(ctx, k, F.at[0] - w + shake, F.at[1] - w, u, max(0, b), side < 0 ? 41 : 53);
       }
       // the roar: rings off the skull
       for (const [late, col] of [[0, '#ffffff'], [.1, '#b48cff'], [.22, '#7c4ce0']]) { const a = t - ROT.up - late; if (a < 0 || a > .45) continue; const r = 80 + a * 1500, th = ev(16 - a * 30) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 5 / r) { if (a > .3 && sin(an * 23) < 0) continue; ctx.fillRect(ev(x + cos(an) * r), ev(y - 190 + sin(an) * r * .6), th, th); } }

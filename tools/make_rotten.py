@@ -50,6 +50,7 @@ class Scene:
         self.parts = {}   # piece -> its triangles, or its ready-made pixels
         self.count = 0
         self.held = None
+        self.tag, self.tags = 0, {}   # how the game moves a piece: 1 the fist's wheel, 2 the ship's wheel, 3 the cog, 4 the hoop, 5 the mane
 
     def tri(self, P, N, mat, pid):
         V = P @ self.view.T
@@ -60,6 +61,7 @@ class Scene:
         if self.held:
             return self.held
         self.count += 1
+        self.tags[self.count] = self.tag
         return self.count
 
     @contextlib.contextmanager
@@ -278,8 +280,14 @@ class Scene:
 
     def pieces(self):
         """every piece, the farthest first"""
-        out = [self.piece(v) for v in self.parts.values()]
-        return sorted((p for p in out if p), key=lambda p: p[0])
+        out = [(self.piece(v), self.tags.get(k, 0)) for k, v in self.parts.items()]
+        return sorted((p + (tag,) for p, tag in out if p), key=lambda p: p[0])
+
+def hub(S, name, c, e1=(1, 0, 0), e2=(0, 1, 0)):
+    """the middle of something that turns, and where its two flat directions point on the picture"""
+    v, a, b = S.view @ np.array(c, float), S.view @ np.array(e1, float), S.view @ np.array(e2, float)
+    HUBS[name] = [round(float(n), 3) for n in (S.cx + v[0], S.cy - v[1], a[0], -a[1], b[0], -b[1])]
+HUBS = {}
 
 # ---------- distance fields ----------
 def ellip(p, c, r):
@@ -369,6 +377,8 @@ def skull():
             S.cyl(a + d * 40, a + d * 47, 11, 11, IRON, 16)
             S.cyl(a + d * 12, a + d * 16, 12, 12, BRONZE, 16)
             S.cyl(a + d * 47, a + d * 48, 6, 6, HOLLOW, 12)
+    S.tag = 2
+    hub(S, 'ship', (0, -4, -43))
     # the great ship's wheel of wood, its spokes ending in knobbed handles
     S.torus((0, -4, -44), 92, 8, WOOD, nu=80)
     S.torus((0, -4, -42), 80, 3, WOOD, nu=80)
@@ -384,6 +394,7 @@ def skull():
         S.cyl(o + d * 121 - side * 10, o + d * 121 + side * 10, 5.5, 5.5, WOOD, 12)
         for e in (-1, 1):
             S.march_ball(o + d * 121 + side * e * 11, 7, WOOD)
+    S.tag = 0
     # two tall towers of iron standing out of it, one gilded and one red
     for sx, mat, lean in ((-1, GOLD, .24), (1, CRIMSON, -.24)):
         M = turn(roll=lean)
@@ -395,6 +406,8 @@ def skull():
         S.spike(base + M @ np.array([0, 92, 0]), M @ np.array([0, 1, 0]), 22, 6, SPIKE, IRON)
         for k in range(3):
             S.spike(base + M @ np.array([sx * 13, 26 + k * 24, 0]), M @ np.array([sx, .35, 0]), 18, 4.5, STEEL, IRON)
+    S.tag = 3
+    hub(S, 'cog', (0, -10, -13))
     # a silver cog with blades, hugging the lower half of the head
     S.torus((0, -10, -16), 56, 7, STEEL, nu=72)
     S.torus((0, -10, -12), 45, 4, IRON, nu=72)
@@ -404,6 +417,7 @@ def skull():
         S.box(np.array([0, -10, -12.0]) + d * 50, (16, 7, 8), IRON if i % 2 else STEEL, turn(roll=a), 1.5)
         if d[1] < .5:
             S.spike(np.array([0, -10, -16.0]) + d * 61, d, 30 if i % 2 else 20, 6, SPIKE, IRON)
+    S.tag = 5
     # the mane: great white blades bursting from the brow, a long row behind and a short one in front
     for deg, ln, wd in [(90, 108, 15), (68, 100, 14), (112, 100, 14), (46, 90, 13), (134, 90, 13), (24, 72, 11.5), (156, 72, 11.5), (3, 52, 9.5), (177, 52, 9.5)]:
         a = math.radians(deg)
@@ -413,6 +427,7 @@ def skull():
         a = math.radians(deg)
         d = (math.cos(a) * .9, math.sin(a) * .9, .45)
         S.spike((math.cos(a) * 20, math.sin(a) * 18 + 18, 8), d, ln, wd, SPIKE, IRON)
+    S.tag = 0
     # the skull: a round dome, pinched in under the cheeks, running down into a long narrow mouth
     K, mid = 1.18, np.array([0, -6, 12.0])
     def bone(P):
@@ -455,6 +470,8 @@ def skull():
     # the broad flat hoop of gold, slung slantwise across its brow, bristling
     M = turn(roll=.4) @ turn(pitch=.34)
     c = np.array([0, 57, 2.0])
+    S.tag = 4
+    hub(S, 'hoop', c, M @ np.array([1, 0, 0]), M @ np.array([0, 0, 1]))
     band(S, c, 68, 12, 5, OLIVE, M)
     for dw in (-6.5, 6.5):
         band(S, c + M @ np.array([0, dw, 0]), 68, 2.4, 7, GOLD, M)
@@ -465,6 +482,7 @@ def skull():
         a += math.pi / 16
         d = M @ np.array([math.cos(a), 0, math.sin(a)])
         S.march_ball(c + d * 71, 2.6, IRON)
+    S.tag = 0
     # pipes and clamps under the mouth, where the jaw has come away
     for sx in (-1, 1):
         S.box((sx * 33, -56, 4), (20, 15, 18), IRON, turn(roll=sx * .45, yaw=sx * .3), 3)
@@ -521,6 +539,8 @@ def fist(side):
                 for p, q in ((a, mid), (mid, b)):
                     S.face([at(p, r0, z1), at(p, r1, z1), at(q, r1, z1), at(q, r0, z1)], mat, pid, np.array([0, 0, 1.0]))
                     S.face([at(p, r1, z0), at(q, r1, z0), at(q, r1, z1), at(p, r1, z1)], mat, pid, unit(at((p + q) / 2, 1, 0)))
+    S.tag = 1
+    hub(S, 'left' if side < 0 else 'right', (0, 0, -8))
     # the drum, deep as a tyre
     wedges(-44, -2, 40, 76, BRONZE if side < 0 else BLACK, 12)
     wedges(-58, -44, 30, 66, BLACK, 7, .3)
@@ -551,6 +571,7 @@ def fist(side):
         S.spike(base + unit(d) * 16, d, 50, 8.8, SPIKE, None)
         a += math.pi / 9
         S.spike(ang(a, 74, -34), ang(a, 1, -.1), 30, 6.5, OLIVE if side < 0 else STEEL, IRON)
+    S.tag = 0
     # a curved iron arm sweeping round the face to carry the hand
     a_mid = math.radians(225 if out < 0 else 315)
     S.torus((0, 0, 20), 36, 9, STEEL, a0=a_mid - 1.7, a1=a_mid + 1.3, nu=40)
@@ -644,9 +665,10 @@ def atlas(groups):
     data = {}
     for k, ps in groups.items():
         data[k] = []
-        for i, (_, dx, dy, im) in enumerate(ps):
+        for i, (_, dx, dy, im, tag) in enumerate(ps):
             sheet.paste(im, spots[k, i])
-            data[k].append([spots[k, i][0], spots[k, i][1], im.width, im.height, dx, dy])
+            data[k].append([spots[k, i][0], spots[k, i][1], im.width, im.height, dx, dy, tag])
+    data['hubs'] = HUBS
     sheet.save(os.path.join(FX, 'jiki-rotten-parts.png'))
     with open(os.path.join(FX, 'jiki-rotten-parts.json'), 'w') as f:
         json.dump(data, f, separators=(',', ':'))
