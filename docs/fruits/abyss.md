@@ -23,5 +23,5 @@ Each move is shown to Nick as a film before the next.
 
 ## Awakening (being built one move at a time, Nick 2026-12-30)
 - Form key at full mastery: 20 s awake, then 60 s of rest. Z changes; X and C stay as they are until their awakened moves are built.
-- Z, **Black Tide** (look picked by Nick: "Grasping wave"): 420 damage, 40 stamina, 120 stagger, 12 s. A wave of dark with hands rolls 250 px, takes everyone 52 px to each side, carries them along (never the Admiral) and breaks (86 px). 60% of the damage on being taken, 50% when it breaks. Drawings: `fx/abyss-tide.png`, painted by `tools/make_tide.py`. Test: `tools/test_abyss_awake.js`.
+- Z, **Black Tide** (look picked by Nick: "Grasping wave"): 420 damage, 40 stamina, 120 stagger, 12 s. A wave of dark with hands rolls 250 px, takes everyone 52 px to each side, carries them along (never the Admiral) and breaks (86 px). 60% of the damage on being taken, 50% when it breaks. Drawings: `fx/abyss-tide.png` (5 rising, 16 rolling, 7 breaking; one connected body, Nick), painted by `tools/make_tide.py`. Test: `tools/test_abyss_awake.js`.
 - **Not to be published until all three awakened moves are built.**

@@ -138,12 +138,12 @@
       if (f.t > TIDE.fly + TIDE.gone) TIDES.splice(i, 1);
     }
   }
-  // its drawings are painted ahead of time (tools/make_tide.py): 4 rising, 8 rolling, 6 breaking; the body in the first row goes behind whoever is caught, the claws of the second in front
+  // its drawings are painted ahead of time (tools/make_tide.py): 5 rising, 16 rolling, 7 breaking; the body in the first row goes behind whoever is caught, the claws of the second in front
   const SHEET = new Image(); SHEET.src = 'fx/abyss-tide.png';
-  const FW = 190, FH = 148, FX0 = 95, FY0 = 112;
+  const FW = 200, FH = 170, FX0 = 96, FY0 = 134;
   function tideDraw(g, f, row) {
     if (!SHEET.width) return;
-    const n = f.t >= TIDE.fly ? 12 + min(5, Math.floor((f.t - TIDE.fly) / TIDE.gone * 6)) : f.t < .24 ? Math.floor(f.t / .06) : 4 + Math.floor((f.t - .24) * 14) % 8;
+    const n = f.t >= TIDE.fly ? 21 + min(6, Math.floor((f.t - TIDE.fly) / TIDE.gone * 7)) : f.t < .25 ? Math.floor(f.t / .05) : 5 + Math.floor((f.t - .25) * 24) % 16;
     const q = tideAt(f), flip = cos(f.a) < -.01, sm = g.imageSmoothingEnabled;
     g.save(); g.imageSmoothingEnabled = false; g.translate(round(q.x / 2) * 2, round(q.y / 2) * 2); if (flip) g.scale(-1, 1); g.drawImage(SHEET, n * FW, row * FH, FW, FH, -FX0 * 2, -FY0 * 2, FW * 2, FH * 2); g.restore(); g.imageSmoothingEnabled = sm;
   }
