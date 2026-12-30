@@ -8,9 +8,9 @@ window.CC = (() => {
     { id: 'vit', name: 'Vitality',  short: 'VIT', icon: 'heart',  tip: 'Maximum health. Every point adds HP and a little defense.' },
     { id: 'end', name: 'Endurance', short: 'END', icon: 'wind',   tip: 'Maximum stamina, stamina recovery and how much gear you can carry.' },
     { id: 'str', name: 'Strength',  short: 'STR', icon: 'fist',   tip: 'Heavy weapon damage, physical power, poise and carry weight.' },
-    { id: 'dex', name: 'Dexterity', short: 'DEX', icon: 'boot',   tip: 'Attack speed, mobility and precision weapons (daggers, guns).' },
+    { id: 'dex', name: 'Dexterity', short: 'DEX', icon: 'boot',   tip: 'Precision weapons (daggers, guns, katanas). Light attacks and rolls cost less stamina.' },
     { id: 'tec', name: 'Technique', short: 'TEC', icon: 'gear',   tip: 'Weapon mastery, combos and special fighting techniques.' },
-    { id: 'wil', name: 'Willpower', short: 'WIL', icon: 'flame',  tip: 'Resistance, composure and Haki. 12 awakens Observation, 15 Armament, 22 the Haki of the Supreme King.' },
+    { id: 'wil', name: 'Willpower', short: 'WIL', icon: 'flame',  tip: 'Resistance, composure and Devil Fruit power. Haki is learned on its own tree, one point a level.' },
   ];
   const BASE_ATTR = 8, POINT_BUDGET = 10, ATTR_CAP = 20;
 

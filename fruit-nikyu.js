@@ -136,6 +136,8 @@
   // ================= pictures: paws of pressed air =================
   // pale rose air with a darker edge of its own colour
   const AIR = { w: '#ffffff', a: '#ffe1ee', b: '#f7a8cc', d: '#b9598f' };
+  // the same colours as numbers, for painting a whole picture at once
+  const INK = Object.fromEntries(Object.entries(AIR).map(([k, h]) => [k, (0xff000000 | parseInt(h.slice(5, 7), 16) << 16 | parseInt(h.slice(3, 5), 16) << 8 | parseInt(h.slice(1, 3), 16)) >>> 0]));
   // a paw print, always upright: one broad pad below, three toes above it. Drawn here lying toward +x, then stood up: [x, y, radius along, radius across]
   const PADS = [[-.24, 0, .46, .62], [.42, -.56, .26, .23], [.62, 0, .28, .25], [.42, .56, .26, .23]];
   const UP = -PI / 2;
@@ -144,14 +146,17 @@
   function paw(size, step, hollow) {
     const key = size + ':' + step + ':' + (hollow ? 1 : 0); let c = CACHE.get(key); if (c) return c;
     const a = step / STEPS * PI * 2, ca = cos(a), sa = sin(a), n = ceil(size / 2 * 1.15) + 2, w = n * 2 + 1;
-    const inside = (cx, cy) => { const x = (cx * ca + cy * sa) / (size / 2), y = (-cx * sa + cy * ca) / (size / 2); for (const [px, py, rx, ry] of PADS) { const q = hypot((x - px) / rx, (y - py) / ry); if (q <= 1) return q; } return 9; };
+    const inside = (cx, cy) => { const x = (cx * ca + cy * sa) / (size / 2), y = (-cx * sa + cy * ca) / (size / 2); for (let k = 0; k < PADS.length; k++) { const P = PADS[k], u = (x - P[0]) / P[2], v = (y - P[1]) / P[3], q = u * u + v * v; if (q <= 1) return Math.sqrt(q); } return 9; };
     c = document.createElement('canvas'); c.width = c.height = w * 2; const g = c.getContext('2d');
+    // every big pixel is asked about once, and the picture is put down in one go: a big paw painted square by square made Ursus Shock stutter
+    const m = w + 2, Q = new Float32Array(m * m); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) Q[j * m + i] = inside((i - 1 - n) * 2, (j - 1 - n) * 2);
+    const im = g.createImageData(w * 2, w * 2), px = new Uint32Array(im.data.buffer);
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-      const X = (i - n) * 2, Y = (j - n) * 2, q = inside(X, Y);
-      if (q > 1) { if (inside(X + 2, Y) <= 1 || inside(X - 2, Y) <= 1 || inside(X, Y + 2) <= 1 || inside(X, Y - 2) <= 1) { g.fillStyle = AIR.d; g.fillRect(i * 2, j * 2, 2, 2); } continue; }
-      if (hollow && q < .55) continue;
-      g.fillStyle = q > .74 ? AIR.b : q > .38 ? AIR.a : AIR.w; g.fillRect(i * 2, j * 2, 2, 2);
+      const at = (j + 1) * m + i + 1, q = Q[at]; let col;
+      if (q > 1) { if (!(Q[at + 1] <= 1 || Q[at - 1] <= 1 || Q[at + m] <= 1 || Q[at - m] <= 1)) continue; col = INK.d; } else { if (hollow && q < .55) continue; col = q > .74 ? INK.b : q > .38 ? INK.a : INK.w; }
+      const o = j * 2 * w * 2 + i * 2; px[o] = px[o + 1] = px[o + w * 2] = px[o + w * 2 + 1] = col;
     }
+    g.putImageData(im, 0, 0);
     if (CACHE.size > 500) CACHE.clear(); CACHE.set(key, c); return c;
   }
   const angleStep = (a) => ((round(a / (PI * 2) * STEPS) % STEPS) + STEPS) % STEPS;

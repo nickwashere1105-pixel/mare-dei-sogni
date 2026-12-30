@@ -24,3 +24,17 @@
 - Built, waiting for Nick: the mastery sheet on the character page (ROOM cuts, MES, the passive; the mastery line now shows for Ope too). Mastery shortens MES like the other techniques.
 - 2026-12-26: `test_fruits.js compare` against main: every fruit identical. Online guest tests include the passive.
 - 2026-12-26, Nick: Ope drops in the normal game (`off` removed). Chest: the common 1% fruit roll, legendary weight like Gura and Seiryu. Marine Captain: 1% for a fruit, one of five.
+
+## Awakening (Ope mastery 4: hold the ROOM key)
+
+
+- Z, K-Room: Anesthesia: built; Nick picked the ROOM tunnel, then asked for the tunnel off and more aura on the blade. 420 damage, a line 284 px that widens with the aura, numbs 2 s, no ROOM needed.
+- X, R-Room: Shock Wille: built (Nick picked "Lightning everywhere"). 460 damage to everyone within 220 px, shakes them 1.5 s.
+
+Tests: `node tools/test_ope_awake.js` and `node tools/test_ope_awake_online.js` (needs `peer`).
+
+**C, Puncture Wille: World Piercer** (Nick's own description, an original extension of a canon technique). The ROOM itself swells, as a true sphere, until the whole island is inside it (the view pulls back to 3.6 on Dawn Island: game.js now lets a zoom hook ask for up to 3.7) (the small ROOM is hidden meanwhile: `hide` in room.js), the hand stabs down and a shock bursts from deep under the middle: the island splits and the sea floor round it is laid bare. 750 damage (a quarter as the blade goes in, the rest at the burst), 60 stamina, 60 s cooldown. On Dawn Island it reaches the whole island and the view pulls back over it; elsewhere it reaches 430. Bosses only lose balance; the others are numb. The split is drawn only: no tile changes and nobody is moved. The name slams on in Japanese (`fx/ope-world.png`, painted by `tools/make_ope_letters.js` with Noto Sans JP Black, SIL Open Font Licence) for pirates within 1000 of the caster.
+
+Cost: in a headless browser without a graphics card a frame takes about 65 ms while the island is split. Not measured on a real graphics card.
+
+Tests: `node tools/test_ope_awake.js`, `PEER_DIR=... node tools/test_ope_awake_online.js`.

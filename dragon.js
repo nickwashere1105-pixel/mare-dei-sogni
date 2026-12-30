@@ -188,7 +188,7 @@ window.DRAGON = (() => {
       if (O && !o.weapon) O.arms.forEach((q, i) => { if (!q || (q.art !== 'pistol' && q.art !== 'sling')) return; const d2 = side ? c : (i ? -1 : 1), x = Math.round(H[0] + d2 * (side ? 1 : waist)), y = Math.round(H[1]) - 1, wood = c32(q.wood); set(x, y, wood); set(x, y + 1, wood); set(x, y + 2, wood); set(x + d2, y, c32(q.barrel || q.band)); set(x + 2 * d2, y, c32(q.hi)); });
     });
     const charm = (q, x, y) => { x = Math.round(x); y = Math.round(y); set(x, y - 1, c32('#3a2418')); for (let j = 0; j < q.pic.length; j++) for (let i = 0; i < q.pic[j].length; i++) { const v = q.ink[q.pic[j][i]]; if (v) set(x - (q.pic[j].length >> 1) + i, y + j, c32(v)); } };
-    const worn = () => { if (!O) return; const all = [...O.hip, ...O.chest.map((e) => (e.q.pic ? e : { q: { pic: ['aba', 'b.b', 'a.a', '.c.'], ink: { a: e.q.braid[0], b: e.q.braid[1], c: e.q.braid[2] } } }))].filter((e) => e.q && e.q.pic); if (all.length) lay(() => all.forEach((e, i) => charm(e.q, H[0] + (side ? -c * (1 + i * 3) : (i % 2 ? -1 : 1) * (waist - (i >> 1))), H[1] + 1))); };
+    const worn = () => { if (!O) return; const all = [...O.hip, ...O.chest.map((e) => (e.q.pic ? e : { q: { pic: ['aba', 'b.b', 'a.a', '.c.'], ink: { a: e.q.braid[0], b: e.q.braid[1], c: e.q.braid[2] } } })), ...O.extra].filter((e) => e.q && e.q.pic); if (all.length) lay(() => all.forEach((e, i) => charm(e.q, H[0] + (side ? -c * (1 + i * 3) : (i % 2 ? -1 : 1) * (waist - (i >> 1))), H[1] + 1))); };
     // ---- the head: the pirate's own, with horns out of the temples, fins behind the jaw, slit yellow eyes and fangs ----
     const neck = on(1), hx = Math.round(neck[0] + (side ? c * (lerp(.4, 2.4, k) + F.hd * .4) : 0)), htop = Math.round(neck[1] + (side ? lerp(-8, -8.4, k) + Math.max(0, S_(ln)) * 2.4 + (F.hd > 5 ? 1 : 0) : lerp(-8, up ? -9.6 : -8.6, k) + (up ? 0 : F.hd * .25 + Math.max(0, S_(ln)) * 2.5)));
     const horn = (pts, far) => { if (P.horns <= 0) return; const q = P.horns, T = far ? dim(HORNS) : HORNS, m = 1 + (pts.length - 1) * q, R = [1.25, 1.1, .85, .6, .35]; lay(() => { for (let i = 1; i < pts.length && i - 1 < m - 1; i++) { const f = clamp(m - i, 0, 1), e = [lerp(pts[i - 1][0], pts[i][0], f), lerp(pts[i - 1][1], pts[i][1], f)]; bone(pts[i - 1], e, R[i - 1], R[i], T); if (i < pts.length - 1) { set(e[0], e[1], T[3]); set(e[0] + 1, e[1] + .6, T[3]); } } }); };
@@ -300,6 +300,27 @@ window.DRAGON = (() => {
   // a jagged bolt from a to b that writhes without jumping
   function bolt_(a, b, T, seed, amp, r0, r1) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, cx = (b[0] - a[0]) / L, cy = (b[1] - a[1]) / L, n = Math.max(3, Math.round(L / 9)), pts = []; for (let i = 0; i <= n; i++) { const u = i / n, f = L * u, s = (tri(f / 52 - T * 3 + seed) + tri(f / 23 - T * 7 + seed * 3) * .45) * amp * Math.sin(PI * Math.min(.97, .03 + u * .94)); pts.push([a[0] + cx * f - cy * s, a[1] + cy * f + cx * s, lerp(r0, r1, u)]); } return pts; }
   const room = (cam, pts, pad) => [cam, Math.min(...pts.map((q) => q[0])) - pad, Math.min(...pts.map((q) => q[1])) - pad, Math.max(...pts.map((q) => q[0])) + pad, Math.max(...pts.map((q) => q[1])) + pad];
+  // the normal form's Z: one straight blade of light from a to b, thin where it set off, thickest toward the far end, pointed there. After the blow (age > 0) it is eaten from the tail and thins away
+  function zcut(g, ax, ay, bx, by, age, S, cam, T) { const F = AZURE.FX, eat = into((age - .1) / .32), thin = 1 - into((age - .16) / .26), flash = age > 0 && age < .09 ? 1.18 : 1; if (thin <= .08 || Math.hypot(bx - ax, by - ay) < 20 || !F.field(cam, Math.min(ax, bx) - 24, Math.min(ay, by) - 24, Math.max(ax, bx) + 24, Math.max(ay, by) + 24, T)) return;
+    const pts = []; for (let i = 0; i <= 40; i++) { const q = lerp(eat * .9, 1, i / 40); pts.push([lerp(ax, bx, q), lerp(ay, by, q), Math.max(.6, 9 * S * Math.pow(Math.max(0, S_(PI * Math.pow(q, 1.7))), 1.2) * thin * flash)]); }
+    arc_(F, pts, 1.05); F.paint(g, BLUE_HOT); }
+  // the normal form's X: a burst of black Haki off the fist, one dark body with a white heart and crooked branches thrown forward. u = seconds since the swing landed
+  const HAKI = ['#12041f', '#2a0f4a', '#4a1f7a', '#7b3fc0', '#c49bff', '#ffffff'].map((c) => c32(c));
+  function kabura(g, x, y, a, u, S, cam, T) { const F = AZURE.FX, grow = out(u / .07), die = 1 - into((u - .26) / .28), k = .76 * S * grow; if (die <= .08 || !F.field(cam, x - 96 * S, y - 90 * S, x + 96 * S, y + 90 * S, T)) return;
+    const c = C_(a), s = S_(a), at = (f, v) => [x + (c * f - s * v) * k, y + (s * f + c * v) * k], h = at(32, 0);
+    arc_(F, [[...at(10, 0), 4 * die], [...h, 9 * die]], .95);
+    F.blob(h[0], h[1], 25 * k * die, 25 * k * die, .6, .55); F.blob(h[0], h[1], 17 * k * die, 17 * k * die, u < .09 ? 1.15 : 1, .5);
+    for (let i = 0; i < 5; i++) { const b = [-1.3, -.55, .1, .75, 1.4][i], L = [30, 36, 41, 32, 27][i] * (.75 + .25 * die), j = Math.sin(b * 5 + Math.floor(u * 14)) * 5, pt = (q, w) => at(32 + Math.cos(b) * L * q - Math.sin(b) * w, Math.sin(b) * L * q + Math.cos(b) * w);
+      arc_(F, [[...h, 6 * die], [...pt(.4, j), 4.5 * die], [...pt(.7, -j * .7), 3 * die], [...pt(1, 0), 1]], .95 * die + .05); }
+    F.paint(g, HAKI); }
+  // the normal form's C: the bolt he comes down with and the lightning it spreads over the ground, one shape. u = seconds since the landing; the ground part grows with the wave that hits (14 px, then 230 px a second, up to R)
+  const jag_ = (x0, y0, x1, y1, n, amp, seed, r0, r1) => { const pts = [], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1; for (let i = 0; i <= n; i++) { const q = i / n, o = i && i < n ? (i % 2 ? 1 : -1) * amp * (.6 + .4 * Math.abs(S_(seed + i * 2.3))) : 0; pts.push([x0 + dx * q - dy / L * o, y0 + dy * q + dx / L * o, lerp(r0, r1, q)]); } return pts; };
+  function horai(g, x, y, u, R, S, cam, T) { const F = AZURE.FX, cx = x, cy = y - 4, r = Math.min(R, 14 + 230 * u), k = r / R, die = 1 - into((u - .36) / .26), sky = 1 - into((u - .12) / .18), f = Math.floor(u * 16);
+    if (die <= .08 || !F.field(cam, cx - R - 24, cy - 210, cx + R + 24, cy + R * .5 + 24, T)) return;
+    if (sky > .08) { const w = sky * S; arc_(F, jag_(cx - 16, cy - 200, cx, cy - 6, 10, 13, 1 + f * 2, 5 * w, 13 * w), 1.05); arc_(F, jag_(cx - 6, cy - 74, cx - 44, cy - 92, 3, 5, 2 + f, 4 * w, 1), .85); arc_(F, jag_(cx + 2, cy - 48, cx + 38, cy - 70, 3, 5, 4 + f, 4 * w, 1), .85); }
+    F.blob(cx, cy, 64 * k * die * S, 30 * k * die * S, .62, .6); F.blob(cx, cy, 34 * die * S, 18 * die * S, u < .1 ? 1.15 : 1, .4);
+    for (const t of [0, .55, 1.6, 2.6, 3.14, 3.75, 4.7, 5.7]) arc_(F, jag_(cx, cy, cx + C_(t) * r, cy + S_(t) * r * .46, 5, 6, t + f * 1.7, 6 * die, 1), .92 * die + .06);
+    F.paint(g, BLUE_HOT); }
   // behind the body: the gathering and the comet
   function charge(g, p, clip, m, a, S, now, cam) { let B = p.dgBolt; const on = clip === 'cast:drgbagua' && m, F = AZURE.FX, c = C_(a), s = S_(a) * .8, up = 26 * S, T = now / 1000, x = p.x, y = p.y - up;
     if (on && p.t < m.wu) { p.dgBolt = { x: x - c * 46 * S, y: y - s * 46 * S }; const q = clamp((p.t / m.wu - .12) / .8, 0, 1); if (q <= 0 || !F.field(cam, x - 190, y - 190, x + 190, y + 150, T)) return;
@@ -453,5 +474,5 @@ window.DRAGON = (() => {
       const d1 = Math.min(m.x[0], T * R.speed), d0 = Math.max(0, (T - BR.end) * R.speed); if (m.sn.wallAt && d1 >= m.x[0] - 1 && d0 < d1) once('splash', () => { g.fx('dwall', p.x + a * d1, p.y + b * d1 - 12, p.face); g.things(p.x + a * d1, p.y + b * d1, 14, 1); });
       if (T >= m.next && d0 < d1) { m.next += R.every; for (const t of g.targets()) { const dx = t.x - p.x, dy = t.y - p.y, f = dx * a + dy * b, s = Math.abs(dy * a - dx * b); if (f < Math.max(4, d0 - t.r) || f > d1 + t.r || s > width(f) * S + t.r * .8 || (m.hitN.get(t) || 0) >= R.max) continue; m.hitN.set(t, (m.hitN.get(t) || 0) + 1); g.touch(t, m, { m: 1, stag: m.stag, knock: R.push, burn: 1, a: p.face }, 'dfire', lv); } } return; }
   }
-  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, charge, chargeOver, fissure, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
+  return { ST, POSE, SET, MOVES, TW, BR, ON, pick, stance, frame, partOf, PART, LEN, draw, echoes, horai, kabura, cut: zcut, charge, chargeOver, fissure, trails, aura, impact, twist, flame, mouth, sweep, width, tick, play, SND, init };
 })();

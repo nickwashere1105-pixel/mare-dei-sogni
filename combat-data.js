@@ -23,6 +23,43 @@ window.COMBAT = (() => {
     respawnTime: 3,
   };
 
+  // Step 4 combat rules. They are off while the Admiral's encounter runs: his fight keeps the player rules it was made with (see now4() in game.js).
+  const RULES = {
+    // the weapon damage system (Nick, 2026-12-29). balance.on false = the old damage and the old enemy health, all at once
+    balance: { on: true, attr: 0.03, sword: 0.06, fist: 0.75,
+      base: { unarmed: 36, katana: 92, katana2: 89, katana3: 88, cutlass: 98, greatsword: 150, daggers: 95, knuckles: 70, staff: 110, spear: 126, pistol: 125, rifle: 150, slingshot: 85 },
+      typical: { katana: 150, cutlass: 158, greatsword: 168, daggers: 150, knuckles: 110, staff: 115, spear: 126, pistol: 104, rifle: 128, slingshot: 112 },
+      hp: { marine: 200, scamp: 220, rogue: 240 }, grow: 0.02,
+      stam: { katana3: 1.12 } }, // three swords cost more breath than one or two
+    // the most one blow may take from a healthy ordinary enemy. plain blows: `share` up to level `until`, then up to `top` at level `full` and after.
+    // special weapon moves (all their hits together): up to `special` of the enemy's health in full, and of whatever goes past that only a part, which is nothing up to level `until` and grows (power `curve`) to all of it at level `specialFull`.
+    // So the strongest moves start to fell a healthy Marine first and the lighter ones later. A riposte has no limit: one parry earns it
+    cap: { share: 0.65, top: 0.85, special: 0.9, until: 10, full: 25, specialFull: 60, curve: 2.5 },
+    // an ordinary enemy is not kept from fighting: its first stagger is short, it strikes as soon as it is out of it, its ordinary swing comes a little quicker, and light blows do not break a blow it has already started
+    brace: { on: true, stun: 0.55, windup: 0.8 }, // windup = the wind-up of its ordinary swing, as a share of the listed one
+    // after a stagger the body is steady again: no posture damage for this many seconds past the stagger, so nobody can be kept down forever
+    steady: { weak: 1.6, strong: 2.6, chief: 3.6 },
+    // one parry, one riposte: the first blow that lands on a parried enemy is critical, then it only reels for this long
+    riposteReel: 0.7,
+    // an empty stamina bar: no roll, heavy blow or weapon skill until exhaustedRecover is back, and recovery waits this long
+    exhaustedDelay: 1.1, guardLow: 0.3,
+    // hold the heavy button at the top of the wind-up: at = share of the wind-up where the blow is held · time = seconds to full · m, stag, stam = what a full charge adds
+    charge: { at: 0.85, time: 0.6, m: 0.6, stag: 0.8, stam: 0.5, by: {
+      greatsword: { time: .85, m: .75, stag: 1.1 }, katana3: { time: .7 }, spear: { m: .55 }, daggers: { time: .35, m: .4, stag: .4 }, knuckles: { time: .45, m: .5 }, unarmed: { time: .45, m: .5 } } },
+    // light attack out of a sprint (ordinary weapons and fighting styles). wu / rec = wind-up and recovery seconds; `by` = what a weapon family does differently
+    run: { m: 1.3, stam: 16, stag: 26, lunge: 40, wu: .18, rec: .34, by: {
+      katana: { wu: .16, rec: .32, lunge: 44 }, katana2: { m: 1.25, wu: .15, rec: .3, stam: 18, stag: 24, lunge: 44 }, katana3: { m: 1.35, wu: .2, rec: .4, stam: 22, stag: 34 }, cutlass: { m: 1.35, stam: 17, stag: 30 },
+      greatsword: { m: 1.5, wu: .28, rec: .5, stam: 24, stag: 46, lunge: 34 }, daggers: { m: 1.15, wu: .11, rec: .22, stam: 11, stag: 14, lunge: 56 }, staff: { m: 1.25, stam: 17, stag: 34 }, spear: { m: 1.35, wu: .2, rec: .38, stam: 18, stag: 30, lunge: 68 },
+      knuckles: { m: 1.2, wu: .12, rec: .26, stam: 13, stag: 24, lunge: 44 }, unarmed: { m: 1.2, wu: .12, rec: .26, stam: 12, stag: 22, lunge: 44 } } },
+    // blocking. stability = share of the stamina a guarded blow costs, by what you hold (lower is steadier) · heavy = a heavy blow (two marks) costs the guard this many times more
+    // recover = after a broken guard you stand again with at least this share of your stamina, and are not exhausted
+    guard: { heavy: 1.4, recover: 0.25, stability: { greatsword: .75, staff: .85, spear: .9, katana3: .95, katana: 1, cutlass: 1, katana2: 1.15, knuckles: 1.15, unarmed: 1.2, daggers: 1.2, pistol: 1.25, rifle: 1.2, slingshot: 1.25 } },
+    // a captain who was parried is back sooner than others (seconds)
+    parriedChief: 1.15,
+    // the blow no guard and no parry stops: share = of the heavy blows of those who have it, onGuard = the same while you hide behind your guard
+    crush: { share: 0.35, onGuard: 0.75, wu: 1.75, dmg: 1.5, stag: 70, reach: 4, lunge: 30 },
+  };
+
   // a move: m = damage multiplier, wu/act/rec = wind-up / active / recovery seconds, stam, stag = poise damage, lunge = px moved forward
   const mv = (m, wu, act, rec, stam, stag, lunge = 0, extra = {}) => ({ m, wu, act, rec, stam, stag, lunge, ...extra });
   const WEAPONS = {
@@ -128,6 +165,40 @@ window.COMBAT = (() => {
         look: { skin: 4, hair: 'mohawk', hairColor: 3, eye: 5, face: 'stern', scar: 'cross', tattoo: 'bands', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#3f5a4a', pantsHex: '#3a3228', acc: 'none' } },
     },
   };
+  // ENEMY ROLES (Stage E). The brain is foe-ai.js; who fights how, and every number of it, is here. An enemy kind with no role fights as it always did (quest fighters).
+  // gun = shoots a line it aims where you can see it · elite = an optional hard fight
+  const look = (base, sprite, o) => ({ ...ENEMIES[base].sprite, ...sprite, look: { ...ENEMIES[base].sprite.look, ...o } });
+  Object.assign(ENEMIES, {
+    gunner: { loot: 'marine', name: 'Marine Rifleman', bounty: 300000, weak: true, hp: 120, dmg: 30, poise: 12, poiseRegen: 1.5, speed: 50, detect: 200, attackRange: 170, windup: 0.95, active: 0.1, recover: 0.8, cooldown: 2.4, defense: 8, reach: 24, arc: 100, r: 7, noHeavy: true, gun: 190,
+      sprite: look('marine', { weapon: 'rifle', anim: 'shoot' }, { hair: 'buzz', hairColor: 0 }) },
+    medic: { loot: 'marine', name: 'Marine Medic', bounty: 300000, weak: true, hp: 130, dmg: 20, poise: 10, poiseRegen: 1.6, speed: 54, detect: 150, attackRange: 24, windup: 0.6, active: 0.12, recover: 0.65, cooldown: 1.6, defense: 8, reach: 26, arc: 110, r: 7, noHeavy: true,
+      sprite: look('marine', { gender: 'fem', weapon: 'unarmed', anim: 'punch' }, { hair: 'bob', hairColor: 5, clothHex: '#f6f6f2', trimHex: '#c03a3a', acc: 'headband' }) },
+    veteran: { loot: 'veteran', name: 'Veteran Bounty Hunter', elite: true, bounty: 3500000, hp: 620, dmg: 52, poise: 55, poiseRegen: 2, speed: 68, detect: 170, attackRange: 32, windup: 0.5, active: 0.11, recover: 0.6, cooldown: 0.9, defense: 24, reach: 36, arc: 110, r: 8, noHeavy: true,
+      sprite: look('hunter', {}, { hair: 'long', hairColor: 3, clothHex: '#5a1f2a', trimHex: '#e0c070', scar: 'eye' }) },
+    enforcer: { loot: 'enforcer', name: 'Lawless Enforcer', elite: true, bounty: 4000000, hp: 760, dmg: 64, poise: 60, poiseRegen: 2.2, speed: 48, detect: 170, attackRange: 32, windup: 0.7, active: 0.15, recover: 0.8, cooldown: 1.1, defense: 26, reach: 36, arc: 130, r: 9, mass: 1.6, scale: 1.25,
+      sprite: look('thug', {}, { hair: 'mohawk', hairColor: 0, clothHex: '#6a2a20', pantsHex: '#26222a' }) },
+  });
+  FOE.kinds.push('gunner', 'medic');
+  const FOE_AI = {
+    kinds: { marine: 'grunt', rogue: 'brawler', scamp: 'assassin', thug: 'heavy', hunter: 'duelist', gunner: 'gunner', medic: 'medic', brute: 'captain', veteran: 'veteran', enforcer: 'enforcer' },
+    // how much of the brain an area uses: 0 teaches, 3 uses everything. An area that is not listed is 1
+    tier: { dawn: 0, 'sab-shore': 1, 'sab-tourist': 1, 'sab-road': 1, 'sab-yard': 2, 'sab-park': 2, 'sab-town': 2, 'sab-hotel': 2, 'sab-auction': 3, 'sab-bar': 3, 'sab-port': 3 },
+    tokens: [1, 2, 2, 3], // how many may be striking at one pirate at the same moment, by tier
+    wait: 16, // pixels beyond its reach where one that has to wait circles
+    alarm: { r: 90, delay: 0.8 }, // from tier 1: whoever stands near one who sees you has seen you too, and waits this long before the first blow
+    heal: { see: 0.3, range: 150, speed: 1.35 }, // seconds before a drinking pirate is noticed, how far, and how much quicker they come
+    mash: { hits: 3, within: 2.4, cd: 4.5 }, // that many blows in that time and they step back or raise their guard
+    step: 420, // speed of the step back (about 40 px)
+    link: 0.34, // the least wind-up between two blows of a chain: there is always time to see it
+    rush: { wu: 0.72, act: 0.22, rec: 1.35, lunge: 62, from: 46, to: 96, cd: 5 }, // the charge from a distance
+    guard: { time: 1.0, cd: 3.5, turn: 2.2, arc: 1.1, takes: 0.15, counter: 0.4, near: 62 }, // turn = how fast a guard turns, radians a second: go around it
+    delayed: 1.35, // a wind-up held longer, against whoever rolls early (tier 2 and up)
+    gun: { keep: 96, shove: 36, arc: 9 },
+    medic: { heal: 0.2, uses: 2, range: 140, cd: 7, wu: 1.25, below: 0.7 },
+    sweep: { wu: 1.0, reach: 10, dmg: 1.2, near: 16, cd: 6 }, // the blow all around, when two stand close or one stands behind
+    call: 230, // the captain under half health calls whoever is this near
+  };
+
   // DEVIL FRUITS: four with three abilities each (Z, X, C), and the Ope Ope no Mi, that for now has only its ROOM (G). Bara, Suna, Hie, Mera, Goro, Ope and Tori were taken out on 2026-12-24 to be remade later: their old data is in git (commit a976371). Everything is data: change a number and the game follows.
   // timing wu/act/rec, stam = stamina, stag = poise damage, cd = cooldown (s), cast = pose from anims.js, look = visual effect
   // reach: range+arc (in front) · radius (all around) · hits = how many times during the active frames
@@ -157,11 +228,11 @@ window.COMBAT = (() => {
 // Normal form of the Azure Dragon: the pirate stays human. Poses, blows, pictures, sounds and rules are in seiryu.js. Hybrid Form, Full Dragon and Awakening do not exist yet
     F('seiryu', 'Uo Uo no Mi, Model: Seiryu', 'Mythical Zoan', 'legendary', '#4aa6f0', '#1a4a90', 'Strength and pressure', 'Mythical Constitution: more health, harder blows, and you are difficult to move.', 'A deep blue fruit covered in swirls that look like scales. It is much heavier than it should be. They say whoever ate the last one could not be killed.', [
       // rig: speed, dist = the dash (straight, never longer), stop = how close it stops, reach, half (radians) = the blow, whiff = recovery when it finds nobody
-      M('Thunder Bagua', 'You go down, the wind comes in, and you are already there. One straight dash and one blow on one enemy. Walls and enemies stop you. If you miss you stay open.', 'seibagua', 'parts2', 350, [.4, .5, .58], 26, 112, 9, { parts: 'szbagua', short: 'Thunder Bagua', icon: 'sz_bagua', knock: 400, pierce: .3, armorT: [.2, .5], rig: { speed: 560, dist: 124, stop: 13, reach: 27, half: 1, whiff: 1.35 } }),
+      M('Raimei Hakke', 'You drop low, and you are already there, a line of lightning behind you. One straight dash and one strike on one enemy. Walls and enemies stop you. If you miss you stay open.', 'seibagua', 'parts2', 350, [.4, .5, .58], 26, 112, 9, { parts: 'szbagua', short: 'Raimei Hakke', icon: 'sz_bagua', knock: 400, pierce: .3, armorT: [.2, .5], rig: { speed: 560, dist: 124, stop: 13, reach: 27, half: 1, whiff: 1.35 } }),
       // weak = damage on somebody who has lost the balance or is still recovering from an attack
-      M('Demolition Fist', 'Feet down, the arm goes back, and all your strength goes into one point. Short and slow, but guards count for little, and an enemy caught off balance takes 30% more.', 'seidemolition', 'parts2', 620, [.62, .12, .84], 36, 165, 15, { parts: 'szcrush', short: 'Demolition Fist', icon: 'sz_crush', knock: 260, breaks: 1, pierce: .5, armorT: [.24, .7], rig: { reach: 31, half: .62, whiff: 1.2, weak: 1.3 } }),
+      M('Kongo Kabura', 'Feet down, the arm goes back, and all your strength goes into one swing that bursts with black Haki. Short and slow, but guards count for little, and an enemy caught off balance takes 30% more.', 'seidemolition', 'parts2', 620, [.62, .12, .84], 36, 165, 15, { parts: 'szcrush', short: 'Kongo Kabura', icon: 'sz_crush', knock: 260, breaks: 1, pierce: .5, armorT: [.24, .7], rig: { reach: 31, half: .62, whiff: 1.2, weak: 1.3 } }),
       // weakStag, stun = posture and seconds taken from weak enemies · shake = seconds for the others, most = share of a captain's posture it can take: alone it never knocks one down
-      M('Dragon’s Intimidation', 'You lower your head and let them feel it. A wall of pressure opens in a circle: weak enemies freeze, captains lose the blow they were preparing. This is not Conqueror’s Haki.', 'seipressure', 'parts2', 185, [.56, .14, .6], 38, 48, 18, { parts: 'szwave', short: 'Intimidation', icon: 'sz_wave', knock: 80, armorT: [.2, .7], rig: { radius: 88, speed: 230, weakStag: 70, stun: .95, shake: .5, most: .6 } })], { azure: true, melee: 1.05, take: .94, hp: 1.08,
+      M('Horai Hakke', 'You leap high and come down as a bolt of thunder that runs out over the ground all around you. Weak enemies freeze, and captains lose the blow they were preparing.', 'seipressure', 'parts2', 185, [.56, .14, .6], 38, 48, 18, { parts: 'szwave', short: 'Horai Hakke', icon: 'sz_wave', knock: 80, armorT: [.2, .7], rig: { radius: 88, speed: 230, weakStag: 70, stun: .95, shake: .5, most: .6 } })], { azure: true, melee: 1.05, take: .94, hp: 1.08,
       mast: { title: 'Azure Dragon', xp: [0, 20, 50, 95, 155, 230, 320, 430, 560, 720], dmg: .016, cd: .01, says: ['Normal form: every technique is yours', 'Constitution: 2% more health', 'Thunder Bagua: 15% cheaper, you recover sooner', 'Demolition Fist: you recover 15% sooner', 'Dragon’s Intimidation reaches farther', 'Mythical Resolve grows 20% faster', 'Predator’s Momentum lasts longer', 'Constitution: 2% more health, 3% less damage taken', 'Dragon’s Intimidation holds weak enemies longer and shakes captains more', 'Normal form mastered: Demolition Fist hits 8% harder, and techniques take a third less Resolve'] },
       // Mythical Zoan Constitution, always on (hp, melee and take are just above; hpLv, takeLv = what levels 2 and 8 add). raceHp = share of the extra health for races that already have a lot. push, stun = how far and how long a blow moves you · heavy = stamina of heavy attacks · atk = fists compared to your bare hands
       body: { hpLv: .02, takeLv: .97, raceHp: .5, atk: 1.26, heavy: .92, push: .66, stun: .8, accel: .9, dodge: 1.06, dodgeTime: .86, recover: 1.12, leap: { gravity: 540, up: 164, bounces: 0, refill: .1, cost: 12, push: 1.14, over: 20 } },
@@ -193,7 +264,7 @@ window.COMBAT = (() => {
         dash: { cd: 1.6 }, // Dragon Dash: the skill key with free hands
         mast: { title: 'Dragon Hybrid', xp: [0, 25, 60, 115, 190, 285, 400, 540, 700, 900], dmg: .014, cd: .01, says: ['Hybrid Form, with all its techniques', 'You transform faster, cheaper and more often', 'Claws and tail hit 4% harder', 'Daiitoku Raimei Hakke costs 15% less, you recover sooner', 'Gundari Ryuseigun draws light enemies in more strongly', 'Dragon’s Ferocity lasts longer', 'Kosanze Ragnaraku reaches 20 steps farther', 'Predatory Recovery gives half as much again', 'Techniques take a third less Resolve', 'Hybrid Form mastered: Azure Devastation and Dragon Mauler hit 8% harder'] } },
       // Stage 3: the Full Dragon (azure.js). after = the form you must have mastered, need = up to which level. The other fields are the same as in the hybrid
-      full: { name: 'Full Dragon', short: 'Dragon', color: '#7ad4ff', icon: 'azure', key: 'seiryuD', tf: 'azure', needs: 'Dragon Hybrid', after: 'hybrid', clip: ['cast:azon', 'cast:azoff'], parts: ['azon', 'azoff'], need: 10, on: [1, 1.1, .8], off: [.5, .7, .4], fast: .8, cost: 40, cd: 12, lvCost: .75, lvCd: .6,
+      full: { flame: { name: 'Flame Dragon', need: 10, time: 20, cd: 60, damage: 1.15, burn: 30, burnTime: 3 }, /* hold the form key: the same fire as Kaen */ name: 'Full Dragon', short: 'Dragon', color: '#7ad4ff', icon: 'azure', key: 'seiryuD', tf: 'azure', needs: 'Dragon Hybrid', after: 'hybrid', clip: ['cast:azon', 'cast:azoff'], parts: ['azon', 'azoff'], need: 10, on: [1, 1.1, .8], off: [.5, .7, .4], fast: .8, cost: 40, cd: 12, lvCost: .75, lvCd: .6,
         moves: [
           // range, speed (AZURE.BO) = the beam · every = seconds between two wounds, max = wounds for each enemy · steer = how fast it can turn while it burns (rad/s) · burn, time = the fire that stays · far = extra range for each step of Resolve
           M('Boro Breath', 'You draw your neck back and the light grows between your teeth: everybody can see it coming. Then a river of fire with a white heart runs across the field. It goes through enemies, never through walls. When it ends you are empty for a moment.', 'azboro', 'parts2', 205, [1.15, 1.25, 1.1], 58, 26, 26, { parts: 'azboro', short: 'Boro Breath', icon: 'az_boro', knock: 1, hits: 6, hlv: 1, armorT: [.9, 2.3], rig: { range: 330, back: 62, every: .2, max: 6, push: 9, steer: .55, burn: 40, time: 4, far: [0, 20, 40] } }),
@@ -217,10 +288,10 @@ window.COMBAT = (() => {
       // lunge = first step, last… = the crossed claws at the end. Rhythm: NEKO.BA
       M('Leopard Claw Barrage', 'Ten claws, left and right, each one its own blow, then both arms cross. Enemies can stop you.', 'nekobarrage', 'parts2', 30, [.26, 1.34, .42], 34, 8, 11, { parts: 'nbarrage', short: 'Claw Barrage', icon: 'nk_barrage', knock: 3, hits: 11, lv: 3, rig: { range: 90, lunge: 34, steer: 2.6, reach: 27, half: .85, last: 4.6, lastStag: 60, lastKnock: 110 } }),
       // first, firstStag = the body blow, weak = damage on a staggered enemy
-      M('Predator’s Bite', 'Low, close, a shoulder in the ribs, and both hands close like a jaw. One target only. Much stronger on an enemy that has lost its balance.', 'nekobite', 'parts2', 400, [.36, .62, .66], 42, 130, 20, { parts: 'nbite', short: 'Predator’s Bite', icon: 'nk_bite', knock: 330, breaks: 1, lv: 4, rig: { range: 100, dash: 66, reach: 26, first: .3, firstStag: 50, weak: 1.5 } })], { melee: 1.05, feline: true,
+      M('Predator’s Bite', 'Low, close, a shoulder in the ribs, and both hands close like a jaw. One target only. Much stronger on an enemy that has lost its balance.', 'nekobite', 'parts2', 400, [.36, .62, .66], 42, 130, 20, { parts: 'nbite', short: 'Predator’s Bite', icon: 'nk_bite', knock: 330, breaks: 1, lv: 4, rig: { range: 100, dash: 66, reach: 26, first: .3, firstStag: 50, weak: 1.5 } })], { melee: 1.05, feline: true, special: .85,
       // the ten levels of the human form. Later stages (Hybrid Form, Full Leopard, Awakening) will start from the last one
       mast: { xp: [0, 20, 50, 95, 155, 230, 320, 430, 560, 720], dmg: .022, cd: .012, says: ['Feline Instinct', 'Ferocious Pounce', 'Leopard Claw Barrage', 'Predator’s Bite', 'Predator Momentum', 'Enhanced movement: faster sprint, higher leap', 'Combo transitions: attacks follow each other sooner', 'Efficiency: everything costs 10% less', 'Attack control: you can turn while you strike', 'Human form mastered: claws hit 5% harder'] },
-      stages: [{ id: 'human', name: 'Human form', ready: true }, { id: 'hybrid', name: 'Hybrid Form', ready: true }, { id: 'leopard', name: 'Full Leopard Form', ready: false }, { id: 'awakening', name: 'Awakening', ready: false }],
+      stages: [{ id: 'human', name: 'Human form', ready: true }, { id: 'hybrid', name: 'Hybrid Form', ready: true }, { id: 'leopard', name: 'Full Leopard Form', ready: true }, { id: 'awakening', name: 'Awakening', ready: false }],
       // Feline Instinct, always on. m6, m7 = what levels 6 and 7 add. atk = claws compared to your bare hands, leap = jump
       instinct: { speed: 1.05, accel: 1.5, tempo: .96, dodge: 1.05, dodgeTime: .88, recover: .5, atk: 1.12, turn: 5, m6: { speed: 1.04, dodge: 1.06 }, m7: { tempo: .93 }, leap: { gravity: 470, up: 142, up6: 162, bounces: 0, refill: .1, cost: 9, over: 20 } },
       // Predator Momentum (0-100, four levels). hit, combo, dodge = what fills it · hurt, stop, miss = what empties it (hurt = after losing this share of health at once) · idle = seconds without a blow before it falls, fall = points per second
@@ -228,6 +299,14 @@ window.COMBAT = (() => {
       momentum: { at: [25, 55, 85], hit: 5, combo: 9, dodge: 13, hurt: 40, hurtAt: .12, stop: 22, miss: 14, idle: 3.2, fall: 15, tempo: .035, accel: .16, cd: .07, names: ['Calm', 'Alert', 'Hunting', 'Relentless'] },
       // Stage 2: the Hybrid Form (leopard.js). Opens when the human form is mastered. It has its own ten levels; the three abilities replace the human ones on the same keys and share their cooldowns
       // on, off = the transformation [wind-up, active, recovery], fast = how much shorter from level 2, cost, cd = seconds before you can change again
+      // Stage 3 of the Leopard (leopard-full.js). Only out of the hybrid, at hybrid mastery `need`. damage, speed and stamina multiply what the hybrid has
+      leopard: { name: 'Full Leopard', short: 'Leopard', color: '#8046be', needs: 'Hybrid Form', need: 10, cost: 35, cd: 10, on: [.45, .35, .45], off: [.2, .25, .2], clip: ['cast:leoon', 'cast:leooff'], parts: ['leoon', 'leooff'], damage: 1.1, speed: 1.15, stamina: 1.25,
+        // its own moves take the place of the hybrid's, key by key (Z first). rig: range = where it looks for a target, dist = the furthest leap, time = seconds in the air, high = how high, reach = the circle it hits where he lands
+        moves: [M('Comet Pounce', 'You coil and leap high over the ground, black fire trailing behind you like a comet. Everything where you land is hit.', 'lcomet', 'parts2', 265, [.32, .62, .45], 24, 90, 6, { parts: 'lcomet', short: 'Comet', icon: 'nk_pounce', knock: 170, hlv: 1, rig: { range: 210, dist: 175, time: .55, high: 66, reach: 44 } }),
+          // at = seconds into the spin when the claws come round · last = the final sweep, and what it does
+          M('Black Whirlwind', 'You spin on the spot, tail and claws out, while black fire winds up round you. Everything around you is cut four times; the last sweep throws them out.', 'lspin', 'parts2', 140, [.3, 1.1, .45], 42, 18, 12, { parts: 'lspin', short: 'Whirlwind', icon: 'nk_barrage', knock: 8, hlv: 1, rig: { reach: 84, at: [.1, .36, .62, .92], last: 1.6, lastStag: 60, lastKnock: 190, walk: 34 } }),
+          // grab, bite, pillar = what each of the three blows is worth · biteAt, fireAt = seconds after the lunge. Weak enemies are pinned; captains cannot be held and only take the blows
+          M('Black Pillar', 'You lunge, pin one enemy under your jaws, and a pillar of black fire roars up through it. Weak enemies cannot get away; captains only take the blows.', 'ljaw', 'parts2', 380, [.3, 1.15, .5], 55, 60, 24, { parts: 'ljaw', short: 'Black Pillar', icon: 'nk_bite', knock: 40, breaks: 1, hlv: 1, rig: { range: 150, dash: 110, reach: 46, grab: .35, bite: .6, pillar: 1, biteAt: .4, fireAt: .72, whiff: .6 } })] },
       hybrid: { name: 'Hybrid Form', short: 'Hybrid', color: '#ff9a2a', icon: 'hybrid', key: 'nekoH', tf: 'hybrid', needs: 'Leopard', clip: ['cast:hybridon', 'cast:hybridoff'], parts: ['hybon', 'hyboff'], lvCost: 1, lvCd: .5, need: 10, on: [.5, .5, .5], off: [.25, .3, .25], fast: .7, cost: 20, cd: 4,
         mast: { xp: [0, 25, 60, 110, 180, 265, 365, 490, 640, 820], dmg: .015, cd: .01, says: ['Hybrid Form', 'Quick transformation: a third faster, half the wait', 'Enhanced claw combos: attacks follow each other sooner', 'Improved Ferocious Pounce: farther and stronger', 'Improved Leopard Claw Barrage: harder crossings, harder end', 'Savage Predator', 'Apex Instinct at full strength', 'Predator Dash (weapon skill key, with your claws out)', 'Enhanced aerial combat: better control in the air, stronger dives', 'Hybrid Form mastered: claws hit 5% harder'] },
         moves: [
@@ -340,14 +419,14 @@ window.COMBAT = (() => {
         M('Gomu Gomu no Dawn Gatling', 'You grab whoever is near and jump in: a ball of dust that rolls where you steer it, with fists and shoes flying out of it. One uppercut throws everybody out.', 'dawngatling', 'parts2', 20, [.55, 2.55, .85], 44, 7, 17, { parts: 'gatling5', short: 'Dawn Gatling', icon: 'n_gatling', knock: 3, hits: 27, rig: { range: 125, walk: 46, dive: 420, ball: 62, last: 7, lastStag: 120, lastKnock: 190 } }),
         // rig: full = radius of the fist, wave = radius of the shockwave, share = its damage. The clock of the fist is NIKA.BJ
         M('Gomu Gomu no Bajrang Gun', 'You blow into one arm until the fist is bigger than the sky and leaves the picture. For a moment there is only silence and a shadow. Then it lands, and whoever stood there is as flat as paper. You are open before, and completely empty after.', 'bajrang', 'parts2', 1500, [2.45, .86, 2.1], 84, 500, 60, { parts: 'bajrang', short: 'Bajrang Gun', icon: 'n_bajrang', knock: 200, breaks: 1, up: 74, rig: { range: 230, full: 150, wave: 230, share: .3 } }),
-        M('Gomu Gomu no Dawn Whip', 'One leg stretches across the field and goes all the way around you.', 'dawnwhip', 'parts2', 270, [.34, .42, .5], 26, 90, 8, { parts: 'whip5', short: 'Dawn Whip', icon: 'n_whip', knock: 160, rank: 2, rig: { range: 120 } }),
-        M('Gomu Gomu no Dawn Stamp', 'You jump, a foot as big as a boat rises above your head, and comes down. The ground stays rubber.', 'dawnstamp', 'parts2', 400, [.72, .24, .6], 30, 170, 11, { parts: 'stamp5', short: 'Dawn Stamp', icon: 'n_stamp', knock: 80, rank: 2, breaks: 1, rig: { range: 105, full: 34, wave: 78, share: .4 } }),
-        M('Gomu Gomu no Dawn Cymbal', 'Two hands as big as doors, and somebody in the middle. You will feel it too.', 'dawncymbal', 'parts2', 460, [.8, .16, .8], 38, 190, 15, { parts: 'cymbal5', short: 'Dawn Cymbal', icon: 'n_cymbal', knock: 6, rank: 3, rig: { range: 130, full: 26, wave: 58, share: .35 } }),
+        M('Gomu Gomu no Dawn Whip', 'One leg coils like a spring, goes all the way around you and throws the ordinary enemies it catches far away.', 'dawnwhip', 'parts2', 270, [.34, .42, .5], 26, 90, 8, { parts: 'whip5', short: 'Dawn Whip', icon: 'n_whip', knock: 160, rank: 2, rig: { range: 120 } }),
+        M('Gomu Gomu no Dawn Stamp', 'You run up steps of cloud, look down and stamp: small, bigger, then a foot as big as a boat. The ground stays rubber.', 'dawnstamp', 'parts2', 400, [.72, .24, .6], 30, 170, 11, { parts: 'stamp5', short: 'Dawn Stamp', icon: 'n_stamp', knock: 80, rank: 2, breaks: 1, rig: { range: 105, full: 34, wave: 78, share: .4 } }),
+        M('Gomu Gomu no Dawn Cymbal', 'A golden cymbal in each hand, and somebody in the middle. Ordinary enemies scatter like pancakes. You will feel it too.', 'dawncymbal', 'parts2', 460, [.8, .16, .8], 38, 190, 15, { parts: 'cymbal5', short: 'Dawn Cymbal', icon: 'n_cymbal', knock: 6, rank: 3, rig: { range: 130, full: 26, wave: 58, share: .35 } }),
         // steer = how well it follows under the ground. It cannot cross the water
-        M('Gomu Gomu no Mole Pistol', 'You punch the ground, the ground lets your fist through, and it comes out under somebody’s feet.', 'molepistol', 'parts2', 340, [.42, 1.6, .4], 26, 140, 9, { parts: 'mole', short: 'Mole Pistol', icon: 'n_mole', knock: 40, rank: 3, rig: { range: 260, speed: 330, steer: 5, dist: 300, full: 18 } }),
+        M('Gomu Gomu no Mole Pistol', 'You punch the ground and fists march out of it, each bigger, the last one a giant uppercut under somebody’s feet.', 'molepistol', 'parts2', 340, [.42, 1.6, .4], 26, 140, 9, { parts: 'mole', short: 'Mole Pistol', icon: 'n_mole', knock: 40, rank: 3, rig: { range: 260, speed: 330, steer: 5, dist: 300, full: 18 } }),
         // wide = half width of the bolt. Rocks stop it
-        M('Gomu Gomu no Lightning', 'You raise a hand and the sky answers. Rubber does not mind: you catch the bolt and throw it.', 'gumlightning', 'parts2', 430, [.95, .18, .55], 40, 120, 19, { parts: 'bolt', short: 'Lightning', icon: 'n_bolt', knock: 90, rank: 4, cam: 14, rig: { range: 270, wide: 11, wave: 48, share: .4 } }),
-        M('Gomu Gomu no Gigant', 'You become a giant for ten seconds: long arms, heavy blows, slower steps. Gear 5 burns almost twice as fast.', 'gigant', 'parts2', 0, [.9, .1, .4], 36, 0, 40, { parts: 'gigant', short: 'Gigant', icon: 'n_gigant', rank: 5, rig: { dur: 10 } })] },
+        M('Gomu Gomu no Lightning', 'You leap up and the sky answers. Rubber does not mind: you catch the bolt and throw it, and it jumps from enemy to enemy.', 'gumlightning', 'parts2', 430, [.95, .18, .55], 40, 120, 19, { parts: 'bolt', short: 'Lightning', icon: 'n_bolt', knock: 90, rank: 4, cam: 14, rig: { range: 270, wide: 11, wave: 48, share: .4 } }),
+        M('Gomu Gomu no Gigant', 'You stretch yourself sky high and land a giant for ten seconds: long arms, heavy blows, slower steps that shake the ground. Gear 5 burns almost twice as fast.', 'gigant', 'parts2', 0, [.9, .1, .4], 36, 0, 40, { parts: 'gigant', short: 'Gigant', icon: 'n_gigant', rank: 5, rig: { dur: 10 } })] },
   ];
   // HOW TO UNLOCK BOUNCEMAN: the quest "The Weight of Haki", given by Old Morrow. Every number can be changed here.
   // level = character level · mastery = share of the full Gomu mastery · gear3 = hits landed in Gear 3 (rank 5 = the last number) · wil = Willpower for Armament Haki, level 2
@@ -368,14 +447,16 @@ window.COMBAT = (() => {
     lunarian: { name: 'Lunarian Flame', cd: 2.5, drain: 5, rest: 8, on: { take: 0.72, speed: 0.92, burn: 8 }, off: { take: 1.1, speed: 1.07, atk: 1.08 }, fire: 1.1 },
     seraphim: { name: 'Flame Defense', cd: 3.5, drain: 9, rest: 7, on: { take: 0.62, speed: 0.86 }, off: {}, burst: { dur: 4, atk: 1.18, speed: 1.16 } },
   };
-  // Haki awakens with Willpower. Observation always works; Armament is switched on; the Supreme King's is released while Armament is on.
+  // Haki is learned on the skill tree (haki.js). These are the base numbers: how long, how often, how strong before any skill.
   // What can break and what never will. need = strength of the tremor (1 any heavy blow or wave, 2 only the strongest), coins = what falls out, back = seconds before it is there again.
   // Everything that is not in this list (quest stones, people, campfire, chests, the ground itself) cannot be touched: a new object is safe until somebody writes it here.
   const OBJECTS = { crate: { need: 1, r: 7, coins: [1, 4], back: 100 }, barrel: { need: 1, r: 6, coins: [1, 5], back: 100 }, stack: { need: 2, r: 11, coins: [4, 10], back: 160 }, ruin: { need: 2, r: 10, coins: [6, 14], back: 200 }, rock: { react: 'crack' }, palm: { react: 'sway' } };
-  const HAKI = { observation: 12, armament: 15, conqueror: 22, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, sight: 190 };
+  const HAKI = { armament: 15, dur: 10, cd: 30, dmg: 1.25, kingRadius: 135, kingDmg: 90, kingLv: 0.01, sight: 190 };
   const POSTERS = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]; // a new wanted poster is printed at each of these bounties
 
   // online rooms: pirates per room, extra enemy health per extra pirate, updates per second, how often enemies reconsider their target
-  const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 5000 };
-  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE, BOSS_FLASKS };
+  const ONLINE = { maxPirates: 5, hpPerPirate: 0.6, sendRate: 20, retarget: 1.6, aggroOnHit: 0.25, maxHit: 20000 }; // maxHit = the most a guest's one blow may do. Above the greatest real one (Bajrang Gun at level 100 with Willpower and Haki, about 8,000)
+  if (RULES.balance.on) { FOE.hp = RULES.balance.grow; for (const [k, v] of Object.entries(RULES.balance.hp)) ENEMIES[k].hp = v; }
+
+  return { SHAMBLES, UNLOCK, TEST_CHEST, GEARS, MASTERY, FRUIT_SCALE, RULES, RACE_BODY, RACE_FLAME, STYLE_SKILLS, EXTRA, FRUITS, OBJECTS, HAKI, POSTERS, ONLINE, CONFIG, WEAPONS, STYLES, ANIM, ENEMIES, FOE_AI, FOE, BOSS_FLASKS };
 })();

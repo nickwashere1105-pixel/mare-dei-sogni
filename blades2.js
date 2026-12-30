@@ -320,3 +320,345 @@
     draw: gathering,
   });
 })();
+
+// Durandal, Cavendish's saber. Blue Bird (F): a dash that leaves one long blue trail with the cut at its end.
+// Round Table (Y): a whirl that climbs round the swordsman. Both looks picked by Nick.
+(() => {
+  const { cos, sin, min, max, abs, hypot, atan2, PI } = Math, TAU = PI * 2;
+  const { poly, stroke, ramp, out, HIP } = SWORDS.pix;
+  ITEMS.add([{ id: 'durandal', name: 'Durandal', cat: 'weapon', base: 'cutlass', kind: 'cutlass', cls: 'Sword', dmg: 154, speed: 'Fast', stam: 18, weight: 4.2, scale: { str: 'C', dex: 'A', tec: 'B' }, rarity: 'legendary',
+    desc: 'The saber of Cavendish, captain of the Beautiful Pirates. Light, golden-hilted and very quick.', upgrade: 0, skill: { name: 'Blue Bird' }, skill2: 'Round Table' }]);
+
+  const MOVES = {
+    dur1: { name: 'Blue Bird', m: 3, wu: .34, act: .16, rec: .5, stam: 32, stag: 70, knock: 120, cd: 8, dash: 200, half: 30, tone: [240, 620] },
+    // three cuts as the whirl climbs; the last one throws
+    dur2: { name: 'Round Table', m: 1.7, wu: .55, act: .7, rec: .6, stam: 52, stag: 55, knock: 220, cd: 18, radius: 108, gap: .24, tone: [110, 480] },
+  };
+
+  // how far the dash carries: up to the first wall or thing that stands
+  const reach = (W, x, y, a, far) => { let d = 0; while (d < far) { const n = min(far, d + 6), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < o.r + 4)) break; d = n; } return d; };
+  const onPath = (S, e) => { const dx = e.x - S.x, dy = e.y - S.y, c = cos(S.a), s = sin(S.a), along = max(-4, min(S.d + 34, dx * c + dy * s)); return hypot(dx - c * along, dy - s * along) < MOVES.dur1.half + (e.r || 8); };
+
+  MOVES.dur1.tick = (p, mv, dt, W) => {
+    const M = MOVES.dur1; if (p.t < mv.wu) return;
+    if (!mv.go) mv.go = { x: p.x, y: p.y, a: p.face, d: reach(W, p.x, p.y, p.face, M.dash), t: 0 };
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, .12);
+    if (G.t < 1) return;
+    let n = 0; for (const e of W.targets()) if (onPath(G, e)) { W.damage(e, { ...mv, type: 'skill' }, G.a); n++; }
+    if (n) { W.freeze(.12); W.shake(9); }
+  };
+  MOVES.dur2.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const M = MOVES.dur2, x = p.x, y = p.y;
+    for (let k = 0; k < 3; k++) SWORDS.after(.08 + k * M.gap, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) if (hypot(e.x - x, e.y - y) < M.radius + (e.r || 8) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill', knock: k < 2 ? 30 : M.knock }, atan2(e.y - y, e.x - x)); n++; }
+      if (n) { W.freeze(k < 2 ? .05 : .14); W.shake(k < 2 ? 5 : 11); }
+    });
+  };
+
+  // ================= pictures =================
+  const BLUE = ENERGY.palette(['#081a3a', '#123a86', '#2a6ad8', '#6cb4ff', '#c4e8ff', '#ffffff']);
+  const open = (g, x0, y0, x1, y1, t) => { const m = g.getTransform(); return ENERGY.field([-m.e, -m.f], x0, y0, x1, y1, t); };
+  // one ribbon of light along a bent path, u from `from` to `to`, hottest at its head, with a white core
+  function ribbon(g, path, from, to, w0, w1, t) {
+    if (to - from < .02) return; let len = 0, was = path(from); for (let i = 1; i <= 24; i++) { const q = path(from + (to - from) * i / 24); len += hypot(q[0] - was[0], q[1] - was[1]); was = q; }
+    const N = max(30, Math.ceil(len / 4)), P = []; for (let i = 0; i <= N; i++) { const u = from + (to - from) * i / N; P.push([...path(u), i / N]); }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y); }
+    const pad = max(w0, w1) * 3; if (!open(g, x0 - pad, y0 - pad, x1 + pad, y1 + pad, t)) return;
+    for (const [x, y, k] of P) { const w = w0 + (w1 - w0) * k; if (w < 1) continue; ENERGY.blob(x, y, w * 2.2, w * 1.7, .34 + .22 * k, 1.6); ENERGY.blob(x, y, w * 1.45, w * 1.2, .55 + .35 * k, .8); if (k > .4) ENERGY.blob(x, y, w * .85, w * .7, .7 + .4 * k, .3); }
+    ENERGY.paint(g, BLUE);
+    const core = P.filter((q) => q[2] > .55).filter((q, i) => i % 3 === 0); if (core.length > 1 && w1 > 6) stroke(g, core, 2, '#ffffff');
+  }
+
+  const bird = {
+    dur1charge: { over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.dur1.wu), bx = q.x - cos(q.face) * 14, by = q.y - HIP + 2 - sin(q.face) * 10;
+      if (open(g, bx - 30, by - 30, bx + 30, by + 30, e.t)) { ENERGY.blob(bx, by, 4 + 9 * k, 3 + 7 * k, .5 + .5 * k, 1); ENERGY.paint(g, BLUE); } } },
+    dur1: {
+      dim: (e) => .34 * (1 - ramp(e.t, .45, .85)),
+      over(g, e) {
+        const M = MOVES.dur1, t = e.t, head = out(ramp(t, 0, M.act)), tail = ramp(t, .34, .82), thin = 1 - ramp(t, .4, .86), c = cos(e.a), s = sin(e.a), flip = c < 0 ? -1 : 1;
+        const at = (along, side) => [e.x + c * along - s * side * flip, e.y - HIP + 4 + s * along + c * side * flip];
+        const path = (u) => at((e.d + 24) * u, -30 * sin(u * PI * 1.5) * (1 - u * .5) * min(1, e.d / 120));
+        ribbon(g, path, tail * .96, head, 2, 15 * thin, t);
+        // the cut at the end of it
+        const k = t - M.act * .8; if (k < 0 || k > .42) return; const open_ = out(ramp(k, 0, .08)), fade = 1 - ramp(k, .18, .42), A = [], B = [];
+        for (let i = 0; i <= 30; i++) { const u = i / 30, th = (u - .5) * 2.6 * open_, w = sin(u * PI) * 16 * fade;
+          A.push(at(e.d - 6 + cos(th) * 36, sin(th) * 62)); B.push(at(e.d - 6 + cos(th) * (36 - w), sin(th) * (62 - w))); }
+        if (fade > .3) poly(g, [...A, ...B.reverse()], '#ffffff', '#123a86');
+      },
+    },
+    dur2charge: { dim: (e) => .2 * ramp(e.t, 0, MOVES.dur2.wu), over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.dur2.wu);
+      ribbon(g, (u) => [q.x + cos(u * TAU * .7 + e.t * 9) * 34, q.y - 4 + sin(u * TAU * .7 + e.t * 9) * 14], 1 - k, 1, 1, 6 * k, e.t); } },
+    dur2: {
+      dim: (e) => .2 + .16 * ramp(e.t, 0, .15) - .36 * ramp(e.t, .8, 1.2),
+      over(g, e) {
+        // one spiral: it starts wide round the feet and climbs, narrowing, then lets go from below
+        const t = e.t, M = MOVES.dur2, head = out(ramp(t, 0, M.gap * 3 + .1)) * .7 + ramp(t, 0, M.gap * 3 + .1) * .3, tail = ramp(t, .6, 1.2), thin = 1 - ramp(t, .85, 1.22), spin = t * 5;
+        const path = (u) => { const a = u * TAU * 2.75 + spin, r = M.radius + 6 - 56 * u; return [e.x + cos(a) * r, e.y + 4 - 100 * u + sin(a) * r * .42]; };
+        ribbon(g, path, tail, max(tail, head), 3, 14 * thin, t);
+      },
+    },
+  };
+
+  const see = (W, q, S, k, extra) => ({ ...S, k, t: 0, ...extra });
+  MOVES.dur1.see = (W, q, S) => {
+    const M = MOVES.dur1, gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(S.a) * M.dash * gone, y = q.y - sin(S.a) * M.dash * gone;
+    if (S.near) { W.noise(.22, .22, 5200); W.tone(1700, .2, 'sine', .09, -900); W.shake(4); W.later(M.act, () => { W.noise(.3, .22, 3800); W.tone(95, .4, 'sawtooth', .11, -40); W.shake(8); }); }
+    return see(W, q, S, 'dur1', { x, y, d: q === W.player ? reach(W, q.x, q.y, S.a, M.dash) : M.dash, dur: .9 });
+  };
+  MOVES.dur2.see = (W, q, S) => {
+    const M = MOVES.dur2;
+    if (S.near) for (let k = 0; k < 3; k++) W.later(.01 + k * M.gap, () => { W.noise(.28, .22, 2400 + k * 900); W.tone(330 + k * 130, .3, 'sawtooth', .08, 260); W.shake(k < 2 ? 4 : 9); });
+    return see(W, q, S, 'dur2', { x: q.x, y: q.y, dur: 1.24 });
+  };
+
+  SWORDS.add({
+    moves: MOVES, by: { durandal: ['dur1', 'dur2'] },
+    casts: {
+      // the blade drawn back low, then carried out ahead through the dash and held there a moment
+      dur1: [[0, {}], [.5, { r: [-5, 5], ang: 170, l: [2, 3], lean: -2, crouch: 4, wide: 8 }], [1, { r: [-7, 4], ang: 186, l: [3, 3], lean: 2, crouch: 6, wide: 10 }], [1.3, { r: [13, 2], ang: -4, l: [-6, 5], lean: 11, crouch: 4, wide: 11 }], [2.2, { r: [12, 0], ang: -40, l: [-6, 4], lean: 7, crouch: 3, wide: 9 }], [3, {}]],
+      // low, then three turns of the arm on the way up
+      dur2: [[0, {}], [.7, { r: [-5, 6], ang: 180, l: [2, 4], crouch: 6, wide: 10 }], [1, { r: [-6, 6], ang: 190, l: [3, 4], crouch: 7, wide: 11 }], [1.17, { r: [11, 3], ang: 20, l: [-4, 4], crouch: 5, wide: 10 }], [1.33, { r: [-8, 1], ang: -180, l: [4, 4], crouch: 4, wide: 9 }], [1.5, { r: [11, 0], ang: -360, l: [-4, 3], crouch: 3, wide: 9 }], [1.67, { r: [-8, -3], ang: -540, l: [4, 2], crouch: 2, wide: 8 }], [1.85, { r: [6, -10], ang: -640, l: [-2, 2], crouch: 0, wide: 8 }], [2.4, { r: [6, -10], ang: -645, l: [-2, 2], wide: 7 }], [3, { r: [6, 3], ang: -700, l: [0, 5] }]],
+    },
+    draw: bird,
+  });
+})();
+
+// Napoleon, Big Mom's sword. Ikoku (F): a cannon blast of force straight ahead, a ring at its front.
+// Maser Saber (Y): the blade grown into lightning, swept half round. Both looks picked by Nick.
+(() => {
+  const { cos, sin, min, max, floor, hypot, atan2, PI } = Math, TAU = PI * 2;
+  const { stroke, ramp, out, HIP } = SWORDS.pix;
+  ITEMS.add([{ id: 'napoleon', name: 'Napoleon', cat: 'weapon', base: 'cutlass', kind: 'cutlass', cls: 'Sword', dmg: 174, speed: 'Slow', stam: 26, weight: 8.5, scale: { str: 'S', dex: 'D' }, rarity: 'legendary',
+    desc: "The living bicorne of Big Mom, which turns into a great sword in her hand.", upgrade: 0, skill: { name: 'Ikoku' }, skill2: 'Maser Saber' }]);
+
+  const MOVES = {
+    nap1: { name: 'Ikoku', m: 4.2, wu: .8, act: .14, rec: .75, stam: 48, stag: 120, knock: 270, cd: 13, range: 420, speed: 1100, half: 44, ahead: 150, tone: [44, 60] },
+    nap2: { name: 'Maser Saber', m: 5, wu: 1, act: .34, rec: .8, stam: 66, stag: 150, knock: 240, cd: 26, range: 200, spread: 1.95, sweep: .3, ahead: 80, tone: [180, 900] },
+  };
+  // where the blade points, k of the way through the sweep; it goes over the top first, whichever way the pirate faces
+  const bladeAt = (a, k) => a + (cos(a) < 0 ? -1 : 1) * MOVES.nap2.spread * (2 * k - 1);
+  MOVES.nap2.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const M = MOVES.nap2, x = p.x, y = p.y, a = p.face, side = cos(a) < 0 ? -1 : 1, struck = new Set();
+    for (let k = 1; k <= 8; k++) SWORDS.after(M.sweep * k / 8, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) { if (struck.has(e)) continue; const dx = e.x - x, dy = (e.y - y) / .65, d = hypot(dx, dy); if (d > M.range + (e.r || 8)) continue;
+        const off = atan2(sin(atan2(dy, dx) - a), cos(atan2(dy, dx) - a)) * side; if (d > 30 && (off < -M.spread - .15 || off > -M.spread + 2 * M.spread * k / 8 + .15)) continue;
+        if (!W.clear(x, y, e.x, e.y)) continue; struck.add(e); W.damage(e, { ...mv, type: 'skill' }, atan2(e.y - y, e.x - x)); n++; }
+      if (n) { W.freeze(.1); W.shake(11); }
+    });
+  };
+  const clearTo = (W, x, y, a, far) => { let d = 0; while (d < far) { const n = min(far, d + 8); if (!W.clear(x, y, x + cos(a) * n, y + sin(a) * n)) break; d = n; } return d; };
+  MOVES.nap1.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const M = MOVES.nap1, x = p.x, y = p.y, a = p.face, struck = new Set();
+    for (let k = 0; k <= 9; k++) SWORDS.after(k * .045, (W) => {
+      if (p.state === 'dead') return; const d = min(clearTo(W, x, y, a, M.range), k * .045 * M.speed + 60); let n = 0;
+      for (const e of W.targets()) { if (struck.has(e)) continue; const dx = e.x - x, dy = e.y - y, along = max(0, min(d, dx * cos(a) + dy * sin(a))); if (hypot(dx - cos(a) * along, dy - sin(a) * along) < M.half + (e.r || 8)) { struck.add(e); W.damage(e, { ...mv, type: 'skill' }, a); n++; } }
+      if (n) { W.freeze(.12); W.shake(11); }
+    });
+  };
+
+  const PINK = ENERGY.palette(['#2a0624', '#6a1050', '#b8246e', '#f0568c', '#ffb4c8', '#ffffff']);
+  const open = (g, x0, y0, x1, y1, t) => { const m = g.getTransform(); return ENERGY.field([-m.e, -m.f], x0, y0, x1, y1, t); };
+  const heat = (x, y, w, k) => { ENERGY.blob(x, y, w * 1.9, w * 1.6, .34 + .22 * k, 1.6); ENERGY.blob(x, y, w * 1.3, w * 1.1, .55 + .35 * k, .8); ENERGY.blob(x, y, w * .75, w * .62, .72 + .35 * k, .3); };
+
+  const GOLD = ENERGY.palette(['#2a1404', '#7a3a06', '#c87808', '#f4c020', '#ffee90', '#ffffff']);
+  const noise = (i) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };
+  // a bolt from a to b that keeps both ends, re-forked many times a second
+  function bolt(g, x0, y0, x1, y1, seed, w, amp) {
+    const L = hypot(x1 - x0, y1 - y0); if (L < 8) return; const n = max(3, Math.round(L / 18)), P = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, j = i && i < n ? (noise(seed + i) - .5) * amp : 0; P.push([x0 + (x1 - x0) * u - (y1 - y0) / L * j, y0 + (y1 - y0) * u + (x1 - x0) / L * j]); }
+    stroke(g, P, w + 2, '#a85c06'); stroke(g, P, w, '#ffffff');
+  }
+  // the hand, and a point `far` along the blade's direction, lying on the ground's slant
+  const hand = (x, y) => [x, y - HIP + 2], tip = (x, y, a, far) => [x + cos(a) * far, y - HIP + 2 + sin(a) * far * .65];
+  // the blade of lightning itself, from the hand out
+  function saber(g, x, y, a, far, w, t) {
+    const [x0, y0] = hand(x, y), [x1, y1] = tip(x, y, a, far), pad = w * 3 + 10;
+    if (open(g, min(x0, x1) - pad, min(y0, y1) - pad, max(x0, x1) + pad, max(y0, y1) + pad, t)) { const N = max(8, Math.ceil(far / 5)); for (let i = 0; i <= N; i++) { const u = i / N, [px, py] = tip(x, y, a, far * u); heat(px, py, max(1, w * (.35 + .65 * min(1, u * 2.5)) * (u > .85 ? (1 - u) / .15 * .7 + .3 : 1)), .5 + .5 * u); } ENERGY.paint(g, GOLD); }
+    const seed = Math.floor(t * 18) * 13; stroke(g, [[x0, y0], tip(x, y, a, far * .9)], max(2, Math.round(w / 5) * 2), '#ffffff');
+    bolt(g, x0, y0, x1, y1, seed, 2, w * 2.2); bolt(g, x0, y0, ...tip(x, y, a, far * .7), seed + 40, 2, w * 1.6);
+  }
+
+  const cannon = {
+    // lightning runs up the blade until it is many times its length
+    nap2charge: {
+      dim: (e) => .34 * ramp(e.t, 0, MOVES.nap2.wu),
+      over(g, e) { const M = MOVES.nap2, q = e.q, k = ramp(e.t, 0, M.wu); saber(g, q.x, q.y, bladeAt(q.face, 0), 30 + (M.range - 30) * out(ramp(e.t, M.wu * .25, M.wu)), 5 + 11 * k, e.t); },
+    },
+    nap2: {
+      dim: (e) => .36 * (1 - ramp(e.t, .55, 1.05)),
+      flash: (e) => (e.calm ? 0 : .4 * (1 - ramp(e.t, 0, .1))),
+      over(g, e) {
+        const M = MOVES.nap2, t = e.t, head = out(ramp(t, 0, M.sweep)), tail = ramp(t, M.sweep * .7, .85), fade = 1 - ramp(t, .5, .95);
+        // the wake it leaves, one with the blade at its head
+        if (head - tail > .02) { const N = 110, P = []; for (let i = 0; i <= N; i++) { const k = tail + (head - tail) * i / N; P.push(tip(e.x, e.y, bladeAt(e.a, k), M.range - 18)); }
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [px, py] of P) { x0 = min(x0, px); y0 = min(y0, py); x1 = max(x1, px); y1 = max(y1, py); }
+          if (open(g, x0 - 80, y0 - 80, x1 + 80, y1 + 80, t)) { P.forEach(([px, py], i) => { const k = i / N, w = (3 + 23 * k) * (.35 + .65 * fade); heat(px, py, w, k); }); ENERGY.paint(g, GOLD); }
+          if (fade > .2) stroke(g, P.slice(floor(N * .4)).filter((q, i) => i % 4 === 0), max(2, Math.round(4 * fade) * 2), '#ffffff'); }
+        if (fade > .15) saber(g, e.x, e.y, bladeAt(e.a, head), M.range * (t < .5 ? 1 : fade), 16 * fade, t);
+      },
+    },
+    // the force gathering on the blade, drawn in from all round
+    nap1charge: {
+      dim: (e) => .3 * ramp(e.t, 0, MOVES.nap1.wu),
+      over(g, e) {
+        const q = e.q, k = ramp(e.t, 0, MOVES.nap1.wu), x = q.x + cos(q.face) * 14, y = q.y - HIP + 2 + sin(q.face) * 10, r = 5 + 17 * k;
+        if (open(g, x - 70, y - 70, x + 70, y + 70, e.t)) { heat(x, y, r, k); ENERGY.paint(g, PINK); }
+        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .3, u = (e.t * 2.4 + i * .37) % 1, far = 62 * (1 - u) + r, near_ = max(r, far - 18 * k); stroke(g, [[x + cos(a) * far, y + sin(a) * far * .8], [x + cos(a) * near_, y + sin(a) * near_ * .8]], 2, '#ffb4c8'); }
+      },
+    },
+    nap1: {
+      dim: (e) => .36 * (1 - ramp(e.t, .55, 1)),
+      flash: (e) => (e.calm ? 0 : .5 * (1 - ramp(e.t, 0, .12))),
+      over(g, e) {
+        const M = MOVES.nap1, t = e.t, d = min(e.d, t * M.speed + 40), tail = out(ramp(t, .5, .95)) * d, thin = (1 - ramp(t, .55, 1)) * (.75 + .25 * out(ramp(t, 0, .1))), c = cos(e.a), s = sin(e.a);
+        if (thin <= .04) return;
+        const at = (along, side) => [e.x + c * along - s * side, e.y - HIP + 2 + s * along + c * side];
+        const P = [at(tail, 0), at(d, 0)], pad = 120, x0 = min(P[0][0], P[1][0]) - pad, x1 = max(P[0][0], P[1][0]) + pad, y0 = min(P[0][1], P[1][1]) - pad, y1 = max(P[0][1], P[1][1]) + pad;
+        if (!open(g, x0, y0, x1, y1, t)) return;
+        for (let l = tail; l <= d; l += 5) { const k = d > tail ? (l - tail) / (d - tail) : 1, w = (9 + 25 * min(1, (l - tail) / 150)) * thin; heat(...at(l, 0), w, .4 + .6 * k); }
+        // the ring at its front, one with the beam
+        const R = (30 + 34 * out(ramp(t, 0, .35))) * (.6 + .4 * thin);
+        for (let i = 0; i < 70; i++) { const b = i / 70 * TAU, [px, py] = at(d - 8 + cos(b) * R * .24, sin(b) * R); heat(px, py, 8.5 * thin, .8); }
+        ENERGY.paint(g, PINK);
+        const w = max(2, Math.round(7 * thin) * 2); stroke(g, [at(tail + 14, 0), at(d, 0)], w, '#ffffff');
+      },
+    },
+  };
+
+  MOVES.nap1.see = (W, q, S) => {
+    const M = MOVES.nap1;
+    if (S.near) { W.noise(.3, .3, 5200); W.tone(48, 1, 'sine', .32, -22); W.tone(900, .5, 'sawtooth', .09, -700); W.noise(.9, .3, 800); W.shake(12); W.later(.2, () => W.shake(7)); }
+    return { ...S, k: 'nap1', t: 0, d: clearTo(W, q.x, q.y, S.a, M.range), dur: 1.05 };
+  };
+
+  MOVES.nap2.see = (W, q, S) => {
+    if (S.near) { W.noise(.25, .3, 6500); W.tone(1500, .35, 'sawtooth', .12, -1200); W.tone(55, 1, 'square', .2, -28); W.noise(.8, .3, 900); W.shake(13); W.later(.15, () => { W.noise(.4, .24, 3200); W.shake(8); }); }
+    return { ...S, k: 'nap2', t: 0, dur: 1.05 };
+  };
+
+  SWORDS.add({
+    moves: MOVES, by: { napoleon: ['nap1', 'nap2'] },
+    casts: {
+      // both hands, the great blade drawn right back, then driven forward and held against the blast
+      // swung back over the shoulder, then round the front in one go
+      nap2: [[0, {}], [.4, { r: [-3, -4], ang: -140, l: [0, -3], lean: -4, crouch: 3, wide: 10 }], [1, { r: [-6, -7], ang: -150, l: [-2, -6], lean: -7, crouch: 3, wide: 12 }], [1.35, { r: [6, -6], ang: -70, l: [3, -4], lean: 2, crouch: 4, wide: 12 }], [1.65, { r: [13, 3], ang: 25, l: [8, 4], lean: 11, crouch: 7, wide: 13 }], [2, { r: [8, 7], ang: 80, l: [4, 6], lean: 11, crouch: 7, wide: 13 }], [2.6, { r: [8, 7], ang: 82, l: [4, 6], lean: 10, crouch: 6, wide: 12 }], [3, { r: [6, 3], ang: 20, l: [0, 5] }]],
+      nap1: [[0, {}], [.4, { r: [-4, 2], ang: 160, l: [0, 3], lean: -3, crouch: 4, wide: 10 }], [1, { r: [-8, 1], ang: 188, l: [-2, 2], lean: -6, crouch: 6, wide: 12 }], [1.2, { r: [13, 1], ang: 0, l: [8, 3], lean: 10, crouch: 6, wide: 13 }], [2.3, { r: [12, 1], ang: -4, l: [7, 3], lean: 7, crouch: 5, wide: 12 }], [3, { r: [6, 3], ang: 20, l: [0, 5] }]],
+    },
+    draw: cannon,
+  });
+})();
+
+// Shigure, Tashigi's sword. Kiri Shigure (F): a fan of seven thin cuts, like a passing rain.
+// Rain Guard (Y): a curtain of falling cuts in front that throws back whoever comes. Both looks picked by Nick.
+(() => {
+  const { cos, sin, min, max, floor, ceil, hypot, atan2, PI } = Math;
+  const { stroke, ramp, out, HIP } = SWORDS.pix;
+  ITEMS.add([{ id: 'shigure', name: 'Shigure', cat: 'weapon', base: 'katana', kind: 'katana', cls: 'Sword', dmg: 146, speed: 'Fast', stam: 17, weight: 3.6, scale: { str: 'C', dex: 'A', tec: 'B' }, rarity: 'epic',
+    desc: "Tashigi's sword, one of the Great Grade blades. Its name means a passing autumn rain.", upgrade: 0, skill: { name: 'Kiri Shigure' }, skill2: 'Rain Guard' }]);
+
+  const MOVES = {
+    kiri1: { name: 'Kiri Shigure', m: 2.7, wu: .34, act: .3, rec: .42, stam: 30, stag: 55, knock: 90, cd: 7, range: 190, spread: .62, ahead: 70, tone: [520, 900] },
+    rain2: { name: 'Rain Guard', m: .9, wu: .42, act: .2, rec: .4, stam: 44, stag: 50, knock: 210, cd: 16, radius: 105, spread: 1.25, pulse: .45, ahead: 50, tone: [300, 700] },
+  };
+  const inFan = (S, e) => { const dx = e.x - S.x, dy = e.y - S.y, d = hypot(dx, dy), off = atan2(sin(atan2(dy, dx) - S.a), cos(atan2(dy, dx) - S.a)); return d < MOVES.kiri1.range + (e.r || 8) && (d < 26 || Math.abs(off) < MOVES.kiri1.spread + (e.r || 8) / max(d, 1)); };
+  // two quick showers: the second takes the harm that is left
+  MOVES.kiri1.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const S = { x: p.x, y: p.y, a: p.face };
+    for (let k = 0; k < 2; k++) SWORDS.after(.06 + k * .16, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) if (inFan(S, e) && W.clear(S.x, S.y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill', m: mv.m * .5, stag: mv.stag * .5, knock: k ? mv.knock : 20 }, atan2(e.y - S.y, e.x - S.x)); n++; }
+      if (n) { W.freeze(.05); W.shake(k ? 7 : 4); }
+    });
+  };
+
+  // the curtain stands where it was raised and beats three times, throwing back whoever is at it
+  MOVES.rain2.tick = (p, mv) => {
+    if (p.t < mv.wu || mv.loosed) return; mv.loosed = 1;
+    const M = MOVES.rain2, x = p.x, y = p.y, a = p.face;
+    for (let k = 0; k < 3; k++) SWORDS.after(.08 + k * M.pulse, (W) => {
+      if (p.state === 'dead') return; let n = 0;
+      for (const e of W.targets()) { const dx = e.x - x, dy = e.y - y, d = hypot(dx, dy), off = atan2(sin(atan2(dy, dx) - a), cos(atan2(dy, dx) - a));
+        if (d < M.radius + 24 + (e.r || 8) && (d < 26 || Math.abs(off) < M.spread + (e.r || 8) / max(d, 1)) && W.clear(x, y, e.x, e.y)) { W.damage(e, { ...mv, type: 'skill' }, atan2(dy, dx)); n++; } }
+      if (n) { W.freeze(.05); W.shake(5); }
+    });
+  };
+
+  const MIST = ENERGY.palette(['#0c2030', '#1c5068', '#3c8ca0', '#78c8d0', '#c8f0f0', '#ffffff']);
+  const open = (g, x0, y0, x1, y1, t) => { const m = g.getTransform(); return ENERGY.field([-m.e, -m.f], x0, y0, x1, y1, t); };
+  const noise = (i) => { const v = sin(i * 91.7) * 43758.5; return v - floor(v); };
+
+  const rain = {
+    rain2charge: { dim: (e) => .22 * ramp(e.t, 0, MOVES.rain2.wu), over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.rain2.wu), x = q.x + cos(q.face) * 8, y = q.y - HIP - 20 * k;
+      if (open(g, x - 30, y - 40, x + 30, y + 40, e.t)) { for (let i = 0; i < 6; i++) ENERGY.blob(x, y + i * 5 * k, 3 + 6 * k, 3 + 5 * k, .9 - i * .08, .8); ENERGY.paint(g, MIST); } } },
+    rain2: {
+      dim: (e) => .26 * (1 - ramp(e.t, 1.05, 1.45)),
+      over(g, e) {
+        const M = MOVES.rain2, t = e.t, fade = 1 - ramp(t, 1.1, 1.45), rise = out(ramp(t, 0, .16)); if (fade < .05) return;
+        const base = (u) => { const a = e.a - M.spread + 2 * M.spread * u; return [e.x + cos(a) * M.radius, e.y + 4 + sin(a) * M.radius * .62]; };
+        const H = 96, N = 13, drops = [];
+        for (let i = 0; i < N; i++) { const [bx, by] = base(i / (N - 1)); drops.push({ x: bx, y: by, at: (t * 2.4 + noise(i + 7)) % 1, h: H * (.8 + .25 * noise(i + 2)) * rise }); }
+        drops.sort((p, q) => p.y - q.y);
+        const xs = drops.map((d) => d.x), ys = drops.map((d) => d.y), x0 = min(...xs) - 30, x1 = max(...xs) + 30, y0 = min(...ys) - H - 30, y1 = max(...ys) + 30;
+        if (!open(g, x0, y0, x1, y1, t)) return;
+        // the foot of the curtain joins every fall of it
+        for (let i = 0; i <= 60; i++) { const [px, py] = base(i / 60), w = 7 * fade * (t % M.pulse < .1 ? 1.5 : 1); ENERGY.blob(px, py, w * 1.8, w * 1.2, .5, 1.4); ENERGY.blob(px, py, w, w * .7, .8 * fade, .5); }
+        for (const d of drops) for (let v = 0; v <= 1; v += .06) { const py = d.y - d.h * (1 - v), near = max(0, 1 - Math.abs(v - d.at) * 3.2), w = (1.6 + 4.6 * near + 1.4 * v) * (.4 + .6 * fade); ENERGY.blob(d.x, py, w * 1.7, w * 2.2, .3 + .2 * v, 1.2); ENERGY.blob(d.x, py, w * .9, w * 1.7, .45 + .5 * near, .4); }
+        ENERGY.paint(g, MIST);
+        if (fade > .3) for (const d of drops) { const low = d.y - d.h * (1 - d.at), high = max(d.y - d.h, low - 26); if (low - high > 6) stroke(g, [[d.x, high], [d.x, low]], 2, '#ffffff'); }
+      },
+    },
+    kiri1charge: { over(g, e) { const q = e.q, k = ramp(e.t, 0, MOVES.kiri1.wu), x = q.x + cos(q.face) * 12, y = q.y - HIP + 2 + sin(q.face) * 9;
+      if (open(g, x - 30, y - 30, x + 30, y + 30, e.t)) { ENERGY.blob(x, y, 4 + 8 * k, 3 + 6 * k, .5 + .5 * k, 1); ENERGY.paint(g, MIST); } } },
+    kiri1: {
+      dim: (e) => .3 * (1 - ramp(e.t, .4, .75)),
+      over(g, e) {
+        const M = MOVES.kiri1, t = e.t, x = e.x + cos(e.a) * 16, y = e.y - HIP + 2 + sin(e.a) * 12;
+        // seven cuts out of one hand, one after another, each bowed a little
+        const cuts = [];
+        for (let i = 0; i < 7; i++) {
+          const born = [3, 0, 5, 1, 6, 2, 4][i] * .03, age = t - born; if (age < 0) continue;
+          const a = e.a - M.spread + 2 * M.spread * i / 6, len = (M.range - 30) * (.8 + .3 * noise(i + 3)), head = out(ramp(age, 0, .12)), tail = ramp(age, .2, .5); if (head - tail < .03) continue;
+          const bend = (i % 2 ? .11 : -.11), x1 = x + cos(a) * len, y1 = y + sin(a) * len * .85, mx = (x + x1) / 2 - (y1 - y) * bend, my = (y + y1) / 2 + (x1 - x) * bend;
+          const at = (u) => [(1 - u) * (1 - u) * x + 2 * u * (1 - u) * mx + u * u * x1, (1 - u) * (1 - u) * y + 2 * u * (1 - u) * my + u * u * y1];
+          cuts.push({ at, head, tail, fade: 1 - ramp(age, .24, .5) });
+        }
+        if (!cuts.length) return;
+        const pad = M.range + 30;
+        if (open(g, x - pad, y - pad, x + pad, y + pad, t)) {
+          for (const c of cuts) { const N = ceil(46 * (c.head - c.tail)); for (let i = 0; i <= N; i++) { const u = c.tail + (c.head - c.tail) * i / max(1, N), [px, py] = c.at(u), w = (1.5 + 8 * sin(PI * min(.96, u))) * (.4 + .6 * c.fade); ENERGY.blob(px, py, w * 2, w * 1.6, .32 + .2 * u, 1.3); ENERGY.blob(px, py, w * 1.15, w, .6 + .35 * u, .5); } }
+          ENERGY.paint(g, MIST);
+        }
+        for (const c of cuts) if (c.fade > .25) { const from = c.tail + (c.head - c.tail) * .35; stroke(g, Array.from({ length: 12 }, (_, i) => c.at(from + (c.head - from) * i / 11)), c.fade > .6 ? 4 : 2, '#ffffff'); }
+      },
+    },
+  };
+
+  MOVES.kiri1.see = (W, q, S) => {
+    if (S.near) { for (let i = 0; i < 7; i++) W.later(.001 + i * .03, () => { W.noise(.09, .16, 5200 + i * 300); W.tone(1400 + i * 120, .08, 'sine', .05, -700); }); W.shake(5); W.later(.22, () => W.shake(6)); }
+    return { ...S, k: 'kiri1', t: 0, x: q.x, y: q.y, dur: .75 };
+  };
+
+  MOVES.rain2.see = (W, q, S) => {
+    const M = MOVES.rain2;
+    if (S.near) { W.noise(1.4, .14, 3200); for (let k = 0; k < 3; k++) W.later(.01 + k * M.pulse, () => { W.noise(.2, .2, 4200); W.tone(900 - k * 90, .2, 'sine', .07, -500); W.shake(4); }); }
+    return { ...S, k: 'rain2', t: 0, x: q.x, y: q.y, dur: 1.45 };
+  };
+
+  SWORDS.add({
+    moves: MOVES, by: { shigure: ['kiri1', 'rain2'] },
+    casts: {
+      // the blade raised upright before her, then brought down and held level as a bar
+      rain2: [[0, {}], [.6, { r: [2, -8], ang: -92, l: [0, -6], lean: -2, crouch: 2, wide: 9 }], [1, { r: [4, -10], ang: -95, l: [1, -8], lean: -3, crouch: 3, wide: 10 }], [1.3, { r: [11, 2], ang: 70, l: [6, 0], lean: 6, crouch: 6, wide: 11 }], [2.4, { r: [11, 2], ang: 72, l: [6, 0], lean: 5, crouch: 6, wide: 11 }], [3, {}]],
+      // drawn low at the hip, then flicked out and across many times over
+      kiri1: [[0, {}], [.5, { r: [-4, 7], ang: 165, l: [-2, 8], lean: 3, crouch: 4, wide: 8 }], [1, { r: [-6, 6], ang: 180, l: [-3, 8], lean: 6, crouch: 5, wide: 10 }], [1.14, { r: [12, -4], ang: -55, l: [-5, 5], lean: 9, crouch: 4, wide: 11 }], [1.28, { r: [13, 6], ang: 45, l: [-5, 5], lean: 9, crouch: 4, wide: 11 }], [1.42, { r: [13, -2], ang: -35, l: [-5, 5], lean: 10, crouch: 4, wide: 11 }], [1.56, { r: [13, 4], ang: 30, l: [-5, 5], lean: 9, crouch: 4, wide: 11 }], [1.75, { r: [12, 1], ang: -10, l: [-5, 5], lean: 8, crouch: 4, wide: 10 }], [2.3, { r: [12, 2], ang: 10, l: [-4, 6], lean: 6, crouch: 3, wide: 9 }], [3, {}]],
+    },
+    draw: rain,
+  });
+})();

@@ -1,0 +1,134 @@
+// Mare dei Sogni — the Haki screen: one root, three coloured branches, each splitting into two paths (haki.js holds the skills).
+// Reads the game through window.GAME, changes it only via GAME.hakiLearn and GAME.hakiReset.
+'use strict';
+window.HAKIUI = (() => {
+  const G = () => window.GAME, T = window.HAKITREE;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // one little drawing for every skill, 7×7
+  const ICON = {
+    sense: '..###.. .#...#. #..#..# #.###.# #..#..# .#...#. ..###..', step: '....##. ...##.. ..##... .#####. ...##.. ..##... .##....', breath: '....... .###..# #...##. ....... .###..# #...##. .......',
+    flurry: '#..#..# ##.##.# .##.##. ..#..#. .##.##. ##.##.# #..#..#', counter: '..####. .#....# #..#... #.###.. #..#... .#..... ..####.', future: '####### .#...#. ..#.#.. ...#... ..###.. .#####. #######',
+    far: '...#... ..#.#.. .#...#. #..#..# .#...#. ..#.#.. ...#...', gap: '.##.... .###... ..###.. ...#... ..###.. ...###. ....##.', edge: '......# .....## ....##. #..##.. .###... .##.... #..#...',
+    vital: '...#... .#####. .#...#. ##.#.## .#...#. .#####. ...#...', truth: '...#... ...#... .#.#.#. ##...## .#.#.#. ...#... ...#...',
+    hard: '.#.#.#. .#####. ####### ####### ######. .#####. ..###..', iron: '##..... ###.... .###... ..###.# ...###. ....##. ...#..#', crush: '.#####. .#####. .#####. ...#... ...#... ...#... ..###..',
+    emit: '#..#... .#..#.. ..#..#. ...#..# ..#..#. .#..#.. #..#...', flow: '....... .##...# #..#..# #...##. ....... .##...# #...##.', inner: '...#... #..#..# .#.#.#. ..###.. .#.#.#. #..#..# ...#...',
+    skin: '####### #.#.#.# ####### #.#.#.# ####### .#.#.#. ..###..', long: '####... .##.... ..#.... ..#.##. ..####. ..###.. .####..', wall: '####### #..#..# #..#..# ####### .#.#.#. .#.#.#. ..###..',
+    again: '..###.. .#...#. #....## #...### #...... .#...#. ..###..', body: '..###.. ..###.. .#####. #.###.# #.###.# ..#.#.. .##.##.',
+    king: '#..#..# #..#..# ##.#.## ####### ####### ....... #######', wide: '##...## #.....# ....... ...#... ....... #.....# ##...##', dread: '.#####. #.###.# #..#..# ####### .##.##. .#####. .#.#.#.',
+    over: '...##.. ..##... .##.... #####.. ...##.. ..##... .##....', will: '....#.. ...##.. ..###.. .####.# #####.# .###### ..####.', hold: '..###.. .#...#. .#...#. ####### ###.### ###.### #######',
+    force: '.#...#. ..#.#.. #######  ..###.. #######  ..#.#.. .#...#.', presence: '...#... #.....# ..###.. #.###.# ..###.. #.....# ...#...', shake: '....... #...... .#...#. ..#.#.# ...#... ####### #.#.#.#',
+    vigor: '.##.##. ####### ####### ####### .#####. ..###.. ...#...', coat: '...##.. ..##... .##..## .##### ...##.. ..##... .#.....',
+  };
+  const icon = (id, x, y, px, fill) => { let d = ''; (ICON[id] || '').split(/ +/).forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') d += `M${x + (i - 3.5) * px} ${y + (j - 3.5) * px}h${px}v${px}h${-px}z`; }); return `<path d="${d}" fill="${fill}" shape-rendering="crispEdges"/>`; };
+
+  // where every skill stands on the 1180 × 900 board: the three branches fan out from one trunk, each one in two paths
+  const POS = {}, CX = { obs: 275, arm: 590, king: 905 }, LEAN = { obs: -24, arm: 0, king: 24 }, YS = [690, 578, 480, 378, 276, 160];
+  for (const n of Object.values(T.NODES)) { const d = n.depth, side = n.path < 0 ? 0 : n.path ? 1 : -1, wide = d === 1 ? 58 : d === 3 ? 66 : d === 5 ? 62 : 82; POS[n.id] = [CX[n.branch] + LEAN[n.branch] * d + side * wide, YS[d]]; }
+  const radius = (n) => (n.big ? (n.depth === 0 || n.depth === 5 ? 40 : 33) : 25);
+
+  const css = `
+  #hk{position:fixed;inset:0;z-index:21;display:none;background:var(--back);image-rendering:pixelated;color:#ffffff;font-family:var(--body)}
+  #hk.on{display:block}
+  #hk .stg{position:absolute;left:50%;top:50%;width:1600px;height:900px}
+  #hk svg{position:absolute;left:0;top:0;width:1180px;height:900px}
+  #hk .nd{cursor:pointer}
+  #hk h1{position:absolute;left:28px;top:8px;margin:0;font:400 70px var(--head);letter-spacing:4px;color:#ffd66a;text-shadow:4px 4px 0 #2a181c}
+  #hk .hkpts{position:absolute;left:230px;top:26px;font-size:36px;text-shadow:2px 2px 0 #2a181c}#hk .hkpts b{color:#ffd66a;font-weight:400;font-size:40px}
+  #hk .side{position:absolute;left:1190px;top:20px;width:390px;height:860px;box-sizing:border-box;border:12px solid #ececf2;border-radius:30px;box-shadow:0 0 0 5px #15132a;background:#2b2a36;color:#ffffff;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+  #hk .side h2{margin:0;color:#ffffff;text-shadow:none;font:400 38px var(--head);line-height:1.05}
+  #hk .side .of{font-size:24px;opacity:.75}
+  #hk .side p{margin:0;font-size:29px;line-height:1.08}
+  #hk .side .rk{font-size:26px}
+  #hk .side .why{font-size:26px;color:#ff7088;min-height:56px}#hk .side .why.ok{color:#9ada70}
+  #hk .side .sum{margin-top:auto;font-size:28px}#hk .side .sum div{display:flex;justify-content:space-between;border-bottom:3px dotted #6a6880;padding:3px 0}
+  #hk .btn{display:block;text-align:center;font-size:30px;padding:8px;border:4px solid #2a181c;background:#c81c44;color:#ffffff;cursor:pointer;box-shadow:inset 0 0 0 3px #ff5a7c}
+  #hk .btn:hover{background:#e8224e}#hk .btn.off{opacity:.45}
+  #hk .keys{font-size:22px;text-align:center;line-height:1.1}
+  `;
+  const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
+  const root = document.createElement('div'); root.id = 'hk';
+  root.innerHTML = '<div class="stg"><svg viewBox="0 0 1180 900"></svg><h1>Haki</h1><div class="hkpts"></div><div class="side"></div></div>';
+  document.body.appendChild(root);
+  const stg = root.querySelector('.stg'), svg = root.querySelector('svg'), side = root.querySelector('.side'), pts = root.querySelector('.hkpts');
+  const fit = () => { const s = Math.min(innerWidth / 1600, innerHeight / 900); stg.style.transform = `translate(-50%,-50%) scale(${s})`; };
+  addEventListener('resize', fit); fit();
+
+  const S = { isOpen: false, sel: 'sense', sure: false, msg: '' };
+  const info = () => { const g = G(), rec = g.haki(), level = g.level(); return { g, rec, level, free: T.pointsAt(level) - T.spentIn(rec) }; };
+
+  // a root that bends from one skill up to the next
+  const curve = (a, b) => { const m = (a[1] + b[1]) / 2; return `M${a[0]} ${a[1]}C${a[0]} ${m} ${b[0]} ${m} ${b[0]} ${b[1]}`; };
+  function board() {
+    const { rec, level } = info(); let lines = '', nodes = '', names = '';
+    const line = (d, on, color) => { lines += `<path d="${d}" fill="none" stroke="#000000" stroke-width="${on ? 17 : 10}"/><path d="${d}" fill="none" stroke="${on ? color : '#4a4952'}" stroke-width="${on ? 10 : 4}"/>`; };
+    for (const b of T.BRANCHES) {
+      const root0 = T.TREE[b.id].root, at = POS[root0.id];
+      line(`M${590 + LEAN[b.id]} 910C${590 + LEAN[b.id]} 790 ${at[0]} 820 ${at[0]} ${at[1]}`, !!rec[root0.id], b.color);
+      names += `<g text-anchor="middle" style="font-family:var(--head)" font-weight="700" stroke="#000000" stroke-width="6" paint-order="stroke" fill="${b.color}"><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 775 : 765}" font-size="32">${esc(b.name)}</text><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 808 : 798}" font-size="26" fill="#ffffff">${T.spentIn(rec, b.id)} points</text></g>`;
+      b.paths.forEach((label, k) => { const tip = T.TREE[b.id].paths[k][4], p = POS[tip.id]; names += `<text x="${p[0]}" y="${p[1] - 52}" text-anchor="middle" font-size="24" fill="#c9c7cf" stroke="#000000" stroke-width="5" paint-order="stroke">${esc(label)}</text>`; });
+    }
+    for (const n of Object.values(T.NODES)) if (n.need) line(curve(POS[n.need], POS[n.id]), !!rec[n.id], T.BRANCHES.find((b) => b.id === n.branch).color);
+    for (const n of Object.values(T.NODES)) {
+      const [x, y] = POS[n.id], r = radius(n), have = rec[n.id] || 0, color = T.BRANCHES.find((b) => b.id === n.branch).color, why = T.why(rec, level, n.id), open = !why || why === 'Not enough points', locked = !have && !open;
+      let s = `<g class="nd" data-id="${n.id}">`;
+      if (S.sel === n.id) s += `<circle cx="${x}" cy="${y}" r="${r + 9}" fill="none" stroke="#ffffff" stroke-width="5"/>`;
+      s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${have ? color : '#111114'}" stroke="${have ? '#ffffff' : open ? color : '#6c6a72'}" stroke-width="4"/>`;
+      s += icon(n.id, x, y, n.big ? (r > 35 ? 6 : 5) : 4, have ? '#0e0e11' : open ? color : '#6c6a72');
+      if (n.ranks > 1) s += `<rect x="${x - 20}" y="${y + r - 8}" width="40" height="22" rx="4" fill="#0e0e11" stroke="${have ? color : '#6c6a72'}" stroke-width="2"/><text x="${x}" y="${y + r + 10}" text-anchor="middle" font-size="22" fill="#ffffff">${have}/${n.ranks}</text>`;
+      if (locked && n.big) s += `<g transform="translate(${x - r + 4} ${y + r - 6})"><circle r="13" fill="#24242a" stroke="#000000" stroke-width="3"/><path d="M-4 -1v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#c9c7cf" stroke-width="2"/><rect x="-6" y="-1" width="12" height="8" fill="#c9c7cf"/></g>`;
+      nodes += s + '</g>';
+    }
+    svg.innerHTML = lines + nodes + names;
+  }
+  function detail() {
+    const { g, rec, level, free } = info(), n = T.NODES[S.sel], b = T.BRANCHES.find((x) => x.id === n.branch), have = rec[n.id] || 0, why = T.why(rec, level, n.id), pad = g.IN.device === 'pad';
+    pts.innerHTML = `Points to spend <b>${free}</b> · Level ${level}`;
+    side.innerHTML = `<div class="of">${esc(b.name)} · ${esc(b.jp)}${n.path >= 0 ? ' · ' + esc(b.paths[n.path]) : ''}</div><h2>${esc(n.name)}</h2><p>${esc(n.text)}</p>
+      <div class="rk">${n.ranks > 1 ? `Rank ${have} of ${n.ranks} · ` : ''}${n.cost} point${n.cost > 1 ? 's' : ''}${n.ranks > 1 ? ' a rank' : ''}</div>
+      <div class="why${why ? '' : ' ok'}">${esc(S.msg || why || 'Ready to learn')}</div>
+      <span class="btn learn${why ? ' off' : ''}">Learn</span>
+      <div class="sum">${T.BRANCHES.map((x) => `<div><span>${esc(x.name)}</span><span>${T.spentIn(rec, x.id)}</span></div>`).join('')}<div><span>Unspent</span><span>${free}</span></div></div>
+      <span class="btn reset${T.spentIn(rec) ? '' : ' off'}">${S.sure ? 'Sure? Take all back' : 'Take all points back'}</span>
+      <span class="btn close">Close</span>
+      <div class="keys">${pad ? 'Stick choose · A learn · X take back · B close' : 'Arrows or mouse choose · Enter or click learn<br>R take back · N or Esc close'}</div>`;
+    side.querySelector('.learn').onclick = () => learn(); side.querySelector('.reset').onclick = () => reset(); side.querySelector('.close').onclick = () => close();
+  }
+  function render() {
+    if (!S.isOpen) return;
+    board(); detail();
+  }
+  function select(id) { if (S.sel === id) return; S.sel = id; S.msg = ''; S.sure = false; render(); }
+  function learn() {
+    S.sure = false;
+    const r = G().hakiLearn(S.sel); S.msg = r.ok ? '' : r.why;
+    if (r.ok) G().blip && G().blip(660, .06);
+    render();
+  }
+  function reset() {
+    if (!T.spentIn(G().haki())) return;
+    if (!S.sure) { S.sure = true; return render(); }
+    S.sure = false; S.msg = ''; G().hakiReset(); render();
+  }
+  // moving with keys or stick: the nearest skill in that direction
+  function move(dx, dy) {
+    const [x, y] = POS[S.sel]; let best = null, score = Infinity;
+    for (const id in POS) { if (id === S.sel) continue; const ax = (POS[id][0] - x) * dx + (POS[id][1] - y) * dy, off = Math.abs((POS[id][0] - x) * dy) + Math.abs((POS[id][1] - y) * dx); if (ax > 10 && ax + off * 2 < score) { score = ax + off * 2; best = id; } }
+    if (best) select(best);
+  }
+  const hit = (e) => { const q = e.target.closest && e.target.closest('.nd'); return q ? q.getAttribute('data-id') : null; };
+  svg.addEventListener('mousemove', (e) => { const id = hit(e); if (id) select(id); });
+  svg.addEventListener('click', (e) => { const id = hit(e); if (id) { select(id); learn(); } });
+
+  function open() { if (!G()) return; Object.assign(S, { isOpen: true, sure: false, msg: '' }); root.classList.add('on'); fit(); render(); }
+  function close() { S.isOpen = false; root.classList.remove('on'); }
+  function tick() {
+    const IN = G().IN, n = IN.nav();
+    if (n.back || IN.pressed('hakitree')) return close();
+    if (n.up) move(0, -1); else if (n.down) move(0, 1); else if (n.left) move(-1, 0); else if (n.right) move(1, 0);
+    if (n.ok) learn();
+    if (IN.rawPressed('KeyR') || IN.rawPressed('Pad2')) reset();
+  }
+  const api = { get isOpen() { return S.isOpen; }, open, close, tick, render, state: S, POS };
+  if (window.WINDOWS) window.WINDOWS.push(api);
+  return api;
+})();

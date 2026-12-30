@@ -3,6 +3,15 @@
 The rules for every picture in the game. Newer than `SABAODY-ART.md`: where the two differ on drawing, this one wins; that one still says what each district is and where things stand.
 **(N)** = decided by Nick. Everything else follows from those decisions and may be corrected by him.
 
+## The world since 2026-12-29 (look.js)
+Approved by Nick after six reference pictures (top-down 16-bit RPGs). It wins over the World rules further down where they differ.
+- Deep, warm colours; shadows turn to plum and navy. The painter's colours are swapped by `NEWLOOK.use(place)`.
+- A busy ground: tufts, flowers, pebbles, grass that hangs over paths, stone ledges along the water.
+- Houses: stone foot, plaster or boards, timber, shutters, lit windows, roofs of round tiles. Houses with their own shape keep it, with the same grain (`weather`).
+- Everything that stands throws a long soft shadow down and to the right. A warm veil from the upper left, cool corners.
+- Same 2x2 pixels, same maps, same collisions. Characters unchanged.
+- Every place has it, Grove 13 and the Shopping District included. `?look=old` shows the old look everywhere (`KEEP` in look.js holds places that must stay old: none today).
+
 ## One pixel size
 - (N) The world and everybody in it are **chunky**. One art pixel is a square of 2 × 2 on the 640 × 360 picture, always on even positions. No half pixels, no turning of finished pictures, no smooth scaling.
 - (N) Only **cutscenes** use the fine size, 1 × 1: big figures, few colours, heavy black, dither for half-shadow.
@@ -76,9 +85,15 @@ Where a menu is there to show a person or a thing, it uses fine pixels and a big
 - Everything is built from the same choices as the small pirate (`WEAR.of`, `CC.LOOK`), so the two always match. Original faces only.
 
 ## Menus and HUD
-- (N) **Pirate ship**: wooden frames, parchment pages, rope and brass, chunky pixel letters. Two grounds, each with its own ink (`ui.css`): wood has cream letters, paper has brown ones. A colour of the game that is written on paper goes through `ITEMS.ink`.
-- One look for all three of today (dark glass, casino blue, ship wood). Places, order and keys of the buttons stay.
-- Dark brown on parchment for reading. Rarity, health, stamina and warnings keep their colours.
+- (N) **Night** (from pictures Nick sent 2026-12-30: `nick-ref2-*.png` in the project's mockups; replaces the sticker menus and the crimson blades HUD). Near black, flat panels with one thin pale line, four small white squares around what is chosen, a big pale brush-written word for the screen you are on (Damion), headings in Righteous, text in Poppins, white key caps. Rarity colours the cards. Original art only: nothing from the pictures' game.
+- (N) Inventory and Equipment: cards on the left (equipped on top), the thing itself big in the middle with its story in brush letters, its numbers as lines on the right, the worn one beside it. Inventory, Equipment, Map and Journal are one book: Tab (View) turns the page.
+- (N) Game screen: a little grey map upper left, the quest under it, life lower left, weapon card, quick item and moves lower right.
+- (N) The look lives in `ui.css`. The screens that draw themselves (ship windows, dock, decorating, casino, Haki tree, shops) keep their own layout in the same style: thin pale frames, plain white pictures on the big buttons, a white main button; the ship's boards are drawn in `ship-ui.js`, the buttons are overridden in `ui.css`.
+- (N) Shipyard bench and shops (pictures from Nick, 2026-12-30): the list on the left (parts of the ship, or cards of what is on the counter), the ship or the thing big in the middle with a few words under it, its numbers and the button on the right, key caps bottom right.
+- (N) Map: the place as it looks, close on you, with zoom (wheel, Q / E, LB / RB, + and −) and dragging. What matters has a round mark with a little drawing of what it is (`map-ui.js`), the same drawings in the list beside it. Hidden treasure is not marked.
+- (N) Text always fits: it wraps instead of being cut with dots, and no menu scrolls sideways. A colour of the game written on a menu goes through `ITEMS.ink`, which lightens dark ones.
+- (N) Items in menus and on the weapon card may be smooth pictures (Nick 2026-12-29): `art/items/<id>.png`, added with `node tools/item_pictures.js <folder>`. The world and the hand keep the pixel icons.
+- Places, order and keys of the buttons stay. Green still means go, gold still means are you sure; rarity, health, stamina and warnings keep their colours. Things of the world drawn on paper (the wanted poster) stay paper.
 - Icons have a dark edge, the same light and pixel size as the world.
 
 ## Speed

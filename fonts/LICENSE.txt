@@ -1,4 +1,7 @@
 Jersey 15: Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+Poppins: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+Righteous: Copyright 2011 Brian J. Bonislawsky (Astigmatic), with Reserved Font Name Righteous
+Damion: Copyright 2011 Vernon Adams (https://github.com/googlefonts/DamionFont)
 Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

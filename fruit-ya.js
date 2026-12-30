@@ -86,7 +86,7 @@
   const SNARES = [];
   // the arrow has arrived: it stays on them and winds round
   function wind(A, e, W) {
-    const strong = !e.def.weak, K = strong ? SNARE.strong : SNARE.weak, q = { p: A.p, e, mv: A.mv, ghost: A.ghost, T: A.T.slice(), a: A.a, hold: K.hold, at: K.at, n: 0, t: 0, t0: performance.now() };
+    const strong = !!e.def && !e.def.weak, K = strong ? SNARE.strong : SNARE.weak, q = { p: A.p, e, mv: A.mv, ghost: A.ghost, T: A.T.slice(), a: A.a, hold: K.hold, at: K.at, n: 0, t: 0, t0: performance.now() };
     SNARES.push(q);
     if (A.ghost || A.p.state === 'dead') return;
     W.damage(e, { ...A.mv, atk: A.mv.atk * SNARE.first, knock: 0, ya: 'wind' }, A.a); W.freeze(.08); W.shake(4); W.noise(.3, .14, 2600); W.tone(200, .25, 'triangle', .1, -90);
@@ -525,7 +525,7 @@
   K.add({
     id: 'ya',
     fruit: {
-      name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control',
+      name: 'Ya Ya no Mi', type: 'Paramecia', rarity: 'epic', special: 1.1, color: '#eef0f6', dark: '#5d668a', role: 'Arrows and control',
       moves: [K.move('Snare Shaft', 'A paper arrow leaves the ground at your feet, winds round the enemy it reaches, holds them and squeezes three times.', 'yaz', 210, [.3, .2, .35], 22, 60, 7, { parts: 'yasnare', short: 'Snare', icon: 'ya_snare', knock: 0, radius: 0 }),
         K.move('Turnabout', 'A giant paper arrow swings round in front of you and drives forward, shoving everyone back. What strikes at you from the front while it stands is turned away.', 'yax', 180, [.35, .5, .35], 30, 90, 12, { parts: 'yaturn', short: 'Turn', icon: 'ya_turn', knock: 220, radius: 0 }),
         K.move('Thousand Fletchings', 'Paper arrows climb from your feet into the sky. Marks show where they will come down: a rain of them, then one great arrow in the middle.', 'yac', 440, [.65, .4, .6], 45, 150, 22, { parts: 'yarain', short: 'Rain', icon: 'ya_rain', knock: 0, radius: 0 })],

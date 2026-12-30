@@ -300,7 +300,7 @@
       f.appendChild(row('Equipment', esc(startingItems().slice(0, 4).join(', ') + (startingItems().length > 4 ? '…' : ''))));
       f.appendChild(row('Starting gift', esc(byId(CC.GIFTS, S.gift).name)));
       f.appendChild(row('Devil Fruit', 'None yet', 'na'));
-      f.appendChild(row('Haki', A.wil >= 15 ? 'Observation · Armament' : A.wil >= 12 ? 'Observation' : 'Not awakened', 'na'));
+      f.appendChild(row('Haki', 'Learned by levelling', 'na'));
       if (budget() - spent() > 0) f.appendChild(el('div', 'note', `<span style="color:var(--bad)">You still have ${budget() - spent()} attribute point(s) to spend.</span> You can begin anyway.`));
       const b = opt('begin', 'Begin your journey', { cls: 'btn gold bigbegin', onPick: beginAsk, info: { kind: 'Finalize', title: 'Begin your journey', body: '<p>Locks in your pirate and sets sail. You can\'t change these choices afterwards.</p>' } });
       b.style.justifyContent = 'center'; f.appendChild(b);

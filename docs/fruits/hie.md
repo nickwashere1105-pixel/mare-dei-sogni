@@ -16,3 +16,18 @@
 
 **Freezing:** visible steps (frost, ice climbing, solid, cracking), never a sudden blue enemy. A freeze is a `hold`.
 **Old version** (`a976371`): use it only for ideas.
+
+## Awakening (Ice mastery 4: hold the form key)
+
+20 s awake, then 60 s of rest. Z X C change while awake (`fruit-hie.js`, `awake: [beak, capsule, world]`); normal Ice Age and the rest stay as they were.
+
+- Z, Ice Block: Pheasant Beak: a great hawk of ice flies through everyone ahead and bursts.
+- X, Ice Time Capsule: seals those it reaches in one crystal, then bursts.
+- C, Frozen World (750, 60 s wait, so once per awakening): the sea and land freeze, an island-sized ice mountain bursts up and shatters. On Dawn Island it reaches the whole island and the view draws back (zoom hook, up to 2.5). Elsewhere it reaches 430 px and the view stays normal.
+
+Tests: `node tools/test_hie_awake.js` and `... online`.
+
+### Frozen World: the name on screen
+As the mountain erupts, アイスワールド (Ice World) slams on letter by letter in the style of a Pokémon Mega card, with rays, speed lines, frost lightning, ice shards, rings and snow, and breaks apart at the shatter. The pirate who cast it and pirates within 1000 px see it. The lettering is `fx/ice-world.png` (7 cells of 132x150 game pixels), drawn from Noto Sans JP Black (SIL Open Font Licence). There is no voice line (Nick asked for it to be removed).
+
+The mountain itself is one glacier (the design Nick picked, "Real glacier"): `fx/glacier.png`, painted by `tools/make_glacier.py` and cut into nine upright pieces (`GLACIER` in `fruit-hie.js`) that rise from the ground, hide behind pirates and break apart at the shatter.

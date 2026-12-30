@@ -97,6 +97,7 @@
     tidecaller: sword('#b8e0d0', '#549a86', '#8a2424', '#f0d0a8', '#a8b0b8', '#9a2a26', { wave: '#ffffff' }),
     wado: sword('#ffffff', '#bcc8d4', '#f0f0ec', '#b8bcc4', '#e8c040', '#f6f6f2'),
     kitetsu: sword('#e8e2ee', '#9a86a8', '#8a1626', '#f0c8b8', '#c89c40', '#a8182c', { wave: '#ffffff' }),
+    shigure: sword('#f0f6ff', '#a8b8cc', '#2a3a5a', '#8ea0c0', '#d4a838', '#7a1f2a'),
     shusui: sword('#4a4258', '#1c1822', '#24666c', '#0f2c30', '#d8a838', '#1a161e', { edge: '#c06a9a', band: '#a02a3a', thick: 1 }),
     kikoku: sword('#e8eef4', '#9aa6b8', '#241420', '#e8e4d8', '#f4f0e8', '#1a1418', { len: 22, cross: '#f4f0e8', tassel: '#d0342c', long: 1 }),
     soulsolid: sword('#eefcf8', '#9ac8c0', '#4a2a1a', '#6a4028', '#4a2a1a', '#5a3620', { len: 16, long: 1 }),
@@ -108,21 +109,58 @@
     habakiri: sword('#eadcff', '#a084d4', '#f4e8fa', '#9a62c8', '#d892e0', '#d8b4ec', { band: '#9a62c8', len: 16 }),
     hassaikai: { art: 'great', end: 'kanabo', carry: 'back', len: 24, wide: 5, blade: '#423a52', hi: '#5c5474', lo: '#282234', stud: '#c4c0d8', guard: '#b08a3a', hilt: '#5a2a26', wrap: '#2a1418' },
     takeru: { art: 'great', end: 'kanabo', carry: 'back', len: 25, wide: 5, blade: '#3c5062', hi: '#5a7488', lo: '#24303e', stud: '#e4f2f4', guard: '#c04858', hilt: '#e8e0d8', wrap: '#a83848' },
+    dosunhammer: { art: 'great', end: 'maul', carry: 'back', len: 22, wide: 5, blade: '#3e4048', hi: '#aeb2bc', shine: '#666a74', lo: '#282a31', guard: '#30333f', hilt: '#7c4c2a', wrap: '#9c6a3e', lo2: '#4a2c16' },
     ragnir: { art: 'great', end: 'hammer', carry: 'back', len: 22, wide: 5, blade: '#8a8d93', hi: '#b7bac0', lo: '#5c5f66', hilt: '#7a4a28', wrap: '#5a3218', lo2: '#4a2a14', guard: '#8a8d93' },
     enma: sword('#9a78dc', '#3e2a78', '#1c1426', '#8a56c8', '#e8c86a', '#46296e', { edge: '#ecd8ff', band: '#c080ff' }),
     cutlass: { art: 'cutlass', carry: 'hip', len: 12, bend: .35, blade: '#b0a294', spine: '#8a7a6a', spots: '#8a4a2a', guard: '#a07c30', hilt: '#6a3a1e', saya: '#5a3a22' },
     officercutlass: { art: 'cutlass', carry: 'hip', len: 13, bend: .35, blade: '#e6ecf4', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#24365a', saya: '#1f2c48', band: '#f0c850' },
     crescentsabre: { art: 'cutlass', carry: 'hip', len: 13, bend: 1.05, belly: 1, blade: '#fbeebc', spine: '#c09c50', guard: '#dfe6f4', hilt: '#2a2a62', saya: '#2a2a62', band: '#fbeebc' },
+    durandal: { art: 'cutlass', carry: 'hip', len: 15, bend: .2, blade: '#f4f8ff', spine: '#93a2b8', guard: '#f0c850', basket: 1, hilt: '#7a1f4a', saya: '#e8e0cc', band: '#f0c850' },
+    napoleon: { art: 'cutlass', carry: 'hip', len: 19, bend: .55, belly: 1, blade: '#eef3fb', spine: '#93a2b8', guard: '#1c1a26', hilt: '#6a1a2a', saya: '#1c1a26', band: '#f0c850', bicorne: '#f0c850' },
     gabanaxes: { art: 'axes', carry: 'belt', len: 15, blade: '#aab6c8', spine: '#5e6a82', edge: '#f4f8ff', hilt: '#4a2c14', wrap: '#9a6a34', guard: '#d8a838' },
     shikiswords: { art: 'daggers', carry: 'hip', len: 17, long: 1, bend: .3, blade: '#dfe8f8', spine: '#6a7692', edge: '#ffffff', wrap: '#c8a048', hilt: '#5a1420', guard: '#f0c040', saya: '#8a1a24' },
+    vistaswords: { art: 'daggers', carry: 'hip', len: 18, long: 1, bend: .15, blade: '#e8eef8', spine: '#7a86a0', edge: '#ffffff', wrap: '#d8d0c0', hilt: '#2a2430', guard: '#d8a838', saya: '#2a3a2a' },
+    punishers: { art: 'daggers', carry: 'hip', len: 12, sickle: 1, bend: 1.6, blade: '#cfd8e8', spine: '#6a7692', edge: '#f4f8ff', hilt: '#2a3048', guard: '#8a94a8', saya: '#2a3048' },
     daggers: { art: 'daggers', carry: 'hip', len: 7, bend: 0, blade: '#d8dee8', spine: '#98a0ae', hilt: '#5a3820', saya: '#5a3820' },
     fangs: { art: 'daggers', carry: 'hip', len: 8, bend: 0, blade: '#f6faff', spine: '#7f8ea8', hilt: '#1c1c26', guard: '#b4bcca', saya: '#1c1c26' },
     twinterns: { art: 'daggers', carry: 'hip', len: 9, bend: 1.1, blade: '#eafcff', spine: '#62b8cc', hilt: '#f6f0e0', guard: '#62b8cc', saya: '#c8e8ee' },
+    pretzel: { art: 'great', carry: 'back', len: 30, wide: 4, biscuit: 1, blade: '#d8dce8', hi: '#ffffff', spine: '#8a90a8', guard: '#e8b45a', crust: '#a86a28', hilt: '#5a1e2a', wrap: '#8a3040', end: 'point' },
+    kingsword: { art: 'katana', carry: 'hip', len: 22, comb: 1, blade: '#e4e8f4', edge: '#ffffff', hilt: '#b84a14', wrap: '#ffa040', guard: '#f0c040', saya: '#e8741c', band: '#c02020' },
+    smoothiesword: { art: 'great', carry: 'back', len: 28, wide: 3, claymore: 1, blade: '#dce4f0', hi: '#ffffff', spine: '#8a96b0', guard: '#e8b840', hilt: '#3a1430', wrap: '#9a2a60', end: 'point' },
+    bamboo: { art: 'great', carry: 'back', len: 28, wide: 2, bastard: 1, blade: '#d4dce8', hi: '#ffffff', spine: '#8a96a8', guard: '#c8ccd8', hilt: '#5a8a3a', wrap: '#2a4a1c', end: 'point' },
+    haraldsword: { art: 'great', carry: 'back', len: 30, wide: 4, viking: 1, blade: '#c6ced8', hi: '#ffffff', spine: '#5a6478', guard: '#b08a3a', hilt: '#4a2a1a', wrap: '#8a5a30', end: 'point' },
+    sotomuso: { art: 'katana', carry: 'hip', len: 20, blade: '#dfe8ee', edge: '#ffffff', hilt: '#1a5a4a', wrap: '#e8e0c8', guard: '#c8a040', saya: '#14483c', band: '#e8e0c8' },
+    shirauo: { art: 'katana', carry: 'hip', len: 28, long: true, grip: 5, fish: true, fin: '#6a9ad0', blade: '#e4edf4', edge: '#ffffff', hilt: '#5a3a7a', wrap: '#b8c8e0', guard: '#ffffff', saya: '#d8d4e4', band: '#5a3a7a' },
+    funkfreed: { art: 'cutlass', carry: 'hip', len: 22, long: true, bend: .7, tusks: true, blade: '#d4dae2', spine: '#8c96a2', hilt: '#8f959e', guard: '#a8aeb6', saya: '#7c828c', band: '#f4ecd0' },
+    tsujishibai: { art: 'katana', carry: 'hip', len: 24, long: true, brush: true, blade: '#b8823a', edge: '#e8c070', hilt: '#7a1c22', wrap: '#e8e0c8', guard: '#d8ac3c', ink: '#14141c', sheen: '#4a4a6a', tassel: '#d8303a', saya: '#14141c', band: '#d8ac3c' },
+    kogatana: { art: 'cutlass', carry: 'hip', len: 7, bend: 0, pendant: true, blade: '#eef3f8', spine: '#9aa8bc', hilt: '#d8ac3c', guard: '#ffd76a', gem: '#2ab070', saya: '#8a6a24', band: '#2ab070' },
+    eclipse: { art: 'cutlass', carry: 'hip', len: 24, long: true, bend: .5, bow: true, blade: '#cfd4de', spine: '#3a3446', hilt: '#3a1a22', guard: '#d8ac3c', saya: '#e8e0cc', band: '#d8ac3c' },
+    cerberus: { art: 'cutlass', carry: 'hip', len: 21, long: true, bend: .25, bow: true, blade: '#6a6488', spine: '#1c1830', hilt: '#3a1c1c', guard: '#a85a44', saya: '#e0d8d0', band: '#a85a44', ribbon: '#b4202e' },
+    garlingsword: { art: 'cutlass', carry: 'hip', len: 23, long: true, bend: .45, bow: true, blade: '#e6ecf6', spine: '#9aa4bc', hilt: '#eeeae0', wrap: '#cfc8b8', guard: '#fdfaf0', saya: '#f2efe6', band: '#c8ccd8' },
     greatsword: { art: 'great', carry: 'back', len: 16, wide: 3, blade: '#7e828c', hi: '#acb0ba', notch: 1, guard: '#8a6a32', hilt: '#4a2e1a', end: 'flat' },
     saber: { art: 'great', carry: 'back', len: 19, wide: 4, blade: '#8f99a8', hi: '#e4eaf2', cutting: 1, guard: '#33333d', hilt: '#8a2a24', end: 'slant' },
     temperedgreat: { art: 'great', carry: 'back', len: 18, wide: 3, blade: '#b4c0d0', hi: '#f6fbff', guard: '#e0b84c', hilt: '#23304e', end: 'point' },
     yoru: { art: 'great', carry: 'back', len: 20, wide: 3, blade: '#26242f', hi: '#5e5a78', guard: '#e4b848', guardW: 9, hilt: '#3a1e2a', end: 'point', mark: '#9a1c30' },
     bellbreaker: { art: 'great', carry: 'back', len: 15, wide: 3, blade: '#c89c48', hi: '#fff0b4', guard: '#7a5420', hilt: '#5a3420', end: 'bulb' },
+    mogura: { art: 'spear', big: 1, carry: 'back', len: 16, tail: 11, wood: '#5a3050', lo: '#402038', head: 11, blade: '#eef2f8', spine: '#9aa4b8', tip: 'fork', collar: '#f0c850' },
+    jitte: { art: 'staff', jitte: 1, carry: 'back', len: 26, tail: 12, wood: '#6c7282', hi: '#c2c8d6', lo: '#444a58', wrap: '#7a3428', stone: '#2f8a86', glint: '#8ae0d4' },
+    alvidamace: { art: 'great', end: 'mace', carry: 'back', len: 17, wide: 4, blade: '#6e7482', hi: '#c6ccd8', lo: '#42464f', stud: '#e8ecf4', guard: '#b08a3a', hilt: '#a83c62', wrap: '#6e2440' },
+    mr4bat: { art: 'great', end: 'bat', carry: 'back', len: 18, wide: 4, blade: '#77808f', hi: '#d0d8e6', lo: '#454b58', paint: '#c8342c', hilt: '#3a2a24', wrap: '#6e5040', guard: '#454b58' },
+    kalifawhip: { art: 'whip', carry: 'hip', len: 16, cord: '#1a1620', hi2: '#2e2838', lo: '#050408', hi: '#6a6278', thorn: '#d8d4e4', hilt: '#1c1a24', wrap: '#4a4460', cap: '#d0a840' },
+    sadiwhip: { art: 'whip', carry: 'hip', len: 18, cord: '#b81c24', hi2: '#e0383c', lo: '#58080e', hi: '#ff8a78', thorn: '#e0383c', hilt: '#2a2a34', wrap: '#686878', cap: '#d8dce4' },
+    ironfist: { art: 'fist', carry: 'hip', style: 'iron', c: '#aab4c8', lo: '#505868', hi: '#ffffff', arm: 3 },
+    ganfalllance: { art: 'spear', joust: 1, carry: 'back', len: 20, tail: 8, head: 12, wood: '#6a3a22', hi: '#e8404c', lo: '#3a1c0c', collar: '#f0c850', spine: '#98a2b8', blade: '#eef2fa' },
+    gintonfa: { art: 'daggers', tonfa: 1, carry: 'hip', len: 13, bend: 0, blade: '#8a909e', hi: '#e4e8f2', lo: '#3c404c', spine: '#565c6c', wrap: '#7a3c2c', hilt: '#565c6c', guard: '#3c404c' },
+    nonosama: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#e0a81e', hi: '#ffe680', lo: '#96680c', rings: ['#fff0a0', '#b8860b'] },
+    sabopipe: { art: 'staff', carry: 'back', len: 22, tail: 13, wood: '#7c879c', hi: '#d4dce8', lo: '#454d60', rings: ['#aab4c6', '#3a4254'] },
+    kumadoristaff: { art: 'staff', khakkhara: 1, carry: 'back', len: 22, tail: 13, wood: '#7a4c2c', hi: '#b07c48', lo: '#4a2a14', gold: '#f0c038', ring: '#ffe890' },
+    onitake: { art: 'staff', carry: 'back', len: 23, tail: 14, wood: '#2c2634', hi: '#6e5c86', lo: '#16121c', nodes: '#8c8a4c' },
+    daisenso: { art: 'spear', war: 1, carry: 'back', len: 20, tail: 11, head: 12, wood: '#5a3a28', hi: '#8a6444', lo: '#341f14', collar: '#d8a838', spine: '#6a7080', blade: '#c4ccd8' },
+    fukaboshi: { art: 'spear', big: 1, tip: 'fork', carry: 'back', len: 20, tail: 11, head: 11, wood: '#e0a81e', hi: '#ffe680', lo: '#a87410', collar: '#fff0a0', spine: '#c8900f', blade: '#ffd84a' },
+    beckman: { art: 'rifle', carry: 'back', len: 17, wood: '#5a3018', lo: '#3a1c0c', barrel: '#8a94a8', brass: '#e8c050' },
+    burnbazooka: { art: 'rifle', bazooka: 1, carry: 'back', len: 11, wood: '#5a3018', lo: '#33363f', barrel: '#636975', hi: '#a9afbd', brass: '#c9a24c' },
+    senriku: { art: 'rifle', flare: 1, carry: 'back', len: 19, wood: '#4a2c1c', lo: '#2a170c', barrel: '#4c515e', brass: '#b89448' },
+    izopistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a1c2c', barrel: '#8a94a8', hi: '#d8e0ee', brass: '#f0c850', ring: 1 },
     climatact: { art: 'staff', carry: 'back', len: 17, tail: 11, wood: '#3f9fd6', hi: '#a8e2f8', lo: '#2a6f9a', rings: ['#ffd24a', '#a8781e'] },
     staff: { art: 'staff', carry: 'back', len: 15, tail: 9, wood: '#8e5a2a', hi: '#b07a44', lo: '#7a4a22' },
     ironstaff: { art: 'staff', carry: 'back', len: 16, tail: 10, wood: '#6a4020', hi: '#8e5e34', lo: '#52301a', rings: ['#c8ccd4', '#6a6e78'] },
@@ -130,12 +168,18 @@
     spear: { art: 'spear', carry: 'back', len: 13, tail: 8, wood: '#8e5a2a', lo: '#7a4a22', head: 6, blade: '#e8ecf2', spine: '#a8aeb8', tip: 'leaf' },
     steelspear: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#40323a', lo: '#2c2028', head: 8, blade: '#ffffff', spine: '#8d9ab0', tip: 'leaf', wide: 1, tassel: '#d0342c' },
     murakumogiri: { art: 'spear', carry: 'back', len: 18, tail: 14, wood: '#c0392f', lo: '#8e2620', stripe: '#f0c040', stripeLo: '#b8862a', head: 17, blade: '#eef3fb', spine: '#8494ba', tip: 'bisento', collar: '#d99a34', hi: '#ffe08a' },
+    kessui: { art: 'spear', carry: 'back', len: 9, tail: 9, twin: 1, wood: '#5a2a3a', lo: '#3a1824', head: 12, blade: '#eef4ff', spine: '#7a88a8', tip: 'glaive', collar: '#e8c048' },
+    neptunetrident: { art: 'spear', big: 1, royal: 1, tip: 'fork', carry: 'back', len: 18, tail: 12, head: 11, wood: '#d89a18', hi: '#ffe680', lo: '#9a6a0c', collar: '#fff0a0', spine: '#c8880c', blade: '#ffd040' },
+    heatjavelin: { art: 'spear', joust: 1, carry: 'back', len: 18, tail: 9, head: 13, wood: '#7a3a1c', hi: '#ff9a30', lo: '#3a1c0c', collar: '#c0341c', spine: '#d8461c', blade: '#ffd090' },
+    kalgaraspear: { art: 'spear', tribal: 1, carry: 'back', len: 17, tail: 10, head: 11, wood: '#7a4c26', hi: '#f4f0e4', lo: '#4a2c14', collar: '#d8c090', spine: '#8a8e98', blade: '#dce0ea', tassel: '#c8342c' },
+    burnblade: { art: 'spear', dial: 1, carry: 'back', len: 14, tail: 9, head: 12, wood: '#8a5a2e', hi: '#fff0c8', lo: '#4e3018', collar: '#c8a46c', spine: '#e8601c', blade: '#ffb030' },
     tidefork: { art: 'spear', carry: 'back', len: 13, tail: 9, wood: '#2f6f7c', lo: '#1f4e5a', head: 7, blade: '#8ff0f4', spine: '#34a4b4', tip: 'fork', collar: '#eafcff' },
     pistol: { art: 'pistol', carry: 'hip', len: 6, wood: '#6a3a1e', barrel: '#4a4a54', hi: '#6e6e7c', brass: '#c8a030' },
     finepistol: { art: 'pistol', carry: 'hip', len: 8, wood: '#8a3020', barrel: '#7f8a9c', hi: '#c4d0e0', brass: '#f0c850', ring: 1 },
     lastword: { art: 'pistol', carry: 'hip', len: 8, wood: '#f4f0e4', barrel: '#dfe8f2', hi: '#ffffff', brass: '#6478a8', ring: 1, word: '#7486b0' },
     rifle: { art: 'rifle', carry: 'back', len: 13, wood: '#7a4422', lo: '#5a2f16', barrel: '#3e3e48' },
     longrifle: { art: 'rifle', carry: 'back', len: 17, wood: '#4e2218', lo: '#33140e', barrel: '#66707e', brass: '#e8c050', scope: 1 },
+    kurokabuto: { art: 'sling', big: 1, carry: 'back', len: 9, tail: 10, wood: '#2c2c36', hi: '#55556a', lo: '#17171e', band: '#d8c098', gem: '#6fd04a' },
     slingshot: { art: 'sling', carry: 'hip', len: 3, wood: '#7a4a22', hi: '#a06a38', band: '#e0d0b0' },
     starling: { art: 'sling', carry: 'hip', len: 4, wood: '#eee6d4', hi: '#ffffff', band: '#3fc4dc', gem: '#ffd84a' },
     knuckles: { art: 'fist', carry: 'hip', style: 'wraps', c: '#efe4cc', lo: '#b8a88a', arm: 4 },
@@ -155,6 +199,7 @@
   function dress(look, wear, DB) {
     const o = born(look), w = row(wear), get = (i) => (w[i] && DB && DB[w[i]]) || null, body = get(4), legs = get(5), head = get(3); o.wear = w; o.clothes = 'vest'; o.hat = null;
     const B = LOOKS[w[4]], G = LOOKS[w[5]] || LINEN; if (body && body.sprite) { Object.assign(o, body.sprite); if (B && B.c) o.clothHex = B.c; if (B && B.trim) o.trimHex = B.trim; } else { o.clothes = 'wrap'; o.clothHex = '#3a2a1a'; }
+    const coat = [w[6], w[7]].find((id) => id && LOOKS[id] && LOOKS[id].coat), C = coat && DB && DB[coat]; if (C && C.sprite) { const q = LOOKS[coat]; Object.assign(o, C.sprite); if (q.c) o.clothHex = q.c; if (q.trim) o.trimHex = q.trim; }
     if (legs && legs.sprite) Object.assign(o, legs.sprite); o.pantsHex = G.pants; o.bootsHex = G.boot && G.top < .9 ? G.boot : undefined;
     if (head && head.sprite) { const { acc, ...more } = head.sprite; Object.assign(o, more); o.hat = acc || null; } else if (!LOOKS[w[3]]) o.hat = o.mine; return o; }
 
@@ -169,12 +214,14 @@
   // everything an outfit is made of, with its colours ready and every accessory in its place. Made once for every outfit and kept
   function of(look) {
     if (!look || !look.wear) return null; let O = BY.get(look); if (O) return O; const w = row(look.wear), own = OWNC[look.clothColor] || OWNC[0], mine = OWNHAT[look.mine] || null, key = w.join() + '/' + (look.clothColor | 0) + (mine ? '/' + look.mine : ''); O = FITS.get(key); if (O) { BY.set(look, O); return O; }
-    const see = (i) => { const q = LOOKS[w[i]]; return q && q.slot === slotKind(i) ? q : null; }, body = tones(see(4) || BARE, own), hat = see(3) || mine, head = hat && tones(hat, own);
-    const top = see(4), second = top && (top.trim || top.lace || top.button || top.rope || top.stud || top.pad || top.hi) || null; // second = the other colour of what is on the chest: the edge that still tells one coat from another when a body has torn it or bleached it
-    O = { key, wear: w, own, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
+    const see = (i) => { const q = LOOKS[w[i]]; return q && q.slot === slotKind(i) ? q : null; }, coat = [see(6), see(7)].find((q) => q && q.coat) || null, under = coat && see(4) ? tones(see(4), own) : null, body = tones(coat || see(4) || BARE, own), hat = see(3) || mine, head = hat && tones(hat, own);
+    const top = coat || see(4), second = top && (top.trim || top.lace || top.button || top.rope || top.stud || top.pad || top.hi) || null; // second = the other colour of what is on the chest: the edge that still tells one coat from another when a body has torn it or bleached it
+    O = { key, wear: w, own, under, second, bare: !top, band: top && top.cut === 'wrap' ? top.base : null, body, legs: legOf(see(5) || LINEN), head, arms: [see(0), see(1), see(2)], extra: [], neck: [], chest: [], shoulder: [], ear: [], hip: [], hand: {}, eyes: [], mouth: [], gloves: [] };
     const other = { o: 'w', w: 'o' }, swords = O.arms.some((q) => q && q.carry === 'hip' && q.saya), hips = swords ? ['w', 'o'] : ['o', 'w'];
-    for (const i of [6, 7]) { const q = see(i); if (!q) continue; const L = O[q.at];
-      if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
+    for (const i of [6, 7]) { const q = see(i); if (!q || q.coat) continue; const L = O[q.at];
+      if (!L) { const first = q.side || 'o'; O.extra.push({ q, side: O.extra.some((e) => e.q.at === q.at && e.side === first) ? (first === 'o' ? 'w' : 'o') : first, k: q.at === 'waist' ? .3 : .8 }); } // wear-acc.js
+      else if (q.at === 'hand') { const h = O.hand.L ? 'R' : 'L'; O.hand[h] = q; } else if (q.at === 'hip') L.push({ q, side: hips[L.length] }); else if (q.side) L.push({ q, side: L.some((e) => e.side === q.side) ? other[q.side] : q.side }); else L.push(q); }
+    for (const q of [see(4), coat, see(5)]) if (q && q.with) O.extra.push({ q: LOOKS[q.with], side: 'o', k: .5 }); // what comes sewn to a piece: a belt with its trousers, wristbands with their cape
     if (FITS.size > 200) FITS.clear(); FITS.set(key, O); BY.set(look, O); return O; }
 
   // ================= who may wear what =================
@@ -188,5 +235,7 @@
   const same = (a, b) => row(a).every((v, i) => v === row(b)[i]);
   // which of the three swords are in the hands, from the way of fighting: katana3 = all of them, katana2 = the first two
   const held = (kind) => (kind === 'katana3' ? 3 : kind === 'katana2' ? 2 : 1);
-  return { SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
+  // drawings that a look adds on top of its cut (look.deco): filled by wear-outfits.js, called by chunk.js
+  const DECO = Object.create(null);
+  return { DECO, SLOTS, NONE, LAYERS, LOOKS, BARE, LINEN, OWNHAT, START, first, row, born, dress, of, allow, aura, iconInk, same, held, slotKind, shade, mix };
 })();
