@@ -185,7 +185,8 @@
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, W2, H2, sx * 2, sy * 2, W2 * 2, H2 * 2); g.restore();
   }
   // its drawings are painted ahead of time (tools/make_well.py): 6 opening, 12 turning, 8 of the slam, 6 closing; row 0 under the bodies, row 1 over them
-  const SHEET = new Image(); SHEET.src = 'fx/zushi-well.png';
+  const pic = () => (typeof Image === 'function' ? new Image() : {}); // the check_*.js tools load this file without a browser
+  const SHEET = pic(); SHEET.src = 'fx/zushi-well.png';
   const FW = 232, FH = 180, FX0 = 116, FY0 = 104;
   const frameOf = (t) => (t < .36 ? Math.floor(t / .06) : t < N.slam ? 6 + Math.floor((t - .36) * 18) % 12 : t < N.slam + .56 ? 18 + Math.floor((t - N.slam) / .07) : 26 + min(5, Math.floor((t - N.slam - .56) / .09)));
   function pitDraw(g, f, row) {
@@ -235,8 +236,8 @@
     return e.def.weak && h > .55 ? { lift: lift + 4, rot: e.id % 2 ? PI / 2 : -PI / 2 } : { lift }; // near the top they have no up or down left: they float on their backs
   }
   // the pictures (tools/make_well.py): five blocks of island (hole, root, shape of the top, lip), then the air round them
-  const ISLE = new Image(); ISLE.src = 'fx/zushi-sky.png';
-  const AIR = new Image(); AIR.src = 'fx/zushi-sky-air.png';
+  const ISLE = pic(); ISLE.src = 'fx/zushi-sky.png';
+  const AIR = pic(); AIR.src = 'fx/zushi-sky-air.png';
   const BW = 112, BH = 104, BX0 = 56, BY0 = 40;
   // where each block is, from the middle · its drawing · how much higher or lower it floats · when it breaks loose
   const LAYOUT = [[62, -46, 2, 1.1, .03], [-78, -40, 1, .86, .06], [-6, 6, 0, 1, 0], [82, 36, 4, .92, .08], [-70, 46, 3, 1.18, .1]]; // from the farthest to the nearest, so that each covers the one behind
@@ -317,10 +318,10 @@
     const u = clamp(1 - mark.t / (H.hit - H.grab), 0, 1), k = e.def.weak ? 1 : .4;
     return { sx: 1 + .24 * u * k, sy: 1 - .24 * u * k, lift: u > .5 && Math.floor(now / 50) & 1 ? -2 : 0 };
   }
-  const STAR = new Image(); STAR.src = 'fx/zushi-star.png';
-  const HITS = new Image(); HITS.src = 'fx/zushi-impact.png';
-  const PEBBLE = new Image(); PEBBLE.src = 'fx/zushi-rocks.png';
-  const NAME = new Image(); NAME.src = 'fx/zushi-name.png';
+  const STAR = pic(); STAR.src = 'fx/zushi-star.png';
+  const HITS = pic(); HITS.src = 'fx/zushi-impact.png';
+  const PEBBLE = pic(); PEBBLE.src = 'fx/zushi-rocks.png';
+  const NAME = pic(); NAME.src = 'fx/zushi-name.png';
   const hsize = (f, v) => round(v * f.size / 2) * 2;
   function sheet(g, img, n, cols, w, h, ax, ay, x, y, k) { // a frame of a sheet of big pixels, its anchor at x, y
     const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(img, (n % cols) * w, Math.floor(n / cols) * h, w, h, round((x - ax * 2 * k) / 2) * 2, round((y - ay * 2 * k) / 2) * 2, round(w * k) * 2, round(h * k) * 2); g.imageSmoothingEnabled = sm;
