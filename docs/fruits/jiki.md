@@ -15,3 +15,8 @@
 - C Damned Punk: a blaster clamped on the arm, one straight ray that bites six times (460 in all, 22 s).
 - Passive, scrap armour: up to 5 pieces, hovering in a ring behind the pirate, from crates, barrels, stacks and armed enemies. Each takes 3% off a hit and adds 2% to Z, X and C. A hit that is not parried or blocked knocks one off; unused plates drop after 25 s.
 - Not yet tested: the friend's view online.
+
+## Awakening (Magnet mastery max: the form key)
+20 s awake, then 60 s of rest, as the Ice. Built one move at a time. Test: `node tools/test_jiki_awake.js` and `... online`.
+- Z, Assign (Nick's pick "Scrap ball"): the enemy turns magnetic, scrap flies in, shuts into one ball round them (and anyone within 44), draws in and bursts. 440 damage, 40 stamina, 12 s. A boss is never held. Film shown, waiting.
+- X, C: still the ordinary ones while awake. **Not finished: do not publish yet.**

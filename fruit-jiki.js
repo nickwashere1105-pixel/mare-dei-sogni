@@ -48,8 +48,9 @@
     if (!((p.parryT > 0 || p.blocking) && Math.abs(a) < 1.2)) { p.jikiN = n - 1; p.jikiWait = ARMOUR.every * 2; } // and it is a moment before another comes
     return { dmg: dmg * (1 - ARMOUR.cut * n), poise };
   }
-  const pack = (p) => [p.jikiN | 0];
+  const pack = (p) => [p.jikiN | 0, p.awake > 0 ? 1 : 0];
   function hit(t, mv, ang, dmg, W) {
+    if (mv.ball) return t.def && t.def.boss ? undefined : { k: 'jikiball', time: mv.ball };
     const look = t.def && t.def.sprite; if (look && METAL.test(look.weapon || '')) gain(W.player, [t.x, t.y - 16], W);
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0) return;
     const big = mv.jk4 || mv.fx === 'smash';
@@ -74,6 +75,7 @@
   const GIB = { reach: 128, half: 22, span: 1.75, back: .25, over: .2, swing: .26, fling: 700 };
   // from the top down, whichever side the pirate looks to
   const side = (face) => (cos(face) >= -.01 ? 1 : -1);
+  const smooth = (v) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
   // where the arm points, t seconds after the wind-up ends, counted from straight ahead along the swipe: [t, angle].
   // Hauled back slowly, held a breath, whipped across in a fifth of a second, past the end, and settling back
   const KEYS = [[-.5, -1.45], [-.3, -1.6], [-.08, -2.15], [0, -2.2], [.06, -1.55], [.12, .15], [.18, 1.55], [.25, 2.15], [.36, 1.68], [.48, 1.82]];
@@ -136,6 +138,7 @@
     }
   }
   function cast(F, mv, c, mine, W) {
+    if (mv.parts === 'jikiassign') { bind(c, mv, mine, W); return true; }
     if (mv.parts === 'jikidamned') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 500) { W.noise(.9, .3, 260); W.noise(.3, .2, 3400); W.tone(55, .9, 'sawtooth', .14, -10); W.tone(900, .7, 'square', .07, -600); W.shake(12); } return true; }
     if (mv.parts === 'jikigibson') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.4, .24, 380); W.noise(.14, .14, 3000); W.tone(70, .45, 'square', .12, -30); W.tone(800, .2, 'triangle', .05, -500); W.shake(7); } return true; }
     if (mv.parts !== 'jikirepel') return false;
@@ -152,6 +155,7 @@
     jikiz: [[0, {}], [.3, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.65, { r: [11, 1], l: [8, 3], lean: -1, crouch: 3, wide: 5 }], [1, { r: [3, 2], l: [1, 4], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [13, 1], l: [11, 3], lean: 7, crouch: 2, wide: 7 }], [2, { r: [13, 2], l: [11, 4], lean: 4, crouch: 2, wide: 6 }], [2.5, { r: [8, 5], l: [4, 7], lean: 1, wide: 4 }], [3, {}]],
     jikix: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.25, { r: [7, -7], l: [2, 4], lean: 2, crouch: 1, wide: 9, hop: 2 }], [1.5, { r: [14, 2], l: [-5, 6], lean: 10, crouch: 3, wide: 10 }], [1.8, { r: [9, 9], l: [-6, 5], lean: 9, crouch: 6, wide: 9 }], [2.3, { r: [5, 10], l: [-4, 7], lean: 6, crouch: 5, wide: 7 }], [2.65, { r: [3, 8], l: [0, 8], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
     jikic: [[0, {}], [.3, { r: [6, 8], l: [-2, 8], lean: 2, crouch: 3, wide: 5 }], [.65, { r: [10, 3], l: [6, 4], lean: -1, crouch: 4, wide: 7 }], [1, { r: [11, 1], l: [7, 2], lean: 2, crouch: 5, wide: 9 }], [1.15, { r: [7, 0], l: [3, 1], lean: -8, crouch: 4, wide: 10 }], [2, { r: [9, 1], l: [5, 2], lean: -5, crouch: 5, wide: 10 }], [2.5, { r: [8, 6], l: [3, 7], lean: -1, crouch: 2, wide: 5 }], [3, {}]],
+    jikiassign: [[0, {}], [.35, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.8, { r: [12, -3], l: [-4, 5], lean: -2, crouch: 3, wide: 6 }], [1, { r: [13, -2], l: [-4, 5], lean: 4, crouch: 3, wide: 7 }], [1.5, { r: [14, -1], l: [-4, 6], lean: 6, crouch: 2, wide: 7 }], [2.2, { r: [9, 3], l: [-2, 7], lean: 2, wide: 4 }], [3, {}]],
     jikim4: [[0, {}], [.35, { r: [2, 7], l: [2, 7], crouch: 3, lean: 1, wide: 4 }], [.7, { r: [0, -8], l: [0, -8], lean: -3, wide: 4, hop: 2 }], [1, { r: [-2, -11], l: [-2, -11], lean: -5, wide: 5, hop: 5 }], [1.4, { r: [10, -3], l: [9, -3], lean: 3, wide: 6, hop: 3 }], [1.8, { r: [10, 10], l: [8, 10], lean: 8, crouch: 7, wide: 7, hop: 0 }], [2.5, { r: [9, 10], l: [7, 10], lean: 6, crouch: 6, wide: 6 }], [3, {}]],
   };
 
@@ -686,6 +690,191 @@
     for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : M.z && M.z.kind === 'x' ? (sin(armAt(M.z)) > .2 ? 90 : -.5) : M.z && M.z.kind === 'c' ? (sin(M.z.a) > -.2 ? 90 : -.5) : .5), () => worn(g, M, now, W)); }
   }
 
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice and the Mochi). New moves on the keys =================
+  const AWAKE = { time: 20, cd: 60 };
+  const awakeOf = (p, me) => (me ? p.awake > 0 : !!(p.fk && p.fk[1]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const max = (window.COMBAT.FRUITS.jiki.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Magnet mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#d4fff6', true); W.shake(10); W.noise(1, .22, 1800); W.tone(48, .9, 'sawtooth', .09, 40); W.tone(700, .6, 'square', .04, 900);
+    return true;
+  }
+  function awakeTick(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); }
+
+  // ---------- Z awakened, Assign (Nick's pick, "Scrap ball"): the enemy is made magnetic and all the metal about flies to them, clamps into one ball round them and crushes ----------
+  // range = how far ahead it finds them, else it closes `ahead` in front · r = what the ball takes in · come = the first pieces · shut = the ball is closed · squeeze = it draws in · crush · end · first = its share on closing
+  const BALL = { range: 240, ahead: 110, r: 44, come: .3, shut: 1.05, squeeze: 1.85, crush: 2.2, end: 3, first: .3 };
+  const BALLS = [];
+  const assign = K.move('Assign', 'You make an enemy magnetic. All the metal about flies to them, clamps into one great ball round them and crushes. A boss is never held.', 'jikiassign', 440, [.5, .25, .35], 40, 120, 12, { parts: 'jikiassign', short: 'Assign', icon: 'jiki_repel', knock: 0, radius: 0 });
+  function ballAt(c, W) {
+    let best = null, near = 1e9; for (const t of W.targets()) { const dx = t.x - c.x, dy = t.y - c.y, d = hypot(dx, dy), off = Math.abs(Math.atan2(sin(Math.atan2(dy, dx) - c.a), cos(Math.atan2(dy, dx) - c.a))); if (d < BALL.range && off < 1.2 && d + off * 60 < near && W.clear(c.x, c.y, t.x, t.y)) { near = d + off * 60; best = t; } }
+    return best;
+  }
+  function use(i, a, W) { const p = W.player; if (a.cast === 'jikiassign' && !(p.fcd[i] > 0) && W.canAct()) { const foe = ballAt({ x: p.x, y: p.y, a: p.face }, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function bind(c, m, mine, W) {
+    const foe = ballAt(c, W), q = { x: foe ? foe.x : c.x + cos(c.a) * BALL.ahead, y: foe ? foe.y : c.y + sin(c.a) * BALL.ahead, foe, big: clamp((foe && foe.def && foe.def.scale) || 1, 1, 1.7), t: 0, m, mine, beat: 0, pieces: ballPieces(), keys: [{}, {}] };
+    BALLS.push(q);
+  }
+  const hears = (q, W) => hypot(q.x - W.player.x, q.y - W.player.y) < 420;
+  function world(W, dt) {
+    for (let i = BALLS.length - 1; i >= 0; i--) {
+      const q = BALLS[i]; q.t += dt; const near = hears(q, W);
+      // until it is shut it goes where they go
+      if (q.foe && q.foe.alive && q.t < BALL.shut) { q.x = q.foe.x; q.y = q.foe.y; }
+      const inside = () => W.targets().filter((t) => hypot(t.x - q.x, (t.y - q.y) * 1.3) <= BALL.r * q.big + (t.r || 7));
+      if (q.beat === 0 && q.t >= BALL.come) { q.beat = 1; if (near) { W.noise(.7, .14, 2600); W.tone(90, .8, 'sawtooth', .07, 220); } }
+      if (q.beat === 1 && q.t >= BALL.shut) {
+        q.beat = 2; if (q.mine) for (const t of inside()) W.damage(t, { ...q.m, m: q.m.m * BALL.first, lunge: 0, uid: {}, ball: BALL.crush - q.t + .1, stag: 30, knock: .1 }, Math.atan2(t.y - q.y, t.x - q.x));
+        if (near) { W.shake(7); W.noise(.3, .24, 500); W.noise(.12, .14, 3400); W.tone(70, .35, 'square', .12, -30); }
+      }
+      if (q.beat === 2 && q.t >= BALL.squeeze) { q.beat = 3; if (near) { W.tone(40, .5, 'sawtooth', .12, 180); W.noise(.4, .12, 1400); W.shake(4); } }
+      if (q.beat === 3 && q.t >= BALL.crush) {
+        q.beat = 4; if (q.mine) for (const t of inside()) W.damage(t, { ...q.m, m: q.m.m * (1 - BALL.first), lunge: 0, uid: {}, knock: 60 }, Math.atan2(t.y - q.y, t.x - q.x));
+        if (near) { W.shake(q.mine ? 14 : 6); W.noise(.8, .3, 160); W.noise(.3, .2, 2800); W.tone(38, .7, 'sine', .28, -18); W.tone(900, .3, 'square', .05, -600); if (q.mine) W.freeze(.12); }
+      }
+      if (q.t > BALL.end) BALLS.splice(i, 1);
+    }
+  }
+  // ---- heavy scrap with real sides: each piece a few flat faces, turned, lit from the upper left and painted on the art pixels with a dark line round it ----
+  const MATS = [['#3a4054', '#5c657c', '#8a93a6', '#d2dae4'], ['#4a2416', '#7a3a20', '#a8552a', '#d68446'], ['#222432', '#343a4c', '#50586e', '#808aa0'], ['#60420e', '#94681a', '#e8bc48', '#ffe896']].map((m) => m.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
+  const EDGEC = [24, 22, 38], LIT = [-.449, .299, .838];
+  const norm = (v) => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const add3 = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  // a frame along d, rolled
+  function axes(d, roll) { const u = norm(d), t = Math.abs(u[2]) < .9 ? [0, 0, 1] : [0, 1, 0], v = norm(cross(t, u)), w = cross(u, v), c = cos(roll), s = sin(roll); return [u, add3([v[0] * c, v[1] * c, v[2] * c], w, s), add3([w[0] * c, w[1] * c, w[2] * c], v, -s)]; }
+  // faces: [corners around its own middle, the way it looks, which metal]
+  function slab(F, at, [u, v, w], a, b, d, mat) {
+    const P = (i, j, k) => add3(add3(add3(at, u, a * i), v, b * j), w, d * k);
+    for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) { const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { const q = ax === 0 ? [s, x, y] : ax === 1 ? [x, s, y] : [x, y, s]; return P(...q); }), n = [u, v, w][ax]; F.push([pts, [n[0] * s, n[1] * s, n[2] * s], mat]); }
+  }
+  function cog(F, at, axis, r, th, mat) {
+    const [u, v, w] = axes(axis, 0), pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, rr = r * (i % 4 < 2 ? 1.3 : 1); pts.push(add3(add3(at, v, cos(a) * rr), w, sin(a) * rr)); }
+    for (const s of [1, -1]) { F.push([pts.map((q) => add3(q, u, s * th / 2)), [u[0] * s, u[1] * s, u[2] * s], mat]); F.push([[0, 1, 2, 3, 4, 5, 6, 7].map((i) => add3(add3(add3(at, u, s * (th / 2 + .8)), v, cos(i / 8 * PI * 2) * r * .36), w, sin(i / 8 * PI * 2) * r * .36)), [u[0] * s, u[1] * s, u[2] * s], 2]); }
+    for (let i = 0; i < 16; i++) { const a = pts[i], b = pts[(i + 1) % 16]; F.push([[add3(a, u, th / 2), add3(b, u, th / 2), add3(b, u, -th / 2), add3(a, u, -th / 2)], norm(add3([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], at, -1)), mat]); }
+  }
+  // a piece of its own, built round nought: girder, plate, cog or bar
+  function piece(kind, dir, roll, big, mat) {
+    const F = [], [u, v, w] = axes(dir, roll);
+    if (kind === 0) { slab(F, [0, 0, 0], [u, v, w], big * 1.25, big * .1, big * .34, mat); for (const k of [-1, 1]) slab(F, add3([0, 0, 0], w, k * big * .36), [u, v, w], big * 1.25, big * .36, big * .09, mat); }
+    else if (kind === 1) { slab(F, [0, 0, 0], [u, v, w], big * .9, big * .7, big * .2, mat); for (const k of [-.62, .62]) slab(F, add3(add3([0, 0, 0], u, k * big), w, big * .24), [u, v, w], 1, 1, .7, 2); }
+    else if (kind === 2) cog(F, [0, 0, 0], dir, big * .72, big * .34, mat === 2 ? 3 : mat);
+    else slab(F, [0, 0, 0], [u, v, w], big * 1.1, big * .24, big * .24, mat);
+    return F;
+  }
+  // the ball: where each piece ends up on it, and where it comes from. Some are left out at the front, so they can be seen inside
+  function ballPieces() {
+    const L = [], N = 88, mats = [0, 0, 0, 0, 2, 1];
+    for (let i = 0; i < N; i++) {
+      const z = 1 - 2 * (i + .5) / N, a = i * 2.39996, f = Math.sqrt(1 - z * z), d = [cos(a) * f, sin(a) * f, z];
+      if (d[1] > .35 && Math.abs(d[0]) < .45 && z > -.25 && z < .65) continue;
+      const tang = norm(cross(d, [rnd(i + 1) - .5, rnd(i + 2) - .5, rnd(i + 3) - .5])), kind = i % 9 === 0 ? 2 : i % 4 === 0 ? 0 : 1, mat = kind === 2 && i % 18 === 0 ? 3 : mats[floor(rnd(i + 4) * mats.length)];
+      const F = piece(kind, kind === 2 ? d : tang, kind === 2 ? 0 : Math.atan2(d[1], d[0]), kind === 0 ? 9.5 : kind === 2 ? 9 : 6.5 + rnd(i + 5) * 3.5, mat);
+      L.push({ i, d, F, mid: d, late: rnd(i + 6), from: norm([d[0] + (rnd(i + 7) - .5), d[1] + (rnd(i + 8) - .5), max(-.1, d[2] + (rnd(i + 9) - .4))]) });
+    }
+    return L;
+  }
+  const SHEETS = new Map();
+  // paint some pieces: [faces, where its middle is] each, in art pixels from the ground under the ball
+  function scrap(g, key, gx, gy, list) {
+    if (!list.length) return;
+    const view = (p) => [p[0], p[1] * .6 - p[2] * .85, p[1] * .85 + p[2] * .6], faces = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    list.forEach(([F, at], id) => { for (const [pts, n, mat] of F) { if (n[1] * .85 + n[2] * .6 <= .02) continue; const V = pts.map((p) => view(add3(at, p, 1))); for (const [x, y] of V) { x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y); } faces.push([V, n, mat, id]); } });
+    x0 = floor(x0) - 2; y0 = floor(y0) - 2; const w = Math.ceil(x1) - x0 + 3, h = Math.ceil(y1) - y0 + 3; if (w < 1 || h < 1 || w > 600 || h > 600) return;
+    let S = SHEETS.get(key); if (!S) { S = document.createElement('canvas'); SHEETS.set(key, S); } S.width = w; S.height = h;
+    const q = S.getContext('2d'), img = q.createImageData(w, h), D = img.data, deep = new Float32Array(w * h).fill(-1e9), who = new Int16Array(w * h).fill(-1), lit = new Uint8Array(w * h);
+    for (const [V, n, mat, id] of faces) {
+      const lam = n[0] * LIT[0] + n[1] * LIT[1] + n[2] * LIT[2], col = MATS[mat][lam > .55 ? 2 : lam > .05 ? 1 : 0];
+      // the depth over the face, from three of its corners
+      const [a, b] = [V[0], V[1]]; let c = V[2], det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); for (let k = 3; k < V.length && Math.abs(det) < 2; k++) { c = V[k]; det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); } if (Math.abs(det) < .01) continue;
+      const zx = ((b[2] - a[2]) * (c[1] - a[1]) - (c[2] - a[2]) * (b[1] - a[1])) / det, zy = ((c[2] - a[2]) * (b[0] - a[0]) - (b[2] - a[2]) * (c[0] - a[0])) / det;
+      let top = 1e9, bot = -1e9; for (const p of V) { top = min(top, p[1]); bot = max(bot, p[1]); }
+      for (let y = max(0, floor(top - y0)); y <= min(h - 1, Math.ceil(bot - y0)); y++) {
+        const Y = y0 + y + .5; let l = 1e9, r = -1e9;
+        for (let k = 0; k < V.length; k++) { const p = V[k], s = V[(k + 1) % V.length]; if ((p[1] > Y) === (s[1] > Y)) continue; const X = p[0] + (Y - p[1]) / (s[1] - p[1]) * (s[0] - p[0]); l = min(l, X); r = max(r, X); }
+        for (let x = max(0, round(l - x0)); x < min(w, round(r - x0)); x++) { const k = y * w + x, z = a[2] + zx * (x0 + x + .5 - a[0]) + zy * (Y - a[1]); if (z <= deep[k]) continue; deep[k] = z; who[k] = id; lit[k] = lam > .55 ? mat + 1 : 0; D[k * 4] = col[0]; D[k * 4 + 1] = col[1]; D[k * 4 + 2] = col[2]; D[k * 4 + 3] = 255; }
+      }
+    }
+    const set = (k, c) => { D[k * 4] = c[0]; D[k * 4 + 1] = c[1]; D[k * 4 + 2] = c[2]; D[k * 4 + 3] = 255; };
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const k = y * w + x, around = [k - 1, k + 1, k - w, k + w];
+      if (who[k] < 0) { if (around.some((j) => who[j] >= 0)) set(k, EDGEC); continue; }
+      if (around.some((j) => who[j] >= 0 && who[j] !== who[k] && deep[j] - deep[k] > 1.5)) set(k, EDGEC);
+      else if (lit[k] && who[k - w] !== who[k]) set(k, MATS[lit[k] - 1][3]);
+    }
+    q.putImageData(img, 0, 0); const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(S, ev(gx) + x0 * 2, ev(gy) + y0 * 2, w * 2, h * 2); g.imageSmoothingEnabled = sm;
+  }
+  // lightning: a thin white-hot crooked line in a violet glow, with a fork off it
+  function arc(g, x0, y0, x1, y1, seed, fork) {
+    const L = hypot(x1 - x0, y1 - y0); if (L < 6) return; const n = max(3, round(L / 12)), nx = -(y1 - y0) / L, ny = (x1 - x0) / L, P = [[x0, y0]];
+    for (let i = 1; i < n; i++) { const u = i / n, j = (rnd(seed + i * 7) - .5) * 20 + (rnd(seed + i * 13) - .5) * 8; P.push([x0 + (x1 - x0) * u + nx * j, y0 + (y1 - y0) * u + ny * j]); } P.push([x1, y1]);
+    const line = (col, s, off) => { g.fillStyle = col; for (let i = 1; i < P.length; i++) { const m = Math.ceil(hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / 2) || 1; for (let k = 0; k <= m; k++) g.fillRect(ev(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / m) - off, ev(P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / m) - off, s, s); } };
+    g.globalAlpha = .3; line('#8c6cff', 6, 2); g.globalAlpha = 1; line('#f2ecff', 2, 0);
+    if (fork) { const a = P[floor(n / 2)], t = Math.atan2(y1 - y0, x1 - x0) + (rnd(seed + 3) > .5 ? .8 : -.8); arc(g, a[0], a[1], a[0] + cos(t) * L * .3, a[1] + sin(t) * L * .3, seed + 91, false); }
+  }
+  const HEART = 27; // how high the middle of the ball is, art pixels
+  // one ball at this moment, split into what is behind the one inside and what is before them
+  function ballNow(q) {
+    const t = q.t, R = 23 * q.big, pull = smooth((t - BALL.squeeze) / (BALL.crush - BALL.squeeze)), burst = t - BALL.crush, back = [], front = [], flying = [], trem = pull > 0 && burst < 0 ? (floor(t * 40) % 2) * 2 - 1 : 0;
+    for (const P of q.pieces) {
+      const from = BALL.come + P.late * (BALL.shut - BALL.come - .34), u = clamp((t - from) / .34, 0, 1); if (u <= 0) continue;
+      let at;
+      if (burst >= 0) { if (burst > .45 && (P.i + floor(burst * 30)) % 2) continue; const v = 120 + 90 * P.late; at = [P.d[0] * (R + v * burst), P.d[1] * (R + v * burst), max(1, HEART * q.big + P.d[2] * R + (P.d[2] * v + 60) * burst - 260 * burst * burst)]; }
+      else {
+        const r = R * (1 - .3 * pull) * (1 + .04 * sin(t * 23 + P.i)), home = [P.d[0] * r + trem, P.d[1] * r, HEART * q.big + P.d[2] * r], e = u * u;
+        at = u < 1 ? add3(home, P.from, (1 - e) * (90 + 50 * P.late)) : home;
+        if (u < 1) at[2] = max(2, at[2]);
+      }
+      (u < 1 && burst < 0 ? flying : P.d[1] < 0 ? back : front).push([P.F, at, P]);
+    }
+    return { back, front, flying };
+  }
+  function ballThings(add, ctx, W) {
+    for (const q of BALLS) {
+      let B = null; const now = () => B || (B = ballNow(q)), gx = q.x, gy = q.y;
+      add(gy - 1, () => scrap(ctx, q.keys[0], gx, gy, now().back), q);
+      add(gy + 1, () => {
+        const t = q.t, b = now(), step = floor(t * 18), hy = gy - HEART * q.big * 1.7, R = 46 * q.big;
+        scrap(ctx, q.keys[1], gx, gy, b.front);
+        // the pieces still on their way, each with the air torn behind it
+        for (const [F, at, P] of b.flying) {
+          const x = gx + at[0] * 2, y = gy + (at[1] * .6 - at[2] * .85) * 2, ex = P.from[0], ey = P.from[1] * .6 - P.from[2] * .85;
+          ctx.fillStyle = 'rgba(232,236,255,.7)'; for (let k = 6; k < 26; k += 2) ctx.fillRect(ev(x + ex * k), ev(y + ey * k), 2, 2);
+          scrap(ctx, P.F, gx, gy, [[F, at]]);
+        }
+        // the mark on them: light drawn in from all round
+        if (t < BALL.shut) for (let i = 0; i < 5; i++) { const a = i * 1.257 + step * .9, far = R + 26 + 30 * rnd(step + i); arc(ctx, gx + cos(a) * far, hy + sin(a) * far * .7, gx + cos(a) * 8, hy + sin(a) * 8, step * 13 + i, i % 2 === 0); }
+        else if (t < BALL.crush) for (let i = 0; i < 4; i++) { const a = i * 1.57 + step * 1.9, a2 = a + 1.1; arc(ctx, gx + cos(a) * R * .8, hy + sin(a) * R * .7, gx + cos(a2) * R * 1.35, hy + sin(a2) * R, step * 29 + i, i < 2); }
+        const burst = t - BALL.crush;
+        if (burst >= 0 && burst < .5) {
+          if (burst < .07) { ctx.fillStyle = 'rgba(242,236,255,.85)'; for (let y = -R; y <= R; y += 2) { const half = ev(Math.sqrt(R * R - y * y)); ctx.fillRect(ev(gx) - half, ev(hy + y * .9), half * 2, 2); } }
+          if (burst < .2) for (let i = 0; i < 8; i++) arc(ctx, gx, hy, gx + cos(i * .785 + .3) * (70 + 260 * burst), hy + sin(i * .785 + .3) * (50 + 180 * burst), step * 7 + i, true);
+          for (const [late, col] of [[0, '#f2ecff'], [.08, '#8c6cff']]) { const a = burst - late; if (a < 0 || a > .3) continue; const r = 30 + a * 420; ctx.fillStyle = col; for (let k = 0; k < 6.283; k += 3 / r) { if (a > .18 && sin(k * 17) < 0) continue; ctx.fillRect(ev(gx + cos(k) * r), ev(gy + sin(k) * r * .6), a < .16 ? 4 : 2, a < .16 ? 4 : 2); } }
+        }
+      }, q);
+    }
+  }
+  // on the ground: the shadow of the ball and the cracks it drives into it
+  function under(ctx) {
+    for (const q of BALLS) {
+      const shut = smooth((q.t - BALL.come) / (BALL.shut - BALL.come)), fade = 1 - smooth((q.t - BALL.crush - .4) / .4), w = 52 * q.big * shut; if (w < 4) continue;
+      ctx.fillStyle = `rgba(16,12,34,${.34 * fade * (q.t < BALL.crush ? 1 : .4)})`; for (let y = -w * .42; y <= w * .42; y += 2) { const half = ev(w * Math.sqrt(1 - (y / (w * .43)) ** 2)); if (half > 0) ctx.fillRect(ev(q.x) - half, ev(q.y + y + 4), half * 2, 2); }
+      if (q.t < BALL.shut) continue;
+      const long = (q.t > BALL.crush ? 1.7 : 1) * q.big; ctx.fillStyle = `rgba(24,30,20,${.85 * fade})`;
+      for (let i = 0; i < 9; i++) { let a = i * .698 + rnd(i) * .4, x = q.x + cos(a) * 26 * q.big, y = q.y + sin(a) * 13 * q.big; for (let k = 0; k < 4; k++) { a += (rnd(i * 5 + k) - .5) * 1.1; const nx = x + cos(a) * 11 * long, ny = y + sin(a) * 6 * long; for (let j = 0; j < 6; j++) ctx.fillRect(ev(x + (nx - x) * j / 6), ev(y + (ny - y) * j / 6), k < 2 ? 4 : 2, 2); x = nx; y = ny; } }
+    }
+  }
+  // awake: light crawls over the pirate and small iron hangs in the air round their feet
+  function awakeThings(add, ctx, W) {
+    const t = performance.now() / 1000;
+    for (const p of [W.player, ...W.mates.values()]) if (p.fruit === 'jiki' && p.state !== 'dead' && awakeOf(p, p === W.player)) add(p.y + .7, () => {
+      const step = floor(t * 12); for (let i = 0; i < 2; i++) { const a = rnd(step + i) * PI * 2; arc(ctx, p.x + cos(a) * 6, p.y - 22 + sin(a) * 12, p.x + cos(a) * 22, p.y - 22 + sin(a) * 26, step * 3 + i, false); }
+      for (let i = 0; i < 6; i++) { const a = t * .9 + i * 1.047, x = p.x + cos(a) * 24, y = p.y + sin(a) * 9 - 6 - 6 * sin(t * 3 + i * 2); put(ctx, bit(i), x, y); }
+    }, p);
+  }
+
   K.add({
     id: 'jiki',
     fruit: {
@@ -696,10 +885,14 @@
         K.move('Damned Punk', 'Every scrap of metal around builds a huge blaster in your hands. It fills with violet light and fires one great ray that burns everything in its line.', 'jikic', 460, [.8, .9, .6], 46, 150, 22, { parts: 'jikidamned', short: 'Damned', icon: 'jiki_beam', knock: 20, radius: 0 })],
     },
     icons: { jiki_beam: ['.........', 'ss.......', 'sSss.....', 'sSsgttttt', 'sSsggggtt', 'sSsgttttt', 'sSss.....', 'ss.......', '.........'], jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
-    casts, attack, veto, cast, tick, hurt, pack,
-    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap ${p.jikiN} / ${ARMOUR.max}</span>` : ''), hudKey: (p) => p.jikiN | 0, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things,
+    casts, attack, veto, cast, hurt, pack, use, world, under, gear: wake,
+    tick: (p, dt, W) => { awakeTick(p, dt); tick(p, dt, W); },
+    status: { jikiball: { hold: true, max: BALL.crush } },
+    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap ${p.jikiN} / ${ARMOUR.max}</span>` : '') + (p.awake > 0 ? `<small class="gh"><b>Awakened ${Math.ceil(p.awake)}s</b></small>` : p.awakeCd > 0 ? `<small class="gh">Awakening in ${Math.ceil(p.awakeCd)}s</small>` : ''), hudKey: (p) => `${p.jikiN | 0}.${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things: (add, ctx, now, W) => { things(add, ctx, now, W); ballThings(add, ctx, W); awakeThings(add, ctx, W); },
     style: 'Scrap Fist',
-    reset: (p) => { MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
+    reset: (p) => { p.awake = p.awakeCd = 0; BALLS.length = 0; MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { BALLS.length = 0; MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
     _: { MEM, WORN, ARMOUR },
   });
+  // X and C are still the ordinary ones while awake, until theirs are built
+  { const F = window.COMBAT.FRUITS.jiki; F.awake = [assign, F.moves[1], F.moves[2]]; }
 })();
