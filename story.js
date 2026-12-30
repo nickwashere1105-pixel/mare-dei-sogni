@@ -82,6 +82,7 @@ window.STORY = (() => {
   function picture(who) {
     if (who === 'act' || who === 'you' || who === 'voice' || who === 'log' || who === 'paper') return null;
     if (who === 'den') return A().denPortrait();
+    if (who === 'dockA' || who === 'dockB') return A().dockPortrait(who.slice(4));
     if (!PIC.has(who)) { let p = null; try { const sp = F() && F().sprite(who); if (sp) p = sp.boss ? ENFORCER_VIEW.portrait() : sp.sheet ? MOBS.portrait(sp) : BUST.paint(sp); } catch (e) { console.error(e); } PIC.set(who, p); }
     return PIC.get(who);
   }
@@ -195,7 +196,7 @@ window.STORY = (() => {
   const near = (s, r) => H.place() === s.place && Math.hypot(H.player.x - px(s).x, H.player.y - px(s).y) < r;
 
   // ---------- every step of the game ----------
-  let barkAt = 0, bark = 0, chat = null, tokAt = 0, lensT = null, seenShip = false, sentAt = 0;
+  let chat = null, docked = false, tokAt = 0, lensT = null, seenShip = false, sentAt = 0;
   function tick() {
     if (!H) return;
     if (mirrored && !H.NET.online) { mirrored = false; S = read(); builtKey = ''; H.renderQuest(); }
@@ -206,7 +207,8 @@ window.STORY = (() => {
       const atDock = near(D.SPOTS.den, 300);
       if (!seenShip && S.s === 0 && near(D.SPOTS.den, 330) && !talking) { seenShip = true; lensT = now; H.tone(98, 2.4, 'sine', .035); H.tone(147, 2.2, 'sine', .02, 0, .3); }
       if (atDock && now > tokAt && !talking) { tokAt = now + 4200; if (!clue('rope')) for (let i = 0; i < 3; i++) { H.tone(150, .06, 'triangle', .035, -40, i * .55); H.noise(.03, .02, 700, i * .55); } }
-      if (near(D.SPOTS.dockB, 300) && now > barkAt && !talking && bark < D.BARKS_DOCK.length && S.s <= C.index('clues')) { const [who, text] = D.BARKS_DOCK[bark++]; barkAt = now + 4200; chat = { who, until: now + 3600 }; UI().overhear(`Dockworker ${who}`, text, true); }
+      // the two dockworkers: the first time somebody walks up to them, they are heard in the talk window, as Den is
+      if (!docked && !talking && p.state === 'move' && S.s <= C.index('clues') && near(D.SPOTS.dockB, 130)) { docked = true; const L = D.BARKS_DOCK.map(([w, t]) => ['dock' + w, t]); talk(L[0][0], L, null, { line: (i) => { chat = L[i] ? { who: L[i][0].slice(4), until: performance.now() + 2600 } : null; } }); }
     }
     if (F()) F().tick(H, S, now, !talking, emit);
     const st = C.step(S); if (!st) return;
@@ -226,7 +228,7 @@ window.STORY = (() => {
         const p = H.player, d = Math.hypot(p.x - pr.x, p.y - pr.y), up = (talking && talking.who === 'den') || (pr.stand || 0) > now || d < 62;
         Art.den(ctx, x, foot, !up, false, now); return;
       }
-      case 'dockA': case 'dockB': { const who = id.slice(4); return Art.dockworker(ctx, who, x, foot, !talking && chat && chat.who === who && chat.until > now, now); }
+      case 'dockA': case 'dockB': { const who = id.slice(4); return Art.dockworker(ctx, who, x, foot, !!chat && chat.who === who && chat.until > now, now); }
       case 'bench': return Art.bench(ctx, x, y, stepId() === 'return' || done());
       case 'mooring': return Art.mooring(ctx, x, y, now);
       case 'plank': return Art.gangplank(ctx, x);

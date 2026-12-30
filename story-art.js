@@ -59,6 +59,8 @@ window.STORYART = (() => {
   // the two dockworkers, unnamed: Nick's sprites in new clothes (tools/make_dockers.py): A shut, A talking, B shut, B talking, facing left. A is turned to face B
   const DOCK = { w: 32, h: 58 };
   let dockPic = null;
+  const dockFaces = {};
+  function dockPortrait(who) { if (!dockFaces[who]) { dockFaces[who] = new Image(); dockFaces[who].src = `art/story/dockers-${who.toLowerCase()}.png`; } return dockFaces[who]; }
   function dockworker(g, who, x, y, talking, now) {
     if (!dockPic) { dockPic = new Image(); dockPic.src = 'art/story/dockers.png'; }
     g.fillStyle = 'rgba(20,12,28,.3)'; g.fillRect(x - 14, y - 2, 28, 4); g.fillRect(x - 10, y - 4, 20, 8);
@@ -180,5 +182,5 @@ window.STORYART = (() => {
   }
   function cargo(g, x, y) { shadow(g, x, y, 34); stand(g, made('cargo', 34, 32, (S, P) => { slab(S, 2, 2, 34, 11, P.wood, 1); slab(S, 2, 13, 34, 21, P.wood, .66); for (const a of [6, 28]) slab(S, a, 2, 4, 32, P.teal, .7); slab(S, 14, 18, 10, 9, P.cream, .85); }), x, y); }
 
-  return { load, den, dockworker, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, box, stroke, shadow, even };
+  return { load, den, dockworker, dockPortrait, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, box, stroke, shadow, even };
 })();
