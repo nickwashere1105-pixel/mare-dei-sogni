@@ -167,18 +167,18 @@
   // the bending of the island: what is drawn so far is taken up, twisted round the pit and drawn into it, on the same big pixels
   // the ground bends first, under everything; then, round the outside of the pit, whatever stands there (trees, chests, signs) is bent toward it too
   // hw, hh = half the bent patch, in big pixels · from, to = the ring that bends (the bend is greatest half way for a ring, at the heart for the ground)
-  const WARP = { ground: { hw: 140, hh: 84, from: 0, to: 140, twist: 2.5, pull: 40 }, things: { hw: 180, hh: 104, from: 78, to: 180, twist: .5, pull: 30 } };
+  const WARP = { wave: { hw: 200, hh: 116, twist: 0, pull: 0 }, ground: { hw: 140, hh: 84, from: 0, to: 140, twist: 2.5, pull: 40 }, things: { hw: 180, hh: 104, from: 78, to: 180, twist: .5, pull: 30 } };
   const bent = {};
   const back = (v, n) => clamp(v < 0 ? -v : v >= n ? 2 * n - 2 - v : v, 0, n - 1); // past the edge of the screen it folds back: held at the edge it smeared into stripes
-  function bend(g, f, k, id) {
-    const S = WARP[id], T = g.getTransform(), cx = round((f.x * T.a + T.e) / 2), cy = round((f.y * T.d + T.f) / 2), w = S.hw * 2, h = S.hh * 2;
+  function bend(g, f, k, id, more) {
+    const S = more ? { ...WARP[id], ...more } : WARP[id], T = g.getTransform(), cx = round((f.x * T.a + T.e) / 2), cy = round((f.y * T.d + T.f) / 2), w = S.hw * 2, h = S.hh * 2;
     const sx = max(0, cx - S.hw), sy = max(0, cy - S.hh), W2 = min(g.canvas.width >> 1, cx + S.hw) - sx, H2 = min(g.canvas.height >> 1, cy + S.hh) - sy; if (W2 < 8 || H2 < 8 || k <= .02) return;
     let c = bent[id]; if (!c) { c = bent[id] = document.createElement('canvas'); c.width = w; c.height = h; c.g = c.getContext('2d', { willReadFrequently: true }); c.out = new ImageData(w, h); }
     c.g.imageSmoothingEnabled = false; c.g.drawImage(g.canvas, sx * 2, sy * 2, W2 * 2, H2 * 2, 0, 0, W2, H2);
     const img = c.g.getImageData(0, 0, w, h), src = new Uint32Array(img.data.buffer), out = new Uint32Array(c.out.data.buffer);
     for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) {
       const u = sx + i - cx, v = (sy + j - cy) / .56, r = hypot(u, v); let q = j * w + i;
-      if (r > S.from && r < S.to) { const e = (r - S.from) / (S.to - S.from), fall = (S.from ? sin(e * PI) ** 2 : (1 - e * e) ** 2) * k, a = Math.atan2(v, u) - S.twist * fall, rr = r + S.pull * fall * min(1, r / 18); q = back(round(cy + sin(a) * rr * .56) - sy, H2) * w + back(round(cx + cos(a) * rr) - sx, W2); }
+      if (r > S.from && r < S.to) { const e = (r - S.from) / (S.to - S.from), fall = (S.from || S.push ? sin(e * PI) ** 2 : (1 - e * e) ** 2) * k, a = Math.atan2(v, u) - S.twist * fall, rr = S.push ? r - S.push * fall : r + S.pull * fall * min(1, r / 18); q = back(round(cy + sin(a) * rr * .56) - sy, H2) * w + back(round(cx + cos(a) * rr) - sx, W2); }
       out[j * w + i] = src[q];
     }
     c.g.putImageData(c.out, 0, 0);
@@ -211,7 +211,7 @@
 
   // ---------- X awakened, Tenchi Gyakuten: down is up. The island breaks into blocks and everything on them falls into the sky, hangs there, and crashes back ----------
   // rx, ry = who is caught · tear = when the blocks break loose, and its share · rise, top = seconds to the top, and when they start down · slam = when they land, and its share · high = how far up, in pixels
-  const U = { wu: .7, act: .3, rec: .45, reach: 260, ahead: 140, rx: 130, ry: 76, tear: .15, share: .35, rise: .75, top: 1.55, slam: 1.8, fall: .75, high: 72, held: 2.35, life: 2.9 };
+  const U = { wu: .7, act: .3, rec: .45, reach: 260, ahead: 140, rx: 130, ry: 76, tear: .15, share: .35, rise: .75, top: 1.55, slam: 1.8, fall: .75, high: 78, held: 2.35, life: 3.1 };
   const SKIES = []; // this pirate's own: only the owner strikes with them
   const FLOATS = []; // every one that is seen
   function tenchi(p, m, dt, W) {
@@ -263,9 +263,20 @@
     }
     g.globalAlpha = 1; g.imageSmoothingEnabled = sm;
   }
-  function airDraw(g, f) {
-    if (!AIR.width || f.t < U.tear) return; const n = f.t < U.slam ? Math.floor(f.t * 16) % 12 : 12 + Math.floor((f.t - U.slam) / .075); if (n > 19) return;
-    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(AIR, n * FW, 0, FW, FH, round(f.x / 2) * 2 - FX0 * 2, round(f.y / 2) * 2 - FY0 * 2, FW * 2, FH * 2); g.imageSmoothingEnabled = sm;
+  // the storm round them, painted: 6 frames as it tears loose, 12 while it hangs, 16 of the crash · row 0 behind the blocks, row 1 in front
+  const AW = 300, AH = 250, AX = 150, AY = 148;
+  function airDraw(g, f, layer) {
+    if (!AIR.width || f.t < U.tear) return; const t = f.t - U.tear, n = f.t >= U.slam ? 18 + Math.floor((f.t - U.slam) / .065) : t < .3 ? Math.floor(t / .05) : 6 + Math.floor((t - .3) * 18) % 12; if (n > 33) return;
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(AIR, (n % 9) * AW, (layer * 4 + Math.floor(n / 9)) * AH, AW, AH, round(f.x / 2) * 2 - AX * 2, round(f.y / 2) * 2 - AY * 2, AW * 2, AH * 2); g.imageSmoothingEnabled = sm;
+  }
+  // the instant of the crash: two frames of white, then violet, over the whole picture
+  function flash(g, f, W) {
+    const a = f.t - U.slam; if (a < 0 || a > .2 || hypot(f.x - W.player.x, f.y - W.player.y) > 420) return; const [x, y] = W.camera();
+    g.fillStyle = a < .07 ? 'rgba(250,246,255,.82)' : `rgba(150,100,240,${.5 * (1 - (a - .07) / .13)})`; g.fillRect(x - 8, y - 8, 1300, 740);
+  }
+  // a wave through the air itself: everything it passes is shoved outward for a moment, as it tears loose and as it crashes
+  function waves(g, f) {
+    for (const [at, dur, push] of [[U.tear, .42, 16], [U.slam + .05, .55, 26]]) { const a = (f.t - at) / dur; if (a > 0 && a < 1) bend(g, f, 1 - a, 'wave', { from: max(0, a * 190 - 34), to: a * 190 + 34, push }); }
   }
   const skyDusk = (f) => clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - U.slam - .4) / .7, 0, 1));
   // the ones that are seen: for whoever is casting, mine or a friend's
@@ -953,7 +964,7 @@
     for (const f of FLOATS) if (!f.tops && ISLE.width) cutTops(g, f); // before anything: the ground that will be lifted
     bendAll(g, 'ground'); // then: the island is bent before anything else is drawn on it
     night(g, W, dusk(W));
-    for (const f of FLOATS) if (f.tops) blocksDraw(g, f);
+    for (const f of FLOATS) { airDraw(g, f, 0); if (f.tops) blocksDraw(g, f); }
     for (const f of PITS) pitDraw(g, f, 0); // the pit itself is not darkened: it is the light in the dusk
     const still = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'zushi' && rooted(p));
     if (still.length) paint(g, (P) => { for (const p of still) anchor(P, p); });
@@ -964,7 +975,7 @@
       for (const e of up) { const q = liftAt(e, e.marks.zs_lift); if (q.u < .84) for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2 + q.t * 2; if (i % 4 !== 3) B(P, e.x + cos(a) * 15, e.y + sin(a) * 7, 1, 1, i % 4 ? C.violet : C.pale); } } // the ring of ground that has let go of them
     });
   };
-  const over = (g, now, W) => { const pr = W.enemies().filter((e) => e.alive && now - (e.zsPrey || -1e9) < 360); bendAll(g, 'things'); for (const f of PITS) pitDraw(g, f, 1); for (const f of FLOATS) airDraw(g, f); if (pr.length) paint(g, (P) => { for (const e of pr) prey(P, e, now); }); if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
+  const over = (g, now, W) => { const pr = W.enemies().filter((e) => e.alive && now - (e.zsPrey || -1e9) < 360); bendAll(g, 'things'); for (const f of PITS) pitDraw(g, f, 1); for (const f of FLOATS) { airDraw(g, f, 1); waves(g, f); flash(g, f, W); } if (pr.length) paint(g, (P) => { for (const e of pr) prey(P, e, now); }); if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
   const reset = (p) => { FIELDS.length = 0; METEORS.length = 0; WELLS.length = 0; PITS.length = 0; SKIES.length = 0; FLOATS.length = 0; if (p) p.awake = p.awakeCd = 0; }, leave = () => { LAND.length = 0; reset(); };
 
   const gravityBlade = K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi_z', knock: 1 });

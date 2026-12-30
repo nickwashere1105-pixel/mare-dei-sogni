@@ -195,21 +195,113 @@ def blocks():
     FW, FH, yy, xx, DITH = keep
     save(rows, 'zushi-sky.png')
 
-# 2) the air round them: 12 frames of everything falling upward (a loop), then 8 of the crash when down is down again
-def air(n):
-    img = np.zeros((FH, FW, 4)); cx, cy = CX, CY+14
-    if n < 12:
-        t = n/12; r = random.Random(3)
-        for i in range(34):
-            u = (t+r.random()) % 1; x = cx+r.uniform(-98, 98); base = cy+r.uniform(-30, 46)+abs(x-cx)*.0; y = base-u*u*92
-            L = 7+26*u; fade = min(1, u*5)*(1-u**5)
-            paint(img, line([(x, min(FH-2, y+L)), (x, y)]), (150, 110, 232), .8*fade); paint(img, line([(x, y+L*.3), (x, y)]), (240, 232, 255), fade)
-            if i % 2 == 0: rock(img, x, y-3, 2.4+(i % 3)*1.1, 400+i, fade)
-    else:
-        u = (n-12)/8+.02; under, over = np.zeros((FH, FW, 4)), np.zeros((FH, FW, 4)); slam(under, over, u)
-        for layer in (under, over):
-            a = layer[..., 3]; oa = a+img[..., 3]*(1-a)
-            img[..., :3] = (layer[..., :3]*a[..., None]+img[..., :3]*(img[..., 3]*(1-a))[..., None])/np.maximum(oa, 1e-6)[..., None]; img[..., 3] = oa
-    return img
+# 2) everything round them, big: 6 frames as the island tears loose, 12 while it all hangs (a loop), 16 of the crash. A row behind the blocks and a row in front
+AW, AH, AX, AY, COLS = 300, 250, 150, 148, 9
+def bolt(img, p0, p1, seed, al=1.0, fork=True):  # broken, forked lightning: white at the core, violet round it
+    r = random.Random(seed); P = [p0, p1]
+    for k in range(5):
+        Q = [P[0]]
+        for a, b in zip(P, P[1:]):
+            d = math.hypot(b[0]-a[0], b[1]-a[1]); n = (-(b[1]-a[1])/(d+1e-6), (b[0]-a[0])/(d+1e-6)); j = r.uniform(-.22, .22)*d
+            Q += [((a[0]+b[0])/2+n[0]*j, (a[1]+b[1])/2+n[1]*j), b]
+        P = Q
+    m = line(P, 1.2); paint(img, ndimage.binary_dilation(m, iterations=2) & (DITH > -.1), (120, 70, 230), .55*al); paint(img, ndimage.binary_dilation(m), (186, 150, 255), al); paint(img, m, (255, 252, 255), al)
+    if fork:
+        for i in (len(P)//3, len(P)*2//3):
+            a = P[i]; bolt(img, a, (a[0]+r.uniform(-30, 30), a[1]+r.uniform(-20, 26)), seed*7+i, al*.85, False)
+def cloud(img, x, y, rx, ry, seed, al=1.0):  # billowing dust: a heap of ragged puffs, lit from above, with a dark rim
+    r = random.Random(seed); wx = xx+(noise(5, 5, seed)-.5)*7; wy = yy+(noise(5, 5, seed+1)-.5)*7
+    puffs = [(x+r.uniform(-rx, rx)*.75, y+r.uniform(-ry, ry)*.55, r.uniform(.3, .55)) for _ in range(9)]
+    m = np.zeros(yy.shape, bool); lit = np.zeros_like(m); deep = np.zeros_like(m)
+    for px, py, k in puffs:
+        q = np.hypot((wx-px)/(rx*k+1), (wy-py)/(ry*k*1.4+1)); one = q < 1; m |= one
+        up = np.hypot((wx-px+rx*k*.22)/(rx*k*.72+1), (wy-py+ry*k*.45)/(ry*k+1)) < 1; lit = (lit & ~one) | (up & one); deep = (deep & ~one) | (one & (wy > py+ry*k*.45))
+    paint(img, ndimage.binary_dilation(m) & ~m, (96, 72, 100), al*.85); paint(img, m, (178, 156, 146), al); paint(img, deep, (132, 108, 126), al); paint(img, lit, (214, 198, 176), al)
+    paint(img, lit & (noise(3, 3, seed+2)+DITH*.3 > .66), (244, 234, 214), al)
+def starburst(img, x, y, rx, ry, n, seed, c, edge=None, al=1.0, inner=.45):
+    r = random.Random(seed); P = []
+    for i in range(2*n):
+        a = i/(2*n)*math.tau; k = r.uniform(.75, 1.35) if i % 2 == 0 else inner*r.uniform(.8, 1.1); P.append((x+math.cos(a)*rx*k, y+math.sin(a)*ry*k))
+    m = poly(P)
+    if edge: paint(img, ndimage.binary_dilation(m, iterations=2) & ~m, edge, al)
+    paint(img, m, c, al)
+def ring(img, x, y, R, wd, seed, al=1.0):  # a ragged wave of force along the ground
+    a = np.arctan2((yy-y)/SQ, xx-x); d = np.hypot(xx-x, (yy-y)/SQ)+(noise(1, 1, seed, x=(a+math.pi)*13, y=np.zeros_like(a))-.5)*14
+    paint(img, (np.abs(d-R) < wd+2.5) & (DITH > -.2), (96, 54, 190), al*.8); paint(img, np.abs(d-R) < wd, (186, 150, 255), al); paint(img, np.abs(d-R) < wd*.45, (255, 252, 255), al)
+def torrent(img, x, y, h, w, seed, turn, al=1.0):  # the holes pour upward
+    P = [(x+math.sin(t*6+seed+turn*math.tau)*4*t, y-h*t) for t in np.linspace(0, 1, 44)]
+    wisp(img, P, w, (128, 88, 230), .9*al, seed, thread=False)
+    for j in range(3):
+        u = (turn+j/3+seed*.13) % 1; i0 = int(u*34); paint(img, line(P[i0:i0+8], 1.2), (244, 236, 255), al*(1-u*.6))
+HOLES = [(31, -23), (-39, -20), (-3, 3), (41, 18), (-35, 23)]  # the five blocks, in art pixels from the middle
+def sky_frame(n):
+    back, front = np.zeros((AH, AW, 4)), np.zeros((AH, AW, 4)); cx, cy = AX, AY; r = random.Random(3)
+    def rising(turn, al):
+        for i, (dx, dy) in enumerate(HOLES):
+            torrent(back, cx+dx, cy+dy+6, 96+(i % 3)*18, 9.5 if i == 2 else 7, 40+i, turn, al)
+        rr = random.Random(5)
+        for i in range(52):
+            u = (turn+rr.random()) % 1; x = cx+rr.uniform(-112, 112); base = cy+rr.uniform(-26, 52); y = base-u*u*118; L = 8+30*u; f = min(1, u*5)*(1-u**5)*al
+            layer = front if i % 3 == 0 else back
+            paint(layer, line([(x, min(AH-2, y+L)), (x, y)]), (160, 116, 240), .85*f); paint(layer, line([(x, y+L*.3), (x, y)]), (246, 240, 255), f)
+            if i % 2 == 0: rock(layer, x, y-3, 2.4+(i % 4)*1.3, 400+i, f)
+    def vortex(turn, k, al=1.0):  # where down has gone: a mouth open in the sky above them
+        vx, vy = cx, cy-72
+        for i in range(6):
+            a = i*math.tau/6+turn*math.tau/6
+            spiral(back, vx, vy, a, 92*k, 6, 2.8, 6*k, (108, 72, 214), .92*al, 21)
+            spiral(back, vx, vy, a+.45, 62*k, 8, 2.5, 2.2*k, (222, 206, 255), .9*al, 33, thread=False)
+        q = np.hypot((xx-vx)/(19*k+1), (yy-vy)/(10*k+1))+(noise(3, 3, 9)-.5)*.35
+        for lim, c in [(1.6, (96, 54, 180)), (1.2, (180, 138, 255)), (.86, (250, 246, 255)), (.56, (16, 4, 34))]: paint(back, q < lim, c, al)
+    def arcs(seed, al=1.0):
+        rr = random.Random(seed)
+        for k in range(3):
+            a = rr.choice(HOLES); b = (rr.uniform(-50, 50), -70) if k == 0 else rr.choice([h for h in HOLES if h != a])
+            bolt(front if k else back, (cx+a[0]+rr.uniform(-14, 14), cy+a[1]-36+rr.uniform(-10, 10)), (cx+b[0], cy+b[1]-(0 if k == 0 else 36)), seed*11+k, al)
+    if n < 6:  # it tears loose
+        u = n/6; rising(u*.5, u); vortex(u*.3, .25+.75*u, u)
+        for i, (dx, dy) in enumerate(HOLES):
+            starburst(back, cx+dx, cy+dy, 46*(1-u*.4), 24*(1-u*.4), 9, 70+i, (184, 146, 255), (80, 42, 170), 1-u*.8)
+            for j in (-1, 1): cloud(front if dy > 0 else back, cx+dx+j*(20+26*u), cy+dy+8, 16+8*u, 9+4*u, 80+i*3+j, 1-u*.6)
+        ring(back, cx, cy+4, 20+120*u, 6*(1-u)+1.5, 5, 1-u*.5)
+        if n < 3:
+            for i in range(18):
+                a = i/18*math.tau; bolt(front, (cx+math.cos(a)*16, cy+math.sin(a)*9), (cx+math.cos(a)*(70+i % 3*22), cy+math.sin(a)*(38+i % 3*12)-10), 90+i+n*31, 1-u, False) if i % 3 == 0 else None
+    elif n < 18:  # it all hangs there
+        t = (n-6)/12; rising(t, 1); vortex(t, 1.0); arcs(200+(n-6)//2)
+    else:  # down is down again
+        u = (n-18)/16
+        if u < .12: starburst(back, cx, cy+4, 148, 78, 22, 7, (255, 252, 255), (150, 100, 245), 1, .34)
+        for late, wd in [(0, 10), (.18, 7), (.4, 4)]:
+            v = (u-late)/(1-late)
+            if 0 < v: ring(back, cx, cy+6, 18+128*(1-(1-v)**3), wd*(1-v)+1, 11, 1-v*v)
+        if u < .5:
+            v = u/.5
+            starburst(back, cx, cy+4, 108*(.6+.6*v), 56*(.6+.6*v), 19, 1+n % 2, (132, 88, 232), (60, 30, 140), 1-v*v)
+            starburst(front, cx, cy+4, 62*(1-v*.5), 30*(1-v*.5), 15, 3+n % 2, (206, 184, 255), None, 1-v)
+            starburst(front, cx, cy+4, 30*(1-v), 16*(1-v), 11, 5+n % 2, (255, 255, 255), None, 1-v*v, .55)
+            for i in range(3): bolt(front, (cx, cy), (cx+math.cos(i*2.1+n*1.7)*130, cy+math.sin(i*2.1+n*1.7)*64-12), 300+i+n*13, 1-v)
+        if u < .7:
+            for i, (dx, w) in enumerate([(-18, 7), (0, 15), (20, 6)]):
+                P = [(cx+dx*(1+t*1.7)+math.sin(t*7+i+u*9)*3, cy+4-t*(140-40*abs(i-1))*min(1, .4+u*3)) for t in np.linspace(0, 1, 40)]
+                wisp(front, P, w*(1-u/.7), (170, 128, 250), .92, 80+i)
+        grow = 1-(1-u)**2; fade = 1-max(0, u-.55)/.45
+        for i in range(17):  # the dust rolls out from all round, thinning as it goes
+            a = i/17*math.tau+.2; d = 28+74*grow+(i % 3)*9
+            cloud(front if math.sin(a) > -.1 else back, cx+math.cos(a)*d, cy+2+math.sin(a)*d*SQ-6*grow, 8+9*grow-(i % 2)*2, 5+6*grow, 500+i, fade*min(1, .35+u*4)*(1-.35*u))
+        for j in range(44):
+            a = j*2.4; far = 24+(j*53 % 110); h = math.sin(min(1, u*1.15)*math.pi)*(16+(j*31 % 76))
+            x, y = cx+math.cos(a)*far*(.2+.8*grow), cy+math.sin(a)*far*SQ*(.2+.8*grow)
+            rock(front if j % 2 else back, x, y-h, 2.6+(j % 5)*1.3, 700+j, fade)
+    return back, front
+def sky_air():
+    global FW, FH, yy, xx, DITH
+    keep = FW, FH, yy, xx, DITH
+    FW, FH = AW, AH; yy, xx = np.mgrid[0:FH, 0:FW].astype(float); DITH = B4[np.mgrid[0:FH,0:FW][0] % 4, np.mgrid[0:FH,0:FW][1] % 4]-.5
+    frames = [sky_frame(n) for n in range(34)]; blank = np.zeros((AH, AW, 4)); rows = []
+    for layer in (0, 1):
+        for y in range(4): rows.append([frames[y*COLS+x][layer] if y*COLS+x < 34 else blank for x in range(COLS)])
+    FW, FH, yy, xx, DITH = keep
+    save(rows, 'zushi-sky-air.png')
 blocks()
-save([[air(n) for n in range(20)]], 'zushi-sky-air.png')
+sky_air()
