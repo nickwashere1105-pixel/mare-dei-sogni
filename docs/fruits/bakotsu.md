@@ -45,8 +45,8 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - 2026-12-26 finished: all moves approved by Nick. Two-browser check (guest does each move, host sees damage, move and form) passes in tools/test_bakotsu.js (96/96 with PEER_DIR). Full film: bakotsu-full.mp4. The fruit is still `off` (Test Chest only).
 - 2026-12-26 22:50Z: Nick chose "Publish, drops in game". `off` removed: rare drop like the others.
 
-## Awakening (in the making)
+## Awakening
 - G: two legs, then the horse; G again on horseback awakens it (full Bakotsu mastery): 20 s, then 60 s of rest. G while awake ends it and returns to two legs. Ghost fire pours off the horse.
 - Z, Storm of Cuts (Nick picked it from three stills, 2026-12-30): a 300 px charge, cuts opening behind ever faster, then one great slash along the whole way at 1.2 s; everyone within 90 px of the line takes 420 and is frozen. 32 stamina, 14 s.
 - X, Hoof Quake (Nick picked it): the horse rears and stamps; splits run 275 px all around (made 25% bigger at Nick's request) with ghost fire erupting along them, a second stamp at 0.55 s, the great eruption at 1.15 s. A first bite (20%) as the split reaches each enemy, the rest of 460 at the eruption, frozen. 38 stamina, 16 s.
-- C is still the horse's own (World Split) until its awakened move is picked and built.
+- C, Thousand Cuts (Nick picked it): island-sized, camera drawn back to 2.5 on Dawn Island (a smaller patch elsewhere). Ghost fire all over, 230 cuts ever faster, a silence while they light, two cuts shore to shore at 2.35 s, then everything parts. 25% as the cuts reach each enemy, the rest of 780 at the end, frozen. 60 stamina, 60 s. Name sheet: `python3 tools/make_bakotsu_name.py`.

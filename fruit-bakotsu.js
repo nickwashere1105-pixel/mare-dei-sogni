@@ -299,8 +299,9 @@
   // the sky goes dark for the storm
   function gloom(g, now, W) {
     let a = 0; for (const S of STORMS) { if (hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 700) continue; const t = stormTime(S, now); a = max(a, .72 * clamp((t + .3) / .3, 0, 1) * clamp((CUTSTORM.life - t) / .4, 0, 1)); }
+    for (const S of ISLES) { if (!near4(S, W)) continue; const t = isleTime(S, now); a = max(a, (t > ISLE.lit ? .74 : .62) * clamp((t + .6) / .5, 0, 1) * clamp((ISLE.life - t) / .6, 0, 1)); }
     for (const S of QUAKES) { if (hypot(S.x - W.player.x, S.y - W.player.y) > 700) continue; const t = quakeTime(S, now); a = max(a, .66 * clamp((t + .4) / .4, 0, 1) * clamp((QUAKE.life - t) / .5, 0, 1)); }
-    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#0c1420'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#0c1420'; const V = W.view(); g.fillRect(V.x - 40, V.y - 40, V.w + 80, V.h + 80); g.globalAlpha = was;
   }
 
   // ---------- X awakened, Hoof Quake ----------
@@ -397,6 +398,135 @@
         }
       }
     }
+  }
+
+  // ---------- C awakened, Thousand Cuts: the whole island ----------
+  // the horse comes down, ghost fire starts up all over, and cuts open across the island, ever faster; a silence while they light one by one,
+  // then two cuts from shore to shore, the black and white frames, and everything parts. born = when the cuts start and for how long, lit = the silence, end = the two great cuts
+  const ISLE = { cuts: 230, from: .2, over: 1.75, lit: 2.0, end: 2.35, life: 3.3, rx: 580, ry: 350, spread: .95, first: .25, reach: 1400, away: 300, view: 2.5 };
+  const ISLES = [];
+  const isleName = new Image(); isleName.src = 'fx/bako-name.png';
+  const reaches = (W, S, e) => hypot(e.x - S.x, e.y - S.y) - (e.r || 8) <= (S.dawn ? ISLE.reach : ISLE.away) && (S.dawn || W.clear(S.x, S.y, e.x, e.y));
+  // where its middle is: the island's on Dawn Island, else a little way ahead
+  const isleSpot = (p, a) => { const P = window.__bkW.place(), dawn = !!P && P.id === 'dawn', TS = window.PLACES.TS; return { dawn, size: dawn ? 1 : .45, cx: ev(dawn ? P.w * TS / 2 : p.x + cos(a) * 130), cy: ev(dawn ? P.h * TS / 2 : p.y + sin(a) * 70) }; };
+  function isle(p, mv, dt, W) {
+    window.__bkW = W;
+    if (!mv.hum) { mv.hum = 1; W.tone(40, mv.wu + .1, 'sawtooth', .13, 120); W.noise(mv.wu, .11, 500); }
+    p.invuln = max(p.invuln, .1);
+    if (p.t < mv.wu) return;
+    const t = p.t - mv.wu;
+    const strike = (e, share) => W.damage(e, { ...mv, atk: Math.round((mv.atk || 0) * share), m: 1, stag: share > .5 ? mv.stag : 0, knock: share > .5 ? mv.knock : 0 }, atan2(e.y - p.y, e.x - p.x));
+    if (!mv.off) { mv.off = 1; mv.k = 0; mv.got = new Set(); mv.S = { x: p.x, y: p.y, ...isleSpot(p, p.face) }; W.noise(.9, .34, 300); W.tone(38, 1.1, 'sine', .36, -14); W.freeze(.1); W.shake(24); }
+    const S = mv.S;
+    // the first bite, as the cuts reach each one
+    if (!mv.done) for (const e of W.targets()) if (!mv.got.has(e) && reaches(W, S, e) && t >= .3 + .9 * min(1, hypot(e.x - S.x, e.y - S.y) / 1100)) { mv.got.add(e); strike(e, ISLE.first); }
+    while (mv.k < 40 && t >= ISLE.from + ISLE.over * sqrt(mv.k / 40)) { const n = mv.k++; W.noise(.05, .11, 3400 + n * 110); W.tone(700 + n * 45, .05, 'square', .045, -420); if (n % 8 === 0) W.tone(2500 + n * 30, .11, 'triangle', .06, -1200); W.shake(4 + n / 5); }
+    if (t >= ISLE.lit && !mv.hush) { mv.hush = 1; W.tone(2600, ISLE.end - ISLE.lit, 'sine', .04, -1900); W.freeze(.12); }
+    if (t >= ISLE.end && !mv.done) {
+      mv.done = 1; for (const e of W.targets()) if (mv.got.has(e) || reaches(W, S, e)) strike(e, 1 - ISLE.first);
+      W.noise(1.2, .36, 3200); W.noise(1, .28, 240); W.tone(30, 1.5, 'sine', .4, -8); W.tone(1500, .5, 'triangle', .11, -1200); W.shake(30); W.freeze(.22);
+    }
+  }
+  function isleMap(S) {
+    const r = (i) => rnd(i + S.seed), cuts = [], vents = [], RX = ISLE.rx * S.size, RY = ISLE.ry * S.size;
+    for (let i = 0; i < ISLE.cuts; i++) {
+      const big = i % 9 === 0, a = r(i * 3) * PI * 2, d = r(i * 5 + 1) ** .55 * ISLE.spread, x = S.cx + cos(a) * RX * d, y = S.cy + sin(a) * RY * d;
+      const b = (r(i * 7) - .5) * (big ? 1.8 : 2.8), half = (big ? 150 + r(i * 11) * 170 : 24 + r(i * 11) * 80) * (.55 + .45 * S.size), way = i % 2 ? 1 : -1;
+      cuts.push([x - cos(b) * half * way, y - sin(b) * half * way, x + cos(b) * half * way, y + sin(b) * half * way, big]);
+    }
+    for (let i = 0; i < 30; i++) { const a = (i * 2.4) % (PI * 2), d = sqrt((i + .5) / 30) * .92; vents.push({ x: ev(S.cx + cos(a) * RX * d), y: ev(S.cy + sin(a) * RY * d), at: .15 + 1.3 * d, kind: i % 5, big: .7 + r(i * 13) * .6 }); }
+    const great = [[S.cx - RX * 1.25, S.cy + RY * .95, S.cx + RX * 1.25, S.cy - RY * .95], [S.cx - RX * 1.15, S.cy - RY * .9, S.cx + RX * 1.15, S.cy + RY * .9]];
+    return { cuts, vents, great };
+  }
+  function isleSeen(p, m, now, W) {
+    window.__bkW = W;
+    let S = ISLES.find((q) => q.m === m);
+    if (!S) { if (p.t > m.wu + .3 || ISLES.length > 3) return; const a = p === W.player ? p.face : p.face || 0; S = { p, m, x: p.x, y: p.y, ...isleSpot(p, a), t: p.t - m.wu, at: now, seed: (round(p.x) * 3 + round(p.y) * 13) % 983 }; Object.assign(S, isleMap(S)); ISLES.push(S); }
+    S.t = p.t - m.wu; S.at = now;
+  }
+  const isleTime = (S, now) => S.t + (now - S.at) / 1000;
+  const near4 = (S, W) => hypot(S.x - W.player.x, S.y - W.player.y) < 1500;
+  // the flames: five different ones are burnt each frame, off to the side, and stood all over the island
+  const FLAMES = [];
+  function burnt(now) {
+    for (let k = 0; k < 5; k++) {
+      let c = FLAMES[k]; if (!c) { c = FLAMES[k] = document.createElement('canvas'); c.width = 96; c.height = 190; c.g = c.getContext('2d'); }
+      c.g.clearRect(0, 0, c.width, c.height); blaze(c.g, 48, 176, 1, 24 + k * 2, 130 + (k % 3) * 8, .08, now, 100 + k * 17);
+    }
+  }
+  function isleThings(add, g, now, W) {
+    let burning = false;
+    for (const S of ISLES) {
+      const t = isleTime(S, now); if (t < 0) continue;
+      const surge = t < ISLE.end ? 0 : max(0, 1 - (t - ISLE.end) / .6), die = clamp((ISLE.life - t) / .7, 0, 1);
+      for (const v of S.vents) {
+        const age = t - v.at; if (age < 0) continue;
+        const k = v.big * min(1, age / .18) * (1 + surge * .7) * die * (.5 + .5 * S.size); if (k < .15) continue;
+        if (!burning) { burnt(now); burning = true; }
+        add(v.y + 4, () => { const c = FLAMES[v.kind], w = ev(c.width * k), h = ev(c.height * k), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(c, v.x - w / 2, v.y + 4 - ev(176 * k), w, h); g.imageSmoothingEnabled = sm; });
+      }
+      const mid = (90 * max(0, 1 - t / .6) + 60 + surge * 120) * die;
+      if (mid > 8) add(S.y - 6, () => blaze(g, S.x, S.y + 2, 1, 30 + surge * 20, mid, 0, now, S.seed + 5));
+    }
+  }
+  function isleOver(g, now, W) {
+    for (let n = ISLES.length - 1; n >= 0; n--) {
+      const S = ISLES[n], t = isleTime(S, now);
+      if (t > ISLE.life || S.p.state === 'dead') { ISLES.splice(n, 1); continue; }
+      if (t < 0 || !near4(S, W)) continue;
+      const V = W.view(), wash = (col) => { g.fillStyle = col; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }, r = (i) => rnd(i + S.seed);
+      if (t < .08) wash('rgba(230,255,240,.7)');
+      // the rings from where the hooves came down
+      for (const [born, much] of [[0, 1], [.15, .7], [ISLE.end, 1.5]]) { const u = (t - born) / .7; if (u > 0 && u < 1) { const R = 30 + 700 * S.size * much * sqrt(u), [x, y] = born ? [S.cx, S.cy] : [S.x, S.y]; flat(g, x, y, R, u < .3 ? FIRE[0] : FIRE[2], 0, 0); flat(g, x, y, R - 6, FIRE[1], 3, floor(u * 20)); flat(g, x, y, R - 14, FIRE[3], 4, floor(u * 14)); } }
+      const E = ISLE.end;
+      if (t >= E && !S.boom) S.boom = now;
+      const fl = S.boom ? (now - S.boom) / 1000 : -1;
+      if (fl >= 0 && fl < .12) { // black with white cuts, then white with black ones
+        const black = fl < .065, col = black ? '#ffffff' : BONE.o; wash(black ? '#120c18' : '#f1f7f4');
+        for (let i = 0; i < S.cuts.length; i += 3) { const [x0, y0, x1, y1, big] = S.cuts[i]; needle(g, x0, y0, x1, y1, big ? 12 : 4, col); }
+        for (const [x0, y0, x1, y1] of S.great) needle(g, x0, y0, x1, y1, 46, col);
+        continue;
+      }
+      if (fl >= 0) { // everything parts down the middle, the halves drawing away, and splinters fly
+        if (!S.opened) { S.opened = 1; BOOMS.push({ x: W.player.x, y: max(S.cy, W.player.y) + 120, segs: [], main: [S.great[0], S.great[1], S.cuts[0].slice(0, 4)], t0: now }); }
+        const k = fl - .12, f = k / (ISLE.life - E - .12);
+        if (f < 1) {
+          const gap = f * f * 60 + k * 40;
+          for (let i = 0; i < S.cuts.length; i += f > .4 ? 2 : 1) {
+            const [x0, y0, x1, y1, big] = S.cuts[i], L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, w = (big ? 22 : 8) * (1 - f);
+            if (w < 2) continue;
+            for (const side of [-1, 1]) needle(g, x0 + nx * side * gap, y0 + ny * side * gap, x1 + nx * side * gap, y1 + ny * side * gap, w, side < 0 ? FIRE[0] : FIRE[2]);
+          }
+          if (k < .35) for (const s of S.great) blade(g, ...s, 70 * (1 - k / .35));
+          for (let i = 0; i < 90; i++) { const a = r(i) * PI * 2, d = r(i + 7), x = S.cx + cos(a) * ISLE.rx * S.size * d, y = S.cy + sin(a) * ISLE.ry * S.size * d, b = r(i + 3) * PI * 2, v = 60 + r(i + 5) * 300, X = x + cos(b) * v * k, Y = y + sin(b) * v * k * .7 + k * k * 140, l = 18 * (1 - f); if (l > 3) needle(g, X - cos(b) * l, Y - sin(b) * l, X + cos(b) * l, Y + sin(b) * l, 6 * (1 - f) + 2, i % 3 ? FIRE[0] : FIRE[2]); }
+        }
+      } else {
+        const hush = (t - ISLE.lit) / (E - ISLE.lit);
+        S.cuts.forEach(([x0, y0, x1, y1, big], i) => {
+          const born = ISLE.from + ISLE.over * sqrt(i / ISLE.cuts), k = (t - born) / .06; if (k < 0) return;
+          const wide = big ? 50 : 22, dx = x1 - x0, dy = y1 - y0;
+          if (k < 4) { const grow = clamp(k, .15, 1); blade(g, x0, y0, x0 + dx * grow, y0 + dy * grow, wide * (1 - clamp((k - 1) / 3, 0, 1) * .65), .6); if (k >= 1 && big) burst(g, x1, y1, 9, 10 + k * 8, 40 * (1 - k / 5), 8, i, FIRE[0]); }
+          else {
+            hair(g, x0, y0, x1, y1);
+            const lit = hush * ISLE.cuts * 1.1 - i; if (lit > 0) blade(g, x0, y0, x1, y1, big ? max(20, 50 - lit * .3) : max(8, 24 - lit * .2));
+            else if (big) blade(g, x0, y0, x1, y1, 14);
+          }
+        });
+      }
+      // the name, huge, under the island
+      const a = t - .45; if (isleName.width && a > 0 && a < 1.5) {
+        const k = V.w / 1600 < .7 ? .5 : 1, z = k * (1 + 1.2 * max(0, 1 - a / .14)), j = a < .3 ? (floor(t * 30) & 1) * 4 : 0, x = V.x + V.w / 2 + j, y = V.y + V.h * .8, was = g.globalAlpha, sm = g.imageSmoothingEnabled;
+        g.imageSmoothingEnabled = false; g.globalAlpha = was * min(1, (1.5 - a) / .25);
+        for (const fr of [floor(t * 12) % 2, 2]) g.drawImage(isleName, 0, fr * 200, 800, 200, ev(x - 800 * z), ev(y - 200 * z), ev(1600 * z), ev(400 * z));
+        g.globalAlpha = was; g.imageSmoothingEnabled = sm;
+      }
+    }
+  }
+  // the camera draws back over the whole island
+  let widened = 1;
+  function zoom(Z, W) {
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:bakowc', big = casting || ISLES.some((S) => S.dawn && near4(S, W) && isleTime(S, performance.now()) < ISLE.life - .6);
+    widened += max(-.04, min(.05, (big ? ISLE.view : 1) - widened)); Z.v = max(Z.v, round(widened * 32) / 32);
   }
 
   // ---------- X, Bone Gallop ----------
@@ -519,6 +649,8 @@
     bakowz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.12, { r: [13, 2], l: [-7, 5], lean: 9, wide: 5 }], [1.9, { r: [13, 3], l: [-7, 5], lean: 7, wide: 5 }], [1.96, { r: [6, 10], l: [-5, 6], lean: 8, wide: 5 }], [2.6, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
     // rears, both arms up, comes down with everything; up again for the second stamp
     bakowx: [[0, {}], [.7, { r: [1, -9], l: [-1, -9], lean: -6, wide: 4 }], [1, { r: [2, -10], l: [0, -10], lean: -7, wide: 4 }], [1.04, { r: [11, 8], l: [-9, 8], lean: 9, crouch: 5, wide: 8 }], [1.24, { r: [3, -8], l: [-2, -8], lean: -5, wide: 5 }], [1.39, { r: [11, 9], l: [-9, 9], lean: 9, crouch: 6, wide: 8 }], [1.75, { r: [12, -3], l: [-11, -3], lean: -2, wide: 7 }], [2.3, { r: [9, 5], l: [-8, 5], lean: 3, wide: 5 }], [3, {}]],
+    // rears for a long time, comes down, and stays with both arms thrown wide while the island is cut
+    bakowc: [[0, {}], [.6, { r: [1, -10], l: [-1, -10], lean: -7, wide: 4 }], [1, { r: [2, -11], l: [0, -11], lean: -8, wide: 4 }], [1.03, { r: [13, 9], l: [-9, 9], lean: 10, crouch: 6, wide: 9 }], [1.25, { r: [13, -2], l: [-12, -2], lean: -3, wide: 8 }], [1.9, { r: [13, -3], l: [-12, -3], lean: -4, wide: 8 }], [1.93, { r: [13, 7], l: [-9, 6], lean: 8, crouch: 4, wide: 8 }], [2.5, { r: [8, 7], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
     bakohc: [[0, {}], [.55, { r: [-3, 7], l: [1, 7], lean: 6, wide: 5 }], [1, { r: [-5, 8], l: [0, 8], lean: 8, wide: 5 }], [1.09, { r: [-2, -11], l: [-4, 5], lean: -4, wide: 4 }], [1.28, { r: [-4, -12], l: [-5, 5], lean: -6, wide: 4 }], [1.3, { r: [13, 7], l: [-9, 2], lean: 10, wide: 5 }], [1.53, { r: [12, 8], l: [-9, 3], lean: 9, wide: 5 }],
       // then both hands, faster than they can be followed
       [1.58, { r: [13, -6], l: [-8, 6], lean: 7, wide: 6 }], [1.63, { r: [-8, 6], l: [13, 5], lean: 8, wide: 6 }], [1.68, { r: [13, 6], l: [-6, -8], lean: 6, wide: 6 }], [1.73, { r: [-7, -8], l: [13, -3], lean: 7, wide: 6 }], [1.77, { r: [13, 0], l: [-8, 7], lean: 9, wide: 6 }], [1.81, { r: [-8, 0], l: [13, 4], lean: 8, wide: 6 }], [1.85, { r: [13, -7], l: [-7, 4], lean: 7, wide: 6 }], [1.89, { r: [-7, 6], l: [13, -4], lean: 8, wide: 6 }], [1.93, { r: [13, 6], l: [-9, -2], lean: 10, wide: 7 }], [2.4, { r: [8, 8], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
@@ -912,7 +1044,7 @@
     for (const b of BOOMS) if (hypot(b.x - W.player.x, b.y - W.player.y) < 760) a = max(a, .66 * (1 - clamp((now - b.t0 - 150) / 600, 0, 1)));
     for (const [p, R] of SPLITS) { const t = p.t - R.m.wu; if (t < R.m.act && hypot(R.x - W.player.x, R.y - W.player.y) < 700) a = max(a, (t > SPLIT.rise ? .7 : .45) * clamp((now - R.t0) / 300, 0, 1)); }
     for (const [p, R] of SIXES) { const t = p.t - R.m.wu; if (t < R.m.act && hypot(R.cx - W.player.x, R.cy - W.player.y) < 700) a = max(a, (t > R.m.act - SIX.hold ? .74 : .55) * clamp((now - R.t0) / 300, 0, 1)); }
-    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+    if (a <= 0) return; const was = g.globalAlpha, V = W.view(); g.globalAlpha = was * a; g.fillStyle = '#10121e'; g.fillRect(V.x - 40, V.y - 40, V.w + 80, V.h + 80); g.globalAlpha = was;
   }
   // follows a pirate through the move, mine or a friend's. true = the pirate is away, and is not to be drawn where they stand
   function reaping(p, m, s, o, now, W) {
@@ -1364,9 +1496,10 @@
     const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
     if (p.state === 'attack' && p.move && clip === 'cast:bakowz') stormSeen(p, p.move, now, W);
     const quaking = p.state === 'attack' && p.move && clip === 'cast:bakowx'; if (quaking) quakeSeen(p, p.move, now);
+    const isling = p.state === 'attack' && p.move && clip === 'cast:bakowc'; if (isling) isleSeen(p, p.move, now, W);
     if (blows(ctx, p, s, seat ? { ...o, dir: seat.k > 0 ? 1 : 3, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
     if (!seat) return false;
-    const y = p.y - ((fx && fx.lift) || 0) - (quaking ? ev(rear(p.t, p.move.wu)) : 0), awake = me ? p.awake > 0 : !!(p.fk && p.fk[5]);
+    const y = p.y - ((fx && fx.lift) || 0) - (quaking ? ev(rear(p.t, p.move.wu)) : isling ? ev(rear(p.t * QUAKE.stamp / p.move.wu < QUAKE.stamp ? p.t * .55 : 9, .55) * 1.4) : 0), awake = me ? p.awake > 0 : !!(p.fk && p.fk[5]);
     if (awake) { // awakened: ghost fire pours off the horse
       // it bursts up as he wakes, then burns steadily; at a run it lies back
       if (!q.woke) q.woke = now; const flare = max(0, 1 - (now - q.woke) / 800);
@@ -1398,7 +1531,7 @@
     if (me) { if (weapon) { W.noise(.12, .035, 4600); W.tone(1250, .1, 'triangle', .02, -700); } else if (b === 3) { W.tone(430, .3, 'sawtooth', .045, 380); W.noise(.3, .06, 2000); } else if (b === 4) { W.noise(.18, .08, 3800); W.tone(900, .2, 'triangle', .05, -600); } else W.noise(.1, .06, 1500); }
     return false;
   }
-  function things(add, g, now) {
+  function things(add, g, now, W) {
     for (let i = BLOWS.length - 1; i >= 0; i--) if (now - BLOWS[i].t0 > 600 || now < BLOWS[i].t0) BLOWS.splice(i, 1);
     for (let i = MARKS.length - 1; i >= 0; i--) if (now - MARKS[i].t0 > 320 || now < MARKS[i].t0) MARKS.splice(i, 1);
     for (const q of BLOWS) {
@@ -1411,6 +1544,7 @@
     for (const M of MARKS) add(M.t.y + 66, () => struck(g, M, now));
     for (let i = SHIFTS.length - 1; i >= 0; i--) if (now - SHIFTS[i].t0 > 440 || now < SHIFTS[i].t0) SHIFTS.splice(i, 1);
     quakeThings(add, g, now);
+    isleThings(add, g, now, W);
     for (const q of SHIFTS) add(q.p.y + 90, () => shift(g, q, now));
     for (let i = HOOVES.length - 1; i >= 0; i--) if (now - HOOVES[i].t0 > 360 || now < HOOVES[i].t0) HOOVES.splice(i, 1);
     for (const q of HOOVES) add(q.y - 1, () => hooves(g, q, now));
@@ -1418,7 +1552,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; STORMS.length = 0; QUAKES.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; STORMS.length = 0; QUAKES.length = 0; ISLES.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
   const reset = (p) => { p.awake = p.awakeCd = 0; solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -1433,7 +1567,7 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun, 'cast:bakowz': storm, 'cast:bakowx': quake }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0, p.awake > 0 ? 1 : 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); gloom(g, now, W); quakeGround(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); storming(g, now, W); quakeOver(g, now, W); }, reset, leave: clear,
+    zoom, casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun, 'cast:bakowz': storm, 'cast:bakowx': quake, 'cast:bakowc': isle }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0, p.awake > 0 ? 1 : 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); gloom(g, now, W); quakeGround(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); storming(g, now, W); quakeOver(g, now, W); isleOver(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX, SPLIT },
   });
@@ -1441,7 +1575,8 @@
   MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
     K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 }),
     K.move('World Split', 'The horse leaps and one stroke parts the world. As the hooves land a storm of cuts fills the screen, and they all open at once.', 'bakohc', 480, [.55, splitAct, .55], 46, 140, 22, { parts: 'bakoreap', short: 'World Split', icon: 'bako_graves', knock: 90, radius: 0 })];
-  // awakened: the same three keys. So far Z and X are new; C is the horse's own until its is built
+  // awakened: the same three keys. Z, X and C are all their own
   window.COMBAT.FRUITS.bakotsu.awake = [K.move('Storm of Cuts', 'You flash straight through. Behind you cut after cut opens, faster and faster, then one great slash along the whole way and they all take at once.', 'bakowz', 420, [.45, 1.3, .45], 32, 140, 14, { parts: 'bakocut', short: 'Cut Storm', icon: 'bako_cut', knock: 60, radius: 0 }),
-    K.move('Hoof Quake', 'The horse rears and stamps. The ground splits all around you, ghost fire erupts along the splits, and after a second stamp it all goes up at once.', 'bakowx', 460, [.55, 1.4, .4], 38, 150, 16, { parts: 'bakogallop', short: 'Quake', icon: 'bako_gallop', knock: 80, radius: 0 }), MOUNTED[2]];
+    K.move('Hoof Quake', 'The horse rears and stamps. The ground splits all around you, ghost fire erupts along the splits, and after a second stamp it all goes up at once.', 'bakowx', 460, [.55, 1.4, .4], 38, 150, 16, { parts: 'bakogallop', short: 'Quake', icon: 'bako_gallop', knock: 80, radius: 0 }),
+    K.move('Thousand Cuts', 'The horse comes down and the whole island is cut, faster and faster. A silence, two cuts from shore to shore, and everything parts at once.', 'bakowc', 780, [1, 2.6, .6], 60, 150, 60, { parts: 'bakoreap', short: '1000 Cuts', icon: 'bako_graves', knock: 60, radius: 0 })];
 })();

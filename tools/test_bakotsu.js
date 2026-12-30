@@ -60,6 +60,12 @@ async function together(browser, S) {
     for (let t = 0; t < 3200; t += 80) { await wait(80); const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return q.move && q.move.clip; }); if (v === 'cast:bakowx') seenX = true; if (!picX && t >= 800 && process.env.SHOTS) { picX = true; await H.page.screenshot({ path: path.join(process.env.SHOTS, 'bakowx.png') }); } }
     const hpX = await H.page.evaluate(() => window.__game.enemies[0].hp);
     check("two players, awakened X: the guest's quake hurts on the host", hpX < 9000, String(hpX)); check('two players, awakened X: the host sees the move', seenX);
+    await wait(2500); await J.page.evaluate(() => { const p = window.__game.player; p.awake = 18; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; });
+    await H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 300, q.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; e.wm = false; e.wander = 999; }); await wait(900);
+    await tap('KeyC'); let seenC = false, picC = false;
+    for (let t = 0; t < 4800; t += 80) { await wait(80); const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return q.move && q.move.clip; }); if (v === 'cast:bakowc') seenC = true; if (!picC && t >= 2400 && process.env.SHOTS) { picC = true; await H.page.screenshot({ path: path.join(process.env.SHOTS, 'bakowc.png') }); } }
+    const hpC = await H.page.evaluate(() => window.__game.enemies[0].hp);
+    check("two players, awakened C: the guest's thousand cuts hurt on the host", hpC < 9000, String(hpC)); check('two players, awakened C: the host sees the move', seenC);
   }
   check('two players: no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
 }
@@ -264,6 +270,13 @@ async function together(browser, S) {
   const bite = hp0 - await page.evaluate(() => window.__game.enemies[0].hp); await run(1400);
   const whole = hp0 - await page.evaluate(() => window.__game.enemies[0].hp);
   check('awake, X is Hoof Quake', clipX === 'cast:bakowx', String(clipX)); check('it bites behind too, then the eruption takes much more', bite > 0 && whole > bite * 2, `${bite} ${whole}`);
+  await run(2500); await page.evaluate(() => { const G = window.__game, p = G.player, e = G.enemies[0]; e.x = p.x - 400; e.y = p.y; p.awake = 18; p.state = 'move'; p.move = null; p.st = p.maxSt; p.fcd = [0, 0, 0]; });
+  const hp1 = await page.evaluate(() => window.__game.enemies[0].hp);
+  await page.keyboard.down('KeyC'); await run(60); await page.keyboard.up('KeyC');
+  const clipC = await page.evaluate(() => window.__game.player.move && window.__game.player.move.clip); await run(2400);
+  const bite1 = hp1 - await page.evaluate(() => window.__game.enemies[0].hp); await run(2000);
+  const all1 = hp1 - await page.evaluate(() => window.__game.enemies[0].hp);
+  check('awake, C is Thousand Cuts', clipC === 'cast:bakowc', String(clipC)); check('it reaches across the island, a bite and then the rest', bite1 > 0 && all1 > bite1 * 2, `${bite1} ${all1}`);
   await run(1500); await G1(); w = await who(); check('G once more ends it and goes back to two legs', !w.awake && w.h === 0 && w.cd > 55, JSON.stringify(w));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   await together(browser, S);
