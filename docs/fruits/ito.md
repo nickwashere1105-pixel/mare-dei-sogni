@@ -25,11 +25,12 @@ One move at a time, each shown to Nick. Every move works with any weapon or bare
 - Drops in the normal game, legendary (Nick 2026-12-26).
 - Shared changes on this branch: number 13 in `fruits.js`, its script tag in `game.html`, and `game.js` no longer crashes on a fruit that has no technique yet.
 
-## Awakening (in progress: do not publish until Z, X and C are built)
+## Awakening
 
-At full Ito mastery, hold the G key .6 s: 20 s awake, 60 s wait. A tap is still Sky Path (at full mastery it goes off when the key is let go). C is the ordinary move until its own is built. Nick 2026-12-30: thin strings do the attacking, no thick ones.
+At full Ito mastery, hold the G key .6 s: 20 s awake, 60 s wait. A tap is still Sky Path (at full mastery it goes off when the key is let go).  Nick 2026-12-30: thin strings do the attacking, no thick ones.
 
 - Z, Spider's Nest (Nick picked "Cutting web"): thin lines shoot out round a patch 112 ahead (radius 100), snap tight and cut three times (110, 110, 200), one chain link for the whole move, cooldown 12, stamina 40.
 - X, God Thread: sixteen lines from your back spear everybody within 230 ahead, three blows (150, 150, 220), one chain link, cooldown 16, stamina 48.
+- C, Flap Thread: two wings of thread over the island, lines rain on everything (seven hits of 70), then the wings plunge (260). Reach 960 on Dawn Island, 430 elsewhere (walls stop it). One chain link, cooldown 60, stamina 60. The view draws back to 3.4. Name lettering `fx/ito-flap.png` (`tools/make_ito_letters.js`). It stands by itself after the cast, and travels to friends in `pack`.
 
-Test: `node tools/test_ito_awake.js`. Two players: not tested yet.
+Test: `node tools/test_ito_awake.js`. Two players: `tools/test_ito_awake_online.js`.

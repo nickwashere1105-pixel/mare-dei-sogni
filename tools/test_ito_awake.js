@@ -19,6 +19,12 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? '
   await calm(); await T.foes([['marine', 120, 0], ['marine', 190, 60], ['marine', -90, 0], ['marine', 320, 0]]); await T.key('KeyX', 50); await run(200); a = await info(); check('awake, X is God Thread', a.clip === 'cast:itogod' && a.hp.every((h) => !h), JSON.stringify(a));
   await run(550); const one = (await info()).hp; await run(900); a = await info(); check('it spears those ahead, not behind or too far', a.hp[0] > 0 && a.hp[1] > 0 && a.hp[2] === 0 && a.hp[3] === 0, JSON.stringify(a));
   check('again and again, one chain link', a.hp[0] > one[0] && one[0] > 0 && a.link === 1 && a.fcd === 0, JSON.stringify([one, a]));
+  await calm(); await T.foes([['marine', 110, 0], ['marine', -250, 40], ['marine', 500, -60]]); const wide = () => ev(() => document.getElementById('game').width); const near = await wide();
+  await T.key('KeyC', 50); await run(200); a = await info(); check('awake, C is Flap Thread', a.clip === 'cast:itoflap' && a.hp.every((h) => !h) && a.fcd === 0, JSON.stringify(a));
+  await run(1500); const early = (await info()).hp; check('it strikes all round the island', early.every((h) => h > 0), JSON.stringify(early)); check('the view draws back over the island', (await wide()) >= 2000 && near < 1000, JSON.stringify([near, await wide()]));
+  await run(3700); a = await info(); check('it goes on hitting and ends with the plunge', a.hp.every((h, i) => h > early[i] * 2), JSON.stringify([early, a.hp]));
+  check('one chain link for the storm, then it is gone', a.link === 1 && await ev(() => !window.__game.player.itoStorm), JSON.stringify(a));
+  await run(1500); check('the view comes back', (await wide()) === near, String(await wide()));
   await ev(() => { window.__game.player.awake = 0.5; }); await run(1200); a = await info(); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
   await calm(); await T.key('KeyG', 80); await run(150); check('during the wait the key is Sky Path at once', (await info()).clip === 'cast:itosky');
   await run(2000); await calm(); await T.key('KeyZ', 50); await run(150); check('afterwards Z is Bullet Thread again', (await info()).clip === 'cast:itobullet');

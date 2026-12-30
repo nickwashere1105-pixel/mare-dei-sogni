@@ -5,7 +5,7 @@
 // The technique key puts the plain weapon back.
 'use strict';
 (() => {
-  const { PI, sin, cos, atan2, hypot, floor, round, min, max } = Math;
+  const { PI, sin, cos, atan2, hypot, floor, round, min, max , abs} = Math;
 
   // ================= rules =================
   // m adds up to 4.2 (budget of the fruit standard: 3.5-4.6) · range = how far the strings reach (a katana reaches 32)
@@ -99,7 +99,7 @@
     if (full && front) for (let j = 0; j < 6; j++) { const k = (now / 600 + j / 6) % 1; dot(g, x + cos(j * 2.4) * 16, y - 4 - k * 46, k < .5 ? C.white : C.pink, 2, 4); }
   }
 
-  // ================= the Awakening: at full mastery, hold the G key. 20 s awake, then 60 s of rest. New moves built one at a time: Z, Spider's Nest, and X, God Thread, so far. A tap of the key is Sky Path as ever =================
+  // ================= the Awakening: at full mastery, hold the G key. 20 s awake, then 60 s of rest. Z, Spider's Nest, X, God Thread, and C, Flap Thread. A tap of the key is Sky Path as ever =================
   const AWAKE = { time: 20, cd: 60, hold: .6 };
   const full = () => (window.COMBAT.FRUITS.ito.mast || window.COMBAT.MASTERY).xp.length;
   // the key was pressed: where an awakening is possible, wait and see whether it is held (Sky Path then goes off when the key is let go)
@@ -135,7 +135,141 @@
   }
   const godOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itogod';
 
-  function reset(p) { p.awake = p.awakeCd = p.itoKey = 0; p.itoLink = 0; p.itoT = 0; p.itoLast = null; p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
+  // C awakened, Flap Thread: two wings of thread rise off your back over the whole island, lines rain from them on everything, and at the end both wings plunge
+  // reach = how far it strikes (Dawn Island: all of it, elsewhere a wide ring, walls stop it) · hits: seconds after the release, damage, stagger. The last is the plunge
+  const FLAP = { reach: 960, away: 430, view: 3.4, plunge: 2.5, life: 3.5, hits: [[.3, 70, 20], [.6, 70, 20], [.9, 70, 20], [1.2, 70, 20], [1.5, 70, 20], [1.8, 70, 20], [2.1, 70, 20], [2.5, 260, 60]] };
+  const flap = window.FRUITKIT.move('Flap Thread', 'Two wings of thread rise over the whole island and lines rain from them on everybody in sight, seven times over, then both wings plunge. You are free to fight meanwhile. Bosses only lose balance.', 'itoflap', FLAP.hits[0][1], [1.2, .4, .6], 60, FLAP.hits[0][2], 60, { short: 'Flap Thread', parts: 'itoflap', icon: 'ito_cage', knock: 1, pierce: .5 });
+  const flapping = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itoflap';
+  const onDawn = (W) => { const P = W.place(); return !!P && P.id === 'dawn'; };
+  function loose(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; p.itoStorm = { x: p.x, y: p.y, t: p.t - m.wu, n: 0, m }; }
+  function stormTick(p, dt, W) {
+    const s = p.itoStorm; if (!s) return; s.t += dt;
+    while (s.n < FLAP.hits.length && s.t >= FLAP.hits[s.n][0]) {
+      const [, dmg, stag] = FLAP.hits[s.n]; s.n++; const b = blow(W, s.m, dmg, { stag });
+      if (s.link && p.itoLast) p.itoLast = b; // one link of the chain for the whole storm
+      const dawn = onDawn(W); for (const t of W.targets()) if (t.alive !== false && hypot(t.x - s.x, t.y - s.y) - t.r <= (dawn ? FLAP.reach : FLAP.away) && (dawn || W.clear(s.x, s.y, t.x, t.y))) { s.link = 1; W.damage(t, b, atan2(t.y - s.y, t.x - s.x)); }
+    }
+    if (s.t >= FLAP.life) p.itoStorm = null;
+  }
+  // the storm of any pirate on this screen, from the wind-up (t below 0) to the last thread: your own from its state, a friend's from what travels with them
+  function stormOf(q, W, now) {
+    if (flapping(q) && q.t < q.move.wu) return { x: q.x, y: q.y, t: q.t - q.move.wu, wu: q.move.wu };
+    if (q === W.player) return q.itoStorm ? { x: q.itoStorm.x, y: q.itoStorm.y, t: q.itoStorm.t, wu: q.itoStorm.m.wu } : null;
+    const f = q.fk; if (q.fruit !== 'ito' || !Array.isArray(f) || f.length < 8 || f[7] < 0) return null; if (q.itoSk !== f) { q.itoSk = f; q.itoSat = now; }
+    const t = f[7] + min(.3, (now - q.itoSat) / 1000); return t < FLAP.life ? { x: f[5], y: f[6], t, wu: flap.wu } : null;
+  }
+  // thousands of pixels a frame: the threads are written into one picture of the view and laid down once. Threads always on top of their shadows
+  let SHEET = null;
+  function sheet2() {
+    if (SHEET) return SHEET;
+    const c = document.createElement('canvas'), g = c.getContext('2d'); let im = null, px = null, x0 = 0, y0 = 0, w = 1, h = 1;
+    const ink = (hex) => { const v = parseInt(hex.slice(1), 16); return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0; };
+    const S = {
+      ink: { dark: ink(C.dark), rose: ink(C.rose), pink: ink(C.pink), pale: ink(C.pale), white: ink(C.white) },
+      open(V) { x0 = floor(V.x / 2) * 2; y0 = floor(V.y / 2) * 2; w = Math.ceil(V.w / 2) + 2; h = Math.ceil(V.h / 2) + 2; if (c.width < w || c.height < h) { c.width = max(c.width, w); c.height = max(c.height, h); im = null; } if (!im) { im = g.createImageData(c.width, c.height); px = new Uint32Array(im.data.buffer); } px.fill(0); },
+      dot(x, y, col) { const i = (x - x0) >> 1, j = (y - y0) >> 1; if (i >= 0 && j >= 0 && i < w && j < h) px[j * c.width + i] = col; },
+      line(ax, ay, bx, by, col, under = true) {
+        let X = (ax - x0) / 2, Y = (ay - y0) / 2; const dx = (bx - ax) / 2, dy = (by - ay) / 2, n = max(1, Math.ceil(max(abs(dx), abs(dy))));
+        if ((X < 0 && X + dx < 0) || (Y < 0 && Y + dy < 0) || (X > w && X + dx > w) || (Y > h && Y + dy > h)) return;
+        for (let k = 0; k <= n; k++) { const i = floor(X + dx * k / n), j = floor(Y + dy * k / n); if (i < 0 || j < 0 || i >= w || j >= h) continue; const o = j * c.width + i; px[o] = col; if (under && j + 1 < h && (i + j) % 3 && !px[o + c.width]) px[o + c.width] = S.ink.dark; }
+      },
+      glint(x, y, r) { for (let k = -r; k <= r; k += 2) { const col = abs(k) < r * .6 ? S.ink.white : S.ink.pale; S.dot(x + k, y, col); S.dot(x, y + k, col); } for (const i of [-2, 2]) for (const j of [-2, 2]) S.dot(x + i, y + j, S.ink.pale); },
+      put(out) { g.putImageData(im, 0, 0); const s0 = out.imageSmoothingEnabled; out.imageSmoothingEnabled = false; out.drawImage(c, 0, 0, w, h, x0, y0, w * 2, h * 2); out.imageSmoothingEnabled = s0; },
+    };
+    return (SHEET = S);
+  }
+  const sm = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
+  function storm(g, q, s, W) {
+    const V = W.view(), S = sheet2(), K = S.ink, t = s.t, size = onDawn(W) ? 1 : .55, fade = sm((t - 2.85) / (FLAP.life - 2.85)), tone = [K.white, K.pale, K.pink];
+    const grow = sm((t + s.wu) / (s.wu * .92)), dive = sm((t - FLAP.plunge + .28) / .28), rx = 640 * size, ry = 392 * size;
+    const root = [s.x, s.y - 26];
+    // on Dawn Island the wings and the rain lie over the island's middle, wherever you stand on it
+    const P0 = W.place(), mx = onDawn(W) ? P0.w * window.PLACES.TS / 2 : s.x, my = onDawn(W) ? P0.h * window.PLACES.TS / 2 : s.y;
+    g.fillStyle = `rgba(30,4,22,${(.3 * sm((t + s.wu) / .5) * (1 - fade)).toFixed(3)})`; g.fillRect(V.x, V.y, V.w, V.h);
+    S.open(V);
+    const bit = (i) => fade > 0 && rnd(i) < fade;
+    // the wings: forty-six threads, up out of your back, out over the island and down at their ends; at the end they all drive into the ground
+    for (let k = 0; k < 46; k++) {
+      const side = k % 2 ? 1 : -1, i = k >> 1, beat = sin(t * 7 - i * .22) * (1 - dive);
+      const tip0 = [mx + side * (170 + i * 24 + rnd(k * 3.3) * 30) * size, my + (-470 + (i - 11) * (i - 11) * 1.15 + beat * 34) * size], land = [mx + side * (30 + i * 24 + rnd(k * 7.1) * 40) * size, my + (rnd(k * 5.3) - .5) * ry * 1.5];
+      const tip = [tip0[0] + (land[0] - tip0[0]) * dive, tip0[1] + (land[1] - tip0[1]) * dive];
+      const P = [root, [mx + side * (20 + i * 8) * size, my - (330 + i * 7 + beat * 20) * size], [mx + side * (110 + i * 19) * size, my - (560 - i * 8 + beat * 40) * size], tip];
+      const u1 = max(0, min(1, grow * 1.25 - i * .009)); if (u1 <= 0) continue; let a = root; const N = 30;
+      for (let j = 1; j <= N; j++) { const b = curveAt(P, u1 * j / N); if (!bit(k * 41 + j)) { const up = fade * fade * 80 * rnd(k + j * 3); S.line(a[0], a[1] - up, b[0], b[1] - up, fade > .25 ? K.pink : tone[k % 3]); } a = b; }
+      if (!fade && (dive <= 0 || dive >= 1)) S.glint(a[0], a[1], 6);
+    }
+    // the rain: line after line falls out of the wings and stands a moment in the ground
+    if (t > .05 && t < FLAP.plunge) {
+      const n = floor(360 * size), per = .46;
+      for (let i = 0; i < n; i++) {
+        const at = t - i / n * per - .05; if (at < 0) continue; const cyc = floor(at / per), a = at - cyc * per, sd = i * 61 + cyc * 977;
+        const an = rnd(sd) * 6.283, d = Math.sqrt(rnd(sd + 1)) * .98, x = mx + cos(an) * rx * d, y = my + sin(an) * ry * d, H = 240 + rnd(sd + 2) * 220, lean = .28, col = tone[sd % 3];
+        if (a < .17) { const k = a / .17, k0 = max(0, k - .55); S.line(x - H * lean * (1 - k0), y - H * (1 - k0), x - H * lean * (1 - k), y - H * (1 - k), col); }
+        else { const k = (a - .17) / (per - .17), len = 64 * (1 - k); S.line(x - len * lean, y - len, x, y, col); if (k < .45) { S.glint(x, y, 8 - floor(k * 8)); const r = 8 + k * 46; for (let j = 0; j < 4; j++) { const b = j * 1.57 + sd; S.line(x + cos(b) * r * .6, y + sin(b) * r * .3, x + cos(b) * r, y + sin(b) * r * .55, K.pink, false); } } }
+      }
+    }
+    // threads left standing in the island
+    const left = min(1, max(0, (t - .2) / 2)) * floor(150 * size);
+    for (let i = 0; i < left; i++) { if (bit(i * 7)) continue; const an = rnd(i * 13 + 2) * 6.283, d = Math.sqrt(rnd(i * 13 + 3)), x = mx + cos(an) * rx * d, y = my + sin(an) * ry * d; S.line(x - 6 - rnd(i) * 6, y - 22 - rnd(i + 5) * 20, x, y, i % 2 ? K.pink : K.rose, false); }
+    // each time it strikes, a ring runs out; the plunge: three rings, great crosses where the wings went in, torn thread thrown up
+    for (let n = 0; n < FLAP.hits.length - 1; n++) { const a = t - FLAP.hits[n][0]; if (a < 0 || a > .22) continue; ringOf(S, mx, my, rx * sm(a / .22), ry * sm(a / .22), K.pale, 3); }
+    const p = t - FLAP.plunge;
+    if (p >= 0) {
+      for (let j = 0; j < 3; j++) { const a = p - j * .11; if (a > 0 && a < .5) ringOf(S, mx, my, rx * 1.35 * sm(a / .5), ry * 1.35 * sm(a / .5), [K.white, K.pale, K.pink][j], a < .25 ? 1 : 3); }
+      if (p < .55) for (let k = 0; k < 46; k += 2) { const side = (k >> 1) % 2 ? 1 : -1, i = k >> 1, x = mx + side * (30 + i * 24 + rnd(k * 7.1) * 40) * size, y = my + (rnd(k * 5.3) - .5) * ry * 1.5, r = floor(46 * (1 - p / .55)); S.line(x - r, y, x + r, y, K.white); S.line(x, y - r * 2.4, x, y + r * .5, K.white); S.line(x - r * .6, y - r * .6, x + r * .6, y + r * .4, K.pink, false); S.line(x + r * .6, y - r * .6, x - r * .6, y + r * .4, K.pink, false); }
+      for (let i = 0; i < 420 * size; i++) { const an = rnd(i * 17) * 6.283, d = Math.sqrt(rnd(i * 17 + 1)), v = 150 + rnd(i * 17 + 2) * 330, x = mx + cos(an) * (rx * d + p * 90), y = my + sin(an) * (ry * d + p * 50) - v * p + 260 * p * p; if (!bit(i * 3)) S.line(x, y, x + cos(an) * 6, y - 8 + rnd(i) * 10, tone[i % 3], false); }
+    }
+    if (!fade) S.glint(root[0], root[1], 14 + floor(sin(t * 30) * 4));
+    S.put(g);
+    const white = p >= 0 && p < .16 ? .85 * (1 - p / .16) : t >= 0 && t < .1 ? .45 * (1 - t / .1) : 0; if (white > 0) { g.fillStyle = `rgba(255,240,248,${white.toFixed(3)})`; g.fillRect(V.x, V.y, V.w, V.h); }
+  }
+  function ringOf(S, x, y, rx, ry, col, gap) { let a = null; for (let i = 0; i <= 120; i++) { const t = i / 120 * 6.283, w = 1 + (rnd(i % 120) - .5) * .04, b = [x + cos(t) * rx * w, y + sin(t) * ry * w]; if (a && i % gap === 0) S.line(a[0], a[1], b[0], b[1], col); a = b; } }
+
+  // the name, huge: フラップスレッド, slammed on letter by letter (painted by tools/make_ito_letters.js); at the end a thread cuts it in two
+  const TITLE = { from: .3, gap: .05, out: 1.9, gone: .5, cw: 132, ch: 150, step: 90, rise: 8, n: 8, art: typeof Image === 'function' ? new Image() : {} };
+  TITLE.art.src = 'fx/ito-flap.png';
+  let titleBuf = null, letterBuf = null;
+  function title(ctx, W) {
+    const now = performance.now(); let s = null; for (const q of crewOf(W)) { const o = stormOf(q, W, now); if (o && o.t >= TITLE.from && o.t < TITLE.out + TITLE.gone && hypot(o.x - W.player.x, o.y - W.player.y) < 1000) { s = o; break; } }
+    if (!s || !TITLE.art.complete || !TITLE.art.width) return;
+    if (!titleBuf) { titleBuf = document.createElement('canvas'); letterBuf = document.createElement('canvas'); }
+    const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2); if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
+    const g = titleBuf.getContext('2d'), a = s.t - TITLE.from, out = max(0, (s.t - TITLE.out) / TITLE.gone), fade = 1 - out, m = GW / 800, big = .9, cx = GW / 2, cy = GH * .78, beat = floor(a * 24);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
+    const poly = (col, P) => { g.fillStyle = col; g.beginPath(); for (const [x, y] of P) g.lineTo(floor(x / 2) * 2, floor(y / 2) * 2); g.fill(); };
+    g.globalAlpha = .7 * fade; const open = sm(a / .12), top = [], bot = [];
+    for (let i = 0; i <= 40; i++) { const x = i / 40 * GW, y = cy - (i / 40 - .5) * TITLE.rise * TITLE.n * big * m; top.push([x, y - (60 + rnd(i * 33 + beat) * 16) * m * open]); bot.push([x, y + (60 + rnd(i * 57 + beat) * 16) * m * open]); }
+    poly('#2a0618', [...top, ...bot.reverse()]);
+    // taut threads humming along the band
+    g.globalAlpha = fade; for (const [off, col] of [[-78, C.pale], [-68, C.rose], [68, C.rose], [78, C.pale]]) for (let x = 0; x < GW * open; x += 2) { const y = cy - (x / GW - .5) * TITLE.rise * TITLE.n * big * m + off * m + sin(x * .05 + a * 40) * 1.5; g.fillStyle = col; g.fillRect(x, floor(y / 2) * 2, 2, 2); }
+    g.globalAlpha = 1;
+    const { cw, ch, step, rise, n } = TITLE, L = letterBuf.getContext('2d'); if (letterBuf.width !== cw) { letterBuf.width = cw; letterBuf.height = ch; }
+    for (let i = 0; i < n; i++) {
+      const d = a - i * TITLE.gap; if (d < 0) continue;
+      const k = min(1, d / .11), size = (1 + (1 - k) * (1 - k) * 2.2) * m * big, jolt = d < .34 ? (.34 - d) * 30 : 1;
+      const x = cx + (i - (n - 1) / 2) * step * big * m + round((rnd(beat * 7 + i) - .5) * jolt) * m, y = cy - (i - (n - 1) / 2) * rise * big * m + round((rnd(beat * 11 + i) - .5) * jolt) * m + sin(a * 7 - i * .8) * 3 * m;
+      L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, cw, ch); L.drawImage(TITLE.art, i * cw, 0, cw, ch, 0, 0, cw, ch); L.globalCompositeOperation = 'source-atop';
+      const shine = ((a * 1.4) % 1) * 1600 - 200 - i * step; L.fillStyle = 'rgba(255,255,255,.75)'; for (let yy = 0; yy < ch; yy++) { L.fillRect(round(shine - yy * .6), yy, 16, 1); L.fillRect(round(shine - yy * .6) + 24, yy, 5, 1); }
+      if (d >= .11 && d < .2) { L.fillStyle = C.white; L.fillRect(0, 0, cw, ch); }
+      if (!out) g.drawImage(letterBuf, round(x - cw * size / 2), round(y - ch * size / 2), round(cw * size), round(ch * size));
+      else for (const half of [0, 1]) { g.globalAlpha = fade; const dir = half ? 1 : -1; g.drawImage(letterBuf, 0, half * ch / 2, cw, ch / 2, round(x - cw * size / 2 + dir * sm(out) * 160 * m), round(y - ch * size / 2 + half * ch / 2 * size + dir * sm(out) * 36 * m), round(cw * size), round(ch / 2 * size)); g.globalAlpha = 1; }
+    }
+    if (out > 0 && out < .5) { g.globalAlpha = 1 - out * 2; poly(C.white, [[0, cy + 34 * m], [GW, cy - 34 * m - 3], [GW, cy - 34 * m + 3], [0, cy + 34 * m + 6]]); g.globalAlpha = 1; }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.restore();
+  }
+  // the noise and the shake of it, for whoever is near enough
+  function stormSound(q, W, now) {
+    const s = stormOf(q, W, now); if (!s) { q.itoHeardAt = null; return; }
+    const was = q.itoHeardAt == null ? -9 : q.itoHeardAt, t = s.t, mine = q === W.player; q.itoHeardAt = t; if (hypot(s.x - W.player.x, s.y - W.player.y) > 1000) return;
+    if (was === -9 && t < 0) { W.tone(90, s.wu, 'sine', .16, 220); W.tone(500, s.wu, 'triangle', .06, 1600); W.noise(s.wu, .09, 4200); }
+    if (was < 0 && t >= 0) { W.noise(.9, .24, 5600); W.tone(2600, .4, 'triangle', .08, -2000); W.tone(60, 1, 'sine', .2, -22); W.shake(12); if (mine) W.freeze(.08); }
+    if (t > 0 && t < FLAP.plunge && floor(t * 11) > floor(max(0, was) * 11)) { W.noise(.09, .06, 6200); W.tone(1400 + rnd(floor(t * 11)) * 900, .09, 'sine', .035, -900); }
+    for (let n = 0; n < FLAP.hits.length - 1; n++) if (was < FLAP.hits[n][0] && t >= FLAP.hits[n][0]) { W.noise(.2, .12, 700); W.tone(70, .2, 'sine', .14, -20); W.shake(5); }
+    if (was < TITLE.from && t >= TITLE.from) [523, 784, 1046, 1568].forEach((f, j) => W.tone(f, .5, 'sine', .05, 80, j * .07));
+    if (was < FLAP.plunge && t >= FLAP.plunge) { W.shake(24); W.noise(1.3, .3, 800); W.noise(.7, .24, 5600); [88, 60, 42].forEach((f, j) => W.tone(f, .9, 'sawtooth', .1, -18, j * .08)); W.tone(3000, .5, 'triangle', .07, -2700); if (mine) W.freeze(.14); }
+  }
+
+  function reset(p) { p.itoStorm = null; p.awake = p.awakeCd = p.itoKey = 0; p.itoLink = 0; p.itoT = 0; p.itoLast = null; p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
   function zoom(Z, W) {
     const now = performance.now(), me = W.player; let v = 1;
     for (const q of crewOf(W)) {
@@ -145,7 +279,10 @@
       v = max(v, 1 + k * k * (3 - 2 * k));
     }
     Z.v = max(Z.v, round(v * 16) / 16);
+    let big = false; for (const q of crewOf(W)) { const s = stormOf(q, W, now); if (s && s.t < FLAP.plunge + .5 && hypot(s.x - me.x, s.y - me.y) < 1000) big = true; }
+    wide += max(wide > 1.2 ? -.04 : -.012, min(big ? .075 : 0, (big ? FLAP.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
   }
+  let wide = 1;
   // the cage of any pirate on this screen: your own from its state, a friend's from what travels with them
   function cageOf(q, W, now) {
     if (q === W.player) return q.itoCage || null;
@@ -220,6 +357,7 @@
 
   casts.itoweb = casts.itopara;
   casts.itogod = casts.itocage;
+  casts.itoflap = casts.itocage;
 
   // ================= pictures =================
   const C = { dark: '#a8366c', rose: '#f0609c', pink: '#ffa8cc', pale: '#ffe0ee', white: '#ffffff' };
@@ -610,7 +748,7 @@
   }
 
   function under(g, now, W) {
-    for (const q of crewOf(W)) { if (awakeSeen(q, W.player) && q.state !== 'dead') stir(g, q, now); if (webOf(q) || godOf(q)) q.move.jetBlow = 1; }
+    for (const q of crewOf(W)) { if (awakeSeen(q, W.player) && q.state !== 'dead') stir(g, q, now); if (webOf(q) || godOf(q) || flapping(q)) q.move.jetBlow = 1; }
     for (const q of crewOf(W)) { const links = chainOf(q, W); if (links) chain(g, q, links, now, false); if (skyOf(q)) q.move.jetBlow = 1; const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
     for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
@@ -623,15 +761,19 @@
       if (paraOf(q)) { puppets(g, q, now, W); continue; }
       if (webOf(q)) { nest(g, q); continue; }
       if (godOf(q)) { wings(g, q, W); continue; }
+      if (flapping(q)) continue;
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
       if (n === 3) claw(g, q, i); else if (n === 2) cross(g, q, i); else slash(g, q, n, i);
       if (q.t >= m.wu + m.act * .4) { if (!m.itoHit) m.itoHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .4) / (m.act * .6 + m.rec); for (const e of m.itoHit) seam(g, e, n, k); }
     }
   }
+  // the storm lies over everything else
+  function storms(g, now, W) { for (const q of crewOf(W)) { const s = stormOf(q, W, now); if (s) storm(g, q, s, W); } }
   // the whistle of the thread, once for each blow, for whoever is near enough to hear it
   function world(W) {
     const now = performance.now();
     for (const q of crewOf(W)) {
+      stormSound(q, W, now); if (flapping(q)) continue;
       const c = cageOf(q, W, now);
       if (c) { // a clang for every slice, a boom for the crush
         const n = CAGE.slices.filter((v) => c.t >= v[0]).length, was = q.itoN || 0, near = hypot(c.x - W.player.x, c.y - W.player.y) <= 340, mine = q === W.player; q.itoN = n;
@@ -688,13 +830,13 @@
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
     fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Chain: every blow that lands makes the next 3% stronger, up to 15%. It comes apart after 3 seconds without one.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage] },
-    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itogod': stab, 'cast:itoweb': slice, 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
-    tick: (p, dt, W) => { awakeTick(p, dt, W); cageTick(p, dt, W); }, zoom, reset, gear: key, air, body,
+    casts, attack, use, hit, under, over: (g, now, W) => { over(g, now, W); storms(g, now, W); }, world, fine: (ctx, now, W) => title(ctx, W), sound: () => true, cast: () => true, run: { 'cast:itoflap': loose, 'cast:itogod': stab, 'cast:itoweb': slice, 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
+    tick: (p, dt, W) => { awakeTick(p, dt, W); cageTick(p, dt, W); stormTick(p, dt, W); }, zoom, reset, gear: key, air, body,
     hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}${W.mastery() < full() && !(p.awake > 0) ? '' : p.awake > 0 ? ` · <b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? ` · Awakening in ${Math.ceil(p.awakeCd)}s` : ' · hold: Awakening'}${p.itoLink ? ` · Chain +${Math.round(p.itoLink * CHAIN.per * 100)}%` : ''}</div>`, hudKey: (p) => `${Math.ceil(p.itoG || 0)}.${p.itoLink || 0}.${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     sheet: (F, W) => (F.id !== 'ito' ? '' : `<div class="fr"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd><div><b>Sky Path</b><small>${W.abilityDamage(F, { dmg: SKY.dmg })} damage · ${SKY.stam} stamina · ${SKY.cd}s cooldown</small><p>Strings catch a cloud: you swing over your enemies, out of their reach, and dive on them.</p></div></div>`), leave: (W) => reset(W.player), deal,
-    pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100, p.itoLink || 0, p.awake > 0 ? 1 : 0] : p.itoLink || p.awake > 0 ? [0, 0, -1, p.itoLink || 0, p.awake > 0 ? 1 : 0] : 0),
+    pack: (p) => { const c = p.itoCage, st = p.itoStorm, a = p.awake > 0 ? 1 : 0; if (!c && !st && !p.itoLink && !a) return 0; const out = c ? [Math.round(c.x), Math.round(c.y), Math.round(c.t * 100) / 100, p.itoLink || 0, a] : [0, 0, -1, p.itoLink || 0, a]; if (st) out.push(Math.round(st.x), Math.round(st.y), Math.round(st.t * 100) / 100); return out; },
     status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank }, ito_para: { hold: true, max: PARA.hold, shape: hung, draw: dangle } },
     icons: { ito_cage: ['....k....', '..kkwkk..', '.kwkwkwk.', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk'], ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });
-  window.COMBAT.FRUITS.ito.awake = [spiders, god, birdcage]; // after add: it makes the fruit anew. C stays the ordinary one until its own is built
+  window.COMBAT.FRUITS.ito.awake = [spiders, god, flap]; // after add: it makes the fruit anew
 })();
