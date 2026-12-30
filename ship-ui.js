@@ -7,15 +7,17 @@ window.SHIPUI = (() => {
 
   // ================= wood =================
   // the pictures of these windows are drawn small, 400 × 225, and shown four times as big
-  // outline, inner shadow, shade, plate, rim light, rim bright, hot: the sticker look of the menus (ui.css)
-  const W = ['#15132a', '#1d1c27', '#2b2a36', '#34333f', '#ececf2', '#ffffff', '#ffd23a'];
+  // outline, inner shadow, shade, plate, rim light, rim bright, hot: the night look of the menus (ui.css)
+  const W = ['#000000', '#0a0a0c', '#0e0e11', '#17171c', '#55545c', '#c9c7cf', '#f0d488'];
   const kit = (g) => {
   const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  function board(x, y, w, h, seed = 1, deep = 0) { const round = (i, c) => { R(x + i + 2, y + i, w - 2 * i - 4, h - 2 * i, c); R(x + i, y + i + 2, w - 2 * i, h - 2 * i - 4, c); R(x + i + 1, y + i + 1, w - 2 * i - 2, h - 2 * i - 2, c); }; round(0, W[0]); round(1, W[4]); round(3, W[0]); round(4, deep ? W[2] : W[3]); }
-  function plate(x, y, on, hot, down) { const p = down ? 1 : 0; R(x + 1, y, 24, 26, W[0]); R(x, y + 1, 26, 24, W[0]); R(x + 1, y + 1, 24, 24, on ? '#f4cc64' : hot ? W[6] : W[5]); R(x + 1, y + 24, 24, 1, on ? '#a87a2a' : W[2]); R(x + 2, y + 2, 22, 22, W[1]); R(x + 3, y + 3 + p, 20, 20 - p, on ? W[4] : hot ? W[4] : W[3]); R(x + 3, y + 3 + p, 20, 1, on || hot ? W[5] : W[4]); R(x + 3, y + 22, 20, 1, W[2]); return p; }
+  function board(x, y, w, h, seed = 1, deep = 0) { R(x, y, w, h, '#3a3940'); R(x + 1, y + 1, w - 2, h - 2, deep ? W[1] : W[2]); }
+  function plate(x, y, on, hot, down) { R(x, y, 26, 26, on || hot ? '#8d8b94' : '#3a3940'); R(x + 1, y + 1, 24, 24, on ? '#34343c' : hot ? '#24242a' : '#121216'); if (on) for (const [a, b] of [[0, 0], [24, 0], [0, 24], [24, 24]]) R(x + a, y + b, 2, 2, '#ffffff'); return down ? 1 : 0; }
+  // a little picture on a plate is pale, like the rest of the night look
+  const pale = (c, x, y) => { g.filter = 'grayscale(1) brightness(1.45)'; g.drawImage(c, x, y); g.filter = 'none'; };
 
-  const paper = (x, y, w, h, seed = 1) => { R(x, y, w, h, '#6a6880'); R(x + 1, y + 1, w - 2, h - 2, '#2b2a36'); for (let i = 0; i < w * h / 420; i++) R(x + 2 + floor(rnd(i * 3 + seed) * (w - 6)), y + 2 + floor(rnd(i * 5 + seed) * (h - 5)), 2, 1, '#31303d'); };
-  return { R, board, plate, paper }; };
+  const paper = (x, y, w, h, seed = 1) => { R(x, y, w, h, '#3a3940'); R(x + 1, y + 1, w - 2, h - 2, '#0e0e11'); for (let i = 0; i < w * h / 420; i++) R(x + 2 + floor(rnd(i * 3 + seed) * (w - 6)), y + 2 + floor(rnd(i * 5 + seed) * (h - 5)), 2, 1, '#121216'); };
+  return { R, board, plate, paper, pale }; };
 
   // ================= little pictures =================
   const PAL = { k: '#2a181c', w: '#f8f4ea', s: '#ccd4de', S: '#8a96aa', n: '#c08a56', N: '#80503a', y: '#f4cc64', o: '#e8904a', a: '#f6b06a', O: '#c05a30', r: '#dc4c4c', b: '#5a9ae0', g: '#5cd060', G: '#2f9a50', t: '#3fb0a8' };
@@ -137,7 +139,7 @@ window.SHIPUI = (() => {
   function tab(id, quiet) { if (S1.tab === id) return; S1.tab = id; S1.sel = null; S1.n = 1; S1.msg = null; S1.sure = null; S1.at = null; if (!quiet) blip(520); if (S1.P.turned) S1.P.turned(S1); render(); }
   function draw(now) {
     g.clearRect(0, 0, VW, VH); S1.hot = []; const P = S1.P, side = !!P.side; g.drawImage(once('wb4', () => slab(390, 34, 3)), 5, 189);
-    const key = (id, k, x, on, go, tip) => { S1.hot.push({ id, x, y: 193, w: 26, h: 26, go, tip }); const p = plate(x, 193, on, S1.over === id, S1.down === id), c = icon(k); g.drawImage(c, x + 13 - ceil(c.width / 2), 206 - ceil(c.height / 2) + p); }; key('back', 'back', 11, false, () => (S1.back ? goBack() : close()), S1.back ? 'Back' : 'Leave');
+    const key = (id, k, x, on, go, tip) => { S1.hot.push({ id, x, y: 193, w: 26, h: 26, go, tip }); const p = plate(x, 193, on, S1.over === id, S1.down === id), c = icon(k); K.pale(c, x + 13 - ceil(c.width / 2), 206 - ceil(c.height / 2) + p); }; key('back', 'back', 11, false, () => (S1.back ? goBack() : close()), S1.back ? 'Back' : 'Leave');
     const L = tabs(), x1 = round(200 - (L.length * 29 - 3) / 2); L.forEach(([id, k, t], i) => key('t' + id, k, x1 + i * 29, S1.tab === id, () => tab(id), t)); const up = val(P.right); if (up) key('right', up[0], VW - 37, false, up[2], up[1]); if (P.draw) P.draw(g, now, S1, K);
     const t = S1.hot.find((h) => h.id === S1.over), e = $('.tip'); if (t && t.tip) { e.style.display = 'block'; e.textContent = t.tip; e.style.left = min(1480, max(120, (t.x + t.w / 2) * 4)) + 'px'; e.style.top = t.y * 4 - 10 + 'px'; } else e.style.display = 'none';
   }

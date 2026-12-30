@@ -1,20 +1,27 @@
-/* Mare dei Sogni — the look of every menu: stickers. A blue backdrop, thick light frames with a navy outline, dark tiles, red title badges and round pill buttons.
-   It follows a picture Nick sent (ART-STYLE.md). The game screen (HUD) keeps the crimson blades, the last sections of this file.
-   Titles: 'Sticker' (Lilita One). Everything that is read: 'Card' (Fredoka), sized to take the room the narrow letters took before. The HUD keeps Jersey 15.
+/* Mare dei Sogni — the look of every screen: night. Near black, thin pale lines, small corner marks around what is chosen, a big brush-written word for the screen you are on.
+   It follows the pictures Nick sent (ART-STYLE.md). Menus first, then the game screen.
+   Headings: 'Sticker' (Righteous). Everything that is read: 'Card' (Poppins). The big words: 'Script' (Damion).
    Screens only use the names --txt, --parch, --gold … Loaded after the styles of the page, so it only says what changes. */
-@font-face{font-family:'Card';src:url(fonts/fredoka.woff2) format('woff2');font-weight:100 900;size-adjust:80%;font-display:swap}
-@font-face{font-family:'Card';src:url(fonts/fredoka-ext.woff2) format('woff2');font-weight:100 900;size-adjust:80%;font-display:swap;unicode-range:U+100-24F,U+1E00-1EFF}
-@font-face{font-family:'Sticker';src:url(fonts/lilita.woff2) format('woff2');font-weight:100 900;size-adjust:72%;font-display:swap}
-@font-face{font-family:'Deck';src:url(fonts/pixelify.woff2) format('woff2');font-weight:700;size-adjust:66%;font-display:swap}
-@font-face{font-family:'Jersey 15';src:url(fonts/jersey15.woff2) format('woff2');font-display:swap}
-html:root,html :is(#iv,#sv,#cv,#lv) :is(.top,.bot),html #bottom,html #top,html #hud{--bg:#2b2a36;--well:#1f1e29;--sel:#2f6be0;--off:#77748c;--hair:#46445a;--line:#4c4a60;--line2:#6a6880;--gold:#ffd23a;--gold2:#e8224e;--brown2:#e8224e;--parch:#ffffff;--parch2:#ff8aa4;--txt:#eeedf5;--dim:#bbb8cc;--good:#4be0a0;--bad:#ff7088;--sh:0 3px 0 #15132a;--sh2:0 2px 0 #15132a}
-html:root{--bg2:#2b2a36;--head:'Sticker','Card',sans-serif;--body:'Card','Jersey 15',sans-serif;--paper:#2b2a36;--wood:#1f1e29;--line-ink:#15132a;--frame:#ececf2;--red2:#e8224e;
-  --back:radial-gradient(rgba(255,255,255,.09) 2px,transparent 3px) 0 0/18px 18px,repeating-linear-gradient(-28deg,transparent 0 110px,rgba(10,18,104,.34) 110px 200px),linear-gradient(#2553d6,#152c94);
+@font-face{font-family:'Card';src:url(fonts/poppins-400.woff2) format('woff2');font-weight:100 449;size-adjust:78%;font-display:swap}
+@font-face{font-family:'Card';src:url(fonts/poppins-500.woff2) format('woff2');font-weight:450 549;size-adjust:78%;font-display:swap}
+@font-face{font-family:'Card';src:url(fonts/poppins-600.woff2) format('woff2');font-weight:550 900;size-adjust:78%;font-display:swap}
+@font-face{font-family:'Sticker';src:url(fonts/righteous-400.woff2) format('woff2');font-weight:100 900;size-adjust:76%;font-display:swap}
+@font-face{font-family:'Script';src:url(fonts/damion-400.woff2) format('woff2');font-weight:100 900;size-adjust:90%;font-display:swap}
+@font-face{font-family:'Card';src:url(fonts/poppins-400-ext.woff2) format('woff2');font-weight:100 449;size-adjust:78%;font-display:swap;unicode-range:U+100-24F,U+1E00-1EFF}
+@font-face{font-family:'Card';src:url(fonts/poppins-500-ext.woff2) format('woff2');font-weight:450 549;size-adjust:78%;font-display:swap;unicode-range:U+100-24F,U+1E00-1EFF}
+@font-face{font-family:'Card';src:url(fonts/poppins-600-ext.woff2) format('woff2');font-weight:550 900;size-adjust:78%;font-display:swap;unicode-range:U+100-24F,U+1E00-1EFF}
+@font-face{font-family:'Sticker';src:url(fonts/righteous-400-ext.woff2) format('woff2');font-weight:100 900;size-adjust:76%;font-display:swap;unicode-range:U+100-24F,U+1E00-1EFF}
+@font-face{font-family:'Script';src:url(fonts/damion-400-ext.woff2) format('woff2');font-weight:100 900;size-adjust:90%;font-display:swap;unicode-range:U+100-24F,U+1E00-1EFF}
+html:root,html :is(#iv,#sv,#cv,#lv) :is(.top,.bot),html #bottom,html #top,html #hud{--bg:#0d0d10;--well:#000;--sel:#27272d;--off:#6c6a72;--hair:#2b2a31;--line:#3a3940;--line2:#66646c;--gold:#f0d488;--gold2:#c9c7cf;--brown2:#c9c7cf;--parch:#ffffff;--parch2:#cfcdd6;--txt:#ecebef;--dim:#9c9aa3;--good:#3fd089;--bad:#ff5b68;--sh:none;--sh2:none}
+html:root{--bg2:#0d0d10;--head:'Sticker','Card',sans-serif;--body:'Card','Jersey 15',sans-serif;--script:'Script',cursive;--paper:#0e0e11;--wood:#000;--line-ink:#000;--frame:rgba(255,255,255,.22);--red2:#fff;
+  --back:radial-gradient(ellipse 70% 80% at 62% 45%,#1d1d24,#0b0b0e 55%,#000);
   --red:linear-gradient(#f07a5c 0 30%,#d4443c 30% 68%,#9c2c38 68%);--green:linear-gradient(#a4dc6c 0 30%,#5cb054 30% 68%,#38804c 68%);--blue:linear-gradient(#7ec4ec 0 30%,#3c88cc 30% 68%,#2a5c9c 68%);--amber:linear-gradient(#ffe08a 0 30%,#e8a83c 30% 68%,#b0702c 68%);
+  /* four small squares on the corners: what marks the chosen thing */
+  --ticks:linear-gradient(#fff,#fff) 0 0/5px 5px no-repeat,linear-gradient(#fff,#fff) 100% 0/5px 5px no-repeat,linear-gradient(#fff,#fff) 0 100%/5px 5px no-repeat,linear-gradient(#fff,#fff) 100% 100%/5px 5px no-repeat;
   --fade:linear-gradient(90deg,transparent 3%,var(--line2) 3% 97%,transparent 97%)}
 html :is(#menu .panel,#modal .box,#left,#center,#right,#journey .box),html :is(#iv,#sv,#cv,#lv) :is(.L,.C,.Rt,.P,.dlg .box){--bg:var(--paper);--well:#1f1e29;--sel:#2f6be0;--off:#77748c;--hair:#46445a;--line:#4c4a60;--line2:#6a6880;--gold:#ffd23a;--gold2:#e8224e;--brown2:#e8224e;--parch:#ffffff;--parch2:#ff8aa4;--txt:#eeedf5;--dim:#bbb8cc;--good:#4be0a0;--bad:#ff7088;--sh:0 3px 0 #15132a;--sh2:0 2px 0 #15132a;color:var(--txt)}
-html,html body{font-family:var(--body);color:var(--txt);background:#152c94}
-html ::selection{background:#e8224e;color:#fff}
+html,html body{font-family:var(--body);color:var(--txt);background:#000}
+html ::selection{background:#fff;color:#000}
 /* frames */
 .box,html .frame,html :is(#iv,#sv,#cv) .fr,html #lv .fr,html #modal .box{background:var(--bg);border:0 solid transparent;box-shadow:none}
 .box{border-width:12px;border-color:transparent;background-clip:border-box}
@@ -124,93 +131,164 @@ html #load{position:absolute;inset:0;display:flex;align-items:center;justify-con
 #voyage.on{transform:translate(-50%,0)}#voyage b{font-weight:400;color:var(--gold)}#voyage i{position:relative;width:190px;height:4px;background:repeating-linear-gradient(90deg,var(--line2) 0 8px,transparent 8px 14px)}#voyage s{text-decoration:none;min-width:44px;text-align:right}
 #voyage u{position:absolute;top:-17px;width:24px;height:22px;margin-left:-12px;background:linear-gradient(#f4e8cf,#f4e8cf) 7px 0/10px 11px no-repeat,linear-gradient(#cdb892,#cdb892) 7px 8px/10px 3px no-repeat,linear-gradient(#8a5a3c,#8a5a3c) 2px 14px/20px 4px no-repeat,linear-gradient(#6a4030,#6a4030) 5px 18px/14px 3px no-repeat}#voyage.held s{color:#ff8a7a}#voyage.held u{animation:held .16s infinite}@keyframes held{50%{transform:translateX(2px)}}
 
-/* ================= stickers: the menus ================= */
+/* ================= night: the menus ================= */
 /* what lies behind a whole screen */
-html #menu{background:radial-gradient(rgba(255,255,255,.08) 2px,transparent 3px) 0 0/18px 18px,rgba(16,32,128,.84)}
+html #menu{background:rgba(0,0,0,.82)}
 html :is(#iv,#sv,#cv),html #lv{background:var(--back)}
 html #bg{opacity:0}html body:has(> #bg){background:var(--back)}
-/* big frames: thick and light, with a navy line around and a shadow under */
-html :is(#menu .panel,#modal .box,#journey .box),html :is(#iv,#sv,#cv,#lv) :is(.L,.C,.Rt,.P,.dlg .box),html :is(#left,#center,#right){background:var(--paper);border-style:solid;border-color:var(--frame);border-image:none;border-radius:30px;box-shadow:0 0 0 5px var(--line-ink),9px 13px 0 5px rgba(8,8,40,.4)}
-html :is(#menu .panel,#modal .box,#left,#center,#right),html :is(#iv,#sv,#cv,#lv) :is(.L,.C,.Rt,.P){border-width:12px}
-html :is(#iv,#sv,#cv,#lv) .Rt{background:#48465a;--well:#2f2e3c;--hair:#66647c;--dim:#d6d4e4}
-/* bars at the top and bottom: navy pills */
-html :is(#iv,#sv,#cv,#lv) :is(.top,.bot),html #bottom{background:var(--wood);color:var(--txt);border:5px solid var(--frame);border-image:none;border-radius:26px;box-shadow:0 0 0 4px var(--line-ink),6px 9px 0 4px rgba(8,8,40,.4)}
-html :is(#iv,#sv,#cv,#lv) :is(.top,.bot) .pr,html #bottom .hints{color:var(--parch);text-shadow:none}html :is(#iv,#sv,#cv,#lv) .coin{color:var(--gold);text-shadow:var(--sh2)}
-/* titles are stickers: a red badge, a white rim, a little tilted */
-html :is(#menu h2,#capture h3,#modal h2,#lv .dlg h3),html :is(#iv,#sv,#cv,#lv) .top h1{font-family:var(--head);color:#fff;width:fit-content;max-width:100%;background:var(--red2);border:4px solid #fff;border-radius:18px;padding:5px 26px 9px;box-shadow:0 0 0 4px var(--line-ink),0 8px 0 2px var(--line-ink);transform:rotate(-2deg);text-shadow:var(--sh)}
-html :is(#menu h2,#capture h3,#modal h2,#lv .dlg h3){margin:0 auto 14px;text-align:center}
-html :is(#iv,#sv,#cv,#lv) .top h1{font-size:46px;padding:3px 22px 7px}
-html :is(h2.sec,#journey h1,#pname),html :is(#iv,#sv,#cv,#lv) :is(.ttl,.parch h2,.who),html #info h3{font-family:var(--head);color:#fff;text-shadow:0 3px 0 var(--line-ink)}
-html #top .banner{color:#fff!important;background:var(--red2)!important;border:5px solid #fff;border-radius:20px;box-shadow:0 0 0 4px var(--line-ink),0 8px 0 2px var(--line-ink);transform:rotate(-2deg);padding:4px 40px 8px}
-html #top .banner::before,html #top .banner::after{display:none}
-html #top .game small{color:#fff!important}
+/* frames: flat, one thin line */
+html :is(#menu .panel,#modal .box,#journey .box),html :is(#iv,#sv,#cv,#lv) :is(.L,.C,.Rt,.P,.dlg .box),html :is(#left,#center,#right){background:rgba(14,14,17,.94);border:1px solid var(--frame);border-image:none;border-radius:0;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html :is(#iv,#sv,#cv,#lv) :is(.top,.bot),html #bottom{background:none;color:var(--txt);border:0;border-image:none;border-radius:0;box-shadow:none}
+html :is(#iv,#sv,#cv,#lv) :is(.top,.bot) .pr,html #bottom .hints{color:var(--parch);text-shadow:none}html :is(#iv,#sv,#cv,#lv) .coin{color:var(--gold)}
+/* the big word of the screen: brush letters, pale, a little tilted */
+html :is(#menu h2,#capture h3,#modal h2,#lv .dlg h3),html :is(#iv,#sv,#cv,#lv) .top h1,html :is(#journey h1,#top .banner),html #sw .sign,html #sb .sign,html #hk h1{font-family:var(--script)!important;font-weight:400;color:transparent!important;background:linear-gradient(175deg,#f4f4f6 20%,#77757d 80%)!important;-webkit-background-clip:text!important;background-clip:text!important;border:0!important;box-shadow:none!important;border-radius:0!important;text-shadow:none!important;width:fit-content;max-width:100%;line-height:1.15;padding:0 14px 4px;transform:rotate(-6deg)}
+html :is(#menu h2,#capture h3,#modal h2,#lv .dlg h3){margin:0 auto 10px;text-align:center;font-size:62px}
+html :is(#iv,#sv,#cv,#lv) .top h1{font-size:92px}
+html #top .banner{font-size:52px!important}html #top .banner::before,html #top .banner::after{display:none}
+html :is(#sw,#sb) .sign{font-size:54px}html #sw .sign small,html #sb .sign small{font-family:var(--body);color:var(--dim);-webkit-text-fill-color:var(--dim)}
+html #hk h1{font-size:60px;top:8px;left:26px}
+html :is(h2.sec,#pname,#journey h1),html :is(#iv,#sv,#cv,#lv) :is(.ttl,.parch h2,.who),html #info h3,html #sw h3,html #sb .card h3,html #sd h3,html #hk h2{font-family:var(--head);color:#fff;text-shadow:none}
 /* the line under a title */
-html .rule,html #menu .rule{height:6px;margin:8px 8px 12px;border-radius:3px;background:repeating-linear-gradient(115deg,var(--line2) 0 10px,transparent 10px 18px)}
-/* rows and choices are tiles; the picked one is blue with a white rim */
-html :is(.mi,.opt,.nav),html :is(#iv,#sv,#cv) :is(.row,.cat),html #lv .at{background:#383747;border:3px solid #15132a;border-image:none;border-radius:14px}
-html .mi.cur,html .tabs .mi.on,html :is(#iv,#sv,#cv) .row.cur,html #lv .at.cur,html .opt:is(.cur,:focus-visible),html .chips .opt.sel,html .nav:is(.on,.cur),html :is(#iv,#sv,#cv) .cat.on{background:var(--sel);border-color:#fff;color:#fff;box-shadow:0 0 0 3px var(--line-ink),0 5px 0 1px var(--line-ink);--dim:#dce8ff;--txt:#fff;--parch:#fff;--parch2:#ffe27a;--gold:#ffe27a;--good:#c8ffe2;--bad:#ffd2da}
+html .rule,html #menu .rule{height:1px;margin:6px 30px 14px;border:0;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
+/* rows and choices; the chosen one has a white edge and its four corners marked */
+html :is(.mi,.opt,.nav),html :is(#iv,#sv,#cv) :is(.row,.cat),html #lv .at{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-image:none;border-radius:0;box-shadow:none}
+html .mi.cur,html .tabs .mi.on,html :is(#iv,#sv,#cv) .row.cur,html #lv .at.cur,html .opt:is(.cur,:focus-visible),html .chips .opt.sel,html .nav:is(.on,.cur),html :is(#iv,#sv,#cv) .cat.on{background:var(--ticks),linear-gradient(90deg,rgba(255,255,255,.13),rgba(255,255,255,.04));border-color:#fff;color:#fff;--dim:#d4d2da;--parch:#fff}
 html .opt.sel{color:var(--gold);border-color:var(--gold);padding-right:30px}html :is(.grid,.sw) .opt.sel{padding-right:2px}html .chips .opt.sel{padding-right:12px}
-html .nav.on::before{left:-12px;width:10px;height:10px;border-radius:50%;background:var(--red2);border:3px solid #fff;box-shadow:0 0 0 3px var(--line-ink);transform:translateY(-50%)}
-html .sw .opt{border-radius:8px}html .sw .opt.sel{outline:3px solid var(--gold);color:inherit}html .sw .opt.cur{box-shadow:0 0 0 3px var(--line-ink),0 0 0 6px #fff}
-html :is(#iv,#sv,#cv) .row::after{left:2px;top:6px;bottom:6px;width:4px;border-radius:2px}
-html #mbody>div:not(.tabs)>.mi.cur::before{content:"";position:absolute;width:16px;height:16px;margin-top:-11px;border-radius:50%;background:var(--red2);border:3px solid #fff;box-shadow:0 0 0 3px var(--line-ink)}
-/* the pause menu: a stack of white pills, the picked one red */
-html #menu[data-id=pause] .mi{justify-content:center;font-family:var(--head);font-size:28px;line-height:21px;padding:1px 14px 3px;margin:2px 0;text-transform:none;font-style:normal;letter-spacing:0;background:var(--frame);color:#1d1b3a;border:3px solid var(--line-ink);border-radius:16px;box-shadow:0 4px 0 var(--line-ink);text-shadow:none;--dim:#5b5880}
-html #menu[data-id=pause] .mi.cur{background:var(--red2);color:#fff;border-color:#fff;box-shadow:0 0 0 3px var(--line-ink),0 6px 0 1px var(--line-ink);--dim:#ffe0e6;text-shadow:var(--sh2)}
-html #menu[data-id=pause] #mbody>div:not(.tabs)>.mi.cur::before{display:none}
-html #menu[data-id=pause] .rule{display:none}html #menu[data-id=pause] h2{margin-bottom:16px}
-/* buttons: white pills that can be pressed, the main one red */
-html :is(.btn,.pm),html :is(#iv,#sv,#cv) .mode,html #lv :is(.mode,.btn,.dlg .b){background:var(--frame);color:#1d1b3a;border:3px solid var(--line-ink);border-image:none;border-radius:16px;box-shadow:0 4px 0 var(--line-ink);text-shadow:none}
-html :is(.btn:hover,.btn:focus-visible,.pm:hover),html :is(#iv,#sv,#cv) .mode.on,html #lv :is(.mode.on,.btn:hover,.dlg .b.cur),html .btn.gold{background:var(--red2);color:#fff;border-color:#fff;box-shadow:0 0 0 2px var(--line-ink),0 5px 0 1px var(--line-ink)}
+html .nav.on::before{display:none}
+html .sw .opt{border-radius:0}html .sw .opt.sel{outline:2px solid var(--gold);color:inherit}html .sw .opt.cur{box-shadow:0 0 0 3px #000,0 0 0 4px #fff}
+html :is(#iv,#sv,#cv) .row::after{left:0;top:4px;bottom:4px;width:2px}
+html #mbody>div:not(.tabs)>.mi.cur::before{display:none}
+html #mbody{padding:0 14px!important}
+/* the pause menu: plain words down the middle, the chosen one between its corners */
+html #menu[data-id=pause] .mi{justify-content:center;font-family:var(--head);font-size:25px;line-height:25px;padding:3px 14px;margin:1px 0;text-transform:none;font-style:normal;letter-spacing:0;background:none;color:var(--txt);border:1px solid transparent;text-shadow:none}
+html #menu[data-id=pause] .mi.cur{background:var(--ticks),linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);color:#fff;border-color:rgba(255,255,255,.6)}
+html #menu[data-id=pause] .rule{display:none}html #menu[data-id=pause] h2{margin-bottom:8px}
+/* buttons */
+html :is(.btn,.pm),html :is(#iv,#sv,#cv) .mode,html #lv :is(.mode,.btn,.dlg .b){background:rgba(255,255,255,.05);color:var(--txt);border:1px solid rgba(255,255,255,.2);border-image:none;border-radius:0;box-shadow:none;text-shadow:none}
+html :is(.btn:hover,.btn:focus-visible,.pm:hover),html #lv :is(.btn:hover,.dlg .b.cur),html .btn.gold{background:#fff;color:#000;border-color:#fff}
 html :is(.btn,.pm,.mode) :is(b,span,i,small){color:inherit}
-/* keys: little light caps */
-html .key,html kbd,html .btn .k,html #bottom .hints b{color:#1d1b3a!important;background:#fff!important;border:2px solid var(--line-ink)!important;border-image:none!important;border-radius:7px;box-shadow:0 2px 0 var(--line-ink)}
-html .pad{border:2px solid var(--line-ink);border-radius:13px}
+/* the tabs over a screen: a line under the one you are on */
+html :is(#iv,#sv,#cv) .mode,html #lv .mode,html nav.screens .mode{font-family:var(--head);font-size:21px;padding:2px 30px 6px;background:rgba(0,0,0,.6);border:0;border-bottom:1px solid rgba(255,255,255,.18);color:var(--dim);cursor:pointer}
+html :is(#iv,#sv,#cv) .mode.on,html #lv .mode.on,html nav.screens .mode.on{color:#fff;background:linear-gradient(#fff,#fff) 0 100%/6px 6px no-repeat,linear-gradient(#fff,#fff) 100% 100%/6px 6px no-repeat,rgba(255,255,255,.05);border-bottom-color:#fff}
+/* keys: white caps with black letters */
+html .key,html kbd,html .btn .k,html #bottom .hints b{color:#000!important;background:#fff!important;border:1px solid #000!important;border-image:none!important;border-radius:2px;box-shadow:0 0 0 1px #fff;font-weight:600!important}
+html .pad{border:1px solid #fff;border-radius:11px}
 /* inner boxes */
-html .box,html :is(#iv,#sv,#cv) .parch,html #lv :is(.parch,.sumbox,.stage),html #info,html .pts,html #scene,html #mapc,html #journey canvas,html :is(#iv,#sv,#cv) .parch .big,html #info .wicon{border-style:solid;border-color:var(--line-ink);border-image:none;border-radius:18px}
+html .box,html :is(#iv,#sv,#cv) .parch,html #lv :is(.parch,.sumbox,.stage),html #info,html .pts,html #scene,html #mapc,html #chartc,html #journey canvas,html :is(#iv,#sv,#cv) .parch .big,html #info .wicon{border:1px solid var(--frame);border-image:none;border-radius:0}
 html .box{background:var(--bg)}
-html :is(#iv,#sv,#cv,#lv) .parch,html #info{background:#34333f}
-html :is(#iv,#sv,#cv) .C .parch,html #lv .Rt .parch{border:0;background:none;border-radius:0}
-html #lv .stage{background:radial-gradient(closest-side at 50% 62%,#5b86ee,#1d2f86 100%)}html #lv .stage::after{display:none}
-html :is(#iv,#sv,#cv) .parch .big,html #info .wicon,html :is(#iv,#sv,#cv) :is(.row,.it,.cat) .ic,html .opt .ic,html .grid .opt canvas,html #lv .at canvas{background:var(--well);border-radius:10px}
-html :is(.attrs>div,.mi .bind,.mi .tick,.joinrow input,.field){background:var(--well);border:3px solid var(--line-ink);border-image:none;border-radius:11px}
-html .joinrow input:focus,html .field:focus{border-color:var(--gold);box-shadow:none}
+html :is(#iv,#sv,#cv,#lv) .parch,html #info{background:rgba(255,255,255,.03)}
+html :is(#iv,#sv,#cv) .C .parch,html #lv .Rt .parch{border:0;background:none}
+html #lv .stage{background:radial-gradient(closest-side at 50% 62%,#34343e,#0b0b0e 100%)}html #lv .stage::after{display:none}
+html :is(#iv,#sv,#cv) .parch .big,html #info .wicon,html :is(#iv,#sv,#cv) :is(.row,.it,.cat) .ic,html .opt .ic,html .grid .opt canvas,html #lv .at canvas{background:var(--well);border-radius:0}
+html :is(.attrs>div,.mi .bind,.mi .tick,.joinrow input,.field){background:var(--well);border:1px solid var(--line);border-image:none;border-radius:0}
+html .joinrow input:focus,html .field:focus{border-color:#fff;box-shadow:none}
 html .roomcode,html .joinrow input,html .field{color:var(--gold)}html .field::placeholder{color:var(--off)}
-html :is(#iv,#sv,#cv) .parch .eff{background:rgba(255,255,255,.08);border-left:4px solid var(--parch2);border-radius:6px}
-html :is(#iv,#sv,#cv) .tag{color:#fff;background:#5a5874;border-radius:8px}html :is(#iv,#sv,#cv) .tag.warn{background:var(--red2)}
-html #lv .cmp tr.hl td{background:rgba(75,224,160,.2)}
-html .locked div{border-color:var(--line);border-radius:12px}html .stars i{color:var(--line)}
+html :is(#iv,#sv,#cv) .parch .eff{background:rgba(255,255,255,.05);border-left:2px solid var(--parch2)}
+html :is(#iv,#sv,#cv) .tag{color:#000;background:#fff;border:0;border-radius:0;font-weight:600}html :is(#iv,#sv,#cv) .tag.warn{background:var(--bad);color:#000}
+html #lv .cmp tr.hl td{background:rgba(63,208,137,.16)}
+html .locked div{border-color:var(--line)}html .stars i{color:var(--line)}
 html #pname.empty{color:var(--off);text-shadow:none}
 /* dots and small marks */
-html .dots{gap:5px}html .dots i,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.on::after{border-radius:50%;background:var(--line2);border:2px solid var(--line-ink);opacity:1;box-sizing:border-box}
+html .dots{gap:5px}html .dots i,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.on::after{border-radius:0;background:var(--line2);border:0;opacity:1;box-sizing:border-box;transform:rotate(45deg)}
 html .dots i.on,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.on::after{background:var(--gold)}
-html .opt.sel::after{width:16px;height:16px;right:6px}html :is(#iv,#sv,#cv) .cat.on::after{width:14px;height:14px;bottom:-11px}
+html .opt.sel::after{width:10px;height:10px;right:8px}html :is(#iv,#sv,#cv) .cat.on::after{width:8px;height:8px;bottom:-5px;left:calc(50% - 4px)}
+
+/* ---- the ship's windows, the casino, the shop and the Haki tree ---- */
+/* buttons: a thin pale edge; the main one is white, a second ask is gold, a harmful one has a red edge */
+html:root body :is(#sw,#sb,#sd) button,html:root body #sb .card button,html:root body #sd button.go,html:root body #cv .chips button,html:root body #hk .btn{color:var(--txt);text-shadow:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.28);border-radius:0;box-shadow:none!important}
+html:root body :is(#sw,#sb,#sd) button.go,html:root body #sb .card button:not(.sure):not(.wood){background:rgba(255,255,255,.14);border-color:#fff;color:#fff}
+html:root body :is(#sw,#sb,#sd) button:not([disabled]):is(:hover,.cur),html:root body #cv .chips button:hover:not(:disabled):hover,html:root body #hk .btn:not(.off):hover{background:#fff;color:#000;border-color:#fff}
+html:root body :is(#sw,#sb,#sd) button.sure{background:#f0d488;border-color:#f0d488;color:#000}
+html:root body :is(#sw,#sd) button.bad{border-color:#ff5a62;color:#ff9aa0}
+html:root body #cv .chips button.on{background:var(--ticks),rgba(255,255,255,.16);border-color:#fff;color:#fff}
+html:root body #sw .cur{outline:1px solid #fff!important;outline-offset:3px}
+html:root body #sw h4,html:root body #sw th{color:var(--dim);border-color:var(--line)}
+html:root body #sw .chips div,html:root body #sb .tags div,html:root body #sd .tags div{background:rgba(255,255,255,.05);color:var(--txt);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+html:root body #sw .chips div.on,html:root body #sb .tags div.on,html:root body #sd .tags div.on{background:var(--ticks),rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1px #fff}
+html:root body #sw :is(.cell,.tick){background:#121216;box-shadow:inset 0 0 0 1px var(--line)}html:root body #sw .cell:hover{background:#24242a}html:root body #sw .cell.on{background:var(--ticks),#27272d;box-shadow:inset 0 0 0 1px #fff}
+html:root body #sw :is(.line,.card){background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}html:root body #sw .line:hover{background:rgba(255,255,255,.09)}html:root body #sw .line.on{background:var(--ticks),rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px #fff}
+html:root body :is(#sw,#sb,#sd) .tip{background:#000;box-shadow:0 0 0 1px var(--line2);color:#fff}
+html:root body #sw input{background:#000;border:1px solid var(--line)}html:root body #sw .pb{background:#000;box-shadow:0 0 0 1px var(--line)}html:root body #sw .pb i{box-shadow:none}
+html:root body :is(#sw,#sb,#sd) .sign,html:root body #sw .keys{text-shadow:none}
+html:root body #hk{color:var(--txt)}html:root body #hk .side{background:rgba(14,14,17,.94);border:1px solid var(--frame);border-radius:0;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html:root body #hk .hkpts{text-shadow:none}html:root body #hk .side .sum div{border-bottom:1px solid var(--line)}
+
+html:root body #sd :is(.name,.keys){background:rgba(0,0,0,.8)}html:root body #sd .sw i.on{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
+html:root body #cv .act button:is(.cur,:hover):not([disabled]){background:#fff;color:#000;box-shadow:0 0 0 2px #000,0 0 0 3px #fff!important}
+
+/* ---- the bag and the gear (inventory-ui.js lays them out) ---- */
+html #iv .top h1{transform:rotate(-12deg);font-size:108px;line-height:1}
+html #iv.eqm .top h1{font-size:88px}
+html #iv .L{background:linear-gradient(#121215,#08080a)}
+html #iv :is(.C,.Rt){background:none;border:0;box-shadow:none}
+html #iv .L .sec{justify-content:center;font-size:17px;color:var(--dim)}html #iv .L .sec::before{content:"";flex:1;height:1px;background:var(--line)}html #iv .L .sec::after{height:1px;background:var(--line)}
+html #iv .tile{background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--rc) 46%,#101014),color-mix(in srgb,var(--rc) 14%,#08080a));border:1px solid rgba(255,255,255,.06)}
+html #iv .tile.bare{background:#0b0b0d;color:var(--off)}
+html #iv .tile:hover{border-color:rgba(255,255,255,.4)}
+html #iv .tile.cur{border-color:#fff}
+html #iv .tile.cur::after{content:"";position:absolute;inset:0;background:var(--ticks);pointer-events:none}
+html #iv .tile .nm{color:#fff;font-size:15px}html #iv .tile .nm b{font-weight:600}html #iv .tile i{color:var(--dim);font-size:12px}
+html #iv .show{background:radial-gradient(closest-side,color-mix(in srgb,var(--rc) 26%,transparent),transparent)}
+html #iv .say{font-family:var(--script);font-size:25px;line-height:1.15;color:#8d8b94;transform:rotate(-2deg);padding:0 8px 8px}
+html #iv .me{font-size:14px}html #iv .me .kv2{font-size:17px}html #iv .me .loadb+div{display:none!important}
+html #iv.eqm .L{width:520px}html #iv.eqm .C .mirror{height:370px!important;width:auto!important;margin-bottom:0}
+html #iv .card{background:linear-gradient(color-mix(in srgb,var(--rc) 13%,#0d0d10),#0a0a0c);border:1px solid var(--rc);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html #iv .card::before{content:"";position:absolute;inset:-1px;pointer-events:none;background:linear-gradient(var(--rc),var(--rc)) 0 0/6px 6px no-repeat,linear-gradient(var(--rc),var(--rc)) 100% 0/6px 6px no-repeat,linear-gradient(var(--rc),var(--rc)) 0 100%/6px 6px no-repeat,linear-gradient(var(--rc),var(--rc)) 100% 100%/6px 6px no-repeat}
+html #iv .card .flag{color:var(--rc);background:color-mix(in srgb,var(--rc) 18%,#000);border-bottom:1px solid var(--rc)}
+html #iv .card h2{font-family:var(--head);font-weight:400;color:#fff}html #iv .card .k{color:var(--dim)}
+html #iv .card .rar{border:1px solid currentColor;text-transform:uppercase}
+html #iv .stat b{font-weight:600}html #iv .stat u{background:#2a2930}html #iv .stat u i{background:#fff}html #iv .stat u s.up{background:var(--good)}html #iv .stat u s.dn{background:var(--bad)}
+html #iv .stat .up{color:var(--good)}html #iv .stat .dn{color:var(--bad)}
+html #iv .card .parch{background:none;border:0;box-shadow:none;font-size:16px}
+html #iv .card .parch p{font-size:16px}html #iv .card .parch table{font-size:16px}html #iv .card .cmp{font-size:15px}html #iv .card .cmp td{padding:3px 2px}
+
+/* ---- the journal and the map: whole screens ---- */
+html #menu:is([data-id=map],[data-id=quests]){background:var(--back)}
+html #menu:is([data-id=map],[data-id=quests]) .panel{position:relative;width:calc(100vw / var(--z,1));height:calc(100vh / var(--z,1));max-height:none;margin:0;padding:0;background:none;border:0;box-shadow:none;overflow:hidden}
+html #menu:is([data-id=map],[data-id=quests]) :is(h2,#mtitle){position:absolute;left:30px;top:6px;margin:0;font-size:96px;line-height:1.1;transform:rotate(-11deg);z-index:2;pointer-events:none}
+html #menu:is([data-id=map],[data-id=quests]) .rule{display:none}
+html #menu:is([data-id=map],[data-id=quests]) #mbody{position:absolute;inset:0;max-height:none;overflow:hidden;padding:0!important}
+html nav.screens{position:absolute;left:0;right:0;top:24px;display:flex;justify-content:center;align-items:center;gap:6px;z-index:3}
+html #menu:is([data-id=map],[data-id=quests]) #mbody>div:last-child{position:absolute;left:44px;top:136px;bottom:28px;width:360px;overflow-y:auto;overflow-x:hidden;padding:4px;z-index:2}
+html .mi.quest{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-size:17px;line-height:1.2;padding:8px 12px;margin:0 0 6px}html .mi.quest small{display:block;font-size:13px}
+html .mi.quest .box{flex:none;width:12px;height:12px;border:1px solid var(--dim);background:none}html .mi.quest .box.ok{border-color:#fff;background:#fff}html .mi.quest.done{opacity:.55}html .mi.quest.done.cur{opacity:1}
+html .entry{position:absolute;left:450px;top:150px;right:60px;max-width:720px;font-size:17px;line-height:1.5}html .entry h3{font-family:var(--head);font-weight:400;font-size:36px;line-height:1.15;margin:0 0 14px;color:#fff}html .entry .state{color:var(--gold)}html .entry .sec{margin-top:26px}
+html #menu[data-id=map] .maps{position:absolute;left:430px;right:44px;top:92px;bottom:80px;display:flex;justify-content:center;align-items:center;gap:20px}
+html #menu[data-id=map] .maps .view{position:relative;flex:1;min-width:0;height:100%}
+html #menu[data-id=map] .maps .view canvas{width:100%;height:100%;max-width:none;max-height:none;margin:0;display:block;cursor:grab;touch-action:none;box-sizing:border-box}html #menu[data-id=map] .maps .view canvas:active{cursor:grabbing}
+html #menu[data-id=map] .maps .zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}html #menu[data-id=map] .maps .zoom .btn{width:38px;height:38px;padding:0;font-size:24px;line-height:34px;background:rgba(0,0,0,.8);cursor:pointer}html #menu[data-id=map] .maps .zoom .btn:hover{background:#fff}
+html #menu[data-id=map] .maps #chartc{flex:0 0 auto;height:auto;width:auto;max-width:30%;max-height:100%}
+html .maphint{position:absolute;right:44px;bottom:44px;font-size:14px;color:var(--dim)}
+html .index{position:absolute;left:44px;top:136px;bottom:96px;width:340px;overflow-y:auto;overflow-x:hidden;background:rgba(10,10,12,.92);border:1px solid var(--frame);padding:8px 14px}
+html .index .loc{display:flex;align-items:center;gap:10px;padding:5px 8px;margin:4px 0;background:rgba(255,255,255,.04);font-size:16px}html .index .loc b{min-width:22px;font-weight:600}html .index .loc img{width:24px;height:24px;flex:none}
+html #menu[data-id=map] #mbody>div:last-child{top:auto;height:56px;bottom:24px;overflow:hidden}
+
 /* the smooth pictures of items: they fill their tile, with a pale edge so that dark weapons stand out */
-html img.pic{image-rendering:auto;object-fit:contain;filter:drop-shadow(0 0 2px rgba(255,255,255,.6));flex:none}
+html img.pic{image-rendering:auto;object-fit:contain;filter:drop-shadow(0 0 2px rgba(255,255,255,.45));flex:none}
 html :is(#iv,#sv,#cv) :is(.ic,.big) img.pic{width:100%;height:100%;min-width:0;min-height:0}
 /* only downwards: nothing in a menu slides sideways, long words wrap */
 html :is(#mbody,#left,#center,#right,#info,#journey),html :is(#iv,#sv,#cv,#lv) :is(.L,.C,.Rt,.P,.list,.parch),html :is(#sw,#sb,#sd) :is(.main,.side,.card,.list){overflow-x:hidden!important;overflow-wrap:break-word;min-width:0}
 html *{scrollbar-width:auto!important;scrollbar-color:auto!important}
-html ::-webkit-scrollbar{width:14px;height:0}
+html ::-webkit-scrollbar{width:6px;height:0}
 html ::-webkit-scrollbar-track{background:transparent}
-html ::-webkit-scrollbar-thumb{min-height:56px;background:var(--frame);border:3px solid var(--line-ink);border-radius:8px}
+html ::-webkit-scrollbar-thumb{min-height:56px;background:rgba(255,255,255,.35)}
 html ::-webkit-scrollbar-button,html ::-webkit-scrollbar-corner{display:none}
 /* messages and great announcements */
-html #tip,html #stage #toast{background:var(--wood);color:#fff;border:4px solid var(--frame);border-image:none;border-radius:16px;box-shadow:0 0 0 3px var(--line-ink)}
-html #banner.gold,html #banner.red{background:var(--red2);border:6px solid #fff;border-radius:28px;box-shadow:0 0 0 5px var(--line-ink),0 12px 0 3px var(--line-ink);color:#fff;text-shadow:var(--sh)}
-html #banner.gold{background:#2f6be0;color:var(--gold)}
-html #grove,#voyage{background:var(--wood);border:4px solid var(--frame);border-image:none;border-radius:20px;box-shadow:0 0 0 3px var(--line-ink)}
+html #tip,html #stage #toast{background:#000;color:#fff;border:1px solid var(--line2);border-image:none;border-radius:0}
+html #banner.gold,html #banner.red{background:linear-gradient(90deg,transparent,rgba(0,0,0,.92) 18% 82%,transparent);border:0;border-top:1px solid rgba(255,255,255,.5);border-bottom:1px solid rgba(255,255,255,.5);color:#fff;text-shadow:none}
+html #banner.gold{color:var(--gold)}html #banner.red{color:var(--bad)}
+html #grove,#voyage{background:rgba(0,0,0,.82);border:0;border-top:1px solid rgba(255,255,255,.5);border-bottom:1px solid rgba(255,255,255,.5);border-image:none;border-radius:0}
 /* the screens that draw themselves (ship, dock, Haki tree) have their own styles */
-html :is(#sw,#sb,#sd) .sign,html #sw h3,html #sb .card h3,html #sd h3,html #hk :is(h1,h2){font-family:var(--head);color:#fff;text-shadow:0 3px 0 #15132a}
 html :is(#sw,#sb,#sd,#hk){font-family:var(--body)}
-html #sw :is(.main,.side){background:#2b2a36;border-radius:18px;box-shadow:0 0 0 12px var(--frame),0 0 0 17px var(--line-ink),8px 12px 0 17px rgba(8,8,40,.4)}
-html #sb .sign{width:fit-content;max-width:356px;background:var(--red2);border:4px solid #fff;border-radius:18px;padding:5px 20px 9px;box-shadow:0 0 0 4px var(--line-ink),0 8px 0 2px var(--line-ink);transform:rotate(-1.5deg)}html #sb .sign small{color:#fff}
-html #sw .sign{width:fit-content;max-width:640px;background:var(--red2);border:4px solid #fff;border-radius:18px;padding:5px 22px 9px;box-shadow:0 0 0 4px var(--line-ink),0 8px 0 2px var(--line-ink);transform:rotate(-1.5deg);top:24px}html #sw .sign small{color:#fff}
-html #hk h1{background:var(--red2);border:4px solid #fff;border-radius:18px;padding:0 18px 6px;box-shadow:0 0 0 4px var(--line-ink),0 8px 0 2px var(--line-ink);transform:rotate(-2deg);font-size:54px;top:10px;left:20px}
-html :is(#sw,#sb,#sd) button,html #hk .btn,html #cv .act button,html #sv .buy{border-radius:16px}
-html :is(#sb,#sd) .tags div,html :is(#sw,#cv) .chips :is(div,button),html #sw :is(.cell,.line,.card,.tick,.pb,.pb i,input,.an>div),html #sd .name,html :is(#sb,#sd) .keys,html #cv .say{border-radius:12px}
-html #fruits .gn,html #fruits .fnm b{color:color-mix(in srgb,var(--fc) 45%,#fff0d0)!important}
-html #bars .nm{text-shadow:2px 0 0 #15132a,-2px 0 0 #15132a,0 2px 0 #15132a,0 -2px 0 #15132a,0 4px 0 #15132a}
+html #sw :is(.main,.side){background:#0e0e11;border-radius:0;box-shadow:0 0 0 1px var(--frame),0 18px 40px rgba(0,0,0,.6)}
+html :is(#sw,#sb,#sd) button,html #hk .btn,html #cv .act button,html #sv .buy{border-radius:0}
+html :is(#sb,#sd) .tags div,html :is(#sw,#cv) .chips :is(div,button),html #sw :is(.cell,.line,.card,.tick,.pb,.pb i,input,.an>div),html #sd .name,html :is(#sb,#sd) .keys,html #cv .say{border-radius:0}
+html #fruits .gn,html #fruits .fnm b{color:color-mix(in srgb,var(--fc) 45%,#fff)!important}
+html #bars .nm{text-shadow:none}
+html #sw :is(.card,.line.on){background:var(--ticks),rgba(255,255,255,.07);box-shadow:0 0 0 1px var(--frame)}html #sw .line.on{box-shadow:0 0 0 1px #fff}
+html #hk .side{border:1px solid var(--frame);border-radius:0;box-shadow:0 18px 40px rgba(0,0,0,.6);background:#0e0e11}
+html :is(#sb,#sd) .tags div{background:#141418;box-shadow:inset 0 0 0 1px #33323a}html :is(#sb,#sd) .tags div.on{background:#2a2a32;box-shadow:inset 0 0 0 1px #fff}
+html body #cv .act button,html body #sv .buy{background:#fff;color:#000;text-shadow:none;border:1px solid #fff;border-radius:0;font-weight:600}html body #sv .buy:hover:not([disabled]){background:var(--gold)}
 html .fsheet h4{color:color-mix(in srgb,var(--fc,var(--gold)) 45%,#fff)}
 html #bottom .hints{font-size:18px}
 /* text is never cut short with dots: it takes a second line */
@@ -307,45 +385,64 @@ html #toast{top:84px;padding:3px 16px;font-size:18px;background:var(--ink);borde
 /* the Gear wheel */
 html #gears .w{background:var(--ink);border:0;border-top:2px solid var(--ln);padding:3px 4px}html #gears .w b{font-weight:400;font-size:21px}html #gears .w small{font-size:16px;line-height:1}html #gears .w.sel{background:rgba(74,60,34,.94)}html #gears .hub{font-size:33px}html #gears .hub small{font-family:var(--body);font-size:17px}
 
-/* ---------------- crimson blades: what gives the HUD its edge (ui/hud-*.png, tools/hud_kit.py) ---------------- */
-html #hud{--ln:#e8483c;--plate:#1a0a10}
-html #bars{grid-template-columns:96px auto}html #face{width:96px;height:96px}
-html #face::before{clip-path:none;background:url(ui/hud-face.png);z-index:2}html #face::after{inset:14px;background:#3a0c14}
-html #face canvas{left:12px;top:12px}html #face .lv{z-index:3;bottom:0;font-size:18px;line-height:18px;min-width:30px}
-/* life, stamina and every great enemy: slanted steel casings that end in a blade */
-html #hud .bar{box-sizing:content-box;height:14px;margin:12px 0 0 2px;overflow:visible;background:none;box-shadow:none;border:6px solid transparent;border-image:url(ui/hud-bar.png) 10 fill/6px stretch;transform:skewX(-24deg)}
-html #hud #st{height:8px;margin-top:2px}
-html #hud .bar::after{display:block;content:"";position:absolute;left:100%;top:50%;width:60px;height:26px;margin-top:-13px;background:url(ui/hud-blade.png);z-index:2}
-html #hud .bar::before{display:none}
-html #hud #hp i{background:linear-gradient(#ff7a62 0 40%,#d01c2c 40%)}html #hud #hp.poison i{background:linear-gradient(#a3c25a 0 40%,#4a6a26 40%)}
-html #hud #st i{background:linear-gradient(#fff 0 40%,#9ab0d0 40%)}html #hud #st.ex i{background:linear-gradient(#ffd070 0 40%,#b0702c 40%)}
-html #hud #equip{width:190px;height:150px}html #hud #equip .slot{width:80px;height:80px}html #hud #equip .slot::before{clip-path:none;background:url(ui/hud-slot.png)}html #hud #equip .slot::after{display:none}
-html #hud #equip .slot.lit{filter:hue-rotate(260deg) brightness(1.3)}
-html #hud #equip .slot canvas{width:40px!important;height:40px!important}html #hud #equip .slot .offw{width:22px!important;height:22px!important;right:14px;top:14px}html #hud #equip .slot small{right:18px;bottom:8px}
-html #hud #equip #wslot{left:40px;top:0}html #hud #equip #fslot{left:0;top:40px}html #hud #equip #hslot{left:80px;top:40px}html #hud #equip .info{left:136px}html #hud #equip .info b{font-size:19px}
-html #hud #prompts{bottom:180px}html #hud #flame{bottom:180px}html #hud #flame:not([style*=none])~#prompts{bottom:238px}
-/* the move lists: rimmed plates with a diamond in every corner */
-html #hud #fruits,html #hud #wmoves{background:none;border:10px solid transparent;border-image:url(ui/hud-panel.png) 16 fill/16px stretch;padding:0 4px 2px}
-html #hud #fruits{width:228px}html #hud #wmoves{width:250px;right:262px}html #hud #fruits[style*=none]+#wmoves{right:16px}
-html #hud #fruits.geared{border-image-source:url(ui/hud-panel-gold.png)}html #hud #fruits.g5{border-image-source:url(ui/hud-panel-pale.png)}html #hud #fruits.sz{border-image-source:url(ui/hud-panel-blue.png)}
-html #hud #fruits .fnm>b{font-size:19px;line-height:21px;font-style:italic;text-transform:uppercase}
-html #hud #fruits .ab,html #hud #wmoves .ab{height:27px;font-size:17px;gap:9px}html #hud #fruits .ab canvas{display:block;width:18px;height:18px}html #hud #fruits .ab.cd canvas,html #hud #fruits .ab.low canvas{opacity:.5}
-html #hud #fruits.nk .mom u,html #hud #fruits.sz .hunt s{background:#4a2e38}
-html #hud #fruits .fab kbd,html #hud #wmoves .wab kbd{border:2px solid #fff!important;background:#b81c2c!important;width:22px;height:19px;line-height:15px;margin:0 2px}
-html #hud #fruits .ab.cd kbd,html #hud #wmoves .ab.cd kbd,html #hud #wmoves .ab.off kbd{background:#3a2a30!important}
-html #hud #quest{max-width:290px;padding-right:30px;background:url(ui/hud-gem.png) right 2px no-repeat;font-size:16px}html #hud #quest h4{font-size:25px;line-height:25px;color:var(--gold);font-style:italic;text-transform:uppercase}
-/* the name of a great enemy */
-html #hud #boss .bn{font-size:26px;line-height:26px;font-style:italic;text-transform:uppercase;text-shadow:2px 0 0 #a81c2c,0 2px 0 #a81c2c,2px 2px 0 #a81c2c,0 0 8px #000}#boss .bn small{text-transform:none;font-style:normal}
-html #hud #boss .bar{margin:6px 0 0;height:8px}
-/* the Admiral's own bar (admiral-view.js): at the top, wings of blades beside it, the crest and his name over it */
-html #hud #adm{width:440px;top:44px;bottom:auto}
+/* ---------------- night: what gives the HUD its look (Nick's forest picture) ----------------
+   A little map in the upper left corner, the quest under it, life in the lower left, what is in your hands in the lower right. */
+html #hud{--body:'Card','Jersey 15',sans-serif;--head:'Sticker','Card',sans-serif;--ln:rgba(255,255,255,.55);--plate:#000;--ink:rgba(0,0,0,.62);--parch:#fff;--txt:#ecebef;--dim:#a6a4ad;--gold:#f0d488;--edge:0 1px 2px #000,0 0 3px #000}
+#mini{position:absolute;left:16px;top:16px;width:180px;height:180px;border:1px solid rgba(255,255,255,.55);box-shadow:0 0 0 3px rgba(0,0,0,.6);background:#050507}
+html #quest{left:0;right:auto;top:216px;max-width:270px;text-align:left;padding:8px 18px 9px 16px;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.5) 75%,transparent);font-size:14px;line-height:1.3;text-shadow:none}
+html #quest h4{font-family:var(--head);font-weight:400;font-size:19px;line-height:22px;color:#fff}
+html #quest div::before{content:"";width:6px;height:6px;margin:0 8px 0 0;vertical-align:1px;border:1px solid #fff;background:none;transform:rotate(45deg)}html #quest div.ok::before{background:var(--good);border-color:var(--good)}
+/* life and stamina */
+html #bars{left:16px;top:auto;bottom:16px;display:grid;grid-template-columns:auto;width:300px}
+#bars>*{grid-column:1}
+#face{grid-column:1!important;grid-row:auto;width:auto;height:auto;order:-1}
+html #face::before,html #face::after{display:none}html #face canvas{display:none}
+html #face .lv{position:static;transform:none;display:inline-block;font-size:13px;line-height:18px;min-width:30px;padding:0 6px;border:1px solid var(--ln);background:var(--ink)}
+html #hud .bar{box-sizing:border-box;width:auto;height:14px;margin:10px 0 0 26px;overflow:visible;background:rgba(0,0,0,.7);border:1px solid var(--ln);border-image:none;box-shadow:none;transform:none}
+html #hud .bar::after,html #hud .bar::before{display:none}
+html #hud #hp::before{display:block;content:"+";position:absolute;left:-26px;top:50%;width:18px;height:18px;margin-top:-10px;border:1px solid #fff;color:#fff;font:600 20px/16px var(--body);text-align:center}
+html #hud #hp::after{display:block;content:attr(data-v);position:absolute;left:100%;top:50%;margin-left:10px;transform:translateY(-50%);width:auto;height:auto;background:none;font-size:18px;font-weight:600;color:#fff;text-shadow:var(--edge)}
+html #hud #hp i{background:linear-gradient(#ff4a52,#c8141f)}html #hud #hp b{background:#ffd9a0}html #hud #hp.poison i{background:#9ac24a}
+html #hud #st{height:6px;margin-top:6px}html #hud #st i{background:#8fd6a8}html #hud #st b{background:#4a7058}html #hud #st.ex i{background:var(--gold)}
+html #coins{margin:8px 0 0;font-size:14px}html #party{grid-column:1;margin:0 0 8px;order:-2}html #status{margin:0}
+/* what is in your hands */
+html #hud #equip{left:auto;right:16px;bottom:16px;width:262px;height:136px}
+html #hud #equip .slot::before,html #hud #equip .slot::after{display:none}
+html #hud #equip .slot{background:var(--ink);border:1px solid rgba(255,255,255,.22);filter:none}
+html #hud #equip #wslot{left:0;top:auto;bottom:0;width:262px;height:74px;box-sizing:border-box;justify-items:end;padding-right:12px;background:linear-gradient(100deg,rgba(0,0,0,.85) 35%,color-mix(in srgb,var(--rc,#666) 45%,#0a0a0c));border-color:rgba(255,255,255,.4)}
+html #hud #equip #wslot>:is(canvas,img):not(.offw){width:62px!important;height:62px!important;object-fit:contain}
+html #hud #equip #wslot .offw{right:80px;top:8px;width:26px!important;height:26px!important}
+html #hud #equip .info{left:12px;bottom:12px;width:170px;white-space:normal;z-index:2}html #hud #equip .info b{font-family:var(--head);font-size:17px;line-height:19px;color:#fff!important}html #hud #equip .info span{font-size:0}html #hud #equip .info span:first-of-type{display:block;font-size:12px;color:var(--dim)}html #hud #equip .info b.stl{display:none}
+html #hud #equip #fslot{left:auto;top:auto;right:0;bottom:80px;width:56px;height:56px}
+html #hud #equip #hslot{left:auto;top:auto;right:62px;bottom:80px;width:56px;height:56px}html #hud #equip #hslot.lit{border-color:#c4a8ff;background:rgba(60,40,100,.8)}
+html #hud #equip #fslot canvas,html #hud #equip #hslot canvas{width:36px!important;height:36px!important}
+html #hud #equip .slot small{right:4px;bottom:0;font-size:14px}
+html #qdots{bottom:auto;top:-9px}html #qdots i{background:#444}html #qdots i.full{background:#999}html #qdots i.on{background:#fff}
+html #hud .key,html #hud kbd{border:1px solid #000!important;background:#fff!important;color:#000!important;border-radius:2px;box-shadow:0 0 0 1px #fff;font-size:12px;font-weight:600;line-height:15px}
+html #hud #prompts{left:16px;bottom:104px;font-size:13px;gap:3px}html #prompts .pr{width:auto;min-width:150px;background:linear-gradient(90deg,var(--ink),transparent)}
+html #hud #flame{left:16px;bottom:104px;border-left:1px solid #fff;font-size:14px}html #hud #flame:not([style*=none])~#prompts{bottom:164px}
+/* the moves: thin lists over the weapon */
+html #hud #fruits,html #hud #wmoves{bottom:166px;right:16px;border:0;border-image:none;border-top:1px solid var(--ln);background:linear-gradient(270deg,rgba(0,0,0,.82),rgba(0,0,0,.5));padding:4px 8px 5px;font-size:13px}
+html #hud #fruits{width:246px}html #hud #wmoves{width:246px;right:272px}html #hud #fruits[style*=none]+#wmoves{right:16px}
+html #hud #fruits.geared{border-top-color:#e0574a}html #hud #fruits.g5{border-top-color:var(--gold)}html #hud #fruits.sz{border-top-color:#5cb4f6}
+html #hud #fruits .fnm>b{font-family:var(--head);font-size:16px;line-height:20px;font-style:normal;text-transform:none}
+html #hud #fruits .ab,html #hud #wmoves .ab{height:23px;font-size:14px;gap:8px}html #hud #fruits .ab canvas{width:15px;height:15px}
+html #hud #fruits .fab kbd,html #hud #wmoves .wab kbd{border:1px solid #000!important;background:#fff!important;width:20px;height:18px;line-height:15px}
+html #hud #fruits .ab.cd kbd,html #hud #wmoves .ab.cd kbd,html #hud #wmoves .ab.off kbd{background:#4a4950!important;color:#c8c6ce!important;box-shadow:0 0 0 1px #6a6870}
+html #fruits .ab>i,html #wmoves .ab>i{height:1px;background:#fff}
+/* the captain in front of you, and the Admiral */
+html #hud #boss .bn{font-size:22px;line-height:24px;font-style:normal;text-transform:none;color:#fff;text-shadow:var(--edge)}
+html #hud #boss .bar{margin:6px 0 0;height:8px}html #hud #boss .bar i{background:#d8333f}
+html #hud #adm{width:600px;top:40px;bottom:auto}
 html #hud #adm .a{display:block;position:relative;text-align:center}
-html #hud #adm .a::before{content:"";position:absolute;left:50%;top:-18px;width:68px;height:26px;margin-left:-34px;background:url(ui/hud-crest.png)}
-html #hud #adm .n{position:relative;font-size:36px;line-height:32px;font-style:italic;text-transform:uppercase;color:#fff;text-shadow:3px 0 0 #a81c2c,0 3px 0 #a81c2c,3px 3px 0 #a81c2c,0 0 8px #000}
-html #hud #adm .n small{display:block;margin:0;font-size:15px;letter-spacing:3px}
-html #hud #adm .h{position:absolute;left:100%;bottom:2px;white-space:nowrap}html #hud #adm .h .hp{display:none}
-html #hud #adm .b{box-sizing:content-box;height:12px;margin:8px 0;background:none;box-shadow:none;border:8px solid transparent;border-image:url(ui/hud-bar.png) 10 fill/8px stretch;transform:skewX(-24deg)}
-html #hud #adm .b::before,html #hud #adm .b::after{content:"";position:absolute;top:50%;width:108px;height:46px;margin-top:-23px;z-index:2}
-html #hud #adm .b::before{right:100%;background:url(ui/hud-wing.png)}html #hud #adm .b::after{left:100%;background:url(ui/hud-wing-r.png)}
-html #hud #adm .b i{background:linear-gradient(#fff 0 20%,#ffd84a 20% 60%,#e85a1c 60%)}html #hud #adm .b s{top:-2px;bottom:-2px;width:4px}
-html #hud #admsay:not(.low){top:178px}html #hud.boss #toast{top:240px}
+html #hud #adm .n{position:relative;font-family:var(--head);font-size:30px;line-height:32px;color:#fff;text-shadow:var(--edge)}
+html #hud #adm .n small{display:block;margin:0;font-family:var(--body);font-size:13px;letter-spacing:3px;color:var(--dim)}
+html #hud #adm .h{position:absolute;left:100%;bottom:0;margin-left:8px;white-space:nowrap}html #hud #adm .h .hp{display:none}
+html #hud #adm .b{box-sizing:border-box;height:14px;margin:8px 0;background:rgba(0,0,0,.75);border:1px solid #fff;border-image:none;box-shadow:0 0 0 3px rgba(0,0,0,.55);transform:none}
+html #hud #adm .b::before,html #hud #adm .b::after{content:"";position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;background:#fff;transform:rotate(45deg)}
+html #hud #adm .b::before{right:calc(100% + 8px)}html #hud #adm .b::after{left:calc(100% + 8px)}
+html #hud #adm .b i{background:linear-gradient(#ff5a62,#b81c2c)}html #hud #adm .b s{top:-1px;bottom:-1px;width:2px}
+html #hud #admsay:not(.low){top:168px}html #hud.boss #toast{top:230px}
+html #feed{left:330px;bottom:20px}
+html #interact{bottom:110px}
+html #toast{border-bottom-color:#fff}
