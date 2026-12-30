@@ -304,4 +304,79 @@ def puddles():  # what the wave leaves along its way: 6 shapes of puddle
         frames.append(img)
     sheet(frames, 2, 'doku-puddle.png')
 
-ball(); splash(); pool(); side(); face(True); face(False); puddles()
+# ---------- move 3, the thorn field: thorns of venom that burst out of the whole island, the lake they stand in, and the name ----------
+def curve(pts, n=14): return [tuple((1-t)**2*np.array(pts[0])+2*(1-t)*t*np.array(pts[1])+t*t*np.array(pts[2])) for t in np.linspace(0, 1, n)]
+def thorns():  # 4 thorns (rows), each 13 frames: 4 bursting up, 4 standing, 5 flying apart
+    size(72, 144); bx, by = 36, 128; frames = []
+    for v, (H, lean, w) in enumerate([(104, 9, 13), (82, -12, 12), (62, 6, 10.5), (44, -7, 9)]):
+        for f in range(13):
+            img = blank(); r = random.Random(40+v); grow = [.22, .62, 1.12, .97][f] if f < 4 else 1.0; ph = ((f-4) % 4)/4
+            h, ww = H*grow, w*(1.15 if f < 2 else 1)
+            P = curve([(bx, by), (bx+lean*.2, by-h*.62), (bx+lean*grow, by-h)], 16)
+            m = line_mask(P, ww, .7) | line_mask([(bx-w*1.5, by+1), (bx+w*1.5, by+1)], w*.5, w*.5)
+            for j in (-1, 1):  # smaller points round its foot
+                m |= line_mask(curve([(bx+j*w*.8, by+1), (bx+j*w*1.4, by-h*.14), (bx+j*w*2.2, by-h*r.uniform(.2, .3))], 8), w*.42, .6)
+            st = np.sin((yy-by)*.22+(xx-bx)*.5+fbm(8, 3+v)*5-ph*math.tau)*.9
+            if f < 8:
+                shade(img, m, ww, .7, 5+v, flow=st, tone=.1)
+                if 4 <= f:  # it sweats
+                    y = by-h*.66+((ph+v*.3) % 1)*h*.5; drop(img, bx+lean*.3+w*.7, y, 1.6, 0, 1, v == 1)
+                if f == 2:
+                    for j in range(9):
+                        a = math.pi*(1+j/8); drop(img, bx+math.cos(a)*w*2.6, by+math.sin(a)*w*2.2, r.uniform(1, 2.4), math.cos(a), math.sin(a), j % 4 == 0)
+            else:
+                k = (f-7)/5  # pieces of it thrown apart, going to drops
+                for i in range(7):
+                    y0, y1 = by-h*(i+1)/7, by-h*i/7; cut = yy-(xx-bx)*(.5 if i % 2 else -.35)+(fbm(6, 70+v)-.5)*14; piece = m & (cut >= y0) & (cut < y1)
+                    dx, dy = int((1 if i % 2 else -1)*k*(8+i*2.4)), int(-k*(10+i*5)+k*k*(30-i*2))
+                    if i < 2: dx, dy = int(dx*.3), int(k*6)
+                    moved = ndimage.shift(piece.astype(float), (dy, dx), order=0) > .5
+                    moved = ndimage.binary_erosion(moved, iterations=max(1, int(k*3))) if k > .25 else moved
+                    shade(img, moved, max(2, ww*(1-k*.5)), .7, 5+v, flow=st, tone=.6)
+                for j in range(26):
+                    a = r.uniform(0, 6.28); d = r.uniform(6, 34)*k; y = by-h*r.uniform(.05, .95)
+                    x, yd = bx+lean*.4+math.cos(a)*d, y+math.sin(a)*d+k*k*24
+                    if 3 < x < FW-3 and 3 < yd < FH-3: drop(img, x, yd, r.uniform(.8, 2.4)*(1-k*.6), math.cos(a), math.sin(a)+k*2, j % 8 == 0)
+            frames.append(img)
+    sheet(frames, 13, 'doku-thorns.png')
+
+def sea():  # the lake over the whole island that they stand in: 3 frames of it rippling
+    size(600, 400); cx, cy = 300, 200; frames = []
+    for i in range(3):
+        ph = i/3; img = blank()
+        q = np.hypot((xx-cx)/270, (yy-cy)/172)+(fbm(30, 9)-.5)*.36
+        burnt = (q < 1.09) & (q >= 1); paint(img, burnt & (noise(3, 3, 12)+DITH*.6 > .35), (24, 12, 20), .85); paint(img, burnt & (noise(2, 2, 13) > .76), (150, 200, 60), .8)
+        shade(img, q < 1, 8, 1.1, 9, flow=np.sin(q*46-ph*math.tau+fbm(16, 10)*10)*1.1, tone=-1.3)
+        r = random.Random(14)
+        for j in range(70):
+            a = r.uniform(0, 6.28); d = math.sqrt(r.random())*.94; life = (ph+r.random()) % 1
+            bubble(img, cx+math.cos(a)*270*d, cy+math.sin(a)*172*d, r.uniform(2, 6)*(.4+.6*life))
+        frames.append(img)
+    sheet(frames, 1, 'doku-sea.png')
+
+NAME = 'ドクトゲジゴク'
+def name():  # the move's name, huge, slanted, the way a card shows it: two burst frames, then the letters alone
+    from PIL import ImageDraw, ImageFont
+    import urllib.request, urllib.parse, re, pathlib
+    f = pathlib.Path(os.path.dirname(os.path.abspath(__file__)))/'.jp-doku.ttf'
+    if not f.exists():
+        css = urllib.request.urlopen('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&text='+urllib.parse.quote(NAME)).read().decode()
+        f.write_bytes(urllib.request.urlopen(re.search(r'https://fonts\.gstatic[^)]*', css).group(0)).read())
+    F = ImageFont.truetype(str(f), 74); size(800, 200); cx, cy = 400, 100; frames = []
+    for turn in (0, .5):
+        img = blank(); r = random.Random(3)
+        for i in range(40):
+            a = i/40*math.tau+turn/40*math.tau+r.uniform(-.05, .05); L = r.uniform(.8, 1.25); w = r.uniform(.02, .05)
+            paint(img, poly([(cx, cy), (cx+math.cos(a-w)*330*L, cy+math.sin(a-w)*84*L), (cx+math.cos(a+w)*330*L, cy+math.sin(a+w)*84*L)]), (206, 182, 255) if i % 2 else (112, 50, 190), .8)
+        frames.append(img)
+    m = Image.new('L', (800, 200), 0); d = ImageDraw.Draw(m); w = d.textlength(NAME, font=F); d.text(((800-w)/2, 50), NAME, font=F, fill=255)
+    m = m.transform((800, 200), Image.AFFINE, (1, .26, -.26*100, 0, 1, 0), resample=Image.BILINEAR); H = np.array(m) > 120
+    img = blank(); ys, xs = np.nonzero(H)
+    for k in range(10, 0, -1): paint(img, np.roll(np.roll(dil(H, 5), k, 0), k, 1), (60, 10, 120))
+    paint(img, dil(H, 7), (14, 0, 34)); paint(img, dil(H, 5), (255, 255, 255)); paint(img, dil(H, 3), (150, 60, 230)); paint(img, dil(H, 2), (20, 0, 44))
+    t = (yy-ys.min())/(ys.max()-ys.min())
+    for lo, hi, c in [(-1, .3, (255, 240, 255)), (.3, .52, (226, 170, 250)), (.52, .74, (176, 82, 236)), (.74, 2, (118, 34, 204))]: paint(img, H & (t >= lo) & (t < hi), c)
+    paint(img, H & ~np.roll(H, 2, 0), (255, 255, 255)); frames.append(img)
+    sheet(frames, 1, 'doku-name.png')
+
+ball(); splash(); pool(); side(); face(True); face(False); puddles(); thorns(); sea(); name()

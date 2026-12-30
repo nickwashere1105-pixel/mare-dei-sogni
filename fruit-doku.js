@@ -582,7 +582,7 @@
     if (p.state !== 'attack' || !p.move) return false;
     if (clip === 'cast:doku_hydra') return arm(ctx, p, s, o, fx);
     if (clip === 'cast:doku_ball') return thrower(ctx, p, s, o, fx);
-    if (clip === 'cast:doku_demon' || clip === 'cast:doku_meteor' || clip === 'cast:doku_wave') return caller(ctx, p, s, o, fx);
+    if (clip === 'cast:doku_demon' || clip === 'cast:doku_meteor' || clip === 'cast:doku_wave' || clip === 'cast:doku_toge') return caller(ctx, p, s, o, fx);
     const armed = !bareKind(p.wb.kind), n = armed ? stepOfWeapon(p, clip) : nOf(clip); if (n < 0 || (armed && !K.armed(p, W.player))) return false;
     const m = p.move, t = p.t, hit = t - m.wu, dir = o.dir, X = Math.round(p.x), Y = Math.round(p.y);
     const fine = armed && !window.CHUNK ? steel(s, o) : null, look = armed ? s : { ...s, weapon: 'unarmed', stow: bareKind(s.weapon) ? s.stow : s.weapon }, { R, L, hand } = painted(look, o), big = R.big || 1;
@@ -816,23 +816,95 @@
     g.globalAlpha = was;
   }
 
+  // ---------- C awakened, Doku Toge Jigoku: venom floods the island from your feet and bursts up as thorns, all of it at once, then the thorns fly apart ----------
+  // flood = the venom runs out · rise = the thorns burst, outward from you · burst = they fly apart · life = all gone · reach = the whole of Dawn Island · away = how far elsewhere · view = how far the camera draws back
+  const DT = { dmg: 760, first: .72, stag: 130, wu: 1, flood: .1, rise: .85, spread: .75, burst: 3.1, life: 4.9, reach: 1400, away: 300, view: 2.5, rx: 540, ry: 344 };
+  const FIELDS = [];
+  const THORN = pic(); THORN.src = 'fx/doku-thorns.png';
+  const SEA = pic(); SEA.src = 'fx/doku-sea.png';
+  const NAME = pic(); NAME.src = 'fx/doku-name.png';
+  casts.doku_toge = [[0, {}], [.35, { r: [2, -10], l: [2, -10], lean: -3, crouch: 2, wide: 5, hop: 2 }], [.7, { r: [0, -15], l: [0, -15], lean: -7, crouch: 0, wide: 7, hop: 8 }], [1, { r: [11, 11], l: [9, 11], lean: 8, crouch: 11, wide: 9 }], [1.5, { r: [11, 11], l: [9, 11], lean: 8, crouch: 11, wide: 9 }], [2.3, { r: [1, -14], l: [1, -14], lean: -4, crouch: 2, wide: 8, hop: 3 }], [2.7, { r: [7, 4], l: [6, 4], lean: 1, crouch: 2, wide: 5 }], [3, {}]];
+  const thornfield = K.move('Doku Toge Jigoku', 'Venom runs out from your feet over the whole island and bursts up as a field of thorns. Then every thorn flies apart.', 'doku_toge', DT.dmg, [DT.wu, .6, .6], 60, DT.stag, 60, { short: 'Toge' });
+  function fieldCast(c, m, mine, W) {
+    const P = W.place(), dawn = !!P && P.id === 'dawn', TS = window.PLACES.TS, size = dawn ? 1 : .45;
+    const f = { x: even(dawn ? P.w * TS / 2 : c.x + Math.cos(c.a) * 130), y: even(dawn ? P.h * TS / 2 : c.y + Math.sin(c.a) * 90), x0: c.x, y0: c.y, dawn, size, m, mine, t: 0, got: new Set(), ended: 0, thorns: [] };
+    const rx = DT.rx * size, ry = DT.ry * size, far = Math.hypot(rx, ry) + Math.hypot(f.x - f.x0, f.y - f.y0);
+    for (let gy = -6; gy <= 6; gy++) for (let gx = -8; gx <= 8; gx++) {
+      const i = (gx + 10) * 31 + gy + 7, x = f.x + gx * 70 + (gy & 1) * 34 + (rnd(i * 1.3) - .5) * 36, y = f.y + gy * 60 + (rnd(i * 2.9) - .5) * 28, d = Math.hypot((x - f.x) / rx, (y - f.y) / ry), from = Math.hypot(x - c.x, y - c.y);
+      if (d > .96 || from < 46) continue;
+      const big = d + (rnd(i * 5.7) - .5) * .5;
+      f.thorns.push({ x: even(x), y: even(y), v: big < .3 ? 0 : big < .6 ? 1 : big < .85 ? 2 : 3, at: DT.rise + DT.spread * Math.min(1, from / far) + rnd(i * 7.3) * .07, out: DT.burst + rnd(i * 4.4) * .16 });
+    }
+    FIELDS.push(f);
+    if (near(c, W)) { W.shake(8); W.noise(1.2, .16, 300); W.tone(45, 1.2, 'sawtooth', .14, 30); }
+  }
+  const inField = (W, f, t) => Math.hypot(t.x - f.x0, t.y - f.y0) - (t.r || 8) <= (f.dawn ? DT.reach : DT.away) && (f.dawn || W.clear(f.x0, f.y0, t.x, t.y));
+  function fields(W, dt) {
+    for (let n = FIELDS.length - 1; n >= 0; n--) {
+      const f = FIELDS[n], was = f.t; f.t += dt;
+      const strike = (t, share, stag, knock) => W.damage(t, { ...f.m, atk: Math.round((f.m.atk || 0) * share), m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_toge', vm: 1, stag, knock }, Math.atan2(t.y - f.y0, t.x - f.x0));
+      // each enemy is run through as the wave of thorns reaches it
+      if (f.mine && f.t >= DT.rise && f.ended < 1) { const far = Math.hypot(DT.rx, DT.ry) * f.size + 200; for (const t of W.targets()) if (!f.got.has(t) && inField(W, f, t) && f.t >= DT.rise + DT.spread * Math.min(1, Math.hypot(t.x - f.x0, t.y - f.y0) / far)) { f.got.add(t); strike(t, DT.first, f.m.stag, 6); } }
+      if (was < DT.rise && f.t >= DT.rise) { W.smash(f.x0, f.y0, 160 * f.size, 2); if (near(f, W)) { W.shake(18); W.noise(.3, .3, 2800); W.noise(1.1, .24, 420); W.tone(50, .9, 'sine', .25, -18); W.tone(520, .5, 'square', .04, -300); } }
+      if (f.ended < 1 && f.t >= DT.burst) { f.ended = 1; if (f.mine) for (const t of W.targets()) if (f.got.has(t) || inField(W, f, t)) strike(t, 1 - DT.first, 0, 60); if (near(f, W)) { W.shake(14); W.noise(.5, .26, 3400); W.noise(.8, .18, 700); W.tone(70, .7, 'sawtooth', .12, -30); } }
+      if (f.t > DT.life) FIELDS.splice(n, 1);
+    }
+  }
+  // the lake that runs out from the caller's feet and covers the island
+  function seaUnder(g, f, W) {
+    const dusk = Math.min(1, f.t / .5) * Math.min(1, Math.max(0, (DT.life - f.t) / .9)); // the sky goes dark
+    if (Math.hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500) { const V = W.view(); g.fillStyle = `rgba(20,4,40,${.42 * dusk})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
+    if (!SEA.width) return;
+    const k = Math.min(1, Math.max(0, (f.t - DT.flood) / (DT.rise - DT.flood + .3))); if (k <= 0) return;
+    const fade = Math.min(1, Math.max(0, (DT.life - f.t) / .9)), r = 40 + k * k * 1300 * f.size, was = g.globalAlpha, sm = g.imageSmoothingEnabled;
+    g.save(); g.beginPath(); g.ellipse(f.x0, f.y0, r, r * .62, 0, 0, 6.3); g.clip(); g.globalAlpha = was * fade; g.imageSmoothingEnabled = false;
+    const w = even(1200 * f.size), h = even(800 * f.size); g.drawImage(SEA, 0, (Math.floor(f.t * 6) % 3) * 400, 600, 400, f.x - w / 2, f.y - h / 2, w, h); g.restore(); g.imageSmoothingEnabled = sm;
+    if (k < 1) hoop(g, f.x0, f.y0, r, r * .62, H.l, 0, 6.3, 6, H.k);
+  }
+  function thornDraw(g, f, q) {
+    const a = f.t - q.at; if (a < 0) return;
+    const b = f.t - q.out, n = b >= 0 ? 8 + Math.floor(b / .09) : a < .2 ? Math.floor(a / .05) : 4 + Math.floor(f.t * 7 + q.x) % 4;
+    if (n < 13) sheet(g, THORN, q.v * 13 + n, 13, 72, 144, 36, 128, q.x, q.y);
+  }
+  // the flashes, the rings over the ground, and the name, huge, the way a card shows it
+  function fieldOver(g, f, W) {
+    const V = W.view(), close = Math.hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500; if (!close) return;
+    for (const [at, dur] of [[DT.rise, .14], [DT.burst, .12]]) { const a = f.t - at; if (a >= 0 && a < dur) { g.fillStyle = a < dur / 2 ? 'rgba(255,240,255,.92)' : 'rgba(150,60,230,.55)'; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); } }
+    const was = g.globalAlpha;
+    for (const at of [DT.rise + .05, DT.burst + .05]) { const u = f.t - at; if (u <= 0 || u > .8) continue; const rx = 60 + u * 900 * f.size; g.globalAlpha = was * (1 - u / .8); hoop(g, f.x0, f.y0, rx, rx * .56, u < .2 ? '#fff0ff' : H.l, 0, 6.3, 8, H.k); const r = 20 + u * 420; if (u < .5) bend(g, f.x0, f.y0, Math.max(1, r - 40), r + 40, 16 * (1 - u * 2)); }
+    g.globalAlpha = was;
+    const a = f.t - .25; if (NAME.width && a > 0 && a < 2.1) {
+      const k = V.w / 1600 < .7 ? .5 : 1, z = k * (1 + 1.2 * Math.max(0, 1 - a / .14)), j = a < .3 ? (Math.floor(f.t * 30) & 1) * 4 : 0, x = V.x + V.w / 2 + j, y = V.y + V.h * .76, sm = g.imageSmoothingEnabled;
+      g.imageSmoothingEnabled = false; g.globalAlpha = was * Math.min(1, (2.1 - a) / .25);
+      for (const n of [Math.floor(f.t * 12) % 2, 2]) g.drawImage(NAME, 0, n * 200, 800, 200, even(x - 800 * z), even(y - 200 * z), even(1600 * z), even(400 * z));
+      g.globalAlpha = was; g.imageSmoothingEnabled = sm;
+    }
+  }
+  // on Dawn Island the camera draws back over the whole island
+  let wide = 1;
+  function zoom(Z, W) {
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:doku_toge', big = casting || FIELDS.some((f) => Math.hypot(f.x0 - p.x, f.y0 - p.y) < 1500 && f.t < DT.life - .7);
+    wide += Math.max(-.04, Math.min(.05, (big ? DT.view : 1) - wide)); Z.v = Math.max(Z.v, Math.round(wide * 32) / 32);
+  }
+
   K.add({
     id: 'doku',
     fruit: {
-      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', moves: [hydra, chloro, demon], awake: [meteor, tsunami, demon],
+      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', moves: [hydra, chloro, demon], awake: [meteor, tsunami, thornfield],
       passive: 'Your blows poison. Poison can’t hurt you, and whoever stays close to you is poisoned.', desc: 'A dark purple fruit that sweats something you should not touch.',
     },
     icons: { fruit_doku: window.PX && window.PX.ICONS.fruit },
     casts,
     status: { doku_venom: { light: true, max: POISON.time, draw: venomed, tick: (W, e, dt, mark) => { mark.acc = (mark.acc || 0) + dt; if (mark.acc >= POISON.tick) { mark.acc -= POISON.tick; W.drain(e, mark.v * POISON.tick, mark.by, C.l); } } } },
-    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else if (move.cast === 'doku_demon') demonCast(c, move, mine, W); else if (move.cast === 'doku_wave') waveCast(c, move, mine, W); else if (move.cast === 'doku_meteor') meteorCast(c, move, mine, W); else return false; return true; },
+    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else if (move.cast === 'doku_demon') demonCast(c, move, mine, W); else if (move.cast === 'doku_toge') fieldCast(c, move, mine, W); else if (move.cast === 'doku_wave') waveCast(c, move, mine, W); else if (move.cast === 'doku_meteor') meteorCast(c, move, mine, W); else return false; return true; },
     sound: () => true,
-    world: (W, dt) => { hydras(W, dt); balls(W, dt); demons(W, dt); meteors(W, dt); waves(W, dt); },
+    world: (W, dt) => { hydras(W, dt); balls(W, dt); demons(W, dt); meteors(W, dt); waves(W, dt); fields(W, dt); },
     fine: (ctx) => { for (const q of DEMONS) fiend(ctx, q); },
     things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q);
       for (const q of DEMONS) { for (const c of q.spouts) add(c.y + 2, () => column(ctx, q, c), c); }
       for (const b of BALLS) add(ballAt(b).y + 4, () => ballDraw(ctx, b), b);
       for (const q of METEORS) { add(q.y - DB.ry * .7, () => splash(ctx, q, MBACK), q); add(q.y + DB.ry * .7, () => splash(ctx, q, MFRONT), q); }
+      for (const f of FIELDS) for (const q of f.thorns) if (f.t >= q.at) add(q.y + 4, () => thornDraw(ctx, f, q), q);
       for (const q of WAVES) add(waveXY(q).y + 24, () => waveDraw(ctx, q), q);
       for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
@@ -854,10 +926,10 @@
       return { k: 'doku_venom', time: POISON.time, v: Math.max(POISON.min, Math.round(dmg * POISON.share)) };
     },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('doku', 'spark', q); },
-    body,
-    under: (ctx, now, W) => { for (const q of WAVES) puddlesDraw(ctx, q); for (const q of METEORS) lake(ctx, q); for (const [, q] of W.crew()) if (q.fruit === 'doku' && q.state !== 'dead') fumes(ctx, q, now); for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
-    over: (ctx, now, W) => { for (const q of METEORS) { ballOver(ctx, q); blast(ctx, q, W); } for (const q of WAVES) waveBlast(ctx, q, W); for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
-    leave: () => { NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; METEORS.length = 0; WAVES.length = 0; },
-    reset: (p) => { if (p) p.awake = p.awakeCd = 0; METEORS.length = 0; WAVES.length = 0; NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
+    body, zoom,
+    under: (ctx, now, W) => { for (const f of FIELDS) seaUnder(ctx, f, W); for (const q of WAVES) puddlesDraw(ctx, q); for (const q of METEORS) lake(ctx, q); for (const [, q] of W.crew()) if (q.fruit === 'doku' && q.state !== 'dead') fumes(ctx, q, now); for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
+    over: (ctx, now, W) => { for (const q of METEORS) { ballOver(ctx, q); blast(ctx, q, W); } for (const q of WAVES) waveBlast(ctx, q, W); for (const f of FIELDS) fieldOver(ctx, f, W); for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
+    leave: () => { NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; METEORS.length = 0; WAVES.length = 0; FIELDS.length = 0; },
+    reset: (p) => { if (p) p.awake = p.awakeCd = 0; METEORS.length = 0; WAVES.length = 0; FIELDS.length = 0; NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
   });
 })();
