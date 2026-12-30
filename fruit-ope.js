@@ -384,12 +384,29 @@
     const w = (v - top) / max(1, bot - top), wave = .66 + .1 * sin(u / 9 - f.t * 30) + .05 * sin(u / 4);
     if (w > wave) return K.white; if (w > wave - .12) return K.cyan; if (w < .22) return K.navy; if (w < .34) return K.deep; if (Math.abs(w - .44) < .07) return K.pale; return K.blue;
   }
-  // a broken, forked bolt along the tunnel
-  function forks(S, F, seed, u0, u1, v0, v1) {
-    const P = [[u0, v0]]; for (let i = 1; i <= 9; i++) { const k = i / 9; P.push([u0 + (u1 - u0) * k + (hash(seed + i * 3) - .5) * 14, v0 + (v1 - v0) * k + (i < 9 ? (hash(seed + i * 7) - .5) * 26 : 0)]); }
-    const seg = (a, b, col, edge) => { const p = F.at(a[0], a[1]), q = F.at(b[0], b[1]); S.line(p[0], p[1] + 2, q[0], q[1] + 2, edge); S.line(p[0], p[1], q[0], q[1], col); };
-    for (let i = 1; i < P.length; i++) { seg(P[i - 1], P[i], K.white, K.blue); if (i === 3 || i === 6) { let a = P[i]; const way = hash(seed + i) < .5 ? -1 : 1; for (let j = 0; j < 3; j++) { const b = [a[0] + 7 + hash(seed + i * 11 + j) * 12, a[1] + way * (4 + hash(seed + i * 13 + j) * 12)]; seg(a, b, K.pale, K.deep); a = b; } } }
+  // lightning as it is in the sky: one bright crooked channel, forks that leave it at a slant and thin out, twigs on the forks. No even zigzag
+  function channel(a, b, seed, deep) {
+    if (!deep) return [a, b]; const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy) || 1, o = (hash(seed) - .5) * l * .42, t = .38 + hash(seed + 5) * .24, m = [a[0] + dx * t - dy / l * o, a[1] + dy * t + dx / l * o];
+    return l < 7 ? [a, b] : [...channel(a, m, seed * 1.37 + 1.1, deep - 1), ...channel(m, b, seed * 1.91 + 2.3, deep - 1).slice(1)];
   }
+  // a whole stroke: [points, rank] · rank 0 = the channel, 1 = a fork, 2 = a twig. flat = how much the ground squashes it
+  function stroke(out, a, b, seed, rank = 0, flat = 1) {
+    const P = channel(a, b, seed, rank ? 4 : 6); out.push([P, rank]); if (rank > 1) return out;
+    const l = hypot(b[0] - a[0], (b[1] - a[1]) / flat), way = atan2((b[1] - a[1]) / flat, b[0] - a[0]), n = rank ? 2 : 5;
+    for (let i = 0; i < n; i++) { const at = .12 + .76 * (i + hash(seed + i * 9.7)) / n, q = P[floor(at * (P.length - 1))], side = hash(seed + i * 3.3) < .5 ? -1 : 1, turn = way + side * (.35 + .6 * hash(seed + i * 5.1)), len = l * (.14 + .3 * hash(seed + i * 7.9)) * (1 - at * .5); stroke(out, q, [q[0] + cos(turn) * len, q[1] + sin(turn) * len * flat], seed * 1.13 + i * 17.7 + 4, rank + 1, flat); }
+    return out;
+  }
+  // many strokes as one body: the glow of all of them first, then twigs, forks and channels, so that the brightest is always on top
+  function weave(S, strokes) {
+    const walk = (P, fn) => { const N = P.length - 1; for (let i = 1; i <= N; i++) { const a = P[i - 1], b = P[i], n = max(1, Math.ceil(max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / 2)); for (let k = 0; k <= n; k++) fn(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, (i - 1 + k / n) / N); } };
+    for (const [P, rank] of strokes) if (rank < 2) walk(P, (x, y, u) => { const r = rank ? 4 : 8 - floor(u * 3) * 2; for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) { const d = hypot(dx, dy) / r; if (d <= 1 && dith(x + dx, y + dy) < (1 - d) * (rank ? .7 : 1.1)) S.set(x + dx, y + dy, d < .5 ? K.blue : K.deep); } });
+    for (const [P, rank] of strokes) if (rank === 2) walk(P, (x, y, u) => { if (u < .8 || dith(x, y) < .5) S.set(x, y, u < .5 ? K.cyan : K.blue); });
+    for (const [P, rank] of strokes) if (rank === 1) walk(P, (x, y, u) => { S.set(x, y, u < .45 ? K.white : u < .75 ? K.pale : K.cyan); if (u < .3) S.set(x, y + 2, K.cyan); });
+    for (const [P, rank] of strokes) if (!rank) walk(P, (x, y, u) => { if (u < .8) { S.set(x + 2, y, K.cyan); S.set(x, y + 2, K.cyan); S.set(x - 2, y, K.cyan); } if (u < .45) { S.set(x + 2, y, K.white); S.set(x, y - 2, K.cyan); } });
+    for (const [P, rank] of strokes) if (!rank) walk(P, (x, y) => S.set(x, y, K.white));
+  }
+  // forks of lightning along the blade
+  function forks(S, F, seed, u0, u1, v0, v1) { weave(S, stroke([], F.at(u0, v0), F.at(u1, v1), seed)); }
   // a star of light with uneven spikes, where the point is and on whoever it goes through
   function star(S, cx, cy, R, seed, turn) {
     for (let y = -R * 1.4; y <= R * 1.4; y += 2) for (let x = -R * 1.4; x <= R * 1.4; x += 2) {
@@ -437,23 +454,12 @@
     if (!deep) return [a, b]; const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy) || 1, o = (hash(seed) - .5) * 2 * push, m = [(a[0] + b[0]) / 2 - dy / l * o, (a[1] + b[1]) / 2 + dx / l * o];
     return [...jag(a, m, push * .55, seed * 1.7 + 1, deep - 1), ...jag(m, b, push * .55, seed * 2.3 + 2, deep - 1).slice(1)];
   }
-  // many bolts as one body: first all their dark edges, then all the blue, then all the white, so they join where they cross
-  function weave(S, bolts) {
-    const trace = (P, offs, col) => { for (let i = 1; i < P.length; i++) for (const [ox, oy] of offs) S.line(P[i - 1][0] + ox, P[i - 1][1] + oy, P[i][0] + ox, P[i][1] + oy, col); };
-    const FAT = [[0, 0], [2, 0], [0, 2], [2, 2]], THIN = [[0, 0]];
-    for (const [P, fat] of bolts) trace(P, fat ? [[-4, 0], [6, 0], [0, -4], [0, 6], [-2, -2], [4, 4], [-2, 4], [4, -2]] : [[-2, 0], [2, 0], [0, -2], [0, 2]], K.navy);
-    for (const [P, fat] of bolts) trace(P, fat ? [[-2, 0], [4, 0], [0, -2], [0, 4], [2, -2], [-2, 2], [4, 2], [2, 4]] : THIN, K.cyan);
-    for (const [P, fat] of bolts) if (fat) trace(P, FAT, K.white); else trace(P, THIN, K.pale);
-  }
-  // the storm on the ground: bolts from the hand's mark to the edge and to everyone struck, with their forks
+  // the storm on the ground: a stroke from the hand's mark to the edge in every direction, and one to everyone struck
   function stormBolts(f, grow) {
-    const seed = f.sd + floor(f.t * 15) * 37, R = SHOCK.radius, from = [f.x, f.y], out = [], N = 12;
-    const ends = [...Array(N)].map((_, i) => { const a = i / N * PI * 2 + (hash(f.sd + i) - .5) * .4, r = R * (.72 + .36 * hash(f.sd + i * 7)); return [f.x + cos(a) * r, f.y + sin(a) * r * STORM.flat, 1]; });
-    for (const h of f.hits) ends.push([h[0], h[1] + 14, 2]);
-    ends.forEach(([ex, ey, kind], i) => {
-      const e = [f.x + (ex - f.x) * grow, f.y + (ey - f.y) * grow], P = jag(from, e, 26, seed + i * 13.1); out.push([P, kind > 1 || (i + floor(f.t * 9)) % 2 === 0]);
-      for (let j = 0; j < 3; j++) { const k = 4 + floor(hash(seed + i * 5 + j) * (P.length - 6)), q = P[k], a = atan2(ey - f.y, ex - f.x) + (hash(seed + i + j * 9) < .5 ? -1 : 1) * (.5 + hash(i * 3 + j) * .7), l = (14 + hash(seed + j * 17 + i) * 30) * grow; out.push([jag(q, [q[0] + cos(a) * l, q[1] + sin(a) * l * STORM.flat], 9, seed + i * 31 + j, 3), false]); }
-    });
+    const seed = f.sd + floor(f.t * 13) * 37.3, R = SHOCK.radius, out = [], N = 9, keep = f.sd;
+    const ends = [...Array(N)].map((_, i) => { const a = i / N * PI * 2 + (hash(keep + i) - .5) * .5, r = R * (.7 + .38 * hash(keep + i * 7)); return [f.x + cos(a) * r, f.y + sin(a) * r * STORM.flat]; });
+    for (const h of f.hits) ends.push([h[0], h[1] + 14]);
+    ends.forEach(([ex, ey], i) => stroke(out, [f.x, f.y], [f.x + (ex - f.x) * grow, f.y + (ey - f.y) * grow], (i % 3 === floor(f.t * 13) % 3 ? seed : keep) + i * 13.1, 0, STORM.flat));
     return out;
   }
   const stormBox = (S, f) => S.open(f.x - SHOCK.radius - 60, f.y - SHOCK.radius * STORM.flat - 60, f.x + SHOCK.radius + 60, f.y + SHOCK.radius * STORM.flat + 60);
@@ -464,15 +470,15 @@
     if (k < .6) { const R = SHOCK.radius * grow; S.each((x, y) => { const d = hypot(x - f.x, (y - f.y) / STORM.flat) / R; if (d > 1) return 0; return dith(x, y) < (1 - d) * .9 * (1 - k) ? K.glass : 0; }); }
     for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2 + hash(f.sd + i * 3), r = SHOCK.radius * (.45 + .4 * hash(f.sd + i)) * grow, P = jag([f.x, f.y], [f.x + cos(a) * r, f.y + sin(a) * r * STORM.flat], 12, f.sd + i * 71); for (let j = 1; j < P.length; j++) { S.line(P[j - 1][0], P[j - 1][1] + 2, P[j][0], P[j][1] + 2, K.out); if (k < .7) S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], j < P.length / 2 ? K.blue : K.out); } }
     if (f.t < STORM.hold) weave(S, stormBolts(f, grow));
-    else if (k < 1) for (const [P] of stormBolts(f, 1)) for (let j = 1; j < P.length; j++) if (hash(j + P[j][0]) > k + .15) S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], k < .5 ? K.cyan : K.blue);
+    else if (k < 1) for (const [P, rank] of stormBolts(f, 1)) for (let j = 1; j < P.length; j++) if (hash(j + P[j][0]) > k + .1 + rank * .2) S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], k < .3 ? K.pale : k < .6 ? K.cyan : K.blue);
     S.put(g);
   }
   // over everybody: the burst at the hand, arcs that leap into the air, and the bolts that climb whoever is struck
   function stormAir(g, f) {
     if (f.t < 0 || f.t >= STORM.hold) return; const S = sheetOf(), grow = ease(clamp01(f.t / STORM.out)), seed = f.sd + floor(f.t * 15) * 53, fade = clamp01((STORM.hold - f.t) / .2); stormBox(S, f);
     const air = [];
-    for (let i = 0; i < 7; i++) { const side = i % 2 ? 1 : -1, x1 = f.x + side * (24 + hash(seed + i) * 100) * grow, y1 = f.y - (30 + hash(seed + i * 3) * 80) * grow * fade; air.push([jag([f.x, f.y - 6], [x1, y1], 18, seed + i * 19), i < 3]); air.push([jag([x1, y1], [x1 + side * 18 * grow, y1 + 14 + hash(seed + i * 7) * 30], 8, seed + i * 23, 3), false]); }
-    if (grow > .8) f.hits.forEach((h, i) => { air.push([jag([h[0] - 8, h[1] + 12], [h[0] + (hash(seed + i) - .5) * 30, h[1] - 34 - hash(seed + i * 5) * 20], 10, seed + i * 41, 3), true]); });
+    for (let i = 0; i < 7; i++) { const side = i % 2 ? 1 : -1, x1 = f.x + side * (24 + hash(seed + i) * 100) * grow, y1 = f.y - (30 + hash(seed + i * 3) * 80) * grow * fade; stroke(air, [f.x, f.y - 6], [x1, y1], seed + i * 19, i < 3 ? 0 : 1); }
+    if (grow > .8) f.hits.forEach((h, i) => { stroke(air, [h[0], h[1] + 12], [h[0] + (hash(seed + i) - .5) * 30, h[1] - 34 - hash(seed + i * 5) * 20], seed + i * 41, 1); });
     weave(S, air);
     star(S, f.x, f.y - 6, (f.t < .25 ? 34 : 20) * fade, f.sd, f.t * .9);
     if (grow > .8) for (const h of f.hits) if (f.t < .45) star(S, h[0], h[1], 16 * (1 - f.t / .6), f.sd + h[0], -f.t);
@@ -482,8 +488,8 @@
   function stormGather(g, f) {
     const k = clamp01(1 + f.t / f.wu), S = sheetOf(), seed = f.sd + floor(f.t * 18) * 29, hx = f.who.x + 2, hy = f.who.y - 40 - (f.who.z || 0); S.open(f.x - 100, f.y - 120, f.x + 100, f.y + 70);
     const P = [];
-    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + hash(seed + i), r0 = 80 - 56 * k + hash(seed + i * 3) * 16, r1 = r0 - 22; P.push([jag([f.x + cos(a) * r0, f.y + sin(a) * r0 * STORM.flat], [f.x + cos(a) * r1, f.y + sin(a) * r1 * STORM.flat], 7, seed + i, 3), false]); }
-    for (let i = 0; i < 2 + floor(k * 5); i++) { const a = hash(seed + i * 11) * PI * 2, r = 8 + k * 24 * hash(seed + i); P.push([jag([hx, hy], [hx + cos(a) * r, hy + sin(a) * r], 6, seed + i * 5, 3), i < 2 && k > .6]); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + hash(seed + i), r0 = 80 - 56 * k + hash(seed + i * 3) * 16, r1 = r0 - 22; stroke(P, [f.x + cos(a) * r0, f.y + sin(a) * r0 * STORM.flat], [f.x + cos(a) * r1, f.y + sin(a) * r1 * STORM.flat], seed + i, 1); }
+    for (let i = 0; i < 2 + floor(k * 5); i++) { const a = hash(seed + i * 11) * PI * 2, r = 8 + k * 24 * hash(seed + i); stroke(P, [hx, hy], [hx + cos(a) * r, hy + sin(a) * r], seed + i * 5, i < 2 && k > .6 ? 0 : 1); }
     weave(S, P); star(S, hx, hy, 4 + k * 14, f.sd, f.t * 2); S.put(g);
   }
 
