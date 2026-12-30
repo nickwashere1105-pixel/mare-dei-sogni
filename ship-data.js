@@ -60,6 +60,7 @@ window.SHIP = (() => {
   const paints = (first, rare = 'bronzefit 10') => Object.fromEntries([first, ...Object.keys(PAINTS).filter((k) => k !== first)].map((k) => [k, [PAINTS[k][0], k === 'gold' ? rare : '']])), woods = (n = 1) => Object.fromEntries(Object.entries(WOODS).map(([k, v]) => [k, [v[0], k === 'adam' ? `adamplank ${n * 2}` : ['ebony', 'mangrove'].includes(k) ? `resin ${2 * n}` : '']])), lights = () => Object.fromEntries(Object.entries(LIGHTS).map(([k, v]) => [k, [v[0]]]));
   const CATS = { hull: 'Hull', sails: 'Sails', emblem: 'Emblem', masts: 'Masts and ropes', figure: 'Figurehead', flag: 'Flag', deck: 'Deck', guns: 'Weapons', extra: 'Extras' };
   const LOOK = {
+    build: { cat: 'hull', short: 'Build', name: 'Build of the ship', cost: 'plank 40 nails 40 pitch 8', opts: { classic: ['Caravel'], serpent: ['Serpent ship'], bone: ['Bone ship'], titan: ['Long-neck ship'] } },
     wood: { cat: 'hull', short: 'Wood', name: 'Wood of the hull', cost: 'plank 24 nails 20', opts: woods(2) },
     paint: { cat: 'hull', short: 'Paint', name: 'Paint of the hull', cost: 'pitch 12', opts: { none: ['Bare wood'], ...paints('blue') } },
     band: { cat: 'hull', short: 'Stripe', name: 'Colour of the long stripe', cost: 'pitch 5', opts: paints('cream', 'bronzefit 6') },
