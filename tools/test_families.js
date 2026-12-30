@@ -149,6 +149,27 @@ async function main() {
     await as('sling'); [a, b] = await pair('kurokabuto', { at: 80, shots: 2 }); check('Sniper King: the third shot is a trick star', !a.m.trick && b.m.trick, JSON.stringify([a, b]));
     check('no errors (guns)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // weapon mastery: ranks from landed blows, kept in the save
+    const { page, ctx, errors } = await open(S.url, 'oneblade');
+    const wm = () => page.evaluate(() => ({ ...window.__game.player.wm }));
+    await equip(page, 'wado'); await scene(page); check('a new pirate has no weapon mastery', JSON.stringify(await wm()) === '{}', JSON.stringify(await wm()));
+    await click(page); await wait(900); check('a blow that lands counts once', (await wm()).katana === 1, JSON.stringify(await wm()));
+    const cost = async (xp, button = 'left') => { await page.evaluate((x) => { window.__game.player.wm = { katana: x }; }, xp); await wait(1600); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page, button); return page.evaluate((s) => s - window.__game.player.st, st); };
+    const c1 = await cost(0), c4 = await cost(500); check(`rank 4 makes weapon attacks cost less (${c1.toFixed(1)} to ${c4.toFixed(1)})`, c4 < c1 * 0.95, `${c1} ${c4}`);
+    const run = async (xp) => { await page.evaluate((x) => { window.__game.player.wm = { katana: x }; }, xp); await wait(1800); await scene(page, 'brute', 200); await page.evaluate(() => { window.__game.player.lock = null; }); await page.mouse.move(1100, 360); await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyD'); await wait(700); await click(page); const m = await page.evaluate(() => { const m = window.__game.player.move; return m && { stag: m.stag, stam: m.stam }; }); await page.keyboard.up('KeyD'); await page.keyboard.up('ShiftLeft'); return m; };
+    const r1 = await run(0), r2 = await run(70); check('rank 2 gives the running attack more stagger for less stamina', r1 && r2 && r2.stag > r1.stag * 1.4 && r2.stam < r1.stam, JSON.stringify([r1, r2]));
+    await page.evaluate(() => { window.__game.player.wm = { katana: 59 }; }); await wait(1800); await scene(page); await click(page); await wait(900);
+    check('the 60th blow raises the rank, and the weapon box says so', await page.evaluate(() => window.__game.player.wm.katana === 60 && /Mastery 2/.test(document.querySelector('#winfo').textContent)));
+    check('the character sheet lists it', await page.evaluate(() => { const l = window.GAME.weaponMastery(); return l.length === 1 && l[0].rank === 2 && l[0].next === 180; }));
+    await wait(600); await page.reload(); await page.waitForFunction(() => !!window.__game); await wait(600);
+    check('it is still there after the page is loaded again', (await wm()).katana === 60, JSON.stringify(await wm()));
+    // a save written before there was mastery: no `wm` in it
+    const had = await page.evaluate(() => window.GAME.inv.items.length);
+    await page.addInitScript(() => { if (!sessionStorage.getItem('old')) { sessionStorage.setItem('old', 1); const s = JSON.parse(localStorage.getItem('mds.save.v1')); delete s.wm; localStorage.setItem('mds.save.v1', JSON.stringify(s)); } });
+    await page.reload(); await page.waitForFunction(() => !!window.__game); await wait(600);
+    check('a save from before keeps its things and starts at rank 1', JSON.stringify(await wm()) === '{}' && await page.evaluate((n) => n > 0 && window.GAME.inv.items.length === n, had), JSON.stringify([had, await wm()]));
+    check('no errors (mastery)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
@@ -190,6 +211,7 @@ async function online() {
   await equip(J.page, 'wado', 'kitetsu'); await wait(900); await foe(); await wait(800); await J.page.evaluate(() => { window.__game.player.face = 0; });
   let flow = 0; for (let i = 0; i < 16; i++) { await click(J.page); await wait(250); flow = Math.max(flow, await J.page.evaluate(() => window.__game.player.flow || 0)); }
   check(`a guest's two swords quicken on one enemy (${flow})`, flow >= 3, flow);
+  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.katana2 || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
   check('no errors on either side', !H.errors.length && !J.errors.length, H.errors.concat(J.errors).join(' | '));
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 }
