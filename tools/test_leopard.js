@@ -50,6 +50,12 @@ async function main() {
     a = await info(P); check('he can take the form again', a.form === 'leopard', JSON.stringify(a));
     const le = await bite(); check('his claws hit, about a tenth harder than the hybrid', hy > 0 && le > hy * 1.05 && le < hy * 1.16, JSON.stringify([le, hy]));
     for (const [k, x, y] of [['left', 300, 450], ['down', 800, 800], ['up', 800, 100]]) { await P.mouse.move(x, y); await wait(300); await P.mouse.click(x, y); await wait(150); await snap(P, k); await wait(700); }
+    // Z, the comet pounce: a high leap, and everybody where he lands is hit once
+    await wait(1500); const f4 = await calm(P); await foes([['marine', 130, -8], ['marine', 140, 16], ['marine', 40, 70]], f4); await wait(300);
+    await P.keyboard.down('KeyZ'); await wait(80); await P.keyboard.up('KeyZ'); await wait(500); const high = await P.evaluate(() => [window.__game.player.z, window.__game.player.move && window.__game.player.move.parts]); await snap(P, 'comet'); await wait(1100);
+    const z1 = await lost(), a4 = await info(P);
+    check('Comet Pounce: he leaps high', high[1] === 'lcomet' && high[0] > 25, JSON.stringify(high));
+    check('Comet Pounce: hits those where he lands, not the one off to the side', z1[0] > 0 && z1[1] > 0 && z1[2] === 0 && a4.x - f4[0] > 90, JSON.stringify([z1, a4.x - f4[0]]));
     await P.reload(); await wait(3500); a = await info(P); check('the form is kept when the game is opened again', a.form === 'leopard', JSON.stringify(a));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
@@ -66,6 +72,10 @@ async function main() {
     const from = await calm(Q); await wait(500); await foes([['marine', 26, 0]], from); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600);
     await Q.mouse.move(1100, 450); await Q.mouse.click(1100, 450); await wait(150); await snap(P, 'host-sees'); await wait(1200);
     const l = await lost(); check('a guest’s claws hit the host’s enemies', l[0] > 0, JSON.stringify(l));
+    await wait(1500); const f4 = await calm(Q); await wait(400); await foes([['marine', 130, -8], ['marine', 140, 16]], f4); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await Q.keyboard.down('KeyZ'); await wait(80); await Q.keyboard.up('KeyZ'); await wait(550); const up = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.z)); await snap(P, 'host-comet'); await wait(1200);
+    const lz = await lost(); check('a guest’s Comet Pounce hits the host’s enemies', lz.every((v) => v > 0), JSON.stringify(lz));
+    check('the host sees him in the air', up[0] > 20, JSON.stringify(up));
     await hold(Q, gearKey, 80); await wait(1800);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.form));
     check('the host sees him turn back', back[0] === 'hybrid', JSON.stringify(back));

@@ -7,10 +7,26 @@ window.LEO = (() => {
   const SIDES = [[32, 0, 0], [58, 1, 0], [90, 2, 0], [122, 1, 1], [148, 0, 1], [235, 4, 1], [270, 3, 0], [305, 4, 0]];
   const side = (a) => { const d = (a * 180 / Math.PI % 360 + 360) % 360; let best = SIDES[0], bd = 999; for (const s of SIDES) { const q = Math.abs((d - s[0] + 540) % 360 - 180); if (q < bd) { bd = q; best = s; } } return best; };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // the comet's tail: the road he flew, filled with black fire that is thickest behind him. One shape: a violet rim, a dim band, a black heart
+  function disc(ctx, x, y, r) { for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r - j * j + r * .8)); ctx.fillRect((x - w) * 2, (y + j) * 2, (2 * w + 1) * 2, 2); } }
+  function comet(ctx, p, m, clip, now, S) {
+    const on = p.state === 'attack' && m && clip === 'cast:lcomet' && p.t > m.wu; let T = p.leoC;
+    if (on && p.t < m.wu + .56) { if (!T || T.m !== m.wu + '' || now - T.at > 300) T = p.leoC = { m: m.wu + '', pts: [], at: now }; T.at = now; const x = p.x, y = p.y - (p.z || 0) - 30 * S, q = T.pts[T.pts.length - 1]; if (!q || Math.hypot(x - q[0], y - q[1]) > 2) T.pts.push([x, y]); }
+    if (!T || T.pts.length < 2) return;
+    const fade = clamp((now - T.at) / 320, 0, 1); if (fade >= 1) { p.leoC = null; return; }
+    // the road again in even steps
+    const P = []; for (let i = 1; i < T.pts.length; i++) { const [a, b] = [T.pts[i - 1], T.pts[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    P.push(T.pts[T.pts.length - 1]); const L = P.length, from = Math.floor(L * fade), dots = [];
+    for (let i = from; i < L; i++) { const u = (i - from) / Math.max(1, L - 1 - from), r = (3 + 17 * u) * S * (1 - fade * .5); dots.push([P[i][0], P[i][1], r]);
+      if (i % 12 === 6 && i < L - 8 && u > .08) { const q = P[Math.min(L - 1, i + 3)], tx = q[0] - P[i][0], ty = q[1] - P[i][1], len = Math.hypot(tx, ty) || 1; let nx = -ty / len, ny = tx / len; if (ny > 0) { nx = -nx; ny = -ny; } const s = (16 + 30 * u) * S * (1 - fade * .5);   // a tongue of flame that rises and curls back
+          for (let k = 0; k <= 10; k++) { const v = k / 10, back = s * 1.2 * v * v, out = r * .6 + s * Math.sin(v * 1.9); dots.push([P[i][0] + nx * out - tx / len * back, P[i][1] + ny * out - ty / len * back, r * .8 * (1 - v) + 1]); } } }
+    for (const [col, cut] of [['#8046be', 0], ['#3a1b5e', 2], ['#11091c', 4]]) { ctx.fillStyle = col; for (const [x, y, r] of dots) { const k = Math.round((r - cut) / 2); if (k >= (cut ? 1 : 0)) disc(ctx, Math.round(x / 2), Math.round(y / 2), k); } }
+  }
   function frame(p, clip, now) {
     const m = p.state === 'attack' ? p.move : null, spd = Math.hypot(p.vx || 0, p.vy || 0), dt = clamp((now - (p.leoA || now)) / 1000, 0, .05); p.leoA = now;
     if (m && (clip === 'cast:leoon' || clip === 'cast:leooff')) { const u = p.t / (m.wu + m.act + m.rec); if (clip === 'cast:leooff') return u < .25 ? 27 : u < .4 ? 25 : 24; return u < .52 ? 24 : u < .6 ? 25 : u < .85 ? 26 + (Math.floor(p.t * 12) & 1) : 27; }
     if (p.state === 'dead') return 24;
+    if (m && clip === 'cast:lcomet') return p.t < m.wu ? 25 : p.t < m.wu + .55 ? 22 + (Math.floor(now / 90) & 1) : p.t < m.wu + .7 ? 15 : 16;
     if (m) {
       if (p.z > 2 || /pounce|leap|dash|air|dive|rush|savage|shigan/i.test(clip || '')) return p.t < m.wu * .7 && !(p.z > 2) ? 24 : 22 + (Math.floor(now / 90) & 1);
       const left = /light1|light3/.test(clip || ''), base = left ? 18 : 14, t = p.t;
@@ -37,9 +53,9 @@ window.LEO = (() => {
   // the shadow under all four paws, in the same big pixels as he is
   function shadow(ctx, x, y, z, S) { const k = 1 - Math.min(.5, z / 80); ctx.fillStyle = 'rgba(20,30,10,.32)'; for (let j = -6; j <= 6; j += 2) { const w = Math.round(30 * S * k * Math.sqrt(1 - j * j / 49)) * 2; ctx.fillRect(Math.round(x - w / 2), Math.round(y + j), w, 2); } }
   // the change: one crown of black fire that shoots up round him and falls again. front = the low rim that stands before his legs
-  function burst(ctx, p, m, S, front) {
-    const u = p.t / (m.wu + m.act + m.rec), k = Math.sin(Math.PI * clamp((u - .08) / .84, 0, 1)); if (!(k > 0)) return;
-    const rx = Math.round(46 * S), H = (front ? 34 : 118) * S * Math.pow(k, .7), x0 = Math.round(p.x / 2) * 2, y0 = Math.round(p.y / 2) * 2;
+  function burst(ctx, p, m, S, front, land) {
+    const u = land != null ? land : p.t / (m.wu + m.act + m.rec), k = Math.sin(Math.PI * clamp((u - .08) / .84, 0, 1)); if (!(k > 0)) return;
+    const rx = Math.round((land != null ? 40 + 34 * u : 46) * S), H = (land != null ? (front ? 20 : 46) : front ? 34 : 118) * S * Math.pow(k, .7), x0 = Math.round(p.x / 2) * 2, y0 = Math.round(p.y / 2) * 2;
     for (let x = -rx; x <= rx; x += 2) {
       const e = Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)), saw = ((x / 19 + p.t * 2.6) % 1 + 1) % 1, tongue = .5 + .5 * Math.pow(1 - Math.abs(saw * 2 - 1), 1.7), h = Math.round(H * (.35 + .65 * e) * tongue / 2) * 2, base = y0 + Math.round((front ? 1 : -1) * 14 * S * e / 2) * 2;
       if (h < 2) continue;
@@ -48,14 +64,18 @@ window.LEO = (() => {
   }
   function draw(ctx, p, clip, S, now, alpha, tint) {
     load(); if (!ready) return false;
-    const s = side(p.face), f = frame(p, clip, now), x = p.x, y = p.y - (p.z || 0), atk = p.state === 'attack' && p.move && !p.move.parts, up = Math.sin(p.face) < -.3;
+    const s = side(p.face), f = frame(p, clip, now), x = p.x, y = p.y - (p.z || 0), m = p.move, landed = p.state === 'attack' && m && clip === 'cast:lcomet' && p.t > m.wu + .55 ? (p.t - m.wu - .55) / .4 : null, atk = p.state === 'attack' && p.move && !p.move.parts, up = Math.sin(p.face) < -.3;
     shadow(ctx, x, p.y, p.z || 0, S);
     const turning = p.state === 'attack' && p.move && /^cast:leo/.test(clip || ''); if (turning) burst(ctx, p, p.move, S, false);
     if (p.state === 'dodge' || (p.sprinting && Math.hypot(p.vx || 0, p.vy || 0) > 140)) for (let i = 2; i > 0; i--) blit(ctx, f, s, x - (p.vx || 0) * i * .045, y - (p.vy || 0) * i * .045, S, .34 / i, '#3a1b5e');
+    if (landed != null && landed < 1) burst(ctx, p, m, S, false, landed);
+    if (!up) comet(ctx, p, m, clip, now, S);
     if (atk && up) slash(ctx, p, clip, S);        // facing away, the blow is on the far side of him
     blit(ctx, f, s, x, y, S, alpha, tint);
     if (atk && !up) slash(ctx, p, clip, S);
     if (turning) burst(ctx, p, p.move, S, true);
+    if (up) comet(ctx, p, m, clip, now, S);      // coming away from you, his tail is the nearer thing
+    if (landed != null && landed < 1) burst(ctx, p, m, S, true, landed);
     return true;
   }
   return { load, draw, burst, frame, side, get ready() { return ready; } };
