@@ -187,5 +187,44 @@
       }
     },
   };
-  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C }, casts: { clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack } });
+  // spears mastery rank 3: the Great Point (Nick's pick, "Giant spearhead"). A lunge that drives one huge spearhead of light forward.
+  // from / to = where the spearhead starts and ends ahead of the pirate after the lunge · half = how wide it cuts
+  const S = { name: 'Great Point', m: 2.1, wu: 0.4, act: 0.12, rec: 0.5, stam: 30, stag: 48, knock: 40, cd: 0, dash: 16, from: 4, to: 96, half: 16, tone: [340, 700] };
+  S.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, S.dash), t: 0 };
+      const c = cos(G.a), s = sin(G.a);
+      let n = 0;
+      for (const e of W.targets()) { const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along); if (along < -4 || along > G.d + S.to + (e.r || 8) || off > S.half + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, G.a); n++; }
+      if (n) { W.freeze(0.08); W.shake(7); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  S.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - S.wu) / S.act)), d = room(W, q.x - cos(at.a) * S.dash * gone, q.y - sin(at.a) * S.dash * gone, at.a, S.dash);
+    const x = q.x + cos(at.a) * d * (1 - gone), y = q.y + sin(at.a) * d * (1 - gone);
+    W.noise(0.18, at.near ? 0.22 : 0.06, 4200); W.tone(1200, 0.25, 'sawtooth', at.near ? 0.08 : 0.02, -900);
+    return { k: 'spearfin', x, y, a: at.a, dur: 0.42 };
+  };
+  const spearhead = {
+    over(g, e) {
+      // one spearhead with its shaft of light: it drives out, holds, and narrows away
+      const k = e.t / e.dur, out = min(1, e.t / 0.08), w = k < 0.5 ? 1 : max(0, 1 - (k - 0.5) / 0.5), c = cos(e.a), s = sin(e.a);
+      if (w <= 0.1) return;
+      const pt = (along, side) => [e.x + c * along - s * side, e.y - 14 + s * along + c * side];
+      const tail = S.from, span = (S.to - S.from) * out;
+      P.blade(g, ...pt(-18, 0), ...pt(tail + span * 0.3, 0), 6 * w, '#34b2d2', '#0c4a60', null);
+      for (const [a0, a1, th, col] of [[0, 1, 38, '#0c4a60'], [0.04, 0.93, 28, '#34b2d2'], [0.18, 0.8, 9, '#ecfdff']]) {
+        const top = [], bot = [], n = 24;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, along = tail + span * (a0 + (a1 - a0) * t), h = th * w / 2 * (t < 0.35 ? (t / 0.35) ** 1.6 : (1 - (t - 0.35) / 0.65) ** 1.35);
+          top.push(pt(along, -h)); bot.push(pt(along, h));
+        }
+        P.poly(g, [...top, ...bot.reverse()], col, col);
+      }
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C, spearfin: S }, casts: { spearfin: [[0, {}], [0.8, { r: [-9, 1], ang: 0, l: [1, 3], lean: -5, crouch: 4, wide: 10 }], [1, { r: [-10, 1], ang: 0, l: [0, 3], lean: -6, crouch: 5, wide: 11 }], [1.2, { r: [13, 0], ang: 0, l: [8, 1], lean: 11, crouch: 5, wide: 13 }], [2.4, { r: [12, 1], ang: 2, l: [7, 2], lean: 9, crouch: 4, wide: 12 }], [3, {}]], clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack, spearfin: spearhead } });
 })();
