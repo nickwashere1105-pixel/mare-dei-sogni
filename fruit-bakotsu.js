@@ -232,66 +232,62 @@
   }
   const stormTime = (S, now) => S.t + (now - S.at) / 1000;
   const lerp = (a, b, u) => a + (b - a) * u;
-  // a crescent of light: dark rim, pale body, white heart, running out to points
-  function moon(g, x, y, R, a0, a1, w, hot) {
-    const shape = (grow, thin) => { const o = [], i = []; for (let k = 0; k <= 14; k++) { const u = k / 14, a = a0 + (a1 - a0) * u, th = max(0, sin(PI * u)) ** .7 * w * thin; o.push([x + cos(a) * (R + grow), y + sin(a) * (R + grow) * .62]); i.push([x + cos(a) * (R - th - grow), y + sin(a) * (R - th - grow) * .62]); } return o.concat(i.reverse()); };
-    poly(g, shape(2, 1), FIRE[4]); poly(g, shape(0, 1), hot ? FIRE[0] : FIRE[1]); if (w > 6 && !hot) poly(g, shape(-2, .4), FIRE[0]);
+  // the storm's cuts are the same ones the Horse's own moves make: straight blades that flash across and leave a hairline hanging, light one by one in the silence, and then all part at once
+  function stormCuts(S, c, sn, len) {
+    if (S.cuts && abs(S.len - len) < 2) return S.cuts;
+    const r = (i) => rnd(i + S.seed), L = [];
+    for (let i = 0; i < CUTSTORM.cuts; i++) {
+      const along = i % 7 === 0 ? len * .5 + (r(i) - .5) * 60 : r(i * 3) * (len + 60) - 20, side = (r(i * 5 + 1) - .5) * 2 * CUTSTORM.half * (i % 7 === 0 ? .4 : 1);
+      const x = S.x0 + c * along - sn * side * .7, y = S.y0 + sn * along + c * side * .7 - 26;
+      const big = i % 7 === 0, b = (r(i * 11) - .5) * (big ? 1.7 : 2.6) + (i % 2 ? .45 : -.45), half = big ? 190 + r(i * 13) * 130 : 46 + r(i * 13) * 96, way = i % 3 ? 1 : -1;
+      L.push([x - cos(b) * half * way, y - sin(b) * half * way * .75, x + cos(b) * half * way, y + sin(b) * half * way * .75]);
+    }
+    S.len = len; return (S.cuts = L);
   }
-  function lance(g, x0, y0, x1, y1, w, col, at = .5) { needle(g, x0, y0, x1, y1, w + 5, FIRE[4], at); needle(g, x0, y0, x1, y1, w, col, at); if (w > 5) needle(g, lerp(x0, x1, .08), lerp(y0, y1, .08), lerp(x0, x1, .92), lerp(y0, y1, .92), w * .4, FIRE[0], at); }
+  const stormBorn = (i) => .12 + .86 * sqrt(i / CUTSTORM.cuts); // each cut sooner than the last
   function storming(g, now, W) {
     for (let n = STORMS.length - 1; n >= 0; n--) {
       const S = STORMS[n], t = stormTime(S, now), E = CUTSTORM.end;
       if (t > CUTSTORM.life || (S.p.state === 'dead')) { STORMS.splice(n, 1); continue; }
       if (t < -.01 || hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 900) continue;
       const a = S.m.ang != null ? S.m.ang : atan2(S.y1 - S.y0, S.x1 - S.x0 || .01), c = cos(a), sn = sin(a), len = max(120, hypot(S.x1 - S.x0, S.y1 - S.y0)), r = (i) => rnd(i + S.seed);
-      const at = (along, side, up = 22) => [S.x0 + c * along - sn * side * .7, S.y0 + sn * along + c * side * .7 - up];
       // the flash of the charge itself
-      if (t < .5) { const k = t / .5; lance(g, S.x0 - c * 20, S.y0 - sn * 20 - 24, S.x1, S.y1 - 24, 16 * (1 - k), FIRE[2], .75); if (k < .6) { burst(g, S.x0, S.y0 - 20, 13, 8 + k * 60, 56 * (1 - k), 11 * (1 - k), 5, FIRE[4]); burst(g, S.x0, S.y0 - 20, 13, 10 + k * 60, 50 * (1 - k), 6 * (1 - k), 5, FIRE[1]); } }
-      const after = t - E;
-      // the cuts: each opens, hangs there turning a little, and all of them go white when the great slash falls
-      for (let i = 0; i < CUTSTORM.cuts && after < .14; i++) {
-        const born = .15 + .9 * sqrt(i / CUTSTORM.cuts), k = t - born; if (k < 0) break;
-        const grow = min(1, k / .07), old = clamp((k - .1) / .7, 0, 1), along = r(i * 3) * (len + 50) - 10, side = (r(i * 5 + 1) - .5) * 2 * CUTSTORM.half, [x, y] = at(along, side, 14 + r(i * 7) * 26), hot = after > 0 || k < .05;
-        if (i % 3 === 2) { const b = r(i * 11) * PI, L = (30 + r(i * 13) * 70) * grow; lance(g, x - cos(b) * L, y - sin(b) * L * .7, x + cos(b) * L, y + sin(b) * L * .7, (7 - old * 5) * (hot ? 1.3 : 1), hot ? FIRE[0] : FIRE[2]); }
-        else { const R = 24 + r(i * 17) * (i % 9 === 0 ? 92 : 46), b = r(i * 19) * PI * 2 + k * (i % 2 ? 1.6 : -1.6); moon(g, x, y, R * (.7 + .3 * grow), b, b + (1.9 + r(i * 23) * 1.3) * grow, (10 + r(i * 29) * 11) * (i % 9 === 0 ? 1.4 : 1) * (1 - old * .65), hot); }
-        if (k < .09) { burst(g, x, y, 5, 4 + k * 90, 14, 4, i, FIRE[0]); }
+      if (t < .4) { const k = t / .4; blade(g, S.x0 - c * 60, S.y0 - sn * 60 - 26, S.x1 + c * 30, S.y1 + sn * 30 - 26, 34 * (1 - k), .75); burst(g, S.x0, S.y0 - 20, 15, 8 + k * 70, 64 * (1 - k), 11 * (1 - k), 5, FIRE[0]); }
+      if (S.boom) { // the two black and white frames, then everything parts
+        const fl = (now - S.boom) / 1000, [cx, cy] = W.camera();
+        if (fl < .11) {
+          const black = fl < .06, col = black ? '#ffffff' : BONE.o; g.fillStyle = black ? '#120c18' : '#f1f7f4'; g.fillRect(cx - 40, cy - 40, 720, 440);
+          S.all.forEach(([x0, y0, x1, y1], i) => { const dx = x1 - x0, dy = y1 - y0; const great = i === S.all.length - 1; if (great || i % 3 === 0 || i % 7 === 0) needle(g, x0 - dx * .2, y0 - dy * .2, x1 + dx * .2, y1 + dy * .2, great ? 30 : i % 7 === 0 ? 12 : 4, col); });
+        } else if (!S.opened) {
+          S.opened = 1; const all = S.all, main = [all[all.length - 1], all[0], all[7]];
+          BOOMS.push({ x: (S.x0 + S.x1) / 2, y: (S.y0 + S.y1) / 2, segs: all, main, t0: now });
+        }
+        continue;
       }
-      // splinters of light flying off the storm the whole time
-      for (let i = 0; i < 40 && t > .15 && after < .1; i++) { const u = (t * (1.6 + r(i)) + r(i + 40)) % 1, [x, y] = at(r(i * 2 + 80) * len, (r(i + 90) - .5) * 2 * CUTSTORM.half, 6 + u * 46); dot(g, x, y, u < .5 ? 4 : 2, FIRE[u < .3 ? 0 : u < .7 ? 2 : 3], 2); }
-      if (after >= 0) {
-        // the great slash along the whole way, then everything comes apart in shards
-        const k = after / (CUTSTORM.life - E), [ax, ay] = at(-210, 108), [bx, by] = at(len + 230, -108);
-        if (k < .7) lance(g, ax, ay, lerp(ax, bx, min(1, after / .05)), lerp(ay, by, min(1, after / .05)), 40 * (1 - k / .7), FIRE[2], .55);
-        for (let i = 0; i < 56; i++) { const [x, y] = at(r(i * 3 + 7) * len, (r(i * 5 + 9) - .5) * 2 * CUTSTORM.half, 20), b = r(i) * PI * 2, v = 30 + r(i + 3) * 190, X = x + cos(b) * v * k, Y = y + sin(b) * v * k * .6 + k * k * 46, L = 12 * (1 - k); if (L > 2) lance(g, X - cos(b) * L, Y - sin(b) * L, X + cos(b) * L, Y + sin(b) * L, 4 * (1 - k), i % 3 ? FIRE[1] : FIRE[2]); }
-        const mid = at(len / 2, 0, 0); for (const [d, big] of [[0, 1], [.1, .7]]) { const u = (after - d) / .45; if (u > 0 && u < 1) { const R = 30 + 260 * big * sqrt(u); flat(g, mid[0], mid[1], R, u < .3 ? FIRE[0] : FIRE[2], 0, 0); flat(g, mid[0], mid[1], R - 6, FIRE[3], 5, i2(u)); } }
-        if (after < .4) bend(g, mid[0], mid[1], max(1, after * 700 - 50), after * 700 + 40, 16 * (1 - after / .4));
-        if (!S.boom) S.boom = now; const fl = (now - S.boom) / 1000; if (fl < .14) { const [cx, cy] = W.camera(); g.fillStyle = fl < .06 ? 'rgba(244,255,250,.92)' : 'rgba(85,194,164,.5)'; g.fillRect(cx - 40, cy - 40, 720, 440); }
+      const cuts = stormCuts(S, c, sn, len), hush = t - (E - .2);
+      cuts.forEach(([x0, y0, x1, y1], i) => {
+        const k = (t - stormBorn(i)) / .05; if (k < 0) return;
+        const wide = (i % 7 === 0 ? 34 : 17 + r(i * 5) * 16), dx = x1 - x0, dy = y1 - y0;
+        if (k < 3) { const grow = clamp(k, .15, 1); blade(g, x0, y0, x0 + dx * grow, y0 + dy * grow, wide * (1 - clamp((k - 1) / 2, 0, 1) * .7), .6); }
+        else {
+          hair(g, x0, y0, x1, y1);
+          const lit = hush / .2 * CUTSTORM.cuts - i; if (lit > 0) blade(g, x0, y0, x1, y1, max(5, 18 - lit * .5));
+          const u = (now / (260 + r(i + 9) * 240) + r(i)) % 1; if (u < .7) needle(g, x0 + dx * u, y0 + dy * u, x0 + dx * (u + .25), y0 + dy * (u + .25), 8, FIRE[0]);
+        }
+        if (k >= .5 && k < 5) { burst(g, x1, y1, 9, 6 + k * 9, 30 * (1 - k / 5), 7 * (1 - k / 6), i + 5, k < 2.5 ? FIRE[0] : FIRE[2]); const L = hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; for (const side of [-1, 1]) { const off = side * (14 + r(i + side + 3) * 26); needle(g, x0 + nx * off + dx * .2 * k / 3, y0 + ny * off + dy * .2 * k / 3, x0 + nx * off + dx * (.5 + .2 * k / 3), y0 + ny * off + dy * (.5 + .2 * k / 3), 4, FIRE[side < 0 ? 0 : 1], .85); } }
+      });
+      // speed torn in from beside the whole storm
+      for (let i = 0; i < 26 && t > .1; i++) { const u = (t * (2.2 + r(i) * 1.6) + r(i + 40)) % 1, along = r(i * 2 + 80) * len, side = (r(i + 90) - .5) * 2 * (CUTSTORM.half + 40), x = S.x0 + c * (along - 120 + u * 240) - sn * side * .7, y = S.y0 + sn * (along - 120 + u * 240) + c * side * .7 - 20, l = 26 + r(i + 7) * 50; needle(g, x - c * l, y - sn * l, x, y, 4, FIRE[i % 3 ? 1 : 0], .85); }
+      if (t >= E) { // the last and greatest, right across the screen
+        const mx = (S.x0 + S.x1) / 2, my = (S.y0 + S.y1) / 2 - 26, great = [mx - c * 420 + sn * 150, my - sn * 420 - c * 150, mx + c * 420 - sn * 150, my + sn * 420 + c * 150];
+        S.all = cuts.concat([great]); S.boom = now; blade(g, ...great, 60, .55);
       }
     }
   }
-  const i2 = (u) => floor(u * 20);
   // the sky goes dark for the storm
   function gloom(g, now, W) {
     let a = 0; for (const S of STORMS) { if (hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 700) continue; const t = stormTime(S, now); a = max(a, .72 * clamp((t + .3) / .3, 0, 1) * clamp((CUTSTORM.life - t) / .4, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#0c1420'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
-  }
-  // a shock wave that bends the picture round a point on the ground
-  let BENT = null;
-  function bend(g, x, y, from, to, push) {
-    const T = g.getTransform(), c = g.canvas, W2 = c.width >> 1, H2 = c.height >> 1, cx = round((x * T.a + T.e) / 2), cy = round((y * T.d + T.f) / 2);
-    if (!BENT) { BENT = document.createElement('canvas'); BENT.g = BENT.getContext('2d', { willReadFrequently: true }); }
-    if (BENT.width !== W2 || BENT.height !== H2) { BENT.width = W2; BENT.height = H2; }
-    BENT.g.imageSmoothingEnabled = false; BENT.g.drawImage(c, 0, 0, W2, H2);
-    const x0 = max(0, cx - ceil(to)), x1 = min(W2, cx + ceil(to)), y0 = max(0, cy - ceil(to * .5)), y1 = min(H2, cy + ceil(to * .5));
-    if (x1 - x0 < 4 || y1 - y0 < 4) return;
-    const img = BENT.g.getImageData(0, 0, W2, H2), src = new Uint32Array(img.data.buffer), out = src.slice();
-    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
-      const u = i - cx, v = (j - cy) / .5, r = hypot(u, v); if (r <= from || r >= to) continue;
-      const k = 1 - push * sin((r - from) / (to - from) * PI) ** 2 / r, sx = max(0, min(W2 - 1, round(cx + u * k))), sy = max(0, min(H2 - 1, round(cy + v * k * .5)));
-      out[j * W2 + i] = src[sy * W2 + sx];
-    }
-    img.data.set(new Uint8ClampedArray(out.buffer)); BENT.g.putImageData(img, 0, 0);
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(BENT, x0, y0, x1 - x0, y1 - y0, x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2); g.restore();
   }
 
   // ---------- X, Bone Gallop ----------
