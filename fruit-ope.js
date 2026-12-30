@@ -560,7 +560,7 @@
 
   // ---- C awakened, Puncture Wille: World Piercer. The blade, coated in ROOM, goes down under the island, and a shock bursts out of it from inside: the island splits and the sea floor round it is blasted bare ----
   // first = the part of the blow when the blade goes in (the rest at the burst) · reach = how far it takes on Dawn Island (all of it) · away = elsewhere · times are seconds after the stab
-  const PW = { reach: 960, away: 430, first: .25, burst: 1.15, open: .32, close: 3.3, gone: 4.3, view: 2.5, gap: 60 };
+  const PW = { reach: 960, away: 430, first: .25, burst: 1.15, open: .32, close: 3.3, gone: 4.3, view: 3.6, gap: 60 };
   const piercer = window.FRUITKIT.move('Puncture Wille: World Piercer', 'Your ROOM grows over the whole island, your ROOM-coated blade runs deep beneath it and a shock bursts out from inside: the island splits and the sea floor is blasted open. Everyone in sight is struck. Bosses only lose balance. No ROOM needed.', 'opeworld', 750, [1.2, .4, .7], 60, 160, 60, { short: 'World Piercer', parts: 'opeworld', icon: 'ope_gamma', knock: 1, pierce: .5 });
   casts.opeworld = casts.opeshock;
   const WORLDS = [];
@@ -592,7 +592,7 @@
   const wetAt = (W) => { const P = W.place(), L = window.PLACES; return (x, y) => !!P && (L.cell(P, x, y) < 0 || !!L.tile(P, x, y).water); };
   // the sea floor laid bare: ragged hollows in the water round the land, painted once. The far wall of each is seen, the near one is only a lip
   function seabed(q, W) {
-    const gw = q.dawn ? 800 : 420, gh = q.dawn ? 470 : 250, X = q.x - gw, Y = q.y - gh, wet = wetAt(W);
+    const gw = q.dawn ? 1180 : 420, gh = q.dawn ? 670 : 250, X = q.x - gw, Y = q.y - gh, wet = wetAt(W);
     const c = document.createElement('canvas'); c.width = gw; c.height = gh; const g = c.getContext('2d'), img = g.createImageData(gw, gh), d = new Uint32Array(img.data.buffer);
     const open = new Uint8Array(gw * gh);
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
@@ -644,7 +644,7 @@
   function domeOf(q) {
     const grow = clamp01((q.t + q.wu) / (q.wu * .95)), back = clamp01((q.t - PW.close) / (PW.gone - PW.close)), k = grow * grow * (3 - 2 * grow) * (1 - back * back * (3 - 2 * back)), r0 = q.had ? window.ROOM.CFG.R : 24;
     const at = (a, b) => a + (b - a) * k, over = 1 + .035 * sin(clamp01((grow - .7) / .3) * PI);
-    return { x: at(q.hx, q.x), y: at(q.hy, q.y - (q.dawn ? 8 : 0)), rx: at(r0, q.dawn ? 752 : 420) * over, ry: at(r0, q.dawn ? 440 : 290) * over, k };
+    const r = at(r0, q.dawn ? 632 : 420) * over; return { x: at(q.hx, q.x), y: at(q.hy, q.y - (q.dawn ? 20 : 20)), rx: r, ry: r, k };
   }
   function dome(g, S, q) {
     const D = domeOf(q), t = q.t; if (!q.had && D.rx < 30) return;
@@ -705,7 +705,8 @@
     S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8);
     const cache = new Map(), landAt = (u, side) => { const key = floor(u / 6) * 2 + (side > 0 ? 1 : 0); let v = cache.get(key); if (v === undefined) { const o = jagAt(q, u) + side * 3; cache.set(key, (v = !wet(q.x + c * u + nx * o, q.y + s * u + ny * o))); } return v; };
     S.each((x, y) => {
-      const u = (x - q.x) * c + (y - q.y) * s, o = (x - q.x) * nx + (y - q.y) * ny - jagAt(q, u); if (o < -d || o > d) return 0;
+      const off = (x - q.x) * nx + (y - q.y) * ny; if (off < -d - 90 || off > d + 90) return 0; // far from the split: most of the screen
+      const u = (x - q.x) * c + (y - q.y) * s, o = off - jagAt(q, u); if (o < -d || o > d) return 0;
       const a = o * flip + d, b = d - o * flip, land = landAt(u, -flip), D = dith(x, y); // a = from the far rim, b = from the near rim
       if (a < far * min(1, d / 24)) {
         if (!land) return a < 3 ? R.sea[5] : frac(u / 14 + rnd(u / 6)) < .3 && frac(a / 16 - t * 4 + rnd(u / 4 + 900)) < .6 ? R.sea[4] : R.sea[a < far * .4 ? 3 : a < far * .7 ? 2 : 1];
@@ -867,7 +868,7 @@
   let wide = 1;
   function zoom(Z, W) {
     const p = W.player, big = (p.state === 'attack' && p.move && p.move.clip === 'cast:opeworld') || WORLDS.some((q) => hears(q, W) && q.t < PW.close + .25);
-    wide += max(wide > 1.2 ? -.04 : -.012, min(big ? .045 : 0, (big ? PW.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
+    wide += max(wide > 1.2 ? -.04 : -.012, min(big ? .075 : 0, (big ? PW.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
   }
 
   // the fruit page: what the three technique rows there do not say

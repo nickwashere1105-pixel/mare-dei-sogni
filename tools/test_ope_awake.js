@@ -20,7 +20,7 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? '
   await calm(); await ev(() => { window.__game.player.awake = 18; }); await T.foes([['marine', 120, 0], ['marine', -300, 40], ['marine', 420, -130]]); await T.key('KeyC', 50); await run(300); a = await info(); check('awake, C is World Piercer', a.clip === 'cast:opeworld' && a.hp.every((h) => !h), JSON.stringify(a));
   await run(1300); a = await info(); const first = a.hp.slice(); check('the blade going in strikes everyone on the island', first.every((h) => h > 0), JSON.stringify(a));
   await run(1400); a = await info(); check('the burst strikes them again, harder', a.hp.every((h, i) => h - first[i] > first[i]), JSON.stringify([first, a.hp]));
-  check('the view is pulled back over the island', (await ev(() => document.getElementById('game').width)) === 1600);
+  check('the view is pulled back over the island', (await ev(() => document.getElementById('game').width)) >= 2300);
   await run(5000); check('the view comes back', (await ev(() => document.getElementById('game').width)) === 640);
   await ev(() => { window.__game.player.awake = 0.5; }); await run(1200); a = await info(); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
   await calm(); await T.key('KeyG', 900); await run(400); check('it can not be awakened again before the wait is over', !(await info()).awake);
