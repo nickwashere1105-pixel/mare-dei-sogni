@@ -86,7 +86,7 @@ window.STORY = (() => {
     if (!PIC.has(who)) { let p = null; try { const sp = F() && F().sprite(who); if (sp) p = sp.boss ? ENFORCER_VIEW.portrait() : sp.sheet ? MOBS.portrait(sp) : BUST.paint(sp); } catch (e) { console.error(e); } PIC.set(who, p); }
     return PIC.get(who);
   }
-  const speaker = (who) => ({ name: speakerName(who), picture: picture(who) });
+  const speaker = (who) => ({ name: speakerName(who), picture: picture(who), square: who === 'dockA' || who === 'dockB' });
   // after = when it was heard to the end · o = { deed(word), line(i) }
   function talk(who, lines, after, o = {}) {
     const I = H.IN; talking = { who };
