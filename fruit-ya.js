@@ -593,7 +593,7 @@
     const f = q.fk; if (q.fruit !== 'ya' || !Array.isArray(f) || f.length < 7 || f[6] < 0) return null; if (q.yaNk !== f) { q.yaNk = f; q.yaNat = now; }
     const t = f[6] + min(.3, (now - q.yaNat) / 1000); return t < NET.life ? { x: floor(f[5] / 1000) * 8, y: (f[5] % 1000) * 8, t } : null;
   }
-  const pirates = (W) => [W.player, ...[...W.crew()].map((c) => c[1]).filter((q) => q !== W.player && q.fruit === 'ya')];
+  const pirates = (W) => [W.player, ...[...W.crew()].map((c) => c[1]).filter((q) => q !== W.player)].filter((q) => q.fruit === 'ya'); // yourself too: p.awake is every fruit's
   // on the ground, under everybody: each arrow shoots along its way, folds run along it to show which way it carries, and at the end they are drawn back in
   function netDraw(g, N, now) {
     const back = clamp((N.t - (NET.life - .45)) / .45, 0, 1);
