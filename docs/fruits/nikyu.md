@@ -22,3 +22,13 @@ Each move is shown to Nick as a film before the next.
 - Passive: every dodge goes 15% further.
 
 Tests: `node tools/test_nikyu.js` (20 checks). Checked by hand with two players in two local browsers: M1, Z, X and C show and do damage from both sides. Tried against a Marine Captain, two story chiefs and the Admiral (one pirate): no errors, nothing got through a raised palm. Not tried: sound, real internet delay.
+
+## Awakening
+
+Form key, needs full Paw mastery. Lasts 20 s, then 60 s wait (same switch as Ice and Magma). Friends see it through the fourth value of `pack`.
+Test: `node tools/test_nikyu_awake.js` and `... online` (needs `PEER_DIR`).
+
+### Z, Palm Storm (the look Nick picked)
+Both palms strike nonstop: 32 pressed-air paws fan forward over about 300 px, then one far greater one with a two-frame impact flash. The ground is ploughed, dust boils up and turf flies. One enemy is struck at most 9 times plus the great one.
+
+X and C stay Paw Launch and Ursus Shock while awake until their new looks are built.
