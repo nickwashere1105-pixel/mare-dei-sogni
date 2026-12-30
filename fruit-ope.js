@@ -78,7 +78,7 @@
   const mesOf = (q) => (q.state === 'attack' && q.move && (q.move.clip === 'cast:opemes' ? 'take' : q.move.clip === 'cast:opecrush' ? 'crush' : '')) || '';
   function reset(p) { FXA.length = 0; p.opeHeart = null; p.opeCd = 0; p.opeX = 0; p.opeG = 0; p.awake = p.awakeCd = 0; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
-  const hit = (t, m) => (m.parts === 'opeanes' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
+  const hit = (t, m) => (m.parts === 'opeshock' ? (great(t) ? null : { k: 'ope_numb', time: SHOCK.numb, v: 0 }) : m.parts === 'opeanes' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
   const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
@@ -106,6 +106,11 @@
     if (p.t < m.wu) return; m.done = 1; for (const t of W.targets()) if (lined(p, t)) W.damage(t, m, p.face);
   }
 
+  // X awakened, R-Room: Shock Wille: your hand drives the shock into the ground, and lightning races out all round. radius = how far it reaches · numb = seconds they shake
+  const SHOCK = { radius: 220, numb: 1.5 };
+  const shock = window.FRUITKIT.move('R-Room: Shock Wille', 'You drive the shock into the ground and forked lightning races out all round you. Everyone near is struck and left shaking. Bosses only lose balance. No ROOM needed.', 'opeshock', 460, [.7, .3, .65], 45, 160, 16, { short: 'Shock Wille', parts: 'opeshock', icon: 'ope_gamma', knock: 30, pierce: .5 });
+  function discharge(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; for (const t of W.targets()) if (hypot(t.x - p.x, t.y - p.y) < SHOCK.radius + t.r) W.damage(t, m, atan2(t.y - p.y, t.x - p.x)); }
+
   // ================= the body =================
   // eight drawings for each cut: guard, back, high, over, strike, through, settle, guard. Moments: 1 = end of the wind-up, 2 = end of the blow
   const casts = {
@@ -129,6 +134,9 @@
       [1.2, { r: [7, -2], ang: 20, angL: 38, l: [-5, 5], lean: 3, crouch: 3, wide: 5 }], [2, { r: [7, -1], ang: 25, angL: 43, l: [-5, 5], lean: 3, crouch: 4, wide: 5 }], [2.5, { r: [6, 2], ang: 40, angL: 58, l: [-4, 6], lean: 1, crouch: 2, wide: 4 }], [3, {}]],
   };
   casts.opeanes = casts.opegamma;
+  // Shock Wille: the hand is raised high, held there as it crackles, and driven down into the ground
+  casts.opeshock = [[0, {}], [.3, { r: [2, -5], ang: -96, angL: -78, l: [-1, -2], lean: -2, crouch: 1, wide: 3 }], [.8, { r: [-1, -9], ang: -100, angL: -82, l: [-2, -5], lean: -3, crouch: 1, wide: 4, hop: 3 }], [1, { r: [0, -10], ang: -98, angL: -80, l: [-2, -6], lean: -3, crouch: 0, wide: 4, hop: 5 }],
+    [1.2, { r: [10, 9], ang: 82, angL: 100, l: [-6, 4], lean: 6, crouch: 6, wide: 7, hop: 0 }], [2, { r: [10, 9], ang: 84, angL: 102, l: [-6, 4], lean: 6, crouch: 6, wide: 7 }], [2.55, { r: [6, 5], ang: 50, angL: 68, l: [-3, 6], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
 
   // ================= pictures =================
   const C = { navy: '#0d2170', deep: '#1656c8', blue: '#2f8cf0', cyan: '#35d0e6', pale: '#a8f2fa', white: '#ffffff' };
@@ -422,26 +430,85 @@
     if (k > .7) { const tip = F.at((k - .7) / .3 * 30, 0); S.line(f.x, f.y - 2, tip[0], tip[1] - 2, K.cyan); S.line(f.x, f.y, tip[0], tip[1], K.white); S.line(f.x, f.y + 2, tip[0], tip[1] + 2, K.blue); }
     S.put(g);
   }
+  // ---- Shock Wille ----
+  const STORM = { out: .14, hold: .8, gone: 1.2, flat: .62 };
+  // a broken line: the middle of every piece is pushed aside, again and again
+  function jag(a, b, push, seed, deep = 4) {
+    if (!deep) return [a, b]; const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy) || 1, o = (hash(seed) - .5) * 2 * push, m = [(a[0] + b[0]) / 2 - dy / l * o, (a[1] + b[1]) / 2 + dx / l * o];
+    return [...jag(a, m, push * .55, seed * 1.7 + 1, deep - 1), ...jag(m, b, push * .55, seed * 2.3 + 2, deep - 1).slice(1)];
+  }
+  // many bolts as one body: first all their dark edges, then all the blue, then all the white, so they join where they cross
+  function weave(S, bolts) {
+    const trace = (P, offs, col) => { for (let i = 1; i < P.length; i++) for (const [ox, oy] of offs) S.line(P[i - 1][0] + ox, P[i - 1][1] + oy, P[i][0] + ox, P[i][1] + oy, col); };
+    const FAT = [[0, 0], [2, 0], [0, 2], [2, 2]], THIN = [[0, 0]];
+    for (const [P, fat] of bolts) trace(P, fat ? [[-4, 0], [6, 0], [0, -4], [0, 6], [-2, -2], [4, 4], [-2, 4], [4, -2]] : [[-2, 0], [2, 0], [0, -2], [0, 2]], K.navy);
+    for (const [P, fat] of bolts) trace(P, fat ? [[-2, 0], [4, 0], [0, -2], [0, 4], [2, -2], [-2, 2], [4, 2], [2, 4]] : THIN, K.cyan);
+    for (const [P, fat] of bolts) if (fat) trace(P, FAT, K.white); else trace(P, THIN, K.pale);
+  }
+  // the storm on the ground: bolts from the hand's mark to the edge and to everyone struck, with their forks
+  function stormBolts(f, grow) {
+    const seed = f.sd + floor(f.t * 15) * 37, R = SHOCK.radius, from = [f.x, f.y], out = [], N = 12;
+    const ends = [...Array(N)].map((_, i) => { const a = i / N * PI * 2 + (hash(f.sd + i) - .5) * .4, r = R * (.72 + .36 * hash(f.sd + i * 7)); return [f.x + cos(a) * r, f.y + sin(a) * r * STORM.flat, 1]; });
+    for (const h of f.hits) ends.push([h[0], h[1] + 14, 2]);
+    ends.forEach(([ex, ey, kind], i) => {
+      const e = [f.x + (ex - f.x) * grow, f.y + (ey - f.y) * grow], P = jag(from, e, 26, seed + i * 13.1); out.push([P, kind > 1 || (i + floor(f.t * 9)) % 2 === 0]);
+      for (let j = 0; j < 3; j++) { const k = 4 + floor(hash(seed + i * 5 + j) * (P.length - 6)), q = P[k], a = atan2(ey - f.y, ex - f.x) + (hash(seed + i + j * 9) < .5 ? -1 : 1) * (.5 + hash(i * 3 + j) * .7), l = (14 + hash(seed + j * 17 + i) * 30) * grow; out.push([jag(q, [q[0] + cos(a) * l, q[1] + sin(a) * l * STORM.flat], 9, seed + i * 31 + j, 3), false]); }
+    });
+    return out;
+  }
+  const stormBox = (S, f) => S.open(f.x - SHOCK.radius - 60, f.y - SHOCK.radius * STORM.flat - 60, f.x + SHOCK.radius + 60, f.y + SHOCK.radius * STORM.flat + 60);
+  const thinning = (f) => clamp01((f.t - STORM.hold) / (STORM.gone - STORM.hold));
+  // on the ground, under everybody: the light it throws, the split earth, and the bolts
+  function stormGround(g, f) {
+    if (f.t < 0) return; const S = sheetOf(), grow = ease(clamp01(f.t / STORM.out)), k = thinning(f); stormBox(S, f);
+    if (k < .6) { const R = SHOCK.radius * grow; S.each((x, y) => { const d = hypot(x - f.x, (y - f.y) / STORM.flat) / R; if (d > 1) return 0; return dith(x, y) < (1 - d) * .9 * (1 - k) ? K.glass : 0; }); }
+    for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2 + hash(f.sd + i * 3), r = SHOCK.radius * (.45 + .4 * hash(f.sd + i)) * grow, P = jag([f.x, f.y], [f.x + cos(a) * r, f.y + sin(a) * r * STORM.flat], 12, f.sd + i * 71); for (let j = 1; j < P.length; j++) { S.line(P[j - 1][0], P[j - 1][1] + 2, P[j][0], P[j][1] + 2, K.out); if (k < .7) S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], j < P.length / 2 ? K.blue : K.out); } }
+    if (f.t < STORM.hold) weave(S, stormBolts(f, grow));
+    else if (k < 1) for (const [P] of stormBolts(f, 1)) for (let j = 1; j < P.length; j++) if (hash(j + P[j][0]) > k + .15) S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], k < .5 ? K.cyan : K.blue);
+    S.put(g);
+  }
+  // over everybody: the burst at the hand, arcs that leap into the air, and the bolts that climb whoever is struck
+  function stormAir(g, f) {
+    if (f.t < 0 || f.t >= STORM.hold) return; const S = sheetOf(), grow = ease(clamp01(f.t / STORM.out)), seed = f.sd + floor(f.t * 15) * 53, fade = clamp01((STORM.hold - f.t) / .2); stormBox(S, f);
+    const air = [];
+    for (let i = 0; i < 7; i++) { const side = i % 2 ? 1 : -1, x1 = f.x + side * (24 + hash(seed + i) * 100) * grow, y1 = f.y - (30 + hash(seed + i * 3) * 80) * grow * fade; air.push([jag([f.x, f.y - 6], [x1, y1], 18, seed + i * 19), i < 3]); air.push([jag([x1, y1], [x1 + side * 18 * grow, y1 + 14 + hash(seed + i * 7) * 30], 8, seed + i * 23, 3), false]); }
+    if (grow > .8) f.hits.forEach((h, i) => { air.push([jag([h[0] - 8, h[1] + 12], [h[0] + (hash(seed + i) - .5) * 30, h[1] - 34 - hash(seed + i * 5) * 20], 10, seed + i * 41, 3), true]); });
+    weave(S, air);
+    star(S, f.x, f.y - 6, (f.t < .25 ? 34 : 20) * fade, f.sd, f.t * .9);
+    if (grow > .8) for (const h of f.hits) if (f.t < .45) star(S, h[0], h[1], 16 * (1 - f.t / .6), f.sd + h[0], -f.t);
+    S.put(g);
+  }
+  // before it: sparks crawl over the ground to the pirate, and the raised hand crackles harder and harder
+  function stormGather(g, f) {
+    const k = clamp01(1 + f.t / f.wu), S = sheetOf(), seed = f.sd + floor(f.t * 18) * 29, hx = f.who.x + 2, hy = f.who.y - 40 - (f.who.z || 0); S.open(f.x - 100, f.y - 120, f.x + 100, f.y + 70);
+    const P = [];
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + hash(seed + i), r0 = 80 - 56 * k + hash(seed + i * 3) * 16, r1 = r0 - 22; P.push([jag([f.x + cos(a) * r0, f.y + sin(a) * r0 * STORM.flat], [f.x + cos(a) * r1, f.y + sin(a) * r1 * STORM.flat], 7, seed + i, 3), false]); }
+    for (let i = 0; i < 2 + floor(k * 5); i++) { const a = hash(seed + i * 11) * PI * 2, r = 8 + k * 24 * hash(seed + i); P.push([jag([hx, hy], [hx + cos(a) * r, hy + sin(a) * r], 6, seed + i * 5, 3), i < 2 && k > .6]); }
+    weave(S, P); star(S, hx, hy, 4 + k * 14, f.sd, f.t * 2); S.put(g);
+  }
+
   function seeThrusts(W, dt) {
     for (const p of crewOf(W)) {
-      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:opeanes' ? p.move : null;
+      const m = p.state === 'attack' && p.move && (p.move.clip === 'cast:opeanes' || p.move.clip === 'cast:opeshock') ? p.move : null;
       if (m && !m.opeFx) {
-        const a = p.face; m.opeFx = { x: p.x + cos(a) * BLADE.hand, y: p.y - 16 - (p.z || 0) + sin(a) * BLADE.hand, a, t: p.t - m.wu, wu: m.wu, sd: floor(Math.random() * 900), who: p, m, hits: [] }; FXA.push(m.opeFx);
+        const a = p.face; m.opeFx = { x: p.x + cos(a) * BLADE.hand, y: p.y - 16 - (p.z || 0) + sin(a) * BLADE.hand, a, t: p.t - m.wu, wu: m.wu, sd: floor(Math.random() * 900), who: p, m, hits: [], x2: m.clip === 'cast:opeshock' }; if (m.opeFx.x2) Object.assign(m.opeFx, { x: p.x + (cos(a) < -.1 ? -10 : 10), y: p.y + 2 }); FXA.push(m.opeFx);
         if (hypot(p.x - W.player.x, p.y - W.player.y) < 420) { W.tone(180, m.wu, 'triangle', .06, 900); W.tone(90, m.wu, 'sine', .1, 120); }
       }
     }
     for (let i = FXA.length - 1; i >= 0; i--) {
       const f = FXA[i], was = f.t, on = f.who.state === 'attack' && f.who.move === f.m;
       if (was < 0 && !on) { FXA.splice(i, 1); continue; } // hit before the blow: nothing comes out
-      f.t += dt;
-      if (was < 0) { f.a = f.who.face; f.x = f.who.x + cos(f.a) * BLADE.hand; f.y = f.who.y - 16 - (f.who.z || 0) + sin(f.a) * BLADE.hand; }
+      f.t += dt; const T = f.x2 ? STORM : BLADE;
+      if (was < 0) { f.a = f.who.face; if (f.x2) { f.x = f.who.x + (cos(f.a) < -.1 ? -10 : 10); f.y = f.who.y + 2; } else { f.x = f.who.x + cos(f.a) * BLADE.hand; f.y = f.who.y - 16 - (f.who.z || 0) + sin(f.a) * BLADE.hand; } }
       if (was < 0 && f.t >= 0) {
-        const F = frameOf(f); for (const e of W.enemies()) { if (!e.alive) continue; const [u, v] = F.uv(e.x, e.y - 16); if (u > 0 && u < BLADE.len + e.r && Math.abs(v) < reach(u) * .8 + e.r) f.hits.push([e.x, e.y - 18]); }
+        const F = frameOf(f); for (const e of W.enemies()) { if (!e.alive) continue; const [u, v] = F.uv(e.x, e.y - 16); if (f.x2 ? hypot(e.x - f.who.x, e.y - f.who.y) < SHOCK.radius + e.r : u > 0 && u < BLADE.len + e.r && Math.abs(v) < reach(u) * .8 + e.r) f.hits.push([e.x, e.y - 18]); }
+        if (f.x2 && hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.9, .26, 5200); W.noise(.5, .22, 1200); [90, 62, 45].forEach((n, j) => W.tone(n, .5, 'sawtooth', .09, -14, j * .09)); W.shake(18); }
         if (hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.45, .26, 2600); W.noise(.9, .18, 300); W.tone(2200, .4, 'triangle', .08, -1900); W.tone(60, .8, 'sine', .24, -22); [523, 784, 1046].forEach((n, j) => W.tone(n, .7, 'sine', .04, 60, .05 + j * .04)); W.shake(14); }
       }
-      if (was < BLADE.out && f.t >= BLADE.out && f.who === W.player) W.freeze(.08); // the impact frame, when the point is all the way out
-      if (was < BLADE.hold && f.t >= BLADE.hold && hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.4, .16, 5200); [1800, 1400, 1000].forEach((n, j) => W.tone(n, .18, 'triangle', .04, -500, j * .06)); }
-      if (f.t >= BLADE.gone) FXA.splice(i, 1);
+      if (was < T.out && f.t >= T.out && f.who === W.player) W.freeze(f.x2 ? .1 : .08); // the impact frame, when the point is all the way out
+      if (was < T.hold && f.t >= T.hold && hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.4, .16, 5200); [1800, 1400, 1000].forEach((n, j) => W.tone(n, .18, 'triangle', .04, -500, j * .06)); }
+      if (f.x2 && f.t > 0 && f.t < T.hold && floor(f.t * 12) !== floor(was * 12) && hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.06, .08, 6000); W.tone(1400 + hash(f.t) * 900, .05, 'square', .02, -700); }
+      if (f.t >= T.gone) FXA.splice(i, 1);
     }
   }
   // thrust away from the eye: the blade passes behind the pirate who casts it, and over everything farther off
@@ -450,12 +517,14 @@
     thrustArt(g, f); if (behind) g.restore();
   }
   function anesUnder(g, now, W) {
-    let dim = 0; for (const f of FXA) dim = max(dim, .5 * clamp01((f.t + f.wu) / .25) * (1 - clamp01((f.t - BLADE.hold) / .35)));
+    let dim = 0; for (const f of FXA) dim = max(dim, .5 * clamp01((f.t + f.wu) / .25) * (1 - clamp01((f.t - (f.x2 ? STORM : BLADE).hold) / .35)));
     if (dim > 0) { const [x, y] = W.camera(); g.fillStyle = `rgba(6,14,58,${dim})`; g.fillRect(x - 8, y - 8, 1300, 740); }
     for (const q of crewOf(W)) if (awakeSeen(q, W.player)) feet(g, q, now);
+    for (const f of FXA) if (f.x2) stormGround(g, f);
   }
   function anesOver(g, now, W) {
     for (const f of FXA) {
+      if (f.x2) { if (f.t < 0) { stormGather(g, f); continue; } if (f.t >= STORM.out && f.t < STORM.out + .06 && !W.calm()) { const [x, y] = W.camera(); g.fillStyle = 'rgba(4,8,34,.86)'; g.fillRect(x - 8, y - 8, 1300, 740); stormGround(g, f); } stormAir(g, f); continue; }
       if (f.t < 0) { gather(g, f); continue; }
       // the impact frame: for an instant there is only the blade
       if (f.t >= BLADE.out && f.t < BLADE.out + .06 && !W.calm()) { const [x, y] = W.camera(); g.fillStyle = 'rgba(4,8,34,.86)'; g.fillRect(x - 8, y - 8, 1300, 740); }
@@ -491,9 +560,9 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0, p.awake > 0 ? 1 : 0], hud: (p, F, W) => { const full = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < full && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold ROOM key: Awakening'}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opeanes': lance, 'cast:opemes': take, 'cast:opecrush': crush },
+    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0, p.awake > 0 ? 1 : 0], hud: (p, F, W) => { const full = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < full && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold ROOM key: Awakening'}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opeanes': lance, 'cast:opeshock': discharge, 'cast:opemes': take, 'cast:opecrush': crush },
     status: { ope_numb: { hold: true, max: ANES.numb, draw: numb }, ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
-  window.COMBAT.FRUITS.ope.awake = [anes]; // after add: it makes the fruit anew with the moves above
+  window.COMBAT.FRUITS.ope.awake = [anes, shock]; // after add: it makes the fruit anew with the moves above
 })();

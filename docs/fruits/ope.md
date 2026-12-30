@@ -30,7 +30,7 @@
 20 s awake, then 60 s of rest. A tap of the key is the ROOM as always. **Not finished: do not publish until Z, X and C are built.**
 
 - Z, K-Room: Anesthesia: built; Nick picked the ROOM tunnel, then asked for the tunnel off and more aura on the blade. 420 damage, a line 284 px that widens with the aura, numbs 2 s, no ROOM needed.
-- X, R-Room: Shock Wille: not built.
+- X, R-Room: Shock Wille: built (Nick picked "Lightning everywhere"). 460 damage to everyone within 220 px, shakes them 1.5 s.
 - C, Puncture Wille (island-sized): not built.
 
 Tests: `node tools/test_ope_awake.js` and `node tools/test_ope_awake_online.js` (needs `peer`).
