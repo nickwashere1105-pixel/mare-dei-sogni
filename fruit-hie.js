@@ -1117,24 +1117,80 @@
   casts.hie_world = casts.hie_iceage;
   const world = K.move('Frozen World', 'The sea and the land freeze over and a mountain of ice the size of the island bursts up. Everyone in sight is frozen, then it shatters.', 'hie_world', 750, [1.1, .4, .6], 60, 130, 60, { short: 'Frozen World' });
   const WORLDS = [];
-  // what is said when it is called (Japanese: "sekai goto, koritsuke"), and the words under it
-  const LINE = { file: 'voice/frozen-world.mp3', words: 'Freeze over, and the whole world with you!', hold: 3.2 };
-  const VOICE = { raw: null, buf: null, now: null };
-  const voiceLoad = (W) => { // fetched and unpacked ahead of time; a failed try is made again next time
-    if (!VOICE.raw) VOICE.raw = fetch(LINE.file).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then((a) => { if (!a) VOICE.raw = null; return a; });
-    const ac = W && W.ac && W.ac(); if (ac && !VOICE.buf) VOICE.buf = VOICE.raw.then((a) => (a ? ac.decodeAudioData(a.slice(0)) : null)).catch(() => null).then((b) => { if (!b) VOICE.buf = null; return b; });
-  };
-  function speak(W) {
-    const ac = W.ac && W.ac(); if (!ac || !W.on()) return; voiceLoad(W); const asked = performance.now();
-    VOICE.buf.then((b) => { if (!b || performance.now() - asked > 1500) return; hush(); const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = .65; s.buffer = b; s.connect(g).connect(ac.destination); s.start(); VOICE.now = s; });
+  // its name, as on a Mega card (Nick): big slanted Japanese lettering, "aisu warudo" (Ice World), slammed on letter by letter in a storm of effects
+  const TITLE = { from: 1.13, gap: .055, out: WORLD.hold, gone: .6, cw: 132, ch: 150, step: 93, rise: 11, n: 7, art: new Image() };
+  TITLE.art.src = 'fx/ice-world.png';
+  const titleBuf = document.createElement('canvas'), letterBuf = document.createElement('canvas');
+  // a flat shape filled row by row, so that its edges stay on the pixel grid
+  function poly(g, col, P) {
+    let lo = 1e9, hi = -1e9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    g.fillStyle = col;
+    for (let y = Math.max(0, Math.round(lo)); y < Math.min(g.canvas.height, Math.round(hi)); y++) {
+      const xs = []; for (let i = 0; i < P.length; i++) { const [x0, y0] = P[i], [x1, y1] = P[(i + 1) % P.length]; if ((y0 <= y + .5) !== (y1 <= y + .5)) xs.push(x0 + (y + .5 - y0) * (x1 - x0) / (y1 - y0)); }
+      xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) g.fillRect(Math.round(xs[i]), y, Math.max(1, Math.round(xs[i + 1]) - Math.round(xs[i])), 1);
+    }
   }
-  function hush() { if (VOICE.now) { try { VOICE.now.stop(); } catch (e) {} VOICE.now = null; } }
-  // the English words, low in the middle of the screen, the same size however far the view has drawn back
-  function words(ctx, W) {
-    const q = WORLDS.find((o) => o.t < LINE.hold && hears(o, W)); if (!q) return;
-    const V = W.view(), s = V.w / 640, x = Math.round(V.x + V.w / 2), y = Math.round(V.y + V.h - 54 * s), was = ctx.globalAlpha;
-    ctx.save(); ctx.globalAlpha = was * Math.min(1, q.t / .15, (LINE.hold - q.t) / .3); ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(15 * s)}px 'Pixelify Sans', monospace`;
-    ctx.lineJoin = 'round'; ctx.lineWidth = 4 * s; ctx.strokeStyle = '#07102a'; ctx.strokeText(LINE.words, x, y); ctx.fillStyle = '#ffffff'; ctx.fillText(LINE.words, x, y); ctx.restore();
+  function gem(g, x, y, r, a, hue) { // a cut shard of ice: outline, lit half, shaded half, a glint
+    const C = [['#ffffff', '#86d3f3', '#237fc8'], ['#e9dcff', '#a77bf0', '#4b22a8'], ['#ffffff', '#cdf1fc', '#46a9e2']][hue], at = (u, v) => [x + Math.cos(a) * u - Math.sin(a) * v, y + Math.sin(a) * u + Math.cos(a) * v];
+    poly(g, '#050c2c', [at(r + 3, 0), at(r * .2, r * .45 + 2.5), at(-r - 3, 0), at(r * .2, -r * .45 - 2.5)]);
+    poly(g, C[1], [at(r, 0), at(r * .2, r * .45), at(-r, 0), at(r * .2, -r * .45)]);
+    poly(g, C[2], [at(r, 0), at(r * .2, r * .45), at(-r, 0)]);
+    poly(g, C[0], [at(r * .8, -1), at(r * .15, -r * .36), at(-r * .2, -2)]);
+  }
+  function star(g, x, y, r) { x = Math.round(x); y = Math.round(y); g.fillStyle = '#ffffff'; for (let i = -r; i <= r; i++) { const t = Math.max(1, Math.round((1 - Math.abs(i) / r) * r * .3)); g.fillRect(x + i, y - (t >> 1), 1, t); g.fillRect(x - (t >> 1), y + i, t, 1); } }
+  function bolt(g, x0, y0, x1, y1, seed, w) { // broken, forked frost lightning
+    let px = x0, py = y0; const n = 11;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, x = x0 + (x1 - x0) * k + (i < n ? (rnd(seed + i * 3.3) - .5) * 34 : 0), y = y0 + (y1 - y0) * k + (i < n ? (rnd(seed + i * 7.1) - .5) * 14 : 0);
+      for (const [col, t] of [['#46a9e2', w + 3], ['#ffffff', w]]) poly(g, col, [[px - t / 2, py], [px + t / 2, py], [x + t / 2, y], [x - t / 2, y]]);
+      if (w > 2 && i % 4 === 2) bolt(g, x, y, x + (rnd(seed + i) - .5) * 180, y + 40 + rnd(seed * i) * 70, seed * 1.7 + i, 1);
+      px = x; py = y;
+    }
+  }
+  function title(ctx, W) {
+    const q = WORLDS.find((o) => o.t >= TITLE.from && o.t < TITLE.out + TITLE.gone && hears(o, W)); if (!q || !TITLE.art.complete || !TITLE.art.width) return;
+    const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2);
+    if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
+    const g = titleBuf.getContext('2d'), a = q.t - TITLE.from, out = Math.max(0, (q.t - TITLE.out) / TITLE.gone), fade = 1 - out, m = GW / 800, big = 1.13;
+    const cx = GW / 2, cy = GH * .66, beat = Math.floor(a * 24), R = Math.hypot(GW, GH);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
+    // rays wheeling out from behind the name, like the foil of a card
+    g.globalAlpha = Math.max(0, (.42 - Math.min(.2, a * .25)) * fade);
+    for (let i = 0; i < 22; i++) { const t = i * .2856 + a * .45, half = .035 + rnd(i * 2.3) * .05; poly(g, ['#ffffff', '#86d3f3', '#8a4be8', '#cdf1fc'][i % 4], [[cx, cy], [cx + Math.cos(t - half) * R, cy + Math.sin(t - half) * R], [cx + Math.cos(t + half) * R, cy + Math.sin(t + half) * R]]); }
+    // speed lines rushing in from the edges, new every beat
+    g.globalAlpha = .85 * fade;
+    for (let i = 0; i < 46; i++) { const t = rnd(i * 9.7 + beat) * 6.283, r0 = (.3 + rnd(i * 3.1 + beat) * .14) * GW, w = .006 + rnd(i + beat * 2.2) * .008; poly(g, i % 3 ? '#ffffff' : '#86d3f3', [[cx + Math.cos(t) * r0, cy + Math.sin(t) * r0 * .7], [cx + Math.cos(t - w) * R, cy + Math.sin(t - w) * R], [cx + Math.cos(t + w) * R, cy + Math.sin(t + w) * R]]); }
+    g.globalAlpha = 1;
+    // frost lightning out of the sky onto the summits
+    if (out < .3) for (let i = 0; i < 3; i++) { const n = Math.floor(a * 9) * 13 + i * 101; if (rnd(n) > .3) bolt(g, rnd(n + 1) * GW, -8, cx + (rnd(n + 2) - .5) * GW * .7, GH * (.18 + rnd(n + 3) * .34), n, 4); }
+    // shards of ice blown out of the name
+    for (let i = 0; i < 54; i++) { const t = rnd(i * 4.7) * 6.283, d = a - rnd(i * 2.9) * .5; if (d < 0) continue; const k = (d * (.55 + rnd(i * 8.1) * .7)) % 1.15, r = (60 + k * 430) * m; gem(g, cx + Math.cos(t) * r, cy + Math.sin(t) * r * .62 + k * k * 40 * m, (5 + rnd(i * 6.3) * 13) * m * (.5 + k), t + d * (i % 2 ? 5 : -5), i % 3); }
+    // rings of cold from the slam
+    for (let j = 0; j < 3; j++) { const k = (a - j * .13) / .5; if (k <= 0 || k >= 1) continue; const r = k * GW * .62, t = (1 - k) * 14; g.globalAlpha = 1 - k; for (let i = 0; i < 40; i++) { const p = i * .15708, p2 = p + .15708; poly(g, j === 1 ? '#8a4be8' : '#ffffff', [[cx + Math.cos(p) * r, cy + Math.sin(p) * r * .45], [cx + Math.cos(p2) * r, cy + Math.sin(p2) * r * .45], [cx + Math.cos(p2) * (r - t), cy + Math.sin(p2) * (r - t) * .45], [cx + Math.cos(p) * (r - t), cy + Math.sin(p) * (r - t) * .45]]); } g.globalAlpha = 1; }
+    // the name: each letter drops in huge, flashes white, then shakes; a light sweeps across; at the end it breaks apart
+    const { cw, ch, step, rise, n } = TITLE, L = letterBuf.getContext('2d');
+    if (letterBuf.width !== cw || letterBuf.height !== ch) { letterBuf.width = cw; letterBuf.height = ch; }
+    for (let i = 0; i < n; i++) {
+      const d = a - i * TITLE.gap; if (d < 0) continue;
+      const k = Math.min(1, d / .11), size = (1 + (1 - k) * (1 - k) * 2.2) * m * big, jolt = d < .34 ? (.34 - d) * 30 : 1;
+      const x = cx + (i - (n - 1) / 2) * step * big * m + Math.round((rnd(beat * 7 + i) - .5) * jolt) * m, y = cy - (i - (n - 1) / 2) * rise * big * m + Math.round((rnd(beat * 11 + i) - .5) * jolt) * m + Math.sin(a * 7 - i * .8) * 3 * m;
+      L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, cw, ch); L.drawImage(TITLE.art, i * cw, 0, cw, ch, 0, 0, cw, ch);
+      L.globalCompositeOperation = 'source-atop';
+      const sweep = ((a * 1.5) % 1) * 1300 - 200 - i * step;
+      L.fillStyle = 'rgba(255,255,255,.75)'; for (let yy = 0; yy < ch; yy++) { L.fillRect(Math.round(sweep - yy * .6), yy, 16, 1); L.fillRect(Math.round(sweep - yy * .6) + 24, yy, 5, 1); }
+      if (d >= .11 && d < .2) { L.fillStyle = '#ffffff'; L.fillRect(0, 0, cw, ch); }
+      if (!out) g.drawImage(letterBuf, Math.round(x - cw * size / 2), Math.round(y - ch * size / 2), Math.round(cw * size), Math.round(ch * size));
+      else for (let p = 0; p < 6; p++) { // six pieces of the letter, thrown off
+        const sx = (p % 2) * (cw / 2), sy = Math.floor(p / 2) * (ch / 3), t = Math.atan2(sy + ch / 6 - ch / 2, sx + cw / 4 - cw / 2) + (rnd(i * 7 + p) - .5), v = (120 + rnd(i * 3 + p * 5) * 340) * m;
+        g.save(); g.globalAlpha = fade; g.translate(x + (sx + cw / 4 - cw / 2) * size + Math.cos(t) * v * out, y + (sy + ch / 6 - ch / 2) * size + Math.sin(t) * v * out + 160 * m * out * out); g.rotate((rnd(i + p * 9) - .5) * 5 * out); g.drawImage(letterBuf, sx, sy, cw / 2, ch / 3, -cw * size / 4, -ch * size / 6, cw * size / 2, ch * size / 3); g.restore();
+      }
+    }
+    // glints on the letters and all over, and a driving snow across everything
+    for (let i = 0; i < 16; i++) { const t = (a * 2.6 + rnd(i * 5.1)) % 1, s0 = Math.floor(a * 2.6 + rnd(i * 5.1)) * 31 + i; if (a < .4) break; star(g, cx + (rnd(s0) - .5) * step * n * m, cy + (rnd(s0 + 1) - .5) * 120 * m - (rnd(s0) - .5) * rise * n * m, Math.round(Math.sin(t * 3.1416) * (6 + rnd(s0 + 2) * 12) * m * fade)); }
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 150; i++) { const x = ((rnd(i) * GW + a * (420 + rnd(i * 3) * 400)) % (GW + 60)) - 30, y = ((rnd(i * 7) * GH + a * (150 + rnd(i * 5) * 160)) % (GH + 40)) - 20, len = 2 + Math.floor(rnd(i * 11) * 9); g.globalAlpha = .8 * fade; for (let j = 0; j < len; j++) g.fillRect(Math.round(x + j * 2), Math.round(y + j), 2, 1); }
+    g.globalAlpha = 1;
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.restore();
   }
   // the peaks, far to near: foot from the middle (dx, dy), wide, high, lean, all in world units, and when each breaks out
   const PEAKS_W = [[300, 268, 74, 150, -.3, .62], [548, 262, 82, 170, .28, .56], [356, 276, 88, 210, -.14, .66], [486, 282, 96, 236, .13, .72], [420, 286, 150, 284, .01, .88], [262, 290, 48, 86, -.55, .48], [590, 286, 52, 92, .55, .44], [372, 300, 70, 118, -.22, .4], [470, 304, 74, 126, .2, .36], [420, 312, 58, 96, 0, .3],
@@ -1209,7 +1265,6 @@
     const x = dawn ? P.w * L.TS / 2 : c.x, y = dawn ? P.h * L.TS / 2 : c.y - 30;
     const q = { x: Math.round(x / 2) * 2, y: Math.round(y / 2) * 2, x0: c.x, y0: c.y, dawn, m, mine, t: 0, done: new Set(), broke: false, reach: dawn ? WORLD.reach : WORLD.away, size: dawn ? 1 : .55 };
     WORLDS.push(q);
-    if (hears(q, W)) speak(W);
     if (hears(q, W)) { W.shake(12); W.noise(1.4, .22, 200); W.noise(.9, .16, 1400); W.tone(44, 1.1, 'sine', .18, -12); [523, 659, 880, 1175, 1568].forEach((f, i) => W.tone(f, .4, 'triangle', .035, 90, i * .1)); }
   }
   const hears = (q, W) => Math.hypot(q.x0 - W.player.x, q.y0 - W.player.y) < 1000;
@@ -1296,7 +1351,7 @@
     if (p.awake > 0 || p.state === 'dead') return true;
     const max = (window.COMBAT.FRUITS.hie.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Ice mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
     if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
-    p.awake = AWAKE.time; p.fcd = [0, 0, 0]; voiceLoad(W); // fetched now, so that the line is ready when it is called
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
     add({ kind: 'flash', x: Math.round(p.x), y: Math.round(p.y), t0: performance.now() }); bit('wake', Math.round(p.x), Math.round(p.y));
     W.floater(p.x, p.y - 70, 'AWAKENING', '#d6fbf4', true); W.shake(10); W.noise(1, .22, 260); W.tone(60, .7, 'sine', .15, -18); [880, 1175, 1568, 2093].forEach((f, i) => W.tone(f, .3, 'triangle', .04, 80, i * .08));
     return true;
@@ -1338,7 +1393,7 @@
     cast: (F, move, c, mine, W) => { if (move.cast === 'hie_partisan') loose(c, move, mine); else if (move.cast === 'hie_icetime') freeze(c, move, mine, W); else if (move.cast === 'hie_iceage') age(c, move, mine, W); else if (move.cast === 'hie_pheasant') launch(c, move, mine, W); else if (move.cast === 'hie_capsule') seal(c, move, mine, W); else if (move.cast === 'hie_world') freezeWorld(c, move, mine, W); else return false; return true; },
     sound: () => true,
     world: (W, dt) => { fly(W, dt); waves(W, dt); ages(W, dt); passives(W, dt); birds(W, dt); capsules(W, dt); worlds(W, dt); for (const q of WORLDS) if (!q.sheet && hears(q, W)) q.sheet = worldSheet(q, W); trail(W); },
-    zoom, gear: wake, fine: (ctx, now, W) => words(ctx, W), pack: (p) => [p.awake > 0 ? 1 : 0],
+    zoom, gear: wake, fine: (ctx, now, W) => title(ctx, W), pack: (p) => [p.awake > 0 ? 1 : 0],
     hud: (p, F, W) => { const max = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < max && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     things: (add, ctx, now, W) => { birdThings(add, ctx, W); capThings(add, ctx, W); worldThings(add, ctx, W); awakeThings(add, ctx, W); for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born, size = (e.def && e.def.scale) || 1; e.hieIce.veil = W.crew().some(([, q]) => Math.abs(q.x - e.x) < ((e.r || 7) + 30) * size && q.y - e.y < 8 && e.y - q.y < 40); if (e.marks && (e.marks.hie_age || e.marks.hie_world)) continue; add(e.y - 7, () => glacier(ctx, e, BACK, age, W.crew()), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age, W.crew()), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age, W.crew()); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of FX) if (q.kind === 'age') peaks(add, ctx, q, Math.max(0, now - q.t0), [...W.crew(), ...W.enemies().map((e) => [0, e])]); for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
@@ -1351,7 +1406,7 @@
     body,
     under: (ctx, now, W) => { floes(ctx, now); worldUnder(ctx); awakeUnder(ctx, now); birdUnder(ctx, W); capUnder(ctx); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
     over: (ctx, now, W) => { worldOver(ctx, W); for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 1360, 800); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
-    leave: () => { hush(); WORLDS.length = 0; BIRDS.length = 0; CAPS.length = 0; BITS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
-    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; CAPS.length = 0; hush(); WORLDS.length = 0; BITS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
+    leave: () => { WORLDS.length = 0; BIRDS.length = 0; CAPS.length = 0; BITS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
+    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; CAPS.length = 0; WORLDS.length = 0; BITS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
   });
 })();
