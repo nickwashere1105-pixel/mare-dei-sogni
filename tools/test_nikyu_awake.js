@@ -39,7 +39,12 @@ async function main() {
     check('never the one behind, far to the side or out of reach', l[3] === 0 && l[4] === 0 && l[5] === 0, JSON.stringify(l));
     check('one enemy is struck many times', l[0] > 300, JSON.stringify(l));
     check('it has a cooldown', (await info(P)).fcd > 4, JSON.stringify(await info(P)));
-    await calm(P); await press(P, 'KeyX'); await wait(150); check('awake, X stays Paw Launch for now', (await info(P)).z === 'cast:nikyux'); await wait(2000);
+    const here = await calm(P); await foes([[150, 0], [200, 60], [110, -70], [-60, 0], [420, 0]], here); await wait(400);
+    await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Sky Stamp', a.z === 'cast:nikyuxx', JSON.stringify(a)); const up = await P.evaluate(() => new Promise((ok) => { let m = 0, n = 0; const f = () => { m = Math.max(m, window.__game.player.z || 0); if (++n > 90) ok(m); else requestAnimationFrame(f); }; f(); })); check('the pirate leaps into the sky', up > 80, up); await snap(P, 'stamp'); await wait(1400);
+    const x = await lost(); check('the stamp strikes all round where it lands', x[0] > 0 && x[1] > 0 && x[2] > 0, JSON.stringify(x));
+    check('never the one far behind or far ahead', x[3] === 0 && x[4] === 0, JSON.stringify(x));
+    const end = await P.evaluate(([at]) => { const q = window.__game.player; return { dx: q.x - at[0], z: q.z, ghost: !!q.ghost }; }, [here]);
+    check('the pirate lands ahead, solid and on the ground', end.dx > 100 && end.dx < 200 && !end.z && !end.ghost, JSON.stringify(end));
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Repel again', (await info(P)).z === 'cast:nikyuz');
@@ -57,6 +62,9 @@ async function main() {
     const from = await calm(Q); await wait(500); await foes([[80, 0], [220, 10]], from); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyZ'); await wait(900); await snap(P, 'host-sees'); await wait(2500);
     const l = await lost(); check('a guest’s Palm Storm hits the host’s enemies', l[0] > 0 && l[1] > 0, JSON.stringify(l));
+    const there = await calm(Q); await wait(500); await foes([[150, 0], [170, 50]], there); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await press(Q, 'KeyX'); await wait(750); await snap(P, 'host-sees-stamp'); await wait(2000);
+    const x = await lost(); check('a guest’s Sky Stamp hits the host’s enemies', x[0] > 0 && x[1] > 0, JSON.stringify(x));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[3]));
     check('the host sees it end', !back[0], JSON.stringify(back));

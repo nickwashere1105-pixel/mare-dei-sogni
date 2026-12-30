@@ -31,4 +31,7 @@ Test: `node tools/test_nikyu_awake.js` and `... online` (needs `PEER_DIR`).
 ### Z, Palm Storm (the look Nick picked)
 Both palms strike nonstop: 32 pressed-air paws fan forward over about 300 px, then one far greater one with a two-frame impact flash. The ground is ploughed, dust boils up and turf flies. One enemy is struck at most 9 times plus the great one.
 
-X and C stay Paw Launch and Ursus Shock while awake until their new looks are built.
+### X, Sky Stamp (the look Nick picked)
+A pad throws the pirate into the sky; they come down up to 190 px ahead (on the locked enemy if near) in a paw-shaped crater and strike everyone within 115 px. Nothing can touch them in flight. The height is `p.z`, added to `fx.lift` in the body hook.
+
+C stays Ursus Shock while awake until its new look is built.
