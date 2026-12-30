@@ -26,4 +26,4 @@ Test: `node tools/test_hana_awake.js` and `... online` (needs `PEER_DIR`).
 Arms from Nick's sheets (with a deep rose edge) bloom round everyone in a patch ahead, draw back and lunge in from all sides ten times over, then two long arms clap shut on each. ### X, Cien Fleur: Wing (the look Nick picked)
 Two great wings put together from the arm pictures (deep rose edge) grow from the back, beat forward three times (the third the hardest) with gusts and petals, and fold away. Everyone within 230 px in a wide front is struck.
 
-C stays Mil Fleur while awake until its new look is built.
+C, Hana Mankai: one colossal flower of arms opens over the whole island, strikes it with six small blows while great arms reach out of the petals, draws shut and bursts into petals that swallow the screen. It hits everything on Dawn Island (430 px elsewhere). Its name is fx/hana-bloom.png, made by tools/make_bloom.py.

@@ -42,6 +42,9 @@ async function main() {
     await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Wing', a.z === 'cast:hana_xx', JSON.stringify(a)); await wait(600); await snap(P, 'wing'); await wait(2000);
     const x = await lost(); check('the wings throw back a wide front', x[0] > 0 && x[1] > 0 && x[2] > 0, JSON.stringify(x));
     check('never the one behind or far away', x[3] === 0 && x[4] === 0, JSON.stringify(x));
+    await P.evaluate(() => { window.__game.player.awake = 20; }); const isle = await calm(P); await foes([[80, 0], [-300, 120], [620, -60]], isle); await wait(400);
+    await press(P, 'KeyC'); await wait(100); a = await info(P); check('awake, C is Hana Mankai', a.z === 'cast:hana_cc', JSON.stringify(a)); await wait(2000); await snap(P, 'bloom'); await P.waitForFunction(() => window.__E.every((e) => e.hp < 1e6), null, { timeout: 30000 }).catch(() => {}); await wait(3500);
+    const d = await lost(); check('the flower takes everyone on the island, near and far', d[0] > 0 && d[1] > 0 && d[2] > 0, JSON.stringify(d));
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await foes([[80, 0]], await calm(P)); await wait(300); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Clutch again', (await info(P)).z === 'cast:hana_z');
@@ -62,6 +65,9 @@ async function main() {
     const there = await calm(Q); await wait(500); await foes([[100, 0], [150, 60]], there); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyX'); await wait(700); await snap(P, 'host-sees-wing'); await wait(2600);
     const x = await lost(); check('a guest’s Wing hits the host’s enemies', x[0] > 0 && x[1] > 0, JSON.stringify(x));
+    await Q.evaluate(() => { window.__game.player.awake = 20; }); const far = await calm(Q); await wait(500); await foes([[120, 0], [-400, 90]], far); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await press(Q, 'KeyC'); await wait(2000); await snap(P, 'host-sees-bloom'); await P.waitForFunction(() => window.__E.every((e) => e.hp < 1e6), null, { timeout: 30000 }).catch(() => {}); await wait(4000);
+    const d = await lost(); check('a guest’s Hana Mankai hits the host’s enemies', d[0] > 0 && d[1] > 0, JSON.stringify(d));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[2]));
     check('the host sees it end', !back[0], JSON.stringify(back));
