@@ -18,7 +18,7 @@ window.STORYUI = (() => {
 #talk .next{text-align:right;margin-top:4px;font:400 14px 'Card','Jersey 15',sans-serif;color:#9c9aa3}
 #talk.top .face{bottom:auto;top:-22px}
 #sub{position:fixed;left:50%;bottom:19%;transform:translateX(-50%);max-width:min(700px,90vw);display:none;text-align:center;font:400 19px/1.4 'Card','Jersey 15',sans-serif;padding:4px 16px;background:rgba(14,14,17,.94);border:1px solid rgba(255,255,255,.22);color:#ecebef;pointer-events:none;z-index:8}
-#sub.on{display:block}#sub b{color:#f0d488;margin-right:8px}
+#sub.on{display:block}#sub.up{bottom:40%}#sub b{color:#f0d488;margin-right:8px}
 #talk.top{bottom:auto;top:40px}
 body.cine #hud,body.scene #hud{display:none}
 body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prompts,body.talking #interact,body.talking #flame,body.talking #feed{visibility:hidden}`;
@@ -62,7 +62,7 @@ body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prom
   }
   // what a friend near you is hearing: a line at the foot of the screen, nothing to press
   let subT = null;
-  function overhear(name, text) { if (T.open) return; sub.innerHTML = ''; const b = document.createElement('b'); b.textContent = name; sub.append(b, document.createTextNode(text)); sub.classList.add('on'); clearTimeout(subT); subT = setTimeout(() => sub.classList.remove('on'), 2200 + text.length * 45); }
+  function overhear(name, text, up) { if (T.open) return; sub.classList.toggle('up', !!up); sub.innerHTML = ''; /* up = clear of people who stand low on the screen */ const b = document.createElement('b'); b.textContent = name; sub.append(b, document.createTextNode(text)); sub.classList.add('on'); clearTimeout(subT); subT = setTimeout(() => sub.classList.remove('on'), 2200 + text.length * 45); }
 
   const api = { get isOpen() { return T.open; }, open() {}, talk, close: () => close(false), tick, overhear, state: T };
   if (window.WINDOWS) window.WINDOWS.push(api);

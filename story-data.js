@@ -180,8 +180,8 @@
   const SHIP = { x: 168 * 16, y: 50 * 16 - 4 };
   const SPOTS = {
     den: { place: 'sab-yard', x: 166.8, y: 50.6 },
-    // the two dockworkers talking about the ship, on the way to Den: background only, nothing to press
-    dockA: { place: 'sab-yard', x: 153.4, y: 50.9 }, dockB: { place: 'sab-yard', x: 155, y: 50.9 },
+    // the two dockworkers talking about the returned ship, by the crew's own berth: background only, nothing to press
+    dockA: { place: 'sab-yard', x: 40.4, y: 108.7 }, dockB: { place: 'sab-yard', x: 41.9, y: 108.7 },
     // the dock
     rope: { place: 'sab-yard', x: 156.8, y: 50.4, label: 'Examine the mooring rope' },
     plank: { place: 'sab-yard', x: 174, y: 50.2, label: 'Board the ship' },

@@ -206,7 +206,7 @@ window.STORY = (() => {
       const atDock = near(D.SPOTS.den, 300);
       if (!seenShip && S.s === 0 && near(D.SPOTS.den, 330) && !talking) { seenShip = true; lensT = now; H.tone(98, 2.4, 'sine', .035); H.tone(147, 2.2, 'sine', .02, 0, .3); }
       if (atDock && now > tokAt && !talking) { tokAt = now + 4200; if (!clue('rope')) for (let i = 0; i < 3; i++) { H.tone(150, .06, 'triangle', .035, -40, i * .55); H.noise(.03, .02, 700, i * .55); } }
-      if (near(D.SPOTS.dockB, 300) && now > barkAt && !talking && bark < D.BARKS_DOCK.length && S.s <= C.index('clues')) { const [who, text] = D.BARKS_DOCK[bark++]; barkAt = now + 4200; chat = { who, until: now + 3600 }; UI().overhear(`Dockworker ${who}`, text); }
+      if (near(D.SPOTS.dockB, 300) && now > barkAt && !talking && bark < D.BARKS_DOCK.length && S.s <= C.index('clues')) { const [who, text] = D.BARKS_DOCK[bark++]; barkAt = now + 4200; chat = { who, until: now + 3600 }; UI().overhear(`Dockworker ${who}`, text, true); }
     }
     if (F()) F().tick(H, S, now, !talking, emit);
     const st = C.step(S); if (!st) return;
