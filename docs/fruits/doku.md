@@ -17,3 +17,12 @@
 - Passives: poison cannot hurt you; enemies who stand close are poisoned (built: within 40 px for 0.6 s, then every 1 s a blow of 3 and venom of 6 a second for 2 s; a stronger venom on them stays; fumes round your feet show the reach).
 
 **Shared changes on this branch:** `W.drain` (damage with no blow) and the eating message for a fruit with no moves yet (`game.js`), code 14 (`fruits.js`), script tag (`game.html`).
+
+
+## Awakening (the form key at full Venom mastery: 20 s awake, then 60 s of rest)
+Nick picked each look from three stills (2026-12-30): venom only, no animals, liquid lit as a real body.
+- Z, Doku Boshi: a venom meteor wound together over the nearest enemy ahead (260 px, else 140 px ahead) and dropped; splash crown, then a lake that eats whoever lies in it. 420 damage (72% on landing, the rest in 5 ticks), 14 s.
+- X, Doku Tsunami: a wave rears up in front, rolls 330 px along the aim and crashes, leaving puddles. Drawn side on, from the front or from behind by direction. 460 damage (80% as it passes), 16 s.
+- C, Doku Toge Jigoku: venom floods the island from the caster and bursts up as thorns, which then fly apart; the name appears in katakana and the camera draws back (2.5) on Dawn Island. Elsewhere a smaller field, no zoom. 760 damage (72% as the thorns arrive), 60 s.
+- Damage is dealt by the caster's screen; friends receive the cast and draw the same thing (the meteor's target travels in `c.tx, c.ty`).
+- Pictures: `python3 tools/make_venom.py` paints `fx/doku-*.png` (needs numpy, pillow, scipy; downloads the name's font once). Test: `tools/test_doku_awake.js` (and `online`).
