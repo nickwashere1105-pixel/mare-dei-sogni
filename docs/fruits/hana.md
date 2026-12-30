@@ -16,3 +16,11 @@
 | Passive | Blows from behind hurt 15% less (a few petals show it, on your own screen only) |
 
 Works bare-handed and with whatever weapon is held; Tab gives M1 and right click back to the weapon.
+
+## Awakening
+
+Form key, needs full Flower mastery. Lasts 20 s, then 60 s wait. Friends see it through the third value of `pack`.
+Test: `node tools/test_hana_awake.js` and `... online` (needs `PEER_DIR`).
+
+### Z, Treinta Fleur: Slap Storm (the look Nick picked)
+Arms from Nick's sheets (with a deep rose edge) bloom round everyone in a patch ahead, draw back and lunge in from all sides ten times over, then two long arms clap shut on each. X and C stay as they are until their new looks are built.
