@@ -1117,16 +1117,72 @@
   casts.hie_world = casts.hie_iceage;
   const world = K.move('Frozen World', 'The sea and the land freeze over and a mountain of ice the size of the island bursts up. Everyone in sight is frozen, then it shatters.', 'hie_world', 750, [1.1, .4, .6], 60, 130, 60, { short: 'Frozen World' });
   const WORLDS = [];
+  // what is said when it is called (Japanese: "sekai goto, koritsuke"), and the words under it
+  const LINE = { file: 'voice/frozen-world.mp3', words: 'Freeze over, and the whole world with you.', hold: 3.2 };
+  const VOICE = { raw: null, buf: null, now: null };
+  const voiceLoad = (W) => { // fetched and unpacked ahead of time; a failed try is made again next time
+    if (!VOICE.raw) VOICE.raw = fetch(LINE.file).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then((a) => { if (!a) VOICE.raw = null; return a; });
+    const ac = W && W.ac && W.ac(); if (ac && !VOICE.buf) VOICE.buf = VOICE.raw.then((a) => (a ? ac.decodeAudioData(a.slice(0)) : null)).catch(() => null).then((b) => { if (!b) VOICE.buf = null; return b; });
+  };
+  function speak(W) {
+    const ac = W.ac && W.ac(); if (!ac || !W.on()) return; voiceLoad(W); const asked = performance.now();
+    VOICE.buf.then((b) => { if (!b || performance.now() - asked > 1500) return; hush(); const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = .9; s.buffer = b; s.connect(g).connect(ac.destination); s.start(); VOICE.now = s; });
+  }
+  function hush() { if (VOICE.now) { try { VOICE.now.stop(); } catch (e) {} VOICE.now = null; } }
+  // the English words, low in the middle of the screen, the same size however far the view has drawn back
+  function words(ctx, W) {
+    const q = WORLDS.find((o) => o.t < LINE.hold && hears(o, W)); if (!q) return;
+    const V = W.view(), s = V.w / 640, x = Math.round(V.x + V.w / 2), y = Math.round(V.y + V.h - 54 * s), was = ctx.globalAlpha;
+    ctx.save(); ctx.globalAlpha = was * Math.min(1, q.t / .15, (LINE.hold - q.t) / .3); ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(15 * s)}px 'Pixelify Sans', monospace`;
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4 * s; ctx.strokeStyle = '#07102a'; ctx.strokeText(LINE.words, x, y); ctx.fillStyle = '#ffffff'; ctx.fillText(LINE.words, x, y); ctx.restore();
+  }
   // the peaks, far to near: foot from the middle (dx, dy), wide, high, lean, all in world units, and when each breaks out
   const PEAKS_W = [[300, 268, 74, 150, -.3, .62], [548, 262, 82, 170, .28, .56], [356, 276, 88, 210, -.14, .66], [486, 282, 96, 236, .13, .72], [420, 286, 150, 284, .01, .88], [262, 290, 48, 86, -.55, .48], [590, 286, 52, 92, .55, .44], [372, 300, 70, 118, -.22, .4], [470, 304, 74, 126, .2, .36], [420, 312, 58, 96, 0, .3],
     [250, 300, 34, 44, -.8, .08], [286, 318, 46, 70, -.4, .14], [322, 324, 30, 40, -.6, .02], [346, 332, 58, 86, -.16, .2], [398, 336, 36, 48, .1, .05], [428, 340, 66, 66, -.04, .24], [470, 332, 32, 52, .3, .11], [506, 330, 56, 92, .18, .18], [548, 318, 34, 46, .55, .04], [586, 304, 44, 62, .7, .1], [378, 346, 24, 30, -.3, 0], [456, 350, 26, 28, .2, .06]]
     .map(([x, y, w, h, lean, when], i) => ({ dx: (x - 420) * 2, dy: (y - 238) * 2, w, h, lean, when, seed: i < 10 ? 11 + i * 12 : 100 + i * 7 }));
-  // one peak: a great crystal with a broken foot
+  // one peak of real glacier ice (Nick: "more realistic ice"): a broken outline, sharp ridges with a lit side and a shaded side, long flutes down the faces,
+  // old layers showing through, crevasses with a bright lip, snow lying on the head and dripping down, deep blue inside and pale where the light comes through at the edges
   function peakArt(c) {
-    const W = Math.ceil(c.w * 1.3 + Math.abs(c.lean) * c.h) + 8, H = c.h + 8, C2 = crystalShape(W / 2 - c.lean * c.h * .5, c.h + 2, c.w, c.h, c.lean, c.seed);
-    const cut = (x) => C2.by - vnoise(x / 5, c.seed, 41) * c.h * .22 - vnoise(x / 2, c.seed, 42) * 5;
-    const img = pixels(`peak${c.seed}`, W, H, (x, y) => (y > cut(x) ? -1 : crystalTone(C2, x, y)), 0);
-    img.foot = W / 2 - c.lean * c.h * .5; return img;
+    const big = c.h > 90, W = Math.ceil(c.w * 1.45 + Math.abs(c.lean) * c.h) + 8, H = c.h + 10, mid = W / 2 - c.lean * c.h * .5, foot = c.h + 4, R = (i) => rnd(c.seed * 7.31 + i * 3.17);
+    // the outline: up the left side in steps and notches, over two or three summits, down the right
+    const P = [], at = (u, f) => [mid + u * c.w + c.lean * f * c.h, foot - f * c.h];
+    const L = [[-.62, 0], [-.54, .14], [-.5 - R(1) * .08, .26], [-.38, .33], [-.4, .47 + R(2) * .08], [-.27, .6], [-.29, .7], [-.16, .82 + R(3) * .06]], T = [[-.05, 1], [.06, .86 + R(4) * .05], [.14, .93 - R(5) * .08], [.21, .78]], D = [[.34, .68 + R(6) * .08], [.3, .55], [.45, .42 + R(7) * .06], [.46, .27], [.57, .17], [.62, 0]];
+    for (const [u, f] of [...L, ...T, ...D]) P.push(at(u + (R(P.length + 11) - .5) * .05, f));
+    // the ridges run from the summits to the foot: [u at the head, height of the head, u at the foot]
+    const ridges = [[-.16, .8, -.34], [-.05, 1, .02 + (R(8) - .5) * .2], [.14, .92, .34]];
+    const ridgeU = (i, f) => { const [u0, f0, u1] = ridges[i], k = Math.max(0, Math.min(1, (f0 - f) / f0)); return u0 + (u1 - u0) * k + (vnoise(f * 11, i * 9, c.seed) - .5) * .13 * Math.min(1, k * 3 + .2) + (vnoise(f * 37, i * 5, c.seed + 2) - .5) * .045; };
+    const cracks = Array.from({ length: big ? 5 : 2 }, (_, i) => ({ f: .16 + R(20 + i) * .56, u: -.3 + R(30 + i) * .6, len: .14 + R(40 + i) * .22, slope: (R(50 + i) - .5) * .5 }));
+    const cut = (x) => foot - vnoise(x / 6, c.seed, 41) * c.h * .1 - vnoise(x / 2.2, c.seed, 42) * 4;
+    const img = pixels(`ice${c.seed}`, W, H, (x, y) => {
+      if (y > cut(x)) return -1;
+      const d = inShape(P, x + .5, y + .5); if (d < 0) return -1;
+      const f = (foot - y) / c.h, u = (x + .5 - mid - c.lean * f * c.h) / c.w;
+      let face = 0, near1 = 9, side = 0;
+      for (let i = 0; i < 3; i++) { if (f > ridges[i][1] + .02) continue; const e = (u - ridgeU(i, f)) * c.w; if (e > 0) face = i + 1; if (Math.abs(e) < Math.abs(near1 === 9 ? 1e9 : near1)) { near1 = e; side = i; } }
+      // the light comes from the left: each face its own depth of blue
+      let v = [5.7, 4.3, 3.2, 2][face];
+      if (face === 0 && u > -.2) v -= .5;
+      v += (f - .5) * 1.5; // paler towards the head
+      // flutes worn down the faces
+      const flute = vnoise((u * c.w - f * c.h * .1 * (face - 1.5)) / 3.4, f * c.h / 26, c.seed + 4), fine = vnoise(u * c.w / 1.7, f * c.h / 11, c.seed + 5);
+      v += (flute - .5) * 2.5 + (fine - .5) * .8;
+      // old layers in the ice
+      const band = Math.sin(f * c.h / 5.5 + vnoise(u * 3, f * 4, c.seed + 6) * 5); if (band > .9) v += .7; else if (band < -.93) v -= .7;
+      // a sharp edge on each ridge: bright on the lit side, a deep shadow just past it
+      if (near1 !== 9) { if (near1 <= 0 && near1 > -1.3) v = side === 2 ? 5 : 7; else if (near1 > 0 && near1 < 2.6 + (1 - f) * 2) v -= 1.5 - near1 * .25; }
+      // light through the thin edges, and the deep heart of it
+      if (d < 4 && face < 3) v += (4 - d) * .34; if (d > c.w * .16 && f < .5) v -= .7;
+      for (const k of cracks) { const q = (u - k.u) / k.len; if (q < 0 || q > 1) continue; const cy = k.f + q * k.slope * k.len + (vnoise(q * 9, k.f * 30, c.seed + 9) - .5) * .05, e = (cy - f) * c.h, thick = Math.sin(q * 3.1416) * (big ? 3.4 : 2); if (e > 0 && e < thick) v = e < thick * .5 ? .8 : 1.8; else if (e <= 0 && e > -1.2 && q > .25 && q < .75) v = Math.min(7, v + 1.6); }
+      // snow lies on the head and the shoulders, and runs down the flutes
+      const line = .83 - vnoise(u * c.w / 5, 3, c.seed + 7) * .2 - Math.pow(vnoise(u * c.w / 2.3, 7, c.seed + 8), 3) * .24;
+      const ledge = (f > .3 && f < .7 && vnoise(u * c.w / 9, f * c.h / 3.2, c.seed + 10) > .74 && d < c.w * .2);
+      if (f > line || ledge) v = face === 0 ? (flute > .34 ? 7 : 6) : face === 1 ? (flute > .5 ? 7 : 6) : face === 2 ? (flute > .55 ? 6 : 5) : flute > .6 ? 5 : 4;
+      // where it meets the ground: pale with frost
+      if (f < .09) v += (.09 - f) * 34;
+      if (hash(x, y, c.seed) > .995 && face < 2) v = 7;
+      return Math.max(1, Math.min(7, Math.floor(v + .5 + (dith(x, y) - .5) * .75)));
+    }, 1);
+    img.foot = mid; return img;
   }
   // the whole place frozen over, painted once where it is called: the sea in broken plates, the land under frost that lets it show
   function worldSheet(q, W) {
@@ -1153,6 +1209,7 @@
     const x = dawn ? P.w * L.TS / 2 : c.x, y = dawn ? P.h * L.TS / 2 : c.y - 30;
     const q = { x: Math.round(x / 2) * 2, y: Math.round(y / 2) * 2, x0: c.x, y0: c.y, dawn, m, mine, t: 0, done: new Set(), broke: false, reach: dawn ? WORLD.reach : WORLD.away, size: dawn ? 1 : .55 };
     WORLDS.push(q);
+    if (hears(q, W)) speak(W);
     if (hears(q, W)) { W.shake(12); W.noise(1.4, .22, 200); W.noise(.9, .16, 1400); W.tone(44, 1.1, 'sine', .18, -12); [523, 659, 880, 1175, 1568].forEach((f, i) => W.tone(f, .4, 'triangle', .035, 90, i * .1)); }
   }
   const hears = (q, W) => Math.hypot(q.x0 - W.player.x, q.y0 - W.player.y) < 1000;
@@ -1239,7 +1296,7 @@
     if (p.awake > 0 || p.state === 'dead') return true;
     const max = (window.COMBAT.FRUITS.hie.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Ice mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
     if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
-    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0]; voiceLoad(W); // fetched now, so that the line is ready when it is called
     add({ kind: 'flash', x: Math.round(p.x), y: Math.round(p.y), t0: performance.now() }); bit('wake', Math.round(p.x), Math.round(p.y));
     W.floater(p.x, p.y - 70, 'AWAKENING', '#d6fbf4', true); W.shake(10); W.noise(1, .22, 260); W.tone(60, .7, 'sine', .15, -18); [880, 1175, 1568, 2093].forEach((f, i) => W.tone(f, .3, 'triangle', .04, 80, i * .08));
     return true;
@@ -1281,7 +1338,7 @@
     cast: (F, move, c, mine, W) => { if (move.cast === 'hie_partisan') loose(c, move, mine); else if (move.cast === 'hie_icetime') freeze(c, move, mine, W); else if (move.cast === 'hie_iceage') age(c, move, mine, W); else if (move.cast === 'hie_pheasant') launch(c, move, mine, W); else if (move.cast === 'hie_capsule') seal(c, move, mine, W); else if (move.cast === 'hie_world') freezeWorld(c, move, mine, W); else return false; return true; },
     sound: () => true,
     world: (W, dt) => { fly(W, dt); waves(W, dt); ages(W, dt); passives(W, dt); birds(W, dt); capsules(W, dt); worlds(W, dt); for (const q of WORLDS) if (!q.sheet && hears(q, W)) q.sheet = worldSheet(q, W); trail(W); },
-    zoom, gear: wake, pack: (p) => [p.awake > 0 ? 1 : 0],
+    zoom, gear: wake, fine: (ctx, now, W) => words(ctx, W), pack: (p) => [p.awake > 0 ? 1 : 0],
     hud: (p, F, W) => { const max = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < max && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     things: (add, ctx, now, W) => { birdThings(add, ctx, W); capThings(add, ctx, W); worldThings(add, ctx, W); awakeThings(add, ctx, W); for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born, size = (e.def && e.def.scale) || 1; e.hieIce.veil = W.crew().some(([, q]) => Math.abs(q.x - e.x) < ((e.r || 7) + 30) * size && q.y - e.y < 8 && e.y - q.y < 40); if (e.marks && (e.marks.hie_age || e.marks.hie_world)) continue; add(e.y - 7, () => glacier(ctx, e, BACK, age, W.crew()), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age, W.crew()), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age, W.crew()); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of FX) if (q.kind === 'age') peaks(add, ctx, q, Math.max(0, now - q.t0), [...W.crew(), ...W.enemies().map((e) => [0, e])]); for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
@@ -1294,7 +1351,7 @@
     body,
     under: (ctx, now, W) => { floes(ctx, now); worldUnder(ctx); awakeUnder(ctx, now); birdUnder(ctx, W); capUnder(ctx); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
     over: (ctx, now, W) => { worldOver(ctx, W); for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 1360, 800); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
-    leave: () => { WORLDS.length = 0; BIRDS.length = 0; CAPS.length = 0; BITS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
-    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; CAPS.length = 0; WORLDS.length = 0; BITS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
+    leave: () => { hush(); WORLDS.length = 0; BIRDS.length = 0; CAPS.length = 0; BITS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
+    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; CAPS.length = 0; hush(); WORLDS.length = 0; BITS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
   });
 })();
