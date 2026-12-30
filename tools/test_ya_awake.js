@@ -24,6 +24,11 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? '
   await run(700); const one = (await info()).hp; check('the punches land ahead, not behind', one[0] > 0 && one[2] === 0, JSON.stringify(one));
   await run(1100); const two = (await info()).hp; check('the drill goes farther', two[1] > one[1], JSON.stringify([one, two]));
   await run(3000); a = await info(); check('and it goes on to the last arrows', a.hp[0] > two[0] && a.hp[1] > two[1] && a.hp[2] === 0 && !a.clip, JSON.stringify([two, a]));
+  await calm(); await T.foes([['marine', 90, 0], ['marine', 500, -60], ['marine', -200, -180]]); await ev(() => { for (const e of window.__game.enemies) { e.def = { ...e.def, evade: null, speed: 0 }; e.hp = e.maxHp = 9000; } });
+  await T.key('KeyC', 50); await run(300); a = await info(); check('awake, C is the bombardment, and nothing is hurt yet', a.clip === 'cast:yasky' && a.hp.every((h) => !h), JSON.stringify(a));
+  await run(2900); const mid = await info(); check('you are free while the arrows fall, and they reach the whole island', !mid.clip && mid.hp.every((h) => h > 0), JSON.stringify(mid));
+  await run(1900); const late = await info(); await run(1400); a = await info(); check('then the colossal arrow strikes harder than any wave', a.hp.every((h, i) => h - late.hp[i] > 200), JSON.stringify([late, a]));
+  await run(2500); check('and it is over', await ev(() => !window.__game.player.yaSky) && a.fcd >= 0);
   await ev(() => { window.__game.player.awake = 0.5; }); await run(1200); a = await info(); check('the awakening ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
   await calm(); await T.key('KeyZ', 50); await run(150); check('afterwards Z is Snare Shaft again', (await info()).clip === 'cast:yaz');
   check('no errors in the game', !T.errors.length, T.errors.join(' | '));

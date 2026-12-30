@@ -590,8 +590,8 @@
   // the net of any pirate on this screen: your own from its state, a friend's from what travels with them
   function netOf(q, W, now) {
     if (q === W.player) { const N = NETS.find((n) => n.p === q); return N ? { x: N.x, y: N.y, t: N.t } : null; }
-    const f = q.fk; if (q.fruit !== 'ya' || !Array.isArray(f) || f.length < 8 || f[7] < 0) return null; if (q.yaNk !== f) { q.yaNk = f; q.yaNat = now; }
-    const t = f[7] + min(.3, (now - q.yaNat) / 1000); return t < NET.life ? { x: f[5], y: f[6], t } : null;
+    const f = q.fk; if (q.fruit !== 'ya' || !Array.isArray(f) || f.length < 7 || f[6] < 0) return null; if (q.yaNk !== f) { q.yaNk = f; q.yaNat = now; }
+    const t = f[6] + min(.3, (now - q.yaNat) / 1000); return t < NET.life ? { x: floor(f[5] / 1000) * 8, y: (f[5] % 1000) * 8, t } : null;
   }
   const pirates = (W) => [W.player, ...[...W.crew()].map((c) => c[1]).filter((q) => q !== W.player && q.fruit === 'ya')];
   // on the ground, under everybody: each arrow shoots along its way, folds run along it to show which way it carries, and at the end they are drawn back in
@@ -675,6 +675,11 @@
       plate([[37, -12], [29, -12], [22, 0], [29, 12], [37, 12], [32, 0]], 2, { rim: 6, hi: 3 }), plate([[28, -11], [20, -11], [13, 0], [20, 11], [28, 11], [23, 0]], 2, { rim: 6, hi: 3 }),
       cyl(-17, 9, 7, 9, { v: true, cy: 7, round: 3 }), plate([[-1, -13], [15, -13], [7, -34]], 6, { rim: 0 }), plate([[0, -6], [16, -6], [14, -13], [8, -10], [2, -13]], 2, { rim: 6, hi: 3 }), plate([[-2, -16], [1.5, -16], [1.5, 9], [-2, 9]], 6, { rim: 0 })],
     link: [chevron(0, 14, 9)],
+    // for the bombardment: an arrow of the sky, its point at 236, and a small one, its point at 48
+    great: [plate([[6, -5], [-22, -30], [30, -30], [54, -5]], 6, { rim: 0 }), plate([[6, 5], [-22, 30], [30, 30], [54, 5]], 4, { rim: 0 }), plate([[34, -5], [8, -24], [56, -24], [80, -5]], 2, { rim: 6 }), plate([[34, 5], [8, 24], [56, 24], [80, 5]], 2, { rim: 6 }),
+      cyl(0, 170, 9, 10), chevron(64, 22, 11), chevron(90, 26, 13), chevron(118, 30, 15),
+      plate([[150, -42], [236, 0], [150, 42], [170, 12], [164, 12], [164, -12], [170, -12]], 2, { rim: 6, hi: 3 }), plate([[174, -22], [220, 0], [174, 0]], 4, { rim: 0 }), plate([[174, 22], [220, 0], [174, 0]], 1, { rim: 0 })],
+    dart: [plate([[0, -2], [-6, -8], [6, -8], [12, -2]], 6, { rim: 0 }), plate([[0, 2], [-6, 8], [6, 8], [12, 2]], 4, { rim: 0 }), cyl(0, 34, 2.4, 2.4), plate([[30, -8], [48, 0], [30, 8], [34, 2], [34, -2]], 2, { rim: 6 })],
     arrowW: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 6, { rim: 0 })],
     arrowB: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 2, { rim: 6 })],
   };
@@ -725,7 +730,7 @@
     for (let i = 0; i < n; i++) model(g, 'link', ax + (bx - ax) * i / n, ay + (by - ay) * i / n, ang, k * (.55 + .45 * (i + 1) / n));
   }
   // arrows thrown out of a blow, all round it
-  function burst(g, x, y, u, size, seed) {
+  function arrowBurst(g, x, y, u, size, seed) {
     if (u < 0 || u >= 1) return; const n = size >= 40 ? 12 : size >= 24 ? 9 : 5;
     for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + rnd(seed + i) * .5, d = size * (.7 + ease(u) * (1.3 + rnd(seed + i * 3))); model(g, i % 2 ? 'arrowB' : 'arrowW', x + cos(a) * d, y + sin(a) * d * .75, atan2(sin(a) * .75, cos(a)), min(1.1, size / 44) * (1 - u * .6)); }
   }
@@ -738,14 +743,14 @@
     if (u < .45) { const r = size * (1.15 - u * .7); star(g, x, y, r * 1.25, 10, seed + u, A.out, null); star(g, x, y, r, 10, seed + u, A.white, A.out); star(g, x, y, r * .45, 7, seed - u, A.black, null, .5); }
     wave(g, x, y, size * (.6 + u * 1.9), A.white, u < .5 ? 4 : 2); if (u > .2) wave(g, x, y, size * (.3 + u * 1.4), A.black, 2);
     for (let i = 0; i < 16; i++) { const a = ang + (rnd(seed + i) - .5) * 3.6, d = size * (.5 + u * (1.4 + rnd(seed + i * 5) * 1.6)), l = size * .5 * (1 - u); paper(g, [[x + cos(a) * d, y + sin(a) * d * .8], [x + cos(a) * (d + l + 5), y + sin(a) * (d + l + 5) * .8]], 3, 8 * (1 - u) + 3, 7); }
-    if (size >= 17) burst(g, x, y, u, size, seed);
+    if (size >= 17) arrowBurst(g, x, y, u, size, seed);
   }
   function speedLines(g, x, y, ang, len, spread, n, seed) {
     const c = cos(ang), sn = sin(ang);
     for (let i = 0; i < n; i++) { const o = (rnd(seed + i * 1.7) - .5) * spread, back = 8 + rnd(seed + i * 4.3) * len * .5, l = len * (.25 + rnd(seed + i * 8.9) * .6); g.fillStyle = i % 3 ? A.white : A.out; for (let d = 0; d < l; d += 2) g.fillRect(ev(x - c * (back + d) - sn * o), ev(y - sn * (back + d) + c * o), 2, 2); }
   }
   // the ground splits where a heavy blow lands
-  function cracks(g, x, y, r, u, seed) {
+  function splits(g, x, y, r, u, seed) {
     if (u < 0 || u >= 1) return; g.save(); g.globalAlpha = u > .7 ? (1 - u) / .3 : 1;
     for (let i = 0; i < 7; i++) { let a = i / 7 * PI * 2 + rnd(seed + i), px = x, py = y; const P = [[px, py]]; for (let k = 0; k < 4; k++) { a += (rnd(seed + i * 9 + k) - .5) * 1.1; px += cos(a) * r / 4; py += sin(a) * r / 4 * .6; P.push([px, py]); }
       for (let k = 1; k < P.length; k++) { const n = max(1, round(hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]) / 2)), w = k < 3 ? 4 : 2; for (let t = 0; t <= n; t++) { g.fillStyle = A.out; g.fillRect(ev(P[k - 1][0] + (P[k][0] - P[k - 1][0]) * t / n), ev(P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t / n), w, w); } } }
@@ -757,7 +762,7 @@
   const endOf = (q, b) => { const [t0, kind, side] = b, c = cos(q.face), sn = sin(q.face), far = kind === 'drill' ? 146 : kind === 'punch' ? (b[3] < 1 ? 80 + rnd(t0 * 31) * 34 : 104) : kind === 'kick' ? 62 : 112, o = kind === 'punch' ? side * (b[3] < 1 ? 8 + rnd(t0 * 17) * 22 : 7) : 0; return [q.x + c * far - sn * o, q.y - 18 + sn * far * .8 + c * o * .8]; };
   function giantUnder(g, q) {
     const m = q.move, t = q.t - m.wu;
-    for (const b of COMBO) { if (b[3] < 1) continue; const u = (t - b[0] - HIT[b[1]]) / 1.1; if (u < 0 || u >= 1) continue; const [x, y] = b[1] === 'kick' ? [q.x + cos(q.face) * 40, q.y] : endOf(q, b); cracks(g, x, y + 18, b[1] === 'launch' ? 90 : 34 + b[3] * 8, u, b[0] * 100 + 3); if (u < .35) wave(g, x, y + 18, 20 + u * (b[1] === 'launch' ? 420 : 150), A.white, 2, .45); }
+    for (const b of COMBO) { if (b[3] < 1) continue; const u = (t - b[0] - HIT[b[1]]) / 1.1; if (u < 0 || u >= 1) continue; const [x, y] = b[1] === 'kick' ? [q.x + cos(q.face) * 40, q.y] : endOf(q, b); splits(g, x, y + 18, b[1] === 'launch' ? 90 : 34 + b[3] * 8, u, b[0] * 100 + 3); if (u < .35) wave(g, x, y + 18, 20 + u * (b[1] === 'launch' ? 420 : 150), A.white, 2, .45); }
   }
   function giantLimbs(add, g, q, now) {
     const m = q.move, t = q.t - m.wu, grow = ease(q.t / (m.wu * .9)), a = q.face, c = cos(a), sn = sin(a), face = c >= -.05 ? 1 : -1;
@@ -833,7 +838,167 @@
     } else { g.globalAlpha = max(0, .7 * (1 - (d - .12) / .18)); g.fillStyle = A.white; g.fillRect(V.x, V.y, V.w, V.h); }
     g.restore();
   }
-  function limbThings(add, g, now, W) { things(add, g, now, W); for (const q of pirates(W)) if (giantOf(q)) { giantLimbs(add, g, q, now); add(q.y + 2000, () => impactFrame(g, q, W)); } }
+  // ---- C awakened, Arrow Armageddon (Nick: "creates gigantic arrows across the sky above an entire island and rains them down with tremendous
+  // force. The bombardment destroys settlements, pierces mountains and devastates the island before a colossal final arrow strikes its centre") ----
+  // t = seconds after the wind-up. Five waves hurt everybody in reach while the great arrows fall, then the colossal one strikes
+  const SKY = { reach: 900, away: 430, view: 3.2, first: 1.25, gap: .085, fall: .2, final: 4.5, life: 6.6, hits: [[1.45, 90, 20], [1.95, 90, 20], [2.45, 90, 20], [2.95, 90, 20], [3.45, 90, 20], [4.5, 300, 60]] };
+  const armageddon = K.move('Arrow Armageddon', 'Great arrows fill the sky over the whole island and fall on everybody, five waves of them, and then one colossal arrow strikes its middle. You are free to fight meanwhile. Bosses only lose balance.', 'yasky', 90, [1.2, .4, .6], 60, 20, 60, { short: 'Armageddon', parts: 'yasky', icon: 'ya_rain', knock: 1, pierce: .5 });
+  const onDawn = (W) => { const P = W.place(); return !!P && P.id === 'dawn'; };
+  // where the great arrows come down, from the middle of it all: the same for everybody
+  const DROPS = Array.from({ length: 28 }, (_, i) => { const d = Math.sqrt((i + .6) / 28), a = i * 2.4; return { x: cos(a) * d * 500, y: sin(a) * d * 300, i, at: 0, k: .4 + rnd(i * 3.7) * .2 }; });
+  DROPS.map((d) => d).sort((a, b) => rnd(a.i * 9.1) - rnd(b.i * 9.1)).forEach((d, n) => { d.at = SKY.first + n * SKY.gap; });
+  const DIR = PI / 2 - .3, DX = cos(DIR), DY = sin(DIR);
+  const skying = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:yasky';
+  function summon(p, m, dt, W) {
+    if (!m.hum) { m.hum = 1; W.tone(70, m.wu, 'sawtooth', .09, 260); W.noise(m.wu, .1, 2400); }
+    if (m.done || p.t < m.wu) return; m.done = 1; p.yaSky = { x: round(p.x), y: round(p.y), t: p.t - m.wu, n: 0, m };
+  }
+  function skyTick(p, dt, W) {
+    const s = p.yaSky; if (!s) return; s.t += dt;
+    while (s.n < SKY.hits.length && s.t >= SKY.hits[s.n][0]) {
+      const [, dmg, stag] = SKY.hits[s.n]; s.n++; const b = { ...s.m, dmg, stag, atk: W.abilityDamage(window.COMBAT.FRUITS.ya, { dmg }), knock: s.n === SKY.hits.length ? 220 : 1 }, dawn = onDawn(W);
+      for (const t of W.targets()) if (t.alive !== false && hypot(t.x - s.x, t.y - s.y) - t.r <= (dawn ? SKY.reach : SKY.away) && (dawn || W.clear(s.x, s.y, t.x, t.y))) W.damage(t, b, atan2(t.y - s.y, t.x - s.x));
+    }
+    if (s.t >= SKY.life) p.yaSky = null;
+  }
+  function skyOf(q, W, now) {
+    if (skying(q) && q.t < q.move.wu) return { x: q.x, y: q.y, t: q.t - q.move.wu };
+    if (q === W.player) return q.yaSky || null;
+    const f = q.fk; if (q.fruit !== 'ya' || !Array.isArray(f) || f.length < 8 || f[7] < 0) { q.yaFrom = null; return null; } if (q.yaSk !== f) { q.yaSk = f; q.yaSat = now; }
+    if (!q.yaFrom) q.yaFrom = { x: q.x, y: q.y }; // where they stood when their sky was first seen
+    const t = f[7] + min(.3, (now - q.yaSat) / 1000); return t < SKY.life ? { x: q.yaFrom.x, y: q.yaFrom.y, t } : null;
+  }
+  const skies = (W, now) => pirates(W).map((q) => skyOf(q, W, now)).filter(Boolean);
+  // on Dawn Island it all lies over the island's middle, wherever you stand on it
+  const heart = (s, W) => { const P = W.place(); return onDawn(W) ? [P.w * window.PLACES.TS / 2, P.h * window.PLACES.TS / 2] : [s.x, s.y]; };
+  const scale = (W) => (onDawn(W) ? 1 : .5);
+  const fadeOf = (t) => clamp((t - (SKY.life - .8)) / .8, 0, 1);
+  const oval = (g, x, y, rx, ry, col) => { g.fillStyle = col; for (let j = -ry; j <= ry; j += 2) { const w = rx * Math.sqrt(max(0, 1 - (j / ry) ** 2)); g.fillRect(ev(x - w), ev(y + j), ev(w * 2), 2); } };
+  function crater(g, x, y, r, seed) { oval(g, x, y, r * 1.25, r * .62, '#c9a86a'); oval(g, x, y + 2, r, r * .5, '#4a3a2c'); oval(g, x, y + 4, r * .62, r * .3, A.out); for (let i = 0; i < 9; i++) { const a = rnd(seed + i) * PI * 2, d = r * (1.1 + rnd(seed + i * 3) * .6); g.fillStyle = A.out; g.fillRect(ev(x + cos(a) * d) - 2, ev(y + sin(a) * d * .55) - 2, 8, 6); g.fillStyle = i % 2 ? '#8f8a80' : '#c9a86a'; g.fillRect(ev(x + cos(a) * d), ev(y + sin(a) * d * .55), 4, 2); } }
+  // on the ground: the shadow of what is coming, then what it leaves behind
+  function skyUnder(g, now, W) {
+    for (const s of skies(W, now)) {
+      const t = s.t, [cx, cy] = heart(s, W), k = scale(W); g.save(); g.globalAlpha = 1 - fadeOf(t);
+      for (const d of DROPS) { const x = cx + d.x * k, y = cy + d.y * k, u = t - d.at;
+        if (u < -.6 || (u > 0 && t < 0)) continue;
+        if (u < 0) { oval(g, x, y, (14 + 30 * (1 + u / .6)) * d.k * k * 1.6, (7 + 15 * (1 + u / .6)) * d.k * k * 1.6, 'rgba(11,13,24,.45)'); wave(g, x, y, 34 * k, A.white, 2, .5); }
+        else { crater(g, x, y, 34 * d.k * 1.5 * k, d.i * 31); splits(g, x, y, 90 * d.k * k, min(.6, u * .5), d.i * 57); }
+      }
+      const c = t - SKY.final;
+      if (c > -1.1 && c < 0) { const u = 1 + c / 1.1; oval(g, cx, cy, 40 + u * 190 * k, 20 + u * 100 * k, 'rgba(11,13,24,.5)'); wave(g, cx, cy, (330 - u * 200) * k, A.white, 4, .55); }
+      if (c >= 0) { const grow = min(1, c / .35);
+        crater(g, cx, cy, 190 * k * grow, 7);
+        for (let i = 0; i < 12; i++) { let a = i / 12 * PI * 2 + rnd(i * 3.3), x = cx, y = cy; const len = (330 + rnd(i * 7) * 250) * k * grow; for (let d = 0; d < len; d += 14) { a += (rnd(i * 41 + d) - .5) * .6; const nx = x + cos(a) * 14, ny = y + sin(a) * 9, w = d < len * .4 ? 8 : d < len * .75 ? 4 : 2; for (let q = 0; q <= 7; q++) { const qx = ev(x + (nx - x) * q / 7), qy = ev(y + (ny - y) * q / 7); g.fillStyle = A.shine; g.fillRect(qx, qy + w, w, 2); g.fillStyle = A.out; g.fillRect(qx, qy, w, w); } x = nx; y = ny; } } }
+      g.restore();
+    }
+  }
+  // one great arrow with its point at (x, y), the ground at line: what is below the ground is inside it
+  function planted(g, name, len, x, y, ang, k, line) {
+    g.save(); if (line != null) { g.beginPath(); g.rect(x - 700, line - 1400, 1400, 1400); g.clip(); }
+    model(g, name, x - cos(ang) * len * k * 2, y - sin(ang) * len * k * 2, ang, k); g.restore();
+  }
+  // what stands on the island and falls into it, sorted with everybody
+  function skyThings(add, g, now, W) {
+    for (const s of skies(W, now)) {
+      const t = s.t, [cx, cy] = heart(s, W), k = scale(W), alpha = 1 - fadeOf(t);
+      for (const d of DROPS) { const x = cx + d.x * k, y = cy + d.y * k; if (t >= d.at && t < SKY.final + .08) add(y, () => { g.globalAlpha = alpha; planted(g, 'great', 236, x + DX * 34, y + DY * 34, DIR, d.k * k, y + 4); g.globalAlpha = 1; }); }
+      if (t >= SKY.final) add(cy + 6, () => { g.globalAlpha = alpha; planted(g, 'great', 236, cx + 36, cy + 90 * k, PI / 2 - .16, 1.9 * k, cy + 26 * k); g.globalAlpha = 1; });
+    }
+  }
+  const burstOfEarth = (g, x, y, u, r, seed) => { if (u < 0 || u >= 1) return; for (let i = 0; i < 18; i++) { const a = rnd(seed + i) * PI * 2, d = r * (.3 + ease(u) * (.6 + rnd(seed + i * 3))), h = sin(u * PI) * r * (.4 + rnd(seed + i * 7)), qx = ev(x + cos(a) * d), qy = ev(y + sin(a) * d * .55 - h), z = 4 + 2 * floor(rnd(seed + i * 5) * 3) * (1 - u > .4 ? 1 : 0); g.fillStyle = A.out; g.fillRect(qx - 2, qy - 2, z + 4, z + 4); g.fillStyle = ['#6d8f43', '#c9a86a', '#8f8a80'][i % 3]; g.fillRect(qx, qy, z, z); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + rnd(seed), d = r * (.4 + u * .9), q = r * .34 * (1 - u * .6); g.save(); g.globalAlpha *= .75 * (1 - u); oval(g, x + cos(a) * d, y + sin(a) * d * .5 - u * 18, q, q * .7, '#e8dcc0'); g.restore(); } };
+  // the sky: over everybody
+  function skyOver(g, now, W) {
+    for (const s of skies(W, now)) {
+      const t = s.t, [cx, cy] = heart(s, W), k = scale(W), V = W.view(), dim = clamp((t + 1.2) / .6, 0, 1) * (1 - fadeOf(t));
+      g.fillStyle = `rgba(11,13,24,${(.32 * dim).toFixed(3)})`; g.fillRect(V.x, V.y, V.w, V.h);
+      // the wind-up: arrows climb out of the ground round the pirate into the sky
+      if (t < .2) for (let i = 0; i < 40; i++) { const u = ((t + 1.2) * 1.7 + rnd(i)) % 1; if (t + 1.2 < rnd(i * 5) * .5) continue; const x = s.x + (rnd(i * 3) - .5) * 150, y = s.y + (rnd(i * 7) - .5) * 50 - u * u * 620; model(g, 'dart', x, y + 48, -PI / 2, .7 + rnd(i * 9) * .5); for (let d = 0; d < 60 * u; d += 2) { g.fillStyle = d < 24 ? A.white : A.shine; g.fillRect(ev(x), ev(y + 52 + d), 2, 2); } }
+      // the small rain, everywhere at once
+      if (t > SKY.first - .2 && t < SKY.final - .5) for (let i = 0; i < 110; i++) {
+        const per = .5, at = t - i / 110 * per; const cyc = floor(at / per), a = at - cyc * per, sd = i * 61 + cyc * 977;
+        const an = rnd(sd) * PI * 2, d = Math.sqrt(rnd(sd + 1)), x = cx + cos(an) * d * 560 * k, y = cy + sin(an) * d * 340 * k;
+        if (a < .2) { const u = 1 - a / .2, hx = x - DX * 380 * u, hy = y - DY * 380 * u; for (let q = 0; q < 70; q += 2) { g.fillStyle = q < 30 ? A.white : A.shine; g.fillRect(ev(hx - DX * (q + 60)), ev(hy - DY * (q + 60)), 2, 2); } planted(g, 'dart', 48, hx, hy, DIR, .7); }
+        else if (a < .34) { const u = (a - .2) / .14; wave(g, x, y, 6 + u * 24, A.white, 2, .55); planted(g, 'dart', 48, x + DX * 14, y + DY * 14, DIR, .7, y); }
+      }
+      // the great ones: hanging in the sky, then falling one after another
+      for (const d of DROPS) {
+        const x = cx + d.x * k, y = cy + d.y * k, u = t - d.at, born = .05 + d.i * .03;
+        if (u < -SKY.fall) { if (t < born) continue; const a = t - born, hang = 330, bob = sin(now / 260 + d.i) * 6, hx = x - DX * hang, hy = y - DY * hang + bob;
+          planted(g, 'great', 236, hx, hy, DIR, d.k * k * (.3 + .7 * ease(a / .25)));
+          if (a < .22) { star(g, hx - DX * 130 * d.k, hy - DY * 130 * d.k, 70 * d.k * (1 - a / .22), 8, d.i, A.white, A.out); }
+        } else if (u < 0) { const q = -u / SKY.fall, hx = x - DX * 330 * q, hy = y - DY * 330 * q; speedLines(g, hx - DX * 200 * d.k, hy - DY * 200 * d.k, DIR, 200, 90 * d.k, 14, d.i * 13); planted(g, 'great', 236, hx, hy, DIR, d.k * k); }
+        else if (u < .55) { if (u < .14) { star(g, x, y, 120 * d.k * k * (1 - u * 3), 11, d.i, A.out, null); star(g, x, y, 96 * d.k * k * (1 - u * 3), 11, d.i, A.white, A.out); }
+          if (u < .4) { wave(g, x, y, (30 + u * 320) * d.k * k * 1.4, A.white, 4, .55); wave(g, x, y, (10 + u * 220) * d.k * k, A.black, 2, .55); }
+          burstOfEarth(g, x, y, u / .55, 110 * d.k * k, d.i * 71); }
+      }
+      // the colossal one
+      const c = t - SKY.final;
+      if (c > -.95 && c < 0) { const q = c > -.25 ? -c / .25 * .55 : .55 + (-.25 - c) * .4, x = cx + 36 - cos(PI / 2 - .16) * 620 * q, y = cy + 90 * k - sin(PI / 2 - .16) * 620 * q;
+        speedLines(g, x, y - 380 * k, PI / 2 - .16, 420, 320 * k, c > -.25 ? 60 : 24, floor(now / 45)); planted(g, 'great', 236, x, y, PI / 2 - .16, 1.9 * k);
+        if (c < -.25) for (let i = 0; i < 3; i++) wave(g, x - 30, y - (200 + i * 110) * k, (90 + i * 24 + sin(now / 90 + i) * 8) * k, i % 2 ? A.shine : A.white, 4, .3); }
+      if (c >= 0 && c < 1.4) {
+        for (let i = 0; i < 3; i++) { const u = (c - i * .14) / .8; if (u > 0 && u < 1) { wave(g, cx, cy, (80 + ease(u) * 700) * k, A.white, u < .5 ? 8 : 4, .6); wave(g, cx, cy, (50 + ease(u) * 640) * k, A.black, 4, .6); } }
+        // its blast breaks every other arrow off the island: it is left standing alone
+        for (const d of DROPS) burstOfEarth(g, cx + d.x * k, cy + d.y * k, (c - .08) / .7, 70 * k, d.i * 19);
+        burstOfEarth(g, cx, cy, c / 1.1, 420 * k, 991); burstOfEarth(g, cx, cy, (c - .1) / 1.2, 260 * k, 313);
+        if (c < .9) arrowBurst(g, cx, cy, c / .9, 150 * k, 5);
+        // the blow itself, printed over the whole screen: dark, lines rushing in, then white
+        if (c < .16) { const far = hypot(V.w, V.h), seed = c < .08 ? 1 : 9; g.fillStyle = 'rgba(11,13,24,.7)'; g.fillRect(V.x, V.y, V.w, V.h);
+          for (let i = 0; i < 46; i++) { const a = rnd(seed + i * 2.7) * PI * 2, r = 150 + rnd(seed + i * 5.1) * 180, w = .006 + rnd(seed + i) * .016; fill(g, [[cx + cos(a) * r, cy + sin(a) * r * .7], [cx + cos(a - w) * far, cy + sin(a - w) * far], [cx + cos(a + w) * far, cy + sin(a + w) * far]], A.white); }
+          star(g, cx, cy, 220 * k, 16, seed, A.white, A.out); star(g, cx, cy, 100 * k, 10, seed + 1, A.out, null, .5); }
+        else if (c < .5) { g.fillStyle = `rgba(255,255,255,${(.75 * (1 - (c - .16) / .34)).toFixed(3)})`; g.fillRect(V.x, V.y, V.w, V.h); }
+      }
+    }
+  }
+  // the noise and the shake of it, for whoever is near enough
+  function skySound(W) {
+    const now = performance.now();
+    for (const q of pirates(W)) {
+      const s = skyOf(q, W, now); if (!s) { q.yaHeard = null; continue; }
+      const was = q.yaHeard == null ? -9 : q.yaHeard, t = s.t, mine = q === W.player; q.yaHeard = t; if (hypot(s.x - W.player.x, s.y - W.player.y) > 1000) continue;
+      if (was < 0 && t >= 0) { [392, 523, 784].forEach((f, j) => W.tone(f, .6, 'square', .05, 60, j * .1)); W.noise(.8, .16, 4600); W.shake(8); }
+      for (const d of DROPS) if (was < d.at && t >= d.at) { W.noise(.22, .12, 600 + rnd(d.i) * 500); W.tone(60 + rnd(d.i * 3) * 30, .22, 'sine', .14, -20); W.shake(6); }
+      if (was < SKY.final - .95 && t >= SKY.final - .95) { W.tone(1800, .95, 'sawtooth', .07, -1650); W.noise(.95, .08, 3000); }
+      if (was < SKY.final && t >= SKY.final) { W.shake(30); W.noise(1.6, .34, 700); W.noise(.8, .24, 5000); [80, 55, 36].forEach((f, j) => W.tone(f, 1.2, 'sawtooth', .12, -14, j * .09)); if (mine) W.freeze(.16); }
+    }
+  }
+  // the camera pulls back over the whole island, and comes home again
+  let wide = 1;
+  function skyZoom(Z, W) {
+    const now = performance.now(), me = W.player, big = skies(W, now).some((s) => s.t < SKY.life - .7 && hypot(s.x - me.x, s.y - me.y) < 1000);
+    wide += max(wide > 1.2 ? -.04 : -.012, min(big ? .075 : 0, (big ? SKY.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
+  }
+  // the name, as it slams on the screen: アローアルマゲドン
+  const TITLE = { from: -.35, gap: .05, out: 1.45, gone: .5, cw: 132, ch: 150, step: 84, rise: 7, n: 9, art: typeof Image === 'function' ? new Image() : {} };
+  TITLE.art.src = 'fx/ya-armageddon.png';
+  let titleBuf = null, letterBuf = null;
+  function title(ctx, W) {
+    const now = performance.now(), s = skies(W, now).find((o) => o.t >= TITLE.from && o.t < TITLE.out + TITLE.gone && hypot(o.x - W.player.x, o.y - W.player.y) < 1000);
+    if (!s || !TITLE.art.complete || !TITLE.art.width) return;
+    if (!titleBuf) { titleBuf = document.createElement('canvas'); letterBuf = document.createElement('canvas'); }
+    const V = W.view(), GW = ceil(V.w / 2), GH = ceil(V.h / 2); if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
+    const g = titleBuf.getContext('2d'), a = s.t - TITLE.from, out = max(0, (s.t - TITLE.out) / TITLE.gone), m = GW / 800, cx = GW / 2, cy = GH * .77, beat = floor(a * 24), { cw, ch, step, rise, n } = TITLE;
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
+    // a black band with torn edges and white arrows racing along it
+    const open = ease(a / .15), tilt = (x) => cy - (x / GW - .5) * rise * n * m; g.globalAlpha = .8 * (1 - out);
+    for (let x = 0; x < GW * open; x += 2) { const h = (64 + rnd(floor(x / 14) * 3 + beat) * 14) * m; g.fillStyle = A.out; g.fillRect(x, floor((tilt(x) - h) / 2) * 2, 2, floor(h) * 2); }
+    g.globalAlpha = 1 - out;
+    for (let i = 0; i < 14; i++) { const x = ((rnd(i) + a * (1.1 + rnd(i * 3))) % 1.3 - .15) * GW, off = (i % 2 ? 1 : -1) * (54 + rnd(i * 7) * 24) * m, len = (40 + rnd(i * 5) * 60) * m, y = tilt(x) + off; if (x > GW * open) continue; g.fillStyle = i % 3 ? A.white : A.shine; for (let q = 0; q < len; q += 2) g.fillRect(floor((x - q) / 2) * 2, floor((tilt(x - q) + off) / 2) * 2, 2, 2); for (let q = 0; q < 10; q += 2) g.fillRect(floor((x - q) / 2) * 2, floor((y - q * .6) / 2) * 2, 2, floor(q * .6) * 2 + 2); }
+    g.globalAlpha = 1;
+    const L = letterBuf.getContext('2d'); if (letterBuf.width !== cw) { letterBuf.width = cw; letterBuf.height = ch; }
+    for (let i = 0; i < n; i++) {
+      const d = a - i * TITLE.gap; if (d < 0) continue;
+      const k = min(1, d / .11), size = (1 + (1 - k) * (1 - k) * 2.2) * m * .9, jolt = d < .34 ? (.34 - d) * 30 : 1;
+      const x = cx + (i - (n - 1) / 2) * step * m + round((rnd(beat * 7 + i) - .5) * jolt) * m, y = cy - (i - (n - 1) / 2) * rise * m + round((rnd(beat * 11 + i) - .5) * jolt) * m + sin(a * 7 - i * .8) * 3 * m;
+      L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, cw, ch); L.drawImage(TITLE.art, i * cw, 0, cw, ch, 0, 0, cw, ch); L.globalCompositeOperation = 'source-atop';
+      const shine = ((a * 1.4) % 1) * 1600 - 200 - i * step; L.fillStyle = 'rgba(255,255,255,.75)'; for (let yy = 0; yy < ch; yy++) L.fillRect(round(shine - yy * .6), yy, 16, 1);
+      if (d >= .11 && d < .2) { L.fillStyle = A.white; L.fillRect(0, 0, cw, ch); }
+      g.globalAlpha = 1 - out; g.drawImage(letterBuf, round(x - cw * size / 2 + out * out * 500 * m), round(y - ch * size / 2 - out * out * 60 * m), round(cw * size), round(ch * size)); g.globalAlpha = 1;
+    }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.restore();
+  }
+  function limbThings(add, g, now, W) { things(add, g, now, W); skyThings(add, g, now, W); for (const q of pirates(W)) if (giantOf(q)) { giantLimbs(add, g, q, now); add(q.y + 2000, () => impactFrame(g, q, W)); } }
 
   const limbsMove = K.move('Giant Arrow Limbs', 'Layer on layer of paper arrows covers your arms and legs: punches, a kick, a drilling strike, a rain of blows and then great arrows loosed from your fists.', 'yagiant', 50, [.45, 2.5, .45], 55, 14, 18, { parts: 'yagiant', short: 'Limbs', icon: 'ya_turn', knock: 0, radius: 0 });
   K.add({
@@ -846,14 +1011,16 @@
       passive: 'Bent Flight: once every 8 seconds, something shot at you from far off bends away. Marked Prey: whoever your Snare Shaft holds takes 15% more from your next arrow.', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
     icons: { ya_rain: ['s...s...s', 's...s...s', 's...s...s', 'sss.s.sss', '.s.sss.s.', '....s....', '.........', '.sssssss.', 's.......s'], ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch, 'cast:yanet': spread, 'cast:yagiant': limbs }, deal, gear: wake, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); awakeUnder(g, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => { const N = NETS.find((n) => n.p === p), out = [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100), p.awake > 0 ? 1 : 0]; if (N) out.push(N.x, N.y, round(N.t * 100) / 100); return out; }, world: (W, dt) => { world(W, dt); netTick(W, dt); limbSound(W); },
-    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : `<kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Awakening`}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_net: { max: 6, boss: .5, tick: carried }, ya_snare: { hold: true, max: 2 } }, body, things: limbThings, style: 'Arrow Arms',
-    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); drop(BENDS, p); p.yaBent = 0; SPROUTS.delete(p); TURNS.delete(p); drop(NETS, p); p.awake = p.awakeCd = 0; }, leave: () => { NETS.length = 0; BENDS.length = 0; RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
+    casts, attack, veto, tick: (p, dt, W) => { tick(p, dt, W); skyTick(p, dt, W); }, zoom: skyZoom, fine: (ctx, now, W) => title(ctx, W), run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch, 'cast:yanet': spread, 'cast:yagiant': limbs, 'cast:yasky': summon }, deal, gear: wake, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); awakeUnder(g, now, W); skyUnder(g, now, W); }, over: (g, now, W) => { blink(g, W); skyOver(g, now, W); }, pack: (p) => { const N = NETS.find((n) => n.p === p), out = [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100), p.awake > 0 ? 1 : 0]; const S = p.yaSky; if (N || S) out.push(N ? N.x / 8 * 1000 + N.y / 8 : 0, N ? round(N.t * 100) / 100 : -1); if (S) out.push(round(S.t * 100) / 100); return out; } /* a friend is sent eight numbers at most */, world: (W, dt) => { world(W, dt); netTick(W, dt); limbSound(W); skySound(W); },
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : `<kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Awakening`}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain' || mv.parts === 'yasky', sound: () => true, status: { ya_net: { max: 6, boss: .5, tick: carried }, ya_snare: { hold: true, max: 2 } }, body, things: limbThings, style: 'Arrow Arms',
+    reset: (p) => { p.yaSky = null; wide = 1; drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); drop(BENDS, p); p.yaBent = 0; SPROUTS.delete(p); TURNS.delete(p); drop(NETS, p); p.awake = p.awakeCd = 0; }, leave: () => { NETS.length = 0; BENDS.length = 0; RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
     _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS, NETS },
   });
   const usual = window.COMBAT.FRUITS.ya.moves;
-  window.COMBAT.FRUITS.ya.awake = [network, limbsMove, usual[2]]; // after add: it makes the fruit anew. C stays the ordinary one until its own is built
+  window.COMBAT.FRUITS.ya.awake = [network, limbsMove, armageddon]; // after add: it makes the fruit anew
   casts.yanet = casts.yac;
+  // both arms to the sky, then down
+  casts.yasky = [[0, {}], [.5, { r: [2, -11], l: [-2, -11], lean: -3, crouch: 5, wide: 8 }], [1, { r: [3, -13], l: [-1, -13], lean: -7, crouch: 0, wide: 9, hop: 4 }], [2, { r: [12, 2], l: [10, 4], lean: 8, crouch: 5, wide: 10 }], [2.6, { r: [8, 3], l: [6, 4], lean: 3, crouch: 3, wide: 7 }], [3, {}]];
   // fists held out, punching by turns while the blows go on
   casts.yagiant = [[0, {}], [.6, { r: [-6, 4], l: [-4, 4], lean: -3, crouch: 5, wide: 8 }], [1, { r: [12, 0], l: [-5, 4], lean: 5, crouch: 3, wide: 8 }], [1.09, { r: [-5, 4], l: [12, 0], lean: 5, crouch: 3, wide: 8 }], [1.18, { r: [12, 0], l: [-5, 4], lean: 5, crouch: 3, wide: 8 }], [1.3, { r: [4, 2], l: [-6, 2], lean: -5, crouch: 2, wide: 9, hop: 3 }], [1.42, { r: [12, 2], l: [-6, 4], lean: 8, crouch: 3, wide: 9 }], [1.62, { r: [-5, 4], l: [12, 0], lean: 5, crouch: 4, wide: 8 }], [1.7, { r: [12, 0], l: [-5, 4], lean: 5, crouch: 4, wide: 8 }], [1.78, { r: [-5, 4], l: [12, 0], lean: 5, crouch: 4, wide: 8 }], [1.86, { r: [-6, 3], l: [-6, 3], lean: -6, crouch: 6, wide: 9 }], [1.92, { r: [12, 1], l: [11, 3], lean: 8, crouch: 3, wide: 9 }], [2.6, { r: [9, 2], l: [8, 4], lean: 3, crouch: 2, wide: 6 }], [3, {}]];
 })();
