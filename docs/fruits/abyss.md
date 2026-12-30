@@ -22,6 +22,7 @@ Each move is shown to Nick as a film before the next.
 - Passives: **Snuffed**: Z's grip on a body of light (the Admiral) leaves `ab_snuff` for 3 s; he counts as solid for everyone (a status with `snuff: true`, read in admiral.js). Ordinary enemies already cannot act while gripped. **The price**: you deal and take 10% more (`deal` and `hurt`).
 
 ## Awakening (being built one move at a time, Nick 2026-12-30)
-- Form key at full mastery: 20 s awake, then 60 s of rest. Z changes; X and C stay as they are until their awakened moves are built.
+- Form key at full mastery: 20 s awake, then 60 s of rest. Z and X change; C stays as it is until its awakened move is built.
 - Z, **Black Tide** (look picked by Nick: "Grasping wave"): 420 damage, 40 stamina, 120 stagger, 12 s. A wave of dark with hands rolls 250 px, takes everyone 52 px to each side, carries them along (never the Admiral) and breaks (86 px). 60% of the damage on being taken, 50% when it breaks. Drawings: `fx/abyss-tide.png` (5 rising, 16 rolling, 7 breaking; one connected body, solid black inside with nothing moving in it, Nick), painted by `tools/make_tide.py`. Test: `tools/test_abyss_awake.js`.
+- X, **Fang Crown** (look picked by Nick: "Fang crown"): 560 damage, 42 stamina, 140 stagger, 13 s. A hole (132 x 66 px) opens on a locked enemy or ahead, a crown of fangs rises round it and shuts after 1.8 s. 15% on stepping in (dragged up to 80 px, never the Admiral), 85% when the jaws shut, which toss them. Drawings: `fx/abyss-crown.png` (8 rising, 16 standing, 6 closing, 7 sinking), painted by `tools/make_crown.py`.
 - **Not to be published until all three awakened moves are built.**

@@ -44,20 +44,22 @@
   // rx, ry = the pool · reach / ahead = after a locked enemy, or without one · shut = seconds it stays open · first = share of the damage on stepping in, the rest when it shuts · tug = most pixels drawn inward
   const X = { wu: .5, act: .25, rec: .4, rx: 92, ry: 52, reach: 190, ahead: 100, shut: 1.5, first: .15, tug: 60 };
   const FIELDS = []; // the pools of this pirate that are still open: only the owner strikes with them
-  const inside = (f, t) => ((t.x - f.x) / (X.rx + t.r)) ** 2 + ((t.y - f.y) / (X.ry + t.r * .6)) ** 2 <= 1;
-  function horizon(p, m, dt, W) {
+  const inside = (f, t) => { const R = f.R || X; return ((t.x - f.x) / (R.rx + t.r)) ** 2 + ((t.y - f.y) / (R.ry + t.r * .6)) ** 2 <= 1; };
+  // X, and awakened X, open where a locked enemy stands, or ahead: R = the rules of the one that is cast
+  const opens = (R) => (p, m, dt, W) => {
     if (p.t < m.wu) { // the mark follows a locked enemy until the palm hits the ground
-      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < X.reach ? p.lock : null;
-      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * X.ahead), round(sin(p.face) * X.ahead * .8)];
-    } else if (!m.sent) { m.sent = 1; FIELDS.push({ x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), m: { ...m } }); }
-  }
+      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < R.reach ? p.lock : null;
+      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * R.ahead), round(sin(p.face) * R.ahead * .8)];
+    } else if (!m.sent) { m.sent = 1; FIELDS.push({ R, x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), m: { ...m } }); }
+  };
+  const horizon = opens(X);
   function drink(W, dt) {
     for (let i = FIELDS.length - 1; i >= 0; i--) {
-      const f = FIELDS[i]; f.t += dt; const shut = f.t >= X.shut;
+      const f = FIELDS[i], R = f.R; f.t += dt; const shut = f.t >= R.shut;
       for (const t of W.targets()) {
         if (!inside(f, t)) continue; const ang = Math.atan2(t.y - f.y, t.x - f.x);
-        if (shut) W.damage(t, { ...f.m, m: 1 - X.first, knock: 1, zx: 2 }, ang);
-        else if (!f.got.has(t)) { f.got.add(t); W.damage(t, { ...f.m, m: X.first, stag: 0, knock: 1, zx: 1, pool: [f.x, f.y, X.shut - f.t] }, ang); }
+        if (shut) W.damage(t, { ...f.m, m: 1 - R.first, knock: 1, zx: R.toss ? 3 : 2 }, ang);
+        else if (!f.got.has(t)) { f.got.add(t); W.damage(t, { ...f.m, m: R.first, stag: 0, knock: 1, zx: 1, tug: R.tug, pool: [f.x, f.y, R.shut - f.t] }, ang); }
       }
       if (shut) FIELDS.splice(i, 1);
     }
@@ -89,7 +91,7 @@
   }
   const pack = (p) => [p.abFed || 0, p.awake > 0 ? 1 : 0];
 
-  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z so far =================
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z and X so far =================
   const AWAKE = { time: 20, cd: 60 };
   const awakeOf = (q, me) => (q === me ? q.awake > 0 : !!(q.fk && q.fk[1]));
   function wake(p, W) {
@@ -147,7 +149,36 @@
     const q = tideAt(f), flip = cos(f.a) < -.01, sm = g.imageSmoothingEnabled;
     g.save(); g.imageSmoothingEnabled = false; g.translate(round(q.x / 2) * 2, round(q.y / 2) * 2); if (flip) g.scale(-1, 1); g.drawImage(SHEET, n * FW, row * FH, FW, FH, -FX0 * 2, -FY0 * 2, FW * 2, FH * 2); g.restore(); g.imageSmoothingEnabled = sm;
   }
-  function things(add, g, now, W) { for (const f of TIDES) { const q = tideAt(f); add(q.y - 30, () => tideDraw(g, f, 0), f); add(q.y + 26, () => tideDraw(g, f, 1), f); } }
+  function things(add, g, now, W) {
+    for (const f of TIDES) { const q = tideAt(f); add(q.y - 30, () => tideDraw(g, f, 0), f); add(q.y + 26, () => tideDraw(g, f, 1), f); }
+    for (const f of CROWNS) { add(f.y - CROWN.ry - 14, () => crownDraw(g, f, 0), f); add(f.y + CROWN.ry * .6, () => crownDraw(g, f, 1), f); }
+  }
+  // ---------- X awakened, Fang Crown: a wider hole, a crown of fangs rises round it and shuts over whoever it has ----------
+  // the rules as X's; bite = seconds the fangs take to meet, ending as it shuts · gone = seconds to sink back
+  const CROWN = { wu: .6, act: .3, rec: .4, rx: 132, ry: 66, reach: 200, ahead: 115, shut: 1.8, first: .15, tug: 80, toss: 1, rise: .45, bite: .24, gone: .45 };
+  const CROWNS = []; // every crown that is seen, mine or a friend's
+  function seeCrowns(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_crown' && !p.away ? p.move : null, on = !!(m && p.t >= m.wu && m.x);
+      if (on && !p.abCrown) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], t: p.t - m.wu, mine: p === W.player }; CROWNS.push(f); if (hypot(f.x - W.player.x, f.y - W.player.y) < 420) { W.noise(.9, .24, 120); W.noise(.6, .14, 800); W.tone(60, 1.6, 'sine', .24, -24); W.tone(200, .9, 'sawtooth', .06, -150); W.shake(10); } }
+      p.abCrown = on;
+    }
+    for (let i = CROWNS.length - 1; i >= 0; i--) {
+      const f = CROWNS[i], was = f.t; f.t += dt;
+      if (was < CROWN.shut && f.t >= CROWN.shut) { LAND.push({ x: f.x, y: f.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(f.x - W.player.x, f.y - W.player.y) < 420) { W.noise(.7, .3, 130); W.noise(.4, .2, 2200); W.tone(40, 1.1, 'sine', .3, -14); W.tone(130, .6, 'sawtooth', .09, -90); W.shake(18); if (f.mine) W.freeze(.16); } }
+      if (f.t > CROWN.shut + CROWN.gone) CROWNS.splice(i, 1);
+    }
+  }
+  // painted ahead of time (tools/make_crown.py): 8 rising, 16 standing, 6 closing, 7 sinking; the first row goes behind whoever is inside, the second in front
+  const TEETH = new Image(); TEETH.src = 'fx/abyss-crown.png';
+  const CW = 200, CH = 170, CX0 = 100, CY0 = 122;
+  function crownDraw(g, f, row) {
+    if (!TEETH.width) return;
+    const t = f.t, bite = CROWN.shut - CROWN.bite;
+    const n = t >= CROWN.shut ? 30 + min(6, Math.floor((t - CROWN.shut) / CROWN.gone * 7)) : t >= bite ? 24 + min(5, Math.floor((t - bite) / CROWN.bite * 6)) : t < CROWN.rise ? Math.floor(t / CROWN.rise * 8) : 8 + Math.floor((t - CROWN.rise) * 18) % 16;
+    const sm = g.imageSmoothingEnabled; g.save(); g.imageSmoothingEnabled = false; g.drawImage(TEETH, n * CW, row * CH, CW, CH, round(f.x / 2) * 2 - CX0 * 2, round(f.y / 2) * 2 - CY0 * 2, CW * 2, CH * 2); g.restore(); g.imageSmoothingEnabled = sm;
+  }
+
   // being awake: the dark spreads at your feet and crawls up round you
   function aura(g, q, now) {
     const t = now / 1000, x = round(q.x / 2) * 2, y = round(q.y / 2) * 2;
@@ -178,8 +209,9 @@
     }
     if (m.zx) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
-      if (m.zx === 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
-      const [cx, cy, left] = m.pool, d = hypot(t.x - cx, t.y - cy), pull = round(clamp(d - 10, 0, X.tug) * (t.def && t.def.weak ? 1 : .5)), a = (Math.atan2(t.y - cy, t.x - cx) + PI * 2) % (PI * 2);
+      if (m.zx === 3 && !still(t)) return { k: 'ab_up', time: N.down, v: N.down, ...more }; // the jaws toss them as they let go
+      if (m.zx >= 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      const [cx, cy, left] = m.pool, d = hypot(t.x - cx, t.y - cy), pull = round(clamp(d - 10, 0, m.tug) * (t.def && t.def.weak ? 1 : .5)), a = (Math.atan2(t.y - cy, t.x - cx) + PI * 2) % (PI * 2);
       return { k: 'ab_sunk', time: left, v: pull * 100 + round(a * 100) / 100, ...more };
     }
     if (m.zg) {
@@ -305,6 +337,7 @@
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
     for (const f of NOVAS) a = max(a, .72 * (1 - clamp((f.t - boomAt(f) - .4) / .7, 0, 1)));
     for (const p of growing(W)) a = max(a, .72 * clamp(p.t / p.move.wu * 1.4, 0, 1));
+    for (const f of CROWNS) a = max(a, .55 * clamp(f.t / .25, 0, 1) * (1 - clamp((f.t - CROWN.shut - .1) / .4, 0, 1)));
     for (const f of TIDES) a = max(a, .5 * clamp(f.t / .2, 0, 1) * (1 - clamp((f.t - TIDE.fly - .1) / .4, 0, 1)));
     if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 1300, 740);
   }
@@ -481,7 +514,7 @@
     return L;
   }
   function world(W, dt) {
-    surge(W, dt); seeTides(W, dt);
+    surge(W, dt); seeTides(W, dt); seeCrowns(W, dt);
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
     const now = new Set();
     for (const q of blows(W)) if (q.u >= 1) {
@@ -542,7 +575,7 @@
   // below the bodies: the hole in the ground
   function under(g, now, W) {
     const L = blows(W), G = grips(W); const up = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away && p.state !== 'dead' && awakeOf(p, W.player));
-    if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length && !TIDES.length && !up.length) return;
+    if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length && !TIDES.length && !CROWNS.length && !up.length) return;
     dusk(g, W); for (const p of up) aura(g, p, now); paint(g, (P) => { for (const f of NOVAS) star(P, f); for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
@@ -550,16 +583,18 @@
     const L = blows(W), G = grips(W), fed = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !fed.length) return;
     paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const p of growing(W)) held(P, p, clamp(p.t / p.move.wu, 0, 1)); for (const f of NOVAS) { orb(P, f); impact(P, W, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
-  const reset = (p) => { FIELDS.length = 0; STARS.length = 0; SURGE.length = 0; TIDES.length = 0; if (p) p.abFed = p.awake = p.awakeCd = 0; }, leave = () => { TIDES.length = 0; SURGE.length = 0; LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
+  const reset = (p) => { FIELDS.length = 0; STARS.length = 0; SURGE.length = 0; TIDES.length = 0; CROWNS.length = 0; if (p) p.abFed = p.awake = p.awakeCd = 0; }, leave = () => { CROWNS.length = 0; TIDES.length = 0; SURGE.length = 0; LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
 
   const voidGrip = K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 });
   const horizonMove = K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 });
   const supernova = K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 });
   const blackTide = K.move('Black Tide', 'A wave of darkness full of grasping hands rears up, rolls over everyone ahead, carries them off and breaks on them.', 'ab_tide', 420, [TIDE.wu, TIDE.act, TIDE.rec], 40, 120, 12, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 });
 
+  const fangCrown = K.move('Fang Crown', 'A wide black hole opens and a crown of huge fangs rises round it. Whoever is inside is dragged to the middle, and the jaws close on them.', 'ab_crown', 560, [CROWN.wu, CROWN.act, CROWN.rec], 42, 140, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 });
+
   K.add({
     id: 'abyss',
-    fruit: { name: 'Yami Yami no Mi', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', moves: [voidGrip, horizonMove, supernova], awake: [blackTide, horizonMove, supernova], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Yami Yami no Mi', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', moves: [voidGrip, horizonMove, supernova], awake: [blackTide, fangCrown, supernova], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -574,11 +609,13 @@
       // C: hands together at the chest, raised, both arms high as it swells, straining under it, leaning back, hurled down, held there, stance
       ab_c: [[0, {}], [.16, { r: [1, 1], l: [3, 1], ang: -80, lean: 1, crouch: 4, wide: 4 }], [.38, { r: [-3, -13], l: [4, -13], ang: -90, lean: -2, crouch: 1, wide: 5, hop: 2 }], [.75, { r: [-5, -15], l: [6, -15], ang: -95, lean: -5, crouch: 4, wide: 7 }], [1, { r: [-9, -12], l: [2, -14], ang: -125, lean: -8, crouch: 6, wide: 8 }], [1.75, { r: [14, 4], l: [10, 5], ang: 30, lean: 9, crouch: 9, wide: 8 }], [2.5, { r: [13, 5], l: [9, 6], ang: 40, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
       // awakened Z: sink low, sweep both arms back, rise, and throw them forward with all the dark behind them
+      // awakened X: both arms high on the toes, then both palms to the ground
+      ab_crown: [[0, {}], [.35, { r: [-4, -10], l: [4, -10], ang: -100, lean: -3, crouch: 0, wide: 5, hop: 3 }], [.75, { r: [-7, -15], l: [8, -15], ang: -100, lean: -6, crouch: 0, wide: 5, hop: 8 }], [1, { r: [11, 11], l: [4, 11], ang: 90, lean: 9, crouch: 11, wide: 9 }], [2.3, { r: [11, 12], l: [3, 12], ang: 90, lean: 9, crouch: 11, wide: 9 }], [3, {}]],
       ab_tide: [[0, {}], [.3, { r: [-6, 8], l: [6, 8], ang: 120, lean: -3, crouch: 7, wide: 6 }], [.65, { r: [-10, -4], l: [2, -6], ang: -140, lean: -7, crouch: 3, wide: 6 }], [.88, { r: [-6, -14], l: [2, -14], ang: -100, lean: -5, crouch: 0, wide: 4, hop: 6 }], [1, { r: [14, 2], l: [8, 3], ang: 10, lean: 9, crouch: 8, wide: 8 }], [1.7, { r: [13, 3], l: [8, 4], ang: 20, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
       // 4: both arms rise slowly over the head, a little hop, and everything comes down as the wind-up ends
       ab_m4: [[0, {}], [.25, { r: [0, 0], l: [2, 0], ang: -60, lean: -1, crouch: 4, wide: 4 }], [.6, { r: [-2, -13], l: [2, -13], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 4 }], [.86, { r: [1, -15], l: [4, -14], ang: -90, lean: -4, crouch: 0, wide: 3, hop: 9 }], [1, { r: [11, 8], l: [6, 8], ang: 70, lean: 7, crouch: 9, wide: 7 }], [1.5, { r: [10, 10], l: [5, 10], ang: 80, lean: 6, crouch: 10, wide: 7 }], [2.45, { r: [7, 6], l: [3, 7], ang: 60, lean: 3, crouch: 5, wide: 5 }], [3, {}]],
     },
-    run: { 'cast:ab_tide': tide, 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
+    run: { 'cast:ab_tide': tide, 'cast:ab_crown': opens(CROWN), 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
     status: { ab_sunk: { slow: .45, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, .9), draw: clings },
       ab_swept: { hold: true, max: 1.2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, TIDE.fly * .8), draw: clings },
       ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
