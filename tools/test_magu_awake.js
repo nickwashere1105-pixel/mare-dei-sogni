@@ -41,6 +41,9 @@ async function main() {
     const at = await calm(P); await foes([[80, 0], [-140, 90], [200, -120], [600, 0]], at); await wait(400);
     await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Volcanic Eruptions', a.z === 'cast:maguvolcano', JSON.stringify(a)); await wait(1200); await snap(P, 'volcanoes'); await wait(700); await snap(P, 'rain'); await wait(3000);
     const v = await lost(); check('the volcanoes take those around, in front and behind, never one far off', v[0] > 0 && v[1] > 0 && v[2] > 0 && v[3] === 0, JSON.stringify(v));
+    const here = await calm(P); await foes([[80, 0], [-300, 120], [620, -60]], here); await wait(400);
+    await press(P, 'KeyC'); await wait(100); a = await info(P); check('awake, C is the Daikazan', a.z === 'cast:magudaikazan', JSON.stringify(a)); await wait(1500); await snap(P, 'daikazan'); await wait(1800); await snap(P, 'flood'); await wait(4500);
+    const d = await lost(); check('the island takes everyone on it, near and far', d[0] > 0 && d[1] > 0 && d[2] > 0, JSON.stringify(d));
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Chitei Funka again', (await info(P)).z === 'cast:magufunka');
@@ -61,6 +64,9 @@ async function main() {
     const at = await calm(Q); await wait(500); await foes([[100, 0], [-160, 60]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyX'); await wait(1400); await snap(P, 'host-sees-volcanoes'); await wait(3200);
     const v = await lost(); check('a guest’s Volcanic Eruptions hits the host’s enemies', v[0] > 0 && v[1] > 0, JSON.stringify(v));
+    await Q.evaluate(() => { window.__game.player.awake = 20; }); const here = await calm(Q); await wait(500); await foes([[120, 0], [-400, 90]], here); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await press(Q, 'KeyC'); await wait(3400); await snap(P, 'host-sees-daikazan'); await wait(4500);
+    const d = await lost(); check('a guest’s Daikazan hits the host’s enemies', d[0] > 0 && d[1] > 0, JSON.stringify(d));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[2]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));

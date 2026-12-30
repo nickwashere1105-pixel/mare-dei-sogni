@@ -15,7 +15,7 @@
     { m: 1.1, wu: .2, act: .11, rec: .28, stam: 13, stag: 20, range: 50, arc: 100, knock: 70, lunge: 10, st: { burn: 7, time: 2 } },
     { m: 1.6, wu: .36, act: .13, rec: .46, stam: 18, stag: 38, range: 72, arc: 100, knock: 160, lunge: 12, st: { burn: 10, time: 3 } },
   ];
-  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain', 'magusplit', 'maguvolcano'];
+  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain', 'magusplit', 'maguvolcano', 'magudaikazan'];
   // C, Ryusei Kazan (Meteor Volcano), as Nick asked for it: a great mass of lava is hurled into the sky and comes back down as a shower of meteors, a giant one last
   const RAIN = { seek: 260, ahead: 130, radius: 250, rise: .5, first: .8, every: .042, count: 56, fall: .46, big: 3.15, bigFall: .7, blast: 54, share: .125, most: 4, final: .5, bigBlast: 220, st: { burn: 14, time: 3 } };
   const SHOWERS = [];
@@ -325,10 +325,13 @@
       const x = v.x + cos(a * PI) * 70 * far, y = v.y + sin(a * PI) * 36 * far + (rnd(n + i * 3) - .5) * 6; add(y, () => cel(g, (i + n) % 4, 3, x, y - ev(hop), x > v.x, rows), q); });
   }
   // a ring of dust thrown out along the ground: low, pale, and thinning to nothing as it goes
+  // puffs of dust and steam, each drawn once (by size, colour, and whether it is thinning) and then stamped
+  const PUFFS = new Map();
+  function puff(key, w, h, paint) { let c = PUFFS.get(key); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); PUFFS.set(key, c); } return c; }
   function dust(add, g, q, x, y, age, T, R, n) {
     if (age < 0 || age > T) return; const k = age / T, r = R * (.35 + .65 * (1 - (1 - k) * (1 - k)));
-    for (let i = 0; i < n * 2; i++) { const a = i / n * PI + rnd(i + floor(x)) * .3, px = x + cos(a) * r, py = y + sin(a) * r * .55, w = (1 - k) * (12 + rnd(i + 4) * 8);
-      add(py, () => { for (let j = -w; j <= w; j += 2) { const h = Math.sqrt(max(0, w * w - j * j)) * (.55 + .2 * sin(j * .5 + i)); for (let u = -h; u <= h * .3; u += 2) { if (k > .45 && ((j / 2 + u / 2) & 1)) continue; g.fillStyle = u < -h * .45 ? '#f0d8a8' : u < 0 ? '#c8a070' : '#8a6444'; g.fillRect(ev(px + j), ev(py + u), 2, 2); } } }, q); }
+    for (let i = 0; i < n * 2; i++) { const a = i / n * PI + rnd(i + floor(x)) * .3, px = x + cos(a) * r, py = y + sin(a) * r * .55, w = max(2, ev((1 - k) * (12 + rnd(i + 4) * 8))), thin = k > .45;
+      add(py, () => { const c = puff(`d${w},${i % 6},${thin}`, w * 2 + 4, w * 2 + 4, (p) => { for (let j = -w; j <= w; j += 2) { const h = Math.sqrt(max(0, w * w - j * j)) * (.55 + .2 * sin(j * .5 + i % 6)); for (let u = -h; u <= h * .3; u += 2) { if (thin && ((j / 2 + u / 2) & 1)) continue; p.fillStyle = u < -h * .45 ? '#f0d8a8' : u < 0 ? '#c8a070' : '#8a6444'; p.fillRect(ev(j) + w + 2, ev(u) + w + 2, 2, 2); } } }); g.drawImage(c, ev(px) - w - 2, ev(py) - w - 2); }, q); }
   }
   function fieldThings(add, g) {
     for (const q of FIELDS) {
@@ -393,6 +396,192 @@
     }
     const n = max(0, min(1, q.t / .3, (ERUPT.end - q.t) / .7));
     for (let i = 0; i < 90 * n; i++) { const v = q.cones[i % q.cones.length], k = (q.t * (.5 + rnd(i + 3) * .7) + rnd(i)) % 1; g.fillStyle = k < .3 ? MAG.white : k < .6 ? MAG.gold : MAG.red; g.fillRect(ev(v.x + (rnd(i + 17) - .5) * 130 + sin(q.t * 6 + i) * 4), ev(v.y + 20 - k * 190), 2, k < .4 ? 4 : 2); }
+  }
+
+  // ---------- C awakened, Daikazan (as Nick described it): the whole island erupts from beneath. It splits, a mountain of fire and vents burst out of it, magma covers
+  // its face and swallows what stands on it, new black rock is left where the sea was ----------
+  // reach = how far it takes on Dawn Island (all of it) · away = elsewhere · rise = the mountain breaks out · flood → full = the magma covers the land · cool = it goes black
+  const CAT = { wu: 1.1, act: .4, rec: .7, reach: 960, away: 430, rise: .85, flood: 1.15, full: 2.5, cool: 4.5, end: 6.8, view: 2.5, sink: 50, quake: .15, blow: .45, burn: .1, burns: [1.9, 2.7, 3.5, 4.3], st: { burn: 14, time: 3 } };
+  const ISLES = [], MOUNT = new Image(), NAME = new Image();
+  MOUNT.src = window.ASSET ? window.ASSET('fx/magu-mountain.png') : 'fx/magu-mountain.png'; NAME.src = window.ASSET ? window.ASSET('fx/magu-daikazan.png') : 'fx/magu-daikazan.png';
+  // the vents round the mountain, from the middle, in shares of the island's half width and half height
+  const VENTS = [[-.66, -.3], [.62, -.42], [-.34, -.66], [.3, .62], [-.7, .32], [.72, .24], [-.18, .66], [.14, -.72]];
+  function cataclysm(c, m, mine_, W) {
+    const P = W.place(), L = window.PLACES, dawn = !!P && P.id === 'dawn', x = dawn ? P.w * L.TS / 2 : c.x, y = dawn ? P.h * L.TS / 2 : c.y - 30, near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 1000;
+    const q = { x: round(x / 2) * 2, y: round(y / 2) * 2, x0: c.x, y0: c.y, dawn, m, mine: mine_, near, t: 0, hit: new Set(), rx: dawn ? 620 : 380, ry: dawn ? 380 : 240, size: dawn ? 1.04 : .62, beat: -1, seed: abs(round(c.x + c.y * 3)) % 89, frames: [] };
+    q.mx = q.x + (q.x0 <= q.x ? 1 : -1) * max(0, 330 * q.size - abs(q.x - q.x0));
+    q.vents = VENTS.map(([u, v], i) => ({ x: round(q.x + u * q.rx), y: round(q.y + v * q.ry), at: CAT.rise + .12 + i * .11 }));
+    q.rocks = []; for (let i = 0; i < 54; i++) { const a = rnd(q.seed + i * 3) * PI * 2, d = Math.sqrt(rnd(q.seed + i * 7 + 1)); q.rocks.push({ at: CAT.rise + .15 + i * .055, air: 1.1 + rnd(i + 2) * .5, x: q.x + cos(a) * d * q.rx, y: q.y + sin(a) * d * q.ry, high: 260 + rnd(i * 5) * 320, big: i % 3 === 0 }); }
+    ISLES.push(q);
+    if (near) { W.shake(14); W.noise(1.6, .34, 110); W.tone(30, 1.6, 'sine', .32, 10); W.tone(62, 1.1, 'sawtooth', .08, 50); }
+    return true;
+  }
+  // the face of the island under it, painted once: 0 and 1 = molten, at two moments of its flow; 2 = gone cold, new black land
+  function face(q, W, f) {
+    const gw = q.dawn ? 820 : 520, gh = q.dawn ? 500 : 320, X = q.x - gw, Y = q.y - gh;
+    if (!q.shore) { // how far every dot lies from dry land (0 = on it)
+      const P = W.place(), L = window.PLACES, D = new Float32Array(gw * gh);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const wx = X + i * 2, wy = Y + j * 2; D[j * gw + i] = L.cell(P, wx, wy) >= 0 && !L.tile(P, wx, wy).water ? 0 : 999; }
+      for (let j = 1; j < gh - 1; j++) for (let i = 1; i < gw - 1; i++) { const n = j * gw + i; D[n] = min(D[n], D[n - 1] + 1, D[n - gw] + 1, D[n - gw - 1] + 1.4, D[n - gw + 1] + 1.4); }
+      for (let j = gh - 2; j > 0; j--) for (let i = gw - 2; i > 0; i--) { const n = j * gw + i; D[n] = min(D[n], D[n + 1] + 1, D[n + gw] + 1, D[n + gw + 1] + 1.4, D[n + gw - 1] + 1.4); }
+      q.shore = D;
+      // the island broken apart: great winding chasms from the mountain out into the sea
+      const R = new Float32Array(gw * gh).fill(-9);
+      for (let k = 0; k < 9; k++) { const a = k / 9 * PI * 2 + rnd(q.seed + k) * .5; let px = gw / 2, py = gh / 2; const reach = hypot(cos(a) * q.rx, sin(a) * q.ry) / 2 * 1.3, n = 14;
+        for (let s = 1; s <= n; s++) { const off = (rnd(q.seed + k * 31 + s) - .5) * 34, nx = gw / 2 + cos(a) * reach * s / n - sin(a) * off, ny = gh / 2 + sin(a) * reach * s / n + cos(a) * off * .6, w = 6 * (1 - s / n) + 1.5;
+          for (let j = max(0, floor(min(py, ny) - w - 5)); j < min(gh, max(py, ny) + w + 5); j++) for (let i = max(0, floor(min(px, nx) - w - 5)); i < min(gw, max(px, nx) + w + 5); i++) { const dx = nx - px, dy = ny - py, u = max(0, min(1, ((i - px) * dx + (j - py) * dy) / (dx * dx + dy * dy || 1))), v = w - hypot(i - px - dx * u, j - py - dy * u), at = j * gw + i; if (v > R[at]) R[at] = v; }
+          px = nx; py = ny; } }
+      q.rift = R;
+    }
+    const c = document.createElement('canvas'); c.width = gw; c.height = gh; const g = c.getContext('2d'), img = g.createImageData(gw, gh), d = img.data, cold = f === 2, flow = f * 7;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const n = j * gw + i, D = q.shore[n], p = n * 4; if (D > 46) continue;
+      const wx = i + (noise2(i / 9, j / 9) - .5) * 9, wy = j + (noise2(i / 9 + 40, j / 9) - .5) * 9, edge = 9 + noise2(wx / 26, wy / 20) * 30 - 8, rift = q.rift[n] + (noise2(i / 3, j / 3) - .5) * 4, dith = ((i & 1) * 2 + (j & 1) * 3) % 4 / 4;
+      if (D > edge && !(rift > 0 && D < 44)) { if (D < edge + 4 && dith < .6) { d[p] = 255; d[p + 1] = 130; d[p + 2] = 30; d[p + 3] = cold ? 90 : 170; } continue; } // where it meets the sea
+      const k = (((floor(wy * 1.3 + flow) % PLATE) + PLATE) % PLATE) * PLATE + (((floor(wx + flow) % PLATE) + PLATE) % PLATE), sea = D > 0;
+      let col;
+      const crust = sea ? .9 : cold ? .97 : .5 + (noise2(wx / 40, wy / 30) - .5) * .9;
+      if (rift > 0) col = LAVA[max(0, min(8, floor((cold ? .3 : .5) * 8 + rift * (cold ? .4 : .35) + (noise2(wx / 6 + flow, wy / 4) - .5) * 3 + dith - .5)))];
+      else if (rift > -3) col = dith < .5 ? BASALT[3] : BASALT[1]; // the broken lips of a chasm
+      else if (sea && D > edge - 3) col = dith < .5 ? BASALT[0] : BASALT[1];
+      else if (WHICH[k] < crust && SEAM[k] > (cold ? .9 : 1.7)) { const up = SEAM[(k - PLATE + PLATE * PLATE) % (PLATE * PLATE)], hill = noise2(wx / 14, wy / 10); col = BASALT[up <= (cold ? .9 : 1.7) ? 3 : hill > .66 ? 2 : hill < .3 ? 0 : 1]; }
+      else if (cold) col = SEAM[k] < .8 && noise2(wx / 30, wy / 30) > .45 ? LAVA[max(2, min(5, floor(2 + noise2(wx / 9, wy / 9) * 4)))] : BASALT[1];
+      else { const slow = noise2(wx / 22 + 3 + f, wy / 17) - .5, fine = noise2((wx + flow) / 7, wy / 5) - .5; col = LAVA[max(0, min(8, floor((.5 + slow * .9 + fine * .34 + (SEAM[k] < 1.4 ? .14 : 0) + (dith - .4) * .07) * 8)))]; }
+      d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); return { img: c, x: X, y: Y };
+  }
+  function cataclysms(W, dt) {
+    for (let n = ISLES.length - 1; n >= 0; n--) {
+      const q = ISLES[n]; q.t += dt; if (q.t > CAT.end) { ISLES.splice(n, 1); continue; }
+      if (q.near) for (let f = 0; f < 3; f++) if (!q.frames[f] && q.t > [.05, .35, .65][f]) { q.frames[f] = face(q, W, f); break; }
+      // what it does to whoever stands on it: the quake, the eruption, then the burning ground
+      if (q.mine && W.player.state !== 'dead') {
+        const all = () => W.targets().filter((e) => hypot(e.x - q.x0, e.y - q.y0) - e.r <= (q.dawn ? CAT.reach : CAT.away) && (q.dawn || W.clear(q.x0, q.y0, e.x, e.y)));
+        const strike = (share, knock) => { for (const e of all()) W.damage(e, { ...q.m, m: share, lunge: 0, stag: q.m.stag * share, knock, uid: {}, st: { ...CAT.st, k: 'magutoss' } }, atan2(e.y - q.y, e.x - q.x)); };
+        if (!q.quaked && q.t >= .25) { q.quaked = 1; strike(CAT.quake, 0); }
+        if (!q.blown && q.t >= CAT.rise + .1) { q.blown = 1; strike(CAT.blow, 60); }
+        const due = CAT.burns.filter((at) => q.t >= at).length; if (due > (q.burned || 0)) { q.burned = due; strike(CAT.burn, 0); }
+      }
+      const beat = floor(q.t * 2.5); if (q.near && beat !== q.beat && q.t < CAT.cool) { q.beat = beat; W.shake(q.t < CAT.rise ? 6 + q.t * 10 : max(5, 18 - (q.t - CAT.rise) * 4)); W.noise(.45, .14, 90 + rnd(beat) * 260); W.tone(34 + rnd(beat + 5) * 26, .5, 'sine', .16, -14); }
+      if (q.near && !q.boomed && q.t >= CAT.rise) { q.boomed = 1; if (q.mine) W.freeze(.2); W.noise(1.8, .36, 200); W.noise(.8, .2, 2400); W.tone(28, 1.8, 'sine', .36, -10); W.tone(96, .5, 'square', .08, -60); }
+    }
+  }
+  const smooth01 = (k) => { const u = max(0, min(1, k)); return u * u * (3 - 2 * u); };
+  // ---- the magma over the island, put together once a picture (at 20 a second) and then only cut into rows: the part it has reached, out of the mountain and
+  // every vent, with a rock left under whoever of the crew stands there. `low` = the same, with the foot of the mountain left clear, for what is laid over things
+  const faceNow = (q) => { const hot = q.frames[floor(q.t * 3.5) % 2] || q.frames[0]; return [hot, q.frames[2], smooth01((q.t - CAT.cool) / .8)]; };
+  function compose(q, W) {
+    const [hot, cold, k] = faceNow(q); if (!hot) return null;
+    const step = floor(q.t * 20); if (q.full && q.full.step === step) return q.full;
+    const w = hot.img.width, h = hot.img.height, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d') }; };
+    if (!q.full) { q.full = mk(); q.low = mk(); q.full.x = hot.x; q.full.y = hot.y; }
+    const g = q.full.g; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
+    if (k < 1) { g.globalAlpha = 1; g.drawImage(hot.img, 0, 0); }
+    if (cold && k > 0) { g.globalAlpha = k; g.drawImage(cold.img, 0, 0); g.globalAlpha = 1; }
+    const X = (x) => (x - hot.x) / 2, Y = (y) => (y - hot.y) / 2;
+    if (q.t < CAT.full + .8) { g.globalCompositeOperation = 'destination-in'; g.beginPath();
+      for (const [n, v] of [{ x: q.mx, y: q.y, at: CAT.flood - .2 }, ...q.vents].entries()) { const u = smooth01((q.t - v.at - .1) / (CAT.full - CAT.flood)), R = u * (n ? 420 : 720) * q.size; if (R < 2) continue;
+        for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = R * (1 + (rnd((i % 40) * 3 + n * 17) - .5) * .3), x = X(v.x + cos(a) * r), y = Y(v.y + sin(a) * r * .66); if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); }
+      g.fill(); }
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    for (const [, p] of W.crew()) if (p.state !== 'dead') { g.beginPath(); g.ellipse(X(p.x), Y(p.y - 10), 17, 15, 0, 0, PI * 2); g.fill(); }
+    const l = q.low.g; l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, w, h); l.drawImage(q.full.c, 0, 0);
+    if (q.t >= CAT.rise) { l.globalCompositeOperation = 'destination-out'; l.beginPath(); l.ellipse(X(q.mx), Y(q.y - 40 * q.size), 131 * q.size, 75 * q.size, 0, 0, PI * 2); l.fill(); }
+    q.full.step = step; return q.full;
+  }
+  // rows of it, onto the picture: only the part that the camera can see
+  function rows(g, q, W, src, sy, sh) {
+    const F = q.full, V = W.view(), [cx] = W.camera(), sx = max(0, floor((cx - F.x) / 2) - 2), sw = min(F.c.width - sx, ceil(V.w / 2) + 4); sh = min(sh, F.c.height - sy); if (sw <= 0 || sh <= 0) return;
+    g.drawImage(src, sx, sy, sw, sh, F.x + sx * 2, F.y + sy * 2, sw * 2, sh * 2);
+  }
+  // the ground splitting, from under the pirate out to every shore
+  function rends(g, q) {
+    const k = min(1, q.t / CAT.rise); if (q.t > CAT.full) return;
+    for (let n = 0; n < 16; n++) { const a = n / 16 * PI * 2 + rnd(q.seed + n) * .3, far = (n % 2 ? .75 : 1.15) * hypot(cos(a) * q.rx, sin(a) * q.ry), steps = 22; let px = n % 3 ? q.x : q.x0, py = n % 3 ? q.y : q.y0;
+      for (let s = 1; s <= steps * k; s++) { const off = (rnd(q.seed + n * 29 + s) - .5) * 34, nx = (n % 3 ? q.x : q.x0) + cos(a) * far * s / steps - sin(a) * off, ny = (n % 3 ? q.y : q.y0) + sin(a) * far * s / steps * 1 + cos(a) * off * .6, w = max(2, ev(12 * (1 - s / steps) * min(1, q.t * 2.5) + 2)), L = hypot(nx - px, ny - py) / 3;
+        for (let i = 0; i < L; i++) { const x = ev(px + (nx - px) * i / L), y = ev(py + (ny - py) * i / L); g.fillStyle = '#1c0705'; g.fillRect(x - w / 2 - 2, y - w / 2, w + 4, w + 2); g.fillStyle = s > steps * k - 3 ? '#fff0a0' : floor(q.t * 14 + s) % 3 ? '#fa6c08' : '#ff9c16'; g.fillRect(x - w / 2, y - w / 2, w, max(2, w - 2)); }
+        px = nx; py = ny; } }
+  }
+  function isleUnder(g, W) {
+    for (const q of ISLES) { if (!q.near) continue; const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; rends(g, q);
+      if (q.t > CAT.flood - .3 && compose(q, W)) { const was = g.globalAlpha; g.globalAlpha = was * min(1, (CAT.end - q.t) / .7); rows(g, q, W, q.full.c, 0, q.full.c.height); g.globalAlpha = was; }
+      g.imageSmoothingEnabled = sm; }
+  }
+  // the mountain: it shoulders up out of the middle, pours, goes black and stays
+  function mountain(g, q, W) {
+    const age = q.t - CAT.rise; if (age < 0 || !MOUNT.width) return;
+    const col = age < .48 ? floor(age / .08) : q.t < CAT.cool ? 6 + floor(age * 9) % 6 : q.t < CAT.cool + .7 ? 12 : 13, s = q.size, drop = age < .5 ? round((1 - age / .5) * 40) : 0;
+    const x = q.mx + (age < .7 ? (floor(q.t * 30) % 2) * 4 - 2 : 0), y = q.y + 40 * s, was = g.globalAlpha, sm = g.imageSmoothingEnabled, hides = [...W.crew()].some(([, p]) => abs(p.x - q.mx) < 250 * s && p.y < y && p.y > y - 300 * s);
+    g.globalAlpha = was * min(1, (CAT.end - q.t) / .7) * (hides ? .86 : 1); g.imageSmoothingEnabled = false;
+    g.drawImage(MOUNT, (col % 4) * 384, floor(col / 4) * 288, 384, 288 - drop, ev(x - 384 * s), ev(y - 214 * 2 * s + 40 + drop * 2 * s), ev(768 * s), ev((288 - drop) * 2 * s));
+    g.globalAlpha = was; g.imageSmoothingEnabled = sm;
+  }
+  const crater = (q) => ({ x: q.mx, y: q.y - 290 * q.size });
+  function vent(g, q, v, i) {
+    const age = q.t - v.at; if (age < 0 || !FIS.width) return;
+    const col = age < .36 ? floor(age / .06) : q.t < CAT.cool ? 6 + floor(age * 10) % 6 : q.t < CAT.cool + .6 ? 12 : 13, was = g.globalAlpha, sm = g.imageSmoothingEnabled;
+    g.globalAlpha = was * min(1, (CAT.end - q.t) / .7); g.imageSmoothingEnabled = false; g.save(); g.translate(ev(v.x), ev(v.y + 12)); if (i % 2) g.scale(-1, 1); g.drawImage(FIS, col * FW, 6 * FH, FW, FH, -96, -224, FW * 2, FH * 2); g.restore(); g.globalAlpha = was; g.imageSmoothingEnabled = sm;
+    const a = age - .25; if (a > 0 && q.t < CAT.cool - .2) { cel(g, a < .16 ? floor(a / .04) : 4 + floor(a * 13 + i * 3) % 10, 1, v.x, v.y + 14 - PEAK, i % 2); if (a > .2) cel(g, 4 + floor(a * 12 + i) % 10, 0, v.x, v.y - PEAK - 62, !(i % 2)); }
+  }
+  function isleThings(add, g, W) {
+    for (const q of ISLES) {
+      if (!q.near) continue; const s = q.size, peak = crater(q);
+      // the magma over whatever stands on the island, strip by strip so that each thing sinks into it from its foot up
+      const deep = CAT.sink * smooth01((q.t - CAT.flood - .2) / 1.3);
+      if (deep > 2 && q.full) { const F = q.full, [, cy] = W.camera(), V = W.view(), from = max(0, floor((cy - F.y - 120) / 14) * 7), to = min(F.c.height, ceil((cy + V.h - F.y + 40) / 2));
+        for (let r = from; r < to; r += 7) add(F.y + (r + 7) * 2 + deep, () => { const sm = g.imageSmoothingEnabled, was = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = was * min(1, (CAT.end - q.t) / .7); rows(g, q, W, q.low.c, r, 7); g.globalAlpha = was; g.imageSmoothingEnabled = sm; }, q); }
+      add(q.y + 40 * s, () => mountain(g, q, W), q);
+      q.vents.forEach((v, i) => add(v.y, () => vent(g, q, v, i), q));
+      // the column: many fountains in one, standing on the crater
+      const a = q.t - CAT.rise - .15;
+      if (a > 0 && q.t < CAT.cool) add(q.y + 41 * s, () => { const die = min(1, (CAT.cool - q.t) / .4), up = min(1, a / .3);
+        for (const [dx, dy, size, flip] of [[0, -190, 2, 1], [-34, -100, 2, 0], [34, -110, 2, 1], [0, -40, 2, 0], [-52, 8, 1, 1], [52, 4, 1, 0], [0, 16, 2, 1]]) if (die > .5 || dy > -100) cel(g, a < .16 ? floor(a / .04) : die < .4 ? 15 : 4 + floor(a * 13 + dx + dy) % 10, size, peak.x + dx * s + sin(q.t * 8 + dy) * 4, peak.y + 20 + dy * up * s, flip); }, q);
+      // the ash, mushrooming out over the whole island
+      for (let i = 0; i < 30; i++) { const u = (q.t - CAT.rise - .4 - i * .1) / 2.2; if (u <= 0 || u >= 1) continue; const dir = i % 2 ? 1 : -1, x = peak.x + dir * (20 + rnd(i * 7) * 60 + u * u * (240 + rnd(i) * 260)) * s, y = peak.y - (150 + 130 * min(1, u * 2.2) + rnd(i + 3) * 60) * s; add(q.y + 42 * s + i * .01, () => { cel(g, min(7, floor(u * 8)), 4, x, y + 60, dir < 0); cel(g, min(7, floor(u * 8)), 4, x - dir * 40, y + 80, dir > 0); }, q); }
+      dust(add, g, q, q.mx, q.y + 30, q.t - CAT.rise, .9, 640 * s, 24);
+      // what stood on the island burns: fires and black smoke all over it
+      for (let i = 0; i < 26; i++) { const a = rnd(q.seed + i * 11) * PI * 2, d = .2 + .72 * Math.sqrt(rnd(q.seed + i * 5 + 2)), x = q.x + cos(a) * d * q.rx, y = q.y + sin(a) * d * q.ry, age = q.t - CAT.flood - .1 - d * .9; if (age < 0 || q.t > CAT.cool + .5) continue;
+        add(y + CAT.sink + 2, () => { cel(g, age < .16 ? floor(age / .04) : 4 + floor(age * 12 + i) % 10, 0, x, y + 10, i % 2); const u = (age * .8 + rnd(i)) % 1; if (i % 2) cel(g, min(7, floor(u * 5)), 4, x + u * 22, y - 30 - u * 90, i % 4 < 2); }, q); }
+      // steam where the magma runs into the sea
+      if (q.t > CAT.full - .4) for (let i = 0; i < 22; i++) { const an = i / 22 * PI * 2 + rnd(i) * .2, u = (q.t * .6 + rnd(i + 9)) % 1, x = q.x + cos(an) * q.rx * 1.04, y = q.y + sin(an) * q.ry * 1.06; add(y, () => steam(g, x + u * 14, y - u * 46, (9 + u * 15) * min(1, (CAT.end - q.t) / .8), u), q); }
+    }
+  }
+  function steam(g, x, y, w, u) {
+    w = round(w / 3) * 3; if (w < 3) return; const thin = u > .5, S = w * 4 + 8;
+    const c = puff(`s${w},${thin}`, S, S, (p) => { for (const [ox, oy, k] of [[0, 0, 1], [-.8, .35, .7], [.8, .3, .75], [.15, -.55, .65]]) { const r = w * k, cx = S / 2 + ox * w, cy = S / 2 + oy * w;
+      for (let j = -r; j <= r; j += 2) { const h = Math.sqrt(max(0, r * r - j * j)); for (let v = -h; v <= h; v += 2) { if (thin && ((floor(j / 2) + floor(v / 2)) & 1)) continue; p.fillStyle = v < -h * .35 ? '#fffaf0' : v < h * .35 ? '#e4d6cc' : '#b89a94'; p.fillRect(ev(cx + j), ev(cy + v), 2, 2); } } } });
+    g.drawImage(c, ev(x - S / 2), ev(y - S / 2));
+  }
+  const aloft = (q, r, u) => { const p = crater(q); return [p.x + (r.x - p.x) * u, p.y + (r.y - p.y) * u - 4 * r.high * q.size * u * (1 - u)]; };
+  function isleOver(g, W) {
+    for (const q of ISLES) {
+      if (!q.near) continue; const [cx, cy] = W.camera(), V = W.view(), s = q.size, peak = crater(q), held = smooth01(q.t / .5) * smooth01((CAT.end - q.t) / 1);
+      const over = (fill) => { g.fillStyle = fill; g.fillRect(ev(cx) - 600, ev(cy) - 400, 3200, 2000); };
+      g.save(); g.globalCompositeOperation = 'multiply'; over(`rgb(${255 - round(held * 34)},${255 - round(held * 92)},${255 - round(held * 104)})`); g.restore();
+      // the light of it
+      const hot = smooth01((q.t - CAT.rise) / .2) * smooth01((CAT.cool + .4 - q.t) / .8);
+      if (hot > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.globalAlpha = hot * (.5 + .12 * (floor(q.t * 12) % 2)); const r = 420 * s; g.drawImage(craterLight(), ev(peak.x - r), ev(peak.y - r - 60), r * 2, r * 2); g.restore(); g.imageSmoothingEnabled = sm; }
+      // magma thrown over everything
+      for (const r of q.rocks) {
+        const k = (q.t - r.at) / r.air; if (k < 0 || q.t > CAT.cool + .6) continue;
+        if (k >= 1) { const after = q.t - r.at - r.air; if (after < .4) { cel(g, after < .1 ? 2 : 14 + min(3, floor((after - .1) / .075)), r.big ? 1 : 0, r.x, r.y + 2, r.big); if (r.big && after < .14) star(g, r.x, r.y - 14, 56, after + .07); } continue; }
+        for (let j = 8; j > 0; j--) { const b = k - j * .02; if (b < 0) continue; const [x, y] = aloft(q, r, b), w = j < 3 ? 8 : j < 6 ? 6 : 4; g.fillStyle = j < 3 ? MAG.gold : j < 6 ? MAG.orange : MAG.deep; g.fillRect(ev(x + sin(j * 2.3 + q.t * 30) * 3), ev(y), w, w); }
+        const [x, y] = aloft(q, r, k); cel(g, (r.big ? 0 : 4) + floor(q.t * 12 + r.x) % 4, 5, x, y + 40, r.x < peak.x);
+      }
+      const beat = floor(q.t / .08);
+      for (let n = 0; n < 3; n++) { if (q.t < CAT.rise + .5 || q.t > CAT.cool || rnd(beat * 7 + n * 13 + q.seed) > .45) continue; const x = peak.x + (rnd(beat + n) - .5) * 620 * s, y = peak.y - (260 + rnd(beat + n * 3) * 80) * s; skyBolt(g, x, y, x + (rnd(beat * 3 + n) - .5) * 260, y + (90 + rnd(beat + n * 7) * 170) * s, beat * 31 + n); }
+      for (let i = 0; i < 160 * held; i++) { const k = (q.t * (.3 + rnd(i + 3) * .5) + rnd(i)) % 1; g.fillStyle = k < .3 ? MAG.white : k < .6 ? MAG.gold : MAG.red; g.fillRect(ev(q.x + (rnd(i + 17) - .5) * q.rx * 2.2 + sin(q.t * 5 + i) * 6), ev(q.y + q.ry - rnd(i + 41) * q.ry * 1.6 - k * 260), 4, k < .4 ? 6 : 4); }
+      // the moment it breaks out: black, then fire
+      const u = q.t - CAT.rise;
+      if (u >= 0 && u < .14) { const first = u < .07; over(first ? 'rgba(12,0,0,.9)' : 'rgba(255,96,12,.7)');
+        for (let i = 0; i < 46; i++) { const b = i / 46 * PI * 2 + rnd(i) * .2, r = (120 + rnd(i + 5) * 160) * s; g.fillStyle = first ? '#fff' : '#1a0303'; for (let d = r; d < 1300; d += 4) { const w = 4 + floor((d - r) / 160) * 4; g.fillRect(ev(q.x + cos(b) * d) - w / 2, ev(q.y - 100 + sin(b) * d) - w / 2, w, w); } }
+        mountain(g, q, W); star(g, peak.x, peak.y, 260 * s, u + .07); }
+      // its name, slammed across the screen
+      const t = q.t - .3;
+      if (t >= 0 && t < 2.3 && NAME.width) { const px = V.w / 640, big = 1 + 1.6 * max(0, 1 - t / .14), w = NAME.width * px * big, h = NAME.height * px * big, x = V.x + V.w / 2, y = V.y + V.h - 80 * px, shake = t < .4 ? (floor(t * 30) % 2) * 4 * px : 0, was = g.globalAlpha, sm = g.imageSmoothingEnabled;
+        g.imageSmoothingEnabled = false; g.globalAlpha = was * min(1, t / .08, (2.3 - t) / .3); g.drawImage(NAME, ev(x - w / 2 + shake), ev(y - h / 2), ev(w), ev(h)); g.globalAlpha = was; g.imageSmoothingEnabled = sm; }
+    }
   }
 
   // being awake: the ground cracks and glows under you and the magma licks up behind your back
@@ -560,7 +749,7 @@
     D(.3, -.05, -20, 10, -1.5, 1), D(.6, -.16, -36, 17, -1.7, .85), D(.88, -.08, -46, 23, -1.6, .6), D(1, .18, -38, 24, -.6, .5, { trail: 1 }),
     D(1.4, .42, 20, 21, 1.5, 1), D(2.3, .42, 21, 20, 1.5, .85), D(2.7, .34, 13, 13, 1.2, .5), D(3.1, .2, 6, 6, .4, .2),
   ];
-  const LIST = { 'cast:magusplit': [RAISE, 'r'], 'cast:maguvolcano': [CAST_UP, 'r'], 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
+  const LIST = { 'cast:magusplit': [RAISE, 'r'], 'cast:maguvolcano': [CAST_UP, 'r'], 'cast:magudaikazan': [RAISE, 'r'], 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
   const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
 
   // what is held goes to the end of the fist, pointed the way of the blow. cells = [x, y, colour], hx, hy = the hand they were painted in
@@ -605,7 +794,7 @@
       if (d.haki) { haki(ctx, ex, ey, a, d.s, t); for (let i = 0; i < 4; i++) spite(ctx, ex, ey, rnd(i + floor(t * 12)) * PI * 2, d.s * .7, d.s * 1.2 + 16, i * 9, floor(t * 24)); }
       if (d.orb) ball(ctx, ev(p.x + c * d.x * 20), ey - d.orb * .7, d.orb, t, 3, 0, 0, 0, .45);
       drips(ctx, ex, ey, d.s, t, n);
-      if ((hand || clip === 'cast:magurain' || clip === 'cast:maguvolcano') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
+      if ((hand || clip === 'cast:magurain' || clip === 'cast:maguvolcano' || clip === 'cast:magudaikazan') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
       if (holds && grip) carried(ctx, held, grip[0], grip[1], ex + cos(a) * d.s, ey + sin(a) * d.s, a);
       ctx.globalAlpha = was;
     };
@@ -646,6 +835,7 @@
     if (m.cast === 'magurain') return hurl(c, m, mine_, W);
     if (m.cast === 'magusplit') return split(c, m, mine_, W);
     if (m.cast === 'maguvolcano') return erupt5(c, m, mine_, W);
+    if (m.cast === 'magudaikazan') return cataclysm(c, m, mine_, W);
     if (m.cast !== 'magufunka') return false;
     const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 420, x = c.x + cos(c.a) * 17, y = c.y + sin(c.a) * 10 + 1;
     const reach = W.targets().filter((e) => hypot(e.x - c.x, e.y - c.y) < FUNKA.seek + e.r), foes = reach.filter((e) => e.kind !== 'dummy'); // a training dummy only when there is nobody else
@@ -762,7 +952,7 @@
   }
   // the view draws back for it, so that the whole of the blast is seen
   function zoom(Z, W) {
-    let v = 1; for (const q of FIELDS) if (q.near) { const k = max(0, min(1, (q.t - .05) / .45, (3.6 - q.t) / .5)); v = max(v, 1 + .9 * k * k * (3 - 2 * k)); } for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
+    let v = 1; for (const q of ISLES) if (q.near && q.dawn) v = max(v, 1 + (CAT.view - 1) * smooth01(q.t / .7) * smooth01((CAT.end - q.t) / .9)); for (const q of FIELDS) if (q.near) { const k = max(0, min(1, (q.t - .05) / .45, (3.6 - q.t) / .5)); v = max(v, 1 + .9 * k * k * (3 - 2 * k)); } for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
     Z.v = max(Z.v, round(v * 32) / 32);
   }
   // the blow itself, drawn over everything
@@ -958,7 +1148,7 @@
     for (let i = 0; i < 7; i++) { const k = (t - .25 - i * .03) / .9; if (k <= 0 || k >= 1) continue; const b = rnd(i + q.seed) * PI * 2; smoke(g, x + cos(b) * 20 * (.5 + k), y + sin(b) * 9 - k * 38, 8 * (.5 + k), .4 * (1 - k)); }
   }
   function world(W, dt) {
-    veins(W, dt); blows(W, dt); showers(W, dt); splits(W, dt); fields(W, dt);
+    veins(W, dt); blows(W, dt); showers(W, dt); splits(W, dt); fields(W, dt); cataclysms(W, dt);
     for (const q of SINGE.splice(0)) if (q.e.alive && W.player.state !== 'dead') { W.damage(q.e, HEAT, q.a); BURSTS.push({ x: q.e.x, y: q.e.y - 20, a: q.a, t: 0, kind: 1, seed: 11 }); W.noise(.2, .1, 2600); }
     for (let i = PEND.length - 1; i >= 0; i--) {
       const q = PEND[i]; if ((q.t -= dt) > 0) continue; PEND.splice(i, 1);
@@ -972,7 +1162,7 @@
       const own = p === W.player, near = own || hypot(p.x - W.player.x, p.y - W.player.y) < 340, big = m.clip === 'cast:maguslam';
       if (!q.said) { q.said = 1; if (near) { W.noise(m.wu + .1, .05, 260); W.tone(big ? 48 : 64, m.wu + .15, 'sawtooth', big ? .08 : .05, 30); } }
       if (m.clip === 'cast:magumeigo') { if (!q.done && m.x && m.x[3]) { q.done = 1; inside(W, p, m); } continue; }
-      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain' || m.clip === 'cast:magusplit' || m.clip === 'cast:maguvolcano') continue; // Z, X and C speak for themselves
+      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain' || m.clip === 'cast:magusplit' || m.clip === 'cast:maguvolcano' || m.clip === 'cast:magudaikazan') continue; // Z, X and C speak for themselves
       if (q.done || p.t < m.wu + m.act * (big ? .45 : .35)) continue; q.done = 1;
       const tip = TIPS.get(p), reach = (m.x && m.x[0]) || 46, c = cos(p.face), s = sin(p.face);
       const x = big ? p.x + c * reach * .9 : tip ? tip.x : p.x + c * reach, y = big ? p.y + s * reach * .8 + 2 : tip ? tip.y : p.y - 24 + s * reach;
@@ -1018,6 +1208,7 @@
     for (const p of awakeCrew(W)) auraUnder(ctx, p, now);
     splitUnder(ctx);
     fieldUnder(ctx);
+    isleUnder(ctx, W);
     for (const q of BLOWS) if (q.boom >= 0) scar(ctx, q);
     for (const B of BURSTS) {
       if (B.t < 0) continue;
@@ -1032,6 +1223,7 @@
   function things(add, ctx, now, W) {
     splitThings(add, ctx);
     fieldThings(add, ctx);
+    isleThings(add, ctx, W);
     for (const p of awakeCrew(W)) add(p.y - 2, () => auraBack(ctx, p, now), p);
     for (const q of VEINS) if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q));
     for (const p of [W.player, ...W.mates.values()]) { const h = holeOf(p, W); if (h && h.t > 0 && !p.away && (p === W.player ? p.fruit === 'magu' : true)) add(p.y + 1, () => molten(ctx, p, h)); }
@@ -1092,6 +1284,7 @@
     for (const q of SHOWERS) sky(ctx, q);
     for (const q of SPLITS) splitOver(ctx, q, W);
     for (const q of FIELDS) fieldOver(ctx, q, W);
+    isleOver(ctx, W);
     for (const p of awakeCrew(W)) auraOver(ctx, p, now);
     for (const q of BLOWS) { if (q.boom >= 0) { gloom(ctx, q, W); after(ctx, q); } smash(ctx, q, W); }
   }
@@ -1112,16 +1305,18 @@
 
   const eruptMove = K.move('Volcanic Eruptions', 'Volcanoes push up out of the ground under your enemies and blast magma into the sky, which rains back down on them.', 'maguvolcano', 460, [ERUPT.wu, ERUPT.act, ERUPT.rec], 42, 130, 16, { knock: 0, jetBlow: 1 });
 
+  const islandMove = K.move('Daikazan', 'The whole island erupts from beneath: magma covers its face, swallows what stands on it and leaves it reshaped.', 'magudaikazan', 750, [CAT.wu, CAT.act, CAT.rec], 60, 130, 60, { knock: 0, jetBlow: 1 });
+
   K.add({
     id: 'magu',
     fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.',
-      moves: [funkaMove, daiMove, ryuseiMove], awake: [splitMove, eruptMove, ryuseiMove] },
+      moves: [funkaMove, daiMove, ryuseiMove], awake: [splitMove, eruptMove, islandMove] },
     status: { magutoss: tossed },
     icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
-    casts: { maguvolcano: volley, magusplit: [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 0], lean: -6, crouch: 1, wide: 5 }], [.88, { r, l: [7, -2], lean: -9, hop: 6, wide: 6 }], [1.4, { r, l: [-7, 5], lean: 10, crouch: 11, wide: 11 }], [2.3, { r, l: [-7, 5], lean: 9, crouch: 10, wide: 11 }], [3, { r, l: [2, 8] }]], magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
+    casts: { magudaikazan: volley, maguvolcano: volley, magusplit: [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 0], lean: -6, crouch: 1, wide: 5 }], [.88, { r, l: [7, -2], lean: -9, hop: 6, wide: 6 }], [1.4, { r, l: [-7, 5], lean: 10, crouch: 11, wide: 11 }], [2.3, { r, l: [-7, 5], lean: 9, crouch: 10, wide: 11 }], [3, { r, l: [2, 8] }]], magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
     attack, use, cast, sound: () => true, zoom, hit, hurt, pack, tick, world, body, under, things, over, gear: wake,
     hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${ceil(p.awake || 0)}.${ceil(p.awakeCd || 0)}`,
-    reset: (p) => { PEND.length = 0; SINGE.length = 0; SPLITS.length = 0; FIELDS.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; p.awake = p.awakeCd = 0; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; SPLITS.length = 0; FIELDS.length = 0; },
+    reset: (p) => { PEND.length = 0; SINGE.length = 0; SPLITS.length = 0; FIELDS.length = 0; ISLES.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; p.awake = p.awakeCd = 0; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; SPLITS.length = 0; FIELDS.length = 0; ISLES.length = 0; },
   });
 })();

@@ -140,19 +140,19 @@ def smoke(n):
         L.paint(m & (u > .5 + DITH * .4 + k * .5), (110, 38, 22)); L.paint(m & (u > .8 + k * .6), (206, 84, 28))
         ang = np.arctan2(yy - AY - ly, xx - AX - lx); L.paint(m & (np.abs(dd - lr * .55) < .7) & (ang < -1.2) & (ang > -2.9), (40, 26, 34))
     return L.image()
-def volcano(grow, ph, cold=0., seed=5):
+def volcano(grow, ph, cold=0., seed=5, big=1.):
     """a cone of black rock seen from above and in front, like the island: ridges with a lit side and a shaded one, a crater full of lava,
     streams of it running down and lying round the foot. A height field, drawn row by row from the back."""
-    R, Hh = 37 * (.55 + .45 * grow), 46 * grow
-    S = 3; xs = np.arange(-46, 46.01, 1 / S); zs = np.arange(-46, 46.01, 1 / S); X, Z = np.meshgrid(xs, zs)
+    R, Hh = 37 * (.55 + .45 * grow) * big, 46 * grow * big
+    S = 3 if big == 1 else 2; xs = np.arange(-46 * big, 46 * big + .01, 1 / S); zs = np.arange(-46 * big, 46 * big + .01, 1 / S); X, Z = np.meshgrid(xs, zs)
     rng = np.random.default_rng(seed)
-    def vn(sc, k): t = np.random.default_rng(seed * 10 + k).random((64, 64)); return ndimage.map_coordinates(t, [Z / sc + 32, X / sc + 32], order=1, mode='grid-wrap')
+    def vn(sc, k): t = np.random.default_rng(seed * 10 + k).random((64, 64)); return ndimage.map_coordinates(t, [Z / (sc * big ** .8) + 32, X / (sc * big ** .8) + 32], order=1, mode='grid-wrap')
     ang = np.arctan2(Z, X); rr = np.hypot(X, Z)
     ribs = sum(a * np.sin(ang * f + p + vn(14, 1) * 2.2) for f, a, p in ((7, .55, 1.0), (12, .3, 4.0), (19, .15, 2.0)))
     edge = R * (1 + .10 * ribs + (vn(7, 2) - .5) * .3)
     k = np.clip(1 - rr / edge, 0, 1); crater = R * .27
     hgt = Hh * k ** 1.25 / (1 - crater / R) ** 1.25
-    hgt = np.minimum(hgt, Hh) + (ribs * 2.6 + (vn(5, 3) - .5) * 6 + (vn(2.2, 4) - .5) * 2.4) * np.clip(k * 3, 0, 1) * grow
+    hgt = np.minimum(hgt, Hh) + (ribs * 2.6 + (vn(5, 3) - .5) * 6 + (vn(2.2, 4) - .5) * 2.4) * np.clip(k * 3, 0, 1) * grow * big ** .85
     inside = rr < crater * (1 + (vn(4, 5) - .5) * .35)
     hgt = np.where(inside, Hh * .86, hgt); hgt = np.where(rr < edge, np.maximum(hgt, .2), 0)
     gz, gx = np.gradient(hgt, 1 / S); nx, ny, nz_ = -gx, 1.0, -gz; L_ = np.sqrt(nx * nx + ny * ny + nz_ * nz_)
@@ -160,12 +160,12 @@ def volcano(grow, ph, cold=0., seed=5):
     # streams of lava down the gullies
     lav = np.zeros_like(X)
     for i, a0 in enumerate((1.25, 2.35, .35, 3.6, 5.6)):
-        a = a0 + np.sin(rr * .23 + i * 2) * .17 + (vn(6, 7) - .5) * .35
+        a = a0 + np.sin(rr * .23 / big + i * 2) * .17 + (vn(6, 7) - .5) * .35
         dd = np.abs(np.angle(np.exp(1j * (ang - a)))) * rr
-        wid = 1.2 + rr / R * 1.9
+        wid = (1.2 + rr / R * 1.9) * big ** .8
         lav = np.maximum(lav, np.clip(1 - dd / wid, 0, 1) * (rr < edge * (1.06 if i < 2 else .9)) * (rr > crater * .7))
     pool = (rr >= edge * .93) & (rr < R * (1.12 + (vn(8, 8) - .5) * .5)) & (np.sin(ang * 2 + 1.3) + vn(9, 9) > .55)
-    flow = np.sin(rr * .7 - ph * 6.283 + vn(3, 10) * 4) * .5 + .5
+    flow = np.sin(rr * (.7 if big == 1 else .35) - ph * 6.283 + vn(3, 10) * 4) * .5 + .5
     pix = np.zeros((H, W), int) - 1; code = np.zeros((H, W)); lt = np.zeros((H, W)); ht = np.zeros((H, W)); depth = np.zeros((H, W))
     for zi in range(len(zs)):          # back to front: nearer ground is painted over what is behind
         sx = np.round(AX + X[zi]).astype(int); base = AY - 6 + Z[zi, 0] * .48
@@ -188,22 +188,58 @@ def volcano(grow, ph, cold=0., seed=5):
         q = m & (code == c)
         L.paint(q, HOT[np.clip(((lo + heat * .55) * 8).astype(int), 0, 8)] if cold < .9 else ROCKS[1])
         if c != 2: L.paint(q & (noise(2.6, 3.2, 73, 0, ph * 32) > .72 - cold * .4), ROCKS[1])
-    apron = m & (np.hypot((xx - AX) / R, (yy - (AY - 6)) / (R * .48)) + (noise(3, 2.4, 81) - .5) * .55 + DITH * .25 > .80) & (yy > AY - 14) & (code != 1)
+    apron = m & (np.hypot((xx - AX) / R, (yy - (AY - 6)) / (R * .48)) + (noise(3, 2.4, 81) - .5) * .55 + DITH * .25 > .80) & (yy > AY - 14 * big) & (code != 1) & (big == 1)
     SOIL = np.array([(30, 13, 9), (52, 28, 16), (76, 44, 24), (104, 66, 34)])
     L.paint(apron, SOIL[np.clip((noise(2.4, 1.8, 82) * 4 + DITH).astype(int), 0, 3)])
-    L.a[m & (np.hypot((xx - AX) / R, (yy - (AY - 6)) / (R * .48)) + (noise(2.6, 2, 83) - .5) * .8 + DITH * .5 > 1.0) & (yy > AY - 10)] = 0
+    L.a[m & (np.hypot((xx - AX) / R, (yy - (AY - 6)) / (R * .48)) + (noise(2.6, 2, 83) - .5) * .8 + DITH * .5 > 1.0) & (yy > AY - 10 * big) & (big == 1)] = 0
+    L.a[m & (big > 1) & (yy - (AY - 6) + (noise(6, 5, 84) - .5) * 30 + DITH * 8 > R * .48 * .86)] = 0
     lipm = m & (code == 2) & (np.roll(code, 1, 0) != 2); L.paint(lipm, ROCKS[0])
     fr = m & (code == 0) & (np.roll(code, 2, 0) == 2) & (cold < .5); L.paint(fr, (255, 150, 30))
     jump = m & (np.roll(depth, 1, 0) < depth - 7) & np.roll(m, 1, 0); L.paint(jump & (code == 0), ROCKS[5])
-    outline(L, m & (yy < AY - 12), (30, 6, 5))
-    if cold < .5: L.paint((ndimage.binary_dilation(m, iterations=4) & ~ndimage.binary_dilation(m)) & (DITH > .1) & (yy > AY - 14), (255, 96, 8), .34)
+    L.paint(ndimage.binary_dilation(m & (yy < AY - 12 * big)) & ~m, (30, 6, 5))
+    if cold < .5: L.paint((ndimage.binary_dilation(m, iterations=4) & ~ndimage.binary_dilation(m)) & (DITH > .1) & (yy > AY - 14 * big), (255, 96, 8), .34)
     # rubble at its foot
     r = random.Random(seed * 7)
     for i in range(14):
-        a = r.uniform(0, 6.283); d = R * r.uniform(1.0, 1.25); x, y = math.cos(a) * d, -6 + math.sin(a) * d * .48; sz = r.uniform(1.2, 2.8) * grow
+        a = r.uniform(0, 6.283); d = R * r.uniform(1.0, 1.25); x, y = math.cos(a) * d, -6 + math.sin(a) * d * .48; sz = r.uniform(1.2, 2.8) * grow * big ** .8
         q = poly([(x - sz, y), (x - sz * .4, y - sz * 1.2), (x + sz * .7, y - sz * .8), (x + sz, y + sz * .3)])
         if q.any(): outline(L, q, (30, 6, 5)); L.paint(q, ROCKS[2]); L.paint(q & ~np.roll(q, 1, 0), ROCKS[4])
     return L.image()
+def mountain():
+    """the one that takes the whole island (C awake): the same cone several times the size. 0-5 rising, 6-11 pouring, 12-13 going cold. Written to fx/magu-mountain.png, 4 across."""
+    global W, H, AX, AY, yy, xx, DITH
+    keep = (W, H, AX, AY, yy, xx, DITH)
+    W, H, AX, AY = 384, 288, 192, 214
+    yy, xx = np.mgrid[0:H, 0:W].astype(float); DITH = B4[yy.astype(int) % 4, xx.astype(int) % 4] - .5
+    frames = [volcano((i + 1) / 6, i / 6, big=3.5) for i in range(6)] + [volcano(1, i / 6, big=3.5) for i in range(6)] + [volcano(1, 0, .55, big=3.5), volcano(1, 0, 1, big=3.5)]
+    sheet = Image.new('RGBA', (W * 4, H * 4), (0, 0, 0, 0))
+    for i, f in enumerate(frames): sheet.paste(f, ((i % 4) * W, (i // 4) * H))
+    sheet.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fx', 'magu-mountain.png'))
+    W, H, AX, AY, yy, xx, DITH = keep
+def title():
+    """the name of the move in big slanted katakana, as on the cards. Needs a Japanese font (Noto Sans JP 900): TITLE_FONT=/path/to.ttf. Written to fx/magu-daikazan.png"""
+    from PIL import ImageFont
+    font = os.environ.get('TITLE_FONT')
+    if not font: return
+    text, size = 'ダイカザン', 66; f = ImageFont.truetype(font, size); l, t, r, b = f.getbbox(text); w, h = r - l + 100, b - t + 76
+    im = Image.new('L', (w, h), 0); ImageDraw.Draw(im).text((50 - l, 38 - t), text, font=f, fill=255)
+    im = im.transform((w, h), Image.AFFINE, (1, .26, -.26 * h / 2, 0, 1, 0), Image.BILINEAR).rotate(5, Image.BILINEAR)
+    m = np.array(im) > 120; y, x = np.mgrid[0:h, 0:w]; d = B4[y % 4, x % 4] - .5
+    out = ndimage.binary_dilation(m, iterations=4); ext = np.zeros_like(m)
+    for k in range(1, 9): ext |= np.roll(np.roll(out, k, 0), k // 2, 1)
+    a = np.zeros((h, w, 4), np.uint8)
+    def put(q, c): a[q] = (*c, 255)
+    rr = random.Random(5)
+    for i in range(44):
+        an = rr.uniform(0, 6.283); r0 = rr.uniform(.8, .98); r1 = r0 + rr.uniform(.1, .3); wd = rr.uniform(2, 5)
+        ca, sa = math.cos(an), math.sin(an); p0 = (w / 2 + ca * w * .5 * r0, h / 2 + sa * h * .5 * r0); p1 = (w / 2 + ca * w * .5 * r1, h / 2 + sa * h * .5 * r1)
+        sp = Image.new('L', (w, h), 0); ImageDraw.Draw(sp).polygon([(p0[0] - sa * wd, p0[1] + ca * wd), p1, (p0[0] + sa * wd, p0[1] - ca * wd)], fill=255); put(np.array(sp) > 120, (255, 196, 46) if i % 3 else (255, 255, 255))
+    put(ndimage.binary_dilation(ext, iterations=2), (12, 2, 2)); put(ext, (128, 16, 6)); put(out, (14, 3, 3))
+    pal = np.array([(255, 253, 224), (255, 232, 110), (255, 168, 28), (246, 90, 8), (184, 30, 4)])
+    band = np.clip((np.clip((y - (h / 2 - size * .55)) / (size * 1.1), 0, 1) * 5 + d * .9).astype(int), 0, 4)
+    a[m] = np.concatenate([pal[band], np.full((h, w, 1), 255)], axis=2)[m]
+    put(m & ~np.roll(m, 2, 0), (255, 255, 255)); put(m & ~np.roll(m, -2, 0), (120, 14, 4))
+    Image.fromarray(a).save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fx', 'magu-daikazan.png'))
 if __name__ == '__main__':
     rows = [[geyser(s, (i + 1) / 4, 0, i / 10) for i in range(4)] + [geyser(s, 1, 0, i / 10) for i in range(10)] + [geyser(s, 1, (i + 1) / 4.5, (i % 10) / 10) for i in range(4)] for s in range(3)]
     rows.append([slab(n) for n in range(4)]); rows.append([smoke(n) for n in range(8)]); rows.append([bomb(n) for n in range(8)])
@@ -214,3 +250,4 @@ if __name__ == '__main__':
         for i, im in enumerate(row): sheet.paste(im, (i * W, j * H))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fx')
     os.makedirs(out, exist_ok=True); sheet.save(os.path.join(out, 'magu-fissure.png'), optimize=True)
+    mountain(); title()
