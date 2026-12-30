@@ -40,6 +40,7 @@
     W.noise(.3, .1, 1800); W.tone(520, .3, 'triangle', .06, 420);
   }
   function world(W, dt) {
+    window.TORISTORM.world(W, dt);
     for (let i = SHOTS.length - 1; i >= 0; i--) {
       const q = SHOTS[i]; if (q.p !== W.player || q.p.state === 'dead') { SHOTS.splice(i, 1); continue; }
       q.d += CRESCENT.speed * dt; const x = q.x + cos(q.a) * q.d, y = q.y + sin(q.a) * q.d;
@@ -50,8 +51,12 @@
 
   // Z, Phoenix Brand: the wings open, the pirate leaps and comes down on the enemy with both talons
   const BRAND = { reach: 190, ahead: 130, radius: 58, high: 74, turn: .26, back: .93 }; // turn, back = when, in the dive, the pirate is the whole phoenix
-  function aim(p, W) {
-    let T = p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < BRAND.reach ? p.lock : null, best = BRAND.reach;
+  // Z awakened, Flame Comet (Nick picked this look): he leaps high and comes down as a comet of blue fire, a ring of it bursting out where he lands
+  const COMET = { reach: 250, ahead: 180, radius: 130, high: 120, turn: .28 }; // turn = when, in the leap, he is nothing but the comet
+  const isComet = (m) => m.clip === 'cast:toricomet';
+  const rules = (m) => (isComet(m) ? COMET : BRAND);
+  function aim(p, W, reach) {
+    let T = p.lock && p.lock.alive !== false && hypot(p.lock.x - p.x, p.lock.y - p.y) < reach ? p.lock : null, best = reach;
     if (!T) for (const e of W.targets()) { const d = hypot(e.x - p.x, e.y - p.y), off = atan2(sin(atan2(e.y - p.y, e.x - p.x) - p.face), cos(atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < best && abs(off) < .9) { best = d; T = e; } }
     return T;
   }
@@ -59,9 +64,10 @@
   function brand(p, mv, dt, W) {
     if (!mv.hum) { mv.hum = 1; mv.ran = 0; W.tone(220, mv.wu, 'triangle', .07, 520); W.noise(mv.wu, .05, 900); }
     const t = p.t - mv.wu; if (t < 0) return;
+    const R = rules(mv), comet = R === COMET;
     if (!mv.off) {
-      mv.off = 1; const T = aim(p, W); if (T) p.face = atan2(T.y - p.y, T.x - p.x);
-      mv.far = T ? max(0, hypot(T.x - p.x, T.y - p.y) - T.r - 12) : BRAND.ahead;
+      mv.off = 1; const T = aim(p, W, R.reach); if (T) p.face = atan2(T.y - p.y, T.x - p.x);
+      mv.far = T ? max(0, hypot(T.x - p.x, T.y - p.y) - T.r - 12) : R.ahead;
       W.tone(330, .4, 'sawtooth', .05, 700); W.noise(.45, .16, 1500);
     }
     if (mv.landed) return;
@@ -76,12 +82,14 @@
     }
     if (u >= 1) {
       mv.landed = 1; down(p); const X = p.x + c * 14, Y = p.y + sn * 11; let struck = 0;
-      for (const e of W.targets()) if (hypot(e.x - X, e.y - Y) < BRAND.radius + e.r) { W.damage(e, mv, atan2(e.y - p.y, e.x - p.x)); struck++; }
+      for (const e of W.targets()) if (hypot(e.x - X, e.y - Y) < R.radius + e.r) { W.damage(e, mv, atan2(e.y - p.y, e.x - p.x)); struck++; }
       W.noise(.7, .3, 500); W.tone(55, .8, 'sine', .25, -30); W.tone(880, .4, 'triangle', .07, 660); W.shake(struck ? 14 : 8); W.freeze(struck ? .16 : .06);
+      if (comet) { W.noise(1.4, .34, 90); W.noise(.6, .2, 2400); W.tone(34, 1.4, 'sine', .3, -14); W.shake(26); W.freeze(struck ? .22 : .12); }
     }
   }
   // how high the pirate is at each moment of it
   function height(p, m) {
+    const BRAND = rules(m);
     if (p.t < m.wu) return 30 * clamp((p.t / m.wu - .68) / .32, 0, 1) ** .6;
     const u = (p.t - m.wu) / m.act; if (u >= 1) return 0;
     return u < .3 ? 30 + (BRAND.high - 30) * sin(u / .3 * PI / 2) : BRAND.high * (1 - ((u - .3) / .7) ** 2.2);
@@ -97,6 +105,9 @@
   const casts = {
     toripyre: [[0, {}], [.4, { crouch: 6, wide: 6 }], [1, { crouch: 1 }], [2, { crouch: 2, wide: 5 }], [2.5, { crouch: 5, wide: 6 }], [3, {}]],
     toriz: [[0, {}], [.4, { crouch: 6, wide: 6, lean: -1 }], [.68, { crouch: 7, wide: 7, lean: -3 }], [1, { crouch: 1, lean: -2 }], [1.3, { crouch: 2, lean: -3 }], [2, { crouch: 4, lean: 5, wide: 7 }], [2.3, { crouch: 6, lean: 3, wide: 8 }], [2.7, { crouch: 3, wide: 5 }], [3, {}]],
+    toristorm: [[0, {}], [.5, { crouch: 8, wide: 8 }], [.95, { crouch: 9, wide: 9 }], [1.15, { crouch: 0, wide: 4 }], [2, { crouch: 1, wide: 4 }], [2.6, { crouch: 4, wide: 6 }], [3, {}]],
+    toripillar: [[0, {}], [.5, { crouch: 7, wide: 7 }], [.95, { crouch: 8, wide: 8 }], [1.15, { crouch: 0, wide: 5 }], [2, { crouch: 1, wide: 5 }], [2.6, { crouch: 4, wide: 6 }], [3, {}]],
+    toricomet: [[0, {}], [.4, { crouch: 7, wide: 7, lean: -1 }], [.75, { crouch: 8, wide: 8, lean: -3 }], [1, { crouch: 0, lean: -2 }], [1.3, { crouch: 2, lean: -2 }], [2, { crouch: 7, lean: 3, wide: 8 }], [2.35, { crouch: 6, lean: 2, wide: 8 }], [2.7, { crouch: 3, wide: 5 }], [3, {}]],
     torim1: sided(kick(12, 2)),
     torim2: sided(kick(-32, 4)),
     torim3: [[0, {}], [.6, { r: [-9, -2], l: [5, 4], lean: -3, crouch: 3, wide: 5 }], [1, { r: [-8, -6], l: [6, 3], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [12, 0], l: [-6, 3], lean: 4, crouch: 2, wide: 7 }], [1.8, { r: [9, 6], l: [-8, 0], lean: 6, crouch: 3, wide: 7 }], [2.4, { r: [3, 8], l: [-7, 2], lean: 4, crouch: 2, wide: 5 }], [3, {}]],
@@ -499,6 +510,14 @@
     for (const e of W.targets()) if (hypot(e.x - p.x, e.y - p.y) < PYRE.reach + e.r && W.clear(p.x, p.y, e.x, e.y)) W.damage(e, mv, atan2(e.y - p.y, e.x - p.x));
   }
 
+  // X awakened: the fire goes up all at once and throws back everything round him
+  function pillar_(F, mv, c, mine, W) {
+    W.noise(1.6, .24, 160); W.noise(.7, .16, 1800); W.tone(55, 1.4, 'sine', .25, -12); W.tone(220, 1.2, 'triangle', .1, 660); W.tone(880, 1.4, 'sine', .06, 440, .15);
+    if (!mine) return;
+    const p = W.player; W.shake(20); W.freeze(.1);
+    for (const e of W.targets()) if (hypot(e.x - p.x, e.y - p.y) < 150 + e.r && W.clear(p.x, p.y, e.x, e.y)) W.damage(e, mv, atan2(e.y - p.y, e.x - p.x));
+  }
+
   // C, Blue Transmigration Flame: a rush. He is on them in one beat of the wings, kicks, cuts with a wing from either side,
   // kicks them into the air, a flurry of talons, both wings crossed, and a turning heel that drives them into the ground
   // v = the moment in the move · w = its share of the damage · at = which side of them he is on · h = how high he is
@@ -677,6 +696,11 @@
     const me = p === W.player, on = p.fruit === 'tori' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toriz') { // an ability works whatever is in the hand
       flight(p, m, now); if (!whole(p, m)) hybrid(ctx, p, s, o, m, now, { fire: true, hold: true }); return true; }
+    if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toricomet') {
+      comet(p, m, now); const u = (p.t - m.wu) / m.act; if (!(u >= COMET.turn && u < 1)) hybrid(ctx, p, s, o, m, now, { fire: true, hold: true }); return true; }
+    if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripillar') { pillarBody(ctx, p, s, o, m, now, W); return true; }
+    if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toristorm') { // high over his own storm, both wings beating
+      const u = moment(p, m); hybrid(ctx, p, s, o, m, now, { h: 44 * ease(p.t / m.wu) * (1 - clamp((p.t - m.wu - m.act) / m.rec, 0, 1) ** 2), up: u < 1 ? -.7 + .3 * u : u < 2 ? .5 + .6 * sin(p.t * 8) : .9 - 1.3 * ease(u - 2), calm: true, fire: true, hold: true }); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toric') { galeBody(ctx, p, s, o, m, now, W); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
     // the hybrid form: his own picture for as long as it lasts, and a moment more while the wings close
@@ -706,6 +730,7 @@
   function burstAt(p) { STRIKES.flash.push({ x: p.x, y: p.y - 28, t0: performance.now(), pale: 1, fire: 1 }); }
   function fold(p, W) { p.hyT = 0; p.hyCd = HY.cd; burstAt(p); W.noise(.35, .07, 900); W.tone(520, .3, 'triangle', .05, -260); }
   function gear(p, W) {
+    if (p.awake > 0) return true; // awake, the wings stay
     if (risen(p)) { if (water(p.x, p.y, W)) W.floater(p.x, p.y - 60, 'Not over water', '#aaa'); else fold(p, W); return true; }
     if (p.hyCd > 0) { W.floater(p.x, p.y - 54, `Hybrid Form: ${Math.ceil(p.hyCd)}s`, '#aaa'); return true; }
     if (p.state !== 'move' || p.z > 1) return true;
@@ -717,13 +742,116 @@
     if (p.hyCd > 0) p.hyCd = max(0, p.hyCd - dt);
     if (!risen(p)) return;
     if (p.fruit !== 'tori') { p.hyT = 0; return; }
-    p.hyT = max(.001, p.hyT - dt);
+    p.hyT = max(.001, p.hyT - dt, p.awake || 0);
     const wet = water(p.x, p.y, W); if (!wet) { p.hyLand = [p.x, p.y]; p.hyOver = 0; }
     if (p.hyT > .001 || p.state !== 'move') return;
     // the time is up: on dry ground he folds his wings; over water they hold a moment longer, then bring him back
     if (!wet) return fold(p, W);
     p.hyOver += dt; if (p.hyOver > HY.over) { burstAt(p); p.x = p.hyLand[0]; p.y = p.hyLand[1]; p.vx = p.vy = 0; fold(p, W); }
   }
+  // ================= the Awakening: hold the form key, at full mastery (a tap stays the Hybrid). 20 s awake, then 60 s of rest, as the others. New moves on the keys, built one at a time =================
+  const AWAKE = { time: 20, cd: 60, hold: .6 };
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return;
+    const top = (window.COMBAT.FRUITS.tori.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < top ? `Awakening: needs Phoenix mastery ${top} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0]; p.hyT = max(p.hyT || 0, AWAKE.time); p.hyOver = 0; p.hyLand = p.hyLand || [p.x, p.y]; burstAt(p);
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#dcc682', true); W.shake(10); W.noise(1.1, .2, 700); W.tone(110, .9, 'sine', .18, 180); [220, 330, 440].forEach((f, i) => W.tone(f, .5, 'triangle', .06, 120, i * .09));
+  }
+  function awaken(p, dt, W) {
+    if (p.awake > 0) { p.awake -= dt; if (p.fruit !== 'tori') p.awake = 0; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; if (risen(p)) p.hyT = .001; } } // the wings fold as soon as he has ground under him
+    else p.awakeCd = max(0, (p.awakeCd || 0) - dt);
+    if (p !== W.player) return;
+    if (p.fruit !== 'tori' || !W.input.down('gear')) p.trHold = 0;
+    else if (p.trHold >= 0) { p.trHold += dt; if (p.trHold >= AWAKE.hold) { p.trHold = -1; wake(p, W); } }
+  }
+
+  // ================= Flame Comet: what is seen =================
+  // painted ahead of time (tools/make_comet.py): the comet falling at three slants, and the ring bursting where it lands
+  const pic = (src) => { const i = typeof Image === 'function' ? new Image() : {}; i.src = src; return i; };
+  const COMETART = pic('fx/tori-comet.png'), BURSTART = pic('fx/tori-burst.png');
+  const COMETS = new Map(), BLASTS = [];
+  const feet = (p, m) => ({ x: p.x, y: p.y - 20 - height(p, m) });
+  function comet(p, m, now) {
+    let C = COMETS.get(p); if (!C || C.m !== m) COMETS.set(p, C = { m, tail: [], hit: 0, vx: 0, vy: 1 });
+    C.seen = now; const u = (p.t - m.wu) / m.act, q = feet(p, m);
+    if (u >= COMET.turn && u < 1) {
+      const last = C.tail[C.tail.length - 1]; if (last) { const vx = q.x - last.x, vy = q.y - last.y; if (abs(vx) + abs(vy) > 1) { C.vx = C.vx * .5 + vx * .5; C.vy = C.vy * .5 + vy * .5; } }
+      if (!last || now - last.t > 30) C.tail.push({ x: q.x, y: q.y, t: now });
+      if (!C.turned) { C.turned = 1; STRIKES.flash.push({ x: q.x, y: q.y, t0: now, fire: 1 }); }
+    }
+    if (p.t >= m.wu + m.act && !C.hit) { C.hit = 1; BLASTS.push({ x: p.x + cos(p.face) * 14, y: p.y + sin(p.face) * 11, t0: now, sd: floor(now) % 97 }); }
+  }
+  const blit = (g, img, sx, sy, w, h, x, y, ax, ay, flip) => { // a painted frame, its own point (ax, ay) laid at (x, y), one of its pixels = 2 x 2
+    if (!img.complete || !img.width) return; const sm = g.imageSmoothingEnabled; g.save(); g.imageSmoothingEnabled = false; g.translate(round(x / 2) * 2, round(y / 2) * 2); g.scale(flip ? -2 : 2, 2); g.drawImage(img, sx, sy, w, h, -ax, -ay, w, h); g.restore(); g.imageSmoothingEnabled = sm;
+  };
+  // fire drawn in toward him while he crouches
+  function gather(g, p, m, now) {
+    const A = window.TORIART, k = clamp(p.t / m.wu, 0, 1), y = p.y - 24 - height(p, m), t = now / 1000;
+    pale(g, .75, () => {
+      const S = A.sheet();
+      for (let i = 0; i < 22; i++) { const v = (t * 2.2 + rnd(i)) % 1, a = i * 2.4 + v * 1.8, d = (1 - v) * (50 + 90 * rnd(i + 3)) + 10; flame(S, p.x + cos(a) * d, y + sin(a) * d * .7, a, (8 + 26 * v) * (.4 + k), 3 + 7 * v * k, t, i); }
+      for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2 + t * 3, r = 20 + 34 * k; flame(S, p.x + cos(a) * r, p.y + sin(a) * r * .45, -PI / 2 + cos(a) * .3, 6 + 22 * k * (.6 + .4 * rnd(i + floor(t * 10))), 7, t, i + 40); }
+      S.lay(g, A.C.deep);
+    });
+  }
+  // the comet itself, with the embers it sheds
+  function fly(g, p, C, now) {
+    const m = C.m, q = feet(p, m), deg = atan2(abs(C.vx), max(.01, C.vy)) * 180 / PI, row = deg < 15 ? 0 : deg < 43 ? 1 : 2, n = floor(now / 45) % 8, A = window.TORIART, t = now / 1000;
+    pale(g, .8, () => {
+      const S = A.sheet();
+      for (let i = 0; i < C.tail.length; i++) { const o = C.tail[i], age = (now - o.t) / 420; if (age >= 1) continue; for (let j = 0; j < 3; j++) { const a = rnd(i * 7 + j) * PI * 2, d = 8 + 46 * age * rnd(i + j * 3); flame(S, o.x + cos(a) * d, o.y + sin(a) * d - 14 * age, a, 14 * (1 - age) + 3, 6 * (1 - age) + 2, t, i + j); } }
+      S.lay(g, A.C.deep);
+    });
+    blit(g, COMETART, n * 240, row * 240, 240, 240, q.x, q.y, 150, 190, C.vx < 0);
+  }
+  const BLAST_LIFE = 750;
+  function blast(g, q, now, front) {
+    const n = floor((now - q.t0) / BLAST_LIFE * 12); if (n < 0 || n >= 12) return;
+    blit(g, BURSTART, n * 260, front ? 200 : 0, 260, 200, q.x, q.y, 130, 140);
+  }
+  // shock rings running out over the ground, dust and stones thrown up
+  function shock(g, q, now) {
+    const k = (now - q.t0) / 900; if (k < 0 || k >= 1) return; const was = g.globalAlpha;
+    for (const [late, col] of [[0, '#ffffff'], [.12, G3], [.26, F4]]) { const v = (k - late) / .6; if (v <= 0 || v >= 1) continue; const r = 40 + 260 * (1 - (1 - v) ** 2), n = round(r * 2.4); g.globalAlpha = was * (1 - v); g.fillStyle = col; const w = v < .4 ? 4 : 2; for (let i = 0; i < n; i++) { const a = i / n * PI * 2; g.fillRect(round((q.x + cos(a) * r) / 2) * 2, round((q.y + sin(a) * r * .5) / 2) * 2, w, w); } }
+    for (let i = 0; i < 46; i++) { const a = rnd(q.sd + i) * PI * 2, d = 24 + 150 * (1 - (1 - k) ** 2) * (.3 + .7 * rnd(i + 5)), h = sin(min(1, k * 1.3) * PI) * 60 * rnd(i + 11), w = 2 + 2 * floor(3 * rnd(i + 2) * (1 - k)); g.globalAlpha = was * (1 - k * k); g.fillStyle = ['#c8b48c', '#8a7458', '#5c4a3a'][i % 3]; g.fillRect(round((q.x + cos(a) * d) / 2) * 2, round((q.y + sin(a) * d * .5 - h) / 2) * 2, w, w); }
+    g.globalAlpha = was;
+  }
+
+  // ================= X awakened, Fire Pillar (Nick picked this look): a twisting column of fire rises round him and floods the ground; it throws enemies back and heals him and the pirates near =================
+  const PILLAR = { reach: 150, rise: 26 };
+  // painted ahead of time (tools/make_pillar.py): 8 gathering, 5 shooting up, 8 standing, 6 lifting away · one flame cut in two: behind the pirate, then in front
+  const PILLARART = pic('fx/tori-pillar.png'), FIRES = new Map();
+  const lifted = (p, m) => (p.t < m.wu ? PILLAR.rise * ease((p.t / m.wu - .4) / .6) : p.t < m.wu + m.act ? PILLAR.rise + 3 * sin(p.t * 9) : PILLAR.rise * (1 - clamp((p.t - m.wu - m.act) / m.rec, 0, 1) ** 2));
+  function pillarBody(g, p, s, o, m, now, W) {
+    let F = FIRES.get(p); if (!F || F.m !== m) FIRES.set(p, F = { m, up: 0 });
+    F.seen = now; const u = moment(p, m), h = lifted(p, m);
+    if (p.t >= m.wu && !F.up) {
+      F.up = now; BLASTS.push({ x: p.x, y: p.y, t0: now, sd: floor(now) % 97, rise: 1 });
+    }
+    if (p.t >= m.wu + m.act && !F.healed) { F.healed = 1; for (const q of [W.player, ...[...W.mates.values()].filter((q) => q.seen && !q.away)]) if (q === p || hypot(q.x - p.x, q.y - p.y) < PYRE.friends) MEND.push({ q, t0: now }); }
+    // the wings: drawn in, then flung wide as the fire goes up, beating while it stands
+    const up = u < 1 ? -.6 + .2 * u : u < 2 ? 1.05 + .2 * sin(p.t * 11) : 1.1 - 1.3 * ease(u - 2);
+    hybrid(g, p, s, o, m, now, { h, up, calm: true, fire: true, hold: true });
+  }
+  function pillarFrame(m, at) { // at = seconds into the move
+    const t = at - m.wu, stand = m.act - .1; if (t < 0) return min(7, max(0, floor(at / m.wu * 8)));
+    if (t < .25) return 8 + floor(t / .05);
+    if (t < stand) return 13 + floor((t - .25) / .06) % 8;
+    const k = floor((t - stand) / .085); return k < 6 ? 21 + k : -1;
+  }
+  // the camera draws back a little while it stands, to take in the height of it
+  function zoom(Z, W) {
+    window.TORISTORM.zoom(Z, W);
+    let v = 0; for (const [p, F] of FIRES) if (p.state === 'attack' && p.move === F.m && hypot(p.x - W.player.x, p.y - W.player.y) < 420) v = max(v, clamp((p.t - F.m.wu * .4) / .6, 0, 1) * clamp((F.m.wu + F.m.act + F.m.rec - p.t) / F.m.rec, 0, 1));
+    if (v > 0) Z.v = max(Z.v, round((1 + .5 * v * v * (3 - 2 * v)) * 32) / 32);
+  }
+  function pillarThings(add, g, p, F) {
+    const n = pillarFrame(F.m, p.t); if (n < 0) return;
+    add(p.y - 3, () => pale(g, .92, () => blit(g, PILLARART, n * 190, 0, 190, 160, p.x, p.y, 95, 124)));
+    add(p.y + 3, () => pale(g, .7, () => blit(g, PILLARART, n * 190, 160, 190, 160, p.x, p.y, 95, 124)));
+  }
+
   // ================= the passives =================
   // 15% of every hit taken grows back over 4 s, and poison wears off twice as fast. Death is death: nothing here brings him back
   const HEAL = { share: .15, dur: 4 };
@@ -879,19 +1007,33 @@
   }
   // the world darkens while the phoenix is over it
   function under(g, now, W) {
+    window.TORISTORM.under(g, now, W);
     let a = 0; for (const [p, B] of BRANDS) { if (p.state !== 'attack' || p.move !== B.m) continue; const u = moment(p, B.m); a = max(a, .4 * clamp((u - 1) / .25, 0, 1) * clamp((2.3 - u) / .3, 0, 1)); }
-    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#041233'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+    for (const [p, C] of COMETS) { if (p.state !== 'attack' || p.move !== C.m) continue; a = max(a, .5 * clamp(p.t / C.m.wu, 0, 1)); }
+    for (const [p, F] of FIRES) { if (p.state !== 'attack' || p.move !== F.m) continue; a = max(a, .5 * clamp(p.t / F.m.wu, 0, 1) * clamp((F.m.wu + F.m.act + F.m.rec - p.t) / F.m.rec, 0, 1)); }
+    for (const q of BLASTS) a = max(a, .5 * clamp(1 - (now - q.t0) / 500, 0, 1));
+    for (const q of BLASTS) shock(g, q, now);
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#041233'; veil(g, W); g.globalAlpha = was;
   }
+  // over all that is in view, however far back the camera has drawn
+  const veil = (g, W) => { const V = W.view(); g.fillRect(V.x - 40, V.y - 40, V.w + 80, V.h + 80); };
   // the two frames of the blow itself: a burst white on the dark, then dark on the light
   function over(g, now, W) {
+    window.TORISTORM.over(g, now, W);
+    for (const q of BLASTS) { const d = now - q.t0; if (d < 0 || d >= 150 || hypot(q.x - W.player.x, q.y - W.player.y) >= 500) continue;
+      const [cx, cy] = W.camera(), was = g.globalAlpha; g.globalAlpha = was * (d < 60 ? .85 : .85 * (1 - (d - 60) / 90)); g.fillStyle = '#eaf6ff'; veil(g, W); g.globalAlpha = was; }
     for (const q of STRIKES) { const d = now - q.t0; if (q.pale || d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
-      const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#0d2038' : F4; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+      const A = window.TORIART, [cx, cy] = W.camera(), dark = d < 65, was = g.globalAlpha; g.globalAlpha = was * .94; g.fillStyle = dark ? '#0d2038' : F4; veil(g, W); g.globalAlpha = was;
       const col = dark ? '#ffffff' : '#10245e'; const C = A.sheet(), Y = q.y - 12; C.disc(q.x, Y, 30, 22, col); for (let i = 0; i < 16; i++) { const b = i / 16 * PI * 2 + .2, L = i % 2 ? 62 : 100; C.band([[q.x + cos(b) * 16, Y + sin(b) * 12], [q.x + cos(b) * L, Y + sin(b) * L * .7]], [15, 1], col); } C.lay(g, null, null, null, true);
       const S = A.sheet(); for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .15, r = 120 + 60 * rnd(i + 4); S.band([[q.x + cos(b) * r, q.y + sin(b) * r * .7], [q.x + cos(b) * 420, q.y + sin(b) * 420 * .7]], [1, 9], col); } S.lay(g, null, null, null, true);
     }
   }
   function things(add, g, now, W) {
+    window.TORISTORM.things(add, g, now, W);
     for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) add(q.y - 2, () => mending(g, q, now));
+    for (const [p, C] of COMETS) { if (p.state !== 'attack' || p.move !== C.m || now - C.seen > 200) { COMETS.delete(p); continue; } const u = (p.t - C.m.wu) / C.m.act; if (u < 0) add(p.y + 30, () => gather(g, p, C.m, now)); else if (u >= COMET.turn && u < 1) add(p.y + 130, () => fly(g, p, C, now)); }
+    for (const [p, F] of FIRES) { if (p.state !== 'attack' || p.move !== F.m || now - F.seen > 200) { FIRES.delete(p); continue; } pillarThings(add, g, p, F); }
+    for (let i = BLASTS.length - 1; i >= 0; i--) { const q = BLASTS[i]; if (now - q.t0 > 900 || now < q.t0) { BLASTS.splice(i, 1); continue; } if (!q.rise) add(q.y - 30, () => blast(g, q, now, false)); if (!q.rise) add(q.y + 40, () => blast(g, q, now, true)); }
     pyreThings(add, g, now);
     galeThings(add, g, now);
     for (const [p, A] of BRANDS) { if (p.state !== 'attack' || p.move !== A.m || now - A.seen > 200) { BRANDS.delete(p); continue; } if (whole(p, A.m)) add(p.y + 130, () => soar(g, p, A, now)); }
@@ -908,23 +1050,30 @@
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? crescent(g, q, now) : crescent(g, q, now)));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
-  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; COMETS.clear(); FIRES.clear(); BLASTS.length = 0; if (window.TORISTORM) window.TORISTORM.clear(); };
 
+  const brandMove = K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 });
+  const cometMove = K.move('Flame Comet', 'You leap high and fall as a comet of blue fire. A ring of it bursts out where you land.', 'toricomet', 420, [.75, .8, .75], 30, 60, 9, { parts: 'toricomet', short: 'Comet', icon: 'tori_brand', knock: 260, radius: 0 });
+  const pyreMove = K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } });
+  const pillarMove = K.move('Fire Pillar', 'A twisting column of blue fire rises round you and floods the ground. It throws enemies back and heals you and the pirates near you.', 'toripillar', 380, [.7, 1.6, .6], 34, 60, 45, { short: 'Pillar', icon: 'tori_pyre', knock: 260, radius: 0, heal: { frac: .45, dur: 4, r: PYRE.friends } });
+  const STORM = () => window.TORISTORM;
+  const stormMove = K.move('Fire Storm', 'The whole island turns into one spinning storm of fire with a blazing column in its eye, then bursts. It heals you and the pirates near you.', 'toristorm', 720, [1.3, 3.4, .6], 45, 90, 60, { short: 'Storm', icon: 'tori_gale', knock: 110, radius: 0, heal: { frac: .6, dur: 5, r: PYRE.friends } });
+  const galeMove = K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 });
   K.add({
     id: 'tori',
     fruit: {
       name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support',
-      moves: [K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 }),
-        K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } }),
-        K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 })],
+      moves: [brandMove, pyreMove, galeMove], awake: [cometMove, pillarMove, stormMove],
       passive: 'G: Hybrid Form. Wings for 15 seconds: you hover, cross water, move 15% faster and your wings strike farther. Passive: 15% of every hit taken heals back over 4 seconds, and poison wears off twice as fast.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
     status: { tori_rush: { hold: true, max: 2, slow: .45, shape: caught } },
     icons: { tori_gale: ['c.......c', 'cc.y.y.cc', '.cc.y.cc.', '..cyycc..', '...ywy...', '..ccyyc..', '.cc.y.cc.', 'cc.y.y.cc', 'c.......c'], tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
-    casts, attack, veto, hit, world, body, things, under, over, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'torigale'; },
-    hurt, gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) || p.trMend ? [risen(p) ? 1 : 0, p.trMend ? 1 : 0] : 0),
-    tick: (p, dt, W) => { mend(p, dt); form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
-    reset: (p) => { p.trHp = p.trMend = null; if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; }, leave: clear,
+    casts, attack, veto, hit, world, body, things, under, over, zoom, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toricomet': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } if (mv.cast === 'toripillar') { pillar_(F, mv, c, mine, W); return true; } if (mv.cast === 'toristorm') { window.TORISTORM.cast(mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'toricomet' || mv.parts === 'torigale'; },
+    hurt, gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) || p.trMend || p.awake > 0 ? [risen(p) ? 1 : 0, p.trMend ? 1 : 0, p.awake > 0 ? 1 : 0] : 0),
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold form key: Awakening'}</small>`; },
+    hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
+    tick: (p, dt, W) => { mend(p, dt); awaken(p, dt, W); form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'toricomet' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
+    reset: (p) => { p.trHp = p.trMend = null; if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; p.awake = p.awakeCd = 0; p.trHold = 0; COMETS.delete(p); FIRES.delete(p); BLASTS.length = 0; window.TORISTORM.clear(); }, leave: clear,
     _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();
