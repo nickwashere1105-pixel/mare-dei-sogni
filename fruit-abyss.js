@@ -87,7 +87,73 @@
       if (boom) STARS.splice(i, 1);
     }
   }
-  const pack = (p) => [p.abFed || 0];
+  const pack = (p) => [p.abFed || 0, p.awake > 0 ? 1 : 0];
+
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z so far =================
+  const AWAKE = { time: 20, cd: 60 };
+  const awakeOf = (q, me) => (q === me ? q.awake > 0 : !!(q.fk && q.fk[1]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const max = (window.COMBAT.FRUITS.abyss.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Darkness mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#e2c4ff', true); W.shake(10); W.noise(1.1, .22, 140); W.tone(46, .9, 'sine', .2, -14); [220, 165, 110].forEach((f, i) => W.tone(f, .5, 'sawtooth', .05, -60, i * .09));
+    LAND.push({ x: p.x, y: p.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 });
+    return true;
+  }
+  function tick(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); }
+
+  // ---------- Z awakened, Black Tide: a wave of dark full of hands rears up and rolls over them, carries them off and breaks ----------
+  // far = how far it rolls · fly = seconds it rolls · side = how far to each side it takes · blast = how wide it breaks · path / burst = shares of its damage
+  const TIDE = { wu: .6, act: .3, rec: .4, from: 20, far: 230, fly: 1, side: 52, blast: 86, path: .6, burst: .5, gone: .5 };
+  const tideAt = (f) => { const k = clamp(f.t / TIDE.fly, 0, 1), d = TIDE.from + TIDE.far * k * k * (2 - k); return { x: f.x + cos(f.a) * d, y: f.y + sin(f.a) * d, d }; };
+  const SURGE = []; // this pirate's own waves: only the owner strikes with them
+  const TIDES = []; // every wave that is seen
+  function surge(W, dt) {
+    for (let i = SURGE.length - 1; i >= 0; i--) {
+      const f = SURGE[i]; f.t += dt; const q = tideAt(f), end = f.t >= TIDE.fly;
+      for (const t of W.targets()) {
+        const along = (t.x - f.x) * cos(f.a) + (t.y - f.y) * sin(f.a), across = (t.y - f.y) * cos(f.a) - (t.x - f.x) * sin(f.a);
+        if (!f.got.has(t) && along > 0 && along < q.d + 34 + t.r && abs(across) < TIDE.side + t.r) { f.got.add(t); W.damage(t, { ...f.m, m: TIDE.path, knock: 1, zt: 1, carry: [round(max(0, TIDE.from + TIDE.far + 16 - along)), TIDE.fly - f.t, f.a] }, f.a); }
+        if (end && hypot(t.x - q.x, t.y - q.y) < TIDE.blast + t.r) W.damage(t, { ...f.m, m: TIDE.burst, knock: 80, zt: 2 }, Math.atan2(t.y - q.y, t.x - q.x));
+      }
+      if (end) SURGE.splice(i, 1);
+    }
+  }
+  function tide(p, m, dt, W) {
+    if (p.t < m.wu || m.sent) return; m.sent = 1;
+    const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < TIDE.far + 60 ? p.lock : null; if (L) p.face = Math.atan2(L.y - p.y, L.x - p.x);
+    SURGE.push({ x: p.x, y: p.y, a: p.face, t: 0, got: new Set(), m: { ...m } });
+  }
+  // the waves that are seen: one for whoever is casting, mine or a friend's
+  function seeTides(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_tide' && !p.away ? p.move : null, on = !!m && p.t >= m.wu;
+      if (on && !p.abTide) { TIDES.push({ x: p.x, y: p.y, a: p.face, t: p.t - m.wu, mine: p === W.player, who: p }); if (hypot(p.x - W.player.x, p.y - W.player.y) < 420) { W.noise(1.3, .24, 220); W.noise(.8, .14, 900); W.tone(52, 1.1, 'sine', .2, -12); W.tone(180, .8, 'sawtooth', .06, -130); W.shake(9); } }
+      p.abTide = on;
+    }
+    for (let i = TIDES.length - 1; i >= 0; i--) {
+      const f = TIDES[i], was = f.t; f.t += dt; if (f.t < .08 && f.who.move) f.a = f.who.face; // a locked enemy turns the pirate as it goes
+      if (was < TIDE.fly && f.t >= TIDE.fly) { const q = tideAt(f); LAND.push({ x: q.x, y: q.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(q.x - W.player.x, q.y - W.player.y) < 420) { W.noise(.9, .3, 110); W.noise(.4, .16, 1600); W.tone(38, 1, 'sine', .28, -14); W.shake(16); if (f.mine) W.freeze(.1); } }
+      if (f.t > TIDE.fly + TIDE.gone) TIDES.splice(i, 1);
+    }
+  }
+  // its drawings are painted ahead of time (tools/make_tide.py): 4 rising, 8 rolling, 6 breaking; the body in the first row goes behind whoever is caught, the claws of the second in front
+  const SHEET = new Image(); SHEET.src = 'fx/abyss-tide.png';
+  const FW = 190, FH = 148, FX0 = 95, FY0 = 112;
+  function tideDraw(g, f, row) {
+    if (!SHEET.width) return;
+    const n = f.t >= TIDE.fly ? 12 + min(5, Math.floor((f.t - TIDE.fly) / TIDE.gone * 6)) : f.t < .24 ? Math.floor(f.t / .06) : 4 + Math.floor((f.t - .24) * 14) % 8;
+    const q = tideAt(f), flip = cos(f.a) < -.01, sm = g.imageSmoothingEnabled;
+    g.save(); g.imageSmoothingEnabled = false; g.translate(round(q.x / 2) * 2, round(q.y / 2) * 2); if (flip) g.scale(-1, 1); g.drawImage(SHEET, n * FW, row * FH, FW, FH, -FX0 * 2, -FY0 * 2, FW * 2, FH * 2); g.restore(); g.imageSmoothingEnabled = sm;
+  }
+  function things(add, g, now, W) { for (const f of TIDES) { const q = tideAt(f); add(q.y - 30, () => tideDraw(g, f, 0), f); add(q.y + 26, () => tideDraw(g, f, 1), f); } }
+  // being awake: the dark spreads at your feet and crawls up round you
+  function aura(g, q, now) {
+    const t = now / 1000, x = round(q.x / 2) * 2, y = round(q.y / 2) * 2;
+    for (let dy = -10; dy <= 10; dy += 2) { const w = round((30 + sin(t * 3 + dy) * 4) * sqrt(max(0, 1 - (dy / 11) ** 2)) / 2) * 2; g.fillStyle = '#b45cf0'; g.fillRect(x - w - 2, y + dy, w * 2 + 4, 2); g.fillStyle = abs(dy) > 8 ? '#b45cf0' : '#05020c'; g.fillRect(x - w, y + dy, w * 2, 2); }
+    for (let i = 0; i < 12; i++) { const u = (t * .8 + rnd(i * 3.7)) % 1, a = i * 2.4 + t, px = round((q.x + cos(a) * (10 + rnd(i) * 20)) / 2) * 2, py = round((q.y + sin(a) * 6 - u * 40) / 2) * 2, h = 2 + round((1 - u) * 3) * 2; g.fillStyle = i % 3 ? '#05020c' : '#8a3ce0'; g.fillRect(px, py, 2, h); g.fillStyle = '#d9b0ff'; g.fillRect(px, py, 2, 2); }
+  }
 
   // ---------- passives ----------
   // Snuffed: whoever your grip takes loses their power for a while (the Admiral's body of light turns solid). The price: you deal and take a tenth more
@@ -95,6 +161,14 @@
   const deal = () => P.deal, hurt = (e, dmg, poise) => ({ dmg: round(dmg * P.hurt), poise });
   function hit(t, m, ang, dmg, W) {
     if (m.zg === 1 || m.zx === 1 || m.ab === 4) feed(W.player); // what the dark has had a taste of, it keeps for the burst
+    if (m.zt) {
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zt === 1) feed(W.player);
+      if (still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      if (m.zt === 2) return { k: 'ab_up', time: N.down, v: N.down, ...more };
+      const [far, left, a] = m.carry, pull = round(far * (t.def && t.def.weak ? 1 : .5)); // carried along: tugged() draws towards the angle turned round
+      return { k: 'ab_swept', time: max(.1, left), v: pull * 100 + round(((a + PI * 3) % (PI * 2)) * 100) / 100, ...more };
+    }
     if (m.zc) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
       if (still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
@@ -231,6 +305,7 @@
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
     for (const f of NOVAS) a = max(a, .72 * (1 - clamp((f.t - boomAt(f) - .4) / .7, 0, 1)));
     for (const p of growing(W)) a = max(a, .72 * clamp(p.t / p.move.wu * 1.4, 0, 1));
+    for (const f of TIDES) a = max(a, .5 * clamp(f.t / .2, 0, 1) * (1 - clamp((f.t - TIDE.fly - .1) / .4, 0, 1)));
     if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 1300, 740);
   }
   function bolt(g, x0, y0, x1, y1, sd) {
@@ -406,6 +481,7 @@
     return L;
   }
   function world(W, dt) {
+    surge(W, dt); seeTides(W, dt);
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
     const now = new Set();
     for (const q of blows(W)) if (q.u >= 1) {
@@ -465,21 +541,25 @@
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   // below the bodies: the hole in the ground
   function under(g, now, W) {
-    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length) return;
-    dusk(g, W); paint(g, (P) => { for (const f of NOVAS) star(P, f); for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
+    const L = blows(W), G = grips(W); const up = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away && p.state !== 'dead' && awakeOf(p, W.player));
+    if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length && !TIDES.length && !up.length) return;
+    dusk(g, W); for (const p of up) aura(g, p, now); paint(g, (P) => { for (const f of NOVAS) star(P, f); for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
     const L = blows(W), G = grips(W), fed = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !fed.length) return;
     paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const p of growing(W)) held(P, p, clamp(p.t / p.move.wu, 0, 1)); for (const f of NOVAS) { orb(P, f); impact(P, W, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
   }
-  const reset = (p) => { FIELDS.length = 0; STARS.length = 0; if (p) p.abFed = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
+  const reset = (p) => { FIELDS.length = 0; STARS.length = 0; SURGE.length = 0; TIDES.length = 0; if (p) p.abFed = p.awake = p.awakeCd = 0; }, leave = () => { TIDES.length = 0; SURGE.length = 0; LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
+
+  const voidGrip = K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 });
+  const horizonMove = K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 });
+  const supernova = K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 });
+  const blackTide = K.move('Black Tide', 'A wave of darkness full of grasping hands rears up, rolls over everyone ahead, carries them off and breaks on them.', 'ab_tide', 420, [TIDE.wu, TIDE.act, TIDE.rec], 40, 120, 12, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 });
 
   K.add({
     id: 'abyss',
-    fruit: { name: 'Yami Yami no Mi', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 }),
-      K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 }),
-      K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 })], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Yami Yami no Mi', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', moves: [voidGrip, horizonMove, supernova], awake: [blackTide, horizonMove, supernova], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -493,14 +573,19 @@
       ab_x: [[0, {}], [.35, { r: [-2, -10], l: [3, -9], ang: -100, lean: -2, crouch: 0, wide: 3, hop: 3 }], [.7, { r: [-3, -15], l: [4, -14], ang: -95, lean: -5, crouch: 0, wide: 3, hop: 8 }], [.88, { r: [6, -2], l: [2, 2], ang: 20, lean: 3, crouch: 4, wide: 5, hop: 2 }], [1, { r: [11, 11], l: [-3, 6], ang: 90, lean: 8, crouch: 10, wide: 8 }], [2, { r: [11, 12], l: [-4, 6], ang: 90, lean: 9, crouch: 11, wide: 8 }], [2.5, { r: [6, 5], l: [-2, 4], ang: 50, lean: 4, crouch: 5, wide: 5 }], [3, {}]],
       // C: hands together at the chest, raised, both arms high as it swells, straining under it, leaning back, hurled down, held there, stance
       ab_c: [[0, {}], [.16, { r: [1, 1], l: [3, 1], ang: -80, lean: 1, crouch: 4, wide: 4 }], [.38, { r: [-3, -13], l: [4, -13], ang: -90, lean: -2, crouch: 1, wide: 5, hop: 2 }], [.75, { r: [-5, -15], l: [6, -15], ang: -95, lean: -5, crouch: 4, wide: 7 }], [1, { r: [-9, -12], l: [2, -14], ang: -125, lean: -8, crouch: 6, wide: 8 }], [1.75, { r: [14, 4], l: [10, 5], ang: 30, lean: 9, crouch: 9, wide: 8 }], [2.5, { r: [13, 5], l: [9, 6], ang: 40, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
+      // awakened Z: sink low, sweep both arms back, rise, and throw them forward with all the dark behind them
+      ab_tide: [[0, {}], [.3, { r: [-6, 8], l: [6, 8], ang: 120, lean: -3, crouch: 7, wide: 6 }], [.65, { r: [-10, -4], l: [2, -6], ang: -140, lean: -7, crouch: 3, wide: 6 }], [.88, { r: [-6, -14], l: [2, -14], ang: -100, lean: -5, crouch: 0, wide: 4, hop: 6 }], [1, { r: [14, 2], l: [8, 3], ang: 10, lean: 9, crouch: 8, wide: 8 }], [1.7, { r: [13, 3], l: [8, 4], ang: 20, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
       // 4: both arms rise slowly over the head, a little hop, and everything comes down as the wind-up ends
       ab_m4: [[0, {}], [.25, { r: [0, 0], l: [2, 0], ang: -60, lean: -1, crouch: 4, wide: 4 }], [.6, { r: [-2, -13], l: [2, -13], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 4 }], [.86, { r: [1, -15], l: [4, -14], ang: -90, lean: -4, crouch: 0, wide: 3, hop: 9 }], [1, { r: [11, 8], l: [6, 8], ang: 70, lean: 7, crouch: 9, wide: 7 }], [1.5, { r: [10, 10], l: [5, 10], ang: 80, lean: 6, crouch: 10, wide: 7 }], [2.45, { r: [7, 6], l: [3, 7], ang: 60, lean: 3, crouch: 5, wide: 5 }], [3, {}]],
     },
-    run: { 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
+    run: { 'cast:ab_tide': tide, 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
     status: { ab_sunk: { slow: .45, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, .9), draw: clings },
+      ab_swept: { hold: true, max: 1.2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, TIDE.fly * .8), draw: clings },
       ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
       ab_snuff: { snuff: true, light: true, boss: 1, max: P.snuff, draw: clings }, ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
-    attack, hit, deal, hurt, pack, world, zoom, under, over, reset, leave, style: 'Darkness',
+    attack, hit, deal, hurt, pack, world, zoom, under, over, reset, leave, style: 'Darkness', things, tick, gear: wake,
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
+    hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'],
       fruit_abyss_x: ['.........', '.........', '...kkk...', '.kkwwwkk.', 'kwwwkwwwk', 'kwwkkkwwk', 'kwwwwwwwk', '.kkwwwkk.', '...kkk...'],
       fruit_abyss_c: ['w...w...w', '.w..w..w.', '..wkkkw..', '..kkkkk..', 'wwkkkkkww', '..kkkkk..', '..wkkkw..', '.w..w..w.', 'w...w...w'],
