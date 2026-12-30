@@ -5,7 +5,7 @@
 'use strict';
 (() => {
   const K = window.FRUITKIT; if (!K) return;
-  const { PI, sin, cos, round, min, max, abs, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), rnd = (i) => { const v = sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const { PI, sin, cos, atan2, round, min, max, abs, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), rnd = (i) => { const v = sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
   // ================= rules =================
   // built = hits in the chain · slow = the whole blow takes this many times the weapon's own · lashReach, tug, near, drag = the third hit (how far, pixels dragged at most, never closer than, seconds) · last* = the fourth
@@ -266,54 +266,131 @@
     const k = clamp(f.t / SUN.grow, 0, 1) * (1 - clamp((f.t - SUN.hold) / .3, 0, 1)); if (k <= 0) return;
     for (const [m, a] of [[1, .22], [.78, .22], [.56, .24]]) { const rx = 400 * m * k * f.big, ry = 190 * m * k * f.big; g.fillStyle = `rgba(8,2,20,${a})`; for (let j = -round(ry / 2) * 2; j <= ry; j += 2) { const w = round(rx * sqrt(max(0, 1 - (j / ry) ** 2)) / 2) * 2; if (w > 0) g.fillRect(round(f.x / 2) * 2 - w, round(f.y / 2) * 2 + j, w * 2, 2); } }
   }
+  // real lightning (Nick), as it is in the sky: one crooked channel that thins as it goes, forks that leave it at a slant, twigs on the forks, never an even zigzag
+  function channel(a, b, sd, deep) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy); if (!deep || l < 6) return [a, b];
+    const o = (rnd(sd) - .5) * l * .42, t = .38 + rnd(sd + 5) * .24, mid = [a[0] + dx * t - dy / l * o, a[1] + dy * t + dx / l * o];
+    return [...channel(a, mid, sd * 1.37 + 1.1, deep - 1), ...channel(mid, b, sd * 1.91 + 2.3, deep - 1).slice(1)];
+  }
+  // one stroke and all that leaves it: [points, rank] · rank 0 the channel, 1 a fork, 2 a twig
+  function stroke(out, a, b, sd, rank = 0) {
+    const P = channel(a, b, sd, rank ? 4 : 6); out.push([P, rank]); if (rank > 1) return out;
+    const l = hypot(b[0] - a[0], b[1] - a[1]), head = atan2(b[1] - a[1], b[0] - a[0]), n = rank ? 2 : 5;
+    for (let i = 0; i < n; i++) { const at = .1 + .76 * (i + rnd(sd + i * 9.7)) / n, q = P[Math.floor(at * (P.length - 1))], turn = head + (rnd(sd + i * 3.3) < .5 ? -1 : 1) * (.35 + .6 * rnd(sd + i * 5.1)), len = l * (.12 + .28 * rnd(sd + i * 7.9)) * (1 - at * .5); stroke(out, q, [q[0] + cos(turn) * len, q[1] + sin(turn) * len], sd * 1.13 + i * 17.7 + 4, rank + 1); }
+    return out;
+  }
+  // many strokes as one body, on the half-size sheet: all the glow first, then the light, then the white heart. thick = how heavy, a = how bright
+  function strikes(g, L, thick = 1, a = 1) {
+    if (!L.length || a <= 0) return; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, col, alpha, ranks] of [[13, '#7a22d8', .16, 1], [7, '#9b3ee0', .34, 2], [3.4, '#c48cff', .9, 3], [1.5, '#ffffff', 1, 2]]) {
+      g.strokeStyle = col; g.globalAlpha = alpha * a;
+      for (let rank = 0; rank < ranks; rank++) for (let part = 0; part < 3; part++) { // each thins toward its tip
+        g.lineWidth = max(.8, w * thick * [1, .55, .34][rank] * [1, .72, .46][part]); g.beginPath();
+        for (const [P, r] of L) { if (r !== rank) continue; const n = P.length - 1, i0 = Math.floor(n * part / 3), i1 = Math.floor(n * (part + 1) / 3); if (i1 <= i0) continue; g.moveTo(P[i0][0], P[i0][1]); for (let i = i0 + 1; i <= i1; i++) g.lineTo(P[i][0], P[i][1]); }
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  // the light where a bolt meets the ground
+  function flare(g, x, y, r, a) { for (const [q, col, al] of [[1, '#7a22d8', .3], [.6, '#c48cff', .55], [.28, '#ffffff', 1]]) { g.globalAlpha = al * a; g.fillStyle = col; g.beginPath(); g.ellipse(x, y, r * q, r * q * .5, 0, 0, PI * 2); g.fill(); } g.globalAlpha = 1; }
+
+  // fire and dark that churn: a sheet of soft noise, read round and outward from the heart of a burst, so that no edge is ever a neat shape
+  let CHURN = null;
+  function churn() {
+    if (CHURN) return CHURN; CHURN = new Float32Array(65536);
+    for (const [cell, amp] of [[64, .46], [32, .27], [16, .17], [8, .1]]) { const n = 256 / cell, at = (i, j) => rnd(((i % n) * 57 + (j % n)) * 1.31 + cell * 7.7);
+      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = Math.floor(x / cell), j = Math.floor(y / cell), u = x / cell - i, v = y / cell - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); CHURN[y * 256 + x] += amp * ((at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv); } }
+    return CHURN;
+  }
+  const abgr = (hex, a = 255) => ((a << 24) | (parseInt(hex.slice(5, 7), 16) << 16) | (parseInt(hex.slice(3, 5), 16) << 8) | parseInt(hex.slice(1, 3), 16)) >>> 0;
+  const BLAST = [[.3, abgr('#ffffff')], [.42, abgr('#eeddff')], [.54, abgr('#c48cff')], [.66, abgr('#8a30e0')], [.78, abgr('#4a1478')], [1, abgr('#06020e')], [1.06, abgr('#4a1478', 150)]];
+  const SWALLOW = [[.95, abgr('#000000')], [.975, abgr('#06020e')], [.995, abgr('#4a1478')], [1.012, abgr('#c48cff')], [1.03, abgr('#8a30e0')], [1.09, abgr('#4a1478', 120)]];
+  const fireBuf = typeof document === 'object' ? document.createElement('canvas') : {}; let fireImg = null, firePix = null;
+  function fireOpen(w, h) { if (fireBuf.width !== w || fireBuf.height !== h || !fireImg) { fireBuf.width = w; fireBuf.height = h; fireImg = fireBuf.getContext('2d').createImageData(w, h); firePix = new Uint32Array(fireImg.data.buffer); } firePix.fill(0); }
+  // one round of it: R = how far, hole = how much of the middle has already burnt away, rough = how ragged, flow = how fast it pours outward
+  function ball(cx, cy, R, pal, sd, flow, rough = .7, hole = 0, rim = 0) {
+    const N = churn(), W = fireBuf.width, H = fireBuf.height, last = pal[pal.length - 1][0], reach = R * (last + rough * .5);
+    if (R < 2) return;
+    for (let y = max(0, Math.floor(cy - reach * .82)), y1 = min(H, Math.ceil(cy + reach * .82)); y < y1; y++) {
+      const dy = (y - cy) / .82;
+      for (let x = max(0, Math.floor(cx - reach)), x1 = min(W, Math.ceil(cx + reach)); x < x1; x++) {
+        const dx = x - cx, r = Math.sqrt(dx * dx + dy * dy); if (r > reach) continue;
+        const ax = (Math.atan2(dy, dx) * 40.744 + sd * 37) & 255, n = N[(((r * 220 / (R + 60) - flow) & 255) << 8) | ax], n2 = N[(((r * .9 - flow * 1.7 + 90) & 255) << 8) | ((ax * 3 + 31) & 255)];
+        if (hole > 0 && r * (1 + (n2 - .5) * .9) < hole) { if (rim && r * (1 + (n2 - .5) * .9) > hole - rim) firePix[y * W + x] = BLAST[3][1]; continue; }
+        const q = r / R + (n * .72 + n2 * .28 - .5) * rough * 2;
+        for (let i = 0; i < pal.length; i++) if (q < pal[i][0]) { firePix[y * W + x] = pal[i][1]; break; }
+      }
+    }
+  }
+  function fireShow(g, a) { fireBuf.getContext('2d').putImageData(fireImg, 0, 0); g.globalAlpha = a; g.drawImage(fireBuf, 0, 0); g.globalAlpha = 1; }
+
+  // while it hangs there, lightning leaves it and strikes the island, and crawls over its own skin
+  function thunder(g, f, s, vx, vy, m) {
+    const t = f.t, cx = (s.x - vx) / 2, cy = (s.y - vy) / 2, R = 118 * f.big * clamp(t / SUN.grow, .15, 1) * m, L = [], S = [], hits = [];
+    for (let i = 0; i < 6; i++) { // each its own clock: it cracks, holds a moment bright, and is gone
+      const p = t * (2.6 + rnd(i) * 1.4) + rnd(i + 3) * 3, n = Math.floor(p), u = p - n; if (u > .5 || t < .55) continue;
+      const sd = n * 13.7 + i * 101, a = rnd(sd + 1) * PI * 2, x = (f.x + cos(a) * (130 + 420 * rnd(sd + 2)) * f.big - vx) / 2, y = (f.y + sin(a) * (60 + 170 * rnd(sd + 3)) * f.big - vy) / 2;
+      const from = atan2(y - cy, x - cx) + (rnd(sd + 4) - .5) * .7, fade = u < .18 ? 1 : 1 - (u - .18) / .32;
+      stroke(L, [cx + cos(from) * R * .86, cy + sin(from) * R * .86], [x, y], sd + Math.floor(u * 7) * .01); hits.push([x, y, fade]);
+    }
+    for (let i = 0; i < 4; i++) { const sd = Math.floor(t * 14) * 7.3 + i * 31, a = rnd(sd) * PI * 2, b = a + (.5 + rnd(sd + 1)) * (i % 2 ? 1 : -1); stroke(S, [cx + cos(a) * R, cy + sin(a) * R], [cx + cos(b) * R * 1.12, cy + sin(b) * R * 1.12], sd, 1); }
+    for (const [x, y, a] of hits) flare(g, x, y, 34 * m * f.big, a);
+    strikes(g, L, 1.1 * m); strikes(g, S, .9 * m);
+  }
+
   // the end of it, painted on a sheet half the view's size and laid on two for one, so it keeps the game's pixels
   const veil = typeof document === 'object' ? document.createElement('canvas') : {};
-  // a ragged round of claws: n points about (x, y), radius R, every other one reaching out by jag
-  const burr = (x, y, R, n, jag, sd, turn = 0) => { const P = []; for (let i = 0; i < n * 2; i++) { const a = turn + i * PI / n + (rnd(sd + i * 1.7) - .5) * PI / n, r = R * (i % 2 ? 1 - jag * (.3 + .7 * rnd(sd + i * 3.1)) : 1 + jag * rnd(sd + i * 5.3)); P.push([x + cos(a) * r, y + sin(a) * r]); } return P; };
   function cataclysm(ctx, W, f) {
-    const t = f.t; if (t < SUN.engulf) return;
+    const t = f.t; if (t < .55) return;
     const V = W.view(), GW = Math.ceil(V.w / 2) + 2, GH = Math.ceil(V.h / 2) + 2, vx = Math.floor(V.x / 2) * 2, vy = Math.floor(V.y / 2) * 2;
     if (veil.width !== GW || veil.height !== GH) { veil.width = GW; veil.height = GH; }
     const g = veil.getContext('2d'), s = sunAt(f), cx = (s.x - vx) / 2, cy = (s.y - vy) / 2, D = hypot(GW, GH), m = GW / 800;
     g.clearRect(0, 0, GW, GH); g.globalAlpha = 1;
-    if (t < SUN.hold) { // the sun swells past its own edge and eats the whole of the world
+    if (t < SUN.engulf) thunder(g, f, s, vx, vy, m);
+    else if (t < SUN.hold) { // the sun swells past its own edge and eats the whole of the world
       const k = clamp((t - SUN.engulf) / (SUN.black - SUN.engulf), 0, 1), R = (105 * f.big + D * 1.15 * k * k * k) * m;
       if (k < 1) {
-        const turn = t * 2.4;
-        for (const [more, col] of [[16, 'rgba(124,42,220,.35)'], [7, '#4a1478'], [4, '#9b3ee0'], [1.5, '#e8c8ff'], [0, '#06020e']]) poly(g, col, burr(cx, cy, R + more * m, 11, .22, 7, turn));
-        g.globalAlpha = 1;
+        fireOpen(GW, GH); ball(cx, cy, R, SWALLOW, 3, t * 70, .16); fireShow(g, 1);
+        const L = []; for (let i = 0; i < 9; i++) { const sd = Math.floor(t * 13 + i * .37) * 11.3 + i * 77, a = i * .698 + rnd(sd) * .6, far = R + (70 + 190 * rnd(sd + 2)) * m; stroke(L, [cx + cos(a) * R * .9, cy + sin(a) * R * .75], [cx + cos(a) * far, cy + sin(a) * far * .82], sd, i % 3 ? 1 : 0); }
+        strikes(g, L, m);
       } else { g.fillStyle = '#000000'; g.fillRect(0, 0, GW, GH); }
-      const c = clamp((t - SUN.hold + .4) / .4, 0, 1); // in the dark, one point of light trembles, and the black splits
+      const c = clamp((t - SUN.hold + .4) / .4, 0, 1); // in the dark, one point of light trembles, and lightning splits the black
       if (c > 0) {
-        for (let i = 0; i < 9; i++) { const a = i * .698 + rnd(i) * .5, far = D * .75 * c * c * (.5 + rnd(i + 3)); zigzag(g, cx, cy, cx + cos(a) * far, cy + sin(a) * far, i * 31 + Math.floor(t * 20), 2 + round(c * 3)); }
-        poly(g, '#8a30e0', burr(cx, cy, (10 + 34 * c * c) * m, 8, .5, Math.floor(t * 30))); poly(g, '#ffffff', burr(cx, cy, (5 + 20 * c * c) * m, 8, .45, Math.floor(t * 30) + 5));
+        const L = []; for (let i = 0; i < 8; i++) { const sd = i * 31 + Math.floor(t * 20) * .73, a = i * .785 + rnd(i) * .5, far = D * .72 * c * c * (.5 + .7 * rnd(i + 3)); stroke(L, [cx, cy], [cx + cos(a) * far, cy + sin(a) * far], sd, i % 2); }
+        strikes(g, L, (.6 + c) * m);
+        fireOpen(GW, GH); ball(cx, cy, (8 + 40 * c * c) * m, BLAST, 5, t * 300, .6); fireShow(g, 1);
       }
     } else { // and it all blows apart
       const d = t - SUN.hold, beat = Math.floor(d * 24);
       if (d < .2) { // two hard stills and a third: white, black, white
         const white = d < .07 || d >= .14; g.fillStyle = white ? '#ffffff' : '#000000'; g.fillRect(0, 0, GW, GH);
-        for (let i = 0; i < 60; i++) { const a = i / 60 * PI * 2 + rnd(i + beat) * .1, r0 = (30 + 80 * rnd(i + 5 + beat)) * m, w = .006 + rnd(i * 3 + beat) * .016; poly(g, white ? '#06020e' : i % 3 ? '#ffffff' : '#ab63f2', [[cx + cos(a) * r0, cy + sin(a) * r0], [cx + cos(a - w) * D, cy + sin(a - w) * D], [cx + cos(a + w) * D, cy + sin(a + w) * D]]); }
-        poly(g, white ? '#06020e' : '#ffffff', burr(cx, cy, 62 * m, 12, .5, beat)); poly(g, white ? '#ffffff' : '#06020e', burr(cx, cy, 34 * m, 12, .5, beat + 9));
+        const L = []; for (let i = 0; i < 12; i++) { const sd = i * 19 + beat * 53, a = i / 12 * PI * 2 + rnd(sd) * .4; stroke(L, [cx + cos(a) * 30 * m, cy + sin(a) * 30 * m], [cx + cos(a) * D * .8, cy + sin(a) * D * .8], sd, i % 3 ? 1 : 0); }
+        if (white) { g.strokeStyle = '#06020e'; g.lineCap = 'round'; for (const [P, rank] of L) { g.lineWidth = [8, 4, 2][rank] * m; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
+        else strikes(g, L, 1.8 * m);
+        fireOpen(GW, GH); ball(cx, cy, 80 * m, white ? [[.45, BLAST[0][1]], [1, BLAST[5][1]]] : [[.45, BLAST[5][1]], [1, BLAST[0][1]]], 9 + beat, beat * 40, .8); fireShow(g, 1);
       } else {
-        const u = d - .2, k = clamp(u / .55, 0, 1), e = 1 - (1 - k) ** 3, R = (60 + D * 1.2 * e) * m;
-        if (u < .75) { // the fireball of the dark: shell inside shell, then it opens from the middle and the world shows through
-          g.globalAlpha = 1 - clamp((u - .5) / .25, 0, 1);
-          for (const [q, col, jag, sd] of [[1, '#06020e', .3, 1], [.9, '#4a1478', .32, 2], [.78, '#8a30e0', .34, 3], [.64, '#d3a4ff', .36, 4], [.5, '#ffffff', .4, 5]]) poly(g, col, burr(cx, cy, R * q, 16, jag, sd * 13 + beat));
-          if (u > .14) { g.globalCompositeOperation = 'destination-out'; poly(g, '#000', burr(cx, cy, D * 1.5 * ((u - .14) / .6) ** 1.6, 18, .28, 99 + beat)); g.globalCompositeOperation = 'source-over'; }
-          g.globalAlpha = 1;
+        const u = d - .2, k = clamp(u / .55, 0, 1), e = 1 - (1 - k) ** 3, R = (60 + D * 1.05 * e) * m;
+        if (u < .8) { // the fireball of the dark pours outward, then it burns open from the middle and the world shows through
+          fireOpen(GW, GH); ball(cx, cy, R, BLAST, 2, u * 260, .62, u > .14 ? D * 1.5 * ((u - .14) / .66) ** 1.5 * m : 0, 14 * m); fireShow(g, 1 - clamp((u - .56) / .24, 0, 1));
         }
-        // shock rings, one after another
-        for (const [late, col, th] of [[0, '#ffffff', 22], [.12, '#d3a4ff', 16], [.26, '#06020e', 26], [.45, '#8a30e0', 12]]) {
-          const v = (u - late) / .8; if (v <= 0 || v >= 1) continue; const r = (20 + D * (1 - (1 - v) ** 2)) * m, w = th * (1 - v) * m;
-          g.fillStyle = col; for (let i = 0, n = round(r * 1.6) + 20; i < n; i++) { const a = i / n * PI * 2; g.fillRect(round(cx + cos(a) * r - w / 2), round(cy + sin(a) * r * .62 - w / 2), Math.ceil(w), Math.ceil(w)); }
+        // shock rings, one after another, thin and see-through
+        for (const [late, col, th, al] of [[0, '#ffffff', 9, .9], [.14, '#d3a4ff', 7, .7], [.32, '#8a30e0', 5, .6]]) {
+          const v = (u - late) / .8; if (v <= 0 || v >= 1) continue; const r = (20 + D * (1 - (1 - v) ** 2)) * m;
+          g.strokeStyle = col; g.lineWidth = max(1, th * (1 - v) * m); g.globalAlpha = al * (1 - v); g.beginPath(); g.ellipse(cx, cy, r, r * .62, 0, 0, PI * 2); g.stroke(); g.globalAlpha = 1;
         }
-        // spears of dark and light flung out, rubble with them
-        for (let i = 0; i < 90; i++) { const v = u / (.5 + .7 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + rnd(i + 1), far = (30 + D * .9 * (1 - (1 - v) ** 2)) * m, len = (90 * (1 - v) + 6) * m, w = (1 - v) * (2 + 7 * rnd(i + 2)) * m; poly(g, ['#06020e', '#ffffff', '#ab63f2', '#06020e'][i % 4], [[cx + cos(a) * far - sin(a) * w, cy + sin(a) * far * .7 + cos(a) * w], [cx + cos(a) * (far + len), cy + sin(a) * (far + len) * .7], [cx + cos(a) * far + sin(a) * w, cy + sin(a) * far * .7 - cos(a) * w]]); }
-        if (u < .5) for (let i = 0; i < 8; i++) { const a = i * .785 + rnd(i + beat), far = D * (.3 + .6 * rnd(i * 3 + beat)); zigzag(g, cx, cy, cx + cos(a) * far, cy + sin(a) * far * .7, i * 17 + beat * 101, 5); }
-        // and it goes on going off all over the island
-        for (let i = 0; i < 18; i++) { const v = (u - .1 - i * .06) / .42; if (v <= 0 || v >= 1) continue; const x = (f.x + (rnd(i * 4.3) - .5) * 1100 * f.big - vx) / 2, y = (f.y + (rnd(i * 9.1) - .5) * 560 * f.big - vy) / 2, r = (14 + 70 * (1 - (1 - v) ** 3)) * m * (.6 + .7 * rnd(i));
-          if (v < .6) for (const [q, col] of [[1, '#06020e'], [.82, '#8a30e0'], [.6, '#d3a4ff'], [.36, '#ffffff']]) poly(g, col, burr(x, y, r * q * (1 - v * .3), 9, .45, i * 7 + beat));
-          else { g.fillStyle = '#06020e'; for (let j = 0; j < 26; j++) { const a = j / 26 * PI * 2; g.fillRect(round(x + cos(a) * r), round(y + sin(a) * r * .7), Math.ceil(4 * (1 - v) * m * 2), Math.ceil(4 * (1 - v) * m * 2)); } } }
+        // embers and torn dark flung out, each a short hot streak that slows and falls
+        for (let i = 0; i < 150; i++) { const v = u / (.5 + .9 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + rnd(i + 1), go = (q) => { const far = (30 + D * .85 * (1 - (1 - q) ** 2) * (.4 + .7 * rnd(i + 4))) * m; return [cx + cos(a) * far, cy + sin(a) * far * .7 + q * q * 90 * m]; }, p = go(v), o = go(max(0, v - .09));
+          g.strokeStyle = ['#ffffff', '#c48cff', '#06020e'][i % 3]; g.lineWidth = max(1, (1 - v) * (1.5 + 2.5 * rnd(i + 2)) * m); g.globalAlpha = 1 - v * v; g.beginPath(); g.moveTo(o[0], o[1]); g.lineTo(p[0], p[1]); g.stroke(); }
+        g.globalAlpha = 1;
+        // lightning thrown out of the heart of it
+        if (u < .55) { const L = []; for (let i = 0; i < 9; i++) { const sd = i * 17 + beat * 101, a = i * .698 + rnd(sd) * .5, far = D * (.3 + .6 * rnd(sd + 1)); stroke(L, [cx, cy], [cx + cos(a) * far, cy + sin(a) * far * .75], sd, i % 2); } strikes(g, L, 1.5 * m, 1 - clamp((u - .3) / .25, 0, 1)); }
+        // and it goes on going off all over the island, each struck from the sky
+        fireOpen(GW, GH); const L = [], lit = [];
+        for (let i = 0; i < 14; i++) { const v = (u - .2 - i * .075) / .45; if (v <= -.18 || v >= 1) continue; const x = (f.x + (rnd(i * 4.3) - .5) * 1100 * f.big - vx) / 2, y = (f.y + (rnd(i * 9.1) - .5) * 560 * f.big - vy) / 2, r = (16 + 62 * (1 - (1 - max(0, v)) ** 3)) * m * (.6 + .7 * rnd(i));
+          if (v < .16) { stroke(L, [x + (rnd(i + beat) - .5) * 120, y - 260 * m], [x, y], i * 7 + beat * 3.1); lit.push([x, y]); }
+          if (v > 0) ball(x, y, r, BLAST, i + 11, v * 90, .68, v > .35 ? r * 1.7 * ((v - .35) / .65) : 0, 4 * m); }
+        fireShow(g, 1); for (const [x, y] of lit) flare(g, x, y, 40 * m, 1); strikes(g, L, m);
         const flash = clamp(1 - u / .3, 0, 1); if (flash > 0) { g.globalAlpha = flash * .6; g.fillStyle = '#f4eaff'; g.fillRect(0, 0, GW, GH); g.globalAlpha = 1; }
       }
     }
@@ -340,15 +417,6 @@
       xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) g.fillRect(round(xs[i]), y, max(1, round(xs[i + 1]) - round(xs[i])), 1);
     }
   }
-  function zigzag(g, x0, y0, x1, y1, seed, w) { // broken, forked purple lightning
-    let px = x0, py = y0; const n = 11;
-    for (let i = 1; i <= n; i++) {
-      const k = i / n, x = x0 + (x1 - x0) * k + (i < n ? (rnd(seed + i * 3.3) - .5) * 34 : 0), y = y0 + (y1 - y0) * k + (i < n ? (rnd(seed + i * 7.1) - .5) * 14 : 0);
-      for (const [col, t] of [['#8a30e0', w + 3], ['#f0dcff', w]]) poly(g, col, [[px - t / 2, py], [px + t / 2, py], [x + t / 2, y], [x - t / 2, y]]);
-      if (w > 2 && i % 4 === 2) zigzag(g, x, y, x + (rnd(seed + i) - .5) * 180, y + 40 + rnd(seed * i) * 70, seed * 1.7 + i, 1);
-      px = x; py = y;
-    }
-  }
   function title(ctx, W) {
     const q = SUNS.find((o) => o.t >= TITLE.from && o.t < TITLE.out + TITLE.gone && heard(o, W)); if (!q || !TITLE.art.complete || !TITLE.art.width) return;
     const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2);
@@ -363,7 +431,7 @@
     g.globalAlpha = .8 * fade;
     for (let i = 0; i < 46; i++) { const t = rnd(i * 9.7 + beat) * 6.283, r0 = (.3 + rnd(i * 3.1 + beat) * .14) * GW, w = .006 + rnd(i + beat * 2.2) * .008; poly(g, i % 3 ? '#06020e' : '#d3a4ff', [[cx + cos(t) * r0, cy + sin(t) * r0 * .7], [cx + cos(t - w) * R, cy + sin(t - w) * R], [cx + cos(t + w) * R, cy + sin(t + w) * R]]); }
     g.globalAlpha = 1;
-    if (out < .3) for (let i = 0; i < 3; i++) { const n = Math.floor(a * 9) * 13 + i * 101; if (rnd(n) > .3) zigzag(g, rnd(n + 1) * GW, -8, cx + (rnd(n + 2) - .5) * GW * .7, GH * (.3 + rnd(n + 3) * .4), n, 4); }
+    if (out < .3) { const L = []; for (let i = 0; i < 3; i++) { const n = Math.floor(a * 9) * 13 + i * 101; if (rnd(n) > .3) stroke(L, [rnd(n + 1) * GW, -8], [cx + (rnd(n + 2) - .5) * GW * .7, GH * (.3 + rnd(n + 3) * .4)], n); } strikes(g, L, m); }
     // rings from the slam
     for (let j = 0; j < 3; j++) { const k = (a - j * .13) / .5; if (k <= 0 || k >= 1) continue; const r = k * GW * .62, t = (1 - k) * 14; g.globalAlpha = 1 - k; for (let i = 0; i < 40; i++) { const u = i * .15708, v = u + .15708; poly(g, j === 1 ? '#8a30e0' : '#f0dcff', [[cx + cos(u) * r, cy + sin(u) * r * .55], [cx + cos(v) * r, cy + sin(v) * r * .55], [cx + cos(v) * (r - t), cy + sin(v) * (r - t) * .55], [cx + cos(u) * (r - t), cy + sin(u) * (r - t) * .55]]); } }
     g.globalAlpha = 1;
