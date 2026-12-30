@@ -27,5 +27,7 @@
 
 Tests: `node tools/test_hie_awake.js` and `... online`.
 
-### Frozen World: voice and words
-`voice/frozen-world.mp3` shouts 「世界ごと！凍りつけぇぇっ！！」 as the move is called, with the English line "Freeze over, and the whole world with you!" under the picture. The caster and pirates within 1000 px hear and see it; Settings "Sound: Off" mutes it. The voice is synthetic: Supertonic 3 (Copyright (c) 2026 Supertone Inc., model licence OpenRAIL-M), run through sherpa-onnx, then made deeper and roughened into a shout with WORLD (pyworld), about 100 Hz.
+### Frozen World: the name on screen
+As the mountain erupts, アイスワールド (Ice World) slams on letter by letter in the style of a Pokémon Mega card, with rays, speed lines, frost lightning, ice shards, rings and snow, and breaks apart at the shatter. The pirate who cast it and pirates within 1000 px see it. The lettering is `fx/ice-world.png` (7 cells of 132x150 game pixels), drawn from Noto Sans JP Black (SIL Open Font Licence). There is no voice line (Nick asked for it to be removed).
+
+The mountain itself is one glacier (the design Nick picked, "Real glacier"): `fx/glacier.png`, painted by `tools/make_glacier.py` and cut into nine upright pieces (`GLACIER` in `fruit-hie.js`) that rise from the ground, hide behind pirates and break apart at the shatter.
