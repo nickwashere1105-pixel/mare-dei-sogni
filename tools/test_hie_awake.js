@@ -37,6 +37,10 @@ async function main() {
     const l = await lost(); check('the bird hits those in its way, and the one at the end twice as hard, never the one behind', l[0] > 0 && l[1] > l[0] * 1.3 && l[2] === 0, JSON.stringify(l));
     check('and leaves them frozen', await P.evaluate(() => !!(window.__E[0].marks && window.__E[0].marks.hie_age) || window.__E[0].holdCd > 0));
     check('it has a cooldown', (await info(P)).fcd > 5, JSON.stringify(await info(P)));
+    { const at = await calm(P); await foes([[120, 0], [150, 10], [-90, 0]], at); await wait(400); await press(P, 'KeyX'); await wait(100); const x = await P.evaluate(() => window.__game.player.move && window.__game.player.move.clip); check('awake, X is the Time Capsule', x === 'cast:hie_capsule', String(x));
+      await wait(1300); await snap(P, 'sealed'); const first = await lost(); check('the capsule seals those where it forms, never the one behind', first[0] > 0 && first[1] > 0 && first[2] === 0, JSON.stringify(first));
+      check('and holds them', await P.evaluate(() => !!(window.__E[0].marks && window.__E[0].marks.hie_seal)));
+      await wait(2600); const then = await lost(); check('then it bursts and hurts them again, harder', then[0] > first[0] * 2 && then[1] > first[1] * 2 && then[2] === 0, JSON.stringify([first, then])); }
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is the spears again', (await info(P)).z === 'cast:hie_partisan');
@@ -54,6 +58,7 @@ async function main() {
     const from = await calm(Q); await wait(500); await foes([[110, 0], [225, 10]], from); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyZ'); await wait(700); await snap(P, 'host-sees'); await wait(1600);
     const l = await lost(); check('a guest’s Pheasant Beak hits the host’s enemies', l[0] > 0 && l[1] > 0, JSON.stringify(l));
+    { const at = await calm(Q); await wait(400); await foes([[120, 0]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600); await press(Q, 'KeyX'); await wait(1400); await snap(P, 'host-capsule'); const first = await lost(); await wait(3200); const then = await lost(); check('a guest’s Time Capsule seals the host’s enemy, then bursts', first[0] > 0 && then[0] > first[0] * 2, JSON.stringify([first, then])); }
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[0]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));
