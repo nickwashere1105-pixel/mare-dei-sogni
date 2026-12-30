@@ -5,7 +5,7 @@
 'use strict';
 (() => {
   const K = window.FRUITKIT; if (!K) return;
-  const { PI, sin, cos, round, min, max, abs, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), rnd = (i) => { const v = sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const { PI, sin, cos, atan2, round, min, max, abs, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), rnd = (i) => { const v = sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
   // ================= rules =================
   // built = hits in the chain · slow = the whole blow takes this many times the weapon's own · lashReach, tug, near, drag = the third hit (how far, pixels dragged at most, never closer than, seconds) · last* = the fourth
@@ -44,20 +44,22 @@
   // rx, ry = the pool · reach / ahead = after a locked enemy, or without one · shut = seconds it stays open · first = share of the damage on stepping in, the rest when it shuts · tug = most pixels drawn inward
   const X = { wu: .5, act: .25, rec: .4, rx: 92, ry: 52, reach: 190, ahead: 100, shut: 1.5, first: .15, tug: 60 };
   const FIELDS = []; // the pools of this pirate that are still open: only the owner strikes with them
-  const inside = (f, t) => ((t.x - f.x) / (X.rx + t.r)) ** 2 + ((t.y - f.y) / (X.ry + t.r * .6)) ** 2 <= 1;
-  function horizon(p, m, dt, W) {
+  const inside = (f, t) => { const R = f.R || X; return ((t.x - f.x) / (R.rx + t.r)) ** 2 + ((t.y - f.y) / (R.ry + t.r * .6)) ** 2 <= 1; };
+  // X, and awakened X, open where a locked enemy stands, or ahead: R = the rules of the one that is cast
+  const opens = (R) => (p, m, dt, W) => {
     if (p.t < m.wu) { // the mark follows a locked enemy until the palm hits the ground
-      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < X.reach ? p.lock : null;
-      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * X.ahead), round(sin(p.face) * X.ahead * .8)];
-    } else if (!m.sent) { m.sent = 1; FIELDS.push({ x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), m: { ...m } }); }
-  }
+      const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < R.reach ? p.lock : null;
+      m.x = L ? [round(L.x - p.x), round(L.y - p.y)] : [round(cos(p.face) * R.ahead), round(sin(p.face) * R.ahead * .8)];
+    } else if (!m.sent) { m.sent = 1; FIELDS.push({ R, x: p.x + m.x[0], y: p.y + m.x[1], t: 0, got: new Set(), m: { ...m } }); }
+  };
+  const horizon = opens(X);
   function drink(W, dt) {
     for (let i = FIELDS.length - 1; i >= 0; i--) {
-      const f = FIELDS[i]; f.t += dt; const shut = f.t >= X.shut;
+      const f = FIELDS[i], R = f.R; f.t += dt; const shut = f.t >= R.shut;
       for (const t of W.targets()) {
         if (!inside(f, t)) continue; const ang = Math.atan2(t.y - f.y, t.x - f.x);
-        if (shut) W.damage(t, { ...f.m, m: 1 - X.first, knock: 1, zx: 2 }, ang);
-        else if (!f.got.has(t)) { f.got.add(t); W.damage(t, { ...f.m, m: X.first, stag: 0, knock: 1, zx: 1, pool: [f.x, f.y, X.shut - f.t] }, ang); }
+        if (shut) W.damage(t, { ...f.m, m: 1 - R.first, knock: 1, zx: R.toss ? 3 : 2 }, ang);
+        else if (!f.got.has(t)) { f.got.add(t); W.damage(t, { ...f.m, m: R.first, stag: 0, knock: 1, zx: 1, tug: R.tug, pool: [f.x, f.y, R.shut - f.t] }, ang); }
       }
       if (shut) FIELDS.splice(i, 1);
     }
@@ -87,7 +89,379 @@
       if (boom) STARS.splice(i, 1);
     }
   }
-  const pack = (p) => [p.abFed || 0];
+  const pack = (p) => [p.abFed || 0, p.awake > 0 ? 1 : 0];
+
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: all three built =================
+  const AWAKE = { time: 20, cd: 60 };
+  const awakeOf = (q, me) => (q === me ? q.awake > 0 : !!(q.fk && q.fk[1]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const max = (window.COMBAT.FRUITS.abyss.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Darkness mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#e2c4ff', true); W.shake(10); W.noise(1.1, .22, 140); W.tone(46, .9, 'sine', .2, -14); [220, 165, 110].forEach((f, i) => W.tone(f, .5, 'sawtooth', .05, -60, i * .09));
+    LAND.push({ x: p.x, y: p.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 });
+    return true;
+  }
+  function tick(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); }
+
+  // ---------- Z awakened, Black Tide: a wave of dark full of hands rears up and rolls over them, carries them off and breaks ----------
+  // far = how far it rolls · fly = seconds it rolls · side = how far to each side it takes · blast = how wide it breaks · path / burst = shares of its damage
+  const TIDE = { wu: .6, act: .3, rec: .4, from: 20, far: 230, fly: 1, side: 52, blast: 86, path: .6, burst: .5, gone: .5 };
+  const tideAt = (f) => { const k = clamp(f.t / TIDE.fly, 0, 1), d = TIDE.from + TIDE.far * k * k * (2 - k); return { x: f.x + cos(f.a) * d, y: f.y + sin(f.a) * d, d }; };
+  const SURGE = []; // this pirate's own waves: only the owner strikes with them
+  const TIDES = []; // every wave that is seen
+  function surge(W, dt) {
+    for (let i = SURGE.length - 1; i >= 0; i--) {
+      const f = SURGE[i]; f.t += dt; const q = tideAt(f), end = f.t >= TIDE.fly;
+      for (const t of W.targets()) {
+        const along = (t.x - f.x) * cos(f.a) + (t.y - f.y) * sin(f.a), across = (t.y - f.y) * cos(f.a) - (t.x - f.x) * sin(f.a);
+        if (!f.got.has(t) && along > 0 && along < q.d + 34 + t.r && abs(across) < TIDE.side + t.r) { f.got.add(t); W.damage(t, { ...f.m, m: TIDE.path, knock: 1, zt: 1, carry: [round(max(0, TIDE.from + TIDE.far + 16 - along)), TIDE.fly - f.t, f.a] }, f.a); }
+        if (end && hypot(t.x - q.x, t.y - q.y) < TIDE.blast + t.r) W.damage(t, { ...f.m, m: TIDE.burst, knock: 80, zt: 2 }, Math.atan2(t.y - q.y, t.x - q.x));
+      }
+      if (end) SURGE.splice(i, 1);
+    }
+  }
+  function tide(p, m, dt, W) {
+    if (p.t < m.wu || m.sent) return; m.sent = 1;
+    const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < TIDE.far + 60 ? p.lock : null; if (L) p.face = Math.atan2(L.y - p.y, L.x - p.x);
+    SURGE.push({ x: p.x, y: p.y, a: p.face, t: 0, got: new Set(), m: { ...m } });
+  }
+  // the waves that are seen: one for whoever is casting, mine or a friend's
+  function seeTides(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_tide' && !p.away ? p.move : null, on = !!m && p.t >= m.wu;
+      if (on && !p.abTide) { TIDES.push({ x: p.x, y: p.y, a: p.face, t: p.t - m.wu, mine: p === W.player, who: p }); if (hypot(p.x - W.player.x, p.y - W.player.y) < 420) { W.noise(1.3, .24, 220); W.noise(.8, .14, 900); W.tone(52, 1.1, 'sine', .2, -12); W.tone(180, .8, 'sawtooth', .06, -130); W.shake(9); } }
+      p.abTide = on;
+    }
+    for (let i = TIDES.length - 1; i >= 0; i--) {
+      const f = TIDES[i], was = f.t; f.t += dt; if (f.t < .08 && f.who.move) f.a = f.who.face; // a locked enemy turns the pirate as it goes
+      if (was < TIDE.fly && f.t >= TIDE.fly) { const q = tideAt(f); LAND.push({ x: q.x, y: q.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(q.x - W.player.x, q.y - W.player.y) < 420) { W.noise(.9, .3, 110); W.noise(.4, .16, 1600); W.tone(38, 1, 'sine', .28, -14); W.shake(16); if (f.mine) W.freeze(.1); } }
+      if (f.t > TIDE.fly + TIDE.gone) TIDES.splice(i, 1);
+    }
+  }
+  // its drawings are painted ahead of time (tools/make_tide.py): 5 rising, 16 rolling, 7 breaking; the body in the first row goes behind whoever is caught, the claws of the second in front
+  const pic = () => (typeof Image === 'function' ? new Image() : {}); // the check_*.js tools load this file without a browser
+  const SHEET = pic(); SHEET.src = 'fx/abyss-tide.png';
+  const FW = 200, FH = 170, FX0 = 96, FY0 = 134;
+  function tideDraw(g, f, row) {
+    if (!SHEET.width) return;
+    const n = f.t >= TIDE.fly ? 21 + min(6, Math.floor((f.t - TIDE.fly) / TIDE.gone * 7)) : f.t < .25 ? Math.floor(f.t / .05) : 5 + Math.floor((f.t - .25) * 24) % 16;
+    const q = tideAt(f), flip = cos(f.a) < -.01, sm = g.imageSmoothingEnabled;
+    g.save(); g.imageSmoothingEnabled = false; g.translate(round(q.x / 2) * 2, round(q.y / 2) * 2); if (flip) g.scale(-1, 1); g.drawImage(SHEET, n * FW, row * FH, FW, FH, -FX0 * 2, -FY0 * 2, FW * 2, FH * 2); g.restore(); g.imageSmoothingEnabled = sm;
+  }
+  function things(add, g, now, W) {
+    for (const f of TIDES) { const q = tideAt(f); add(q.y - 30, () => tideDraw(g, f, 0), f); add(q.y + 26, () => tideDraw(g, f, 1), f); }
+    for (const f of CROWNS) { add(f.y - CROWN.ry - 14, () => crownDraw(g, f, 0), f); add(f.y + CROWN.ry * .6, () => crownDraw(g, f, 1), f); }
+  }
+  // ---------- X awakened, Fang Crown: a wider hole, a crown of fangs rises round it and shuts over whoever it has ----------
+  // the rules as X's; bite = seconds the fangs take to meet, ending as it shuts · gone = seconds to sink back
+  const CROWN = { wu: .6, act: .3, rec: .4, rx: 132, ry: 66, reach: 200, ahead: 115, shut: 1.8, first: .15, tug: 80, toss: 1, rise: .45, bite: .24, gone: .45 };
+  const CROWNS = []; // every crown that is seen, mine or a friend's
+  function seeCrowns(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_crown' && !p.away ? p.move : null, on = !!(m && p.t >= m.wu && m.x);
+      if (on && !p.abCrown) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], t: p.t - m.wu, mine: p === W.player }; CROWNS.push(f); if (hypot(f.x - W.player.x, f.y - W.player.y) < 420) { W.noise(.9, .24, 120); W.noise(.6, .14, 800); W.tone(60, 1.6, 'sine', .24, -24); W.tone(200, .9, 'sawtooth', .06, -150); W.shake(10); } }
+      p.abCrown = on;
+    }
+    for (let i = CROWNS.length - 1; i >= 0; i--) {
+      const f = CROWNS[i], was = f.t; f.t += dt;
+      if (was < CROWN.shut && f.t >= CROWN.shut) { LAND.push({ x: f.x, y: f.y, n: 6, t: 0, life: .5, sd: Math.random() * 9 }); if (hypot(f.x - W.player.x, f.y - W.player.y) < 420) { W.noise(.7, .3, 130); W.noise(.4, .2, 2200); W.tone(40, 1.1, 'sine', .3, -14); W.tone(130, .6, 'sawtooth', .09, -90); W.shake(18); if (f.mine) W.freeze(.16); } }
+      if (f.t > CROWN.shut + CROWN.gone) CROWNS.splice(i, 1);
+    }
+  }
+  // painted ahead of time (tools/make_crown.py): 8 rising, 16 standing, 6 closing, 7 sinking; the first row goes behind whoever is inside, the second in front
+  const TEETH = pic(); TEETH.src = 'fx/abyss-crown.png';
+  const CW = 200, CH = 170, CX0 = 100, CY0 = 122;
+  function crownDraw(g, f, row) {
+    if (!TEETH.width) return;
+    const t = f.t, bite = CROWN.shut - CROWN.bite;
+    const n = t >= CROWN.shut ? 30 + min(6, Math.floor((t - CROWN.shut) / CROWN.gone * 7)) : t >= bite ? 24 + min(5, Math.floor((t - bite) / CROWN.bite * 6)) : t < CROWN.rise ? Math.floor(t / CROWN.rise * 8) : 8 + Math.floor((t - CROWN.rise) * 18) % 16;
+    const sm = g.imageSmoothingEnabled; g.save(); g.imageSmoothingEnabled = false; g.drawImage(TEETH, n * CW, row * CH, CW, CH, round(f.x / 2) * 2 - CX0 * 2, round(f.y / 2) * 2 - CY0 * 2, CW * 2, CH * 2); g.restore(); g.imageSmoothingEnabled = sm;
+  }
+
+  // ---------- C awakened, Black Sun: a sun of darkness as wide as the island rises over it, drags the land and everyone up into itself, falls in on itself and bursts (Nick: island level) ----------
+  // reach = how far it takes on Dawn Island (all of it), away = elsewhere · grow = seconds to full size · engulf, black = when it starts to swallow everything, and when nothing but dark is left · hold = until it explodes · first = share of the damage on being taken · view = how far the camera draws back
+  const SUN = { wu: 1.3, act: .4, rec: .7, reach: 1200, away: 330, ahead: 90, high: 208, grow: 1.2, engulf: 2.3, black: 3, hold: 4.1, gone: 2, first: .2, view: 2.5 };
+  const SUNS = []; // every sun that is seen
+  const PULLS = []; // this pirate's own: only the owner strikes with them
+  const dawnOf = (W) => { const P = W.place(); return P && P.id === 'dawn' ? P : null; };
+  function blacksun(p, m, dt, W) {
+    if (p.t < m.wu || m.sent) return; m.sent = 1;
+    const P = dawnOf(W), L = window.PLACES, x = P ? P.w * L.TS / 2 : p.x + cos(p.face) * SUN.ahead, y = P ? P.h * L.TS / 2 : p.y + sin(p.face) * SUN.ahead;
+    m.x = [round(x - p.x), round(y - p.y)];
+    PULLS.push({ x, y, x0: p.x, y0: p.y, dawn: !!P, t: 0, got: new Set(), m: { ...m } });
+  }
+  function pulls(W, dt) {
+    for (let i = PULLS.length - 1; i >= 0; i--) {
+      const f = PULLS[i]; f.t += dt; const boom = f.t >= SUN.hold;
+      if (!boom && f.t >= SUN.grow * .5) for (const t of W.targets()) {
+        if (f.got.has(t) || hypot(t.x - f.x0, t.y - f.y0) - t.r > (f.dawn ? SUN.reach : SUN.away) || !(f.dawn || W.clear(f.x0, f.y0, t.x, t.y))) continue;
+        f.got.add(t); W.damage(t, { ...f.m, m: SUN.first, stag: 0, knock: .1, uid: {}, zs: 1, pool: [f.x, f.y, SUN.hold - f.t] }, Math.atan2(t.y - f.y0, t.x - f.x0));
+      }
+      if (boom) { for (const t of f.got) if (t.alive !== false && W.targets().includes(t)) W.damage(t, { ...f.m, m: 1 - SUN.first, knock: 90, uid: {}, zs: 2 }, Math.atan2(t.y - f.y, t.x - f.x)); PULLS.splice(i, 1); }
+    }
+  }
+  const heard = (f, W) => hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1200;
+  function seeSuns(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_sun' && !p.away ? p.move : null, on = !!(m && p.t >= m.wu && m.x);
+      if (m && p.t < m.wu && heard({ x0: p.x, y0: p.y }, W)) { if (!p.abRise) { W.noise(m.wu, .18, 180); W.tone(28, m.wu + 1, 'sine', .24, 40); W.tone(55, m.wu, 'sawtooth', .08, 200); } p.abRise = 1; W.shake(2 + round(5 * p.t / m.wu)); } else p.abRise = 0;
+      if (on && !p.abSun) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], x0: p.x, y0: p.y, big: dawnOf(W) ? 1 : .5, mine: p === W.player, t: p.t - m.wu }; SUNS.push(f); if (heard(f, W)) { W.shake(14); W.noise(2.4, .22, 90); W.tone(34, 2.6, 'sine', .28, -8); W.tone(90, 2.4, 'sawtooth', .08, 120); } }
+      p.abSun = on;
+    }
+    for (let i = SUNS.length - 1; i >= 0; i--) {
+      const f = SUNS[i], was = f.t; f.t += dt; const near = heard(f, W);
+      if (near && f.t > SUN.grow && f.t < SUN.engulf) W.shake(6);
+      for (const at of [1.3, 1.8]) if (near && was < at && f.t >= at) { W.noise(.4, .14, 700); W.tone(60 + at * 20, .4, 'sine', .14, -20); }
+      if (near && was < SUN.engulf && f.t >= SUN.engulf) { W.noise(1, .26, 160); W.tone(200, 1, 'sawtooth', .1, -180); W.shake(16); }
+      if (near && was < SUN.black && f.t >= SUN.black) W.tone(28, 1.1, 'sine', .3, 10); // silence but for one low note in the dark
+      if (near && f.t > SUN.hold - .35 && f.t < SUN.hold) W.shake(5 + round((f.t - SUN.hold + .35) * 40));
+      if (near && was < SUN.hold && f.t >= SUN.hold) { W.noise(2.2, .4, 60); W.noise(1, .3, 900); W.noise(.5, .28, 3800); W.tone(28, 2.2, 'sine', .4, -12); W.tone(90, 1.2, 'sawtooth', .14, -70); W.tone(600, .5, 'square', .06, -560); W.shake(36); if (f.mine) W.freeze(.25); }
+      for (const at of [.3, .55, .85, 1.2]) if (near && was < SUN.hold + at && f.t >= SUN.hold + at) { W.noise(.7, .24, 110 + at * 200); W.tone(44, .6, 'sine', .22, -16); W.shake(round(28 - at * 14)); }
+      if (f.t > SUN.hold + SUN.gone) SUNS.splice(i, 1);
+    }
+  }
+  // painted ahead of time (tools/make_sun.py): 10 growing, 16 turning, 6 falling in
+  const ORB = pic(); ORB.src = 'fx/abyss-sun.png';
+  const sunAt = (f) => ({ x: round(f.x / 2) * 2, y: round((f.y - SUN.high * f.big) / 2) * 2 });
+  function sunDraw(g, f) {
+    const t = f.t; if (!ORB.width || t >= SUN.black) return;
+    const n = t < SUN.grow ? Math.floor(t / SUN.grow * 10) : 10 + Math.floor((t - SUN.grow) * 16) % 16;
+    const { x, y } = sunAt(f), w = round(300 * f.big) * 2, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(ORB, n * 300, 0, 300, 300, x - w / 2, y - w / 2, w, w); g.imageSmoothingEnabled = sm;
+  }
+  // a slab of ground torn loose, seen from the same side as the land: grass on top, rock under it. Painted once for each size
+  const SLABS = new Map();
+  function slab(r, sd) {
+    const key = r * 100 + sd; let c = SLABS.get(key); if (c) return c;
+    c = document.createElement('canvas'); c.width = r * 2 + 6; c.height = round(r * 2.1) + 6; const g = c.getContext('2d'), cx = r + 3, cy = round(r * .5) + 3;
+    const put = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const edge = (x) => sqrt(max(0, 1 - ((x - cx) / r) ** 2)), jag = (x, k) => (rnd(sd * 31 + Math.floor(x / 3) * k) - .5);
+    for (let x = cx - r; x <= cx + r; x++) {
+      const u = 1 - abs(x - cx) / r, top = round(cy - edge(x) * r * .42 + jag(x, 3) * 2), mid = round(cy + edge(x) * r * .38 + jag(x, 5) * 2), low = round(mid + u * r * (.7 + jag(x, 7) * .8) + 1);
+      for (let y = mid; y <= low; y++) put(x, y, rnd(x * 7 + round(y / 3) * 13 + sd) > .8 ? '#c09868' : x > cx + r * .2 ? '#6e4a3c' : '#96684c');
+      for (let y = top; y <= mid; y++) { const v = rnd(x * 3 + y * 17 + sd); put(x, y, y >= mid - 1 ? '#3f5c2a' : v > .9 ? '#8fb85a' : v > .55 ? '#678f43' : '#587f3a'); }
+      put(x, top - 1, '#b45cf0'); put(x, low + 1, '#b45cf0'); put(x, low + 2, '#4a1478');
+    }
+    SLABS.set(key, c); return c;
+  }
+  // the island comes up in pieces: each tears off, turns toward the sun and is gone into its edge
+  function torn(g, f) {
+    const t = f.t; if (t < .5) return; const s = sunAt(f), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+    const lay = (c, x, y) => g.drawImage(c, round((x - c.width) / 2) * 2, round((y - c.height * .5) / 2) * 2, c.width * 2, c.height * 2);
+    if (t >= SUN.hold) { // the burst gives it all back: it is flung out over the island and comes down
+      for (let i = 0; i < 34; i++) { const v = (t - SUN.hold - .1) / (.8 + .45 * rnd(i + 2)); if (v <= 0 || v >= 1) continue; const a = i * 2.4, R = 90 + 560 * (1 - (1 - v) ** 2) * (.4 + .6 * rnd(i + 4)); lay(slab(round((6 + 20 * rnd(i + 9) ** 2) * (1 - v * .5) * f.big / 2) * 2 + 2, i % 5), s.x + cos(a) * R * f.big, s.y + (sin(a) * R * .55 - sin(v * PI) * 150 + 220 * v * v) * f.big); }
+      g.imageSmoothingEnabled = sm; return;
+    }
+    for (let i = 0; i < 30; i++) {
+      const u = (t - .5 - rnd(i * 3.1) * 1.5) / (1.1 + rnd(i) * .9); if (u <= 0 || u >= 1) continue; const a = i * 2.4, far = .35 + .6 * rnd(i + 4);
+      const x0 = f.x + cos(a) * 620 * far * f.big, y0 = f.y + sin(a) * 340 * far * f.big, k = u * u, x = x0 + (s.x - x0) * k, y = y0 + (s.y - y0) * k - sin(u * PI) * 60 * f.big;
+      const r = round((12 + 34 * rnd(i + 9) ** 2) * (1 - k * .6) * f.big / 2) * 2; if (r < 4) continue;
+      lay(slab(r, i % 5), x, y);
+    }
+    g.imageSmoothingEnabled = sm;
+  }
+  // its shadow on the land
+  function shade(g, f) {
+    const k = clamp(f.t / SUN.grow, 0, 1) * (1 - clamp((f.t - SUN.hold) / .3, 0, 1)); if (k <= 0) return;
+    for (const [m, a] of [[1, .22], [.78, .22], [.56, .24]]) { const rx = 400 * m * k * f.big, ry = 190 * m * k * f.big; g.fillStyle = `rgba(8,2,20,${a})`; for (let j = -round(ry / 2) * 2; j <= ry; j += 2) { const w = round(rx * sqrt(max(0, 1 - (j / ry) ** 2)) / 2) * 2; if (w > 0) g.fillRect(round(f.x / 2) * 2 - w, round(f.y / 2) * 2 + j, w * 2, 2); } }
+  }
+  // real lightning (Nick), as it is in the sky: one crooked channel that thins as it goes, forks that leave it at a slant, twigs on the forks, never an even zigzag
+  function channel(a, b, sd, deep) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy); if (!deep || l < 6) return [a, b];
+    const o = (rnd(sd) - .5) * l * .42, t = .38 + rnd(sd + 5) * .24, mid = [a[0] + dx * t - dy / l * o, a[1] + dy * t + dx / l * o];
+    return [...channel(a, mid, sd * 1.37 + 1.1, deep - 1), ...channel(mid, b, sd * 1.91 + 2.3, deep - 1).slice(1)];
+  }
+  // one stroke and all that leaves it: [points, rank] · rank 0 the channel, 1 a fork, 2 a twig
+  function stroke(out, a, b, sd, rank = 0) {
+    const P = channel(a, b, sd, rank ? 4 : 6); out.push([P, rank]); if (rank > 1) return out;
+    const l = hypot(b[0] - a[0], b[1] - a[1]), head = atan2(b[1] - a[1], b[0] - a[0]), n = rank ? 2 : 5;
+    for (let i = 0; i < n; i++) { const at = .1 + .76 * (i + rnd(sd + i * 9.7)) / n, q = P[Math.floor(at * (P.length - 1))], turn = head + (rnd(sd + i * 3.3) < .5 ? -1 : 1) * (.35 + .6 * rnd(sd + i * 5.1)), len = l * (.12 + .28 * rnd(sd + i * 7.9)) * (1 - at * .5); stroke(out, q, [q[0] + cos(turn) * len, q[1] + sin(turn) * len], sd * 1.13 + i * 17.7 + 4, rank + 1); }
+    return out;
+  }
+  // many strokes as one body, on the half-size sheet: all the glow first, then the light, then the white heart. thick = how heavy, a = how bright
+  function strikes(g, L, thick = 1, a = 1) {
+    if (!L.length || a <= 0) return; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, col, alpha, ranks] of [[13, '#7a22d8', .16, 1], [7, '#9b3ee0', .34, 2], [3.4, '#c48cff', .9, 3], [1.5, '#ffffff', 1, 2]]) {
+      g.strokeStyle = col; g.globalAlpha = alpha * a;
+      for (let rank = 0; rank < ranks; rank++) for (let part = 0; part < 3; part++) { // each thins toward its tip
+        g.lineWidth = max(.8, w * thick * [1, .55, .34][rank] * [1, .72, .46][part]); g.beginPath();
+        for (const [P, r] of L) { if (r !== rank) continue; const n = P.length - 1, i0 = Math.floor(n * part / 3), i1 = Math.floor(n * (part + 1) / 3); if (i1 <= i0) continue; g.moveTo(P[i0][0], P[i0][1]); for (let i = i0 + 1; i <= i1; i++) g.lineTo(P[i][0], P[i][1]); }
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  // the light where a bolt meets the ground
+  function flare(g, x, y, r, a) { for (const [q, col, al] of [[1, '#7a22d8', .3], [.6, '#c48cff', .55], [.28, '#ffffff', 1]]) { g.globalAlpha = al * a; g.fillStyle = col; g.beginPath(); g.ellipse(x, y, r * q, r * q * .5, 0, 0, PI * 2); g.fill(); } g.globalAlpha = 1; }
+
+  // fire and dark that churn: a sheet of soft noise, read round and outward from the heart of a burst, so that no edge is ever a neat shape
+  let CHURN = null;
+  function churn() {
+    if (CHURN) return CHURN; CHURN = new Float32Array(65536);
+    for (const [cell, amp] of [[64, .46], [32, .27], [16, .17], [8, .1]]) { const n = 256 / cell, at = (i, j) => rnd(((i % n) * 57 + (j % n)) * 1.31 + cell * 7.7);
+      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = Math.floor(x / cell), j = Math.floor(y / cell), u = x / cell - i, v = y / cell - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); CHURN[y * 256 + x] += amp * ((at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv); } }
+    return CHURN;
+  }
+  const abgr = (hex, a = 255) => ((a << 24) | (parseInt(hex.slice(5, 7), 16) << 16) | (parseInt(hex.slice(3, 5), 16) << 8) | parseInt(hex.slice(1, 3), 16)) >>> 0;
+  const BLAST = [[.3, abgr('#ffffff')], [.42, abgr('#eeddff')], [.54, abgr('#c48cff')], [.66, abgr('#8a30e0')], [.78, abgr('#4a1478')], [1, abgr('#06020e')], [1.06, abgr('#4a1478', 150)]];
+  const SWALLOW = [[.95, abgr('#000000')], [.975, abgr('#06020e')], [.995, abgr('#4a1478')], [1.012, abgr('#c48cff')], [1.03, abgr('#8a30e0')], [1.09, abgr('#4a1478', 120)]];
+  const fireBuf = typeof document === 'object' ? document.createElement('canvas') : {}; let fireImg = null, firePix = null;
+  function fireOpen(w, h) { if (fireBuf.width !== w || fireBuf.height !== h || !fireImg) { fireBuf.width = w; fireBuf.height = h; fireImg = fireBuf.getContext('2d').createImageData(w, h); firePix = new Uint32Array(fireImg.data.buffer); } firePix.fill(0); }
+  // one round of it: R = how far, hole = how much of the middle has already burnt away, rough = how ragged, flow = how fast it pours outward
+  function ball(cx, cy, R, pal, sd, flow, rough = .7, hole = 0, rim = 0) {
+    const N = churn(), W = fireBuf.width, H = fireBuf.height, last = pal[pal.length - 1][0], reach = R * (last + rough * .5);
+    if (R < 2) return;
+    for (let y = max(0, Math.floor(cy - reach * .82)), y1 = min(H, Math.ceil(cy + reach * .82)); y < y1; y++) {
+      const dy = (y - cy) / .82;
+      for (let x = max(0, Math.floor(cx - reach)), x1 = min(W, Math.ceil(cx + reach)); x < x1; x++) {
+        const dx = x - cx, r = Math.sqrt(dx * dx + dy * dy); if (r > reach) continue;
+        const ax = (Math.atan2(dy, dx) * 40.744 + sd * 37) & 255, n = N[(((r * 220 / (R + 60) - flow) & 255) << 8) | ax], n2 = N[(((r * .9 - flow * 1.7 + 90) & 255) << 8) | ((ax * 3 + 31) & 255)];
+        if (hole > 0 && r * (1 + (n2 - .5) * .9) < hole) { if (rim && r * (1 + (n2 - .5) * .9) > hole - rim) firePix[y * W + x] = BLAST[3][1]; continue; }
+        const q = r / R + (n * .72 + n2 * .28 - .5) * rough * 2;
+        for (let i = 0; i < pal.length; i++) if (q < pal[i][0]) { firePix[y * W + x] = pal[i][1]; break; }
+      }
+    }
+  }
+  function fireShow(g, a) { fireBuf.getContext('2d').putImageData(fireImg, 0, 0); g.globalAlpha = a; g.drawImage(fireBuf, 0, 0); g.globalAlpha = 1; }
+
+  // while it hangs there, lightning leaves it and strikes the island, and crawls over its own skin
+  function thunder(g, f, s, vx, vy, m) {
+    const t = f.t, cx = (s.x - vx) / 2, cy = (s.y - vy) / 2, R = 118 * f.big * clamp(t / SUN.grow, .15, 1) * m, L = [], S = [], hits = [];
+    for (let i = 0; i < 6; i++) { // each its own clock: it cracks, holds a moment bright, and is gone
+      const p = t * (2.6 + rnd(i) * 1.4) + rnd(i + 3) * 3, n = Math.floor(p), u = p - n; if (u > .5 || t < .55) continue;
+      const sd = n * 13.7 + i * 101, a = rnd(sd + 1) * PI * 2, x = (f.x + cos(a) * (130 + 420 * rnd(sd + 2)) * f.big - vx) / 2, y = (f.y + sin(a) * (60 + 170 * rnd(sd + 3)) * f.big - vy) / 2;
+      const from = atan2(y - cy, x - cx) + (rnd(sd + 4) - .5) * .7, fade = u < .18 ? 1 : 1 - (u - .18) / .32;
+      stroke(L, [cx + cos(from) * R * .86, cy + sin(from) * R * .86], [x, y], sd + Math.floor(u * 7) * .01); hits.push([x, y, fade]);
+    }
+    for (let i = 0; i < 4; i++) { const sd = Math.floor(t * 14) * 7.3 + i * 31, a = rnd(sd) * PI * 2, b = a + (.5 + rnd(sd + 1)) * (i % 2 ? 1 : -1); stroke(S, [cx + cos(a) * R, cy + sin(a) * R], [cx + cos(b) * R * 1.12, cy + sin(b) * R * 1.12], sd, 1); }
+    for (const [x, y, a] of hits) flare(g, x, y, 34 * m * f.big, a);
+    strikes(g, L, 1.1 * m); strikes(g, S, .9 * m);
+  }
+
+  // the end of it, painted on a sheet half the view's size and laid on two for one, so it keeps the game's pixels
+  const veil = typeof document === 'object' ? document.createElement('canvas') : {};
+  function cataclysm(ctx, W, f) {
+    const t = f.t; if (t < .55) return;
+    const V = W.view(), GW = Math.ceil(V.w / 2) + 2, GH = Math.ceil(V.h / 2) + 2, vx = Math.floor(V.x / 2) * 2, vy = Math.floor(V.y / 2) * 2;
+    if (veil.width !== GW || veil.height !== GH) { veil.width = GW; veil.height = GH; }
+    const g = veil.getContext('2d'), s = sunAt(f), cx = (s.x - vx) / 2, cy = (s.y - vy) / 2, D = hypot(GW, GH), m = GW / 800;
+    g.clearRect(0, 0, GW, GH); g.globalAlpha = 1;
+    if (t < SUN.engulf) thunder(g, f, s, vx, vy, m);
+    else if (t < SUN.hold) { // the sun swells past its own edge and eats the whole of the world
+      const k = clamp((t - SUN.engulf) / (SUN.black - SUN.engulf), 0, 1), R = (105 * f.big + D * 1.15 * k * k * k) * m;
+      if (k < 1) {
+        fireOpen(GW, GH); ball(cx, cy, R, SWALLOW, 3, t * 70, .16); fireShow(g, 1);
+        const L = []; for (let i = 0; i < 9; i++) { const sd = Math.floor(t * 13 + i * .37) * 11.3 + i * 77, a = i * .698 + rnd(sd) * .6, far = R + (70 + 190 * rnd(sd + 2)) * m; stroke(L, [cx + cos(a) * R * .9, cy + sin(a) * R * .75], [cx + cos(a) * far, cy + sin(a) * far * .82], sd, i % 3 ? 1 : 0); }
+        strikes(g, L, m);
+      } else { g.fillStyle = '#000000'; g.fillRect(0, 0, GW, GH); }
+      const c = clamp((t - SUN.hold + .4) / .4, 0, 1); // in the dark, one point of light trembles, and lightning splits the black
+      if (c > 0) {
+        const L = []; for (let i = 0; i < 8; i++) { const sd = i * 31 + Math.floor(t * 20) * .73, a = i * .785 + rnd(i) * .5, far = D * .72 * c * c * (.5 + .7 * rnd(i + 3)); stroke(L, [cx, cy], [cx + cos(a) * far, cy + sin(a) * far], sd, i % 2); }
+        strikes(g, L, (.6 + c) * m);
+        fireOpen(GW, GH); ball(cx, cy, (8 + 40 * c * c) * m, BLAST, 5, t * 300, .6); fireShow(g, 1);
+      }
+    } else { // and it all blows apart
+      const d = t - SUN.hold, beat = Math.floor(d * 24);
+      if (d < .2) { // two hard stills and a third: white, black, white
+        const white = d < .07 || d >= .14; g.fillStyle = white ? '#ffffff' : '#000000'; g.fillRect(0, 0, GW, GH);
+        const L = []; for (let i = 0; i < 12; i++) { const sd = i * 19 + beat * 53, a = i / 12 * PI * 2 + rnd(sd) * .4; stroke(L, [cx + cos(a) * 30 * m, cy + sin(a) * 30 * m], [cx + cos(a) * D * .8, cy + sin(a) * D * .8], sd, i % 3 ? 1 : 0); }
+        if (white) { g.strokeStyle = '#06020e'; g.lineCap = 'round'; for (const [P, rank] of L) { g.lineWidth = [8, 4, 2][rank] * m; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
+        else strikes(g, L, 1.8 * m);
+        fireOpen(GW, GH); ball(cx, cy, 80 * m, white ? [[.45, BLAST[0][1]], [1, BLAST[5][1]]] : [[.45, BLAST[5][1]], [1, BLAST[0][1]]], 9 + beat, beat * 40, .8); fireShow(g, 1);
+      } else {
+        const u = d - .2, k = clamp(u / .55, 0, 1), e = 1 - (1 - k) ** 3, R = (60 + D * 1.05 * e) * m;
+        if (u < .8) { // the fireball of the dark pours outward, then it burns open from the middle and the world shows through
+          fireOpen(GW, GH); ball(cx, cy, R, BLAST, 2, u * 260, .62, u > .14 ? D * 1.5 * ((u - .14) / .66) ** 1.5 * m : 0, 14 * m); fireShow(g, 1 - clamp((u - .56) / .24, 0, 1));
+        }
+        // shock rings, one after another, thin and see-through
+        for (const [late, col, th, al] of [[0, '#ffffff', 9, .9], [.14, '#d3a4ff', 7, .7], [.32, '#8a30e0', 5, .6]]) {
+          const v = (u - late) / .8; if (v <= 0 || v >= 1) continue; const r = (20 + D * (1 - (1 - v) ** 2)) * m;
+          g.strokeStyle = col; g.lineWidth = max(1, th * (1 - v) * m); g.globalAlpha = al * (1 - v); g.beginPath(); g.ellipse(cx, cy, r, r * .62, 0, 0, PI * 2); g.stroke(); g.globalAlpha = 1;
+        }
+        // embers and torn dark flung out, each a short hot streak that slows and falls
+        for (let i = 0; i < 150; i++) { const v = u / (.5 + .9 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + rnd(i + 1), go = (q) => { const far = (30 + D * .85 * (1 - (1 - q) ** 2) * (.4 + .7 * rnd(i + 4))) * m; return [cx + cos(a) * far, cy + sin(a) * far * .7 + q * q * 90 * m]; }, p = go(v), o = go(max(0, v - .09));
+          g.strokeStyle = ['#ffffff', '#c48cff', '#06020e'][i % 3]; g.lineWidth = max(1, (1 - v) * (1.5 + 2.5 * rnd(i + 2)) * m); g.globalAlpha = 1 - v * v; g.beginPath(); g.moveTo(o[0], o[1]); g.lineTo(p[0], p[1]); g.stroke(); }
+        g.globalAlpha = 1;
+        // lightning thrown out of the heart of it
+        if (u < .55) { const L = []; for (let i = 0; i < 9; i++) { const sd = i * 17 + beat * 101, a = i * .698 + rnd(sd) * .5, far = D * (.3 + .6 * rnd(sd + 1)); stroke(L, [cx, cy], [cx + cos(a) * far, cy + sin(a) * far * .75], sd, i % 2); } strikes(g, L, 1.5 * m, 1 - clamp((u - .3) / .25, 0, 1)); }
+        // and it goes on going off all over the island, each struck from the sky
+        fireOpen(GW, GH); const L = [], lit = [];
+        for (let i = 0; i < 14; i++) { const v = (u - .2 - i * .075) / .45; if (v <= -.18 || v >= 1) continue; const x = (f.x + (rnd(i * 4.3) - .5) * 1100 * f.big - vx) / 2, y = (f.y + (rnd(i * 9.1) - .5) * 560 * f.big - vy) / 2, r = (16 + 62 * (1 - (1 - max(0, v)) ** 3)) * m * (.6 + .7 * rnd(i));
+          if (v < .16) { stroke(L, [x + (rnd(i + beat) - .5) * 120, y - 260 * m], [x, y], i * 7 + beat * 3.1); lit.push([x, y]); }
+          if (v > 0) ball(x, y, r, BLAST, i + 11, v * 90, .68, v > .35 ? r * 1.7 * ((v - .35) / .65) : 0, 4 * m); }
+        fireShow(g, 1); for (const [x, y] of lit) flare(g, x, y, 40 * m, 1); strikes(g, L, m);
+        const flash = clamp(1 - u / .3, 0, 1); if (flash > 0) { g.globalAlpha = flash * .6; g.fillStyle = '#f4eaff'; g.fillRect(0, 0, GW, GH); g.globalAlpha = 1; }
+      }
+    }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(veil, vx, vy, GW * 2, GH * 2); ctx.restore();
+  }
+  function sunOver(g, W, f) {
+    const s = sunAt(f), t = f.t;
+    if (t < SUN.black) { paint(g, (P) => sky(P, s.x, s.y, t)); torn(g, f); sunDraw(g, f); }
+    else if (t >= SUN.hold) torn(g, f);
+    cataclysm(g, W, f);
+  }
+
+  // ---------- its name, as on a Mega card (Nick): big slanted Japanese lettering, "burakku san" (Black Sun), slammed on letter by letter ----------
+  const TITLE = { from: 2.55, gap: .06, out: SUN.hold - .25, gone: .25, cw: 132, ch: 150, step: 93, rise: 11, n: 6, art: pic() };
+  TITLE.art.src = 'fx/black-sun.png';
+  const blank = () => (typeof document === 'object' ? document.createElement('canvas') : {});
+  const titleBuf = blank(), letterBuf = blank();
+  // a flat shape filled row by row, so that its edges stay on the pixel grid
+  function poly(g, col, P) {
+    let lo = 1e9, hi = -1e9; for (const p of P) { lo = min(lo, p[1]); hi = max(hi, p[1]); }
+    g.fillStyle = col;
+    for (let y = max(0, round(lo)); y < min(g.canvas.height, round(hi)); y++) {
+      const xs = []; for (let i = 0; i < P.length; i++) { const [x0, y0] = P[i], [x1, y1] = P[(i + 1) % P.length]; if ((y0 <= y + .5) !== (y1 <= y + .5)) xs.push(x0 + (y + .5 - y0) * (x1 - x0) / (y1 - y0)); }
+      xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) g.fillRect(round(xs[i]), y, max(1, round(xs[i + 1]) - round(xs[i])), 1);
+    }
+  }
+  function title(ctx, W) {
+    const q = SUNS.find((o) => o.t >= TITLE.from && o.t < TITLE.out + TITLE.gone && heard(o, W)); if (!q || !TITLE.art.complete || !TITLE.art.width) return;
+    const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2);
+    if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
+    const g = titleBuf.getContext('2d'), a = q.t - TITLE.from, out = max(0, (q.t - TITLE.out) / TITLE.gone), fade = 1 - out, m = GW / 800, big = 1.13;
+    const cx = GW / 2, cy = GH * .76, beat = Math.floor(a * 24), R = hypot(GW, GH);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
+    // rays wheeling out from behind the name
+    g.globalAlpha = max(0, (.3 - min(.16, a * .25)) * fade);
+    for (let i = 0; i < 22; i++) { const t = i * .2856 + a * .45, half = .035 + rnd(i * 2.3) * .05; poly(g, ['#f0dcff', '#ab63f2', '#06020e', '#8a30e0'][i % 4], [[cx, cy], [cx + cos(t - half) * R, cy + sin(t - half) * R], [cx + cos(t + half) * R, cy + sin(t + half) * R]]); }
+    // speed lines rushing in from the edges, new every beat
+    g.globalAlpha = .8 * fade;
+    for (let i = 0; i < 46; i++) { const t = rnd(i * 9.7 + beat) * 6.283, r0 = (.3 + rnd(i * 3.1 + beat) * .14) * GW, w = .006 + rnd(i + beat * 2.2) * .008; poly(g, i % 3 ? '#06020e' : '#d3a4ff', [[cx + cos(t) * r0, cy + sin(t) * r0 * .7], [cx + cos(t - w) * R, cy + sin(t - w) * R], [cx + cos(t + w) * R, cy + sin(t + w) * R]]); }
+    g.globalAlpha = 1;
+    if (out < .3) { const L = []; for (let i = 0; i < 3; i++) { const n = Math.floor(a * 9) * 13 + i * 101; if (rnd(n) > .3) stroke(L, [rnd(n + 1) * GW, -8], [cx + (rnd(n + 2) - .5) * GW * .7, GH * (.3 + rnd(n + 3) * .4)], n); } strikes(g, L, m); }
+    // rings from the slam
+    for (let j = 0; j < 3; j++) { const k = (a - j * .13) / .5; if (k <= 0 || k >= 1) continue; const r = k * GW * .62, t = (1 - k) * 14; g.globalAlpha = 1 - k; for (let i = 0; i < 40; i++) { const u = i * .15708, v = u + .15708; poly(g, j === 1 ? '#8a30e0' : '#f0dcff', [[cx + cos(u) * r, cy + sin(u) * r * .55], [cx + cos(v) * r, cy + sin(v) * r * .55], [cx + cos(v) * (r - t), cy + sin(v) * (r - t) * .55], [cx + cos(u) * (r - t), cy + sin(u) * (r - t) * .55]]); } }
+    g.globalAlpha = 1;
+    // the name: each letter drops in huge, flashes white, then shakes; a light sweeps across; at the end it breaks apart
+    const { cw, ch, step, rise, n } = TITLE, L = letterBuf.getContext('2d');
+    if (letterBuf.width !== cw || letterBuf.height !== ch) { letterBuf.width = cw; letterBuf.height = ch; }
+    for (let i = 0; i < n; i++) {
+      const d = a - i * TITLE.gap; if (d < 0) continue;
+      const k = min(1, d / .11), size = (1 + (1 - k) * (1 - k) * 2.2) * m * big, jolt = d < .34 ? (.34 - d) * 30 : 1;
+      const x = cx + (i - (n - 1) / 2) * step * big * m + round((rnd(beat * 7 + i) - .5) * jolt) * m, y = cy - (i - (n - 1) / 2) * rise * big * m + round((rnd(beat * 11 + i) - .5) * jolt) * m + sin(a * 7 - i * .8) * 3 * m;
+      L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, cw, ch); L.drawImage(TITLE.art, i * cw, 0, cw, ch, 0, 0, cw, ch);
+      L.globalCompositeOperation = 'source-atop';
+      const sweep = ((a * 1.5) % 1) * 1300 - 200 - i * step;
+      L.fillStyle = 'rgba(255,255,255,.75)'; for (let yy = 0; yy < ch; yy++) { L.fillRect(round(sweep - yy * .6), yy, 16, 1); L.fillRect(round(sweep - yy * .6) + 24, yy, 5, 1); }
+      if (d >= .11 && d < .2) { L.fillStyle = '#ffffff'; L.fillRect(0, 0, cw, ch); }
+      if (!out) g.drawImage(letterBuf, round(x - cw * size / 2), round(y - ch * size / 2), round(cw * size), round(ch * size));
+      else for (let p = 0; p < 6; p++) { // six pieces of the letter, drawn back up into the dark
+        const sx = (p % 2) * (cw / 2), sy = Math.floor(p / 2) * (ch / 3), u = out * out, ox = x + (sx + cw / 4 - cw / 2) * size, oy = y + (sy + ch / 6 - ch / 2) * size;
+        g.save(); g.globalAlpha = fade; g.translate(ox + (cx - ox) * u, oy + (GH * .28 - oy) * u); g.rotate((rnd(i + p * 9) - .5) * 6 * out); g.drawImage(letterBuf, sx, sy, cw / 2, ch / 3, -cw * size / 4 * (1 - u), -ch * size / 6 * (1 - u), cw / 2 * size * (1 - u), ch / 3 * size * (1 - u)); g.restore();
+      }
+    }
+    g.save(); ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.restore(); g.restore();
+  }
+
+  // being awake: the dark spreads at your feet and crawls up round you
+  function aura(g, q, now) {
+    const t = now / 1000, x = round(q.x / 2) * 2, y = round(q.y / 2) * 2;
+    for (let dy = -10; dy <= 10; dy += 2) { const w = round((30 + sin(t * 3 + dy) * 4) * sqrt(max(0, 1 - (dy / 11) ** 2)) / 2) * 2; g.fillStyle = '#b45cf0'; g.fillRect(x - w - 2, y + dy, w * 2 + 4, 2); g.fillStyle = abs(dy) > 8 ? '#b45cf0' : '#05020c'; g.fillRect(x - w, y + dy, w * 2, 2); }
+    for (let i = 0; i < 12; i++) { const u = (t * .8 + rnd(i * 3.7)) % 1, a = i * 2.4 + t, px = round((q.x + cos(a) * (10 + rnd(i) * 20)) / 2) * 2, py = round((q.y + sin(a) * 6 - u * 40) / 2) * 2, h = 2 + round((1 - u) * 3) * 2; g.fillStyle = i % 3 ? '#05020c' : '#8a3ce0'; g.fillRect(px, py, 2, h); g.fillStyle = '#d9b0ff'; g.fillRect(px, py, 2, 2); }
+  }
 
   // ---------- passives ----------
   // Snuffed: whoever your grip takes loses their power for a while (the Admiral's body of light turns solid). The price: you deal and take a tenth more
@@ -95,6 +469,22 @@
   const deal = () => P.deal, hurt = (e, dmg, poise) => ({ dmg: round(dmg * P.hurt), poise });
   function hit(t, m, ang, dmg, W) {
     if (m.zg === 1 || m.zx === 1 || m.ab === 4) feed(W.player); // what the dark has had a taste of, it keeps for the burst
+    if (m.zs) {
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zs === 1) feed(W.player);
+      if (still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      if (m.zs === 2) return { k: 'ab_up', time: N.down, v: N.down, ...more };
+      const [cx, cy, left] = m.pool, d = hypot(t.x - cx, t.y - cy), pull = round(clamp(d - 40, 0, 320) * (t.def && t.def.weak ? .7 : .35)), a = (Math.atan2(t.y - cy, t.x - cx) + PI * 2) % (PI * 2);
+      return { k: 'ab_sun', time: left, v: pull * 100 + round(a * 100) / 100, ...more };
+    }
+    if (m.zt) {
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zt === 1) feed(W.player);
+      if (still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      if (m.zt === 2) return { k: 'ab_up', time: N.down, v: N.down, ...more };
+      const [far, left, a] = m.carry, pull = round(far * (t.def && t.def.weak ? 1 : .5)); // carried along: tugged() draws towards the angle turned round
+      return { k: 'ab_swept', time: max(.1, left), v: pull * 100 + round(((a + PI * 3) % (PI * 2)) * 100) / 100, ...more };
+    }
     if (m.zc) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
       if (still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
@@ -104,8 +494,9 @@
     }
     if (m.zx) {
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
-      if (m.zx === 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
-      const [cx, cy, left] = m.pool, d = hypot(t.x - cx, t.y - cy), pull = round(clamp(d - 10, 0, X.tug) * (t.def && t.def.weak ? 1 : .5)), a = (Math.atan2(t.y - cy, t.x - cx) + PI * 2) % (PI * 2);
+      if (m.zx === 3 && !still(t)) return { k: 'ab_up', time: N.down, v: N.down, ...more }; // the jaws toss them as they let go
+      if (m.zx >= 2 || still(t)) return { k: 'ab_dim', time: CFG.mark, v: CFG.mark, ...more };
+      const [cx, cy, left] = m.pool, d = hypot(t.x - cx, t.y - cy), pull = round(clamp(d - 10, 0, m.tug) * (t.def && t.def.weak ? 1 : .5)), a = (Math.atan2(t.y - cy, t.x - cx) + PI * 2) % (PI * 2);
       return { k: 'ab_sunk', time: left, v: pull * 100 + round(a * 100) / 100, ...more };
     }
     if (m.zg) {
@@ -231,7 +622,10 @@
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
     for (const f of NOVAS) a = max(a, .72 * (1 - clamp((f.t - boomAt(f) - .4) / .7, 0, 1)));
     for (const p of growing(W)) a = max(a, .72 * clamp(p.t / p.move.wu * 1.4, 0, 1));
-    if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 1300, 740);
+    for (const f of SUNS) a = max(a, .66 * clamp(f.t / .6, 0, 1) * (1 - clamp((f.t - SUN.hold - 1) / .9, 0, 1)));
+    for (const f of CROWNS) a = max(a, .55 * clamp(f.t / .25, 0, 1) * (1 - clamp((f.t - CROWN.shut - .1) / .4, 0, 1)));
+    for (const f of TIDES) a = max(a, .5 * clamp(f.t / .2, 0, 1) * (1 - clamp((f.t - TIDE.fly - .1) / .4, 0, 1)));
+    if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 1620, 920);
   }
   function bolt(g, x0, y0, x1, y1, sd) {
     const P = []; for (let i = 0; i <= 5; i++) { const u = i / 5, k = i % 5 ? 14 : 0; P.push([x0 + (x1 - x0) * u + (rnd(sd + i * 3) - .5) * k, y0 + (y1 - y0) * u + (rnd(sd + i * 5) - .5) * k]); }
@@ -321,7 +715,7 @@
   // the instant it bursts: two very short frames, white with black lines and then black with white ones
   function impact(g, W, f) {
     const t = f.t - boomAt(f); if (t < 0 || t >= .1) return; const [cx, cy] = W.camera(), white = t < .05, x = f.x, y = f.y - UP;
-    g.fillStyle = white ? '#f4eaff' : BLACK; g.fillRect(cx - 8, cy - 8, 1300, 740);
+    g.fillStyle = white ? '#f4eaff' : BLACK; g.fillRect(cx - 8, cy - 8, 1620, 920);
     for (let i = 0; i < 52; i++) { const a = i / 52 * PI * 2 + rnd(i) * .1, from = 50 + 70 * rnd(i + 5); for (let d = from; d < 900; d += 4) { const w = 1 + round((d - from) / 110); B(g, x + cos(a) * d, y + sin(a) * d * .8, w, w, white ? BLACK : i % 3 ? '#ffffff' : EDGE[1]); } }
     disc(g, x, y, 34, white ? BLACK : '#ffffff'); disc(g, x, y, 24, white ? '#f4eaff' : BLACK);
   }
@@ -406,6 +800,7 @@
     return L;
   }
   function world(W, dt) {
+    surge(W, dt); seeTides(W, dt); seeCrowns(W, dt); pulls(W, dt); seeSuns(W, dt);
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
     const now = new Set();
     for (const q of blows(W)) if (q.u >= 1) {
@@ -461,25 +856,38 @@
     for (const p of growing(W)) if (hypot(p.x - me.x, p.y - me.y) < 420) v = max(v, soft(clamp(p.t / 1.1, 0, 1)));
     for (const f of NOVAS) if (hypot(f.x - me.x, f.y - me.y) < 420) v = max(v, soft(1 - clamp((f.t - boomAt(f) - .7) / .55, 0, 1)));
     if (v > 0) Z.v = max(Z.v, round((1 + (WIDE - 1) * v) * 16) / 16);
+    // the black sun: all of the island
+    let u = 0; if (me.state === 'attack' && me.move && me.move.clip === 'cast:ab_sun' && me.t < me.move.wu) u = soft(clamp(me.t / me.move.wu, 0, 1));
+    for (const f of SUNS) if (heard(f, W)) u = max(u, soft(1 - clamp((f.t - SUN.hold - 1.4) / .6, 0, 1)));
+    if (u > 0) Z.v = max(Z.v, round((1 + (SUN.view - 1) * u) * 32) / 32);
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
   // below the bodies: the hole in the ground
   function under(g, now, W) {
-    const L = blows(W), G = grips(W); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length) return;
-    dusk(g, W); paint(g, (P) => { for (const f of NOVAS) star(P, f); for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
+    const L = blows(W), G = grips(W); const up = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away && p.state !== 'dead' && awakeOf(p, W.player));
+    if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !growing(W).length && !TIDES.length && !CROWNS.length && !SUNS.length && !up.length) return;
+    dusk(g, W); for (const f of SUNS) shade(g, f); for (const p of up) aura(g, p, now); paint(g, (P) => { for (const f of NOVAS) star(P, f); for (const f of POOLS) { cracks(P, f); pool(P, f); } for (const p of G) grasp(P, p, 0); for (const l of LAND) if (l.n === 4 && l.t >= 0) erupt(P, l, 0); for (const q of L) { if (q.n === 4) open4(P, q); } });
   }
   // above them: what is in the hand, the crescents, the lash, the black holes where blows land
   function over(g, now, W) {
-    const L = blows(W), G = grips(W), fed = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !fed.length) return;
+    const L = blows(W), G = grips(W), fed = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'abyss' && !p.away); if (!L.length && !LAND.length && !G.length && !POOLS.length && !NOVAS.length && !SUNS.length && !fed.length) return;
     paint(g, (P) => { for (const p of fed) kept(P, p, now); for (const p of growing(W)) held(P, p, clamp(p.t / p.move.wu, 0, 1)); for (const f of NOVAS) { orb(P, f); impact(P, W, f); shatter(P, f); } for (const f of POOLS) { sunk(P, f, W); storm(P, f); burst(P, f); blast(P, f); } for (const p of G) grasp(P, p, 1); for (const q of L) { if (q.u < .85) gather(P, q); if (q.n === 1) over1(P, q); if (q.n === 2) over2(P, q); if (q.n === 3) lash(P, q); } for (const l of LAND) { if (l.t < 0) continue; if (l.n === 4) erupt(P, l, 1); else swallow(P, l); } });
+    for (const f of SUNS) sunOver(g, W, f);
   }
-  const reset = (p) => { FIELDS.length = 0; STARS.length = 0; if (p) p.abFed = 0; }, leave = () => { LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
+  const reset = (p) => { FIELDS.length = 0; STARS.length = 0; SURGE.length = 0; TIDES.length = 0; CROWNS.length = 0; SUNS.length = 0; PULLS.length = 0; if (p) p.abFed = p.awake = p.awakeCd = 0; }, leave = () => { SUNS.length = 0; PULLS.length = 0; CROWNS.length = 0; TIDES.length = 0; SURGE.length = 0; LAND.length = 0; POOLS.length = 0; NOVAS.length = 0; FIELDS.length = 0; STARS.length = 0; };
+
+  const voidGrip = K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 });
+  const horizonMove = K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 });
+  const supernova = K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 });
+  const blackTide = K.move('Black Tide', 'A wave of darkness full of grasping hands rears up, rolls over everyone ahead, carries them off and breaks on them.', 'ab_tide', 420, [TIDE.wu, TIDE.act, TIDE.rec], 40, 120, 12, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 });
+
+  const fangCrown = K.move('Fang Crown', 'A wide black hole opens and a crown of huge fangs rises round it. Whoever is inside is dragged to the middle, and the jaws close on them.', 'ab_crown', 560, [CROWN.wu, CROWN.act, CROWN.rec], 42, 140, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 });
+
+  const blackSun = K.move('Black Sun', 'A sun of darkness as wide as the island rises over it, drags the land and everyone up into itself, then falls in and bursts.', 'ab_sun', 750, [SUN.wu, SUN.act, SUN.rec], 60, 130, 60, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 });
 
   K.add({
     id: 'abyss',
-    fruit: { name: 'Yami Yami no Mi', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', moves: [K.move('Void Grip', 'A black hole opens in your palm, drags one enemy into your hand and crushes them. They cannot act while you have them.', 'ab_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'ab_grip', icon: 'fruit_abyss_z', knock: 1 }),
-      K.move('Event Horizon', 'The ground turns into one wide black hole. Whoever stands on it sinks, is drawn to the middle, and it shuts on them.', 'ab_x', 300, [X.wu, X.act, X.rec], 32, 100, 13, { parts: 'ab_horizon', icon: 'fruit_abyss_x', knock: 1 }),
-      K.move('Supernova', 'Raise a black hole over your head until it is enormous, then hurl it. It gathers everyone in, bursts and throws back all it has taken. Stronger for every enemy your dark has swallowed.', 'ab_c', 440, [N.wu, N.act, N.rec], 45, 140, 22, { parts: 'ab_nova', icon: 'fruit_abyss_c', knock: 1 })], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
+    fruit: { name: 'Yami Yami no Mi', type: 'Logia', rarity: 'legendary', color: '#b45cf0', dark: '#000000', role: 'Darkness', moves: [voidGrip, horizonMove, supernova], awake: [blackTide, fangCrown, blackSun], passive: 'Your grip snuffs out power: a body of light turns solid. You deal and take 10% more damage.', desc: 'A black fruit with a hollow in its side that no light comes back out of. It is strangely cold, and your hand wants to stay on it.' },
     casts: {
       // eight drawings each. 1: draw back low, coil, up high, over, contact as the wind-up ends, follow through, held, stance
       ab_m1: [[0, {}], [.3, { r: [-4, 2], l: [4, 4], ang: -60, lean: -2, crouch: 3, wide: 2 }], [.66, { r: [-6, -10], l: [7, 0], ang: -130, lean: -4, crouch: 1, wide: 3, hop: 2 }], [.86, { r: [5, -8], l: [4, 2], ang: -70, lean: 2, crouch: 1, wide: 4 }], [1, { r: [13, 1], l: [-4, 4], ang: 20, lean: 6, crouch: 4, wide: 5 }], [1.35, { r: [8, 9], l: [-6, 3], ang: 75, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [6, 9], l: [-4, 4], ang: 80, lean: 3, crouch: 4, wide: 4 }], [3, {}]],
@@ -493,14 +901,24 @@
       ab_x: [[0, {}], [.35, { r: [-2, -10], l: [3, -9], ang: -100, lean: -2, crouch: 0, wide: 3, hop: 3 }], [.7, { r: [-3, -15], l: [4, -14], ang: -95, lean: -5, crouch: 0, wide: 3, hop: 8 }], [.88, { r: [6, -2], l: [2, 2], ang: 20, lean: 3, crouch: 4, wide: 5, hop: 2 }], [1, { r: [11, 11], l: [-3, 6], ang: 90, lean: 8, crouch: 10, wide: 8 }], [2, { r: [11, 12], l: [-4, 6], ang: 90, lean: 9, crouch: 11, wide: 8 }], [2.5, { r: [6, 5], l: [-2, 4], ang: 50, lean: 4, crouch: 5, wide: 5 }], [3, {}]],
       // C: hands together at the chest, raised, both arms high as it swells, straining under it, leaning back, hurled down, held there, stance
       ab_c: [[0, {}], [.16, { r: [1, 1], l: [3, 1], ang: -80, lean: 1, crouch: 4, wide: 4 }], [.38, { r: [-3, -13], l: [4, -13], ang: -90, lean: -2, crouch: 1, wide: 5, hop: 2 }], [.75, { r: [-5, -15], l: [6, -15], ang: -95, lean: -5, crouch: 4, wide: 7 }], [1, { r: [-9, -12], l: [2, -14], ang: -125, lean: -8, crouch: 6, wide: 8 }], [1.75, { r: [14, 4], l: [10, 5], ang: 30, lean: 9, crouch: 9, wide: 8 }], [2.5, { r: [13, 5], l: [9, 6], ang: 40, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
+      // awakened Z: sink low, sweep both arms back, rise, and throw them forward with all the dark behind them
+      // awakened C: hands to the chest, lifted slowly, both arms straight up under it, then clenched and dragged down
+      ab_sun: [[0, {}], [.2, { r: [1, 2], l: [3, 2], ang: -80, lean: 1, crouch: 6, wide: 5 }], [.55, { r: [-3, -12], l: [4, -12], ang: -90, lean: -3, crouch: 2, wide: 6, hop: 2 }], [1, { r: [-6, -16], l: [7, -16], ang: -95, lean: -7, crouch: 0, wide: 6, hop: 10 }], [1.8, { r: [-7, -15], l: [8, -15], ang: -100, lean: -7, crouch: 2, wide: 8, hop: 6 }], [2.4, { r: [10, 6], l: [6, 6], ang: 60, lean: 7, crouch: 9, wide: 8 }], [3, {}]],
+      // awakened X: both arms high on the toes, then both palms to the ground
+      ab_crown: [[0, {}], [.35, { r: [-4, -10], l: [4, -10], ang: -100, lean: -3, crouch: 0, wide: 5, hop: 3 }], [.75, { r: [-7, -15], l: [8, -15], ang: -100, lean: -6, crouch: 0, wide: 5, hop: 8 }], [1, { r: [11, 11], l: [4, 11], ang: 90, lean: 9, crouch: 11, wide: 9 }], [2.3, { r: [11, 12], l: [3, 12], ang: 90, lean: 9, crouch: 11, wide: 9 }], [3, {}]],
+      ab_tide: [[0, {}], [.3, { r: [-6, 8], l: [6, 8], ang: 120, lean: -3, crouch: 7, wide: 6 }], [.65, { r: [-10, -4], l: [2, -6], ang: -140, lean: -7, crouch: 3, wide: 6 }], [.88, { r: [-6, -14], l: [2, -14], ang: -100, lean: -5, crouch: 0, wide: 4, hop: 6 }], [1, { r: [14, 2], l: [8, 3], ang: 10, lean: 9, crouch: 8, wide: 8 }], [1.7, { r: [13, 3], l: [8, 4], ang: 20, lean: 7, crouch: 8, wide: 8 }], [3, {}]],
       // 4: both arms rise slowly over the head, a little hop, and everything comes down as the wind-up ends
       ab_m4: [[0, {}], [.25, { r: [0, 0], l: [2, 0], ang: -60, lean: -1, crouch: 4, wide: 4 }], [.6, { r: [-2, -13], l: [2, -13], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 4 }], [.86, { r: [1, -15], l: [4, -14], ang: -90, lean: -4, crouch: 0, wide: 3, hop: 9 }], [1, { r: [11, 8], l: [6, 8], ang: 70, lean: 7, crouch: 9, wide: 7 }], [1.5, { r: [10, 10], l: [5, 10], ang: 80, lean: 6, crouch: 10, wide: 7 }], [2.45, { r: [7, 6], l: [3, 7], ang: 60, lean: 3, crouch: 5, wide: 5 }], [3, {}]],
     },
-    run: { 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
+    run: { 'cast:ab_tide': tide, 'cast:ab_crown': opens(CROWN), 'cast:ab_sun': blacksun, 'cast:ab_z': grip, 'cast:ab_x': horizon, 'cast:ab_c': nova }, cast: () => true, sound: () => true,
     status: { ab_sunk: { slow: .45, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, .9), draw: clings },
+      ab_sun: { hold: true, max: SUN.hold, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, 2.2), shape: (e, now, mark) => ({ lift: round(min(40, max(0, SUN.hold - SUN.grow - mark.t) * 24) / 2) * 2 }), draw: clings },
+      ab_swept: { hold: true, max: 1.2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, TIDE.fly * .8), draw: clings },
       ab_held: { hold: true, max: 2, tick: (W, e, dt, mark) => tugged(W, e, dt, mark, Z.pull), draw: clings },
       ab_snuff: { snuff: true, light: true, boss: 1, max: P.snuff, draw: clings }, ab_dim: { slow: .7, draw: clings }, ab_tug: { slow: .6, tick: tugged, draw: clings }, ab_up: { slow: .5, shape: thrown, draw: clings } },
-    attack, hit, deal, hurt, pack, world, zoom, under, over, reset, leave, style: 'Darkness',
+    attack, hit, deal, hurt, pack, world, zoom, fine: (ctx, now, W) => title(ctx, W), under, over, reset, leave, style: 'Darkness', things, tick, gear: wake,
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
+    hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     icons: { fruit_abyss: ['....cc...', '...cc....', '..dddd...', '.dccccdd.', 'dccddccd.', 'dcddddcd.', 'dccddccd.', '.dccccdd.', '..ddddd..'],
       fruit_abyss_x: ['.........', '.........', '...kkk...', '.kkwwwkk.', 'kwwwkwwwk', 'kwwkkkwwk', 'kwwwwwwwk', '.kkwwwkk.', '...kkk...'],
       fruit_abyss_c: ['w...w...w', '.w..w..w.', '..wkkkw..', '..kkkkk..', 'wwkkkkkww', '..kkkkk..', '..wkkkw..', '.w..w..w.', 'w...w...w'],
