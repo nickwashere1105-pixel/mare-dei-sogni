@@ -107,7 +107,6 @@
       // each geyser is heard as it goes up
       for (let k = 0; k < SPOUTS.length - 1; k++) if (was < born(k) && q.t >= born(k) && q.near) { W.noise(.3, .15, 500 + k * 130); W.tone(66 + k * 9, .25, 'sine', .15, -28); if (q.mine) W.shake(7 + k); }
       if (!q.boomed && q.t >= SPLIT.big) { q.boomed = 1; const e = spot(q, SPLIT.len, 0);
-        BURSTS.push({ x: e.x, y: e.y, a: -PI / 2, t: 0, kind: 2, seed: q.seed });
         if (q.near) { W.noise(1.4, .34, 220); W.noise(.6, .18, 2400); W.tone(36, 1.2, 'sine', .32, -18); W.tone(88, .5, 'square', .09, -55); if (q.mine) { W.shake(24); W.freeze(.13); } }
         if (q.mine && W.player.state !== 'dead') for (const t of W.targets()) if (hypot(t.x - e.x, t.y - e.y) < SPLIT.blast + t.r) W.damage(t, { ...q.m, m: SPLIT.burst, knock: 150, st: SPLIT.st }, atan2(t.y - e.y, t.x - e.x));
       }
@@ -132,34 +131,86 @@
   function splitThings(add, g) {
     for (const q of SPLITS) {
       SPOUTS.forEach(([along, size, side], i) => {
-        const age = q.t - born(i), end = size === 2 ? SPLIT.sink + .2 : born(i) + .72; // one after another down the crack, so each is seen on its own if (age < 0) return;
-        const p = spot(q, along, side), col = age < .16 ? floor(age / .04) : q.t < end ? 4 + floor(age * 13 + i * 2) % 6 : 10 + floor((q.t - end) / .09);
-        if (col < 14) add(p.y + 2, () => cel(g, col, size, p.x, p.y, (i + q.seed) % 2), q);
-        for (let k = 0; k < (size === 2 ? 4 : 2); k++) { const u = (age - .18 - k * .16) / 1.05; if (u > 0 && u < 1) { const sx = p.x + (rnd(i * 7 + k + q.seed) - .5) * 40 * (.4 + u), sy = p.y - [30, 46, 66][size] - u * 44 - k * 6; add(p.y - 12, () => cel(g, floor(u * 8), 4, sx, sy + 20, k % 2), q); } }
+        const age = q.t - born(i), end = size === 2 ? SPLIT.sink + .2 : born(i) + .58; // one after another down the crack, so each is seen on its own if (age < 0) return;
+        const p = spot(q, along, side), col = age < .16 ? floor(age / .04) : q.t < end ? 4 + floor(age * 11 + i * 3) % 10 : 14 + floor((q.t - end) / .1);
+        if (col < 18) add(p.y + 2, () => cel(g, col, size, p.x, p.y, (i + q.seed) % 2), q);
+        for (let k = 0; k < (size === 2 ? 4 : 2); k++) { const u = (age - .18 - k * .16) / 1.05; if (u > 0 && u < 1) { const sx = p.x + (rnd(i * 7 + k + q.seed) - .5) * 40 * (.4 + u), sy = p.y - [30, 46, 66][size] - u * 44 - k * 6; add(p.y - 12, () => cel(g, floor(u * 6), 4, sx, sy + 20, k % 2), q); } }
       });
-      for (let i = 0; i < 6; i++) {
-        const along = [30, 74, 138, 164, 214, 246][i] + rnd(q.seed + i * 3) * 12, side = [-24, 30, -36, 22, 34, -30][i] + rnd(q.seed + i) * 9, age = q.t - SPLIT.run * along / SPLIT.len * .85;
+      for (let i = 0; i < 4; i++) { // a few, well clear of the river, so that it is seen
+        const along = [40, 112, 168, 228][i] + rnd(q.seed + i * 3) * 12, side = [-38, 40, -46, 44][i] + rnd(q.seed + i) * 8, age = q.t - SPLIT.run * along / SPLIT.len * .85;
         if (age < 0) continue;
-        const up = min(1, age / .11), down = max(0, (q.t - SPLIT.sink - .1 - i * .05) / .5), hop = age < .3 ? sin(min(1, age / .3) * PI) * 6 : 0, rows = round(52 * up * (1 - down));
+        const up = min(1, age / .11), down = max(0, (q.t - SPLIT.sink - .1 - i * .05) / .5), hop = age < .3 ? sin(min(1, age / .3) * PI) * 6 : 0, rows = round(24 * up * (1 - down));
         if (rows < 2) continue;
-        const p = spot(q, along, side), kind = (i * 3 + q.seed) % 4, flip = p.x > spot(q, along, 0).x;
+        const p = spot(q, along, side), kind = (i + q.seed) % 2 * 2, flip = p.x > spot(q, along, 0).x;
         add(p.y, () => cel(g, kind, 3, p.x, p.y - ev(hop), flip, rows), q);
       }
     }
   }
-  // the split itself, on the ground: it gapes, glows, then cools to a dark scar
+  // ---- the ground of it: a river of lava in the split, spilling into a lake at every fountain. Worked out dot by dot on the world's own pixels (2 x 2): ----
+  // a ragged bank of black rock, molten in the middle, plates of crust drifting on it that close over as it cools
+  const PLATE = 96, SEAM = new Float32Array(PLATE * PLATE), WHICH = new Float32Array(PLATE * PLATE); // plates of crust, a pattern that repeats
+  { const N = 12, size = PLATE / N, at = (i, j) => { const k = ((j + N) % N) * N + ((i + N) % N); return [(i + .1 + .8 * rnd(k + 400)) * size, (j + .1 + .8 * rnd(k + 900)) * size, k]; };
+    for (let y = 0; y < PLATE; y++) for (let x = 0; x < PLATE; x++) { const ci = floor(x / size), cj = floor(y / size); let a = 1e9, b = 1e9, id = 0; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const [px, py, k] = at(ci + di, cj + dj), d = hypot(px - x, py - y); if (d < a) { b = a; a = d; id = k; } else if (d < b) b = d; } SEAM[y * PLATE + x] = b - a; WHICH[y * PLATE + x] = rnd(id + 77); } }
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const LAVA = ['#3a0804', '#6e1004', '#b01e04', '#e23e04', '#fa6c08', '#ff9c16', '#ffcc3a', '#fff0a0', '#fffde0'].map(hex), BASALT = ['#140708', '#26100e', '#42201a', '#6a3626'].map(hex), BANK = hex('#2c120c'), LIP = hex('#7a4a34'), EDGE = hex('#160506');
+  function ground(q) {
+    const step = floor(q.t * 20); if (q.pic && q.pic.step === step) return q.pic;
+    const t = step / 20, co = cos(q.a), si = sin(q.a), ox = q.x / 2, oy = q.y / 2, len = SPLIT.len / 2, head = headAt(t) / 2; // everything here in dots of the world
+    const lakes = SPOUTS.map(([along, size, side], i) => { const age = t - born(i), p = spot(q, along, side); return age > -.05 ? [p.x / 2, p.y / 2, [12, 15, 30][size] * min(1, (age + .05) / (size === 2 ? .35 : .22))] : null; }).filter(Boolean);
+    // where the spatter has landed
+    for (let i = 0; i < 34; i++) { const from = i % SPOUTS.length, age = t - born(from) - .3 - rnd(i * 3 + q.seed) * .5; if (age < 0) continue; const [along, size, side] = SPOUTS[from], p = spot(q, along, side), b = rnd(i * 7 + q.seed) * PI * 2, r = [13, 17, 34][size] + rnd(i + 5) * 14; lakes.push([p.x / 2 + cos(b) * r, p.y / 2 + sin(b) * r * .62, (1.2 + rnd(i + 2) * 2) * min(1, age / .08)]); }
+    if (!q.box) { const e = spot(q, SPLIT.len + 20, 0); q.box = [floor(min(q.x, e.x) / 2) - 48, floor(min(q.y, e.y) / 2) - 36, floor(max(q.x, e.x) / 2) + 48, floor(max(q.y, e.y) / 2) + 36]; }
+    const [x0, y0, x1, y1] = q.box, W = x1 - x0, H = y1 - y0;
+    if (!q.pic) { const c = document.createElement('canvas'); c.width = W; c.height = H; q.pic = { c, g: c.getContext('2d'), x: x0 * 2, y: y0 * 2 }; }
+    const img = q.pic.g.createImageData(W, H), d = img.data;
+    const jagAt = (al) => { const L = q.line; if (al <= 0) return 0; for (let i = 1; i < L.length; i++) if (al * 2 <= L[i][0]) { const [a0, c0] = L[i - 1], [a1, c1] = L[i]; return (c0 + (c1 - c0) * (al * 2 - a0) / (a1 - a0 || 1)) / 2; } return 0; };
+    const cold = min(1, max(0, (t - SPLIT.sink) / .85)), flowX = -co * t * 9, flowY = -si * t * 9 - t * 2;
+    // how deep a dot lies in the lava (under 0: dry ground, that many dots away from it)
+    const F = new Float32Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = x0 + i + .5, y = y0 + j + .5, rough = (noise2(x / 5.5, y / 4.5) - .5) * 5 + (noise2(x / 2.2 + 9, y / 2.2) - .5) * 2;
+      const al = (x - ox) * co + (y - oy) * si, ac = (y - oy) * co - (x - ox) * si; let v = -9;
+      if (al > -3 && al < head + 4 && al < len + 8) { const k = max(0, al) / len, wide = (3.5 + 8.5 * k) * min(1, .35 + t * 2.4) * min(1, (head - al + 3) / 14) * (al > len ? max(0, 1 - (al - len) / 8) : 1); v = wide - abs(ac - jagAt(al)); }
+      // thin cracks running off the sides of it
+      for (const b of q.side) { if (b[0][0] / 2 > head || abs(al - (b[0][0] + b[b.length - 1][0]) / 4) > 14) continue; for (let n = 1; n < b.length; n++) { const a0 = b[n - 1][0] / 2, c0 = b[n - 1][1] / 2, da = b[n][0] / 2 - a0, dc = b[n][1] / 2 - c0, u = max(0, min(1, ((al - a0) * da + (ac - c0) * dc) / (da * da + dc * dc || 1))); v = max(v, 1.7 - (n - 1 + u) * .42 - hypot(al - a0 - da * u, ac - c0 - dc * u)); } }
+      for (const [cx, cy, r] of lakes) { if (abs(x - cx) > r + 6 || abs(y - cy) > r * .62 + 6) continue; v = max(v, (r - hypot(x - cx, (y - cy) / .62)) * (r > 5 ? .75 : 1)); }
+      F[j * W + i] = v + (v > -6 ? rough * min(1, max(.25, (v + 4) / 5)) : 0);
+    }
+    const set = (p, c, a = 255) => { d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = a; };
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const n = j * W + i, v = F[n], p = n * 4, x = x0 + i, y = y0 + j, dith = ((i & 1) * 2 + (j & 1) * 3) % 4 / 4;
+      if (v <= -2.2) { if (v > -7 && cold < 1 && (1 - (-v - 2.2) / 5) * (1 - cold) > dith + .15) set(p, [255, 100, 12], 90); continue; } // its light on the grass
+      if (v <= 0) { set(p, v > -.9 ? (F[n + W] > 0 ? LIP : BANK) : BANK, v > -1.6 || dith < .5 ? 255 : 0); if (F[n - 1] <= -2.2 && v < -1.2) set(p, EDGE, 200); continue; } // the broken bank
+      if (F[n - W] <= 0 || (v < 2.6 && F[n - W * 2] <= 0)) { set(p, F[n - W] <= 0 ? EDGE : BASALT[1]); continue; } // the far wall: the lava lies down inside the ground
+      const fx = x + flowX + (noise2(x / 9, y / 9 + t) - .5) * 7, fy = y * 1.5 + flowY * 1.5 + (noise2(x / 9 + 5, y / 9 - t) - .5) * 7, k = (((floor(fy) % PLATE) + PLATE) % PLATE) * PLATE + (((floor(fx) % PLATE) + PLATE) % PLATE);
+      const near = v < 3 ? (3 - v) * .14 : 0, crust = .2 + near + cold * 1.1;
+      if (WHICH[k] < crust && SEAM[k] > 1.5 - cold * .9) { // a plate
+        const up = SEAM[(k - PLATE + PLATE * PLATE) % (PLATE * PLATE)], lit = up <= 1.5 - cold * .9; set(p, BASALT[lit ? (cold > .7 ? 2 : 3) : WHICH[k] * 7 % 1 > .6 ? 2 : 1]); continue;
+      }
+      const slow = noise2(fx / 13 + 3, fy / 11) - .5, shore = v < 1.6 ? -.2 : 0;
+      let heat = .34 + min(v, 7) * .055 + slow * .75 + shore - cold * .75 + (dith - .4) * .06;
+      if (SEAM[k] < 1.4 && WHICH[k] < crust + .25) heat += .16; // the light squeezed out between two plates
+      set(p, LAVA[max(0, min(8, floor(heat * 8)))]);
+    }
+    // bubbles that swell on it and burst
+    for (let i = 0; i < 14 && cold < .5; i++) { const u = (t * (1.1 + rnd(i) * .8) + rnd(i + 31)) % 1, turn = floor(t * (1.1 + rnd(i) * .8) + rnd(i + 31)), home = lakes[(i + turn) % max(1, min(lakes.length, SPOUTS.length))]; if (!home) continue;
+      const bx = round(home[0] + (rnd(i * 5 + turn) - .5) * home[2] * 1.3) - x0, by = round(home[1] + (rnd(i * 9 + turn) - .5) * home[2] * .6) - y0, r = u < .75 ? 1 + round(u * 2.6) : 2 + round((u - .75) * 8);
+      for (let a = 0; a < 16; a++) { if (u >= .75 && a % 2) continue; const px = bx + round(cos(a / 16 * PI * 2) * r), py = by + round(sin(a / 16 * PI * 2) * r * .7), n = py * W + px; if (px > 0 && py > 0 && px < W && py < H && F[n] > 1.5) set(n * 4, LAVA[sin(a / 16 * PI * 2) < -.3 ? 8 : sin(a / 16 * PI * 2) > .5 ? 1 : 6]); } }
+    q.pic.g.putImageData(img, 0, 0); q.pic.step = step; return q.pic;
+  }
   function splitUnder(g) {
     for (const q of SPLITS) {
-      const head = headAt(q.t), cold = max(0, min(1, (q.t - SPLIT.sink) / .8)), beat = floor(q.t * 14) % 2; const was = g.globalAlpha; g.globalAlpha = was * (1 - max(0, (q.t - SPLIT.end + .5) / .5));
-      const open = min(1, q.t / .3);
-      const trace = (pts, width, paint) => { for (let i = 0; i + 1 < pts.length; i++) { const [a0, c0] = pts[i], [a1, c1] = pts[i + 1]; const n = ceil(hypot(a1 - a0, c1 - c0) / 2) || 1; for (let j = 0; j < n; j++) { const al = a0 + (a1 - a0) * j / n, ac = c0 + (c1 - c0) * j / n; if (al > head) return; const p = spot(q, al, ac); paint(p, width(al)); } } };
-      const dot = (col, grow) => (p, w) => { const d = ev(w + grow); if (d < 2) return; g.fillStyle = col; g.fillRect(ev(p.x - d / 2), ev(p.y - d * .35), d, max(2, ev(d * .7))); };
-      const main = (al) => (5 + 11 * al / SPLIT.len) * open * (al > SPLIT.len ? .5 : 1), thin = () => 3 * open;
-      // heat on the ground either side
-      if (cold < 1) trace(q.line, main, (p, w) => { g.fillStyle = `rgba(255,96,10,${round((1 - cold) * (.05 + beat * .015) * 64) / 64})`; g.fillRect(ev(p.x - w * 1.7), ev(p.y - w), ev(w * 3.4), ev(w * 2)); });
-      for (const [col, grow] of [[MAG.line, 4], [cold > .6 ? MAG.deep : MAG.red, 1], [cold > .7 ? MAG.line : cold > .35 ? MAG.crust : MAG.orange, -2], [cold > .3 ? MAG.deep : MAG.gold, -6], [cold > 0 ? MAG.red : MAG.white, -10]]) { trace(q.line, main, dot(col, grow)); if (grow > -3) for (const b of q.side) trace(b, thin, dot(col, grow)); }
-      g.globalAlpha = was;
-      if (q.t >= SPLIT.big) { const e = spot(q, SPLIT.len, 0); pool(g, { x: e.x, y: e.y, t: (q.t - SPLIT.big) * .75, seed: q.seed }, 1.9); }
+      const pic = ground(q), was = g.globalAlpha, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.globalAlpha = was * (1 - max(0, (q.t - SPLIT.end + .5) / .5));
+      g.drawImage(pic.c, pic.x, pic.y, pic.c.width * 2, pic.c.height * 2); g.globalAlpha = was; g.imageSmoothingEnabled = sm;
+    }
+  }
+  // lumps of lava thrown out of the fountains, tumbling down again
+  function bombs(g, q) {
+    for (let i = 0; i < 14; i++) {
+      const from = i % SPOUTS.length, [along, size, side] = SPOUTS[from], age = q.t - born(from) - rnd(i + q.seed) * .5, air = .55 + rnd(i + 3) * .4;
+      if (age < 0 || age > air) continue;
+      const p = spot(q, along, side), b = rnd(i * 5 + q.seed) * PI * 2, far = [34, 46, 90][size] * (.4 + rnd(i + 7)), high = [60, 80, 130][size] * (.5 + rnd(i + 11)), k = age / air;
+      cel(g, (size === 2 && i % 2 ? 0 : 4) + floor(age * 11 + i) % 4, 5, p.x + cos(b) * far * k, p.y + sin(b) * far * .6 * k + 40 - 4 * high * k * (1 - k) - [18, 26, 40][size] * (1 - k), i % 2);
     }
   }
   function splitOver(g, q, W) {
@@ -167,10 +218,9 @@
     gloom(g, { t: u + .07, near: true }, W);
     if (u >= 0 && u < .07) { const [cx, cy] = W.camera(), first = u < .035; g.fillStyle = first ? 'rgba(12,0,0,.82)' : 'rgba(255,110,20,.6)'; g.fillRect(ev(cx) - 40, ev(cy) - 40, 1360, 800);
       for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .2, r = 40 + rnd(i + 5) * 60; g.fillStyle = first ? '#fff' : '#1a0303'; for (let d = r; d < 620; d += 2) { const w = 2 + floor((d - r) / 100) * 2; g.fillRect(ev(e.x + cos(b) * d) - w / 2, ev(e.y - 30 + sin(b) * d) - w / 2, w, w); } }
-      cel(g, first ? 3 : 5, 2, e.x, e.y, false); } // the great one stands out of the flash
+      cel(g, first ? 3 : 6, 2, e.x, e.y, false); } // the great one stands out of the flash
     if (u >= .07 && u < .24) star(g, e.x, e.y - 40, 120, u);
-    for (let k = 0; k < 3; k++) { const v = u - k * .09; if (v > 0 && v < .4) ring(g, e.x, e.y, 24 + v * 280, v < .1 ? MAG.white : v < .2 ? MAG.gold : MAG.red, .45, v > .25 ? 1 : 0); }
-    for (let k = 0; k < SPOUTS.length; k++) { const v = q.t - born(k); if (v < 0 || v > .55) continue; const p = spot(q, SPOUTS[k][0], SPOUTS[k][2]); blobs(g, { x: p.x, y: p.y - 8, a: -PI / 2, t: v, kind: 2, seed: q.seed + k * 11 }, 8 + SPOUTS[k][1] * 9, 90 + SPOUTS[k][1] * 60, 150 + SPOUTS[k][1] * 60, PI); }
+    bombs(g, q);
     // cinders rising off the whole length of it
     const n = max(0, min(1, q.t / .3, (SPLIT.end - q.t) / .6));
     for (let i = 0; i < 70 * n; i++) { const k = (q.t * (.7 + rnd(i + 3) * .8) + rnd(i)) % 1, p = spot(q, rnd(i + 9) * headAt(q.t), (rnd(i + 17) - .5) * 40); g.fillStyle = k < .3 ? MAG.white : k < .6 ? MAG.gold : MAG.red; g.fillRect(ev(p.x + sin(q.t * 7 + i) * 3), ev(p.y - k * 70), 2, k < .4 ? 4 : 2); }

@@ -18,5 +18,5 @@ Same day 19:58Z, Nick: cooler punch, bigger shower. Punch: rocks and fire column
 
 ## Awakening (being built one move at a time, Nick 2026-12-30)
 - Form key at full mastery: 20 s awake, then 60 s of rest. Z changes; X and C stay as they are until their awakened moves are built.
-- Z, **Splitting Earth** (look picked by Nick): 420 damage, 40 stamina, 120 stagger, 12 s. The ground splits 262 px ahead, takes everyone 36 px to each side (55% of the damage), lava bursts up in turn and a great geyser ends it (86 px, 55%). Drawings: `fx/magu-fissure.png`, painted by `tools/make_fissure.py`. Test: `tools/test_magu_awake.js`.
+- Z, **Splitting Earth** (look picked by Nick): 420 damage, 40 stamina, 120 stagger, 12 s. The ground splits 262 px ahead, takes everyone 36 px to each side (55% of the damage), lava bursts up in turn and a great geyser ends it (86 px, 55%). Fountains, rocks, smoke and lava lumps: `fx/magu-fissure.png`, painted by `tools/make_fissure.py`. The lava river and lakes are worked out in the game, dot by dot (`ground()` in `fruit-magu.js`). Test: `tools/test_magu_awake.js`.
 - **Not to be published until all three awakened moves are built.**

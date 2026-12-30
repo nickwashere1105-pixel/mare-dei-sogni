@@ -1,11 +1,12 @@
 # python3 tools/make_fissure.py — paints fx/magu-fissure.png, the pictures of the awakened Magu Magu no Mi's Z, Splitting Earth (the look Nick picked). Needs numpy, scipy, pillow.
 # Frames of 96 x 128 game pixels, the foot (where it stands on the ground) at (48, 112).
-# Rows 0-2: a geyser of lava, small, middling and great: 4 columns bursting up, 6 boiling (a loop), 4 falling back.
-# Row 3: four broken slabs of earth. Row 4: eight drawings of a billowing smoke, growing and thinning.
+# Rows 0-2: a fountain of lava, small, middling and great: 4 columns bursting up, 10 pouring (a loop), 4 dying down.
+# Row 3: four broken slabs of earth. Row 4: eight drawings of a billowing smoke. Row 5: tumbling lumps of lava, big (0-3) and small (4-7).
 import os, math, random
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
+from scipy.spatial import cKDTree
 W, H, AX, AY = 96, 128, 48, 112
 yy, xx = np.mgrid[0:H, 0:W].astype(float)
 B4 = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + .5) / 16
@@ -30,49 +31,70 @@ class Layer:
     def __init__(s): s.c = np.zeros((H, W, 3)); s.a = np.zeros((H, W))
     def paint(s, m, col, a=1.):
         under = s.a[m] * (1 - a); out = a + under
-        col = col[m] if isinstance(col, np.ndarray) else np.array(col)
+        col = col[m] if isinstance(col, np.ndarray) and col.ndim == 3 else np.array(col)
         s.c[m] = (col * a + s.c[m] * under[:, None]) / np.maximum(out, 1e-6)[:, None]; s.a[m] = out
     def image(s):
         o = np.zeros((H, W, 4), np.uint8); o[..., :3] = np.clip(s.c, 0, 255); o[..., 3] = np.clip(np.round(s.a * 255), 0, 255); return Image.fromarray(o, 'RGBA')
 def outline(L, m, col=OUT, a=1.): L.paint(ndimage.binary_dilation(m) & ~m, col, a)
-def lava(L, m, heat, ph, crust=.3):
-    """one body of lava going up: white-hot core, streaks running upward, dark rafts riding on its flanks"""
-    d = ndimage.distance_transform_edt(m)
-    stream = noise(3.5, 16, 9, 0, ph * 32) * .62 + noise(6, 9, 10, 0, ph * 32) * .38
-    hot = np.clip(.16 + stream * .58 + heat * .62 + np.minimum(d, 8) * .012 + DITH * .09, 0, 1.4)
-    L.paint(m, PAL[np.clip(np.digitize(hot, [.40, .54, .70, .90, 1.12]), 0, 5)])
-    raft = m & (noise(5, 8, 11, 0, ph * 32) * .7 + noise(2.5, 3.5, 12, 0, ph * 64) * .3 + DITH * .05 > 1 - crust) & (heat < .42) & (d > 1.5)
-    gy = ndimage.sobel(raft.astype(float), 0)
-    L.paint(raft, ROCK[1]); L.paint(raft & (noise(3, 3, 13, 0, ph * 32) > .55), ROCK[2]); L.paint(raft & (gy > 0), (214, 92, 40)); L.paint(raft & (gy < 0), ROCK[0])
-    rim = m & ~ndimage.binary_erosion(m, iterations=2)
-    L.paint(rim & (WX + WY < .6), ORANGE); L.paint(rim & (WX + WY >= .6), CRUST); L.paint(m & ~ndimage.binary_erosion(m) & (xx < AX) & (WX > .3), GOLD)
-    outline(L, m)
-def geyser(size, grow, fall, ph, loop):
-    """size 0..2 · grow 0..1 bursting up · fall 0..1 sinking back · ph the boil"""
-    L = Layer(); warp(ph); h = [50, 74, 100][size]; w = [7, 10, 15][size]; sd = 50 + size
-    g = min(1, grow) ** .6 * (1 - fall ** 1.5 * .9); hh = h * g * (1 + .06 * math.sin(ph * 6.283)); ww = w * (.5 + .5 * min(1, grow)) * (1 - fall * .55)
-    lean = w * .5 + math.sin(ph * 6.283) * 1.5
-    if hh > 6:
-        body = tongue([(0, -ww * .45, ww * 1.0), (lean * .15, -hh * .3, ww * .8), (lean * .55, -hh * .64, ww * .64), (lean, -hh, ww * .22), (lean * 1.4, -hh * 1.1, .3)])
-        body |= tongue([(-ww * .5, -ww * .5, ww * .6), (-ww * .9 + lean * .3, -hh * .46, ww * .36), (-ww * (1.55 + fall * .5) + lean * .4, -hh * (.68 - fall * .2), .3)])
-        body |= tongue([(ww * .5, -ww * .5, ww * .6), (ww * 1.0 + lean * .4, -hh * .38, ww * .34), (ww * (1.7 + fall * .5) + lean * .6, -hh * (.54 - fall * .2), .3)])
-        # the crown opens at its head
-        body |= tongue([(lean * .7, -hh * .78, ww * .45), (lean * .7 - ww * .9, -hh * .93, ww * .2), (lean * .7 - ww * 1.5, -hh * .86, .3)])
-        body |= tongue([(lean * .8, -hh * .84, ww * .42), (lean * .8 + ww * .8, -hh * 1.02, ww * .18), (lean * .8 + ww * 1.4, -hh * .97, .3)])
-        # it spreads where it comes out: one piece with the column, rounded underneath
-        pool = (((xx + WX - AX) / (ww * 1.9)) ** 2 + ((yy + WY - AY) / (ww * .55)) ** 2 < 1) & (grow > .2)
-        core = np.clip(1 - np.abs(xx + WX - AX - lean * np.clip((AY - yy) / max(hh, 1), 0, 1) ** 1.4) / (ww * .95), 0, 1) * np.clip(1.15 - (AY - yy) / max(hh, 1), 0, 1)
-        lava(L, body | pool, core * (1 - fall * .7), ph, .3 + fall * .35)
-    # lumps thrown from the head of it, up and out and down again
-    r = random.Random(sd * 3)
-    for i in range(10 + size * 5):
-        born = r.random(); u = (ph + born) % 1 if loop else min(1, max(0, grow * .5 + fall * .7 - born * .2))
-        a = r.uniform(-1, 1); v = r.uniform(.5, 1)
-        x = lean + a * w * (1 + 2.3 * u); y = -hh * (.72 + r.random() * .2) - math.sin(u * 2.6) * v * (14 + size * 7) + u * u * (22 + size * 10)
-        s = r.uniform(1.1, 2.3 + size * .5) * (1 - u * .5)
-        if y > 2 or (hh < 8 and fall < .5) or (loop is False and fall > .8 and r.random() < .6): continue
-        m = tongue([(x, y, s), (x - a * s * 1.4, y + s * (2 - 3.6 * u), .3)])
-        outline(L, m); L.paint(m, ORANGE if i % 3 else RED); L.paint(m & ~np.roll(m, 1, 0), GOLD); L.paint(m & (s > 2) & ~np.roll(m, 2, 0), GOLD)
+HOT = np.array([(52, 8, 6), (112, 16, 6), (176, 30, 4), (226, 62, 4), (250, 108, 8), (255, 156, 22), (255, 204, 58), (255, 240, 160), (255, 253, 224)])
+def cells(n, step, seed, dy=0.):   # plates of crust: how far from the seam between two, and which plate; the pattern repeats every `span` upward so a loop closes
+    r = np.random.default_rng(seed); span = 4 * step
+    base = [(x + r.uniform(-.4, .4) * step, y + r.uniform(-.4, .4) * step) for y in np.arange(0, span, step) for x in np.arange(-step, W + step, step)]
+    pts = [(x, y + k * span) for k in range(-1, int(H / span) + 2) for x, y in base]; ids = [i for k in range(-1, int(H / span) + 2) for i in range(len(base))]
+    d, i = cKDTree(pts).query(np.dstack([xx + WX * .7, (yy + WY * .7 + dy * span) % span + span]), k=2)
+    return d[..., 1] - d[..., 0], np.array(ids)[i[..., 0]]
+def geyser(size, grow, fall, ph):
+    """a fountain of lava, thick and heavy: gobbets thrown up that hang together in necks and strands, arc over and drop.
+    size 0..2 · grow 0..1 bursting up · fall 0..1 the vent dying · ph 0..1 the loop"""
+    L = Layer(); warp(ph); h = [44, 66, 94][size]; w = [6.5, 9, 13.5][size]
+    g = min(1, grow) ** .7
+    F = np.zeros((H, W)); T = np.zeros((H, W)); X, Y = xx - AX + WX * .55, yy - AY + WY * .55
+    def blob(x, y, r, temp, vx=0., vy=1., long=1.):
+        nonlocal F, T
+        if r < .6: return
+        n = math.hypot(vx, vy) or 1; ux, uy = vx / n, vy / n; a = (X - x) * ux + (Y - y) * uy; c = (Y - y) * ux - (X - x) * uy
+        f = (r * r / ((a / long) ** 2 + c * c + .3)) ** 4; F += f; T += f * temp
+    rr = random.Random(90 + size)
+    # the jet: the heart of it, a swaying column of gobbets climbing one behind another
+    jet = h * .6 * g * (1 - fall)
+    for i in range(16):
+        u = ((i + ph * 4) % 16) / 16; y = -u * jet
+        if jet > 4: blob(math.sin(u * 7 - ph * 6.283) * w * .22 * u + u * w * .25, y, w * (.82 - .5 * u) * (1 + .22 * math.sin(u * 19 - ph * 12.566)) * (1 - fall * .6), 1.0 - u * .42, 0, 1, 1.5)
+    # thrown out of the top: up, over and down, drawn long by their own speed
+    n = [22, 32, 46][size]
+    for i in range(n):
+        born, a, v, s = rr.random(), rr.uniform(-1, 1), rr.uniform(.55, 1), rr.uniform(.5, 1)
+        u = (ph + born) % 1
+        if grow < 1 and u > grow: continue
+        if fall > 0 and u < fall: continue          # nothing new comes out of a dying vent
+        x0, y0 = a * w * .3, -jet * (.55 + .35 * rr.random())
+        vx = a * w * 4.6 * (.55 + .45 * v); vy = -h * 2.0 * v * g; grav = h * 2.2
+        x = x0 + vx * u; y = y0 + vy * u + grav * u * u
+        if y > -2: continue
+        dy_ = vy + 2 * grav * u
+        for k in range(3):   # each gobbet trails a neck of itself
+            uu = u - k * .035
+            if uu > 0: blob(x0 + vx * uu, y0 + vy * uu + grav * uu * uu, w * (.56 if i % 4 == 0 else .42) * s * (1 - u * .4) * (1 - k * .27), .92 - u * .62, vx, vy + 2 * grav * uu, 1 + min(.9, math.hypot(vx, dy_) / (h * 3)))
+    # the mound it wells up through
+    for dx, r_ in ((-1.15, .7), (-.45, 1.05), (.35, 1.1), (1.1, .72)):
+        blob(dx * w + math.sin(ph * 6.283 + dx * 3) * .8, -w * .25, w * r_ * (.55 + .45 * g) * (1 - fall * .45), .8 - fall * .35, 1, 0, 1.25)
+    m = (F > .9) & (Y < w * .35 + (noise(5, 3, 44) - .5) * 4)
+    if not m.any(): return L.image()
+    temp = T / np.maximum(F, 1e-6)
+    deep = np.clip(ndimage.distance_transform_edt(m) / (w * .9), 0, 1)
+    flow = noise(3, 9, 9, 0, ph * 32) - .5
+    heat = temp * .66 + deep * .38 - .12 + flow * .5 - fall * .28 + DITH * .07
+    # round, wet-looking: lit from above and the left
+    hg = ndimage.gaussian_filter(np.sqrt(np.minimum(ndimage.distance_transform_edt(m), 9)), 1); gy, gx = np.gradient(hg)
+    lit = np.clip((gx + gy) * 1.6, -1, 1)
+    L.paint((ndimage.binary_dilation(m, iterations=4) & ~m) & (DITH > .12), (255, 96, 8), .4)   # its light on the air
+    L.paint(m, HOT[np.clip(((heat + lit * .09) * 8.4).astype(int), 0, 8)])
+    # a skin of black crust on whatever has cooled, broken by glowing seams
+    seam, idx = cells(0, 9, 61, ph); pr = np.random.default_rng(62).random(idx.max() + 1)
+    skin = m & (seam > 1.15) & (pr[idx] < .84 - temp * .8 + (1 - deep) * .26 + fall * .5) & (deep < .9)
+    L.paint(skin, ROCK[0]); L.paint(skin & (lit > .12), ROCK[1]); L.paint(skin & (lit > .45), ROCK[3]); L.paint(skin & (seam < 2), (150, 26, 6))
+    L.paint(m & (lit > .75) & (heat > .55) & (noise(2, 2, 47, 0, ph * 64) > .62), HOT[8])   # wet glints
+    outline(L, m, (40, 5, 3))
     return L.image()
 def poly(pts):
     S = 4; im = Image.new('L', (W * S, H * S), 0); ImageDraw.Draw(im).polygon([((x + AX) * S, (y + AY) * S) for x, y in pts], fill=255)
@@ -80,18 +102,29 @@ def poly(pts):
 def slab(n):
     """a plate of earth broken up on end: dirt and torn grass on its back, glowing where it was torn off"""
     L = Layer(); warp(.13 * n); r = random.Random(200 + n)
-    w, h, lean = [(13, 29, -7), (17, 39, 6), (12, 23, -4), (19, 31, 8)][n]
+    w, h, lean = [(14, 17, -4), (17, 22, 3), (13, 14, -2), (19, 18, 5)][n]
     pts = [(-w, 0), (-w * .9 + lean * .4, -h * .45), (-w * .55 + lean, -h * .72), (-w * .6 + lean, -h * .98), (-w * .15 + lean, -h * .8), (w * .2 + lean, -h), (w * .35 + lean * .7, -h * .62),
            (w * .8 + lean * .4, -h * .55), (w * .7, -h * .22), (w, 1), (w * .62, h * .08), (w * .5, h * .3), (w * .18, h * .14), (-w * .05, h * .34), (-w * .35, h * .1), (-w * .7, h * .24)]
     m = ndimage.map_coordinates(poly(pts).astype(float), [yy + WY * .4, xx + WX * .4], order=1) > .5
     X, Y = xx - AX, yy - AY
     L.paint(m, ROCK[1]); L.paint(m & (X + DITH * 3 < lean * .6 - w * .1), ROCK[2]); L.paint(m & (noise(3, 6, 31 + n) > .68), ROCK[0]); L.paint(m & (noise(5, 4, 33 + n) > .7) & (X < 0), ROCK[3])
-    top = m & ~np.roll(m, 3, 0); L.paint(top, (74, 104, 52)); L.paint(top & (noise(2, 2, 35) > .5), (122, 156, 70)); L.paint(m & ~np.roll(m, 1, 0), (168, 190, 96))
+    top = m & ~np.roll(m, 3, 0); L.paint(top, (58, 40, 34)); L.paint(top & (noise(2, 2, 35) > .62), (92, 104, 56)); L.paint(m & ~np.roll(m, 1, 0), (150, 110, 84))
     side = m & ~np.roll(m, 1, 1) & (Y > -h * .7); L.paint(side, (236, 112, 40))
     cr = tongue([(w * .1 + lean, -h * .8, .6), (-w * .2, -h * .45, .8), (w * .15, -h * .2, .7), (-w * .1, 2, 1)]) & m; L.paint(cr, ORANGE); L.paint(cr & (Y > -h * .3), GOLD)
     ragged = Y + (noise(4, 3, 37 + n) - .5) * 16 + DITH * 3   # torn off unevenly, glowing where it was
     L.paint(m & (ragged > 0), CRUST); L.paint(m & (ragged > 4), ORANGE); L.paint(m & (ragged > 8), GOLD)
     outline(L, m)
+    return L.image()
+def bomb(n):
+    """a lump of lava tumbling: black crust, the fire showing through its cracks"""
+    L = Layer(); warp(n / 8); r = random.Random(300 + n % 2); R = 5.2 if n < 4 else 3.4; a0 = (n % 4) * 1.5708
+    pts = [(math.cos(a0 + i * .785) * R * r.uniform(.55, 1.55), -20 + math.sin(a0 + i * .785) * R * r.uniform(.5, 1.1)) for i in range(8)]
+    m = poly(pts); X, Y = xx - AX, yy - AY + 20
+    L.paint(m, ROCK[1]); L.paint(m & (X + Y < -2), ROCK[3]); L.paint(m & (X + Y > 2), ROCK[0])
+    c, sn = math.cos(a0), math.sin(a0); u = X * c + Y * sn; v = Y * c - X * sn
+    crack = m & ((np.abs(v - np.sin(u * 1.3) * 1.3) < .8) | (np.abs(u - 1 - np.sin(v * 1.6)) < .65))
+    L.paint(crack, HOT[5]); L.paint(crack & (np.hypot(X, Y) < R * .5), HOT[7]); L.paint(m & ~np.roll(m, -1, 0), HOT[4])
+    outline(L, m, (40, 5, 3))
     return L.image()
 def smoke(n):
     L = Layer(); warp(n / 16); k = n / 7; r = random.Random(77)
@@ -107,9 +140,9 @@ def smoke(n):
         ang = np.arctan2(yy - AY - ly, xx - AX - lx); L.paint(m & (np.abs(dd - lr * .55) < .7) & (ang < -1.2) & (ang > -2.9), (40, 26, 34))
     return L.image()
 if __name__ == '__main__':
-    rows = [[geyser(s, (i + 1) / 4, 0, i / 6, False) for i in range(4)] + [geyser(s, 1, 0, i / 6, True) for i in range(6)] + [geyser(s, 1, (i + 1) / 4.6, i / 6, False) for i in range(4)] for s in range(3)]
-    rows.append([slab(n) for n in range(4)]); rows.append([smoke(n) for n in range(8)])
-    sheet = Image.new('RGBA', (W * 14, H * len(rows)))
+    rows = [[geyser(s, (i + 1) / 4, 0, i / 10) for i in range(4)] + [geyser(s, 1, 0, i / 10) for i in range(10)] + [geyser(s, 1, (i + 1) / 4.5, (i % 10) / 10) for i in range(4)] for s in range(3)]
+    rows.append([slab(n) for n in range(4)]); rows.append([smoke(n) for n in range(8)]); rows.append([bomb(n) for n in range(8)])
+    sheet = Image.new('RGBA', (W * 18, H * len(rows)))
     for j, row in enumerate(rows):
         for i, im in enumerate(row): sheet.paste(im, (i * W, j * H))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fx')
