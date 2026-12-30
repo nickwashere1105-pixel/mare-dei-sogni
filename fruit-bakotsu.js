@@ -169,6 +169,131 @@
     }
   }
 
+  // ================= the awakening (G again while you are the horse, at full mastery): new moves on the same keys =================
+  const AWAKE = { time: 20, cd: 60 };
+  const maxMastery = () => (window.COMBAT.FRUITS.bakotsu.mast || window.COMBAT.MASTERY).xp.length;
+  function wake(p, W) {
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 74, 'AWAKENING', '#e6fff0', true); W.shake(12); W.noise(1.1, .22, 900); W.tone(48, 1.1, 'sawtooth', .17, 60); [196, 262, 392].forEach((f, i) => W.tone(f, .4, 'square', .035, 160, i * .08));
+  }
+  const unwake = (p) => { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; };
+  const awakeTick = (p, dt) => { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) unwake(p); } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); };
+
+  // ---------- Z awakened, Storm of Cuts ----------
+  // one flash straight through, and behind the rider the cuts open one after another, ever faster; then one great slash along the whole way and they all take at once.
+  // dist = the charge, half = how wide the storm reaches, dash = seconds charging, end = when the great slash falls (after the charge starts), life = all gone
+  const CUTSTORM = { dist: 300, half: 90, dash: .22, end: 1.2, life: 1.75, cuts: 56 };
+  const STORMS = [];
+  function storm(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; mv.ran = 0; W.tone(60, mv.wu, 'sawtooth', .09, 200); W.noise(mv.wu, .09, 2400); W.tone(2200, .05, 'square', .05, -500); }
+    if (p.t < mv.wu) { const e = pick(p, W); if (e && p.t < mv.wu - .12) p.face = atan2(e.y - p.y, e.x - p.x); p.invuln = max(p.invuln, .08); return; }
+    if (mv.done) return;
+    const t = p.t - mv.wu, c = cos(p.face), sn = sin(p.face);
+    if (!mv.off) { mv.off = 1; mv.x0 = p.x; mv.y0 = p.y; mv.ang = p.face; mv.k = 0; W.tone(3200, .3, 'sawtooth', .08, -2400); W.noise(.3, .28, 7000); W.tone(55, .5, 'sine', .27, -24); W.freeze(.08); W.shake(14); }
+    p.invuln = max(p.invuln, .08);
+    if (!mv.rode) {
+      p.ghost = true; p.bkRun = 1; let left = min(CUTSTORM.dist, CUTSTORM.dist * t / CUTSTORM.dash) - mv.ran;
+      while (left > .01 && !mv.stop) {
+        const d = min(6, left), x = p.x + c * d, y = p.y + sn * d; left -= d;
+        if (!W.walkable(x, y) || !W.clear(p.x, p.y, x, y) || W.obstacles().some((o) => !o.gone && hypot(o.x - x, o.y - y) < o.r + p.r)) { mv.stop = 1; break; }
+        p.x = x; p.y = y; mv.ran += d;
+      }
+      if (t >= CUTSTORM.dash || mv.stop) { mv.rode = 1; solid(p); }
+    }
+    // the cuts, heard: each sooner than the last
+    while (mv.k < 22 && t >= .15 + .9 * sqrt(mv.k / 22)) { const n = mv.k++; W.noise(.05, .11, 3600 + n * 180); W.tone(800 + n * 70, .05, 'square', .045, -450); if (n % 6 === 0) W.tone(2600 + n * 40, .09, 'triangle', .06, -1200); W.shake(3 + n / 4); }
+    if (t >= CUTSTORM.end) {
+      mv.done = 1;
+      // everyone within reach of the line he took
+      const L = max(mv.ran, 1);
+      for (const e of W.targets()) { const dx = e.x - mv.x0, dy = e.y - mv.y0, along = dx * c + dy * sn; if (along > -50 - e.r && along < L + 80 + e.r && abs(dy * c - dx * sn) < CUTSTORM.half + e.r && W.clear(mv.x0, mv.y0, e.x, e.y)) W.damage(e, mv, mv.ang); }
+      W.noise(.8, .32, 3400); W.noise(.3, .24, 7000); W.tone(40, 1, 'sine', .33, -14); W.tone(1500, .4, 'triangle', .1, -1200); W.shake(24); W.freeze(.18);
+    }
+  }
+  // the ghost fire of the awakened horse: tongues that lick up and stream back, each one shape in three shades
+  function wisps(g, x, y, k, now) {
+    for (let i = 0; i < 5; i++) {
+      const q = (now / (460 + 140 * rnd(i + 4)) + rnd(i + 11)) % 1, bx = x + k * (20 - i * 12), h = (24 + 40 * rnd(i + 2)) * sin(PI * min(1, q * .75 + .22)), w = 9 - q * 4;
+      const L = [], R = [];
+      for (let j = 0; j <= 8; j++) { // an S that leans back, fat at the foot, running out to a point
+        const u = j / 8, cx = bx - k * u * u * h * .9 + sin(u * 6 - now / 90 + i * 2) * 5 * u, cy = y - h * u, ww = w * (1 - u) ** .7 * (1 + .25 * sin(u * 9 - now / 70 + i));
+        L.push([cx - ww, cy]); R.push([cx + ww, cy]);
+      }
+      const shape = (grow, thin) => L.map(([px, py], j) => [(px + R[j][0]) / 2 - (R[j][0] - px) / 2 * thin - grow, py]).concat(R.map(([px, py], j) => [(px + L[j][0]) / 2 + (px - L[j][0]) / 2 * thin + grow, py]).reverse(), [[bx, y + 6 + grow]]);
+      poly(g, shape(2, 1), FIRE[4]); poly(g, shape(0, 1), FIRE[3]); poly(g, shape(0, .55), FIRE[2]); if (q < .5) poly(g, shape(0, .2), FIRE[1]);
+    }
+  }
+  // the picture of it, mine or a friend's: from where the rider stood to as far as he has been
+  function stormSeen(p, m, now, W) {
+    let S = STORMS.find((q) => q.m === m);
+    if (!S) { if (p.t > m.wu + .12 || STORMS.length > 7) return; S = { p, m, x0: p.x, y0: p.y, x1: p.x, y1: p.y, t: p.t - m.wu, at: now, seed: (round(p.x) * 7 + round(p.y) * 3) % 997 }; STORMS.push(S); }
+    S.t = p.t - m.wu; S.at = now;
+    if (S.t < 0) { S.x0 = S.x1 = p.x; S.y0 = S.y1 = p.y; } else if (S.t < CUTSTORM.dash + .2) { S.x1 = p.x; S.y1 = p.y; }
+  }
+  const stormTime = (S, now) => S.t + (now - S.at) / 1000;
+  const lerp = (a, b, u) => a + (b - a) * u;
+  // a crescent of light: dark rim, pale body, white heart, running out to points
+  function moon(g, x, y, R, a0, a1, w, hot) {
+    const shape = (grow, thin) => { const o = [], i = []; for (let k = 0; k <= 14; k++) { const u = k / 14, a = a0 + (a1 - a0) * u, th = max(0, sin(PI * u)) ** .7 * w * thin; o.push([x + cos(a) * (R + grow), y + sin(a) * (R + grow) * .62]); i.push([x + cos(a) * (R - th - grow), y + sin(a) * (R - th - grow) * .62]); } return o.concat(i.reverse()); };
+    poly(g, shape(2, 1), FIRE[4]); poly(g, shape(0, 1), hot ? FIRE[0] : FIRE[1]); if (w > 6 && !hot) poly(g, shape(-2, .4), FIRE[0]);
+  }
+  function lance(g, x0, y0, x1, y1, w, col, at = .5) { needle(g, x0, y0, x1, y1, w + 5, FIRE[4], at); needle(g, x0, y0, x1, y1, w, col, at); if (w > 5) needle(g, lerp(x0, x1, .08), lerp(y0, y1, .08), lerp(x0, x1, .92), lerp(y0, y1, .92), w * .4, FIRE[0], at); }
+  function storming(g, now, W) {
+    for (let n = STORMS.length - 1; n >= 0; n--) {
+      const S = STORMS[n], t = stormTime(S, now), E = CUTSTORM.end;
+      if (t > CUTSTORM.life || (S.p.state === 'dead')) { STORMS.splice(n, 1); continue; }
+      if (t < -.01 || hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 900) continue;
+      const a = S.m.ang != null ? S.m.ang : atan2(S.y1 - S.y0, S.x1 - S.x0 || .01), c = cos(a), sn = sin(a), len = max(120, hypot(S.x1 - S.x0, S.y1 - S.y0)), r = (i) => rnd(i + S.seed);
+      const at = (along, side, up = 22) => [S.x0 + c * along - sn * side * .7, S.y0 + sn * along + c * side * .7 - up];
+      // the flash of the charge itself
+      if (t < .5) { const k = t / .5; lance(g, S.x0 - c * 20, S.y0 - sn * 20 - 24, S.x1, S.y1 - 24, 16 * (1 - k), FIRE[2], .75); if (k < .6) { burst(g, S.x0, S.y0 - 20, 13, 8 + k * 60, 56 * (1 - k), 11 * (1 - k), 5, FIRE[4]); burst(g, S.x0, S.y0 - 20, 13, 10 + k * 60, 50 * (1 - k), 6 * (1 - k), 5, FIRE[1]); } }
+      const after = t - E;
+      // the cuts: each opens, hangs there turning a little, and all of them go white when the great slash falls
+      for (let i = 0; i < CUTSTORM.cuts && after < .14; i++) {
+        const born = .15 + .9 * sqrt(i / CUTSTORM.cuts), k = t - born; if (k < 0) break;
+        const grow = min(1, k / .07), old = clamp((k - .1) / .7, 0, 1), along = r(i * 3) * (len + 50) - 10, side = (r(i * 5 + 1) - .5) * 2 * CUTSTORM.half, [x, y] = at(along, side, 14 + r(i * 7) * 26), hot = after > 0 || k < .05;
+        if (i % 3 === 2) { const b = r(i * 11) * PI, L = (30 + r(i * 13) * 70) * grow; lance(g, x - cos(b) * L, y - sin(b) * L * .7, x + cos(b) * L, y + sin(b) * L * .7, (7 - old * 5) * (hot ? 1.3 : 1), hot ? FIRE[0] : FIRE[2]); }
+        else { const R = 24 + r(i * 17) * (i % 9 === 0 ? 92 : 46), b = r(i * 19) * PI * 2 + k * (i % 2 ? 1.6 : -1.6); moon(g, x, y, R * (.7 + .3 * grow), b, b + (1.9 + r(i * 23) * 1.3) * grow, (10 + r(i * 29) * 11) * (i % 9 === 0 ? 1.4 : 1) * (1 - old * .65), hot); }
+        if (k < .09) { burst(g, x, y, 5, 4 + k * 90, 14, 4, i, FIRE[0]); }
+      }
+      // splinters of light flying off the storm the whole time
+      for (let i = 0; i < 40 && t > .15 && after < .1; i++) { const u = (t * (1.6 + r(i)) + r(i + 40)) % 1, [x, y] = at(r(i * 2 + 80) * len, (r(i + 90) - .5) * 2 * CUTSTORM.half, 6 + u * 46); dot(g, x, y, u < .5 ? 4 : 2, FIRE[u < .3 ? 0 : u < .7 ? 2 : 3], 2); }
+      if (after >= 0) {
+        // the great slash along the whole way, then everything comes apart in shards
+        const k = after / (CUTSTORM.life - E), [ax, ay] = at(-210, 108), [bx, by] = at(len + 230, -108);
+        if (k < .7) lance(g, ax, ay, lerp(ax, bx, min(1, after / .05)), lerp(ay, by, min(1, after / .05)), 40 * (1 - k / .7), FIRE[2], .55);
+        for (let i = 0; i < 56; i++) { const [x, y] = at(r(i * 3 + 7) * len, (r(i * 5 + 9) - .5) * 2 * CUTSTORM.half, 20), b = r(i) * PI * 2, v = 30 + r(i + 3) * 190, X = x + cos(b) * v * k, Y = y + sin(b) * v * k * .6 + k * k * 46, L = 12 * (1 - k); if (L > 2) lance(g, X - cos(b) * L, Y - sin(b) * L, X + cos(b) * L, Y + sin(b) * L, 4 * (1 - k), i % 3 ? FIRE[1] : FIRE[2]); }
+        const mid = at(len / 2, 0, 0); for (const [d, big] of [[0, 1], [.1, .7]]) { const u = (after - d) / .45; if (u > 0 && u < 1) { const R = 30 + 260 * big * sqrt(u); flat(g, mid[0], mid[1], R, u < .3 ? FIRE[0] : FIRE[2], 0, 0); flat(g, mid[0], mid[1], R - 6, FIRE[3], 5, i2(u)); } }
+        if (after < .4) bend(g, mid[0], mid[1], max(1, after * 700 - 50), after * 700 + 40, 16 * (1 - after / .4));
+        if (!S.boom) S.boom = now; const fl = (now - S.boom) / 1000; if (fl < .14) { const [cx, cy] = W.camera(); g.fillStyle = fl < .06 ? 'rgba(244,255,250,.92)' : 'rgba(85,194,164,.5)'; g.fillRect(cx - 40, cy - 40, 720, 440); }
+      }
+    }
+  }
+  const i2 = (u) => floor(u * 20);
+  // the sky goes dark for the storm
+  function gloom(g, now, W) {
+    let a = 0; for (const S of STORMS) { if (hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 700) continue; const t = stormTime(S, now); a = max(a, .72 * clamp((t + .3) / .3, 0, 1) * clamp((CUTSTORM.life - t) / .4, 0, 1)); }
+    if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#0c1420'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+  // a shock wave that bends the picture round a point on the ground
+  let BENT = null;
+  function bend(g, x, y, from, to, push) {
+    const T = g.getTransform(), c = g.canvas, W2 = c.width >> 1, H2 = c.height >> 1, cx = round((x * T.a + T.e) / 2), cy = round((y * T.d + T.f) / 2);
+    if (!BENT) { BENT = document.createElement('canvas'); BENT.g = BENT.getContext('2d', { willReadFrequently: true }); }
+    if (BENT.width !== W2 || BENT.height !== H2) { BENT.width = W2; BENT.height = H2; }
+    BENT.g.imageSmoothingEnabled = false; BENT.g.drawImage(c, 0, 0, W2, H2);
+    const x0 = max(0, cx - ceil(to)), x1 = min(W2, cx + ceil(to)), y0 = max(0, cy - ceil(to * .5)), y1 = min(H2, cy + ceil(to * .5));
+    if (x1 - x0 < 4 || y1 - y0 < 4) return;
+    const img = BENT.g.getImageData(0, 0, W2, H2), src = new Uint32Array(img.data.buffer), out = src.slice();
+    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
+      const u = i - cx, v = (j - cy) / .5, r = hypot(u, v); if (r <= from || r >= to) continue;
+      const k = 1 - push * sin((r - from) / (to - from) * PI) ** 2 / r, sx = max(0, min(W2 - 1, round(cx + u * k))), sy = max(0, min(H2 - 1, round(cy + v * k * .5)));
+      out[j * W2 + i] = src[sy * W2 + sx];
+    }
+    img.data.set(new Uint8ClampedArray(out.buffer)); BENT.g.putImageData(img, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(BENT, x0, y0, x1 - x0, y1 - y0, x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2); g.restore();
+  }
+
   // ---------- X, Bone Gallop ----------
   // who is visited, in order: always the nearest one not yet cut
   function route(p, W) {
@@ -253,6 +378,7 @@
   // passive: a second of running and the horse takes over, 15% faster until you stop
   const PACE = { after: 1, speed: 1.15, cold: 1.15, moving: 40 };
   function tick(p, dt) {
+    awakeTick(p, dt);
     if (p.bkRun && !(p.state === 'attack' && p.move && cast(null, p.move))) solid(p); // a flight broken off some other way
     saddle(p); // whatever changed the form, the three keys follow it
     p.bkGo = p.state === 'move' && hypot(p.vx, p.vy) > PACE.moving ? (p.bkGo || 0) + dt : 0;
@@ -284,6 +410,8 @@
     // coiled low, both arms flung wide as he comes apart, and gathered again when it is over
     bakohx: [[0, {}], [.55, { r: [-2, 6], l: [1, 6], lean: 4, wide: 4 }], [1, { r: [-5, 7], l: [-2, 7], lean: 7, wide: 4 }], [1.2, { r: [13, 0], l: [-12, 0], lean: 2, wide: 4 }], [2, { r: [12, 1], l: [-11, 1], lean: 2, wide: 4 }], [2.35, { r: [8, 6], l: [-7, 6], lean: 4, wide: 4 }], [3, {}]],
     // coiled, the arm thrown up and held there, one stroke down and across, held until the hooves land
+    // as the drawn stroke, but the arm held out until the great slash has fallen
+    bakowz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.12, { r: [13, 2], l: [-7, 5], lean: 9, wide: 5 }], [1.9, { r: [13, 3], l: [-7, 5], lean: 7, wide: 5 }], [1.96, { r: [6, 10], l: [-5, 6], lean: 8, wide: 5 }], [2.6, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
     bakohc: [[0, {}], [.55, { r: [-3, 7], l: [1, 7], lean: 6, wide: 5 }], [1, { r: [-5, 8], l: [0, 8], lean: 8, wide: 5 }], [1.09, { r: [-2, -11], l: [-4, 5], lean: -4, wide: 4 }], [1.28, { r: [-4, -12], l: [-5, 5], lean: -6, wide: 4 }], [1.3, { r: [13, 7], l: [-9, 2], lean: 10, wide: 5 }], [1.53, { r: [12, 8], l: [-9, 3], lean: 9, wide: 5 }],
       // then both hands, faster than they can be followed
       [1.58, { r: [13, -6], l: [-8, 6], lean: 7, wide: 6 }], [1.63, { r: [-8, 6], l: [13, 5], lean: 8, wide: 6 }], [1.68, { r: [13, 6], l: [-6, -8], lean: 6, wide: 6 }], [1.73, { r: [-7, -8], l: [13, -3], lean: 7, wide: 6 }], [1.77, { r: [13, 0], l: [-8, 7], lean: 9, wide: 6 }], [1.81, { r: [-8, 0], l: [13, 4], lean: 8, wide: 6 }], [1.85, { r: [13, -7], l: [-7, 4], lean: 7, wide: 6 }], [1.89, { r: [-7, 6], l: [13, -4], lean: 8, wide: 6 }], [1.93, { r: [13, 6], l: [-9, -2], lean: 10, wide: 7 }], [2.4, { r: [8, 8], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
@@ -1102,6 +1230,9 @@
   function saddle(p) { const M = window.COMBAT.FRUITS.bakotsu.moves; M[0] = p.bkH ? MOUNTED[0] : ON_FOOT[0]; M[1] = p.bkH ? MOUNTED[1] : ON_FOOT[1]; M[2] = p.bkH ? MOUNTED[2] : ON_FOOT[2]; }
   function gear(p, W) {
     if (p.state !== 'move' || p.z > .5 || performance.now() - (p.bkHT || 0) < HYB.cool * 1000) return true;
+    // G: two legs, then the horse; G again wakes it (full mastery, and rested), and G once more goes back to two legs
+    if (p.bkH && !(p.awake > 0) && !(p.awakeCd > 0) && W.mastery() >= maxMastery()) { p.bkHT = performance.now(); wake(p, W); return true; }
+    if (p.awake > 0) unwake(p);
     p.bkH = p.bkH ? 0 : 1; p.bkHT = performance.now(); saddle(p);
     W.noise(.35, .18, 900); W.tone(p.bkH ? 140 : 320, .3, 'sawtooth', .08, p.bkH ? 260 : -200); W.shake(7);
     W.floater(p.x, p.y - 66, p.bkH ? 'Bakotsu: half horse' : 'Back on two legs', '#e6dcc2');
@@ -1123,10 +1254,16 @@
     const me = p === W.player, h = me ? p.bkH | 0 : (p.fk && p.fk[4]) | 0, q = pace(p, now);
     if (h !== q.h) { q.h = h; if (SHIFTS.length < 8) SHIFTS.push({ p, t0: now }); }
     const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
+    if (p.state === 'attack' && p.move && clip === 'cast:bakowz') stormSeen(p, p.move, now, W);
     if (blows(ctx, p, s, seat ? { ...o, dir: seat.k > 0 ? 1 : 3, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
     if (!seat) return false;
-    const y = p.y - ((fx && fx.lift) || 0);
+    const y = p.y - ((fx && fx.lift) || 0), awake = me ? p.awake > 0 : !!(p.fk && p.fk[5]);
+    if (awake) { // awakened: ghost fire pours off the horse
+      wisps(ctx, p.x - seat.k * 2, y - 4, seat.k, now);
+      if (seat.go > 0) mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x - seat.k * 22, y, seat.k, seat.ph, seat.go, now, FIRE[3], .4);
+    }
     mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x, y, seat.k, seat.ph, seat.go, now);
+    if (awake) flames(ctx, p.x, y - 2, 14, 64, 26, now, 29);
     if (clip === 'cast:bakohz' && p.state === 'attack' && p.move) click(ctx, p, p.move, seat.k, y - HYB.back - seat.go * abs(sin(seat.ph * PI * 2)) * 3 + 1);
     return true;
   }
@@ -1169,11 +1306,12 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
-  const reset = (p) => { solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; STORMS.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
+  const reset = (p) => { p.awake = p.awakeCd = 0; solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
-    hudKey: (p) => p.bkH | 0,
+    hudKey: (p) => `${p.bkH | 0}.${ceil(p.awake || 0)}.${ceil(p.awakeCd || 0)}`,
+    hud: (p, F, W) => (W.mastery() < maxMastery() && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${ceil(p.awakeCd)}s` : p.bkH ? 'Form key: Awakening' : 'Form key twice: Awakening'}</small>`),
     id: 'bakotsu',
     fruit: {
       name: 'Uma Uma no Mi, Model: Bakotsu', type: 'Mythical Zoan', rarity: 'legendary', color: '#e6dcc2', dark: '#4a3a4e', role: 'Speed and a killing cold',
@@ -1183,7 +1321,7 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun, 'cast:bakowz': storm }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0, p.awake > 0 ? 1 : 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); gloom(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); storming(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX, SPLIT },
   });
@@ -1191,4 +1329,6 @@
   MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
     K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 }),
     K.move('World Split', 'The horse leaps and one stroke parts the world. As the hooves land a storm of cuts fills the screen, and they all open at once.', 'bakohc', 480, [.55, splitAct, .55], 46, 140, 22, { parts: 'bakoreap', short: 'World Split', icon: 'bako_graves', knock: 90, radius: 0 })];
+  // awakened: the same three keys. So far Z is new; X and C are the horse's own until theirs are built
+  window.COMBAT.FRUITS.bakotsu.awake = [K.move('Storm of Cuts', 'You flash straight through. Behind you cut after cut opens, faster and faster, then one great slash along the whole way and they all take at once.', 'bakowz', 420, [.45, 1.3, .45], 32, 140, 14, { parts: 'bakocut', short: 'Cut Storm', icon: 'bako_cut', knock: 60, radius: 0 }), MOUNTED[1], MOUNTED[2]];
 })();

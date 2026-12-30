@@ -44,3 +44,8 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 - Nick: "thinner main cut". The parting and the swing arc are about a third as wide.
 - 2026-12-26 finished: all moves approved by Nick. Two-browser check (guest does each move, host sees damage, move and form) passes in tools/test_bakotsu.js (96/96 with PEER_DIR). Full film: bakotsu-full.mp4. The fruit is still `off` (Test Chest only).
 - 2026-12-26 22:50Z: Nick chose "Publish, drops in game". `off` removed: rare drop like the others.
+
+## Awakening (in the making)
+- G: two legs, then the horse; G again on horseback awakens it (full Bakotsu mastery): 20 s, then 60 s of rest. G while awake ends it and returns to two legs. Ghost fire pours off the horse.
+- Z, Storm of Cuts (Nick picked it from three stills, 2026-12-30): a 300 px charge, cuts opening behind ever faster, then one great slash along the whole way at 1.2 s; everyone within 90 px of the line takes 420 and is frozen. 32 stamina, 14 s.
+- X and C are still the horse's own (Six Riders, World Split) until their awakened moves are picked and built.
