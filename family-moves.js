@@ -7,6 +7,7 @@
   // dash = px the pirate goes · from / to = where the line starts and ends, from where the dash began · half = how wide it cuts
   const M = { name: 'Line Cut', m: 2.1, wu: 0.26, act: 0.12, rec: 0.42, stam: 28, stag: 38, knock: 26, cd: 0, dash: 44, from: -14, to: 84, half: 11, tone: [420, 700] };
   const P = window.SWORDS.pix;
+  const bez = (p0, p1, p2, p3) => (t) => [0, 1].map((j) => (1 - t) ** 3 * p0[j] + 3 * (1 - t) ** 2 * t * p1[j] + 3 * (1 - t) * t * t * p2[j] + t ** 3 * p3[j]);
   // how far one can go before a wall or a thing that stands
   function room(W, x, y, a, far) {
     let d = 0;
@@ -288,7 +289,6 @@
     W.noise(0.16, at.near ? 0.22 : 0.06, 5200); W.tone(700, 0.26, 'sawtooth', at.near ? 0.07 : 0.02, 900); W.later(0.09, () => W.tone(1900, 0.1, 'square', at.near ? 0.05 : 0.015, -600));
     return { k: 'cutfin', x, y, side: cos(at.a) < 0 ? -1 : 1, lean: sin(at.a) * U.reach, dur: 0.5 };
   };
-  const bez = (p0, p1, p2, p3) => (t) => [0, 1].map((j) => (1 - t) ** 3 * p0[j] + 3 * (1 - t) ** 2 * t * p1[j] + 3 * (1 - t) * t * t * p2[j] + t ** 3 * p3[j]);
   // from where the pirate stands (x ahead, y from the chest): the sweep, the curl at its end, and the barb on its back
   const HOOK = [
     [bez([-4, 26], [70, 30], [100, -16], [64, -38]), 18, (t) => min(1, 0.08 + t * 1.5) * (1 - 0.35 * t), 0, 0.7],
@@ -314,5 +314,84 @@
       }
     },
   };
-  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C, spearfin: S, stafffin: R, cutfin: U }, casts: { cutfin: [[0, {}], [0.8, { r: [-4, 8], ang: 130, l: [-3, 6], lean: 5, crouch: 7, wide: 9 }], [1, { r: [-5, 9], ang: 140, l: [-4, 6], lean: 6, crouch: 8, wide: 10 }], [1.25, { r: [10, -8], ang: -65, l: [-6, 4], lean: -2, crouch: 1, wide: 10 }], [2.4, { r: [7, -10], ang: -100, l: [-6, 5], lean: -3, crouch: 1, wide: 9 }], [3, {}]], stafffin: [[0, {}], [0.8, { r: [-8, -1], ang: -12, l: [0, 1], lean: -4, crouch: 3, wide: 9 }], [1, { r: [-10, -1], ang: -8, l: [-1, 1], lean: -5, crouch: 4, wide: 10 }], [1.2, { r: [13, 0], ang: 0, l: [9, 1], lean: 10, crouch: 5, wide: 12 }], [2.4, { r: [12, 1], ang: 0, l: [8, 2], lean: 8, crouch: 4, wide: 11 }], [3, {}]], spearfin: [[0, {}], [0.8, { r: [-9, 1], ang: 0, l: [1, 3], lean: -5, crouch: 4, wide: 10 }], [1, { r: [-10, 1], ang: 0, l: [0, 3], lean: -6, crouch: 5, wide: 11 }], [1.2, { r: [13, 0], ang: 0, l: [8, 1], lean: 11, crouch: 5, wide: 13 }], [2.4, { r: [12, 1], ang: 2, l: [7, 2], lean: 9, crouch: 4, wide: 12 }], [3, {}]], clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack, spearfin: spearhead, stafffin: rod, cutfin: hook } });
+  // twin weapons mastery rank 3: the Darting Cut (Nick's pick, "Darting slashes"). One unbroken stroke: in, back and in again through whoever is ahead.
+  // to = how far ahead it reaches · half = how wide it cuts
+  const D = { name: 'Darting Cut', m: 2.1, wu: 0.2, act: 0.14, rec: 0.34, stam: 22, stag: 28, knock: 18, cd: 0, dash: 22, to: 82, half: 20, tone: [700, 1100] };
+  D.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, D.dash), t: 0 };
+      const c = cos(G.a), s = sin(G.a);
+      let n = 0;
+      for (const e of W.targets()) { const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along); if (along < -8 || along > G.d + D.to + (e.r || 8) || off > D.half + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, G.a); n++; }
+      if (n) { W.freeze(0.07); W.shake(5); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  D.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - D.wu) / D.act)), d = room(W, q.x - cos(at.a) * D.dash * gone, q.y - sin(at.a) * D.dash * gone, at.a, D.dash);
+    const x = q.x + cos(at.a) * d * (1 - gone), y = q.y + sin(at.a) * d * (1 - gone);
+    for (let i = 0; i < 3; i++) W.later(i * 0.055, () => W.noise(0.07, at.near ? 0.17 : 0.05, 6800 + i * 500));
+    W.tone(1400, 0.16, 'sawtooth', at.near ? 0.05 : 0.015, 900);
+    return { k: 'twinfin', x, y, side: cos(at.a) < 0 ? -1 : 1, lean: sin(at.a) * D.to, dur: 0.46 };
+  };
+  // a stroke drawn along a path, piece by piece, so a path that crosses itself does not fill in
+  function ribbon(g, at, width, col, far, n) {
+    const L = [], R = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n * far, [px, py] = at(t), [ax, ay] = at(max(0, t - 0.01)), [bx, by] = at(min(1, t + 0.01)), tl = hypot(bx - ax, by - ay) || 1, h = width(t) / 2;
+      L.push([px - (by - ay) / tl * h, py + (bx - ax) / tl * h]); R.push([px + (by - ay) / tl * h, py - (bx - ax) / tl * h]);
+    }
+    for (let i = 0; i < n; i++) P.poly(g, [L[i], L[i + 1], R[i + 1], R[i]], col, col);
+  }
+  // the three legs of the stroke (x ahead of the pirate, y from the chest)
+  const ZIG = [bez([-8, 18], [20, 14], [48, -8], [72, -26]), bez([72, -26], [52, -8], [24, -10], [10, -16]), bez([10, -16], [30, -6], [64, 12], [90, 14])];
+  const dart = {
+    over(g, e) {
+      // it darts out in one go, holds, and thins away: dark edge, rose, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.16), w = k < 0.52 ? 1 : max(0, 1 - (k - 0.52) / 0.48);
+      if (w <= 0.1) return;
+      const at = (t) => { const i = min(2, Math.floor(t * 3)), [px, py] = ZIG[i](t * 3 - i); return [e.x + px * e.side, e.y - 14 + py + e.lean * max(0, px) / D.to]; };
+      for (const [K, col] of [[1, '#56103e'], [0.7, '#d64296'], [0.14, '#ffe6f4']]) ribbon(g, at, (t) => K * 11 * w * min(1, 0.15 + t * 3) * min(1, 0.15 + (1 - t) * 3), col, out, 60);
+    },
+  };
+  // knuckles mastery rank 3: the Comet Blow (Nick's pick, "Comet blow"). One very heavy punch that bursts ahead as a head of force with a torn tail.
+  // to = how far ahead it reaches · half = how wide it hits
+  const K = { name: 'Comet Blow', m: 2.1, wu: 0.34, act: 0.1, rec: 0.46, stam: 24, stag: 44, knock: 60, cd: 0, dash: 18, to: 86, half: 18, tone: [160, 380] };
+  K.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, K.dash), t: 0 };
+      const c = cos(G.a), s = sin(G.a);
+      let n = 0;
+      for (const e of W.targets()) { const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along); if (along < -4 || along > G.d + K.to + (e.r || 8) || off > K.half + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, G.a); n++; }
+      if (n) { W.freeze(0.11); W.shake(10); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  K.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - K.wu) / K.act)), d = room(W, q.x - cos(at.a) * K.dash * gone, q.y - sin(at.a) * K.dash * gone, at.a, K.dash);
+    const x = q.x + cos(at.a) * d * (1 - gone), y = q.y + sin(at.a) * d * (1 - gone);
+    W.noise(0.24, at.near ? 0.26 : 0.08, 1400); W.tone(80, 0.45, 'sine', at.near ? 0.22 : 0.06, -40); W.later(0.05, () => W.noise(0.18, at.near ? 0.14 : 0.04, 4200));
+    return { k: 'fistfin', x, y, a: at.a, dur: 0.46 };
+  };
+  // the comet as drawn in the sketch: how far ahead, and how far to the side
+  const COMET = [[80, 0], [74, -10], [64, -15], [52, -13], [42, -19], [38, -9], [20, -16], [26, -5], [-4, -6], [18, 1], [2, 10], [28, 6], [24, 17], [42, 9], [52, 14], [64, 15], [74, 10]];
+  const comet = {
+    over(g, e) {
+      // it bursts out, its tail flickering, holds, and collapses into its head: dark edge, orange, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.08), w = k < 0.5 ? 1 : max(0, 1 - (k - 0.5) / 0.5), c = cos(e.a), s = sin(e.a);
+      if (w <= 0.1) return;
+      const flick = Math.floor(e.t * 24) % 2, pt = (along, side) => [e.x + c * along - s * side, e.y - 14 + s * along + c * side];
+      for (const [size, col] of [[1.12, '#6e1e0a'], [0.9, '#ec6822'], [0.46, '#fff0ce']]) {
+        P.poly(g, COMET.map(([x, h]) => {
+          const tail = x < 40 ? 1 + (flick ? 0.12 : -0.06) : 1, along = 60 + (x - 60) * size * tail * (x < 60 ? w : 1);
+          return pt(along * out, h * size * w);
+        }), col, col);
+      }
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C, spearfin: S, stafffin: R, cutfin: U, twinfin: D, fistfin: K }, casts: { fistfin: [[0, {}], [0.8, { r: [-9, 2], l: [5, 1], lean: -6, crouch: 5, wide: 10 }], [1, { r: [-10, 2], l: [6, 0], lean: -7, crouch: 6, wide: 11 }], [1.2, { r: [14, 0], l: [-6, 4], lean: 11, crouch: 5, wide: 13 }], [2.4, { r: [13, 1], l: [-5, 5], lean: 9, crouch: 4, wide: 12 }], [3, {}]], twinfin: [[0, {}], [0.8, { r: [-6, 4], ang: 160, l: [-5, 5], angL: 170, lean: 4, crouch: 6, wide: 9 }], [1, { r: [-7, 4], ang: 165, l: [-6, 5], angL: 175, lean: 5, crouch: 7, wide: 10 }], [1.2, { r: [12, -4], ang: -30, l: [2, 4], angL: 130, lean: 10, crouch: 6, wide: 12 }], [1.6, { r: [3, 3], ang: 120, l: [12, -1], angL: -10, lean: 9, crouch: 6, wide: 12 }], [2.4, { r: [12, 3], ang: 20, l: [8, 5], angL: 40, lean: 8, crouch: 5, wide: 11 }], [3, {}]], cutfin: [[0, {}], [0.8, { r: [-4, 8], ang: 130, l: [-3, 6], lean: 5, crouch: 7, wide: 9 }], [1, { r: [-5, 9], ang: 140, l: [-4, 6], lean: 6, crouch: 8, wide: 10 }], [1.25, { r: [10, -8], ang: -65, l: [-6, 4], lean: -2, crouch: 1, wide: 10 }], [2.4, { r: [7, -10], ang: -100, l: [-6, 5], lean: -3, crouch: 1, wide: 9 }], [3, {}]], stafffin: [[0, {}], [0.8, { r: [-8, -1], ang: -12, l: [0, 1], lean: -4, crouch: 3, wide: 9 }], [1, { r: [-10, -1], ang: -8, l: [-1, 1], lean: -5, crouch: 4, wide: 10 }], [1.2, { r: [13, 0], ang: 0, l: [9, 1], lean: 10, crouch: 5, wide: 12 }], [2.4, { r: [12, 1], ang: 0, l: [8, 2], lean: 8, crouch: 4, wide: 11 }], [3, {}]], spearfin: [[0, {}], [0.8, { r: [-9, 1], ang: 0, l: [1, 3], lean: -5, crouch: 4, wide: 10 }], [1, { r: [-10, 1], ang: 0, l: [0, 3], lean: -6, crouch: 5, wide: 11 }], [1.2, { r: [13, 0], ang: 0, l: [8, 1], lean: 11, crouch: 5, wide: 13 }], [2.4, { r: [12, 1], ang: 2, l: [7, 2], lean: 9, crouch: 4, wide: 12 }], [3, {}]], clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack, spearfin: spearhead, stafffin: rod, cutfin: hook, twinfin: dart, fistfin: comet } });
 })();
