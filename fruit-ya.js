@@ -683,6 +683,8 @@
     arrowW: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 6, { rim: 0 })],
     arrowB: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 2, { rim: 6 })],
   };
+  // every arrow that flies is white paper like the basic ones (Nick), outlined in a darker shade of its own colour; the armour stays black
+  const PALE = ['#5d668a', '#9aa4c2', '#c3cade', '#dce1ef', '#eef0f6', '#ffffff', '#ffffff'], FLIES = ['great', 'dart', 'arrowW', 'arrowB'];
   const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const rimDist = (x, y, p) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ax = p[j][0], ay = p[j][1], dx = p[i][0] - ax, dy = p[i][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); d = min(d, hypot(x - ax - dx * t, y - ay - dy * t)); } return d; };
   const SPR = new Map();
@@ -703,7 +705,7 @@
       }
     }
     const cv = document.createElement('canvas'); cv.width = x1 - x0 + 1; cv.height = y1 - y0 + 1; const g = cv.getContext('2d');
-    const dot = (i, j, t) => { g.fillStyle = TONES[t]; g.fillRect(i - x0, j - y0, 1, 1); };
+    const tones = FLIES.includes(name) ? PALE : TONES, dot = (i, j, t) => { g.fillStyle = tones[t]; g.fillRect(i - x0, j - y0, 1, 1); };
     for (const [, , i, j] of px.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!px.has((i + a) + ',' + (j + b))) dot(i + a, j + b, 0);
     for (const [n, tone, i, j] of px.values()) { const up = px.get(i + ',' + (j - 1)), side = px.get((i - 1) + ',' + j); dot(i, j, (up && up[0] > n) || (side && side[0] > n) ? 0 : tone); }
     return { cv, x0, y0 };
@@ -745,9 +747,9 @@
     for (let i = 0; i < 16; i++) { const a = ang + (rnd(seed + i) - .5) * 3.6, d = size * (.5 + u * (1.4 + rnd(seed + i * 5) * 1.6)), l = size * .5 * (1 - u); paper(g, [[x + cos(a) * d, y + sin(a) * d * .8], [x + cos(a) * (d + l + 5), y + sin(a) * (d + l + 5) * .8]], 3, 8 * (1 - u) + 3, 7); }
     if (size >= 17) arrowBurst(g, x, y, u, size, seed);
   }
-  function speedLines(g, x, y, ang, len, spread, n, seed) {
+  function speedLines(g, x, y, ang, len, spread, n, seed, dim = A.out) {
     const c = cos(ang), sn = sin(ang);
-    for (let i = 0; i < n; i++) { const o = (rnd(seed + i * 1.7) - .5) * spread, back = 8 + rnd(seed + i * 4.3) * len * .5, l = len * (.25 + rnd(seed + i * 8.9) * .6); g.fillStyle = i % 3 ? A.white : A.out; for (let d = 0; d < l; d += 2) g.fillRect(ev(x - c * (back + d) - sn * o), ev(y - sn * (back + d) + c * o), 2, 2); }
+    for (let i = 0; i < n; i++) { const o = (rnd(seed + i * 1.7) - .5) * spread, back = 8 + rnd(seed + i * 4.3) * len * .5, l = len * (.25 + rnd(seed + i * 8.9) * .6); g.fillStyle = i % 3 ? A.white : dim; for (let d = 0; d < l; d += 2) g.fillRect(ev(x - c * (back + d) - sn * o), ev(y - sn * (back + d) + c * o), 2, 2); }
   }
   // the ground splits where a heavy blow lands
   function splits(g, x, y, r, u, seed) {
@@ -878,7 +880,9 @@
   // on the ground: the shadow of what is coming, then what it leaves behind
   function skyUnder(g, now, W) {
     for (const s of skies(W, now)) {
-      const t = s.t, [cx, cy] = heart(s, W), k = scale(W); g.save(); g.globalAlpha = 1 - fadeOf(t);
+      const t = s.t, [cx, cy] = heart(s, W), k = scale(W), V = W.view(), dim = clamp((t + 1.2) / .6, 0, 1) * (1 - fadeOf(t));
+      g.fillStyle = `rgba(11,13,24,${(.32 * dim).toFixed(3)})`; g.fillRect(V.x, V.y, V.w, V.h); // the ground darkens, so the white arrows stand out
+      g.save(); g.globalAlpha = 1 - fadeOf(t);
       for (const d of DROPS) { const x = cx + d.x * k, y = cy + d.y * k, u = t - d.at;
         if (u < -.6 || (u > 0 && t < 0)) continue;
         if (u < 0) { oval(g, x, y, (14 + 30 * (1 + u / .6)) * d.k * k * 1.6, (7 + 15 * (1 + u / .6)) * d.k * k * 1.6, 'rgba(11,13,24,.45)'); wave(g, x, y, 34 * k, A.white, 2, .5); }
@@ -910,15 +914,14 @@
   // the sky: over everybody
   function skyOver(g, now, W) {
     for (const s of skies(W, now)) {
-      const t = s.t, [cx, cy] = heart(s, W), k = scale(W), V = W.view(), dim = clamp((t + 1.2) / .6, 0, 1) * (1 - fadeOf(t));
-      g.fillStyle = `rgba(11,13,24,${(.32 * dim).toFixed(3)})`; g.fillRect(V.x, V.y, V.w, V.h);
+      const t = s.t, [cx, cy] = heart(s, W), k = scale(W), V = W.view();
       // the wind-up: arrows climb out of the ground round the pirate into the sky
-      if (t < .2) for (let i = 0; i < 40; i++) { const u = ((t + 1.2) * 1.7 + rnd(i)) % 1; if (t + 1.2 < rnd(i * 5) * .5) continue; const x = s.x + (rnd(i * 3) - .5) * 150, y = s.y + (rnd(i * 7) - .5) * 50 - u * u * 620; model(g, 'dart', x, y + 48, -PI / 2, .7 + rnd(i * 9) * .5); for (let d = 0; d < 60 * u; d += 2) { g.fillStyle = d < 24 ? A.white : A.shine; g.fillRect(ev(x), ev(y + 52 + d), 2, 2); } }
+      if (t < .2) for (let i = 0; i < 40; i++) { const u = ((t + 1.2) * 1.7 + rnd(i)) % 1; if (t + 1.2 < rnd(i * 5) * .5) continue; const x = s.x + (rnd(i * 3) - .5) * 150, y = s.y + (rnd(i * 7) - .5) * 50 - u * u * 620; model(g, 'dart', x, y + 48, -PI / 2, .7 + rnd(i * 9) * .5); for (let d = 0; d < 60 * u; d += 2) { g.fillStyle = d < 24 ? A.white : '#c3cade'; g.fillRect(ev(x), ev(y + 52 + d), 2, 2); } }
       // the small rain, everywhere at once
       if (t > SKY.first - .2 && t < SKY.final - .5) for (let i = 0; i < 110; i++) {
         const per = .5, at = t - i / 110 * per; const cyc = floor(at / per), a = at - cyc * per, sd = i * 61 + cyc * 977;
         const an = rnd(sd) * PI * 2, d = Math.sqrt(rnd(sd + 1)), x = cx + cos(an) * d * 560 * k, y = cy + sin(an) * d * 340 * k;
-        if (a < .2) { const u = 1 - a / .2, hx = x - DX * 380 * u, hy = y - DY * 380 * u; for (let q = 0; q < 70; q += 2) { g.fillStyle = q < 30 ? A.white : A.shine; g.fillRect(ev(hx - DX * (q + 60)), ev(hy - DY * (q + 60)), 2, 2); } planted(g, 'dart', 48, hx, hy, DIR, .7); }
+        if (a < .2) { const u = 1 - a / .2, hx = x - DX * 380 * u, hy = y - DY * 380 * u; for (let q = 0; q < 70; q += 2) { g.fillStyle = q < 30 ? A.white : '#c3cade'; g.fillRect(ev(hx - DX * (q + 60)), ev(hy - DY * (q + 60)), 2, 2); } planted(g, 'dart', 48, hx, hy, DIR, .7); }
         else if (a < .34) { const u = (a - .2) / .14; wave(g, x, y, 6 + u * 24, A.white, 2, .55); planted(g, 'dart', 48, x + DX * 14, y + DY * 14, DIR, .7, y); }
       }
       // the great ones: hanging in the sky, then falling one after another
@@ -927,7 +930,7 @@
         if (u < -SKY.fall) { if (t < born) continue; const a = t - born, hang = 330, bob = sin(now / 260 + d.i) * 6, hx = x - DX * hang, hy = y - DY * hang + bob;
           planted(g, 'great', 236, hx, hy, DIR, d.k * k * (.3 + .7 * ease(a / .25)));
           if (a < .22) { star(g, hx - DX * 130 * d.k, hy - DY * 130 * d.k, 70 * d.k * (1 - a / .22), 8, d.i, A.white, A.out); }
-        } else if (u < 0) { const q = -u / SKY.fall, hx = x - DX * 330 * q, hy = y - DY * 330 * q; speedLines(g, hx - DX * 200 * d.k, hy - DY * 200 * d.k, DIR, 200, 90 * d.k, 14, d.i * 13); planted(g, 'great', 236, hx, hy, DIR, d.k * k); }
+        } else if (u < 0) { const q = -u / SKY.fall, hx = x - DX * 330 * q, hy = y - DY * 330 * q; speedLines(g, hx - DX * 200 * d.k, hy - DY * 200 * d.k, DIR, 200, 90 * d.k, 14, d.i * 13, '#c3cade'); planted(g, 'great', 236, hx, hy, DIR, d.k * k); }
         else if (u < .55) { if (u < .14) { star(g, x, y, 120 * d.k * k * (1 - u * 3), 11, d.i, A.out, null); star(g, x, y, 96 * d.k * k * (1 - u * 3), 11, d.i, A.white, A.out); }
           if (u < .4) { wave(g, x, y, (30 + u * 320) * d.k * k * 1.4, A.white, 4, .55); wave(g, x, y, (10 + u * 220) * d.k * k, A.black, 2, .55); }
           burstOfEarth(g, x, y, u / .55, 110 * d.k * k, d.i * 71); }
@@ -935,7 +938,7 @@
       // the colossal one
       const c = t - SKY.final;
       if (c > -.95 && c < 0) { const q = c > -.25 ? -c / .25 * .55 : .55 + (-.25 - c) * .4, x = cx + 36 - cos(PI / 2 - .16) * 620 * q, y = cy + 90 * k - sin(PI / 2 - .16) * 620 * q;
-        speedLines(g, x, y - 380 * k, PI / 2 - .16, 420, 320 * k, c > -.25 ? 60 : 24, floor(now / 45)); planted(g, 'great', 236, x, y, PI / 2 - .16, 1.9 * k);
+        speedLines(g, x, y - 380 * k, PI / 2 - .16, 420, 320 * k, c > -.25 ? 60 : 24, floor(now / 45), '#c3cade'); planted(g, 'great', 236, x, y, PI / 2 - .16, 1.9 * k);
         if (c < -.25) for (let i = 0; i < 3; i++) wave(g, x - 30, y - (200 + i * 110) * k, (90 + i * 24 + sin(now / 90 + i) * 8) * k, i % 2 ? A.shine : A.white, 4, .3); }
       if (c >= 0 && c < 1.4) {
         for (let i = 0; i < 3; i++) { const u = (c - i * .14) / .8; if (u > 0 && u < 1) { wave(g, cx, cy, (80 + ease(u) * 700) * k, A.white, u < .5 ? 8 : 4, .6); wave(g, cx, cy, (50 + ease(u) * 640) * k, A.black, 4, .6); } }
