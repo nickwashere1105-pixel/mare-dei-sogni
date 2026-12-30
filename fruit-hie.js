@@ -608,7 +608,7 @@
   // Z awakened, Ice Block: Pheasant Beak. path / burst = shares of its damage · far = how far it flies · fly = seconds in the air
   const BEAK = { path: .6, burst: .5, far: 225, fly: .85, wide: 36, blast: 82 };
   casts.hie_pheasant = [[0, {}], [.3, { r: [-2, -6], l: [0, -6], lean: -2, crouch: 4, wide: 5 }], [.7, { r: [-3, -12], l: [1, -12], lean: -5, hop: 3, wide: 5 }], [1, { r: [-5, -13], l: [-1, -13], lean: -7, hop: 5, wide: 6 }], [1.2, { r: [14, 1], l: [11, 3], lean: 8, crouch: 3, wide: 7 }], [2.2, { r: [14, 3], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.6, { r: [8, 4], l: [4, 4], lean: 3, wide: 4 }], [3, {}]];
-  const beak = K.move('Ice Block: Pheasant Beak', 'A giant pheasant of ice builds itself over you, flies through everyone ahead and bursts into a glacier.', 'hie_pheasant', 420, [.95, .5, .4], 40, 120, 12, { short: 'Pheasant Beak' });
+  const beak = K.move('Ice Block: Pheasant Beak', 'A great hawk of ice builds itself over you, flies through everyone ahead and bursts into a glacier.', 'hie_pheasant', 420, [.95, .5, .4], 40, 120, 12, { short: 'Pheasant Beak' });
 
   // ---- the bird: ONE body of ice. It is painted pixel by pixel on its own small sheet (one of its pixels = 2 of the world): wings, neck, tail and crest are all laid into the same picture, ----
   // ---- with one dark rim round the whole of it, scales and feathers inside, and frost on every point ----
@@ -636,65 +636,52 @@
       for (const [o, up] of i % 2 ? [[-.55, 1], [.35, 0]] : [[-.1, 0], [.62, -1]]) quill(L, x - uy * o * h + ux * len * .5, y + ux * o * h + uy * len * .5, x - uy * o * h * 1.15 - ux * len * .7, y + ux * o * h * 1.15 - uy * len * .7, 2.2 + h * .16, tone + up, 0);
     }
   }
-  // one wing: the arm sweeps up from the shoulder and back, and long feathers hang from it. s = +1 raised .. -1 down
-  function wing(L, sx, sy, k, lag, tone, deep, flap, fw = 0) {
-    const at = (s) => (s >= 0 ? .16 + .84 * s : .16 + .7 * s), s0 = flap(lag), s1 = flap(lag + .06), s2 = flap(lag + .13);
-    const P = [[sx, sy], [sx + (2 + fw * .5) * k, sy - 70 * k * at(s0)], [sx - (38 - fw) * k, sy - 122 * k * at(s1)], [sx - (118 - fw * 1.5) * k - (1 - s2) * 10, sy - (96 + fw * .5) * k * at(s2)]];
-    const up = (s) => (s < -.2 ? -1 : 1);
-    // the three great curling blades that stream off the tip
-    for (let i = 0; i < 3; i++) { const [x, y] = bz(P, .86 + i * .065), s = flap(lag + .18 + i * .05); quill(L, x + 4, y, x - (58 - i * 9) * k, y + (6 + i * 17) * k * at(s) * up(s), (6.4 - i * .8) * k, tone + 1, .5, -(13 - i * 2) * k * up(s), deep); }
-    // the long feathers, from the shoulder out to the tip, each lying over the one before
-    for (let i = 0; i < 13; i++) {
-      const t = .08 + i * .074, [x, y] = bz(P, t), s = flap(lag + .05 + i * .016), len = (32 + 46 * t + (i % 2) * 10) * k, a = 2.35 + .72 * t + (1 - s) * .22 * (s < 0 ? -1 : 1);
-      quill(L, x + 4, y - 1, x + Math.cos(a) * len, y + Math.sin(a) * len * (.35 + .65 * Math.abs(s)) * up(s), (6.4 + 2.2 * t) * k, tone + (i % 2 ? 0 : 1), .27, (i % 2 ? 3 : 4.5) * k, deep);
-    }
-    // a second, shorter row over their roots
-    for (let i = 0; i < 9; i++) { const t = .07 + i * .1, [x, y] = bz(P, t), len = (17 + 16 * t) * k; quill(L, x + 3, y - 2, x - len * .85, y + len * .42 * at(flap(lag)), 5.4 * k, tone + 2, .14, 2, deep); }
-    // the arm itself, thick, and the frozen claws of ice along its front edge
-    trunk(L, P, 9.5 * k, 2.5 * k, tone + 1, 9);
-    for (let i = 0; i < 8; i++) { const t = .14 + i * .115, [x, y] = bz(P, Math.min(1, t)), len = (13 + 15 * t + (i % 2) * 7) * k; quill(L, x, y + 2, x - len * .5, y - len * (.95 - t * .45) * (flap(lag) < -.2 ? -.5 : 1), 3.8 * k, tone + 2, .55, -2.5, deep); }
+  // ---- the hawk: a diving one, an arrowhead in ONE piece. Wings, body and tail share their roots; every feather lies inside one outline ----
+  // a whole wing: its front edge is one curve from shoulder to tip, its back edge another from the hip to the tip, and the feathers fill exactly the space between, their points making the edge
+  function sail(L, front, back, tone, deep = 0, n = 11) {
+    const F = [], B = []; for (let i = 0; i <= 14; i++) F.push(bz(front, i / 14));
+    for (let i = 0; i < n; i++) { const [x, y] = bz(back, i / n), [x2, y2] = bz(back, (i + .7) / n), [mx, my] = bz(front, Math.min(1, (i + .7) / n * .9 + .1)); B.push([x2 + (x2 - mx) * .06, y2 + (y2 - my) * .06]); const [nx, ny] = bz(back, (i + 1) / n); B.push([nx + (mx - nx) * .16, ny + (my - ny) * .16]); }
+    L.push({ p: [...F, ...B.slice(0, -1).reverse(), back[0]], tone: tone + 1, frost: 0, ax: [front[0][0], front[0][1], front[3][0], front[3][1]], deep });
+    for (let i = 0; i < n; i++) { const [tx, ty] = B[i * 2], [rx, ry] = bz(front, Math.min(.97, i / n * .84 + .04)); quill(L, rx, ry, tx, ty, 5.6 - i * .12, tone + (i % 2), .22, 0, deep); }
+    for (let i = 0; i < n - 1; i++) { const [tx, ty] = B[i * 2 + 2], [rx, ry] = bz(front, i / n * .86 + .02); quill(L, rx, ry, rx + (tx - rx) * .56, ry + (ty - ry) * .56, 5, tone + 2 + (i % 2), .14, 0, deep); }
+    trunk(L, front, 7.5, 1.6, tone + 2, 9);
+    const tip = front[3], [ax, ay] = bz(front, .8); quill(L, ax, ay, tip[0] - 16, tip[1] + (tip[1] - ay) * .2, 4.2, tone + 3, .5, 0, deep);
   }
-  // side view, facing right. flap(lag) = +1 wings high .. -1 wings down · wave(lag) = what the tail does after it
+  // d = -1 the wing above, +1 the wing below · o = how far it is opened
+  function hawkWing(L, d, o, k, tone, deep) {
+    const y = (v) => d * v * o * k * 1.16, x = (v) => v - (1 - o) * 26 * Math.min(1, Math.abs(v) / 110);
+    sail(L, [[18, d * 6], [x(8), y(42)], [x(-40), y(78)], [x(-132 * k), y(76)]], [[-36, d * 5], [x(-46), y(22)], [x(-76), y(52)], [x(-132 * k), y(76)]], tone, deep);
+  }
+  function hawkTail(L, wave) {
+    const w = wave(.3) * 5, tips = [[-112, -23 + w], [-126, -10 + w], [-132, 1 + w], [-126, 12 + w], [-112, 25 + w]];
+    L.push({ p: [[-34, -9], ...tips.flatMap(([x, y], i) => (i < 4 ? [[x, y], [x + 18, y + 6]] : [[x, y]])), [-34, 9]], tone: 2, frost: 0, ax: [-34, 0, -120, w] });
+    tips.forEach(([x, y], i) => quill(L, -34, (i - 2) * 3, x, y, 6.6, 2 + (i % 2), .28));
+  }
+  const hawkBody = (L) => { trunk(L, [[-50, 0], [-22, 0], [6, 0], [30, 0]], 9, 11, 2, 11, 7); for (let i = 0; i < 4; i++) for (const d of [-1, 1]) quill(L, 24 - i * 15, d * 5, -8 - i * 17, d * (13 - i), 4.6, 3, .2); };
+  // side on, facing right: the head in profile, the near wing below and the far one above, a little smaller
   function sideBird(flap, wave) {
-    const L = [];
-    wing(L, 26, -16, .9, .1, 1, 1, flap, 58);
-    // the tail: long plumes that stream and curl like smoke, thinning to a single curved blade each
-    [[[-14, -2], [-48, -16], [-86, 34], [-134, 6], 8.5, 0], [[-16, 6], [-48, 16], [-86, 70], [-146, 46], 10, .2], [[-12, 12], [-22, 48], [-60, 40], [-88, 86], 6.5, .42]].forEach(([a, b, c, d, w, lag]) => {
-      const P = [a, [b[0], b[1] + wave(lag) * 8], [c[0], c[1] + wave(lag + .25) * 14], [d[0], d[1] + wave(lag + .5) * 20]];
-      for (let i = 1; i < 9; i++) for (const side of [-1, 1]) { const t = i / 10, [x, y] = bz(P, t), [x2, y2] = bz(P, t + .08), l = Math.hypot(x2 - x, y2 - y) || 1, ux = (x2 - x) / l, uy = (y2 - y) / l, len = 21 + (i % 2) * 6 - i * 1.5; quill(L, x, y, x + ux * len - uy * side * len * .42, y + uy * len + ux * side * len * .42, 4.6 - i * .2, 2 + (side < 0 ? 1 : 0), .34, side * 2.5); }
-      trunk(L, P, w, 1.5, 2, 11);
-      const [ex, ey] = bz(P, .82), [fx, fy] = P[3], up = fy > ey ? 1 : -1; for (const [o, l, w] of [[1, 24, 5.5], [-.5, 30, 3.8], [2.3, 8, 3]]) quill(L, ex, ey, fx - l, fy + up * 12 * o, w, 3, .5, up * (8 - o * 3));
-    });
-    // body and neck, one curve from the hips to the head
-    trunk(L, [[-18, 2], [2, 18], [24, 8], [25, -12]], 10, 13, 2, 11, 9);
-    trunk(L, [[22, -4], [22, -30], [32, -43], [45, -35]], 14, 8, 3, 11);
-    for (let i = 0; i < 9; i++) { const t = i / 9, [x, y] = bz([[34, -30], [30, -8], [22, 12], [0, 14]], t); quill(L, x, y, x - 10 - (i % 3) * 3, y + 15 + (i % 2) * 8 - i, 3.6, 3, .45, 2.5); } // the shag of icicles under the throat and breast
-    for (let i = 0; i < 7; i++) { const t = i / 7, [x, y] = bz([[2, -4], [20, -14], [20, -34], [40, -40]], t); quill(L, x, y, x - 19 + i, y - 16 - (i % 2) * 8, 4.2, 4, .55, -3); } // the frozen ridge down its back
-    for (let i = 0; i < 5; i++) quill(L, 16 + i * 2, 4 - i * 2, 4 + i * 5, 24 - i * 3, 3.2, 4, .4, 2); // ice hanging from the breast
-    // the head: a long hooked beak held low, and a crown of horns swept back
-    [[47, -43, -2, -74, 6], [42, -39, -4, -54, 5], [47, -46, 22, -80, 4.6], [40, -32, 6, -32, 4]].forEach(([x, y, tx, ty, w], i) => quill(L, x, y, tx, ty + wave(.1 * i) * 2, w, 4, .5, -5));
-    trunk(L, [[35, -40], [44, -46], [53, -42], [58, -32]], 9.5, 6, 4, 4);
-    quill(L, 50, -39, 84, -6, 6.5, 5, .45, -7); quill(L, 45, -30, 70, -10, 3.6, 2, .25, -3);
-    quill(L, 44, -41, 58, -35, 2, 6, .3, -1);
-    wing(L, -10, -4, 1, 0, 2, 0, flap);
-    return { L, eye: [50, -38] };
+    const L = [], o = .8 + .2 * flap(0), o2 = .8 + .2 * flap(.04);
+    hawkWing(L, -1, o2, .9, 1, 1);
+    hawkTail(L, wave);
+    for (let i = 0; i < 2; i++) quill(L, -14 - i * 8, 6, -44 - i * 10, 18 + i * 2, 3.4, 4, .5, 2); // talons drawn up under the tail
+    hawkBody(L);
+    hawkWing(L, 1, o, .96, 2, 0);
+    for (let i = 0; i < 6; i++) quill(L, 34 - i, -7 + i * 2.6, 2 - (i % 2) * 9 + i * 2, -16 + i * 6.4, 4.4, 4, .4, -2); // the hackles, laid back over the shoulders
+    trunk(L, [[22, 0], [28, -3], [34, -6], [43, -4]], 13.5, 10.5, 3, 5);
+    trunk(L, [[42, -6], [52, -13], [63, -8], [64, 1]], 7, 4, 5, 0); quill(L, 60, -5, 58, 15, 4.6, 6, .2, -5); // the hooked beak
+    quill(L, 41, 3, 56, 12, 4, 2, .15, 1);
+    quill(L, 51, -12, 12, -18, 4.6, 6, .4, 3); // the brow
+    return { L, eye: [44, -7] };
   }
-  // seen from above, flying toward +x: for when it goes up or down the screen
+  // from above, flying toward +x: the same arrowhead, both wings alike
   function topBird(flap, wave) {
-    const L = [];
-    [[-118, -20, 5, 0], [-132, 2, 6, .2], [-108, 26, 5, .4]].forEach(([x, y, w, lag]) => { const P = [[-20, 0], [-48, y * -.3 + wave(lag) * 6], [-84, y * 1.2 + wave(lag + .25) * 10], [x, y + wave(lag + .5) * 14]]; trunk(L, P, w, .8, 2, 10); for (let i = 1; i < 8; i++) for (const side of [-1, 1]) { const t = i / 9, [a, b] = bz(P, t), [a2, b2] = bz(P, t + .08), l = Math.hypot(a2 - a, b2 - b) || 1, ux = (a2 - a) / l, uy = (b2 - b) / l, len = 19 - i; quill(L, a, b, a + ux * len - uy * side * len * .42, b + uy * len + ux * side * len * .42, 4.2 - i * .2, 3, .34, side * 2); } const [ex, ey] = bz(P, .82); quill(L, ex, ey, x - 22, y + (y - ey) * .5, 4.5, 4, .55, 5); });
-    for (const d of [-1, 1]) {
-      const s = flap(0), o = .42 + .58 * Math.abs(s), P = [[8, d * 7], [26, d * 44 * o], [4, d * 82 * o], [-46 - (1 - s) * 8, d * 98 * o]];
-      for (let i = 0; i < 3; i++) { const [x, y] = bz(P, .86 + i * .065); quill(L, x + 4, y, x - 52 + i * 8, y - d * (i * 12 - 4), 6 - i * .8, 3, .5, d * (11 - i * 2)); }
-      for (let i = 0; i < 11; i++) { const t = .1 + i * .09, [x, y] = bz(P, t), len = 27 + 40 * t + (i % 2) * 9, a = Math.PI - d * (.05 + .5 * t); quill(L, x + 3, y, x + Math.cos(a) * len, y + Math.sin(a) * len * o, 6.4 + 2.2 * t, (d < 0 ? 2 : 1) + (i % 2 ? 0 : 1), .3, d * 2); }
-      for (let i = 0; i < 8; i++) { const t = .08 + i * .11, [x, y] = bz(P, t); quill(L, x + 2, y, x - 18 - 16 * t, y - d * 3, 5.4, d < 0 ? 4 : 3, .12); }
-      trunk(L, P, 9.5, 2.5, 3, 9);
-      for (let i = 0; i < 6; i++) { const t = .2 + i * .14, [x, y] = bz(P, Math.min(1, t)); quill(L, x, y, x + 11 - i * 2, y + d * (13 + i), 3.8, 4, .55, -d); }
-    }
-    trunk(L, [[-24, 0], [-10, 0], [8, 0], [24, 0]], 9, 13, 2, 10, 8); trunk(L, [[20, 0], [30, -1], [38, 1], [48, 0]], 11, 8, 3, 8);
-    for (const d of [-1, 1]) { quill(L, 52, d * 5, 20, d * 22, 4, 4, .5, -d * 4); quill(L, 46, d * 3, 14, d * 12, 3, 4, .5, -d * 2); }
-    trunk(L, [[44, 0], [50, 0], [56, 0], [62, 0]], 7.5, 4.5, 4, 0); quill(L, 58, 0, 96, 0, 6.5, 5, .45);
-    return { L, eye: [54, -4] };
+    const L = [], o = .8 + .2 * flap(0);
+    hawkWing(L, -1, o, .95, 2, 0); hawkWing(L, 1, o, .95, 1, 0);
+    hawkTail(L, wave); hawkBody(L);
+    for (const d of [-1, 1]) { for (let i = 0; i < 3; i++) quill(L, 36, d * (3 + i * 2), 6 - i * 4, d * (8 + i * 6), 4, 4, .4, -d * 2); }
+    trunk(L, [[24, 0], [32, 0], [40, 0], [48, 0]], 11, 7.5, 3, 4);
+    quill(L, 44, 0, 70, 0, 6.2, 5, .3);
+    return { L, eye: [47, -4] };
   }
   // st: face · flap · wave · grow (0..1: the body freezes into being from the tail to the beak) · burst (0..1: it breaks apart) · pitch · t
   function paintBird(st) {
@@ -702,7 +689,7 @@
     const c = Math.cos(st.face), sn = Math.sin(st.face), side = Math.abs(c) > .5, B = (side ? sideBird : topBird)(st.flap, st.wave);
     const flip = side && c < 0 ? -1 : 1, rot = side ? Math.atan2(sn, Math.abs(c)) * .45 + (st.pitch || 0) : st.face, cr = Math.cos(rot), sr = Math.sin(rot);
     const g = sheetB.getContext('2d'), img = g.createImageData(BW, BH), d = img.data, id = new Int16Array(BW * BH).fill(-1);
-    const place = (x, y) => [OX + (x * cr - y * sr) * flip * .76, OY + (x * sr + y * cr) * .76];
+    const size = side ? .96 : .8, place = (x, y) => [OX + (x * cr - y * sr) * flip * size, OY + (x * sr + y * cr) * size]; // end on it is drawn a little smaller, so the screen holds all of it
     const burst = st.burst || 0;
     B.L.forEach((F, i) => {
       let pts = F.p.map(([x, y]) => place(x, y));
@@ -786,7 +773,7 @@
   function gathering(ctx, p, s, o, fx) {
     const m = p.move, t = p.t, k = Math.min(1, t / m.wu), { R } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), c = Math.cos(p.face), sn = Math.sin(p.face);
     ground(ctx, p.x, p.y, .5 + k * 1.1, .9 * Math.min(1, k * 2));
-    const bx = p.x - c * 8, by = p.y - sn * 8, high = HIGH + 6 * smooth(k);
+    const bx = p.x - c * 8, by = p.y - sn * 8, high = HIGH + 6 * smooth(k) - 46 * Math.max(0, sn); // flying down the screen it forms lower, to stay in sight
     helix(ctx, p.x, p.y, t, 62 - 14 * k, 150 * smooth(k * 1.7), 7, false, Math.min(1, k * 3));
     nest(ctx, p.x, p.y, false, k);
     blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
@@ -815,7 +802,7 @@
     if (near({ x: c.x, y: c.y }, W)) { W.shake(8); W.noise(.7, .2, 700); W.tone(880, .5, 'sawtooth', .05, 900); W.tone(1760, .45, 'triangle', .05, -900, .08); }
   }
   // where it is at time t: it starts high, and dives harder and harder
-  const whereB = (q) => { const k = Math.min(1, q.t / BEAK.fly), d = q.far * (k * .35 + k * k * .65); return { k, d, x: q.x0 + Math.cos(q.a) * d, y: q.y0 + Math.sin(q.a) * d, h: k < .7 ? HIGH + 8 - (HIGH - 26) * smooth(k / .7) : 34 - 30 * smooth((k - .7) / .3) }; };
+  const whereB = (q) => { const k = Math.min(1, q.t / BEAK.fly), d = q.far * (k * .35 + k * k * .65); return { k, d, x: q.x0 + Math.cos(q.a) * d, y: q.y0 + Math.sin(q.a) * d, h: (k < .7 ? HIGH + 8 - (HIGH - 26) * smooth(k / .7) : 34 - 30 * smooth((k - .7) / .3)) - 46 * Math.max(0, Math.sin(q.a)) * (1 - smooth(k / .7)) }; };
   const strikeB = (W, q, t, share, more) => W.damage(t, { ...q.m, m: share, lunge: 0, type: 'fruit', fruit: 'hie', clip: 'cast:hie_pheasant', bird: 1, stag: q.m.stag, knock: .1, ...more }, Math.atan2(t.y - q.y0, t.x - q.x0));
   function birds(W, dt) {
     for (let n = BIRDS.length - 1; n >= 0; n--) {
