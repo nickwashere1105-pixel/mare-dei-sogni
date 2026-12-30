@@ -1091,12 +1091,12 @@
     const t = q.t, rest = [q.x + side * 468, q.y - 130 + sin(t * 5 + side) * 12];
     const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     if (t >= ROT.wind - .1) {
-      const high = [q.x + side * 330, q.y - 270], down = [q.x + side * 150, q.y - 90], fall = ROT.crush - .14;
+      const high = [q.x + side * 330, q.y - 270], down = [q.x + side * 165, q.y - 140], fall = ROT.crush - .14;
       if (t < fall) return { at: mix(rest, high, smooth((t - ROT.wind + .1) / .35)), fast: false, spin: true };
       const k = clamp((t - fall) / .14, 0, 1); return { at: mix(high, down, k * k), fast: k < 1, from: high, spin: true };
     }
     for (const P of q.punches) {
-      if (P.side !== side) continue; const u = t - (P.at - ROT.slam), hit = [P.x, P.y - 140];
+      if (P.side !== side) continue; const u = t - (P.at - ROT.slam), hit = [P.x, P.y - 180];
       if (u < -.04 || u > ROT.slam + .24) continue;
       if (u < ROT.slam) { const k = max(0, u / ROT.slam), lift = [rest[0] - side * 20, rest[1] - 40]; return { at: mix(lift, hit, k * k * k), fast: k > .45, from: lift }; }
       return { at: mix(hit, rest, smooth((u - ROT.slam - .06) / .18)), fast: false };
@@ -1111,7 +1111,7 @@
       const fade = 1 - smooth((q.t - ROT.end + .6) / .6);
       q.lands.forEach((P, i) => { oval(P.x, P.y, 62, 30, `rgba(30,18,44,${.42 * fade})`); crack(P.x, P.y, 120, i * 41 + 5, .85 * fade); });
       if (q.t >= ROT.crush) { oval(q.x, q.y + 40, 250, 120, `rgba(30,18,44,${.55 * fade})`); crack(q.x, q.y + 40, 560, 777, .9 * fade); }
-      if (q.t < ROT.burst) { const k = smooth((q.t - .4) / 1.1) * .34; if (k > .02) { oval(q.x, q.y - 40, 250, 80, `rgba(10,6,24,${k})`); for (const side of [-1, 1]) { const f = fistAt(q, side).at; oval(f[0], f[1] + 150, 120, 46, `rgba(10,6,24,${k})`); } } }
+      if (q.t < ROT.burst) { const k = smooth((q.t - .4) / 1.1) * .34; if (k > .02) { oval(q.x, q.y - 40, 250, 80, `rgba(10,6,24,${k})`); for (const side of [-1, 1]) { const f = fistAt(q, side).at; oval(f[0], f[1] + 190, 130, 48, `rgba(10,6,24,${k})`); } } }
     }
   }
   function rottenOver(ctx, now, W) {
@@ -1129,15 +1129,15 @@
         const gx = x + (rnd(i + 201) - .5) * 1300, gy = y + 40 + (rnd(i + 202) - .3) * 560, to = i % 3 === 0 ? [x, y - 270] : [x + (i % 3 === 1 ? -468 : 468), y - 130];
         for (let tail = 3; tail >= 0; tail--) { const kk = max(0, k - tail * .05), px = gx + (to[0] - gx) * kk * kk, py = gy + (to[1] - gy) * kk - sin(kk * PI) * 90, w = 6 + floor(rnd(i + 203) * 4) * 4; if (tail) { ctx.fillStyle = `rgba(170,130,255,${.5 - tail * .12})`; ctx.fillRect(ev(px), ev(py), ev(w / 2), ev(w / 2)); } else { ctx.fillStyle = '#140e26'; ctx.fillRect(ev(px) - 2, ev(py) - 2, w + 4, w * .7 + 4); ctx.fillStyle = i % 4 === 0 ? '#c4682e' : i % 7 === 0 ? '#d0a03c' : '#848cb4'; ctx.fillRect(ev(px), ev(py), w, ev(w * .7)); ctx.fillStyle = '#ced4f0'; ctx.fillRect(ev(px), ev(py), w, 2); } }
       }
-      const jit = t >= ROT.up && t < ROT.up + .5 ? (step % 2 ? 6 : -6) : 0, top = y - 456 + sin(t * 3) * 6, sx_ = x - 260 + jit;
+      const jit = t >= ROT.up && t < ROT.up + .5 ? (step % 2 ? 6 : -6) : 0, top = y - 478 + sin(t * 3) * 6, sx_ = x - 300 + jit;
       if (ready('skull') && b < 1.1) {
         tiles(ctx, ART.skull, 0, 0, ART.skull.width, ART.skull.height, sx_, top, u, max(0, b), 11);
         // the jaw drops as it roars, and chatters as the fists strike
         const open = t < ROT.up ? 0 : t < ROT.rain ? 46 * smooth((t - ROT.up) / .12) * (1 - .4 * smooth((t - 2.05) / .25)) : 16 + Math.abs(sin((t - ROT.rain) * PI / ROT.every)) * 16 + (t >= ROT.wind ? 26 : 0);
-        tiles(ctx, ART.jaw, 0, 0, ART.jaw.width, ART.jaw.height, x - 76 + jit, top + 322 + open, u, max(0, b), 23);
+        tiles(ctx, ART.jaw, 0, 0, ART.jaw.width, ART.jaw.height, x - 84 + jit, top + 352 + open, u, max(0, b), 23);
         // its eyes
         if (t >= ROT.up && b < 0) for (const side of [-1, 1]) {
-          const ex = ev(x + side * 40 + jit), ey = ev(top + 200), flare = t < ROT.up + .2 || t >= ROT.wind ? 2 : 1;
+          const ex = ev(x + side * 36 + jit), ey = ev(top + 260), flare = t < ROT.up + .2 || t >= ROT.wind ? 2 : 1;
           for (const [r, col] of [[22 * flare, 'rgba(140,90,255,.35)'], [12 * flare, 'rgba(180,140,255,.8)'], [6, '#ffffff']]) { ctx.fillStyle = col; for (let j = -r; j <= r; j += 2) { const half = ev((r - Math.abs(j)) * 1.1); if (half > 0) ctx.fillRect(ex - half, ey + ev(j * .6), half * 2, 2); } }
           arc(ctx, ex, ey, ex + side * (90 + rnd(step + side) * 80), ey - 40 - rnd(step * 3 + side) * 60, step * 19 + side, false);
         }
@@ -1150,7 +1150,7 @@
         tiles(ctx, ART[k], frame * w, 0, w, w, F.at[0] - w, F.at[1] - w, u, max(0, b), side < 0 ? 41 : 53);
       }
       // the roar: rings off the skull
-      for (const [late, col] of [[0, '#ffffff'], [.1, '#b48cff'], [.22, '#7c4ce0']]) { const a = t - ROT.up - late; if (a < 0 || a > .45) continue; const r = 80 + a * 1500, th = ev(16 - a * 30) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 5 / r) { if (a > .3 && sin(an * 23) < 0) continue; ctx.fillRect(ev(x + cos(an) * r), ev(y - 260 + sin(an) * r * .6), th, th); } }
+      for (const [late, col] of [[0, '#ffffff'], [.1, '#b48cff'], [.22, '#7c4ce0']]) { const a = t - ROT.up - late; if (a < 0 || a > .45) continue; const r = 80 + a * 1500, th = ev(16 - a * 30) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 5 / r) { if (a > .3 && sin(an * 23) < 0) continue; ctx.fillRect(ev(x + cos(an) * r), ev(y - 220 + sin(an) * r * .6), th, th); } }
       // where the punches land: a white flash, a burst of blades of light, rings, thrown iron, bolts and a wall of dust
       const disc = (px, py, rx, ry, col) => { ctx.fillStyle = col; for (let j = -ev(ry); j <= ry; j += 2) { const half = ev(rx * Math.sqrt(max(0, 1 - (j / ry) * (j / ry)))); if (half > 0) ctx.fillRect(ev(px) - half, ev(py) + j, half * 2, 2); } };
       const blades = (px, py, n, r0, r1, wd, col, seed) => { ctx.fillStyle = col; for (let k = 0; k < n; k++) { const an = k / n * 6.283 + rnd(seed + k) * .5, len = r1 * (.55 + rnd(seed + k + 40) * .6); for (let d = r0; d < len; d += 4) { const th = ev(wd * (1 - (d - r0) / (len - r0))) || 2; ctx.fillRect(ev(px + cos(an) * d) - th / 2, ev(py + sin(an) * d * .55) - th / 2, th, th); } } };
