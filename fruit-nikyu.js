@@ -406,7 +406,7 @@
   // ================= awakened C, Giant Ursus Shock (the look Nick picked): a paw of pressed air as big as the island, and then it lets go =================
   // grow = how long it gathers · squeeze = when it draws in · blow = when it bursts · swallow = how long the screen is taken · reach, away = how far it strikes on Dawn Island and elsewhere · share = of the move's damage, the burst and each shock after it
   const BIG = { grow: 1.9, squeeze: 2, blow: 2.4, swallow: .42, end: 6.6, view: 2.5, reach: 960, away: 430, share: .7, after: [2.85, 3.3, 3.75], small: .1 };
-  const WORLDS = [], NAME = new Image();
+  const WORLDS = [], NAME = typeof Image === 'function' ? new Image() : {}; // the check_*.js tools load this file without a browser
   NAME.src = window.ASSET ? window.ASSET('fx/nikyu-ursus.png') : 'fx/nikyu-ursus.png';
   const smooth = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
   function openWorld(c, m, mine, W) {
