@@ -88,7 +88,7 @@ window.STORYFIGHTS = (() => {
   }
 
   // ---------- the beam that breaks, at two fifths of his health ----------
-  const WARN = 1500, SLIDE = 500, LANDS = [{ x: 21 * TS, y: 27.2 * TS, r: 17 }, { x: 24 * TS, y: 26.8 * TS, r: 17 }];
+  const WARN = 1500, SLIDE = 500, LANDS = [{ x: 13 * TS, y: 30.2 * TS, r: 17 }, { x: 16 * TS, y: 29.8 * TS, r: 17 }];
   function beam(now, over, boss) {
     if (!broke && boss && boss.alive && boss.hp > 0 && boss.hp <= boss.maxHp * .4) {
       broke = now; say(boss, D.SHOUTS.beam, '#ff9a8a'); H.noise(.7, .14, 320); H.tone(60, .9, 'sawtooth', .1, -20); H.tone(420, .12, 'square', .06, -260, .15); H.shake(5); H.flasks();

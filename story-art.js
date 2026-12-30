@@ -160,7 +160,6 @@ window.STORYART = (() => {
   const slab = (S, x, y, w, h, R, v = .7) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) S.tone(x + i, y + j, R, v - j / h * .22 - i / w * .1 + (j < 2 || i < 2 ? .2 : 0)); };
   const stand = (g, c, x, y) => g.drawImage(c, even(x - c.width / 2), even(y - c.height + 4));
   // a mooring post: something to get behind
-  function post(g, x, y) { shadow(g, x, y, 34); stand(g, made('post', 32, 62, (S, P) => { S.lathe(18, 52, 62, () => 15, P.stone, { bend: 4 }); S.lathe(18, 12, 54, (t) => 9 + t * 1.5, P.wood, { bend: 3, paint: (u, t) => (t > .5 && t < .78 ? (Math.floor(t * 30 + u * 2) % 2 ? P.cream : P.gold) : abs(t - .18) < .06 ? P.stone : null) }); S.lathe(18, 4, 16, (t) => 8 + sin(t * 3.14) * 7, P.teal, { bend: 4 }); }), x, y); }
   // the support beam: whole and cracked, or broken with its cargo slid off
   function beam(g, x, y, broken) {
     shadow(g, x, y, broken ? 44 : 30);
@@ -169,5 +168,5 @@ window.STORYART = (() => {
   }
   function cargo(g, x, y) { shadow(g, x, y, 34); stand(g, made('cargo', 34, 32, (S, P) => { slab(S, 2, 2, 34, 11, P.wood, 1); slab(S, 2, 13, 34, 21, P.wood, .66); for (const a of [6, 28]) slab(S, a, 2, 4, 32, P.teal, .7); slab(S, 14, 18, 10, 9, P.cream, .85); }), x, y); }
 
-  return { load, den, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, post, box, stroke, shadow, even };
+  return { load, den, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, box, stroke, shadow, even };
 })();

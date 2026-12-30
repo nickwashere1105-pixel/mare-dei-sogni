@@ -166,26 +166,26 @@ window.STORY = (() => {
       case 'frag': return taken('frag') ? null : stepId() === 'recover' ? s.label : '';
       case 'mech': return s.label;
       case 'alarm': return S.flags.ALARM_OFF ? '' : stepId() === 'crew' ? s.label : '';
-      case 'anchor': return past('boss') ? s.label : null;
+      case 'anchor': return past('boss') || ENFORCER.S.rest ? s.label : null;
       case 'beam': return past('boss') || (F() && F().broken()) ? s.label : '';
       default: return s.label || '';
     }
   }
   const IDS = ['den', 'mooring', 'plank', 'valve1', 'valve2', 'valve3', 'hatch', 'animal', 'paper', 'exit', 'log', 'desk', 'snail', 'ladder', 'prints', 'frames', 'bell', 'pulley', 'mech', 'frag', 'alarm', 'anchor', 'beam', 'passage'];
-  const SCENERY = { 'sab-yard': [{ id: 'ship', y: D.SHIP.y - 1, x: D.SHIP.x, far: 1 }, { id: 'bench', ...px({ x: 163.9, y: 50.5 }) }], 'q1-hold': [{ id: 'cargo', ...px({ x: 22, y: 23.5 }) }, ...[[19, 15], [37, 15], [19, 26], [37, 26]].map(([x, y]) => ({ id: 'post', ...px({ x, y }) }))] };
+  const SCENERY = { 'sab-yard': [{ id: 'ship', y: D.SHIP.y - 1, x: D.SHIP.x, far: 1 }, { id: 'bench', ...px({ x: 163.9, y: 50.5 }) }], 'q1-hold': [{ id: 'cargo', ...px({ x: 14, y: 26.5 }) }] };
   function cast() {
     const here = H.place(), out = [];
     for (const q of SCENERY[here] || []) out.push({ kind: 'story', story: { id: q.id }, r: 0, x: q.x, y: q.y, far: q.far });
     for (const id of IDS) {
       const s = SPOT(id); if (!s || s.place !== here || label(id) === null) continue;
-      const p = px(s); out.push({ kind: 'story', story: { id }, r: 0, x: p.x, y: p.y, get label() { return label(id) || null; } });
+      const p = (id === 'anchor' && ENFORCER.S.rest) || px(s); out.push({ kind: 'story', story: { id }, r: 0, x: p.x, y: p.y, get label() { return label(id) || null; } });
     }
     return out;
   }
   // things that stop the feet
   const solid = () => (H.place() === 'sab-yard' ? [{ x: D.SPOTS.den.x * TS + 8, y: D.SPOTS.den.y * TS + 6, r: 8 }] : []);
   function place() {
-    const L = H.props(), key = H.place() + ':' + S.s + ':' + S.n + ':' + wave + ':' + (F() && F().broken() ? 1 : 0);
+    const L = H.props(), key = H.place() + ':' + S.s + ':' + S.n + ':' + wave + ':' + (F() && F().broken() ? 1 : 0) + ':' + (ENFORCER.S.rest ? 1 : 0);
     if (key === builtKey && (!built.length || L.includes(built[0]))) return;
     const old = built.find((p) => p.story.id === 'den');
     for (let i = L.length - 1; i >= 0; i--) if (L[i].story) L.splice(i, 1); built = cast(); L.push(...built); builtKey = key;
@@ -240,7 +240,6 @@ window.STORY = (() => {
       case 'frag': return Art.frag(ctx, x, y - 4);
       case 'alarm': return Art.alarm(ctx, x, y, S.flags.ALARM_OFF ? 2 : (F() && F().pulsing(now)) ? 1 : 0, now);
       case 'anchor': return ENFORCER_VIEW.fallen(ctx, x, y);
-      case 'post': return Art.post(ctx, x, y + 6);
       case 'beam': return Art.beam(ctx, x, y, past('boss') || !!(F() && F().broken()));
       case 'cargo': { const k = past('boss') ? 1 : F() ? F().slide(now) : 0; Art.cargo(ctx, x - k * 30, y + k * 54); Art.cargo(ctx, x + 30 - k * 12, y + 4 + k * 40); Art.cargo(ctx, x + 14 - k * 22, y - 22 + k * 62); return; }
     }

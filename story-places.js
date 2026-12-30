@@ -98,7 +98,7 @@
 
   // ---------- the hidden hold inside the ship: the place of the fight ----------
   // Indoors, painted like the cabin and every inside on Sabaody: warm planking, the ship's ribs, round windows that look out under the sea, roots of the great mangroves grown through the hull
-  const POSTS = [[19, 15], [37, 15], [19, 26], [37, 26]], PORTS = [10, 21, 33, 43];
+  const POSTS = [], PORTS = [10, 21, 33, 43];
   function* holdSteps(g) {
     const { Sheet, P, noise, mix } = SABAODYART, { floor, round, sin, cos, abs, hypot, min, max, PI } = Math, W = 56 * TS, H = 34 * TS, WALL = 80, S = new Sheet(W, H), F = P.wood;
     const rnd = (n) => { const v = sin(n * 91.7 + 17.3) * 43758.5; return v - floor(v); };
@@ -134,7 +134,7 @@
   // light in the hold: cool from the round windows, warm from the lamps
   const holdArt = () => ({ inside: true, sprites: [], arches: [], heaps: [], springs: [], under() {}, over() {}, list: () => [],
     light(g, cx, cy, VW, VH, now) { const sin = Math.sin; g.save(); g.fillStyle = 'rgba(255,214,150,.08)'; g.fillRect(-cx, -cy, 56 * TS, 34 * TS);
-      for (const [i, tx] of PORTS.entries()) { const x = tx * TS; g.fillStyle = `rgba(196,255,236,${(.075 + .022 * sin(now / 1500 + i * 2)).toFixed(3)})`; g.beginPath(); g.moveTo(x - 20 - cx, 42 - cy); g.lineTo(x + 20 - cx, 42 - cy); g.lineTo(x + 76 - cx, 300 - cy); g.lineTo(x - 30 - cx, 300 - cy); g.closePath(); g.fill(); }
+      for (const [i, tx] of PORTS.entries()) { const x = tx * TS; g.fillStyle = `rgba(196,255,236,${(.075 + .022 * sin(now / 1500 + i * 2)).toFixed(3)})`; g.beginPath(); g.moveTo(x - 20 - cx, 42 - cy); g.lineTo(x + 20 - cx, 42 - cy); g.lineTo(x + 46 - cx, 186 - cy); g.lineTo(x - 26 - cx, 186 - cy); g.closePath(); g.fill(); }
       for (const tx of [6, 15.5, 27.5, 38.5, 50]) { const x = tx * TS; if (x - cx < -90 || x - cx > VW + 90 || cy > 160) continue; const G = g.createRadialGradient(x - cx, 40 - cy, 2, x - cx, 40 - cy, 80); G.addColorStop(0, 'rgba(255,200,100,.3)'); G.addColorStop(1, 'rgba(255,200,100,0)'); g.fillStyle = G; g.fillRect(x - 80 - cx, -40 - cy, 160, 160); } g.restore(); } });
   // what was built in the hold for the salvage job, painted over the floor
   function holdThings(g) {
@@ -146,7 +146,7 @@
         for (let i = 0; i < 20; i++) { const a = i / 20 * 2 * PI; S.rect(round(60 + cos(a) * 51), round(44 + sin(a) * 36), 3, 2, P.stone[5]); }
         const ONE = ['..##..', '.###..', '..##..', '..##..', '..##..', '..##..', '######'], THREE = ['#####.', '....##', '....##', '.####.', '....##', '....##', '#####.']; [ONE, THREE].forEach((R, n) => R.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) S.tone(32 + n * 32 + i * 4 + a, 26 + j * 5 + b, P.gold, .9 - j * .07 - b * .04); }))); }, false); }
     // resin channels from the mechanism to the hatch
-    for (const L of [[[39, 9], [39, 12], [33, 12], [33, 18]], [[39, 12], [50, 12], [50, 10]]]) for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], [c, d] = L[i], x = min(a, c) * TS + 6, y = min(b, d) * TS + 6, w = abs(c - a) * TS + 4, h = abs(d - b) * TS + 4; const S = new Sheet(w + 4, h + 4); slab(S, 2, 2, w, h, P.mint, .72); S.line(); g.drawImage(S.canvas(), x - 2, y - 2); }
+    for (const L of [[[39, 9], [39, 11], [50, 11], [50, 10]]]) for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], [c, d] = L[i], x = min(a, c) * TS + 6, y = min(b, d) * TS + 6, w = abs(c - a) * TS + 4, h = abs(d - b) * TS + 4; const S = new Sheet(w + 4, h + 4); slab(S, 2, 2, w, h, P.mint, .72); S.line(); g.drawImage(S.canvas(), x - 2, y - 2); }
     // boot prints: several people, heading for the mechanism
     for (let i = 0; i < 20; i++) { const x = 8 * TS + i * 22 + (i % 3) * 6, y = 18 * TS - floor(i * 6.2) + (i & 1 ? 14 : 0); g.fillStyle = 'rgba(52,30,42,.55)'; for (const [dx, dy, w, h] of [[0, 0, 8, 6], [2, -2, 6, 2], [-6, 2, 4, 4]]) g.fillRect(x + dx, floor((y + dy) / 2) * 2, w, h); }
     // the hatch in the hull and the ladder down from it
@@ -173,7 +173,7 @@
     ...room(56, 34, plan(56, 34, [[1, 4, 54, 4], [14, 5, 20, 7], [37, 5, 41, 6], [53, 5, 54, 10], [5, 24, 9, 29], [46, 25, 49, 29], [23, 5, 26, 7], [31, 5, 32, 7]]), [5, 9], POSTS.map(([x, y]) => ({ ...at(x, y), r: 12, kind: 'decor' })), () => {}),
     *steps() { const c = document.createElement('canvas'); c.width = 56 * TS; c.height = 34 * TS; const g = c.getContext('2d'); yield* holdSteps(g); holdThings(g); lamps(g); this.ready = { c }; },
     paint(g) { let q = this.ready; if (!q) { for (const _ of this.steps()); q = this.ready; } this.ready = null; if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = holdArt(); },
-    // the fight (encounter.js, enforcer.js): the whole hold is the ring, the four posts are the cover
+    // the fight (encounter.js, enforcer.js): the whole hold is the ring, and nothing stands in it
     arena: { enforcer: true, fixed: true, box: { x0: TS + 14, y0: 5 * TS + 8, x1: 55 * TS - 14, y1: 32 * TS - 2 }, gate: [], ...at(28, 20), boss: at(30, 20), trigger: { ...at(31, 17), r: 12 * TS }, players: [0, 1, 2, 3, 4].map((i) => at(20 + [0, -1, 1, -2, 2][i], 20 + [0, 2, -2, 4, -4][i])), posts: POSTS.map(([x, y]) => ({ ...at(x, y), r: 12 })) } }) });
 
   // the ways in and out. They are walked by the story (story.js calls travel with these names), so the doors themselves lie where no foot can go

@@ -443,6 +443,18 @@ html #hud #adm .b::before,html #hud #adm .b::after{content:"";position:absolute;
 html #hud #adm .b::before{right:calc(100% + 8px)}html #hud #adm .b::after{left:calc(100% + 8px)}
 html #hud #adm .b i{background:linear-gradient(#ff5a62,#b81c2c)}html #hud #adm .b s{top:-1px;bottom:-1px;width:2px}
 html #hud #admsay:not(.low){top:168px}html #hud.boss #toast{top:230px}
+/* the Salvage Enforcer's bar: the same as the other boss's */
+html #hud #enf{width:600px;top:40px;bottom:auto}
+html #hud #enf .a{display:block;position:relative;text-align:center}
+html #hud #enf .n{position:relative;font-family:var(--head);font-size:30px;line-height:32px;color:#fff;text-shadow:var(--edge)}
+html #hud #enf .n small{display:block;margin:0;font-family:var(--body);font-size:13px;letter-spacing:3px;color:var(--dim)}
+html #hud #enf .h{position:absolute;left:100%;bottom:0;margin-left:8px;white-space:nowrap}html #hud #enf .h .hp{display:none}
+html #hud #enf .b{box-sizing:border-box;height:14px;margin:8px 0;background:rgba(0,0,0,.75);border:1px solid #fff;border-image:none;box-shadow:0 0 0 3px rgba(0,0,0,.55);transform:none}
+html #hud #enf .b::before,html #hud #enf .b::after{content:"";position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;background:#fff;transform:rotate(45deg)}
+html #hud #enf .b::before{right:calc(100% + 8px)}html #hud #enf .b::after{left:calc(100% + 8px)}
+html #hud #enf .b i{background:linear-gradient(#ff5a62,#b81c2c)}html #hud #enf .b s{top:-1px;bottom:-1px;width:2px}
+html #hud #enfsay:not(.low){top:168px}html #hud.enf #toast{top:230px}
+html #hud #enfw{bottom:150px}html #hud #enfw b{color:#fff}html #hud #enfw.big{bottom:150px}html #hud #enfw.big b{font-size:40px;line-height:40px}html #hud #enfw.big span{font-size:20px}
 html #feed{left:330px;bottom:20px}
 html #interact{bottom:110px}
 html #toast{border-bottom-color:#fff}

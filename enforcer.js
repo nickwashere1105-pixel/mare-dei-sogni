@@ -21,24 +21,25 @@ window.ENFORCER = (() => {
     kicks:  { name: 'Kick Flurry', cd: 7, warn: 'Three kicks: the last one throws you', stop: 1 },
     volley: { name: 'Knife Fan', cd: 8, warn: 'Stand between the knives', area: 1 },
     cargo:  { name: 'Loose Cargo', cd: 13, warn: 'The cargo falls', area: 1 },
-    surge:  { name: 'Bilge Surge', cd: 15, warn: 'Find the gap in the water', area: 1 },
-    charge: { name: 'Hull Breaker', cd: 9, warn: 'Charge: step aside, let him hit a post' },
-    grave:  { name: 'Sunken Grave', cd: 999, warn: 'Get behind a post', area: 1 },
+    slide:  { name: 'Cargo Slide', cd: 14, warn: 'Find the empty lane', area: 1 },
+    punt:   { name: 'Crate Kick', cd: 7, warn: 'The crate bursts where it stops' },
+    charge: { name: 'Hull Breaker', cd: 9, warn: 'He charges twice: put a wall behind you' },
+    grave:  { name: 'Break the Hold', cd: 999, warn: 'Get behind a crate', area: 1 },
   };
   const LINES = {
-    intro: ['Last warning was the last warning.', 'Whatever you read down here goes to the bottom with you.'],
-    again: 'Back? The bilge has room for you yet.',
+    intro: ['Last warning was the last warning.', 'Whatever you read down here stays down here with you.'],
+    again: 'Back? There’s a crate with your name on it.',
     idle: ['Salvage is salvage.', 'You’re standing on my payday.', 'Nobody was supposed to see the plate.'],
     hurt: ['Gah!', 'That all?', 'You’ll pay for the coat.'],
     heal: ['Drinking? Down here?', 'No time for that.'],
-    low: 'Fine. We all go under.',
-    grave: 'Sleep with the wreck!',
-    down: ['One for the tide.', 'Stay down.'],
-    lost: 'Stay under. All of you.',
+    low: 'Fine. Nobody walks out of this hold.',
+    grave: 'I’ll bring the hold down on you!',
+    down: ['One less.', 'Stay down.'],
+    lost: 'Stay down. All of you.',
     end: ['The thirteen… was never ours to find.', 'He’ll just send… somebody worse.'],
   };
   let G = null; // what game.js lends
-  const S = { strikes: [], fx: [], cine: null, cam: null, warn: null, say: null, card: null, result: null, shown: 1, falls: 0, run: 0, hold: 0, want: 0 };
+  const S = { strikes: [], fx: [], crates: [], rest: null, cine: null, cam: null, warn: null, say: null, card: null, result: null, shown: 1, falls: 0, run: 0, hold: 0, want: 0 };
   let seq = 0, saidAt = -9, clock = 0, out = [], book = null;
 
   const base = COMBAT.ENEMIES.brute;
@@ -56,13 +57,12 @@ window.ENFORCER = (() => {
   const line = (t) => { S.say = { t, at: 0, dur: 2.2 + t.length * .035 }; G.voice(); };
   function say(pool, sure) { if (!pool || (!sure && clock - saidAt < 5.5)) return; saidAt = clock; const t = Array.isArray(pool) ? pick(pool) : pool; line(t); send({ q: 'say', t }); }
   const talk = (k, chance = 1) => { if (random() < chance) say(LINES[k]); };
-  // the sounds of the fight: iron, water, wood
+  // the sounds of the fight: iron and wood
   const SND = {
     chain: () => { for (let i = 0; i < 6; i++) { G.noise(.07, .05, 2400 + (i % 3) * 500, i * .07); G.tone(100 + (i % 2) * 30, .08, 'square', .035, -20, i * .07); } },
     swing: () => { G.noise(.28, .09, 700); G.tone(150, .25, 'sawtooth', .05, -90); },
     slam: () => { G.noise(.5, .16, 180); G.tone(58, .55, 'sine', .16, -26); G.noise(.12, .08, 3000); },
     throw: () => { G.noise(.35, .08, 1400); G.tone(220, .3, 'sawtooth', .04, 180); },
-    water: () => { G.noise(.9, .11, 520); G.tone(90, .8, 'sine', .07, 40); },
     wood: () => { G.noise(.25, .12, 420); G.tone(130, .2, 'square', .05, -70); },
     roar: () => { G.tone(96, .9, 'sawtooth', .12, -34); G.tone(143, .7, 'sawtooth', .07, -50, .05); G.noise(.6, .07, 300); },
     open: () => { G.tone(640, .3, 'triangle', .07, -300); G.tone(880, .2, 'triangle', .05, -200, .08); },
@@ -71,6 +71,7 @@ window.ENFORCER = (() => {
   const sound = (n) => { if (SND[n]) SND[n](); };
   function fx(o) { addFx(o); send({ q: 'fx', o }); } const addFx = (o) => { S.fx.push({ ...o, t: 0 }); if (S.fx.length > 70) S.fx.shift(); if (o.s) sound(o.s); if (o.shake) G.shake(o.shake); };
   function warn(k) { const m = MOVES[k]; S.warn = { k, name: m.name, t: m.warn, at: 0, big: k === 'grave' }; send({ q: 'warn', m: k }); sound(k === 'grave' ? 'roar' : 'chain'); }
+  const setCrates = (L) => { S.crates = L; send({ q: 'crates', l: L.map((c) => [c.x, c.y]) }); };
   const camera = (x, y, z = 1) => { S.cam = x == null ? null : { x, y, z }; send({ q: 'cam', x: x == null ? null : round(x), y: round(y || 0), z }); };
 
   // ---------- music: a slow sea shanty beaten on the hull ----------
@@ -88,10 +89,10 @@ window.ENFORCER = (() => {
   function flush() { while (out.length) send({ q: 'st', l: out.splice(0, 12) }); }
   function clear() { S.strikes = S.strikes.filter((s) => s.t >= s.wu); out = []; send({ q: 'stop' }); }
   const reachOf = (s) => s.r * clamp((s.t - s.wu) / s.act, 0, 1);
-  // a post or a wall between (x, y) and the pirate
-  function covered(x, y, p) { const L = hypot(p.x - x, p.y - y) || 1; return (arena().posts || []).some((o) => { const u = ((o.x - x) * (p.x - x) + (o.y - y) * (p.y - y)) / L; return u > 12 && u < L - 3 && abs((o.x - x) * (p.y - y) - (o.y - y) * (p.x - x)) / L < o.r + 3; }); }
+  // a fallen crate between (x, y) and the pirate
+  function covered(x, y, p) { const L = hypot(p.x - x, p.y - y) || 1; return [...(arena().posts || []), ...S.crates].some((o) => { const u = ((o.x - x) * (p.x - x) + (o.y - y) * (p.y - y)) / L; return u > 12 && u < L - 3 && abs((o.x - x) * (p.y - y) - (o.y - y) * (p.x - x)) / L < o.r + 3; }); }
   function touches(s, p) {
-    const r = p.r * .8; if (s.s === 'ring') { const d = hypot(p.x - s.x, p.y - s.y); return abs(d - reachOf(s)) < s.half + r && !(s.cover && covered(s.x, s.y, p)); }
+    const r = p.r * .8; if (s.look === 'slide' || s.look === 'punt') { const k = clamp((s.t - s.wu) / s.act, 0, 1); return hypot(p.x - s.x - (s.x2 - s.x) * k, p.y - s.y - (s.y2 - s.y) * k) < s.half + r; } // a crate hits where it is if (s.s === 'ring') { const d = hypot(p.x - s.x, p.y - s.y); return abs(d - reachOf(s)) < s.half + r && !(s.cover && covered(s.x, s.y, p)); }
     if (s.s === 'circle') return hypot(p.x - s.x, p.y - s.y) < s.r + r && !(s.cover && covered(s.x, s.y, p));
     if (s.s === 'arc') { const a = atan2(p.y - s.y, p.x - s.x) - s.f, d = hypot(p.x - s.x, p.y - s.y); return d < s.r + r && (d < 12 || abs(atan2(sin(a), cos(a))) < s.h + .06); }
     const dx = s.x2 - s.x, dy = s.y2 - s.y, L = dx * dx + dy * dy || 1, k = clamp(((p.x - s.x) * dx + (p.y - s.y) * dy) / L, 0, 1); if (s.ring && hypot(p.x - s.x2, p.y - s.y2) < s.ring + r) return true; return hypot(p.x - s.x - dx * k, p.y - s.y - dy * k) < s.half + r;
@@ -99,7 +100,7 @@ window.ENFORCER = (() => {
   function stepStrikes(dt) {
     for (const s of S.strikes) { s.t += dt; if (!s.hot && s.t >= s.wu) { s.hot = 1; land(s); } if (s.hot && !s.done && s.t < s.wu + s.act && !S.cine && touches(s, G.player)) { s.done = 1; hitMe(s); } } S.strikes = S.strikes.filter((s) => s.t < s.wu + s.act + .45);
   }
-  const LAND = { sweep: [2, 'swing'], drop: [7, 'slam'], shot: [2, 'chain'], harpoon: [2, 'throw'], cargo: [3, 'wood'], surge: [4, 'water'], charge: [4, 'swing'], ring: [2, 'water'], reel: [3, 'chain'], grave: [9, 'slam'], snap: [3, 'chain'] };
+  const LAND = { sweep: [2, 'swing'], drop: [7, 'slam'], shot: [2, 'chain'], harpoon: [2, 'throw'], cargo: [3, 'wood'], slide: [3, 'wood'], punt: [3, 'wood'], burst: [4, 'wood'], charge: [4, 'swing'], ring: [2, 'slam'], reel: [3, 'chain'], grave: [9, 'slam'], snap: [3, 'chain'] };
   function land(s) { const [shake, snd] = LAND[s.look] || [1, 'swing']; G.shake(shake); sound(snd); }
   function hitMe(s) {
     const p = G.player; if (p.state === 'dead') return;
@@ -112,7 +113,7 @@ window.ENFORCER = (() => {
   // ---------- his body ----------
   // pose(e, movement, d): the movements are the ones of his sheets (enforcer-frames.js). d = seconds to play it once through, 0 = round and round
   const pose = (e, n, d = 0) => { e.b.pose = n; e.b.pt = 0; e.b.pd = d; }, face = (e, p) => { e.face = atan2(p.y - e.y, p.x - e.x); if (abs(p.x - e.x) > 6) e.b.left = p.x < e.x; };
-  function halt(e) { e.b.cast = null; e.b.z = 0; clear(); flush(); }
+  function halt(e) { e.b.cast = null; e.b.z = 0; if (S.crates.length) setCrates([]); clear(); flush(); }
   function stagger(e, t, name) { halt(e); e.state = name; e.t = 0; e.stunFor = t; e.poise = CFG.poise; e.b.rest = CFG.rest; e.b.queue = []; pose(e, name === 'parried' ? 'hurt' : 'bent', .4); G.floater(e.x, e.y - 100, name === 'parried' ? 'PARRIED' : 'STAGGER', '#ffd060', true); send({ q: 'open', w: name === 'parried' ? 1 : 0 }); sound('open'); }
   const movable = (e) => !!e.b && ENCOUNTER.on && !S.cine && !e.b.guard && !(e.b.z > 6), hold = (e) => { halt(e); pose(e, 'hurt', .3); }, moved = (e) => { e.b.gapT = COMBAT.SHAMBLES.bossStun; e.b.queue = []; e.vx = e.vy = 0; pose(e, 'hurt', .3); };
   function parried(e, by = 0) { if (!e.b || e.b.guard || e.state === 'parried' || e.state === 'stagger' || !ENCOUNTER.on) return; credit(by, CFG.parry, 'parries'); stagger(e, CFG.parried, 'parried'); talk('hurt', .6); }
@@ -147,7 +148,7 @@ window.ENFORCER = (() => {
     // he leaps with both axes over his head and comes down where you stood
     *drop(e) {
       const p = target(e); face(e, p); pose(e, 'raise', .3); yield .32; const q = target(e), c = stand(q.x, q.y), W = .95; face(e, c);
-      strike({ s: 'circle', x: c.x, y: c.y, r: 58, wu: W, dmg: 62, push: 260, look: 'drop', st: 70, parry: true, sx: c.x, sy: c.y - 2 }, e); flush(); pose(e, 'leap', W - .14); yield* go(e, c.x, c.y, W - .14, 88); pose(e, 'dive', .2); yield .14; fx({ f: 'burst', x: r1(e.x), y: r1(e.y), shake: 6, s: 'slam' }); yield .8; pose(e, 'ready'); yield .3;
+      strike({ s: 'circle', x: c.x, y: c.y, r: 58, wu: W, dmg: 62, push: 260, look: 'drop', st: 70, parry: true, sx: c.x, sy: c.y - 2 }, e); flush(); pose(e, 'leap', W - .14); yield* go(e, c.x, c.y, W - .14, 88); pose(e, 'dive', .2); yield .14; if (e.hp < e.maxHp * .5) { strike({ s: 'ring', x: c.x, y: c.y, r: 160, half: 9, wu: .42, act: .7, dmg: 30, st: 30, push: 140, look: 'ring' }, e); flush(); } fx({ f: 'burst', x: r1(e.x), y: r1(e.y), shake: 6, s: 'slam' }); yield .8; pose(e, 'ready'); yield .3;
     },
     // an axe thrown end over end: it goes out, and it comes back
     *shot(e) {
@@ -159,7 +160,7 @@ window.ENFORCER = (() => {
       const p = target(e); face(e, p); pose(e, 'low', .4); yield .3; const q = target(e), f = atan2(q.y - e.y, q.x - e.x), len = reach(e, f, dist(e, q) + 100), end = stand(e.x + cos(f) * len, e.y + sin(f) * len), W = .62; face(e, end);
       strike({ s: 'line', x: e.x, y: e.y, x2: end.x, y2: end.y, half: 17, ring: 40, wu: W, act: .26, dmg: 54, st: 60, push: 300, look: 'reel', parry: true }, e); flush(); pose(e, 'stance', W); yield W; pose(e, 'dash'); sound('swing'); yield* go(e, end.x, end.y, .24); pose(e, 'reap', .3); fx({ f: 'burst', x: r1(e.x), y: r1(e.y), s: 'slam', shake: 4 }); yield .7; pose(e, 'ready'); yield .25;
     },
-    // he whirls on the spot: rings of cut air run out over the floor. A post stops them
+    // he whirls on the spot: rings of cut air run out over the floor. The floor lifts in dust and splinters
     *whirl(e) {
       face(e, target(e)); const W = .95; pose(e, 'cross', W); for (let i = 0; i < 2; i++) strike({ s: 'ring', x: e.x, y: e.y, r: 230, half: 9, wu: W + i * .7, act: 1.15, dmg: 40, look: 'ring', cover: true, st: 30, push: 140 }, e); flush(); sound('chain');
       yield W - .1; pose(e, 'whirl'); for (let i = 0; i < 4; i++) { sound('swing'); yield .3; } pose(e, 'ready'); yield .9;
@@ -174,18 +175,30 @@ window.ENFORCER = (() => {
       for (let w = 0; w < 3; w++) { const P = party(), spots = P.map((q) => ({ x: q.x, y: q.y })); for (let i = 0; i < 6; i++) spots.push({ x: rnd(B.x0 + 40, B.x1 - 40), y: rnd(B.y0 + 40, B.y1 - 30) }); spots.forEach((q, i) => strike({ s: 'circle', x: q.x, y: q.y, r: 30, wu: 1.05 + (i % 3) * .12, dmg: 36, look: 'cargo', st: 35 }, e)); flush(); yield .75; }
       yield .7; pose(e, 'ready'); yield .4;
     },
-    // he breaks a seacock with the axes: water sweeps the hold in bands, one gap in each
-    *surge(e) {
-      face(e, target(e)); pose(e, 'raise', .5); yield .5; pose(e, 'dive', .2); yield .2; fx({ f: 'burst', x: r1(e.x), y: r1(e.y), s: 'water', shake: 5 });
-      const B = arena().box, H = B.y1 - B.y0, n = 5, h = H / n; let gap = floor(rnd(0, n));
-      for (let w = 0; w < 3; w++) { const left = w % 2 === 0; for (let i = 0; i < n; i++) if (i !== gap) strike({ s: 'line', x: left ? B.x0 : B.x1, y: B.y0 + h * (i + .5), x2: left ? B.x1 : B.x0, y2: B.y0 + h * (i + .5), half: h * .44, wu: 1.35, act: .26, dmg: 42, look: 'surge', st: 40, push: 260 }, e); flush(); yield 1.5; gap = (gap + (random() < .5 ? 1 : n - 1) + (random() < .5 ? 1 : 0)) % n; }
+    // he cuts the lashings: the cargo slides across the hold in lanes, one lane empty, from one side and then the other
+    *slide(e) {
+      face(e, target(e)); pose(e, 'raise', .5); yield .5; pose(e, 'dive', .2); yield .2; fx({ f: 'burst', x: r1(e.x), y: r1(e.y), s: 'wood', shake: 5 });
+      const M = arena(), n = 5, h = 56, W = 250, y0 = M.y - n * h / 2; let gap = floor(rnd(0, n));
+      for (let w = 0; w < 3; w++) { const left = w % 2 === 0; for (let i = 0; i < n; i++) if (i !== gap) strike({ s: 'line', x: M.x + (left ? -W : W), y: y0 + h * (i + .5), x2: M.x + (left ? W : -W), y2: y0 + h * (i + .5), half: 20, wu: 1.3, act: .8, dmg: 38, st: 45, push: 230, look: 'slide' }, e); flush(); yield 1.35; gap = clamp(gap + (random() < .5 ? -1 : 1), 0, n - 1); }
       yield .35; pose(e, 'ready'); yield .6;
     },
-    // flat out across the hold, spinning. Into a post or the hull, he is left dazed
+    // he boots a crate at you: it skids the whole way and bursts into splinters. Low on health, he has three
+    *punt(e) {
+      yield* near(e, 260); const N = e.hp < e.maxHp * .5 ? 3 : 2;
+      for (let i = 0; i < N; i++) {
+        const p = target(e), f = atan2(p.y - e.y, p.x - e.x), W = i ? .55 : .75, len = reach(e, f, min(320, dist(e, p) + 6)), x = e.x + cos(f) * 22, y = e.y + sin(f) * 22, ex = e.x + cos(f) * len, ey = e.y + sin(f) * len; face(e, p); pose(e, i % 2 ? 'kick2' : 'kick', W + .2);
+        strike({ s: 'line', x, y, x2: ex, y2: ey, half: 15, wu: W, act: .3, dmg: 36, st: 40, push: 210, look: 'punt', parry: true }, e); strike({ s: 'circle', x: ex, y: ey, r: 50, wu: W + .3, act: .14, dmg: 30, st: 30, push: 160, look: 'burst' }, e); flush(); yield W; sound('wood'); yield .3;
+      }
+      pose(e, 'ready'); yield .7;
+    },
+    // flat out across the hold, spinning. Into the hull, he is left dazed
     *charge(e) {
-      const p = target(e); face(e, p); pose(e, 'gather', .7); const W = .82, f = atan2(p.y - e.y, p.x - e.x), want = min(380, dist(e, p) + 130), posts = arena().posts || []; let len = 16, crash = false;
-      while (len < want) { const x = e.x + cos(f) * (len + 10), y = e.y + sin(f) * (len + 10); if (G.stops(x, y) || posts.some((o) => hypot(o.x - x, o.y - y) < o.r + 6)) { crash = true; break; } len += 8; }
-      const ex = e.x + cos(f) * len, ey = e.y + sin(f) * len; strike({ s: 'line', x: e.x, y: e.y, x2: ex, y2: ey, half: 20, wu: W, act: .34, dmg: 58, st: 70, push: 340, look: 'charge' }, e); flush(); yield W; pose(e, 'fly', .34); sound('swing'); yield* go(e, ex, ey, .34);
+      let crash = false, ex = e.x, ey = e.y;
+      for (let n = 0; n < 2 && !crash; n++) {
+        const p = target(e); face(e, p); pose(e, 'gather', n ? .42 : .7); const W = n ? .52 : .82, f = atan2(p.y - e.y, p.x - e.x), want = min(420, dist(e, p) + 150), posts = arena().posts || []; let len = 16;
+        while (len < want) { const x = e.x + cos(f) * (len + 10), y = e.y + sin(f) * (len + 10); if (G.stops(x, y) || posts.some((o) => hypot(o.x - x, o.y - y) < o.r + 6)) { crash = true; break; } len += 8; }
+        ex = e.x + cos(f) * len; ey = e.y + sin(f) * len; strike({ s: 'line', x: e.x, y: e.y, x2: ex, y2: ey, half: 20, wu: W, act: .34, dmg: n ? 46 : 58, st: 70, push: 340, look: 'charge' }, e); flush(); yield W; pose(e, 'fly', .34); sound('swing'); yield* go(e, ex, ey, .34); yield .12;
+      }
       if (crash) { fx({ f: 'burst', x: r1(ex), y: r1(ey), s: 'wood', shake: 6 }); G.floater(e.x, e.y - 100, 'DAZED', '#ffd060', true); pose(e, 'bent', .4); e.state = 'recover'; yield 2; } else { pose(e, 'ready'); yield .7; } pose(e, 'idle'); yield .2;
     },
     // the last move, once. He cannot be touched until it lands: thrown axes cross the hold, then he brings everything down
@@ -193,7 +206,8 @@ window.ENFORCER = (() => {
       e.b.guard = 1; e.b.last = 1; const M = stand(arena().x, arena().y); face(e, M); pose(e, 'flip', .6); yield* go(e, M.x, M.y, .6, 70);
       pose(e, 'crossed'); say(LINES.grave, true); sound('roar'); yield .9; const B = arena().box;
       for (let i = 0; i < 8; i++) { const p = party()[i % max(1, party().length)] || M, a = [0, PI / 2, PI / 4, -PI / 4, .2, PI / 2 + .3, -PI / 3, PI / 3][i], L = 700; strike({ s: 'line', x: p.x - cos(a) * L / 2, y: p.y - sin(a) * L / 2, x2: p.x + cos(a) * L / 2, y2: p.y + sin(a) * L / 2, half: 11, wu: .85, act: .3, dmg: 34, look: 'snap', st: 20 }, e); flush(); pose(e, i % 2 ? 'hurl' : 'heave', .38); yield .38; }
-      yield .7; pose(e, 'gather', .6); warn('grave'); const F = 3; strike({ s: 'circle', x: M.x, y: M.y, r: max(B.x1 - B.x0, B.y1 - B.y0), wu: F, act: .14, dmg: 150, st: 120, push: 220, look: 'grave', cover: true, sx: M.x, sy: M.y - 1 }, e); flush(); fx({ f: 'swell', x: r1(M.x), y: r1(M.y), d: F, s: 'water' }); yield .7; pose(e, 'lift', .4); yield F - 1; pose(e, 'smite', .6); yield .3; fx({ f: 'quake', x: r1(M.x), y: r1(M.y), s: 'slam', shake: 12 }); yield .8;
+      yield .7; pose(e, 'gather', .6); const C = [PI / 6, PI * 5 / 6, PI * 1.5].map((a) => ({ x: r1(M.x + cos(a) * 92), y: r1(M.y + sin(a) * 74), r: 19 }));
+      for (const c of C) strike({ s: 'circle', x: c.x, y: c.y, r: 30, wu: .6, dmg: 24, push: 220, look: 'cargo' }, e); flush(); yield .6; setCrates(C); warn('grave'); const F = 3.2; strike({ s: 'circle', x: M.x, y: M.y, r: max(B.x1 - B.x0, B.y1 - B.y0), wu: F, act: .14, dmg: 150, st: 120, push: 220, look: 'grave', cover: true, sx: M.x, sy: M.y - 1 }, e); flush(); fx({ f: 'swell', x: r1(M.x), y: r1(M.y), d: F }); yield .7; pose(e, 'lift', .4); yield F - 1; pose(e, 'smite', .6); yield .3; fx({ f: 'quake', x: r1(M.x), y: r1(M.y), s: 'slam', shake: 12 }); yield .2; for (const c of C) fx({ f: 'burst', x: c.x, y: c.y, s: 'wood' }); setCrates([]); yield .6;
       e.b.guard = 0; e.state = 'stagger'; e.t = 0; e.stunFor = 3; pose(e, 'bent', .4); G.floater(e.x, e.y - 100, 'SPENT', '#ffd060', true); sound('open'); e.b.rest = 3;
     },
   };
@@ -203,11 +217,11 @@ window.ENFORCER = (() => {
   function choose(e, dt) { const b = e.b, L = party(); b.tgT -= dt; if (!L.length) return null; const cur = L.find((q) => q.id === b.tg); if (cur && b.tgT > 0) return cur; b.tgT = rnd(3.5, 6.5); const w = (q) => 300 / (120 + dist(e, q)) + (q.hp / q.maxHp < .4 ? .7 : 0) + (q.state === 'useItem' ? 1.2 : 0) + (q.id === b.tg ? -.5 : 0) + random() * .7; const best = [...L].sort((a, c) => w(c) - w(a))[0]; b.tg = best.id; e.tg = best.id; return best; }
   function decide(e) {
     const L = party(), p = target(e), d = dist(e, p), healing = p.state === 'useItem', hidden = covered(e.x, e.y, p), close = L.filter((q) => dist(e, q) < 100).length;
-    const WANT = { kicks: d < 120 ? 3 : .6, sweep: d < 110 ? 4 : .6, triple: d < 130 ? 3 : .8, drop: d > 80 ? 3 : 1.2, shot: hidden ? .3 : d > 100 ? 3.5 + (healing ? 4 : 0) : 1, reel: d > 140 ? 3.5 : .6, whirl: close > 1 ? 4 : d < 130 ? 2 : .8, volley: hidden ? .2 : d > 90 ? 2.6 + (healing ? 3 : 0) : .8, cargo: 1.6 + (L.length > 1 ? 1 : 0), surge: 1.5, charge: d > 110 && d < 340 ? 2.5 : .4 };
-    const areas = e.b.hist.slice(-2).filter((k) => (MOVES[k] || {}).area).length; let K = Object.keys(WANT).filter((k) => !(e.b.cds[k] > clock) && !(areas > 1 && MOVES[k].area) && k !== e.b.hist[e.b.hist.length - 1]); if (e.hp > e.maxHp * .7) K = K.filter((k) => k !== 'surge' && k !== 'cargo'); if (!K.length) return 'sweep';
+    const WANT = { kicks: d < 120 ? 3 : .6, sweep: d < 110 ? 4 : .6, triple: d < 130 ? 3 : .8, drop: d > 80 ? 3 : 1.2, shot: hidden ? .3 : d > 100 ? 3.5 + (healing ? 4 : 0) : 1, reel: d > 140 ? 3.5 : .6, whirl: close > 1 ? 4 : d < 130 ? 2 : .8, volley: hidden ? .2 : d > 90 ? 2.6 + (healing ? 3 : 0) : .8, cargo: 1.6 + (L.length > 1 ? 1 : 0), slide: 1.8, punt: d > 90 ? 2.8 : 1, charge: d > 110 && d < 340 ? 2.5 : .4 };
+    const areas = e.b.hist.slice(-2).filter((k) => (MOVES[k] || {}).area).length; let K = Object.keys(WANT).filter((k) => !(e.b.cds[k] > clock) && !(areas > 1 && MOVES[k].area) && k !== e.b.hist[e.b.hist.length - 1]); if (e.hp > e.maxHp * .7) K = K.filter((k) => k !== 'slide' && k !== 'cargo'); if (!K.length) return 'sweep';
     let r = random() * K.reduce((a, k) => a + WANT[k], 0); for (const k of K) { r -= WANT[k]; if (r <= 0) return k; } return K[0];
   }
-  const COMBOS = { shot: 'reel', reel: 'triple', drop: 'sweep', sweep: 'kicks', charge: 'sweep', kicks: 'drop' };
+  const COMBOS = { shot: 'reel', reel: 'triple', drop: 'sweep', sweep: 'kicks', charge: 'sweep', kicks: 'punt', punt: 'reel', slide: 'charge' };
   function cast(e, k) {
     const b = e.b; b.cds[k] = clock + MOVES[k].cd; b.hist.push(k); if (b.hist.length > 6) b.hist.shift(); e.state = 'windup'; e.t = 0; warn(k); b.cast = { k, g: SCRIPT[k](e), w: 0 };
   }
@@ -245,11 +259,13 @@ window.ENFORCER = (() => {
       pose(e, 'idle'); yield .4; say(LINES.intro[0], true); pose(e, 'cross', .5); yield 2; pose(e, 'raise', .5); yield .6; pose(e, 'crossed'); sound('roar'); card(); yield 1; pose(e, 'whirl'); sound('swing'); yield .3; sound('swing'); yield .3; say(LINES.intro[1], true); pose(e, 'stance', .8); yield 1.6; pose(e, 'ready');
     }, fin(e) { begin(e); } },
     again: { len: 3, *run(e) { const P = arena().boss; e.x = P.x; e.y = P.y; e.b.left = true; camera(P.x, P.y - 30); pose(e, 'stance', .8); say(LINES.again, true); card(); sound('roar'); yield 2.4; }, fin(e) { begin(e); } },
-    end: { len: 8, *run(e) {
+    end: { len: 11.4, *run(e) {
       e.b.z = 0; const p = target(e); face(e, p); pose(e, 'hurt', .5); camera(e.x, e.y - 24); sound('roar'); yield 1.2; pose(e, 'bent', .5); sound('slam'); yield .9; say(LINES.end[0], true); yield 2.8; say(LINES.end[1], true); yield 2; pose(e, 'down'); fx({ f: 'quake', x: r1(e.x), y: r1(e.y), s: 'slam', shake: 6 }); yield 1;
-    }, fin(e) { pose(e, 'down'); e.alive = false; e.state = 'dead'; e.deadT = 0; finale(); } },
+     pose(e, 'vanish', 1.2); fx({ f: 'gone', x: r1(e.x), y: r1(e.y), s: 'swing', d: 1.6 }); yield 1.3; pose(e, 'gone'); yield .9;
+    }, fin(e) { pose(e, 'gone'); rest(e); e.alive = false; e.state = 'dead'; e.deadT = 0; finale(); } },
     lost: { len: 4.4, *run(e) { e.b.z = 0; pose(e, 'cross', .5); camera(e.x, e.y - 24); S.card = { at: 0, lost: 1 }; send({ q: 'card', l: 1 }); yield .8; say(LINES.lost, true); pose(e, 'stance', .6); yield 3.4; }, fin(e) { S.hold = 3; ENCOUNTER.reset(); } },
   };
+  const rest = (e) => { S.rest = { x: r1(e.x), y: r1(e.y) }; }; // where the axes are left
   function begin(e) { const b = e.b; b.z = 0; b.guard = 0; b.queue = []; b.hist = []; b.gapT = 1.1; e.poise = CFG.poise; e.state = 'chase'; pose(e, 'idle'); }
   function scene(e, name) { const Q = SCENES[name]; halt(e); e.b.guard = 1; e.state = 'idle'; e.b.cast = { k: '', scene: name, g: Q.run(e), w: 0 }; S.cine = { n: name, t: 0, len: Q.len }; send({ q: 'cine', n: name, l: Q.len }); }
   function sceneEnd(e) { const n = e.b.cast.scene; e.b.cast = null; S.strikes = S.strikes.filter((s) => s.hot); clear(); S.cine = null; S.cam = null; send({ q: 'cineend', n }); SCENES[n].fin(e); flush(); }
@@ -273,8 +289,8 @@ window.ENFORCER = (() => {
     const e = boss(); if (!e || !G.host() || ENCOUNTER.state === 'running' || S.cine) return false; const met = G.flag('q1-enforcer-met'); book = newBook(); S.falls = 0; ENCOUNTER.start(); S.run = book.run; tellFalls();
     e.b = newBody(); e.maxHp = e.hp = round(hpFor() * G.scale()); e.poise = CFG.poise; scene(e, met ? 'again' : 'intro'); G.setFlag('q1-enforcer-met'); return true;
   }
-  function reset() { S.strikes.length = S.fx.length = 0; out.length = 0; S.cine = S.cam = S.warn = S.say = S.card = null; S.shown = 1; beatAt = 0; }
-  function onState(now, was) { if (!here()) return; if (now === 'running' && was !== 'running') { reset(); S.result = null; S.pay = null; S.falls = 0; S.run = G.host() && book ? book.run : S.run; G.pull(); } if (now === 'idle') { reset(); if (was === 'lost') G.back(); if (G.host()) for (const e of G.enemies().filter((q) => q.def.mind === 'ENFORCER')) G.remove(e); } }
+  function reset() { S.strikes.length = S.fx.length = 0; S.crates = []; out.length = 0; S.cine = S.cam = S.warn = S.say = S.card = null; S.shown = 1; beatAt = 0; }
+  function onState(now, was) { if (!here()) return; if (now === 'running' && was !== 'running') { reset(); S.rest = null; S.result = null; S.pay = null; S.falls = 0; S.run = G.host() && book ? book.run : S.run; G.pull(); } if (now === 'idle') { reset(); if (was === 'lost') G.back(); if (G.host()) for (const e of G.enemies().filter((q) => q.def.mind === 'ENFORCER')) G.remove(e); } }
   function finale() { S.result = { at: 0, crew: S.pay || [] }; S.pay = null; sound('won'); }
   function clearAway() { S.cine = S.cam = null; for (const e of G.enemies().filter((q) => q.def.mind === 'ENFORCER')) G.remove(e); }
   function leave() { reset(); S.result = S.pay = null; S.falls = 0; S.want = 0; book = null; }
@@ -289,7 +305,7 @@ window.ENFORCER = (() => {
   }
 
   // ---------- online ----------
-  const POSES = Object.keys(ENFORCER_FRAMES.anims);
+  const POSES = [...Object.keys(ENFORCER_FRAMES.anims), 'vanish', 'gone'];
   const pack = (e) => { const b = e.b || newBody(); return [max(0, POSES.indexOf(b.pose)), (b.left ? 1 : 0) | (b.guard ? 2 : 0), round(b.z), round(b.pd * 100), round(b.pt * 100)]; };
   const num = (v, a, b, d = 0) => (Number.isFinite(+v) ? clamp(+v, a, b) : d);
   function unpack(e, L) { if (!Array.isArray(L)) return; const b = e.b || (e.b = newBody()), p = POSES[num(L[0], 0, POSES.length - 1) | 0], at = num(L[4], 0, 1e6) / 100; if (p !== b.pose || abs(at - b.pt) > .3) { b.pose = p; b.pt = at; } b.pd = num(L[3], 0, 900) / 100; const f = num(L[1], 0, 3) | 0; b.left = !!(f & 1); b.guard = f & 2 ? 1 : 0; b.z = num(L[2], 0, 500); }
@@ -302,8 +318,9 @@ window.ENFORCER = (() => {
     if (m.q === 'st' && Array.isArray(m.l)) for (const q of m.l.slice(0, 12)) { const s = cleanStrike(q); if (s && S.strikes.length < 120) S.strikes.push(s); }
     if (m.q === 'stop') S.strikes = S.strikes.filter((s) => s.hot); if (m.q === 'say') line(String(m.t || '').slice(0, 120)); if (m.q === 'warn' && MOVES[m.m]) { const v = MOVES[m.m]; S.warn = { k: m.m, name: v.name, t: v.warn, at: 0, big: m.m === 'grave' }; sound(m.m === 'grave' ? 'roar' : 'chain'); }
     if (m.q === 'open') sound('open');
+    if (m.q === 'crates' && Array.isArray(m.l)) S.crates = m.l.slice(0, 6).map((c) => ({ x: num(c[0], 0, 4000), y: num(c[1], 0, 4000), r: 19 }));
     if (m.q === 'fx' && m.o && typeof m.o === 'object') { const o = { f: String(m.o.f).slice(0, 8), s: m.o.s ? String(m.o.s).slice(0, 8) : null }; for (const k of ['x', 'y', 'd', 'shake']) if (m.o[k] != null) o[k] = num(m.o[k], -500, 4000); addFx(o); }
-    if (m.q === 'cam') S.cam = m.x == null ? null : { x: num(m.x, 0, 4000), y: num(m.y, -200, 4000), z: num(m.z, .5, 2, 1) }; if (m.q === 'cine' && SCENES[m.n]) S.cine = { n: m.n, t: 0, len: num(m.l, 1, 30) }; if (m.q === 'cineend') { S.cine = null; S.cam = null; S.strikes = S.strikes.filter((s) => s.hot); if (m.n === 'end') finale(); } if (m.q === 'card') S.card = { at: 0, lost: m.l ? 1 : 0 }; if (m.q === 'falls') { S.run = num(m.run, 0, 2e9); S.falls = num(m.n, 0, 9) | 0; if (m.w) fallen(String(m.w).slice(0, 24)); }
+    if (m.q === 'cam') S.cam = m.x == null ? null : { x: num(m.x, 0, 4000), y: num(m.y, -200, 4000), z: num(m.z, .5, 2, 1) }; if (m.q === 'cine' && SCENES[m.n]) S.cine = { n: m.n, t: 0, len: num(m.l, 1, 30) }; if (m.q === 'cineend') { S.cine = null; S.cam = null; S.strikes = S.strikes.filter((s) => s.hot); if (m.n === 'end') { const q = G.enemies().find((o) => o.kind === 'q1_boss'); if (q) rest(q); finale(); } } if (m.q === 'card') S.card = { at: 0, lost: m.l ? 1 : 0 }; if (m.q === 'falls') { S.run = num(m.run, 0, 2e9); S.falls = num(m.n, 0, 9) | 0; if (m.w) fallen(String(m.w).slice(0, 24)); }
     if (m.q === 'flask') G.flasks(CFG.flasks); if (m.q === 'pay' && Array.isArray(m.l)) S.pay = m.l.slice(0, 8).map((q) => [String(q[0]).slice(0, 24), num(q[1], 0, 100), num(q[2], 0, 999), q[3] ? 1 : 0, num(q[4], 0, 1e7)]);
   }
   function welcome(id) { if (ENCOUNTER.on) { tellFalls(id); if (S.cine) G.whisper(id, { k: 'enf', q: 'cine', n: S.cine.n, l: S.cine.len - S.cine.t }); } }

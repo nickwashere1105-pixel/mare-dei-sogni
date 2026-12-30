@@ -205,7 +205,7 @@
     frag: { place: 'q1-hold', x: 41.5, y: 8, label: 'Look at the paper under the clamp' },
     alarm: { place: 'q1-hold', x: 51, y: 18, label: 'Warning line — disable?' },
     anchor: { place: 'q1-hold', x: 34, y: 23, label: 'Look at the axes' },
-    beam: { place: 'q1-hold', x: 20.5, y: 23, label: 'Look at the broken support' },
+    beam: { place: 'q1-hold', x: 12.5, y: 26, label: 'Look at the broken support' },
     passage: { place: 'q1-hold', x: 52, y: 9, label: 'Look into the service passage' },
   };
   const FIGHT = { place: 'q1-hold', at: [38, 16], from: [52, 9] };

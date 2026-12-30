@@ -231,7 +231,7 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 ## The first quest: The Ship That Returned Empty
 Starts with Den at the Old Berth (Grove 56 quay, `sab-yard`). Three clues, three hull valves, the hold under the ship, a salvage crew and the Salvage Enforcer. The crew shares the progress; each pirate is paid once.
 - Files: `story-data.js` (all words and spots), `story-core.js` (rules), `story.js` (in the game, save, online), `story-places.js` (cabin and hold, painted with Sabaody's brush), `story-fights.js` (the crew fight and what wakes the boss), `story-art.js`, `story-ui.js` (the talking window)
-- The boss: `enforcer.js` (moves, scenes, online) and `enforcer-view.js` (what you see). One phase, built like the Admiral's fight; Kizaru's own files are not touched
+- The boss: `enforcer.js` (moves, scenes, online) and `enforcer-view.js` (what you see). One phase, built like the Admiral's fight; Kizaru's own files are not touched. No water: he has axes, kicks and the ship's crates (Cargo Slide, Crate Kick, and crates dropped as cover for Break the Hold). Nothing stands in the ring; beaten, he vanishes and leaves the axes
 - Nick's sprites: `tools/make_den.py`, `tools/make_mobs.py` (pirates and Marines, game-wide), `tools/make_enforcer.py`. A sprite drawn 1 pixel to 1 must call `CHUNK.sharp`, or the game halves it and it blurs
 - Checks: `node tools/check_story.js`, `node tools/test_story.js` and `node tools/test_story.js online`
 
