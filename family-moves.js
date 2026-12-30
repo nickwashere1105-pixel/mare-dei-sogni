@@ -40,5 +40,41 @@
       P.blade(g, x0, y0, x1, y1, 11 * w, '#e83a4a', '#7a1628', '#ffffff');
     },
   };
-  window.SWORDS.add({ by: {}, moves: { katfin: M }, casts: { katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw } });
+
+  // two swords mastery rank 3: the Cross Cut (Nick's pick, "Big cross cut"). A step in, and both blades cross in one large X just ahead.
+  // reach = how far ahead its middle is · size = half the width of the X · radius = what it catches round the middle
+  const X = { name: 'Cross Cut', m: 2.1, wu: 0.24, act: 0.1, rec: 0.44, stam: 30, stag: 38, knock: 30, cd: 0, dash: 18, reach: 26, size: 31, radius: 30, tone: [380, 760] };
+  X.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, X.dash), t: 0 };
+      const c = cos(G.a), s = sin(G.a), mx = G.x + c * (G.d + X.reach), my = G.y + s * (G.d + X.reach);
+      let n = 0;
+      for (const e of W.targets()) {
+        // inside the X, or standing between the pirate and it
+        const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along);
+        if (!(hypot(e.x - mx, e.y - my) < X.radius + (e.r || 8) || (along >= 0 && along <= G.d + X.reach && off <= 14 + (e.r || 8))) || !W.clear(G.x, G.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv }, G.a); n++;
+      }
+      if (n) { W.freeze(0.08); W.shake(7); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  X.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - X.wu) / X.act)), d = room(W, q.x - cos(at.a) * X.dash * gone, q.y - sin(at.a) * X.dash * gone, at.a, X.dash);
+    const x = q.x + cos(at.a) * (d * (1 - gone) + X.reach), y = q.y + sin(at.a) * (d * (1 - gone) + X.reach);
+    W.noise(0.12, at.near ? 0.2 : 0.06, 6500); W.later(0.04, () => W.noise(0.14, at.near ? 0.18 : 0.05, 5200)); W.tone(1600, 0.2, 'sawtooth', at.near ? 0.07 : 0.02, -1100);
+    return { k: 'kat2fin', x, y, dur: 0.36 };
+  };
+  const cross = {
+    over(g, e) {
+      // both strokes shoot from the top to the bottom, hold, and thin away: dark edge, blue body, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.07), w = k < 0.45 ? 1 : max(0, 1 - (k - 0.45) / 0.55), x = e.x, y = e.y - 14, r = X.size;
+      const ends = [-1, 1].map((s) => [x + s * r, y - r, x + s * r - 2 * s * r * out, y - r + 2 * r * out]);
+      // each layer of both strokes before the next, so the two read as one shape
+      for (const [th, col, cut] of [[14, '#1c346e', 0], [9, '#4e96e8', 0.05], [3, '#ffffff', 0.16]]) for (const [x0, y0, x1, y1] of ends) P.blade(g, x0 + (x1 - x0) * cut, y0 + (y1 - y0) * cut, x1 - (x1 - x0) * cut, y1 - (y1 - y0) * cut, th * w, col, col, null);
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X }, casts: { kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross } });
 })();
