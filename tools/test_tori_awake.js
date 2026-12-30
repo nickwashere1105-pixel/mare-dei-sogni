@@ -41,6 +41,10 @@ async function main() {
     check('the pirate lands by them and is solid again', await P.evaluate((x) => { const q = window.__game.player; return q.x - x > 120 && !q.ghost; }, from[0]));
     check('it has a cooldown', (await info(P)).fcd > 4, JSON.stringify(await info(P)));
     const art = await P.evaluate(() => Promise.all(['fx/tori-comet.png', 'fx/tori-burst.png'].map((u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.width); i.onerror = () => ok(0); i.src = u; })))); check('the comet and the burst load', art[0] === 1920 && art[1] === 3120, JSON.stringify(art));
+    { await P.evaluate(() => { const q = window.__game.player; q.awake = 18; q.hp = q.maxHp * .3; q.healing = null; }); const at = await calm(P); await foes([[90, 0], [-100, 40], [300, 0]], at); await wait(400);
+      await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Fire Pillar', a.z === 'cast:toripillar', JSON.stringify(a)); await wait(1000); await snap(P, 'pillar'); await wait(5200);
+      const c = await lost(); check('the pillar takes those round him on every side, never those far off', c[0] > 300 && c[1] > 300 && c[2] === 0, JSON.stringify(c));
+      check('and heals him', await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp > .68; }), String(await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp; }))); }
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends, the wings fold and the wait starts', !a.awake && !a.wings && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await hold(P, 'KeyG', 900); await wait(300); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Phoenix Brand again', (await info(P)).z === 'cast:toriz');
@@ -58,6 +62,11 @@ async function main() {
     const from = await calm(Q); await wait(500); await foes([[200, 0], [240, 40]], from); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyZ'); await wait(900); await snap(P, 'host-sees-comet'); await wait(600); await snap(P, 'host-sees-burst'); await wait(1500);
     const l = await lost(); check('a guest’s Flame Comet hits the host’s enemies', l[0] > 300 && l[1] > 300, JSON.stringify(l));
+    { await Q.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(Q); await foes([[90, 0], [-100, 40]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+      await P.evaluate(([x, y]) => { const q = window.__game.player; q.x = x - 40; q.y = y; q.hp = q.maxHp * .3; q.healing = null; }, at); await wait(500);
+      await press(Q, 'KeyX'); await wait(1000); await snap(P, 'host-sees-pillar'); await wait(5200);
+      const c = await lost(); check('a guest’s Fire Pillar hits the host’s enemies', c[0] > 300 && c[1] > 300, JSON.stringify(c));
+      check('and heals the friend beside him', await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp > .55; }), String(await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp; }))); }
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[2] || 0));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));
