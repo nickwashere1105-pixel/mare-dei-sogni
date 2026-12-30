@@ -20,12 +20,32 @@ window.LEO = (() => {
     for (let i = from; i < L; i++) { const u = (i - from) / Math.max(1, L - 1 - from), r = (3 + 17 * u) * S * (1 - fade * .5); dots.push([P[i][0], P[i][1], r]);
       if (i % 12 === 6 && i < L - 8 && u > .08) { const q = P[Math.min(L - 1, i + 3)], tx = q[0] - P[i][0], ty = q[1] - P[i][1], len = Math.hypot(tx, ty) || 1; let nx = -ty / len, ny = tx / len; if (ny > 0) { nx = -nx; ny = -ny; } const s = (16 + 30 * u) * S * (1 - fade * .5);   // a tongue of flame that rises and curls back
           for (let k = 0; k <= 10; k++) { const v = k / 10, back = s * 1.2 * v * v, out = r * .6 + s * Math.sin(v * 1.9); dots.push([P[i][0] + nx * out - tx / len * back, P[i][1] + ny * out - ty / len * back, r * .8 * (1 - v) + 1]); } } }
-    for (const [col, cut] of [['#8046be', 0], ['#3a1b5e', 2], ['#11091c', 4]]) { ctx.fillStyle = col; for (const [x, y, r] of dots) { const k = Math.round((r - cut) / 2); if (k >= (cut ? 1 : 0)) disc(ctx, Math.round(x / 2), Math.round(y / 2), k); } }
+    paint(ctx, dots);
+  }
+  function paint(ctx, dots) { for (const [col, cut] of [['#8046be', 0], ['#3a1b5e', 2], ['#11091c', 4]]) { ctx.fillStyle = col; for (const [x, y, r] of dots) { const k = Math.round((r - cut) / 2); if (k >= (cut ? 1 : 0)) disc(ctx, Math.round(x / 2), Math.round(y / 2), k); } } }
+  // the whirlwind: ONE ribbon winding up round him, two turns. The half behind him is painted before he is drawn, the half before him after
+  function spiral(ctx, p, m, S, front) {
+    const T = p.t - m.wu, grow = clamp(T / .45, 0, 1), fade = clamp((T - m.act) / (m.rec * .8), 0, 1); if (T < 0 || fade >= 1) return;
+    const dots = [], N = 420;
+    for (let i = Math.floor(N * fade * .8); i <= N * grow; i++) {
+      const u = i / N, a = u * Math.PI * 4 + T * 13, c = Math.cos(a), s = Math.sin(a); if ((s > 0) !== front) continue;
+      const rx = (54 + 40 * u) * S, ry = (20 + 6 * u) * S, x = p.x + rx * c, y = p.y - 2 - 104 * Math.pow(u, 1.5) * S + ry * s, r = (4 + 9 * Math.sin(Math.PI * Math.min(1, u * 1.1 + .04))) * S * (front ? .5 : 1) * (1 - fade * .7);
+      dots.push([x, y, r]);
+      if (i % 38 === 19) { const h = (14 + 18 * u) * S * (1 - fade); for (let k = 0; k <= 9; k++) { const v = k / 9; dots.push([x + s * h * 1.3 * v * v, y - h * Math.sin(v * 1.8) - c * ry / rx * h * v, r * .8 * (1 - v) + 1]); } }
+    }
+    paint(ctx, dots);
+  }
+  // the claws coming round: one bright crescent on the ground ring, for a moment after each cut
+  function ringSlash(ctx, p, m, S) {
+    const T = p.t - m.wu; let n = -1; for (let i = 0; i < m.rig.at.length; i++) if (T >= m.rig.at[i] - .05 && T < m.rig.at[i] + .14) n = i; if (n < 0) return;
+    const k = (T - m.rig.at[n] + .05) / .19, big = n === m.rig.at.length - 1 ? 1.25 : 1, a0 = n * 1.7 + k * 4, R = 78 * S * big;
+    for (let i = 0; i <= 70; i++) { const u = i / 70, a = a0 + u * 2.9, th = Math.sin(u * Math.PI) * 13 * S * big + 1; for (let j = 0; j < th; j += 2) { ctx.fillStyle = j < 2 ? '#8046be' : j < th * .55 ? '#ffffff' : '#ffe9a0'; ctx.fillRect(Math.round((p.x + Math.cos(a) * (R - j)) / 2) * 2, Math.round((p.y - 16 * S + Math.sin(a) * (R - j) * .42) / 2) * 2, 2, 2); } }
   }
   function frame(p, clip, now) {
     const m = p.state === 'attack' ? p.move : null, spd = Math.hypot(p.vx || 0, p.vy || 0), dt = clamp((now - (p.leoA || now)) / 1000, 0, .05); p.leoA = now;
     if (m && (clip === 'cast:leoon' || clip === 'cast:leooff')) { const u = p.t / (m.wu + m.act + m.rec); if (clip === 'cast:leooff') return u < .25 ? 27 : u < .4 ? 25 : 24; return u < .52 ? 24 : u < .6 ? 25 : u < .85 ? 26 + (Math.floor(p.t * 12) & 1) : 27; }
     if (p.state === 'dead') return 24;
+    if (m && clip === 'cast:lspin') return p.t < m.wu ? 25 : p.t < m.wu + m.act ? 15 + (Math.floor((p.t - m.wu) * 7) & 1) : 16;
     if (m && clip === 'cast:lcomet') return p.t < m.wu ? 25 : p.t < m.wu + .55 ? 22 + (Math.floor(now / 90) & 1) : p.t < m.wu + .7 ? 15 : 16;
     if (m) {
       if (p.z > 2 || /pounce|leap|dash|air|dive|rush|savage|shigan/i.test(clip || '')) return p.t < m.wu * .7 && !(p.z > 2) ? 24 : 22 + (Math.floor(now / 90) & 1);
@@ -64,17 +84,19 @@ window.LEO = (() => {
   }
   function draw(ctx, p, clip, S, now, alpha, tint) {
     load(); if (!ready) return false;
-    const s = side(p.face), f = frame(p, clip, now), x = p.x, y = p.y - (p.z || 0), m = p.move, landed = p.state === 'attack' && m && clip === 'cast:lcomet' && p.t > m.wu + .55 ? (p.t - m.wu - .55) / .4 : null, atk = p.state === 'attack' && p.move && !p.move.parts, up = Math.sin(p.face) < -.3;
+    const spin = p.state === 'attack' && p.move && clip === 'cast:lspin', turned = spin ? Math.max(0, Math.min(p.move.act, p.t - p.move.wu)) / p.move.act * Math.PI * 6 : 0, s = side(p.face + turned), f = frame(p, clip, now), x = p.x, y = p.y - (p.z || 0), m = p.move, landed = p.state === 'attack' && m && clip === 'cast:lcomet' && p.t > m.wu + .55 ? (p.t - m.wu - .55) / .4 : null, atk = p.state === 'attack' && p.move && !p.move.parts, up = Math.sin(p.face) < -.3;
     shadow(ctx, x, p.y, p.z || 0, S);
     const turning = p.state === 'attack' && p.move && /^cast:leo/.test(clip || ''); if (turning) burst(ctx, p, p.move, S, false);
     if (p.state === 'dodge' || (p.sprinting && Math.hypot(p.vx || 0, p.vy || 0) > 140)) for (let i = 2; i > 0; i--) blit(ctx, f, s, x - (p.vx || 0) * i * .045, y - (p.vy || 0) * i * .045, S, .34 / i, '#3a1b5e');
     if (landed != null && landed < 1) burst(ctx, p, m, S, false, landed);
     if (!up) comet(ctx, p, m, clip, now, S);
+    if (spin) spiral(ctx, p, m, S, false);
     if (atk && up) slash(ctx, p, clip, S);        // facing away, the blow is on the far side of him
     blit(ctx, f, s, x, y, S, alpha, tint);
     if (atk && !up) slash(ctx, p, clip, S);
     if (turning) burst(ctx, p, p.move, S, true);
     if (up) comet(ctx, p, m, clip, now, S);      // coming away from you, his tail is the nearer thing
+    if (spin) { spiral(ctx, p, m, S, true); ringSlash(ctx, p, m, S); }
     if (landed != null && landed < 1) burst(ctx, p, m, S, true, landed);
     return true;
   }

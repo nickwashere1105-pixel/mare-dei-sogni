@@ -56,6 +56,11 @@ async function main() {
     const z1 = await lost(), a4 = await info(P);
     check('Comet Pounce: he leaps high', high[1] === 'lcomet' && high[0] > 25, JSON.stringify(high));
     check('Comet Pounce: hits those where he lands, not the one off to the side', z1[0] > 0 && z1[1] > 0 && z1[2] === 0 && a4.x - f4[0] > 90, JSON.stringify([z1, a4.x - f4[0]]));
+    // X, the whirlwind: everything round him is cut, four times
+    await wait(1500); const f6 = await calm(P); await foes([['marine', 56, 0], ['marine', -56, 6], ['marine', 0, 60], ['marine', 190, 0]], f6); await wait(300);
+    await P.keyboard.down('KeyX'); await wait(80); await P.keyboard.up('KeyX'); await wait(700); await snap(P, 'whirl'); const mid = await lost(); await wait(1500); const sp = await lost();
+    check('Black Whirlwind: cuts in front, behind and beside him, not far away', sp[0] > 0 && sp[1] > 0 && sp[2] > 0 && sp[3] === 0, JSON.stringify(sp));
+    check('Black Whirlwind: cuts again and again', mid[1] > 0 && sp[1] > mid[1] * 1.3, JSON.stringify([mid, sp]));
     await P.reload(); await wait(3500); a = await info(P); check('the form is kept when the game is opened again', a.form === 'leopard', JSON.stringify(a));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
@@ -76,6 +81,9 @@ async function main() {
     await Q.keyboard.down('KeyZ'); await wait(80); await Q.keyboard.up('KeyZ'); await wait(550); const up = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.z)); await snap(P, 'host-comet'); await wait(1200);
     const lz = await lost(); check('a guest’s Comet Pounce hits the host’s enemies', lz.every((v) => v > 0), JSON.stringify(lz));
     check('the host sees him in the air', up[0] > 20, JSON.stringify(up));
+    await wait(1500); const f6 = await calm(Q); await wait(400); await foes([['marine', 56, 0], ['marine', -56, 6]], f6); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await Q.keyboard.down('KeyX'); await wait(80); await Q.keyboard.up('KeyX'); await wait(700); await snap(P, 'host-whirl'); await wait(1500);
+    const lx = await lost(); check('a guest’s Black Whirlwind hits the host’s enemies all round', lx.every((v) => v > 0), JSON.stringify(lx));
     await hold(Q, gearKey, 80); await wait(1800);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.form));
     check('the host sees him turn back', back[0] === 'hybrid', JSON.stringify(back));
