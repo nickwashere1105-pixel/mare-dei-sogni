@@ -57,6 +57,7 @@ window.FOEAI = (() => {
   // ---- walking while chasing. Returns [x, y, speed] ----
   function chase(e, p, d, dt) {
     const E = e.def, m = M(e), r = role(e), T = tier(), elite = !!E.elite || r === 'captain', toP = atan2(p.y - e.y, p.x - e.x), ux = (p.x - e.x) / (d || 1), uy = (p.y - e.y) / (d || 1), side = e.id & 1 ? 1 : -1;
+    if (r === 'anchor') return window.STORYFIGHTS.chase(e, p, d, dt, m, G); // the Salvage Enforcer of the first quest: story-fights.js
     m.seq.length = 0; m.react -= dt; m.rush -= dt; m.sweep -= dt; m.guard -= dt; m.heal -= dt; m.back -= dt; m.rolled -= dt;
     e.face = toP;
     const eye = clear(e, p);
@@ -160,7 +161,8 @@ window.FOEAI = (() => {
       const c = cos(e.face), s = sin(e.face); let len = 14; while (len < a.reach && window.PLACES.clear(G.place(), e.x, e.y, e.x + c * len, e.y + s * len)) len += 6;
       for (let d = 14; d < len; d += fire ? 4 : 10) { g.fillStyle = fire ? (d % 8 ? '#fff6c8' : '#ffb040') : `rgba(255,70,60,${.25 + k * .65})`; g.fillRect(Math.round((e.x + c * d) / 2) * 2, Math.round((e.y - 20 + s * d) / 2) * 2, fire ? 4 : 2, 2); }
       if (fire && !e.shotN) G.noise(.16, .12, 700); e.shotN = fire ? 1 : 0;
-    } else if (a.tag === 'sweep') {
+    } else if (a.tag[0] === 'q') window.STORYFIGHTS.warn(g, e, now);
+    else if (a.tag === 'sweep') {
       const R = a.reach + 6, n = 44; g.fillStyle = fire ? '#ffe0a0' : `rgba(248,152,48,${.3 + k * .6})`;
       for (let i = 0; i < n; i++) { const v = i / n * 2 * PI; if (!fire && i / n > k) break; g.fillRect(Math.round((e.x + cos(v) * R) / 2) * 2, Math.round((e.y + sin(v) * R * .7) / 2) * 2, 2, 2); }
     }

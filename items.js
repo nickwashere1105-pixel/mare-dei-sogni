@@ -143,6 +143,8 @@ window.ITEMS = (() => {
     M('mapfrag', 'Poneglyph Rubbing', 'quest', 'rare', 'A charcoal rubbing of a stone nobody is allowed to read. The signs seem to glow at night.', ['map'], { noDrop: true }),
     M('brutetooth', 'Marine Captain’s Insignia', 'quest', 'uncommon', 'Torn from the coat of a Marine Captain. Proof of the fight, and the start of a bounty.', ['star'], { noDrop: true, stack: 99 }),
     M('lightdossier', 'Dossier: Admirals', 'quest', 'rare', 'Left behind in the port office. “A body that is light cannot be cut. It must become a body to strike, and that is when it can be struck. Those who have learned Armament Haki need not wait. Mirrors carry the light: break the mirrors, and you break the road.”', ['scroll'], { noDrop: true }),
+    M('q1_pin', 'Three-Groove Signal Pin', 'quest', 'rare', 'A small metal pin recovered from the hidden mechanism beneath the ship. Its three grooves match the pressure valves. It appears to be used to identify or open a section of the concealed route. Its full purpose is unknown.', ['needle'], { noDrop: true }),
+    M('q1_frag', 'Water-Stained Route Fragment', 'quest', 'rare', 'A fragment of a larger route diagram. Most of the markings have been rubbed away by water. One number remains clearly visible: 13.', ['map'], { noDrop: true }),
     M('tideneedle', 'Log Pose', 'quest', 'rare', 'A glass bead with a floating needle that locks onto an island’s magnetic field.', ['needle'], { noDrop: true }),
   );
   const DB = Object.fromEntries(LIST.map((i) => [i.id, i]));

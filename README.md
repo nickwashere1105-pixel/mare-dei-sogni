@@ -228,6 +228,9 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 - `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
 
+## The first quest: The Ship That Returned Empty
+Starts with Den at the Old Berth (Grove 56 quay, `sab-yard`). Three clues, three hull valves, the compartment under the ship, a salvage crew and the Salvage Enforcer. The crew shares the progress; each pirate is paid once. Files: `story-data.js` (all words and spots), `story-core.js` (rules), `story.js` (in the game, save, online), `story-places.js` (cabin and compartment), `story-fights.js` (the two fights), `story-art.js`, `story-ui.js` (the talking window). Den's talking picture is made by `tools/make_den.py`. Checks: `node tools/check_story.js`, `node tools/test_story.js` and `node tools/test_story.js online`.
+
 ## Online co-op (up to 5 pirates)
 Menu (Esc) → Play online → open a room and send the code or the link (`game.html?room=CODE`).
 - `net.js`: connection only (room codes, joining, leaving, timeouts). Browsers connect directly (WebRTC) through `vendor/peerjs.min.js`; the free PeerJS server only finds the host from the code. Raise `VERSION` when a message changes.
