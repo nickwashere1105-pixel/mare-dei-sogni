@@ -114,5 +114,43 @@
       }
     },
   };
-  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T }, casts: { kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel } });
+  // great swords mastery rank 3: the Half Moon (Nick's pick, "Falling half moon"). One huge cut from overhead down to the ground just ahead.
+  // reach = how far ahead its middle is · size = how big the arc is · radius = what it catches round the middle
+  const H = { name: 'Half Moon', m: 2.1, wu: 0.55, act: 0.16, rec: 0.6, stam: 36, stag: 70, knock: 46, cd: 0, dash: 8, reach: 24, size: 46, radius: 42, armor: true, tone: [200, 420] };
+  H.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, H.dash), t: 0 };
+      const mx = G.x + cos(G.a) * (G.d + H.reach), my = G.y + sin(G.a) * (G.d + H.reach);
+      let n = 0;
+      for (const e of W.targets()) { if (hypot(e.x - mx, e.y - my) >= H.radius + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, G.a); n++; }
+      W.shake(n ? 10 : 5); if (n) W.freeze(0.1);
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  H.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - H.wu) / H.act)), d = room(W, q.x - cos(at.a) * H.dash * gone, q.y - sin(at.a) * H.dash * gone, at.a, H.dash);
+    const x = q.x + cos(at.a) * (d * (1 - gone) + H.reach), y = q.y + sin(at.a) * (d * (1 - gone) + H.reach);
+    W.noise(0.25, at.near ? 0.24 : 0.07, 2400); W.tone(90, 0.45, 'sawtooth', at.near ? 0.12 : 0.03, -50); W.later(0.07, () => W.noise(0.3, at.near ? 0.2 : 0.06, 500));
+    return { k: 'gbfin', x, y, side: cos(at.a) < 0 ? -1 : 1, dur: 0.5 };
+  };
+  const moon = {
+    over(g, e) {
+      // it falls from overhead to the ground, holds, then thins away from its tail: dark edge, orange body, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.11), w = k < 0.48 ? 1 : max(0, 1 - (k - 0.48) / 0.52), x = e.x, y = e.y - 18;
+      if (w <= 0.1) return;
+      for (const [th, col, cut] of [[21, '#7a3a0c', 0], [14, '#f09624', 0.04], [5, '#fff8dc', 0.14]]) {
+        const L = [], R = [], n = 24;
+        const at = (t) => { const a = (-140 + 185 * out * t) * Math.PI / 180; return [x + cos(a) * H.size * e.side, y + sin(a) * H.size * 0.9]; };
+        for (let i = 0; i <= n; i++) {
+          const u = i / n, t = cut + (1 - 2 * cut) * u, [px, py] = at(t), [ax, ay] = at(max(0, t - 0.02)), [bx, by] = at(min(1, t + 0.02)), tl = hypot(bx - ax, by - ay) || 1;
+          const h = th * w * Math.sin(Math.PI * min(0.93, u * 0.93 + 0.02)) ** 0.8 / 2;
+          L.push([px - (by - ay) / tl * h, py + (bx - ax) / tl * h]); R.push([px + (by - ay) / tl * h, py - (bx - ax) / tl * h]);
+        }
+        P.poly(g, [...L, ...R.reverse()], col, col);
+      }
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H }, casts: { gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon } });
 })();
