@@ -112,7 +112,7 @@
     ['den', 'Keep the pin safe. I’ll study the coating marks. You find out what thirteen means.'],
     ['den', 'And be careful. Whoever built that route has already sent people to recover it. They may send more.'],
   ];
-  const BARKS_DOCK = [['A', 'That ship came back? I thought it was gone for good.'], ['B', 'Nobody saw it come in. I was on the pier all night.'], ['A', 'Then how’s it tied up at its own berth?'], ['B', 'Ask the ship. I’m not getting underneath it.'], ['C', 'There weren’t even gulls following it. Not one.'], ['A', 'Ships don’t just appear.'], ['B', 'This one seems to have missed that rule.']];
+  const BARKS_DOCK = [['A', 'That ship came back? I thought it was gone for good.'], ['B', 'Nobody saw it come in. I was on the pier all night.'], ['A', 'Then how’s it tied up at its own berth?'], ['B', 'Ask the ship. I’m not getting underneath it.'], ['A', 'There weren’t even gulls following it. Not one.'], ['A', 'Ships don’t just appear.'], ['B', 'This one seems to have missed that rule.']];
 
   // ---------- the clues ----------
   const ROPE = [...say('act', 'The mooring rope is cut, but the damage is on the ship-facing side. The fibres are bent outward, as if someone cut it while standing aboard.', 'The knot is still tied to the dock. Whoever left this ship did not simply untie it.')];
@@ -180,6 +180,8 @@
   const SHIP = { x: 168 * 16, y: 50 * 16 - 4 };
   const SPOTS = {
     den: { place: 'sab-yard', x: 166.8, y: 50.6 },
+    // the two dockworkers talking about the ship, on the way to Den: background only, nothing to press
+    dockA: { place: 'sab-yard', x: 153.4, y: 50.9 }, dockB: { place: 'sab-yard', x: 155, y: 50.9 },
     // the dock
     rope: { place: 'sab-yard', x: 156.8, y: 50.4, label: 'Examine the mooring rope' },
     plank: { place: 'sab-yard', x: 174, y: 50.2, label: 'Board the ship' },

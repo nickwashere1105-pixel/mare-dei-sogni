@@ -172,7 +172,7 @@ window.STORY = (() => {
     }
   }
   const IDS = ['den', 'mooring', 'plank', 'valve1', 'valve2', 'valve3', 'hatch', 'animal', 'paper', 'exit', 'log', 'desk', 'snail', 'ladder', 'prints', 'frames', 'bell', 'pulley', 'mech', 'frag', 'alarm', 'anchor', 'beam', 'passage'];
-  const SCENERY = { 'sab-yard': [{ id: 'ship', y: D.SHIP.y - 1, x: D.SHIP.x, far: 1 }, { id: 'bench', ...px({ x: 163.9, y: 50.5 }) }], 'q1-hold': [{ id: 'cargo', ...px({ x: 14, y: 26.5 }) }] };
+  const SCENERY = { 'sab-yard': [{ id: 'dockA', ...px(D.SPOTS.dockA) }, { id: 'dockB', ...px(D.SPOTS.dockB) }, { id: 'ship', y: D.SHIP.y - 1, x: D.SHIP.x, far: 1 }, { id: 'bench', ...px({ x: 163.9, y: 50.5 }) }], 'q1-hold': [{ id: 'cargo', ...px({ x: 14, y: 26.5 }) }] };
   function cast() {
     const here = H.place(), out = [];
     for (const q of SCENERY[here] || []) out.push({ kind: 'story', story: { id: q.id }, r: 0, x: q.x, y: q.y, far: q.far });
@@ -183,7 +183,7 @@ window.STORY = (() => {
     return out;
   }
   // things that stop the feet
-  const solid = () => (H.place() === 'sab-yard' ? [{ x: D.SPOTS.den.x * TS + 8, y: D.SPOTS.den.y * TS + 6, r: 8 }] : []);
+  const solid = () => (H.place() === 'sab-yard' ? ['den', 'dockA', 'dockB'].map((n) => ({ x: D.SPOTS[n].x * TS + 8, y: D.SPOTS[n].y * TS + 6, r: 8 })) : []);
   function place() {
     const L = H.props(), key = H.place() + ':' + S.s + ':' + S.n + ':' + wave + ':' + (F() && F().broken() ? 1 : 0) + ':' + (ENFORCER.S.rest ? 1 : 0);
     if (key === builtKey && (!built.length || L.includes(built[0]))) return;
@@ -195,7 +195,7 @@ window.STORY = (() => {
   const near = (s, r) => H.place() === s.place && Math.hypot(H.player.x - px(s).x, H.player.y - px(s).y) < r;
 
   // ---------- every step of the game ----------
-  let barkAt = 0, bark = 0, tokAt = 0, lensT = null, seenShip = false, sentAt = 0;
+  let barkAt = 0, bark = 0, chat = null, tokAt = 0, lensT = null, seenShip = false, sentAt = 0;
   function tick() {
     if (!H) return;
     if (mirrored && !H.NET.online) { mirrored = false; S = read(); builtKey = ''; H.renderQuest(); }
@@ -206,7 +206,7 @@ window.STORY = (() => {
       const atDock = near(D.SPOTS.den, 300);
       if (!seenShip && S.s === 0 && near(D.SPOTS.den, 330) && !talking) { seenShip = true; lensT = now; H.tone(98, 2.4, 'sine', .035); H.tone(147, 2.2, 'sine', .02, 0, .3); }
       if (atDock && now > tokAt && !talking) { tokAt = now + 4200; if (!clue('rope')) for (let i = 0; i < 3; i++) { H.tone(150, .06, 'triangle', .035, -40, i * .55); H.noise(.03, .02, 700, i * .55); } }
-      if (atDock && now > barkAt && !talking && S.s <= C.index('clues')) { const [who, text] = D.BARKS_DOCK[bark++ % D.BARKS_DOCK.length]; barkAt = now + (bark % 2 ? 3600 : 15000); if (bark <= D.BARKS_DOCK.length) UI().overhear(`Dockworker ${who}`, text); }
+      if (near(D.SPOTS.dockB, 300) && now > barkAt && !talking && bark < D.BARKS_DOCK.length && S.s <= C.index('clues')) { const [who, text] = D.BARKS_DOCK[bark++]; barkAt = now + 4200; chat = { who, until: now + 3600 }; UI().overhear(`Dockworker ${who}`, text); }
     }
     if (F()) F().tick(H, S, now, !talking, emit);
     const st = C.step(S); if (!st) return;
@@ -226,6 +226,7 @@ window.STORY = (() => {
         const p = H.player, d = Math.hypot(p.x - pr.x, p.y - pr.y), up = (talking && talking.who === 'den') || (pr.stand || 0) > now || d < 62;
         Art.den(ctx, x, foot, !up, false, now); return;
       }
+      case 'dockA': case 'dockB': { const who = id.slice(4); return Art.dockworker(ctx, who, x, foot, !talking && chat && chat.who === who && chat.until > now, now); }
       case 'bench': return Art.bench(ctx, x, y, stepId() === 'return' || done());
       case 'mooring': return Art.mooring(ctx, x, y, now);
       case 'plank': return Art.gangplank(ctx, x);

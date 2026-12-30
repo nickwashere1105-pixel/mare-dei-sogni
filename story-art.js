@@ -56,6 +56,18 @@ window.STORYART = (() => {
     const s = denSheet(), n = floor(now / (low ? 800 : 560)) & 1;
     g.drawImage(s, n * 68, 0, 68, 64, x - 24, y - 56 + (low ? 2 : 0), 68, 64);
   }
+  // the two dockworkers, unnamed: Nick's sprites in new clothes (tools/make_dockers.py): A shut, A talking, B shut, B talking, facing left. A is turned to face B
+  const DOCK = { w: 32, h: 58 };
+  let dockPic = null;
+  function dockworker(g, who, x, y, talking, now) {
+    if (!dockPic) { dockPic = new Image(); dockPic.src = 'art/story/dockers.png'; }
+    g.fillStyle = 'rgba(20,12,28,.3)'; g.fillRect(x - 14, y - 2, 28, 4); g.fillRect(x - 10, y - 4, 20, 8);
+    if (!dockPic.complete || !dockPic.width) return;
+    const { w, h } = DOCK, sx = ((who === 'A' ? 0 : 2) + (talking && floor(now / 170) % 2 ? 1 : 0)) * w, bob = !talking && floor(now / 900 + (who === 'A' ? 0 : .5)) % 2 ? 1 : 0;
+    g.save(); g.imageSmoothingEnabled = false; g.translate(even(x), even(y)); if (who === 'A') g.scale(-1, 1); g.drawImage(dockPic, sx, 0, w, h, -w / 2, -h + bob, w, h);
+    if (window.CHUNK) CHUNK.sharp(g, dockPic, sx, 0, w, h, -w / 2, -h + bob); // every one of their pixels stays, like the other sheets
+    g.restore();
+  }
   let portraitPic = null;
   function denPortrait() { if (!portraitPic) { portraitPic = new Image(); portraitPic.src = 'art/story/den-portrait.png'; } return portraitPic; }
   const load = () => { denPortrait(); };
@@ -168,5 +180,5 @@ window.STORYART = (() => {
   }
   function cargo(g, x, y) { shadow(g, x, y, 34); stand(g, made('cargo', 34, 32, (S, P) => { slab(S, 2, 2, 34, 11, P.wood, 1); slab(S, 2, 13, 34, 21, P.wood, .66); for (const a of [6, 28]) slab(S, a, 2, 4, 32, P.teal, .7); slab(S, 14, 18, 10, 9, P.cream, .85); }), x, y); }
 
-  return { load, den, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, box, stroke, shadow, even };
+  return { load, den, dockworker, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, box, stroke, shadow, even };
 })();
