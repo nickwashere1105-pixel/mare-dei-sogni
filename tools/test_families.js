@@ -170,6 +170,25 @@ async function main() {
     check('a save from before keeps its things and starts at rank 1', JSON.stringify(await wm()) === '{}' && await page.evaluate((n) => n > 0 && window.GAME.inv.items.length === n, had), JSON.stringify([had, await wm()]));
     check('no errors (mastery)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // katana mastery rank 3: the Line Cut
+    const { page, ctx, errors } = await open(S.url, 'oneblade');
+    await equip(page, 'wado');
+    // the whole combo, then heavy: two enemies in a row, the second out of a plain swing's reach
+    const combo = async (xp, lights = 3) => { await page.evaluate((x) => { window.__game.player.wm = { katana: x }; }, xp); await wait(2500); await scene(page);
+      await page.evaluate(() => { const g = window.__game, p = g.player, a = g.enemies.at(-1); a.def = { ...a.def, mass: 50 }; });
+      for (let i = 0; i < lights; i++) { await click(page); await wait(330); }
+      await wait(250); await page.evaluate(() => { const g = window.__game, G = window.GAME, p = g.player, a = g.enemies.at(-1); G.DEV.put(p, a.x - 22, a.y); p.face = 0; G.DEV.spawn('brute', a.x + 34, a.y); const e = g.enemies.at(-1); e.hp = e.maxHp = 1e6; e.def = { ...a.def }; e.state = 'idle'; e.wander = 1e9; e.wm = false; p.lock = a; });
+      const before = await page.evaluate(() => ({ x: window.__game.player.x, hp: window.__game.enemies.map((e) => e.hp) }));
+      await click(page, 'right'); const m = await move(page); await wait(1500);
+      return { m, ...(await page.evaluate((b) => ({ dx: window.__game.player.x - b.x, d: window.__game.enemies.map((e, i) => b.hp[i] - e.hp) }), before)) }; };
+    const no = await combo(100); check('below rank 3 the heavy after a combo is the ordinary one', no.m && no.m.clip === 'heavy', JSON.stringify(no));
+    const yes = await combo(200); check('at rank 3 it is the Line Cut', yes.m && yes.m.clip === 'cast:katfin', JSON.stringify(yes));
+    check(`it goes straight through (${yes.dx.toFixed(0)} px) and cuts both enemies in the line`, yes.dx > 25 && yes.d[0] > 0 && yes.d[1] > 0, JSON.stringify(yes));
+    check(`and hits no harder than the heavy (${yes.d[0]} against ${no.d[0]})`, yes.d[0] <= no.d[0] * 1.05, JSON.stringify([no, yes]));
+    const half = await combo(200, 1); check('after only part of the combo it is the ordinary heavy', half.m && half.m.clip === 'heavy', JSON.stringify(half));
+    await page.evaluate(() => { FAMILIES.on = false; }); const off = await combo(200); check('switched off, there is none', off.m && off.m.clip === 'heavy', JSON.stringify(off));
+    check('no errors (Line Cut)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
@@ -205,6 +224,10 @@ async function online() {
   check(`a guest uses the style technique: the host takes the damage (${t.d}) and sees it`, t.d > 0 && t.clips.includes('skill'), JSON.stringify(t));
   const plain = await act(() => click(J.page)), sharp = await act(async () => { await J.page.evaluate(() => { window.__game.player.keen = 4; }); await click(J.page); });
   check(`a guest's sharpened cut hits harder on the host (${plain.d} to ${sharp.d})`, plain.d > 0 && sharp.d > plain.d * 1.3, `${plain.d} ${sharp.d}`);
+  // the Line Cut from a guest
+  await J.page.evaluate(() => { window.__game.player.wm.katana = 200; });
+  const line = await act(async () => { for (let i = 0; i < 3; i++) { await click(J.page); await wait(330); } await wait(250); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
+  check(`a guest's Line Cut: the host takes the damage (${line.d}) and sees the move`, line.d > plain.d && line.clips.includes('cast:katfin'), JSON.stringify(line));
   // two swords on a guest: it comes back as a Nitoryu pirate, and counts its own blows on the enemy it is given
   await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'twin', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
   await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);

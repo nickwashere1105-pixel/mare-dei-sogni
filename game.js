@@ -439,7 +439,7 @@
   const perk = (rank) => !!FAM() && famRank() >= rank, famSave = () => (perk(4) ? FAMILIES.mastery.stam : 1);
   function famTrain() {
     const M = FAMILIES.mastery, id = famId(), was = famRank(id); if (!M.names[id]) return; player.wm[id] = famXp(id) + 1; const rank = famRank(id);
-    if (rank > was) { toast(`${M.names[id]} mastery ${rank}${M.says[rank] ? ': ' + M.says[rank] : '.'}`); SFX.felled(); renderEquip(); }
+    if (rank > was) { toast(`${M.names[id]} mastery ${rank}${M.says[rank] && (rank !== 3 || M.finisher[id]) ? ': ' + M.says[rank] : '.'}`); SFX.felled(); renderEquip(); }
     save();
   }
   const famList = () => Object.entries(FAMILIES.mastery.names).filter(([id]) => famXp(id) || id === famId()).map(([id, name]) => ({ id, name, rank: famRank(id), xp: famXp(id), next: FAMILIES.mastery.xp[famRank(id) - 1] || 0 }));
@@ -551,6 +551,9 @@
     // a named sword has two moves of its own (swords.js): F and Y. A fruit's own way of fighting comes first
     const sw = !tech && (kind === 'skill' || kind === 'skill2') && !claw && !qk && !sz && !fz && !kk && SWORDS.of(p.wb.w.id), swid = sw ? sw[kind === 'skill' ? 0 : 1] : null;
     if (kind === 'skill2' && !swid) return false;
+    // mastery rank 3: the family's second finisher, a heavy right after the whole combo
+    const fin = kind === 'heavy' && !claw && !qk && !sz && !fz && !kk && perk(3) && FAMILIES.mastery.finisher[famId()], second = !!fin && p.combo > 0 && p.combo % set.light.length === 0 && p.comboT <= fin.within;
+    if (second) { mvd = { ...SWORDS.move(p, fin.move), m: prof.heavy.m, stag: prof.heavy.stag, stam: prof.heavy.stam }; clip = 'cast:' + fin.move; }
     if (swid) { const no = SWORDS.veto(p, swid); if (no) { floater(p.x, p.y - 54, no, '#aaa'); return false; } mvd = SWORDS.move(p, swid); clip = 'cast:' + swid; }
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
@@ -565,7 +568,7 @@
       if (kind === 'light' && S.finisher && p.combo % set.light.length === set.light.length - 1) mvd = { ...mvd, fin: true };
     }
     const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
-    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
+    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid && !second) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     if (now4() && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind)) mvd.rec *= ST.recMul; // Dexterity: back in control sooner
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
@@ -577,7 +580,7 @@
       const A = famStyle().aim || famKind().aim; if (A && (p.still || 0) >= A.still) { mvd = { ...mvd, aimed: A }; floater(p.x, p.y - 68, 'AIMED', '#ffd060'); }
       const T = famKind().trick; if (T && (p.shots = (p.shots || 0) + 1) >= (famStyle().trickEvery || T.every)) { p.shots = 0; mvd = { ...mvd, trick: T }; floater(p.x, p.y - 68, 'TRICK STAR', '#bfe8ff'); }
     }
-    if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk) mvd = { ...mvd, charge: 0, paid };
+    if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk && !second) mvd = { ...mvd, charge: 0, paid };
     if (swid) SWORDS.used(p, swid);
     if (tech && SWORDS.of(p.wb.w.id)) p.tcd = FAMILIES.tech.cd;
     const D = famStyle().draw; if (D && set === ANIMS.SETS.katana && ['light', 'heavy'].includes(kind) && !claw && !qk && !sz && !fz && !kk && p.rest >= D.after) mvd = { ...mvd, draw: D.m };
