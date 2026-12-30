@@ -15,7 +15,7 @@
     { m: 1.1, wu: .2, act: .11, rec: .28, stam: 13, stag: 20, range: 50, arc: 100, knock: 70, lunge: 10, st: { burn: 7, time: 2 } },
     { m: 1.6, wu: .36, act: .13, rec: .46, stam: 18, stag: 38, range: 72, arc: 100, knock: 160, lunge: 12, st: { burn: 10, time: 3 } },
   ];
-  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain'];
+  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain', 'magusplit'];
   // C, Ryusei Kazan (Meteor Volcano), as Nick asked for it: a great mass of lava is hurled into the sky and comes back down as a shower of meteors, a giant one last
   const RAIN = { seek: 260, ahead: 130, radius: 250, rise: .5, first: .8, every: .042, count: 56, fall: .46, big: 3.15, bigFall: .7, blast: 54, share: .125, most: 4, final: .5, bigBlast: 220, st: { burn: 14, time: 3 } };
   const SHOWERS = [];
@@ -55,7 +55,7 @@
     return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.old * 1.1)) };
   }
   // Z, X and C: turn to the closest of them first
-  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [FUNKA.seek, BLOW.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [i === 0 && p.awake > 0 ? 250 : FUNKA.seek, BLOW.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
   function hit(t, mv, ang, dmg, W) {
     if (mv.meigoBurst || mv.heat) return;
     const p = W.player, clip = p.move && p.move.clip; if (!mv.kit || !mine(clip)) return;
@@ -67,6 +67,129 @@
     W.noise(.18, big ? .14 : .09, 3200); W.tone(big ? 70 : 130, big ? .3 : .16, 'sine', big ? .16 : .1, -50);
   }
 
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z so far =================
+  const AWAKE = { time: 20, cd: 60 };
+  const awakeOf = (q, me) => (q === me ? q.awake > 0 : !!(q.fk && q.fk[2]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const top = (window.COMBAT.FRUITS.magu.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < top ? `Awakening: needs Magma mastery ${top} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', MAG.gold, true); W.shake(12); W.freeze(.08); W.noise(1.2, .26, 240); W.tone(40, 1, 'sine', .24, -12); [110, 165, 220].forEach((f, i) => W.tone(f, .5, 'sawtooth', .05, 120, i * .09));
+    BURSTS.push({ x: p.x, y: p.y, a: -PI / 2, t: 0, kind: 2, seed: 23 });
+    return true;
+  }
+  function waking(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); }
+
+  // ---------- Z awakened, Splitting Earth (the look Nick picked): the fist goes into the ground, it splits ahead, and lava bursts up along the crack ----------
+  // len = how far it splits · run = seconds the split takes to get there · half = how far to each side it takes · big = when the great one goes up · blast = how wide · path / burst = shares of its damage
+  const SPLIT = { wu: .62, act: .3, rec: .55, len: 262, run: .66, half: 36, big: 1.02, blast: 86, path: .55, burst: .55, sink: 2.15, end: 3.3, st: { burn: 14, time: 3, k: 'magutoss' } };
+  // where the geysers stand along it, how big (0 to 2), and a little to one side
+  const SPOUTS = [[58, 0, -8], [116, 1, 9], [180, 1, -7], [SPLIT.len, 2, 0]];
+  const SPLITS = [];
+  const headAt = (t) => { const k = min(1, max(0, t / SPLIT.run)); return SPLIT.len * k * (1.5 - .5 * k); };
+  const born = (i) => (i === SPOUTS.length - 1 ? SPLIT.big : SPLIT.run * (1.5 - Math.sqrt(2.25 - 2 * SPOUTS[i][0] / SPLIT.len)) + .02);
+  const spot = (q, along, side) => ({ x: q.x + cos(q.a) * along - sin(q.a) * side, y: q.y + sin(q.a) * along + cos(q.a) * side });
+  // a jagged line from the fist: every point of it is [along, across]
+  const jag = (seed, from, to, step, wide) => { const L = [[from, 0]]; for (let d = from + step, i = 0; d < to; d += step, i++) L.push([d, (rnd(seed + i * 3.7) - .5) * wide + (i % 2 ? 2 : -2)]); L.push([to, 0]); return L; };
+  function split(c, m, mine_, W) {
+    const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 460, seed = abs(round(c.x * 3 + c.y)) % 97;
+    const q = { x: c.x + cos(c.a) * 12, y: c.y + sin(c.a) * 8 + 1, a: c.a, t: 0, m, mine: mine_, near, seed, got: new Set(), said: 0, boomed: 0 };
+    q.line = jag(seed, 0, SPLIT.len + 14, 11, 12);
+    q.side = []; for (let i = 0; i < 12; i++) { const at = 18 + i * 19 + rnd(seed + i) * 8, s = i % 2 ? 1 : -1, L = 16 + rnd(seed + i * 5) * 26; let along = at, across = 0; const pts = [[at, 0]]; for (let k = 1; k <= 4; k++) { along += 3 + rnd(seed + i + k * 7) * 7; across += s * L / 4 * (.5 + rnd(seed + i * 9 + k)); pts.push([along, across]); } q.side.push(pts); }
+    SPLITS.push(q);
+    if (near) { W.noise(.6, .3, 160); W.noise(.35, .16, 2600); W.tone(52, .7, 'sine', .28, -22); W.tone(140, .3, 'sawtooth', .1, -90); if (mine_) { W.shake(12); W.freeze(.07); } }
+    return true;
+  }
+  function splits(W, dt) {
+    for (let i = SPLITS.length - 1; i >= 0; i--) {
+      const q = SPLITS[i], was = q.t; q.t += dt; if (q.t > SPLIT.end) { SPLITS.splice(i, 1); continue; }
+      // each geyser is heard as it goes up
+      for (let k = 0; k < SPOUTS.length - 1; k++) if (was < born(k) && q.t >= born(k) && q.near) { W.noise(.3, .15, 500 + k * 130); W.tone(66 + k * 9, .25, 'sine', .15, -28); if (q.mine) W.shake(7 + k); }
+      if (!q.boomed && q.t >= SPLIT.big) { q.boomed = 1; const e = spot(q, SPLIT.len, 0);
+        BURSTS.push({ x: e.x, y: e.y, a: -PI / 2, t: 0, kind: 2, seed: q.seed });
+        if (q.near) { W.noise(1.4, .34, 220); W.noise(.6, .18, 2400); W.tone(36, 1.2, 'sine', .32, -18); W.tone(88, .5, 'square', .09, -55); if (q.mine) { W.shake(24); W.freeze(.13); } }
+        if (q.mine && W.player.state !== 'dead') for (const t of W.targets()) if (hypot(t.x - e.x, t.y - e.y) < SPLIT.blast + t.r) W.damage(t, { ...q.m, m: SPLIT.burst, knock: 150, st: SPLIT.st }, atan2(t.y - e.y, t.x - e.x));
+      }
+      if (!q.mine || W.player.state === 'dead' || q.t > SPLIT.run + .1) continue;
+      const head = headAt(q.t);
+      for (const t of W.targets()) {
+        const along = (t.x - q.x) * cos(q.a) + (t.y - q.y) * sin(q.a), across = (t.y - q.y) * cos(q.a) - (t.x - q.x) * sin(q.a);
+        if (!q.got.has(t) && along > -t.r && along < head + t.r && abs(across) < SPLIT.half + t.r) { q.got.add(t); W.damage(t, { ...q.m, m: SPLIT.path, knock: 20, st: SPLIT.st }, q.a); }
+      }
+    }
+  }
+  // painted ahead of time by tools/make_fissure.py: geysers (rows 0-2), broken slabs (3), smoke (4)
+  const FIS = new Image(); FIS.src = 'fx/magu-fissure.png';
+  const FW = 96, FH = 128;
+  function cel(g, col, row, x, y, flip, rows = FH) {
+    if (!FIS.width || rows < 1) return; const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(ev(x), ev(y)); if (flip) g.scale(-1, 1);
+    const foot = row === 3 ? 14 : 0; // a slab comes up out of the ground: only what is above it is drawn
+    if (rows < FH) g.drawImage(FIS, col * FW, row * FH + (112 + foot - rows), FW, rows, -96, -rows * 2 + foot * 2, FW * 2, rows * 2);
+    else g.drawImage(FIS, col * FW, row * FH, FW, FH, -96, -224, FW * 2, FH * 2);
+    g.restore(); g.imageSmoothingEnabled = sm;
+  }
+  function splitThings(add, g) {
+    for (const q of SPLITS) {
+      SPOUTS.forEach(([along, size, side], i) => {
+        const age = q.t - born(i), end = size === 2 ? SPLIT.sink + .2 : born(i) + .72; // one after another down the crack, so each is seen on its own if (age < 0) return;
+        const p = spot(q, along, side), col = age < .16 ? floor(age / .04) : q.t < end ? 4 + floor(age * 13 + i * 2) % 6 : 10 + floor((q.t - end) / .09);
+        if (col < 14) add(p.y + 2, () => cel(g, col, size, p.x, p.y, (i + q.seed) % 2), q);
+        for (let k = 0; k < (size === 2 ? 4 : 2); k++) { const u = (age - .18 - k * .16) / 1.05; if (u > 0 && u < 1) { const sx = p.x + (rnd(i * 7 + k + q.seed) - .5) * 40 * (.4 + u), sy = p.y - [30, 46, 66][size] - u * 44 - k * 6; add(p.y - 12, () => cel(g, floor(u * 8), 4, sx, sy + 20, k % 2), q); } }
+      });
+      for (let i = 0; i < 6; i++) {
+        const along = [30, 74, 138, 164, 214, 246][i] + rnd(q.seed + i * 3) * 12, side = [-24, 30, -36, 22, 34, -30][i] + rnd(q.seed + i) * 9, age = q.t - SPLIT.run * along / SPLIT.len * .85;
+        if (age < 0) continue;
+        const up = min(1, age / .11), down = max(0, (q.t - SPLIT.sink - .1 - i * .05) / .5), hop = age < .3 ? sin(min(1, age / .3) * PI) * 6 : 0, rows = round(52 * up * (1 - down));
+        if (rows < 2) continue;
+        const p = spot(q, along, side), kind = (i * 3 + q.seed) % 4, flip = p.x > spot(q, along, 0).x;
+        add(p.y, () => cel(g, kind, 3, p.x, p.y - ev(hop), flip, rows), q);
+      }
+    }
+  }
+  // the split itself, on the ground: it gapes, glows, then cools to a dark scar
+  function splitUnder(g) {
+    for (const q of SPLITS) {
+      const head = headAt(q.t), cold = max(0, min(1, (q.t - SPLIT.sink) / .8)), beat = floor(q.t * 14) % 2; const was = g.globalAlpha; g.globalAlpha = was * (1 - max(0, (q.t - SPLIT.end + .5) / .5));
+      const open = min(1, q.t / .3);
+      const trace = (pts, width, paint) => { for (let i = 0; i + 1 < pts.length; i++) { const [a0, c0] = pts[i], [a1, c1] = pts[i + 1]; const n = ceil(hypot(a1 - a0, c1 - c0) / 2) || 1; for (let j = 0; j < n; j++) { const al = a0 + (a1 - a0) * j / n, ac = c0 + (c1 - c0) * j / n; if (al > head) return; const p = spot(q, al, ac); paint(p, width(al)); } } };
+      const dot = (col, grow) => (p, w) => { const d = ev(w + grow); if (d < 2) return; g.fillStyle = col; g.fillRect(ev(p.x - d / 2), ev(p.y - d * .35), d, max(2, ev(d * .7))); };
+      const main = (al) => (5 + 11 * al / SPLIT.len) * open * (al > SPLIT.len ? .5 : 1), thin = () => 3 * open;
+      // heat on the ground either side
+      if (cold < 1) trace(q.line, main, (p, w) => { g.fillStyle = `rgba(255,96,10,${round((1 - cold) * (.05 + beat * .015) * 64) / 64})`; g.fillRect(ev(p.x - w * 1.7), ev(p.y - w), ev(w * 3.4), ev(w * 2)); });
+      for (const [col, grow] of [[MAG.line, 4], [cold > .6 ? MAG.deep : MAG.red, 1], [cold > .7 ? MAG.line : cold > .35 ? MAG.crust : MAG.orange, -2], [cold > .3 ? MAG.deep : MAG.gold, -6], [cold > 0 ? MAG.red : MAG.white, -10]]) { trace(q.line, main, dot(col, grow)); if (grow > -3) for (const b of q.side) trace(b, thin, dot(col, grow)); }
+      g.globalAlpha = was;
+      if (q.t >= SPLIT.big) { const e = spot(q, SPLIT.len, 0); pool(g, { x: e.x, y: e.y, t: (q.t - SPLIT.big) * .75, seed: q.seed }, 1.9); }
+    }
+  }
+  function splitOver(g, q, W) {
+    if (!q.near) return; const e = spot(q, SPLIT.len, 0), u = q.t - SPLIT.big;
+    gloom(g, { t: u + .07, near: true }, W);
+    if (u >= 0 && u < .07) { const [cx, cy] = W.camera(), first = u < .035; g.fillStyle = first ? 'rgba(12,0,0,.82)' : 'rgba(255,110,20,.6)'; g.fillRect(ev(cx) - 40, ev(cy) - 40, 1360, 800);
+      for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .2, r = 40 + rnd(i + 5) * 60; g.fillStyle = first ? '#fff' : '#1a0303'; for (let d = r; d < 620; d += 2) { const w = 2 + floor((d - r) / 100) * 2; g.fillRect(ev(e.x + cos(b) * d) - w / 2, ev(e.y - 30 + sin(b) * d) - w / 2, w, w); } }
+      cel(g, first ? 3 : 5, 2, e.x, e.y, false); } // the great one stands out of the flash
+    if (u >= .07 && u < .24) star(g, e.x, e.y - 40, 120, u);
+    for (let k = 0; k < 3; k++) { const v = u - k * .09; if (v > 0 && v < .4) ring(g, e.x, e.y, 24 + v * 280, v < .1 ? MAG.white : v < .2 ? MAG.gold : MAG.red, .45, v > .25 ? 1 : 0); }
+    for (let k = 0; k < SPOUTS.length; k++) { const v = q.t - born(k); if (v < 0 || v > .55) continue; const p = spot(q, SPOUTS[k][0], SPOUTS[k][2]); blobs(g, { x: p.x, y: p.y - 8, a: -PI / 2, t: v, kind: 2, seed: q.seed + k * 11 }, 8 + SPOUTS[k][1] * 9, 90 + SPOUTS[k][1] * 60, 150 + SPOUTS[k][1] * 60, PI); }
+    // cinders rising off the whole length of it
+    const n = max(0, min(1, q.t / .3, (SPLIT.end - q.t) / .6));
+    for (let i = 0; i < 70 * n; i++) { const k = (q.t * (.7 + rnd(i + 3) * .8) + rnd(i)) % 1, p = spot(q, rnd(i + 9) * headAt(q.t), (rnd(i + 17) - .5) * 40); g.fillStyle = k < .3 ? MAG.white : k < .6 ? MAG.gold : MAG.red; g.fillRect(ev(p.x + sin(q.t * 7 + i) * 3), ev(p.y - k * 70), 2, k < .4 ? 4 : 2); }
+  }
+  // being awake: the ground cracks and glows under you and the magma licks up behind your back
+  function auraUnder(g, q, now) {
+    const t = now / 1000;
+    for (let i = 0; i < 8; i++) { let a = i / 8 * PI * 2 + rnd(i) * .5, x = q.x, y = q.y; const L = 16 + rnd(i + 4) * 14 + sin(t * 5 + i) * 3; for (let d = 0; d < L; d += 2) { if (d % 8 === 0) a += (rnd(d + i * 7) - .5) * 1.2; x += cos(a) * 2; y += sin(a); g.fillStyle = MAG.line; g.fillRect(ev(x), ev(y), 2, 4); g.fillStyle = d < L * .35 ? MAG.gold : d < L * .7 ? MAG.orange : MAG.red; g.fillRect(ev(x), ev(y), 2, 2); } }
+  }
+  function auraBack(g, q, now) {
+    const t = now / 1000;
+    for (const [dx, h, k] of [[-13, 17, 0], [13, 21, 1]]) column(g, q.x + dx, q.y - 4, h + sin(t * 9 + k * 2) * 5, 3, t + k, k * 13);
+  }
+  function auraOver(g, q, now) {
+    const t = now / 1000;
+    for (let i = 0; i < 14; i++) { const k = (t * (.6 + rnd(i + 2) * .6) + rnd(i)) % 1; g.fillStyle = k < .35 ? MAG.white : k < .65 ? MAG.gold : MAG.red; g.fillRect(ev(q.x + (rnd(i + 8) - .5) * 40 + sin(t * 4 + i) * 3), ev(q.y - 4 - k * 58), 2, k < .4 ? 4 : 2); }
+  }
+  const awakeCrew = (W) => [W.player, ...W.mates.values()].filter((p) => p.fruit === 'magu' && !p.away && p.state !== 'dead' && awakeOf(p, W.player));
+
   // ================= passives =================
   const BODY = { every: 10, show: .55, near: 56 }, HEAT = { m: 1, atk: 4, stag: 0, knock: 0, type: 'skill', fruit: 'magu', heat: 1, st: { burn: 9, time: 2.5 } }, SINGE = [];
   function hurt(e, dmg, poise, p, W) {
@@ -77,7 +200,8 @@
     W.noise(.35, .18, 900); W.tone(120, .3, 'sine', .16, -70); W.floater(p.x, p.y - 64, 'magma body', MAG.orange);
     return 'none';
   }
-  const pack = (p) => (p.maguHole && p.maguHole.t > 0 ? [Math.round(p.maguHole.t * 100) / 100, Math.round(p.maguHole.a * 100) / 100] : 0);
+  // what a friend is told: the hole in the body while there is one, and a third number while awake
+  const pack = (p) => { const h = p.maguHole && p.maguHole.t > 0 ? p.maguHole : null, q = h ? [Math.round(h.t * 100) / 100, Math.round(h.a * 100) / 100] : [0, 0]; return p.awake > 0 ? [...q, 1] : h ? q : 0; };
   const holeOf = (p, W) => (p === W.player ? p.maguHole : p.fruit === 'magu' && p.fk && { t: p.fk[0], a: p.fk[1] });
   // the pirate turned to magma for a moment, the blow going through a hole in them and out of their back
   function molten(g, p, h) {
@@ -211,7 +335,12 @@
     D(.3, .3, 8, 7, 0, .9, { two: 1, orb: 6 }), D(.65, .22, -6, 7, -1, .9, { two: 1, orb: 12 }), D(1, .02, -32, 8, -1.5, .6, { two: 1, orb: 19 }), D(1.3, .12, -40, 9, -1.5, 1, { two: 1 }),
     D(2.3, .1, -36, 8, -1.5, .8, { two: 1 }), D(2.6, .2, -18, 7, -1, .5, { two: 1 }), D(2.85, .26, -2, 6, -.4, .35, { two: 1 }), D(3.1, .2, 6, 5, .3, .2),
   ];
-  const LIST = { 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
+  // awakened Z: the fist is raised high and swells, then goes into the ground up to the wrist
+  const RAISE = [
+    D(.3, -.05, -20, 10, -1.5, 1), D(.6, -.16, -36, 17, -1.7, .85), D(.88, -.08, -46, 23, -1.6, .6), D(1, .18, -38, 24, -.6, .5, { trail: 1 }),
+    D(1.4, .42, 20, 21, 1.5, 1), D(2.3, .42, 21, 20, 1.5, .85), D(2.7, .34, 13, 13, 1.2, .5), D(3.1, .2, 6, 6, .4, .2),
+  ];
+  const LIST = { 'cast:magusplit': [RAISE, 'r'], 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
   const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
 
   // what is held goes to the end of the fist, pointed the way of the blow. cells = [x, y, colour], hx, hy = the hand they were painted in
@@ -268,7 +397,7 @@
   const BURSTS = [], SEEN = new WeakMap();
   // the lunge: up to them, never through a wall
   function tick(p, dt, W) {
-    if (p.maguCd > 0) p.maguCd -= dt; if (p.maguHole && p.maguHole.t > 0) p.maguHole.t -= dt;
+    waking(p, dt); if (p.maguCd > 0) p.maguCd -= dt; if (p.maguHole && p.maguHole.t > 0) p.maguHole.t -= dt;
     const m = p.move; if (p.state !== 'attack' || !m) return;
     if (m.clip === 'cast:maguimpact') {
       const q = BLOWS.find((b) => b.mine && b.boom < 0); if (!q) return;
@@ -295,6 +424,7 @@
   function cast(F, m, c, mine_, W) {
     if (m.cast === 'maguimpact') return loose(c, m, mine_, W);
     if (m.cast === 'magurain') return hurl(c, m, mine_, W);
+    if (m.cast === 'magusplit') return split(c, m, mine_, W);
     if (m.cast !== 'magufunka') return false;
     const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 420, x = c.x + cos(c.a) * 17, y = c.y + sin(c.a) * 10 + 1;
     const reach = W.targets().filter((e) => hypot(e.x - c.x, e.y - c.y) < FUNKA.seek + e.r), foes = reach.filter((e) => e.kind !== 'dummy'); // a training dummy only when there is nobody else
@@ -411,7 +541,7 @@
   }
   // the view draws back for it, so that the whole of the blast is seen
   function zoom(Z, W) {
-    let v = 1; for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
+    let v = 1; for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
     Z.v = max(Z.v, round(v * 32) / 32);
   }
   // the blow itself, drawn over everything
@@ -607,7 +737,7 @@
     for (let i = 0; i < 7; i++) { const k = (t - .25 - i * .03) / .9; if (k <= 0 || k >= 1) continue; const b = rnd(i + q.seed) * PI * 2; smoke(g, x + cos(b) * 20 * (.5 + k), y + sin(b) * 9 - k * 38, 8 * (.5 + k), .4 * (1 - k)); }
   }
   function world(W, dt) {
-    veins(W, dt); blows(W, dt); showers(W, dt);
+    veins(W, dt); blows(W, dt); showers(W, dt); splits(W, dt);
     for (const q of SINGE.splice(0)) if (q.e.alive && W.player.state !== 'dead') { W.damage(q.e, HEAT, q.a); BURSTS.push({ x: q.e.x, y: q.e.y - 20, a: q.a, t: 0, kind: 1, seed: 11 }); W.noise(.2, .1, 2600); }
     for (let i = PEND.length - 1; i >= 0; i--) {
       const q = PEND[i]; if ((q.t -= dt) > 0) continue; PEND.splice(i, 1);
@@ -621,7 +751,7 @@
       const own = p === W.player, near = own || hypot(p.x - W.player.x, p.y - W.player.y) < 340, big = m.clip === 'cast:maguslam';
       if (!q.said) { q.said = 1; if (near) { W.noise(m.wu + .1, .05, 260); W.tone(big ? 48 : 64, m.wu + .15, 'sawtooth', big ? .08 : .05, 30); } }
       if (m.clip === 'cast:magumeigo') { if (!q.done && m.x && m.x[3]) { q.done = 1; inside(W, p, m); } continue; }
-      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain') continue; // Z, X and C speak for themselves
+      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain' || m.clip === 'cast:magusplit') continue; // Z, X and C speak for themselves
       if (q.done || p.t < m.wu + m.act * (big ? .45 : .35)) continue; q.done = 1;
       const tip = TIPS.get(p), reach = (m.x && m.x[0]) || 46, c = cos(p.face), s = sin(p.face);
       const x = big ? p.x + c * reach * .9 : tip ? tip.x : p.x + c * reach, y = big ? p.y + s * reach * .8 + 2 : tip ? tip.y : p.y - 24 + s * reach;
@@ -663,7 +793,9 @@
     }
     ctx.restore();
   }
-  function under(ctx) {
+  function under(ctx, now, W) {
+    for (const p of awakeCrew(W)) auraUnder(ctx, p, now);
+    splitUnder(ctx);
     for (const q of BLOWS) if (q.boom >= 0) scar(ctx, q);
     for (const B of BURSTS) {
       if (B.t < 0) continue;
@@ -676,6 +808,8 @@
   }
   // what stands up out of the ground is sorted with the bodies
   function things(add, ctx, now, W) {
+    splitThings(add, ctx);
+    for (const p of awakeCrew(W)) add(p.y - 2, () => auraBack(ctx, p, now), p);
     for (const q of VEINS) if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q));
     for (const p of [W.player, ...W.mates.values()]) { const h = holeOf(p, W); if (h && h.t > 0 && !p.away && (p === W.player ? p.fruit === 'magu' : true)) add(p.y + 1, () => molten(ctx, p, h)); }
   } // behind whoever it throws, so that they are seen on top of it
@@ -733,6 +867,8 @@
       for (let i = 0; i < (B.kind === 2 ? 9 : 3); i++) { const born = .1 + i * .02, q = (t - born) / (B.kind === 2 ? 1.2 : .45); if (q <= 0 || q >= 1) continue; const a = rnd(i + B.seed + 20) * PI * 2, r = B.kind === 2 ? 30 : 9; smoke(ctx, B.x + cos(a) * r * (.5 + q), B.y + sin(a) * r * .4 - q * (B.kind === 2 ? 44 : 20), (B.kind === 2 ? 9 : 5) * (.5 + q), .42 * (1 - q)); }
     }
     for (const q of SHOWERS) sky(ctx, q);
+    for (const q of SPLITS) splitOver(ctx, q, W);
+    for (const p of awakeCrew(W)) auraOver(ctx, p, now);
     for (const q of BLOWS) { if (q.boom >= 0) { gloom(ctx, q, W); after(ctx, q); } smash(ctx, q, W); }
   }
 
@@ -745,16 +881,21 @@
   const volley = [[0, { r, l: [2, 8] }], [.6, { r, l: r, crouch: 9, wide: 10, lean: 3 }], [1, { r, l: r, crouch: 6, wide: 9, lean: -4 }], [1.3, { r, l: r, lean: -8, wide: 7 }], [2.5, { r, l: r, lean: -7, wide: 7 }], [3, { r, l: [2, 8] }]];
   const slam = [[0, { r, l: [2, 8] }], [.6, { r, l: [7, 1], lean: -5, crouch: 1, wide: 5 }], [.86, { r, l: [8, 0], lean: -7, wide: 6 }], [1.4, { r, l: [-6, 6], lean: 9, crouch: 7, wide: 8 }], [2.3, { r, l: [-5, 6], lean: 7, crouch: 5, wide: 7 }], [3, { r, l: [2, 8] }]];
 
+  const funkaMove = K.move('Chitei Funka', 'You touch the earth and it melts. The magma runs under the ground after the three closest enemies and punches up from below them. Slow to wind up.', 'magufunka', 260, [.45, .5, .35], 26, 80, 8, { knock: 0, jetBlow: 1 });
+  const daiMove = K.move('Dai Funka', 'You dash in and land one punch, and a volcano goes off out of their back: a huge cone of magma that sweeps everyone behind them.', 'maguimpact', 280, [.5, .24, .5], 32, 100, 13, { knock: 0, jetBlow: 1 });
+  const ryuseiMove = K.move('Ryusei Kazan', 'You hurl a mass of lava into the sky and it comes back down as a shower of meteors over a wide ring, a giant one last.', 'magurain', 500, [.62, .25, .6], 44, 120, 22, { knock: 0, jetBlow: 1 });
+  const splitMove = K.move('Splitting Earth', 'You drive your fist into the ground. It splits open ahead of you and lava bursts up all along the crack, a great geyser last.', 'magusplit', 420, [SPLIT.wu, SPLIT.act, SPLIT.rec], 40, 120, 12, { knock: 0, jetBlow: 1 });
+
   K.add({
     id: 'magu',
     fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.',
-      moves: [K.move('Chitei Funka', 'You touch the earth and it melts. The magma runs under the ground after the three closest enemies and punches up from below them. Slow to wind up.', 'magufunka', 260, [.45, .5, .35], 26, 80, 8, { knock: 0, jetBlow: 1 }),
-        K.move('Dai Funka', 'You dash in and land one punch, and a volcano goes off out of their back: a huge cone of magma that sweeps everyone behind them.', 'maguimpact', 280, [.5, .24, .5], 32, 100, 13, { knock: 0, jetBlow: 1 }),
-        K.move('Ryusei Kazan', 'You hurl a mass of lava into the sky and it comes back down as a shower of meteors over a wide ring, a giant one last.', 'magurain', 500, [.62, .25, .6], 44, 120, 22, { knock: 0, jetBlow: 1 })] },
+      moves: [funkaMove, daiMove, ryuseiMove], awake: [splitMove, daiMove, ryuseiMove] },
     status: { magutoss: tossed },
     icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
-    casts: { magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
-    attack, use, cast, sound: () => true, zoom, hit, hurt, pack, tick, world, body, under, things, over,
-    reset: (p) => { PEND.length = 0; SINGE.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; },
+    casts: { magusplit: [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 0], lean: -6, crouch: 1, wide: 5 }], [.88, { r, l: [7, -2], lean: -9, hop: 6, wide: 6 }], [1.4, { r, l: [-7, 5], lean: 10, crouch: 11, wide: 11 }], [2.3, { r, l: [-7, 5], lean: 9, crouch: 10, wide: 11 }], [3, { r, l: [2, 8] }]], magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
+    attack, use, cast, sound: () => true, zoom, hit, hurt, pack, tick, world, body, under, things, over, gear: wake,
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
+    hudKey: (p) => `${ceil(p.awake || 0)}.${ceil(p.awakeCd || 0)}`,
+    reset: (p) => { PEND.length = 0; SINGE.length = 0; SPLITS.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; p.awake = p.awakeCd = 0; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; SPLITS.length = 0; },
   });
 })();
