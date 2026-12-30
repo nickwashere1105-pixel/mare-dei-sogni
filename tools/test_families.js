@@ -206,6 +206,24 @@ async function main() {
     check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
     check('no errors (Cross Cut)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // two swords mastery rank 5: the Crossing Waves
+    const { page, ctx, errors } = await open(S.url, 'twin');
+    await equip(page, 'wado', 'kitetsu');
+    const run = async (xp) => { await page.evaluate((x) => { window.__game.player.wm = { katana2: x }; }, xp); await wait(2500); await scene(page);
+      await page.evaluate(() => { const g = window.__game, a = g.enemies.at(-1); a.def = { ...a.def, mass: 50 }; });
+      for (let i = 0; i < 5; i++) { await click(page); await wait(300); }
+      await wait(250); await click(page, 'right'); await wait(200); await page.waitForFunction(() => window.__game.player.state === 'move'); await wait(80);
+      // well out of a blade's reach, so only something that flies gets there
+      await page.evaluate(() => { const g = window.__game, p = g.player, a = g.enemies.at(-1); window.GAME.DEV.put(p, a.x - 110, a.y); p.face = 0; p.lock = a; });
+      const before = await page.evaluate(() => window.__game.enemies.at(-1).hp);
+      await click(page, 'right'); const m = await move(page); await wait(2000);
+      return { m, d: await page.evaluate((b) => b - window.__game.enemies.at(-1).hp, before) }; };
+    const no = await run(400), yes = await run(700);
+    check('two swords below rank 5: no master move after the Cross Cut', no.m && no.m.clip === 'heavy', JSON.stringify(no));
+    check('at rank 5 the second heavy is the Crossing Waves', yes.m && yes.m.clip === 'cast:kat2master', JSON.stringify(yes));
+    check(`they reach an enemy far out of blade reach (${yes.d} against ${no.d})`, yes.d > 0 && no.d === 0, JSON.stringify([no, yes]));
+    check('no errors (Crossing Waves)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // three swords mastery rank 3: the Triple Wheel
     const { page, ctx, errors } = await open(S.url, 'santoryu');
     await equip(page, 'wado', 'kitetsu', 'shusui');
@@ -478,6 +496,10 @@ async function online() {
   await J.page.evaluate(() => { window.__game.player.wm.katana2 = 200; }); await wait(2500);
   const cross = await act(async () => { for (let i = 0; i < 5; i++) { await click(J.page); await wait(300); } await wait(250); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
   check(`a guest's Cross Cut: the host takes the damage (${cross.d}) and sees the move`, cross.d > 0 && cross.clips.includes('cast:kat2fin'), JSON.stringify(cross));
+  // the Crossing Waves from the guest
+  await J.page.evaluate(() => { window.__game.player.wm.katana2 = 700; }); await wait(2500);
+  const waved = await act(async () => { for (let i = 0; i < 5; i++) { await click(J.page); await wait(300); } await wait(250); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); await wait(200); await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(80); await click(J.page, 'right'); });
+  check(`a guest's Crossing Waves: the host takes the damage (${waved.d}) and sees the move`, waved.d > 0 && waved.clips.includes('cast:kat2master'), JSON.stringify(waved));
   // the Triple Wheel from the guest, back as a Santoryu pirate
   await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'santoryu', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
   await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
