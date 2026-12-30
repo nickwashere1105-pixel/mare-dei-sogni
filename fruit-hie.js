@@ -1121,7 +1121,8 @@
   const pic = () => (typeof Image === 'function' ? new Image() : {}); // the check_*.js tools load this file without a browser
   const TITLE = { from: 1.55, gap: .055, out: WORLD.hold, gone: .6, cw: 132, ch: 150, step: 93, rise: 11, n: 7, art: pic() };
   TITLE.art.src = 'fx/ice-world.png';
-  const titleBuf = document.createElement('canvas'), letterBuf = document.createElement('canvas');
+  const blank = () => (typeof document === 'object' ? document.createElement('canvas') : {});
+  const titleBuf = blank(), letterBuf = blank();
   // a flat shape filled row by row, so that its edges stay on the pixel grid
   function poly(g, col, P) {
     let lo = 1e9, hi = -1e9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
