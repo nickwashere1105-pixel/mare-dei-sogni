@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # The Magnet awakening's finisher, Punk Rotten: the spiked skull and its two spiked wheel fists. Modelled in 3D and
 # rendered at the game's art size (one pixel here is one art pixel): own drawing, shaped after the picture Nick sent.
-#   python3 tools/make_rotten.py            writes fx/jiki-rotten-*.png
+# Every part of it is a piece of junk of its own, so the game can fly each one in and let each one fall.
+#   python3 tools/make_rotten.py            writes fx/jiki-rotten-parts.png and .json
 #   python3 tools/make_rotten.py NAME.ttf   also writes the name, fx/jiki-rotten-name.png (a Japanese font is needed)
-import math, os, random, sys
+import contextlib, json, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -29,9 +30,7 @@ MATS = [
     ramp('0e0a1a', '161226', '1f1a34', '2b2646', '3b365c', '524c78'),   # 11 black iron
 ]
 IRON, STEEL, SPIKE, BONE, GOLD, BRONZE, CRIMSON, HOLLOW, GLOW, WOOD, OLIVE, BLACK = range(12)
-RIM = np.array([172, 130, 255], float)
 LIGHT = np.array([-.5, .62, .6]); LIGHT /= np.linalg.norm(LIGHT)
-BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + .5) / 16 - .5
 
 def unit(v):
     v = np.array(v, float)
@@ -45,45 +44,33 @@ def turn(yaw=0, pitch=0, roll=0):
     return X @ Y @ Z
 
 class Scene:
-    """orthographic, x right, y up, z towards the eye, with a depth for every pixel"""
+    """orthographic, x right, y up, z towards the eye. Each piece of junk is drawn on its own"""
     def __init__(self, w, h, cx, cy, view):
         self.w, self.h, self.cx, self.cy, self.view = w, h, cx, cy, view
-        self.z = np.full((h, w), -1e9)
-        self.n = np.zeros((h, w, 3))
-        self.m = np.full((h, w), -1)
-        self.id = np.full((h, w), -1)
+        self.parts = {}   # piece -> its triangles, or its ready-made pixels
         self.count = 0
+        self.held = None
 
     def tri(self, P, N, mat, pid):
         V = P @ self.view.T
         Nv = N @ self.view.T
-        X, Y, Z = V[:, 0] + self.cx, self.cy - V[:, 1], V[:, 2]
-        x0, x1 = max(0, int(X.min())), min(self.w - 1, int(math.ceil(X.max())))
-        y0, y1 = max(0, int(Y.min())), min(self.h - 1, int(math.ceil(Y.max())))
-        if x1 < x0 or y1 < y0:
-            return
-        det = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
-        if abs(det) < 1e-6:
-            return
-        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
-        a = ((Y[1] - Y[2]) * (gx - X[2]) + (X[2] - X[1]) * (gy - Y[2])) / det
-        b = ((Y[2] - Y[0]) * (gx - X[2]) + (X[0] - X[2]) * (gy - Y[2])) / det
-        c = 1 - a - b
-        inside = (a >= -1e-4) & (b >= -1e-4) & (c >= -1e-4)
-        depth = a * Z[0] + b * Z[1] + c * Z[2]
-        S = (slice(y0, y1 + 1), slice(x0, x1 + 1))
-        win = inside & (depth > self.z[S])
-        if not win.any():
-            return
-        nn = a[..., None] * Nv[0] + b[..., None] * Nv[1] + c[..., None] * Nv[2]
-        self.z[S][win] = depth[win]
-        self.n[S][win] = nn[win]
-        self.m[S][win] = mat
-        self.id[S][win] = pid
+        self.parts.setdefault(pid, []).append((np.stack([V[:, 0] + self.cx, self.cy - V[:, 1], V[:, 2]], 1), Nv, mat))
 
     def new(self):
+        if self.held:
+            return self.held
         self.count += 1
         return self.count
+
+    @contextlib.contextmanager
+    def one(self):
+        """everything drawn inside is one piece"""
+        was = self.held
+        self.held = was or self.new()
+        try:
+            yield self.held
+        finally:
+            self.held = was
 
     def face(self, pts, mat, pid, n=None):
         pts = [np.array(p, float) for p in pts]
@@ -147,6 +134,11 @@ class Scene:
             self.cyl(a - d * 1.5, a + d * 4, r * 1.3, r * 1.15, collar, 12)
 
     def torus(self, c, R, r, mat, M=None, a0=0, a1=math.tau, nu=56, nv=10, squash=1.0):
+        k = 1 if self.held else max(1, round((a1 - a0) * R / 34))
+        if k > 1:
+            for i in range(k):
+                self.torus(c, R, r, mat, M, a0 + (a1 - a0) * i / k, a0 + (a1 - a0) * (i + .93) / k, max(4, nu // k), nv)
+            return
         M = np.eye(3) if M is None else M
         c = np.array(c, float)
         pid = self.new()
@@ -173,8 +165,8 @@ class Scene:
                 for k in ((0, 1, 2), (0, 2, 3)):
                     self.tri(np.array([c + q[t] * r for t in k]), np.array([q[t] for t in k]), mat, pid)
 
-    def march(self, sdf, centre, reach, paint):
-        """a smooth solid given by its distance field, in the model's own space"""
+    def march(self, sdf, centre, reach, paint, plates=1):
+        """a smooth solid given by its distance field, cut into plates like a skin of scrap"""
         inv = self.view.T   # orthonormal
         cv = self.view @ np.array(centre, float)
         x0, x1 = max(0, int(self.cx + cv[0] - reach)), min(self.w, int(self.cx + cv[0] + reach))
@@ -192,51 +184,102 @@ class Scene:
         nrm = np.stack([sdf(p + np.eye(3)[i] * e) - sdf(p - np.eye(3)[i] * e) for i in range(3)], -1)
         nrm /= np.maximum(np.linalg.norm(nrm, axis=-1, keepdims=True), 1e-9)
         nv = nrm @ self.view.T
-        S = (slice(y0, y1), slice(x0, x1))
-        win = hit & (t > self.z[S])
-        self.z[S][win] = t[win]
-        self.n[S][win] = nv[win]
-        self.m[S][win] = paint(p)[win]
-        self.id[S][win] = self.new()
+        mats = paint(p)
+        ys, xs = np.nonzero(hit)
+        if not len(ys):
+            return
+        r = random.Random(int(len(ys)))
+        # seeds spread well apart; square-ish cells make them read as cut sheet metal
+        seeds = [(ys[0], xs[0])]
+        while len(seeds) < plates:
+            far = max(((ys[i], xs[i]) for i in r.sample(range(len(ys)), min(160, len(ys)))), key=lambda q: min(max(abs(q[0] - a), abs(q[1] - b)) for a, b in seeds))
+            seeds.append(far)
+        cell = np.argmin(np.stack([np.maximum(np.abs(ys - a), np.abs(xs - b)) * .7 + (np.abs(ys - a) + np.abs(xs - b)) * .3 for a, b in seeds]), 0)
+        for k in range(len(seeds)):
+            sel = cell == k
+            if not sel.any():
+                continue
+            self.parts[self.new()] = [('pixels', ys[sel] + y0, xs[sel] + x0, t[ys[sel], xs[sel]], nv[ys[sel], xs[sel]], mats[ys[sel], xs[sel]])]
 
-    def image(self):
+    def raster(self, items):
         h, w = self.h, self.w
-        on = self.m >= 0
-        n = self.n / np.maximum(np.linalg.norm(self.n, axis=-1, keepdims=True), 1e-9)
-        lam = np.clip(n @ LIGHT, 0, 1)
-        spec = np.clip(n @ unit(LIGHT + [0, 0, 1]), 0, 1) ** 24
-        # corners and hollows are darker: how much nearer is the neighbourhood
-        occ = np.zeros((h, w))
-        z = np.where(on, self.z, -1e9)
-        for r in (3, 7):
-            for k in range(8):
-                dx, dy = round(math.cos(k * math.pi / 4) * r), round(math.sin(k * math.pi / 4) * r)
-                near = np.roll(np.roll(z, dy, 0), dx, 1)
-                occ += np.clip((near - z - 2) / 14, 0, 1) / 16
-        tone = .5 + lam * 3.6 + spec * 2.2 - occ * 3.2
-        tone += np.tile(BAYER, (h // 4 + 1, w // 4 + 1))[:h, :w] * .32
-        tone = np.clip(np.floor(tone + .25), 0, 5).astype(int)
-        rgb = np.zeros((h, w, 3))
+        z = np.full((h, w), -1e9)
+        nm = np.zeros((h, w, 3))
+        m = np.full((h, w), -1)
+        plate = False
+        for item in items:
+            if isinstance(item[0], str):
+                _, ys, xs, zz, nn, mm = item
+                win = zz > z[ys, xs]
+                z[ys[win], xs[win]] = zz[win]
+                nm[ys[win], xs[win]] = nn[win]
+                m[ys[win], xs[win]] = mm[win]
+                plate = True
+                continue
+            V, Nv, mat = item
+            X, Y, Z = V[:, 0], V[:, 1], V[:, 2]
+            x0, x1 = max(0, int(X.min())), min(w - 1, int(math.ceil(X.max())))
+            y0, y1 = max(0, int(Y.min())), min(h - 1, int(math.ceil(Y.max())))
+            det = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
+            if x1 < x0 or y1 < y0 or abs(det) < 1e-6:
+                continue
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
+            a = ((Y[1] - Y[2]) * (gx - X[2]) + (X[2] - X[1]) * (gy - Y[2])) / det
+            b = ((Y[2] - Y[0]) * (gx - X[2]) + (X[0] - X[2]) * (gy - Y[2])) / det
+            c = 1 - a - b
+            depth = a * Z[0] + b * Z[1] + c * Z[2]
+            S = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+            win = (a >= -1e-4) & (b >= -1e-4) & (c >= -1e-4) & (depth > z[S])
+            nn = a[..., None] * Nv[0] + b[..., None] * Nv[1] + c[..., None] * Nv[2]
+            z[S][win] = depth[win]
+            nm[S][win] = nn[win]
+            m[S][win] = mat
+        return z, nm, m, plate
+
+    def piece(self, items):
+        """one piece as flat pixel art: a few clear tones, a lit edge and its own dark line. Returns (depth, x, y, picture)"""
+        z, nm, m, plate = self.raster(items)
+        on = m >= 0
+        if on.sum() < 3:
+            return None
+        ys, xs = np.nonzero(on)
+        y0, y1, x0, x1 = max(0, ys.min() - 1), min(self.h, ys.max() + 2), max(0, xs.min() - 1), min(self.w, xs.max() + 2)
+        on, m, nm = on[y0:y1, x0:x1], m[y0:y1, x0:x1], nm[y0:y1, x0:x1]
+        n = nm / np.maximum(np.linalg.norm(nm, axis=-1, keepdims=True), 1e-9)
+        lam = n @ LIGHT
+        tone = np.select([lam < .2, lam < .55, lam < .9], [1, 2, 3], 4)
+        inside = lambda dy, dx: np.roll(np.roll(np.pad(on, 1), dy, 0), dx, 1)[1:-1, 1:-1]
+        lit = on & ~(inside(1, 0) & inside(0, 1))     # nothing above or to the left of it
+        low = on & ~(inside(-1, 0) & inside(0, -1))
+        if plate:
+            tone = np.where(lit, tone + 1, tone)
+            tone = np.where(low & ~lit, tone - 1, tone)
+        else:
+            tone = np.where(lit & (tone >= 2), tone + 1, tone)
+        tone = np.clip(tone, 0, 5)
+        rgb = np.zeros(on.shape + (3,))
         for i, mat in enumerate(MATS):
-            sel = self.m == i
+            sel = m == i
             rgb[sel] = mat[tone[sel]]
-        rim = on & (n[..., 0] * .75 - n[..., 1] * .66 > .62) & (n[..., 2] < .6) & (self.m != HOLLOW)
-        rgb[rim] = rgb[rim] * .25 + RIM * .75
-        rgb[self.m == GLOW] = MATS[GLOW][np.clip(tone[self.m == GLOW] + 2, 0, 5)]
-        # lines where one part passes in front of another, and round the outside
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            oz = np.roll(np.roll(z, dy, 0), dx, 1)
-            oid = np.roll(np.roll(self.id, dy, 0), dx, 1)
-            line = on & (oid != self.id) & (oz - self.z > 2.2)
-            rgb[line] = EDGE
-            crease = on & (oid != self.id) & (oid >= 0) & (np.abs(oz - self.z) <= 2.2) & (self.id < oid)
-            rgb[crease] = rgb[crease] * .55
-        out = np.zeros((h, w, 4), np.uint8)
+        if (plate and on.sum() > 60) or on.sum() > 220:   # two rivets
+            py, px = np.nonzero(on & inside(2, 0) & inside(-2, 0) & inside(0, 2) & inside(0, -2) & (m != HOLLOW))
+            if len(py):
+                for k in (np.argmin(py + px), np.argmax(py + px)):
+                    rgb[py[k], px[k]] = rgb[py[k], px[k]] * .45
+        out = np.zeros(on.shape + (4,), np.uint8)
         out[..., :3] = np.clip(rgb, 0, 255)
         out[on, 3] = 255
         grown = np.array(Image.fromarray((on * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
-        out[grown & ~on] = EDGE + (255,)
-        return Image.fromarray(out)
+        edge = grown & ~on
+        if edge.any():
+            main = np.bincount(m[on]).argmax()
+            out[edge] = tuple((MATS[main][0] * .55).astype(int)) + (255,)
+        return (float(np.median(z[y0:y1, x0:x1][on])), int(x0), int(y0), Image.fromarray(out))
+
+    def pieces(self):
+        """every piece, the farthest first"""
+        out = [self.piece(v) for v in self.parts.values()]
+        return sorted((p for p in out if p), key=lambda p: p[0])
 
 # ---------- distance fields ----------
 def ellip(p, c, r):
@@ -270,6 +313,11 @@ EYES = []
 
 def band(S, c, R, width, thick, mat, M, n=64, a0=0, a1=math.tau):
     """a flat hoop: wide, thin, made of plates set edge to edge"""
+    if not S.held and a1 - a0 > 1:
+        k = 14
+        for i in range(k):
+            band(S, c, R, width, thick, mat, M, 5, a0 + (a1 - a0) * i / k, a0 + (a1 - a0) * (i + .92) / k)
+        return
     pid = S.new()
     c = np.array(c, float)
     def at(a, dr, dw):   # round the hoop, out from it, across it
@@ -296,6 +344,31 @@ def skull():
         S.box((x, y, -62 + r.uniform(-6, 6)), (r.randint(7, 20), r.randint(5, 16), r.randint(6, 12)), mat, turn(roll=r.choice([0, 0, .5, -.5, math.pi / 2])), 1.5)
         if i % 9 == 0:
             S.spike((x, y, -56), (x, y - 14, 10), 20, 3.5, STEEL, None)
+    # junk anyone would know, caught up in it: cogs, anchors, cannon
+    for x, y, rad, mat in [(-66, -30, 13, GOLD), (68, -26, 12, STEEL), (-40, 62, 10, BRONZE), (44, 66, 9, IRON), (0, -54, 14, IRON)]:
+        with S.one():
+            S.cyl((x, y, -54), (x, y, -48), rad, rad, mat, 14)
+            for k in range(8):
+                a = k / 8 * math.tau
+                S.box((x + math.cos(a) * rad, y + math.sin(a) * rad, -51), (6, 5, 6), mat, turn(roll=a), 1)
+            S.cyl((x, y, -48), (x, y, -46), rad * .35, rad * .35, BLACK, 10)
+    for x, y, lean in [(-84, -38, .7), (86, -34, -.7)]:
+        M = turn(roll=lean)
+        at = lambda px, py: np.array([x, y, -38.0]) + M @ np.array([px, py, 0])
+        with S.one():
+            S.cyl(at(0, -20), at(0, 22), 3.6, 3.6, STEEL, 10)
+            S.torus(at(0, 27), 6, 2.4, STEEL, M)
+            S.cyl(at(-11, 13), at(11, 13), 3, 3, STEEL, 8)
+            S.torus(at(0, -5), 18, 3.6, STEEL, M, a0=math.radians(200), a1=math.radians(340), nu=20)
+            for e in (-1, 1):
+                S.spike(at(e * 17, -12), M @ np.array([e * .5, 1, 0]), 11, 5, STEEL, None)
+    for sx in (-1, 1):
+        a, d = np.array([sx * 40.0, -34, -46]), unit([sx * 1, -.55, .25])
+        with S.one():
+            S.cyl(a, a + d * 44, 11, 8.5, BLACK, 16)
+            S.cyl(a + d * 40, a + d * 47, 11, 11, IRON, 16)
+            S.cyl(a + d * 12, a + d * 16, 12, 12, BRONZE, 16)
+            S.cyl(a + d * 47, a + d * 48, 6, 6, HOLLOW, 12)
     # the great ship's wheel of wood, its spokes ending in knobbed handles
     S.torus((0, -4, -44), 92, 8, WOOD, nu=80)
     S.torus((0, -4, -42), 80, 3, WOOD, nu=80)
@@ -371,7 +444,7 @@ def skull():
         for k in (-7.5, 0, 7.5):   # the gaps between its front teeth
             m[(np.abs(x - k) < .9) & (y < -33) & (z > 16)] = HOLLOW
         return m
-    S.march(bone, (0, -8, 12), 68, paint)
+    S.march(bone, (0, -8, 12), 68, paint, 19)
     # its long teeth
     for i in range(5):
         x = -12 + i * 6
@@ -404,7 +477,7 @@ def skull():
     for sx in (-1, 1):
         v = S.view @ np.array([sx * 15.5, -13, 32.0])
         EYES.append((round(S.cx + v[0]), round(S.cy - v[1])))
-    return S.image()
+    return S.pieces()
 
 def jaw():
     S = Scene(84, 92, 42, 40, turn(pitch=.16))
@@ -422,26 +495,35 @@ def jaw():
             m[(np.abs(x - k) < .9) & (y > -14) & (z > 8)] = HOLLOW
         m[(seg(p, (-16, -16), (16, -16)) < 1.1) & (z > 4)] = HOLLOW
         return m
-    S.march(chin, (0, -18, 6), 38, paint)
+    S.march(chin, (0, -18, 6), 38, paint, 5)
     for i in range(4):
         x = -11.2 + i * 7.5
         S.box((x, 1, 15), (5.6, 8, 5), BONE, None, 2)
-    return S.image()
+    return S.pieces()
 
 # ---------- the fists: a great spiked drum, and a hand of iron blocks clamped on its face ----------
 FIST = 290
 
-def fist(side, frame, frames):
+def fist(side):
     """side -1 is the left one, 1 the right: each is turned in towards the skull"""
     S = Scene(FIST, FIST, FIST / 2, FIST / 2, turn(yaw=-side * -.46, pitch=.14))
-    spin = frame / frames * (math.tau / 9) * side
+    spin = 0
     r = random.Random(3 if side < 0 else 4)
     out = side   # which way is away from the skull
     ang = lambda a, rad, z=0: np.array([math.cos(a) * rad, math.sin(a) * rad, z])
     face = BRONZE if side < 0 else BLACK
+    def wedges(z0, z1, r0, r1, mat, n, turn_by=0.0):   # a disc made of thick slices of plate
+        for k in range(n):
+            a, b = turn_by + k / n * math.tau, turn_by + (k + .95) / n * math.tau
+            at = lambda t, rad, z: (math.cos(t) * rad, math.sin(t) * rad, z)
+            with S.one() as pid:
+                mid = (a + b) / 2
+                for p, q in ((a, mid), (mid, b)):
+                    S.face([at(p, r0, z1), at(p, r1, z1), at(q, r1, z1), at(q, r0, z1)], mat, pid, np.array([0, 0, 1.0]))
+                    S.face([at(p, r1, z0), at(q, r1, z0), at(q, r1, z1), at(p, r1, z1)], mat, pid, unit(at((p + q) / 2, 1, 0)))
     # the drum, deep as a tyre
-    S.cyl((0, 0, -44), (0, 0, 0), 76, 76, BRONZE if side < 0 else BLACK, 52)
-    S.cyl((0, 0, -58), (0, 0, -44), 56, 72, BLACK, 40)
+    wedges(-44, -2, 40, 76, BRONZE if side < 0 else BLACK, 12)
+    wedges(-58, -44, 30, 66, BLACK, 7, .3)
     for z in (-34, -22, -10):
         S.torus((0, 0, z), 76, 2.6, BLACK, nu=72)
     S.torus((0, 0, -44), 76, 4, BRONZE, nu=72)
@@ -453,7 +535,7 @@ def fist(side, frame, frames):
             S.box(ang(a, 61, 3), (5, 11, 4), BRONZE, turn(roll=a - math.pi / 2), 1)
         else:
             S.box(ang(a, 70, 8), (6, 9, 3), BLACK, turn(roll=a - math.pi / 2), 1)
-    S.cyl((0, 0, 0), (0, 0, 3), 57, 57, BLACK, 48)
+    wedges(-2, 3, 24, 57, BLACK, 9, .2)
     S.torus((0, 0, 4), 47, 4.5, IRON, nu=64)
     S.torus((0, 0, 7), 34, 6, STEEL, nu=56)
     S.cyl((0, 0, 3), (0, 0, 10), 27, 25, BLACK, 32)
@@ -475,6 +557,9 @@ def fist(side, frame, frames):
     S.torus((0, 0, 28), 36, 3.5, IRON, a0=a_mid - 1.6, a1=a_mid + 1.2, nu=40)
     # the hand: great square blocks in an arc round the lower outer side, each panelled, bolted and marked
     def cube(c, size, roll, mark):
+        with S.one():
+            block(c, size, roll, mark)
+    def block(c, size, roll, mark):
         M = turn(roll=roll, yaw=out * .12)
         c = np.array(c, float)
         size = tuple(v * 1.12 for v in size)
@@ -513,7 +598,7 @@ def fist(side, frame, frames):
         S.cyl((mx(p0[0]), p0[1], p0[2]), (mx(p1[0]), p1[1], p1[2]), 6, 6, IRON, 12)
         mid = [(p0[i] + p1[i]) / 2 for i in range(3)]
         S.march_ball((mx(mid[0]), mid[1], mid[2] + 4), 5.5, GOLD)
-    return S.image()
+    return S.pieces()
 
 # ---------- its name ----------
 def name(font_path):
@@ -545,14 +630,31 @@ def name(font_path):
     img.paste(face, (0, 0), m)
     return img
 
+def atlas(groups):
+    """every piece of every group packed on one sheet, and where each one goes"""
+    every = [(k, i, p) for k, ps in groups.items() for i, p in enumerate(ps)]
+    W, x, y, row, spots = 512, 0, 0, 0, {}
+    for k, i, p in sorted(every, key=lambda e: -e[2][3].height):
+        w, h = p[3].size
+        if x + w > W:
+            x, y, row = 0, y + row + 1, 0
+        spots[k, i] = (x, y)
+        x, row = x + w + 1, max(row, h)
+    sheet = Image.new('RGBA', (W, y + row), (0, 0, 0, 0))
+    data = {}
+    for k, ps in groups.items():
+        data[k] = []
+        for i, (_, dx, dy, im) in enumerate(ps):
+            sheet.paste(im, spots[k, i])
+            data[k].append([spots[k, i][0], spots[k, i][1], im.width, im.height, dx, dy])
+    sheet.save(os.path.join(FX, 'jiki-rotten-parts.png'))
+    with open(os.path.join(FX, 'jiki-rotten-parts.json'), 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    print({k: len(v) for k, v in data.items()}, sheet.size)
+
 if __name__ == '__main__':
-    skull().save(os.path.join(FX, 'jiki-rotten-skull.png'))
+    groups = {'skull': skull(), 'jaw': jaw(), 'left': fist(-1), 'right': fist(1)}
     print('eyes', EYES)
-    jaw().save(os.path.join(FX, 'jiki-rotten-jaw.png'))
-    for who, side in (('left', -1), ('right', 1)):
-        strip = Image.new('RGBA', (FIST * 3, FIST), (0, 0, 0, 0))
-        for i in range(3):
-            strip.paste(fist(side, i, 3), (FIST * i, 0))
-        strip.save(os.path.join(FX, f'jiki-rotten-{who}.png'))
+    atlas(groups)
     if len(sys.argv) > 1:
         name(sys.argv[1]).save(os.path.join(FX, 'jiki-rotten-name.png'))

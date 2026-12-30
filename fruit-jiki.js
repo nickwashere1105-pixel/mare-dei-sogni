@@ -1038,8 +1038,12 @@
   const heardBy = (q, W) => q.mine || hypot(q.sx - W.player.x, q.sy - W.player.y) < 1000;
   const rotten = K.move('Punk Rotten', 'All the metal of the island builds a spiked skull and two spiked fists over it. They hammer everything below, then come down together.', 'jikirotten', 900, [1.1, .4, .6], 60, 130, 60, { parts: 'jikirotten', short: 'Rotten', icon: 'jiki_beam', knock: 0, radius: 0, jetBlow: 1 });
   const ART = {};
-  if (typeof Image !== 'undefined') for (const k of ['skull', 'jaw', 'left', 'right', 'name']) { ART[k] = new Image(); ART[k].src = 'fx/jiki-rotten-' + k + '.png'; }
+  if (typeof Image !== 'undefined') for (const k of ['parts', 'name']) { ART[k] = new Image(); ART[k].src = 'fx/jiki-rotten-' + k + '.png'; }
   const ready = (k) => ART[k] && ART[k].complete && ART[k].naturalWidth;
+  // where every piece of junk sits: [x, y, w, h on the sheet, x, y in the thing it belongs to]
+  let JUNKS = null;
+  if (typeof fetch === 'function') fetch('fx/jiki-rotten-parts.json').then((r) => r.json()).then((d) => { JUNKS = d; }).catch(() => {});
+  const junkReady = () => JUNKS && ready('parts');
   function summon(c, m, mine, W) {
     const q = { x: c.x, y: c.y, sx: c.x, sy: c.y, t: 0, m, mine, got: new Set(), next: 0, lands: [], beat: {}, punches: [] };
     for (let i = 0; i < ROT.n; i++) { const side = i % 2 ? 1 : -1, sd = (c.x * 7 + c.y * 13 + i * 97) % 997; q.punches.push({ side, x: c.x + side * (90 + rnd(sd) * 420), y: c.y - 10 + rnd(sd + 1) * 260, at: ROT.rain + i * ROT.every }); }
@@ -1069,21 +1073,32 @@
       if (q.t > ROT.end) ROTTENS.splice(i, 1);
     }
   }
-  // a picture that comes together out of its own pieces (u 0..1), and flies apart again (b, seconds since)
-  function tiles(ctx, img, sx, sy, sw, sh, dx, dy, u, b, seed) {
-    if (u >= 1 && b <= 0) { ctx.drawImage(img, sx, sy, sw, sh, ev(dx), ev(dy), sw * 2, sh * 2); return; }
-    const T = 22;
-    for (let j = 0; j * T < sh; j++) for (let i = 0; i * T < sw; i++) {
-      const n = seed + i * 31 + j * 57, w = min(T, sw - i * T), h = min(T, sh - j * T), p = clamp((u - rnd(n) * .55) / .45, 0, 1); if (p <= 0) continue;
-      let ox = 0, oy = 0;
-      if (p < 1) { const a = rnd(n + 1) * 6.283, far = (1 - p) * (1 - p) * (380 + rnd(n + 2) * 300); ox = cos(a) * far; oy = sin(a) * far * .7; }
-      if (b > 0) { if (b > .7 && (floor(b * 30) + i + j) % 2) continue; const vx = (i * T - sw / 2) * 5 + (rnd(n + 3) - .5) * 260, vy = (j * T - sh / 2) * 4 - 160 - rnd(n + 4) * 240; ox += vx * b; oy += vy * b + 700 * b * b; }
-      const X = ev(dx + i * T * 2 + ox), Y = ev(dy + j * T * 2 + oy);
-      // a piece on the move is a jagged shard of the picture, not a square of it
-      const shard = p < 1 || b > 0;
-      if (shard) { ctx.save(); ctx.beginPath(); ctx.moveTo(X + rnd(n + 5) * w, Y); ctx.lineTo(X + w * 2, Y + rnd(n + 6) * h); ctx.lineTo(X + w * 2 - rnd(n + 7) * w, Y + h * 2); ctx.lineTo(X, Y + h * 2 - rnd(n + 8) * h); ctx.closePath(); ctx.clip(); }
-      ctx.drawImage(img, sx + i * T, sy + j * T, w, h, X, Y, w * 2, h * 2);
-      if (shard) ctx.restore();
+  // one piece of junk, turned by quarters so its pixels stay square
+  function junk(ctx, P, x, y, turns) {
+    const [sx, sy, w, h] = P;
+    if (!turns) { ctx.drawImage(ART.parts, sx, sy, w, h, ev(x), ev(y), w * 2, h * 2); return; }
+    ctx.save(); ctx.translate(ev(x + w), ev(y + h)); ctx.rotate(turns * PI / 2); ctx.drawImage(ART.parts, sx, sy, w, h, -w, -h, w * 2, h * 2); ctx.restore();
+  }
+  // once it stands whole it is one picture, so a frame draws it in one go
+  const WHOLE = {};
+  function whole(group) {
+    if (WHOLE[group]) return WHOLE[group];
+    const L = JUNKS[group], x = min(...L.map((P) => P[4])), y = min(...L.map((P) => P[5])), c = document.createElement('canvas'); c.width = max(...L.map((P) => P[4] + P[2])) - x; c.height = max(...L.map((P) => P[5] + P[3])) - y;
+    const g = c.getContext('2d'); for (const P of L) g.drawImage(ART.parts, P[0], P[1], P[2], P[3], P[4] - x, P[5] - y, P[2], P[3]);
+    return (WHOLE[group] = { c, x, y });
+  }
+  // a thing built of junk: each piece flies in by itself and clanks home, the farthest first (u 0..1), and later drops off (b, seconds since)
+  function built(ctx, group, dx, dy, u, b, seed) {
+    const list = JUNKS[group], n = list.length;
+    if (u >= 1 && b <= 0) { const W_ = whole(group); ctx.drawImage(W_.c, ev(dx + W_.x * 2), ev(dy + W_.y * 2), W_.c.width * 2, W_.c.height * 2); return; }
+    for (let i = 0; i < n; i++) {
+      const P = list[i], k = seed + i * 13, from = i / n * .5 + rnd(k) * .2, p = clamp((u - from) / .3, 0, 1); if (p <= 0) continue;
+      let x = dx + P[4] * 2, y = dy + P[5] * 2, turns = 0;
+      if (p < 1) { const a = rnd(k + 1) * 6.283, far = (1 - p * p) * (420 + rnd(k + 2) * 380); x += cos(a) * far; y += sin(a) * far * .7 - sin(p * PI) * 60; turns = floor((1 - p) * 7 + rnd(k + 3) * 4) % 4; }
+      if (b > 0) { const s = max(0, b - rnd(k + 4) * .25); if (s > 0) { if (s > .8 && (floor(s * 30) + i) % 2) continue; x += ((P[4] - 100) * 1.6 + (rnd(k + 5) - .5) * 380) * s; y += (-120 - rnd(k + 6) * 260) * s + 760 * s * s; turns = floor(s * (6 + rnd(k + 7) * 8)) % 4; } }
+      junk(ctx, P, x, y, turns);
+      // the clank as it fits into place
+      const since = u - from - .3; if (b <= 0 && u < 1 && since >= 0 && since < .03 && i % 3 === 0) { ctx.fillStyle = '#ffffff'; const cx = ev(x + P[2]), cy = ev(y + P[3]); ctx.fillRect(cx - 8, cy, 18, 2); ctx.fillRect(cx, cy - 8, 2, 18); }
     }
   }
   // where a fist is, by its middle
@@ -1127,14 +1142,16 @@
       if (t < ROT.up + .1) for (let i = 0; i < 150; i++) {
         const start = rnd(i + 200) * 1.1, k = clamp((t - start) / .5, 0, 1); if (k <= 0 || k >= 1) continue;
         const gx = x + (rnd(i + 201) - .5) * 1300, gy = y + 40 + (rnd(i + 202) - .3) * 560, to = i % 3 === 0 ? [x, y - 270] : [x + (i % 3 === 1 ? -468 : 468), y - 130];
-        for (let tail = 3; tail >= 0; tail--) { const kk = max(0, k - tail * .05), px = gx + (to[0] - gx) * kk * kk, py = gy + (to[1] - gy) * kk - sin(kk * PI) * 90, w = 6 + floor(rnd(i + 203) * 4) * 4; if (tail) { ctx.fillStyle = `rgba(170,130,255,${.5 - tail * .12})`; ctx.fillRect(ev(px), ev(py), ev(w / 2), ev(w / 2)); } else { ctx.fillStyle = '#140e26'; ctx.fillRect(ev(px) - 2, ev(py) - 2, w + 4, w * .7 + 4); ctx.fillStyle = i % 4 === 0 ? '#c4682e' : i % 7 === 0 ? '#d0a03c' : '#848cb4'; ctx.fillRect(ev(px), ev(py), w, ev(w * .7)); ctx.fillStyle = '#ced4f0'; ctx.fillRect(ev(px), ev(py), w, 2); } }
+        const px = gx + (to[0] - gx) * k * k, py = gy + (to[1] - gy) * k - sin(k * PI) * 90;
+        for (let tail = 3; tail >= 1; tail--) { const kk = max(0, k - tail * .05); ctx.fillStyle = `rgba(170,130,255,${.5 - tail * .12})`; ctx.fillRect(ev(gx + (to[0] - gx) * kk * kk), ev(gy + (to[1] - gy) * kk - sin(kk * PI) * 90), 8, 8); }
+        if (junkReady()) { const L = JUNKS[i % 2 ? 'skull' : 'left']; junk(ctx, L[floor(rnd(i + 204) * L.length)], px, py, floor(k * 9 + i) % 4); }
       }
       const jit = t >= ROT.up && t < ROT.up + .5 ? (step % 2 ? 6 : -6) : 0, top = y - 536 + sin(t * 3) * 6, sx_ = x - 360 + jit;
-      if (ready('skull') && b < 1.1) {
-        tiles(ctx, ART.skull, 0, 0, ART.skull.width, ART.skull.height, sx_, top, u, max(0, b), 11);
+      if (junkReady() && b < 1.3) {
+        built(ctx, 'skull', sx_, top, u, max(0, b), 11);
         // the jaw drops as it roars, and chatters as the fists strike
         const open = t < ROT.up ? 0 : t < ROT.rain ? 46 * smooth((t - ROT.up) / .12) * (1 - .4 * smooth((t - 2.05) / .25)) : 16 + Math.abs(sin((t - ROT.rain) * PI / ROT.every)) * 16 + (t >= ROT.wind ? 26 : 0);
-        tiles(ctx, ART.jaw, 0, 0, ART.jaw.width, ART.jaw.height, x - 84 + jit, top + 478 + open * .7, u, max(0, b), 23);
+        built(ctx, 'jaw', x - 84 + jit, top + 478 + open * .7, u, max(0, b), 23);
         // its eyes
         if (t >= ROT.up && b < 0) for (const side of [-1, 1]) {
           const ex = ev(x + side * 32 + jit), ey = ev(top + 372), flare = t < ROT.up + .2 || t >= ROT.wind ? 2 : 1;
@@ -1144,10 +1161,10 @@
       }
       // the fists
       for (const side of [-1, 1]) {
-        const k = side < 0 ? 'left' : 'right'; if (!ready(k) || b >= 1.1) continue;
-        const F = fistAt(q, side), w = ART[k].width / 3, frame = floor(t * (F.spin || F.fast ? 30 : 8)) % 3;
-        if (F.fast && F.from) for (const [back, al] of [[.45, .22], [.22, .4]]) { ctx.globalAlpha = al; ctx.drawImage(ART[k], frame * w, 0, w, w, ev(F.at[0] + (F.from[0] - F.at[0]) * back - w), ev(F.at[1] + (F.from[1] - F.at[1]) * back - w), w * 2, w * 2); ctx.globalAlpha = 1; }
-        tiles(ctx, ART[k], frame * w, 0, w, w, F.at[0] - w, F.at[1] - w, u, max(0, b), side < 0 ? 41 : 53);
+        const k = side < 0 ? 'left' : 'right'; if (!junkReady() || b >= 1.3) continue;
+        const F = fistAt(q, side), w = 290, shake = F.spin ? (step % 2 ? 4 : -4) : 0;
+        if (F.fast && F.from) for (const [back, al] of [[.45, .22], [.22, .4]]) { ctx.globalAlpha = al; built(ctx, k, F.at[0] + (F.from[0] - F.at[0]) * back - w, F.at[1] + (F.from[1] - F.at[1]) * back - w, 1, 0, 0); ctx.globalAlpha = 1; }
+        built(ctx, k, F.at[0] - w + shake, F.at[1] - w, u, max(0, b), side < 0 ? 41 : 53);
       }
       // the roar: rings off the skull
       for (const [late, col] of [[0, '#ffffff'], [.1, '#b48cff'], [.22, '#7c4ce0']]) { const a = t - ROT.up - late; if (a < 0 || a > .45) continue; const r = 80 + a * 1500, th = ev(16 - a * 30) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 5 / r) { if (a > .3 && sin(an * 23) < 0) continue; ctx.fillRect(ev(x + cos(an) * r), ev(y - 190 + sin(an) * r * .6), th, th); } }
