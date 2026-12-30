@@ -24,8 +24,11 @@ MATS = [
     ramp('240a26', '460f30', '6e1a3a', '982c40', 'c4484c', 'ee7c70'),   # 6 crimson
     ramp('0c0818', '120c22', '18102c', '1e1436', '241a40', '2c204c'),   # 7 hollow
     ramp('5a28c0', '7c48e8', 'a070ff', 'c4a4ff', 'e6d8ff', 'ffffff'),   # 8 glow
+    ramp('1e1022', '341a24', '4e2a28', '6e4030', '8e5a3c', 'b07c50'),   # 9 wood
+    ramp('2a2030', '4a3c2c', '6e602c', '968a34', 'c2b648', 'eee480'),   # 10 brass gone green
+    ramp('0e0a1a', '161226', '1f1a34', '2b2646', '3b365c', '524c78'),   # 11 black iron
 ]
-IRON, STEEL, SPIKE, BONE, GOLD, BRONZE, CRIMSON, HOLLOW, GLOW = range(9)
+IRON, STEEL, SPIKE, BONE, GOLD, BRONZE, CRIMSON, HOLLOW, GLOW, WOOD, OLIVE, BLACK = range(12)
 RIM = np.array([172, 130, 255], float)
 LIGHT = np.array([-.5, .62, .6]); LIGHT /= np.linalg.norm(LIGHT)
 BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + .5) / 16 - .5
@@ -159,6 +162,17 @@ class Scene:
                 for k in ((0, 1, 2), (0, 2, 3)):
                     self.tri(np.array([q[i_][0] for i_ in k]), np.array([q[i_][1] for i_ in k]), mat, pid)
 
+    def march_ball(self, c, r, mat):
+        c = np.array(c, float)
+        pid = self.new()
+        n, m = 14, 9
+        at = lambda i, j: np.array([math.sin(j / m * math.pi) * math.cos(i / n * math.tau), math.cos(j / m * math.pi), math.sin(j / m * math.pi) * math.sin(i / n * math.tau)])
+        for i in range(n):
+            for j in range(m):
+                q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
+                for k in ((0, 1, 2), (0, 2, 3)):
+                    self.tri(np.array([c + q[t] * r for t in k]), np.array([q[t] for t in k]), mat, pid)
+
     def march(self, sdf, centre, reach, paint):
         """a smooth solid given by its distance field, in the model's own space"""
         inv = self.view.T   # orthonormal
@@ -250,204 +264,255 @@ def seg(p, a, b):
     t = np.clip((pa @ ba) / (ba @ ba), 0, 1)
     return np.linalg.norm(pa - ba * t[..., None], axis=-1)
 
-# ---------- the skull and the iron behind it ----------
-SKULL = (300, 260, 150, 122)
+# ---------- the skull and everything behind it ----------
+SKULL = (360, 310, 180, 168)
 EYES = []
 
+def band(S, c, R, width, thick, mat, M, n=64, a0=0, a1=math.tau):
+    """a flat hoop: wide, thin, made of plates set edge to edge"""
+    pid = S.new()
+    c = np.array(c, float)
+    def at(a, dr, dw):   # round the hoop, out from it, across it
+        return c + M @ np.array([math.cos(a) * (R + dr), dw, math.sin(a) * (R + dr)])
+    for i in range(n):
+        u, v = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        for dr, sg in ((thick / 2, 1), (-thick / 2, -1)):
+            nu, nv = M @ np.array([math.cos(u), 0, math.sin(u)]) * sg, M @ np.array([math.cos(v), 0, math.sin(v)]) * sg
+            q = [at(u, dr, -width / 2), at(v, dr, -width / 2), at(v, dr, width / 2), at(u, dr, width / 2)]
+            S.tri(np.array([q[0], q[1], q[2]]), np.array([nu, nv, nv]), mat, pid)
+            S.tri(np.array([q[0], q[2], q[3]]), np.array([nu, nv, nu]), mat, pid)
+        for dw, sg in ((width / 2, 1), (-width / 2, -1)):
+            S.face([at(u, -thick / 2, dw), at(v, -thick / 2, dw), at(v, thick / 2, dw), at(u, thick / 2, dw)], mat, pid, M @ np.array([0, sg, 0]))
+
 def skull():
-    S = Scene(*SKULL, turn(yaw=0, pitch=.2))
+    S = Scene(*SKULL, turn(pitch=.16))
     r = random.Random(7)
-    # the dark engine behind: a drum studded with plates, rings and vents
-    S.cyl((0, 0, -52), (0, 0, -30), 66, 66, IRON, 36)
-    for i in range(90):
-        a, d = r.uniform(0, math.tau), r.uniform(30, 66)
-        mat = r.choice([IRON, IRON, IRON, STEEL])
-        S.box((math.cos(a) * d, math.sin(a) * d * .9, -28 + r.uniform(-4, 4)), (r.randint(7, 18), r.randint(5, 13), r.randint(6, 12)), mat, turn(roll=a + r.choice([0, math.pi / 2])), 1.5)
-    S.torus((0, 0, -30), 70, 6, IRON)
-    for i in range(20):
-        a = i / 20 * math.tau + .1
-        d = (math.cos(a), math.sin(a), 0)
-        S.spike((d[0] * 72, d[1] * 72, -30), d, 17, 4.5, STEEL, None)
-    # a crimson wheel high on the right and a golden one high on the left
-    for sx, mat in ((1, CRIMSON), (-1, GOLD)):
-        c = (sx * 74, 44, -30)
-        M = turn(yaw=sx * .5, pitch=-.25)
-        S.torus(c, 26, 7, mat, M)
-        S.torus(c, 15, 4, IRON, M)
-        S.cyl((c[0], c[1], c[2] - 6), (c[0] + sx * 3, c[1] + 2, c[2] + 8), 9, 7, STEEL)
-        for k in range(6):
-            a = k / 6 * math.tau
-            d = M @ np.array([math.cos(a), math.sin(a), 0])
-            S.box(np.array(c) + d * 16, (20, 4, 4), IRON, M @ turn(roll=a), 1)
-            S.spike(np.array(c) + d * 31, d, 14, 4, SPIKE, None)
-    # arms out to the sides, the right one crossed like an anchor
-    for sx in (-1, 1):
-        S.cyl((sx * 50, -16, -26), (sx * 112, -20, -16), 8, 6, IRON)
-        for k in (66, 82, 98):
-            S.cyl((sx * k, -17 - (k - 66) * .06, -23 + (k - 66) * .16), (sx * (k + 6), -17.4 - (k - 66) * .06, -22 + (k - 66) * .16), 10, 10, GOLD if k == 82 else STEEL)
-        S.box((sx * 120, -20, -14), (20, 24, 18), STEEL, turn(roll=sx * .25, yaw=-sx * .3), 4)
-        S.box((sx * 133, -20, -12), (10, 34, 10), IRON if sx < 0 else GOLD, turn(roll=sx * .12), 3)
-        S.spike((sx * 120, -9, -10), (sx * .4, 1, 0), 18, 5)
-        S.spike((sx * 120, -31, -10), (sx * .4, -1, 0), 14, 5)
-    # the crown: great white blades fanning up from behind the brow
-    for deg, ln, wd, z in [(157, 50, 8.5, -16), (23, 50, 8.5, -16), (137, 66, 10.5, -10), (43, 66, 10.5, -10), (115, 74, 11.5, -5), (65, 74, 11.5, -5), (90, 80, 13, 0)]:
+    # a thicket of dark machinery at the very back
+    for i in range(150):
+        x, y = r.uniform(-84, 84), r.uniform(-40, 74)
+        if (x / 90) ** 2 + ((y - 14) / 64) ** 2 > 1:
+            continue
+        mat = r.choice([BLACK, BLACK, IRON, IRON, STEEL])
+        S.box((x, y, -62 + r.uniform(-6, 6)), (r.randint(7, 20), r.randint(5, 16), r.randint(6, 12)), mat, turn(roll=r.choice([0, 0, .5, -.5, math.pi / 2])), 1.5)
+        if i % 9 == 0:
+            S.spike((x, y, -56), (x, y - 14, 10), 20, 3.5, STEEL, None)
+    # the great ship's wheel of wood, its spokes ending in knobbed handles
+    S.torus((0, -4, -44), 92, 8, WOOD, nu=80)
+    S.torus((0, -4, -42), 80, 3, WOOD, nu=80)
+    for k in range(8):
+        a = k / 8 * math.tau + .12 * 0
+        if k == 2:
+            continue
+        d = np.array([math.cos(a), math.sin(a), 0])
+        side = np.array([-d[1], d[0], 0])
+        o = np.array([0, -4, -44.0])
+        S.cyl(o + d * 30, o + d * 122, 6, 5, WOOD, 12)
+        S.cyl(o + d * 106, o + d * 111, 8, 8, GOLD, 12)
+        S.cyl(o + d * 121 - side * 10, o + d * 121 + side * 10, 5.5, 5.5, WOOD, 12)
+        for e in (-1, 1):
+            S.march_ball(o + d * 121 + side * e * 11, 7, WOOD)
+    # two tall towers of iron standing out of it, one gilded and one red
+    for sx, mat, lean in ((-1, GOLD, .24), (1, CRIMSON, -.24)):
+        M = turn(roll=lean)
+        base = np.array([sx * 58, 30, -46.0])
+        for k, (w, h, up) in enumerate([(30, 26, 14), (24, 30, 42), (19, 24, 68), (13, 14, 86)]):
+            S.box(base + M @ np.array([0, up, 0]), (w, h, 18), mat, M, 2.5)
+            S.box(base + M @ np.array([0, up, 10]), (w * .45, h * .6, 3), BLACK, M, 1)
+            S.box(base + M @ np.array([0, up + h / 2, 3]), (w + 6, 4, 20), IRON if k % 2 else mat, M, 1)
+        S.spike(base + M @ np.array([0, 92, 0]), M @ np.array([0, 1, 0]), 22, 6, SPIKE, IRON)
+        for k in range(3):
+            S.spike(base + M @ np.array([sx * 13, 26 + k * 24, 0]), M @ np.array([sx, .35, 0]), 18, 4.5, STEEL, IRON)
+    # a silver cog with blades, hugging the lower half of the head
+    S.torus((0, -10, -16), 56, 7, STEEL, nu=72)
+    S.torus((0, -10, -12), 45, 4, IRON, nu=72)
+    for i in range(18):
+        a = i / 18 * math.tau + .09
+        d = np.array([math.cos(a), math.sin(a), 0])
+        S.box(np.array([0, -10, -12.0]) + d * 50, (16, 7, 8), IRON if i % 2 else STEEL, turn(roll=a), 1.5)
+        if d[1] < .5:
+            S.spike(np.array([0, -10, -16.0]) + d * 61, d, 30 if i % 2 else 20, 6, SPIKE, IRON)
+    # the mane: great white blades bursting from the brow, a long row behind and a short one in front
+    for deg, ln, wd in [(90, 108, 15), (68, 100, 14), (112, 100, 14), (46, 90, 13), (134, 90, 13), (24, 72, 11.5), (156, 72, 11.5), (3, 52, 9.5), (177, 52, 9.5)]:
         a = math.radians(deg)
-        d = (math.cos(a), math.sin(a), .16)
-        base = (math.cos(a) * 36, math.sin(a) * 34 + 4, z)
-        S.spike(base, d, ln, wd, SPIKE, IRON)
-    S.torus((0, 4, -2), 40, 6, STEEL, a0=math.radians(5), a1=math.radians(175))
-    # the skull itself
-    K, mid = 1.2, np.array([0, -6, 10.0])
+        d = (math.cos(a), math.sin(a), .1)
+        S.spike((math.cos(a) * 25, math.sin(a) * 22 + 16, -6), d, ln, wd, SPIKE, IRON)
+    for deg, ln, wd in [(79, 64, 10), (101, 64, 10), (57, 62, 10), (123, 62, 10), (36, 52, 9), (144, 52, 9)]:
+        a = math.radians(deg)
+        d = (math.cos(a) * .9, math.sin(a) * .9, .45)
+        S.spike((math.cos(a) * 20, math.sin(a) * 18 + 18, 8), d, ln, wd, SPIKE, IRON)
+    # the skull: a round dome, pinched in under the cheeks, running down into a long narrow mouth
+    K, mid = 1.18, np.array([0, -6, 12.0])
     def bone(P):
         p = (P - mid) / K + mid
-        head = ellip(p, (0, 8, 6), (36, 36, 32))
-        cheek = rbox(p, (0, -18, 16), (31, 14, 18), 9)
-        muzzle = rbox(p, (0, -32, 18), (21, 14, 17), 6)
-        d = smin(smin(head, cheek, 8), muzzle, 7)
+        dome = ellip(p, (0, 6, 8), (34, 33, 29))
+        cheek = rbox(p, (0, -15, 16), (27, 11, 17), 9)
+        muzzle = rbox(p, (0, -31, 20), (15, 17, 14), 5)
+        d = smin(smin(dome, cheek, 7), muzzle, 6)
         for sx in (-1, 1):
-            d = np.maximum(d, -ellip(p, (sx * 15, -3, 38), (12.5, 10, 17)))
-            d = np.maximum(d, -ellip(p, (sx * 37, -15, 22), (8, 10, 15)))
-        nose = np.maximum(np.maximum(np.abs(p[..., 0]) - (-12 - p[..., 1]) * .55, p[..., 1] + 12), -p[..., 1] - 25)
-        d = np.maximum(d, -np.maximum(nose, 26 - p[..., 2]))
-        for sx in (-1, 1):   # heavy brows that make it scowl
-            brow = seg3(p, (sx * 2, 1, 36), (sx * 29, 13, 28)) - 4.6
-            d = smin(d, brow, 3)
+            d = np.maximum(d, -ellip(p, (sx * 29, -27, 26), (12, 12, 20)))   # hollow cheeks
+            eye = np.maximum(ellip(p, (sx * 13.5, -9, 36), (9.5, 11.5, 15)), p[..., 1] - (-2 + sx * p[..., 0] * .42 - 3))
+            d = np.maximum(d, -eye)
         return d * K
     def paint(P):
         p = (P - mid) / K + mid
         m = np.full(p.shape[:-1], BONE)
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
         for sx in (-1, 1):
-            m[(ellip(p, (sx * 15, -3, 38), (13.5, 11, 18)) < 0) & (z < 36)] = HOLLOW
-            # a heavy slanting brow over each socket
-        m[(y > 2.5 - np.abs(x) * .0) & (y < -100)] = BONE
-        m[(np.abs(x) < (-12 - y) * .55 + .6) & (y < -12) & (y > -25) & (z > 20)] = HOLLOW
-        crack = [(9, 46), (3, 33), (15, 25), (8, 17), (20, 10), (17, 1)]
-        line = np.minimum.reduce([seg(p, a, b) for a, b in zip(crack, crack[1:])] + [seg(p, (15, 25), (29, 28)), seg(p, (8, 17), (-2, 10))])
-        m[(line < 1.5) & (z > 0)] = HOLLOW
+            eye = np.maximum(ellip(p, (sx * 13.5, -9, 36), (10.5, 12.5, 16)), y - (-2 + sx * x * .42 - 2))
+            m[(eye < 0) & (z < 38)] = HOLLOW
+        # a nose like an upturned heart
+        nose = np.minimum(np.hypot(x - 2.6, y + 23), np.hypot(x + 2.6, y + 23)) < 3.4
+        nose |= (np.abs(x) < (y + 29) * .0 + (-18 - y) * -0 + 5.6 - np.abs(y + 21.5) * 1.1)
+        m[nose & (z > 14)] = HOLLOW
+        # the split running down the right of its brow, forking
+        lines = [[(10, 36), (7, 26), (16, 20), (10, 11), (19, 5), (15, -1)], [(16, 20), (27, 23), (31, 18)], [(10, 11), (3, 7), (4, 2)], [(19, 5), (27, 3)], [(7, 26), (0, 23)]]
+        d = np.minimum.reduce([seg(p, a, b) for l in lines for a, b in zip(l, l[1:])])
+        m[(d < 1.9) & (z > 0)] = HOLLOW
+        for k in (-7.5, 0, 7.5):   # the gaps between its front teeth
+            m[(np.abs(x - k) < .9) & (y < -33) & (z > 16)] = HOLLOW
         return m
-    S.march(bone, (0, -6, 10), 74, paint)
-    for i in range(7):   # the upper teeth
-        x = -21.6 + i * 7.2
-        S.box((x, -54, 39 - abs(x) * .12), (6.4, 12, 7), BONE, None, 1.6)
-        if i in (1, 5):
-            S.spike((x, -59, 39 - abs(x) * .12), (0, -1, 0), 12, 3.4, BONE, None)
-    # the iron under its chin
-    S.box((0, -74, 0), (78, 13, 22), IRON, None, 3)
+    S.march(bone, (0, -8, 12), 68, paint)
+    # its long teeth
+    for i in range(5):
+        x = -12 + i * 6
+        ln = [10, 17, 13, 17, 10][i]
+        x, ln, z = x * K, ln * K, 30 - abs(x) * .15
+        S.box((x, -54 - ln / 2 + 3, z), (5.8, ln, 6), BONE, None, 1.8)
+        S.spike((x, -54 - ln + 4, z), (0, -1, 0), 7, 3, BONE, None)
+    # the broad flat hoop of gold, slung slantwise across its brow, bristling
+    M = turn(roll=.4) @ turn(pitch=.34)
+    c = np.array([0, 57, 2.0])
+    band(S, c, 68, 12, 5, OLIVE, M)
+    for dw in (-6.5, 6.5):
+        band(S, c + M @ np.array([0, dw, 0]), 68, 2.4, 7, GOLD, M)
+    for i in range(16):
+        a = i / 16 * math.tau + .2
+        d = M @ np.array([math.cos(a), 0, math.sin(a)])
+        S.spike(c + d * 70, d, 22, 5.2, GOLD, None)
+        a += math.pi / 16
+        d = M @ np.array([math.cos(a), 0, math.sin(a)])
+        S.march_ball(c + d * 71, 2.6, IRON)
+    # pipes and clamps under the mouth, where the jaw has come away
     for sx in (-1, 1):
-        S.box((sx * 46, -72, 4), (22, 24, 22), IRON, turn(yaw=sx * .4, roll=sx * .15), 4)
-        S.box((sx * 46, -72, 17), (10, 10, 4), STEEL, turn(roll=sx * .15), 1.5)
-        S.cyl((sx * 24, -78, 6), (sx * 22, -98, 8), 4, 4, STEEL, 10)
-        S.cyl((sx * 24, -92, 7), (sx * 23, -98, 8), 6, 6, IRON, 10)
-    # the golden halo, hung at a slant round the whole head
-    M = turn(roll=.22) @ turn(pitch=math.pi / 2 - .36)
-    c = (0, -52, 8)
-    S.torus(c, 78, 6.5, GOLD, M, nu=80)
-    S.torus(c, 70, 2, IRON, M, nu=80)
-    for i in range(22):
-        a = i / 22 * math.tau + .12
-        d = M @ np.array([math.cos(a), math.sin(a), 0])
-        S.spike(np.array(c) + d * 82, d, 17, 4.6, GOLD, None)
-        a += math.pi / 22
-        d = M @ np.array([math.cos(a), math.sin(a), 0])
-        S.box(np.array(c) + d * 78, (6, 6, 14), BRONZE if i % 3 else STEEL, M @ turn(roll=a), 1.5)
+        S.box((sx * 33, -56, 4), (20, 15, 18), IRON, turn(roll=sx * .45, yaw=sx * .3), 3)
+        S.cyl((sx * 16, -58, 10), (sx * 38, -80, 0), 3.5, 3.5, STEEL, 10)
+    S.box((0, -78, 0), (30, 10, 16), BLACK, None, 2)
+    for sx in (-7, 7):
+        S.cyl((sx, -78, 8), (sx, -94, 9), 3.2, 3.2, BLACK, 10)
     # where its eyes are on the picture, for the game to light them
     del EYES[:]
     for sx in (-1, 1):
-        v = S.view @ np.array([sx * 18, -2.4, 30.0])
+        v = S.view @ np.array([sx * 15.5, -13, 32.0])
         EYES.append((round(S.cx + v[0]), round(S.cy - v[1])))
     return S.image()
 
 def jaw():
-    S = Scene(84, 82, 42, 34, turn(pitch=.2))
+    S = Scene(84, 92, 42, 40, turn(pitch=.16))
     for sx in (-1, 1):
-        S.cyl((sx * 14, 32, -4), (sx * 9, 14, -2), 4.5, 4.5, STEEL, 10)
-        S.cyl((sx * 12, 26, -3), (sx * 11, 20, -3), 6, 6, IRON, 10)
-    S.box((0, 12, -4), (34, 12, 16), IRON, None, 3)
+        S.cyl((sx * 8, 40, -4), (sx * 8, 14, -2), 3.2, 3.2, BLACK, 10)
+    S.box((0, 16, -4), (22, 14, 14), BLACK, None, 3)
+    S.box((0, 7, -2), (30, 6, 14), IRON, None, 2)
     def chin(p):
-        d = smin(rbox(p, (0, -11, 6), (26, 14, 13), 8), rbox(p, (0, -26, 8), (16, 12, 12), 8), 9)
-        return np.maximum(d, p[..., 1] + 3)
+        d = smin(rbox(p, (0, -9, 6), (19, 13, 12), 5), rbox(p, (0, -27, 8), (13, 11, 11), 7), 6)
+        return np.maximum(d, p[..., 1] + 1)
     def paint(p):
         m = np.full(p.shape[:-1], BONE)
-        line = np.minimum(seg(p, (0, -3), (-4, -14)), seg(p, (-4, -14), (2, -21)))
-        m[line < 1.3] = HOLLOW
-        m[(seg(p, (-13, -20), (13, -20)) < 1) & (p[..., 2] > 10)] = HOLLOW
+        x, y, z = p[..., 0], p[..., 1], p[..., 2]
+        for k in (-7.5, 0, 7.5):
+            m[(np.abs(x - k) < .9) & (y > -14) & (z > 8)] = HOLLOW
+        m[(seg(p, (-16, -16), (16, -16)) < 1.1) & (z > 4)] = HOLLOW
         return m
-    S.march(chin, (0, -16, 6), 40, paint)
-    for i in range(7):
-        x = -18 + i * 6
-        h = 12 if i in (1, 5) else 8
-        S.spike((x, -4, 17 - abs(x) * .15), (0, 1, 0), h + 3, 3.2, BONE, None)
+    S.march(chin, (0, -18, 6), 38, paint)
+    for i in range(4):
+        x = -11.2 + i * 7.5
+        S.box((x, 1, 15), (5.6, 8, 5), BONE, None, 2)
     return S.image()
 
-# ---------- the fists: a thick spiked wheel, and a great hand of machinery punching out of it ----------
-FIST = 224
+# ---------- the fists: a great spiked drum, and a hand of iron blocks clamped on its face ----------
+FIST = 290
 
-def fist(rimmat, side, frame, frames):
-    """side -1 is the left hand, 1 the right: each is turned in towards the skull"""
-    S = Scene(FIST, FIST, FIST / 2, FIST / 2 - 6, turn(yaw=side * .5, pitch=.22))
-    spin = frame / frames * (math.tau / 10) * side
+def fist(side, frame, frames):
+    """side -1 is the left one, 1 the right: each is turned in towards the skull"""
+    S = Scene(FIST, FIST, FIST / 2, FIST / 2, turn(yaw=-side * -.46, pitch=.14))
+    spin = frame / frames * (math.tau / 9) * side
     r = random.Random(3 if side < 0 else 4)
+    out = side   # which way is away from the skull
     ang = lambda a, rad, z=0: np.array([math.cos(a) * rad, math.sin(a) * rad, z])
-    # the wheel
-    S.cyl((0, 0, -24), (0, 0, 2), 60, 60, rimmat, 44)
-    S.cyl((0, 0, -34), (0, 0, -24), 44, 56, IRON, 36)
-    S.torus((0, 0, 3), 53, 7.5, rimmat, nu=64)
-    S.torus((0, 0, -13), 61, 3.5, IRON, nu=64)
-    S.cyl((0, 0, 2), (0, 0, 4), 45, 45, IRON, 40)
-    S.torus((0, 0, 5), 40, 4, STEEL)
-    S.torus((0, 0, 6), 27, 5, IRON)
-    S.cyl((0, 0, 4), (0, 0, 9), 22, 20, STEEL, 28)
-    for i in range(20):
-        a = spin + i / 20 * math.tau
-        S.box(ang(a, 53, 10), (9, 6, 5), rimmat if i % 2 else IRON, turn(roll=a + math.pi / 2), 1.5)
-    for i in range(12):
-        a = spin + i / 12 * math.tau
-        S.box(ang(a, 33, 7), (13, 4, 4), STEEL, turn(roll=a), 1)
-    # long white blades all round it, short golden ones between
-    for i in range(10):
-        a = spin + (i + .25) / 10 * math.tau
-        S.spike(ang(a, 58, -8), ang(a, 1, .24), 44, 9.5, SPIKE, IRON)
-        a += math.pi / 10
-        S.spike(ang(a, 59, -12), ang(a, 1, .12), 22, 5.5, GOLD, None)
-    # the forearm, out of the hub and down
-    s = -side   # the thumb is on the inner side
-    wheel_view, S.view = S.view, S.view * 1.16
-    S.cyl((0, 2, 4), (s * 3, -8, 36), 25, 23, IRON, 28)
-    S.cyl((0, 0, 12), (s * .5, -2, 18), 29, 29, rimmat, 30)
-    S.cyl((s * 2, -5, 26), (s * 2.5, -6.5, 31), 27, 27, STEEL, 30)
-    # armour over the back of the hand
-    tilt = turn(pitch=-.22)
-    S.box((s * 3, -12, 46), (62, 36, 24), STEEL, tilt, 7)
-    S.box((s * 3, -2, 57), (36, 17, 8), IRON, tilt, 3)
-    S.box((s * 3, -2, 62), (26, 9, 3), STEEL, tilt, 1.5)
-    S.cyl((s * 3, -1, 60), (s * 3, -1, 66), 5.5, 4.5, GOLD, 12)
-    for sx in (-1, 1):
-        S.box((s * 3 + sx * 26, -6, 56), (8, 22, 8), rimmat, tilt, 2)
-        S.cyl((sx * 24, 14, 10), (s * 3 + sx * 24, -4, 46), 4, 4, GOLD, 10)
-        S.cyl((sx * 27, 3, 14), (s * 3 + sx * 30, -16, 40), 3, 3, STEEL, 8)
-    # four great fingers curled shut under it, each three square plates with a gap between them
-    S.box((s * 3, -30, 50), (72, 10, 18), IRON, None, 2)
-    for i in range(4):
-        x = s * 3 + (i - 1.5) * 19
-        drop = abs(i - 1.5) * 3
-        S.box((x, -40 + drop, 60), (15, 17, 16), STEEL, turn(pitch=-.15), 2)
-        S.box((x, -40 + drop, 69), (9, 9, 3), IRON, turn(pitch=-.15), 1)
-        S.box((x, -58 + drop, 57), (15, 15, 15), STEEL, turn(pitch=.15), 2)
-        S.box((x, -58 + drop, 65.5), (9, 4, 2), IRON, turn(pitch=.15), .8)
-        S.box((x, -72 + drop, 48), (13, 11, 14), IRON, turn(pitch=.7), 1.5)
-        S.spike((x, -36 + drop, 69), (0, .3, 1), 12, 4.2, SPIKE, IRON)
-    # the thumb folded across them
-    S.cyl((s * 30, -12, 36), (s * 42, -26, 48), 10, 10, IRON, 14)
-    S.box((s * 41, -34, 54), (16, 25, 17), STEEL, turn(roll=s * .5), 2.5)
-    S.box((s * 32, -52, 66), (12, 20, 13), STEEL, turn(roll=s * 1.1), 2)
-    S.view = wheel_view
-    # loose machinery bolted to the outer side
-    S.box((-s * 41, -20, 26), (24, 34, 26), STEEL, turn(roll=-s * .3, yaw=-s * .2), 5)
-    S.box((-s * 44, -18, 41), (12, 18, 5), IRON, turn(roll=-s * .3), 1.5)
-    S.box((-s * 48, -43, 26), (18, 16, 20), IRON, turn(roll=-s * .6), 4)
-    for k in range(9):
-        S.box((-s * r.uniform(22, 40), r.uniform(8, 30), r.uniform(12, 22)), (r.randint(7, 14), r.randint(6, 12), 8), r.choice([IRON, STEEL, rimmat]), turn(roll=r.uniform(-.6, .6)), 1.5)
+    face = BRONZE if side < 0 else BLACK
+    # the drum, deep as a tyre
+    S.cyl((0, 0, -44), (0, 0, 0), 76, 76, BRONZE if side < 0 else BLACK, 52)
+    S.cyl((0, 0, -58), (0, 0, -44), 56, 72, BLACK, 40)
+    for z in (-34, -22, -10):
+        S.torus((0, 0, z), 76, 2.6, BLACK, nu=72)
+    S.torus((0, 0, -44), 76, 4, BRONZE, nu=72)
+    # its face: an orange rim cut with slots, black within, then silver rings round the hub
+    S.torus((0, 0, 1), 69, 7, BRONZE, nu=80)
+    for i in range(24):
+        a = spin + i / 24 * math.tau
+        if i % 3:
+            S.box(ang(a, 61, 3), (5, 11, 4), BRONZE, turn(roll=a - math.pi / 2), 1)
+        else:
+            S.box(ang(a, 70, 8), (6, 9, 3), BLACK, turn(roll=a - math.pi / 2), 1)
+    S.cyl((0, 0, 0), (0, 0, 3), 57, 57, BLACK, 48)
+    S.torus((0, 0, 4), 47, 4.5, IRON, nu=64)
+    S.torus((0, 0, 7), 34, 6, STEEL, nu=56)
+    S.cyl((0, 0, 3), (0, 0, 10), 27, 25, BLACK, 32)
+    S.torus((0, 0, 11), 18, 4, STEEL)
+    S.cyl((0, 0, 8), (0, 0, 17), 11, 8, IRON, 20)
+    # long white blades all round, banded at the root, and short gilt ones between
+    for i in range(9):
+        a = spin + (i + .3) / 9 * math.tau
+        d = ang(a, 1, .1)
+        base = ang(a, 73, -22)
+        S.cyl(base, base + unit(d) * 10, 12.5, 12, IRON, 16)
+        S.cyl(base + unit(d) * 9, base + unit(d) * 17, 10.5, 9.5, STEEL, 16)
+        S.spike(base + unit(d) * 16, d, 50, 8.8, SPIKE, None)
+        a += math.pi / 9
+        S.spike(ang(a, 74, -34), ang(a, 1, -.1), 30, 6.5, OLIVE if side < 0 else STEEL, IRON)
+    # a curved iron arm sweeping round the face to carry the hand
+    a_mid = math.radians(225 if out < 0 else 315)
+    S.torus((0, 0, 20), 36, 9, STEEL, a0=a_mid - 1.7, a1=a_mid + 1.3, nu=40)
+    S.torus((0, 0, 28), 36, 3.5, IRON, a0=a_mid - 1.6, a1=a_mid + 1.2, nu=40)
+    # the hand: great square blocks in an arc round the lower outer side, each panelled, bolted and marked
+    def cube(c, size, roll, mark):
+        M = turn(roll=roll, yaw=out * .12)
+        c = np.array(c, float)
+        size = tuple(v * 1.12 for v in size)
+        w, h, d = size
+        S.box(c, size, STEEL, M, 3)
+        at = lambda x, y, z: c + M @ np.array([x, y, z])
+        S.box(at(0, 0, d / 2), (w * .7, h * .7, 3), IRON, M, 1.2)
+        S.box(at(0, h / 2 + 1, 0), (w * .82, 5, d * .82), SPIKE, M, 1.2)
+        for x in (-1, 1):
+            for y in (-1, 1):
+                S.box(at(x * w * .41, y * h * .41, d / 2 + .5), (3, 3, 2), BLACK, M, .5)
+        z = d / 2 + 2.5
+        if mark == 'x':
+            for t in (-1, 1):
+                S.box(at(0, 0, z), (w * .5, 3.6, 2), SPIKE, M @ turn(roll=t * math.pi / 4), .6)
+        elif mark == 'h':
+            for x in (-1, 1):
+                S.box(at(x * w * .13, 0, z), (3.6, h * .4, 2), SPIKE, M, .6)
+            S.box(at(0, 0, z), (w * .26, 3.6, 2), SPIKE, M, .6)
+        elif mark == 'o':
+            S.torus(at(0, 0, z), min(w, h) * .2, 2.2, SPIKE, M)
+        else:
+            for y in (-1, 0, 1):
+                S.box(at(0, y * h * .16, z), (w * .46, 2.6, 2), BLACK, M, .5)
+    mx = lambda x: x * -out   # written for the left hand, mirrored for the right
+    cube((mx(-50), 12, 34), (34, 36, 28), mx(-.22), 'o')
+    cube((mx(-52), -28, 40), (38, 36, 32), mx(.2), 'h' if out < 0 else 'x')
+    cube((mx(-26), -58, 42), (36, 38, 32), mx(.62), 'v')
+    cube((mx(14), -66, 40), (32, 34, 30), mx(1.2), 'x' if out < 0 else 'h')
+    cube((mx(-14), -20, 34), (30, 26, 22), mx(.5), 'v')
+    # finger ends under the blocks, and pistons feeding them
+    for x, y, a in ((-72, -34, .2), (-52, -68, .7), (-16, -88, 1.25), (20, -90, 1.6)):
+        S.box((mx(x), y, 36), (20, 16, 24), IRON, turn(roll=mx(a)), 3)
+        S.box((mx(x * 1.1), y * 1.08, 40), (12, 9, 14), BLACK, turn(roll=mx(a)), 2)
+    for p0, p1 in (((0, 0, 20), (-46, 8, 30)), ((0, -6, 22), (-44, -30, 30)), ((6, -10, 20), (-18, -54, 32))):
+        S.cyl((mx(p0[0]), p0[1], p0[2]), (mx(p1[0]), p1[1], p1[2]), 6, 6, IRON, 12)
+        mid = [(p0[i] + p1[i]) / 2 for i in range(3)]
+        S.march_ball((mx(mid[0]), mid[1], mid[2] + 4), 5.5, GOLD)
     return S.image()
 
 # ---------- its name ----------
@@ -484,10 +549,10 @@ if __name__ == '__main__':
     skull().save(os.path.join(FX, 'jiki-rotten-skull.png'))
     print('eyes', EYES)
     jaw().save(os.path.join(FX, 'jiki-rotten-jaw.png'))
-    for who, mat, side in (('left', BRONZE, -1), ('right', CRIMSON, 1)):
+    for who, side in (('left', -1), ('right', 1)):
         strip = Image.new('RGBA', (FIST * 3, FIST), (0, 0, 0, 0))
         for i in range(3):
-            strip.paste(fist(mat, side, i, 3), (FIST * i, 0))
+            strip.paste(fist(side, i, 3), (FIST * i, 0))
         strip.save(os.path.join(FX, f'jiki-rotten-{who}.png'))
     if len(sys.argv) > 1:
         name(sys.argv[1]).save(os.path.join(FX, 'jiki-rotten-name.png'))
