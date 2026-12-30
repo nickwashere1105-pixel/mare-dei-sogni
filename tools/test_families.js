@@ -342,6 +342,23 @@ async function main() {
     check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
     check('no errors (Comet Blow)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // pistols mastery rank 3: the Spiral Shot
+    const { page, ctx, errors } = await open(S.url, 'flint');
+    await equip(page, 'izopistol');
+    const combo = async (xp) => { await page.evaluate((x) => { window.__game.player.wm = { pistol: x }; }, xp); await wait(2500); await scene(page);
+      await page.evaluate(() => { const g = window.__game, a = g.enemies.at(-1); a.def = { ...a.def, mass: 50 }; });
+      const n = 3;
+      for (let i = 0; i < n; i++) { await page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(page); await wait(200); }
+      await page.waitForFunction(() => window.__game.player.state === 'move'); await wait(200); await page.evaluate(() => { const g = window.__game, p = g.player, a = g.enemies.at(-1); window.GAME.DEV.put(p, a.x - 30, a.y); p.face = 0; p.lock = a; });
+      const before = await page.evaluate(() => window.__game.enemies.at(-1).hp);
+      await click(page, 'right'); const m = await move(page); await wait(2000);
+      return { m, d: await page.evaluate((b) => b - window.__game.enemies.at(-1).hp, before) }; };
+    const no = await combo(100), yes = await combo(200);
+    check('pistols below rank 3: the ordinary heavy', no.m && no.m.clip === 'heavy', JSON.stringify(no));
+    check('at rank 3 it is the Spiral Shot', yes.m && yes.m.clip === 'cast:pistolfin', JSON.stringify(yes));
+    check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
+    check('no errors (Spiral Shot)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
@@ -439,7 +456,13 @@ async function online() {
   await equip(J.page, 'ironfist'); await J.page.evaluate(() => { window.__game.player.wm.knuckles = 200; }); await wait(900);
   const fist = await act(async () => { const n = await J.page.evaluate(() => window.__game.player.wb.set.light.length); for (let i = 0; i < n; i++) { await click(J.page); await wait(330); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(150); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
   check(`a guest's Comet Blow: the host takes the damage (${fist.d}) and sees the move`, fist.d > 0 && fist.clips.includes('cast:fistfin'), JSON.stringify(fist));
-  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.knuckles || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
+  // the Spiral Shot from the guest, back as a Great Blade pirate
+  await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'flint', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await equip(J.page, 'izopistol'); await J.page.evaluate(() => { window.__game.player.wm.pistol = 200; }); await wait(900);
+  const shot = await act(async () => { const n = 3; for (let i = 0; i < n; i++) { await J.page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(J.page); await wait(200); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(150); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
+  check(`a guest's Spiral Shot: the host takes the damage (${shot.d}) and sees the move`, shot.d > 0 && shot.clips.includes('cast:pistolfin'), JSON.stringify(shot));
+  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.pistol || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
   check('no errors on either side', !H.errors.length && !J.errors.length, H.errors.concat(J.errors).join(' | '));
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 }
