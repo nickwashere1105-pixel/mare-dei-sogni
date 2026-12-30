@@ -141,7 +141,8 @@
     }
   }
   // its drawings are painted ahead of time (tools/make_tide.py): 5 rising, 16 rolling, 7 breaking; the body in the first row goes behind whoever is caught, the claws of the second in front
-  const SHEET = new Image(); SHEET.src = 'fx/abyss-tide.png';
+  const pic = () => (typeof Image === 'function' ? new Image() : {}); // the check_*.js tools load this file without a browser
+  const SHEET = pic(); SHEET.src = 'fx/abyss-tide.png';
   const FW = 200, FH = 170, FX0 = 96, FY0 = 134;
   function tideDraw(g, f, row) {
     if (!SHEET.width) return;
@@ -170,7 +171,7 @@
     }
   }
   // painted ahead of time (tools/make_crown.py): 8 rising, 16 standing, 6 closing, 7 sinking; the first row goes behind whoever is inside, the second in front
-  const TEETH = new Image(); TEETH.src = 'fx/abyss-crown.png';
+  const TEETH = pic(); TEETH.src = 'fx/abyss-crown.png';
   const CW = 200, CH = 170, CX0 = 100, CY0 = 122;
   function crownDraw(g, f, row) {
     if (!TEETH.width) return;
@@ -218,7 +219,7 @@
     }
   }
   // painted ahead of time (tools/make_sun.py): 10 growing, 16 turning, 6 falling in
-  const ORB = new Image(); ORB.src = 'fx/abyss-sun.png';
+  const ORB = pic(); ORB.src = 'fx/abyss-sun.png';
   const sunAt = (f) => ({ x: round(f.x / 2) * 2, y: round((f.y - SUN.high * f.big) / 2) * 2 });
   function sunDraw(g, f) {
     const t = f.t; if (!ORB.width || t >= SUN.hold) return;
@@ -271,9 +272,10 @@
   }
 
   // ---------- its name, as on a Mega card (Nick): big slanted Japanese lettering, "burakku san" (Black Sun), slammed on letter by letter ----------
-  const TITLE = { from: 1.3, gap: .06, out: SUN.hold - .3, gone: .5, cw: 132, ch: 150, step: 93, rise: 11, n: 6, art: new Image() };
+  const TITLE = { from: 1.3, gap: .06, out: SUN.hold - .3, gone: .5, cw: 132, ch: 150, step: 93, rise: 11, n: 6, art: pic() };
   TITLE.art.src = 'fx/black-sun.png';
-  const titleBuf = document.createElement('canvas'), letterBuf = document.createElement('canvas');
+  const blank = () => (typeof document === 'object' ? document.createElement('canvas') : {});
+  const titleBuf = blank(), letterBuf = blank();
   // a flat shape filled row by row, so that its edges stay on the pixel grid
   function poly(g, col, P) {
     let lo = 1e9, hi = -1e9; for (const p of P) { lo = min(lo, p[1]); hi = max(hi, p[1]); }

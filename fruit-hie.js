@@ -1118,9 +1118,11 @@
   const world = K.move('Frozen World', 'The sea and the land freeze over and a mountain of ice the size of the island bursts up. Everyone in sight is frozen, then it shatters.', 'hie_world', 750, [1.1, .4, .6], 60, 130, 60, { short: 'Frozen World' });
   const WORLDS = [];
   // its name, as on a Mega card (Nick): big slanted Japanese lettering, "aisu warudo" (Ice World), slammed on letter by letter in a storm of effects
-  const TITLE = { from: 1.55, gap: .055, out: WORLD.hold, gone: .6, cw: 132, ch: 150, step: 93, rise: 11, n: 7, art: new Image() };
+  const pic = () => (typeof Image === 'function' ? new Image() : {}); // the check_*.js tools load this file without a browser
+  const TITLE = { from: 1.55, gap: .055, out: WORLD.hold, gone: .6, cw: 132, ch: 150, step: 93, rise: 11, n: 7, art: pic() };
   TITLE.art.src = 'fx/ice-world.png';
-  const titleBuf = document.createElement('canvas'), letterBuf = document.createElement('canvas');
+  const blank = () => (typeof document === 'object' ? document.createElement('canvas') : {});
+  const titleBuf = blank(), letterBuf = blank();
   // a flat shape filled row by row, so that its edges stay on the pixel grid
   function poly(g, col, P) {
     let lo = 1e9, hi = -1e9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
@@ -1197,9 +1199,9 @@
   // [left in the sheet, width, height (in game pixels), where its foot's middle stands from the heart of the move, when it rises]
   const GLACIER = [[0, 75, 132, -396, 172, .1], [76, 72, 201, -276, 224, .3], [149, 60, 281, -182, 226, .46], [210, 63, 303, -96, 242, .64], [274, 71, 317, 2, 248, .88], [346, 60, 296, 100, 246, .72], [407, 62, 288, 188, 226, .54], [470, 69, 210, 282, 212, .36], [540, 62, 135, 390, 182, .16]]
     .map(([ax, w, h, dx, dy, when], i) => ({ ax, w, h, dx, dy, when, seed: 11 + i * 12 }));
-  const BERG = new Image(); BERG.src = 'fx/glacier.png';
+  const BERG = pic(); BERG.src = 'fx/glacier.png';
   // flat on the ground under it: the shadow it throws, frost heaped round its foot and the earth split open
-  const BED = new Image(); BED.src = 'fx/glacier-ground.png';
+  const BED = pic(); BED.src = 'fx/glacier-ground.png';
   const BEDAT = [-520, -198];
   // the whole place frozen over, painted once where it is called: the sea in broken plates, the land under frost that lets it show
   function worldSheet(q, W) {
