@@ -1,0 +1,118 @@
+// Mare dei Sogni — the moves a weapon family earns by mastery (families.js). They are sword moves like the named ones (SWORDS.add), so every screen sees them.
+// katfin, katana mastery rank 3: finish the combo and press heavy. A dash straight through along one long thin cut (Nick's pick, "Straight dash line").
+// It deals what the katana's heavy blow deals: mastery adds no damage.
+'use strict';
+(() => {
+  const { min, max, cos, sin, hypot } = Math;
+  // dash = px the pirate goes · from / to = where the line starts and ends, from where the dash began · half = how wide it cuts
+  const M = { name: 'Line Cut', m: 2.1, wu: 0.26, act: 0.12, rec: 0.42, stam: 28, stag: 38, knock: 26, cd: 0, dash: 44, from: -14, to: 84, half: 11, tone: [420, 700] };
+  const P = window.SWORDS.pix;
+  // how far one can go before a wall or a thing that stands
+  function room(W, x, y, a, far) {
+    let d = 0;
+    while (d < far) { const n = min(far, d + 4), nx = x + cos(a) * n, ny = y + sin(a) * n; if (!W.walkable(nx, ny) || !W.clear(x, y, nx, ny) || W.obstacles().some((o) => !o.gone && hypot(o.x - nx, o.y - ny) < (o.r || 6) + 5)) break; d = n; }
+    return d;
+  }
+  M.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, M.dash), t: 0 };
+      const end = max(G.d, 0) + (M.to - M.dash), c = cos(G.a), s = sin(G.a);
+      let n = 0;
+      for (const e of W.targets()) { const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along); if (along < M.from || along > end + (e.r || 8) || off > M.half + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, G.a); n++; }
+      if (n) { W.freeze(0.08); W.shake(6); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t; p.invuln = max(p.invuln, 0.1);
+  };
+  // once, on every screen, as the blade goes: the line stays where the dash began
+  M.see = (W, q, at) => {
+    // whoever is already some way along is taken back to where it began
+    const gone = max(0, min(1, (q.t - M.wu) / M.act)), x = q.x - cos(at.a) * M.dash * gone, y = q.y - sin(at.a) * M.dash * gone;
+    W.noise(0.16, at.near ? 0.2 : 0.06, 6000); W.tone(1900, 0.18, 'sawtooth', at.near ? 0.07 : 0.02, -1300);
+    return { k: 'katfin', x, y, a: at.a, dur: 0.34 };
+  };
+  const draw = {
+    over(g, e) {
+      // it shoots out, holds, and thins away: one blade-shaped line, dark edge, red body, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.07), w = k < 0.45 ? 1 : max(0, 1 - (k - 0.45) / 0.55), c = cos(e.a), s = sin(e.a), y = e.y - 14;
+      const x0 = e.x + c * M.from, y0 = y + s * M.from, L = (M.to - M.from) * out, x1 = x0 + c * L, y1 = y0 + s * L;
+      P.blade(g, x0, y0, x1, y1, 11 * w, '#e83a4a', '#7a1628', '#ffffff');
+    },
+  };
+
+  // two swords mastery rank 3: the Cross Cut (Nick's pick, "Big cross cut"). A step in, and both blades cross in one large X just ahead.
+  // reach = how far ahead its middle is · size = half the width of the X · radius = what it catches round the middle
+  const X = { name: 'Cross Cut', m: 2.1, wu: 0.24, act: 0.1, rec: 0.44, stam: 30, stag: 38, knock: 30, cd: 0, dash: 18, reach: 26, size: 31, radius: 30, tone: [380, 760] };
+  X.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, X.dash), t: 0 };
+      const c = cos(G.a), s = sin(G.a), mx = G.x + c * (G.d + X.reach), my = G.y + s * (G.d + X.reach);
+      let n = 0;
+      for (const e of W.targets()) {
+        // inside the X, or standing between the pirate and it
+        const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along);
+        if (!(hypot(e.x - mx, e.y - my) < X.radius + (e.r || 8) || (along >= 0 && along <= G.d + X.reach && off <= 14 + (e.r || 8))) || !W.clear(G.x, G.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv }, G.a); n++;
+      }
+      if (n) { W.freeze(0.08); W.shake(7); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  X.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - X.wu) / X.act)), d = room(W, q.x - cos(at.a) * X.dash * gone, q.y - sin(at.a) * X.dash * gone, at.a, X.dash);
+    const x = q.x + cos(at.a) * (d * (1 - gone) + X.reach), y = q.y + sin(at.a) * (d * (1 - gone) + X.reach);
+    W.noise(0.12, at.near ? 0.2 : 0.06, 6500); W.later(0.04, () => W.noise(0.14, at.near ? 0.18 : 0.05, 5200)); W.tone(1600, 0.2, 'sawtooth', at.near ? 0.07 : 0.02, -1100);
+    return { k: 'kat2fin', x, y, dur: 0.36 };
+  };
+  const cross = {
+    over(g, e) {
+      // both strokes shoot from the top to the bottom, hold, and thin away: dark edge, blue body, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.07), w = k < 0.45 ? 1 : max(0, 1 - (k - 0.45) / 0.55), x = e.x, y = e.y - 14, r = X.size;
+      const ends = [-1, 1].map((s) => [x + s * r, y - r, x + s * r - 2 * s * r * out, y - r + 2 * r * out]);
+      // each layer of both strokes before the next, so the two read as one shape
+      for (const [th, col, cut] of [[14, '#1c346e', 0], [9, '#4e96e8', 0.05], [3, '#ffffff', 0.16]]) for (const [x0, y0, x1, y1] of ends) P.blade(g, x0 + (x1 - x0) * cut, y0 + (y1 - y0) * cut, x1 - (x1 - x0) * cut, y1 - (y1 - y0) * cut, th * w, col, col, null);
+    },
+  };
+  // three swords mastery rank 3: the Triple Wheel (Nick's pick, "Three-blade wheel"). A short step and a wheel of three blades turns on the spot just ahead.
+  // reach = how far ahead its middle is · radius = how far the blades go round it
+  const T = { name: 'Triple Wheel', m: 2.1, wu: 0.3, act: 0.14, rec: 0.48, stam: 32, stag: 44, knock: 34, cd: 0, dash: 10, reach: 28, radius: 44, tone: [300, 620] };
+  T.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, T.dash), t: 0 };
+      const mx = G.x + cos(G.a) * (G.d + T.reach), my = G.y + sin(G.a) * (G.d + T.reach);
+      let n = 0;
+      for (const e of W.targets()) { if (hypot(e.x - mx, e.y - my) >= T.radius + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, hypot(e.x - G.x, e.y - G.y) > 4 ? Math.atan2(e.y - G.y, e.x - G.x) : G.a); n++; }
+      if (n) { W.freeze(0.09); W.shake(8); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  T.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - T.wu) / T.act)), d = room(W, q.x - cos(at.a) * T.dash * gone, q.y - sin(at.a) * T.dash * gone, at.a, T.dash);
+    const x = q.x + cos(at.a) * (d * (1 - gone) + T.reach), y = q.y + sin(at.a) * (d * (1 - gone) + T.reach);
+    for (let i = 0; i < 3; i++) W.later(i * 0.05, () => W.noise(0.12, at.near ? 0.18 : 0.05, 6200 - i * 700));
+    W.tone(900, 0.3, 'sawtooth', at.near ? 0.07 : 0.02, -600);
+    return { k: 'kat3fin', x, y, turn: cos(at.a) < 0 ? -1 : 1, dur: 0.46 };
+  };
+  const wheel = {
+    over(g, e) {
+      // three curved blades grow from one middle, turning, then thin away: dark edge, green body, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.09), w = k < 0.5 ? 1 : max(0, 1 - (k - 0.5) / 0.5), x = e.x, y = e.y - 14, spin = e.t * 7;
+      for (const [th, col, cut] of [[17, '#104a34', 0], [11, '#2eba70', 0.03], [4, '#ffffff', 0.08]]) for (let b = 0; b < 3; b++) {
+        const L = [], R = [], n = 14;
+        const at = (t) => { const a = -Math.PI / 2 + b * Math.PI * 2 / 3 + (spin + t * 2.62) * e.turn, r = (T.radius + 2) * out * t; return [x + cos(a) * r, y + sin(a) * r * 0.85]; };
+        for (let i = 0; i <= n; i++) {
+          const u = i / n, t = cut + (1 - 2 * cut) * u, [px, py] = at(t), [ax, ay] = at(max(0, t - 0.02)), [bx, by] = at(min(1, t + 0.02)), tl = hypot(bx - ax, by - ay) || 1;
+          const h = th * w * (1 - u) ** 0.55 * min(1, 0.35 + u * 3) / 2;
+          L.push([px - (by - ay) / tl * h, py + (bx - ax) / tl * h]); R.push([px + (by - ay) / tl * h, py - (bx - ax) / tl * h]);
+        }
+        if (w > 0.1) P.poly(g, [...L, ...R.reverse()], col, col);
+      }
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T }, casts: { kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel } });
+})();

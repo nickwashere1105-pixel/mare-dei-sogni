@@ -4,6 +4,18 @@
 'use strict';
 window.FAMILIES = {
   on: true,
+  // weapon mastery: one rank for each family, from 1 to 5, earned by landing weapon blows. It adds no damage. Old saves start at rank 1
+  // xp = landed blows needed for ranks 2 to 5 · run (rank 2) = the running attack: stag = stagger, stam = cost · stam (rank 4) = cost of every weapon attack
+  // Rank 5 is kept for a new move that is not built yet, and so is rank 3 for every family without a finisher
+  mastery: {
+    xp: [60, 180, 400, 700],
+    run: { stag: 1.5, stam: 0.75 },
+    stam: 0.92,
+    // rank 3: a second finisher, a new move (family-moves.js). Press heavy during the last cut of the combo or within `within` seconds after it. So far the three sword families have one
+    finisher: { katana: { move: 'katfin', within: 0.6 }, katana2: { move: 'kat2fin', within: 0.6 }, katana3: { move: 'kat3fin', within: 0.6 } },
+    names: { katana: 'Katana', katana2: 'Two swords', katana3: 'Three swords', greatblade: 'Great swords', club: 'Clubs and hammers', spear: 'Spears', staff: 'Staffs', cutlass: 'Cutlasses', daggers: 'Twin weapons', knuckles: 'Knuckles', pistol: 'Pistols', rifle: 'Rifles', slingshot: 'Slingshot', unarmed: 'Bare hands' },
+    says: { 2: 'Your running attack staggers more and costs less.', 3: { katana: 'Finish your combo, then heavy, for the Line Cut.', katana2: 'Finish your combo, then heavy, for the Cross Cut.', katana3: 'Finish your combo, then heavy, for the Triple Wheel.' }, 4: 'Weapon attacks cost less stamina.' },
+  },
   // a family = a weapon kind as it is held (katana = one sword)
   kinds: {
     // one katana: a parry, or a roll through a blow, sharpens the next cut. for = seconds it stays sharp · m = damage · pierce = share of the defence it ignores
