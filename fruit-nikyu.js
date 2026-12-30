@@ -216,11 +216,12 @@
     g.putImageData(im, 0, 0); return (S.cut = { c: cv, x: S.x - n * 2, y: S.y - n * 2 });
   }
   // a broken lump of turf, tumbling: grass on whichever side is up
-  const CLODS = [['.ggg.', 'ggggg', 'gsssd', '.sdd.', '..d..'], ['..gggg..', 'ggggggg.', 'gggsgggg', 'sssssddd', '.ssddd..', '..sdd...', '...d....']];
+  const CLODS = [['...gg.g..', '.gggggggg', 'gggGgggg.', 'Gsgsssgsd', '.sssssddd', '.ssdsddd.', '..ssddd..', '...sd.d..', '....d....'],
+    ['....ggg.g....', '..gggggggggg.', '.gggggGggggggg', 'ggGgggggGgggg', 'Gsgssgsssgssdd', '.ssssssssdsddd', '.sspssssddddd.', '..sssssdddpd..', '..ssdsdddddd..', '...sdddd.dd...', '....dd.d......', '.....d........']];
   function clod(g, x, y, k, turn) {
     const R = CLODS[k], h = R.length, w = R[0].length, t = [0, 0, 1, 0, 0, 3][turn % 6], // mostly grass up, rocking over now and then
       at = (i, j) => { if (i < 0 || j < 0) return '.'; const [a, b] = t === 0 ? [i, j] : t === 1 ? [j, h - 1 - i] : t === 2 ? [w - 1 - i, h - 1 - j] : [w - 1 - j, i]; return (R[b] && R[b][a]) || '.'; }, W = t & 1 ? h : w, H = t & 1 ? w : h;
-    for (const edge of [1, 0]) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = at(i, j); if (c === '.') continue; g.fillStyle = edge ? '#22100a' : c === 'g' ? '#6e9c3c' : c === 's' ? '#6e4a28' : '#46290f'; const X = ev(x) + i * 2, Y = ev(y) + j * 2; if (edge) g.fillRect(X - 2, Y - 2, 6, 6); else g.fillRect(X, Y, 2, 2); }
+    for (const edge of [1, 0]) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = at(i, j); if (c === '.') continue; g.fillStyle = edge ? '#22100a' : c === 'g' ? '#78a842' : c === 'G' ? '#4c7a2c' : c === 'p' ? '#a88a60' : c === 's' ? '#6e4a28' : '#46290f'; const X = ev(x) + i * 2, Y = ev(y) + j * 2; if (edge) g.fillRect(X - 2, Y - 2, 6, 6); else g.fillRect(X, Y, 2, 2); }
   }
   const STORMS = [], CASTING = new WeakMap(), LIFT = 24;
   function gather(p, m, now, me) {
