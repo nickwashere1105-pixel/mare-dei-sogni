@@ -42,6 +42,11 @@ async function main() {
     check('it has a cooldown', (await info(P)).fcd > 5, JSON.stringify(await info(P)));
     const f2 = await calm(P); await P.evaluate(([x, y]) => { window.GAME.DEV.clear(); window.GAME.DEV.spawn('admiral', x + 100, y); const e = window.__game.enemies.at(-1); e.def = { ...e.def, detect: 0, speed: 0, attacks: [], evade: null }; window.__E = [e]; }, f2); await wait(400);
     await press(P, 'KeyZ'); await wait(1200); check('a boss is never held', !(await held())[0]); await wait(2500);
+    const f3 = await calm(P); await foes([[130, 0], [160, 30], [-90, 0], [130, -220]], f3); await wait(400);
+    await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is Mochi Ginchaku', a.z === 'cast:mochiginchaku', JSON.stringify(a)); await wait(1300); await snap(P, 'ring');
+    const r1 = await lost(); check('the rain of fists hurts those in the ring only', r1[0] > 0 && r1[1] > 0 && !r1[2] && !r1[3], JSON.stringify(r1));
+    await wait(1600); const r2 = await lost(); check('then all five hit at once', r2[0] > r1[0] * 1.5, JSON.stringify([r1, r2]));
+    check('and throw them down', await P.evaluate(() => !!(window.__E[0].marks && window.__E[0].marks.mochidown))); await wait(1200);
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Yaki Mochi again', (await info(P)).z === 'cast:mochiyaki');
@@ -61,6 +66,8 @@ async function main() {
     check('the host holds those a guest has wound up', (await held()).every((v) => v), JSON.stringify(await held()));
     check('the guest sees them wound', (await Q.evaluate(() => window.__game.enemies.filter((e) => e.marks && e.marks.mochiwrap).length)) === 2);
     await wait(2500); const l = await lost(); check('winding and squeezing both hurt', l[0] > 200 && l[1] > 200, JSON.stringify(l));
+    const f4 = await calm(Q); await foes([[130, 0], [160, 30]], f4); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await calm(Q); await Q.evaluate(() => { window.__game.player.awake = 18; }); await wait(1500); const was = await lost(); await press(Q, 'KeyX'); await wait(1100); await snap(P, 'host-ring'); await wait(2000);
+    const l3 = await lost(); check('a guest’s ring of fists hits the host’s enemies', l3[0] - was[0] > 200 && l3[1] - was[1] > 200, JSON.stringify([was, l3]));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[2]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));

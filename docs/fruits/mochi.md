@@ -16,5 +16,6 @@ The stretched arms of Z and X fade from white mochi at the shoulder into Haki to
 20 s awake, then 60 s of rest, as the Ice. Built one move at a time, each shown to Nick. **Do not publish before X and C are built.**
 Test: `node tools/test_mochi_awake.js` and `... online` (needs `peer`, PEER_DIR).
 
-- Z, Nagare Mochi (Nick's pick "Sticky sea"): the ground turns to mochi and flows 220 forward; ropes wind up whoever it reaches and hold them 2.2 s (captains less, a boss never), then squeeze. 420 damage (quarter on catching, the rest on the squeeze), 40 stamina, 12 s. Film shown, waiting.
-- X, C: still the normal ones while awake.
+- Z, Nagare Mochi (Nick's pick "Sticky sea"): the ground turns to mochi and flows 220 forward; ropes wind up whoever it reaches and hold them 2.2 s (captains less, a boss never), then squeeze. 420 damage (quarter on catching, the rest on the squeeze), 40 stamina, 12 s. Approved.
+- X, Mochi Ginchaku (Nick's pick "Ring of fists"): five donuts round the nearest enemy (210), Haki fists hammer in, then all five at once (knocks ordinary ones down). 560 damage, 46 stamina, 16 s. Film shown, waiting.
+- C: still the normal one while awake.

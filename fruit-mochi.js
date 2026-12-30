@@ -60,7 +60,7 @@
   }
 
   // Z goes down the line to the locked enemy, or to the nearest one on the side you are facing
-  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [a.cast === 'mochinagare' ? SEA.reach : YAKI, YANAGI.r, BUZZ.far + BUZZ.out][i], W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [a.cast === 'mochinagare' ? SEA.reach : YAKI, a.cast === 'mochiginchaku' ? RING.range : YANAGI.r, BUZZ.far + BUZZ.out][i], W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
   // who the hook, the cross and the drop are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
@@ -127,6 +127,7 @@
   }
   // the moment the leg splits, here and on a friend's screen
   function cast(F, m, c, mine, W) {
+    if (m.cast === 'mochiginchaku') { const [x, y] = ringAt(c, W); RINGS.push({ x, y, t: 0, m, mine, punch: 0, hit: 0, lands: [], keys: Array.from({ length: 10 }, () => ({})) }); if (Math.hypot(x - W.player.x, y - W.player.y) < 420) { W.noise(.6, .18, 320); W.tone(80, .5, 'sine', .16, 120); W.shake(5); } return true; }
     if (m.cast === 'mochinagare') { SEAS.push({ x: c.x, y: c.y, a: c.a, g: Math.atan2(Math.sin(c.a) / SEA.flat, Math.cos(c.a)), t: 0, m, mine, got: new Set(), sd: (c.s % 628) / 100 }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 420) { W.noise(1, .22, 240); W.noise(.5, .12, 700); W.tone(58, .8, 'sine', .18, 40); W.shake(7); } return true; }
     if (m.cast === 'mochizangiri') { BUZZES.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, done: 0, met: new Set(), whirr: 0, trail: [] }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.45, .12, 500); W.tone(70, .5, 'sawtooth', .1, 190); } return true; }
     if (m.cast !== 'mochiyanagi') return false;
@@ -205,6 +206,122 @@
       }
       if (q.t > end + SEA.gone) SEAS.splice(i, 1);
     }
+  }
+  // ---------- X awakened, Mochi Ginchaku (Nick's pick, "Ring of fists"): five donuts of mochi open in a half ring round whoever is there and Haki fists hammer in from all of them, then all five at once ----------
+  // range = how far ahead it can find them, else it opens `ahead` in front · r = what the fists cover · rise, rain, wind, slam, end = seconds · hits = when the rain counts · each / last = shares of its damage
+  const RING = { range: 210, ahead: 110, r: 80, rise: .42, rain: .5, every: .085, wind: 1.95, slam: 2.25, end: 2.9, hits: [.65, 1, 1.35, 1.7], each: .12, last: .52 };
+  // where the donuts hang, from the middle of the ring: across, how high, and how far back on the ground
+  const HANG = [[-122, 62, -6], [-86, 100, -30], [0, 112, -44], [86, 100, -30], [122, 58, -4]];
+  const RINGS = [];
+  const ginchaku = K.move('Mochi Ginchaku', 'Five donuts of mochi open round your enemies and fists hardened with Haki hammer in from all of them, then all five at once. The last blow knocks ordinary enemies down.', 'mochiginchaku', 560, [.55, .25, .35], 46, 30, 16, { short: 'Mochi Ginchaku', knock: 0, jetBlow: 1 });
+  function ringAt(c, W) {
+    let best = null, near = 1e9; for (const t of W.targets()) { const dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy), off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - c.a), Math.cos(Math.atan2(dy, dx) - c.a))); if (d < RING.range && off < 1.2 && d + off * 60 < near && W.clear(c.x, c.y, t.x, t.y)) { near = d + off * 60; best = t; } }
+    if (best) return [best.x, best.y];
+    let d = 0; while (d < RING.ahead && W.clear(c.x, c.y, c.x + Math.cos(c.a) * (d + 10), c.y + Math.sin(c.a) * (d + 10))) d += 10; return [c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d];
+  }
+  const under_ = (q, t) => Math.hypot(t.x - q.x, (t.y - q.y) / .75) <= RING.r + (t.r || 7);
+  // the punches of the rain: which donut, when, and where in the ring (it goes for whoever stands there)
+  const PUNCHES = Array.from({ length: 15 }, (_, i) => ({ n: [2, 0, 3, 1, 4][i % 5], at: RING.rain + i * RING.every, dx: ((i * 37) % 11 - 5) * 9, dy: ((i * 23) % 7 - 3) * 8 }));
+  function rings(W, dt) {
+    for (let i = RINGS.length - 1; i >= 0; i--) {
+      const q = RINGS[i]; q.t += dt; const near = Math.hypot(q.x - W.player.x, q.y - W.player.y) < 420;
+      while (q.punch < PUNCHES.length && q.t >= PUNCHES[q.punch].at + .07) {
+        const k = PUNCHES[q.punch++], there = W.enemies().filter((e) => e.alive && under_(q, e)), e = there[(q.punch * 7) % (there.length || 1)];
+        q.lands.push({ i: q.punch - 1, x: e ? e.x + ((q.punch % 3) - 1) * 6 : q.x + k.dx, y: e ? e.y : q.y + k.dy, t: q.t });
+        if (near) { W.noise(.07, .08, 260 + (q.punch % 3) * 70); W.tone(62 + (q.punch % 4) * 10, .1, 'sine', .12, -30); W.shake(q.mine ? 3 : 1); }
+      }
+      while (q.hit < RING.hits.length && q.t >= RING.hits[q.hit]) { q.hit++; if (q.mine) for (const t of W.targets()) if (under_(q, t)) W.damage(t, { ...q.m, m: q.m.m * RING.each, lunge: 0, uid: {}, ring: 1, stag: 14, knock: 3 }, Math.atan2(t.y - q.y, t.x - q.x)); }
+      if (!q.done && q.t >= RING.slam) {
+        q.done = 1;
+        if (q.mine) for (const t of W.targets()) if (under_(q, t)) W.damage(t, { ...q.m, m: q.m.m * RING.last, lunge: 0, uid: {}, ring: 1, down: true, stag: 60, knock: 40 }, Math.atan2(t.y - q.y, t.x - q.x));
+        if (near) { W.noise(.7, .28, 130); W.noise(.25, .14, 1600); W.tone(38, .7, 'sine', .28, -18); W.shake(q.mine ? 14 : 5); if (q.mine) W.freeze(.12); }
+      }
+      if (q.t > RING.end) RINGS.splice(i, 1);
+    }
+  }
+  // ---- round mochi in the air: balls laid one on another, the nearest showing; haki turns a ball black and shining ----
+  const HK = [[201, 184, 232], [120, 106, 160], [62, 52, 92], [34, 26, 50], [16, 12, 24]];
+  function solid(key, x0, y0, x1, y1) {
+    x0 = even(x0) - 4; y0 = even(y0) - 4; const w = Math.ceil((x1 - x0) / 2) + 4, h = Math.ceil((y1 - y0) / 2) + 4, depth = new Float32Array(w * h).fill(-1e9), N = new Float32Array(w * h * 2), H = new Float32Array(w * h);
+    return {
+      ball(px, py, z, r, haki = 0) { const x = (px - x0) / 2, y = (py - y0) / 2; r /= 2; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(h - 1, Math.ceil(y + r)); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(w - 1, Math.ceil(x + r)); i++) { const dx = i + .5 - x, dy = j + .5 - y, q = r * r - dx * dx - dy * dy; if (q <= 0) continue; const zz = z / 2 + Math.sqrt(q), k = j * w + i; if (zz > depth[k]) { depth[k] = zz; N[k * 2] = dx / r; N[k * 2 + 1] = dy / r; H[k] = haki; } } },
+      paint(ctx) {
+        const S = sheet(key, w, h), d = S.img.data;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const k = j * w + i, z = depth[k]; if (z < -1e8) continue;
+          const at = (di, dj) => (i + di < 0 || j + dj < 0 || i + di >= w || j + dj >= h ? -1e9 : depth[k + dj * w + di]), around = [at(1, 0), at(-1, 0), at(0, 1), at(0, -1)];
+          const nx = N[k * 2], ny = N[k * 2 + 1], lam = nx * LIGHT[0] + ny * LIGHT[1] + Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * LIGHT[2], black = H[k] + BAY[(j & 3) * 4 + (i & 3)] * .35 > .5, edge = around.some((v) => v < -1e8), crease = around.some((v) => v - z > 4);
+          if (black) { const c = HK[edge ? 4 : lam > .96 ? 0 : crease || lam > .8 ? 1 : lam > .45 ? 2 : lam > .2 ? 3 : 4], n = k * 4; d[n] = c[0]; d[n + 1] = c[1]; d[n + 2] = c[2]; d[n + 3] = 255; } else ink(d, k, edge ? 5 : crease ? 4 : toneOf(lam, i, j));
+        }
+        paste(ctx, S, x0, y0);
+      },
+    };
+  }
+  // one donut: k = how far open it is, turn = -1..1 how it looks toward the middle
+  function ringDonut(ctx, key, x, y, k, turn, t) {
+    const R = 24 * k, r = 9.5 * k, S = solid(key, x - R - r - 4, y - R - r - 4, x + R + r + 4, y + R + r + 4), wide = 1 - .22 * Math.abs(turn);
+    for (let n = 0; n < 44; n++) { const a = n / 44 * 6.283, swell = 1 + .09 * Math.sin(a * 3 + t * 7); S.ball(x + Math.cos(a) * R * wide, y + Math.sin(a) * R + Math.cos(a) * turn * 5 * k, Math.cos(a) * turn * -10, r * swell); }
+    S.paint(ctx);
+  }
+  // the arm out of a donut: from its hole (s) to the fist (e), bowed by (bx, by); white at the donut, black with Haki toward the fist
+  function ringArm(ctx, key, sx, sy, bx, by, ex, ey, thick) {
+    const S = solid(key, Math.min(sx, bx, ex) - 20, Math.min(sy, by, ey) - 20, Math.max(sx, bx, ex) + 20, Math.max(sy, by, ey) + 20), n = Math.max(8, Math.ceil(Math.hypot(ex - sx, ey - sy) / 3));
+    for (let i = 0; i <= n; i++) { const t = i / n, j = 1 - t; S.ball(j * j * sx + 2 * j * t * bx + t * t * ex, j * j * sy + 2 * j * t * by + t * t * ey, t * 20, thick * (.82 + .5 * t * t), Math.min(1, Math.max(0, (t - .08) * 2.4))); }
+    S.paint(ctx);
+  }
+  // where a donut is now, and its fist: [x, y] of the donut, [x, y] of the fist, how far out, how it bows
+  function reachOf(q, n) {
+    const [dx, up, back] = HANG[n], open = smooth((q.t - n * .045) / RING.rise) * (1 - smooth((q.t - RING.slam - .3) / (RING.end - RING.slam - .3))), bob = Math.sin(q.t * 6 + n * 1.7) * 3;
+    const hx = q.x + dx * (.55 + .45 * open), hy = q.y + back - up * open + bob, ux = (q.x - hx) / Math.hypot(q.x - hx, q.y - 14 - hy), uy = (q.y - 14 - hy) / Math.hypot(q.x - hx, q.y - 14 - hy);
+    let fx = hx + ux * 26 * open, fy = hy + uy * 26 * open, out = 0;
+    if (q.t < RING.wind) for (const L of q.lands) { const k = PUNCHES[L.i]; if (k.n !== n) continue; const age = q.t - L.t, d = age < .05 ? 1 : 1 - smooth((age - .05) / .22); if (d > out) { out = d; fx += (L.x - fx) * d; fy += (L.y - 16 - fy) * d; } }
+    const next = PUNCHES.find((k, i) => i >= q.punch && k.n === n && q.t >= k.at - .02); // already on its way
+    if (next && q.t < RING.wind) { const d = Math.min(1, (q.t - next.at + .02) / .09); if (d > out) { out = d; fx += (q.x + next.dx - fx) * d; fy += (q.y + next.dy - 16 - fy) * d; } }
+    if (q.t >= RING.wind) {
+      const wind = smooth((q.t - RING.wind) / .18), go = q.t < RING.slam - .1 ? 0 : Math.min(1, (q.t - RING.slam + .1) / .1), home = smooth((q.t - RING.slam - .16) / .34), tx = q.x + (n - 2) * 13, ty = q.y - 14 - (n === 2 ? 14 : n % 2 ? 6 : 0);
+      fx -= ux * 14 * wind * (1 - go); fy -= uy * 14 * wind * (1 - go); const d = go * go * (1 - home); fx += (tx - fx) * d; fy += (ty - fy) * d; out = Math.max(out, d);
+    }
+    return { hx, hy, fx, fy, open, out, bow: (n - 2) * -14 * out };
+  }
+  function ringThings(add, ctx, W) {
+    for (const q of RINGS) {
+      for (let n = 0; n < 5; n++) {
+        const G = reachOf(q, n); if (G.open < .08) continue;
+        add(q.y + HANG[n][2], () => ringDonut(ctx, q.keys[n], G.hx, G.hy, G.open, (2 - n) / 2, q.t + n), q);
+        add(G.out > .5 ? G.fy + 22 : q.y + HANG[n][2] + .5, () => {
+          if (G.open < .5) return;
+          const bx = (G.hx + G.fx) / 2 + G.bow, by = (G.hy + G.fy) / 2 - 12 * G.out, a = Math.atan2(G.fy - by, G.fx - bx), r = 13 + 3 * G.out;
+          ringArm(ctx, q.keys[n + 5], G.hx, G.hy, bx, by, G.fx - Math.cos(a) * r, G.fy - Math.sin(a) * r, 15 * G.open);
+          const g = window.PX.pen(ctx); hand(g, G.fx, G.fy, a, r); g.flush();
+        }, q);
+      }
+      // where the fists land: a ring, crumbs and spikes; at the last, the great burst
+      add(q.y + 40, () => {
+        const g = window.PX.pen(ctx);
+        for (const L of q.lands) { const age = q.t - L.t; if (age < 0 || age > .16) continue; const x = L.x, y = L.y - 16, r = 10 + age * 110; for (let b = 0; b < 6.28; b += 2.6 / r) { if (age > .1 && Math.sin(b * 9) < 0) continue; dot(g, x + Math.cos(b) * r, y + Math.sin(b) * r * .8, age < .05 ? GLOW[0] : GLOW[1], age < .06); } for (let n = 0; n < 6; n++) ray(g, x, y, n * 1.047 + L.i, 12 + age * 90, 20 + age * 110); lump(g, x + Math.cos(L.i * 2.1) * r, y + Math.sin(L.i * 2.1) * r, L.i % 2); }
+        const t = q.t - RING.slam; if (q.done && t < .45) {
+          const x = q.x, y = q.y - 20;
+          if (t < .1) for (let n = 0; n < 18; n++) ray(g, x, y, n * .349, 18, (n % 2 ? 70 : 130) + t * 300);
+          for (const [far, late] of [[1, 0], [.65, .07]]) { const rr = 24 + Math.max(0, t - late) * 300 * far; if (t > late && t < .34) for (let b = 0; b < 6.28; b += 2.4 / rr) { if (t > .22 && Math.sin(b * 13) < 0) continue; dot(g, x + Math.cos(b) * rr, y + Math.sin(b) * rr * .6, t < .1 ? GLOW[0] : '#ff5a1a', t < .22); } }
+          for (let n = 0; n < 16; n++) { const b = n * .3927 + .2, d = 22 + t * (170 + (n % 3) * 60); lump(g, x + Math.cos(b) * d, y + Math.sin(b) * d * .6 - Math.sin(Math.min(1, t / .45) * Math.PI) * (16 + (n % 4) * 9) + t * t * 90, n % 3 !== 2); }
+          if (t < .3) { for (let n = 0; n < 6; n++) spark(g, even(x + Math.cos(n * 1.05) * 34), even(y + Math.sin(n * 1.05) * 20), n * 1.05 + Math.floor(t * 20), 46, n + Math.floor(t * 20)); for (let n = 0; n < 4; n++) twinkle(g, x + Math.cos(n * 1.6) * rrr(t), y + Math.sin(n * 1.6) * rrr(t) * .5, 12); }
+        }
+        g.flush();
+      }, q);
+    }
+  }
+  const rrr = (t) => 30 + t * 160;
+  // under the ring: the ground is mochi, with the shadow of each donut on it
+  function ringUnder(ctx, q) {
+    const up = smooth(q.t / RING.rise), gone = smooth((q.t - RING.slam - .3) / (RING.end - RING.slam - .3)), k = up * (1 - gone); if (k < .05) return;
+    ground(ctx, q, q.x, q.y, q.x - 126, q.y - 70, q.x + 126, q.y + 70, (x, y) => {
+      const gy = y / SEA.flat, d = Math.hypot(x * .9, gy), a = Math.atan2(gy, x), inside = (RING.r + 16 + 8 * Math.sin(a * 5 + 1) + 5 * Math.sin(a * 9 - q.t * 4)) * k - d; if (inside < 0) return -1;
+      const edge = Math.min(1, inside / 14); let z = 1 + 3.4 * Math.sqrt(edge) + edge * 2.2 * Math.max(0, Math.sin(d * .2 - q.t * 9)) ** 3;
+      for (const L of q.lands) { const age = q.t - L.t; if (age > 0 && age < .35) { const r = Math.hypot(x - (L.x - q.x), (y - (L.y - q.y)) / SEA.flat); z += 6 * (1 - age / .35) * Math.exp(-((r - 6 - age * 110) ** 2) / 40); } }
+      const t = q.t - RING.slam; if (t > 0) z += 9 * Math.exp(-t * 7) * Math.exp(-((d - 10 - t * 260) ** 2) / 120);
+      return z;
+    });
+    for (let n = 0; n < 5; n++) { const x = q.x + HANG[n][0] * (.55 + .45 * k), y = q.y + HANG[n][2] + 8; ctx.fillStyle = 'rgba(20,14,36,.22)'; for (let j = -8; j <= 8; j += 2) { const w = even(24 * k * Math.sqrt(1 - (j / 10) ** 2)); ctx.fillRect(even(x) - w, even(y) + j, w * 2, 2); } }
   }
   // ---- mochi painted as it moves: a height for every art pixel (2 x 2), lit from the upper left, in the fruit's own tones, edged in its own violet ----
   const RGB = [[255, 253, 244], [243, 232, 210], [219, 201, 196], [188, 163, 180], [156, 127, 152], [112, 80, 112]];
@@ -285,12 +402,12 @@
       ground(ctx, p, even(p.x), even(p.y), p.x - 40, p.y - 24, p.x + 40, p.y + 24, (x, y) => { const d = Math.hypot(x, y / SEA.flat), a = Math.atan2(y, x), inside = 22 + 4 * Math.sin(a * 5 + t * 2.4) + 2 * Math.sin(a * 9 - t * 3) - d; return inside < 0 ? -1 : Math.min(1, inside / 9) * (3.4 + 1.8 * Math.sin(d * .34 - t * 7)); });
     }
   }
-  const reset = (p) => { p.awake = p.awakeCd = 0; SEAS.length = 0; SPLATS.length = 0; p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
-  const leave = () => { SEAS.length = 0; SPLATS.length = 0; STOMPS.length = 0; BUZZES.length = 0; };
+  const reset = (p) => { p.awake = p.awakeCd = 0; SEAS.length = 0; SPLATS.length = 0; RINGS.length = 0; p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
+  const leave = () => { SEAS.length = 0; SPLATS.length = 0; RINGS.length = 0; STOMPS.length = 0; BUZZES.length = 0; };
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
   function world(W, dt) {
-    stomps(W, dt); buzzes(W, dt); seas(W, dt);
+    stomps(W, dt); buzzes(W, dt); seas(W, dt); rings(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid || m.clip === 'cast:mochiyanagi' || m.clip === 'cast:mochizangiri') continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
@@ -300,7 +417,7 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.sea) return t.def && t.def.boss ? undefined : { k: 'mochiwrap', time: m.sea }; if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
+  const hit = (t, m, a, d, W) => { if (m.ring) return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; if (m.sea) return t.def && t.def.boss ? undefined : { k: 'mochiwrap', time: m.sea }; if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
     return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
@@ -559,7 +676,7 @@
   const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, aim(q, k), k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * (Math.cos(q.a) < -.3 ? -.2 : .2), BIG.far), big: true })) : []);
   // the ground splits under the last two, under everybody
   function under(ctx, now, W) {
-    awakeUnder(ctx, now, W); for (const q of SEAS) seaUnder(ctx, q, W);
+    awakeUnder(ctx, now, W); for (const q of SEAS) seaUnder(ctx, q, W); for (const q of RINGS) ringUnder(ctx, q);
     behind(ctx, W);
     if (!STOMPS.length && !BUZZES.length) return; const g = window.PX.pen(ctx);
     for (const q of BUZZES) {
@@ -927,6 +1044,9 @@
   // Z awakened: down low, the palm to the ground, then pushed forward with the flow
   const palm = { r: [6, 9], l: [-3, 5], lean: 5, crouch: 7, wide: 9 }, pour = [[0, { r, l: [2, 8] }], [.65, { r: [2, -6], l: [-3, 4], lean: -4, crouch: 2, wide: 6 }], [1, palm], [1.4, { ...palm, r: [9, 9], lean: 7, crouch: 8 }], [2.4, { ...palm, r: [8, 9] }], [3, { r, l: [2, 8] }]];
 
+  // X awakened: the arms go up as the donuts open, then both are thrown forward and held there
+  const call = { r: [3, -9], l: [-4, -8], ang: -95, angL: -85, lean: -4, wide: 6, crouch: 2 }, order = { r: [10, -1], l: [8, 1], lean: 6, wide: 8, crouch: 4 }, summon = [[0, { r, l: [2, 8] }], [.7, call], [1, { ...call, lean: -5 }], [1.4, order], [2.4, { ...order, lean: 5 }], [3, { r, l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: 'Body reshaping: every 8 s a hole opens where a blow is coming, and that blow does half damage.', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.',
@@ -936,11 +1056,11 @@
     gear: wake,
     hud: (p, F, W) => { const max = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < max && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
-    things: (add, ctx, now, W) => seaThings(add, ctx, W),
+    things: (add, ctx, now, W) => { seaThings(add, ctx, W); ringThings(add, ctx, W); },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
     status: { mochidown: downed, mochiwrap: { hold: true, max: SEA.run + SEA.hold } }, // flat on their back after the third stomp; strong enemies are never thrown down
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz, mochinagare: pour },
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz, mochinagare: pour, mochiginchaku: summon },
     attack, use, cast, tick, world, hit, hurt, pack, body, under, over, reset, leave,
   });
-  window.COMBAT.FRUITS.mochi.awake = [nagare, ...window.COMBAT.FRUITS.mochi.moves.slice(1)];
+  window.COMBAT.FRUITS.mochi.awake = [nagare, ginchaku, window.COMBAT.FRUITS.mochi.moves[2]];
 })();
