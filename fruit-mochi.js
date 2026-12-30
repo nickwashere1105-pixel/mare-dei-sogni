@@ -325,33 +325,33 @@
     });
     for (let n = 0; n < 5; n++) { const x = q.x + HANG[n][0] * (.55 + .45 * k), y = q.y + HANG[n][2] + 8; ctx.fillStyle = 'rgba(20,14,36,.22)'; for (let j = -8; j <= 8; j += 2) { const w = even(24 * k * Math.sqrt(1 - (j / 10) ** 2)); ctx.fillRect(even(x) - w, even(y) + j, w * 2, 2); } }
   }
-  // ---------- C awakened, Island Burial (Nick: the island turns to mochi; "a bunch of arms like the previous move but be gigant and fast as fuck and continuously hit the island") ----------
-  // reach = how far it takes on Dawn Island (the whole of it) · away = elsewhere · spread = seconds for the mochi to run out · open = the donuts open · rain = the first fist ·
-  // every = one more lands · wind = all arms are hauled back · crush = all land together · end · ticks = when the barrage hurts · first, each = shares on burying and per tick · view = how far the view draws back
-  const BURY = { reach: 960, away: 430, spread: 1.2, open: .9, rain: 1.5, every: .055, wind: 5.5, crush: 6.15, end: 7.6, ticks: [1.7, 2.1, 2.5, 2.9, 3.3, 3.7, 4.1, 4.5, 4.9, 5.3], first: .1, each: .05, view: 2.5 };
-  // the seven donuts: across and how high above the middle of the island, at its full size
-  const SKY = [[-545, 100], [-400, 235], [-200, 305], [0, 325], [200, 305], [400, 235], [545, 100]];
+  // ---------- C awakened, Island Burial (Nick: "a bunch of arms like the previous move but be gigant and fast as fuck and continuously hit the island",
+  // then "i dont want the island to tun into mochi, just the arms and make the arms smaller and make them more") ----------
+  // reach = how far it takes on Dawn Island (the whole of it) · away = elsewhere · open = the donuts open · grab = everyone there is caught · rain = the first fist ·
+  // every = one more lands · wind = all arms are hauled back · crush = all land together · end · ticks = when the barrage hurts · first, each = shares on catching and per tick · view = how far the view draws back
+  const BURY = { reach: 960, away: 430, open: .2, grab: .4, rain: .9, every: .028, wind: 5.1, crush: 5.75, end: 7, ticks: [1.3, 1.7, 2.1, 2.5, 2.9, 3.3, 3.7, 4.1, 4.5, 4.9], first: .1, each: .05, view: 2.5 };
+  // the eighteen donuts: across and how high above the middle of the island, at its full size
+  const SKY = [[-490, 270], [-350, 325], [-210, 290], [-70, 340], [70, 300], [210, 340], [350, 290], [490, 320], [-420, 180], [-270, 215], [-120, 185], [120, 215], [270, 180], [420, 215], [-570, 110], [570, 120], [-590, -20], [590, -10]];
   const BURIALS = [];
-  const burial = K.move('Island Burial', 'The whole island turns to mochi and buries what stands on it, then giant Haki fists out of donuts in the sky hammer it without stopping and all land at once.', 'mochiburial', 900, [1.1, .4, .6], 60, 130, 60, { short: 'Island Burial', knock: 0, jetBlow: 1 });
+  const burial = K.move('Island Burial', 'Donuts open all over the sky and a crowd of great Haki fists hammers the whole island without stopping, then all of them land at once.', 'mochiburial', 900, [1.1, .4, .6], 60, 130, 60, { short: 'Island Burial', knock: 0, jetBlow: 1 });
   const hears = (q, W) => q.mine || Math.hypot(q.sx - W.player.x, q.sy - W.player.y) < 1000;
   function bury(c, m, mine, W) {
     const dawn = W.place().id === 'dawn', q = { sx: c.x, sy: c.y, x: dawn ? 720 : c.x + Math.cos(c.a) * 110, y: dawn ? 490 : c.y + Math.sin(c.a) * 110, rx: dawn ? 590 : 410, ry: dawn ? 385 : 270, dawn, reach: dawn ? BURY.reach : BURY.away, t: 0, m, mine, got: new Set(), done: false, beat: 0 };
-    // every fist that will fall: which arm, when, and where (each arm keeps to its own side, so they do not cross)
-    const k = q.rx / 590; q.punches = []; q.lands = []; q.next = 0; q.tick = 0;
+    // every fist that will fall: which arm, when, and where (each arm keeps to its own side)
+    const k = q.rx / 590, N = SKY.length; q.punches = []; q.lands = []; q.next = 0; q.tick = 0;
     for (let i = 0, at = BURY.rain; at < BURY.wind - .1; i++, at += BURY.every) {
-      const n = [3, 0, 5, 1, 6, 2, 4][i % 7], dx = SKY[n][0] * .66 * k + (((i * 53) % 29) / 29 - .5) * 300 * k, dy = (((i * 31) % 37) / 37 - .42) * 1.45 * q.ry, edge = Math.max(1, Math.hypot(dx / (q.rx * .86), dy / (q.ry * .8)));
-      let x = q.x + dx / edge, y = q.y + dy / edge; if (Math.hypot(x - q.sx, y - q.sy) < 100) x = q.sx + (dx < 0 ? -110 : 110);
+      const n = (i * 7) % N, dx = SKY[n][0] * .7 * k + (((i * 53) % 29) / 29 - .5) * 340 * k, dy = (((i * 31) % 37) / 37 - .46) * 1.6 * q.ry, edge = Math.max(1, Math.hypot(dx / (q.rx * .9), dy / (q.ry * .86)));
+      let x = q.x + dx / edge, y = q.y + dy / edge; if (Math.hypot(x - q.sx, y - q.sy) < 80) x = q.sx + (dx < 0 ? -90 : 90);
       q.punches.push({ n, at, x, y });
     }
-    for (let n = 0; n < 7; n++) q.punches.push({ n, at: BURY.crush, x: q.x + SKY[n][0] * .17 * k, y: q.y + 40 - SKY[n][1] * .2 * k, last: true });
+    for (let n = 0; n < N; n++) { const r = Math.sqrt((n + .5) / N) * .84, a = n * 2.39996; let x = q.x + Math.cos(a) * r * q.rx, y = q.y + 16 + Math.sin(a) * r * q.ry; if (Math.hypot(x - q.sx, y - q.sy) < 80) x += 110; q.punches.push({ n, at: BURY.crush, x, y, last: true }); }
     BURIALS.push(q);
-    if (hears(q, W)) { W.noise(1.6, .26, 160); W.noise(1, .14, 600); W.tone(36, 1.8, 'sine', .24, 14); W.tone(90, 1.2, 'sawtooth', .06, 60); W.shake(9); }
+    if (hears(q, W)) { W.noise(1, .2, 600); W.tone(36, 1.8, 'sine', .24, 14); W.tone(90, 1.2, 'sawtooth', .06, 60); W.shake(9); }
   }
-  const frontB = (q) => q.reach * smooth(q.t / BURY.spread);
   function burials(W, dt) {
     for (let i = BURIALS.length - 1; i >= 0; i--) {
       const q = BURIALS[i]; q.t += dt; const heard = hears(q, W);
-      if (q.mine && q.t < BURY.spread + .3) { const R = frontB(q); for (const t of W.targets()) if (!q.got.has(t) && Math.hypot(t.x - q.sx, t.y - q.sy) <= R + (t.r || 7)) { q.got.add(t); W.damage(t, { ...q.m, m: q.m.m * BURY.first, lunge: 0, uid: {}, buried: Math.max(.4, BURY.crush - q.t + .15), stag: 20, knock: .1 }, Math.atan2(t.y - q.y, t.x - q.x)); } }
+      if (q.mine && q.t >= BURY.grab && q.t < BURY.grab + .3) { for (const t of W.targets()) if (!q.got.has(t) && Math.hypot(t.x - q.sx, t.y - q.sy) <= q.reach + (t.r || 7)) { q.got.add(t); W.damage(t, { ...q.m, m: q.m.m * BURY.first, lunge: 0, uid: {}, buried: Math.max(.4, BURY.crush - q.t + .15), stag: 20, knock: .1 }, Math.atan2(t.y - q.y, t.x - q.x)); } }
       // the fists: each lands where an enemy stands, if one is near the place it was going
       while (q.next < q.punches.length && !q.punches[q.next].last && q.t >= q.punches[q.next].at - .11) {
         const P = q.punches[q.next++]; let best = null, near = 190; for (const e of W.enemies()) if (e.alive) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < near) { near = d; best = e; } }
@@ -359,10 +359,10 @@
       }
       while (q.lands.length < q.next && q.t >= q.punches[q.lands.length].at) {
         const i = q.lands.length, P = q.punches[i]; q.lands.push({ i, x: P.x, y: P.y, t: P.at });
-        if (heard) { W.shake(q.mine ? 7 : 3); if (i % 2 === 0) W.noise(.14, .16, 160 + (i % 5) * 60); W.tone(44 + (i % 4) * 9, .14, 'sine', .2, -22); }
+        if (heard) { W.shake(q.mine ? 6 : 3); if (i % 3 === 0) { W.noise(.12, .14, 180 + (i % 5) * 70); W.tone(52 + (i % 4) * 11, .12, 'sine', .18, -24); } }
       }
       while (q.tick < BURY.ticks.length && q.t >= BURY.ticks[q.tick]) { q.tick++; if (q.mine) for (const t of W.targets()) if (q.got.has(t) || Math.hypot(t.x - q.sx, t.y - q.sy) <= q.reach + (t.r || 7)) W.damage(t, { ...q.m, m: q.m.m * BURY.each, lunge: 0, uid: {}, stag: 8, knock: .1 }, Math.atan2(t.y - q.y, t.x - q.x)); }
-      for (const [at, k] of [[.5, 6], [1, 8], [BURY.wind, 8], [BURY.wind + .25, 9]]) if (q.t >= at && !(q.beat >= at)) { q.beat = at; if (heard) { W.shake(k); W.noise(.5, .18, 150 + k * 20); W.tone(34 + k * 4, .45, 'sine', .18, at >= BURY.wind ? 40 : -14); } }
+      for (const [at, k] of [[BURY.open, 6], [BURY.rain, 8], [BURY.wind, 8], [BURY.wind + .25, 9]]) if (q.t >= at && !(q.beat >= at)) { q.beat = at; if (heard) { W.shake(k); W.noise(.5, .18, 150 + k * 20); W.tone(34 + k * 4, .45, 'sine', .18, at >= BURY.wind ? 40 : -14); } }
       if (!q.done && q.t >= BURY.crush) {
         q.done = true;
         if (q.mine) for (const t of W.targets()) if (q.got.has(t) || Math.hypot(t.x - q.sx, t.y - q.sy) <= q.reach + (t.r || 7)) W.damage(t, { ...q.m, m: q.m.m * (1 - BURY.first - BURY.each * BURY.ticks.length), lunge: 0, uid: {}, stag: q.m.stag, knock: 60 }, Math.atan2(t.y - q.y, t.x - q.x));
@@ -371,68 +371,17 @@
       if (q.t > BURY.end) BURIALS.splice(i, 1);
     }
   }
-  const BAKED = [[244, 200, 120], [217, 154, 72], [164, 100, 46]];
-  // ---- the island as mochi: heights over the whole of it, lit like the rest ----
-  let TERRA = null, GRAIN = null;
-  // quicker stand-ins for the sums done on every pixel of the island
-  const SINE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin(i / 1024 * 6.283185307));
-  const sin = (a) => SINE[(a * 162.9746617) & 1023], dist = (x, y) => Math.sqrt(x * x + y * y), cube = (v) => v * v * v;
-  const angle = (y, x) => { const ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, k = ax > ay ? ay / ax : ax / (ay || 1), b = k * (.785398 + .273 * (1 - k)), c = ax > ay ? b : 1.570796 - b, d = x < 0 ? 3.141593 - c : c; return y < 0 ? -d : d; };
-  const grain = () => { if (GRAIN) return GRAIN; GRAIN = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) GRAIN[j * 256 + i] = Math.sin(i * .098 + Math.sin(j * .147) * 2.1) * .6 + Math.sin(j * .122 + Math.sin(i * .073) * 2.6) * .4; return GRAIN; };
-  function terrain(ctx, q, W) {
-    const x0 = even(q.x - q.rx - 24), y0 = even(q.y - q.ry - 40), w = Math.ceil((q.rx * 2 + 48) / 2), h = Math.ceil((q.ry * 2 + 72) / 2);
-    if (!TERRA || TERRA.c.width !== w || TERRA.c.height !== h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); TERRA = { c, g, img: g.createImageData(w, h), H: new Float32Array(w * h), T: new Float32Array(w * h) }; }
-    // worked out 20 times a second and shown every frame: the whole island is a lot of pixels
-    const show = () => { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(TERRA.c, x0, y0, w * 2, h * 2); ctx.imageSmoothingEnabled = sm; }, tick = Math.floor(q.t * 20);
-    if (TERRA.q === q && TERRA.tick === tick) return show();
-    TERRA.q = q; TERRA.tick = tick;
-    const H = TERRA.H, T = TERRA.T, d = TERRA.img.data, N = grain(), front = frontB(q), burst = q.t - BURY.crush;
-    const sx = q.sx, sy = q.sy, t = q.t, hole = burst > 0 ? burst * 780 : 0;
-    // the sheet: the ground itself, run out from the pirate to the shore; ridges in it run inward while it is being gathered up
-    for (let j = 0; j < h; j++) {
-      const y = y0 + j * 2 + 1, ey = (y - q.y) / q.ry;
-      for (let i = 0; i < w; i++) {
-        const k = j * w + i, x = x0 + i * 2 + 1, ex = (x - q.x) / q.rx, g = N[((j & 255) << 8) | (i & 255)], e = Math.sqrt(ex * ex + ey * ey), far = dist(x - sx, y - sy);
-        let inside = Math.min((1.0 + .035 * g - e) * q.ry, front + 22 * g - far);
-        if (burst > 0) inside = Math.min(inside, dist(x - q.x, (y - q.y) * 1.4) + 46 * g - hole);
-        T[k] = 0; if (inside < 0) { H[k] = -1; continue; }
-        const edge = Math.min(1, inside / 26), c = dist(x - q.x, (y - q.y) * 1.45);
-        let z = 1.5 + 4 * Math.sqrt(edge) + edge * (1.4 * g + 1.6 * cube(Math.max(0, sin(c * .055 - t * 9 + g * 1.6))));
-        if (front < q.reach && front - far < 60) z += 9 * Math.sin(Math.max(0, front - far) / 60 * Math.PI) * edge;
-        if (burst > 0) { const off = c - hole - 56; z += (30 + 12 * Math.sin(Math.atan2(y - q.y, x - q.x) * 17 + g * 2)) * Math.exp(-(off * off) / 1400) * Math.max(0, 1 - burst * .7); }
-        H[k] = z;
+  // ---- what the fists leave in the ground: a dent and cracks running out of it, fading ----
+  function burialUnder(ctx, W) {
+    for (const q of BURIALS) {
+      if (!hears(q, W)) continue;
+      for (const L of q.lands) {
+        const age = q.t - L.t; if (age < 0 || age > 1.8) continue; const fade = 1 - smooth((age - 1) / .8);
+        ctx.fillStyle = `rgba(28,24,14,${.3 * fade})`; for (let y = -16; y <= 16; y += 2) { const half = even(30 * Math.sqrt(1 - (y / 17) ** 2)); ctx.fillRect(even(L.x) - half, even(L.y + y), half * 2, 2); }
+        ctx.fillStyle = `rgba(26,20,14,${.85 * fade})`;
+        for (let c = 0; c < 7; c++) { let a = c * .898 + L.i, x = L.x + Math.cos(a) * 14, y = L.y + Math.sin(a) * 8; for (let k = 0; k < 3; k++) { a += (((L.i * 7 + c * 5 + k * 3) % 9) - 4) * .2; const nx = x + Math.cos(a) * 12, ny = y + Math.sin(a) * 7; for (let j = 0; j < 6; j++) ctx.fillRect(even(x + (nx - x) * j / 6), even(y + (ny - y) * j / 6), k ? 2 : 4, 2); x = nx; y = ny; } }
       }
     }
-    // where the fists have come down: a crater each, toasted at the bottom, and for a moment a wave running out from it
-    for (const L of q.lands) {
-      const age = t - L.t; if (age < 0 || burst > 0) continue;
-      const wave = 24 + age * 330, big = 48 + (L.i * 29) % 44, far = age < .45 ? Math.max(big + 18, wave + 20) : big + 18, deep = 10 * (1 - .45 * smooth((age - .5) / 2));
-      const i0 = Math.max(0, Math.floor((L.x - far - x0) / 2)), i1 = Math.min(w - 1, Math.ceil((L.x + far - x0) / 2)), j0 = Math.max(0, Math.floor((L.y - far * .66 - y0) / 2)), j1 = Math.min(h - 1, Math.ceil((L.y + far * .66 - y0) / 2));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const k = j * w + i; if (H[k] < 0) continue;
-        const d = dist(x0 + i * 2 + 1 - L.x, (y0 + j * 2 + 1 - L.y) * 1.5) * (1 + .1 * N[((j & 255) << 8) | (i & 255)]);
-        if (d < big) { const in_ = 1 - d / big, split = in_ < .6 && sin(angle(y0 + j * 2 + 1 - L.y, x0 + i * 2 + 1 - L.x) * 7 + L.i * 2.3 + d * .05) > .8; H[k] = Math.max(1.5, H[k] - deep * 1.4 * smooth(in_ * 1.7) - (split ? 6 : 0)); }
-        const rim = d - big; if (rim > -12 && rim < 14) H[k] += (4 + 3 * N[((i & 255) << 8) | (j & 255)]) * (1 - Math.abs(rim - 1) / 13);
-        if (age < .45) { const off = d - wave; if (off > -18 && off < 18) H[k] += 11 * (1 - age / .45) * (1 - off * off / 324); }
-      }
-    }
-    // the pirates stand clear of it
-    for (const [, p] of W.crew()) {
-      if (p.state === 'dead') continue;
-      for (let j = Math.max(0, Math.floor((p.y - 36 - y0) / 2)); j <= Math.min(h - 1, Math.ceil((p.y + 8 - y0) / 2)); j++) for (let i = Math.max(0, Math.floor((p.x - 22 - x0) / 2)); i <= Math.min(w - 1, Math.ceil((p.x + 22 - x0) / 2)); i++) if (((x0 + i * 2 + 1 - p.x) / 18) ** 2 + ((y0 + j * 2 + 1 - p.y + 14) / 26) ** 2 < 1) H[j * w + i] = -1;
-    }
-    d.fill(0);
-    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
-      const k = j * w + i, z = H[k];
-      if (z < 0) { if (j > 4 && H[k - w * 4] >= 0) { d[k * 4] = 20; d[k * 4 + 1] = 14; d[k * 4 + 2] = 36; d[k * 4 + 3] = 80; } continue; }
-      const l = H[k - 1], r = H[k + 1], u = H[k - w], dn = H[k + w];
-      if (l < 0 || r < 0 || u < 0 || dn < 0) { ink(d, k, 5); continue; }
-      const nx = (l - r) * .36, ny = (u - dn) * .36, n = Math.sqrt(nx * nx + ny * ny + 1);
-      const lam = (nx * LIGHT[0] + ny * LIGHT[1] + LIGHT[2]) / n, crease = l - z > 3.5 || u - z > 3.5 || r - z > 3.5;
-      if (T[k] + BAY[(j & 3) * 4 + (i & 3)] * .22 > .34) { const C = BAKED[lam > .8 ? 0 : crease || lam < .42 ? 2 : 1], m = k * 4; d[m] = C[0]; d[m + 1] = C[1]; d[m + 2] = C[2]; d[m + 3] = 255; continue; } // the crown has baked hard
-      ink(d, k, crease ? 4 : toneOf(lam, i, j));
-    }
-    TERRA.g.putImageData(TERRA.img, 0, 0); show();
   }
   // ---- the giant arms: a donut in the sky, the arm out of it, a fist as big as a house, black with Haki ----
   const STAMPS = new Map();
@@ -442,10 +391,10 @@
   }
   function giantDonut(ctx, x, y, open, t) {
     const k = Math.round(open * 8) / 8, turn = Math.floor(t * 12) % 8; if (k <= 0) return; // it comes round to itself in eight drawings
-    stamp(ctx, 'o' + k + ':' + turn, 104, x, y, (g, m) => ringOfMochi(g, m, m, k, turn / 8 * 2.0944));
+    stamp(ctx, 'o' + k + ':' + turn, 56, x, y, (g, m) => ringOfMochi(g, m, m, k, turn / 8 * 2.0944));
   }
   function ringOfMochi(ctx, x, y, open, t) {
-    const R = 62 * open, r = 31 * open, key = STAMPS, S = solid(key, x - R - r * 1.2, y - R - r * 1.2, x + R + r * 1.2, y + R + r * 1.2);
+    const R = 32 * open, r = 16 * open, key = STAMPS, S = solid(key, x - R - r * 1.2, y - R - r * 1.2, x + R + r * 1.2, y + R + r * 1.2);
     for (let n = 0; n < 40; n++) { const a = n / 40 * 6.283, swell = 1 + .11 * Math.sin(a * 3 - t * 3); S.ball(x + Math.cos(a) * R, y + Math.sin(a) * R * .8, Math.sin(a) * 14, r * swell); }
     S.paint(ctx);
   }
@@ -478,7 +427,7 @@
   }
   // where arm n is now: its donut, its fist, how open, how fast it is going
   function giantAt(q, n) {
-    const k = q.rx / 590, open = smooth((q.t - BURY.open - Math.abs(n - 3) * .07) / .4) * (1 - smooth((q.t - BURY.crush - .55) / .4)), hx = q.x + SKY[n][0] * k + Math.sin(q.t * 5 + n * 2) * 5, hy = q.y - SKY[n][1] * k + Math.sin(q.t * 7 + n) * 6;
+    const k = q.rx / 590, open = smooth((q.t - BURY.open - ((n * 5) % 7) * .05) / .4) * (1 - smooth((q.t - BURY.crush - .5) / .4)), hx = q.x + SKY[n][0] * k + Math.sin(q.t * 5 + n * 2) * 5, hy = q.y - SKY[n][1] * k + Math.sin(q.t * 7 + n) * 6;
     const ix = hx + (q.x - hx) * .16, iy = hy + (q.y - hy) * .16; let fx = ix, fy = iy, speed = 0;
     if (q.t < BURY.wind) {
       let P = null; for (const p of q.punches) { if (p.last || p.at - .11 > q.t) break; if (p.n === n) P = p; }
@@ -491,24 +440,24 @@
   }
   function barrage(ctx, q) {
     if (q.t < BURY.open || q.t > BURY.crush + 1) return;
-    const arms = []; for (let n = 0; n < 7; n++) { const A = giantAt(q, n); if (A.open > .06) arms.push([n, A]); }
-    if (!q.keys) q.keys = Array.from({ length: 14 }, () => ({}));
+    const N = SKY.length, arms = []; for (let n = 0; n < N; n++) { const A = giantAt(q, n); if (A.open > .06) arms.push([n, A]); }
+    if (!q.keys) q.keys = Array.from({ length: N * 2 }, () => ({}));
     const g = window.PX.pen(ctx);
     // shadows of the fists on the mochi
-    for (const [, A] of arms) { const w = 30 + 30 * A.speed; ctx.fillStyle = 'rgba(24,12,44,.22)'; for (let y = -w * .5; y <= w * .5; y += 2) { const half = even(w * Math.sqrt(1 - (y / (w * .52)) ** 2)); if (half > 0) ctx.fillRect(even(A.fx) - half, even(A.fy + 46 + y), half * 2, 2); } }
+    for (const [, A] of arms) { const w = 16 + 14 * A.speed; ctx.fillStyle = 'rgba(24,12,44,.22)'; for (let y = -w * .5; y <= w * .5; y += 2) { const half = even(w * Math.sqrt(1 - (y / (w * .52)) ** 2)); if (half > 0) ctx.fillRect(even(A.fx) - half, even(A.fy + 28 + y), half * 2, 2); } }
     for (const [n, A] of arms) giantDonut(ctx, A.hx, A.hy, A.open, q.t + n);
-    // where each one has just landed, under the arms still coming
+    // where each one has just landed, under the arms still coming: a ring, spikes of light, dirt thrown up
     for (const L of q.lands) {
-      const age = q.t - L.t; if (age < 0 || age > .24) continue; const r = 40 + age * 330;
-      for (let b = 0; b < 6.283; b += 2.4 / r) { if (age > .13 && Math.sin(b * 11 + L.i) < 0) continue; dot(g, L.x + Math.cos(b) * r, L.y + Math.sin(b) * r * .66, age < .07 ? GLOW[0] : GLOW[1], age < .12); }
-      if (age < .1) for (let m = 0; m < 14; m++) ray(g, L.x, L.y, m * .449 + L.i, 74 + age * 260, 124 + (m % 3) * 30 + age * 320);
-      for (let m = 0; m < 9; m++) { const b = m * .7 + L.i, v = 60 + age * 320; lump(g, L.x + Math.cos(b) * v, L.y + Math.sin(b) * v * .6 - Math.sin(Math.min(1, age / .24) * 3.14) * (30 + (m % 3) * 16), m % 3 !== 0); }
+      const age = q.t - L.t; if (age < 0 || age > .22) continue; const r = 20 + age * 210;
+      for (let b = 0; b < 6.283; b += 2.4 / r) { if (age > .12 && Math.sin(b * 11 + L.i) < 0) continue; dot(g, L.x + Math.cos(b) * r, L.y + Math.sin(b) * r * .62, age < .07 ? GLOW[0] : GLOW[1], age < .11); }
+      if (age < .09) for (let m = 0; m < 9; m++) ray(g, L.x, L.y, m * .698 + L.i, 34 + age * 180, 62 + (m % 3) * 16 + age * 220);
+      for (let m = 0; m < 6; m++) { const b = m * 1.05 + L.i, v = 28 + age * 200, x = even(L.x + Math.cos(b) * v), y = even(L.y + Math.sin(b) * v * .6 - Math.sin(Math.min(1, age / .22) * 3.14) * (18 + (m % 3) * 11)), w = m % 3 ? 6 : 4; g.fillStyle = '#4a3a24'; g.fillRect(x - 2, y - 2, w + 4, w + 4); g.fillStyle = m % 2 ? '#a8905c' : '#8a7446'; g.fillRect(x, y, w, w); g.fillStyle = '#d8c48c'; g.fillRect(x, y, 2, 2); }
     }
     g.flush();
     arms.sort((a, b) => a[1].fy - b[1].fy);
-    for (const [n, A] of arms) if (A.open > .5) giantArm(ctx, q.keys[n + 7], A.hx, A.hy, A.fx, A.fy, 56 * A.open, A.speed);
+    for (const [n, A] of arms) if (A.open > .5) giantArm(ctx, q.keys[n + N], A.hx, A.hy, A.fx, A.fy, 25 * A.open, A.speed);
     // black and red lightning off the fists, faint
-    const beat = Math.floor(q.t * 18); for (const [n, A] of arms) if (A.speed > .3 || q.t > BURY.wind) spark(g, even(A.fx), even(A.fy), n * .9 + beat * 1.7, 70, beat + n);
+    const beat = Math.floor(q.t * 18); for (const [n, A] of arms) if ((n + beat) % 3 === 0 && (A.speed > .3 || q.t > BURY.wind)) spark(g, even(A.fx), even(A.fy), n * .9 + beat * 1.7, 44, beat + n);
     g.flush();
   }
   // where it lands: stills of black and white, rays, rings over the whole island, everything thrown up
@@ -522,7 +471,7 @@
     for (let n = 0; n < 90; n++) { const a = n * 2.39996, v = 150 + ((n * 53) % 97) * 4.5, px = x + Math.cos(a) * v * t, py = y + Math.sin(a) * v * t * .6 - (90 + (n * 31) % 140) * t * 2 + 260 * t * t; if (t < 1.3) { lump(g, px, py, n % 3 !== 0); if (n % 5 === 0) lump(g, px + 8, py + 4, true); } }
     g.flush();
   }
-  const burialOver = (ctx, W) => { for (const q of BURIALS) if (hears(q, W)) { if (q.t < BURY.end - .1) terrain(ctx, q, W); barrage(ctx, q); crash(ctx, q); title(ctx, q, W); } };
+  const burialOver = (ctx, W) => { for (const q of BURIALS) if (hears(q, W)) { barrage(ctx, q); crash(ctx, q); title(ctx, q, W); } };
   // the name, slammed on letter by letter like a Mega card (its pictures: fx/mochi-burial.png)
   const TITLE = { from: .5, out: 3.4, gone: .4, gap: .07, cw: 132, ch: 150, step: 100, n: 7 };
   const titleArt = typeof Image === 'function' ? new Image() : {}; titleArt.src = 'fx/mochi-burial.png'; // the check_*.js tools load this file without a browser
@@ -902,6 +851,7 @@
   const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, aim(q, k), k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * (Math.cos(q.a) < -.3 ? -.2 : .2), BIG.far), big: true })) : []);
   // the ground splits under the last two, under everybody
   function under(ctx, now, W) {
+    burialUnder(ctx, W);
     awakeUnder(ctx, now, W); for (const q of SEAS) seaUnder(ctx, q, W); for (const q of RINGS) ringUnder(ctx, q);
     behind(ctx, W);
     if (!STOMPS.length && !BUZZES.length) return; const g = window.PX.pen(ctx);
