@@ -29,3 +29,5 @@ Tests: `node tools/test_hie_awake.js` and `... online`.
 
 ### Frozen World: the name on screen
 As the mountain erupts, アイスワールド (Ice World) slams on letter by letter in the style of a Pokémon Mega card, with rays, speed lines, frost lightning, ice shards, rings and snow, and breaks apart at the shatter. The pirate who cast it and pirates within 1000 px see it. The lettering is `fx/ice-world.png` (7 cells of 132x150 game pixels), drawn from Noto Sans JP Black (SIL Open Font Licence). There is no voice line (Nick asked for it to be removed).
+
+The mountain itself is one glacier (the design Nick picked, "Real glacier"): `fx/glacier.png`, painted by `tools/make_glacier.py` and cut into nine upright pieces (`GLACIER` in `fruit-hie.js`) that rise from the ground, hide behind pirates and break apart at the shatter.

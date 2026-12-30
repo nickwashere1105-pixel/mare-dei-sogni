@@ -1118,7 +1118,7 @@
   const world = K.move('Frozen World', 'The sea and the land freeze over and a mountain of ice the size of the island bursts up. Everyone in sight is frozen, then it shatters.', 'hie_world', 750, [1.1, .4, .6], 60, 130, 60, { short: 'Frozen World' });
   const WORLDS = [];
   // its name, as on a Mega card (Nick): big slanted Japanese lettering, "aisu warudo" (Ice World), slammed on letter by letter in a storm of effects
-  const TITLE = { from: 1.13, gap: .055, out: WORLD.hold, gone: .6, cw: 132, ch: 150, step: 93, rise: 11, n: 7, art: new Image() };
+  const TITLE = { from: 1.55, gap: .055, out: WORLD.hold, gone: .6, cw: 132, ch: 150, step: 93, rise: 11, n: 7, art: new Image() };
   TITLE.art.src = 'fx/ice-world.png';
   const titleBuf = document.createElement('canvas'), letterBuf = document.createElement('canvas');
   // a flat shape filled row by row, so that its edges stay on the pixel grid
@@ -1152,10 +1152,10 @@
     const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2);
     if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
     const g = titleBuf.getContext('2d'), a = q.t - TITLE.from, out = Math.max(0, (q.t - TITLE.out) / TITLE.gone), fade = 1 - out, m = GW / 800, big = 1.13;
-    const cx = GW / 2, cy = GH * .66, beat = Math.floor(a * 24), R = Math.hypot(GW, GH);
+    const cx = GW / 2, cy = GH * .74, beat = Math.floor(a * 24), R = Math.hypot(GW, GH);
     g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
     // rays wheeling out from behind the name, like the foil of a card
-    g.globalAlpha = Math.max(0, (.42 - Math.min(.2, a * .25)) * fade);
+    g.globalAlpha = Math.max(0, (.3 - Math.min(.16, a * .25)) * fade);
     for (let i = 0; i < 22; i++) { const t = i * .2856 + a * .45, half = .035 + rnd(i * 2.3) * .05; poly(g, ['#ffffff', '#86d3f3', '#8a4be8', '#cdf1fc'][i % 4], [[cx, cy], [cx + Math.cos(t - half) * R, cy + Math.sin(t - half) * R], [cx + Math.cos(t + half) * R, cy + Math.sin(t + half) * R]]); }
     // speed lines rushing in from the edges, new every beat
     g.globalAlpha = .85 * fade;
@@ -1193,53 +1193,11 @@
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.restore();
   }
   // the peaks, far to near: foot from the middle (dx, dy), wide, high, lean, all in world units, and when each breaks out
-  const PEAKS_W = [[300, 268, 74, 150, -.3, .62], [548, 262, 82, 170, .28, .56], [356, 276, 88, 210, -.14, .66], [486, 282, 96, 236, .13, .72], [420, 286, 150, 284, .01, .88], [262, 290, 48, 86, -.55, .48], [590, 286, 52, 92, .55, .44], [372, 300, 70, 118, -.22, .4], [470, 304, 74, 126, .2, .36], [420, 312, 58, 96, 0, .3],
-    [250, 300, 34, 44, -.8, .08], [286, 318, 46, 70, -.4, .14], [322, 324, 30, 40, -.6, .02], [346, 332, 58, 86, -.16, .2], [398, 336, 36, 48, .1, .05], [428, 340, 66, 66, -.04, .24], [470, 332, 32, 52, .3, .11], [506, 330, 56, 92, .18, .18], [548, 318, 34, 46, .55, .04], [586, 304, 44, 62, .7, .1], [378, 346, 24, 30, -.3, 0], [456, 350, 26, 28, .2, .06]]
-    .map(([x, y, w, h, lean, when], i) => ({ dx: (x - 420) * 2, dy: (y - 238) * 2, w, h, lean, when, seed: i < 10 ? 11 + i * 12 : 100 + i * 7 }));
-  // one peak of real glacier ice (Nick: "more realistic ice"): a broken outline, sharp ridges with a lit side and a shaded side, long flutes down the faces,
-  // old layers showing through, crevasses with a bright lip, snow lying on the head and dripping down, deep blue inside and pale where the light comes through at the edges
-  function peakArt(c) {
-    const big = c.h > 90, W = Math.ceil(c.w * 1.45 + Math.abs(c.lean) * c.h) + 8, H = c.h + 10, mid = W / 2 - c.lean * c.h * .5, foot = c.h + 4, R = (i) => rnd(c.seed * 7.31 + i * 3.17);
-    // the outline: up the left side in steps and notches, over two or three summits, down the right
-    const P = [], at = (u, f) => [mid + u * c.w + c.lean * f * c.h, foot - f * c.h];
-    const L = [[-.62, 0], [-.54, .14], [-.5 - R(1) * .08, .26], [-.38, .33], [-.4, .47 + R(2) * .08], [-.27, .6], [-.29, .7], [-.16, .82 + R(3) * .06]], T = [[-.05, 1], [.06, .86 + R(4) * .05], [.14, .93 - R(5) * .08], [.21, .78]], D = [[.34, .68 + R(6) * .08], [.3, .55], [.45, .42 + R(7) * .06], [.46, .27], [.57, .17], [.62, 0]];
-    for (const [u, f] of [...L, ...T, ...D]) P.push(at(u + (R(P.length + 11) - .5) * .05, f));
-    // the ridges run from the summits to the foot: [u at the head, height of the head, u at the foot]
-    const ridges = [[-.16, .8, -.34], [-.05, 1, .02 + (R(8) - .5) * .2], [.14, .92, .34]];
-    const ridgeU = (i, f) => { const [u0, f0, u1] = ridges[i], k = Math.max(0, Math.min(1, (f0 - f) / f0)); return u0 + (u1 - u0) * k + (vnoise(f * 11, i * 9, c.seed) - .5) * .13 * Math.min(1, k * 3 + .2) + (vnoise(f * 37, i * 5, c.seed + 2) - .5) * .045; };
-    const cracks = Array.from({ length: big ? 5 : 2 }, (_, i) => ({ f: .16 + R(20 + i) * .56, u: -.3 + R(30 + i) * .6, len: .14 + R(40 + i) * .22, slope: (R(50 + i) - .5) * .5 }));
-    const cut = (x) => foot - vnoise(x / 6, c.seed, 41) * c.h * .1 - vnoise(x / 2.2, c.seed, 42) * 4;
-    const img = pixels(`ice${c.seed}`, W, H, (x, y) => {
-      if (y > cut(x)) return -1;
-      const d = inShape(P, x + .5, y + .5); if (d < 0) return -1;
-      const f = (foot - y) / c.h, u = (x + .5 - mid - c.lean * f * c.h) / c.w;
-      let face = 0, near1 = 9, side = 0;
-      for (let i = 0; i < 3; i++) { if (f > ridges[i][1] + .02) continue; const e = (u - ridgeU(i, f)) * c.w; if (e > 0) face = i + 1; if (Math.abs(e) < Math.abs(near1 === 9 ? 1e9 : near1)) { near1 = e; side = i; } }
-      // the light comes from the left: each face its own depth of blue
-      let v = [5.7, 4.3, 3.2, 2][face];
-      if (face === 0 && u > -.2) v -= .5;
-      v += (f - .5) * 1.5; // paler towards the head
-      // flutes worn down the faces
-      const flute = vnoise((u * c.w - f * c.h * .1 * (face - 1.5)) / 3.4, f * c.h / 26, c.seed + 4), fine = vnoise(u * c.w / 1.7, f * c.h / 11, c.seed + 5);
-      v += (flute - .5) * 2.5 + (fine - .5) * .8;
-      // old layers in the ice
-      const band = Math.sin(f * c.h / 5.5 + vnoise(u * 3, f * 4, c.seed + 6) * 5); if (band > .9) v += .7; else if (band < -.93) v -= .7;
-      // a sharp edge on each ridge: bright on the lit side, a deep shadow just past it
-      if (near1 !== 9) { if (near1 <= 0 && near1 > -1.3) v = side === 2 ? 5 : 7; else if (near1 > 0 && near1 < 2.6 + (1 - f) * 2) v -= 1.5 - near1 * .25; }
-      // light through the thin edges, and the deep heart of it
-      if (d < 4 && face < 3) v += (4 - d) * .34; if (d > c.w * .16 && f < .5) v -= .7;
-      for (const k of cracks) { const q = (u - k.u) / k.len; if (q < 0 || q > 1) continue; const cy = k.f + q * k.slope * k.len + (vnoise(q * 9, k.f * 30, c.seed + 9) - .5) * .05, e = (cy - f) * c.h, thick = Math.sin(q * 3.1416) * (big ? 3.4 : 2); if (e > 0 && e < thick) v = e < thick * .5 ? .8 : 1.8; else if (e <= 0 && e > -1.2 && q > .25 && q < .75) v = Math.min(7, v + 1.6); }
-      // snow lies on the head and the shoulders, and runs down the flutes
-      const line = .83 - vnoise(u * c.w / 5, 3, c.seed + 7) * .2 - Math.pow(vnoise(u * c.w / 2.3, 7, c.seed + 8), 3) * .24;
-      const ledge = (f > .3 && f < .7 && vnoise(u * c.w / 9, f * c.h / 3.2, c.seed + 10) > .74 && d < c.w * .2);
-      if (f > line || ledge) v = face === 0 ? (flute > .34 ? 7 : 6) : face === 1 ? (flute > .5 ? 7 : 6) : face === 2 ? (flute > .55 ? 6 : 5) : flute > .6 ? 5 : 4;
-      // where it meets the ground: pale with frost
-      if (f < .09) v += (.09 - f) * 34;
-      if (hash(x, y, c.seed) > .995 && face < 2) v = 7;
-      return Math.max(1, Math.min(7, Math.floor(v + .5 + (dith(x, y) - .5) * .75)));
-    }, 1);
-    img.foot = mid; return img;
-  }
+  // the mountain is one glacier (Nick picked "Real glacier"), painted by tools/make_glacier.py into fx/glacier.png and cut into upright pieces:
+  // [left in the sheet, width, height (in game pixels), where its foot's middle stands from the heart of the move, when it rises]
+  const GLACIER = [[0, 102, 173, -354, 250, .1], [103, 61, 238, -218, 250, .3], [165, 58, 253, -136, 248, .46], [224, 52, 320, -62, 258, .64], [277, 63, 350, 14, 264, .88], [341, 53, 293, 96, 252, .72], [395, 54, 292, 172, 246, .54], [450, 56, 248, 246, 256, .36], [507, 94, 198, 362, 240, .16]]
+    .map(([ax, w, h, dx, dy, when], i) => ({ ax, w, h, dx, dy, when, seed: 11 + i * 12 }));
+  const BERG = new Image(); BERG.src = 'fx/glacier.png';
   // the whole place frozen over, painted once where it is called: the sea in broken plates, the land under frost that lets it show
   function worldSheet(q, W) {
     const gw = q.dawn ? 830 : 520, gh = q.dawn ? 500 : 320, X = q.x - gw, Y = q.y - gh, P = W.place(), L = window.PLACES;
@@ -1278,7 +1236,7 @@
       if (!q.broke && q.t >= WORLD.hold) {
         q.broke = true;
         if (q.mine) for (const t of q.done) if (t.alive !== false && W.targets().includes(t)) strikeW(W, q, t, 1 - WORLD.first, { crack: 1 });
-        for (let i = 0; i < 10; i++) { const c = PEAKS_W[i]; bit('break', q.x + c.dx * q.size, q.y + (c.dy - c.h) * q.size, i * 13 + 3); }
+        for (let i = 0; i < GLACIER.length; i++) { const c = GLACIER[i]; bit('break', q.x + c.dx * q.size, q.y + (c.dy - c.h) * q.size, i * 13 + 3); }
         if (hears(q, W)) { W.shake(16); W.noise(.9, .24, 2800); W.noise(1.1, .2, 320); W.tone(1900, .3, 'square', .035, -1500); W.tone(52, .9, 'sine', .18, -20); }
       }
       if (q.t >= WORLD.hold + WORLD.gone) WORLDS.splice(n, 1);
@@ -1296,12 +1254,12 @@
     }
   }
   function peak(ctx, q, c, W) {
-    const up = overshoot((q.t - WORLD.rise - c.when) * 1000 * .45); if (up <= .02) return;
-    const img = c.img || (c.img = peakArt(c)), s = q.size, x = q.x + c.dx * s, y = q.y + c.dy * s, tall = Math.max(1, Math.round(img.height * Math.min(1, up))), h = tall * 2 * s;
-    const hides = (p) => p.y < y - 2 && p.y > y - h && Math.abs(p.x - x - c.lean * (y - p.y)) < c.w * s + 8;
+    const up = overshoot((q.t - WORLD.rise - c.when) * 1000 * .45); if (up <= .02 || !BERG.width) return;
+    const s = q.size, x = q.x + c.dx * s, y = q.y + c.dy * s, tall = Math.max(1, Math.round(c.h * Math.min(1, up))), h = tall * 2 * s;
+    const hides = (p) => p.y < y - 2 && p.y > y - h && Math.abs(p.x - x) < c.w * s + 8;
     const was = ctx.globalAlpha, sm = ctx.imageSmoothingEnabled, shake = q.t > WORLD.hold - .4 && Math.floor(q.t * 24) % 2 ? 2 : 0;
     ctx.globalAlpha = was * ([...W.crew()].some(([, p]) => hides(p)) ? .82 : 1);
-    ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0, img.width, tall, even(x - img.foot * 2 * s) + shake, even(y + 6 - h), even(img.width * 2 * s), even(h));
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(BERG, c.ax, 0, c.w, tall, even(x - c.w * s) + shake, even(y + 6 - h), even(c.w * 2 * s), even(h));
     // cracks of light before it gives
     if (q.t > WORLD.hold - .6 && c.h > 80) { ctx.fillStyle = PAL[7]; for (let n = 0; n < 2; n++) { let cx = x + (rnd(c.seed + n) - .5) * c.w * s, cy = y - h * (.2 + rnd(c.seed * 3 + n) * .5); for (let i = 0; i < 22 * Math.min(1, (q.t - WORLD.hold + .6) / .5); i++) { ctx.fillRect(even(cx), even(cy), 2, 4); cx += rnd(c.seed * 9 + i + n) > .5 ? 4 : -4; cy -= 4; } } }
     ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = was;
@@ -1310,7 +1268,9 @@
     for (const q of WORLDS) {
       if (q.t > WORLD.hold + .14) continue;
       const s = q.size;
-      for (const c of PEAKS_W) put(q.y + c.dy * s, () => peak(ctx, q, c, W), q);
+      for (const c of GLACIER) put(q.y + c.dy * s, () => peak(ctx, q, c, W), q);
+      // glints that come and go on its edges
+      put(q.y + 401, () => { if (q.t < 1.4) return; ctx.fillStyle = PAL[7]; for (let i = 0; i < 14; i++) { const u = q.t * 1.7 + rnd(i * 5.3), n = Math.floor(u) * 19 + i, c = GLACIER[Math.floor(rnd(n) * GLACIER.length)], r = even(Math.sin((u % 1) * 3.1416) * (8 + rnd(n + 1) * 18) * s); const x = even(q.x + (c.dx + (rnd(n + 2) - .5) * c.w) * s), y = even(q.y + (c.dy - c.h * (.5 + rnd(n + 3) * 1.3)) * s); if (r < 4) continue; ctx.fillRect(x - r, y, r * 2 + 2, 2); ctx.fillRect(x, y - r, 2, r * 2 + 2); ctx.fillRect(x - 2, y - 2, 6, 6); } }, q);
       // cold round its foot and snow over everything
       const breath = Math.min(1, Math.max(0, (q.t - .5) * 2));
       for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; if (Math.sin(a) < -.2) continue; const y = q.y + (168 + Math.sin(a) * 60 + rnd(i * 3) * 14) * s; put(y, () => vapour(ctx, q.x + Math.cos(a + q.t * .1) * (360 + rnd(i) * 60) * s, y, 40, breath, i), q); }
@@ -1324,12 +1284,12 @@
   function fall(ctx, q) {
     const k = Math.min(1, (q.t - WORLD.hold - .14) / (WORLD.gone - .14)), s = q.size, was = ctx.globalAlpha, sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false; ctx.globalAlpha = was * Math.min(1, (1 - k) * 1.7);
-    for (const c of PEAKS_W) {
-      const img = c.img || (c.img = peakArt(c)), n = c.h > 100 ? 5 : c.h > 50 ? 3 : 2, x = q.x + c.dx * s, y = q.y + c.dy * s;
+    for (const c of GLACIER) {
+      const n = 5, x = q.x + c.dx * s, y = q.y + c.dy * s;
       for (let i = 0; i < n; i++) {
-        const r0 = Math.round(img.height * i / n), rows = Math.round(img.height * (i + 1) / n) - r0, side = (i % 2 ? 1 : -1) * (.5 + rnd(c.seed + i)), out = c.dx * .5 + side * 60;
-        const px = x - img.foot * 2 * s + out * k * s, py = y + 6 - (img.height - r0) * 2 * s - (40 + rnd(c.seed * 3 + i) * 90) * k * s + (110 + (n - i) * 90) * k * k * s;
-        ctx.save(); ctx.translate(even(px + img.width * s), even(py + rows * s)); ctx.rotate(side * k * .7); ctx.drawImage(img, 0, r0, img.width, rows, -img.width * s, -rows * s, img.width * 2 * s, rows * 2 * s); ctx.restore();
+        const r0 = Math.round(c.h * i / n), rows = Math.round(c.h * (i + 1) / n) - r0, side = (i % 2 ? 1 : -1) * (.5 + rnd(c.seed + i)), out = c.dx * .5 + side * 60;
+        const px = x - c.w * s + out * k * s, py = y + 6 - (c.h - r0) * 2 * s - (40 + rnd(c.seed * 3 + i) * 90) * k * s + (110 + (n - i) * 90) * k * k * s;
+        ctx.save(); ctx.translate(even(px + c.w * s), even(py + rows * s)); ctx.rotate(side * k * .7); if (BERG.width) ctx.drawImage(BERG, c.ax, r0, c.w, rows, -c.w * s, -rows * s, c.w * 2 * s, rows * 2 * s); ctx.restore();
       }
     }
     ctx.globalAlpha = was; ctx.imageSmoothingEnabled = sm;
@@ -1340,7 +1300,7 @@
       if (!hears(q, W)) continue;
       const at = q.t >= WORLD.hold ? (q.t - WORLD.hold) * 1000 : (q.t - 1.13) * 1000;
       if (at >= 0 && at < 210) { ctx.fillStyle = at < 70 ? 'rgba(235,252,255,.9)' : at < 140 ? 'rgba(8,24,66,.82)' : 'rgba(180,232,250,.45)'; ctx.fillRect(q.x - 1000, q.y - 640, 2000, 1280); if (at < 140) for (let i = 0; i < 44; i++) streakOut(ctx, q.x, q.y, i * .1428 + rnd(i) * .1, 200 + rnd(i * 5) * 170, 1100, at < 70 ? '#1759a8' : '#ffffff', i); }
-      if (q.t > WORLD.hold + .14) { fall(ctx, q); const k = Math.min(1, (q.t - WORLD.hold) / WORLD.gone); wave(ctx, { x: q.x, y: q.y }, k * 1.6 * 459, q.dawn ? 800 : 420); for (let i = 0; i < 70; i++) { const c = PEAKS_W[i % 22], a = rnd(i * 4.1) * 6.283, v = (40 + rnd(i * 5.9) * 220) * q.size; chip(ctx, q.x + c.dx * q.size + Math.cos(a) * v * k, q.y + (c.dy - c.h * (.3 + rnd(i) * 1.2)) * q.size + Math.sin(a) * v * .5 * k + 340 * k * k, (8 + rnd(i * 7) * 12) * (1 - k * .6), a + k * (i % 2 ? 8 : -8)); } }
+      if (q.t > WORLD.hold + .14) { fall(ctx, q); const k = Math.min(1, (q.t - WORLD.hold) / WORLD.gone); wave(ctx, { x: q.x, y: q.y }, k * 1.6 * 459, q.dawn ? 800 : 420); for (let i = 0; i < 70; i++) { const c = GLACIER[i % GLACIER.length], a = rnd(i * 4.1) * 6.283, v = (40 + rnd(i * 5.9) * 220) * q.size; chip(ctx, q.x + c.dx * q.size + Math.cos(a) * v * k, q.y + (c.dy - c.h * (.3 + rnd(i) * 1.2)) * q.size + Math.sin(a) * v * .5 * k + 340 * k * k, (8 + rnd(i * 7) * 12) * (1 - k * .6), a + k * (i % 2 ? 8 : -8)); } }
     }
   }
 
