@@ -82,7 +82,7 @@ window.STORY = (() => {
   function picture(who) {
     if (who === 'act' || who === 'you' || who === 'voice' || who === 'log' || who === 'paper') return null;
     if (who === 'den') return A().denPortrait();
-    if (!PIC.has(who)) { let p = null; try { const sp = F() && F().sprite(who); if (sp) p = BUST.paint(sp); } catch (e) { console.error(e); } PIC.set(who, p); }
+    if (!PIC.has(who)) { let p = null; try { const sp = F() && F().sprite(who); if (sp) p = sp.sheet ? MOBS.portrait(sp) : BUST.paint(sp); } catch (e) { console.error(e); } PIC.set(who, p); }
     return PIC.get(who);
   }
   const speaker = (who) => ({ name: speakerName(who), picture: picture(who) });

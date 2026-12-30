@@ -7,9 +7,9 @@ window.STORYFIGHTS = (() => {
   const gear = (base, sprite, look) => ({ ...E[base].sprite, ...sprite, look: { ...E[base].sprite.look, ...look } });
   const like = (base, more) => ({ ...E[base], bounty: 0, detect: 600, ...more });
   const add = {
-    q1_grunt: like('rogue', { name: 'Salvage Grunt', hp: 180, dmg: 28, sprite: gear('rogue', {}, { hair: 'short', clothes: 'vest', clothHex: '#3f6a6a', pantsHex: '#4a3a32', acc: 'bandana' }) }),
-    q1_rifle: like('gunner', { name: 'Salvage Rifleman', hp: 120, dmg: 26, sprite: gear('gunner', {}, { hair: 'ponytail', hairColor: 1, clothes: 'vest', clothHex: '#5a6a3a', trimHex: '#c8a05a', pantsHex: '#3a3438', acc: 'goggles' }) }),
-    q1_bruiser: like('thug', { name: 'Salvage Bruiser', hp: 380, dmg: 46, sprite: gear('thug', {}, { clothes: 'vest', clothHex: '#6a4a2a', pantsHex: '#2f4a4a', acc: 'goggles' }) }),
+    q1_grunt: like('rogue', { name: 'Salvage Grunt', hp: 180, dmg: 28, sprite: gear('rogue', { sheet: ['cutlass', 'cutlass-pink', 'cutlass-yellow'] }, { hair: 'short', clothes: 'vest', clothHex: '#3f6a6a', pantsHex: '#4a3a32', acc: 'bandana' }) }),
+    q1_rifle: like('gunner', { name: 'Salvage Rifleman', hp: 120, dmg: 26, sprite: gear('gunner', { sheet: 'knife' }, { hair: 'ponytail', hairColor: 1, clothes: 'vest', clothHex: '#5a6a3a', trimHex: '#c8a05a', pantsHex: '#3a3438', acc: 'goggles' }) }),
+    q1_bruiser: like('thug', { name: 'Salvage Bruiser', hp: 380, dmg: 46, sprite: gear('thug', { sheet: 'cutlass-black' }, { clothes: 'vest', clothHex: '#6a4a2a', pantsHex: '#2f4a4a', acc: 'goggles' }) }),
     q1_boss: { loot: 'brute', chief: true, name: 'Salvage Enforcer', bounty: 0, hp: 1150, dmg: 44, poise: 70, poiseRegen: 2.4, speed: 46, detect: 600, attackRange: 46, windup: 0.85, active: 0.2, recover: 1.1, cooldown: 1.15, defense: 18, reach: 46, arc: 130, r: 10, noHeavy: true, mass: 2, scale: 1.5,
       sprite: { big: 1.5, gender: 'masc', body: 'heavy', age: 'seasoned', race: 'human', weapon: 'unarmed', anim: 'heavy', look: { skin: 3, hair: 'buzz', hairColor: 0, eye: 2, face: 'stern', scar: 'cheek', tattoo: 'none', beard: 'full', clothes: 'vest', clothColor: 0, clothHex: '#2f5f66', trimHex: '#c8a05a', pantsHex: '#3a3030', acc: 'goggles' } } },
   };
