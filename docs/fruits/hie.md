@@ -28,4 +28,4 @@
 Tests: `node tools/test_hie_awake.js` and `... online`.
 
 ### Frozen World: voice and words
-`voice/frozen-world.mp3` says 「世界ごと、凍りつけ。」 as the move is called, with the English line "Freeze over, and the whole world with you." under the picture. The caster and pirates within 1000 px hear and see it; Settings "Sound: Off" mutes it. The voice is synthetic: Supertonic 3 (Copyright (c) 2026 Supertone Inc., model licence OpenRAIL-M), run through sherpa-onnx.
+`voice/frozen-world.mp3` shouts 「世界ごと！凍りつけぇぇっ！！」 as the move is called, with the English line "Freeze over, and the whole world with you!" under the picture. The caster and pirates within 1000 px hear and see it; Settings "Sound: Off" mutes it. The voice is synthetic: Supertonic 3 (Copyright (c) 2026 Supertone Inc., model licence OpenRAIL-M), run through sherpa-onnx, then pitched up and roughened into a shout with WORLD (pyworld).
