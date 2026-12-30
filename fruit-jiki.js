@@ -741,7 +741,7 @@
     }
   }
   // ---- heavy scrap with real sides: each piece a few flat faces, turned, lit from the upper left and painted on the art pixels with a dark line round it ----
-  const MATS = [['#3a4054', '#5c657c', '#8a93a6', '#d2dae4'], ['#4a2416', '#7a3a20', '#a8552a', '#d68446'], ['#222432', '#343a4c', '#50586e', '#808aa0'], ['#60420e', '#94681a', '#e8bc48', '#ffe896'], ['#968a78', '#c8bca4', '#f0e8d2', '#fffffa']].map((m) => m.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
+  const MATS = [['#3a4054', '#5c657c', '#8a93a6', '#d2dae4'], ['#4a2416', '#7a3a20', '#a8552a', '#d68446'], ['#222432', '#343a4c', '#50586e', '#808aa0'], ['#60420e', '#94681a', '#e8bc48', '#ffe896'], ['#968a78', '#c8bca4', '#f0e8d2', '#fffffa'], ['#8a5cf0', '#b48cff', '#e6d4ff', '#ffffff']].map((m) => m.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
   const EDGEC = [24, 22, 38], LIT = [-.449, .299, .838];
   const norm = (v) => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -875,40 +875,94 @@
   const BULL = { built: .7, go: 1.05, stop: 1.8, end: 2.45, far: 190, wide: 52, burst: 95, view: 1.35, run: .65, last: .35, size: 1.12 };
   const BULLS = [];
   const corna = K.move('Punk Corna Dio', 'A great bull builds itself out of iron in front of you and charges, running over everyone in its way, then bursts apart.', 'jikibull', 620, [.4, .3, .5], 46, 150, 16, { parts: 'jikibull', short: 'Corna Dio', icon: 'jiki_arm', knock: 0, radius: 0 });
-  // the bull standing at nought, facing along x: [faces, where it sits, which part, how late it arrives]
+  // the bull standing at nought, facing along x: faces, where each piece sits, which part it belongs to, how late it arrives
   let HERD = null;
-  const BONE = 4;
-  function hornOf(a, b, c, w) {
-    const mid = [0, 1, 2].map((i) => (a[i] + 2 * b[i] + c[i]) / 4), F = [];
-    for (let i = 0; i < 12; i++) { const t = i / 11, j = 1 - t, at = [0, 1, 2].map((k) => j * j * a[k] + 2 * t * j * b[k] + t * t * c[k] - mid[k]), d = [0, 1, 2].map((k) => 2 * j * (b[k] - a[k]) + 2 * t * (c[k] - b[k])), r = w * (1 - t * .85) / 2; slab(F, at, axes(d, .6), Math.max(1.5, hypot(...d) / 11), r, r, BONE); }
-    return [F, mid];
-  }
-  // plates, beams and cogs laid all over an egg shape
-  function hide(L, c, rx, ry, rz, n, size, part, seed) {
-    for (let i = 0; i < n; i++) {
-      const z = 1 - 2 * (i + .5) / n, a = i * 2.39996, f = Math.sqrt(1 - z * z), d = [cos(a) * f, sin(a) * f, z], at = [c[0] + d[0] * rx, c[1] + d[1] * ry, c[2] + d[2] * rz], tang = norm(cross(d, [rnd(seed + i) - .5, rnd(seed + i + 1) - .5, rnd(seed + i + 2) - .5])), mat = [0, 0, 0, 2, 1][floor(rnd(seed + i + 3) * 5)];
-      const F = i % 11 === 0 ? piece(2, d, 0, size, i % 22 === 0 ? 3 : 0) : i % 5 === 0 ? piece(0, tang, rnd(seed + i + 4) * 3, size * 1.05, mat) : piece(1, tang, Math.atan2(d[1], d[0]), size * (.8 + rnd(seed + i + 5) * .4), mat);
-      L.push({ F, at, part });
+  const BONE = 4, GLOW = 5;
+  // a piece made from faces given where they stand
+  function fix(L, F, at, part) { L.push({ F: F.map(([pts, n, mat]) => [pts.map((p) => [p[0] - at[0], p[1] - at[1], p[2] - at[2]]), n, mat]), at, part }); }
+  const mean = (pts) => [0, 1, 2].map((k) => pts.reduce((v, p) => v + p[k], 0) / pts.length);
+  // a smooth hull through rings [x, y, z, half width, half height], cut into curved plates so it can be put together piece by piece
+  function hull(L, rings, mat, part, N = 12, per = 3) {
+    const at = (r, i) => { const a = i / N * PI * 2; return [r[0], r[1] + cos(a) * r[3], r[2] + sin(a) * r[4]]; };
+    for (let j = 0; j + 1 < rings.length; j++) for (let g = 0; g < N; g += per) {
+      const F = [], all = [];
+      for (let i = g; i < g + per; i++) { const q = [at(rings[j], i), at(rings[j], i + 1), at(rings[j + 1], i + 1), at(rings[j + 1], i)], c = mean(q), mid = mean([rings[j].slice(0, 3), rings[j + 1].slice(0, 3)]); let n = norm(cross([q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]], [q[3][0] - q[1][0], q[3][1] - q[1][1], q[3][2] - q[1][2]])); if (n[0] * (c[0] - mid[0]) + n[1] * (c[1] - mid[1]) + n[2] * (c[2] - mid[2]) < 0) n = [-n[0], -n[1], -n[2]]; n = norm([n[0] * .2, n[1], n[2]]); // lit by height, so the body reads as one round barrel
+ F.push([q, n, mat]); all.push(...q); }
+      fix(L, F, mean(all), part);
     }
+    for (const [r, s_] of [[rings[0], -1], [rings[rings.length - 1], 1]]) { const pts = []; for (let i = 0; i < N; i++) pts.push(at(r, i)); fix(L, [[pts, [s_, 0, 0], mat]], r.slice(0, 3), part); }
+  }
+  // a pipe or spike from a to b
+  function rod(L, a, b, r0, r1, mat, part, N = 8) {
+    const [u, v, w] = axes([b[0] - a[0], b[1] - a[1], b[2] - a[2]], 0), F = [], ring = (c, r, i) => add3(add3(c, v, cos(i / N * PI * 2) * r), w, sin(i / N * PI * 2) * r);
+    for (let i = 0; i < N; i++) { const m = (i + .5) / N * PI * 2; F.push([[ring(a, r0, i), ring(a, r0, i + 1), ring(b, r1, i + 1), ring(b, r1, i)], norm(add3([v[0] * cos(m), v[1] * cos(m), v[2] * cos(m)], w, sin(m))), mat]); }
+    for (const [c, r, s_] of [[a, r0, -1], [b, r1, 1]]) { const pts = []; for (let i = 0; i < N; i++) pts.push(ring(c, r, i)); F.push([pts, [u[0] * s_, u[1] * s_, u[2] * s_], mat]); }
+    fix(L, F, mean([a, b]), part);
+  }
+  function block(L, at, dir, a, b, d, mat, part, roll = 0) { const F = []; slab(F, at, axes(dir, roll), a, b, d, mat); fix(L, F, at, part); }
+  // a horn or blade along a curve, thick to a point
+  function hornOf(L, a, b, c, w, mat, part) {
+    const at = (t) => [0, 1, 2].map((k) => (1 - t) * (1 - t) * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k]);
+    for (let i = 0; i < 7; i++) rod(L, at(i / 7), at((i + 1) / 7), w * (1 - i / 7.6), w * (1 - (i + 1) / 7.6), mat, part);
   }
   function herd() {
     if (HERD) return HERD; const L = [];
-    hide(L, [-18, 0, 38], 33, 15, 19, 110, 7.5, 'body', 10);
-    hide(L, [12, 0, 38], 17, 13, 17, 55, 7, 'body', 200);
-    hide(L, [31, 2, 27], 13, 11, 13, 52, 5.5, 'head', 300);
-    hide(L, [43, 3, 20], 8, 8, 8, 24, 4, 'head', 400);
-    for (const [a, b, c] of [[[30, -9, 36], [44, -22, 40], [62, -14, 46]], [[30, 13, 34], [46, 26, 34], [64, 16, 44]]]) { const [F, at] = hornOf(a, b, c, 9); L.push({ F, at, part: 'head' }); }
-    // a dark muzzle with a brass ring through it, so the head reads apart from the body
-    { const F = []; slab(F, [0, 0, 0], axes([1, 0, -.25], 0), 6, 7.5, 6, 2); L.push({ F, at: [51, 3, 17], part: 'head' }); }
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, F = []; slab(F, [0, 0, 0], axes([0, -sin(a), cos(a)], 0), 2.2, 1.6, 1.6, 3); L.push({ F, at: [57, 3 + cos(a) * 6.5, 10 + sin(a) * 6.5], part: 'head' }); }
-    for (let i = 0; i < 6; i++) { const [F, at] = hornOf([-34 + i * 10, 0, 55 - (i < 2) * 4], [-38 + i * 10, 0, 62], [-45 + i * 10, 0, 67], 6); L.push({ F, at, part: 'body' }); }
+    // hindquarters, the slim waist, and the great hump of its shoulders
+    hull(L, [[-48, 0, 38, 4, 6], [-42, 0, 39, 12, 14], [-32, 0, 40, 15, 16], [-22, 0, 38, 11, 12]], 0, 'body');
+    hull(L, [[-23, 0, 37, 8, 9], [-9, 0, 38, 9, 10]], 2, 'body');
+    hull(L, [[-10, 0, 41, 12, 14], [-1, 0, 47, 18, 21], [11, 0, 49, 20, 23], [23, 0, 44, 15, 18], [28, 0, 40, 10, 12]], 0, 'body');
+    // bands of brass and rust riveted round it
+    for (const [x, z, ry, rz, mat] of [[-30, 40, 16.5, 17.5, 3], [15, 48, 20, 23, 3]]) {
+      hull(L, [[x - 2.2, 0, z, ry, rz], [x + 2.2, 0, z, ry, rz]], mat, 'body');
+      for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2 + .26; if (sin(a) < -.5) continue; block(L, [x, cos(a) * (ry + 1), z + sin(a) * (rz + 1)], [1, 0, 0], 1.3, 1.3, 1.3, BONE, 'body'); }
+    }
+    // a domed plate over each shoulder, riveted at its heart, and a brass trim down each flank
+    for (const side of [-1, 1]) {
+      hull(L, [[-4, side * 17, 44, 2, 5], [2, side * 19, 44, 6, 12], [11, side * 20, 45, 7, 13], [19, side * 18, 43, 5, 10], [23, side * 16, 42, 2, 4]], 1, 'body', 10, 10);
+      block(L, [9, side * 27.5, 46], [1, 0, 0], 3, 2, 3, 3, 'body');
+      rod(L, [-42, side * 14, 32], [-24, side * 16, 31], 2, 2, 3, 'body'); rod(L, [-6, side * 15, 31], [24, side * 15, 30], 2, 2, 3, 'body');
+    }
+    // the core burning inside it, between hind and shoulder
+    for (const side of [-1, 1]) for (const [x, z] of [[-19, 39], [-15, 40], [-11, 41]]) block(L, [x, side * 10.5, z], [.3, 0, 1], 6, 1.2, 1, GLOW, 'body');
+    // blades down its back
+    for (const [x, z, h] of [[-42, 52, 9], [-33, 55, 12], [-23, 49, 9], [-7, 56, 13], [2, 66, 17], [12, 69, 20], [22, 60, 14]]) hornOf(L, [x + 3, 0, z - 2], [x, 0, z + h * .7], [x - h * .7, 0, z + h], 5.5, BONE, 'body');
+    // two chimneys off its shoulders
+    for (const side of [-1, 1]) { rod(L, [-1, side * 11, 62], [-11, side * 17, 80], 4.6, 4.6, 2, 'body'); rod(L, [-9, side * 15.8, 76.4], [-12, side * 17.6, 81.8], 6, 6, 3, 'body'); rod(L, [-11.9, side * 17.5, 81.6], [-12.4, side * 17.8, 82.4], 3.4, 3.4, GLOW, 'body'); }
+    // great cogs turning its shoulders and hips
+    for (const side of [-1, 1]) for (const [x, y, z, r] of [[9, 20, 40, 9], [-34, 16, 36, 7.5]]) { const F = []; cog(F, [x, side * y, z], [0, side, 0], r, 4, 3); fix(L, F, [x, side * y, z], 'body'); rod(L, [x, side * y, z], [x, side * (y + 4.5), z], r * .34, r * .2, 0, 'body'); }
+    // a ribbed neck
+    hull(L, [[24, 0, 39, 10, 11], [36, 0, 31, 9, 10]], 2, 'head');
+    for (const [x, z] of [[27, 37], [31, 34.5]]) hull(L, [[x - 1, 0, z + .6, 11.4, 12.4], [x + 1, 0, z - .6, 11.4, 12.4]], 0, 'head');
+    // the head: broad brow, heavy jaw, a bone mask down the face
+    hull(L, [[34, 0, 33, 11, 11], [41, 0, 31, 13.5, 11.5], [50, 0, 23, 9, 8.5], [61, 0, 16, 7.5, 6.5]], 2, 'head');
+    hull(L, [[36, 0, 44, 5, 2.2], [43, 0, 42.5, 9, 2.6], [51, 0, 32, 4.5, 2.4], [62, 0, 22, 3.6, 2]], BONE, 'head', 8, 2);
+    hull(L, [[40, 0, 19, 7, 3.5], [58, 0, 9.5, 6, 3]], 0, 'head', 8, 2);
+    for (const side of [-1, 1]) {
+      block(L, [46, side * 11, 37], [1, side * .1, -.45], 7, 3, 2, 0, 'head');
+      block(L, [47, side * 11.6, 32.5], [1, side * .1, -.3], 3.6, 1.2, 1.8, GLOW, 'head');
+      block(L, [61.5, side * 4.5, 17.5], [1, 0, -.2], 1.6, 1.8, 1.6, GLOW, 'head');
+      for (let i = 0; i < 3; i++) rod(L, [46 + i * 5, side * (7.4 - i * .4), 20 - i * 3.2], [46.6 + i * 5, side * (7.4 - i * .4), 14 - i * 3.2], 1.7, .2, BONE, 'head');
+      // the horns, out wide and then forward
+      rod(L, [38, side * 9, 40], [39, side * 17, 43], 7.4, 6.8, 3, 'head');
+      hornOf(L, [39, side * 15, 42], [38, side * 36, 52], [66, side * 25, 68], 6.4, BONE, 'head');
+    }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; block(L, [64, cos(a) * 6.8, 9.5 + sin(a) * 6.8], [0, -sin(a), cos(a)], 2.2, 1.7, 1.7, 3, 'head'); }
+    for (const P of L) if (P.part === 'head') { const big = (p, o) => [0, 1, 2].map((k) => o[k] + (p[k] - o[k]) * 1.2); const at = big(P.at, [28, 0, 33]); P.F = P.F.map(([pts, n, mat]) => [pts.map((p) => [p[0] * 1.2, p[1] * 1.2, p[2] * 1.2]), n, mat]); P.at = at; }
+    // a chain for a tail, with a spiked weight
+    for (let i = 0; i < 6; i++) block(L, [-50 - i * 4.6, 0, 46 - i * i * .7], [1, 0, i * .28], 3.2, 2.2, 1, i % 2 ? 2 : 0, 'tail', i % 2 ? 1.57 : 0);
+    hull(L, [[-83, 0, 22, 2, 2], [-79, 0, 22, 6, 6], [-75, 0, 23, 2, 2]], 2, 'tail', 8, 8);
+    for (const d of [[-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [-.6, .6, .6], [-.6, .6, -.6]]) rod(L, [-79 + d[0] * 5, d[1] * 5, 22 + d[2] * 5], [-79 + d[0] * 12, d[1] * 12, 22 + d[2] * 12], 2, .2, BONE, 'tail');
     L.forEach((P, i) => { P.late = rnd(i + 31); P.from = norm([rnd(i + 32) - .5, rnd(i + 33) - .5, rnd(i + 34) * .6]); });
     return HERD = L;
   }
-  // a leg of blocks from the hip to the hoof
-  function leg(L, hip, foot, thick, seed) {
-    const d = [foot[0] - hip[0], foot[1] - hip[1], foot[2] - hip[2]], len = hypot(...d), n = max(3, round(len / (thick * .55)));
-    for (let i = 0; i < n; i++) { const u = i / (n - 1), F = []; slab(F, [0, 0, 0], axes(d, (rnd(seed + i) - .5) * .7), thick * .55, thick * (.5 + .08 * (i % 2)) * (1 - u * .15), thick * .5 * (1 - u * .15), i === n - 1 ? 2 : [0, 0, 2, 1][floor(rnd(seed + i + 9) * 4)]); L.push({ F, at: [hip[0] + d[0] * u, hip[1] + d[1] * u, hip[2] + d[2] * u], part: 'leg', late: rnd(seed + i), from: [0, 0, 1] }); }
+  // a leg: an armoured thigh, a brass joint, a bright piston and a shod hoof
+  function leg(L, hip, foot, fore, seed) {
+    const s0 = L.length, side = Math.sign(hip[1]) || 1, knee = [(hip[0] + foot[0]) / 2 + (fore ? 5 : -7), (hip[1] + foot[1]) / 2 + side * 1.5, (hip[2] + foot[2]) / 2 + 1], k = fore ? 1.15 : 1, mix = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
+    rod(L, hip, knee, 9.5 * k, 5.5 * k, 0, 'leg'); rod(L, mix(hip, knee, .35), mix(hip, knee, .55), 9.2 * k, 8.6 * k, 1, 'leg');
+    rod(L, mix(knee, foot, -.06), mix(knee, foot, .1), 6.4 * k, 6.4 * k, 3, 'leg');
+    rod(L, knee, foot, 3.2 * k, 3.2 * k, BONE, 'leg'); rod(L, mix(knee, foot, .4), mix(knee, foot, .85), 5.8 * k, 6.6 * k, 0, 'leg');
+    rod(L, [foot[0], foot[1], foot[2] + 6], [foot[0] + 2, foot[1], foot[2] - 2], 6.4 * k, 9 * k, 2, 'leg'); rod(L, [foot[0] + .4, foot[1], foot[2] + 3.6], [foot[0] + .8, foot[1], foot[2] + 1.6], 8 * k, 8.4 * k, 3, 'leg');
+    for (let i = s0; i < L.length; i++) { L[i].late = rnd(seed + i); L[i].from = [0, 0, 1]; }
   }
   function charge(c, m, mine, W) {
     const a = c.a, x = c.x + cos(a) * 52, y = c.y + sin(a) * 40; let far = 40; while (far < BULL.far && W.clear(x, y, x + cos(a) * (far + 30), y + sin(a) * (far + 30))) far += 30;
@@ -952,11 +1006,11 @@
     const t = q.t, run = t >= BULL.go && t < BULL.stop, paw = t >= BULL.built && t < BULL.go, burst = t - BULL.stop, L = [], gait = t * 26;
     const bob = run ? Math.abs(sin(gait)) * 5 : sin(t * 7) * 1.2, rear = paw ? sin((t - BULL.built) / (BULL.go - BULL.built) * PI) * 7 : 0, nod = run ? -3 + sin(gait + 1) * 2 : paw ? -rear * .8 : 0;
     const legs = [];
-    [[-36, -9, -50, 0], [-28, 10, -30, 1.1], [6, -9, 2, 3.1], [14, 10, 30, 4.2]].forEach(([hx, hy, fx, ph], n) => {
-      let foot = [fx, hy, 2];
-      if (run) foot = [hx + sin(gait + ph) * 26, hy, 2 + max(0, cos(gait + ph)) * 15];
-      else if (paw && n === 3) foot = [fx - 14 + sin(t * 30) * 14, hy, 2 + max(0, cos(t * 30)) * 11];
-      leg(legs, [hx, hy, 28 + bob], foot, 9.5, 500 + n * 40);
+    [[-36, -12, -46, 0], [-34, 13, -30, 1.1], [13, -14, 10, 3.1], [17, 15, 28, 4.2]].forEach(([hx, hy, fx, ph], n) => {
+      let foot = [fx, hy * 1.25, 3];
+      if (run) foot = [hx + sin(gait + ph) * 27, hy * 1.25, 3 + max(0, cos(gait + ph)) * 16];
+      else if (paw && n === 3) foot = [fx - 14 + sin(t * 30) * 14, hy * 1.25, 3 + max(0, cos(t * 30)) * 12];
+      leg(legs, [hx, hy, 34 + bob], foot, n > 1, 500 + n * 40);
     });
     const c = cos(q.turn), sn = sin(q.turn), S = BULL.size, rot = (v) => [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c, v[2]];
     for (const P of [...herd(), ...legs]) {
@@ -973,16 +1027,27 @@
       const t = q.t, B = bullPieces(q), step = floor(t * 18), c = cos(q.a), sn = sin(q.a), x = q.x, y = q.y, P = (p) => { const r = B.rot(p); return [x + r[0] * 2 * BULL.size, y + (r[1] * .6 - r[2] * .85) * 2 * BULL.size]; };
       // the air torn behind it
       if (B.run) for (let i = 0; i < 26; i++) { const back = 70 + rnd(step + i) * 110, side = (rnd(i * 3 + 1) - .5) * 80, up = 12 + rnd(i * 5 + 2) * 96, len = 30 + rnd(step * 2 + i) * 70; ctx.fillStyle = i % 3 ? 'rgba(232,236,255,.75)' : 'rgba(170,140,255,.8)'; for (let k = 0; k < len; k += 2) ctx.fillRect(ev(x - c * (back + k) - sn * side), ev(y - sn * (back + k) + c * side * .5 - up), 2, 2); }
+      // loose iron circling it: the far half behind, the near half in front
+      const orbit = (near_) => { if (t < BULL.built || B.burst >= 0) return; for (let i = 0; i < 18; i++) { const an = t * 4 + i * .349, s_ = sin(an); if ((s_ > 0) !== near_) continue; const ox = x + cos(an) * (150 + rnd(i) * 30), oy = y + s_ * 55 - 40 - rnd(i + 5) * 90 + sin(t * 6 + i) * 5, k = 2 + floor(rnd(i + 9) * 3) * 2; ctx.fillStyle = '#181626'; ctx.fillRect(ev(ox) - k - 2, ev(oy) - k / 2 - 2, k * 2 + 4, k + 4); ctx.fillStyle = i % 3 ? '#8a93a6' : '#a8552a'; ctx.fillRect(ev(ox) - k, ev(oy) - k / 2, k * 2, k); ctx.fillStyle = '#d2dae4'; ctx.fillRect(ev(ox) - k, ev(oy) - k / 2, k, 2); } };
+      orbit(false);
       scrap(ctx, q.keys, x, y, B.L);
+      orbit(true);
       for (const [, at, w] of B.L) if (w) { const sx = x + at[0] * 2, sy = y + (at[1] * .6 - at[2] * .85) * 2; ctx.fillStyle = 'rgba(232,236,255,.65)'; for (let k = 8; k < 24; k += 2) ctx.fillRect(ev(sx + w[0] * k), ev(sy + (w[1] * .6 - w[2] * .85) * k), 2, 2); }
       if (B.burst < 0 && t >= BULL.built - .15) {
-        // its eyes, lit violet, and iron breath out of its nose
-        for (const side of [-1, 1]) { const e = [44, 3 + side * 8, 27 + B.bob + B.nod + B.rear]; const n = B.rot([.6, side, 0]); if (n[1] < -.35) continue; const [ex, ey] = P(e); ctx.fillStyle = 'rgba(160,110,255,.5)'; ctx.fillRect(ev(ex) - 8, ev(ey) - 4, 18, 10); ctx.fillStyle = '#ffffff'; ctx.fillRect(ev(ex) - 4, ev(ey), 10, 2); ctx.fillRect(ev(ex) - 2, ev(ey) - 2, 6, 6); }
-        if (B.paw || B.run) for (let i = 0; i < 14; i++) { const u = (t * 3 + i / 14) % 1, side = i % 2 ? 1 : -1, [nx, ny] = P([52 + u * 20, 3 + side * (4 + u * 14), 16 + B.bob + B.nod + u * 10]), r = ev(2 + u * 8); ctx.fillStyle = u < .5 ? '#eceaf6' : '#b6b0cc'; ctx.fillRect(ev(nx) - r / 2, ev(ny) - r / 2, r, r); }
-        for (let i = 0; i < 4; i++) { const [ax, ay] = P([-40 + rnd(step + i) * 80, (rnd(step + i + 7) - .5) * 24, 52]); arc(ctx, ax, ay, ax + (rnd(step * 3 + i) - .5) * 90 - c * 30, ay - 20 - rnd(step * 5 + i) * 50, step * 17 + i, i < 2); }
+        // its eyes blazing, steam out of its nose, violet fire out of its chimneys and lightning from horn to horn
+        const up = (x_, y_, z_) => P([x_, y_, z_ + B.bob + (x_ > 0 ? B.rear : 0) + (x_ > 23 ? B.nod : 0)]);
+        for (const side of [-1, 1]) {
+          if (B.rot([.6, side, 0])[1] > -.35) { const [ex, ey] = up(52, side * 15.5, 32.5); ctx.fillStyle = '#181626'; ctx.fillRect(ev(ex) - 12, ev(ey) - 6, 24, 12); ctx.fillStyle = '#8c5cff'; ctx.fillRect(ev(ex) - 10, ev(ey) - 4, 20, 8); ctx.fillStyle = '#e6d4ff'; ctx.fillRect(ev(ex) - 6, ev(ey) - 2, 14, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(ev(ex), ev(ey) - 2, 6, 4); for (let k = 0; k < (B.run ? 26 : 10); k += 2) { ctx.fillStyle = k < 8 ? '#e6d4ff' : '#8c5cff'; ctx.fillRect(ev(ex - c * (k + 6)), ev(ey - sn * (k + 6) - k * .25 + sin(t * 20 + k * .4) * 2), 2, 2); } }
+          for (let i = 0; i < 16; i++) { const u = (t * 2.6 + i / 16 + side * .17) % 1, [fx_, fy_] = up(-12 - u * (B.run ? 46 : 12), side * (18 + sin(u * 9 + i) * 3), 83 + u * 30), r = ev(3 + sin(u * PI) * 11); if (r < 2) continue; ctx.fillStyle = u < .25 ? '#ffffff' : u < .5 ? '#d4bcff' : u < .75 ? '#8c5cff' : '#3c2c6c'; for (let j = -r / 2; j < r / 2; j += 2) { const half = ev(Math.sqrt(max(0, r * r / 4 - j * j))); if (half > 0) ctx.fillRect(ev(fx_) - half, ev(fy_) + j, half * 2, 2); } }
+        }
+        const [ax, ay] = up(75, -29, 74), [bx, by] = up(75, 29, 74);
+        arc(ctx, ax, ay, bx, by, step * 23, false); if (B.run) arc(ctx, ax, ay, bx, by, step * 29 + 5, true);
+        for (let i = 0; i < 4; i++) { const [lx, ly] = up(-40 + rnd(step + i) * 70, (rnd(step + i + 7) - .5) * 30, 58); arc(ctx, lx, ly, lx + (rnd(step * 3 + i) - .5) * 90 - c * 30, ly - 20 - rnd(step * 5 + i) * 50, step * 17 + i, i < 2); }
+        // the air splitting in front of its horns
+        if (B.run) for (let k = 0; k < 3; k++) { const u = (t * 5 + k / 3) % 1, [hx_, hy_] = up(98 - u * 34, 0, 30), R = 30 + u * 75; ctx.fillStyle = u < .4 ? '#ffffff' : '#b48cff'; for (let an = -1.25; an <= 1.25; an += 2.5 / R) { const fwd = cos(an) * R * .34, sd = sin(an) * R, th = u < .7 ? 4 : 2; ctx.fillRect(ev(hx_ + c * fwd - sn * sd), ev(hy_ + sn * fwd + c * sd * .8), th, th); } }
       }
       // the dirt its hooves tear up
-      if (B.run || B.paw) for (let i = 0; i < 30; i++) { const u = (t * 3.2 + rnd(i + 60)) % 1, back = (B.run ? 30 + u * 130 : -u * 20), side = (rnd(i + 61) - .5) * (60 + u * 70), r = ev(8 * (1 - u) + 2); const dx = x - c * back - sn * side, dy = y - sn * back + c * side * .6 - sin(u * PI) * (14 + rnd(i + 62) * 26); if (i % 3) puff(ctx, dx, dy, r * .9 + 2, 0, i); else { ctx.fillStyle = '#3c2e1a'; ctx.fillRect(ev(dx) - 4, ev(dy) - 2, 8, 6); ctx.fillStyle = '#8a6c40'; ctx.fillRect(ev(dx) - 2, ev(dy) - 4, 6, 4); } }
+      if (B.run || B.paw) for (let i = 0; i < 20; i++) { const u = (t * 3.2 + rnd(i + 60)) % 1, back = (B.run ? 60 + u * 130 : -u * 20), side = (rnd(i + 61) - .5) * (60 + u * 70), r = ev(6 * (1 - u) + 2); const dx = x - c * back - sn * side, dy = y - sn * back + c * side * .6 - sin(u * PI) * (14 + rnd(i + 62) * 26); if (i % 3) puff(ctx, dx, dy, r * .9 + 2, 0, i); else { ctx.fillStyle = '#3c2e1a'; ctx.fillRect(ev(dx) - 4, ev(dy) - 2, 8, 6); ctx.fillStyle = '#8a6c40'; ctx.fillRect(ev(dx) - 2, ev(dy) - 4, 6, 4); } }
       const g = t - BULL.go;
       if (g >= 0 && g < .4) {
         const gx = q.x0, gy = q.y0;
