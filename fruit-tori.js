@@ -816,7 +816,7 @@
 
   // ================= X awakened, Fire Pillar (Nick picked this look): a twisting column of fire rises round him and floods the ground; it throws enemies back and heals him and the pirates near =================
   const PILLAR = { reach: 150, rise: 26 };
-  // painted ahead of time (tools/make_pillar.py): 6 rising, 8 standing, 6 lifting away · behind the pirate, then in front
+  // painted ahead of time (tools/make_pillar.py): 8 gathering, 5 shooting up, 8 standing, 6 lifting away · one flame cut in two: behind the pirate, then in front
   const PILLARART = pic('fx/tori-pillar.png'), FIRES = new Map();
   const lifted = (p, m) => (p.t < m.wu ? PILLAR.rise * ease((p.t / m.wu - .4) / .6) : p.t < m.wu + m.act ? PILLAR.rise + 3 * sin(p.t * 9) : PILLAR.rise * (1 - clamp((p.t - m.wu - m.act) / m.rec, 0, 1) ** 2));
   function pillarBody(g, p, s, o, m, now, W) {
@@ -824,31 +824,27 @@
     F.seen = now; const u = moment(p, m), h = lifted(p, m);
     if (p.t >= m.wu && !F.up) {
       F.up = now; BLASTS.push({ x: p.x, y: p.y, t0: now, sd: floor(now) % 97, rise: 1 });
-      for (const q of [W.player, ...[...W.mates.values()].filter((q) => q.seen && !q.away)]) if (q === p || hypot(q.x - p.x, q.y - p.y) < PYRE.friends) MEND.push({ q, t0: now });
     }
+    if (p.t >= m.wu + m.act && !F.healed) { F.healed = 1; for (const q of [W.player, ...[...W.mates.values()].filter((q) => q.seen && !q.away)]) if (q === p || hypot(q.x - p.x, q.y - p.y) < PYRE.friends) MEND.push({ q, t0: now }); }
     // the wings: drawn in, then flung wide as the fire goes up, beating while it stands
     const up = u < 1 ? -.6 + .2 * u : u < 2 ? 1.05 + .2 * sin(p.t * 11) : 1.1 - 1.3 * ease(u - 2);
     hybrid(g, p, s, o, m, now, { h, up, calm: true, fire: true, hold: true });
   }
-  function pillarFrame(m, t) { // t = seconds since it went up
-    const stand = m.act - .1; if (t < .3) return min(5, floor(t / .05));
-    if (t < stand) return 6 + floor((t - .3) / .06) % 8;
-    const k = floor((t - stand) / .085); return k < 6 ? 14 + k : -1;
+  function pillarFrame(m, at) { // at = seconds into the move
+    const t = at - m.wu, stand = m.act - .1; if (t < 0) return min(7, max(0, floor(at / m.wu * 8)));
+    if (t < .25) return 8 + floor(t / .05);
+    if (t < stand) return 13 + floor((t - .25) / .06) % 8;
+    const k = floor((t - stand) / .085); return k < 6 ? 21 + k : -1;
   }
   // the camera draws back a little while it stands, to take in the height of it
   function zoom(Z, W) {
     let v = 0; for (const [p, F] of FIRES) if (p.state === 'attack' && p.move === F.m && hypot(p.x - W.player.x, p.y - W.player.y) < 420) v = max(v, clamp((p.t - F.m.wu * .4) / .6, 0, 1) * clamp((F.m.wu + F.m.act + F.m.rec - p.t) / F.m.rec, 0, 1));
     if (v > 0) Z.v = max(Z.v, round((1 + .5 * v * v * (3 - 2 * v)) * 32) / 32);
   }
-  function pillarThings(add, g, p, F, now) {
-    const t = p.t - F.m.wu, n = t < 0 ? -1 : pillarFrame(F.m, t); if (n < 0) return;
-    add(p.y - 3, () => pale(g, .82, () => blit(g, PILLARART, n * 190, 0, 190, 160, p.x, p.y, 95, 124)));
-    add(p.y + 3, () => pale(g, .62, () => blit(g, PILLARART, n * 190, 160, 190, 160, p.x, p.y, 95, 124)));
-    add(p.y + 140, () => { // feathers of fire carried up and drifting down over the whole ring
-      const A = window.TORIART, S = A.sheet(), fade = 1 - clamp((t - F.m.act) / .5, 0, 1); if (!fade) return;
-      for (let i = 0; i < 24; i++) { const v = (t * .7 + rnd(i)) % 1, a = rnd(i + 3) * PI * 2 + v * 2.4, d = 30 + 130 * v * (.4 + .6 * rnd(i + 8)), x = p.x + cos(a) * d, y = p.y + sin(a) * d * .42 - 190 * sin(v * PI) * (.4 + .6 * rnd(i + 5)) * (1 - v * .5); if (rnd(i + 9) < fade) A.feather(S, x, y, a + PI / 2 + sin(v * 9 + i), 13 * (1 - v * .4), 5, [i % 3 ? A.C.light : A.C.gold, A.C.white, 0]); }
-      S.lay(g, A.C.deep);
-    });
+  function pillarThings(add, g, p, F) {
+    const n = pillarFrame(F.m, p.t); if (n < 0) return;
+    add(p.y - 3, () => pale(g, .92, () => blit(g, PILLARART, n * 190, 0, 190, 160, p.x, p.y, 95, 124)));
+    add(p.y + 3, () => pale(g, .7, () => blit(g, PILLARART, n * 190, 160, 190, 160, p.x, p.y, 95, 124)));
   }
 
   // ================= the passives =================
@@ -1028,7 +1024,7 @@
   function things(add, g, now, W) {
     for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) add(q.y - 2, () => mending(g, q, now));
     for (const [p, C] of COMETS) { if (p.state !== 'attack' || p.move !== C.m || now - C.seen > 200) { COMETS.delete(p); continue; } const u = (p.t - C.m.wu) / C.m.act; if (u < 0) add(p.y + 30, () => gather(g, p, C.m, now)); else if (u >= COMET.turn && u < 1) add(p.y + 130, () => fly(g, p, C, now)); }
-    for (const [p, F] of FIRES) { if (p.state !== 'attack' || p.move !== F.m || now - F.seen > 200) { FIRES.delete(p); continue; } if (p.t < F.m.wu) add(p.y + 30, () => gather(g, p, F.m, now)); else pillarThings(add, g, p, F, now); }
+    for (const [p, F] of FIRES) { if (p.state !== 'attack' || p.move !== F.m || now - F.seen > 200) { FIRES.delete(p); continue; } pillarThings(add, g, p, F); }
     for (let i = BLASTS.length - 1; i >= 0; i--) { const q = BLASTS[i]; if (now - q.t0 > 900 || now < q.t0) { BLASTS.splice(i, 1); continue; } if (!q.rise) add(q.y - 30, () => blast(g, q, now, false)); if (!q.rise) add(q.y + 40, () => blast(g, q, now, true)); }
     pyreThings(add, g, now);
     galeThings(add, g, now);
