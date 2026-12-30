@@ -328,7 +328,7 @@
   }
   // the glacier behind and beside a frozen enemy: [across, down, wide, high, lean]
   const BACK = [[-40, -4, 30, 66, -.28], [-24, -9, 34, 100, -.14], [0, -13, 40, 128, .02], [23, -9, 34, 92, .16], [41, -3, 28, 60, .3]], FRONT = [[-44, 7, 22, 36, -.4], [-29, 11, 16, 22, -.25], [30, 11, 16, 24, .26], [45, 7, 22, 40, .42]];
-  function glacier(g, e, list, age, crew) { const size = (e.def && e.def.scale) || 1; list.forEach(([dx, dy, w, h, lean], n) => placed(g, e.x + dx * size, e.y + dy, w * size, h * size, lean, (age - 60 - n * 35) / 170, crew)); }
+  function glacier(g, e, list, age, crew) { const size = (e.def && e.def.scale) || 1; const fine = crew.some(([, q]) => q.fruit === 'hie' && (q.awake > 0 || (q.fk && q.fk[0]))); list.forEach(([dx, dy, w, h, lean], n) => (fine ? shardUp : placed)(g, e.x + dx * size, e.y + dy, w * size, h * size, lean, (age - 60 - n * 35) / 170, crew)); }
   // the wave: broken ice that bursts up one after another as the cold races to the enemy. Low all the way, but never two alike (Nick)
   const along = (q) => { const dx = q.tx - q.x, dy = q.ty - q.y, len = Math.hypot(dx, dy) || 1; return { dx, dy, len, ux: dx / len, uy: dy / len }; };
   function crest(add, ctx, q, age, crew) {
@@ -694,7 +694,7 @@
     const c = Math.cos(st.face), sn = Math.sin(st.face), side = Math.abs(c) > .5, B = (side ? sideBird : topBird)(st.flap, st.wave);
     const flip = side && c < 0 ? -1 : 1, rot = side ? Math.atan2(sn, Math.abs(c)) * .45 + (st.pitch || 0) : st.face, cr = Math.cos(rot), sr = Math.sin(rot);
     const g = sheetB.getContext('2d'), img = g.createImageData(BW, BH), d = img.data, id = new Int16Array(BW * BH).fill(-1);
-    const size = side ? .48 : .4, place = (x, y) => [OX + (x * cr - y * sr) * flip * size, OY + (x * sr + y * cr) * size]; // end on it is drawn a little smaller, so the screen holds all of it
+    const size = side ? .96 : .8, place = (x, y) => [OX + (x * cr - y * sr) * flip * size, OY + (x * sr + y * cr) * size]; // end on it is drawn a little smaller, so the screen holds all of it
     const burst = st.burst || 0;
     B.L.forEach((F, i) => {
       let pts = F.p.map(([x, y]) => place(x, y));
@@ -747,52 +747,157 @@
     g.putImageData(img, 0, 0); return { c: sheetB, eye: place(B.eye[0], B.eye[1]) };
   }
   // the bird at (x, y) on the ground plan, h above it
-  function drawBird(g, x, y, h, st) { const q = paintBird(st), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(q.c, even(x - OX * 2), even(y - h - OY * 2), BW * 2, BH * 2); g.imageSmoothingEnabled = sm; }
-  // ---- ribbons of frost that wind round it, like breath in the cold: one clean tapered band each, rimmed, in the same 2 px squares ----
-  // at(u) = a point of the ribbon (u from 0 tail to 1 head) as [x, y, front]. Only the stretches on the asked side are painted, so the ribbon passes behind things and before them
-  function ribbon(ctx, at, wide, front, alpha = 1, n = 70) {
-    if (alpha <= 0) return;
-    const P = []; for (let i = 0; i <= n; i++) { const u = i / n; P.push([...at(u), Math.max(.6, wide * Math.sin(Math.PI * Math.pow(u, .75)))]); }
-    const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * alpha;
-    for (const [col, grow, lift] of [['#3f8fc4', 2, 0], ['#bfe9f8', 0, 0], ['#ffffff', -2.4, -1]]) {
-      ctx.fillStyle = col;
-      for (let i = 0; i < n; i++) {
-        const A = P[i], B = P[i + 1]; if (!!A[2] !== front) continue;
-        const steps = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 2));
-        for (let k = 0; k < steps; k++) { const f = k / steps, x = A[0] + (B[0] - A[0]) * f, y = A[1] + (B[1] - A[1]) * f, w = A[3] + (B[3] - A[3]) * f + grow; if (w > 0) ctx.fillRect(even(x - w), even(y - w + lift), Math.max(2, even(w * 2)), Math.max(2, even(w * 2))); }
+  function drawBird(g, x, y, h, st) { const q = paintBird(st), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(q.c, Math.round(x - OX), Math.round(y - h - OY), BW, BH); g.imageSmoothingEnabled = sm; }
+  // ---- the awakening's own ice and vapour: finer and softer than the rest of the fruit (Nick: "more realistic and less blocky"). Real light through ice, real soft edges on smoke ----
+  const mix = (a, b, k) => a + (b - a) * k;
+  // the game lays the whole picture on big pixels at the end. While the awakening is on screen, this asks it to keep every pixel there (what already stands on big pixels looks the same)
+  let MASK = null;
+  function keepFine(g, W) {
+    const p = W.player, on = p.awake > 0 || BITS.length || BIRDS.length || [...W.crew()].some(([, q]) => q.fruit === 'hie' && awakeOf(q, p));
+    if (!on || !window.CHUNK || !CHUNK.sharp) return;
+    if (!MASK) { MASK = document.createElement('canvas'); MASK.width = 1600; MASK.height = 960; const m = MASK.getContext('2d'); m.fillStyle = '#000'; m.fillRect(0, 0, 1600, 960); }
+    CHUNK.sharp(g, MASK, 0, 0, 1600, 960, Math.round(p.x) - 800, Math.round(p.y) - 480);
+  }
+  // vapour: four cloudy puffs, painted once from noise, soft at the edge
+  function cloudArt(n) {
+    return art('cloud' + n, 96, 96, (g) => {
+      const img = g.createImageData(96, 96), d = img.data, val = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), fx = x - X, fy = y - Y, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), h = (a, b) => rnd(a * 17.3 + b * 41.9 + n * 93.1); return mix(mix(h(X, Y), h(X + 1, Y), u), mix(h(X, Y + 1), h(X + 1, Y + 1), u), v); };
+      for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+        const r = Math.hypot(x - 48, y - 48) / 48, noise = val(x / 17, y / 17) * .55 + val(x / 8, y / 8) * .3 + val(x / 4, y / 4) * .15;
+        const a = Math.max(0, Math.min(1, (1 - r) * 1.5 - (1 - noise) * .85)), q = (y * 96 + x) * 4, light = Math.max(0, Math.min(1, noise * 1.6 - .3 + (48 - y) / 110));
+        d[q] = mix(160, 255, light); d[q + 1] = mix(208, 255, light); d[q + 2] = mix(240, 255, light); d[q + 3] = 255 * a * a * (3 - 2 * a);
       }
+      g.putImageData(img, 0, 0);
+    });
+  }
+  function vapour(g, x, y, r, alpha, n = 0, turn = 0) {
+    if (alpha <= .02 || r < 1) return;
+    const was = g.globalAlpha, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.globalAlpha = was * Math.min(1, alpha);
+    g.save(); g.translate(x, y); g.rotate(turn); g.drawImage(cloudArt(n & 3), -r, -r, r * 2, r * 2); g.restore();
+    g.globalAlpha = was; g.imageSmoothingEnabled = sm;
+  }
+  // a band of cold breath along at(u) = [x, y, front]: a soft body of vapour with a fine bright thread in it, tapered at both ends
+  function ribbon(g, at, wide, front, alpha = 1, n = 64) {
+    if (alpha <= 0) return;
+    const P = []; for (let i = 0; i <= n; i++) { const u = i / n; P.push([...at(u), wide * Math.sin(Math.PI * Math.pow(u, .75))]); }
+    for (let i = 1; i < n; i += 2) if (!!P[i][2] === front && P[i][3] > 1) vapour(g, P[i][0] + Math.sin(i * 2.3) * 3, P[i][1] + Math.cos(i * 1.7) * 3, P[i][3] * 2.8 + 5, .8 * alpha, i, i * .7);
+    const was = g.globalAlpha;
+    for (let i = 0; i < n;) {
+      if (!!P[i][2] !== front) { i++; continue; }
+      let j = i; while (j < n && !!P[j][2] === front) j++;
+      for (const [fat, col, a] of [[1.15, '#cfeefc', .34], [.55, '#eefaff', .6], [.18, '#ffffff', .95]]) {
+        const L = [], R = [];
+        for (let k = i; k <= j; k++) { const A = P[Math.max(0, k - 1)], B = P[Math.min(n, k + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / l, ny = (B[0] - A[0]) / l, w = P[k][3] * fat * (1 + .18 * Math.sin(k * .8 + fat * 5)); L.push([P[k][0] + nx * w, P[k][1] + ny * w]); R.push([P[k][0] - nx * w, P[k][1] - ny * w]); }
+        g.globalAlpha = was * alpha * a; g.fillStyle = col; g.beginPath(); [...L, ...R.reverse()].forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+      }
+      g.globalAlpha = was; i = j;
     }
-    ctx.globalAlpha = a0;
   }
   // two of them winding up round (x, y): R across, `high` tall, turning with t
   function helix(ctx, x, y, t, R, high, wide, front, alpha, rise = 1) {
     for (let j = 0; j < 2; j++) ribbon(ctx, (u) => { const a = u * 6.6 - t * 7 + j * Math.PI, r = R * (.55 + .45 * Math.sin(Math.PI * u)) * (1 + .12 * j); return [x + Math.cos(a) * r, y - high * u * rise + Math.sin(a) * r * .34, Math.sin(a) > 0]; }, wide, front, alpha);
   }
+  // one crystal of ice, standing on (0, 0): three faces the light goes through, a pointed head, bright edges, cracks inside and snow at its foot
+  function point(g, x, w, h, tip, seed) {
+    const P = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.fill(); };
+    const grad = (a, b) => { const q = g.createLinearGradient(0, -h, 0, 0); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
+    const head = w * .7 + h * .12, l = x - w / 2, r = x + w / 2, m = x - w * .14, k = x + w * .22, sh = -h + head, top = [x + tip, -h];
+    P([[l, 0], [l - w * .04, sh], [m, sh + head * .24], [m, 0]], grad('rgba(226,248,255,.95)', 'rgba(108,178,226,.9)'));
+    P([[m, 0], [m, sh + head * .24], [k, sh + head * .1], [k, 0]], grad('rgba(170,224,250,.82)', 'rgba(58,136,204,.85)'));
+    P([[k, 0], [k, sh + head * .1], [r + w * .04, sh - head * .08], [r, 0]], grad('rgba(92,168,226,.9)', 'rgba(20,70,140,.94)'));
+    P([[l - w * .04, sh], top, [m, sh + head * .24]], '#f4fdff'); P([[m, sh + head * .24], top, [k, sh + head * .1]], 'rgba(190,234,252,.96)'); P([[k, sh + head * .1], top, [r + w * .04, sh - head * .08]], 'rgba(100,176,230,.96)');
+    g.lineWidth = .9; g.strokeStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.moveTo(m, -1); g.lineTo(m, sh + head * .24); g.lineTo(...top); g.lineTo(l - w * .04, sh); g.lineTo(l, -1); g.stroke();
+    g.strokeStyle = 'rgba(210,242,255,.6)'; g.beginPath(); g.moveTo(k, -1); g.lineTo(k, sh + head * .1); g.lineTo(...top); g.stroke();
+    g.strokeStyle = 'rgba(24,62,120,.75)'; g.beginPath(); g.moveTo(...top); g.lineTo(r + w * .04, sh - head * .08); g.lineTo(r, 0); g.stroke();
+    g.lineWidth = .7; for (let i = 0; i < 3; i++) { let a = x + (rnd(seed + i) - .5) * w * .6, b = -h * (.15 + rnd(seed + i * 5) * .55); g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(a, b); for (let j = 0; j < 3; j++) { a += (rnd(seed + i * 7 + j) - .5) * w * .5; b -= 3 + rnd(seed + j * 11 + i) * h * .06; g.lineTo(a, b); } g.stroke(); }
+    for (let i = 0; i < w * 1.6; i++) { const a = l + rnd(seed + i * 1.3) * w, b = -rnd(seed + i * 2.9) * rnd(seed + i * 3.7) * h * .34; g.fillStyle = rnd(i + seed) > .5 ? 'rgba(255,255,255,.9)' : 'rgba(220,244,255,.6)'; g.fillRect(a, b - 1, 1, 1); }
+  }
+  function clusterArt(w, h, lean) {
+    const W = Math.ceil(w * 3 + Math.abs(lean) * h * 2 + 12), H = Math.ceil(h + 14);
+    return art(`q${w},${h},${lean}`, W, H, (g) => {
+      const seed = w * 7 + h * 3;
+      g.translate(W / 2, H - 6);
+      for (const [dx, sw, sh, tilt] of [[-.55, .55, .48, -.42], [.6, .5, .4, .46], [0, 1, 1, 0], [-.28, .42, .26, -.2], [.3, .38, .2, .25]]) { g.save(); g.translate(dx * w, 0); g.transform(1, 0, -(lean * (dx ? .7 : 1) + tilt), 1, 0, 0); point(g, 0, w * sw, h * sh, w * sw * (rnd(seed + dx * 9) - .5) * .3, seed + dx * 40); g.restore(); }
+      for (let i = 0; i < w; i++) { const a = (rnd(seed + i * 4.1) - .5) * w * 1.9; g.fillStyle = 'rgba(238,251,255,.8)'; g.beginPath(); g.ellipse(a, rnd(seed + i * 6.7) * 3 - 1, 2 + rnd(i + seed) * 3, 1.2, 0, 0, 6.3); g.fill(); }
+    });
+  }
+  function shardUp(g, x, y, w, h, lean, grow, crew = []) {
+    if (grow <= .04) return;
+    const c = clusterArt(Math.round(w), Math.round(h), Math.round(lean * 20) / 20), tall = Math.max(2, Math.round(c.height * Math.min(1, grow))), was = g.globalAlpha;
+    if (crew.some(([, q]) => y >= q.y - 2 && q.y > y - h - 8 && Math.abs(x + lean * h * .4 - q.x) < w / 2 + 12 + Math.abs(lean) * h * .4)) g.globalAlpha = was * .32; // never hides anybody
+    g.drawImage(c, 0, 0, c.width, tall, Math.round(x - c.width / 2), Math.round(y + 6 - tall), c.width, tall);
+    g.globalAlpha = was;
+  }
+  // a loose splinter turning in the air
+  function chip(g, x, y, size, turn) {
+    if (size < 1) return;
+    g.save(); g.translate(x, y); g.rotate(turn);
+    g.fillStyle = 'rgba(214,244,255,.95)'; g.beginPath(); g.moveTo(-size, 0); g.lineTo(0, -size * .42); g.lineTo(size * 1.3, 0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(70,148,214,.9)'; g.beginPath(); g.moveTo(-size, 0); g.lineTo(size * 1.3, 0); g.lineTo(size * .1, size * .38); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = .7; g.beginPath(); g.moveTo(-size, 0); g.lineTo(size * 1.3, 0); g.stroke();
+    g.restore();
+  }
+  const flake = (g, x, y, r, a = 1) => { const was = g.globalAlpha; g.globalAlpha = was * a; g.fillStyle = '#f6fdff'; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.globalAlpha = was; };
+  function snowRound(g, x, y, t, k, front) { for (let i = 0; i < 90; i++) { const a = i * 2.4 + t * (5 + (i % 3)), r = 24 + rnd(i * 3.3) * 50; if ((Math.sin(a) < 0) === front || rnd(i * 7.7) > k) continue; const fx = x + Math.cos(a) * r, fy = y + Math.sin(a) * r * .45 - ((t * 60 + rnd(i) * 70) % 70); if (Math.abs(fx - x) < 15 && fy - y < -18 && fy - y > -52) continue; g.strokeStyle = 'rgba(225,246,255,.55)'; g.lineWidth = .8; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + Math.sin(a) * 6, fy - Math.cos(a) * 2.7); g.stroke(); flake(g, fx, fy, .7 + (i % 4) * .35); } }
+  // the frozen ground: thin ice over the grass, fading out, with feathers of frost growing from the middle
+  function frostArt() {
+    return art('frost', 360, 196, (g) => {
+      g.translate(180, 98); g.scale(1, .53);
+      const q = g.createRadialGradient(0, 0, 10, 0, 0, 176); q.addColorStop(0, 'rgba(226,247,255,.88)'); q.addColorStop(.55, 'rgba(170,222,248,.62)'); q.addColorStop(.85, 'rgba(120,192,236,.3)'); q.addColorStop(1, 'rgba(120,192,236,0)');
+      g.fillStyle = q; g.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * 6.283, r = 176 * (.86 + rnd((i % 72) * 3.7) * .14); (i ? g.lineTo : g.moveTo).call(g, Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+      const fern = (x, y, a, len, depth, seed) => { const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len; g.strokeStyle = `rgba(255,255,255,${.35 + depth * .2})`; g.lineWidth = .5 + depth * .5; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke(); if (depth > 0) for (let i = 1; i < 6; i++) { const f = i / 6; for (const s of [-1, 1]) fern(x + (ex - x) * f, y + (ey - y) * f, a + s * (.9 + rnd(seed + i + s) * .3), len * (1 - f) * .46, depth - 1, seed * 1.7 + i + s); } };
+      for (let n = 0; n < 11; n++) fern(0, 0, n * .571 + rnd(n) * .4, 105 + rnd(n * 9) * 60, 2, n * 13 + 1);
+      for (let i = 0; i < 420; i++) { const a = rnd(i * 2.1) * 6.283, r = Math.sqrt(rnd(i * 5.3)) * 160; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(Math.cos(a) * r, Math.sin(a) * r, 1, 1); }
+    });
+  }
+  function rime(g, x, y, size, alpha) { if (alpha <= .02 || size <= .05) return; const c = frostArt(), was = g.globalAlpha, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.globalAlpha = was * alpha; g.drawImage(c, x - c.width * size / 2, y - c.height * size / 2, c.width * size, c.height * size); g.globalAlpha = was; g.imageSmoothingEnabled = sm; }
+  // a ring of cold rushing outward
+  function wave(g, q, t, far) {
+    if (t <= 0 || t >= 460) return;
+    const k = t / 460, R = 12 + (1 - (1 - k) * (1 - k)) * far, was = g.globalAlpha;
+    for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + rnd(i) * .2; vapour(g, q.x + Math.cos(a) * R, q.y + Math.sin(a) * R * .72, 12 + k * 18, .5 * (1 - k), i, a); }
+    for (const [wd, col, al] of [[9, '#9fd8f8', .25], [3.5, '#e4f7ff', .7], [1.2, '#ffffff', 1]]) { g.globalAlpha = was * al * (1 - k); g.strokeStyle = col; g.lineWidth = wd * (1 - k * .6); g.beginPath(); g.ellipse(q.x, q.y, R, R * .72, 0, 0, 6.283); g.stroke(); }
+    g.globalAlpha = was;
+  }
+  // what is thrown out when something of ice breaks: splinters that arc and fall, flakes, and a cloud. k = 0..1
+  function shatterAt(g, x, y, k, n, far, seed) {
+    if (k >= 1) return;
+    for (let i = 0; i < 9; i++) { const a = i * .7 + seed, r = far * .75 * (1 - (1 - k) * (1 - k)) * (.4 + rnd(seed + i) * .6); vapour(g, x + Math.cos(a) * r, y + Math.sin(a) * r * .6 - k * 14, 10 + k * 26, .75 * (1 - k), i, a + k); }
+    for (let i = 0; i < n; i++) { const a = rnd(seed + i * 1.9) * 6.283, v = far * (.4 + rnd(seed + i * 4.3) * .9), e = 1 - (1 - k) * (1 - k), px = x + Math.cos(a) * v * e, py = y + Math.sin(a) * v * .55 * e - (30 + rnd(i + seed) * 34) * k + 78 * k * k; chip(g, px, py, (3 + rnd(seed + i * 7.7) * 6) * (1 - k * .6), a + k * (i % 2 ? 9 : -9)); if (i % 2) flake(g, px - Math.cos(a) * 9, py + 4, 1.2, 1 - k); }
+  }
+  // the breaks of the awakening, kept apart from the fruit's other blows: [kind, x, y, when]
+  const BITS = [];
+  const bit = (kind, x, y, seed = 0) => { BITS.push({ kind, x, y, seed, t0: performance.now() }); if (BITS.length > 40) BITS.shift(); };
+  const BIT_LIFE = { wake: 1100, hit: 900, break: 650 };
+  function bitsUnder(g, now) { for (let i = BITS.length - 1; i >= 0; i--) if (now - BITS[i].t0 > 2800) BITS.splice(i, 1); for (const q of BITS) if (q.kind !== 'break') { const a = now - q.t0; rime(g, q.x, q.y, Math.min(q.kind === 'hit' ? .92 : .72, .2 + a / 260), Math.min(1, (2800 - a) / 900)); } }
+  function bitsThings(put, g, now) {
+    for (const q of BITS) { const a = now - q.t0, life = BIT_LIFE[q.kind]; if (a >= life) continue; put(q.y + 45, () => { const k = a / life; if (q.kind === 'break') shatterAt(g, q.x, q.y, k, 12, 34, q.seed); else { shatterAt(g, q.x, q.y - 24, k, q.kind === 'hit' ? 40 : 22, q.kind === 'hit' ? 120 : 70, q.x + 1); wave(g, q, a, q.kind === 'hit' ? 130 : 90); } }, q); }
+  }
   // the jagged nest of ice that stands up round you while the bird is made: the far half behind you, the near half before you
-  const NEST = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.283 + .2; return { a, r: 44 + (i % 3) * 8, w: 14 + (i % 4) * 3, h: (Math.sin(a) < 0 ? 46 : 22) + (i % 3) * 9, lean: Math.cos(a) * .5 }; });
-  function nest(ctx, x, y, front, k, W) { for (const c of NEST) { const dy = Math.sin(c.a) * c.r * .5; if ((dy > 0) !== front) continue; const g = overshoot(k * 620 - (c.h % 9) * 14); if (g > 0) prism(ctx, x + Math.cos(c.a) * c.r, y + dy, c.w, c.h, c.lean, Math.min(1.08, g)); } }
+  const NEST = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283 + .2; return { a, r: 46 + (i % 3) * 8, w: 13 + (i % 4) * 3, h: (Math.sin(a) < 0 ? 48 : 22) + (i % 3) * 10, lean: Math.cos(a) * .5 }; });
+  function nest(ctx, x, y, front, k) { for (const c of NEST) { const dy = Math.sin(c.a) * c.r * .5; if ((dy > 0) !== front) continue; const g = overshoot(k * 620 - (c.h % 9) * 14); if (g > 0) shardUp(ctx, x + Math.cos(c.a) * c.r, y + dy, c.w, c.h, c.lean, Math.min(1, g)); } }
   const flapAt = (cycle) => (lag) => Math.cos((cycle - lag * 2.2) * 6.283);
   const waveAt = (t) => (lag) => Math.sin(t * 9 - lag * 4);
   // before it flies it stands in the air above you, building itself out of shards
   const HIGH = 58;
   function gathering(ctx, p, s, o, fx) {
     const m = p.move, t = p.t, k = Math.min(1, t / m.wu), { R } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), c = Math.cos(p.face), sn = Math.sin(p.face);
-    ground(ctx, p.x, p.y, .5 + k * 1.1, .9 * Math.min(1, k * 2));
+    rime(ctx, p.x, p.y, .3 + k * .6, Math.min(1, k * 2));
     const bx = p.x - c * 8, by = p.y - sn * 8, high = HIGH + 6 * smooth(k);
     helix(ctx, p.x, p.y, t, 46 - 12 * k, 105 * smooth(k * 1.7), 5, false, Math.min(1, k * 3));
     nest(ctx, p.x, p.y, false, k);
-    blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
+    snowRound(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
     // the bird freezes into being from the tail to the beak, wings half shut, then throws them open past where they rest
     const open = k < .66 ? -.05 : k < .86 ? -.05 + 1.4 * smooth((k - .66) / .2) : 1.35 - .35 * smooth((k - .86) / .14);
     drawBird(ctx, bx, by, high, { face: p.face, t, grow: Math.min(1, k / .66), flap: () => open, wave: waveAt(t), pitch: side3(c) * -.2 * smooth((k - .6) / .4) });
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
     nest(ctx, p.x, p.y, true, k);
     helix(ctx, p.x, p.y, t, 46 - 12 * k, 105 * smooth(k * 1.7), 5, true, Math.min(1, k * 3));
-    blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), true);
+    snowRound(ctx, p.x, p.y, t, Math.min(1, k * 1.6), true);
     // the air is drawn in toward it
-    for (let i = 0; i < 46; i++) { const u = (t * 2.1 + rnd(i * 3.3)) % 1, a = i * 2.4, r = (1 - u) * 170 * (1 - k * .4); if (k < .78) { const x = bx + Math.cos(a) * r, y = by - high + Math.sin(a) * r * .65; for (let j = 0; j < 3; j++) dot(ctx, j ? C.a : C.w, x + Math.cos(a) * j * 5, y + Math.sin(a) * j * 3.4, j ? 2 : 4, j ? 2 : 4); } }
+    for (let i = 0; i < 46; i++) { const u = (t * 2.1 + rnd(i * 3.3)) % 1, a = i * 2.4, r = (1 - u) * 170 * (1 - k * .4); if (k < .78) { const x = bx + Math.cos(a) * r, y = by - high + Math.sin(a) * r * .65; chip(ctx, x, y, 2 + (i % 3), a + Math.PI); vapour(ctx, x + Math.cos(a) * 10, y + Math.sin(a) * 7, 7, .5 * u, i); } }
     // wings open: a ring of cold leaves it
-    if (k > .76) shock(ctx, { x: bx, y: by - high + 20 }, (k - .76) * m.wu * 1000 * 1.6, 170);
+    if (k > .76) wave(ctx, { x: bx, y: by - high + 20 }, (k - .76) * m.wu * 1000 * 1.6, 170);
     return true;
   }
   const side3 = (c) => (Math.abs(c) > .5 ? 1 : 0);
@@ -803,7 +908,7 @@
     const cs = Math.cos(c.a), sn = Math.sin(c.a); let far = 0;
     while (far < BEAK.far && W.clear(c.x, c.y, c.x + cs * (far + 15), c.y + sn * (far + 15))) far += 15;
     BIRDS.push({ x0: c.x, y0: c.y, a: c.a, far: Math.max(30, far), t: 0, born: performance.now(), mine, m, done: new Set(), ice: [], hit: false });
-    add({ kind: 'flash', x: Math.round(c.x), y: Math.round(c.y), t0: performance.now() }); add({ kind: 'ring', x: Math.round(c.x), y: Math.round(c.y), t0: performance.now() });
+    add({ kind: 'flash', x: Math.round(c.x), y: Math.round(c.y), t0: performance.now() }); bit('wake', c.x, c.y);
     if (near({ x: c.x, y: c.y }, W)) { W.shake(8); W.noise(.7, .2, 700); W.tone(880, .5, 'sawtooth', .05, 900); W.tone(1760, .45, 'triangle', .05, -900, .08); }
   }
   // where it is at time t: it starts high, and dives harder and harder
@@ -819,12 +924,12 @@
         if (P.k >= 1) {
           q.hit = true; q.at = q.t; q.x = P.x; q.y = P.y;
           if (q.mine) for (const t of W.targets()) if (Math.hypot(t.x - P.x, t.y - P.y) - t.r < BEAK.blast && W.clear(P.x, P.y, t.x, t.y)) strikeB(W, q, t, BEAK.burst, { burst: 1, uid: {} });
-          const at = { x: Math.round(P.x), y: Math.round(P.y), t0: performance.now() }; add({ kind: 'sheet', ...at }); add({ kind: 'snow', ...at }); add({ kind: 'burst', ...at, y: at.y - 24 }); add({ kind: 'burst', ...at, y: at.y - 80 }); add({ kind: 'smash', ...at, y: at.y - 30 });
+          const at = { x: Math.round(P.x), y: Math.round(P.y), t0: performance.now() }; bit('hit', at.x, at.y);
           if (near(q, W)) { add({ kind: 'flash', ...at }); W.shake(14); W.noise(.9, .26, 300); W.noise(.6, .2, 3200); W.tone(48, .7, 'sine', .18, -16); [1318, 1760, 2349, 2637].forEach((f, i) => W.tone(f, .28, 'triangle', .04, 60, i * .06)); }
         }
       } else if (q.t - q.at > 2.2) {
-        for (const c of CROWN) if (near(q, W) || q.mine) add({ kind: 'break', x: Math.round(q.x + c[0]), y: Math.round(q.y + c[1] - c[3] * .4), t0: performance.now(), seed: c[3] });
-        add({ kind: 'rubble', x: Math.round(q.x), y: Math.round(q.y), t0: performance.now() }); if (near(q, W)) { W.shake(5); W.noise(.4, .18, 3000); }
+        for (const c of CROWN) bit('break', q.x + c[0], q.y + c[1] - c[3] * .4, c[3]);
+        if (near(q, W)) { W.shake(5); W.noise(.4, .18, 3000); }
         BIRDS.splice(n, 1);
       }
     }
@@ -833,20 +938,20 @@
   const CROWN = [[-20, -14, 30, 92, -.3, 40], [20, -16, 30, 100, .28, 70], [0, -8, 40, 140, .02, 0], [-46, -2, 26, 64, -.55, 90], [46, -4, 26, 68, .55, 110], [-30, 12, 20, 36, -.45, 130], [30, 13, 20, 38, .45, 150], [0, 18, 22, 28, .05, 170], [-64, 8, 14, 26, -.7, 190], [64, 8, 14, 28, .7, 200]];
   function birdThings(put, ctx, W) {
     for (const q of BIRDS) {
-      for (const c of q.ice) { const age = q.t - c.at, fade = q.hit ? Math.max(0, 1 - (q.t - q.at - 1.6) * 2) : 1; if (fade > 0) put(c.y, () => prism(ctx, c.x, c.y, c.w, c.h, c.lean, overshoot(age * 1000) * Math.min(1, fade)), q); }
+      for (const c of q.ice) { const age = q.t - c.at, fade = q.hit ? Math.max(0, 1 - (q.t - q.at - 1.6) * 2) : 1; if (fade > 0) put(c.y, () => shardUp(ctx, c.x, c.y, c.w, c.h, c.lean, overshoot(age * 1000) * Math.min(1, fade)), q); }
       if (!q.hit) {
         const P = whereB(q), cs = Math.cos(q.a), sn = Math.sin(q.a), flat = Math.abs(cs) > .5;
         // three long bands of frost stream behind it and twist round one another, one from each wing and one from the tail
-        const stream = (front) => { for (let j = 0; j < 3; j++) ribbon(ctx, (u) => { const back = (1 - u) * Math.min(150, P.d + 60) - 12, a = u * 7 - q.t * 11 + j * 2.094, r = 8 + 18 * (1 - u); return [P.x - cs * back - sn * Math.cos(a) * r, P.y - sn * back - P.h - (flat ? 8 : 0) + (flat ? Math.cos(a) * r * .8 : cs * Math.cos(a) * r), Math.sin(a) > 0]; }, (4.6 - j * .7) * (front ? .6 : 1.15), front, front ? .8 : .95); };
+        const stream = (front) => { for (let j = 0; j < 3; j++) ribbon(ctx, (u) => { const back = (1 - u) * Math.min(190, P.d + 80) - 12, a = u * 7 - q.t * 11 + j * 2.094, r = 10 + 28 * (1 - u); return [P.x - cs * back - sn * Math.cos(a) * r, P.y - sn * back - P.h - (flat ? 8 : 0) + (flat ? Math.cos(a) * r * .8 : cs * Math.cos(a) * r), Math.sin(a) > 0]; }, (6.5 - j) * (front ? .7 : 1.3), front, front ? .8 : .95); };
         put(P.y + 30, () => {
           stream(false);
-          for (let i = 1; i < 12; i++) { const d = Math.max(0, P.d - i * 14), x = q.x0 + cs * d, y = q.y0 + sn * d; puff(ctx, x + Math.sin(i * 2 + q.t * 9) * 10, y - P.h - 6, 36 - i * 2, .5 - i * .038); }
+          for (let i = 1; i < 12; i++) { const d = Math.max(0, P.d - i * 14), x = q.x0 + cs * d, y = q.y0 + sn * d; vapour(ctx, x + Math.sin(i * 2 + q.t * 9) * 10, y - P.h - 6, 30 - i, .7 - i * .055, i, i + q.t * 2); }
           // two great beats, and the wings swept right back for the last of the dive
           const beat = flapAt(q.t * 2.6), tuck = smooth((P.k - .72) / .28);
           drawBird(ctx, P.x, P.y, P.h, { face: q.a, t: q.t, grow: 1, flap: (lag) => beat(lag) * (1 - tuck) + .25 * tuck, wave: waveAt(q.t), pitch: side3(cs) * (.1 + .35 * tuck) });
           stream(true);
           // shards and snow torn off it
-          for (let i = 0; i < 34; i++) { const u = (q.t * 2.6 + rnd(i * 5.7)) % 1, back = u * 170, x = P.x - cs * back + (rnd(i * 3.3) - .5) * 90, y = P.y - sn * back - P.h + (rnd(i * 8.1) - .5) * 90 + u * u * 40; if (back > P.d + 40) continue; if (i % 4) dot(ctx, i % 2 ? C.w : C.a, x, y, u < .4 ? 4 : 2, u < .4 ? 4 : 2); else crystal(ctx, x, y, 13 * (1 - u) + 4, Math.sin(i + q.t * 8)); }
+          for (let i = 0; i < 34; i++) { const u = (q.t * 2.6 + rnd(i * 5.7)) % 1, back = u * 170, x = P.x - cs * back + (rnd(i * 3.3) - .5) * 90, y = P.y - sn * back - P.h + (rnd(i * 8.1) - .5) * 90 + u * u * 40; if (back > P.d + 40) continue; if (i % 3) flake(ctx, x, y, 1.8 * (1 - u) + .5, 1 - u * .5); else chip(ctx, x, y, 7 * (1 - u) + 2, i + q.t * 9); }
         }, q);
       } else {
         const age = (q.t - q.at) * 1000;
@@ -854,7 +959,7 @@
         // and a great whirl of frost goes up round the glacier
         const up = Math.min(1, age / 500), gone = Math.min(1, (1700 - age) / 500);
         if (age < 1700) { put(q.y - 24, () => helix(ctx, q.x, q.y, q.t, 50 + 70 * up, 190 * up, 9, false, gone), q); put(q.y + 36, () => helix(ctx, q.x, q.y, q.t, 50 + 70 * up, 190 * up, 9, true, gone), q); }
-        for (const [dx, dy, w, h, lean, when] of CROWN) put(q.y + dy, () => placed(ctx, q.x + dx, q.y + dy, w, h, lean, overshoot(age - when), W.crew()), q);
+        for (const [dx, dy, w, h, lean, when] of CROWN) put(q.y + dy, () => shardUp(ctx, q.x + dx, q.y + dy, w, h, lean, overshoot(age - when), W.crew()), q);
       }
     }
   }
@@ -869,9 +974,10 @@
     let dusk = 0; const p = W.player; if (p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu) dusk = smooth(p.t / (p.move.wu * .5));
     for (const q of BIRDS) if (near({ x: q.x0, y: q.y0 }, W)) dusk = Math.max(dusk, q.hit ? 1 - smooth((q.t - q.at - .5) / .9) : 1);
     if (dusk > 0) { ctx.fillStyle = `rgba(6,18,58,${(.46 * dusk).toFixed(3)})`; ctx.fillRect(p.x - 800, p.y - 480, 1600, 960); }
-    for (const q of BIRDS) if (q.hit) { const age = (q.t - q.at) * 1000; if (age < 210) { ctx.fillStyle = age < 70 ? 'rgba(235,252,255,.92)' : age < 140 ? 'rgba(8,24,66,.86)' : 'rgba(180,232,250,.5)'; ctx.fillRect(q.x - 700, q.y - 420, 1400, 840); if (age < 140) for (let i = 0; i < 28; i++) { const a = i * .2244 + rnd(i) * .2; ctx.fillStyle = age < 70 ? '#1759a8' : '#ffffff'; for (let r = 90 + rnd(i * 5) * 60; r < 460; r += 4) ctx.fillRect(even(q.x + Math.cos(a) * r), even(q.y - 20 + Math.sin(a) * r * .65), r > 240 ? 4 : 2, r > 240 ? 4 : 2); } } }
-    for (const q of BIRDS) if (!q.hit) { const P = whereB(q); ground(ctx, P.x, P.y, .5, .5); ctx.fillStyle = 'rgba(10,30,60,.28)'; for (let y = -10; y <= 10; y += 2) { const w = even(52 * Math.sqrt(1 - (y * y) / 121)); ctx.fillRect(even(P.x - w), even(P.y + y), w * 2, 2); } }
-    for (const q of BIRDS) { if (q.hit) { const age = (q.t - q.at) * 1000; shock(ctx, q, age, 130); shock(ctx, q, age - 130, 190); } }
+    for (const q of BIRDS) if (q.hit) { const age = (q.t - q.at) * 1000; if (age < 210) { ctx.fillStyle = age < 70 ? 'rgba(235,252,255,.92)' : age < 140 ? 'rgba(8,24,66,.86)' : 'rgba(180,232,250,.5)'; ctx.fillRect(q.x - 700, q.y - 420, 1400, 840); if (age < 140) for (let i = 0; i < 28; i++) { const a = i * .2244 + rnd(i) * .2; ctx.fillStyle = age < 70 ? '#1759a8' : '#ffffff'; const r = 90 + rnd(i * 5) * 60, x = q.x + Math.cos(a) * r, y = q.y - 20 + Math.sin(a) * r * .65; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(q.x + Math.cos(a - .012) * 480, q.y - 20 + Math.sin(a - .012) * 312); ctx.lineTo(q.x + Math.cos(a + .012) * 480, q.y - 20 + Math.sin(a + .012) * 312); ctx.fill(); } } }
+    bitsUnder(ctx, performance.now());
+    for (const q of BIRDS) if (!q.hit) { const P = whereB(q); rime(ctx, P.x, P.y, .3, .6); ctx.fillStyle = 'rgba(10,30,60,.28)'; ctx.beginPath(); ctx.ellipse(P.x, P.y, 52, 11, 0, 0, 6.283); ctx.fill(); }
+    for (const q of BIRDS) if (q.hit) { const age = (q.t - q.at) * 1000; wave(ctx, q, age, 130); wave(ctx, q, age - 130, 190); }
   }
 
   // ---- being awake: the ground freezes under you, the air is cold round you ----
@@ -882,7 +988,7 @@
     const max = (window.COMBAT.FRUITS.hie.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Ice mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
     if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
     p.awake = AWAKE.time; p.fcd = [0, 0, 0];
-    const at = { x: Math.round(p.x), y: Math.round(p.y), t0: performance.now() }; for (const kind of ['flash', 'ring', 'sheet', 'snow', 'shatter']) add({ kind, ...at }); add({ kind: 'burst', ...at, y: at.y - 26 });
+    add({ kind: 'flash', x: Math.round(p.x), y: Math.round(p.y), t0: performance.now() }); bit('wake', Math.round(p.x), Math.round(p.y));
     W.floater(p.x, p.y - 70, 'AWAKENING', '#d6fbf4', true); W.shake(10); W.noise(1, .22, 260); W.tone(60, .7, 'sine', .15, -18); [880, 1175, 1568, 2093].forEach((f, i) => W.tone(f, .3, 'triangle', .04, 80, i * .08));
     return true;
   }
@@ -894,11 +1000,14 @@
     for (let i = TRAIL.length - 1; i >= 0; i--) if (now - TRAIL[i].born > 2600) TRAIL.splice(i, 1);
     for (const [id, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) { const last = TRAIL.findLast((f) => f.id === id); if (!last || Math.hypot(q.x - last.x, q.y - last.y) > 22 || now - last.born > 900) TRAIL.push({ id, x: q.x, y: q.y, born: now }); }
   }
-  function awakeUnder(ctx, now) { for (const f of TRAIL) { const age = now - f.born; ground(ctx, f.x, f.y + 2, Math.min(.62, .2 + age / 300), Math.min(.8, (2600 - age) / 700)); } }
+  function awakeUnder(ctx, now) { for (const f of TRAIL) { const age = now - f.born; rime(ctx, f.x, f.y + 2, Math.min(.3, .1 + age / 600), Math.min(.8, (2600 - age) / 700)); } }
   function awakeThings(put, ctx, W) {
-    const now = performance.now();
-    for (const [, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) put(q.y + 1, () => { cold(ctx, q.x, q.y, now / 1000, 1); for (let i = 0; i < 5; i++) { const a = now / 600 + i * 1.2566, back = Math.sin(a) < 0; if (!back) continue; crystal(ctx, q.x + Math.cos(a) * 22, q.y - 26 + Math.sin(a) * 9, 14, Math.cos(a) * .2); } }, q);
-    for (const [, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) put(q.y + 2, () => { for (let i = 0; i < 5; i++) { const a = now / 600 + i * 1.2566; if (Math.sin(a) >= 0) crystal(ctx, q.x + Math.cos(a) * 22, q.y - 14 + Math.sin(a) * 9, 14, Math.cos(a) * .2); } }, q);
+    const now = performance.now(), ring = (q, i) => now / 600 + i * 1.2566;
+    for (const [, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) {
+      put(q.y + 1, () => { const t = now / 1000; for (let i = 0; i < 9; i++) { const u = (t * .6 + i / 9) % 1, a = i * .9 + t * 1.3; vapour(ctx, q.x + Math.cos(a) * (14 + u * 14), q.y - 1 + Math.sin(a) * 5 - u * 10, 7 + u * 9, .65 * Math.sin(u * Math.PI), i, a); } for (let i = 0; i < 5; i++) { const a = ring(q, i); if (Math.sin(a) < 0) chip(ctx, q.x + Math.cos(a) * 24, q.y - 32 + Math.sin(a) * 9, 4.5, -1.57 + Math.cos(a) * .3); } }, q);
+      put(q.y + 2, () => { for (let i = 0; i < 5; i++) { const a = ring(q, i); if (Math.sin(a) >= 0) chip(ctx, q.x + Math.cos(a) * 24, q.y - 20 + Math.sin(a) * 9, 4.5, -1.57 + Math.cos(a) * .3); } for (let i = 0; i < 12; i++) { const u = (now / 1400 + rnd(i * 3.7)) % 1, side = i % 2 ? 1 : -1; flake(ctx, q.x + side * (13 + rnd(i * 9.1) * 22) + Math.sin(now / 250 + i) * 3, q.y - 52 + u * 50, .9, Math.sin(u * Math.PI)); } }, q);
+    }
+    bitsThings(put, ctx, now);
   }
 
   // ================= sounds =================
@@ -931,7 +1040,7 @@
     hit: (t, m, ang, dmg, W) => { if (m.bird) return { k: 'hie_age', time: AGE.hold }; if (m.spear) return { k: 'hie_chill', time: Z.chill }; if (m.age) return { k: 'hie_age', time: AGE.hold }; if (m.freeze) return { k: 'hie_freeze', time: X.hold }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
-    under: (ctx, now, W) => { floes(ctx, now); awakeUnder(ctx, now); birdUnder(ctx, W); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
+    under: (ctx, now, W) => { keepFine(ctx, W); floes(ctx, now); awakeUnder(ctx, now); birdUnder(ctx, W); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
     over: (ctx, now, W) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 1360, 800); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
     leave: () => { BIRDS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
     reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
