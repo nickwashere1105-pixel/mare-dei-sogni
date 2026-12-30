@@ -26,3 +26,6 @@
 - C, Frozen World (750, 60 s wait, so once per awakening): the sea and land freeze, an island-sized ice mountain bursts up and shatters. On Dawn Island it reaches the whole island and the view draws back (zoom hook, up to 2.5). Elsewhere it reaches 430 px and the view stays normal.
 
 Tests: `node tools/test_hie_awake.js` and `... online`.
+
+### Frozen World: voice and words
+`voice/frozen-world.mp3` shouts 「世界ごと！凍りつけぇぇっ！！」 as the move is called, with the English line "Freeze over, and the whole world with you!" under the picture. The caster and pirates within 1000 px hear and see it; Settings "Sound: Off" mutes it. The voice is synthetic: Supertonic 3 (Copyright (c) 2026 Supertone Inc., model licence OpenRAIL-M), run through sherpa-onnx, then made deeper and roughened into a shout with WORLD (pyworld), about 100 Hz.
