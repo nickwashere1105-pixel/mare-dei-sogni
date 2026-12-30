@@ -128,7 +128,7 @@ One ship for everybody, docked at berth 55 of the Shipyard (`sab-yard`) or in th
 - The private chest never leaves its own machine
 
 **Pictures**
-- `ship-side.js` the ship from the quay, `ship-deck.js` the open deck, `ship-rooms.js` the rooms below, `ship-berth.js` where she lies in a harbour (`SPOT`). All painted from the record; after a change only the visible place is painted again, a little in every frame
+- `ship-side.js` the ship from the quay, `ship-parts.js` the parts that change her shape (hull frames, great figureheads, sterns, deck houses, sides), each with its own slot in `look` so any one goes with any other, `ship-deck.js` the open deck, `ship-rooms.js` the rooms below, `ship-berth.js` where she lies in a harbour (`SPOT`). All painted from the record; after a change only the visible place is painted again, a little in every frame
 
 **Windows**
 - `ship-builder.js` the outside, `ship-decor.js` the rooms, `ship-ui.js` the common wooden window, `ship-pages.js` its pages (stores, workshop, stove, medicine, captain's book, chart, engine, coating, contracts, equipment sets, corners), `tiny.js` the smallest letters
