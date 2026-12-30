@@ -439,10 +439,12 @@
   const perk = (rank) => !!FAM() && famRank() >= rank, famSave = () => (perk(4) ? FAMILIES.mastery.stam : 1);
   function famTrain() {
     const M = FAMILIES.mastery, id = famId(), was = famRank(id); if (!M.names[id]) return; player.wm[id] = famXp(id) + 1; const rank = famRank(id);
-    if (rank > was) { toast(`${M.names[id]} mastery ${rank}${M.says[rank] && (rank !== 3 || M.finisher[id]) ? ': ' + M.says[rank] : '.'}`); SFX.felled(); renderEquip(); }
+    if (rank > was) { toast(`${M.names[id]} mastery ${rank}${': ' + famGives(id, rank)}`); SFX.felled(); renderEquip(); }
     save();
   }
-  const famList = () => Object.entries(FAMILIES.mastery.names).filter(([id]) => famXp(id) || id === famId()).map(([id, name]) => ({ id, name, rank: famRank(id), xp: famXp(id), next: FAMILIES.mastery.xp[famRank(id) - 1] || 0 }));
+  // what a rank gives a family, in words: a rank nothing is built for yet says so
+  const famGives = (id, rank) => { const M = FAMILIES.mastery; return M.says[rank] && (rank !== 3 || M.finisher[id]) ? M.says[rank] : 'Nothing new yet.'; };
+  const famList = () => Object.entries(FAMILIES.mastery.names).filter(([id]) => famXp(id) || id === famId()).map(([id, name]) => ({ id, name, rank: famRank(id), xp: famXp(id), next: FAMILIES.mastery.xp[famRank(id) - 1] || 0, gives: famRank(id) < 5 ? famGives(id, famRank(id) + 1) : '' }));
   const sharpen = (why) => { const K = famKind().keen; if (K) { player.keen = K.for; floater(player.x, player.y - 68, why, '#bfe8ff'); } };
   // what family, style and weapon add to one blow of a weapon or of your own hands
   function famEdge(t, m, riposte) {

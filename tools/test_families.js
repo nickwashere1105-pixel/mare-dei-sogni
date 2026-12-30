@@ -161,6 +161,7 @@ async function main() {
     await page.evaluate(() => { window.__game.player.wm = { katana: 59 }; }); await wait(1800); await scene(page); await click(page); await wait(900);
     check('the 60th blow raises the rank, and the weapon box says so', await page.evaluate(() => window.__game.player.wm.katana === 60 && /Mastery 2/.test(document.querySelector('#winfo').textContent)));
     check('the character sheet lists it', await page.evaluate(() => { const l = window.GAME.weaponMastery(); return l.length === 1 && l[0].rank === 2 && l[0].next === 180; }));
+    check('and says what the next rank gives, or that nothing is there yet', await page.evaluate(() => { const g = window.__game, was = g.player.wm; const k = () => window.GAME.weaponMastery().find((w) => w.id === 'katana').gives; const a = k(); g.player.wm = { katana: 500 }; const b = k(); g.player.wm = was; return /Line Cut/.test(a) && b === 'Nothing new yet.'; }));
     await wait(600); await page.reload(); await page.waitForFunction(() => !!window.__game); await wait(600);
     check('it is still there after the page is loaded again', (await wm()).katana === 60, JSON.stringify(await wm()));
     // a save written before there was mastery: no `wm` in it
