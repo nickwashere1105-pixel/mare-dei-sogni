@@ -1118,7 +1118,7 @@
   const world = K.move('Frozen World', 'The sea and the land freeze over and a mountain of ice the size of the island bursts up. Everyone in sight is frozen, then it shatters.', 'hie_world', 750, [1.1, .4, .6], 60, 130, 60, { short: 'Frozen World' });
   const WORLDS = [];
   // what is said when it is called (Japanese: "sekai goto, koritsuke"), and the words under it
-  const LINE = { file: 'voice/frozen-world.mp3', words: 'Freeze over, and the whole world with you.', hold: 3.2 };
+  const LINE = { file: 'voice/frozen-world.mp3', words: 'Freeze over, and the whole world with you!', hold: 3.2 };
   const VOICE = { raw: null, buf: null, now: null };
   const voiceLoad = (W) => { // fetched and unpacked ahead of time; a failed try is made again next time
     if (!VOICE.raw) VOICE.raw = fetch(LINE.file).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then((a) => { if (!a) VOICE.raw = null; return a; });
@@ -1126,7 +1126,7 @@
   };
   function speak(W) {
     const ac = W.ac && W.ac(); if (!ac || !W.on()) return; voiceLoad(W); const asked = performance.now();
-    VOICE.buf.then((b) => { if (!b || performance.now() - asked > 1500) return; hush(); const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = .9; s.buffer = b; s.connect(g).connect(ac.destination); s.start(); VOICE.now = s; });
+    VOICE.buf.then((b) => { if (!b || performance.now() - asked > 1500) return; hush(); const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = .65; s.buffer = b; s.connect(g).connect(ac.destination); s.start(); VOICE.now = s; });
   }
   function hush() { if (VOICE.now) { try { VOICE.now.stop(); } catch (e) {} VOICE.now = null; } }
   // the English words, low in the middle of the screen, the same size however far the view has drawn back
