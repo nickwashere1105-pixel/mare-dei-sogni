@@ -34,4 +34,5 @@ Both palms strike nonstop: 32 pressed-air paws fan forward over about 300 px, th
 ### X, Sky Stamp (the look Nick picked)
 A pad throws the pirate into the sky; they come down up to 190 px ahead (on the locked enemy if near) in a paw-shaped crater and strike everyone within 115 px. Nothing can touch them in flight. The height is `p.z`, added to `fx.lift` in the body hook.
 
-C stays Ursus Shock while awake until its new look is built.
+### C, Giant Ursus Shock (the look Nick picked)
+The air of the sea gathers into a paw dome as big as the island (the view draws back), it is pressed small and bursts at 2.4 s: impact frames, the sky turns to churning pink air, is torn open, and the island is left with a giant paw pressed into it. The name is `fx/nikyu-ursus.png` (`tools/make_ursus.py`). One burst and three small shocks, on everyone within 960 px on Dawn Island (430 elsewhere). A friend sees it from the caster's pose.

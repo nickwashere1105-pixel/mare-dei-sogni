@@ -45,6 +45,9 @@ async function main() {
     check('never the one far behind or far ahead', x[3] === 0 && x[4] === 0, JSON.stringify(x));
     const end = await P.evaluate(([at]) => { const q = window.__game.player; return { dx: q.x - at[0], z: q.z, ghost: !!q.ghost }; }, [here]);
     check('the pirate lands ahead, solid and on the ground', end.dx > 100 && end.dx < 200 && !end.z && !end.ghost, JSON.stringify(end));
+    await P.evaluate(() => { window.__game.player.awake = 20; }); const isle = await calm(P); await foes([[80, 0], [-300, 120], [620, -60]], isle); await wait(400);
+    await press(P, 'KeyC'); await wait(100); a = await info(P); check('awake, C is the Giant Ursus Shock', a.z === 'cast:nikyucc', JSON.stringify(a)); await wait(1400); await snap(P, 'dome'); const early = await lost(); check('nothing is struck while it gathers', early.every((v) => !v), JSON.stringify(early)); await wait(1200); await snap(P, 'swallow'); await wait(1400); await snap(P, 'after'); await wait(3200);
+    const d = await lost(); check('the burst takes everyone on the island, near and far', d[0] > 0 && d[1] > 0 && d[2] > 0, JSON.stringify(d));
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Repel again', (await info(P)).z === 'cast:nikyuz');
@@ -65,6 +68,9 @@ async function main() {
     const there = await calm(Q); await wait(500); await foes([[150, 0], [170, 50]], there); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyX'); await wait(750); await snap(P, 'host-sees-stamp'); await wait(2000);
     const x = await lost(); check('a guest’s Sky Stamp hits the host’s enemies', x[0] > 0 && x[1] > 0, JSON.stringify(x));
+    await Q.evaluate(() => { window.__game.player.awake = 20; }); const far = await calm(Q); await wait(500); await foes([[120, 0], [-400, 90]], far); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await press(Q, 'KeyC'); await wait(1500); await snap(P, 'host-sees-dome'); const t0 = Date.now(); await P.waitForFunction(() => window.__E.every((e) => e.hp < 1e6), null, { timeout: 30000 }).catch(() => {}); console.log('     (struck after ' + ((Date.now() - t0) / 1000 + 1.5).toFixed(1) + ' s)'); await wait(2500);
+    const d = await lost(); check('a guest’s Giant Ursus Shock hits the host’s enemies', d[0] > 0 && d[1] > 0, JSON.stringify(d));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[3]));
     check('the host sees it end', !back[0], JSON.stringify(back));

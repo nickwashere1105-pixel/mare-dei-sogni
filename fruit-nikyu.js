@@ -95,6 +95,7 @@
   }
   // the paw goes on by itself, whatever the pirate does next
   function world(W, dt) {
+    worldTick(dt, W);
     for (let i = BOMBS.length - 1; i >= 0; i--) {
       const B = BOMBS[i]; B.t -= dt;
       if (B.blown) { // the small blasts that follow the great one, to be heard and felt
@@ -153,7 +154,12 @@
   const PALMS = new Map();
   const RGB = { plum: [96, 32, 78], rose: [196, 86, 150], pink: [247, 168, 204], pale: [255, 218, 238], snow: [255, 250, 253] };
   const hsh = (x, y) => rnd(x * 57.3 + y * 131.7);
-  const soft = (x, y) => { const i = floor(x), j = floor(y), u = x - i, v = y - j, a = hsh(i, j), b = hsh(i + 1, j), c = hsh(i, j + 1), d = hsh(i + 1, j + 1), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv; };
+  // (the lattice is kept in a table: the big drawings ask for millions of these)
+  let LAT = null;
+  const soft = (x, y) => {
+    if (!LAT) { LAT = new Float32Array(65536); for (let k = 0; k < 65536; k++) LAT[k] = hsh(k & 255, k >> 8); }
+    const i = floor(x), j = floor(y), u = x - i, v = y - j, i0 = i & 255, i1 = (i + 1) & 255, j0 = (j & 255) << 8, j1 = ((j + 1) & 255) << 8, a = LAT[j0 | i0], b = LAT[j0 | i1], c = LAT[j1 | i0], d = LAT[j1 | i1], su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
+  };
   function palmArt(size, step, boil) {
     const key = size + ':' + step + ':' + boil; let c = PALMS.get(key); if (c) return c;
     const ang = step / STEPS * PI * 2, ca = cos(ang), sa = sin(ang), R = size / 4, n = ceil(R * 4.2) + 6, w = n * 2; // in big pixels
@@ -320,9 +326,9 @@
     if (t >= STAMP.land && !G.q) DROPS.push(G.q = { p, x: p.x, y: p.y, a: p.face, t0: now - (t - STAMP.land) * 1000, seed: floor(p.x + p.y) % 31 });
   }
   // the print stamped into the ground, painted once
-  function crater(q) {
+  function crater(q, size = STAMP.size) {
     if (q.cut) return q.cut;
-    const R = STAMP.size / 4, n = ceil(R * 2.3), w = n * 2, c = cos(q.a), sn = sin(q.a), cv = document.createElement('canvas'); cv.width = cv.height = w;
+    const R = size / 4, n = ceil(R * 2.3), w = n * 2, c = cos(q.a), sn = sin(q.a), cv = document.createElement('canvas'); cv.width = cv.height = w;
     const g = cv.getContext('2d'), im = g.createImageData(w, w), d = im.data, F = new Float32Array(w * w).fill(-9);
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
       const x = i - n + .5 + (soft(i / 6, j / 6) - .5) * 5 + (soft(i / 2, j / 2) - .5) * 2, y = (j - n + .5) / .68 + (soft(i / 6 + 40, j / 6) - .5) * 5, u = (x * c + y * sn) / R, v = (-x * sn + y * c) / R;
@@ -397,6 +403,154 @@
   }
   function needles(g, x, y, col) { g.fillStyle = col; for (let i = 0; i < 46; i++) { const b = i / 46 * PI * 2 + rnd(i) * .12, r0 = 70 + rnd(i + 4) * 80, len = 140 + rnd(i + 9) * 300, wide = 4 + rnd(i + 2) * 7, C = cos(b), S = sin(b); for (let d = 0; d < len; d += 3) { const w = max(2, ev(wide * sin(PI * min(1, d / len * .8 + .1)) * (d / len))); g.fillRect(ev(x + C * (r0 + d)) - w / 2, ev(y + S * (r0 + d) * .8) - w / 2, w, w); } } }
 
+  // ================= awakened C, Giant Ursus Shock (the look Nick picked): a paw of pressed air as big as the island, and then it lets go =================
+  // grow = how long it gathers · squeeze = when it draws in · blow = when it bursts · swallow = how long the screen is taken · reach, away = how far it strikes on Dawn Island and elsewhere · share = of the move's damage, the burst and each shock after it
+  const BIG = { grow: 1.9, squeeze: 2, blow: 2.4, swallow: .42, end: 6.6, view: 2.5, reach: 960, away: 430, share: .7, after: [2.85, 3.3, 3.75], small: .1 };
+  const WORLDS = [], NAME = new Image();
+  NAME.src = window.ASSET ? window.ASSET('fx/nikyu-ursus.png') : 'fx/nikyu-ursus.png';
+  const smooth = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
+  function openWorld(c, m, mine, W) {
+    const P = W.place(), L = window.PLACES, dawn = !!P && P.id === 'dawn', x = dawn ? P.w * L.TS / 2 : c.x, y = dawn ? P.h * L.TS / 2 : c.y - 30;
+    const q = { x: round(x / 2) * 2, y: round(y / 2) * 2, x0: c.x, y0: c.y, dawn, m, mine, near: mine || hypot(c.x - W.player.x, c.y - W.player.y) < 1000, t: 0, rx: dawn ? 640 : 390, ry: dawn ? 400 : 250, R: dawn ? 208 : 130, beat: -1, done: 0, seed: abs(round(c.x + c.y * 3)) % 89 };
+    WORLDS.push(q); if (q.near) churn();
+    if (q.near) { W.tone(55, 2.2, 'sine', .22, 70); W.noise(1.8, .1, 1600); }
+  }
+  function ursusBig(p, mv, dt, W) {
+    if (!mv.made) { mv.made = 1; openWorld(p, mv, true, W); }
+    if (p.t < BIG.blow + .3) p.invuln = max(p.invuln, .12); // nothing reaches the one holding the sea's air
+  }
+  const SENT = new WeakMap(); // a friend's: seen in their pose, shown here (their own game does the harm)
+  function theirs(p, m, W) { const G = SENT.get(p); if (G && G.m === m && p.t >= G.t - .1) { G.t = p.t; return; } SENT.set(p, { m, t: p.t }); openWorld(p, m, false, W); const q = WORLDS[WORLDS.length - 1]; q.t = p.t; }
+  function worldTick(dt, W) {
+    for (let n = WORLDS.length - 1; n >= 0; n--) {
+      const q = WORLDS[n]; q.t += dt; if (q.t > BIG.end) { WORLDS.splice(n, 1); continue; }
+      if (q.mine && W.player.state !== 'dead') {
+        const strike = (share, knock) => { for (const e of W.targets()) if (hypot(e.x - q.x0, e.y - q.y0) - e.r <= (q.dawn ? BIG.reach : BIG.away) && (q.dawn || W.clear(q.x0, q.y0, e.x, e.y))) W.damage(e, { ...q.m, m: share, lunge: 0, stag: q.m.stag * share, knock, uid: {} }, atan2(e.y - q.y, e.x - q.x)); };
+        if (!q.blown && q.t >= BIG.blow + .05) { q.blown = 1; strike(BIG.share, q.m.knock); }
+        const due = BIG.after.filter((at) => q.t >= at).length; if (due > q.done) { q.done = due; strike(BIG.small, 40); }
+      }
+      if (!q.near) continue;
+      if (!q.cut && q.t > 1.2) q.cut = crater({ x: q.x, y: q.y, a: -PI / 2, seed: q.seed % 31 }, q.dawn ? 600 : 380);
+      const beat = floor(q.t * 4);
+      if (beat !== q.beat && q.t < BIG.squeeze) { q.beat = beat; W.shake(3 + q.t * 4); W.noise(.3, .05 + q.t * .05, 400 + beat * 120); W.tone(60 + beat * 14, .3, 'sine', .1, 40); }
+      if (!q.hush && q.t >= BIG.squeeze) { q.hush = 1; W.tone(880, .4, 'sine', .1, -760); }
+      if (!q.boomed && q.t >= BIG.blow) { q.boomed = 1; if (q.mine) { W.freeze(.22); W.shake(30); } W.noise(2.2, .38, 220); W.noise(1, .22, 2600); W.tone(30, 2, 'sine', .38, -12); W.tone(110, .5, 'square', .09, -70); }
+      const a = BIG.after.filter((at) => q.t >= at).length; if (a !== (q.heard || 0)) { q.heard = a; if (q.mine) W.shake(14 - a * 2); W.noise(.6, .2, 300); W.tone(44, .5, 'sine', .2, -16); }
+    }
+  }
+  // the dome: one drawing, a skin of pressed air with its curls going round and the paw standing in it
+  const DOMES = new Map();
+  function domeArt(R, boil) {
+    const key = R + ':' + boil; let c = DOMES.get(key); if (c) return c;
+    const n = ceil(R * 1.06) + 4, w = n * 2; c = document.createElement('canvas'); c.width = c.height = w;
+    const g = c.getContext('2d'), im = g.createImageData(w, w), d = im.data, pad = new Uint8Array(w * w);
+    const put = (at, col, a) => { const o = at * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = a; };
+    const wob = (x, y) => (soft(x / 13, y / 13 + boil * 9) - .5) * R * .045 + (soft(x / 4.5, y / 4.5 + boil * 5) - .5) * R * .02;
+    // the paw: pads of denser air inside it
+    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { if (abs(i - n) > R * .75 || abs(j - n) > R * .8) continue; const u = (i - n + wob(i, j)) / (R * .6), v = (j - n + wob(j, i) - R * .02) / (R * .6); // toes up
+      for (let k = 0; k < PADS.length; k++) { const P = PADS[k], fx = -v, fy = u; let du = (fx - P[0] * 1.02) / P[2]; const dv = (fy - P[1] * 1.02) / P[3]; if (!k) du += .35 * dv * dv - .1; if (du * du + dv * dv < 1) { pad[j * w + i] = k + 1; break; } } }
+    for (let j = 1; j < w - 1; j++) for (let i = 1; i < w - 1; i++) {
+      const rough = (i - n) * (i - n) + (j - n) * (j - n) * 1.18; if (rough > R * R * 1.3 + 200) continue;
+      const at = j * w + i, x = i - n + wob(i + 77, j), y = (j - n + wob(i, j + 77)) / .92, r = Math.sqrt(x * x + y * y) / R, dith = ((i & 1) * 2 + (j & 1) * 3) % 4 / 4;
+      if (r >= 1) { if (r < 1 + 3.5 / R) put(at, RGB.plum, 235); continue; }
+      const th = atan2(y, x), k = max(0, (r - .42) / .58) + (dith - .5) * .12;
+      let col = k > .9 ? RGB.rose : k > .62 ? RGB.pink : RGB.pink, a = k > .9 ? 245 : k > .66 ? 214 : k > .34 ? 150 : 92;
+      if (k <= .34) col = RGB.pale;
+      const curl = sin(th * 3 + r * 15 - boil * PI / 2 + (soft(i / 9, j / 9) - .5) * 2.4);
+      if (curl > .9 && r > .46 && r < .94) { col = RGB.snow; a = 235; } else if (curl > .74 && r > .46 && r < .94) { col = RGB.rose; a = 180; }
+      const P = pad[at];
+      if (P) { const edge = pad[at - 1] !== P || pad[at + 1] !== P || pad[at - w] !== P || pad[at + w] !== P || pad[at - 2] !== P || pad[at - w * 2] !== P; col = edge ? RGB.snow : soft(i / 7 + boil * 3, j / 7) > .62 ? RGB.pale : RGB.pink; a = edge ? 255 : 222; }
+      else if (pad[at - 2] || pad[at + 2] || pad[at - w * 2] || pad[at + w * 2]) { col = RGB.rose; a = 235; }
+      if (r > 1 - 4 / R) { col = RGB.snow; a = 255; }
+      const lx = x / R + .42, ly = y / R + .55; if (lx * lx * 3 + ly * ly * 9 < .22 && dith > .1) { col = RGB.snow; a = 225; } // the light on it
+      put(at, col, a);
+    }
+    g.putImageData(im, 0, 0); if (DOMES.size > 60) DOMES.clear(); DOMES.set(key, c); return c;
+  }
+  // how big it stands at a moment, in art pixels, and how high its middle is
+  function domeAt(q) {
+    const t = q.t; if (t < .15 || t >= BIG.blow) return null;
+    let k = .08 + .92 * smooth((t - .15) / (BIG.grow - .15)); if (t > BIG.squeeze) k *= 1 - .16 * smooth((t - BIG.squeeze) / .3);
+    const R = max(16, round(q.R * k / 16) * 16);
+    return { R, y: q.y - 40 - 90 * (1 - smooth((t - 1) / .9)) };
+  }
+  // cloud of pressed air filling the sky: painted once, then slid over itself so that it churns
+  let CHURN = null;
+  function churn() {
+    if (CHURN) return CHURN;
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+    const wrap = (x, y, s) => { const m = N / s, i = floor(x / s), j = floor(y / s), u = x / s - i, v = y / s - j, h = (a, b) => { soft(0, 0); return LAT[((((b % m) + m) % m) << 8) | ((((a % m) + m) % m + s) & 255)]; }, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv; };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const wx = i + (wrap(i, j, 32) - .5) * 46, wy = j + (wrap(j + 90, i, 32) - .5) * 46, v = wrap(wx, wy, 128) * .3 + wrap(wx, wy, 32) * .42 + wrap(wx, wy, 16) * .18 + wrap(i, j, 4) * .1, dith = ((i & 1) * 2 + (j & 1) * 3) % 4 / 4 - .4, k = v + dith * .06;
+      const col = k > .72 ? RGB.snow : k > .6 ? RGB.pale : k > .44 ? RGB.pink : k > .32 ? RGB.rose : [150, 50, 116], o = (j * N + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); return (CHURN = c);
+  }
+  // a ring of shock wide enough for the sea, broken and uneven
+  function wave(g, x, y, r, w, col, seed) {
+    const n = max(40, round(r / 2));
+    for (let i = 0; i < n; i++) { const b = i / n * PI * 2, k = soft(i / 7 + seed, r / 90); if (k < .3) continue; const s = max(2, ev(w * (k - .2) * 1.6)), X = ev(x + cos(b) * (r + (soft(i / 3, seed) - .5) * 16)), Y = ev(y + sin(b) * (r + (soft(i / 3, seed) - .5) * 16) * .64);
+      g.fillStyle = RGB_HEX.rose; g.fillRect(X - s / 2 + 2, Y - s / 2 + 2, s, s); g.fillStyle = col; g.fillRect(X - s / 2, Y - s / 2, s, s); }
+  }
+  // the island left pressed into a paw
+  function worldUnder(g, now, W) {
+    for (const q of WORLDS) {
+      if (!q.near) continue; const u = q.t - BIG.blow;
+      if (u >= .1) { const C = q.cut || crater({ x: q.x, y: q.y, a: -PI / 2, seed: q.seed % 31 }, q.dawn ? 600 : 380); q.cut = C; const was = g.globalAlpha, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.globalAlpha = was * min(1, (BIG.end - q.t) / 1); g.drawImage(C.c, C.x, C.y, C.c.width * 2, C.c.height * 2); g.globalAlpha = was; g.imageSmoothingEnabled = sm; }
+      else if (q.t > .5 && u < 0) { const a = domeAt(q); if (a) { const was = g.globalAlpha, rx = a.R * 2.1; g.globalAlpha = was * .28; g.fillStyle = '#3a0e2e'; for (let j = -rx * .6; j <= rx * .6; j += 4) { const half = rx * Math.sqrt(max(0, 1 - (j / (rx * .6)) ** 2)); g.fillRect(ev(q.x - half), ev(q.y + 20 + j), ev(half * 2), 4); } g.globalAlpha = was; } } // its shadow
+    }
+  }
+  function worldThings(add, g, now, W) {
+    for (const q of WORLDS) {
+      if (!q.near) continue; const t = q.t, u = t - BIG.blow, a = domeAt(q);
+      // gathering: the air of the whole sea rushes in to it, and dust creeps along the ground after it
+      if (t < BIG.blow) {
+        add(q.y + q.ry + 200, () => { const cy = a ? a.y : q.y - 130; for (let i = 0; i < 70; i++) { const b = rnd(i) * PI * 2, k = 1 - (t * (.9 + rnd(i + 2) * .7) + rnd(i + 5)) % 1, inner = (a ? a.R * 2 : 30) + 10, r = inner + k * q.rx * .9, len = 26 + 60 * k, C = cos(b), S = sin(b) * .66; for (let d = 0; d < len; d += 4) { const w = max(2, ev(7 * sin(PI * (d / len * .86 + .07)))); g.fillStyle = i % 3 ? AIR.w : AIR.b; g.fillRect(ev(q.x + C * (r + d)) - w / 2, ev(cy + S * (r + d)) - w / 2, w, w); } } });
+        if (t > .8) for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .2, k = (t * .8 + rnd(i + 7)) % 1, x = q.x + cos(b) * q.rx * (1.04 - k * .2), y = q.y + sin(b) * q.ry * (1.04 - k * .2); add(y, () => dustPuff(g, x, y - k * 12, 10 + 12 * k, k > .55, i % 2), q); }
+      }
+      if (a) add(q.y + q.ry + 240, () => {
+        const shake = t > BIG.squeeze ? (floor(now / 30) % 2 ? 4 : -4) : 0, c = domeArt(a.R, a.R < q.R - 24 ? 0 : floor(now / 140) % 2), sm = g.imageSmoothingEnabled, was = g.globalAlpha;
+        g.imageSmoothingEnabled = false; g.drawImage(c, ev(q.x - c.width + shake), ev(a.y - c.height), c.width * 2, c.height * 2); g.imageSmoothingEnabled = sm; g.globalAlpha = was;
+        // wind wrapped round it
+        for (let k = 0; k < 3; k++) { const s = now / 400 + k * 2.1; for (let e = 0; e < 2.2; e += .035) { const r = a.R * 2 * (1.08 + k * .09), w = max(2, ev(8 * sin(PI * e / 2.2))); g.fillStyle = e > 1.6 ? AIR.w : k % 2 ? AIR.a : AIR.b; g.fillRect(ev(q.x + cos(s + e) * r), ev(a.y + sin(s + e) * r * (.42 + k * .12)), w, w); } }
+      });
+      if (u < .1) continue;
+      // after the burst: waves out over the sea, a wall of dust, the island's turf in the air
+      add(q.y - q.ry - 40, () => { for (let k = 0; k < 4; k++) { const v = (u - k * .45) / 1.5; if (v > 0 && v < 1) wave(g, q.x, q.y, 120 + v * q.rx * 1.25, (18 - k * 3) * (1 - v) + 3, v < .5 ? AIR.w : v < .75 ? AIR.a : AIR.b, k * 5 + q.seed); } });
+      if (u < 2.6) for (let i = 0; i < 46; i++) { const b = i / 46 * PI * 2 + rnd(i + q.seed) * .15, k = .4 + .58 * (1 - (1 - min(1, u / 1.4)) ** 2), x = q.x + cos(b) * q.rx * k, y = q.y + sin(b) * q.ry * k; add(y, () => dustPuff(g, x, y - u * 16, 22 + 16 * Math.sqrt(min(1, u)) + rnd(i * 7) * 8, u > 1.5, i % 2), q); }
+      for (let i = 0; i < 80; i++) { const age = u - rnd(i * 5) * .3; if (age < 0 || age > 2) continue; const b = rnd(i + q.seed) * PI * 2, r = 60 + rnd(i * 3) * q.rx * .5 + age * (100 + rnd(i * 7) * 220), x = q.x + cos(b) * r, y = q.y + sin(b) * r * .62, h = (260 + rnd(i) * 300) * age - 260 * age * age; if (h > -3) add(y, () => clod(g, x, y - h, i % 3 ? 1 : 0, floor(age * 12 + i)), q); }
+      add(q.y + q.ry + 100, () => { if (u > 3.2) return; for (let i = 0; i < 120; i++) { const v = (u * .7 + rnd(i)) % 1; dot(g, q.x + (rnd(i * 3) - .5) * q.rx * 2 + sin(u * 4 + i) * 6, q.y + (rnd(i * 9) - .5) * q.ry * 1.8 - v * 90, i % 4 ? 2 : 4, v < .4 ? AIR.w : AIR.b); } });
+    }
+  }
+  function worldOver(g, now, W) {
+    for (const q of WORLDS) {
+      if (!q.near) continue; const u = q.t - BIG.blow, V = W.view(), [cx, cy] = W.camera(), X = V.x != null ? V.x : cx, Y = V.y != null ? V.y : cy;
+      const all = (col) => { g.fillStyle = col; g.fillRect(ev(X) - 40, ev(Y) - 40, V.w + 80, V.h + 80); };
+      if (u >= 0 && u < .08) { all('rgba(38,8,34,.9)'); needles2(g, q.x, q.y - 40, '#fff', V.w / 640); }
+      else if (u >= .08 && u < .15) { all('rgba(255,244,250,.9)'); needles2(g, q.x, q.y - 40, '#5a1c4c', V.w / 640); }
+      else if (u >= .15 && u < BIG.swallow + .75) {
+        // the whole sky is pink air, churning; then it is torn open from the middle and flung away
+        const c = churn(), S = 1024, open = smooth((u - BIG.swallow) / .7), sm = g.imageSmoothingEnabled, was = g.globalAlpha; g.save();
+        if (open > 0) { g.beginPath(); g.rect(X - 60, Y - 60, V.w + 120, V.h + 120); const R = open * hypot(V.w, V.h) * .66;
+          for (let i = 0; i <= 90; i++) { const b = i / 90 * PI * 2, r = R * (.78 + .44 * soft(i % 90 / 4, q.seed)) , px = ev(q.x + cos(b) * r), py = ev(q.y - 40 + sin(b) * r * .72); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.clip('evenodd'); }
+        g.imageSmoothingEnabled = false; g.globalAlpha = was * (u > BIG.swallow ? 1 - open * .35 : 1);
+        for (const [sx, sy, a] of [[1, .35, 1], [-.7, -.5, .5]]) { g.globalAlpha *= a; const ox = ((u * 500 * sx) % S + S) % S, oy = ((u * 500 * sy) % S + S) % S; for (let x = ev(X) - 40 - ox; x < X + V.w + 40; x += S) for (let y = ev(Y) - 40 - oy; y < Y + V.h + 40; y += S) g.drawImage(c, ev(x), ev(y), S, S); }
+        g.globalAlpha = was; g.imageSmoothingEnabled = sm; g.restore();
+        needles2(g, q.x, q.y - 40, u < .3 ? '#fff' : AIR.a, V.w / 640, 1 + (u - .15) * 2.4);
+      }
+      const n = q.t - .45;
+      if (n >= 0 && n < 3.2 && NAME.width) { const px = V.w / 640 * .72, big = 1 + 1.3 * max(0, 1 - n / .14), w = NAME.width * px * big, h = NAME.height * px * big, x = X + V.w / 2, y = Y + 92 * px, shake = n < .4 || (u >= 0 && u < .5) ? (floor(q.t * 30) % 2 ? 4 : -4) * px : 0, was = g.globalAlpha, sm = g.imageSmoothingEnabled;
+        g.imageSmoothingEnabled = false; g.globalAlpha = was * max(0, min(1, n / .08, (3.2 - n) / .3)); g.drawImage(NAME, ev(x - w / 2 + shake), ev(y - h / 2), ev(w), ev(h)); g.globalAlpha = was; g.imageSmoothingEnabled = sm; }
+    }
+  }
+  // needles rushing out, sized to the view, the whole bundle pushed outward by `out`
+  function needles2(g, x, y, col, px, out = 1) { g.fillStyle = col; for (let i = 0; i < 64; i++) { const b = i / 64 * PI * 2 + rnd(i) * .1, r0 = (90 + rnd(i + 4) * 90) * px * out, len = (90 + rnd(i + 9) * 240) * px, wide = (3 + rnd(i + 2) * 6) * px, C = cos(b), S = sin(b) * .75; for (let d = 0; d < len; d += 4 * px) { const w = max(2, ev(wide * sin(PI * min(1, d / len * .8 + .1)) * (d / len))); g.fillRect(ev(x + C * (r0 + d)) - w / 2, ev(y + S * (r0 + d)) - w / 2, w, w); } } }
+  // the view draws back over the whole island
+  function zoom(Z, W) {
+    let v = 1; for (const q of WORLDS) if (q.near && q.dawn) v = max(v, 1 + (BIG.view - 1) * smooth(q.t / .9) * smooth((BIG.end - q.t) / .9));
+    Z.v = max(Z.v, round(v * 32) / 32);
+  }
+
   const PASSIVE = { dodge: 1.15 };
   const down = (p) => { if (p.nkFly) { p.nkFly = 0; p.ghost = false; } };
   // a flight broken off some other way must not leave the pirate passing through bodies
@@ -407,7 +561,7 @@
     // passive: the pads push off the ground itself, so a dodge goes further (once for each dodge)
     if (p.state === 'dodge' && p.nkStep !== p.dodgeDist) p.nkStep = p.dodgeDist *= PASSIVE.dodge;
   }
-  function cast(F, mv) { return mv.parts === 'nikyustamp' || mv.parts === 'nikyustorm' || mv.parts === 'nikyurepel' || mv.parts === 'nikyulaunch' || mv.parts === 'nikyushock'; }
+  function cast(F, mv) { return mv.parts === 'nikyuworld' || mv.parts === 'nikyustamp' || mv.parts === 'nikyustorm' || mv.parts === 'nikyurepel' || mv.parts === 'nikyulaunch' || mv.parts === 'nikyushock'; }
 
   // the body: a palm drawn back, then pushed out flat
   const out = (a, b, x, y, lean) => ({ [a]: [x, y], [b]: [1, 5], lean, crouch: 2, wide: 5 });
@@ -419,6 +573,7 @@
     nikyuz: [[0, {}], [.55, { r: [1, 5], l: [4, 5], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -1], l: [-3, 6], lean: -2, crouch: 3, wide: 6 }], [1.85, { r: [9, -1], l: [-4, 6], lean: -4, crouch: 4, wide: 6 }], [2.1, { r: [13, 2], l: [-6, 5], lean: 7, crouch: 3, wide: 8 }], [2.7, { r: [12, 2], l: [-5, 5], lean: 5, crouch: 2, wide: 7 }], [3, {}]],
     nikyuzz: [[0, {}], [.6, { r: [-4, 2], l: [-4, 6], lean: -3, crouch: 3, wide: 6 }], ...Array.from({ length: 12 }, (_, i) => [1 + i / 12, i % 2 ? { r: [12, 0], l: [-2, 5], lean: 5, crouch: 3, wide: 7 } : { r: [-2, 4], l: [12, 2], lean: 4, crouch: 3, wide: 7 }]), [2, { r: [13, 1], l: [12, 4], lean: 7, crouch: 4, wide: 7 }], [2.5, { r: [11, 2], l: [10, 5], lean: 4, crouch: 2, wide: 5 }], [3, {}]],
     nikyuxx: [[0, {}], [.7, { r: [-3, 8], l: [-5, 9], lean: 4, crouch: 5, wide: 6 }], [1, { r: [-4, 9], l: [-6, 10], lean: 5, crouch: 6, wide: 7 }], [1.1, { r: [2, -11], l: [-2, -10], lean: -2, crouch: 0, wide: 2 }], [1.45, { r: [4, -12], l: [-4, -11], lean: -3, crouch: 2, wide: 4 }], [1.55, { r: [7, 6], l: [3, 8], lean: 6, crouch: 1, wide: 3 }], [1.63, { r: [9, 10], l: [5, 11], lean: 8, crouch: 7, wide: 9 }], [2.4, { r: [8, 9], l: [4, 10], lean: 6, crouch: 5, wide: 8 }], [3, {}]],
+    nikyucc: [[0, {}], [.4, { r: [-4, 4], l: [-6, 5], lean: -2, crouch: 4, wide: 6 }], [1, { r: [5, -12], l: [-5, -12], lean: -4, crouch: 1, wide: 6 }], [1.45, { r: [6, -13], l: [-4, -13], lean: -4, crouch: 2, wide: 7 }], [1.66, { r: [2, -8], l: [-1, -8], lean: -2, crouch: 4, wide: 7 }], [1.74, { r: [13, 2], l: [11, 5], lean: 8, crouch: 5, wide: 9 }], [2.6, { r: [12, 3], l: [10, 6], lean: 6, crouch: 4, wide: 8 }], [3, {}]],
     nikyux: [[0, {}], [.5, { r: [-6, 5], l: [-6, 6], lean: -3, crouch: 4, wide: 6 }], [1, { r: [-8, 3], l: [-8, 5], lean: -6, crouch: 6, wide: 8 }], [1.1, { r: [-9, 0], l: [-9, 2], lean: 9, crouch: 3, wide: 6 }], [1.95, { r: [-9, 1], l: [-9, 3], lean: 8, crouch: 3, wide: 6 }], [2.25, { r: [6, 3], l: [-6, 5], lean: -5, crouch: 6, wide: 10 }], [3, {}]],
     nikyuc: [[0, {}], [.7, { r: [10, -2], lean: 1, crouch: 1, wide: 5 }], [1.3, { r: [12, -2], lean: 3, crouch: 2, wide: 6 }], [2.4, { r: [11, -1], lean: 2, crouch: 1, wide: 5 }], [3, {}]],
     nikyum4: [[0, {}], [.5, { r: [-3, 4], l: [-3, 6], lean: -3, crouch: 3, wide: 5 }], [1, { r: [-6, 2], l: [-6, 5], lean: -6, crouch: 4, wide: 7 }], [1.2, { r: [12, 2], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.4, { r: [11, 2], l: [10, 5], lean: 5, crouch: 2, wide: 6 }], [3, {}]],
@@ -728,6 +883,7 @@
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuz') { stance(p, m, o, now, me); return false; }
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuzz') { gather(p, m, now, me); return false; }
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuxx') { leap(p, m, now); if (fx) fx.lift = (fx.lift || 0) + (p.z || 0); return false; }
+    if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyucc') { if (!me) theirs(p, m, W); return false; }
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyux') { rush(p, m, s, o, fx, now); return false; }
     if (p.fruit === 'nikyu' && p.state === 'attack' && m && clip === 'cast:nikyuc') { ursus(p, m, now, me); return false; }
     if (!on || p.state !== 'attack' || !m || !(/^cast:nikyum/.test(clip || '') || /^light\d/.test(clip || ''))) return false;
@@ -743,7 +899,7 @@
     return false;
   }
   function things(add, g, now, W) {
-    stormThings(add, g, now, W); stampThings(add, g, now, W); auraThings(add, g, now, W);
+    stormThings(add, g, now, W); stampThings(add, g, now, W); worldThings(add, g, now, W); auraThings(add, g, now, W);
     // the paw follows its enemy while it floats (a friend's comes over the network)
     for (const q of PEARLS) { if ((now - q.t0) / 1000 > URSUS.drift) continue; const tx = q.me ? q.p.nkX : q.p.fk && q.p.fk[1], ty = q.me ? q.p.nkY : q.p.fk && q.p.fk[2]; if (tx || ty) { q.tx = tx; q.ty = ty; } }
     for (const [p, G] of SHOCKS) { if (p.state !== 'attack' || now - G.seen > 200) { SHOCKS.delete(p); continue; } if (!G.q) add(p.y + (sin(G.a) > -.3 ? 50 : -1), () => charge(g, G, now)); }
@@ -763,6 +919,7 @@
   }
 
   const stampMove = K.move('Sky Stamp', 'You kick off a pad of air into the sky and come down as a paw as wide as a field. Everyone round where you land is struck.', 'nikyuxx', 520, [.35, .8, .45], 40, 160, 14, { parts: 'nikyustamp', short: 'Stamp', icon: 'nikyu_launch', knock: 220, radius: 0 });
+  const worldMove = K.move('Giant Ursus Shock', 'You gather the air of the whole sea into one paw as big as the island, press it small, and let it go.', 'nikyucc', 900, [.5, 2.6, .6], 60, 240, 26, { parts: 'nikyuworld', short: 'Ursus', icon: 'nikyu_shock', knock: 260, radius: 0 });
   const repelMove = K.move('Repel', 'You raise a palm. A blow that meets it does nothing to you and goes back as a great paw of air. If nothing meets it, a paw of air flies ahead.', 'nikyuz', 190, [.2, .45, .4], 22, 60, 7, { parts: 'nikyurepel', short: 'Repel', icon: 'nikyu_repel', knock: 100, radius: 0 });
   const launchMove = K.move('Paw Launch', 'You push yourself off with your own paws and shoot forward through whoever is in the way, bursting the air where you arrive. Nothing can touch you in flight.', 'nikyux', 240, [.4, .28, .4], 30, 90, 11, { parts: 'nikyulaunch', short: 'Launch', icon: 'nikyu_launch', knock: 110, radius: 0 });
   const shockMove = K.move('Ursus Shock', 'A small paw of air leaves your palm and floats slowly to the enemy. Then it blows up over everything around.', 'nikyuc', 460, [.5, .2, .6], 45, 140, 20, { parts: 'nikyushock', short: 'Ursus', icon: 'nikyu_shock', knock: 140, radius: 0 });
@@ -772,15 +929,15 @@
     id: 'nikyu',
     fruit: {
       name: 'Nikyu Nikyu no Mi', type: 'Paramecia', rarity: 'epic', color: '#f7a8cc', dark: '#8a3a68', role: 'Repulsion and mobility',
-      moves: [repelMove, launchMove, shockMove], awake: [stormMove, stampMove, shockMove],
+      moves: [repelMove, launchMove, shockMove], awake: [stormMove, stampMove, worldMove],
       passive: 'Paw pads push off the ground itself: your dodge goes 15% further.', desc: 'A rose-coloured fruit that nothing seems able to rest on.',
     },
     icons: { nikyu_shock: ['s...s...s', '.s..s..s.', '..sssss..', '..sSSSs..', 'sssSSSsss', '..sSSSs..', '..sssss..', '.s..s..s.', 's...s...s'], nikyu_launch: ['.........', '.ss......', 's.s..sss.', '....sSSSs', 'ssssSSSSs', '....sSSSs', 's.s..sss.', '.ss......', '.........'], nikyu_repel: ['.ss.s.ss.', 'ss.sss.ss', '.........', '..sssss..', '.sSSSSSs.', 'sSSSSSSSs', 'sSSSSSSSs', '.sSSSSSs.', '..sssss..'], fruit_nikyu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
-    casts, attack, veto, deal, hit, hurt, cast, tick, over: (g, now, W) => { stampOver(g, now, W); stormOver(g, now, W); impact(g, now, W); flash(g, now, W); }, under: (g, now, W) => { dim(g, now, W); stormUnder(g, now, W); stampUnder(g, now, W); }, run: { 'cast:nikyuzz': storm, 'cast:nikyuxx': stampDown, 'cast:nikyuz': repel, 'cast:nikyux': launch, 'cast:nikyuc': shock }, world, pack: (p) => (p.awake > 0 ? [p.nkC | 0, p.nkX | 0, p.nkY | 0, 1] : [p.nkC | 0, p.nkX | 0, p.nkY | 0]), gear: wake,
+    casts, zoom, attack, veto, deal, hit, hurt, cast, tick, over: (g, now, W) => { worldOver(g, now, W); stampOver(g, now, W); stormOver(g, now, W); impact(g, now, W); flash(g, now, W); }, under: (g, now, W) => { dim(g, now, W); worldUnder(g, now, W); stormUnder(g, now, W); stampUnder(g, now, W); }, run: { 'cast:nikyuzz': storm, 'cast:nikyuxx': stampDown, 'cast:nikyucc': ursusBig, 'cast:nikyuz': repel, 'cast:nikyux': launch, 'cast:nikyuc': shock }, world, pack: (p) => (p.awake > 0 ? [p.nkC | 0, p.nkX | 0, p.nkY | 0, 1] : [p.nkC | 0, p.nkX | 0, p.nkY | 0]), gear: wake,
     hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${ceil(p.awake || 0)}.${ceil(p.awakeCd || 0)}`, body, things,
     style: 'Paw Strikes',
-    reset: (p) => { down(p); ground(p); DROPS.length = 0; STORMS.length = 0; if (p) p.awake = p.awakeCd = 0; GUARDS.delete(p); RUSHES.delete(p); SHOCKS.delete(p); for (const L of [BOMBS, PEARLS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); for (const L of [BURSTS, SHOTS, TRAILS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); }, leave: () => { DROPS.length = 0; STORMS.length = 0; SHOCKS.clear(); PEARLS.length = 0; BOMBS.length = 0; GUARDS.clear(); RUSHES.clear(); TRAILS.length = 0; BURSTS.length = 0; SHOTS.length = 0; CLASHES.length = 0; },
+    reset: (p) => { down(p); ground(p); DROPS.length = 0; STORMS.length = 0; WORLDS.length = 0; if (p) p.awake = p.awakeCd = 0; GUARDS.delete(p); RUSHES.delete(p); SHOCKS.delete(p); for (const L of [BOMBS, PEARLS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); for (const L of [BURSTS, SHOTS, TRAILS]) for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); }, leave: () => { DROPS.length = 0; STORMS.length = 0; WORLDS.length = 0; SHOCKS.clear(); PEARLS.length = 0; BOMBS.length = 0; GUARDS.clear(); RUSHES.clear(); TRAILS.length = 0; BURSTS.length = 0; SHOTS.length = 0; CLASHES.length = 0; },
     _: { BURSTS, SHOTS, GUARDS, CLASHES, TRAILS, BOMBS, PEARLS },
   });
 })();
