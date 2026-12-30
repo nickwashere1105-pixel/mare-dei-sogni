@@ -561,7 +561,7 @@
   // ---- C awakened, Puncture Wille: World Piercer. The blade, coated in ROOM, goes down under the island, and a shock bursts out of it from inside: the island splits and the sea floor round it is blasted bare ----
   // first = the part of the blow when the blade goes in (the rest at the burst) · reach = how far it takes on Dawn Island (all of it) · away = elsewhere · times are seconds after the stab
   const PW = { reach: 960, away: 430, first: .25, burst: 1.15, open: .32, close: 3.3, gone: 4.3, view: 2.5, gap: 60 };
-  const piercer = window.FRUITKIT.move('Puncture Wille: World Piercer', 'Your ROOM-coated blade runs down deep under the island and a shock bursts out of it from inside: the island splits and the sea floor is blasted open. Everyone in sight is struck. Bosses only lose balance. No ROOM needed.', 'opeworld', 750, [1.2, .4, .7], 60, 160, 60, { short: 'World Piercer', parts: 'opeworld', icon: 'ope_gamma', knock: 1, pierce: .5 });
+  const piercer = window.FRUITKIT.move('Puncture Wille: World Piercer', 'Your ROOM grows over the whole island, your ROOM-coated blade runs deep beneath it and a shock bursts out from inside: the island splits and the sea floor is blasted open. Everyone in sight is struck. Bosses only lose balance. No ROOM needed.', 'opeworld', 750, [1.2, .4, .7], 60, 160, 60, { short: 'World Piercer', parts: 'opeworld', icon: 'ope_gamma', knock: 1, pierce: .5 });
   casts.opeworld = casts.opeshock;
   const WORLDS = [];
   const even = (v) => floor(v / 2) * 2;
@@ -582,7 +582,8 @@
     const x0 = p.x, y0 = p.y, cx = even(dawn ? P.w * L.TS / 2 : p.x + cos(a) * 170), cy = even(dawn ? P.h * L.TS / 2 : p.y + sin(a) * 110);
     const ex = p.x + (cos(a) < -.1 ? -10 : 10), ey = p.y + 2; let way = atan2(cy - ey, cx - ex); const far = hypot(cx - ex, cy - ey); if (far < 60) way = a;
     const len = max(dawn ? 430 : 260, far + (dawn ? 420 : 160));
-    const q = { x: cx, y: cy, x0, y0, ex: even(ex), ey: even(ey), way, len, dawn, size: dawn ? 1 : .55, reach: dawn ? PW.reach : PW.away, t: p.t - m.wu, wu: m.wu, m, who: p, mine: p === W.player, sd: floor(Math.random() * 900), done: new Set(), jag: [] };
+    const had = !!p.room && p.room.k !== 'close' && p.room.k !== 'wait' || (p !== W.player && !!p.room);
+    const q = { x: cx, y: cy, x0, y0, had, hx: had ? p.room.x : x0, hy: had ? p.room.y - 20 : y0 - 20, ex: even(ex), ey: even(ey), way, len, dawn, size: dawn ? 1 : .55, reach: dawn ? PW.reach : PW.away, t: p.t - m.wu, wu: m.wu, m, who: p, mine: p === W.player, sd: floor(Math.random() * 900), done: new Set(), jag: [] };
     // the line the island breaks along: through the middle, the way the blade lies. jag[i] = how far to the side, every 8 px
     let o = 0; for (let i = 0; i <= 260; i++) { o = o * .72 + (hash(q.sd + i * 7.7) - .5) * 26; q.jag.push(o + sin(i * .21 + q.sd) * 14); }
     q.sheet = seabed(q, W); return q;
@@ -625,45 +626,44 @@
       g.imageSmoothingEnabled = false; g.globalAlpha = 1 - clamp01((t - PW.close - .2) / (PW.gone - PW.close - .2)); g.drawImage(S.img, S.x, S.y, S.img.width * 2, S.img.height * 2); g.restore();
     }
     const S = BIG(); S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8);
-    roomOver(S, q, t, out);
-    if (t >= 0 && t < PW.close) piercing(S, q, t);
+    if (t >= 0 && t < PW.close) stab(S, q, t);
     if (t >= PW.burst && out < 1) splits(S, q, t, out);
     S.put(g);
   }
-  // the ROOM grows out from the pirate until the whole island is inside: its rim on the ground, broken into the net
-  function roomOver(S, q, t, out) {
-    const k = ease(clamp01((t + q.wu) / (q.wu * .8))), rx = (q.dawn ? 735 : 300) * k, ry = rx * .6, cx = q.x0 + (q.x - q.x0) * k, cy = q.y0 + (q.y - q.y0) * k; if (out >= 1 || rx < 8) return;
-    const n = max(40, floor(rx * 3.4)), turn = t * .25;
+  // the ROOM itself swells until the whole island is inside it: the same sphere and net of triangles, grown huge. When it is over it draws back to the size it was
+  // the net: a twenty-sided ball cut four times, turned as the ROOM's own, only the lines
+  const NET = (() => {
+    const f = (1 + sqrt(5)) / 2, V = [[-1, f, 0], [1, f, 0], [-1, -f, 0], [1, -f, 0], [0, -1, f], [0, 1, f], [0, -1, -f], [0, 1, -f], [f, 0, -1], [f, 0, 1], [-f, 0, -1], [-f, 0, 1]], F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    const turn = ([x, y, z]) => { const l = hypot(x, y, z); x /= l; y /= l; z /= l; [y, z] = [y * cos(.31) - z * sin(.31), y * sin(.31) + z * cos(.31)]; [x, z] = [x * cos(.52) - z * sin(.52), x * sin(.52) + z * cos(.52)]; return [x * cos(.2) - y * sin(.2), x * sin(.2) + y * cos(.2), z]; };
+    const lines = new Map(), q = 4;
+    for (const T of F) { const [a, b, c] = T.map((i) => V[i]), at = (i, j) => turn([0, 1, 2].map((d) => (a[d] * (q - i - j) + b[d] * i + c[d] * j) / q)), join = (m, n) => { const k = [m, n].map((v) => v.map((x) => round(x * 300)).join()).sort().join(); if (m[2] + n[2] > 0) lines.set(k, [m, n]); }; for (let i = 0; i < q; i++) for (let j = 0; i + j < q; j++) { join(at(i, j), at(i + 1, j)); join(at(i, j), at(i, j + 1)); join(at(i + 1, j), at(i, j + 1)); } }
+    return [...lines.values()];
+  })();
+  const LINE = [ink('#68bcff', .3), ink('#68bcff', .55), ink('#9ee2ff', .8)];
+  // where the sphere is now: from the ROOM you had (or your hand) to the island, and back
+  function domeOf(q) {
+    const grow = clamp01((q.t + q.wu) / (q.wu * .95)), back = clamp01((q.t - PW.close) / (PW.gone - PW.close)), k = grow * grow * (3 - 2 * grow) * (1 - back * back * (3 - 2 * back)), r0 = q.had ? window.ROOM.CFG.R : 24;
+    const at = (a, b) => a + (b - a) * k, over = 1 + .035 * sin(clamp01((grow - .7) / .3) * PI);
+    return { x: at(q.hx, q.x), y: at(q.hy, q.y - (q.dawn ? 8 : 0)), rx: at(r0, q.dawn ? 752 : 420) * over, ry: at(r0, q.dawn ? 440 : 290) * over, k };
+  }
+  function dome(g, S, q) {
+    const D = domeOf(q), t = q.t; if (!q.had && D.rx < 30) return;
+    g.save(); g.fillStyle = 'rgba(34,104,244,.13)'; g.beginPath(); g.ellipse(even(D.x), even(D.y), D.rx, D.ry, 0, 0, PI * 2); g.fill(); g.restore();
+    // the net, faint, brighter where a pulse passes over it
+    const sweep = frac(t * .45) * 2.6 - 1.3;
+    for (const [a, b] of NET) { const z = (a[2] + b[2]) / 2, h = (a[1] + b[1]) / 2, lit = Math.abs(h - sweep) < .16 ? 2 : z < .45 ? 1 : 0; S.line(D.x + a[0] * D.rx, D.y + a[1] * D.ry, D.x + b[0] * D.rx, D.y + b[1] * D.ry, LINE[lit]); }
+    // the rim: thick, bright on the upper left, with the haze lying inside it
+    const n = floor((D.rx + D.ry) * 1.7);
     for (let i = 0; i < n; i++) {
-      const a = i / n * PI * 2, w = 1 + (vnoise(a * 24, t * 2.5, 17) - .5) * .045, x = cx + cos(a) * rx * w, y = cy + sin(a) * ry * w, bright = vnoise(a * 17 - t * 4, 3, 19); if (out > 0 && hash(i * .37) < out) continue;
-      if (bright > .34) { S.set(x, y, bright > .6 ? K.white : K.pale); S.set(x, y + 2, K.cyan); if (bright > .55) S.set(x, y - 2, K.pale); }
-      const deep = 10 + 16 * Math.abs(sin((a + turn) * 23)) * (.5 + .5 * sin(a * 5 - t * 3)); // the net hanging in from the rim
-      for (let j = 4; j < deep; j += 2) { const ix = cx + cos(a) * (rx - j), iy = cy + sin(a) * (ry - j * .6); if (dith(ix, iy) < .75 - j / deep * .6) S.set(ix, iy, j < 8 ? K.blue : K.deep); }
-      if (i % 2 === 0) S.set(cx + cos(a) * (rx + 5), cy + sin(a) * (ry + 3), K.navy);
+      const a = i / n * PI * 2, c = cos(a), s = sin(a), hi = max(0, cos(a + 2.36)) + .6 * max(0, cos(a - .8)) ** 4 + .35 * sin(a * 3 + t * 2.5), x = D.x + c * D.rx, y = D.y + s * D.ry, deep = 14 + 12 * max(0, hi);
+      for (let j = 6; j < deep; j += 2) { const ix = x - c * j, iy = y - s * j; if (dith(ix, iy) < .8 * (1 - j / deep)) S.set(ix, iy, K.blue); }
+      S.set(x, y, hi > .7 ? K.white : hi > .2 ? K.pale : K.cyan); S.set(x - c * 2, y - s * 2, hi > .5 ? K.pale : K.cyan); S.set(x - c * 4, y - s * 4, K.blue); S.set(x + c * 2, y + s * 2, K.deep); S.set(x + c * 4, y + s * 4, K.navy);
     }
   }
-  // the blade under the ground, seen through it: wide, long, dimmer the deeper it goes
-  function piercing(S, q, t) {
-    const k = ease(clamp01(t / .55)), L = q.len * k, c = cos(q.way), s = sin(q.way) * .8, l = hypot(c, s) || 1, ux = c / l, uy = s / l, nx = -uy, ny = ux, size = q.size;
-    const fade = 1 - clamp01((t - PW.burst - .5) / .6); if (L < 6 || fade <= 0) return;
-    const swell = t < PW.burst ? clamp01((t - .55) / (PW.burst - .55)) : 1;
-    for (let u = 0; u <= L; u += 1.6) {
-      const tip = clamp01((L - u) / (90 * size)), w = (8 + 30 * size * clamp01(u / (q.len * .5))) * tip ** .7 * (1 + .25 * swell * sin(u / 13 - t * 30)), deep = u / q.len;
-      for (let v = -w - 8; v <= w + 8; v += 1.6) {
-        const x = q.ex + ux * u + nx * v, y = q.ey + uy * u + ny * v, a = Math.abs(v), D = dith(x, y); if (D > fade) continue;
-        let col = 0;
-        if (a > w) { if (D < (1 - (a - w) / 8) * (.35 + .5 * swell)) col = K.deep; }
-        else if (a > w - 2.5) col = K.cyan;
-        else if (v < -w * .12) col = D < 1 - deep * .5 ? (deep < .45 ? K.blue : K.deep) : K.navy; // one face of the blade in shade, one in light
-        else if (v < w * .12) col = frac(u / 34 - t * 5) < .7 ? K.white : K.pale;
-        else col = D < .9 - deep * .6 ? (deep < .4 ? K.pale : K.cyan) : K.blue;
-        if (col && a <= w - 2.5 && Math.abs(v) >= w * .12 && D > .9 - deep * .6) col = 0; else if (col && deep > .45 && D > 1.45 - deep) col = 0; // the ground between grows thicker
-        if (col) S.set(x, y, col);
-      }
-    }
-    // where it goes in: the ground torn up round the hole
-    for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2, r = 16 + hash(q.sd + i) * 22, P = jag([q.ex + cos(a) * 7, q.ey + sin(a) * 4], [q.ex + cos(a) * r, q.ey + sin(a) * r * .6], 5, q.sd + i * 9, 2); for (let j = 1; j < P.length; j++) { S.line(P[j - 1][0], P[j - 1][1] + 2, P[j][0], P[j][1] + 2, K.out); S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], i % 2 ? K.pale : K.cyan); } }
-    // the light gathering deep under the middle, and the ground splitting over it before it goes
+  // the stab: the ground torn where the hand drove in, and light gathering deep under the middle before it bursts
+  function stab(S, q, t) {
+    const size = q.size, swell = clamp01((t - .15) / (PW.burst - .15));
+    if (t < PW.burst + .5) for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2, r = 16 + hash(q.sd + i) * 22; const P = jag([q.ex + cos(a) * 7, q.ey + sin(a) * 4], [q.ex + cos(a) * r, q.ey + sin(a) * r * .6], 5, q.sd + i * 9, 2); for (let j = 1; j < P.length; j++) { S.line(P[j - 1][0], P[j - 1][1] + 2, P[j][0], P[j][1] + 2, K.out); S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], i % 2 ? K.pale : K.cyan); } }
     if (swell > 0 && t < PW.burst) {
       const beat = .85 + .15 * sin(t * 40 * (.4 + swell)), rx = (30 + 150 * swell * swell) * size * beat;
       for (let y = -rx * .6; y <= rx * .6; y += 2) for (let x = -rx; x <= rx; x += 2) { const d = hypot(x, y / .6) / rx; if (d < 1 && dith(q.x + x, q.y + y) < (1 - d) * 1.3 * swell) S.set(q.x + x, q.y + y, d < .2 ? K.white : d < .42 ? K.pale : d < .7 ? K.cyan : K.blue); }
@@ -761,10 +761,9 @@
     const t = q.t, V = W.view(), since = t - PW.burst; split(g, q, W);
     const S = BIG(); S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8);
     const c = cos(q.way), s = sin(q.way), size = q.size, out = clamp01((t - PW.close) / (PW.gone - PW.close));
-    if (t < 0) { // light streams down into the raised blade
+    if (t < 0) { // light is drawn into the raised hand
       const k = clamp01(1 + t / q.wu), hx = q.who.x + 2, hy = q.who.y - 40 - (q.who.z || 0);
       for (let i = 0; i < 30; i++) { const u = frac(k * 3 + hash(i)), a = hash(i * 7) * PI * 2, r0 = 110 * (1 - u) + 4, r1 = r0 + 16 * u; S.line(hx + cos(a) * r0, hy + sin(a) * r0 * .8, hx + cos(a) * r1, hy + sin(a) * r1 * .8, u > .6 ? K.white : K.cyan); }
-      for (let j = 0; j < 40 + 80 * k; j += 2) { const w = max(2, 7 * (1 - j / 130)); for (let v = -w; v <= w; v += 2) S.set(hx + v, hy - j, Math.abs(v) >= w - 1 ? K.blue : K.white); }
       star(S, hx, hy, 6 + 18 * k, q.sd, t * 2);
     }
     if (since >= 0) {
@@ -800,6 +799,7 @@
       // the burst: a dome of light heaved up out of the middle
       if (since < .5) { const k = since / .5, rx = (50 + 190 * ease(k)) * size; for (let y = -rx; y <= rx * .45; y += 2) for (let x = -rx; x <= rx; x += 2) { const d = hypot(x, y < 0 ? y * 1.15 : y * 2.3) / rx; if (d > 1) continue; const e = d + vnoise((q.x + x) / 16, (q.y + y) / 16, floor(t * 20)) * .24; const X = q.x + x, Y = q.y + y; if (e > 1 || dith(X, Y) < k * 1.25 - .25) continue; S.set(X, Y, e < .45 ? K.white : e < .66 ? K.pale : e < .84 ? K.cyan : K.blue); } star(S, q.x, q.y, 120 * size * (1 - k * .6), q.sd, t); }
     }
+    dome(g, S, q);
     S.put(g);
     // the impact frame: black, and only the island breaking
     if (since >= 0 && since < .09 && !W.calm()) {
@@ -852,6 +852,7 @@
     for (let i = WORLDS.length - 1; i >= 0; i--) {
       const q = WORLDS[i], was = q.t; if (was < 0 && !(q.who.state === 'attack' && q.who.move === q.m)) { WORLDS.splice(i, 1); continue; } // hit before the stab: nothing happens
       q.t += dt; const near = hears(q, W);
+      if (q.who.room && q.t < PW.gone - .05) q.who.room.hide = performance.now() + 250;
       const strike = (share) => { if (!q.mine) return; for (const e of W.targets()) if (share === PW.first ? hypot(e.x - q.x0, e.y - q.y0) - e.r <= q.reach && (q.dawn || W.clear(q.x0, q.y0, e.x, e.y)) : q.done.has(e) && e.alive !== false) { q.done.add(e); W.damage(e, { ...q.m, m: share, lunge: 0, type: 'fruit', fruit: 'ope', clip: 'cast:opeworld', uid: {} }, atan2(e.y - q.y, e.x - q.x)); } };
       if (was < 0 && q.t >= 0) { strike(PW.first); if (near) { W.noise(.35, .24, 2600); W.tone(1800, .3, 'triangle', .08, -1600); W.tone(60, 1.2, 'sine', .2, -20, .1); W.shake(10); } if (q.mine) W.freeze(.07); }
       for (const [at, k] of [[.45, 3], [.65, 5], [.85, 7], [1, 9]]) if (was < at && q.t >= at && near) { W.shake(k); W.noise(.2, .08 + k * .01, 400); W.tone(40 + k * 5, .2, 'sine', .14, -10); }
