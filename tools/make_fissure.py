@@ -188,10 +188,14 @@ def volcano(grow, ph, cold=0., seed=5):
         q = m & (code == c)
         L.paint(q, HOT[np.clip(((lo + heat * .55) * 8).astype(int), 0, 8)] if cold < .9 else ROCKS[1])
         if c != 2: L.paint(q & (noise(2.6, 3.2, 73, 0, ph * 32) > .72 - cold * .4), ROCKS[1])
+    apron = m & (np.hypot((xx - AX) / R, (yy - (AY - 6)) / (R * .48)) + (noise(3, 2.4, 81) - .5) * .55 + DITH * .25 > .80) & (yy > AY - 14) & (code != 1)
+    SOIL = np.array([(30, 13, 9), (52, 28, 16), (76, 44, 24), (104, 66, 34)])
+    L.paint(apron, SOIL[np.clip((noise(2.4, 1.8, 82) * 4 + DITH).astype(int), 0, 3)])
+    L.a[m & (np.hypot((xx - AX) / R, (yy - (AY - 6)) / (R * .48)) + (noise(2.6, 2, 83) - .5) * .8 + DITH * .5 > 1.0) & (yy > AY - 10)] = 0
     lipm = m & (code == 2) & (np.roll(code, 1, 0) != 2); L.paint(lipm, ROCKS[0])
     fr = m & (code == 0) & (np.roll(code, 2, 0) == 2) & (cold < .5); L.paint(fr, (255, 150, 30))
     jump = m & (np.roll(depth, 1, 0) < depth - 7) & np.roll(m, 1, 0); L.paint(jump & (code == 0), ROCKS[5])
-    outline(L, m, (30, 6, 5))
+    outline(L, m & (yy < AY - 12), (30, 6, 5))
     if cold < .5: L.paint((ndimage.binary_dilation(m, iterations=4) & ~ndimage.binary_dilation(m)) & (DITH > .1) & (yy > AY - 14), (255, 96, 8), .34)
     # rubble at its foot
     r = random.Random(seed * 7)

@@ -153,6 +153,28 @@
     for (let y = 0; y < PLATE; y++) for (let x = 0; x < PLATE; x++) { const ci = floor(x / size), cj = floor(y / size); let a = 1e9, b = 1e9, id = 0; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const [px, py, k] = at(ci + di, cj + dj), d = hypot(px - x, py - y); if (d < a) { b = a; a = d; id = k; } else if (d < b) b = d; } SEAM[y * PLATE + x] = b - a; WHICH[y * PLATE + x] = rnd(id + 77); } }
   const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const LAVA = ['#3a0804', '#6e1004', '#b01e04', '#e23e04', '#fa6c08', '#ff9c16', '#ffcc3a', '#fff0a0', '#fffde0'].map(hex), BASALT = ['#140708', '#26100e', '#42201a', '#6a3626'].map(hex), BANK = hex('#2c120c'), LIP = hex('#7a4a34'), EDGE = hex('#160506');
+  const SOIL = ['#1c0c09', '#2e170e', '#442616', '#5e3a1e'].map(hex);
+  // the cracks the volcanoes tear open: rays round every foot, and from one to the next. Laid out once; each dot says when the crack reaches it
+  function cracks(q, x0, y0, W, H) {
+    const v = new Float32Array(W * H).fill(-9), when = new Float32Array(W * H).fill(99), burnt = new Float32Array(W * H);
+    const seg = (ax, ay, bx, by, wa, wb, ta, tb) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, m = max(wa, wb) + 4;
+      for (let j = max(0, floor(min(ay, by) - y0 - m)); j < min(H, max(ay, by) - y0 + m); j++) for (let i = max(0, floor(min(ax, bx) - x0 - m)); i < min(W, max(ax, bx) - x0 + m); i++) {
+        const x = x0 + i + .5, y = y0 + j + .5, u = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / L)), k = wa + (wb - wa) * u - hypot(x - ax - dx * u, y - ay - dy * u) + (noise2(x / 2.6, y / 2.2) - .5) * 1.6, n = j * W + i;
+        if (k > -2.2) { if (k > v[n]) v[n] = k; const tt = ta + (tb - ta) * u; if (tt < when[n]) when[n] = tt; } } };
+    const run = (ax, ay, bx, by, wa, wb, ta, tb, s) => { const n = max(2, round(hypot(bx - ax, by - ay) / 13)); let px = ax, py = ay;
+      for (let i = 1; i <= n; i++) { const k = i / n, off = i === n ? 0 : (rnd(s + i * 7) - .5) * 14, l = hypot(bx - ax, by - ay) || 1, nx = ax + (bx - ax) * k - (by - ay) / l * off, ny = ay + (by - ay) * k + (bx - ax) / l * off * .62;
+        seg(px, py, nx, ny, wa + (wb - wa) * (i - 1) / n, wa + (wb - wa) * k, ta + (tb - ta) * (i - 1) / n, ta + (tb - ta) * k);
+        if (i < n && rnd(s + i * 13) < .45) { const a = atan2(ny - py, nx - px) + (rnd(s + i) < .5 ? -1 : 1) * (.7 + rnd(s + i * 3)); seg(nx, ny, nx + cos(a) * 14, ny + sin(a) * 9, wa * .5, 0, ta + (tb - ta) * k, ta + (tb - ta) * k + .1); }
+        px = nx; py = ny; } };
+    q.cones.forEach((c, i) => {
+      const cx = c.x / 2, cy = c.y / 2;
+      for (let k = 0; k < 9; k++) { const s = q.seed + i * 41 + k * 5, a = k / 9 * PI * 2 + rnd(s) * .5, l = 46 + rnd(s + 1) * 38; run(cx + cos(a) * 28, cy + sin(a) * 17, cx + cos(a) * l, cy + sin(a) * l * .6, 3.6, .3, c.at + .05, c.at + .45, s); }
+      run(q.x / 2, q.y / 2 + 4, cx, cy, 3.4, 2.6, max(0, c.at - .05), c.at + .12, q.seed + i * 97);
+      const o = q.cones.filter((d, j) => j > i).sort((a, b) => hypot(a.x - c.x, a.y - c.y) - hypot(b.x - c.x, b.y - c.y))[0]; if (o) run(cx, cy, o.x / 2, o.y / 2, 2.6, 2.2, c.at + .15, c.at + .5, q.seed + i * 61);
+      for (let j = max(0, floor(cy - y0 - 40)); j < min(H, cy - y0 + 40); j++) for (let x = max(0, floor(cx - x0 - 62)); x < min(W, cx - x0 + 62); x++) { const d = hypot((x0 + x - cx) / 50, (y0 + j - cy) / 30) + (noise2((x0 + x) / 7, (y0 + j) / 5) - .5) * .6, n = j * W + x; if (1.15 - d > burnt[n]) burnt[n] = min(1, (1.15 - d) * 2.2); }
+    });
+    return { v, when, burnt };
+  }
   function ground(q) {
     const step = floor(q.t * 20); if (q.pic && q.pic.step === step) return q.pic;
     const t = step / 20, co = cos(q.a || 0), si = sin(q.a || 0), ox = q.x / 2, oy = q.y / 2, len = SPLIT.len / 2, head = q.pools ? -99 : headAt(t) / 2, sink = q.sink || SPLIT.sink; // everything here in dots of the world
@@ -167,6 +189,8 @@
     const cold = min(1, max(0, (t - sink) / .85)), flowX = -co * t * 9, flowY = -si * t * 9 - t * 2;
     // how deep a dot lies in the lava (under 0: dry ground, that many dots away from it)
     const F = new Float32Array(W * H);
+    if (q.cones && !q.crack) q.crack = cracks(q, x0, y0, W, H);
+    const C = q.crack;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = x0 + i + .5, y = y0 + j + .5, rough = (noise2(x / 5.5, y / 4.5) - .5) * 5 + (noise2(x / 2.2 + 9, y / 2.2) - .5) * 2;
       const al = (x - ox) * co + (y - oy) * si, ac = (y - oy) * co - (x - ox) * si; let v = -9;
@@ -174,11 +198,14 @@
       // thin cracks running off the sides of it
       for (const b of q.side || []) { if (b[0][0] / 2 > head || abs(al - (b[0][0] + b[b.length - 1][0]) / 4) > 14) continue; for (let n = 1; n < b.length; n++) { const a0 = b[n - 1][0] / 2, c0 = b[n - 1][1] / 2, da = b[n][0] / 2 - a0, dc = b[n][1] / 2 - c0, u = max(0, min(1, ((al - a0) * da + (ac - c0) * dc) / (da * da + dc * dc || 1))); v = max(v, 1.7 - (n - 1 + u) * .42 - hypot(al - a0 - da * u, ac - c0 - dc * u)); } }
       for (const [cx, cy, r] of lakes) { if (abs(x - cx) > r + 6 || abs(y - cy) > r * .62 + 6) continue; v = max(v, (r - hypot(x - cx, (y - cy) / .62)) * (r > 5 ? .75 : 1)); }
-      F[j * W + i] = v + (v > -6 ? rough * min(1, max(.25, (v + 4) / 5)) : 0);
+      v += v > -6 ? rough * min(1, max(.25, (v + 4) / 5)) : 0;
+      if (C && t >= C.when[j * W + i]) v = max(v, C.v[j * W + i] - cold * .5);
+      F[j * W + i] = v;
     }
     const set = (p, c, a = 255) => { d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = a; };
     for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
       const n = j * W + i, v = F[n], p = n * 4, x = x0 + i, y = y0 + j, dith = ((i & 1) * 2 + (j & 1) * 3) % 4 / 4;
+      if (v <= -2.2 && C && C.burnt[n] * max(0, min(1, (t - .2) / .25)) > .14 + dith * .16) { const s = noise2(x / 3.1, y / 2.3) + (dith - .4) * .3, lit = v > -5 && cold < .8; set(p, lit && dith < .5 ? [150, 56, 14] : SOIL[max(0, min(3, floor(s * 4)))]); continue; } // burnt, torn earth
       if (v <= -2.2) { if (v > -7 && cold < 1 && (1 - (-v - 2.2) / 5) * (1 - cold) > dith + .15) set(p, [255, 100, 12], 90); continue; } // its light on the grass
       if (v <= 0) { set(p, v > -.9 ? (F[n + W] > 0 ? LIP : BANK) : BANK, v > -1.6 || dith < .5 ? 255 : 0); if (F[n - 1] <= -2.2 && v < -1.2) set(p, EDGE, 200); continue; } // the broken bank
       if (F[n - W] <= 0 || (v < 2.6 && F[n - W * 2] <= 0)) { set(p, F[n - W] <= 0 ? EDGE : BASALT[1]); continue; } // the far wall: the lava lies down inside the ground
@@ -231,7 +258,7 @@
   const FIELDS = [];
   // where they come up: under the closest enemies (a little behind each, so that it is seen), then spread ahead
   function sites(c, W) {
-    const L = [], far = (x, y) => L.every(([a, b]) => hypot(a - x, (b - y) * 1.5) > 150);
+    const L = [], far = (x, y) => L.every(([a, b]) => hypot(a - x, (b - y) * 1.5) > 180);
     const reach = W.targets().filter((e) => hypot(e.x - c.x, e.y - c.y) < ERUPT.seek + e.r), foes = reach.filter((e) => e.kind !== 'dummy');
     for (const e of (foes.length ? foes : reach).sort((a, b) => hypot(a.x - c.x, a.y - c.y) - hypot(b.x - c.x, b.y - c.y))) if (L.length < ERUPT.count && far(e.x, e.y - 20)) L.push([round(e.x), round(e.y - 20)]);
     for (const [along, side] of [[110, -130], [120, 140], [300, -10], [-90, -150], [-100, 150], [290, 180], [290, -200], [-220, 0], [440, 90], [440, -110]]) { const x = c.x + cos(c.a) * along - sin(c.a) * side, y = c.y + sin(c.a) * along + cos(c.a) * side - 8; if (L.length < ERUPT.count && far(x, y)) L.push([round(x), round(y)]); }
@@ -247,8 +274,8 @@
     // whoever no cone came up under gets the falling magma aimed at them
     around(W, c.x, c.y, ERUPT.seek).filter((e) => q.cones.every((v) => hypot(v.x - e.x, v.y + 14 - e.y) > ERUPT.blast)).slice(0, 6).forEach((e, i) => { const x = e.x, y = e.y; const v = q.cones.reduce((a, b) => hypot(b.x - x, b.y - y) < hypot(a.x - x, a.y - y) ? b : a); for (let k = 0; k < ERUPT.most; k++) q.rocks.push({ from: v, at: v.blow + .1 + i * .04 + k * .22, air: 1, x: x + (k - 1) * 14, y: y + (k % 2) * 10, high: 220 + k * 50, big: k === 0, down: 0 }); });
     // lava round every foot, and a splash of it wherever a lump comes down
-    q.pools = (t) => [...q.cones.map((v) => [v.x / 2, (v.y + 6) / 2, 30 * min(1, max(0, (t - v.at) / .5))]), ...q.rocks.filter((r) => t > r.at + r.air).map((r) => [r.x / 2, r.y / 2, (r.big ? 8 : 5) * min(1, (t - r.at - r.air) / .12)])].filter((p) => p[2] > .5);
-    const xs = q.cones.map((v) => v.x), ys = q.cones.map((v) => v.y); q.box = [floor(min(...xs) / 2) - 84, floor(min(...ys) / 2) - 52, floor(max(...xs) / 2) + 84, floor(max(...ys) / 2) + 58];
+    q.pools = (t) => [...q.cones.map((v) => [v.x / 2, (v.y + 6) / 2, 34 * min(1, max(0, (t - v.at) / .5))]), ...q.rocks.filter((r) => t > r.at + r.air).map((r) => [r.x / 2, r.y / 2, (r.big ? 8 : 5) * min(1, (t - r.at - r.air) / .12)])].filter((p) => p[2] > .5);
+    const xs = q.cones.map((v) => v.x), ys = q.cones.map((v) => v.y); q.box = [floor(min(q.x, ...xs) / 2) - 90, floor(min(q.y, ...ys) / 2) - 58, floor(max(q.x, ...xs) / 2) + 90, floor(max(q.y, ...ys) / 2) + 62];
     FIELDS.push(q);
     if (near) { W.noise(1.3, .34, 130); W.tone(34, 1.2, 'sine', .3, 14); W.tone(70, .8, 'sawtooth', .08, 60); if (mine_) { W.shake(16); W.freeze(.08); } }
     return true;
@@ -284,14 +311,33 @@
   function blast(g, q, v) {
     const age = q.t - v.blow; if (age < 0 || age > ERUPT.pour) return;
     const col = age < .16 ? floor(age / .04) : age < ERUPT.pour - .4 ? 4 + floor(age * 12) % 10 : 14 + min(3, floor((age - ERUPT.pour + .4) / .1));
-    cel(g, col, v.size, v.x, v.y + 14 - PEAK, v.flip);
-    if (age < .3) cel(g, col, 0, v.x, v.y + 16 - PEAK, !v.flip);
+    // one column on another, up into the sky, no wider than the crater so that the cone stands clear under it
+    if (age > .08) cel(g, 4 + floor(age * 14 + 5) % 10, 1, v.x + sin(q.t * 9) * 4, v.y - PEAK - 74 * min(1, (age - .08) / .14), !v.flip);
+    cel(g, col, 1, v.x, v.y + 10 - PEAK, v.flip);
+    if (age < .3) cel(g, col, 2, v.x, v.y + 12 - PEAK, v.flip);
+  }
+  // plates of earth heaved up on end round the foot of each, their turf still on their backs
+  const HEAVE = [[.1, 1.05], [.32, 1.12], [.68, 1.1], [.9, 1.04], [1.12, 1], [1.88, 1]];
+  function heaved(add, g, q, v, n) {
+    const age = q.t - v.at - .05; if (age < 0) return;
+    const up = min(1, age / .16), down = max(0, (q.t - ERUPT.sink - .45) / .5), hop = age < .3 ? sin(min(1, age / .3) * PI) * 10 : 0;
+    HEAVE.forEach(([a, far], i) => { const rows = round((17 + rnd(n * 7 + i) * 12) * up * (1 - down)); if (rows < 3) return;
+      const x = v.x + cos(a * PI) * 70 * far, y = v.y + sin(a * PI) * 36 * far + (rnd(n + i * 3) - .5) * 6; add(y, () => cel(g, (i + n) % 4, 3, x, y - ev(hop), x > v.x, rows), q); });
+  }
+  // a ring of dust thrown out along the ground: low, pale, and thinning to nothing as it goes
+  function dust(add, g, q, x, y, age, T, R, n) {
+    if (age < 0 || age > T) return; const k = age / T, r = R * (.35 + .65 * (1 - (1 - k) * (1 - k)));
+    for (let i = 0; i < n * 2; i++) { const a = i / n * PI + rnd(i + floor(x)) * .3, px = x + cos(a) * r, py = y + sin(a) * r * .55, w = (1 - k) * (12 + rnd(i + 4) * 8);
+      add(py, () => { for (let j = -w; j <= w; j += 2) { const h = Math.sqrt(max(0, w * w - j * j)) * (.55 + .2 * sin(j * .5 + i)); for (let u = -h; u <= h * .3; u += 2) { if (k > .45 && ((j / 2 + u / 2) & 1)) continue; g.fillStyle = u < -h * .45 ? '#f0d8a8' : u < 0 ? '#c8a070' : '#8a6444'; g.fillRect(ev(px + j), ev(py + u), 2, 2); } } }, q); }
   }
   function fieldThings(add, g) {
     for (const q of FIELDS) {
-      for (const v of q.cones) {
+      for (const [n, v] of q.cones.entries()) {
         add(v.y, () => cone(g, q, v), q); add(v.y + 1, () => blast(g, q, v), q);
-        for (let k = 0; k < 7; k++) { const u = (q.t - v.blow - k * .14) / 1.25; if (u <= 0 || u >= 1) continue; const x = v.x + (rnd(k * 7 + v.x) - .5) * 50 * (.3 + u) + u * u * 26, y = v.y - PEAK - 30 - u * 190; add(v.y - 2 + k * .01, () => cel(g, min(7, floor(u * 7)), 4, x, y + 40, k % 2), q); }
+        heaved(add, g, q, v, n);
+        dust(add, g, q, v.x, v.y + 8, q.t - v.at, .55, 130, 9); // it bursts out of the ground
+        dust(add, g, q, v.x, v.y + 4, q.t - v.blow, .6, 175, 12); // and the eruption's shock along it
+        for (let k = 0; k < 6; k++) { const u = (q.t - v.blow - .1 - k * .17) / 1.3; if (u <= 0 || u >= 1) continue; const x = v.x + (rnd(k * 7 + v.x) - .5) * 80 * (.25 + u) + u * u * 70, y = v.y - PEAK - 84 - u * 230; add(v.y - 2 + k * .01, () => cel(g, min(7, floor(u * 8)), 4, x, y + 40, k % 2), q); } // the ash, high over it, so the cone and its fire are clear
       }
     }
   }
@@ -300,15 +346,48 @@
   }
   // where a lump of it is: up out of the crater, high over everything, and down
   const flight = (r, u) => [r.from.x + (r.x - r.from.x) * u, r.from.y + (r.y - r.from.y) * u - (PEAK * (1 - u) + 4 * r.high * u * (1 - u))];
+  // light round a crater: rings of dots, thinning outwards
+  let GLOW = null;
+  function craterLight() {
+    if (GLOW) return GLOW; const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = hypot(i - N / 2 + .5, j - N / 2 + .5) / (N / 2), k = 1 - d + ((i & 1) * 2 + (j & 1) * 3) % 4 / 22 - .1; if (k <= 0) continue; x.fillStyle = k > .55 ? 'rgba(255,150,40,.34)' : k > .3 ? 'rgba(240,90,12,.24)' : 'rgba(200,44,4,.15)'; x.fillRect(i, j, 1, 1); }
+    return (GLOW = c);
+  }
+  // volcanic lightning: a thin crooked white-hot channel, forks leaving it at a slant
+  function bolt(g, ax, ay, bx, by, seed) {
+    const L = hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L, pts = [[ax, ay]], n = max(4, round(L / 16));
+    for (let i = 1; i < n; i++) { const o = (rnd(seed + i * 5) - .5) * 26; pts.push([ax + (bx - ax) * i / n + nx * o, ay + (by - ay) * i / n + ny * o]); }
+    pts.push([bx, by]);
+    const line = (x0, y0, x1, y1, col, w) => { const d = max(abs(x1 - x0), abs(y1 - y0)) / 2; g.fillStyle = col; for (let i = 0; i <= d; i++) g.fillRect(ev(x0 + (x1 - x0) * i / d) - floor(w / 4) * 2, ev(y0 + (y1 - y0) * i / d), w, w > 2 ? 2 : w); };
+    for (const [col, w] of [['rgba(190,120,255,.35)', 10], ['#e8c8ff', 4], ['#ffffff', 2]]) for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; line(x0, y0, x1, y1, col, w);
+      if (i % 3 === 1 && w < 10) { const a = atan2(by - ay, bx - ax) + (rnd(seed + i) < .5 ? -.9 : .9), l = 20 + rnd(seed + i * 2) * 36, mx = x1 + cos(a) * l * .5 + 5, my = y1 + sin(a) * l * .5; line(x1, y1, mx, my, col, max(2, w - 2)); line(mx, my, x1 + cos(a) * l, y1 + sin(a) * l, col, 2); }
+    }
+  }
   function fieldOver(g, q, W) {
     if (!q.near) return; const u = q.t - ERUPT.blow, first = q.cones[0];
-    if (u < 1.1) gloom(g, { t: u + .07, near: true }, W);
+    const held = max(0, min(1, q.t / .5, (ERUPT.end - q.t) / .7));
+    if (held > 0) { const [cx, cy] = W.camera(); g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${255 - round(held * 38)},${255 - round(held * 84)},${255 - round(held * 92)})`; g.fillRect(ev(cx) - 200, ev(cy) - 200, 2200, 1400); g.restore(); }
+    // light out of every crater
+    g.save(); g.globalCompositeOperation = 'lighter'; const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+    for (const [n, v] of q.cones.entries()) { const age = q.t - v.at; if (age < .2) continue; const hot = q.t >= v.blow && q.t < v.blow + ERUPT.pour; g.globalAlpha = held * (hot ? .5 + .14 * (floor(q.t * 12 + n) % 2) : .25); const r = hot ? 96 : 60; g.drawImage(craterLight(), ev(v.x - r), ev(v.y - PEAK - r), r * 2, r * 2); }
+    g.restore(); g.imageSmoothingEnabled = sm;
+    // rocks torn out of the ground as each comes up
+    for (const [n, v] of q.cones.entries()) { const age = q.t - v.at; if (age < 0 || age > .85) continue; const k = age / .85;
+      for (let i = 0; i < 16; i++) { const a = rnd(n * 19 + i) * PI * 2, far = 60 + rnd(i + 2) * 90, high = 50 + rnd(i + n) * 110, x = v.x + cos(a) * (40 + far * k), y = v.y + sin(a) * (20 + far * k * .5) - 4 * high * k * (1 - k), w = i % 4 ? 6 : 10;
+        g.fillStyle = '#1c0c09'; g.fillRect(ev(x) - 2, ev(y) - 2, w + 4, w + 2); g.fillStyle = i % 3 ? '#5e3a1e' : '#4a7a2c'; g.fillRect(ev(x), ev(y), w, w - 2); g.fillStyle = '#8a6038'; g.fillRect(ev(x), ev(y), w - 2, 2); } }
+    // lightning in the ash
+    const beat = floor(q.t / .07);
+    for (const [n, v] of q.cones.entries()) { const a = q.t - v.blow - .2; if (a < 0 || a > 1.5 || rnd(beat * 7 + n * 13 + q.seed) > .42) continue;
+      const x = v.x + (rnd(beat + n) - .5) * 70, y = v.y - PEAK - 130 - rnd(beat + n * 3) * 70, o = q.cones[(n + 1) % q.cones.length], across = rnd(beat * 3 + n) < .4 && o !== v;
+      bolt(g, x, y, across ? o.x : v.x + (rnd(beat * 5 + n) - .5) * 60, across ? o.y - PEAK - 120 : v.y - PEAK - 14, beat * 31 + n); }
     if (u >= 0 && u < .07) { const [cx, cy] = W.camera(), a = u < .035; g.fillStyle = a ? 'rgba(12,0,0,.82)' : 'rgba(255,110,20,.6)'; g.fillRect(ev(cx) - 40, ev(cy) - 40, 1360, 800);
       for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .2, r = 50 + rnd(i + 5) * 60; g.fillStyle = a ? '#fff' : '#1a0303'; for (let d = r; d < 640; d += 2) { const w = 2 + floor((d - r) / 100) * 2; g.fillRect(ev(first.x + cos(b) * d) - w / 2, ev(first.y - PEAK + sin(b) * d) - w / 2, w, w); } }
-      for (const v of q.cones) { cone(g, q, v); cel(g, a ? 3 : 6, v.size, v.x, v.y + 14 - PEAK, v.flip); } }
+      for (const v of q.cones) { cone(g, q, v); cel(g, a ? 3 : 6, 2, v.x, v.y + 14 - PEAK, v.flip); } }
+    for (const v of q.cones) { const a = q.t - v.blow; if (a >= .07 && a < .22) star(g, v.x, v.y - PEAK - 10, 90, a); }
     // the lumps in the air, each with its tail of fire
     for (const r of q.rocks) {
-      const k = (q.t - r.at) / r.air; if (k < 0 || k >= 1) { const after = q.t - r.at - r.air; if (after >= 0 && after < .36) cel(g, after < .08 ? 1 : 14 + min(3, floor((after - .08) / .07)), 0, r.x, r.y + 2, r.big); continue; }
+      const k = (q.t - r.at) / r.air; if (k < 0 || k >= 1) { const after = q.t - r.at - r.air; if (after >= 0 && after < .4) { cel(g, after < .1 ? 2 : 14 + min(3, floor((after - .1) / .075)), r.big ? 1 : 0, r.x, r.y + 2, r.big); if (r.big && after < .14) star(g, r.x, r.y - 14, 44, after + .07); } continue; }
       for (let j = 7; j > 0; j--) { const b = k - j * .022; if (b < 0) continue; const [x, y] = flight(r, b); g.fillStyle = j < 3 ? MAG.gold : j < 5 ? MAG.orange : MAG.deep; const w = j < 3 ? 6 : j < 5 ? 4 : 2; g.fillRect(ev(x + sin(j * 2.3 + q.t * 30) * 2), ev(y), w, w); }
       const [x, y] = flight(r, k); cel(g, (r.big ? 0 : 4) + floor(q.t * 12 + r.x) % 4, 5, x, y + 40, r.x < r.from.x);
     }
@@ -683,7 +762,7 @@
   }
   // the view draws back for it, so that the whole of the blast is seen
   function zoom(Z, W) {
-    let v = 1; for (const q of FIELDS) if (q.near) { const k = max(0, min(1, (q.t - .05) / .45, (3.6 - q.t) / .5)); v = max(v, 1 + .75 * k * k * (3 - 2 * k)); } for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
+    let v = 1; for (const q of FIELDS) if (q.near) { const k = max(0, min(1, (q.t - .05) / .45, (3.6 - q.t) / .5)); v = max(v, 1 + .9 * k * k * (3 - 2 * k)); } for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
     Z.v = max(Z.v, round(v * 32) / 32);
   }
   // the blow itself, drawn over everything
