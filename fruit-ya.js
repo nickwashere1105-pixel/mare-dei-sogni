@@ -664,6 +664,7 @@
   const plate = (pts, tone, o = {}) => ({ pts, tone, ...o });
   // an arrow plate: its back at u, its point at u + l, h to each side
   const chevron = (u, l, h) => plate([[u, -h], [u + l * .6, -h - 1], [u + l, 0], [u + l * .6, h + 1], [u, h], [u + l * .42, 0]], 2, { rim: 6, hi: 3 });
+  const arrow = (len, half, head, wide) => plate([[0, -half], [len - head, -half], [len - head, -wide], [len, 0], [len - head, wide], [len - head, half], [0, half]], 5, { rim: 0 });
   const MODELS = {
     // the gauntlet: u from the elbow (0) to the arrow points over the knuckles (53)
     gauntlet: [plate([[6, -7], [-12, -22], [12, -9]], 5, { rim: 0 }), plate([[10, -8], [-4, -24], [18, -10]], 6, { rim: 0 }), plate([[6, 7], [-12, 22], [12, 9]], 4, { rim: 0 }),
@@ -675,16 +676,11 @@
       plate([[37, -12], [29, -12], [22, 0], [29, 12], [37, 12], [32, 0]], 2, { rim: 6, hi: 3 }), plate([[28, -11], [20, -11], [13, 0], [20, 11], [28, 11], [23, 0]], 2, { rim: 6, hi: 3 }),
       cyl(-17, 9, 7, 9, { v: true, cy: 7, round: 3 }), plate([[-1, -13], [15, -13], [7, -34]], 6, { rim: 0 }), plate([[0, -6], [16, -6], [14, -13], [8, -10], [2, -13]], 2, { rim: 6, hi: 3 }), plate([[-2, -16], [1.5, -16], [1.5, 9], [-2, 9]], 6, { rim: 0 })],
     link: [chevron(0, 14, 9)],
-    // for the bombardment: an arrow of the sky, its point at 236, and a small one, its point at 48
-    great: [plate([[6, -5], [-22, -30], [30, -30], [54, -5]], 6, { rim: 0 }), plate([[6, 5], [-22, 30], [30, 30], [54, 5]], 4, { rim: 0 }), plate([[34, -5], [8, -24], [56, -24], [80, -5]], 2, { rim: 6 }), plate([[34, 5], [8, 24], [56, 24], [80, 5]], 2, { rim: 6 }),
-      cyl(0, 170, 9, 10), chevron(64, 22, 11), chevron(90, 26, 13), chevron(118, 30, 15),
-      plate([[150, -42], [236, 0], [150, 42], [170, 12], [164, 12], [164, -12], [170, -12]], 2, { rim: 6, hi: 3 }), plate([[174, -22], [220, 0], [174, 0]], 4, { rim: 0 }), plate([[174, 22], [220, 0], [174, 0]], 1, { rim: 0 })],
-    dart: [plate([[0, -2], [-6, -8], [6, -8], [12, -2]], 6, { rim: 0 }), plate([[0, 2], [-6, 8], [6, 8], [12, 2]], 4, { rim: 0 }), cyl(0, 34, 2.4, 2.4), plate([[30, -8], [48, 0], [30, 8], [34, 2], [34, -2]], 2, { rim: 6 })],
-    arrowW: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 6, { rim: 0 })],
-    arrowB: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 2, { rim: 6 })],
+    // every arrow that flies is a plain one (Nick): a rectangle with a triangle on its end. The great one's point is at 236, the small one's at 48
+    great: [arrow(236, 11, 70, 36)], dart: [arrow(48, 3, 16, 9)], arrowW: [arrow(19, 2.5, 9, 6)],
   };
   // every arrow that flies is white paper like the basic ones (Nick), outlined in a darker shade of its own colour; the armour stays black
-  const PALE = ['#5d668a', '#9aa4c2', '#c3cade', '#dce1ef', '#eef0f6', '#ffffff', '#ffffff'], FLIES = ['great', 'dart', 'arrowW', 'arrowB'];
+  const PALE = ['#5d668a', '#9aa4c2', '#c3cade', '#dce1ef', '#eef0f6', '#ffffff', '#ffffff'], FLIES = ['great', 'dart', 'arrowW'];
   const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const rimDist = (x, y, p) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ax = p[j][0], ay = p[j][1], dx = p[i][0] - ax, dy = p[i][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); d = min(d, hypot(x - ax - dx * t, y - ay - dy * t)); } return d; };
   const SPR = new Map();
@@ -734,7 +730,7 @@
   // arrows thrown out of a blow, all round it
   function arrowBurst(g, x, y, u, size, seed) {
     if (u < 0 || u >= 1) return; const n = size >= 40 ? 12 : size >= 24 ? 9 : 5;
-    for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + rnd(seed + i) * .5, d = size * (.7 + ease(u) * (1.3 + rnd(seed + i * 3))); model(g, i % 2 ? 'arrowB' : 'arrowW', x + cos(a) * d, y + sin(a) * d * .75, atan2(sin(a) * .75, cos(a)), min(1.1, size / 44) * (1 - u * .6)); }
+    for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + rnd(seed + i) * .5, d = size * (.7 + ease(u) * (1.3 + rnd(seed + i * 3))); model(g, 'arrowW', x + cos(a) * d, y + sin(a) * d * .75, atan2(sin(a) * .75, cos(a)), min(1.1, size / 44) * (1 - u * .6)); }
   }
   // ---- the effects ----
   const star = (g, x, y, r, n, turn, col, rim, inner = .34) => { const P = []; for (let i = 0; i < n * 2; i++) { const a = turn + i * PI / n, q = i % 2 ? r * inner : r * (.7 + .5 * rnd(i * 3.1 + turn * 7)); P.push([x + cos(a) * q, y + sin(a) * q * .85]); } fill(g, P, col, rim); };
