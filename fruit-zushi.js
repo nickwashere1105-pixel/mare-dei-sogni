@@ -297,7 +297,7 @@
 
   // ---------- C awakened, Hoshi Otoshi: a star as wide as the village is pulled down on the island ----------
   // grab = when the weight takes hold of them, and its share · hit = when it lands, and the rest · reach = the whole of Dawn Island · away = how far elsewhere · view = how far the camera draws back
-  const H = { wu: 1, act: .4, rec: .8, grab: .35, share: .2, hit: 2.2, life: 4.4, reach: 1400, away: 430, view: 2.5 };
+  const H = { wu: 1, act: .4, rec: .8, grab: .35, share: .2, hit: 2.2, life: 5.8, reach: 1400, away: 430, view: 2.5 };
   const STARS = []; // this pirate's own: only the owner strikes with them
   const SHOWS = []; // every one that is seen
   function aimStar(p, W) { // on Dawn Island it comes down on the middle of the island; elsewhere a little ahead
@@ -321,12 +321,13 @@
   const STAR = pic(); STAR.src = 'fx/zushi-star.png';
   const HITS = pic(); HITS.src = 'fx/zushi-impact.png';
   const PEBBLE = pic(); PEBBLE.src = 'fx/zushi-rocks.png';
+  const SLAB = pic(); SLAB.src = 'fx/zushi-slabs.png';
   const NAME = pic(); NAME.src = 'fx/zushi-name.png';
   const hsize = (f, v) => round(v * f.size / 2) * 2;
   function sheet(g, img, n, cols, w, h, ax, ay, x, y, k) { // a frame of a sheet of big pixels, its anchor at x, y
     const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(img, (n % cols) * w, Math.floor(n / cols) * h, w, h, round((x - ax * 2 * k) / 2) * 2, round((y - ay * 2 * k) / 2) * 2, round(w * k) * 2, round(h * k) * 2); g.imageSmoothingEnabled = sm;
   }
-  const starDusk = (f) => clamp((f.t + H.wu) / H.wu, 0, 1) * (1 - clamp((f.t - H.hit - 1.2) / .9, 0, 1));
+  const starDusk = (f) => clamp((f.t + H.wu) / H.wu, 0, 1) * (1 - clamp((f.t - H.hit - 2.4) / 1.1, 0, 1));
   function starUnder(g, W) {
     const V = W.view();
     for (const f of SHOWS) {
@@ -339,11 +340,45 @@
         const u = f.t / H.hit, rx = hsize(f, 70 + 300 * u * u), ry = round(rx * .56);
         g.fillStyle = `rgba(20,2,34,${.3 + .34 * u})`; for (let j = -ry; j < ry; j += 4) { const w = round(rx * Math.sqrt(1 - ((j + 2) / ry) ** 2) / 4) * 4; g.fillRect(f.x - w, round((f.y + j) / 2) * 2, w * 2, 4); }
         const c = clamp((f.t - .2) / 1.3, 0, 1); // the ground splits outward from the middle
-        if (c > 0) { const w = round(640 * (.12 + .88 * c) / 2) * 2, h = round(400 * (.12 + .88 * c) / 2) * 2, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(HITS, 320 - w / 2, 208 - h / 2 - (208 - 200) * c, w, h, f.x - hsize(f, w), f.y - hsize(f, h), hsize(f, w) * 2, hsize(f, h) * 2); g.imageSmoothingEnabled = sm; }
-        if (f.t > .25) sheet(g, HITS, 1 + Math.floor(f.t * 14) % 4, 5, 640, 400, 320, 208, f.x, f.y, f.size);
+        if (c > 0) { const w = round(640 * (.12 + .88 * c) / 2) * 2, h = round(460 * (.12 + .88 * c) / 2) * 2, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(HITS, 320 - w / 2, 268 - h / 2 - (268 - 230) * c, w, h, f.x - hsize(f, w), f.y - hsize(f, h), hsize(f, w) * 2, hsize(f, h) * 2); g.imageSmoothingEnabled = sm; }
+        if (f.t > .25) sheet(g, HITS, 1 + Math.floor(f.t * 14) % 4, 5, 640, 460, 320, 268, f.x, f.y, f.size);
       } else {
-        const a = f.t - H.hit, fade = 1 - clamp((f.t - H.hit - 1.5) / (H.life - H.hit - 1.5), 0, 1);
-        g.globalAlpha = fade; sheet(g, HITS, 0, 5, 640, 400, 320, 208, f.x, f.y, f.size); sheet(g, HITS, 5 + min(9, Math.floor(a / .12)), 5, 640, 400, 320, 208, f.x, f.y, f.size); g.globalAlpha = 1;
+        const a = f.t - H.hit, fade = 1 - clamp((a - 2.7) / (H.life - H.hit - 2.7), 0, 1);
+        seaWave(g, f, a);
+        g.globalAlpha = fade; sheet(g, HITS, 5 + min(9, Math.floor(a / .17)), 5, 640, 460, 320, 268, f.x, f.y, f.size); g.globalAlpha = 1;
+      }
+    }
+  }
+  // the blow throws the sea back: walls of foam running out from the shore
+  function seaWave(g, f, a) {
+    for (const [late, wide] of [[.12, 26], [.42, 16], [.8, 10]]) {
+      const u = (a - late) / 1.3; if (u <= 0 || u >= 1) continue;
+      const rx = hsize(f, 560 + 420 * (1 - (1 - u) ** 2)), ry = rx * .6, n = 260;
+      for (let i = 0; i < n; i++) {
+        const q = i / n * PI * 2, j = rnd(i * 3.7 + late * 9), w = max(4, round(wide * (1 - u) * (.5 + j) / 2) * 2), x = round((f.x + cos(q) * (rx + j * 16)) / 2) * 2, y = round((f.y + sin(q) * (ry + j * 10)) / 2) * 2;
+        g.fillStyle = `rgba(150,214,255,${.8 * (1 - u)})`; g.fillRect(x - w, y - w / 2 + 4, w * 2, w);
+        g.fillStyle = `rgba(245,252,255,${1 - u})`; g.fillRect(x - w / 2, y - w, w, w);
+      }
+    }
+  }
+  // the island thrown in the air, and burning pieces of the star raining back down on it
+  function debris(g, f, a) {
+    if (SLAB.width) for (let i = 0; i < 18; i++) {
+      const born = .1 + rnd(i * 5.1) * .25, t = (a - born) / (1.5 + rnd(i) * .7); if (t <= 0 || t >= 1) continue;
+      const q = i * 2.4, far = hsize(f, 130 + rnd(i + 3) * 420), x = f.x + cos(q) * far * (.25 + .75 * t), y = f.y + sin(q) * far * .56 * (.25 + .75 * t), up = hsize(f, sin(t * PI) * (150 + rnd(i + 8) * 250));
+      g.fillStyle = 'rgba(20,4,34,.4)'; g.fillRect(round((x - 30) / 2) * 2, round(y / 2) * 2, 60, 8);
+      sheet(g, SLAB, i % 6, 6, 64, 56, 32, 24, x, y - up, 1);
+    }
+    if (PEBBLE.width) for (let i = 0; i < 46; i++) {
+      const born = .25 + rnd(i * 2.9) * .9, t = (a - born) / (.9 + rnd(i + 2) * .8); if (t <= 0 || t >= 1.25) continue;
+      const q = i * 2.39996, far = hsize(f, 80 + rnd(i + 6) * 520), top = hsize(f, 220 + rnd(i + 11) * 260);
+      const at = (u) => [f.x + cos(q) * far * u, f.y + sin(q) * far * .56 * u - sin(u * PI) * top];
+      if (t < 1) {
+        for (let k = 7; k >= 1; k--) { const [x, y] = at(max(0, t - k * .025)), z = max(4, 16 - k * 2); g.fillStyle = k < 3 ? '#ffe28a' : k < 5 ? '#ff8c38' : '#b0346e'; g.fillRect(round((x - z / 2) / 2) * 2, round((y - z / 2) / 2) * 2, z, z); }
+        const [x, y] = at(t); sheet(g, PEBBLE, 2 + i % 4, 6, 32, 32, 16, 16, x, y, 1);
+      } else { // it bursts where it lands
+        const [x, y] = at(1), u = (t - 1) / .25; g.fillStyle = u < .4 ? '#fff6dc' : '#ff8c38';
+        for (let k = 0; k < 10; k++) { const r = 8 + u * 30; g.fillRect(round((x + cos(k * .63) * r) / 2) * 2, round((y + sin(k * .63) * r * .56 - u * 10) / 2) * 2, u < .5 ? 6 : 4, u < .5 ? 6 : 4); }
       }
     }
   }
@@ -363,8 +398,8 @@
           const x = f.x + hsize(f, (rnd(i) - .5) * 900), y = f.y + hsize(f, (rnd(i + 40) - .5) * 440), up = hsize(f, min(230, a * a * 90 + a * 40)) * (.5 + rnd(i + 9));
           g.fillStyle = 'rgba(214,190,255,.7)'; g.fillRect(round(x / 2) * 2, round((y - up) / 2) * 2, 2, min(up, 36)); sheet(g, PEBBLE, i % 6, 6, 32, 32, 16, 16, x, y - up, 1);
         }
-        const u = clamp((f.t - .1) / (H.hit - .1), 0, 1), d = 330 * (1 - u ** 1.6) * 2 * f.size, shake = u > .7 ? (round(now * 30) & 1) * 2 : 0;
-        if (STAR.width) sheet(g, STAR, Math.floor(now * 14) % 6, 3, 464, 448, 144, 304, f.x + d * .62 + shake, f.y - 110 * f.size - d * .78, f.size);
+        const u = clamp((f.t - .1) / (H.hit - .1), 0, 1), d = 380 * (1 - u ** 1.6) * 2 * f.size, shake = u > .7 ? (round(now * 30) & 1) * 2 : 0;
+        if (STAR.width) sheet(g, STAR, Math.floor(now * 14) % 6, 3, 620, 600, 196, 404, f.x + d * .62 + shake, f.y - 110 * f.size - d * .78, f.size);
         if (NAME.width && close && f.t > .3) { // the name slams onto the screen
           const a = f.t - .3, k = V.w / 1600 < .7 ? .5 : 1, z = k * (1 + 1.2 * clamp(1 - a / .14, 0, 1)), j = a < .3 ? (round(now * 30) & 1) * 4 : 0, x = V.x + V.w / 2 + j, y = V.y + V.h * .72;
           const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
@@ -372,12 +407,13 @@
           g.imageSmoothingEnabled = sm;
         }
       } else {
-        const a = f.t - H.hit, fade = 1 - clamp((f.t - H.hit - 1.1) / .9, 0, 1);
-        if (HITS.width && fade > 0) { g.globalAlpha = fade; sheet(g, HITS, 15 + min(9, Math.floor(a / .12)), 5, 640, 400, 320, 208, f.x, f.y, f.size); g.globalAlpha = 1; }
-        if (a > .1 && a < .6) { const q = (a - .1) / .5; bend(g, f, 1 - q, 'quake', { from: max(0, q * 420 - 50), to: q * 420 + 50, push: 34 }); }
-        if (close && a < .16) { // impact frames: the picture in negative, then in hard black and white
-          const c = g.canvas; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = a < .08 ? 'grayscale(1) contrast(4) invert(1)' : 'grayscale(1) contrast(3)'; const z = a < .08 ? 1.1 : 1.04; g.drawImage(c, c.width * (1 - z) / 2, c.height * (1 - z) / 2, c.width * z, c.height * z); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = a < .08 ? '#efe4ff' : '#b490ff'; g.fillRect(0, 0, c.width, c.height); g.restore();
-        } else if (close && a < .5) { g.fillStyle = `rgba(250,240,255,${.85 * (1 - (a - .16) / .34)})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
+        const a = f.t - H.hit, fade = 1 - clamp((a - 2) / .8, 0, 1);
+        if (HITS.width && fade > 0 && a > .08) { g.globalAlpha = fade; sheet(g, HITS, 15 + min(15, Math.floor((a - .08) / .13)), 5, 640, 460, 320, 268, f.x, f.y, f.size); g.globalAlpha = 1; }
+        debris(g, f, a);
+        for (const [at, dur, push] of [[.1, .55, 40], [.85, .5, 22]]) { const q = (a - at) / dur; if (q > 0 && q < 1) bend(g, f, 1 - q, 'quake', { from: max(0, q * 430 - 55), to: q * 430 + 55, push }); }
+        if (close && a < .24) { // impact frames: negative, hard black and white, then burning
+          const c = g.canvas, n = a < .08 ? 0 : a < .16 ? 1 : 2; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = ['grayscale(1) contrast(4) invert(1)', 'grayscale(1) contrast(3)', 'grayscale(1) contrast(3.5)'][n]; const z = [1.12, 1.07, 1.03][n]; g.drawImage(c, c.width * (1 - z) / 2, c.height * (1 - z) / 2, c.width * z, c.height * z); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = ['#efe4ff', '#b490ff', '#ff8a3c'][n]; g.fillRect(0, 0, c.width, c.height); g.restore();
+        } else if (close && a < .6) { g.fillStyle = `rgba(255,244,226,${.9 * (1 - (a - .24) / .36)})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
       }
     }
   }
@@ -392,15 +428,17 @@
       if (f.t < 0 && !(f.by.state === 'attack' && f.by.move && f.by.move.clip === 'cast:zs_v')) { SHOWS.splice(i, 1); continue; } // the call was broken off
       if (close && was < 0 && f.t >= 0) { W.noise(2.3, .26, 90); W.noise(1.8, .12, 900); W.tone(520, 2.2, 'sawtooth', .06, -440); W.tone(34, 2.2, 'sine', .28, 14); W.shake(8); }
       if (close && f.t > 0 && f.t < H.hit) W.shake(2 + round(8 * (f.t / H.hit) ** 2));
-      if (close && was < H.hit && f.t >= H.hit) { W.noise(2, .42, 70); W.noise(.8, .3, 500); W.noise(.3, .26, 3800); W.tone(26, 2, 'sine', .4, -8); W.tone(70, .9, 'sawtooth', .12, -45); W.tone(1600, .3, 'square', .04, -1300); W.shake(34); if (f.mine) W.freeze(.18); }
-      if (close && was < H.hit + .5 && f.t >= H.hit + .5) { W.noise(1.2, .24, 160); W.tone(40, 1.1, 'sine', .22, -16); W.shake(16); }
+      if (close && was < H.hit && f.t >= H.hit) { W.noise(2, .42, 70); W.noise(.8, .3, 500); W.noise(.3, .26, 3800); W.tone(26, 2, 'sine', .4, -8); W.tone(70, .9, 'sawtooth', .12, -45); W.tone(1600, .3, 'square', .04, -1300); W.shake(40); if (f.mine) W.freeze(.22); }
+      if (close && was < H.hit + .5 && f.t >= H.hit + .5) { W.noise(1.6, .3, 160); W.tone(40, 1.4, 'sine', .28, -16); W.shake(24); }
+      if (close && was < H.hit + .9 && f.t >= H.hit + .9) { W.noise(1.4, .2, 1100); W.noise(1.4, .2, 90); W.shake(16); }
+      if (close && f.t > H.hit && f.t < H.hit + 1.8) W.shake(10 - round(4 * (f.t - H.hit)));
       if (f.t > H.life) SHOWS.splice(i, 1);
     }
   }
   // the camera draws back over the whole island while the star is in the sky
   let wide = 1;
   function zoom(Z, W) {
-    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:zs_v', big = casting || SHOWS.some((f) => hypot(f.x0 - p.x, f.y0 - p.y) < 1500 && f.t < H.hit + 1.3);
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:zs_v', big = casting || SHOWS.some((f) => hypot(f.x0 - p.x, f.y0 - p.y) < 1500 && f.t < H.hit + 2.6);
     wide += max(-.04, min(.05, (big ? H.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
   }
 
