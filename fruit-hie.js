@@ -694,7 +694,7 @@
     const c = Math.cos(st.face), sn = Math.sin(st.face), side = Math.abs(c) > .5, B = (side ? sideBird : topBird)(st.flap, st.wave);
     const flip = side && c < 0 ? -1 : 1, rot = side ? Math.atan2(sn, Math.abs(c)) * .45 + (st.pitch || 0) : st.face, cr = Math.cos(rot), sr = Math.sin(rot);
     const g = sheetB.getContext('2d'), img = g.createImageData(BW, BH), d = img.data, id = new Int16Array(BW * BH).fill(-1);
-    const size = side ? .96 : .8, place = (x, y) => [OX + (x * cr - y * sr) * flip * size, OY + (x * sr + y * cr) * size]; // end on it is drawn a little smaller, so the screen holds all of it
+    const size = side ? .48 : .4, place = (x, y) => [OX + (x * cr - y * sr) * flip * size, OY + (x * sr + y * cr) * size]; // end on it is drawn a little smaller, so the screen holds all of it
     const burst = st.burst || 0;
     B.L.forEach((F, i) => {
       let pts = F.p.map(([x, y]) => place(x, y));
@@ -778,8 +778,8 @@
   function gathering(ctx, p, s, o, fx) {
     const m = p.move, t = p.t, k = Math.min(1, t / m.wu), { R } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), c = Math.cos(p.face), sn = Math.sin(p.face);
     ground(ctx, p.x, p.y, .5 + k * 1.1, .9 * Math.min(1, k * 2));
-    const bx = p.x - c * 8, by = p.y - sn * 8, high = HIGH + 6 * smooth(k) - 46 * Math.max(0, sn); // flying down the screen it forms lower, to stay in sight
-    helix(ctx, p.x, p.y, t, 62 - 14 * k, 150 * smooth(k * 1.7), 7, false, Math.min(1, k * 3));
+    const bx = p.x - c * 8, by = p.y - sn * 8, high = HIGH + 6 * smooth(k);
+    helix(ctx, p.x, p.y, t, 46 - 12 * k, 105 * smooth(k * 1.7), 5, false, Math.min(1, k * 3));
     nest(ctx, p.x, p.y, false, k);
     blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
     // the bird freezes into being from the tail to the beak, wings half shut, then throws them open past where they rest
@@ -787,7 +787,7 @@
     drawBird(ctx, bx, by, high, { face: p.face, t, grow: Math.min(1, k / .66), flap: () => open, wave: waveAt(t), pitch: side3(c) * -.2 * smooth((k - .6) / .4) });
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
     nest(ctx, p.x, p.y, true, k);
-    helix(ctx, p.x, p.y, t, 62 - 14 * k, 150 * smooth(k * 1.7), 7, true, Math.min(1, k * 3));
+    helix(ctx, p.x, p.y, t, 46 - 12 * k, 105 * smooth(k * 1.7), 5, true, Math.min(1, k * 3));
     blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), true);
     // the air is drawn in toward it
     for (let i = 0; i < 46; i++) { const u = (t * 2.1 + rnd(i * 3.3)) % 1, a = i * 2.4, r = (1 - u) * 170 * (1 - k * .4); if (k < .78) { const x = bx + Math.cos(a) * r, y = by - high + Math.sin(a) * r * .65; for (let j = 0; j < 3; j++) dot(ctx, j ? C.a : C.w, x + Math.cos(a) * j * 5, y + Math.sin(a) * j * 3.4, j ? 2 : 4, j ? 2 : 4); } }
@@ -807,7 +807,7 @@
     if (near({ x: c.x, y: c.y }, W)) { W.shake(8); W.noise(.7, .2, 700); W.tone(880, .5, 'sawtooth', .05, 900); W.tone(1760, .45, 'triangle', .05, -900, .08); }
   }
   // where it is at time t: it starts high, and dives harder and harder
-  const whereB = (q) => { const k = Math.min(1, q.t / BEAK.fly), d = q.far * (k * .35 + k * k * .65); return { k, d, x: q.x0 + Math.cos(q.a) * d, y: q.y0 + Math.sin(q.a) * d, h: (k < .7 ? HIGH + 8 - (HIGH - 26) * smooth(k / .7) : 34 - 30 * smooth((k - .7) / .3)) - 46 * Math.max(0, Math.sin(q.a)) * (1 - smooth(k / .7)) }; };
+  const whereB = (q) => { const k = Math.min(1, q.t / BEAK.fly), d = q.far * (k * .35 + k * k * .65); return { k, d, x: q.x0 + Math.cos(q.a) * d, y: q.y0 + Math.sin(q.a) * d, h: (k < .7 ? HIGH + 8 - (HIGH - 26) * smooth(k / .7) : 34 - 30 * smooth((k - .7) / .3)) }; };
   const strikeB = (W, q, t, share, more) => W.damage(t, { ...q.m, m: share, lunge: 0, type: 'fruit', fruit: 'hie', clip: 'cast:hie_pheasant', bird: 1, stag: q.m.stag, knock: .1, ...more }, Math.atan2(t.y - q.y0, t.x - q.x0));
   function birds(W, dt) {
     for (let n = BIRDS.length - 1; n >= 0; n--) {
@@ -837,7 +837,7 @@
       if (!q.hit) {
         const P = whereB(q), cs = Math.cos(q.a), sn = Math.sin(q.a), flat = Math.abs(cs) > .5;
         // three long bands of frost stream behind it and twist round one another, one from each wing and one from the tail
-        const stream = (front) => { for (let j = 0; j < 3; j++) ribbon(ctx, (u) => { const back = (1 - u) * Math.min(210, P.d + 90) - 24, a = u * 7 - q.t * 11 + j * 2.094, r = 14 + 30 * (1 - u); return [P.x - cs * back - sn * Math.cos(a) * r, P.y - sn * back - P.h - (flat ? 8 : 0) + (flat ? Math.cos(a) * r * .8 : cs * Math.cos(a) * r), Math.sin(a) > 0]; }, (6.5 - j) * (front ? .6 : 1.15), front, front ? .8 : .95); };
+        const stream = (front) => { for (let j = 0; j < 3; j++) ribbon(ctx, (u) => { const back = (1 - u) * Math.min(150, P.d + 60) - 12, a = u * 7 - q.t * 11 + j * 2.094, r = 8 + 18 * (1 - u); return [P.x - cs * back - sn * Math.cos(a) * r, P.y - sn * back - P.h - (flat ? 8 : 0) + (flat ? Math.cos(a) * r * .8 : cs * Math.cos(a) * r), Math.sin(a) > 0]; }, (4.6 - j * .7) * (front ? .6 : 1.15), front, front ? .8 : .95); };
         put(P.y + 30, () => {
           stream(false);
           for (let i = 1; i < 12; i++) { const d = Math.max(0, P.d - i * 14), x = q.x0 + cs * d, y = q.y0 + sn * d; puff(ctx, x + Math.sin(i * 2 + q.t * 9) * 10, y - P.h - 6, 36 - i * 2, .5 - i * .038); }
@@ -861,7 +861,7 @@
   // the view draws back while the bird is up, so that all of it is seen
   let wide = 1;
   function zoom(Z, W) {
-    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu, want = casting ? 1 + .45 * smooth(p.t / .5) : BIRDS.some((q) => (!q.hit || q.t - q.at < .9) && near({ x: q.x0, y: q.y0 }, W)) ? 1.45 : 1;
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu, want = casting ? 1 + .2 * smooth(p.t / .5) : BIRDS.some((q) => (!q.hit || q.t - q.at < .9) && near({ x: q.x0, y: q.y0 }, W)) ? 1.2 : 1;
     wide += Math.max(-.012, Math.min(.03, want - wide)); Z.v = Math.max(Z.v, Math.round(wide * 32) / 32);
   }
   function birdUnder(ctx, W) {
