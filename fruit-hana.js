@@ -341,7 +341,7 @@
   // ---------- C awakened, Hana Mankai (the look Nick picked): one colossal flower of arms opens over the whole island, clutches, and bursts into a blizzard of petals ----------
   // open = seconds of the unfurling · shut = when it closes · blow = when it bursts · ticks = the small blows while the arms in it strike · reach, away = how far it strikes on Dawn Island and elsewhere
   const BLOOM = { open: 1.5, shut: 2.2, blow: 2.55, end: 6.4, view: 2.5, reach: 960, away: 430, ticks: [1, 1.25, 1.5, 1.75, 2, 2.2], tick: .05, swallow: .45 };
-  const BLOOMS = [], NAME = new Image(); NAME.src = window.ASSET ? window.ASSET('fx/hana-bloom.png') : 'fx/hana-bloom.png';
+  const BLOOMS = [], NAME = typeof Image === 'function' ? new Image() : {}; NAME.src = window.ASSET ? window.ASSET('fx/hana-bloom.png') : 'fx/hana-bloom.png';
   const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   function mankai(p, m, dt, W) {
     if (p.t < m.wu + BLOOM.blow + .3) p.invuln = Math.max(p.invuln, .12);
