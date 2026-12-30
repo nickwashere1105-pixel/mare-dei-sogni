@@ -42,6 +42,11 @@ async function main() {
     const f3 = await calm(P); await foes([[110, 0], [200, 24], [260, -10], [-90, 0], [150, -150]], f3); await wait(400);
     await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is Punk Corna Dio', a.z === 'cast:jikibull', JSON.stringify(a)); await wait(600); await snap(P, 'bull-built'); check('the bull hurts nobody while it builds', (await lost()).every((v) => !v)); await wait(1700); await snap(P, 'bull-charge');
     await wait(900); l = await lost(); check('the charge and burst hurt those in its way', l[0] > 0 && l[1] > 0 && l[2] > 0, JSON.stringify(l)); check('not those behind or to the side', !l[3] && !l[4], JSON.stringify(l)); check('X has a cooldown', (await P.evaluate(() => window.__game.player.fcd[1])) > 5);
+    const f4 = await calm(P); await foes([[110, 0], [-500, 120], [520, -100], [1400, 0]], f4); await wait(400);
+    await press(P, 'KeyC'); await wait(1300); a = await info(P); await wait(1200); h = await P.evaluate(() => window.__E.map((e) => !!(e.marks && e.marks.jikirotten))); check('Punk Rotten pins the whole island, not beyond it', h[0] && h[1] && h[2] && !h[3], JSON.stringify(h)); await snap(P, 'rotten-up');
+    await wait(1700); l = await lost(); check('the fists hurt as they hammer', l[0] > 0 && l[1] > 0 && l[2] > 0 && !l[3], JSON.stringify(l)); await snap(P, 'rotten-fists');
+    await wait(3500); const l4 = await lost(); check('the two together hit hardest', l4[0] > l[0] * 1.3 && l4[1] > l[1] * 1.3, JSON.stringify([l, l4])); await wait(1500); check('nobody stays pinned', !(await P.evaluate(() => window.__E.some((e) => e.marks && e.marks.jikirotten)))); check('it has a long cooldown', (await P.evaluate(() => window.__game.player.fcd[2])) > 40);
+    await P.evaluate(() => { window.__game.player.awake = 18; });
     const f2 = await calm(P); await P.evaluate(([x, y]) => { window.GAME.DEV.clear(); window.GAME.DEV.spawn('admiral', x + 120, y); const e = window.__game.enemies.at(-1); e.def = { ...e.def, detect: 0, speed: 0, attacks: [], evade: null }; window.__E = [e]; }, f2); await wait(400);
     await press(P, 'KeyZ'); await wait(1700); check('a boss is never held', !(await held())[0]); await wait(2500);
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
@@ -63,6 +68,7 @@ async function main() {
     check('the host holds those a guest has caught', (await held()).every((v) => v), JSON.stringify(await held()));
     await wait(2000); const l = await lost(); check('shutting and crushing both hurt', l[0] > 200 && l[1] > 200, JSON.stringify(l));
     await calm(Q); await wait(300); await press(Q, 'KeyX'); await wait(3000); const l3 = await lost(); check('a guest\'s bull hurts on the host', l3[0] > l[0] && l3[1] > l[1], JSON.stringify([l, l3]));
+    await calm(Q); await wait(300); await press(Q, 'KeyC'); await wait(3000); await snap(P, 'host-rotten'); await wait(5000); const l5 = await lost(); check('a guest\'s finisher hurts on the host', l5[0] > l3[0] && l5[1] > l3[1], JSON.stringify([l3, l5]));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[1]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));
