@@ -193,6 +193,29 @@ html .dots{gap:5px}html .dots i,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.
 html .dots i.on,html .opt.sel::after,html :is(#iv,#sv,#cv) .cat.on::after{background:var(--gold)}
 html .opt.sel::after{width:10px;height:10px;right:8px}html :is(#iv,#sv,#cv) .cat.on::after{width:8px;height:8px;bottom:-5px;left:calc(50% - 4px)}
 
+/* ---- the ship's windows, the casino, the shop and the Haki tree ---- */
+/* buttons: a thin pale edge; the main one is white, a second ask is gold, a harmful one has a red edge */
+html:root body :is(#sw,#sb,#sd) button,html:root body #sb .card button,html:root body #sd button.go,html:root body #cv .chips button,html:root body #hk .btn{color:var(--txt);text-shadow:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.28);border-radius:0;box-shadow:none!important}
+html:root body :is(#sw,#sb,#sd) button.go,html:root body #sb .card button:not(.sure):not(.wood){background:rgba(255,255,255,.14);border-color:#fff;color:#fff}
+html:root body :is(#sw,#sb,#sd) button:not([disabled]):is(:hover,.cur),html:root body #cv .chips button:hover:not(:disabled):hover,html:root body #hk .btn:not(.off):hover{background:#fff;color:#000;border-color:#fff}
+html:root body :is(#sw,#sb,#sd) button.sure{background:#f0d488;border-color:#f0d488;color:#000}
+html:root body :is(#sw,#sd) button.bad{border-color:#ff5a62;color:#ff9aa0}
+html:root body #cv .chips button.on{background:var(--ticks),rgba(255,255,255,.16);border-color:#fff;color:#fff}
+html:root body #sw .cur{outline:1px solid #fff!important;outline-offset:3px}
+html:root body #sw h4,html:root body #sw th{color:var(--dim);border-color:var(--line)}
+html:root body #sw .chips div,html:root body #sb .tags div,html:root body #sd .tags div{background:rgba(255,255,255,.05);color:var(--txt);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+html:root body #sw .chips div.on,html:root body #sb .tags div.on,html:root body #sd .tags div.on{background:var(--ticks),rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1px #fff}
+html:root body #sw :is(.cell,.tick){background:#121216;box-shadow:inset 0 0 0 1px var(--line)}html:root body #sw .cell:hover{background:#24242a}html:root body #sw .cell.on{background:var(--ticks),#27272d;box-shadow:inset 0 0 0 1px #fff}
+html:root body #sw :is(.line,.card){background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}html:root body #sw .line:hover{background:rgba(255,255,255,.09)}html:root body #sw .line.on{background:var(--ticks),rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px #fff}
+html:root body :is(#sw,#sb,#sd) .tip{background:#000;box-shadow:0 0 0 1px var(--line2);color:#fff}
+html:root body #sw input{background:#000;border:1px solid var(--line)}html:root body #sw .pb{background:#000;box-shadow:0 0 0 1px var(--line)}html:root body #sw .pb i{box-shadow:none}
+html:root body :is(#sw,#sb,#sd) .sign,html:root body #sw .keys{text-shadow:none}
+html:root body #hk{color:var(--txt)}html:root body #hk .side{background:rgba(14,14,17,.94);border:1px solid var(--frame);border-radius:0;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html:root body #hk .hkpts{text-shadow:none}html:root body #hk .side .sum div{border-bottom:1px solid var(--line)}
+
+html:root body #sd :is(.name,.keys){background:rgba(0,0,0,.8)}html:root body #sd .sw i.on{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
+html:root body #cv .act button:is(.cur,:hover):not([disabled]){background:#fff;color:#000;box-shadow:0 0 0 2px #000,0 0 0 3px #fff!important}
+
 /* ---- the bag and the gear (inventory-ui.js lays them out) ---- */
 html #iv .top h1{transform:rotate(-12deg);font-size:108px;line-height:1}
 html #iv.eqm .top h1{font-size:88px}
@@ -231,10 +254,13 @@ html .mi.quest{display:flex;align-items:center;justify-content:space-between;gap
 html .mi.quest .box{flex:none;width:12px;height:12px;border:1px solid var(--dim);background:none}html .mi.quest .box.ok{border-color:#fff;background:#fff}html .mi.quest.done{opacity:.55}html .mi.quest.done.cur{opacity:1}
 html .entry{position:absolute;left:450px;top:150px;right:60px;max-width:720px;font-size:17px;line-height:1.5}html .entry h3{font-family:var(--head);font-weight:400;font-size:36px;line-height:1.15;margin:0 0 14px;color:#fff}html .entry .state{color:var(--gold)}html .entry .sec{margin-top:26px}
 html #menu[data-id=map] .maps{position:absolute;left:430px;right:44px;top:92px;bottom:80px;display:flex;justify-content:center;align-items:center;gap:20px}
-html #menu[data-id=map] .maps canvas{min-width:0;width:auto;max-width:100%;height:100%;max-height:100%;margin:0;object-fit:contain;flex:0 1 auto}
-html #menu[data-id=map] .maps canvas+canvas{max-width:40%}
+html #menu[data-id=map] .maps .view{position:relative;flex:1;min-width:0;height:100%}
+html #menu[data-id=map] .maps .view canvas{width:100%;height:100%;max-width:none;max-height:none;margin:0;display:block;cursor:grab;touch-action:none;box-sizing:border-box}html #menu[data-id=map] .maps .view canvas:active{cursor:grabbing}
+html #menu[data-id=map] .maps .zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}html #menu[data-id=map] .maps .zoom .btn{width:38px;height:38px;padding:0;font-size:24px;line-height:34px;background:rgba(0,0,0,.8);cursor:pointer}html #menu[data-id=map] .maps .zoom .btn:hover{background:#fff}
+html #menu[data-id=map] .maps #chartc{flex:0 0 auto;height:auto;width:auto;max-width:30%;max-height:100%}
+html .maphint{position:absolute;right:44px;bottom:44px;font-size:14px;color:var(--dim)}
 html .index{position:absolute;left:44px;top:136px;bottom:96px;width:340px;overflow-y:auto;overflow-x:hidden;background:rgba(10,10,12,.92);border:1px solid var(--frame);padding:8px 14px}
-html .index .loc{display:flex;align-items:center;gap:10px;padding:5px 8px;margin:4px 0;background:rgba(255,255,255,.04);font-size:16px}html .index .loc b{min-width:22px;font-weight:600}html .index .loc i{width:9px;height:9px;flex:none;transform:rotate(45deg);outline:1px solid #000}
+html .index .loc{display:flex;align-items:center;gap:10px;padding:5px 8px;margin:4px 0;background:rgba(255,255,255,.04);font-size:16px}html .index .loc b{min-width:22px;font-weight:600}html .index .loc img{width:24px;height:24px;flex:none}
 html #menu[data-id=map] #mbody>div:last-child{top:auto;height:56px;bottom:24px;overflow:hidden}
 
 /* the smooth pictures of items: they fill their tile, with a pale edge so that dark weapons stand out */

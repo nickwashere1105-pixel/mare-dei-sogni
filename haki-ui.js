@@ -27,7 +27,7 @@ window.HAKIUI = (() => {
   const radius = (n) => (n.big ? (n.depth === 0 || n.depth === 5 ? 40 : 33) : 25);
 
   const css = `
-  #hk{position:fixed;inset:0;z-index:21;display:none;background:var(--back);image-rendering:pixelated;color:#fbe9c0;font-family:var(--body)}
+  #hk{position:fixed;inset:0;z-index:21;display:none;background:var(--back);image-rendering:pixelated;color:#ffffff;font-family:var(--body)}
   #hk.on{display:block}
   #hk .stg{position:absolute;left:50%;top:50%;width:1600px;height:900px}
   #hk svg{position:absolute;left:0;top:0;width:1180px;height:900px}
@@ -41,13 +41,13 @@ window.HAKIUI = (() => {
   #hk .side .rk{font-size:26px}
   #hk .side .why{font-size:26px;color:#ff7088;min-height:56px}#hk .side .why.ok{color:#9ada70}
   #hk .side .sum{margin-top:auto;font-size:28px}#hk .side .sum div{display:flex;justify-content:space-between;border-bottom:3px dotted #6a6880;padding:3px 0}
-  #hk .btn{display:block;text-align:center;font-size:30px;padding:8px;border:4px solid #2a181c;background:#c81c44;color:#fbe9c0;cursor:pointer;box-shadow:inset 0 0 0 3px #ff5a7c}
+  #hk .btn{display:block;text-align:center;font-size:30px;padding:8px;border:4px solid #2a181c;background:#c81c44;color:#ffffff;cursor:pointer;box-shadow:inset 0 0 0 3px #ff5a7c}
   #hk .btn:hover{background:#e8224e}#hk .btn.off{opacity:.45}
   #hk .keys{font-size:22px;text-align:center;line-height:1.1}
   `;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const root = document.createElement('div'); root.id = 'hk';
-  root.innerHTML = '<div class="stg"><svg viewBox="0 0 1180 900"></svg><h1>HAKI</h1><div class="hkpts"></div><div class="side"></div></div>';
+  root.innerHTML = '<div class="stg"><svg viewBox="0 0 1180 900"></svg><h1>Haki</h1><div class="hkpts"></div><div class="side"></div></div>';
   document.body.appendChild(root);
   const stg = root.querySelector('.stg'), svg = root.querySelector('svg'), side = root.querySelector('.side'), pts = root.querySelector('.hkpts');
   const fit = () => { const s = Math.min(innerWidth / 1600, innerHeight / 900); stg.style.transform = `translate(-50%,-50%) scale(${s})`; };
@@ -60,22 +60,22 @@ window.HAKIUI = (() => {
   const curve = (a, b) => { const m = (a[1] + b[1]) / 2; return `M${a[0]} ${a[1]}C${a[0]} ${m} ${b[0]} ${m} ${b[0]} ${b[1]}`; };
   function board() {
     const { rec, level } = info(); let lines = '', nodes = '', names = '';
-    const line = (d, on, color) => { lines += `<path d="${d}" fill="none" stroke="#120a0c" stroke-width="${on ? 17 : 10}"/><path d="${d}" fill="none" stroke="${on ? color : '#8a7468'}" stroke-width="${on ? 10 : 4}"/>`; };
+    const line = (d, on, color) => { lines += `<path d="${d}" fill="none" stroke="#000000" stroke-width="${on ? 17 : 10}"/><path d="${d}" fill="none" stroke="${on ? color : '#4a4952'}" stroke-width="${on ? 10 : 4}"/>`; };
     for (const b of T.BRANCHES) {
       const root0 = T.TREE[b.id].root, at = POS[root0.id];
       line(`M${590 + LEAN[b.id]} 910C${590 + LEAN[b.id]} 790 ${at[0]} 820 ${at[0]} ${at[1]}`, !!rec[root0.id], b.color);
-      names += `<g text-anchor="middle" style="font-family:var(--head)" font-weight="700" stroke="#2a181c" stroke-width="6" paint-order="stroke" fill="${b.color}"><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 775 : 765}" font-size="32">${esc(b.name)}</text><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 808 : 798}" font-size="26" fill="#fbe9c0">${T.spentIn(rec, b.id)} points</text></g>`;
-      b.paths.forEach((label, k) => { const tip = T.TREE[b.id].paths[k][4], p = POS[tip.id]; names += `<text x="${p[0]}" y="${p[1] - 52}" text-anchor="middle" font-size="24" fill="#d8c090" stroke="#2a181c" stroke-width="5" paint-order="stroke">${esc(label)}</text>`; });
+      names += `<g text-anchor="middle" style="font-family:var(--head)" font-weight="700" stroke="#000000" stroke-width="6" paint-order="stroke" fill="${b.color}"><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 775 : 765}" font-size="32">${esc(b.name)}</text><text x="${at[0] + LEAN[b.id] * 6}" y="${b.id === 'arm' ? 808 : 798}" font-size="26" fill="#ffffff">${T.spentIn(rec, b.id)} points</text></g>`;
+      b.paths.forEach((label, k) => { const tip = T.TREE[b.id].paths[k][4], p = POS[tip.id]; names += `<text x="${p[0]}" y="${p[1] - 52}" text-anchor="middle" font-size="24" fill="#c9c7cf" stroke="#000000" stroke-width="5" paint-order="stroke">${esc(label)}</text>`; });
     }
     for (const n of Object.values(T.NODES)) if (n.need) line(curve(POS[n.need], POS[n.id]), !!rec[n.id], T.BRANCHES.find((b) => b.id === n.branch).color);
     for (const n of Object.values(T.NODES)) {
       const [x, y] = POS[n.id], r = radius(n), have = rec[n.id] || 0, color = T.BRANCHES.find((b) => b.id === n.branch).color, why = T.why(rec, level, n.id), open = !why || why === 'Not enough points', locked = !have && !open;
       let s = `<g class="nd" data-id="${n.id}">`;
-      if (S.sel === n.id) s += `<circle cx="${x}" cy="${y}" r="${r + 9}" fill="none" stroke="#ffd66a" stroke-width="5"/>`;
-      s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${have ? color : '#2b1c22'}" stroke="${have ? '#fbe9c0' : open ? color : '#76646a'}" stroke-width="4"/>`;
-      s += icon(n.id, x, y, n.big ? (r > 35 ? 6 : 5) : 4, have ? '#2a181c' : open ? color : '#76646a');
-      if (n.ranks > 1) s += `<rect x="${x - 20}" y="${y + r - 8}" width="40" height="22" rx="4" fill="#2a181c" stroke="${have ? color : '#76646a'}" stroke-width="2"/><text x="${x}" y="${y + r + 10}" text-anchor="middle" font-size="22" fill="#fbe9c0">${have}/${n.ranks}</text>`;
-      if (locked && n.big) s += `<g transform="translate(${x - r + 4} ${y + r - 6})"><circle r="13" fill="#4a3a40" stroke="#2a181c" stroke-width="3"/><path d="M-4 -1v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#e8d8c0" stroke-width="2"/><rect x="-6" y="-1" width="12" height="8" fill="#e8d8c0"/></g>`;
+      if (S.sel === n.id) s += `<circle cx="${x}" cy="${y}" r="${r + 9}" fill="none" stroke="#ffffff" stroke-width="5"/>`;
+      s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${have ? color : '#111114'}" stroke="${have ? '#ffffff' : open ? color : '#6c6a72'}" stroke-width="4"/>`;
+      s += icon(n.id, x, y, n.big ? (r > 35 ? 6 : 5) : 4, have ? '#0e0e11' : open ? color : '#6c6a72');
+      if (n.ranks > 1) s += `<rect x="${x - 20}" y="${y + r - 8}" width="40" height="22" rx="4" fill="#0e0e11" stroke="${have ? color : '#6c6a72'}" stroke-width="2"/><text x="${x}" y="${y + r + 10}" text-anchor="middle" font-size="22" fill="#ffffff">${have}/${n.ranks}</text>`;
+      if (locked && n.big) s += `<g transform="translate(${x - r + 4} ${y + r - 6})"><circle r="13" fill="#24242a" stroke="#000000" stroke-width="3"/><path d="M-4 -1v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#c9c7cf" stroke-width="2"/><rect x="-6" y="-1" width="12" height="8" fill="#c9c7cf"/></g>`;
       nodes += s + '</g>';
     }
     svg.innerHTML = lines + nodes + names;
