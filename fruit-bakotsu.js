@@ -306,7 +306,7 @@
   // ---------- X awakened, Hoof Quake ----------
   // the horse rears and comes down: the ground splits outward, ghost fire erupts along the splits, a second stamp, and then it all goes up at once.
   // reach = how far the splits run (squashed to the ground's angle), stamp = the second blow, end = the great eruption (after the first blow), life = all gone
-  const QUAKE = { reach: 220, squash: .58, run: .34, stamp: .55, end: 1.15, life: 2.3, splits: 11, first: .2 };
+  const QUAKE = { big: 1.25, reach: 275, squash: .58, run: .34, stamp: .55, end: 1.15, life: 2.3, splits: 11, first: .2 };
   const QUAKES = [];
   const inQuake = (x, y, e) => hypot(e.x - x, (e.y - y) / (QUAKE.squash + .14)) < QUAKE.reach + e.r;
   function quake(p, mv, dt, W) {
@@ -354,9 +354,9 @@
       for (const pts of S.paths) {
         const legs = grow * (pts.length - 1);
         const each = (fn) => { for (let j = 0; j < legs && j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], u = min(1, legs - j); fn(ax, ay, lerp(ax, bx, u), lerp(ay, by, u), 1 - j / 7.5); } };
-        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, 24 * w + 6, '#120c18'));
-        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, 16 * w + 2, FIRE[4]));
-        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, (hot ? 12 : 8) * w, FIRE[hot ? 0 : 1]));
+        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, 30 * w + 8, '#120c18'));
+        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, 20 * w + 3, FIRE[4]));
+        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, (hot ? 15 : 10) * w, FIRE[hot ? 0 : 1]));
       }
       g.globalAlpha = was;
       for (const [born, much] of [[0, 1], [.1, .7], [QUAKE.stamp, 1.15], [QUAKE.end, 1.4]]) { const u = (t - born) / .45; if (u > 0 && u < 1) { const R = 20 + QUAKE.reach * much * sqrt(u); flat(g, S.x, S.y, R, u < .35 ? FIRE[0] : FIRE[2], 0, 0); flat(g, S.x, S.y, R - 5, FIRE[1], 3, floor(u * 20)); flat(g, S.x, S.y, R - 11, FIRE[3], 4, floor(u * 14)); } }
@@ -369,13 +369,13 @@
       const surge = t < QUAKE.end ? 0 : max(0, 1 - (t - QUAKE.end) / .7), die = clamp((QUAKE.life - t) / .7, 0, 1), beat = t >= QUAKE.stamp ? max(0, 1 - (t - QUAKE.stamp) / .35) : 0;
       for (const v of S.vents) {
         const age = t - v.at; if (age < 0) continue;
-        const high = (26 + 30 * v.big) * min(1, age / .12) * (1 + max(0, 1 - age / .3) * .9 + beat * .7 + surge * 2) * die; if (high < 6) continue;
-        add(v.y + 2, () => blaze(g, v.x, v.y + 2, 1, 9 + 5 * v.big + surge * 6, high, .1, now, v.seed + S.seed));
+        const high = QUAKE.big * (26 + 30 * v.big) * min(1, age / .12) * (1 + max(0, 1 - age / .3) * .9 + beat * .7 + surge * 2) * die; if (high < 6) continue;
+        add(v.y + 2, () => blaze(g, v.x, v.y + 2, 1, (9 + 5 * v.big + surge * 6) * QUAKE.big, high, .1, now, v.seed + S.seed));
       }
-      const mid = (56 * max(0, 1 - t / .5) + 40 + beat * 50 + surge * 130) * die;
-      if (mid > 8) add(S.y - 6, () => blaze(g, S.x, S.y + 2, 1, 26 + surge * 22, mid, 0, now, S.seed + 3));
+      const mid = QUAKE.big * (56 * max(0, 1 - t / .5) + 40 + beat * 50 + surge * 130) * die;
+      if (mid > 8) add(S.y - 6, () => blaze(g, S.x, S.y + 2, 1, (26 + surge * 22) * QUAKE.big, mid, 0, now, S.seed + 3));
       // blades of light thrown up with each blow
-      for (const [born, n, len] of [[0, 15, 66], [QUAKE.stamp, 17, 82], [QUAKE.end, 23, 130]]) { const u = (t - born) / .28; if (u > 0 && u < 1) add(S.y + 60, () => { burst(g, S.x, S.y - 10, n, 20 + u * 150, len * (1 - u), 13 * (1 - u) + 2, n, FIRE[4]); burst(g, S.x, S.y - 10, n, 22 + u * 150, len * .9 * (1 - u), 7 * (1 - u) + 1, n, u < .5 ? FIRE[0] : FIRE[2]); }); }
+      for (const [born, n, len] of [[0, 15, 82], [QUAKE.stamp, 17, 102], [QUAKE.end, 23, 162]]) { const u = (t - born) / .28; if (u > 0 && u < 1) add(S.y + 60, () => { burst(g, S.x, S.y - 10, n, 25 + u * 188, len * (1 - u), 16 * (1 - u) + 2, n, FIRE[4]); burst(g, S.x, S.y - 10, n, 27 + u * 188, len * .9 * (1 - u), 9 * (1 - u) + 1, n, u < .5 ? FIRE[0] : FIRE[2]); }); }
     }
   }
   // over everything: the flash of the first blow, and at the end the black and white frames and the cuts that part the screen
@@ -392,7 +392,7 @@
           for (let i = 0; i < 40; i++) { const a = (i + rnd(i)) / 40 * PI * 2, R = 40 + rnd(i + 7) * 80, L = 120 + rnd(i + 3) * 320; needle(g, S.x + cos(a) * R, S.y + sin(a) * R * .7, S.x + cos(a) * (R + L), S.y + sin(a) * (R + L) * .7, 6, col, .3); }
         } else {
           S.opened = 1; const segs = [];
-          for (let i = 0; i < 9; i++) { const a = i / 9 * PI + rnd(i + S.seed) * .3, L = 260 + rnd(i + 5) * 120, ox = (rnd(i + 11) - .5) * 90, oy = (rnd(i + 13) - .5) * 50 - 20; segs.push([S.x + ox - cos(a) * L, S.y + oy - sin(a) * L * .7, S.x + ox + cos(a) * L, S.y + oy + sin(a) * L * .7]); }
+          for (let i = 0; i < 9; i++) { const a = i / 9 * PI + rnd(i + S.seed) * .3, L = 325 + rnd(i + 5) * 150, ox = (rnd(i + 11) - .5) * 90, oy = (rnd(i + 13) - .5) * 50 - 20; segs.push([S.x + ox - cos(a) * L, S.y + oy - sin(a) * L * .7, S.x + ox + cos(a) * L, S.y + oy + sin(a) * L * .7]); }
           BOOMS.push({ x: S.x, y: S.y, segs, main: [segs[0], segs[3], segs[6]], t0: now });
         }
       }
