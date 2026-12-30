@@ -42,6 +42,11 @@ async function main() {
       await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Fang Crown', a.z === 'cast:ab_crown', JSON.stringify(a)); await wait(1200); await snap(P, 'crown'); const mid = await lost(); await wait(1500);
       const c = await lost(); check('the crown takes those inside it, never those outside', mid[0] > 0 && mid[1] > 0 && c[2] === 0 && c[3] === 0, JSON.stringify([mid, c]));
       check('most of it comes when the jaws shut', c[0] > mid[0] * 3, JSON.stringify([mid, c])); }
+    { await P.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(P); await foes([[120, 0], [-260, -90], [420, 140]], at); await wait(400);
+      await press(P, 'KeyC'); await wait(100); a = await info(P); check('awake, C is the Black Sun', a.z === 'cast:ab_sun', JSON.stringify(a)); await wait(2800); await snap(P, 'sun'); const mid = await lost(); await wait(4200); await snap(P, 'after');
+      const c = await lost(); check('the sun takes everyone on the island, near and far', mid.every((v) => v > 0), JSON.stringify(mid));
+      check('most of it comes when it bursts', c.every((v, i) => v > mid[i] * 2.5), JSON.stringify([mid, c]));
+      const art = await P.evaluate(() => Promise.all(['fx/abyss-sun.png', 'fx/black-sun.png'].map((u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.width); i.onerror = () => ok(0); i.src = u; })))); check('the sun and the lettering of its name load', art[0] === 9600 && art[1] === 792, JSON.stringify(art)); }
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Void Grip again', (await info(P)).z === 'cast:ab_z');
@@ -62,6 +67,10 @@ async function main() {
     { const at = await calm(Q); await foes([[115, 0], [190, 30]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
       await press(Q, 'KeyX'); await wait(1000); await snap(P, 'host-sees-crown'); await wait(2000);
       const c = await lost(); check('a guest’s Fang Crown hits the host’s enemies, in and shut', c[0] > 500 && c[1] > 500, JSON.stringify(c)); }
+    { await Q.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(Q); await foes([[120, 0], [-260, -90]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+      await press(Q, 'KeyC'); await wait(3200); await snap(P, 'host-sees-sun');
+      check('the host sees the sun from all the island away', (await P.evaluate(() => document.getElementById('game').width)) > 1500, String(await P.evaluate(() => document.getElementById('game').width))); await wait(4200);
+      const c = await lost(); check('a guest’s Black Sun hits the host’s enemies, taking and bursting', c.every((v) => v > 1000), JSON.stringify(c)); }
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[1]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));
