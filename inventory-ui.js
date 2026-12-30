@@ -415,5 +415,5 @@ window.INVUI = (() => {
     }
   }
   G() && G().IN.onDevice(() => S.isOpen && render());
-  return { get isOpen() { return S.isOpen; }, open, close, tick, state: S, render, css, detail, icon, tryOn, get mirror() { return glass; } };
+  return { get isOpen() { return S.isOpen; }, open, close, tick, state: S, render, css, detail, facts, icon, tryOn, get mirror() { return glass; } };
 })();
