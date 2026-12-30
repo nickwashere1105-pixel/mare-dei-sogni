@@ -127,6 +127,7 @@
   }
   // the moment the leg splits, here and on a friend's screen
   function cast(F, m, c, mine, W) {
+    if (m.cast === 'mochiburial') { bury(c, m, mine, W); return true; }
     if (m.cast === 'mochiginchaku') { const [x, y] = ringAt(c, W); RINGS.push({ x, y, t: 0, m, mine, punch: 0, hit: 0, lands: [], keys: Array.from({ length: 10 }, () => ({})) }); if (Math.hypot(x - W.player.x, y - W.player.y) < 420) { W.noise(.6, .18, 320); W.tone(80, .5, 'sine', .16, 120); W.shake(5); } return true; }
     if (m.cast === 'mochinagare') { SEAS.push({ x: c.x, y: c.y, a: c.a, g: Math.atan2(Math.sin(c.a) / SEA.flat, Math.cos(c.a)), t: 0, m, mine, got: new Set(), sd: (c.s % 628) / 100 }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 420) { W.noise(1, .22, 240); W.noise(.5, .12, 700); W.tone(58, .8, 'sine', .18, 40); W.shake(7); } return true; }
     if (m.cast === 'mochizangiri') { BUZZES.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, done: 0, met: new Set(), whirr: 0, trail: [] }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.45, .12, 500); W.tone(70, .5, 'sawtooth', .1, 190); } return true; }
@@ -171,7 +172,7 @@
       if (!still && !q.done) BUZZES.splice(i, 1); else if (q.t > BUZZ.slam + .7) BUZZES.splice(i, 1);
     }
   }
-  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z so far =================
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys =================
   const AWAKE = { time: 20, cd: 60 };
   const awakeOf = (p, me) => (p === me ? p.awake > 0 : !!(p.fk && p.fk[2]));
   function wake(p, W) {
@@ -249,8 +250,8 @@
         const S = sheet(key, w, h), d = S.img.data;
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
           const k = j * w + i, z = depth[k]; if (z < -1e8) continue;
-          const at = (di, dj) => (i + di < 0 || j + dj < 0 || i + di >= w || j + dj >= h ? -1e9 : depth[k + dj * w + di]), around = [at(1, 0), at(-1, 0), at(0, 1), at(0, -1)];
-          const nx = N[k * 2], ny = N[k * 2 + 1], lam = nx * LIGHT[0] + ny * LIGHT[1] + Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * LIGHT[2], black = H[k] + BAY[(j & 3) * 4 + (i & 3)] * .35 > .5, edge = around.some((v) => v < -1e8), crease = around.some((v) => v - z > 4);
+          const a = i < w - 1 ? depth[k + 1] : -1e9, b = i > 0 ? depth[k - 1] : -1e9, c1 = j < h - 1 ? depth[k + w] : -1e9, c2 = j > 0 ? depth[k - w] : -1e9;
+          const nx = N[k * 2], ny = N[k * 2 + 1], lam = nx * LIGHT[0] + ny * LIGHT[1] + Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * LIGHT[2], black = H[k] + BAY[(j & 3) * 4 + (i & 3)] * .35 > .5, edge = a < -1e8 || b < -1e8 || c1 < -1e8 || c2 < -1e8, crease = a - z > 4 || b - z > 4 || c1 - z > 4 || c2 - z > 4;
           if (black) { const c = HK[edge ? 4 : lam > .96 ? 0 : crease || lam > .8 ? 1 : lam > .45 ? 2 : lam > .2 ? 3 : 4], n = k * 4; d[n] = c[0]; d[n + 1] = c[1]; d[n + 2] = c[2]; d[n + 3] = 255; } else ink(d, k, edge ? 5 : crease ? 4 : toneOf(lam, i, j));
         }
         paste(ctx, S, x0, y0);
@@ -322,6 +323,171 @@
       return z;
     });
     for (let n = 0; n < 5; n++) { const x = q.x + HANG[n][0] * (.55 + .45 * k), y = q.y + HANG[n][2] + 8; ctx.fillStyle = 'rgba(20,14,36,.22)'; for (let j = -8; j <= 8; j += 2) { const w = even(24 * k * Math.sqrt(1 - (j / 10) ** 2)); ctx.fillRect(even(x) - w, even(y) + j, w * 2, 2); } }
+  }
+  // ---------- C awakened, Island Burial (Nick: "converts the terrain of an entire island into enormous masses of hardened mochi, engulfing settlements and mountains
+  // before compressing everything into a gigantic crushing mass") ----------
+  // reach = how far it takes on Dawn Island (the whole of it) · away = elsewhere · spread = seconds for the mochi to run out · gather = the masses start in · lift = the one mass is formed ·
+  // squeeze = it starts to close · crush = it lands · end · first = its share on burying · view = how far the view draws back
+  const BURY = { reach: 960, away: 430, spread: 1.2, gather: 2.5, lift: 3.9, squeeze: 5, crush: 5.45, end: 7, first: .2, view: 2.5 };
+  const BURIALS = [];
+  const burial = K.move('Island Burial', 'The whole island turns to mochi and swells into great masses that swallow everything on it, then all of it is pressed into one gigantic hardened mass that crushes whoever is buried.', 'mochiburial', 900, [1.1, .4, .6], 60, 130, 60, { short: 'Island Burial', knock: 0, jetBlow: 1 });
+  const hears = (q, W) => q.mine || Math.hypot(q.sx - W.player.x, q.sy - W.player.y) < 1000;
+  function bury(c, m, mine, W) {
+    const dawn = W.place().id === 'dawn', q = { sx: c.x, sy: c.y, x: dawn ? 720 : c.x + Math.cos(c.a) * 110, y: dawn ? 490 : c.y + Math.sin(c.a) * 110, rx: dawn ? 590 : 410, ry: dawn ? 385 : 270, dawn, reach: dawn ? BURY.reach : BURY.away, t: 0, m, mine, got: new Set(), done: false, beat: 0 };
+    // what is swallowed: everything that stands there (rocks, huts, trees) swells into a mass of its own, and more of them between
+    const all = (W.obstacles() || []).filter((o) => Math.hypot((o.x - q.x) / q.rx, (o.y - q.y) / q.ry) < 1).map((o) => [o.x, o.y]), stand = all.filter((o, i) => !all.slice(0, i).some((b) => Math.hypot(b[0] - o[0], b[1] - o[1]) < 70)).slice(0, 26);
+    const big = []; for (let i = 0; i < 13; i++) { const a = i * 2.39996 + .6, r = Math.sqrt((i + .5) / 13) * .74; big.push([q.x + Math.cos(a) * r * q.rx, q.y + 14 + Math.sin(a) * r * q.ry, 104 + (i * 37) % 52, 30 + (i * 23) % 24]); }
+    q.domes = [...big, ...stand.slice(0, 16).map(([x, y], i) => [x, y, 42 + (i * 29) % 24, 14 + (i * 17) % 10])].map(([x, y, r, h], i) => ({ x, y, r, h, at: .5 + Math.hypot(x - q.sx, y - q.sy) / 900 + (i % 4) * .09, turn: i * 1.7 }));
+    BURIALS.push(q);
+    if (hears(q, W)) { W.noise(1.6, .26, 160); W.noise(1, .14, 600); W.tone(36, 1.8, 'sine', .24, 14); W.tone(90, 1.2, 'sawtooth', .06, 60); W.shake(9); }
+  }
+  const frontB = (q) => q.reach * smooth(q.t / BURY.spread);
+  function burials(W, dt) {
+    for (let i = BURIALS.length - 1; i >= 0; i--) {
+      const q = BURIALS[i]; q.t += dt; const heard = hears(q, W);
+      if (q.mine && q.t < BURY.crush - .3) { const R = frontB(q); for (const t of W.targets()) if (!q.got.has(t) && Math.hypot(t.x - q.sx, t.y - q.sy) <= R + (t.r || 7)) { q.got.add(t); W.damage(t, { ...q.m, m: q.m.m * BURY.first, lunge: 0, uid: {}, buried: Math.max(.4, BURY.crush - q.t + .15), stag: 20, knock: .1 }, Math.atan2(t.y - q.y, t.x - q.x)); } }
+      for (const [at, k] of [[.5, 6], [1.2, 8], [1.9, 8], [BURY.gather, 9], [3.2, 9], [BURY.lift, 11], [4.5, 10], [BURY.squeeze, 8], [BURY.squeeze + .2, 9]]) if (q.t >= at && !(q.beat >= at)) { q.beat = at; if (heard) { W.shake(k); W.noise(.5, .18, 150 + k * 20); W.tone(34 + k * 4, .45, 'sine', .18, at >= BURY.squeeze ? 40 : -14); } }
+      if (!q.done && q.t >= BURY.crush) {
+        q.done = true;
+        if (q.mine) for (const t of W.targets()) if (q.got.has(t) || Math.hypot(t.x - q.sx, t.y - q.sy) <= q.reach + (t.r || 7)) W.damage(t, { ...q.m, m: q.m.m * (1 - BURY.first), lunge: 0, uid: {}, stag: q.m.stag, knock: 60 }, Math.atan2(t.y - q.y, t.x - q.x));
+        if (heard) { W.shake(20); W.noise(1.4, .34, 100); W.noise(.8, .24, 1200); W.noise(.5, .16, 3200); W.tone(30, 1.6, 'sine', .32, -10); W.tone(62, 1, 'sawtooth', .1, -40); if (q.mine) W.freeze(.18); }
+      }
+      if (q.t > BURY.end) BURIALS.splice(i, 1);
+    }
+  }
+  const BAKED = [[244, 200, 120], [217, 154, 72], [164, 100, 46]];
+  // ---- the island as mochi: heights over the whole of it, lit like the rest ----
+  let TERRA = null, GRAIN = null;
+  // quicker stand-ins for the sums done on every pixel of the island
+  const SINE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin(i / 1024 * 6.283185307));
+  const sin = (a) => SINE[(a * 162.9746617) & 1023], dist = (x, y) => Math.sqrt(x * x + y * y), cube = (v) => v * v * v;
+  const angle = (y, x) => { const ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, k = ax > ay ? ay / ax : ax / (ay || 1), b = k * (.785398 + .273 * (1 - k)), c = ax > ay ? b : 1.570796 - b, d = x < 0 ? 3.141593 - c : c; return y < 0 ? -d : d; };
+  const grain = () => { if (GRAIN) return GRAIN; GRAIN = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) GRAIN[j * 256 + i] = Math.sin(i * .098 + Math.sin(j * .147) * 2.1) * .6 + Math.sin(j * .122 + Math.sin(i * .073) * 2.6) * .4; return GRAIN; };
+  function terrain(ctx, q, W) {
+    const x0 = even(q.x - q.rx - 24), y0 = even(q.y - q.ry - 40), w = Math.ceil((q.rx * 2 + 48) / 2), h = Math.ceil((q.ry * 2 + 72) / 2);
+    if (!TERRA || TERRA.c.width !== w || TERRA.c.height !== h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); TERRA = { c, g, img: g.createImageData(w, h), H: new Float32Array(w * h), T: new Float32Array(w * h) }; }
+    // worked out 20 times a second and shown every frame: the whole island is a lot of pixels
+    const show = () => { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(TERRA.c, x0, y0, w * 2, h * 2); ctx.imageSmoothingEnabled = sm; }, tick = Math.floor(q.t * 20);
+    if (TERRA.q === q && TERRA.tick === tick) return show();
+    TERRA.q = q; TERRA.tick = tick;
+    const H = TERRA.H, T = TERRA.T, d = TERRA.img.data, N = grain(), front = frontB(q), burst = q.t - BURY.crush, pull = smooth((q.t - BURY.gather) / (BURY.lift + .5 - BURY.gather));
+    const sx = q.sx, sy = q.sy, t = q.t, hole = burst > 0 ? burst * 780 : 0;
+    // the sheet: the ground itself, run out from the pirate to the shore; ridges in it run inward while it is being gathered up
+    for (let j = 0; j < h; j++) {
+      const y = y0 + j * 2 + 1, ey = (y - q.y) / q.ry;
+      for (let i = 0; i < w; i++) {
+        const k = j * w + i, x = x0 + i * 2 + 1, ex = (x - q.x) / q.rx, g = N[((j & 255) << 8) | (i & 255)], e = Math.sqrt(ex * ex + ey * ey), far = dist(x - sx, y - sy);
+        let inside = Math.min((1.0 + .035 * g - e) * q.ry, front + 22 * g - far);
+        if (burst > 0) inside = Math.min(inside, dist(x - q.x, (y - q.y) * 1.4) + 46 * g - hole);
+        T[k] = 0; if (inside < 0) { H[k] = -1; continue; }
+        const edge = Math.min(1, inside / 26), c = dist(x - q.x, (y - q.y) * 1.45);
+        let z = 1.5 + 4 * Math.sqrt(edge) + edge * (1.4 * g + 1.6 * cube(Math.max(0, sin(c * .055 + t * (pull > 0 ? 9 : -9) + g * 1.6))));
+        if (front < q.reach && front - far < 60) z += 9 * Math.sin(Math.max(0, front - far) / 60 * Math.PI) * edge;
+        if (burst > 0) { const off = c - hole - 56; z += (30 + 12 * Math.sin(Math.atan2(y - q.y, x - q.x) * 17 + g * 2)) * Math.exp(-(off * off) / 1400) * Math.max(0, 1 - burst * .7); }
+        H[k] = z;
+      }
+    }
+    // the great masses: each swells where something stood, then slides to the middle and is swallowed there
+    for (const D of q.domes) {
+      const up = smooth((t - D.at) / .9); if (up <= 0 || burst > 0) continue;
+      const go = smooth((t - BURY.gather - ((D.r * 7) % 10) * .04) / 1.3), x = D.x + (q.x - D.x) * go * go, y = D.y + (q.y - D.y) * go * go, R = D.r * (.35 + .65 * up) * (1 - .45 * go), tall = D.h * up * (1 + .7 * Math.sin(go * Math.PI)) * (1 - go * go * .8) * (1 + .06 * Math.sin(t * 7 + D.r));
+      if (R < 3 || tall < .5) continue;
+      const i0 = Math.max(0, Math.floor((x - R * 1.2 - x0) / 2)), i1 = Math.min(w - 1, Math.ceil((x + R * 1.2 - x0) / 2)), j0 = Math.max(0, Math.floor((y - R * .85 - tall * 2 - y0) / 2)), j1 = Math.min(h - 1, Math.ceil((y + R * .85 - y0) / 2));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const k = j * w + i; if (H[k] < 0) continue;
+        const dx = (x0 + i * 2 + 1 - x) / R, raw = y0 + j * 2 + 1 - y; let dy = raw / (R * .7); if (dy < 0) dy = raw / (R * .7 + tall * 1.6); // its far side stands taller: a mound seen from above and in front
+        let a = dx * dx + dy * dy; if (a >= 1.4) continue;
+        const round = angle(dy, dx), e = Math.sqrt(a) * (1 + .09 * sin(round * 5 + D.turn) + .05 * sin(round * 9 - D.turn * 2)); if (e >= 1) continue;
+        // a soft peak with folds wound round it, as dough heaped up
+        const lift = 1 - e, fold = sin(round * 3 + e * 9 - t * 2.4 + D.turn), z = H[k] * .3 + 3 + tall * (.55 * Math.sqrt(1 - e * e) + .8 * lift * lift) * (1 + .13 * fold * Math.min(1, e * 2.5));
+        if (z > H[k]) { H[k] = z; T[k] = Math.max(0, lift - .5 + .1 * fold) * 2.4 * (D.h > 25 ? 1 : .6); }
+      }
+    }
+    // the pirates stand clear of it
+    for (const [, p] of W.crew()) {
+      if (p.state === 'dead') continue;
+      for (let j = Math.max(0, Math.floor((p.y - 36 - y0) / 2)); j <= Math.min(h - 1, Math.ceil((p.y + 8 - y0) / 2)); j++) for (let i = Math.max(0, Math.floor((p.x - 22 - x0) / 2)); i <= Math.min(w - 1, Math.ceil((p.x + 22 - x0) / 2)); i++) if (((x0 + i * 2 + 1 - p.x) / 18) ** 2 + ((y0 + j * 2 + 1 - p.y + 14) / 26) ** 2 < 1) H[j * w + i] = -1;
+    }
+    d.fill(0); const hard = smooth((t - BURY.gather + .5) / 1.6);
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+      const k = j * w + i, z = H[k];
+      if (z < 0) { if (j > 4 && H[k - w * 4] >= 0) { d[k * 4] = 20; d[k * 4 + 1] = 14; d[k * 4 + 2] = 36; d[k * 4 + 3] = 80; } continue; }
+      const l = H[k - 1], r = H[k + 1], u = H[k - w], dn = H[k + w];
+      if (l < 0 || r < 0 || u < 0 || dn < 0) { ink(d, k, 5); continue; }
+      const nx = (l - r) * .36, ny = (u - dn) * .36, n = Math.sqrt(nx * nx + ny * ny + 1);
+      const lam = (nx * LIGHT[0] + ny * LIGHT[1] + LIGHT[2]) / n, crease = l - z > 3.5 || u - z > 3.5 || r - z > 3.5;
+      if (T[k] * hard + BAY[(j & 3) * 4 + (i & 3)] * .22 > .34) { const C = BAKED[lam > .8 ? 0 : crease || lam < .42 ? 2 : 1], m = k * 4; d[m] = C[0]; d[m + 1] = C[1]; d[m + 2] = C[2]; d[m + 3] = 255; continue; } // the crown has baked hard
+      ink(d, k, crease ? 4 : toneOf(lam, i, j));
+    }
+    TERRA.g.putImageData(TERRA.img, 0, 0); show();
+  }
+  // the one gigantic mass: a ball of everything, turning, fed from the ground, blackening as it hardens, pressed smaller, then dropped
+  const KNOBS = Array.from({ length: 34 }, (_, i) => { const up = 1 - (i + .5) / 17, a = i * 2.39996; return { up, a, r: .2 + ((i * 29) % 13) / 70, when: ((i * 17) % 34) / 34 }; });
+  function great(ctx, q) {
+    const t = q.t, born = smooth((t - BURY.gather - .2) / (BURY.lift - BURY.gather)); if (born <= 0 || t >= BURY.crush) return;
+    const press = smooth((t - BURY.squeeze) / .3), drop = smooth((t - BURY.crush + .12) / .12), tremble = press > 0 ? Math.sin(t * 90) * 4 * press : 0;
+    const R = 240 * born * (1 - .34 * press), lift = (16 + 60 * smooth((t - BURY.lift + .5) / 1) + 24 * press) * (1 - drop), cx = q.x + tremble, cy = q.y - R * .5 - lift;
+    // its shadow
+    const sw = R * (1.2 - .2 * Math.min(1, lift / 100)); ctx.fillStyle = 'rgba(24,12,44,.3)'; for (let y = -sw * .45; y <= sw * .45; y += 2) { const half = even(sw * Math.sqrt(1 - (y / (sw * .46)) ** 2)); if (half > 0) ctx.fillRect(even(q.x) - half, even(q.y + y), half * 2, 2); }
+    const S = solid(q, cx - R * 1.3, cy - R * 1.3, cx + R * 1.3, Math.max(q.y + R * .75, cy + R * 1.3)), hard = (t - BURY.lift + .35) / (BURY.squeeze - BURY.lift + .35), turn = t * (1.3 + press * 4), black = (when) => (hard * 1.25 > when + .1 ? 1 : 0);
+    // the dough still drawn up out of the ground: thick roots all round, thinning as they stretch
+    const feed = 1 - smooth((t - BURY.lift - .3) / .7);
+    // one broad twisted column of it, wide on the ground; at the end it lets go from below and is drawn up into the mass
+    if (feed > 0) for (let k = 0; k <= 14; k++) { const u = k / 14; if (u < 1 - feed * 1.15) continue; const round = R * (.82 * (1 - u) ** 2 + .24), thick = R * (.13 + .07 * u + .06 * (1 - u) ** 3), y = q.y - (q.y - cy - R * .5) * u; for (let n = 0; n < 24; n++) { const a = n * .2618 + u * 2.6 - t * 3, wob = 1 + .14 * Math.sin(n * 2.4 + u * 5 - t * 8); S.ball(cx + Math.cos(a) * round * wob, y + Math.sin(a) * round * .45 * wob, -R * .35 + Math.sin(a) * round * .5, thick * wob, 0); } }
+    S.ball(cx, cy, 0, R * .82, black(.55));
+    for (let n = 0; n < 5; n++) for (let k = 0; k <= 70; k++) {
+      const up = -.92 + k / 70 * 1.84, a = n * 1.2566 + up * 2.4 + turn + .25 * Math.sin(up * 7 + n), flat = Math.sqrt(1 - up * up), x = Math.cos(a) * flat, z = Math.sin(a) * flat; if (z < -.3) continue;
+      const out = R * (.78 + .03 * Math.sin(t * 9 + n * 2 + up * 5)), thick = R * (.08 + .15 * flat) * (1 + .22 * Math.sin(up * 6.5 + n * 2.3));
+      S.ball(cx + x * out, cy - up * out, z * out, thick * (1 - press * .2), black(((n * 3) % 5) / 5 * .8));
+    }
+    for (let n = 0; n < 15; n++) { const up = .9 - n / 7.8, a = n * 2.39996 + turn * 1.25, flat = Math.sqrt(1 - up * up), out = R * (.9 + .05 * Math.sin(t * 7 + n)), z = Math.sin(a) * flat; if (z < -.2) continue; S.ball(cx + Math.cos(a) * flat * out, cy - up * out, z * out, R * (.12 + (n % 4) * .03) * (1 - press * .4), black(((n * 7) % 15) / 15 * .85)); }
+    S.paint(ctx);
+    const g = window.PX.pen(ctx), beat = Math.floor(t * 18);
+    if (hard > .25) for (let n = 0; n < 7; n++) { const a = n * .898 + beat * .7; spark(g, even(cx + Math.cos(a) * R * .8), even(cy + Math.sin(a) * R * .8), a, 30 + R * .22, beat + n); }
+    if (press > 0) for (let n = 0; n < 28; n++) { const a = n * .2244 + (beat % 2) * .1, from = R * 1.15 + (1 - press) * 90 + ((n * 37 + beat * 13) % 40); ray(g, cx, cy, a, from, from + 90); } // the air is drawn in
+    g.flush();
+  }
+  // where it lands: stills of black and white, rays, rings over the whole island, everything thrown up
+  function crash(ctx, q) {
+    const t = q.t - BURY.crush; if (t < 0) return; const x = q.x, y = q.y - 20;
+    if (t < .2) { ctx.fillStyle = t < .066 ? 'rgba(255,253,244,.94)' : t < .133 ? 'rgba(20,12,32,.88)' : 'rgba(243,232,210,.5)'; ctx.fillRect(x - 1600, y - 1000, 3200, 2000); }
+    const g = window.PX.pen(ctx);
+    if (t < .2) for (let n = 0; n < 40; n++) ray(g, x, y, n * .157 + (n % 3) * .03, 90 + (n % 5) * 24, 560 + (n % 4) * 90);
+    for (const [late, speed, col] of [[0, 900, '#fffdf4'], [.1, 760, '#ffb02a'], [.22, 640, '#d01c3c']]) { const a = t - late, r = 40 + a * speed; if (a < 0 || a > .75) continue; for (let b = 0; b < 6.283; b += 3 / r) { if (a > .45 && Math.sin(b * 23) < 0) continue; dot(g, x + Math.cos(b) * r, y + Math.sin(b) * r * .65, col, a < .5); if (a < .3) dot(g, x + Math.cos(b) * (r - 6), y + Math.sin(b) * (r - 6) * .65, col, true); } }
+    if (t < .5) for (let n = 0; n < 10; n++) spark(g, even(x + Math.cos(n * .63) * (60 + t * 300)), even(y + Math.sin(n * .63) * (40 + t * 180)), n * .63, 90, n + Math.floor(t * 20));
+    // torn lumps of it, each dragging a tail of stretched dough back toward the middle
+    if (t < .9) { const S = solid(q.shards || (q.shards = {}), x - 760, y - 500, x + 760, y + 340); for (let n = 0; n < 30; n++) { const a = n * 2.39996, v = 260 + ((n * 41) % 89) * 6, at = (u) => [x + Math.cos(a) * v * u, y + Math.sin(a) * v * u * .6 - (120 + (n * 31) % 160) * u * 2.2 + 420 * u * u], big = (20 + (n * 13) % 30) * (1 - t * .8), hard = n % 4 ? 1 : 0; if (big < 4) continue;
+        for (let k = 0; k <= 22; k++) { const u = k / 22, p = at(t * (.5 + .5 * u)), bend = Math.sin(u * 7 + n) * big * .22 * (1 - u); S.ball(p[0] - Math.sin(a) * bend, p[1] + Math.cos(a) * bend, n * .5 + u, Math.max(2, big * (.12 + .7 * u * u)), hard); }
+        const p = at(t); for (let k = 0; k < 4; k++) { const b = a + 1.3 + k * 1.7 + t * 5; S.ball(p[0] + Math.cos(b) * big * .65, p[1] + Math.sin(b) * big * .45, n * .5 + 2, big * (.42 + (k % 3) * .14), hard); } } g.flush(); S.paint(ctx); }
+    for (let n = 0; n < 90; n++) { const a = n * 2.39996, v = 150 + ((n * 53) % 97) * 4.5, px = x + Math.cos(a) * v * t, py = y + Math.sin(a) * v * t * .6 - (90 + (n * 31) % 140) * t * 2 + 260 * t * t; if (t < 1.3) { lump(g, px, py, n % 3 !== 0); if (n % 5 === 0) lump(g, px + 8, py + 4, true); } }
+    g.flush();
+  }
+  const burialOver = (ctx, W) => { for (const q of BURIALS) if (hears(q, W)) { if (q.t < BURY.end - .1) terrain(ctx, q, W); great(ctx, q); crash(ctx, q); title(ctx, q, W); } };
+  // the name, slammed on letter by letter like a Mega card (its pictures: fx/mochi-burial.png)
+  const TITLE = { from: .5, out: 3.4, gone: .4, gap: .07, cw: 132, ch: 150, step: 100, n: 7 };
+  const titleArt = typeof Image === 'function' ? new Image() : {}; titleArt.src = 'fx/mochi-burial.png'; // the check_*.js tools load this file without a browser
+  let titleBuf = null;
+  function title(ctx, q, W) {
+    const a = q.t - TITLE.from, out = Math.max(0, (q.t - TITLE.out) / TITLE.gone); if (a < 0 || out >= 1 || !titleArt.complete || !titleArt.width) return;
+    const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2); if (!titleBuf) titleBuf = document.createElement('canvas'); if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
+    const g = titleBuf.getContext('2d'), m = GW / 800 * .94, cx = GW / 2, cy = GH * .83, beat = Math.floor(a * 24), R = Math.hypot(GW, GH);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
+    const wedge = (col, t, half, from) => { g.fillStyle = col; g.beginPath(); g.moveTo(cx + Math.cos(t) * from, cy + Math.sin(t) * from * .5); g.lineTo(cx + Math.cos(t - half) * R, cy + Math.sin(t - half) * R); g.lineTo(cx + Math.cos(t + half) * R, cy + Math.sin(t + half) * R); g.fill(); };
+    g.globalAlpha = Math.max(0, .26 - a * .2) * (1 - out); for (let i = 0; i < 22; i++) wedge(['#fffdf4', '#f4c878', '#7a2a9c', '#f3e8d2'][i % 4], i * .2856 + a * .45, .035 + ((i * 7) % 5) * .011, 0);
+    g.globalAlpha = .8 * (1 - out) * (a < 1.2 ? 1 : .4); for (let i = 0; i < 36; i++) wedge(i % 3 ? '#fffdf4' : '#f4c878', ((i * 97 + beat * 61) % 628) / 100, .006 + (i % 4) * .002, GW * (.34 + ((i * 13 + beat) % 10) / 70));
+    g.globalAlpha = 1 - out;
+    for (let i = 0; i < TITLE.n; i++) {
+      const b = a - i * TITLE.gap; if (b < 0) continue;
+      const land = Math.min(1, b / .12), size = (1 + 2.2 * (1 - land) ** 2) * m * (1 + .5 * out), shake = b < .3 ? Math.sin(b * 90) * 5 * (.3 - b) / .3 : 0, x = cx + (i - (TITLE.n - 1) / 2) * TITLE.step * m, y = cy - (i - 3) * 7 * m + shake - out * 30;
+      g.drawImage(titleArt, i * TITLE.cw, 0, TITLE.cw, TITLE.ch, Math.round(x - TITLE.cw * size / 2), Math.round(y - TITLE.ch * size / 2), Math.round(TITLE.cw * size), Math.round(TITLE.ch * size));
+    }
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.imageSmoothingEnabled = sm;
+  }
+  // the view draws back over the whole island
+  let wideB = 1;
+  function zoom(Z, W) {
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.cast === 'mochiburial' && p.t < p.move.wu, big = casting || BURIALS.some((q) => hears(q, W) && q.t < BURY.end - .6);
+    wideB += Math.max(-.04, Math.min(.045, (big ? BURY.view : 1) - wideB)); Z.v = Math.max(Z.v, Math.round(wideB * 32) / 32);
   }
   // ---- mochi painted as it moves: a height for every art pixel (2 x 2), lit from the upper left, in the fruit's own tones, edged in its own violet ----
   const RGB = [[255, 253, 244], [243, 232, 210], [219, 201, 196], [188, 163, 180], [156, 127, 152], [112, 80, 112]];
@@ -402,12 +568,12 @@
       ground(ctx, p, even(p.x), even(p.y), p.x - 40, p.y - 24, p.x + 40, p.y + 24, (x, y) => { const d = Math.hypot(x, y / SEA.flat), a = Math.atan2(y, x), inside = 22 + 4 * Math.sin(a * 5 + t * 2.4) + 2 * Math.sin(a * 9 - t * 3) - d; return inside < 0 ? -1 : Math.min(1, inside / 9) * (3.4 + 1.8 * Math.sin(d * .34 - t * 7)); });
     }
   }
-  const reset = (p) => { p.awake = p.awakeCd = 0; SEAS.length = 0; SPLATS.length = 0; RINGS.length = 0; p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
-  const leave = () => { SEAS.length = 0; SPLATS.length = 0; RINGS.length = 0; STOMPS.length = 0; BUZZES.length = 0; };
+  const reset = (p) => { p.awake = p.awakeCd = 0; SEAS.length = 0; SPLATS.length = 0; RINGS.length = 0; BURIALS.length = 0; wideB = 1; p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
+  const leave = () => { SEAS.length = 0; SPLATS.length = 0; RINGS.length = 0; BURIALS.length = 0; STOMPS.length = 0; BUZZES.length = 0; };
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
   function world(W, dt) {
-    stomps(W, dt); buzzes(W, dt); seas(W, dt); rings(W, dt);
+    stomps(W, dt); buzzes(W, dt); seas(W, dt); rings(W, dt); burials(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid || m.clip === 'cast:mochiyanagi' || m.clip === 'cast:mochizangiri') continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
@@ -417,7 +583,7 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.ring) return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; if (m.sea) return t.def && t.def.boss ? undefined : { k: 'mochiwrap', time: m.sea }; if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
+  const hit = (t, m, a, d, W) => { if (m.buried) return t.def && t.def.boss ? undefined : { k: 'mochiburied', time: m.buried }; if (m.ring) return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; if (m.sea) return t.def && t.def.boss ? undefined : { k: 'mochiwrap', time: m.sea }; if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
     return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
@@ -932,7 +1098,7 @@
   }
   // what is over everybody this frame: body() leaves it here and over() draws them
   const ON_TOP = [];
-  const over = (ctx, now, W) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); bursts(ctx); holes(ctx, W); };
+  const over = (ctx, now, W) => { for (const draw of ON_TOP) draw(); ON_TOP.length = 0; shocks(ctx); bursts(ctx); holes(ctx, W); burialOver(ctx, W); };
   // what is held, carried to the end of the arm and pointed the way of the blow. cells = [x, y, colour] on the screen, hx, hy = the hand they were painted in
   function carried(g, cells, hx, hy, ex, ey, a) {
     if (!cells.length) return 0;
@@ -1047,6 +1213,9 @@
   // X awakened: the arms go up as the donuts open, then both are thrown forward and held there
   const call = { r: [3, -9], l: [-4, -8], ang: -95, angL: -85, lean: -4, wide: 6, crouch: 2 }, order = { r: [10, -1], l: [8, 1], lean: 6, wide: 8, crouch: 4 }, summon = [[0, { r, l: [2, 8] }], [.7, call], [1, { ...call, lean: -5 }], [1.4, order], [2.4, { ...order, lean: 5 }], [3, { r, l: [2, 8] }]];
 
+  // C awakened: both arms raised high and held while the island answers, then driven into the ground
+  const lifted = { r: [2, -10], l: [-3, -10], ang: -92, angL: -88, lean: -5, wide: 8, crouch: 1 }, driven = { r: [8, 9], l: [3, 9], lean: 8, wide: 10, crouch: 8 }, entomb = [[0, { r, l: [2, 8] }], [.4, lifted], [.85, { ...lifted, lean: -7 }], [1.15, driven], [2.3, { ...driven, lean: 7 }], [3, { r, l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: 'Body reshaping: every 8 s a hole opens where a blow is coming, and that blow does half damage.', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.',
@@ -1058,9 +1227,9 @@
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     things: (add, ctx, now, W) => { seaThings(add, ctx, W); ringThings(add, ctx, W); },
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    status: { mochidown: downed, mochiwrap: { hold: true, max: SEA.run + SEA.hold } }, // flat on their back after the third stomp; strong enemies are never thrown down
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz, mochinagare: pour, mochiginchaku: summon },
-    attack, use, cast, tick, world, hit, hurt, pack, body, under, over, reset, leave,
+    status: { mochiburied: { hold: true, max: 6 }, mochidown: downed, mochiwrap: { hold: true, max: SEA.run + SEA.hold } }, // flat on their back after the third stomp; strong enemies are never thrown down
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz, mochinagare: pour, mochiginchaku: summon, mochiburial: entomb },
+    zoom, attack, use, cast, tick, world, hit, hurt, pack, body, under, over, reset, leave,
   });
-  window.COMBAT.FRUITS.mochi.awake = [nagare, ginchaku, window.COMBAT.FRUITS.mochi.moves[2]];
+  window.COMBAT.FRUITS.mochi.awake = [nagare, ginchaku, burial];
 })();

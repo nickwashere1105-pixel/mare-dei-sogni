@@ -13,9 +13,9 @@ The stretched arms of Z and X fade from white mochi at the shoulder into Haki to
 
 ## Awakening (Mochi mastery max: the form key)
 
-20 s awake, then 60 s of rest, as the Ice. Built one move at a time, each shown to Nick. **Do not publish before X and C are built.**
+20 s awake, then 60 s of rest, as the Ice. Built one move at a time, each shown to Nick.
 Test: `node tools/test_mochi_awake.js` and `... online` (needs `peer`, PEER_DIR).
 
 - Z, Nagare Mochi (Nick's pick "Sticky sea"): the ground turns to mochi and flows 220 forward; ropes wind up whoever it reaches and hold them 2.2 s (captains less, a boss never), then squeeze. 420 damage (quarter on catching, the rest on the squeeze), 40 stamina, 12 s. Approved.
-- X, Mochi Ginchaku (Nick's pick "Ring of fists"): five donuts round the nearest enemy (210), Haki fists hammer in, then all five at once (knocks ordinary ones down). 560 damage, 46 stamina, 16 s. Film shown, waiting.
-- C: still the normal one while awake.
+- X, Mochi Ginchaku (Nick's pick "Ring of fists"): five donuts round the nearest enemy (210), Haki fists hammer in, then all five at once (knocks ordinary ones down). 560 damage, 46 stamina, 16 s. Approved.
+- C, Island Burial (Nick's own design): the camera pulls back, the island turns to mochi, great masses swallow what stands on it, everything is drawn into one gigantic mass that hardens with Haki and crashes down. Holds everyone caught (never a boss). 900 damage, 60 stamina, 60 s; reach 960 on Dawn Island, less elsewhere. Name on screen: シママイソウ (`fx/mochi-burial.png`). The island is repainted 20 times a second; about 20 ms a frame at the heaviest in headless Chromium. Film shown, waiting.
