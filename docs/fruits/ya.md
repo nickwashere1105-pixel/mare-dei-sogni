@@ -15,6 +15,7 @@
 - Checked: tools/test_ya.js, a two-player room (guest hits, host sees every move), frame time in the rain (worst 11.5 ms). Nick approved it for the normal game, 2026-12-26.
 
 ## Awakening (in progress: do not publish until Z, X and C are built)
-At full Arrow mastery, the G key: 20 s awake, 60 s wait. X and C are the ordinary ones until theirs are built.
+At full Arrow mastery, the G key: 20 s awake, 60 s wait. C is the ordinary one until its own is built.
 - Z, Arrow Network (Nick, 2026-12-30: "a network of arrows throughout the battlefield, controlling the movement and direction of anyone caught on them"): three rings of arrows (62, 128, 196) joined by more, for 5 s. Whoever touches one is carried along it (status `ya_net`; captains at under half speed, the greatest only lose posture). 90 when caught, then 40 every 0.9 s. Cooldown 14, stamina 40. Travels to friends in `pack`.
+- X, Giant Arrow Limbs (Nick, 2026-12-30: "covers the arms and legs with multiple layers of enormous arrow constructs. unleashes a relentless combination of punches, kicks, piercing strikes and projectile launches", with two reference pictures; drawn as this fruit's own white paper): punches, a kick, a drill (bites three times), six quick punches, then five great arrows, over 2.5 s. 50 a punch times the share in `COMBO`. Cooldown 18, stamina 55. Friends draw it from the move clip.
 - Tests: `tools/test_ya_awake.js`, `tools/test_ya_awake_online.js`.

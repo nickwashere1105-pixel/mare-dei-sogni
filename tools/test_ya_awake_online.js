@@ -44,6 +44,9 @@ async function main() {
     await snap(P, 'host-sees-net'); await wait(800); const b = await at(); check('and carries them on the host', a.every((q, i) => Math.hypot(b[i][0] - q[0], b[i][1] - q[1]) > 20), JSON.stringify([a, b]));
     check('the host has the net to draw', await P.evaluate(() => [...window.__game.mates.values()].some((q) => q.fk && q.fk.length === 8)));
     await wait(5000); const c = await lost(), d = await at(); await wait(1200); const f = await at(); check('then it ends and lets them go', (await lost()).join() === c.join() && d.every((q, i) => Math.hypot(f[i][0] - q[0], f[i][1] - q[1]) < 8) && await P.evaluate(() => !window.__E.some((e) => e.marks && e.marks.ya_net)), JSON.stringify([c, await lost(), d, f]));
+    await Q.evaluate(() => { window.__game.player.awake = 18; }); const here = await calm(Q); await wait(500); await foes([[70, 0], [160, 0]], here); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await press(Q, 'KeyX'); await wait(600); await snap(P, 'host-sees-limbs'); await wait(3500);
+    const x = await lost(); check('a guest’s Giant Arrow Limbs hit the host’s enemies', x[0] > 0 && x[1] > 0, JSON.stringify(x));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     check('the host sees it end', !(await seen())[0], JSON.stringify(await seen()));
   }

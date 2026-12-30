@@ -489,6 +489,7 @@
     // a friend's Bent Flight, told by the count they send
     if (p !== W.player && p.fk && p.fk.length > 3) { if (p.yaSeen !== undefined && p.fk[2] !== p.yaSeen) BENDS.push({ p, a: p.fk[3] / 100, t0: now }); p.yaSeen = p.fk[2]; }
     const me = p === W.player, on = p.fruit === 'ya' && (me ? p.claw !== 0 : !!p.claws), m = p.move;
+    if (giantOf(p)) { fx.lift = liftOf(p); return false; } // you stand on your giant legs
     if (!on || p.state !== 'attack' || !m) return false;
     if (clip === 'cast:yax') { TURNS.set(p, { p, m: { ...m, wu: m.wu || .35, act: m.act || .5, rec: m.rec || .35 }, a: p.face, seen: now }); return false; }
     if (clip === 'cast:yac') { // a friend's rain is only a picture, where their machine says it falls
@@ -613,6 +614,126 @@
   function awakeUnder(g, now, W) { for (const q of pirates(W)) { if (q.state !== 'dead' && (q === W.player ? q.awake > 0 : !!(q.fk && q.fk[4]))) stir(g, q, now); const N = netOf(q, W, now); if (N) netDraw(g, N, now); if (netting(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) base(g, q.x, q.y, now, q.t / q.move.wu, true); } } }
 
   const network = K.move('Arrow Network', 'A network of paper arrows shoots out all round you. Whoever touches one is carried the way it points and cut while it lasts. Captains are carried less; the greatest only lose balance.', 'yanet', 90, [.45, .3, .4], 40, 30, 14, { parts: 'yanet', short: 'Network', icon: 'ya_snare', knock: 0, radius: 0 });
+  // X awakened, Giant Arrow Limbs (Nick: "covers the arms and legs with multiple layers of enormous arrow constructs, unleashes a relentless combination of punches, kicks, piercing strikes and projectile launches")
+  // the combination: seconds after the wind-up, what, which side, share of the move's damage. A blow reaches its end HIT seconds after it starts
+  const COMBO = [[0, 'punch', 1, 1], [.22, 'punch', -1, 1], [.44, 'punch', 1, 1], [.68, 'kick', 1, 1.6], [1.02, 'drill', 1, 2.1], [1.5, 'punch', -1, .44], [1.59, 'punch', 1, .44], [1.68, 'punch', -1, .44], [1.77, 'punch', 1, .44], [1.86, 'punch', -1, .44], [1.95, 'punch', 1, .44], [2.2, 'launch', 1, 2.8]];
+  const HIT = { punch: .07, kick: .14, drill: .1, launch: .16 }, LONG = { punch: .22, kick: .34, drill: .46, launch: .5 };
+  const REACH = { punch: 104, kick: 100, drill: 176, launch: 270 };
+  const giantOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:yagiant';
+  function limbs(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(130, mv.wu, 'sawtooth', .07, 240); W.noise(mv.wu, .08, 1800); }
+    const t = p.t - mv.wu; if (t < 0) return;
+    mv.n = mv.n || 0; mv.done = mv.done || 0;
+    while (mv.n < COMBO.length && t >= COMBO[mv.n][0]) { const [, kind] = COMBO[mv.n++]; p.face = aim(p, REACH[kind], W); if (kind !== 'launch') W.walk(p, cos(p.face) * 6, sin(p.face) * 6); }
+    while (mv.done < mv.n && t >= COMBO[mv.done][0] + HIT[COMBO[mv.done][1]]) {
+      const [, kind, , share] = COMBO[mv.done++], c = cos(p.face), sn = sin(p.face), far = REACH[kind];
+      const struck = W.targets().filter((e) => {
+        const dx = e.x - p.x, dy = e.y - p.y, d = hypot(dx, dy), off = abs(wrapped(atan2(dy, dx) - p.face));
+        if (kind === 'kick') return d < far + e.r && off < 1.7;
+        if (kind === 'launch') return d < far + e.r && off < .75;
+        const along = dx * c + dy * sn, side = abs(dy * c - dx * sn); return along > -e.r && along < far + e.r && side < (kind === 'drill' ? 22 : 26) + e.r;
+      });
+      // the drill bites three times
+      for (let k = 0; k < (kind === 'drill' ? 3 : 1); k++) {
+        const blow = () => { for (const e of struck) if (e.alive !== false) W.damage(e, { ...mv, atk: mv.atk * share / (kind === 'drill' ? 3 : 1), stag: round(mv.stag * min(2, share)), knock: kind === 'kick' || kind === 'launch' ? 160 : kind === 'drill' ? 20 : 12 }, atan2(e.y - p.y, e.x - p.x)); };
+        if (k) W.later(k * .1, blow); else blow();
+      }
+      if (struck.length) { W.freeze(kind === 'punch' ? .03 : .08); W.shake(kind === 'punch' ? 4 : 9); }
+    }
+  }
+  // the noise of it, for everybody who is near
+  function limbSound(W) {
+    for (const q of pirates(W)) {
+      if (!giantOf(q) || hypot(q.x - W.player.x, q.y - W.player.y) > 420) continue;
+      const m = q.move, t = q.t - m.wu; if (t < 0) continue;
+      while ((m.heard || 0) < COMBO.length && t >= COMBO[m.heard || 0][0]) {
+        const [, kind] = COMBO[m.heard || 0]; m.heard = (m.heard || 0) + 1;
+        if (kind === 'punch') { W.noise(.12, .15, 900); W.tone(110, .12, 'square', .09, -60); }
+        else if (kind === 'kick') { W.noise(.3, .18, 600); W.tone(70, .3, 'sine', .2, -30); W.shake(5); }
+        else if (kind === 'drill') { W.tone(300, .45, 'sawtooth', .08, 900); W.noise(.45, .12, 3800); }
+        else { W.noise(.6, .24, 3000); W.tone(90, .5, 'square', .14, -50); W.tone(1500, .35, 'triangle', .07, -1100); W.shake(12); }
+      }
+    }
+  }
+  // cells of 2 x 2: everything inside a tapering limb, lit from above, outlined; a thin fold line where one layer of paper ends and the next begins
+  function column(g, ax, ay, bx, by, r0, r1, ribs) {
+    const dx = bx - ax, dy = by - ay, len = hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, R = max(r0, r1) + 3;
+    const x0 = floor((min(ax, bx) - R) / 2), x1 = ceil((max(ax, bx) + R) / 2), y0 = floor((min(ay, by) - R) / 2), y1 = ceil((max(ay, by) + R) / 2), up = ux >= 0 ? 1 : -1;
+    for (let j = y0; j <= y1; j++) {
+      let from = x0, was = null;
+      for (let i = x0; i <= x1 + 1; i++) {
+        let col = null;
+        if (i <= x1) {
+          const px = i * 2 + 1 - ax, py = j * 2 + 1 - ay, a = px * ux + py * uy, v = (py * ux - px * uy) * up, r = r0 + (r1 - r0) * clamp(a / len, 0, 1);
+          if (a >= -2 && a <= len + 2 && abs(v) <= r + 2) { const rib = ribs && a > 6 && a < len - 5 && ((a + abs(v) * .35) % ribs) < 2.4; col = abs(v) > r || a < 0 || a > len ? C.edge : rib ? C.deep : v > r * .5 ? C.fold : v > r * .2 ? C.paper : C.white; }
+        }
+        if (col !== was) { if (was) { g.fillStyle = was; g.fillRect(from * 2, j * 2, (i - from) * 2, 2); } was = col; from = i; }
+      }
+    }
+  }
+  const disc = (g, x, y, r, col) => { g.fillStyle = col; for (let j = -r; j <= r; j += 2) { const w = Math.sqrt(max(0, r * r - j * j)); g.fillRect(ev(x - w), ev(y + j), ev(w * 2) + 2, 2); } };
+  // the open end of a roll of paper: rim, white, the dark hole in the middle
+  const roll = (g, x, y, r) => { disc(g, x, y, r + 2, C.edge); disc(g, x, y, r, C.white); disc(g, x, y, r * .55, C.deep); disc(g, x + 1, y + 1, r * .25, C.edge); };
+  // an arm: three layers one outside another, each thicker than the last, and a fist of four great rolls; a drill has a turning point instead
+  function arm(g, sx, sy, fx, fy, big, spin, drill) {
+    const d = hypot(fx - sx, fy - sy) || 1, ux = (fx - sx) / d, uy = (fy - sy) / d, nx = -uy, ny = ux, R = 14 * big, at = (k, o = 0) => [sx + (fx - sx) * k + nx * o, sy + (fy - sy) * k + ny * o];
+    column(g, sx, sy, ...at(.4), 3.5 * big, 5 * big, 12);
+    column(g, ...at(.34), ...at(.68), 7 * big, 8.5 * big, 12);
+    column(g, ...at(.62), fx, fy, R * .8, R, 14);
+    // a band of paper wound once round the outer layer, its point standing free
+    const P = []; for (let i = 0; i <= 14; i++) { const k = i / 14, a = k * PI - PI / 2 + sin(spin) * .25; P.push(at(.55 + k * .4, sin(a) * (R + 3))); }
+    P.push([P[14][0] + ux * 9 + nx * 6, P[14][1] + uy * 9 + ny * 6]); paper(g, P, 4, 13, 11);
+    if (drill) {
+      const tip = [fx + ux * R * 3, fy + uy * R * 3];
+      fill(g, [[fx + nx * R, fy + ny * R], tip, [fx - nx * R, fy - ny * R]], C.white, C.edge);
+      for (let i = 0; i < 4; i++) { const k = ((spin / 7 + i / 4) % 1 + 1) % 1, r = R * (1 - k), x = fx + ux * R * 3 * k, y = fy + uy * R * 3 * k; fill(g, [[x + nx * r, y + ny * r], [x + ux * 6 + nx * r * .7, y + uy * 6 + ny * r * .7], [x + ux * 10 - nx * r, y + uy * 10 - ny * r], [x + ux * 4 - nx * r, y + uy * 4 - ny * r]], C.deep); }
+      return;
+    }
+    for (let i = 0; i < 4; i++) { const o = (i - 1.5) * R * .6, x0 = fx + nx * o, y0 = fy + ny * o, l = R * (i === 0 || i === 3 ? .75 : 1.05); column(g, x0 - ux * 2, y0 - uy * 2, x0 + ux * l, y0 + uy * l, R * .34, R * .34, 0); roll(g, x0 + ux * l, y0 + uy * l, R * .34); }
+  }
+  // a leg: two layers from hip to heel and a boot ending in an arrow's point
+  function leg(g, hx, hy, fx, fy, toe, big) {
+    const mx = (hx + fx) / 2, my = (hy + fy) / 2;
+    column(g, hx, hy, mx, my, 5 * big, 6 * big, 0); column(g, mx, my, fx, fy, 8 * big, 10 * big, 9);
+    const c = cos(toe), sn = sin(toe), R = 9 * big;
+    column(g, fx - c * 3, fy - sn * 2, fx + c * 8 * big, fy + sn * 6 * big, R, R * .9, 0);
+    fill(g, [[fx + c * 8 * big - sn * R * 1.3, fy + sn * 6 * big + c * R * .9], [fx + c * 22 * big, fy + sn * 15 * big], [fx + c * 8 * big + sn * R * 1.3, fy + sn * 6 * big - c * R * .9]], C.white, C.edge);
+  }
+  const LIFT = 16;
+  const liftOf = (q) => { const m = q.move, t = q.t - m.wu; return round(LIFT * clamp(q.t / (m.wu * .85), 0, 1) * (1 - clamp((t - m.act - m.rec * .3) / (m.rec * .7), 0, 1))); };
+  function giantLimbs(add, g, q, now) {
+    const m = q.move, t = q.t - m.wu, grow = clamp(q.t / (m.wu * .85), 0, 1), a = q.face, c = cos(a), sn = sin(a), big = .35 + .65 * grow, spin = now / 110;
+    const fade = clamp((t - m.act - m.rec * .3) / (m.rec * .7), 0, 1); if (fade >= 1) return;
+    let now_ = null; for (const b of COMBO) if (t >= b[0] && t < b[0] + LONG[b[1]]) now_ = b;
+    const out = (b) => { const u = (t - b[0]) / HIT[b[1]]; return u < 1 ? 1 - (1 - u) ** 2 : max(0, 1 - (t - b[0] - HIT[b[1]]) / (LONG[b[1]] - HIT[b[1]])); };
+    const up = liftOf(q);
+    for (const side of [1, -1]) {
+      const sx = q.x - sn * 8 * side, sy = q.y - 26 - up + c * 5 * side;
+      // at rest one fist is held out before you and the other drawn back behind, so both are seen
+      let fx = q.x - sn * 54 * side + c * (side > 0 ? 40 : -50), fy = q.y - 26 - up + c * 6 * side + sn * (side > 0 ? 26 : -30) + sin(now / 180 + side) * 2, drill = false, k = 0;
+      if (now_ && (now_[2] === side || now_[1] === 'launch')) {
+        const kind = now_[1]; if (kind !== 'kick') { k = out(now_); const far = kind === 'drill' ? REACH.drill - 46 : kind === 'launch' ? 58 : REACH.punch - 34, o = kind === 'launch' ? 13 * side : 4 * side; fx += (q.x + c * far - sn * o - fx) * k; fy += (q.y - 24 - up + sn * far * .8 + c * o * 2 - fy) * k; drill = kind === 'drill'; }
+      }
+      fx = sx + (fx - sx) * grow * (1 - fade); fy = sy + (fy - sy) * grow * (1 - fade);
+      const front = c * side > .3 || (abs(c) <= .3 && fy > q.y - 20);
+      add(q.y + (front ? 3 : -3), () => { arm(g, sx, sy, fx, fy, big * 1.3 * (1 - fade * .6) * (1 + k * .3), spin * (drill ? 3 : 1) * side, drill); if (k > .5) for (let i = 0; i < 9; i++) { const u = rnd(i + floor(now / 45)), v = (rnd(i * 3 + 1) - .5) * 44; paper(g, [[fx - c * (20 + u * 40) - sn * v, fy - sn * (20 + u * 40) + c * v], [fx - c * (4 + u * 20) - sn * v, fy - sn * (4 + u * 20) + c * v]], 3, 3, 3); } });
+    }
+    for (const side of [1, -1]) {
+      const hx = q.x - sn * 6 * side + c * 3 * side, hy = q.y - 10 - up + c * 3 * side; let fx = q.x - sn * 22 * side + c * 23 * side, fy = q.y + 1 + c * 3 * side, toe = c >= 0 ? .15 : PI - .15, size = big * (1 - fade);
+      const kick = now_ && now_[1] === 'kick' && now_[2] === side;
+      if (kick) { const u = clamp((t - now_[0]) / (HIT.kick * 1.6), 0, 1), w = a - 1.5 * side + 3 * side * (1 - (1 - u) ** 2), far = 22 + 58 * sin(min(1, (t - now_[0]) / LONG.kick) * PI); fx = q.x + cos(w) * far; fy = q.y - 14 + sin(w) * far * .65; toe = w; size = big * 2.2; }
+      if (size <= .05) continue;
+      add(q.y + (kick ? sin(a) > -.3 ? 5 : -5 : 2), () => { leg(g, hx, hy, fx, fy, toe, size * 1.05); if (kick) { const u = (t - now_[0]) / LONG.kick; if (u < .7) for (let i = 0; i < 14; i++) { const w = a - 1.5 * side + 3 * side * min(1, u * 2) - side * i * .09; fill(g, [[q.x + cos(w) * 92, q.y - 14 + sin(w) * 60], [q.x + cos(w) * (110 - i * 2), q.y - 14 + sin(w) * (72 - i)], [q.x + cos(w + side * .09) * 92, q.y - 14 + sin(w + side * .09) * 60]], C.white); } } });
+    }
+    // the last blow: the fists let loose five great arrows
+    const L = COMBO[COMBO.length - 1], u = (t - L[0] - HIT.launch * .5) / .3;
+    if (u > 0 && u < 1.4) add(q.y + 60, () => { for (let i = -2; i <= 2; i++) { const w = a + i * .28, head = 60 + min(1, u) * 210, tail = 40 + max(0, u - .35) * 220; if (head - tail < 20) continue; paper(g, [[q.x + cos(w) * tail, q.y - 20 + sin(w) * tail * .8], [q.x + cos(w) * head, q.y - 20 + sin(w) * head * .8]], 12, 32, 28); } if (u < .5) ring(g, q.x + c * 70, q.y - 20 + sn * 56, 24 + u * 90, a, C.white, 4); });
+    // while it grows, scraps fly up into place
+    if (grow < 1) add(q.y + 8, () => { for (let i = 0; i < 26; i++) { const w = i * 2.4, r = 70 * (1 - grow) + 8; scrap(g, q.x + cos(w) * r, q.y - 18 + sin(w) * r * .7, floor(now / 50) + i, i % 3 === 0); } });
+  }
+  function limbThings(add, g, now, W) { things(add, g, now, W); for (const q of pirates(W)) if (giantOf(q)) giantLimbs(add, g, q, now); }
+
+  const limbsMove = K.move('Giant Arrow Limbs', 'Layer on layer of paper arrows covers your arms and legs: punches, a kick, a drilling strike, a rain of blows and then great arrows loosed from your fists.', 'yagiant', 50, [.45, 2.5, .45], 55, 14, 18, { parts: 'yagiant', short: 'Limbs', icon: 'ya_turn', knock: 0, radius: 0 });
   K.add({
     id: 'ya',
     fruit: {
@@ -623,12 +744,14 @@
       passive: 'Bent Flight: once every 8 seconds, something shot at you from far off bends away. Marked Prey: whoever your Snare Shaft holds takes 15% more from your next arrow.', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
     icons: { ya_rain: ['s...s...s', 's...s...s', 's...s...s', 'sss.s.sss', '.s.sss.s.', '....s....', '.........', '.sssssss.', 's.......s'], ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch, 'cast:yanet': spread }, deal, gear: wake, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); awakeUnder(g, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => { const N = NETS.find((n) => n.p === p), out = [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100), p.awake > 0 ? 1 : 0]; if (N) out.push(N.x, N.y, round(N.t * 100) / 100); return out; }, world: (W, dt) => { world(W, dt); netTick(W, dt); },
-    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : `<kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Awakening`}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_net: { max: 6, boss: .5, tick: carried }, ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch, 'cast:yanet': spread, 'cast:yagiant': limbs }, deal, gear: wake, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); awakeUnder(g, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => { const N = NETS.find((n) => n.p === p), out = [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100), p.awake > 0 ? 1 : 0]; if (N) out.push(N.x, N.y, round(N.t * 100) / 100); return out; }, world: (W, dt) => { world(W, dt); netTick(W, dt); limbSound(W); },
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : `<kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Awakening`}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_net: { max: 6, boss: .5, tick: carried }, ya_snare: { hold: true, max: 2 } }, body, things: limbThings, style: 'Arrow Arms',
     reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); drop(BENDS, p); p.yaBent = 0; SPROUTS.delete(p); TURNS.delete(p); drop(NETS, p); p.awake = p.awakeCd = 0; }, leave: () => { NETS.length = 0; BENDS.length = 0; RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
     _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS, NETS },
   });
   const usual = window.COMBAT.FRUITS.ya.moves;
-  window.COMBAT.FRUITS.ya.awake = [network, usual[1], usual[2]]; // after add: it makes the fruit anew. X and C stay the ordinary ones until theirs are built
+  window.COMBAT.FRUITS.ya.awake = [network, limbsMove, usual[2]]; // after add: it makes the fruit anew. C stays the ordinary one until its own is built
   casts.yanet = casts.yac;
+  // fists held out, punching by turns while the blows go on
+  casts.yagiant = [[0, {}], [.6, { r: [-6, 4], l: [-4, 4], lean: -3, crouch: 5, wide: 8 }], [1, { r: [12, 0], l: [-5, 4], lean: 5, crouch: 3, wide: 8 }], [1.09, { r: [-5, 4], l: [12, 0], lean: 5, crouch: 3, wide: 8 }], [1.18, { r: [12, 0], l: [-5, 4], lean: 5, crouch: 3, wide: 8 }], [1.3, { r: [4, 2], l: [-6, 2], lean: -5, crouch: 2, wide: 9, hop: 3 }], [1.42, { r: [12, 2], l: [-6, 4], lean: 8, crouch: 3, wide: 9 }], [1.62, { r: [-5, 4], l: [12, 0], lean: 5, crouch: 4, wide: 8 }], [1.7, { r: [12, 0], l: [-5, 4], lean: 5, crouch: 4, wide: 8 }], [1.78, { r: [-5, 4], l: [12, 0], lean: 5, crouch: 4, wide: 8 }], [1.86, { r: [-6, 3], l: [-6, 3], lean: -6, crouch: 6, wide: 9 }], [1.92, { r: [12, 1], l: [11, 3], lean: 8, crouch: 3, wide: 9 }], [2.6, { r: [9, 2], l: [8, 4], lean: 3, crouch: 2, wide: 6 }], [3, {}]];
 })();

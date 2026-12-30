@@ -19,6 +19,11 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? '
   check('and never off the network', path.every((q) => [0, 1].every((i) => Math.hypot(q[i][0], q[i][1] / .7) < 215)), JSON.stringify(path));
   a = await info(); check('it goes on cutting them', a.hp[0] > early.hp[0] && a.hp[1] > early.hp[1], JSON.stringify([early.hp, a.hp])); check('it has a cooldown', a.fcd > 5, JSON.stringify(a));
   await run(3500); const end = await info(); await run(1500); a = await info(); check('it ends and lets go', a.hp.join() === end.hp.join() && await ev(() => !window.__game.enemies.some((e) => e.marks && e.marks.ya_net)), JSON.stringify([end, a]));
+  await calm(); await T.foes([['marine', 70, 0], ['marine', 160, 0], ['marine', -90, 0]]); await ev(() => { for (const e of window.__game.enemies) e.def = { ...e.def, evade: null, speed: 0 }; });
+  await T.key('KeyX', 50); await run(200); a = await info(); check('awake, X is the giant limbs', a.clip === 'cast:yagiant' && a.hp.every((h) => !h), JSON.stringify(a));
+  await run(700); const one = (await info()).hp; check('the punches land ahead, not behind', one[0] > 0 && one[2] === 0, JSON.stringify(one));
+  await run(1100); const two = (await info()).hp; check('the drill goes farther', two[1] > one[1], JSON.stringify([one, two]));
+  await run(3000); a = await info(); check('and it goes on to the last arrows', a.hp[0] > two[0] && a.hp[1] > two[1] && a.hp[2] === 0 && !a.clip, JSON.stringify([two, a]));
   await ev(() => { window.__game.player.awake = 0.5; }); await run(1200); a = await info(); check('the awakening ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
   await calm(); await T.key('KeyZ', 50); await run(150); check('afterwards Z is Snare Shaft again', (await info()).clip === 'cast:yaz');
   check('no errors in the game', !T.errors.length, T.errors.join(' | '));
