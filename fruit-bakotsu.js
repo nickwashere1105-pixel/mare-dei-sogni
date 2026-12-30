@@ -432,15 +432,15 @@
   function isleMap(S) {
     const r = (i) => rnd(i + S.seed), cuts = [], vents = [], RX = ISLE.rx * S.size, RY = ISLE.ry * S.size;
     // [from x, y, to x, y, how big, how far it bows, when]: four giant slashes one at a time, then the storm
-    ISLE.open.forEach((born, n) => { const b = [-.55, .5, -.12, 1.15][n], ox = S.cx + [-90, 110, 20, -30][n] * S.size, oy = S.cy + [-40, 30, 110, -10][n] * S.size, L = RX * [1.05, 1.1, 1.15, .75][n], way = n % 2 ? -1 : 1; cuts.push([ox - cos(b) * L * way, oy - sin(b) * L * way, ox + cos(b) * L * way, oy + sin(b) * L * way, 2, (n % 2 ? -1 : 1) * L * .22, born]); });
+    ISLE.open.forEach((born, n) => { const b = [-.55, .5, -.12, 1.15][n], ox = S.cx + [-90, 110, 20, -30][n] * S.size, oy = S.cy + [-40, 30, 110, -10][n] * S.size, L = RX * [1.05, 1.1, 1.15, .75][n], way = n % 2 ? -1 : 1; cuts.push([ox - cos(b) * L * way, oy - sin(b) * L * way, ox + cos(b) * L * way, oy + sin(b) * L * way, 2, 0, born]); });
     for (let i = 0; i < ISLE.cuts; i++) {
       const big = i % 8 === 0 ? 1 : 0, a = r(i * 3) * PI * 2, d = r(i * 5 + 1) ** .55 * ISLE.spread, x = S.cx + cos(a) * RX * d, y = S.cy + sin(a) * RY * d;
       const b = (r(i * 7) - .5) * (big ? 2.2 : 2.8), half = (big ? 170 + r(i * 11) * 180 : 34 + r(i * 11) * 80) * (.55 + .45 * S.size), way = i % 2 ? 1 : -1;
-      cuts.push([x - cos(b) * half * way, y - sin(b) * half * way, x + cos(b) * half * way, y + sin(b) * half * way, big, (r(i * 13) < .5 ? -1 : 1) * half * (.14 + r(i * 17) * .24), ISLE.from + ISLE.over * sqrt(i / ISLE.cuts)]);
+      cuts.push([x - cos(b) * half * way, y - sin(b) * half * way, x + cos(b) * half * way, y + sin(b) * half * way, big, 0, ISLE.from + ISLE.over * sqrt(i / ISLE.cuts)]);
     }
     for (let i = 0; i < 30; i++) { const a = (i * 2.4) % (PI * 2), d = sqrt((i + .5) / 30) * .92; vents.push({ x: ev(S.cx + cos(a) * RX * d), y: ev(S.cy + sin(a) * RY * d), at: .15 + 1.3 * d, kind: i % 5, big: .7 + r(i * 13) * .6 }); }
     const great = [[S.cx - RX * 1.25, S.cy + RY * .95, S.cx + RX * 1.25, S.cy - RY * .95], [S.cx - RX * 1.15, S.cy - RY * .9, S.cx + RX * 1.15, S.cy + RY * .9]];
-    great.forEach((q, n) => q.push(2, (n ? -1 : 1) * RX * .14));
+    great.forEach((q) => q.push(2, 0));
     return { cuts, vents, great };
   }
   function isleSeen(p, m, now, W) {
@@ -474,7 +474,7 @@
       if (mid > 8) add(S.y - 6, () => blaze(g, S.x, S.y + 2, 1, 30 + surge * 20, mid, 0, now, S.seed + 5));
     }
   }
-  // a curved slash from u0 to u1 of its sweep: dark edge, the fruit's teal, and a white heart riding the outer edge
+  // a slash from u0 to u1 of its sweep: dark edge, the fruit's teal, and a white heart riding the outer edge
   const RIM = '#0a1c22';
   function sickle(g, c, u0, u1, w, edge, col) {
     const [x0, y0, x1, y1, , bow] = c, dx = x1 - x0, dy = y1 - y0, L = hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, sg = bow < 0 ? -1 : 1, n = w > 20 ? 16 : 10;
@@ -487,6 +487,32 @@
   const along = (c, u) => { const dx = c[2] - c[0], dy = c[3] - c[1], L = hypot(dx, dy) || 1, h = 4 * u * (1 - u) * c[5]; return [c[0] + dx * u - dy / L * h, c[1] + dy * u + dx / L * h]; };
   // the glint at the edge's leading point
   function glint(g, x, y, r) { for (const [a, l] of [[0, 1], [PI / 2, .7], [PI / 4, .35], [-PI / 4, .35]]) needle(g, x - cos(a) * r * l, y - sin(a) * r * l, x + cos(a) * r * l, y + sin(a) * r * l, max(4, r * .16), FIRE[0]); }
+  // white-hot lightning crawling along a cut, a new path every other frame, with forks leaning off it
+  function crawl(g, c, u0, u1, seed, amp) {
+    const [x0, y0, x1, y1] = c, L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, n = max(3, round(L * (u1 - u0) / 26));
+    let px = 0, py = 0;
+    for (let j = 0; j <= n; j++) {
+      const u = u0 + (u1 - u0) * j / n, z = (rnd(seed + j * 3) - .5) * 2 * amp * (j && j < n ? 1 : 0), x = x0 + (x1 - x0) * u + nx * z, y = y0 + (y1 - y0) * u + ny * z;
+      if (j) { needle(g, px - 1, py - 1, x + 1, y + 1, 8, FIRE[3]); needle(g, px, py, x, y, 3, FIRE[0]); }
+      if (j % 4 === 2) { const side = rnd(seed + j) < .5 ? -1 : 1, f = amp * (1.4 + rnd(seed + j * 7) * 1.6), mx = x + nx * side * f * .6 + (x1 - x0) / L * f * .5, my = y + ny * side * f * .6 + (y1 - y0) / L * f * .5; needle(g, x, y, mx, my, 5, FIRE[2]); needle(g, mx, my, mx + nx * side * f * .4 + (x1 - x0) / L * f * .7, my + ny * side * f * .4 + (y1 - y0) / L * f * .7, 3, FIRE[1]); }
+      px = x; py = y;
+    }
+  }
+  // the air itself parts where a great cut passed: a black slit with burning lips that yawns and shuts
+  function tear(g, c, k, w) {
+    const open = k < 3 ? k / 3 : max(0, 1 - (k - 3) / 9); if (open <= 0) return;
+    const [x0, y0, x1, y1] = c, mid = [x0 + (x1 - x0) * .08, y0 + (y1 - y0) * .08, x0 + (x1 - x0) * .92, y0 + (y1 - y0) * .92];
+    needle(g, x0, y0, x1, y1, w * open + 10, FIRE[2]); needle(g, x0, y0, x1, y1, w * open + 4, FIRE[0]); needle(g, ...mid, w * open * .72, '#03080a');
+  }
+  // sparks flung off both sides of a cut as it lands
+  function sparks(g, c, k, n, speed, seed) {
+    const [x0, y0, x1, y1] = c, L = hypot(x1 - x0, y1 - y0) || 1, tx = (x1 - x0) / L, ty = (y1 - y0) / L, die = 1 - k / 9; if (die <= 0) return;
+    for (let j = 0; j < n; j++) {
+      const u = rnd(seed + j * 5), side = j % 2 ? 1 : -1, v = speed * (.3 + rnd(seed + j)) * (1 - 1 / (1 + k * .8)), dx = -ty * side + tx * .9, dy = tx * side + ty * .9;
+      const x = x0 + (x1 - x0) * u + dx * v, y = y0 + (y1 - y0) * u + dy * v + k * k * .8, l = 16 * die;
+      needle(g, x - dx * l, y - dy * l, x + dx * l * .3, y + dy * l * .3, 4 + 3 * die, j % 3 ? FIRE[0] : FIRE[2], .75);
+    }
+  }
   // the great slashes leave the ground open beneath them, still burning
   function isleGround(g, now, W) {
     for (const S of ISLES) {
@@ -539,16 +565,32 @@
       } else {
         const hush = (t - ISLE.lit) / (E - ISLE.lit);
         // what has already been cut hangs there as a thin line, under whatever is cutting now
-        for (const c of S.cuts) { const k = (t - c[6]) / .06; if (k < 4) continue; if (c[4]) sickle(g, c, 0, 1, c[4] > 1 ? 24 : 12, true); else if (k < 11) sickle(g, c, (k - 4) / 14, 1, 7, false, FIRE[2]); else sickle(g, c, .12, .88, 3, false, FIRE[1]); }
+        for (const c of S.cuts) { const k = (t - c[6]) / .06; if (k < 4) continue; if (c[4]) sickle(g, c, 0, 1, c[4] > 1 ? 14 : 8, true); else if (k < 11) sickle(g, c, (k - 4) / 14, 1, 7, false, FIRE[2]); else sickle(g, c, .12, .88, 3, false, FIRE[1]); }
+        // the tears lie under the blades
+        for (const c of S.cuts) { const k = (t - c[6]) / .06; if (c[4] && k >= 1.5 && k < 14) tear(g, c, k - 1.5, c[4] > 1 ? 46 : 24); }
+        const step = floor(now / 66);
         S.cuts.forEach((c, i) => {
-          const [x0, y0, x1, y1, big, , born] = c, k = (t - born) / .06; if (k < 0 || k >= 4) return;
-          const wide = big > 1 ? 104 : big ? 66 : 24, head = clamp(k / 1.2 + .15, 0, 1), tail = clamp((k - 2) / 2.4, 0, .75);
-          sickle(g, c, tail, head, wide * (1 - clamp((k - 2) / 2, 0, 1) * .6), big > 0);
-          if (big) { const [hx, hy] = along(c, head); if (k < 2.2) glint(g, hx, hy, big > 1 ? 90 : 48); else burst(g, x1, y1, 9, 8 + k * 9, 46 * (1 - k / 5), 8, i, FIRE[0]); }
-          if (big > 1) { if (k < .8) wash('rgba(230,255,240,.28)'); if (k >= 1) for (let j = 0; j < 16; j++) { const [sx, sy] = along(c, .12 + j / 20), a = r(j + i * 31) * PI * 2, v = (k - 1) * (14 + r(j + 9) * 30), l = 16 * (1 - k / 4.5); needle(g, sx + cos(a) * v, sy + sin(a) * v, sx + cos(a) * (v + l * 2), sy + sin(a) * (v + l * 2), 6, j % 3 ? FIRE[0] : FIRE[2]); } }
+          const [x0, y0, x1, y1, big, , born] = c, k = (t - born) / .06; if (k < 0 || k >= 12) return;
+          if (k < 4) {
+            const wide = big > 1 ? 96 : big ? 60 : 24, head = clamp(k / 1.2 + .15, 0, 1), tail = clamp((k - 2) / 2.4, 0, .75);
+            sickle(g, c, tail, head, wide * (1 - clamp((k - 2) / 2, 0, 1) * .6), big > 0);
+            const [hx, hy] = along(c, head); if (big && k < 2.2) glint(g, hx, hy, big > 1 ? 100 : 56);
+          }
+          if (big && k >= .5) {
+            const fade = 1 - k / 12;
+            if (k < 9) crawl(g, c, .06, .94, i * 97 + step * 13 + S.seed, (big > 1 ? 30 : 18) * fade + 4);
+            sparks(g, c, k - .5, big > 1 ? 44 : 18, big > 1 ? 130 : 80, i * 31 + S.seed);
+          } else if (!big && k >= 1 && k < 6 && i % 3 === 0) sparks(g, c, k - 1, 6, 56, i * 31 + S.seed);
+          if (big > 1) {
+            if (k < .8) wash('rgba(230,255,240,.28)');
+            // the blow at its middle: a cross of light and hard rays thrown wide
+            if (k >= .8 && k < 5) { const [mx, my] = along(c, .5), f = (k - .8) / 4.2; glint(g, mx, my, 190 * (1 - f) + 20); for (let j = 0; j < 14; j++) { const a = j / 14 * PI * 2 + r(i + j) * .4, d = 40 + f * 190, l = 90 * (1 - f) * (.4 + r(j + i * 3)); needle(g, mx + cos(a) * d, my + sin(a) * d * .7, mx + cos(a) * (d + l), my + sin(a) * (d + l) * .7, 9 * (1 - f) + 2, j % 3 ? FIRE[0] : FIRE[2]); } }
+          }
         });
+        // light racing down the lines that are still hanging
+        S.cuts.forEach((c, i) => { if ((t - c[6]) / .06 < 12 || (!c[4] && i % 3)) return; const u = (now / (260 + rnd(i) * 240) + rnd(i + 5)) % 1; if (u > .75) return; const [ax, ay] = along(c, u), [bx, by] = along(c, u + .25); needle(g, ax, ay, bx, by, c[4] ? 14 : 8, FIRE[0], .8); });
         // the silence: one after another they go white
-        if (hush > 0) S.cuts.forEach((c, i) => { const lit = hush * S.cuts.length * 1.15 - i; if (lit <= 0) return; sickle(g, c, 0, 1, c[4] ? (lit < 20 ? 34 : 20) : (lit < 20 ? 14 : 8), c[4] > 0); if (lit < 9) { const [x, y] = along(c, .5); glint(g, x, y, c[4] ? 44 : 22); } });
+        if (hush > 0) S.cuts.forEach((c, i) => { const lit = hush * S.cuts.length * 1.15 - i; if (lit <= 0) return; sickle(g, c, 0, 1, c[4] ? (lit < 20 ? 34 : 20) : (lit < 20 ? 14 : 8), c[4] > 0); if (lit < 9) { const [x, y] = along(c, .5); glint(g, x, y, c[4] ? 44 : 22); } if (c[4] && lit > 4) crawl(g, c, .08, .92, i * 97 + floor(now / 66) * 13, 12); });
       }
       // the name, huge, under the island
       const a = t - .45; if (isleName.width && a > 0 && a < 1.5) {
