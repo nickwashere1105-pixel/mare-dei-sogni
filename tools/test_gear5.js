@@ -36,6 +36,21 @@ async function main() {
     check('the ordinary enemies are swung behind the pirate and thrown far', [0, 1].every((i) => now[i].weak && now[i].x < -60 && moved[i] > 130), JSON.stringify([moved, now]));
     check('a captain only takes the blow', !now[2].weak && now[2].x > 0 && moved[2] < 80, JSON.stringify([moved, now]));
     check('nothing is left holding them', await P.evaluate(() => window.__E.every((e) => !e.marks)));
+    // Dawn Stamp: the two small stamps do nothing, the big one hits once
+    await wait(1500); const f2 = await still(P); await set([['marine', 64, -6], ['marine', 82, 6]], f2); await wait(400);
+    await P.keyboard.down('KeyX'); await wait(80); await P.keyboard.up('KeyX'); await wait(550); const early = await read(f2); await wait(900); const big = await read(f2); await wait(600); const later = await read(f2);
+    check('Dawn Stamp: the small stamps do no damage', early.every((e) => !e.lost), JSON.stringify(early));
+    check('Dawn Stamp: the big foot hits everybody under it, once', big.every((e, i) => e.lost > 0 && later[i].lost === e.lost), JSON.stringify([big, later]));
+    // Dawn Cymbal: one crash, ordinary enemies scatter, a captain stays
+    await wait(1500); const f3 = await still(P); await set([['marine', 64, -6], ['marine', 82, 8], ['sable', 62, 12]], f3); await wait(400);
+    const c0 = await read(f3); await cast(P, 'KeyC'); await wait(400); const c1 = await read(f3), ran = c1.map((e, i) => Math.round(Math.hypot(e.x - c0[i].x, e.y - c0[i].y)));
+    check('Dawn Cymbal: hits everybody between the plates', c1.every((e) => e.lost > 0), JSON.stringify(c1));
+    check('Dawn Cymbal: ordinary enemies scatter, a captain does not', ran[0] > 60 && ran[1] > 60 && ran[2] < 40, JSON.stringify(ran));
+    // Mole Pistol (third set of keys): the small fists on the way do nothing, the uppercut hits once
+    await press(P, 'Tab'); await wait(900); await press(P, 'Tab'); await wait(900);
+    await wait(1500); const f4 = await still(P); await set([['marine', 138, -6]], f4); await wait(400);
+    await P.keyboard.down('KeyZ'); await wait(80); await P.keyboard.up('KeyZ'); await wait(1400); const m1 = await read(f4); await wait(900); const m2 = await read(f4);
+    check('Mole Pistol: the uppercut reaches a far enemy and hits once', m1[0].lost > 0 && m2[0].lost === m1[0].lost, JSON.stringify([m1, m2]));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
     const code = await P.evaluate(() => document.querySelector('.roomcode').textContent.trim()), J = await open(), Q = J.page;
@@ -49,6 +64,16 @@ async function main() {
     check('a guest’s Dawn Whip swings and throws the host’s enemies', now.every((e, i) => e.lost > 0 && e.x < -60 && Math.hypot(e.x - was[i].x, e.y - was[i].y) > 130), JSON.stringify([was, now]));
     const seen = await Q.evaluate((from) => window.__game.enemies.filter((e) => e.alive).map((e) => ({ x: e.x - from[0], y: e.y - from[1] })), from);
     check('the guest sees them where the host has them', seen.length === 2 && seen.every((e) => now.some((q) => Math.hypot(q.x - e.x, q.y - e.y) < 14)), JSON.stringify([seen, now]));
+    await wait(1500); const f2 = await still(Q); await set([['marine', 64, -6], ['marine', 82, 6]], f2); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await cast(Q, 'KeyX'); await wait(500); const st = await read(f2);
+    check('a guest’s Dawn Stamp hits the host’s enemies', st.every((e) => e.lost > 0), JSON.stringify(st));
+    await wait(1500); const f3 = await still(Q); await set([['marine', 64, -6], ['marine', 82, 8]], f3); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    const c0 = await read(f3); await cast(Q, 'KeyC'); await wait(800); const c1 = await read(f3);
+    check('a guest’s Dawn Cymbal scatters the host’s enemies', c1.every((e, i) => e.lost > 0 && Math.hypot(e.x - c0[i].x, e.y - c0[i].y) > 60), JSON.stringify([c0, c1]));
+    await press(Q, 'Tab'); await wait(900); await press(Q, 'Tab'); await wait(900);
+    await wait(1500); const f4 = await still(Q); await set([['marine', 138, -6]], f4); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600);
+    await cast(Q, 'KeyZ'); await wait(800); const mm = await read(f4);
+    check('a guest’s Mole Pistol hits the host’s enemy', mm[0].lost > 0, JSON.stringify(mm));
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
   check('no errors in the game', !H.errors.length, H.errors.join(' | '));
