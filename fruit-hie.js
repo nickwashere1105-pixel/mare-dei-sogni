@@ -668,8 +668,12 @@
     hawkWing(L, 1, o, .96, 2, 0);
     for (let i = 0; i < 6; i++) quill(L, 34 - i, -7 + i * 2.6, 2 - (i % 2) * 9 + i * 2, -16 + i * 6.4, 4.4, 4, .4, -2); // the hackles, laid back over the shoulders
     trunk(L, [[22, 0], [28, -3], [34, -6], [43, -4]], 13.5, 10.5, 3, 5);
-    trunk(L, [[42, -6], [52, -13], [63, -8], [64, 1]], 7, 4, 5, 0); quill(L, 60, -5, 58, 15, 4.6, 6, .2, -5); // the hooked beak
-    quill(L, 41, 3, 56, 12, 4, 2, .15, 1);
+    const slab = (p, tone) => L.push({ p, tone, frost: 0, ax: [p[0][0], p[0][1], p[1][0], p[1][1]] });
+    slab([[41, -13], [64, -13], [67, -10], [67, 9], [57, 9], [57, 1], [41, 1]], 5); // the square beak
+    slab([[41, -13], [64, -13], [67, -10], [67, -7], [41, -7]], 6); // the light along its flat top
+    slab([[57, -2], [67, -2], [67, 9], [57, 9]], 4); // the blunt hook
+    slab([[47, -7], [52, -7], [52, -4], [47, -4]], 1); // the nostril
+    slab([[41, 3], [54, 4], [54, 12], [43, 11]], 3); // the lower jaw
     quill(L, 51, -12, 12, -18, 4.6, 6, .4, 3); // the brow
     return { L, eye: [44, -7] };
   }
@@ -680,6 +684,7 @@
     hawkTail(L, wave); hawkBody(L);
     for (const d of [-1, 1]) { for (let i = 0; i < 3; i++) quill(L, 36, d * (3 + i * 2), 6 - i * 4, d * (8 + i * 6), 4, 4, .4, -d * 2); }
     trunk(L, [[24, 0], [32, 0], [40, 0], [48, 0]], 11, 7.5, 3, 4);
+    L.push({ p: [[44, -7], [66, -7], [66, 7], [44, 7]], tone: 6, frost: 0, ax: [44, 0, 66, 0] }); // the square beak, from above
     quill(L, 44, 0, 70, 0, 6.2, 5, .3);
     return { L, eye: [47, -4] };
   }
