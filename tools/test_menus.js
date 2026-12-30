@@ -14,8 +14,14 @@ const check = (name, ok, extra = '') => { if (ok) passed++; else failed++; conso
   await press('Back'); await ev(() => { window.__game.player.fruit = null; window.__game.openMenu('pause'); }); await run(200);
   check('without a fruit there is no such line', !(await items()).some((t) => t.includes('Devil Fruit moves')));
   await ev(() => { window.__game.openMenu('quests'); }); await run(300);
-  check('the Quest Log opens at the top', await ev(() => { const b = document.querySelector('#mbody'); return b.scrollHeight > b.clientHeight && b.scrollTop === 0; }));
-  await T.key('ArrowDown'); await run(200); check('and a key goes down to its button', await ev(() => document.querySelector('#mbody').scrollTop > 0));
+  const cur = () => ev(() => [...document.querySelectorAll('#mbody .mi')].findIndex((b) => b.classList.contains('cur')));
+  const head = () => ev(() => document.querySelector('#mbody .entry h3').textContent);
+  const first = await head();
+  check('the Journal opens on its first quest', (await cur()) === 0 && !!first);
+  await T.key('ArrowDown'); await run(200); check('a key goes down to the next one, and the page shows it', (await cur()) === 1 && (await head()) !== first);
+  await T.key('Tab'); await run(300); check('Tab turns from the Journal to the Inventory', await ev(() => !window.__game.menu.open && window.INVUI.isOpen));
+  await T.key('Tab'); await run(200); await T.key('Tab'); await run(300); check('and on to the Map', await ev(() => window.__game.menu.open === 'map' && !window.INVUI.isOpen));
+  await ev(() => { window.__game.menu.stack = []; window.__game.menu.open = null; document.querySelector('#menu').classList.remove('on'); }); await run(200);
   await ev(() => { window.__game.openMenu('settings'); }); await run(200); await press('Sound: On');
   check('sound can be switched off', (await items()).includes('Sound: Off'));
   await page.reload();
