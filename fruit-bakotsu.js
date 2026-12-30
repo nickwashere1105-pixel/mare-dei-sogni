@@ -299,9 +299,10 @@
   // the sky goes dark for the storm
   function gloom(g, now, W) {
     let a = 0; for (const S of STORMS) { if (hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 700) continue; const t = stormTime(S, now); a = max(a, .72 * clamp((t + .3) / .3, 0, 1) * clamp((CUTSTORM.life - t) / .4, 0, 1)); }
-    for (const S of ISLES) { if (!near4(S, W)) continue; const t = isleTime(S, now); a = max(a, (t > ISLE.lit ? .74 : .62) * clamp((t + .6) / .5, 0, 1) * clamp((ISLE.life - t) / .6, 0, 1)); }
+    for (const S of ISLES) { if (!near4(S, W)) continue; const t = isleTime(S, now); a = max(a, (t > ISLE.lit ? .82 : .72) * clamp((t + .6) / .5, 0, 1) * clamp((ISLE.life - t) / .6, 0, 1)); }
     for (const S of QUAKES) { if (hypot(S.x - W.player.x, S.y - W.player.y) > 700) continue; const t = quakeTime(S, now); a = max(a, .66 * clamp((t + .4) / .4, 0, 1) * clamp((QUAKE.life - t) / .5, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#0c1420'; const V = W.view(); g.fillRect(V.x - 40, V.y - 40, V.w + 80, V.h + 80); g.globalAlpha = was;
+    isleGround(g, now, W);
   }
 
   // ---------- X awakened, Hoof Quake ----------
@@ -403,7 +404,7 @@
   // ---------- C awakened, Thousand Cuts: the whole island ----------
   // the horse comes down, ghost fire starts up all over, and cuts open across the island, ever faster; a silence while they light one by one,
   // then two cuts from shore to shore, the black and white frames, and everything parts. born = when the cuts start and for how long, lit = the silence, end = the two great cuts
-  const ISLE = { cuts: 230, from: .2, over: 1.75, lit: 2.0, end: 2.35, life: 3.3, rx: 580, ry: 350, spread: .95, first: .25, reach: 1400, away: 300, view: 2.5 };
+  const ISLE = { cuts: 150, open: [.2, .44, .64, .8], from: .84, over: 1.12, lit: 2.0, end: 2.35, life: 3.3, rx: 580, ry: 350, spread: .95, first: .25, reach: 1400, away: 300, view: 2.5 };
   const ISLES = [];
   const isleName = new Image(); isleName.src = 'fx/bako-name.png';
   const reaches = (W, S, e) => hypot(e.x - S.x, e.y - S.y) - (e.r || 8) <= (S.dawn ? ISLE.reach : ISLE.away) && (S.dawn || W.clear(S.x, S.y, e.x, e.y));
@@ -420,6 +421,7 @@
     const S = mv.S;
     // the first bite, as the cuts reach each one
     if (!mv.done) for (const e of W.targets()) if (!mv.got.has(e) && reaches(W, S, e) && t >= .3 + .9 * min(1, hypot(e.x - S.x, e.y - S.y) / 1100)) { mv.got.add(e); strike(e, ISLE.first); }
+    while ((mv.o || 0) < 4 && t >= ISLE.open[mv.o || 0]) { mv.o = (mv.o || 0) + 1; W.noise(.3, .28, 2600); W.tone(70, .3, 'sine', .28, -30); W.tone(1900, .22, 'triangle', .08, -1400); W.shake(20); W.freeze(.07); }
     while (mv.k < 40 && t >= ISLE.from + ISLE.over * sqrt(mv.k / 40)) { const n = mv.k++; W.noise(.05, .11, 3400 + n * 110); W.tone(700 + n * 45, .05, 'square', .045, -420); if (n % 8 === 0) W.tone(2500 + n * 30, .11, 'triangle', .06, -1200); W.shake(4 + n / 5); }
     if (t >= ISLE.lit && !mv.hush) { mv.hush = 1; W.tone(2600, ISLE.end - ISLE.lit, 'sine', .04, -1900); W.freeze(.12); }
     if (t >= ISLE.end && !mv.done) {
@@ -429,13 +431,16 @@
   }
   function isleMap(S) {
     const r = (i) => rnd(i + S.seed), cuts = [], vents = [], RX = ISLE.rx * S.size, RY = ISLE.ry * S.size;
+    // [from x, y, to x, y, how big, how far it bows, when]: four giant slashes one at a time, then the storm
+    ISLE.open.forEach((born, n) => { const b = [-.55, .5, -.12, 1.15][n], ox = S.cx + [-90, 110, 20, -30][n] * S.size, oy = S.cy + [-40, 30, 110, -10][n] * S.size, L = RX * [1.05, 1.1, 1.15, .75][n], way = n % 2 ? -1 : 1; cuts.push([ox - cos(b) * L * way, oy - sin(b) * L * way, ox + cos(b) * L * way, oy + sin(b) * L * way, 2, (n % 2 ? -1 : 1) * L * .22, born]); });
     for (let i = 0; i < ISLE.cuts; i++) {
-      const big = i % 9 === 0, a = r(i * 3) * PI * 2, d = r(i * 5 + 1) ** .55 * ISLE.spread, x = S.cx + cos(a) * RX * d, y = S.cy + sin(a) * RY * d;
-      const b = (r(i * 7) - .5) * (big ? 1.8 : 2.8), half = (big ? 150 + r(i * 11) * 170 : 24 + r(i * 11) * 80) * (.55 + .45 * S.size), way = i % 2 ? 1 : -1;
-      cuts.push([x - cos(b) * half * way, y - sin(b) * half * way, x + cos(b) * half * way, y + sin(b) * half * way, big]);
+      const big = i % 8 === 0 ? 1 : 0, a = r(i * 3) * PI * 2, d = r(i * 5 + 1) ** .55 * ISLE.spread, x = S.cx + cos(a) * RX * d, y = S.cy + sin(a) * RY * d;
+      const b = (r(i * 7) - .5) * (big ? 2.2 : 2.8), half = (big ? 170 + r(i * 11) * 180 : 34 + r(i * 11) * 80) * (.55 + .45 * S.size), way = i % 2 ? 1 : -1;
+      cuts.push([x - cos(b) * half * way, y - sin(b) * half * way, x + cos(b) * half * way, y + sin(b) * half * way, big, (r(i * 13) < .5 ? -1 : 1) * half * (.14 + r(i * 17) * .24), ISLE.from + ISLE.over * sqrt(i / ISLE.cuts)]);
     }
     for (let i = 0; i < 30; i++) { const a = (i * 2.4) % (PI * 2), d = sqrt((i + .5) / 30) * .92; vents.push({ x: ev(S.cx + cos(a) * RX * d), y: ev(S.cy + sin(a) * RY * d), at: .15 + 1.3 * d, kind: i % 5, big: .7 + r(i * 13) * .6 }); }
     const great = [[S.cx - RX * 1.25, S.cy + RY * .95, S.cx + RX * 1.25, S.cy - RY * .95], [S.cx - RX * 1.15, S.cy - RY * .9, S.cx + RX * 1.15, S.cy + RY * .9]];
+    great.forEach((q, n) => q.push(2, (n ? -1 : 1) * RX * .14));
     return { cuts, vents, great };
   }
   function isleSeen(p, m, now, W) {
@@ -461,12 +466,45 @@
       const surge = t < ISLE.end ? 0 : max(0, 1 - (t - ISLE.end) / .6), die = clamp((ISLE.life - t) / .7, 0, 1);
       for (const v of S.vents) {
         const age = t - v.at; if (age < 0) continue;
-        const k = v.big * min(1, age / .18) * (1 + surge * .7) * die * (.5 + .5 * S.size); if (k < .15) continue;
+        const k = v.big * min(1, age / .18) * (1 + surge * .7) * die * (.5 + .5 * S.size) * (t < ISLE.end ? .6 : 1); if (k < .15) continue;
         if (!burning) { burnt(now); burning = true; }
         add(v.y + 4, () => { const c = FLAMES[v.kind], w = ev(c.width * k), h = ev(c.height * k), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(c, v.x - w / 2, v.y + 4 - ev(176 * k), w, h); g.imageSmoothingEnabled = sm; });
       }
       const mid = (90 * max(0, 1 - t / .6) + 60 + surge * 120) * die;
       if (mid > 8) add(S.y - 6, () => blaze(g, S.x, S.y + 2, 1, 30 + surge * 20, mid, 0, now, S.seed + 5));
+    }
+  }
+  // a curved slash from u0 to u1 of its sweep: dark edge, the fruit's teal, and a white heart riding the outer edge
+  const RIM = '#0a1c22';
+  function sickle(g, c, u0, u1, w, edge, col) {
+    const [x0, y0, x1, y1, , bow] = c, dx = x1 - x0, dy = y1 - y0, L = hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, sg = bow < 0 ? -1 : 1, n = w > 20 ? 16 : 10;
+    if (u1 - u0 < .04 || w < 2) return;
+    const shape = (grow, thick, shift) => { const out = [], inn = []; for (let i = 0; i <= n; i++) { const q = i / n, u = u0 + (u1 - u0) * q, h = 4 * u * (1 - u) * bow, t = thick * sin(PI * min(1, q ** 2.1)) ** 1.1, o = h + sg * (t * .5 + grow + shift * w), m = h - sg * (t * .5 + grow - shift * w); out.push([x0 + dx * u + nx * o, y0 + dy * u + ny * o]); inn.push([x0 + dx * u + nx * m, y0 + dy * u + ny * m]); } return out.concat(inn.reverse()); };
+    if (col) { poly(g, shape(0, w, 0), col); return; }
+    if (edge) poly(g, shape(3, w, 0), RIM);
+    poly(g, shape(0, w, 0), FIRE[3]); poly(g, shape(0, w * .66, .12), FIRE[2]); poly(g, shape(0, w * .32, .27), FIRE[0]);
+  }
+  const along = (c, u) => { const dx = c[2] - c[0], dy = c[3] - c[1], L = hypot(dx, dy) || 1, h = 4 * u * (1 - u) * c[5]; return [c[0] + dx * u - dy / L * h, c[1] + dy * u + dx / L * h]; };
+  // the glint at the edge's leading point
+  function glint(g, x, y, r) { for (const [a, l] of [[0, 1], [PI / 2, .7], [PI / 4, .35], [-PI / 4, .35]]) needle(g, x - cos(a) * r * l, y - sin(a) * r * l, x + cos(a) * r * l, y + sin(a) * r * l, max(4, r * .16), FIRE[0]); }
+  // the great slashes leave the ground open beneath them, still burning
+  function isleGround(g, now, W) {
+    for (const S of ISLES) {
+      const t = isleTime(S, now); if (t < 0 || t > ISLE.life || !near4(S, W)) continue;
+      const die = clamp((ISLE.life - t) / .6, 0, 1), RX = ISLE.rx * S.size, RY = ISLE.ry * S.size;
+      S.cuts.forEach((c, i) => {
+        const [x0, y0, x1, y1, big, , born] = c; if (!big || t < born + .05) return;
+        // only the part of the cut over land
+        const inside = (u) => { const [x, y] = [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 26]; return hypot((x - S.cx) / RX, (y - S.cy) / RY) < .98; };
+        let a = 0, b = 1; while (a < 1 && !inside(a)) a += .05; while (b > a && !inside(b)) b -= .05;
+        const run = min(1, (t - born) / .12); b = a + (b - a) * run; if (b - a < .08) return;
+        const X0 = x0 + (x1 - x0) * a, Y0 = y0 + (y1 - y0) * a + 26, X1 = x0 + (x1 - x0) * b, Y1 = y0 + (y1 - y0) * b + 26, w = (big > 1 ? 30 : 16) * die, throb = (floor(t * 14 + i) & 1) * 2;
+        // a jagged crevice: black lips, teal fire deep inside, crumbs along it
+        const L = hypot(X1 - X0, Y1 - Y0), n = max(3, round(L / 34)), nx = -(Y1 - Y0) / L, ny = (X1 - X0) / L, spine = [];
+        for (let j = 0; j <= n; j++) { const u = j / n, z = j && j < n ? (rnd(i * 41 + j + S.seed) - .5) * 30 : 0; spine.push([X0 + (X1 - X0) * u + nx * z, Y0 + (Y1 - Y0) * u + ny * z, sin(PI * u) ** .6 * (.6 + .8 * rnd(i * 17 + j))]); }
+        for (const [thick, col, dy] of [[w * 1.5 + 4, '#2a2016', -2], [w * 1.3, '#04090b', 0], [w * .55 + throb, FIRE[4], 3], [w * .22, FIRE[2], 4]]) poly(g, spine.map(([x, y, k]) => [x, y + dy - thick * k / 2]).concat(spine.map(([x, y, k]) => [x, y + dy + thick * k / 2]).reverse()), col);
+        for (let j = 1; j < n; j++) { const [x, y] = spine[j], side = rnd(j + i) < .5 ? -1 : 1, d = w * (.9 + rnd(j * 3 + i)); dot(g, x + nx * side * d, y + ny * side * d, 6, '#04090b'); dot(g, x + nx * side * d, y + ny * side * d - 2, 4, '#4a3c28'); }
+      });
     }
   }
   function isleOver(g, now, W) {
@@ -476,42 +514,41 @@
       if (t < 0 || !near4(S, W)) continue;
       const V = W.view(), wash = (col) => { g.fillStyle = col; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }, r = (i) => rnd(i + S.seed);
       if (t < .08) wash('rgba(230,255,240,.7)');
-      // the rings from where the hooves came down
-      for (const [born, much] of [[0, 1], [.15, .7], [ISLE.end, 1.5]]) { const u = (t - born) / .7; if (u > 0 && u < 1) { const R = 30 + 700 * S.size * much * sqrt(u), [x, y] = born ? [S.cx, S.cy] : [S.x, S.y]; flat(g, x, y, R, u < .3 ? FIRE[0] : FIRE[2], 0, 0); flat(g, x, y, R - 6, FIRE[1], 3, floor(u * 20)); flat(g, x, y, R - 14, FIRE[3], 4, floor(u * 14)); } }
       const E = ISLE.end;
       if (t >= E && !S.boom) S.boom = now;
       const fl = S.boom ? (now - S.boom) / 1000 : -1;
       if (fl >= 0 && fl < .12) { // black with white cuts, then white with black ones
         const black = fl < .065, col = black ? '#ffffff' : BONE.o; wash(black ? '#120c18' : '#f1f7f4');
-        for (let i = 0; i < S.cuts.length; i += 3) { const [x0, y0, x1, y1, big] = S.cuts[i]; needle(g, x0, y0, x1, y1, big ? 12 : 4, col); }
-        for (const [x0, y0, x1, y1] of S.great) needle(g, x0, y0, x1, y1, 46, col);
+        for (let i = 0; i < S.cuts.length; i += 2) { const c = S.cuts[i]; sickle(g, c, 0, 1, c[4] ? 30 : 8, false, col); }
+        for (const q of S.great) sickle(g, q, 0, 1, 130, false, col);
         continue;
       }
       if (fl >= 0) { // everything parts down the middle, the halves drawing away, and splinters fly
-        if (!S.opened) { S.opened = 1; BOOMS.push({ x: W.player.x, y: max(S.cy, W.player.y) + 120, segs: [], main: [S.great[0], S.great[1], S.cuts[0].slice(0, 4)], t0: now }); }
+        if (!S.opened) { S.opened = 1; BOOMS.push({ x: W.player.x, y: max(S.cy, W.player.y) + 120, segs: [], main: [S.great[0].slice(0, 4), S.great[1].slice(0, 4), S.cuts[0].slice(0, 4)], t0: now }); }
         const k = fl - .12, f = k / (ISLE.life - E - .12);
         if (f < 1) {
           const gap = f * f * 60 + k * 40;
-          for (let i = 0; i < S.cuts.length; i += f > .4 ? 2 : 1) {
-            const [x0, y0, x1, y1, big] = S.cuts[i], L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, w = (big ? 22 : 8) * (1 - f);
+          for (let i = 0; i < S.cuts.length; i += f > .4 ? 3 : 2) {
+            const c = S.cuts[i], [x0, y0, x1, y1, big] = c, L = hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, w = (big ? 30 : 10) * (1 - f);
             if (w < 2) continue;
-            for (const side of [-1, 1]) needle(g, x0 + nx * side * gap, y0 + ny * side * gap, x1 + nx * side * gap, y1 + ny * side * gap, w, side < 0 ? FIRE[0] : FIRE[2]);
+            for (const side of [-1, 1]) sickle(g, [x0 + nx * side * gap, y0 + ny * side * gap, x1 + nx * side * gap, y1 + ny * side * gap, big, c[5]], f * .35, 1 - f * .35, w, false, side < 0 ? FIRE[0] : FIRE[2]);
           }
-          if (k < .35) for (const s of S.great) blade(g, ...s, 70 * (1 - k / .35));
+          if (k < .4) for (const q of S.great) sickle(g, q, k, 1, 120 * (1 - k / .4), true);
           for (let i = 0; i < 90; i++) { const a = r(i) * PI * 2, d = r(i + 7), x = S.cx + cos(a) * ISLE.rx * S.size * d, y = S.cy + sin(a) * ISLE.ry * S.size * d, b = r(i + 3) * PI * 2, v = 60 + r(i + 5) * 300, X = x + cos(b) * v * k, Y = y + sin(b) * v * k * .7 + k * k * 140, l = 18 * (1 - f); if (l > 3) needle(g, X - cos(b) * l, Y - sin(b) * l, X + cos(b) * l, Y + sin(b) * l, 6 * (1 - f) + 2, i % 3 ? FIRE[0] : FIRE[2]); }
         }
       } else {
         const hush = (t - ISLE.lit) / (E - ISLE.lit);
-        S.cuts.forEach(([x0, y0, x1, y1, big], i) => {
-          const born = ISLE.from + ISLE.over * sqrt(i / ISLE.cuts), k = (t - born) / .06; if (k < 0) return;
-          const wide = big ? 50 : 22, dx = x1 - x0, dy = y1 - y0;
-          if (k < 4) { const grow = clamp(k, .15, 1); blade(g, x0, y0, x0 + dx * grow, y0 + dy * grow, wide * (1 - clamp((k - 1) / 3, 0, 1) * .65), .6); if (k >= 1 && big) burst(g, x1, y1, 9, 10 + k * 8, 40 * (1 - k / 5), 8, i, FIRE[0]); }
-          else {
-            hair(g, x0, y0, x1, y1);
-            const lit = hush * ISLE.cuts * 1.1 - i; if (lit > 0) blade(g, x0, y0, x1, y1, big ? max(20, 50 - lit * .3) : max(8, 24 - lit * .2));
-            else if (big) blade(g, x0, y0, x1, y1, 14);
-          }
+        // what has already been cut hangs there as a thin line, under whatever is cutting now
+        for (const c of S.cuts) { const k = (t - c[6]) / .06; if (k < 4) continue; if (c[4]) sickle(g, c, 0, 1, c[4] > 1 ? 24 : 12, true); else if (k < 11) sickle(g, c, (k - 4) / 14, 1, 7, false, FIRE[2]); else sickle(g, c, .12, .88, 3, false, FIRE[1]); }
+        S.cuts.forEach((c, i) => {
+          const [x0, y0, x1, y1, big, , born] = c, k = (t - born) / .06; if (k < 0 || k >= 4) return;
+          const wide = big > 1 ? 104 : big ? 66 : 24, head = clamp(k / 1.2 + .15, 0, 1), tail = clamp((k - 2) / 2.4, 0, .75);
+          sickle(g, c, tail, head, wide * (1 - clamp((k - 2) / 2, 0, 1) * .6), big > 0);
+          if (big) { const [hx, hy] = along(c, head); if (k < 2.2) glint(g, hx, hy, big > 1 ? 90 : 48); else burst(g, x1, y1, 9, 8 + k * 9, 46 * (1 - k / 5), 8, i, FIRE[0]); }
+          if (big > 1) { if (k < .8) wash('rgba(230,255,240,.28)'); if (k >= 1) for (let j = 0; j < 16; j++) { const [sx, sy] = along(c, .12 + j / 20), a = r(j + i * 31) * PI * 2, v = (k - 1) * (14 + r(j + 9) * 30), l = 16 * (1 - k / 4.5); needle(g, sx + cos(a) * v, sy + sin(a) * v, sx + cos(a) * (v + l * 2), sy + sin(a) * (v + l * 2), 6, j % 3 ? FIRE[0] : FIRE[2]); } }
         });
+        // the silence: one after another they go white
+        if (hush > 0) S.cuts.forEach((c, i) => { const lit = hush * S.cuts.length * 1.15 - i; if (lit <= 0) return; sickle(g, c, 0, 1, c[4] ? (lit < 20 ? 34 : 20) : (lit < 20 ? 14 : 8), c[4] > 0); if (lit < 9) { const [x, y] = along(c, .5); glint(g, x, y, c[4] ? 44 : 22); } });
       }
       // the name, huge, under the island
       const a = t - .45; if (isleName.width && a > 0 && a < 1.5) {
