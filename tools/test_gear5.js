@@ -54,6 +54,10 @@ async function main() {
     await wait(1500); const f5 = await still(P); await set([['marine', 84, -4], ['marine', 150, 4]], f5); await wait(400);
     await P.keyboard.down('KeyX'); await wait(80); await P.keyboard.up('KeyX'); await wait(1150); const chain = await P.evaluate(() => (window.__game.player.move && window.__game.player.move.x || []).slice()); await wait(1200); const z = await read(f5);
     check('Lightning: hits everybody on its line, and knows where to jump', z.every((e) => e.lost > 0) && chain.length >= 6, JSON.stringify([chain, z]));
+    await wait(1500); const f6 = await still(P); await set([['marine', 90, 0]], f6); await wait(400);
+    await P.keyboard.down('KeyC'); await wait(80); await P.keyboard.up('KeyC'); await wait(1100); const gq = await P.evaluate(() => [window.__game.player.gig, window.__E[0].toon && window.__E[0].toon.k]);
+    await P.keyboard.down('KeyA'); await wait(900); await P.keyboard.up('KeyA'); const z6 = await read(f6);
+    check('Gigant: he becomes a giant, the landing shakes an enemy and nobody loses health', gq[0] > 0 && !!gq[1] && z6[0].lost === 0, JSON.stringify([gq, z6]));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
     const code = await P.evaluate(() => document.querySelector('.roomcode').textContent.trim()), J = await open(), Q = J.page;
@@ -80,6 +84,9 @@ async function main() {
     await wait(1500); const f5 = await still(Q); await set([['marine', 84, -4], ['marine', 150, 4]], f5); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await cast(Q, 'KeyX'); await wait(800); const z = await read(f5);
     check('a guest’s Lightning hits the host’s enemies', z.every((e) => e.lost > 0), JSON.stringify(z));
+    await wait(1500); const f6 = await still(Q); await set([['marine', 90, 0]], f6); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600);
+    await Q.keyboard.down('KeyC'); await wait(80); await Q.keyboard.up('KeyC'); await wait(1200); const hq = await P.evaluate(() => window.__E[0].toon && window.__E[0].toon.k); const z6 = await read(f6);
+    check('a guest’s Gigant shakes the host’s enemy without hurting it', !!hq && z6[0].lost === 0, JSON.stringify([hq, z6]));
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
   check('no errors in the game', !H.errors.length, H.errors.join(' | '));
