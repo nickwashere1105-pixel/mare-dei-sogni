@@ -16,3 +16,13 @@
 
 **Freezing:** visible steps (frost, ice climbing, solid, cracking), never a sudden blue enemy. A freeze is a `hold`.
 **Old version** (`a976371`): use it only for ideas.
+
+## Awakening (Ice mastery 4: hold the form key)
+
+20 s awake, then 60 s of rest. Z X C change while awake (`fruit-hie.js`, `awake: [beak, capsule, world]`); normal Ice Age and the rest stay as they were.
+
+- Z, Ice Block: Pheasant Beak: a great hawk of ice flies through everyone ahead and bursts.
+- X, Ice Time Capsule: seals those it reaches in one crystal, then bursts.
+- C, Frozen World (750, 60 s wait, so once per awakening): the sea and land freeze, an island-sized ice mountain bursts up and shatters. On Dawn Island it reaches the whole island and the view draws back (zoom hook, up to 2.5). Elsewhere it reaches 430 px and the view stays normal.
+
+Tests: `node tools/test_hie_awake.js` and `... online`.

@@ -896,7 +896,7 @@
   const flameState = () => { const F = COMBAT.RACE_FLAME[PC.race]; return F ? (player.flame ? F.on : F.off) : null; };
   // ----- Gears: gearOf() = the one that is on, gm(k) = its multiplier for k (1 when no Gear is on), movesOf() = the abilities on Z X C right now -----
   const GEARBY = Object.fromEntries(COMBAT.GEARS.map((G) => [G.id, G])), gearOf = (p = player) => GEARBY[p.gear] || null, gm = (k) => gm0(k) * (playerRef ? FK.stat(k, playerRef) : 1), gm0 = (k) => { const G = playerRef && gearOf(playerRef); if (!G && playerRef && playerRef.fruit === 'neko') return catMod(k); if (!G && playerRef && playerRef.fruit === 'gura') return quakeMod(k); if (!G && playerRef && playerRef.fruit === 'seiryu') return seiMod(k); let v = (G && G.mods && G.mods[k]) || 1; if (G && G.id === 'gear5') { if (k === 'stamCost' && nRank() >= 4) v *= .9; if (playerRef.gig > 0) v *= (['speed', 'atk', 'take'].includes(k) && G.gigant[k]) || (k === 'reach' && G.gigant.reach) || 1; } return v; };
-  const movesOf = (F, p = player) => { const G = F.gears && gearOf(p); if (F.full && p.form === 'dragon') return F.full.moves; if (F.hybrid && p.form === 'leopard' && F.leopard) return F.hybrid.moves.map((m, i) => F.leopard.moves[i] || m); if (F.hybrid && p.form === 'hybrid') return F.hybrid.moves; return G && G.sets ? G.moves.slice((p.g5 || 0) * 3, (p.g5 || 0) * 3 + 3) : (G && G.moves) || F.moves; };
+  const movesOf = (F, p = player) => { const G = F.gears && gearOf(p); if (F.awake && p.awake > 0) return F.awake; if (F.full && p.form === 'dragon') return F.full.moves; if (F.hybrid && p.form === 'leopard' && F.leopard) return F.hybrid.moves.map((m, i) => F.leopard.moves[i] || m); if (F.hybrid && p.form === 'hybrid') return F.hybrid.moves; return G && G.sets ? G.moves.slice((p.g5 || 0) * 3, (p.g5 || 0) * 3 + 3) : (G && G.moves) || F.moves; };
   const HOLD = .25, holdable = (i) => { const F = COMBAT.FRUITS[player.fruit], a = F && movesOf(F)[i]; return !!(a && a.hold); }, pickMove = (F, i) => { const a = movesOf(F)[i]; return a && a.hold && player.fheld ? a.hold : a; }; // seconds the key must stay down
   const N5 = GEARBY.gear5, nRank = () => (player.tf.gear5 || (player.tf.max && player.fruit === 'gomu') ? 5 : TRIAL.loan === 'gear5' ? 1 : player.forms.gear5 ? N5.ranks.filter((n) => player.nx >= n).length : 0), cdKey = (p = player) => (p.gear === 'gear5' && p.g5 ? 'gear5.' + p.g5 : p.gear || 'base'); // each set of techniques has its own cooldowns
   const gearWhy = (G) => (TRIAL.q === 'nika4' ? 'here only your own body counts' : !G.ready ? 'in development' : player.tf.max && player.fruit === 'gomu' ? '' : G.quest && player.tf[G.quest] ? '' : G.quest && !player.forms[G.quest] ? (TRIAL.loan === G.id ? '' : { snakeman: 'quest: The Uncatchable', gear5: 'quest: The Rhythm of Liberation' }[G.quest] || 'quest: The Weight of Haki') : masteryLv('gomu') < G.tier ? `needs mastery tier ${G.tier}` : G.haki && !HT.arm ? 'needs Armament Haki (Hardening)' : ''); // '' = you can use it
@@ -1264,7 +1264,7 @@
     if (m.from) for (const t of targets()) if (Math.hypot(t.x - x0, t.y - y0) < m.radius + t.r + 14) { p.hitSet.add(t); damageTarget(t, m, Math.atan2(t.y - y0, t.x - x0)); } // the air explodes where you were
     const list = m.chain ? chain(m) : null;
     const c = { x: Math.round(x0), y: Math.round(y0), a: p.face, tx: Math.round(tx), ty: Math.round(ty), aim: !!aim, room: !!p.buffs.room, s: Math.floor(Math.random() * 1e6), l: list };
-    castFx(F, m, c, true); tell({ k: 'ab', f: F.id, i: m.slot, c });
+    castFx(F, m, c, true); tell({ k: 'ab', f: F.id, i: m.slot, c, aw: p.awake > 0 ? 1 : 0 });
     if (m.buff) { p.buffs[m.buff.id] = { ...m.buff, t: m.buff.dur }; if (m.form) p.form = m.form; }
     if (m.heal) { p.healing = { left: m.heal.frac * p.maxHp * ST.healMul, rate: (m.heal.frac * p.maxHp * ST.healMul) / m.heal.dur }; tell({ k: 'heal', x: Math.round(p.x), y: Math.round(p.y), r: m.heal.r, f: m.heal.frac * 0.7, d: m.heal.dur }); train(F.id, 3); }
     if (!m.dmg) train(F.id, 2);
@@ -1912,7 +1912,7 @@
   // ---- messages ----
   function friendFx(from, m) { const q = mates.get(from);
     const mx = num(m.x, 0, WW), my = num(m.y, 0, WH), col = /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#fff';
-    if (m.k === 'ab' && Object.prototype.hasOwnProperty.call(COMBAT.FRUITS, m.f) && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = F.moves[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
+    if (m.k === 'ab' && Object.prototype.hasOwnProperty.call(COMBAT.FRUITS, m.f) && m.c && typeof m.c === 'object') { const F = COMBAT.FRUITS[m.f], a = ((m.aw && F.awake) || F.moves)[m.i | 0], c = m.c; if (a) castFx(F, a, { x: num(c.x, 0, WW), y: num(c.y, 0, WH), a: num(c.a, -7, 7), tx: num(c.tx, 0, WW), ty: num(c.ty, 0, WH), aim: !!c.aim, s: num(c.s, 1, 1e6, 1) | 0, l: Array.isArray(c.l) ? c.l.slice(0, 6).filter(Array.isArray).map((v) => [num(v[0], 0, WW), num(v[1], 0, WH)]) : null }, false); }
     if (m.k === 'brk') { const o = BREAKS[m.i | 0], i = obstacles.indexOf(o); if (o && m.l) { if (i >= 0) obstacles.splice(i, 1); o.gone = performance.now() + num(m.l, 1, 1e6); } else if (o) breakObj(o, num(m.a, -7, 7), true); }
     if (m.k === 'puff') PUFF(mx, my, num(m.b, 0, 131) | 0, num(m.a, -7, 7));
     if (m.k === 'toon') { const e = enemies.find((v) => v.id === m.i); if (e) e.toon = { k: cut(m.q, 6), t0: performance.now(), w: num(m.w, 0, 1), s: 1 }; }
@@ -2689,10 +2689,10 @@
   // =============== HUD ===============
   const hpEl = $('#hp'), stEl = $('#st');
   function fitCanvas() { const s = Math.max(1, Math.min(innerWidth / 640, innerHeight / 360)); cv.style.width = 640 * s + 'px'; cv.style.height = 360 * s + 'px'; } // the same size on the page, however far the view has drawn back
-  // a kit's zoom hook asks for a wider view (1 = as always, 2 = twice as much each way). Only on Dawn Island: the other places paint for the ordinary view
+  // a kit's zoom hook asks for a wider view (1 = as always, 2.5 = the most: all of Dawn Island). Only on Dawn Island: the other places paint for the ordinary view
   function viewSize() {
     const Z = { v: 1 }; if (PLACE.id === 'dawn') FK.each('zoom', Z, KW);
-    const k = Math.max(1, Math.min(2, Z.v)), w = Math.round(320 * k) * 2, h = Math.round(180 * k) * 2; if (w === VW && h === VH) return;
+    const k = Math.max(1, Math.min(2.5, Z.v)), w = Math.round(320 * k) * 2, h = Math.round(180 * k) * 2; if (w === VW && h === VH) return;
     VW = w; VH = h; cv.width = w; cv.height = h; over.width = w; over.height = h; ov.imageSmoothingEnabled = false; overUsed = false; LIGHT.clear(); // the screen-wide lights are painted again at the new size
   }
   const fitUi = () => document.documentElement.style.setProperty('--z', clamp(Math.min(innerWidth / 1280, innerHeight / 720), .5, 3).toFixed(3)); addEventListener('resize', () => { fitCanvas(); fitUi(); }); fitCanvas(); fitUi();
