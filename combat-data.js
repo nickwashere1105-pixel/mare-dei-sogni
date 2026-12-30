@@ -418,7 +418,7 @@ window.COMBAT = (() => {
         M('Gomu Gomu no Mole Pistol', 'You punch the ground and fists march out of it, each bigger, the last one a giant uppercut under somebody’s feet.', 'molepistol', 'parts2', 340, [.42, 1.6, .4], 26, 140, 9, { parts: 'mole', short: 'Mole Pistol', icon: 'n_mole', knock: 40, rank: 3, rig: { range: 260, speed: 330, steer: 5, dist: 300, full: 18 } }),
         // wide = half width of the bolt. Rocks stop it
         M('Gomu Gomu no Lightning', 'You leap up and the sky answers. Rubber does not mind: you catch the bolt and throw it, and it jumps from enemy to enemy.', 'gumlightning', 'parts2', 430, [.95, .18, .55], 40, 120, 19, { parts: 'bolt', short: 'Lightning', icon: 'n_bolt', knock: 90, rank: 4, cam: 14, rig: { range: 270, wide: 11, wave: 48, share: .4 } }),
-        M('Gomu Gomu no Gigant', 'You become a giant for ten seconds: long arms, heavy blows, slower steps. Gear 5 burns almost twice as fast.', 'gigant', 'parts2', 0, [.9, .1, .4], 36, 0, 40, { parts: 'gigant', short: 'Gigant', icon: 'n_gigant', rank: 5, rig: { dur: 10 } })] },
+        M('Gomu Gomu no Gigant', 'You stretch yourself sky high and land a giant for ten seconds: long arms, heavy blows, slower steps that shake the ground. Gear 5 burns almost twice as fast.', 'gigant', 'parts2', 0, [.9, .1, .4], 36, 0, 40, { parts: 'gigant', short: 'Gigant', icon: 'n_gigant', rank: 5, rig: { dur: 10 } })] },
   ];
   // HOW TO UNLOCK BOUNCEMAN: the quest "The Weight of Haki", given by Old Morrow. Every number can be changed here.
   // level = character level · mastery = share of the full Gomu mastery · gear3 = hits landed in Gear 3 (rank 5 = the last number) · wil = Willpower for Armament Haki, level 2
