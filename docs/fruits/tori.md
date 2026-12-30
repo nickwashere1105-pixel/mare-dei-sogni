@@ -49,3 +49,9 @@ Passives (built after Nick approved G, 22:41Z): 15% of the health a blow took gr
 Colours and flames (Nick 2026-12-27 09:37Z): every move, the two healing auras and the great bird of Z now use the hybrid form's muted blues with yellow inside, its flame wings, coat, talons and cuts. Nothing is see-through any more (this replaces the pale X and C). Damage and timing unchanged. Draw time: Z 17.7 ms and X 16 ms in the worst frames, headless.
 
 See-through (Nick 2026-12-27 10:03Z): all the fire is drawn at 0.7, each shape on one sheet so coats do not pile up solid. The pirate, the weapon and the impact frames stay solid. Drop in the normal game turned on 10:05Z (coordinator's pick, easy to change).
+
+## Awakening (being built, 2026-12-30; not to be published until all three awakened moves are built)
+- Hold the form key 0.6 s at full Phoenix mastery (a tap stays the Hybrid Form). 20 s awake with the wings out all the while, then 60 s of rest.
+- Z, Flame Comet (Nick picked this look): 0.75 s gathering, a leap, then the pirate is a comet of blue fire that falls up to 250 px away (180 ahead with no target). 420 damage in a 130 px ring, strong push, 9 s. Art painted by tools/make_comet.py (fx/tori-comet.png, fx/tori-burst.png). Never a whole phoenix at the end.
+- X and C: not built. While awake they are the normal Pyreapple and Transmigration.
+- Test: tools/test_tori_awake.js (and `online` with two players).
