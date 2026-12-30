@@ -376,7 +376,7 @@ html #hud .bar{box-sizing:border-box;width:auto;height:14px;margin:10px 0 0 26px
 html #hud .bar::after,html #hud .bar::before{display:none}
 html #hud #hp::before{display:block;content:"+";position:absolute;left:-26px;top:50%;width:18px;height:18px;margin-top:-10px;border:1px solid #fff;color:#fff;font:600 20px/16px var(--body);text-align:center}
 html #hud #hp::after{display:block;content:attr(data-v);position:absolute;left:100%;top:50%;margin-left:10px;transform:translateY(-50%);width:auto;height:auto;background:none;font-size:18px;font-weight:600;color:#fff;text-shadow:var(--edge)}
-html #hud #hp i{background:#fff}html #hud #hp b{background:var(--bad)}html #hud #hp.poison i{background:#9ac24a}
+html #hud #hp i{background:linear-gradient(#ff4a52,#c8141f)}html #hud #hp b{background:#ffd9a0}html #hud #hp.poison i{background:#9ac24a}
 html #hud #st{height:6px;margin-top:6px}html #hud #st i{background:#8fd6a8}html #hud #st b{background:#4a7058}html #hud #st.ex i{background:var(--gold)}
 html #coins{margin:8px 0 0;font-size:14px}html #party{grid-column:1;margin:0 0 8px;order:-2}html #status{margin:0}
 /* what is in your hands */
