@@ -11,10 +11,10 @@ window.FAMILIES = {
     xp: [60, 180, 400, 700],
     run: { stag: 1.5, stam: 0.75 },
     stam: 0.92,
-    // rank 3: a second finisher, a new move (family-moves.js). Press heavy during the last cut of the combo or within `within` seconds after it. So far the three sword families and great swords have one
-    finisher: { katana: { move: 'katfin', within: 0.6 }, katana2: { move: 'kat2fin', within: 0.6 }, katana3: { move: 'kat3fin', within: 0.6 }, greatblade: { move: 'gbfin', within: 0.6 } },
+    // rank 3: a second finisher, a new move (family-moves.js). Press heavy during the last cut of the combo or within `within` seconds after it. So far the three sword families, great swords and clubs have one
+    finisher: { katana: { move: 'katfin', within: 0.6 }, katana2: { move: 'kat2fin', within: 0.6 }, katana3: { move: 'kat3fin', within: 0.6 }, greatblade: { move: 'gbfin', within: 0.6 }, club: { move: 'clubfin', within: 0.6 } },
     names: { katana: 'Katana', katana2: 'Two swords', katana3: 'Three swords', greatblade: 'Great swords', club: 'Clubs and hammers', spear: 'Spears', staff: 'Staffs', cutlass: 'Cutlasses', daggers: 'Twin weapons', knuckles: 'Knuckles', pistol: 'Pistols', rifle: 'Rifles', slingshot: 'Slingshot', unarmed: 'Bare hands' },
-    says: { 2: 'Your running attack staggers more and costs less.', 3: { katana: 'Finish your combo, then heavy, for the Line Cut.', katana2: 'Finish your combo, then heavy, for the Cross Cut.', katana3: 'Finish your combo, then heavy, for the Triple Wheel.', greatblade: 'Finish your combo, then heavy, for the Half Moon.' }, 4: 'Weapon attacks cost less stamina.' },
+    says: { 2: 'Your running attack staggers more and costs less.', 3: { katana: 'Finish your combo, then heavy, for the Line Cut.', katana2: 'Finish your combo, then heavy, for the Cross Cut.', katana3: 'Finish your combo, then heavy, for the Triple Wheel.', greatblade: 'Finish your combo, then heavy, for the Half Moon.', club: 'Finish your combo, then heavy, for the Ground Crack.' }, 4: 'Weapon attacks cost less stamina.' },
   },
   // a family = a weapon kind as it is held (katana = one sword)
   kinds: {
