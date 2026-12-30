@@ -7,14 +7,14 @@ window.SHIPUI = (() => {
 
   // ================= wood =================
   // the pictures of these windows are drawn small, 400 × 225, and shown four times as big
-  // outline, inner shadow, shade, plate, rim light, rim bright, hot: the sticker look of the menus (ui.css)
-  const W = ['#15132a', '#1d1c27', '#2b2a36', '#34333f', '#ececf2', '#ffffff', '#ffd23a'];
+  // outline, inner shadow, shade, plate, rim light, rim bright, hot: the night look of the menus (ui.css)
+  const W = ['#000000', '#0a0a0c', '#0e0e11', '#17171c', '#55545c', '#c9c7cf', '#f0d488'];
   const kit = (g) => {
   const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   function board(x, y, w, h, seed = 1, deep = 0) { const round = (i, c) => { R(x + i + 2, y + i, w - 2 * i - 4, h - 2 * i, c); R(x + i, y + i + 2, w - 2 * i, h - 2 * i - 4, c); R(x + i + 1, y + i + 1, w - 2 * i - 2, h - 2 * i - 2, c); }; round(0, W[0]); round(1, W[4]); round(3, W[0]); round(4, deep ? W[2] : W[3]); }
   function plate(x, y, on, hot, down) { const p = down ? 1 : 0; R(x + 1, y, 24, 26, W[0]); R(x, y + 1, 26, 24, W[0]); R(x + 1, y + 1, 24, 24, on ? '#f4cc64' : hot ? W[6] : W[5]); R(x + 1, y + 24, 24, 1, on ? '#a87a2a' : W[2]); R(x + 2, y + 2, 22, 22, W[1]); R(x + 3, y + 3 + p, 20, 20 - p, on ? W[4] : hot ? W[4] : W[3]); R(x + 3, y + 3 + p, 20, 1, on || hot ? W[5] : W[4]); R(x + 3, y + 22, 20, 1, W[2]); return p; }
 
-  const paper = (x, y, w, h, seed = 1) => { R(x, y, w, h, '#6a6880'); R(x + 1, y + 1, w - 2, h - 2, '#2b2a36'); for (let i = 0; i < w * h / 420; i++) R(x + 2 + floor(rnd(i * 3 + seed) * (w - 6)), y + 2 + floor(rnd(i * 5 + seed) * (h - 5)), 2, 1, '#31303d'); };
+  const paper = (x, y, w, h, seed = 1) => { R(x, y, w, h, '#3a3940'); R(x + 1, y + 1, w - 2, h - 2, '#0e0e11'); for (let i = 0; i < w * h / 420; i++) R(x + 2 + floor(rnd(i * 3 + seed) * (w - 6)), y + 2 + floor(rnd(i * 5 + seed) * (h - 5)), 2, 1, '#121216'); };
   return { R, board, plate, paper }; };
 
   // ================= little pictures =================
