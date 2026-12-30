@@ -29,8 +29,8 @@
 
 20 s awake, then 60 s of rest. A tap of the key is the ROOM as always. **Not finished: do not publish until Z, X and C are built.**
 
-- Z, K-Room: Anesthesia: rules built (420 damage, straight line 270 px, numbs 2 s, no ROOM needed). Its pictures wait for Nick's pick of three looks.
+- Z, K-Room: Anesthesia: built with the look Nick picked (ROOM tunnel). 420 damage, a line 284 px that widens with the tunnel, numbs 2 s, no ROOM needed.
 - X, R-Room: Shock Wille: not built.
 - C, Puncture Wille (island-sized): not built.
 
-Test: `node tools/test_ope_awake.js`.
+Tests: `node tools/test_ope_awake.js` and `node tools/test_ope_awake_online.js` (needs `peer`).

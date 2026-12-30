@@ -4,7 +4,7 @@
 // The basic attack: inside your own ROOM the blows are three cuts that open farther away than the hand reaches, whatever you hold in it, or nothing. Outside it you fight as always.
 'use strict';
 (() => {
-  const { PI, sin, cos, atan2, hypot, floor, round, min, max } = Math;
+  const { PI, sin, cos, atan2, hypot, floor, round, min, max, sqrt } = Math;
 
   // ================= rules =================
   // m adds up to 3.8 (budget of the fruit standard: 3.5-4.6) · range = how far a cut opens (a katana reaches 32)
@@ -76,7 +76,7 @@
   }
   function crush(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const H = p.opeHeart; p.opeHeart = null; if (H && H.e.alive) W.damage(H.e, m, atan2(H.e.y - p.y, H.e.x - p.x)); }
   const mesOf = (q) => (q.state === 'attack' && q.move && (q.move.clip === 'cast:opemes' ? 'take' : q.move.clip === 'cast:opecrush' ? 'crush' : '')) || '';
-  function reset(p) { p.opeHeart = null; p.opeCd = 0; p.opeX = 0; p.opeG = 0; p.awake = p.awakeCd = 0; }
+  function reset(p) { FXA.length = 0; p.opeHeart = null; p.opeCd = 0; p.opeX = 0; p.opeG = 0; p.awake = p.awakeCd = 0; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
   const hit = (t, m) => (m.parts === 'opeanes' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
@@ -97,10 +97,10 @@
     if (p.state === 'dead' || !W.input.down('gear')) { p.opeG = 0; return; }
     const was = p.opeG || 0; p.opeG = was + dt; if (was < AWAKE.hold && p.opeG >= AWAKE.hold && !(p.awake > 0)) wake(p, W);
   }
-  // Z awakened, K-Room: Anesthesia: one giant blade thrust, with whatever you hold, through everyone in a straight line. It leaves them numb. far = how far it goes · side = how far to each side it takes
-  const ANES = { far: 270, side: 26, numb: 2 };
+  // Z awakened, K-Room: Anesthesia: one giant blade thrust, with whatever you hold, through everyone in a straight line. It leaves them numb. far = how far it goes · near, wide = how far to each side it takes, at the hand and at its far end
+  const ANES = { far: 284, near: 18, wide: 52, numb: 2 };
   const anes = window.FRUITKIT.move('K-Room: Anesthesia', 'A giant blade of ROOM light bursts from your hand through everyone in a long straight line and leaves them numb. Bosses only lose balance. No ROOM needed.', 'opeanes', 420, [.65, .25, .6], 40, 140, 12, { short: 'Anesthesia', parts: 'opeanes', icon: 'ope_gamma', knock: 20, pierce: .4 });
-  const lined = (p, t) => { const dx = t.x - p.x, dy = t.y - p.y, along = dx * cos(p.face) + dy * sin(p.face), across = dy * cos(p.face) - dx * sin(p.face); return along > 0 && along < ANES.far + t.r && Math.abs(across) < ANES.side + t.r; };
+  const lined = (p, t) => { const dx = t.x - p.x, dy = t.y - p.y, along = dx * cos(p.face) + dy * sin(p.face), across = dy * cos(p.face) - dx * sin(p.face); return along > 0 && along < ANES.far + t.r && Math.abs(across) < ANES.near + (ANES.wide - ANES.near) * min(1, along / ANES.far) + t.r; };
   function lance(p, m, dt, W) {
     if (m.done) return; const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < ANES.far ? p.lock : null; if (L && p.t < m.wu) p.face = atan2(L.y - p.y, L.x - p.x);
     if (p.t < m.wu) return; m.done = 1; for (const t of W.targets()) if (lined(p, t)) W.damage(t, m, p.face);
@@ -286,7 +286,7 @@
     const age = now - e.opeDeep; if (!(age >= 0 && age < 260)) return; const x = e.x, y = e.y - 16 - (e.z || 0), i = floor(age / 44), r = [6, 14, 16, 16, 14, 12][i], c = i < 3 ? C.white : C.cyan;
     for (const s of [-1, 1]) { bar(g, x - r, y - r * s, x + r, y + r * s, c); if (i > 0 && i < 4) bar(g, x - r + 2, y - r * s, x + r + 2, y + r * s, C.blue); }
   }
-  function under(g, now, W) { for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q) || mesOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { anesUnder(g, now, W); for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q) || mesOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const e of W.enemies()) if (e.opeDeep) deeper(g, e, now);
     for (const q of crewOf(W)) {
@@ -302,9 +302,11 @@
       if (n === 2) longCut(g, q, i); else arcCut(g, q, n, i);
       if (q.t >= m.wu + m.act * .3) { if (!m.opeHit) m.opeHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .3) / (m.act * .7 + m.rec); for (const e of m.opeHit) seam(g, e, n, k); }
     }
+    anesOver(g, now, W);
   }
   // the sound of the blade and of the space that opens: once for each cut, for whoever is near enough to hear it
-  function world(W) {
+  function world(W, dt) {
+    seeThrusts(W, dt);
     for (const q of crewOf(W)) {
       const mes = mesOf(q); if (mes && !q.move.opeHeard && q.t >= q.move.wu) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { if (mes === 'take') { W.noise(.1, .1, 1400); W.tone(330, .12, 'sine', .08, 500); W.tone(90, .14, 'sine', .12, 0, .2); W.tone(90, .14, 'sine', .1, 0, .42); } else { W.noise(.25, .16, 2600); W.tone(1900, .25, 'triangle', .06, -1600); W.tone(80, .45, 'sine', .15, -30, .03); W.shake(5); } } continue; }
       if (gammaOf(q) && !q.move.opeHeard) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(220, .65, 'triangle', .045, 900); W.tone(440, .5, 'sine', .035, 1500, .15); } continue; }
@@ -313,6 +315,186 @@
       W.noise(.08, .08, 3800); W.tone([760, 900, 520][n], n === 2 ? .22 : .1, 'triangle', .05, n === 2 ? -300 : 420);
       if (n === 2) { W.tone(1560, .3, 'sine', .035, -900, .03); W.noise(.2, .07, 1100); }
     }
+  }
+
+  // ================= the pictures of the Awakening =================
+  // Everything is painted art pixel by art pixel (2 x 2), in its own frame: u = how far along the thrust, v = how far across it. So it points anywhere and stays on the grid
+  const ink = (hex, a = 1) => { const n = parseInt(hex.slice(1), 16); return ((Math.round(a * 255) << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; };
+  const K = { out: ink('#070d36'), navy: ink(C.navy), deep: ink(C.deep), blue: ink(C.blue), cyan: ink(C.cyan), pale: ink(C.pale), white: ink(C.white), inside: ink('#1548bc', .3), glass: ink('#2f8cf0', .2) };
+  // a sheet of art pixels laid over a piece of the world
+  function makeSheet() { const c = document.createElement('canvas'), g = c.getContext('2d'); let im = null, px = null, w = 0, h = 0, x0 = 0, y0 = 0;
+    return {
+      open(ax, ay, bx, by) { x0 = floor(ax / 2) * 2; y0 = floor(ay / 2) * 2; w = max(1, Math.ceil((bx - x0) / 2)); h = max(1, Math.ceil((by - y0) / 2)); if (c.width < w || c.height < h) { c.width = max(c.width, w); c.height = max(c.height, h); im = null; } if (!im) { im = g.createImageData(c.width, c.height); px = new Uint32Array(im.data.buffer); } px.fill(0); },
+      each(fn) { const W0 = c.width; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const col = fn(x0 + i * 2 + 1, y0 + j * 2 + 1); if (col) px[j * W0 + i] = col; } },
+      set(x, y, col) { const i = floor((x - x0) / 2), j = floor((y - y0) / 2); if (i >= 0 && j >= 0 && i < w && j < h) px[j * c.width + i] = col; },
+      line(ax, ay, bx, by, col) { const n = max(1, Math.ceil(max(Math.abs(bx - ax), Math.abs(by - ay)) / 2)); for (let k = 0; k <= n; k++) this.set(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, col); },
+      put(out) { g.putImageData(im, 0, 0); const s0 = out.imageSmoothingEnabled; out.imageSmoothingEnabled = false; out.drawImage(c, 0, 0, w, h, x0, y0, w * 2, h * 2); out.imageSmoothingEnabled = s0; },
+    };
+  }
+  let SHEET = null; const sheetOf = () => SHEET || (SHEET = makeSheet());
+  const hash = (n) => { const v = sin(n * 127.1 + 31.7) * 43758.5453; return v - floor(v); };
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + .5) / 16), dith = (x, y) => BAYER[((y >> 1) & 3) * 4 + ((x >> 1) & 3)];
+  const frac = (v) => v - floor(v), clamp01 = (v) => max(0, min(1, v)), ease = (k) => 1 - (1 - k) ** 3;
+  const TUBE = { hand: 14, len: ANES.far - 14, r0: 13, r1: 64, out: .13, hold: .72, gone: 1.15 };
+  const FXA = []; // every thrust that is seen, mine or a friend's: x, y = the hand, a = where it points, t = seconds since the blow (negative while it gathers)
+  const radius = (u) => TUBE.r0 + (TUBE.r1 - TUBE.r0) * sin(clamp01(u / TUBE.len) * PI / 2) ** .8;
+  // the net of the ROOM wrapped round the tunnel: triangles and six-sided holes, turning about the blade
+  const net = (u, turn) => { const a = u / 19, b = turn * 3.1; return min(Math.abs(frac(b) - .5), Math.abs(frac(a + b * .5) - .5), Math.abs(frac(a - b * .5) - .5)); };
+  // a frame of one thrust: at(u, v) -> the world, and the box that holds a stretch of it
+  function frameOf(f) {
+    const c = cos(f.a), n = sin(f.a);
+    return { c, n, at: (u, v) => [f.x + c * u - n * v, f.y + n * u + c * v], uv: (x, y) => [(x - f.x) * c + (y - f.y) * n, (y - f.y) * c - (x - f.x) * n],
+      box(u0, u1, v) { const P = [this.at(u0, -v), this.at(u0, v), this.at(u1, -v), this.at(u1, v)]; return [min(...P.map((p) => p[0])), min(...P.map((p) => p[1])), max(...P.map((p) => p[0])), max(...P.map((p) => p[1]))]; } };
+  }
+  const lengthOf = (f) => TUBE.len * ease(clamp01(f.t / TUBE.out));
+  // behind everybody: the hollow of the tunnel and the far side of its net
+  function tubeBack(g, f) {
+    if (f.t < 0 || f.t >= TUBE.hold) return; const F = frameOf(f), L = lengthOf(f), S = sheetOf(); S.open(...F.box(-8, L + 20, TUBE.r1 + 18));
+    S.each((x, y) => {
+      const [u, v] = F.uv(x, y); if (u < 0 || u > L + 14) return 0; const R = radius(u), w = v / R; if (Math.abs(w) > 1 || u > L + 14 * sqrt(1 - w * w)) return 0;
+      const th = PI - Math.asin(w), d = net(u - f.t * 90, th + f.t * 2.2);
+      if (d < .08) return Math.abs(w) > .66 ? K.cyan : dith(x, y) < (Math.abs(w) > .5 ? .6 : .3) ? K.blue : K.inside;
+      return K.inside;
+    });
+    // the back half of the mouth
+    mouth(S, F, L, f, false); S.put(g);
+  }
+  // the ring the tunnel ends in: front = the half nearer the eye
+  function mouth(S, F, L, f, front) {
+    if (f.t < .02) return; const R = radius(L) * (1 + .07 * sin(f.t * 34)), beat = floor(f.t * 20) % 2;
+    for (let k = 0; k <= 120; k++) {
+      const b = -PI / 2 + k / 120 * PI, side = front ? 1 : -1, cu = cos(b) * side, cv = sin(b);
+      for (const [off, col] of [[9, K.out], [7, K.navy], [5, K.cyan], [3, beat ? K.white : K.cyan], [1, K.white], [-1, K.cyan], [-3, K.blue], [-5, K.out]]) { const p = F.at(L + cu * (13 + off * .5), cv * (R + off)); S.set(p[0], p[1], col); S.set(p[0] + 1, p[1], col); }
+    }
+  }
+  // one curved katana of light, the length of the thrust: blunt dark back, ridge, wavy white temper line, the point swept up
+  function bladeAt(f, F, L, x, y, grow) {
+    let [u, v] = F.uv(x, y); if (u < -6 || u > L + 18) return 0;
+    const up = F.c < -.05 ? -1 : 1; v *= up; const q = clamp01(u / (L + 18)), half = 13 * grow, k = clamp01((q - .84) / .16), lift = -13 * q ** 2.2 * clamp01(L / TUBE.len);
+    const top = -half * .55 + lift, edge = half * (1 - .15 * q) + lift, bot = edge * (1 - k ** 1.7) + (top + 1) * k ** 1.7;
+    // the guard of light at the hand
+    const gd = ((u - 2) / 5) ** 2 + (v / (half * 1.8)) ** 2; if (gd <= 1) return gd < .25 ? K.white : gd < .7 ? K.cyan : K.navy;
+    if (u < 0) return 0; if (v < top - 3 || v > bot + 3) return 0;
+    if (v < top - 1 || v > bot + 1) return dith(x, y) < .6 ? K.blue : 0;
+    if (v < top + 1 || v > bot - .5) return v > bot - .5 ? K.pale : K.out;
+    const w = (v - top) / max(1, bot - top), wave = .66 + .1 * sin(u / 9 - f.t * 30) + .05 * sin(u / 4);
+    if (w > wave) return K.white; if (w > wave - .12) return K.cyan; if (w < .22) return K.navy; if (w < .34) return K.deep; if (Math.abs(w - .44) < .07) return K.pale; return K.blue;
+  }
+  // a broken, forked bolt along the tunnel
+  function forks(S, F, seed, u0, u1, v0, v1) {
+    const P = [[u0, v0]]; for (let i = 1; i <= 9; i++) { const k = i / 9; P.push([u0 + (u1 - u0) * k + (hash(seed + i * 3) - .5) * 14, v0 + (v1 - v0) * k + (i < 9 ? (hash(seed + i * 7) - .5) * 26 : 0)]); }
+    const seg = (a, b, col, edge) => { const p = F.at(a[0], a[1]), q = F.at(b[0], b[1]); S.line(p[0], p[1] + 2, q[0], q[1] + 2, edge); S.line(p[0], p[1], q[0], q[1], col); };
+    for (let i = 1; i < P.length; i++) { seg(P[i - 1], P[i], K.white, K.blue); if (i === 3 || i === 6) { let a = P[i]; const way = hash(seed + i) < .5 ? -1 : 1; for (let j = 0; j < 3; j++) { const b = [a[0] + 7 + hash(seed + i * 11 + j) * 12, a[1] + way * (4 + hash(seed + i * 13 + j) * 12)]; seg(a, b, K.pale, K.deep); a = b; } } }
+  }
+  // a star of light with uneven spikes, where the point is and on whoever it goes through
+  function star(S, cx, cy, R, seed, turn) {
+    for (let y = -R * 1.4; y <= R * 1.4; y += 2) for (let x = -R * 1.4; x <= R * 1.4; x += 2) {
+      const d = hypot(x, y * 1.1), a = (atan2(y, x) / PI / 2 + 1 + turn) % 1 * 14, i = floor(a), len = R * (i % 2 ? .42 : .8 + .55 * hash(seed + i)), sharp = 1 - Math.abs(frac(a) - .5) * 2, edge = R * .3 + (len - R * .3) * sharp ** 1.6;
+      if (d > edge + 3) continue; S.set(cx + x, cy + y, d > edge ? K.deep : d < R * .25 ? K.white : d < R * .45 ? K.pale : K.cyan);
+    }
+  }
+  // in front of everybody: the near side of the net, its two edges, the blade, the lightning and the mouth. What is inside stays visible through it
+  function tubeFront(g, f) {
+    if (f.t < 0 || f.t >= TUBE.hold) return; const F = frameOf(f), L = lengthOf(f), S = sheetOf(); S.open(...F.box(-14, L + 40, TUBE.r1 + 40));
+    const fade = clamp01((TUBE.hold - f.t) / .1), grow = min(1, .5 + f.t / .08) * (.6 + .4 * fade);
+    S.each((x, y) => {
+      const b = bladeAt(f, F, L, x, y, grow); if (b) return b;
+      const [u, v] = F.uv(x, y); if (u < 0 || u > L) return 0; const R = radius(u), w = v / R, aw = Math.abs(w); if (aw > 1.1) return 0;
+      if (aw > 1) return aw > 1.05 ? K.out : K.navy;
+      if (aw > 1 - 4 / R) return K.white; if (aw > 1 - 8 / R) return K.cyan;
+      const th = Math.asin(w), d = net(u - f.t * 90, th - f.t * 2.2), pulse = frac((u - f.t * 520) / 150) < .14;
+      if (aw > .72 && d < .075) return pulse ? K.white : aw > .84 ? K.pale : K.cyan;
+      if (aw > .38 && d < .05) return pulse ? K.pale : dith(x, y) < .75 ? K.cyan : K.blue;
+      if (aw > .7) return dith(x, y) < (aw - .7) * 2 ? K.glass : 0;
+      return 0;
+    });
+    if (f.t > .03) { const tick = floor(f.t * 14); for (let i = 0; i < 2; i++) { const seed = tick * 17 + i * 101 + f.sd, u0 = hash(seed) * L * .5, u1 = u0 + 60 + hash(seed + 1) * L * .5, side = i === 1 ? 1 : -1; forks(S, F, seed, u0, min(L + 20, u1), side * radius(u0) * .4, side * radius(min(L, u1)) * (.7 + hash(seed + 2) * .7)); } }
+    mouth(S, F, L, f, true);
+    const tip = F.at(L + 18, -13 * (F.c < -.05 ? -1 : 1)); star(S, tip[0], tip[1], 22 * (f.t < .2 ? 1.5 : 1) * fade, f.sd, f.t * .7);
+    const hand = F.at(2, 0); star(S, hand[0], hand[1], 12 * fade, f.sd + 5, -f.t * 1.1);
+    for (const h of f.hits) if (f.t < .4) star(S, h[0], h[1], 14 * (1 - f.t / .55), f.sd + h[0], f.t);
+    S.put(g);
+  }
+  // it breaks: pieces of the net fly off the surface, and splinters of the blade fall along its line
+  function breaking(g, f) {
+    const k = (f.t - TUBE.hold) / (TUBE.gone - TUBE.hold); if (k < 0 || k >= 1) return; const F = frameOf(f), S = sheetOf(); S.open(...F.box(-20, TUBE.len + 80, TUBE.r1 + 90));
+    for (let i = 0; i < 90; i++) {
+      const u = hash(i * 3.1) * TUBE.len, w = (hash(i * 5.7) - .5) * 2, R = radius(u), side = w < 0 ? -1 : 1, fly = ease(k) * (18 + hash(i) * 46), p = F.at(u + ease(k) * (hash(i * 9) - .35) * 60, w * R + side * fly), y = p[1] + k * k * 30, big = (1 - k) * (i % 5 ? 5 : 9);
+      if (k > .6 && i % 2) continue;
+      const spin = f.t * 9 + i, A = [p[0] + cos(spin) * big, y + sin(spin) * big], B = [p[0] + cos(spin + 2.2) * big, y + sin(spin + 2.2) * big], D = [p[0] + cos(spin + 4.1) * big, y + sin(spin + 4.1) * big];
+      S.line(A[0], A[1] + 2, B[0], B[1] + 2, K.navy); S.line(A[0], A[1], B[0], B[1], K.white); S.line(B[0], B[1], D[0], D[1], K.cyan); S.line(D[0], D[1], A[0], A[1], i % 3 ? K.blue : K.pale);
+    }
+    if (k < .5) { const a = F.at(0, 0), b = F.at(TUBE.len, -13 * (F.c < -.05 ? -1 : 1) * .6); for (const [dy, col] of k < .2 ? [[-4, K.navy], [-2, K.cyan], [0, K.white], [2, K.pale], [4, K.blue]] : [[0, K.pale], [2, K.blue]]) S.line(a[0], a[1] + dy, b[0], b[1] + dy, col); }
+    S.put(g);
+  }
+  // before the blow: the net of the ROOM closes round the hand, and light is drawn into it
+  function gather(g, f) {
+    const k = clamp01(1 + f.t / f.wu), F = frameOf(f), S = sheetOf(); S.open(f.x - 70, f.y - 70, f.x + 70, f.y + 70);
+    const R = 40 * (1 - ease(k)) + 10, [hx, hy] = F.at(8, 0);
+    S.each((x, y) => { const dx = x - hx, dy = y - hy, d = hypot(dx, dy); if (d > R + 2 || d < R - 11) return 0; if (d > R) return K.navy; if (d > R - 3) return dith(x, y) < k + .2 ? K.cyan : 0; const a = atan2(dy, dx); return net(d * 3 + f.t * 160, a + f.t * 5) < .07 ? K.blue : 0; });
+    for (let i = 0; i < 18; i++) { const u = frac(k * 2.7 + hash(i)), a = hash(i * 7) * PI * 2, r0 = 64 * (1 - u) + 4, r1 = r0 + 10 * u; S.line(hx + cos(a) * r0, hy + sin(a) * r0 * .8, hx + cos(a) * r1, hy + sin(a) * r1 * .8, u > .6 ? K.white : K.cyan); }
+    star(S, hx, hy, 4 + k * 10, f.sd, f.t * 2);
+    if (k > .7) { const tip = F.at((k - .7) / .3 * 30, 0); S.line(f.x, f.y - 2, tip[0], tip[1] - 2, K.cyan); S.line(f.x, f.y, tip[0], tip[1], K.white); S.line(f.x, f.y + 2, tip[0], tip[1] + 2, K.blue); }
+    S.put(g);
+  }
+  function seeThrusts(W, dt) {
+    for (const p of crewOf(W)) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:opeanes' ? p.move : null;
+      if (m && !m.opeFx) {
+        const a = p.face; m.opeFx = { x: p.x + cos(a) * TUBE.hand, y: p.y - 16 - (p.z || 0) + sin(a) * TUBE.hand, a, t: p.t - m.wu, wu: m.wu, sd: floor(Math.random() * 900), who: p, m, hits: [] }; FXA.push(m.opeFx);
+        if (hypot(p.x - W.player.x, p.y - W.player.y) < 420) { W.tone(180, m.wu, 'triangle', .06, 900); W.tone(90, m.wu, 'sine', .1, 120); }
+      }
+    }
+    for (let i = FXA.length - 1; i >= 0; i--) {
+      const f = FXA[i], was = f.t, on = f.who.state === 'attack' && f.who.move === f.m;
+      if (was < 0 && !on) { FXA.splice(i, 1); continue; } // hit before the blow: nothing comes out
+      f.t += dt;
+      if (was < 0) { f.a = f.who.face; f.x = f.who.x + cos(f.a) * TUBE.hand; f.y = f.who.y - 16 - (f.who.z || 0) + sin(f.a) * TUBE.hand; }
+      if (was < 0 && f.t >= 0) {
+        const F = frameOf(f); for (const e of W.enemies()) { if (!e.alive) continue; const [u, v] = F.uv(e.x, e.y - 16); if (u > 0 && u < TUBE.len + e.r && Math.abs(v) < radius(u) * .8 + e.r) f.hits.push([e.x, e.y - 18]); }
+        if (hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.45, .26, 2600); W.noise(.9, .18, 300); W.tone(2200, .4, 'triangle', .08, -1900); W.tone(60, .8, 'sine', .24, -22); [523, 784, 1046].forEach((n, j) => W.tone(n, .7, 'sine', .04, 60, .05 + j * .04)); W.shake(14); }
+      }
+      if (was < TUBE.out && f.t >= TUBE.out && f.who === W.player) W.freeze(.08); // the impact frame, when the point is all the way out
+      if (was < TUBE.hold && f.t >= TUBE.hold && hypot(f.who.x - W.player.x, f.who.y - W.player.y) < 420) { W.noise(.4, .16, 5200); [1800, 1400, 1000].forEach((n, j) => W.tone(n, .18, 'triangle', .04, -500, j * .06)); }
+      if (f.t >= TUBE.gone) FXA.splice(i, 1);
+    }
+  }
+  // thrust away from the eye: the tunnel passes behind the pirate who casts it, and over everything farther off
+  function tube(g, f) {
+    const behind = sin(f.a) < -.5; if (behind) { const x = f.who.x, y = f.who.y - (f.who.z || 0); g.save(); g.beginPath(); g.rect(x - 600, y - 600, 1200, 1200); g.rect(floor(x / 2) * 2 - 10, floor(y / 2) * 2 - 34, 20, 36); g.clip('evenodd'); }
+    tubeBack(g, f); tubeFront(g, f); if (behind) g.restore();
+  }
+  function anesUnder(g, now, W) {
+    let dim = 0; for (const f of FXA) dim = max(dim, .5 * clamp01((f.t + f.wu) / .25) * (1 - clamp01((f.t - TUBE.hold) / .35)));
+    if (dim > 0) { const [x, y] = W.camera(); g.fillStyle = `rgba(6,14,58,${dim})`; g.fillRect(x - 8, y - 8, 1300, 740); }
+    for (const q of crewOf(W)) if (awakeSeen(q, W.player)) feet(g, q, now);
+  }
+  function anesOver(g, now, W) {
+    for (const f of FXA) {
+      if (f.t < 0) { gather(g, f); continue; }
+      // the impact frame: for an instant there is only the blade
+      if (f.t >= TUBE.out && f.t < TUBE.out + .06 && !W.calm()) { const [x, y] = W.camera(); g.fillStyle = 'rgba(4,8,34,.86)'; g.fillRect(x - 8, y - 8, 1300, 740); }
+      tube(g, f);
+      breaking(g, f);
+    }
+    for (const q of crewOf(W)) if (awakeSeen(q, W.player) && q.state !== 'dead') motesUp(g, q, now);
+  }
+  // being awake: the net of the ROOM lies under your feet and turns, and pieces of light climb round you
+  const awakeSeen = (q, me) => (q === me ? q.awake > 0 : q.fruit === 'ope' && !!(q.fk && q.fk[1]));
+  function feet(g, q, now) {
+    const S = sheetOf(), x = floor(q.x / 2) * 2, y = floor(q.y / 2) * 2, t = now / 1000, R = 34 + sin(t * 4) * 2; S.open(x - 42, y - 22, x + 42, y + 22);
+    S.each((px, py) => { const dx = px - x, dy = (py - y) * 2.1, d = hypot(dx, dy); if (d > R + 3) return 0; if (d > R) return K.navy; if (d > R - 3) return K.cyan; return net(d * 2.4 - t * 30, atan2(dy, dx) + t * .9) < .075 ? K.blue : dith(px, py) < d / R * .5 ? K.glass : 0; });
+    S.put(g);
+  }
+  function motesUp(g, q, now) {
+    const t = now / 1000; for (let i = 0; i < 9; i++) { const u = frac(t * .7 + hash(i * 3.7)), a = i * 2.4 + t * 1.6, x = q.x + cos(a) * (16 + hash(i) * 14), y = q.y - 4 + sin(a) * 7 - u * 46, l = u < .7 ? 4 : 2; if (sin(a) < 0 && u < .6) continue; dot(g, x, y, C.deep, 2, l + 2); dot(g, x, y, u < .4 ? C.white : C.cyan, 2, l); }
+  }
+  // whoever the thrust leaves numb: a patch of the net clings to the body and crackles
+  function numb(g, e, now, mark) {
+    const x = floor(e.x / 2) * 2, y = floor((e.y - 18 - (e.z || 0)) / 2) * 2, t = now / 1000, S = sheetOf(); S.open(x - 18, y - 24, x + 18, y + 22);
+    S.each((px, py) => { const w = (px - x) / 13, h = (py - y) / 19, d = w * w + h * h; if (d > 1 || mark.t < .25 && dith(px, py) > mark.t * 4) return 0; return net(py - t * 26, Math.asin(max(-1, min(1, w))) + t) < .06 && d > .25 ? (d > .7 ? K.cyan : K.blue) : 0; });
+    const n = floor(t * 9); for (let i = 0; i < 2; i++) { const a = hash(n + i * 31) * PI * 2; let ax = x + cos(a) * 6, ay = y + sin(a) * 10; for (let j = 0; j < 3; j++) { const bx = ax + cos(a) * 5 + (hash(n + j + i * 7) - .5) * 10, by = ay + sin(a) * 5 + (hash(n * 3 + j) - .5) * 10; S.line(ax, ay, bx, by, j ? K.pale : K.white); ax = bx; ay = by; } }
+    S.put(g);
   }
 
   // the fruit page: what the three technique rows there do not say
@@ -325,7 +507,7 @@
 
   window.FRUITKIT.add({
     id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0, p.awake > 0 ? 1 : 0], hud: (p, F, W) => { const full = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < full && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold ROOM key: Awakening'}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opeanes': lance, 'cast:opemes': take, 'cast:opecrush': crush },
-    status: { ope_numb: { hold: true, max: ANES.numb, draw: () => {} }, ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
+    status: { ope_numb: { hold: true, max: ANES.numb, draw: numb }, ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
   window.COMBAT.FRUITS.ope.awake = [anes]; // after add: it makes the fruit anew with the moves above
