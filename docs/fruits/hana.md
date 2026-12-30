@@ -23,4 +23,7 @@ Form key, needs full Flower mastery. Lasts 20 s, then 60 s wait. Friends see it 
 Test: `node tools/test_hana_awake.js` and `... online` (needs `PEER_DIR`).
 
 ### Z, Treinta Fleur: Slap Storm (the look Nick picked)
-Arms from Nick's sheets (with a deep rose edge) bloom round everyone in a patch ahead, draw back and lunge in from all sides ten times over, then two long arms clap shut on each. X and C stay as they are until their new looks are built.
+Arms from Nick's sheets (with a deep rose edge) bloom round everyone in a patch ahead, draw back and lunge in from all sides ten times over, then two long arms clap shut on each. ### X, Cien Fleur: Wing (the look Nick picked)
+Two great wings put together from the arm pictures (deep rose edge) grow from the back, beat forward three times (the third the hardest) with gusts and petals, and fold away. Everyone within 230 px in a wide front is struck.
+
+C stays Mil Fleur while awake until its new look is built.

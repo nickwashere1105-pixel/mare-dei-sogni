@@ -38,6 +38,10 @@ async function main() {
     check('again and again, and the clap is the hardest', half[0] > 0 && l[0] > half[0] * 1.5, JSON.stringify([half, l]));
     check('never the one behind or far away', l[3] === 0 && l[4] === 0, JSON.stringify(l));
     check('it has a cooldown', (await info(P)).fcd > 4, JSON.stringify(await info(P)));
+    const wing = await calm(P); await foes([[90, 0], [160, 80], [130, -90], [-130, 0], [430, 0]], wing); await wait(400);
+    await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Wing', a.z === 'cast:hana_xx', JSON.stringify(a)); await wait(600); await snap(P, 'wing'); await wait(2000);
+    const x = await lost(); check('the wings throw back a wide front', x[0] > 0 && x[1] > 0 && x[2] > 0, JSON.stringify(x));
+    check('never the one behind or far away', x[3] === 0 && x[4] === 0, JSON.stringify(x));
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await foes([[80, 0]], await calm(P)); await wait(300); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Clutch again', (await info(P)).z === 'cast:hana_z');
@@ -55,6 +59,9 @@ async function main() {
     const from = await calm(Q); await wait(500); await foes([[110, 0], [180, 40]], from); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await press(Q, 'KeyZ'); await wait(900); await snap(P, 'host-sees'); await wait(3000);
     const l = await lost(); check('a guest’s Slap Storm hits the host’s enemies', l[0] > 0 && l[1] > 0, JSON.stringify(l));
+    const there = await calm(Q); await wait(500); await foes([[100, 0], [150, 60]], there); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await press(Q, 'KeyX'); await wait(700); await snap(P, 'host-sees-wing'); await wait(2600);
+    const x = await lost(); check('a guest’s Wing hits the host’s enemies', x[0] > 0 && x[1] > 0, JSON.stringify(x));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[2]));
     check('the host sees it end', !back[0], JSON.stringify(back));

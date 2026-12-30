@@ -17,6 +17,7 @@
   casts.hana5 = [[0, {}], [.55, { r: [3, 2], l: [6, 3], lean: 1, crouch: 2, wide: 3 }], [1, { r: [2, 3], l: [5, 4], lean: 2, crouch: 4, wide: 4 }], [1.2, { r: [4, -11], l: [6, -11], lean: -3, wide: 4 }], [2.3, { r: [4, -10], l: [6, -10], lean: -2, wide: 4 }], [3, {}]];
   casts.hana_z = [[0, {}], [.6, { r: [-1, -4], l: [8, -4], lean: -1, crouch: 1, wide: 2 }], [1, { r: [-2, -5], l: [9, -5], lean: -1, crouch: 1, wide: 3 }], [1.55, { r: [-2, -5], l: [9, -5], crouch: 1, wide: 3 }], [1.75, { r: [-4, -1], l: [11, -1], lean: 2, crouch: 3, wide: 4 }], [2.3, { r: [-4, -1], l: [11, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana_zz = [[0, {}], [.6, { r: [-1, -6], l: [9, -6], lean: -2, crouch: 2, wide: 3 }], [1, { r: [-2, -8], l: [10, -8], lean: -2, crouch: 1, wide: 4 }], [1.75, { r: [-2, -9], l: [10, -9], lean: -2, crouch: 1, wide: 4 }], [1.83, { r: [8, -2], l: [5, -2], lean: 3, crouch: 4, wide: 5 }], [2.5, { r: [8, -1], l: [5, -1], lean: 2, crouch: 3, wide: 4 }], [3, {}]];
+  casts.hana_xx = [[0, {}], [.6, { r: [-3, 2], l: [11, 2], lean: -1, crouch: 4, wide: 5 }], [1, { r: [-4, -7], l: [12, -7], lean: -3, crouch: 1, wide: 5 }], [1.18, { r: [8, 1], l: [6, 1], lean: 3, crouch: 3, wide: 5 }], [1.32, { r: [-4, -7], l: [12, -7], lean: -3, crouch: 1, wide: 5 }], [1.44, { r: [8, 1], l: [6, 1], lean: 3, crouch: 3, wide: 5 }], [1.64, { r: [-4, -9], l: [12, -9], lean: -4, crouch: 0, wide: 5 }], [1.75, { r: [10, 3], l: [8, 3], lean: 5, crouch: 5, wide: 7 }], [2.4, { r: [8, 3], l: [7, 3], lean: 3, crouch: 4, wide: 6 }], [3, {}]];
   casts.hana_x = [[0, {}], [.5, { r: [0, -7], l: [8, -7], lean: -1, crouch: 2, wide: 3 }], [1, { r: [-2, -12], l: [10, -12], lean: -3, wide: 4 }], [1.3, { r: [-2, -12], l: [10, -12], lean: -3, wide: 4 }], [1.6, { r: [8, 3], l: [11, 4], lean: 4, crouch: 4, wide: 5 }], [2.4, { r: [8, 3], l: [11, 4], lean: 3, crouch: 3, wide: 4 }], [3, {}]];
   casts.hana_c = [[0, {}], [.5, { r: [2, -3], l: [6, -3], crouch: 2, wide: 3 }], [1, { r: [-1, -6], l: [9, -6], lean: -2, crouch: 1, wide: 4 }], [1.8, { r: [-1, -6], l: [9, -6], lean: -2, crouch: 1, wide: 4 }], [1.95, { r: [0, 2], l: [8, 2], lean: 2, crouch: 4, wide: 5 }], [2.4, { r: [0, 2], l: [8, 2], lean: 2, crouch: 4, wide: 5 }], [3, {}]];
   casts.hana2 = [[0, {}], [.6, { r: [3, -5], l: [5, -4], lean: -2, crouch: 1, wide: 2 }], [1, { r: [2, -8], l: [4, -7], lean: -3, crouch: 1, wide: 3 }], [1.3, { r: [8, 3], l: [9, 4], lean: 3, crouch: 2, wide: 3 }], [2.3, { r: [8, 4], l: [9, 5], lean: 3, crouch: 2, wide: 3 }], [3, {}]];
@@ -288,6 +289,54 @@
       for (let i = 0; i < 18; i++) { const a = i * .35, r = 10 + age * (70 + rnd(i) * 90); petal(g, i, x + Math.cos(a) * r, y - 24 + Math.sin(a) * r * .6 + age * age * 50); }
     }
   }
+  // ---------- X awakened, Cien Fleur: Wing (the look Nick picked): two great wings of arms grow from the pirate's back and beat forward ----------
+  // flaps = seconds (after the wings are out) of the three beats · share = of the damage for each · reach, half = how far and how wide the wind of them goes
+  const WING = { flaps: [.22, .55, .92], share: [.22, .22, .56], knock: [12, 12, 62], reach: 230, half: 1.25, near: 56 };
+  function wings(p, m, dt, W) {
+    if (p.t < m.wu) { const t = m.prey && m.prey.alive !== false ? m.prey : (m.prey = prey(W, WING.reach)); if (t) p.face = Math.atan2(t.y - p.y, t.x - p.x); return; }
+    const q = p.t - m.wu; m.n = m.n || 0; if (m.n >= WING.flaps.length || q < WING.flaps[m.n]) return;
+    const k = m.n++, c = Math.cos(p.face), sn = Math.sin(p.face);
+    for (const t of W.targets()) { const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy), r = t.r || 6; if (d > WING.reach + r || (d > WING.near + r && (dx * c + dy * sn) < d * Math.cos(WING.half)) || !W.clear(p.x, p.y, t.x, t.y)) continue; W.damage(t, { ...m, m: WING.share[k], stag: m.stag * WING.share[k], knock: WING.knock[k] }, Math.atan2(dy, dx || 1)); }
+    W.shake(k === 2 ? 15 : 7); if (k === 2) W.freeze(.13);
+  }
+  // one wing, put together out of the arm pictures for how high it is raised and how far it has grown: kept, so each is made once
+  const WINGS = new Map(), WW = 150, WH = 180, OX = 16, OY = 90;
+  function wingArt(p, side, lift, grown) {
+    const skin = p.hanaSkin || '#e9b98f', key = skin + side + ':' + lift + ':' + grown; let c = WINGS.get(key); if (c) return c;
+    const sheet = {}; for (const n of ['braid', 'arm', 'crowd', 'linked']) { const img = arms(n, skin); if (!img) return null; sheet[n] = rimmed(n + skin, img); }
+    c = document.createElement('canvas'); c.width = WW; c.height = WH; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const ox = side > 0 ? OX : WW - OX, L = lift / 4;
+    const put = (name, f, x, y, flip, hang) => { const A = window.HANAART[name], w = A.w + 2, h = A.h + 2; g.save(); g.translate(Math.round(ox + x), Math.round(OY + y)); if (hang) g.rotate(Math.PI); if (flip) g.scale(-1, 1); g.drawImage(sheet[name], (f % A.n) * w, 0, w, h, -Math.floor(w / 2), -h, w, h); g.restore(); };
+    const edge = []; for (let i = 0; i < 9; i++) { const t = i / 8; edge.push([side * (6 + t * 96 * (1 - .12 * Math.max(0, -L))), -12 - Math.sin(t * 2.5) * 50 * L + t * t * (6 + 30 * Math.max(0, -L))]); }
+    for (let i = Math.min(grown, 9) - 1; i >= 0; i--) { const [x, y] = edge[i]; if (i >= 3) put('braid', 4 + i % 2, x + side * 3, y - 6, side < 0, true); else put('arm', 3, x, y - 4, side < 0, true); } // the feathers, longest toward the tip
+    for (let i = 0; i < Math.min(grown, 9); i++) { const [x, y] = edge[i]; put(i % 2 ? 'crowd' : 'linked', i % 2 ? 6 : 4, x, y + 8, side < 0, false); } // the bone of the wing: arms gripping arms
+    WINGS.set(key, c); return c;
+  }
+  // how high the wings are at a moment (in quarters): raised, and down hard on each beat
+  function liftAt(q) {
+    let v = 4; for (const f of WING.flaps) { const d = q - f; if (d > -.17 && d <= -.07) v = 5; else if (d > -.07 && d <= 0) v = 1; else if (d > 0 && d <= .09) v = -2; else if (d > .09 && d <= .18) v = 1; }
+    return v;
+  }
+  function gust(g, x, y, a, r, w, col) {
+    for (let i = -26; i <= 26; i++) { const k = 1 - Math.abs(i) / 27, b = a + i / 26 * 1.15, s = Math.max(2, even(w * k)); if (rnd(i + Math.floor(r / 26)) < .12) continue; const X = x + Math.cos(b) * r, Y = y + Math.sin(b) * r * .7;
+      g.fillStyle = '#80104c'; g.fillRect(even(X) - s / 2 + 2, even(Y) - s / 2 + 2, s, s); g.fillStyle = col; g.fillRect(even(X) - s / 2, even(Y) - s / 2, s, s); }
+  }
+  function winged(add, g, p, W) {
+    const q = p.t - p.move.wu, end = p.move.act + p.move.rec; if (q < -.3 || q > end) return;
+    const grown = q < 0 ? Math.ceil((q + .3) / .3 * 9) : q > end - .22 ? Math.ceil((end - q) / .22 * 9) : 9, lift = q < 0 ? 4 : liftAt(q), bob = lift < 0 ? 6 : lift > 4 ? -4 : 0;
+    add(p.y - 3, () => { const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+      for (const side of [-1, 1]) { const c = wingArt(p, side, lift, grown); if (c) g.drawImage(c, even(p.x - (side > 0 ? OX : WW - OX) * 2), even(p.y - 24 + bob - OY * 2), WW * 2, WH * 2); }
+      g.imageSmoothingEnabled = sm; });
+    // the wind of each beat, and the petals it carries
+    add(p.y + 90, () => {
+      WING.flaps.forEach((f, k) => { const u = (q - f) / .34; if (u < 0 || u > 1) return; const big = k === 2;
+        for (let n = 0; n < (big ? 3 : 2); n++) { const v = u - n * .14; if (v > 0) gust(g, p.x, p.y - 14, p.face, 24 + v * WING.reach, (big ? 24 : 14) * (1 - v) + 3, v < .45 ? '#fffafd' : '#ff78be'); }
+        for (let i = 0; i < (big ? 60 : 26); i++) { const b = p.face + (rnd(i + k * 31) - .5) * 2.2, r = 20 + u * WING.reach * (.5 + rnd(i * 3 + k)); petal(g, i, p.x + Math.cos(b) * r, p.y - 30 + Math.sin(b) * r * .7 + (rnd(i * 7) - .5) * 44 + u * u * 26); }
+      });
+      if (q >= 0) for (let i = 0; i < 16; i++) { const v = (q * (.7 + rnd(i)) + rnd(i + 4)) % 1; petal(g, i + 2, p.x + (rnd(i * 5) - .5) * 360, p.y - 110 + v * 120); }
+    });
+  }
+
   function aura(add, g, now, W) {
     for (const q of [W.player, ...W.mates.values()]) {
       if (q.away || q.fruit !== 'hana' || q.state === 'dead' || !awakeOf(q, W.player)) continue;
@@ -298,13 +347,14 @@
   const clutchMove = K.move('Seis Fleur: Clutch', 'Six arms bloom round one enemy you can see, hold them and wrench. Captains break out sooner, and a boss only loses its guard.', 'hana_z', 200, [.3, .55, .35], 22, 60, 7, { parts: 'hana_z', short: 'Clutch', icon: 'fruit_hana', knock: 1 });
   const giganteMove = K.move('Gigante Fleur', 'A giant arm rises and falls on the one you aim at and on everything along its length.', 'hana_x', 280, [.5, .35, .5], 32, 100, 12, { parts: 'hana_x', short: 'Gigante', icon: 'fruit_hana', knock: 34 });
   const milMove = K.move('Mil Fleur', 'A field of arms blooms round the one you aim at. It grabs again and again, slows everyone in it, and then all of it strikes at once.', 'hana_c', 420, [.7, 1.1, .6], 44, 120, 21, { parts: 'hana_c', short: 'Mil Fleur', icon: 'fruit_hana', knock: 1 });
+  const wingMove = K.move('Cien Fleur: Wing', 'Two great wings of arms grow from your back and beat forward three times. The wind of them throws back everyone in front.', 'hana_xx', 560, [.45, 1.25, .4], 40, 150, 14, { parts: 'hana_xx', short: 'Wing', icon: 'fruit_hana', knock: 60 });
   const slapMove = K.move('Treinta Fleur: Slap Storm', 'Arms bloom round every enemy in the patch and slap them from all sides without stopping, then all clap shut at once.', 'hana_zz', 460, [.35, 1.7, .35], 36, 130, 11, { parts: 'hana_zz', short: 'Slap storm', icon: 'fruit_hana', knock: 1 });
   K.add({
     id: 'hana',
     fruit: {
       name: 'Hana Hana no Mi', type: 'Paramecia', rarity: 'epic', color: '#e83090', dark: '#80104c', role: 'Control',
       passive: 'Eyes everywhere: blows from behind you hurt 15% less.', desc: 'Parts of your body bloom wherever you can see.',
-      moves: [clutchMove, giganteMove, milMove], awake: [slapMove, giganteMove, milMove],
+      moves: [clutchMove, giganteMove, milMove], awake: [slapMove, wingMove, milMove],
     },
     icons: { fruit_hana: window.PX && window.PX.ICONS.fruit },
     casts,
@@ -314,7 +364,7 @@
     hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     reset: (p) => { BOOM.length = 0; if (p) p.awake = p.awakeCd = 0; }, leave: () => { BOOM.length = 0; },
-    run: { 'cast:hana_zz': slapStorm, 'cast:hana_z': clutch, 'cast:hana_x': gigante, 'cast:hana_c': milFleur },
+    run: { 'cast:hana_zz': slapStorm, 'cast:hana_xx': wings, 'cast:hana_z': clutch, 'cast:hana_x': gigante, 'cast:hana_c': milFleur },
     veto: (kind, m, p, W) => (m.cast === 'hana_z' && !prey(W) ? 'No one in sight' : undefined),
     cast: () => true, sound: () => true,
     hit: (t, m) => (m.grab ? { k: 'hana_clutch', time: Z.hold } : m.mil ? { k: 'hana_mil', time: C.slow } : undefined),
@@ -338,6 +388,13 @@
           if (near && beatNo > (p.hanaBeat ?? -1) && p.t < p.move.wu + S.last) { p.hanaBeat = beatNo; W.noise(.06, .11, 1400 + rnd(beatNo) * 1800); W.tone(180 + rnd(beatNo + 3) * 120, .05, 'square', .04, -90); }
           if (p.t >= p.move.wu + S.last && !p.hanaBoom) { p.hanaBoom = 1; const who = held(at, W).map((t) => [t.x, t.y + 4]); BOOM.push({ clap: 1, x: at[0], y: at[1] + 40, at: now, hanaSkin: p.hanaSkin, list: who.length ? who : [[at[0], at[1]]] }); if (near) { W.noise(.5, .3, 500); W.noise(.2, .2, 3000); W.tone(70, .45, 'square', .12, -35); } }
           storm(add, g, p, at, W); continue;
+        }
+        if (p.state === 'attack' && p.move && p.move.clip === 'cast:hana_xx') {
+          const near = p === W.player || Math.hypot(p.x - W.player.x, p.y - W.player.y) < 340, q = p.t - p.move.wu, done = WING.flaps.filter((f) => q >= f).length;
+          if (p.t < (p.hanaWingT ?? 9)) p.hanaFlap = -1; p.hanaWingT = p.t;
+          if (near && (p.hanaFlap ?? -1) < 0 && q > -.3) { p.hanaFlap = 0; W.noise(.35, .1, 2400); W.tone(300, .3, 'triangle', .06, 420); }
+          if (near && done > (p.hanaFlap || 0)) { p.hanaFlap = done; const big = done === 3; W.noise(big ? .6 : .3, big ? .3 : .18, big ? 420 : 700); W.tone(big ? 60 : 90, big ? .5 : .25, 'sine', big ? .24 : .14, -30); }
+          winged(add, g, p, W); continue;
         }
         if (nOf(p) < 0) continue;
         const mine = p === W.player, at = mine ? p.hanaAt : Array.isArray(p.fk) && p.fk.length >= 2 && p.fk[0] ? p.fk : null; if (!at) continue;
