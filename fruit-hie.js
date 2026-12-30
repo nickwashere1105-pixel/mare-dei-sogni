@@ -610,101 +610,197 @@
   casts.hie_pheasant = [[0, {}], [.3, { r: [-2, -6], l: [0, -6], lean: -2, crouch: 4, wide: 5 }], [.7, { r: [-3, -12], l: [1, -12], lean: -5, hop: 3, wide: 5 }], [1, { r: [-5, -13], l: [-1, -13], lean: -7, hop: 5, wide: 6 }], [1.2, { r: [14, 1], l: [11, 3], lean: 8, crouch: 3, wide: 7 }], [2.2, { r: [14, 3], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.6, { r: [8, 4], l: [4, 4], lean: 3, wide: 4 }], [3, {}]];
   const beak = K.move('Ice Block: Pheasant Beak', 'A giant pheasant of ice builds itself over you, flies through everyone ahead and bursts into a glacier.', 'hie_pheasant', 420, [.95, .5, .4], 40, 120, 12, { short: 'Pheasant Beak' });
 
-  // ---- the bird is painted pixel by pixel on its own small sheet (one of its pixels = 2 of the world), facet by facet, so that it is one clear piece of ice ----
-  const BW = 250, BH = 210, OX = 128, OY = 112, ICEC = ['#163e78', '#2668a8', '#3f9fd0', '#6fd0e6', '#a9eef0', '#dafcfa', '#ffffff'];
-  const rgb = ICEC.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  // ---- the bird: ONE body of ice. It is painted pixel by pixel on its own small sheet (one of its pixels = 2 of the world): wings, neck, tail and crest are all laid into the same picture, ----
+  // ---- with one dark rim round the whole of it, scales and feathers inside, and frost on every point ----
+  const BW = 420, BH = 320, OX = 210, OY = 170;
+  const rgb = ['#0a1f55', '#10397f', '#1759a8', '#237fc8', '#46a9e2', '#86d3f3', '#cdf1fc', '#ffffff'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const RIM = [10, 30, 70];
   let sheetB = null;
+  const NOISE = Float32Array.from({ length: 4096 }, (_, i) => { const v = Math.sin(i * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); });
+  const nz = (n) => NOISE[(n | 0) & 4095];
   const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
-  // a blade of crystal from root to tip: a lit face and a shaded face meeting in a ridge
-  function blade(L, rx, ry, tx, ty, w, lit, far) {
-    const dx = tx - rx, dy = ty - ry, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, up = ny < 0 ? 1 : -1, mx = rx + dx * .34, my = ry + dy * .34;
-    L.push({ p: [[rx, ry], [mx + nx * w * up, my + ny * w * up], [tx, ty]], tone: lit - (far ? 2 : 0), far, ax: [rx, ry, tx, ty] });
-    L.push({ p: [[rx, ry], [tx, ty], [mx - nx * w * up * .8, my - ny * w * up * .8]], tone: lit - 2 - (far ? 1 : 0), far, ax: [rx, ry, tx, ty] });
+  const bz = (P, t) => { const u = 1 - t; return [u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0], u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]]; };
+  // a pointed piece of ice from (rx, ry) to (tx, ty), w wide at its belly, bent by `bend`. tone = how light · frost = how much of its point is white
+  function quill(L, rx, ry, tx, ty, w, tone, frost = .22, bend = 0, deep = 0) {
+    const dx = tx - rx, dy = ty - ry, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, A = [], B = [];
+    for (let i = 0; i <= 7; i++) { const k = i / 7, h = w * Math.sin(Math.PI * (.22 + .78 * k)) * (1 - k * .15), o = bend * Math.sin(Math.PI * k), x = rx + dx * k + nx * o, y = ry + dy * k + ny * o; A.push([x + nx * h, y + ny * h]); B.push([x - nx * h, y - ny * h]); }
+    L.push({ p: [...A, ...B.reverse()], tone, frost, ax: [rx, ry, tx, ty], deep });
   }
-  const gem = (L, pts, tone) => L.push({ p: pts, tone, ax: [pts[0][0], pts[0][1], pts[(pts.length / 2) | 0][0], pts[(pts.length / 2) | 0][1]] });
-  // side view, facing right. flap(lag) = +1 wings high .. -1 wings down; wave = the tail following
+  // a thick curved body (neck, back, a plume of the tail): a row of overlapping scales along a curve
+  function trunk(L, P, w0, w1, tone, n, bulge = 0) {
+    const half = (t) => w0 + (w1 - w0) * t + bulge * Math.sin(Math.PI * t), A = [], B = [];
+    for (let i = 0; i <= 16; i++) { const t = i / 16, [x, y] = bz(P, t), [x2, y2] = bz(P, Math.min(1, t + .02)), [x1, y1] = bz(P, Math.max(0, t - .02)), l = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / l, ny = (x2 - x1) / l, h = half(t); A.push([x + nx * h, y + ny * h]); B.push([x - nx * h, y - ny * h]); }
+    L.push({ p: [...A, ...B.reverse()], tone, frost: 0, ax: [P[0][0], P[0][1], P[3][0], P[3][1]] });
+    for (let i = 0; i < n; i++) { // the scales, lying back toward the tail, row on row
+      const t = (i + .5) / n, [x, y] = bz(P, t), [x0, y0] = bz(P, Math.max(0, t - .06)), l = Math.hypot(x - x0, y - y0) || 1, ux = (x - x0) / l, uy = (y - y0) / l, h = half(t), len = 6 + h * .9;
+      for (const [o, up] of i % 2 ? [[-.55, 1], [.35, 0]] : [[-.1, 0], [.62, -1]]) quill(L, x - uy * o * h + ux * len * .5, y + ux * o * h + uy * len * .5, x - uy * o * h * 1.15 - ux * len * .7, y + ux * o * h * 1.15 - uy * len * .7, 2.2 + h * .16, tone + up, 0);
+    }
+  }
+  // one wing: the arm sweeps up from the shoulder and back, and long feathers hang from it. s = +1 raised .. -1 down
+  function wing(L, sx, sy, k, lag, tone, deep, flap, fw = 0) {
+    const at = (s) => (s >= 0 ? .16 + .84 * s : .16 + .7 * s), s0 = flap(lag), s1 = flap(lag + .06), s2 = flap(lag + .13);
+    const P = [[sx, sy], [sx + (2 + fw * .5) * k, sy - 70 * k * at(s0)], [sx - (38 - fw) * k, sy - 122 * k * at(s1)], [sx - (118 - fw * 1.5) * k - (1 - s2) * 10, sy - (96 + fw * .5) * k * at(s2)]];
+    const up = (s) => (s < -.2 ? -1 : 1);
+    // the three great curling blades that stream off the tip
+    for (let i = 0; i < 3; i++) { const [x, y] = bz(P, .86 + i * .065), s = flap(lag + .18 + i * .05); quill(L, x + 4, y, x - (58 - i * 9) * k, y + (6 + i * 17) * k * at(s) * up(s), (6.4 - i * .8) * k, tone + 1, .5, -(13 - i * 2) * k * up(s), deep); }
+    // the long feathers, from the shoulder out to the tip, each lying over the one before
+    for (let i = 0; i < 13; i++) {
+      const t = .08 + i * .074, [x, y] = bz(P, t), s = flap(lag + .05 + i * .016), len = (32 + 46 * t + (i % 2) * 10) * k, a = 2.35 + .72 * t + (1 - s) * .22 * (s < 0 ? -1 : 1);
+      quill(L, x + 4, y - 1, x + Math.cos(a) * len, y + Math.sin(a) * len * (.35 + .65 * Math.abs(s)) * up(s), (6.4 + 2.2 * t) * k, tone + (i % 2 ? 0 : 1), .27, (i % 2 ? 3 : 4.5) * k, deep);
+    }
+    // a second, shorter row over their roots
+    for (let i = 0; i < 9; i++) { const t = .07 + i * .1, [x, y] = bz(P, t), len = (17 + 16 * t) * k; quill(L, x + 3, y - 2, x - len * .85, y + len * .42 * at(flap(lag)), 5.4 * k, tone + 2, .14, 2, deep); }
+    // the arm itself, thick, and the frozen claws of ice along its front edge
+    trunk(L, P, 9.5 * k, 2.5 * k, tone + 1, 9);
+    for (let i = 0; i < 8; i++) { const t = .14 + i * .115, [x, y] = bz(P, Math.min(1, t)), len = (13 + 15 * t + (i % 2) * 7) * k; quill(L, x, y + 2, x - len * .5, y - len * (.95 - t * .45) * (flap(lag) < -.2 ? -.5 : 1), 3.8 * k, tone + 2, .55, -2.5, deep); }
+  }
+  // side view, facing right. flap(lag) = +1 wings high .. -1 wings down · wave(lag) = what the tail does after it
   function sideBird(flap, wave) {
-    const L = [], W = (sx, sy, list, far) => { for (const [x, y, w, tone, lag] of list) { const s = flap(lag), tx = sx + x - (1 - s) * 10, ty = sy + y * (s >= 0 ? .22 + .78 * s : .22 + .62 * s); blade(L, sx - 2, sy, tx, ty, w * (.8 + .2 * Math.abs(s)), tone, far); } };
-    W(12, -5, [[-24, -46, 7, 5, .05], [-7, -56, 8, 5, .08], [10, -54, 7, 4, .1], [21, -38, 6, 4, .06]], true);
-    [[-72, -14, 7, 5], [-90, 4, 8, 4], [-74, 24, 7, 4], [-48, 32, 5, 3]].forEach(([x, y, w, tone], i) => blade(L, -12, 2, x, y + wave(Math.abs(x) / 90 + i * .12) * Math.abs(x) * .16, w, tone));
-    gem(L, [[-22, 2], [-8, -10], [10, -9], [2, 1]], 5); gem(L, [[10, -9], [26, -1], [2, 1]], 4); gem(L, [[-22, 2], [2, 1], [-5, 13]], 3); gem(L, [[2, 1], [26, -1], [14, 11], [-5, 13]], 2);
-    gem(L, [[8, -7], [24, -22], [30, -15], [18, -2]], 5); gem(L, [[18, -2], [30, -15], [32, -9], [24, 3]], 3);
-    blade(L, 28, -20, 12, -40, 4, 6); blade(L, 33, -22, 24, -45, 4, 5);
-    gem(L, [[23, -20], [33, -25], [43, -18], [32, -15]], 6); gem(L, [[23, -20], [32, -15], [35, -10], [27, -11]], 3);
-    blade(L, 37, -19, 68, -13, 5.5, 6); blade(L, 35, -14, 58, -6, 3, 4);
-    W(-2, -3, [[-48, -42, 8, 5, .02], [-33, -68, 10, 6, .05], [-10, -76, 10, 6, .09], [9, -62, 8, 5, .12], [19, -36, 6, 5, .1]], false);
-    return { L, eye: [35, -19] };
+    const L = [];
+    wing(L, 26, -16, .9, .1, 1, 1, flap, 58);
+    // the tail: long plumes that stream and curl like smoke, thinning to a single curved blade each
+    [[[-14, -2], [-48, -16], [-86, 34], [-134, 6], 8.5, 0], [[-16, 6], [-48, 16], [-86, 70], [-146, 46], 10, .2], [[-12, 12], [-22, 48], [-60, 40], [-88, 86], 6.5, .42]].forEach(([a, b, c, d, w, lag]) => {
+      const P = [a, [b[0], b[1] + wave(lag) * 8], [c[0], c[1] + wave(lag + .25) * 14], [d[0], d[1] + wave(lag + .5) * 20]];
+      for (let i = 1; i < 9; i++) for (const side of [-1, 1]) { const t = i / 10, [x, y] = bz(P, t), [x2, y2] = bz(P, t + .08), l = Math.hypot(x2 - x, y2 - y) || 1, ux = (x2 - x) / l, uy = (y2 - y) / l, len = 21 + (i % 2) * 6 - i * 1.5; quill(L, x, y, x + ux * len - uy * side * len * .42, y + uy * len + ux * side * len * .42, 4.6 - i * .2, 2 + (side < 0 ? 1 : 0), .34, side * 2.5); }
+      trunk(L, P, w, 1.5, 2, 11);
+      const [ex, ey] = bz(P, .82), [fx, fy] = P[3], up = fy > ey ? 1 : -1; for (const [o, l, w] of [[1, 24, 5.5], [-.5, 30, 3.8], [2.3, 8, 3]]) quill(L, ex, ey, fx - l, fy + up * 12 * o, w, 3, .5, up * (8 - o * 3));
+    });
+    // body and neck, one curve from the hips to the head
+    trunk(L, [[-18, 2], [2, 18], [24, 8], [25, -12]], 10, 13, 2, 11, 9);
+    trunk(L, [[22, -4], [22, -30], [32, -43], [45, -35]], 14, 8, 3, 11);
+    for (let i = 0; i < 9; i++) { const t = i / 9, [x, y] = bz([[34, -30], [30, -8], [22, 12], [0, 14]], t); quill(L, x, y, x - 10 - (i % 3) * 3, y + 15 + (i % 2) * 8 - i, 3.6, 3, .45, 2.5); } // the shag of icicles under the throat and breast
+    for (let i = 0; i < 7; i++) { const t = i / 7, [x, y] = bz([[2, -4], [20, -14], [20, -34], [40, -40]], t); quill(L, x, y, x - 19 + i, y - 16 - (i % 2) * 8, 4.2, 4, .55, -3); } // the frozen ridge down its back
+    for (let i = 0; i < 5; i++) quill(L, 16 + i * 2, 4 - i * 2, 4 + i * 5, 24 - i * 3, 3.2, 4, .4, 2); // ice hanging from the breast
+    // the head: a long hooked beak held low, and a crown of horns swept back
+    [[47, -43, -2, -74, 6], [42, -39, -4, -54, 5], [47, -46, 22, -80, 4.6], [40, -32, 6, -32, 4]].forEach(([x, y, tx, ty, w], i) => quill(L, x, y, tx, ty + wave(.1 * i) * 2, w, 4, .5, -5));
+    trunk(L, [[35, -40], [44, -46], [53, -42], [58, -32]], 9.5, 6, 4, 4);
+    quill(L, 50, -39, 84, -6, 6.5, 5, .45, -7); quill(L, 45, -30, 70, -10, 3.6, 2, .25, -3);
+    quill(L, 44, -41, 58, -35, 2, 6, .3, -1);
+    wing(L, -10, -4, 1, 0, 2, 0, flap);
+    return { L, eye: [50, -38] };
   }
   // seen from above, flying toward +x: for when it goes up or down the screen
   function topBird(flap, wave) {
     const L = [];
-    [[-78, 0, 8, 5], [-64, -20, 6, 4], [-64, 20, 6, 4]].forEach(([x, y, w, tone], i) => blade(L, -10, 0, x, y + wave(.6 + i * .12) * 10, w, tone));
-    for (const d of [-1, 1]) for (const [x, y, w, tone, lag] of [[-64, 40, 8, 5, .02], [-50, 62, 9, 6, .05], [-30, 76, 9, 5, .09], [-8, 68, 7, 5, .11], [8, 40, 5, 4, .08]]) { const s = flap(lag), o = .45 + .55 * Math.abs(s); blade(L, 0, d * 5, x - (1 - s) * 9, d * y * o, w * o, d < 0 ? tone : tone - 1); }
-    gem(L, [[-20, 0], [0, -11], [8, 0]], 5); gem(L, [[-20, 0], [8, 0], [0, 11]], 3); gem(L, [[0, -11], [24, 0], [8, 0]], 6); gem(L, [[8, 0], [24, 0], [0, 11]], 4);
-    gem(L, [[20, -5], [34, -8], [44, 0], [24, 0]], 6); gem(L, [[20, 5], [24, 0], [44, 0], [34, 8]], 4);
-    blade(L, 28, -4, 10, -18, 3.5, 5); blade(L, 28, 4, 10, 18, 3.5, 4); blade(L, 42, 0, 72, 0, 4.5, 6);
-    return { L, eye: [36, -4] };
+    [[-118, -20, 5, 0], [-132, 2, 6, .2], [-108, 26, 5, .4]].forEach(([x, y, w, lag]) => { const P = [[-20, 0], [-48, y * -.3 + wave(lag) * 6], [-84, y * 1.2 + wave(lag + .25) * 10], [x, y + wave(lag + .5) * 14]]; trunk(L, P, w, .8, 2, 10); for (let i = 1; i < 8; i++) for (const side of [-1, 1]) { const t = i / 9, [a, b] = bz(P, t), [a2, b2] = bz(P, t + .08), l = Math.hypot(a2 - a, b2 - b) || 1, ux = (a2 - a) / l, uy = (b2 - b) / l, len = 19 - i; quill(L, a, b, a + ux * len - uy * side * len * .42, b + uy * len + ux * side * len * .42, 4.2 - i * .2, 3, .34, side * 2); } const [ex, ey] = bz(P, .82); quill(L, ex, ey, x - 22, y + (y - ey) * .5, 4.5, 4, .55, 5); });
+    for (const d of [-1, 1]) {
+      const s = flap(0), o = .42 + .58 * Math.abs(s), P = [[8, d * 7], [26, d * 44 * o], [4, d * 82 * o], [-46 - (1 - s) * 8, d * 98 * o]];
+      for (let i = 0; i < 3; i++) { const [x, y] = bz(P, .86 + i * .065); quill(L, x + 4, y, x - 52 + i * 8, y - d * (i * 12 - 4), 6 - i * .8, 3, .5, d * (11 - i * 2)); }
+      for (let i = 0; i < 11; i++) { const t = .1 + i * .09, [x, y] = bz(P, t), len = 27 + 40 * t + (i % 2) * 9, a = Math.PI - d * (.05 + .5 * t); quill(L, x + 3, y, x + Math.cos(a) * len, y + Math.sin(a) * len * o, 6.4 + 2.2 * t, (d < 0 ? 2 : 1) + (i % 2 ? 0 : 1), .3, d * 2); }
+      for (let i = 0; i < 8; i++) { const t = .08 + i * .11, [x, y] = bz(P, t); quill(L, x + 2, y, x - 18 - 16 * t, y - d * 3, 5.4, d < 0 ? 4 : 3, .12); }
+      trunk(L, P, 9.5, 2.5, 3, 9);
+      for (let i = 0; i < 6; i++) { const t = .2 + i * .14, [x, y] = bz(P, Math.min(1, t)); quill(L, x, y, x + 11 - i * 2, y + d * (13 + i), 3.8, 4, .55, -d); }
+    }
+    trunk(L, [[-24, 0], [-10, 0], [8, 0], [24, 0]], 9, 13, 2, 10, 8); trunk(L, [[20, 0], [30, -1], [38, 1], [48, 0]], 11, 8, 3, 8);
+    for (const d of [-1, 1]) { quill(L, 52, d * 5, 20, d * 22, 4, 4, .5, -d * 4); quill(L, 46, d * 3, 14, d * 12, 3, 4, .5, -d * 2); }
+    trunk(L, [[44, 0], [50, 0], [56, 0], [62, 0]], 7.5, 4.5, 4, 0); quill(L, 58, 0, 96, 0, 6.5, 5, .45);
+    return { L, eye: [54, -4] };
   }
-  // st: face · flap · wave · build (0..1, shards flying together) · burst (0..1, flying apart) · t
+  // st: face · flap · wave · grow (0..1: the body freezes into being from the tail to the beak) · burst (0..1: it breaks apart) · pitch · t
   function paintBird(st) {
     if (!sheetB) { sheetB = document.createElement('canvas'); sheetB.width = BW; sheetB.height = BH; }
     const c = Math.cos(st.face), sn = Math.sin(st.face), side = Math.abs(c) > .5, B = (side ? sideBird : topBird)(st.flap, st.wave);
     const flip = side && c < 0 ? -1 : 1, rot = side ? Math.atan2(sn, Math.abs(c)) * .45 + (st.pitch || 0) : st.face, cr = Math.cos(rot), sr = Math.sin(rot);
     const g = sheetB.getContext('2d'), img = g.createImageData(BW, BH), d = img.data, id = new Int16Array(BW * BH).fill(-1);
-    const place = (x, y) => { const X = x * cr - y * sr, Y = x * sr + y * cr; return [OX + X * flip, OY + Y]; };
+    const place = (x, y) => [OX + (x * cr - y * sr) * flip * .76, OY + (x * sr + y * cr) * .76];
+    const burst = st.burst || 0;
     B.L.forEach((F, i) => {
       let pts = F.p.map(([x, y]) => place(x, y));
-      const fly = st.build < 1 ? 1 - smooth(st.build * 1.55 - (i % 9) * .06) : st.burst || 0;
-      if (fly > 0) { // a shard on its own: away from the body along its own line, turning
-        const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, a = i * 2.39996, far = 55 + rnd(i * 3.1) * 60, turn = fly * (i % 2 ? 4 : -4), ct = Math.cos(turn), st_ = Math.sin(turn), ox = Math.cos(a) * far * fly, oy = Math.sin(a) * far * .7 * fly + (st.burst ? 46 * fly * fly : 0), k = st.burst ? 1 - .5 * fly : 1 - .35 * fly;
-        pts = pts.map(([x, y]) => [mx + ox + ((x - mx) * ct - (y - my) * st_) * k, my + oy + ((x - mx) * st_ + (y - my) * ct) * k]);
+      if (burst > 0) { // it comes apart: every piece off along its own line, turning and falling
+        const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, a = Math.atan2(my - OY, mx - OX) + (rnd(i) - .5), far = 30 + rnd(i * 3.1) * 70, turn = burst * (i % 2 ? 5 : -5), ct = Math.cos(turn), st_ = Math.sin(turn), k = 1 - .65 * burst;
+        pts = pts.map(([x, y]) => [mx + Math.cos(a) * far * burst + ((x - mx) * ct - (y - my) * st_) * k, my + Math.sin(a) * far * .7 * burst + 50 * burst * burst + ((x - mx) * st_ + (y - my) * ct) * k]);
       }
       let lo = 1e9, hi = -1e9; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
       const a0 = place(F.ax[0], F.ax[1]), a1 = place(F.ax[2], F.ax[3]), ax = a1[0] - a0[0], ay = a1[1] - a0[1], al = ax * ax + ay * ay || 1, al_ = Math.sqrt(al);
-      for (let y = Math.max(1, Math.ceil(lo)); y <= Math.min(BH - 2, Math.floor(hi)); y++) {
-        const xs = []; for (let n = 0; n < pts.length; n++) { const [x0, y0] = pts[n], [x1, y1] = pts[(n + 1) % pts.length]; if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y)) xs.push(x0 + (y - y0) / (y1 - y0) * (x1 - x0)); }
+      const xs = [];
+      for (let y = Math.max(2, Math.ceil(lo)); y <= Math.min(BH - 3, Math.floor(hi)); y++) {
+        xs.length = 0; for (let n = 0; n < pts.length; n++) { const p0 = pts[n], p1 = pts[(n + 1) % pts.length]; if ((p0[1] <= y && p1[1] > y) || (p1[1] <= y && p0[1] > y)) xs.push(p0[0] + (y - p0[1]) / (p1[1] - p0[1]) * (p1[0] - p0[0])); }
         xs.sort((a, b) => a - b);
-        for (let n = 0; n + 1 < xs.length; n += 2) for (let x = Math.max(1, Math.round(xs[n])); x <= Math.min(BW - 2, Math.round(xs[n + 1])); x++) {
-          // how the light goes through it: brighter toward the point, a dark heart near the root, slanting veins, a glint that travels over the whole bird
-          const along = ((x - a0[0]) * ax + (y - a0[1]) * ay) / al, across = Math.abs((x - a0[0]) * ay - (y - a0[1]) * ax) / al_;
-          let tone = F.tone + (along > .72 ? 1 : along < .16 ? -1 : 0);
-          if (along > .2 && along < .55 && across > 1.5 && across < 4.5 && (i % 3)) tone -= 1;
-          const vein = (((x * 2 + y * 3 + i * 17) % 29) + 29) % 29; if (vein < 2 && along > .12) tone += 2; else if (vein > 26) tone -= 1;
-          if (rnd(x * 3.7 + y * 9.1 + i) > .965) tone += 2;
-          const gl = x * flip * .55 + y * .35 - ((st.t * 240) % 260 - 120) - OX * flip * .55 - OY * .35; if (gl > 0 && gl < 9) tone += gl < 4 ? 3 : 1;
-          tone = Math.max(0, Math.min(6, tone));
-          const q = (y * BW + x) * 4, col = rgb[tone]; d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = F.far ? 215 : tone >= 5 ? 250 : 222; id[y * BW + x] = i;
+        for (let n = 0; n + 1 < xs.length; n += 2) for (let x = Math.max(2, Math.round(xs[n])); x <= Math.min(BW - 3, Math.round(xs[n + 1])); x++) {
+          const along = ((x - a0[0]) * ax + (y - a0[1]) * ay) / al, across = ((x - a0[0]) * ay - (y - a0[1]) * ax) / al_;
+          // deep blue at the root and in the heart, clear toward the point; one face of each piece catches the light
+          let tone = F.tone + (along > .7 ? 1 : along < .22 ? -1 : 0) + ((across > 0) === (flip > 0) ? 1 : 0) - (F.deep || 0) * .5;
+          if (Math.abs(across) < .8 && along > .1 && along < .85) tone += 2;
+          // the clear ice: what lies deeper shows through in broken patches
+          const cell = nz(((x + y * 2) / 13 | 0) * 71 + ((x * 2 - y + 512) / 17 | 0) * 31 + 5); if (cell > .84) tone += 1; else if (cell < .14) tone -= 1;
+          let col;
+          if (F.frost && along > 1 - F.frost - nz(x * 17 + y * 29) * .12) col = rgb[nz(x * 51 + y * 33 + 7) > .7 ? 6 : 7]; // snow on the points
+          else {
+            if (nz(x * 37 + y * 91 + 3) > .975) tone += 3;
+            const gl = x * flip * .6 + y * .4 - ((st.t * 260) % 300 - 150) - OX * flip * .6 - OY * .4; if (gl > 0 && gl < 11) tone += gl < 5 ? 3 : 1;
+            col = rgb[Math.max(0, Math.min(7, Math.round(tone)))];
+          }
+          const q = (y * BW + x) * 4; d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = 242; id[y * BW + x] = i;
         }
       }
     });
-    // the edges: a white line where one face catches the light against the next, a dark blue rim round the whole
-    const set = (p, col) => { d[p * 4] = col[0]; d[p * 4 + 1] = col[1]; d[p * 4 + 2] = col[2]; d[p * 4 + 3] = 255; }, K_ = [22, 52, 104];
-    for (let y = 1; y < BH - 1; y++) for (let x = 1; x < BW - 1; x++) {
+    // one body: a dark rim round the whole of it only. Inside, the pieces part with a soft deeper blue and a lit edge
+    const set = (p, col, a = 255) => { d[p * 4] = col[0]; d[p * 4 + 1] = col[1]; d[p * 4 + 2] = col[2]; d[p * 4 + 3] = a; };
+    const edge = [];
+    for (let y = 2; y < BH - 2; y++) for (let x = 2; x < BW - 2; x++) {
       const p = y * BW + x, me = id[p];
-      if (me < 0) { if (id[p - 1] >= 0 || id[p + 1] >= 0 || id[p - BW] >= 0 || id[p + BW] >= 0) set(p, K_); continue; }
-      const above = id[p - BW], left = id[p - flip];
-      if (above >= 0 && above !== me) set(p, me > above ? rgb[6] : rgb[1]); else if (left >= 0 && left !== me && me > left) set(p, rgb[5]); else if (above < 0) set(p, rgb[6]); else if (id[p - 2 * BW] < 0) set(p, rgb[5]);
+      if (me < 0) { if (id[p - 1] >= 0 || id[p + 1] >= 0 || id[p - BW] >= 0 || id[p + BW] >= 0) edge.push(p); continue; }
+      const up = id[p - BW], left = id[p - flip];
+      if (up < 0 || left < 0) set(p, rgb[6]);
+      else if (id[p + BW] >= 0 && id[p + BW] > me) set(p, rgb[1]); // the shadow of the piece that lies over it
+      else if (up !== me && me > up) set(p, rgb[5]);
     }
-    if (!st.burst && st.build >= 1) { const [ex, ey] = place(B.eye[0], B.eye[1]).map(Math.round); for (const [a, b, col] of [[0, 0, K_], [1, 0, K_], [0, 1, K_], [1, 1, [255, 255, 255]]]) set((ey + b) * BW + ex + a, col); }
-    g.putImageData(img, 0, 0); return sheetB;
+    for (const p of edge) set(p, RIM);
+    // freezing into being: a white-hot edge runs from the tail to the beak and the ice stays behind it
+    if (st.grow < 1) {
+      const front = -175 + st.grow * 285;
+      for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const p = y * BW + x; if (!d[p * 4 + 3]) continue; const u = (x - OX) * flip * cr + (y - OY) * sr * (side ? 1 : 1), v = u + (rnd(((x / 3) | 0) * 9.1 + ((y / 3) | 0) * 4.7) - .5) * 16; if (v > front) d[p * 4 + 3] = 0; else if (v > front - 9) set(p, rgb[7]); else if (v > front - 17) set(p, rgb[5]); }
+    }
+    if (!burst && st.grow >= 1) { const [ex, ey] = place(B.eye[0], B.eye[1]).map(Math.round); for (let a = -1; a <= 3; a++) for (let b = -1; b <= 2; b++) { const p = (ey + b) * BW + ex + a * flip; set(p, a < 0 || a > 2 || b < 0 || b > 1 ? RIM : a === 2 && b === 0 ? rgb[7] : [120, 255, 255]); } }
+    g.putImageData(img, 0, 0); return { c: sheetB, eye: place(B.eye[0], B.eye[1]) };
   }
   // the bird at (x, y) on the ground plan, h above it
-  function drawBird(g, x, y, h, st) { const c = paintBird(st), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(c, even(x - OX * 2), even(y - h - OY * 2), BW * 2, BH * 2); g.imageSmoothingEnabled = sm; }
+  function drawBird(g, x, y, h, st) { const q = paintBird(st), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(q.c, even(x - OX * 2), even(y - h - OY * 2), BW * 2, BH * 2); g.imageSmoothingEnabled = sm; }
+  // ---- ribbons of frost that wind round it, like breath in the cold: one clean tapered band each, rimmed, in the same 2 px squares ----
+  // at(u) = a point of the ribbon (u from 0 tail to 1 head) as [x, y, front]. Only the stretches on the asked side are painted, so the ribbon passes behind things and before them
+  function ribbon(ctx, at, wide, front, alpha = 1, n = 70) {
+    if (alpha <= 0) return;
+    const P = []; for (let i = 0; i <= n; i++) { const u = i / n; P.push([...at(u), Math.max(.6, wide * Math.sin(Math.PI * Math.pow(u, .75)))]); }
+    const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * alpha;
+    for (const [col, grow, lift] of [['#3f8fc4', 2, 0], ['#bfe9f8', 0, 0], ['#ffffff', -2.4, -1]]) {
+      ctx.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const A = P[i], B = P[i + 1]; if (!!A[2] !== front) continue;
+        const steps = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 2));
+        for (let k = 0; k < steps; k++) { const f = k / steps, x = A[0] + (B[0] - A[0]) * f, y = A[1] + (B[1] - A[1]) * f, w = A[3] + (B[3] - A[3]) * f + grow; if (w > 0) ctx.fillRect(even(x - w), even(y - w + lift), Math.max(2, even(w * 2)), Math.max(2, even(w * 2))); }
+      }
+    }
+    ctx.globalAlpha = a0;
+  }
+  // two of them winding up round (x, y): R across, `high` tall, turning with t
+  function helix(ctx, x, y, t, R, high, wide, front, alpha, rise = 1) {
+    for (let j = 0; j < 2; j++) ribbon(ctx, (u) => { const a = u * 6.6 - t * 7 + j * Math.PI, r = R * (.55 + .45 * Math.sin(Math.PI * u)) * (1 + .12 * j); return [x + Math.cos(a) * r, y - high * u * rise + Math.sin(a) * r * .34, Math.sin(a) > 0]; }, wide, front, alpha);
+  }
+  // the jagged nest of ice that stands up round you while the bird is made: the far half behind you, the near half before you
+  const NEST = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.283 + .2; return { a, r: 44 + (i % 3) * 8, w: 14 + (i % 4) * 3, h: (Math.sin(a) < 0 ? 46 : 22) + (i % 3) * 9, lean: Math.cos(a) * .5 }; });
+  function nest(ctx, x, y, front, k, W) { for (const c of NEST) { const dy = Math.sin(c.a) * c.r * .5; if ((dy > 0) !== front) continue; const g = overshoot(k * 620 - (c.h % 9) * 14); if (g > 0) prism(ctx, x + Math.cos(c.a) * c.r, y + dy, c.w, c.h, c.lean, Math.min(1.08, g)); } }
   const flapAt = (cycle) => (lag) => Math.cos((cycle - lag * 2.2) * 6.283);
   const waveAt = (t) => (lag) => Math.sin(t * 9 - lag * 4);
   // before it flies it stands in the air above you, building itself out of shards
-  const HIGH = 74;
+  const HIGH = 58;
   function gathering(ctx, p, s, o, fx) {
     const m = p.move, t = p.t, k = Math.min(1, t / m.wu), { R } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), c = Math.cos(p.face), sn = Math.sin(p.face);
-    ground(ctx, p.x, p.y, .4 + k * .9, .85 * Math.min(1, k * 2));
-    const ring = (front) => stockade(ctx, p.x, p.y, front, Math.min(1, k * 1.5));
-    ring(false); blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
+    ground(ctx, p.x, p.y, .5 + k * 1.1, .9 * Math.min(1, k * 2));
+    const bx = p.x - c * 8, by = p.y - sn * 8, high = HIGH + 6 * smooth(k);
+    helix(ctx, p.x, p.y, t, 62 - 14 * k, 150 * smooth(k * 1.7), 7, false, Math.min(1, k * 3));
+    nest(ctx, p.x, p.y, false, k);
+    blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
+    // the bird freezes into being from the tail to the beak, wings half shut, then throws them open past where they rest
+    const open = k < .66 ? -.05 : k < .86 ? -.05 + 1.4 * smooth((k - .66) / .2) : 1.35 - .35 * smooth((k - .86) / .14);
+    drawBird(ctx, bx, by, high, { face: p.face, t, grow: Math.min(1, k / .66), flap: () => open, wave: waveAt(t), pitch: side3(c) * -.2 * smooth((k - .6) / .4) });
     if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
-    ring(true); blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), true);
-    // the wings stay shut while it builds, then are thrown open past where they rest
-    const open = k < .72 ? -.15 : k < .9 ? -.15 + 1.45 * smooth((k - .72) / .18) : 1.3 - .3 * smooth((k - .9) / .1);
-    drawBird(ctx, p.x - c * 8, p.y - sn * 8, HIGH + 8 * smooth(k), { face: p.face, t, build: Math.min(1, k / .72), flap: () => open, wave: waveAt(t), pitch: side3(c) * -.22 * smooth((k - .6) / .4) });
-    for (let i = 0; i < 40; i++) { const u = (t * 2.1 + rnd(i * 3.3)) % 1, a = i * 2.4, r = (1 - u) * 130 * (1 - k * .5); if (k < .8) dot(ctx, i % 3 ? C.a : C.w, p.x + Math.cos(a) * r, p.y - HIGH - 30 + Math.sin(a) * r * .6, u > .6 ? 4 : 2, u > .6 ? 4 : 2); }
+    nest(ctx, p.x, p.y, true, k);
+    helix(ctx, p.x, p.y, t, 62 - 14 * k, 150 * smooth(k * 1.7), 7, true, Math.min(1, k * 3));
+    blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), true);
+    // the air is drawn in toward it
+    for (let i = 0; i < 46; i++) { const u = (t * 2.1 + rnd(i * 3.3)) % 1, a = i * 2.4, r = (1 - u) * 170 * (1 - k * .4); if (k < .78) { const x = bx + Math.cos(a) * r, y = by - high + Math.sin(a) * r * .65; for (let j = 0; j < 3; j++) dot(ctx, j ? C.a : C.w, x + Math.cos(a) * j * 5, y + Math.sin(a) * j * 3.4, j ? 2 : 4, j ? 2 : 4); } }
+    // wings open: a ring of cold leaves it
+    if (k > .76) shock(ctx, { x: bx, y: by - high + 20 }, (k - .76) * m.wu * 1000 * 1.6, 170);
     return true;
   }
   const side3 = (c) => (Math.abs(c) > .5 ? 1 : 0);
@@ -747,16 +843,25 @@
     for (const q of BIRDS) {
       for (const c of q.ice) { const age = q.t - c.at, fade = q.hit ? Math.max(0, 1 - (q.t - q.at - 1.6) * 2) : 1; if (fade > 0) put(c.y, () => prism(ctx, c.x, c.y, c.w, c.h, c.lean, overshoot(age * 1000) * Math.min(1, fade)), q); }
       if (!q.hit) {
-        const P = whereB(q);
+        const P = whereB(q), cs = Math.cos(q.a), sn = Math.sin(q.a), flat = Math.abs(cs) > .5;
+        // three long bands of frost stream behind it and twist round one another, one from each wing and one from the tail
+        const stream = (front) => { for (let j = 0; j < 3; j++) ribbon(ctx, (u) => { const back = (1 - u) * Math.min(210, P.d + 90) - 24, a = u * 7 - q.t * 11 + j * 2.094, r = 14 + 30 * (1 - u); return [P.x - cs * back - sn * Math.cos(a) * r, P.y - sn * back - P.h - (flat ? 8 : 0) + (flat ? Math.cos(a) * r * .8 : cs * Math.cos(a) * r), Math.sin(a) > 0]; }, (6.5 - j) * (front ? .6 : 1.15), front, front ? .8 : .95); };
         put(P.y + 30, () => {
-          for (let i = 1; i < 10; i++) { const d = Math.max(0, P.d - i * 13), x = q.x0 + Math.cos(q.a) * d, y = q.y0 + Math.sin(q.a) * d; puff(ctx, x + Math.sin(i * 2 + q.t * 9) * 8, y - P.h - 6, 30 - i * 2, .5 - i * .045); dot(ctx, i % 2 ? C.w : C.a, x + (rnd(i * 3.3) - .5) * 40, y - P.h + (rnd(i * 8.1) - .5) * 44 + i, i < 5 ? 6 : 4, i < 5 ? 4 : 2); }
+          stream(false);
+          for (let i = 1; i < 12; i++) { const d = Math.max(0, P.d - i * 14), x = q.x0 + cs * d, y = q.y0 + sn * d; puff(ctx, x + Math.sin(i * 2 + q.t * 9) * 10, y - P.h - 6, 36 - i * 2, .5 - i * .038); }
           // two great beats, and the wings swept right back for the last of the dive
           const beat = flapAt(q.t * 2.6), tuck = smooth((P.k - .72) / .28);
-          drawBird(ctx, P.x, P.y, P.h, { face: q.a, t: q.t, build: 1, flap: (lag) => beat(lag) * (1 - tuck) + .25 * tuck, wave: waveAt(q.t), pitch: side3(Math.cos(q.a)) * (.1 + .35 * tuck) });
+          drawBird(ctx, P.x, P.y, P.h, { face: q.a, t: q.t, grow: 1, flap: (lag) => beat(lag) * (1 - tuck) + .25 * tuck, wave: waveAt(q.t), pitch: side3(cs) * (.1 + .35 * tuck) });
+          stream(true);
+          // shards and snow torn off it
+          for (let i = 0; i < 34; i++) { const u = (q.t * 2.6 + rnd(i * 5.7)) % 1, back = u * 170, x = P.x - cs * back + (rnd(i * 3.3) - .5) * 90, y = P.y - sn * back - P.h + (rnd(i * 8.1) - .5) * 90 + u * u * 40; if (back > P.d + 40) continue; if (i % 4) dot(ctx, i % 2 ? C.w : C.a, x, y, u < .4 ? 4 : 2, u < .4 ? 4 : 2); else crystal(ctx, x, y, 13 * (1 - u) + 4, Math.sin(i + q.t * 8)); }
         }, q);
       } else {
         const age = (q.t - q.at) * 1000;
-        if (q.t - q.at < .45) put(q.y + 40, () => drawBird(ctx, q.x, q.y, 6, { face: q.a, t: q.t, build: 1, burst: (q.t - q.at) / .45, flap: () => .4, wave: waveAt(q.t) }), q);
+        if (age < 550) put(q.y + 40, () => drawBird(ctx, q.x, q.y, 6, { face: q.a, t: q.t, grow: 1, burst: age / 550, flap: () => .4, wave: waveAt(q.t) }), q);
+        // and a great whirl of frost goes up round the glacier
+        const up = Math.min(1, age / 500), gone = Math.min(1, (1700 - age) / 500);
+        if (age < 1700) { put(q.y - 24, () => helix(ctx, q.x, q.y, q.t, 50 + 70 * up, 190 * up, 9, false, gone), q); put(q.y + 36, () => helix(ctx, q.x, q.y, q.t, 50 + 70 * up, 190 * up, 9, true, gone), q); }
         for (const [dx, dy, w, h, lean, when] of CROWN) put(q.y + dy, () => placed(ctx, q.x + dx, q.y + dy, w, h, lean, overshoot(age - when), W.crew()), q);
       }
     }
@@ -764,10 +869,15 @@
   // the view draws back while the bird is up, so that all of it is seen
   let wide = 1;
   function zoom(Z, W) {
-    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu, want = casting ? 1 + .35 * smooth(p.t / .6) : BIRDS.some((q) => (!q.hit || q.t - q.at < .9) && near({ x: q.x0, y: q.y0 }, W)) ? 1.35 : 1;
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu, want = casting ? 1 + .45 * smooth(p.t / .5) : BIRDS.some((q) => (!q.hit || q.t - q.at < .9) && near({ x: q.x0, y: q.y0 }, W)) ? 1.45 : 1;
     wide += Math.max(-.012, Math.min(.03, want - wide)); Z.v = Math.max(Z.v, Math.round(wide * 32) / 32);
   }
-  function birdUnder(ctx) {
+  function birdUnder(ctx, W) {
+    // while it is in the air the day goes dark and blue round it, so that the ice shines
+    let dusk = 0; const p = W.player; if (p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu) dusk = smooth(p.t / (p.move.wu * .5));
+    for (const q of BIRDS) if (near({ x: q.x0, y: q.y0 }, W)) dusk = Math.max(dusk, q.hit ? 1 - smooth((q.t - q.at - .5) / .9) : 1);
+    if (dusk > 0) { ctx.fillStyle = `rgba(6,18,58,${(.46 * dusk).toFixed(3)})`; ctx.fillRect(p.x - 800, p.y - 480, 1600, 960); }
+    for (const q of BIRDS) if (q.hit) { const age = (q.t - q.at) * 1000; if (age < 210) { ctx.fillStyle = age < 70 ? 'rgba(235,252,255,.92)' : age < 140 ? 'rgba(8,24,66,.86)' : 'rgba(180,232,250,.5)'; ctx.fillRect(q.x - 700, q.y - 420, 1400, 840); if (age < 140) for (let i = 0; i < 28; i++) { const a = i * .2244 + rnd(i) * .2; ctx.fillStyle = age < 70 ? '#1759a8' : '#ffffff'; for (let r = 90 + rnd(i * 5) * 60; r < 460; r += 4) ctx.fillRect(even(q.x + Math.cos(a) * r), even(q.y - 20 + Math.sin(a) * r * .65), r > 240 ? 4 : 2, r > 240 ? 4 : 2); } } }
     for (const q of BIRDS) if (!q.hit) { const P = whereB(q); ground(ctx, P.x, P.y, .5, .5); ctx.fillStyle = 'rgba(10,30,60,.28)'; for (let y = -10; y <= 10; y += 2) { const w = even(52 * Math.sqrt(1 - (y * y) / 121)); ctx.fillRect(even(P.x - w), even(P.y + y), w * 2, 2); } }
     for (const q of BIRDS) { if (q.hit) { const age = (q.t - q.at) * 1000; shock(ctx, q, age, 130); shock(ctx, q, age - 130, 190); } }
   }
@@ -829,7 +939,7 @@
     hit: (t, m, ang, dmg, W) => { if (m.bird) return { k: 'hie_age', time: AGE.hold }; if (m.spear) return { k: 'hie_chill', time: Z.chill }; if (m.age) return { k: 'hie_age', time: AGE.hold }; if (m.freeze) return { k: 'hie_freeze', time: X.hold }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
-    under: (ctx, now) => { floes(ctx, now); awakeUnder(ctx, now); birdUnder(ctx); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
+    under: (ctx, now, W) => { floes(ctx, now); awakeUnder(ctx, now); birdUnder(ctx, W); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
     over: (ctx, now, W) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 1360, 800); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
     leave: () => { BIRDS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
     reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
