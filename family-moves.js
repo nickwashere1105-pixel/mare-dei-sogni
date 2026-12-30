@@ -262,5 +262,57 @@
       }
     },
   };
-  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C, spearfin: S, stafffin: R }, casts: { stafffin: [[0, {}], [0.8, { r: [-8, -1], ang: -12, l: [0, 1], lean: -4, crouch: 3, wide: 9 }], [1, { r: [-10, -1], ang: -8, l: [-1, 1], lean: -5, crouch: 4, wide: 10 }], [1.2, { r: [13, 0], ang: 0, l: [9, 1], lean: 10, crouch: 5, wide: 12 }], [2.4, { r: [12, 1], ang: 0, l: [8, 2], lean: 8, crouch: 4, wide: 11 }], [3, {}]], spearfin: [[0, {}], [0.8, { r: [-9, 1], ang: 0, l: [1, 3], lean: -5, crouch: 4, wide: 10 }], [1, { r: [-10, 1], ang: 0, l: [0, 3], lean: -6, crouch: 5, wide: 11 }], [1.2, { r: [13, 0], ang: 0, l: [8, 1], lean: 11, crouch: 5, wide: 13 }], [2.4, { r: [12, 1], ang: 2, l: [7, 2], lean: 9, crouch: 4, wide: 12 }], [3, {}]], clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack, spearfin: spearhead, stafffin: rod } });
+  // cutlasses mastery rank 3: the Rising Hook (Nick's pick, "Rising hook"). A sweep from the ground up past the head that ends in a curled, barbed hook.
+  // reach = how far ahead its middle is · radius = what it catches round the middle
+  const U = { name: 'Rising Hook', m: 2.1, wu: 0.34, act: 0.14, rec: 0.46, stam: 28, stag: 42, knock: 44, cd: 0, dash: 14, reach: 34, radius: 40, tone: [420, 780] };
+  U.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, U.dash), t: 0 };
+      const c = cos(G.a), s = sin(G.a), mx = G.x + c * (G.d + U.reach), my = G.y + s * (G.d + U.reach);
+      let n = 0;
+      for (const e of W.targets()) {
+        const dx = e.x - G.x, dy = e.y - G.y, along = dx * c + dy * s, off = hypot(dx - c * along, dy - s * along);
+        if (!(hypot(e.x - mx, e.y - my) < U.radius + (e.r || 8) || (along >= 0 && along <= G.d + U.reach && off <= 14 + (e.r || 8))) || !W.clear(G.x, G.y, e.x, e.y)) continue;
+        W.damage(e, { ...mv }, G.a); n++;
+      }
+      if (n) { W.freeze(0.08); W.shake(7); }
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  U.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - U.wu) / U.act)), d = room(W, q.x - cos(at.a) * U.dash * gone, q.y - sin(at.a) * U.dash * gone, at.a, U.dash);
+    // the sketch was drawn from the pirate's side: the curve keeps upright and turns with left and right, and leans along the aim
+    const x = q.x + cos(at.a) * d * (1 - gone), y = q.y + sin(at.a) * d * (1 - gone);
+    W.noise(0.16, at.near ? 0.22 : 0.06, 5200); W.tone(700, 0.26, 'sawtooth', at.near ? 0.07 : 0.02, 900); W.later(0.09, () => W.tone(1900, 0.1, 'square', at.near ? 0.05 : 0.015, -600));
+    return { k: 'cutfin', x, y, side: cos(at.a) < 0 ? -1 : 1, lean: sin(at.a) * U.reach, dur: 0.5 };
+  };
+  const bez = (p0, p1, p2, p3) => (t) => [0, 1].map((j) => (1 - t) ** 3 * p0[j] + 3 * (1 - t) ** 2 * t * p1[j] + 3 * (1 - t) * t * t * p2[j] + t ** 3 * p3[j]);
+  // from where the pirate stands (x ahead, y from the chest): the sweep, the curl at its end, and the barb on its back
+  const HOOK = [
+    [bez([-4, 26], [70, 30], [100, -16], [64, -38]), 18, (t) => min(1, 0.08 + t * 1.5) * (1 - 0.35 * t), 0, 0.7],
+    [bez([64, -38], [50, -44], [40, -34], [44, -20]), 12, (t) => 1 - t * 0.92, 0.7, 1],
+    [bez([83, -12], [74, -8], [68, 0], [67, 10]), 9, (t) => 1 - t, 0.5, 0.75],
+  ];
+  const hook = {
+    over(g, e) {
+      // it runs up from the ground, curls over, holds, and thins away: dark edge, sea green, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.13), w = k < 0.52 ? 1 : max(0, 1 - (k - 0.52) / 0.48);
+      if (w <= 0.1) return;
+      for (const [K, col] of [[1.15, '#0e3446'], [0.82, '#228c92'], [0.12, '#e2fff6']]) for (const [f, th, wf, a, b] of HOOK) {
+        const far = min(1, (out - a) / (b - a)); if (far <= 0) continue;
+        const L = [], R = [], n = 22;
+        const at = (t) => { const [px, py] = f(t); return [e.x + px * e.side, e.y - 14 + py + e.lean * min(1, max(0, px) / 64)]; };
+        for (let i = 0; i <= n; i++) {
+          const t = i / n * far, [px, py] = at(t), [ax, ay] = at(max(0, t - 0.02)), [bx, by] = at(min(1, t + 0.02)), tl = hypot(bx - ax, by - ay) || 1;
+          const h = K * th * w * wf(t) / 2;
+          L.push([px - (by - ay) / tl * h, py + (bx - ax) / tl * h]); R.push([px + (by - ay) / tl * h, py - (bx - ax) / tl * h]);
+        }
+        // piece by piece: a curl drawn as one outline would fill itself in
+        for (let i = 0; i < n; i++) P.poly(g, [L[i], L[i + 1], R[i + 1], R[i]], col, col);
+      }
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C, spearfin: S, stafffin: R, cutfin: U }, casts: { cutfin: [[0, {}], [0.8, { r: [-4, 8], ang: 130, l: [-3, 6], lean: 5, crouch: 7, wide: 9 }], [1, { r: [-5, 9], ang: 140, l: [-4, 6], lean: 6, crouch: 8, wide: 10 }], [1.25, { r: [10, -8], ang: -65, l: [-6, 4], lean: -2, crouch: 1, wide: 10 }], [2.4, { r: [7, -10], ang: -100, l: [-6, 5], lean: -3, crouch: 1, wide: 9 }], [3, {}]], stafffin: [[0, {}], [0.8, { r: [-8, -1], ang: -12, l: [0, 1], lean: -4, crouch: 3, wide: 9 }], [1, { r: [-10, -1], ang: -8, l: [-1, 1], lean: -5, crouch: 4, wide: 10 }], [1.2, { r: [13, 0], ang: 0, l: [9, 1], lean: 10, crouch: 5, wide: 12 }], [2.4, { r: [12, 1], ang: 0, l: [8, 2], lean: 8, crouch: 4, wide: 11 }], [3, {}]], spearfin: [[0, {}], [0.8, { r: [-9, 1], ang: 0, l: [1, 3], lean: -5, crouch: 4, wide: 10 }], [1, { r: [-10, 1], ang: 0, l: [0, 3], lean: -6, crouch: 5, wide: 11 }], [1.2, { r: [13, 0], ang: 0, l: [8, 1], lean: 11, crouch: 5, wide: 13 }], [2.4, { r: [12, 1], ang: 2, l: [7, 2], lean: 9, crouch: 4, wide: 12 }], [3, {}]], clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack, spearfin: spearhead, stafffin: rod, cutfin: hook } });
 })();
