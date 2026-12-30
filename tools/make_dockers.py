@@ -43,28 +43,33 @@ def filled(m):
         todo += [(j, i) for j, i in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)) if 0 <= j < m.shape[0] and 0 <= i < m.shape[1] and not m[j, i] and not out[j, i]]
     return ~out
 
+def cut(a, mask, x0, x1, top, bottom, height, clothes):
+    width = round((x1 - x0) * height / (bottom - top))
+    shrink = lambda v: np.array(Image.fromarray(v.astype(np.float32), 'F').resize((width, height), Image.Resampling.BOX))
+    m = mask[top:bottom, x0:x1]
+    cover = shrink(m)
+    col = np.dstack([shrink(a[top:bottom, x0:x1, c] * m) for c in range(3)]) / np.maximum(cover, 1e-6)[..., None]
+    q = np.clip(np.rint(col), 0, 255).astype(int)
+    clothes(q)
+    solid = cover >= .5
+    cell = np.zeros((height + 2, width + 2, 4), np.uint8)
+    cell[1:-1, 1:-1][solid] = np.dstack([q, np.full(solid.shape, 255)])[solid]
+    # the edge of the drawing is its black line, softened into the blue paper: made clean again
+    sol = cell[..., 3] > 0
+    p = np.pad(sol, 1)
+    cell[sol & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])] = (20, 12, 20, 255)
+    return cell
+
 def main():
-    cells = []
+    cells, big = [], []
     for name, figures, top, bottom, height, clothes in MEN:
         a = np.array(Image.open(os.path.join(ROOT, 'art/story', name)).convert('RGB'), float)
         paper = a[2, 2]
         mask = filled(np.abs(a - paper).sum(2) > 170).astype(float)
         for x0, x1 in figures:
-            width = round((x1 - x0) * height / (bottom - top))
-            shrink = lambda v: np.array(Image.fromarray(v.astype(np.float32), 'F').resize((width, height), Image.Resampling.BOX))
-            m = mask[top:bottom, x0:x1]
-            cover = shrink(m)
-            col = np.dstack([shrink(a[top:bottom, x0:x1, c] * m) for c in range(3)]) / np.maximum(cover, 1e-6)[..., None]
-            q = np.clip(np.rint(col), 0, 255).astype(int)
-            clothes(q)
-            solid = cover >= .5
-            cell = np.zeros((height + 2, width + 2, 4), np.uint8)
-            cell[1:-1, 1:-1][solid] = np.dstack([q, np.full(solid.shape, 255)])[solid]
-            # the edge of the drawing is its black line, softened into the blue paper: made clean again
-            sol = cell[..., 3] > 0
-            p = np.pad(sol, 1)
-            cell[sol & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])] = (20, 12, 20, 255)
-            cells.append(cell)
+            cells.append(cut(a, mask, x0, x1, top, bottom, height, clothes))
+            if (x0, x1) == figures[0]:
+                big.append(cut(a, mask, x0, x1, top, bottom, bottom - top, clothes))
     w, h = max(c.shape[1] for c in cells), max(c.shape[0] for c in cells)
     w += w % 2; h += h % 2
     out = np.zeros((h, w * 4, 4), np.uint8)
@@ -72,6 +77,9 @@ def main():
         x = i * w + (w - c.shape[1]) // 2
         out[h - c.shape[0]:, x:x + c.shape[1]] = c
     Image.fromarray(out).save(os.path.join(ROOT, 'art/story/dockers.png'))
+    # the pictures in the talk window, like Den's: each man whole, at the full size of his drawing (mouth shut)
+    for who, c in zip('ab', big):
+        Image.fromarray(c).resize((c.shape[1] * 3, c.shape[0] * 3), Image.Resampling.NEAREST).save(os.path.join(ROOT, 'art/story/dockers-%s.png' % who))
     print('cell', w, h)
 
 if __name__ == '__main__':

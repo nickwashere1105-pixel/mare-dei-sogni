@@ -8,6 +8,9 @@ window.STORYUI = (() => {
 #talk .face{position:absolute;left:calc(100% - 76px);bottom:-12px;z-index:0;pointer-events:none;line-height:0}
 #talk .face canvas{height:min(78vh,570px);width:auto;max-width:34vw;object-fit:contain;object-position:bottom;image-rendering:pixelated}
 #talk .face.no{display:none}
+/* people who do not matter to the story: a small picture in a square beside the box, not a figure standing over it */
+#talk .face.sq{left:calc(100% + 10px);bottom:0;width:min(190px,17vw);height:min(190px,17vw);box-sizing:border-box;padding:6px;background:rgba(14,14,17,.94);border:1px solid rgba(255,255,255,.22);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+#talk .face.sq canvas{width:100%;height:100%;max-width:none;object-position:center bottom}
 #talk .box{position:relative;z-index:1;background:rgba(14,14,17,.94);border:1px solid rgba(255,255,255,.22);box-shadow:0 18px 40px rgba(0,0,0,.6);padding:26px 24px 10px}
 #talk .who{position:absolute;top:-19px;left:14px;padding:2px 20px 4px;background:#000;border:1px solid rgba(255,255,255,.22);color:#f0d488;font:400 23px/28px 'Sticker','Card',sans-serif}
 #talk .paper{color:#ecebef;min-height:88px;font:400 23px/1.45 'Card','Jersey 15',sans-serif}
@@ -18,7 +21,7 @@ window.STORYUI = (() => {
 #talk .next{text-align:right;margin-top:4px;font:400 14px 'Card','Jersey 15',sans-serif;color:#9c9aa3}
 #talk.top .face{bottom:auto;top:-22px}
 #sub{position:fixed;left:50%;bottom:19%;transform:translateX(-50%);max-width:min(700px,90vw);display:none;text-align:center;font:400 19px/1.4 'Card','Jersey 15',sans-serif;padding:4px 16px;background:rgba(14,14,17,.94);border:1px solid rgba(255,255,255,.22);color:#ecebef;pointer-events:none;z-index:8}
-#sub.on{display:block}#sub.up{bottom:40%}#sub b{color:#f0d488;margin-right:8px}
+#sub.on{display:block}#sub b{color:#f0d488;margin-right:8px}
 #talk.top{bottom:auto;top:40px}
 body.cine #hud,body.scene #hud{display:none}
 body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prompts,body.talking #interact,body.talking #flame,body.talking #feed{visibility:hidden}`;
@@ -34,13 +37,13 @@ body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prom
   function show() {
     const l = line(); if (!l) return close(true); T.sel = 0; T.at = performance.now();
     if (l.ask) { const me = T.o.speaker('you'); portrait(me.picture); $('.who').textContent = me.name; $('.paper').className = 'paper'; $('.paper').innerHTML = ''; l.say.forEach(([text], k) => { const b = document.createElement('button'); b.className = 'opt' + (k ? '' : ' cur'); b.textContent = text; b.addEventListener('mouseenter', () => pick(k)); b.addEventListener('click', (e) => { e.stopPropagation(); answer(k); }); $('.paper').appendChild(b); }); $('.next').textContent = 'Choose what to say'; }
-    else { const [who, text] = l, S = T.o.speaker(who); portrait(S.picture); $('.who').textContent = S.name; $('.who').style.display = S.name ? '' : 'none'; $('.paper').className = 'paper' + (who === 'act' ? ' act' : who === 'paper' || who === 'log' ? ' board' : ''); $('.paper').textContent = text; $('.next').textContent = T.o.hint ? T.o.hint() : 'Next'; if (T.o.said) T.o.said(who, text); }
+    else { const [who, text] = l, S = T.o.speaker(who); portrait(S.picture, S.square); $('.who').textContent = S.name; $('.who').style.display = S.name ? '' : 'none'; $('.paper').className = 'paper' + (who === 'act' ? ' act' : who === 'paper' || who === 'log' ? ' board' : ''); $('.paper').textContent = text; $('.next').textContent = T.o.hint ? T.o.hint() : 'Next'; if (T.o.said) T.o.said(who, text); }
     if (l.ask) $('.who').style.display = ''; if (T.o.line) T.o.line(T.i, T.lines.length);
   }
   // the speaker stands over the box, cut out with a dark line and a white one round them
   const mask = document.createElement('canvas');
-  function portrait(pic) {
-    const box = $('.face'); box.classList.toggle('no', !pic); if (!pic) return;
+  function portrait(pic, square) {
+    const box = $('.face'); box.classList.toggle('no', !pic); box.classList.toggle('sq', !!square); if (!pic) return;
     const put = () => {
       const w = pic.naturalWidth || pic.width, h = pic.naturalHeight || pic.height; face.width = w + 8; face.height = h + 4; mask.width = w; mask.height = h; fg.imageSmoothingEnabled = false;
       const m = mask.getContext('2d');
@@ -62,7 +65,7 @@ body.talking #equip,body.talking #fruits,body.talking #wmoves,body.talking #prom
   }
   // what a friend near you is hearing: a line at the foot of the screen, nothing to press
   let subT = null;
-  function overhear(name, text, up) { if (T.open) return; sub.classList.toggle('up', !!up); sub.innerHTML = ''; /* up = clear of people who stand low on the screen */ const b = document.createElement('b'); b.textContent = name; sub.append(b, document.createTextNode(text)); sub.classList.add('on'); clearTimeout(subT); subT = setTimeout(() => sub.classList.remove('on'), 2200 + text.length * 45); }
+  function overhear(name, text) { if (T.open) return; sub.innerHTML = ''; const b = document.createElement('b'); b.textContent = name; sub.append(b, document.createTextNode(text)); sub.classList.add('on'); clearTimeout(subT); subT = setTimeout(() => sub.classList.remove('on'), 2200 + text.length * 45); }
 
   const api = { get isOpen() { return T.open; }, open() {}, talk, close: () => close(false), tick, overhear, state: T };
   if (window.WINDOWS) window.WINDOWS.push(api);

@@ -213,6 +213,6 @@
   const FIGHT = { place: 'q1-hold', at: [38, 16], from: [52, 9] };
 
   const D = { STEPS, QUEST, FLAGS, CLUES, KNOCKS, FIRST, ASKS, OFFER, AFTER, REPORT, OPENED, HINT3, RETURN, BARKS_DOCK, ROPE, ROPE2, ROPE3, LOG, LOG2, LOG3, DESK, SNAIL, SNAIL_AFTER, SNAIL_REPEAT, LOCKED, SHOUTS, PET, VALVE, CREW, BOSS, FALLEN, LOOKS, ITEMS_TEXT, ANIMAL, FALSE1, PAPER, JOURNAL, REWARD, SHIP, SPOTS, FIGHT,
-    CAST: { den: 'Den', g1: 'Salvage Grunt', g2: 'Salvage Grunt', rifle: 'Salvage Rifleman', bruiser: 'Salvage Bruiser', boss: 'Salvage Enforcer', voice: 'Den Den Mushi', log: 'Captain’s logbook', paper: 'The newspaper' } };
+    CAST: { den: 'Den', dockA: 'Dockworker A', dockB: 'Dockworker B', g1: 'Salvage Grunt', g2: 'Salvage Grunt', rifle: 'Salvage Rifleman', bruiser: 'Salvage Bruiser', boss: 'Salvage Enforcer', voice: 'Den Den Mushi', log: 'Captain’s logbook', paper: 'The newspaper' } };
   if (typeof window !== 'undefined') window.STORY_DATA = D; else module.exports = D;
 })();

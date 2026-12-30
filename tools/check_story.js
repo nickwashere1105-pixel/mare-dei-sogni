@@ -12,5 +12,5 @@ ev('enter', 'q1-hold'); ok(at() === 'confront', 'enter'); ev('scene', 'crew'); o
 ev('do', 'frag'); ok(at() === 'recover', 'pin still missing'); ev('do', 'pin'); ok(at() === 'return', 'pin and map'); ev('do', 'den'); ok(at() === 'done' && !ev('do', 'den'), 'done once');
 for (const f of D.FLAGS) { ok(ev('flag', f), 'flag ' + f); ok(!ev('flag', f), 'flag only once ' + f); } ok(!ev('flag', 'nonsense'), 'unknown flag');
 ok(JSON.stringify(C.clean(JSON.parse(JSON.stringify(S)))) === JSON.stringify(S), 'a save reads back the same'); ok(C.clean({ v: 9, s: 4 }).s === 0 && C.clean({ v: 1, s: 999 }).s === C.N, 'a strange save');
-const named = Object.entries(D.CAST).filter(([k]) => !['den', 'voice', 'log', 'paper'].includes(k)).map(([, v]) => v); ok(named.every((v) => /^Salvage /.test(v)), 'only Den has a name');
+const named = Object.entries(D.CAST).filter(([k]) => !['den', 'voice', 'log', 'paper'].includes(k)).map(([, v]) => v); ok(named.every((v) => /^(Salvage |Dockworker [AB]$)/.test(v)), 'only Den has a name');
 console.log(bad ? `${bad} of ${n} checks failed` : `OK: ${n} checks`); process.exitCode = bad ? 1 : 0;
