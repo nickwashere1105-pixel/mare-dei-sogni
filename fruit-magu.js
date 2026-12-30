@@ -119,7 +119,8 @@
     }
   }
   // painted ahead of time by tools/make_fissure.py: geysers (rows 0-2), broken slabs (3), smoke (4)
-  const FIS = new Image(); FIS.src = 'fx/magu-fissure.png';
+  const pic = () => (typeof Image === 'function' ? new Image() : {}); // the check_*.js tools load this file without a browser
+  const FIS = pic(); FIS.src = 'fx/magu-fissure.png';
   const FW = 96, FH = 128;
   function cel(g, col, row, x, y, flip, rows = FH) {
     if (!FIS.width || rows < 1) return; const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(ev(x), ev(y)); if (flip) g.scale(-1, 1);
@@ -402,7 +403,7 @@
   // its face and swallows what stands on it, new black rock is left where the sea was ----------
   // reach = how far it takes on Dawn Island (all of it) · away = elsewhere · rise = the mountain breaks out · flood → full = the magma covers the land · cool = it goes black
   const CAT = { wu: 1.1, act: .4, rec: .7, reach: 960, away: 430, rise: .85, flood: 1.15, full: 2.5, cool: 4.5, end: 6.8, view: 2.5, sink: 50, quake: .15, blow: .45, burn: .1, burns: [1.9, 2.7, 3.5, 4.3], st: { burn: 14, time: 3 } };
-  const ISLES = [], MOUNT = new Image(), NAME = new Image();
+  const ISLES = [], MOUNT = pic(), NAME = pic();
   MOUNT.src = window.ASSET ? window.ASSET('fx/magu-mountain.png') : 'fx/magu-mountain.png'; NAME.src = window.ASSET ? window.ASSET('fx/magu-daikazan.png') : 'fx/magu-daikazan.png';
   // the vents round the mountain, from the middle, in shares of the island's half width and half height
   const VENTS = [[-.66, -.3], [.62, -.42], [-.34, -.66], [.3, .62], [-.7, .32], [.72, .24], [-.18, .66], [.14, -.72]];
