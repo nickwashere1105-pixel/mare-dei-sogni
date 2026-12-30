@@ -161,7 +161,7 @@ async function main() {
     await page.evaluate(() => { window.__game.player.wm = { katana: 59 }; }); await wait(1800); await scene(page); await click(page); await wait(900);
     check('the 60th blow raises the rank, and the weapon box says so', await page.evaluate(() => window.__game.player.wm.katana === 60 && /Mastery 2/.test(document.querySelector('#winfo').textContent)));
     check('the character sheet lists it', await page.evaluate(() => { const l = window.GAME.weaponMastery(); return l.length === 1 && l[0].rank === 2 && l[0].next === 180; }));
-    check('and says what the next rank gives, or that nothing is there yet', await page.evaluate(() => { const g = window.__game, was = g.player.wm; const k = () => window.GAME.weaponMastery().find((w) => w.id === 'katana').gives; const a = k(); g.player.wm = { katana: 500 }; const b = k(); g.player.wm = was; return /Line Cut/.test(a) && b === 'Nothing new yet.'; }));
+    check('and says what the next rank gives, or that nothing is there yet', await page.evaluate(() => { const g = window.__game, was = g.player.wm; const k = (id) => window.GAME.weaponMastery().find((w) => w.id === id).gives; const a = k('katana'); g.player.wm = { katana: 500 }; const b = k('katana'); g.player.wm = { katana: 500, spear: 500 }; const c = k('spear'); g.player.wm = was; return /Line Cut/.test(a) && /Storm of Cuts/.test(b) && c === 'Nothing new yet.'; }));
     await wait(600); await page.reload(); await page.waitForFunction(() => !!window.__game); await wait(600);
     check('it is still there after the page is loaded again', (await wm()).katana === 60, JSON.stringify(await wm()));
     // a save written before there was mastery: no `wm` in it
@@ -410,6 +410,25 @@ async function main() {
     check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
     check('no errors (Thunder Palm)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // katana mastery rank 5: the Storm of Cuts
+    const { page, ctx, errors } = await open(S.url, 'oneblade');
+    await equip(page, 'wado');
+    const run = async (xp) => { await page.evaluate((x) => { window.__game.player.wm = { katana: x }; }, xp); await wait(2500); await scene(page);
+      await page.evaluate(() => { const g = window.__game, a = g.enemies.at(-1); a.def = { ...a.def, mass: 50 }; });
+      const n = await page.evaluate(() => window.__game.player.wb.set.light.length);
+      for (let i = 0; i < n; i++) { await click(page); await wait(520); }
+      await page.waitForFunction(() => window.__game.player.state === 'move'); await wait(100);
+      await click(page, 'right'); const a = await move(page);
+      await page.waitForFunction(() => window.__game.player.state === 'move'); await wait(80);
+      const before = await page.evaluate(() => window.__game.enemies.at(-1).hp);
+      await click(page, 'right'); const m = await move(page); await wait(2000);
+      return { a, m, d: await page.evaluate((b) => b - window.__game.enemies.at(-1).hp, before) }; };
+    const no = await run(400), yes = await run(700);
+    check('katana below rank 5: no master move after the Line Cut', no.a && no.a.clip === 'cast:katfin' && no.m && no.m.clip === 'heavy', JSON.stringify(no));
+    check('at rank 5 the second heavy is the Storm of Cuts', yes.m && yes.m.clip === 'cast:katmaster', JSON.stringify(yes));
+    check(`it hits the enemy the Line Cut left behind (${yes.d})`, yes.d > 0, JSON.stringify(yes));
+    check('no errors (Storm of Cuts)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
@@ -531,7 +550,13 @@ async function online() {
   await equip(J.page, null); await J.page.evaluate(() => { window.__game.player.wm.unarmed = 200; }); await wait(900);
   const palm = await act(async () => { const n = await J.page.evaluate(() => window.__game.player.wb.set.light.length); for (let i = 0; i < n; i++) { await click(J.page); await wait(330); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(150); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
   check(`a guest's Thunder Palm: the host takes the damage (${palm.d}) and sees the move`, palm.d > 0 && palm.clips.includes('cast:palmfin'), JSON.stringify(palm));
-  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.unarmed || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
+  // the Storm of Cuts from the guest
+  await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'oneblade', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await equip(J.page, 'wado'); await J.page.evaluate(() => { window.__game.player.wm.katana = 700; }); await wait(900);
+  const storm = await act(async () => { const n = await J.page.evaluate(() => window.__game.player.wb.set.light.length); for (let i = 0; i < n; i++) { await click(J.page); await wait(520); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(100); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); await wait(200); await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(80); await click(J.page, 'right'); });
+  check(`a guest's Storm of Cuts: the host takes the damage (${storm.d}) and sees the move`, storm.d > 0 && storm.clips.includes('cast:katmaster'), JSON.stringify(storm));
+  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.katana || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
   check('no errors on either side', !H.errors.length && !J.errors.length, H.errors.concat(J.errors).join(' | '));
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 }

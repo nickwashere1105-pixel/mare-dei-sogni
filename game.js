@@ -553,9 +553,12 @@
     // a named sword has two moves of its own (swords.js): F and Y. A fruit's own way of fighting comes first
     const sw = !tech && (kind === 'skill' || kind === 'skill2') && !claw && !qk && !sz && !fz && !kk && SWORDS.of(p.wb.w.id), swid = sw ? sw[kind === 'skill' ? 0 : 1] : null;
     if (kind === 'skill2' && !swid) return false;
+    // mastery rank 5: the family's master move, a heavy right after its second finisher
+    const top = perk(5) && FAMILIES.mastery.master[famId()], third = kind === 'heavy' && !claw && !qk && !sz && !fz && !kk && !!top && p.mastT > 0;
     // mastery rank 3: the family's second finisher, a heavy right after the whole combo
-    const fin = kind === 'heavy' && !claw && !qk && !sz && !fz && !kk && perk(3) && FAMILIES.mastery.finisher[famId()], second = !!fin && p.finT > 0;
+    const fin = kind === 'heavy' && !claw && !qk && !sz && !fz && !kk && perk(3) && FAMILIES.mastery.finisher[famId()], second = !third && !!fin && p.finT > 0;
     if (second) { mvd = { ...SWORDS.move(p, fin.move), m: prof.heavy.m, stag: prof.heavy.stag, stam: prof.heavy.stam }; clip = 'cast:' + fin.move; }
+    if (third) { mvd = { ...SWORDS.move(p, top.move), m: prof.heavy.m, stag: prof.heavy.stag, stam: prof.heavy.stam }; clip = 'cast:' + top.move; }
     if (swid) { const no = SWORDS.veto(p, swid); if (no) { floater(p.x, p.y - 54, no, '#aaa'); return false; } mvd = SWORDS.move(p, swid); clip = 'cast:' + swid; }
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
     if (run) mvd = { ...mvd, ...RU.run, ...RU.run.by[p.wb.kind], by: undefined };
@@ -570,7 +573,7 @@
       if (kind === 'light' && S.finisher && p.combo % set.light.length === set.light.length - 1) mvd = { ...mvd, fin: true };
     }
     const firm = famKind().firm; if (firm && !claw && !qk && !sz && !fz && !kk && (kind === 'heavy' || (kind === 'light' && p.combo % set.light.length === firm.light))) mvd = { ...mvd, armor: true };
-    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid && !second) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
+    if (kind !== 'fruit' && kind !== 'flame' && kind !== 'gear' && !swid && !second && !third) { const q = (claw || qk || sz || fz || kk ? 1 : (set.tempo || 1) * (famWeapon().tempo || 1) * (kind === 'light' && famKind().flow ? 1 - famKind().flow.step * Math.max(0, (p.flow || 0) - famKind().flow.from) : 1)) * gm('tempo'); mvd.wu *= q; mvd.act *= q; mvd.rec *= q; if (mvd.radius) mvd.radius = Math.round(mvd.radius * (BODY.reach || 1)); }
     if (!able) { floater(p.x, p.y - 50, 'No stamina', '#d88a3a'); return false; }
     if (now4() && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(kind)) mvd.rec *= ST.recMul; // Dexterity: back in control sooner
     const ranged = !claw && !qk && !sz && !fz && !kk && !!prof.ranged && (kind === 'light' || (kind === 'dodgeAtk' && set.gun) || (kind === 'counter' && clip === 'counter' && set.counter.fx === 'shot'));
@@ -582,7 +585,7 @@
       const A = famStyle().aim || famKind().aim; if (A && (p.still || 0) >= A.still) { mvd = { ...mvd, aimed: A }; floater(p.x, p.y - 68, 'AIMED', '#ffd060'); }
       const T = famKind().trick; if (T && (p.shots = (p.shots || 0) + 1) >= (famStyle().trickEvery || T.every)) { p.shots = 0; mvd = { ...mvd, trick: T }; floater(p.x, p.y - 68, 'TRICK STAR', '#bfe8ff'); }
     }
-    if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk && !second) mvd = { ...mvd, charge: 0, paid };
+    if (kind === 'heavy' && now4() && !claw && !qk && !sz && !fz && !kk && !second && !third) mvd = { ...mvd, charge: 0, paid };
     if (swid) SWORDS.used(p, swid);
     if (tech && SWORDS.of(p.wb.w.id)) p.tcd = FAMILIES.tech.cd;
     const D = famStyle().draw; if (D && set === ANIMS.SETS.katana && ['light', 'heavy'].includes(kind) && !claw && !qk && !sz && !fz && !kk && p.rest >= D.after) mvd = { ...mvd, draw: D.m };
@@ -593,9 +596,10 @@
     const fam = perk(3) && FAMILIES.mastery.finisher[famId()], since = p.comboT;
     if (kind === 'light' && !['neko:lunge', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip)) { p.combo++; p.comboT = 0; }
     // a gun has no combo to finish: it is shots fired one soon after another that are counted
-    if (second) p.volley = 0; else if (kind === 'light') p.volley = since < ((fam && fam.gap) || 0) ? (p.volley || 0) + 1 : 1;
+    if (second || third) p.volley = 0; else if (kind === 'light') p.volley = since < ((fam && fam.gap) || 0) ? (p.volley || 0) + 1 : 1;
     // the second finisher stays open through the last cut of the combo and `within` seconds after it; anything else closes it
     p.finT = fam && kind === 'light' && (fam.after ? p.volley >= fam.after : p.combo > 0 && p.combo % set.light.length === 0) ? moveTotal(mvd) + fam.within : 0;
+    p.mastT = second && top ? moveTotal(mvd) + top.within : 0;
     if (kind !== 'light') p.combo = 0;
     return true;
   }
@@ -782,7 +786,7 @@
   // =============== PLAYER UPDATE (state machine) ===============
   function updatePlayer(dt) {
     if (player.ride != null && rideTick(dt)) return;
-    const p = player; p.t += dt; p.comboT += dt; p.finT = Math.max(0, (p.finT || 0) - dt); p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
+    const p = player; p.t += dt; p.comboT += dt; p.finT = Math.max(0, (p.finT || 0) - dt); p.mastT = Math.max(0, (p.mastT || 0) - dt); p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
     p.tcd = Math.max(0, (p.tcd || 0) - dt); { const w = IN.move(); p.still = w.x || w.y || p.state === 'dodge' ? 0 : (p.still || 0) + dt; } p.keen = Math.max(0, (p.keen || 0) - dt); if ((p.flowT = Math.max(0, (p.flowT || 0) - dt)) <= 0) p.flow = 0; p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
     if (p.haki > 0 && famWeapon().hakiDrain) p.haki = Math.max(0, p.haki - dt * (famWeapon().hakiDrain - 1));
     catTick(dt); quakeTick(dt); seiTick(dt); flightTick(dt); kitKey(); FK.ask(p, 'tick', p, dt, KW); if (FK.ask(p, 'air', p, dt, KW)) { /* the fruit looks after its own height */ } else if (isFull()) { /* height is in flightTick */ } else if (isSei() && !p.zPad) { BOUND.air(p, dt, true, seiBody().leap, { bounce: seiLand }); p.ghost = p.z > 10; } else if (isQuake() && !p.zPad) { BOUND.air(p, dt, true, GURA.resonance.leap, { bounce: quakeLand }); p.ghost = p.z > 10; } else if (isCat() && !p.zPad && !p.gear) { BOUND.air(p, dt, true, leapOf(), { bounce: catLand }); p.ghost = p.z > 10 || (p.state === 'attack' && p.ghost); } else if (p.gear === 'gear5' || p.zPad) BOUND.air(p, dt, true, { ...N5.air, bounces: nBounces() }, { bounce: nikaLand }); else BOUND.air(p, dt, p.gear === 'bounceman', GEARBY.bounceman.air, BG); nikaTick(dt); if (p.gear === 'bounceman') { const mv = p.state === 'move' && Math.hypot(p.vx, p.vy) > 8, per = mv ? (p.sprinting ? .5 : .46) : BOUND.BEAT, h0 = p.hopT || 0; p.hopT = h0 + dt; if (p.state === 'move' && !(p.z > 0) && Math.floor(p.hopT / per) !== Math.floor(h0 / per)) { tone(mv ? 74 : 60, .1, 'sine', mv ? .09 : .028, 34); if (mv) { noise(.07, .06, 170); STEAM.dust(p.x, p.y, 2, .5); } } }
