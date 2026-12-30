@@ -37,7 +37,7 @@
   // The passive, only while you stand in your own ROOM: a dodge carries you farther, and whoever cannot answer (held, staggered or parried) is cut deeper
   const PASSIVE = { far: 1.15, deep: 1.15 };
   function deal(t, m, p) { if (!inRoom(p) || !['stagger', 'parried'].includes(t.state)) return 1; t.opeDeep = performance.now(); return PASSIVE.deep; }
-  function tick(p, dt, W) { holdX(p, dt, W); if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
+  function tick(p, dt, W) { awakeTick(p, dt, W); holdX(p, dt, W); if (p.state === 'dodge' && p.dodgeDist !== p.opeFar && inRoom(p)) p.opeFar = p.dodgeDist *= PASSIVE.far; }
   // MES, on a held X: your hand goes to one enemy's chest inside your ROOM and comes back with the heart, in a glass cube. A moment later your fist closes on it by itself, wherever the enemy has gone.
   // Nobody takes the heart of the greatest (bosses): they lose balance instead
   // show = how long you look at the cube before the fist closes · force = if you are never free to do it, it happens anyway · hole = how long the chest stays open
@@ -53,7 +53,7 @@
   function holdX(p, dt, W) {
     if (p.opeCd > 0) p.opeCd = max(0, p.opeCd - dt);
     if (p.opeHeart) heart(p, dt, W);
-    if (!W.input.down('fruit2')) { p.opeX = 0; p.opeUsed = false; return; }
+    if (!W.input.down('fruit2') || p.awake > 0) { p.opeX = 0; p.opeUsed = false; return; }
     p.opeX = (p.opeX || 0) + dt; if (p.opeUsed || p.opeHeart || p.opeX < MES.hold || p.opeCd > 0 || !inRoom(p)) return;
     const amp = p.state === 'attack' && p.move && p.move.clip === 'cast:opeamp' && !p.move.opeCried ? p.move : null; if (!amp && p.state !== 'move') return;
     if (!gammaTarget(W, p, MES.reach) || p.st + (amp ? amp.stam : 0) <= 0) return; // nobody near: the Amputate goes on
@@ -76,13 +76,35 @@
   }
   function crush(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const H = p.opeHeart; p.opeHeart = null; if (H && H.e.alive) W.damage(H.e, m, atan2(H.e.y - p.y, H.e.x - p.x)); }
   const mesOf = (q) => (q.state === 'attack' && q.move && (q.move.clip === 'cast:opemes' ? 'take' : q.move.clip === 'cast:opecrush' ? 'crush' : '')) || '';
-  function reset(p) { p.opeHeart = null; p.opeCd = 0; p.opeX = 0; }
+  function reset(p) { p.opeHeart = null; p.opeCd = 0; p.opeX = 0; p.opeG = 0; p.awake = p.awakeCd = 0; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
-  const hit = (t, m) => (m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
+  const hit = (t, m) => (m.parts === 'opeanes' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
   const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
   const crewOf = (W) => W.crew().map((c) => c[1]).filter((q) => !q.away);
+
+  // ================= the Awakening: hold the ROOM key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on Z X C, built one at a time: Z so far. A tap of the key is the ROOM, as always =================
+  const AWAKE = { time: 20, cd: 60, hold: .6 };
+  function wake(p, W) {
+    const max = (window.COMBAT.FRUITS.ope.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Ope mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', C.pale, true); W.shake(10); W.noise(1, .2, 900); W.tone(55, .8, 'sine', .18, -14); [440, 660, 990, 1480].forEach((f, i) => W.tone(f, .35, 'triangle', .05, 240, i * .07));
+  }
+  function awakeTick(p, dt, W) {
+    if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt);
+    if (p.state === 'dead' || !W.input.down('gear')) { p.opeG = 0; return; }
+    const was = p.opeG || 0; p.opeG = was + dt; if (was < AWAKE.hold && p.opeG >= AWAKE.hold && !(p.awake > 0)) wake(p, W);
+  }
+  // Z awakened, K-Room: Anesthesia: one giant blade thrust, with whatever you hold, through everyone in a straight line. It leaves them numb. far = how far it goes · side = how far to each side it takes
+  const ANES = { far: 270, side: 26, numb: 2 };
+  const anes = window.FRUITKIT.move('K-Room: Anesthesia', 'A giant blade of ROOM light bursts from your hand through everyone in a long straight line and leaves them numb. Bosses only lose balance. No ROOM needed.', 'opeanes', 420, [.65, .25, .6], 40, 140, 12, { short: 'Anesthesia', parts: 'opeanes', icon: 'ope_gamma', knock: 20, pierce: .4 });
+  const lined = (p, t) => { const dx = t.x - p.x, dy = t.y - p.y, along = dx * cos(p.face) + dy * sin(p.face), across = dy * cos(p.face) - dx * sin(p.face); return along > 0 && along < ANES.far + t.r && Math.abs(across) < ANES.side + t.r; };
+  function lance(p, m, dt, W) {
+    if (m.done) return; const L = p.lock && p.lock.alive && hypot(p.lock.x - p.x, p.lock.y - p.y) < ANES.far ? p.lock : null; if (L && p.t < m.wu) p.face = atan2(L.y - p.y, L.x - p.x);
+    if (p.t < m.wu) return; m.done = 1; for (const t of W.targets()) if (lined(p, t)) W.damage(t, m, p.face);
+  }
 
   // ================= the body =================
   // eight drawings for each cut: guard, back, high, over, strike, through, settle, guard. Moments: 1 = end of the wind-up, 2 = end of the blow
@@ -106,6 +128,7 @@
     opecrush: [[0, {}], [.4, { r: [6, -3], ang: -50, angL: -32, l: [-2, 6], lean: 0, crouch: 1, wide: 3 }], [.8, { r: [9, -5], ang: -60, angL: -42, l: [-3, 6], lean: -1, crouch: 1, wide: 4 }], [1, { r: [9, -6], ang: -60, angL: -42, l: [-3, 6], lean: -2, crouch: 2, wide: 4 }],
       [1.2, { r: [7, -2], ang: 20, angL: 38, l: [-5, 5], lean: 3, crouch: 3, wide: 5 }], [2, { r: [7, -1], ang: 25, angL: 43, l: [-5, 5], lean: 3, crouch: 4, wide: 5 }], [2.5, { r: [6, 2], ang: 40, angL: 58, l: [-4, 6], lean: 1, crouch: 2, wide: 4 }], [3, {}]],
   };
+  casts.opeanes = casts.opegamma;
 
   // ================= pictures =================
   const C = { navy: '#0d2170', deep: '#1656c8', blue: '#2f8cf0', cyan: '#35d0e6', pale: '#a8f2fa', white: '#ffffff' };
@@ -301,8 +324,9 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0], under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opemes': take, 'cast:opecrush': crush },
-    status: { ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
+    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0, p.awake > 0 ? 1 : 0], hud: (p, F, W) => { const full = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < full && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold ROOM key: Awakening'}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opeanes': lance, 'cast:opemes': take, 'cast:opecrush': crush },
+    status: { ope_numb: { hold: true, max: ANES.numb, draw: () => {} }, ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
+  window.COMBAT.FRUITS.ope.awake = [anes]; // after add: it makes the fruit anew with the moves above
 })();

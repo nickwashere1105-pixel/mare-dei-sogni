@@ -24,3 +24,13 @@
 - Built, waiting for Nick: the mastery sheet on the character page (ROOM cuts, MES, the passive; the mastery line now shows for Ope too). Mastery shortens MES like the other techniques.
 - 2026-12-26: `test_fruits.js compare` against main: every fruit identical. Online guest tests include the passive.
 - 2026-12-26, Nick: Ope drops in the normal game (`off` removed). Chest: the common 1% fruit roll, legendary weight like Gura and Seiryu. Marine Captain: 1% for a fruit, one of five.
+
+## Awakening (Ope mastery 4: hold the ROOM key)
+
+20 s awake, then 60 s of rest. A tap of the key is the ROOM as always. **Not finished: do not publish until Z, X and C are built.**
+
+- Z, K-Room: Anesthesia: rules built (420 damage, straight line 270 px, numbs 2 s, no ROOM needed). Its pictures wait for Nick's pick of three looks.
+- X, R-Room: Shock Wille: not built.
+- C, Puncture Wille (island-sized): not built.
+
+Test: `node tools/test_ope_awake.js`.
