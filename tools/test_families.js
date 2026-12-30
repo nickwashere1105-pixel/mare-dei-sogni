@@ -359,6 +359,40 @@ async function main() {
     check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
     check('no errors (Spiral Shot)', !errors.length, errors.join(' | ')); await ctx.close();
   }
+  { // rifles mastery rank 3: the Rail Beam
+    const { page, ctx, errors } = await open(S.url, 'deadeye');
+    await equip(page, 'beckman');
+    const combo = async (xp) => { await page.evaluate((x) => { window.__game.player.wm = { rifle: x }; }, xp); await wait(2500); await scene(page);
+      await page.evaluate(() => { const g = window.__game, a = g.enemies.at(-1); a.def = { ...a.def, mass: 50 }; });
+      const n = 3;
+      for (let i = 0; i < n; i++) { await page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(page); await wait(200); }
+      await page.waitForFunction(() => window.__game.player.state === 'move'); await wait(200); await page.evaluate(() => { const g = window.__game, p = g.player, a = g.enemies.at(-1); window.GAME.DEV.put(p, a.x - 30, a.y); p.face = 0; p.lock = a; });
+      const before = await page.evaluate(() => window.__game.enemies.at(-1).hp);
+      await click(page, 'right'); const m = await move(page); await wait(2000);
+      return { m, d: await page.evaluate((b) => b - window.__game.enemies.at(-1).hp, before) }; };
+    const no = await combo(100), yes = await combo(200);
+    check('rifles below rank 3: the ordinary heavy', no.m && no.m.clip === 'heavy', JSON.stringify(no));
+    check('at rank 3 it is the Rail Beam', yes.m && yes.m.clip === 'cast:riflefin', JSON.stringify(yes));
+    check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
+    check('no errors (Rail Beam)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
+  { // slingshot mastery rank 3: the Fire Bird
+    const { page, ctx, errors } = await open(S.url, 'sling');
+    await equip(page, 'kurokabuto');
+    const combo = async (xp) => { await page.evaluate((x) => { window.__game.player.wm = { slingshot: x }; }, xp); await wait(2500); await scene(page);
+      await page.evaluate(() => { const g = window.__game, a = g.enemies.at(-1); a.def = { ...a.def, mass: 50 }; });
+      const n = 3;
+      for (let i = 0; i < n; i++) { await page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(page); await wait(200); }
+      await page.waitForFunction(() => window.__game.player.state === 'move'); await wait(200); await page.evaluate(() => { const g = window.__game, p = g.player, a = g.enemies.at(-1); window.GAME.DEV.put(p, a.x - 30, a.y); p.face = 0; p.lock = a; });
+      const before = await page.evaluate(() => window.__game.enemies.at(-1).hp);
+      await click(page, 'right'); const m = await move(page); await wait(2000);
+      return { m, d: await page.evaluate((b) => b - window.__game.enemies.at(-1).hp, before) }; };
+    const no = await combo(100), yes = await combo(200);
+    check('slingshot below rank 3: the ordinary heavy', no.m && no.m.clip === 'heavy', JSON.stringify(no));
+    check('at rank 3 it is the Fire Bird', yes.m && yes.m.clip === 'cast:slingfin', JSON.stringify(yes));
+    check(`it cuts, and no harder than the heavy (${yes.d} against ${no.d})`, yes.d > 0 && yes.d <= no.d * 1.05, JSON.stringify([no, yes]));
+    check('no errors (Fire Bird)', !errors.length, errors.join(' | ')); await ctx.close();
+  }
   { // gifts, the switch, and fruits
     const { page, ctx, errors } = await open(S.url, 'oneblade');
     const cost = async (id, on) => { await page.evaluate((v) => { FAMILIES.on = v; }, on); await equip(page, id); await wait(1500); await scene(page); const st = await page.evaluate(() => window.__game.player.st); await click(page); return page.evaluate((s) => s - window.__game.player.st, st); };
@@ -462,7 +496,19 @@ async function online() {
   await equip(J.page, 'izopistol'); await J.page.evaluate(() => { window.__game.player.wm.pistol = 200; }); await wait(900);
   const shot = await act(async () => { const n = 3; for (let i = 0; i < n; i++) { await J.page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(J.page); await wait(200); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(150); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
   check(`a guest's Spiral Shot: the host takes the damage (${shot.d}) and sees the move`, shot.d > 0 && shot.clips.includes('cast:pistolfin'), JSON.stringify(shot));
-  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.pistol || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
+  // the Rail Beam from the guest, back as a Great Blade pirate
+  await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'deadeye', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await equip(J.page, 'beckman'); await J.page.evaluate(() => { window.__game.player.wm.rifle = 200; }); await wait(900);
+  const rail = await act(async () => { const n = 3; for (let i = 0; i < n; i++) { await J.page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(J.page); await wait(200); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(150); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
+  check(`a guest's Rail Beam: the host takes the damage (${rail.d}) and sees the move`, rail.d > 0 && rail.clips.includes('cast:riflefin'), JSON.stringify(rail));
+  // the Fire Bird from the guest, back as a Great Blade pirate
+  await J.page.evaluate(() => localStorage.setItem('mds.player', JSON.stringify({ name: 'Tester', race: 'human', style: 'sling', attributes: { vit: 10, end: 10, str: 10, dex: 10, tec: 10, wil: 8 } }))); await J.page.goto(url.split('?')[0]); await J.page.waitForFunction(() => window.__game); await H.page.waitForFunction(() => window.__game.mates.size === 0, null, { timeout: 30000 });
+  await J.page.evaluate((c) => { window.__game.openMenu('online'); document.querySelector('#roomin').value = c; [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Join this room')).click(); }, code); await J.page.waitForFunction(() => window.__game.mates.size === 1, null, { timeout: 30000 }); await H.page.waitForFunction(() => window.__game.mates.size === 1); await wait(1500);
+  await equip(J.page, 'kurokabuto'); await J.page.evaluate(() => { window.__game.player.wm.slingshot = 200; }); await wait(900);
+  const bird = await act(async () => { const n = 3; for (let i = 0; i < n; i++) { await J.page.waitForFunction(() => window.__game.player.reload <= 0 && window.__game.player.state === 'move'); await wait(80); await click(J.page); await wait(200); } await J.page.waitForFunction(() => window.__game.player.state === 'move'); await wait(150); await J.page.evaluate(() => { window.__game.player.face = 0; }); await click(J.page, 'right'); });
+  check(`a guest's Fire Bird: the host takes the damage (${bird.d}) and sees the move`, bird.d > 0 && bird.clips.includes('cast:slingfin'), JSON.stringify(bird));
+  check('the guest earns its own weapon mastery, the host none', await J.page.evaluate(() => (window.__game.player.wm.slingshot || 0) > 0) && await H.page.evaluate(() => !window.__game.player.wm.katana2));
   check('no errors on either side', !H.errors.length && !J.errors.length, H.errors.concat(J.errors).join(' | '));
   await browser.close(); S.close(); process.exit(failed ? 1 : 0);
 }

@@ -541,7 +541,7 @@
     for (const q of crewOf(W)) if (awakeSeen(q, W.player) && q.state !== 'dead') motesUp(g, q, now);
   }
   // being awake: the net of the ROOM lies under your feet and turns, and pieces of light climb round you
-  const awakeSeen = (q, me) => (q === me ? q.awake > 0 : q.fruit === 'ope' && !!(q.fk && q.fk[1]));
+  const awakeSeen = (q, me) => q.fruit === 'ope' && (q === me ? q.awake > 0 : !!(q.fk && q.fk[1])); // p.awake is every fruit's: ask for the fruit first, also for yourself
   function feet(g, q, now) {
     const S = sheetOf(), x = floor(q.x / 2) * 2, y = floor(q.y / 2) * 2, t = now / 1000, R = 34 + sin(t * 4) * 2; S.open(x - 42, y - 22, x + 42, y + 22);
     S.each((px, py) => { const dx = px - x, dy = (py - y) * 2.1, d = hypot(dx, dy); if (d > R + 3) return 0; if (d > R) return K.navy; if (d > R - 3) return K.cyan; return net(d * 2.4 - t * 30, atan2(dy, dx) + t * .9) < .075 ? K.blue : dith(px, py) < d / R * .5 ? K.glass : 0; });
