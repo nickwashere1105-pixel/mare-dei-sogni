@@ -99,7 +99,32 @@
     if (full && front) for (let j = 0; j < 6; j++) { const k = (now / 600 + j / 6) % 1; dot(g, x + cos(j * 2.4) * 16, y - 4 - k * 46, k < .5 ? C.white : C.pink, 2, 4); }
   }
 
-  function reset(p) { p.itoLink = 0; p.itoT = 0; p.itoLast = null; p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
+  // ================= the Awakening: at full mastery, hold the G key. 20 s awake, then 60 s of rest. New moves built one at a time: Z, Spider's Nest, so far. A tap of the key is Sky Path as ever =================
+  const AWAKE = { time: 20, cd: 60, hold: .6 };
+  const full = () => (window.COMBAT.FRUITS.ito.mast || window.COMBAT.MASTERY).xp.length;
+  // the key was pressed: where an awakening is possible, wait and see whether it is held (Sky Path then goes off when the key is let go)
+  function key(p, W) { if (W.mastery() < full() || p.awake > 0 || p.awakeCd > 0) return gear(p, W); p.itoKey = 1e-6; return true; }
+  function awakeTick(p, dt, W) {
+    if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt);
+    if (!p.itoKey) return;
+    if (p.state === 'dead') { p.itoKey = 0; return; }
+    if (!W.input.down('gear')) { p.itoKey = 0; gear(p, W); return; }
+    if ((p.itoKey += dt) < AWAKE.hold) return; p.itoKey = 0; p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', C.pale, true); W.shake(10); W.noise(.8, .16, 3200); W.tone(70, .8, 'sine', .18, -14); [523, 784, 1046, 1568].forEach((f, i) => W.tone(f, .35, 'triangle', .05, 240, i * .07));
+  }
+  // Z awakened, Spider's Nest: thin threads shoot out to anchors all round a patch of ground, snap tight across it and slice everything inside, three times
+  // far = how far ahead its middle is · radius of the patch · cuts: seconds after the blow, damage, stagger
+  const WEB = { far: 112, radius: 100, flat: .64, cuts: [[0, 110, 30], [.18, 110, 30], [.42, 200, 70]] };
+  const spiders = window.FRUITKIT.move('Spider\'s Nest', 'Thin threads shoot out round a patch of ground ahead of you, snap tight across it and slice everything inside, three times. Bosses only lose balance.', 'itoweb', WEB.cuts[0][1], [.4, .3, .5], 40, WEB.cuts[0][2], 12, { short: 'Spider\'s Nest', parts: 'itoweb', icon: 'ito_cage', knock: 1, pierce: .3 });
+  const webAt = (q) => [q.x + cos(q.face) * WEB.far, q.y + sin(q.face) * WEB.far];
+  const webbed = (t, x, y) => hypot(t.x - x, (t.y - y) / WEB.flat) <= WEB.radius + t.r;
+  function slice(p, m, dt, W) {
+    if (p.t < m.wu) return; if (!m.at) m.at = webAt(p); const [x, y] = m.at;
+    while ((m.n || 0) < WEB.cuts.length && p.t - m.wu >= WEB.cuts[m.n || 0][0]) { const [, dmg, stag] = WEB.cuts[m.n || 0]; m.n = (m.n || 0) + 1; const cut = blow(W, m, dmg, { stag }); if (m.n > 1 && p.itoLast) p.itoLast = cut; /* one link of the chain for the whole nest */ for (const t of W.targets()) if (t.alive !== false && webbed(t, x, y)) W.damage(t, cut, atan2(t.y - p.y, t.x - p.x)); }
+  }
+  const webOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:itoweb';
+
+  function reset(p) { p.awake = p.awakeCd = p.itoKey = 0; p.itoLink = 0; p.itoT = 0; p.itoLast = null; p.itoCage = null; p.itoG = 0; if (p.itoAir) { p.itoAir = false; p.ghost = false; p.z = 0; } }
   function zoom(Z, W) {
     const now = performance.now(), me = W.player; let v = 1;
     for (const q of crewOf(W)) {
@@ -181,6 +206,8 @@
     itobullet: [[0, {}], [.3, { r: [6, -1], ang: -4, angL: 14, l: [1, 5], lean: 0, crouch: 1, wide: 3 }], [.7, { r: [9, -3], ang: -2, angL: 16, l: [4, 1], lean: -2, crouch: 2, wide: 4 }], [1, { r: [10, -3], ang: 0, angL: 18, l: [5, 0], lean: -3, crouch: 3, wide: 5 }],
       [1.45, { r: [13, -2], ang: 0, angL: 18, l: [-3, 4], lean: 3, crouch: 3, wide: 6 }], [2, { r: [13, -2], ang: 0, angL: 18, l: [-4, 4], lean: 3, crouch: 3, wide: 6 }], [2.5, { r: [-6, 2], ang: -160, angL: -142, l: [6, 3], lean: -6, crouch: 4, wide: 7 }], [3, {}]],
   };
+
+  casts.itoweb = casts.itopara;
 
   // ================= pictures =================
   const C = { dark: '#a8366c', rose: '#f0609c', pink: '#ffa8cc', pale: '#ffe0ee', white: '#ffffff' };
@@ -345,6 +372,36 @@
   // who the strings go through, worked out on every screen from what is on it
   function struck(W, q, n) {
     const M = CUTS[n], full = M.arc * PI / 360; return W.enemies().filter((e) => { if (!e.alive) return false; const dx = e.x - q.x, dy = e.y - q.y, d = hypot(dx, dy); if (d > M.range + e.r) return false; let a = atan2(dy, dx) - q.face; a = atan2(sin(a), cos(a)); return Math.abs(a) <= full + atan2(e.r, max(6, d)); });
+  }
+
+  // Spider's Nest in pictures: lines one art pixel thin, white, with a broken shadow of the fruit's own colour under them
+  const hair = (g, x0, y0, x1, y1, tone = C.white, from = 0, to = 1) => { const n = max(1, round(max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 2)); for (let i = floor(n * from); i <= n * to; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (i % 2) dot(g, x, y + 2, C.dark); dot(g, x, y, tone); } };
+  const rnd = (n) => { const v = sin(n * 127.1 + 31.7) * 43758.5453; return v - floor(v); };
+  // the chords of the nest: from one anchor to another across the patch, some ends on the ground and some held up in the air
+  function chords(x, y, sd) {
+    const L = []; for (let i = 0; i < 18; i++) { const a = i * 2.39996 + rnd(sd + i) * .5, b = a + PI + (rnd(sd + i * 3) - .5) * 1.5, r = WEB.radius * (1.02 + .28 * rnd(sd + i * 5)), end = (v, k) => [x + cos(v) * r, y + sin(v) * r * WEB.flat - (rnd(sd + i * 7 + k) < .45 ? 14 + 34 * rnd(sd + i * 11 + k) : 0)]; L.push([...end(a, 1), ...end(b, 2)]); }
+    return L;
+  }
+  function nest(g, q) {
+    const m = q.move, t = q.t, after = t - m.wu, [x, y] = m.at || webAt(q), [hx, hy] = hand(q), L = m.lines || (m.lines = chords(x, y, floor(q.x) % 997 + floor(q.y) % 89));
+    if (after < 0) { // threads fly from the fingers to their anchors
+      const k = max(0, t / m.wu); L.forEach(([ax, ay], i) => { const u = min(1, max(0, (k - i * .022) / .5)); if (u <= 0) return; if (u < 1) { hair(g, hx, hy, ax, ay, C.pale, max(0, u - .45), u); star(g, hx + (ax - hx) * u, hy + (ay - hy) * u, 3); } else { if (i % 3 === 0 && k < .85) hair(g, hx, hy, ax, ay, C.pink); star(g, ax, ay, 3); } });
+      return;
+    }
+    const gone = (after - .55) / .25; if (gone >= 1) return;
+    L.forEach(([ax, ay, bx, by], i) => {
+      const born = (i % 3) * .18 * (i < 9 ? 1 : .9) + (i % 6) * .008, a = after - born; if (a < 0) { star(g, ax, ay, 3); return; }
+      if (gone > 0) { for (let s = 0; s < 6; s++) { if (rnd(i * 7 + s) < gone) continue; const u0 = s / 6, u1 = u0 + .1, drop = gone * gone * (16 + 20 * rnd(i + s * 3)); hair(g, ax + (bx - ax) * u0, ay + (by - ay) * u0 + drop, ax + (bx - ax) * u1, ay + (by - ay) * u1 + drop, C.pink); } return; }
+      const u = min(1, a / .06), tw = a < .14 ? sin(a * 90) * 4 * (1 - a / .14) : 0; // it snaps tight and quivers
+      if (u < 1) hair(g, ax, ay, ax + (bx - ax) * u, ay + (by - ay) * u); else { const mx = (ax + bx) / 2, my = (ay + by) / 2 + tw; hair(g, ax, ay, mx, my); hair(g, mx, my, bx, by); if (a < .09) { hair(g, ax, ay - 2, mx, my - 2, C.pale); hair(g, mx, my - 2, bx, by - 2, C.pale); star(g, mx + (bx - ax) * .2 * (rnd(i) - .5), my + (by - ay) * .2 * (rnd(i + 1) - .5), 7); } }
+      star(g, ax, ay, 3); star(g, bx, by, 3);
+    });
+    for (const [at] of WEB.cuts) { const a = after - at; if (a < 0 || a > .12) continue; for (let j = 0; j < 9; j++) { const b = rnd(at * 90 + j) * 6.283, r = rnd(at * 50 + j * 3) * WEB.radius * .85, cx = x + cos(b) * r, cy = y + sin(b) * r * WEB.flat - 12, tl = rnd(j + at) * PI, l = 10 + 16 * (1 - a / .12); hair(g, cx - cos(tl) * l, cy - sin(tl) * l * .6, cx + cos(tl) * l, cy + sin(tl) * l * .6); star(g, cx, cy, 3); } }
+  }
+  // awake: fine threads stir out of the ground round your feet
+  const awakeSeen = (q, me) => (q === me ? q.awake > 0 : q.fruit === 'ito' && Array.isArray(q.fk) && !!q.fk[4]);
+  function stir(g, q, now) {
+    const t = now / 1000; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + t * .5, r = 22 + 12 * rnd(i), x = q.x + cos(a) * r, y = q.y + sin(a) * r * .5, up = 14 + 22 * (.5 + .5 * sin(t * 3 + i * 2.1)), lean = sin(t * 2 + i) * 8; hair(g, q.x + cos(a) * 7, q.y + sin(a) * 3.5, x, y, C.pink); hair(g, x, y, x + lean, y - up, C.pale); dot(g, x + lean, y - up, C.white); }
   }
 
   // Parasite in pictures. A great web opens over the ground in front, three strings rise from your hands into a knot, and from the knot one runs to everybody
@@ -521,6 +578,7 @@
   }
 
   function under(g, now, W) {
+    for (const q of crewOf(W)) { if (awakeSeen(q, W.player) && q.state !== 'dead') stir(g, q, now); if (webOf(q)) q.move.jetBlow = 1; }
     for (const q of crewOf(W)) { const links = chainOf(q, W); if (links) chain(g, q, links, now, false); if (skyOf(q)) q.move.jetBlow = 1; const c = cageOf(q, W, now); if (c) cageShot(g, c, now, false); if (cagingOf(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) throwUp(g, q, now, W, false); } }
     for (const q of crewOf(W)) { if (cutOf(q) >= 0 || shotOf(q) || paraOf(q)) q.move.jetBlow = 1; if (shotOf(q)) floorShot(g, q, now, W); if (paraOf(q)) paraFloor(g, q, now, W); } } // also for friends, before they are drawn
   function over(g, now, W) {
@@ -531,6 +589,7 @@
       if (skyOf(q)) { skyShot(g, q, now, W); continue; }
       if (shotOf(q)) { shot(g, q, now, W); continue; }
       if (paraOf(q)) { puppets(g, q, now, W); continue; }
+      if (webOf(q)) { nest(g, q); continue; }
       const n = cutOf(q); if (n < 0) continue; const m = q.move, i = drawing(m, q.t); if (i < 0) continue;
       if (n === 3) claw(g, q, i); else if (n === 2) cross(g, q, i); else slash(g, q, n, i);
       if (q.t >= m.wu + m.act * .4) { if (!m.itoHit) m.itoHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .4) / (m.act * .6 + m.rec); for (const e of m.itoHit) seam(g, e, n, k); }
@@ -564,6 +623,12 @@
         if (!m.itoSlam && q.t >= m.wu + PARA.snap) { m.itoSlam = 1; if (near) { W.noise(.35, .18, 320); W.tone(60, .45, 'sine', .2, -24); W.tone(2400, .2, 'sine', .07, -2000); if (mine && m.seized && m.seized.length) { W.shake(7); W.freeze(.1); } } }
         continue;
       }
+      if (webOf(q)) {
+        const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
+        if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(900, .35, 'sine', .05, 1400); W.noise(.35, .05, 6000); } }
+        WEB.cuts.forEach(([at], i) => { if ((m.itoCut || 0) === i && q.t >= m.wu + at) { m.itoCut = i + 1; if (near) { W.noise(.12, .12, 6400); W.tone(2600 - i * 300, .14, 'sine', .08, -1900); W.tone(1300 + i * 200, .1, 'triangle', .05, 600); if (i === 2) { W.noise(.3, .14, 500); W.tone(70, .4, 'sine', .16, -28); } if (mine) W.shake(i === 2 ? 7 : 3); if (mine && i === 0) W.freeze(.06); } } });
+        continue;
+      }
       if (shotOf(q)) {
         const m = q.move, near = hypot(q.x - W.player.x, q.y - W.player.y) <= 340, mine = q === W.player;
         if (!m.itoHum) { m.itoHum = 1; if (near) { W.tone(300, .3, 'triangle', .05, 1500); W.noise(.3, .05, 3000); } }
@@ -583,12 +648,13 @@
   window.FRUITKIT.add({
     id: 'ito', style: 'String cuts',
     fruit: { name: 'Ito Ito no Mi', type: 'Paramecia', rarity: 'legendary', color: '#f0609c', dark: '#a8366c', role: 'Precision and combos', passive: 'Chain: every blow that lands makes the next 3% stronger, up to 15%. It comes apart after 3 seconds without one.', desc: 'A pale fruit wound in fine threads that will not come off. They say whoever eats it can pull anything like a puppet on its strings.', moves: [bullet, parasite, birdcage] },
-    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
-    tick: cageTick, zoom, reset, gear, air, body,
-    hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}${p.itoLink ? ` · Chain +${Math.round(p.itoLink * CHAIN.per * 100)}%` : ''}</div>`, hudKey: (p) => Math.ceil(p.itoG || 0) * 10 + (p.itoLink || 0),
+    casts, attack, use, hit, under, over, world, sound: () => true, cast: () => true, run: { 'cast:itoweb': slice, 'cast:itobullet': shoot, 'cast:itopara': seize, 'cast:itocage': drop, 'cast:itosky': swing },
+    tick: (p, dt, W) => { awakeTick(p, dt, W); cageTick(p, dt, W); }, zoom, reset, gear: key, air, body,
+    hud: (p, F, W) => `<div style="font-size:15px;opacity:${p.itoG > 0 ? .55 : 1}"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Sky Path ${p.itoG > 0 ? Math.ceil(p.itoG) + 's' : ''}${W.mastery() < full() && !(p.awake > 0) ? '' : p.awake > 0 ? ` · <b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? ` · Awakening in ${Math.ceil(p.awakeCd)}s` : ' · hold: Awakening'}${p.itoLink ? ` · Chain +${Math.round(p.itoLink * CHAIN.per * 100)}%` : ''}</div>`, hudKey: (p) => `${Math.ceil(p.itoG || 0)}.${p.itoLink || 0}.${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     sheet: (F, W) => (F.id !== 'ito' ? '' : `<div class="fr"><kbd>${W.input.name(W.input.binds.gear.kb)}</kbd><div><b>Sky Path</b><small>${W.abilityDamage(F, { dmg: SKY.dmg })} damage · ${SKY.stam} stamina · ${SKY.cd}s cooldown</small><p>Strings catch a cloud: you swing over your enemies, out of their reach, and dive on them.</p></div></div>`), leave: (W) => reset(W.player), deal,
-    pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100, p.itoLink || 0] : p.itoLink ? [0, 0, -1, p.itoLink] : 0),
+    pack: (p) => (p.itoCage ? [Math.round(p.itoCage.x), Math.round(p.itoCage.y), Math.round(p.itoCage.t * 100) / 100, p.itoLink || 0, p.awake > 0 ? 1 : 0] : p.itoLink || p.awake > 0 ? [0, 0, -1, p.itoLink || 0, p.awake > 0 ? 1 : 0] : 0),
     status: { ito_yank: { max: BULLET.time, boss: 1, tick: yank }, ito_para: { hold: true, max: PARA.hold, shape: hung, draw: dangle } },
     icons: { ito_cage: ['....k....', '..kkwkk..', '.kwkwkwk.', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk', 'kwkpwpkwk', 'kwkpwpkwk', 'kkkkkkkkk'], ito_para: ['..kpppk..', '.kpwwwpk.', '.kpppppk.', '.kpkpkpk.', '..w.w.w..', '..w.w.w..', '.kkkwkkk.', '..k...k..', '.k.....k.'], ito_bullet: ['......kk.', '.....kwwk', '....kpwwk', '...kpwpk.', '..kp.kk..', '.kp......', 'kp.......', 'p........', '.........'] },
   });
+  window.COMBAT.FRUITS.ito.awake = [spiders, parasite, birdcage]; // after add: it makes the fruit anew. X and C stay the ordinary ones until theirs are built
 })();

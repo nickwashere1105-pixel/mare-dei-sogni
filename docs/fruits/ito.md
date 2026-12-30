@@ -24,3 +24,11 @@ One move at a time, each shown to Nick. Every move works with any weapon or bare
 - A later blow of a technique must use `blow()` in `fruit-ito.js`: a copy of the move keeps the first blow's strength.
 - Drops in the normal game, legendary (Nick 2026-12-26).
 - Shared changes on this branch: number 13 in `fruits.js`, its script tag in `game.html`, and `game.js` no longer crashes on a fruit that has no technique yet.
+
+## Awakening (in progress: do not publish until Z, X and C are built)
+
+At full Ito mastery, hold the G key .6 s: 20 s awake, 60 s wait. A tap is still Sky Path (at full mastery it goes off when the key is let go). X and C are the ordinary moves until theirs are built. Nick 2026-12-30: thin strings do the attacking, no thick ones.
+
+- Z, Spider's Nest (Nick picked "Cutting web"): thin lines shoot out round a patch 112 ahead (radius 100), snap tight and cut three times (110, 110, 200), one chain link for the whole move, cooldown 12, stamina 40.
+
+Test: `node tools/test_ito_awake.js`. Two players: not tested yet.
