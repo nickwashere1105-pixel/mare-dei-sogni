@@ -656,50 +656,78 @@
     }
   }
   // ---- the armour (Nick: cooler gauntlets and boots that fit the character; after his pictures: black coiled constructs, white arrow points) ----
-  // models as flat pieces, [colour, x, y, x, y, ...], drawn back to front at any size and angle, always on the 2 x 2 grid
+  // Nick picked "layered arrow armour": arrow plates laid over one another. Models are pieces in art pixels, lit from the top left
+  // and painted pixel by pixel onto the same 2 x 2 grid as the pirate; each angle and size is painted once and kept
   const A = { out: '#0b0d18', black: '#20243a', mid: '#3a4266', shine: '#8f9ac8', white: '#ffffff', paper: '#dfe3f2' };
-  // the gauntlet: x runs from the elbow (0) to the knuckles (33), y downwards
-  const GAUNT = [
-    // two fletching blades swept back off the flared elbow
-    ['white', 4, -7, -9, -13, -2, -4], ['white', 4, 7, -9, 13, -2, 4],
-    // the bracer, widening to the wrist, one lit band along the top
-    ['black', 0, -7, 16, -9, 16, 9, 0, 7], ['mid', 1, -6, 15, -8, 15, -4, 1, -3],
-    // the wrist: a thick white ring
-    ['white', 13, -11, 18, -11, 18, 11, 13, 11], ['paper', 13, 4, 18, 4, 18, 11, 13, 11],
-    // the fist, squared off, its knuckles in white
-    ['black', 18, -11, 29, -12, 32, -9, 32, 9, 29, 12, 18, 11], ['mid', 19, -9, 28, -10, 28, -6, 19, -5],
-    ['white', 29, -11, 34, -9, 34, -5, 29, -5], ['white', 30, -3, 35, -2, 35, 2, 30, 2], ['white', 29, 5, 34, 6, 34, 9, 29, 11],
-    // the thumb, and the arrow point on the back of the hand
-    ['black', 19, 9, 27, 11, 26, 15, 20, 14], ['white', 19, -3, 23, -3, 23, -6, 29, 0, 23, 6, 23, 3, 19, 3],
-  ];
-  // the boot: (0, 0) is the sole under the ankle, x toward the toes, y downwards (so the leg goes up at minus)
-  const BOOT = [
-    ['white', -6, -15, -15, -21, -7, -9],
-    ['black', -7, -16, 7, -16, 7, -3, -7, -3], ['mid', 2, -15, 6, -15, 6, -4, 2, -4],
-    ['white', -8, -19, 9, -19, 8, -14, -7, -14],
-    ['black', -8, -6, 7, -6, 13, -3, 13, 2, -8, 2], ['white', 10, -6, 20, 1, 10, 2], ['white', -8, -1, 10, -1, 10, 2, -8, 2],
-  ];
+  const TONES = ['#0b0d18', '#161a2c', '#262c48', '#46527e', '#8f9ac8', '#dfe3f2', '#ffffff'];
+  const cyl = (x0, x1, r0, r1, o = {}) => ({ cyl: true, x0, x1, r0, r1, cy: 0, ...o });
+  const plate = (pts, tone, o = {}) => ({ pts, tone, ...o });
+  // an arrow plate: its back at u, its point at u + l, h to each side
+  const chevron = (u, l, h) => plate([[u, -h], [u + l * .6, -h - 1], [u + l, 0], [u + l * .6, h + 1], [u, h], [u + l * .42, 0]], 2, { rim: 6, hi: 3 });
+  const MODELS = {
+    // the gauntlet: u from the elbow (0) to the arrow points over the knuckles (53)
+    gauntlet: [plate([[6, -7], [-12, -22], [12, -9]], 5, { rim: 0 }), plate([[10, -8], [-4, -24], [18, -10]], 6, { rim: 0 }), plate([[6, 7], [-12, 22], [12, 9]], 4, { rim: 0 }),
+      cyl(0, 26, 6, 9), chevron(0, 15, 8), chevron(7, 17, 10), chevron(15, 20, 12), cyl(27, 39, 11, 11.5, { round: 3 }),
+      plate([[36, -12], [49, -8.5], [37, -5]], 6, { rim: 0 }), plate([[38, -5], [53, 0], [38, 5]], 6, { rim: 0 }), plate([[37, 5], [49, 8.5], [36, 12]], 5, { rim: 0 }),
+      plate([[27, -5], [33, -5], [33, -9], [40, 0], [33, 9], [33, 5], [27, 5]], 4, { rim: 0, hi: 5 })],
+    // the boot: (0, 0) is the sole under the ankle, u up the leg, the toes toward -v
+    boot: [plate([[24, 8], [46, 22], [30, 3]], 6, { rim: 0 }), plate([[16, 8], [35, 23], [22, 3]], 5, { rim: 0 }), cyl(8, 36, 8.5, 10),
+      plate([[37, -12], [29, -12], [22, 0], [29, 12], [37, 12], [32, 0]], 2, { rim: 6, hi: 3 }), plate([[28, -11], [20, -11], [13, 0], [20, 11], [28, 11], [23, 0]], 2, { rim: 6, hi: 3 }),
+      cyl(-17, 9, 7, 9, { v: true, cy: 7, round: 3 }), plate([[-1, -13], [15, -13], [7, -34]], 6, { rim: 0 }), plate([[0, -6], [16, -6], [14, -13], [8, -10], [2, -13]], 2, { rim: 6, hi: 3 }), plate([[-2, -16], [1.5, -16], [1.5, 9], [-2, 9]], 6, { rim: 0 })],
+    link: [chevron(0, 14, 9)],
+    arrowW: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 6, { rim: 0 })],
+    arrowB: [plate([[0, -2], [9, -2], [9, -5.5], [19, 0], [9, 5.5], [9, 2], [0, 2]], 2, { rim: 6 })],
+  };
+  const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+  const rimDist = (x, y, p) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ax = p[j][0], ay = p[j][1], dx = p[i][0] - ax, dy = p[i][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); d = min(d, hypot(x - ax - dx * t, y - ay - dy * t)); } return d; };
+  const SPR = new Map();
+  function paintModel(name, ang, k) {
+    const M = MODELS[name], c = cos(ang), sn = sin(ang), fl = c < -.05 ? -1 : 1, px = new Map();
+    let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+    for (const p of M) { let pts = p.pts; if (!pts) { const r = max(p.r0, p.r1), a = [p.x0, p.x1], b = [p.cy - r, p.cy + r]; pts = a.flatMap((u) => b.map((v) => (p.v ? [v, u] : [u, v]))); }
+      for (const [u, v] of pts) { const x = (u * c - v * fl * sn) * k, y = (u * sn + v * fl * c) * k; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } }
+    x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; x1 = Math.ceil(x1) + 2; y1 = Math.ceil(y1) + 2;
+    const lit = (nx, ny, nz) => max(0, -.45 * (nx * c - ny * fl * sn) - .68 * (nx * sn + ny * fl * c) + .58 * nz);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      const u = (i * c + j * sn) / k, v = (-i * sn + j * c) / k * fl;
+      for (let n = 0; n < M.length; n++) { const p = M[n]; let tone;
+        if (p.cyl) { const a = p.v ? v : u, b = p.v ? u : v; if (a < p.x0 || a > p.x1) continue; let r = p.r0 + (p.r1 - p.r0) * (a - p.x0) / (p.x1 - p.x0); const rd = p.round ?? 1.6, e = min(a - p.x0, p.x1 - a); if (e < rd) r -= (rd - e) * .7; const d = (b - p.cy) / r; if (abs(d) > 1) continue;
+          const nz = Math.sqrt(1 - d * d), na = e < rd ? (a - p.x0 < rd ? -.6 : .6) * (1 - e / rd) : 0, l = p.v ? lit(d, na, nz) : lit(na, d, nz); tone = l > .93 ? 5 : l > .74 ? 4 : l > .52 ? 3 : l > .25 ? 2 : 1; }
+        else { if (!inside(u, v, p.pts)) continue; tone = p.tone; if (p.rim != null && rimDist(u, v, p.pts) < max(1.3, .8 / k)) tone = p.rim; else if (p.hi != null && lit(0, v > 0 ? .7 : -.7, .7) > .6) tone = p.hi; }
+        px.set(i + ',' + j, [n, tone, i, j]);
+      }
+    }
+    const cv = document.createElement('canvas'); cv.width = x1 - x0 + 1; cv.height = y1 - y0 + 1; const g = cv.getContext('2d');
+    const dot = (i, j, t) => { g.fillStyle = TONES[t]; g.fillRect(i - x0, j - y0, 1, 1); };
+    for (const [, , i, j] of px.values()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!px.has((i + a) + ',' + (j + b))) dot(i + a, j + b, 0);
+    for (const [n, tone, i, j] of px.values()) { const up = px.get(i + ',' + (j - 1)), side = px.get((i - 1) + ',' + j); dot(i, j, (up && up[0] > n) || (side && side[0] > n) ? 0 : tone); }
+    return { cv, x0, y0 };
+  }
+  // one model with its own (0, 0) at (x, y), turned by ang; k = art pixels for each of the model's units
+  function model(g, name, x, y, ang, k) {
+    const q = round(ang / (PI / 24)), size = max(2, round(k * 12)), key = name + ((q % 48) + 48) % 48 + ':' + size;
+    let S = SPR.get(key); if (!S) { if (SPR.size > 600) SPR.clear(); SPR.set(key, S = paintModel(name, q * PI / 24, size / 12)); }
+    const smooth = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(S.cv, ev(x) + S.x0 * 2, ev(y) + S.y0 * 2, S.cv.width * 2, S.cv.height * 2); g.imageSmoothingEnabled = smooth;
+  }
   // worn, at rest, they are drawn pixel by pixel at the pirate's own size (facing right): k edge, b black, m lit, w white
   const WORN = {
-    gauntlet: ['w.kkkk..', '.wkmmwk.', 'kkwbbbwk', 'kbwbbbbk', 'kkwbbbwk', '.wkbbkk.', 'w..kk...'],
-    boot: ['.kkkk..', 'kwwwwk.', '.kbmk..', 'wkbmk..', '.kwwkk.', '.kbbbwk', '.kkkkkk'],
+    gauntlet: ['w.kkkk..', '.wkbbbk.', 'kkwbbwbk', 'kbbwbbwk', 'kkwbbwbk', '.wkbbbk.', 'w..kk...'],
+    boot: ['.kkkk..', 'kwwwwk.', '.kbbk..', 'wkbbk..', '.kwwkk.', '.kbbbwk', '.kkkkkk'],
   };
   const INK = { k: A.out, b: A.black, m: A.mid, w: A.white };
   // (x, y) = the middle of the picture; dir -1 = facing left
   function worn(g, M, x, y, dir) { const w = M[0].length, x0 = ev(x - w), y0 = ev(y - M.length); M.forEach((row, j) => { for (let i = 0; i < w; i++) { const col = INK[row[dir > 0 ? i : w - 1 - i]]; if (col) { g.fillStyle = col; g.fillRect(x0 + i * 2, y0 + j * 2, 2, 2); } } }); }
-  // one model: at (x, y), turned by ang, k times its size; flip mirrors it top to bottom before turning
-  function model(g, M, x, y, ang, k, flip) {
-    const c = cos(ang), sn = sin(ang), P = M.map(([col, ...q]) => { const out = []; for (let i = 0; i < q.length; i += 2) { const u = q[i] * k, v = q[i + 1] * k * (flip ? -1 : 1); out.push([x + u * c - v * sn, y + u * sn + v * c]); } return [col, out]; });
-    for (const [, q] of P) fill(g, q, A.out, A.out);
-    for (const [col, q] of P) fill(g, q, A[col]);
-  }
   // the gauntlet with the middle of its fist at (x, y)
-  const fist = (g, x, y, ang, k) => model(g, GAUNT, x - cos(ang) * 24 * k, y - sin(ang) * 24 * k, ang, k, cos(ang) < -.05);
-  // the coil of paper that carries a fist out from the shoulder: black rolls, one after another, each with its white edge
-  function coilArm(g, ax, ay, bx, by, r, spin) {
-    const d = hypot(bx - ax, by - ay); if (d < 6) return; const ux = (bx - ax) / d, uy = (by - ay) / d, nx = -uy, ny = ux, n = max(1, round(d / 7));
-    const at = (l, o) => [ax + ux * l + nx * o, ay + uy * l + ny * o];
-    for (let i = 0; i < n; i++) { const l0 = d * i / n, l1 = d * (i + 1) / n, w0 = r * (.55 + .45 * i / n), w1 = r * (.6 + .45 * (i + 1) / n), q = [at(l0, -w0), at(l1 + 1, -w1), at(l1 + 1, w1), at(l0, w0)]; fill(g, q, A.black, A.out); fill(g, [at(l0 + 1, -w0 + 1), at(l0 + 3, -w0 + 1), at(l0 + 5, w0 - 1), at(l0 + 3, w0 - 1)], (i + floor(spin)) % 3 ? A.shine : A.white); }
+  const fist = (g, x, y, ang, k) => model(g, 'gauntlet', x - cos(ang) * 66 * k, y - sin(ang) * 66 * k, ang, k);
+  // the limb that carries it out from the body: arrow plates one after another, growing as they go, each pointing on
+  function coilArm(g, ax, ay, bx, by, k) {
+    const d = hypot(bx - ax, by - ay); if (d < 6) return; const ang = atan2(by - ay, bx - ax), n = max(1, Math.ceil(d / (13 * k + 4)));
+    for (let i = 0; i < n; i++) model(g, 'link', ax + (bx - ax) * i / n, ay + (by - ay) * i / n, ang, k * (.55 + .45 * (i + 1) / n));
+  }
+  // arrows thrown out of a blow, all round it
+  function burst(g, x, y, u, size, seed) {
+    if (u < 0 || u >= 1) return; const n = size >= 40 ? 12 : size >= 24 ? 9 : 5;
+    for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + rnd(seed + i) * .5, d = size * (.7 + ease(u) * (1.3 + rnd(seed + i * 3))); model(g, i % 2 ? 'arrowB' : 'arrowW', x + cos(a) * d, y + sin(a) * d * .75, atan2(sin(a) * .75, cos(a)), min(1.1, size / 44) * (1 - u * .6)); }
   }
   // ---- the effects ----
   const star = (g, x, y, r, n, turn, col, rim, inner = .34) => { const P = []; for (let i = 0; i < n * 2; i++) { const a = turn + i * PI / n, q = i % 2 ? r * inner : r * (.7 + .5 * rnd(i * 3.1 + turn * 7)); P.push([x + cos(a) * q, y + sin(a) * q * .85]); } fill(g, P, col, rim); };
@@ -710,6 +738,7 @@
     if (u < .45) { const r = size * (1.15 - u * .7); star(g, x, y, r * 1.25, 10, seed + u, A.out, null); star(g, x, y, r, 10, seed + u, A.white, A.out); star(g, x, y, r * .45, 7, seed - u, A.black, null, .5); }
     wave(g, x, y, size * (.6 + u * 1.9), A.white, u < .5 ? 4 : 2); if (u > .2) wave(g, x, y, size * (.3 + u * 1.4), A.black, 2);
     for (let i = 0; i < 16; i++) { const a = ang + (rnd(seed + i) - .5) * 3.6, d = size * (.5 + u * (1.4 + rnd(seed + i * 5) * 1.6)), l = size * .5 * (1 - u); paper(g, [[x + cos(a) * d, y + sin(a) * d * .8], [x + cos(a) * (d + l + 5), y + sin(a) * (d + l + 5) * .8]], 3, 8 * (1 - u) + 3, 7); }
+    if (size >= 17) burst(g, x, y, u, size, seed);
   }
   function speedLines(g, x, y, ang, len, spread, n, seed) {
     const c = cos(ang), sn = sin(ang);
@@ -725,7 +754,7 @@
   const LAUNCH = COMBO[COMBO.length - 1];
   const ease = (u) => 1 - (1 - clamp(u, 0, 1)) ** 3;
   // where a blow ends
-  const endOf = (q, b) => { const [t0, kind, side] = b, c = cos(q.face), sn = sin(q.face), far = kind === 'drill' ? 128 : kind === 'punch' ? (b[3] < 1 ? 66 + rnd(t0 * 31) * 30 : 78) : kind === 'kick' ? 62 : 74, o = kind === 'punch' ? side * (b[3] < 1 ? 8 + rnd(t0 * 17) * 22 : 7) : 0; return [q.x + c * far - sn * o, q.y - 18 + sn * far * .8 + c * o * .8]; };
+  const endOf = (q, b) => { const [t0, kind, side] = b, c = cos(q.face), sn = sin(q.face), far = kind === 'drill' ? 146 : kind === 'punch' ? (b[3] < 1 ? 80 + rnd(t0 * 31) * 34 : 104) : kind === 'kick' ? 62 : 112, o = kind === 'punch' ? side * (b[3] < 1 ? 8 + rnd(t0 * 17) * 22 : 7) : 0; return [q.x + c * far - sn * o, q.y - 18 + sn * far * .8 + c * o * .8]; };
   function giantUnder(g, q) {
     const m = q.move, t = q.t - m.wu;
     for (const b of COMBO) { if (b[3] < 1) continue; const u = (t - b[0] - HIT[b[1]]) / 1.1; if (u < 0 || u >= 1) continue; const [x, y] = b[1] === 'kick' ? [q.x + cos(q.face) * 40, q.y] : endOf(q, b); cracks(g, x, y + 18, b[1] === 'launch' ? 90 : 34 + b[3] * 8, u, b[0] * 100 + 3); if (u < .35) wave(g, x, y + 18, 20 + u * (b[1] === 'launch' ? 420 : 150), A.white, 2, .45); }
@@ -739,20 +768,20 @@
       const near = side > 0, shx = q.x + face * (near ? -2 : 4) - sn * 3 * side, shy = q.y - 24 + (near ? 1 : -2);
       // at rest the fist is worn on the hand, hanging a little forward
       const rest = [q.x + face * (near ? 7 : -8), q.y - (near ? 17 : 19)], down = face > 0 ? .6 : PI - .6;
-      let fx = rest[0], fy = rest[1], ang = down, k = .55 * size, out = 0, drill = false, ghosts = null;
+      let fx = rest[0], fy = rest[1], ang = down, k = .3 * size, out = 0, drill = false, ghosts = null;
       const mine = live && (live[1] === 'launch' || (live[1] !== 'kick' && live[2] === side));
       if (mine) {
-        const [t0, kind] = live, d = t - t0, hitAt = HIT[kind], [ex, ey] = endOf(q, live), peak = kind === 'punch' ? (live[3] < 1 ? 1.25 : 1.6) : kind === 'drill' ? 1.5 : 2.3;
+        const [t0, kind] = live, d = t - t0, hitAt = HIT[kind], [ex, ey] = endOf(q, live), peak = kind === 'punch' ? (live[3] < 1 ? .75 : 1) : kind === 'drill' ? .95 : 1.35;
         const where = (dd) => { const u = dd < hitAt ? ease(dd / hitAt) : dd < LONG[kind] * .7 ? 1 : 1 - ease((dd - LONG[kind] * .7) / (LONG[kind] * .3)); const back = dd < hitAt * .35 ? -10 : 0, ox = kind === 'launch' ? -sn * 15 * side : 0, oy = kind === 'launch' ? c * 11 * side : 0; return [rest[0] + (ex + ox - rest[0]) * u + c * back, rest[1] + (ey + oy - rest[1]) * u + sn * back, u]; };
-        [fx, fy, out] = where(d); ang = down + wrapped(a - down) * min(1, out * 2.5); k = (.55 + (peak - .55) * out) * size; drill = kind === 'drill';
+        [fx, fy, out] = where(d); ang = down + wrapped(a - down) * min(1, out * 2.5); k = (.3 + (peak - .3) * out) * size; drill = kind === 'drill';
         if (d < hitAt + .05) ghosts = [where(max(0, d - .045)), where(max(0, d - .025))];
       }
       const front = near ? sn > -.75 : sn < -.75;
       add(q.y + (front ? 4 : -4), () => {
-        if (out > .08) coilArm(g, shx, shy, fx - cos(ang) * 20 * k, fy - sin(ang) * 20 * k, 3 + 5 * k, now / 40);
-        if (ghosts) { g.save(); ghosts.forEach(([gx, gy], i) => { g.globalAlpha = .22 + i * .2; fist(g, gx, gy, ang, k * (.8 + i * .1)); }); g.restore(); speedLines(g, fx, fy, ang, 70, 34 * k, 12, floor(now / 35) + side); }
+        if (out > .08) { const ex = fx - cos(ang) * 60 * k, ey = fy - sin(ang) * 60 * k; if ((ex - shx) * cos(ang) + (ey - shy) * sin(ang) > 0) coilArm(g, shx, shy, ex, ey, k * .9); }
+        if (ghosts) { g.save(); ghosts.forEach(([gx, gy], i) => { g.globalAlpha = .22 + i * .2; fist(g, gx, gy, ang, k * (.8 + i * .1)); }); g.restore(); speedLines(g, fx, fy, ang, 110, 60 * k, 14, floor(now / 35) + side); }
         if (drill) { // the fist spins inside a cone of turning paper
-          const tip = 46 * k; for (let i = 0; i < 3; i++) { const P = []; for (let j = 0; j <= 16; j++) { const u = j / 16, w = u * PI * 3 + now / 30 + i * 2.09, r = 17 * k * (1 - u * .85); P.push([fx + c * (u * tip - 8) - sn * sin(w) * r, fy + sn * (u * tip - 8) + c * sin(w) * r]); } paper(g, P, 4, 10, 9); }
+          const tip = 66 * k; for (let i = 0; i < 3; i++) { const P = []; for (let j = 0; j <= 16; j++) { const u = j / 16, w = u * PI * 3 + now / 30 + i * 2.09, r = 28 * k * (1 - u * .85); P.push([fx + c * (u * tip - 8) - sn * sin(w) * r, fy + sn * (u * tip - 8) + c * sin(w) * r]); } paper(g, P, 4, 10, 9); }
           for (let i = 0; i < 4; i++) { const u = ((now / 160 + i / 4) % 1), r = 8 + u * 26; for (let j = 0; j < 20; j++) { const w = j / 20 * PI * 2; g.fillStyle = i % 2 ? A.white : A.shine; g.fillRect(ev(fx + c * (20 - u * 70) - sn * sin(w) * r + c * cos(w) * r * .3), ev(fy + sn * (20 - u * 70) + c * sin(w) * r + sn * cos(w) * r * .3), 2, 2); } }
         }
         if (out > .06) fist(g, fx, fy, ang + (drill ? sin(now / 25) * .12 : 0), k); else if (grow > .5 && fade < .5) worn(g, WORN.gauntlet, fx, fy, face);
@@ -760,22 +789,25 @@
     }
     // boots, worn on the feet; the near one does the kicking
     for (const side of [1, -1]) {
-      const near = side > 0; let fx = q.x + face * (near ? -3 : 6), fy = q.y - (near ? 6 : 8), ang = 0, k = .55 * size, kick = false;
+      const near = side > 0; let fx = q.x + face * (near ? -3 : 6), fy = q.y - (near ? 6 : 8), k = 0, kick = false;
       if (live && live[1] === 'kick' && live[2] === side) {
         const d = t - live[0], u = ease(d / (HIT.kick * 1.7)), w = a - face * 2 + face * 3.1 * u, far = 16 + 46 * sin(clamp(d / LONG.kick, 0, 1) * PI); kick = true;
-        fx = q.x + cos(w) * far; fy = q.y - 14 + sin(w) * far * .7; ang = w - (face > 0 ? .25 : PI - .25); k = (.55 + 1.7 * sin(clamp(d / LONG.kick, 0, 1) * PI)) * size;
+        fx = q.x + cos(w) * far; fy = q.y - 14 + sin(w) * far * .7; k = (.3 + .8 * sin(clamp(d / LONG.kick, 0, 1) * PI)) * size;
       }
       add(q.y + (kick ? 8 : near ? 2 : -2), () => {
         if (kick) { const d = t - live[0], u = ease(d / (HIT.kick * 1.7)), w1 = a - face * 2 + face * 3.1 * u, w0 = a - face * 2 + face * 3.1 * max(0, u - .55);
           if (d < LONG.kick * .8) { const P = [], Q = []; for (let i = 0; i <= 14; i++) { const w = w0 + (w1 - w0) * i / 14, thick = 26 * sin(i / 14 * PI * .9); P.push([q.x + cos(w) * 84, q.y - 14 + sin(w) * 58]); Q.push([q.x + cos(w) * (84 - thick), q.y - 14 + sin(w) * (58 - thick * .7)]); } fill(g, [...P, ...Q.reverse()], A.white, A.out); wave(g, q.x, q.y, 40 + u * 56, A.white, 2, .45); }
-          coilArm(g, q.x, q.y - 12, fx, fy - 8 * k, 4 + 2 * k, now / 40); }
-        if (kick) model(g, face > 0 ? BOOT : BOOT.map(([col, ...p]) => [col, ...p.map((v, i) => (i % 2 ? v : -v))]), fx, fy, ang, k, false); else if (grow > .5 && fade < .5) worn(g, WORN.boot, fx, fy, face);
+          } // the leg, the boot on the end of it, its own (0, 0) under the foot
+        if (kick) { const hx = q.x, hy = q.y - 13, up = atan2(hy - fy, hx - fx), sx = fx - cos(up) * 16 * k, sy = fy - sin(up) * 16 * k, bx = sx + cos(up) * 66 * k, by = sy + sin(up) * 66 * k;
+          if ((bx - hx) * -cos(up) + (by - hy) * -sin(up) > 0) coilArm(g, hx, hy, bx, by, k * .9);
+          model(g, 'boot', sx, sy, up, k); }
+        else if (grow > .5 && fade < .5) worn(g, WORN.boot, fx, fy, face);
       });
     }
     // every blow that has landed, each with its burst; the small quick ones bring a crowd of fists with them
     add(q.y + 70, () => {
       for (const b of COMBO) { const d = t - b[0] - HIT[b[1]]; if (d < 0 || d > .3 || b[1] === 'launch') continue; const [x, y] = endOf(q, b); impact(g, x + c * 16, y + sn * 12, d / .24, b[1] === 'kick' ? 34 : b[1] === 'drill' ? 30 : b[3] < 1 ? 17 : 28, a, floor(b[0] * 97)); if (b[1] === 'drill') for (const l of [.08, .16]) impact(g, x + c * 34, y + sn * 26, (d - l) / .22, 24, a, floor(l * 911)); }
-      if (t > 1.48 && t < 2.08) for (let i = 0; i < 7; i++) { const s0 = floor(now / 55) * 13 + i * 7, far = 34 + rnd(s0) * 66, o = (rnd(s0 + 1) - .5) * 68, x = q.x + c * far - sn * o, y = q.y - 20 + sn * far * .8 + c * o * .7; g.save(); g.globalAlpha = .4 + rnd(s0 + 2) * .4; speedLines(g, x, y, a, 40, 10, 4, s0); fist(g, x, y, a + (rnd(s0 + 3) - .5) * .3, .55 + rnd(s0 + 4) * .4); g.restore(); if (i < 3) impact(g, x + c * 14, y + sn * 10, rnd(s0 + 5), 12, a, s0); }
+      if (t > 1.48 && t < 2.08) for (let i = 0; i < 7; i++) { const s0 = floor(now / 55) * 13 + i * 7, far = 34 + rnd(s0) * 66, o = (rnd(s0 + 1) - .5) * 68, x = q.x + c * (far + 14) - sn * o, y = q.y - 20 + sn * far * .8 + c * o * .7; g.save(); g.globalAlpha = .4 + rnd(s0 + 2) * .4; speedLines(g, x, y, a, 40, 10, 4, s0); fist(g, x, y, a + (rnd(s0 + 3) - .5) * .3, .35 + rnd(s0 + 4) * .25); g.restore(); if (i < 3) impact(g, x + c * 14, y + sn * 10, rnd(s0 + 5), 12, a, s0); }
       // the end: both fists as one, the burst, and five great arrows out of it
       const u = (t - LAUNCH[0] - HIT.launch) / .34;
       if (u >= 0 && u < 1.5) {
