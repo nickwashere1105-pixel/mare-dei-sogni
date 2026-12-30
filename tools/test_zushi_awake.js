@@ -26,6 +26,7 @@ async function main() {
   const info = (page) => page.evaluate(() => { const q = window.__game.player; return { awake: q.awake || 0, cd: q.awakeCd || 0, z: q.move && q.move.clip, fcd: q.fcd[0] }; });
   const calm = (page) => page.evaluate(() => { const q = window.__game.player; Object.assign(q, { face: 0, state: 'move', move: null, combo: 0, st: q.maxSt, lock: null, fcd: [0, 0, 0] }); return [q.x, q.y]; });
   const foes = (at, from) => P.evaluate(([at, from]) => { const g = window.__game; window.GAME.DEV.clear(); window.__E = at.map(([x, y]) => { window.GAME.DEV.spawn('marine', from[0] + x, from[1] + y); const e = g.enemies.at(-1); e.def = { ...e.def, detect: 0, speed: 0, attacks: [], evade: null }; e.hp = e.maxHp = 1e6; return e; }); }, [at, from]);
+  const lost = () => P.evaluate(() => window.__E.map((e) => 1e6 - e.hp));
   const state = () => P.evaluate(() => window.__E.map((e) => ({ lost: 1e6 - e.hp, x: e.x, y: e.y, sunk: !!(e.marks && e.marks.zs_sink) })));
   // how far each one is from the heart of the pit, 140 px ahead of the pirate
   const far = (s, from) => s.map((e) => Math.round(Math.hypot(e.x - from[0] - 140, e.y - from[1])));
@@ -43,6 +44,12 @@ async function main() {
     check('the weight hurts those at the bottom, never the one behind', end.slice(0, 3).every((e) => e.lost > 0) && end[3].lost === 0, JSON.stringify(end));
     check('it has a cooldown', (await info(P)).fcd > 8, JSON.stringify(await info(P)));
     await wait(1500); await snap(P, 'gone');
+    { await P.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(P); await foes([[140, 0], [210, -45], [-90, 0]], at); await wait(400);
+      await press(P, 'KeyX'); await wait(100); const x = await P.evaluate(() => window.__game.player.move && window.__game.player.move.clip); check('awake, X is Tenchi Gyakuten, the falling sky', x === 'cast:zs_s', String(x));
+      await wait(1000); await snap(P, 'sky'); const up = await P.evaluate(() => window.__E.map((e) => ({ lift: (window.FRUITKIT.shapeOf(e, performance.now()) || {}).lift || 0, lost: 1e6 - e.hp })));
+      check('those it catches are high in the air and already hurt, never the one behind', up[0].lift > 40 && up[1].lift > 40 && up[0].lost > 0 && up[1].lost > 0 && !up[2].lift && !up[2].lost, JSON.stringify(up));
+      await wait(1600); await snap(P, 'crash'); const down = await lost(); check('then they crash back down and are hurt again, harder', down[0] > up[0].lost * 2 && down[1] > up[1].lost * 2 && down[2] === 0, JSON.stringify([up, down]));
+      await wait(1200); }
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is the Gravity Blade again', (await info(P)).z === 'cast:zs_z');
@@ -61,6 +68,7 @@ async function main() {
     await press(Q, 'KeyZ'); await wait(1100); await snap(P, 'host-sees'); const after = far(await state(), from);
     check('a guest’s pit drags the host’s enemies to it', after.every((d, i) => d < before[i] - 20), JSON.stringify([before, after]));
     await wait(1700); const end = await state(); check('and hurts them', end.every((e) => e.lost > 0), JSON.stringify(end));
+    { await Q.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(Q); await wait(400); await foes([[140, 0]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600); await press(Q, 'KeyX'); await wait(1100); await snap(P, 'host-sky'); const first = await lost(); await wait(1500); const then = await lost(); check('a guest’s falling sky takes the host’s enemy up, then drops it', first[0] > 0 && then[0] > first[0] * 2, JSON.stringify([first, then])); }
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[0]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));

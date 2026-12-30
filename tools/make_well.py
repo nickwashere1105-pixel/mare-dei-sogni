@@ -155,3 +155,61 @@ for n in range(32):
         sheet[row*FH:(row+1)*FH, n*FW:(n+1)*FW] = np.dstack([np.clip(img[..., :3]/6, 0, 42).round()*6, a*255]).astype(np.uint8)
 out = Path(__file__).resolve().parent.parent/'fx'/'zushi-well.png'
 Image.fromarray(sheet).save(out, optimize=True); print(out, out.stat().st_size)
+
+# ---------- the awakened X, the falling sky ----------
+def save(rows, name):  # rows of RGBA cells, in the same few steps of colour and see-through as the pit
+    sheet = np.concatenate([np.concatenate(r, 1) for r in rows], 0)
+    a = np.clip(sheet[..., 3], 0, 1); a = np.where(a > .98, 1, np.round(a*6)/6)
+    out = Path(__file__).resolve().parent.parent/'fx'/name
+    Image.fromarray(np.dstack([np.clip(sheet[..., :3]/6, 0, 42).round()*6, a*255]).astype(np.uint8)).save(out, optimize=True); print(out, out.stat().st_size)
+
+# 1) five blocks of the island: the hole it leaves, the root of rock under it, the shape of its top (the game fills it with the very ground that was there), and its lip
+BLOCKS = [(38, 17), (28, 12), (27, 12), (22, 10), (25, 11)]  # half width, half height of each top, in art pixels
+def blocks():
+    global FW, FH, yy, xx, DITH
+    keep = FW, FH, yy, xx, DITH
+    FW, FH = 112, 104; yy, xx = np.mgrid[0:FH, 0:FW].astype(float); DITH = B4[np.mgrid[0:FH,0:FW][0] % 4, np.mgrid[0:FH,0:FW][1] % 4]-.5
+    cx, cy = 56, 40; rows = [[], [], [], []]
+    for v, (rx, ry) in enumerate(BLOCKS):
+        r = random.Random(20+v); n = 11
+        P = [(cx+math.cos(i/n*math.tau)*rx*r.uniform(.8, 1.15), cy+math.sin(i/n*math.tau)*ry*r.uniform(.8, 1.15)) for i in range(n)]
+        top = poly(P)
+        hole, root, mask, lip = (np.zeros((FH, FW, 4)) for _ in range(4))
+        paint(hole, ndimage.binary_dilation(top, iterations=2) & ~top, (186, 156, 112)); paint(hole, ndimage.binary_dilation(top) & ~top, (92, 66, 66))
+        paint(hole, top, (30, 12, 52)); facets(hole, top & (yy < cy-ry*.2), int(rx), 60+v)
+        paint(hole, top & (np.hypot((xx-cx)/(rx*.75), (yy-cy-ry*.45)/(ry*.55))+(noise(5, 4, v)-.5)*.6 < 1), (110, 66, 200), .85)
+        paint(hole, top & (np.hypot((xx-cx)/(rx*.4), (yy-cy-ry*.6)/(ry*.3))+(noise(3, 3, v+1)-.5)*.6 < 1), (196, 160, 252))
+        # the root: jagged, hanging from the front half of the top
+        front = sorted([p for p in P if p[1] >= cy-ry*.35], key=lambda p: p[0]); deep = rx*.8; k = len(front); low = []
+        for i in range(2*k-1):
+            u = i/(2*k-2); x = front[-1][0]+(front[0][0]-front[-1][0])*u; y0 = front[0][1]+(front[-1][1]-front[0][1])*(1-u)
+            low.append((x, y0+math.sin(math.pi*(.1+.8*u))*deep*(1.0 if i % 2 else .55)*r.uniform(.8, 1.2)))
+        U = poly(front+low) | np.roll(top, 6, 0); whole = U | top
+        d = ndimage.distance_transform_edt(~whole); g = (d > 0) & (d < 8)
+        for lv in (1, 2, 3): paint(root, g & (np.clip(1-d/8, 0, 1)+DITH*.3 > lv/4), (130, 80, 230), .28)
+        paint(root, ndimage.binary_dilation(whole) & ~whole, (34, 14, 56)); paint(root, U, (104, 76, 70)); facets(root, U, int(rx*1.2), 70+v)
+        paint(root, U & ~np.roll(U, -1, 0), (178, 128, 252))
+        paint(mask, top, (255, 255, 255))
+        paint(lip, top & ~np.roll(top, -1, 0), (70, 104, 52)); paint(lip, top & ~np.roll(top, 1, 0), (196, 224, 140)); paint(lip, top & ~np.roll(top, 1, 1), (140, 190, 100))
+        for row, img in zip(rows, (hole, root, mask, lip)): row.append(img)
+    FW, FH, yy, xx, DITH = keep
+    save(rows, 'zushi-sky.png')
+
+# 2) the air round them: 12 frames of everything falling upward (a loop), then 8 of the crash when down is down again
+def air(n):
+    img = np.zeros((FH, FW, 4)); cx, cy = CX, CY+14
+    if n < 12:
+        t = n/12; r = random.Random(3)
+        for i in range(34):
+            u = (t+r.random()) % 1; x = cx+r.uniform(-98, 98); base = cy+r.uniform(-30, 46)+abs(x-cx)*.0; y = base-u*u*92
+            L = 7+26*u; fade = min(1, u*5)*(1-u**5)
+            paint(img, line([(x, min(FH-2, y+L)), (x, y)]), (150, 110, 232), .8*fade); paint(img, line([(x, y+L*.3), (x, y)]), (240, 232, 255), fade)
+            if i % 2 == 0: rock(img, x, y-3, 2.4+(i % 3)*1.1, 400+i, fade)
+    else:
+        u = (n-12)/8+.02; under, over = np.zeros((FH, FW, 4)), np.zeros((FH, FW, 4)); slam(under, over, u)
+        for layer in (under, over):
+            a = layer[..., 3]; oa = a+img[..., 3]*(1-a)
+            img[..., :3] = (layer[..., :3]*a[..., None]+img[..., :3]*(img[..., 3]*(1-a))[..., None])/np.maximum(oa, 1e-6)[..., None]; img[..., 3] = oa
+    return img
+blocks()
+save([[air(n) for n in range(20)]], 'zushi-sky-air.png')
