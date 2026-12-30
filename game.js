@@ -554,7 +554,7 @@
     const sw = !tech && (kind === 'skill' || kind === 'skill2') && !claw && !qk && !sz && !fz && !kk && SWORDS.of(p.wb.w.id), swid = sw ? sw[kind === 'skill' ? 0 : 1] : null;
     if (kind === 'skill2' && !swid) return false;
     // mastery rank 3: the family's second finisher, a heavy right after the whole combo
-    const fin = kind === 'heavy' && !claw && !qk && !sz && !fz && !kk && perk(3) && FAMILIES.mastery.finisher[famId()], second = !!fin && p.combo > 0 && p.combo % set.light.length === 0 && p.comboT <= fin.within;
+    const fin = kind === 'heavy' && !claw && !qk && !sz && !fz && !kk && perk(3) && FAMILIES.mastery.finisher[famId()], second = !!fin && p.finT > 0;
     if (second) { mvd = { ...SWORDS.move(p, fin.move), m: prof.heavy.m, stag: prof.heavy.stag, stam: prof.heavy.stam }; clip = 'cast:' + fin.move; }
     if (swid) { const no = SWORDS.veto(p, swid); if (no) { floater(p.x, p.y - 54, no, '#aaa'); return false; } mvd = SWORDS.move(p, swid); clip = 'cast:' + swid; }
     const veto = FK.ask(p, 'veto', kind, mvd, p, KW); if (veto) { floater(p.x, p.y - 54, veto, '#aaa'); return false; }
@@ -591,6 +591,8 @@
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, uid: ++blowSeq, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
     if (kind === 'light' && !['neko:lunge', 'neko:air', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip) && p.move.lunge) p.move.step = stepOf(p.move); // M1 only takes a small step
     if (kind === 'light' && !['neko:lunge', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip)) { p.combo++; p.comboT = 0; }
+    // the second finisher stays open through the last cut of the combo and `within` seconds after it; anything else closes it
+    const F = perk(3) && FAMILIES.mastery.finisher[famId()]; p.finT = F && kind === 'light' && p.combo > 0 && p.combo % set.light.length === 0 ? moveTotal(mvd) + F.within : 0;
     if (kind !== 'light') p.combo = 0;
     return true;
   }
@@ -777,7 +779,7 @@
   // =============== PLAYER UPDATE (state machine) ===============
   function updatePlayer(dt) {
     if (player.ride != null && rideTick(dt)) return;
-    const p = player; p.t += dt; p.comboT += dt; p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
+    const p = player; p.t += dt; p.comboT += dt; p.finT = Math.max(0, (p.finT || 0) - dt); p.stUsedT += dt; p.invuln = Math.max(0, p.invuln - dt); p.parryT = Math.max(0, p.parryT - dt); p.reload = Math.max(0, p.reload - dt); p.flash = Math.max(0, p.flash - dt);
     p.tcd = Math.max(0, (p.tcd || 0) - dt); { const w = IN.move(); p.still = w.x || w.y || p.state === 'dodge' ? 0 : (p.still || 0) + dt; } p.keen = Math.max(0, (p.keen || 0) - dt); if ((p.flowT = Math.max(0, (p.flowT || 0) - dt)) <= 0) p.flow = 0; p.rest = p.state === 'attack' ? 0 : (p.rest || 0) + dt; // rest = seconds since you last attacked
     if (p.haki > 0 && famWeapon().hakiDrain) p.haki = Math.max(0, p.haki - dt * (famWeapon().hakiDrain - 1));
     catTick(dt); quakeTick(dt); seiTick(dt); flightTick(dt); kitKey(); FK.ask(p, 'tick', p, dt, KW); if (FK.ask(p, 'air', p, dt, KW)) { /* the fruit looks after its own height */ } else if (isFull()) { /* height is in flightTick */ } else if (isSei() && !p.zPad) { BOUND.air(p, dt, true, seiBody().leap, { bounce: seiLand }); p.ghost = p.z > 10; } else if (isQuake() && !p.zPad) { BOUND.air(p, dt, true, GURA.resonance.leap, { bounce: quakeLand }); p.ghost = p.z > 10; } else if (isCat() && !p.zPad && !p.gear) { BOUND.air(p, dt, true, leapOf(), { bounce: catLand }); p.ghost = p.z > 10 || (p.state === 'attack' && p.ghost); } else if (p.gear === 'gear5' || p.zPad) BOUND.air(p, dt, true, { ...N5.air, bounces: nBounces() }, { bounce: nikaLand }); else BOUND.air(p, dt, p.gear === 'bounceman', GEARBY.bounceman.air, BG); nikaTick(dt); if (p.gear === 'bounceman') { const mv = p.state === 'move' && Math.hypot(p.vx, p.vy) > 8, per = mv ? (p.sprinting ? .5 : .46) : BOUND.BEAT, h0 = p.hopT || 0; p.hopT = h0 + dt; if (p.state === 'move' && !(p.z > 0) && Math.floor(p.hopT / per) !== Math.floor(h0 / per)) { tone(mv ? 74 : 60, .1, 'sine', mv ? .09 : .028, 34); if (mv) { noise(.07, .06, 170); STEAM.dust(p.x, p.y, 2, .5); } } }
