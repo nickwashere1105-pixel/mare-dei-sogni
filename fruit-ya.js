@@ -72,7 +72,7 @@
   }
   function tick(p, dt, W) {
     const mv = p.move;
-    if (p.yaBent > 0) p.yaBent = max(0, p.yaBent - dt);
+    awakeTick(p, dt); if (p.yaBent > 0) p.yaBent = max(0, p.yaBent - dt);
     if (p.state !== 'attack' || !mv) return;
     if (mv.ya4 && !mv.loosed && p.t >= mv.wu) { mv.loosed = 1; loose(p, 'loose', aim(p, SHOT.loose.range, W), { ...mv, atk: mv.atk * LOOSE, knock: 60 }, W, mv.clip, false); twang(W, 'loose'); }
     // the thick shaft of the third blow is heard as it snaps out
@@ -174,7 +174,7 @@
     }
   }
   // the hold it leaves (FRUITKIT shortens it for the strong and turns it into lost posture on the Admiral)
-  const hit = (t, mv) => (mv.ya === 'wind' ? { k: 'ya_snare', time: SNARE.weak.hold } : undefined);
+  const hit = (t, mv) => (mv.ya === 'wind' ? { k: 'ya_snare', time: SNARE.weak.hold } : mv.ya === 'net' ? { k: 'ya_net', time: mv.yaT, v: mv.yaV } : undefined);
   // a burst where an arrow ends, and (stuck) the arrow left standing for a moment
   const end = (A, how, x, y) => { BURSTS.push({ p: A.p, T: A.T.slice(), ex: A.x, ey: A.y, x, y, a: A.a, kind: A.kind, how, t0: performance.now(), seed: floor(A.born) % 89 }); };
   function world(W, dt) {
@@ -522,6 +522,97 @@
   }
   const drop = (L, p) => { for (let i = L.length - 1; i >= 0; i--) if (L[i].p === p) L.splice(i, 1); };
 
+  // ================= the Awakening: at full mastery, the G key. 20 s awake, then 60 s of rest. New moves built one at a time: Z, Arrow Network, so far =================
+  const AWAKE = { time: 20, cd: 60 };
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const top = (window.COMBAT.FRUITS.ya.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < top ? `Awakening: needs Arrow mastery ${top} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', C.white, true); W.shake(10); W.noise(1, .18, 2600); W.tone(70, .7, 'sine', .16, -16); [587, 880, 1174, 1760].forEach((f, i) => W.tone(f, .3, 'triangle', .05, 120, i * .07));
+    return true;
+  }
+  function awakeTick(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); }
+  // Z awakened, Arrow Network (Nick: a network of arrows throughout the battlefield, controlling the movement and direction of anyone caught on them)
+  // Three rings of arrows round where you stand, joined by more: whoever touches one is carried the way it points, round and round, and cut while it lasts
+  // rings = radius of each · flat = squashed onto the ground · catchAt: share of the move's damage when first caught, then each pulse
+  const NET = { rings: [62, 128, 196], flat: .7, grow: .55, life: 5, speed: 96, near: 12, pulse: .9, first: 1, again: .45 };
+  // the arrows, the same for everybody: from their middle they are [x0, y0, x1, y1, when it starts to grow]
+  const EDGES = (() => {
+    const L = [], at = (k, i) => { const a = i * PI / 4 + (k % 2) * PI / 8; return [cos(a) * NET.rings[k], sin(a) * NET.rings[k] * NET.flat]; }, add = (a, b, born) => L.push([a[0], a[1], b[0], b[1], born]);
+    for (let i = 0; i < 8; i += 2) add([0, 0], at(0, i), 0); // out from your feet
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 8; i++) add(at(k, k === 1 ? i + 1 : i), at(k, k === 1 ? i : i + 1), .1 + k * .17 + i * .012); // the rings: the middle one runs against the others
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 8; i += 2) { add(at(k, i), at(k + 1, i), .2 + k * .17); add(at(k + 1, i + 1), at(k, i + 1), .25 + k * .17); } // and the ways between them, out and in by turns
+    return L;
+  })();
+  const grown = (e, t) => clamp((t - e[4]) / (NET.grow * .5), 0, 1);
+  // the arrow a body at (x, y) is on: the nearest, but one it has not nearly finished
+  function onNet(x, y, cx, cy, reach, t) {
+    let best = null, score = 1e9;
+    for (const e of EDGES) {
+      if (grown(e, t) < 1) continue;
+      const ax = cx + e[0], ay = cy + e[1], dx = e[2] - e[0], dy = e[3] - e[1], len = hypot(dx, dy), u = clamp(((x - ax) * dx + (y - ay) * dy) / (len * len), 0, 1), d = hypot(x - ax - dx * u, y - ay - dy * u);
+      if (d > reach) continue; const v = d + (u > .86 ? 30 : 0); if (v < score) { score = v; best = { x: ax + dx * u, y: ay + dy * u, ux: dx / len, uy: dy / len }; }
+    }
+    return best;
+  }
+  // caught: carried the way the arrows run. Run by whoever runs the enemies, so it works for a guest's net too. v = where the middle is
+  // (a status's number is held within a million on its way from a guest: the middle lies on steps of 8, and each way takes three figures)
+  const pack2 = (x, y) => x / 8 * 1000 + y / 8;
+  function carried(W, e, dt, m) {
+    const cx = floor(m.v / 1000) * 8, cy = (m.v % 1000) * 8, q = onNet(e.x, e.y, cx, cy, 60, 9); if (!q) return;
+    const sp = NET.speed * (W.strong(e) ? .45 : 1) * dt, k = min(1, dt * 7); e.face = atan2(q.uy, q.ux);
+    W.walk(e, q.ux * sp + (q.x - e.x) * k, q.uy * sp + (q.y - e.y) * k);
+  }
+  const NETS = [];
+  const netting = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:yanet';
+  function spread(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(240, mv.wu, 'sine', .08, 600); W.noise(mv.wu, .06, 3200); }
+    if (p.t < mv.wu || mv.loosed) return;
+    mv.loosed = 1; drop(NETS, p); NETS.push({ p, mv, x: round(p.x / 8) * 8, y: round(p.y / 8) * 8, t: 0, held: new Map() });
+    twang(W, 'bolt'); W.noise(.55, .2, 3600); W.tone(90, .5, 'square', .1, -40); W.tone(700, .4, 'sine', .07, 900); W.shake(9); W.freeze(.08);
+    for (let k = 1; k <= 5; k++) W.later(k * .09, () => { W.noise(.06, .1, 2600 + k * 400); W.tone(300 + k * 90, .07, 'triangle', .05, 200); });
+  }
+  function netTick(W, dt) {
+    for (let i = NETS.length - 1; i >= 0; i--) {
+      const N = NETS[i]; N.t += dt;
+      if (N.t >= NET.life || N.p.state === 'dead') { NETS.splice(i, 1); continue; }
+      for (const e of W.targets()) {
+        let h = N.held.get(e);
+        if (!onNet(e.x, e.y, N.x, N.y, NET.near + e.r, N.t) || (h && N.t < h.next)) continue;
+        if (!h) N.held.set(e, (h = { next: 0 }));
+        const share = h.next ? NET.again : NET.first; h.next = N.t + NET.pulse;
+        W.damage(e, { ...N.mv, atk: N.mv.atk * share, knock: 0, stag: share === NET.first ? N.mv.stag : 5, ya: 'net', yaT: NET.life - N.t, yaV: pack2(N.x, N.y) }, atan2(e.y - N.y, e.x - N.x));
+        W.noise(.09, .1, 2400); W.tone(share === NET.first ? 200 : 320, .1, 'square', .06, -100); if (share === NET.first) { W.shake(3); W.freeze(.04); }
+      }
+    }
+  }
+  // the net of any pirate on this screen: your own from its state, a friend's from what travels with them
+  function netOf(q, W, now) {
+    if (q === W.player) { const N = NETS.find((n) => n.p === q); return N ? { x: N.x, y: N.y, t: N.t } : null; }
+    const f = q.fk; if (q.fruit !== 'ya' || !Array.isArray(f) || f.length < 8 || f[7] < 0) return null; if (q.yaNk !== f) { q.yaNk = f; q.yaNat = now; }
+    const t = f[7] + min(.3, (now - q.yaNat) / 1000); return t < NET.life ? { x: f[5], y: f[6], t } : null;
+  }
+  const pirates = (W) => [W.player, ...[...W.crew()].map((c) => c[1]).filter((q) => q !== W.player && q.fruit === 'ya')];
+  // on the ground, under everybody: each arrow shoots along its way, folds run along it to show which way it carries, and at the end they are drawn back in
+  function netDraw(g, N, now) {
+    const back = clamp((N.t - (NET.life - .45)) / .45, 0, 1);
+    for (let n = 0; n < EDGES.length; n++) {
+      const e = EDGES[n], k = grown(e, N.t); if (k <= 0 || back >= 1) continue;
+      const ax = N.x + e[0], ay = N.y + e[1], dx = e[2] - e[0], dy = e[3] - e[1], len = hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const from = back * (len - 8), to = max(from + 6, (len - 5) * k);
+      paper(g, [[ax + ux * from, ay + uy * from], [ax + ux * to, ay + uy * to]], 5, 15, 13);
+      if (k < 1) { for (let j = 0; j < 3; j++) scrap(g, ax + ux * to + (rnd(n * 7 + j) - .5) * 20, ay + uy * to + (rnd(n * 9 + j) - .5) * 14 - 4, floor(now / 60) + j); continue; }
+      for (let j = 0; j < 2; j++) { const u = ((now / 420 + j / 2 + n * .17) % 1) * (len - 22); if (u < from) continue; const x = ax + ux * u, y = ay + uy * u; fill(g, [[x + ux * 6, y + uy * 6], [x - uy * 4, y + ux * 4], [x + uy * 4, y - ux * 4]], C.deep); }
+    }
+    base(g, N.x, N.y, now, 1, true);
+    if (N.t < .25) for (let i = 0; i < 36; i++) { const a = i / 36 * PI * 2, r = 40 + N.t * 800; fill(g, [[N.x + cos(a) * r, N.y + sin(a) * r * NET.flat], [N.x + cos(a) * (r + 22), N.y + sin(a) * (r + 22) * NET.flat], [N.x + cos(a + .05) * r, N.y + sin(a + .05) * r * NET.flat]], C.white); }
+  }
+  // awake: scraps of paper circle your feet
+  function stir(g, q, now) { for (let i = 0; i < 9; i++) { const a = now / 520 + i * .698, r = 18 + (i % 3) * 4, up = ((now / 900 + i / 9) % 1) * 30; scrap(g, q.x + cos(a) * r, q.y + sin(a) * r * .45 - up, floor(now / 90) + i); } }
+  function awakeUnder(g, now, W) { for (const q of pirates(W)) { if (q.state !== 'dead' && (q === W.player ? q.awake > 0 : !!(q.fk && q.fk[4]))) stir(g, q, now); const N = netOf(q, W, now); if (N) netDraw(g, N, now); if (netting(q)) { q.move.jetBlow = 1; if (q.t < q.move.wu) base(g, q.x, q.y, now, q.t / q.move.wu, true); } } }
+
+  const network = K.move('Arrow Network', 'A network of paper arrows shoots out all round you. Whoever touches one is carried the way it points and cut while it lasts. Captains are carried less; the greatest only lose balance.', 'yanet', 90, [.45, .3, .4], 40, 30, 14, { parts: 'yanet', short: 'Network', icon: 'ya_snare', knock: 0, radius: 0 });
   K.add({
     id: 'ya',
     fruit: {
@@ -532,8 +623,12 @@
       passive: 'Bent Flight: once every 8 seconds, something shot at you from far off bends away. Marked Prey: whoever your Snare Shaft holds takes 15% more from your next arrow.', desc: 'A paper-white fruit whose stem ends in a point. Arrows of paper rise from under whoever eats it.',
     },
     icons: { ya_rain: ['s...s...s', 's...s...s', 's...s...s', 'sss.s.sss', '.s.sss.s.', '....s....', '.........', '.sssssss.', 's.......s'], ya_turn: ['.........', '..ssss...', '.s....s..', '.s.....s.', '.s....s..', '.s..sss..', '...ss....', '..sss....', '...ss....'], ya_snare: ['.........', '..sssss..', '.......s.', '..sssss..', '.s.......', '..sssss..', '.......s.', '.ssssss..', '.s.......'], fruit_ya: ['....k....', '...kkk...', '....k....', '..ccccc..', '.cc.c.cc.', 'cccc.cccc', 'cc.ccc.cc', '.ccccccc.', '..ccccc..'] },
-    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch }, deal, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100)], world, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
-    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); drop(BENDS, p); p.yaBent = 0; SPROUTS.delete(p); TURNS.delete(p); }, leave: () => { BENDS.length = 0; RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
-    _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS },
+    casts, attack, veto, tick, run: { 'cast:yam1': shot, 'cast:yam2': shot, 'cast:yam4': shot, 'cast:yaz': snare, 'cast:yax': turnabout, 'cast:yac': fletch, 'cast:yanet': spread }, deal, gear: wake, under: (g, now, W) => { for (const R of RAINS) ground(g, R, now, W); awakeUnder(g, now, W); }, over: (g, now, W) => blink(g, W), pack: (p) => { const N = NETS.find((n) => n.p === p), out = [p.yaX | 0, p.yaY | 0, p.yaN | 0, round((p.yaA || 0) * 100), p.awake > 0 ? 1 : 0]; if (N) out.push(N.x, N.y, round(N.t * 100) / 100); return out; }, world: (W, dt) => { world(W, dt); netTick(W, dt); },
+    hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : `<kbd>${W.input.name(W.input.binds.gear.kb)}</kbd> Awakening`}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, hit, hurt, cast: (F, mv) => mv.parts === 'yasnare' || mv.parts === 'yaturn' || mv.parts === 'yarain', sound: () => true, status: { ya_net: { max: 6, boss: .5, tick: carried }, ya_snare: { hold: true, max: 2 } }, body, things, style: 'Arrow Arms',
+    reset: (p) => { drop(ARROWS, p); drop(BURSTS, p); drop(SNARES, p); drop(RAINS, p); drop(BENDS, p); p.yaBent = 0; SPROUTS.delete(p); TURNS.delete(p); drop(NETS, p); p.awake = p.awakeCd = 0; }, leave: () => { NETS.length = 0; BENDS.length = 0; RAINS.length = 0; TURNS.clear(); CLASHES.length = 0; SNARES.length = 0; ARROWS.length = 0; BURSTS.length = 0; SPROUTS.clear(); },
+    _: { RAINS, SNARES, ARROWS, BURSTS, SPROUTS, NETS },
   });
+  const usual = window.COMBAT.FRUITS.ya.moves;
+  window.COMBAT.FRUITS.ya.awake = [network, usual[1], usual[2]]; // after add: it makes the fruit anew. X and C stay the ordinary ones until theirs are built
+  casts.yanet = casts.yac;
 })();

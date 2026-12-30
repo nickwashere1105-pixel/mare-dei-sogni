@@ -13,3 +13,8 @@
 - C Thousand Fletchings (Nick: random and with strong effects; the fall is different at every cast): arrows climb from the feet, marks show the ground, four volleys and a great arrow (440 in all, radius 92, 22 s, 45 stamina).
 - Passives: Bent Flight (every 8 s a blow from 80+ px bends away); Marked Prey (the enemy held by Snare Shaft takes 15% more from the next arrow).
 - Checked: tools/test_ya.js, a two-player room (guest hits, host sees every move), frame time in the rain (worst 11.5 ms). Nick approved it for the normal game, 2026-12-26.
+
+## Awakening (in progress: do not publish until Z, X and C are built)
+At full Arrow mastery, the G key: 20 s awake, 60 s wait. X and C are the ordinary ones until theirs are built.
+- Z, Arrow Network (Nick, 2026-12-30: "a network of arrows throughout the battlefield, controlling the movement and direction of anyone caught on them"): three rings of arrows (62, 128, 196) joined by more, for 5 s. Whoever touches one is carried along it (status `ya_net`; captains at under half speed, the greatest only lose posture). 90 when caught, then 40 every 0.9 s. Cooldown 14, stamina 40. Travels to friends in `pack`.
+- Tests: `tools/test_ya_awake.js`, `tools/test_ya_awake_online.js`.
