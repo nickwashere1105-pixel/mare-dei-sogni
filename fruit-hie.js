@@ -1195,9 +1195,12 @@
   // the peaks, far to near: foot from the middle (dx, dy), wide, high, lean, all in world units, and when each breaks out
   // the mountain is one glacier (Nick picked "Real glacier"), painted by tools/make_glacier.py into fx/glacier.png and cut into upright pieces:
   // [left in the sheet, width, height (in game pixels), where its foot's middle stands from the heart of the move, when it rises]
-  const GLACIER = [[0, 102, 173, -354, 250, .1], [103, 61, 238, -218, 250, .3], [165, 58, 253, -136, 248, .46], [224, 52, 320, -62, 258, .64], [277, 63, 350, 14, 264, .88], [341, 53, 293, 96, 252, .72], [395, 54, 292, 172, 246, .54], [450, 56, 248, 246, 256, .36], [507, 94, 198, 362, 240, .16]]
+  const GLACIER = [[0, 75, 132, -396, 172, .1], [76, 72, 201, -276, 224, .3], [149, 60, 281, -182, 226, .46], [210, 63, 303, -96, 242, .64], [274, 71, 317, 2, 248, .88], [346, 60, 296, 100, 246, .72], [407, 62, 288, 188, 226, .54], [470, 69, 210, 282, 212, .36], [540, 62, 135, 390, 182, .16]]
     .map(([ax, w, h, dx, dy, when], i) => ({ ax, w, h, dx, dy, when, seed: 11 + i * 12 }));
   const BERG = new Image(); BERG.src = 'fx/glacier.png';
+  // flat on the ground under it: the shadow it throws, frost heaped round its foot and the earth split open
+  const BED = new Image(); BED.src = 'fx/glacier-ground.png';
+  const BEDAT = [-520, -198];
   // the whole place frozen over, painted once where it is called: the sea in broken plates, the land under frost that lets it show
   function worldSheet(q, W) {
     const gw = q.dawn ? 830 : 520, gh = q.dawn ? 500 : 320, X = q.x - gw, Y = q.y - gh, P = W.place(), L = window.PLACES;
@@ -1251,6 +1254,8 @@
       ctx.imageSmoothingEnabled = false; ctx.globalAlpha = was * Math.min(1, fadeW(q) * 1.3); ctx.drawImage(S.img, S.x, S.y, S.img.width * 2, S.img.height * 2);
       ctx.restore(); ctx.globalAlpha = was; ctx.imageSmoothingEnabled = sm;
       if (k < 1) wave(ctx, { x: q.x0, y: q.y0 }, k * 459, q.dawn ? 1100 : 500);
+      const on = Math.min(1, Math.max(0, (q.t - WORLD.rise - .1) / .7)) * Math.min(1, Math.max(0, 1 - (q.t - WORLD.hold) / WORLD.gone));
+      if (on > 0 && BED.width) { ctx.globalAlpha = was * on; ctx.imageSmoothingEnabled = false; ctx.drawImage(BED, even(q.x + BEDAT[0] * q.size), even(q.y + BEDAT[1] * q.size), even(BED.width * 2 * q.size), even(BED.height * 2 * q.size)); ctx.globalAlpha = was; ctx.imageSmoothingEnabled = sm; }
     }
   }
   function peak(ctx, q, c, W) {
@@ -1273,7 +1278,7 @@
       put(q.y + 401, () => { if (q.t < 1.4) return; ctx.fillStyle = PAL[7]; for (let i = 0; i < 14; i++) { const u = q.t * 1.7 + rnd(i * 5.3), n = Math.floor(u) * 19 + i, c = GLACIER[Math.floor(rnd(n) * GLACIER.length)], r = even(Math.sin((u % 1) * 3.1416) * (8 + rnd(n + 1) * 18) * s); const x = even(q.x + (c.dx + (rnd(n + 2) - .5) * c.w) * s), y = even(q.y + (c.dy - c.h * (.5 + rnd(n + 3) * 1.3)) * s); if (r < 4) continue; ctx.fillRect(x - r, y, r * 2 + 2, 2); ctx.fillRect(x, y - r, 2, r * 2 + 2); ctx.fillRect(x - 2, y - 2, 6, 6); } }, q);
       // cold round its foot and snow over everything
       const breath = Math.min(1, Math.max(0, (q.t - .5) * 2));
-      for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; if (Math.sin(a) < -.2) continue; const y = q.y + (168 + Math.sin(a) * 60 + rnd(i * 3) * 14) * s; put(y, () => vapour(ctx, q.x + Math.cos(a + q.t * .1) * (360 + rnd(i) * 60) * s, y, 40, breath, i), q); }
+      for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; if (Math.sin(a) < -.2) continue; const y = q.y + (66 + Math.sin(a) * 136 + rnd(i * 3) * 14) * s; put(y, () => vapour(ctx, q.x + Math.cos(a + q.t * .1) * (390 + rnd(i) * 40) * s, y, 40, breath, i), q); }
       put(q.y + 400, () => { for (let i = 0; i < 260; i++) flake(ctx, q.x + ((rnd(i) * 1500 + q.t * (60 + rnd(i * 2) * 90)) % 1500 - 750) * (q.dawn ? 1 : .6), q.y + ((rnd(i * 3) * 900 + q.t * 80) % 900 - 450) * (q.dawn ? 1 : .6), 1 + rnd(i * 5), breath); }, q);
     }
     // the cold gathering while the hands go down
