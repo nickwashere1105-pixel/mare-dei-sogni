@@ -181,8 +181,8 @@
   }
 
   // ---------- C awakened, Black Sun: a sun of darkness as wide as the island rises over it, drags the land and everyone up into itself, falls in on itself and bursts (Nick: island level) ----------
-  // reach = how far it takes on Dawn Island (all of it), away = elsewhere · grow = seconds to full size · hold = until it bursts · first = share of the damage on being taken · view = how far the camera draws back
-  const SUN = { wu: 1.3, act: .4, rec: .7, reach: 1200, away: 330, ahead: 90, high: 208, grow: 1.2, hold: 3.8, shrink: .35, gone: 1.3, first: .2, view: 2.5 };
+  // reach = how far it takes on Dawn Island (all of it), away = elsewhere · grow = seconds to full size · engulf, black = when it starts to swallow everything, and when nothing but dark is left · hold = until it explodes · first = share of the damage on being taken · view = how far the camera draws back
+  const SUN = { wu: 1.3, act: .4, rec: .7, reach: 1200, away: 330, ahead: 90, high: 208, grow: 1.2, engulf: 2.3, black: 3, hold: 4.1, gone: 2, first: .2, view: 2.5 };
   const SUNS = []; // every sun that is seen
   const PULLS = []; // this pirate's own: only the owner strikes with them
   const dawnOf = (W) => { const P = W.place(); return P && P.id === 'dawn' ? P : null; };
@@ -207,14 +207,18 @@
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move && p.move.clip === 'cast:ab_sun' && !p.away ? p.move : null, on = !!(m && p.t >= m.wu && m.x);
       if (m && p.t < m.wu && heard({ x0: p.x, y0: p.y }, W)) { if (!p.abRise) { W.noise(m.wu, .18, 180); W.tone(28, m.wu + 1, 'sine', .24, 40); W.tone(55, m.wu, 'sawtooth', .08, 200); } p.abRise = 1; W.shake(2 + round(5 * p.t / m.wu)); } else p.abRise = 0;
-      if (on && !p.abSun) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], x0: p.x, y0: p.y, big: dawnOf(W) ? 1 : .5, mine: p === W.player, t: p.t - m.wu, fed: 0, throw: SUN.hold - N.pull }; SUNS.push(f); if (heard(f, W)) { W.shake(14); W.noise(2.4, .22, 90); W.tone(34, 2.6, 'sine', .28, -8); W.tone(90, 2.4, 'sawtooth', .08, 120); } }
+      if (on && !p.abSun) { const f = { x: p.x + m.x[0], y: p.y + m.x[1], x0: p.x, y0: p.y, big: dawnOf(W) ? 1 : .5, mine: p === W.player, t: p.t - m.wu }; SUNS.push(f); if (heard(f, W)) { W.shake(14); W.noise(2.4, .22, 90); W.tone(34, 2.6, 'sine', .28, -8); W.tone(90, 2.4, 'sawtooth', .08, 120); } }
       p.abSun = on;
     }
     for (let i = SUNS.length - 1; i >= 0; i--) {
       const f = SUNS[i], was = f.t; f.t += dt; const near = heard(f, W);
-      if (near && f.t > SUN.grow && f.t < SUN.hold - SUN.shrink) W.shake(6);
-      for (const at of [1.3, 1.9, 2.5]) if (near && was < at && f.t >= at) { W.noise(.4, .14, 700); W.tone(60 + at * 20, .4, 'sine', .14, -20); }
-      if (near && was < SUN.hold && f.t >= SUN.hold) { W.noise(1.6, .32, 70); W.noise(.6, .22, 1400); W.noise(.3, .2, 4200); W.tone(30, 1.8, 'sine', .32, -12); W.tone(100, .9, 'sawtooth', .1, -70); W.shake(24); if (f.mine) W.freeze(.22); }
+      if (near && f.t > SUN.grow && f.t < SUN.engulf) W.shake(6);
+      for (const at of [1.3, 1.8]) if (near && was < at && f.t >= at) { W.noise(.4, .14, 700); W.tone(60 + at * 20, .4, 'sine', .14, -20); }
+      if (near && was < SUN.engulf && f.t >= SUN.engulf) { W.noise(1, .26, 160); W.tone(200, 1, 'sawtooth', .1, -180); W.shake(16); }
+      if (near && was < SUN.black && f.t >= SUN.black) W.tone(28, 1.1, 'sine', .3, 10); // silence but for one low note in the dark
+      if (near && f.t > SUN.hold - .35 && f.t < SUN.hold) W.shake(5 + round((f.t - SUN.hold + .35) * 40));
+      if (near && was < SUN.hold && f.t >= SUN.hold) { W.noise(2.2, .4, 60); W.noise(1, .3, 900); W.noise(.5, .28, 3800); W.tone(28, 2.2, 'sine', .4, -12); W.tone(90, 1.2, 'sawtooth', .14, -70); W.tone(600, .5, 'square', .06, -560); W.shake(36); if (f.mine) W.freeze(.25); }
+      for (const at of [.3, .55, .85, 1.2]) if (near && was < SUN.hold + at && f.t >= SUN.hold + at) { W.noise(.7, .24, 110 + at * 200); W.tone(44, .6, 'sine', .22, -16); W.shake(round(28 - at * 14)); }
       if (f.t > SUN.hold + SUN.gone) SUNS.splice(i, 1);
     }
   }
@@ -222,8 +226,8 @@
   const ORB = pic(); ORB.src = 'fx/abyss-sun.png';
   const sunAt = (f) => ({ x: round(f.x / 2) * 2, y: round((f.y - SUN.high * f.big) / 2) * 2 });
   function sunDraw(g, f) {
-    const t = f.t; if (!ORB.width || t >= SUN.hold) return;
-    const fall = SUN.hold - SUN.shrink, n = t >= fall ? 26 + min(5, Math.floor((t - fall) / SUN.shrink * 6)) : t < SUN.grow ? Math.floor(t / SUN.grow * 10) : 10 + Math.floor((t - SUN.grow) * 16) % 16;
+    const t = f.t; if (!ORB.width || t >= SUN.black) return;
+    const n = t < SUN.grow ? Math.floor(t / SUN.grow * 10) : 10 + Math.floor((t - SUN.grow) * 16) % 16;
     const { x, y } = sunAt(f), w = round(300 * f.big) * 2, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(ORB, n * 300, 0, 300, 300, x - w / 2, y - w / 2, w, w); g.imageSmoothingEnabled = sm;
   }
   // a slab of ground torn loose, seen from the same side as the land: grass on top, rock under it. Painted once for each size
@@ -262,17 +266,68 @@
     const k = clamp(f.t / SUN.grow, 0, 1) * (1 - clamp((f.t - SUN.hold) / .3, 0, 1)); if (k <= 0) return;
     for (const [m, a] of [[1, .22], [.78, .22], [.56, .24]]) { const rx = 400 * m * k * f.big, ry = 190 * m * k * f.big; g.fillStyle = `rgba(8,2,20,${a})`; for (let j = -round(ry / 2) * 2; j <= ry; j += 2) { const w = round(rx * sqrt(max(0, 1 - (j / ry) ** 2)) / 2) * 2; if (w > 0) g.fillRect(round(f.x / 2) * 2 - w, round(f.y / 2) * 2 + j, w * 2, 2); } }
   }
+  // the end of it, painted on a sheet half the view's size and laid on two for one, so it keeps the game's pixels
+  const veil = typeof document === 'object' ? document.createElement('canvas') : {};
+  // a ragged round of claws: n points about (x, y), radius R, every other one reaching out by jag
+  const burr = (x, y, R, n, jag, sd, turn = 0) => { const P = []; for (let i = 0; i < n * 2; i++) { const a = turn + i * PI / n + (rnd(sd + i * 1.7) - .5) * PI / n, r = R * (i % 2 ? 1 - jag * (.3 + .7 * rnd(sd + i * 3.1)) : 1 + jag * rnd(sd + i * 5.3)); P.push([x + cos(a) * r, y + sin(a) * r]); } return P; };
+  function cataclysm(ctx, W, f) {
+    const t = f.t; if (t < SUN.engulf) return;
+    const V = W.view(), GW = Math.ceil(V.w / 2) + 2, GH = Math.ceil(V.h / 2) + 2, vx = Math.floor(V.x / 2) * 2, vy = Math.floor(V.y / 2) * 2;
+    if (veil.width !== GW || veil.height !== GH) { veil.width = GW; veil.height = GH; }
+    const g = veil.getContext('2d'), s = sunAt(f), cx = (s.x - vx) / 2, cy = (s.y - vy) / 2, D = hypot(GW, GH), m = GW / 800;
+    g.clearRect(0, 0, GW, GH); g.globalAlpha = 1;
+    if (t < SUN.hold) { // the sun swells past its own edge and eats the whole of the world
+      const k = clamp((t - SUN.engulf) / (SUN.black - SUN.engulf), 0, 1), R = (105 * f.big + D * 1.15 * k * k * k) * m;
+      if (k < 1) {
+        const turn = t * 2.4;
+        for (const [more, col] of [[16, 'rgba(124,42,220,.35)'], [7, '#4a1478'], [4, '#9b3ee0'], [1.5, '#e8c8ff'], [0, '#06020e']]) poly(g, col, burr(cx, cy, R + more * m, 11, .22, 7, turn));
+        g.globalAlpha = 1;
+      } else { g.fillStyle = '#000000'; g.fillRect(0, 0, GW, GH); }
+      const c = clamp((t - SUN.hold + .4) / .4, 0, 1); // in the dark, one point of light trembles, and the black splits
+      if (c > 0) {
+        for (let i = 0; i < 9; i++) { const a = i * .698 + rnd(i) * .5, far = D * .75 * c * c * (.5 + rnd(i + 3)); zigzag(g, cx, cy, cx + cos(a) * far, cy + sin(a) * far, i * 31 + Math.floor(t * 20), 2 + round(c * 3)); }
+        poly(g, '#8a30e0', burr(cx, cy, (10 + 34 * c * c) * m, 8, .5, Math.floor(t * 30))); poly(g, '#ffffff', burr(cx, cy, (5 + 20 * c * c) * m, 8, .45, Math.floor(t * 30) + 5));
+      }
+    } else { // and it all blows apart
+      const d = t - SUN.hold, beat = Math.floor(d * 24);
+      if (d < .2) { // two hard stills and a third: white, black, white
+        const white = d < .07 || d >= .14; g.fillStyle = white ? '#ffffff' : '#000000'; g.fillRect(0, 0, GW, GH);
+        for (let i = 0; i < 60; i++) { const a = i / 60 * PI * 2 + rnd(i + beat) * .1, r0 = (30 + 80 * rnd(i + 5 + beat)) * m, w = .006 + rnd(i * 3 + beat) * .016; poly(g, white ? '#06020e' : i % 3 ? '#ffffff' : '#ab63f2', [[cx + cos(a) * r0, cy + sin(a) * r0], [cx + cos(a - w) * D, cy + sin(a - w) * D], [cx + cos(a + w) * D, cy + sin(a + w) * D]]); }
+        poly(g, white ? '#06020e' : '#ffffff', burr(cx, cy, 62 * m, 12, .5, beat)); poly(g, white ? '#ffffff' : '#06020e', burr(cx, cy, 34 * m, 12, .5, beat + 9));
+      } else {
+        const u = d - .2, k = clamp(u / .55, 0, 1), e = 1 - (1 - k) ** 3, R = (60 + D * 1.2 * e) * m;
+        if (u < .75) { // the fireball of the dark: shell inside shell, then it opens from the middle and the world shows through
+          g.globalAlpha = 1 - clamp((u - .5) / .25, 0, 1);
+          for (const [q, col, jag, sd] of [[1, '#06020e', .3, 1], [.9, '#4a1478', .32, 2], [.78, '#8a30e0', .34, 3], [.64, '#d3a4ff', .36, 4], [.5, '#ffffff', .4, 5]]) poly(g, col, burr(cx, cy, R * q, 16, jag, sd * 13 + beat));
+          if (u > .14) { g.globalCompositeOperation = 'destination-out'; poly(g, '#000', burr(cx, cy, D * 1.5 * ((u - .14) / .6) ** 1.6, 18, .28, 99 + beat)); g.globalCompositeOperation = 'source-over'; }
+          g.globalAlpha = 1;
+        }
+        // shock rings, one after another
+        for (const [late, col, th] of [[0, '#ffffff', 22], [.12, '#d3a4ff', 16], [.26, '#06020e', 26], [.45, '#8a30e0', 12]]) {
+          const v = (u - late) / .8; if (v <= 0 || v >= 1) continue; const r = (20 + D * (1 - (1 - v) ** 2)) * m, w = th * (1 - v) * m;
+          g.fillStyle = col; for (let i = 0, n = round(r * 1.6) + 20; i < n; i++) { const a = i / n * PI * 2; g.fillRect(round(cx + cos(a) * r - w / 2), round(cy + sin(a) * r * .62 - w / 2), Math.ceil(w), Math.ceil(w)); }
+        }
+        // spears of dark and light flung out, rubble with them
+        for (let i = 0; i < 90; i++) { const v = u / (.5 + .7 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + rnd(i + 1), far = (30 + D * .9 * (1 - (1 - v) ** 2)) * m, len = (90 * (1 - v) + 6) * m, w = (1 - v) * (2 + 7 * rnd(i + 2)) * m; poly(g, ['#06020e', '#ffffff', '#ab63f2', '#06020e'][i % 4], [[cx + cos(a) * far - sin(a) * w, cy + sin(a) * far * .7 + cos(a) * w], [cx + cos(a) * (far + len), cy + sin(a) * (far + len) * .7], [cx + cos(a) * far + sin(a) * w, cy + sin(a) * far * .7 - cos(a) * w]]); }
+        if (u < .5) for (let i = 0; i < 8; i++) { const a = i * .785 + rnd(i + beat), far = D * (.3 + .6 * rnd(i * 3 + beat)); zigzag(g, cx, cy, cx + cos(a) * far, cy + sin(a) * far * .7, i * 17 + beat * 101, 5); }
+        // and it goes on going off all over the island
+        for (let i = 0; i < 18; i++) { const v = (u - .1 - i * .06) / .42; if (v <= 0 || v >= 1) continue; const x = (f.x + (rnd(i * 4.3) - .5) * 1100 * f.big - vx) / 2, y = (f.y + (rnd(i * 9.1) - .5) * 560 * f.big - vy) / 2, r = (14 + 70 * (1 - (1 - v) ** 3)) * m * (.6 + .7 * rnd(i));
+          if (v < .6) for (const [q, col] of [[1, '#06020e'], [.82, '#8a30e0'], [.6, '#d3a4ff'], [.36, '#ffffff']]) poly(g, col, burr(x, y, r * q * (1 - v * .3), 9, .45, i * 7 + beat));
+          else { g.fillStyle = '#06020e'; for (let j = 0; j < 26; j++) { const a = j / 26 * PI * 2; g.fillRect(round(x + cos(a) * r), round(y + sin(a) * r * .7), Math.ceil(4 * (1 - v) * m * 2), Math.ceil(4 * (1 - v) * m * 2)); } } }
+        const flash = clamp(1 - u / .3, 0, 1); if (flash > 0) { g.globalAlpha = flash * .6; g.fillStyle = '#f4eaff'; g.fillRect(0, 0, GW, GH); g.globalAlpha = 1; }
+      }
+    }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(veil, vx, vy, GW * 2, GH * 2); ctx.restore();
+  }
   function sunOver(g, W, f) {
     const s = sunAt(f), t = f.t;
-    if (t >= SUN.hold) { const at2 = { ...f, y: s.y + UP, scale: 2.6 * f.big }; paint(g, (P) => { impact(P, W, at2); shatter(P, at2); }); torn(g, f); return; }
-    {
-      paint(g, (P) => sky(P, s.x, s.y, t)); torn(g, f); sunDraw(g, f);
-      const k = clamp((t - SUN.hold + SUN.shrink) / SUN.shrink, 0, 1); if (k > 0) paint(g, (P) => { for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2 + rnd(i), R = 30 + 520 * (1 - k); for (let d = R; d < R + 60; d += 2) B(P, s.x + cos(a) * d, s.y + sin(a) * d, 1, 1, i % 2 ? '#ffffff' : EDGE[2]); } }); // everything left snaps in
-    }
+    if (t < SUN.black) { paint(g, (P) => sky(P, s.x, s.y, t)); torn(g, f); sunDraw(g, f); }
+    else if (t >= SUN.hold) torn(g, f);
+    cataclysm(g, W, f);
   }
 
   // ---------- its name, as on a Mega card (Nick): big slanted Japanese lettering, "burakku san" (Black Sun), slammed on letter by letter ----------
-  const TITLE = { from: 1.3, gap: .06, out: SUN.hold - .3, gone: .5, cw: 132, ch: 150, step: 93, rise: 11, n: 6, art: pic() };
+  const TITLE = { from: 2.55, gap: .06, out: SUN.hold - .25, gone: .25, cw: 132, ch: 150, step: 93, rise: 11, n: 6, art: pic() };
   TITLE.art.src = 'fx/black-sun.png';
   const blank = () => (typeof document === 'object' ? document.createElement('canvas') : {});
   const titleBuf = blank(), letterBuf = blank();
@@ -499,7 +554,7 @@
     let a = 0; for (const f of POOLS) a = max(a, .42 * clamp(f.t / .3, 0, 1) * (1 - clamp((f.t - X.shut - .25) / .4, 0, 1)));
     for (const f of NOVAS) a = max(a, .72 * (1 - clamp((f.t - boomAt(f) - .4) / .7, 0, 1)));
     for (const p of growing(W)) a = max(a, .72 * clamp(p.t / p.move.wu * 1.4, 0, 1));
-    for (const f of SUNS) a = max(a, .66 * clamp(f.t / .6, 0, 1) * (1 - clamp((f.t - SUN.hold - .4) / .7, 0, 1)));
+    for (const f of SUNS) a = max(a, .66 * clamp(f.t / .6, 0, 1) * (1 - clamp((f.t - SUN.hold - 1) / .9, 0, 1)));
     for (const f of CROWNS) a = max(a, .55 * clamp(f.t / .25, 0, 1) * (1 - clamp((f.t - CROWN.shut - .1) / .4, 0, 1)));
     for (const f of TIDES) a = max(a, .5 * clamp(f.t / .2, 0, 1) * (1 - clamp((f.t - TIDE.fly - .1) / .4, 0, 1)));
     if (a <= 0) return; const [x, y] = W.camera(); g.fillStyle = `rgba(20,4,40,${a})`; g.fillRect(x - 8, y - 8, 1620, 920);
@@ -597,11 +652,11 @@
     disc(g, x, y, 34, white ? BLACK : '#ffffff'); disc(g, x, y, 24, white ? '#f4eaff' : BLACK);
   }
   function shatter(g, f) { // it gives everything back
-    const t = f.t - boomAt(f) - .1; if (t < 0 || t > GONE_C - .1) return; const x = f.x, y = f.y - UP, wide = f.scale || 1, big = (1 + .06 * f.fed) * wide; // scale: the island-sized one
+    const t = f.t - boomAt(f) - .1; if (t < 0 || t > GONE_C - .1) return; const x = f.x, y = f.y - UP, big = 1 + .06 * f.fed;
     blast(g, f, t * .8);
     if (t < .5) { const u = t / .5, r = round((60 + 230 * (1 - (1 - u) ** 3)) * big / 2) * 2, open = u > .12 ? (u - .12) * 1.14 : 0; // a shell that swells across the screen and opens from the middle
       for (let j = -r; j <= r; j += 2) { const w = round(sqrt(max(0, r * r - j * j)) / 2) * 2, h = round(sqrt(max(0, (r * open) ** 2 - j * j)) / 2) * 2; if (!w) continue; for (const [a, b] of h ? [[-w, -h], [h, w]] : [[-w, w]]) if (b > a) { const n = (b - a) / 2; B(g, x + a - 6, y + j, n + 6, 1, u < .3 ? '#ffffff' : EDGE[2]); B(g, x + a - 2, y + j, n + 2, 1, EDGE[1]); B(g, x + a, y + j, n, 1); } } }
-    for (const [late, far, c, w] of [[0, 560, '#ffffff', 3], [.08, 480, EDGE[2], 2], [.18, 400, EDGE[1], 2], [.3, 320, BLACK, 2]]) { const u = (t - late) / .65; if (u < 0 || u >= 1) continue; const R = 20 + far * wide * (1 - (1 - u) ** 2), n = round(R * 2); for (let i = 0; i < n; i++) { if (u > .6 && i % 2) continue; const a = i / n * PI * 2; B(g, x + cos(a) * R, y + sin(a) * R * .62, u < .4 ? w : 1, u < .4 ? 2 : 1, c); } }
+    for (const [late, far, c, w] of [[0, 560, '#ffffff', 3], [.08, 480, EDGE[2], 2], [.18, 400, EDGE[1], 2], [.3, 320, BLACK, 2]]) { const u = (t - late) / .65; if (u < 0 || u >= 1) continue; const R = 20 + far * (1 - (1 - u) ** 2), n = round(R * 2); for (let i = 0; i < n; i++) { if (u > .6 && i % 2) continue; const a = i / n * PI * 2; B(g, x + cos(a) * R, y + sin(a) * R * .62, u < .4 ? w : 1, u < .4 ? 2 : 1, c); } }
     for (let i = 0; i < 40; i++) { const u = t / (.55 + .2 * rnd(i)); if (u >= 1) continue; const a = i / 40 * PI * 2 + rnd(i), R = 30 + 540 * (1 - (1 - u) ** 2) * (.7 + .5 * rnd(i + 1)), len = 44 * (1 - u) + 4; for (let d = R; d < R + len; d += 2) B(g, x + cos(a) * d, y + sin(a) * d * .72, u < .3 ? 2 : 1, 1, i % 3 ? BLACK : d > R + len * .6 ? '#ffffff' : EDGE[1]); }
     for (let i = 0; i < 30 + 6 * f.fed; i++) { const v = t / (.7 + .4 * rnd(i)); if (v >= 1) continue; const a = i * 2.4 + 1, R = 24 + 340 * v, X = x + cos(a) * R, Y = y + sin(a) * R * .7 - sin(v * PI) * 46 * rnd(i + 2) + 60 * v * v; if (i % 3 === 0 && v < .75) dot(g, X, Y); else { B(g, X, Y, v < .5 ? 4 : 2, v < .5 ? 3 : 1); if (i % 2) B(g, X, Y, 2, 1, '#8a7a66'); } }
     if (t > .35 && t < 1.1) for (let i = 0; i < 16; i++) { const u = (t - .35) / .75; wisp(g, x + (rnd(i) - .5) * 180, f.y + (rnd(i + 4) - .5) * 90, clamp(u + rnd(i + 8) * .3 - .15, 0, 1), i); }
@@ -735,7 +790,7 @@
     if (v > 0) Z.v = max(Z.v, round((1 + (WIDE - 1) * v) * 16) / 16);
     // the black sun: all of the island
     let u = 0; if (me.state === 'attack' && me.move && me.move.clip === 'cast:ab_sun' && me.t < me.move.wu) u = soft(clamp(me.t / me.move.wu, 0, 1));
-    for (const f of SUNS) if (heard(f, W)) u = max(u, soft(1 - clamp((f.t - SUN.hold - .7) / .55, 0, 1)));
+    for (const f of SUNS) if (heard(f, W)) u = max(u, soft(1 - clamp((f.t - SUN.hold - 1.4) / .6, 0, 1)));
     if (u > 0) Z.v = max(Z.v, round((1 + (SUN.view - 1) * u) * 32) / 32);
   }
   const paint = (g, fn) => { const P = window.PX.pen(g); fn(P); P.flush(); };
