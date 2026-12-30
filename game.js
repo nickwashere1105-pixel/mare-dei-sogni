@@ -590,9 +590,12 @@
     if (mvd.parts === 'escape') p.dodgedBy = null;
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, uid: ++blowSeq, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
     if (kind === 'light' && !['neko:lunge', 'neko:air', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip) && p.move.lunge) p.move.step = stepOf(p.move); // M1 only takes a small step
+    const fam = perk(3) && FAMILIES.mastery.finisher[famId()], since = p.comboT;
     if (kind === 'light' && !['neko:lunge', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip)) { p.combo++; p.comboT = 0; }
+    // a gun has no combo to finish: it is shots fired one soon after another that are counted
+    if (second) p.volley = 0; else if (kind === 'light') p.volley = since < ((fam && fam.gap) || 0) ? (p.volley || 0) + 1 : 1;
     // the second finisher stays open through the last cut of the combo and `within` seconds after it; anything else closes it
-    const F = perk(3) && FAMILIES.mastery.finisher[famId()]; p.finT = F && kind === 'light' && p.combo > 0 && p.combo % set.light.length === 0 ? moveTotal(mvd) + F.within : 0;
+    p.finT = fam && kind === 'light' && (fam.after ? p.volley >= fam.after : p.combo > 0 && p.combo % set.light.length === 0) ? moveTotal(mvd) + fam.within : 0;
     if (kind !== 'light') p.combo = 0;
     return true;
   }
