@@ -18,5 +18,6 @@
 
 ## Awakening (Magnet mastery max: the form key)
 20 s awake, then 60 s of rest, as the Ice. Built one move at a time. Test: `node tools/test_jiki_awake.js` and `... online`.
-- Z, Assign (Nick's pick "Scrap ball"): the enemy turns magnetic, scrap flies in, shuts into one ball round them (and anyone within 44), draws in and bursts. 440 damage, 40 stamina, 12 s. A boss is never held. Film shown, waiting.
-- X, C: still the ordinary ones while awake. **Not finished: do not publish yet.**
+- Z, Assign (Nick's pick "Scrap ball"): the enemy turns magnetic, scrap flies in, shuts into one ball round them (and anyone within 44), draws in and bursts. 440 damage, 40 stamina, 12 s. A boss is never held. Approved.
+- X, Punk Corna Dio (Nick's pick "Scrap bull"): a great bull builds in front of you (0.7 s), paws, charges up to 190 px through everyone in a 104 px lane and bursts (95 px). 620 damage split 65% charge, 35% burst, 46 stamina, 16 s. The camera pulls back to 1.35. Film shown, waiting.
+- C: still the ordinary one while awake. **Not finished: do not publish yet.**

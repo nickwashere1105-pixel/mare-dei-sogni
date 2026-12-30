@@ -139,6 +139,7 @@
   }
   function cast(F, mv, c, mine, W) {
     if (mv.parts === 'jikiassign') { bind(c, mv, mine, W); return true; }
+    if (mv.parts === 'jikibull') { charge(c, mv, mine, W); return true; }
     if (mv.parts === 'jikidamned') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 500) { W.noise(.9, .3, 260); W.noise(.3, .2, 3400); W.tone(55, .9, 'sawtooth', .14, -10); W.tone(900, .7, 'square', .07, -600); W.shake(12); } return true; }
     if (mv.parts === 'jikigibson') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.4, .24, 380); W.noise(.14, .14, 3000); W.tone(70, .45, 'square', .12, -30); W.tone(800, .2, 'triangle', .05, -500); W.shake(7); } return true; }
     if (mv.parts !== 'jikirepel') return false;
@@ -156,6 +157,7 @@
     jikix: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.25, { r: [7, -7], l: [2, 4], lean: 2, crouch: 1, wide: 9, hop: 2 }], [1.5, { r: [14, 2], l: [-5, 6], lean: 10, crouch: 3, wide: 10 }], [1.8, { r: [9, 9], l: [-6, 5], lean: 9, crouch: 6, wide: 9 }], [2.3, { r: [5, 10], l: [-4, 7], lean: 6, crouch: 5, wide: 7 }], [2.65, { r: [3, 8], l: [0, 8], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
     jikic: [[0, {}], [.3, { r: [6, 8], l: [-2, 8], lean: 2, crouch: 3, wide: 5 }], [.65, { r: [10, 3], l: [6, 4], lean: -1, crouch: 4, wide: 7 }], [1, { r: [11, 1], l: [7, 2], lean: 2, crouch: 5, wide: 9 }], [1.15, { r: [7, 0], l: [3, 1], lean: -8, crouch: 4, wide: 10 }], [2, { r: [9, 1], l: [5, 2], lean: -5, crouch: 5, wide: 10 }], [2.5, { r: [8, 6], l: [3, 7], lean: -1, crouch: 2, wide: 5 }], [3, {}]],
     jikiassign: [[0, {}], [.35, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.8, { r: [12, -3], l: [-4, 5], lean: -2, crouch: 3, wide: 6 }], [1, { r: [13, -2], l: [-4, 5], lean: 4, crouch: 3, wide: 7 }], [1.5, { r: [14, -1], l: [-4, 6], lean: 6, crouch: 2, wide: 7 }], [2.2, { r: [9, 3], l: [-2, 7], lean: 2, wide: 4 }], [3, {}]],
+    jikibull: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.4, { r: [14, 0], l: [-5, 6], lean: 9, crouch: 3, wide: 10 }], [2.3, { r: [11, 2], l: [-4, 7], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
     jikim4: [[0, {}], [.35, { r: [2, 7], l: [2, 7], crouch: 3, lean: 1, wide: 4 }], [.7, { r: [0, -8], l: [0, -8], lean: -3, wide: 4, hop: 2 }], [1, { r: [-2, -11], l: [-2, -11], lean: -5, wide: 5, hop: 5 }], [1.4, { r: [10, -3], l: [9, -3], lean: 3, wide: 6, hop: 3 }], [1.8, { r: [10, 10], l: [8, 10], lean: 8, crouch: 7, wide: 7, hop: 0 }], [2.5, { r: [9, 10], l: [7, 10], lean: 6, crouch: 6, wide: 6 }], [3, {}]],
   };
 
@@ -719,6 +721,7 @@
   }
   const hears = (q, W) => hypot(q.x - W.player.x, q.y - W.player.y) < 420;
   function world(W, dt) {
+    bulls(W, dt);
     for (let i = BALLS.length - 1; i >= 0; i--) {
       const q = BALLS[i]; q.t += dt; const near = hears(q, W);
       // until it is shut it goes where they go
@@ -738,7 +741,7 @@
     }
   }
   // ---- heavy scrap with real sides: each piece a few flat faces, turned, lit from the upper left and painted on the art pixels with a dark line round it ----
-  const MATS = [['#3a4054', '#5c657c', '#8a93a6', '#d2dae4'], ['#4a2416', '#7a3a20', '#a8552a', '#d68446'], ['#222432', '#343a4c', '#50586e', '#808aa0'], ['#60420e', '#94681a', '#e8bc48', '#ffe896']].map((m) => m.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
+  const MATS = [['#3a4054', '#5c657c', '#8a93a6', '#d2dae4'], ['#4a2416', '#7a3a20', '#a8552a', '#d68446'], ['#222432', '#343a4c', '#50586e', '#808aa0'], ['#60420e', '#94681a', '#e8bc48', '#ffe896'], ['#968a78', '#c8bca4', '#f0e8d2', '#fffffa']].map((m) => m.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
   const EDGEC = [24, 22, 38], LIT = [-.449, .299, .838];
   const norm = (v) => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -858,12 +861,153 @@
   }
   // on the ground: the shadow of the ball and the cracks it drives into it
   function under(ctx) {
+    bullUnder(ctx);
     for (const q of BALLS) {
       const shut = smooth((q.t - BALL.come) / (BALL.shut - BALL.come)), fade = 1 - smooth((q.t - BALL.crush - .4) / .4), w = 52 * q.big * shut; if (w < 4) continue;
       ctx.fillStyle = `rgba(16,12,34,${.34 * fade * (q.t < BALL.crush ? 1 : .4)})`; for (let y = -w * .42; y <= w * .42; y += 2) { const half = ev(w * Math.sqrt(1 - (y / (w * .43)) ** 2)); if (half > 0) ctx.fillRect(ev(q.x) - half, ev(q.y + y + 4), half * 2, 2); }
       if (q.t < BALL.shut) continue;
       const long = (q.t > BALL.crush ? 1.7 : 1) * q.big; ctx.fillStyle = `rgba(24,30,20,${.85 * fade})`;
       for (let i = 0; i < 9; i++) { let a = i * .698 + rnd(i) * .4, x = q.x + cos(a) * 26 * q.big, y = q.y + sin(a) * 13 * q.big; for (let k = 0; k < 4; k++) { a += (rnd(i * 5 + k) - .5) * 1.1; const nx = x + cos(a) * 11 * long, ny = y + sin(a) * 6 * long; for (let j = 0; j < 6; j++) ctx.fillRect(ev(x + (nx - x) * j / 6), ev(y + (ny - y) * j / 6), k < 2 ? 4 : 2, 2); x = nx; y = ny; } }
+    }
+  }
+  // ---------- X awakened, Punk Corna Dio (Nick's pick, "Scrap bull"): a great bull builds itself out of iron in front of you, paws the ground and charges through everyone in its way ----------
+  // built = it is whole · go = it charges · stop = it has run its course and bursts · end · far = how far it runs · wide = half the lane · burst = how far the burst reaches · run / last = shares of its damage
+  const BULL = { built: .7, go: 1.05, stop: 1.8, end: 2.45, far: 190, wide: 52, burst: 95, view: 1.35, run: .65, last: .35, size: 1.12 };
+  const BULLS = [];
+  const corna = K.move('Punk Corna Dio', 'A great bull builds itself out of iron in front of you and charges, running over everyone in its way, then bursts apart.', 'jikibull', 620, [.4, .3, .5], 46, 150, 16, { parts: 'jikibull', short: 'Corna Dio', icon: 'jiki_arm', knock: 0, radius: 0 });
+  // the bull standing at nought, facing along x: [faces, where it sits, which part, how late it arrives]
+  let HERD = null;
+  const BONE = 4;
+  function hornOf(a, b, c, w) {
+    const mid = [0, 1, 2].map((i) => (a[i] + 2 * b[i] + c[i]) / 4), F = [];
+    for (let i = 0; i < 12; i++) { const t = i / 11, j = 1 - t, at = [0, 1, 2].map((k) => j * j * a[k] + 2 * t * j * b[k] + t * t * c[k] - mid[k]), d = [0, 1, 2].map((k) => 2 * j * (b[k] - a[k]) + 2 * t * (c[k] - b[k])), r = w * (1 - t * .85) / 2; slab(F, at, axes(d, .6), Math.max(1.5, hypot(...d) / 11), r, r, BONE); }
+    return [F, mid];
+  }
+  // plates, beams and cogs laid all over an egg shape
+  function hide(L, c, rx, ry, rz, n, size, part, seed) {
+    for (let i = 0; i < n; i++) {
+      const z = 1 - 2 * (i + .5) / n, a = i * 2.39996, f = Math.sqrt(1 - z * z), d = [cos(a) * f, sin(a) * f, z], at = [c[0] + d[0] * rx, c[1] + d[1] * ry, c[2] + d[2] * rz], tang = norm(cross(d, [rnd(seed + i) - .5, rnd(seed + i + 1) - .5, rnd(seed + i + 2) - .5])), mat = [0, 0, 0, 2, 1][floor(rnd(seed + i + 3) * 5)];
+      const F = i % 11 === 0 ? piece(2, d, 0, size, i % 22 === 0 ? 3 : 0) : i % 5 === 0 ? piece(0, tang, rnd(seed + i + 4) * 3, size * 1.05, mat) : piece(1, tang, Math.atan2(d[1], d[0]), size * (.8 + rnd(seed + i + 5) * .4), mat);
+      L.push({ F, at, part });
+    }
+  }
+  function herd() {
+    if (HERD) return HERD; const L = [];
+    hide(L, [-18, 0, 38], 33, 15, 19, 110, 7.5, 'body', 10);
+    hide(L, [12, 0, 38], 17, 13, 17, 55, 7, 'body', 200);
+    hide(L, [31, 2, 27], 13, 11, 13, 52, 5.5, 'head', 300);
+    hide(L, [43, 3, 20], 8, 8, 8, 24, 4, 'head', 400);
+    for (const [a, b, c] of [[[30, -9, 36], [44, -22, 40], [62, -14, 46]], [[30, 13, 34], [46, 26, 34], [64, 16, 44]]]) { const [F, at] = hornOf(a, b, c, 9); L.push({ F, at, part: 'head' }); }
+    // a dark muzzle with a brass ring through it, so the head reads apart from the body
+    { const F = []; slab(F, [0, 0, 0], axes([1, 0, -.25], 0), 6, 7.5, 6, 2); L.push({ F, at: [51, 3, 17], part: 'head' }); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, F = []; slab(F, [0, 0, 0], axes([0, -sin(a), cos(a)], 0), 2.2, 1.6, 1.6, 3); L.push({ F, at: [57, 3 + cos(a) * 6.5, 10 + sin(a) * 6.5], part: 'head' }); }
+    for (let i = 0; i < 6; i++) { const [F, at] = hornOf([-34 + i * 10, 0, 55 - (i < 2) * 4], [-38 + i * 10, 0, 62], [-45 + i * 10, 0, 67], 6); L.push({ F, at, part: 'body' }); }
+    L.forEach((P, i) => { P.late = rnd(i + 31); P.from = norm([rnd(i + 32) - .5, rnd(i + 33) - .5, rnd(i + 34) * .6]); });
+    return HERD = L;
+  }
+  // a leg of blocks from the hip to the hoof
+  function leg(L, hip, foot, thick, seed) {
+    const d = [foot[0] - hip[0], foot[1] - hip[1], foot[2] - hip[2]], len = hypot(...d), n = max(3, round(len / (thick * .55)));
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), F = []; slab(F, [0, 0, 0], axes(d, (rnd(seed + i) - .5) * .7), thick * .55, thick * (.5 + .08 * (i % 2)) * (1 - u * .15), thick * .5 * (1 - u * .15), i === n - 1 ? 2 : [0, 0, 2, 1][floor(rnd(seed + i + 9) * 4)]); L.push({ F, at: [hip[0] + d[0] * u, hip[1] + d[1] * u, hip[2] + d[2] * u], part: 'leg', late: rnd(seed + i), from: [0, 0, 1] }); }
+  }
+  function charge(c, m, mine, W) {
+    const a = c.a, x = c.x + cos(a) * 52, y = c.y + sin(a) * 40; let far = 40; while (far < BULL.far && W.clear(x, y, x + cos(a) * (far + 30), y + sin(a) * (far + 30))) far += 30;
+    BULLS.push({ x0: x, y0: y, x, y, a, turn: Math.atan2(sin(a) / .6, cos(a)), far, d: 0, t: 0, m, mine, got: new Set(), beat: 0, step: 0, keys: {} });
+  }
+  const bullAt = (q) => { const u = clamp((q.t - BULL.go) / (BULL.stop - BULL.go), 0, 1); return q.far * (u < .35 ? u * u / .35 * .9 : .315 + (u - .35) / .65 * .685); };
+  function bulls(W, dt) {
+    for (let i = BULLS.length - 1; i >= 0; i--) {
+      const q = BULLS[i]; q.t += dt; q.d = bullAt(q); q.x = q.x0 + cos(q.a) * q.d; q.y = q.y0 + sin(q.a) * q.d; const near = hears(q, W);
+      if (q.beat === 0 && q.t >= BULL.built) { q.beat = 1; if (near) { W.shake(6); W.noise(.5, .2, 240); W.tone(62, .5, 'sawtooth', .14, -20); } }
+      if (q.t >= BULL.go && q.t < BULL.stop) {
+        if (q.t >= BULL.go + q.step * .11) { q.step++; if (near) { W.noise(.1, .2, 170); W.tone(48, .12, 'sine', .2, -20); W.shake(q.mine ? 7 : 3); } }
+        if (q.mine) for (const t of W.targets()) { if (q.got.has(t)) continue; const dx = t.x - q.x0, dy = t.y - q.y0, along = dx * cos(q.a) + dy * sin(q.a), off = Math.abs(dy * cos(q.a) - dx * sin(q.a)); if (along > -40 && along < q.d + 74 && off < BULL.wide + (t.r || 7)) { q.got.add(t); W.damage(t, { ...q.m, m: q.m.m * BULL.run, lunge: 0, uid: {}, knock: 130 }, q.a + (dy * cos(q.a) - dx * sin(q.a) > 0 ? .6 : -.6)); W.freeze(.05); } }
+      }
+      if (!q.off && q.t >= BULL.go) { q.off = true; if (near) { W.shake(q.mine ? 10 : 4); W.noise(.4, .28, 900); W.tone(90, .35, 'sawtooth', .18, -50); } }
+      if (q.beat === 1 && q.t >= BULL.stop) {
+        q.beat = 2; const hx = q.x + cos(q.a) * 66, hy = q.y + sin(q.a) * 40;
+        if (q.mine) for (const t of W.targets()) if (hypot(t.x - hx, t.y - hy) <= BULL.burst + (t.r || 7)) W.damage(t, { ...q.m, m: q.m.m * BULL.last, lunge: 0, uid: {}, knock: 100 }, Math.atan2(t.y - hy, t.x - hx));
+        if (near) { W.shake(q.mine ? 14 : 6); W.noise(.8, .3, 160); W.noise(.3, .2, 2800); W.tone(36, .7, 'sine', .28, -18); if (q.mine) W.freeze(.1); }
+      }
+      if (q.t > BULL.end) BULLS.splice(i, 1);
+    }
+  }
+  let wide = 1;
+  function zoom(Z, W) {
+    const big = BULLS.some((q) => hears(q, W) && q.t < BULL.end - .3);
+    wide += Math.max(-.03, Math.min(.04, (big ? BULL.view : 1) - wide)); Z.v = Math.max(Z.v, Math.round(wide * 32) / 32);
+  }
+  // a billow of dust: round, curled at the edge, lit from the upper left
+  const DUST = [['#4a3a22', '#a8905c', '#d8c48c', '#f4e8c4'], ['#2a2440', '#7c789a', '#b6b0cc', '#eceaf6']];
+  function puff(ctx, x, y, r, mat, seed) {
+    const C = DUST[mat], disc = (cx, cy, rr, col) => { ctx.fillStyle = col; for (let j = -ev(rr); j <= rr; j += 2) { const half = ev(Math.sqrt(max(0, rr * rr - j * j))); if (half > 0) ctx.fillRect(ev(cx) - half, ev(cy) + j, half * 2, 2); } };
+    const lobes = [[0, 0, 1], [-.7, .2, .62], [.72, .15, .6], [.05 + (rnd(seed) - .5) * .5, -.62, .66]];
+    for (const [dx, dy, k] of lobes) disc(x + dx * r, y + dy * r, r * k + 2, C[0]);
+    for (const [dx, dy, k] of lobes) disc(x + dx * r, y + dy * r, r * k, C[1]);
+    for (const [dx, dy, k] of lobes) disc(x + dx * r - r * .14, y + dy * r - r * .18, r * k * .7, C[2]);
+    disc(x - r * .28, y - r * .5, r * .3, C[3]);
+  }
+  // the bull as it is now: every piece turned to the way it runs
+  function bullPieces(q) {
+    const t = q.t, run = t >= BULL.go && t < BULL.stop, paw = t >= BULL.built && t < BULL.go, burst = t - BULL.stop, L = [], gait = t * 26;
+    const bob = run ? Math.abs(sin(gait)) * 5 : sin(t * 7) * 1.2, rear = paw ? sin((t - BULL.built) / (BULL.go - BULL.built) * PI) * 7 : 0, nod = run ? -3 + sin(gait + 1) * 2 : paw ? -rear * .8 : 0;
+    const legs = [];
+    [[-36, -9, -50, 0], [-28, 10, -30, 1.1], [6, -9, 2, 3.1], [14, 10, 30, 4.2]].forEach(([hx, hy, fx, ph], n) => {
+      let foot = [fx, hy, 2];
+      if (run) foot = [hx + sin(gait + ph) * 26, hy, 2 + max(0, cos(gait + ph)) * 15];
+      else if (paw && n === 3) foot = [fx - 14 + sin(t * 30) * 14, hy, 2 + max(0, cos(t * 30)) * 11];
+      leg(legs, [hx, hy, 28 + bob], foot, 9.5, 500 + n * 40);
+    });
+    const c = cos(q.turn), sn = sin(q.turn), S = BULL.size, rot = (v) => [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c, v[2]];
+    for (const P of [...herd(), ...legs]) {
+      let at = [P.at[0] * S, P.at[1] * S, (P.at[2] + (P.part === 'leg' ? 0 : bob) + (P.part === 'head' ? nod : 0) + (P.part !== 'leg' && P.at[0] > 0 ? rear : 0)) * S]; at = rot(at);
+      let flying = null;
+      if (t < BULL.built) { const from = .05 + P.late * (BULL.built - .35), u = clamp((t - from) / .3, 0, 1); if (u <= 0) continue; const off = (1 - u * u) * (80 + 60 * P.late), w = rot(P.from); at = [at[0] + w[0] * off, at[1] + w[1] * off, max(2, at[2] + w[2] * off)]; if (u < 1) flying = w; }
+      if (burst >= 0) { if (burst > .4 && (floor(burst * 30) + floor(P.late * 9)) % 2) continue; const v = 130 + 170 * P.late, out = norm([at[0] * .6 + 40 * c, at[1] * .6 + 40 * sn, at[2] - 24]); at = [at[0] + out[0] * v * burst, at[1] + out[1] * v * burst, max(2, at[2] + (out[2] * v + 90) * burst - 330 * burst * burst)]; }
+      L.push([P.F.map(([pts, n, mat]) => [pts.map((p) => { const r = rot(p); return [r[0] * S, r[1] * S, r[2] * S]; }), rot(n), mat]), at, flying]);
+    }
+    return { L, bob, nod, rear, rot, run, paw, burst };
+  }
+  function bullThings(add, ctx, W) {
+    for (const q of BULLS) add(q.y + 2, () => {
+      const t = q.t, B = bullPieces(q), step = floor(t * 18), c = cos(q.a), sn = sin(q.a), x = q.x, y = q.y, P = (p) => { const r = B.rot(p); return [x + r[0] * 2 * BULL.size, y + (r[1] * .6 - r[2] * .85) * 2 * BULL.size]; };
+      // the air torn behind it
+      if (B.run) for (let i = 0; i < 26; i++) { const back = 70 + rnd(step + i) * 110, side = (rnd(i * 3 + 1) - .5) * 80, up = 12 + rnd(i * 5 + 2) * 96, len = 30 + rnd(step * 2 + i) * 70; ctx.fillStyle = i % 3 ? 'rgba(232,236,255,.75)' : 'rgba(170,140,255,.8)'; for (let k = 0; k < len; k += 2) ctx.fillRect(ev(x - c * (back + k) - sn * side), ev(y - sn * (back + k) + c * side * .5 - up), 2, 2); }
+      scrap(ctx, q.keys, x, y, B.L);
+      for (const [, at, w] of B.L) if (w) { const sx = x + at[0] * 2, sy = y + (at[1] * .6 - at[2] * .85) * 2; ctx.fillStyle = 'rgba(232,236,255,.65)'; for (let k = 8; k < 24; k += 2) ctx.fillRect(ev(sx + w[0] * k), ev(sy + (w[1] * .6 - w[2] * .85) * k), 2, 2); }
+      if (B.burst < 0 && t >= BULL.built - .15) {
+        // its eyes, lit violet, and iron breath out of its nose
+        for (const side of [-1, 1]) { const e = [44, 3 + side * 8, 27 + B.bob + B.nod + B.rear]; const n = B.rot([.6, side, 0]); if (n[1] < -.35) continue; const [ex, ey] = P(e); ctx.fillStyle = 'rgba(160,110,255,.5)'; ctx.fillRect(ev(ex) - 8, ev(ey) - 4, 18, 10); ctx.fillStyle = '#ffffff'; ctx.fillRect(ev(ex) - 4, ev(ey), 10, 2); ctx.fillRect(ev(ex) - 2, ev(ey) - 2, 6, 6); }
+        if (B.paw || B.run) for (let i = 0; i < 14; i++) { const u = (t * 3 + i / 14) % 1, side = i % 2 ? 1 : -1, [nx, ny] = P([52 + u * 20, 3 + side * (4 + u * 14), 16 + B.bob + B.nod + u * 10]), r = ev(2 + u * 8); ctx.fillStyle = u < .5 ? '#eceaf6' : '#b6b0cc'; ctx.fillRect(ev(nx) - r / 2, ev(ny) - r / 2, r, r); }
+        for (let i = 0; i < 4; i++) { const [ax, ay] = P([-40 + rnd(step + i) * 80, (rnd(step + i + 7) - .5) * 24, 52]); arc(ctx, ax, ay, ax + (rnd(step * 3 + i) - .5) * 90 - c * 30, ay - 20 - rnd(step * 5 + i) * 50, step * 17 + i, i < 2); }
+      }
+      // the dirt its hooves tear up
+      if (B.run || B.paw) for (let i = 0; i < 30; i++) { const u = (t * 3.2 + rnd(i + 60)) % 1, back = (B.run ? 30 + u * 130 : -u * 20), side = (rnd(i + 61) - .5) * (60 + u * 70), r = ev(8 * (1 - u) + 2); const dx = x - c * back - sn * side, dy = y - sn * back + c * side * .6 - sin(u * PI) * (14 + rnd(i + 62) * 26); if (i % 3) puff(ctx, dx, dy, r * .9 + 2, 0, i); else { ctx.fillStyle = '#3c2e1a'; ctx.fillRect(ev(dx) - 4, ev(dy) - 2, 8, 6); ctx.fillStyle = '#8a6c40'; ctx.fillRect(ev(dx) - 2, ev(dy) - 4, 6, 4); } }
+      const g = t - BULL.go;
+      if (g >= 0 && g < .4) {
+        const gx = q.x0, gy = q.y0;
+        if (g < .16) for (let i = 0; i < 9; i++) arc(ctx, gx + cos(i * .7) * 20, gy - 40 + sin(i * .7) * 20, gx + cos(i * .7) * (110 + 260 * g), gy - 40 + sin(i * .7) * (70 + 170 * g), step * 11 + i, i % 3 === 0);
+        for (const [late, col] of [[0, '#f2ecff'], [.09, '#8c6cff']]) { const a2 = g - late; if (a2 < 0 || a2 > .28) continue; const r = 30 + a2 * 420; ctx.fillStyle = col; for (let k = 0; k < 6.283; k += 3 / r) { if (a2 > .17 && sin(k * 19) < 0) continue; const th = ev(10 - a2 * 26) || 2; ctx.fillRect(ev(gx + cos(k) * r), ev(gy + sin(k) * r * .6), th, th); } }
+      }
+      const b = B.burst;
+      if (b >= 0 && b < .45) {
+        const hx = x + c * 66, hy = y + sn * 40 - 30;
+        if (b < .07) { ctx.fillStyle = 'rgba(242,236,255,.85)'; for (let j = -110; j <= 110; j += 2) { const half = ev(Math.sqrt(12100 - j * j)); ctx.fillRect(ev(hx) - half, ev(hy + j * .65), half * 2, 2); } }
+        if (b < .26) for (let i = 0; i < 14; i++) arc(ctx, hx, hy, hx + cos(i * .449) * (130 + 420 * b), hy + sin(i * .449) * (90 + 290 * b), step * 7 + i, i % 2 === 0);
+        // a churning wall of dust rolling out, the far side drawn first
+        const roll = [];
+        for (let i = 0; i < 46; i++) { const an = rnd(i + 90) * 6.283, u = b / .45, reach = (40 + rnd(i + 91) * 150) * (1 - (1 - u) * (1 - u)), r = (14 + rnd(i + 92) * 18) * (1 - u * u * .85); if (r < 4) continue; roll.push([hy + 30 + sin(an) * reach * .55 - u * 40 * rnd(i + 93), hx + cos(an) * reach, r, i % 3 ? 0 : 1, i]); }
+        for (const [dy, dx, r, mat, i] of roll.sort((p, q2) => p[0] - q2[0])) puff(ctx, dx, dy, r, mat, i);
+        for (const [late, col] of [[0, '#f2ecff'], [.08, '#8c6cff']]) { const a = b - late; if (a < 0 || a > .3) continue; const r = 40 + a * 460; ctx.fillStyle = col; for (let k = 0; k < 6.283; k += 3 / r) { if (a > .18 && sin(k * 17) < 0) continue; ctx.fillRect(ev(hx + cos(k) * r), ev(hy + 30 + sin(k) * r * .6), 4, 4); } }
+      }
+    }, q);
+  }
+  // on the ground: its shadow, and the two ruts it ploughs
+  function bullUnder(ctx) {
+    for (const q of BULLS) {
+      const fade = 1 - smooth((q.t - BULL.stop - .3) / .35), c = cos(q.a), sn = sin(q.a), w = 74 * smooth(q.t / BULL.built);
+      if (w > 4 && q.t < BULL.stop) { ctx.fillStyle = 'rgba(16,12,34,.32)'; for (let y = -w * .34; y <= w * .34; y += 2) { const half = ev(w * Math.sqrt(1 - (y / (w * .35)) ** 2)); if (half > 0) ctx.fillRect(ev(q.x) - half, ev(q.y + y), half * 2, 2); } }
+      for (const side of [-1, 1]) for (let d = 0; d < q.d; d += 3) { const j = (rnd(floor(d / 9) + side * 7) - .5) * 7, x = q.x0 + c * d - sn * (side * 24 + j), y = q.y0 + sn * d + c * (side * 16 + j * .5); ctx.fillStyle = `rgba(40,26,14,${.8 * fade})`; ctx.fillRect(ev(x) - 4, ev(y) - 2, 10, 6); ctx.fillStyle = `rgba(196,164,104,${.75 * fade})`; ctx.fillRect(ev(x) - 4, ev(y) - 4 + (side > 0 ? 8 : 0), 8, 2); }
     }
   }
   // awake: light crawls over the pirate and small iron hangs in the air round their feet
@@ -885,14 +1029,14 @@
         K.move('Damned Punk', 'Every scrap of metal around builds a huge blaster in your hands. It fills with violet light and fires one great ray that burns everything in its line.', 'jikic', 460, [.8, .9, .6], 46, 150, 22, { parts: 'jikidamned', short: 'Damned', icon: 'jiki_beam', knock: 20, radius: 0 })],
     },
     icons: { jiki_beam: ['.........', 'ss.......', 'sSss.....', 'sSsgttttt', 'sSsggggtt', 'sSsgttttt', 'sSss.....', 'ss.......', '.........'], jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
-    casts, attack, veto, cast, hurt, pack, use, world, under, gear: wake,
+    casts, attack, veto, cast, hurt, pack, use, world, under, zoom, gear: wake,
     tick: (p, dt, W) => { awakeTick(p, dt); tick(p, dt, W); },
     status: { jikiball: { hold: true, max: BALL.crush } },
-    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap ${p.jikiN} / ${ARMOUR.max}</span>` : '') + (p.awake > 0 ? `<small class="gh"><b>Awakened ${Math.ceil(p.awake)}s</b></small>` : p.awakeCd > 0 ? `<small class="gh">Awakening in ${Math.ceil(p.awakeCd)}s</small>` : ''), hudKey: (p) => `${p.jikiN | 0}.${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things: (add, ctx, now, W) => { things(add, ctx, now, W); ballThings(add, ctx, W); awakeThings(add, ctx, W); },
+    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap ${p.jikiN} / ${ARMOUR.max}</span>` : '') + (p.awake > 0 ? `<small class="gh"><b>Awakened ${Math.ceil(p.awake)}s</b></small>` : p.awakeCd > 0 ? `<small class="gh">Awakening in ${Math.ceil(p.awakeCd)}s</small>` : ''), hudKey: (p) => `${p.jikiN | 0}.${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things: (add, ctx, now, W) => { things(add, ctx, now, W); ballThings(add, ctx, W); bullThings(add, ctx, W); awakeThings(add, ctx, W); },
     style: 'Scrap Fist',
-    reset: (p) => { p.awake = p.awakeCd = 0; BALLS.length = 0; MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { BALLS.length = 0; MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
+    reset: (p) => { p.awake = p.awakeCd = 0; BALLS.length = 0; BULLS.length = 0; MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { BALLS.length = 0; BULLS.length = 0; MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
     _: { MEM, WORN, ARMOUR },
   });
-  // X and C are still the ordinary ones while awake, until theirs are built
-  { const F = window.COMBAT.FRUITS.jiki; F.awake = [assign, F.moves[1], F.moves[2]]; }
+  // C is still the ordinary one while awake, until its own is built
+  { const F = window.COMBAT.FRUITS.jiki; F.awake = [assign, corna, F.moves[2]]; }
 })();
