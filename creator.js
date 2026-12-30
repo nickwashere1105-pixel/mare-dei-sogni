@@ -451,7 +451,7 @@
     if (!S.name.trim()) { toast('Your pirate needs a name first.'); go(0); setTimeout(() => $('#nameIn') && $('#nameIn').focus(), 50); return; }
     const left = budget() - spent();
     let other = false; try { other = !!localStorage.getItem('mds.player'); } catch (e) {}
-    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}${other ? '<br>Your earlier pirate\'s progress is kept in this browser, but there is no way to switch back to them yet.' : ''}`,
+    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}${other ? '<br>Your earlier pirates stay saved: you find them under Continue Journey in the main menu.' : ''}`,
       [['Not yet', null], ['Begin your journey', begin, true]]);
   }
   function buildPlayer() {
@@ -459,7 +459,7 @@
     return {
       version: 2, created: new Date().toISOString(), name: S.name.trim(), epithet: S.epithet.trim(), dream: S.dream,
       identity: { gender: S.gender, body: S.body, age: S.age }, race: S.race, origin: S.origin, background: S.bg, profession: S.prof,
-      style: S.style, look: { ...S.look }, level: 1, xp: 0, bounty: 0,
+      style: S.style, look: { ...S.look }, voyage: 'new' /* a new journey: it begins aboard the ship, out on the open sea (game.js) */, level: 1, xp: 0, bounty: 0,
       coin: CC.START_COIN + (S.bg === 'merch' ? 300 : 0),
       attributes: A, derived: { hp: d.hp, maxHp: d.hp, stamina: d.stamina, maxStamina: d.stamina, attack: d.atk, defense: d.def, poise: d.poise, maxLoad: d.maxLoad, regen: d.regen },
       equipment: { weapon: S.weapon, body: S.look.clothes, gift: S.gift === 'none' ? null : S.gift },
@@ -471,8 +471,11 @@
   function begin() {
     const p = buildPlayer();
     try {
+      // nobody is ever dropped from the list: every pirate made here can be taken up again from "Continue Journey"
+      const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'), old = JSON.parse(localStorage.getItem('mds.player') || 'null'), key = (r) => r.created || r.name;
+      if (old && !ros.some((r) => key(r) === key(old))) ros.push(old);
+      ros.push(p); localStorage.setItem(ROSTER, JSON.stringify(ros));
       localStorage.setItem('mds.player', JSON.stringify(p));
-      const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); ros.push(p); localStorage.setItem(ROSTER, JSON.stringify(ros.slice(-12)));
       localStorage.removeItem(DRAFT);
     } catch (e) {}
     window.__player = p;
@@ -481,10 +484,10 @@
     j.appendChild(el('p', null, `<b style="color:var(--gold)">Dream: ${esc(byId(CC.DREAMS, p.dream).name)}</b>`));
     j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : bladesOf(styleOf(p.style), weaponOf(p.equipment.weapon)) > 1 ? ['', '', 'two katanas', 'three katanas'][styleOf(p.style).blades] : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
     const cv = el('canvas'); cv.width = 140; cv.height = 92; j.appendChild(cv);
-    j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Your first stop is Dawn Island: the Marines are there, and so is a Devil Fruit.</span>'));
+    j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Next: gather your crew, then board your ship.</span>'));
     const row = el('div', 'row');
     const again = el('button', 'btn', 'Create another pirate'); again.onclick = () => { j.classList.remove('on'); journeyAnim = null; resetAll(); };
-    const play = el('button', 'btn gold', 'Land on Dawn Island ▶'); play.onclick = () => { location.href = 'game.html'; };
+    const play = el('button', 'btn gold', 'To the crew lobby ▶'); play.onclick = () => { try { sessionStorage.setItem('mds.lobby', '1'); } catch (e) {} location.href = 'game.html'; };
     row.appendChild(play); row.appendChild(again); j.appendChild(row);
     j.classList.add('on'); setTimeout(() => play.focus(), 50);
     const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
@@ -501,7 +504,7 @@
   }
   let journeyAnim = null;
   function renderSaved() {
-    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="game.html" style="color:var(--gold)">Dawn Island ▶</a>` : ''; } catch (e) {}
+    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="index.html" style="color:var(--gold)">Main menu ▶</a>` : ''; } catch (e) {}
   }
 
   // ---------------- input: keyboard + controller ----------------
@@ -522,6 +525,7 @@
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
   }
   function onAction(a) {
+    if (window.START && START.on) return; // the main menu is in front
     if (journeyAnim) { if (a === 'ok') document.activeElement && document.activeElement.click(); return; }
     if (modalKeys) {
       if (a === 'back') closeModal();
@@ -538,7 +542,7 @@
         moveFocus(a === 'right' ? 1 : -1, 0); break;
       }
       case 'ok': if (act && act.classList.contains('opt')) act.click(); else moveFocus(0, 1); break;
-      case 'back': if (section > 0) go(section - 1); break;
+      case 'back': if (section > 0) go(section - 1); else if (window.START) START.open(); break;
       case 'prev': go(section - 1); break;
       case 'next': go(section + 1); break;
       case 'rand': randomize(); break;

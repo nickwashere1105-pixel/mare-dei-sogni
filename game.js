@@ -171,7 +171,9 @@
   if (saved && saved.owner === OWNER && !saved.blades && !inv.equip.off) ensureBlades(inv); // pirates made before the second sword existed get it once
   const MARKET = SHOPS.restore(saved && saved.owner === OWNER ? saved.shops : null); // the counters of the shops in this world (see SHOPS below). A save from before the shops gets its first seed here, and nothing else changes
   { const o = saved && saved.owner === OWNER ? saved : {}; CREWSHIP.begin({ pid: o.pid, name: PC.name }, o.ship); TREASURE.begin(CREWSHIP.me, o.tre, inv.picked, (o.places && o.places.flags) || {}, CREWSHIP.mem.gather); } // the ship of the crew, and what this pirate keeps aboard (ship.js) · everything this pirate has found (treasure.js)
-  let saveT = null; const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
+  let saveT = null; let embarked = saved && saved.owner === OWNER && saved.embarked ? 1 : 0; // a new journey has been set out on (the lobby): it is never begun a second time
+  const lobbyOn = () => !!(window.LOBBY && LOBBY.on), keptAt = saved && saved.owner === OWNER ? saved.at : undefined; // in front of the lobby nobody has gone anywhere yet: the save keeps the place it had
+  const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, t: Date.now(), embarked, pn: lobbyOn() ? undefined : PLACE.name, look: playerSprite.look, fruitName: player && player.fruit ? (COMBAT.FRUITS[player.fruit] || {}).name : undefined, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: lobbyOn() ? keptAt : PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
   addEventListener('pagehide', () => { if (saveT) saveNow(); }); // closing the page right after a find does not lose it
 
@@ -288,7 +290,7 @@
   // =============== PLACES (travelling) ===============
   // places.js knows what places, grounds and doors are. Here: the fade, the change of place, and what must not travel with you.
   // TRAVEL: to, at = where you are going, moved = the place has already changed, door = the door you came out of (saved) · WORLD: what you have seen, and the flags that open doors
-  const sv = saved && saved.owner === OWNER ? saved : {}, WORLD = { seen: new Set(sv.places && Array.isArray(sv.places.seen) ? sv.places.seen.filter((v) => typeof v === 'string').slice(0, 200) : []), flags: { ...((sv.places && sv.places.flags) || {}) } }; WORLD.seen.add('dawn');
+  const sv = saved && saved.owner === OWNER ? saved : {}, WORLD = { seen: new Set(sv.places && Array.isArray(sv.places.seen) ? sv.places.seen.filter((v) => typeof v === 'string').slice(0, 200) : []), flags: { ...((sv.places && sv.places.flags) || {}) } }; if (PC.voyage !== 'new') WORLD.seen.add('dawn'); // pirates from before the new start began on Dawn Island; a new journey has never been there
   const TRAVEL = { on: false, to: null, at: null, t: 0, moved: false, door: null, armed: true, said: 0 };
   const KEYS = { quest: (id) => done.has(id), item: (id) => inv.count(id) > 0, flag: (id) => !!WORLD.flags[id], get level() { return PROG.levelOf(prog); } };
   const setFlag = (id, v = true) => { if (v) WORLD.flags[id] = 1; else delete WORLD.flags[id]; save(); };
@@ -316,11 +318,12 @@
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
     for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); roomSet(false); roomsAgain(); BUBBLES.reset(); hitStop = shake = 0;
     for (const e of enemies) e.alive = false; enemies.length = 0; if (!NET.online) spawnAll(); /* in a room the book of the crew says who runs the enemies here: see arrived() */
-    const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
+    const A = PLACES.arrival(id, at), k = STAND != null ? STAND : NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); if (P.ship) complete('board'); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); if (P.ship && !lobbyOn()) complete('board'); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
+  let STAND = null; // which of the five places at the start of a journey is mine
   // start travelling. It is always one pirate who goes: nobody else is moved. told = the first arrival in a room, next to the host
   function travel(to, at, told) {
     if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; roomSet(false); setOff();
@@ -1643,7 +1646,7 @@
   }
   CREWSHIP.on((what, more = {}) => {
     if (what === 'did') { const q = { put: 'hold', give: 'hold', build: 'build' }[more]; if (q) complete(q); }
-    if (what === 'ship') { reshape(more.parts || [], more.first); if (more.say && !more.quiet && more.by && more.by !== PC.name) notify(`${esc(more.by)}: ${esc(more.say)}`); if (more.built && !more.first) { banner(more.built, 'gold', 2600); toast(`Built: ${more.built}.`); [392, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, 0, i * .1)); } }
+    if (what === 'ship') { reshape(more.parts || [], more.first); if (PC.voyage === 'new') renderQuest(); if (more.say && !more.quiet && more.by && more.by !== PC.name) notify(`${esc(more.by)}: ${esc(more.say)}`); if (more.built && !more.first) { banner(more.built, 'gold', 2600); toast(`Built: ${more.built}.`); [392, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, 0, i * .1)); } }
   });
 
   // =============== ENEMY AI ===============
@@ -1953,12 +1956,13 @@
   function welcome(from, m) {
     const back = m.back && PLACES.has(m.pl); addMate(from, m); const n = crewmates.get(from); n.place = null;
     NET.send(from, { k: 'crew', at: back ? null : TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, { ...me(), pl: book.at(0), rm: player.rm ? player.ra : 0 }], ...[...crewmates].filter(([id]) => id !== from).map(([id, w]) => [id, { u: w.u, pid: w.pid, name: w.name, sprite: bare(w.sprite), w: w.put, pl: book.at(id), rm: w.rm ? w.ra : 0 }])] });
-    NET.all({ k: 'new', id: from, u: n.u, pid: n.pid, name: n.name, sprite: bare(n.sprite), w: n.put }, from); if (!WEAR.same(n.put, m.w)) NET.send(from, { k: 'wear', id: from, w: n.put }); CREWSHIP.joined(from, n); STORY.joined(from);
+    NET.all({ k: 'new', id: from, u: n.u, pid: n.pid, name: n.name, sprite: bare(n.sprite), w: n.put }, from); if (!WEAR.same(n.put, m.w)) NET.send(from, { k: 'wear', id: from, w: n.put }); CREWSHIP.joined(from, n); STORY.joined(from); LOBBY.joined(from);
   }
   NET.on.peer = () => {}; // a guest counts as here once it says hello
   NET.on.open = () => { try { sessionStorage.setItem('mds.host', NET.code); } catch (e) {} book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); CREWSHIP.opened(); TREASURE.opened(); }; // my room is open: until friends come, I run the place I am in
-  NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); TREASURE.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); };
+  NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); TREASURE.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); LOBBY.left(id); };
   NET.on.msg = (from, m) => {
+    if (m.k === 'lob') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); LOBBY.message(from, m); } return; } // the crew lobby: lobby.js
     if (m.k === 'st') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); STORY.message(from, m); } return; } // the quest: story.js
     if (m.k === 'sh') { if (!NET.isHost || crewmates.has(from)) CREWSHIP.message(from, m); if (NET.isHost && crewmates.has(from)) crewmates.get(from).heard = performance.now(); return; } // about the ship of the crew: ship.js
     if (m.k === 'tr') { if (!NET.isHost || crewmates.has(from)) TREASURE.message(from, m); return; } if (m.k === 'trs') { if (!NET.isHost) TREASURE.heard(m); return; } // about treasures: treasure.js
@@ -1979,7 +1983,7 @@
     if (m.k === 'new') addMate(loc(m.id), m); if (m.k === 'gone') dropMate(loc(m.id)); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m);
     if (m.k === 'wear') { const w = WEAR.row(m.w), id = loc(num(m.id, 0, 1e6) | 0), q = id && crewmates.get(id); if (q) putOn(q, w); else if (!id && (m.n | 0) === asked) refused(w); }
   };
-  NET.on.end = (why, again) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); for (const q of crewmates.values()) { q.rm = false; q.away = true; ROOM.end(q); if (q.room) LEFT.push(q); } mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; roomWait = 0; if (player.room) player.room.ok = true; CREWSHIP.alone(); TREASURE.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); sessionStorage.removeItem('mds.host'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; netNote = ''; if (again) return startRejoin(again); /* the Marines stay away while we knock: nobody is set upon by a fresh island in the meantime */ spawnAll(); history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+  NET.on.end = (why, again) => { LOBBY.ended(why, again); if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); for (const q of crewmates.values()) { q.rm = false; q.away = true; ROOM.end(q); if (q.room) LEFT.push(q); } mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; roomWait = 0; if (player.room) player.room.ok = true; CREWSHIP.alone(); TREASURE.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); sessionStorage.removeItem('mds.host'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; netNote = ''; if (again) return startRejoin(again); /* the Marines stay away while we knock: nobody is set upon by a fresh island in the meantime */ spawnAll(); history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
   // ---- getting back into a room ----
   // A guest whose line stalls or drops knocks again on the same room, without doing anything, for REJOIN_FOR. The address keeps ?room=, so also a page that loads again finds its way.
@@ -2045,7 +2049,7 @@
   function invited() {
     let c = NET.cleanCode(new URLSearchParams(location.search).get('room')); try { c = c || NET.cleanCode(sessionStorage.getItem('mds.room')); if (!PC.missing) sessionStorage.removeItem('mds.room'); } catch (e) {}
     let mine = ''; try { mine = NET.cleanCode(sessionStorage.getItem('mds.host')); } catch (e) {} if (mine && !c) return reopen(mine); // the host loaded the page again
-    if (!c) return; netCode = c; openMenu('online'); if (!PC.missing) goJoin(c);
+    if (!c) return; netCode = c; if (LOBBY.on) { if (!PC.missing) { LOBBY.open('room'); goJoin(c).then((ok) => { if (!ok && !NET.online) LOBBY.ended(netNote); }); } return; } openMenu('online'); if (!PC.missing) goJoin(c);
   }
 
   // =============== RENDER ===============
@@ -2830,15 +2834,17 @@
     const L = [['light', 'Light attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / roll'], ['block', isFull() && player.z > 0 ? 'Fly down' : IN.device === 'pad' ? 'Block · tap to parry' : 'Hold: block · tap: parry'], ['lock', 'Lock-on'], ['skill', isFull() ? 'Fly up' : isDrg() && seiOn() ? 'Dragon Dash' : isHyb() && clawOn() && hybLv() >= 8 ? 'Predator Dash' : fistOn() ? 'Tremor Guard' : (FK.armed(player, player) && FK.of(player).skill) || player.wb.skill.name], ...(SWORDS.of(player.wb.w.id) ? [['skill2', player.wb.w.skill2]] : []), ['heal', 'Use quick item'], ['quickNext', 'Next quick slot'], ['inventory', 'Inventory'], ['equipment', 'Equipment'], ['sprint', 'Sprint'], ['pause', 'Menu']].filter(([a]) => hints === 2 || (hints === 1 && ['light', 'heavy', 'dodge', 'block', 'pause'].includes(a)));
     $('#prompts').innerHTML = L.map(([a, t]) => IN.prompt(a, t)).filter(Boolean).join('');
   }
-  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)), told = window.STORY && STORY.line(); $('#quest').innerHTML = `<h4>${esc(PLACE.name)} <small>${done.size}/${QUESTS.length}</small></h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + (told ? `<div style="color:#f4cc64">${esc(told.title)}<br><span style="color:#f8ecd4">${esc(told.text)}</span></div>` : open.length ? `<div>${esc(open[0].text)}</div>` : '<div class="ok">You are ready for the Grand Line!</div>'); [...$('#quest').querySelectorAll(':scope > div')].slice(1).forEach((e) => e.remove()); } // one quest at a time: a trial under way comes first. The whole list is in the Quest Log
+  function renderQuest() { if (PC.voyage === 'new' && !WORLD.seen.has('dawn') && !(window.STORY && STORY.line()) && player.mq.s === 0 && player.nq.s === 0 && player.wq.s === 0) { $('#quest').innerHTML = `<h4>${esc(PLACE.name)}</h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (CREWSHIP.doc.dock === 'open-sea' && !CREWSHIP.doc.trip ? '<div>Take the wheel and set a course for Sabaody.</div>' : ''); return; } // a new journey is not sent anywhere: no lesson is forced on it (the list is in the Journal)
+    const open = QUESTS.filter((q) => !done.has(q.id)), told = window.STORY && STORY.line(); $('#quest').innerHTML = `<h4>${esc(PLACE.name)} <small>${done.size}/${QUESTS.length}</small></h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + (told ? `<div style="color:#f4cc64">${esc(told.title)}<br><span style="color:#f8ecd4">${esc(told.text)}</span></div>` : open.length ? `<div>${esc(open[0].text)}</div>` : '<div class="ok">You are ready for the Grand Line!</div>'); [...$('#quest').querySelectorAll(':scope > div')].slice(1).forEach((e) => e.remove()); } // one quest at a time: a trial under way comes first. The whole list is in the Quest Log
   IN.onDevice(() => { renderPrompts(); if (menu.open) renderMenu(); });
 
   // =============== MENUS ===============
+  const SETTINGS_ONLY = new URLSearchParams(location.search).has('settings'); // opened from the main menu: only the settings, and Back goes there
   let confirmReset = false;
   const menu = { open: null, stack: [], cur: 0, tab: 0, draft: null, captureFor: null, pending: null };
   const menuEl = $('#menu'), mbody = $('#mbody');
   function openMenu(id, push) { confirmReset = false; if (push && menu.open) menu.stack.push([menu.open, menu.cur, menu.tab]); else menu.stack = []; menu.open = id; menu.cur = 0; menu.tab = 0; menu.fresh = true; if (id === 'controls') menu.draft = JSON.parse(JSON.stringify(IN.binds)); menuEl.classList.add('on'); renderMenu(); }
-  function closeMenu() { confirmReset = false; if (menu.stack.length) { const [id, c, t] = menu.stack.pop(); menu.open = id; menu.cur = c; menu.tab = t; renderMenu(); return; } menu.open = null; menuEl.classList.remove('on'); }
+  function closeMenu() { confirmReset = false; if (menu.stack.length) { const [id, c, t] = menu.stack.pop(); menu.open = id; menu.cur = c; menu.tab = t; renderMenu(); return; } if (SETTINGS_ONLY) { location.href = 'index.html'; return; } menu.open = null; menuEl.classList.remove('on'); }
   const MI = (html, fn, cls = '') => ({ html, fn, cls });
   const CTABS = ['Movement', 'Combat', 'Interaction', 'Inventory and Menus', 'Controller'];
   // beside a menu line, its key or button on the device being used (nothing when a controller has none for it)
@@ -2852,7 +2858,7 @@
         MI(`Equipment ${tag('equipment')}`, () => { closeMenu(); UI().open('equipment'); }), MI(`Haki Tree ${tag('hakitree')}`, () => { closeMenu(); window.HAKIUI.open(); }), MI(`Map ${tag('map')}`, () => openMenu('map', true)), MI(`Quest Log ${tag('quests')}`, () => openMenu('quests', true)),
         MI(`Wanted poster <small>${berry(p.bounty)}</small>`, () => openMenu('wanted', true)),
         MI(NET.online ? `Online room <small>${NET.code} · ${crewmates.size + 1} pirate${crewmates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
-        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')), ...(TESTER.menu ? [MI('Developer Testing Mode', () => openMenu('dev', true))] : []) ] };
+        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Main Menu', () => { saveNow(); if (NET.online) NET.leave(); location.href = 'index.html'; }), ...(TESTER.menu ? [MI('Developer Testing Mode', () => openMenu('dev', true))] : []) ] };
       case 'dev': if (TESTER.menu) return TESTER.menu.page(menu, MI); break;
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; try { localStorage.setItem('mds.sound', soundOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Camera shake: ${shakeOn ? 'on' : 'off'}`, () => { shakeOn = shakeOn ? 0 : 1; try { localStorage.setItem('mds.shake', shakeOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Key hints on screen: ${['none', 'short', 'all'][hintSet]}`, () => { hintSet = (hintSet + 2) % 3; try { localStorage.setItem('mds.hints', hintSet); } catch (e) {} drawPrompts(); renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu(); case 'hermit': return hermitMenu(); case 'wren': return wrenMenu(); case 'dunbo': return dunboMenu(); case 'stele': { const q = TRIAL.stone; return { title: q.name, html: `<p style="font-size:20px;line-height:1.4">${q.text}</p>`, items: [MI('Leave', () => closeMenu())] }; }
@@ -2865,7 +2871,7 @@
       case 'quests': {
         const open = QUESTS.filter((q) => !done.has(q.id)), had = QUESTS.filter((q) => done.has(q.id)), L = [...open, ...had], q = L[menu.cur] || L[0], ok = q && done.has(q.id);
         const row = (x) => MI(`<span>${esc(x.text)}<small>${done.has(x.id) ? 'Done' : 'Not done yet'}</small></span><i class="box${done.has(x.id) ? ' ok' : ''}"></i>`, () => renderMenu(), 'quest' + (done.has(x.id) ? ' done' : ''));
-        return { title: 'Journal', html: screenTabs('quests') + (STORY.journal() ? `<div class="entry">${STORY.journal()}</div>` : '') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>Every pirate starts somewhere. On Dawn Island you can try everything.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div>`, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
+        return { title: 'Journal', html: screenTabs('quests') + (STORY.journal() ? `<div class="entry">${STORY.journal()}</div>` : '') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>A list of things to try. Many of them are on Dawn Island, by boat from the Sabaody shore.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div>`, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
       }
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
@@ -2992,6 +2998,7 @@
     IN.poll();
     const dt = even(clamp((now - last) / 1000, 0, 0.1)); last = now;
     if (TRAVEL.on) { travelTick(); acc = 0; IN.endFrame(); netFrame(); return; }
+    if (LOBBY.on) { LOBBY.tick(IN.nav(), now); acc = 0; IN.endFrame(); netFrame(); return; } // the crew lobby is in front: the journey has not begun
     const ui = UI(), busy = ui.isOpen || menu.open;
     if (ui.isOpen) ui.tick();
     else if (menu.open) menuInput();
@@ -3138,11 +3145,38 @@
     rest() { respawn(true); saveNow(); }, fall() { closeMenu(); player.hp = 0; die(); }, ring: () => RING0,
   };
   updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
+  // ---- the start of a journey (the main menu and the crew lobby: start.js, lobby.js) ----
+  const isolated = !!(window.MDSGATE && window.MDSGATE.isolated), fresh = PC.voyage === 'new' && !PC.missing;
+  const readSession = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const linked = NET.cleanCode(new URLSearchParams(location.search).get('room'));
+  // the lobby comes first: on the way from the main menu or the creator, for a new journey not yet set out on, and for an invite link that is not just a page loaded again
+  const gate = !SETTINGS_ONLY && !isolated && (readSession('mds.lobby') === '1' || (fresh && !embarked) || (!!linked && !PC.missing && readSession('mds.was') !== linked));
+  // the journey begins: everybody stands aboard the ship of the crew, each on their own spot. A new journey finds her out on the open sea
+  function setOut() {
+    if (!NET.isGuest && fresh && !embarked) CREWSHIP.adrift();
+    embarked = 1; if (fresh) done.add('board'); // being aboard from the first moment is not something this pirate did
+    TRAVEL.on = false; if (LOAD.on) { LOAD.on = 0; $('#load').className = ''; }
+    STAND = NET.online ? [...crewmates.keys()].map(wire).filter((i) => i < NET.id).length % 5 : 0; setPlace(SHIPDECK.ID, null); STAND = null; player.invuln = 1; saveNow();
+    banner(CREWSHIP.doc.name, 'gold', 2400); toast(CREWSHIP.doc.dock === 'open-sea' ? 'Your crew is aboard. The wheel sets the course: Sabaody is waiting.' : `Your crew is aboard. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
+  }
+  LOBBY.init({ NET, name: PC.name, sprite: () => playerSprite, mates: () => [...crewmates], wire, goHost, goJoin, netNote: () => netNote, hosting: () => !!readSession('mds.host'), copy, start: setOut,
+    // the crew set out before I came: I am already with the host, wherever that is
+    late: () => { embarked = 1; saveNow(); toast('The crew is already on its way. Welcome aboard.'); },
+    leave: () => { if (!stopRejoin()) { BACK.host = ''; try { sessionStorage.removeItem('mds.host'); } catch (e) {} NET.leave(); } netNote = ''; history.replaceState(null, '', location.pathname); },
+    home: () => { saveNow(); location.href = 'index.html'; } });
+  updateLook();
   { const a = sv.at && typeof sv.at === 'object' ? sv.at : {}, d = typeof a.door === 'string' ? a.door : null; // saves from before places existed have no `at`: Dawn Island, at the campfire, as always
-    if (typeof a.place === 'string' && a.place !== 'dawn' && PLACES.has(a.place)) setPlace(a.place, d); else { swapIn(props, [...props, ...doorProps('dawn')]); if (d && a.place === 'dawn' && PLACES.doorOf(d)) setPlace('dawn', d); } }
-  if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
-  else toast(`Welcome ${PLACE.id === 'dawn' ? 'to Dawn Island' : 'back to ' + PLACE.name}, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
-  invited();
+    if (gate) { LOBBY.open(); setPlace(SHIPDECK.ID, null); }
+    else if (typeof a.place === 'string' && a.place !== 'dawn' && PLACES.has(a.place)) setPlace(a.place, d);
+    else if (fresh && a.place !== 'dawn') setPlace(SHIPDECK.ID, null); // a new journey never begins on Dawn Island
+    else { swapIn(props, [...props, ...doorProps('dawn')]); if (d && a.place === 'dawn' && PLACES.doorOf(d)) setPlace('dawn', d); } }
+  document.body.classList.remove('boarding');
+  if (SETTINGS_ONLY) { document.body.classList.add('settingsonly'); openMenu('settings'); }
+  else {
+    if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
+    else if (!gate) toast(`Welcome ${PLACE.id === 'dawn' ? 'to Dawn Island' : PLACE.ship ? 'aboard' : 'back to ' + PLACE.name}, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
+    invited();
+  }
   requestAnimationFrame(frame);
   setTimeout(() => { try { indexedDB.deleteDatabase('mare-figures'); } catch (e) {} }, 5000); // the pictures of the forms that the game used to keep in the browser: nobody reads them any more
   window.__game = { crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };

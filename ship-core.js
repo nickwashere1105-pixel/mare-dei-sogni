@@ -111,7 +111,7 @@ window.SHIPCORE = (() => {
     retire(d, w, q) { if (role(d, w.pid) !== 'captain' || q.pid === w.pid) return no('That is not possible.'); const c = d.crew[q.pid], b = d.berth[q.pid]; if (!c) return no('There is no such pirate.'); if ((ctx0.online || []).includes(q.pid)) return no('Not while they are in the room.'); if (b) { for (const it of b.items) d.stock[it.k] = have(d.stock, it.k) + 1; store(d.stock, b.stock); } delete d.crew[q.pid]; delete d.berth[q.pid]; return { say: `${c.name} has left the crew. Their furniture is in the stores.`, parts: ['meta', 'berth', 'rooms'], log: `took ${c.name} off the list` }; },
     // ---- voyages ----
     sail(d, w, q, ctx) {
-      if (!can(d, w.pid, 'sail')) return no('Only whoever is allowed to may set sail. Ask the captain.'); if (d.trip) return no('She is at sea already.'); const g = stats(d), cruise = q.to === 'cruise'; if (!cruise && (!S.PORTS[q.to] || q.to === d.dock)) return no('There is no such harbour.'); if (cruise && g.chart < 1) return no('A cruise needs better navigation equipment.'); if (d.cond < g.condMax * S.VOYAGE.unfit) return no('She is not fit for the sea. Repair the hull first, at the workbench.');
+      if (!can(d, w.pid, 'sail')) return no('Only whoever is allowed to may set sail. Ask the captain.'); if (d.trip) return no('She is at sea already.'); const g = stats(d), cruise = q.to === 'cruise'; if (!cruise && (!S.PORTS[q.to] || q.to === d.dock || q.to === 'open-sea')) return no('There is no such harbour.'); const out = d.dock === 'open-sea'; if (out && cruise) return no('Set a course for a harbour first.'); if (out && role(d, w.pid) !== 'captain') return no('Only the captain sets the first course.'); if (cruise && g.chart < 1) return no('A cruise needs better navigation equipment.'); if (!out && d.cond < g.condMax * S.VOYAGE.unfit) return no /* out on the open sea she can always make for land */('She is not fit for the sea. Repair the hull first, at the workbench.');
       const burn = q.engine ? g.burn : 0; if (q.engine && !g.burn) return no('There is no engine yet that could help.'); if (burn > d.fuel) return no(`The engine needs ${burn} bottles of Cola.`); const time = max(S.VOYAGE.min, round((cruise ? S.VOYAGE.cruise : S.VOYAGE.time) * 8 / g.knots * (burn ? .5 : 1)));
       d.fuel -= burn; d.trip = { to: cruise ? d.dock : q.to, from: d.dock, cruise: cruise ? 1 : 0, t0: ctx.now, dur: time, engine: burn ? 1 : 0 }; return { say: '', parts: ['meta'], log: cruise ? 'set sail for a cruise' : `set sail for ${S.PORTS[q.to].short}`, sail: 1 }; },
   };
@@ -131,6 +131,8 @@ window.SHIPCORE = (() => {
   const heard = (d, pid, r) => { const L = d.owed[pid]; if (!L) return false; const i = L.findIndex((a) => a.r === r); if (i < 0) return false; L.splice(i, 1); if (!L.length) delete d.owed[pid]; return true; };
   // the end of a voyage, only the host calls this
   function land(d0, now) { const d = copy(d0), t = d.trip; if (!t) return d0; const g = stats(d); d.cond = max(round(g.condMax * .1), round((d.cond - g.wear) * 10) / 10); if (d.coat.q > 0) d.coat = { ...d.coat, q: max(0, d.coat.q - S.COAT.sea) }; d.dock = t.to; d.trip = null; note(d, { name: 'The ship' }, now, t.cruise ? 'came back from a cruise' : `reached ${S.PORTS[t.to].short}`); step(d); return d; }
+  // a new journey begins out on the open sea, away from every harbour: only the place changes, nothing of the ship
+  function adrift(d0, now) { const d = copy(d0); if (d.dock === 'open-sea' && !d.trip) return d0; d.dock = 'open-sea'; d.trip = null; note(d, { name: 'The ship' }, now, 'put out to the open sea'); step(d); return d; }
   // for how many seconds she has been sailing
   const elapsed = (t, now) => max(0, (now - t.t0) / 1000);
 
@@ -155,5 +157,5 @@ window.SHIPCORE = (() => {
   // what the others receive: everything but the private notes of the host
   const pack = (d, parts = Object.keys(PARTS)) => { const o = {}; for (const p of parts) for (const k of PARTS[p]) o[k] = d[k]; o.rev = d.rev; o.tip = d.tip; return copy(o); };
 
-  return { PARTS, create, join, run, heard, land, elapsed, clean, pack, compare, stats, level, role, can, area, spots, size, box, solid, reach, refuse, lastOf, unmet, costLook, costFin, nookCost, jobCost, jobName, jobWhy, recipeWhy, lack, sum, times, none, toMap, toList, words, worth, newId, note, startRoom, get names() { return Object.keys(PLAN); } };
+  return { PARTS, create, join, run, heard, land, adrift, elapsed, clean, pack, compare, stats, level, role, can, area, spots, size, box, solid, reach, refuse, lastOf, unmet, costLook, costFin, nookCost, jobCost, jobName, jobWhy, recipeWhy, lack, sum, times, none, toMap, toList, words, worth, newId, note, startRoom, get names() { return Object.keys(PLAN); } };
 })();
