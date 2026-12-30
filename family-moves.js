@@ -152,5 +152,40 @@
       }
     },
   };
-  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H }, casts: { gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon } });
+  // clubs and hammers mastery rank 3: the Ground Crack (Nick's pick, "Cracked ground"). The weapon comes down and the ground splits in a star under whoever is ahead.
+  // reach = how far ahead the middle of the star is · radius = how far the cracks run
+  const C = { name: 'Ground Crack', m: 2.1, wu: 0.55, act: 0.14, rec: 0.6, stam: 36, stag: 70, knock: 40, cd: 0, dash: 6, reach: 30, radius: 48, armor: true, tone: [150, 300] };
+  C.tick = (p, mv, dt, W) => {
+    if (p.t < mv.wu) return;
+    if (!mv.go) {
+      const G = mv.go = { x: p.x, y: p.y, a: p.face, d: room(W, p.x, p.y, p.face, C.dash), t: 0 };
+      const mx = G.x + cos(G.a) * (G.d + C.reach), my = G.y + sin(G.a) * (G.d + C.reach);
+      let n = 0;
+      // the crack lies on the ground: wider than it is deep
+      for (const e of W.targets()) { if (hypot(e.x - mx, (e.y - my) / 0.7) >= C.radius + (e.r || 8) || !W.clear(G.x, G.y, e.x, e.y)) continue; W.damage(e, { ...mv }, hypot(e.x - mx, e.y - my) > 4 ? Math.atan2(e.y - my, e.x - mx) : G.a); n++; }
+      W.shake(n ? 11 : 7); if (n) W.freeze(0.1);
+    }
+    const G = mv.go; if (G.t >= 1) return;
+    G.t = min(1, G.t + dt / mv.act); p.x = G.x + cos(G.a) * G.d * G.t; p.y = G.y + sin(G.a) * G.d * G.t;
+  };
+  C.see = (W, q, at) => {
+    const gone = max(0, min(1, (q.t - C.wu) / C.act)), d = room(W, q.x - cos(at.a) * C.dash * gone, q.y - sin(at.a) * C.dash * gone, at.a, C.dash);
+    const x = q.x + cos(at.a) * (d * (1 - gone) + C.reach), y = q.y + sin(at.a) * (d * (1 - gone) + C.reach);
+    W.noise(0.3, at.near ? 0.26 : 0.08, 900); W.tone(62, 0.6, 'sine', at.near ? 0.24 : 0.06, -30); W.later(0.08, () => W.noise(0.35, at.near ? 0.18 : 0.05, 2600));
+    return { k: 'clubfin', x, y, dur: 0.9 };
+  };
+  const crack = {
+    over() {},
+    ground(g, e) {
+      // one seven-pointed star of cracks, running out from the middle, holding, then closing up: dark edge, violet, white heart
+      const k = e.t / e.dur, out = min(1, e.t / 0.1), w = k < 0.55 ? 1 : max(0, 1 - (k - 0.55) / 0.45);
+      if (w <= 0.1) return;
+      for (const [R, r, col] of [[52, 13, '#341e6e'], [44, 9, '#8c64e8'], [34, 4, '#f5eeff']]) {
+        const pts = [];
+        for (let i = 0; i < 14; i++) { const a = -Math.PI / 2 + Math.PI * i / 7, d = i % 2 ? r * w : R * out * (0.5 + 0.5 * w); pts.push([e.x + cos(a) * d, e.y + sin(a) * d * 0.55]); }
+        P.poly(g, pts, col, col);
+      }
+    },
+  };
+  window.SWORDS.add({ by: {}, moves: { katfin: M, kat2fin: X, kat3fin: T, gbfin: H, clubfin: C }, casts: { clubfin: [[0, {}], [0.8, { r: [-3, -9], ang: -100, l: [1, -8], lean: -4, crouch: 3, wide: 8 }], [1, { r: [-4, -9], ang: -115, l: [0, -9], lean: -6, crouch: 4, wide: 9 }], [1.25, { r: [9, 8], ang: 72, l: [6, 8], lean: 10, crouch: 9, wide: 12 }], [2.4, { r: [8, 8], ang: 80, l: [5, 8], lean: 9, crouch: 8, wide: 11 }], [3, {}]], gbfin: [[0, {}], [0.8, { r: [-4, -9], ang: -120, l: [-1, -8], lean: -5, crouch: 4, wide: 8 }], [1, { r: [-5, -9], ang: -135, l: [-2, -8], lean: -6, crouch: 5, wide: 9 }], [1.25, { r: [11, 6], ang: 50, l: [7, 7], lean: 10, crouch: 8, wide: 11 }], [2.4, { r: [10, 7], ang: 62, l: [6, 8], lean: 9, crouch: 7, wide: 10 }], [3, {}]], kat3fin: [[0, {}], [0.7, { r: [-7, -2], ang: -170, l: [-2, -7], angL: -100, lean: -4, crouch: 5, wide: 8 }], [1, { r: [-8, -2], ang: -175, l: [-3, -8], angL: -95, lean: -5, crouch: 6, wide: 9 }], [1.2, { r: [12, 2], ang: 15, l: [9, 4], angL: 75, lean: 9, crouch: 5, wide: 11 }], [2.3, { r: [11, 4], ang: 30, l: [8, 6], angL: 95, lean: 7, crouch: 5, wide: 10 }], [3, {}]], kat2fin: [[0, {}], [0.6, { r: [-3, -8], ang: -55, l: [3, -8], angL: -125, lean: -2, crouch: 3 }], [1, { r: [-4, -9], ang: -50, l: [4, -9], angL: -130, lean: -3, crouch: 4 }], [1.2, { r: [10, 6], ang: 45, l: [8, 6], angL: 135, lean: 8, crouch: 6, wide: 10 }], [2.3, { r: [9, 7], ang: 48, l: [7, 7], angL: 132, lean: 6, crouch: 5, wide: 9 }], [3, {}]], katfin: [[0, {}], [0.6, { r: [-7, 5], ang: 176, l: [-3, 7], lean: 6, crouch: 6, wide: 9 }], [1, { r: [-8, 5], ang: 180, l: [-4, 7], lean: 7, crouch: 7, wide: 10 }], [1.2, { r: [12, 3], ang: 4, l: [-6, 5], lean: 8, crouch: 4, wide: 11 }], [2.3, { r: [11, 2], ang: -12, l: [-6, 6], lean: 6, crouch: 4, wide: 10 }], [3, {}]] }, draw: { katfin: draw, kat2fin: cross, kat3fin: wheel, gbfin: moon, clubfin: crack } });
 })();
