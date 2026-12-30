@@ -61,6 +61,10 @@ async function main() {
     await P.keyboard.down('KeyX'); await wait(80); await P.keyboard.up('KeyX'); await wait(700); await snap(P, 'whirl'); const mid = await lost(); await wait(1500); const sp = await lost();
     check('Black Whirlwind: cuts in front, behind and beside him, not far away', sp[0] > 0 && sp[1] > 0 && sp[2] > 0 && sp[3] === 0, JSON.stringify(sp));
     check('Black Whirlwind: cuts again and again', mid[1] > 0 && sp[1] > mid[1] * 1.3, JSON.stringify([mid, sp]));
+    // C, the pin: one enemy, three blows; a weak one is held, a captain is not
+    await wait(1500); const f7 = await calm(P); await foes([['marine', 60, 0], ['marine', 30, 70]], f7); await wait(300);
+    await P.keyboard.down('KeyC'); await wait(80); await P.keyboard.up('KeyC'); await wait(550); const b1 = await lost(); await snap(P, 'pin'); await wait(500); await snap(P, 'pillar'); await wait(900); const b2 = await lost();
+    check('Black Pillar: hits the one in front only, and again and again', b1[0] > 0 && b2[0] > b1[0] * 2 && b2[1] === 0, JSON.stringify([b1, b2]));
     await P.reload(); await wait(3500); a = await info(P); check('the form is kept when the game is opened again', a.form === 'leopard', JSON.stringify(a));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
@@ -84,6 +88,9 @@ async function main() {
     await wait(1500); const f6 = await calm(Q); await wait(400); await foes([['marine', 56, 0], ['marine', -56, 6]], f6); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await Q.keyboard.down('KeyX'); await wait(80); await Q.keyboard.up('KeyX'); await wait(700); await snap(P, 'host-whirl'); await wait(1500);
     const lx = await lost(); check('a guest’s Black Whirlwind hits the host’s enemies all round', lx.every((v) => v > 0), JSON.stringify(lx));
+    await wait(1500); const f7 = await calm(Q); await wait(400); await foes([['marine', 60, 0]], f7); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600);
+    await Q.keyboard.down('KeyC'); await wait(80); await Q.keyboard.up('KeyC'); await wait(1100); await snap(P, 'host-pillar'); await wait(1200);
+    const lc = await lost(); check('a guest’s Black Pillar hits the host’s enemy', lc[0] > 500, JSON.stringify(lc));
     await hold(Q, gearKey, 80); await wait(1800);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.form));
     check('the host sees him turn back', back[0] === 'hybrid', JSON.stringify(back));

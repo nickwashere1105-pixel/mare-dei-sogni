@@ -230,6 +230,7 @@ def claw(side, k):   # 0 = the paw drawn back high, 1 = the blow, 2 = follow thr
     d['F'+side] = paws; d['F'+o] = (8,2,0); return d
 def crouch(u): return dict(bob=-6, stretch=1.02, head=(1,-1), FR=(14,2,1), FL=(12,2,1), BR=(-10,2.6,1), BL=(-12,2.6,1), tail=.5, phase=u)
 def leap(u):   return dict(bob=4, stretch=1.14, chest=1, rump=-1, head=(2,-2), jaw=3, FR=(21,15,0), FL=(19,13,0), BR=(-22,9,0), BL=(-23,7,0), tail=1, phase=u)
+def bite(k):   return dict(bob=-1-k*.6, chest=-4, rump=3, head=(2+k*1.4,-12+k), jaw=4-k*2, FR=(15,2,3), FL=(17,4,-3), BR=(-15,2.6,2), BL=(-18,2.6,2), tail=.8, phase=.2+k*.4)
 def roar(u):   return dict(bob=0, chest=4, rump=-4, head=(-3,4+math.sin(u*6.283)), jaw=5, FR=(12,2,1), FL=(12,2,1), BR=(-12,2.6,0), BL=(-15,2.6,0), tail=.2, phase=u)
 
 FRAMES = ([idle(i/6) for i in range(6)]                       # 0-5 idle
@@ -237,7 +238,8 @@ FRAMES = ([idle(i/6) for i in range(6)]                       # 0-5 idle
         + [claw('R',k) for k in range(4)]                     # 14-17 right paw
         + [claw('L',k) for k in range(4)]                     # 18-21 left paw
         + [leap(0), leap(.5)]                                 # 22-23 in the air
-        + [dict(crouch(0),flame=0), dict(crouch(.25),flame=.55), dict(roar(.5),flame=1.45), dict(roar(.75),flame=1.2)])   # 24-27 the change
+        + [dict(crouch(0),flame=0), dict(crouch(.25),flame=.55), dict(roar(.5),flame=1.45), dict(roar(.75),flame=1.2)]   # 24-27 the change
+        + [bite(0), bite(1)])                                 # 28-29 the jaws on something lying under him
 
 if __name__ == '__main__':
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')

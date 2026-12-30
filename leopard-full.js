@@ -35,6 +35,16 @@ window.LEO = (() => {
     }
     paint(ctx, dots);
   }
+  // the pillar: one column of black fire that roars up where he holds it, with two tongues that split off its sides
+  function pillar(ctx, p, m, x, y, S) {
+    const T = p.t - m.wu - (m.rig.fireAt - .18); if (T < 0 || m.miss) return;
+    const up = clamp(T / .2, 0, 1), end = clamp((T - .42) / .35, 0, 1); if (end >= 1) return;
+    const dots = [], H = 190 * S * Math.pow(up, .6), w = (1 - end * .85) * S;
+    for (let k = 0; k <= 70; k++) { const v = k / 70; if (v < end * .7) continue; const sx = x + Math.sin(v * 8 - T * 16) * 14 * v * S, sy = y - H * v;
+      dots.push([sx, sy, (30 * Math.pow(1 - v, .8) + 2) * w]);
+      if (k === 18 || k === 34) { const side = k === 18 ? -1 : 1, h = H * (k === 18 ? .34 : .4); for (let i = 0; i <= 24; i++) { const u = i / 24; dots.push([sx + side * (16 + 20 * Math.sin(u * 2)) * S * up, sy - h * u, (13 * (1 - u) + 1.5) * w]); } } }
+    paint(ctx, dots);
+  }
   // the claws coming round: one bright crescent on the ground ring, for a moment after each cut
   function ringSlash(ctx, p, m, S) {
     const T = p.t - m.wu; let n = -1; for (let i = 0; i < m.rig.at.length; i++) if (T >= m.rig.at[i] - .05 && T < m.rig.at[i] + .14) n = i; if (n < 0) return;
@@ -45,6 +55,7 @@ window.LEO = (() => {
     const m = p.state === 'attack' ? p.move : null, spd = Math.hypot(p.vx || 0, p.vy || 0), dt = clamp((now - (p.leoA || now)) / 1000, 0, .05); p.leoA = now;
     if (m && (clip === 'cast:leoon' || clip === 'cast:leooff')) { const u = p.t / (m.wu + m.act + m.rec); if (clip === 'cast:leooff') return u < .25 ? 27 : u < .4 ? 25 : 24; return u < .52 ? 24 : u < .6 ? 25 : u < .85 ? 26 + (Math.floor(p.t * 12) & 1) : 27; }
     if (p.state === 'dead') return 24;
+    if (m && clip === 'cast:ljaw') { const T = p.t - m.wu; return T < 0 ? (p.t < m.wu * .4 ? 25 : 22 + (Math.floor(now / 90) & 1)) : T < (m.rig ? m.rig.fireAt + .3 : 1) ? 28 + (Math.floor(T * 9) & 1) : 0; }
     if (m && clip === 'cast:lspin') return p.t < m.wu ? 25 : p.t < m.wu + m.act ? 15 + (Math.floor((p.t - m.wu) * 7) & 1) : 16;
     if (m && clip === 'cast:lcomet') return p.t < m.wu ? 25 : p.t < m.wu + .55 ? 22 + (Math.floor(now / 90) & 1) : p.t < m.wu + .7 ? 15 : 16;
     if (m) {
@@ -90,12 +101,16 @@ window.LEO = (() => {
     if (p.state === 'dodge' || (p.sprinting && Math.hypot(p.vx || 0, p.vy || 0) > 140)) for (let i = 2; i > 0; i--) blit(ctx, f, s, x - (p.vx || 0) * i * .045, y - (p.vy || 0) * i * .045, S, .34 / i, '#3a1b5e');
     if (landed != null && landed < 1) burst(ctx, p, m, S, false, landed);
     if (!up) comet(ctx, p, m, clip, now, S);
+    // where the jaws are: the pillar stands there, behind him unless that place is nearer to you than he is
+    const jaws = p.state === 'attack' && m && clip === 'cast:ljaw' && m.rig ? { x: p.x + Math.cos(p.face) * 36 * S, y: p.y + Math.sin(p.face) * 26 * S, t: p.t } : null, nearer = Math.sin(p.face) > .5, fire = jaws ? (p.t - m.wu - (m.rig.fireAt - .18)) / .77 : -1;
+    if (jaws && !nearer) pillar(ctx, p, m, jaws.x, jaws.y, S);
     if (spin) spiral(ctx, p, m, S, false);
     if (atk && up) slash(ctx, p, clip, S);        // facing away, the blow is on the far side of him
     blit(ctx, f, s, x, y, S, alpha, tint);
     if (atk && !up) slash(ctx, p, clip, S);
     if (turning) burst(ctx, p, p.move, S, true);
     if (up) comet(ctx, p, m, clip, now, S);      // coming away from you, his tail is the nearer thing
+    if (jaws) { if (nearer) pillar(ctx, p, m, jaws.x, jaws.y, S); if (fire > 0 && fire < 1 && !m.miss) burst(ctx, jaws, m, S, true, fire); }
     if (spin) { spiral(ctx, p, m, S, true); ringSlash(ctx, p, m, S); }
     if (landed != null && landed < 1) burst(ctx, p, m, S, true, landed);
     return true;
