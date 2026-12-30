@@ -36,6 +36,11 @@ async function main() {
     check('the ordinary enemies are swung behind the pirate and thrown far', [0, 1].every((i) => now[i].weak && now[i].x < -60 && moved[i] > 130), JSON.stringify([moved, now]));
     check('a captain only takes the blow', !now[2].weak && now[2].x > 0 && moved[2] < 80, JSON.stringify([moved, now]));
     check('nothing is left holding them', await P.evaluate(() => window.__E.every((e) => !e.marks)));
+    // Dawn Stamp: the two small stamps do nothing, the big one hits once
+    await wait(1500); const f2 = await still(P); await set([['marine', 64, -6], ['marine', 82, 6]], f2); await wait(400);
+    await P.keyboard.down('KeyX'); await wait(80); await P.keyboard.up('KeyX'); await wait(550); const early = await read(f2); await wait(900); const big = await read(f2); await wait(600); const later = await read(f2);
+    check('Dawn Stamp: the small stamps do no damage', early.every((e) => !e.lost), JSON.stringify(early));
+    check('Dawn Stamp: the big foot hits everybody under it, once', big.every((e, i) => e.lost > 0 && later[i].lost === e.lost), JSON.stringify([big, later]));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
     const code = await P.evaluate(() => document.querySelector('.roomcode').textContent.trim()), J = await open(), Q = J.page;
@@ -49,6 +54,9 @@ async function main() {
     check('a guest’s Dawn Whip swings and throws the host’s enemies', now.every((e, i) => e.lost > 0 && e.x < -60 && Math.hypot(e.x - was[i].x, e.y - was[i].y) > 130), JSON.stringify([was, now]));
     const seen = await Q.evaluate((from) => window.__game.enemies.filter((e) => e.alive).map((e) => ({ x: e.x - from[0], y: e.y - from[1] })), from);
     check('the guest sees them where the host has them', seen.length === 2 && seen.every((e) => now.some((q) => Math.hypot(q.x - e.x, q.y - e.y) < 14)), JSON.stringify([seen, now]));
+    await wait(1500); const f2 = await still(Q); await set([['marine', 64, -6], ['marine', 82, 6]], f2); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await cast(Q, 'KeyX'); await wait(500); const st = await read(f2);
+    check('a guest’s Dawn Stamp hits the host’s enemies', st.every((e) => e.lost > 0), JSON.stringify(st));
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
   check('no errors in the game', !H.errors.length, H.errors.join(' | '));
