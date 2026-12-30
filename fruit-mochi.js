@@ -60,7 +60,7 @@
   }
 
   // Z goes down the line to the locked enemy, or to the nearest one on the side you are facing
-  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [YAKI, YANAGI.r, BUZZ.far + BUZZ.out][i], W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [a.cast === 'mochinagare' ? SEA.reach : YAKI, YANAGI.r, BUZZ.far + BUZZ.out][i], W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
   // who the hook, the cross and the drop are after: the locked one if the arm gets there, else the nearest it can reach on the side you are facing
   function quarry(p, reach, W) {
     const gets = (t) => Math.hypot(t.x - p.x, t.y - p.y) <= reach + t.r, list = W.targets(); if (p.lock && list.includes(p.lock) && gets(p.lock)) return p.lock;
@@ -75,7 +75,7 @@
     W.noise(.22, .14, 320); W.tone(150, .22, 'sine', .14, -90); W.floater(p.x, p.y - 64, 'mochi', TONE[1]);
     return { dmg: dmg * SOFT.take, poise: poise * SOFT.take };
   }
-  const pack = (p) => (p.mochiHole && p.mochiHole.t > 0 ? [Math.round(p.mochiHole.t * 100) / 100, Math.round(p.mochiHole.a * 100) / 100] : 0);
+  const pack = (p) => { const h = p.mochiHole && p.mochiHole.t > 0 ? p.mochiHole : null; return [h ? Math.round(h.t * 100) / 100 : 0, h ? Math.round(h.a * 100) / 100 : 0, p.awake > 0 ? 1 : 0]; };
   // the hole that opens where the blow comes: the ground seen through the pirate, the mochi pushed out round it, and the blow going on out the other side
   const holeOf = (p, W) => (p === W.player ? p.mochiHole : p.fruit === 'mochi' && p.fk && { t: p.fk[0], a: p.fk[1] });
   const open = (h) => (h && h.t > 0 ? Math.max(0, Math.min(1, (SOFT.show - h.t) / .08, h.t / .18)) : 0);
@@ -108,7 +108,7 @@
       g.flush();
     }
   }
-  function tick(p, dt, W) { const m = p.move; if (p.mochiCd > 0) p.mochiCd -= dt; if (p.mochiHole) p.mochiHole.t -= dt; rush(p, m, dt, W); if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
+  function tick(p, dt, W) { const m = p.move; awakeTick(p, dt); if (p.mochiCd > 0) p.mochiCd -= dt; if (p.mochiHole) p.mochiHole.t -= dt; rush(p, m, dt, W); if (p.state === 'attack' && m && m.foe && m.foe.alive && p.t < m.wu + m.act) { m.x[1] = m.foe.x - p.x; m.x[2] = m.foe.y - p.y; } }
 
   const smooth = (v) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
   // the donut rolls at them: it goes through bodies, stops short of the one it is after and never through a wall
@@ -127,6 +127,7 @@
   }
   // the moment the leg splits, here and on a friend's screen
   function cast(F, m, c, mine, W) {
+    if (m.cast === 'mochinagare') { SEAS.push({ x: c.x, y: c.y, a: c.a, g: Math.atan2(Math.sin(c.a) / SEA.flat, Math.cos(c.a)), t: 0, m, mine, got: new Set(), sd: (c.s % 628) / 100 }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 420) { W.noise(1, .22, 240); W.noise(.5, .12, 700); W.tone(58, .8, 'sine', .18, 40); W.shake(7); } return true; }
     if (m.cast === 'mochizangiri') { BUZZES.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, done: 0, met: new Set(), whirr: 0, trail: [] }); if (Math.hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.45, .12, 500); W.tone(70, .5, 'sawtooth', .1, 190); } return true; }
     if (m.cast !== 'mochiyanagi') return false;
     STOMPS.push({ x: c.x, y: c.y, a: c.a, t: 0, m, mine, hit: 0, kick: 0 });
@@ -169,12 +170,127 @@
       if (!still && !q.done) BUZZES.splice(i, 1); else if (q.t > BUZZ.slam + .7) BUZZES.splice(i, 1);
     }
   }
-  const reset = (p) => { p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
-  const leave = () => { STOMPS.length = 0; BUZZES.length = 0; };
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z so far =================
+  const AWAKE = { time: 20, cd: 60 };
+  const awakeOf = (p, me) => (p === me ? p.awake > 0 : !!(p.fk && p.fk[2]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const max = (window.COMBAT.FRUITS.mochi.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Mochi mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#fffdf4', true); W.shake(10); W.noise(1, .22, 200); W.tone(52, .8, 'sine', .18, -14); W.tone(110, .5, 'sawtooth', .06, 70);
+    return true;
+  }
+  function awakeTick(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = Math.max(0, (p.awakeCd || 0) - dt); }
+
+  // ---------- Z awakened, Nagare Mochi (Nick's pick, "Sticky sea"): the ground turns to mochi and flows out, ropes of it wind up whoever it reaches and hold them, then squeeze ----------
+  // reach = how far it flows · run = seconds it takes · near, wide = half its width at the pirate and at its far end · hold = how long they are wound · catch / squeeze = shares of its damage
+  const SEA = { reach: 220, run: .6, near: 20, wide: 92, hold: 2.2, catch: .25, squeeze: .75, gone: .7, flat: .6 };
+  const SEAS = [], SPLATS = [];
+  const nagare = K.move('Nagare Mochi', 'The ground turns to mochi and flows out in front of you. Ropes of it wind up whoever it reaches and hold them fast, then squeeze. Captains break out sooner; a boss is never held.', 'mochinagare', 420, [.7, .3, .45], 40, 120, 12, { short: 'Nagare Mochi', knock: 0, jetBlow: 1 });
+  const frontOf = (q) => SEA.reach * smooth(Math.min(1, q.t / SEA.run) * .85 + .15 * Math.min(1, q.t / .1));
+  // where something lies on the sea: u = ahead, v = to the side, on the ground
+  const onSea = (q, x, y) => { const dx = x - q.x, dy = (y - q.y) / SEA.flat, c = Math.cos(q.g), s = Math.sin(q.g); return [dx * c + dy * s, dy * c - dx * s]; };
+  const inSea = (q, t, front) => { const [u, v] = onSea(q, t.x, t.y), k = Math.max(0, Math.min(1, u / SEA.reach)); return u > -10 && u < front + 24 && Math.abs(v) < SEA.near + (SEA.wide - SEA.near) * k + (t.r || 7); };
+  const blow = (W, q, t, share, more) => W.damage(t, { ...q.m, m: q.m.m * share, lunge: 0, uid: {}, ...more }, Math.atan2(t.y - q.y, t.x - q.x));
+  function seas(W, dt) {
+    for (let i = SPLATS.length - 1; i >= 0; i--) if ((SPLATS[i].t += dt) > .5) SPLATS.splice(i, 1);
+    for (let i = SEAS.length - 1; i >= 0; i--) {
+      const q = SEAS[i]; q.t += dt; const front = frontOf(q), end = SEA.run + SEA.hold, near = Math.hypot(q.x - W.player.x, q.y - W.player.y) < 420;
+      if (q.mine && q.t < end - .2) for (const t of W.targets()) if (!q.got.has(t) && inSea(q, t, front) && W.clear(q.x, q.y, t.x, t.y)) { q.got.add(t); blow(W, q, t, SEA.catch, { sea: Math.max(.4, end - q.t), knock: .1 }); if (near) { W.noise(.22, .14, 300); W.tone(92, .24, 'sine', .14, -40); } }
+      if (!q.done && q.t >= end) {
+        q.done = 1;
+        for (const t of W.targets()) if (inSea(q, t, front)) { SPLATS.push({ x: t.x, y: t.y, t: 0 }); if (q.mine) blow(W, q, t, SEA.squeeze, { knock: 26 }); }
+        if (near) { W.noise(.6, .24, 140); W.noise(.25, .12, 900); W.tone(44, .6, 'sine', .24, -16); W.shake(q.mine ? 11 : 4); if (q.mine) W.freeze(.08); }
+      }
+      if (q.t > end + SEA.gone) SEAS.splice(i, 1);
+    }
+  }
+  // ---- mochi painted as it moves: a height for every art pixel (2 x 2), lit from the upper left, in the fruit's own tones, edged in its own violet ----
+  const RGB = [[255, 253, 244], [243, 232, 210], [219, 201, 196], [188, 163, 180], [156, 127, 152], [112, 80, 112]];
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + .5) / 16 - .5);
+  const CANVAS = new Map();
+  function sheet(key, w, h) { let c = CANVAS.get(key); if (!c) { c = document.createElement('canvas'); CANVAS.set(key, c); } if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext('2d'); return { c, g, img: g.createImageData(w, h) }; }
+  const ink = (d, k, col) => { const n = k * 4, C = RGB[col]; d[n] = C[0]; d[n + 1] = C[1]; d[n + 2] = C[2]; d[n + 3] = 255; };
+  const toneOf = (lam, x, y) => { const v = lam + BAY[(y & 3) * 4 + (x & 3)] * .05; return lam > .965 ? 0 : v > .82 ? 0 : v > .53 ? 1 : v > .4 ? 2 : v > .27 ? 3 : 4; };
+  function paste(ctx, S, x, y) { S.g.putImageData(S.img, 0, 0); const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(S.c, x, y, S.c.width * 2, S.c.height * 2); ctx.imageSmoothingEnabled = sm; }
+  const LIGHT = [-.5, -.62, .6];
+  // a sheet of mochi on the ground. field(x, y) = how far inside (canvas px from the pirate's feet; above 0: outside) and the height there
+  function ground(ctx, key, ox, oy, x0, y0, x1, y1, field) {
+    x0 = even(x0) - 4; y0 = even(y0) - 4; const w = Math.ceil((x1 - x0) / 2) + 4, h = Math.ceil((y1 - y0) / 2) + 4, S = sheet(key, w, h), d = S.img.data, H = new Float32Array(w * h).fill(-1);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = field(x0 + i * 2 + 1 - ox, y0 + j * 2 + 1 - oy);
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+      const k = j * w + i, z = H[k];
+      if (z < 0) { if (j > 2 && H[k - w * 2] >= 0) { d[k * 4] = 20; d[k * 4 + 1] = 14; d[k * 4 + 2] = 36; d[k * 4 + 3] = 70; } continue; } // the shadow of its thick edge
+      const l = Math.max(0, H[k - 1]), r = Math.max(0, H[k + 1]), u = Math.max(0, H[k - w]), dn = Math.max(0, H[k + w]), nx = (l - r) * .42, ny = (u - dn) * .42, n = Math.hypot(nx, ny, 1);
+      ink(d, k, H[k - 1] < 0 || H[k + 1] < 0 || H[k - w] < 0 || H[k + w] < 0 ? 5 : toneOf((nx * LIGHT[0] + ny * LIGHT[1] + LIGHT[2]) / n, i, j));
+    }
+    paste(ctx, S, x0, y0);
+  }
+  function seaUnder(ctx, q, W) {
+    const front = frontOf(q), end = SEA.run + SEA.hold, leaving = smooth((q.t - end) / SEA.gone), c = Math.cos(q.g), s = Math.sin(q.g);
+    const stuck = W.enemies().filter((e) => e.alive && e.marks && e.marks.mochiwrap && inSea(q, e, front)).map((e) => [e.x - q.x, e.y - q.y, (e.def && e.def.scale) || 1]);
+    const thrown = Math.exp(-Math.max(0, q.t - end) * 9) * (q.t >= end ? 1 : 0);
+    let ax = -40, ay = -30, bx = 40, by = 30; // the box it needs
+    for (const [u, v] of [[front, SEA.wide], [front, -SEA.wide]]) { const x = u * c - v * s, y = (u * s + v * c) * SEA.flat; ax = Math.min(ax, x - 52); bx = Math.max(bx, x + 52); ay = Math.min(ay, y - 36); by = Math.max(by, y + 36); }
+    ground(ctx, q, q.x, q.y, q.x + ax, q.y + ay, q.x + bx, q.y + by, (x, y) => {
+      const gy = y / SEA.flat, u = x * c + gy * s, v = gy * c - x * s, a = Math.max(0, Math.min(front, u)), k = a / SEA.reach;
+      const wide = SEA.near + (SEA.wide - SEA.near) * k * (front > 40 ? 1 : front / 40) + 5 * Math.sin(a * .09 + q.sd) * (v > 0 ? 1 : -.7) + 4 * Math.sin(a * .21 + v * .05 - q.t * 5);
+      const inside = wide * (1 - leaving) - Math.hypot((u - a) * (u > front ? 2.6 : 1), v) - leaving * 6 - leaving * 9 * Math.max(0, Math.sin(x * .13) * Math.sin(gy * .11 + q.sd));
+      if (inside < 0) return -1;
+      const edge = Math.min(1, inside / 14), far = Math.hypot(u, v * .8);
+      let z = 1 + 3.6 * Math.sqrt(edge) + edge * (2.4 * Math.max(0, Math.sin(far * .2 - q.t * 10 + Math.sin(Math.atan2(v, u + 1) * 7) * .9)) ** 3 * (.45 + .55 * Math.exp(-q.t * .6)) + .7 * Math.sin(v * .09 + Math.sin(u * .05 + q.t * 2) * 2.4));
+      const head = front - u; if (q.t < SEA.run + .2 && head < 34) z += 7 * edge * Math.sin(Math.max(0, head) / 34 * Math.PI) * (1 - smooth((q.t - SEA.run) / .2)); // the swell at its head
+      for (const [ex, ey, big] of stuck) { const d = Math.hypot(x - ex, (y - ey) / SEA.flat) / big; if (d < 46) { const swirl = Math.atan2(y - ey, x - ex); z += 6 * Math.exp(-((d - 9) ** 2) / 70) + 3 * Math.exp(-((d - 27 - swirl * 2.2 - 2 * Math.sin(q.t * 6)) ** 2) / 26); } }
+      if (thrown > .02) z += 8 * thrown * Math.abs(Math.sin(far * .12 - q.t * 26)) * edge;
+      return z * (1 - leaving * .7);
+    });
+  }
+  // the ropes round one enemy: balls of mochi along a spiral, painted as one tube. Returns it split into what is behind the body and what is before it
+  function wrap(e, age, left) {
+    const big = (e.def && e.def.scale) || 1, w = Math.ceil(26 * big) * 2 + 4, h = Math.ceil(34 * big), cx = w / 2, cy = h - 9 * big, depth = new Float32Array(w * h).fill(-1e9), NX = new Float32Array(w * h), NY = new Float32Array(w * h);
+    const grow = smooth(age / .5), tight = 1 - smooth(left / .3), sway = Math.sin(age * 9) * .12;
+    const ball = (x, y, z, r) => { for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(h - 1, Math.ceil(y + r)); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(w - 1, Math.ceil(x + r)); i++) { const dx = i + .5 - x, dy = j + .5 - y, q = r * r - dx * dx - dy * dy; if (q <= 0) continue; const zz = z + Math.sqrt(q), k = j * w + i; if (zz > depth[k]) { depth[k] = zz; NX[k] = dx / r; NY[k] = dy / r; } } };
+    for (const [from, turns, low, top, thick] of [[0, 1.6, 0, 14, 3.9], [2.6, 1.25, 1, 9, 3.2], [4.4, .8, 0, 3, 3.6]]) for (let n = 0; n <= 90; n++) {
+      const t = n / 90; if (t > grow) break;
+      const a = from + t * turns * 6.283 + sway, R = (11 - 4 * t - 1.6 * tight + (1 - grow) * 5 + (t > .9 ? (t - .9) * 45 : 0)) * big, r = (thick - 2.3 * t * t + tight * .6) * big * Math.min(1, .5 + (grow - t) * 3);
+      ball(cx + Math.cos(a) * R, cy - (1 + low + top * t) * big + Math.sin(a) * R * .45, Math.sin(a) * R, Math.max(.8, r));
+    }
+    const back = sheet(e, w, h), front = sheet(e.mochiFront || (e.mochiFront = {}), w, h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = j * w + i, z = depth[k]; if (z < -1e8) continue; const d = (z < 0 ? back : front).img.data;
+      const out = (di, dj) => { const x = i + di, y = j + dj; return x < 0 || y < 0 || x >= w || y >= h || depth[y * w + x] < -1e8; }, step = (di, dj) => !out(di, dj) && depth[(j + dj) * w + i + di] - z > 4;
+      const nx = NX[k], ny = NY[k], nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+      ink(d, k, out(1, 0) || out(-1, 0) || out(0, 1) || out(0, -1) ? 5 : step(1, 0) || step(-1, 0) || step(0, 1) || step(0, -1) ? 4 : toneOf(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], i, j));
+    }
+    return { back, front, x: even(e.x) - w, y: even(e.y) - even(cy * 2) };
+  }
+  function seaThings(add, ctx, W) {
+    const now = performance.now();
+    for (const e of W.enemies()) {
+      const M = e.alive && e.marks && e.marks.mochiwrap; if (!M) { e.mochiBorn = 0; continue; }
+      if (!e.mochiBorn) e.mochiBorn = now;
+      let R = null; const made = () => R || (R = wrap(e, (now - e.mochiBorn) / 1000, M.t));
+      add(e.y - 1, () => { const q = made(); paste(ctx, q.back, q.x, q.y); }, e);
+      add(e.y + 1, () => { const q = made(); paste(ctx, q.front, q.x, q.y); }, e);
+    }
+    // the squeeze bursts: lumps fly from where each one stood
+    for (const q of SPLATS) add(q.y + 14, () => { const g = window.PX.pen(ctx), t = q.t; for (let n = 0; n < 14; n++) { const a = n * .449 + .2, far = 10 + t * (90 + (n % 3) * 40); lump(g, q.x + Math.cos(a) * far, q.y - 18 + Math.sin(a) * far * .6 - Math.sin(Math.min(1, t * 2) * Math.PI) * (10 + (n % 4) * 5) + t * t * 60, n % 3 !== 1); } if (t < .12) for (let n = 0; n < 12; n++) ray(g, q.x, q.y - 16, n * .5236, 14, 28 + (n % 2) * 16 + t * 120); g.flush(); }, q);
+  }
+  // being awake: the ground is soft under the pirate
+  function awakeUnder(ctx, now, W) {
+    for (const [, p] of W.crew()) {
+      if (p.fruit !== 'mochi' || p.state === 'dead' || p.swim || !awakeOf(p, W.player)) continue;
+      const t = now / 1000;
+      ground(ctx, p, even(p.x), even(p.y), p.x - 40, p.y - 24, p.x + 40, p.y + 24, (x, y) => { const d = Math.hypot(x, y / SEA.flat), a = Math.atan2(y, x), inside = 22 + 4 * Math.sin(a * 5 + t * 2.4) + 2 * Math.sin(a * 9 - t * 3) - d; return inside < 0 ? -1 : Math.min(1, inside / 9) * (3.4 + 1.8 * Math.sin(d * .34 - t * 7)); });
+    }
+  }
+  const reset = (p) => { p.awake = p.awakeCd = 0; SEAS.length = 0; SPLATS.length = 0; p.mochiCd = 0; p.mochiHole = null; for (let i = BUZZES.length - 1; i >= 0; i--) if (BUZZES[i].mine) BUZZES.splice(i, 1); for (let i = STOMPS.length - 1; i >= 0; i--) if (STOMPS[i].mine) STOMPS.splice(i, 1); };
+  const leave = () => { SEAS.length = 0; SPLATS.length = 0; STOMPS.length = 0; BUZZES.length = 0; };
 
   // ---------- sounds: a low thud and a wet squelch, never a twang ----------
   function world(W, dt) {
-    stomps(W, dt); buzzes(W, dt);
+    stomps(W, dt); buzzes(W, dt); seas(W, dt);
     for (const p of [W.player, ...W.mates.values()]) {
       const m = p.state === 'attack' && p.move; if (!m || !mine(m.clip) || p.t < m.wu) { p.mochiSaid = 0; continue; }
       if (p.mochiSaid || m.clip === 'cast:mochiyanagi' || m.clip === 'cast:mochizangiri') continue; p.mochiSaid = 1; if (p !== W.player && Math.hypot(p.x - W.player.x, p.y - W.player.y) > 340) continue;
@@ -184,7 +300,7 @@
       else if (m.clip === CLIP) { W.noise(.09, .08, 380); W.tone(118, .13, 'sine', .1, -62); } else { W.noise(.15, .08, 290); W.tone(96, .17, 'sine', .11, -48); } // the hook is heavier and drags longer
     }
   }
-  const hit = (t, m, a, d, W) => { if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
+  const hit = (t, m, a, d, W) => { if (m.sea) return t.def && t.def.boss ? undefined : { k: 'mochiwrap', time: m.sea }; if (m.cast === 'mochiyanagi' || m.cast === 'mochizangiri') { if (m.down) W.freeze(m.cast === 'mochizangiri' ? .06 : .1); // no freeze in the rain: it would make the barrage stutter
     return m.down ? { k: 'mochidown', time: YANAGI.down } : undefined; } if (m.clip === 'cast:mochidrop') W.freeze(.1); if (m.clip === 'cast:mochiyaki') W.freeze(.13); if (mine(m.clip)) { W.noise(.1, .09, 520); W.tone(78, .1, 'sine', .12, -30); } };
 
   // ---------- drawing ----------
@@ -443,6 +559,7 @@
   const landings = (q) => KICKS.slice(0, q.kick).map((k, i) => ({ i, at: k.at + OUT, p: footAt(q, aim(q, k), k.far), big: false })).concat(q.hit > 2 ? [-1, 1].map((n) => ({ i: KICKS.length + n, at: BIG.at, p: footAt(q, n * (Math.cos(q.a) < -.3 ? -.2 : .2), BIG.far), big: true })) : []);
   // the ground splits under the last two, under everybody
   function under(ctx, now, W) {
+    awakeUnder(ctx, now, W); for (const q of SEAS) seaUnder(ctx, q, W);
     behind(ctx, W);
     if (!STOMPS.length && !BUZZES.length) return; const g = window.PX.pen(ctx);
     for (const q of BUZZES) {
@@ -807,15 +924,23 @@
   // C: low while it softens; out of the donut the arm goes up, then the whole body goes down behind it
   const high = { r: [3, 6], l: [-2, -9], angL: -100, lean: -5, wide: 6, crouch: 2 }, smash = { r: [2, 7], l: [9, 8], angL: 60, lean: 8, wide: 8, crouch: 6 }, buzz = [[0, { r: [3, 6], l: [2, 8] }], [.6, { r: [3, 6], l: [2, 8], crouch: 5, wide: 6 }], [1.42, { r: [3, 6], l: [6, 2], crouch: 4 }], [1.49, { ...high, lean: -3 }], [1.56, { ...high, lean: -7 }], [1.61, { ...high, lean: -2 }], [1.66, smash], [1.74, { ...smash, lean: 9, crouch: 7 }], [1.84, { ...smash, lean: 5, crouch: 4 }], [2.4, { ...smash, lean: 6, crouch: 5 }], [3, { r: [3, 6], l: [2, 8] }]];
 
+  // Z awakened: down low, the palm to the ground, then pushed forward with the flow
+  const palm = { r: [6, 9], l: [-3, 5], lean: 5, crouch: 7, wide: 9 }, pour = [[0, { r, l: [2, 8] }], [.65, { r: [2, -6], l: [-3, 4], lean: -4, crouch: 2, wide: 6 }], [1, palm], [1.4, { ...palm, r: [9, 9], lean: 7, crouch: 8 }], [2.4, { ...palm, r: [8, 9] }], [3, { r, l: [2, 8] }]];
+
   K.add({
     id: 'mochi',
     fruit: { name: 'Mochi Mochi no Mi', type: 'Paramecia', rarity: 'epic', color: '#f3e8d2', dark: '#a4642e', role: 'Reach and hold', passive: 'Body reshaping: every 8 s a hole opens where a blow is coming, and that blow does half damage.', desc: 'Your body becomes mochi: it stretches, sticks and sets hard.',
       moves: [K.move('Yaki Mochi', 'Your forearm turns to liquid mochi. Thrown, it sets hard under Haki into one long block with a fist at the end and goes a long way through everybody on the line. The wind-up can be punished.', 'mochiyaki', 260, [.42, .14, .42], 26, 80, 8, { range: YAKI, arc: 18, knock: 110, lunge: 6, x: [YAKI], jetBlow: 1 }),
         K.move('Yanagi Mochi', 'Two donuts of mochi open behind you and your fists, set hard under Haki, punch out of them like a Gatling all over a fan in front of you, then both fists together. Three blows count; the last is the heaviest and knocks ordinary enemies down.', 'mochiyanagi', 90, [.45, 1.2, .35], 32, 16, 12, { knock: 0, jetBlow: 1 }),
         K.move('Zan Giri Mochi', 'Your whole body turns into a mochi donut, spins up and rolls at them. Out of it your forearm comes down huge, spiked and black with Haki, and breaks the ground. It goes through whoever is in the way; the blow from above knocks ordinary enemies down.', 'mochizangiri', 160, [.45, 1.05, .4], 40, 20, 16, { knock: 0, jetBlow: 1 })] },
+    gear: wake,
+    hud: (p, F, W) => { const max = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < max && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
+    hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
+    things: (add, ctx, now, W) => seaThings(add, ctx, W),
     icons: window.PX ? { fruit_mochi: window.PX.ICONS.fruit } : {},
-    status: { mochidown: downed }, // flat on their back after the third stomp; strong enemies are never thrown down
-    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz },
+    status: { mochidown: downed, mochiwrap: { hold: true, max: SEA.run + SEA.hold } }, // flat on their back after the third stomp; strong enemies are never thrown down
+    casts: { mochijab: jab, mochihookl: swing('l', 'r', [5, 3], [-5, 6]), mochihookr: swing('r', 'l', [5, 3], [-4, 6]), mochicross: straight, mochidrop: slam, mochiyaki: shot, mochiyanagi: stomper, mochizangiri: buzz, mochinagare: pour },
     attack, use, cast, tick, world, hit, hurt, pack, body, under, over, reset, leave,
   });
+  window.COMBAT.FRUITS.mochi.awake = [nagare, ...window.COMBAT.FRUITS.mochi.moves.slice(1)];
 })();

@@ -10,3 +10,11 @@ The stretched arms of Z and X fade from white mochi at the shoulder into Haki to
 **Watch:** ground marks end by themselves and on `leave`; a friend sees them through `pack` or `send`.
 
 **Status (2026-12-26):** Nick approves one move at a time. Approved: M1 jab, hook and heavy cross. Built, all four M1 hits (the last is a falling lump with no hand, as he asked). He replaced Z (the donut fist) with Yaki Mochi: approved (260 damage, 26 stamina, 8 s, stagger 80, range 180). X Yanagi Mochi: built, waiting (90, 90 and 162 damage, 32 stamina, 12 s, fan range 135; knockdown 1.3 s on weak enemies only). C Zan Giri Mochi: built, waiting (88 to anyone rolled over on the way, 272 for the slam, 40 stamina, 16 s, rush up to 170, the fist lands 82 ahead, slam radius 72; knockdown 1.3 s on weak enemies only). Passive, body reshaping (Nick's pick): every 8 s a hole opens where the next blow comes and it does half damage and poise; blocked or parried blows leave it for later. Still to do: tools/test_mochi.js, online test.
+
+## Awakening (Mochi mastery max: the form key)
+
+20 s awake, then 60 s of rest, as the Ice. Built one move at a time, each shown to Nick. **Do not publish before X and C are built.**
+Test: `node tools/test_mochi_awake.js` and `... online` (needs `peer`, PEER_DIR).
+
+- Z, Nagare Mochi (Nick's pick "Sticky sea"): the ground turns to mochi and flows 220 forward; ropes wind up whoever it reaches and hold them 2.2 s (captains less, a boss never), then squeeze. 420 damage (quarter on catching, the rest on the squeeze), 40 stamina, 12 s. Film shown, waiting.
+- X, C: still the normal ones while awake.
