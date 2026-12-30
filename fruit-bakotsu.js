@@ -210,18 +210,30 @@
       W.noise(.8, .32, 3400); W.noise(.3, .24, 7000); W.tone(40, 1, 'sine', .33, -14); W.tone(1500, .4, 'triangle', .1, -1200); W.shake(24); W.freeze(.18);
     }
   }
-  // the ghost fire of the awakened horse: tongues that lick up and stream back, each one shape in three shades
-  function wisps(g, x, y, k, now) {
-    for (let i = 0; i < 5; i++) {
-      const q = (now / (460 + 140 * rnd(i + 4)) + rnd(i + 11)) % 1, bx = x + k * (20 - i * 12), h = (24 + 40 * rnd(i + 2)) * sin(PI * min(1, q * .75 + .22)), w = 9 - q * 4;
-      const L = [], R = [];
-      for (let j = 0; j <= 8; j++) { // an S that leans back, fat at the foot, running out to a point
-        const u = j / 8, cx = bx - k * u * u * h * .9 + sin(u * 6 - now / 90 + i * 2) * 5 * u, cy = y - h * u, ww = w * (1 - u) ** .7 * (1 + .25 * sin(u * 9 - now / 70 + i));
-        L.push([cx - ww, cy]); R.push([cx + ww, cy]);
+  // the ghost fire of the awakened horse: real fire on the game's own pixel grid. A hot bed at the foot, torn by noise that climbs through it,
+  // so tongues lick up, pinch off and die; five shades from a white heart to a dark green edge, and embers carried off above
+  const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const noise = (x, y) => { const i = floor(x), j = floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), p = hash(i, j), q = hash(i + 1, j), r = hash(i, j + 1), t = hash(i + 1, j + 1); return p + (q - p) * a + (r - p) * b + (p - q - r + t) * a * b; };
+  const HEAT = [.16, .3, .52, .78, 1.02]; // where each shade begins, from the edge (FIRE[4]) to the heart (FIRE[0])
+  // x, y = the middle of its foot; k = the way the horse faces; half = half its width; high = how tall; lean = how far the flames stream back
+  function blaze(g, x, y, k, half, high, lean, now, seed) {
+    const t = now / 1000, X = ev(x), Y = ev(y), reach = ev(half + high * lean), was = g.globalAlpha;
+    for (let h = -6; h <= high * 1.25; h += 2) {
+      const up = max(0, h) / high; let run = -1, from = 0;
+      const out = (dx) => { if (run < 0) return; g.globalAlpha = was * (run === 0 ? .8 : run === 1 ? .92 : 1); g.fillStyle = FIRE[4 - run]; g.fillRect(X + from, Y - h, dx - from, 2); };
+      for (let dx = -half - 8 - (k > 0 ? reach - half : 0); dx <= half + 8 + (k < 0 ? reach - half : 0); dx += 2) {
+        // where this pixel's fire was born: flames stream back as they climb, and wander
+        const sway = (noise(dx * .045 + seed, h * .05 - t * 2.2) - .5) * 22 * up, sx = dx + k * max(0, h) * lean + sway, wide = half * (1 - up * .45);
+        let v = 1.12 - (sx / wide) * (sx / wide) - up * .9; if (h < 0) v += h * .12;
+        const n = noise(sx * .13 + seed, h * .05 - t * 4) * .66 + noise(sx * .27, h * .12 - t * 7.5) * .34;
+        v = v * .9 + (n - .5) * (1.25 + up * 2.2);
+        let c = -1; for (let i = 0; i < HEAT.length && v > HEAT[i]; i++) c = i;
+        if (c !== run) { out(dx); run = c; from = dx; }
       }
-      const shape = (grow, thin) => L.map(([px, py], j) => [(px + R[j][0]) / 2 - (R[j][0] - px) / 2 * thin - grow, py]).concat(R.map(([px, py], j) => [(px + L[j][0]) / 2 + (px - L[j][0]) / 2 * thin + grow, py]).reverse(), [[bx, y + 6 + grow]]);
-      poly(g, shape(2, 1), FIRE[4]); poly(g, shape(0, 1), FIRE[3]); poly(g, shape(0, .55), FIRE[2]); if (q < .5) poly(g, shape(0, .2), FIRE[1]);
+      out(half + 10 + (k < 0 ? reach - half : 0));
     }
+    g.globalAlpha = was;
+    for (let i = 0; i < 16; i++) { const u = (t * (.7 + rnd(i + seed) * .8) + rnd(i + seed + 3)) % 1, ex = x + (rnd(i + seed + 7) - .5) * half * 2 - k * u * u * high * (lean + .3) + sin(u * 9 + i) * 5, ey = y - 6 - u * high * 1.5; dot(g, ex, ey, u < .35 ? 4 : 2, FIRE[u < .35 ? 1 : u < .7 ? 2 : 3], u < .2 ? 4 : 2); }
   }
   // the picture of it, mine or a friend's: from where the rider stood to as far as he has been
   function stormSeen(p, m, now, W) {
@@ -1248,6 +1260,7 @@
   function body(ctx, p, s, o, fx, clip, now, S, W) {
     if (p.fruit !== 'bakotsu') return blows(ctx, p, s, o, fx, clip, now, S, W, null);
     const me = p === W.player, h = me ? p.bkH | 0 : (p.fk && p.fk[4]) | 0, q = pace(p, now);
+    if (!(me ? p.awake > 0 : p.fk && p.fk[5])) q.woke = 0;
     if (h !== q.h) { q.h = h; if (SHIFTS.length < 8) SHIFTS.push({ p, t0: now }); }
     const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
     if (p.state === 'attack' && p.move && clip === 'cast:bakowz') stormSeen(p, p.move, now, W);
@@ -1255,11 +1268,13 @@
     if (!seat) return false;
     const y = p.y - ((fx && fx.lift) || 0), awake = me ? p.awake > 0 : !!(p.fk && p.fk[5]);
     if (awake) { // awakened: ghost fire pours off the horse
-      wisps(ctx, p.x - seat.k * 2, y - 4, seat.k, now);
+      // it bursts up as he wakes, then burns steadily; at a run it lies back
+      if (!q.woke) q.woke = now; const flare = max(0, 1 - (now - q.woke) / 800);
+      blaze(ctx, p.x - seat.k * 4, y - 2, seat.k, 42 + flare * 18, 96 + flare * 70, .3 + seat.go * .9, now, 3);
       if (seat.go > 0) mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x - seat.k * 22, y, seat.k, seat.ph, seat.go, now, FIRE[3], .4);
     }
     mounted(ctx, s, { ...o, dir: seat.k > 0 ? 1 : 3 }, p.x, y, seat.k, seat.ph, seat.go, now);
-    if (awake) flames(ctx, p.x, y - 2, 14, 64, 26, now, 29);
+    if (awake) blaze(ctx, p.x + seat.k * 4, y + 4, seat.k, 28, 12, .2 + seat.go * .8, now, 41); // and round the hooves, in front
     if (clip === 'cast:bakohz' && p.state === 'attack' && p.move) click(ctx, p, p.move, seat.k, y - HYB.back - seat.go * abs(sin(seat.ph * PI * 2)) * 3 + 1);
     return true;
   }
