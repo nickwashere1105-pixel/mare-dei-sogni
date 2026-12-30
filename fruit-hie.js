@@ -125,6 +125,7 @@
 
   // ---------- the pirate during a blow ----------
   function body(ctx, p, s, o, fx, clip, now, S, W) {
+    if (p.state === 'attack' && p.move && clip === 'cast:hie_pheasant' && p.t < p.move.wu) return gathering(ctx, p, s, o, fx);
     if (p.state === 'attack' && p.move && clip === 'cast:hie_partisan' && p.t < p.move.wu) return forming(ctx, p, s, o, fx);
     if (p.state === 'attack' && p.move && (clip === 'cast:hie_icetime' || clip === 'cast:hie_iceage') && p.t < p.move.wu) return calling(ctx, p, s, o, fx);
     if (p.state !== 'attack' || !p.move) return false;
@@ -602,6 +603,202 @@
     for (let i = 0; i < 9; i++) { const u = (now / 1100 + rnd(i * 4.3)) % 1; dot(g, i % 2 ? C.w : C.a, x + (rnd(i * 7.9) - .5) * r * 2.6 + Math.sin(u * 6 + i) * 3, y - 42 + u * 40, i % 4 ? 2 : 4, i % 4 ? 2 : 4); }
   }
 
+  // ================= the Awakening: hold the form key at full mastery. 20 s awake, then 60 s of rest. New abilities on Z X C =================
+  const AWAKE = { time: 20, cd: 60 };
+  // Z awakened, Ice Block: Pheasant Beak. path / burst = shares of its damage · far = how far it flies · fly = seconds in the air
+  const BEAK = { path: .6, burst: .5, far: 225, fly: .85, wide: 36, blast: 82 };
+  casts.hie_pheasant = [[0, {}], [.3, { r: [-2, -6], l: [0, -6], lean: -2, crouch: 4, wide: 5 }], [.7, { r: [-3, -12], l: [1, -12], lean: -5, hop: 3, wide: 5 }], [1, { r: [-5, -13], l: [-1, -13], lean: -7, hop: 5, wide: 6 }], [1.2, { r: [14, 1], l: [11, 3], lean: 8, crouch: 3, wide: 7 }], [2.2, { r: [14, 3], l: [11, 5], lean: 7, crouch: 3, wide: 7 }], [2.6, { r: [8, 4], l: [4, 4], lean: 3, wide: 4 }], [3, {}]];
+  const beak = K.move('Ice Block: Pheasant Beak', 'A giant pheasant of ice builds itself over you, flies through everyone ahead and bursts into a glacier.', 'hie_pheasant', 420, [.95, .5, .4], 40, 120, 12, { short: 'Pheasant Beak' });
+
+  // ---- the bird is painted pixel by pixel on its own small sheet (one of its pixels = 2 of the world), facet by facet, so that it is one clear piece of ice ----
+  const BW = 250, BH = 210, OX = 128, OY = 112, ICEC = ['#163e78', '#2668a8', '#3f9fd0', '#6fd0e6', '#a9eef0', '#dafcfa', '#ffffff'];
+  const rgb = ICEC.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  let sheetB = null;
+  const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  // a blade of crystal from root to tip: a lit face and a shaded face meeting in a ridge
+  function blade(L, rx, ry, tx, ty, w, lit, far) {
+    const dx = tx - rx, dy = ty - ry, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, up = ny < 0 ? 1 : -1, mx = rx + dx * .34, my = ry + dy * .34;
+    L.push({ p: [[rx, ry], [mx + nx * w * up, my + ny * w * up], [tx, ty]], tone: lit - (far ? 2 : 0), far, ax: [rx, ry, tx, ty] });
+    L.push({ p: [[rx, ry], [tx, ty], [mx - nx * w * up * .8, my - ny * w * up * .8]], tone: lit - 2 - (far ? 1 : 0), far, ax: [rx, ry, tx, ty] });
+  }
+  const gem = (L, pts, tone) => L.push({ p: pts, tone, ax: [pts[0][0], pts[0][1], pts[(pts.length / 2) | 0][0], pts[(pts.length / 2) | 0][1]] });
+  // side view, facing right. flap(lag) = +1 wings high .. -1 wings down; wave = the tail following
+  function sideBird(flap, wave) {
+    const L = [], W = (sx, sy, list, far) => { for (const [x, y, w, tone, lag] of list) { const s = flap(lag), tx = sx + x - (1 - s) * 10, ty = sy + y * (s >= 0 ? .22 + .78 * s : .22 + .62 * s); blade(L, sx - 2, sy, tx, ty, w * (.8 + .2 * Math.abs(s)), tone, far); } };
+    W(12, -5, [[-24, -46, 7, 5, .05], [-7, -56, 8, 5, .08], [10, -54, 7, 4, .1], [21, -38, 6, 4, .06]], true);
+    [[-72, -14, 7, 5], [-90, 4, 8, 4], [-74, 24, 7, 4], [-48, 32, 5, 3]].forEach(([x, y, w, tone], i) => blade(L, -12, 2, x, y + wave(Math.abs(x) / 90 + i * .12) * Math.abs(x) * .16, w, tone));
+    gem(L, [[-22, 2], [-8, -10], [10, -9], [2, 1]], 5); gem(L, [[10, -9], [26, -1], [2, 1]], 4); gem(L, [[-22, 2], [2, 1], [-5, 13]], 3); gem(L, [[2, 1], [26, -1], [14, 11], [-5, 13]], 2);
+    gem(L, [[8, -7], [24, -22], [30, -15], [18, -2]], 5); gem(L, [[18, -2], [30, -15], [32, -9], [24, 3]], 3);
+    blade(L, 28, -20, 12, -40, 4, 6); blade(L, 33, -22, 24, -45, 4, 5);
+    gem(L, [[23, -20], [33, -25], [43, -18], [32, -15]], 6); gem(L, [[23, -20], [32, -15], [35, -10], [27, -11]], 3);
+    blade(L, 37, -19, 68, -13, 5.5, 6); blade(L, 35, -14, 58, -6, 3, 4);
+    W(-2, -3, [[-48, -42, 8, 5, .02], [-33, -68, 10, 6, .05], [-10, -76, 10, 6, .09], [9, -62, 8, 5, .12], [19, -36, 6, 5, .1]], false);
+    return { L, eye: [35, -19] };
+  }
+  // seen from above, flying toward +x: for when it goes up or down the screen
+  function topBird(flap, wave) {
+    const L = [];
+    [[-78, 0, 8, 5], [-64, -20, 6, 4], [-64, 20, 6, 4]].forEach(([x, y, w, tone], i) => blade(L, -10, 0, x, y + wave(.6 + i * .12) * 10, w, tone));
+    for (const d of [-1, 1]) for (const [x, y, w, tone, lag] of [[-64, 40, 8, 5, .02], [-50, 62, 9, 6, .05], [-30, 76, 9, 5, .09], [-8, 68, 7, 5, .11], [8, 40, 5, 4, .08]]) { const s = flap(lag), o = .45 + .55 * Math.abs(s); blade(L, 0, d * 5, x - (1 - s) * 9, d * y * o, w * o, d < 0 ? tone : tone - 1); }
+    gem(L, [[-20, 0], [0, -11], [8, 0]], 5); gem(L, [[-20, 0], [8, 0], [0, 11]], 3); gem(L, [[0, -11], [24, 0], [8, 0]], 6); gem(L, [[8, 0], [24, 0], [0, 11]], 4);
+    gem(L, [[20, -5], [34, -8], [44, 0], [24, 0]], 6); gem(L, [[20, 5], [24, 0], [44, 0], [34, 8]], 4);
+    blade(L, 28, -4, 10, -18, 3.5, 5); blade(L, 28, 4, 10, 18, 3.5, 4); blade(L, 42, 0, 72, 0, 4.5, 6);
+    return { L, eye: [36, -4] };
+  }
+  // st: face · flap · wave · build (0..1, shards flying together) · burst (0..1, flying apart) · t
+  function paintBird(st) {
+    if (!sheetB) { sheetB = document.createElement('canvas'); sheetB.width = BW; sheetB.height = BH; }
+    const c = Math.cos(st.face), sn = Math.sin(st.face), side = Math.abs(c) > .5, B = (side ? sideBird : topBird)(st.flap, st.wave);
+    const flip = side && c < 0 ? -1 : 1, rot = side ? Math.atan2(sn, Math.abs(c)) * .45 + (st.pitch || 0) : st.face, cr = Math.cos(rot), sr = Math.sin(rot);
+    const g = sheetB.getContext('2d'), img = g.createImageData(BW, BH), d = img.data, id = new Int16Array(BW * BH).fill(-1);
+    const place = (x, y) => { const X = x * cr - y * sr, Y = x * sr + y * cr; return [OX + X * flip, OY + Y]; };
+    B.L.forEach((F, i) => {
+      let pts = F.p.map(([x, y]) => place(x, y));
+      const fly = st.build < 1 ? 1 - smooth(st.build * 1.55 - (i % 9) * .06) : st.burst || 0;
+      if (fly > 0) { // a shard on its own: away from the body along its own line, turning
+        const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, a = i * 2.39996, far = 55 + rnd(i * 3.1) * 60, turn = fly * (i % 2 ? 4 : -4), ct = Math.cos(turn), st_ = Math.sin(turn), ox = Math.cos(a) * far * fly, oy = Math.sin(a) * far * .7 * fly + (st.burst ? 46 * fly * fly : 0), k = st.burst ? 1 - .5 * fly : 1 - .35 * fly;
+        pts = pts.map(([x, y]) => [mx + ox + ((x - mx) * ct - (y - my) * st_) * k, my + oy + ((x - mx) * st_ + (y - my) * ct) * k]);
+      }
+      let lo = 1e9, hi = -1e9; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+      const a0 = place(F.ax[0], F.ax[1]), a1 = place(F.ax[2], F.ax[3]), ax = a1[0] - a0[0], ay = a1[1] - a0[1], al = ax * ax + ay * ay || 1, al_ = Math.sqrt(al);
+      for (let y = Math.max(1, Math.ceil(lo)); y <= Math.min(BH - 2, Math.floor(hi)); y++) {
+        const xs = []; for (let n = 0; n < pts.length; n++) { const [x0, y0] = pts[n], [x1, y1] = pts[(n + 1) % pts.length]; if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y)) xs.push(x0 + (y - y0) / (y1 - y0) * (x1 - x0)); }
+        xs.sort((a, b) => a - b);
+        for (let n = 0; n + 1 < xs.length; n += 2) for (let x = Math.max(1, Math.round(xs[n])); x <= Math.min(BW - 2, Math.round(xs[n + 1])); x++) {
+          // how the light goes through it: brighter toward the point, a dark heart near the root, slanting veins, a glint that travels over the whole bird
+          const along = ((x - a0[0]) * ax + (y - a0[1]) * ay) / al, across = Math.abs((x - a0[0]) * ay - (y - a0[1]) * ax) / al_;
+          let tone = F.tone + (along > .72 ? 1 : along < .16 ? -1 : 0);
+          if (along > .2 && along < .55 && across > 1.5 && across < 4.5 && (i % 3)) tone -= 1;
+          const vein = (((x * 2 + y * 3 + i * 17) % 29) + 29) % 29; if (vein < 2 && along > .12) tone += 2; else if (vein > 26) tone -= 1;
+          if (rnd(x * 3.7 + y * 9.1 + i) > .965) tone += 2;
+          const gl = x * flip * .55 + y * .35 - ((st.t * 240) % 260 - 120) - OX * flip * .55 - OY * .35; if (gl > 0 && gl < 9) tone += gl < 4 ? 3 : 1;
+          tone = Math.max(0, Math.min(6, tone));
+          const q = (y * BW + x) * 4, col = rgb[tone]; d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = F.far ? 215 : tone >= 5 ? 250 : 222; id[y * BW + x] = i;
+        }
+      }
+    });
+    // the edges: a white line where one face catches the light against the next, a dark blue rim round the whole
+    const set = (p, col) => { d[p * 4] = col[0]; d[p * 4 + 1] = col[1]; d[p * 4 + 2] = col[2]; d[p * 4 + 3] = 255; }, K_ = [22, 52, 104];
+    for (let y = 1; y < BH - 1; y++) for (let x = 1; x < BW - 1; x++) {
+      const p = y * BW + x, me = id[p];
+      if (me < 0) { if (id[p - 1] >= 0 || id[p + 1] >= 0 || id[p - BW] >= 0 || id[p + BW] >= 0) set(p, K_); continue; }
+      const above = id[p - BW], left = id[p - flip];
+      if (above >= 0 && above !== me) set(p, me > above ? rgb[6] : rgb[1]); else if (left >= 0 && left !== me && me > left) set(p, rgb[5]); else if (above < 0) set(p, rgb[6]); else if (id[p - 2 * BW] < 0) set(p, rgb[5]);
+    }
+    if (!st.burst && st.build >= 1) { const [ex, ey] = place(B.eye[0], B.eye[1]).map(Math.round); for (const [a, b, col] of [[0, 0, K_], [1, 0, K_], [0, 1, K_], [1, 1, [255, 255, 255]]]) set((ey + b) * BW + ex + a, col); }
+    g.putImageData(img, 0, 0); return sheetB;
+  }
+  // the bird at (x, y) on the ground plan, h above it
+  function drawBird(g, x, y, h, st) { const c = paintBird(st), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(c, even(x - OX * 2), even(y - h - OY * 2), BW * 2, BH * 2); g.imageSmoothingEnabled = sm; }
+  const flapAt = (cycle) => (lag) => Math.cos((cycle - lag * 2.2) * 6.283);
+  const waveAt = (t) => (lag) => Math.sin(t * 9 - lag * 4);
+  // before it flies it stands in the air above you, building itself out of shards
+  const HIGH = 74;
+  function gathering(ctx, p, s, o, fx) {
+    const m = p.move, t = p.t, k = Math.min(1, t / m.wu), { R } = painted(s, o), X = Math.round(p.x), Y = Math.round(p.y), c = Math.cos(p.face), sn = Math.sin(p.face);
+    ground(ctx, p.x, p.y, .4 + k * .9, .85 * Math.min(1, k * 2));
+    const ring = (front) => stockade(ctx, p.x, p.y, front, Math.min(1, k * 1.5));
+    ring(false); blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), false);
+    if (!window.PX.stand(ctx, R, X, Y, fx.tint, fx.alpha)) window.PX.place(ctx, R, { x: X - 24, y: Y - 61 });
+    ring(true); blizzard(ctx, p.x, p.y, t, Math.min(1, k * 1.6), true);
+    // the wings stay shut while it builds, then are thrown open past where they rest
+    const open = k < .72 ? -.15 : k < .9 ? -.15 + 1.45 * smooth((k - .72) / .18) : 1.3 - .3 * smooth((k - .9) / .1);
+    drawBird(ctx, p.x - c * 8, p.y - sn * 8, HIGH + 8 * smooth(k), { face: p.face, t, build: Math.min(1, k / .72), flap: () => open, wave: waveAt(t), pitch: side3(c) * -.22 * smooth((k - .6) / .4) });
+    for (let i = 0; i < 40; i++) { const u = (t * 2.1 + rnd(i * 3.3)) % 1, a = i * 2.4, r = (1 - u) * 130 * (1 - k * .5); if (k < .8) dot(ctx, i % 3 ? C.a : C.w, p.x + Math.cos(a) * r, p.y - HIGH - 30 + Math.sin(a) * r * .6, u > .6 ? 4 : 2, u > .6 ? 4 : 2); }
+    return true;
+  }
+  const side3 = (c) => (Math.abs(c) > .5 ? 1 : 0);
+
+  // ---- the flight ----
+  const BIRDS = [];
+  function launch(c, m, mine, W) {
+    const cs = Math.cos(c.a), sn = Math.sin(c.a); let far = 0;
+    while (far < BEAK.far && W.clear(c.x, c.y, c.x + cs * (far + 15), c.y + sn * (far + 15))) far += 15;
+    BIRDS.push({ x0: c.x, y0: c.y, a: c.a, far: Math.max(30, far), t: 0, born: performance.now(), mine, m, done: new Set(), ice: [], hit: false });
+    add({ kind: 'flash', x: Math.round(c.x), y: Math.round(c.y), t0: performance.now() }); add({ kind: 'ring', x: Math.round(c.x), y: Math.round(c.y), t0: performance.now() });
+    if (near({ x: c.x, y: c.y }, W)) { W.shake(8); W.noise(.7, .2, 700); W.tone(880, .5, 'sawtooth', .05, 900); W.tone(1760, .45, 'triangle', .05, -900, .08); }
+  }
+  // where it is at time t: it starts high, and dives harder and harder
+  const whereB = (q) => { const k = Math.min(1, q.t / BEAK.fly), d = q.far * (k * .35 + k * k * .65); return { k, d, x: q.x0 + Math.cos(q.a) * d, y: q.y0 + Math.sin(q.a) * d, h: k < .7 ? HIGH + 8 - (HIGH - 26) * smooth(k / .7) : 34 - 30 * smooth((k - .7) / .3) }; };
+  const strikeB = (W, q, t, share, more) => W.damage(t, { ...q.m, m: share, lunge: 0, type: 'fruit', fruit: 'hie', clip: 'cast:hie_pheasant', bird: 1, stag: q.m.stag, knock: .1, ...more }, Math.atan2(t.y - q.y0, t.x - q.x0));
+  function birds(W, dt) {
+    for (let n = BIRDS.length - 1; n >= 0; n--) {
+      const q = BIRDS[n]; q.t += dt; const P = whereB(q);
+      if (!q.hit) {
+        // ice bursts out of the ground under it, taller the farther it gets
+        while (q.ice.length * 21 + 26 < P.d) { const i = q.ice.length, d = i * 21 + 26, side = i % 2 ? 1 : -1, off = 7 + rnd(i * 4.1) * 12; q.ice.push({ x: q.x0 + Math.cos(q.a) * d - Math.sin(q.a) * off * side, y: q.y0 + Math.sin(q.a) * d + Math.cos(q.a) * off * side * .7, w: 12 + rnd(i) * 10, h: 20 + i * 4 + rnd(i * 7) * 14, lean: Math.cos(q.a) * .35 + side * .18, at: q.t }); if (near(q, W)) { W.noise(.12, .1, 2400 + i * 200); W.shake(3); } }
+        if (q.mine) for (const t of W.targets()) { if (q.done.has(t)) continue; const cs = Math.cos(q.a), sn = Math.sin(q.a), along = (t.x - q.x0) * cs + (t.y - q.y0) * sn, off = Math.abs((t.x - q.x0) * sn - (t.y - q.y0) * cs); if (along < 0 || along > P.d + 20 || off > BEAK.wide + t.r || !W.clear(q.x0, q.y0, t.x, t.y)) continue; q.done.add(t); strikeB(W, q, t, BEAK.path); }
+        if (P.k >= 1) {
+          q.hit = true; q.at = q.t; q.x = P.x; q.y = P.y;
+          if (q.mine) for (const t of W.targets()) if (Math.hypot(t.x - P.x, t.y - P.y) - t.r < BEAK.blast && W.clear(P.x, P.y, t.x, t.y)) strikeB(W, q, t, BEAK.burst, { burst: 1, uid: {} });
+          const at = { x: Math.round(P.x), y: Math.round(P.y), t0: performance.now() }; add({ kind: 'sheet', ...at }); add({ kind: 'snow', ...at }); add({ kind: 'burst', ...at, y: at.y - 24 }); add({ kind: 'burst', ...at, y: at.y - 80 }); add({ kind: 'smash', ...at, y: at.y - 30 });
+          if (near(q, W)) { add({ kind: 'flash', ...at }); W.shake(14); W.noise(.9, .26, 300); W.noise(.6, .2, 3200); W.tone(48, .7, 'sine', .18, -16); [1318, 1760, 2349, 2637].forEach((f, i) => W.tone(f, .28, 'triangle', .04, 60, i * .06)); }
+        }
+      } else if (q.t - q.at > 2.2) {
+        for (const c of CROWN) if (near(q, W) || q.mine) add({ kind: 'break', x: Math.round(q.x + c[0]), y: Math.round(q.y + c[1] - c[3] * .4), t0: performance.now(), seed: c[3] });
+        add({ kind: 'rubble', x: Math.round(q.x), y: Math.round(q.y), t0: performance.now() }); if (near(q, W)) { W.shake(5); W.noise(.4, .18, 3000); }
+        BIRDS.splice(n, 1);
+      }
+    }
+  }
+  // the glacier it becomes: [across, down, wide, high, lean, when]
+  const CROWN = [[-20, -14, 30, 92, -.3, 40], [20, -16, 30, 100, .28, 70], [0, -8, 40, 140, .02, 0], [-46, -2, 26, 64, -.55, 90], [46, -4, 26, 68, .55, 110], [-30, 12, 20, 36, -.45, 130], [30, 13, 20, 38, .45, 150], [0, 18, 22, 28, .05, 170], [-64, 8, 14, 26, -.7, 190], [64, 8, 14, 28, .7, 200]];
+  function birdThings(put, ctx, W) {
+    for (const q of BIRDS) {
+      for (const c of q.ice) { const age = q.t - c.at, fade = q.hit ? Math.max(0, 1 - (q.t - q.at - 1.6) * 2) : 1; if (fade > 0) put(c.y, () => prism(ctx, c.x, c.y, c.w, c.h, c.lean, overshoot(age * 1000) * Math.min(1, fade)), q); }
+      if (!q.hit) {
+        const P = whereB(q);
+        put(P.y + 30, () => {
+          for (let i = 1; i < 10; i++) { const d = Math.max(0, P.d - i * 13), x = q.x0 + Math.cos(q.a) * d, y = q.y0 + Math.sin(q.a) * d; puff(ctx, x + Math.sin(i * 2 + q.t * 9) * 8, y - P.h - 6, 30 - i * 2, .5 - i * .045); dot(ctx, i % 2 ? C.w : C.a, x + (rnd(i * 3.3) - .5) * 40, y - P.h + (rnd(i * 8.1) - .5) * 44 + i, i < 5 ? 6 : 4, i < 5 ? 4 : 2); }
+          // two great beats, and the wings swept right back for the last of the dive
+          const beat = flapAt(q.t * 2.6), tuck = smooth((P.k - .72) / .28);
+          drawBird(ctx, P.x, P.y, P.h, { face: q.a, t: q.t, build: 1, flap: (lag) => beat(lag) * (1 - tuck) + .25 * tuck, wave: waveAt(q.t), pitch: side3(Math.cos(q.a)) * (.1 + .35 * tuck) });
+        }, q);
+      } else {
+        const age = (q.t - q.at) * 1000;
+        if (q.t - q.at < .45) put(q.y + 40, () => drawBird(ctx, q.x, q.y, 6, { face: q.a, t: q.t, build: 1, burst: (q.t - q.at) / .45, flap: () => .4, wave: waveAt(q.t) }), q);
+        for (const [dx, dy, w, h, lean, when] of CROWN) put(q.y + dy, () => placed(ctx, q.x + dx, q.y + dy, w, h, lean, overshoot(age - when), W.crew()), q);
+      }
+    }
+  }
+  // the view draws back while the bird is up, so that all of it is seen
+  let wide = 1;
+  function zoom(Z, W) {
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_pheasant' && p.t < p.move.wu, want = casting ? 1 + .35 * smooth(p.t / .6) : BIRDS.some((q) => (!q.hit || q.t - q.at < .9) && near({ x: q.x0, y: q.y0 }, W)) ? 1.35 : 1;
+    wide += Math.max(-.012, Math.min(.03, want - wide)); Z.v = Math.max(Z.v, Math.round(wide * 32) / 32);
+  }
+  function birdUnder(ctx) {
+    for (const q of BIRDS) if (!q.hit) { const P = whereB(q); ground(ctx, P.x, P.y, .5, .5); ctx.fillStyle = 'rgba(10,30,60,.28)'; for (let y = -10; y <= 10; y += 2) { const w = even(52 * Math.sqrt(1 - (y * y) / 121)); ctx.fillRect(even(P.x - w), even(P.y + y), w * 2, 2); } }
+    for (const q of BIRDS) { if (q.hit) { const age = (q.t - q.at) * 1000; shock(ctx, q, age, 130); shock(ctx, q, age - 130, 190); } }
+  }
+
+  // ---- being awake: the ground freezes under you, the air is cold round you ----
+  const TRAIL = [];
+  const awakeOf = (q, me) => (q === me ? q.awake > 0 : !!(q.fk && q.fk[0]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const max = (window.COMBAT.FRUITS.hie.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Ice mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    const at = { x: Math.round(p.x), y: Math.round(p.y), t0: performance.now() }; for (const kind of ['flash', 'ring', 'sheet', 'snow', 'shatter']) add({ kind, ...at }); add({ kind: 'burst', ...at, y: at.y - 26 });
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#d6fbf4', true); W.shake(10); W.noise(1, .22, 260); W.tone(60, .7, 'sine', .15, -18); [880, 1175, 1568, 2093].forEach((f, i) => W.tone(f, .3, 'triangle', .04, 80, i * .08));
+    return true;
+  }
+  function awakeTick(p, dt) {
+    if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = Math.max(0, (p.awakeCd || 0) - dt);
+  }
+  function trail(W) {
+    const now = performance.now();
+    for (let i = TRAIL.length - 1; i >= 0; i--) if (now - TRAIL[i].born > 2600) TRAIL.splice(i, 1);
+    for (const [id, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) { const last = TRAIL.findLast((f) => f.id === id); if (!last || Math.hypot(q.x - last.x, q.y - last.y) > 22 || now - last.born > 900) TRAIL.push({ id, x: q.x, y: q.y, born: now }); }
+  }
+  function awakeUnder(ctx, now) { for (const f of TRAIL) { const age = now - f.born; ground(ctx, f.x, f.y + 2, Math.min(.62, .2 + age / 300), Math.min(.8, (2600 - age) / 700)); } }
+  function awakeThings(put, ctx, W) {
+    const now = performance.now();
+    for (const [, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) put(q.y + 1, () => { cold(ctx, q.x, q.y, now / 1000, 1); for (let i = 0; i < 5; i++) { const a = now / 600 + i * 1.2566, back = Math.sin(a) < 0; if (!back) continue; crystal(ctx, q.x + Math.cos(a) * 22, q.y - 26 + Math.sin(a) * 9, 14, Math.cos(a) * .2); } }, q);
+    for (const [, q] of W.crew()) if (q.fruit === 'hie' && q.state !== 'dead' && awakeOf(q, W.player)) put(q.y + 2, () => { for (let i = 0; i < 5; i++) { const a = now / 600 + i * 1.2566; if (Math.sin(a) >= 0) crystal(ctx, q.x + Math.cos(a) * 22, q.y - 14 + Math.sin(a) * 9, 14, Math.cos(a) * .2); } }, q);
+  }
+
   // ================= sounds =================
   const near = (q, W) => Math.hypot(q.x - W.player.x, q.y - W.player.y) < 340;
   const swingSound = (n, W) => { W.noise(.09 + n * .02, .07, 3800 - n * 500); W.tone(1500 - n * 220, .07, 'triangle', .035, -500); };
@@ -611,27 +808,30 @@
   K.add({
     id: 'hie',
     fruit: {
-      name: 'Hie Hie no Mi', type: 'Logia', rarity: 'epic', special: 1.15, color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', moves: [partisan, iceTime, iceAge],
+      name: 'Hie Hie no Mi', type: 'Logia', rarity: 'epic', special: 1.15, color: '#aef2e2', dark: '#3b5f93', role: 'Ice and control', moves: [partisan, iceTime, iceAge], awake: [beak, iceTime, iceAge],
       passive: 'The sea freezes under your feet, so you can walk on it. Enemies who come close move slower.', desc: 'A pale fruit covered in hoarfrost that never melts.',
     },
     icons: { fruit_hie: window.PX && window.PX.ICONS.fruit },
     casts,
     status: { hie_chill: { slow: Z.slow, max: Z.chill, draw: chill }, hie_freeze: { hold: true, max: X.hold, draw: block }, hie_age: { hold: true, max: AGE.hold, draw: block }, hie_frost: { slow: NEAR.slow, max: .6, draw: frosted } },
     floor: water,
-    cast: (F, move, c, mine, W) => { if (move.cast === 'hie_partisan') loose(c, move, mine); else if (move.cast === 'hie_icetime') freeze(c, move, mine, W); else if (move.cast === 'hie_iceage') age(c, move, mine, W); else return false; return true; },
+    cast: (F, move, c, mine, W) => { if (move.cast === 'hie_partisan') loose(c, move, mine); else if (move.cast === 'hie_icetime') freeze(c, move, mine, W); else if (move.cast === 'hie_iceage') age(c, move, mine, W); else if (move.cast === 'hie_pheasant') launch(c, move, mine, W); else return false; return true; },
     sound: () => true,
-    world: (W, dt) => { fly(W, dt); waves(W, dt); ages(W, dt); passives(W, dt); },
-    things: (add, ctx, now, W) => { for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born, size = (e.def && e.def.scale) || 1; e.hieIce.veil = W.crew().some(([, q]) => Math.abs(q.x - e.x) < ((e.r || 7) + 30) * size && q.y - e.y < 8 && e.y - q.y < 40); if (e.marks && e.marks.hie_age) continue; add(e.y - 7, () => glacier(ctx, e, BACK, age, W.crew()), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age, W.crew()), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age, W.crew()); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of FX) if (q.kind === 'age') peaks(add, ctx, q, Math.max(0, now - q.t0), [...W.crew(), ...W.enemies().map((e) => [0, e])]); for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
+    world: (W, dt) => { fly(W, dt); waves(W, dt); ages(W, dt); passives(W, dt); birds(W, dt); trail(W); },
+    zoom, gear: wake, pack: (p) => [p.awake > 0 ? 1 : 0],
+    hud: (p, F, W) => { const max = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < max && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
+    hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
+    things: (add, ctx, now, W) => { birdThings(add, ctx, W); awakeThings(add, ctx, W); for (const e of W.enemies()) if (e.hieIce && e.alive) { const age = performance.now() - e.hieIce.born, size = (e.def && e.def.scale) || 1; e.hieIce.veil = W.crew().some(([, q]) => Math.abs(q.x - e.x) < ((e.r || 7) + 30) * size && q.y - e.y < 8 && e.y - q.y < 40); if (e.marks && e.marks.hie_age) continue; add(e.y - 7, () => glacier(ctx, e, BACK, age, W.crew()), e); add(e.y + 9, () => glacier(ctx, e, FRONT, age, W.crew()), e); } for (const q of FX) { const age = Math.max(0, now - q.t0); if (q.kind === 'path') crest(add, ctx, q, age, W.crew()); else if (q.kind === 'ring' && age < LIFE.ring) { add(q.y - 8, () => stockade(ctx, q.x, q.y, false, 1, 1 - age / LIFE.ring), q); add(q.y + 14, () => stockade(ctx, q.x, q.y, true, 1, 1 - age / LIFE.ring), q); } }  for (const q of FX) if (q.kind === 'age') peaks(add, ctx, q, Math.max(0, now - q.t0), [...W.crew(), ...W.enemies().map((e) => [0, e])]); for (const q of SPEARS) add(!q.stuck && q.gone < 90 ? Math.min(q.y, q.py - 1) : q.y, () => flying(ctx, q), q); for (const q of FX) if (q.kind === 'spikes') { const k = Math.max(0, now - q.t0) / LIFE.spikes; if (k < 1) { add(q.y - 6, () => spikes(ctx, q, k, false), q); add(q.y + 8, () => spikes(ctx, q, k, true), q); } } },
     // bare hands: the four punches of the fruit. A weapon keeps its own combo, numbers and reach, and the ice grows on it
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'hie' + (n + 1), mv: M1[n] }; },
     // the hammer turns to the enemy who has been pushed or has slipped to one side, so that the last blow lands (not with a lock: then you already face your enemy)
-    tick: (p, dt, W) => { const z = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_partisan' && p.t < p.move.wu ? p.move : null; if (z) { const n = Math.min(3, Math.floor(p.t / .07) + 1); if (n > (z.formed || 0)) { z.formed = n; W.tone(1500 + n * 240, .1, 'triangle', .035, 200); W.noise(.05, .04, 6000); } } if (p.state === 'attack' && p.move && p.move.clip === 'cast:hie4' && p.t < p.move.wu && !p.lock) { let best = null, far = 52; for (const e of W.targets()) { const d = Math.hypot(e.x - p.x, e.y - p.y), off = Math.atan2(Math.sin(Math.atan2(e.y - p.y, e.x - p.x) - p.face), Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < far && Math.abs(off) < 1.75) { far = d; best = e; } } if (best) p.face = Math.atan2(best.y - p.y, best.x - p.x); } const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.hieSwung && p.t >= m.wu * .8) { m.hieSwung = 1; swingSound(n, W); } },
-    hit: (t, m, ang, dmg, W) => { if (m.spear) return { k: 'hie_chill', time: Z.chill }; if (m.age) return { k: 'hie_age', time: AGE.hold }; if (m.freeze) return { k: 'hie_freeze', time: X.hold }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
+    tick: (p, dt, W) => { awakeTick(p, dt); const z = p.state === 'attack' && p.move && p.move.clip === 'cast:hie_partisan' && p.t < p.move.wu ? p.move : null; if (z) { const n = Math.min(3, Math.floor(p.t / .07) + 1); if (n > (z.formed || 0)) { z.formed = n; W.tone(1500 + n * 240, .1, 'triangle', .035, 200); W.noise(.05, .04, 6000); } } if (p.state === 'attack' && p.move && p.move.clip === 'cast:hie4' && p.t < p.move.wu && !p.lock) { let best = null, far = 52; for (const e of W.targets()) { const d = Math.hypot(e.x - p.x, e.y - p.y), off = Math.atan2(Math.sin(Math.atan2(e.y - p.y, e.x - p.x) - p.face), Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - p.face)); if (d < far && Math.abs(off) < 1.75) { far = d; best = e; } } if (best) p.face = Math.atan2(best.y - p.y, best.x - p.x); } const m = p.move, n = p.state !== 'attack' || !m ? -1 : !bareKind(p.wb.kind) && p.claw !== 0 ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n >= 0 && !m.hieSwung && p.t >= m.wu * .8) { m.hieSwung = 1; swingSound(n, W); } },
+    hit: (t, m, ang, dmg, W) => { if (m.bird) return { k: 'hie_age', time: AGE.hold }; if (m.spear) return { k: 'hie_chill', time: Z.chill }; if (m.age) return { k: 'hie_age', time: AGE.hold }; if (m.freeze) return { k: 'hie_freeze', time: X.hold }; const p = W.player, n = !bareKind(p.wb.kind) && p.claw !== 0 && m.type === 'light' ? stepOfWeapon(p, m.clip) : nOf(m.clip); if (n < 0) return; const q = { x: Math.round(t.x - Math.cos(ang) * 4), y: Math.round(t.y - 20), n }; if (!spark(q, W)) return; if (W.keeps()) W.send('hie', 'spark', q); else W.request('hie', 'spark', q); },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('hie', 'spark', q); },
     body,
-    under: (ctx, now) => { floes(ctx, now); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
-    over: (ctx, now, W) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 720, 440); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
-    leave: () => { FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
-    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
+    under: (ctx, now) => { floes(ctx, now); awakeUnder(ctx, now); birdUnder(ctx); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'age') field(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'path') scar(ctx, q, Math.max(0, now - q.t0)); else if (q.kind === 'sheet') { const k = Math.max(0, now - q.t0) / LIFE.sheet; ground(ctx, q.x, q.y, Math.min(1.15, .35 + k * 9), Math.min(.85, (1 - k) * 3)); } else if (q.kind === 'shatter' || q.kind === 'spikes') frost(ctx, q, Math.max(0, now - q.t0) / LIFE[q.kind]); },
+    over: (ctx, now, W) => { for (const q of FX) { const k = Math.max(0, now - q.t0) / LIFE[q.kind]; if (k >= 1) continue; if (q.kind === 'spikes' || q.kind === 'path' || q.kind === 'ring' || q.kind === 'sheet') continue; if (q.kind === 'age') { const a = k * LIFE.age; if (a >= BROKEN) crumble(ctx, q, a - BROKEN); storm(ctx, q, a, W.camera()); } else if (q.kind === 'snow') snow(ctx, q, k); else if (q.kind === 'rubble') rubble(ctx, q, k); else if (q.kind === 'flash') { const was = ctx.globalAlpha, [cx, cy] = W.camera(); ctx.globalAlpha = was * .45 * (1 - k); ctx.fillStyle = '#dff8ff'; ctx.fillRect(cx - 40, cy - 40, 1360, 800); ctx.globalAlpha = was; } else if (q.kind === 'smash') { shards(ctx, q, k, 34, 56, q.x + 3); shards(ctx, { x: q.x, y: q.y - 14 }, k, 18, 38, q.y); } else if (q.kind === 'cold') cold(ctx, q.x, q.y, .4 + k, 1 - k); else if (q.kind === 'burst') burst(ctx, q, k); else if (q.kind === 'hit') sparkDraw(ctx, q, k); else if (q.kind === 'break') shards(ctx, q, k, 12, 24, q.x + q.seed); else if (k < .5) shards(ctx, { x: q.x, y: q.y - 6 }, k * 2, 16, 34, q.x); } for (const q of FX) if (q.kind === 'age') { const a = Math.max(0, now - q.t0); rim(ctx, q, a, W.camera()); stills(ctx, q, a, W.camera()); } },
+    leave: () => { BIRDS.length = 0; TRAIL.length = 0; FLOES.length = 0; FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; },
+    reset: (p, W) => { if (p && p.state !== 'dead' && water(p.x, p.y, W)) { const s = W.settle(p.x, p.y, 6); if (s) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } } FX.length = 0; SPEARS.length = 0; WAVES.length = 0; AGES.length = 0; BIRDS.length = 0; TRAIL.length = 0; if (p) p.awake = p.awakeCd = 0; },
   });
 })();
