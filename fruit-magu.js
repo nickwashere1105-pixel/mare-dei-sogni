@@ -354,7 +354,7 @@
     return (GLOW = c);
   }
   // volcanic lightning: a thin crooked white-hot channel, forks leaving it at a slant
-  function bolt(g, ax, ay, bx, by, seed) {
+  function skyBolt(g, ax, ay, bx, by, seed) {
     const L = hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L, pts = [[ax, ay]], n = max(4, round(L / 16));
     for (let i = 1; i < n; i++) { const o = (rnd(seed + i * 5) - .5) * 26; pts.push([ax + (bx - ax) * i / n + nx * o, ay + (by - ay) * i / n + ny * o]); }
     pts.push([bx, by]);
@@ -380,7 +380,7 @@
     const beat = floor(q.t / .07);
     for (const [n, v] of q.cones.entries()) { const a = q.t - v.blow - .2; if (a < 0 || a > 1.5 || rnd(beat * 7 + n * 13 + q.seed) > .42) continue;
       const x = v.x + (rnd(beat + n) - .5) * 70, y = v.y - PEAK - 130 - rnd(beat + n * 3) * 70, o = q.cones[(n + 1) % q.cones.length], across = rnd(beat * 3 + n) < .4 && o !== v;
-      bolt(g, x, y, across ? o.x : v.x + (rnd(beat * 5 + n) - .5) * 60, across ? o.y - PEAK - 120 : v.y - PEAK - 14, beat * 31 + n); }
+      skyBolt(g, x, y, across ? o.x : v.x + (rnd(beat * 5 + n) - .5) * 60, across ? o.y - PEAK - 120 : v.y - PEAK - 14, beat * 31 + n); }
     if (u >= 0 && u < .07) { const [cx, cy] = W.camera(), a = u < .035; g.fillStyle = a ? 'rgba(12,0,0,.82)' : 'rgba(255,110,20,.6)'; g.fillRect(ev(cx) - 40, ev(cy) - 40, 1360, 800);
       for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .2, r = 50 + rnd(i + 5) * 60; g.fillStyle = a ? '#fff' : '#1a0303'; for (let d = r; d < 640; d += 2) { const w = 2 + floor((d - r) / 100) * 2; g.fillRect(ev(first.x + cos(b) * d) - w / 2, ev(first.y - PEAK + sin(b) * d) - w / 2, w, w); } }
       for (const v of q.cones) { cone(g, q, v); cel(g, a ? 3 : 6, 2, v.x, v.y + 14 - PEAK, v.flip); } }
