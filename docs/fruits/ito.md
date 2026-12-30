@@ -27,8 +27,9 @@ One move at a time, each shown to Nick. Every move works with any weapon or bare
 
 ## Awakening (in progress: do not publish until Z, X and C are built)
 
-At full Ito mastery, hold the G key .6 s: 20 s awake, 60 s wait. A tap is still Sky Path (at full mastery it goes off when the key is let go). X and C are the ordinary moves until theirs are built. Nick 2026-12-30: thin strings do the attacking, no thick ones.
+At full Ito mastery, hold the G key .6 s: 20 s awake, 60 s wait. A tap is still Sky Path (at full mastery it goes off when the key is let go). C is the ordinary move until its own is built. Nick 2026-12-30: thin strings do the attacking, no thick ones.
 
 - Z, Spider's Nest (Nick picked "Cutting web"): thin lines shoot out round a patch 112 ahead (radius 100), snap tight and cut three times (110, 110, 200), one chain link for the whole move, cooldown 12, stamina 40.
+- X, God Thread: sixteen lines from your back spear everybody within 230 ahead, three blows (150, 150, 220), one chain link, cooldown 16, stamina 48.
 
 Test: `node tools/test_ito_awake.js`. Two players: not tested yet.

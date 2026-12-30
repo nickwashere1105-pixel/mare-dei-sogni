@@ -16,6 +16,9 @@ const check = (name, ok, extra = '') => { if (!ok) failed++; console.log((ok ? '
   check('three cuts: it goes on hurting', a.hp[0] > first[0] && first[0] > 0, JSON.stringify([first, a.hp]));
   check('one link of the chain for the whole nest', a.link === 1, JSON.stringify(a));
   check('it has a cooldown', a.fcd > 5, JSON.stringify(a));
+  await calm(); await T.foes([['marine', 120, 0], ['marine', 190, 60], ['marine', -90, 0], ['marine', 320, 0]]); await T.key('KeyX', 50); await run(200); a = await info(); check('awake, X is God Thread', a.clip === 'cast:itogod' && a.hp.every((h) => !h), JSON.stringify(a));
+  await run(550); const one = (await info()).hp; await run(900); a = await info(); check('it spears those ahead, not behind or too far', a.hp[0] > 0 && a.hp[1] > 0 && a.hp[2] === 0 && a.hp[3] === 0, JSON.stringify(a));
+  check('again and again, one chain link', a.hp[0] > one[0] && one[0] > 0 && a.link === 1 && a.fcd === 0, JSON.stringify([one, a]));
   await ev(() => { window.__game.player.awake = 0.5; }); await run(1200); a = await info(); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
   await calm(); await T.key('KeyG', 80); await run(150); check('during the wait the key is Sky Path at once', (await info()).clip === 'cast:itosky');
   await run(2000); await calm(); await T.key('KeyZ', 50); await run(150); check('afterwards Z is Bullet Thread again', (await info()).clip === 'cast:itobullet');
