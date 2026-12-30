@@ -45,6 +45,12 @@ async function main() {
       await press(P, 'KeyX'); await wait(100); a = await info(P); check('awake, X is the Fire Pillar', a.z === 'cast:toripillar', JSON.stringify(a)); await wait(1000); await snap(P, 'pillar'); await wait(5200);
       const c = await lost(); check('the pillar takes those round him on every side, never those far off', c[0] > 300 && c[1] > 300 && c[2] === 0, JSON.stringify(c));
       check('and heals him', await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp > .68; }), String(await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp; }))); }
+    { await P.evaluate(() => { const q = window.__game.player; q.awake = 18; q.hp = q.maxHp * .3; q.healing = null; }); const at = await calm(P); await foes([[120, 0], [-260, -90], [420, 140]], at); await wait(400);
+      await press(P, 'KeyC'); await wait(100); a = await info(P); check('awake, C is the Fire Storm', a.z === 'cast:toristorm', JSON.stringify(a)); await wait(2800); await snap(P, 'storm'); const mid = await lost(); await wait(3600); await snap(P, 'after');
+      const c = await lost(); check('the storm takes everyone on the island, near and far', mid.every((v) => v > 0), JSON.stringify(mid));
+      check('most of it comes when it bursts', c.every((v, i) => v > mid[i] * 1.8), JSON.stringify([mid, c]));
+      check('and heals him', await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp > .8; }), String(await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp; })));
+      const art = await P.evaluate(() => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.width); i.onerror = () => ok(0); i.src = 'fx/tori-storm-name.png'; })); check('the lettering of its name loads', art === 1056, String(art)); }
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends, the wings fold and the wait starts', !a.awake && !a.wings && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await hold(P, 'KeyG', 900); await wait(300); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Phoenix Brand again', (await info(P)).z === 'cast:toriz');
@@ -67,6 +73,10 @@ async function main() {
       await press(Q, 'KeyX'); await wait(1000); await snap(P, 'host-sees-pillar'); await wait(5200);
       const c = await lost(); check('a guest’s Fire Pillar hits the host’s enemies', c[0] > 300 && c[1] > 300, JSON.stringify(c));
       check('and heals the friend beside him', await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp > .55; }), String(await P.evaluate(() => { const q = window.__game.player; return q.hp / q.maxHp; }))); }
+    { await Q.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(Q); await foes([[120, 0], [-260, -90]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+      await press(Q, 'KeyC'); await wait(3300); await snap(P, 'host-sees-storm');
+      check('the host sees the storm from all the island away', await P.evaluate(() => window.TORISTORM.LIVE.length === 1 && document.getElementById('game').width > 1500), String(await P.evaluate(() => [window.TORISTORM.LIVE.length, document.getElementById('game').width]))); await wait(3600);
+      const c = await lost(); check('a guest’s Fire Storm hits the host’s enemies, turning and bursting', c.every((v) => v > 1000), JSON.stringify(c)); }
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[2] || 0));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));

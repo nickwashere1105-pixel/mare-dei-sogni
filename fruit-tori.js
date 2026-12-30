@@ -40,6 +40,7 @@
     W.noise(.3, .1, 1800); W.tone(520, .3, 'triangle', .06, 420);
   }
   function world(W, dt) {
+    window.TORISTORM.world(W, dt);
     for (let i = SHOTS.length - 1; i >= 0; i--) {
       const q = SHOTS[i]; if (q.p !== W.player || q.p.state === 'dead') { SHOTS.splice(i, 1); continue; }
       q.d += CRESCENT.speed * dt; const x = q.x + cos(q.a) * q.d, y = q.y + sin(q.a) * q.d;
@@ -104,6 +105,7 @@
   const casts = {
     toripyre: [[0, {}], [.4, { crouch: 6, wide: 6 }], [1, { crouch: 1 }], [2, { crouch: 2, wide: 5 }], [2.5, { crouch: 5, wide: 6 }], [3, {}]],
     toriz: [[0, {}], [.4, { crouch: 6, wide: 6, lean: -1 }], [.68, { crouch: 7, wide: 7, lean: -3 }], [1, { crouch: 1, lean: -2 }], [1.3, { crouch: 2, lean: -3 }], [2, { crouch: 4, lean: 5, wide: 7 }], [2.3, { crouch: 6, lean: 3, wide: 8 }], [2.7, { crouch: 3, wide: 5 }], [3, {}]],
+    toristorm: [[0, {}], [.5, { crouch: 8, wide: 8 }], [.95, { crouch: 9, wide: 9 }], [1.15, { crouch: 0, wide: 4 }], [2, { crouch: 1, wide: 4 }], [2.6, { crouch: 4, wide: 6 }], [3, {}]],
     toripillar: [[0, {}], [.5, { crouch: 7, wide: 7 }], [.95, { crouch: 8, wide: 8 }], [1.15, { crouch: 0, wide: 5 }], [2, { crouch: 1, wide: 5 }], [2.6, { crouch: 4, wide: 6 }], [3, {}]],
     toricomet: [[0, {}], [.4, { crouch: 7, wide: 7, lean: -1 }], [.75, { crouch: 8, wide: 8, lean: -3 }], [1, { crouch: 0, lean: -2 }], [1.3, { crouch: 2, lean: -2 }], [2, { crouch: 7, lean: 3, wide: 8 }], [2.35, { crouch: 6, lean: 2, wide: 8 }], [2.7, { crouch: 3, wide: 5 }], [3, {}]],
     torim1: sided(kick(12, 2)),
@@ -697,6 +699,8 @@
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toricomet') {
       comet(p, m, now); const u = (p.t - m.wu) / m.act; if (!(u >= COMET.turn && u < 1)) hybrid(ctx, p, s, o, m, now, { fire: true, hold: true }); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripillar') { pillarBody(ctx, p, s, o, m, now, W); return true; }
+    if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toristorm') { // high over his own storm, both wings beating
+      const u = moment(p, m); hybrid(ctx, p, s, o, m, now, { h: 44 * ease(p.t / m.wu) * (1 - clamp((p.t - m.wu - m.act) / m.rec, 0, 1) ** 2), up: u < 1 ? -.7 + .3 * u : u < 2 ? .5 + .6 * sin(p.t * 8) : .9 - 1.3 * ease(u - 2), calm: true, fire: true, hold: true }); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toric') { galeBody(ctx, p, s, o, m, now, W); return true; }
     if (p.fruit === 'tori' && p.state === 'attack' && m && clip === 'cast:toripyre') { pyreBody(ctx, p, s, o, m, now, W); return true; }
     // the hybrid form: his own picture for as long as it lasts, and a moment more while the wings close
@@ -838,6 +842,7 @@
   }
   // the camera draws back a little while it stands, to take in the height of it
   function zoom(Z, W) {
+    window.TORISTORM.zoom(Z, W);
     let v = 0; for (const [p, F] of FIRES) if (p.state === 'attack' && p.move === F.m && hypot(p.x - W.player.x, p.y - W.player.y) < 420) v = max(v, clamp((p.t - F.m.wu * .4) / .6, 0, 1) * clamp((F.m.wu + F.m.act + F.m.rec - p.t) / F.m.rec, 0, 1));
     if (v > 0) Z.v = max(Z.v, round((1 + .5 * v * v * (3 - 2 * v)) * 32) / 32);
   }
@@ -1002,6 +1007,7 @@
   }
   // the world darkens while the phoenix is over it
   function under(g, now, W) {
+    window.TORISTORM.under(g, now, W);
     let a = 0; for (const [p, B] of BRANDS) { if (p.state !== 'attack' || p.move !== B.m) continue; const u = moment(p, B.m); a = max(a, .4 * clamp((u - 1) / .25, 0, 1) * clamp((2.3 - u) / .3, 0, 1)); }
     for (const [p, C] of COMETS) { if (p.state !== 'attack' || p.move !== C.m) continue; a = max(a, .5 * clamp(p.t / C.m.wu, 0, 1)); }
     for (const [p, F] of FIRES) { if (p.state !== 'attack' || p.move !== F.m) continue; a = max(a, .5 * clamp(p.t / F.m.wu, 0, 1) * clamp((F.m.wu + F.m.act + F.m.rec - p.t) / F.m.rec, 0, 1)); }
@@ -1013,6 +1019,7 @@
   const veil = (g, W) => { const V = W.view(); g.fillRect(V.x - 40, V.y - 40, V.w + 80, V.h + 80); };
   // the two frames of the blow itself: a burst white on the dark, then dark on the light
   function over(g, now, W) {
+    window.TORISTORM.over(g, now, W);
     for (const q of BLASTS) { const d = now - q.t0; if (d < 0 || d >= 150 || hypot(q.x - W.player.x, q.y - W.player.y) >= 500) continue;
       const [cx, cy] = W.camera(), was = g.globalAlpha; g.globalAlpha = was * (d < 60 ? .85 : .85 * (1 - (d - 60) / 90)); g.fillStyle = '#eaf6ff'; veil(g, W); g.globalAlpha = was; }
     for (const q of STRIKES) { const d = now - q.t0; if (q.pale || d < 0 || d >= 120 || hypot(q.x - W.player.x, q.y - W.player.y) >= 420) continue;
@@ -1022,6 +1029,7 @@
     }
   }
   function things(add, g, now, W) {
+    window.TORISTORM.things(add, g, now, W);
     for (const q of [W.player, ...W.mates.values()]) if (q.fruit === 'tori' && q.state !== 'dead' && (q === W.player ? q.trMend : q.seen && !q.away && q.fk && q.fk[1])) add(q.y - 2, () => mending(g, q, now));
     for (const [p, C] of COMETS) { if (p.state !== 'attack' || p.move !== C.m || now - C.seen > 200) { COMETS.delete(p); continue; } const u = (p.t - C.m.wu) / C.m.act; if (u < 0) add(p.y + 30, () => gather(g, p, C.m, now)); else if (u >= COMET.turn && u < 1) add(p.y + 130, () => fly(g, p, C, now)); }
     for (const [p, F] of FIRES) { if (p.state !== 'attack' || p.move !== F.m || now - F.seen > 200) { FIRES.delete(p); continue; } pillarThings(add, g, p, F); }
@@ -1042,28 +1050,30 @@
     for (const q of FLY) add(q.y + sin(q.a) * 60 + 20, () => (q.fire ? crescent(g, q, now) : crescent(g, q, now)));
     for (const q of DRIFT) add(q.floor + 2, () => thin(q, () => drift(g, q, now)));
   }
-  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; COMETS.clear(); FIRES.clear(); BLASTS.length = 0; };
+  const clear = () => { ACT.clear(); BRANDS.clear(); for (const L of [BURSTS, MARKS, FLY, DRIFT, SHOTS, STRIKES, STRIKES.flash]) L.length = 0; pyreClear(); RUSHES.clear(); FORMS.clear(); BLOWS.length = 0; PILLARS.length = 0; CUTS.length = 0; COMETS.clear(); FIRES.clear(); BLASTS.length = 0; if (window.TORISTORM) window.TORISTORM.clear(); };
 
   const brandMove = K.move('Phoenix Brand', 'Your wings open, you leap, and come down on the enemy with both talons. It throws them far.', 'toriz', 200, [.65, .85, .7], 22, 60, 7, { parts: 'toribrand', short: 'Brand', icon: 'tori_brand', knock: 190, radius: 0 });
   const cometMove = K.move('Flame Comet', 'You leap high and fall as a comet of blue fire. A ring of it bursts out where you land.', 'toricomet', 420, [.75, .8, .75], 30, 60, 9, { parts: 'toricomet', short: 'Comet', icon: 'tori_brand', knock: 260, radius: 0 });
   const pyreMove = K.move('Phoenix Pyreapple', 'You spin with both wings out and blue fire rains all round you. It throws enemies back and heals you and the pirates near you.', 'toripyre', 100, [.55, 1.3, .5], 28, 30, 45, { short: 'Pyreapple', icon: 'tori_pyre', knock: 220, radius: 0, heal: { frac: .25, dur: 4, r: PYRE.friends } });
   const pillarMove = K.move('Fire Pillar', 'A twisting column of blue fire rises round you and floods the ground. It throws enemies back and heals you and the pirates near you.', 'toripillar', 380, [.7, 1.6, .6], 34, 60, 45, { short: 'Pillar', icon: 'tori_pyre', knock: 260, radius: 0, heal: { frac: .45, dur: 4, r: PYRE.friends } });
+  const STORM = () => window.TORISTORM;
+  const stormMove = K.move('Fire Storm', 'The whole island turns into one spinning storm of fire with a blazing column in its eye, then bursts. It heals you and the pirates near you.', 'toristorm', 720, [1.3, 3.4, .6], 45, 90, 60, { short: 'Storm', icon: 'tori_gale', knock: 110, radius: 0, heal: { frac: .6, dur: 5, r: PYRE.friends } });
   const galeMove = K.move('Blue Transmigration Flame', 'A rush of talons and wings: kicks, two wing cuts, a kick that throws them into the air, a flurry, both wings crossed, and a turning heel into the ground.', 'toric', RUSH.all, [.45, 2.1, .55], 42, 90, 22, { parts: 'torigale', short: 'Transmigration', icon: 'tori_gale', knock: 200, radius: 0 });
   K.add({
     id: 'tori',
     fruit: {
       name: 'Tori Tori no Mi, Model: Phoenix', type: 'Mythical Zoan', rarity: 'legendary', color: '#3ab0f0', dark: '#1a5ac0', role: 'Healing and support',
-      moves: [brandMove, pyreMove, galeMove], awake: [cometMove, pillarMove, galeMove],
+      moves: [brandMove, pyreMove, galeMove], awake: [cometMove, pillarMove, stormMove],
       passive: 'G: Hybrid Form. Wings for 15 seconds: you hover, cross water, move 15% faster and your wings strike farther. Passive: 15% of every hit taken heals back over 4 seconds, and poison wears off twice as fast.', desc: 'A fruit that opens like two wings. The flame inside gives no heat.',
     },
     status: { tori_rush: { hold: true, max: 2, slow: .45, shape: caught } },
     icons: { tori_gale: ['c.......c', 'cc.y.y.cc', '.cc.y.cc.', '..cyycc..', '...ywy...', '..ccyyc..', '.cc.y.cc.', 'cc.y.y.cc', 'c.......c'], tori_pyre: ['.c.....c.', 'cCc...cCc', '.c..c..c.', '...cCc...', '..cCwCc..', 'y.cCCCc.y', '.y.ccc.y.', 'yy.....yy', '.........'], tori_brand: ['cc.....cc', '.cc...cc.', '..cc.cc..', '...ccc...', '....c....', '.y.....y.', 'yyy...yyy', 'y.y...y.y', '.........'] },
-    casts, attack, veto, hit, world, body, things, under, over, zoom, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toricomet': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } if (mv.cast === 'toripillar') { pillar_(F, mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'toricomet' || mv.parts === 'torigale'; },
+    casts, attack, veto, hit, world, body, things, under, over, zoom, style: 'Talons and Wings', run: { 'cast:toriz': brand, 'cast:toricomet': brand, 'cast:toric': gale }, cast: (F, mv, c, mine, W) => { if (mv.cast === 'toripyre') { pyre(F, mv, c, mine, W); return true; } if (mv.cast === 'toripillar') { pillar_(F, mv, c, mine, W); return true; } if (mv.cast === 'toristorm') { window.TORISTORM.cast(mv, c, mine, W); return true; } return mv.parts === 'toribrand' || mv.parts === 'toricomet' || mv.parts === 'torigale'; },
     hurt, gear, floor: (x, y, W) => risen(W.player) && water(x, y, W), stat: (k, p) => (k === 'speed' && risen(p) ? HY.speed : undefined), pack: (p) => (risen(p) || p.trMend || p.awake > 0 ? [risen(p) ? 1 : 0, p.trMend ? 1 : 0, p.awake > 0 ? 1 : 0] : 0),
     hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold form key: Awakening'}</small>`; },
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`,
     tick: (p, dt, W) => { mend(p, dt); awaken(p, dt, W); form(p, dt, W); if (p.trFly && !(p.state === 'attack' && p.move && (p.move.parts === 'toribrand' || p.move.parts === 'toricomet' || p.move.parts === 'torigale'))) down(p); tick(p, dt, W); }, // a flight broken off must not leave the pirate passing through bodies
-    reset: (p) => { p.trHp = p.trMend = null; if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; p.awake = p.awakeCd = 0; p.trHold = 0; COMETS.delete(p); FIRES.delete(p); BLASTS.length = 0; }, leave: clear,
+    reset: (p) => { p.trHp = p.trMend = null; if (risen(p)) p.hyCd = HY.cd; p.hyT = 0; FORMS.delete(p); down(p); ACT.delete(p); BRANDS.delete(p); RUSHES.delete(p); SHOTS.length = 0; p.awake = p.awakeCd = 0; p.trHold = 0; COMETS.delete(p); FIRES.delete(p); BLASTS.length = 0; window.TORISTORM.clear(); }, leave: clear,
     _: { BURSTS, SHOTS, FLY, MEND },
   });
 })();

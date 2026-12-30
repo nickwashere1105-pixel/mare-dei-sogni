@@ -50,9 +50,9 @@ Colours and flames (Nick 2026-12-27 09:37Z): every move, the two healing auras a
 
 See-through (Nick 2026-12-27 10:03Z): all the fire is drawn at 0.7, each shape on one sheet so coats do not pile up solid. The pirate, the weapon and the impact frames stay solid. Drop in the normal game turned on 10:05Z (coordinator's pick, easy to change).
 
-## Awakening (being built, 2026-12-30; not to be published until all three awakened moves are built)
+## Awakening (2026-12-30: all three moves built)
 - Hold the form key 0.6 s at full Phoenix mastery (a tap stays the Hybrid Form). 20 s awake with the wings out all the while, then 60 s of rest.
 - Z, Flame Comet (Nick picked this look): 0.75 s gathering, a leap, then the pirate is a comet of blue fire that falls up to 250 px away (180 ahead with no target). 420 damage in a 130 px ring, strong push, 9 s. Art painted by tools/make_comet.py (fx/tori-comet.png, fx/tori-burst.png). Never a whole phoenix at the end.
 - X, Fire Pillar (Nick picked this look): 0.7 s gathering, then a twisting column of fire stands round the pirate for 1.6 s. 380 damage and a strong push within 150 px, heals 45% of max health over 4 s (friends within 120 px get 31.5% through the game's own heal message), 45 s. Art painted by tools/make_pillar.py (fx/tori-pillar.png), back and front layers.
-- C: not built. While awake it is the normal Transmigration.
+- C, Fire Storm (Nick picked "Fire hurricane"): 1.3 s gathering, then the island turns into a spinning storm of fire with a column in its eye for 3 s, which draws in and bursts. 720 damage in all to everything on Dawn Island (four bites of 10%, the burst 60%), 330 px elsewhere, heals 60% of max health over 5 s, 60 s. Code in fruit-tori-storm.js: the fire is painted as it goes (no sheet). Name in Japanese lettering (ファイアストーム, tools/make_storm_name.py, fx/tori-storm-name.png).
 - Test: tools/test_tori_awake.js (and `online` with two players).
